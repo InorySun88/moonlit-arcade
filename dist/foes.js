@@ -542,7 +542,8 @@ export function createFoe(id,tex){
           if(k<ash)discard;
           if(k<ash+.06)outgoingLight+=vec3(3.6,.74,.26);
         }
-        outgoingLight+=vec3(1.83,.42,.36)*wound;
+        float rim=${mat.isMeshBasicMaterial?'0.':'1.-abs(dot(normalize(vViewPosition),normal))'};
+        outgoingLight+=wound*(outgoingLight*1.53+vec3(1.,.36,.145)*(.143+.972*rim*rim));
         #include <opaque_fragment>`)
     }
   }

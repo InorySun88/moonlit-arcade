@@ -409,7 +409,7 @@ export function createYinling(tex,kit){
     const z=plant?plant[1]:lerp(7.21*s+1.63,length*(.219-.081*run-p+fade(u,0,1)),stride)
     const x=plant?plant[0]:lerp(s*11.84+1.49,s*7.24,stride)
     const y=ground?ground(x,z):0
-    ankle.set(x-hips.position.x,contactY+lift+y-hips.position.y,z).applyQuaternion(inverseHip)
+    ankle.set(x-hips.position.x,contactY+lift+y-hips.position.y,z-hips.position.z).applyQuaternion(inverseHip)
     hip.copy(base[thigh.i]).sub(base[hips.i])
     ankle.sub(hip)
     const bend=Math.atan2(ankle.x-s*.25,-ankle.y)
@@ -452,7 +452,7 @@ export function createYinling(tex,kit){
       const cycle=phase+(s>0?PI:0),step=sin(cycle)*stride
       positionLeg(s,cycle,thigh,shin,foot,run,length,ground)
       arm.rotation.set(step*(.334+run*.28)+.116+.134*run+.037*s*(1-stride),.094*s,s*(.103+.009*idle+.031*stride+.041*step)-.011*sin(phase)*stride-.004*(1-stride))
-      elbow.rotation.x=-.218-stride*(.121+.77*run)-.17*step+(.074*s-.084)*(1-stride)
+      elbow.rotation.set(-.218-stride*(.121+.77*run)-.17*step+(.074*s-.084)*(1-stride),0,0)
       hand.rotation.set(.119+.041*step,s*(.37+.1*step)+.11*(1-stride),s*(-.222+.032*idle))
       lock.rotation.set(-.038-.12*stride-.048*stomp,.046*lean,s*(.019*sin(t*1.8+s)+.033*stride)+.124*lean)
       tail.rotation.set(.044+.048*sin(t*1.63+s)+.163*stride+.162*run-.029*step,.057*idle+lean*.25,s*(.012+.026*sin(t*1.7-s)+stride*.006-.052*max(0,step)))
@@ -490,30 +490,42 @@ export function createYinling(tex,kit){
     elbow.quaternion.slerp(before,weight)
     hand.quaternion.slerp(aligned.premultiply(before.invert()).multiply(wrist),weight)
   }
-  function combat(t,{wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0,eyeView=false,narrow=0,multi=false,arc=null,sheath=null}){
+  function combat(t,{wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0,eyeView=false,narrow=0,multi=false,arc=null,sheath=null,feet=null,pass=false}){
     const idle=sin(t*2.72),flow=sin(t*1.57),air=wind+follow*.66+hop+.42*dodge
     stride=0
     limbs[0].knuckles.position.y=87.91-95.3
     limbs[0].knuckles.rotation.z=.864;limbs[0].fingers.rotation.z=1.426
-    limbs[1].knuckles.rotation.z=sheath===null?0:-.664
-    limbs[1].fingers.rotation.z=sheath===null?0:-1.062
-    const sweep=arc?arc.x*arc.weight:0
-    const crouch=wind*6+charge*5+guard*5+follow*5+dodge*11+hit*5+(arc?max(0,-arc.y)*arc.weight*5:0)
+    const step=feet?.step||0,spring=feet?.spring||0,settle=feet?.sink||0,pivot=feet?.pivot||0
+    limbs[1].knuckles.rotation.z=-.664*pivot
+    limbs[1].fingers.rotation.z=-1.062*pivot
+    const sweep=arc?arc.x*arc.weight:0,high=arc?arc.y*arc.weight:0
+    const twist=eyeView?-.76*sweep:-1.396*sweep+.752*swing
+    const leanIn=.417*step+.4*settle+.327*swing+.291*wind-.198*spring-.128*high
+    const crouch=wind*(pass?26:16)+charge*10+7*swing+guard*5+settle*15+dodge*11+hit*5+max(0,-high)*4
     const k=fade(fall,.05,.84),bow=fade(fall,.43,1)
-    hips.position.set(.71*idle-6.2*k+3*wind,93.2+.49*idle-crouch-38.3*k+4.12*win,1.6*charge)
-    hips.rotation.set(.041+.052*wind,-.19-.29*wind+.39*follow-.22*sweep,-.012+.066*wind+.041*k)
+    hips.position.set(.71*idle-6.2*k+3.42*twist-3*settle,93.2+.49*idle-crouch-38.3*k+4.12*win+2*pivot,
+      10.4*charge-9*wind-4.7*spring+4*swing)
+    hips.rotation.set(.041+.218*leanIn,-.19+.32*twist+.154*follow,-.012+.069*twist+.041*k+.16*spring)
     inverseHip.copy(hips.quaternion).invert()
-    spine.rotation.set(.055+.1*wind+.145*follow+.135*dodge-.273*hit+.38*bow-.049*win,-.11-.34*wind+.48*follow-.27*sweep,.012+.14*wind-.12*follow-.19*hit+.11*bow)
-    chest.rotation.set(-.012*idle+.096*bow,-.04+.017*flow-.21*wind+.28*follow+.4*cast-.23*sweep,.01+.1*dodge)
-    neck.rotation.set(-.018-.033*guard+.19*bow,.136+.16*wind-.23*follow+.166*sweep,.016*flow)
-    head.rotation.set((sheath===null?0:.215*sheath)-.034+.023*flow-.121*follow-.21*hit+.287*bow+.113*draw,.134+.31*wind-.544*follow-.26*cast-.51*win+.439*sweep,-.02-.1*wind+.1*hit-.197*bow)
+    spine.rotation.set(.055+.493*leanIn+.135*dodge-.273*hit+.38*bow-.049*win,-.11+.393*twist+.102*follow,.012+.11*twist-.17*follow-.19*hit+.11*bow)
+    chest.rotation.set(-.012*idle+.096*bow+.26*leanIn,-.04+.017*flow+.28*twist+.4*cast,.01+.1*dodge+.082*high)
+    neck.rotation.set(-.018-.033*guard+.19*bow-.154*leanIn,.136-.192*twist,.016*flow)
+    head.rotation.set(.215*(sheath||0)*pivot-.034+.023*flow-.426*leanIn-.21*hit+.287*bow+.113*draw,
+      .134-.462*twist-.26*cast-.51*win-.267*pivot,-.02-.09*wind+.1*hit-.197*bow)
     eyes.value.set(4.85+.63*flow,-1.84+hop*.59,max(bow,hit*.87,1-abs(t%4.16-2.63)/.109))
     for(const {s,arm,elbow,hand,thigh,shin,foot,tail,tip,lock} of limbs){
       const main=s<0
       const back=main?0:1
-      const fz=main?-18-13*charge-.46*idle:20+12*charge
-      const f=main?[lerp(-13+3*win,-21,k),lerp(fz+12*win,32,k),3*wind+18*hop,.014+.226*charge+hop*.34]:
-        [lerp(14-4*win,11,k),lerp(fz-11*win,-39,k),11*hop,.018+1.158*k+.41*hop]
+      // The trailing knee folds in flight. On landing the lead foot takes the weight.
+      const width=charge*9.7+settle*5.3
+      const pivotStep=sin(PI*pivot)
+      const tuck=max(0,hop-step*.65-spring*.55)
+      const f=main?[lerp(-15+5*win-width+8.4*hop,-21,k),
+        lerp(16+33*charge-12*win-36*step-51*spring-21*pivot,32,k),
+        10*step+14*tuck+23*spring+10*pivotStep,.014+.311*hop+.47*spring]:
+        [lerp(14-4*win+width-9.4*hop,11,k),lerp(-17-24*charge-7*wind+13*win-21*step+47*spring+30*pivot,-39,k),
+         25*step+18*tuck+5*spring+5*pivotStep,.018+.274*charge+1.158*k+.754*hop]
+      f[1]+=13*wind
       positionLeg(s,0,thigh,shin,foot,0,0,null,f)
       if(main&&eyeView){
         // The same wrist bones stay in frame at a phone's narrower horizontal field of view.
@@ -527,9 +539,10 @@ export function createYinling(tex,kit){
         elbow.rotation.set(-.874-.067*idle-.38*wind+.67*swing+.255*follow-.62*guard+.59*bow+.48*win+.3*draw,0,.043+.25*guard)
         hand.rotation.set(.74+.54*cut-.29*wind+.47*swing+.57*follow-.21*guard-.3*cast-.67*rise+.43*win,.194-.36*wind+.28*follow,.16+.07*idle-.51*wind+.38*follow)
       }else{
-        arm.rotation.set(-.11+.044*flow+.51*swing-.716*guard-.24*wind-.98*cast+.13*hit-.4*bow,
-          -.39-.18*guard+.53*swing,.34+.46*swing+.37*dodge+.41*cast+.13*wind-.23*guard,'YXZ')
-        elbow.rotation.x=-.99-.054*flow+.37*swing-.56*guard-.21*wind+.47*bow+.31*win
+        const fan=max(swing,follow*.72,step,spring)
+        arm.rotation.set(-.11+.044*flow+.82*fan-.716*guard-.51*wind-.98*cast+.13*hit-.4*bow,
+          -.39-.18*guard+.94*fan+.44*twist,.34+.921*fan+.37*dodge+.41*cast+.34*wind-.23*guard,'YXZ')
+        elbow.rotation.set(-.99-.054*flow+.817*fan-.56*guard-.21*wind+.47*bow+.31*win,0,0)
         hand.rotation.set(.18+.16*cast,.19+.13*wind,-.22+.13*idle+.51*cast)
       }
       if(sheath!==null){
@@ -541,20 +554,23 @@ export function createYinling(tex,kit){
           wrist.setFromEuler(rot.set(-.24,1.707-PI,1.221,'YXZ'))
           wristAt.sub(offset.set(-.0256,-.0666,.012).applyQuaternion(wrist))
         }
-        reachHand(limbs[back],1)
+        reachHand(limbs[back],pivot)
       }else if(main&&arc&&arc.weight>0){
         const {x,y,reach,weight,aim}=arc
-        wristAt.set(-.068-(eyeView?.258:.327)*x,(eyeView?1.252:1.212)+(eyeView?.217:.317)*y,.327+.205*reach+(eyeView?.096:0))
-        wrist.setFromEuler(rot.set(-y*(eyeView?.81:1.14)-aim,-x*(eyeView?.894:1.219)+.074,.65-.41*x,'YXZ'))
+        const center=eyeView?1.252:.01*hips.position.y+.295+.046*settle
+        wristAt.set(-.061-(eyeView?.267:.513)*x,center+(eyeView?.211:.453)*y+.145*aim*reach,
+          .249+.455*reach+(eyeView?.107:.104*charge))
+        const pitch=eyeView?.85*y:y>0?(pass?.76:1.41)*y:(.623-.222*settle)*y
+        wrist.setFromEuler(rot.set(-pitch-aim*reach,-x*(eyeView?1.049:2.033)+.079,.56-.628*x,'YXZ'))
         reachHand(limbs[0],weight)
       }
       lock.rotation.set(-.082-.21*follow-.31*hit+.49*bow,-.061*wind,s*(.022*flow+.06*air))
       tail.rotation.set(.08+.03*idle+.403*air-.13*hit+.1*back,.12*flow+.386*(wind-follow),s*(.022+.018*flow+.19*air+.26*bow))
       tip.rotation.set(.12*flow+.24*follow-.61*k,-.23*air,.04*flow+.187*(wind-follow)+s*.24*k)
     }
-    hairRoot.rotation.set(.083+.2*wind+.061*follow-.47*bow,-.114+.36*(follow-wind),.039*flow+.12*wind)
-    hairMid.rotation.set(.023*idle+.22*air-.22*hit-.31*bow,.167*(wind-follow),.04*flow+.27*follow)
-    hairTip.rotation.set(.058*flow+.41*charge+.263*follow-.19*hit,.14*idle-.28*follow,.066*idle+.219*wind)
+    hairRoot.rotation.set(.083+.135*wind+.087*follow-.47*bow+.294*step,-.114-.19*twist+.32*sin(pivot*PI),.039*flow+.097*wind-.195*twist)
+    hairMid.rotation.set(.023*idle+.167*air+.217*step-.22*hit-.31*bow,.167*(wind-follow)-.176*twist,.04*flow+.29*follow-.327*twist+.474*spring-.41*sin(pivot*PI))
+    hairTip.rotation.set(.058*flow+.299*charge+.263*follow-.19*hit-.249*spring,.14*idle-.28*follow,.066*idle+.219*wind-.183*twist)
     for(const [i,lock] of curls.entries())lock.rotation.set(.04*idle+.14*air,.098*flow-.27*wind,both[i]*(.037*flow+.164*air))
   }
   // Keep the complete silhouette in the wet floor reflection, even at eye level.

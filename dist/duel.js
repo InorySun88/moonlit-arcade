@@ -3,7 +3,7 @@ import {PI,tau,V,sin,cos,clamp,min,max,fade,lerp} from './geometry.js'
 import {G,catalog,equipment,isLord} from './rpg.js'
 import {createFoe} from './foes.js'
 import {contact,regalia,magic} from './magic.js'
-import {score,arcAt,countForms,formName} from './strikes.js'
+import {score,arcAt,footwork,countForms,formName} from './strikes.js'
 
 const rest={kind:'idle',span:Infinity}
 const special=/^boss_|swallow|raikiri|leap|senba|gesshoku|mumyo|oborozuki|danchou|isshin|_crown|_blaze|_dawn|_moon|thunder/
@@ -126,7 +126,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   const pos=V(),target=V(),point=V(),dir=V(),from=V(),to=V(),focus=V()
   let queue=[],clip=rest,age=0,clock=0,freeze=0,shake=0,home=0,lord=false,locked=false
   let outcome='',weapon=blue,active=false,ui=null,selected=0,readyAt=0
-  let shoulder=false,forms=0,buffs={},glow={}
+  let shoulder=true,forms=0,buffs={},glow={}
   const s=()=>trip.state
   function clearActors(){
     for(const a of actors.values()){
@@ -317,15 +317,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const strike=attack&&!magic,spin=strike&&/lotus_rain|mirror_ripple|mirror_dawn|getsuri|senba/.test(clip.id)
     const pass=clip.form===4,finish=clip.form===5
     const arc=strike&&!finish?arcAt(clip,age):null
-    if(arc)arc.aim=clamp(((foe?.height||1.84)*(foe?.root.scale.x||1)*.609-1.219)*.81,-.55,.15)
-    const lift=strike&&/leap|thunder|lotus_blaze|lotus_crown|mirror_twin/.test(clip.id)
+    const feet=strike?footwork(clip,age):null
+    if(arc)arc.aim=clamp(((foe?.height||1.84)*(foe?.root.scale.x||1)*.609-1.125-feet.lift)*.83,-.89,.21)
     const t0=age-firstAt,t1=age-lastAt
-    const wind=finish?0:pass?flourish(age,0,.198,.331,.543):strike?flourish(age,0,firstAt*.45,firstAt*.57,firstAt):portrait&&isMe?.413:0
-    const charge=finish?0:pass?fade(age,.321,.748):strike?flourish(age,firstAt*.24,firstAt-.013,lastAt+.096,span):0
-    const hop=pass?flourish(t0,-.245,.009,.045,.326):lift?flourish(t0,-.128,.114,.152,.514):0
-    const sheath=finish?1-.83*fade(age,.077,.517)-.17*fade(age,.603,.739):null
-    let slash=0
-    if(arc)slash=arc.reach
+    const wind=feet?.wind??(portrait&&isMe?.413:0)
+    const charge=feet?.forward||0,hop=feet?.air||0,pivot=feet?.pivot||0
+    const sheath=finish?1-.8*fade(age,.376,.699)-.2*fade(age,.764,.881)+fade(t1,.171,.398):null
+    const slash=arc?.reach||0
     const follow=arc?flourish(t1,-.021,.11,.148,span-lastAt):0
     const cast=attack&&magic?flourish(q,0,.32,.58,1):0
     const evadeHit=enemy&&clip.hits.some(h=>['dodge','miss','evade'].includes(h.type))
@@ -337,26 +335,25 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const drift=motion.checked?1:0,model=hero.root,r=camera.aspect
     const narrow=1-fade(r,.48,1.31),mobile=r<.94
     const cutIn=portrait&&motion.checked
-    const reverse=motion.checked&&(pass&&t0>.038||finish)
-    const detail=finish&&motion.checked&&age<.802
-    const wide=shoulder||contract||strike&&(clip.special||spin||pass||finish)&&motion.checked
+    const detail=finish&&motion.checked&&age>=.381&&age<.968
+    const wide=shoulder||contract||pass||finish||strike&&(clip.special||spin)&&motion.checked
     const pov=!ending&&!cutIn&&!wide
     hero.firstPerson(pov)
     const mark=foe?.home
     const dx=(mark?.x??home)-home,dz=(mark?.z??-1.35)-heroPoint.z
     const gap=Math.hypot(dx,dz)
     const yaw=Math.atan2(-dx,-dz)
-    const cross=motion.checked&&(pass||finish)
-    const reach=cross?gap+1.364:gap-(pov?1.633:lord?1.39:1.263)
-    const push=charge*reach*(pov&&!drift?.071:1)
-    const progress=(cross&&finish?reach:push)-.19*wind-.47*dodge
-    const bypass=cross?(finish?1:fade(age,.318,.649))*(.825+min(.453,Math.abs(dx)*.27)):0
-    model.position.set(home+(dx*progress-dz*bypass)/gap,(pass?.668:.415)*hop+.091*dodge,heroPoint.z+(dz*progress+dx*bypass)/gap)
-    // The action axis always runs from the hero in the foreground to the chosen target.
+    // A through-cut and its rebound share one continuous path around the target.
+    const reach=pass?gap+1.29:gap-(pov?1.633:lord?1.49:1.348)
+    const progress=charge*reach*(pov&&!drift?.071:1)-.142*wind-.47*dodge
+    const flank=pass?(lord?1.756:actors.size===1?1.43:1.116)*fade(age,.38,.737)*(1-fade(age,1.314,1.617))
+      +.228*feet.spring:pov?0:-.348*charge-.29*pivot
+    model.position.set(home+(dx*progress-dz*flank)/gap,(feet?.lift||0)+.091*dodge,
+      heroPoint.z+(dz*progress+dx*flank)/gap)
     const turn=PI+yaw*(pov?charge:1)
-    model.rotation.y=turn+(pov?0:.227-.217*charge-.116*wind+.166*follow)
-    if(reverse)model.rotation.y=PI+yaw+.16
-    if(finish&&!reverse)model.rotation.y+=.185
+    const angle=pass?flourish(age,.382,.639,.661,.853)*1.046:Math.atan2(flank,gap-progress)
+    model.rotation.y=lerp(turn+(pov?0:angle+.227*(1-charge)),.361,pivot)
+    if(pass)model.rotation.y+=tau*fade(age,.986,1.594)
     if(spin)model.rotation.y-=tau*fade(age,0,firstAt)
     if(strike&&clip.id==='katana_swallow'&&clip.hits.length>=3)model.rotation.y+=tau*fade(age,clip.hits[1].at,clip.hits[2].at)
     if(cutIn&&isMe)model.rotation.y=.905
@@ -374,7 +371,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       a.root.position.copy(a.home)
       a.root.position.x+=dx*advance
       a.root.position.z+=dz*advance
-      a.root.rotation.y=(cross?yaw:Math.atan2(dx,dz))-.132*intro+(lord?-.087:0)
+      a.root.rotation.y=(pass?yaw:Math.atan2(dx,dz))-.132*intro+(lord?-.087:0)
       a.shadow.position.copy(a.root.position);a.shadow.position.y=.009
     }
     let pending
@@ -401,9 +398,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         const color=blocked?0xff7481:heal?0x69ffbb:miss?0xffffff:h.shield&&!h.hp?blue:enemy?source?.energy||red:clip.special?colorOf(clip.id):gold
         const obj=friendly?model:a.root
         point.copy(obj.position)
-        point.x+=friendly?(pov?.109:.037):reverse?-.24:-.043
+        point.x+=friendly?(pov?.109:.037):finish?[-.34,.29,.04][h.step]||0:pass?.234:-.043
         point.y+=friendly?(pov?1.216:1.084):a.height*.618*a.root.scale.x
-        point.z+=friendly?(pov?-1.13:-.11):reverse?(lord?-1.39:-.61):blocked?.81:.21
+        point.z+=friendly?(pov?-1.13:-.11):blocked?.81:.21
         if(blocked){a.blockAt=clock;shake=.016;freeze=.037}
         if(h.shield>0)boost(h.target,'shield',h.shield,true)
         if(miss&&buffs[h.target]?.evasion)boost(h.target,'evasion',1,true)
@@ -415,7 +412,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         if(!heal&&!miss&&h.hp){
           if(friendly)readyAt=clock+.32
           else a.recoil=clock+.311
-          shake=heavy?.064:.023
+          shake=heavy?.034:.014
           freeze=heavy?.078:.041
         }
         audio.effect(heal?'heal':blocked?'deflect':heavy?'critical':h.shield?'guard':'hit')
@@ -424,7 +421,6 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
       if(!clip.spent&&age>=firstAt-.121){
         clip.spent=true
-        if(finish)audio.effect('sheathe')
         if(magic&&clip.id!=='potion'||enemy&&!clip.hits.length){
           point.copy(source?.root.position||model.position);point.y+=.962
           if(!enemy&&pov){point.z-=1.175;point.y+=.217}
@@ -445,16 +441,17 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const recoil=clamp((readyAt-clock)/.32)
     model.position.z+=.146*recoil
     const drive=clamp(slash+.87*wind+.8*cast+.3*intro+.56*charge)
-    hero.combat(clock,{wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath})
-    blade.pose(clock,drive,fall,sheath)
-    if(finish&&!pov&&age>=.727&&!clip.closed){
+    hero.combat(clock,{wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath,feet,pass})
+    blade.pose(clock,drive,fall,sheath,pivot)
+    if(finish&&age>=.874&&!clip.closed){
       clip.closed=true
-      fx.bang(blade.start,gold)
+      audio.effect('sheathe')
+      fx.bang(blade.start,gold,false,'click')
     }
     if(pass&&!pov&&age>.213&&!clip.charged){
       clip.charged=true
       audio.effect('cut')
-      fx.bang(blade.end,weapon)
+      fx.bang(blade.start,weapon,false,'click')
     }
     shadow.position.copy(model.position);shadow.position.y=.008
     for(const a of actors.values()){
@@ -507,34 +504,25 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         heading?.z??-1.35)
       camera.fov=fov+(15.7*charge+12.4*lunge-2.42*intro)*drift
     }else{
-      const away=2.038+.344*narrow
-      const side=count===2?.022+.886*charge+.182*lunge:(.801-.279*narrow)+(.861-.456*narrow)*charge+.199*lunge
-      const focusX=heading?heading.x-home:0
-      const travel=charge*(1.761+.15*narrow)*drift
-      const ratio=Math.max(.376,width/((away+3.07)*r))
-      pos.set(home+side+focusX*charge*.69+pan,1.975+.143*narrow+.127*intro+.166*charge,heroPoint.z+away-travel+.21*intro)
-      target.set(home+focusX*(count>1?.074+.64*near:0)-.251*charge,.677+.046*narrow+.309*hop+.193*charge,(-1.21+.96*charge))
-      camera.fov=Math.atan(ratio)*360/PI+2*near*drift
+      // Fixed arena framing leaves room for the launch, contact, landing and return.
+      const high=strike&&clip.arcs.some(([,y])=>Math.abs(y)>1)
+      const frame=!drift?1:pass?flourish(age,0,.313,1.422,span):high?flourish(age,0,firstAt-.085,lastAt+.248,span):0
+      const side=(count===2?1.08:2.748)-narrow*(count===2?.71:1.481)
+      pos.set(home+side,2.346+.268*narrow,5.26+.93*narrow+(count===2?.648*(1-narrow):0))
+      const offset=pass||!drift?frame*(.41+(lord?.621:.431)*narrow):0
+      const spread=drift&&(spin||clip.id==='katana_thunder')?flourish(age,0,.11,lastAt+.187,span):0
+      const across=(count>2?.411:count>1?.373:.339)+.069*frame+.063*spread
+      target.set(home-(count===2?.124:.273)+.027*narrow+offset,.768+.036*narrow+frame*(pass&&drift?.334:.521),.064)
+      camera.fov=Math.atan(max(.377+frame*.058,across/r))*360/PI
     }
-    if(reverse){
-      const d=mobile?3.64:2.36
-      const slide=finish?fade(age,.86,span):fade(t0,.05,.77)
-      pos.copy(model.position)
-      pos.x+=(.25-.35*slide)+dx/gap*d
-      pos.z+=dz/gap*(d+.34*slide)
-      pos.y=1.19+.162*slide
-      target.copy(model.position).lerp(foe.home,.47)
-      target.y=1.047
-      camera.fov=mobile?63:46
-      if(detail){
-        blade.root.localToWorld(focus.set(0,0,9+sheath*42.8))
-        pos.copy(focus)
-        pos.x+=.206-.244*age
-        pos.z-=max(.801,(.614+sheath*.614)/r)+.179*(1-age)
-        pos.y+=.082
-        target.copy(focus);target.x+=.221*sheath+.045
-        depth=pos.distanceTo(focus);camera.fov=31.5
-      }
+    if(detail){
+      // Match the guard across the cut and keep the hands framed as they meet.
+      blade.root.localToWorld(focus.set(0,0,9+sheath*21.4))
+      const portrait=r<.77
+      const distance=max(portrait?2.83:.745,(.561+.514*sheath)/(.555*r))
+      pos.set(-.177+.139*age,portrait?.351:.082,distance).applyQuaternion(model.quaternion).add(focus)
+      target.copy(focus);target.y+=portrait?.346:.012
+      depth=pos.distanceTo(focus);camera.fov=33
     }else if(cutIn){
       const who=contract?echo.root:source?.root||model
       if(isMe&&!contract){
@@ -565,8 +553,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     camera.position.copy(pos);camera.lookAt(target)
     if(cutIn)camera.rotateZ((isMe?-1:1)*(.097-.034*q))
-    else if(detail)camera.rotateZ(-.137+.106*age)
-    else if(arc&&drift)camera.rotateZ(-.042*arc.x*arc.weight)
+    else if(arc&&pov&&drift)camera.rotateZ(-.034*arc.x*arc.weight)
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov)
     if(contract&&attack&&foe){
@@ -579,7 +566,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(pov)to.z-=1.081
       fx.cast(camera,from,to,(age-.233)/.297,source.energy)
     }else fx.cast(camera,from,to,0,0)
-    fx.update(delta,camera,arc&&t0>-.159&&t1<.155,clip.special?colorOf(clip.id):weapon)
+    fx.update(delta,camera,arc&&t0>-(pass?.196:.153)&&t1<.175,clip.special?colorOf(clip.id):weapon)
     if(locked&&age>=span)first()
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,x:home,transition:motion.checked?(lord?-wipe:wipe):0}

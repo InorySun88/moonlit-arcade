@@ -312,20 +312,42 @@ function idle(){
 duel.begin({beat:c=>beats.push(c),hit:(h,p)=>{assert(p.toArray().every(Number.isFinite));hits.push(h)},boost(){},complete(){}})
 assert(frame().transition<0)
 idle()
-assert(Math.abs(camera.position.z-hero.root.position.z)<.12)
-assert(camera.getWorldDirection(new T.Vector3()).z<-.86)
+assert(camera.position.z>hero.root.position.z+2.5)
+assert(camera.getWorldDirection(new T.Vector3()).z<-.78)
 duel.switchView();frame()
-assert(camera.position.z>hero.root.position.z+1.8)
+assert(Math.abs(camera.position.z-hero.root.position.z)<.12)
+duel.switchView();frame()
 for(let i=0;i<5;i++){
   const action={type:'play',index:0}
   const res=vs.dispatch(action)
   assert(res.ok);duel.run(res.events,action)
   if(i===1)duel.skip()
-  if(i===3){duel.switchView();camera.aspect=.46}
-  idle()
+  if(i<3){idle();continue}
+  // In portrait the cross must stay in shot. The insert ends before the first debit.
+  camera.aspect=.46
+  const origin=hero.root.position.clone(),before=hits.length
+  let crossed=false,insert=false,returned=false
+  for(let n=0;duel.locked&&n<120;n++){
+    const {depth}=frame()
+    const p=hero.root.position
+    if(i===3){
+      assert(!depth&&camera.position.z>5)
+      if(p.z<-2.4)crossed=true
+    }else if(depth){
+      assert(!returned&&hits.length===before)
+      insert=true
+    }else if(insert)returned=true
+    const focus=depth?hero.grip:hero.head
+    const {x,y}=focus.getWorldPosition(new T.Vector3()).project(camera)
+    assert(Math.abs(x)<.88&&Math.abs(y)<.88)
+  }
+  assert(!duel.locked&&hero.root.position.distanceTo(origin)<.01)
+  if(i===3)assert(crossed)
+  else assert(returned&&hits.length===before+3)
+  frame()
 }
 assert.deepEqual(beats.filter(c=>c.form).map(c=>c.form),[1,2,3,4,5])
-assert(sounds.includes('seal')&&sounds.includes('deflect')&&sounds.includes('sheathe'))
+assert(sounds.includes('seal')&&sounds.includes('deflect')&&sounds.filter(s=>s==='sheathe').length===1)
 assert.equal(vs.state.battle.hp,340)
 assert(hits.slice(-3).every(h=>h.hp===0&&h.postDefense>h.final))
 const turn=vs.dispatch({type:'endTurn'})
@@ -343,4 +365,4 @@ duel.skip()
 duel.run(act('play',0,guard).events,{type:'play'});idle()
 assert.deepEqual(bonuses,[['player','shield',14],['player','mirror',1]])
 duel.close()
-console.log('POV, over-the-shoulder, five forms, saved stair height, stacked buffs and blood limit passed.')
+console.log('Fixed third-person view, first-person option, five forms, portrait framing, saved stair height, stacked buffs and blood limit passed.')

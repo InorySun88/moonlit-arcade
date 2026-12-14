@@ -103,7 +103,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')
     $('order').hidden=gauges.length<3
     $('arenaTools').innerHTML=button('speed','× '+speed)+button('auto',auto?'停止托管':'自动',auto?'on':'')+
-      button('view',duel.shoulder?'主观':'越肩','angleSwitch')+button('sound','','voice')+
+      button('view',duel.shoulder?'主观':'全景','angleSwitch')+button('sound','','voice')+
       button('settings',symbol('config'),'voice')
     voice()
     $('arenaTools').querySelector('.angleSwitch').title='切换战斗视角 (V)'
@@ -193,7 +193,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     const name=contract?(c.kind==='portrait'?'九尾妖姬·绯月':'绯月'):c.name
     const tagline=c.label||(contract?'契 约':{warning:'血 限 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:'奥 义',intro:isLord(trip.current())?'LORD • 领 主':'ENCOUNTER',turn:'NEXT TURN',strike:c.automatic?'LINK':'银 绫'}[c.kind])
     $('skill').innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
-    $('skill').className=c.kind
+    $('skill').className=c.kind+(c.form===5?' sheathing':'')
     if(c.kind==='intro'||c.kind==='veil')hud.classList.add('busy')
   }
   function boost(key,id,n,used,color){
@@ -318,7 +318,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     if(type==='skip')return duel.skip()
     if(type==='view'){
       duel.switchView()
-      $('arenaTools').querySelector('.angleSwitch').textContent=duel.shoulder?'主观':'越肩'
+      $('arenaTools').querySelector('.angleSwitch').textContent=duel.shoulder?'主观':'全景'
       return
     }
     if(type==='speed'){speed=speed===1?2:speed===2?3:1;$('arenaTools').querySelector('button').textContent='× '+speed;return}

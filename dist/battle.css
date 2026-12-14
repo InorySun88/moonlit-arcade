@@ -158,6 +158,8 @@
 #skill b,#skill em{display:block;animation:reveal .23s}
 #skill em{font:500 .854em var(--display);letter-spacing:.24em;color:var(--gold);margin:.46em}
 #skill b{font:600 1.86em var(--serif);background:linear-gradient(90deg,transparent,#120710a3 41%,#120710a3 59%,transparent);padding:.13em 1em}
+#battle:has(#skill.strike) #turn{visibility:hidden}
+#skill.strike{top:2.4%}
 #skill.enemy{display:block;text-align:center;transform:translateX(-50%);opacity:1;min-width:19em}
 #skill.enemy b,#skill.warning b{color:#ffbcc1}
 #skill.break b{color:#ffdc83}
@@ -314,6 +316,8 @@
   #resolution .primary{margin-top:.61em}
   #resolution .line,.prizes{margin:.77em auto}
   #skill{top:21%}
+  #skill.strike{top:14%}
+  #skill.sheathing{top:auto;bottom:10%}
   .boons{top:auto;bottom:32%}
   .boon{padding:.21em .52em}
   #skill.portrait{right:5%;bottom:24%;font-size:.91em;min-width:auto;max-width:90vw}

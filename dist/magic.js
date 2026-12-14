@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {V,PI,tau,sin,cos,max,min,clamp,grid,ellipsoid,tube,join,random} from './geometry.js'
+import {V,PI,tau,sin,cos,max,min,clamp,fade,lerp,grid,ellipsoid,tube,join,random} from './geometry.js'
 
 const luminous={transparent:true,depthWrite:false,blending:T.AdditiveBlending,forceSinglePass:true,side:T.DoubleSide}
 const up=V(0,1,0)
@@ -80,12 +80,13 @@ export function regalia(grip){
     halo.color.set(color)
     steel.emissive.set(0xb4d7ff).multiplyScalar(.219)
     root.visible=true
-  },pose(t,drive,fall,sheath=null){
-    scabbard.visible=sheath!==null
+  },pose(t,drive,fall,sheath,pivot){
+    scabbard.visible=pivot>.77
     if(scabbard.visible){
       scabbard.position.z=9.03+42.8*sheath
-      root.rotation.set(0,0,1.554)
-    }else root.rotation.set(-.024-.032*sin(t*2)+.28*fall,-.004,.016+.34*drive)
+      scabbard.scale.setScalar(fade(pivot,.77,1))
+    }
+    root.rotation.set((-.024-.032*sin(t*2)+.28*fall)*(1-pivot),-.004*(1-pivot),lerp(.016+.34*drive,1.554,pivot))
     halo.opacity=.006+.009*sin(t*3.4)**2+drive*.12
     root.updateWorldMatrix(true,false)
     start.set(0,0,9).applyMatrix4(root.matrixWorld)
@@ -152,15 +153,17 @@ export function magic(scene,blade){
     u.age.value=.45+.034*sin(t*3.46)
     u.color.value.set(color).multiplyScalar(front?.24+.637*pulse:.915+1.726*pulse)
   }
-  const ribbon=new T.Mesh(grid(3,13,()=>[0,0,0]),new T.ShaderMaterial({
-    ...luminous,uniforms:{color:{value:new T.Color()}},
+  const rows=24
+  const ribbon=new T.Mesh(grid(1,rows,()=>[0,0,0]),new T.ShaderMaterial({
+    ...luminous,uniforms:{color:{value:new T.Color()},opacity:{value:1}},
     vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 st;uniform vec3 color;void main(){
-      float edge=smoothstep(.945,.995,st.x);
-      vec3 c=mix(color,vec3(1.45,1.63,1.74),edge);
-      gl_FragColor=vec4(c,st.x*(1.-st.y)*(edge*.91+.68*exp(-4.3*st.y)));}`
+    fragmentShader:`varying vec2 st;uniform vec3 color;uniform float opacity;void main(){
+      float edge=smoothstep(.953,.996,st.x);
+      float line=exp(-105.*abs(st.x-.884));
+      vec3 c=mix(color,vec3(1.59,1.74,1.83),edge);
+      gl_FragColor=vec4(c,opacity*st.x*(1.-st.y)*(1.1*edge+.53*line+.56*st.x*exp(-2.28*st.y)));}`
   }))
-  const path=[]
+  const path=[],inner=new T.CatmullRomCurve3(),outer=new T.CatmullRomCurve3(),a=V(),b=V()
   ribbon.frustumCulled=false;ribbon.renderOrder=6
   const sparks=new T.PointLight(0xffddaa,0,3.5,1.71)
   const comet=new T.Group()
@@ -249,24 +252,24 @@ export function magic(scene,blade){
   }
   effects.add(stars,glint,rune,ribbon,sparks,comet)
   effects.visible=false;scene.add(effects)
-  let flash=1,lifetime=1,ground=false,impact=false
+  let flash=1,lifetime=1,ground=false,impact=false,click=false
   function bang(p,color,large=false,seal=false){
     const shade=new T.Color(color)
-    flash=0;impact=large
+    flash=0;impact=large;click=seal==='click'
     sparks.position.copy(p);sparks.position.z+=.16
     sparks.color.copy(shade)
     glint.position.copy(p);glint.material.uniforms.tint.value.copy(shade)
-    if(seal){
+    if(seal&&!click){
       lifetime=0;ground=seal==='floor'
       rune.position.copy(p)
       if(ground)rune.position.y=.023
       rune.material.uniforms.color.value.copy(shade).multiplyScalar(2.18)
     }
-    const n=large?49:24
+    const n=click?9:large?49:24
     for(let i=0;i<n;i++){
-      const a=rng()*tau,len=(1.61+rng()*5.7)*(large?1.37:1)
+      const a=rng()*tau,len=(1.61+rng()*5.7)*(click?.23:large?1.37:1)
       const dir=V(cos(a),sin(a),rng()-.51).normalize()
-      particles.push({p:p.clone(),dir,len,t:0,life:.14+rng()*.44,scale:rng()*.71+.5,
+      particles.push({p:p.clone(),dir,len,t:0,life:.14+rng()*.44,scale:(rng()*.71+.5)*(click?.386:1),
         color:shade.clone().lerp(new T.Color(1,.963,.82),rng()**3).multiplyScalar(3.492)})
     }
     if(particles.length>count)particles.splice(0,particles.length-count)
@@ -296,10 +299,10 @@ export function magic(scene,blade){
     glint.visible=flash<.34
     if(glint.visible){
       glint.quaternion.copy(camera.quaternion)
-      glint.scale.setScalar((impact?2.68:1.77)*(.88+flash*1.62))
+      glint.scale.setScalar((click?.472:impact?2.39:1.593)*(.88+flash*1.62))
       glint.material.uniforms.amount.value=.76*max(0,1-flash*3)**2
     }
-    sparks.intensity=(impact?4.13:1.31)*max(0,1-flash*4.18)**2
+    sparks.intensity=(click?.355:impact?4.13:1.31)*max(0,1-flash*4.18)**2
     rune.visible=lifetime<.72
     if(rune.visible){
       rune.material.uniforms.age.value=lifetime/.72
@@ -323,20 +326,26 @@ export function magic(scene,blade){
     }
     stars.count=particles.length
     if(stars.count){stars.instanceMatrix.needsUpdate=stars.instanceColor.needsUpdate=true}
+    // Resample the two moving edges so hit-stop frames don't replace the whole arc.
     for(const p of path)p.age+=dt
-    while(path.at(-1)?.age>.147)path.pop()
-    if(bladeOn)path.unshift({a:blade.start.clone(),b:blade.end.clone(),age:0})
-    if(path.length>14)path.length=14
+    while(path.at(-1)?.age>.164)path.pop()
+    if(bladeOn&&(!path.length||path[0].b.distanceToSquared(blade.end)>.002)){
+      path.unshift({a:blade.start.clone(),b:blade.end.clone(),age:0})
+    }
     ribbon.visible=path.length>1
     if(ribbon.visible){
-      ribbon.material.uniforms.color.value.set(color)
+      const u=ribbon.material.uniforms
+      u.color.value.set(color)
+      u.opacity.value=1-path[0].age/.164
+      inner.points=path.map(p=>p.a)
+      outer.points=path.map(p=>p.b)
       const attr=ribbon.geometry.attributes.position
-      for(let j=0;j<=13;j++){
-        const v=path[min(path.length-1,j)]
-        for(let i=0;i<=3;i++){
-          tmp.position.lerpVectors(v.a,v.b,i/3)
-          attr.setXYZ(j*4+i,...tmp.position.toArray())
-        }
+      for(let j=0;j<=rows;j++){
+        const v=j/rows
+        inner.getPoint(v,a);outer.getPoint(v,b)
+        a.lerp(b,.06+.72*v*v)
+        attr.setXYZ(j*2,a.x,a.y,a.z)
+        attr.setXYZ(j*2+1,b.x,b.y,b.z)
       }
       attr.needsUpdate=true
     }

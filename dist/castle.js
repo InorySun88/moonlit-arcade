@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube} from './geometry.js'
-export const worldMaps=['slate','wall','night','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
+export const worldMaps=['sigil','hide','brocade','fox','wing','slate','wall','night','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
 
 // One bay of the arcade. Each archivolt has a separate profile, radial joints and a pointed crown.
 function archivolt(radius,thick,depth,offset,stones=9){
@@ -440,6 +440,77 @@ export function buildCastle(scene,layout,kit,lights){
       }
     }
   }
+  // The two battle rooms share the gallery's stonework, reflection pass and draw batches.
+  const stages=[172,268]
+  for(const [lord,x] of stages.entries()){
+    put(plane,m.floor,x,-.006,0,23,17,1,0x9894b0,0,-PI/2)
+    put(new T.CircleGeometry(1,128),m.seal,x,0,0,3.39,3.39,1,0xffffff,0,-PI/2)
+    for(const r of [3.43,3.54,3.84])put(ring,m.bronze,x,-.052,0,r,r,.9,brass,0,-PI/2)
+    for(let i=0;i<48;i++){
+      const t=i*tau/48
+      gold(kit.star,x+3.681*sin(t),.012,3.681*cos(t),.059,.039,.074,t)
+    }
+    const depth=lord?-7.1:-5.68
+    for(let j=-2;j<=2;j++){
+      const px=x+j*4.55
+      opening(px,0,depth,0,.6,.46)
+      if(j!==0){
+        put(glass,lord?m.ruby:m.glass,px,.51,depth-.16,3.93,3.85,1,0xa4c1d5)
+        for(const a of [-1,0,1])gold(cube,px+a*.89,2.01,depth,.061,3.31,.07)
+        box(px,.24,depth,4.5,.52,.48)
+        beamSites.push([px,-1,depth,0,-1])
+      }
+      for(const side of [-1,1]){
+        const u=px+side*2.275
+        if(side===1||j===-2){
+          pillar(u,0,depth,.46,.62)
+          standard(u,2.64,depth+.53,0,.925,2.98)
+          shrine(u,0,depth+1,.71)
+          if(j!==-1&&j!==0)vine(u,4,depth+.63,0,2.61)
+        }
+      }
+    }
+    if(lord){
+      for(let i=0;i<4;i++)stone(x,.06+i*.122,depth+2-i*.48,7.1-i*.62,.152,2.88)
+      // Keep the full blood moon in the arch. The raised reliquary sits below its horizon.
+      shrine(x,.49,depth+.48,0,.574)
+      for(const side of [-1,1]){
+        const px=x+side*1.69
+        put(kit.reredos,m.bronze,px,.49,depth+.32,.34,.48,.48,brass)
+        standard(px,3.49,depth+.76,0,.55,3.87)
+        for(let j=0;j<4;j++){
+          const z=depth-.2-.98*j
+          put(kit.spire,m.stone,px+side*.27*j,.57,z,.26+rand()*.24,.47+.16*j,.46,pale)
+        }
+      }
+      for(const side of [-1,1])for(let i=0;i<4;i++)candles(x+side*(2.96-.3*i),.14+i*.12,depth+3.15-.48*i,6,.21)
+    }else{
+      stone(x,.052,depth,4.66,.108,.52)
+      for(let j=-8;j<=8;j++)gold(kit.rail,x+j*.247,.11,depth,.53,.58,.53)
+      stone(x,.711,depth,4.5,.087,.38)
+    }
+    for(const s of [-1,1]){
+      for(let k=-1;k<2;k++){
+        const px=x+s*4.55,z=k*3.86
+        pillar(px,0,z,.8,.81)
+        opening(px,0,z-1.93,PI/2,.51,.8)
+        standard(px-s*.52,3.18,z,-s*PI/2,1.42,3.3)
+        candles(px-s*.84,.008,z,12,.52,true)
+        roses(px-s*1.22,.01,z,1.48,36)
+      }
+      for(let j=0;j<4;j++){
+        const a=.36+.316*j,px=x+s*3.93*sin(a),z=-3.94*cos(a)
+        const h=j===0?.11:j===2?.37:.206
+        put(drum,m.edge,px,h/2,z,.381,h,.381)
+        gold(drum,px,h,z,.388,.027,.388)
+        candles(px,h+.013,z,7,.291,true)
+        roses(px,.008,z,.71,13)
+      }
+      roses(x+2.18*s,.004,1.23,1.32,23)
+      candles(x+3.44*s,0,1.66,8,.24)
+    }
+    roses(x,.005,-1.23,3.46,110)
+  }
   layout.index()
   // All copies share geometry. Only upload transforms for the surrounding bays.
   const batches=[]
@@ -448,7 +519,7 @@ export function buildCastle(scene,layout,kit,lights){
     obj.count=0
     obj.frustumCulled=false
     if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat))obj.layers.enable(1)
-    if(mat!==m.floor)obj.layers.enable(2)
+    if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)
     scene.add(obj)
     batches.push({parts,obj})
   }
@@ -474,5 +545,5 @@ export function buildCastle(scene,layout,kit,lights){
     nearest=lanterns.slice().sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos)).slice(0,10)
     U.lamps.value.forEach((v,i)=>v.copy(nearest[i]))
   }
-  return {update,flames,beamSites}
+  return {update,flames,beamSites,stages}
 }

@@ -82,6 +82,9 @@ void main(){
   #endif
   #ifdef FLOOR
     coord=P.xz*.316;
+    #ifdef SEAL
+      coord=UV;
+    #endif
   #endif
   #ifdef ORNAMENT
     coord=UV;
@@ -93,6 +96,9 @@ void main(){
     vec3 tex=texture2D(pattern,coord).rgb;
     #ifdef GLASS
       extra=tex*vec3(.9,1.41,1.76)*.83;
+      #ifdef RUBY
+        extra=tex.bgr*vec3(1.26,.46,.581);
+      #endif
       albedo*=.17;
     #else
       albedo*=tex;
@@ -113,6 +119,12 @@ void main(){
         gloss=66.+puddle*125.;
         spec=.28+puddle*.54;
         grad*=mix(.88,.085,puddle);
+        #ifdef SEAL
+          grad*=.28;
+          albedo*=1.21;
+          albedo.r+=.033*ht;
+          extra+=tex*vec3(.21,.14,.08)*(.86+.19*cos(time*1.7-length(UV-.5)*28.));
+        #endif
         grad+=.0055*vec2(sin(42.*P.x+6.3*P.z+time*.46),sin(76.*P.z+sin(18.*P.x)+time*.93));
       #else
         ao=.85+.15*smoothstep(.03,.27,ht);
@@ -205,20 +217,20 @@ export function lighting(scene,tex){
   }
   const surfaces={
     stone:make('ROCK',tex.wall),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
-    floor:make('FLOOR',tex.slate),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
-    glass:make('GLASS',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),
+    floor:make('FLOOR',tex.slate),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
+    glass:make('GLASS',tex.glass),ruby:make('GLASS RUBY',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),
     artworks:[0,1,2,3].map(i=>make('PICTURE',tex['painting'+i]))
   }
   const sky=new T.Mesh(new T.SphereGeometry(144,64,24),new T.ShaderMaterial({
-    uniforms:{image:{value:tex.night}},side:T.BackSide,depthWrite:false,
+    uniforms:{image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 ray;
     void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
-    fragmentShader:`varying vec3 ray;uniform sampler2D image;
+    fragmentShader:`varying vec3 ray;uniform sampler2D image;uniform float stage;
     void main(){
       vec3 d=normalize(ray);
-      float a=atan(d.x,-d.z)-.91;
+      float a=atan(d.x,-d.z)-(stage>.5?0.:.91);
       a=atan(sin(a),cos(a));
-      float alt=asin(clamp(d.y,-1.,1.));
+      float alt=asin(clamp(d.y,-1.,1.))+(stage>.5?.083:0.);
       float u=.5+a/1.468;
       if(abs(a)>.726){
         float strip=.341+.151*cos((abs(a)-.726)*4.58);
@@ -232,6 +244,7 @@ export function lighting(scene,tex){
       float fade=smoothstep(.188,.297,alt);
       bg=mix(bg,vec3(.005,.012,.034),fade);
       bg=mix(bg,vec3(.039,.077,.136),1.-smoothstep(-.23,-.082,alt));
+      if(stage>1.5)bg=mix(bg,vec3(bg.b*1.67,bg.g*.25,bg.r*.38),smoothstep(.04,.28,bg.b));
       gl_FragColor=vec4(bg,1.);
     }`
   }))
@@ -303,6 +316,7 @@ export function atmosphere(scene,map,world,U){
   for(const c of map.tiles.values())for(let j=0;j<23;j++){
     dust.push([c.x+7.6*(rand()-.5),c.h+.51+rand()*5.3,c.z+7.6*(rand()-.5),.009+rand()**2*.044])
   }
+  for(const x of world.stages)for(let i=0;i<245;i++)dust.push([x+12*rand()-6,.16+4.3*rand(),rand()*10-6,.01+rand()*.04])
   lights(dust,false)
   // A camera-facing cross section follows each slanted shaft into the nave.
   const g=new T.BufferGeometry(),p=[],coords=[],indices=[],axes=[]

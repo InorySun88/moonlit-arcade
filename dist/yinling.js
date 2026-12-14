@@ -33,6 +33,9 @@ export function createYinling(tex,kit){
     const tail=bone(side+' tail',hips,s*13.81,109,-4.18),tip=bone(side+' tip',tail,s*20.81,77,-7)
     return {arm,elbow,hand,thigh,shin,foot,tail,tip,lock,s}
   })
+  const grip=limbs[0].hand
+  const knuckles=bone('grip',grip,-20.22,88.18,3),fingers=bone('fingers',knuckles,-19.96,84.8,3)
+  const curl=y=>y>86?[grip,knuckles,fade(y,88.8,87.36)]:[knuckles,fingers,fade(y,85.6,83.76)]
   const hairRoot=bone('nape',head,0,160.57,-8),hairMid=bone('hair',hairRoot,0,145,-13),hairTip=bone('ends',hairMid,0,124,-16)
   function add(g,m,joint){
     const p=g.attributes.position,ids=new Uint16Array(p.count*4),weights=new Float32Array(p.count*4)
@@ -317,9 +320,9 @@ export function createYinling(tex,kit){
         const x=hx+s*(.28+.24*t-(2.21-.18*j)*t*t+.079*j-.14*sq(j-1.8))
         return [x+r*sin(a),88.19+.17*sq(j-1.91)-size*t,.72+1.46*j+t*(j-1.5)*.34+.21*t+r*cos(a)]
       }
-      add(grid(12,14,(u,v)=>finger(u*tau,1-v),true),skin,hand)
+      add(grid(12,14,(u,v)=>finger(u*tau,1-v),true),skin,s<0?curl:hand)
       const [x,y,z]=finger(s*PI/2,.856)
-      add(ellipsoid(0,0,0,.095,.48,width*.56,12).rotateZ(-s*.424).translate(x,y,z),nail,hand)
+      add(ellipsoid(0,0,0,.095,.48,width*.56,12).rotateZ(-s*.424).translate(x,y,z),nail,s<0?curl:hand)
     }
     add(rings([[85.17,.09,.11,6.83,hx-s*1.78],[85.71,.61,.57,6.97,hx-s*1.69],[86.49,.66,.68,6.97,hx-s*1.64],[89.4,.84,.93,6.37,hx-s*1.34],[90.84,1.17,1.36,5.22,hx-s*.82],[92.47,1.19,1.62,4.28,hx-s*.56],[93.78,.26,.3,3.06,hx]],16,19),skin,hand)
     const legRows=[[9,3.01,3.4,-1,8.66],[18,3.67,4.22,-1.61,8.7],[30,4.68,5.68,-1.85,8.81],[40,5.34,6.33,-1.23,8.83],[48,4.36,5.06,.66,8.76],[54,4.68,5.23,1.44,8.68],[58,4.82,5.32,1.57,8.51],[63,5.41,6.42,1.17,8.29],[71,6.8,8.1,.44,8.27],[82,7.43,8.98,.1,8.45],[90,8.11,9.09,-.51,8.34],[97,7.14,8.7,-1,8.22]]
@@ -382,16 +385,16 @@ export function createYinling(tex,kit){
   const upperRest=Math.atan2(2.1,42),lowerRest=Math.atan2(-2.4,43)
   const inverseHip=new T.Quaternion(),boot=new T.Quaternion(),rot=new T.Euler()
   const ankle=V(),hip=V()
-  function positionLeg(s,cycle,thigh,shin,foot,run,length,ground){
+  function positionLeg(s,cycle,thigh,shin,foot,run,length,ground,plant){
     const p=(cycle/tau+.75)%1,contact=.566-.254*run
     const u=clamp((p-contact)/(1-contact))
     const swing=sin(PI*u)
-    const pitch=stride*(-.115*(1-fade(p,0,.083))+
+    const pitch=plant?plant[3]:stride*(-.115*(1-fade(p,0,.083))+
       (.68+.36*run)*fade(p,.304-.178*run,contact+.06)*(1-fade(u,.22,.85))-.115*fade(u,.74,.978))
     const contactY=max(11*cos(pitch)-1.7*sin(pitch),10.73*cos(pitch)+19.12*sin(pitch),10.61*cos(pitch)+21.73*sin(pitch),9.93*cos(pitch)+23.5*sin(pitch))
-    const lift=(4.3+14.5*run)*swing**1.3*(1.34-.74*u)*stride
-    const z=lerp(7.21*s+1.63,length*(.219-.081*run-p+fade(u,0,1)),stride)
-    const x=lerp(s*11.84+1.49,s*7.24,stride)
+    const lift=plant?plant[2]:(4.3+14.5*run)*swing**1.3*(1.34-.74*u)*stride
+    const z=plant?plant[1]:lerp(7.21*s+1.63,length*(.219-.081*run-p+fade(u,0,1)),stride)
+    const x=plant?plant[0]:lerp(s*11.84+1.49,s*7.24,stride)
     const y=ground?ground(x,z):0
     ankle.set(x-hips.position.x,contactY+lift+y-hips.position.y,z).applyQuaternion(inverseHip)
     hip.copy(base[thigh.i]).sub(base[hips.i])
@@ -407,6 +410,7 @@ export function createYinling(tex,kit){
     foot.quaternion.copy(hips.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert().multiply(boot)
   }
   function pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null){
+    knuckles.rotation.z=fingers.rotation.z=0
     const run=fade(speed,1.8,4.2), idle=sin(t*2.16),f=1-exp(-dt*10)
     stride=lerp(stride,fade(speed,0,1),f)
     const length=141+94*run
@@ -448,5 +452,46 @@ export function createYinling(tex,kit){
     return Math.floor((oldPhase+advance+PI*.5)/PI)!==Math.floor((oldPhase+PI*.5)/PI)
   }
   pose(0,1,0)
-  return {root,pose}
+  function combat(t,{wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0}){
+    const idle=sin(t*2.72),flow=sin(t*1.57),air=wind+follow*.66+hop+.42*dodge
+    stride=0
+    knuckles.rotation.z=1.24;fingers.rotation.z=1.17
+    const crouch=wind*6+charge*5+guard*5+follow*5+dodge*11+hit*5
+    const k=fade(fall,.05,.84),bow=fade(fall,.43,1)
+    hips.position.set(.71*idle-6.2*k+3*wind,93.2+.49*idle-crouch-38.3*k+4.12*win,1.6*charge)
+    hips.rotation.set(.041+.052*wind,-.19-.29*wind+.39*follow,-.012+.066*wind+.041*k)
+    inverseHip.copy(hips.quaternion).invert()
+    spine.rotation.set(.055+.1*wind+.145*follow+.135*dodge-.273*hit+.38*bow-.049*win,-.11-.34*wind+.48*follow,.012+.14*wind-.12*follow-.19*hit+.11*bow)
+    chest.rotation.set(-.012*idle+.096*bow,-.04+.017*flow-.21*wind+.28*follow+.4*cast,.01+.1*dodge)
+    neck.rotation.set(-.018-.033*guard+.19*bow,.136+.16*wind-.23*follow,.016*flow)
+    head.rotation.set(-.034+.023*flow-.121*follow-.21*hit+.287*bow+.113*draw,.134+.31*wind-.544*follow-.26*cast-.51*win,-.02-.1*wind+.1*hit-.197*bow)
+    eyes.value.set(4.85+.63*flow,-1.84+hop*.59,max(bow,hit*.87,1-abs(t%4.16-2.63)/.109))
+    for(const {s,arm,elbow,hand,thigh,shin,foot,tail,tip,lock} of limbs){
+      const main=s<0
+      const back=main?0:1
+      const fz=main?-18-13*charge-.46*idle:20+12*charge
+      const f=main?[lerp(-13+3*win,-21,k),lerp(fz+12*win,32,k),3*wind+18*hop,.014+.226*charge+hop*.34]:
+        [lerp(14-4*win,11,k),lerp(fz-11*win,-39,k),11*hop,.018+1.158*k+.41*hop]
+      positionLeg(s,0,thigh,shin,foot,0,0,null,f)
+      if(main){
+        arm.rotation.set(-.49+.033*idle-.49*wind-.624*swing-.53*guard-.33*follow+.56*draw+.29*hit+.36*bow+.39*win,
+          .123+.43*cut-.69*wind+.81*follow+.71*guard+.22*cast,-.128-.21*wind+.16*follow-.62*draw-.47*cast-.24*hit,'YXZ')
+        elbow.rotation.set(-.874-.067*idle-.38*wind+.67*swing+.255*follow-.62*guard+.59*bow+.48*win+.3*draw,0,.043+.25*guard)
+        hand.rotation.set(.74+.54*cut-.29*wind+.47*swing+.57*follow-.21*guard-.3*cast-.67*rise+.43*win,.194-.36*wind+.28*follow,.16+.07*idle-.51*wind+.38*follow)
+      }else{
+        arm.rotation.set(-.11+.044*flow+.51*swing-.716*guard-.24*wind-.98*cast+.13*hit-.4*bow,
+          -.39-.18*guard+.53*swing,.34+.46*swing+.37*dodge+.41*cast+.13*wind-.23*guard,'YXZ')
+        elbow.rotation.x=-.99-.054*flow+.37*swing-.56*guard-.21*wind+.47*bow+.31*win
+        hand.rotation.set(.18+.16*cast,.19+.13*wind,-.22+.13*idle+.51*cast)
+      }
+      lock.rotation.set(-.082-.21*follow-.31*hit+.49*bow,-.061*wind,s*(.022*flow+.06*air))
+      tail.rotation.set(.08+.03*idle+.403*air-.13*hit+.1*back,.12*flow+.386*(wind-follow),s*(.022+.018*flow+.19*air+.26*bow))
+      tip.rotation.set(.12*flow+.24*follow-.61*k,-.23*air,.04*flow+.187*(wind-follow)+s*.24*k)
+    }
+    hairRoot.rotation.set(.083+.2*wind+.061*follow-.47*bow,-.114+.36*(follow-wind),.039*flow+.12*wind)
+    hairMid.rotation.set(.023*idle+.22*air-.22*hit-.31*bow,.167*(wind-follow),.04*flow+.27*follow)
+    hairTip.rotation.set(.058*flow+.41*charge+.263*follow-.19*hit,.14*idle-.28*follow,.066*idle+.219*wind)
+    for(const [i,lock] of curls.entries())lock.rotation.set(.04*idle+.14*air,.098*flow-.27*wind,both[i]*(.037*flow+.164*air))
+  }
+  return {root,pose,combat,grip,head}
 }

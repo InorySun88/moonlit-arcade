@@ -94,5 +94,12 @@ for(const speed of [1.69,4.15]){
     if(speed<2)assert(low<.002,'support foot off floor during walk')
   }
 }
+for(const pose of [{},{draw:1},{guard:1},{wind:1},{swing:1,charge:1},{follow:1},{hit:1},{dodge:1},{fall:1},{win:1},{cast:1}]){
+  y.combat(2.7,pose)
+  y.root.updateMatrixWorld(true)
+  assert(Math.abs(Math.min(...contacts()))<.002,'combat foot contact '+JSON.stringify(pose))
+  assert(y.grip.getWorldPosition(v).y>.38,'combat hand height')
+  if(pose.fall)assert(y.head.getWorldPosition(v).y<1.13,'defeat pose')
+}
 console.log(heads.toFixed(2)+' heads, unit skin weights, grounded boots, '+textures.length+' local textures.')
 console.log('All 205 cells reachable, 126 door directions tested, intact walls, '+triangles+' character triangles.')

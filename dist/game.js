@@ -1,4 +1,8 @@
 import * as T from './vendor/three.js'
+import {fieldEvents} from './field.js'
+import {createJourney} from './rpg.js'
+import {createDuel} from './duel.js'
+import {createPlay} from './play.js'
 import {ambience} from './sound.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps} from './yinling.js'
@@ -17,7 +21,7 @@ const json=async name=>{
   if(!res.ok)throw Error('Missing '+name)
   return res.json()
 }
-let cn=navigator.language.toLowerCase().startsWith('zh')
+let cn=true
 const txt=(en,zh)=>cn?zh:en
 function fail(error){
   console.error(error)
@@ -32,14 +36,18 @@ async function boot(){
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
   load.value=14
-  const [data,parts,tex]=await Promise.all([json('area'),json('sculta'),loadTextures([...worldMaps,...portraitMaps])])
+  const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),loadTextures([...worldMaps,...portraitMaps]),json('rules/world-map')])
   load.value=55
   const map=buildMap(data),kit=solidKit(parts)
   const lights=lighting(scene,tex),{U}=lights
   const world=buildCastle(scene,map,kit,lights)
   atmosphere(scene,map,world,U)
   const hero=createYinling(tex,kit)
-  const player=hero.root.position
+  const player=V()
+  let storage
+  try{storage=window.localStorage}catch{}
+  const trip=createJourney(source,map,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178)
+  const events=fieldEvents(scene,map,trip,kit,tex)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
   const ambient=new T.HemisphereLight(0xd5e8ff,0xbb7d7a,.92)
@@ -69,7 +77,24 @@ async function boot(){
   let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const paused=()=>prefs.open||chart.open
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip})
+  let play
+  const paused=()=>prefs.open||chart.open||$('satchel').open
+  const persist=()=>{if(trip.active&&view==='walk'&&!duel.active)trip.save(player,yaw)}
+  addEventListener('pagehide',persist)
+  const reset=saved=>{
+    yaw=saved.yaw;pitch=-.068;heading=PI-yaw;dist=1.67;shoulder=.384
+    player.set(saved.x,map.floor(saved.x,saved.z),saved.z)
+    velocity.setScalar(0);portrait=false;entrance=null
+    currentRoom=-1;stamp()
+  }
+  function startWalk(){
+    const saved=trip.begin()
+    for(const k of Object.keys(trip.state.visited))if(k.startsWith('0:'))seen.add(+k.slice(2))
+    if(player.distanceToSquared(V(saved.x,player.y,saved.z))>.001)reset(saved)
+    play.fieldUI()
+    if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
+  }
   const active=k=>held.has(k)?1:0
   function hint(text){
     caption('toast',text)
@@ -109,27 +134,33 @@ async function boot(){
     wake()
   }
   function title(){
+    persist()
+    if(duel.active)play.end()
     player.set(-.3,0,1.88)
     light=false
     $('fire').setAttribute('aria-pressed','false')
     portrait=false
     setView('title')
+    $('play').lastElementChild.textContent=trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
   }
   function enter(){
     if(motion.checked&&view==='title')entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
     yaw=.132;pitch=-.068;dist=1.62;heading=PI-yaw;shoulder=.384
     portrait=false
     setView('walk')
+    startWalk()
     graphics.focus({preventScroll:true})
   }
   function free(){
     if(view==='free'){
       ;({yaw,pitch,dist,shoulder,portrait,heading}=savedCam)
       setView('walk')
+      if(savedCam.title||!trip.active||trip.state.battle||trip.receipt)startWalk()
     }else{
+      persist()
       if(view==='title'){
         heading=hero.root.rotation.y
-        savedCam={yaw:.132,pitch:-.068,dist:1.62,shoulder:.384,portrait:false,heading:PI-.132}
+        savedCam={title:true,yaw:.132,pitch:-.068,dist:1.62,shoulder:.384,portrait:false,heading:PI-.132}
       }else savedCam={yaw,pitch,dist,shoulder,portrait,heading}
       freeFov=+ $('lens').value
       setView('free')
@@ -232,8 +263,30 @@ async function boot(){
   }
   function draw(dt){
     time+=dt
-    move(dt)
-    frameCamera(dt);stamp()
+    if(!duel.active){
+      move(dt)
+      frameCamera(dt);stamp()
+      hero.root.position.copy(player)
+      if(view==='walk'&&trip.active)play.walk(player,yaw)
+    }
+    events(duel.active?'duel':view,time,player,yaw)
+    if(duel.active){
+      const arena=duel.update(time,dt,play.speed)
+      const p=hero.root.position
+      U.hero.value.copy(p);U.torch.value=0
+      key.position.copy(p).add(V(.84,2.39,1.47))
+      rim.position.copy(p).add(V(-1.79,1.29,-1.1))
+      fill.position.copy(p).add(V(-2.04,.87,.63))
+      for(const l of [key,fill,rim])l.target.position.copy(p)
+      key.target.position.y+=.91
+      lamp.position.copy(p).add(V(.24,1.71,.37));lamp.intensity=.12
+      nearby.position.set(arena.x+2.52,1.97,-.21)
+      nearby.color.setHex(arena.lord?0xff4145:0xffbd91);nearby.intensity=arena.lord?2.17:.83
+      world.update(camera.position)
+      pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked)
+      return
+    }
+    nearby.color.setHex(0xffad63)
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
     if(hero.pose(time,dt,walkSpeed,turn,look,view==='title'?.018:0,view==='walk'?support:null))audio.step()
     const pos=camera.position
@@ -294,7 +347,8 @@ async function boot(){
       d.showModal()
       if(d===chart)$('rooms').querySelector('.here')?.scrollIntoView({block:'nearest',inline:'center'})
     }
-    for(const modal of [prefs,chart]){
+    play=createPlay({trip,duel,camera,release,reset,hint,preferences:()=>open(prefs),sound:audioToggle,translate:txt})
+    for(const modal of [prefs,chart,$('satchel')]){
       modal.onclose=()=>{release();wake();graphics.focus({preventScroll:true})}
       modal.addEventListener('click',e=>{
         const r=modal.getBoundingClientRect()
@@ -304,16 +358,17 @@ async function boot(){
     function localize(){
       document.documentElement.lang=cn?'zh-CN':'en'
       caption('language',txt('中文','EN'))
-      $('play').lastElementChild.textContent=txt('Enter as Yinling','扮演银绫')
+      $('play').lastElementChild.textContent=trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
+      caption('subtitle',txt('YINLING   ·   CARD RPG','银绫　·　卡牌冒险'))
       $('fly').lastElementChild.textContent=txt('Free camera','自由镜头')
       caption('settingsTitle',txt('Camera & light','镜头与光影'))
       caption('restart',txt('Title screen','返回标题'))
       caption('chartTitle',txt('Moonlit Arcade','月下回廊'))
-      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height.','左侧摇杆移动，拖动环视，双指缩放。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. V switches cameras. P cycles through close-up, full figure and follow views. F lights the lantern. M opens the map. K saves a photo. H hides the controls.','拖动或用方向键环视，滚轮缩放。V 切换镜头，P 切换特写、全身与跟随视角，F 提灯，M 地图，K 保存照片，H 隐藏界面。'))
+      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. E interacts. B opens equipment and J opens your deck. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. O toggles sound. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，E 调查，B 装备，J 牌组。战斗时用 1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，O 声音，K 保存照片，H 隐藏界面。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
-      for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',sound:'声音 (B)',full:'全屏',configBtn:'设置 (Esc)',switch:'切换自由镜头 (V)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
+      for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',sound:'声音 (O)',full:'全屏',configBtn:'设置 (Esc)',switch:'切换自由镜头 (V)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
         const b=$(id)
         b.dataset.en??=b.getAttribute('aria-label')
         b.title=txt(b.dataset.en,zh)
@@ -345,6 +400,13 @@ async function boot(){
       const prompt=txt('Travel to a room…','选择房间前往…')
       picker.setAttribute('aria-label',prompt)
       picker.replaceChildren(new Option(prompt,''))
+      $('landmarks').replaceChildren()
+      for(const [id,en,zh] of [[0,'Moon gate','月门前厅'],[1,'First duel','烛火祭坛'],[2,'Chests','藏兵侧室'],[18,'Rest','篝火小憩'],[43,'Lord','领主之间'],[44,'Trials','秘仪']]){
+        const btn=document.createElement('button'),zone=map.zones.get(id)
+        btn.textContent=txt(en,zh)
+        btn.onclick=()=>jump(zone,zone.cells[0])
+        $('landmarks').append(btn)
+      }
       picker.onchange=()=>{const zone=map.zones.get(Number(picker.value));if(picker.value&&zone)jump(zone,zone.cells[0])}
       container.replaceChildren()
       const note=()=>caption('mapNote',txt('Choose a room to travel there. Gold marks visited rooms.','选择房间即可前往。金色表示到过的房间。'))
@@ -434,9 +496,11 @@ async function boot(){
         if(e.code==='KeyM'&&chart.open)chart.close()
         return
       }
+      if(view==='walk'&&play.key(e)){e.preventDefault();return}
+      if(duel.active&&e.code!=='KeyK')return
       if(e.code==='Escape'){e.preventDefault();open(prefs);return}
       if(e.repeat)return
-      if(e.code==='KeyB'){audioToggle();return}
+      if(e.code==='KeyO'){audioToggle();return}
       if(e.code==='KeyF'&&e.shiftKey){fullscreen();return}
       if((e.code==='Enter'||e.code==='Space')&&e.target.tagName==='BUTTON')return
       if(view==='title'){
@@ -458,10 +522,10 @@ async function boot(){
     })
     window.addEventListener('keyup',e=>held.delete(e.code))
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{release();audio.pause(document.hidden);last=performance.now()})
-    graphics.onwheel=e=>{e.preventDefault();zoom(clamp(e.deltaY*.0013,-.25,.25))}
+    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);last=performance.now()})
+    graphics.onwheel=e=>{e.preventDefault();if(duel.active)return;zoom(clamp(e.deltaY*.0013,-.25,.25))}
     graphics.onpointerdown=e=>{
-      if(paused()||view==='title')return
+      if(paused()||view==='title'||duel.active)return
       if(e.pointerType==='touch'&&body.classList.contains('quiet'))body.classList.remove('quiet')
       graphics.setPointerCapture(e.pointerId)
       pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})

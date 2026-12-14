@@ -1,0 +1,566 @@
+import * as T from './vendor/three.js'
+import {V,PI,tau,sin,cos,max,min,abs,lerp,fade,grid,join,tube,rings,ellipsoid,random} from './geometry.js'
+import {sculptHead} from './face.js'
+
+const sides=[-1,1]
+// A tapered tube following an arbitrary spine. Transport its cross section so the UV seam stays on the back.
+function sweep(points,n=10,steps=points.length*4,depth=1,repeat=1){
+  const spline=new T.CatmullRomCurve3(points.map(([x,y,z])=>V(x,y,z)))
+  const frames=spline.computeFrenetFrames(steps,false)
+  const rows=Array.from({length:steps+1},(_,i)=>spline.getPointAt(i/steps))
+  const stops=spline.getLengths(points.length-1)
+  let k=1
+  return grid(n,steps,(u,v)=>{
+    const q=v*stops.at(-1)
+    while(k<points.length-1&&stops[k]<q)k++
+    const t=(q-stops[k-1])/(stops[k]-stops[k-1])
+    const r=lerp(points[k-1][3],points[k][3],t)
+    const j=Math.round(v*steps)
+    const p=rows[j].clone().addScaledVector(frames.normals[j],-r*cos(tau*u)).addScaledVector(frames.binormals[j],r*depth*sin(tau*u))
+    return [...p.toArray(),u,v*repeat]
+  },true)
+}
+export function createFoe(id,tex){
+  for(const map of [tex.hide,tex.wing,tex.brocade,tex.pearl]){
+    if(map.wrapT===T.RepeatWrapping&&map.wrapS===T.RepeatWrapping)continue
+    map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
+  }
+  const root=new T.Group(), animations=[], batches=new Map(),rand=random(912)
+  const fox=id==='lord_0',secret=id.startsWith('secret_'),lord=fox||secret
+  const doll=id==='corridor_cc003',witch=id==='corridor_cc005',elf=id==='corridor_cc010',song=id==='corridor_ch3007'
+  const crow=id==='mob_0_1',gargoyle=id==='mob_0_2',wolf=id==='corridor_cc009',moth=id==='corridor_cc007'
+  const snake=id==='mob_0_0',spider=id==='corridor_cc004'
+  const pulse={value:0},ash={value:0}
+  const energy=fox?0xff3846:secret?[0xff1355,0x32e4ff,0xb079fe][+id.at(-1)]:snake?0xff870e:witch?0x2fe6bb:elf?0x8ee257:spider?0xff2931:0xb691ff
+  const material=(color,map=null,metalness=.08,roughness=.58,emissive=0)=>new T.MeshStandardMaterial({
+    color,map,metalness,roughness,emissive,side:T.DoubleSide
+  })
+  const gold=material(0xf7bc65,null,.69,.29,0x281303), darkGold=material(0xa1704c,tex.carving,.51,.38)
+  const ivory=material(0xffe4c3), ink=material(0x10091b),blood=material(0x620a23)
+  const black=material(0x302033,null,.39,.24), scales=material(0xf7dffe,tex.hide,.17,.49)
+  const iris=material(energy,null,.31,.18,energy)
+  const light=new T.MeshBasicMaterial({color:energy,side:T.DoubleSide})
+  light.color.multiplyScalar(2.9)
+  const core=new T.MeshBasicMaterial({color:new T.Color(4.1,2.47,1.02),side:T.DoubleSide})
+  const plumage=material(0xc7aeed,tex.wing,.22,.48), stone=material(0x897d92,tex.wall,.12,.77)
+  function joint(parent,x=0,y=0,z=0){
+    const j=new T.Group();parent.add(j);j.position.set(x,y,z);return j
+  }
+  const torso=joint(root)
+  function add(group,m,g){
+    if(!batches.has(group))batches.set(group,new Map())
+    const list=batches.get(group)
+    if(!list.has(m))list.set(m,[])
+    list.get(m).push(g)
+  }
+  const ball=(group,m,x,y,z,w,h=w,d=w,n=18)=>add(group,m,ellipsoid(x,y,z,w,h,d,n))
+  const rod=(group,m,r,...p)=>add(group,m,tube(p,r,7))
+  const horn=(group,m,...p)=>add(group,m,sweep(p))
+  const loop=(group,m,x,y,z,r,w=.008,rx=0,ry=0)=>add(group,m,new T.TorusGeometry(r,w,6,40).rotateX(rx).rotateY(ry).translate(x,y,z))
+  const gem=(group,m,x,y,z,r,h=1)=>add(group,m,new T.OctahedronGeometry(r).scale(1,h,.77).translate(x,y,z))
+  const trail=(group,m,fn,r=.006,n=30)=>add(group,m,tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
+  const beads=(group,m,fn,r=.005,n=24)=>{for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
+  let height=1.53,shade=.52,lift=0
+  function lantern(parent,x,y,z,r){
+    const o=joint(parent,x,y,z)
+    o.scale.setScalar(r)
+    ball(o,light,0,0,0,.64,.83,.64)
+    ball(o,core,0,0,.23,.43,.55,.49)
+    for(let i=0;i<8;i++){
+      const a=i*tau/8
+      trail(o,gold,t=>[cos(a+t*.9)*sin(t*PI)*.85,2*t-1,sin(a+t*.9)*sin(t*PI)*.85],.053,14)
+    }
+    for(const v of [-1,1]){
+      loop(o,gold,0,v*.56,0,.681,.051,PI/2)
+      gem(o,gold,0,v*.976,0,.273,1.53)
+    }
+    gem(o,iris,0,-1.42,0,.126,1.88)
+    const l=new T.PointLight(energy,r*2.18,r*5.4,1.79)
+    o.add(l)
+    animations.push((t,p,a)=>{o.rotation.y=t*.4;o.rotation.z=.14*sin(t*3.72)+.27*a;l.intensity=r*(1.9+.36*sin(t*8.4)+a*3)})
+  }
+  function cobra(){
+    height=1.65;shade=.74
+    const path=[]
+    for(let i=0;i<=40;i++){
+      const v=i/40,a=v*3.8*PI+.48,r=.88-v*.56
+      path.push([cos(a)*r,.031+.149*fade(v,0,.21)+.082*v+.03*sin(a),sin(a)*r-.12,.014+.156*fade(v,0,.31)])
+    }
+    path.push([-.08,.35,-.09,.176],[.012,.52,-.172,.174])
+    add(root,scales,sweep(path,28,170,1,7))
+    const coils=Array.from({length:29},(_,i)=>{
+      const a=i*PI/14,span=.486-.229*i/28
+      return [span*sin(a),.235+.166*i/28,span*cos(a)-.207,.153]
+    })
+    add(root,scales,sweep(coils,24,89,1,3))
+    const chest=joint(torso,0,.391,-.13)
+    const throat=material(0x81525d,tex.hide,.33,.46,0x26121a)
+    const hood=material(0x881940,tex.hide,.2,.56,0x16000c)
+    const bone=[[0,.158,.172,0],[.26,.161,.153,.09],[.47,.143,.168,.167],[.74,.178,.162,.127],
+      [.941,.221,.19,.088],[1.14,.197,.144,.153],[1.241,.137,.127,.235]]
+    add(chest,scales,rings(bone,36,45,(a,y,w,d,z)=>[w*sin(a),y,z+d*cos(a),a/tau+.5,y*1.7]))
+    add(chest,throat,grid(26,57,(u,v)=>{
+      const a=(u-.5)*1.73,y=.06+1.1*v,z=.082+.081*sin(5.12*y-.842)+.13*fade(y,.82,1.21)
+      return [.181*sin(a),y,z+(.176+.004*sin(y*94))*cos(a)]
+    }))
+    for(let i=0;i<15;i++){
+      const y=.26+.053*i,z=.084+.081*sin(5.12*y-.842)+.13*fade(y,.82,1.21)
+      trail(chest,darkGold,t=>[.184*sin((t-.5)*1.63),y+.02*abs(t-.5),z+.177*cos((t-.5)*1.63)],.0051,14)
+    }
+    for(const s of sides){
+      function fin(u,v,back=0){
+        const span=sin(PI*v)**.64
+        return [s*(.108+.427*span*u*(.54+.74*v)),.492+.735*v+.046*span*u,
+          .114-.193*span*u+.082*span*sin(u*PI)+.013*sin(v*31)*u+back]
+      }
+      for(const b of [0,-.039])add(chest,b?scales:hood,grid(27,40,(u,v)=>[...fin(u,v,b),u,v],false,s<0))
+      for(let i=0;i<7;i++){
+        const v=.16+i*.114
+        trail(chest,darkGold,t=>fin(t,v+.076*t,.013),.0081)
+        const p=fin(.971,v+.066)
+        horn(chest,gold,[p[0]*.91,p[1]-.044,p[2],.023],[p[0],p[1],p[2],.02],[p[0]+s*.052,p[1]-.051,p[2]-.048,.0001])
+      }
+      trail(chest,gold,t=>fin(1,t),.016)
+      trail(chest,gold,t=>fin(.926,t),.005)
+      trail(chest,scales,t=>fin(.83,t,.008),.029)
+      const chain=t=>[s*.196*t,.523+.23*t**1.82,.371-.134*t*t]
+      beads(chest,gold,chain,.011,21)
+      trail(chest,gold,chain,.0048)
+    }
+    lantern(chest,0,.422,.388,.098)
+    const head=joint(chest,0,1.162,.209),jaw=joint(head,0,-.064,.037)
+    const brow=material(0xffc789,tex.hide,.45,.33)
+    add(head,scales,rings([[-.081,.066,.054,.202],[-.062,.135,.189,.139],[-.032,.162,.233,.105],[.045,.178,.216,.066],
+      [.091,.161,.163,.022],[.143,.088,.124,.003],[.154,.012,.01,.001]],40,32))
+    ball(head,blood,0,-.062,.167,.133,.024,.17)
+    ball(jaw,scales,0,-.021,.116,.134,.047,.183)
+    ball(jaw,blood,0,.009,.126,.123,.024,.168)
+    for(const s of sides){
+      const eye=joint(head,s*.134,.016,.213)
+      eye.rotation.set(0,s*.77,s*.36,'YXZ')
+      ball(eye,ink,0,0,0,.078,.045,.017)
+      ball(eye,light,0,0,.01,.054,.025,.015)
+      ball(eye,ink,0,0,.023,.006,.022,.004)
+      ball(eye,core,-.018,.009,.026,.006)
+      horn(head,brow,[s*.054,.015,.299,.014],[s*.155,.067,.194,.034],[s*.207,.095,.048,.048],[s*.284,.18,-.172,.001])
+      rod(head,gold,.009,[s*.048,-.066,.31],[s*.132,-.05,.249],[s*.176,-.034,.117],[s*.211,.028,-.017])
+      rod(jaw,darkGold,.009,[0,-.029,.296],[s*.101,-.028,.222],[s*.136,-.011,.104])
+      horn(head,ivory,[s*.081,-.051,.27,.02],[s*.083,-.109,.267,.015],[s*.074,-.163,.238,.0003])
+      for(let j=0;j<4;j++)horn(jaw,ivory,[s*.11,.007,.23-.039*j,.009],[s*.106,.04,.216-.039*j,.0002])
+      horn(jaw,blood,[0,.01,.239,.013],[0,.003,.377,.009],[s*.032,.025,.431,.0004])
+      horn(head,gold,[s*.038,.062,.248,.006],[s*.104,.129,.077,.017],[s*.141,.161,-.076,.012],[s*.168,.23,-.179,.0001])
+    }
+    gem(head,gold,0,.081,.217,.058,1.1);gem(head,light,0,.104,.235,.039,1.22)
+    animations.push((t,p,a,h,d)=>{
+      chest.rotation.set(.028*sin(2*t)-.49*p+.82*a-.27*h+1.42*d,.091*sin(t*1.3),.088*sin(1.71*t)+.38*d+.21*h)
+      head.rotation.set(.096+.065*sin(3*t)+.25*p-.46*a+.36*d,.08*sin(t*2),.056*cos(t*2.3))
+      jaw.rotation.x=.195+.081*sin(t*4)+.57*p+.44*a+.22*h
+    })
+  }
+
+  function lady(){
+    height=lord?1.91:1.76
+    const cloth=material(lord?0xf5b9c0:witch?0x33898c:elf?0x7fb76e:song?0xe5dbff:0x977ec3,
+      lord?tex.brocade:elf?tex.carving:tex.wing,.12,.56)
+    const velvet=material(lord?0x540623:elf?0x183932:witch?0x073044:0x312034,null,.12,.64)
+    const satin=material(lord?0x360c24:elf?0x4d3021:doll?0x201624:0x201631,tex.pearl,.14,.39)
+    const faceTex=lord?tex.fox:tex.anime,skin=material(doll?0xe7daff:0xffd5be,null,.01,.74)
+    const bone=song?ivory:gold,flower=lord?blood:velvet
+    const breast=joint(torso,0,1.02,0)
+    const neck=joint(breast,0,.542,0)
+    const eyes={value:V()}
+    neck.scale.setScalar(.01034)
+    const head=joint(neck,0,-156,.02)
+    sculptHead({tex:{anime:faceTex},head,eyes,add(g,m){
+      if(!lord&&m.map)m.color.set(elf?0xffe0bd:0xdfd9fe)
+      add(head,m,g)
+    }})
+    // Parted crown and curled temple locks.
+    add(head,satin,grid(64,33,(u,v)=>{
+      const a=u*tau,y=156.8+8.9*max(0,cos(a))**1.6
+      const f=(1-v)*Math.acos((y-165.55)/11.08)
+      return [sin(a)*8.61*sin(f),165.55+11.08*cos(f),-1.34+10.16*cos(a)*sin(f),u*4,v]
+    },true))
+    if(doll||witch||fox)ball(head,satin,0,172.3,-10.7,7.6,8.11,7.4,26)
+    const hair=joint(breast,0,.698,-.048)
+    for(const s of sides){
+      if(fox||elf){
+        const ear=joint(head,s*6.13,elf?163:173,-2)
+        ear.rotation.z=-s*(elf?1.3:.39)
+        add(ear,fox?satin:skin,rings([[-2,2.83,2.93,0],[2.4,3.67,2.43,-.11],[7,1.83,1.52,-1.28],[12,.033,.026,-2]],24))
+        add(ear,fox?blood:ivory,rings([[.2,1.36,.77,1.91],[2.3,2.23,.41,2.13],[6,1.12,.31,.78],[10,.016,.016,-.97]],18))
+        for(let j=0;j<5;j++)horn(ear,fox?ivory:skin,[j*.69-1.38,1.3,2.3,.49],[j*.81-1.46,3+rand()*1.61,2.94,.01])
+      }
+      for(let k=0;k<6;k++){
+        const r=k/5
+        horn(head,satin,[s*(.81+r*2.6),174+r,4.2-r,.8],[s*(2.51+r*2),170+r,8.16-r,1.91],
+          [s*(6.61+r),165.14+r*2,6.14-r,1.13],[s*(7.58-r),161.16+r,3.43-r,1],
+          [s*(5.16+r),154.43+r*1.21,6.53+r,.48],[s*(8.3+r),146.58+r*4,7+r,.01])
+      }
+      if(!doll)for(let j=0;j<18;j++){
+        const r=j/17,y=-(.412+rand()*.66),x=.043+r*.105
+        const wave=.028+rand()*.037,z=rand()*.111,phase=rand()*tau
+        const p=Array.from({length:13},(_,k)=>{
+          const t=k/12,h=t*y,f=sin(PI*t)
+          return [s*(.051+x*fade(t,.05,.57)+wave*sin(t*10+phase)*t),h,-z-.19*t-.071*f+.054*t*cos(13*t+phase),.0006+(.019+.023*rand())*(1-t**2.52)]
+        })
+        add(hair,satin,sweep(p,11,48,.77))
+      }
+      for(let j=0;j<(lord?4:2);j++){
+        const a=j*1.84,px=s*(8.27+1.61*cos(a)),py=168.73+2.61*sin(a),pz=-3.72+2.88*j
+        for(let m=0;m<7;m++)add(head,flower,ellipsoid(0,1,0,.77,1.67,.32,10).rotateZ(m*tau/7).rotateY(.71*s).translate(px,py,pz))
+        ball(head,bone,px+s*.36,py,pz+.65,.63)
+        if(j>1)continue
+        for(let k=0;k<2;k++){
+          const length=11+k*4+j
+          beads(head,gold,t=>[s*(8.01+1.23*k+sin(t*2)),166-t*length,pz+t*1.8],.224,14)
+          gem(head,iris,s*(8.91+1.23*k),166-length,pz+1.8,.63,2.47)
+        }
+      }
+    }
+    for(let i=-5;i<=5;i++){
+      const a=i*.226,x=sin(a)*8.51,z=cos(a)*9.18-1,y=172.17+abs(i)*.36
+      const tall=lord?5.51-abs(i)*.76:1.97
+      horn(head,bone,[x,y,z,.6],[x*1.13,y+tall,z*1.042,.08])
+      gem(head,i%2?bone:iris,x,y+.31,z+.3,.55,1.84)
+    }
+    trail(head,gold,t=>[8.83*sin((t-.5)*2.47),172.18+abs(t-.5)*3.31,9.21*cos((t-.5)*2.47)-1],.224)
+    if(doll){
+      for(let i=0;i<5;i++)horn(head,black,[-4+i*.47,162-i,5.03,.061],[-3.77+i*.45,161.67-i,5.74,.06],[-3.91+i*.51,161.36-i,6.43,.023])
+    }
+    // Bodice, crossed lapels, high waist and a fluted, floor-length skirt.
+    add(breast,skin,rings([[.29,.1,.083],[.401,.177,.088],[.449,.153,.075],[.482,.061,.063],[.517,.048,.053],[.596,.05,.045]],32))
+    const fit=[[-.06,.181,.145,-.016],[.036,.144,.116,0],[.119,.122,.092,0],[.213,.13,.107,0],[.323,.172,.131,.019],[.386,.166,.108,.021],[.431,.179,.08,0],[.443,.138,.071,0]]
+    add(breast,cloth,rings(fit,42,38))
+    for(const s of sides){
+      const band=(t,u)=>[s*(.125-.2*t)+u*.048,.44-.283*t,.064+.091*sin(PI*t)**.71+.042*t]
+      add(breast,velvet,grid(5,26,(u,v)=>band(v,u-.5)))
+      for(const j of [-.5,.5])trail(breast,bone,t=>band(t,j),.0046)
+      trail(breast,gold,t=>[s*(.161*t),.336+.091*t*t,.16-.119*t*t],.0039)
+      beads(breast,ivory,t=>[s*(.132*t),.316+.097*t*t,.16-.067*t*t],.0039,21)
+      if(song||doll||elf)for(let j=0;j<13;j++){
+        const a=j*.17,x=s*.102*sin(a),z=.083*cos(a)
+        horn(breast,bone,[x,.45,z,.015],[x*1.49,.48,z*1.49,.011],[x*1.97,.51+j*.007,z*1.93,.003])
+      }
+    }
+    add(breast,velvet,rings([[.047,.157,.121],[.129,.141,.113],[.193,.137,.119]],34))
+    for(const y of [.05,.073,.146,.191]){
+      trail(breast,bone,t=>[.157*sin(t*tau),y+.015*cos(2*t*tau),.125*cos(t*tau)],.0048)
+    }
+    gem(breast,gold,0,.138,.128,.053,1.27)
+    gem(breast,iris,0,.138,.149,.028,1.31)
+    loop(breast,bone,0,.507,0,.052,.006,PI/2)
+    gem(breast,iris,0,.479,.07,.016,1.88)
+    for(let i=0;i<3;i++){
+      const top=[1.119,.96,.45][i],span=[.202,.429,.492][i]
+      const skirt=(a,t)=>{
+        const r=.133+span*(1-t)**1.68+(.009+.039*(1-t))*sin(11*a+1.61*t+.69*sin(a*6))
+        return [r*sin(a),.014+t*top+.034*i+.017*(1-t)*sin(3*a),r*.82*cos(a)-.18*(1-t)**2]
+      }
+      add(torso,[velvet,cloth,velvet][i],grid(110,40,(u,v)=>[...skirt(u*tau,v),u*3,v],true))
+      for(const j of [.014,.047])trail(torso,bone,t=>skirt(t*tau,j),i===2?.006:.004,146)
+      for(let j=0;j<8;j++)trail(torso,bone,t=>skirt(j*PI/4,t),.0029,32)
+    }
+    const fanSide=fox?-1:1
+    for(const s of sides){
+      const arm=joint(breast,s*.158,.403,.004),elbow=joint(arm,s*.027,-.293,0),palm=joint(elbow,0,-.24,0)
+      const main=s===fanSide
+      ball(arm,velvet,0,0,0,.087,.078,.09)
+      add(arm,cloth,rings([[-.341,.074,.064,0,.032*s],[-.21,.061,.078,0,.014*s],[-.05,.088,.088,0,0],[.021,.093,.09,0,0],[.065,.036,.023,0,0]],30,27))
+      add(elbow,skin,rings([[-.25,.026,.027],[-.14,.033,.039],[-.05,.047,.048],[0,.037,.043]],18))
+      add(elbow,cloth,rings([[-.196,.131,.104,-.054],[-.121,.107,.099,-.044],[0,.076,.07,0]],28))
+      for(const h of [-.19,-.17])trail(elbow,bone,t=>[.129*sin(t*tau),h,-.054+.103*cos(t*tau)],.0056)
+      if(lord||witch)for(let k=0;k<2;k++){
+        const panel=(t,u)=>[s*(-.086-.49*t+.058*sin(4*t))+.023*sin(4*PI*u),-.117+.096*(u-.5)+t*.186+k*.011,-.061+.26*(u-.5)+.036*sin(5*u)-t*t*.177]
+        add(elbow,k?velvet:cloth,grid(22,24,(u,v)=>panel(v,u)))
+        trail(elbow,gold,t=>panel(t,0),.004)
+      }
+      ball(palm,skin,0,-.048,0,.021,.059,.034)
+      for(let j=0;j<4;j++)horn(palm,skin,[0,-.079,.018*j-.028,.009],[s*.012,-.117,.019*j-.03,.007],[s*.028,-.126-.022*sin(j),.019*j-.031,.003])
+      horn(palm,skin,[s*.003,-.028,.023,.014],[s*.029,-.065,.04,.006])
+      if(main&&fox){
+        const fan=joint(palm,0,-.094,0)
+        fan.rotation.set(1.76,0,-.68)
+        const edge=(a,r)=>[r*sin(a),r*cos(a),.014*cos(a*40)]
+        add(fan,material(0xffeed1,tex.brocade,.21,.58,0x210d05),grid(82,13,(u,v)=>edge((u-.5)*2.35,.119+.233*v)))
+        for(let j=0;j<=16;j++)rod(fan,gold,.003, [0,0,0],edge((j/16-.5)*2.35,.352))
+        trail(fan,ivory,t=>edge((t-.5)*2.35,.347),.006,94)
+        gem(fan,gold,0,0,0,.031)
+        animations.push((t,p,a,h,d)=>fan.rotation.z=-.61+.14*cos(t*1.47)-p*.61+a*1.33+.57*d)
+      }else if(elf&&main){
+        const crescent=joint(palm,0,-.091,0)
+        trail(crescent,gold,t=>[.012*sin(4*t*PI),-.46*sin(t*PI)*.44,.51*cos(t*PI)],.014)
+        rod(crescent,iris,.002,[0,0,-.51],[0,-.06,0],[0,0,.51])
+        for(const k of sides)horn(crescent,cloth,[0,-.15,k*.19,.042],[0,-.13,k*.38,.031],[0,-.15,k*.459,.001])
+      }
+      animations.push((t,p,a,h,d)=>{
+        arm.rotation.set(-.219-.181*+main+.08*sin(1.34*t+s)-.543*p-.891*a+.336*d-h*.35,-s*(.33+.35*+main-.394*p),s*(.341+.118*+main+.066*cos(t*1.78)+p*.78+a*.12-.175*d))
+        elbow.rotation.set(-.854-.992*+main-.142*sin(t*2+s)+.82*a+.6*d,.39*s,-s*.21)
+        palm.rotation.set(-.312+.137*cos(2*t+s)+.39*a,-s*.15,0)
+      })
+    }
+    if(fox){
+      const fur=material(0xeadff7,tex.pearl,.04,.61,0x251328)
+      for(let i=-4;i<=4;i++){
+        const a=i*.424,tail=joint(torso,sin(a)*.092,.816,-.187)
+        const r=1.22+.096*cos(i*2.74)
+        const trace=(t,shift=0)=>{
+          const q=.126*t+.1*sin(t*PI*1.8)+.167*fade(t,.64,1)
+          return [q+shift*sin(t*PI),t*r,-.337*sin(t*1.87)+.119*sin(t*6.02+i*.43)]
+        }
+        function plume(shift,wide,drop,k){
+          const curve=Array.from({length:11},(_,j)=>{
+            const t=j/10,[x,y,z]=trace(t,shift)
+            return [x,y-drop*t,z+.047*k*sin(PI*t),.001+wide*max(0,sin(PI*t))**.73*(.43+t)]
+          })
+          add(tail,fur,sweep(curve,k===0?18:9,k===0?38:22,.94))
+        }
+        plume(0,.162,0,0)
+        for(let j=0;j<7;j++)plume((j%2?1:-1)*(.131+rand()*.063),.037,.019+.112*rand(),j%3-1)
+        animations.push((t,p,v,h,d)=>{
+          tail.rotation.set(-.28+.14*sin(t*1.73+i)-p*.18+v*.27-.658*d,.218*sin(t*1.39+i)-.14*i,
+            a*(1+.079*sin(t*1.44+i)+.214*p-.37*v)+.098*sin(t*1.61+.66*i)+.36*d)
+        })
+      }
+    }else if(witch||secret||song){
+      const mirror=joint(torso,0,1.14,-.19)
+      for(let k=0;k<2;k++)add(mirror,bone,new T.TorusGeometry(.512+k*.022,.009,7,72).scale(.91,1.52,1))
+      if(witch)ball(mirror,material(0x416887,tex.glass,.6,.21),0,0,-.06,.46,.779,.04,32)
+      for(let i=0;i<18;i++){
+        const a=i*tau/18,x=.48*cos(a),y=.79*sin(a)
+        gem(mirror,i%3?iris:bone,x,y,0,.035,2)
+        horn(mirror,bone,[x,y,-.016,.026],[x*1.16,y*1.16,-.011,.013],[x*1.18-.17*y,y*1.18+.17*x,.021,.0001])
+      }
+      animations.push((t,p,a,h,d)=>mirror.rotation.set(.18*cos(t),.51*sin(t*.83)+p*.36,.09*sin(t*.5)+a*.56+d*.74))
+    }
+    animations.push((t,p,a,h,d)=>{
+      breast.rotation.set(.031*sin(t*1.87)-.19*p+.241*a-.28*h+.72*d,-.27+.07*sin(t*1.32)-.57*p+.71*a,.049*sin(t)+.18*h+.12*d)
+      neck.rotation.set(.091+.04*sin(t*2)+.13*p-.14*a+.28*d,.381+.15*cos(t*.9)-.15*a,.056+.057*sin(t))
+      hair.rotation.x=.11*sin(t*1.34)+.39*a+.41*h-.54*d
+      eyes.value.set(-4.51+sin(t),.42,Math.max(d,1-abs(t%3.91-3.21)*9))
+    })
+  }
+
+  function weave(){
+    shade=.71;height=1.11
+    const belly=joint(torso,0,.658,-.287)
+    ball(belly,scales,0,0,0,.41,.413,.47,32)
+    ball(belly,black,0,-.034,.396,.344,.284,.318,30)
+    ball(belly,blood,0,-.016,.574,.245,.206,.177)
+    const spots=[[.072,.053,.75,.055],[.183,.016,.687,.039],[.131,.137,.662,.029],[.243,.121,.603,.021]]
+    for(const s of sides){
+      for(const [x,y,z,r] of spots){
+        ball(belly,gold,s*x,y,z,r*1.27)
+        ball(belly,light,s*x,y,z+.017,r)
+        ball(belly,core,s*x-.014,y+.019,z+r,.009)
+      }
+      horn(belly,black,[s*.105,-.064,.671,.067],[s*.122,-.161,.773,.047],[s*.073,-.31,.804,.0001])
+      for(let j=0;j<4;j++){
+        const leg=joint(belly,s*.272,-.12,.35-j*.161)
+        const d=(1.55-j)*.376,a=s*(.354+.191*sin(j*PI/3)),h=.34+.147*sin(j*PI/3)
+        const kn=joint(leg,a,h,d)
+        horn(leg,scales,[0,0,0,.096],[a*.4,h*.63,d*.41,.055],[a,h,d,.048])
+        horn(kn,black,[0,0,0,.061],[s*.135,-.273,d*.19,.069],[s*.169,-h-.202,d*.31,.038],[s*.107,-h-.535,d*.39,.0002])
+        horn(kn,gold,[0,0,.011,.036],[s*.107,.034,.008,.021],[s*.16,.096,0,.0003])
+        ball(kn,gold,0,0,0,.062)
+        for(let i=0;i<5;i++)gem(kn,gold,s*.155,-.27-i*.068,d*.24+.042,.022,1.7)
+        animations.push((t,p,a,h,d)=>{
+          leg.rotation.z=s*(.061*sin(t*2.41+j)+.37*h+.67*d+.51*p*(1-j*.34)-.61*a)
+          kn.rotation.x=.08*cos(t*2+j)-.91*d-.74*a*(1-j*.46)
+        })
+      }
+      for(let j=0;j<4;j++)trail(belly,gold,t=>[s*(.384-.032*j)*sin(PI*t),.367*cos(PI*t),.201-.079*j+.054*sin(5*t)],.009)
+    }
+    gem(belly,iris,0,.194,.67,.034,1.36)
+    animations.push((t,p,a,h,d)=>{
+      belly.position.y=.63+.031*sin(t*3)-p*.17+.253*a-.27*d
+      belly.rotation.x=.043*cos(t*2.61)-.13*p+.39*a-.65*d
+    })
+  }
+  function wings(parent,y){
+    const membrane=gargoyle?stone:plumage
+    for(const s of sides){
+      const wing=joint(parent,s*.092,y,-.062)
+      if(crow){
+        horn(wing,plumage,[0,0,0,.1],[s*.23,.169,-.029,.134],[s*.528,.44,-.04,.137],[s*.911,.496,.043,.012])
+        for(let row=0;row<3;row++)for(let j=0;j<12;j++){
+          const t=j/11,l=(.45+.211*t)*(.96-row*.247),x=.12+.51*t,y=.083+.406*t
+          const feather=(a,v)=>{
+            const w=.083*sin(PI*v)**.61*(1-.21*v)
+            return [s*(x+l*v*(.33+.75*t)+cos(a)*w*(1.2-t)),y+l*v*(1.74*t-1.11)+w*cos(a)*(.46+t),
+              .026*row-.031*t-.192*v+.032*sin(a)*sin(PI*v),a/tau*.24+j*.131,v]
+          }
+          add(wing,plumage,grid(9,19,(u,v)=>feather(u*tau,v),true))
+          trail(wing,row===2?darkGold:black,t=>feather(PI*.5,t*.89),.0039,13)
+        }
+      }else if(moth){
+        for(let j=0;j<2;j++){
+          const angle=j?-.46:.657,ax=s*(j?.46:.583),ay=j?-.15:.41
+          const shape=(a,t,offset=0)=>{
+            const x=(j?.51:.661)*cos(a)*t*(1+.117*sin(a*7)),y=.264*sin(a)*t
+            return [ax+s*(x*cos(angle)-y*sin(angle)),ay+x*sin(angle)+y*cos(angle),.055*sin(a*5)*t-.107*t*t+offset]
+          }
+          add(wing,plumage,grid(72,15,(u,v)=>[...shape(u*tau,v),.5+.51*v*cos(u*tau),.5+.51*v*sin(u*tau)],true))
+          for(const v of [.77,.91,1])trail(wing,v===.77?iris:gold,t=>shape(t*tau,v,.008),.0068,74)
+          for(let k=0;k<11;k++)trail(wing,darkGold,t=>shape(k*tau/11,t,.011),.005)
+          ball(wing,gold,ax,ay,.01,.137,.131,.039)
+          ball(wing,ink,ax,ay,.039,.114,.109,.041)
+          gem(wing,iris,ax,ay,.089,.068,1.43)
+        }
+        horn(wing,plumage,[s*.46,-.174,0,.061],[s*.71,-.423,0,.043],[s*.81,-.75,-.113,.002])
+      }else{
+        const top=[s*.47,.627,-.13]
+        horn(wing,stone,[0,0,0,.073],[...top,.038],[s*.87,.529,-.19,.012],[s*1.16,.283,-.29,.001])
+        for(let j=0;j<5;j++){
+          const tip=(t)=>[s*(.42+.7*t),-.354+.62*t*t,-.48+.078*t]
+          if(j!==3)add(wing,membrane,grid(12,15,(u,v)=>{
+            const p=tip((u+j)/5)
+            return [lerp(top[0],p[0],v),lerp(top[1],p[1],v)+.067*v*sin(PI*u),lerp(top[2],p[2],v)-.033*sin(u*PI)]
+          }))
+          horn(wing,stone,[...top,.037],[...tip(j/5),.001])
+        }
+      }
+      animations.push((t,p,a,h,d)=>{
+        const beat=sin(t*(moth?9.16:crow?5.78:2.36)+.28)
+        wing.rotation.set(-.22*beat+.31*h+.87*d,s*(-.228+.5*beat-.51*p+.61*a),s*(beat*(crow?.41:.177)+.34*p-.491*a-.914*d))
+      })
+    }
+  }
+  function avian(){
+    height=1.67;shade=.39;lift=.363
+    wings(torso,1.168)
+    const body=joint(torso,0,.987,0),head=joint(body,0,.254,.125)
+    ball(body,plumage,0,0,-.079,.221,.321,.237,28)
+    for(let j=0;j<7;j++)horn(body,plumage,[0,-.096,-.153,.102],[(j-3)*.048,-.21,-.346,.081],[(j-3)*.092,-.471,-.713,.009])
+    ball(head,plumage,0,.017,0,.164,.157,.165,30)
+    for(const s of sides){
+      ball(head,ink,s*.11,.056,.098,.065,.047,.05)
+      ball(head,light,s*.113,.06,.13,.039,.024,.032)
+      ball(head,core,s*.129,.062,.15,.011,.009,.011)
+      horn(head,gold,[s*.048,.047,.162,.011],[s*.131,.091,.105,.012],[s*.194,.128,-.011,.001])
+      if(moth){
+        horn(head,gold,[s*.031,.091,0,.022],[s*.136,.307,.101,.009],[s*.289,.383,.106,.002])
+        ball(head,light,s*.279,.383,.106,.029)
+        for(let j=0;j<3;j++)horn(body,black,[s*.071,-.071+j*.114,.13,.018],[s*.278,.028+j*.072,.164,.02],[s*.391,-.09+j*.056,.228,.002])
+      }else{
+        horn(body,black,[s*.099,-.17,0,.051],[s*.141,-.289,0,.026],[s*.139,-.424,.061,.022])
+        for(let j=-1;j<=1;j++)horn(body,ivory,[s*.14,-.4,.062,.019],[s*.146+j*.035,-.456,.134,.014],[s*.146+j*.049,-.493,.114,.001])
+        for(let j=0;j<6;j++)horn(body,plumage,[s*.086,.146,.107,.042],[s*.163,.049,.083-j*.041,.061],[s*.307,.103-j*.061,-.05-j*.036,.001])
+      }
+    }
+    if(crow){
+      horn(head,black,[0,0,.094,.094],[0,-.021,.231,.072],[0,-.047,.319,.047],[0,-.103,.381,.001])
+      const jaw=joint(head,0,-.041,.096)
+      horn(jaw,black,[0,-.016,0,.051],[0,-.032,.098,.046],[0,-.024,.234,.001])
+      animations.push((t,p,a)=>jaw.rotation.x=.175+.57*p+.32*a)
+      for(let i=-2;i<=2;i++){
+        const x=i*.082,y=.063+abs(i)*.044
+        ball(body,darkGold,x,y,.197,.049,.061,.052)
+        loop(body,gold,x,y-.043,.197,.052,.009,1.57)
+      }
+    }
+    lantern(body,0,-.028,.228,.061)
+    animations.push((t,p,a,h,d)=>{
+      torso.position.y=.091*sin(t*4.27)+p*.18-.678*d
+      torso.rotation.x=.081*cos(t*3.8)-p*.23+a*.716+h*.28+1.3*d
+      head.rotation.set(.026*sin(t*4.73)+.31*a,.17*cos(t*2.37),h*.49)
+    })
+  }
+  function beast(){
+    shade=.69;height=gargoyle?1.83:1.24
+    const fur=wolf?plumage:stone
+    const body=joint(torso,0,wolf?.728:.898,0),head=joint(body,0,wolf?.258:.443,wolf?.438:.211)
+    if(gargoyle)wings(body,.322)
+    ball(body,fur,0,-.047,-.197,.294,.346,wolf?.522:.28,27)
+    ball(body,fur,0,.113,.097,gargoyle?.421:.363,.42,.389,33)
+    ball(head,fur,0,.005,0,.216,.221,.251,32)
+    ball(head,fur,0,-.026,.213,.133,.104,.223)
+    ball(head,black,0,-.017,.427,.094,.063,.052)
+    const jaw=joint(head,0,-.093,.079)
+    ball(jaw,blood,0,-.022,.165,.112,.064,.174)
+    ball(jaw,fur,0,-.057,.165,.109,.054,.169)
+    for(const s of sides){
+      if(wolf){
+        horn(head,fur,[s*.161,.118,-.068,.112],[s*.217,.259,-.12,.058],[s*.229,.394,-.137,.0001])
+        horn(head,ink,[s*.16,.157,.026,.061],[s*.211,.346,-.079,.004])
+      }else horn(head,darkGold,[s*.127,.096,0,.115],[s*.268,.237,-.079,.084],[s*.224,.348,-.281,.059],[s*.081,.294,-.423,.001])
+      for(let k=0;k<9;k++){
+        const t=k/9
+        horn(head,fur,[s*.088,.099-t*.162,-.112,.127],[s*.218,.103-t*.279,-.129-t*.092,.107],[s*(.35-.033*t),.173-.52*t,-.361+t*.146,.0001])
+      }
+      ball(head,ink,s*.124,.036,.16,.085,.044,.061)
+      ball(head,light,s*.124,.036,.201,.051,.023,.029)
+      horn(head,black,[s*.049,.052,.222,.018],[s*.126,.085,.193,.043],[s*.218,.142,.076,.012])
+      for(let k=0;k<6;k++){
+        const z=.168+.037*k,h=k===4?.106:.049
+        horn(head,ivory,[s*.091,-.076,z,.016],[s*.097,-.076-h,z-.016,.0001])
+        horn(jaw,ivory,[s*.09,-.014,z-.072,.014],[s*.093,.034,z-.067,.001])
+      }
+      for(const front of [false,true]){
+        const leg=joint(body,s*(front?.232:.213),front?.113:-.036,front?.213:-.418)
+        const foot=joint(leg,s*.064,front?-.758:-.614,front?.214:-.081)
+        const p=foot.position
+        horn(leg,fur,[0,0,0,.177],[s*.064,-.287,front?0:-.046,.149],[s*.047,-.46,front?.074:-.142,.082],[...p.toArray(),.07])
+        ball(foot,fur,0,0,.054,.114,.091,.161)
+        for(let k=-1;k<=1;k++)horn(foot,ivory,[.072*k,0,.134,.031],[.085*k,-.049,.228,.001])
+        if(front)loop(leg,darkGold,s*.059,-.514,.089,.091,.021,PI*.5)
+        animations.push((t,pre,a,h,d)=>{
+          leg.rotation.x=front?-.04*abs(sin(t*2.13))-.78*pre-.41*a-.531*h+.668*d:.09*sin(t*1.34)+.31*a+.87*d
+        })
+      }
+    }
+    for(let j=0;j<16;j++)loop(body,gold,.294*sin(j*tau/16),.229-.184*cos(j*tau/16),.155+.319*cos(j*tau/16),.054,.013,(j%2)*1.26,j*tau/16)
+    gem(body,iris,0,.019,.476,.056,1.62)
+    if(wolf)horn(body,plumage,[0,0,-.557,.069],[.123,.141,-.863,.112],[.279,.274,-1.059,.116],[.378,.406,-1.218,.003])
+    animations.push((t,p,a,h,d)=>{
+      body.rotation.set(-.033*sin(t*2.81)+.35*p-.29*a-.54*h,.108*cos(t*1.19),.14*h+1.47*d)
+      body.position.y=(wolf?.728:.826)+.021*sin(t*2.81)-.151*p+.143*a-.391*d
+      head.rotation.set(.088*sin(t*1.38)-.42*p+.23*a-.21*h+.43*d,.106*cos(t*1.91),.26*h)
+      jaw.rotation.x=.22+.048*sin(t*4.79)+.677*p+.229*a
+    })
+  }
+  if(snake)cobra()
+  else if(spider)weave()
+  else if(crow||moth)avian()
+  else if(gargoyle||wolf)beast()
+  else lady()
+  const materials=new Set(),geometries=[]
+  for(const [part,set] of batches)for(const [mat,geos] of set){
+    const g=join(geos),mesh=new T.Mesh(g,mat)
+    mesh.layers.enable(2);mesh.castShadow=!mat.isMeshBasicMaterial;mesh.receiveShadow=true
+    part.add(mesh);materials.add(mat);geometries.push(g)
+  }
+  for(const mat of materials){
+    const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+    mat.customProgramCacheKey=()=>key+'-wraith'
+    mat.onBeforeCompile=(s,r)=>{
+      compile.call(mat,s,r)
+      s.uniforms.wound=pulse;s.uniforms.ash=ash
+      s.fragmentShader='uniform float wound,ash;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+        if(ash>0.){
+          float k=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          if(k<ash)discard;
+          if(k<ash+.06)outgoingLight+=vec3(3.6,.74,.26);
+        }
+        outgoingLight+=vec3(1.83,.42,.36)*wound;
+        #include <opaque_fragment>`)
+    }
+  }
+  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0){
+    pulse.value=h*h
+    ash.value=max(dissolve,fade(d,.53,1))
+    const drop=min(1,d+.42*stun)
+    for(const animate of animations)animate(t,p,a,h,drop)
+    if(!wolf&&!gargoyle&&!crow&&!moth&&!spider){
+      torso.rotation.z=(snake?.1:.031)*sin(1.13*t)-drop*(snake?.66:1.38)
+      torso.position.y=snake?-.17*d:-.066*drop
+      if(!snake)torso.position.y+=.012*cos(2.1*t)+.012-.061*p
+    }
+  }
+  function release(){
+    for(const g of geometries)g.dispose()
+    for(const mat of materials)mat.dispose()
+    root.removeFromParent()
+  }
+  return {root,pose,height,lift,shade,energy,release}
+}

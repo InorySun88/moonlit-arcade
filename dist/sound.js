@@ -39,6 +39,24 @@ export function ambience(){
       if(on)chime(440,5,.043)
       return on
     },
+    effect(kind){
+      if(!on)return
+      if(['win','lose','heal','cut','vanish'].includes(kind)){
+        const melody={win:[293.66,440,554.37,659.26,880],lose:[246.94,196,146.83,123.47],heal:[523.25,659.26,987.77],cut:[73.42,110,587.33],vanish:[392,293.66,146.83]}[kind]
+        melody.forEach((n,i)=>{chime(n,kind==='heal'?.92:1.52,.089,i*.087);chime(n*2.003,.91,.021,.021+i*.087)})
+      }
+      const slice=kind==='swish',crit=kind==='critical',cut=kind==='cut'
+      if(!slice&&!crit&&kind!=='hit'&&!cut)return
+      const t=ctx.currentTime,source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+      const span=crit?.47:slice?.24:cut?.59:.211
+      source.buffer=air;filter.type='bandpass';filter.Q.value=slice?1:.51
+      filter.frequency.setValueAtTime(slice?170:3400,t)
+      filter.frequency.exponentialRampToValueAtTime(slice?4200:61,t+span)
+      gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(slice?.186:.324,t+(slice?.082:.005))
+      gain.gain.exponentialRampToValueAtTime(.0001,t+span)
+      source.connect(filter).connect(gain).connect(master);source.start(t,Math.random()*4,span)
+      if(!slice){chime(crit?63:108,.46,.36);chime(crit?880:1396.91,.417,.057)}
+    },
     step(){
       if(!on)return
       chime(94+Math.random()*24,.18,.23)

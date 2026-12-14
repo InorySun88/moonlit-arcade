@@ -1,0 +1,267 @@
+import * as T from './vendor/three.js'
+import {V,PI,tau,sin,cos,max,min,clamp,grid,ellipsoid,tube,join,random} from './geometry.js'
+
+const luminous={transparent:true,depthWrite:false,blending:T.AdditiveBlending,forceSinglePass:true,side:T.DoubleSide}
+const up=V(0,1,0)
+
+export function regalia(grip){
+  const root=new T.Group(),parts=new Map()
+  grip.add(root)
+  root.position.set(1.54,-7.21,1.47)
+  const gold=new T.MeshStandardMaterial({color:0xffcd7d,metalness:.66,roughness:.23,emissive:0x341b09})
+  const wrap=new T.MeshStandardMaterial({color:0x39162b,metalness:.21})
+  const steel=new T.MeshStandardMaterial({color:0x94b7ce,metalness:.48,roughness:.26,side:T.DoubleSide,emissive:0x142637})
+  const fire=new T.MeshBasicMaterial({color:0xd5ffff,side:T.DoubleSide})
+  const tint=new T.MeshBasicMaterial({color:0xff8b4e,side:T.DoubleSide})
+  const halo=new T.MeshBasicMaterial({...luminous,color:0x91daff,opacity:.26})
+  function part(m,g){
+    if(!parts.has(m))parts.set(m,[])
+    parts.get(m).push(g)
+  }
+  function hub(m,r,h,z,r2=r){
+    part(m,new T.CylinderGeometry(r,r2,h,16).rotateX(PI/2).translate(0,0,z))
+  }
+  hub(wrap,1.43,22,-3)
+  for(let i=0;i<11;i++)for(const s of [-1,1]){
+    part(gold,new T.TorusGeometry(1.43,.109,5,16).rotateX(s*.58).translate(0,0,-12+i*1.84))
+  }
+  hub(gold,1.78,1.29,-14)
+  part(gold,new T.OctahedronGeometry(2.16).scale(1,1,1.73).translate(0,0,-16.5))
+  hub(gold,4.32,1.03,6.93,3.77);hub(wrap,3.94,.79,7.8)
+  hub(gold,1.86,3.73,9.22,2.34)
+  for(const s of [-1,1]){
+    part(gold,tube([[0,s*1.7,7],[0,s*4.9,7.38],[0,s*7.72,5.97],[0,s*8.14,4.38],[0,s*5.7,3.43]],.51,8))
+    part(gold,tube([[0,s*3.26,7.53],[0,s*5.97,7.69],[0,s*5.69,9.48],[0,s*2.26,13.46]],.44,9))
+    part(tint,ellipsoid(0,5.51*s,6.02,1.27,1.48,1.26))
+  }
+  const arc=(v,k=0)=>{
+    const w=1.89-.47*v-.085*sin(v*PI)-1.33*v**17
+    return [-(3.71*v*v)+k*w,10.31+v*88.57]
+  }
+  for(const s of [-1,1]){
+    part(steel,grid(6,50,(u,v)=>{
+      const [y,z]=arc(v,2*u-1)
+      return [s*(.048+.51*sin(u*PI))*(1-v**8),y,z]
+    }))
+  }
+  for(const k of [-1,1]){
+    part(k<0?fire:tint,grid(2,47,(u,v)=>[0,...arc(v,k*(.89+.21*u))]))
+    part(halo,grid(6,48,(u,v)=>[0,...arc(v,k*(1+u*2.43))]))
+  }
+  for(let i=0;i<6;i++)for(const s of sides){
+    part(tint,new T.OctahedronGeometry(.396).scale(.52,1,2.81).translate(.59*s,-.29,16+2.76*i))
+  }
+  for(const [m,list] of parts){
+    const mesh=new T.Mesh(join(list),m)
+    mesh.layers.enable(2);root.add(mesh)
+  }
+  const start=V(),end=V()
+  root.visible=false
+  return {root,start,end,apply(color){
+    tint.color.set(color).multiplyScalar(1.49)
+    halo.color.set(color)
+    steel.emissive.set(0xb4d7ff).multiplyScalar(.219)
+    root.visible=true
+  },pose(t,drive,fall){
+    root.rotation.set(-.024+.133*drive-.032*sin(t*2)+.28*fall,-.004+.27*drive,.016+.34*drive)
+    halo.opacity=.006+.009*sin(t*3.4)**2+drive*.12
+    root.updateWorldMatrix(true,false)
+    start.set(0,0,9).applyMatrix4(root.matrixWorld)
+    end.set(0,-3.71,99).applyMatrix4(root.matrixWorld)
+  }}
+}
+const sides=[-1,1]
+function haloMaterial(strength){
+  return new T.ShaderMaterial({...luminous,uniforms:{tint:{value:new T.Color()},amount:{value:strength}},
+    vertexShader:`varying vec2 p;void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 p;uniform vec3 tint;uniform float amount;
+      void main(){float d=dot(p,p);gl_FragColor=vec4(tint,(exp(-d*24.)+exp(-d*126.)*2.)*amount);}`})
+}
+export function contact(){
+  const mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 p;void main(){p=(uv-.5);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 p;void main(){gl_FragColor=vec4(.003,.002,.008,.71*exp(-dot(p,p)*21.));}`}))
+  mesh.rotation.x=-PI/2;mesh.renderOrder=1
+  return mesh
+}
+export function magic(scene,blade){
+  const count=82,rng=random(9514),spark=new T.OctahedronGeometry(1)
+  const stars=new T.InstancedMesh(spark,new T.MeshBasicMaterial(luminous),count),tmp=new T.Object3D()
+  stars.frustumCulled=false;stars.renderOrder=8
+  const particles=[]
+  const glint=new T.Mesh(new T.PlaneGeometry(1,1),haloMaterial(.6))
+  glint.renderOrder=9
+  const rune=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+    ...luminous,uniforms:{color:{value:new T.Color()},age:{value:0}},
+    vertexShader:`varying vec2 st;void main(){st=2.*uv-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 st;uniform float age;uniform vec3 color;
+    void main(){
+      float a=atan(st.y,st.x),r=length(st),sn=cos(12.*a+age*2.);
+      float cuts=step(.04,abs(sin(8.*a-age*1.3)));
+      float sigil=exp(-350.*abs(r-.82))*.64+exp(-186.*abs(r-.878))*1.22;
+      sigil+=exp(-310.*abs(r-.51-.116*sn))+.82*exp(-280.*abs(r-.51+.116*sn));
+      sigil+=smoothstep(.973,.999,sn)*exp(-14.*abs(r-.742))*2.21;
+      sigil+=step(.91,cos(72.*a-age))*step(.77,r)*step(r,.833);
+      gl_FragColor=vec4(color,(sigil*cuts+.34*exp(-18.*abs(.628-r)))*sin(age*3.14159));}`}))
+  rune.renderOrder=6
+  const ribbon=new T.Mesh(grid(3,13,()=>[0,0,0]),new T.ShaderMaterial({
+    ...luminous,uniforms:{color:{value:new T.Color()}},
+    vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 st;uniform vec3 color;void main(){
+      float edge=smoothstep(.945,.995,st.x);
+      vec3 c=mix(color,vec3(1.45,1.63,1.74),edge);
+      gl_FragColor=vec4(c,st.x*(1.-st.y)*(edge*.91+.68*exp(-4.3*st.y)));}`
+  }))
+  const path=[]
+  ribbon.frustumCulled=false;ribbon.renderOrder=6
+  const sparks=new T.PointLight(0xffddaa,0,3.5,1.71)
+  const comet=new T.Group()
+  for(let i=0;i<8;i++){
+    const m=new T.Mesh(new T.PlaneGeometry(1,1),haloMaterial(1.16-i*.122))
+    m.renderOrder=7;comet.add(m)
+  }
+  const effects=new T.Group()
+  // Petals, pieces of mirror and a curved light trace are all driven by real impact events.
+  const petal=grid(7,9,(u,v)=>[(u-.5)*sin(v*PI)**.59,.19*sin(v*PI)+.14*Math.abs(u-.5),v-.5])
+  const petals=new T.InstancedMesh(petal,new T.MeshStandardMaterial({color:0xff365e,emissive:0x880621,side:T.DoubleSide,roughness:.36}),32)
+  const glass=new T.InstancedMesh(new T.OctahedronGeometry(.66).scale(.42,1,.184),new T.MeshStandardMaterial({color:0xe5caff,emissive:0x522196,metalness:.41,roughness:.19}),32)
+  const streaks=Array.from({length:5},()=>{
+    const surf=grid(41,5,(u,v)=>[(u-.5)*1.72,(v-.5)*.162*Math.sin(u*PI)**.59,.312*sin(u*PI)])
+    const mat=new T.ShaderMaterial({...luminous,uniforms:{tint:{value:new T.Color()},age:{value:1}},
+      vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`uniform vec3 tint;uniform float age;varying vec2 st;
+        void main(){
+          float v=abs(st.y-.5),k=1.-age;
+          float a=(1.-smoothstep(age*.83,1.,1.-st.x))*sin(3.14159*st.x);
+          vec3 c=tint*(1.-.85*v)+vec3(1.87)*exp(-38.*v);
+          gl_FragColor=vec4(c,a*k*(exp(-v*6.)+exp(-v*24.)*1.69));
+        }`})
+    const mesh=new T.Mesh(surf,mat);mesh.visible=false;mesh.renderOrder=7
+    effects.add(mesh);return mesh
+  })
+  let fall=1,origin=V(),pattern=null,swipe=0
+  const scatter=Array.from({length:32},()=>[rng()*tau,rng()*1.7+.71,.047+.13*rng(),rng()*4.8+.3])
+  petals.frustumCulled=glass.frustumCulled=false;petals.visible=glass.visible=false
+  effects.add(petals,glass)
+  function flourish(p,id,color,side=1,draw=true){
+    const shade=id?.includes('mirror')?glass:id?.includes('lotus')||id?.includes('lord')?petals:null
+    if(shade){
+      pattern=shade;origin.copy(p);fall=0
+    }
+    if(!draw)return
+    const line=streaks[swipe++%streaks.length]
+    line.material.uniforms.tint.value.set(color)
+    line.material.uniforms.age.value=0
+    line.position.copy(p);line.position.z+=.083
+    const angle=id?.includes('leap')?1.19:id?.includes('retreat')?-.171:side*(swipe%2?.547:-.747)
+    line.rotation.set(.11,side*.365,angle,'ZXY')
+    line.visible=true
+  }
+  effects.add(stars,glint,rune,ribbon,sparks,comet)
+  effects.visible=false;scene.add(effects)
+  let flash=1,lifetime=1,ground=false,impact=false
+  function bang(p,color,large=false,seal=false){
+    const shade=new T.Color(color)
+    flash=0;impact=large
+    sparks.position.copy(p);sparks.position.z+=.16
+    sparks.color.copy(shade)
+    glint.position.copy(p);glint.material.uniforms.tint.value.copy(shade)
+    if(seal){
+      lifetime=0;ground=seal==='floor'
+      rune.position.copy(p)
+      if(ground)rune.position.y=.023
+      rune.material.uniforms.color.value.copy(shade).multiplyScalar(2.18)
+    }
+    const n=large?49:24
+    for(let i=0;i<n;i++){
+      const a=rng()*tau,len=(1.61+rng()*5.7)*(large?1.37:1)
+      const dir=V(cos(a),sin(a),rng()-.51).normalize()
+      particles.push({p:p.clone(),dir,len,t:0,life:.14+rng()*.44,scale:rng()*.71+.5,
+        color:shade.clone().lerp(new T.Color(1,.963,.82),rng()**3).multiplyScalar(3.492)})
+    }
+    if(particles.length>count)particles.splice(0,particles.length-count)
+  }
+  function update(dt,camera,bladeOn,color){
+    flash+=dt;lifetime+=dt;fall+=dt
+    for(const line of streaks)if(line.visible){
+      const u=line.material.uniforms.age
+      u.value+=dt/.394
+      line.visible=u.value<1
+      line.scale.set(1.411+u.value*.39,1.27-u.value,1)
+    }
+    petals.visible=glass.visible=false
+    if(pattern&&fall<.88){
+      pattern.visible=true
+      const age=fall/.88
+      for(const [i,[a,amp,w,drift]] of scatter.entries()){
+        const turn=a+fall*drift
+        const r=.138+(1-(1-age)**3)*amp*.611
+        tmp.position.copy(origin).add(V(cos(turn)*r,(amp-1.16)*age*1.66+sin(PI*age)*.66-age*age*.36,sin(turn)*r))
+        tmp.rotation.set(a+fall*6,drift+fall*9,a+age*3)
+        tmp.scale.setScalar(w*sin(PI*age)**.56)
+        tmp.updateMatrix();pattern.setMatrixAt(i,tmp.matrix)
+      }
+      pattern.instanceMatrix.needsUpdate=true
+    }
+    glint.visible=flash<.34
+    if(glint.visible){
+      glint.quaternion.copy(camera.quaternion)
+      glint.scale.setScalar((impact?2.68:1.77)*(.88+flash*1.62))
+      glint.material.uniforms.amount.value=.76*max(0,1-flash*3)**2
+    }
+    sparks.intensity=(impact?4.13:1.31)*max(0,1-flash*4.18)**2
+    rune.visible=lifetime<.72
+    if(rune.visible){
+      rune.material.uniforms.age.value=lifetime/.72
+      if(ground)rune.rotation.set(-PI/2,0,lifetime*1.56)
+      else{rune.quaternion.copy(camera.quaternion);rune.rotateZ(lifetime*1.71)}
+      rune.scale.setScalar((ground?3.21:1.66)*(1-.67*Math.exp(-lifetime*14)+lifetime*.19))
+    }
+    for(let i=particles.length-1;i>=0;i--){
+      const v=particles[i]
+      v.t+=dt
+      if(v.t>v.life)particles.splice(i,1)
+    }
+    for(const [i,v] of particles.entries()){
+      const q=1-v.t/v.life
+      tmp.position.copy(v.p).addScaledVector(v.dir,v.len*v.t*(.243+.62*q))
+      tmp.position.y-=1.89*v.t*v.t
+      tmp.quaternion.setFromUnitVectors(up,v.dir)
+      const w=v.scale*q*.016
+      tmp.scale.set(w,w*(1+v.len*.77),w)
+      tmp.updateMatrix();stars.setMatrixAt(i,tmp.matrix);stars.setColorAt(i,v.color)
+    }
+    stars.count=particles.length
+    if(stars.count){stars.instanceMatrix.needsUpdate=stars.instanceColor.needsUpdate=true}
+    for(const p of path)p.age+=dt
+    while(path.at(-1)?.age>.147)path.pop()
+    if(bladeOn)path.unshift({a:blade.start.clone(),b:blade.end.clone(),age:0})
+    if(path.length>14)path.length=14
+    ribbon.visible=path.length>1
+    if(ribbon.visible){
+      ribbon.material.uniforms.color.value.set(color)
+      const attr=ribbon.geometry.attributes.position
+      for(let j=0;j<=13;j++){
+        const v=path[min(path.length-1,j)]
+        for(let i=0;i<=3;i++){
+          tmp.position.lerpVectors(v.a,v.b,i/3)
+          attr.setXYZ(j*4+i,...tmp.position.toArray())
+        }
+      }
+      attr.needsUpdate=true
+    }
+  }
+  function cast(camera,from,to,q,color){
+    comet.visible=q>0&&q<1
+    if(!comet.visible)return
+    for(const [i,o] of comet.children.entries()){
+      const f=clamp(q-.049*i)
+      o.material.uniforms.tint.value.set(color)
+      o.position.lerpVectors(from,to,f);o.position.y+=.37*sin(PI*f)
+      o.quaternion.copy(camera.quaternion);o.scale.setScalar(.87-i*.071)
+    }
+  }
+  function clear(){particles.length=path.length=0;for(const line of streaks)line.visible=false;fall=flash=lifetime=1;comet.visible=false;sparks.intensity=0}
+  return {effects,bang,update,cast,clear,flourish}
+}

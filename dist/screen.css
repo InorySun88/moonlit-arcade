@@ -95,6 +95,13 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
   #chartTitle{margin-bottom:.84rem}
   #chart .map-scroll{max-height:50dvh}
 }
+#floors{display:flex;align-items:center;gap:.34rem;margin:0 0 .72rem;flex-wrap:wrap}
+#floors button{padding:.45em .87em;background:#0a101e;color:#dbd4c0;border:1px solid #96826477;font-size:.89rem}
+#floors button[aria-pressed=true],#floors button:hover{background:#5a2036;color:#fff1d5;border-color:#ffce8a}
+#floors button:last-child{margin-left:auto;color:var(--gold)}
+#rooms button.remote:not(:focus,:hover){opacity:.23}
+#rooms i.stairs{background:#8de5ff;transform:rotate(45deg);width:7px;height:7px;box-shadow:0 0 6px #47ccff}
+@media(max-width:590px){#floors button{padding:.51em;font-size:.78rem}#floors{gap:.26rem}}
 .map-scroll{overflow:auto;touch-action:pan-x pan-y;scrollbar-width:thin;scrollbar-color:#c4a87770 #080d15}
 #rooms{display:grid;grid-template-columns:repeat(26,1fr);grid-template-rows:repeat(12,1fr);aspect-ratio:26/12;width:100%;background:#080d15;gap:3px;padding:8px}
 #rooms button{position:relative;background:#273445;border:1px solid #435164;display:flex;align-items:center;justify-content:center;min-width:0;font:.87rem Cormorant,var(--body)}

@@ -63,7 +63,18 @@ export function createJourney(world,map,storage,seed){
       if(!raw)return false
       const data=JSON.parse(raw)
       if(data.state?.zone!==0||!room(data.state.node)||!data.state.checkpoint||!Array.isArray(data.state.items))throw Error('存档无效')
-      const valid=p=>p&&[p.x,p.z,p.yaw].every(Number.isFinite)&&map.at(p.x,p.z)&&map.clear(p.x,p.z,.278)
+      function valid(p){
+        if(!p||![p.x,p.z,p.yaw].every(Number.isFinite))return false
+        const tile=map.at(p.x,p.z,p.y)
+        if(!tile)return false
+        // A new banister can occupy a previously valid point. Keep the same room and cell.
+        if(!map.clear(p.x,p.z,.278,0,p.y)){
+          if(tile.tower)return false
+          p.x=tile.x;p.z=tile.z
+        }
+        p.y=map.floor(p.x,p.z,false,p.y)
+        return true
+      }
       if(!valid(data.place)||!valid(data.checkpoint))throw Error('存档地点无效')
       s=G.migrate(data.state)
       W.reconcile(s)
@@ -81,7 +92,10 @@ export function createJourney(world,map,storage,seed){
   function save(pos,yaw){
     if(!ready)return
     revision++
-    if(pos&&map.at(pos.x,pos.z)?.id===s.node)place={x:pos.x,z:pos.z,yaw}
+    if(pos){
+      const tile=map.at(pos.x,pos.z,pos.y)
+      if(tile?.tower||tile?.id===s.node)place={x:pos.x,y:pos.y,z:pos.z,yaw}
+    }
     try{
       if(!storage)throw Error()
       if(storageError==='未能读取本地存档'){
@@ -120,9 +134,10 @@ export function createJourney(world,map,storage,seed){
     return result
   }
   function enter(pos,yaw){
-    const tile=map.at(pos.x,pos.z)
+    const tile=map.at(pos.x,pos.z,pos.y)
     if(!ready||!tile||s.battle||receipt||s.gameOver||location===tile)return
     location=tile
+    if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id)
     s.node=tile.id;s.visited['0:'+tile.id]=true
     s.safe=r.type==='入口'||r.type==='休息'
@@ -143,7 +158,7 @@ export function createJourney(world,map,storage,seed){
   }
   function prompt(){
     const r=current(),p=record()
-    if(s.battle||receipt||s.gameOver)return ''
+    if(location?.tower||s.battle||receipt||s.gameOver)return ''
     if(W.presentation(s)?.capacityBlocked)return '装备已满 · 请分解装备'
     if(X.pending(s,r))return '迎战'
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
@@ -205,6 +220,6 @@ export function createJourney(world,map,storage,seed){
     return place
   }
   return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},
-    get error(){return storageError},get place(){return place},get active(){return ready},
+    get error(){return storageError},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     current,room,record,begin,enter,save,prompt,bossReason,interact,dispatch,leave}
 }

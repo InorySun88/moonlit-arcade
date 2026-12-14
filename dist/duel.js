@@ -1,26 +1,39 @@
 import * as T from './vendor/three.js'
 import {PI,tau,V,sin,cos,clamp,min,max,fade,lerp} from './geometry.js'
-import {catalog,equipment,isLord} from './rpg.js'
+import {G,catalog,equipment,isLord} from './rpg.js'
 import {createFoe} from './foes.js'
 import {contact,regalia,magic} from './magic.js'
+import {score,arcAt,countForms,formName} from './strikes.js'
 
 const rest={kind:'idle',span:Infinity}
 const special=/^boss_|swallow|raikiri|leap|senba|gesshoku|mumyo|oborozuki|danchou|isshin|_crown|_blaze|_dawn|_moon|thunder/
 const flourish=(q,a,b,c,d)=>fade(q,a,b)*(1-fade(q,c,d))
 const spell=/cc003|cc005|cc010|cc007|ch3007|lord|secret/
 const blue=0x80e5ff,gold=0xffc365,red=0xff244b
-const heroPoint=V(-1.22,0,.28)
+const heroPoint=V(0,0,2.13)
 const colorOf=id=>/lotus|boss_lord/.test(id)?0xff5779:/mirror/.test(id)?0xaf97ff:/thunder|isshin/.test(id)?gold:blue
+const buffColors={shield:blue,counter:0xffc95a,mirror:0xbba4ff,lotus:0xff5688,attack_up:0xff9d41,evasion:0x80fae8,discount:0x84ffe2,slow:0x9181ff,bleed:red,stun:gold}
+const buffsOf=b=>{
+  if(!b)return {}
+  const states=u=>Object.fromEntries((u.states||[]).filter(st=>st.remaining>0).map(st=>[st.id,st.remaining]))
+  const buffs={player:{shield:b.block,counter:+!!b.isshin,mirror:G.katana.schools.queue(b).length,
+    discount:b.turnKatanaDiscount||+!!b.nextDiscount,...states(b)}}
+  for(const e of b.enemies)buffs[e.instanceId]={shield:e.enemyBlock,lotus:G.katana.schools.marks(e),...states(e)}
+  return buffs
+}
+const activeColor=values=>{
+  for(const k in values)if(values[k]&&buffColors[k])return buffColors[k]
+}
 const enemyLayout=[
-  [[1.29,0,-.11]],
-  [[.79,0,.44],[1.936,0,-.61]],
-  [[.544,0,-.61],[1.407,0,.56],[2.16,0,-1.09]]
+  [[0,0,-1.35]],
+  [[-.926,0,-1.035],[.97,0,-1.687]],
+  [[0,0,-.733],[-1.32,0,-1.713],[1.32,0,-1.728]]
 ]
 // Keep event order and per-hit damage. The engine may replace the battle on the last hit.
-export function cues(events,action,lord){
+export function cues(events,action,lord,forms=0){
   const clips=[]
   function add(kind,name,source,id,target){
-    const c={kind,name,source,id,target,hits:[],falls:[]}
+    const c={kind,name,source,id,target,hits:[],falls:[],gains:[]}
     clips.push(c);return c
   }
   let c
@@ -29,6 +42,13 @@ export function cues(events,action,lord){
     if(e.type==='card-start'){
       c=add('strike',e.name,'player',e.id,e.targets?.[0])
       c.automatic=e.automatic
+      c.free=e.cost===0
+      c.discount=e.id?.startsWith('katana_')?max(0,(catalog.cards[e.id]?.cost||0)-(e.cost??Infinity)):0
+      if(e.id==='katana_basic')c.form=forms++%5+1
+    }else if(e.type==='mirror-replay'&&c){
+      c.echoes=(c.echoes||'')+e.token
+    }else if(e.type==='stance-start'&&c){
+      c.stance=e.text
     }else if(e.type==='enemy-windup'||e.type==='enemy-support'){
       c=add('enemy',e.name,e.actor,e.skillId,e.target);c.phase=e.artPhase;c.turn=e.turn
     }else if(e.type==='damage'||e.type==='heal'||e.type==='dodge'||e.type==='miss'||e.type==='evade'){
@@ -36,13 +56,20 @@ export function cues(events,action,lord){
       c.hits.push(e.type==='heal'&&!e.target?{...e,target:'player'}:e)
     }else if(e.type==='monster-skill-effect'&&e.op==='heal'&&e.applied&&c){
       c.hits.push({type:'heal',target:e.target,amount:e.applied,source:e.actor})
+    }else if(e.type==='monster-skill-effect'&&c){
+      if(e.applied)c.gains.push({key:e.target,id:e.op,n:e.applied})
     }else if(e.type==='bloodlimit-warning'){
       c=add('warning','蓄力',e.actor,e.id,e.targetId)
+    }else if(e.type==='bloodlimit-used'&&c){
+      c.release=true
     }else if(e.type==='down'||e.type==='cast-interrupted'||e.type==='bloodlimit-interrupted'){
       const interrupted=e.type!=='down'
-      const source=c?.hits?.at(-1)?.target||e.actor
-      if(c?.kind==='break')c.name='打断 · 失衡'
-      else c=add('break',interrupted?'打断施法':'失衡倒地',source,e.skill,source)
+      // A break may be emitted between hits of the same card. Finish that card first.
+      const source=e.actor||c?.hits?.at(-1)?.target
+      const last=clips.at(-1)
+      if(last?.kind==='break'&&last.source===source)last.name='打断 · 失衡'
+      else add('break',interrupted?'打断施法':'失衡倒地',source,e.skill,source)
+
     }else if(e.type==='card-played'&&c&&e.variant)c.name=e.variant
     else if(e.type==='enemy-death'){
       if(!c)c=add('status','',null,null,e.target)
@@ -58,7 +85,8 @@ export function cues(events,action,lord){
   for(const clip of clips){
     const {id,kind,hits,source,falls,name}=clip
     if(kind==='warning'||kind==='break'){
-      clip.span=kind==='warning'?1.06:.744
+      if(kind==='break'&&out.at(-1)?.falls?.includes(source))continue
+      clip.span=kind==='warning'?1.318:.82
       out.push(clip)
       continue
     }
@@ -66,15 +94,17 @@ export function cues(events,action,lord){
     clip.magic=strike&&(id==='boss_lord_0'||!hits.some(h=>h.type==='damage'&&h.target!=='player'||['miss','evade','dodge'].includes(h.type)))
     clip.special=strike&&special.test(id)||enemy&&lord&&(/burst|bloodlimit|ulti/.test(id)||/burst|ultimate/.test(clip.phase)||clip.turn===1)
     if(clip.special)out.push({kind:'portrait',name,id,source,span:.792})
-    const impact=kind==='status'?.047:id==='boss_lord_0'?.566:strike?.357:.522
-    let k=0
-    for(const [j,h] of hits.entries()){
-      if(j&&(!h.hit||h.hit!==hits[j-1].hit||h.target===hits[j-1].target))k++
-      hits[j]={...h,at:impact+k*(strike?.151:.206)}
+    if(strike&&!clip.magic)score(clip)
+    else{
+      clip.impact=kind==='status'?.047:id==='boss_lord_0'?.566:strike?.357:.522
+      let k=0
+      for(const [j,h] of hits.entries()){
+        if(j&&(!h.hit||h.hit!==hits[j-1].hit||h.target===hits[j-1].target))k++
+        hits[j]={...h,at:clip.impact+k*(strike?.151:.206)}
+      }
+      clip.last=hits.at(-1)?.at||clip.impact
+      clip.span=kind==='turn'?.29:clip.last+(kind==='status'?.304:enemy?.516:.438)
     }
-    clip.impact=impact
-    clip.last=hits.at(-1)?.at||impact
-    clip.span=kind==='turn'?.29:clip.last+(kind==='status'?.304:enemy?.516:.438)
     out.push(clip)
     if(falls.length)out.push({kind:'vanish',falls,span:.848})
   }
@@ -93,9 +123,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   selector.rotation.x=-PI/2;selector.visible=false;scene.add(selector)
   let echo
   const actors=new Map(),stage=lights.sky.material.uniforms.stage
-  const pos=V(),target=V(),aim=V(),point=V(),dir=V(),from=V(),to=V(),focus=V()
+  const pos=V(),target=V(),point=V(),dir=V(),from=V(),to=V(),focus=V()
   let queue=[],clip=rest,age=0,clock=0,freeze=0,shake=0,home=0,lord=false,locked=false
   let outcome='',weapon=blue,active=false,ui=null,selected=0,readyAt=0
+  let shoulder=false,forms=0,buffs={},glow={}
   const s=()=>trip.state
   function clearActors(){
     for(const a of actors.values()){
@@ -108,6 +139,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   function placeEnemies(){
     const b=s().battle
     if(!b)return
+    buffs=buffsOf(b)
     const line=enemyLayout[min(2,b.enemies.length-1)]
     for(const [i,e] of b.enemies.entries()){
       let a=actors.get(e.instanceId)
@@ -118,9 +150,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         scene.add(a.root,a.shadow);actors.set(e.instanceId,a)
         a.home=V(...(line[i]||[1+i*.41,0,-1.96]))
         a.home.x+=home
+        if(lord)a.home.z-=.295
         a.root.position.copy(a.home)
       }
       a.down=e.bossMode==='down'?1:0
+      a.sealed=e.lockHp!==undefined
+      a.sealAt??=-1;a.blockAt??=-1;a.releaseAt=-1
       a.gone=e.hp<=0
       a.root.visible=a.shadow.visible=!a.gone
       const scale=b.enemies.length>2?.686:b.enemies.length===2?.826:lord?1.057:1
@@ -142,30 +177,70 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     clip=queue.shift();age=0;clip.cursor=0;clip.spent=false
     if(clip.id==='boss_lord_0'&&!echo){
       echo=createFoe('lord_0',tex)
-      echo.root.rotation.y=.67
-      echo.root.position.set(home-.31,.04,-.72)
+      echo.root.position.set(home-1.08,.08,.43)
       scene.add(echo.root)
     }
     if(clip.kind==='warning'||clip.kind==='break'){
       const a=actors.get(clip.source)
       const warning=clip.kind==='warning'
       if(a){
-        const skill=catalog.monsters[a.id]?.thresholds?.find(d=>d.id===clip.id)
-        if(warning&&skill)clip.name=skill.name
+        const d=catalog.monsters[a.id]
+        const skill=(d.demoStats||d).thresholds?.find(t=>t.id===clip.id)
+        if(warning&&skill){
+          clip.name=skill.name
+          if(skill.lock){
+            clip.label='血限 · 锁血'
+            a.sealed=true;a.sealAt=a.blockAt=clock
+          }
+        }
         point.copy(a.home);point.y+=a.height*.58
+        if(!warning&&a.sealed){
+          a.sealed=false;a.releaseAt=clock
+          fx.flourish(point,'mirror',gold,1,false)
+          clip.name='破锁 · '+clip.name
+        }
         fx.bang(point,warning?a.energy:gold,true,warning?'ward':false)
         if(!warning){a.recoil=clock+.395;shake=.042}
       }
-      audio.effect(warning?'cut':'critical')
+      audio.effect(clip.label?'seal':warning?'cut':'critical')
     }
     ui.beat(clip)
+    if(clip.kind==='strike'){
+      if(clip.discount>0)boost('player','discount',clip.discount,true)
+      if(clip.echoes)boost('player','mirror',clip.echoes,true)
+      if(/lotus_(blaze|pluck|dew|crown)/.test(clip.id)){
+        for(const key in buffs)if(buffs[key].lotus)boost(key,'lotus',buffs[key].lotus,true)
+      }
+      if(clip.stance)boost('player','counter',1)
+      if(clip.name==='一闪反击')boost('player','counter',1,true)
+    }
+    if(clip.kind==='enemy'&&buffs[clip.source]?.attack_up)boost(clip.source,'attack_up',1,true)
+    if(clip.kind==='veil')audio.effect(lord?'seal':'swish')
     if(clip.kind==='portrait'||clip.kind==='intro')audio.effect('cut')
     if(clip.kind==='end')audio.effect(clip.outcome)
     if(clip.kind==='vanish')audio.effect('vanish')
   }
+  function boost(key,id,n,used=false){
+    const color=buffColors[id]||blue
+    const sameBeat=glow[key]?.start===clock
+    glow[key]={color,start:clock}
+    ui.boost(key,id,n,used,color)
+    if(!used&&!sameBeat&&id!=='discount')audio.effect('boon')
+  }
   function run(events,action){
     if(locked)return
-    queue=cues(events,action,lord)
+    queue=cues(events,action,lord,forms)
+    forms+=countForms(events)
+    const next=buffsOf(s().battle)
+    for(const key in next){
+      for(const [id,n] of Object.entries(next[key])){
+        const gain=n-(buffs[key]?.[id]||0)
+        if(gain<=0||id==='counter')continue
+        if(queue.some(c=>c.gains?.some(g=>g.key===key&&g.id===id)))continue
+        const c=queue.findLast(c=>c.kind==='strike'&&(key==='player'||id==='lotus'||c.target===key))
+        c?.gains.push({key,id,n:gain})
+      }
+    }
     if(trip.receipt)queue.push({kind:'end',outcome:trip.receipt.outcome,span:trip.receipt.outcome==='lose'?1.56:1.07})
     if(!queue.length){placeEnemies();ui.complete();return}
     locked=true;first()
@@ -195,9 +270,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(active)return
     active=true;ui=hud;outcome=trip.receipt?.outcome||''
     lord=isLord(trip.current())
+    forms=countForms(s().battle?.events)
     stage.value=lord?2:1
     home=world.stages[+lord]
     clock=age=shake=freeze=0
+    glow={}
     readyAt=0
     const name=equipment(s(),'weapon')?.name
     weapon=name==='生锈的刀'?0xffbe71:name==='雾隐'?0xca90fe:name==='止水'?0x76b4ff:blue
@@ -206,18 +283,20 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     hero.root.position.copy(heroPoint);hero.root.position.x+=home
     shadow.scale.set(1.81,.935,1)
     fx.clear();placeEnemies()
-    queue=outcome?[]:[{kind:'intro',name:s().battle.name,span:1.214}]
+    queue=outcome?[]:[{kind:'intro',name:s().battle.name,span:1.097}]
+    if(!outcome&&motion.checked)queue.unshift({kind:'veil',span:lord?.426:.319})
     locked=true;first()
   }
   function close(){
     active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
+    hero.firstPerson(false)
     clearActors();fx.clear()
     fx.effects.visible=shadow.visible=blade.root.visible=selector.visible=false
   }
   function skip(){
     if(!locked)return
     for(const a of actors.values())if(trip.receipt?.outcome==='win')a.shadow.visible=a.root.visible=false
-    queue=[];fx.clear();first()
+    queue=[];glow={};fx.clear();first()
   }
   function update(t,dt,speed=1){
     let delta=dt*speed
@@ -235,15 +314,19 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
     const source=actors.get(clip.source)
     const firstAt=clip.impact||.41,lastAt=clip.last||.42
-    const strike=attack&&!magic,spin=strike&&/swallow|lotus_rain|mirror_ripple|mirror_dawn|getsuri|senba/.test(clip.id)
+    const strike=attack&&!magic,spin=strike&&/lotus_rain|mirror_ripple|mirror_dawn|getsuri|senba/.test(clip.id)
+    const pass=clip.form===4,finish=clip.form===5
+    const arc=strike&&!finish?arcAt(clip,age):null
+    if(arc)arc.aim=clamp(((foe?.height||1.84)*(foe?.root.scale.x||1)*.609-1.219)*.81,-.55,.15)
     const lift=strike&&/leap|thunder|lotus_blaze|lotus_crown|mirror_twin/.test(clip.id)
     const t0=age-firstAt,t1=age-lastAt
-    const wind=strike?flourish(t0,-.361,-.184,-.142,-.004):portrait&&isMe?.413:0
-    const charge=strike?flourish(age,.092,firstAt-.019,lastAt+.057,span):0
-    const hop=lift?flourish(t0,-.174,.013,.07,.324):0
+    const wind=finish?0:pass?flourish(age,0,.198,.331,.543):strike?flourish(age,0,firstAt*.45,firstAt*.57,firstAt):portrait&&isMe?.413:0
+    const charge=finish?0:pass?fade(age,.321,.748):strike?flourish(age,firstAt*.24,firstAt-.013,lastAt+.096,span):0
+    const hop=pass?flourish(t0,-.245,.009,.045,.326):lift?flourish(t0,-.128,.114,.152,.514):0
+    const sheath=finish?1-.83*fade(age,.077,.517)-.17*fade(age,.603,.739):null
     let slash=0
-    if(strike)for(const h of clip.hits)slash=max(slash,flourish(age-h.at,-.136,-.015,.009,.159))
-    const follow=strike?flourish(t1,-.021,.11,.148,.43):0
+    if(arc)slash=arc.reach
+    const follow=arc?flourish(t1,-.021,.11,.148,span-lastAt):0
     const cast=attack&&magic?flourish(q,0,.32,.58,1):0
     const evadeHit=enemy&&clip.hits.some(h=>['dodge','miss','evade'].includes(h.type))
     const dodge=evade?flourish(q,.382,.642,.69,1):evadeHit?flourish(q,.153,.41,.611,1):0
@@ -251,41 +334,83 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const prep=k==='warning'?flourish(q,0,.33,.74,1):enemy?flourish(age,.01,.263,.297,.52):0
     const ward=/ward|veil|isshin|sheathe/.test(clip.id)
     const guard=enemy&&(clip.hits||[]).some(h=>h.shield>0)||attack&&ward?flourish(q,.18,.37,.74,1):0
+    const drift=motion.checked?1:0,model=hero.root,r=camera.aspect
+    const narrow=1-fade(r,.48,1.31),mobile=r<.94
+    const cutIn=portrait&&motion.checked
+    const reverse=motion.checked&&(pass&&t0>.038||finish)
+    const detail=finish&&motion.checked&&age<.802
+    const wide=shoulder||contract||strike&&(clip.special||spin||pass||finish)&&motion.checked
+    const pov=!ending&&!cutIn&&!wide
+    hero.firstPerson(pov)
+    const mark=foe?.home
+    const dx=(mark?.x??home)-home,dz=(mark?.z??-1.35)-heroPoint.z
+    const gap=Math.hypot(dx,dz)
+    const yaw=Math.atan2(-dx,-dz)
+    const cross=motion.checked&&(pass||finish)
+    const reach=cross?gap+1.364:gap-(pov?1.633:lord?1.39:1.263)
+    const push=charge*reach*(pov&&!drift?.071:1)
+    const progress=(cross&&finish?reach:push)-.19*wind-.47*dodge
+    const bypass=cross?(finish?1:fade(age,.318,.649))*(.825+min(.453,Math.abs(dx)*.27)):0
+    model.position.set(home+(dx*progress-dz*bypass)/gap,(pass?.668:.415)*hop+.091*dodge,heroPoint.z+(dz*progress+dx*bypass)/gap)
+    // The action axis always runs from the hero in the foreground to the chosen target.
+    const turn=PI+yaw*(pov?charge:1)
+    model.rotation.y=turn+(pov?0:.227-.217*charge-.116*wind+.166*follow)
+    if(reverse)model.rotation.y=PI+yaw+.16
+    if(finish&&!reverse)model.rotation.y+=.185
+    if(spin)model.rotation.y-=tau*fade(age,0,firstAt)
+    if(strike&&clip.id==='katana_swallow'&&clip.hits.length>=3)model.rotation.y+=tau*fade(age,clip.hits[1].at,clip.hits[2].at)
+    if(cutIn&&isMe)model.rotation.y=.905
+    if(ending)model.rotation.y=.604
     if(echo){
       echo.root.visible=contract
+      echo.root.rotation.y=portrait?.67:2.29
       if(contract)echo.pose(clock,portrait?.46:flourish(q,0,.28,.34,.53),attack?flourish(q,.28,.56,.69,1):0,0,0,0,attack?fade(q,.6,1):0)
     }
-    const drift=motion.checked?1:0,model=hero.root
-    const lean=portrait&&isMe?.18:0
-    const reach=foe?max(.4,foe.home.x-home-heroPoint.x-(lord?1.12:1.21)):1.1
-    model.position.set(home+heroPoint.x+reach*charge-.186*wind-.296*dodge,.358*hop+.091*dodge,.28+((foe?.home.z??0)-.28)*charge*.89)
-    const look=foe?Math.atan2(foe.home.x-model.position.x,foe.home.z-model.position.z):1.46
-    model.rotation.y=lerp(1.085,look-.26,charge)-.109*wind-.496*follow-.31*intro-.424*win-.48*fall-lean
-    if(spin)model.rotation.y-=tau*fade(q,.136,.86)
     for(const a of actors.values()){
       if(!a.root.visible)continue
-      const doing=source===a&&enemy
-      const ranged=spell.test(a.id)
-      const rushing=doing&&!ranged?lunge:0
-      a.root.position.lerpVectors(a.home,model.position,rushing*(a.id==='mob_0_0'?.588:.677))
-      a.root.rotation.y=(lord?-.597:a.id==='mob_0_0'?-.811:-.954)-.342*rushing+.174*(k==='intro'?intro:0)
+      const dx=model.position.x-a.home.x,dz=model.position.z-a.home.z
+      const rush=source===a&&enemy&&!spell.test(a.id)?lunge:0
+      const advance=rush*max(0,1-(pov?1.256:1.028)/Math.hypot(dx,dz))
+      a.root.position.copy(a.home)
+      a.root.position.x+=dx*advance
+      a.root.position.z+=dz*advance
+      a.root.rotation.y=(cross?yaw:Math.atan2(dx,dz))-.132*intro+(lord?-.087:0)
       a.shadow.position.copy(a.root.position);a.shadow.position.y=.009
     }
+    let pending
+    if(clip.gains?.length&&age>=firstAt&&!clip.applied){
+      clip.applied=true
+      for(const {key,id,n} of clip.gains)boost(key,id,n)
+    }
     if(clip.hits){
+      if(clip.release&&source?.sealed&&age>=firstAt-.22){
+        source.sealed=false;source.releaseAt=clock
+      }
+      if(arc){
+        const next=clip.hits[clip.cursor]
+        if(next&&age>=next.at-.123&&clip.swish!==next.step){
+          clip.swish=next.step;audio.effect('swish')
+        }
+      }
       while(clip.cursor<clip.hits.length&&clip.hits[clip.cursor].at<=age){
         const h=clip.hits[clip.cursor++],a=actors.get(h.target)
         const friendly=h.target==='player'||!a
         const heal=h.type==='heal',miss=h.type==='miss'||h.type==='dodge'||h.type==='evade'
-        const heavy=clip.special||h.critical
-        const color=heal?0x69ffbb:miss?0xffffff:h.shield&&!h.hp?blue:enemy?source?.energy||red:clip.special?colorOf(clip.id):gold
+        const blocked=a&&h.type==='damage'&&h.postDefense>h.final&&!h.hp
+        const heavy=clip.special||h.critical||pass||finish&&h.step===2
+        const color=blocked?0xff7481:heal?0x69ffbb:miss?0xffffff:h.shield&&!h.hp?blue:enemy?source?.energy||red:clip.special?colorOf(clip.id):gold
         const obj=friendly?model:a.root
         point.copy(obj.position)
-        point.x+=friendly?.063:-.138
-        point.y+=friendly?1.084:a.height*.618*a.root.scale.x
-        point.z+=.135
+        point.x+=friendly?(pov?.109:.037):reverse?-.24:-.043
+        point.y+=friendly?(pov?1.216:1.084):a.height*.618*a.root.scale.x
+        point.z+=friendly?(pov?-1.13:-.11):reverse?(lord?-1.39:-.61):blocked?.81:.21
+        if(blocked){a.blockAt=clock;shake=.016;freeze=.037}
+        if(h.shield>0)boost(h.target,'shield',h.shield,true)
+        if(miss&&buffs[h.target]?.evasion)boost(h.target,'evasion',1,true)
+        if(k==='status'&&buffs[h.target]?.[h.skillId])boost(h.target,h.skillId,h.hp,true)
         if(!miss){
           fx.bang(point,color,heavy,heal?'floor':h.shield?'ward':false)
-          if(!heal&&k!=='status')fx.flourish(point,enemy?source?.id:clip.id,enemy?red:colorOf(clip.id),enemy?-1:1)
+          if(!heal&&k!=='status')fx.flourish(point,enemy?source?.id:clip.id,blocked?gold:enemy?red:colorOf(clip.id),enemy?-1:1,true,h.angle)
         }
         if(!heal&&!miss&&h.hp){
           if(friendly)readyAt=clock+.32
@@ -293,14 +418,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           shake=heavy?.064:.023
           freeze=heavy?.078:.041
         }
-        audio.effect(heal?'heal':heavy?'critical':'hit')
-        ui.hit(h,point,color)
+        audio.effect(heal?'heal':blocked?'deflect':heavy?'critical':h.shield?'guard':'hit')
+        pending??=[]
+        pending.push([h,point.clone()])
       }
       if(!clip.spent&&age>=firstAt-.121){
         clip.spent=true
-        if(strike)audio.effect('swish')
+        if(finish)audio.effect('sheathe')
         if(magic&&clip.id!=='potion'||enemy&&!clip.hits.length){
           point.copy(source?.root.position||model.position);point.y+=.962
+          if(!enemy&&pov){point.z-=1.175;point.y+=.217}
           fx.bang(point,enemy?source?.energy||red:colorOf(clip.id),true,ward?'ward':'floor')
           fx.flourish(point,enemy?source?.id:clip.id,blue,1,false)
           audio.effect('heal')
@@ -316,18 +443,26 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       aura.opacity=.61+.26*cos(clock*4.1)
     }
     const recoil=clamp((readyAt-clock)/.32)
-    model.position.x-=.146*recoil
+    model.position.z+=.146*recoil
     const drive=clamp(slash+.87*wind+.8*cast+.3*intro+.56*charge)
-    const cut=strike&&clip.hits.length>1?sin((t0+.081)*PI/.151)*charge:0
-    hero.combat(clock,{wind,cut,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge})
-    blade.pose(clock,drive,fall)
+    hero.combat(clock,{wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath})
+    blade.pose(clock,drive,fall,sheath)
+    if(finish&&!pov&&age>=.727&&!clip.closed){
+      clip.closed=true
+      fx.bang(blade.start,gold)
+    }
+    if(pass&&!pov&&age>.213&&!clip.charged){
+      clip.charged=true
+      audio.effect('cut')
+      fx.bang(blade.end,weapon)
+    }
     shadow.position.copy(model.position);shadow.position.y=.008
     for(const a of actors.values()){
       if(!a.root.visible)continue
       const dying=k==='vanish'&&clip.falls.includes(a.key)
       const acting=a===source&&(enemy||k==='warning')
       const struck=clamp(((a.recoil||0)-clock)/.311)
-      a.root.position.x+=struck*.194
+      a.root.position.z-=struck*.194
       let death=dying?fade(q,.02,.981):0
       if(ending==='win')death=1
       const slump=clip.kind==='break'&&a===source?fade(q,0,.53):a.down
@@ -340,19 +475,67 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         clip.spent=true
       }
     }
-    const r=camera.aspect,mobile=r<.94
-    const space=(actors.size>1?5.51:lord?5.22:4.88)
-    const fov=mobile?46:36.2
-    const range=max(space,(actors.size>1?2.969:2.326)/(Math.tan(fov*PI/360)*r))
-    const cx=home+(actors.size>1?.394:lord?.131:.052)
-    const pan=sin(clock*.319)*.077*drift
-    const height=.683-(range-space)*.048
-    const press=charge*.41+.278*lunge
-    pos.set(cx+.116+pan+.31*wind,1.608+.027*sin(clock*.721)*drift+.117*charge+.5*intro,range-(press+.615*intro)*drift)
-    target.set(cx+.235*charge-.122*lunge,height+hop*.211+.103*charge-.079*intro,0)
-    camera.fov=fov
+    const count=actors.size
+    let warded
+    for(const a of actors.values())if(a.root.visible&&(a.sealed||clock-a.releaseAt<.43))warded=a
+    fx.barrier(warded,clock)
+    let slot=0
+    function showAura(key,obj){
+      const g=glow[key],pulse=g?clamp(1-(clock-g.start)/.79):0
+      const tint=pulse?g.color:activeColor(buffs[key])
+      fx.aura(slot++,obj.position,clock,obj.visible&&!cutIn&&!ending&&!detail&&tint,pulse,key==='player'&&pov)
+    }
+    showAura('player',model)
+    for(const a of actors.values())showAura(a.key,a.root)
+    const pan=sin(clock*.319)*.026*drift
+    const actor=source&&enemy?source:foe
+    const near=attack?charge:enemy?lunge:0
+    const punch=near*drift
+    const heading=actor?.root.position
+    // Keep the active creature at eye level and frame both flanks in portrait.
+    const width=count>2?2.34:count>1?1.97:lord?1.21:1.09
+    const base=Math.max(.454,width/(3.52*r))
     let depth=0
-    if(portrait&&motion.checked){
+    if(pov){
+      const fov=Math.atan(min(base,1.29))*360/PI
+      const shift=attack?dx*charge:enemy?(heading?.x-home||0)*lunge:0
+      pos.copy(model.position)
+      pos.x+=.026+pan*.3-.128*dodge
+      pos.z-=.058+.071*wind
+      pos.y=1.477+.011*sin(clock*2.72)*drift+.042*hop-.083*wind-.096*dodge+.033*recoil+.046*intro
+      target.set(home+shift,.781+.208*narrow+.108*intro+((actor?.height||1.76)*.655-.624)*punch,
+        heading?.z??-1.35)
+      camera.fov=fov+(15.7*charge+12.4*lunge-2.42*intro)*drift
+    }else{
+      const away=2.038+.344*narrow
+      const side=count===2?.022+.886*charge+.182*lunge:(.801-.279*narrow)+(.861-.456*narrow)*charge+.199*lunge
+      const focusX=heading?heading.x-home:0
+      const travel=charge*(1.761+.15*narrow)*drift
+      const ratio=Math.max(.376,width/((away+3.07)*r))
+      pos.set(home+side+focusX*charge*.69+pan,1.975+.143*narrow+.127*intro+.166*charge,heroPoint.z+away-travel+.21*intro)
+      target.set(home+focusX*(count>1?.074+.64*near:0)-.251*charge,.677+.046*narrow+.309*hop+.193*charge,(-1.21+.96*charge))
+      camera.fov=Math.atan(ratio)*360/PI+2*near*drift
+    }
+    if(reverse){
+      const d=mobile?3.64:2.36
+      const slide=finish?fade(age,.86,span):fade(t0,.05,.77)
+      pos.copy(model.position)
+      pos.x+=(.25-.35*slide)+dx/gap*d
+      pos.z+=dz/gap*(d+.34*slide)
+      pos.y=1.19+.162*slide
+      target.copy(model.position).lerp(foe.home,.47)
+      target.y=1.047
+      camera.fov=mobile?63:46
+      if(detail){
+        blade.root.localToWorld(focus.set(0,0,9+sheath*42.8))
+        pos.copy(focus)
+        pos.x+=.206-.244*age
+        pos.z-=max(.801,(.614+sheath*.614)/r)+.179*(1-age)
+        pos.y+=.082
+        target.copy(focus);target.x+=.221*sheath+.045
+        depth=pos.distanceTo(focus);camera.fov=31.5
+      }
+    }else if(cutIn){
       const who=contract?echo.root:source?.root||model
       if(isMe&&!contract){
         hero.head.getWorldPosition(focus)
@@ -360,43 +543,46 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         dir.set(.75+q*.141,.142,.801-q*.119).normalize()
       }else{
         focus.copy(who.position);focus.y+=1.624*who.scale.y
-        dir.set((contract?1:-1)*(.41+.31*q),.084,.981).normalize()
+        dir.set((contract?1:-1)*(.226+.19*q),.084,.981).normalize()
       }
       pos.copy(focus).addScaledVector(dir,(mobile?1.34:.948)-.114*q)
       target.copy(focus)
       target.y-=.111
-      target.x+=(isMe?1:-1)*(mobile?.011:.142)
+      target.x+=mobile?.004:.142
       depth=pos.distanceTo(focus)
       camera.fov=31.47
     }else if(ending){
       const blend=k==='end'?fade(q,0,.73):1
       const y=win?1.289:.768
-      aim.copy(model.position);aim.x+=mobile?0:.48*min(r/1.45,1.26);aim.y+=y-(mobile?.352:.083)
-      target.lerp(aim,blend)
-      dir.copy(model.position);dir.x+=mobile?.14:.793;dir.y+=win?1.42:.886;dir.z+=mobile?2.49:2.07
-      pos.lerp(dir,blend)
-      depth=blend===1?pos.distanceTo(model.position.clone().add(V(0,y+.174,0))):0
-      camera.fov=lerp(fov,38,blend)
+      target.copy(model.position);target.x+=mobile?0:.48*min(r/1.45,1.26);target.y+=y-(mobile?.352:.083)
+      pos.copy(model.position);pos.x+=mobile?.14:.793;pos.y+=win?1.42:.886;pos.z+=(mobile?2.49:2.07)+.827*(1-blend)*drift
+      depth=blend===1?pos.distanceTo(focus.copy(model.position).add(V(0,y+.174,0))):0
+      camera.fov=38
     }
     if(shake>.001){
       pos.x+=sin(t*154)*shake*drift;pos.y+=cos(t*134)*shake*.8*drift
       shake*=Math.exp(-17*dt)
     }
     camera.position.copy(pos);camera.lookAt(target)
-    if(portrait&&motion.checked)camera.rotateZ((isMe?-1:1)*(.097-.034*q))
+    if(cutIn)camera.rotateZ((isMe?-1:1)*(.097-.034*q))
+    else if(detail)camera.rotateZ(-.137+.106*age)
+    else if(arc&&drift)camera.rotateZ(-.042*arc.x*arc.weight)
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
+    if(pending)for(const [hit,p] of pending)ui.hit(hit,p,pov)
     if(contract&&attack&&foe){
       from.copy(echo.root.position);from.y+=1.28
       to.copy(foe.home);to.y+=foe.height*.622
       fx.cast(camera,from,to,(age-.23)/.337,echo.energy)
     }else if(enemy&&source&&clip.hits.some(h=>h.type!=='heal')&&spell.test(source.id)){
       from.copy(source.root.position);from.y+=1.289
-      to.copy(model.position);to.y+=1.068
+      to.copy(model.position);to.y+=pov?1.246:1.068
+      if(pov)to.z-=1.081
       fx.cast(camera,from,to,(age-.233)/.297,source.energy)
     }else fx.cast(camera,from,to,0,0)
-    fx.update(delta,camera,strike&&(wind>.63||charge>.26),clip.special?colorOf(clip.id):weapon)
+    fx.update(delta,camera,arc&&t0>-.159&&t1<.155,clip.special?colorOf(clip.id):weapon)
     if(locked&&age>=span)first()
-    return {depth,lord,x:home}
+    const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
+    return {depth,lord,x:home,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get active(){return active},get locked(){return locked},begin,update,run,skip,close,pick}
+  return {get nextForm(){return formName(forms)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},begin,update,run,skip,close,pick}
 }

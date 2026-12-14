@@ -41,6 +41,16 @@ export function ambience(){
     },
     effect(kind){
       if(!on)return
+      if(kind==='sheathe'||kind==='deflect'||kind==='guard'){
+        const hz=kind==='sheathe'?1031:kind==='guard'?587:748
+        chime(hz,.69,.126);chime(hz*1.483,.38,.083,.022);chime(hz*.25,.126,.16)
+        return
+      }
+      if(kind==='seal'||kind==='boon'){
+        const notes=kind==='seal'?[146.83,110,73.42,880]:[523.25,783.99,1046.5]
+        notes.forEach((n,i)=>chime(n,1.28,.086,i*.069))
+        return
+      }
       if(['win','lose','heal','cut','vanish'].includes(kind)){
         const melody={win:[293.66,440,554.37,659.26,880],lose:[246.94,196,146.83,123.47],heal:[523.25,659.26,987.77],cut:[73.42,110,587.33],vanish:[392,293.66,146.83]}[kind]
         melody.forEach((n,i)=>{chime(n,kind==='heal'?.92:1.52,.089,i*.087);chime(n*2.003,.91,.021,.021+i*.087)})

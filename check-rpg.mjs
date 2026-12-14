@@ -15,7 +15,8 @@ const tile=(id,cell=1)=>map.zones.get(id).cells.find(c=>c.cell===cell)
 const go=(id,cell,run=j)=>run.enter(tile(id,cell),0)
 const act=(type,index=0,run=j)=>run.dispatch({type,index})
 
-const {cues}=await import('./dist/duel.js')
+const {cues,createDuel}=await import('./dist/duel.js')
+const {countForms,arcAt}=await import('./dist/strikes.js')
 const scripts=[...input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g)].map(([,n])=>n)
 assert.equal(scripts.length,15)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
@@ -92,6 +93,45 @@ for(const [key,second,remainder] of [['lotus',3,0],['mirror',2,1]]){
   if(key==='mirror')assert(b.block>0)
   else assert.equal(school.total(b),0)
 }
+// An interrupt on hit one must not detach the other two hits from 流水.
+for(const free of [false,true]){
+  const run=newRun(18,null)
+  run.begin();go(16,1,run)
+  if(free)assert(act('play',1,run).ok)
+  const {events}=act('play',0,run)
+  const clips=cues(events,{type:'play'},false)
+  const skill=clips[0]
+  assert.equal(skill.id,'katana_combo')
+  assert.equal(skill.hits.length,free?3:2)
+  if(free)assert.equal(clips[1].kind,'break')
+  for(const h of skill.hits)assert(arcAt(skill,h.at).reach>.999)
+}
+const progress={getItem:storage.getItem,setItem:storage.setItem}
+const formRun=newRun(2,progress)
+formRun.begin();go(16,1,formRun)
+for(let i=0;i<6;i++){
+  const {battle:b}=formRun.state
+  if(i===4)assert(act('endTurn',0,formRun).ok)
+  const forms=countForms(b.events)
+  const hp=b.hp
+  const {events}=act('play',b.hand.findIndex(id=>G.definition(formRun.state,id).name==='初太刀'),formRun)
+  const c=cues(events,{type:'play'},false,forms)[0]
+  assert.equal(c.form,i%5+1)
+  if(i===3)assert.equal(countForms(newRun(2,progress).state.battle.events),4)
+  assert.equal(c.hits.length,i===4?3:1)
+  assert.equal(c.hits.reduce((n,h)=>n+h.hp,0),hp-b.hp)
+}
+const gallerySave={getItem:storage.getItem,setItem:storage.setItem}
+const tower=newRun(782347,gallerySave)
+tower.begin()
+assert(tower.enter({x:.13,y:0,z:21.42},0)?.ok)
+const above={x:-15.2,y:13.44,z:15.2}
+assert.equal(map.at(above.x,above.z).id,57)
+assert(tower.enter(above,0)?.ok)
+assert(!tower.state.battle&&!tower.prompt())
+const bridge=newRun(1,gallerySave).begin()
+assert(Math.abs(bridge.y-above.y)<1e-8)
+assert.equal(map.at(bridge.x,bridge.z,bridge.y).level,4)
 const kit=newRun(782347,null)
 kit.begin()
 for(const [id,cell,item] of [[2,1,'苔原猎装'],[2,2,'旅鸦软帽'],[12,1,'麻绳缠腕'],[50,7,'止水'],[55,1,'雾隐']]){
@@ -234,3 +274,62 @@ for(const id of ["mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","m
  m.release()
 }
 console.log('All 14 enemy variants have finite positions, normals and combat transforms.')
+
+// Sample the two actual combat cameras, including skip, HP lock and release.
+import {createYinling} from './dist/yinling.js'
+import {solidKit} from './dist/geometry.js'
+const vs=newRun(2,null)
+vs.begin();go(43,1,vs);vs.interact()
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(46,1.62,.035,180)
+const hero=createYinling(mat,solidKit(JSON.parse(input('sculta.json'))))
+scene.add(hero.root)
+const sounds=[],hits=[],beats=[]
+const createCombat=trip=>createDuel({scene,camera,hero,tex:mat,trip,world:{stages:[172,268]},motion:{checked:true},
+  lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:s=>sounds.push(s)}})
+let duel=createCombat(vs)
+let tick=0
+function frame(){
+  const view=duel.update(tick+=1/30,1/30)
+  assert(Number.isFinite(view.depth))
+  assert(camera.matrixWorld.elements.every(Number.isFinite))
+  return view
+}
+function idle(){
+  for(let n=0;n<300&&duel.locked;n++)frame()
+  assert(!duel.locked);frame()
+}
+duel.begin({beat:c=>beats.push(c),hit:(h,p)=>{assert(p.toArray().every(Number.isFinite));hits.push(h)},boost(){},complete(){}})
+assert(frame().transition<0)
+idle()
+assert(Math.abs(camera.position.z-hero.root.position.z)<.12)
+assert(camera.getWorldDirection(new T.Vector3()).z<-.86)
+duel.switchView();frame()
+assert(camera.position.z>hero.root.position.z+1.8)
+for(let i=0;i<5;i++){
+  const action={type:'play',index:0}
+  const res=vs.dispatch(action)
+  assert(res.ok);duel.run(res.events,action)
+  if(i===1)duel.skip()
+  if(i===3){duel.switchView();camera.aspect=.46}
+  idle()
+}
+assert.deepEqual(beats.filter(c=>c.form).map(c=>c.form),[1,2,3,4,5])
+assert(sounds.includes('seal')&&sounds.includes('deflect')&&sounds.includes('sheathe'))
+assert.equal(vs.state.battle.hp,340)
+assert(hits.slice(-3).every(h=>h.hp===0&&h.postDefense>h.final))
+const turn=vs.dispatch({type:'endTurn'})
+duel.run(turn.events,{type:'endTurn'});idle()
+assert.equal(vs.state.battle.enemies[0].lockHp,undefined)
+duel.close()
+assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
+// 水镜 should announce both the shield and the stored echo on the same beat.
+const guard=newRun(12,null),bonuses=[]
+guard.begin();assert(guard.dispatch({type:'katanaPreset',key:'mirror'}).ok)
+go(43,1,guard);assert(guard.interact().ok)
+duel=createCombat(guard)
+duel.begin({beat(){},hit(){},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
+duel.skip()
+duel.run(act('play',0,guard).events,{type:'play'});idle()
+assert.deepEqual(bonuses,[['player','shield',14],['player','mirror',1]])
+duel.close()
+console.log('POV, over-the-shoulder, five forms, saved stair height, stacked buffs and blood limit passed.')

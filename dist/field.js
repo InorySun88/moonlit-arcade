@@ -49,8 +49,8 @@ export function fieldEvents(scene,map,trip,kit,tex){
   }
   function update(view,t,player,yaw){
     const active=view==='walk'
-    const tile=map.at(player.x,player.z)
-    if(!trip.active||!active||!tile){
+    const tile=map.at(player.x,player.z,player.y)
+    if(!trip.active||!active||!tile||tile.tower){
       gifts.visible=false
       if(lord)lord.root.visible=false
       return

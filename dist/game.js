@@ -7,6 +7,7 @@ import {ambience} from './sound.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps} from './yinling.js'
 import {buildMap,span} from './area.js'
+import {rise} from './tower.js'
 import {buildCastle,worldMaps} from './castle.js'
 import {lighting,pipeline,atmosphere} from './light.js'
 
@@ -73,7 +74,7 @@ async function boot(){
   const motion=$('motion'),reflection=$('reflection'),quality=$('quality')
   motion.checked=!reduced
   let entrance=null,time=0,view='title',yaw=.72,pitch=0,heading=0,dist=1.64,shoulder=.38,freeFov=52
-  let look=0,turn=0,velocity=V(),currentRoom=-1,lastWalk=0,walkSpeed=0,light=false,sprint=false,portrait=false
+  let look=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,lastWalk=0,walkSpeed=0,light=false,sprint=false,portrait=false
   let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
@@ -84,14 +85,14 @@ async function boot(){
   addEventListener('pagehide',persist)
   const reset=saved=>{
     yaw=saved.yaw;pitch=-.068;heading=PI-yaw;dist=1.67;shoulder=.384
-    player.set(saved.x,map.floor(saved.x,saved.z),saved.z)
+    player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);portrait=false;entrance=null
     currentRoom=-1;stamp()
   }
   function startWalk(){
     const saved=trip.begin()
     for(const k of Object.keys(trip.state.visited))if(k.startsWith('0:'))seen.add(+k.slice(2))
-    if(player.distanceToSquared(V(saved.x,player.y,saved.z))>.001)reset(saved)
+    if(player.distanceToSquared(V(saved.x,saved.y??player.y,saved.z))>.001)reset(saved)
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
   }
@@ -108,15 +109,18 @@ async function boot(){
     quietTimer=setTimeout(()=>body.classList.add('faded'),5500)
   }
   function locationText(){
-    caption('modeLabel',view==='free'?txt('Free camera','自由镜头'):txt('Area 01','区域 01'))
+    caption('modeLabel',(view==='free'?txt('Free camera','自由镜头'):txt('Area 01','区域 01'))+(currentRoom===-1?'':'　/　'+currentFloor+'F'))
     const here=map.zones.get(currentRoom)
-    caption('room',here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
+    caption('room',currentRoom===-2?txt('Moon Bell Tower','望月钟塔'):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(){
     const focus=view==='free'?camera.position:player
-    const id=map.at(focus.x,focus.z)?.id??-1
+    const height=focus.y-(view==='free'?1.47:0)
+    const tile=map.at(focus.x,focus.z,height)
+    const id=tile?.tower?-2:tile?.id??-1
+    const floor=tile?.level||tile?.zone.level||1
     if(view==='walk'&&id>=0)seen.add(id)
-    if(currentRoom!==id){currentRoom=id;locationText();wake()}
+    if(currentRoom!==id||currentFloor!==floor){currentRoom=id;currentFloor=floor;locationText();wake()}
   }
   function setView(mode){
     if(mode!=='walk')entrance=null
@@ -203,7 +207,7 @@ async function boot(){
       let amount=1
       for(let j=1;j<=44;j++){
         test.copy(pivot).addScaledVector(path,j/44)
-        if(!map.clear(test.x,test.z,.14,test.y-player.y)||test.y<map.floor(test.x,test.z)+.17){
+        if(!map.clear(test.x,test.z,.14,test.y-player.y,player.y)||test.y<map.floor(test.x,test.z,false,player.y)+.17){
           amount=max(.04,(j-1)/44)
           break
         }
@@ -244,7 +248,7 @@ async function boot(){
     if(view==='free'){
       const p=camera.position.addScaledVector(velocity,dt)
       p.x=clamp(p.x,-117,46);p.z=clamp(p.z,-191,47)
-      p.y=clamp(p.y,map.floor(p.x,p.z)+.11,35)
+      p.y=clamp(p.y,map.floor(p.x,p.z)+.11,48)
     }else{
       const a=player.clone()
       map.walk(player,velocity.x*dt,velocity.z*dt)
@@ -258,7 +262,7 @@ async function boot(){
     }
   }
   function support(x,z){
-    const floorAt=d=>map.floor(player.x+(x*cos(heading)+d*sin(heading))*.01,player.z+(d*cos(heading)-x*sin(heading))*.01,true)
+    const floorAt=d=>map.floor(player.x+(x*cos(heading)+d*sin(heading))*.01,player.z+(d*cos(heading)-x*sin(heading))*.01,true,player.y)
     return clamp(100*(max(floorAt(z),floorAt(z+16))-player.y),-22,32)
   }
   function draw(dt){
@@ -283,7 +287,7 @@ async function boot(){
       nearby.position.set(arena.x+2.52,1.97,-.21)
       nearby.color.setHex(arena.lord?0xff4145:0xffbd91);nearby.intensity=arena.lord?2.17:.83
       world.update(camera.position)
-      pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked)
+      pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition)
       return
     }
     nearby.color.setHex(0xffad63)
@@ -309,7 +313,7 @@ async function boot(){
     const nearest=U.lamps.value.reduce((a,b)=>a.distanceToSquared(player)<b.distanceToSquared(player)?a:b)
     nearby.position.lerp(nearest,dt?response(dt,6.4):1)
     nearby.intensity=1.49*min(1,nearest.distanceToSquared(player)*.57)*(1+.08*sin(9.67*time))
-    const height=view==='free'?map.floor(pos.x,pos.z):player.y
+    const height=view==='free'?map.floor(pos.x,pos.z,false,pos.y-1.47):player.y
     const focus=view==='title'||(portrait&&view==='walk')?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
     pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked)
   }
@@ -364,7 +368,7 @@ async function boot(){
       caption('settingsTitle',txt('Camera & light','镜头与光影'))
       caption('restart',txt('Title screen','返回标题'))
       caption('chartTitle',txt('Moonlit Arcade','月下回廊'))
-      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. E interacts. B opens equipment and J opens your deck. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. O toggles sound. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，E 调查，B 装备，J 牌组。战斗时用 1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，O 声音，K 保存照片，H 隐藏界面。'))
+      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与越肩视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. E interacts. B opens equipment and J opens your deck. In battle V switches between first person and over the shoulder. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. O toggles sound. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，E 调查，B 装备，J 牌组。战斗时 V 切换主观与越肩，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，O 声音，K 保存照片，H 隐藏界面。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
@@ -383,6 +387,7 @@ async function boot(){
       yaw=target!==cell?Math.atan2(target.x-cell.x,cell.z-target.z):
         gate?Math.atan2(gate.nx,-gate.nz)+(gate.cell===cell?0:PI):0
       pitch=zone.id===43||zone.id===26?.088:-.058
+      if(zone.tower){yaw=cell.h===rise*3?-PI/2:PI/2;pitch=cell.h===rise*3?-.08:.17}
       if(zone.id===0){cell={x:-.3,z:1.88,h:0};yaw=.132;pitch=-.068}
       if(view==='free')camera.position.set(cell.x,cell.h+1.98,cell.z)
       else{
@@ -390,7 +395,7 @@ async function boot(){
         heading=PI-yaw
         portrait=false;dist=1.76;shoulder=.38
       }
-      if(view==='walk')seen.add(zone.id)
+      if(view==='walk'&&!zone.tower)seen.add(zone.id)
       stamp();chart.close()
       hint(cn?zone.name:zone.en)
     }
@@ -409,18 +414,19 @@ async function boot(){
       }
       picker.onchange=()=>{const zone=map.zones.get(Number(picker.value));if(picker.value&&zone)jump(zone,zone.cells[0])}
       container.replaceChildren()
-      const note=()=>caption('mapNote',txt('Choose a room to travel there. Gold marks visited rooms.','选择房间即可前往。金色表示到过的房间。'))
+      const note=()=>caption('mapNote',txt('Select a floor to highlight its rooms. Cyan diamonds mark stairs.','楼层按钮高亮对应房间，金色表示到访，蓝色菱形标记楼梯。'))
       note()
       let number=0
       for(const zone of map.zones.values()){
         const {id,u,v,w,d,cells}=zone
         const btn=document.createElement('button')
-        const label=String(++number).padStart(2,'0')+' · '+(cn?zone.name:zone.en)
+        const label=zone.level+'F · '+String(++number).padStart(2,'0')+' · '+(cn?zone.name:zone.en)
         btn.setAttribute('aria-label',label)
         btn.title=label
         picker.add(new Option(label,String(id)))
         btn.textContent=id===currentRoom?'✦':String(number)
         if(id===currentRoom)btn.setAttribute('aria-current','location')
+        btn.dataset.floor=zone.level
         btn.style.gridColumn=(u+3)+' / span '+w
         btn.style.gridRow=(v-35)+' / span '+d
         btn.className=(seen.has(id)?'found ':'')+(id===currentRoom?'here':'')
@@ -432,10 +438,38 @@ async function boot(){
           const dot=document.createElement('i')
           dot.style.left='calc('+100*(1.5-a.z/span-u)/w+'% - 2px)'
           dot.style.top='calc('+100*(46.5+a.x/span-v)/d+'% - 2px)'
+          if(a.stair)dot.className='stairs'
           btn.append(dot)
         }
         container.append(btn)
       }
+      const floors=$('floors'),tower=document.createElement('button')
+      const towerName=txt('Moon Bell Tower','望月钟塔')
+      floors.replaceChildren()
+      let deck=currentFloor
+      function filter(level){
+        deck=level||currentFloor
+        for(const b of floors.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===level))
+        for(const b of container.children)b.classList.toggle('remote',level>0&&+b.dataset.floor!==level)
+        const here=currentRoom===-2&&deck===currentFloor
+        tower.textContent=(here?'✦ ':txt('Visit ','前往'))+towerName+' · '+deck+'F'
+        if(here)tower.setAttribute('aria-current','location')
+        else tower.removeAttribute('aria-current')
+        note()
+      }
+      for(let i=0;i<=4;i++){
+        const b=document.createElement('button')
+        b.textContent=i?i+'F':txt('All','全览')
+        b.dataset.level=i
+        b.onclick=()=>filter(i)
+        floors.append(b)
+      }
+      tower.onclick=()=>{
+        const cell={x:.13,z:deck===4?15.2:21.42,h:(deck-1)*rise}
+        jump({tower:true,cells:[cell],name:towerName,en:towerName},cell)
+      }
+      floors.append(tower)
+      filter(0)
     }
     function switchLight(){
       light=!light

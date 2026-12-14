@@ -11,7 +11,7 @@ const hp=(id,amount,total)=>'<span class="hp" data-hp="'+html(id)+'"><span><b>'+
 const facePic=src=>'<span class="portrait"><img src="'+src+'" alt=""></span>'
 const isKatana=(s,c)=>G.effectiveTypes(s,c).includes('刀')
 const tag=(id,n)=>n?'<span class="tag">'+html(id)+' '+html(n)+'</span>':''
-const stateNames={bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
+const stateNames={discount:'刀卡减费',counter:'一闪蓄力',mirror:'镜影',lotus:'莲印',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
 const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.name||stateNames[st.id]||st.id,st.remaining)).join('')
 const playerPic=facePic(illustration('study-e01-calm'))
 const school=G.katana.schools,schools=school.labels
@@ -34,14 +34,14 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
     const first=!s.bestiary.mob_0_0&&s.node===0
-    const dest=first?'前往烛火祭坛':lord?trip.bossReason():''
+    const dest=trip.tower?'钟塔回廊 · 沿金边台阶上下楼':first?'前往烛火祭坛':lord?trip.bossReason():''
     const gear=equipment(s,'weapon')
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'</span>','file')+
       '<div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
       '<div class="guide">'+html(trip.error||dest||'')+'</div>'+
       (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(G.ZONE_LEVELS[0]+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
-    field.title=gear?gear.name+' · '+r.name.split(' · ').at(-1)+' '+n:''
+    field.title=gear?gear.name+' · '+(trip.tower?'望月钟塔':r.name.split(' · ').at(-1)+' '+n):''
   }
   function walk(player,yaw){
     const change=trip.enter(player,yaw)
@@ -87,7 +87,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     const tokens=queue.length||style==='mirror'?'<div class="schoolTokens">镜影　'+[0,1,2].map(i=>'<i>'+html(queue[i]||'·')+'</i>').join('')+'</div>':
       style==='lotus'||school.total(b)?'<div class="schoolTokens">全场莲印　'+school.total(b)+'</div>':''
     $('duelist').innerHTML=playerPic+'<div><div class="row"><strong>'+html(b.summon?.name||'银绫')+'</strong><em>Lv. '+s.lv+'</em>'+tag('护盾',b.block)+'</div>'+
-      hp('player',party,total)+'<div class="metas">'+html(state?'一闪蓄力':schools[style]||'自选牌组')+'　'+tag('连击',b.comboHits)+effects(b)+'</div>'+tokens+'</div>'
+      hp('player',party,total)+'<div class="metas">'+html(state?'一闪蓄力':schools[style]||'自选牌组')+'　'+tag('连击',b.comboHits)+(b.turnKatanaDiscount?tag('本回合减费',b.turnKatanaDiscount):b.nextDiscount?'<span class="tag">下张刀卡 −1</span>':'')+effects(b)+'</div>'+tokens+'</div>'
     $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
     $('adversaries').innerHTML=b.enemies.map((u,i)=>{
       if(u.hp<=0)return ''
@@ -103,9 +103,10 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')
     $('order').hidden=gauges.length<3
     $('arenaTools').innerHTML=button('speed','× '+speed)+button('auto',auto?'停止托管':'自动',auto?'on':'')+
-      button('sound','','voice')+
+      button('view',duel.shoulder?'主观':'越肩','angleSwitch')+button('sound','','voice')+
       button('settings',symbol('config'),'voice')
     voice()
+    $('arenaTools').querySelector('.angleSwitch').title='切换战斗视角 (V)'
     $('arenaTools').querySelector('[data-act="settings"]').setAttribute('aria-label','设置 (Esc)')
     const energy=b.energy
     $('resources').innerHTML='<div class="aether"><b>'+energy+'</b><em> / '+s.energyMax+'</em></div><div><span class="caption">行动费用</span><div class="orbs">'+
@@ -143,7 +144,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
   function explain(i){
     const b=s.battle,id=b?.hand[i],box=$('explain')
     if(!id||duel.locked||discard>=0)return
-    const c=G.definition(s,id),reason=G.cardReason(s,i),preview=school.preview(b,c)
+    const c=G.definition(s,id),reason=G.cardReason(s,i),preview=actual(c)==='katana_basic'?duel.nextForm:school.preview(b,c)
     box.innerHTML='<strong>'+html(c.name)+'</strong><span>'+html(c.school||'')+'　'+G.cardCost(s,id)+' 费</span><p>'+html(c.desc||c.description)+'</p>'+
       (preview?'<p class="predicted">'+html(preview)+'</p>':'')+(reason?'<em>'+html(reason)+'</em>':'')
     box.hidden=false
@@ -185,26 +186,60 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     act({type:'play',index:i})
   }
   function beat(c){
+    hud.classList.toggle('entering',c.kind==='veil')
     hud.classList.toggle('portraitCut',c.kind==='portrait')
     hud.classList.toggle('closing',c.kind==='end')
     const contract=c.id==='boss_lord_0'
     const name=contract?(c.kind==='portrait'?'九尾妖姬·绯月':'绯月'):c.name
-    const tagline=contract?'契 约':{warning:'血 限 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:'奥 义',intro:isLord(trip.current())?'LORD • 领 主':'ENCOUNTER',turn:'NEXT TURN',strike:c.automatic?'LINK':'银 绫'}[c.kind]
+    const tagline=c.label||(contract?'契 约':{warning:'血 限 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:'奥 义',intro:isLord(trip.current())?'LORD • 领 主':'ENCOUNTER',turn:'NEXT TURN',strike:c.automatic?'LINK':'银 绫'}[c.kind])
     $('skill').innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     $('skill').className=c.kind
-    if(c.kind==='intro')hud.classList.add('busy')
+    if(c.kind==='intro'||c.kind==='veil')hud.classList.add('busy')
+  }
+  function boost(key,id,n,used,color){
+    const ally=key==='player',el=document.createElement('span')
+    el.className='boon'
+    el.dataset.buff=id
+    el.style.setProperty('--hue','#'+color.toString(16).padStart(6,'0'))
+    const trigger={mirror:'镜影重放',lotus:'莲印引爆',shield:'护盾抵挡',discount:'减费生效',counter:'一闪反击',attack_up:'攻击强化',evasion:'闪避生效',bleed:'流血触发'}
+    const name=(used&&trigger[id])||stateNames[id]||id
+    const num=id==='mirror'&&used?' · '+n:['shield','lotus','mirror','discount'].includes(id)?' '+(used?'':'+')+n:''
+    el.textContent=name+num
+    const side=ally?'ally':'other'
+    let stack=$('numbers').querySelector('.boons.'+side)
+    if(!stack){
+      stack=document.createElement('div')
+      stack.className='boons '+side
+      $('numbers').append(stack)
+    }
+    for(const prev of [...stack.children])if(prev.dataset.buff===id)prev.remove()
+    if(stack.childElementCount>=3)stack.firstChild.remove()
+    stack.append(el)
+    setTimeout(()=>el.remove(),1260)
   }
   let tick=0
-  function hit(h,p){
+  function hit(h,p,pov){
     const el=document.createElement('span'),v=p.clone().project(camera)
     el.className='float'+(h.target==='player'?' wound':'')+(h.critical?' crit':'')+(h.type==='heal'?' heal':'')
     el.style.left=Math.max(9,Math.min(91,(v.x+1)*50+((tick++)%3-1)*3.61))+'%'
     el.style.top=Math.max(24,Math.min(74,(1-v.y)*50-3.4))+'%'
     const heal=h.type==='heal',d=Number(h.hp??h.amount??h.final??h.value??0)
     const missed=['miss','dodge','evade'].includes(h.type)
+    if(pov&&h.target==='player'){
+      el.style.left=(50+((tick%3)-1)*6)+'%'
+      el.style.top='61%'
+      if(!heal&&!missed&&d){
+        const edge=document.createElement('i')
+        edge.className='bruise'
+        $('numbers').append(edge)
+        setTimeout(()=>edge.remove(),510)
+      }
+    }
+    if(h.quiet&&!d&&!h.shield)return
     const capped=!d&&h.postDefense>h.final
-    const details=capped?'锁血':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
-    el.innerHTML=(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(missed?'闪避':h.shield&&!d?'':d)
+    if(capped)el.classList.add('sealed')
+    const details=capped?'':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
+    el.innerHTML=(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(missed?'闪避':capped?'锁血':h.shield&&!d?'':d)
     $('numbers').append(el)
     setTimeout(()=>el.remove(),1370)
     const node=Array.from(hud.querySelectorAll('[data-hp]')).find(n=>n.dataset.hp===h.target)
@@ -231,7 +266,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     $('resolution').querySelector('button').focus({preventScroll:true})
   }
   function complete(){
-    hud.classList.remove('busy','portraitCut','closing')
+    hud.classList.remove('busy','portraitCut','closing','entering')
     $('skill').innerHTML=''
     if(trip.receipt){auto=false;clearTimeout(autoTimer);result();return}
     if(!s.battle)return
@@ -263,7 +298,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     document.body.classList.add('fighting')
     hud.hidden=false
     if(s.battle)status()
-    duel.begin({beat,hit,complete})
+    duel.begin({beat,hit,boost,complete})
   }
   function end(){
     toggleAuto(false);duel.close()
@@ -281,6 +316,11 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     if(type==='settings')return preferences()
     if(type==='sound')return sound().then(voice)
     if(type==='skip')return duel.skip()
+    if(type==='view'){
+      duel.switchView()
+      $('arenaTools').querySelector('.angleSwitch').textContent=duel.shoulder?'主观':'越肩'
+      return
+    }
     if(type==='speed'){speed=speed===1?2:speed===2?3:1;$('arenaTools').querySelector('button').textContent='× '+speed;return}
     if(type==='auto')return toggleAuto(!auto)
     if(duel.locked)return
@@ -346,6 +386,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
         if(b.enemies[n].hp>0){command('target '+n);break}
       }
     }else if(k==='KeyQ')command('potion')
+    else if(k==='KeyV'&&!trip.receipt)command('view')
     else if(k==='KeyO')command('sound')
     else if(k==='KeyA')command('auto')
     else if(k==='KeyD')command('draw')

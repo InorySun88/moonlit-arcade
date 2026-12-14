@@ -7,7 +7,7 @@ const up=V(0,1,0)
 export function regalia(grip){
   const root=new T.Group(),parts=new Map()
   grip.add(root)
-  root.position.set(1.54,-7.21,1.47)
+  root.position.set(1.67,-6.52,1.47)
   const gold=new T.MeshStandardMaterial({color:0xffcd7d,metalness:.66,roughness:.23,emissive:0x341b09})
   const wrap=new T.MeshStandardMaterial({color:0x39162b,metalness:.21})
   const steel=new T.MeshStandardMaterial({color:0x94b7ce,metalness:.48,roughness:.26,side:T.DoubleSide,emissive:0x142637})
@@ -55,6 +55,24 @@ export function regalia(grip){
     const mesh=new T.Mesh(join(list),m)
     mesh.layers.enable(2);root.add(mesh)
   }
+  const scabbard=new T.Group()
+  root.add(scabbard)
+  // The mouth follows the off hand while the blade slides into the lacquered case.
+  function band(z,length,r,m){
+    const mesh=new T.Mesh(grid(24,12,(u,v)=>{
+      const a=u*tau,d=z+length*v
+      return [r*1.51*cos(a),r*3.12*sin(a)-.00029*d*d,d]
+    },true),m)
+    mesh.layers.enable(2);scabbard.add(mesh)
+  }
+  band(0,92,1,new T.MeshStandardMaterial({color:0x2b0a1f,roughness:.23,metalness:.42,side:T.DoubleSide}))
+  for(const [z,n] of [[0,2.12],[3,.39],[4.24,.27],[9.8,.52],[10.82,.48],[81,.74],[89,4]])band(z,n,1.13,gold)
+  for(let i=0;i<7;i++)band(14+i*1.22,.61,1.046,wrap)
+  for(const x of [-1,1])for(const z of [6.95,25.41,32.49]){
+    const jewel=new T.Mesh(new T.OctahedronGeometry(1.354).scale(.46,1,1.58),z<10?tint:gold)
+    jewel.position.set(x*1.56,-.00029*z*z,z)
+    jewel.layers.enable(2);scabbard.add(jewel)
+  }
   const start=V(),end=V()
   root.visible=false
   return {root,start,end,apply(color){
@@ -62,8 +80,12 @@ export function regalia(grip){
     halo.color.set(color)
     steel.emissive.set(0xb4d7ff).multiplyScalar(.219)
     root.visible=true
-  },pose(t,drive,fall){
-    root.rotation.set(-.024+.133*drive-.032*sin(t*2)+.28*fall,-.004+.27*drive,.016+.34*drive)
+  },pose(t,drive,fall,sheath=null){
+    scabbard.visible=sheath!==null
+    if(scabbard.visible){
+      scabbard.position.z=9.03+42.8*sheath
+      root.rotation.set(0,0,1.554)
+    }else root.rotation.set(-.024-.032*sin(t*2)+.28*fall,-.004,.016+.34*drive)
     halo.opacity=.006+.009*sin(t*3.4)**2+drive*.12
     root.updateWorldMatrix(true,false)
     start.set(0,0,9).applyMatrix4(root.matrixWorld)
@@ -105,6 +127,31 @@ export function magic(scene,blade){
       sigil+=step(.91,cos(72.*a-age))*step(.77,r)*step(r,.833);
       gl_FragColor=vec4(color,(sigil*cuts+.34*exp(-18.*abs(.628-r)))*sin(age*3.14159));}`}))
   rune.renderOrder=6
+  // One gently turning sigil per actor. A fresh application or proc sends a wave over it.
+  const sigils=[]
+  function aura(i,where,t,color,pulse,front=false){
+    if(!sigils[i]){
+      const sigil=new T.Mesh(rune.geometry,rune.material.clone())
+      sigil.renderOrder=5
+      effects.add(sigil);sigils.push(sigil)
+    }
+    const m=sigils[i]
+    m.visible=!!color
+    if(!color)return
+    m.position.copy(where)
+    if(front){
+      m.position.z-=.948
+      m.position.y=.784
+      m.rotation.set(-.354,0,t*.52)
+    }else{
+      m.position.y=.028+.036*pulse
+      m.rotation.set(-PI/2,0,t*.38)
+    }
+    m.scale.setScalar((front?1.408:1.912)+.226*pulse+.021*sin(t*3.7))
+    const u=m.material.uniforms
+    u.age.value=.45+.034*sin(t*3.46)
+    u.color.value.set(color).multiplyScalar(front?.24+.637*pulse:.915+1.726*pulse)
+  }
   const ribbon=new T.Mesh(grid(3,13,()=>[0,0,0]),new T.ShaderMaterial({
     ...luminous,uniforms:{color:{value:new T.Color()}},
     vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -122,6 +169,48 @@ export function magic(scene,blade){
     m.renderOrder=7;comet.add(m)
   }
   const effects=new T.Group()
+  const blood=new T.Mesh(new T.SphereGeometry(1,72,48),new T.ShaderMaterial({
+    ...luminous,side:T.FrontSide,uniforms:{pulse:{value:0},power:{value:0},time:{value:0}},
+    vertexShader:`varying vec3 unit;varying float rim;
+      void main(){
+        unit=position;
+        vec4 v=modelViewMatrix*vec4(position,1.);
+        rim=1.-clamp(dot(normalize(normalMatrix*normal),normalize(-v.xyz)),0.,1.);
+        gl_Position=projectionMatrix*v;
+      }`,
+    fragmentShader:`varying vec3 unit;varying float rim;uniform float pulse,power,time;
+      void main(){
+        float a=atan(unit.x,unit.z)+time*.31,h=unit.y;
+        float band=abs(h+.24+.094*sin(a*3.));
+        float gem=abs(fract(a*2.54648)-.5);
+        float braid=exp(-156.*abs(band-.043))+.71*exp(-224.*abs(band-.062));
+        float jewels=exp(-34.*abs(gem+band*3.8-.314));
+        float halo=pow(rim,2.6);
+        float shards=abs(fract(a*1.90986+h*1.8)-.5)+abs(fract(h*4.)-.5);
+        float lattice=exp(-58.*abs(shards-.5));
+        vec3 ruby=vec3(1.43,.055,.197),gold=vec3(1.72,.86,.356);
+        vec3 c=ruby*(.018+.326*pulse+1.81*halo+.56*exp(-17.*band))+
+          gold*(braid*.63+jewels*1.21+pow(rim,5.)+lattice*(.04+.736*pulse));
+        gl_FragColor=vec4(c,power);
+      }`
+  }))
+  blood.renderOrder=5;blood.visible=false;effects.add(blood)
+  function barrier(actor,t){
+    blood.visible=!!actor
+    if(!actor)return
+    const {sealed,sealAt,blockAt,releaseAt,root,height}=actor
+    const h=height*root.scale.x*.576
+    const u=blood.material.uniforms
+    const burst=sealed?Math.max(0,1-(t-blockAt)*2.8):0
+    const open=sealed?min(1,(t-sealAt)*3.1):1
+    const release=sealed?0:min(1,(t-releaseAt)*2.33)
+    const r=h*(1-(1-open)**3+.043*burst+.51*release)
+    blood.position.copy(root.position);blood.position.y+=h*.856
+    blood.scale.set(r,r*1.018,r*.683)
+    u.pulse.value=burst*burst+release*.48
+    u.power.value=(1-release)*(.67+.094*sin(3*t)+.32*burst)
+    u.time.value=t
+  }
   // Petals, pieces of mirror and a curved light trace are all driven by real impact events.
   const petal=grid(7,9,(u,v)=>[(u-.5)*sin(v*PI)**.59,.19*sin(v*PI)+.14*Math.abs(u-.5),v-.5])
   const petals=new T.InstancedMesh(petal,new T.MeshStandardMaterial({color:0xff365e,emissive:0x880621,side:T.DoubleSide,roughness:.36}),32)
@@ -144,7 +233,7 @@ export function magic(scene,blade){
   const scatter=Array.from({length:32},()=>[rng()*tau,rng()*1.7+.71,.047+.13*rng(),rng()*4.8+.3])
   petals.frustumCulled=glass.frustumCulled=false;petals.visible=glass.visible=false
   effects.add(petals,glass)
-  function flourish(p,id,color,side=1,draw=true){
+  function flourish(p,id,color,side=1,draw=true,direction){
     const shade=id?.includes('mirror')?glass:id?.includes('lotus')||id?.includes('lord')?petals:null
     if(shade){
       pattern=shade;origin.copy(p);fall=0
@@ -154,7 +243,7 @@ export function magic(scene,blade){
     line.material.uniforms.tint.value.set(color)
     line.material.uniforms.age.value=0
     line.position.copy(p);line.position.z+=.083
-    const angle=id?.includes('leap')?1.19:id?.includes('retreat')?-.171:side*(swipe%2?.547:-.747)
+    const angle=direction??side*(swipe%2?.547:-.747)
     line.rotation.set(.11,side*.365,angle,'ZXY')
     line.visible=true
   }
@@ -262,6 +351,6 @@ export function magic(scene,blade){
       o.quaternion.copy(camera.quaternion);o.scale.setScalar(.87-i*.071)
     }
   }
-  function clear(){particles.length=path.length=0;for(const line of streaks)line.visible=false;fall=flash=lifetime=1;comet.visible=false;sparks.intensity=0}
-  return {effects,bang,update,cast,clear,flourish}
+  function clear(){for(const ring of sigils)ring.visible=false;particles.length=path.length=0;for(const line of streaks)line.visible=false;fall=flash=lifetime=1;blood.visible=comet.visible=false;sparks.intensity=0}
+  return {effects,bang,update,cast,clear,flourish,barrier,aura}
 }

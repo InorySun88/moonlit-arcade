@@ -372,13 +372,13 @@ export function pipeline(renderer,scene,camera,lights){
   const shadow=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)})
   const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
   const quad=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
-  const settings={exposure:{value:1},focus:{value:0},pixel:{value:new T.Vector2()},image:{value:color.texture},depths:{value:color.depthTexture},time:U.time,grain:{value:1}}
+  const settings={transition:{value:0},exposure:{value:1},focus:{value:0},pixel:{value:new T.Vector2()},image:{value:color.texture},depths:{value:color.depthTexture},time:U.time,grain:{value:1}}
   const pass=new T.ShaderMaterial({
     uniforms:settings,
     vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:noise+`
       varying vec2 st;
-      uniform float exposure,focus,time,grain;
+      uniform float exposure,focus,time,grain,transition;
       uniform vec2 pixel;
       uniform sampler2D image,depths;
       float zAt(vec2 q){return .035/(1.0001945-texture2D(depths,q).x);}
@@ -410,6 +410,23 @@ export function pipeline(renderer,scene,camera,lights){
         vec3 x=(c+glow)*exposure*(1.075-.94*falloff);
         x=max(vec3(0.),(x*(1.97*x+.156))/(x*(1.92*x+1.04)+.229)-.005);
         x=mix(vec3(dot(x,vec3(.2126,.7152,.0722))),x,1.035);
+        if(transition!=0.){
+          float q=abs(transition),cut=sin(q*3.14159);
+          bool lord=transition<0.;
+          vec2 p=st-.5;
+          p.x*=pixel.y/pixel.x;
+          vec3 light=lord?vec3(1.,.115,.175):vec3(.255,.827,1.);
+          float edge=lord?length(p)-.204:p.y-.29*p.x;
+          float radius=(1.-cut)*1.55;
+          float mask=smoothstep(radius-.12,radius+.054,abs(edge));
+          vec3 zoom=vec3(0.);
+          for(int i=1;i<=8;i++)zoom+=texture2D(image,.5+(st-.5)*(1.-float(i)*.024*cut)).rgb;
+          x=mix(x,min(zoom*.125,vec3(1.)),cut*.84);
+          x*=1.-cut*.62;
+          x=mix(x,vec3(.003,.004,.017),mask*cut);
+          x+=light*cut*(exp(-78.*abs(abs(edge)-radius))+.27*exp(-14.*abs(abs(edge)-radius)));
+          x+=.342*cut*exp(-5.*abs(edge))*light;
+        }
         gl_FragColor=vec4(x,1.);
         #include <colorspace_fragment>
         gl_FragColor.rgb+=grain*(hash(gl_FragCoord.xy+mod(floor(time*17.),251.))-.5)/226.;
@@ -435,7 +452,13 @@ export function pipeline(renderer,scene,camera,lights){
     shadow.setSize(U.shadowSize.value,U.shadowSize.value)
     lastLight.x=-1000
   }
-  function render(t,plane,focus,exposure,reflections){
+  function render(t,plane,focus,exposure,reflections,transition=0){
+    settings.transition.value=transition
+    // Close over the last exploration frame, then open onto the live battle.
+    if(transition&&Math.abs(transition)<.5){
+      renderer.render(quad,eye)
+      return
+    }
     U.time.value=t;U.plane.value=plane
     U.wet.value=reflections&&quality!==0?1:0
     settings.focus.value=quality===0?0:focus

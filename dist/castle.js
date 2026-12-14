@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
+import {decks,rise} from './tower.js'
 import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube} from './geometry.js'
 export const worldMaps=['sigil','hide','brocade','fox','wing','slate','wall','night','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
 
@@ -48,14 +49,37 @@ export function buildCastle(scene,layout,kit,lights){
   })
   const fabric=grid(32,27,(u,v)=>[(u-.5),v-.5-.097*abs(u*2-1)**.84,.059*sin(u*21.4+v*.84)+.023*sin(37*u+v*1.91)])
   const glass=grid(18,10,(u,v)=>[u-.5,v*(.59+.41*sqrt(max(0,1-(u*2-1)**2))),0,u,v])
-  function put(g,mat,x,y,z,w=1,h=w,d=w,color=pale,rot=0,rx=0,rz=0,range=39){
+  const silhouette=join([-1,1].flatMap(s=>[-1,1].map(face=>grid(11,1,(u,v)=>{
+    const r=3.96+.58*v,a=u*Math.acos(.74/r)
+    return [s*(cos(a)*r-.74),r*sin(a),face*.392]
+  },false,s===face))))
+  const proxies=new Map([[kit.slab,cube],[arch,silhouette],[fabric,plane],
+    [kit.column,new T.CylinderGeometry(.426,.471,4.4,8).translate(0,2.2,0)],
+    [kit.rail,new T.BoxGeometry(.199,.82,.199).translate(0,.41,0)],
+    [vault,grid(4,4,(u,v)=>[(u-.5)*span,3.1*sqrt(1-min((u*2-1)**2,(v*2-1)**2)),(v-.5)*span])]])
+  const cells=new Map(),cellSize=13
+  function batch(g,mat){
     const id=g.id+'/'+mat.id
-    if(!items.has(id))items.set(id,{g,mat,parts:[]})
-    const batch=items.get(id)
+    if(!items.has(id))items.set(id,{g,mat,total:0})
+    const group=items.get(id)
+    group.total++
+    return group
+  }
+  function put(g,mat,x,y,z,w=1,h=w,d=w,color=pale,rot=0,rx=0,rz=0,range=39){
+    const a=Math.floor(x/cellSize),b=Math.floor(z/cellSize),key=a*1024+b
+    if(!cells.has(key))cells.set(key,{x:(a+.5)*cellSize,z:(b+.5)*cellSize,r2:0,parts:[]})
+    const cell=cells.get(key)
     quat.setFromEuler(yaw.set(rx,rot,rz))
     const matrix=new T.Matrix4().compose(V(x,y,z),quat,V(w,h,d))
     const tint=color?.isColor?color:new T.Color(color)
-    batch.parts.push({x,z,matrix,tint,range})
+    const proxy=proxies.get(g)
+    if(g===arch||g===kit.column||g===kit.spire||g===vault||g===cube&&mat===m.stone&&max(w,h,d)>5)range=max(range,75)
+    else if(g===fabric||g===glass)range=max(range,53)
+    else if(g===lace||g===outer||g===string)range=18.5
+    else if(g===flame||g===kit.cup||g===kit.chain||g===kit.jewel||g===petal)range=min(16,range)
+    else if(g===drum&&w<.16)range=min(19,range)
+    cell.r2=max(cell.r2,(range+.71*cellSize)**2)
+    cell.parts.push({x,y,z,matrix,tint,range2:range*range,full:batch(g,mat),far:proxy&&batch(proxy,mat)})
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c=blue,r=0,far=39)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const stone=(x,y,z,w,h,d,c=pale,r=0,far=28)=>put(kit.slab,m.edge,x,y,z,w,h,d,c,r,0,0,far)
@@ -235,11 +259,59 @@ export function buildCastle(scene,layout,kit,lights){
   }
   // The upper walls and lower bridge foundations are separate so the arcades
   // can be seen from outside by the detached camera.
+  function slab(x,h,z,w,d){
+    box(x,h-.284,z,w,.55,d,m.stone,gray,0,67)
+    put(plane,m.floor,x,h,z,w,d,1,0xbecee1,0,-PI/2,0,44)
+  }
+  function rail(x,z,y,X,Z,Y=y){
+    const dx=X-x,dz=Z-z,dy=Y-y,r=Math.atan2(-dz,dx)
+    const length=Math.hypot(dx,dz),slope=Math.atan2(dy,length)
+    const n=Math.ceil(length/.553)
+    for(let i=0;i<=n;i++){
+      const t=i/n,a=x+dx*t,b=z+dz*t,h=y+dy*t
+      if(i===0||i===n||i%6===0){
+        stone(a,h+.49,b,.207,1.02,.207,pale,r,40)
+        gold(kit.jewel,a,h+1.076,b,.132,.161,.132,r)
+      }else put(kit.rail,m.stone,a,h+.084,b,.826,1,.826,gray,r,0,0,25)
+    }
+    for(const lift of [.063,.982])put(cube,m.edge,(x+X)/2,(y+Y)/2+lift,(z+Z)/2,Math.hypot(length,dy)+.097,.131,.193,pale,r,0,slope,49)
+    put(cube,m.bronze,(x+X)/2,(y+Y)/2+1.056,(z+Z)/2,Math.hypot(length,dy),.021,.134,brass,r,0,slope,32)
+  }
+  function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large}){
+    const tread=length/count
+    for(let i=0;i<count;i++){
+      const inset=length-(i+.5)*tread
+      stone(x-inset*dx,base+.16*i+.071,z-inset*dz,width+.126,.176,tread+.018,pale,r,46)
+      gold(cube,x-(inset+tread*.5)*dx,base+.16*i+.127,z-(inset+tread*.5)*dz,width,.019,.018,r,0xb49869,23)
+    }
+    if(large){
+      const slope=Math.atan2(h-base,length)
+      put(cube,m.stone,x-length*.5*dx,(h+base)*.5-.152,z-length*.5*dz,Math.hypot(length,h-base)+.05,.367,width+.13,gray,Math.atan2(-dz,dx),0,slope,72)
+    }
+    for(const s of [-1,1]){
+      const a=x+s*dz*width*.5,b=z+s*dx*width*.5
+      if(large)rail(a-dx*length,b-dz*length,base,a,b,h)
+      for(let i=0;i<count;i+=large?4:2){
+        const k=length-(i+.5)*tread
+        candle(a-k*dx-s*dz*.222,base+(i+1)*.16,b-k*dz-s*dx*.222,.93)
+      }
+    }
+  }
+  const covered=new Set([2,4,5,11,12,13,15,16,17,19,23,24,25,27,28,29,33,34,35,36,39,43,44,45,46,50,51,82])
   const wind=random(409)
-  for(const {id,x,z,h,u,v} of layout.tiles.values()){
-    box(x,h-.284,z,span,.55,span,m.stone,gray,0,48)
-    put(plane,m.floor,x,h,z,span,span,1,0xbecee1,0,-PI/2,0,44)
-    const indoor=[2,4,5,11,12,13,15,16,17,19,23,24,25,27,28,29,33,34,35,36,39,43,44,45,46,50,51,82].includes(id)
+  for(const {id,x,z,h,u,v,cut} of layout.tiles.values()){
+    if(!cut)slab(x,h,z,span,span)
+    else{
+      // Three floor pieces leave the upper half of the stair uncovered.
+      const {dx,dz,width:w}=cut,k=cut.length*.5,side=(span-w)*.5
+      slab(x+dx*k*.5,h,z+dz*k*.5,span-abs(dx)*k,span-abs(dz)*k)
+      for(const s of [-1,1]){
+        const a=x-dx*(half-k*.5),b=z-dz*(half-k*.5)
+        slab(a+s*dz*(half-side*.5),h,b+s*dx*(half-side*.5),dx?k:side,dx?side:k)
+        box(a+s*dz*w*.5,h-k/2,b+s*dx*w*.5,dx?k:.095,k,dx?.095:k,m.stone)
+      }
+    }
+    const indoor=covered.has(id)
     if(!indoor)for(let j=0;j<(id===0?6:3);j++){
       const w=.052+.042*wind()
       put(petal,m.falling,x+5.3*(wind()-.5),h,z+5.3*(wind()-.5),w,w,w*1.4,
@@ -247,8 +319,8 @@ export function buildCastle(scene,layout,kit,lights){
     }
     if(indoor){
       if(id!==39)put(vault,m.stone,x,h+7.01,z,1,1,1,gray)
-      if(((u+v)%4===0||id===15)&&![39,43,44,45,46].includes(id))chandelier(x,h+4.4,z,.88)
-      if([11,15,25,33,43,34].includes(id)){
+      if(!cut&&((u+v)%4===0||id===15)&&![39,43,44,45,46].includes(id))chandelier(x,h+4.4,z,.88)
+      if(!cut&&[11,15,25,33,43,34].includes(id)){
         put(plane,m.carpet,x,h+.012,z,3.92,span,1,0xffffff,0,-PI/2,0,35)
       }
     }
@@ -263,7 +335,12 @@ export function buildCastle(scene,layout,kit,lights){
     if(rand()<.34||abs(x)<5&&abs(z)<6)vine(x,h+5.2,z,rand()*tau,3.16+rand()*1.3)
     if(rand()<.61)rubble(x,h,z,1.56)
   }
-  for(const {x,z,base:y,h,angle:r,cell,other} of layout.arches){
+  for(const {x,z,base,h,angle:r,cell,other,stair} of layout.arches){
+    const y=stair?(h+base)*.5:base
+    if(stair)for(const s of [-1,1]){
+      const wing=(span-stair.width)*.5,off=s*(half-wing*.5)
+      box(x+cos(r)*off,y,z-sin(r)*off,wing,h-base,.68,m.stone,gray,r,57)
+    }
     const first=cell.id===0&&other.id===1
     opening(x,y,z,r,.887,.94)
     for(const s of [-1,1]){
@@ -277,25 +354,29 @@ export function buildCastle(scene,layout,kit,lights){
     }
     if(first||[11,26,43,44,45,46,47].includes(other.id))emblem(x,y+5.39,z,r,.92)
   }
-  for(const {x,z,base,h,dx,dz,length,count,angle:r} of layout.steps){
-    const tread=length/count
-    for(let i=0;i<count;i++){
-      const inset=length-(i+.5)*tread
-      stone(x-inset*dx,base+.16*i+.071,z-inset*dz,5.88,.176,tread+.018,pale,r,43)
-      gold(cube,x-(inset+tread*.5)*dx,base+.16*i+.127,z-(inset+tread*.5)*dz,5.91,.019,.018,r,0xb49869,21)
-    }
-    for(let s of [-1,1])for(let i=0;i<count;i+=2){
-      const k=length-(i+.5)*tread
-      candle(x-k*dx+s*dz*2.41,base+(i+1)*.16,z-k*dz+s*dx*2.41,.92)
-    }
-  }
+  for(const s of layout.steps)flight(s)
   let n=0
-  for(const {x,z,base,h,angle:r,open,cell,other,nx,nz} of layout.walls){
+  for(const {x,z,base,h,angle:r,open,cell,other,nx,nz,exit} of layout.walls){
     const first=cell.id===0, id=cell.id
     n++
     if(!other){
-      box(x,base-6.58,z,7.61,13.18,.89,m.stone,gray,r,63)
-      for(let i=-1;i<=1;i++)box(x+i*cos(r)*3.22,base-6.3,z-i*sin(r)*3.22,.75,12.66,1.45,m.edge,pale,r,55)
+      const depth=base+21
+      box(x,base-depth*.5,z,7.61,depth,.89,m.stone,gray,r,77)
+      for(let i=-1;i<=1;i++)box(x+i*cos(r)*3.22,base-depth*.5,z-i*sin(r)*3.22,.75,depth,1.45,m.edge,pale,r,65)
+      for(let i=0;i<3;i++)for(const s of [-1,1]){
+        const y=base-2.46-4.48*i,px=x+cos(r)*s*1.74,pz=z-sin(r)*s*1.74
+        put(plane,m.glow,px+nx*.453,y,pz+nz*.453,.272,1.452,1,(n+i)%3===1?new T.Color(.294,.486,.781):new T.Color(1.52,.622,.211),r+PI,0,0,68)
+        box(px+nx*.53,y-.734,pz+nz*.53,1.07,.095,.38,m.edge,gray,r,54)
+      }
+    }
+    if(exit){
+      opening(x,base,z,r,.759,.487)
+      for(const s of [-1,1]){
+        const px=x+s*cos(r)*2.49,pz=z-s*sin(r)*2.49
+        pillar(px,base,pz,.49,.68)
+        candles(px-nx*.61,base,pz-nz*.61,5)
+      }
+      continue
     }
     if(open){
       stone(x,base+.091,z,span,.197,.62,gray,r,42)
@@ -315,7 +396,7 @@ export function buildCastle(scene,layout,kit,lights){
       continue
     }
     const variation=(n+id)%5
-    box(x,base+4.46,z,span,9.06,.68,m.stone,gray,r,51)
+    box(x,(base+h)*.5+4.46,z,span,9.06+h-base,.68,m.stone,gray,r,51)
     for(const lift of [.33,.77,4.35,7.87,8.79]){
       stone(x,base+lift,z,span,lift===.33?.5:.18,1.026,gray,r,38)
     }
@@ -418,6 +499,133 @@ export function buildCastle(scene,layout,kit,lights){
     put(ring,m.bronze,-38,h(26)+.013,-68.4,radius,radius,.37,brass,0,PI/2,0,38)
   }
   focus(26,-38,-68.4)
+  // Close the vaults with broad, low-poly roof ridges visible from the upper bridges.
+  const tiled=join([-1,1].flatMap(s=>[
+    grid(1,1,(u,v)=>[s*(1-v),v,(2*u-1)*(1-.434*v)],false,s===1),
+    grid(1,1,(u,v)=>[(2*u-1)*(1-v),v,s*(1-.434*v)],false,s===-1)
+  ]))
+  for(const zone of layout.zones.values()){
+    if(!covered.has(zone.id)||zone.id===39)continue
+    const {height:h,u,v,w,d}=zone
+    const x=span*(v-46+(d-1)*.5),z=span*(1-u-(w-1)*.5),r=w>=d?0:PI/2
+    const a=min(d,w)*half+.34,b=max(d,w)*half+.34,y=h+10.38
+    const loft=2.46+a*.274
+    box(x,y-1.011,z,a*2-.76,2.063,b*2-.76,m.stone,gray,r,81)
+    box(x,y,z,2*a,.38,2*b,m.edge,0x716570,r,79)
+    put(tiled,m.stone,x,y,z,a,loft,b,0x454861,r,0,0,84)
+    box(x,y+loft,z,.336,.36,b*1.17,m.edge,iron,r,84)
+    for(const s of [-1,1]){
+      const px=x+s*b*.568*sin(r),pz=z+s*b*.568*cos(r)
+      put(kit.spire,m.bronze,px,y+loft,pz,.775,.944,.775,brass,0,0,0,84)
+    }
+    if([5,19,25,33,43,50,51].includes(zone.id)){
+      const px=x+half*(d-1),pz=z-half*(w-1)
+      put(drum,m.stone,px,y+4.92,pz,2.39,10.22,2.39,gray,0,0,0,85)
+      for(const H of [7.12,9.79])put(drum,m.edge,px,y+H,pz,2.61,.374,2.61,pale,0,0,0,85)
+      put(cap,m.edge,px,y+14.65,pz,3.07,9.83,3.07,ebony,0,0,0,85)
+      put(kit.spire,m.bronze,px,y+19.34,pz,1,1.47,1,brass,0,0,0,85)
+      for(let j=0;j<10;j++){
+        const a=(j+.5)*tau/10
+        put(plane,m.glow,px+2.29*sin(a),y+8.45,pz+2.29*cos(a),.411,1.55,1,new T.Color(1.72,.681,.198),a,0,0,83)
+      }
+    }
+  }
+  // The open stair tower looks across the west wall at three different heights.
+  for(const {x0:a,x1:b,z0:c,z1:d,h,flight:up} of decks){
+    const x=(a+b)/2,z=(c+d)/2
+    if(up)flight({x:b,z,base:h,h:h+rise,dx:1,dz:0,length:b-a,count:28,angle:PI/2,width:d-c,large:true})
+    else slab(x,h,z,b-a,d-c)
+  }
+  for(let i=0;i<4;i++){
+    const y=rise*i
+    rail(1.9,13.28,y,9.06,13.28)
+    rail(1.9,17.12,y,9.06,17.12)
+    if(i===3)rail(1.9,19.28,y,1.9,23.56)
+    for(const [a,b] of [[-3.8,1.9],[9.06,13.6]]){
+      if(i||a>0)rail(a,11.4,y,b,11.4)
+      else rail(a,11.4,y,-1.9,11.4)
+      rail(a,23.56,y,b,23.56)
+      for(const z of [11.4,23.56]){
+        pillar(a,y,z,.954,.66)
+        pillar(b,y,z,.954,.66)
+        opening((a+b)/2,y,z,0,(b-a)/7.36,.476)
+      }
+      if(a>0)rail(a,17.12,y,a,19.28)
+      if(b<4)rail(b,17.12,y,b,19.28)
+    }
+    rail(-3.8,11.4,y,-3.8,i?13.28:23.56)
+    if(i)rail(-3.8,17.12,y,-3.8,23.56)
+    rail(13.6,11.4,y,13.6,23.56)
+    for(const x of [-3.8,13.6]){
+      const left=x<0
+      const z=left?20.73:15.21
+      pillar(x,y,17.52,.952,.73)
+      put(glass,i===3?m.ruby:m.glass,x,y+.54,z,4.89,3.77,1,pale,PI/2)
+      for(const k of [-1,0,1])gold(cube,x,y+1.85,z+k*1.23,.065,3.2,.079)
+      const sign=left?1:-1
+      candles(x+.43*sign,y+.092,17.77,8,.41,true)
+      for(let j=0;j<=i;j++)gold(kit.star,x+.16*sign,y+2.25,z+.527*(j-i*.5),.224,.37,.535,PI/2,0xffd38b)
+    }
+    for(const x of [-.14,10.96]){
+      put(disc,m.seal,x,y+.009,15.2,1.69,1.69,1,0xe8cf99,0,-PI/2)
+      put(ring,m.bronze,x,y+.025,15.2,1.63,1.63,.678,brass,0,PI/2,0,31)
+    }
+    for(const x of [1.9,9.06]){
+      pillar(x,y,18.21,.953,.574)
+      candles(x,y+.144,17.05,5,.31,true)
+    }
+  }
+  for(const [i,end] of [[1,-11.4],[2,-26.6],[3,-36.08]]){
+    const h=i*rise
+    for(const z of [13.28,17.12]){
+      rail(-3.8,z,h,end,z)
+      for(let x=-7.6;x>end;x-=7.6){
+        pillar(x,h,z,.955,.597)
+        candles(x+.52,h,z+(z<15?.31:-.31),4,.207)
+        if(i===3)gold(kit.spire,x,h+4.333,z,.604,.674,.604)
+      }
+    }
+    for(let x=-7.6;x>end;x-=7.6)opening(x,h,15.2,PI/2,.515,.466)
+  }
+  const roof=rise*3
+  for(const [x,z,X,Z] of [[-36.08,17.12,-36.08,30.52],[-39.92,13.28,-39.92,26.68],[-39.92,13.28,-36.08,13.28],
+    [-36.08,30.52,-55.12,30.52],[-39.92,26.68,-51.28,26.68],[-55.12,19,-55.12,30.52],[-51.28,19,-51.28,26.68]])rail(x,z,roof,X,Z)
+  for(const x of [-55.12,-36.08,-39.92])for(const z of [21.87,30.52]){
+    box(x,2.12,z,.91,22.64,.91,m.stone,gray,0,78)
+    pillar(x,roof,z,1,.74)
+    gold(kit.spire,x,roof+4.56,z,.691,1,.691)
+    candles(x+.44,roof,z-.34,6)
+  }
+  for(const x of [-3.8,1.9,9.06,13.6])for(const z of [11.4,23.56]){
+    box(x,-5.18,z,.887,10.33,.887,m.stone,gray,0,74)
+    gold(kit.spire,x,roof+4.29,z,.849,1.245,.849,0,brass,79)
+  }
+  // Carry the bridges down into the fog with stone piers and open bays.
+  for(const [x0,x1,z,y,n] of [[-11.4,-3.8,15.2,rise,1],[-26.6,-19,15.2,rise*2,1],[-39.92,-34.2,15.2,roof,1],[-55.12,-36.08,28.6,roof,2],[1.9,9.06,21.42,0,1]]){
+    const step=(x1-x0)/n
+    for(const s of [-1,1]){
+      const Z=z+1.64*s
+      box((x0+x1)/2,y-.511,Z,x1-x0,.37,.729,m.edge,gray,0,78)
+      for(let j=0;j<=n;j++){
+        const px=x0+j*step
+        box(px,y*.5-10.5,Z,1.33,y+20.82,1.49,m.stone,gray,0,78)
+        for(const lift of [1.09,6.43,12.07])box(px,y-lift,Z,1.63,.284,1.76,m.edge,pale,0,72)
+        if(j<n)put(arch,m.stone,px+step*.5,y-5.37,Z,step/7.47,1.07,1.084,pale,0,0,0,79)
+      }
+    }
+  }
+  // Hanging astrolabe and the crown over the open central shaft.
+  for(const x of [1.9,9.06])opening(x,roof,18.21,PI/2,1.68,.87)
+  put(ceiling,m.stone,5.48,roof+6.37,18.21,6.38,5.23,6.38,pale,0,0,0,82)
+  const bell=new T.LatheGeometry([[0,1.45],[.63,1.31],[.79,1.11],[.876,.13],[1.15,-.96],[1.48,-1.328],[1.452,-1.43],[1.24,-1.37],[1,-1],[.67,.1],[.52,1.04],[0,1.05]].map(p=>new T.Vector2(...p)),32)
+  put(bell,m.bronze,5.48,roof+6.83,18.21,1.39,1.39,1.39,brass,0,0,0,53)
+  put(kit.jewel,m.bronze,5.48,roof+5.14,18.21,.43,.67,.43,brass)
+  put(cap,m.edge,5.48,roof+13.036,18.21,3.11,6.07,3.11,ebony,0,0,0,86)
+  put(kit.spire,m.bronze,5.48,roof+15.82,18.21,1.31,1.91,1.31,brass,0,0,0,86)
+  for(const r of [2.16,2.49,2.71])put(ring,m.bronze,5.48,roof+3.46,18.21,r,r,1.53,brass,.364*r,.46*r,0,64)
+  emblem(5.48,roof+3.46,18.21,PI/2,1.98)
+  for(let j=0;j<3;j++)emblem(5.48,2.29+j*rise,18.21,PI/2,1.029)
+  for(const side of [-1,1])standard(5.48+side*2.84,roof+1.14,18.2,0,1.16,7.514)
   // Distant, fully modeled aqueducts, spires and buttresses hold parallax against the sky.
   for(const side of [-1,1]){
     const x=side>0?27:-101
@@ -512,38 +720,46 @@ export function buildCastle(scene,layout,kit,lights){
     roses(x,.005,-1.23,3.46,110)
   }
   layout.index()
-  // All copies share geometry. Only upload transforms for the surrounding bays.
-  const batches=[]
-  for(const {g,mat,parts} of items.values()){
-    const obj=new T.InstancedMesh(g,mat,parts.length)
+  // Reject whole bays first. Fill only the visible prefix of each shared instance buffer.
+  const batches=Array.from(items.values()),sectors=Array.from(cells.values())
+  for(const group of batches){
+    const {g,mat,total}=group
+    const obj=group.obj=new T.InstancedMesh(g,mat,total)
+    obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    obj.setColorAt(0,new T.Color())
+    obj.instanceColor.setUsage(T.DynamicDrawUsage)
     obj.count=0
     obj.frustumCulled=false
     if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat))obj.layers.enable(1)
     if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)
     scene.add(obj)
-    batches.push({parts,obj})
   }
   const last=V(999,999,999)
-  let nearest=[]
   function update(pos){
-    if(last.distanceToSquared(pos)<1.05)return
+    if(last.distanceToSquared(pos)<.845)return
     last.copy(pos)
-    for(const {obj,parts} of batches){
-      let idx=0
-      for(const {x,z,matrix,tint,range} of parts){
-        if((x-pos.x)**2+(z-pos.z)**2>range*range)continue
-        obj.setMatrixAt(idx,matrix)
-        obj.setColorAt(idx++,tint)
-      }
-      obj.visible=idx>0
-      obj.count=idx
-      if(idx){
-        obj.instanceMatrix.needsUpdate=true
-        obj.instanceColor.needsUpdate=true
+    for(const {obj} of batches)obj.count=0
+    for(const cell of sectors){
+      if((cell.x-pos.x)**2+(cell.z-pos.z)**2>cell.r2)continue
+      for(const part of cell.parts){
+        const d2=(part.x-pos.x)**2+(part.z-pos.z)**2+.82*(part.y-pos.y)**2
+        if(d2>part.range2)continue
+        const {obj}=part.far&&d2>17**2?part.far:part.full
+        obj.setMatrixAt(obj.count,part.matrix)
+        obj.setColorAt(obj.count++,part.tint)
       }
     }
-    nearest=lanterns.slice().sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos)).slice(0,10)
-    U.lamps.value.forEach((v,i)=>v.copy(nearest[i]))
+    for(const {obj} of batches){
+      obj.visible=obj.count>0
+      if(!obj.visible)continue
+      for(const a of [obj.instanceMatrix,obj.instanceColor]){
+        a.clearUpdateRanges()
+        a.addUpdateRange(0,obj.count*a.itemSize)
+        a.needsUpdate=true
+      }
+    }
+    const nearest=lanterns.filter(p=>p.distanceToSquared(pos)<31**2).sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos))
+    U.lamps.value.forEach((v,i)=>nearest[i]?v.copy(nearest[i]):v.set(0,-80,0))
   }
   return {update,flames,beamSites,stages}
 }

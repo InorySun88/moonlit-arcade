@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readdirSync} from 'node:fs'
 import * as T from './dist/vendor/three.js'
 import {buildMap,span} from './dist/area.js'
+import {rise} from './dist/tower.js'
 import {buildCastle,worldMaps} from './dist/castle.js'
 import {createYinling,portraitMaps} from './dist/yinling.js'
 import {lighting} from './dist/light.js'
@@ -31,6 +32,8 @@ while(queue.length){
       area.walk(p,dx/100,dz/100)
       assert(Math.abs(y-p.y)<.075,'discontinuous step')
     }
+    const exit=area.walls.find(w=>w.cell===c&&w.exit&&dx===span*w.nx&&dz===span*w.nz)
+    if(exit){assert(area.at(p.x,p.z,p.y)?.tower);continue}
     assert.equal(area.at(p.x,p.z),allowed?next:c,'Traversal from '+c.id+' to '+next?.id+' at '+[c.x,c.z]+' via '+[dx,dz])
     if(door)routes++
     if(allowed)queue.push(next)
@@ -38,7 +41,49 @@ while(queue.length){
 }
 assert.equal(visited.size,205)
 assert.equal(routes,126)
+assert.equal(area.walls.filter(w=>w.exit).length,4)
+assert.equal(area.steps.filter(s=>s.large).length,16)
+assert.equal(new Set(Array.from(area.zones.values(),z=>z.level)).size,4)
+function walkTo(p,x,z){
+  const dx=x-p.x,dz=z-p.z,steps=Math.ceil(Math.hypot(dx,dz)/.072)
+  for(let i=0;i<steps;i++){
+    const old=p.y
+    area.walk(p,dx/steps,dz/steps)
+    assert(Math.abs(p.y-old)<.071,'vertical step on a landing')
+  }
+  assert(Math.hypot(x-p.x,z-p.z)<.01,'blocked on way to '+[x,z]+' at '+[p.x,p.y,p.z])
+}
+const path=[[0,7.6],[0,21.42]]
+const player={x:0,y:0,z:7.6}
+walkTo(player,0,21.42)
+for(let floor=1;floor<4;floor++){
+  const land=[[10.5,21.42],[10.5,15.2],[0,15.2]]
+  for(const point of land)walkTo(player,...point)
+  path.push(...land)
+  assert(Math.abs(player.y-floor*rise)<.001)
+  const p={...player}
+  const way=floor<3?[[floor===1?-15.2:-30.4,15.2]]:[[-38,15.2],[-38,28.6],[-53.2,28.6],[-53.2,15.2]]
+  for(const point of way)walkTo(p,...point)
+  assert.equal(area.at(p.x,p.z,p.y).id,58-floor)
+  for(const point of [...way.reverse(),[0,15.2]])walkTo(p,...point)
+  if(floor!==3){walkTo(player,0,21.42);path.push([0,21.42])}
+}
+const upper={x:0,y:rise*3,z:21.42}
+area.walk(upper,6,0)
+assert(upper.x<1.9,'top floor must leave the stairs open')
+for(const point of path.reverse())walkTo(player,...point)
+assert.equal(player.y,0)
+console.log('Walked up and down four stacked galleries and crossed all three bridges in both directions.')
 castle.update(new T.Vector3(0,1,0))
+const batches=scene.children.filter(o=>o.isInstancedMesh)
+const visible=batches.filter(o=>o.visible)
+assert(visible.length>0&&visible.length<batches.length)
+for(const o of visible){
+  assert(o.count>0&&o.count<=o.instanceMatrix.count)
+  for(const a of [o.instanceMatrix,o.instanceColor])assert.equal(a.updateRanges[0].count,o.count*a.itemSize)
+}
+castle.update(new T.Vector3(1000,1,1000))
+assert(batches.every(o=>!o.visible&&!o.count),'distant geometry still submitted')
 const tex=Object.fromEntries(portraitMaps.map(key=>[key.split('-').at(-1),new T.Texture()]))
 const y=createYinling(tex,kit)
 scene.add(y.root)

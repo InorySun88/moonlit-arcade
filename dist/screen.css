@@ -87,6 +87,15 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #help{font-size:.88rem;line-height:1.74;color:#d9d7d3;border-top:1px solid var(--rule);padding-top:1.1rem}
 .buttons{margin-top:1.63rem;gap:2rem}
 .buttons .primary{height:3rem;min-width:8rem}
+#manageSave,#keepSave{color:var(--gold);text-underline-offset:.36em;padding-block:.72rem}
+#saveManager{height:100%;display:grid;place-items:center;overflow:auto;box-sizing:border-box;padding:1rem;background:linear-gradient(#02061461,#060c18c9),url(textures/night.webp) center/cover}
+#saveManager>div{width:min(31rem,100%);padding:clamp(1.15rem,5vw,2.4rem);border:1px solid var(--rule);background:linear-gradient(130deg,#142034f7,#080c14fa);box-shadow:0 18px 76px #01040caa}
+#saveManager .zone{gap:.72rem;margin:0;font-size:.85rem;letter-spacing:.13em}
+#saveManager .zone i{flex:1;width:auto}
+#saveManager h2{margin:1.7rem 0 .9rem;font-size:clamp(1.5rem,6vw,2rem);letter-spacing:.05em}
+#saveStatus{line-height:1.85;color:#e0ded7;margin:0}
+#saveManager .buttons{justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+#saveManager a:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
 #chart{width:min(66rem,95%);max-height:95dvh}
 #roomPicker{position:absolute;top:2.1rem;right:5.5rem;max-width:42%}
 @media(max-width:760px),(max-aspect-ratio:91/100){

@@ -2,7 +2,14 @@
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-const slot='eclipse.moonlit.rpg.v1'
+export const slot='eclipse.moonlit.rpg.v1'
+const backup=slot+'.backup'
+export const hasSave=storage=>storage.getItem(slot)!=null||storage.getItem(backup)!=null
+export function eraseSave(storage){
+  storage.removeItem(backup)
+  storage.removeItem(slot)
+  if(hasSave(storage))throw Error('存档仍在')
+}
 export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_0':'secret_0_'+r.secretIndex
@@ -98,9 +105,11 @@ export function createJourney(world,map,storage,seed){
     }
     try{
       if(!storage)throw Error()
+      // Another tab may have deleted this journey just before pagehide.
+      if(already&&storage.getItem(slot)==null){ready=false;return}
       if(storageError==='未能读取本地存档'){
         const original=storage.getItem(slot)
-        if(original)storage.setItem(slot+'.backup',original)
+        if(original)storage.setItem(backup,original)
       }
       storage.setItem(slot,JSON.stringify({state:s,place,checkpoint,receipt}))
       already=true;storageError=''

@@ -6,10 +6,21 @@ const input=file=>fs.readFileSync('dist/'+file,'utf8')
 const box=vm.createContext({console,structuredClone})
 for(const [,src] of input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(input(src),box,{filename:src})
 globalThis.SoulGame=box.SoulGame
-const {G,X,W,catalog,createJourney}=await import('./dist/rpg.js')
+const {G,X,W,catalog,createJourney,slot,hasSave,eraseSave}=await import('./dist/rpg.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
 const newRun=(seed=782347,memory=storage)=>createJourney(world,map,memory,seed)
+// Forget only this game's current slot and backup, even with another journey still open.
+const other={...storage,theme:'night',removeItem(k){delete this[k]}}
+const active=newRun(783,other)
+active.begin()
+other[slot+'.backup']=other[slot]
+assert(hasSave(other))
+eraseSave(other)
+active.save()
+assert(!hasSave(other)&&!newRun(783,other).saved)
+assert.equal(other.theme,'night')
+assert.throws(()=>eraseSave({...other,[slot]:'locked',removeItem(){}}))
 const j=newRun(),s=j.state
 const tile=(id,cell=1)=>map.zones.get(id).cells.find(c=>c.cell===cell)
 const go=(id,cell,run=j)=>run.enter(tile(id,cell),0)

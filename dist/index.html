@@ -72,8 +72,20 @@
   <div class="setting"><label for="reflection">Wet reflections</label><input type="checkbox" id="reflection" checked></div>
   <div class="setting"><label for="motion">Camera sway</label><input type="checkbox" id="motion" checked></div>
   <div id="help"></div>
+  <a id="manageSave" href="?save=manage" hidden>管理存档</a>
   <div class="buttons"><button id="resume" class="primary">Resume</button><button id="restart">Title screen</button></div>
 </dialog>
+<section hidden id="saveManager" lang="zh-CN" aria-labelledby="saveTitle">
+  <div>
+    <div class="zone"><img src="moon.svg" width="38" height="38" alt="">Moonlit Arcade<i></i><span lang="zh">月下回廊</span></div>
+    <h2 id="saveTitle">本机存档</h2>
+    <p id="saveStatus" role="status"></p>
+    <div class="buttons">
+      <a href="./" id="keepSave">返回标题</a>
+      <button id="eraseSave" class="primary" hidden>永久删除存档</button>
+    </div>
+  </div>
+</section>
 <dialog id="chart" aria-labelledby="chartTitle">
   <form method="dialog"><button class="circle close" aria-label="Close"><svg><use href="#close"/></svg></button></form>
   <small id="visited"></small><h2 id="chartTitle">Moonlit Arcade</h2>

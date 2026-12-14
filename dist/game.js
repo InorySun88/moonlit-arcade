@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {fieldEvents} from './field.js'
-import {createJourney} from './rpg.js'
+import {createJourney,slot,hasSave,eraseSave} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {ambience} from './sound.js'
@@ -31,7 +31,39 @@ function fail(error){
   $('retry').onclick=()=>location.reload()
   body.classList.remove('ready')
 }
-boot().catch(fail)
+function manageSave(){
+  const panel=$('saveManager'),remove=$('eraseSave'),back=$('keepSave')
+  document.documentElement.lang='zh-CN'
+  document.title='管理存档 · 月下回廊'
+  body.replaceChildren(panel)
+  panel.hidden=false
+  function show(title,detail,canDelete=false){
+    caption('saveTitle',title)
+    caption('saveStatus',detail)
+    back.textContent=canDelete?'取消':'返回标题'
+    remove.hidden=!canDelete
+    back.focus()
+  }
+  function refresh(deleted=false){
+    try{
+      if(!hasSave(localStorage)){
+        show(deleted?'存档已删除':'此浏览器没有存档',deleted?'银绫的进度和备份已清除。下次冒险将从月门前厅开始。':'如果你在其他浏览器或设备上玩过，请在那里打开本页。')
+        return
+      }
+      show('删除本机存档？','将永久删除此浏览器内银绫的等级、装备、牌组、探索进度、归返点和存档备份，无法恢复。其他设备不受影响。',true)
+    }catch{show('无法读取存档','请允许此站点访问本地存储后重试。')}
+  }
+  remove.onclick=()=>{
+    try{eraseSave(localStorage)}
+    catch{show('未能完成删除','请重新打开本页检查存档。');return}
+    refresh(true)
+  }
+  addEventListener('pageshow',()=>refresh())
+  addEventListener('storage',e=>{if(e.key===slot)refresh()})
+  refresh()
+}
+if(new URLSearchParams(location.search).get('save')==='manage')manageSave()
+else boot().catch(fail)
 async function boot(){
   const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,preserveDrawingBuffer:true})
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
@@ -48,6 +80,8 @@ async function boot(){
   let storage
   try{storage=window.localStorage}catch{}
   const trip=createJourney(source,map,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178)
+  addEventListener('storage',e=>{if(e.storageArea===storage&&e.key===slot&&e.newValue===null)location.reload()})
+  addEventListener('pageshow',e=>{if(e.persisted&&trip.saved&&!storage.getItem(slot))location.reload()})
   const events=fieldEvents(scene,map,trip,kit,tex)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
@@ -347,6 +381,7 @@ async function boot(){
       body.classList.remove('quiet')
       if(d===chart)drawMap()
       $('restart').hidden=view==='title'
+      $('manageSave').hidden=view!=='title'
       caption('resume',view==='title'?txt('Done','完成'):txt('Resume','继续'))
       d.showModal()
       if(d===chart)$('rooms').querySelector('.here')?.scrollIntoView({block:'nearest',inline:'center'})
@@ -367,6 +402,7 @@ async function boot(){
       $('fly').lastElementChild.textContent=txt('Free camera','自由镜头')
       caption('settingsTitle',txt('Camera & light','镜头与光影'))
       caption('restart',txt('Title screen','返回标题'))
+      caption('manageSave',txt('Manage save','管理存档'))
       caption('chartTitle',txt('Moonlit Arcade','月下回廊'))
       caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与越肩视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. E interacts. B opens equipment and J opens your deck. In battle V switches between first person and over the shoulder. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. O toggles sound. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，E 调查，B 装备，J 牌组。战斗时 V 切换主观与越肩，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，O 声音，K 保存照片，H 隐藏界面。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]

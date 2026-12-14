@@ -1,0 +1,470 @@
+import * as T from './vendor/three.js'
+import {V,random} from './geometry.js'
+
+const noise=`
+float hash(vec2 p){
+  vec3 p3=fract(vec3(p.xyx)*.1031);
+  p3+=dot(p3,p3.yzx+33.33);
+  return fract((p3.x+p3.y)*p3.z);
+}
+float noise2(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+`
+const vertex=`
+varying vec3 P, N, tint;
+varying vec2 UV;
+uniform float time;
+void main(){
+  vec4 world=instanceMatrix*vec4(position,1.);
+  mat3 m=mat3(instanceMatrix);
+  N=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
+  tint=instanceColor;
+  UV=uv;
+  #ifdef DRAPE
+    world.xyz+=N*(sin(world.y*3.8+world.x*.8+time*1.77)*.067+.073*sin(world.x*2.7+time*1.09))*pow(1.-uv.y,1.2);
+  #endif
+  #ifdef PETAL
+    vec3 origin=instanceMatrix[3].xyz;
+    float seed=origin.x*17.31+origin.z*8.69;
+    float ph=fract(seed+time*(.066+.021*sin(seed)));
+    float turn=seed+time*2.87+.81*sin(time*3.31+seed);
+    mat2 spin=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
+    vec3 local=world.xyz-origin;
+    local.yz=spin*local.yz;
+    N.yz=spin*N.yz;
+    float size=smoothstep(0.,.08,ph)*(1.-smoothstep(.93,1.,ph))*smoothstep(.72,1.31,distance(cameraPosition,origin+vec3(0.,6.*(1.-ph),0.)));
+    vec3 drift=vec3(.67*sin(time*.85+seed)+1.98*(ph-.5),6.*(1.-ph)+.099*sin(turn),.69*cos(time*.74+seed));
+    world.xyz=origin+drift+local*size;
+  #endif
+  P=world.xyz;
+  gl_Position=projectionMatrix*viewMatrix*world;
+}`
+const fragment=`
+varying vec3 P,N,tint;
+varying vec2 UV;
+uniform sampler2D pattern,mirror,depthMap;
+uniform mat4 mirrorMatrix,lightMatrix;
+uniform vec3 moon,lamps[10],torchPos,torchDir,hero;
+uniform float time,torch,limit,wet,plane,shadowSize,indoors;
+`+noise+`
+float visible(vec3 p){
+  vec3 coord=(lightMatrix*vec4(p,1.)).xyz*.5+.5;
+  float border=max(abs(coord.x-.5),abs(coord.y-.5));
+  if(border>.499||shadowSize<1.)return .8;
+  float sun=0.;
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+    float d=texture2D(depthMap,coord.xy+vec2(float(i),float(j))/shadowSize).r;
+    sun+=smoothstep(-.00031,.00025,d-coord.z+.00023);
+  }
+  return mix(sun/9.,.76,smoothstep(.41,.5,border));
+}
+float shine(vec3 n,vec3 l,vec3 v,float gloss){
+  return pow(max(0.,dot(normalize(l+v),n)),gloss);
+}
+void main(){
+  if(P.y<limit) discard;
+  vec3 n=normalize(N);
+  if(!gl_FrontFacing)n=-n;
+  vec3 dir=cameraPosition-P;
+  float dist=length(dir);
+  vec3 v=dir/dist;
+  vec3 albedo=tint;
+  vec3 extra=vec3(0.);
+  float gloss=26.,spec=.048,ao=1.,puddle=0.;
+  vec2 coord=UV;
+  #ifdef ROCK
+    vec3 axis=abs(N);
+    coord=axis.y>max(axis.x,axis.z)?P.xz:axis.z>axis.x?P.xy:P.zy;
+    coord*=.277;
+  #endif
+  #ifdef FLOOR
+    coord=P.xz*.316;
+  #endif
+  #ifdef ORNAMENT
+    coord=UV;
+  #endif
+  #ifdef MARBLE
+    coord=P.xz*.64+P.y*.321;
+  #endif
+  #ifdef TEXTURED
+    vec3 tex=texture2D(pattern,coord).rgb;
+    #ifdef GLASS
+      extra=tex*vec3(.9,1.41,1.76)*.83;
+      albedo*=.17;
+    #else
+      albedo*=tex;
+    #endif
+    #if defined(ROCK) || defined(FLOOR) || defined(MARBLE) || defined(ORNAMENT)
+      vec2 stepSize=vec2(.00127,0.);
+      float ht=dot(tex,vec3(.28,.57,.15));
+      vec2 grad=vec2(ht-texture2D(pattern,coord+stepSize).g,ht-texture2D(pattern,coord+stepSize.yx).g);
+      vec3 right=abs(n.x)>.69?vec3(0,0,1):vec3(1,0,0);
+      vec3 up=abs(n.y)>.7?vec3(0,0,1):vec3(0,1,0);
+      #ifdef FLOOR
+        float puddleMask=noise2(P.xz*1.07)*.63+noise2(P.xz*2.81)*.23+noise2(P.xz*11.)*.14;
+        puddle=smoothstep(.434,.535,puddleMask)*smoothstep(.022,.082,ht)*wet;
+        float edge=max(abs(fract(P.x/7.6+.5)-.5),abs(fract(P.z/7.6+.5)-.5));
+        float vicinity=distance(P.xz,hero.xz);
+        ao=(1.-.15*smoothstep(.39,.5,edge))*(1.-.79*exp(-vicinity*vicinity*5.3));
+        albedo*=.93-.31*puddle;
+        gloss=66.+puddle*125.;
+        spec=.28+puddle*.54;
+        grad*=mix(.88,.085,puddle);
+        grad+=.0055*vec2(sin(42.*P.x+6.3*P.z+time*.46),sin(76.*P.z+sin(18.*P.x)+time*.93));
+      #else
+        ao=.85+.15*smoothstep(.03,.27,ht);
+        albedo*=.84+.28*noise2(P.xz*.69+P.y*.232);
+        spec=.07;
+      #endif
+      n=normalize(n+(right*grad.x+up*grad.y)*min(2.28,14./max(1.,dist)));
+    #endif
+  #endif
+  #ifdef PICTURE
+    extra=albedo*.22;
+    spec=.11;
+  #endif
+  #ifdef CARPET
+    spec=.029;
+    albedo*=1.31;
+    ao*=1.-.79*exp(-dot(P.xz-hero.xz,P.xz-hero.xz)*5.3);
+  #endif
+  #ifdef BRASS
+    gloss=78.;
+    spec=.77;
+    albedo*=.53+.56*noise2(P.xy*47.2+P.zy*2.);
+  #endif
+  #ifdef DRAPE
+    spec=.089;
+    if(UV.y<.035*hash(vec2(floor(UV.x*123.),3.))+.079*pow(abs(2.*UV.x-1.),.35))discard;
+  #endif
+  float cosine=max(0.,dot(n,moon));
+  float shadow=visible(P+N*.012);
+  float fres=pow(1.-max(0.,dot(n,v)),3.);
+  vec3 fill=mix(vec3(.086,.08,.109),vec3(.253,.367,.563),n.y*.5+.5);
+  vec3 lit=fill*ao;
+  vec3 silver=vec3(.58,.84,1.22);
+  lit+=silver*(.13+1.23*shadow)*cosine;
+  extra+=silver*shine(n,moon,v,gloss)*shadow*spec*1.5;
+  extra+=fres*spec*vec3(.096,.154,.224);
+  for(int i=0;i<10;i++){
+    vec3 gap=lamps[i]-P;
+    float falloff=dot(gap,gap);
+    if(falloff>39.)continue;
+    vec3 l=normalize(gap);
+    vec3 flux=vec3(1.,.365,.119)*(1.-smoothstep(6.,39.,falloff))*(2.39+.101*sin(time*8.34+lamps[i].z))/(.27+falloff);
+    lit+=flux*(.12+max(0.,dot(n,l)));
+    extra+=spec*flux*shine(n,l,v,gloss)*1.49;
+  }
+  if(torch>.0){
+    vec3 diff=torchPos-P,l=normalize(diff);
+    float d=dot(diff,diff),focus=dot(-l,torchDir);
+    vec3 light=vec3(1.,.774,.506)*torch*(.055+.945*smoothstep(.79,.99,focus))*42./(3.+d);
+    lit+=light*(.24+.76*max(0.,dot(n,l)));
+    extra+=light*spec*shine(n,l,v,gloss);
+  }
+  vec3 color=lit*albedo*ao+extra;
+  #ifdef FLOOR
+    vec4 screen=mirrorMatrix*vec4(P,1.);
+    vec2 st=screen.xy/screen.w*.5+.5;
+    float mirrorAmount=wet*(1.-smoothstep(.06,.68,abs(P.y-plane)))*smoothstep(0.,.065,min(min(st.x,st.y),min(1.-st.x,1.-st.y)));
+    if(mirrorAmount>0.){
+      st+=n.xz*vec2(.042,.133)/(1.+dist*.154);
+      vec3 reflection=texture2D(mirror,st).rgb;
+      color=mix(color,reflection*vec3(.79,.86,.97),mirrorAmount*(.06+puddle*.45+fres*.25));
+    }
+  #endif
+  #ifdef LUMEN
+    color=tint*(1.+.099*sin(time*9.+P.x*2.47+P.z*2.08));
+  #endif
+  float valley=1.-smoothstep(-6.,1.4,P.y-plane);
+  float ground=1.-smoothstep(-.28,1.53,P.y-plane);
+  float drift=noise2(P.xz*.18+time*vec2(.046,-.025));
+  float density=.000479+.00014*drift;
+  float fog=(1.-exp(-density*dist*dist))*.79;
+  fog+=ground*.36*smoothstep(1.,18.,dist)*drift+.11*valley;
+  vec3 mist=mix(vec3(.034,.066,.127),vec3(.092,.173,.317),smoothstep(-.22,.6,-v.y));
+  #if defined(GLASS) || defined(LUMEN)
+    fog*=.51;
+  #endif
+  mist+=vec3(.041,.068,.107)*valley;
+  color=mix(color,mist,min(.96,fog));
+  gl_FragColor=vec4(color,1.);
+}`
+
+export function lighting(scene,tex){
+  const U={pixels:{value:1},time:{value:0},limit:{value:-200},torch:{value:0},torchDir:{value:V()},torchPos:{value:V()},lamps:{value:Array.from({length:10},()=>V(0,-80,0))},moon:{value:V(.67,.83,-.63).normalize()},hero:{value:V()},mirror:{value:null},depthMap:{value:null},mirrorMatrix:{value:new T.Matrix4()},lightMatrix:{value:new T.Matrix4()},wet:{value:1},plane:{value:0},shadowSize:{value:0}}
+  const make=(flags,map)=>{
+    if(map){map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true}
+    const defines={}
+    for(const key of flags.split(' '))defines[key]=1
+    if(map)defines.TEXTURED=1
+    return new T.ShaderMaterial({defines,uniforms:{...U,pattern:{value:map||null}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+  }
+  const surfaces={
+    stone:make('ROCK',tex.wall),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
+    floor:make('FLOOR',tex.slate),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
+    glass:make('GLASS',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),
+    artworks:[0,1,2,3].map(i=>make('PICTURE',tex['painting'+i]))
+  }
+  const sky=new T.Mesh(new T.SphereGeometry(144,64,24),new T.ShaderMaterial({
+    uniforms:{image:{value:tex.night}},side:T.BackSide,depthWrite:false,
+    vertexShader:`varying vec3 ray;
+    void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
+    fragmentShader:`varying vec3 ray;uniform sampler2D image;
+    void main(){
+      vec3 d=normalize(ray);
+      float a=atan(d.x,-d.z)-.91;
+      a=atan(sin(a),cos(a));
+      float alt=asin(clamp(d.y,-1.,1.));
+      float u=.5+a/1.468;
+      if(abs(a)>.726){
+        float strip=.341+.151*cos((abs(a)-.726)*4.58);
+        u=.5+sign(a)*strip;
+      }
+      float cloud=alt+smoothstep(.54,1.,abs(a))*(.041*sin(a*5.+alt*8.)+.019*cos(a*9.-alt*5.)+.013*sin(a*14.));
+      vec2 uv=clamp(vec2(u,.277+(cloud+.073)/.4893),.002,.998);
+      vec3 bg=texture2D(image,uv).rgb;
+      bg=mix(bg,texture2D(image,vec2(1.-uv.x,uv.y)).rgb,.5*smoothstep(2.71,3.141593,abs(a)));
+      bg*=1.09+smoothstep(.59,.96,bg.b)*1.6;
+      float fade=smoothstep(.188,.297,alt);
+      bg=mix(bg,vec3(.005,.012,.034),fade);
+      bg=mix(bg,vec3(.039,.077,.136),1.-smoothstep(-.23,-.082,alt));
+      gl_FragColor=vec4(bg,1.);
+    }`
+  }))
+  sky.frustumCulled=false;sky.renderOrder=-10
+  scene.add(sky)
+  return {U,surfaces,sky}
+}
+
+// The light around each wick, airborne dust and scattered window light
+// write no depth, so the same geometry can be drawn into the floor mirror.
+export function atmosphere(scene,map,world,U){
+  const rand=random(118)
+  const material=(vertexShader,fragmentShader)=>new T.ShaderMaterial({
+    uniforms:{time:U.time,limit:U.limit,pixels:U.pixels},
+    vertexShader,fragmentShader,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+    side:T.DoubleSide,forceSinglePass:true
+  })
+  function install(mesh){
+    mesh.frustumCulled=false
+    mesh.layers.enable(2)
+    scene.add(mesh)
+  }
+  function lights(sites,embers){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(sites.flatMap(([x,y,z])=>[x,y,z]),3))
+    g.setAttribute('size',new T.Float32BufferAttribute(sites.map(p=>p[3]),1))
+    const shader=material(`
+      uniform float time,limit,pixels;
+      attribute float size;
+      varying vec3 intensity;
+      void main(){
+        vec3 p=position;
+        float phase=p.x*19.71+p.z*13.+p.y*1.4;
+        float width;
+        #ifdef EMBER
+          float flutter=.9+.095*sin(time*5.4+phase)+.085*sin(time*11.64+phase*.89);
+          p.y+=.007*flutter;
+          width=size*.87;
+          intensity=vec3(1.,.376,.077)*flutter;
+        #else
+          p+=vec3(.54*sin(phase+time*.35),.58*sin(time*.3+phase*.43),.37*sin(time*.56+phase));
+          width=size;
+          intensity=mix(vec3(.24,.37,.63),vec3(1.1,.63,.31),.52+.48*sin(phase))*(.65+.55*sin(phase+time*1.32));
+        #endif
+        vec4 mv=viewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*mv;
+        gl_PointSize=clamp(width*pixels*projectionMatrix[1][1]/max(.18,-2.*mv.z),1.,288.);
+        intensity*=smoothstep(.42,1.24,-mv.z)*(1.-smoothstep(9.,42.,-mv.z));
+        if(p.y<limit||mv.z>=-.2||mv.z<-42.)gl_Position=vec4(3.,3.,3.,1.);
+      }
+    `,`
+      varying vec3 intensity;
+      void main(){
+        vec2 uv=gl_PointCoord*2.-1.;
+        float d=dot(uv,uv);
+        #ifdef EMBER
+          float k=.115*exp(-d*6.)+.32*exp(-d*64.)+.44*exp(-d*270.);
+        #else
+          float k=exp(-d*5.)*.65;
+        #endif
+        gl_FragColor=vec4(intensity*k,1.);
+      }
+    `)
+    if(embers)shader.defines.EMBER=1
+    install(new T.Points(g,shader))
+  }
+  lights(world.flames,true)
+  const dust=[]
+  for(const c of map.tiles.values())for(let j=0;j<23;j++){
+    dust.push([c.x+7.6*(rand()-.5),c.h+.51+rand()*5.3,c.z+7.6*(rand()-.5),.009+rand()**2*.044])
+  }
+  lights(dust,false)
+  // A camera-facing cross section follows each slanted shaft into the nave.
+  const g=new T.BufferGeometry(),p=[],coords=[],indices=[],axes=[]
+  for(const [x,y,z,dx,dz] of world.beamSites){
+    for(let i=0;i<3;i++){
+      const k=p.length/3,offset=(i-1)*1.06,r=rand()
+      const a=[x+dz*offset,y+5.86,z-dx*offset],b=[a[0]-dx*4.73-.92,y-.03,a[2]-dz*4.73+.64]
+      for(const v of [0,1])for(const u of [-1,1]){
+        p.push(...(v?b:a))
+        coords.push(u,v,.43+.56*r)
+        axes.push(b[0]-a[0],b[1]-a[1],b[2]-a[2])
+      }
+      indices.push(k,k+1,k+2,k+1,k+3,k+2)
+    }
+  }
+  g.setIndex(indices)
+  for(const [key,array] of Object.entries({position:p,coord:coords,axis:axes}))g.setAttribute(key,new T.Float32BufferAttribute(array,3))
+  install(new T.Mesh(g,material(`
+    uniform float limit;
+    attribute vec3 coord,axis;
+    varying vec3 data;
+    varying float alpha;
+    void main(){
+      vec3 side=normalize(cross(axis,position-cameraPosition)+.000001);
+      vec3 world=position+coord.x*side*mix(.52,1.68,coord.y)*coord.z;
+      vec4 v=viewMatrix*vec4(world,1.);
+      float d=length(v.xyz);
+      alpha=smoothstep(1.8,5.16,d)*(1.-smoothstep(13.,28.,d))*step(limit,world.y);
+      gl_Position=projectionMatrix*v;
+      data=coord;
+    }
+  `,noise+`
+    uniform float time;
+    varying vec3 data;
+    varying float alpha;
+    void main(){
+      float fog=noise2(vec2(data.x*1.24+time*.085,data.y*3.71));
+      float falloff=pow(max(0.,1.-abs(data.x)),1.74)*sin(3.14159*data.y);
+      float streak=noise2(vec2(data.x*16.+time*.032,data.z*127.));
+      gl_FragColor=vec4(vec3(.018,.037,.068)*falloff*alpha*(.31+.64*fog+.56*streak)*data.z,1.);
+    }
+  `)))
+}
+
+// Render the mirrored scene only for the landing under the camera. The last pass
+// grades in linear space, with a depth-aware circle of confusion for portraits.
+export function pipeline(renderer,scene,camera,lights){
+  const {U,sky}=lights,halfFloat=renderer.extensions.has('EXT_color_buffer_float')
+  const colorType=halfFloat?T.HalfFloatType:T.UnsignedByteType
+  const color=new T.WebGLRenderTarget(1,1,{type:colorType,depthTexture:new T.DepthTexture(1,1)})
+  const mirror=new T.WebGLRenderTarget(1,1,{type:colorType})
+  const sun=new T.OrthographicCamera(-13,13,13,-13,.1,74), reflected=new T.PerspectiveCamera()
+  const shadow=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)})
+  const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
+  const quad=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
+  const settings={exposure:{value:1},focus:{value:0},pixel:{value:new T.Vector2()},image:{value:color.texture},depths:{value:color.depthTexture},time:U.time,grain:{value:1}}
+  const pass=new T.ShaderMaterial({
+    uniforms:settings,
+    vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:noise+`
+      varying vec2 st;
+      uniform float exposure,focus,time,grain;
+      uniform vec2 pixel;
+      uniform sampler2D image,depths;
+      float zAt(vec2 q){return .035/(1.0001945-texture2D(depths,q).x);}
+      void main(){
+        vec3 c=texture2D(image,st).rgb;
+        float z=zAt(st);
+        float radius=focus>0.?smoothstep(.225,2.45,abs(z-focus))*min(5.4,.0044/pixel.y):0.;
+        if(radius>.02){
+          vec3 blurred=c;
+          float weights=1.;
+          for(int j=1;j<=16;j++){
+            float f=float(j),a=f*2.39996;
+            vec2 p=st+vec2(cos(a),sin(a))*sqrt(f/16.)*radius*pixel;
+            vec3 s=texture2D(image,p).rgb;
+            float w=(1.+min(.91,dot(s,vec3(.223))))*smoothstep(.13,.5,abs(zAt(p)-focus));
+            blurred+=s*w;
+            weights+=w;
+          }
+          c=blurred/weights;
+        }
+        vec3 glow=vec3(0.);
+        for(int j=0;j<10;j++){
+          float n=float(j)+.5;
+          vec2 dv=vec2(cos(n*2.4),sin(n*2.4))*(.1+n*n*.3)*pixel;
+          vec3 b=texture2D(image,st+dv).rgb;
+          glow+=max(vec3(0.),min(b-vec3(.57),vec3(1.6)))*.018;
+        }
+        float falloff=dot(st-.5,st-.5);
+        vec3 x=(c+glow)*exposure*(1.075-.94*falloff);
+        x=max(vec3(0.),(x*(1.97*x+.156))/(x*(1.92*x+1.04)+.229)-.005);
+        x=mix(vec3(dot(x,vec3(.2126,.7152,.0722))),x,1.035);
+        gl_FragColor=vec4(x,1.);
+        #include <colorspace_fragment>
+        gl_FragColor.rgb+=grain*(hash(gl_FragCoord.xy+mod(floor(time*17.),251.))-.5)/226.;
+      }`
+  })
+  quad.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
+  sun.layers.set(1)
+  reflected.layers.set(2)
+  const lastLight=V(-1000,0,0)
+  const direction=V(),target=V(),res=new T.Vector2()
+  let quality=1
+  function resize(q=quality){
+    quality=q
+    const w=innerWidth,h=innerHeight,ratio=Math.min([1,1.5,2][q],devicePixelRatio,Math.sqrt([1020000,2210000,3980000][q]/(w*h)))
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(w,h,false); renderer.getDrawingBufferSize(res)
+    camera.aspect=w/h;camera.updateProjectionMatrix()
+    color.setSize(res.x,res.y)
+    color.samples=halfFloat?[0,2,4][q]:0
+    mirror.setSize(Math.ceil(res.x*(q===2?.57:.34)),Math.ceil(res.y*(q===2?.57:.34)))
+    settings.pixel.value.set(1/res.x,1/res.y)
+    U.shadowSize.value=[768,1536,2048][q]
+    shadow.setSize(U.shadowSize.value,U.shadowSize.value)
+    lastLight.x=-1000
+  }
+  function render(t,plane,focus,exposure,reflections){
+    U.time.value=t;U.plane.value=plane
+    U.wet.value=reflections&&quality!==0?1:0
+    settings.focus.value=quality===0?0:focus
+    settings.exposure.value=exposure
+    camera.updateMatrixWorld()
+    camera.getWorldDirection(direction)
+    target.copy(camera.position).addScaledVector(direction,4)
+    if(target.distanceTo(lastLight)>1.25){
+      lastLight.copy(target)
+      sun.position.copy(target).addScaledVector(U.moon.value,33)
+      sun.lookAt(target);sun.updateMatrixWorld()
+      U.lightMatrix.value.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
+      scene.overrideMaterial=depth
+      renderer.setRenderTarget(shadow)
+      renderer.render(scene,sun)
+      scene.overrideMaterial=null
+    }
+    U.depthMap.value=shadow.depthTexture
+    if(U.wet.value&&camera.position.y>plane+.05){
+      reflected.position.copy(camera.position)
+      reflected.position.y=2*plane-camera.position.y
+      reflected.up.set(0,-1,0)
+      direction.y*=-1
+      reflected.lookAt(target.copy(reflected.position).add(direction))
+      reflected.projectionMatrix.copy(camera.projectionMatrix)
+      reflected.updateMatrixWorld()
+      U.mirrorMatrix.value.multiplyMatrices(reflected.projectionMatrix,reflected.matrixWorldInverse)
+      U.limit.value=plane+.001
+      U.mirror.value=null
+      U.pixels.value=mirror.height
+      renderer.setRenderTarget(mirror)
+      renderer.render(scene,reflected)
+      U.limit.value=-200
+      U.mirror.value=mirror.texture
+    }
+    U.pixels.value=color.height
+    renderer.shadowMap.needsUpdate=quality>0
+    renderer.setRenderTarget(color)
+    renderer.render(scene,camera)
+    renderer.setRenderTarget(null)
+    renderer.render(quad,eye)
+  }
+  sky.layers.enable(2)
+  resize()
+  return {render,resize}
+}

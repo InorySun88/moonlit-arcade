@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d16">
+<title>Moonlit Arcade · Eclipse Labyrinth</title>
+<meta name="description" content="Walk the 52 rooms of 月下回廊 as Yinling, or take a free camera through the moonlit towers of Eclipse Labyrinth.">
+<link rel="icon" href="./moon.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="vendor/cinzel.woff2">
+<link rel="stylesheet" href="./screen.css">
+</head>
+<body data-view="title">
+<svg width="0" height="0" class="defs" aria-hidden="true"><defs>
+<symbol id="audio-off" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m-5 0 5-5"/></symbol>
+<symbol id="audio-on" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM15.5 8.6a5 5 0 0 1 0 6.8M18.2 5.7a9 9 0 0 1 0 12.6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="config" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></symbol>
+<symbol id="photo" viewBox="0 0 24 24"><path d="M3 7h5l1.6-3h4.8L16 7h5v13H3z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M1.5 12Q12-1 22.5 12Q12 25 1.5 12Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+<symbol id="orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.8"/><ellipse cx="12" cy="12" rx="11" ry="3.5" transform="rotate(-25 12 12)"/></symbol>
+<symbol id="carto" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="lamp" viewBox="0 0 24 24"><path d="M7 8h10l1 11H6L7 8ZM5 22h14M5 8l7-5 7 5M12 1v2m0 8 1.6 3-1.6 3-1.6-3z"/></symbol>
+<symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
+</defs></svg>
+<canvas id="game" aria-label="Moonlit Arcade, real-time 3D exploration" tabindex="0"></canvas>
+<div id="cover" aria-hidden="true"></div>
+<div id="loading" role="status"><img src="moon.svg" alt=""><p id="loadLabel">Opening the moon gate</p><progress id="load" max="100" value="4"></progress><button id="retry" hidden>Reload</button></div>
+<header id="top">
+  <div class="brand"><img src="moon.svg" alt=""><span>Eclipse Labyrinth</span></div>
+  <div class="place"><img src="moon.svg" alt=""><div><small id="modeLabel"></small><span id="room"></span></div></div>
+  <nav aria-label="View controls">
+    <button id="atlas" class="circle inside" aria-label="Area map (M)"><svg><use href="#carto"/></svg></button>
+    <button id="still" class="circle inside" aria-label="Save photo (K)"><svg><use href="#photo"/></svg></button>
+    <button id="sound" class="circle" aria-label="Sound (B)" aria-pressed="false"><svg><use href="#audio-off"/></svg></button>
+    <button id="full" class="circle" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+    <button id="configBtn" class="circle" aria-label="Settings (Esc)"><svg><use href="#config"/></svg></button>
+  </nav>
+</header>
+<main id="title">
+  <div class="zone"><span>Area 01</span><i></i><span lang="zh">月下回廊</span></div>
+  <h1>Moonlit<br>Arcade</h1>
+  <div class="actions">
+    <button id="play" class="primary"><span class="gem"></span><span>Enter as Yinling</span></button>
+    <button id="fly"><svg><use href="#orbit"/></svg><span>Free camera</span></button>
+  </div>
+</main>
+<footer>
+  <div class="keys" id="hints"></div>
+  <button id="language" lang="zh">中文</button>
+</footer>
+<div id="touch"><div id="stick"><i></i></div><aside>
+  <button class="circle" id="up" aria-label="Rise">＋</button><button class="circle" id="down" aria-label="Descend">−</button>
+  <button class="circle" id="run" aria-label="Run" aria-pressed="false">⇧</button>
+</aside></div>
+<div id="quick">
+  <button class="circle" id="switch" aria-label="Toggle free camera (V)"><svg><use href="#orbit"/></svg></button>
+  <button class="circle" id="portrait" aria-label="Portrait / Full figure / Follow (P)"><svg><use href="#eye"/></svg></button>
+  <button class="circle" id="fire" aria-label="Lantern (F)" aria-pressed="false"><svg><use href="#lamp"/></svg></button>
+</div>
+<div id="toast" role="status"></div>
+<dialog id="preferences" aria-labelledby="settingsTitle">
+  <form method="dialog"><button class="circle close" aria-label="Close"><svg><use href="#close"/></svg></button></form>
+  <small>Eclipse Labyrinth</small><h2 id="settingsTitle">Camera & light</h2>
+  <div class="setting"><label for="quality">Quality</label><select id="quality"><option value="0">Performance</option><option value="1" selected>Balanced</option><option value="2">Cinematic</option></select></div>
+  <div class="setting"><label for="ev">Exposure</label><input type="range" id="ev" min="-1.5" max="1.5" value="0" step=".1"><output for="ev">0 EV</output></div>
+  <div class="setting"><label for="lens">Field of view</label><input type="range" id="lens" min="30" max="74" value="48"><output for="lens">48°</output></div>
+  <div class="setting"><label for="reflection">Wet reflections</label><input type="checkbox" id="reflection" checked></div>
+  <div class="setting"><label for="motion">Camera sway</label><input type="checkbox" id="motion" checked></div>
+  <div id="help"></div>
+  <div class="buttons"><button id="resume" class="primary">Resume</button><button id="restart">Title screen</button></div>
+</dialog>
+<dialog id="chart" aria-labelledby="chartTitle">
+  <form method="dialog"><button class="circle close" aria-label="Close"><svg><use href="#close"/></svg></button></form>
+  <small id="visited"></small><h2 id="chartTitle">Moonlit Arcade</h2>
+  <select id="roomPicker" aria-label="Go to a room"></select>
+  <div class="map-scroll"><div id="rooms"></div></div>
+  <div id="mapNote"></div>
+</dialog>
+<script type="module" src="./game.js"></script>
+</body></html>

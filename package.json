@@ -1,0 +1,12 @@
+{
+  "name": "eclipse-moonlit-arcade",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "model": "node model.mjs",
+    "test": "node check.mjs"
+  },
+  "devDependencies": {
+    "sculta-3d": "0.4.7"
+  }
+}

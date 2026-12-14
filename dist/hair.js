@@ -1,0 +1,352 @@
+import * as T from './vendor/three.js'
+import {V,PI,tau,sin,cos,lerp,pow,abs,max,exp,fade,grid,sample,sqrt} from './geometry.js'
+
+// Lock tangents are smoothed before skinning, so a glint travels through
+// successive curves without breaking at the edge of a triangle.
+function strands(map,color,mode='cap'){
+  const veil=mode==='veil'
+  const mat=new T.MeshStandardMaterial({map,color,vertexColors:true,roughness:.71,metalness:0,side:T.DoubleSide,
+    alphaTest:mode==='lock'?.27:0,alphaToCoverage:mode==='lock',
+    transparent:veil,depthWrite:!veil,forceSinglePass:true})
+  mat.customProgramCacheKey=()=>mode
+  mat.onBeforeCompile=s=>{
+    if(veil)s.defines.VEIL=1
+    const vars='varying vec3 comb,combDir;\n'
+    s.vertexShader='attribute vec3 fibre,flow;\n'+vars+s.vertexShader.replace('#include <skinnormal_vertex>',`
+      #include <skinnormal_vertex>
+      comb=fibre;
+      combDir=normalMatrix*mat3(skinMatrix)*flow;
+    `)
+    s.fragmentShader=vars+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float x=comb.x,y=comb.y,seed=fract(comb.z)*10.;
+      float u=x+.028*sin(y*7.+seed)+.019*sin(y*13.+x*4.);
+      float p=(u+.12*sin(seed))*(28.+seed*3.);
+      float aa=1.-smoothstep(.21,.92,fwidth(p));
+      float hair=fract(sin(floor(p)*53.17+seed)*4839.641);
+      float clump=.5+.35*sin(u*39.+seed)+.15*cos(u*75.+seed);
+      float micro=(hair-.5)*aa+.28*(clump-.5);
+      diffuseColor.rgb*=1.+micro*.34;
+      #if defined(USE_ALPHATEST) || defined(VEIL)
+        float edge=min(u,1.-u);
+        float cover=smoothstep(.002,.225+.21*y,edge);
+        float end=.74+.206*clump+.13*(hair-.5)*aa;
+        cover*=1.-smoothstep(end-.19,end+.09,y);
+        cover*=smoothstep(0.,.074,y)*floor(comb.z)*.082;
+        cover*=mix(1.,.05+1.9*hair,aa);
+        #ifdef VEIL
+          cover*=.48+.67*clump;
+        #endif
+        diffuseColor.a=clamp(cover,0.,1.);
+      #endif
+    `).replace('#include <opaque_fragment>',`
+      vec3 view=normalize(vViewPosition);
+      vec3 t=normalize(combDir);
+      float contour=pow(1.-clamp(dot(normal,view),0.,1.),3.);
+      float shift=dot(t,normalize(view+vec3(-.28,.78,.06)))+micro*.093;
+      float lustre=.442*exp(-shift*shift*83.)+.112*exp(-shift*shift*7.);
+      float cool=dot(t,normalize(view+vec3(.82,1.,-.7)));
+      vec3 fibreLight=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb),.34);
+      outgoingLight=outgoingLight*.508+diffuseColor.rgb*.341;
+      outgoingLight+=fibreLight*(lustre*(.78+micro*.57)+.17*exp(-cool*cool*42.)+contour*.28)*vec3(.96,.977,1.087);
+      #include <opaque_fragment>
+    `)
+  }
+  return mat
+}
+export function dressHair({tex,head,hair,front,add:bind,standard,print,rand}){
+  function add(g,m,joint){
+    const p=g.attributes.position
+    for(let i=0;i<p.count;i++){
+      const y=p.getY(i),t=fade(y,140,155)
+      // Sink the long locks under the swept hair so the cut ends stay inside the cap.
+      const root=joint===hair?fade(y,157.8,162):0
+      const z=p.getZ(i)-(joint===hair?max(0,p.getZ(i)+4.48)*fade(y,151,158):0)
+      const round=1-.19*root-.079*fade(y,161,169)+.021*fade(y,168,173)
+      const lift=fade(y,166,176)*(.38+.69*(1-fade(abs(p.getX(i)),.6,6.7))+.51*exp(-((p.getZ(i)-3)**2)/12))
+      p.setXYZ(i,round*p.getX(i)*(.94+.062*t+.046*fade(y,166,174)),y+lift+(154.36+(y-152.82)*.903-y)*t,z*(.95-.04*t-.219*root))
+    }
+    g.computeVertexNormals()
+    bind(g,m,joint)
+  }
+  const silver=strands(tex.pearl,0xf9f5ff,'lock')
+  const wisp=strands(tex.pearl,0xfffafe,'veil')
+  const carmine=strands(tex.pearl,0xc4132d)
+  const pearl=strands(tex.pearl,0xf9f4ff)
+  const wine=strands(tex.pearl,0xa81f35,'veil')
+  const foundation=strands(tex.pearl,0xe5dcf4)
+  const base=strands(tex.pearl,0xe4ddef)
+  const fine=standard(0xe7e2e9,.75,0,{side:T.DoubleSide,transparent:true,opacity:.42,depthWrite:false,forceSinglePass:true})
+  const satin=print(tex.bow,.51,.11)
+  tex.pearl.wrapS=tex.pearl.wrapT=T.MirroredRepeatWrapping
+  function fibre(g,hardness=13,info=null){
+    const seed=rand()*.98,vertex=g.attributes.position,attr=[]
+    const flow=[]
+    for(let i=0;i<vertex.count;i++){
+      const u=g.attributes.uv.getX(i),v=g.attributes.uv.getY(i)
+      attr.push(u,v,hardness+seed)
+      if(info)flow.push(...info[Math.round(v*(info.length-1))].normal.toArray())
+      else flow.push(0,-1,.001)
+    }
+    g.setAttribute('flow',new T.Float32BufferAttribute(flow,3))
+    g.setAttribute('fibre',new T.Float32BufferAttribute(attr,3))
+    return g
+  }
+  // Control points in anatomical space, fourth component is the lock's half width.
+  function sheet(path,axis,shade,joint,mat=silver,fullness=15,twist=0,segments=31){
+    const c=new T.CatmullRomCurve3(path.map(([x,y,z])=>V(x,y,z)),false,'catmullrom',.44)
+    const widths=path.map((p,i)=>[i/(path.length-1),p[3]])
+    const U=rand()*3.7,W=path.reduce((v,p)=>max(v,p[3]),0),offset=rand()*.28,tone=rand()*.08+.96
+    const info=Array.from({length:segments+1},(_,j)=>{
+      const t=j/segments,mid=c.getPoint(t),normal=c.getTangent(t)
+      const lat=V(...(typeof axis==='function'?axis(t):axis)).projectOnPlane(normal).normalize()
+      lat.applyAxisAngle(normal,twist*t)
+      const radial=V().crossVectors(normal,lat).normalize()
+      return {lat,mid,radial,normal,w:max(.02,sample(widths,t)[0])}
+    })
+    const solid=mat===pearl||mat===carmine
+    const width=solid?18:W<.65?4:8
+    const g=fibre(grid(width,segments,(u,v)=>{
+      const {lat,mid,radial,w}=info[Math.round(v*segments)]
+      const f=solid?sin(tau*u):u*2-1,a=mid.clone().addScaledVector(lat,w*f)
+      a.addScaledVector(radial,w*(solid?.294*cos(tau*u):.19*(1-f*f)+.008*sin(11*u+v)))
+      const ao=shade*tone*(.61+.39*fade(v,0,.16))*(1-(solid?.44:.134)*pow(abs(f),3))
+      return [...a.toArray(),u,v,ao,ao,ao]
+    },false,true),fullness,info)
+    const uv=g.attributes.uv
+    for(let i=0;i<uv.count;i++){
+      const x=solid?sin(uv.getX(i)*tau)*.5+.5:uv.getX(i)
+      uv.setXY(i,U+x*W*.103,1-offset-uv.getY(i)*(.41+.116*W))
+    }
+    add(g,mat,joint)
+  }
+  function thread(path,scale,joint){
+    const curve=new T.CatmullRomCurve3(path.map(p=>V(...p)),false,'catmullrom',.46)
+    const offset=rand()*tau,axis=V(cos(offset),0,sin(offset))
+    add(grid(1,22,(u,t)=>{
+      const p=curve.getPoint(t)
+      p.addScaledVector(axis,scale*(u-.5)*(1-t**4))
+      return p.toArray()
+    }),fine,joint)
+  }
+  // The cap follows the cranium, ending well above the brows on the front.
+  const capRows=[[151.5,7.57,6.6,-4.21],[157,8.19,8.9,-2.41],[162.8,8.59,10.25,-1.48],
+    [166,8.44,10.19,-1.34],[169,7.93,9.57,-1.09],[171.86,6.67,8.39,-1.03],[173.9,5.03,6.77,-1.01],[175.2,2.85,4.22,-.66],[175.96,.06,.07,-.27]]
+  function cap(a,v){
+    const y=lerp(152.1+12.34*fade(cos(a),-.62,.06)+4.57*fade(cos(a),.07,.88),175.96,v)
+    const [w,d,z]=sample(capRows,y)
+    const x=w*sin(a),back=cos(a)*d+z
+    return [x,y,back-1.23*(1-fade(v,0,.34))*fade(cos(a),.22,.88)]
+  }
+  add(fibre(grid(104,42,(u,v)=>{
+    const a=tau*(u-.5),[x,y,z]=cap(a,v),shade=.49+.35*v
+    return [x,y,z,u*4,v,shade,shade,shade]
+  },true)),foundation,head)
+  for(const s of [-1,1]){
+    // Swept temples anchored to the occipital knot.
+    for(let j=0;j<19;j++){
+      const k=j/18,a=.15+k*.99
+      const path=[]
+      for(let i=0;i<=9;i++){
+        const t=i/9,b=s*lerp(a,3.22,t),v=lerp(.96-.32*k,.365,t)+.061*sin(PI*t)
+        const [x,y,z]=cap(b,v)
+        const round=(.034+rand()*.042)*sin(t*PI)
+        path.push([x*(1+round),y+.14*rand(),z*(1+round),.42+1.01*sin(t*PI)])
+      }
+      sheet(path,t=>[sin(a+2*t)*.47,1,-cos(a+2*t)*.58],.74+rand()*.26,head,silver,19,.21,24)
+    }
+  }
+  // Lifted part and the flow over the crown.
+  for(let j=0;j<35;j++){
+    const k=j/34*2-1,r=rand(),a=.417*PI*k
+    const guide=[]
+    for(let i=0;i<=10;i++){
+      const t=i/10,b=lerp(.441,-1.58,t),val=1+.025*sin(t*4.7+k*7)-.135*(1-fade(t,0,.241))
+      const x=8.67*sin(a*.84)*cos(b)*val-.38+.23*sin(t*PI)
+      const y=162.7+(13.88+.24*r-1.36*(1-fade(t,0,.188)))*cos(a*.84)*cos(b)-.36*exp(-((x+.41)**2)/.81)*cos(b)
+      const z=-.98+11.79*sin(b)-.32*t
+      guide.push([x,y,z,.88+.81*sin(PI*t)])
+    }
+    sheet(guide,[cos(a*.84),-sin(a*.84),0],.66+.24*r,head,j%4===0?silver:wisp,12,.034,38)
+  }
+  // From the nape to the waist the main drape is a curved sculpted volume.
+  const fall=[[105,5.11,.73,-15.46],[112,10.73,2.34,-16.11],[118,13.68,3.31,-15.72],
+    [123,14.56,4.43,-14.64],[132,14.1,4.69,-13.46],[141,13.45,4.68,-11.76],
+    [149,9.43,3.71,-10.38],[156,7.89,3.18,-8.32],[162,7.34,2.75,-7.42]]
+  function curtain(a,y){
+    const [w,d,z]=sample(fall,y),f=sin(a)
+    return [f*w+.59*sin(y*.24+a*4),y,z-(d+.59*cos(a*17+y*.18))*cos(a)+f*f*3.74]
+  }
+  add(fibre(grid(96,56,(u,v)=>{
+    const a=(u-.5)*tau,y=lerp(113.1+2.84*sin(a*13)+1.83*sin(a*25)+3.42*abs(sin(a)),161.89,v)
+    const [x,,z]=curtain(a,y)
+    const value=.547-.23*fade(y,149,161)+.086*cos(a*13)
+    return [x,y,z,u*4+.06*sin(4*v),v,value,value,value]
+  },true,true)),base,hair)
+  for(let i=0;i<51;i++){
+    const a=(i/50-.5)*3.52,k=rand()*tau,p=rand(),b=abs(sin(a)),bottom=95.82+6.71*b+rand()*12.41
+    const path=[]
+    for(let j=0;j<=15;j++){
+      const t=j/15,y=lerp(161.72,bottom,t)
+      const theta=a+.114*sin(k+t*8.4)
+      const [x,,z]=curtain(theta,max(y,111))
+      const arc=sin(a*7.8+2.71+t*9.2),curl=fade(t,.784,1)
+      const dx=t*(1.28*sin(k+t*9.6)+1.57*arc+3.39*sin(a))*(.56+t)
+      const dz=t*(3.41*sin(6.9*t-1.87)+1.61*cos(t*9+k)+3.17*t)
+      path.push([x+dx-2.06*sin(3.7*a+.4)*curl,
+        y+curl*(i%5===0?5.14:1.36),z-(1.39+p*2.22)*cos(a)-dz,(1.48+1.21*p)*(1-t**2.33)+.013])
+    }
+    sheet(path,[1,0,.88*sin(a)],.566+.462*rand(),hair,i%2===0||i%5===0?pearl:wisp,13,rand()*2.37-1.14,39)
+    for(let j=0;j<3;j++){
+      const w=rand()*tau
+      thread(path.map(([x,y,z],q)=>[x+1.24*sin(w+q*.57),y-.63*cos(w),z-.89-.64*cos(w+q*.62)]),.021+rand()*.035,hair)
+    }
+  }
+  // The illustrated silhouette uses groups of tapered locks. Each group
+  // has a closed section, a fine highlight layer and a few loose strands.
+  function tress(points,axis,joint,shade=.85,twist=0,red=false){
+    const [x,y,z]=points[0]
+    if(y>174&&z>4){
+      points=[[x*.69,174.25,.83,.05],[x*.81,175.32-.162*x*x,2.94,.39],...points]
+    }
+    const n=points.length*4
+    sheet(points,axis,shade,joint,red?carmine:pearl,15,twist,n)
+    const veil=points.map(([x,y,z,w],i)=>[x+.19*w*sin(i*1.7),y,z+w*.21,w*1.31])
+    sheet(veil,axis,shade*1.13,joint,red?wine:wisp,10,twist+.087,n)
+    for(let j=0;j<3;j++){
+      const f=rand()*1.92-.96
+      thread(points.map(([x,y,z,w],i)=>[x+(f+.15*cos(i+j))*w,y+rand()*.21,z+.38*w+f*axis[2]*w]),.023+rand()*.028,joint)
+    }
+  }
+  for(const s of [-1,1]){
+    // A half-up sweep over the ear.
+    for(let k=0;k<6;k++){
+      const t=k/5
+      const path=[
+        [s*3.8,173.33,4.08,.183],[s*5.71,170.93+1.15*t,3.71-1.26*t,1.41],
+        [s*(8.11-.81*t),166.87+3.01*t,2.37-1.61*t,1.41],
+        [s*(8.86-.65*t),163.91+4.38*t,-1.34,1.36],
+        [s*(8.72-.75*t),161.71+4.95*t,-5.66,1.73],
+        [s*6.14,161.21+3.65*t,-9.64,1.45],
+        [s*.41,160.21+2.49*t,-12.34,.51]]
+      tress(path,[0,1,0],head,.65+.24*t,s*.26)
+    }
+    // Long outer sweep hangs behind the shoulder, with curled, uneven tips.
+    for(let j=0;j<8;j++){
+      const t=j/7,p=rand()
+      tress([[s*5.13,165.91,-4.44,.27],
+        [s*(6.16+.64*t),159.88,-5.38-2.43*t,1.06],
+        [s*(7.94+1.39*t),152.88,-5.81-3.99*t,1.92],
+        [s*(8.16+4.11*t),145.91,-5.68-4.73*t,2.47],
+        [s*(10.07+5.83*t+p),135.86-2.44*p,-6.67-5.58*t,1.69],
+        [s*(12.94+4.64*t+3.44*p),126.17-4.82*p,-8.48-8.7*t,1.53],
+        [s*(12.78+6.41*t-2.89*p),116.2-5.71*p,-11.21-9.47*t,1.24],
+        [s*(9.38+6.08*t+3.66*p),111.18-5.08*p,-9.2-9.51*t,.68],
+        [s*(7.92+6.47*t+4.37*p),106.01-6.61*p,-8.33-9.87*t,.01]],
+        [1,0,.41*s],hair,.66+.24*p,s*(p-.27))
+    }
+    // Narrow front lengths fall on either side of the collar.
+    for(let j=0;j<3;j++){
+      const t=j/2
+      const path=[[s*2.27-.36,174.49,4.64,.54],[s*(5.61+.41*t),170.25,6.06-t,1.54],
+        [s*(7.07+.82*t),164.19,4.19-1.71*t,1.31],[s*(6.91+.92*t),158.06,3.19-1.62*t,1.13],
+        [s*(6.73+1.19*t),152.3,3.12-1.12*t,1.19],[s*(7.81+1.04*t),147.13,6.16-.71*t,1.17],
+        [s*(10.63+1.04*t),142.07,8.61-.83*t,1.22],[s*(12.13+1.29*t),137.68,9.94-1.42*t,.96],
+        [s*(12.36+.87*t),132.54-2.03*t,9.51-1.41*t,.68],
+        [s*(11.26+1.47*t),128.31-3.62*t,8.06-.66*t,.39],
+        [s*(9.11+1.27*t),126.71-4.26*t,8.59-.87*t,.009]]
+      tress(path,[1,0,-s*.77],front,.81+.096*t,s*(.39-.82*t))
+    }
+    for(let j=0;j<3;j++){
+      const t=j/2
+      tress([[s*3.27,172.87,6.87,.63],[s*5.14,169.45,7.52,.91],[s*(6.18+.49*t),165.26,6.3-.79*t,.91],
+        [s*(6.54+.44*t),162.02,4.71-.8*t,.62],[s*(6.66+.45*t),159.91-1.49*t,4.08-.84*t,.42],
+        [s*(5.69+.49*t),158.62-1.81*t,4.13-.67*t,.017]],[1,0,-s*.51],head,.85+.083*t,.19*s)
+    }
+  }
+  // The underlayer falls from behind the ear and overlaps the nape.
+  const atEar=(y,x)=>hair(y,x)
+  for(const s of [-1,1])for(let j=0;j<8;j++){
+    const f=j/7,r=rand(),x=8.77-3.11*f*f
+    tress([[s*(x-.95),165.08,-2.41-7.14*f,.03],
+      [s*(x-.46),162.69,-3.1-7.54*f,1.24],
+      [s*(x-.11),159.71,-4.28-7.33*f,1.25],
+      [s*(x+.72),154.47,-4.63-8.69*f,1.56],
+      [s*(x+1.19+2.13*f),149.19,-5.16-9.68*f,1.31],
+      [s*(x+2.74+4.14*f),141.37,-6.55-9.06*f,1.73],
+      [s*(x+4.62+4.1*f),135.41,-7.11-9.61*f,.87],
+      [s*(x+6.29+r*2.13),127.32+6.36*r,-7.22-8.85*f,.013]],
+      [s*(.2+.79*f),0,1],atEar,.76+.14*r,-.16*s)
+  }
+  // Short locks behind the ear overlap the hairline as the neck turns.
+  for(const s of [-1,1]){
+    tress([[s*5.42,164,-2.44,.16],[s*7.24,161.41,-2.77,1.09],
+      [s*7.31,158.35,-2.52,1.29],[s*6.87,155.01,-2.49,1.47],
+      [s*6.23,150.11,-3.12,1.19],[s*6.74,147.17,-4.82,.69],
+      [s*9.62,141.4,-7.71,.04]],[s*.29,0,1],atEar,.617,s*.49)
+  }
+  // The bang over her nose curves to her left. The lower points frame
+  // the eyes instead of forming a straight-cut fringe.
+  const bangs=[
+    [[-.74,174.97,5.1,.41],[-2.98,173.01,7.23,1.39],[-4.42,169.62,7.63,1.63],[-5.78,165.24,6.51,1.16],[-6.53,162.08,4.31,.44],[-6.3,160.27,4.2,.03]],
+    [[-.82,175.46,4.37,.42],[-2.02,173.42,7.14,1.04],[-2.94,170.75,8.49,1.19],[-3.69,167.37,9.36,.91],[-4.41,164.39,9.23,.47],[-4.96,163.13,8.86,.02]],
+    [[-.81,175.44,4.44,.34],[-1.79,173.54,7.86,1.22],[-2.39,170.38,9.46,1.61],[-2.21,167.09,10.04,1.52],[-1.18,164.51,10.09,.89],[-.03,163.13,9.85,.45],[1.18,162.37,9.72,.03]],
+    [[-.53,175.46,4.34,.58],[-.74,173.49,7.99,1.62],[-.93,170.12,9.82,1.96],[-.56,166.76,10.35,1.72],[.73,164.21,10.17,1.06],[1.77,163.19,9.64,.51],[2.39,162.51,8.82,.015]],
+    [[-.39,175.33,4.29,.29],[.82,173.71,7.58,1.21],[1.32,170.73,9.52,1.37],[1.21,167.24,9.93,1.16],[1.86,164.87,9.72,.61],[2.84,163.38,9.24,.02]],
+    [[-.38,175.36,4.31,.21],[1.78,173.83,7.14,1.47],[2.98,170.55,8.57,1.53],[3.79,167.87,8.74,1.26],[4.68,165.1,8.31,.73],[5.02,162.96,7.94,.014]],
+    [[-.27,175.41,4.18,.33],[2.59,174.31,6.33,1.19],[4.91,171.45,7.21,1.31],[5.94,167.82,6.83,1.21],[6.19,164.23,6.21,.97],[5.84,160.79,6.45,.03]]
+  ]
+  for(const p of bangs){
+    for(const q of p)q[1]-=(.71+.46*exp(-(q[0]*q[0])*.21))*fade(q[1],170,162)
+    tress(p,[1,0,-p[3][0]*.112],head,.814+rand()*.12,.08)
+  }
+  tress([[-.98,175.22,4.46,.11],[-2.63,173.57,7.81,.54],[-4.53,170.22,8.34,.72],
+    [-5.47,166.48,7.66,.79],[-6.18,163.01,6.07,.76],[-6.27,160.58,5.06,.78],
+    [-5.96,157.37,4.49,.88],[-5.69,153.31,4.64,.83],[-5.77,149.13,6.36,.62],
+    [-6.13,146.57,7.31,.39],[-5.47,144.48,8.97,.015]],[1,0,.38],front,.82,.22,true)
+  // Narrow overlapping locks bridge the part to the half-up sweep.
+  for(const s of [-1,1])for(let i=0;i<5;i++){
+    const f=i/4
+    tress([[s*.63,174.93,1.06,.19],[s*2.21,175.21-.71*f,1.52-3.12*f,1.18],
+      [s*4.69,173.76-.69*f,1.32-4.69*f,1.5],[s*(6.94-1.48*f),171.38+.43*f,-.37-5.37*f,1.61],
+      [s*(8.39-2.94*f),167.87+1.91*f,-3.89-4.89*f,1.67],
+      [s*(7.29-2.43*f),165.32+1.74*f,-7.66-2.37*f,1.4],
+      [s*(4.06-1.6*f),163.71,-11.32,.83],[.16*s,161.22,-12.16,.1]],
+      [s*.28,.33,1],head,.78+.11*rand(),s*1.12)
+  }
+  // Short stray hairs along the hairline, temple and part.
+  for(let i=0;i<84;i++){
+    const a=rand()*tau,r=rand()
+    const path=[]
+    for(let j=0;j<7;j++){
+      const t=j/6,[x,y,z]=cap(a+.24*sin(PI*t)+t*.61,1-t*(.54+.37*r))
+      const v=sin(t*PI)*r
+      path.push([x*(1+.135*v),y+v*.91,z*(1+.108*v)])
+    }
+    thread(path,.021+rand()*.032,head)
+  }
+  // Construct the bow as folded upper loops, hanging folded tails and a gathered knot.
+  for(const s of [-1,1]){
+    const fold=(u,v)=>{
+      const pleat=sin(v*14+1.2*u)
+      const x=s*(.64+u*(7.63+.57*sin(v*PI)))
+      const y=161.44+(.62+u*3.84)*(2*v-1)+.78*sin(u*2)-1.09*u*u
+      const z=-13.41+.035*x*x-(.72+1.47*sin(v*PI))*sin(PI*u)-.53*u*pleat
+      return [x+4.13,y+.92,z+x*.147-.86,(354-s*(17+200*u))/720,1-lerp(192+50*u,162-75*u,v)/720]
+    }
+    add(grid(29,22,fold),satin,head)
+    add(grid(17,26,(u,v)=>{
+      const x=s*(.34+u*(.61+1.16*fade(v,0,.21)+sin(v*PI)*2.84)+2.57*v)
+      const y=161.37-v*(15.36-3.46*u+.69*cos(7*u))
+      const z=-13.71-4.22*v-.71*fade(v,0,.21)*sin(2.44*PI*u+v*2)+.083*x
+      const fold=sin(v*PI),px=354-s*(47+fold*38+(u-.5)*(37+38*fold)+12*v)
+      return [x+4.13,y+.92,z+x*.147-.86,px/720,1-(190+(s>0?310:196)*v)/720]
+    }),satin,hair)
+  }
+  add(grid(26,17,(u,v)=>{
+    const a=u*tau,f=(2*v-1)
+    const w=(1+.17*f*f+.105*sin(10*v+a))*sqrt(1-f**10)
+    return [4.13+f*1.27+.16*sin(a),162.38+1.28*w*sin(a),-14.62-.93*w*cos(a)+.16*f,
+      (354-18*f)/720,1-(176-23*sin(a))/720]
+  },true),satin,head)
+}

@@ -23,12 +23,27 @@ H.newGame=seed=>{const s=prior.newGame(seed);migrateDeck(s);return s;};
 H.migrate=s=>{s=prior.migrate(s);migrateDeck(s);return s;};
 for(const key of ['victory','defeat'])H[key]=s=>{const r=prior[key](s);if(!s.battle)migrateDeck(s);return r;};
 H.loadCheckpoint=s=>{const saved=s.weaponDecks;const r=prior.load(s);if(r.ok){migrateDeck(s);if(Array.isArray(saved))s.weaponDecks=saved;}return r;};
-function turnStart(s){const b=s.battle;b.comboHits=0;b.katanaPlayed=false;b.katanaRelay=false;b.turnKatanaDiscount=0;if(b.isshin)b.playerATB=0;}
-function onDamage(s,e,ctx,damage){const b=s.battle;if(ctx.dot)return;if(ctx.card?.tags?.includes('attack')){b.comboHits=(b.comboHits||0)+1;b.maxCombo=Math.max(b.maxCombo||0,b.comboHits);}
- if(damage>0)e.damagedOnTurn=b.turn;
+function endChain(b){
+ b.comboHits=b.formIndex=0;b.chainCard=null;
+ if(b.previousCard==='katana_basic')b.nextDiscount=null;
+}
+function flow(s){
+ const previous=s.battle?.chainCard;
+ return {triple:!!previous,draw:!!previous&&isKatana(s,previous)};
+}
+function turnStart(s){const b=s.battle;endChain(b);b.katanaPlayed=false;b.katanaRelay=false;b.turnKatanaDiscount=0;if(b.isshin)b.playerATB=0;}
+function onDamage(s,e,ctx,damage){
+ if(ctx.dot)return;
+ if(damage>0)e.damagedOnTurn=s.battle.turn;
+ if(!ctx.card?.tags?.includes('attack'))return;
+ const b=s.battle;
+ const hits=ctx.card.effect==='katana_basic'&&b.formIndex===5?3:1;
+ b.comboHits=(b.comboHits||0)+hits;
+ b.maxCombo=Math.max(b.maxCombo||0,b.comboHits);
+ return b.comboHits;
 }
 function moveToHand(s,id,source){const b=s.battle;b.hand.push(id);(b.cardAcquisition??={})[id]=source;}
-function search(s,cardId,zones=['draw']){const b=s.battle;for(const name of zones){const at=b[name].findIndex(id=>origin(s,id)===cardId);if(at>=0){const id=b[name].splice(at,1)[0];moveToHand(s,id,'search');return id;}}return null;}
+function search(s,cardId,zones=['draw']){const b=s.battle;for(const name of zones){if(name==='draw'&&!b.draw.length&&b.discard.length)G.effect(s,{op:'shuffle_discard'});const at=b[name].findIndex(id=>origin(s,id)===cardId);if(at>=0){const id=b[name].splice(at,1)[0];moveToHand(s,id,'search');return id;}}return null;}
 function damage(s,d,mult,hits=1,range,options={}){const b=s.battle,ctx={card:d,source:'player',damage:0,...options};G.effect(s,{op:'damage',mult,hits,range},ctx);return ctx.damage;}
 function stanceText(s){const b=s.battle,st=b?.isshin;if(!st)return '';return ['一闪蓄力','反击 '+Math.round(st.mult*100)+'% 全体伤害',...(st.mult>(st.card.counterMult||2.25)?['攻击力+100%']:[]),st.sureDodge?'必闪':'闪避+50%',...(st.forceCrit?['反击必暴击']:[]),'下个敌方行动结算后结束'].join(' · ');}
 function stance(s,d,bonus={}){const b=s.battle;b.isshin={card:clone(bonus.attackEffect?{...d,attackEffect:bonus.attackEffect}:d),art:bonus.art||d.art||null,source:bonus.source||'katana_isshin',mult:(d.counterMult||2.25)*(bonus.power||1),forceCrit:!!bonus.forceCrit,sureDodge:!!bonus.sureDodge};b.playerATB=0;b.sureDodgeUntil=0;(b.events??=[]).push({type:'stance-start',text:stanceText(s),turn:b.turn});G.log(s,stanceText(s));}
@@ -57,7 +72,14 @@ H.cardReason=(s,index,options={})=>{const b=s.battle,id=b?.hand[index],d=def(s,i
  if(d.randomTarget){const selected=b.enemyIndex;const front=b.enemies.findIndex((e,i)=>G.canSelectEnemy(s,i));if(front>=0)G.selectEnemy(s,front);const why=prior.reason(s,index);if(b.enemies[selected]?.hp>0)G.selectEnemy(s,selected);return why;}
  return prior.reason(s,index);
 };
-H.playCard=(s,index,options={})=>{const b=s.battle,id=b?.hand[index],d=def(s,id);if(!d?.katanaSet)return prior.play(s,index);
+H.playCard=(s,index,options={})=>{
+ const b=s.battle,turn=b?.turn,id=b?.hand[index],d=def(s,id);
+ const result=d?.katanaSet?playKatana(s,index,options,d,id):prior.play(s,index);
+ if(result.ok&&s.battle===b&&b.turn===turn&&!b.usingOpeningThunder)b.chainCard=d.effect==='katana_zanshin'?null:id;
+ return result;
+};
+function playKatana(s,index,options,d,id){
+ const b=s.battle;
  const why=G.cardReason(s,index);if(why)return no(why);
  let discardIndex=-1;
  if(d.effect==='katana_zanshin'&&!['search','effect'].includes(b.cardAcquisition?.[id])){
@@ -68,23 +90,25 @@ H.playCard=(s,index,options={})=>{const b=s.battle,id=b?.hand[index],d=def(s,id)
  b.hand.splice(index,1);b.energy-=cost;b.resolving=true;b.resolvingCard=id;b.cancelHits=false;b.nextDiscount=null;b.katanaRelay=false;
  const opening=b.usingOpeningThunder?b.openingThunderCount:0;
  const mode=d.schoolId?schools.targetMode(b,d):null;
- (b.events??=[]).push({type:'card-start',id:d.origin||id,instanceId:id,name:d.name,art:d.art||null,presentation:true,targetSide:mode?(mode==='self'?'self':'enemy'):G.skillEffects.side(d),targetMode:mode==='self'?'single':mode||G.targeting.mode(d),targets:mode==='all'?b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId):mode==='self'?[]:[b.enemies[b.enemyIndex]?.instanceId].filter(Boolean),cost,automatic:!!opening,...(opening?{openingCount:opening,consumedInstances:[id,...b.openingThunderDiscards],activation:'迅雷 · 起手'+opening+'张 · '+(opening===3?'本回合刀卡−1费':opening===2?'两次刀卡连携减费':'下一张刀卡−1费')} :{}),turn:b.turn});
+ const water=d.effect==='katana_combo'?flow(s):null;
+ const form=d.effect==='katana_basic'?(b.formIndex=(b.formIndex||0)%5+1):undefined;
+ (b.events??=[]).push({type:'card-start',id:d.origin||id,instanceId:id,name:d.name,form,triple:water?.triple,art:d.art||null,presentation:true,targetSide:mode?(mode==='self'?'self':'enemy'):G.skillEffects.side(d),targetMode:mode==='self'?'single':mode||G.targeting.mode(d),targets:mode==='all'?b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId):mode==='self'?[]:[b.enemies[b.enemyIndex]?.instanceId].filter(Boolean),cost,automatic:!!opening,...(opening?{openingCount:opening,consumedInstances:[id,...b.openingThunderDiscards],activation:'迅雷 · 起手'+opening+'张 · '+(opening===3?'本回合刀卡−1费':opening===2?'两次刀卡连携减费':'下一张刀卡−1费')} :{}),turn:b.turn});
  let dealt=0,variant=d.name;
  try{
   // Other opening copies go straight to the graveyard: no activation, cost, hit or mastery.
   if(opening)for(const extra of b.openingThunderDiscards){const at=b.hand.indexOf(extra);if(at<0)continue;b.hand.splice(at,1);b.discard.push(extra);b.events.push({type:'card-discarded',id:origin(s,extra),instanceId:extra,reason:'opening-thunder',turn:b.turn});G.trigger?.(s,'discard',{card:def(s,extra)});}
   if(discardIndex>=0){const at=discardIndex-(discardIndex>index?1:0);const discarded=b.hand.splice(at,1)[0];b.discard.push(discarded);G.trigger?.(s,'discard',{card:def(s,discarded)});}
   if(d.effect==='katana_basic'||d.effect==='katana_thunder')dealt=damage(s,d,d.mult);
-  else if(d.effect==='katana_combo'){dealt=damage(s,d,cost===0?d.zeroCostMult:d.mult,cost===0?d.zeroCostHits:d.hits);if(cost===0)G.effect(s,{op:'draw',amount:d.zeroCostDraw||1},{card:d});}
+  else if(d.effect==='katana_combo'){dealt=damage(s,d,water.triple?d.zeroCostMult:d.mult,water.triple?d.zeroCostHits:d.hits);if(water.draw)G.effect(s,{op:'draw',amount:d.zeroCostDraw||1},{card:d});}
   else if(d.effect==='katana_leap'){dealt=damage(s,d,d.mult);if(cost===0)search(s,'katana_zanshin');}
-  else if(d.effect==='katana_zanshin')b.energy+=2;
+  else if(d.effect==='katana_zanshin'){b.energy+=2;endChain(b);}
   else if(d.effect==='katana_sheathe'){
    const sent=b.hand.splice(0);b.discard.push(...sent);for(const key of sent)G.trigger?.(s,'discard',{card:def(s,key)});
    const found=search(s,'katana_isshin',['draw','discard']);if(found){b.hand.splice(b.hand.indexOf(found),1);const flash=def(s,found),flashArt=b.cardData?.katana_sheathe_isshin?.art||SHEATHE_FLASH_ART;(b.events??=[]).push({type:'card-start',id:flash.origin||found,instanceId:found,name:flash.name,art:flashArt,cost:0,forced:true,activation:'归刃发动 · 一闪',turn:b.turn});stance(s,flash,{source:'katana_sheathe',art:flashArt,attackEffect:b.cardData?.katana_sheathe_isshin?.attackEffect,power:sent.length>=1?2:1,sureDodge:sent.length>=2,forceCrit:sent.length>=3});b.excluded.push(found);b.cardsPlayed=(b.cardsPlayed||0)+1;b.challengeStats.cards++;G.mastery?.(s,'刀');G.trigger?.(s,'card_played',{card:flash,damage:0});(b.events??=[]).push({type:'card-played',id:'katana_isshin',variant:'一闪',cost:0,forced:true,turn:b.turn});b.forcedKatanaLast='katana_isshin';G.log(s,'归刃送墓'+sent.length+'张 · 一闪无视费用使用并除外');}
   }
   else if(d.effect==='katana_isshin')stance(s,d);
   else if(d.effect==='katana_swallow'){
-   const living=b.enemies.map((e,i)=>e.hp>0?i:-1).filter(i=>i>=0),target=living[Math.floor(G.rng(s)*living.length)];G.selectEnemy(s,target);
+   const living=b.enemies.map((e,i)=>e.hp>0?i:-1).filter(i=>i>=0),target=b.focusId===b.enemies[selected].instanceId?selected:living[Math.floor(G.rng(s)*living.length)];G.selectEnemy(s,target);
    const upgraded=b.enemies[target].damagedOnTurn===b.turn;dealt=damage(s,d,d.mult,d.hits,undefined,{guaranteedHit:true});
    if(upgraded&&!b.cancelHits){variant='大燕反';dealt+=damage(s,{...d,guaranteedHit:false},d.aoeMult,1,'all');}
   }
@@ -123,7 +147,7 @@ function value(s,id,index=s.battle.hand.indexOf(id)){const b=s.battle,d=def(s,id
  if(d?.style||d?.link)return arsenal.value(s,id,index);
  if(d?.schoolId)return schools.value(s,d);
  if(d?.effect==='katana_basic'&&b.hand.some(key=>def(s,key)?.schoolId))return 4.8;
- const options={katana_basic:2.5,katana_thunder:2.3,katana_combo:cost===0?5:1.2,katana_leap:cost===0?6:1,katana_retreat:4.5,katana_zanshin:b.energy<=1?5:1.6,katana_sheathe:b.hand.length>=3?(living>1?2.8:1):.1,katana_isshin:.05,katana_swallow:b.enemies.some(e=>e.damagedOnTurn===b.turn)?(living>1?4:2):.6};
+ const options={katana_basic:2.5,katana_thunder:2.3,katana_combo:flow(s).triple?5:1.2,katana_leap:cost===0?6:1,katana_retreat:4.5,katana_zanshin:b.energy<=1?5:1.6,katana_sheathe:b.hand.length>=3?(living>1?2.8:1):.1,katana_isshin:.05,katana_swallow:b.enemies.some(e=>e.damagedOnTurn===b.turn)?(living>1?4:2):.6};
  return options[d?.effect]??(d?.mult||0);
 }
 H.autoTurn=(s)=>{if(!s.deck.some(id=>def(s,id)?.katanaSet||def(s,id)?.style||def(s,id)?.link))return prior.auto(s);const b=s.battle;if(!b)return no('尚未开战');const turn=b.turn;
@@ -159,6 +183,6 @@ H.dispatch=(s,a)=>{
  }
  return prior.dispatch(s,a);
 };
-G.katana={schools,stanceText,turnStart,onDamage,enemyAction,enemyAttack,migrateDeck,origin,search,value,discardChoice};
+G.katana={schools,endChain,flow,stanceText,turnStart,onDamage,enemyAction,enemyAttack,migrateDeck,origin,search,value,discardChoice};
 return G;
 });

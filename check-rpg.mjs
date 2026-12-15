@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import {buildMap} from './dist/area.js'
@@ -27,10 +28,14 @@ const go=(id,cell,run=j)=>run.enter(tile(id,cell),0)
 const act=(type,index=0,run=j)=>run.dispatch({type,index})
 
 const {cues,createDuel}=await import('./dist/duel.js')
-const {countForms,arcAt}=await import('./dist/strikes.js')
+const {arcAt}=await import('./dist/strikes.js')
 const scripts=[...input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g)].map(([,n])=>n)
 assert.equal(scripts.length,15)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
+const forks={
+  'rules/complete-combat.js':'600566f8a85cbb9df78747f45578473aaa13113f166a70be0153302416cc4734',
+  'rules/katana-combat.js':'d6e26a6481555c56c27cb253c2ceedec4ddb2ab87e5399fe4636007f9a4a5b86'
+}
 if(fs.existsSync('../dist/soul-engine.js')){
   for(const src of scripts){
     let expected=fs.readFileSync('../dist/'+src.slice(6),'utf8')
@@ -40,7 +45,10 @@ if(fs.existsSync('../dist/soul-engine.js')){
       data.changeLog=[]
       expected=prefix+JSON.stringify(data)+';\n'
     }
-    assert.equal(input(src)===expected,true,src+' differs from the original')
+    if(Object.hasOwn(forks,src)){
+      // Two scripts now implement the 3D timing rules. Detect upstream changes to rebase.
+      assert.equal(createHash('sha256').update(expected).digest('hex'),forks[src],src+' upstream changed')
+    }else assert.equal(input(src)===expected,true,src+' differs from the original')
   }
   assert.equal(input('rules/world-map.json')===fs.readFileSync('../dist/data/world-map.json','utf8'),true)
 }
@@ -104,34 +112,124 @@ for(const [key,second,remainder] of [['lotus',3,0],['mirror',2,1]]){
   if(key==='mirror')assert(b.block>0)
   else assert.equal(school.total(b),0)
 }
-// An interrupt on hit one must not detach the other two hits from 流水.
-for(const free of [false,true]){
+// Cost, active chain and the previous weapon are independent. Check both resolution and timing.
+for(const [prior,free,hits,draw] of [
+  [null,false,2,0],[null,true,2,0],['katana_basic',true,3,1],
+  ['weapon_bow',false,3,0],['katana_retreat',false,3,1],['expired',false,2,0]
+]){
   const run=newRun(18,null)
   run.begin();go(16,1,run)
-  if(free)assert(act('play',1,run).ok)
+  const b=run.state.battle
+  if(prior){
+    if(prior!=='expired')b.hand[1]=prior
+    assert(act('play',1,run).ok)
+    if(prior==='expired')run.elapse(2)
+  }else if(free)b.turnKatanaDiscount=1
+  const cards=b.hand.length,before=b.comboHits
   const {events}=act('play',0,run)
   const clips=cues(events,{type:'play'},false)
   const skill=clips[0]
   assert.equal(skill.id,'katana_combo')
-  assert.equal(skill.hits.length,free?3:2)
-  if(free)assert.equal(clips[1].kind,'break')
+  assert.equal(events[0].cost,free?0:1)
+  assert.equal(b.hand.length,cards-1+draw)
+  assert.equal(skill.hits.length,hits)
+  assert.equal(skill.arcs.length,hits)
+  assert.equal(run.chain.count,before+hits)
+  assert.deepEqual(skill.hits.map(h=>h.combo),Array.from({length:hits},(_,i)=>before+i+1))
+  if(prior==='katana_basic')assert.equal(clips[1].kind,'break')
   for(const h of skill.hits)assert(arcAt(skill,h.at).reach>.999)
 }
 const progress={getItem:storage.getItem,setItem:storage.setItem}
-const formRun=newRun(2,progress)
+const formRun=newRun(36,progress)
 formRun.begin();go(16,1,formRun)
-for(let i=0;i<6;i++){
+for(let i=0;i<5;i++){
   const {battle:b}=formRun.state
-  if(i===4)assert(act('endTurn',0,formRun).ok)
-  const forms=countForms(b.events)
   const hp=b.hp
-  const {events}=act('play',b.hand.findIndex(id=>G.definition(formRun.state,id).name==='初太刀'),formRun)
-  const c=cues(events,{type:'play'},false,forms)[0]
-  assert.equal(c.form,i%5+1)
-  if(i===3)assert.equal(countForms(newRun(2,progress).state.battle.events),4)
+  const {events}=act('play',0,formRun)
+  const c=cues(events,{type:'play'},false)[0]
+  assert.equal(c.form,i+1)
   assert.equal(c.hits.length,i===4?3:1)
   assert.equal(c.hits.reduce((n,h)=>n+h.hp,0),hp-b.hp)
+  assert.equal(b.energy,2)
+  assert.equal(formRun.chain.count,i===4?7:i+1)
+  if(i===4)assert.deepEqual(c.hits.map(h=>h.combo),[5,6,7])
+  assert.equal(formRun.chain.remaining,2)
+  formRun.elapse(1.999)
+  if(i===1){
+    const resume=newRun(36,progress)
+    assert.equal(resume.chain.count,0)
+    assert.equal(G.cardCost(resume.state,resume.state.battle.hand[0]),1)
+    assert.equal(act('play',0,resume).events[0].form,1)
+  }
 }
+const cycle=newRun(36,null)
+cycle.begin();go(16,1,cycle)
+const cs=cycle.state,cb=cs.battle
+assert(act('play',0,cycle).ok)
+cycle.elapse(1.9)
+assert.equal(G.cardCost(cs,cb.hand[0]),0)
+assert(!act('play',55,cycle).ok)
+cycle.elapse(.1)
+assert.equal(G.cardCost(cs,cb.hand[0]),1)
+assert.equal(cb.comboHits,0)
+assert.equal(act('play',0,cycle).events[0].form,1)
+const retained=[...cb.hand]
+cb.discard.push(...cb.draw.splice(1))
+const last=cb.draw[0],total=cb.discard.length
+assert(act('endTurn',0,cycle).ok)
+assert.equal(cycle.chain.count,0)
+assert.deepEqual([...cb.hand.slice(0,4)],[...retained,last])
+assert.equal(cb.hand.length,5)
+assert.equal(cb.draw.length,total-1)
+assert.equal(cb.discard.length,0)
+assert.equal(new Set([...cb.hand,...cb.draw]).size,20)
+cb.discard.push(...cb.draw.splice(0))
+const exact=cb.discard.find(id=>G.definition(cs,id).origin==='katana_zanshin')
+assert(exact)
+assert.equal(G.katana.search(cs,'katana_zanshin'),exact)
+assert.equal(cb.cardAcquisition[exact],'search')
+const extra=[...cb.hand]
+assert(act('endTurn',0,cycle).ok)
+assert.deepEqual([...cb.hand],extra)
+// Drawn 残心 needs a separate discard. A searched copy ends the chain without that cost.
+for(const search of [false,true]){
+  const run=newRun(search?12:1,null)
+  run.begin();go(4,1,run)
+  const {battle:b}=run.state
+  const find=name=>b.hand.findIndex(id=>G.definition(run.state,id).name===name)
+  assert(act('play',0,run).ok)
+  if(search){
+    for(let i=0;i<2;i++)assert(act('play',0,run).ok)
+    assert(act('play',find('升月'),run).ok)
+    assert.equal(b.cardAcquisition[b.hand[find('残心')]],'search')
+  }
+  const index=find('残心')
+  if(!search){
+    assert(!run.dispatch({type:'play',index,discardIndex:index}).ok)
+    assert.equal(run.chain.remaining,2)
+  }
+  const res=run.dispatch({type:'play',index,discardIndex:search?undefined:1})
+  assert(res.ok)
+  assert.deepEqual([run.chain.count,run.chain.remaining,b.comboHits,b.energy,b.hand.length],[0,0,0,search?3:4,search?1:2])
+  assert.equal(G.cardCost(run.state,b.hand[0]),1)
+  assert.equal(act('play',0,run).events[0].form,1)
+}
+const exactDraw=newRun(36,null)
+exactDraw.begin();go(16,1,exactDraw)
+const eb=exactDraw.state.battle
+assert(act('play',0,exactDraw).ok)
+eb.discard.push(...eb.draw.splice(1))
+assert(act('endTurn',0,exactDraw).ok)
+assert.deepEqual([eb.hand.length,eb.draw.length,eb.discard.length],[5,15,0])
+const locked=newRun(1,null)
+locked.begin();go(4,1,locked)
+assert(act('selectEnemy',1,locked).ok)
+for(const id of ['初太刀','初太刀','燕返']){
+  const res=act('play',0,locked)
+  assert.equal(res.events[0].name,id)
+  assert(res.events.filter(e=>e.type==='damage').slice(0,id==='燕返'?3:1).every(e=>e.target==='unit_1'))
+}
+assert.equal(locked.state.battle.enemyIndex,0)
 const gallerySave={getItem:storage.getItem,setItem:storage.setItem}
 const tower=newRun(782347,gallerySave)
 tower.begin()
@@ -201,7 +299,7 @@ assert(act('selectEnemy',1,party).ok)
 let result=act('play',multi.hand.findIndex(i=>G.definition(party.state,i).name==='初太刀'),party)
 assert.equal(result.events.find(e=>e.type==='damage').target,multi.enemies[1].instanceId)
 assert.equal(multi.enemies[0].hp,multi.enemies[0].maxhp)
-console.log('Original scripts, map, card conditions, cuts, multi-hit/target, loot, gear, decks and checkpoints passed.')
+console.log('Card costs, chain expiry, five forms, per-hit counts, Flow triggers, Zanshin, targeting, refill, gear and saves passed.')
 
 // Play through the area without changing character, enemy, deck or reward data.
 const won=[],played=new Set()
@@ -245,7 +343,8 @@ for(const id of [43,44,45,46]){
     assert(G.extraReason(body,'boss_lord_0'))
     for(let i=0;i<5;i++){
       const b=body.battle
-      const index=b.hand.findIndex(id=>G.definition(body,id).name==='初太刀')
+      let index=b.hand.findIndex(id=>G.definition(body,id).name==='初太刀')
+      if(index<0)index=b.hand.findIndex((_,i)=>!G.cardReason(body,i))
       assert(act('play',index,contract).ok)
     }
     const action={type:'bossCard',id:'boss_lord_0'}
@@ -289,8 +388,8 @@ console.log('All 14 enemy variants have finite positions, normals and combat tra
 // Sample the two actual combat cameras, including skip, HP lock and release.
 import {createYinling} from './dist/yinling.js'
 import {solidKit} from './dist/geometry.js'
-const vs=newRun(2,null)
-vs.begin();go(43,1,vs);vs.interact()
+const vs=newRun(36,null)
+vs.begin();go(16,1,vs)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(46,1.62,.035,180)
 const hero=createYinling(mat,solidKit(JSON.parse(input('sculta.json'))))
 scene.add(hero.root)
@@ -310,7 +409,7 @@ function idle(){
   assert(!duel.locked);frame()
 }
 duel.begin({beat:c=>beats.push(c),hit:(h,p)=>{assert(p.toArray().every(Number.isFinite));hits.push(h)},boost(){},complete(){}})
-assert(frame().transition<0)
+assert(frame().transition>0)
 idle()
 assert(camera.position.z>hero.root.position.z+2.5)
 assert(camera.getWorldDirection(new T.Vector3()).z<-.78)
@@ -323,16 +422,17 @@ for(let i=0;i<5;i++){
   assert(res.ok);duel.run(res.events,action)
   if(i===1)duel.skip()
   if(i<3){idle();continue}
-  // In portrait the cross must stay in shot. The insert ends before the first debit.
+  // In portrait the grounded dash must stay in shot. The insert ends before the first debit.
   camera.aspect=.46
   const origin=hero.root.position.clone(),before=hits.length
-  let crossed=false,insert=false,returned=false
+  let furthest=origin.z,insert=false,returned=false
   for(let n=0;duel.locked&&n<120;n++){
     const {depth}=frame()
     const p=hero.root.position
     if(i===3){
       assert(!depth&&camera.position.z>5)
-      if(p.z<-2.4)crossed=true
+      assert(p.y<.01&&p.z>-1.35)
+      furthest=Math.max(p.z,furthest)
     }else if(depth){
       assert(!returned&&hits.length===before)
       insert=true
@@ -341,18 +441,40 @@ for(let i=0;i<5;i++){
     const {x,y}=focus.getWorldPosition(new T.Vector3()).project(camera)
     assert(Math.abs(x)<.88&&Math.abs(y)<.88)
   }
-  assert(!duel.locked&&hero.root.position.distanceTo(origin)<.01)
-  if(i===3)assert(crossed)
+  assert(!duel.locked&&hero.root.position.z<1)
+  if(i===3)assert(furthest-hero.root.position.z>.88)
   else assert(returned&&hits.length===before+3)
   frame()
 }
 assert.deepEqual(beats.filter(c=>c.form).map(c=>c.form),[1,2,3,4,5])
-assert(sounds.includes('seal')&&sounds.includes('deflect')&&sounds.filter(s=>s==='sheathe').length===1)
-assert.equal(vs.state.battle.hp,340)
-assert(hits.slice(-3).every(h=>h.hp===0&&h.postDefense>h.final))
-const turn=vs.dispatch({type:'endTurn'})
+assert.equal(sounds.filter(s=>s==='sheathe').length,1)
+assert.equal(vs.state.battle.hp,12)
+assert.equal(vs.chain.count,7)
+assert.equal(vs.chain.remaining>1.9,true)
+for(let i=0;i<54;i++)duel.update(tick+=1/30,1/30,3)
+assert(hero.root.position.z<1&&vs.chain.count===7)
+for(let i=0;i<23;i++)frame()
+assert.equal(vs.chain.count,0)
+assert(Math.abs(hero.root.position.z-2.13)<.002)
+duel.close()
+const lord=newRun(2,null)
+lord.begin();go(43,1,lord);lord.interact()
+duel=createCombat(lord)
+duel.begin({beat:c=>beats.push(c),hit:h=>hits.push(h),boost(){},complete(){}})
+assert(frame().transition<0)
+duel.skip()
+for(let i=0;i<4;i++){
+  const action={type:'play',index:0}
+  const res=lord.dispatch(action)
+  assert(res.ok);duel.run(res.events,action);idle()
+}
+assert.equal(beats.filter(c=>c.form).at(-1).form,1)
+assert(sounds.includes('seal')&&sounds.includes('deflect'))
+assert.equal(lord.state.battle.hp,340)
+assert(hits.at(-1).hp===0&&hits.at(-1).postDefense>hits.at(-1).final)
+const turn=lord.dispatch({type:'endTurn'})
 duel.run(turn.events,{type:'endTurn'});idle()
-assert.equal(vs.state.battle.enemies[0].lockHp,undefined)
+assert.equal(lord.state.battle.enemies[0].lockHp,undefined)
 duel.close()
 assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
 // 水镜 should announce both the shield and the stored echo on the same beat.

@@ -299,7 +299,7 @@ async function boot(){
     const floorAt=d=>map.floor(player.x+(x*cos(heading)+d*sin(heading))*.01,player.z+(d*cos(heading)-x*sin(heading))*.01,true,player.y)
     return clamp(100*(max(floorAt(z),floorAt(z+16))-player.y),-22,32)
   }
-  function draw(dt){
+  function draw(dt,elapsed=dt){
     time+=dt
     if(!duel.active){
       move(dt)
@@ -309,7 +309,7 @@ async function boot(){
     }
     events(duel.active?'duel':view,time,player,yaw)
     if(duel.active){
-      const arena=duel.update(time,dt,play.speed)
+      const arena=duel.update(time,dt,play.speed,elapsed)
       const p=hero.root.position
       U.hero.value.copy(p);U.torch.value=0
       key.position.copy(p).add(V(.84,2.39,1.47))
@@ -353,9 +353,9 @@ async function boot(){
   }
   function animate(now){
     if(!running)return
-    const dt=clamp((now-last)*.001,0,.07)
+    const elapsed=Math.max(0,(now-last)*.001)
     last=now
-    if(!document.hidden&&!paused())draw(dt)
+    if(!document.hidden&&!paused())draw(Math.min(elapsed,.07),elapsed)
     requestAnimationFrame(animate)
   }
   function controls(){

@@ -99,8 +99,15 @@
 <dialog id="satchel" aria-label="装备与卡组" lang="zh"></dialog>
 <div id="battle" hidden lang="zh">
   <div class="curtain"></div>
-  <div id="duelist"></div><div id="adversaries"></div>
-  <div id="turn"></div><div id="order"></div>
+  <div id="party">
+    <div id="duelist"></div>
+    <div id="chain" hidden>
+      <b id="chainCount"></b><strong>连击</strong><em id="seconds"></em>
+      <span><i id="fuse"></i></span>
+    </div>
+    <div id="order"></div>
+  </div>
+  <div id="adversaries"></div><div id="turn"></div>
   <div id="arenaTools"></div>
   <div id="skill" aria-live="polite"></div>
   <div id="numbers" aria-live="polite"></div>
@@ -109,8 +116,8 @@
   <div id="explain" hidden></div>
   <button id="turnEnd" data-act="endTurn" aria-label="结束回合（空格）"></button>
   <button id="skip" data-act="skip">跳过演出 ⏭</button>
-  <div id="tipLine">数字键出牌　·　空格结束回合</div>
-  <div id="discard" hidden>残心　·　选择另一张刀卡弃置 <button data-act="cancel">取消</button></div>
+  <div id="tipLine">点击锁敌　·　上拖或数字键出牌　·　空格结束回合</div>
+  <div id="discard" hidden>残心 <b id="discardCost"></b> · 弃置另一张刀卡 <button data-act="cancel">取消</button></div>
   <div id="combatMessage" hidden role="status"></div>
   <section id="resolution" hidden></section>
 </div>

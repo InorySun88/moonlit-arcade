@@ -2,6 +2,7 @@
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
+export const chainSeconds=2
 export const slot='eclipse.moonlit.rpg.v1'
 const backup=slot+'.backup'
 export const hasSave=storage=>storage.getItem(slot)!=null||storage.getItem(backup)!=null
@@ -24,6 +25,17 @@ export function createJourney(world,map,storage,seed){
   }
   let s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null
   const current=()=>room(s.node), record=()=>X.record(s,current())
+  // A chain belongs to live play only. Loading a save never restores its discount.
+  const chain={remaining:0,get count(){return s.battle?.comboHits||0}}
+  function endChain(){
+    chain.remaining=0
+    if(s.battle)G.katana.endChain(s.battle)
+  }
+  function elapse(dt){
+    if(!chain.remaining)return
+    chain.remaining-=dt
+    if(chain.remaining<1e-7){endChain();save()}
+  }
   function settle(){
     const cards=[]
     // Resolve the original prologue and the equipment tutorial in the same order as the 2D game.
@@ -84,6 +96,7 @@ export function createJourney(world,map,storage,seed){
       }
       if(!valid(data.place)||!valid(data.checkpoint))throw Error('存档地点无效')
       s=G.migrate(data.state)
+      endChain()
       W.reconcile(s)
       place=data.place;checkpoint=data.checkpoint;receipt=data.receipt
       if(!s.battle&&!s.gameOver&&!win(s))settle()
@@ -204,10 +217,27 @@ export function createJourney(world,map,storage,seed){
     return {ok:true,loot,event:res.event}
   }
   function dispatch(a){
-    const b=s.battle,n=b?.events?.length||0,prev=before()
+    const b=s.battle,turn=b?.turn,n=b?.events?.length||0,prev=before()
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     const events=(b?.events||[]).slice(n)
+    if(b){
+      const close=a.type==='play'&&!b.chainCard
+      if(close||s.battle!==b||b.turn!==turn||a.type==='endTurn'||a.type==='auto')endChain()
+      else if(a.type==='play'||a.type==='bossCard'){
+        if(a.type==='bossCard')b.chainCard=a.id
+        chain.remaining=chainSeconds
+      }
+      if(s.battle===b){
+        if(!b.draw.length&&b.discard.length&&(b.turn!==turn||a.type==='play'))G.effect(s,{op:'shuffle_discard'})
+        if(a.type==='selectEnemy')b.focusId=b.enemies[b.enemyIndex].instanceId
+        if(b.focusId){
+          const i=b.enemies.findIndex(e=>e.instanceId===b.focusId&&e.hp>0)
+          if(i<0)b.focusId=b.enemies[b.enemyIndex]?.instanceId
+          else if(i!==b.enemyIndex)G.selectEnemy(s,i)
+        }
+      }
+    }
     if(b&&!s.battle){
       if(win(s)){
         s.lastBattle.pendingConfirmation=false
@@ -230,5 +260,5 @@ export function createJourney(world,map,storage,seed){
   }
   return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},
     get error(){return storageError},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
-    current,room,record,begin,enter,save,prompt,bossReason,interact,dispatch,leave}
+    current,room,record,begin,enter,save,prompt,bossReason,interact,dispatch,leave,chain,elapse,endChain}
 }

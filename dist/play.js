@@ -1,5 +1,5 @@
-import {G,equipment,actual,isLord} from './rpg.js'
-import {createSatchel,html,illustration,face,gains,meter} from './satchel.js'
+import {G,equipment,actual,isLord,chainSeconds} from './rpg.js'
+import {createSatchel,html,description,illustration,face,gains,meter} from './satchel.js'
 
 const $=id=>document.getElementById(id)
 const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
@@ -11,22 +11,26 @@ const hp=(id,amount,total)=>'<span class="hp" data-hp="'+html(id)+'"><span><b>'+
 const facePic=src=>'<span class="portrait"><img src="'+src+'" alt=""></span>'
 const isKatana=(s,c)=>G.effectiveTypes(s,c).includes('刀')
 const tag=(id,n)=>n?'<span class="tag">'+html(id)+' '+html(n)+'</span>':''
-const stateNames={discount:'刀卡减费',counter:'一闪蓄力',mirror:'镜影',lotus:'莲印',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
+const stateNames={energy:'行动费用',discount:'刀卡减费',counter:'一闪蓄力',mirror:'镜影',lotus:'莲印',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
 const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.name||stateNames[st.id]||st.id,st.remaining)).join('')
 const playerPic=facePic(illustration('study-e01-calm'))
 const school=G.katana.schools,schools=school.labels
-const textOf=(id,def,cost)=>({
-  katana_basic:'攻击 100% · 下张刀卡 −1 费',
+function waterText(s){
+  const {triple,draw}=G.katana.flow(s)
+  if(draw)return '三段 45% · 抽 1 张'
+  return triple?'三段攻击 · 各 45%':'两段攻击 · 各 55%'
+}
+const textOf=(id,def,s)=>id==='katana_combo'?waterText(s):({
+  katana_basic:'连击中下张刀卡 −1 费',
   katana_leap:'攻击 175% · 连击减费',
-  katana_combo:cost===0?'三段 45% · 抽 1 张':'两段攻击 · 各 55%',
   katana_retreat:'攻击 40% · 检索归刃',
-  katana_swallow:'三段 60% · 随机必中',
-  katana_zanshin:'弃置刀卡 · 回复 2 费'
+  katana_swallow:'三段 60% · 必中',
+  katana_zanshin:'回复 2 费 · 结束连击'
 }[id]||String(def.desc||def.description||def.tier||'').split(/[。；]/)[0])
 export function createPlay({trip,duel,camera,release,reset,hint,preferences,sound,translate}){
   const s=trip.state,field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
-  if(matchMedia('(any-pointer:coarse)').matches)$('tipLine').textContent='轻触看牌 · 再点一下或上滑出牌'
-  let auto=false,speed=1,discard=-1,autoTimer,infoTimer,noticeTimer,selection=-1
+  if(matchMedia('(any-pointer:coarse)').matches)$('tipLine').textContent='点敌人锁定 · 轻触看牌 · 再点或上滑出牌'
+  let auto=false,speed=1,discard=-1,autoTimer,infoTimer,hoverTimer,noticeTimer,selection=-1,queued=null,drag=null
   const open=createSatchel(trip,fieldUI)
   function fieldUI(){
     if(!trip.active)return
@@ -78,16 +82,39 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     b.setAttribute('aria-pressed',String(on))
     b.innerHTML=symbol(on?'audio-on':'audio-off')
   }
-  function status(){
-    const b=s.battle
-    if(!b)return
-    const intent=G.intent(s)
+  const chainBox=$('chain'),counter=$('chainCount'),seconds=$('seconds'),fuse=$('fuse')
+  function chain(count=trip.chain.count,remaining=trip.chain.remaining){
+    const expired=!chainBox.hidden&&!remaining
+    chainBox.hidden=!remaining
+    if(!remaining){
+      if(expired&&s.battle&&!duel.locked){
+        status()
+        if(!$('explain').hidden)explain(+$('explain').dataset.i)
+      }
+      return
+    }
+    if(counter.textContent!==String(count)){
+      counter.textContent=count
+      counter.animate([{scale:'1.28',color:'#fff'},{}],{duration:192,easing:'ease-out'})
+    }
+    const text=(Math.ceil(remaining*10)/10).toFixed(1)+' s'
+    if(seconds.textContent!==text)seconds.textContent=text
+    fuse.style.transform='scaleX('+remaining/chainSeconds+')'
+    chainBox.classList.toggle('urgent',remaining<.56)
+  }
+  function partyStatus(b){
     const party=G.actorHP(s),total=G.actorMax(s)
     const state=G.katana.stanceText(s),style=G.arsenal.preset(s),queue=school.queue(b)
     const tokens=queue.length||style==='mirror'?'<div class="schoolTokens">镜影　'+[0,1,2].map(i=>'<i>'+html(queue[i]||'·')+'</i>').join('')+'</div>':
       style==='lotus'||school.total(b)?'<div class="schoolTokens">全场莲印　'+school.total(b)+'</div>':''
     $('duelist').innerHTML=playerPic+'<div><div class="row"><strong>'+html(b.summon?.name||'银绫')+'</strong><em>Lv. '+s.lv+'</em>'+tag('护盾',b.block)+'</div>'+
-      hp('player',party,total)+'<div class="metas">'+html(state?'一闪蓄力':schools[style]||'自选牌组')+'　'+tag('连击',b.comboHits)+(b.turnKatanaDiscount?tag('本回合减费',b.turnKatanaDiscount):b.nextDiscount?'<span class="tag">下张刀卡 −1</span>':'')+effects(b)+'</div>'+tokens+'</div>'
+      hp('player',party,total)+'<div class="metas">'+html(state?'一闪蓄力':schools[style]||'自选牌组')+'　'+(b.turnKatanaDiscount?tag('本回合减费',b.turnKatanaDiscount):b.nextDiscount?'<span class="tag">下张刀卡 −1</span>':'')+effects(b)+'</div>'+tokens+'</div>'
+  }
+  function status(){
+    const b=s.battle
+    if(!b)return
+    const intent=G.intent(s)
+    partyStatus(b)
     $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
     $('adversaries').innerHTML=b.enemies.map((u,i)=>{
       if(u.hp<=0)return ''
@@ -108,52 +135,101 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     voice()
     $('arenaTools').querySelector('.angleSwitch').title='切换战斗视角 (V)'
     $('arenaTools').querySelector('[data-act="settings"]').setAttribute('aria-label','设置 (Esc)')
+    resources(b)
+    drawHand()
+  }
+  function resources(b){
     const energy=b.energy
     $('resources').innerHTML='<div class="aether"><b>'+energy+'</b><em> / '+s.energyMax+'</em></div><div><span class="caption">行动费用</span><div class="orbs">'+
       Array.from({length:Math.max(s.energyMax,energy)},(_,i)=>'<i class="'+(i<energy?'lit':'')+'"></i>').join('')+'</div></div>'
     const potionWhy=b.potionUsed?'本回合已用药':energy<1?'需要 1 费':s.potions<=0?'没有回复药':s.hp>=s.maxhp?'生命已满':''
     $('remedies').innerHTML=button('potion','回复药 <b>× '+s.potions+'</b><em>1 费</em>','',potionWhy)+
-      button('draw','牌堆 '+b.draw.length+' / '+b.discard.length)+button('details','战况')+
+      button('draw','牌库 '+b.draw.length+' · 墓地 '+b.discard.length)+button('details','战况')+
       ['charm','steal'].filter(id=>!G.skillReason(s,id)?.includes('解锁')).map(id=>button(id,id==='charm'?'魅惑':'偷盗','',G.skillReason(s,id))).join('')+
       [...new Set(s.extraDeck)].map(id=>button('bossCard '+id,html(G.definition(s,id)?.name),'',G.extraReason(s,id))).join('')+
       (b.summon?button('dismissSummon','解除召唤','',G.dismissReason(s)):'')
     $('turnEnd').innerHTML='<span>结束回合</span><small>END TURN</small>'
     $('turnEnd').classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i)))
-    drawHand()
   }
+  const canLink=()=>!duel.locked||hud.classList.contains('linking')
   function drawHand(){
     const b=s.battle
     if(!b)return
-    const n=b.hand.length
+    const n=b.hand.length,old=[...hand.children]
+    const order=[]
+    const before=new Map(old.map(card=>[card,card.offsetLeft]))
     hand.style.setProperty('--cards',Math.max(n,1))
-    hand.innerHTML=b.hand.map((id,index)=>{
-      const c=G.definition(s,id),origin=actual(c),cost=G.cardCost(s,id),valid=discard<0||index!==discard&&isKatana(s,c)
-      const why=discard<0?G.cardReason(s,index):valid?'':'请弃置另一张刀卡'
-      const delta=cost<c.cost?'cut':''
-      const flavor=textOf(origin,c,cost)
+    for(const [index,id] of b.hand.entries()){
+      const c=G.definition(s,id),origin=actual(c),cost=G.cardCost(s,id)
+      const why=discard<0?G.cardReason(s,index):index!==discard&&isKatana(s,c)?'':'请弃置另一张刀卡'
       const offset=index-(n-1)/2
-      const label=(index+1)+' · '+c.name+'　'+cost+' 费　'+c.desc+(why?'　'+why:'')
-      const controls='aria-label="'+html(label)+'" aria-disabled="'+!!why+'" data-i="'+index+'"'
-      return '<button '+controls+' class="card '+(why?'locked ':'')+(index===discard?'offered ':'')+(cost===0?'free ':'')+'" style="--tilt:'+offset*Math.min(3.31,16/n)+'deg;--dip:'+Math.min(26,offset*offset*3.22)+'px;--art:url('+face(c)+')">'+
-        '<span class="painting"></span><span class="frame"></span><span class="cost '+delta+'"><b>'+cost+'</b></span>'+
-        '<em>'+(index<9?index+1:'')+'</em><span class="cardType">'+html(c.tier||c.rarity||'刀')+'</span>'+
-        '<span class="cardLabel"><b>'+html(c.name)+'</b><small>'+html(flavor)+'</small></span></button>'
-    }).join('')
+      // Match physical copies, keeping the pressed card alive when a discount expires.
+      const at=old.findIndex(card=>card.dataset.id===id)
+      const card=at<0?document.createElement('button'):old.splice(at,1)[0]
+      if(at<0){
+        card.className='card'
+        card.dataset.id=id
+        card.style.setProperty('--art','url('+face(c)+')')
+        card.innerHTML='<span class="painting"></span><span class="frame"></span><span class="cost"><b></b></span>'+
+          '<em></em><span class="cardType">'+html(c.tier||c.rarity||'刀')+'</span>'+
+          '<span class="cardLabel"><b>'+html(c.name)+'</b><small></small></span>'
+      }
+      card.dataset.i=index
+      card.setAttribute('aria-label',(index+1)+' · '+c.name+'　'+cost+' 费　'+description(c)+(why?'　'+why:''))
+      card.setAttribute('aria-disabled',!!why)
+      card.classList.toggle('locked',!!why)
+      card.classList.toggle('offered',index===discard)
+      card.classList.toggle('free',cost===0)
+      card.classList.toggle('peek',selection===index)
+      card.classList.toggle('queued',queued?.index===index)
+      card.style.setProperty('--tilt',offset*Math.min(3.31,16/n)+'deg')
+      card.style.setProperty('--dip',Math.min(26,offset*offset*3.22)+'px')
+      card.querySelector('.cost').classList.toggle('cut',cost<c.cost)
+      card.querySelector('.cost b').textContent=cost
+      card.querySelector('em').textContent=index<9?index+1:''
+      card.querySelector('small').textContent=textOf(origin,c,s)
+      const mode=c.schoolId?school.targetMode(b,c):G.skillEffects.side(c)==='self'?'self':G.targeting.mode(c)
+      const target=origin==='katana_zanshin'?'结束连击':mode==='self'?'自身':mode==='all'?'全体敌人':
+        c.randomTarget&&!b.focusId?'随机目标':b.enemies[b.enemyIndex]?.name
+      card.querySelector('.cardLabel').dataset.aim=discard>=0?'弃置此牌':'◇ '+target
+      order.push(card)
+    }
+    old.forEach(card=>card.remove())
+    order.forEach((card,i)=>{
+      if(hand.children[i]!==card)hand.insertBefore(card,hand.children[i]||null)
+    })
+    for(const card of hand.children){
+      if(card===drag?.card)continue
+      const x=before.get(card)
+      if(x===undefined){
+        const source=b.cardAcquisition?.[card.dataset.id]
+        card.animate([{translate:'35% 34%',opacity:0},{translate:'0 0',opacity:1}],{duration:137,easing:'ease-out'})
+        if(duel.active&&source){
+          const stamp=document.createElement('span')
+          stamp.className='acquired'
+          stamp.textContent=source==='search'?'检索':'抽牌'
+          card.append(stamp)
+          setTimeout(()=>stamp.remove(),550)
+        }
+      }else if(x!==card.offsetLeft)card.animate([{translate:(x-card.offsetLeft)+'px 0'},{translate:'0 0'}],{duration:142,easing:'ease-out'})
+    }
     $('discard').hidden=discard<0
+    if(discard>=0)$('discardCost').textContent=G.cardCost(s,b.hand[discard])+' 费'
   }
   function explain(i){
     const b=s.battle,id=b?.hand[i],box=$('explain')
-    if(!id||duel.locked||discard>=0)return
-    const c=G.definition(s,id),reason=G.cardReason(s,i),preview=actual(c)==='katana_basic'?duel.nextForm:school.preview(b,c)
-    box.innerHTML='<strong>'+html(c.name)+'</strong><span>'+html(c.school||'')+'　'+G.cardCost(s,id)+' 费</span><p>'+html(c.desc||c.description)+'</p>'+
+    if(!id||!canLink()||discard>=0)return
+    const c=G.definition(s,id),reason=G.cardReason(s,i),preview=actual(c)==='katana_basic'?duel.nextForm:
+      actual(c)==='katana_combo'?'当前 · '+textOf(actual(c),c,s):school.preview(b,c)
+    box.dataset.i=i
+    box.innerHTML='<strong>'+html(c.name)+'</strong><span>'+html(c.school||'')+'　'+G.cardCost(s,id)+' 费</span><p>'+html(description(c))+'</p>'+
       (preview?'<p class="predicted">'+html(preview)+'</p>':'')+(reason?'<em>'+html(reason)+'</em>':'')
     box.hidden=false
     clearTimeout(infoTimer)
     infoTimer=setTimeout(()=>box.hidden=true,5200)
   }
-  hand.onpointermove=e=>{if(e.pointerType!=='touch'&&(e.movementX||e.movementY))explain(+e.target.closest('[data-i]')?.dataset.i)}
   hand.onfocusin=e=>{if(e.target.matches(':focus-visible'))explain(+e.target.dataset.i)}
-  hand.onpointerleave=()=>{if(selection<0)$('explain').hidden=true}
+  hand.onpointerleave=()=>{clearTimeout(hoverTimer);if(selection<0)$('explain').hidden=true}
   function notice(text){
     message.textContent=text
     message.hidden=!text
@@ -161,18 +237,46 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     if(text)noticeTimer=setTimeout(()=>message.hidden=true,2380)
   }
   function act(action){
-    if(!s.battle||duel.locked)return
+    if(!s.battle)return
+    if(duel.locked){
+      if(!canLink())return
+      if(action.type==='play'){
+        queued=queued?.index===action.index?null:action
+        selection=discard=-1
+        $('explain').hidden=true
+        drawHand()
+        return
+      }
+      if(action.type!=='selectEnemy')return
+    }
+    clearTimeout(hoverTimer)
+    const beforeHits=trip.chain.count
     const events=trip.dispatch(action)
-    if(!events.ok){notice(events.reason);if(auto)toggleAuto(false);return}
+    if(!events.ok){notice(events.reason);drawHand();if(auto)toggleAuto(false);return}
     selection=discard=-1
     $('discard').hidden=$('explain').hidden=message.hidden=true
-    if(action.type==='selectEnemy'){status();return}
+    if(action.type==='selectEnemy'){
+      if(!duel.locked)status()
+      else{
+        for(const button of $('adversaries').children)button.classList.toggle('marked',button.dataset.act==='target '+action.index)
+        drawHand()
+      }
+      return
+    }
+    const linking=action.type==='play'&&trip.chain.remaining>0&&!auto
     hud.classList.add('busy')
+    hud.classList.toggle('linking',linking)
+    if(action.type==='play'&&s.battle){
+      partyStatus(s.battle)
+      resources(s.battle)
+      drawHand()
+    }
+    chain(beforeHits)
     duel.run(events.events,action)
   }
   function use(i){
     const b=s.battle,id=b?.hand[i]
-    if(duel.locked||!id)return
+    if(!canLink()||!id)return
     if(discard>=0){
       if(discard===i){discard=-1;drawHand();return}
       return act({type:'play',index:discard,discardIndex:i})
@@ -194,6 +298,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     const tagline=c.label||(contract?'契 约':{warning:'血 限 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:'奥 义',intro:isLord(trip.current())?'LORD • 领 主':'ENCOUNTER',turn:'NEXT TURN',strike:c.automatic?'LINK':'银 绫'}[c.kind])
     $('skill').innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     $('skill').className=c.kind+(c.form===5?' sheathing':'')
+    if(c.kind==='portrait')$('numbers').replaceChildren()
     if(c.kind==='intro'||c.kind==='veil')hud.classList.add('busy')
   }
   function boost(key,id,n,used,color){
@@ -203,7 +308,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     el.style.setProperty('--hue','#'+color.toString(16).padStart(6,'0'))
     const trigger={mirror:'镜影重放',lotus:'莲印引爆',shield:'护盾抵挡',discount:'减费生效',counter:'一闪反击',attack_up:'攻击强化',evasion:'闪避生效',bleed:'流血触发'}
     const name=(used&&trigger[id])||stateNames[id]||id
-    const num=id==='mirror'&&used?' · '+n:['shield','lotus','mirror','discount'].includes(id)?' '+(used?'':'+')+n:''
+    const num=id==='mirror'&&used?' · '+n:['shield','lotus','mirror','discount','energy'].includes(id)?' '+(used?'':'+')+n:''
     el.textContent=name+num
     const side=ally?'ally':'other'
     let stack=$('numbers').querySelector('.boons.'+side)
@@ -219,6 +324,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
   }
   let tick=0
   function hit(h,p,pov){
+    if(h.combo!=null)chain(h.combo,chainSeconds)
     const el=document.createElement('span'),v=p.clone().project(camera)
     el.className='float'+(h.target==='player'?' wound':'')+(h.critical?' crit':'')+(h.type==='heal'?' heal':'')
     el.style.left=Math.max(9,Math.min(91,(v.x+1)*50+((tick++)%3-1)*3.61))+'%'
@@ -266,12 +372,19 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     $('resolution').querySelector('button').focus({preventScroll:true})
   }
   function complete(){
-    hud.classList.remove('busy','portraitCut','closing','entering')
+    hud.classList.remove('busy','linking','portraitCut','closing','entering')
     $('skill').innerHTML=''
+    if(trip.chain.remaining)chain()
+    else chainBox.hidden=true
     if(trip.receipt){auto=false;clearTimeout(autoTimer);result();return}
     if(!s.battle)return
     status()
-    if(auto)nextAuto()
+    if(queued){
+      const next=queued
+      queued=null
+      cancelDrag()
+      act(next)
+    }else if(auto)nextAuto()
   }
   function nextAuto(){
     clearTimeout(autoTimer)
@@ -293,15 +406,18 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     release()
     selection=discard=-1
     hud.className=''
+    queued=null
+    hand.replaceChildren()
+    chainBox.hidden=true
     $('resolution').hidden=$('explain').hidden=$('discard').hidden=message.hidden=true
     document.body.classList.remove('quiet','faded')
     document.body.classList.add('fighting')
     hud.hidden=false
     if(s.battle)status()
-    duel.begin({beat,hit,boost,complete})
+    duel.begin({beat,hit,boost,complete,chain})
   }
   function end(){
-    toggleAuto(false);duel.close()
+    cancelDrag();toggleAuto(false);duel.close()
     hud.hidden=true;document.body.classList.remove('fighting')
     $('numbers').replaceChildren()
   }
@@ -323,43 +439,88 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     }
     if(type==='speed'){speed=speed===1?2:speed===2?3:1;$('arenaTools').querySelector('button').textContent='× '+speed;return}
     if(type==='auto')return toggleAuto(!auto)
+    if(type==='cancel'){
+      cancelDrag()
+      queued=null;discard=selection=-1;drawHand();$('explain').hidden=true;return
+    }
+    if(type==='target')return act({type:'selectEnemy',index:+value})
     if(duel.locked)return
     if(type==='continue')return depart()
-    if(type==='cancel'){discard=selection=-1;drawHand();$('explain').hidden=true;return}
     if(!s.battle)return
-    if(type==='target')return act({type:'selectEnemy',index:+value})
     if(type==='draw'||type==='details'){toggleAuto(false);return open(type)}
     if(type==='potion'&&s.hp>=s.maxhp)return notice('生命已满')
     act({type,id:value})
   }
-  let drag=null
+  // Capture on the stable hand, so changes to price or focus never drop a gesture.
   hand.onpointerdown=e=>{
     const card=e.target.closest('[data-i]')
-    if(!card||duel.locked)return
-    drag={index:+card.dataset.i,y:e.clientY}
-    if(e.pointerType==='touch')card.setPointerCapture(e.pointerId)
+    if(!card||!canLink()||!e.isPrimary||e.button!==0||drag)return
+    e.preventDefault()
+    clearTimeout(hoverTimer)
+    hand.setPointerCapture(e.pointerId)
+    drag={card,pointer:e.pointerId,x:e.clientX,y:e.clientY}
+  }
+  hand.onpointermove=e=>{
+    if(!drag){
+      if(e.pointerType==='touch')return
+      const i=e.target.closest('[data-i]')?.dataset.i,box=$('explain')
+      if(box.dataset.i!==i||box.hidden){
+        clearTimeout(hoverTimer)
+        box.hidden=true
+        if(i!==undefined)hoverTimer=setTimeout(()=>explain(+i),165)
+      }
+      return
+    }
+    if(drag.pointer!==e.pointerId)return
+    const {card,x,y}=drag,dx=e.clientX-x,dy=e.clientY-y
+    if(!drag.moved){
+      if(dx*dx+dy*dy<25)return
+      drag.moved=true
+      for(const animation of card.getAnimations())animation.cancel()
+      $('explain').hidden=true
+      card.classList.add('dragging')
+      hud.classList.add('aiming')
+    }
+    card.style.translate=dx+'px '+dy+'px'
+    card.classList.toggle('armed',dy<-34)
+  }
+  function cancelDrag(){
+    if(!drag)return
+    const {card,pointer}=drag
+    drag=null
+    card.classList.remove('dragging','armed')
+    card.style.translate=''
+    hud.classList.remove('aiming')
+    if(hand.hasPointerCapture(pointer))hand.releasePointerCapture(pointer)
   }
   hand.onpointerup=e=>{
-    if(!drag||e.pointerType!=='touch')return
-    const i=drag.index,swipe=drag.y-e.clientY>29
-    drag=null
-    if(swipe||selection===i||discard>=0){selection=-1;use(i)}
-    else{
+    if(!drag||e.pointerId!==drag.pointer)return
+    const {card,moved,x:dragX,y}=drag,i=+card.dataset.i
+    const upward=e.clientY<y-34
+    cancelDrag()
+    if(!card.isConnected||s.battle?.hand[i]!==card.dataset.id)return
+    if(moved&&!upward){
+      card.animate([{translate:(e.clientX-dragX)+'px '+(e.clientY-y)+'px'},{translate:'0 0'}],{duration:131,easing:'ease-out'})
+      return
+    }
+    if(upward||e.pointerType!=='touch'||selection===i||discard>=0){
+      selection=-1;use(i)
+    }else{
       selection=i
-      hand.querySelectorAll('.card').forEach((b,j)=>b.classList.toggle('peek',i===j))
+      for(const c of hand.children)c.classList.toggle('peek',c===card)
       explain(i)
     }
   }
-  hand.onpointercancel=()=>{drag=null}
+  hand.onpointercancel=hand.onlostpointercapture=e=>{if(drag?.pointer===e.pointerId)cancelDrag()}
+  window.addEventListener('blur',cancelDrag)
   hud.onclick=e=>{
     const card=e.target.closest('[data-i]')
-    if(card){
-      if(e.pointerType!=='touch')use(+card.dataset.i)
-      return
-    }
+    if(card){if(!e.detail)use(+card.dataset.i);return}
+    if(e.target===hand||drag)return
     const button=e.target.closest('[data-act]')
     if(button)return command(button.dataset.act)
-    if(!duel.locked&&selection>=0)command('cancel')
+    if(!canLink())return
+    if(selection>=0)command('cancel')
     const target=duel.pick(e.clientX/innerWidth,e.clientY/innerHeight)
     if(target>=0)command('target '+target)
   }
@@ -372,7 +533,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
       return !!name
     }
     if(e.repeat)return true
-    if(k==='Escape'){if(discard>=0||selection>=0)command('cancel');else preferences()}
+    if(k==='Escape'){if(drag||queued||discard>=0||selection>=0)command('cancel');else preferences()}
     else if(k==='Space'||k==='Enter'){
       if(duel.locked)duel.skip()
       else if(trip.receipt)depart()

@@ -1,6 +1,14 @@
 import {G,W,catalog,actual,equipment} from './rpg.js'
 export const html=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export const illustration=id=>'./art/'+(id.startsWith('secret_')?'secret_0_0':encodeURIComponent(id))+'.webp'
+export function description(c){
+  if(actual(c)==='katana_basic')return '造成 100% 攻击伤害。连击槽归零前接出的下一张刀卡减 1 费。连击中的初太刀依次施展五式，断连后从壹式起手。'
+  if(actual(c)==='katana_zanshin')return '弃置另一张刀卡，回复 2 费并立即结束连击。通过检索或效果获得的残心无需弃牌。'
+  if(actual(c)==='katana_combo')return '起手打两段，每段 55% 攻击伤害。连击中改为三段，每段 45%。若紧前一张为刀卡，额外抽 1 张。'
+  if(actual(c)==='katana_leap')return '本回合使用过刀卡后可用。当前连击每命中一次减 1 费，造成 175% 攻击伤害。零费时从牌库检索一张残心。'
+  if(actual(c)==='katana_swallow')return '对锁定的目标造成三段各 60% 的必中攻击。未锁定时随机选敌。本回合已伤害过该敌人时变为大燕返，追加 120% 全体伤害。'
+  return c.desc||c.description||''
+}
 const schoolArt={link_style_oboro:'katana_swallow',link_style_lotus:'katana_lotus_crown',link_style_mirror:'katana_mirror_moon'}
 export function face(c){
   const id=actual(c)
@@ -30,7 +38,7 @@ export function gains(r){
   return [...new Set(lines)].filter(Boolean)
 }
 const action=(code,text,cls='',why='')=>'<button class="'+cls+'" data-do="'+html(code)+'"'+(why?' disabled title="'+html(why)+'"':'')+'>'+text+'</button>'
-const row=(id,c,n='',right='')=>'<div class="indexCard"><img src="'+face(c)+'" alt=""><div><strong>'+html(c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(c.desc||c.description||'')+'</p></div>'+right+'</div>'
+const row=(id,c,n='',right='')=>'<div class="indexCard"><img src="'+face(c)+'" alt=""><div><strong>'+html(c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p></div>'+right+'</div>'
 const stats=g=>Object.entries(G.gearStats(g)).map(([k,n])=>stat(k,n)).join('　')
 
 export function createSatchel(trip,refresh){
@@ -82,7 +90,7 @@ export function createSatchel(trip,refresh){
     return '<div class="strip rule">'+btn+'<b>编组 '+draft.length+' / '+s.deckMax+'</b>'+action('reset','重置')+action('apply','应用牌组','accent',error)+'</div><p class="rule">'+html(error||'选择流派即可换装原版预设。自选卡牌后点击应用牌组。')+'</p><div class="scroll codex">'+list+'</div>'
   }
   function reserve(){
-    const labels={details:'战况',draw:'抽牌堆',discard:'弃牌堆',excluded:'除外区',hand:'手牌'}
+    const labels={details:'战况',draw:'抽牌堆',discard:'墓地',excluded:'除外区',hand:'手牌'}
     const b=s.battle
     const btn=Object.entries(labels).map(([k,v])=>action('page '+k,k==='details'?v:v+' '+(b[k]?.length||0),k===page?'picked':'')).join('')
     if(page==='details'){
@@ -98,8 +106,8 @@ export function createSatchel(trip,refresh){
         (tasks?'<h3>本轮挑战</h3>'+tasks:'')+
         '<h3>银绫　Lv. '+s.lv+'</h3><p>攻击 '+s.atk+'　防御 '+s.def+'　护盾 '+b.block+'　命中连击 '+b.comboHits+'</p>'+
         '<p>暴击 '+meter(s.crit*100)+'%　格挡 '+meter(s.block*100)+'%　闪避 '+meter(s.dodge*100)+'%</p>'+
-        '<p>点击对手或右上角头像切换目标。敌人的行动条由速度推动，先后顺序随出牌和回合变化。每回合最多使用一次回复药。</p>'+
-        '<p>键鼠　1–9 出牌　空格结束回合或跳过演出　Q 用药　A 自动战斗</p>'+
+        '<p>点击敌人或右上角头像锁定目标。出牌后有 2 秒接续连击，演出时可预选下一张牌，重复点选取消。连击结束时银绫退回原位。</p>'+
+        '<p>每回合保留手牌并补足空位。牌库抽空时，仅将墓地的牌洗回。每回合最多使用一次回复药。</p><p>键鼠　上拖或 1–9 出牌　空格结束回合或跳过演出　Q 用药　A 自动战斗</p>'+
         '<p>触控　轻触查看详情，再次点击或向上滑动出牌。</p></div>'
     }
     const collection=counts((b[page]||[]).map(id=>actual(G.definition(s,id))))

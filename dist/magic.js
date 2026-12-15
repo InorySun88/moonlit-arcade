@@ -243,12 +243,27 @@ export function magic(scene,blade){
     }
     if(!draw)return
     const line=streaks[swipe++%streaks.length]
+    line.userData.straight=0
     line.material.uniforms.tint.value.set(color)
     line.material.uniforms.age.value=0
     line.position.copy(p);line.position.z+=.083
     const angle=direction??side*(swipe%2?.547:-.747)
     line.rotation.set(.11,side*.365,angle,'ZXY')
     line.visible=true
+  }
+  // Reuse the slash strips edge-on, aligned to the thrust instead of the screen.
+  function thrust(color){
+    a.subVectors(blade.end,blade.start).normalize()
+    for(const offset of [0,-.112,.096]){
+      const line=streaks[swipe++%streaks.length]
+      line.visible=true
+      line.userData.straight=offset?.47:1
+      line.material.uniforms.tint.value.set(offset?color:0xffdf9a)
+      line.material.uniforms.age.value=0
+      line.position.copy(blade.start).addScaledVector(a,offset?-.314:.26)
+      line.position.y+=offset
+      line.rotation.set(0,-Math.atan2(a.z,a.x),Math.asin(a.y),'YXZ')
+    }
   }
   effects.add(stars,glint,rune,ribbon,sparks,comet)
   effects.visible=false;scene.add(effects)
@@ -278,9 +293,11 @@ export function magic(scene,blade){
     flash+=dt;lifetime+=dt;fall+=dt
     for(const line of streaks)if(line.visible){
       const u=line.material.uniforms.age
-      u.value+=dt/.394
+      const straight=line.userData.straight
+      u.value+=dt/(straight?.274:.394)
       line.visible=u.value<1
-      line.scale.set(1.411+u.value*.39,1.27-u.value,1)
+      if(straight)line.scale.set(1.91+u.value,straight*(1.52-u.value),.021)
+      else line.scale.set(1.411+u.value*.39,1.27-u.value,1)
     }
     petals.visible=glass.visible=false
     if(pattern&&fall<.88){
@@ -361,5 +378,5 @@ export function magic(scene,blade){
     }
   }
   function clear(){for(const ring of sigils)ring.visible=false;particles.length=path.length=0;for(const line of streaks)line.visible=false;fall=flash=lifetime=1;blood.visible=comet.visible=false;sparks.intensity=0}
-  return {effects,bang,update,cast,clear,flourish,barrier,aura}
+  return {effects,bang,update,cast,clear,flourish,thrust,barrier,aura}
 }

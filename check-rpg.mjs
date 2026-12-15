@@ -135,6 +135,7 @@ assert(!s.battle)
   const memory={getItem:storage.getItem,setItem:storage.setItem}
   const run=newRun(36,memory),s=run.state
   run.begin()
+  assert(G.dispatch(s,{type:'katanaPreset',family:'katana',key:'oboro'}).ok)
   go(43,1,run)
   assert(run.interact().ok)
   const b=s.battle
@@ -143,9 +144,10 @@ assert(!s.battle)
   cast('katana_combo')
   cast('katana_leap')
   assert.equal(b.turn,1)
+  cast('katana_sheathe')
   cast('link_style_oath')
-  assert.equal(b.arm,'greatsword')
-  const record=b=>[b.arm,b.strikes,b.comboHits,b.air,b.scale,b.heat,b.turn,...b.entered,...b.hand]
+  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',200,20,42])
+  const record=b=>[b.arm,b.strikes,b.comboHits,b.air,b.scale,b.heat,b.heatCap,b.heatUsed,b.turn,...b.entered,...b.hand]
   const snapshot=record(b)
   run.elapse(30)
   assert.equal(run.chain.remaining,0)
@@ -157,6 +159,19 @@ assert(!s.battle)
   assert(act('play',G.combos.hint(resumed.state),resumed).ok)
   assert.equal(loaded.turn,1)
   assert(loaded.comboHits>b.comboHits)
+  // The previous heat rules saved each card's old effect inside the battle.
+  const prev=JSON.parse(memory[slot]),v=prev.state.battle
+  const card=Object.values(v.cardData).find(d=>d.origin==='katana_sheathe')
+  card.move={heat:-20}
+  delete v.heatCap;delete v.heatUsed
+  v.heat=100
+  for(const swaps of [0,1]){
+    v.swaps=swaps
+    const legacy=newRun(100,{...storage,[slot]:JSON.stringify(prev)}).state.battle
+    assert.deepEqual([legacy.heat,legacy.heatCap,legacy.heatUsed,legacy.turn],swaps?[100,200,0,v.turn]:[99,100,0,v.turn])
+    assert.deepEqual([...legacy.hand],v.hand)
+    assert.equal(legacy.cardData[card.id].move.use,20)
+  }
 }
 // An active v4 save used physical cards and temporarily held two cards in a queue.
 {
@@ -248,7 +263,7 @@ assert.equal(fallen.state.hp,fallen.state.maxhp)
 assert.equal(map.at(fallen.place.x,fallen.place.z).id,18)
 // Reload a partially cleared legacy room twice, with the second enemy selected.
 {
-  const old={...storage},test=newRun(2,old)
+  const old={getItem:storage.getItem,setItem:storage.setItem},test=newRun(2,old)
   test.begin();go(4,1,test)
   const data=JSON.parse(old[slot]),b=data.state.battle
   const [fallen,target]=b.enemies
@@ -287,6 +302,16 @@ G.damageEnemy(party.state,120,'physical',{imbalance:150})
 G.afterAction(party.state,true)
 assert(multi.enemies[0].lockCast&&!multi.enemies[1].lockCast&&multi.enemies[1].lockHp===undefined)
 
+// A lethal hit at the cap must not skip the next wave's opening turn.
+{
+  const run=newRun(2,null),s=run.state
+  run.begin();go(8,1,run)
+  const b=s.battle
+  b.enemies[0].hp=b.hp=1;b.heat=88;b.heatUsed=70
+  assert(act('play',choose(s,'katana_basic'),run).ok)
+  assert.deepEqual([b.wave,b.turn,b.heat,b.heatCap,b.heatUsed],[2,2,0,100,0])
+  assert.equal(b.events.filter(e=>e.type==='overheat').length,1)
+}
 const waves=newRun(2,null)
 waves.begin();go(8,1,waves)
 const sequence=waves.state.battle
@@ -490,7 +515,13 @@ go(43,1,guard);assert(guard.interact().ok)
 duel=createCombat(guard)
 duel.begin({beat(){},hit(){},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
 duel.skip()
-duel.run(act('play',choose(guard.state,'katana_mirror_ward'),guard).events,{type:'play'});idle()
+assert.match(G.cardReason(guard.state,choose(guard.state,'katana_mirror_ward')),/需可用/)
+for(const id of ['katana_mirror_ripple','katana_mirror_ward']){
+  const play=act('play',choose(guard.state,id),guard)
+  assert(play.ok,play.reason)
+  duel.run(play.events,{type:'play'});idle()
+}
+assert.deepEqual([guard.state.battle.heat,guard.state.battle.heatUsed],[16,15])
 assert(bonuses.some(([,type,n])=>type==='shield'&&n>0))
 assert(bonuses.some(([,type,n])=>type==='charge'&&n===30))
 assert(bonuses.every(([,type,n])=>Number.isFinite(n)),JSON.stringify(bonuses))

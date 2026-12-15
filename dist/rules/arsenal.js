@@ -20,13 +20,13 @@ for(const k of keys){
     const ids=disciplines[style].cards
     const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate)
     const strong=ids.find(id=>cards[id].gate&&!cards[id].move.finish)
-    const aid=ids.find(id=>cards[id].heat<0&&!cards[id].move.counter)
+    const aid=ids.find(id=>cards[id].move.use)
     const end=ids.find(id=>cards[id].move.finish)
     list.push(light[0],light[1],light.at(-1),aid,strong,end)
     presets[style]=[...ids,...ids,...light.slice(0,2),...links]
   }
   const extras=deckKeys(k).filter(id=>!list.includes(id))
-  list.push(extras.find(id=>cards[id].move.counter)||extras.find(id=>cards[id].heat<0),
+  list.push(extras.find(id=>cards[id].move.counter)||extras.find(id=>cards[id].move.use),
     extras.find(id=>cards[id].move.power&&!cards[id].gate)||list[0])
   mixed[k]=[...list,...links]
 }
@@ -81,6 +81,19 @@ function migrate(s){
     s.katanaSetVersion=catalog.katanaSetVersion
     s.arcadeCollection=true
     if(s.battle&&!s.battle.arm)convertBattle(s)
+  }
+  const b=s.battle
+  if(b?.arm&&b.heatCap==null){
+    // Old battles snapshot every physical card. Keep the instance IDs and pile order.
+    b.heatCap=Math.min(500,100*(1+(b.swaps||0)))
+    b.heatUsed=0
+    b.heat=Math.min(b.heat,b.heatCap-1)
+    b.lastUsed=!!b.cooled
+    delete b.cooled
+    for(const d of Object.values(b.cardData)){
+      const updated=cards[d.origin||d.id]
+      if(updated?.move||updated?.link||updated?.kind==='gray')Object.assign(d,updated,{id:d.id})
+    }
   }
   unlock(s)
   for(const k of keys)if(legal(s,s.loadouts[k],k))s.loadouts[k]=mixed[k].slice()
@@ -191,7 +204,7 @@ function fill(s,opening=false,style){
   const size=opening&&!b.swaps?Math.max(5,s.handSize):5,max=ceiling(s)
   const attack=d=>d.move?.power&&!d.gate
   const change=d=>d.link&&targets(b,d.link).length
-  const cool=d=>d.heat<0&&!d.move.counter
+  const aid=d=>d.move?.use>0
   const finale=d=>d.move?.finish&&d.gate<=b.heat
   const count=match=>b.hand.filter(id=>match(G.definition(s,id))).length
   // Draw from real piles. At a fresh deal exchange only redundant cards for missing roles.
@@ -202,7 +215,7 @@ function fill(s,opening=false,style){
       if(keep.length>=(opening?size:max)){
         const at=keep.findLastIndex(id=>{
           const d=G.definition(s,id)
-          return !match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!cool(d)||count(cool)>1)&&(!finale(d)||count(finale)>1)
+          return !match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
         })
         if(at>=0)b.draw.unshift(...b.hand.splice(at,1))
         else if(b.hand.length>max){b.draw.push(b.hand.pop());return}
@@ -212,18 +225,17 @@ function fill(s,opening=false,style){
   if(opening){
     ensure(attack,2)
     ensure(change)
-    ensure(cool)
+    ensure(aid)
   }
   if(style)ensure(d=>d.move?.school===style&&!d.move.finish)
   if(b.heat>=60)ensure(finale)
-  if(b.heat>=85)ensure(cool)
-  if(b.localStrikes>=3)ensure(change)
-  if(b.heat<100)ensure(attack)
+  if(b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
+  if(b.heat<b.heatCap)ensure(attack)
   const missing=size-b.hand.length
   if(missing>0)G.effect(s,{op:'draw',amount:missing})
   while(b.hand.length>max)b.draw.push(b.hand.pop())
 }
-function swap(s,d){
+function swap(s,d,p){
   const b=s.battle,link=d.link,options=targets(b,link)
   const from=b.arm,to=link.family||options[Math.floor(G.rng(s)*options.length)]
   if(!to)throw Error('没有可换入的武器')
@@ -234,10 +246,10 @@ function swap(s,d){
   delete b.piles[to]
   b.arm=to;b.entered.push(to);b.swaps++;b.localStrikes=0;b.entry=true
   b.weapons=[...new Set([...b.weapons,to])]
-  if(!link.keep)b.heat=0
+  b.heatCap=p.heatCap;b.heatUsed=p.heatUsed
   fill(s,fresh,link.style)
-  const text=(link.reset?'重置 · ':'')+families[from]+' 换入 '+families[to]+' · '+(link.keep?'继热 '+b.heat:'清热')
-  b.events.push({type:'weapon-swap',turn:b.turn,from,to,text,heat:b.heat,combo:b.comboHits,scale:b.scale,reset:!!link.reset})
+  const text=(link.reset?'重置 · ':'')+families[from]+' 换入 '+families[to]+' · 上限'+b.heatCap+'% · '+(link.keep?'继承利用'+b.heatUsed+'%':'利用归零')
+  b.events.push({type:'weapon-swap',turn:b.turn,from,to,text,heat:b.heat,heatCap:b.heatCap,heatUsed:b.heatUsed,combo:b.comboHits,scale:b.scale,reset:!!link.reset})
   G.log(s,text)
 }
 export const arsenal=G.arsenal={equipped,refresh,arm,unlock,regionGift,fits,legal,preset,migrate,edit,presets,mixed,

@@ -41,7 +41,7 @@ H.playCard=(s,i)=>{
   const b=s.battle,turn=b?.turn,d=b&&def(s,b.hand[i])
   const result=prior.playCard(s,i)
   if(!result.ok||!b||s.battle!==b||b.turn!==turn||b.summon)return result
-  if(d.move?.finish||d.move?.counter){
+  if(d.move?.finish||d.move?.counter||!b.freePractice&&b.heat>=b.heatCap){
     const next=G.endTurn(s)
     return {...result,...next,forcedTurn:true}
   }

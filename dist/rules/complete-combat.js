@@ -111,7 +111,7 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
 function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(e.min||0,Math.round((e.amount??1)+(e.perLevel||0)*Math.max(0,(s.souls.gray[ctx.source]||1)-1)));
  if(e.op==='damage_player')receiveDamage(s,amount,ctx.source||'effect',{skillId:ctx.source||'effect'});
  else if(e.op==='draw'){const before=b.discard.length;I.draw(s,amount);if(b.discard.length<before)trigger(s,'shuffle',{});trigger(s,'draw',{amount});}
- else if(e.op==='energy'){if(b.summon)b.energy+=amount;else b.heat=Math.max(0,(b.heat||0)-18*amount);}
+ else if(e.op==='energy'&&b.summon)b.energy+=amount;
  else if(e.op==='heal'){const before=actorHP(s);setActorHP(s,Math.min(actorMax(s),before+Math.round(e.ratio?actorMax(s)*e.ratio:amount)));record(s,'heal',{amount:actorHP(s)-before});}
  else if(e.op==='shield')b.block+=Math.round(e.ratio?actorAtk(s)*e.ratio:amount);
  else if(e.op==='life_cost')setActorHP(s,Math.max(0,actorHP(s)-amount));
@@ -313,7 +313,7 @@ H.playCard=(s,index)=>{const reason=G.cardReason(s,index);if(reason)return no(re
   if(planned)b.spent.push(id);
   trigger(s,'card_played',ctx);
   if(planned)G.combos.after(s,d,planned);
-  if(planned)record(s,'card-played',{id:d.origin||id,cost,combo:b.comboHits||0,variant:d.name});if(!d.link)G.log(s,d.name+(planned?' · 热量 '+b.heat:'')+(ctx.damage?' · '+ctx.damage+'伤害':''));b.resolving=false;const result=afterAction(s,ctx.weaponHit);return {...result,damage:ctx.damage};
+  if(planned)record(s,'card-played',{id:d.origin||id,cost,combo:b.comboHits||0,variant:d.name});if(!d.link)G.log(s,d.name+(planned?' · 热量 '+b.heat+'% / '+b.heatCap+'% · 已利用 '+b.heatUsed+'%':'')+(ctx.damage?' · '+ctx.damage+'伤害':''));b.resolving=false;const result=afterAction(s,ctx.weaponHit);return {...result,damage:ctx.damage};
  }finally{b.resolving=false;}
 };
 function clockStates(s,unit,clock){for(const st of [...statusList(unit)])if(st.clock===clock&&st.remaining>0){if(st.damage){if(unit===s.battle)receiveDamage(s,st.damage*(st.stacks||1),st.source,{skillId:st.id,bypassShield:!!st.bypassShield});else{const b=s.battle,old=b.enemyIndex,index=b.enemies.indexOf(unit);if(index>=0&&unit.hp>0){G.selectEnemy(s,index);G.damageEnemy(s,st.damage*(st.stacks||1),'status',{source:st.source,card:{id:st.id},dot:true});if(b.enemies[old]?.hp>0)G.selectEnemy(s,old);}}}st.remaining--;}

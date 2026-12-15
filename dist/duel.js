@@ -66,6 +66,8 @@ export function cues(events,action,lord){
       c.transfer=e.reset?0xe5a2ff:catalog.cards[c.id].link.keep?0xff8138:0x79efff
       c.tint=weaponColors[e.to]||blue
       c.label=e.text
+    }else if(e.type==='overheat'){
+      add('turn',e.text).label=e.heat+'% / '+e.limit+'%'
     }else if(e.type==='technique-finish'&&c&&c.id===e.id){
       c.technique=e.text
       c.ultimate=true
@@ -127,6 +129,7 @@ export function cues(events,action,lord){
     if(clip.special&&!(id==='katana_isshin'&&clip.magic)){
       out.push({kind:'portrait',name,id,source,artId:clip.artId,phase:clip.phase,tint:clip.tint,technique:clip.technique,span:clip.technique?.82:.64})
     }
+    if(kind==='turn'&&clip.label){clip.span=.91;out.push(clip);continue}
     if(strike&&!clip.magic)score(clip)
     else{
       clip.impact=kind==='status'?.047:id==='boss_lord_0'?.566:clip.stance||id==='katana_sheathe'?.382:strike?.258:.522

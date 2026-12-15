@@ -671,24 +671,34 @@
   #battle.training #remedies .tryArt{font-size:12px;min-height:2.4em}
 }
 
-/* The crest shows signed heat per move, the notch on the gauge marks 50. */
+/* Stripes mark utilized heat. The bright notch is the 50% damage threshold. */
+@media(min-width:771px) and (max-width:1180px) and (min-height:610px){.heatGauge em{display:none}#leftDock{min-width:162px}}
 #resources:has(.heatGauge){flex-direction:column;align-items:stretch;gap:.6em;margin-left:0}
 .heatGauge{--accent:#92e9ef;width:100%;padding:.49em .7em .68em;background:linear-gradient(110deg,#080f20ee,#0d1724b0);border-inline-start:2px solid var(--accent);color:var(--accent);text-shadow:var(--shadow)}
 .heatGauge.hot{--accent:#ffc16b}
 .heatGauge.over{--accent:#ff776d;box-shadow:inset 0 0 1.2em #b1123444}
 .heatGauge div{display:flex;justify-content:space-between;align-items:baseline;gap:.4em;white-space:nowrap}
 .heatGauge div span{font:600 .93em var(--serif)}
-.heatGauge b{font:600 1.57em/1 var(--display);color:#fff8df}
-.heatGauge small{font-size:.54em;color:#c9c3be}
-.heatGauge>i{display:block;position:relative;margin-top:.47em;height:.55em;background:linear-gradient(90deg,#173344d9 50%,#60283899 50%);box-shadow:0 0 0 1px #eed6a966;transform:skewX(-19deg)}
-.heatGauge>i:after{position:absolute;content:"";left:50%;top:-30%;bottom:-30%;width:2px;background:#ffeac1;box-shadow:0 0 5px #ffb646}
-.heatGauge i span{display:block;height:100%;background:var(--accent);box-shadow:0 0 .72em var(--accent)}
+.heatGauge b{font:600 1.29em/1 var(--display);color:#fff8df}
+.heatGauge small{font-size:.73em;color:#e9ded5}
+.heatGauge em{font-size:.86em}
+.heatGauge>i{display:flex;position:relative;margin:.53em 0 .54em;height:.65em;background:linear-gradient(90deg,#173344d9 var(--hot),#60283899 var(--hot));box-shadow:0 0 0 1px #eed6a966;transform:skewX(-19deg)}
+.heatGauge>i:before{position:absolute;content:"";inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(var(--step) - 1.5px),#fbe7cd99 calc(var(--step) - 1.5px) var(--step))}
+.heatGauge>i:after{position:absolute;content:"";left:var(--hot);top:-30%;bottom:-30%;width:2px;background:#ffeac1;box-shadow:0 0 5px #ffb646}
+.heatGauge i span{height:100%;background:var(--accent);box-shadow:0 0 .55em var(--accent)}
+.heatGauge i span:first-child{background:repeating-linear-gradient(125deg,#a46ef8 0 3px,#dcb7ff 3px 5px);box-shadow:none}
+.heatGauge .heatSplit span{font:500 .87em/1.1 var(--body)}
+.heatSplit span:first-child{color:#dfbaff}
+#comboGuide.risk{--lit:#ff9679}
+#hand .overheats{--link:#ff9776;--ink:#74171c}
+#hand .overheats .frame{border-color:#ff8666;box-shadow:inset 0 0 12px #f8352c66}
+#hand .overheats .linkMark{background:#841e20;color:#fff0ce}
 #hand .card .cost{display:grid;width:max(27px,33%)}
 #hand .cost:before{background:radial-gradient(circle at 50% 46%,#842d21,#300c13);inset:13% 5%;transform:skewX(-12deg)}
-#hand .cooling .cost:before{background:radial-gradient(circle at 50% 46%,#156270,#0c1c35);border-color:#89f1ff}
+#hand .usingHeat .cost:before{background:radial-gradient(circle at 50% 46%,#156270,#0c1c35);border-color:#89f1ff}
 #hand .swap .cost:before{background:radial-gradient(circle at 50% 46%,#6b3e79,#291636)}
 #battle #hand .card .cost b{font:700 clamp(11px,calc(var(--cw)*.124),21px)/1 var(--body);letter-spacing:-.04em;color:#ffe1c0}
-#battle #hand .cooling .cost b{color:#acfafa}
+#battle #hand .usingHeat .cost b{color:#acfafa;white-space:nowrap}
 #battle #hand .swap .cost b{color:#ffddfd}
 #hand .card:is(.swap,.lastLink) .cardLabel b{font-size:clamp(11px,calc(var(--cw)*.109),18px)}
 #hand .linkable .linkMark{left:59%}
@@ -702,8 +712,9 @@
 @media(max-width:770px),(max-aspect-ratio:1/1){
   #resources:has(.heatGauge){min-width:31vw;max-width:33vw;gap:.38em}
   .heatGauge{font-size:clamp(10px,2.9vw,16px);padding:.5em .4em .73em}
-  .heatGauge b{font-size:1.39em}
-  .heatGauge small{display:none}
+  .heatGauge b{font-size:1.17em}
+  .heatGauge em{display:none}
+  .heatGauge small{font-size:.84em}
   .training #hand .cardType.ruleCue{display:none}
   #remedies{margin:0}
   #stylePick{max-width:33vw}
@@ -718,7 +729,8 @@
 @media(max-height:609px) and (orientation:landscape){
   #resources:has(.heatGauge){min-width:0;max-width:none}
   .heatGauge{font-size:11px}
-  .heatGauge small{display:none}
+  .heatGauge em{display:none}
+  .heatGauge small{font-size:.84em}
   #hand .card .cost{top:-5%}
   #stylePick{max-width:100%}
 }

@@ -1,5 +1,5 @@
 import {G,W,catalog,actual,equipment} from './rpg.js'
-import {families,keys,cardRule,forecast,disciplines,guide} from './combos.js'
+import {families,keys,cardRule,forecast,disciplines,guide,available,useBonus} from './combos.js'
 export const html=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export function illustration(id,phase='normal'){
   // The three rose trials are forms of the same witch.
@@ -48,10 +48,12 @@ export const styleOptions=Object.entries(families).map(([family,name])=>{
   const options=Object.entries(disciplines).filter(([,d])=>(d.family||'katana')===family)
   return '<optgroup label="'+name+'">'+options.map(([key,d])=>'<option value="'+key+'">'+name+' · '+html(d.name)+'</option>').join('')+'</optgroup>'
 }).join('')
-const rules=()=>'<h3>热量与连段</h3><p>'+html(guide())+'回合开始降温45。过热时，普通攻击和强攻暂时锁定。终结技清热并强制结束回合。反击牌让敌人立即行动，遇到攻击才会反击并抢回合。</p>'+
-  '<p>第一张攻击使用起手衰减，之后每张攻击使用接段衰减。同名招式再打时，后续补正另乘88%。按张连乘，最低30%。多段群攻只衰减一次。增益、减益和换武保留连段。</p>'+
-  '<h3>换武与补牌</h3><p>起手武器取决于装备。每回合每种武器限换入1次，起手不占次数。冷切清热，热切继热。换武保留各自的手牌和牌堆。Lv.5 解锁轮回换武，每场可重置1次。</p>'+
-  '<p>起手优先找两张无门槛攻击、一张降温牌和一张换武牌。连击中根据热量补入可用的攻击、降温或终结技。所有检索都要有实牌，打过的牌下回合才能洗回。通常最多手持7张。</p>'
+const rules=()=>'<h3>热量与过热</h3><p>'+html(guide())+'终结技清热并强制结束回合。主动结束时，最多保留100%热量，再散热45%。新回合已利用量归零。</p>'+
+  '<h3>利用热量</h3><p>可用热量 = 当前热量 − 已利用量。增益、减益只占用可用热量，当前热量不变。强攻与终结技看当前热量。每累计利用10%，强攻增伤4%，终结技增伤8%，最多十档。</p>'+
+  '<p>例　热量70%，已用20%，还可利用50%。热切后仍可利用50%，保留强攻8%和终结16%的增伤。冷切后可重新利用70%，这两项加成从零计算。</p>'+
+  '<h3>换武与连段</h3><p>装备决定起手武器。冷热切都保留热量、增益、浮空、连段和伤害补正，武器各有手牌与牌堆。每回合每种武器限换入一次，起手不计。Lv.5 解锁轮回换武，每场可重置一次换入记录。</p>'+
+  '<p>第一张攻击使用起手衰减，之后每张攻击使用接段衰减。同名再出时补正另乘88%，最低30%。多段群攻只衰减一次。反击无需热量，迎击时敌方若攻击则抢回合。</p>'+
+  '<p>起手优先找两张无门槛攻击、一张热量利用牌和一张换武牌。出牌后自动补到5张，通常最多手持7张。打过的牌下回合才能洗回。</p>'
 const stats=g=>Object.entries(G.gearStats(g)).map(([k,n])=>stat(k,n)).join('　')
 
 export function createSatchel(trip,refresh,train){
@@ -94,7 +96,7 @@ export function createSatchel(trip,refresh,train){
     const A=G.arsenal,n=counts(draft),error=A.legal(s,draft,family),equipped=A.equipped(s)
     const styles=Object.fromEntries(Object.entries(disciplines).filter(([,d])=>d.family===family).map(([k,d])=>[k,d.name]))
     const options=group=>Object.entries(group).map(([id,text])=>'<option value="'+id+'">'+html(text)+'</option>').join('')
-    const groups={all:'可编入',deck:'当前牌组',...styles,cool:'降温与反击',strong:'强攻与终结',link:'换武牌',monster:'魔物图鉴',rules:'热量规则'}
+    const groups={all:'可编入',deck:'当前牌组',...styles,utilize:'热量利用与反击',strong:'强攻与终结',link:'换武牌',monster:'魔物图鉴',rules:'热量规则'}
     const weapon='<select id="weaponSlot" aria-label="编辑武器牌组">'+options(Object.fromEntries(keys.map(k=>[k,families[k]+(k===equipped?' · 起手':'')])) )+'</select>'
     const btn=weapon+'<select id="deckPreset" aria-label="载入预设"><option value="" disabled>自选牌组</option>'+options({mixed:'三流混搭',...styles})+'</select>'+
       '<select id="deckFilter" aria-label="筛选卡牌">'+options(groups)+'</select>'
@@ -106,7 +108,7 @@ export function createSatchel(trip,refresh,train){
       if(pool==='all')return true
       if(pool==='deck')return n.has(id)
       if(pool==='link')return c.link
-      if(pool==='cool')return c.heat<0
+      if(pool==='utilize')return c.move?.use||c.move?.counter
       if(pool==='strong')return c.gate
       return c.move?.school===pool
     }).sort((a,b)=>Number(assigned.has(b))-Number(assigned.has(a))).map(id=>{
@@ -143,7 +145,8 @@ export function createSatchel(trip,refresh,train){
         (tasks?'<h3>本轮挑战</h3>'+tasks:'')+
         '<h3>银绫　Lv. '+s.lv+'</h3><p>攻击 '+s.atk+'　防御 '+s.def+'　护盾 '+b.block+'　命中连击 '+b.comboHits+'</p>'+
         '<p>暴击 '+meter(s.crit*100)+'%　格挡 '+meter(s.block*100)+'%　闪避 '+meter(s.dodge*100)+'%</p>'+
-        '<h3>'+html(families[b.arm])+'　热量 '+b.heat+' / 100　补正 '+b.scale+'%</h3><p>'+html(G.combos.count(b))+'</p>'+
+        '<h3>'+html(families[b.arm])+'　热量 '+b.heat+'% / '+b.heatCap+'%　补正 '+b.scale+'%</h3>'+
+        '<p>已利用 '+b.heatUsed+'%　可用 '+available(b)+'%　强攻 +'+useBonus({gate:true},b.heatUsed)+'%　终结 +'+useBonus({finish:true},b.heatUsed)+'%</p><p>'+html(G.combos.count(b))+'</p>'+
         '<p>本回合已换入　'+html(b.entered.map(k=>families[k]).join('、')||'无')+'</p>'+rules()+
         '<p>点击敌人或头像锁定目标。演出时可预选下一张，再点取消。每回合限用一次回复药。</p><p>键鼠　上拖或 1–9 出牌　空格结束回合或跳过演出　Q 用药　A 自动战斗</p>'+
         '<p>触控　轻触查看详情，再次点击或向上滑动出牌。</p></div>'

@@ -38,7 +38,7 @@ function battle(key,rng=seed,enemyCount=1,room,prepare){
   const b=s.battle
   assert.equal(b.arm,family)
   assert.equal(b.energy,0)
-  assert.equal(b.heat,0)
+  assert.deepEqual([b.heat,b.heatCap,b.heatUsed],[0,100,0])
   if(!room){
     for(const e of b.enemies)e.hp=e.maxhp=100000
     b.hp=b.maxhp=100000
@@ -54,7 +54,8 @@ function verifyPiles(s){
   }
   assert(b.hand.length<=A.ceiling(s))
   assert.equal(new Set(b.entered).size,b.entered.length)
-  assert(b.heat>=0&&b.heat<=100&&b.scale>=30&&b.scale<=100)
+  assert(b.heatUsed>=0&&b.heatUsed<=b.heat&&b.heat<b.heatCap&&b.scale>=30&&b.scale<=100)
+  assert.equal(b.heatCap,Math.min(500,100*(1+b.swaps)))
 }
 function index(s,id){
   const at=definitions(s).findIndex(d=>d.origin===id)
@@ -81,12 +82,78 @@ for(const key of [...schools,...keys]){
 }
 for(const id of all){
   const d=cards[id],m=d.move,rule=cardRule(d)
-  assert(d.heat===m.heat&&(m.power?d.heat>0:d.heat<0),id)
+  assert(d.heat===m.heat&&(m.power&&!m.finish?d.heat>0:d.heat===0),id)
   assert.equal(d.cost,0)
-  assert(rule.label.includes((m.heat<0?'降温':'升温')+Math.abs(m.heat)),id)
-  if(d.gate)assert(rule.label.includes('需'+d.gate+'热'),id)
+  if(m.finish)assert(rule.label.includes('清热'),id)
+  else if(m.power)assert(rule.label.includes('升温'+m.heat+'%'),id)
+  else if(m.counter)assert(rule.label.includes('无需热量'),id)
+  else assert(m.use>0&&rule.label.includes('利用'+m.use+'%'),id)
+  if(d.gate)assert(rule.label.includes('需'+d.gate+'%热量'),id)
   if(m.finish)assert(m.gate>=60&&rule.text.includes('强制结束回合'),id)
   if(m.counter)assert(d.desc.includes('抢回合'),id)
+}
+// Utility reserves the available heat without lowering total heat or hiding attack gates.
+for(const id of all.filter(id=>cards[id].move.use)){
+  const {school,use}=cards[id].move,s=battle(school),b=s.battle
+  const i=index(s,id)
+  b.heat=60;b.heatUsed=b.heat-use+1
+  assert.match(G.cardReason(s,i),/差1%/)
+  assert(!forecast(b,cards[id],G.combos.plan(s,cards[id],i)).includes('→'))
+  assert(!G.playCard(s,i).ok)
+  b.heatUsed--
+  const p=G.combos.plan(s,cards[id],i)
+  play(s,id)
+  assert.deepEqual([b.heat,b.heatUsed,b.heatCap,b.turn],[60,60,100,1])
+  assert.equal(p.heatUsed,b.heatUsed)
+}
+// Exact and overshooting hits resolve all hits and end once. A higher cap overrides 100.
+for(const [limit,start,ends] of [[100,87,false],[100,88,true],[100,99,true],[200,88,false],[200,188,true],[500,487,false],[500,493,true]]){
+  const s=battle('oboro'),b=s.battle
+  b.heatCap=limit;b.heat=start;b.heatUsed=30
+  const p=G.combos.plan(s,cards.katana_basic,0)
+  const res=play(s,'katana_basic')
+  assert(res.damage>0)
+  assert.equal(p.overheat,ends)
+  assert.equal(b.events.filter(e=>e.type==='overheat').length,ends?1:0)
+  assert.deepEqual([b.turn,b.heat,b.heatUsed,b.heatCap],ends?[2,0,0,100]:[1,start+12,30,limit])
+}
+{
+  const s=battle('oboro'),b=s.battle
+  b.heat=95;b.heatUsed=95
+  const base=G.combos.plan(s,cards.katana_swallow,0)
+  assert.equal(base.bonus,72)
+  assert.equal(G.combos.plan(s,cards.katana_leap,0).bonus,36)
+  play(s,'link_random_hot')
+  assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[95,95,200])
+  play(s,'link_random_cold')
+  assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[95,0,300])
+  assert.equal(G.combos.plan(s,cards.katana_swallow,0).bonus,0)
+  assert(G.endTurn(s).ok)
+  assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[50,0,100])
+}
+{
+  const s=battle('storm'),b=s.battle,finale=cards[disciplines.storm.hero]
+  b.heat=150;b.heatCap=200;b.heatUsed=29
+  assert(!G.combos.plan(s,finale,0).boosted)
+  b.heatUsed=30
+  assert(G.combos.plan(s,finale,0).boosted)
+  b.heatUsed=150
+  assert.equal(G.combos.plan(s,finale,0).bonus,80)
+  assert.equal(G.combos.plan(s,cards.katana_leap,0).bonus,40)
+}
+// Heat-reducing passives can soften the third attack but cannot make it cool the gauge.
+for(const level of [1,6]){
+  const s=battle('oboro',16,1,null,s=>{
+    s.graySlots=['gray_breath','gray_blood']
+    s.souls.gray.gray_breath=level
+    s.souls.gray.gray_blood=1
+  }),b=s.battle
+  play(s,'katana_basic');play(s,'katana_combo')
+  assert.equal(b.heat,20)
+  const p=G.combos.plan(s,cards.katana_basic,0)
+  play(s,'katana_basic')
+  assert.equal(b.heat,p.heat)
+  assert.equal(b.heat,level===1?24:21)
 }
 // A weapon slot accepts a mix of its three styles and switches to other families.
 {
@@ -125,13 +192,12 @@ for(const id of all){
   assert(p.boosted&&p.detail.includes('高热'))
   const strike=play(s,'katana_thunder')
   assert(strike.damage>0&&b.events.findLast(e=>e.type==='damage').critical)
-  b.heat=100
-  assert.match(G.cardReason(s,index(s,'katana_basic')),/过热/)
-  assert.equal(G.cardReason(s,index(s,'katana_swallow')),'')
-  const scale=b.scale
+  const scale=b.scale,heat=b.heat
   play(s,'katana_retreat')
   assert.equal(b.scale,scale)
-  assert.equal(b.heat,72)
+  assert.deepEqual([b.heat,b.heatUsed],[heat,15])
+  assert.equal(G.cardReason(s,index(s,'katana_swallow')),'')
+  assert.equal(G.combos.plan(s,cards.katana_swallow,0).bonus,8)
   const turn=b.turn
   play(s,'katana_swallow')
   assert.deepEqual([b.turn,b.scale,b.heat,b.comboHits],[turn+1,100,0,0])
@@ -148,14 +214,17 @@ for(const id of all){
   play(s,'katana_basic')
   play(s,'katana_combo')
   play(s,'katana_leap')
+  play(s,'katana_sheathe')
+  const guard=b.block
   const seen=b.spent.slice(),saved=[b.air,b.heat,b.comboHits,b.scale]
   assert(G.cardReason(s,index(s,'link_reset')))
   play(s,'link_style_oath')
-  assert.equal(b.arm,'greatsword')
+  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus,b.block],['greatsword',200,20,42,guard])
   assert.deepEqual([b.air,b.heat,b.comboHits,b.scale],saved)
   assert(definitions(s).some(d=>d.move?.school==='oath'))
   play(s,'link_weapon_katana')
-  assert.deepEqual([b.arm,b.air,b.heat,b.comboHits,b.scale],['katana',saved[0],0,...saved.slice(2)])
+  assert.deepEqual([b.arm,b.air,b.heat,b.comboHits,b.scale],['katana',...saved])
+  assert.deepEqual([b.heatCap,b.heatUsed,b.focus,b.block],[300,0,42,guard])
   assert(seen.every(id=>b.discard.includes(id)))
   assert(!A.targets(b,{}).some(k=>k==='katana'||k==='greatsword'))
   assert(G.combos.reason(s,cards.link_style_oath))
@@ -265,7 +334,7 @@ for(const key of schools){
     b.heat=d.gate
     assert(!G.combos.reason(s,d))
   }
-  b.heat=100
+  b.heat=99
   const id=disciplines[key].hero
   assert.match(forecast(b,cards[id],G.combos.plan(s,cards[id],0)),/清热.*结束回合/)
   play(s,id)
@@ -297,12 +366,13 @@ for(const key of [...schools,...keys]){
           return choices[Math.floor(G.rng(roll)*choices.length)]
         }
         let idx
-        if(swap&&!transfers&&attacks>=3)idx=choose(d=>d.link)
+        if(swap&&!transfers&&attacks>=2&&!b.heatUsed)idx=choose(d=>d.move?.use)
+        if(swap&&!transfers&&attacks>=3)idx??=choose(d=>d.link)
         if(swap?after>=2:attacks>=3)idx??=choose(d=>d.move?.finish)
         idx??=choose(d=>d.move?.power&&!d.move.finish)
-        idx??=choose(d=>d.heat<0&&!d.move.counter)
+        idx??=choose(d=>d.move?.use)
         if(idx===undefined)break
-        const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,scale=b.scale,hits=b.comboHits
+        const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,used=b.heatUsed,cap=b.heatCap,scale=b.scale,hits=b.comboHits
         route.push(d.origin)
         const res=G.playCard(s,idx)
         assert(res.ok,d.name+' '+res.reason)
@@ -311,7 +381,7 @@ for(const key of [...schools,...keys]){
           assert.notEqual(b.arm,prev)
           assert.equal(b.scale,scale)
           assert.equal(b.comboHits,hits)
-          assert.equal(b.heat,d.link.keep?heat:0)
+          assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[heat,d.link.keep?used:0,Math.min(500,cap+100)])
         }
         if(d.move?.power){
           const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.stagger>0))

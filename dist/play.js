@@ -2,7 +2,7 @@ import {G,catalog,equipment,actual,isLord} from './rpg.js'
 import {clamp,fade,lerp} from './geometry.js'
 import {skillTint} from './duel.js'
 import {practice} from './practice.js'
-import {cardRule,category,forecast,families} from './combos.js'
+import {cardRule,category,forecast,families,available} from './combos.js'
 import {createSatchel,html,description,ruleLine,illustration,face,gains,meter,styleOptions} from './satchel.js'
 
 const $=id=>document.getElementById(id)
@@ -137,10 +137,13 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     drawHand()
   }
   function resources(b){
-    const end=$('turnEnd'),box=$('resources'),level=b.heat===100?'over':b.heat>=50?'hot':''
-    const heat='<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+b.heat+'">'+
-      '<div><span>'+(b.heat===100?'过热':b.heat>=50?'高热 +20%':'热量')+'</span><b>'+b.heat+'<small> / 100</small></b></div>'+
-      '<i><span style="width:'+b.heat+'%"></span></i></div>'
+    const end=$('turnEnd'),box=$('resources'),hot=b.heat>=50,cap=b.heatCap,free=available(b)
+    const level=b.heat>=cap-12&&!b.freePractice?'over':hot?'hot':''
+    const heat='<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+cap+'" aria-valuenow="'+b.heat+'" '+
+      'aria-valuetext="'+b.heat+'%，上限'+cap+'%，已利用'+b.heatUsed+'%，可用'+free+'%">'+
+      '<div><span>'+(hot?'高热<em> +20%</em>':'热量')+'</span><b>'+b.heat+'%<small> / '+cap+'%</small></b></div>'+
+      '<i style="--step:'+10000/cap+'%;--hot:'+5000/cap+'%"><span style="width:'+100*b.heatUsed/cap+'%"></span><span style="width:'+100*free/cap+'%"></span></i>'+
+      '<div class="heatSplit"><span>已用 '+b.heatUsed+'%</span><span>可用 '+free+'%</span></div></div>'
     if(b.freePractice){
       box.innerHTML='<select aria-label="演武流派" id="stylePick">'+styleOptions+'</select>'+heat
       $('stylePick').value=trip.style
@@ -182,8 +185,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     hud.classList.toggle('withCombo',!line.hidden)
     if(line.hidden)return -1
     const best=G.combos.hint(s),next=best>=0?G.definition(s,b.hand[best]):null
-    const cue=b.enemies[b.enemyIndex]?.lockHp!==undefined?(next?.move?.finish?'终结破势 · 交回合':'锁血 · 连击破势'):next?.move?.finish?'终结将结束回合':next?.link?(next.link.keep?'继承热量':'清空热量'):b.heat===100?'过热 · 先降温':b.riposte?'反击增伤 '+b.riposte+'%':b.heat>=50?'高热增伤 20%':b.strikes?'连段补正 '+b.scale+'%':'50 热起增伤'
-    line.className=next?.move?.finish?'finale':''
+    const p=next&&G.combos.plan(s,next,best)
+    const cue=p?.overheat?'过热将结束回合':next?.link?'上限 '+p.heatCap+'% · '+(next.link.keep?'保留已用':'已用归零'):
+      next?.move?.use?'利用 '+next.move.use+'% 热量':next?.move?.finish?(p.bonus?'终结 +'+p.bonus+'% · 交回合':'终结将结束回合'):
+      b.enemies[b.enemyIndex]?.lockHp!==undefined?'锁血 · 连击破势':b.riposte?'反击增伤 '+b.riposte+'%':
+      b.heat>=50?'高热增伤 20%':b.strikes?'连段补正 '+b.scale+'%':'50% 热量起增伤'
+    line.className=p?.overheat?'risk':next?.move?.finish?'finale':''
     line.innerHTML='<b>'+html(families[b.arm])+'</b><span>'+html(cue)+'</span><em>'+html(next?'建议 '+next.name:'结束回合')+'</em>'
     return best
   }
@@ -222,9 +229,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
       }
       card.dataset.i=index
       const rule=cardRule(c),p=rule&&G.combos.plan(s,c,index),m=c.move
-      const cost=m?.finish?'终':c.link?(c.link.keep?'继':'清'):p?(p.delta>0?'+':'')+p.delta:G.cardCost(s,id)
-      const cue=c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate?(m.finish?'终':'强')+' ≥'+c.gate+'热':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
-      const mark=index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
+      const cost=m?.finish?'终':c.link?(c.link.keep?'热':'冷'):m?.use?'用'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id)
+      const cue=c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate?(m.finish?'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
+      const risk=p?.overheat&&!why
+      const mark=risk?'过热':index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
       tag.classList.toggle('ruleCue',!!rule)
       tag.textContent=cue
@@ -232,10 +240,11 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
       card.classList.toggle('recommended',index===best)
       card.classList.toggle('lastLink',!!m?.finish)
       card.querySelector('.linkMark').textContent=mark
-      card.setAttribute('aria-label',(index+1)+' · '+c.name+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text:'')+(why?'　'+why:''))
+      card.setAttribute('aria-label',(index+1)+' · '+c.name+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text:'')+(why?'　'+why:p?'　'+forecast(b,c,p):''))
       card.setAttribute('aria-disabled',!!why)
       card.classList.toggle('locked',!!why)
-      card.classList.toggle('cooling',p?.delta<0)
+      card.classList.toggle('usingHeat',!!m?.use)
+      card.classList.toggle('overheats',!!risk)
       card.classList.toggle('swap',!!c.link)
       card.classList.toggle('peek',selection===index)
       card.classList.toggle('queued',queued?.index===index)
@@ -243,7 +252,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
       card.style.setProperty('--dip',Math.min(26,offset*offset*3.22)+'px')
       card.querySelector('.cost b').textContent=cost
       card.querySelector('em').textContent=index<9?index+1:''
-      card.querySelector('small').textContent=why||((m?.finish?'结束回合 · ':'')+(p?.note&&!c.link?p.note:description(c).split('。')[0]))
+      card.querySelector('small').textContent=why||(c.link?(p.heatCap===b.heatCap?'上限已满':'上限+100%')+' · '+(c.link.keep?'保留已用':'已用归零'):
+        (risk||m?.finish?'结束回合 · ':'')+(p?.note||description(c).split('。')[0]))
       card.classList.toggle('enhanced',!!p?.boosted&&!why)
       const target=c.link?'换武':c.targetSide==='self'?'自身':c.targetMode==='all'?'全体敌人':b.enemies[b.enemyIndex]?.name
       card.querySelector('.cardLabel').dataset.aim='◇ '+target
@@ -279,7 +289,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     const c=G.definition(s,id),reason=G.cardReason(s,i),rule=cardRule(c)
     const p=rule&&G.combos.plan(s,c,i)
     const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id)
-    const hints=[p?.detail,p?.breath?'回息符降温'+p.breath:'',c.move?.power&&b.enemies[b.enemyIndex]?.lockHp!==undefined?(c.move.finish?'锁血 · 终结造成4倍失衡，打满打断蓄力':'锁血 · 攻击造成2倍失衡，打满打断蓄力'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.delta>0&&p.delta!==c.heat?'被动少升温 '+(c.heat-p.delta):'',
+    const hints=[p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.lockHp!==undefined?(c.move.finish?'锁血 · 终结造成4倍失衡，打满打断蓄力':'锁血 · 攻击造成2倍失衡，打满打断蓄力'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.delta>0&&p.delta!==c.heat?'被动少升温 '+(c.heat-p.delta)+'%':'',
       b.freePractice?'自由试招，忽略热量限制':''].filter(Boolean)
     box.dataset.i=i
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))

@@ -433,3 +433,57 @@
 #battle.busy #skill.portrait b{animation:inscribe .29s ease-out both}
 @keyframes inscribe{from{transform:translateX(20%) skewX(-9deg);opacity:0;filter:blur(3px)}to{transform:none;opacity:1;filter:none}}
 @media(min-width:771px) and (max-width:1040px) and (orientation:landscape){#remedies{gap:.36em}#remedies button{font-size:.84em}}
+
+/* Practice uses the battle's real hand, timing and camera. */
+#battle.training{--zone:61.4vw;--cw:min(6.27vw,13.1vh);--dock:max(5.2vh,34px)}
+#battle.training #arenaTools{top:calc(var(--top) + 3.8em);bottom:auto;gap:.3em}
+#battle.training #turnEnd{bottom:calc(var(--dock) + .49em)}
+.training .card :is(.cardType,.cost,small){display:none}
+.training .cardLabel{height:auto;bottom:10%;left:2%;right:2%}
+.training .card>em{font-size:clamp(12px,1.07vw,19px);background:#080f22b8;padding:.03em .3em}
+#battle.training #hand .card{--overlap:0px;margin-inline:.21vw}
+#battle.training.busy:not(.insert):not(.portraitCut) #hand:not(:hover):not(:focus-within){opacity:.57}
+#battle.training #tipLine{bottom:.87vh}
+.training #skill.strike{max-width:43vw}
+.training #skill.strike b{padding-inline:.082em}
+.training #resources{margin:0 0 .6em}
+#stylePick{max-width:100%;font:600 max(.92em,14px) var(--serif);padding:.68em 2em .68em .6em;background-color:#0d101cee;color:#ffe9bf;border:1px solid #caa076b3;border-radius:.2rem;cursor:pointer}
+.training #remedies{font-size:max(.83em,13px);color:#bce7f3;text-shadow:var(--shadow)}
+.training .practiceFoe{text-align:right;font:600 1.2em var(--serif);color:#fff1d7;text-shadow:var(--shadow)}
+.training .practiceFoe em{display:block;font:500 .74em var(--serif);color:var(--gold);margin-top:.32em;letter-spacing:.18em}
+#battle.training #turn em{width:auto;white-space:nowrap}
+.training .cardLabel b{letter-spacing:0;font-size:clamp(12px,.966vw,18px);text-wrap:balance;white-space:normal;line-height:1.16}
+.training #arenaTools button[data-act="exitPractice"]{color:#ffdeae}
+.training #tipLine{font-size:clamp(12px,.97vw,15px);letter-spacing:.04em}
+@media(max-aspect-ratio:1/1),(max-width:770px) and (orientation:portrait){
+  #battle.training{--zone:96vw;--cw:17.6vw;--ch:min(18vw,9.14vh);--dock:max(28px,3.9vh)}
+  #battle.training #hand{height:calc(2 * var(--ch) + 6px);flex-wrap:wrap;gap:6px 1.1vw}
+  #battle.training #turnEnd,#battle.training #leftDock{bottom:calc(var(--dock) + var(--ch) * 2 + 1.77em)}
+  #battle.training #turnEnd{height:3.38em;width:26vw}
+  #battle.training #arenaTools{top:calc(var(--top) + 6.32em)}
+  #battle.training #skip{bottom:calc(var(--dock) + var(--ch) * 2 + 1.61em)}
+  #battle.training #explain{bottom:calc(var(--dock) + var(--ch) * 2 + 6em)}
+  .training .card .painting{background-position:center 27%}
+  .training .card .frame{display:none}
+  .training #resources{margin:0}
+  .training #remedies{margin:0;max-width:25vw}
+  #stylePick{font-size:13px;padding-inline:.35em 1.36em;background-position:right .31em center;background-size:.78em}
+  .training .cardLabel{bottom:9%}
+  .training #tipLine{font-size:11px;white-space:normal;text-align:center;width:94vw}
+  .training .cardLabel b{font-size:12px;letter-spacing:0}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #stylePick{font-size:12px;padding:.5em 1.2em .25em .22em;background-position:right .23em center;background-size:.71em}
+  #battle.training{--cw:6.31vw;--dock:3.11vh}
+  #battle.training #arenaTools{font-size:.9em;top:calc(var(--top) + 4.5em)}
+  .training #remedies{font-size:11px}
+  .training .cardLabel b{font-size:11px}
+}
+#battle.insert:not(.aiming) :is(#duelist,#adversaries,#order,#skill,#numbers,#turn,#leftDock,#tipLine,#turnEnd,#arenaTools,#explain){visibility:hidden}
+#battle.insert:not(.aiming) #hand{opacity:0}
+#battle.insert:not(.aiming) #hand:has(.peek,.queued){opacity:.38}
+#battle.insert:not(.aiming):has(#explain:not([hidden])) #hand:hover{opacity:.48}
+#battle.insert:not(.aiming) #skip{bottom:2vh;opacity:.6}
+#battle.insert .curtain{border-block:6.7vh solid #03050a;background:radial-gradient(ellipse,transparent 45%,#00061591)}
+#battle.insert #party{display:block}
+#battle.insert #chain{position:absolute;top:0;left:0;opacity:.73;white-space:nowrap}

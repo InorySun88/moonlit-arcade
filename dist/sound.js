@@ -41,8 +41,13 @@ export function ambience(){
     },
     effect(kind){
       if(!on)return
-      if(kind==='sheathe'||kind==='deflect'||kind==='guard'){
-        const hz=kind==='sheathe'?1031:kind==='guard'?587:748
+      if(kind==='sheathe'){
+        chime(235,.09,.21);chime(1811,.162,.108);chime(2654,.66,.067,.009)
+        chime(523.25,1.135,.048,.039)
+        return
+      }
+      if(kind==='deflect'||kind==='guard'){
+        const hz=kind==='guard'?587:748
         chime(hz,.69,.126);chime(hz*1.483,.38,.083,.022);chime(hz*.25,.126,.16)
         return
       }
@@ -55,17 +60,20 @@ export function ambience(){
         const melody={win:[293.66,440,554.37,659.26,880],lose:[246.94,196,146.83,123.47],heal:[523.25,659.26,987.77],cut:[73.42,110,587.33],vanish:[392,293.66,146.83]}[kind]
         melody.forEach((n,i)=>{chime(n,kind==='heal'?.92:1.52,.089,i*.087);chime(n*2.003,.91,.021,.021+i*.087)})
       }
-      const slice=kind==='swish',crit=kind==='critical',cut=kind==='cut'
+      const slide=kind==='slide',rift=kind==='rift',heavy=kind==='sweep',arrow=kind==='release'
+      if(arrow){chime(468,.34,.106);chime(936,.162,.055,.016)}
+      if(rift){chime(69,.319,.239);chime(1364,.442,.071)}
+      const slice=kind==='swish'||slide||heavy||arrow,crit=kind==='critical'||rift,cut=kind==='cut'
       if(!slice&&!crit&&kind!=='hit'&&!cut)return
       const t=ctx.currentTime,source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
-      const span=crit?.47:slice?.24:cut?.59:.211
-      source.buffer=air;filter.type='bandpass';filter.Q.value=slice?1:.51
-      filter.frequency.setValueAtTime(slice?170:3400,t)
-      filter.frequency.exponentialRampToValueAtTime(slice?4200:61,t+span)
-      gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(slice?.186:.324,t+(slice?.082:.005))
+      const span=rift?.223:slide?.514:heavy?.377:arrow?.17:crit?.47:slice?.24:cut?.59:.211
+      source.buffer=air;filter.type='bandpass';filter.Q.value=slide?5.93:rift?1.44:slice?1:.51
+      filter.frequency.setValueAtTime(slide?4377:rift?7347:slice?170:3400,t)
+      filter.frequency.exponentialRampToValueAtTime(slide?1726:heavy?860:slice?4200:61,t+span)
+      gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(slide?.204:heavy?.375:slice?.186:.324,t+(slide?.235:slice?.082:.005))
       gain.gain.exponentialRampToValueAtTime(.0001,t+span)
       source.connect(filter).connect(gain).connect(master);source.start(t,Math.random()*4,span)
-      if(!slice){chime(crit?63:108,.46,.36);chime(crit?880:1396.91,.417,.057)}
+      if(!slice&&!rift){chime(crit?63:108,.46,.36);chime(crit?880:1396.91,.417,.057)}
     },
     step(){
       if(!on)return

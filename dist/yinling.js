@@ -33,9 +33,7 @@ export function createYinling(tex,kit){
     const hand=bone(side+' hand',elbow,s*19.51,95.3,1.81)
     const lock=bone(side+' sidelock',chest,s*8.51,146,7)
     const tail=bone(side+' tail',hips,s*13.81,109,-4.18),tip=bone(side+' tip',tail,s*20.81,77,-7)
-    const knuckles=bone(side+' grip',hand,s*20.22,88.18,3)
-    const fingers=bone(side+' fingers',knuckles,s*19.96,84.8,3)
-    return {arm,elbow,hand,knuckles,fingers,thigh,shin,foot,tail,tip,lock,s}
+    return {arm,elbow,hand,thigh,shin,foot,tail,tip,lock,s}
   })
   const grip=limbs[0].hand
   const hairRoot=bone('nape',head,0,160.57,-8),hairMid=bone('hair',hairRoot,0,145,-13),hairTip=bone('ends',hairMid,0,124,-16)
@@ -77,8 +75,8 @@ export function createYinling(tex,kit){
     [hairTip,hairMid,fade(y,106,135),curls[x<0?0:1],fade(abs(x),4,14)]
   const standard=(color,roughness=.58,metalness=0,other={})=>new T.MeshStandardMaterial({color,roughness,metalness,...other})
   const print=(map,roughness=.55,metalness=0,c=0xffffff,opts={})=>standard(c,roughness,metalness,{map,side:T.DoubleSide,...opts})
-  const skin=standard(0xfaddd7,.78),nail=standard(0xffd1c4,.39),gold=standard(0xf6c384,.275,.69),ruby=standard(0xb60928,.17,.34,{emissive:0x41030d})
-  const digits=standard(0xfaddd7,.71,0,{vertexColors:true})
+  const skin=standard(0xfaddd7,.78),gold=standard(0xf6c384,.275,.69),ruby=standard(0xb60928,.17,.34,{emissive:0x41030d})
+  const digits=both.map(()=>standard(0xfaddd7,.62,0,{vertexColors:true})),grasp=[]
   const leather=standard(0x251f25,.4,.14), silk=standard(0x670d1c,.67,.07,{side:T.DoubleSide})
   const lace=print(tex.collar,.66,.035,0xfff9ff,{emissive:0x68565e}),dark=standard(0x0d0a12,.61),tights=standard(0x432c29,.57,.09)
   tights.onBeforeCompile=shader=>{
@@ -317,25 +315,49 @@ export function createYinling(tex,kit){
     add(ellipsoid(ax(94.32),94.32,az(94.32),3.485,.522,3.818,22),leather,armRig)
     // Relaxed palm, five tapered digits and nail beds.
     const hx=ax(94.3)
-    const {knuckles,fingers}=limbs[s<0?0:1]
-    const curl=y=>y>86?[hand,knuckles,fade(y,88.8,87.36)]:[knuckles,fingers,fade(y,85.6,83.76)]
     add(rings([[86.87,.45,1.81,2.96,hx+s*.26],[87.74,1.03,3.09,2.94,hx+s*.21],[88.85,1.19,3.22,2.84,hx+s*.14],[90.5,1.38,3.18,2.84,hx],[93.67,1.55,2.51,2.33,hx],[96.84,1.96,2.05,1.89,hx]],25,20),skin,hand)
-    for(let j=0;j<4;j++){
-      const size=[5.48,6.81,7.16,6.74][j], width=[.573,.68,.716,.683][j]
-      const finger=(a,t)=>{
-        const r=width*sqrt(max(.0001,1-sq(max(0,t-.87)/.13)))*(1.13-.314*t+.076*cos(14*t))
-        const x=hx+s*(.28+.24*t-(2.21-.18*j)*t*t+.079*j-.14*sq(j-1.8))
-        return [x+r*sin(a),88.19+.17*sq(j-1.91)-size*t,.72+1.46*j+t*(j-1.5)*.34+.21*t+r*cos(a)]
+    // Separate contact shapes for a relaxed hand, a round grip and the oval sheath.
+    // The same skinned vertices stay attached to the wrist as the hand opens.
+    const fingers=(closed,saya)=>{
+      const pieces=[]
+      for(let j=0;j<4;j++){
+        const size=[5.48,6.81,7.16,6.74][j],width=[.594,.671,.702,.679][j]
+        pieces.push(grid(18,24,(u,v)=>{
+          const a=u*tau,t=1-v
+          const r=width*sqrt(max(.0001,1-sq(max(0,t-.867)/.133)))*(1.116-.19*t+.062*cos(14*t))
+          let x=hx+s*(.28+.24*t-(2.21-.18*j)*t*t+.079*j-.14*sq(j-1.8))+r*sin(a)
+          let y=88.19+.17*sq(j-1.91)-size*t
+          let z=.72+1.46*j+t*(j-1.5)*.34+.21*t+r*cos(a)
+          if(closed){
+            const angle=-.062+(size*.406+.215-(saya?.432:0))*t
+            const outer=(saya?3.11:1.49)+width*.893+s*r*sin(a)
+            x=s*(19.51-(saya?2.56:1.67)+outer*cos(angle))
+            y=95.3-(saya?6.66:6.52)-((saya?1.96:1.49)+width*.91+s*r*sin(a))*sin(angle)
+            z=.86+1.423*j+.077*t*(j-1)+r*cos(a)
+          }
+          const bed=fade(t,.758,.834)*(1-fade(t,.938,.972))*fade(s*sin(a),.52,.88)
+          const shade=1-.18*cos(a)**4-.077*exp(-sq((t-.482)*21))-.071*t
+          return [x,y,z,u,v,shade+.037*bed,shade-.054*t-.108*bed,shade-.06*t-.075*bed]
+        },true))
       }
-      add(grid(12,18,(u,v)=>{
-        const a=u*tau,t=1-v
-        const shade=.987-.22*cos(a)**4-.096*exp(-sq((t-.482)*21))-.079*t
-        return [...finger(a,t),u,v,shade,shade-.048*t,shade-.064*t]
-      },true),digits,curl)
-      const [x,y,z]=finger(s*PI/2,.856)
-      add(ellipsoid(0,0,0,.095,.48,width*.56,12).rotateZ(-s*.424).translate(x,y,z),nail,curl)
+      const reach=saya?1.81:0
+      const thumb=new T.CatmullRomCurve3((closed?
+        [[.53,93.57,3.04],[1.02,91.55,4.32],[2.24+.27*reach,90.78,5.34],[3.44+.72*reach,89.74,5.73],[3.84+reach,88.13,5.62],[3.76+reach,87.34,4.39]]:
+        [[.46,93.57,3.08],[.89,91.81,4.67],[1.28,90.55,5.93],[1.73,89.24,6.48],[1.92,87.04,6.971],[1.91,85.35,6.96]])
+        .map(([dx,y,z])=>V(hx-s*dx,y,z)))
+      const frames=thumb.computeFrenetFrames(26,false)
+      pieces.push(grid(18,26,(u,v)=>{
+        const t=1-v,a=tau*u,i=Math.round(t*26),width=(1.48-.8*fade(t,.14,.63))*sqrt(max(.0001,1-sq(max(0,t-.92)/.08)))
+        const center=thumb.getPointAt(t).addScaledVector(frames.normals[i],width*cos(a)).addScaledVector(frames.binormals[i],width*sin(a))
+        const shade=1-.092*exp(-sq((t-.72)*32))-.04*t
+        return [...center.toArray(),u,v,shade,shade-.058*t,shade-.067*t]
+      },true,true))
+      return join(pieces)
     }
-    add(rings([[85.17,.09,.11,6.83,hx-s*1.78],[85.71,.61,.57,6.97,hx-s*1.69],[86.49,.66,.68,6.97,hx-s*1.64],[89.4,.84,.93,6.37,hx-s*1.34],[90.84,1.17,1.36,5.22,hx-s*.82],[92.47,1.19,1.62,4.28,hx-s*.56],[93.78,.26,.3,3.06,hx]],16,19),skin,hand)
+    const neutral=fingers(false,false),shapes=[fingers(true,false)]
+    if(s>0)shapes.push(fingers(true,true))
+    for(const key of ['position','normal'])neutral.morphAttributes[key]=shapes.map(g=>g.attributes[key])
+    add(neutral,digits[s<0?0:1],hand)
     batch=groups
     const legRows=[[9,3.01,3.4,-1,8.66],[18,3.67,4.22,-1.61,8.7],[30,4.68,5.68,-1.85,8.81],[40,5.34,6.33,-1.23,8.83],[48,4.36,5.06,.66,8.76],[54,4.68,5.23,1.44,8.68],[58,4.82,5.32,1.57,8.51],[63,5.41,6.42,1.17,8.29],[71,6.8,8.1,.44,8.27],[82,7.43,8.98,.1,8.45],[90,8.11,9.09,-.51,8.34],[97,7.14,8.7,-1,8.22]]
     const leg=(lo,hi,delta,mat)=>{
@@ -383,6 +405,7 @@ export function createYinling(tex,kit){
   for(const set of [groups,arms])for(const [material,parts] of set){
     const mesh=new T.SkinnedMesh(join(parts),material)
     mesh.name='Yinling · '+(material.map?.image?.src?.split('/').pop()||material.color?.getHexString()||'hair')
+    if(digits.includes(material))grasp[digits.indexOf(material)]=mesh.morphTargetInfluences
     mesh.frustumCulled=false
     mesh.castShadow=!material.transparent
     mesh.receiveShadow=true
@@ -423,10 +446,7 @@ export function createYinling(tex,kit){
     foot.quaternion.copy(hips.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert().multiply(boot)
   }
   function pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null){
-    for(const {knuckles,fingers} of limbs){
-      knuckles.rotation.z=fingers.rotation.z=0
-      knuckles.position.y=88.18-95.3
-    }
+    for(const hand of grasp)hand.fill(0)
     const run=fade(speed,1.8,4.2), idle=sin(t*2.16),f=1-exp(-dt*10)
     stride=lerp(stride,fade(speed,0,1),f)
     const length=141+94*run
@@ -490,19 +510,81 @@ export function createYinling(tex,kit){
     elbow.quaternion.slerp(before,weight)
     hand.quaternion.slerp(aligned.premultiply(before.invert()).multiply(wrist),weight)
   }
-  function combat(t,{wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0,eyeView=false,narrow=0,multi=false,arc=null,sheath=null,feet=null,thrust=false,ready=null,hold=0}){
+  const handPoint=V()
+  // Work in model space so the second hand and eye line survive a turning root.
+  function weaponHands(family,g,cast,guard,win,fall,eyeView){
+    const w=g?.weight||0,x=(g?.x||0)*w,y=(g?.y||0)*w,r=(g?.reach||0)*w
+    const aim=(g?.aim||0)*r,y0=hips.position.y*.01+.32
+    const blend=(1-fall)*(1-.62*win)
+    const lift=cast*.23+guard*.14
+    const set=(i,X,Y,Z,pitch,yaw,roll)=>{
+      wristAt.set(X,Y,Z)
+      wrist.setFromEuler(rot.set(-pitch,yaw,roll,'YXZ'))
+      reachHand(limbs[i],blend)
+    }
+    if(family==='daggers'){
+      for(const i of [0,1]){
+        const side=i?1:-1,both=g?.single&&(g.move==='cross'||g.ultimate)
+        const t=i&&!both?g?.offBeat:g?.beat
+        const lead=t==null?0:fade(t,-.194,-.074)*(1-fade(t,.114,.247))*w
+        const cut=t==null?0:sin(clamp(t/.119,-1,1)*PI*.5)*lead
+        const liftHand=i?-.42:.51
+        set(i,side*(.335+.12*w-.41*cut-.285*lead),y0+.025+lift+liftHand*cut+.18*w-.05*i+.18*aim,
+          .268+.453*lead-.284*(w-lead),.32-.46*w+liftHand*cut*2+aim,side*(.74-1.02*lead-1.36*cut),side*(-.36+.59*cut))
+      }
+    }else if(family==='bow'){
+      const pull=g?.pull||0,kick=g?.recoil||0,raise=g?.raised?.53:0
+      const up=raise*pull+.12*lift
+      const bank=(g?.move==='fan'?.858:g?.move==='flurry'?(g.step%2?.47:-.41):0)*w
+      set(1,.206-.194*pull+(eyeView?.216:0),y0-.118+.252*w+up*.47+lift,.32+.431*pull-.094*kick,up+.22*aim,.119*(1-w),-.384+.29*pull+.348*kick+bank)
+      set(0,-.199+.116*pull-.206*kick,y0-.126+.323*w+.04*pull+lift,.234+.14*w-(eyeView?.113:.337)*pull-.18*kick,
+        .18+.24*pull,.29-.283*pull,.85+pull*.54)
+    }else if(family==='special'){
+      const pull=g?.pull||0,kick=g?.recoil||0,orbit=g?.raised||g?.move==='wheel'
+      const liftOrb=orbit?.351*pull:0
+      set(0,-.307-.246*pull+.191*kick,y0+.21*pull+.16*kick+lift+liftOrb,.303+.422*kick,
+        .799+.48*pull-.864*kick+lift,-.33-.826*pull+.432*kick,.264+1.89*pull)
+      set(1,.31+.22*kick-.19*pull,y0+.27*pull+.034*kick+lift+liftOrb*.73,.189+.268*pull,.21+lift,-.446,-.593-.72*pull)
+    }else if(family==='whip'){
+      set(0,-.216-.471*x,y0+.162+.401*y+lift,.292+.445*r,
+        .033+.947*y+.278*aim,-.34*(1-w)-1.668*x,.58-.71*x)
+    }else{
+      const spear=family==='spear',hammer=family==='hammer',wind=g?.wind||0
+      const jab=spear&&(g?.move==='pierce'||g?.move==='flurry')
+      const lead=eyeView?.14:.064
+      const shaft=spear?.284:hammer?-.194:-.139
+      const hold=spear?.41:hammer?.91:.722
+      const height=y0+lift+(spear?.014:.119)+y*.384+.118*aim
+      const yaw=(spear?.79:.342)*(1-w)-1.55*x+(jab?.344*wind+.037:.063)
+      const pitch=hold*(1-w)+(y<0?.484:1.31)*y+.734*aim+.09*guard
+      set(0,-.086-(spear?.132:0)-.34*x-(jab?.167*wind:0)+.065*r,height,
+        .288+lead+(spear?.26:.33)*r-(jab?.33*wind:0),pitch,yaw,.316-.752*x)
+      // Attach the supporting hand to the actual solved grip, including at full reach.
+      root.worldToLocal(grip.localToWorld(handPoint.set(1.67,-6.52,1.47+shaft*100)))
+      wrist.setFromEuler(rot.set(-pitch,yaw,2.91+.316-.752*x,'YXZ'))
+      wristAt.copy(handPoint).sub(offset.set(-.0167,-.0652,.0147).applyQuaternion(wrist))
+      reachHand(limbs[1],blend)
+    }
+  }
+  function combat(t,{family='katana',motionPose:g=null,ward=false,wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0,eyeView=false,narrow=0,multi=false,arc=null,sheath=null,feet=null,thrust=false,ready=null,hold=0}){
     const idle=sin(t*2.72),flow=sin(t*1.57),air=wind+follow*.66+hop+.42*dodge
     stride=0
-    limbs[0].knuckles.position.y=87.91-95.3
-    limbs[0].knuckles.rotation.z=.864;limbs[0].fingers.rotation.z=1.426
+    grasp[0][0]=1
     const step=feet?.step||0,spring=feet?.spring||0,settle=feet?.sink||0,pivot=feet?.pivot||0
-    limbs[1].knuckles.rotation.z=-.664*pivot
-    limbs[1].fingers.rotation.z=-1.062*pivot
+    const twoHand=family!=='katana'&&family!=='whip'&&family!=='special'
+    grasp[1][0]=twoHand?1:0
+    grasp[1][1]=twoHand?0:pivot
+    const heavy=family==='hammer'||family==='greatsword',twins=family==='daggers',bowAim=family==='bow'
+    const bowDraw=bowAim?g?.pull||0:0,snap=feet?.snap||0
+    const airflow=feet?.turn?sin(feet.turn*.5):0
     const sweep=(arc?arc.x*arc.weight:0)+(ready?.x||0)*hold*.77,high=(arc?arc.y*arc.weight:0)+(ready?.y||0)*hold*.69
     const slope=arc?.slope||0
-    const twist=thrust?1.21*swing-.98*wind-sweep:eyeView?-.76*sweep:-1.518*sweep+.738*swing
-    const leanIn=thrust?.39*wind+.717*swing+.176*step:.344*step+.307*settle+(.346-.167*slope)*swing+(.267+.231*slope)*wind-.198*spring-.128*high
-    const crouch=thrust?23*wind+19*swing+charge*10+step*3:(16+7*slope)*wind+charge*10+(7-5*slope)*swing+guard*5+(12-5*slope)*settle+dodge*11+hit*5+max(0,-high)*4
+    const twist=thrust?1.21*swing-.98*wind-sweep:eyeView?-.76*sweep:bowAim?-.37-.58*bowDraw:
+      family==='special'?-.41*(g?.pull||0)+.63*(g?.recoil||0):-(twins?1.093:heavy?1.21:1.518)*sweep+(g?.step%2&&twins?-.622:.738)*swing
+    const leanIn=thrust?.39*wind+.717*swing+.176*step:bowAim?-.12*bowDraw:
+      .344*step+(heavy?.471:.307)*settle+(.346-.167*slope)*swing+(.267+.231*slope)*wind-.198*spring-.128*high+.067*pivot
+    const crouch=thrust?23*wind+19*swing+charge*10+step*3:(16+7*slope)*wind+charge*10+(7-5*slope)*swing+guard*5+
+      (12-5*slope)*settle+dodge*11+hit*5+max(0,-high)*4+(heavy?4*settle+3*wind:twins?7*(g?.weight||0):0)+snap
     const k=fade(fall,.05,.84),bow=fade(fall,.43,1)
     hips.position.set(.71*idle-6.2*k+3.42*twist-3*settle,93.2+.49*idle-crouch-38.3*k+4.12*win+2*pivot,
       10.4*charge-9*wind-4.7*spring+4*swing)
@@ -511,14 +593,14 @@ export function createYinling(tex,kit){
     spine.rotation.set(.055+.493*leanIn+.135*dodge-.273*hit+.38*bow-.049*win,-.11+.393*twist+.102*follow,.012+.11*twist-.17*follow-.19*hit+.11*bow)
     chest.rotation.set(-.012*idle+.096*bow+.26*leanIn,-.04+.017*flow+.28*twist+.4*cast,.01+.1*dodge+.082*high)
     neck.rotation.set(-.018-.033*guard+.19*bow-.154*leanIn,.136-.192*twist,.016*flow)
-    head.rotation.set(.215*(sheath||0)*pivot-.034+.023*flow-.426*leanIn-.21*hit+.287*bow+.113*draw,
+    head.rotation.set((.073+.154*(sheath||0)+.054*snap)*pivot-.034+.023*flow-.426*leanIn-.21*hit+.287*bow+.113*draw,
       .134-.462*twist-.26*cast-.51*win-.267*pivot,-.02-.09*wind+.1*hit-.197*bow)
-    eyes.value.set(4.85+.63*flow,-1.84+hop*.59,max(bow,hit*.87,1-abs(t%4.16-2.63)/.109))
+    eyes.value.set(4.85+.63*flow-4.1*pivot,-1.84+hop*.59+3.6*pivot,max(bow,hit*.87,(1-pivot)*(1-abs(t%4.16-2.63)/.109)))
     for(const {s,arm,elbow,hand,thigh,shin,foot,tail,tip,lock} of limbs){
       const main=s<0
       const back=main?0:1
       // The trailing knee folds in flight. On landing the lead foot takes the weight.
-      const width=charge*9.7+settle*5.3
+      const width=charge*9.7+settle*5.3+(heavy?6.1*wind:0)+4*Math.abs(airflow)
       const pivotStep=sin(PI*pivot)
       const tuck=max(0,hop-step*.65-spring*.55)
       const f=main?[lerp(-15+5*win-width+8.4*hop,-21,k),
@@ -532,7 +614,11 @@ export function createYinling(tex,kit){
         f[1]+=main?24*step+11*swing-16*wind:9*step-8*swing
         f[2]=main?8*step:5*sin(PI*follow)
         if(!main)f[3]+=.29*swing+.23*step
-      }else f[1]+=13*wind
+      }else{
+        f[1]+=13*wind
+        if(airflow){f[2]+=Math.abs(airflow)*(main?1:18);f[1]+=s*13*airflow}
+        if(g?.family==='daggers')f[1]+=s*(g.step%2?12:-6)*swing
+      }
       positionLeg(s,0,thigh,shin,foot,0,0,null,f)
       if(main&&eyeView){
         // The same wrist bones stay in frame at a phone's narrower horizontal field of view.
@@ -555,24 +641,18 @@ export function createYinling(tex,kit){
       if(main&&hold>0&&!eyeView){
         wristAt.set(-.083-.377*ready.x,1.047+.461*ready.y+.008*idle,.394)
         wrist.setFromEuler(rot.set(-.75*ready.y,-1.528*ready.x,.624-.31*ready.x,'YXZ'))
-        reachHand(limbs[0],.845*hold)
-      }
-      if(sheath!==null){
-        wrist.setFromEuler(rot.set(.24,1.707,-1.512,'YXZ'))
-        wristAt.set(.194,.99,.226)
-        if(main)wristAt.sub(offset.set(.0167,-.0652,.105+.428*sheath).applyQuaternion(wrist))
-        else{
-          wristAt.add(offset.set(0,0,.069).applyQuaternion(wrist))
-          wrist.setFromEuler(rot.set(-.24,1.707-PI,1.221,'YXZ'))
-          wristAt.sub(offset.set(-.0256,-.0666,.012).applyQuaternion(wrist))
+        if(ready.thrust){
+          wristAt.set(-.271,1.076+.01*idle,.565)
+          wrist.setFromEuler(rot.set(-.066,.113,.743,'YXZ'))
         }
-        reachHand(limbs[back],pivot)
-      }else if(thrust&&main){
+        reachHand(limbs[0],.923*hold)
+      }
+      if(thrust&&main){
         // Draw in close on the bent elbow. At extension the point stays on the line of travel.
         wristAt.set(-.294-.162*wind+.195*swing,1.086-.118*wind+.216*arc.aim, .313-.418*wind+.698*swing)
         wrist.setFromEuler(rot.set(-.205*arc.aim-.035,.081+.197*wind,.854,'YXZ'))
         reachHand(limbs[0],arc.weight)
-      }else if(main&&arc&&arc.weight>0){
+      }else if(main&&arc&&arc.weight>0&&family==='katana'){
         const {x,y,reach,weight,aim}=arc
         const center=eyeView?1.252:.01*hips.position.y+.295+.046*settle
         wristAt.set(-.061-(eyeView?.267:.513)*x,center+(eyeView?.211:.453)*y+.145*aim*reach,
@@ -581,12 +661,36 @@ export function createYinling(tex,kit){
         wrist.setFromEuler(rot.set(-pitch-aim*reach,-x*(eyeView?1.049:2.033)+.079,.56-.628*x,'YXZ'))
         reachHand(limbs[0],weight)
       }
+      if(sheath!==null){
+        const quick=g?.move==='draw',cant=quick?.133:.163+.104*sheath-.037*snap,angle=quick?1.986:1.73
+        wrist.setFromEuler(rot.set(cant,angle,-1.512,'YXZ'))
+        if(quick)wristAt.set(.206,.927,.296)
+        else wristAt.set(.166+.053*sheath-.018*snap,1.058-.023*sheath,.252+.019*sheath)
+        if(main)wristAt.sub(offset.set(.0167,-.0652,.105+.428*sheath).applyQuaternion(wrist))
+        else{
+          wristAt.add(offset.set(0,0,.069).applyQuaternion(wrist))
+          wrist.setFromEuler(rot.set(-cant,angle-PI,1.221,'YXZ'))
+          wristAt.sub(offset.set(-.0256,-.0666,.012).applyQuaternion(wrist))
+        }
+        reachHand(limbs[back],pivot)
+      }
+      if(cast&&sheath===null&&family==='katana'){
+        if(main){
+          wristAt.set(ward?-.191:-.48,ward?1.054:1.132,ward?.431:.032)
+          wrist.setFromEuler(rot.set(ward?-1.078:.47,ward?.76:-1.86,1.18,'YXZ'))
+        }else{
+          wristAt.set(ward?.136:.239,ward?1.313:1.542,ward?.498:.427)
+          wrist.setFromEuler(rot.set(ward?-1.8:-2.91,-.48,-.193,'YXZ'))
+        }
+        reachHand(limbs[back],cast)
+      }
       lock.rotation.set(-.082-.21*follow-.31*hit+.49*bow,-.061*wind,s*(.022*flow+.06*air))
       tail.rotation.set(.08+.03*idle+.403*air+(thrust?.48*swing:0)-.13*hit+.1*back,.12*flow+.386*(wind-follow),s*(.022+.018*flow+.19*air+.26*bow))
       tip.rotation.set(.12*flow+.24*follow-.61*k,-.23*air,.04*flow+.187*(wind-follow)+s*.24*k)
     }
+    if(family!=='katana')weaponHands(family,g,cast,guard,win,fall,eyeView)
     hairRoot.rotation.set(.083+.135*wind+.087*follow-.47*bow+.294*step+(thrust?.255*swing:0),-.114-.19*twist+.32*sin(pivot*PI),.039*flow+.097*wind-.195*twist)
-    hairMid.rotation.set(.023*idle+.167*air+.217*step-.22*hit-.31*bow,.167*(wind-follow)-.176*twist,.04*flow+.29*follow-.327*twist+.474*spring-.41*sin(pivot*PI))
+    hairMid.rotation.set(.023*idle+.167*air+.217*step-.22*hit-.31*bow,.167*(wind-follow)-.176*twist,.04*flow+.29*follow-.327*twist+.474*spring-.41*sin(pivot*PI)+.466*airflow)
     hairTip.rotation.set(.058*flow+.299*charge+.263*follow-.19*hit-.249*spring,.14*idle-.28*follow,.066*idle+.219*wind-.183*twist)
     for(const [i,lock] of curls.entries())lock.rotation.set(.04*idle+.14*air,.098*flow-.27*wind,both[i]*(.037*flow+.164*air))
   }
@@ -596,5 +700,5 @@ export function createYinling(tex,kit){
     eyesOnly=on
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
-  return {root,pose,combat,grip,head,firstPerson}
+  return {root,pose,combat,grip,offhand:limbs[1].hand,head,firstPerson}
 }

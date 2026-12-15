@@ -1,4 +1,4 @@
-import {PI,clamp,fade,lerp,max,sin,cos} from './geometry.js'
+import {PI,tau,clamp,fade,lerp,max,min,sin,cos} from './geometry.js'
 
 // End of each swing in the character's forward view, relative to its contact point.
 const down=[-1.05,-.87],level=[1.14,.102],back=[-1,.99],rise=[-.23,1.26]
@@ -6,10 +6,70 @@ const plunge=[-.47,-1.2],draw=[1.09,.56],skim=[-1,.084],flash=[.94,-.83]
 const basic=[
   ['壹式 · 突进斜斩',down,.315],['贰式 · 顺势横斩',level,.238],
   ['叁式 · 逆斜上斩',back,.317],['肆式 · 疾风突刺',[1,0],.425],
-  ['伍式 · 收刃三叠',null,.934]
+  ['伍式 · 收刃三叠',null,1.284]
 ]
 export const formName=n=>basic[n%basic.length][0]
 
+// Hit times and the instant the two hands meet are in the same animation clock.
+export const closing={turn:.34,detail:.653,pause:.857,click:1.062,wide:1.192}
+export function drawLength(t){
+  return 1-.864*fade(t,.384,closing.pause)-.136*fade(t,.997,closing.click)
+}
+
+// Each row follows the nine cards in its school's original order.
+const sequences={
+  twilight:'cross flurry wheel hook guard cross spin plunge vault',
+  swarm:'flurry cross guard spring wheel spin vault flurry dive',
+  sleight:'hook cross slip guard ward flurry wheel dive spin',
+  oath:'cleave crush rise guard sweep ward cross spin plunge',
+  zenith:'rise dive ward guard sweep cross vault spin plunge',
+  lastlight:'cleave rise slip guard cross spin sweep wheel dive',
+  forge:'crush quake hook guard cross ward spin rise plunge',
+  bells:'sweep wheel crush guard cross quake spin rise plunge',
+  geode:'hook rise cleave ward crush guard spin quake plunge',
+  gale:'pierce sweep rise guard ward spring flurry spin vault',
+  relay:'spring pierce flurry guard slip rise hook sweep dive',
+  banner:'rise hook pierce ward cross sweep wheel spin plunge',
+  stars:'loose star volley guard ward flurry star rain eclipse',
+  falcon:'quick loose volley guard spring flurry star rain vault',
+  focus:'loose fan quick guard ward star volley fan eclipse',
+  briar:'lash sweep hook guard rise wheel slip cross spin',
+  coil:'crush sweep guard ward rise lash wheel spin dive',
+  storm:'lash crush hook guard plunge ward cross sweep spin',
+  clock:'pulse burst volley ward guard wheel flurry rain eclipse',
+  elixir:'burst pulse fan guard quick flurry volley rain vault',
+  prism:'cleave fan pierce guard cross crush lash wheel eclipse'
+}
+const swordMoves={
+  katana_combo:'flurry',katana_leap:'rise',katana_thunder:'draw',katana_swallow:'swallow',
+  katana_retreat:'slip',katana_isshin:'draw',katana_sheathe_isshin:'draw',
+  katana_lotus_spark:'cleave',katana_lotus_rain:'spin',katana_lotus_graft:'hook',
+  katana_lotus_veil:'ward',katana_lotus_dew:'bloom',katana_lotus_link:'slip',katana_lotus_pluck:'draw',katana_lotus_blaze:'vault',katana_lotus_crown:'plunge',
+  katana_mirror_glint:'draw',katana_mirror_ripple:'wheel',katana_mirror_ward:'guard',katana_mirror_turn:'wheel',katana_mirror_twin:'spring',
+  katana_mirror_bell:'cross',katana_mirror_shard:'flurry',katana_mirror_moon:'rise',katana_mirror_dawn:'spin'
+}
+const forms=['','cleave','sweep','hook','thrust','sheathe']
+const arms={cross:[down,flash,back],flurry:[flash,back,level,down,rise],wheel:[skim,level],
+  hook:[back,flash],rise:[rise,plunge],spring:[draw,down],spin:[level,skim,back],dive:[down,rise],
+  plunge:[plunge],crush:[[.18,-1.24],rise],quake:[[-.08,-1.22]],pierce:[[.02,.05]],
+  sweep:[level,skim],slip:[flash,back],lash:[down,back],draw:[draw,flash]}
+const times={daggers:[.254,.174,.29],greatsword:[.478,.366,.482],hammer:[.51,.387,.524],
+  spear:[.332,.232,.373],bow:[.528,.26,.338],whip:[.403,.302,.387],special:[.49,.227,.387]}
+export function choreography(c,definition,styles){
+  const style=styles[definition?.style],index=style?.cards.indexOf(c.id)??-1
+  c.style=style?.id||definition?.schoolId
+  c.family=style?.family||definition?.link?.family||'katana'
+  // 万象 projects another family's technique on its first seven cards.
+  if(c.style==='prism')c.family=['katana','bow','spear','greatsword','daggers','hammer','whip'][index]||'special'
+  c.move=forms[c.form]||sequences[c.style]?.split(' ')[index]||swordMoves[c.id]||'cleave'
+  c.ultimate=!!style&&style.hero===c.id
+  c.ranged=c.family==='bow'||c.family==='special'
+  c.heavy=c.family==='greatsword'||c.family==='hammer'
+  c.spin=c.move==='spin'||c.move==='wheel'&&!c.ranged
+  c.dive=/^(plunge|dive)$/.test(c.move)
+  c.vault=c.move==='vault'||c.id==='katana_leap'||c.move==='spring'
+  c.pierce=c.form===4||c.move==='pierce'||c.family==='spear'&&c.move==='flurry'
+}
 const styles={
   katana_leap:[rise],katana_thunder:[level],katana_swallow:[down,draw,plunge,skim],
   katana_retreat:[flash],katana_isshin:[draw],katana_sheathe_isshin:[draw],
@@ -29,13 +89,24 @@ function delayedCuts(h){
 
 export function score(c){
   const {id,form}=c
-  let impact=.35,pace=.235
+  const {family,move}=c
+  let [impact,pace,recover]=times[family]||[.346,.236,.365]
+  if(c.dive)impact=c.heavy?.691:.545
+  else if(c.spin)impact=c.heavy?.554:.413
+  else if(c.vault)impact=c.ranged?.627:.414
+  else if(move==='quick')impact=.369
+  else if(move==='rain'||move==='star')impact=.643
+  else if(move==='draw')impact=.302
+  if(c.ultimate)impact+=.116
+  if(c.heavy)recover+=.067
+  if(c.vault||c.dive)recover=max(.484,recover)
+  if(c.ranged)c.travel=move==='rain'||move==='star'||move==='eclipse'?.248:.165
   if(form){
     const [label,arc,at]=basic[form-1]
     c.label=label;impact=at
     c.arcs=arc?[arc]:[down,level,back]
     if(form===5){
-      pace=.179
+      pace=.134
       const h=c.hits[0]
       if(c.hits.length===1&&h.type==='damage'&&Number.isInteger(h.hp))c.hits=delayedCuts(h)
     }
@@ -44,9 +115,9 @@ export function score(c){
     c.arcs=c.triple?[down,[.93,.25],rise]:[down,[1.07,.282]]
     impact=c.triple?.281:.302;pace=c.triple?.241:.285
   }else{
-    c.arcs=styles[id]||[down,level,back]
+    c.arcs=styles[id]||arms[move]||[down,level,back]
     if(id==='katana_leap')impact=.453
-    if(id==='katana_swallow'){impact=.281;pace=.241}
+    if(id==='katana_swallow'){impact=.259;pace=.225;recover=.413}
     if(id==='katana_thunder')impact=.245
     if(id==='katana_retreat')impact=.294
     if(id==='katana_isshin')impact=.473
@@ -56,16 +127,21 @@ export function score(c){
     const prev=c.hits[i-1]
     if(i&&(!h.hit||h.hit!==prev.hit||h.target===prev.target))step++
     const arc=c.arcs[step%c.arcs.length]
-    c.hits[i]={...h,at:impact+step*pace,angle:Math.atan2(arc[1],arc[0]),step}
+    let at=impact+step*pace
+    if(form===5&&step===2)at+=.121
+    if(move==='swallow'&&step>=2)at+=.121
+    if((move==='flurry'||move==='cross')&&step>=2)at+=.058
+    c.hits[i]={...h,at,angle:Math.atan2(arc[1],arc[0]),step}
   }
   // The hand finishes on the outgoing side, ready for the next opposing stroke.
-  if(form!==4&&form!==5){
+  if(form===4)c.ready={x:.17,y:.069,thrust:true}
+  if(family==='katana'&&form!==4&&form!==5){
     const [x,y]=c.arcs[step%c.arcs.length]
     c.ready={x:x*.64,y:y*.62}
   }
   c.impact=impact
   c.last=c.hits.at(-1)?.at||impact
-  c.span=c.last+(form===4?.438:form===5?.569:id==='katana_leap'?.591:.365)
+  c.span=c.last+(form===4?.438:form===5?.638:id==='katana_leap'?.591:recover)
 }
 
 // The wrist leads the edge. Between two hits the outgoing motion becomes the next wind-up.
@@ -75,7 +151,7 @@ export function arcAt(c,time){
     const reach=fade(time,impact-.151,impact)*(1-fade(time,impact+.084,span-.056))
     return {x:0,y:0,reach,weight:fade(time,0,.17)*(1-fade(time,impact+.18,span))}
   }
-  const swing=c.form===2?.114:.136
+  const swing=c.heavy?.186:c.family==='daggers'?.105:c.form===2?.114:.137
   let left=hits[0],right
   for(const h of hits){
     if(h.at>time){right=h;break}
@@ -84,7 +160,8 @@ export function arcAt(c,time){
   const [a,b]=arcs[left.step%arcs.length]
   let x,y,reach
   if(time<=impact||!right){
-    const angle=clamp((time-left.at)/swing,-1,1)*PI*.5
+    const u=clamp((time-left.at)/swing,-1,1)
+    const angle=u*PI*.5
     x=a*sin(angle);y=b*sin(angle);reach=cos(angle)**2
   }else{
     const u=(time-left.at)/(right.at-left.at),mix=fade(u,0,1)
@@ -94,22 +171,77 @@ export function arcAt(c,time){
     reach=cos(PI*u)**2
   }
   const weight=fade(time,0,impact-swing)*(1-fade(time,last+swing,span))
+  if(c.pierce){x=0;y=0}
+  if(c.move==='draw'&&time<impact){
+    x*=.62;y*=.67
+  }
   return {x,y,reach,weight,slope:b}
 }
 
-// Charge, plant and settle. Travel back to the starting position belongs to the chain.
+// A ranged release precedes its impact. Dagger strokes alternate wrists even on a fifth hit.
+export function gesture(c,t){
+  const {impact,last,span,move}=c
+  const peak=impact-(c.travel||0)
+  let pull=0,flight=0,beat=-1,offBeat=-1,step=0
+  for(const [i,h] of c.hits.entries()){
+    const offset=t-h.at
+    if(c.ranged){
+      const release=offset+c.travel
+      pull=max(pull,fade(release,h.step?-.141:-peak,0)*(1-fade(release,0,.061)))
+      if(release>=0&&offset<=0)flight=clamp(release/c.travel)
+    }
+    if(h.step%2&&Math.abs(offset)<Math.abs(offBeat))offBeat=offset
+    if(h.step%2===0&&Math.abs(offset)<Math.abs(beat))beat=offset
+    if(Math.abs(offset)<Math.abs(t-c.hits[step].at))step=i
+  }
+  return {family:c.family,move,peak,step:c.hits[step].step,offset:t-c.hits[step].at,pull,flight,beat,offBeat,
+    ultimate:c.ultimate,all:c.all,enhanced:c.enhanced,marks:c.marks,single:last===impact,
+    weight:fade(t,0,min(peak*.87,.245))*(1-fade(t,last+.102,span)),
+    recoil:fade(t,peak,peak+.082)*(1-fade(t,last,span)),wind:fade(t,0,impact*.56)*(1-fade(t,impact*.56,impact)),
+    raised:/^(star|rain|eclipse|volley)$/.test(move),aim:0}
+}
+
+// Relative to the planted feet. Moving back to the far mark belongs to chain expiry.
 const flight=t=>4*t*(1-t)
 export function footwork(c,t){
-  const {impact,last,form,span,id}=c
-  if(form===5)return {pivot:fade(t,.012,.367)*(1-fade(t,last+.194,span)),forward:fade(t,0,.366),lift:0}
-  const thrust=form===4,rise=/leap|thunder|lotus_blaze|lotus_crown|mirror_twin/.test(id)
-  const start=thrust?impact-.164:impact*.19
-  const launch=clamp((t-start)/(impact-start))
-  const step=flight(launch)
-  const wind=fade(t,0,thrust?.217:impact*.43)*(1-fade(t,thrust?start:impact*.47,impact))
-  const vault=rise?flight(clamp((t-impact+.121)/.456)):0
-  const sinkAt=last+(rise?.306:.023)
-  const sink=fade(t,sinkAt-.075,sinkAt+.072)*(1-fade(t,sinkAt+.076,span))
-  return {wind,forward:fade(launch,0,1),air:thrust?0:max(step,vault),step,sink,
-    lift:thrust?0:rise?.512*vault+.034*step:(c.near?.023:.094)*step}
+  const {impact,last,form,span,id,move}=c
+  if(form===5){
+    const pivot=fade(t,.047,closing.turn)
+    return {pivot,forward:fade(t,.023,.24),lift:.043*sin(PI*pivot),wind:.466*sin(PI*pivot),
+      side:.174*sin(PI*pivot),snap:fade(t,closing.click-.062,closing.click)*(1-fade(t,closing.click,closing.wide))}
+  }
+  const thrust=form===4,dash=move==='draw'||c.pierce,swift=c.family==='daggers'
+  const start=thrust?impact-.164:dash?impact*.53:c.dive?.051:impact*.19
+  const launch=clamp((t-start)/(impact-start)),step=flight(launch)
+  const wind=fade(t,0,thrust?.217:impact*.46)*(1-fade(t,thrust?start:impact*.54,impact))
+  const leap=c.vault||c.dive
+  let vault=0,turn=0,side=0
+  if(c.dive)vault=flight(clamp((t-.057)/(impact-.032)))
+  else if(c.vault)vault=flight(clamp((t-impact+(c.ranged?.35:.158))/(c.ranged?.57:.52)))
+  if(c.spin)turn=(move==='wheel'?1:-1)*tau*fade(t,.022,impact+.034)
+  if(move==='swallow'){
+    const second=c.hits.find(h=>h.step===1),third=c.hits.find(h=>h.step===2)
+    if(third){
+      vault=flight(clamp((t-second.at+.104)/(third.at-second.at+.163)))
+      turn=tau*fade(t,second.at-.008,third.at+.018)
+    }
+  }
+  const settleAt=c.dive?impact+.016:c.vault?impact+(c.ranged?.22:.362):last+.023
+  const sink=fade(t,settleAt-.086,settleAt+.071)*(1-fade(t,settleAt+.091,span))
+  const slide=fade(t,.013,impact)*(1-fade(t,last+.023,span))
+  if(id==='katana_combo'){
+    const bend=fade(t,impact-.048,impact+.138)
+    side=.241*slide*(1-2*bend)
+    if(c.triple)vault=.64*flight(clamp((t-last+.192)/.336))
+  }
+  if(form===3)vault=.41*flight(clamp((t-impact+.128)/.313))
+  if(move==='slip')side=.436*slide
+  if(swift)side+=.29*slide*cos(PI*(t-impact)/.181)
+  else if(c.spin)side+=.273*step
+  else if(form===2||form===3)side+=(form===2?.19:-.16)*step
+  const lift=vault*(c.dive?.811:move==='swallow'?.45:c.vault?.629:.427)
+  const travel=c.ranged?.08:c.heavy?.24:c.near?.46:1
+  return {wind,forward:fade(launch,0,1),air:thrust?0:max(step*travel,vault),step:thrust?step:step*travel,
+    sink,side,turn,lift:lift+(thrust||leap?0:(swift?.136:.082)*step*travel),
+    slip:move==='slip'?.496*fade(t,impact,impact+.128)*(1-fade(t,impact+.172,span)):0}
 }

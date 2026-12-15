@@ -1,18 +1,21 @@
+import {armory} from './armory.js'
 import * as T from './vendor/three.js'
 import {V,PI,tau,sin,cos,max,min,clamp,fade,lerp,grid,ellipsoid,tube,join,random} from './geometry.js'
 
 const luminous={transparent:true,depthWrite:false,blending:T.AdditiveBlending,forceSinglePass:true,side:T.DoubleSide}
 const up=V(0,1,0)
 
-export function regalia(grip){
+export function regalia(grip,offhand,scene){
   const root=new T.Group(),parts=new Map()
   grip.add(root)
   root.position.set(1.67,-6.52,1.47)
   const gold=new T.MeshStandardMaterial({color:0xffcd7d,metalness:.66,roughness:.23,emissive:0x341b09})
   const wrap=new T.MeshStandardMaterial({color:0x39162b,metalness:.21})
+  const garnet=new T.MeshStandardMaterial({color:0xc00932,emissive:0x660117,roughness:.174,metalness:.41})
   const steel=new T.MeshStandardMaterial({color:0x94b7ce,metalness:.48,roughness:.26,side:T.DoubleSide,emissive:0x142637})
   const fire=new T.MeshBasicMaterial({color:0xd5ffff,side:T.DoubleSide})
   const tint=new T.MeshBasicMaterial({color:0xff8b4e,side:T.DoubleSide})
+  const gears=armory(grip,offhand,scene,{gold,wrap,steel,fire})
   const halo=new T.MeshBasicMaterial({...luminous,color:0x91daff,opacity:.26})
   function part(m,g){
     if(!parts.has(m))parts.set(m,[])
@@ -23,7 +26,8 @@ export function regalia(grip){
   }
   hub(wrap,1.43,22,-3)
   for(let i=0;i<11;i++)for(const s of [-1,1]){
-    part(gold,new T.TorusGeometry(1.43,.109,5,16).rotateX(s*.58).translate(0,0,-12+i*1.84))
+    part(gold,new T.TorusGeometry(1.43,.079,6,22).rotateX(s*.58).translate(0,0,-12+i*1.84))
+    part(wrap,new T.TorusGeometry(1.46,.234,7,28).rotateX(s*.58).translate(0,0,-11.46+i*1.84))
   }
   hub(gold,1.78,1.29,-14)
   part(gold,new T.OctahedronGeometry(2.16).scale(1,1,1.73).translate(0,0,-16.5))
@@ -32,7 +36,17 @@ export function regalia(grip){
   for(const s of [-1,1]){
     part(gold,tube([[0,s*1.7,7],[0,s*4.9,7.38],[0,s*7.72,5.97],[0,s*8.14,4.38],[0,s*5.7,3.43]],.51,8))
     part(gold,tube([[0,s*3.26,7.53],[0,s*5.97,7.69],[0,s*5.69,9.48],[0,s*2.26,13.46]],.44,9))
-    part(tint,ellipsoid(0,5.51*s,6.02,1.27,1.48,1.26))
+    part(gold,ellipsoid(0,5.51*s,6.02,1.52,1.65,1.35))
+    part(garnet,new T.IcosahedronGeometry(1.38,1).scale(.928,1,.96).translate(0,s*5.51,5.55))
+    for(const k of [-1,1])part(gold,tube([[0,s*4.7,7.24],[k*1.04,s*6.8,6.8],[0,s*8.03,4.57],[0,s*6.42,4.16]],.203,7))
+  }
+  // Fine concentric inlay and a garnet crescent on the guard for the macro insert.
+  for(const z of [6.29,7.25])for(const r of [2.28,3.72,4.24])
+    part(gold,new T.TorusGeometry(r,.134,7,44).translate(0,0,z))
+  for(let i=0;i<14;i++){
+    const a=i*tau/14
+    part(wrap,new T.OctahedronGeometry(.45).scale(.7,1.24,.8).rotateZ(a).translate(-3.16*sin(a),3.16*cos(a),6.33))
+    part(gold,ellipsoid(-4.16*sin(a),4.16*cos(a),6.68,.33,.33,.33))
   }
   const arc=(v,k=0)=>{
     const w=1.89-.47*v-.085*sin(v*PI)-1.33*v**17
@@ -69,18 +83,31 @@ export function regalia(grip){
   for(const [z,n] of [[0,2.12],[3,.39],[4.24,.27],[9.8,.52],[10.82,.48],[81,.74],[89,4]])band(z,n,1.13,gold)
   for(let i=0;i<7;i++)band(14+i*1.22,.61,1.046,wrap)
   for(const x of [-1,1])for(const z of [6.95,25.41,32.49]){
-    const jewel=new T.Mesh(new T.OctahedronGeometry(1.354).scale(.46,1,1.58),z<10?tint:gold)
+    const jewel=new T.Mesh(new T.OctahedronGeometry(1.354).scale(.46,1,1.58),z<10?garnet:gold)
     jewel.position.set(x*1.56,-.00029*z*z,z)
     jewel.layers.enable(2);scabbard.add(jewel)
   }
-  const start=V(),end=V()
+  for(const s of sides){
+    const filigree=new T.Mesh(join([1,-1].map(k=>tube([[1.45*s,k*.87,1.6],[s*1.62,k*1.6,4.7],[s*1.81,0,7.2],[s*1.55,k*1.94,9.8]],.134,7))),gold)
+    scabbard.add(filigree)
+  }
+  const start=V(),end=V(),joint=V()
+  let family='katana',worn=0
+  function equip(next,color){
+    family=next;root.visible=next==='katana'
+    gears.select(next,color)
+  }
   root.visible=false
-  return {root,start,end,apply(color){
+  return {root,start,end,second:gears.second,joint,equip,get family(){return family},
+  hide(){gears.select('katana',worn);root.visible=false},
+  apply(color){
+    worn=color
     tint.color.set(color).multiplyScalar(1.49)
     halo.color.set(color)
     steel.emissive.set(0xb4d7ff).multiplyScalar(.219)
-    root.visible=true
-  },pose(t,drive,fall,sheath,pivot){
+    equip('katana',color)
+  },pose(t,drive,fall,sheath,pivot,g,mark){
+    if(family!=='katana'){gears.pose(t,g,mark,start,end);return}
     scabbard.visible=pivot>.77
     if(scabbard.visible){
       scabbard.position.z=9.03+42.8*sheath
@@ -91,6 +118,7 @@ export function regalia(grip){
     root.updateWorldMatrix(true,false)
     start.set(0,0,9).applyMatrix4(root.matrixWorld)
     end.set(0,-3.71,99).applyMatrix4(root.matrixWorld)
+    joint.set(0,0,9.03+42.8*sheath).applyMatrix4(root.matrixWorld)
   }}
 }
 const sides=[-1,1]
@@ -165,6 +193,8 @@ export function magic(scene,blade){
   }))
   const path=[],inner=new T.CatmullRomCurve3(),outer=new T.CatmullRomCurve3(),a=V(),b=V()
   ribbon.frustumCulled=false;ribbon.renderOrder=6
+  const leftRibbon=new T.Mesh(ribbon.geometry.clone(),ribbon.material.clone()),leftPath=[]
+  leftRibbon.frustumCulled=false;leftRibbon.renderOrder=6
   const sparks=new T.PointLight(0xffddaa,0,3.5,1.71)
   const comet=new T.Group()
   for(let i=0;i<8;i++){
@@ -265,8 +295,17 @@ export function magic(scene,blade){
       line.rotation.set(0,-Math.atan2(a.z,a.x),Math.asin(a.y),'YXZ')
     }
   }
-  effects.add(stars,glint,rune,ribbon,sparks,comet)
+  effects.add(stars,glint,rune,ribbon,leftRibbon,sparks,comet)
   effects.visible=false;scene.add(effects)
+  const shockwave=new T.Mesh(rune.geometry,rune.material.clone())
+  shockwave.rotation.x=-PI/2
+  shockwave.renderOrder=6;shockwave.visible=false;effects.add(shockwave)
+  let shockAge=1,shockWidth=0
+  function shock(p,color,large){
+    shockAge=0;shockWidth=large?5.64:3.76
+    shockwave.position.copy(p);shockwave.position.y=.041
+    shockwave.material.uniforms.color.value.set(color).multiplyScalar(2.36)
+  }
   let flash=1,lifetime=1,ground=false,impact=false,click=false
   function bang(p,color,large=false,seal=false){
     const shade=new T.Color(color)
@@ -289,8 +328,14 @@ export function magic(scene,blade){
     }
     if(particles.length>count)particles.splice(0,particles.length-count)
   }
-  function update(dt,camera,bladeOn,color){
-    flash+=dt;lifetime+=dt;fall+=dt
+  function update(dt,camera,bladeOn,color,g){
+    flash+=dt;lifetime+=dt;fall+=dt;shockAge+=dt
+    shockwave.visible=shockAge<.446
+    if(shockwave.visible){
+      const u=shockAge/.446
+      shockwave.scale.setScalar(shockWidth*(1-.83*(1-u)**3))
+      shockwave.material.uniforms.age.value=u
+    }
     for(const line of streaks)if(line.visible){
       const u=line.material.uniforms.age
       const straight=line.userData.straight
@@ -316,10 +361,10 @@ export function magic(scene,blade){
     glint.visible=flash<.34
     if(glint.visible){
       glint.quaternion.copy(camera.quaternion)
-      glint.scale.setScalar((click?.472:impact?2.39:1.593)*(.88+flash*1.62))
+      glint.scale.setScalar((click?.346:impact?2.39:1.593)*(.88+flash*1.62))
       glint.material.uniforms.amount.value=.76*max(0,1-flash*3)**2
     }
-    sparks.intensity=(click?.355:impact?4.13:1.31)*max(0,1-flash*4.18)**2
+    sparks.intensity=(click?.144:impact?4.13:1.31)*max(0,1-flash*4.18)**2
     rune.visible=lifetime<.72
     if(rune.visible){
       rune.material.uniforms.age.value=lifetime/.72
@@ -343,6 +388,11 @@ export function magic(scene,blade){
     }
     stars.count=particles.length
     if(stars.count){stars.instanceMatrix.needsUpdate=stars.instanceColor.needsUpdate=true}
+    const twin=g?.family==='daggers',paired=twin&&g.single&&(g.move==='cross'||g.ultimate)
+    trail(ribbon,path,blade,dt,bladeOn&&(!twin||Math.abs(g.beat)<.125),color)
+    trail(leftRibbon,leftPath,blade.second,dt,bladeOn&&twin&&(paired||Math.abs(g.offBeat)<.124),0xffcf8c)
+  }
+  function trail(ribbon,path,blade,dt,bladeOn,color){
     // Resample the two moving edges so hit-stop frames don't replace the whole arc.
     for(const p of path)p.age+=dt
     while(path.at(-1)?.age>.164)path.pop()
@@ -377,6 +427,6 @@ export function magic(scene,blade){
       o.quaternion.copy(camera.quaternion);o.scale.setScalar(.87-i*.071)
     }
   }
-  function clear(){for(const ring of sigils)ring.visible=false;particles.length=path.length=0;for(const line of streaks)line.visible=false;fall=flash=lifetime=1;blood.visible=comet.visible=false;sparks.intensity=0}
-  return {effects,bang,update,cast,clear,flourish,thrust,barrier,aura}
+  function clear(){for(const ring of sigils)ring.visible=false;particles.length=path.length=leftPath.length=0;ribbon.visible=leftRibbon.visible=false;for(const line of streaks)line.visible=false;shockAge=fall=flash=lifetime=1;shockwave.visible=blood.visible=comet.visible=false;sparks.intensity=0}
+  return {effects,bang,shock,update,cast,clear,flourish,thrust,barrier,aura}
 }

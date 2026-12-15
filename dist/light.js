@@ -372,18 +372,41 @@ export function pipeline(renderer,scene,camera,lights){
   const shadow=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)})
   const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
   const quad=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
-  const settings={transition:{value:0},exposure:{value:1},focus:{value:0},pixel:{value:new T.Vector2()},image:{value:color.texture},depths:{value:color.depthTexture},time:U.time,grain:{value:1}}
+  const settings={rift:{value:new T.Vector4()},transition:{value:0},exposure:{value:1},focus:{value:0},pixel:{value:new T.Vector2()},image:{value:color.texture},depths:{value:color.depthTexture},time:U.time,grain:{value:1}}
   const pass=new T.ShaderMaterial({
     uniforms:settings,
     vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:noise+`
       varying vec2 st;
       uniform float exposure,focus,time,grain,transition;
+      uniform vec4 rift;
       uniform vec2 pixel;
       uniform sampler2D image,depths;
       float zAt(vec2 q){return .035/(1.0001945-texture2D(depths,q).x);}
       void main(){
-        vec3 c=texture2D(image,st).rgb;
+        vec2 uv=st,edge=vec2(0.);
+        float energy=0.,seam=0.;
+        if(rift.w>0.){
+          // Three short-lived offsets split the actual colour buffer around the victim.
+          vec2 p=(st-rift.xy)*vec2(pixel.y/pixel.x,1.);
+          float t=rift.z;
+          for(int j=0;j<3;j++){
+            float dt=t-(j==0?0.:j==1?.134:.389);
+            float angle=j==0?-.663:j==1?.982:.178;
+            vec2 axis=vec2(cos(angle),sin(angle)),n=vec2(-axis.y,axis.x);
+            float v=dot(p,axis)*(j==1?-1.:1.),d=dot(p,n)+(j==1?.028:j==0?-.033:0.);
+            float pulse=step(0.,dt)*(1.-smoothstep(.036,.42,dt));
+            float trail=1.-smoothstep(.045,.54,dt);
+            float cut=pulse*(1.-smoothstep(-.05,.065,v-dt*14.-.115));
+            float range=1.-smoothstep(.14,j==2?.62:.39,abs(v));
+            float w=abs(d);
+            edge+=n*sign(d)*.007*cut*range*exp(-7.*w);
+            energy+=cut*range*(.31*exp(-54.*w)+1.22*exp(-430.*w));
+            seam+=range*step(0.,dt)*trail*exp(-899.*w);
+          }
+          uv=clamp(uv+edge*rift.w,0.,1.);
+        }
+        vec3 c=texture2D(image,uv).rgb;
         float z=zAt(st);
         float radius=focus>0.?smoothstep(.225,2.45,abs(z-focus))*min(5.4,.0044/pixel.y):0.;
         if(radius>.02){
@@ -410,6 +433,23 @@ export function pipeline(renderer,scene,camera,lights){
         vec3 x=(c+glow)*exposure*(1.075-.94*falloff);
         x=max(vec3(0.),(x*(1.97*x+.156))/(x*(1.92*x+1.04)+.229)-.005);
         x=mix(vec3(dot(x,vec3(.2126,.7152,.0722))),x,1.035);
+        if(rift.w<0.){
+          vec2 p=(st-rift.xy)*vec2(pixel.y/pixel.x,1.);
+          float t=rift.z;
+          float spark=exp(-abs(t-.006)*24.);
+          float gleam=smoothstep(-.45,-.219,t)*(1.-smoothstep(-.19,-.018,t));
+          float back=smoothstep(.122,.76,abs(z-focus));
+          x=mix(x,x*vec3(.14,.251,.45),back*.91);
+          x*=1.-smoothstep(.044,.58,falloff)*.64;
+          float ray=exp(-abs(p.y+.015*p.x)*254.-abs(p.x)*4.);
+          float star=exp(-length(p)*17.)+ray+exp(-abs(p.x-p.y*.55)*118.-abs(p.y)*13.)*.65;
+          x+=vec3(.47,.858,1.26)*star*(spark*1.8+.582*gleam);
+        }else if(rift.w>0.){
+          float still=(1.-smoothstep(.382,.794,rift.z))*rift.w;
+          float light=clamp(energy,0.,1.);
+          x*=mix(vec3(1.),vec3(.34,.585,.801),still*(1.-light));
+          x+=energy*vec3(.184,.727,1.141)+vec3(.872,1.,1.)*seam;
+        }
         if(transition!=0.){
           float q=abs(transition),cut=sin(q*3.14159);
           bool lord=transition<0.;
@@ -452,7 +492,9 @@ export function pipeline(renderer,scene,camera,lights){
     shadow.setSize(U.shadowSize.value,U.shadowSize.value)
     lastLight.x=-1000
   }
-  function render(t,plane,focus,exposure,reflections,transition=0){
+  function render(t,plane,focus,exposure,reflections,transition=0,rift=null){
+    if(rift)settings.rift.value.copy(rift)
+    else settings.rift.value.w=0
     settings.transition.value=transition
     // Close over the last exploration frame, then open onto the live battle.
     if(transition&&Math.abs(transition)<.5){

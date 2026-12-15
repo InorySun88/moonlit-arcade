@@ -321,7 +321,7 @@ async function boot(){
       nearby.position.set(arena.x+2.52,1.97,-.21)
       nearby.color.setHex(arena.lord?0xff4145:0xffbd91);nearby.intensity=arena.lord?2.17:.83
       world.update(camera.position)
-      pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition)
+      pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition,arena.rift)
       return
     }
     nearby.color.setHex(0xffad63)

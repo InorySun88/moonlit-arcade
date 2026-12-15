@@ -425,9 +425,10 @@ for(let i=0;i<5;i++){
   // In portrait the grounded dash must stay in shot. The insert ends before the first debit.
   camera.aspect=.46
   const origin=hero.root.position.clone(),before=hits.length
-  let furthest=origin.z,insert=false,returned=false
+  let furthest=origin.z,insert=false,returned=false,flashes=0
   for(let n=0;duel.locked&&n<120;n++){
-    const {depth}=frame()
+    const {depth,rift}=frame()
+    if(rift.w<0&&Math.abs(rift.z)<.029)flashes++
     const p=hero.root.position
     if(i===3){
       assert(!depth&&camera.position.z>5)
@@ -443,11 +444,12 @@ for(let i=0;i<5;i++){
   }
   assert(!duel.locked&&hero.root.position.z<1)
   if(i===3)assert(furthest-hero.root.position.z>.88)
-  else assert(returned&&hits.length===before+3)
+  else assert(returned&&flashes&&hits.length===before+3)
   frame()
 }
 assert.deepEqual(beats.filter(c=>c.form).map(c=>c.form),[1,2,3,4,5])
-assert.equal(sounds.filter(s=>s==='sheathe').length,1)
+assert.deepEqual(sounds.filter(s=>['slide','sheathe','rift'].includes(s)),['slide','sheathe','rift','rift','rift'])
+assert.equal(beats.find(c=>c.form===4).pierce,true)
 assert.equal(vs.state.battle.hp,12)
 assert.equal(vs.chain.count,7)
 assert.equal(vs.chain.remaining>1.9,true)
@@ -488,3 +490,42 @@ duel.run(act('play',0,guard).events,{type:'play'});idle()
 assert.deepEqual(bonuses,[['player','shield',14],['player','mirror',1]])
 duel.close()
 console.log('Fixed third-person view, first-person option, five forms, portrait framing, saved stair height, stacked buffs and blood limit passed.')
+
+// Exercise the real equipment, cards and motion clocks against a throwaway opponent.
+const {practice,disciplines}=await import('./dist/practice.js')
+const {face}=await import('./dist/satchel.js')
+const field=newRun(73,null)
+field.begin()
+const savedBefore=JSON.stringify(field.state),drill=practice(field.state)
+const weapons=new Set(),skills=new Set()
+camera.aspect=1.6
+duel=createCombat(field)
+duel.begin({beat(c){if(c.kind==='strike')weapons.add(c.family)},hit(h,p){assert(p.toArray().every(Number.isFinite))},boost(){},complete(){}},drill)
+duel.skip()
+for(const [style,d] of Object.entries(disciplines)){
+  drill.choose(style)
+  duel.equip(style)
+  for(const [index,id] of d.cards.entries()){
+    // Supply the resources needed by the conditional Lotus and Mirror finishers.
+    const b=drill.state.battle
+    if(style==='lotus')b.enemies[0].lotusMarks=5
+    if(style==='mirror')b.mirrorEchoes=['锋','潮','壁']
+    assert(fs.existsSync('dist/'+face(G.definition(drill.state,id))),id)
+    const action={type:'play',index},result=drill.dispatch(action)
+    assert(result.ok,id+' '+result.reason)
+    assert(!result.events.some(e=>e.type==='cast-interrupted'))
+    if(id==='katana_isshin')assert(result.events.some(e=>e.type==='evade'))
+    duel.run(result.events,action)
+    idle()
+    for(const hand of [hero.grip,hero.offhand]){
+      hand.updateWorldMatrix(true,false)
+      assert(hand.matrixWorld.elements.every(Number.isFinite),id)
+    }
+    skills.add(id)
+  }
+}
+duel.close()
+assert.equal(weapons.size,8)
+assert.equal(skills.size,216)
+assert.equal(JSON.stringify(field.state),savedBefore)
+console.log('Rehearsed 216 cards across 24 styles and eight weapons without changing campaign state.')

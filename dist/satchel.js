@@ -12,7 +12,7 @@ export function description(c){
 const schoolArt={link_style_oboro:'katana_swallow',link_style_lotus:'katana_lotus_crown',link_style_mirror:'katana_mirror_moon'}
 export function face(c){
   const id=actual(c)
-  return illustration(/^katana_/.test(id)?'card_'+id:schoolArt[id]?'card_'+schoolArt[id]:
+  return illustration(/^(katana_|arts_|tech_|weapon_)/.test(id)?'card_'+id:schoolArt[id]?'card_'+schoolArt[id]:
     /lord|nine_tail|fox/.test(id)?'lord_0':/secret|rose/.test(id)?'secret_0_0':/guard|ward/.test(id)?'gear_offhand':'gear_weapon')
 }
 const categories={weapon:'art/gear_weapon',offhand:'art/gear_offhand',head:'textures/study-a01-bow',armor:'textures/study-c01-bodice',boots:'textures/study-c04-boots',accessory:'textures/study-a03-bat'}
@@ -41,7 +41,7 @@ const action=(code,text,cls='',why='')=>'<button class="'+cls+'" data-do="'+html
 const row=(id,c,n='',right='')=>'<div class="indexCard"><img src="'+face(c)+'" alt=""><div><strong>'+html(c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p></div>'+right+'</div>'
 const stats=g=>Object.entries(G.gearStats(g)).map(([k,n])=>stat(k,n)).join('　')
 
-export function createSatchel(trip,refresh){
+export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
   let tab='gear',chosen,filter='',draft=[],confirm='',page='draw'
@@ -80,14 +80,15 @@ export function createSatchel(trip,refresh){
   function deck(){
     const n=counts(draft),error=G.arsenal.legal(s,draft)
     const deckName=G.arsenal.preset(s)
-    const btn=Object.entries({oboro:'朧月流',lotus:'红莲流',mirror:'镜华流'}).map(([k,v])=>action('preset '+k,v,deckName===k?'picked':'')).join('')
+    const unlocked=Object.fromEntries(Object.entries(catalog.arsenal.styles).filter(([,d])=>s.weaponTypesOwned.includes(d.weapon)).map(([k,d])=>[k,d.name]))
+    const btn=action('practice','演武场','accent')+Object.entries({oboro:'朧月流',lotus:'红莲流',mirror:'镜华流',...unlocked}).map(([k,v])=>action('preset '+k,v,deckName===k?'picked':'')).join('')
     const cards=Object.entries(s.souls.red).filter(([k,n])=>n>0&&catalog.cards[k])
     cards.sort(([a],[b])=>Number(!n.has(a))-Number(!n.has(b)))
     const list=cards.map(([id,owns])=>{
       const c=G.definition(s,id),amt=n.get(id)||0
       return row(id,c,'费用 '+c.cost+'　持有 '+owns,'<div class="counter">'+action('minus '+id,'−','',''+(!amt?'尚未编入':''))+'<b>'+amt+'</b>'+action('plus '+id,'＋','',amt>=owns?'已达持有上限':'')+'</div>')
     }).join('')
-    return '<div class="strip rule">'+btn+'<b>编组 '+draft.length+' / '+s.deckMax+'</b>'+action('reset','重置')+action('apply','应用牌组','accent',error)+'</div><p class="rule">'+html(error||'选择流派即可换装原版预设。自选卡牌后点击应用牌组。')+'</p><div class="scroll codex">'+list+'</div>'
+    return '<div class="strip rule">'+btn+'<b>编组 '+draft.length+' / '+s.deckMax+'</b>'+action('reset','重置')+action('apply','应用牌组','accent',error)+'</div><p class="rule">'+html(error||'演武场可试用全部八类武器，不影响存档。选择流派可换装已解锁的牌组。')+'</p><div class="scroll codex">'+list+'</div>'
   }
   function reserve(){
     const labels={details:'战况',draw:'抽牌堆',discard:'墓地',excluded:'除外区',hand:'手牌'}
@@ -165,6 +166,7 @@ export function createSatchel(trip,refresh){
     let edit=null,msg=''
     confirm=''
     if(type==='close')return menu.close()
+    if(type==='practice'&&!s.battle){menu.close();train();return}
     if(type==='tab'){tab=id;draft=s.deck.slice()}
     if(type==='page')page=id
     if(type==='slot'){filter=id;chosen=s.equipment[id]||s.items.find(g=>g.slot===id)?.uid}

@@ -1,4 +1,5 @@
 import {G,equipment,actual,isLord,chainSeconds} from './rpg.js'
+import {practice,disciplines} from './practice.js'
 import {createSatchel,html,description,illustration,face,gains,meter} from './satchel.js'
 
 const $=id=>document.getElementById(id)
@@ -27,11 +28,18 @@ const textOf=(id,def,s)=>id==='katana_combo'?waterText(s):({
   katana_swallow:'三段 60% · 必中',
   katana_zanshin:'回复 2 费 · 结束连击'
 }[id]||String(def.desc||def.description||def.tier||'').split(/[。；]/)[0])
-export function createPlay({trip,duel,camera,release,reset,hint,preferences,sound,translate}){
-  const s=trip.state,field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
+export function createPlay({trip:campaign,duel,camera,release,reset,hint,preferences,sound,translate}){
+  let trip=campaign,s=trip.state,sequence=[],oldSpeed
+  const field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   if(matchMedia('(any-pointer:coarse)').matches)$('tipLine').textContent='点敌人锁定 · 轻触看牌 · 再点或上滑出牌'
   let auto=false,speed=1,discard=-1,autoTimer,infoTimer,hoverTimer,noticeTimer,selection=-1,queued=null,drag=null
-  const open=createSatchel(trip,fieldUI)
+  const tip=$('tipLine').textContent
+  const open=createSatchel(trip,fieldUI,()=>{
+    trip=practice(campaign.state)
+    s=trip.state
+    oldSpeed=speed;speed=1
+    begin()
+  })
   function fieldUI(){
     if(!trip.active)return
     const prompt=trip.prompt(),r=trip.current(),lord=isLord(r)
@@ -104,32 +112,38 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
   }
   function partyStatus(b){
     const party=G.actorHP(s),total=G.actorMax(s)
-    const state=G.katana.stanceText(s),style=G.arsenal.preset(s),queue=school.queue(b)
+    const state=G.katana.stanceText(s),style=trip.style||G.arsenal.preset(s),queue=school.queue(b)
     const tokens=queue.length||style==='mirror'?'<div class="schoolTokens">镜影　'+[0,1,2].map(i=>'<i>'+html(queue[i]||'·')+'</i>').join('')+'</div>':
       style==='lotus'||school.total(b)?'<div class="schoolTokens">全场莲印　'+school.total(b)+'</div>':''
     $('duelist').innerHTML=playerPic+'<div><div class="row"><strong>'+html(b.summon?.name||'银绫')+'</strong><em>Lv. '+s.lv+'</em>'+tag('护盾',b.block)+'</div>'+
-      hp('player',party,total)+'<div class="metas">'+html(state?'一闪蓄力':schools[style]||'自选牌组')+'　'+(b.turnKatanaDiscount?tag('本回合减费',b.turnKatanaDiscount):b.nextDiscount?'<span class="tag">下张刀卡 −1</span>':'')+effects(b)+'</div>'+tokens+'</div>'
+      hp('player',party,total)+'<div class="metas">'+html(state?'一闪蓄力':schools[style]||disciplines[style]?.name||'自选牌组')+'　'+(b.turnKatanaDiscount?tag('本回合减费',b.turnKatanaDiscount):b.nextDiscount?'<span class="tag">下张'+html(b.nextDiscount.types?.[0]||'')+'卡 −1</span>':'')+effects(b)+'</div>'+tokens+'</div>'
   }
   function status(){
     const b=s.battle
     if(!b)return
     const intent=G.intent(s)
     partyStatus(b)
-    $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
-    $('adversaries').innerHTML=b.enemies.map((u,i)=>{
-      if(u.hp<=0)return ''
-      const selected=i===b.enemyIndex
-      const phase=u.lockCast?'蓄力':({burst:'爆发',down:'倒地'})[u.bossMode]
-      const gauge=tag('怒气',meter(u.rage))+(u.lockCast?.lock?'<span class="tag">锁血</span>':'')+(selected?tag('打断所需命中',intent?.interruptLeft):'')
-      const tags=tag('护盾',u.enemyBlock)+tag('莲印',school.marks(u))+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
-      return button('target '+i,'<div><div class="row"><em>Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
-        hp(u.instanceId,u.hp,u.maxhp)+'<div class="metas">'+(selected?'<span class="intent">◇ '+html(phase?phase+' · ':'')+html(intent?.name||'行动')+'</span>':'')+tags+'</div></div>'+
-        facePic(illustration(u.monsterId)),(selected?'marked ':'')+'enemy')
-    }).join('')
-    const gauges=G.actionGauges(s)
-    $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')
-    $('order').hidden=gauges.length<3
-    $('arenaTools').innerHTML=button('speed','× '+speed)+button('auto',auto?'停止托管':'自动',auto?'on':'')+
+    if(trip.style){
+      $('turn').innerHTML='<span>演武场</span><em>不计入进度</em>'
+      $('adversaries').innerHTML='<div class="practiceFoe">残翼石像鬼<em>演武幻影</em></div>'
+      $('order').hidden=true
+    }else{
+      $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
+      $('adversaries').innerHTML=b.enemies.map((u,i)=>{
+        if(u.hp<=0)return ''
+        const selected=i===b.enemyIndex
+        const phase=u.lockCast?'蓄力':({burst:'爆发',down:'倒地'})[u.bossMode]
+        const gauge=tag('怒气',meter(u.rage))+(u.lockCast?.lock?'<span class="tag">锁血</span>':'')+(selected?tag('打断所需命中',intent?.interruptLeft):'')
+        const tags=tag('护盾',u.enemyBlock)+tag('莲印',school.marks(u))+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
+        return button('target '+i,'<div><div class="row"><em>Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
+          hp(u.instanceId,u.hp,u.maxhp)+'<div class="metas">'+(selected?'<span class="intent">◇ '+html(phase?phase+' · ':'')+html(intent?.name||'行动')+'</span>':'')+tags+'</div></div>'+
+          facePic(illustration(u.monsterId)),(selected?'marked ':'')+'enemy')
+      }).join('')
+      const gauges=G.actionGauges(s)
+      $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')
+      $('order').hidden=gauges.length<3
+    }
+    $('arenaTools').innerHTML=button('speed','× '+speed)+(trip.style?button('exitPractice','退出演武'):button('auto',auto?'停止托管':'自动',auto?'on':''))+
       button('view',duel.shoulder?'主观':'全景','angleSwitch')+button('sound','','voice')+
       button('settings',symbol('config'),'voice')
     voice()
@@ -139,6 +153,33 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     drawHand()
   }
   function resources(b){
+    const end=$('turnEnd')
+    if(trip.style){
+      if(!$('stylePick')){
+        const groups={}
+        for(const [key,d] of Object.entries(disciplines)){
+          const type=d.weapon==='特殊'?'秘械':d.weapon||'太刀'
+          groups[type]=(groups[type]||'')+'<option value="'+key+'">'+type+' · '+html(d.name)+'</option>'
+        }
+        $('resources').innerHTML='<select aria-label="演武流派" id="stylePick">'+Object.entries(groups).map(([group,list])=>'<optgroup label="'+group+'">'+list+'</optgroup>').join('')+'</select>'
+        $('stylePick').onchange=e=>{
+          if(duel.locked){e.target.value=trip.style;return}
+          e.target.blur();command('cancel')
+          trip.choose(e.target.value)
+          duel.equip(trip.style)
+          status()
+        }
+      }
+      $('stylePick').value=trip.style
+      const value=G.arsenal.live(s,trip.style)
+      $('remedies').textContent=value||'招式可重复使用'
+      const label=trip.style==='oboro'?'五式连演':'连招演示'
+      end.setAttribute('aria-label',label+'（空格）')
+      end.innerHTML='<span>'+label+'</span><small>DEMO</small>'
+      end.classList.remove('needed')
+      return
+    }
+    end.setAttribute('aria-label','结束回合（空格）')
     const energy=b.energy
     $('resources').innerHTML='<div class="aether"><b>'+energy+'</b><em> / '+s.energyMax+'</em></div><div><span class="caption">行动费用</span><div class="orbs">'+
       Array.from({length:Math.max(s.energyMax,energy)},(_,i)=>'<i class="'+(i<energy?'lit':'')+'"></i>').join('')+'</div></div>'
@@ -162,7 +203,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     for(const [index,id] of b.hand.entries()){
       const c=G.definition(s,id),origin=actual(c),cost=G.cardCost(s,id)
       const why=discard<0?G.cardReason(s,index):index!==discard&&isKatana(s,c)?'':'请弃置另一张刀卡'
-      const offset=index-(n-1)/2
+      const offset=trip.style?0:index-(n-1)/2
       // Match physical copies, keeping the pressed card alive when a discount expires.
       const at=old.findIndex(card=>card.dataset.id===id)
       const card=at<0?document.createElement('button'):old.splice(at,1)[0]
@@ -241,6 +282,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     if(duel.locked){
       if(!canLink())return
       if(action.type==='play'){
+        sequence=[]
         queued=queued?.index===action.index?null:action
         selection=discard=-1
         $('explain').hidden=true
@@ -379,6 +421,11 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     if(trip.receipt){auto=false;clearTimeout(autoTimer);result();return}
     if(!s.battle)return
     status()
+    if(sequence.length){
+      const i=sequence.shift()
+      if(!G.cardReason(s,i))return use(i)
+      sequence=[]
+    }
     if(queued){
       const next=queued
       queued=null
@@ -405,7 +452,8 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     if(duel.active)return
     release()
     selection=discard=-1
-    hud.className=''
+    hud.className=trip.style?'training':''
+    $('tipLine').textContent=trip.style?'1–9 试招　·　切换流派可混搭连击　·　不消耗费用':tip
     queued=null
     hand.replaceChildren()
     chainBox.hidden=true
@@ -414,10 +462,11 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     document.body.classList.add('fighting')
     hud.hidden=false
     if(s.battle)status()
-    duel.begin({beat,hit,boost,complete,chain})
+    duel.begin({beat,hit,boost,complete,chain,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
   function end(){
     cancelDrag();toggleAuto(false);duel.close()
+    if(trip.style){trip=campaign;s=trip.state;speed=oldSpeed;sequence=[]}
     hud.hidden=true;document.body.classList.remove('fighting')
     $('numbers').replaceChildren()
   }
@@ -429,6 +478,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
   function command(code){
     if(!code)return
     const [type,value]=code.split(' ')
+    if(type==='exitPractice'&&trip.style){end();fieldUI();return}
     if(type==='settings')return preferences()
     if(type==='sound')return sound().then(voice)
     if(type==='skip')return duel.skip()
@@ -437,11 +487,19 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
       $('arenaTools').querySelector('.angleSwitch').textContent=duel.shoulder?'主观':'全景'
       return
     }
-    if(type==='speed'){speed=speed===1?2:speed===2?3:1;$('arenaTools').querySelector('button').textContent='× '+speed;return}
-    if(type==='auto')return toggleAuto(!auto)
+    if(type==='speed'){speed=speed===1?2:speed===2?3:speed===3&&trip.style?.5:1;$('arenaTools').querySelector('button').textContent='× '+speed;return}
+    if(type==='auto'&&!trip.style)return toggleAuto(!auto)
     if(type==='cancel'){
       cancelDrag()
-      queued=null;discard=selection=-1;drawHand();$('explain').hidden=true;return
+      queued=null;sequence=[];discard=selection=-1;drawHand();$('explain').hidden=true;return
+    }
+    if(trip.style){
+      if(type!=='endTurn'||duel.locked)return
+      const k=trip.style
+      trip.endChain()
+      sequence=({oboro:[0,0,0,0,0],lotus:[0,2,0,8],mirror:[0,1,2,8]})[k]||[0,1,5,8]
+      use(sequence.shift())
+      return
     }
     if(type==='target')return act({type:'selectEnemy',index:+value})
     if(duel.locked)return
@@ -522,7 +580,7 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
     if(!canLink())return
     if(selection>=0)command('cancel')
     const target=duel.pick(e.clientX/innerWidth,e.clientY/innerHeight)
-    if(target>=0)command('target '+target)
+    if(target>=0&&!trip.style)command('target '+target)
   }
   function key(e){
     const k=e.code
@@ -532,8 +590,9 @@ export function createPlay({trip,duel,camera,release,reset,hint,preferences,soun
       if(name)fieldAction(name)
       return !!name
     }
+    if(e.target.tagName==='SELECT')return false
     if(e.repeat)return true
-    if(k==='Escape'){if(drag||queued||discard>=0||selection>=0)command('cancel');else preferences()}
+    if(k==='Escape'){if(drag||queued||sequence.length||discard>=0||selection>=0)command('cancel');else if(trip.style)command('exitPractice');else preferences()}
     else if(k==='Space'||k==='Enter'){
       if(duel.locked)duel.skip()
       else if(trip.receipt)depart()

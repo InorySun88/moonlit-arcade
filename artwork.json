@@ -129,5 +129,70 @@
       "dist/art/secret_0_0_special.webp": "assets/cards/uploads/06d921a0c78ed5978587dab85669c680456a3f6e7ac0b224ab7d389050ae30b7.png",
       "dist/art/secret_0_0_ultimate.webp": "assets/cards/uploads/3688e1f7e9e1c8489daa989d83ee3621ef6f99ce9b1f8ff620081bf30fc86382.png"
     }
+  },
+  "corridorBosses": {
+    "collection": "giant-boss-art/overnight-500/REVIEW.html",
+    "portraits": {
+      "dist/art/court_ember.webp": {
+        "id": "MB-0493",
+        "name": "铜烬焰心火妖",
+        "sourceSha256": "66c7fc05357e8c561bbd1ce45e9032a6f80c5f210edd79abbf6db857c65cdef1",
+        "sha256": "211faf67b499f373a32dc2ad7d15368714456fcd33ab605610fd5b665e21c47c"
+      },
+      "dist/art/court_thread.webp": {
+        "id": "MB-0433",
+        "name": "亡烛缝影人偶姬",
+        "sourceSha256": "f0734b19e07f215a42969f2b7803cd97ccd36d37b5173081841609fa451de6e5",
+        "sha256": "90386a4ce652ec9125fdd011ccc45d476579e03d2708ab823cc004d77792df58"
+      },
+      "dist/art/court_tide.webp": {
+        "id": "MB-0456",
+        "name": "铜烬深海人鱼女帝",
+        "sourceSha256": "1f16399cde8dde1c4797cb6f170ee2c2c200a8d254d998ad1c6299b5568819f6",
+        "sha256": "6655fde9b27e64859e0facbd60c6a4b9086a4496e10d8fa64961aa7c47308031"
+      },
+      "dist/art/court_frost.webp": {
+        "id": "MB-0455",
+        "name": "铜烬白霜雪女",
+        "sourceSha256": "bca2d120a074ef36e17d0c24d1f877bfad41e484b1f91e9ba6ea064107d53e55",
+        "sha256": "982a4188e9db28478f38dc62fd880e515a0ea3fd767112e8cd8f952a218f840f"
+      },
+      "dist/art/court_raven.webp": {
+        "id": "MB-0410",
+        "name": "亡烛雷羽鸦天狗",
+        "sourceSha256": "d1e5d197e2144b24f21962fa8c6cd75aa49d4e9586632f24d730a296b55acf3b",
+        "sha256": "82295bcfb2b8f19a45a31855292ee958e23d30b01c3d9283b06021f73d6de978"
+      },
+      "dist/art/court_moth.webp": {
+        "id": "MB-0420",
+        "name": "亡烛月粉蛾后",
+        "sourceSha256": "86286e0f7bdf01f3fd772a654d1f9dca4b527df5d389c60807ded0af49800bb1",
+        "sha256": "2e034a4ad1b91de88692659e12bda6d39d2ef412a7f955d0055a7565822be544"
+      },
+      "dist/art/court_bull.webp": {
+        "id": "MB-0417",
+        "name": "亡烛玄角牛魔女",
+        "sourceSha256": "afbb468dea05b34023df30a2367a0f0cd3daa3cb83454561e6f96a0dde81aab9",
+        "sha256": "0976f51a1eeaa1bdc7fb596b127bc4ea995517ffde409ba646a0d7594f3c8d1b"
+      },
+      "dist/art/court_gear.webp": {
+        "id": "MB-0441",
+        "name": "亡烛齿轮魔姬",
+        "sourceSha256": "8aedad4a341e17c8c3681978c83ff81e0e1ab3f7899a5ed4695ff024c9e27271",
+        "sha256": "a6e79027b5a2661a1b6af71f91c773ef87076c2583fb57e8e4cfe4b9404cdd74"
+      },
+      "dist/art/court_grove.webp": {
+        "id": "MB-0476",
+        "name": "铜烬古木树妖女王",
+        "sourceSha256": "17263546a89850a5b236a52611b7cf91743ff02faecd25a8887e53588cc0d7b6",
+        "sha256": "8cb9965ce684166499fba2fea56f925dcf1daf8f76fe3d657882b1c2ea3d751b"
+      },
+      "dist/art/court_drake.webp": {
+        "id": "MB-0468",
+        "name": "铜烬逆鳞龙姬",
+        "sourceSha256": "8ab074543d8693b640275a211c01b1d0b8b18928a0b51702dcfa6aba61f4e1af",
+        "sha256": "6679f685f2251a4802f429dbf7e76c3923b5477033c348d7b2de30b2a75da337"
+      }
+    }
   }
 }

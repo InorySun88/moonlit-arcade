@@ -56,7 +56,7 @@ if(fs.existsSync('../dist/soul-engine.js')){
 const required=Object.keys(catalog.cards).filter(id=>id.startsWith('katana_')).map(k=>'card_'+k)
 assert.equal(catalog.revision,122)
 assert.equal(required.length,39)
-for(const k of [...required,...G.CORRIDOR_ENCOUNTERS.map(([id])=>id),'lord_0','secret_0_0'])assert(fs.existsSync('dist/art/'+k+'.webp'),k)
+for(const k of [...required,...G.court.roster,...G.CORRIDOR_ENCOUNTERS.map(([id])=>id),'lord_0','secret_0_0'])assert(fs.existsSync('dist/art/'+k+'.webp'),k)
 for(const t of map.tiles.values())assert(t.cell&&j.room(t.id))
 assert.equal(new Set(Array.from(map.tiles.values(),t=>t.id+'/'+t.cell)).size,205)
 const first=run=>{
@@ -64,7 +64,9 @@ const first=run=>{
   go(0,6,run)
   assert.equal(run.prompt(),'休息并存档')
   go(1,1,run)
-  assert.equal(run.state.battle?.name,'烬灯蛇妖')
+  assert.equal(run.state.battle?.name,'焰心火妖')
+  assert.equal(run.state.battle.kind,'boss')
+  assert.equal(run.state.battle.enemies[0].rewardKind,'normal')
 }
 first(j)
 // First launch and a pre-collection save, including its separate rollback inventory.
@@ -116,14 +118,16 @@ const choose=(s,id)=>{
   if(find(s,d=>d.origin===id)<0)assert(G.arsenal.seek(s,d=>d.origin===id),id)
   return find(s,d=>d.origin===id)
 }
-assert.deepEqual([s.hp,s.atk,s.def,s.battle.hp,s.battle.energy,s.battle.hand.length,s.deck.length],[220,19,7,28,0,5,24])
+assert.deepEqual([s.hp,s.atk,s.def,s.battle.hp,s.battle.energy,s.battle.hand.length,s.deck.length],[220,19,7,186,0,5,24])
 const normal=act('play',G.combos.hint(s))
 assert(normal.ok&&normal.events.some(e=>e.type==='damage'))
-assert(s.battle.heat>0&&s.battle.hp<28)
+assert(s.battle.heat>0&&s.battle.hp<186)
 assert.equal(newRun().state.battle.hp,s.battle.hp)
+assert.equal(newRun().state.battle.roomBossId,null)
 for(let i=0;s.battle&&i<5;i++)assert(act('auto').ok)
 assert(j.receipt.xp>0&&j.receipt.gold>0&&j.receipt.items[0].name)
-assert.equal(newRun().receipt.monster,'烬灯蛇妖')
+assert.equal(newRun().receipt.monster,'焰心火妖')
+assert(!s.relics.includes('月影钥匙')&&!s.bossCopies.boss_lord_0)
 j.leave()
 go(1)
 assert(!s.battle)
@@ -242,20 +246,65 @@ fallen.begin();fallen.leave()
 assert.equal(fallen.state.node,18)
 assert.equal(fallen.state.hp,fallen.state.maxhp)
 assert.equal(map.at(fallen.place.x,fallen.place.z).id,18)
+// Reload a partially cleared legacy room twice, with the second enemy selected.
+{
+  const old={...storage},test=newRun(2,old)
+  test.begin();go(4,1,test)
+  const data=JSON.parse(old[slot]),b=data.state.battle
+  const [fallen,target]=b.enemies
+  Object.assign(fallen,{monsterId:'mob_0_0',kind:'normal',hp:0,deathResolved:true})
+  Object.assign(target,{monsterId:'mob_0_1',kind:'normal',hp:25,maxhp:100})
+  Object.assign(b,{monsterId:target.monsterId,enemyIndex:1,kind:'normal',heat:63,hp:25,maxhp:100})
+  for(const id of G.court.roster)delete b.monsterData[id]
+  old[slot]=JSON.stringify(data)
+  const restored=newRun(2,old),live=restored.state.battle
+  assert.equal(live.enemyIndex,1)
+  assert.equal(live.hp,Math.round(live.maxhp/4))
+  assert.equal(live.enemies[0].hp,0)
+  assert.equal(live.heat,63)
+  assert.deepEqual(live.hand,b.hand)
+  assert.equal(live.monsterId,'court_raven')
+  restored.begin();restored.save()
+  const again=newRun(2,old).state.battle
+  assert.equal(again.hp,live.hp)
+  assert.equal(again.roomBossId,null)
+}
 const party=newRun(2,null)
 party.begin();go(0,6,party);go(4,1,party)
 const multi=party.state.battle
 assert.equal(multi.enemies.length,2)
+assert.notEqual(multi.enemies[0].monsterId,multi.enemies[1].monsterId)
 assert(act('selectEnemy',1,party).ok)
 const result=act('play',choose(party.state,'katana_basic'),party)
 assert.equal(result.events.find(e=>e.type==='damage').target,multi.enemies[1].instanceId)
 assert.equal(multi.enemies[0].hp,multi.enemies[0].maxhp)
-console.log('Gear, checkpoints, defeat, targeting and saves passed.')
+// One wide strike can lock two independent casts. Stagger only the selected one.
+G.effect(party.state,{op:'damage',targetMode:'all',mult:10},{source:'player',guaranteedHit:true,imbalance:0})
+G.afterAction(party.state,true)
+assert(multi.enemies.every(e=>e.lockCast&&e.lockHp===e.hp))
+assert.equal(multi.enemyIndex,1)
+G.damageEnemy(party.state,120,'physical',{imbalance:150})
+G.afterAction(party.state,true)
+assert(multi.enemies[0].lockCast&&!multi.enemies[1].lockCast&&multi.enemies[1].lockHp===undefined)
+
+const waves=newRun(2,null)
+waves.begin();go(8,1,waves)
+const sequence=waves.state.battle
+assert.equal(sequence.waves.length,2)
+for(let n=0;waves.state.battle&&n<24;n++){
+  assert(sequence.enemies.every(e=>e.kind==='boss'&&G.court.roster.includes(e.monsterId)&&Number.isFinite(e.rage)))
+  assert(act('auto',0,waves).ok)
+}
+assert.equal(sequence.wave,3)
+assert.equal(waves.receipt.outcome,'win')
+assert(sequence.allDefeated.every(e=>waves.state.bestiary[e.monsterId].seen>0))
+console.log('Gear, checkpoints, defeat, targeting, simultaneous locks, waves and saves passed.')
 // Play through the area without changing character, enemy, deck or reward data.
 const won=[],played=new Set()
 function resolve(){
   const b=s.battle
   for(let n=0;s.battle&&n<55;n++){
+    if(!b.roomBossId)assert(b.enemies.every(e=>e.kind==='boss'&&G.court.roster.includes(e.monsterId)))
     const a=act('auto')
     assert(a.ok,a.reason)
     for(const clip of cues(a.events,{type:'auto'},!!b.roomBossId)){
@@ -276,6 +325,8 @@ for(const t of map.tiles.values()){
   if(s.battle)resolve()
 }
 assert(won.length>20&&s.explorationAbilities.double_jump)
+assert(G.court.roster.every(id=>s.bestiary[id]?.kills>0))
+assert(!s.demoComplete&&!s.relics.includes('月影钥匙'))
 assert(s.lv>1)
 go(18);assert(j.interact().rest)
 for(const id of [43,44,45,46]){
@@ -312,7 +363,7 @@ console.log(won.length-4+' field encounters, lord victory, respawn lock and all 
 import * as T from './dist/vendor/three.js'
 import {createFoe} from './dist/foes.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
-for(const id of ["mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2"]){
+for(const id of [...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2"]){
  const m=createFoe(id,mat)
  m.pose(3)
  m.root.updateMatrixWorld(true)
@@ -332,7 +383,7 @@ for(const id of ["mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","m
  }
  m.release()
 }
-console.log('All 14 enemy variants have finite positions, normals and combat transforms.')
+console.log('All enemy variants have finite positions, normals and combat transforms.')
 
 // Sample the two actual combat cameras, including skip, HP lock and release.
 import {createYinling} from './dist/yinling.js'

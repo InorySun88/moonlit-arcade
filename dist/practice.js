@@ -14,12 +14,13 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     if(!G.arsenal.legal(copy,draft,family))copy.loadouts[family]=draft.slice()
     if(!custom)copy.loadouts[k]=G.arsenal.presets[style].slice()
     copy.rng=state?.rng??player.rng
-    const res=G.startBattle(copy,{practiceFamily:k,zone:0,type:'战斗',node:1,encounterIndex:0,monsters:['mob_0_2']})
+    const res=G.startBattle(copy,{practiceFamily:k,zone:0,type:'战斗',node:1,encounterIndex:0,monsters:['court_frost']})
     if(!res.ok)throw Error(res.reason)
     state=copy
     const b=copy.battle,foe=b.enemies[0]
     b.name='演武场'
     const enemy=b.monsterData[foe.monsterId],rules=enemy.demoStats||enemy
+    rules.thresholds=[];delete rules.burstSkill
     rules.randomSkills=[{id:'attack',name:'试招',power:1,targetMode:'single'}]
     delete foe.plannedIntent
     delete b.plannedIntent

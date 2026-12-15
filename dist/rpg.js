@@ -1,4 +1,5 @@
 import './combos.js'
+import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation

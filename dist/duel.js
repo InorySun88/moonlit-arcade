@@ -8,7 +8,7 @@ import {score,arcAt,footwork,formName,choreography,closing,drawLength,gesture} f
 const rest={kind:'idle',span:Infinity}
 const special=/^boss_|swallow|raikiri|leap|senba|gesshoku|mumyo|oborozuki|danchou|isshin|_crown|_blaze|_dawn|_moon|thunder/
 const flourish=(q,a,b,c,d)=>fade(q,a,b)*(1-fade(q,c,d))
-const spell=/cc003|cc005|cc010|cc007|ch3007|lord|secret/
+const spell=/cc003|cc005|cc010|cc007|ch3007|lord|secret|court_(ember|thread|tide|frost|moth|gear|grove)/
 const blue=0x80e5ff,gold=0xffc365,red=0xff244b
 const heroPoint=V(0,0,2.13)
 const weaponColors={daggers:0xff638c,greatsword:0xffd78a,hammer:0xff7b3a,spear:0x69ffdc,bow:0x89dfff,whip:0xff5688,special:0xc3a0ff}
@@ -31,7 +31,7 @@ const activeColor=values=>{
 }
 const enemyLayout=[
   [[0,0,-1.35]],
-  [[-.926,0,-1.035],[.97,0,-1.687]],
+  [[-1.052,0,-1.035],[1.049,0,-1.582]],
   [[0,0,-.733],[-1.32,0,-1.713],[1.32,0,-1.728]]
 ]
 // Keep event order and per-hit damage. The engine may replace the battle on the last hit.
@@ -123,7 +123,7 @@ export function cues(events,action,lord){
     }
     const strike=kind==='strike',enemy=kind==='enemy'
     clip.magic=strike&&(id==='boss_lord_0'||!hits.some(h=>h.type==='damage'&&h.target!=='player'||['miss','evade','dodge'].includes(h.type)))
-    clip.special=strike&&(clip.ultimate||special.test(id))||enemy&&lord&&(/burst|bloodlimit|ulti/.test(id)||/burst|ultimate/.test(clip.phase)||clip.turn===1)
+    clip.special=strike&&(clip.ultimate||special.test(id))||enemy&&(/burst|bloodlimit|ulti/.test(id)||/burst|ultimate/.test(clip.phase)||lord&&clip.turn===1)
     if(clip.special&&!(id==='katana_isshin'&&clip.magic)){
       out.push({kind:'portrait',name,id,source,artId:clip.artId,phase:clip.phase,tint:clip.tint,technique:clip.technique,span:clip.technique?.82:.64})
     }
@@ -159,7 +159,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   const actors=new Map(),stage=lights.sky.material.uniforms.stage
   const pos=V(),target=V(),point=V(),dir=V(),from=V(),to=V(),focus=V()
   const rift=new T.Vector4()
-  let queue=[],clip=rest,age=0,clock=0,freeze=0,shake=0,home=0,lord=false,locked=false
+  let queue=[],clip=rest,age=0,clock=0,freeze=0,shake=0,home=0,lord=false,fieldBoss=false,locked=false
   let outcome='',weapon=blue,active=false,ui=null,selected=0,readyAt=0
   let shoulder=true,buffs={},glow={}
   const basePoint=V(),anchor=V(),start=V(),landing=V(),contactPoint=V()
@@ -183,6 +183,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const b=s().battle
     if(!b)return
     buffs=buffsOf(b)
+    if(actors.size&&!b.enemies.some(e=>actors.has(e.instanceId)))clearActors()
     const line=enemyLayout[min(2,b.enemies.length-1)]
     for(const [i,e] of b.enemies.entries()){
       let a=actors.get(e.instanceId)
@@ -269,6 +270,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(a){
         const d=catalog.monsters[a.id]
         const skill=(d.demoStats||d).thresholds?.find(t=>t.id===clip.id)
+        clip.tint=a.energy
         if(warning&&skill){
           clip.name=skill.name
           if(skill.lock){
@@ -297,7 +299,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(clip.counter)boost('player','counter',1,true)
     }
     if(clip.kind==='enemy'&&buffs[clip.source]?.attack_up)boost(clip.source,'attack_up',1,true)
-    if(clip.kind==='veil')audio.effect(lord?'seal':'swish')
+    if(clip.kind==='veil')audio.effect(lord||fieldBoss?'seal':'swish')
     if(clip.kind==='portrait'||clip.kind==='intro')audio.effect('cut')
     if(clip.kind==='end')audio.effect(clip.outcome)
     if(clip.kind==='vanish')audio.effect('vanish')
@@ -368,8 +370,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     shadow.scale.set(1.81,.935,1)
     fx.clear();placeEnemies()
     const b=s().battle
-    queue=outcome?[]:[{kind:'intro',name:b.name,span:1.097,source:lord?b.enemies[0].instanceId:null,
-      phase:lord?G.bossArtPhase(s(),b.enemies[0]):null}]
+    const lead=b?.enemies[b.enemyIndex]
+    fieldBoss=!trip.style&&!!catalog.monsters[lead?.monsterId]?.fieldBoss
+    queue=outcome?[]:[{kind:'intro',name:b.name,span:1.097,source:lord||fieldBoss?lead.instanceId:null,
+      phase:lord||fieldBoss?G.bossArtPhase(s(),lead):null,tint:actors.get(lead?.instanceId)?.energy}]
     if(!outcome&&motion.checked)queue.unshift({kind:'veil',span:lord?.426:.319})
     locked=true;first()
   }
@@ -626,9 +630,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
     }
     const count=actors.size
-    let warded
-    for(const a of actors.values())if(a.root.visible&&(a.sealed||clock-a.releaseAt<.43))warded=a
-    fx.barrier(warded,clock)
+    fx.barrier(actors.values(),clock)
     let slot=0
     function showAura(key,obj){
       const g=glow[key],pulse=g?clamp(1-(clock-g.start)/.79):0
@@ -661,12 +663,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       // Fixed arena framing leaves room for the launch, contact, landing and return.
       const high=strike&&(clip.vault||clip.dive||clip.heavy||clip.arcs.some(([,y])=>Math.abs(y)>1))
       const frame=!drift?1:high?flourish(age,0,firstAt-.085,lastAt+.248,span):0
-      const side=(count===2?1.08:2.748)-narrow*(count===2?.71:1.481)
+      const side=count===2?.062:2.748-narrow*1.481
       pos.set(home+side,2.346+.268*narrow,5.26+.93*narrow+(count===2?.648*(1-narrow):0))
       const offset=!drift?.19*narrow:0
       const spread=drift&&(spin||clip.id==='katana_thunder')?flourish(age,0,.11,lastAt+.187,span):0
       const across=(count>2?.411:count>1?.373:.339)+.069*frame+.063*spread
-      target.set(home-(count===2?.124:.273)+.027*narrow+offset,.768+.036*narrow+frame*.521,.064)
+      target.set(home-(count===2?0:.273)+.027*narrow+offset,.768+.036*narrow+frame*.521,.064)
       camera.fov=Math.atan(max(.377+frame*.058,across/r))*360/PI
     }
     if(detail){

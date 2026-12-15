@@ -20,9 +20,9 @@ const definitions=s=>s.battle.hand.map(id=>G.definition(s,id))
 const mode=process.argv[4]||'endurance'
 const fights={
   lord:{node:43,type:'主Boss'},
-  first:{node:1,type:'战斗',monsters:['mob_0_0']},
-  single:{node:16,type:'战斗',monsters:['mob_0_2']},
-  pair:{node:4,type:'战斗',monsters:['corridor_cc003','corridor_cc004']}
+  first:{node:1,type:'战斗',monsters:['court_ember']},
+  single:{node:16,type:'战斗',monsters:['court_bull']},
+  pair:{node:4,type:'战斗',monsters:['court_thread','court_tide']}
 }
 assert(mode==='endurance'||Object.hasOwn(fights,mode))
 function battle(key,rng=seed,enemyCount=1,room,prepare){
@@ -32,7 +32,7 @@ function battle(key,rng=seed,enemyCount=1,room,prepare){
   if(disciplines[key])assert(G.dispatch(s,{type:'katanaPreset',key,family}).ok)
   prepare?.(s)
   s.rng=rng
-  const fight=room||{node:16,type:'战斗',monsters:Array(enemyCount).fill('mob_0_2')}
+  const fight=room||{node:16,type:'战斗',monsters:['court_bull','court_drake'].slice(0,enemyCount)}
   const res=G.startBattle(s,{zone:0,encounterIndex:0,...fight})
   assert(res.ok,res.reason)
   const b=s.battle

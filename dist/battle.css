@@ -55,6 +55,9 @@
 .enemy{text-align:right;justify-content:end;position:relative}
 .enemy .hpTrack{transform:skewX(-19deg) scaleX(-1)}
 .enemy .row{justify-content:end}
+.bossLabel{font:600 .91em var(--display);letter-spacing:.12em;color:#ffbca8}
+.bloodMark{position:absolute;inset-block:0;width:2px;background:#ffe2a4;box-shadow:0 0 0 1px #290c27b8,0 0 5px #fff5b6}
+@media(max-width:700px){.bossLabel{display:none}}
 .enemy .row strong{font-size:clamp(14px,min(1.42vw,2.32vh),25px)}
 .enemy .portrait img{object-position:50% 23%}
 .enemy .portrait.lord img{clip-path:circle(31% at 50% 32%);transform:scale(1.5) translateY(18%);outline:none}
@@ -224,6 +227,19 @@
 #skill.illustrated b{background:none;letter-spacing:.14em;text-shadow:0 2px 3px #0c0113,0 0 .35em #0b031a;line-height:1.19}
 #skill.omenTitle{bottom:34%;width:min(32vw,48vh)}
 #skill.omenTitle b{font-size:clamp(20px,2.04vw,42px);padding:0 .32em}
+#cast.duo{inset:18% 0 auto;height:55%;mask-image:linear-gradient(0deg,transparent,#000 12% 85%,transparent)}
+#cast.duo i{width:min(32vw,52vh);opacity:1;overflow:hidden;clip-path:polygon(0 0,100% 0,78% 100%,0 100%);transform:translateX(calc(-100% * var(--sweep)));background-color:#0c0a16}
+#cast.duo i+i{left:auto;clip-path:polygon(22% 0,100% 0,100% 100%,0 100%);transform:translateX(calc(100% * var(--sweep)))}
+#cast.duo i::before{content:"";position:absolute;inset:0;background:inherit;transform:scale(var(--zoom))}
+#cast.duo b{position:absolute;inset:auto 0 0;text-align:center;font:600 clamp(18px,2vw,38px) var(--serif);letter-spacing:.1em;color:#ffefcf;text-shadow:0 2px 6px #070211;padding:36% 16% 18% 0;background:linear-gradient(transparent,#10091ea6 50%,#070514)}
+#cast.duo i+i b{padding-inline:16% 0}
+#skill.illustrated.duo{inset:21% 0 auto;width:100%;text-align:center;transform:none}
+@media(max-aspect-ratio:1/1){
+  #cast.duo{inset:53% 0 auto;height:26%;mask-image:linear-gradient(0deg,transparent,#000 13% 95%,transparent)}
+  #cast.duo i{width:56%;background-position:50% 22%}
+  #cast.duo b{font-size:clamp(15px,4.1vw,27px);padding-bottom:15%}
+  #skill.illustrated.duo{top:49%}
+}
 .foeArt{float:right;width:min(34%,380px);margin:1em 0 1.5em 1.55em;border:1px solid var(--rule);outline:1px solid #f2d3955e;outline-offset:4px}
 #battle.resolved .curtain{background:linear-gradient(90deg,#03050b22 29%,#070910b5 54%,#060912f5)}
 #resolution{top:50%;right:7.2vw;transform:translateY(-50%);width:34vw;max-height:90vh;overflow:auto;padding:2em 1.39em;text-align:center;animation:reveal .46s ease-out}

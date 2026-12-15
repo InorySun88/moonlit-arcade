@@ -3,7 +3,7 @@
 const H=G._hooks,prior={...H},ok=()=>({ok:true}),no=reason=>({ok:false,reason})
 const def=(s,id)=>G.definition(s,id),origin=(s,id)=>def(s,id)?.origin||id
 H.newGame=seed=>{const s=prior.newGame(seed);G.arsenal.migrate(s);return s}
-H.migrate=old=>{const s=prior.migrate(old);G.arsenal.migrate(s);return s}
+H.migrate=old=>{const s=prior.migrate(old);G.arsenal.migrate(s);G.court.migrate(s);return s}
 H.loadCheckpoint=s=>{
   const decks=s.loadouts,recipes=s.weaponDecks
   const result=prior.loadCheckpoint(s)
@@ -27,7 +27,7 @@ H.startBattle=(s,context)=>{
   const error=G.arsenal.legal(s,s.loadouts?.[k],k)
   if(error)return no(error)
   s.deck=s.loadouts[k].slice()
-  const result=prior.startBattle(s,context)
+  const result=prior.startBattle(s,G.court.encounter(s,context))
   if(result.ok&&s.battle)G.arsenal.setup(s,k)
   return result
 }

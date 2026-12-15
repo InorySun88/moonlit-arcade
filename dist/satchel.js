@@ -133,9 +133,11 @@ export function createSatchel(trip,refresh,train){
         const stat=b.challengeStats,values={turns:b.turn,damageTaken:stat.damage,cards:stat.cards,moves:stat.moves,steals:stat.steals,breaks:b.breakCount||stat.breaks,noPotion:b.potionsUsed}
         return '<p>'+html(c.name)+'　'+(values[c.metric]||0)+' / '+html(c.min??c.max??0)+'　·　碎片 × '+c.fragments+'</p>'
       }).join('')
-      const phase=G.bossArtPhase(s,foe,intent)
+      const phase=G.bossArtPhase(s,foe,intent),limit=G.court.limit(b,foe),boss=b.monsterData[foe.monsterId]?.demoStats
       return '<div class="strip">'+btn+'</div><div class="scroll locker"><img class="foeArt" alt="" src="'+illustration(foe.monsterId,phase)+'"><h3>'+html(foe.name)+'　Lv. '+foe.level+'</h3>'+
         '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+foe.atk+'　防御 '+G.bossDefense(s)+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
+        (limit?'<p>血限 '+Math.round(limit.hp*100)+'%　'+html(limit.name)+' · '+html(limit.description)+'。锁血后打满失衡可打断。</p>':'')+
+        (boss?.fieldBoss&&boss.burstSkill?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
         (foe.lockCast?'<p>蓄力锁血时可以继续连段，攻击造成双倍失衡，终结技造成四倍失衡。打满失衡可打断施法。</p>':'')+
         '<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>'+
         (tasks?'<h3>本轮挑战</h3>'+tasks:'')+
@@ -185,7 +187,7 @@ export function createSatchel(trip,refresh,train){
   }
   function journal(){
     const history=s.logs.slice(-32).reverse().map(v=>'<li>'+html(v.text||v)+'</li>').join('')
-    return '<div class="scroll locker"><h3>回廊记录</h3><p>Lv. '+s.lv+'　经验 '+s.xp+' / '+G.xpThreshold(s.lv+1)+'　自动保存于当前浏览器</p><p>新地块依原规则判定遭遇。地图可前往领主之间，入口与篝火可以休息。战败后读取最近一次休息时的进度。</p><h3>遭遇过的敌人</h3><div class="codex">'+Object.entries(s.bestiary).map(([id,b])=>'<div class="indexCard"><img src="'+illustration(id)+'" alt=""><b>'+html(catalog.monsters[id]?.name)+'</b><small>击败 '+b.kills+'</small></div>').join('')+'</div><ol>'+history+'</ol></div>'
+    return '<div class="scroll locker"><h3>回廊记录</h3><p>Lv. '+s.lv+'　经验 '+s.xp+' / '+G.xpThreshold(s.lv+1)+'　自动保存于当前浏览器</p><p>沿途会遇到十位回廊首领。血条上的金线标记蓄力时机，锁血后继续连击可打断施法。入口和篝火可以休息并保存进度。</p><h3>已击败的回廊首领　'+G.court.roster.filter(id=>s.bestiary[id]?.kills).length+' / '+G.court.roster.length+'</h3><h3>遭遇记录</h3><div class="codex">'+Object.entries(s.bestiary).map(([id,b])=>'<div class="indexCard"><img src="'+illustration(id)+'" alt=""><b>'+html(catalog.monsters[id]?.name)+'</b><small>击败 '+b.kills+'</small></div>').join('')+'</div><ol>'+history+'</ol></div>'
   }
   function render(message=''){
     const list={gear:'装备',deck:'牌组',bag:'道具与契约',journal:'记录'}

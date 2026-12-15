@@ -10,8 +10,8 @@ const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
 const button=(action,label,css='',reason='')=>'<button data-act="'+html(action)+'" class="'+css+'"'+
   (reason?' aria-disabled="true" title="'+html(reason)+'"':'')+'>'+label+'</button>'
 const hintKey=(key,label)=>'<kbd>'+html(key)+'</kbd>'+html(label)
-const bar=(amount,total,kind='')=>'<span class="hpTrack '+kind+'"><i style="width:'+Math.max(0,100*amount/Math.max(1,total))+'%"></i></span>'
-const hp=(id,amount,total)=>'<span class="hp" data-hp="'+html(id)+'"><span><b>'+amount+'</b> / '+total+'</span>'+bar(amount,total)+'</span>'
+const bar=(amount,total,kind='',limit)=>'<span class="hpTrack '+kind+'"><i style="width:'+Math.max(0,100*amount/Math.max(1,total))+'%"></i>'+(limit?'<span class="bloodMark" style="left:'+limit.hp*100+'%"></span>':'')+'</span>'
+const hp=(id,amount,total,limit)=>'<span class="hp" data-hp="'+html(id)+'"><span><b>'+amount+'</b> / '+total+'</span>'+bar(amount,total,'',limit)+'</span>'
 const facePic=(src,boss=false)=>'<span class="portrait'+(boss?' lord':'')+'"><img src="'+src+'" alt=""></span>'
 const hex=color=>'#'+color.toString(16).padStart(6,'0')
 const nextForm=b=>(b.formIndex||0)%5+1
@@ -39,7 +39,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     const prompt=trip.prompt(),r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
-    const first=!s.bestiary.mob_0_0&&s.node===0
+    const first=!s.bestiary.mob_0_0&&!s.bestiary.court_ember&&s.node===0
     const dest=trip.tower?'钟塔回廊 · 沿金边台阶上下楼':first?'前往烛火祭坛':lord?trip.bossReason():''
     const gear=equipment(s,'weapon')
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
@@ -109,19 +109,19 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     partyStatus(b)
     if(trip.style){
       $('turn').innerHTML='<span>演武场</span><em>不计入进度</em>'
-      $('adversaries').innerHTML='<div class="practiceFoe">残翼石像鬼<em>演武幻影</em></div>'
+      $('adversaries').innerHTML='<div class="practiceFoe">'+html(b.enemies[0].name)+'<em>演武幻影</em></div>'
       $('order').hidden=true
     }else{
-      $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
+      $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.wave>1||b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
       $('adversaries').innerHTML=b.enemies.map((u,i)=>{
         if(u.hp<=0)return ''
-        const selected=i===b.enemyIndex
+        const selected=i===b.enemyIndex,d=catalog.monsters[u.monsterId],limit=G.court.limit(b,u)
         const phase=u.lockCast?'蓄力':({burst:'爆发',down:'倒地'})[u.bossMode]
         const gauge=tag('怒气',meter(u.rage))+(u.lockCast?.lock?'<span class="tag">锁血</span>':'')+(selected?tag('打断所需命中',intent?.interruptLeft):'')
         const tags=tag('护盾',u.enemyBlock)+tag('莲印',u.lotusMarks)+tag('破绽',u.exposed?u.exposed+'%':'')+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
-        return button('target '+i,'<div><div class="row"><em>Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
-          hp(u.instanceId,u.hp,u.maxhp)+'<div class="metas">'+(selected?'<span class="intent">◇ '+html(phase?phase+' · ':'')+html(intent?.name||'行动')+'</span>':'')+tags+'</div></div>'+
-          facePic(illustration(u.monsterId,G.bossArtPhase(s,u)),!!catalog.monsters[u.monsterId]?.phases),(selected?'marked ':'')+'enemy')
+        return button('target '+i,'<div><div class="row"><em>'+(d?.fieldBoss?'<b class="bossLabel">BOSS</b> ':'')+'Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
+          hp(u.instanceId,u.hp,u.maxhp,limit)+'<div class="metas">'+(selected||u.lockCast?'<span class="intent">◇ '+html(phase?phase+' · ':'')+html(u.lockCast?.name||intent?.name||'行动')+'</span>':'')+tags+'</div></div>'+
+          facePic(illustration(u.monsterId,G.bossArtPhase(s,u)),!!d?.phases),(selected?'marked ':'')+'enemy')
       }).join('')
       const gauges=G.actionGauges(s)
       $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')
@@ -361,13 +361,15 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     const contract=c.id?.startsWith('boss_')&&c.source==='player'
     const boss=contract?c.id.slice(5):foeId
     const monster=catalog.monsters[boss],card=catalog.cards[c.artId]
+    const rivals=c.kind==='intro'&&monster?.fieldBoss?s.battle.enemies.filter(u=>u.hp>0):[]
+    const duo=rivals.length===2
     const spirit=c.artId?.startsWith('monster_')&&c.name.split('·')
     const name=contract?monster?.name||c.name:spirit?spirit[0]:c.name
     const title=card?.school||monster?.name
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
     const tagline=c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
       warning:'血 限 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
-      intro:isLord(trip.current())?'LORD · 领主':'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':'银 绫'
+      intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 回廊首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':'银 绫'
     }[c.kind])
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     skill.className=c.kind+(c.form===5?' sheathing':'')+(c.technique?' unleashed':'')
@@ -383,11 +385,15 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     if(!art)return
     if(flight)launchRect=launchRects.get(c.instance)
     cast.removeAttribute('style')
-    cast.className=flight?'flight':cut?'split':'omen'
+    cast.className=duo?'duo':flight?'flight':cut?'split':'omen'
     cast.style.setProperty('--art','url("'+art+'")')
     cast.style.setProperty('--tone',hex(c.tint||0xff457b))
     cast.innerHTML='<i></i>'
-    if(c.fromPhase&&c.phase!==c.fromPhase){
+    if(duo){
+      skill.innerHTML='<em>'+html(tagline)+'</em>'
+      skill.classList.add('duo')
+      cast.innerHTML=rivals.map(u=>'<i style="--art:url('+illustration(u.monsterId)+')"><b>'+html(u.name)+'</b></i>').join('')
+    }else if(c.fromPhase&&c.phase!==c.fromPhase&&illustration(boss,c.fromPhase)!==art){
       cast.firstChild.style.backgroundImage='url("'+illustration(boss,c.fromPhase)+'")'
       cast.insertAdjacentHTML('beforeend','<i></i>')
     }

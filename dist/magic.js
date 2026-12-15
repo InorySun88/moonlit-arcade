@@ -237,9 +237,22 @@ export function magic(scene,blade){
       }`
   }))
   blood.renderOrder=5;blood.visible=false;effects.add(blood)
-  function barrier(actor,t){
-    blood.visible=!!actor
-    if(!actor)return
+  const barriers=[blood]
+  function barrier(actors,t){
+    let count=0
+    for(const a of actors){
+      if(!a.root.visible||!a.sealed&&t-a.releaseAt>=.43)continue
+      if(!barriers[count]){
+        const shell=blood.clone()
+        shell.material=blood.material.clone()
+        effects.add(shell);barriers.push(shell)
+      }
+      showBarrier(barriers[count++],a,t)
+    }
+    for(let i=count;i<barriers.length;i++)barriers[i].visible=false
+  }
+  function showBarrier(blood,actor,t){
+    blood.visible=true
     const {sealed,sealAt,blockAt,releaseAt,root,height}=actor
     const h=height*root.scale.x*.576
     const u=blood.material.uniforms
@@ -465,7 +478,7 @@ export function magic(scene,blade){
     }
   }
   function clear(){
-    for(const m of [...sigils,...streaks,glint,rune,petals,glass,ribbon,leftRibbon,shockwave,blood,comet,orb])m.visible=false
+    for(const m of [...sigils,...streaks,glint,rune,petals,glass,ribbon,leftRibbon,shockwave,...barriers,comet,orb])m.visible=false
     particles.length=stars.count=path.length=leftPath.length=0
     shockAge=fall=flash=lifetime=1;sparks.intensity=0
   }

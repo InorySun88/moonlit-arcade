@@ -1,0 +1,355 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import vm from 'node:vm'
+import {buildMap} from './dist/area.js'
+const input=file=>fs.readFileSync('dist/'+file,'utf8')
+const box=vm.createContext({console,structuredClone})
+for(const [,src] of input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(input(src),box,{filename:src})
+globalThis.SoulGame=box.SoulGame
+const {G,createJourney}=await import('./dist/rpg.js')
+const {cardRule,forecast,disciplines}=await import('./dist/combos.js')
+const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
+const samples=Number(process.argv[2]||6),seed=Number(process.argv[3]||913721)
+assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(seed))
+const base=createJourney(world,map,null,seed)
+base.begin()
+const {cards}=G.getContent(),A=G.arsenal
+const keys=Object.keys(A.mixed),schools=Object.keys(disciplines)
+const zones=b=>[...b.hand,...b.draw,...b.discard,...b.excluded]
+const definitions=s=>s.battle.hand.map(id=>G.definition(s,id))
+const mode=process.argv[4]||'endurance'
+const fights={
+  lord:{node:43,type:'主Boss'},
+  first:{node:1,type:'战斗',monsters:['mob_0_0']},
+  single:{node:16,type:'战斗',monsters:['mob_0_2']},
+  pair:{node:4,type:'战斗',monsters:['corridor_cc003','corridor_cc004']}
+}
+assert(mode==='endurance'||Object.hasOwn(fights,mode))
+function battle(key,rng=seed,enemyCount=1,room,prepare){
+  const family=disciplines[key]?.family||key,s=structuredClone(base.state)
+  const equip=G.dispatch(s,{type:'armWeapon',family})
+  assert(equip.ok,equip.reason)
+  if(disciplines[key])assert(G.dispatch(s,{type:'katanaPreset',key,family}).ok)
+  prepare?.(s)
+  s.rng=rng
+  const fight=room||{node:16,type:'战斗',monsters:Array(enemyCount).fill('mob_0_2')}
+  const res=G.startBattle(s,{zone:0,encounterIndex:0,...fight})
+  assert(res.ok,res.reason)
+  const b=s.battle
+  assert.equal(b.arm,family)
+  assert.equal(b.energy,0)
+  assert.equal(b.heat,0)
+  if(!room){
+    for(const e of b.enemies)e.hp=e.maxhp=100000
+    b.hp=b.maxhp=100000
+  }
+  return s
+}
+function verifyPiles(s){
+  const b=s.battle,seen=new Set()
+  for(const [k,pile] of Object.entries({...b.piles,[b.arm]:b})){
+    const ids=zones(pile)
+    assert.deepEqual(ids.map(id=>G.katana.origin(s,id)).sort(),s.loadouts[k].slice().sort(),k+' lost a card')
+    for(const id of ids){assert(!seen.has(id),id+' duplicated');seen.add(id)}
+  }
+  assert(b.hand.length<=A.ceiling(s))
+  assert.equal(new Set(b.entered).size,b.entered.length)
+  assert(b.heat>=0&&b.heat<=100&&b.scale>=30&&b.scale<=100)
+}
+function index(s,id){
+  const at=definitions(s).findIndex(d=>d.origin===id)
+  if(at>=0)return at
+  assert(A.seek(s,d=>d.origin===id),id)
+  return s.battle.hand.length-1
+}
+function play(s,id){
+  const i=index(s,id),res=G.playCard(s,i)
+  assert(res.ok,id+' '+res.reason)
+  return res
+}
+assert.equal(schools.length,24)
+assert.equal(keys.length,8)
+const all=schools.flatMap(key=>disciplines[key].cards)
+assert.equal(new Set(all).size,216)
+const finishes=all.filter(id=>cards[id].move.finish)
+assert.equal(finishes.length,24)
+for(const key of [...schools,...keys]){
+  const list=A.presets[key]||A.mixed[key]
+  assert.equal(list.length,24)
+  assert.equal(A.legal(base.state,list,disciplines[key]?.family||key),'')
+  assert(list.every(id=>cards[id].move||cards[id].link))
+}
+for(const id of all){
+  const d=cards[id],m=d.move,rule=cardRule(d)
+  assert(d.heat===m.heat&&(m.power?d.heat>0:d.heat<0),id)
+  assert.equal(d.cost,0)
+  assert(rule.label.includes((m.heat<0?'降温':'升温')+Math.abs(m.heat)),id)
+  if(d.gate)assert(rule.label.includes('需'+d.gate+'热'),id)
+  if(m.finish)assert(m.gate>=60&&rule.text.includes('强制结束回合'),id)
+  if(m.counter)assert(d.desc.includes('抢回合'),id)
+}
+// A weapon slot accepts a mix of its three styles and switches to other families.
+{
+  const s=structuredClone(base.state),deck=A.mixed.katana
+  assert.equal(A.legal(s,deck.slice(0,20)),'')
+  assert.equal(A.legal(s,[...deck,...Array(6).fill('katana_basic')]),'')
+  assert(A.legal(s,deck.slice(0,19)))
+  assert(A.legal(s,[...deck,...Array(7).fill('katana_basic')]))
+  for(const bad of ['weapon_special','link_weapon_katana','link_style_lotus','link_reset','monster_mob_0_0_c']){
+    assert(!A.edit(s,{cards:[bad,...deck.slice(1)]}).ok,bad)
+  }
+  assert(A.edit(s,{family:'bow',cards:A.presets.stars}).ok)
+  assert.deepEqual(s.deck,deck)
+  assert(A.arm(s,'bow').ok)
+  assert.deepEqual(s.deck,A.presets.stars)
+  assert(!G.dispatch(s,{type:'salvage',uid:s.equipment.weapon}).ok)
+  assert(A.arm(s,'katana').ok)
+  assert(!s.items.some(item=>item.loan))
+}
+{
+  const s=battle('oboro'),b=s.battle
+  const i=index(s,'katana_leap'),hand=b.hand.slice()
+  assert(!G.playCard(s,i).ok)
+  assert.deepEqual(b.hand,hand)
+  play(s,'katana_basic')
+  assert.deepEqual([b.heat,b.scale,b.strikes],[12,100,1])
+  const first=b.hand.length
+  play(s,'katana_combo')
+  assert(b.hand.length>=6&&b.hand.length>=first)
+  assert.deepEqual([b.heat,b.scale,b.comboHits],[26,96,3])
+  play(s,'katana_basic')
+  assert.equal(b.scale,81,'a second copy compounds the same-name penalty')
+  play(s,'katana_leap')
+  assert.deepEqual([b.air,b.heat],[2,57])
+  const p=G.combos.plan(s,cards.katana_thunder,0)
+  assert(p.boosted&&p.detail.includes('高热'))
+  const strike=play(s,'katana_thunder')
+  assert(strike.damage>0&&b.events.findLast(e=>e.type==='damage').critical)
+  b.heat=100
+  assert.match(G.cardReason(s,index(s,'katana_basic')),/过热/)
+  assert.equal(G.cardReason(s,index(s,'katana_swallow')),'')
+  const scale=b.scale
+  play(s,'katana_retreat')
+  assert.equal(b.scale,scale)
+  assert.equal(b.heat,72)
+  const turn=b.turn
+  play(s,'katana_swallow')
+  assert.deepEqual([b.turn,b.scale,b.heat,b.comboHits],[turn+1,100,0,0])
+  verifyPiles(s)
+}
+{
+  const s=battle('oboro',seed,1,null,s=>{
+    s.lv=5
+    A.unlock(s)
+    assert.equal(s.souls.red.link_reset,1)
+    assert(A.edit(s,{family:'greatsword',cards:[...s.loadouts.greatsword,'link_weapon_katana']}).ok)
+    assert(A.edit(s,{cards:[...s.loadouts.katana,'link_reset']}).ok)
+  }),b=s.battle
+  play(s,'katana_basic')
+  play(s,'katana_combo')
+  play(s,'katana_leap')
+  const seen=b.spent.slice(),saved=[b.air,b.heat,b.comboHits,b.scale]
+  assert(G.cardReason(s,index(s,'link_reset')))
+  play(s,'link_style_oath')
+  assert.equal(b.arm,'greatsword')
+  assert.deepEqual([b.air,b.heat,b.comboHits,b.scale],saved)
+  assert(definitions(s).some(d=>d.move?.school==='oath'))
+  play(s,'link_weapon_katana')
+  assert.deepEqual([b.arm,b.air,b.heat,b.comboHits,b.scale],['katana',saved[0],0,...saved.slice(2)])
+  assert(seen.every(id=>b.discard.includes(id)))
+  assert(!A.targets(b,{}).some(k=>k==='katana'||k==='greatsword'))
+  assert(G.combos.reason(s,cards.link_style_oath))
+  assert(G.combos.reason(s,cards.link_weapon_katana))
+  play(s,'link_reset')
+  assert(b.resetUsed&&b.entered.length===1&&b.arm!=='katana')
+  assert.equal(A.targets(b,{}).length,7)
+  assert(G.combos.reason(s,cards.link_reset))
+  verifyPiles(s)
+  assert(!A.arm(s,'hammer').ok&&!A.edit(s,{cards:A.mixed.hammer}).ok)
+  assert(G.endTurn(s).ok)
+  assert.equal(b.entered.length,0)
+  assert.equal(A.targets(b,{}).length,7)
+  assert(G.combos.reason(s,cards.link_reset))
+}
+// Fixed and random switches share the same once-per-destination budget.
+{
+  const s=battle('katana'),b=s.battle
+  const visited=new Set()
+  for(let i=0;i<keys.length;i++){
+    const prev=b.arm
+    const available=zones(b).filter(id=>!b.spent.includes(id)).map(id=>G.katana.origin(s,id))
+    play(s,available.includes('link_random_hot')?'link_random_hot':'link_random_cold')
+    assert(!visited.has(b.arm)&&b.arm!==prev)
+    visited.add(b.arm)
+    verifyPiles(s)
+  }
+  assert.equal(A.targets(b,{}).length,0)
+  assert(G.combos.reason(s,cards.link_random_hot))
+  assert.equal(visited.size,keys.length)
+}
+// An attacking opponent is interrupted before the other ready opponents can act.
+for(const id of all.filter(k=>cards[k].move.counter)){
+  const d=cards[id],s=battle(d.move.school,seed,2),b=s.battle
+  for(const enemy of b.enemies){
+    const data=b.monsterData[enemy.monsterId]
+    ;(data.demoStats||data).randomSkills=[{id:'attack',name:'试招',power:1,hits:3}]
+    enemy.atb=1000
+    delete enemy.plannedIntent
+  }
+  b.atb=1000;delete b.plannedIntent
+  const hp=s.hp
+  play(s,id)
+  assert.equal(s.hp,hp)
+  assert.equal(b.turn,2)
+  assert.equal(b.riposte,d.move.boost)
+  assert.equal(b.comboHits,2)
+  assert.equal(b.events.filter(e=>e.type==='enemy-windup').length,1)
+  const p=G.combos.plan(s,cards[disciplines[d.move.school].cards[0]],0)
+  assert(Math.abs(p.power/p.base-(1+b.riposte/100))<.00001)
+  play(s,'link_random_hot')
+  assert.equal(b.riposte,d.move.boost)
+  assert.equal(b.scale,100)
+}
+{
+  const s=battle('oboro'),b=s.battle
+  const data=b.monsterData[b.monsterId]
+  ;(data.demoStats||data).randomSkills=[{id:'guard',name:'格挡',power:0,effects:[{op:'shield',amount:1}]}]
+  delete b.plannedIntent;delete b.enemies[0].plannedIntent
+  play(s,'katana_isshin')
+  assert(!b.isshin&&!b.riposte&&!b.comboHits)
+  assert.equal(b.turn,2)
+}
+{
+  const s=battle('oboro',seed,1,null,s=>{
+    s.souls.gray.gray_archive=1
+    s.graySlots=['gray_archive']
+  }),b=s.battle
+  b.discard.push(...b.draw.splice(0))
+  b.spent=b.discard.slice()
+  const remaining=b.hand.length
+  G.effect(s,{op:'draw',amount:2})
+  assert.equal(b.hand.length,remaining)
+  b.spent=[]
+  G.effect(s,{op:'draw',amount:2})
+  assert.equal(b.hand.length,remaining+3)
+}
+// Old saves can have a summon freezing a depleted weapon hand.
+{
+  const s=battle('oboro'),b=s.battle,id='boss_secret_0_0',owned=cards[id].startingOwned
+  s.bossCopies[id]=1
+  s.extraDeck.push(id)
+  s.summonOwned[id]={...owned}
+  s.summonDecks[id]=Object.entries(owned).flatMap(([id,count])=>Array(count).fill(id))
+  play(s,'katana_basic')
+  play(s,'katana_combo')
+  play(s,'katana_thunder')
+  b.draw.push(...b.hand.splice(1))
+  assert(G.dispatch(s,{type:'summon',id}).ok)
+  delete s.loadouts
+  delete b.arm
+  delete b.scale
+  G.arsenal.migrate(s)
+  assert.equal(b.energy,cards[id].summon.energy)
+  assert(G.dispatch(s,{type:'dismissSummon'}).ok)
+  assert.deepEqual([b.energy,b.heat,b.scale,b.hand.length],[0,0,100,5])
+  assert(G.combos.hint(s)>=0)
+}
+// Every charged move checks the heat before play, including all 24 finishers.
+for(const key of schools){
+  const s=battle(key),b=s.battle
+  for(const id of disciplines[key].cards){
+    const d=cards[id]
+    if(!d.gate)continue
+    b.heat=d.gate-1
+    assert(G.combos.reason(s,d))
+    b.heat=d.gate
+    assert(!G.combos.reason(s,d))
+  }
+  b.heat=100
+  const id=disciplines[key].hero
+  assert.match(forecast(b,cards[id],G.combos.plan(s,cards[id],0)),/清热.*结束回合/)
+  play(s,id)
+  assert.equal(b.turn,2)
+  assert.equal(b.heat,0)
+  assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
+}
+// A player chooses any legal attack. The two routes either stay in the equipped
+// style, or transfer after three attacks and attack twice more before finishing.
+const tally=[],rounds=mode==='endurance'?3:1
+const start=Date.now()
+for(const key of [...schools,...keys]){
+  const turns=Array.from({length:rounds},()=>({pass:0,solo:0,swap:0,early:0,phase:0,miss:0}))
+  let example,peak=0
+  const routes=new Set()
+  for(let i=0;i<samples;i++){
+    const rng=((i+1)*2654435761+seed)>>>0,roll={rng:(rng^0xb2934c19)>>>0}
+    const s=battle(key,rng,1+i%2,fights[mode]),b=s.battle
+    assert.equal(b.hand.length,5)
+    for(const [turn,stats] of turns.entries()){
+      const here=b.arm,round=b.turn,swap=(i&2)===0
+      let attacks=0,after=0,transfers=0,finished=false
+      const route=[]
+      verifyPiles(s)
+      while(s.battle===b&&b.turn===round&&route.length<35){
+        const hand=definitions(s),options=hand.map((d,i)=>i).filter(i=>!G.cardReason(s,i))
+        const choose=fn=>{
+          const choices=options.filter(j=>fn(hand[j]))
+          return choices[Math.floor(G.rng(roll)*choices.length)]
+        }
+        let idx
+        if(swap&&!transfers&&attacks>=3)idx=choose(d=>d.link)
+        if(swap?after>=2:attacks>=3)idx??=choose(d=>d.move?.finish)
+        idx??=choose(d=>d.move?.power&&!d.move.finish)
+        idx??=choose(d=>d.heat<0&&!d.move.counter)
+        if(idx===undefined)break
+        const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,scale=b.scale,hits=b.comboHits
+        route.push(d.origin)
+        const res=G.playCard(s,idx)
+        assert(res.ok,d.name+' '+res.reason)
+        if(d.link){
+          transfers++
+          assert.notEqual(b.arm,prev)
+          assert.equal(b.scale,scale)
+          assert.equal(b.comboHits,hits)
+          assert.equal(b.heat,d.link.keep?heat:0)
+        }
+        if(d.move?.power){
+          const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.stagger>0))
+          if(d.move.finish){
+            assert(!s.battle||b.turn===round+1,'must end the turn')
+            assert.equal(b.heat,0,'must clear heat')
+            finished=landed
+          }else if(landed){
+            if(transfers)after++
+            else attacks++
+          }
+        }
+        if(s.battle)verifyPiles(s)
+      }
+      peak=Math.max(peak,route.length)
+      if(attacks>=3&&finished&&(!swap?here===b.arm:transfers===1&&after>=2)){
+        stats.pass++
+        stats[swap?'swap':'solo']++
+        routes.add(route.join(','))
+      }else if(!s.battle&&s.lastBattle?.outcome==='win')stats.early++
+      else if(b.turn!==round&&b.enemies.some(e=>e.lockCast))stats.phase++
+      else{
+        stats.miss++
+        example??={rng,arm:here,turn,swap,attacks,after,finished,route}
+      }
+      if(s.battle&&b.turn===round)assert(G.endTurn(s).ok)
+    }
+  }
+  tally.push({key,turns,routes:routes.size,peak,example})
+  console.log(key,turns.map(t=>t.pass).join('/'),routes.size,'routes',example?JSON.stringify(example):'')
+}
+const worst=Math.min(...tally.flatMap(row=>row.turns.map(t=>t.pass)))/samples
+console.log('Minimum '+(100*worst).toFixed(2)+'% in '+((Date.now()-start)/1000).toFixed(2)+'s')
+if(process.argv[2])console.log(JSON.stringify({seed,samples,mode,tally}))
+if(mode==='endurance'||mode==='lord'){
+  const swaps=2*Math.floor(samples/4)+Math.min(samples%4,2)
+  for(const row of tally)for(const t of row.turns){
+    if(swaps)assert(t.swap/swaps>.9,row.key+' switch route')
+    if(samples>swaps)assert(t.solo/(samples-swaps)>.9,row.key+' same weapon route')
+  }
+}

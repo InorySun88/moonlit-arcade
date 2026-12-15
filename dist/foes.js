@@ -60,7 +60,7 @@ export function createFoe(id,tex){
   const gem=(group,m,x,y,z,r,h=1)=>add(group,m,new T.OctahedronGeometry(r).scale(1,h,.77).translate(x,y,z))
   const trail=(group,m,fn,r=.006,n=30)=>add(group,m,tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
   const beads=(group,m,fn,r=.005,n=24)=>{for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
-  let height=1.53,shade=.52,lift=0
+  let height=1.53,shade=.52,lift=0,hand
   function lantern(parent,x,y,z,r){
     const o=joint(parent,x,y,z)
     o.scale.setScalar(r)
@@ -160,10 +160,10 @@ export function createFoe(id,tex){
 
   function lady(){
     height=lord?1.91:1.76
-    const cloth=material(lord?0xf5b9c0:witch?0x33898c:elf?0x7fb76e:song?0xe5dbff:0x977ec3,
+    const cloth=material(secret?0x714d86:fox?0xffabc3:witch?0x33898c:elf?0x7fb76e:song?0xe5dbff:0x977ec3,
       lord?tex.brocade:elf?tex.carving:tex.wing,.12,.56)
-    const velvet=material(lord?0x540623:elf?0x183932:witch?0x073044:0x312034,null,.12,.64)
-    const satin=material(lord?0x360c24:elf?0x4d3021:doll?0x201624:0x201631,tex.pearl,.14,.39)
+    const velvet=material(secret?0x1c102d:fox?0x720725:elf?0x183932:witch?0x073044:0x312034,null,.12,.64)
+    const satin=material(secret?0xdd1646:fox?0x864229:elf?0x4d3021:doll?0x201624:0x201631,tex.pearl,.14,.39)
     const faceTex=lord?tex.fox:tex.anime,skin=material(doll?0xe7daff:0xffd5be,null,.01,.74)
     const bone=song?ivory:gold,flower=lord?blood:velvet
     const breast=joint(torso,0,1.02,0)
@@ -171,7 +171,7 @@ export function createFoe(id,tex){
     const eyes={value:V()}
     neck.scale.setScalar(.01034)
     const head=joint(neck,0,-156,.02)
-    sculptHead({tex:{anime:faceTex},head,eyes,add(g,m){
+    sculptHead({tex:{anime:faceTex},head,eyes,eyeColor:secret?0x4fffa7:fox?0xffbb39:null,add(g,m){
       if(!lord&&m.map)m.color.set(elf?0xffe0bd:0xdfd9fe)
       add(head,m,g)
     }})
@@ -218,13 +218,35 @@ export function createFoe(id,tex){
         }
       }
     }
-    for(let i=-5;i<=5;i++){
+    if(secret){
+      const hat=joint(head,0,173,-1),rose=material(0xc11038,null,.12,.46,0x390313)
+      hat.rotation.set(-.1,0,.12)
+      const brim=(u,v)=>{
+        const a=u*tau,r=9+21*v
+        return [sin(a)*r,v*v*(3.1*sin(a*2+.7)+2.5)-1.8*v,cos(a)*r*.87]
+      }
+      add(hat,velvet,grid(72,9,brim,true))
+      for(const v of [1,.93])trail(hat,v===1?gold:rose,t=>brim(t,v),v===1?.19:.34,84)
+      add(hat,velvet,rings([[-.5,10.8,10,0,0],[5,9.6,9,0,0],[14,6.6,6,-1,1.2],[21,4.1,3.9,-2,1.1],[25,2.8,2.7,-3,-2],[27,.1,.1,-5,-9]],42,32))
+      add(hat,blood,rings([[0,11,10.3],[4.6,10,9.5]],42))
+      for(let j=-2;j<=2;j++){
+        const a=.41*j-.35,r=1-abs(j)*.15
+        const bud=joint(hat,11*sin(a),2.7,10*cos(a))
+        bud.rotation.y=a
+        for(let i=0;i<12;i++){
+          const size=r*(1+i*.19)
+          add(bud,i%3?rose:blood,ellipsoid(0,size*.69,3*r-i*.21,size*.98,size*.64,.57,10).rotateX(-.5).rotateZ(i*2.4))
+        }
+        ball(bud,gold,0,0,3.26*r,.4)
+      }
+    }
+    if(!secret)for(let i=-5;i<=5;i++){
       const a=i*.226,x=sin(a)*8.51,z=cos(a)*9.18-1,y=172.17+abs(i)*.36
       const tall=lord?5.51-abs(i)*.76:1.97
       horn(head,bone,[x,y,z,.6],[x*1.13,y+tall,z*1.042,.08])
       gem(head,i%2?bone:iris,x,y+.31,z+.3,.55,1.84)
     }
-    trail(head,gold,t=>[8.83*sin((t-.5)*2.47),172.18+abs(t-.5)*3.31,9.21*cos((t-.5)*2.47)-1],.224)
+    if(!secret)trail(head,gold,t=>[8.83*sin((t-.5)*2.47),172.18+abs(t-.5)*3.31,9.21*cos((t-.5)*2.47)-1],.224)
     if(doll){
       for(let i=0;i<5;i++)horn(head,black,[-4+i*.47,162-i,5.03,.061],[-3.77+i*.45,161.67-i,5.74,.06],[-3.91+i*.51,161.36-i,6.43,.023])
     }
@@ -265,6 +287,7 @@ export function createFoe(id,tex){
     for(const s of sides){
       const arm=joint(breast,s*.158,.403,.004),elbow=joint(arm,s*.027,-.293,0),palm=joint(elbow,0,-.24,0)
       const main=s===fanSide
+      if(main)hand=palm
       ball(arm,velvet,0,0,0,.087,.078,.09)
       add(arm,cloth,rings([[-.341,.074,.064,0,.032*s],[-.21,.061,.078,0,.014*s],[-.05,.088,.088,0,0],[.021,.093,.09,0,0],[.065,.036,.023,0,0]],30,27))
       add(elbow,skin,rings([[-.25,.026,.027],[-.14,.033,.039],[-.05,.047,.048],[0,.037,.043]],18))
@@ -563,5 +586,5 @@ export function createFoe(id,tex){
     for(const mat of materials)mat.dispose()
     root.removeFromParent()
   }
-  return {root,pose,height,lift,shade,energy,release}
+  return {root,pose,height,lift,shade,energy,hand,release}
 }

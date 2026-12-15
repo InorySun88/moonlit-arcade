@@ -197,6 +197,15 @@ export function magic(scene,blade){
   leftRibbon.frustumCulled=false;leftRibbon.renderOrder=6
   const sparks=new T.PointLight(0xffddaa,0,3.5,1.71)
   const comet=new T.Group()
+  const orb=new T.Group()
+  const fire=new T.MeshBasicMaterial({...luminous,color:new T.Color(2,1.73,1.34)})
+  orb.add(new T.Mesh(new T.SphereGeometry(.077,16,10),fire))
+  const orbit=new T.TorusGeometry(.216,.006,5,48)
+  for(const side of sides){
+    const ring=new T.Mesh(orbit,fire)
+    ring.rotation.y=side*.69
+    orb.add(ring)
+  }
   for(let i=0;i<8;i++){
     const m=new T.Mesh(new T.PlaneGeometry(1,1),haloMaterial(1.16-i*.122))
     m.renderOrder=7;comet.add(m)
@@ -248,16 +257,27 @@ export function magic(scene,blade){
   const petal=grid(7,9,(u,v)=>[(u-.5)*sin(v*PI)**.59,.19*sin(v*PI)+.14*Math.abs(u-.5),v-.5])
   const petals=new T.InstancedMesh(petal,new T.MeshStandardMaterial({color:0xff365e,emissive:0x880621,side:T.DoubleSide,roughness:.36}),32)
   const glass=new T.InstancedMesh(new T.OctahedronGeometry(.66).scale(.42,1,.184),new T.MeshStandardMaterial({color:0xe5caff,emissive:0x522196,metalness:.41,roughness:.19}),32)
+  // The tip crosses the hit point at contact. A pair of fine lines follows the cutting edge.
+  const surf=grid(56,1,(u,v)=>[(u-.5)*1.94,(v-.5)*.32*sin(u*PI)**.63,.29*sin(u*PI)])
   const streaks=Array.from({length:5},()=>{
-    const surf=grid(41,5,(u,v)=>[(u-.5)*1.72,(v-.5)*.162*Math.sin(u*PI)**.59,.312*sin(u*PI)])
-    const mat=new T.ShaderMaterial({...luminous,uniforms:{tint:{value:new T.Color()},age:{value:1}},
-      vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    const mat=new T.ShaderMaterial({...luminous,uniforms:{tint:{value:new T.Color()},age:{value:1},bend:{value:0}},
+      vertexShader:`varying vec2 st;uniform float bend,age;
+        void main(){
+          st=uv;
+          vec3 p=position;
+          p.y+=bend*(sin(uv.x*3.14159)-1.)*(1.+.72*age);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        }`,
       fragmentShader:`uniform vec3 tint;uniform float age;varying vec2 st;
         void main(){
-          float v=abs(st.y-.5),k=1.-age;
-          float a=(1.-smoothstep(age*.83,1.,1.-st.x))*sin(3.14159*st.x);
-          vec3 c=tint*(1.-.85*v)+vec3(1.87)*exp(-38.*v);
-          gl_FragColor=vec4(c,a*k*(exp(-v*6.)+exp(-v*24.)*1.69));
+          float x=st.x,y=st.y-.5,d=abs(y);
+          float head=.57+2.24*age;
+          float sweep=(1.-smoothstep(head-.18,head,x))*smoothstep(age*.85-.39,age*.92+.05,x);
+          float a=sweep*(1.-age)*smoothstep(0.,.21,min(x,1.-x));
+          float edge=exp(-42.*d),flare=exp(-16.*abs(x-head+.1)-8.*d);
+          float echo=exp(-64.*abs(y+.18+.14*x))+.62*exp(-81.*abs(y-.36+.18*x));
+          vec3 c=tint*(1.44*exp(-6.*d)+.88*echo)+vec3(2.1*edge+1.32*flare);
+          gl_FragColor=vec4(c,a);
         }`})
     const mesh=new T.Mesh(surf,mat);mesh.visible=false;mesh.renderOrder=7
     effects.add(mesh);return mesh
@@ -267,19 +287,25 @@ export function magic(scene,blade){
   petals.frustumCulled=glass.frustumCulled=false;petals.visible=glass.visible=false
   effects.add(petals,glass)
   function flourish(p,id,color,side=1,draw=true,direction){
-    const shade=id?.includes('mirror')?glass:id?.includes('lotus')||id?.includes('lord')?petals:null
+    const shade=/mirror/.test(id)?glass:/lotus|lord|secret/.test(id)?petals:null
     if(shade){
       pattern=shade;origin.copy(p);fall=0
     }
     if(!draw)return
-    const line=streaks[swipe++%streaks.length]
-    line.userData.straight=0
-    line.material.uniforms.tint.value.set(color)
-    line.material.uniforms.age.value=0
-    line.position.copy(p);line.position.z+=.083
-    const angle=direction??side*(swipe%2?.547:-.747)
-    line.rotation.set(.11,side*.365,angle,'ZXY')
-    line.visible=true
+    const angle=direction??side*(swipe%2?-.747:.547)
+    const counter=/isshin/.test(id),bolt=/thunder/.test(id)
+    const echo=shade===glass||counter||bolt||id==='katana_combo'
+    for(let i=0;i<=(echo?1:0);i++){
+      const line=streaks[swipe++%streaks.length],u=line.material.uniforms
+      line.userData.straight=0
+      u.tint.value.set(i?bolt?0x8ddfff:counter?0xffcb75:0xb9c6ff:color)
+      u.age.value=i?.082:0
+      u.bend.value=bolt?.025:shade===glass&&i?-.49:i?.26:.41
+      line.position.copy(p);line.position.z+=.083
+      line.position.y+=bolt&&i?.13:0
+      line.rotation.set(.11,side*.365,i?(counter||shade===glass?-angle:angle+.14):angle,'ZXY')
+      line.visible=true
+    }
   }
   // Reuse the slash strips edge-on, aligned to the thrust instead of the screen.
   function thrust(color){
@@ -288,6 +314,7 @@ export function magic(scene,blade){
       const line=streaks[swipe++%streaks.length]
       line.visible=true
       line.userData.straight=offset?.47:1
+      line.material.uniforms.bend.value=0
       line.material.uniforms.tint.value.set(offset?color:0xffdf9a)
       line.material.uniforms.age.value=0
       line.position.copy(blade.start).addScaledVector(a,offset?-.314:.26)
@@ -295,7 +322,7 @@ export function magic(scene,blade){
       line.rotation.set(0,-Math.atan2(a.z,a.x),Math.asin(a.y),'YXZ')
     }
   }
-  effects.add(stars,glint,rune,ribbon,leftRibbon,sparks,comet)
+  effects.add(stars,glint,rune,ribbon,leftRibbon,sparks,comet,orb)
   effects.visible=false;scene.add(effects)
   const shockwave=new T.Mesh(rune.geometry,rune.material.clone())
   shockwave.rotation.x=-PI/2
@@ -341,8 +368,8 @@ export function magic(scene,blade){
       const straight=line.userData.straight
       u.value+=dt/(straight?.274:.394)
       line.visible=u.value<1
-      if(straight)line.scale.set(1.91+u.value,straight*(1.52-u.value),.021)
-      else line.scale.set(1.411+u.value*.39,1.27-u.value,1)
+      if(straight)line.scale.set(1.91+u.value,straight*(.91-.67*u.value),.021)
+      else line.scale.set(1.27+u.value*.49,1.22-u.value*.68,1)
     }
     petals.visible=glass.visible=false
     if(pattern&&fall<.88){
@@ -417,16 +444,30 @@ export function magic(scene,blade){
       attr.needsUpdate=true
     }
   }
-  function cast(camera,from,to,q,color){
+  function cast(camera,from,to,q,color,swirl=0){
     comet.visible=q>0&&q<1
+    orb.visible=comet.visible&&!!swirl
     if(!comet.visible)return
     for(const [i,o] of comet.children.entries()){
       const f=clamp(q-.049*i)
       o.material.uniforms.tint.value.set(color)
       o.position.lerpVectors(from,to,f);o.position.y+=.37*sin(PI*f)
-      o.quaternion.copy(camera.quaternion);o.scale.setScalar(.87-i*.071)
+      if(swirl&&i){
+        const r=.24*sin(PI*f),a=swirl*(q*tau-i*1.82)
+        o.position.x+=cos(a)*r;o.position.y+=sin(a)*r
+      }
+      o.quaternion.copy(camera.quaternion);o.scale.setScalar((.87-i*.071)*(swirl?1.19:1))
+    }
+    if(swirl){
+      orb.position.copy(comet.children[0].position)
+      orb.rotation.set(PI*q,swirl*q*tau,swirl*q*4)
+      orb.scale.setScalar(.54+.78*sin(PI*q))
     }
   }
-  function clear(){for(const ring of sigils)ring.visible=false;particles.length=path.length=leftPath.length=0;ribbon.visible=leftRibbon.visible=false;for(const line of streaks)line.visible=false;shockAge=fall=flash=lifetime=1;shockwave.visible=blood.visible=comet.visible=false;sparks.intensity=0}
+  function clear(){
+    for(const m of [...sigils,...streaks,glint,rune,petals,glass,ribbon,leftRibbon,shockwave,blood,comet,orb])m.visible=false
+    particles.length=stars.count=path.length=leftPath.length=0
+    shockAge=fall=flash=lifetime=1;sparks.intensity=0
+  }
   return {effects,bang,shock,update,cast,clear,flourish,thrust,barrier,aura}
 }

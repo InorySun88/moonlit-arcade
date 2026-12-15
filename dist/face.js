@@ -34,12 +34,13 @@ function shape(a,y){
   const px=627+pw*u*(1+.021*c*c-.037*exp(-sq((py-616)/111))*(1-.37*u*u))*fade(c,-.43,-.23)
   return [x,y,z,px/1254,1-lerp(371,py,fade(c,-.19,.075))/1254]
 }
-function skinMaterial(tex,eyes){
+function skinMaterial(tex,eyes,eyeColor){
   const m=new T.MeshStandardMaterial({map:tex.anime,roughness:.8})
   m.onBeforeCompile=s=>{
     s.uniforms.gaze=eyes
+    s.uniforms.irisTint={value:new T.Color(eyeColor||0)}
     s.vertexShader='varying float faceDepth;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfaceDepth=position.z;')
-    s.fragmentShader='uniform vec3 gaze;varying float faceDepth;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    s.fragmentShader='uniform vec3 gaze,irisTint;varying float faceDepth;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 p=vec2(vMapUv.x,1.-vMapUv.y)*1254.;
       p.y+=(abs(p.x-627.)-230.)*.054*(1.-smoothstep(130.,226.,abs(p.y-614.)));
       p.y-=(p.y-614.)*.113*smoothstep(71.,158.,abs(p.x-627.))*(1.-smoothstep(78.,174.,abs(p.y-614.)));
@@ -57,6 +58,7 @@ function skinMaterial(tex,eyes){
       sampleP.xy-=gaze.xy*eyeWet*(1.-smoothstep(62.,93.,length(local)));
       vec3 paint=texture2D(map,vec2(sampleP.x,1254.-sampleP.y)/1254.).rgb;
       float iris=1.-smoothstep(58.,69.,length(local-gaze.xy));
+      if(length(irisTint)>0.)paint=mix(paint,irisTint*paint.r+paint.b*.83,iris*eyeWet*(1.-gaze.z));
       float liner=1.-smoothstep(2.,6.,abs(p.y-line));
       paint=mix(paint,vec3(.052,.012,.021),liner*blink);
       float fringe=1.-smoothstep(349.,589.,p.y);
@@ -85,11 +87,11 @@ function skinMaterial(tex,eyes){
   }
   return m
 }
-export function sculptHead({tex,head,add:bind,eyes}){
+export function sculptHead({tex,head,add:bind,eyes,eyeColor}){
   function add(g,mat){
     bind(g.scale(1.051,1,1).translate(0,.81,0),mat,head)
   }
-  const face=skinMaterial(tex,eyes)
+  const face=skinMaterial(tex,eyes,eyeColor)
   add(grid(126,133,(u,v)=>{
     const t=u*2-1
     const y=v<.69?154.37+10.26*v/.69:164.63+10.27*(v-.69)/.31

@@ -1,3 +1,4 @@
+import './combos.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
@@ -25,17 +26,10 @@ export function createJourney(world,map,storage,seed){
   }
   let s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null
   const current=()=>room(s.node), record=()=>X.record(s,current())
-  // A chain belongs to live play only. Loading a save never restores its discount.
+  // This timer only moves the 3D fighter home. Combo state belongs to the turn.
   const chain={remaining:0,get count(){return s.battle?.comboHits||0}}
-  function endChain(){
-    chain.remaining=0
-    if(s.battle)G.katana.endChain(s.battle)
-  }
-  function elapse(dt){
-    if(!chain.remaining)return
-    chain.remaining-=dt
-    if(chain.remaining<1e-7){endChain();save()}
-  }
+  function endChain(){chain.remaining=0}
+  function elapse(dt){chain.remaining=Math.max(0,chain.remaining-dt)}
   function settle(){
     const cards=[]
     // Resolve the original prologue and the equipment tutorial in the same order as the 2D game.
@@ -222,14 +216,9 @@ export function createJourney(world,map,storage,seed){
     if(!res.ok)return res
     const events=(b?.events||[]).slice(n)
     if(b){
-      const close=a.type==='play'&&!b.chainCard
-      if(close||s.battle!==b||b.turn!==turn||a.type==='endTurn'||a.type==='auto')endChain()
-      else if(a.type==='play'||a.type==='bossCard'){
-        if(a.type==='bossCard')b.chainCard=a.id
-        chain.remaining=chainSeconds
-      }
+      if(s.battle!==b||!b.chainCard)endChain()
+      else if(a.type==='play'||b.turn!==turn)chain.remaining=chainSeconds
       if(s.battle===b){
-        if(!b.draw.length&&b.discard.length&&(b.turn!==turn||a.type==='play'))G.effect(s,{op:'shuffle_discard'})
         if(a.type==='selectEnemy')b.focusId=b.enemies[b.enemyIndex].instanceId
         if(b.focusId){
           const i=b.enemies.findIndex(e=>e.instanceId===b.focusId&&e.hp>0)

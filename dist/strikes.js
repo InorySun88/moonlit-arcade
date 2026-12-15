@@ -62,7 +62,11 @@ export function choreography(c,definition,styles){
   // 万象 projects another family's technique on its first seven cards.
   if(c.style==='prism')c.family=['katana','bow','spear','greatsword','daggers','hammer','whip'][index]||'special'
   c.move=forms[c.form]||sequences[c.style]?.split(' ')[index]||swordMoves[c.id]||'cleave'
-  c.ultimate=!!style&&style.hero===c.id
+  if(c.id.startsWith('monster_')){
+    c.family='special'
+    c.move=c.id.endsWith('_r')?'burst':'pulse'
+  }
+  c.ultimate=!!definition?.move?.finish
   c.ranged=c.family==='bow'||c.family==='special'
   c.heavy=c.family==='greatsword'||c.family==='hammer'
   c.spin=c.move==='spin'||c.move==='wheel'&&!c.ranged

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "model": "node model.mjs",
-    "test": "node check.mjs && node check-rpg.mjs"
+    "test": "node check.mjs && node check-rpg.mjs && node check-combos.mjs",
+    "combos": "node check-combos.mjs"
   },
   "devDependencies": {
     "sculta-3d": "0.4.7"

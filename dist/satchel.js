@@ -1,23 +1,25 @@
 import {G,W,catalog,actual,equipment} from './rpg.js'
+import {families,keys,cardRule,forecast,disciplines,guide} from './combos.js'
 export const html=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-export const illustration=id=>'./art/'+(id.startsWith('secret_')?'secret_0_0':encodeURIComponent(id))+'.webp'
-export function description(c){
-  if(actual(c)==='katana_basic')return '造成 100% 攻击伤害。连击槽归零前接出的下一张刀卡减 1 费。连击中的初太刀依次施展五式，断连后从壹式起手。'
-  if(actual(c)==='katana_zanshin')return '弃置另一张刀卡，回复 2 费并立即结束连击。通过检索或效果获得的残心无需弃牌。'
-  if(actual(c)==='katana_combo')return '起手打两段，每段 55% 攻击伤害。连击中改为三段，每段 45%。若紧前一张为刀卡，额外抽 1 张。'
-  if(actual(c)==='katana_leap')return '本回合使用过刀卡后可用。当前连击每命中一次减 1 费，造成 175% 攻击伤害。零费时从牌库检索一张残心。'
-  if(actual(c)==='katana_swallow')return '对锁定的目标造成三段各 60% 的必中攻击。未锁定时随机选敌。本回合已伤害过该敌人时变为大燕返，追加 120% 全体伤害。'
-  return c.desc||c.description||''
+export function illustration(id,phase='normal'){
+  // The three rose trials are forms of the same witch.
+  const base=id.startsWith('secret_')?'secret_0_0':id
+  const suffix=phase!=='normal'&&catalog.monsters[base]?.phases?.[phase]?.art?'_'+phase:''
+  return './art/'+encodeURIComponent(base+suffix)+'.webp'
 }
-const schoolArt={link_style_oboro:'katana_swallow',link_style_lotus:'katana_lotus_crown',link_style_mirror:'katana_mirror_moon'}
-export function face(c){
+export const description=c=>c.desc||c.description||''
+export function face(c,form=1){
   const id=actual(c)
-  return illustration(/^(katana_|arts_|tech_|weapon_)/.test(id)?'card_'+id:schoolArt[id]?'card_'+schoolArt[id]:
+  if(id==='katana_basic'&&form>1)return illustration('card_'+id+'_'+form)
+  if(id.startsWith('link_weapon_'))return illustration('card_'+id)
+  if(id.startsWith('link_'))return './'+catalog.cards[id].art
+  if(id.startsWith('monster_'))return illustration(id.slice(8,-2))
+  return illustration(/^(katana_|arts_|tech_|weapon_)/.test(id)?'card_'+id:
     /lord|nine_tail|fox/.test(id)?'lord_0':/secret|rose/.test(id)?'secret_0_0':/guard|ward/.test(id)?'gear_offhand':'gear_weapon')
 }
 const categories={weapon:'art/gear_weapon',offhand:'art/gear_offhand',head:'textures/study-a01-bow',armor:'textures/study-c01-bodice',boots:'textures/study-c04-boots',accessory:'textures/study-a03-bat'}
 const qualities={common:'普通',uncommon:'精良',rare:'稀有',epic:'史诗'}
-const names={atk:'攻击',def:'防御',hp:'生命',maxhp:'生命上限',crit:'暴击',dodge:'闪避',block:'格挡',luck:'幸运',card:'卡牌',summon:'召唤',handSize:'手牌',energyMax:'费用'}
+const names={atk:'攻击',def:'防御',hp:'生命',maxhp:'生命上限',crit:'暴击',dodge:'闪避',block:'格挡',luck:'幸运',card:'卡牌',summon:'召唤',handSize:'手牌',energyMax:'召唤行动力'}
 export const meter=n=>Number((n||0).toFixed(1))
 const rates=['crit','dodge','block','card','summon','luck']
 const stat=(k,v)=>html(names[k]||k)+' '+(v>0?'+':'')+(rates.includes(k)?meter(100*v)+'%':html(v))
@@ -38,13 +40,24 @@ export function gains(r){
   return [...new Set(lines)].filter(Boolean)
 }
 const action=(code,text,cls='',why='')=>'<button class="'+cls+'" data-do="'+html(code)+'"'+(why?' disabled title="'+html(why)+'"':'')+'>'+text+'</button>'
-const row=(id,c,n='',right='')=>'<div class="indexCard"><img src="'+face(c)+'" alt=""><div><strong>'+html(c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p></div>'+right+'</div>'
+export function ruleLine(rule){
+  return rule?'<p class="cardRule"><b>'+html(rule.label)+'</b> '+html(rule.text)+'</p>':''
+}
+const row=(id,c,n='',right='')=>'<div class="indexCard"><img loading="lazy" decoding="async" src="'+face(c)+'" alt=""><div><strong>'+html(c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p>'+ruleLine(cardRule(c))+'</div>'+right+'</div>'
+export const styleOptions=Object.entries(families).map(([family,name])=>{
+  const options=Object.entries(disciplines).filter(([,d])=>(d.family||'katana')===family)
+  return '<optgroup label="'+name+'">'+options.map(([key,d])=>'<option value="'+key+'">'+name+' · '+html(d.name)+'</option>').join('')+'</optgroup>'
+}).join('')
+const rules=()=>'<h3>热量与连段</h3><p>'+html(guide())+'回合开始降温45。过热时，普通攻击和强攻暂时锁定。终结技清热并强制结束回合。反击牌让敌人立即行动，遇到攻击才会反击并抢回合。</p>'+
+  '<p>第一张攻击使用起手衰减，之后每张攻击使用接段衰减。同名招式再打时，后续补正另乘88%。按张连乘，最低30%。多段群攻只衰减一次。增益、减益和换武保留连段。</p>'+
+  '<h3>换武与补牌</h3><p>起手武器取决于装备。每回合每种武器限换入1次，起手不占次数。冷切清热，热切继热。换武保留各自的手牌和牌堆。Lv.5 解锁轮回换武，每场可重置1次。</p>'+
+  '<p>起手优先找两张无门槛攻击、一张降温牌和一张换武牌。连击中根据热量补入可用的攻击、降温或终结技。所有检索都要有实牌，打过的牌下回合才能洗回。通常最多手持7张。</p>'
 const stats=g=>Object.entries(G.gearStats(g)).map(([k,n])=>stat(k,n)).join('　')
 
 export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
-  let tab='gear',chosen,filter='',draft=[],confirm='',page='draw'
+  let tab='gear',chosen,filter='',draft=[],confirm='',page='draw',pool='all',family,drafts
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'
   function gear(){
     const slots=Object.entries(G.SLOT_NAMES).map(([key,name])=>{
@@ -64,31 +77,51 @@ export function createSatchel(trip,refresh,train){
       const m=G.equipmentMasteryInfo(s,g)
       const cost=30*(g.tier+1)*(g.upgrade+1)+' G · '+(1+Math.floor(g.upgrade/2))+' 魂晶'
       const gift={common:1,uncommon:2,rare:3,epic:5}[g.quality]
-      const lock=s.safe?'':'在月门前厅或篝火处可强化'
+      const lock=g.loan?'借用的演武武器在换装后归还。':s.safe?'':'在月门前厅或篝火处可强化'
       const extra=m?'<p>熟练度 · '+html(m.cardName)+'　'+m.xp+' / '+m.xpRequired+'</p><meter min="0" max="'+m.xpRequired+'" value="'+m.xp+'"></meter>':''
       info='<div class="iconPanel">'+gem(g.slot)+'</div><small>'+html(qualities[g.quality]||g.quality)+' · '+html(G.SLOT_NAMES[g.slot])+'　Lv. '+g.levelRequired+'</small><h3>'+title(g)+'</h3>'+
         '<p>'+stats(g)+'</p><p>'+html(g.setName||g.weaponType||'独立装备')+'</p>'+extra+
         (!on&&eq?'<p class="delta">对比 '+title(eq)+'　'+(diff||'属性相同')+'</p>':'')+
         '<div class="actRow">'+(on?action('unequip '+g.slot,'卸下'):action('equip '+g.uid,'穿戴','accent'))+
         (g.upgrade<5?action('upgrade '+g.uid,'强化　'+cost,'',lock):'<span>已强化至 +5</span>')+
-        (!on?action('break '+g.uid,'分解','danger'):'')+'</div>'+
+        (!on&&!g.loan?action('break '+g.uid,'分解','danger'):'')+'</div>'+
         (lock?'<p>'+lock+'</p>':'')+
         (confirm===g.uid?'<p class="bad">分解后获得 '+5*(g.tier+1)+' G 和 '+gift+' 份魂晶，无法撤销。</p>'+action('salvage '+g.uid,'确认分解','danger')+action('cancel','取消'):'')
     }
     return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部装备 '+s.items.length+' / 200',!filter?'picked':'')+'</div><div class="gearList scroll">'+(list||'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+info+'</section></div>'
   }
   function deck(){
-    const n=counts(draft),error=G.arsenal.legal(s,draft)
-    const deckName=G.arsenal.preset(s)
-    const unlocked=Object.fromEntries(Object.entries(catalog.arsenal.styles).filter(([,d])=>s.weaponTypesOwned.includes(d.weapon)).map(([k,d])=>[k,d.name]))
-    const btn=action('practice','演武场','accent')+Object.entries({oboro:'朧月流',lotus:'红莲流',mirror:'镜华流',...unlocked}).map(([k,v])=>action('preset '+k,v,deckName===k?'picked':'')).join('')
-    const cards=Object.entries(s.souls.red).filter(([k,n])=>n>0&&catalog.cards[k])
-    cards.sort(([a],[b])=>Number(!n.has(a))-Number(!n.has(b)))
-    const list=cards.map(([id,owns])=>{
-      const c=G.definition(s,id),amt=n.get(id)||0
-      return row(id,c,'费用 '+c.cost+'　持有 '+owns,'<div class="counter">'+action('minus '+id,'−','',''+(!amt?'尚未编入':''))+'<b>'+amt+'</b>'+action('plus '+id,'＋','',amt>=owns?'已达持有上限':'')+'</div>')
+    const A=G.arsenal,n=counts(draft),error=A.legal(s,draft,family),equipped=A.equipped(s)
+    const styles=Object.fromEntries(Object.entries(disciplines).filter(([,d])=>d.family===family).map(([k,d])=>[k,d.name]))
+    const options=group=>Object.entries(group).map(([id,text])=>'<option value="'+id+'">'+html(text)+'</option>').join('')
+    const groups={all:'可编入',deck:'当前牌组',...styles,cool:'降温与反击',strong:'强攻与终结',link:'换武牌',monster:'魔物图鉴',rules:'热量规则'}
+    const weapon='<select id="weaponSlot" aria-label="编辑武器牌组">'+options(Object.fromEntries(keys.map(k=>[k,families[k]+(k===equipped?' · 起手':'')])) )+'</select>'
+    const btn=weapon+'<select id="deckPreset" aria-label="载入预设"><option value="" disabled>自选牌组</option>'+options({mixed:'三流混搭',...styles})+'</select>'+
+      '<select id="deckFilter" aria-label="筛选卡牌">'+options(groups)+'</select>'
+    const assigned=new Set(s.loadouts[family])
+    const list=A.base.filter(id=>{
+      const c=catalog.cards[id]
+      if(pool==='monster')return id.startsWith('monster_')&&s.souls.red[id]
+      if(!A.fits(id,family))return false
+      if(pool==='all')return true
+      if(pool==='deck')return n.has(id)
+      if(pool==='link')return c.link
+      if(pool==='cool')return c.heat<0
+      if(pool==='strong')return c.gate
+      return c.move?.school===pool
+    }).sort((a,b)=>Number(assigned.has(b))-Number(assigned.has(a))).map(id=>{
+      const c=catalog.cards[id],amt=n.get(id)||0,owns=s.souls.red[id]||0
+      const full=!owns?'Lv.5 解锁':draft.length>=30?'牌组已满':amt>=Math.min(owns,G.deckRules.deckCopyLimit(c))?'已达编组上限':''
+      const buttons=pool==='monster'?'':'<div class="counter">'+action('minus '+id,'−','',!amt?'尚未编入':'')+'<b>'+amt+'</b>'+action('plus '+id,'＋','',full)+'</div>'
+      return row(id,c,(c.link?c.rarity+'　':'')+(owns?'持有 '+owns:'Lv.5 解锁'),buttons)
     }).join('')
-    return '<div class="strip rule">'+btn+'<b>编组 '+draft.length+' / '+s.deckMax+'</b>'+action('reset','重置')+action('apply','应用牌组','accent',error)+'</div><p class="rule">'+html(error||'演武场可试用全部八类武器，不影响存档。选择流派可换装已解锁的牌组。')+'</p><div class="scroll codex">'+list+'</div>'
+    const hint=pool==='monster'?'魔物卡保留在收藏中，无法编入武器牌组。':error||('起手武器为'+families[equipped]+'。每套20–30张，三流派可混搭，只能加入本系招式与换武牌。'+
+      (!draft.some(id=>catalog.cards[id].move?.power&&!catalog.cards[id].gate)?'本组没有可起手的攻击。':draft.some(id=>catalog.cards[id].link)?'':'当前未带换武牌。'))
+    const dirty=draft.join()!==s.loadouts[family].join()
+    return '<div class="strip rule loadout">'+btn+'<b>'+draft.length+' / 30'+(dirty?' *':'')+'</b>'+
+      action('reset','还原','',dirty?'':'未改动')+action('apply','保存牌组','accent',error||(!dirty?'已保存':''))+
+      action('arm','装备'+families[family],'',family===equipped?'当前起手武器':error)+action('practice','演武场','',error)+'</div>'+
+      '<p class="rule'+(error?' bad':'')+'">'+html(hint)+'</p>'+(pool==='rules'?'<div class="scroll locker">'+rules()+'</div>':'<div class="scroll codex collection">'+(list||'<p>这里没有卡牌。</p>')+'</div>')
   }
   function reserve(){
     const labels={details:'战况',draw:'抽牌堆',discard:'墓地',excluded:'除外区',hand:'手牌'}
@@ -100,19 +133,24 @@ export function createSatchel(trip,refresh,train){
         const stat=b.challengeStats,values={turns:b.turn,damageTaken:stat.damage,cards:stat.cards,moves:stat.moves,steals:stat.steals,breaks:b.breakCount||stat.breaks,noPotion:b.potionsUsed}
         return '<p>'+html(c.name)+'　'+(values[c.metric]||0)+' / '+html(c.min??c.max??0)+'　·　碎片 × '+c.fragments+'</p>'
       }).join('')
-      return '<div class="strip">'+btn+'</div><div class="scroll locker"><h3>'+html(foe.name)+'　Lv. '+foe.level+'</h3>'+
+      const phase=G.bossArtPhase(s,foe,intent)
+      return '<div class="strip">'+btn+'</div><div class="scroll locker"><img class="foeArt" alt="" src="'+illustration(foe.monsterId,phase)+'"><h3>'+html(foe.name)+'　Lv. '+foe.level+'</h3>'+
         '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+foe.atk+'　防御 '+G.bossDefense(s)+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
-        (foe.lockCast?'<p>蓄力时生命暂时锁定，命中仍可累积失衡。使敌人倒地能打断蓄力。</p>':'')+
+        (foe.lockCast?'<p>蓄力锁血时可以继续连段，攻击造成双倍失衡，终结技造成四倍失衡。打满失衡可打断施法。</p>':'')+
         '<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>'+
         (tasks?'<h3>本轮挑战</h3>'+tasks:'')+
         '<h3>银绫　Lv. '+s.lv+'</h3><p>攻击 '+s.atk+'　防御 '+s.def+'　护盾 '+b.block+'　命中连击 '+b.comboHits+'</p>'+
         '<p>暴击 '+meter(s.crit*100)+'%　格挡 '+meter(s.block*100)+'%　闪避 '+meter(s.dodge*100)+'%</p>'+
-        '<p>点击敌人或右上角头像锁定目标。出牌后有 2 秒接续连击，演出时可预选下一张牌，重复点选取消。连击结束时银绫退回原位。</p>'+
-        '<p>每回合保留手牌并补足空位。牌库抽空时，仅将墓地的牌洗回。每回合最多使用一次回复药。</p><p>键鼠　上拖或 1–9 出牌　空格结束回合或跳过演出　Q 用药　A 自动战斗</p>'+
+        '<h3>'+html(families[b.arm])+'　热量 '+b.heat+' / 100　补正 '+b.scale+'%</h3><p>'+html(G.combos.count(b))+'</p>'+
+        '<p>本回合已换入　'+html(b.entered.map(k=>families[k]).join('、')||'无')+'</p>'+rules()+
+        '<p>点击敌人或头像锁定目标。演出时可预选下一张，再点取消。每回合限用一次回复药。</p><p>键鼠　上拖或 1–9 出牌　空格结束回合或跳过演出　Q 用药　A 自动战斗</p>'+
         '<p>触控　轻触查看详情，再次点击或向上滑动出牌。</p></div>'
     }
-    const collection=counts((b[page]||[]).map(id=>actual(G.definition(s,id))))
-    return '<div class="strip">'+btn+'</div><div class="scroll codex">'+([...collection].map(([id,n])=>row(id,G.definition(s,id),'× '+n)).join('')||'<p>这里没有卡牌。</p>')+'</div>'
+    const list=page==='hand'?b.hand.map((id,i)=>{
+      const c=G.definition(s,id),p=(c.move||c.link)&&G.combos.plan(s,c,i)
+      return row(id,c,G.cardReason(s,i)||(p?[p.note,forecast(b,c,p)].filter(Boolean).join(' · '):'召唤技'))
+    }):[...counts((b[page]||[]).map(id=>actual(G.definition(s,id))))].map(([id,n])=>row(id,G.definition(s,id),'× '+n))
+    return '<div class="strip">'+btn+'</div><div class="scroll codex">'+(list.join('')||'<p>这里没有卡牌。</p>')+'</div>'
   }
   function locker(){
     const contents=Object.entries(W.data(s).inventory||{}).filter(([,n])=>n>0).map(([id,n])=>{
@@ -156,27 +194,39 @@ export function createSatchel(trip,refresh,train){
     menu.innerHTML='<div class="strip tabs"><span>'+(s.battle?'牌库':'银绫')+'</span>'+tabs+action('close','关闭 ×','exit')+'</div>'+
       (!s.battle?wallet():'')+(s.battle?reserve():tab==='deck'?deck():tab==='bag'?locker():tab==='journal'?journal():gear())+'<div role="status" id="feedback"></div>'
     menu.querySelector('#feedback').textContent=message
+    if(tab==='deck'){
+      const preset=menu.querySelector('#deckPreset'),select=menu.querySelector('#deckFilter')
+      const slot=menu.querySelector('#weaponSlot')
+      slot.value=family
+      slot.onchange=()=>command('family '+slot.value)
+      preset.value=G.arsenal.preset(s,family,draft)
+      select.value=pool
+      preset.onchange=()=>command('preset '+preset.value)
+      select.onchange=()=>{pool=select.value;render();menu.querySelector('.scroll').scrollTop=0}
+    }
     const sc=menu.querySelector('.scroll')
     if(sc)sc.scrollTop=y
   }
-  menu.onclick=e=>{
-    const code=e.target.closest('button')?.dataset.do
+  menu.onclick=e=>command(e.target.closest('button')?.dataset.do)
+  function command(code){
     if(!code)return
     const [type,id,card]=code.split(' ')
     let edit=null,msg=''
     confirm=''
     if(type==='close')return menu.close()
-    if(type==='practice'&&!s.battle){menu.close();train();return}
-    if(type==='tab'){tab=id;draft=s.deck.slice()}
+    if(type==='practice'&&!s.battle){menu.close();train(family,draft);return}
+    if(type==='tab'){tab=id;drafts[family]=draft;family=G.arsenal.equipped(s);draft=drafts[family]||s.deck.slice();pool='all'}
     if(type==='page')page=id
     if(type==='slot'){filter=id;chosen=s.equipment[id]||s.items.find(g=>g.slot===id)?.uid}
     if(type==='all'){filter='';chosen??=s.items[0]?.uid}
     if(type==='view')chosen=id
     if(type==='plus')draft.push(id)
     if(type==='minus'){const i=draft.indexOf(id);if(i>=0)draft.splice(i,1)}
-    if(type==='apply')edit={type:'weaponDeck',kind:'apply',cards:draft}
-    if(type==='preset')edit={type:'katanaPreset',key:id}
-    if(type==='reset')draft=s.deck.slice()
+    if(type==='apply')edit={type:'weaponDeck',family,cards:draft}
+    if(type==='arm')edit={type:'armWeapon',family}
+    if(type==='family'){drafts[family]=draft;family=id;draft=drafts[id]||s.loadouts[id].slice();pool='all'}
+    if(type==='preset'){pool='all';draft=(id==='mixed'?G.arsenal.mixed[family]:G.arsenal.presets[id]).slice();msg='已载入预设，保存后生效'}
+    if(type==='reset')draft=s.loadouts[family].slice()
     if(type==='break')confirm=id
     if(['extra','less'].includes(type))edit={type:'extraDeck',id,delta:type==='extra'?1:-1}
     if(['summonMore','summonLess'].includes(type))edit={type:'summonDeck',bossId:id,id:card,delta:type==='summonMore'?1:-1}
@@ -187,16 +237,18 @@ export function createSatchel(trip,refresh,train){
       const result=trip.dispatch(edit)
       msg=result.ok?'已更新':result.reason
       if(result.ok){
-        if(type==='preset'||type==='apply')draft=s.deck.slice()
+        if(type==='apply')msg='已保存'+families[family]+'牌组'
+        if(type==='arm')msg='已装备'+equipment(s,'weapon').name+' · 使用已保存的'+families[family]+'牌组'
         if(type==='salvage')chosen=s.items.find(g=>!filter||g.slot===filter)?.uid
         refresh()
       }
     }
     render(msg)
+    if(type==='preset'||type==='family')menu.querySelector('.scroll').scrollTop=0
   }
   return function open(name='gear'){
     if(menu.open)return
-    tab=name;page=name;draft=s.deck.slice();filter='';confirm=''
+    tab=name;page=name;drafts={};family=G.arsenal.equipped(s);draft=s.deck.slice();filter='';confirm='';pool='all'
     chosen=s.equipment.weapon||s.items[0]?.uid
     menu.replaceChildren();render()
     menu.showModal()

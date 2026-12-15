@@ -1,232 +1,279 @@
-(function(root, factory) {
- if (typeof module === 'object' && module.exports) module.exports = factory;
- else root.installKatanaSchools = factory;
-})(globalThis, function(G, Rules) {
-'use strict';
-// Lotus marks belong to an enemy instance. The echo queue belongs to the
-// current battle. Both persist across turns and survive a mid-battle save.
-const MARK_CAP = 5, ECHO_CAP = 3;
-const echoes = {
- '锋': {mode:'single', power:1.15, label:'单体115%'},
- '潮': {mode:'all', power:.75, label:'全体75%'},
- '壁': {mode:'self', power:.95, label:'护盾95%'}
-};
-const labels = {oboro:'朧月流', lotus:'红莲流', mirror:'镜华流'};
-const queue = b => b?.mirrorEchoes || [];
-const living = b => b.enemies.filter(e => e.hp > 0);
-const marks = e => e?.hp > 0 ? Math.min(MARK_CAP,Math.max(0,e.lotusMarks || 0)) : 0;
-const total = b => living(b).reduce((n,e) => n + marks(e), 0);
-function mark(e, change) {
- if (e.hp <= 0) return;
- e.lotusMarks = Math.max(0,Math.min(MARK_CAP,marks(e) + change));
+// The nine rows of each style follow the practice room in order.
+// Power is percent of attack per hit. Heat is a signed change, gate is checked before play.
+export const G=globalThis.SoulGame,catalog=G.getContent(),cards=catalog.cards
+const sword=['basic','combo','leap','thunder','swallow','retreat','sheathe','isshin','zanshin'].map(k=>'katana_'+k)
+const katana=k=>Object.values(cards).filter(c=>c.schoolId===k).map(c=>c.id)
+export const disciplines={
+  oboro:{name:'朧月流',cards:sword},lotus:{name:'红莲流',cards:katana('lotus')},
+  mirror:{name:'镜华流',cards:katana('mirror')},...catalog.arsenal.styles
 }
-function preset(s) {
- return G.arsenal.preset(s);
+export const families={katana:'太刀',...Object.fromEntries(Object.entries(catalog.arsenal.groups).map(([k,[n]])=>[k,k==='special'?'秘械':n]))}
+export const keys=Object.keys(families)
+export const stylesOf=f=>Object.keys(disciplines).filter(k=>(disciplines[k].family||'katana')===f)
+
+// Start loss affects the entire follow-up. The mid-chain loss applies once per attack card.
+const hit=(heat,power,extra)=>({heat,power,open:heat<=14?0:heat<=18?5:12,loss:heat<=15?4:heat<=20?6:8,...extra})
+const heavy=(gate,heat,power,extra)=>hit(heat,power,{gate,open:gate>=45?28:18,loss:gate>=45?12:9,...extra})
+const end=(gate,power,extra)=>hit(30,power,{gate,finish:true,open:0,loss:0,...extra})
+const aid=(cool,shield,extra)=>({heat:-cool,shield,...extra})
+const curse=(cool,mark,extra)=>({heat:-cool,mark,...extra})
+const riposte=(cool,counter,boost,extra)=>({heat:-cool,counter,boost,...extra})
+export const moves={
+  // Five forms, aerial cuts, counter stance. The fifth cut keeps the three-hit animation.
+  oboro:[
+    hit(12,78,{forms:true}), hit(14,36,{hits:2,when:'chain',plus:18,draw:1}),
+    heavy(20,19,146,{lift:2,when:'chain',plus:45}), hit(15,83,{when:'air',plus:55,crit:true}),
+    end(65,137,{sure:true,hits:4,when:'air',plus:45}),
+    aid(28,80,{draw:1}), aid(20,45,{focus:42,seek:'counter'}),
+    riposte(25,235,35,{all:true}), aid(40,35,{seek:'switch',focus:18})
+  ],
+  lotus:[
+    hit(13,78,{bloom:2}),hit(15,61,{all:true,bloom:1}),hit(17,91,{double:true,draw:1}),
+    aid(28,105,{bloom:1}),curse(32,32,{bloom:2}),
+    hit(14,75,{bloom:1,when:'marked',plus:42}),heavy(24,18,115,{harvest:42}),
+    heavy(42,23,105,{all:true,bloom:2,when:'bloom',plus:65}),end(70,425,{harvest:68})
+  ],
+  mirror:[
+    hit(12,68,{echo:24}),hit(16,60,{all:true,echo:20}),aid(22,80,{focus:30}),
+    riposte(32,185,30,{all:true,draw:1}),hit(18,74,{echo:54}),hit(14,89,{when:'different',plus:38,draw:1}),
+    heavy(30,24,72,{hits:2,echo:30}),heavy(45,20,108,{echo:95}),
+    end(65,320,{all:true,echo:110})
+  ],
+  twilight:[
+    hit(12,42,{hits:2,phase:1,when:'moon',plus:19}),hit(16,33,{hits:3,phase:-1,when:'sun',plus:20}),
+    hit(15,93,{phase:1,when:'moon',plus:55}),hit(13,71,{phase:-1,draw:1,when:'sun',plus:33}),
+    aid(26,72,{flip:true,focus:25}),hit(18,62,{hits:2,flip:true,when:'phase',plus:15}),
+    heavy(42,24,96,{all:true,hits:2,phase:1,when:'moon',plus:34}),curse(30,40,{phase:-1}),
+    end(68,169,{hits:3,when:'phase',plus:48})
+  ],
+  swarm:[
+    hit(12,36,{hits:2,lift:1}),hit(16,31,{hits:3,when:'two',plus:14}),
+    aid(25,70,{draw:1,focus:15}),hit(10,28,{hits:2,when:'three',plus:25,draw:1}),
+    hit(15,45,{hits:2,when:'air',plus:24}),heavy(20,21,55,{hits:2,all:true,when:'three',plus:24}),
+    hit(17,37,{hits:3,when:'five',plus:20}),heavy(42,25,42,{hits:5,when:'five',plus:17}),
+    end(65,103,{hits:5,when:'five',plus:36})
+  ],
+  sleight:[
+    hit(12,78,{when:'left',plus:45}),hit(14,85,{when:'right',plus:43}),
+    hit(16,89,{when:'mid',plus:46,draw:1}),aid(28,75,{draw:1}),
+    curse(35,25,{draw:1}),hit(18,56,{hits:2,when:'mid',plus:27}),
+    hit(17,67,{all:true,when:'edge',plus:31}),heavy(35,22,170,{when:'left',plus:84}),
+    end(62,505,{when:'right',plus:210})
+  ],
+  oath:[
+    hit(16,92,{shield:35}),heavy(25,23,140,{spend:50}),hit(15,82,{shield:60}),
+    aid(24,130,{draw:1}),hit(19,110,{when:'guard',plus:73}),riposte(30,210,25,{all:true,shield:80}),
+    hit(17,102,{spend:35}),heavy(42,25,161,{all:true,when:'guard',plus:75}),
+    end(70,460,{spend:100})
+  ],
+  zenith:[
+    hit(16,87,{lift:2}),hit(18,58,{hits:2,when:'air',plus:28}),
+    aid(35,28,{focus:32,draw:1}),aid(26,123,{lift:2}),hit(14,76,{draw:1,when:'air',plus:47}),
+    hit(18,110,{when:'hot',plus:63}),heavy(28,22,177,{lift:3,when:'air',plus:52}),
+    heavy(48,26,61,{hits:3,all:true,when:'air',plus:22}),end(72,520,{when:'air',plus:240})
+  ],
+  lastlight:[
+    hit(14,95,{when:'cold',plus:28}),hit(18,105,{when:'red',plus:118}),
+    hit(12,72,{draw:1,when:'cold',plus:30}),aid(36,110,{heal:3}),
+    hit(17,55,{hits:2,when:'hot',plus:26}),heavy(30,22,131,{all:true,when:'red',plus:92}),
+    curse(40,48),heavy(50,28,200,{all:true,when:'red',plus:118}),
+    end(75,560,{when:'max',plus:290,heal:7})
+  ],
+  forge:[
+    hit(16,99,{when:'cooled',plus:54}),heavy(26,23,152,{when:'hot',plus:61}),
+    hit(18,115,{focus:20}),aid(36,75,{draw:1}),hit(15,47,{hits:2,when:'hot',plus:31}),
+    curse(45,25),hit(17,78,{all:true,when:'cooled',plus:60}),hit(20,119,{lift:1,when:'cold',plus:51}),
+    end(70,535,{when:'cooled',plus:220})
+  ],
+  bells:[
+    hit(14,88,{when:'beat',plus:110}),hit(17,70,{all:true,when:'beat',plus:86}),
+    hit(15,92,{draw:1,when:'beat',plus:83}),aid(30,90,{focus:22}),hit(18,54,{hits:2,when:'beat',plus:56}),
+    heavy(25,20,54,{hits:3,when:'beat',plus:32}),curse(28,50,{slow:25}),
+    heavy(45,24,203,{when:'beat',plus:164}),end(60,142,{hits:3,all:true,when:'beat',plus:76})
+  ],
+  geode:[
+    hit(13,82,{gem:2}),hit(16,92,{gem:1,when:'gems',plus:49}),
+    hit(17,100,{gem:2,draw:1}),aid(27,93,{gem:1}),heavy(20,21,136,{crush:48}),
+    aid(35,60,{gem:2}),hit(19,87,{all:true,crush:31}),heavy(40,24,193,{gem:3,lift:2}),
+    end(65,390,{crush:93})
+  ],
+  gale:[
+    hit(13,84,{lift:2}),heavy(28,23,142,{all:true,when:'air',plus:65}),
+    hit(14,81,{draw:1,when:'air',plus:57}),aid(26,97,{lift:2}),
+    curse(35,35,{draw:1}),hit(18,101,{lift:3,when:'chain',plus:45}),
+    hit(17,55,{hits:2,when:'air',plus:36}),heavy(40,21,155,{all:true,lift:2}),
+    end(65,430,{all:true,when:'air',plus:178})
+  ],
+  relay:[
+    hit(13,86,{when:'entry',plus:78}),hit(14,85,{draw:1,when:'relay',plus:29}),
+    hit(17,55,{hits:2,when:'relay',plus:32}),aid(27,76,{seek:'switch'}),
+    curse(24,48,{draw:1}),hit(16,93,{shield:42,when:'entry',plus:53}),
+    hit(18,111,{when:'different',plus:66}),heavy(38,22,153,{all:true,when:'transfer',plus:86}),
+    end(60,485,{when:'transfer',plus:230})
+  ],
+  banner:[
+    hit(14,80,{flag:'blue'}),hit(15,82,{flag:'gold'}),hit(17,107,{when:'flag',plus:57}),
+    aid(32,84,{flag:'blue'}),aid(20,48,{flag:'gold',seek:'switch'}),curse(34,45,{focus:13}),
+    hit(18,79,{all:true,when:'flag',plus:55}),heavy(40,24,165,{all:true,flag:'gold'}),
+    end(68,496,{when:'flag',plus:188,shield:110})
+  ],
+  stars:[
+    hit(13,78,{star:2}),heavy(24,20,142,{when:'star',plus:115}),
+    hit(16,72,{all:true,star:1}),aid(28,100,{star:2}),
+    curse(29,33,{star:1}),hit(17,37,{hits:3,when:'star',plus:21}),
+    hit(18,115,{when:'star',plus:87,draw:1}),heavy(44,26,56,{all:true,hits:3,when:'star',plus:31}),
+    end(65,456,{when:'star',plus:280})
+  ],
+  falcon:[
+    hit(12,73,{track:true}),hit(14,84,{when:'tracked',plus:53,draw:1}),
+    hit(15,42,{hits:2,track:true,lift:1}),aid(35,70,{draw:2}),
+    hit(16,98,{track:true,shield:45}),hit(18,50,{hits:2,when:'tracked',plus:41}),
+    heavy(28,23,148,{when:'tracked',plus:118}),heavy(45,24,174,{all:true,when:'tracked',plus:76}),
+    end(65,470,{when:'tracked',plus:260})
+  ],
+  focus:[
+    hit(12,83,{when:'cold',plus:34}),hit(16,69,{all:true,when:'cold',plus:32}),
+    hit(17,102,{draw:1,when:'cooled',plus:65}),aid(25,88,{focus:37}),
+    aid(42,30,{focus:55}),curse(26,40,{slow:35}),
+    heavy(25,19,157,{when:'steady',plus:93}),heavy(40,22,154,{all:true,when:'steady',plus:82}),
+    end(62,525,{when:'steady',plus:216})
+  ],
+  briar:[
+    hit(12,73,{thorn:1}),heavy(26,21,121,{all:true,thorn:1}),hit(15,83,{thorn:2}),
+    aid(28,110,{focus:21}),curse(32,28,{thorn:2}),hit(18,75,{all:true,thorn:1}),
+    hit(16,87,{pluck:39,heal:3}),heavy(40,25,184,{when:'thorn',plus:116}),
+    end(65,401,{pluck:85})
+  ],
+  coil:[
+    hit(15,87,{draw:1,when:'cooled',plus:49}),hit(17,99,{when:'two',plus:54}),
+    aid(31,92,{draw:1}),curse(33,37,{slow:27}),
+    hit(13,69,{echo:33}),hit(18,83,{draw:1,echo:35}),
+    heavy(25,23,121,{all:true,echo:23}),heavy(46,23,96,{hits:2,echo:32}),
+    end(70,415,{echo:152})
+  ],
+  storm:[
+    hit(10,66,{focus:17}),heavy(30,26,178,{when:'up',plus:102}),
+    hit(16,97,{when:'up',plus:68}),aid(26,70,{focus:29}),
+    hit(14,80,{when:'down',plus:78}),curse(36,43,{draw:1}),
+    hit(18,53,{hits:2,when:'up',plus:26}),heavy(40,22,149,{all:true,when:'up',plus:86}),
+    end(63,425,{all:true,when:'up',plus:170})
+  ],
+  clock:[
+    hit(13,78,{sand:1}),heavy(25,20,128,{time:57}),
+    hit(15,83,{sand:1,draw:1}),aid(25,80,{sand:1}),
+    curse(34,28,{slow:45}),hit(17,98,{sand:2,when:'sand',plus:43}),
+    hit(16,49,{hits:2,time:19}),heavy(40,24,157,{all:true,sand:2}),
+    end(68,440,{time:120})
+  ],
+  elixir:[
+    hit(12,76,{tint:'red'}),hit(15,87,{tint:'gold'}),hit(17,71,{all:true,tint:'blue'}),
+    aid(29,78,{tint:'blue'}),aid(30,36,{tint:'gold',draw:1}),
+    hit(16,56,{hits:2,tint:'red'}),curse(26,33,{tint:'blue'}),
+    heavy(42,24,185,{all:true,tint:'gold'}),end(64,466,{tint:'red',when:'mix',plus:221})
+  ],
+  prism:[
+    hit(12,82,{when:'different',plus:49}),hit(17,69,{all:true,when:'transfer',plus:55}),
+    hit(15,88,{lift:2,when:'entry',plus:78}),aid(30,115,{seek:'switch'}),
+    hit(14,34,{hits:3,when:'different',plus:16}),hit(19,119,{draw:1,when:'transfer',plus:63}),
+    hit(18,101,{when:'air',plus:64}),heavy(45,25,156,{all:true,spectrum:33}),
+    end(70,420,{spectrum:95})
+  ]
 }
-// Only presets arrange the opening hand. Exchange existing copies without drawing or rolling again.
-function ensureOpener(s) {
- const key=preset(s),b=s.battle;
- if(!key||!b.hand.length)return;
- const {styles,bases}=G.arsenal.data(),base=bases[styles[key]?.family||'katana'];
- const basic=id=>G.definition(s,id).origin===base;
- function ensure(wanted,keep){
-  if(b.hand.some(wanted))return;
-  const i=b.draw.findLastIndex(wanted);
-  if(i<0)return;
-  const spare=id=>!keep(id)||b.hand.filter(keep).length>1;
-  let j=b.hand.findIndex(id=>spare(id)&&reason(b,G.definition(s,id),true));
-  if(j<0)j=b.hand.findLastIndex(spare);
-  if(j<0)return;
-  [b.hand[j],b.draw[i]]=[b.draw[i],b.hand[j]];
-  b.cardAcquisition[b.hand[j]]='draw';
-  b.cardAcquisition[b.draw[i]]='deck';
- }
- const setup=id=>{
-  const d=G.definition(s,id);
-  return key==='mirror'?!!(d.store||d.fallback):key==='lotus'&&!!(d.marks||d.effect==='katana_lotus_graft');
- };
- ensure(basic,setup);
- if(key==='lotus'||key==='mirror')ensure(setup,basic);
+
+// Conditions are shared by printed rules and actual damage previews.
+export const triggers={
+  chain:['已开始连段',b=>b.strikes>0],air:['浮空',b=>b.air>0],marked:['目标有破绽',b=>b.enemies[b.enemyIndex].exposed>0],
+  bloom:['目标至少3枚莲印',b=>b.enemies[b.enemyIndex].lotusMarks>=3],
+  different:['上一攻击属其他流派',(b,i,m)=>b.lastStyle&&b.lastStyle!==m.school],
+  moon:['月转日',b=>b.phase===-1],sun:['日转月',b=>b.phase===1],phase:['已有光相',b=>!!b.phase],
+  two:['已达2击',b=>b.comboHits>=2],three:['已达3击',b=>b.comboHits>=3],five:['已达5击',b=>b.comboHits>=5],
+  left:['手牌最左',(_,i)=>i===0],right:['手牌最右',(b,i)=>i===b.hand.length-1],
+  edge:['手牌边缘',(b,i)=>!i||i===b.hand.length-1],mid:['位于两张牌之间',(b,i)=>i>0&&i<b.hand.length-1],
+  guard:['持盾',b=>b.block>0],cold:['热量低于50',b=>b.heat<50],hot:['热量达到50',b=>b.heat>=50],
+  red:['热量达到75',b=>b.heat>=75],max:['已过热',b=>b.heat===100],
+  cooled:['上一张为降温牌',b=>b.cooled],beat:['每3张攻击中的第3张',b=>(b.strikes+1)%3===0],
+  gems:['已有晶石',b=>b.gems>0],entry:['换武后首攻',b=>b.entry],
+  relay:['转火或单敌连击',b=>b.strikes&&(b.lastTarget!==b.enemies[b.enemyIndex].instanceId||b.enemies.filter(e=>e.hp>0).length===1)],
+  transfer:['本段换过武器',b=>b.swaps>0],flag:['有旗支援',b=>b.flags>0],star:['星光已就绪',b=>b.star===0],
+  tracked:['目标被追踪',b=>b.hunt===b.enemies[b.enemyIndex].instanceId],
+  steady:['连段补正至少80%',b=>b.scale>=80],thorn:['目标有荆棘',b=>b.enemies[b.enemyIndex].states.some(st=>st.id==='荆棘'&&st.stacks>0)],
+  up:['升温量高于上次攻击',(b,i,m)=>b.strikes&&m.heat>b.lastHeat],
+  down:['升温量低于上次攻击',(b,i,m)=>b.strikes&&m.heat<b.lastHeat],
+  sand:['有时砂',b=>b.sand>0],mix:['已有药剂',b=>!!b.tint]
 }
-function equip(s, key) {
- const fail = reason => ({ok:false,reason});
- if (s.battle || s.gameOver || G.world?.tutorial(s)) return fail('战斗或教学中无法更换牌组。');
- const c = G.getContent(), restore = key === 'restore';
- const options=G.arsenal.allDecks();
- const list = restore ? s.katanaSavedDeck : Object.hasOwn(options,key) && options[key];
- if (!Array.isArray(list) || list.some(id => typeof id !== 'string' ||
-     !Object.hasOwn(c.cards,id) || c.cards[id].designStatus || c.cards[id].kind !== 'combat'))
-   return fail('这套牌组暂时不可用。');
- const error = G.arsenal.legal(s,list);
- if (error) return fail(error);
- // Keep the last custom deck across successive trial presets. Switching back
- // to it does not modify copies, gear, upgrades or the saved checkpoint.
- if (!preset(s)) s.katanaSavedDeck = [...s.deck];
- else if (restore) delete s.katanaSavedDeck;
- s.deck = [...list];
- G.log(s,(restore?'已还原自选牌组':'已换装'+(labels[key]||c.arsenal.styles[key].name))+' · '+list.length+'张');
- return {ok:true};
+const colorNames={blue:'蓝',red:'赤',gold:'金'}
+export function ruleText(m){
+  const parts=[]
+  if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
+  if(m.when)parts.push(triggers[m.when][0]+'时'+(m.hits?'每击':'伤害')+'+'+m.plus+'%攻击力'+(m.crit?'并必暴击':''))
+  if(m.school==='oboro'&&m.counter)parts.push('紧接归刃时触发归刃一闪，反击继承蓄力加成')
+  if(m.forms)parts.push('依次推进五式，第五式三段合计210%')
+  if(m.counter)parts.push('立即迎击下个敌方行动。遇攻击必闪并全体反击'+m.counter+'%，抢回合，整段伤害+'+m.boost+'%。遇非攻击行动时架势消失')
+  if(m.lift)parts.push('使接下来'+m.lift+'张攻击享受浮空判定')
+  if(m.focus)parts.push('下张攻击或反击伤害+'+m.focus+'%，同类蓄力取最高值')
+  if(m.mark)parts.push('施加破绽，下张命中目标的攻击伤害+'+m.mark+'%')
+  if(m.slow)parts.push('目标下次行动前减速'+m.slow+'%')
+  if(m.shield)parts.push('获得'+m.shield+'%护盾')
+  if(m.spend)parts.push('消耗现有护盾的'+m.spend+'%，追加等量基础伤害，上限300%攻击力')
+  if(m.heal)parts.push('回复'+m.heal+'%生命')
+  if(m.draw)parts.push('额外抽'+m.draw+'张')
+  if(m.seek)parts.push('检索1张'+(m.seek==='counter'?'反击牌':'可用换武牌'))
+  if(m.bloom)parts.push('附'+m.bloom+'枚莲印，最多5枚')
+  if(m.double)parts.push('莲印翻倍，无印时附1枚，最多5枚')
+  if(m.harvest)parts.push('消耗目标莲印，每枚+'+m.harvest+'%攻击力')
+  if(m.echo)parts.push('每击附加上一张攻击总基础倍率的'+m.echo+'%，最多200%攻击力')
+  if(m.phase||m.flip)parts.push(m.flip?'日月反转，无相转日':m.phase>0?'转日相':'转月相')
+  if(m.gem)parts.push('获得'+m.gem+'颗晶石，上限4')
+  if(m.crush)parts.push('消耗全部晶石，每颗+'+m.crush+'%攻击力')
+  if(m.flag)parts.push('立'+colorNames[m.flag]+'旗，下两张攻击各'+(m.flag==='blue'?'获得45%护盾':'追加35%攻击力'))
+  if(m.star)parts.push('再打'+m.star+'张攻击点亮星光，强化下一张摘星招式')
+  if(m.track)parts.push('霜隼追踪此目标')
+  if(m.thorn)parts.push('附'+m.thorn+'层荆棘，上限4，每层使目标行动前受20%伤害，持续2次')
+  if(m.pluck)parts.push('消耗荆棘，每层+'+m.pluck+'%攻击力')
+  if(m.sand)parts.push('存'+m.sand+'枚时砂，上限3')
+  if(m.time)parts.push('消耗时砂，每枚每击+'+m.time+'%攻击力')
+  if(m.tint)parts.push('加入'+colorNames[m.tint]+'色，双色调和。赤蓝加100%盾，蓝金抽2，赤金下张攻击伤害+45%，同色加60%盾')
+  if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
+  return parts.join('。')+'。'
 }
-function eligible(d,e) {return e?.hp > 0 && (!d?.needMarks || marks(e) >= d.needMarks);}
-function reason(b,d,anyTarget=false) {
- if (d.needMarks && !(anyTarget ? b.enemies.some(e=>eligible(d,e)) : eligible(d,b.enemies[b.enemyIndex])))
-  return '请选择至少有'+d.needMarks+'枚莲印的敌人';
- if (d.needTotal && total(b)<d.needTotal) return '敌方至少需要'+d.needTotal+'枚莲印';
- if (d.oncePerTurn && b.mirrorTurnUsed === b.turn) return '本回合已用过回澜';
- if (d.needEchoes && queue(b).length < d.needEchoes) return '至少需要'+d.needEchoes+'道镜影';
- return '';
+export const category=m=>m.finish?'终结':m.counter?'反击':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
+function register(d){
+  cards[d.id]=d
+  G.RED[d.id]=G.SOULS[d.id]=d
 }
-function targetMode(b,d) {
- const q=queue(b), oldest=q[0], last=q.at(-1);
- // A replay of a shield or a wave never demands a dummy enemy tap.
- if (d.effect==='katana_mirror_shard') return echoes[last]?.mode || 'single';
- if (d.effect==='katana_mirror_moon') return echoes[oldest]?.mode || 'single';
- if (d.effect==='katana_mirror_dawn') return q.includes('锋')?'single':'all';
- if (d.store && q.length===ECHO_CAP) {
-  if (oldest==='锋') return 'single';
-  if (oldest==='潮' && d.targetSide==='self') return 'all';
- }
- return d.targetSide==='self'?'self':d.targetMode;
-}
-function percent(n){return Math.round(n*100)+'%';}
-function power(b,d,e) {
- switch (d.effect) {
-  case 'katana_lotus_veil':return d.baseShield+d.perMark*Math.min(total(b),d.markLimit);
-  case 'katana_lotus_pluck':return d.mult+d.perMark*marks(e);
-  case 'katana_lotus_blaze':return d.mult+d.perMark*Math.min(total(b),d.markLimit);
-  case 'katana_mirror_dawn':return new Set(queue(b)).size===3?d.completeMult:d.mult;
-  default:return d.mult;
- }
-}
-function preview(b,d) {
- const selected=b.enemies[b.enemyIndex], n=marks(selected), sum=total(b), q=queue(b);
- if (d.schoolId==='lotus') {
-  const summary='目标 '+n+'/5 枚 · 全场 '+sum+' 枚';
-  switch (d.effect) {
-   case 'katana_lotus_veil':return summary+' · 护盾 '+percent(power(b,d));
-   case 'katana_lotus_pluck':return summary+' · 单体 '+percent(power(b,d,selected));
-   case 'katana_lotus_blaze':return summary+' · 全体 '+percent(power(b,d));
-   case 'katana_lotus_graft':return summary+' · 接枝后 '+Math.min(MARK_CAP,Math.max(1,n*2))+' 枚';
-   case 'katana_lotus_link':return summary+' · 其余敌人各 +'+(n>=d.spreadAt?2:1)+' 枚';
-   default:return summary;
+for(const [k,school] of Object.entries(disciplines)){
+  const list=moves[k]
+  if(list.length!==9||school.cards.length!==9)throw Error('招式数量不符 '+k)
+  school.family||='katana'
+  for(const [i,id] of school.cards.entries()){
+    const d=cards[id],m=list[i]
+    m.school=k
+    if(m.finish)school.hero=id
+    for(const field of ['baseFx','bonusFx','ability','nextDiscountAny','once','randomTarget','condition','excludeAfterUse','designIntent','drawCount','evasionBonus','counterMult','comboMult'])delete d[field]
+    register({...d,move:m,family:school.family,school:school.name,heat:m.heat,gate:m.gate||0,cost:0,minCost:0,
+      guaranteedHit:!!m.sure,targetMode:m.all?'all':'single',targetSide:m.power||m.mark?'enemy':'self',mult:(m.power||0)/100,
+      tags:m.power?['attack','physical']:[m.mark?'debuff':'buff'],desc:ruleText(m)})
   }
- }
- if (d.schoolId!=='mirror') return '';
- const next=d.store || (d.fallback && (q.at(-1)||d.fallback));
- const summary='镜影 '+(q.join(' → ')||'空');
- if (next) return summary+' · '+(q.length===ECHO_CAP?'先放「'+q[0]+'」，':'')+'存入「'+next+'」';
- if (reason(b,d)) return summary;
- if (d.oncePerTurn) return summary+' · 换位后 '+[...q.slice(1),q[0]].join(' → ');
- if (d.effect==='katana_mirror_dawn') return summary+' · 终击全体 '+percent(power(b,d));
- const replay=d.repeats?q.at(-1):q[0];
- return summary+' · '+echoes[replay]?.label+(d.repeats?' ×'+d.repeats:'');
 }
-function resolve(s,d,damage) {
- const b=s.battle, e=b.enemies[b.enemyIndex], n=marks(e), info=preview(b,d);
- const ctx={card:d,source:'player'};
- let dealt=0;
- const hit = (mult,range) => {
-  if (b.cancelHits) return;
-  // A single echo follows the chosen target. If it fell to an earlier
-  // echo in this same card, choose the next living unit exactly once.
-  if (!G.canSelectEnemy(s,b.enemyIndex)) {
-   const index=b.enemies.findIndex(t=>t.hp>0);
-   if (index<0) return;
-   G.selectEnemy(s,index);
-  }
-  const attack=d.tags.includes('attack')?d:{...d,tags:['attack','physical']};
-  dealt+=damage(s,attack,mult,1,range);
- };
- const shield = ratio => G.effect(s,{op:'shield',ratio},ctx);
- if (d.schoolId==='lotus') {
-  const mult=power(b,d,e);
-  switch (d.effect) {
-   case 'katana_lotus_spark':mark(e,d.marks);break;
-   case 'katana_lotus_rain':living(b).forEach(t=>mark(t,d.marks));break;
-   case 'katana_lotus_graft':mark(e,n||1);break;
-   case 'katana_lotus_veil':shield(mult);break;
-   case 'katana_lotus_dew':mark(e,-d.needMarks);break;
-   case 'katana_lotus_link':
-    for (const t of living(b)) mark(t,d.marks+(t!==e && n>=d.spreadAt?1:0));
-    break;
-   case 'katana_lotus_pluck':mark(e,-n);break;
-   case 'katana_lotus_blaze':living(b).forEach(t=>mark(t,-marks(t)));break;
-   case 'katana_lotus_crown':
-    mark(e,-d.needMarks);
-    for (const t of living(b)) if (t!==e) mark(t,d.spread);
-    break;
-  }
-  if (d.mult) hit(mult,d.targetMode);
- } else {
-  const q=b.mirrorEchoes??=[];
-  const replay = token => {
-   if (b.cancelHits) return;
-   const echo=echoes[token];
-   (b.events??=[]).push({type:'mirror-replay',token,turn:b.turn,source:d.origin||d.id});
-   if (echo.mode==='self') shield(echo.power);
-   else hit(echo.power,echo.mode);
-  };
-  const store = token => {
-   if (q.length===ECHO_CAP) replay(q.shift());
-   q.push(token);
-  };
-  switch (d.effect) {
-   case 'katana_mirror_glint':
-   case 'katana_mirror_ripple':
-   case 'katana_mirror_ward':
-   case 'katana_mirror_twin':
-    store(d.store||q.at(-1)||d.fallback);
-    if (d.mult) hit(d.mult,d.targetMode);
-    if (d.baseShield) shield(d.baseShield);
-    break;
-   case 'katana_mirror_turn':
-    q.push(q.shift());b.mirrorTurnUsed=b.turn;
-    break;
-   case 'katana_mirror_bell': {
-    const first=q.shift();hit(d.mult,'single');replay(first);break;
-   }
-   case 'katana_mirror_shard': {
-    const last=q.pop();
-    for (let i=0;i<d.repeats;i++) replay(last);
-    break;
-   }
-   case 'katana_mirror_moon':replay(q[0]);shield(d.baseShield);break;
-   case 'katana_mirror_dawn': {
-    const mult=power(b,d);
-    for (const token of q.splice(0)) replay(token);
-    hit(mult,'all');
-    break;
-   }
-  }
- }
- if (d.draw) G.effect(s,{op:'draw',amount:d.draw},ctx);
- if (d.refund) G.effect(s,{op:'energy',amount:d.refund},ctx);
- const result=d.schoolId==='lotus'?'余印 '+total(b):'余影 '+(queue(b).join(' → ')||'空');
- const text=d.name+' · '+info+' · '+result;
- (b.events??=[]).push({type:'school-combo',text,turn:b.turn,source:d.origin||d.id});
- G.log(s,text);
- return dealt;
+function transfer(id,name,link,art){
+  const base=cards[id]||cards.link_weapon_special
+  const family=link.family,search=link.style?'优先抽到'+disciplines[link.style].name+'的牌。':''
+  const desc=(link.reset?'本回合已换武后可用。重置换入次数，再随机换武。每场限1次。':family?'切换至'+families[family]+'牌组。':'从其余可换入的武器中随机换入一种。')+
+    (link.keep?'保留热量。':'热量清零。')+'保留连段、浮空和补正。不能换入当前武器。每种每回合限换入1次，起手不计。'+search
+  register({...base,id,name,link,art:art||base.art,rarity:link.reset?'UR':link.keep?'SR':'R',copies:link.reset?1:3,
+    copyLimit:link.reset?1:3,school:'换武',desc,cost:0,minCost:0,mult:0,baseFx:{},designIntent:desc,
+    weaponTypes:[],tags:['switch']})
 }
-// Auto-play considers every legal target when two enemies have different
-// marks. Non-school decks retain the original game's choice and tie order.
-function value(s,d) {
- const b=s.battle,q=queue(b),n=marks(b.enemies[b.enemyIndex]),sum=total(b);
- const many=living(b).length>1, low=G.actorHP(s)<G.actorMax(s)*.48 && b.block<s.atk;
- const strong=many?'潮':'锋';
- const table={
-  katana_lotus_spark:n<=3?3.6:2,katana_lotus_rain:many?4.3:1.8,
-  katana_lotus_graft:n>=2 && n<5?4.7:2.3,katana_lotus_veil:low?4:.8,
-  katana_lotus_dew:b.hand.length<3?4.1:1.8,katana_lotus_link:many && n>=3?5:3,
-  katana_lotus_pluck:n>=3?4.9:n?2.6:1,katana_lotus_blaze:many&&sum>=3?6.5:sum>=4?3:1,
-  katana_lotus_crown:7,
-  katana_mirror_glint:3.7,katana_mirror_ripple:many?4.3:2.2,katana_mirror_ward:low?4.5:1.4,
-  katana_mirror_turn:q[0]===strong || b.hand.length<3?5:1.5,
-  katana_mirror_twin:q.at(-1)===strong?4:3,katana_mirror_bell:3.1,
-  katana_mirror_shard:q.at(-1)===strong?5.5:q.at(-1)==='壁'&&!low?1:3.8,
-  katana_mirror_moon:q[0]===strong||low?4.1:1.7,
-  katana_mirror_dawn:new Set(q).size===3?8:q.length===3?6:4.3
- };
- return table[d.effect]??0;
+for(const family of keys){
+  transfer('link_weapon_'+family,'冷切·'+families[family],{family})
+  for(const k of stylesOf(family))transfer('link_style_'+k,'热切·'+disciplines[k].name.slice(0,-1),{family,style:k,keep:true})
 }
-return {labels,echoes,marks,total,queue,eligible,reason,resolve,value,preset,ensureOpener,equip,preview,targetMode};
-});
+transfer('link_random_cold','随机冷切',{},'art/card_link_random_cold.webp')
+transfer('link_random_hot','随机热切',{keep:true},'art/card_link_random_hot.webp')
+transfer('link_reset','轮回换武',{reset:true},'art/card_link_reset.webp')
+catalog.arsenal.links=Object.values(cards).filter(c=>c.link).map(c=>c.id)
+// Convert the old cost passives without altering their ownership or levels.
+Object.assign(cards.gray_archive,{desc:'手牌上限增至8张。重洗墓地时额外抽1张。',rules:{}})
+Object.assign(cards.gray_swift,{desc:'每级提升速度2%，回合开始额外降温15。',rules:{speedPerLevel:.02}})
+Object.assign(cards.gray_blood,{desc:'开局抽牌+1，攻击少升温3，回合开始损失至多4点生命。',rules:{openingDraw:1}})
+cards.gray_breath.desc='每打出3张牌，若第3张为刀卡则降温18。3级额外抽1张，6级起降温36，9级复制此牌，复制牌不可再复制。'

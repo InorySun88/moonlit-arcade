@@ -1,4 +1,4 @@
-import {armory} from './armory.js'
+import {armory,flightTrail} from './armory.js'
 import * as T from './vendor/three.js'
 import {V,PI,tau,sin,cos,max,min,clamp,fade,lerp,grid,ellipsoid,tube,join,random} from './geometry.js'
 
@@ -181,15 +181,19 @@ export function magic(scene,blade){
     u.age.value=.45+.034*sin(t*3.46)
     u.color.value.set(color).multiplyScalar(front?.24+.637*pulse:.915+1.726*pulse)
   }
-  const rows=24
+  const rows=36
   const ribbon=new T.Mesh(grid(1,rows,()=>[0,0,0]),new T.ShaderMaterial({
     ...luminous,uniforms:{color:{value:new T.Color()},opacity:{value:1}},
     vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 st;uniform vec3 color;uniform float opacity;void main(){
-      float edge=smoothstep(.953,.996,st.x);
-      float line=exp(-105.*abs(st.x-.884));
-      vec3 c=mix(color,vec3(1.59,1.74,1.83),edge);
-      gl_FragColor=vec4(c,opacity*st.x*(1.-st.y)*(1.1*edge+.53*line+.56*st.x*exp(-2.28*st.y)));}`
+      float s=st.x,t=st.y, rim=s-.852-.018*sin(t*5.4);
+      float core=exp(-97.*abs(rim));
+      float wake=exp(-142.*abs(s-.94+.031*sin(t*4.)))+.68*exp(-93.*abs(s-.63-.084*t));
+      float comb=pow(.5+.5*sin(145.*s+6.*t),7.);
+      float veil=smoothstep(.1,.883,s)*(1.-smoothstep(.82,.9,s));
+      float stripe=exp(-11.*abs(rim))+.8*wake+veil*(.46+.26*comb);
+      vec3 c=color*(1.86*stripe+veil*.52)+vec3(3.4*core+.42*wake);
+      gl_FragColor=vec4(c,opacity*(1.-t*t)*smoothstep(0.,.145,1.-t));}`
   }))
   const path=[],inner=new T.CatmullRomCurve3(),outer=new T.CatmullRomCurve3(),a=V(),b=V()
   ribbon.frustumCulled=false;ribbon.renderOrder=6
@@ -211,6 +215,7 @@ export function magic(scene,blade){
     m.renderOrder=7;comet.add(m)
   }
   const effects=new T.Group()
+  const stream=flightTrail(effects)
   const blood=new T.Mesh(new T.SphereGeometry(1,72,48),new T.ShaderMaterial({
     ...luminous,side:T.FrontSide,uniforms:{pulse:{value:0},power:{value:0},time:{value:0},crack:{value:0}},
     vertexShader:`varying vec3 unit;varying float rim;
@@ -272,7 +277,7 @@ export function magic(scene,blade){
   const petals=new T.InstancedMesh(petal,new T.MeshStandardMaterial({color:0xff365e,emissive:0x880621,side:T.DoubleSide,roughness:.36}),32)
   const glass=new T.InstancedMesh(new T.OctahedronGeometry(.66).scale(.42,1,.184),new T.MeshStandardMaterial({color:0xe5caff,emissive:0x522196,metalness:.41,roughness:.19}),32)
   // The tip crosses the hit point at contact. A pair of fine lines follows the cutting edge.
-  const surf=grid(56,1,(u,v)=>[(u-.5)*1.94,(v-.5)*.32*sin(u*PI)**.63,.29*sin(u*PI)])
+  const surf=grid(56,1,(u,v)=>[(u-.5)*2.28,(v-.5)*.52*sin(u*PI)**.63,.29*sin(u*PI)])
   const streaks=Array.from({length:5},()=>{
     const mat=new T.ShaderMaterial({...luminous,uniforms:{tint:{value:new T.Color()},age:{value:1},bend:{value:0}},
       vertexShader:`varying vec2 st;uniform float bend,age;
@@ -285,12 +290,14 @@ export function magic(scene,blade){
       fragmentShader:`uniform vec3 tint;uniform float age;varying vec2 st;
         void main(){
           float x=st.x,y=st.y-.5,d=abs(y);
-          float head=.57+2.24*age;
+          float head=.63+2.5*age;
           float sweep=(1.-smoothstep(head-.18,head,x))*smoothstep(age*.85-.39,age*.92+.05,x);
           float a=sweep*(1.-age)*smoothstep(0.,.21,min(x,1.-x));
-          float edge=exp(-42.*d),flare=exp(-16.*abs(x-head+.1)-8.*d);
+          float edge=exp(-35.*d),flare=exp(-16.*abs(x-head+.1)-7.*d);
           float echo=exp(-64.*abs(y+.18+.14*x))+.62*exp(-81.*abs(y-.36+.18*x));
-          vec3 c=tint*(1.44*exp(-6.*d)+.88*echo)+vec3(2.1*edge+1.32*flare);
+          float brush=smoothstep(-.4,0.,y)*(1.-smoothstep(.0,.083,y));
+          float cuts=.48+.52*pow(.5+.5*cos(y*162.+x*10.),4.);
+          vec3 c=tint*(2.1*exp(-7.*d)+1.31*echo+.62*brush*cuts)+vec3(3.7*edge+1.52*flare);
           gl_FragColor=vec4(c,a);
         }`})
     const mesh=new T.Mesh(surf,mat);mesh.visible=false;mesh.renderOrder=7
@@ -300,7 +307,7 @@ export function magic(scene,blade){
   const scatter=Array.from({length:32},()=>[rng()*tau,rng()*1.7+.71,.047+.13*rng(),rng()*4.8+.3])
   petals.frustumCulled=glass.frustumCulled=false;petals.visible=glass.visible=false
   effects.add(petals,glass)
-  function flourish(p,id,color,side=1,draw=true,direction){
+  function flourish(p,id,color,side=1,draw=true,direction,scale=1){
     const shade=/mirror|china|seal|horologe|gorgon/.test(id)?glass:/lotus|lord|secret|rose|spore|dancer|butterfly|shrine/.test(id)?petals:null
     if(shade){
       pattern=shade;origin.copy(p);fall=0
@@ -312,6 +319,7 @@ export function magic(scene,blade){
     for(let i=0;i<=(echo?1:0);i++){
       const line=streaks[swipe++%streaks.length],u=line.material.uniforms
       line.userData.straight=0
+      line.userData.scale=scale*(i?.84:1)
       u.tint.value.set(i?bolt?0x8ddfff:counter?0xffcb75:0xb9c6ff:color)
       u.age.value=i?.082:0
       u.bend.value=bolt?.025:shade===glass&&i?-.49:i?.26:.41
@@ -338,12 +346,28 @@ export function magic(scene,blade){
   }
   effects.add(stars,glint,rune,ribbon,leftRibbon,sparks,comet,orb)
   effects.visible=false;scene.add(effects)
-  const shockwave=new T.Mesh(rune.geometry,rune.material.clone())
+  const shockwave=new T.Mesh(rune.geometry,new T.ShaderMaterial({
+    ...luminous,uniforms:{color:{value:new T.Color()},age:{value:0}},
+    vertexShader:rune.material.vertexShader,
+    fragmentShader:`varying vec2 st;uniform float age;uniform vec3 color;
+      void main(){
+        float r=length(st),a=atan(st.y,st.x);
+        float pulse=1.-age,edge=.89-.048*cos(7.*a)*pulse;
+        float ring=exp(-122.*abs(edge-r))+.24*exp(-17.*abs(edge-r));
+        float ray=a*17.+.87*sin(a*23.)+.42*sin(29.*r+a*8.);
+        float crack=1.-smoothstep(.0,.096,abs(sin(ray)));
+        float limit=.46+.25*sin(14.*a)+.19*cos(23.*a);
+        float flare=crack*(1.-smoothstep(.09,.84,r))+exp(-4.*r);
+        float fan=pow(max(0.,cos(31.*a+.36*sin(11.*a))),9.)*smoothstep(.0,.21,limit-r);
+        float wisps=exp(-197.*abs(r-.758-.064*age))*smoothstep(-.51,.04,cos(5.*a+4.*age));
+        gl_FragColor=vec4(color*(ring+.78*wisps+1.64*flare+.57*fan)+vec3(.7*crack*fan),pulse*pulse);
+      }`}))
+
   shockwave.rotation.x=-PI/2
   shockwave.renderOrder=6;shockwave.visible=false;effects.add(shockwave)
   let shockAge=1,shockWidth=0
   function shock(p,color,large){
-    shockAge=0;shockWidth=large?5.64:3.76
+    shockAge=0;shockWidth=large?6.87:4.93
     shockwave.position.copy(p);shockwave.position.y=.041
     shockwave.material.uniforms.color.value.set(color).multiplyScalar(2.36)
   }
@@ -360,15 +384,26 @@ export function magic(scene,blade){
       if(ground)rune.position.y=.023
       rune.material.uniforms.color.value.copy(shade).multiplyScalar(2.18)
     }
-    const n=click?9:large?49:24
+    const n=click?9:large?57:29
     for(let i=0;i<n;i++){
       const a=rng()*tau,len=(1.61+rng()*5.7)*(click?.23:large?1.37:1)
-      const dir=V(cos(a),sin(a),rng()-.51).normalize()
+      const dir=(p.y<.12?V(cos(a),rng()*1.29+.209,sin(a)):V(cos(a),sin(a),rng()-.51)).normalize()
       particles.push({p:p.clone(),dir,len,t:0,life:.14+rng()*.44,scale:(rng()*.71+.5)*(click?.386:1),
         color:shade.clone().lerp(new T.Color(1,.963,.82),rng()**3).multiplyScalar(3.492)})
     }
     if(particles.length>count)particles.splice(0,particles.length-count)
   }
+  const edgeLight=new T.Mesh(glint.geometry,new T.ShaderMaterial({
+    ...luminous,uniforms:{color:{value:new T.Color()},power:{value:0}},vertexShader:glint.material.vertexShader,
+    fragmentShader:`varying vec2 p;uniform vec3 color;uniform float power;
+      void main(){
+        float d=length(p);
+        vec2 ray=abs(p)*vec2(9.,6.);
+        float lines=exp(-32.*ray.x-ray.y)+exp(-30.*ray.y-ray.x);
+        float glow=exp(-d*13.);
+        gl_FragColor=vec4(color*(glow+lines)*2.1+vec3(3.1*lines+.86*glow),power*(1.-smoothstep(.27,.49,d)));
+      }`}))
+  edgeLight.visible=false;edgeLight.renderOrder=8;effects.add(edgeLight)
   function update(dt,camera,bladeOn,color,g){
     flash+=dt;lifetime+=dt;fall+=dt;shockAge+=dt
     shockwave.visible=shockAge<.446
@@ -383,7 +418,10 @@ export function magic(scene,blade){
       u.value+=dt/(straight?.274:.394)
       line.visible=u.value<1
       if(straight)line.scale.set(1.91+u.value,straight*(.91-.67*u.value),.021)
-      else line.scale.set(1.27+u.value*.49,1.22-u.value*.68,1)
+      else{
+        const k=line.userData.scale
+        line.scale.set(k*(1.27+u.value*.59),k*(1.28-u.value*.79),1)
+      }
     }
     petals.visible=glass.visible=false
     if(pattern&&fall<.88){
@@ -402,10 +440,10 @@ export function magic(scene,blade){
     glint.visible=flash<.34
     if(glint.visible){
       glint.quaternion.copy(camera.quaternion)
-      glint.scale.setScalar((click?.346:impact?2.39:1.593)*(.88+flash*1.62))
-      glint.material.uniforms.amount.value=.76*max(0,1-flash*3)**2
+      glint.scale.setScalar((click?.346:impact?2.39:1.593)*(.88+flash*1.62)*(g?.eyeView?.62:1))
+      glint.material.uniforms.amount.value=(g?.eyeView?.442:.705)*max(0,1-flash*3)**2
     }
-    sparks.intensity=(click?.144:impact?4.13:1.31)*max(0,1-flash*4.18)**2
+    sparks.intensity=(click?.144:impact?3.21:1.24)*max(0,1-flash*4.18)**2*(g?.eyeView?.51:1)
     rune.visible=lifetime<.72
     if(rune.visible){
       rune.material.uniforms.age.value=lifetime/.72
@@ -421,37 +459,53 @@ export function magic(scene,blade){
     for(const [i,v] of particles.entries()){
       const q=1-v.t/v.life
       tmp.position.copy(v.p).addScaledVector(v.dir,v.len*v.t*(.243+.62*q))
-      tmp.position.y-=1.89*v.t*v.t
+      tmp.position.y-=v.t*v.t*(v.p.y<.12?4.91:1.89)
       tmp.quaternion.setFromUnitVectors(up,v.dir)
-      const w=v.scale*q*.016
-      tmp.scale.set(w,w*(1+v.len*.77),w)
+      const w=v.scale*q*.015
+      tmp.scale.set(w,w*(1+v.len*(.46+2.39*q**4)),w)
       tmp.updateMatrix();stars.setMatrixAt(i,tmp.matrix);stars.setColorAt(i,v.color)
     }
     stars.count=particles.length
     if(stars.count){stars.instanceMatrix.needsUpdate=stars.instanceColor.needsUpdate=true}
-    const twin=g?.family==='daggers',paired=twin&&g.single&&(g.move==='cross'||g.ultimate)
-    trail(ribbon,path,blade,dt,bladeOn&&(!twin||Math.abs(g.beat)<.125),color)
-    trail(leftRibbon,leftPath,blade.second,dt,bladeOn&&twin&&(paired||Math.abs(g.offBeat)<.124),0xffcf8c)
+    const power=g&&!g.eyeView?max(g.pull,g.wind*.89):0
+    edgeLight.visible=power>.032
+    if(edgeLight.visible){
+      edgeLight.position.copy(g.family==='bow'||g.family==='whip'?blade.start:blade.end)
+      edgeLight.quaternion.copy(camera.quaternion)
+      edgeLight.rotateZ(.24+power*.68)
+      edgeLight.scale.setScalar((g.family==='whip'?.861:g.ultimate?1.75:1.24)*power)
+      edgeLight.material.uniforms.color.value.set(color)
+      edgeLight.material.uniforms.power.value=power*.74
+    }
+    const twin=g?.family==='daggers',paired=twin&&(bladeOn<1||g.single&&(g.move==='cross'||g.ultimate))
+    const scale=(twin?1.84:blade.family==='hammer'?2.19:blade.family==='whip'?1.06:1.43)*(g?.eyeView?.795:g?.ultimate?1.17:1)
+    if(g?.eyeView)bladeOn*=.72
+    trail(ribbon,path,blade,dt,(!twin||paired||Math.abs(g.beat)<.125)?bladeOn:0,color,scale)
+    trail(leftRibbon,leftPath,blade.second,dt,twin&&(paired||Math.abs(g.offBeat)<.124)?bladeOn:0,0xffcf8c,scale)
   }
-  function trail(ribbon,path,blade,dt,bladeOn,color){
+  function trail(ribbon,path,blade,dt,bladeOn,color,scale){
     // Resample the two moving edges so hit-stop frames don't replace the whole arc.
     for(const p of path)p.age+=dt
-    while(path.at(-1)?.age>.164)path.pop()
-    if(bladeOn&&(!path.length||path[0].b.distanceToSquared(blade.end)>.002)){
-      path.unshift({a:blade.start.clone(),b:blade.end.clone(),age:0})
+    const span=blade.family==='greatsword'||blade.family==='hammer'?.234:.158
+    while(path.at(-1)?.age>span)path.pop()
+    if(bladeOn&&(!path.length||path[0].tip.distanceToSquared(blade.end)>.002)){
+      const tip=blade.end.clone()
+      const base=blade.start.clone().lerp(tip,1-bladeOn)
+      tip.lerp(base,(1-scale)*bladeOn)
+      path.unshift({a:base,b:tip,tip:blade.end.clone(),age:0,power:bladeOn})
     }
     ribbon.visible=path.length>1
     if(ribbon.visible){
       const u=ribbon.material.uniforms
       u.color.value.set(color)
-      u.opacity.value=1-path[0].age/.164
+      u.opacity.value=path[0].power*(1-path[0].age/span)**1.41
       inner.points=path.map(p=>p.a)
       outer.points=path.map(p=>p.b)
       const attr=ribbon.geometry.attributes.position
       for(let j=0;j<=rows;j++){
         const v=j/rows
         inner.getPoint(v,a);outer.getPoint(v,b)
-        a.lerp(b,.06+.72*v*v)
+        a.lerp(b,.123+.82*v**1.6)
         attr.setXYZ(j*2,a.x,a.y,a.z)
         attr.setXYZ(j*2+1,b.x,b.y,b.z)
       }
@@ -459,15 +513,18 @@ export function magic(scene,blade){
     }
   }
   function cast(camera,from,to,q,color,swirl=0,arc=.37){
-    comet.visible=q>0&&q<1
+    const u=stream.material.uniforms
+    if(!comet.visible||q<u.travel.value)u.from.value.copy(from)
+    stream.visible=comet.visible=q>0&&q<1
     orb.visible=comet.visible&&!!swirl
     if(!comet.visible)return
+    u.to.value.copy(to);u.bend.value.set(0,arc);u.travel.value=q;u.tint.value.set(color)
     for(const [i,o] of comet.children.entries()){
       const f=clamp(q-.049*i)
       o.material.uniforms.tint.value.set(color)
-      o.position.lerpVectors(from,to,f);o.position.y+=arc*sin(PI*f)
+      o.position.lerpVectors(u.from.value,to,f);o.position.y+=arc*4*f*(1-f)
       if(swirl&&i){
-        const r=.24*sin(PI*f),a=swirl*(q*tau-i*1.82)
+        const r=.324*sin(PI*f),a=swirl*(q*tau-i*1.82)
         o.position.x+=cos(a)*r;o.position.y+=sin(a)*r
       }
       o.quaternion.copy(camera.quaternion);o.scale.setScalar((.87-i*.071)*(swirl?1.19:1))
@@ -479,7 +536,7 @@ export function magic(scene,blade){
     }
   }
   function clear(){
-    for(const m of [...sigils,...streaks,glint,rune,petals,glass,ribbon,leftRibbon,shockwave,...barriers,comet,orb])m.visible=false
+    for(const m of [...sigils,...streaks,glint,edgeLight,rune,petals,glass,ribbon,leftRibbon,shockwave,...barriers,stream,comet,orb])m.visible=false
     particles.length=stars.count=path.length=leftPath.length=0
     shockAge=fall=flash=lifetime=1;sparks.intensity=0
   }

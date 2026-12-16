@@ -633,12 +633,25 @@ const weapons=new Set(),skills=new Set()
 camera.aspect=1.6
 duel=createCombat(field)
 const portraits=new Set()
+const grips={spear:[28.4,161],hammer:[-19.4,82],greatsword:[-13.9,143]}
+let strike
 duel.begin({beat(c){
+  strike=c.kind==='strike'&&!c.magic?c:null
   if(c.kind==='strike')weapons.add(c.family)
   if(c.kind==='portrait')portraits.add(c.artId)
 },artFrame(q,t,p){
   assert(q>=0&&q<=1&&t>=0&&t<=1)
   assert(p.toArray().every(Number.isFinite))
+  if(!strike)return
+  const {x,y}=hero.head.getWorldPosition(new T.Vector3()).project(camera)
+  assert(Math.max(Math.abs(x),Math.abs(y))<.9,strike.id+' outside frame')
+  if(grips[strike.family]){
+    const [offset,length]=grips[strike.family]
+    const handle=z=>hero.grip.localToWorld(new T.Vector3(1.67,-6.52,1.47+z))
+    const palm=hero.offhand.localToWorld(new T.Vector3(-1.67,-6.52,1.47))
+    assert(palm.distanceTo(handle(offset))<.013,strike.id+' offhand')
+    assert(handle(length).y>=0,strike.id+' below arena')
+  }
 },hit(h,p){assert(p.toArray().every(Number.isFinite))},boost(){},complete(){}},drill)
 duel.skip()
 for(const [style,d] of Object.entries(disciplines)){

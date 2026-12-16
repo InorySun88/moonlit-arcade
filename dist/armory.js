@@ -2,6 +2,36 @@ import * as T from './vendor/three.js'
 import {V,PI,tau,sin,cos,clamp,grid,ellipsoid,tube,join} from './geometry.js'
 
 const sides=[-1,1],forward=V(0,0,1)
+// Draw a tapered streak on the actual parabolic flight path, even when a
+// fast projectile is only on screen for two or three frames.
+export function flightTrail(parent){
+  const uniforms={from:{value:V()},to:{value:V()},bend:{value:new T.Vector2()},
+    tint:{value:new T.Color()},travel:{value:0}}
+  const mesh=new T.Mesh(grid(1,24,()=>[0,0,0]),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,forceSinglePass:true,uniforms,
+    vertexShader:`varying vec2 st;uniform vec3 from,to;uniform vec2 bend;uniform float travel;
+      void main(){
+        st=uv;
+        float t=max(0.,travel-uv.y*.74),angle=3.141593*t;
+        vec3 p=mix(from,to,t),v=to-from;
+        p.xy+=bend*vec2(sin(angle),4.*t*(1.-t));
+        v.xy+=bend*vec2(3.141593*cos(angle),4.-8.*t);
+        vec4 pos=modelViewMatrix*vec4(p,1.);
+        vec2 d=(modelViewMatrix*vec4(v,0.)).xy;
+        pos.xy+=vec2(d.y,-d.x)/max(.001,length(d))*(uv.x-.5)*.31*(1.-uv.y);
+        gl_Position=projectionMatrix*pos;
+      }`,
+    fragmentShader:`varying vec2 st;uniform vec3 tint;
+      void main(){
+        float x=abs(st.x-.5),edge=exp(-50.*abs(x-.23));
+        vec3 c=tint*(2.3*exp(-9.*x)+.83*edge)+vec3(4.*exp(-56.*x));
+        gl_FragColor=vec4(c,(1.-st.y)*smoothstep(0.,.09,st.y));
+      }`
+  }))
+  mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=6
+  parent.add(mesh)
+  return mesh
+}
 // All grips share the character's centimetre scale. Only the held family is built.
 export function armory(grip,offhand,scene,{gold,wrap,steel,fire}){
   const enamel=new T.MeshStandardMaterial({color:0x241330,roughness:.29,metalness:.52,side:T.DoubleSide})
@@ -146,7 +176,8 @@ export function armory(grip,offhand,scene,{gold,wrap,steel,fire}){
         echo.scale.setScalar(.0084)
         scene.add(echo);pack.arrows.push(echo)
       }
-      pack.items.push(...pack.arrows)
+      pack.trails=pack.arrows.map(()=>flightTrail(scene))
+      pack.items.push(...pack.arrows,...pack.trails)
     }
     if(family==='whip'){
       const geo=grid(7,40,()=>[0,0,0])
@@ -210,13 +241,15 @@ export function armory(grip,offhand,scene,{gold,wrap,steel,fire}){
       const n=burst?5:fan?3:1
       const draw=!!g&&(flight>0||pull>.064)&&!(g.eyeView&&flight===0)
       // Capture the release once so the arrow doesn't follow the recoiling wrist.
-      if(!flight||!active.flying){
+      if(!flight||!active.flying||flight<active.flying){
         dir.subVectors(b,a).normalize()
         origin.copy(b).addScaledVector(dir,.114)
       }
-      active.flying=flight>0
+      active.flying=flight
       for(const [i,shot] of active.arrows.entries()){
+        const trail=active.trails[i]
         shot.visible=draw&&i<n
+        trail.visible=shot.visible&&flight>0
         if(!shot.visible)continue
         const side=i?(i%2?1:-1)*Math.ceil(i*.5):0
         if(!flight){
@@ -226,7 +259,10 @@ export function armory(grip,offhand,scene,{gold,wrap,steel,fire}){
         }else{
           const destination=g.marks?.length?g.marks[i%g.marks.length]:mark
           const lift=raised?1.42+.161*side:.114
-          const curve=(burst?.526:.446)*side
+          const curve=(burst?.664:.511)*side
+          const u=trail.material.uniforms
+          u.travel.value=flight;u.bend.value.set(curve,lift)
+          u.from.value.copy(origin);u.to.value.copy(destination);u.tint.value.copy(light.color).multiplyScalar(.53)
           point.lerpVectors(origin,destination,flight)
           point.x+=curve*sin(PI*flight)
           point.y+=lift*4*flight*(1-flight)

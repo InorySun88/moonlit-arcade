@@ -134,17 +134,40 @@ function contacts(){
 }
 assert(contacts().every(h=>Math.abs(h)<.0015),'boot soles in idle pose')
 let time=0
-for(const speed of [1.69,4.15]){
-  const dt=(speed>2?2.35:1.41)/speed/32
+for(const speed of [.41,1.69,4.15]){
+  const dt=speed>2?1/47:1/30
+  let flight=false
   for(let k=0;k<96;k++){
-    y.pose(time+=dt,dt,speed)
-    if(k<64)continue
+    y.root.position.z+=speed*dt
+    y.pose(time+=dt,dt,speed,0,0,0,()=>0)
+    if(k<48)continue
     y.root.updateMatrixWorld(true)
     const low=Math.min(...contacts())
     assert(low>=-.002&&low<.06,'boot contact at '+speed+' m/s')
     if(speed<2)assert(low<.002,'support foot off floor during walk')
+    if(low>.015)flight=true
+  }
+  assert.equal(flight,speed>2,'only the run has an airborne beat')
+}
+// The same flight of 28 treads in both directions, sampled at heel and toe.
+const stair=area.steps.find(s=>s.large&&s.dz===-1)
+const feet=['left foot','right foot'].map(n=>y.root.getObjectByName(n))
+for(const sign of [-1,1]){
+  const p=y.root.position,dt=1/60
+  p.set(stair.x,sign>0?stair.h:stair.base,stair.z+(sign>0?-1:stair.length+1))
+  y.root.rotation.y=sign>0?0:Math.PI
+  for(let i=0;i<295;i++){
+    area.walk(p,0,sign*1.69*dt)
+    y.pose(time+=dt,dt,1.69,0,0,0,(x,z,tread=true)=>100*(area.floor(p.x+sign*x*.01,p.z+sign*z*.01,tread,p.y)-p.y))
+    let low=Infinity
+    for(const foot of feet)for(const [z,h] of [[-1.7,11],[21.73,10.61],[23.5,9.93]]){
+      foot.localToWorld(v.set(0,-h,z))
+      low=Math.min(low,v.y-area.floor(v.x,v.z,true,p.y))
+    }
+    assert(low>-.017&&low<.041,'step contact '+low)
   }
 }
+y.root.position.setScalar(0);y.root.rotation.y=0
 for(const pose of [{},{draw:1},{guard:1},{wind:1},{swing:1,charge:1},{follow:1},{hit:1},{dodge:1},{fall:1},{win:1},{cast:1}]){
   y.combat(2.7,pose)
   y.root.updateMatrixWorld(true)

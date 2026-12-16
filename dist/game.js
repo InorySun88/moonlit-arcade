@@ -332,18 +332,18 @@ async function boot(){
     }else{
       const a=player.clone()
       map.walk(player,velocity.x*dt,velocity.z*dt,.29,events.blocks)
-      const moved=a.distanceTo(player)
+      const moved=Math.hypot(player.x-a.x,player.z-a.z)
       walkSpeed=dt?moved/dt:0
       lastWalk+=moved
-      const delta=velocity.lengthSq()>.028?wrap(Math.atan2(velocity.x,velocity.z)-heading):0
+      const delta=walkSpeed>.146?wrap(Math.atan2(player.x-a.x,player.z-a.z)-heading):0
       heading+=response(dt,15.5)*delta
       turn=lerp(turn,delta,response(dt,11))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
     }
   }
-  function support(x,z){
-    const floorAt=d=>map.floor(player.x+(x*cos(heading)+d*sin(heading))*.01,player.z+(d*cos(heading)-x*sin(heading))*.01,true,player.y)
-    return clamp(100*(max(floorAt(z),floorAt(z+16))-player.y),-22,32)
+  function support(x,z,tread=true){
+    const h=map.floor(player.x+(x*cos(heading)+z*sin(heading))*.01,player.z+(z*cos(heading)-x*sin(heading))*.01,tread,player.y)-player.y
+    return Math.abs(h)<.8?100*h:0
   }
   function draw(dt,elapsed=dt){
     time+=dt

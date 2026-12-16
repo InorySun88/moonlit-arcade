@@ -160,43 +160,51 @@ export function arcAt(c,time){
     const reach=fade(time,impact-.151,impact)*(1-fade(time,impact+.084,span-.056))
     return {x:0,y:0,reach,weight:fade(time,0,.17)*(1-fade(time,impact+.18,span))}
   }
-  const swing=c.heavy?.186:c.family==='daggers'?.105:c.form===2?.114:.137
+  // Stay wound up until the last few frames. A heavy edge takes longer to
+  // stop than it took the legs to drive it through the mark.
+  const swing=c.heavy?.152:c.family==='daggers'?.093:c.move==='draw'?.081:.114
   let left=hits[0],right
   for(const h of hits){
     if(h.at>time){right=h;break}
     left=h
   }
   const [a,b]=arcs[left.step%arcs.length]
-  let x,y,reach
+  let x,y,reach,slope=b
   if(time<=impact||!right){
-    const u=clamp((time-left.at)/swing,-1,1)
-    const angle=u*PI*.5
+    const u=clamp((time-left.at)/(swing*(time>last?1.18:1)),-1,1)
+    const angle=u*(1.23-.23*u*u)*PI*.5
     x=a*sin(angle);y=b*sin(angle);reach=cos(angle)**2
   }else{
-    const u=(time-left.at)/(right.at-left.at),mix=fade(u,0,1)
+    const u=(time-left.at)/(right.at-left.at),mix=fade(u,.13,.87)
     const [d,e]=arcs[right.step%arcs.length]
-    x=lerp(a,-d,mix)*sin(PI*u)
-    y=lerp(b,-e,mix)*sin(PI*u)
-    reach=cos(PI*u)**2
+    // Recover on a loop for two cuts in the same direction. Alternating
+    // cuts reuse the previous extension as their backswing.
+    const loop=clamp(a*d+b*e)*sin(PI*u)**2
+    const arc=sin(PI*u)**.87
+    x=lerp(a,-d,mix)*arc-b*loop*.84
+    y=lerp(b,-e,mix)*arc+a*loop*.79
+    reach=(1-arc*arc)**1.21
+    slope=lerp(b,e,mix)
   }
   const weight=fade(time,0,impact-swing)*(1-fade(time,last+swing,span))
-  if(c.pierce){x=0;y=0}
+  if(c.pierce){x=0;y=0;slope=0}
   if(c.move==='draw'&&time<impact){
     x*=.62;y*=.67
   }
-  return {x,y,reach,weight,slope:b}
+  return {x,y,reach,weight,slope}
 }
 
 // A ranged release precedes its impact. Dagger strokes alternate wrists even on a fifth hit.
 export function gesture(c,t){
   const {impact,last,span,move}=c
   const peak=impact-(c.travel||0)
-  let pull=0,flight=0,beat=-1,offBeat=-1,step=0
+  let pull=0,flight=0,recoil=0,beat=-1,offBeat=-1,step=0
   for(const [i,h] of c.hits.entries()){
     const offset=t-h.at
     if(c.ranged){
       const release=offset+c.travel
-      pull=max(pull,fade(release,h.step?-.141:-peak,0)*(1-fade(release,0,.061)))
+      pull=max(pull,fade(release,h.step?-.142:-peak,-.037)*(1-fade(release,0,.079)))
+      recoil=max(recoil,fade(release,0,.069)*(1-fade(release,.083,.261)))
       if(release>=0&&offset<=0)flight=clamp(release/c.travel)
     }
     if(h.step%2&&Math.abs(offset)<Math.abs(offBeat))offBeat=offset
@@ -206,51 +214,63 @@ export function gesture(c,t){
   return {family:c.family,move,peak,step:c.hits[step].step,offset:t-c.hits[step].at,pull,flight,beat,offBeat,
     ultimate:c.ultimate,all:c.all,enhanced:c.enhanced,marks:c.marks,single:last===impact,
     weight:fade(t,0,min(peak*.87,.245))*(1-fade(t,last+.102,span)),
-    recoil:fade(t,peak,peak+.082)*(1-fade(t,last,span)),wind:fade(t,0,impact*.56)*(1-fade(t,impact*.56,impact)),
+    recoil,wind:fade(t,0,impact*.56)*(1-fade(t,impact*.56,impact)),
     raised:/^(star|rain|eclipse|volley)$/.test(move),aim:0}
 }
 
 // Relative to the planted feet. Moving back to the far mark belongs to chain expiry.
 const flight=t=>4*t*(1-t)
-export function footwork(c,t){
+export function footwork(c,t,g){
   const {impact,last,form,span,id,move}=c
   if(form===5){
     const pivot=fade(t,.047,closing.turn)
     return {pivot,forward:fade(t,.023,.24),lift:.043*sin(PI*pivot),wind:.466*sin(PI*pivot),
       side:.174*sin(PI*pivot),snap:fade(t,closing.click-.062,closing.click)*(1-fade(t,closing.click,closing.wide))}
   }
-  const thrust=form===4,dash=move==='draw'||c.pierce,swift=c.family==='daggers'
-  const start=thrust?impact-.164:dash?impact*.53:c.dive?.051:impact*.19
+  const swift=c.family==='daggers',lash=c.family==='whip'
+  const dash=move==='draw'||c.pierce
+  const start=dash?impact*.577:c.dive?.073:c.heavy?.29*impact:impact*.32
   const launch=clamp((t-start)/(impact-start)),step=flight(launch)
-  const wind=fade(t,0,thrust?.217:impact*.46)*(1-fade(t,thrust?start:impact*.54,impact))
-  const leap=c.vault||c.dive
+  const wind=fade(t,0,dash?start:impact*.486)*(1-fade(t,impact*(dash?.679:.553),impact-.017))
+  const slide=fade(t,.014,impact)*(1-fade(t,last+.042,span))
+  const brace=fade(t,impact-.139,impact-.015)*(1-fade(t,last+.074,span))
+  const offset=g?.offset||0
+  const strike=fade(offset,-.093,-.012)*(1-fade(offset,.016,.119))
   let vault=0,turn=0,side=0
-  if(c.dive)vault=flight(clamp((t-.057)/(impact-.032)))
-  else if(c.vault)vault=flight(clamp((t-impact+(c.ranged?.35:.158))/(c.ranged?.57:.52)))
-  if(c.spin)turn=(move==='wheel'?1:-1)*tau*fade(t,.022,impact+.034)
+  if(c.dive)vault=flight(clamp((t-.076)/(impact-.076)))
+  else if(c.vault)vault=flight(clamp((t-impact+(c.ranged?.44:.139))/(c.ranged?.582:.467)))
+  if(c.spin)turn=(move==='wheel'?1:-1)*tau*fade(t,impact*.079,impact-.027)
   if(move==='swallow'){
     const second=c.hits.find(h=>h.step===1),third=c.hits.find(h=>h.step===2)
     if(third){
-      vault=flight(clamp((t-second.at+.104)/(third.at-second.at+.163)))
-      turn=tau*fade(t,second.at-.008,third.at+.018)
+      vault=flight(clamp((t-second.at+.081)/(third.at-second.at+.081)))
+      turn=tau*fade(t,second.at+.007,third.at-.018)
+      side=slide*(.38-.83*fade(t,second.at-.053,third.at+.036))
     }
   }
-  const settleAt=c.dive?impact+.016:c.vault?impact+(c.ranged?.22:.362):last+.023
-  const sink=fade(t,settleAt-.086,settleAt+.071)*(1-fade(t,settleAt+.091,span))
-  const slide=fade(t,.013,impact)*(1-fade(t,last+.023,span))
+  const settleAt=c.dive?impact:c.vault?impact+(c.ranged?.142:.328):last
+  const sink=fade(t,settleAt-.071,settleAt+.068)*(1-fade(t,settleAt+(c.heavy?.225:.104),span))
   if(id==='katana_combo'){
-    const bend=fade(t,impact-.048,impact+.138)
-    side=.241*slide*(1-2*bend)
-    if(c.triple)vault=.64*flight(clamp((t-last+.192)/.336))
+    side=.37*slide*(1-2*fade(t,impact-.027,impact+.169))
+    if(c.triple)vault=.72*flight(clamp((t-last+.192)/.336))
   }
-  if(form===3)vault=.41*flight(clamp((t-impact+.128)/.313))
-  if(move==='slip')side=.436*slide
-  if(swift)side+=.29*slide*cos(PI*(t-impact)/.181)
-  else if(c.spin)side+=.273*step
-  else if(form===2||form===3)side+=(form===2?.19:-.16)*step
-  const lift=vault*(c.dive?.811:move==='swallow'?.45:c.vault?.629:.427)
-  const travel=c.ranged?.08:c.heavy?.24:c.near?.46:1
-  return {wind,forward:fade(launch,0,1),air:thrust?0:max(step*travel,vault),step:thrust?step:step*travel,
-    sink,side,turn,lift:lift+(thrust||leap?0:(swift?.136:.082)*step*travel),
+  if(form===3)vault=.73*flight(clamp((t-impact+.112)/.331))
+  if(move==='slip')side=.671*slide
+  if(swift){
+    // Change the lead leg at the crossing of the two blades.
+    side+=.391*slide*(g.step%2?-1:1)*cos(PI*clamp(offset/.174,-.5,.5))
+  }else if(c.spin)side+=.391*step
+  else if(lash)side+=.39*wind-.203*brace
+  else if(form===2||form===3)side+=(form===2?.31:-.28)*step
+  // A dive ends with the weapon pointed at the mark. A vault carries
+  // through contact and lands on the other side of the beat.
+  const flip=c.dive&&swift?tau*fade(t,.084,impact-.072):0
+  if(c.dive&&c.family==='katana')turn=-tau*fade(t,.023,impact-.059)
+  const bank=vault*(move==='swallow'?-.871:c.family==='spear'?.598:swift?.412:c.heavy?-.174:-.341)
+  const lift=vault*(c.dive?(swift?1.31:c.family==='hammer'?.88:1.147):move==='swallow'?.817:c.vault?.894:.593)
+  const travel=c.ranged?0:c.heavy?.38:c.near?.53:1
+  const airborne=c.pierce||c.heavy||c.ranged?0:step*travel
+  return {wind,forward:fade(launch,0,.973),air:max(airborne,vault),step:step*travel,brace,strike,
+    sink,side,turn,flip,bank,vault,lift:lift+(c.vault||c.dive?0:(swift?.166:dash?.041:.116)*airborne),
     slip:move==='slip'?.496*fade(t,impact,impact+.128)*(1-fade(t,impact+.172,span)):0}
 }

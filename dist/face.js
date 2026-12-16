@@ -16,17 +16,10 @@ const rows=[
  [173.43,4.12,3.71,-6.3,68,98],[174.9,.04,-.77,-.91,32,4]
 ]
 const sq=x=>x*x
-// A rounded chin, cheek planes and a shallow bridge keep the profile soft at grazing angles.
-const portrait=[
- [154.37,.04,5.09,4.86,1243,7],[154.53,.91,5.48,3.71,1221,62],
- [155.01,1.82,5.64,1.19,1182,123],[155.82,2.94,5.74,-1.25,1108,196],
- [156.53,3.73,5.955,-3.41,1050,234],[156.97,4.09,6.06,-4.22,1014,253],
- [157.52,4.56,6.12,-5.51,969,291],[158.35,5.17,6.36,-6.72,900,347],
- [159.28,5.84,6.71,-7.95,836,396],[160.34,6.24,6.97,-8.67,748,426],
- ...rows.slice(10)
-]
+// The eyelash mesh and iris artwork share these portrait landmarks.
+const eyeWidth=442,eyeLevel=162.12,eyeScale=66.6,eyeTilt=.054
 function shape(a,y,hero=false){
-  const [w,front,back,py,pw]=sample(hero?portrait:rows,y)
+  const [w,front,back,py,pw]=sample(rows,y)
   const u=sin(a),c=cos(a),x=u*w,q=abs(x)
   let z=lerp((front+back)/2,front,c>0?pow(c,.71):c)
   if(c>0){
@@ -38,20 +31,19 @@ function shape(a,y,hero=false){
       +.39*bump(3.49,162.17,1.99,.91)+.1*bump(3.82,163.62,2.42,.51)
     const lips=.23*bump(0,157.09,1.27,.19)+.16*bump(0,156.74,1.24,.23)
       -.091*bump(0,156.96,1.13,.078)-.071*bump(0,156.42,.79,.24)
-    if(hero){
-      const bridge=.62*bump(0,159.87,.79,1.36)+.355*bump(0,159.36,.61,.58)
-        +.136*bump(.48,159.14,.43,.38)+.13*bump(0,161.2,.88,1.76)
-      const plane=.181*bump(3.69,160.3,2.12,1.68)-.54*bump(3.45,162.54,2.41,1.38)
-        +.48*bump(3.36,162.04,1.97,1.08)+.145*bump(3.83,163.47,2.2,.65)
-      z+=(bridge+plane+.8*lips-.084*bump(0,158.69,.72,.38))*fade(c,0,.51)
-    }else z+=(nose+cheek+lips)*fade(c,0,.52)
+    z+=((hero?.89:1)*nose+cheek+lips)*fade(c,0,.52)
   }
   if(hero){
     const eye=fade(y,159.36,160.66)*(1-fade(y,164.25,166.21))*fade(c,0,.39)
-    const dx=lerp(u*pw*(1+.021*c*c),457*u,eye)
-    const line=609+(162.08-y)*59.6-(abs(dx)-237)*.117
-    const v=lerp(py,line,eye)
-    return [x,y+.107*fade(y,155.61,154.37),z,(627+dx*fade(c,-.43,-.23))/1254,1-lerp(371,v,fade(c,-.19,.075))/1254]
+    const dx=lerp(u*pw*(1+.021*c*c),eyeWidth*u,eye)
+    const line=613+(eyeLevel-y)*eyeScale+(abs(dx)-236)*eyeTilt
+    // The painted chin has a dark contour. Keep the entire underside inside
+    // the skin, including the vertices turning back towards the neck.
+    const jaw=fade(y,157,155.26)
+    if(y===rows[0][0])return [0,y,(front+back)/2,.5,1-(py-32*jaw)/1254]
+    // Sweep the jaw up toward the ears while keeping the chin and lips in place.
+    const lift=4.2*(1-fade(z,-6.4,5.2))*(1-fade(y,156.8,164.6))
+    return [x,y+lift,z,(627+dx*(1-.26*jaw)*fade(c,-.43,-.23))/1254,1-(lerp(py,line,eye)-32*jaw)/1254]
   }
   const px=627+pw*u*(1+.021*c*c-.037*exp(-sq((py-616)/111))*(1-.37*u*u))*fade(c,-.43,-.23)
   return [x,y,z,px/1254,1-lerp(371,py,fade(c,-.19,.075))/1254]
@@ -66,7 +58,7 @@ function skinMaterial(tex,eyes,expression){
       #include <begin_vertex>
       facePos=position;
       float mx=abs(position.x),lip=exp(-pow(abs(position.y-157.78)*1.42,2.));
-      transformed.y+=lip*(expression.x*.17*smoothstep(.26,1.26,mx)*(1.-smoothstep(1.44,2.42,mx))
+      transformed.y+=lip*(expression.x*.052*smoothstep(.26,1.26,mx)*(1.-smoothstep(1.44,2.42,mx))
         -expression.y*.116*(1.-smoothstep(.0,1.34,mx))*(1.-smoothstep(157.5,157.82,position.y)));
     `)
     s.fragmentShader=uniforms+s.fragmentShader.replace('#include <map_fragment>',`
@@ -99,18 +91,18 @@ function skinMaterial(tex,eyes,expression){
       vec2 cheek=(p-vec2(627.+side*274.,739.))/vec2(121.,76.);
       float blush=exp(-dot(cheek,cheek))*face;
       paint*=vec3(1.,.984,.977)*(1.-.255*fringe-.179*outside);
-      paint=mix(paint,vec3(1.,.206,.222),blush*.192);
+      paint=mix(paint,vec3(1.,.206,.222),blush*.142);
       vec2 tip=(p-vec2(627.,829.))/vec2(24.,47.);
       paint=mix(paint,skin*vec3(1.03,.872,.85),face*.54*exp(-dot(tip,tip)));
       vec2 mouth=vec2(p.x-627.,p.y-1014.);
       float lip=exp(-mouth.x*mouth.x*.00026-mouth.y*mouth.y*.00184)*face;
-      paint=mix(paint,vec3(.94,.089,.144),.322*lip);
+      paint=mix(paint,vec3(.94,.089,.144),.235*lip);
       float gap=expression.y*exp(-mouth.x*mouth.x*.00049);
       paint=mix(paint,vec3(.147,.017,.036),face*smoothstep(.0,.18,gap)*(1.-smoothstep(2.,5.+7.*gap,abs(mouth.y-2.-3.*gap))));
       float iris=1.-smoothstep(60.,70.,r);
       float lower=smoothstep(-32.,48.,local.y);
-      paint*=1.-wet*(.17+.49*iris*(1.-lower));
-      paint*=mix(vec3(1.),vec3(.975,.53,.748),wet*iris);
+      paint*=1.-wet*(.17+.48*iris*(1.-lower));
+      paint*=mix(vec3(1.),vec3(.964,.69,.791),wet*iris);
       float pupil=1.-smoothstep(16.,26.,r);
       paint*=1.-.492*pupil*wet;
       paint+=wet*iris*vec3(.082,.008,.015)*lower*(1.-pupil);
@@ -125,13 +117,18 @@ function skinMaterial(tex,eyes,expression){
       vec2 spot=local-vec2(-18.+normal.x*11.,-8.+normal.y*13.);
       vec2 fleck=local-vec2(27.+normal.x*14.,26.);
       float arc=exp(-pow(abs((r-48.)*.179),2.));
-      lit+=wet*iris*(vec3(1.,.925,.93)*(.93*exp(-dot(spot,spot)*.021)+.66*exp(-dot(fleck,fleck)*.063))
-        +vec3(.235,.055,.036)*arc*lower);
+      lit+=wet*iris*(vec3(1.,.925,.93)*(.731*exp(-dot(spot,spot)*.024)+.48*exp(-dot(fleck,fleck)*.068))
+        +vec3(.144,.035,.032)*arc*lower);
+      vec2 glint=(tip+vec2(.19,.23))*vec2(3.7,4.);
+      lit+=vec3(.196,.142,.123)*face*exp(-dot(glint,glint));
       vec2 shine=mouth-vec2(8.,15.);
       lit+=vec3(.22,.137,.12)*lip*exp(-dot(shine*vec2(.079,.28),shine*vec2(.079,.28)));
       lit+=vec3(.07,.103,.164)*wet*exp(-pow(abs((p.y-bottom+6.)*.26),2.));
-      lit+=vec3(.146,.108,.129)*pow(1.-facing,3.);
-      lit*=1.-.139*(1.-smoothstep(155.33,157.43,facePos.y));
+      lit+=vec3(.094,.069,.098)*pow(1.-facing,3.);
+      // Keep the shadow under the jaw attached to the face as the head turns.
+      float jaw=facePos.z+.64*(facePos.y-155.18)-.18*abs(facePos.x);
+      float shade=(1.-smoothstep(4.28,5.27,jaw))*(1.-smoothstep(159.6,162.8,facePos.y));
+      lit*=mix(vec3(1.),vec3(.73,.535,.554),shade);
       outgoingLight=lit*mix(vec3(.651,.458,.501),vec3(1.),smoothstep(.005,.152,facing));
       #include <opaque_fragment>
     `)
@@ -243,7 +240,7 @@ export function sculptHead({tex,head,add:bind,eyes,expression,tile}){
         return [point(633-57*t-46*f),point(635-32*t+41*f),fade(f,.025,.32)]
       }
       const dx=112+272*t
-      const point=py=>V(...shape(side*Math.asin(dx/457),162.08-(py-609+(dx-237)*.117)/59.6,true).slice(0,3))
+      const point=py=>V(...shape(side*Math.asin(dx/eyeWidth),eyeLevel-(py-613-(dx-236)*eyeTilt)/eyeScale,true).slice(0,3))
       return [point(655-78*t-45*f),point(660-68*t+42*f),fade(f,0,.29)]
     })
     function strip(cols,rows,path){

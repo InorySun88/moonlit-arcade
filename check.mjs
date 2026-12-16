@@ -108,7 +108,14 @@ y.root.traverse(obj=>{
   for(let i=0;i<p.count;i++){
     const h=p.getY(i)
     crown=Math.max(crown,h)
-    if(obj.material.map===tex.anime)chin=Math.min(chin,h)
+    if(obj.material.map===tex.anime){
+      chin=Math.min(chin,h)
+      if(h<157){
+        // Stay inside the painted V of the chin, even on the underside seen from below.
+        const {uv}=g.attributes,u=uv.getX(i),v=uv.getY(i)
+        assert(v<.18&&Math.abs(u-.5)+.008<1.26*v,'chin UV outside the painted jaw')
+      }
+    }
     if(h<1.55||h<6&&p.getZ(i)>18)soles.push([obj,i,p.getX(i)<0?0:1])
     let sum=0
     for(let j=0;j<4;j++){

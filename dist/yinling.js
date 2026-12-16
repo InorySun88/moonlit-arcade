@@ -148,10 +148,10 @@ export function createYinling(tex,kit){
     add(kit.jewel.clone().scale(size,size,size).translate(x,y,z+size*.25),ruby,joint)
   }
   sculptHead({tex,head,add,eyes,expression})
-  // Neck and shoulders flow into the top of the corset.
-  add(rings([[130,7.88,6.36,0],[136,9.24,6.95,.5],[140,10.29,6.79,.26],[143,12.21,5.61,-.43],[145.5,14.07,5.11,-.5],[147.62,13.49,4.56,-.73],[148.73,10.15,3.994,-.69],[149.53,6.47,3.79,-.65],[150.68,3.71,3.47,-.62],[153.41,3.03,3.36,-.64],[156,3.22,3.47,-.46],[158,3.66,3.61,-.18]],62,54,
-    (a,y,w,d,z)=>[w*sin(a),y-.69*fade(abs(sin(a)),.52,1)*fade(y,143,148),
-      z+cos(a)*d+fade(cos(a),.2,.8)*(2.73*exp(-sq((y-137)/4.4))+.31*exp(-sq((y-145.84-abs(w*sin(a))*.136)/.47))+.094*fade(y,148,152)*cos(7*a))]),skin,torso)
+  // Blend the top of the neck into the raised jaw, including when looking down.
+  add(rings([[130,7.88,6.36,0],[136,9.24,6.95,.5],[140,10.29,6.79,.26],[143,12.21,5.61,-.43],[145.5,14.07,5.11,-.5],[147.62,13.49,4.56,-.73],[148.73,10.15,3.994,-.69],[149.53,6.47,3.79,-.65],[150.68,3.71,3.47,-.62],[153.41,3.03,3.36,-.64],[156,3.18,3.47,-.46],[158,3.64,3.65,-.31]],62,54,
+    (a,y,w,d,z)=>[w*sin(a),y+3.8*fade(y,154,158)-.69*fade(abs(sin(a)),.52,1)*fade(y,143,148),
+      z+cos(a)*d+fade(cos(a),.2,.8)*(2.73*exp(-sq((y-137)/4.4))+.31*exp(-sq((y-145.84-abs(w*sin(a))*.136)/.47))+.094*fade(y,148,152)*cos(7*a))]),skin,y=>y>156?[neck,head,fade(y,156,160)]:torso(y))
   // The neckline is built as a ruff, two piping seams, and a separate
   // gathered collar. Each uses the corresponding piece of woven fabric.
   const collar=print(tex.collar,.64,0,0xfffcff), piping=standard(0xffeeef,.61,.12)
@@ -191,7 +191,7 @@ export function createYinling(tex,kit){
       #include <color_fragment>
       float q=abs(body.x),h=body.y;
       float clavicle=exp(-pow(abs((h-145.19-.13*q)/.44),2.))*smoothstep(2.,5.,q)*(1.-smoothstep(8.,11.,q));
-      float shade=.38*exp(-pow(abs((h-154.)/4.3),2.))+.123*exp(-pow(abs((h-141.)/2.31),2.))
+      float shade=.38*exp(-pow(abs((h-154.)/4.3),2.))+.13*smoothstep(154.,158.,h)+.123*exp(-pow(abs((h-141.)/2.31),2.))
         +.2*exp(-pow(abs((h-88.)/3.8),2.))+.093*clavicle;
       shade+=.081*exp(-pow(abs((h-148.)/1.67),2.))*exp(-pow(abs((q-8.8)/2.32),2.));
       shade+=.081*exp(-pow(abs((h-142.)/1.28),2.))*smoothstep(11.,14.,q);
@@ -677,7 +677,7 @@ export function createYinling(tex,kit){
       sway*.72+.037*sin(t*.69)+a*(.106+.104*run)+.119*lean,-.014*sin(.83*t)-.064*rest+.067*lean)
     const shift=sin(t*1.06+.27*cos(1.24*t))
     const blink=(t+.327*sin(t*.56))%4.94
-    eyes.value.set(4.63*Math.tanh(5*shift)+6.72*sway+lean*8,1.4*sin(.57*t),
+    eyes.value.set(4.63*Math.tanh(5*shift)+6.72*sway+lean*8,1.4*sin(.57*t)+tilt*10.42,
       fade(blink,3.655,3.749)*(1-fade(blink,3.786,3.942)))
     expression.value.set((.8+.19*cos(1.41*t))*(1-stride),(.08+.05*idle)*(1-stride)+dash*(.47+.34*sin(t*5.3)),.74*dash)
     let lowerBy=0,catchStep=false
@@ -829,7 +829,7 @@ export function createYinling(tex,kit){
       positionLeg(leg,x,z,y,leg.pitch,leg.yaw)
     }
     liftHem()
-    hairRoot.rotation.set(.049+.103*stride+.048*dash+.115*pickup-.11*tilt+.036*rebound,-sway*.56,.037*sin(t*1.52)+lean*.084)
+    hairRoot.rotation.set(.049+.103*stride+.048*dash+.115*pickup-.807*tilt+.036*rebound,-sway*.56,.037*sin(t*1.52)+lean*.084)
     hairMid.rotation.set(.054*rebound+.025*sin(t*1.06)+trailing*.273,-.12*a-.163*sweeping,.063*sin(1.54*t-.63)+.069*a+sweeping*.212)
     for(const [i,lock] of curls.entries()){
       const s=both[i]

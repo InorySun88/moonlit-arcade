@@ -142,7 +142,7 @@ async function boot(){
   }catch{}
   motion.checked=!reduced
   let entrance=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
-  let look=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,portrait=false
+  let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,portrait=false
   let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
@@ -294,7 +294,17 @@ async function boot(){
         }
       }
       camera.position.copy(pivot).addScaledVector(path,amount)
-      look=lerp(look,portrait?.085:clamp(wrap(PI-yaw-heading),-.38,.38)*.49,response(dt,3.8))
+      // Both portrait modes can be zoomed. Ease out at full length or in profile.
+      let gaze=clamp(wrap(PI-yaw-heading),-.38,.38)*.49,tilt=0
+      if(portrait){
+        const facing=wrap(-yaw-heading)
+        const follow=(1-fade(Math.abs(facing),.72,1.58))*(1-fade(dist,1.26,2.43))
+        const down=Math.atan2(player.y+1.622-camera.position.y,max(.24,radius*amount*cos(pitch)))
+        tilt=follow*clamp(.69*down,-.34,.546)
+        gaze=lerp(.085,.49*facing,follow)
+      }
+      nod=lerp(nod,tilt,response(dt,11))
+      look=lerp(look,gaze,response(dt,portrait?8:3.8))
     }else camera.fov=freeFov
     camera.rotation.order='YXZ'
     camera.rotation.set(elevation??pitch,-yaw,0,'YXZ')
@@ -402,7 +412,9 @@ async function boot(){
     }
     nearby.color.setHex(0xffad63)
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
-    if(hero.pose(time,dt,walkSpeed,turn,look,view==='title'?.018:0,view==='walk'&&!ride?support:null,walkSpeed?intent:0))audio.step()
+    const onFoot=view==='walk'&&!ride
+    const tilt=onFoot?nod:view==='title'?.018:0
+    if(hero.pose(time,dt,walkSpeed,turn,look,tilt,onFoot?support:null,walkSpeed?intent:0))audio.step()
     const pos=camera.position
     U.hero.value.copy(player)
     U.torch.value=light?1:0

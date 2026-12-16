@@ -387,6 +387,8 @@ for(const key of schools){
   }
   assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
 }
+const {checkExpansion}=await import('./check-expansion.mjs')
+checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule})
 checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter))
 // A player chooses any legal attack. The two routes either stay in the equipped
 // style, or transfer after three attacks and attack twice more before finishing.

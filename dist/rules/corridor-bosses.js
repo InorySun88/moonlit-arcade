@@ -66,7 +66,9 @@ function formation(list,index,elite,level=G.ZONE_LEVELS[0]){
   })
 }
 function patrolId(zone,node,cell,extra=0){
-  return zone?'mob_'+zone+'_'+((node+cell*2+extra)%3):pick(node*3+cell*7+extra)
+  if(!zone)return pick(node*3+cell*7+extra)
+  const index=G.world.room(zone,node)?.patrol??node+cell*2
+  return 'mob_'+zone+'_'+((index+extra)%10)
 }
 function encounter(s,c){
   const zone=c.zone??s.zone,level=areaLevel(s,zone)
@@ -76,7 +78,7 @@ function encounter(s,c){
   const cell=s.roomExploration?.rooms[key]?.position||1
   const list=c.monsters?.length?c.monsters:[{id:patrolId(zone,node,cell)}]
   if(!c.monsters?.length&&!c.worldEventId&&!waves.length&&(elite||index%3!==0)){
-    list.push({id:patrolId(zone,node,cell,1+node%(zone?2:7)),escort:true})
+    list.push({id:patrolId(zone,node,cell,1+node%(zone?9:7)),escort:true})
   }
   return {...c,areaLevel:level,monsters:formation(list,index,elite,level),waves:waves.map((wave,n)=>formation(wave,index+n+1,false,level))}
 }
@@ -164,10 +166,17 @@ function technique(id,[name,power,hits=1,effect]){
 }
 function appoint(id,design,trial=-1){
   const {name,zone,slot,hp,atk,def,speed,opening,skill,charge,burst,pursuit}=design
-  const d=monsters[id],fieldBoss=slot<3,prior=d.name
-  const art='art/'+(trial<0?id:'lord_'+zone)+'.webp'
+  const fieldBoss=id.startsWith('mob_')
+  if(!monsters[id]){
+    const template=monsters['mob_'+zone+'_'+slot%3]
+    const {kind,weakness,resist,pattern,drops,victoryRewards}=template
+    monsters[id]={id,zone,kind,weakness,resist,pattern,drops,victoryRewards,stealRewards:[{id:'green_common',amount:1}]}
+    G.MONSTERS[id]={family:G.MONSTERS[template.id].family}
+  }
+  const d=monsters[id],prior=d.name
+  const art='art/'+(trial<0?id:'secret_'+zone+'_0')+'.webp'
   const title=(trial<0?'':['秘王·','镜影·','遗忘者·'][trial])+name
-  const guardian=trial<0?design:castellans['mob_'+zone+'_'+trial]
+  const guardian=trial<=0?design:castellans['mob_'+zone+'_'+(trial+5)]
   const thresholds=phaseSkills(design.key,[{name:opening[0],hits:opening[2]},
     {name:guardian.charge[0],hits:guardian.charge[2]},{name:burst[0],hits:burst[2]}],trial)
   Object.assign(d,{name:title,art,fieldBoss,classification:'boss',hp:trial<0?hp:Math.round(hp*(1.24+trial*.08)),
@@ -179,6 +188,7 @@ function appoint(id,design,trial=-1){
     thresholds,burstSkill:technique(id+'_burst',burst)})
   Object.assign(G.MONSTERS[id],d,{demoStats:{...d}})
   pursuits[id]=pursuit
+  if(!prior)return
   for(const [key,c] of Object.entries(book.cards)){
     if(!key.includes('_'+id)||!c.name?.includes(prior))continue
     c.name=c.name.replaceAll(prior,title)
@@ -188,8 +198,8 @@ function appoint(id,design,trial=-1){
   }
 }
 for(const [id,d] of Object.entries(castellans)){
-  appoint(id,d)
-  if(d.slot===3)for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,i)
+  if(d.slot!==10)appoint(id,d)
+  else for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,i)
 }
 for(const [id,d] of Object.entries(monsters)){
   if(!d.bossRules)continue

@@ -9,7 +9,17 @@ export const regions=[
   ['浮游庭园','Hanging Gardens','花冠风塔',34,3,0x78efae,'花房 避雨廊 悬空花圃 风之庭'],
   ['时计塔','The Clockworks','逆时机塔',44,5,0xffb354,'报时门厅 发条室 摆锤井 擒纵层 齿轮桥 钟面廊 无分之顶'],
   ['恶魔城最上层','The Eclipse Crown','王冠尖塔',22,4,0xff4c73,'暮色城门 赤月王庭 蚀月王座']
-].map(([name,en,tower,start,pitch,color,floors],id)=>({id,name,en,tower,start,pitch,color,floors:floors.split(' ')}))
+].map(([name,en,tower,start,pitch,color,floors],id)=>{
+  const lower=floors.split(' ')
+  const high=[
+    '', '烬火卫城', '风琴暗室 圣像露台', '螺旋书井 群星讲坛 占星台 天文穹顶',
+    '假面回廊 蔷薇看台 空中包厢 午夜舞台', '高架蓄水渠 溢流阶梯 水晶闸门 雾鲸天池 月潮水庭',
+    '蝶翼花室 琉璃温床 蜂巢悬廊 藤蔓回廊 白藤钟楼 天空花园',
+    '天文齿盘 逆流摆廊 日蚀钟室 子夜之巅',
+    '月食内门 赤绸长廊 近卫司 夜宴厅 冠冕宝殿 禁卫高台 女王寝宫 祈月露台 月蚀天穹'
+  ][id]
+  return {id,name,en,tower,start,pitch,color,baseFloors:lower.length,floors:high?lower.concat(high.split(' ')):lower}
+})
 
 const themes=[
   '', '断柱庭院 裂甲卫所 烽火祭台 军械库 坍塌箭楼 遗民营地 守望暗室 断桥刑场',
@@ -34,4 +44,43 @@ export function roomLabel(region,r,toward){
   const n=r.type==='主Boss'?'':' '+String(r.id+1).padStart(2,'0')
   const title=r.name.split(' · ').at(-1)
   return [/^\d+$/.test(title)||r.type==='主Boss'?(themes[region][i]||'连廊')+n:title,(english[i]||'Passage')+n]
+}
+
+// Upper galleries live in separate 3D scenes. Keep the shared editor map, ids and
+// original lift coordinates intact. All wing doors use the normal room compiler.
+export function upperGalleries(world){
+  for(const {id,rooms} of world.zones.slice(1)){
+    const area=regions[id],x=Math.min(...rooms.filter(r=>!r.deleted).map(r=>r.x))
+    const edge=rooms.filter(r=>!r.deleted&&r.x===x).sort((a,b)=>a.y-b.y)[0]
+    let below=edge.id
+    const link=(a,b)=>world.links.push({id:'gallery_'+id+'_'+a+'_'+b,from:{zone:id,room:a},to:{zone:id,room:b}})
+    for(let n=area.baseFloors;n<area.floors.length;n++){
+      const name=area.floors[n],y=area.start-n*area.pitch-1
+      const depth=rooms[below].y-y
+      const add=(label,type,u,v,width,height)=>{
+        const index=rooms.length
+        rooms.push({id:index,name:name+label,x:x+u,y:y+v,width,height,type,role:type==='楼梯'?'stair':'hall',
+          upper:n,secretIndex:-1,events:[],defaultEvents:type!=='楼梯'&&type!=='休息',
+          routes:[],terrain:{},internalPlatforms:[],nextCellId:width*height+1})
+        return index
+      }
+      const stairs=add('','楼梯',0,0,2,depth)
+      link(below,stairs);below=stairs
+      const turn=(id+n)%2,high=n===area.floors.length-1
+      const run=1+(id*2+n)%3,end=2+run,outer=end+2
+      const path=['·前廊','战斗'],guard=['·卫所',high?'精英':'战斗']
+      const chapel=turn?['·密道','通道']:['·内庭','祭坛']
+      const vault=['·藏兵室','宝箱'],camp=[high?'·露台':'·灯龛',high||turn?'休息':'精英']
+      // Each landing has two routes. Alternate a lightwell, a transept,
+      // a guarded causeway and a cloister with a side door into the vault.
+      const plan=(id*3+n)%4
+      const a=add(...path,2,plan===0?0:1,run,1)
+      const b=add(...guard,end,plan===1?1:0,2,plan===0?3:plan===1?1:2)
+      const c=add(...chapel,2,plan===0?2:0,run+(plan===1?2:0),1)
+      const d=plan===1?add(...vault,end,2,2,1):plan===3?add(...vault,2,2,run,1):add(...vault,outer,turn,2,1)
+      const e=plan===1?add(...camp,2,2,run,1):plan===3?add(...camp,end,2,2,1):add(...camp,outer,1-turn,2,1)
+      link(stairs,a);link(stairs,c);link(a,b);link(c,b);link(d,e)
+      link(plan===3?a:b,d);link(plan===1?stairs:b,e)
+    }
+  }
 }

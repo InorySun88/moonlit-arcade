@@ -1,5 +1,6 @@
 import './combos.js'
 import {areaMap} from './area.js'
+import {upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
@@ -19,9 +20,20 @@ export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
 export const isLord=r=>r.type.includes('Boss')
 export function createJourney(world,entry,storage,seed){
-  const zones=W.apply(world),maps=[]
-  for(const [id,zone] of zones.entries())for(const r of zone.nodes)if(r)r.region=id
-  const area=id=>maps[id]??=areaMap(world,zones,id,entry)
+  const zones=W.apply(world,upperGalleries),maps=[],castle=W.get()
+  for(const [id,zone] of zones.entries()){
+    let patrol=0,vault=0
+    for(const r of zone.nodes)if(r){
+      r.region=id
+      if(r.upper!=null&&r.type==='宝箱'){
+        const t=G.relics.vault(id,vault++)
+        r.vault=t.id
+        r.name=r.name.split('·')[0]+'·藏兵室「'+t.name+'」'
+      }
+      if(id&&r.type==='战斗'&&r.defaultEvents!==false)r.patrol=patrol++
+    }
+  }
+  const area=id=>maps[id]??=areaMap(castle,zones,id,entry)
   let map=area(0)
   const room=(id,z=map.area.id)=>zones[z]?.nodes[id]
   let s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null
@@ -165,6 +177,7 @@ export function createJourney(world,entry,storage,seed){
     p.furthest=Math.max(p.furthest,p.position)
     p.worldVisit=++W.data(s).visit
     const start=s.items.length
+    G.arsenal.regionGift(s)
     requireOK(W.enterCell(s,r,p))
     settle()
     if(!X.pending(s,r)&&!W.unresolved(s,r,p)&&!W.presentation(s)){

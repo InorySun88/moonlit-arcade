@@ -321,7 +321,8 @@ export function buildCastle(scene,layout,kit,lights){
       }
     }
     const indoor=covered.has(id)
-    if(art&&!cut&&(id===0&&x===0&&z===0||id!==0&&layout.zones.get(id).type!=='楼梯'&&
+    const throne=layout.zones.get(id).type==='主Boss'
+    if(!throne&&art&&!cut&&(id===0&&x===0&&z===0||id!==0&&layout.zones.get(id).type!=='楼梯'&&
       (layout.ports.some(p=>p.cell.x===x&&p.cell.z===z)||(u+v*3)%13===0)))art.feature(x,h,z,id===0)
     if(!indoor)for(let j=0;j<(id===0?6:3);j++){
       const w=.052+.042*wind()
@@ -330,7 +331,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     if(indoor){
       if(region||id!==39)put(vault,m.stone,x,h+7.01,z,1,1,1,gray)
-      if(!cut&&((u+v)%4===0||id===15)&&![39,43,44,45,46].includes(id))chandelier(x,h+4.4,z,.88)
+      if(!throne&&!cut&&((u+v)%4===0||id===15)&&![39,43,44,45,46].includes(id))chandelier(x,h+4.4,z,.88)
       if(!cut&&(region?[2,8].includes(region):[11,15,25,33,43,34].includes(id))){
         put(plane,m.carpet,x,h+.012,z,3.92,span,1,0xffffff,0,-PI/2,0,35)
       }

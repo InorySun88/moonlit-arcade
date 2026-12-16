@@ -8,7 +8,7 @@ const labels=[
   'Moon Gate','Candle Altar','Side Vault','Broken Colonnade','Vaulted Hall','Guard Gallery','East Stair','Moonlit Walk','Ruined Passage','Broken Landing',null,'Chapel','West Vault','Hidden Niche','Stepped Court','Lantern Gallery','Inner Gate','East Guardroom','Ember Rest','East Tower',null,null,'West Terrace','Returning Hall','Upper Chamber','Royal Guard Hall','Central Court','Stone Gallery','Quiet Room','Portrait Gallery','Moon Well','High Bridge',null,'Lord’s Antechamber','East Hall','North Guardroom','North Hall','Central Stair','Tower Bridge','Domed Sanctuary','Upper Walk',null,'Garden Gate','Throne Room','First Sigil','Second Sigil','Third Sigil','Garden Lift','West Landing','East Landing','West Tower','Upper East Tower',null,null,'Old Rampart','Lookout','Outer Gallery','Lower Wall'
 ]
 labels[82]='Watch Camp'
-const pair=(a,b)=>min(a,b)*100+max(a,b)
+const pair=(a,b)=>min(a,b)*2048+max(a,b)
 export function buildMap({rooms,doors,region=0}){
   const area=regions[region],lift=spire(area,span),deckHeight=lift.height
   const tiles=new Map(),zones=new Map(),walls=[],arches=[],posts=new Map(),steps=[],blocks=[]
@@ -16,9 +16,9 @@ export function buildMap({rooms,doors,region=0}){
   const key=(u,v)=>u+','+v
   const baseAt=(x,z)=>tiles.get(key(1-Math.round(z/span),46+Math.round(x/span)))
   const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
-  for(const [id,name,u,v,w,d,mask,type,en] of rooms){
+  for(const [id,name,u,v,w,d,mask,type,en,upper] of rooms){
     // Broken Bridge Camp opens directly off the upper stair landing.
-    const level=!region?story(id):region===1&&id===58?2:floorOf(area,v+area.start-46+(d-1)/2)
+    const level=upper??(!region?story(id):region===1&&id===58?2:floorOf(area,v+area.start-46+(d-1)/2))
     const height=level*rise+(!region&&(id===1||id===3) ? .64 : 0)
     const zone={id,type,name:!region&&id===42?'庭园门厅':name,en:en||labels[id],u,v,w,d,height,level:level+1,cells:[]}
     zones.set(id,zone)
@@ -116,10 +116,10 @@ export function buildMap({rooms,doors,region=0}){
     }
     return true
   }
-  function walk(pos,dx,dz,r=.29){
+  function walk(pos,dx,dz,r=.29,blocked){
     const count=max(1,Math.ceil(Math.hypot(dx,dz)/.12))
     function valid(x,z){
-      return at(x,z,pos.y)&&clear(x,z,r,0,pos.y)&&abs(floor(x,z,false,pos.y)-pos.y)<.165
+      return at(x,z,pos.y)&&clear(x,z,r,0,pos.y)&&abs(floor(x,z,false,pos.y)-pos.y)<.165&&!blocked?.(x,z,pos)
     }
     for(let i=0;i<count;i++){
       if(valid(pos.x+dx/count,pos.z))pos.x+=dx/count
@@ -158,7 +158,7 @@ export function areaMap(source,compiled,id,entry){
   const left=id?Math.min(...rooms.map(r=>r.gridX)):0,top=area.start-46
   const map=id?buildMap({region:id,rooms:rooms.map(r=>{
     const [name,en]=roomLabel(id,r,ports.find(p=>p.room===r.id)?.to)
-    return [r.id,name,r.gridX-left,r.gridY-top,r.width,r.height,r.cells.map(c=>[c.x,c.y]),r.type,en]
+    return [r.id,name,r.gridX-left,r.gridY-top,r.width,r.height,r.cells.map(c=>[c.x,c.y]),r.type,en,r.upper]
   }),doors:links.filter(l=>l.from.zone===l.to.zone).map(l=>[l.from.room,l.to.room])}):entry
   for(const zone of map.zones.values()){
     const r=compiled[id].nodes[zone.id]

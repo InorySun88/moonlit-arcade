@@ -28,7 +28,16 @@ function arrive(s,room,from=null){const lock=G.world?.movementReason(s);if(lock)
 function travel(s,z,n){if(s.battle||s.gameOver||s.lastBattle?.pendingConfirmation)return no('当前不能穿过通道');const from=s.zone+':'+s.node,to=z+':'+n,source=G.world?.room(s.zone,s.node),target=G.world?.room(z,n);if(!source||!target||!source.connections?.[to])return no('没有实际连接通道');const reason=leaveReason(s,source,to);if(reason)return no(reason);const backup=copy(s);try{const departure=depart(s,source,to);if(!departure.ok)return departure;s.zone=z;s.node=n;const result=arrive(s,target,from);if(!result.ok)throw Error(result.reason);s.visited[to]=true;G.arsenal?.regionGift(s);return yes({from,to,position:result.record.position});}catch(e){for(const k of Object.keys(s))delete s[k];Object.assign(s,backup);return no(e.message);}}
 function coordinates(p,position=p.position){if(p.cells){const c=p.cells.find(c=>c.id===position)||p.cells[0];return {column:c.x,row:c.y};}if(position<=0)return {column:0,row:0};const n=Math.max(0,Math.min(p.total-1,position-1)),row=Math.floor(n/p.columns),index=n%p.columns;return {column:row%2?p.columns-1-index:index,row};}
 function reward(s,room,p,event){const key=roomKey(s,room);if(event.kind==='treasure'){event.gold=Math.round(p.rules.treasureGold+s.zone*p.rules.treasureGoldPerZone);s.gold+=event.gold;}
- if(event.kind==='room-treasure'&&!p.rewardClaimed){event.gold=30+s.zone*25;s.gold+=event.gold;s.potions++;s.materials++;const slots=Object.keys(G.SLOT_NAMES).filter(slot=>equipment.candidates(G.getContent(),s.zone,slot).length);if(slots.length)G.giveGear(s,G.makeGear(s,s.zone,slots[Math.floor(G.rng(s)*slots.length)]));p.rewardClaimed=true;s.cleared[key]=true;}
+ if(event.kind==='room-treasure'&&!p.rewardClaimed){
+  event.gold=30+s.zone*25;s.gold+=event.gold;s.potions++;s.materials++;
+  const weapon=G.getContent().equipment[room.vault];
+  if(weapon)G.giveGear(s,G.makeGear(s,s.zone,'weapon','rare',weapon.weaponType,weapon.id));
+  else{
+   const slots=Object.keys(G.SLOT_NAMES).filter(slot=>equipment.candidates(G.getContent(),s.zone,slot).length);
+   if(slots.length)G.giveGear(s,G.makeGear(s,s.zone,slots[Math.floor(G.rng(s)*slots.length)]));
+  }
+  p.rewardClaimed=true;s.cleared[key]=true;
+ }
  if(event.kind==='inscription'&&!p.rewardClaimed){event.gold=15+s.zone*8;s.gold+=event.gold;p.rewardClaimed=true;s.cleared[key]=true;}
  if(event.kind==='altar'&&!p.rewardClaimed){s.materials+=2;G.roomEvent(s,room);p.rewardClaimed=true;s.cleared[key]=true;}}
 const ROOM_INVESTIGATIONS=Object.freeze({'宝箱':'room-treasure','事件':'inscription','祭坛':'altar'});

@@ -45,7 +45,7 @@ export function deckHeight(x,z,y,tread=false){
 // The western lift docks outside the wall. Only its bridges share a footprint.
 // Select by height as the player moves, including on saves made on a bridge.
 export function spire(area,span){
-  const count=area.floors.length,center=area.id?-Math.floor((count-1)/2)*area.pitch*span:-.95
+  const count=area.baseFloors,center=area.id?-Math.floor((count-1)/2)*area.pitch*span:-.95
   const stops=area.floors.map((name,i)=>({name,h:i*rise,level:i+1,x:center,z:21.34,exit:-i*area.pitch*span}))
   function height(x,z,y,tread=false){
     if(!area.id)return deckHeight(x,z,y,tread)

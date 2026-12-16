@@ -87,11 +87,13 @@ export function fieldEvents(scene,trip,kit,tex){
       if(id&&!lord){
         lord=createFoe(id,tex)
         lord.id=id
+        if(lord.lordScale)lord.root.scale.setScalar(lord.lordScale)
         scene.add(lord.root)
       }
       if(isBoss){
         const f=tile.zone.focus
-        placement.set(f.x+(map.area.id ? .33 : 1.28),tile.h,f.z+(map.area.id ? -1.62 : 2.68))
+        if(lord.lordScale)placement.set(f.x+.43,tile.h,f.z+(map.area.id ? .64:2.87))
+        else placement.set(f.x+(map.area.id ? .33 : 1.28),tile.h,f.z+(map.area.id ? -1.62 : 2.68))
       }else if(sentry){
         const a=Math.atan2(player.x-sentry.x,player.z-sentry.z)
         placement.set(sentry.x,sentry.h,sentry.z)
@@ -115,6 +117,8 @@ export function fieldEvents(scene,trip,kit,tex){
       if(lord&&!sentry){
         const text=document.querySelector('#journey .guide')
         if(text&&!trip.error)text.textContent=reason
+        const challenge=document.querySelector('#journey [data-act="interact"]')
+        if(challenge)challenge.hidden=!!reason
       }
     }
     if(chest)opened=true
@@ -129,16 +133,17 @@ export function fieldEvents(scene,trip,kit,tex){
     if(!visible)return
     gifts.position.copy(placement)
     shade.position.set(0,.017,0)
-    shade.scale.set(lord?2.41:1.96,1.55,1)
+    shade.scale.set(lord?2.41:1.96,1.55,1).multiplyScalar(lord?.lordScale||1)
     box.visible=token.visible=!!(!lord)
     if(lord){
       lord.root.position.copy(placement)
       if(lord.style?.flying)lord.root.position.y+=.161+.063*sin(2*t)
       lord.root.rotation.y=Math.atan2(player.x-placement.x,player.z-placement.z)
       lord.pose(t)
-      beam.position.set(0,1.11,.47)
+      const scale=lord.lordScale||1
+      beam.position.set(0,1.11*scale,.47*scale)
       beam.color.setHex(lord.energy)
-      beam.intensity=.244+.141*sin(t*2.17)
+      beam.intensity=(.244+.141*sin(t*2.17))*scale
     }else{
       token.position.set(0,1.07+.051*sin(t*2.65)+.54*opening,0)
       token.rotation.y=t*1.61
@@ -149,6 +154,20 @@ export function fieldEvents(scene,trip,kit,tex){
       box.scale.setScalar(hideAt?1-fade(t-hideAt,1.51,1.91):1)
     }
   }
+  // Allow old saves inside a new footprint to move outward. The footprint vanishes on defeat.
+  const giant=()=>lord?.lordScale&&lord.root.visible&&map===trip.map
+  function blocks(x,z,from){
+    if(!giant())return false
+    const d=(x-placement.x)**2+(z-placement.z)**2
+    return d<2.24**2&&d<(from.x-placement.x)**2+(from.z-placement.z)**2
+  }
+  function tilt(player,yaw,radius,fov){
+    if(!giant())return 0
+    const x=placement.x-player.x,z=placement.z-player.z,d=Math.hypot(x,z)
+    const facing=(x*sin(yaw)-z*cos(yaw))/Math.max(.01,d)
+    const gaze=Math.atan2(lord.lordScale*1.62-1.36,d+radius)
+    return fade(facing,.58,.94)*Math.max(0,.068+gaze-fov*PI/720)
+  }
   gifts.visible=false
-  return update
+  return {update,blocks,tilt}
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 export function checkPhases(G,battle,play,cards,counters){
   const bosses=Object.values(G.getContent().monsters).filter(d=>d.bossRules)
-  assert.equal(bosses.length,70)
+  assert.equal(bosses.length,126)
   assert.equal(new Set(bosses.map(d=>JSON.stringify(d.thresholds.map(t=>t.buff)))).size,bosses.length)
   const hit=(s,n,ctx={})=>G.damageEnemy(s,n,'neutral',{guaranteedHit:true,...ctx})
   const fight=(id='lord_0',key='oboro')=>battle(key,398,1,{type:'战斗',monsters:[{id}]})
@@ -105,5 +105,5 @@ export function checkPhases(G,battle,play,cards,counters){
     assert.equal(b.heat,48)
     assert.equal(b.riposte,cards[id].move.boost)
   }
-  console.log('All 210 boss phases, shield deadlines, counters, overflow, vulnerability and lethal hits passed.')
+  console.log('All 378 boss phases, shield deadlines, counters, overflow, vulnerability and lethal hits passed.')
 }

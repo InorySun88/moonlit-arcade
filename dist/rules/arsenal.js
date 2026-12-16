@@ -1,3 +1,5 @@
+import './incarnations.js'
+import './relics.js'
 import {G,catalog,cards,keys,families,disciplines,stylesOf} from './katana-schools.js'
 
 const R=G.deckRules
@@ -5,7 +7,7 @@ const own=(o,k)=>Object.hasOwn(o,k)
 const keyFor=type=>keys.find(k=>catalog.arsenal.groups[k]?.[0]===type)||'katana'
 const equipped=s=>keyFor(s.items.find(g=>g.uid===s.equipment.weapon)?.weaponType)
 const fits=(id,k)=>cards[id]?.link?cards[id].link.family!==k:!!cards[id]?.move&&cards[id].family===k
-const base=Object.keys(cards).filter(id=>cards[id].move||cards[id].link||id.startsWith('monster_')&&cards[id].kind==='combat'&&!cards[id].designStatus&&!cards[id].summonOwner&&!G.targeting.pending(cards[id]))
+const base=Object.keys(cards).filter(id=>cards[id].move&&!cards[id].mantle||cards[id].link||id.startsWith('monster_')&&cards[id].kind==='combat'&&!cards[id].designStatus&&!cards[id].summonOwner&&!G.targeting.pending(cards[id]))
 const resetId='link_reset'
 const deckKeys=k=>stylesOf(k).flatMap(key=>disciplines[key].cards)
 const switchSet=k=>{
@@ -35,8 +37,9 @@ export function legal(s,list,k=equipped(s)){
   if(!Array.isArray(list)||list.length<20||list.length>30)return '每套武器牌组需要20至30张。'
   for(const id of list){
     if(typeof id!=='string'||!own(cards,id))return '无法识别的卡牌。'
-    if(!fits(id,k))return cards[id].link?'不能切换到当前武器。':'仅可放入本武器的三流派牌和换武牌。'
+    if(!fits(id,k))return cards[id].link?'不能切换到当前武器。':cards[id].mantle?'限定'+families[cards[id].family]:'仅限同系招式、换武和限定魂卡。'
   }
+  if(list.filter(id=>cards[id].mantle).length>1)return '每套牌组限一张首领魂卡。'
   return R.validateDeck(list,s.souls.red,cards,{max:30})[0]||''
 }
 function preset(s,k=equipped(s),list=s.loadouts[k]){
@@ -71,6 +74,8 @@ function unlock(s){
 function migrate(s){
   if(!s)return
   const red=s.souls.red
+  G.forms.restore(s)
+  for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
   if(!s.loadouts){
     for(const id of base)if(id!==resetId)red[id]=Math.max(red[id]||0,cards[id].copies||0,3)
     const old=s.deck||[]
@@ -83,11 +88,12 @@ function migrate(s){
     if(s.battle&&!s.battle.arm)convertBattle(s)
   }
   const b=s.battle
-  if(b?.arm&&(b.coolingBuff==null||b.heatCap==null)){
+  if(b?.arm&&(b.coolingBuff==null||b.heatCap==null||!b.cadence)){
     // Old battles snapshot every physical card. Keep the instance IDs and pile order.
     b.heatCap??=Math.min(500,100*(1+(b.swaps||0)))
     b.heatUsed??=0
-    b.coolingBuff=0
+    b.cadence??=[]
+    b.coolingBuff??=0
     b.lastUsed??=!!b.cooled
     delete b.cooled
     for(const d of Object.values(b.cardData)){
@@ -119,7 +125,7 @@ function arm(s,k){
     .sort((a,b)=>G.gearStats(b).atk-G.gearStats(a).atk)[0]
   if(!gear){
     const loan=s.items.find(g=>g.loan)
-    if(!loan&&s.items.length>=200)return {ok:false,reason:'仓库已满。'}
+    if(!loan&&s.items.length>=G.gearCapacity)return {ok:false,reason:'仓库已满。'}
     gear={uid:'armory_'+k,id:'armory_'+k,slot:'weapon',loan:true,quality:'common',levelRequired:1,tier:0,upgrade:0,
       name:'演武·'+families[k],weaponType:catalog.arsenal.groups[k]?.[0]||'刀',stats:{atk:5},notes:'演武场借用，换装后自动归还。'}
     if(loan)s.items[s.items.indexOf(loan)]=gear
@@ -129,7 +135,7 @@ function arm(s,k){
 }
 function regionGift(s){
   const type=catalog.arsenal.route[s.zone]
-  if(type&&s.zone&&!s.battle&&!s.gameOver&&s.items.length<200&&!s.weaponTypesOwned.includes(type))
+  if(type&&s.zone&&!s.battle&&!s.gameOver&&s.items.length<G.gearCapacity&&!s.weaponTypesOwned.includes(type))
     G.giveGear(s,G.makeGear(s,s.zone,'weapon','common',type,G.gearTemplate(s.zone,'weapon',type).id))
 }
 const zones=['hand','draw','discard','excluded']
@@ -204,7 +210,7 @@ function fill(s,opening=false,style){
   const size=opening&&!b.swaps?Math.max(5,s.handSize):5,max=ceiling(s)
   const attack=d=>d.move?.power&&!d.gate
   const change=d=>d.link&&targets(b,d.link).length
-  const aid=d=>d.move?.use>0
+  const aid=d=>d.move?.use>0&&!d.mantle
   const finale=d=>d.move?.finish&&!G.combos.reason(s,d)
   const count=match=>b.hand.filter(id=>match(G.definition(s,id))).length
   // Draw from real piles. At a fresh deal exchange only redundant cards for missing roles.
@@ -215,7 +221,7 @@ function fill(s,opening=false,style){
       if(keep.length>=(opening?size:max)){
         const at=keep.findLastIndex(id=>{
           const d=G.definition(s,id)
-          return !match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
+          return !d.mantle&&!match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
         })
         if(at>=0)b.draw.unshift(...b.hand.splice(at,1))
         else if(b.hand.length>max){b.draw.push(b.hand.pop());return}
@@ -227,12 +233,23 @@ function fill(s,opening=false,style){
     ensure(change)
     ensure(aid)
   }
+  const soul=G.forms.pending(s)
+  if(soul){
+    if(!G.forms.reason(b,soul))ensure(d=>d.mantle)
+    else if(b.heatUsed<20&&b.heat>b.heatUsed)ensure(d=>aid(d)&&!G.combos.reason(s,d))
+  }
   if(style)ensure(d=>d.move?.school===style&&!d.move.finish)
   if(b.heat>=60)ensure(finale)
   if(b.heat<b.heatCap){
     if(b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
     ensure(attack)
   }else if(b.heatUsed<b.heat)ensure(d=>aid(d)&&!G.combos.reason(s,d))
+  if(b.morph&&b.heat<b.heatCap)ensure(d=>G.forms.follows(b,d.move)&&!G.combos.reason(s,d))
+  const last=b.cadence?.at(-1)
+  if(last&&!opening&&!b.morph&&b.hand.length<size){
+    const follows=d=>d.move?.school===last.k&&(d.origin||d.id)!==last.name&&!d.move.counter&&!G.combos.reason(s,d)
+    if(!count(follows))seek(s,follows)
+  }
   const missing=size-b.hand.length
   if(missing>0)G.effect(s,{op:'draw',amount:missing})
   while(b.hand.length>max)b.draw.push(b.hand.pop())

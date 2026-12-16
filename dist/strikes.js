@@ -58,10 +58,14 @@ const times={daggers:[.254,.174,.29],greatsword:[.478,.366,.482],hammer:[.51,.38
 export function choreography(c,definition,styles){
   const style=styles[definition?.style],index=style?.cards.indexOf(c.id)??-1
   c.style=style?.id||definition?.schoolId
-  c.family=style?.family||definition?.link?.family||'katana'
+  c.family=style?.family||definition?.link?.family||definition?.family||'katana'
   // 万象 projects another family's technique on its first seven cards.
   if(c.style==='prism')c.family=['katana','bow','spear','greatsword','daggers','hammer','whip'][index]||'special'
   c.move=forms[c.form]||sequences[c.style]?.split(' ')[index]||swordMoves[c.id]||'cleave'
+  if(definition?.aspect){
+    const m=definition.move
+    c.move=m.lift?'rise':m.finish?'burst':m.ride<0?'slip':m.ride?'pierce':m.hits>1?'flurry':m.all?'spin':m.use?'pulse':['draw','sweep','cross','wheel','hook'][definition.step%5]
+  }
   if(c.id.startsWith('monster_')){
     c.family='special'
     c.move=c.id.endsWith('_r')?'burst':'pulse'

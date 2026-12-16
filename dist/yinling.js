@@ -6,6 +6,56 @@ import {sculptHead} from './face.js'
 export const portraitMaps=['anime','pearl','study-a01-bow','study-c01-bodice','study-c02-sleeves','study-c03-skirt','study-c04-boots','study-a02-collar','study-a03-bat','study-a04-filigree','study-a05-sleeve-pin']
 const sq=x=>x*x
 
+export function fingers(s,hx,closed,saya=false){
+  const pieces=[]
+  for(let j=0;j<4;j++){
+    const size=[5.48,6.81,7.16,6.74][j],width=[.594,.671,.702,.679][j]
+    pieces.push(grid(18,24,(u,v)=>{
+      const a=u*tau,t=1-v
+      const r=width*sqrt(max(.0001,1-sq(max(0,t-.867)/.133)))*(1.116-.19*t+.062*cos(14*t))
+      let x=hx+s*(.28+.24*t-(2.21-.18*j)*t*t+.079*j-.14*sq(j-1.8))+r*sin(a)
+      let y=88.19+.17*sq(j-1.91)-size*t
+      let z=.72+1.46*j+t*(j-1.5)*.34+.21*t+r*cos(a)
+      if(closed){
+        const angle=-.062+(size*.406+.215-(saya?.432:0))*t
+        const outer=(saya?3.11:1.49)+width*.893+s*r*sin(a)
+        x=s*(19.51-(saya?2.56:1.67)+outer*cos(angle))
+        y=95.3-(saya?6.66:6.52)-((saya?1.96:1.49)+width*.91+s*r*sin(a))*sin(angle)
+        z=.86+1.423*j+.077*t*(j-1)+r*cos(a)
+      }
+      const bed=fade(t,.758,.834)*(1-fade(t,.938,.972))*fade(s*sin(a),.52,.88)
+      const shade=1-.18*cos(a)**4-.077*exp(-sq((t-.482)*21))-.071*t
+      return [x,y,z,u,v,shade+.037*bed,shade-.054*t-.108*bed,shade-.06*t-.075*bed]
+    },true))
+  }
+  const reach=saya?1.81:0
+  const thumb=new T.CatmullRomCurve3((closed?
+    [[.53,93.57,3.04],[1.02,91.55,4.32],[2.24+.27*reach,90.78,5.34],[3.44+.72*reach,89.74,5.73],[3.84+reach,88.13,5.62],[3.76+reach,87.34,4.39]]:
+    [[.46,93.57,3.08],[.89,91.81,4.67],[1.28,90.55,5.93],[1.73,89.24,6.48],[1.92,87.04,6.971],[1.91,85.35,6.96]])
+    .map(([dx,y,z])=>V(hx-s*dx,y,z)))
+  const frames=thumb.computeFrenetFrames(26,false)
+  pieces.push(grid(18,26,(u,v)=>{
+    const t=1-v,a=tau*u,i=Math.round(t*26),width=(1.48-.8*fade(t,.14,.63))*sqrt(max(.0001,1-sq(max(0,t-.92)/.08)))
+    const center=thumb.getPointAt(t).addScaledVector(frames.normals[i],width*cos(a)).addScaledVector(frames.binormals[i],width*sin(a))
+    const shade=1-.092*exp(-sq((t-.72)*32))-.04*t
+    return [...center.toArray(),u,v,shade,shade-.058*t,shade-.067*t]
+  },true,true))
+  return join(pieces)
+}
+
+const corsetRows=[[110.8,12.84,9.88,0,157],[114.3,12.21,9.31,0,170],
+  [117.7,10.74,8.62,0,153],[122.8,8.51,7.22,0,118],[125.7,8.23,7.09,0,117],
+  [131.2,9.33,8.04,.44,155],[134.31,10.53,9.18,.97,182],
+  [137.41,11.93,10.25,1.22,195],[140.1,11.35,9.21,1.14,188],[144.26,9.4,7.73,.25,151]]
+export function corset(a,v){
+  const S=sin(a),C=cos(a),fr=fade(C,0,.4),m=abs(S)
+  const hem=111.22+6.14*m, top=144.18-2.44*exp(-sq(S/.23))-3.23*pow(m,4)-(1-fr)*1.43
+  const y=lerp(hem,top,v), [w,d,z,r]=sample(corsetRows,y), round=exp(-sq((y-137.4)/4.39))*fr
+  const depth=z+C*d+round*(2.62*exp(-sq((m-.5)/.41))-.66*exp(-sq(m/.106)))
+  const ty=lerp(655-139*m,90-21*sin(m*PI),v)
+  return [S*w,y,depth,(360+S*r)/720,1-ty/720]
+}
+
 export function createYinling(tex,kit){
   const root=new T.Group(), rig=new T.Group(),groups=new Map(),bones=[],base=[]
   const arms=new Map(),body=[]
@@ -155,18 +205,6 @@ export function createYinling(tex,kit){
   trinket(0,149.1,6.24,.36,torso)
   // UVs follow the corset study's seam and flared hem, with the lacing localized to the sides.
   const bodice=print(tex.bodice,.415,.155,0xffffff)
-  const corsetRows=[[110.8,12.84,9.88,0,157],[114.3,12.21,9.31,0,170],
-    [117.7,10.74,8.62,0,153],[122.8,8.51,7.22,0,118],[125.7,8.23,7.09,0,117],
-    [131.2,9.33,8.04,.44,155],[134.31,10.53,9.18,.97,182],
-    [137.41,11.93,10.25,1.22,195],[140.1,11.35,9.21,1.14,188],[144.26,9.4,7.73,.25,151]]
-  function corset(a,v){
-    const S=sin(a),C=cos(a),fr=fade(C,0,.4),m=abs(S)
-    const hem=111.22+6.14*m, top=144.18-2.44*exp(-sq(S/.23))-3.23*pow(m,4)-(1-fr)*1.43
-    const y=lerp(hem,top,v), [w,d,z,r]=sample(corsetRows,y), round=exp(-sq((y-137.4)/4.39))*fr
-    const depth=z+C*d+round*(2.62*exp(-sq((m-.5)/.41))-.66*exp(-sq(m/.106)))
-    const ty=lerp(655-139*m,90-21*sin(m*PI),v)
-    return [S*w,y,depth,(360+S*r)/720,1-ty/720]
-  }
   add(grid(88,64,(u,v)=>corset((u-.5)*tau,v),true),bodice,torso)
   for(const height of [.006,.998])add(tube(Array.from({length:86},(_,i)=>corset(i*tau/86,height).slice(0,3)),.143,6,96,true),gold,torso)
   const frontGold=print(tex.filigree,.32,.57,0xffdda8,{alphaTest:.26})
@@ -318,44 +356,8 @@ export function createYinling(tex,kit){
     add(rings([[86.87,.45,1.81,2.96,hx+s*.26],[87.74,1.03,3.09,2.94,hx+s*.21],[88.85,1.19,3.22,2.84,hx+s*.14],[90.5,1.38,3.18,2.84,hx],[93.67,1.55,2.51,2.33,hx],[96.84,1.96,2.05,1.89,hx]],25,20),skin,hand)
     // Separate contact shapes for a relaxed hand, a round grip and the oval sheath.
     // The same skinned vertices stay attached to the wrist as the hand opens.
-    const fingers=(closed,saya)=>{
-      const pieces=[]
-      for(let j=0;j<4;j++){
-        const size=[5.48,6.81,7.16,6.74][j],width=[.594,.671,.702,.679][j]
-        pieces.push(grid(18,24,(u,v)=>{
-          const a=u*tau,t=1-v
-          const r=width*sqrt(max(.0001,1-sq(max(0,t-.867)/.133)))*(1.116-.19*t+.062*cos(14*t))
-          let x=hx+s*(.28+.24*t-(2.21-.18*j)*t*t+.079*j-.14*sq(j-1.8))+r*sin(a)
-          let y=88.19+.17*sq(j-1.91)-size*t
-          let z=.72+1.46*j+t*(j-1.5)*.34+.21*t+r*cos(a)
-          if(closed){
-            const angle=-.062+(size*.406+.215-(saya?.432:0))*t
-            const outer=(saya?3.11:1.49)+width*.893+s*r*sin(a)
-            x=s*(19.51-(saya?2.56:1.67)+outer*cos(angle))
-            y=95.3-(saya?6.66:6.52)-((saya?1.96:1.49)+width*.91+s*r*sin(a))*sin(angle)
-            z=.86+1.423*j+.077*t*(j-1)+r*cos(a)
-          }
-          const bed=fade(t,.758,.834)*(1-fade(t,.938,.972))*fade(s*sin(a),.52,.88)
-          const shade=1-.18*cos(a)**4-.077*exp(-sq((t-.482)*21))-.071*t
-          return [x,y,z,u,v,shade+.037*bed,shade-.054*t-.108*bed,shade-.06*t-.075*bed]
-        },true))
-      }
-      const reach=saya?1.81:0
-      const thumb=new T.CatmullRomCurve3((closed?
-        [[.53,93.57,3.04],[1.02,91.55,4.32],[2.24+.27*reach,90.78,5.34],[3.44+.72*reach,89.74,5.73],[3.84+reach,88.13,5.62],[3.76+reach,87.34,4.39]]:
-        [[.46,93.57,3.08],[.89,91.81,4.67],[1.28,90.55,5.93],[1.73,89.24,6.48],[1.92,87.04,6.971],[1.91,85.35,6.96]])
-        .map(([dx,y,z])=>V(hx-s*dx,y,z)))
-      const frames=thumb.computeFrenetFrames(26,false)
-      pieces.push(grid(18,26,(u,v)=>{
-        const t=1-v,a=tau*u,i=Math.round(t*26),width=(1.48-.8*fade(t,.14,.63))*sqrt(max(.0001,1-sq(max(0,t-.92)/.08)))
-        const center=thumb.getPointAt(t).addScaledVector(frames.normals[i],width*cos(a)).addScaledVector(frames.binormals[i],width*sin(a))
-        const shade=1-.092*exp(-sq((t-.72)*32))-.04*t
-        return [...center.toArray(),u,v,shade,shade-.058*t,shade-.067*t]
-      },true,true))
-      return join(pieces)
-    }
-    const neutral=fingers(false,false),shapes=[fingers(true,false)]
-    if(s>0)shapes.push(fingers(true,true))
+    const neutral=fingers(s,hx,false),shapes=[fingers(s,hx,true)]
+    if(s>0)shapes.push(fingers(s,hx,true,true))
     for(const key of ['position','normal'])neutral.morphAttributes[key]=shapes.map(g=>g.attributes[key])
     add(neutral,digits[s<0?0:1],hand)
     batch=groups

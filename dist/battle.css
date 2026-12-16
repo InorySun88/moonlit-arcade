@@ -614,6 +614,10 @@
   border-block:1px solid;border-image:linear-gradient(90deg,transparent,#debd8385,var(--lit),#debd8385,transparent) 1;
   text-shadow:0 1px 4px #000;z-index:4
 }
+@media(min-width:771px) and (min-height:610px) and (orientation:landscape){
+  .throne.withCombo #tipLine{display:none}
+  .throne #comboGuide{bottom:.22vh;padding-block:.18em}
+}
 #comboGuide b{font-weight:600;color:var(--gold)}
 #comboGuide em{font-weight:600;color:var(--lit)}
 #comboGuide span:before,#comboGuide em:before{content:"";display:inline-block;width:.33em;height:.33em;transform:rotate(45deg);vertical-align:.17em;background:var(--lit);box-shadow:0 0 7px var(--lit);margin-right:.87em}
@@ -655,6 +659,9 @@
 @media(max-height:609px) and (orientation:landscape){
   #battle.withCombo:not(.training){--dock:4.35vh}
   #comboGuide{bottom:calc(var(--dock) + var(--ch) + 1.6em);width:auto;font-size:12px;padding:.32em 1em;gap:.63em}
+  .throne #comboGuide{bottom:.1vh;padding:.05em 0;max-width:56vw;font-size:clamp(10px,3vh,14px)}
+  #battle.throne.withCombo{--dock:max(24px,5.75vh)}
+  .throne #hand .card:not(.dragging,.queued,.peek,.recommended,:hover){transform:translateY(min(var(--dip),6px)) rotate(var(--tilt))}
   #battle.withCombo #hand .linkMark{font-size:11px;padding:.075em .43em;left:58%}
   #battle.withCombo #hand .cardLabel b{font-size:clamp(10px,calc(var(--cw)*.17),16px)}
 }
@@ -829,3 +836,82 @@
   .enemy.charging .metas{margin:0}
   #adversaries:has(.foeStance){gap:.25em}
 }
+
+/* The armory and the held weapon use the same illustrations and mastery list. */
+#satchel .smith{gap:.47em;margin-bottom:1em}
+#satchel .smith button{padding:.4em .8em}
+.forge{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(26em,100%),1fr));gap:.65em;align-content:start}
+.forge article{display:grid;grid-template-columns:4.8em minmax(0,1fr) auto;align-items:center;gap:1em;padding:1.1em;background:linear-gradient(112deg,#2324348a,#1114237a);border:1px solid #ad997045}
+.forge .slotSymbol{width:100%;height:auto;aspect-ratio:1;border:0;background:none}
+.forge strong{font:600 1.12em var(--serif);color:var(--gold)}
+.forge small{color:#bec2d6}
+#satchel .forge p{margin:.24em 0}
+.forge aside{display:grid;gap:.42em;text-align:center}
+.forge aside small{max-width:9em}
+.forge .accent[disabled]{background:none!important;opacity:.62}
+.lessons{display:flex;align-items:center;flex-wrap:wrap;gap:.35em;color:#b1acc9;font-size:.84em}
+.lessons i{color:#9d8260;font-style:normal}
+.lessons .learned{color:#87e7cb}
+.lessons .next{color:#f8d596}
+@media(max-width:600px){
+  .forge article{grid-template-columns:3.1em minmax(0,1fr);padding:.74em;gap:.57em}
+  .forge aside{grid-column:2;display:flex;align-items:center;text-align:left}
+  .forge aside small{max-width:none}
+  #satchel .smith{gap:.27em}
+  #satchel .smith button{padding:.38em .55em}
+}
+
+.soulBook{border:1px solid #a36ca4;border-radius:10px;background:linear-gradient(120deg,#33243f,#14101f)}
+.soulBook .indexCard{border:0;background:transparent}
+.soulBook details{padding:0 13px 11px;color:#eac0fc;font-size:12px;line-height:1.55}
+.soulBook summary{cursor:pointer}
+.soulBook details p{border-top:1px solid #ffffff17;padding:6px 0;margin:0;color:#e7e0da}
+.soulBook details b{color:#ffbc78}
+
+.crest{display:inline-flex;align-items:center;gap:.42em;color:var(--tone);font:600 .88em/1.2 var(--serif);vertical-align:middle;white-space:nowrap}
+.crest svg{width:1.33em;height:1.33em;flex:none;filter:drop-shadow(0 1px 1.6px #050418)}
+.crest i{font-style:normal}
+#hand .inscribed{--link:var(--tone);--ink:color-mix(in srgb,var(--tone) 19%,#070917)}
+#hand .inscribed::before{background:linear-gradient(128deg,#fff4da,var(--tone) 15%,#261e38 38%,var(--tone) 62%,#fff1c9 80%,var(--tone));inset:-2px}
+#hand .inscribed .frame{border-color:color-mix(in srgb,var(--tone) 50%,transparent)}
+#hand .inscribed .painting{background:linear-gradient(180deg,transparent 30%,#0507191c 42%,#090917ef 61%,color-mix(in srgb,var(--tone) 14%,#070714) 92%,var(--tone) 115%),var(--art) center 24%/cover}
+#hand .inscribed .cardType{color:#fff4da}
+#hand .inscribed .crest{position:absolute;inset:32% auto auto 1%;font-size:max(11px,calc(var(--cw)*.091));gap:.33em;background:linear-gradient(92deg,#050818, #0c0b16db 84%,transparent);padding:.23em 1.1em .23em .39em;letter-spacing:.05em;text-shadow:0 1px 2px #050410}
+#hand .inscribed .crest::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:linear-gradient(90deg,var(--tone),transparent)}
+#hand .inscribed.locked{filter:none}
+#hand .inscribed.locked :is(.painting,.cost,.cardLabel,.cardType){filter:saturate(.32) brightness(.72)}
+#hand .inscribed.locked::before{opacity:.54}
+#hand .inscribed.recommended:before{inset:-2.8px;background:var(--tone)}
+#hand .inscribed.recommended{--link:var(--tone)}
+#hand .resonant .linkMark{background:var(--ink);border-color:var(--tone);color:#fff6d6}
+#hand .resonant .crest{box-shadow:-4px 0 11px color-mix(in srgb,var(--tone) 66%,transparent)}
+#hand .zenith .crest{background:linear-gradient(90deg,#fff8d9,var(--tone));clip-path:polygon(0 0,100% 0,91% 50%,100% 100%,0 100%);color:#0d1020;text-shadow:none}
+#hand .zenith .crest svg{filter:none}
+#skill.inFlow em{color:var(--tone);letter-spacing:.07em}
+#satchel .indexCard.schoolCard{background:linear-gradient(112deg,color-mix(in srgb,var(--tone) 12%,#0e101c),#070c17);border-left:3px solid var(--tone)}
+#satchel .schoolCard .crest{margin:0 .6em .36em 0}
+#satchel .schoolCard img{outline:1px solid color-mix(in srgb,var(--tone) 55%,transparent);outline-offset:1px}
+#satchel .indexCard .bondText,#explain .bondText{color:var(--tone);font-size:max(12px,.9em);margin-top:.36em;line-height:1.45}
+#explain .bondText.lit{background:color-mix(in srgb,var(--tone) 13%,transparent);border-left:2px solid var(--tone);padding:.24em .48em}
+#satchel .schoolCard .cardRule b,#explain .cardRule b{color:var(--tone,#91f5e8)}
+#satchel .locker summary{cursor:pointer;padding:.6em 0;color:#f2cb8b}
+@media(prefers-reduced-motion:no-preference){
+  #hand .resonant .crest svg{animation:sealBorn .46s ease-out both}
+  @keyframes sealBorn{from{transform:rotate(-53deg) scale(.36);opacity:.25}60%{transform:rotate(9deg) scale(1.25)}}
+  #hand .resonant .painting::before{animation:glint 1.04s ease-out}
+}
+@media(max-width:800px),(max-height:609px),(max-aspect-ratio:1/1){
+  #hand .inscribed .crest{top:18%;left:2%;padding:.24em .38em .24em .13em;font-size:clamp(10px,calc(var(--cw)*.14),14px)}
+  #hand .inscribed .crest i{display:none}
+  #hand .inscribed .crest svg{width:1.46em;height:1.46em}
+  #hand .inscribed .cardType{top:43%}
+  #hand .inscribed .crest::after,#hand .signature .crest svg{display:none}
+  #hand .signature .crest i{display:inline;font-size:clamp(9px,calc(var(--cw)*.175),13px);letter-spacing:0}
+  #hand .signature .crest{top:22%;padding:.16em .27em}
+}
+#battle.training #hand .crest{display:none}
+
+.soulGate{display:inline-block;color:#ffd3ec;background:#461d40dc;border-left:2px solid #ff8dd2;padding:.18em .54em;margin-top:.32em;font-size:.87em}
+#satchel .origin{font-size:.78em;color:#e1cba8;line-height:1.6;margin-top:.32em}
+#satchel .origin summary{cursor:pointer;color:#b8c4d8;width:fit-content}
+#satchel .origin summary:hover,#satchel .origin[open] summary{color:#ffe0ab}

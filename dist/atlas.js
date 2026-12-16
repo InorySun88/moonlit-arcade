@@ -45,7 +45,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
   }
   function render(id){
     const area=trip.area(id),all=Array.from(area.zones.values()),local=id===active
-    const here=local?currentRoom:-1,seen=n=>visited[id+':'+n],{w,d,u,v}=area.bounds
+    const here=local?currentRoom:-1,seen=n=>visited[id+':'+n]
     const count=all.filter(r=>seen(r.id)).length
     $('visited').textContent=txt('Explored ','已探索 ')+count+' / '+all.length+'　·　'+txt('Castle ','全城 ')+Object.keys(visited).length
     $('chartTitle').textContent=title(area.area)
@@ -79,18 +79,14 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
       const z=area.zones.get(p.room)
       button(routes,z.level+'F　› '+title(regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
     }
-    const note=()=>{$('mapNote').textContent=txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
+    let caption=''
+    const note=()=>{$('mapNote').textContent=caption||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
     const mark=(z,b,x,y,style)=>{
       const dot=document.createElement('i')
       dot.className=style
       dot.style.left=(100*(x-z.u)/z.w)+'%';dot.style.top=(100*(y-z.v)/z.d)+'%'
       b.append(dot)
     }
-    container.style.gridTemplateColumns='repeat('+w+',1fr)'
-    container.style.gridTemplateRows='repeat('+d+',1fr)'
-    container.style.aspectRatio=w+'/'+d
-    container.style.minWidth=w*30+'px'
-    container.style.maxWidth=w*44+'px'
     for(const [i,z] of all.entries()){
       const n=String(i+1).padStart(2,'0'),current=here===z.id
       const label=z.level+'F · '+n+' · '+title(z)
@@ -101,8 +97,12 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
       if(current)b.setAttribute('aria-current','location')
       b.dataset.floor=z.level
       b.dataset.room=z.id
-      b.style.gridColumn=(z.u-u+1)+' / span '+z.w
-      b.style.gridRow=(z.v-v+1)+' / span '+z.d
+      if(z.level>area.area.baseFloors){
+        const role=document.createElement('small')
+        role.textContent=txt(z.en.split(' ')[0],z.type)
+        b.append(role)
+        b.dataset.role=z.type
+      }
       b.className=(seen(z.id)?'found ':'')+(current?'here':'')
       if(z.type==='主Boss')b.classList.add('throne')
       shape(b,z)
@@ -117,13 +117,29 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
     function filter(level){
       deck=level||(local?currentFloor:1)
       for(const b of floors.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===level))
-      for(const b of container.children)b.classList.toggle('remote',level>0&&+b.dataset.floor!==level)
+      const rooms=level?all.filter(z=>z.level===level):all
+      const u=Math.min(...rooms.map(z=>z.u)),v=Math.min(...rooms.map(z=>z.v))
+      const w=Math.max(...rooms.map(z=>z.u+z.w))-u,d=Math.max(...rooms.map(z=>z.v+z.d))-v
+      container.style.gridTemplateColumns='repeat('+w+',1fr)'
+      container.style.gridTemplateRows='repeat('+d+',1fr)'
+      container.style.aspectRatio=w+'/'+d
+      container.style.minWidth=w*(level?39:30)+'px'
+      container.style.maxWidth=w*(level?Math.max(48,Math.min(108,innerHeight*.38/d)):44)+'px'
+      container.classList.toggle('filtered',!!level)
+      for(const [i,z] of all.entries()){
+        const b=container.children[i]
+        b.classList.toggle('remote',!!level&&z.level!==level)
+        b.style.gridColumn=(z.u-u+1)+' / span '+z.w
+        b.style.gridRow=(z.v-v+1)+' / span '+z.d
+      }
+      const vault=level&&rooms.find(z=>z.name.includes('藏兵室「'))
+      caption=vault?txt('Vault · ',level+'F　')+vault.name+(trip.state.cleared[id+':'+vault.id]?txt(' · Opened',' · 已开启'):''):''
       const onDeck=here===-2&&deck===currentFloor
       tower.textContent=(onDeck?'✦ ':'↕ ')+txt('Lift',area.area.tower+'升降梯')+' · '+deck+'F'
       if(onDeck)tower.setAttribute('aria-current','location')
       else tower.removeAttribute('aria-current')
       const view=container.parentElement
-      const current=container.querySelector('.here')
+      const current=container.querySelector('.here:not(.remote)')
       const focus=current&&(!level||+current.dataset.floor===deck)?current:container.querySelector('[data-floor="'+deck+'"]')
       if(focus){
         const rect=focus.getBoundingClientRect(),frame=view.getBoundingClientRect()

@@ -1,10 +1,11 @@
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
 import {regions} from './regions.js'
 import {clamp,fade,lerp} from './geometry.js'
+import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {practice} from './practice.js'
 import {cardRule,category,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock} from './combos.js'
-import {createSatchel,html,description,ruleLine,illustration,face,gains,meter,styleOptions} from './satchel.js'
+import {createSatchel,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
 
 const $=id=>document.getElementById(id)
 const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
@@ -110,11 +111,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
   }
   function partyStatus(b){
     const party=G.actorHP(s),total=G.actorMax(s)
-    const detail=b.summon?'':G.combos.count(b)
-    const spirit=b.summon?.id.slice(5),portrait=spirit?facePic(illustration(spirit),true):playerPic
-    $('duelist').innerHTML=portrait+'<div><div class="row"><strong>'+html(catalog.monsters[spirit]?.name||'银绫')+'</strong><em>Lv. '+(spirit?s.bossGrowth[b.summon.id]?.level||1:s.lv)+'</em>'+tag('护盾',b.block)+'</div>'+
-      hp('player',party,total)+'<div class="metas">'+(spirit?'召唤 · 剩余 '+b.summon.remaining+' 回合':html(families[b.arm])+(b.swaps?tag('换武',b.swaps):''))+effects(b)+'</div>'+
-      (detail?'<div class="schoolTokens">'+html(detail)+'</div>':'')+'</div>'
+    const detail=b.summon?'':G.combos.count(b),soul=G.forms.pending(s)
+    const waiting=soul?'<div class="soulGate">'+html(G.forms.byBoss[soul.mantle].name+' · '+(G.forms.reason(b,soul)||'变身就绪'))+'</div>':''
+    const spirit=b.morph?.owner||b.summon?.id.slice(5),portrait=spirit?facePic(illustration(spirit),true):playerPic
+    $('duelist').innerHTML=portrait+'<div><div class="row"><strong>'+html(catalog.monsters[spirit]?.name||'银绫')+'</strong><em>Lv. '+(b.summon?s.bossGrowth[b.summon.id]?.level||1:s.lv)+'</em>'+tag('护盾',b.block)+'</div>'+
+      hp('player',party,total)+'<div class="metas">'+(b.morph?'化身 · 攻击 +25% · 暴击 +10%':spirit?'召唤 · 剩余 '+b.summon.remaining+' 回合':html(families[b.arm])+(b.swaps?tag('换武',b.swaps):''))+effects(b)+'</div>'+
+      waiting+(detail?'<div class="schoolTokens">'+html(detail)+'</div>':'')+'</div>'
   }
   function status(){
     const b=s.battle
@@ -216,14 +218,14 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const best=G.combos.hint(s),next=best>=0?G.definition(s,b.hand[best]):null
     const p=next&&G.combos.plan(s,next,best)
     const foe=b.enemies[b.enemyIndex]
-    const cue=foe.violet?'本回合破盾 · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':overheated(b)?'过热 · 可用 '+available(b)+'%':p?.overheat?'此招将过热':next?.link?'上限 '+p.heatCap+'% · '+(next.link.keep?'保留已用':'已用归零'):
-      next?.move?.use?'利用 '+next.move.use+'% 热量':next?.move?.finish?finishTypes[next.move.finish].name+(p.channel?' · '+p.hits+'击':' +100%'):
+    const cue=next?.mantle?'化身就绪 · 清空热量':foe.violet?'本回合破盾 · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':overheated(b)?'过热 · 可用 '+available(b)+'%':p?.overheat?'此招将过热':next?.link?'上限 '+p.heatCap+'% · '+(next.link.keep?'保留已用':'已用归零'):
+      p?.bond?(p.bond.n===2?'极意 · ':'连携 · ')+p.bond.name+' '+benefit(p.bond):b.morph?p?.aspect?.link?p.aspect.link+' · '+p.aspect.info:G.forms.byBoss[b.morph.owner].rule:next?.move?.use?'利用 '+next.move.use+'% 热量':next?.move?.finish?finishTypes[next.move.finish].name+(p.channel?' · '+p.hits+'击':' +100%'):
       b.riposte?'反击增伤 '+b.riposte+'%':
       b.heat>=50?'高热增伤 20%':b.strikes?'连段补正 '+b.scale+'%':'50% 热量起增伤'
     line.className=[p?.overheat||overheated(b)?'risk':'',next?.move?.finish?'finale':''].join(' ')
     if(foe.violet)line.classList.add('shieldNow')
     if(foe.shattered)line.classList.add('won')
-    line.innerHTML='<b>'+html(families[b.arm])+'</b><span>'+html(cue)+'</span><em>'+html(next?'建议 '+next.name:'结束回合')+'</em>'
+    line.innerHTML='<b>'+html(b.morph?G.forms.byBoss[b.morph.owner].name:families[b.arm])+'</b><span>'+html(cue)+'</span><em>'+html(next?'建议 '+next.name:'结束回合')+'</em>'
     return best
   }
   function drawHand(){
@@ -248,7 +250,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         card.style.setProperty('--tone',hex(skillTint(origin,c.move?.school,c.family)))
         card.innerHTML='<span class="painting"></span><span class="frame"></span><span class="cost"><b></b></span>'+
           '<em></em><span class="linkMark" aria-hidden="true"></span><span class="cardType"></span>'+
-          '<span class="cardLabel"><b>'+title+'</b><small></small></span>'
+          crest(c)+'<span class="cardLabel"><b>'+title+'</b><small></small></span>'
       }
       const form=origin==='katana_basic'?nextForm(b):1
       const art=face(c,form)
@@ -261,18 +263,24 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       }
       card.dataset.i=index
       const rule=cardRule(c),p=rule&&G.combos.plan(s,c,index),m=c.move
-      const cost=m?.finish?finishTypes[m.finish].badge:c.link?(c.link.keep?'热':'冷'):m?.use?'用'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id)
-      const cue=c.summonOwner?'召唤技':c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate?(m.finish?p.channel&&!why?p.hits+'击':'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
+      const cost=c.mantle?'魂':m?.finish?finishTypes[m.finish].badge:c.link?(c.link.keep?'热':'冷'):m?.use?'用'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id)
+      const cue=c.mantle?'变身':c.summonOwner?'召唤技':c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate?(m.finish?p.channel&&!why?p.hits+'击':'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
       const risk=p?.overheat&&!why
-      const mark=risk?'过热':index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
+      const combo=!why&&p?.bond
+      const flow=!why&&p?.aspect?.link
+      const mark=risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
       tag.classList.toggle('ruleCue',!!rule)
       tag.textContent=cue
+      card.classList.toggle('inscribed',!!card.querySelector('.crest'))
+      card.classList.toggle('signature',!!c.aspect)
+      card.classList.toggle('resonant',!!(combo||flow))
+      card.classList.toggle('zenith',combo?.n===2||!!flow)
       card.classList.toggle('linkable',!!mark)
       card.classList.toggle('recommended',index===best)
       card.classList.toggle('lastLink',!!m?.finish)
       card.querySelector('.linkMark').textContent=mark
-      card.setAttribute('aria-label',(index+1)+' · '+c.name+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text:'')+(why?'　'+why:p?'　'+forecast(b,c,p):''))
+      card.setAttribute('aria-label',(index+1)+' · '+c.name+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):''))
       card.setAttribute('aria-disabled',!!why)
       card.classList.toggle('locked',!!why)
       card.classList.toggle('usingHeat',usesHeat(m))
@@ -285,9 +293,9 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       card.querySelector('.cost b').textContent=cost
       card.querySelector('em').textContent=index<9?index+1:''
       card.querySelector('small').textContent=why||(c.link?(p.heatCap===b.heatCap?'上限已满':'上限+100%')+' · '+(c.link.keep?'保留已用':'已用归零'):
-        (risk?'将过热 · ':'')+(p?.note||description(c).split('。')[0]))
+        (risk?'将过热 · ':'')+(combo?(p.note?p.note+' · ':'')+benefit(combo):p?.note||description(c).split(/。| · /)[0]))
       card.classList.toggle('enhanced',!!p?.boosted&&!why)
-      const target=c.link?'换武':c.targetSide==='self'?'自身':c.targetMode==='all'?'全体敌人':b.enemies[b.enemyIndex]?.name
+      const target=c.link?'换武':c.targetSide==='self'?'自身':(p?.targetMode||c.targetMode)==='all'?'全体敌人':b.enemies[b.enemyIndex]?.name
       card.querySelector('.cardLabel').dataset.aim='◇ '+target
       order.push(card)
     }
@@ -326,7 +334,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     box.dataset.i=i
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
     box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(c.name)+'</strong><span>'+html(preview)+'</span><p>'+html(description(c))+'</p>'+
-      ruleLine(rule)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
+      ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
       (hints.length?'<p class="suggestion">'+html(hints.join(' · '))+'</p>':'')+(reason?'<em>'+html(reason)+'</em>':'')+'</div>'
     box.hidden=false
   }
@@ -432,15 +440,15 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     hud.classList.toggle('portraitCut',c.kind==='portrait')
     hud.classList.toggle('closing',c.kind==='end')
     const contract=c.id?.startsWith('boss_')&&c.source==='player'
-    const boss=contract?c.id.slice(5):foeId
-    const monster=catalog.monsters[boss],card=catalog.cards[c.artId]
+    const boss=c.aspect||(contract?c.id.slice(5):foeId)
+    const monster=catalog.monsters[boss],card=catalog.cards[c.artId]||G.forms.skills[c.artId]
     const rivals=c.kind==='intro'&&monster?.fieldBoss?s.battle.enemies.filter(u=>u.hp>0):[]
     const duo=rivals.length===2
     const spirit=c.artId?.startsWith('monster_')&&c.name.split('·')
     const name=contract?monster?.name||c.name:spirit?spirit[0]:c.name
     const title=card?.school||monster?.name
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
-    const tagline=c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
+    const tagline=c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
       warning:'转 阶 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
       intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':'银 绫'
     }[c.kind])
@@ -451,7 +459,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       if(row&&!row.parentNode.querySelector('.violetGauge'))row.insertAdjacentHTML('afterend',violetBar(c.source,c.shield,c.shield))
     }
     if(c.release)hud.querySelector('[data-violet="'+c.source+'"]')?.remove()
-    skill.className=c.kind+(c.form===5?' sheathing':'')+(c.technique?' unleashed':'')
+    skill.style.setProperty('--tone',hex(c.tint||0xffdea2))
+    skill.className=c.kind+(c.bond?' inFlow':'')+(c.form===5?' sheathing':'')+(c.technique?' unleashed':'')
     if(c.kind==='portrait')$('numbers').replaceChildren()
     if(c.kind==='intro'||c.kind==='veil')hud.classList.add('busy')
     cast.hidden=true
@@ -626,7 +635,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     release()
     selection=-1
     $('comboGuide').hidden=true
-    hud.className=trip.style?'training':''
+    hud.className=trip.style?'training':trip.current().type==='主Boss'?'throne':''
     $('tipLine').textContent=trip.style?'1–9 自由试招　·　忽略热量限制　·　空格演示换武连招':tip
     queued=null
     hand.replaceChildren()

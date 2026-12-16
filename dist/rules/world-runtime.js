@@ -8,18 +8,18 @@ let world=null,compiledWorld=null;
 const FLOW_BLADE='solo_katana_01',FLOW_VICTORY='story_raven_combat_victory',FLOW_COMPLETE='raven_resonance_tutorial_complete';
 const resonanceLines={
  mastery:[
-  '看见那条槽了吗？那是武具的熟练度。刀可不是拿在手里挥两下，就肯乖乖听话的。',
-  '带着它去战斗。每赢下一场，它就会慢慢记住你的灵魂。',
-  '等熟练度攒够了，武具里沉睡的招式就会化作新的红魂卡。',
-  '这把刀能让你领悟三次。以后就算换了武具，已经学会的招式也不会忘掉。'
+  '装备武器，战斗胜利后累积熟练度。',
+  '熟练度达12、25、45，各学会一招。',
+  '招式已满改得1份魂晶。',
+  '点卡牌的「熟练度来源」查看对应武器。'
  ],
  deck:[
-  '接下来看看你的红魂卡组。',
-  '你刚才使出的那些招式，就是靠这些卡发动的。',
-  '卡上有 C、R、SR、UR 四种稀有度。不过别以为越稀有就一定越好用。招式之间能不能接得上，才是关键。',
-  '一套卡组至少二十张，最多三十张。初太刀可以放十五张，其他同名卡最多三张，稀有度不同也算在一起。当然，你得先拥有这么多张。',
-  '现在手里的这些，是你原本就会的招式。往后想学更多，就得靠武具的熟练度。',
-  '好了，剩下的你自己慢慢琢磨。光听我说，可学不会剑术。'
+  '每种武器各用一套20至30张的牌组。',
+  '三流派自由混搭。同流异招可隔一张。',
+  '第二招触发连携，第三招起触发极意。',
+  '换武继承连段和热量，上限增加100%。',
+  '领主房首胜可得限定魂卡。',
+  '6击、热量70%、已利用20%，留1%余热即可变身。'
  ]
 };
 function currentData(s){return s.worldState?.cycle===(s.ngPlus||1)?s.worldState:null;}
@@ -60,7 +60,7 @@ function tutorial(s){const t=data(s).equipmentTutorial;return t?.status==='activ
 function tutorialLine(t){return t?.kind==='resonance'?resonanceLines[t.step]?.[t.index]:undefined;}
 function actionLockReason(s){return presentation(s)?'请先阅读当前事件':data(s).flowPending?'请先调查把手，完成当前事件':tutorial(s)?'请先完成乌鸦的教学':'';}
 function movementReason(s){return actionLockReason(s);}
-function applyLineEffects(s,scene,index){const line=scene.lines[index],d=data(s);if(!line?.effects)return true;d.lineEffects??={};for(const [j,effect]of line.effects.entries()){const key=scene.effectScope+':'+index+':'+j;if(d.lineEffects[key])continue;if(effect.type==='set_flag')d.flags[effect.flag]=true;else if(effect.type==='give_equipment'){const template=scene.flow?.equipmentData?.[effect.equipmentId];if(!template)throw Error('剧情装备模板缺失');if(s.items.length>=200){scene.capacityBlocked=effect.equipmentId;return false;}const gear={...copy(template),uid:'gear_'+s.nextItemId++,quality:'common',tier:template.minTier??s.zone,templateId:template.id,upgrade:0},before=new Set((s.cardRewards||[]).map(r=>r.receiptId));G.giveGear(s,gear);if(!s.items.some(v=>v.uid===gear.uid))throw Error('装备未能放入仓库');d.storyEquipment??={};d.storyEquipment[effect.equipmentId]=gear.uid;scene.rewardReceipts=[...(scene.rewardReceipts||[]),...(s.cardRewards||[]).filter(r=>!before.has(r.receiptId)).map(r=>r.receiptId)];scene.rewardIndex=index;}else throw Error('不支持的剧情效果');if(index===0&&scene.victoryEquipmentClaim)s.permanent[scene.victoryEquipmentClaim]=true;d.lineEffects[key]=true;}delete scene.capacityBlocked;return true;}
+function applyLineEffects(s,scene,index){const line=scene.lines[index],d=data(s);if(!line?.effects)return true;d.lineEffects??={};for(const [j,effect]of line.effects.entries()){const key=scene.effectScope+':'+index+':'+j;if(d.lineEffects[key])continue;if(effect.type==='set_flag')d.flags[effect.flag]=true;else if(effect.type==='give_equipment'){const template=scene.flow?.equipmentData?.[effect.equipmentId];if(!template)throw Error('剧情装备模板缺失');if(s.items.length>=G.gearCapacity){scene.capacityBlocked=effect.equipmentId;return false;}const gear={...copy(template),uid:'gear_'+s.nextItemId++,quality:'common',tier:template.minTier??s.zone,templateId:template.id,upgrade:0},before=new Set((s.cardRewards||[]).map(r=>r.receiptId));G.giveGear(s,gear);if(!s.items.some(v=>v.uid===gear.uid))throw Error('装备未能放入仓库');d.storyEquipment??={};d.storyEquipment[effect.equipmentId]=gear.uid;scene.rewardReceipts=[...(scene.rewardReceipts||[]),...(s.cardRewards||[]).filter(r=>!before.has(r.receiptId)).map(r=>r.receiptId)];scene.rewardIndex=index;}else throw Error('不支持的剧情效果');if(index===0&&scene.victoryEquipmentClaim)s.permanent[scene.victoryEquipmentClaim]=true;d.lineEffects[key]=true;}delete scene.capacityBlocked;return true;}
 function readDone(s,e){return !!(data(s).completedDialogs?.[e.id]||(e.completeFlag&&data(s).flags[e.completeFlag]));}
 function finishPresentation(s,scene){const d=data(s);G.world.onRead?.(s,scene);if(scene.completeFlag)d.flags[scene.completeFlag]=true;d.completedDialogs??={};d.completedDialogs[scene.eventId]=true;d.presentations.shift();if(scene.eventId===FLOW_VICTORY)startResonanceTutorial(s);if(scene.nextEvent)d.flowPending={zone:scene.zone,node:scene.node,cell:scene.cell,nextEvent:copy(scene.nextEvent),flow:copy(scene.flow)};settleStartCell(s);const next=presentation(s);if(next)applyLineEffects(s,next,next.index||0);else if(d.flowPending)pumpFlow(s);else resumeStories(s);return ok({finished:true});}
 function advancePresentation(s,receiptId){return transaction(s,()=>{const scene=presentation(s);if(!scene||scene.receiptId!==receiptId)return no('剧情已切换，请重新读取');if(rewardWait(s)||scene.capacityBlocked)return no('请先领取剧情装备');if(scene.index+1<scene.lines.length){scene.index++;applyLineEffects(s,scene,scene.index);return ok({finished:false});}if(scene.choices?.length)return no('请选择回应');return finishPresentation(s,scene);});}
@@ -135,7 +135,7 @@ function rawTravelReason(s,from,to){const lock=movementReason(s);if(lock)return 
 function safeFrom(s,key){return R.canReachSafety(s,world,key,(_l,from,to)=>!rawTravelReason(s,R.refKey(from),R.refKey(to)));}
 function stepSafetyReason(s,room,from,to){if(!world)return '';const a=R.cells(room).find(c=>c.id===from),b=R.cells(room).find(c=>c.id===to),route=R.roomRoute(room,from,to);return a&&b&&b.y>a.y&&['drop','double_jump'].includes(route?.mode)&&!safeFrom(s,s.zone+':'+room.id+':'+to)?'下落后无法返回安全区域，暂不能通过':'';}
 function travelReason(s,from,to){const reason=rawTravelReason(s,from,to);if(reason||!world)return reason;const link=world.links.find(l=>[R.refKey(l.from),R.refKey(l.to)].includes(from)&&[R.refKey(l.from),R.refKey(l.to)].includes(to)),a=world.zones[link.from.zone].rooms[link.from.room],b=world.zones[link.to.zone].rooms[link.to.room],d=R.door(a,b),forward=R.refKey(link.from)===from,down=(forward?d.from:d.to).direction==='down',route=R.linkRoute(world,link),mode=forward?route?.mode:route?.reverseMode||route?.mode;return down&&['double_jump','drop'].includes(mode)&&!safeFrom(s,to+':'+(forward?d.to:d.from).position)?'下落后无法返回安全区域，暂不能通过':'';}
-function apply(next){R.validate(next,{...G.getContent(),items:G.getContent().items||defaults});world=copy(next);compiledWorld=R.compile(world);for(const l of world.links){const a=compiledWorld[l.from.zone].nodes[l.from.room],b=compiledWorld[l.to.zone].nodes[l.to.room],d=R.door(a,b);a.connections[R.refKey(l.to)]=d.from;b.connections[R.refKey(l.from)]=d.to;if(l.from.zone===l.to.zone)compiledWorld[l.from.zone].edges.push([a.id,b.id]);else{a.exits.push({zone:l.to.zone,node:b.id});b.exits.push({zone:l.from.zone,node:a.id});}}return compiledWorld;}
+function apply(next,extend){R.validate(next,{...G.getContent(),items:G.getContent().items||defaults});world=copy(next);extend?.(world);compiledWorld=R.compile(world);for(const l of world.links){const a=compiledWorld[l.from.zone].nodes[l.from.room],b=compiledWorld[l.to.zone].nodes[l.to.room],d=R.door(a,b);a.connections[R.refKey(l.to)]=d.from;b.connections[R.refKey(l.from)]=d.to;if(l.from.zone===l.to.zone)compiledWorld[l.from.zone].edges.push([a.id,b.id]);else{a.exits.push({zone:l.to.zone,node:b.id});b.exits.push({zone:l.from.zone,node:a.id});}}return compiledWorld;}
 function legacyGate(s,z,r,bossId){if(r?.legacyGate===false||r?.type!=='隐藏Boss')return '';const relics=s.relics||[];if(r.secretIndex===0)return relics.includes('月影钥匙')?'':'需要月影钥匙';if(r.secretIndex===1)return relics.includes('深渊刻印')?'':'需要深渊刻印';const main=bossId??world?.zones[z]?.rooms.find(r=>!r.deleted&&r.type==='主Boss')?.id;return s.bosses?.[z+':'+main]&&relics.includes('深渊刻印')?'':'击败本区领主且持有深渊刻印';}
 function gate(s,z,n,from){const r=world?.zones[z]?.rooms[n];if(!r)return '';if(r.deleted)return '房间已移除';const d=data(s);if(r.unlockFlag&&!d.flags[r.unlockFlag])return r.hidden?'隐藏房间尚未开启':'通道尚未开启';const link=world.links.find(l=>R.refKey(l.from)===from&&R.refKey(l.to)===z+':'+n||R.refKey(l.to)===from&&R.refKey(l.from)===z+':'+n);if(link?.gateFlag&&!d.flags[link.gateFlag])return '通道封印尚未解除';return legacyGate(s,z,r)||(link?R.linkMovementReason(s,world,link,from):'');}
 function doorStatus(s,link){const flags=s.worldState?.cycle===(s.ngPlus||1)?s.worldState.flags:{};if(!world)return {visible:true,open:true,controlled:false};const status=R.connectionStatus(world,link,flags);for(const ref of [link.from,link.to]){const r=world.zones[ref.zone]?.rooms[ref.room];if(!visible(s,ref.zone,ref.room))status.visible=false;if(r?.type==='隐藏Boss'&&r.legacyGate!==false){status.controlled=true;if(legacyGate(s,ref.zone,r))status.open=false;}}return status;}

@@ -257,6 +257,7 @@ async function boot(){
   function frameCamera(dt){
     const aspect=camera.aspect, mobile=aspect<=.91
     const bob=motion.checked?1:0
+    let elevation
     if(view==='title'){
       yaw=(mobile?.735:.798)+.014*sin(time*.23)*bob
       pitch=mobile?-.153:-.114
@@ -276,23 +277,25 @@ async function boot(){
       const fwd=forward(),side=right()
       const offset=shoulder*min(1,aspect*.59)*min(1,dist/1.33)
       const pivot=V(player.x,player.y+baseline+sway,player.z)
+      camera.fov=portrait?36:+$('lens').value
+      // Look up from shoulder height without lowering the camera into the floor.
+      elevation=portrait?pitch:min(.81,pitch+events.tilt(player,yaw,radius,camera.fov))
       const ideal=pivot.clone().addScaledVector(fwd,-radius*cos(pitch)).addScaledVector(side,offset)
       ideal.y+=-radius*sin(pitch)
       const path=ideal.clone().sub(pivot),test=V()
       let amount=1
       for(let j=1;j<=44;j++){
         test.copy(pivot).addScaledVector(path,j/44)
-        if(!map.clear(test.x,test.z,.14,test.y-player.y,player.y)||test.y<map.floor(test.x,test.z,false,player.y)+.17){
+        if(events.blocks(test.x,test.z,pivot)||!map.clear(test.x,test.z,.14,test.y-player.y,player.y)||test.y<map.floor(test.x,test.z,false,player.y)+.17){
           amount=max(.04,(j-1)/44)
           break
         }
       }
       camera.position.copy(pivot).addScaledVector(path,amount)
-      camera.fov=portrait?36:+$('lens').value
       look=lerp(look,portrait?.085:clamp(wrap(PI-yaw-heading),-.38,.38)*.49,response(dt,3.8))
     }else camera.fov=freeFov
     camera.rotation.order='YXZ'
-    camera.rotation.set(pitch,-yaw,0,'YXZ')
+    camera.rotation.set(elevation??pitch,-yaw,0,'YXZ')
     if(entrance){
       entrance.clock+=dt
       const u=fade(entrance.clock,0,.71)
@@ -326,7 +329,7 @@ async function boot(){
       p.y=clamp(p.y,map.floor(p.x,p.z)+.11,64)
     }else{
       const a=player.clone()
-      map.walk(player,velocity.x*dt,velocity.z*dt)
+      map.walk(player,velocity.x*dt,velocity.z*dt,.29,events.blocks)
       const moved=a.distanceTo(player)
       walkSpeed=dt?moved/dt:0
       lastWalk+=moved
@@ -363,7 +366,7 @@ async function boot(){
       }
       hero.root.position.copy(player)
     }
-    events(duel.active?'duel':view,time,player,yaw)
+    events.update(duel.active?'duel':view,time,player,yaw)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed,elapsed)
       const p=hero.root.position
@@ -374,8 +377,13 @@ async function boot(){
       for(const l of [key,fill,rim])l.target.position.copy(p)
       key.target.position.y+=.91
       lamp.position.copy(p).add(V(.24,1.71,.37));lamp.intensity=.12
-      nearby.position.set(arena.x+2.52,1.97,-.21)
-      nearby.color.setHex(arena.lord?0xff4145:0xffbd91);nearby.intensity=arena.lord?2.17:.83
+      if(arena.giant){
+        nearby.position.set(arena.x+1.92,5.77,.28)
+        nearby.color.setHex(0xffc1ac);nearby.intensity=8.3
+      }else{
+        nearby.position.set(arena.x+2.52,1.97,-.21)
+        nearby.color.setHex(arena.lord?0xff4145:0xffbd91);nearby.intensity=arena.lord?2.17:.83
+      }
       world.update(camera.position)
       pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition,arena.rift)
       return
@@ -485,9 +493,10 @@ async function boot(){
         if(trip.state.battle)play.begin()
         else play.fieldUI()
       }
-      hint(name)
+      if(view==='free'||trip.current().type!=='主Boss')hint(name)
     }
     function jump(area,zone,cell=zone.cells[0]){
+      if(zone.type==='主Boss'&&zone.w>2&&cell===zone.cells[0])cell=zone.cells.at(-1-zone.d)
       const gate=area.arches.find(a=>a.cell===cell||a.other===cell)
       const target=zone.focus||zone.cells.at(-1)
       let facing=target!==cell?Math.atan2(target.x-cell.x,cell.z-target.z):

@@ -418,9 +418,11 @@ import * as T from './dist/vendor/three.js'
 import {createFoe} from './dist/foes.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
-assert.equal(regional.length,56)
+assert.equal(regional.length,112)
 for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2"]){
  const m=createFoe(id,mat)
+ assert.equal(m.lordScale,/^lord_\d+$/.test(id)?3.5:0,id)
+ assert.equal(m.root.scale.y,1,'unscaled incarnation '+id)
  if(catalog.monsters[id]?.zone>0)assert(m.style?.key,id)
  m.pose(3)
  m.root.updateMatrixWorld(true)
@@ -432,7 +434,7 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
    for(const a of Object.values(obj.geometry.attributes))assert(a.array.every(Number.isFinite),id)
    triangles+=(obj.geometry.index?.count||obj.geometry.attributes.position.count)/3
  })
- assert(dims.y>1&&dims.y<3&&triangles>15000,id)
+ assert(dims.y>1&&dims.y<3&&triangles>(catalog.monsters[id]?.bossRules?400000:15000),id)
  for(const pose of [[1,1,0,0,0],[2,0,1,0,0],[3,0,0,1,0],[4,0,0,0,.86]]){
    m.pose(...pose,0,0,id+'_pursuit',1.45)
    m.root.updateMatrixWorld(true)
@@ -453,7 +455,8 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(46,1.62,.035,180)
 const hero=createYinling(mat,solidKit(JSON.parse(input('sculta.json'))))
 scene.add(hero.root)
 const sounds=[],hits=[],beats=[]
-const createCombat=trip=>createDuel({scene,camera,hero,tex:mat,trip,world:{stages:[172,268]},motion:{checked:true},
+const distance={valueAsNumber:1.62}
+const createCombat=trip=>createDuel({scene,camera,hero,tex:mat,trip,distance,world:{stages:[172,268]},motion:{checked:true},
   lights:{sky:{material:{uniforms:{stage:{value:0}}}}},audio:{effect:s=>sounds.push(s)}})
 let duel=createCombat(vs)
 let tick=0
@@ -564,6 +567,36 @@ assert(bonuses.some(([,type,n])=>type==='charge'&&n===30))
 assert(bonuses.every(([,type,n])=>Number.isFinite(n)),JSON.stringify(bonuses))
 duel.close()
 console.log('Third-person view, first-person option, five forms, portrait framing, saved stair height, stacked buffs and phase transitions passed.')
+
+// Keep both heads and the boss footprint in frame at either zoom limit.
+for(let zone=0;zone<9;zone++){
+  const run=newRun(16,null)
+  run.begin()
+  const room=Array.from(run.area(zone).zones.values()).find(r=>r.type==='主Boss')
+  const {x,h:y,z}=room.cells[0]
+  assert(run.travel(zone,{x,y,z},0).ok&&run.interact().ok)
+  assert.equal(run.state.battle.enemies[0].monsterId,'lord_'+zone)
+  duel.begin({beat(){},complete(){}},run);duel.skip();frame()
+  const boss=scene.children.find(o=>o.isGroup&&o.visible&&o.scale.y===3.5)
+  assert(boss,'Missing giant in area '+zone)
+  for(const aspect of [.46,1,1.6,2.16])for(const far of [.54,5.4]){
+    camera.aspect=aspect
+    distance.valueAsNumber=far
+    frame()
+    const head=boss.localToWorld(new T.Vector3(0,1.73,.08)).project(camera)
+    const feet=boss.position.clone().project(camera)
+    const heroHead=hero.head.getWorldPosition(new T.Vector3()).project(camera)
+    assert(Math.abs(head.x)<.8&&head.y<.9&&head.y-feet.y>.68&&feet.y>-.47,'lord_'+zone)
+    assert(Math.abs(heroHead.x)<.8&&Math.abs(heroHead.y)<.6&&heroHead.x<head.x)
+    if(aspect===1.6&&far===5.4){
+      boss.updateMatrixWorld()
+      assert.equal(duel.pick((1+head.x)*.5,(1-head.y)*.5),0)
+    }
+  }
+  duel.close()
+}
+distance.valueAsNumber=1.62;camera.aspect=1.62
+console.log('Nine giant lords, targeting and 72 camera framings passed.')
 
 // Exercise the real equipment, cards and motion clocks against a throwaway opponent.
 const {practice,disciplines}=await import('./dist/practice.js')

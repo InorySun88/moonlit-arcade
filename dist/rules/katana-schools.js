@@ -182,22 +182,22 @@ export const moves={
 
 // Conditions are shared by printed rules and actual damage previews.
 export const triggers={
-  chain:['已开始连段',b=>b.strikes>0],air:['浮空',b=>b.air>0],marked:['目标有破绽',b=>b.enemies[b.enemyIndex].exposed>0],
-  bloom:['目标至少3枚莲印',b=>b.enemies[b.enemyIndex].lotusMarks>=3],
+  chain:['连段中',b=>b.strikes>0],air:['浮空',b=>b.air>0],marked:['目标有破绽',b=>b.enemies[b.enemyIndex].exposed>0],
+  bloom:['莲印≥3',b=>b.enemies[b.enemyIndex].lotusMarks>=3],
   different:['上一攻击属其他流派',(b,i,m)=>b.lastStyle&&b.lastStyle!==m.school],
   moon:['月转日',b=>b.phase===-1],sun:['日转月',b=>b.phase===1],phase:['已有光相',b=>!!b.phase],
   two:['已达2击',b=>b.comboHits>=2],three:['已达3击',b=>b.comboHits>=3],five:['已达5击',b=>b.comboHits>=5],
   left:['手牌最左',(_,i)=>i===0],right:['手牌最右',(b,i)=>i===b.hand.length-1],
-  edge:['手牌边缘',(b,i)=>!i||i===b.hand.length-1],mid:['位于两张牌之间',(b,i)=>i>0&&i<b.hand.length-1],
-  guard:['持盾',b=>b.block>0],cold:['热量低于50%',b=>b.heat<50],hot:['热量达到50%',b=>b.heat>=50],
-  red:['热量达到75%',b=>b.heat>=75],max:['距过热不超过20%',b=>b.heatCap-b.heat<=20],
-  used:['上一张武器牌利用了热量',b=>b.lastUsed],beat:['每3张攻击中的第3张',b=>(b.strikes+1)%3===0],
+  edge:['手牌边缘',(b,i)=>!i||i===b.hand.length-1],mid:['手牌内侧',(b,i)=>i>0&&i<b.hand.length-1],
+  guard:['持盾',b=>b.block>0],cold:['热量低于50%',b=>b.heat<50],hot:['热量≥50%',b=>b.heat>=50],
+  red:['热量≥75%',b=>b.heat>=75],max:['距过热≤20%',b=>b.heatCap-b.heat<=20],
+  used:['上招利用热量',b=>b.lastUsed],beat:['每第3攻',b=>(b.strikes+1)%3===0],
   gems:['已有晶石',b=>b.gems>0],entry:['换武后首攻',b=>b.entry],
   relay:['转火或单敌连击',b=>b.strikes&&(b.lastTarget!==b.enemies[b.enemyIndex].instanceId||b.enemies.filter(e=>e.hp>0).length===1)],
   transfer:['本段换过武器',b=>b.swaps>0],flag:['有旗支援',b=>b.flags>0],star:['星光已就绪',b=>b.star===0],
   tracked:['目标被追踪',b=>b.hunt===b.enemies[b.enemyIndex].instanceId],
   steady:['连段补正至少80%',b=>b.scale>=80],thorn:['目标有荆棘',b=>b.enemies[b.enemyIndex].states.some(st=>st.id==='荆棘'&&st.stacks>0)],
-  charged:['已利用热量达到30%',b=>b.heatUsed>=30],
+  charged:['已用≥30%',b=>b.heatUsed>=30],
   up:['基础升温量高于上次攻击',(b,i,m)=>b.strikes&&m.heat>b.lastHeat],
   down:['基础升温量低于上次攻击',(b,i,m)=>b.strikes&&m.heat<b.lastHeat],
   sand:['有时砂',b=>b.sand>0],mix:['已有药剂',b=>!!b.tint]
@@ -206,40 +206,40 @@ const colorNames={blue:'蓝',red:'赤',gold:'金'}
 export function ruleText(m){
   const parts=[]
   if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
-  if(m.when)parts.push(triggers[m.when][0]+'时'+(m.hits?'每击':'伤害')+'+'+m.plus+'%攻击力'+(m.crit?'并必暴击':''))
-  if(m.school==='oboro'&&m.counter)parts.push('紧接归刃时触发归刃一闪，反击继承蓄力加成')
-  if(m.forms)parts.push('依次推进五式，第五式三段合计210%')
+  if(m.when)parts.push(triggers[m.when][0]+(m.hits?'每击':'')+'+'+m.plus+'%'+(m.crit?'，必暴':''))
+  if(m.school==='oboro'&&m.counter)parts.push('接归刃触发归刃一闪')
+  if(m.forms)parts.push('五式循环，第五式3击共210%')
   if(m.counter){
-    const measure={heat:'每1%当前热量增伤1%',used:'每1%已利用热量增伤2%',shield:'先获得80%护盾，每1点护盾增伤2%'}[m.metric]
-    parts.push(measure+'，最多+200%。交回合迎击，遇攻击'+(m.metric==='shield'?'格挡且不消耗盾':'必闪')+'，全体反击'+m.counter+'%，抢回合后整段伤害+'+m.boost+'%')
+    const measure={heat:'热量×1',used:'已利用量×2',shield:'先加80%盾，盾值×2%'}[m.metric]
+    parts.push('交回合'+(m.metric==='shield'?'格挡，保盾':'必闪')+'，反击全体'+m.counter+'%，增伤='+measure+'（上限200%）。抢回合后整段+'+m.boost+'%')
   }
-  if(m.cooling)parts.push('本回合结束时散热速度+'+m.cooling+'%，同类取最高值')
-  if(m.lift)parts.push('使接下来'+m.lift+'张攻击享受浮空判定')
-  if(m.focus)parts.push('下张攻击伤害+'+m.focus+'%，同类取最高值，反击享受且保留蓄力')
-  if(m.mark)parts.push('施加破绽，下张命中目标的攻击伤害+'+m.mark+'%')
-  if(m.slow)parts.push('目标下次行动前减速'+m.slow+'%')
-  if(m.shield&&!m.counter)parts.push('获得'+m.shield+'%护盾')
-  if(m.spend)parts.push('消耗现有护盾的'+m.spend+'%，追加等量基础伤害，上限300%攻击力')
-  if(m.heal)parts.push('回复'+m.heal+'%生命')
-  if(m.draw)parts.push('额外抽'+m.draw+'张')
+  if(m.cooling)parts.push('本轮散热+'+m.cooling+'%（取最高）')
+  if(m.lift)parts.push('浮空'+m.lift+'攻')
+  if(m.focus)parts.push('蓄力下击+'+m.focus+'%（取最高，反击保留）')
+  if(m.mark)parts.push('破绽，下击增伤'+m.mark+'%')
+  if(m.slow)parts.push('下次行动前减速'+m.slow+'%')
+  if(m.shield&&!m.counter)parts.push('加盾'+m.shield+'%')
+  if(m.spend)parts.push('消耗'+m.spend+'%盾追加等量伤害，最高300%')
+  if(m.heal)parts.push('回血'+m.heal+'%')
+  if(m.draw)parts.push('抽'+m.draw+'张')
   if(m.seek)parts.push('检索1张'+(m.seek==='counter'?'反击牌':'可用换武牌'))
-  if(m.bloom)parts.push('附'+m.bloom+'枚莲印，最多5枚')
-  if(m.double)parts.push('莲印翻倍，无印时附1枚，最多5枚')
-  if(m.harvest)parts.push('消耗目标莲印，每枚+'+m.harvest+'%攻击力')
-  if(m.echo)parts.push('每击附加上一张攻击总基础倍率的'+m.echo+'%，最多200%攻击力')
+  if(m.bloom)parts.push('莲印+'+m.bloom+'（上限5）')
+  if(m.double)parts.push('莲印翻倍，最低1，最高5')
+  if(m.harvest)parts.push('收莲，每印+'+m.harvest+'%')
+  if(m.echo)parts.push('每击追加上击总基础威力的'+m.echo+'%，上限200%')
   if(m.phase||m.flip)parts.push(m.flip?'日月反转，无相转日':m.phase>0?'转日相':'转月相')
   if(m.gem)parts.push('获得'+m.gem+'颗晶石，上限4')
   if(m.crush)parts.push('消耗全部晶石，每颗+'+m.crush+'%攻击力')
   if(m.flag)parts.push('立'+colorNames[m.flag]+'旗，下两张攻击各'+(m.flag==='blue'?'获得45%护盾':'追加35%攻击力'))
-  if(m.star)parts.push('再打'+m.star+'张攻击点亮星光，强化下一张摘星招式')
+  if(m.star)parts.push(m.star+'攻后点亮星光，强化下次摘星')
   if(m.track)parts.push('霜隼追踪此目标')
-  if(m.thorn)parts.push('附'+m.thorn+'层荆棘，上限4，每层使目标行动前受20%伤害，持续2次')
+  if(m.thorn)parts.push('荆棘+'+m.thorn+'（上限4），行动前每层20%伤害，共2次')
   if(m.pluck)parts.push('消耗荆棘，每层+'+m.pluck+'%攻击力')
   if(m.sand)parts.push('存'+m.sand+'枚时砂，上限3')
   if(m.time)parts.push('消耗时砂，每枚每击+'+m.time+'%攻击力')
-  if(m.tint)parts.push('加入'+colorNames[m.tint]+'色，双色调和。赤蓝加100%盾，蓝金抽2，赤金下张攻击伤害+45%，同色加60%盾')
+  if(m.tint)parts.push('调入'+colorNames[m.tint]+'剂。赤蓝盾100%，蓝金抽2，赤金蓄力45%，同色盾60%')
   if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
-  return parts.join('。')+'。'
+  return parts.join(' · ')
 }
 export const category=m=>m.finish?'终结':m.counter?'反击':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
 function register(d){
@@ -256,17 +256,16 @@ for(const [k,school] of Object.entries(disciplines)){
     m.school=k
     if(m.finish)school.hero=id
     for(const field of ['baseFx','bonusFx','ability','nextDiscountAny','once','randomTarget','condition','excludeAfterUse','designIntent','drawCount','evasionBonus','counterMult','comboMult'])delete d[field]
-    register({...d,move:m,family:school.family,school:school.name,heat:m.heat,gate:m.gate||0,cost:0,minCost:0,
+    register({...d,move:m,schoolId:k,family:school.family,school:school.name,heat:m.heat,gate:m.gate||0,cost:0,minCost:0,
       guaranteedHit:!!m.sure,targetMode:m.all?'all':'single',targetSide:m.power||m.mark?'enemy':'self',mult:(m.power||0)/100,
       tags:m.power?['attack','physical']:[m.counter?'counter':m.mark?'debuff':'buff'],desc:ruleText(m)})
   }
 }
 function transfer(id,name,link,art){
   const base=cards[id]||cards.link_weapon_special
-  const family=link.family,search=link.style?'优先抽到'+disciplines[link.style].name+'的牌。':''
-  const desc=(link.reset?'本回合已换武后可用。重置换入次数，再随机换武。每场限1次。':family?'切换至'+families[family]+'牌组。':'从其余可换入的武器中随机换入一种。')+
-    '本回合热量上限+100%，最高500%。'+(link.keep?'继承已利用量及其伤害加成。':'已利用量归零，当前热量可重新利用。')+
-    '保留热量、增益、连段、浮空和补正。不能换入当前武器。每种每回合限换入1次，起手不计。'+search
+  const family=link.family,search=link.style?'，优先抽'+disciplines[link.style].name:''
+  const desc=(link.reset?'换武后重置次数并随机换武，每场一次':family?'换入'+families[family]+search:'随机换入其他武器')+
+    '。保留热量、增益与连段。每种每回合限换入1次，起手不计。'
   register({...base,id,name,link,art:art||base.art,rarity:link.reset?'UR':link.keep?'SR':'R',copies:link.reset?1:3,
     copyLimit:link.reset?1:3,school:'换武',desc,cost:0,minCost:0,mult:0,baseFx:{},designIntent:desc,
     weaponTypes:[],tags:['switch']})

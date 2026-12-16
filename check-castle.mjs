@@ -91,6 +91,9 @@ export function checkCastle(newRun,world,slot,G){
   let doors=0,rooms=0,tiles=0,links=0,stops=0
   for(const z of world.zones){
     const map=trip.area(z.id)
+    assert.equal(map.lift.stops.length,z.id+4)
+    assert.equal(map.tiles.size,[...map.zones.values()].reduce((sum,r)=>sum+r.cells.length,0))
+    for(const s of map.lift.stops)assert([...map.zones.values()].some(r=>r.level===s.level))
     explore(map,kit)
     for(const p of map.ports){
       const back=trip.area(p.to).ports.find(q=>q.to===z.id&&q.room===p.dest&&q.dest===p.room)
@@ -99,7 +102,9 @@ export function checkCastle(newRun,world,slot,G){
     }
     doors+=map.arches.length;tiles+=map.tiles.size;rooms+=map.zones.size;stops+=map.lift.stops.length
     if(!z.id)continue
-    const p=[...map.zones.values()].map(room=>trip.patrol(z.id,room)).find(Boolean)
+    const posts=[...map.zones.values()].map(room=>trip.patrol(z.id,room)).filter(Boolean)
+    assert.equal(new Set(posts.map(p=>G.court.patrolId(z.id,p.id,p.cell))).size,10)
+    const p=posts[0]
     const test=newRun(3876,null)
     test.begin()
     assert(test.travel(z.id,point(p),0).ok)
@@ -107,9 +112,23 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,G.court.patrolId(z.id,p.id,p.cell))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===z.id))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[521,2181,554,24,37])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[731,2851,834,24,72])
+  const explorer=newRun(326,null),found=new Set()
+  explorer.begin()
+  for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
+    if(!z.name.includes('藏兵室「'))continue
+    const last=z.cells.reduce((a,c)=>c.cell>a.cell?c:a)
+    assert(explorer.travel(id,point(last),0).ok)
+    assert.equal(explorer.prompt(),'开启宝箱',z.name)
+    const item=explorer.interact().loot.items[0]
+    assert(item?.slot==='weapon'&&z.name.includes('「'+item.name+'」'),z.name)
+    assert.equal(item.templateId,explorer.current().vault)
+    assert(!explorer.prompt())
+    found.add(item.templateId)
+  }
+  assert.equal(found.size,35)
   const art=JSON.parse(fs.readFileSync('artwork.json')),files=art.castleBosses.portraits
-  assert.equal(new Set(Object.values(files).map(f=>f.sourceSha256)).size,32)
+  assert.equal(new Set(Object.values(files).map(f=>f.sourceSha256)).size,96)
   for(const id of Object.keys(castellans)){
     const path='dist/art/'+id+'.webp'
     assert.equal(art.localArt[path],undefined)
@@ -117,7 +136,7 @@ export function checkCastle(newRun,world,slot,G){
     assert(G.MONSTERS[id].bossRules)
   }
   checkpoint(newRun)
-  console.log('Nine districts, 521 rooms, 554 doors, 12 gates, 37 lift stops and 32 new portraits checked.')
+  console.log('Nine districts, 731 rooms, 834 doors, 12 gates and 72 lift stops checked.')
   if(process.argv.includes('--tour'))campaign(newRun,world,slot)
 }
 
@@ -164,5 +183,5 @@ function campaign(newRun,world,slot){
     assert(!next.error)
     console.log(map.area.name,'level',s.lv,'battles',count,'save length',store[slot].length)
   }
-  assert.deepEqual([seen.size,Object.keys(s.bosses).length,Object.keys(s.trials).length],[70,9,9])
+  assert.deepEqual([seen.size,Object.keys(s.bosses).length,Object.keys(s.trials).length],[126,9,9])
 }

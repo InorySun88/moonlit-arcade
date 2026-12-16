@@ -79,12 +79,13 @@ function thornlight(c){
     add(leaf,i%5?crimson:iris,petal.clone())
     leaves.push({leaf,r:.53+rand()*.73,w:rand()*.75+1.39,phase:tau*rand(),lift:rand()})
   }
-  return (t,low,stage)=>{
+  return (t,low,stage,sealed)=>{
     magic.visible=stage>=2
     if(!magic.visible){magic.scale.setScalar(.001);return}
     magic.position.y=-torso.position.y+.103+.049*low
     magic.rotation.y=t*(stage===3?1.96:1.28)
     magic.scale.setScalar(.61+.23*low+.23*(stage===3))
+    wreath.visible=sealed
     wreath.scale.y=1-.49*low
     for(const {leaf,r,w,phase,lift} of leaves){
       const a=phase+t*w,h=(lift+t*.47)%1
@@ -119,21 +120,25 @@ export function briarWitch(c){
   const pole=V(),rotation=new T.Quaternion(),inv=new T.Quaternion(),angle=new T.Euler()
   const ground=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(V(0,-1,0),V(0,0,-1),V(1,0,0)))
   const point=V(),orient=new T.Quaternion()
-  return (t,p,a,h,d,low,stage)=>{
+  return (t,p,a,h,d,low,stage,frame)=>{
     const breath=.009*sin(2.18*t)
-    lightning(t,low,stage)
+    lightning(t,low,frame?.dying?0:stage,frame?!!frame.sealed:true)
     const fierce=stage>=2
     hat.rotation.z=.143+.037*sin(t*1.97)+.015*low
-    breast.rotation.order='XYZ'
-    breast.rotation.y-=.097+.34*p-.6*a
-    neck.rotation.y+=.19
-    if(fierce){
-      breast.rotation.x+=.115
-      neck.rotation.x-=.086
-      hair.rotation.z-=.19
+    if(frame){
+      thorn.rotation.set(-.61-.64*frame.push-.28*frame.exhausted,.09,.42-.21*frame.push)
+    }else{
+      breast.rotation.order='XYZ'
+      breast.rotation.y-=.097+.34*p-.6*a
+      neck.rotation.y+=.19
+      if(fierce){
+        breast.rotation.x+=.115
+        neck.rotation.x-=.086
+        hair.rotation.z-=.19
+      }
+      thorn.rotation.set(-1.347-.93*p+.728*a,.04,1.32-1.06*a)
     }
-    thorn.rotation.set(-1.347-.93*p+.728*a,.04,1.32-1.06*a)
-    const ready=(1-low)*(1-d)*(1-a)*(1-p)
+    const ready=frame?0:(1-low)*(1-d)*(1-a)*(1-p)
     if(ready>.001){
       reachHand(c,held,point.set(.431,.967+breath,.221),pole.set(.77,.68,-1),orient.setFromEuler(angle.set(-.084,-.47,-.063)),ready)
       thorn.rotation.set(lerp(thorn.rotation.x,-.523,ready),.06,lerp(thorn.rotation.z,.38,ready))

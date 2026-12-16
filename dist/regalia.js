@@ -1,3 +1,4 @@
+import {elbowPole} from './footwork.js'
 import * as T from './vendor/three.js'
 import {V,PI,tau,cos,sin,abs,max,min,grid,ellipsoid,rings,lerp} from './geometry.js'
 
@@ -43,7 +44,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     animations.push((t,p,a,h,d,move,beat,aim,low)=>{
       cape.rotation.set(lerp(.15*sin(t)+.54*a-.14*p,(landing?.pitch||0)*-.92+.663,low),
         (.192-.138*low)*cos(1.4*t)-.45*a+.25*low,(.1-.082*low)*sin(t*2))
-      cape.scale.y=1-.548*low
+      cape.scale.y=1-.632*low-.072*sin(PI*low)
     })
   }
 
@@ -73,7 +74,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     animations.push((t,p,a)=>coil.rotation.y=.087*sin(t)+.2*p-.28*a)
   }
   if(is('weaver','mantis','scorpion')){
-    const spider=is('weaver'),shell=joint(lower,0,.635,-.15)
+    const spider=is('weaver'),shell=joint(lower,0,.635,-.15),toe=V()
     const carapace=scales(velvet.color),mantis=is('mantis')
     ball(shell,carapace,0,-.018,-.233,mantis?.301:.442,.401,.58,37)
     ball(shell,silk,0,.03,.096,.31,.324,.292,33)
@@ -107,6 +108,9 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
           start.rotation.set(stride,.063*sin(t+j)+a*dz+low*dz*s*.61,s*(.16*low+.091*stride))
           step.rotation.x=-.91*stride
           step.rotation.z=-s*.42*low
+          // Fold the segmented shin slightly on the loaded side instead of burying the tip.
+          toe.set(s*.151,-1.046,dz*.29).applyQuaternion(step.quaternion).add(step.position).applyQuaternion(start.quaternion)
+          step.scale.y=1+min(0,toe.y+shell.position.y+start.position.y-.007)
         })
       }
       for(let i=0;i<3;i++){
@@ -331,7 +335,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     delta.subVectors(goal,arm.position)
     const r=min(.585,max(.034,delta.length())),u=elbow.position.length(),v=.307
     delta.normalize()
-    pole.set(s*.79,-1,-.68).addScaledVector(delta,-pole.dot(delta)).normalize()
+    elbowPole(pole,s,delta).normalize()
     const forward=(r*r+u*u-v*v)/(2*r)
     bend.copy(delta).multiplyScalar(forward).addScaledVector(pole,Math.sqrt(max(0,u*u-forward*forward)))
     axis.copy(elbow.position).normalize()
@@ -463,7 +467,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
       for(const h of sides)add(grip,h===1?ivory:cloth,grid(6,27,(u,v)=>{const p=cutting(v,u*(1-v**3));p[1]+=.016*h*(1-u);return p}))
       trail(grip,light,t=>cutting(t,0),.006)
       gem(grip,iris,0,.068,.068,.039,1.64)
-      if(seam)animations.push((t,p,a)=>grip.rotation.y=s*(.34+.38*p-.91*a))
+      if(seam)animations.push((t,p,a,h,d,move,beat,aim,low)=>grip.rotation.set(-.63*low,s*(.34+.38*p-.91*a),0))
     }else if(is('mantis')){
       horn(grip,cloth,[0,0,0,.067],[s*.141,-.156,.141,.103],[s*.251,.103,.357,.081],[s*.163,.275,.58,.001])
       horn(grip,ivory,[s*.06,-.094,0,.022],[s*.143,-.07,.207,.05],[s*.16,.052,.359,.022],[s*.163,.275,.58,.001])
@@ -486,7 +490,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
       for(const u of [0,1])trail(sash,gold,t=>curve(u,t),.005)
       animations.push((t,p,a,h,d,move,beat,aim,low)=>{
         sash.rotation.y=s*(.31*sin(t*2)+.33*p-.77*a)
-        sash.scale.setScalar(1-.416*sin(PI*low))
+        sash.scale.setScalar(1-.54*sin(PI*low))
       })
     }else if(is('weaver')){
       if(s===1){
@@ -510,7 +514,14 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
         }
         else gem(chip,light,0,.216,0,.022,2.1)
       }
-      animations.push((t,p,a)=>{orbit.rotation.set(1.3+sin(t)*.46,t*.91+a*1.49,-s*t*1.4);orbit.scale.setScalar(1+.46*p-.25*a)})
+      animations.push((t,p,a,h,d,move,beat,aim,low)=>{
+        orbit.rotation.set(1.3+sin(t)*.46,t*.91+a*1.49,-s*t*1.4)
+        orbit.scale.setScalar(1+.46*p-.25*a)
+        if(is('gorgon')){
+          orbit.position.y=-.239+.236*low
+          orbit.scale.multiplyScalar(1-.37*low)
+        }
+      })
     }
   }
   if(is('kelpie')){

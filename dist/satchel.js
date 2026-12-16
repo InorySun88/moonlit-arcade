@@ -227,7 +227,7 @@ export function createSatchel(trip,refresh,train){
         (foe.shattered?'<p class="stageInfo">虚弱　蓄力已打断，本回合受到的伤害增加 '+G.court.vulnerability+'%。</p>':'')+
         (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击，收招后依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
         (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'一闪与大剑防反可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
-        (boss?.bossRules&&boss.burstSkill?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
+        (boss?.bossRules&&boss.burstSkill&&foe.stage?.form!=='dying'?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
         '<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>'+
         (!b.summon&&!foe.violet&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
         (tasks?'<h3>本轮挑战</h3>'+tasks:'')+

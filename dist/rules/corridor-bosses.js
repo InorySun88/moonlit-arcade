@@ -1,4 +1,4 @@
-import {phaseSkills,shieldSize,shieldFactor,vulnerability,shieldRule} from './boss-phases.js'
+import {phaseSkills,charge,rise,exposed,shieldSize,shieldFactor,vulnerability,shieldRule} from './boss-phases.js'
 import {castellans} from './castellans.js'
 // Corridor bosses use the same combat phases as the lord. The original room
 // and reward tier stay separate so clearing a patrol never unlocks a trial.
@@ -107,8 +107,8 @@ function convertPatrols(s){
 }
 function migrate(s){
   const b=s.battle
-  if(!b||b.phaseVersion)return
-  convertPatrols(s)
+  if(!b||b.phaseVersion>=2)return
+  if(!b.phaseVersion)convertPatrols(s)
   // Earlier saves may be mid-cast. Preserve the remaining life ratio and never bill
   // a shield for a threshold crossed before this update.
   for(const [id,d] of Object.entries(b.monsterData)){
@@ -123,18 +123,32 @@ function migrate(s){
     const d=b.monsterData[e.monsterId]
     if(!d?.bossRules)continue
     const cfg=d.demoStats||d,ratio=e.hp/e.maxhp
+    if(b.phaseVersion===1){
+      const current=t=>cfg.thresholds.find(v=>v.id===t.id)||t
+      e.thresholdQueue=(e.thresholdQueue||[]).map(current)
+      if(!e.stage)continue
+      charge(e,current(e.stage))
+      if(!exposed(e))continue
+      delete e.plannedIntent
+      if(!e.violet&&!e.shattered){
+        const broken=b.events?.some(v=>v.type==='shield-break'&&v.actor===e.instanceId&&v.skill===e.stage.id)
+        rise(e,broken)
+      }
+      continue
+    }
     e.maxhp=G._internals.monsterStats(cfg,e.level,e.kind).maxhp
     e.hp=ratio>0?Math.max(1,Math.round(e.maxhp*ratio)):0
     const spent=cfg.thresholds.filter(t=>e.hp<=Math.round(t.hp*e.maxhp))
     e.thresholdDone=spent.map(t=>t.id)
     e.thresholdQueue=[]
     e.stage=spent.at(-1)||null
+    if(exposed(e))rise(e,false)
     delete e.lockCast
     delete e.lockHp
     delete e.plannedIntent
   }
   delete b.cancelHits
-  b.phaseVersion=1
+  b.phaseVersion=2
   G._internals.loadEnemy(s,b.enemyIndex)
 }
 function limit(b,e){
@@ -221,4 +235,4 @@ function pursuit(e,turn){
   const buff=e.stage?.buff
   return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:power*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
 }
-G.court={roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,shieldRule}
+G.court={charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,shieldRule}

@@ -418,7 +418,7 @@ import * as T from './dist/vendor/three.js'
 import {createFoe} from './dist/foes.js'
 import {wardrobe} from './dist/wardrobe.js'
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
-const playable=new Set(opponents.flat()),landings=new Set()
+const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
 assert.equal(playable.size,126)
 import {castellans as designs} from './dist/rules/castellans.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
@@ -502,6 +502,35 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
    assert(plates.every(p=>!p.visible),id+' debris came back on stagger')
    m.pose(2,0,0,0,0,1,0,'',0,null,3)
    assert(plates.every(p=>!p.visible),id+' armour returned after phase 2')
+   const score=m.post.score
+   for(const weak of [false,true]){
+     const stage=weak?3:2
+     const moves=weak?['rise','idle','hit','open','follow']:['rise','idle','hit','open','follow','charge','final']
+     for(const key of moves){
+       m.post.reset()
+       const clip=key==='rise'?{kind:'rise',span:weak?1.27*score.seconds+.37:.91*score.seconds}:
+         score[key]&&key!=='hit'?{kind:'enemy',stroke:score[key],impact:.49,last:.902,span:1.401}:null
+       const poses=[],span=clip?.span||(key==='hit'?.97:3.1)
+       for(let f=0;f<=14;f++){
+         const age=f*span/14,t=1.37+age
+         const frame=m.post.sample(t,stage,clip,age,weak)
+         m.pose(t,0,0,0,0,0,0,'',0,null,stage,0,1,frame)
+         if(!f&&key==='hit')m.post.hit(t,1.22)
+         if(key==='rise'&&(!f||f===14))assert.equal(frame.low,f?0:1)
+         const left=bone('knee -1'),right=bone('knee 1')
+         if(left)assert(Math.min(left.y,right.y)>.05,id+' knee below floor · '+key)
+         assert(joints.every(j=>j.getWorldPosition(new T.Vector3()).y>0),id+' arm below floor · '+key)
+         assert(plates.every(p=>!p.visible))
+         poses.push(signature())
+       }
+       const name=stage+' '+key
+       if(!performances.has(name))performances.set(name,new Set())
+       performances.get(name).add(poses.join('/'))
+       const t=1.37+span,rest=m.post.sample(t,stage,null,0,weak)
+       m.pose(t,0,0,0,0,0,0,'',0,null,stage,0,1,rest)
+       assert.equal(poses.at(-1),signature(),id+' snap at end · '+name)
+     }
+   }
    m.pose(1)
    assert(plates.every((p,i)=>p.visible&&p.parent===owner[i]),id+' armour did not reset')
    if(upright)assert(upright.distanceTo(bone('knee -1'))<1e-5,id+' stance did not reset')
@@ -515,6 +544,8 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
  m.release()
 }
 assert.equal(landings.size,126)
+for(const [key,tracks] of performances)assert.equal(tracks.size,126,'duplicate motion · '+key)
+console.log(performances.size*126+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
 console.log('126 distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
 
 // Sample the two actual combat cameras, including skip, phase change and release.
@@ -693,6 +724,21 @@ for(const id of playable){
   assert.equal(e.violet,G.court.shieldSize(e))
   assert.equal(e.hp,Math.round(e.maxhp*.4))
   assert.equal(drill.current().type==='主Boss',id.startsWith('lord_'))
+  for(const stage of [4,5]){
+    drill.match(id,'infinite',stage)
+    const unit=drill.state.battle.enemies[0]
+    assert(!unit.violet&&!unit.enemyBlock&&!unit.shattered)
+    assert.equal(unit.stage.form,stage===4?'fury':'dying')
+    assert.equal(drill.opening.type,'boss-rise')
+    const hp=unit.hp
+    drill.state.battle.heat=100
+    const reply=drill.dispatch({type:'endTurn'})
+    assert(reply.ok&&reply.events.some(v=>v.type==='enemy-windup'||v.type==='enemy-support'))
+    assert.equal(reply.events.filter(v=>v.type==='enemy-decision').length,1)
+    assert.equal(unit.hp,hp)
+    assert.equal(drill.state.battle.heat,0)
+    assert(!unit.enemyBlock&&!unit.violet)
+  }
 }
 for(const mode of ['repeat','infinite']){
   drill.match('court_frost',mode,0)

@@ -8,6 +8,7 @@ import {regalia} from './regalia.js'
 import {vestments} from './vestments.js'
 import {textiles} from './atelier.js'
 import {wardrobe} from './wardrobe.js'
+import {afterBreak} from './afterbreak.js'
 import {footwork} from './footwork.js'
 import {briarWitch} from './briar.js'
 import {armor,hipPlate} from './armor.js'
@@ -72,7 +73,7 @@ export function createFoe(id,tex){
   const doll=id==='corridor_cc003',witch=id==='corridor_cc005',elf=id==='corridor_cc010',song=id==='corridor_ch3007'
   const crow=id==='mob_0_1',gargoyle=id==='mob_0_2',wolf=id==='corridor_cc009',moth=id==='corridor_cc007'
   const snake=id==='mob_0_0',spider=id==='corridor_cc004'
-  const pulse={value:0},ash={value:0}
+  const pulse={value:0},ash={value:0},temper={value:0}
   const energy=design&&trial>=0?[0xff6982,0x36ebef,0xb486ff][trial]:look?look[0]:fox?0xff3846:secret?[0xff1355,0x32e4ff,0xb079fe][+id.at(-1)]:snake?0xff870e:witch?0x2fe6bb:elf?0x8ee257:spider?0xff2931:0xb691ff
   const material=(color,map=null,metalness=.08,roughness=.58,emissive=0)=>new T.MeshStandardMaterial({
     color,map,metalness,roughness,emissive,side:T.DoubleSide
@@ -103,7 +104,7 @@ export function createFoe(id,tex){
   const trail=(group,m,fn,r=.006,n=30)=>add(group,m,tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
   const beads=(group,m,fn,r=.005,n=24)=>{for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
   const lordScale=id.startsWith('lord_')?3.5:0
-  let height=1.53,shade=.52,lift=0,hand,style,face,stancePose,rosePose,downPose,fracture
+  let height=1.53,shade=.52,lift=0,hand,style,face,stancePose,rosePose,downPose,fracture,post
   function lantern(parent,x,y,z,r){
     const o=joint(parent,x,y,z)
     o.scale.setScalar(r)
@@ -517,13 +518,18 @@ export function createFoe(id,tex){
     if(lordScale)animations.push((t,p,a,h,d)=>{
       if(root.scale.y>1.5)neck.rotation.x+=(.33-.14*a)*(1-d)
     })
+    let prop
     if(design||armed){
       const profile=design||{key:aspect,slot:Object.keys(courtColors).indexOf(aspect),zone:0}
       const rig=regalia({...tailoring,design:profile,satin,is,has,rod,sweep})
       if(design)style=rig
-      if(landing)downPose=knockdown(tailoring,rig.prop)
+      prop=rig.prop
       if(is('weaver','python','rose','mantis','scorpion','tide'))shade=.82
-    }else if(landing)downPose=knockdown(tailoring)
+    }
+    if(landing){
+      downPose=knockdown(tailoring,prop)
+      post=afterBreak(tailoring,prop)
+    }
   }
 
   function weave(){
@@ -731,22 +737,25 @@ export function createFoe(id,tex){
     mat.customProgramCacheKey=()=>key+'-wraith'
     mat.onBeforeCompile=(s,r)=>{
       compile.call(mat,s,r)
-      s.uniforms.wound=pulse;s.uniforms.ash=ash
-      s.fragmentShader='uniform float wound,ash;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      s.uniforms.wound=pulse;s.uniforms.ash=ash;s.uniforms.temper=temper
+      s.fragmentShader='uniform float wound,ash,temper;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
         if(ash>0.){
           float k=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
           if(k<ash)discard;
           if(k<ash+.06)outgoingLight+=vec3(3.6,.74,.26);
         }
         float rim=${mat.isMeshBasicMaterial?'0.':'1.-abs(dot(normalize(vViewPosition),normal))'};
+        if(temper>0.)outgoingLight+=vec3(1.4,.053,.016)*temper*rim*rim*rim;
+        if(temper<0.)outgoingLight=mix(outgoingLight,vec3(.73,.83,.94)*dot(outgoingLight,vec3(.21,.72,.07)),-temper*.46);
         outgoingLight+=wound*(outgoingLight*1.53+vec3(1.,.36,.145)*(.143+.972*rim*rim));
         #include <opaque_fragment>`)
     }
   }
-  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1){
+  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null){
     pulse.value=h*h
     ash.value=max(dissolve,fade(d,.53,1))
-    const low=downPose?max(ward,fade(d,0,.49),stun):0
+    const low=downPose?max(ward,fade(d,0,.49),stun,frame?.low||0):0
+    temper.value=frame?(1-low)*(1-d)*(frame.dying?-frame.exhausted:.39+.12*sin(6*t)+.27*frame.push):0
     p*=1-low
     const drop=downPose?0:min(1,d+.42*stun)
     if(!wolf&&!gargoyle&&!crow&&!moth&&!spider){
@@ -754,16 +763,19 @@ export function createFoe(id,tex){
       torso.position.y=snake?-.17*d:-.066*drop
       if(!snake)torso.position.y+=.012*cos(2.1*t)+.012-.061*p
     }
-    for(const animate of animations)animate(t,p,a,h,drop,move,beat,aim,low)
+    // Tails, hanging cloth and orbiting ornaments need clearance as the hips drop.
+    const tuck=frame?lerp(low,1,min(.59,frame.sink*1.85)):low
+    for(const animate of animations)animate(t,p,a,h,drop,move,beat,aim,tuck)
     if(face){
-      const power=stage===1?.27:stage===2?.72:stage===3?1:0
+      const power=frame?.dying?.09:stage===1?.27:stage===2?.72:stage===3?1:0
       const accent=1+.085*power+.063*p
       iris.emissiveIntensity=accent+.18*power*(1+sin(t*4))
       light.color.set(energy).multiplyScalar(2.9*accent)
     }
-    stancePose?.(t,p,a,h,drop,low,stage)
-    rosePose?.(t,p,a,h,drop,low,stage)
-    downPose?.(t,low,h,d)
+    stancePose?.(t,p,a,h,drop,low,stage,frame)
+    if(frame)post.pose(t,frame,low)
+    rosePose?.(t,p,a,h,drop,low,stage,frame)
+    downPose?.(t,low,h,d,frame)
     fracture?.(stage>=2?shatter:fade(d,.006,.71),stage>2?0:low)
   }
   function release(){
@@ -771,5 +783,5 @@ export function createFoe(id,tex){
     for(const mat of materials)mat.dispose()
     root.removeFromParent()
   }
-  return {root,pose,height,lift,shade,energy,hand,release,style,face,lordScale}
+  return {root,pose,post,height,lift,shade,energy,hand,release,style,face,lordScale}
 }

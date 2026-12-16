@@ -166,7 +166,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         (endless?'<span class="hp"><span>伤害 <b data-tally>'+b.damageDealt+'</b></span>'+bar(1,1)+'</span>':
           hp(u.instanceId,u.hp,u.maxhp,catalog.monsters[u.monsterId].thresholds))+
         (u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+
-        '<em>'+mode+(u.shattered?' · 虚弱':u.stage?' · '+Math.round(u.stage.hp*100)+'%':'')+'</em>','practiceFoe')
+        '<em class="'+(u.stage?.form||'')+'">'+mode+(u.shattered?' · 虚弱':u.stage?.form?' · '+u.stage.title:u.stage?' · '+Math.round(u.stage.hp*100)+'%':'')+'</em>','practiceFoe')
       $('order').hidden=true
     }else{
       $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.wave>1||b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
@@ -175,8 +175,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         const selected=i===b.enemyIndex,d=catalog.monsters[u.monsterId]
         const marks=d.thresholds?.filter(t=>!u.thresholdDone.includes(t.id))
         const phase=({burst:'爆发',down:'倒地'})[u.bossMode]
-        const gauge=tag('怒气',meter(u.rage))+(selected?tag('打断所需命中',intent?.interruptLeft):'')
-        const stage=u.stage?'<span class="foeStance" title="'+html(u.stage.bonus)+'">'+html(u.stage.title)+
+        const gauge=(u.stage?.form==='dying'?'':tag('怒气',meter(u.rage)))+(selected?tag('打断所需命中',intent?.interruptLeft):'')
+        const stage=u.stage?'<span class="foeStance '+(u.stage.form||'')+'" title="'+html(u.stage.bonus)+'">'+html(u.stage.title)+
           (u.shattered?'<em>虚弱 · 易伤 +'+G.court.vulnerability+'%</em>':u.violet?'<em>本回合破盾</em>':'')+'</span>':''
         const telegraph=u.violet?'蓄力 · '+u.stage.name:selected?(phase?phase+' · ':'')+(intent?.name||'行动'):''
         const tags=tag('护盾',u.enemyBlock)+tag('莲印',u.lotusMarks)+tag('破绽',u.exposed?u.exposed+'%':'')+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
@@ -226,9 +226,11 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         status()
       }
       $('remedies').innerHTML=button('deal','流派试战','tryArt')+button('custom','我的牌组','tryArt')
-      const shield=b.shieldTurn===b.turn
-      end.innerHTML=shield?'<span>结束回合</span><small>'+(b.enemies[0].violet?'释放蓄力':'解除虚弱')+'</small>':'<span>连招演示</span><small>COMBO</small>'
-      end.setAttribute('aria-label',shield?'结束回合（空格）':'连招演示（空格）')
+      const foe=b.enemies[0],shield=b.shieldTurn===b.turn
+      const label=shield?'结束回合':foe.stage?.form?'对手出招':'连招演示'
+      const detail=shield?(foe.violet?'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:'COMBO'
+      end.innerHTML='<span>'+label+'</span><small>'+html(detail)+'</small>'
+      end.setAttribute('aria-label',label+'（空格）')
       end.classList.remove('needed')
       return
     }
@@ -502,11 +504,22 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       const row=hud.querySelector('[data-hp="'+c.source+'"]')
       if(row&&!row.parentNode.querySelector('.violetGauge'))row.insertAdjacentHTML('afterend',violetBar(c.source,c.shield,c.shield))
     }
-    if(c.release)hud.querySelector('[data-violet="'+c.source+'"]')?.remove()
+    if(c.kind==='rise'&&c.name){
+      skill.innerHTML+='<small>'+html(c.bonus)+'</small>'
+      $('numbers').replaceChildren()
+      const box=hud.querySelector('[data-hp="'+c.source+'"]')?.parentNode||hud.querySelector('.practiceFoe')
+      const stage=box?.querySelector('.foeStance')||box?.querySelector(':scope > em')
+      if(stage){
+        stage.textContent=c.name
+        stage.classList.add(c.condition)
+        stage.title=c.bonus
+      }
+    }
+    if(c.release||c.kind==='rise')hud.querySelector('[data-violet="'+c.source+'"]')?.remove()
     skill.style.setProperty('--tone',hex(c.tint||0xffdea2))
     skill.className=c.kind+(c.bond?' inFlow':'')+(c.form===5?' sheathing':'')+(c.technique?' unleashed':'')
     if(c.kind==='portrait'||c.rupture)$('numbers').replaceChildren()
-    if(c.kind==='intro'||c.kind==='veil'||c.kind==='warning')hud.classList.add('busy')
+    if(c.kind==='intro'||c.kind==='veil'||c.kind==='warning'||c.kind==='rise')hud.classList.add('busy')
     cast.hidden=true
     if(!motion||reduced.matches)return
     const cut=c.kind==='portrait'
@@ -772,7 +785,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       if(duel.locked)return
       if(type==='free')return rehearsal(true,false)
       if(type==='deal'||type==='watch'||type==='custom')return rehearsal(false,type==='watch',trip.trial?undefined:type==='custom')
-      if(type==='endTurn')return trip.trial||s.battle.shieldTurn===s.battle.turn?act({type:'endTurn'}):rehearsal(false,true)
+      if(type==='endTurn')return trip.trial||s.battle.shieldTurn===s.battle.turn||s.battle.enemies[0].stage?.form?act({type:'endTurn'}):rehearsal(false,true)
       return
     }
     if(type==='target')return act({type:'selectEnemy',index:+value})

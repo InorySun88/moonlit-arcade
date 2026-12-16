@@ -242,10 +242,38 @@ export function magic(scene,blade){
       }`
   }))
   blood.renderOrder=5;blood.visible=false;effects.add(blood)
+  // Rising cinders and falling flakes share a single draw call for the whole encounter.
+  const embers=new T.InstancedMesh(spark,new T.MeshBasicMaterial(luminous),3*24)
+  embers.count=0;embers.frustumCulled=false;embers.renderOrder=6
+  effects.add(embers)
+  const emberColor=new T.Color()
+  function drift(a,t){
+    const weak=a.condition==='dying',n=weak?13:24
+    const scale=a.root.scale.y,weight=1-a.kneel
+    for(let i=0;i<n;i++){
+      const p=(i*.704+t*((weak?.44:.96)+.092*(i%4)))%1
+      const angle=2.4*i+.62*sin(t*2+i)+p*(weak?-.57:1.46)
+      const radius=(.22+.37*(i%5)/4+.09*sin(3*p+i))*scale
+      const w=scale*sin(PI*p)*weight
+      tmp.position.copy(a.root.position)
+      tmp.position.x+=sin(angle)*radius
+      tmp.position.y+=scale*(.104+1.64*(weak?1-p:p))
+      tmp.position.z+=cos(angle)*radius
+      tmp.rotation.set(weak?2*t+i:.19*cos(angle),t+i,weak?3*p:.27*sin(angle))
+      tmp.scale.set(w*(weak?.011:.009),w*(weak?.022:.057+.023*(i%3)),w*.009)
+      tmp.updateMatrix()
+      if(weak)emberColor.setRGB(.46,.59,.71)
+      else emberColor.setRGB(2.4,.069+.104*(i%4),.025)
+      embers.setColorAt(embers.count,emberColor)
+      embers.setMatrixAt(embers.count++,tmp.matrix)
+    }
+  }
   const barriers=[blood]
   function barrier(actors,t){
     let count=0
+    embers.count=0
     for(const a of actors){
+      if(a.root.visible&&a.condition&&!a.sealed&&a.kneel<.98)drift(a,t)
       if(!a.root.visible||!a.sealed&&t-a.releaseAt>=.43)continue
       if(!barriers[count]){
         const shell=blood.clone()
@@ -255,6 +283,7 @@ export function magic(scene,blade){
       showBarrier(barriers[count++],a,t)
     }
     for(let i=count;i<barriers.length;i++)barriers[i].visible=false
+    if(embers.count)embers.instanceMatrix.needsUpdate=embers.instanceColor.needsUpdate=true
   }
   function showBarrier(blood,actor,t){
     blood.visible=true
@@ -537,7 +566,7 @@ export function magic(scene,blade){
   }
   function clear(){
     for(const m of [...sigils,...streaks,glint,edgeLight,rune,petals,glass,ribbon,leftRibbon,shockwave,...barriers,stream,comet,orb])m.visible=false
-    particles.length=stars.count=path.length=leftPath.length=0
+    particles.length=stars.count=embers.count=path.length=leftPath.length=0
     shockAge=fall=flash=lifetime=1;sparks.intensity=0
   }
   return {effects,bang,shock,update,cast,clear,flourish,thrust,barrier,aura}

@@ -29,13 +29,19 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     opening=null
     if(stage){
       // Starting at a threshold uses the same shield, buff and telegraph as a normal crossing.
-      const thresholds=catalog.monsters[target].thresholds.slice(0,stage)
+      const direct=stage>=4
+      const thresholds=catalog.monsters[target].thresholds.slice(0,direct?stage-2:stage)
       const phase=thresholds.at(-1)
       foe.hp=b.hp=Math.round(foe.maxhp*phase.hp)
       foe.thresholdDone=thresholds.map(t=>t.id)
       foe.thresholdQueue.push(structuredClone(phase))
       G.afterAction(copy,true)
-      opening=b.events.find(e=>e.type==='boss-phase')
+      if(direct){
+        // Begin with the shield already broken, then play the normal end-of-turn recovery.
+        foe.violet=0;foe.shattered=true
+        G.endTurn(copy)
+      }
+      opening=b.events.find(e=>e.type===(direct?'boss-rise':'boss-phase'))
     }
     b.freePractice=free
     endChain()
@@ -52,7 +58,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     start(true)
   }
   function match(id=target,health=mode,phase=stage){
-    if(!opponents.some(group=>group.includes(id))||!['infinite','repeat'].includes(health)||![0,1,2,3].includes(phase))return
+    if(!opponents.some(group=>group.includes(id))||!['infinite','repeat'].includes(health)||![0,1,2,3,4,5].includes(phase))return
     target=id;mode=health;stage=phase
     start(state.battle.freePractice,customTrial)
   }

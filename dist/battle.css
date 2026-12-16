@@ -819,10 +819,16 @@
 .enemy .violetTrack i{background:linear-gradient(90deg,#5a1dd4,#a458ff,#e5c0ff);box-shadow:0 0 .5em #fce6ff}
 .foeStance{display:flex;align-items:center;justify-content:end;gap:.65em;color:#ffe0a6;font:600 max(13px,.86em)/1.45 var(--serif);margin-top:.31em;text-shadow:var(--shadow)}
 .foeStance em{font:500 1em var(--body);color:#f0d6ff;white-space:nowrap}
+.foeStance.fury,.practiceFoe>em.fury{color:#ff9480}
+.foeStance.dying,.practiceFoe>em.dying{color:#aecde1}
 .enemy.shattered .foeStance em{color:#8df9ff}
 .enemy.charging:not(.marked){opacity:.97}
 .enemy.charging .intent{color:#dfc6ff;letter-spacing:.06em}
 #skill.warning b{color:#f1dfff}
+#battle:has(#skill.rise) :is(#hand,#leftDock,#turnEnd,#tipLine,#order,#arenaTools,#turn,#chain,#party,#adversaries){visibility:hidden}
+#skill.rise{top:3.5%;min-width:min(22em,95vw);letter-spacing:.12em}
+#skill.rise b{color:var(--tone)}
+#skill.rise small{display:block;font:500 clamp(12px,1vw,17px)/1.5 var(--body);color:#fff2df;letter-spacing:.01em}
 #skill.warning small{font:500 clamp(13px,1.03vw,20px)/1.45 var(--body);display:block;color:#e2d6ff;margin:.35em auto;letter-spacing:.04em;text-shadow:var(--shadow)}
 #skill.warning small:last-child{font-weight:600;color:white}
 #skill.warning.illustrated em{letter-spacing:.09em;color:#ecc4ff}
@@ -961,7 +967,10 @@
 #match fieldset+fieldset{flex:1.2}
 #match legend{font-size:.91rem;color:var(--gold);margin-bottom:.35rem}
 #match fieldset label{flex:1;padding:.69em .1em;white-space:nowrap;font-size:.97rem}
-#match fieldset label:nth-of-type(3){flex:1.4}
+#match fieldset label:nth-of-type(3){flex:1.68}
+@media(max-width:425px){
+  #match .matchOptions fieldset:first-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 #match .primary{height:2.8rem}
 @media(max-width:900px){
   #rivals{grid-template-columns:repeat(5,minmax(0,1fr))}

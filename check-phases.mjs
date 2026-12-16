@@ -32,6 +32,45 @@ export function checkPhases(G,battle,play,cards,counters){
       assert.equal(G.enemySpeed(s,e),e.speed*(1+(t.buff.speed||0)/100))
       assert.equal(G.bossDefense(s),Math.round(e.def*(1+(t.buff.def||0)/100)))
       assert.equal(G.enemyAttackStat(e),e.atk*(1+(t.buff.atk||0)/100))
+      if(line<.9){
+        const save=structuredClone(s),alt=save.battle,u=alt.enemies[0]
+        if(line===.4){
+          assert(!u.stage.form&&u.stage.onRise)
+          assert.equal(G.enemySpeed(save,u),u.speed)
+          assert.equal(G.enemyAttackStat(u),u.atk)
+        }else{
+          assert.equal(u.stage.buff.def,d.thresholds[1].buff.def)
+          u.states.push({id:'attack_up',attackFactor:1.32},{id:'haste',speedFactor:1.12},{id:'slow',speedFactor:.8})
+        }
+        u.violet=1
+        hit(save,1)
+        assert(u.shattered&&!u.violet&&!u.stage.form)
+        assert(!G.afterAction(save).forcedTurn)
+        alt.enemyBlock=u.enemyBlock=61
+        const n=alt.events.length
+        assert(G.endTurn(save).ok)
+        const moves=alt.events.slice(n)
+        assert(!moves.some(v=>v.charged))
+        assert.equal(moves.filter(v=>v.type==='boss-rise').length,1)
+        assert(!u.shattered&&!u.violet&&!alt.enemyBlock&&!u.enemyBlock)
+        assert.equal(u.stage.form,line===.4?'fury':'dying')
+        assert(G.bossDefense(save)<=Math.round(u.def*.55))
+        if(line===.4){
+          assert(G.enemyAttackStat(u)>u.atk&&G.enemySpeed(save,u)>u.speed)
+        }else{
+          assert.equal(G.enemyAttackStat(u),u.atk)
+          assert.equal(G.enemySpeed(save,u),u.speed*.8)
+          assert.deepEqual(Object.keys(u.stage.buff),['def'])
+          for(let i=0;i<6;i++)G._internals.finishBossAction(save)
+          assert.equal(alt.rage,0)
+          assert.equal(alt.bossMode,'normal')
+        }
+        for(let i=0;i<7;i++){
+          delete alt.plannedIntent
+          const skill=G.intent(save).customSkill
+          assert(!skill.effects?.some(a=>a.op==='shield'||line===.1&&a.op==='attack_up'))
+        }
+      }
       // The deadline fires before an extra turn or a single tick of cooling.
       b.heat=37;b.heatUsed=16;b.block=4;b.extraTurns=1
       const start=s.hp,expected=G.chargeThreat(s,e),n=b.events.length
@@ -41,11 +80,63 @@ export function checkPhases(G,battle,play,cards,counters){
       assert.equal(events.filter(x=>x.type==='damage'&&x.target==='player').length,t.hits)
       assert(events.findIndex(x=>x.charged)<events.findIndex(x=>x.type==='cooling'))
       assert.equal(start-s.hp,expected-4)
+      if(line!==.9){
+        assert.equal(e.stage.form,line===.4?'fury':'last')
+        assert(!b.enemyBlock&&!e.enemyBlock)
+        assert(events.findIndex(x=>x.type==='boss-rise')>=0&&events.findIndex(x=>x.type==='boss-rise')<events.findIndex(x=>x.charged))
+      }
       assert(!e.violet&&!e.shattered&&b.shieldTurn===undefined)
     }
     assert.equal(G.court.limit(b,e),undefined)
     assert.equal(b.events.filter(x=>x.type==='boss-phase').length,3)
     assert.equal(b.events.filter(x=>x.type==='damage'&&x.source==='player').length,9)
+  }
+  // Lethal follow-up damage cannot create a recovery for a dead opponent.
+  for(const line of [.4,.1]){
+    const s=fight(),b=s.battle,e=b.enemies[0]
+    cross(s,line)
+    e.violet=1
+    hit(s,1)
+    assert(e.shattered)
+    hit(s,e.maxhp*2)
+    G.afterAction(s)
+    assert(!s.battle&&!b.events.some(v=>v.type==='boss-rise'))
+  }
+  // Old saves retain the current window and any queued crossings, without charging twice.
+  for(const broken of [false,true]){
+    const s=fight('court_frost'),b=s.battle,e=b.enemies[0]
+    cross(s,.4)
+    const hp=e.hp,turn=b.turn
+    if(broken){e.violet=1;hit(s,1)}
+    b.phaseVersion=1
+    b.enemyBlock=e.enemyBlock=41
+    e.stage={...e.stage,buff:{def:65,ward:85}}
+    b.monsterData[e.monsterId].demoStats.thresholds[1]=e.stage
+    G.court.migrate(s)
+    assert.equal(b.turn,turn)
+    assert.equal(e.hp,hp)
+    assert.equal(!!e.shattered,broken)
+    assert.equal(!!e.violet,!broken)
+    assert(!e.enemyBlock&&!b.enemyBlock)
+    assert(G.endTurn(s).ok&&e.stage.form==='fury')
+    assert(G.enemyAttackStat(e)>e.atk&&G.bossDefense(s)<e.def)
+  }
+  // A save made after a 10% break must not rebuild a shield or the old bonuses.
+  {
+    const s=fight(),b=s.battle,e=b.enemies[0]
+    cross(s,.1)
+    e.violet=1
+    hit(s,1)
+    assert(G.endTurn(s).ok)
+    const def=e.stage.buff.def
+    b.phaseVersion=1
+    e.stage={...e.stage,buff:{atk:45,ward:80}}
+    e.enemyBlock=b.enemyBlock=42
+    G.court.migrate(s)
+    assert.equal(e.stage.form,'dying')
+    assert.equal(e.stage.buff.def,def)
+    assert.equal(G.enemyAttackStat(e),e.atk)
+    assert(!e.enemyBlock&&!b.enemyBlock&&!e.violet)
   }
   // One decisive hit still kills. A nonlethal hit can queue all three thresholds.
   {

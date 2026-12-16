@@ -178,7 +178,7 @@ export function knockdown(c,prop){
   const stance=prop&&carries[left]
   if(prop&&!stance)throw Error('Missing grip for '+c.look.key)
   const lateral=V(),normal=V(),basis=new T.Matrix4()
-  function carry(low){
+  function carry(low,post){
     const {polearm,reach,heel}=prop
     const [x,y,z,dx,dy,dz]=stance
     point.set(grip?x*.39:x,y,z).add(shoulder)
@@ -209,8 +209,23 @@ export function knockdown(c,prop){
     lateral.set(dz,0,-dx).normalize().applyQuaternion(inv)
     normal.crossVectors(lateral,axis)
     polearm.position.lerp(point,low)
+    if(post)polearm.position.z+=.137*sin(PI*low)
     polearm.quaternion.slerp(q.setFromRotationMatrix(basis.makeBasis(lateral,axis,normal)),low)
     axis.copy(up).applyQuaternion(polearm.quaternion)
+    // A long grip can sweep below the floor while the chest twists between poses.
+    if(low<1){
+      const height=pole.copy(polearm.position).applyQuaternion(chest).y+center.y
+      pole.copy(axis).applyQuaternion(chest)
+      const y=clamp(pole.y,-(height-.052)/1.24,(height-.04)/heel)
+      if(y!==pole.y){
+        pole.y=0
+        pole.setLength(Math.sqrt(max(0,1-y*y)))
+        pole.y=y
+        pole.applyQuaternion(inv)
+        polearm.quaternion.premultiply(q.setFromUnitVectors(axis,pole))
+        axis.copy(pole)
+      }
+    }
     const spacing=lerp(prop.two?.131:0,grip?.108:0,low)
     for(const arm of arms)if(grip||arm.s===1){
       reach(arm,point.copy(polearm.position).addScaledVector(axis,spacing*arm.s))
@@ -218,7 +233,7 @@ export function knockdown(c,prop){
   }
   const flats=[-1,1].map(s=>new T.Quaternion().setFromRotationMatrix(
     new T.Matrix4().makeBasis(V(0,s,0),V(0,0,-1),V(-s,0,0))))
-  function hand(arm,gesture,low,breath){
+  function hand(arm,gesture,low,breath,post){
     const s=arm.s
     point.copy(arm.arm.position).applyQuaternion(chest).add(center)
     pole.set(s,-.61,-.74)
@@ -279,10 +294,10 @@ export function knockdown(c,prop){
       default:throw Error('Missing gesture '+gesture+' for '+c.look.key)
     }
     if(!planted.includes(gesture)&&gesture!=='hip')point.y+=breath
-    reachHand(c,arm,point,pole,q,low)
+    reachHand(c,arm,point,pole,q,low,post&&gesture)
   }
   const angleYaw=new T.Quaternion()
-  return (t,low,h,death)=>{
+  return (t,low,h,death,post)=>{
     for(const {wing,s} of c.wings)wing.position.set(s*.092,1.28,-.177)
     if(!low)return
     const weight=fade(low,.018,.975)
@@ -312,8 +327,8 @@ export function knockdown(c,prop){
     hair.rotation.y=lerp(hair.rotation.y,twist*-.64+.076*cos(t*1.44),weight)
     hair.rotation.z=lerp(hair.rotation.z,-roll*.93+lead*.192+.07*sin(t*2.02),weight)
     front.rotation.x-=.061*weight
-    if(prop)carry(weight)
-    if(!grip)hand(arms[0],right,weight,breath)
-    if(!prop)hand(arms[1],left,weight,-breath)
+    if(prop)carry(weight,post)
+    if(!grip)hand(arms[0],right,weight,breath,post)
+    if(!prop)hand(arms[1],left,weight,-breath,post)
   }
 }

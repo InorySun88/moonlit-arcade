@@ -7,6 +7,11 @@ import {rosette} from './atelier.js'
 // The ankle cancels both joint rotations so the sole stays on the floor.
 const delta=V(),bend=V(),side=V(),up=V(),ahead=V(),basis=new T.Matrix4()
 const lowerRotation=new T.Quaternion(),footRotation=new T.Quaternion()
+// Rotate the elbow plane with the wrist so crossing the body cannot flip the elbow.
+const reachAxis=V(0,0,1),aimRotation=new T.Quaternion()
+export function elbowPole(pole,side,direction,lift=0){
+  return pole.set(side*.91,-.83+lift,0).applyQuaternion(aimRotation.setFromUnitVectors(reachAxis,direction))
+}
 export function placeLimb(parent,distal,end,goal,pole,orientation){
   const a=distal.position.length(),b=-end.position.y
   delta.subVectors(goal,parent.position)
@@ -30,7 +35,7 @@ export function placeLimb(parent,distal,end,goal,pole,orientation){
 }
 
 // Work in the actor frame, independent of the giant's scale and facing.
-export function reachHand({torso,breast},{arm,elbow,palm},point,pole,wrist,weight){
+export function reachHand({torso,breast},{arm,elbow,palm},point,pole,wrist,weight,returning){
   inv.copy(torso.quaternion).multiply(breast.quaternion).invert()
   goal.copy(point).sub(torso.position).sub(offset.copy(breast.position).applyQuaternion(torso.quaternion)).applyQuaternion(inv)
   rotation.copy(inv).multiply(wrist)
@@ -44,6 +49,16 @@ export function reachHand({torso,breast},{arm,elbow,palm},point,pole,wrist,weigh
     upper.projectOnPlane(offset.copy(start).normalize()).normalize()
     pole.normalize().lerp(upper,1-weight)
     goal.lerp(start.add(arm.position),1-weight)
+    if(returning){
+      // On rising, a swept wing passes outside the shoulder instead of across the joint.
+      const arc=sin(PI*weight)
+      goal.z+=.106*arc
+      if(returning==='wing'){
+        pole.z-=.72*arc
+        pole.y-=.82*arc
+      }
+      else pole.x+=Math.sign(arm.position.x)*.52*arc
+    }
     // Pass through a relaxed palm before turning it over. This avoids a sign
     // flip when the incoming grip and the final gesture are 180 degrees apart.
     neutral.copy(inv).multiply(relaxed)
@@ -300,7 +315,7 @@ export function footwork(c){
   const height=landing?(boots?landings[landing.base][0]:perches[landing.base]):0
   const center=landing?V(landing.base==='rose'?-.018:landing.lead*landing.slide,height-.954,
     landing.base==='rose'?-.026:landing.slide*.47):V()
-  return function stancePose(t,p,a,h,d,low,stage){
+  return function stancePose(t,p,a,h,d,low,stage,m){
     const sway=sin(1.82*t+seed%13)
     const grounded=1-d,force=stage>1?1.21:1
     const prep=clamp(p*.71+a*.38)*force
@@ -313,44 +328,60 @@ export function footwork(c){
     neck.rotation.x-=bend*.51
     if(!boots){
       if(!landing)return
-      torso.position.set(0,torso.position.y,0).lerp(center,low)
+      if(m)torso.position.set(m.x,-m.sink*.82,m.z)
+      else torso.position.set(0,torso.position.y,0)
+      torso.position.lerp(center,low)
       torso.rotation.z*=1-low
       const body=c.lower
-      body.position.y=-center.y*low
-      body.scale.set(1+low*(.12+landing.spread),1+low*center.y,1+.13*low)
-      body.rotation.y=low*(landing.twist*-.78+.075*sway)
+      const sink=m?-torso.position.y:-center.y*low
+      body.position.y=sink
+      body.scale.set(1+low*(.12+landing.spread),1-sink,1+.13*low)
+      body.rotation.y=low*(landing.twist*-.78+.075*sway)+(m?.twist||0)*.27*(1-low)
       return
     }
     const spin=stance==='spin'?.55:0
-    torso.position.set(shift+.009*sway+spin*.113*a,.008-.83*bend-.071*prep+.006*sway,
-      .026*lead+.092*a-.049*p).lerp(center,low)
-    torso.rotation.z=(.009*sway-.07*h)*(1-low)
+    const width=m?spread*.83+(m.dying?.015:.052):spread+.042*a+.026*p
+    const depth=m?step*.78+(m.dying?.016:.071):step+.063*p+.135*a
+    if(m){
+      // Set the pelvis within reach of both boots before rotating the thighs.
+      let y=-m.sink
+      for(const {s} of legs){
+        const fore=s===m.lead
+        const dx=s*(width-hips)-m.x,dz=(fore?depth+m.stride:-depth)-m.z
+        y=min(y,(fore?m.step:m.trail)-.858+Math.sqrt(max(0,.876**2-dx*dx-dz*dz)))
+      }
+      torso.position.set(m.x,y,m.z)
+    }else torso.position.set(shift+.009*sway+spin*.113*a,.008-.83*bend-.071*prep+.006*sway,
+      .026*lead+.092*a-.049*p)
+    torso.position.lerp(center,low)
+    torso.rotation.z=m?0:(.009*sway-.07*h)*(1-low)
     skirt.rotation.set((.03+.079*p-.128*a)*(1-low),spin*(a-.49*p)+.043*sway+.14*body,-.015*sway*(1-low))
     skirt.rotation.y+=low*(landing?.twist||0)*.3
     skirt.scale.y=1-low*max(0,1-(height+.083)/(look.cut==='maid'?.68:.248))
     for(const [i,panel] of trains.entries()){
       const side=i?1:-1
       const spread=side===landing?.lead ? .29:.16
-      panel.scale.y=lerp(1,min(1,(height+.009)/(hems[look.hem][1]*skirt.scale.y)),low)
+      panel.scale.y=m?min(1,(.96+torso.position.y)/(hems[look.hem][1]*skirt.scale.y)):
+        lerp(1,min(1,(height+.009)/(hems[look.hem][1]*skirt.scale.y)),low)
       panel.scale.z=1+low*.145
       panel.rotation.set(lerp(.044*sin(t*1.8+side)+.157*a+.045*p,.038+.024*sway,low),
         side*(.028*sway+.081*a+spread*low),side*(.025*sway+.101*a+.038*low))
     }
     inv.copy(torso.quaternion).invert()
     for(const {s,hip,knee,ankle,rest} of legs){
-      const forward=s===lead
-      const lifted=flutter?(forward?.042:.157)+.033*sin(t*1.87+s):
+      const forward=s===(m?m.lead:lead)
+      const lifted=m?(forward?m.step:m.trail):flutter?(forward?.042:.157)+.033*sin(t*1.87+s):
         spin&&!forward?.226+.068*sway+.199*a:0
-      const x=s*(spread+.042*a+.026*p)
-      const z=(forward?1:-1)*(step+.063*p+.135*a)
-      ankleGoal.set(x,.096+lifted,z)
+      const z=forward?depth+(m?.stride||0):-depth
+      ankleGoal.set(s*width,.096+lifted,z)
       pole.set(s*(.034+spread*.91),0,1)
       let pitch=lifted?min(1.13,lifted*4):0,angleY=s*(.111+spread*.411)
-      if(low){
-        ankleGoal.lerp(delta.copy(rest.foot).setX(rest.foot.x+center.x).setZ(rest.foot.z+center.z),low)
-        pole.lerp(rest.pole,low)
-        pitch=lerp(pitch,rest.pitch,low)
-        angleY=lerp(angleY,rest.yaw,low)
+      const plant=m?.recovering?(s===m.stepSide?m.frontFoot:m.backFoot):low
+      if(plant){
+        ankleGoal.lerp(delta.copy(rest.foot).setX(rest.foot.x+center.x).setZ(rest.foot.z+center.z),plant)
+        pole.lerp(rest.pole,plant)
+        pitch=lerp(pitch,rest.pitch,plant)
+        angleY=lerp(angleY,rest.yaw,plant)
       }
       ankleGoal.sub(torso.position).applyQuaternion(inv)
       angle.set(pitch,angleY,0,'YXZ')

@@ -175,5 +175,31 @@ for(const pose of [{},{draw:1},{guard:1},{wind:1},{swing:1,charge:1},{follow:1},
   assert(y.grip.getWorldPosition(v).y>.38,'combat hand height')
   if(pose.fall)assert(y.head.getWorldPosition(v).y<1.13,'defeat pose')
 }
+// Brake into a reversal, accelerate out, then interrupt a stop. The supporting
+// leg must shorten its step without pulling the torso down in a single frame.
+y.pose(0,1,0)
+const dt=1/60
+let speed=0,previousHead
+const lastStep=feet.map(foot=>foot.getWorldPosition(new T.Vector3()))
+for(const [frames,wish,turn] of [[47,1.69,0],[15,.36,1],[51,4.15,0],[7,0,0],[39,1.69,0],[45,0,0]]){
+  for(let i=0;i<frames;i++){
+    speed+=(wish-speed)*(1-Math.exp(-13*dt))
+    const heading=y.root.rotation.y+=turn*Math.PI/15
+    y.root.position.x+=Math.sin(heading)*speed*dt
+    y.root.position.z+=Math.cos(heading)*speed*dt
+    y.pose(time+=dt,dt,speed,turn,0,0,()=>0,wish)
+    const head=y.head.getWorldPosition(v).y
+    if(previousHead!=null)assert(Math.abs(head-previousHead)<.025,'head height discontinuity')
+    previousHead=head
+    for(const [i,foot] of feet.entries()){
+      foot.getWorldPosition(v)
+      assert(lastStep[i].distanceTo(v)<.221,'foot position discontinuity')
+      lastStep[i].copy(v)
+    }
+    assert(lastStep[0].distanceTo(lastStep[1])>.068,'boots crossed during turn')
+  }
+}
+y.root.updateMatrixWorld(true)
+assert(contacts().every(h=>Math.abs(h)<.0015),'both heels settle after braking')
 console.log(heads.toFixed(2)+' heads, unit skin weights, grounded boots, '+textures.length+' local textures.')
 console.log('All 205 cells reachable, 126 door directions tested, intact walls, '+triangles+' character triangles.')

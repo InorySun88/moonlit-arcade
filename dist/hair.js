@@ -1,17 +1,18 @@
 import * as T from './vendor/three.js'
-import {V,PI,tau,sin,cos,lerp,pow,abs,max,exp,fade,grid,sample,sqrt} from './geometry.js'
+import {V,PI,tau,sin,cos,lerp,pow,abs,max,exp,fade,grid,sample,sqrt,tube,ellipsoid} from './geometry.js'
 
 // Lock tangents are smoothed before skinning, so a glint travels through
 // successive curves without breaking at the edge of a triangle.
-function strands(map,color,mode='cap'){
+function strands(map,color,mode='cap',silver=false){
   const veil=mode==='veil'
   const mat=new T.MeshStandardMaterial({map,color,vertexColors:true,roughness:.71,metalness:0,side:T.DoubleSide,
     alphaTest:mode==='lock'?.27:0,alphaToCoverage:mode==='lock',
     transparent:veil,depthWrite:!veil,forceSinglePass:true})
-  mat.customProgramCacheKey=()=>mode
+  mat.customProgramCacheKey=()=>mode+(silver?'S':'')
   mat.onBeforeCompile=s=>{
     if(veil)s.defines.VEIL=1
-    const vars='varying vec3 comb,combDir;\n'
+    if(silver)s.defines.SILVER=1
+    const vars='centroid varying vec3 comb,combDir;\n'
     s.vertexShader='attribute vec3 fibre,flow;\n'+vars+s.vertexShader.replace('#include <skinnormal_vertex>',`
       #include <skinnormal_vertex>
       comb=fibre;
@@ -30,7 +31,12 @@ function strands(map,color,mode='cap'){
       float hair=fract(sin(floor(p)*53.17+seed)*4839.641);
       float clump=.5+.35*sin(u*39.+seed)+.15*cos(u*75.+seed);
       float micro=(hair-.5)*aa+.28*(clump-.5);
-      diffuseColor.rgb*=1.+micro*.34;
+      #ifdef SILVER
+        float groove=sin(u*19.+seed+1.8*sin(y*4.))*.56+sin(u*65.+y*7.)*.27;
+        diffuseColor.rgb*=vec3(.97,.967,1.03)*(.967+micro*.347+groove*.116);
+      #else
+        diffuseColor.rgb*=1.+micro*.34;
+      #endif
       #if defined(USE_ALPHATEST) || defined(VEIL)
         float edge=min(u,1.-u);
         float cover=smoothstep(.002,.225+.21*y,edge);
@@ -50,6 +56,16 @@ function strands(map,color,mode='cap'){
       float shift=dot(t,normalize(view+vec3(-.28,.78,.06)))+micro*.093;
       float lustre=.442*exp(-shift*shift*83.)+.112*exp(-shift*shift*7.);
       float cool=dot(t,normalize(view+vec3(.82,1.,-.7)));
+      #ifdef SILVER
+        float ribbon=dot(t,normalize(view+vec3(.41,.56,.017)))+.031*groove;
+        float glint=exp(-ribbon*ribbon*124.)*(.18+.147*clump)+exp(-pow(abs((ribbon-.096)*23.),2.))*.115;
+        float gloss=exp(-pow(abs((shift-.192)*5.),2.));
+        vec3 shadow=vec3(.754,.766,.935);
+        outgoingLight*=mix(shadow,vec3(1.035,1.024,1.055),smoothstep(.154,.97,dot(normal,view)));
+        outgoingLight+=diffuseColor.rgb*(glint*vec3(.86,.939,1.09)+gloss*vec3(.122,.097,.139));
+        lustre=lustre*.745+contour*.103;
+      #endif
+      diffuseColor.rgb=max(vec3(0.),diffuseColor.rgb);
       vec3 fibreLight=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb),.34);
       outgoingLight=outgoingLight*.508+diffuseColor.rgb*.341;
       outgoingLight+=fibreLight*(lustre*(.78+micro*.57)+.17*exp(-cool*cool*42.)+contour*.28)*vec3(.96,.977,1.087);
@@ -58,7 +74,7 @@ function strands(map,color,mode='cap'){
   }
   return mat
 }
-export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,court}){
+export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ruby,silk,ribbons}){
   const cut=court?.hair,loose=!cut||cut==='long'||cut==='curls'||cut==='bob'
   function add(g,m,joint){
     const p=g.attributes.position
@@ -71,6 +87,16 @@ export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,cour
       const lift=fade(y,166,176)*(.38+.69*(1-fade(abs(p.getX(i)),.6,6.7))+.51*exp(-((p.getZ(i)-3)**2)/12))
       let x=round*p.getX(i)*(.94+.062*t+.046*fade(y,166,174))
       let h=y+lift+(154.36+(y-152.82)*.903-y)*t,depth=z*(.95-.04*t-.219*root)
+      if(!court&&joint===hair){
+        const taper=fade(y,142,106)
+        x*=1-.268*taper
+        depth+=1.75*taper
+        h+=taper*(2.54+2.85*fade(abs(x),6,14))
+      }else if(!court&&joint===front){
+        const fly=fade(y,151,125)
+        x+=Math.sign(x)*(.84*sin(PI*fly)-1.86*fly)
+        depth+=1.42*fly
+      }
       if(court&&joint!==head){
         const f=fade(h,160,135)
         if(cut==='bob'||joint!==hair&&!loose){
@@ -95,14 +121,15 @@ export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,cour
     bind(g,m,joint)
   }
   const color=court?.color,accent=court?.accent
-  const silver=strands(tex.pearl,color||0xf9f5ff,'lock')
-  const wisp=strands(tex.pearl,color||0xfffafe,'veil')
-  const carmine=strands(tex.pearl,accent||0xc4132d)
-  const pearl=strands(tex.pearl,color||0xf9f4ff)
-  const wine=strands(tex.pearl,accent||0xa81f35,'veil')
-  const foundation=strands(tex.pearl,color||0xe5dcf4)
-  const base=strands(tex.pearl,color||0xe4ddef)
-  const fine=new T.MeshStandardMaterial({color:color||0xe7e2e9,roughness:.75,side:T.DoubleSide,transparent:true,opacity:.42,depthWrite:false,forceSinglePass:true})
+  const hairMat=(tone,mode)=>strands(tex.pearl,tone,mode,!court)
+  const silver=hairMat(color||0xf9f6ff,'lock')
+  const wisp=hairMat(color||0xfffcff,'veil')
+  const carmine=hairMat(accent||0xc41137)
+  const pearl=hairMat(color||0xf9f4ff)
+  const wine=hairMat(accent||0x991431,'veil')
+  const foundation=hairMat(color||0xe5dcf4)
+  const base=hairMat(color||0xe3d8ed)
+  const fine=new T.MeshStandardMaterial({color:color||0xe7e2e9,roughness:.75,side:T.DoubleSide,transparent:true,opacity:court?.42:.259,depthWrite:false,forceSinglePass:true})
   if(!court)tex.pearl.wrapS=tex.pearl.wrapT=T.MirroredRepeatWrapping
   function fibre(g,hardness=13,info=null){
     const seed=rand()*.98,vertex=g.attributes.position,attr=[]
@@ -130,7 +157,7 @@ export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,cour
       return {lat,mid,radial,normal,w:max(.02,sample(widths,t)[0])}
     })
     const solid=mat===pearl||mat===carmine
-    const width=solid?18:W<.65?4:8
+    const width=solid?(court?18:W<.76?8:W<1.84?12:16):W<.65?4:8
     const g=fibre(grid(width,segments,(u,v)=>{
       const {lat,mid,radial,w}=info[Math.round(v*segments)]
       const f=solid?sin(tau*u):u*2-1,a=mid.clone().addScaledVector(lat,w*f)
@@ -150,7 +177,7 @@ export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,cour
     const offset=rand()*tau,axis=V(cos(offset),0,sin(offset))
     add(grid(1,22,(u,t)=>{
       const p=curve.getPoint(t)
-      p.addScaledVector(axis,scale*(u-.5)*(1-t**4))
+      p.addScaledVector(axis,scale*(u-.5)*(1-t**4)*(court?1:1.45))
       return p.toArray()
     }),fine,joint)
   }
@@ -381,14 +408,27 @@ export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,cour
           q[1]+=2.19*f
           q[2]-=.86*f
         }else q[1]+=1.24*f
-      }else q[1]-=(.71+.46*exp(-(q[0]*q[0])*.21))*f
+      }else{
+        q[0]+=[-.004,.197,.118,-.399,.105,.217,.48][i]*f
+        q[1]+=[-.25,.472,-.62,-.23,.37,.01,-.47][i]*f
+        q[2]-=(.31+.49*fade(abs(q[0]),6,1))*f
+        q[3]*=1-.179*f
+      }
     }
     tress(p,[1,0,-p[3][0]*.112],head,.814+rand()*.12,.08)
   }
-  tress([[-.98,175.22,4.46,.11],[-2.63,173.57,7.81,.54],[-4.53,170.22,8.34,.72],
+  const streak=[[-.98,175.22,4.46,.11],[-2.63,173.57,7.81,.54],[-4.53,170.22,8.34,.72],
     [-5.47,166.48,7.66,.79],[-6.18,163.01,6.07,.76],[-6.27,160.58,5.06,.78],
     [-5.96,157.37,4.49,.88],[-5.69,153.31,4.64,.83],[-5.77,149.13,6.36,.62],
-    [-6.13,146.57,7.31,.39],[-5.47,144.48,8.97,.015]],[1,0,.38],front,.82,.22,true)
+    [-6.13,146.57,7.31,.39],[-5.47,144.48,8.97,.015]]
+  if(!court)for(const [i,k] of streak.entries()){
+    const f=fade(i,4,10)
+    k[0]-=.37*f+.38*sin(PI*f)
+    k[1]-=f*2.31
+    k[2]+=.95*f
+    k[3]*=.84-.08*f
+  }
+  tress(streak,[1,0,.38],front,.82,.22,true)
   // Narrow overlapping locks bridge the part to the half-up sweep.
   for(const s of [-1,1])for(let i=0;i<5;i++){
     const f=i/4
@@ -445,24 +485,77 @@ export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,cour
     }
     return
   }
-  const satin=print(tex.bow,.51,.11)
-  // Construct the bow as folded upper loops, hanging folded tails and a gathered knot.
+  // Separate the painted streak into locks of different lengths with a sliver of silver between them.
+  for(const side of [-1,1]){
+    sheet(streak.map(([x,y,z,w],j)=>{
+      const t=j/10,k=sin(PI*t)
+      return [x+w*side*.84+side*1.16*t*t,y-2.42*side*t*t,z+.24*k+.46*t,w*(.21+.139*k)]
+    }),[1,0,.41],.85,front,side<0?carmine:pearl,14,side*.31,41)
+    for(let i=0;i<4;i++){
+      const a=[0,.168,.574,1][i],f=side
+      const path=[[side*3.42,171.52,7.64,.03],[side*(5.01+.62*a),168.89,7.94-.61*a,.227],
+        [side*(6.41+.43*a),163.96,6.51-.62*a,.24],
+        [side*(6.78+1.58*a),158.39,5.11+.37*a,.226],
+        [side*(6.82+1.55*a),154.31-1.33*a,5.6+.79*a,.179],
+        [side*(9.74+2.71*a),148.06-4.22*a,8.13-.78*a,.141],
+        [side*(10.87+3.96*a),143.98-6.42*a,9.11-2.52*a,.103],
+        [side*(10.12+3.26*a+.45*sin(2.5*i+side)),140.47-7.11*a+1.56*sin(i*2.25+side),10.33-1.64*a,.008]]
+      sheet(path,[1,0,-f*.4],.98,front,i===0&&side<0?carmine:pearl,17,f*.23,32)
+      thread(path.map(([x,y,z])=>[x+.27*f,y,z+.149]),.034,front)
+    }
+    // A few broken curls outside the waist silhouette.
+    for(let i=0;i<5;i++){
+      const a=i*.16,f=side*(1-.17*i),curl=sin(i*2.53+side)
+      const path=[[5*side,159,-10,.04],[side*(9.1+1.9*a),148,-11.81-5*a,.31],
+        [side*(11.86+2.13*a),136,-15.1-4.51*a,.38],
+        [side*(16.88+6*a+1.26*curl),128-8*a,-18.2-3.24*a,.29],[side*(18.43+5.91*a-1.1*curl),117-9.72*a,-19.36-3.63*a,.24],
+        [side*(14.14+5.76*a+.42*curl),106-8.31*a+3.62*curl,-21-1.31*a,.199],
+        [side*(8.34+6.63*a-3.52*curl),98-10.36*a+5.64*curl,-20.85-4.49*a,.012]]
+      sheet(path,[1,0,f],.917,hair,side<0&&i===2?carmine:i<2?pearl:wisp,14,f*.74,32)
+    }
+  }
+  for(const [i,p] of bangs.entries()){
+    if(!i||i===6)continue
+    for(const side of [-1,1]){
+      const path=p.map(([x,y,z,w],j)=>{
+        const end=j/(p.length-1)
+        return [x+side*(.85*w+.22*end),y+.57*sin(i*1.47+side)*end,z+.37*w+.12*end,.019+.68*w*end*(1-end)]
+      })
+      sheet(path,[1,0,-p[3][0]*.1],.94,head,pearl,15,.057,26)
+    }
+  }
+  const satin=print(tex.bow,.44,.14)
+  // Anchor the knot in the swept hair. The ribbons inherit head motion at the seam only.
+  add(ellipsoid(4.06,162.4,-12.44,1.91,1.586,2.78,14),silk,head)
   for(const s of [-1,1]){
     const fold=(u,v)=>{
       const pleat=sin(v*14+1.2*u)
-      const x=s*(.64+u*(7.63+.57*sin(v*PI)))
-      const y=161.44+(.62+u*3.84)*(2*v-1)+.78*sin(u*2)-1.09*u*u
+      const x=s*(.64+u*(8.09+.63*sin(v*PI)))
+      const y=161.44+(.62+u*4.02)*(2*v-1)+.78*sin(u*2)-1.09*u*u
       const z=-13.41+.035*x*x-(.72+1.47*sin(v*PI))*sin(PI*u)-.53*u*pleat
       return [x+4.13,y+.92,z+x*.147-.86,(354-s*(17+200*u))/720,1-lerp(192+50*u,162-75*u,v)/720]
     }
     add(grid(29,22,fold),satin,head)
-    add(grid(17,26,(u,v)=>{
+    const tail=(u,v)=>{
       const x=s*(.34+u*(.61+1.16*fade(v,0,.21)+sin(v*PI)*2.84)+2.57*v)
-      const y=161.37-v*(15.36-3.46*u+.69*cos(7*u))
-      const z=-13.71-4.22*v-.71*fade(v,0,.21)*sin(2.44*PI*u+v*2)+.083*x
+      const y=161.37-v*(17.66-3.96*u+.87*cos(7*u)+.782*s)
+      const z=-13.71-6.72*v-1.09*fade(v,0,.21)*sin(2.44*PI*u+v*2)+.083*x
       const fold=sin(v*PI),px=354-s*(47+fold*38+(u-.5)*(37+38*fold)+12*v)
       return [x+4.13,y+.92,z+x*.147-.86,px/720,1-(190+(s>0?310:196)*v)/720]
-    }),satin,hair)
+    }
+    const ribbon=y=>[ribbons[s<0?0:1],head,fade(y,156.61,162.47)]
+    add(grid(17,26,tail),satin,ribbon)
+    for(const edge of [0,1]){
+      const inset=edge?-.043:.043
+      const binding=([x,y,z])=>[x,y,z-.104]
+      const rim=t=>binding(fold(t,edge+inset))
+      const drop=t=>binding(tail(edge+inset,t))
+      const points=fn=>Array.from({length:28},(_,i)=>fn(i/27))
+      add(tube(points(rim),.061,5,28),gold,head)
+      add(tube(points(drop),.078,5,28),gold,ribbon)
+      add(grid(2,27,(u,v)=>binding(tail(edge+inset*(1+2.23*u),v))),silk,ribbon)
+      add(grid(27,2,(u,v)=>binding(fold(u,edge+inset*(1+v*2.03)))),silk,head)
+    }
   }
   add(grid(26,17,(u,v)=>{
     const a=u*tau,f=(2*v-1)
@@ -470,4 +563,35 @@ export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,cour
     return [4.13+f*1.27+.16*sin(a),162.38+1.28*w*sin(a),-14.62-.93*w*cos(a)+.16*f,
       (354-18*f)/720,1-(176-23*sin(a))/720]
   },true),satin,head)
+  // The same moon clasp sits in two planes, across the right temple and over the knot.
+  function moon(cx,cy,cz,angle,size){
+    const c=cos(angle),s=sin(angle)
+    const at=(x,y,z)=>[cx+size*(c*x+s*z),cy+size*y,cz+size*(c*z-s*x)]
+    const line=(f,r=.067)=>add(tube(Array.from({length:26},(_,i)=>at(...f(i/25))),r*size,6,26),gold,head)
+    const gem=(x,y,z,w,h,d,m)=>add(ellipsoid(0,0,0,w*size,h*size,d*size,12).rotateY(angle).translate(...at(x,y,z)),m,head)
+    add(grid(41,10,(u,v)=>{
+      const a=(u-.5)*4.24-.39,k=sin(u*PI),r=1.67-.61*k*v
+      return at(-r*cos(a),r*sin(a),.16*sin(PI*v)*k)
+    }),gold,head)
+    line(t=>[-1.66*cos((t-.5)*4.24-.39),1.66*sin((t-.5)*4.24-.39),.013])
+    for(const x of [-1,1])line(t=>[x*.49*sin(t*PI),2.73*(t-.5),.09])
+    gem(0,.06,.09,.425,.68,.32,gold)
+    gem(0,.06,.226,.327,.52,.32,ruby)
+    for(const [x,y,r] of [[.93,1.32,.163],[1.47,.73,.092],[-.33,-1.99,.14]]){
+      gem(x,y,.04,r,1.93*r,r,gold)
+      gem(x,y,.04,1.62*r,.61*r,r,gold)
+    }
+  }
+  moon(7.49,166.7,6.27,.81,.948)
+  moon(4.13,162.38,-15.82,PI+.14,1.063)
+  for(const side of [-1,1]){
+    // Chain and a faceted drop set just ahead of the ear.
+    const x=side*8.23,z=1.99
+    add(tube([[side*7.21,160.1,.55],[x,159.34,1.29],[x,157.48,z]],.085,6,12),gold,head)
+    for(const [y,r] of [[159.11,.256],[158.34,.141],[157.55,.214]])
+      add(ellipsoid(x,y,z+(157.5-y)*.339,r,r,r,10),gold,head)
+    const drop=(a,t,r)=>[x+r*cos(a)*.48*t**.61*sin(PI*t),157.47-t*2.76,z+r*sin(a)*.48*t**.61*sin(PI*t)]
+    add(grid(10,6,(u,v)=>drop(u*tau,v,1),true),ruby,head)
+    for(const a of [0,PI])add(tube(Array.from({length:9},(_,i)=>drop(a,i/8,1.18)),.059,5,12),gold,head)
+  }
 }

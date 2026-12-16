@@ -23,9 +23,9 @@ export function fingers(s,hx,closed,saya=false){
         y=95.3-(saya?6.66:6.52)-((saya?1.96:1.49)+width*.91+s*r*sin(a))*sin(angle)
         z=.86+1.423*j+.077*t*(j-1)+r*cos(a)
       }
-      const bed=fade(t,.758,.834)*(1-fade(t,.938,.972))*fade(s*sin(a),.52,.88)
+      const bed=fade(t,.748,.807)*(1-fade(t,.938,.972))*fade(s*sin(a),.52,.88)
       const shade=1-.18*cos(a)**4-.077*exp(-sq((t-.482)*21))-.071*t
-      return [x,y,z,u,v,shade+.037*bed,shade-.054*t-.108*bed,shade-.06*t-.075*bed]
+      return [x,y,z,u,v,shade-.37*bed,shade-.062*t-.784*bed,shade-.061*t-.66*bed]
     },true))
   }
   const reach=saya?1.81:0
@@ -60,7 +60,7 @@ export function createYinling(tex,kit){
   const root=new T.Group(), rig=new T.Group(),groups=new Map(),bones=[],base=[]
   const arms=new Map(),body=[]
   let batch=groups,eyesOnly=false
-  const eyes={value:V()},rand=random(520),both=[-1,1]
+  const eyes={value:V()},expression={value:V()},rand=random(520),both=[-1,1]
   root.add(rig)
   function bone(name,parent,x,y,z=0){
     const b=new T.Bone()
@@ -83,9 +83,9 @@ export function createYinling(tex,kit){
     const hand=bone(side+' hand',elbow,s*19.51,95.3,1.81)
     const lock=bone(side+' sidelock',chest,s*8.51,146,7)
     const tail=bone(side+' tail',hips,s*13.81,109,-4.18),tip=bone(side+' tip',tail,s*20.81,77,-7)
-    return {arm,elbow,hand,thigh,shin,foot,tail,tip,lock,s,plant:V(),planted:false,goal:V()}
+    return {arm,elbow,hand,thigh,shin,foot,tail,tip,lock,s,plant:V(),planted:false,goal:V(),last:V(),from:V(),lift:0}
   })
-  const grip=limbs[0].hand
+  const grip=limbs[0].hand,apron=bone('front pleat',hips,0,102,5.3)
   const hairRoot=bone('nape',head,0,160.57,-8),hairMid=bone('hair',hairRoot,0,145,-13),hairTip=bone('ends',hairMid,0,124,-16)
   function add(g,m,joint){
     const p=g.attributes.position,ids=new Uint16Array(p.count*4),weights=new Float32Array(p.count*4)
@@ -120,6 +120,7 @@ export function createYinling(tex,kit){
   }
   const torso=y=>y>143?[chest,neck,fade(y,145,152)]:y>124?[spine,chest,fade(y,126,140)]:[hips,spine,fade(y,106,121)]
   const front=(y,x)=>[limbs[x<0?0:1].lock,head,fade(y,142,158)]
+  const ribbons=both.map(s=>bone((s<0?'right':'left')+' ribbon',head,4+s*.6,162.1,-13.33))
   const curls=both.map(s=>bone((s<0?'right':'left')+' curls',hairMid,13*s,131,-15))
   const hair=(y,x)=>y>154?[hairRoot,head,fade(y,154,162)]:y>135?[hairMid,hairRoot,fade(y,136,154)]:
     [hairTip,hairMid,fade(y,106,135),curls[x<0?0:1],fade(abs(x),4,14)]
@@ -146,11 +147,11 @@ export function createYinling(tex,kit){
     add(kit.jewel.clone().scale(size*1.2,size*1.2,size*1.2).translate(x,y,z),gold,joint)
     add(kit.jewel.clone().scale(size,size,size).translate(x,y,z+size*.25),ruby,joint)
   }
-  sculptHead({tex,head,add,eyes,skin,rand})
+  sculptHead({tex,head,add,eyes,expression})
   // Neck and shoulders flow into the top of the corset.
-  add(rings([[130,7.88,6.36,0],[136,9.24,6.95,.5],[140,10.29,6.79,.26],[143,12.21,5.61,-.43],[145.5,14.07,5.11,-.5],[147.62,13.49,4.56,-.73],[148.95,10.43,3.91,-.69],[150.19,4.1,3.77,-.61],[153,3.58,3.71,-.61],[158,3.41,3.45,-.28]],62,54,
-    (a,y,w,d,z)=>[w*sin(a),y-.45*fade(abs(sin(a)),.52,1)*fade(y,143,148),
-      z+cos(a)*d+fade(cos(a),.2,.8)*(2.73*exp(-sq((y-137)/4.4))+.21*exp(-sq((y-146.59-abs(w*sin(a))*.14)/.46)))]),skin,torso)
+  add(rings([[130,7.88,6.36,0],[136,9.24,6.95,.5],[140,10.29,6.79,.26],[143,12.21,5.61,-.43],[145.5,14.07,5.11,-.5],[147.62,13.49,4.56,-.73],[148.73,10.15,3.994,-.69],[149.53,6.47,3.79,-.65],[150.68,3.71,3.47,-.62],[153.41,3.03,3.36,-.64],[156,3.22,3.47,-.46],[158,3.66,3.61,-.18]],62,54,
+    (a,y,w,d,z)=>[w*sin(a),y-.69*fade(abs(sin(a)),.52,1)*fade(y,143,148),
+      z+cos(a)*d+fade(cos(a),.2,.8)*(2.73*exp(-sq((y-137)/4.4))+.31*exp(-sq((y-145.84-abs(w*sin(a))*.136)/.47))+.094*fade(y,148,152)*cos(7*a))]),skin,torso)
   // The neckline is built as a ruff, two piping seams, and a separate
   // gathered collar. Each uses the corresponding piece of woven fabric.
   const collar=print(tex.collar,.64,0,0xfffcff), piping=standard(0xffeeef,.61,.12)
@@ -163,9 +164,9 @@ export function createYinling(tex,kit){
     const y=lerp(146.58-1.04*sin(k*PI)**2+.23*cos(22*a)+3.65*rear,150.51+2.36*k**1.28+rear*.66,v)
     return [x*w,y,-.14+z*d+(.48+1.58*k)*flare,(356+(153-36*v)*x)/720,1-(506-78*k-v*(165-37*k))/720]
   }
-  add(grid(188,28,(u,v)=>collarPos((u-.5)*tau,v),true),collar,torso)
+  add(grid(176,18,(u,v)=>collarPos((u-.5)*tau,v),true),collar,torso)
   // Lace has a scalloped selvage which stands clear of the lower band.
-  add(grid(216,18,(u,v)=>{
+  add(grid(216,3,(u,v)=>{
     const a=(u-.5)*tau,x=sin(a),c=cos(a)
     const [X,Y,Z]=collarPos(a,.946)
     const wave=sin(19*a+.39*cos(5*a))
@@ -191,14 +192,17 @@ export function createYinling(tex,kit){
       float q=abs(body.x),h=body.y;
       float clavicle=exp(-pow(abs((h-145.19-.13*q)/.44),2.))*smoothstep(2.,5.,q)*(1.-smoothstep(8.,11.,q));
       float shade=.38*exp(-pow(abs((h-154.)/4.3),2.))+.123*exp(-pow(abs((h-141.)/2.31),2.))
-        +.2*exp(-pow(abs((h-88.)/3.8),2.))+.063*clavicle;
+        +.2*exp(-pow(abs((h-88.)/3.8),2.))+.093*clavicle;
+      shade+=.081*exp(-pow(abs((h-148.)/1.67),2.))*exp(-pow(abs((q-8.8)/2.32),2.));
+      shade+=.081*exp(-pow(abs((h-142.)/1.28),2.))*smoothstep(11.,14.,q);
       shade+=.125*exp(-pow(abs((q-9.8)/2.3),2.))*smoothstep(142.,148.,h);
       diffuseColor.rgb*=vec3(1.-shade*.71,1.-1.19*shade,1.-1.09*shade);
     `).replace('#include <opaque_fragment>',`
       vec3 viewDir=normalize(vViewPosition);
       float rim=1.-max(dot(viewDir,normal),0.);
       outgoingLight=mix(outgoingLight,diffuseColor.rgb*vec3(.922,.898,.898),.414);
-      outgoingLight*=1.-.33*pow(rim,4.);
+      outgoingLight+=vec3(.013,.004,.003)*smoothstep(138.,145.,body.y);
+      outgoingLight*=1.-.355*pow(rim,4.);
       #include <opaque_fragment>
     `)
   }
@@ -222,29 +226,68 @@ export function createYinling(tex,kit){
     }
     add(tube(seam,.09),gold,torso)
   }
+  // A scalloped velvet welt and a narrow row of embroidery follow the sweetheart neckline.
+  const border=(a,d)=>{
+    const [x,y,z]=corset(a,.992)
+    const f=cos(18*a)
+    return [x+(d*.23+.09)*sin(a),y+.01+d*(.89+.28*f),z+(.16-.21*d)*cos(a)]
+  }
+  add(grid(128,3,(u,v)=>border((u-.5)*2.94,v)),leather,torso)
+  add(tube(Array.from({length:120},(_,i)=>border((i/119-.5)*2.94,1)),.066,5,135),gold,torso)
+  for(const s of both){
+    for(let j=0;j<4;j++){
+      const a=(j+.5)*PI/9*s
+      add(ellipsoid(...border(a,.479),.115,.119,.113,8),gold,torso)
+    }
+    const chain=[[.36,148.69,6.62],[2.81,147.03,7.01],[6.64,145.98,6.51],[10.67,145.41,4.67],
+      [13.41,144.12,4.27],[15.07,142.13,3.98],[16.16,138.08,3.62]]
+    const shoulder=(y,x)=>[chest,limbs[s<0?0:1].arm,fade(abs(x),9.1,15.66)*(1-fade(y,142,149))]
+    for(const lift of [0,1]){
+      const wire=chain.map(([x,y,z],i)=>[s*x,y-lift*1.21*sin(PI*i/6),z+.24+lift*.39])
+      add(tube(wire,.071,5,26),gold,shoulder)
+      if(lift)for(const k of [1,2,3,4,5])add(ellipsoid(...wire[k],.162,.169,.163,9),gold,shoulder)
+    }
+    trinket(s*16.16,138.08,4.12,.477,shoulder)
+  }
   // The skirt continues under the pointed centre of the corset. Its
   // waistband and chain follow the same surface, including during hip motion.
   const skirt=print(tex.skirt,.69,.018,0xc7c2c6)
-  const skirtRig=(y,x)=>[hips,limbs[x<0?0:1].thigh,fade(y,105,87)*.69*fade(abs(x),0,6)]
-  const folds=[[86,18.31,15.14],[91,17.67,14.46],[97,17.31,13.39],[103,16.31,12.1],
+  function skirtRig(y,x,z){
+    const low=fade(y,105,87),side=fade(abs(x),.19,8.66)
+    return [hips,limbs[x<0?0:1].thigh,low*.694*side,apron,low*(1-side)*fade(z,0,9)]
+  }
+  function liftHem(){
+    const lift=clamp(-min(limbs[0].thigh.rotation.x,limbs[1].thigh.rotation.x)-.09)
+    apron.rotation.x=-.62*lift
+    apron.position.z=5.3+1.44*lift
+  }
+  const folds=[[86,19.92,16.35],[91,18.74,15.39],[97,17.31,13.39],[103,16.31,12.1],
     [108,14.93,10.87],[111,13.49,9.46],[114,11.67,8.56],[118,9.93,7.61],[122,7.9,6.97]]
   function fabric(a,y,offset=0){
     const v=clamp((y-89)/30),s=sin(a),c=cos(a)
-    const fl=(.67*cos(a*23+v*.8)+.26*sin(a*37-v*1.7))*(1-v)**1.63+.23*sin(v*27.4+1.59*sin(a)+.87*sin(2*a))*fade(v,0,.32)*(1-fade(v,.41,.79))
+    const fl=(.98*cos(a*21+v*.8)+.37*sin(a*42-v*1.7))*(1-v)**1.73+.23*sin(v*27.4+1.59*sin(a)+.87*sin(2*a))*fade(v,0,.32)*(1-fade(v,.41,.79))
     const [w,d]=sample(folds,y),r=offset+fl+sin(6.1*y+1.71*c)*.039
     return [s*(w+r),y,c*(d+r)-.84+.73*v,.5+s*(.141-.057*v),1-(245-174*v)/720]
   }
-  function hem(a,v){
-    const slit=exp(-sq((a-.83)/.099))
-    const low=92.33+1.09*cos(5*a)+.87*sin(11*a)+.58*sin(19*a)+slit*8.36-3.86*fade(-cos(a),0,.87)
-    return fabric(a,lerp(low,120,v))
+  function hem(a,v,edge=0,offset=0){
+    const slit=exp(-sq((a-.83)/.166))
+    const low=91.51+1.08*cos(5*a)+.65*sin(11*a)+.27*sin(19*a)+slit*6.83-2.96*fade(-cos(a),0,.87)
+    return fabric(a,lerp(low,120,v)+edge,offset)
   }
   add(grid(146,44,(u,v)=>hem((u-.5)*tau,v),true),skirt,skirtRig)
-  add(grid(68,22,(u,v)=>{
-    const a=(u-.5)*2.19-.39
-    const low=90.84+7.77*u**2.6+1.08*cos(7*u)+.53*sin(31*u)
-    return fabric(a,lerp(low,112,v),.19)
-  }),skirt,skirtRig)
+  // A double hem gives the backlit skirt an actual lining and a toothed edge in motion.
+  for(let j=0;j<2;j++){
+    const binding=(a,v)=>hem(a,0,j?1.38+v*.54:.11-v*(1.56+.519*cos(35*a)),j?.125:.075+.36*v)
+    add(grid(224,4,(u,v)=>binding((u-.5)*tau,v),true),silk,skirtRig)
+    add(tube(Array.from({length:224},(_,i)=>binding((i/224-.5)*tau,1).slice(0,3)),j?.069:.076,5,244,true),gold,skirtRig)
+  }
+  const overlap=(u,v)=>{
+    const a=(u-.5)*2.23-.404
+    const low=90.1+8.74*u**2.61+1.021*cos(7*u)+.299*sin(28*u)
+    return fabric(a,lerp(low,111,v),.37*(1-fade(v,.645,.88)))
+  }
+  add(grid(68,22,overlap),skirt,skirtRig)
+  add(tube(Array.from({length:82},(_,i)=>overlap(i/81,0).slice(0,3)),.086,5,84),gold,skirtRig)
   add(rings([[93.56,16.52,12.27,-1.2],[95,16.66,12.38,-.84],[105,15.14,10.97,-.79],[113,11.51,8.61,-.3],[119,8.48,6.7,0]],71,22),dark,skirtRig)
   const sash=print(tex.skirt,.5,.12,0xe48c97)
   const band=(a,v)=>{
@@ -259,6 +302,14 @@ export function createYinling(tex,kit){
       const offset=fade(-cos(a),-.12,.33)
       return [x+sin(a)*(.29*offset-.12),y+offset*(1.2-2.79*sin(a)),z+cos(a)*(.32*offset-.13),U,W-.024]
     },true),i?sash:silk,hips)
+  }
+  for(const v of [.026,.969]){
+    const seam=Array.from({length:95},(_,i)=>band(tau*i/95,v).slice(0,3))
+    add(tube(seam,.095,5,105,true),gold,hips)
+  }
+  for(let i=-9;i<10;i++){
+    const a=.19*i,[x,y,z]=band(a,.49)
+    add(ellipsoid(x+.09*sin(a),y,z+.09*cos(a),.135,.121,.15,8),gold,hips)
   }
   for(const s of both)for(const h of [121.89,125.41]){
     const strap=(a,v)=>{
@@ -306,15 +357,46 @@ export function createYinling(tex,kit){
       const x=s*(11.97+f*(7.9+1.48*j)-.44*sin(f*PI)+
         (2.44+1.34*v)*cos(a)+.49*sin(3.6*PI*u-1.4*v)+delta-2.69*fade(f,.11,.55))
       const y=109.19-f*(21.23+10.04*j+6.11*cos(PI*(u-.5)))-2.18*u
-      const z=7.47-6.34*u-12.15*f-7.44*sin(a)-2.56*j
+      const fold=fade(f,.43,.92)*fade(u,.24,.88)
+      const z=7.47-6.34*u-12.15*f-7.44*sin(a)-2.56*j+2.04*fold
       const [tx,,tz]=fabric(s*(.84+.99*u),y,-.26+.36*j+delta)
       const tuck=fade(v,.633,1)
-      return [lerp(x,tx,tuck),y,lerp(z,tz,tuck),.51+(u-.5)*.167,.684+v*.182]
+      return [lerp(x-1.04*s*fold,tx,tuck),y,lerp(z,tz,tuck),.51+(u-.5)*.167,.684+v*.182]
     }
     for(const j of [0,1]){
       add(grid(18,25,(u,v)=>flap(u,v,j)),j?silk:skirt,tails)
       const edge=Array.from({length:27},(_,k)=>flap(.01,k/26,j,.061).slice(0,3))
       add(tube(edge,.083,5,30),gold,tails)
+    }
+    // Embroidery is sewn along the curved panels, including the moving split at the knee.
+    for(const edge of [-1,1]){
+      const braid=[],inner=[]
+      for(let j=0;j<=40;j++){
+        const t=j/40,curve=sin(PI*t)
+        braid.push(drape(.37+edge*(.226*curve+.039*sin(4*PI*t)),.063+.49*t,.26).slice(0,3))
+        inner.push(drape(.37+edge*.124*curve,.129+.23*t,.27).slice(0,3))
+      }
+      add(tube(braid,.11,5,45),gold,tails)
+      add(tube(inner,.083,5,41),gold,tails)
+    }
+    // The split tails show their narrow, folded face to the chase camera.
+    const inlay=(t,k,offset)=>{
+      const w=sin(PI*t)*(.064+.055*sin(t*PI*3)**2)
+      return drape(.18+.061*sin(PI*t*2.4)+k*w,.087+.483*t,offset).slice(0,3)
+    }
+    add(grid(5,32,(u,t)=>inlay(t,2*u-1,.202)),silk,tails)
+    for(const k of [-1,1]){
+      const seam=Array.from({length:33},(_,j)=>inlay(j/32,k,.258))
+      add(tube(seam,.119,5,36),gold,tails)
+    }
+    for(const t of [.231,.768]){
+      const [x,y,z]=inlay(t,0,.284)
+      add(kit.star.clone().scale(.72,1.12,.51).rotateY(PI-.393*s).translate(x,y,z),gold,tails)
+    }
+    for(const v of [.103,.226,.394,.585]){
+      const [x,y,z]=drape(.37,v,.31)
+      add(ellipsoid(x,y,z,.467,1.12,.47,10),gold,tails)
+      add(ellipsoid(x+.185*s,y,z-.245,.337,.89,.38,10),ruby,tails)
     }
     const [dx,dy,dz]=drape(1,.109,.14)
     add(kit.star.clone().scale(1.08,3.12,1).rotateY(s*.96).translate(dx,dy,dz),gold,tails)
@@ -340,7 +422,7 @@ export function createYinling(tex,kit){
         const yy=y+h*v+v*(1.52*cos(a+.41)+.41*sin(a*3))-.68*lean
         return [ax(yy)+rr*sin(a),yy,az(yy)+rr*cos(a),.49+.172*sin(a),.29+.171*v]
       },true),lace,armRig)
-      for(let j=0;j<2;j++)add(grid(142,9,(u,v)=>{
+      for(let j=0;j<2;j++)add(grid(128,5,(u,v)=>{
         const a=u*tau,rr=r+.29+v*(.47+j*.24)+v*(.43*cos(16*a+j)+.17*sin(32*a+.69*v))+.167*j
         const yy=y+.29*j+(cuff?1:-1)*v*(cuff?2.43:h)*(1-.41*j)+.29*sin(a*16)*v
         return [ax(yy)+rr*sin(a),yy,az(yy)+rr*cos(a),.49+.192*sin(a),.31+.146*v]
@@ -372,6 +454,13 @@ export function createYinling(tex,kit){
     leg(42,s<0?85:77,.065,tights)
     for(const y of s<0?[84.3]:[84.3,77.3]){
       leg(y-1.51,y+1.51,.24,leather)
+      for(const h of [y-1.11,y+1.11]){
+        const [w,d,z,x]=sample(legRows,h)
+        add(tube(Array.from({length:43},(_,i)=>{
+          const a=tau*i/43
+          return [s*(x-.38)+(w*.868+.252)*sin(a),h,z+(d*.928+.252)*cos(a)]
+        }),.072,5,46,true),gold,legRig)
+      }
       for(const e of [-1.49,1.49])leg(y+e-.12,y+e+.12,.28,dark)
       if(s>0){
         const [,,z]=sample(legRows,y)
@@ -390,6 +479,27 @@ export function createYinling(tex,kit){
     for(let v of [0,1])add(tube(Array.from({length:40},(_,j)=>cuff(tau*(j/40-.5),v).slice(0,3)),.105,5,42,true),gold,legRig)
     add(grid(48,3,(u,v)=>{const a=(u-.5)*tau,[x,y,z]=cuff(a,1);return [lerp(x,bx,v*.39),y-1.4*v,z*(1-.39*v)]},true),leather,legRig)
     trinket(bx,47.1,7.5,.97,legRig)
+    for(const side of [-1,1]){
+      const path=Array.from({length:31},(_,j)=>{
+        const f=j/30,y=12.33+34*f,a=PI+side*(.113+.157*sin(PI*f)+.34*fade(f,.71,.98))
+        const [w,d,z]=sample(bootRows,y)
+        return [bx+(w*.889+.076)*sin(a),y,z+(d+.104)*cos(a)]
+      })
+      add(tube(path,.085,5,32),gold,legRig)
+    }
+    // Flat lacing crosses the rear seams and bends with the boot.
+    for(const side of [-1,1]){
+      for(let j=0;j<5;j++)add(grid(2,9,(u,v)=>{
+        const y=24.41+3.18*(j+v)+.45*(u-.5)
+        const [w,d,z]=sample(bootRows,y)
+        const a=PI+side*(v-.5)*.524
+        return [bx+(w*.889+.168)*sin(a),y,z+(d+.189+.05*side)*cos(a)]
+      }),silk,legRig)
+      const [x,y,z]=cuff(PI+side*.235,.593)
+      add(ellipsoid(x,y,z,.232,.244,.237,8),gold,legRig)
+    }
+    add(kit.jewel.clone().rotateY(PI).translate(bx,46.9,-6.37),gold,legRig)
+    add(kit.jewel.clone().scale(.76,.76,.76).rotateY(PI).translate(bx,46.9,-6.63),ruby,legRig)
     // Boot last, swept vamp, thin outsole and supported heel.
     const shoeRows=[[-5.3,.27,1.1,10],[-4.1,2.75,3.16,10.83],[-1.52,3.52,4.57,11.44],[2.42,3.53,4.71,9.61],[6.3,3.67,3.51,6.51],[10.52,4.08,2.62,3.65],[14,4.16,2.29,2.62],[18,3.1,1.8,2.19],[21.11,1.49,1.09,1.54],[22.49,.16,.4,1.48]]
     function last(a,z,h=.0){
@@ -401,7 +511,7 @@ export function createYinling(tex,kit){
     add(kit.heel.clone().translate(bx,0,-2.13),leather,foot)
     add(ellipsoid(bx,.42,-2.13,.9,.17,.92),gold,foot)
   }
-  dressHair({tex,head,hair,front,add,standard,print,rand})
+  dressHair({tex,head,hair,front,add,print,rand,gold,ruby,silk,ribbons})
   rig.updateMatrixWorld(true)
   const skeleton=new T.Skeleton(bones)
   for(const set of [groups,arms])for(const [material,parts] of set){
@@ -416,7 +526,31 @@ export function createYinling(tex,kit){
     mesh.bind(skeleton,new T.Matrix4())
   }
   rig.scale.setScalar(.01)
-  let grade=0, phase=.677, stride=0, lean=0, sway=0, trailing=0, sweeping=0
+  // Displacement, clearance and ankle angle during the free part of the step.
+  // Foot travel is measured from the last footprint, independent of frame rate.
+  const walkKeys=[
+    [-.135,.048,-1.36,.502],[0,0,0,.695],[.135,.048,3.24,.873],[.31,.251,5.13,.78],
+    [.49,.51,4.44,.468],[.657,.739,3.26,.107],[.815,.917,2.75,-.097],
+    [.94,.989,1.06,-.181],[1,1,0,-.171],[1.1,.971,-1,.0]
+  ]
+  const runKeys=[
+    [-.102,.024,-1.14,.392],[0,0,0,.742],[.102,.024,3.03,1.073],[.214,.131,13.22,1.249],
+    [.312,.265,23.83,1.286],[.433,.445,27.73,1.127],[.562,.621,25.04,.823],
+    [.691,.781,18.42,.422],[.819,.91,9.24,.093],[.91,.973,3.77,-.024],
+    [1,1,0,.033],[1.09,.973,-1.36,.016]
+  ]
+  let stride=0,phase=0,run=0,pace=0,grade=0,lean=0,sway=0,trailing=0,sweeping=0,sweepRate=0
+  let recovery=0 // Keep the upper body in motion when a stop is interrupted.
+  let moving=false,stand=1,start=0,stop=1,stopping=false,bob=0,sink=0,coast=0
+  const headingGap=a=>Math.atan2(sin(a),cos(a))
+  const previous=V()
+  function footfall(leg,duration,delay=0){
+    leg.from.copy(leg.last)
+    leg.fromPitch=leg.pitch||0
+    leg.fromLift=leg.lift||0
+    leg.delay=delay
+    leg.duration=duration
+  }
   // Solve the thigh and shin in the pelvis frame, after accounting for
   // the offset from the ankle pivot to the heel or the supporting toe.
   const upper=Math.hypot(42,2.1),lower=Math.hypot(43,2.4)
@@ -426,6 +560,7 @@ export function createYinling(tex,kit){
   function sole(pitch){
     return max(11*cos(pitch)-1.7*sin(pitch),10.73*cos(pitch)+19.12*sin(pitch),10.61*cos(pitch)+21.73*sin(pitch),9.93*cos(pitch)+23.5*sin(pitch))
   }
+  const toeRoll=pitch=>(pitch<0?-1.7:21.73)*(1-cos(pitch))+10.61*sin(pitch)
   function positionLeg({s,thigh,shin,foot},x,z,lift,pitch,yaw){
     ankle.set(x-hips.position.x,sole(pitch)+lift-hips.position.y,z-hips.position.z).applyQuaternion(inverseHip)
     hip.copy(base[thigh.i]).sub(base[hips.i])
@@ -440,86 +575,216 @@ export function createYinling(tex,kit){
     boot.setFromEuler(rot.set(pitch,yaw,0,'YXZ'))
     foot.quaternion.copy(hips.quaternion).multiply(thigh.quaternion).multiply(shin.quaternion).invert().multiply(boot)
   }
-  // Phase zero is heel strike. Walk and run share the ankle solve, but not
-  // the time spent on the ground, the heel recovery or the pelvic rebound.
-  function pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null){
+  // A change in intent begins a step. The body can slow immediately while the
+  // planted boot finishes supporting it and the free foot completes its arc.
+  function pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed){
     rig.rotation.set(0,0,0);rig.position.set(0,0,0)
-    const run=clamp((speed-1.69)/2.46),idle=sin(t*2.16)
-    const motion=fade(speed,.027,.638),f=1-exp(-dt*13)
-    if(stride<.003)phase=.677
-    stride=lerp(stride,motion,1-exp(-dt*(motion>stride?19:14)))
+    const heading=root.rotation.y,c=cos(heading),q=sin(heading)
+    const idle=sin(t*2.16),f=1-exp(-dt*13)
+    const warp=root.position.distanceToSquared(previous)>.36||dt>.28
+    previous.copy(root.position)
+    if(warp){
+      moving=stopping=false
+      stride=pace=run=lean=grade=trailing=sweeping=sweepRate=recovery=sink=0
+      for(const leg of limbs)leg.planted=false
+    }
+    coast=wish>.035?0:coast+dt
+    const active=wish>.035&&speed>.023||moving&&speed>.24&&coast<.081
+    const [right,left]=limbs
+    if(active&&!moving){
+      // On a restart, favour the grounded boot even if the airborne knee is farther forward.
+      const support=stopping?(left.goal.z-right.goal.z>3*(left.lift-right.lift)?left:right):stand>0?left:right
+      const first=support.s>0?.654:.154
+      recovery=stopping?headingGap((phase-first)*tau+recovery):0
+      phase=first
+      start=0
+      for(const leg of limbs){
+        leg.p=leg===support?.154:.654
+        leg.release=leg===support?0:.553
+        leg.planted=leg===support&&!warp
+        leg.launch=leg!==support&&!warp
+        leg.distance=leg.planted?clamp(27-leg.goal.z,0,52):0
+        leg.span=leg.planted?85:0
+        if(leg.planted)leg.plant.copy(leg.last)
+        footfall(leg,warp?0:.198)
+      }
+      stopping=false
+    }else if(!active&&moving){
+      // Lead with the unweighted foot. Keep the other rooted until the catch.
+      const cost=leg=>leg.lift+max(0,11*speed-leg.goal.z-43)*.69-.028*leg.goal.z
+      const anchor=cost(left)<cost(right)?left:right
+      const free=anchor===left?right:left
+      stand=free.goal.z>anchor.goal.z||anchor.goal.z<3?free.s:anchor.s
+      const reach=clamp((abs(free.goal.z)+free.lift*1.4+speed*5)*.012)
+      footfall(free,.122+.133*reach)
+      footfall(anchor,.157+.056*run,free.duration*.86)
+      stop=0
+      stopping=true
+      for(const leg of limbs)leg.planted=false
+    }
+    moving=active
+    start+=dt
+    stop+=dt
+    if(stopping&&limbs.every(l=>stop>=l.delay+l.duration))stopping=false
+    stride=lerp(stride,moving?1:0,1-exp(-dt*(moving?16:9)))
     const walk=clamp(speed/1.69)
-    const pace=max(.18,walk/(.56+.44*walk))
-    // Shorten the stride on a flight of steps. Use the ramp for cadence
-    // and clearance, and the actual stone treads for ground contact.
+    if(moving){
+      pace=lerp(pace,max(.18,walk/(.588+.412*walk)),1-exp(-dt*22))
+      run=lerp(run,clamp((speed-1.69)/2.46),1-exp(-dt*13.5))
+    }else if(!stopping){pace*=1-f;run*=1-f}
     const slope=ground?(ground(0,48,false)-ground(0,-48,false))/62:0
     grade=lerp(grade,clamp(slope,-1,1),f)
     const stairs=fade(abs(grade),.01,.76)
-    const length=(154*pace+107*run)*(1-.324*stairs)
-    const atHeel=(32-11*stairs)*pace-3.1*run
-    const advance=dt*100*speed/length
+    const pivot=fade(abs(turn),.151,.79)
+    const length=(158.5*max(.18,pace)+115.5*run)*(1-.389*stairs)*(1-.287*pivot)
+    const heel=((31.4-10*stairs+6.21*grade)*pace-9.6*run)*(1-.35*pivot)
+    const advance=moving?dt*100*speed/length*(.546+.454*fade(start,0,.139)):0
     const step=Math.floor((phase+advance)*2)!==Math.floor(phase*2)
     phase=(phase+advance)%1
-    const angle=tau*phase
-    lean=lerp(lean,clamp(turn,-1,1)*motion,f)
+    recovery*=exp(-dt*10)
+    const angle=tau*phase+recovery
+    lean=lerp(lean,moving?clamp(turn,-1,1):0,f)
     sway=lerp(sway,look,f)
-    const speedBlend=stride*(.38+.62*run)
+    const amplitude=stride*pace
+    const speedBlend=amplitude*(.38+.62*run)
     trailing=lerp(trailing,speedBlend,1-exp(-dt*6.6))
     const pickup=speedBlend-trailing,brake=max(0,-pickup)
-    sweeping=lerp(sweeping,lean,1-exp(-dt*6))
-    for(const hand of grasp){hand.fill(0);hand[0]=stride*(.072+.31*run)}
-    const amplitude=stride*pace
-    const a=cos(angle+.196)*amplitude,roll=sin(angle-.132)*amplitude
-    const float=lerp(-cos(2*angle-.25),cos(2*angle+1.17),run)*amplitude
-    const rebound=sin(2*angle-.96+run*.94)*amplitude
-    const side=-roll*(2.68-1.39*run)
-    hips.position.set(side-2.51*(1-stride)+.29*idle,
-      98.21-stride*(3.21+2.26*run)+min(0,grade)*8-7.2*brake+float*(2.26+.882*run)+.06*idle,-1.33*run-7*brake)
-    hips.rotation.set(.039*stride+.057*run,a*(.143+.047*run)-.065*(1-stride),
-      -.048*(1-stride)-roll*(.057-.023*run)-.007*idle-.043*lean)
+    // The ends of the hair, ribbons and coat swing past the turn before settling.
+    for(let span=min(.08,dt);span>0;span-=1/90){
+      const h=min(span,1/90)
+      sweepRate+=((lean-sweeping)*185-sweepRate*14)*h
+      sweeping+=h*sweepRate
+    }
+    const dash=run*stride
+    for(const hand of grasp){hand.fill(0);hand[0]=.071+.034*stride+.428*dash}
+    const a=cos(angle+.076+run*.131)*amplitude,roll=sin(angle+.088)*amplitude
+    const float=cos(2*angle-3.84-1.37*run)*amplitude
+    const rebound=sin(2*angle-1.21-run*1.12)*amplitude
+    const side=-roll*(2.49-1.27*run),rest=(1-stride)*stand
+    bob=float*(.0068+.0026*run)
+    hips.position.set(side-2.56*rest+.268*idle-1.86*lean,
+      97.87-stride*(1+pace*2.51+run*2.33)+min(0,grade)*11-3.9*stairs-6.41*brake-3.72*abs(lean)+float*(1.85+1.17*run)+.063*idle,
+      -.79*dash-6.1*brake+.43*rest)
+    hips.rotation.set(.024+.057*dash+.021*stride,a*(.157+.042*run)-.104*rest,
+      -.064*rest-roll*(.066-.032*run)-.006*idle-.045*lean)
     inverseHip.copy(hips.quaternion).invert()
-    spine.rotation.set(.014*idle+.022*stride+.103*run+.097*grade+.237*pickup-.029*rebound,-.179*a+.071*(1-stride)-.079*a*run,
-      .01*idle+.041*roll-.109*lean+.054*(1-stride))
-    chest.rotation.set(-.012*idle+.05*run-.009*stride,.031*sin(.91*t)-(.106+.067*run)*cos(angle-.018)*stride,
-      .01*sin(.97*t)+.022*(1-stride)+.033*roll+.017*lean)
-    neck.rotation.set(-.015+tilt*.38-.129*run-.138*pickup+.017*rebound,sway*.28+.179*lean,.011*cos(1.28*t)-.012*roll)
-    head.rotation.set(tilt*.52+.017*sin(1.56*t)-.048*run-.014*float,
-      sway*.72+.042*sin(t*.69)+a*(.14+.09*run)+.081*lean,-.014*sin(.83*t)-.058*(1-stride)+.051*lean)
+    spine.rotation.set(.012*idle-.021+.019*stride+.159*dash+.081*grade+.221*pickup-.02*rebound,
+      -.176*a+.092*rest-.063*a*run+.126*lean,.013*idle+.035*roll-.127*lean+.061*rest)
+    chest.rotation.set(-.01*idle-.012+.056*dash-.009*stride,.022*sin(.91*t)-(.098+.086*run)*cos(angle+.273)*amplitude+.123*lean,
+      .008*sin(.97*t)+.028*rest+.052*roll+.019*lean)
+    neck.rotation.set(-.012+tilt*.38-.166*dash-.126*pickup+.016*rebound,sway*.28+.126*lean,.008*cos(1.28*t)-.016*roll)
+    head.rotation.set(tilt*.52+.016*sin(1.56*t)-.061*dash-.012*float,
+      sway*.72+.037*sin(t*.69)+a*(.106+.104*run)+.119*lean,-.014*sin(.83*t)-.064*rest+.067*lean)
     const shift=sin(t*1.06+.27*cos(1.24*t))
-    eyes.value.set(4.63*Math.tanh(5*shift)+6.72*sway+lean*4,1.4*sin(.57*t),max(0,1-abs((t+.327*sin(t*.56))%4.94-3.78)/.123))
-    const heading=root.rotation.y,c=cos(heading),q=sin(heading)
-    let lowerBy=0
+    const blink=(t+.327*sin(t*.56))%4.94
+    eyes.value.set(4.63*Math.tanh(5*shift)+6.72*sway+lean*8,1.4*sin(.57*t),
+      fade(blink,3.655,3.749)*(1-fade(blink,3.786,3.942)))
+    expression.value.set((.8+.19*cos(1.41*t))*(1-stride),(.08+.05*idle)*(1-stride)+dash*(.47+.34*sin(t*5.3)),.74*dash)
+    let lowerBy=0,catchStep=false
     for(const leg of limbs){
-      const {arm,elbow,hand,thigh,tail,tip,lock,s,plant,goal}=leg
-      const p=(phase+(s>0?.5:0))%1,contact=min(.617,(88-28*stairs)/length)
-      const u=clamp((p-contact)/(1-contact)),swing=sin(PI*u)
-      const land=lerp(-.138,.047,run)
-      const pitch=amplitude*(1-.456*stairs)*(land*(1-fade(p,0,.091)+fade(u,.739,.974))+
-        (.809+.539*run)*fade(p,contact*(.622-.214*run),contact+.102)*(1-fade(u,.237,.828)))
-      const lift=amplitude*lerp(4.07*swing**1.31*(1.41-.82*u),swing**1.97*(30.2-10.84*u),run)
-      let yaw=s*lerp(.213+.047*s,.091-.047*run,stride)
-      let x=lerp(s*11.84+1.49,s*(4.49-.857*run+1.4*swing),stride)
-      let z=lerp(7.21*s+1.63,atHeel+length*(fade(u,0,1)-p)-13.6*run*sin(PI*fade(u,0,.454)),stride)
-      // Keep the planted sole in world space through curved paths. Blend out
-      // its residual offset on toe-off, and recover from a reversal or a warp.
-      const support=ground&&stride>.12&&speed>.085
-      if(!support)leg.planted=false
-      if(support&&p<contact&&!leg.planted){
-        plant.set(root.position.x+(c*x+q*z)*.01,heading+yaw,root.position.z+(c*z-q*x)*.01)
-        leg.planted=true
+      const {arm,elbow,hand,thigh,tail,tip,lock,s,plant,goal,last,from}=leg
+      const p=(phase+(s>0?.5:0))%1
+      const contact=min(.614,(89.5-3.45*run-34*stairs)*(1-.287*pivot)/length)
+      const localX=v=>100*((v.x-root.position.x)*c-(v.z-root.position.z)*q)
+      const localZ=v=>100*((v.x-root.position.x)*q+(v.z-root.position.z)*c)
+      let yaw=s*(.164+.056*stand*s),x=s*9.33+stand*.72,z=stand*10.63*s+.41
+      let pitch=0,lift=0,swing=0
+      if(moving){
+        // Commit the contact length at heel strike. Changing pace must not rewind a free leg.
+        yaw=s*(.087-.055*run)
+        x=s*(4.36-.55*run)+lean*2.4
+        if(p<leg.p||!leg.release&&!leg.planted){
+          leg.launch=false
+          leg.span=length*contact
+          leg.distance=p*length
+          plant.set(root.position.x+(c*x+q*(heel-leg.distance))*.01,heading+yaw,root.position.z+(c*(heel-leg.distance)-q*x)*.01)
+          if(!warp&&leg.lift<.64){
+            // A heel already brushing the surface should finish landing where it was.
+            const hold=(1-fade(leg.lift,.16,.64))*min(1,pivot*3.7+abs(pickup)*10)
+            const roll=toeRoll(leg.pitch)
+            plant.x=lerp(plant.x,last.x-.01*roll*sin(last.y),hold)
+            plant.z=lerp(plant.z,last.z-.01*roll*cos(last.y),hold)
+            plant.y+=headingGap(last.y-plant.y)*hold
+          }
+          leg.planted=true
+          leg.release=0
+        }else if(leg.planted)leg.distance+=dt*speed*100
+        leg.p=p
+        const turnOut=headingGap(plant.y-heading-yaw)
+        const extent=clamp((-localZ(plant)-15)/(47-12*stairs))
+        const load=leg.release?1:max(leg.distance/leg.span,p/.614,extent)
+        if(!leg.release&&load>=1)leg.release=clamp(p-min(1,load-1)*leg.span/length,.14,.614)
+        const u=leg.release?clamp((p-leg.release)/(1-leg.release)):0
+        swing=sin(PI*u)
+        const [wp,wh,wa]=sample(walkKeys,u),[rp,rh,ra]=sample(runKeys,u)
+        const path=lerp(wp,rp,run)
+        const stance=lerp(-.171,.033,run)*(1-fade(load,0,.19))
+          +lerp(.695,.742,run)*fade(load,.623-.192*run,1)
+        pitch=amplitude*(1-.44*stairs)*(u?lerp(wa,ra,run):stance)
+        lift=amplitude*(lerp(wh,rh,run)+pivot*2.14*swing)
+        x+=swing*(s*(1.29+.29*run)+4*lean)
+        z=heel+length*(path-contact-u*(1-contact))
+        if(leg.planted){
+          const rotate=fade(abs(turnOut),.14,1.23)
+          const stay=1-fade(u,0,.41),grip=stay*(1-rotate)
+          // Shorten the step as we pivot, then take weight on the new heading.
+          const stanceZ=heel-lerp(leg.distance,length*min(p,contact),rotate)
+          x+=clamp(localX(plant)-x,-14,14)*grip
+          z=lerp(z,stanceZ+length*path,stay)+clamp(localZ(plant)-stanceZ,-14,14)*grip
+          yaw+=clamp(turnOut,-.71,.71)*grip
+          lift+=(sin(PI*rotate)*(2.49+1.65*run)+rotate*1.12)*(1-fade(u,0,.346))
+          if(rotate===1&&!leg.release){
+            // Rebase the footprint without rewinding the heel-to-toe roll.
+            leg.distance=heel-stanceZ
+            leg.span=max(1,leg.distance/max(.01,load))
+            plant.set(root.position.x+(c*x+q*z)*.01,heading+yaw,root.position.z+(c*z-q*x)*.01)
+          }
+          if(u>=.41)leg.planted=false
+        }
+        // The high heel rocks onto its supporting toe, then lifts clear.
+        const rollZ=toeRoll(pitch)*(1-fade(u,.091,.51))
+        x+=rollZ*sin(yaw);z+=rollZ*cos(yaw)
+        if(leg.launch){
+          const k=clamp((p-.654)/.346),blend=fade(k,0,1)
+          const arc=sin(PI*k),twist=headingGap(from.y-heading-yaw)
+          z=lerp(localZ(from),heel+(1-p)*length+rollZ*cos(yaw),blend)
+          x=lerp(localX(from),x,max(blend,fade(abs(twist),.07,1.35)))
+          yaw+=twist*(1-blend)
+          lift=leg.fromLift*(1-blend)+arc*(4.6+6.9*run)*pace
+          pitch=lerp(leg.fromPitch,pitch,blend)
+        }else if(start<leg.duration&&!warp){
+          const blend=1-fade(start,0,leg.duration*(1-.42*pivot))
+          x+=clamp(localX(from)-x,-33,33)*blend
+          z+=clamp(localZ(from)-z,-81,81)*blend
+          pitch=lerp(pitch,leg.fromPitch,blend)
+          yaw+=headingGap(from.y-heading-yaw)*blend
+          lift=lerp(lift,leg.fromLift,blend)
+        }
+      }else if(stopping){
+        const k=clamp((stop-leg.delay)/leg.duration),f=fade(k,0,1)
+        const dx=localX(from)-x,dz=localZ(from)-z,d=Math.hypot(dx,dz)
+        x+=dx*(1-f);z+=dz*(1-f)
+        yaw+=(1-f)*headingGap(from.y-heading-yaw)
+        const arc=sin(PI*k)*clamp(d*.041)
+        const bracing=leg.delay>0
+        const rollToToe=max(0,1.021*fade(-localZ(from),14,63)-leg.fromPitch)
+        const heelUp=leg.fromPitch+(bracing?rollToToe*fade(stop,0,.076):0)
+        pitch=heelUp*(1-f)+.189*arc
+        if(bracing){
+          const roll=(heelUp-leg.fromPitch)*.5,mid=heelUp-roll
+          const shift=2*sin(roll)*(21.73*sin(mid)+10.61*cos(mid))*(1-f)
+          x+=shift*sin(yaw);z+=shift*cos(yaw)
+        }
+        lift=leg.fromLift*(1-fade(stop,0,bracing?.092:leg.duration))+arc*(2.9+.095*min(d,63))
+        if(stop>=leg.delay+leg.duration&&stop-dt<leg.delay+leg.duration&&d>12)catchStep=true
       }
-      if(leg.planted){
-        const dx=(plant.x-root.position.x)*100,dz=(plant.z-root.position.z)*100
-        const grip=fade(stride,.12,.7)*(1-fade(u,0,.336))
-        const along=dx*q+dz*c+length*fade(u,0,1)-13.6*run*sin(PI*fade(u,0,.454))
-        x+=clamp(dx*c-dz*q-x,-9,9)*grip
-        z+=clamp(along-z,-13,13)*grip
-        yaw+=clamp(plant.y-heading-yaw,-.537,.537)*grip
-        if(p>=contact&&u>=.336)leg.planted=false
+      // Clear the opposite ankle during an inside pivot.
+      if(moving&&s*x<4.23){
+        const inside=fade(abs(z),29,7)*(.5+.5*fade(lift,0,1.29))
+        x=lerp(x,4.23*s,inside*max(pivot,fade(abs(lean),.046,.24)))
       }
-      // Roll over the heel, then around the actual ball of the heeled boot.
-      const rollZ=((pitch<0?-1.7:21.73)*(1-cos(pitch))+10.61*sin(pitch))*(1-fade(u,.085,.51))
-      x+=rollZ*sin(yaw);z+=rollZ*cos(yaw)
+      last.set(root.position.x+(c*x+q*z)*.01,heading+yaw,root.position.z+(c*z-q*x)*.01)
+      leg.lift=lift
       let height=0
       if(ground){
         const cp=cos(pitch),sp=sin(pitch),cy=cos(yaw),sy=sin(yaw)
@@ -529,9 +794,9 @@ export function createYinling(tex,kit){
         }
         height=max(bottom(-1.7,11),bottom(19.12,10.73),bottom(21.73,10.61),bottom(23.5,9.93))-sole(pitch)
         // Anticipate the next riser while the foot is airborne.
-        if(u&&stairs){
+        if(lift>.01&&stairs){
           const ahead=ground(x,z+(grade>0?24:-2),false)
-          height=max(height,ahead+stairs*swing**.7*(25-6*run))
+          height=max(height,ahead+stairs*(moving?swing:fade(lift,0,3))**.69*(20.6-8*run))
         }
       }
       goal.set(x,lift+height,z)
@@ -540,34 +805,42 @@ export function createYinling(tex,kit){
       // boot rather than straightening the knee and letting the heel hover.
       hip.copy(thigh.position).applyQuaternion(hips.quaternion).add(hips.position)
       const span=sqrt(max(0,sq(upper+lower-.089)-sq(x-hip.x)-sq(z-hip.z)))
-      const weight=1-fade(lift,.1,3.2)
+      const weight=1-fade(lift,.36,3.2+8.2*stairs)
       lowerBy=max(lowerBy,(hip.y-goal.y-sole(pitch)-span)*weight)
-      const drive=cos(p*tau-.179)*amplitude,lag=cos(p*tau-.483)*amplitude
-      const out=max(0,drive)
-      arm.rotation.set(.102+.097*run+.22*pickup+(.376+.549*run)*drive+.036*s*(1-stride),s*(.051-.171*run-.071*stride),
-        s*(.091+.009*idle+.081*out+.091*run*out)-.038*roll+.035*lean)
-      elbow.rotation.set(-.259-.051*stride-.607*run+(.131+.208*run)*lag+.063*s*(1-stride),s*(.039-.107*run),0)
-      hand.rotation.set(.118+.068*lag-.131*run,s*(.367-.199*run+.095*lag)+.11*(1-stride),s*(-.14-.051*lag+.032*idle))
-      lock.rotation.set(-.038-.131*stride-.07*float,.046*lean,s*(.019*sin(t*1.8+s)+.033*stride)+.124*lean)
-      tail.rotation.set(.044+.048*sin(t*1.63+s)+.167*stride+.312*run+.217*pickup-.074*lag+.043*rebound,.057*idle+lean*.25,
-        s*(.012+.026*sin(t*1.7-s)+stride*.058-.084*out)+.167*sweeping)
-      tip.rotation.set(.054*sin(t*1.64-s)+.133*drive+.172*trailing-.071*float,-.19*sweeping,.063*cos(t*1.95)+.261*sweeping)
+      const armCycle=angle+(s>0?PI:0)
+      const drive=cos(armCycle+.113+.123*run)*amplitude,lag=cos(armCycle-.164+.06*run)*amplitude
+      const out=max(0,drive),reach=max(0,-drive)
+      arm.rotation.set(.067+.085*stride+.13*dash+.12*pickup+(.321+.396*run)*drive-.165*run*reach+.088*s*rest+.019*idle,
+        s*(.068-.292*dash-.031*stride+.092*drive)+.101*lean,
+        s*(.051+.01*idle+.058*out+.066*dash*out-.021*reach)-.032*roll+.107*lean)
+      elbow.rotation.set(-.326-.091*stride-.829*dash+(.151+.132*run)*lag-.119*reach+.081*s*rest,
+        s*(.057-.114*dash-.041*lag),s*(.014+.061*dash))
+      hand.rotation.set(.172+.143*lag-.136*dash+.053*sin(armCycle-.43)*amplitude+.022*idle,
+        s*(.294-.19*dash+.139*lag)+.187*rest,s*(-.12-.081*lag+.041*idle))
+      lock.rotation.set(-.049-.146*stride-.062*float+.082*brake,.049*lean,s*(.02*sin(t*1.81+s)+.043*stride)+.104*lean)
+      tail.rotation.set(.057+.039*sin(t*1.63+s)+.136*stride+.272*dash+.127*pickup-.135*lag+.062*rebound,.044*idle+lean*.224,
+        s*(.012+.019*sin(t*1.7-s)+stride*.071-.081*out)+.167*sweeping)
+      tip.rotation.set(.055*sin(t*1.67-s)+.152*drive+.177*trailing-.069*float,-.19*sweeping,.056*cos(t*1.92)+.24*sweeping)
     }
-    hips.position.y-=min(14,lowerBy)
+    sink=max(min(14,lowerBy),sink-dt*45)
+    hips.position.y-=sink
     for(const leg of limbs){
       const {x,y,z}=leg.goal
       positionLeg(leg,x,z,y,leg.pitch,leg.yaw)
     }
-    hairRoot.rotation.set(.049+.103*stride-.11*tilt+.036*rebound,-sway*.56,.037*sin(t*1.52)+lean*.084)
-    hairMid.rotation.set(.054*rebound+.025*sin(t*1.06)+trailing*.224,-.12*a-.163*sweeping,.063*sin(1.54*t-.63)+.069*a+sweeping*.212)
+    liftHem()
+    hairRoot.rotation.set(.049+.103*stride+.048*dash+.115*pickup-.11*tilt+.036*rebound,-sway*.56,.037*sin(t*1.52)+lean*.084)
+    hairMid.rotation.set(.054*rebound+.025*sin(t*1.06)+trailing*.273,-.12*a-.163*sweeping,.063*sin(1.54*t-.63)+.069*a+sweeping*.212)
     for(const [i,lock] of curls.entries()){
       const s=both[i]
+      ribbons[i].rotation.set(.08+.389*trailing+.046*sin(2.6*t+s)+.127*rebound,-.071*s+.117*sweeping,
+        s*(.045+.054*sin(2.1*t+s)+.124*trailing)+.22*sweeping-.089*roll)
       lock.rotation.set(.061*sin(t*1.6+s)+.089*float+.102*trailing,.108*a+.067*idle-.148*sweeping,
-        .047*sin(t*1.47+s)-.139*roll+s*.174*trailing)
+        .047*sin(t*1.47+s)-.139*roll+s*.174*trailing+.093*sweeping)
     }
-    hairTip.rotation.set(.041*sin(t*1.79)+.12*float+.143*(trailing-run)-.416*brake,.137*roll+.067*idle-.221*sweeping,
+    hairTip.rotation.set(.041*sin(t*1.79)+.12*float+.143*(trailing-dash)-.332*brake,.137*roll+.067*idle-.221*sweeping,
       .055*sin(t*1.44-1.42)-.089*roll+.213*sweeping)
-    return step&&speed>.23
+    return step&&speed>.23||catchStep
   }
   pose(0,1,0)
   // Two links to the wrist. Targets are local to the character, including during a turn.
@@ -674,7 +947,8 @@ export function createYinling(tex,kit){
   function combat(t,{family='katana',motionPose:g=null,ward=false,wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0,eyeView=false,narrow=0,multi=false,arc=null,sheath=null,feet=null,thrust=false,ready=null,hold=0}){
     const idle=sin(t*2.72),flow=sin(t*1.57),air=wind+follow*.66+hop+.42*dodge
     rig.rotation.set(0,0,0);rig.position.set(0,0,0)
-    grade=stride=lean=sweeping=trailing=0
+    grade=stride=lean=sweeping=sweepRate=recovery=trailing=run=pace=bob=sink=0
+    moving=stopping=false
     for(const leg of limbs)leg.planted=false
     grasp[0][0]=1
     const step=feet?.step||0,spring=feet?.spring||0,settle=feet?.sink||0,pivot=feet?.pivot||0
@@ -716,6 +990,7 @@ export function createYinling(tex,kit){
     neck.rotation.set(-.018-.033*guard+.19*bow-.154*leanIn,.136-.192*twist,.016*flow)
     head.rotation.set((.073+.154*(sheath||0)+.054*snap)*pivot-.034+.023*flow-.426*leanIn-.21*hit+.287*bow+.113*draw,
       .134-.478*twist-.26*cast-.51*win-.267*pivot-.21*drive,-.02-.09*wind+.1*hit-.197*bow)
+    expression.value.set(.92*win,.41*hit+.55*max(strike,swing)+.13*wind,.37+.53*max(strike,guard,wind))
     eyes.value.set(4.85+.63*flow-4.1*pivot,-1.84+hop*.59+3.6*pivot,max(bow,hit*.87,(1-pivot)*(1-abs(t%4.16-2.63)/.109)))
     for(const {s,arm,elbow,hand,thigh,shin,foot,tail,tip,lock} of limbs){
       const main=s<0
@@ -829,6 +1104,7 @@ export function createYinling(tex,kit){
       tail.rotation.set(.08+.03*idle+.403*air+(thrust?.48*swing:0)-.13*hit+.1*back,.12*flow+.386*(wind-follow),s*(.022+.018*flow+.19*air+.26*bow))
       tip.rotation.set(.12*flow+.24*follow-.61*k,-.23*air,.04*flow+.187*(wind-follow)+s*.24*k)
     }
+    liftHem()
     if(family!=='katana')weaponHands(family,g,cast,guard,win,fall,eyeView)
     if(vault&&!eyeView){
       // Rotate the solved pose about the pelvis instead of the ground pivot.
@@ -838,6 +1114,7 @@ export function createYinling(tex,kit){
     hairRoot.rotation.set(.083+.135*wind+.087*follow-.47*bow+.294*step+(thrust?.255*swing:0),-.114-.19*twist+.32*sin(pivot*PI),.039*flow+.097*wind-.195*twist)
     hairMid.rotation.set(.023*idle+.167*air+.217*step-.22*hit-.31*bow,.167*(wind-follow)-.176*twist,.04*flow+.29*follow-.327*twist+.474*spring-.41*sin(pivot*PI)+.466*airflow)
     hairTip.rotation.set(.058*flow+.299*charge+.263*follow-.19*hit-.249*spring,.14*idle-.28*follow,.066*idle+.219*wind-.183*twist)
+    for(const [i,ribbon] of ribbons.entries())ribbon.rotation.set(.067+.051*flow+.32*step+.249*air-.166*hit,-.071*both[i]-.19*twist,.266*airflow+both[i]*(.054+.15*air))
     for(const [i,lock] of curls.entries())lock.rotation.set(.04*idle+.14*air,.098*flow-.27*wind,both[i]*(.037*flow+.164*air))
   }
   // Keep the complete silhouette in the wet floor reflection, even at eye level.
@@ -846,5 +1123,5 @@ export function createYinling(tex,kit){
     eyesOnly=on
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
-  return {root,pose,combat,grip,offhand:limbs[1].hand,head,firstPerson}
+  return {root,pose,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
 }

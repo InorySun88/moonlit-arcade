@@ -142,7 +142,7 @@ async function boot(){
   }catch{}
   motion.checked=!reduced
   let entrance=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
-  let look=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,lastWalk=0,walkSpeed=0,light=false,sprint=false,portrait=false
+  let look=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,portrait=false
   let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
@@ -155,7 +155,7 @@ async function boot(){
     mount(trip.map)
     yaw=saved.yaw;pitch=-.068;heading=PI-yaw;shoulder=.384
     player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
-    velocity.setScalar(0);portrait=false;entrance=null
+    velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null
     currentRoom=-1;stamp()
   }
   function startWalk(){
@@ -199,7 +199,7 @@ async function boot(){
     held.clear()
     velocity.set(0,0,0)
     stick.x=stick.z=0
-    turn=0
+    turn=walkSpeed=intent=0
     stamp()
     locationText()
     controls()
@@ -275,7 +275,7 @@ async function boot(){
       const t=clamp((dist-.67)/1.1)
       const baseline=lerp(lerp(1.603,1.249,t),.914,fade(dist,1.66,3.07))
       const radius=dist*(mobile?(portrait==='close'?1.24:portrait?1.056:1.26):1)
-      const sway=.013*bob*clamp(velocity.length()/2.5)*sin(lastWalk*8.28)
+      const sway=bob*hero.bob
       const fwd=forward(),side=right()
       const offset=shoulder*min(1,aspect*.59)*min(1,dist/1.33)
       const pivot=V(player.x,player.y+baseline+sway,player.z)
@@ -311,7 +311,8 @@ async function boot(){
     hero.root.visible=view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283
   }
   function move(dt){
-    walkSpeed=0
+    if(!dt)return
+    walkSpeed=intent=0
     if(view==='title')return
     const turnKey=active('ArrowRight')-active('ArrowLeft')
     yaw+=turnKey*dt*1.58
@@ -323,6 +324,11 @@ async function boot(){
     const travel=forward().multiplyScalar(v*(view==='free'?cos(pitch):1)).addScaledVector(right(),h)
     if(view==='free')travel.y=v*sin(pitch)+active('KeyE')-active('KeyQ')+active('Space')-active('KeyC')
     travel.clampLength(0,1).multiplyScalar(view==='free'?(run?14:4.5):(run?4.15:1.69))
+    // Brake into a sharp pivot, then drive out along the new heading.
+    if(view==='walk'&&(v||h)){
+      const angle=Math.abs(wrap(Math.atan2(travel.x,travel.z)-heading))
+      travel.multiplyScalar(1-.81*fade(angle,.73,2.58))
+    }
     velocity.lerp(travel,response(dt,view==='free'?10:13))
     if(velocity.lengthSq()<.0001)velocity.set(0,0,0)
     if(view==='free'){
@@ -334,10 +340,14 @@ async function boot(){
       map.walk(player,velocity.x*dt,velocity.z*dt,.29,events.blocks)
       const moved=Math.hypot(player.x-a.x,player.z-a.z)
       walkSpeed=dt?moved/dt:0
-      lastWalk+=moved
-      const delta=walkSpeed>.146?wrap(Math.atan2(player.x-a.x,player.z-a.z)-heading):0
-      heading+=response(dt,15.5)*delta
-      turn=lerp(turn,delta,response(dt,11))
+      intent=travel.length()
+      // Let the eyes lead on a reversal, but face the actual path when sliding along a wall.
+      const blocked=Math.hypot(player.x-a.x-velocity.x*dt,player.z-a.z-velocity.z*dt)>.13*dt
+      const target=blocked?Math.atan2(player.x-a.x,player.z-a.z):Math.atan2(travel.x,travel.z)
+      const delta=intent>.032&&walkSpeed>.021?wrap(target-heading):0
+      const pivot=clamp(response(dt,16)*delta,-13.2*dt,13.2*dt)
+      heading+=pivot
+      turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
     }
   }
@@ -392,7 +402,7 @@ async function boot(){
     }
     nearby.color.setHex(0xffad63)
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
-    if(hero.pose(time,dt,walkSpeed,turn,look,view==='title'?.018:0,view==='walk'&&!ride?support:null))audio.step()
+    if(hero.pose(time,dt,walkSpeed,turn,look,view==='title'?.018:0,view==='walk'&&!ride?support:null,walkSpeed?intent:0))audio.step()
     const pos=camera.position
     U.hero.value.copy(player)
     U.torch.value=light?1:0
@@ -436,6 +446,7 @@ async function boot(){
     function release(){
       held.clear()
       velocity.setScalar(0)
+      walkSpeed=intent=turn=0
       stick.x=stick.z=0
       $('stick').firstElementChild.style.transform=''
       pointers.clear()
@@ -454,7 +465,8 @@ async function boot(){
     const display=bindFullscreen(txt,release)
     play=createPlay({trip,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences:()=>open(prefs),sound:audioToggle,translate:txt})
     for(const modal of [prefs,chart,liftMenu,$('satchel'),$('sparring')]){
-      modal.onclose=()=>{release();wake();graphics.focus({preventScroll:true})}
+      // Input was cleared on entry. The close event can arrive after a fresh movement key.
+      modal.onclose=()=>{wake();graphics.focus({preventScroll:true})}
       modal.addEventListener('click',e=>{
         const r=modal.getBoundingClientRect()
         if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()

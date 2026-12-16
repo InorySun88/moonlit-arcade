@@ -1,5 +1,5 @@
 import {G,W,catalog,actual,equipment} from './rpg.js'
-import {families,keys,cardRule,forecast,disciplines,guide,available,useBonus} from './combos.js'
+import {families,keys,cardRule,forecast,disciplines,guide,available,useBonus,usesHeat,coolingRate} from './combos.js'
 export const html=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export function illustration(id,phase='normal'){
   // The three rose trials are forms of the same witch.
@@ -48,7 +48,11 @@ export const styleOptions=Object.entries(families).map(([family,name])=>{
   const options=Object.entries(disciplines).filter(([,d])=>(d.family||'katana')===family)
   return '<optgroup label="'+name+'">'+options.map(([key,d])=>'<option value="'+key+'">'+name+' · '+html(d.name)+'</option>').join('')+'</optgroup>'
 }).join('')
-const rules=()=>'<h3>热量与过热</h3><p>'+html(guide())+'终结技清热并强制结束回合。主动结束时，最多保留100%热量，再散热45%。新回合已利用量归零。</p>'+
+const rules=()=>'<h3>热量与过热</h3><p>'+html(guide())+'</p>'+
+  '<h3>散热与追击</h3><p>交回合后每秒散热50%，归零时轮到你。每利用1%热量，散热速度提高1%，还能叠加本轮最强的散热增益。敌人行动时暂停散热，剩余多少热量就增加多少易伤。30%热量时承受130%攻击伤害，护盾再吸收伤害。</p>'+
+  '<p>敌方攻击命中后会追击，每名敌人每轮散热只能加热一次，最多加至当前上限。闪避或防反可以截断连击。</p>'+
+  '<h3>三类终结技</h3><p>升温终结增加100%热量。连续升温每击加15%，直到过热。连续利用每击利用20%，直到可用量耗尽，过热也能发动。连续型的最后一击可用剩余量发动。</p>'+
+  '<h3>迎击与防反</h3><p>一闪按热量、回澜按已利用量、金垒按立盾后的护盾增伤。主动交回合，遇攻击反击全体，立即抢回合，保留热量、上限、已利用量与增益。敌方没有出手攻击时正常散热。</p>'+
   '<h3>利用热量</h3><p>可用热量 = 当前热量 − 已利用量。增益、减益只占用可用热量，当前热量不变。强攻与终结技看当前热量。每累计利用10%，强攻增伤4%，终结技增伤8%，最多十档。</p>'+
   '<p>例　热量70%，已用20%，还可利用50%。热切后仍可利用50%，保留强攻8%和终结16%的增伤。冷切后可重新利用70%，这两项加成从零计算。</p>'+
   '<h3>换武与连段</h3><p>装备决定起手武器。冷热切都保留热量、增益、浮空、连段和伤害补正，武器各有手牌与牌堆。每回合每种武器限换入一次，起手不计。Lv.5 解锁轮回换武，每场可重置一次换入记录。</p>'+
@@ -108,7 +112,7 @@ export function createSatchel(trip,refresh,train){
       if(pool==='all')return true
       if(pool==='deck')return n.has(id)
       if(pool==='link')return c.link
-      if(pool==='utilize')return c.move?.use||c.move?.counter
+      if(pool==='utilize')return usesHeat(c.move)||c.move?.counter
       if(pool==='strong')return c.gate
       return c.move?.school===pool
     }).sort((a,b)=>Number(assigned.has(b))-Number(assigned.has(a))).map(id=>{
@@ -135,6 +139,7 @@ export function createSatchel(trip,refresh,train){
         const stat=b.challengeStats,values={turns:b.turn,damageTaken:stat.damage,cards:stat.cards,moves:stat.moves,steals:stat.steals,breaks:b.breakCount||stat.breaks,noPotion:b.potionsUsed}
         return '<p>'+html(c.name)+'　'+(values[c.metric]||0)+' / '+html(c.min??c.max??0)+'　·　碎片 × '+c.fragments+'</p>'
       }).join('')
+      const follow=G.court.pursuit(foe,b.turn),rate=coolingRate(s)
       const phase=G.bossArtPhase(s,foe,intent),limit=G.court.limit(b,foe),boss=b.monsterData[foe.monsterId]?.demoStats
       return '<div class="strip">'+btn+'</div><div class="scroll locker"><img class="foeArt" alt="" src="'+illustration(foe.monsterId,phase)+'"><h3>'+html(foe.name)+'　Lv. '+foe.level+'</h3>'+
         '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+foe.atk+'　防御 '+G.bossDefense(s)+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
@@ -142,11 +147,13 @@ export function createSatchel(trip,refresh,train){
         (boss?.fieldBoss&&boss.burstSkill?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
         (foe.lockCast?'<p>蓄力锁血时可以继续连段，攻击造成双倍失衡，终结技造成四倍失衡。打满失衡可打断施法。</p>':'')+
         '<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>'+
+        (!b.summon&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
         (tasks?'<h3>本轮挑战</h3>'+tasks:'')+
         '<h3>银绫　Lv. '+s.lv+'</h3><p>攻击 '+s.atk+'　防御 '+s.def+'　护盾 '+b.block+'　命中连击 '+b.comboHits+'</p>'+
         '<p>暴击 '+meter(s.crit*100)+'%　格挡 '+meter(s.block*100)+'%　闪避 '+meter(s.dodge*100)+'%</p>'+
         '<h3>'+html(families[b.arm])+'　热量 '+b.heat+'% / '+b.heatCap+'%　补正 '+b.scale+'%</h3>'+
         '<p>已利用 '+b.heatUsed+'%　可用 '+available(b)+'%　强攻 +'+useBonus({gate:true},b.heatUsed)+'%　终结 +'+useBonus({finish:true},b.heatUsed)+'%</p><p>'+html(G.combos.count(b))+'</p>'+
+        (!b.summon?'<p>散热速度 '+rate+'%/秒　·　预计 '+(b.heat/rate).toFixed(2)+' 秒后行动（不含敌方行动及追加热量）</p>':'')+
         '<p>本回合已换入　'+html(b.entered.map(k=>families[k]).join('、')||'无')+'</p>'+rules()+
         '<p>点击敌人或头像锁定目标。演出时可预选下一张，再点取消。每回合限用一次回复药。</p><p>键鼠　上拖或 1–9 出牌　空格结束回合或跳过演出　Q 用药　A 自动战斗</p>'+
         '<p>触控　轻触查看详情，再次点击或向上滑动出牌。</p></div>'

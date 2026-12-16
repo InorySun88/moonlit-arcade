@@ -34,28 +34,34 @@ H.startBattle=(s,context)=>{
 H.cardReason=(s,i)=>{
   const b=s.battle
   if(!b||b.summon)return prior.cardReason(s,i)
-  return G.combos.reason(s,def(s,b.hand[i]))
+  return b.resolving?'正在结算':G.combos.reason(s,def(s,b.hand[i]))
 }
 H.cardCost=(s,id)=>s.battle?.summon?prior.cardCost(s,id):0
 H.playCard=(s,i)=>{
   const b=s.battle,turn=b?.turn,d=b&&def(s,b.hand[i])
   const result=prior.playCard(s,i)
   if(!result.ok||!b||s.battle!==b||b.turn!==turn||b.summon)return result
-  if(d.move?.finish||d.move?.counter||!b.freePractice&&b.heat>=b.heatCap){
+  if(d.move?.counter){
     const next=G.endTurn(s)
     return {...result,...next,forcedTurn:true}
   }
   return result
 }
+const potion=G.potion
+G.potion=s=>G.combos.overheated(s.battle)?no(G.combos.heatLock):potion(s)
 H.autoTurn=s=>{
   const b=s.battle
   if(!b)return no('尚未开战')
   if(b.summon)return prior.autoTurn(s)
   const turn=b.turn
   if(s.hp<s.maxhp*.38&&s.potions&&!b.potionUsed)G.potion(s)
+  let finishing=false
   while(s.battle===b&&b.turn===turn){
     const i=G.combos.hint(s)
-    if(i<0)return G.endTurn(s)
+    const move=i>=0&&def(s,b.hand[i]).move
+    // Auto protects the recovery window after a finisher. Manual chains stay unrestricted.
+    if(i<0||finishing&&!move?.use)return G.endTurn(s)
+    if(move?.finish)finishing=true
     const result=G.playCard(s,i)
     if(!result.ok)return result
   }
@@ -69,6 +75,8 @@ H.setDeck=(s,id,delta)=>{
   return G.arsenal.edit(s,{cards:next})
 }
 H.dispatch=(s,a)=>{
+  // Selecting the target of a usable debuff is still allowed.
+  if(G.combos.overheated(s.battle)&&!['play','endTurn','selectEnemy','auto','loadCheckpoint'].includes(a.type))return no(G.combos.heatLock)
   if(a.type==='weaponDeck'||a.type==='katanaPreset')return G.arsenal.edit(s,a)
   if(a.type==='armWeapon')return G.arsenal.arm(s,a.family)
   if(['salvage','upgrade'].includes(a.type)&&s.items.find(g=>g.uid===a.uid)?.loan)return no('演武武器为借用装备')
@@ -101,18 +109,19 @@ function enemyAttack(s,source,hit){
   const b=s.battle,st=b.isshin
   if(!st&&G.rng(s)>=s.dodge){hit();return false}
   if(st?.reacted)return true
-  b.events.push({type:'evade',target:'player',turn:b.turn,source})
-  G.trigger(s,'evade',{})
+  const parry=st?.card.move.metric==='shield'
+  b.events.push({type:parry?'parry':'evade',target:'player',turn:b.turn,source})
+  G.trigger(s,parry?'block':'evade',{})
   if(!st)return true
   st.reacted=true
   const d=st.card,id=d.origin||d.id
-  b.events.push({type:'card-start',id,instanceId:d.id,name:d.name+'反击',presentation:true,
+  b.events.push({type:'card-start',id,instanceId:d.id,name:d.name+'反击',presentation:true,bonus:st.bonus,heat:b.heat,
     artId:st.sheathed?'katana_sheathe_isshin':id,targetSide:'enemy',targetMode:'all',targets:b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId),forced:true,turn:b.turn})
   b.cancelHits=false
   b.comboHits=0
   G.effect(s,{op:'damage',targetMode:'all',mult:st.mult},{source:'player',card:d,counter:true,guaranteedHit:true})
   b.counterReady={boost:st.boost,hits:b.comboHits,id:d.id,style:d.move.school,power:d.move.counter,target:source}
-  G.log(s,d.name+'反击 · 抢回合，整段伤害+'+st.boost+'%')
+  G.log(s,d.name+'反击增伤+'+st.bonus+'% · 保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%')
   return true
 }
 G.katana={origin,onDamage,enemyAction,enemyAttack}

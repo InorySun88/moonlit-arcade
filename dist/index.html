@@ -69,6 +69,7 @@
   <div class="setting"><label for="quality">Quality</label><select id="quality"><option value="0">Performance</option><option value="1" selected>Balanced</option><option value="2">Cinematic</option></select></div>
   <div class="setting"><label for="ev">Exposure</label><input type="range" id="ev" min="-1.5" max="1.5" value="0" step=".1"><output for="ev">0 EV</output></div>
   <div class="setting"><label for="lens">Field of view</label><input type="range" id="lens" min="30" max="74" value="48"><output for="lens">48°</output></div>
+  <div class="setting"><label for="cameraDistance">Camera distance</label><input type="range" id="cameraDistance" min="0.54" max="5.4" step="0.01" value="1.62"><output for="cameraDistance">1.62 m</output></div>
   <div class="setting"><label for="reflection">Wet reflections</label><input type="checkbox" id="reflection" checked></div>
   <div class="setting"><label for="motion">Camera sway</label><input type="checkbox" id="motion" checked></div>
   <div id="help"></div>
@@ -113,6 +114,11 @@
   <div id="skill" aria-live="polite"></div>
   <div id="numbers" aria-live="polite"></div>
   <div id="leftDock"><div id="resources"></div><div id="remedies"></div></div>
+  <div id="recovery" hidden>
+    <div><strong></strong><b></b><em></em></div>
+    <div class="coolTrack" role="meter" aria-label="剩余热量" aria-valuemin="0"><i></i></div>
+    <p></p>
+  </div>
   <div id="comboGuide" role="status" hidden></div>
   <div id="hand" aria-label="手牌"></div>
   <div id="explain" hidden></div>

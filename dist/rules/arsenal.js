@@ -83,12 +83,12 @@ function migrate(s){
     if(s.battle&&!s.battle.arm)convertBattle(s)
   }
   const b=s.battle
-  if(b?.arm&&b.heatCap==null){
+  if(b?.arm&&(b.coolingBuff==null||b.heatCap==null)){
     // Old battles snapshot every physical card. Keep the instance IDs and pile order.
-    b.heatCap=Math.min(500,100*(1+(b.swaps||0)))
-    b.heatUsed=0
-    b.heat=Math.min(b.heat,b.heatCap-1)
-    b.lastUsed=!!b.cooled
+    b.heatCap??=Math.min(500,100*(1+(b.swaps||0)))
+    b.heatUsed??=0
+    b.coolingBuff=0
+    b.lastUsed??=!!b.cooled
     delete b.cooled
     for(const d of Object.values(b.cardData)){
       const updated=cards[d.origin||d.id]
@@ -205,7 +205,7 @@ function fill(s,opening=false,style){
   const attack=d=>d.move?.power&&!d.gate
   const change=d=>d.link&&targets(b,d.link).length
   const aid=d=>d.move?.use>0
-  const finale=d=>d.move?.finish&&d.gate<=b.heat
+  const finale=d=>d.move?.finish&&!G.combos.reason(s,d)
   const count=match=>b.hand.filter(id=>match(G.definition(s,id))).length
   // Draw from real piles. At a fresh deal exchange only redundant cards for missing roles.
   function ensure(match,n=1){
@@ -229,8 +229,10 @@ function fill(s,opening=false,style){
   }
   if(style)ensure(d=>d.move?.school===style&&!d.move.finish)
   if(b.heat>=60)ensure(finale)
-  if(b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
-  if(b.heat<b.heatCap)ensure(attack)
+  if(b.heat<b.heatCap){
+    if(b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
+    ensure(attack)
+  }else if(b.heatUsed<b.heat)ensure(d=>aid(d)&&!G.combos.reason(s,d))
   const missing=size-b.hand.length
   if(missing>0)G.effect(s,{op:'draw',amount:missing})
   while(b.hand.length>max)b.draw.push(b.hand.pop())

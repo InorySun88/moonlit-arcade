@@ -56,7 +56,7 @@ export function cues(events,action,lord){
       c.air=e.air>0
       c.hot=e.heat>=50
       c.counter=e.forced&&catalog.cards[e.id]?.move?.counter
-      if(c.counter)c.label='反击 · 抢回合'
+      if(c.counter)c.label=(catalog.cards[e.id].move.metric==='shield'?'防反':'反击')+' +'+e.bonus+'% · 抢回合'
       else if(c.launch&&!c.self)c.label='挑空 · '+c.launch+' 招'
       else if(c.air&&!c.self)c.label='空中追击'
       c.all=e.targetMode==='all'
@@ -67,9 +67,15 @@ export function cues(events,action,lord){
       c.tint=weaponColors[e.to]||blue
       c.label=e.text
     }else if(e.type==='overheat'){
-      add('turn',e.text).label=e.heat+'% / '+e.limit+'%'
+      if(c)c.label=e.text
+    }else if(e.type==='cooling'){
+      c=null
+      const interval=add('cooling','')
+      interval.thermal=e
+      interval.span=e.span
     }else if(e.type==='technique-finish'&&c&&c.id===e.id){
       c.technique=e.text
+      c.channel=e.channel
       c.ultimate=true
     }else if(e.type==='school-combo'&&c){
       c.enhanced=e.boosted
@@ -78,7 +84,9 @@ export function cues(events,action,lord){
       c.stance=e.text
     }else if(e.type==='enemy-windup'||e.type==='enemy-support'){
       c=add('enemy',e.name,e.actor,e.skillId,e.target);c.phase=e.artPhase;c.turn=e.turn
-    }else if(e.type==='damage'||e.type==='heal'||e.type==='dodge'||e.type==='miss'||e.type==='evade'){
+      if(e.heat>0)c.thermal=e
+      if(e.combo>1)c.label='追击 · 第'+e.combo+'击'+(e.added?' · 热量+'+e.added+'%':'')
+    }else if(e.type==='damage'||e.type==='heal'||e.type==='dodge'||e.type==='miss'||e.type==='evade'||e.type==='parry'){
       if(!c||e.source&&e.source!==c.source&&e.type==='damage'&&e.source!==c.id)c=add('status',e.skillOrigin==='bleed'?'流血':'',e.source,e.skillOrigin,e.target)
       c.hits.push(e.type==='heal'&&!e.target?{...e,target:'player'}:e)
     }else if(e.type==='monster-skill-effect'&&e.op==='heal'&&e.applied&&c){
@@ -117,6 +125,7 @@ export function cues(events,action,lord){
   const out=[]
   for(const clip of clips){
     const {id,kind,hits,source,falls,name}=clip
+    if(kind==='cooling'){out.push(clip);continue}
     if(kind==='warning'||kind==='break'){
       if(kind==='break'&&out.at(-1)?.falls?.includes(source))continue
       clip.span=kind==='warning'?1.318:.82
@@ -125,11 +134,10 @@ export function cues(events,action,lord){
     }
     const strike=kind==='strike',enemy=kind==='enemy'
     clip.magic=strike&&(id==='boss_lord_0'||!hits.some(h=>h.type==='damage'&&h.target!=='player'||['miss','evade','dodge'].includes(h.type)))
-    clip.special=strike&&(clip.ultimate||special.test(id))||enemy&&(/burst|bloodlimit|ulti/.test(id)||/burst|ultimate/.test(clip.phase)||lord&&clip.turn===1)
+    clip.special=strike&&(clip.ultimate||special.test(id))||enemy&&!clip.thermal?.added&&!(clip.thermal?.combo>1)&&(/burst|bloodlimit|ulti/.test(id)||/burst|ultimate/.test(clip.phase)||lord&&clip.turn===1)
     if(clip.special&&!(id==='katana_isshin'&&clip.magic)){
       out.push({kind:'portrait',name,id,source,artId:clip.artId,phase:clip.phase,tint:clip.tint,technique:clip.technique,span:clip.technique?.82:.64})
     }
-    if(kind==='turn'&&clip.label){clip.span=.91;out.push(clip);continue}
     if(strike&&!clip.magic)score(clip)
     else{
       clip.impact=kind==='status'?.047:id==='boss_lord_0'?.566:clip.stance||id==='katana_sheathe'?.382:strike?.258:.522
@@ -146,7 +154,7 @@ export function cues(events,action,lord){
   }
   return out
 }
-export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign}){
+export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance}){
   let trip=campaign
   const blade=regalia(hero.grip,hero.offhand,scene),fx=magic(scene,blade),shadow=contact()
   scene.add(shadow);shadow.visible=false
@@ -261,7 +269,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       blade.equip(clip.family,clip.tint)
     }
     if(clip.kind==='strike'&&!clip.magic)approach(clip)
-    if(clip.kind==='enemy'||clip.kind==='turn'||clip.kind==='warning')withdraw()
+    if(['enemy','turn','warning','cooling'].includes(clip.kind))withdraw()
     if(clip.id==='boss_lord_0'&&!echo){
       echo=createFoe('lord_0',tex)
       echo.root.position.set(home-1.08,.08,.43)
@@ -412,6 +420,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(freeze>0){freeze-=delta;delta*=.124}
     clock+=delta;age+=delta
     const k=clip.kind,span=clip.span,q=clamp(age/span)
+    if(k==='cooling')ui.cooling?.(lerp(clip.thermal.from,clip.thermal.to,q))
     const portrait=k==='portrait',isMe=clip.source==='player',attack=k==='strike',enemy=k==='enemy'
     const contract=clip.id==='boss_lord_0'
     const magic=clip.magic,evade=attack&&clip.id?.includes('retreat')
@@ -465,7 +474,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const lunge=enemy?flourish(age,.201,.497,lastAt+.071,span):0
     const prep=k==='warning'?flourish(q,0,.33,.74,1):enemy?flourish(age,.01,.263,.297,.52):0
     const ward=clip.move==='guard'||clip.move==='ward'||/ward|veil|isshin|sheathe/.test(clip.id)
-    const guard=enemy&&(clip.hits||[]).some(h=>h.shield>0)||attack&&ward&&magic?flourish(q,.18,.37,.74,1):0
+    const guard=enemy&&(clip.hits||[]).some(h=>h.shield>0||h.type==='parry')||attack&&ward&&magic?flourish(q,.18,.37,.74,1):0
     const drift=motion.checked?1:0,model=hero.root,r=camera.aspect
     const narrow=1-fade(r,.48,1.31),mobile=r<.94
     const cutIn=portrait&&motion.checked
@@ -533,9 +542,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         const h=clip.hits[clip.cursor++],a=actors.get(h.target)
         const friendly=h.target==='player'||!a
         const heal=h.type==='heal',miss=h.type==='miss'||h.type==='dodge'||h.type==='evade'
+        const parry=h.type==='parry'
         const blocked=a&&h.type==='damage'&&h.postDefense>h.final&&!h.hp
         const heavy=clip.special||h.critical||thrust||clip.heavy||finish&&h.step===2
-        const color=blocked?0xff7481:heal?0x69ffbb:miss?0xffffff:h.shield&&!h.hp?blue:enemy?source?.energy||red:finish?0x9eeeff:clip.tint||gold
+        const color=blocked?0xff7481:heal?0x69ffbb:miss?0xffffff:parry||h.shield&&!h.hp?blue:enemy?source?.energy||red:finish?0x9eeeff:clip.tint||gold
         const obj=friendly?model:a.root
         point.copy(obj.position)
         point.x+=friendly?(pov?.109:.037):finish?[-.34,.29,.04][h.step]||0:thrust?0:-.043
@@ -546,8 +556,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         if(miss&&buffs[h.target]?.evasion)boost(h.target,'evasion',1,true)
         if(k==='status'&&buffs[h.target]?.[h.skillId])boost(h.target,h.skillId,h.hp,true)
         if(!miss){
-          fx.bang(point,color,heavy,heal?'floor':h.shield?'ward':false)
-          if(!heal&&!clip.pierce&&!finish&&k!=='status'&&!blocked)fx.flourish(point,enemy?source?.id:clip.id,color,enemy?-1:1,!clip.ranged&&!(enemy&&spell.test(source?.id))&&!!h.hp,h.angle)
+          fx.bang(point,color,heavy,heal?'floor':parry||h.shield?'ward':false)
+          if(!parry&&!heal&&!clip.pierce&&!finish&&k!=='status'&&!blocked)fx.flourish(point,enemy?source?.id:clip.id,color,enemy?-1:1,!clip.ranged&&!(enemy&&spell.test(source?.id))&&!!h.hp,h.angle)
           if((h.hp||h.stagger)&&(clip.heavy||clip.ultimate||clip.dive||clip.counter))fx.shock(point,clip.hot?0xff933d:color,clip.ultimate)
         }
         if(!heal&&!miss&&h.hp){
@@ -561,8 +571,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           shake=heavy?.034:.014
           freeze=clip.heavy?.104:heavy?.078:finish?.027:clip.family==='daggers'?.024:.041
         }
-        audio.effect(miss?'swish':heal?'heal':blocked?'deflect':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
+        audio.effect(parry?'guard':miss?'swish':heal?'heal':blocked?'deflect':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
         pending??=[]
+        if(clip.channel&&h.hit)ui.channel?.(clip.channel,h.hit)
         pending.push([h,point.clone()])
       }
       if(!clip.spent&&age>=firstAt-.121){
@@ -663,7 +674,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const close=mark?1-fade(anchor.distanceTo(mark),1.25,2.63):0
       camera.fov=max(lerp(fov,86,close),fov+(15.7*charge+12.4*lunge-2.42*intro)*drift)
     }else{
-      // Fixed arena framing leaves room for the launch, contact, landing and return.
+      // Apply the follow preference with a smaller range so both sides stay in the frame.
       const high=strike&&(clip.vault||clip.dive||clip.heavy||clip.arcs.some(([,y])=>Math.abs(y)>1))
       const frame=!drift?1:high?flourish(age,0,firstAt-.085,lastAt+.248,span):0
       const side=count===2?.062:2.748-narrow*1.481
@@ -672,6 +683,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const spread=drift&&(spin||clip.id==='katana_thunder')?flourish(age,0,.11,lastAt+.187,span):0
       const across=(count>2?.411:count>1?.373:.339)+.069*frame+.063*spread
       target.set(home-(count===2?0:.273)+.027*narrow+offset,.768+.036*narrow+frame*.521,.064)
+      if(distance)pos.sub(target).multiplyScalar(1+.085*(distance.valueAsNumber-1.62)).add(target)
       camera.fov=Math.atan(max(.377+frame*.058,across/r))*360/PI
     }
     if(detail){

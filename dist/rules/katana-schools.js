@@ -14,169 +14,169 @@ export const stylesOf=f=>Object.keys(disciplines).filter(k=>(disciplines[k].fami
 // Start loss affects the entire follow-up. The mid-chain loss applies once per attack card.
 const hit=(heat,power,extra)=>({heat,power,open:heat<=14?0:heat<=18?5:12,loss:heat<=15?4:heat<=20?6:8,...extra})
 const heavy=(gate,heat,power,extra)=>hit(heat,power,{gate,open:gate>=45?28:18,loss:gate>=45?12:9,...extra})
-const end=(gate,power,extra)=>hit(0,power,{gate,finish:true,open:0,loss:0,...extra})
+const end=(finish,gate,power,extra)=>hit(finish==='fixed'?100:0,power,{gate,finish,open:0,loss:10,...extra})
 const aid=(use,shield,extra)=>({heat:0,use,shield,...extra})
 const curse=(use,mark,extra)=>({heat:0,use,mark,...extra})
-const riposte=(counter,boost,extra)=>({heat:0,counter,boost,...extra})
+const riposte=(counter,boost,metric,extra)=>({heat:0,counter,boost,metric,all:true,...extra})
 export const moves={
   // Five forms, aerial cuts, counter stance. The fifth cut keeps the three-hit animation.
   oboro:[
     hit(12,78,{forms:true}), hit(14,36,{hits:2,when:'chain',plus:18,draw:1}),
     heavy(20,19,146,{lift:2,when:'chain',plus:45}), hit(15,83,{when:'air',plus:55,crit:true}),
-    end(65,137,{sure:true,hits:4,when:'air',plus:45}),
+    end('fixed',65,137,{sure:true,hits:4,when:'air',plus:45}),
     aid(15,80,{draw:1}), aid(20,45,{focus:42,seek:'counter'}),
-    riposte(235,35,{all:true}), aid(10,35,{seek:'switch',focus:18})
+    riposte(235,35,'heat'), aid(10,35,{seek:'switch',focus:18})
   ],
   lotus:[
     hit(13,78,{bloom:2}),hit(15,61,{all:true,bloom:1}),hit(17,91,{double:true,draw:1}),
     aid(15,105,{bloom:1}),curse(20,32,{bloom:2}),
     hit(14,75,{bloom:1,when:'marked',plus:42}),heavy(24,18,115,{harvest:42}),
-    heavy(42,23,105,{all:true,bloom:2,when:'bloom',plus:65}),end(70,425,{harvest:68})
+    heavy(42,23,105,{all:true,bloom:2,when:'bloom',plus:65}),end('limit',70,425,{harvest:68})
   ],
   mirror:[
     hit(12,68,{echo:24}),hit(16,60,{all:true,echo:20}),aid(15,80,{focus:30}),
-    riposte(185,30,{all:true,draw:1}),hit(18,74,{echo:54}),hit(14,89,{when:'different',plus:38,draw:1}),
+    riposte(185,30,'used',{draw:1}),hit(18,74,{echo:54}),hit(14,89,{when:'different',plus:38,draw:1}),
     heavy(30,24,72,{hits:2,echo:30}),heavy(45,20,108,{echo:95}),
-    end(65,320,{all:true,echo:110})
+    end('use',65,320,{all:true,echo:110})
   ],
   twilight:[
     hit(12,42,{hits:2,phase:1,when:'moon',plus:19}),hit(16,33,{hits:3,phase:-1,when:'sun',plus:20}),
     hit(15,93,{phase:1,when:'moon',plus:55}),hit(13,71,{phase:-1,draw:1,when:'sun',plus:33}),
     aid(15,72,{flip:true,focus:25}),hit(18,62,{hits:2,flip:true,when:'phase',plus:15}),
     heavy(42,24,96,{all:true,hits:2,phase:1,when:'moon',plus:34}),curse(20,40,{phase:-1}),
-    end(68,169,{hits:3,when:'phase',plus:48})
+    end('limit',68,507,{when:'phase',plus:144})
   ],
   swarm:[
     hit(12,36,{hits:2,lift:1}),hit(16,31,{hits:3,when:'two',plus:14}),
     aid(10,70,{draw:1,focus:15}),hit(10,28,{hits:2,when:'three',plus:25,draw:1}),
     hit(15,45,{hits:2,when:'air',plus:24}),heavy(20,21,55,{hits:2,all:true,when:'three',plus:24}),
     hit(17,37,{hits:3,when:'five',plus:20}),heavy(42,23,42,{hits:5,when:'five',plus:17}),
-    end(65,103,{hits:5,when:'five',plus:36})
+    end('fixed',65,103,{hits:5,when:'five',plus:36})
   ],
   sleight:[
     hit(12,78,{when:'left',plus:45}),hit(14,85,{when:'right',plus:43}),
     hit(16,89,{when:'mid',plus:46,draw:1}),aid(10,75,{draw:1}),
     curse(15,25,{draw:1}),hit(18,56,{hits:2,when:'mid',plus:27}),
     hit(17,67,{all:true,when:'edge',plus:31}),heavy(35,22,170,{when:'left',plus:84}),
-    end(62,505,{when:'right',plus:210})
+    end('use',62,505,{when:'right',plus:210})
   ],
   oath:[
     hit(16,92,{shield:35}),heavy(25,23,140,{spend:50}),hit(15,82,{shield:60}),
-    aid(20,130,{draw:1}),hit(19,110,{when:'guard',plus:73}),riposte(210,25,{all:true,shield:80}),
+    aid(20,130,{draw:1}),hit(19,110,{when:'guard',plus:73}),riposte(210,25,'shield',{shield:80}),
     hit(17,102,{spend:35}),heavy(42,24,161,{all:true,when:'guard',plus:75}),
-    end(70,460,{spend:100})
+    end('fixed',70,460,{spend:100})
   ],
   zenith:[
     hit(16,87,{lift:2}),hit(18,58,{hits:2,when:'air',plus:28}),
     aid(15,28,{focus:32,draw:1}),aid(20,123,{lift:2}),hit(14,76,{draw:1,when:'air',plus:47}),
     hit(18,110,{when:'hot',plus:63}),heavy(28,22,177,{lift:3,when:'air',plus:52}),
-    heavy(45,23,61,{hits:3,all:true,when:'air',plus:22}),end(68,520,{when:'air',plus:240})
+    heavy(45,23,61,{hits:3,all:true,when:'air',plus:22}),end('limit',68,520,{when:'air',plus:240})
   ],
   lastlight:[
     hit(14,95,{when:'cold',plus:28}),hit(18,105,{when:'red',plus:118}),
     hit(12,72,{draw:1,when:'cold',plus:30}),aid(20,110,{heal:3}),
     hit(17,55,{hits:2,when:'hot',plus:26}),heavy(30,22,131,{all:true,when:'red',plus:92}),
     curse(25,48),heavy(48,24,200,{all:true,when:'red',plus:118}),
-    end(70,540,{when:'max',plus:315,heal:7})
+    end('use',70,540,{when:'max',plus:315,heal:7})
   ],
   forge:[
     hit(16,99,{when:'used',plus:62}),heavy(26,23,152,{when:'hot',plus:61}),
     hit(18,115,{focus:20}),aid(10,75,{draw:1}),hit(15,47,{hits:2,when:'hot',plus:31}),
     curse(15,25),hit(17,78,{all:true,when:'used',plus:65}),hit(20,119,{lift:1,when:'cold',plus:51}),
-    end(66,490,{when:'used',plus:240})
+    end('use',66,490,{when:'used',plus:240})
   ],
   bells:[
     hit(14,88,{when:'beat',plus:110}),hit(17,70,{all:true,when:'beat',plus:86}),
     hit(15,92,{draw:1,when:'beat',plus:83}),aid(15,90,{focus:22}),hit(18,54,{hits:2,when:'beat',plus:56}),
     heavy(25,20,54,{hits:3,when:'beat',plus:32}),curse(25,50,{slow:25}),
-    heavy(45,24,203,{when:'beat',plus:164}),end(60,142,{hits:3,all:true,when:'beat',plus:76})
+    heavy(45,24,203,{when:'beat',plus:164}),end('fixed',60,142,{hits:3,all:true,when:'beat',plus:76})
   ],
   geode:[
     hit(13,82,{gem:2}),hit(16,92,{gem:1,when:'gems',plus:49}),
     hit(17,100,{gem:2,draw:1}),aid(15,93,{gem:1}),heavy(20,21,136,{crush:48}),
     aid(20,60,{gem:2}),hit(19,87,{all:true,crush:31}),heavy(40,24,193,{gem:3,lift:2}),
-    end(65,390,{crush:93})
+    end('limit',65,390,{crush:93})
   ],
   gale:[
     hit(13,84,{lift:2}),heavy(28,23,142,{all:true,when:'air',plus:65}),
     hit(14,81,{draw:1,when:'air',plus:57}),aid(10,97,{lift:2}),
     curse(20,35,{draw:1}),hit(18,101,{lift:3,when:'chain',plus:45}),
     hit(17,55,{hits:2,when:'air',plus:36}),heavy(40,21,155,{all:true,lift:2}),
-    end(65,430,{all:true,when:'air',plus:178})
+    end('limit',65,430,{all:true,when:'air',plus:178})
   ],
   relay:[
     hit(13,86,{when:'entry',plus:78}),hit(14,85,{draw:1,when:'relay',plus:29}),
     hit(17,55,{hits:2,when:'relay',plus:32}),aid(10,76,{seek:'switch'}),
     curse(20,48,{draw:1}),hit(16,93,{shield:42,when:'entry',plus:53}),
     hit(18,111,{when:'different',plus:66}),heavy(38,22,153,{all:true,when:'transfer',plus:86}),
-    end(60,485,{when:'transfer',plus:230})
+    end('use',60,485,{when:'transfer',plus:230})
   ],
   banner:[
     hit(14,80,{flag:'blue'}),hit(15,82,{flag:'gold'}),hit(17,107,{when:'flag',plus:57}),
     aid(15,84,{flag:'blue'}),aid(10,48,{flag:'gold',seek:'switch'}),curse(25,45,{focus:13}),
     hit(18,79,{all:true,when:'flag',plus:55}),heavy(40,24,165,{all:true,flag:'gold'}),
-    end(68,496,{when:'flag',plus:188,shield:110})
+    end('fixed',68,496,{when:'flag',plus:188,shield:110})
   ],
   stars:[
     hit(13,78,{star:2}),heavy(24,20,142,{when:'star',plus:115}),
     hit(16,72,{all:true,star:1}),aid(15,100,{star:2}),
     curse(20,33,{star:1}),hit(17,37,{hits:3,when:'star',plus:21}),
     hit(18,115,{when:'star',plus:87,draw:1}),heavy(44,23,56,{all:true,hits:3,when:'star',plus:31}),
-    end(65,456,{when:'star',plus:280})
+    end('limit',65,456,{when:'star',plus:280})
   ],
   falcon:[
     hit(12,73,{track:true}),hit(14,84,{when:'tracked',plus:53,draw:1}),
     hit(15,42,{hits:2,track:true,lift:1}),aid(15,70,{draw:2}),
     hit(16,98,{track:true,shield:45}),hit(18,50,{hits:2,when:'tracked',plus:41}),
     heavy(28,23,148,{when:'tracked',plus:118}),heavy(45,24,174,{all:true,when:'tracked',plus:76}),
-    end(65,470,{when:'tracked',plus:260})
+    end('use',65,470,{when:'tracked',plus:260})
   ],
   focus:[
     hit(12,83,{when:'cold',plus:34}),hit(16,69,{all:true,when:'cold',plus:32}),
     hit(17,102,{draw:1,when:'used',plus:71}),aid(15,88,{focus:37}),
     aid(25,30,{focus:55}),curse(20,40,{slow:35}),
     heavy(25,19,157,{when:'steady',plus:93}),heavy(40,22,154,{all:true,when:'steady',plus:82}),
-    end(62,525,{when:'steady',plus:216})
+    end('fixed',62,525,{when:'steady',plus:216})
   ],
   briar:[
     hit(12,73,{thorn:1}),heavy(26,21,121,{all:true,thorn:1}),hit(15,83,{thorn:2}),
     aid(15,110,{focus:21}),curse(20,28,{thorn:2}),hit(18,75,{all:true,thorn:1}),
     hit(16,87,{pluck:39,heal:3}),heavy(40,25,184,{when:'thorn',plus:116}),
-    end(65,401,{pluck:85})
+    end('fixed',65,401,{pluck:85})
   ],
   coil:[
     hit(15,87,{draw:1,when:'used',plus:55}),hit(17,99,{when:'two',plus:54}),
     aid(15,92,{draw:1}),curse(20,37,{slow:27}),
     hit(13,69,{echo:33}),hit(18,83,{draw:1,echo:35}),
     heavy(25,23,121,{all:true,echo:23}),heavy(46,23,96,{hits:2,echo:32}),
-    end(70,415,{echo:152})
+    end('limit',70,415,{echo:152})
   ],
   storm:[
     hit(10,66,{focus:17}),heavy(30,24,178,{when:'up',plus:102}),
     hit(16,97,{when:'up',plus:68}),aid(10,70,{focus:29}),
     hit(14,80,{when:'down',plus:78}),curse(20,43,{draw:1}),
     hit(18,53,{hits:2,when:'up',plus:26}),heavy(40,22,149,{all:true,when:'up',plus:86}),
-    end(63,425,{all:true,when:'charged',plus:170})
+    end('use',63,425,{all:true,when:'charged',plus:170})
   ],
   clock:[
     hit(13,78,{sand:1}),heavy(25,20,128,{time:57}),
     hit(15,83,{sand:1,draw:1}),aid(10,80,{sand:1}),
     curse(20,28,{slow:45}),hit(17,98,{sand:2,when:'sand',plus:43}),
     hit(16,49,{hits:2,time:19}),heavy(40,24,157,{all:true,sand:2}),
-    end(68,440,{time:120})
+    end('limit',68,440,{time:120})
   ],
   elixir:[
     hit(12,76,{tint:'red'}),hit(15,87,{tint:'gold'}),hit(17,71,{all:true,tint:'blue'}),
     aid(10,78,{tint:'blue'}),aid(15,36,{tint:'gold',draw:1}),
     hit(16,56,{hits:2,tint:'red'}),curse(20,33,{tint:'blue'}),
-    heavy(42,24,185,{all:true,tint:'gold'}),end(64,466,{tint:'red',when:'mix',plus:221})
+    heavy(42,24,185,{all:true,tint:'gold'}),end('use',64,466,{tint:'red',when:'mix',plus:221})
   ],
   prism:[
     hit(12,82,{when:'different',plus:49}),hit(17,69,{all:true,when:'transfer',plus:55}),
     hit(15,88,{lift:2,when:'entry',plus:78}),aid(15,115,{seek:'switch'}),
     hit(14,34,{hits:3,when:'different',plus:16}),hit(19,119,{draw:1,when:'transfer',plus:63}),
     hit(18,101,{when:'air',plus:64}),heavy(45,24,156,{all:true,spectrum:33}),
-    end(70,420,{spectrum:95})
+    end('fixed',70,420,{spectrum:95})
   ]
 }
 
@@ -209,12 +209,16 @@ export function ruleText(m){
   if(m.when)parts.push(triggers[m.when][0]+'时'+(m.hits?'每击':'伤害')+'+'+m.plus+'%攻击力'+(m.crit?'并必暴击':''))
   if(m.school==='oboro'&&m.counter)parts.push('紧接归刃时触发归刃一闪，反击继承蓄力加成')
   if(m.forms)parts.push('依次推进五式，第五式三段合计210%')
-  if(m.counter)parts.push('立即迎击下个敌方行动。遇攻击必闪并全体反击'+m.counter+'%，抢回合，整段伤害+'+m.boost+'%。遇非攻击行动时架势消失')
+  if(m.counter){
+    const measure={heat:'每1%当前热量增伤1%',used:'每1%已利用热量增伤2%',shield:'先获得80%护盾，每1点护盾增伤2%'}[m.metric]
+    parts.push(measure+'，最多+200%。交回合迎击，遇攻击'+(m.metric==='shield'?'格挡且不消耗盾':'必闪')+'，全体反击'+m.counter+'%，抢回合后整段伤害+'+m.boost+'%')
+  }
+  if(m.cooling)parts.push('本回合结束时散热速度+'+m.cooling+'%，同类取最高值')
   if(m.lift)parts.push('使接下来'+m.lift+'张攻击享受浮空判定')
-  if(m.focus)parts.push('下张攻击或反击伤害+'+m.focus+'%，同类蓄力取最高值')
+  if(m.focus)parts.push('下张攻击伤害+'+m.focus+'%，同类取最高值，反击享受且保留蓄力')
   if(m.mark)parts.push('施加破绽，下张命中目标的攻击伤害+'+m.mark+'%')
   if(m.slow)parts.push('目标下次行动前减速'+m.slow+'%')
-  if(m.shield)parts.push('获得'+m.shield+'%护盾')
+  if(m.shield&&!m.counter)parts.push('获得'+m.shield+'%护盾')
   if(m.spend)parts.push('消耗现有护盾的'+m.spend+'%，追加等量基础伤害，上限300%攻击力')
   if(m.heal)parts.push('回复'+m.heal+'%生命')
   if(m.draw)parts.push('额外抽'+m.draw+'张')
@@ -248,6 +252,7 @@ for(const [k,school] of Object.entries(disciplines)){
   school.family||='katana'
   for(const [i,id] of school.cards.entries()){
     const d=cards[id],m=list[i]
+    if(m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
     m.school=k
     if(m.finish)school.hero=id
     for(const field of ['baseFx','bonusFx','ability','nextDiscountAny','once','randomTarget','condition','excludeAfterUse','designIntent','drawCount','evasionBonus','counterMult','comboMult'])delete d[field]
@@ -276,6 +281,6 @@ transfer('link_reset','轮回换武',{reset:true},'art/card_link_reset.webp')
 catalog.arsenal.links=Object.values(cards).filter(c=>c.link).map(c=>c.id)
 // Convert the old cost passives without altering their ownership or levels.
 Object.assign(cards.gray_archive,{desc:'手牌上限增至8张。重洗墓地时额外抽1张。',rules:{}})
-Object.assign(cards.gray_swift,{desc:'每级提升速度2%，新回合额外散热15%。',rules:{speedPerLevel:.02}})
-Object.assign(cards.gray_blood,{desc:'开局抽牌+1，攻击少升温3%，回合开始损失至多4点生命。',rules:{openingDraw:1}})
-cards.gray_breath.desc='每打出3张牌，若第3张是刀牌，攻击少升温5%（至少升温1%）。3级额外抽1张，6级起少升温10%，9级复制此牌，复制牌不可再复制。'
+Object.assign(cards.gray_swift,{desc:'每级提升速度2%，散热速度额外提升15%。',rules:{speedPerLevel:.02}})
+Object.assign(cards.gray_blood,{desc:'开局抽牌+1，非终结攻击少升温3%，回合开始损失至多4点生命。',rules:{openingDraw:1}})
+cards.gray_breath.desc='每打出3张牌，若第3张是刀牌，非终结攻击少升温5%（至少升温1%）。3级额外抽1张，6级起少升温10%，9级复制此牌，复制牌不可再复制。'

@@ -106,19 +106,30 @@ async function boot(){
   const audio=ambience()
   const held=new Set(), seen=new Set([0])
   const motion=$('motion'),reflection=$('reflection'),quality=$('quality')
+  const distance=$('cameraDistance'),distanceKey='eclipse.moonlit.camera.distance'
+  function setDistance(value,save=true){
+    if(!Number.isFinite(value))return
+    distance.value=value.toFixed(2)
+    distance.nextElementSibling.value=distance.valueAsNumber.toFixed(2)+' m'
+    if(save)try{storage?.setItem(distanceKey,distance.value)}catch{}
+  }
+  try{
+    const saved=Number(storage?.getItem(distanceKey))
+    if(saved>=+distance.min&&saved<=+distance.max)setDistance(saved,false)
+  }catch{}
   motion.checked=!reduced
-  let entrance=null,time=0,view='title',yaw=.72,pitch=0,heading=0,dist=1.64,shoulder=.38,freeFov=52
+  let entrance=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,lastWalk=0,walkSpeed=0,light=false,sprint=false,portrait=false
   let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip})
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
   let play
   const paused=()=>prefs.open||chart.open||$('satchel').open
   const persist=()=>{if(trip.active&&view==='walk'&&!duel.active)trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=saved=>{
-    yaw=saved.yaw;pitch=-.068;heading=PI-yaw;dist=1.67;shoulder=.384
+    yaw=saved.yaw;pitch=-.068;heading=PI-yaw;shoulder=.384
     player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);portrait=false;entrance=null
     currentRoom=-1;stamp()
@@ -183,7 +194,7 @@ async function boot(){
   }
   function enter(){
     if(motion.checked&&view==='title')entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
-    yaw=.132;pitch=-.068;dist=1.62;heading=PI-yaw;shoulder=.384
+    yaw=.132;pitch=-.068;heading=PI-yaw;shoulder=.384
     portrait=false
     setView('walk')
     startWalk()
@@ -191,15 +202,15 @@ async function boot(){
   }
   function free(){
     if(view==='free'){
-      ;({yaw,pitch,dist,shoulder,portrait,heading}=savedCam)
+      ;({yaw,pitch,shoulder,portrait,heading}=savedCam)
       setView('walk')
       if(savedCam.title||!trip.active||trip.state.battle||trip.receipt)startWalk()
     }else{
       persist()
       if(view==='title'){
         heading=hero.root.rotation.y
-        savedCam={title:true,yaw:.132,pitch:-.068,dist:1.62,shoulder:.384,portrait:false,heading:PI-.132}
-      }else savedCam={yaw,pitch,dist,shoulder,portrait,heading}
+        savedCam={title:true,yaw:.132,pitch:-.068,shoulder:.384,portrait:false,heading:PI-.132}
+      }else savedCam={yaw,pitch,shoulder,portrait,heading}
       freeFov=+ $('lens').value
       setView('free')
     }
@@ -209,7 +220,7 @@ async function boot(){
     entrance=null
     portrait=portrait==='close'?'figure':portrait==='figure'?false:'close'
     yaw=portrait?-heading-(portrait==='close'?.19:.027):PI-heading
-    dist=portrait==='close'?.864:portrait==='figure'?3.28:1.62
+    portraitDistance=portrait==='close'?.864:3.28
     pitch=portrait?-.021:-.068
     shoulder=portrait?0:.384
     wake()
@@ -228,6 +239,7 @@ async function boot(){
       heading=-yaw-(mobile?.39:.792)
       look=.156
     }else if(view==='walk'){
+      const dist=portrait?portraitDistance:distance.valueAsNumber
       const t=clamp((dist-.67)/1.1)
       const baseline=lerp(lerp(1.603,1.249,t),.914,fade(dist,1.66,3.07))
       const radius=dist*(mobile?(portrait==='close'?1.24:portrait?1.056:1.26):1)
@@ -273,7 +285,7 @@ async function boot(){
     const run=held.has('ShiftLeft')||held.has('ShiftRight')||sprint
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
     if(v||h||turnKey)entrance=null
-    if((v||h)&&portrait&&view==='walk'){portrait=false;shoulder=.384;dist=1.62;pitch=-.068;yaw=PI-heading}
+    if((v||h)&&portrait&&view==='walk'){portrait=false;shoulder=.384;pitch=-.068;yaw=PI-heading}
     const travel=forward().multiplyScalar(v*(view==='free'?cos(pitch):1)).addScaledVector(right(),h)
     if(view==='free')travel.y=v*sin(pitch)+active('KeyE')-active('KeyQ')+active('Space')-active('KeyC')
     travel.clampLength(0,1).multiplyScalar(view==='free'?(run?14:4.5):(run?4.15:1.69))
@@ -404,8 +416,8 @@ async function boot(){
       caption('restart',txt('Title screen','返回标题'))
       caption('manageSave',txt('Manage save','管理存档'))
       caption('chartTitle',txt('Moonlit Arcade','月下回廊'))
-      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. E interacts. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. O toggles sound. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，E 调查，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，O 声音，K 保存照片，H 隐藏界面。'))
-      const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
+      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. E interacts. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. O toggles sound. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，E 调查，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，O 声音，K 保存照片，H 隐藏界面。'))
+      const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
       for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',sound:'声音 (O)',full:'全屏',configBtn:'设置 (Esc)',switch:'切换自由镜头 (V)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
@@ -429,7 +441,7 @@ async function boot(){
       else{
         player.set(cell.x,cell.h,cell.z)
         heading=PI-yaw
-        portrait=false;dist=1.76;shoulder=.38
+        portrait=false;shoulder=.38
       }
       if(view==='walk'&&!zone.tower)seen.add(zone.id)
       stamp();chart.close()
@@ -536,7 +548,8 @@ async function boot(){
     function zoom(amount){
       if(view==='title')return
       if(view==='free')freeFov=clamp(freeFov+amount*32,22,90)
-      else dist=clamp(dist*Math.exp(amount),.54,5.4)
+      else if(portrait&&!duel.active)portraitDistance=clamp(portraitDistance*Math.exp(amount),.54,5.4)
+      else setDistance(distance.valueAsNumber*Math.exp(amount))
     }
     $('configBtn').onclick=()=>open(prefs)
     $('atlas').onclick=()=>open(chart)
@@ -555,6 +568,7 @@ async function boot(){
     for(const input of prefs.querySelectorAll('input,select'))input.oninput=()=>{
       if(input.id==='quality')pipeline3d.resize(+input.value)
       if(input.id==='ev')input.nextElementSibling.value=input.value+' EV'
+      if(input===distance)setDistance(distance.valueAsNumber)
       if(input.id==='lens'){freeFov=+input.value;input.nextElementSibling.value=input.value+'°'}
       reflection.disabled=+quality.value===0
       key.shadow.intensity=reflection.disabled?0:.66
@@ -579,7 +593,7 @@ async function boot(){
         else return
       }
       const command={KeyH:()=>body.classList.toggle('quiet'),KeyF:switchLight,KeyM:()=>open(chart),KeyP:closeup,KeyV:free,KeyK:still,KeyR:()=>{
-        entrance=null;yaw=PI-heading;pitch=-.06;dist=1.62;portrait=false;shoulder=.384
+        entrance=null;yaw=PI-heading;pitch=-.06;portrait=false;shoulder=.384
         if(view==='free'){
           freeFov=+$('lens').value
           camera.position.copy(player).addScaledVector(forward(),-2.48)
@@ -593,15 +607,20 @@ async function boot(){
     window.addEventListener('keyup',e=>held.delete(e.code))
     window.addEventListener('blur',release)
     document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);last=performance.now()})
-    graphics.onwheel=e=>{e.preventDefault();if(duel.active)return;zoom(clamp(e.deltaY*.0013,-.25,.25))}
-    graphics.onpointerdown=e=>{
-      if(paused()||view==='title'||duel.active)return
+    const arena=$('battle')
+    graphics.onwheel=arena.onwheel=e=>{
+      if(paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return
+      e.preventDefault()
+      zoom(clamp(e.deltaY*.0013,-.25,.25))
+    }
+    graphics.onpointerdown=arena.onpointerdown=e=>{
+      if(paused()||view==='title'||duel.active&&(duel.shoulder||e.pointerType!=='touch'||e.target.closest('button,select,#hand')))return
       if(e.pointerType==='touch'&&body.classList.contains('quiet'))body.classList.remove('quiet')
-      graphics.setPointerCapture(e.pointerId)
+      e.currentTarget.setPointerCapture(e.pointerId)
       pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
       wake()
     }
-    graphics.onpointermove=e=>{
+    graphics.onpointermove=arena.onpointermove=e=>{
       const p=pointers.get(e.pointerId)
       if(!p||paused())return
       entrance=null
@@ -611,13 +630,13 @@ async function boot(){
         const [a,b]=[...pointers.values()],d=max(1,Math.hypot(a.x-b.x,a.y-b.y))
         if(lastPinch)zoom(Math.log(lastPinch/d))
         lastPinch=d
-      }else{
+      }else if(!duel.active){
         const speed=e.pointerType==='touch'?.0055:.0042
         yaw+=x*speed
         pitch=clamp(pitch-y*speed,-1.384,view==='walk'?.74:1.42)
       }
     }
-    graphics.onlostpointercapture=e=>{pointers.delete(e.pointerId);lastPinch=0}
+    graphics.onlostpointercapture=arena.onlostpointercapture=e=>{pointers.delete(e.pointerId);lastPinch=0}
     graphics.oncontextmenu=e=>e.preventDefault()
     const pad=$('stick')
     function steer(e){

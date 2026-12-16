@@ -126,6 +126,7 @@ export function score(c){
     if(id==='katana_retreat')impact=.294
     if(id==='katana_isshin')impact=.473
   }
+  if(c.channel)pace=min(pace,2.7/max(1,(c.hits.at(-1)?.hit||1)-1))
   let step=0
   for(const [i,h] of c.hits.entries()){
     const prev=c.hits[i-1]

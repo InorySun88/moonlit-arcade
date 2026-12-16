@@ -101,4 +101,15 @@ function limit(b,e){
   const d=b.monsterData[e.monsterId]?.demoStats
   return d?.fieldBoss&&d.thresholds.find(t=>!e.thresholdDone.includes(t.id))
 }
-G.court={roster,encounter,migrate,limit}
+// Connected attacks share one action on the timeline. Only the first chain can reheat per enemy and turn.
+const pursuits={
+  court_ember:['回燃',16,.66],court_thread:['牵丝',8,.76],court_tide:['回潮',10,.78],
+  court_frost:['冰裂',8,.74],court_raven:['追雷',10,.68],court_moth:['磷光',12,.66],
+  court_bull:['踏碎',8,.84],court_gear:['连齿',10,.74],court_grove:['缠枝',8,.76],
+  court_drake:['余烬',14,.78],lord_0:['狐火追魂',15,.72]
+}
+function pursuit(e,turn){
+  const [name,heat,power]=pursuits[e.monsterId]||['追击',10,.72]
+  return {name,heat:e.heatedTurn===turn?0:heat,power,id:e.monsterId+'_pursuit'}
+}
+G.court={roster,encounter,migrate,limit,pursuit}

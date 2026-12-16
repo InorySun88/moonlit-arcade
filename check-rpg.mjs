@@ -163,14 +163,15 @@ assert(!s.battle)
   const prev=JSON.parse(memory[slot]),v=prev.state.battle
   const card=Object.values(v.cardData).find(d=>d.origin==='katana_sheathe')
   card.move={heat:-20}
-  delete v.heatCap;delete v.heatUsed
+  delete v.heatCap;delete v.heatUsed;delete v.coolingBuff
   v.heat=100
   for(const swaps of [0,1]){
     v.swaps=swaps
     const legacy=newRun(100,{...storage,[slot]:JSON.stringify(prev)}).state.battle
-    assert.deepEqual([legacy.heat,legacy.heatCap,legacy.heatUsed,legacy.turn],swaps?[100,200,0,v.turn]:[99,100,0,v.turn])
+    assert.deepEqual([legacy.heat,legacy.heatCap,legacy.heatUsed,legacy.turn],swaps?[100,200,0,v.turn]:[100,100,0,v.turn])
     assert.deepEqual([...legacy.hand],v.hand)
     assert.equal(legacy.cardData[card.id].move.use,20)
+    assert.equal(legacy.coolingBuff,0)
   }
 }
 // An active v4 save used physical cards and temporarily held two cards in a queue.
@@ -250,6 +251,8 @@ assert.equal(risk.state.battle.hp,378)
 assert(kit.state!==risk.state)
 let seen=false
 for(let k=0;k<35&&risk.state.battle;k++){
+  // Passing at zero heat now immediately returns control, so expose the player to a full cooldown.
+  risk.state.battle.heat=100
   const r=act('endTurn',0,risk)
   assert(r.ok)
   if(cues(r.events,{type:'endTurn'},true).some(c=>c.kind==='enemy'&&c.hits.length))seen=true
@@ -302,7 +305,7 @@ G.damageEnemy(party.state,120,'physical',{imbalance:150})
 G.afterAction(party.state,true)
 assert(multi.enemies[0].lockCast&&!multi.enemies[1].lockCast&&multi.enemies[1].lockHp===undefined)
 
-// A lethal hit at the cap must not skip the next wave's opening turn.
+// A lethal hit ends the wave. Cool before the next wave without giving it a free attack.
 {
   const run=newRun(2,null),s=run.state
   run.begin();go(8,1,run)
@@ -311,6 +314,7 @@ assert(multi.enemies[0].lockCast&&!multi.enemies[1].lockCast&&multi.enemies[1].l
   assert(act('play',choose(s,'katana_basic'),run).ok)
   assert.deepEqual([b.wave,b.turn,b.heat,b.heatCap,b.heatUsed],[2,2,0,100,0])
   assert.equal(b.events.filter(e=>e.type==='overheat').length,1)
+  assert(b.events.some(e=>e.type==='cooling'&&e.from===100&&e.to===0))
 }
 const waves=newRun(2,null)
 waves.begin();go(8,1,waves)
@@ -503,7 +507,11 @@ for(let i=0;i<15;i++){
 assert(sounds.includes('seal')&&sounds.includes('deflect'))
 assert.equal(lord.state.battle.hp,340)
 assert(hits.at(-1).hp===0&&hits.at(-1).postDefense>hits.at(-1).final)
+// Let the charged enemy move before the cooling window closes.
+lord.state.battle.enemies[0].atb=1000
 const turn=lord.dispatch({type:'endTurn'})
+assert(turn.events.some(e=>e.type==='enemy-windup'))
+assert(turn.events.some(e=>e.type==='cooling'&&e.to===0))
 duel.run(turn.events,{type:'endTurn'});idle()
 assert.equal(lord.state.battle.enemies[0].lockHp,undefined)
 duel.close()
@@ -526,7 +534,7 @@ assert(bonuses.some(([,type,n])=>type==='shield'&&n>0))
 assert(bonuses.some(([,type,n])=>type==='charge'&&n===30))
 assert(bonuses.every(([,type,n])=>Number.isFinite(n)),JSON.stringify(bonuses))
 duel.close()
-console.log('Fixed third-person view, first-person option, five forms, portrait framing, saved stair height, stacked buffs and blood limit passed.')
+console.log('Third-person view, first-person option, five forms, portrait framing, saved stair height, stacked buffs and blood limit passed.')
 
 // Exercise the real equipment, cards and motion clocks against a throwaway opponent.
 const {practice,disciplines}=await import('./dist/practice.js')

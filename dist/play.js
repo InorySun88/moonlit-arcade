@@ -2,7 +2,7 @@ import {G,catalog,equipment,actual,isLord} from './rpg.js'
 import {clamp,fade,lerp} from './geometry.js'
 import {skillTint} from './duel.js'
 import {practice} from './practice.js'
-import {cardRule,category,forecast,families,available} from './combos.js'
+import {cardRule,category,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock} from './combos.js'
 import {createSatchel,html,description,ruleLine,illustration,face,gains,meter,styleOptions} from './satchel.js'
 
 const $=id=>document.getElementById(id)
@@ -136,14 +136,17 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     resources(b)
     drawHand()
   }
-  function resources(b){
-    const end=$('turnEnd'),box=$('resources'),hot=b.heat>=50,cap=b.heatCap,free=available(b)
+  function heatMeter(b){
+    const hot=b.heat>=50,cap=b.heatCap,free=available(b)
     const level=b.heat>=cap-12&&!b.freePractice?'over':hot?'hot':''
-    const heat='<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+cap+'" aria-valuenow="'+b.heat+'" '+
+    return '<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+cap+'" aria-valuenow="'+b.heat+'" '+
       'aria-valuetext="'+b.heat+'%，上限'+cap+'%，已利用'+b.heatUsed+'%，可用'+free+'%">'+
-      '<div><span>'+(hot?'高热<em> +20%</em>':'热量')+'</span><b>'+b.heat+'%<small> / '+cap+'%</small></b></div>'+
+      '<div><span>'+(overheated(b)?'过热':hot?'高热<em> +20%</em>':'热量')+'</span><b>'+b.heat+'%<small> / '+cap+'%</small></b></div>'+
       '<i style="--step:'+10000/cap+'%;--hot:'+5000/cap+'%"><span style="width:'+100*b.heatUsed/cap+'%"></span><span style="width:'+100*free/cap+'%"></span></i>'+
       '<div class="heatSplit"><span>已用 '+b.heatUsed+'%</span><span>可用 '+free+'%</span></div></div>'
+  }
+  function resources(b){
+    const end=$('turnEnd'),box=$('resources'),heat=heatMeter(b)
     if(b.freePractice){
       box.innerHTML='<select aria-label="演武流派" id="stylePick">'+styleOptions+'</select>'+heat
       $('stylePick').value=trip.style
@@ -164,14 +167,16 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
       return
     }
     box.innerHTML=b.summon?'<div class="aether"><b>'+b.energy+'</b><em> / '+s.energyMax+'</em></div>召唤行动力':heat
-    end.setAttribute('aria-label','结束回合（空格）')
-    end.innerHTML='<span>结束回合</span><small>END TURN</small>'
+    const rate=coolingRate(s),speedText=b.summon?'END TURN':'散热 '+rate+'%/秒'
+    end.title=b.summon?'':('预计散热 '+(b.heat/rate).toFixed(2)+' 秒，不计敌方行动和加热')
+    end.setAttribute('aria-label','结束回合（空格） '+speedText+' '+end.title)
+    end.innerHTML='<span>结束回合</span><small>'+speedText+'</small>'
     end.classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i)))
     if(trip.trial){
       $('remedies').innerHTML=button('free','自由试招')+button('watch','连招演示')+button('deal','重新发牌')
       return
     }
-    const potionWhy=b.potionUsed?'本回合已用药':s.potions<=0?'没有回复药':s.hp>=s.maxhp?'生命已满':''
+    const potionWhy=overheated(b)?heatLock:b.potionUsed?'本回合已用药':s.potions<=0?'没有回复药':s.hp>=s.maxhp?'生命已满':''
     $('remedies').innerHTML=button('potion','回复药 <b>× '+s.potions+'</b>','',potionWhy)+
       button('draw','牌库 '+b.draw.length+'<span> · 墓地 '+b.discard.length+'</span>')+button('details','战况')+
       ['charm','steal'].filter(id=>!G.skillReason(s,id)?.includes('解锁')).map(id=>button(id,id==='charm'?'魅惑':'偷盗','',G.skillReason(s,id))).join('')+
@@ -186,11 +191,11 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     if(line.hidden)return -1
     const best=G.combos.hint(s),next=best>=0?G.definition(s,b.hand[best]):null
     const p=next&&G.combos.plan(s,next,best)
-    const cue=p?.overheat?'过热将结束回合':next?.link?'上限 '+p.heatCap+'% · '+(next.link.keep?'保留已用':'已用归零'):
-      next?.move?.use?'利用 '+next.move.use+'% 热量':next?.move?.finish?(p.bonus?'终结 +'+p.bonus+'% · 交回合':'终结将结束回合'):
+    const cue=overheated(b)?'过热 · 可用 '+available(b)+'%':p?.overheat?'此招将过热':next?.link?'上限 '+p.heatCap+'% · '+(next.link.keep?'保留已用':'已用归零'):
+      next?.move?.use?'利用 '+next.move.use+'% 热量':next?.move?.finish?finishTypes[next.move.finish].name+(p.channel?' · '+p.hits+'击':' +100%'):
       b.enemies[b.enemyIndex]?.lockHp!==undefined?'锁血 · 连击破势':b.riposte?'反击增伤 '+b.riposte+'%':
       b.heat>=50?'高热增伤 20%':b.strikes?'连段补正 '+b.scale+'%':'50% 热量起增伤'
-    line.className=p?.overheat?'risk':next?.move?.finish?'finale':''
+    line.className=[p?.overheat||overheated(b)?'risk':'',next?.move?.finish?'finale':''].join(' ')
     line.innerHTML='<b>'+html(families[b.arm])+'</b><span>'+html(cue)+'</span><em>'+html(next?'建议 '+next.name:'结束回合')+'</em>'
     return best
   }
@@ -229,8 +234,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
       }
       card.dataset.i=index
       const rule=cardRule(c),p=rule&&G.combos.plan(s,c,index),m=c.move
-      const cost=m?.finish?'终':c.link?(c.link.keep?'热':'冷'):m?.use?'用'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id)
-      const cue=c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate?(m.finish?'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
+      const cost=m?.finish?finishTypes[m.finish].badge:c.link?(c.link.keep?'热':'冷'):m?.use?'用'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id)
+      const cue=c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate?(m.finish?p.channel&&!why?p.hits+'击':'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
       const risk=p?.overheat&&!why
       const mark=risk?'过热':index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
@@ -243,7 +248,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
       card.setAttribute('aria-label',(index+1)+' · '+c.name+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text:'')+(why?'　'+why:p?'　'+forecast(b,c,p):''))
       card.setAttribute('aria-disabled',!!why)
       card.classList.toggle('locked',!!why)
-      card.classList.toggle('usingHeat',!!m?.use)
+      card.classList.toggle('usingHeat',usesHeat(m))
       card.classList.toggle('overheats',!!risk)
       card.classList.toggle('swap',!!c.link)
       card.classList.toggle('peek',selection===index)
@@ -253,7 +258,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
       card.querySelector('.cost b').textContent=cost
       card.querySelector('em').textContent=index<9?index+1:''
       card.querySelector('small').textContent=why||(c.link?(p.heatCap===b.heatCap?'上限已满':'上限+100%')+' · '+(c.link.keep?'保留已用':'已用归零'):
-        (risk||m?.finish?'结束回合 · ':'')+(p?.note||description(c).split('。')[0]))
+        (risk?'将过热 · ':'')+(p?.note||description(c).split('。')[0]))
       card.classList.toggle('enhanced',!!p?.boosted&&!why)
       const target=c.link?'换武':c.targetSide==='self'?'自身':c.targetMode==='all'?'全体敌人':b.enemies[b.enemyIndex]?.name
       card.querySelector('.cardLabel').dataset.aim='◇ '+target
@@ -289,7 +294,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     const c=G.definition(s,id),reason=G.cardReason(s,i),rule=cardRule(c)
     const p=rule&&G.combos.plan(s,c,i)
     const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id)
-    const hints=[p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.lockHp!==undefined?(c.move.finish?'锁血 · 终结造成4倍失衡，打满打断蓄力':'锁血 · 攻击造成2倍失衡，打满打断蓄力'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.delta>0&&p.delta!==c.heat?'被动少升温 '+(c.heat-p.delta)+'%':'',
+    const hints=[p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.lockHp!==undefined?(c.move.finish?'锁血 · 终结造成4倍失衡，打满打断蓄力':'锁血 · 攻击造成2倍失衡，打满打断蓄力'):'',p?.repeated?'同名再出，后续补正另乘88%':'',!c.move?.finish&&p?.delta>0&&p.delta!==c.heat?'被动少升温 '+(c.heat-p.delta)+'%':'',
       b.freePractice?'自由试招，忽略热量限制':''].filter(Boolean)
     box.dataset.i=i
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
@@ -364,7 +369,38 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     if(G.cardReason(s,i)){explain(i);return}
     act({type:'play',index:i},releaseRect)
   }
+  const recovery=$('recovery'),track=recovery.querySelector('.coolTrack')
+  function cooling(now){
+    const heat=Math.max(0,Math.ceil(now))
+    track.firstElementChild.style.transform='scaleX('+clamp(now/+track.getAttribute('aria-valuemax'))+')'
+    if(track.getAttribute('aria-valuenow')===String(heat))return
+    track.setAttribute('aria-valuenow',heat)
+    recovery.querySelector('b').textContent=heat+'%'
+    recovery.querySelector('em').textContent='易伤 +'+heat+'%'
+  }
+  function recoveryBeat(c){
+    const e=c?.thermal
+    recovery.hidden=!e
+    hud.classList.toggle('recovering',!!e)
+    if(!e)return
+    const waiting=c.kind==='cooling'
+    recovery.classList.toggle('paused',!waiting)
+    recovery.querySelector('strong').textContent=waiting?'散热中':'散热暂停'
+    recovery.querySelector('p').textContent=waiting?'每秒散热 '+e.rate+'%　·　归零后行动':
+      (e.combo>1?'追击':'敌方行动')+'　·　'+e.name+(e.added?'　热量 +'+e.added+'%':'')
+    track.setAttribute('aria-valuemax',e.cap)
+    cooling(waiting?e.from:e.heat)
+  }
+  function channel(c,hit){
+    if(!hud.classList.contains('linking')||!s.battle)return
+    const heat=c.using?c.heat:Math.min(c.cap,c.heat+hit*c.step)
+    const heatUsed=c.using?Math.min(heat,c.used+hit*c.step):c.used
+    const gauge=$('resources').querySelector('.heatGauge')
+    if(gauge)gauge.outerHTML=heatMeter({heat,heatUsed,heatCap:c.cap,arm:true})
+  }
   function beat(c,foeId,motion){
+    recoveryBeat(c)
+    if(c.channel)channel(c.channel,0)
     hud.classList.toggle('entering',c.kind==='veil')
     hud.classList.toggle('portraitCut',c.kind==='portrait')
     hud.classList.toggle('closing',c.kind==='end')
@@ -460,6 +496,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
   let tick=0
   function hit(h,p,pov){
     if(h.combo!=null)chain(h.combo,h.comboScale)
+    if(h.enemyCombo&&!recovery.hidden)recovery.querySelector('strong').textContent='散热暂停 · '+h.enemyCombo+'击'
     const el=document.createElement('span'),v=p.clone().project(camera)
     el.className='float'+(h.target==='player'?' wound':'')+(h.critical?' crit':'')+(h.type==='heal'?' heal':'')
     el.style.left=Math.max(9,Math.min(91,(v.x+1)*50+((tick++)%3-1)*3.61))+'%'
@@ -479,8 +516,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     if(h.quiet&&!d&&!h.shield)return
     const capped=!d&&h.postDefense>h.final
     if(capped)el.classList.add(h.stagger?'stagger':'sealed')
-    const details=h.stagger?'失衡':capped?'':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
-    el.innerHTML=(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(missed?'闪避':h.stagger?'+'+meter(h.stagger):capped?'锁血':h.shield&&!d?'':d)
+    const details=h.vulnerability?'易伤 +'+h.vulnerability+'%':h.stagger?'失衡':capped?'':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
+    el.innerHTML=(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(h.type==='parry'?'防反':missed?'闪避':h.stagger?'+'+meter(h.stagger):capped?'锁血':h.shield&&!d?'':d)
     $('numbers').append(el)
     setTimeout(()=>el.remove(),1370)
     const node=Array.from(hud.querySelectorAll('[data-hp]')).find(n=>n.dataset.hp===h.target)
@@ -507,6 +544,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     $('resolution').querySelector('button').focus({preventScroll:true})
   }
   function complete(){
+    recoveryBeat()
     hud.classList.remove('busy','linking','portraitCut','closing','entering')
     skill.innerHTML=''
     skill.className=''
@@ -571,10 +609,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
         }
       }
     }
-    duel.begin({beat,artFrame,hit,boost,complete,chain,insert:on=>hud.classList.toggle('insert',on)},trip)
+    duel.begin({beat,artFrame,hit,boost,complete,chain,cooling,channel,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
   function end(){
-    cancelDrag();toggleAuto(false);duel.close()
+    cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
     if(trip.style){trip=campaign;s=trip.state;speed=oldSpeed;demo=false}
     cast.hidden=hud.hidden=true;document.body.classList.remove('fighting')
     $('numbers').replaceChildren()

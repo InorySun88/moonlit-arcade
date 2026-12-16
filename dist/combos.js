@@ -7,32 +7,47 @@ export const available=b=>b.heat-b.heatUsed
 export const useBonus=(m,used)=>Math.min(10,Math.floor(used/10))*(m.finish?8:m.gate?4:0)
 const has=(s,key)=>s.graySlots.includes(key)&&s.souls.gray[key]>0
 const note=(b,type,text,data={})=>b.events.push({turn:b.turn,type,text,...data})
+export const overheated=b=>!!(b?.arm&&!b.summon&&!b.freePractice&&b.heat>=b.heatCap)
+export const heatLock='过热中，只能利用热量或结束回合'
+export const usesHeat=m=>!!m?.use||m?.finish==='use'
+export const finishTypes={
+  fixed:{name:'升温终结',cost:'升温100%',badge:'+100'},
+  limit:{name:'连续升温',cost:'每击升温15%至上限',badge:'满热',step:15},
+  use:{name:'连续利用',cost:'每击利用20%至用尽',badge:'用尽',step:20}
+}
+export function coolingRate(s){
+  const b=s.battle
+  const speed=b.playerSpeed*(b.states||[]).reduce((f,x)=>f*(x.speedFactor||1),1)/100
+  return Math.max(1,Math.round(5*speed*(100+b.heatUsed+b.coolingBuff+(has(s,'gray_swift')?15:0)))/10)
+}
 export function cardRule(d){
   if(d.link)return {label:(d.link.reset?'轮回':d.link.family?'定向':'随机')+' · 上限+100% · '+(d.link.keep?'保留已利用量':'重置已利用量'),text:''}
   const m=d.move
   if(!m)return
-  const role=category(m)
-  const price=m.finish?'清热':m.use?'利用'+m.use+'%热量':m.counter?'无需热量':'升温'+m.heat+'%'
+  const fin=finishTypes[m.finish]
+  const role=fin?.name||category(m)
+  const price=fin?.cost||(m.use?'利用'+m.use+'%热量':m.counter?'无需热量':'升温'+m.heat+'%')
   const required=m.gate?'需'+m.gate+'%热量 · ':''
-  const gain=m.gate?'每利用10%热量，伤害+'+useBonus(m,10)+'%，最多+'+useBonus(m,100)+'%。':''
-  const text=m.finish?'出招后清热并强制结束回合。':m.counter?'迎击结束当前回合，反击成功时新连段从100%补正开始。':m.power?
-    '达到上限时，打完本招强制结束回合。起手衰减'+m.open+'%，接段衰减'+m.loss+'%。同名再出时再乘88%，最低30%。':
-    '需要足够的可用热量。只增加已利用量，不降温，保留连段和补正。'
+  const gain=m.gate?'出招前每利用10%热量，伤害+'+useBonus(m,10)+'%，最多+'+useBonus(m,100)+'%。':''
+  const text=m.counter?'反击保留热量、上限、利用量与增益，以100%补正开新连段。敌方不攻击则正常散热。':m.power?
+    (fin?.step?'首击后每击为首击的25%，余量不足一击也结算。':'')+
+    (m.finish==='use'?'至少要有1%可用热量，过热也能打。':m.finish?'未过热可以继续出招。':'过热后只能利用热量或结束回合。')+
+    (m.finish?'后续补正衰减10%。':'起手衰减'+m.open+'%，接段衰减'+m.loss+'%。')+'同名再出时再乘88%，最低30%。':
+    '过热可用。只占用可用热量，保留连段和补正。每利用1%，散热加快1%。'
   return {label:d.school+' · '+role+' · '+required+price,text:gain+text}
 }
 export function forecast(b,d,p){
-  if(d.move?.finish)return '终结清热 · 强制结束回合'
-  if(d.move?.counter)return '迎击 · 结束当前回合'
+  if(d.move?.counter)return '迎击 · 增伤+'+p.counterBonus+'% · 保留热量'+b.heat+'%'
   if(d.link)return '热量 '+b.heat+'%　上限 '+b.heatCap+'% → '+p.heatCap+'%　已利用 '+b.heatUsed+'% → '+p.heatUsed+'%'
-  if(d.move.use){
+  if(usesHeat(d.move)){
     const free=available(b)
-    return '热量 '+b.heat+'% 不变　可用 '+free+'%'+(free<d.move.use?'':' → '+(free-d.move.use)+'%')
+    return (p.channel?p.hits+'击　':'')+'热量 '+b.heat+'% 不变　可用 '+free+'%'+(free<(d.move.use||1)?'':' → '+(b.heat-p.heatUsed)+'%')
   }
-  const heat='热量 '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'%'
-  return heat+(p.overheat?'　过热 · 强制结束回合':'　补正 '+b.scale+'% → '+p.scale+'%')
+  const heat=(p.channel?p.hits+'击　':'')+'热量 '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'%'
+  return heat+(p.overheat?'　过热 · 仍可利用热量':'　补正 '+b.scale+'% → '+p.scale+'%')
 }
 export function guide(){
-  return '回合初始上限100%，每次换武增加100%，最高500%。达到上限时，本招完整结算后清热并强制结束回合。50%热量起攻击伤害+20%。'
+  return '每回合初始上限100%，每次换武增加100%，最高500%。50%热量起攻击伤害+20%。过热和终结都不自动交回合。达到上限只能使用利用热量的牌或结束回合。'
 }
 function clearChain(b){
   Object.assign(b,{comboHits:0,strikes:0,localStrikes:0,scale:100,played:{},chainCard:null,formIndex:0,
@@ -43,14 +58,16 @@ function startRound(s,opening=false){
   if(!b.arm||b.summon&&!opening)return
   b.events||=[]
   const counter=b.counterReady
-  clearChain(b)
-  Object.assign(b,{swaps:0,entered:[],spent:[],weapons:[b.arm],flags:0,phase:0,star:null,sand:0,gems:0,hunt:null,tint:null,aux:{}})
-  // Capacity lasts one player turn. Only a voluntary end or stance can carry residual heat.
-  b.heat=opening||b.heat>=b.heatCap?0:Math.max(0,Math.min(100,b.heat)-45-(has(s,'gray_swift')?15:0))
-  b.heatCap=100;b.heatUsed=0
-  if(counter){
-    Object.assign(b,{riposte:counter.boost,comboHits:counter.hits,strikes:1,chainCard:counter.id,lastStyle:counter.style,
-      lastBase:counter.power,lastTarget:counter.target})
+  Object.assign(b,{swaps:0,entered:[],spent:[],aux:{}})
+  if(!counter){
+    clearChain(b)
+    Object.assign(b,{weapons:[b.arm],flags:0,phase:0,star:null,sand:0,gems:0,hunt:null,tint:null,
+      heat:0,heatCap:100,heatUsed:0,coolingBuff:0})
+  }else{
+    // The counter starts a fresh combo without losing the charged weapon or its buffs.
+    Object.assign(b,{riposte:Math.max(b.riposte,counter.boost),comboHits:counter.hits,strikes:1,localStrikes:0,
+      chainCard:counter.id,lastStyle:counter.style,lastBase:counter.power,lastTarget:counter.target,
+      scale:100,played:{},formIndex:0,lastHeat:0,lastUsed:false})
     b.maxCombo=Math.max(b.maxCombo||0,b.comboHits)
     delete b.counterReady
     note(b,'counter-turn','抢回合 · 连段伤害+'+b.riposte+'%',{boost:b.riposte,combo:b.comboHits})
@@ -60,9 +77,8 @@ function startRound(s,opening=false){
 function reason(s,d){
   const b=s.battle
   if(!b)return '尚未开战'
-  if(b.resolving)return '正在结算'
   if(!d||!d.move&&!d.link)return '这张牌不在当前武器牌组中'
-  if(!b.freePractice&&b.heat>=b.heatCap)return '已过热，回合结束'
+  if(overheated(b)&&!usesHeat(d.move))return heatLock
   if(d.link){
     if(d.link.family===b.arm)return '不能换入当前武器'
     if(d.link.reset&&b.resetUsed)return '轮回换武每场只能使用一次'
@@ -73,6 +89,7 @@ function reason(s,d){
   if(d.family!==b.arm)return '当前武器不匹配'
   if(b.freePractice)return ''
   if(b.heat<d.gate)return '需'+d.gate+'%热量，差'+(d.gate-b.heat)+'%'
+  if(d.move.finish==='use'&&!available(b))return '热量已用尽'
   if(d.move.use>available(b))return '需可用'+d.move.use+'%，差'+(d.move.use-available(b))+'%'
   return ''
 }
@@ -89,17 +106,22 @@ export function plan(s,d,i){
     return {heat:b.heat,heatCap:Math.min(500,b.heatCap+100),heatUsed:d.link.keep?b.heatUsed:0,scale:b.scale,
       note:options.length?'可换入 '+options.map(k=>families[k]).join('、'):'无可用目标'}
   }
-  const raw=m.heat>0&&has(s,'gray_blood')?m.heat-3:m.heat
-  const breath=raw>0&&has(s,'gray_breath')&&((b.cardsPlayed||0)+1)%3===0&&G.effectiveTypes(s,d).includes('刀')?Math.min(raw-1,s.souls.gray.gray_breath>=6?10:5):0
-  const delta=raw-breath,heatCap=b.heatCap,heat=Math.min(heatCap,b.heat+delta)
-  const use=m.use||0,heatUsed=Math.min(heat,b.heatUsed+use)
-  const overheat=!!(m.power&&!m.finish&&!b.freePractice&&heat>=heatCap)
+  const raw=m.heat>0&&!m.finish&&has(s,'gray_blood')?m.heat-3:m.heat
+  const breath=raw>0&&!m.finish&&has(s,'gray_breath')&&((b.cardsPlayed||0)+1)%3===0&&G.effectiveTypes(s,d).includes('刀')?Math.min(raw-1,s.souls.gray.gray_breath>=6?10:5):0
+  const heatCap=b.heatCap,delta=m.finish==='limit'?heatCap-b.heat:raw-breath
+  const heat=Math.min(heatCap,b.heat+delta)
+  const use=m.finish==='use'?available(b):m.use||0,heatUsed=Math.min(heat,b.heatUsed+use)
+  const overheat=!!(!b.freePractice&&b.heat<heatCap&&heat>=heatCap)
   const mix=chemistry(b.tint,m.tint)
-  const p={delta,heat:m.finish?0:heat,heatUsed:m.finish?0:heatUsed,heatCap,overheat,mix,scale:b.scale,note:mix,breath}
-  if(use&&use<=available(b))p.detail='利用后强攻+'+useBonus({gate:true},heatUsed)+'% · 终结+'+useBonus({finish:true},heatUsed)+'%'
+  const step=finishTypes[m.finish]?.step
+  const channel=step?{step,heat:b.heat,used:b.heatUsed,cap:heatCap,using:m.finish==='use'}:null
+  const p={delta,heat,heatUsed,heatCap,overheat,mix,scale:b.scale,note:mix,breath,channel}
+  if(m.use&&use<=available(b))p.detail='利用后强攻+'+useBonus({gate:true},heatUsed)+'% · 终结+'+useBonus({finish:true},heatUsed)+'%'
   if(m.counter){
-    p.returnPower=m.counter*(1+b.focus/100)
-    p.note='反击全体'+Math.round(p.returnPower)+'%'+(b.focus?' · 蓄力+'+b.focus+'%':'')
+    const shield=b.block+Math.round(s.atk*(m.shield||0)/100)
+    p.counterBonus=Math.min(200,m.metric==='heat'?b.heat:m.metric==='used'?b.heatUsed*2:shield*2)
+    p.returnPower=m.counter*(1+p.counterBonus/100)*(1+b.focus/100)
+    p.note=(m.metric==='shield'?'盾值'+shield+' · 防反全体':'反击全体')+Math.round(p.returnPower)+'%'+(b.focus?' · 蓄力+'+b.focus+'%':'')
   }
   if(!m.power)return p
   const boosted=!!(m.when&&triggers[m.when][1](b,i,m))
@@ -115,10 +137,10 @@ export function plan(s,d,i){
   const scale=Math.max(30,Math.round(b.scale*(100-loss)/100*(repeated?.88:1)))
   const bonus=useBonus(m,b.heatUsed)
   const factor=b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)*(1+bonus/100)
-  const power=base*factor,hits=m.hits||1
+  const power=base*factor,hits=channel?Math.max(1,Math.ceil((channel.using?use:delta)/step)):m.hits||1
   const target=m.all?'全体':'单体'
   const preview=Math.round(power*(1+(foe.exposed||0)/100))
-  const text=target+preview+'%'+(hits>1?'×'+hits:'')+(form===5?' · 三叠':'')+(boosted&&m.crit?' · 必暴击':'')
+  const text=target+preview+'%'+(hits>1?channel?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(form===5?' · 三叠':'')+(boosted&&m.crit?' · 必暴击':'')
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
     detail:[boosted?triggers[m.when][0]:'',b.heat>=50?'高热+20%':'',bonus?'热量利用+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',mix].filter(Boolean).join(' · ')}
 }
@@ -139,14 +161,15 @@ function resolve(s,d,ctx,p){
   const shield=n=>effect({op:'shield',ratio:n/100})
   b.heat=p.heat
   b.heatUsed=p.heatUsed
-  b.lastUsed=!!m.use
+  b.lastUsed=usesHeat(m)
+  if(m.cooling)b.coolingBuff=Math.max(m.cooling,b.coolingBuff)
   if(m.power){
     if(p.form)b.formIndex=p.form
     if(p.spent)b.block-=p.spent
     const from=b.events.length
     ctx.forceCrit=p.boosted&&m.crit
     ctx.weaponHit=true
-    effect({op:'damage',mult:p.power/100,hits:p.hits,targetMode:d.targetMode})
+    effect({op:'damage',mult:p.power/100,hits:p.hits,channel:p.channel,targetMode:d.targetMode})
     const landed=new Set(b.events.slice(from).filter(e=>e.type==='damage'&&e.skillId===d.id).map(e=>e.target))
     for(const e of b.enemies)if(landed.has(e.instanceId)){
       delete e.exposed
@@ -166,7 +189,7 @@ function resolve(s,d,ctx,p){
     b.air=Math.max(0,b.air-1)
     b.entry=false;b.focus=0;b.strikes++;b.localStrikes++
     b.played[original(d)]=true;b.scale=p.scale
-    b.lastTarget=foe.instanceId;b.lastStyle=m.school;b.lastHeat=m.heat;b.lastBase=p.base*p.hits
+    b.lastTarget=foe.instanceId;b.lastStyle=m.school;b.lastHeat=p.delta;b.lastBase=p.base*(p.channel?1+(p.hits-1)/4:p.hits)
   }else{
     if(m.mark)foe.exposed=Math.max(foe.exposed||0,m.mark)
     if(m.slow)effect({op:'state',id:'slow',duration:1,data:{speedFactor:1-m.slow/100}})
@@ -190,15 +213,14 @@ function resolve(s,d,ctx,p){
   }
   if(m.counter){
     const sheathed=original(d)==='katana_isshin'&&G.katana.origin(s,b.chainCard)==='katana_sheathe'
-    b.isshin={card:d,mult:p.returnPower/100,boost:m.boost,sheathed}
+    b.isshin={card:d,mult:p.returnPower/100,bonus:p.counterBonus,boost:m.boost,sheathed}
     b.playerATB=0
     note(b,'stance-start','迎击 · 反击成功后立刻抢回合')
   }
-  if(m.finish){
-    note(b,'technique-finish','终结 · 回合结束',{id:original(d),step:b.strikes})
-  }else if(p.overheat){
-    note(b,'overheat','过热 · 强制结束回合',{heat:b.heat,limit:b.heatCap})
-    G.log(s,'热量达到'+b.heatCap+'% · 过热，本招结算后结束回合。')
+  if(m.finish)note(b,'technique-finish',finishTypes[m.finish].name+' · '+(p.channel?p.hits+'击':'升温100%'),{id:original(d),step:b.strikes,channel:p.channel})
+  if(p.overheat){
+    note(b,'overheat','过热 · 仍可利用热量',{heat:b.heat,limit:b.heatCap})
+    G.log(s,'热量达到'+b.heatCap+'% · '+heatLock)
   }
   note(b,'school-combo',p.note,{source:original(d),boosted:!!p.boosted,heat:b.heat,scale:b.scale})
 }
@@ -206,7 +228,7 @@ function after(s,d,p){
   const b=s.battle,m=d.move
   b.chainCard=d.id
   if(d.link)return arsenal.swap(s,d,p)
-  if(b.freePractice||m.finish||p.overheat)return
+  if(b.freePractice)return
   arsenal.fill(s)
   // Bonus draws happen on top of the normal refill, including the card from a search.
   const max=arsenal.ceiling(s)
@@ -228,22 +250,22 @@ function hint(s){
     if(d.link){
       const go=!b.swaps&&b.localStrikes>=3
       score=(go?500:nearLimit&&canExpand?350:1)+(d.link.keep&&b.heatUsed?5:0)+(d.link.family?2:0)
-    }else if(m.finish)score=nearLimit||b.strikes>=4&&(!b.swaps||b.localStrikes>=2)?420:9
+    }else if(m.finish)score=nearLimit||b.strikes>=4&&(!b.swaps||b.localStrikes>=2)?420+(m.finish==='use'?7:0):9
     else if(m.power){
       const p=plan(s,d,i)
       score=p.overheat?.25:95+(p.boosted?22:0)+(m.school!==b.lastStyle?12:0)-(p.repeated?35:0)+
         (b.strikes<2?20-m.open:0)+Math.min(30,p.base*p.hits/8)
     }else if(m.counter)score=2
-    else score=(!b.heatUsed&&b.strikes>=2&&b.localStrikes?190:7)+(m.mark||m.focus||0)/10
+    else score=(!b.heatUsed&&b.strikes>=2&&b.localStrikes?190:7)+((m.cooling||0)>b.coolingBuff?4:0)+(m.mark||m.focus||0)/10
     if(score>best){best=score;at=i}
   }
   return at
 }
 function count(b){
   const foe=enemy(b)
-  return [b.air?'浮空 '+b.air:'',b.focus?'蓄力 +'+b.focus+'%':'',b.riposte?'反击 +'+b.riposte+'%':'',
+  return [b.coolingBuff?'散热 +'+b.coolingBuff+'%':'',b.air?'浮空 '+b.air:'',b.focus?'蓄力 +'+b.focus+'%':'',b.riposte?'反击 +'+b.riposte+'%':'',
     b.entry?'换武首攻':'',b.phase?(b.phase>0?'日相':'月相'):'',b.gems?'晶石 '+b.gems:'',b.sand?'时砂 '+b.sand:'',
     b.tint?({gold:'金剂',red:'赤剂',blue:'蓝剂'})[b.tint]:'',b.flags?(b.flag==='blue'?'蓝旗 ':'金旗 ')+b.flags:'',
     b.star!=null?b.star?'星光 '+b.star:'星光就绪':'',b.hunt===foe.instanceId?'追踪':''].filter(Boolean).join(' · ')
 }
-export const combos=G.combos={startRound,clearChain,reason,plan,resolve,after,hint,count}
+export const combos=G.combos={startRound,clearChain,reason,plan,resolve,after,hint,count,overheated,heatLock,coolingRate}

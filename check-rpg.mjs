@@ -455,12 +455,14 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
  m.root.updateMatrixWorld(true)
  const bounds=new T.Box3().setFromObject(m.root)
  const dims=bounds.getSize(new T.Vector3())
- let triangles=0
+ let triangles=0,wisteria=false
  m.root.traverse(obj=>{
    if(!obj.isMesh)return
+   if(obj.material.defines?.WISTERIA_SILK)wisteria=true
    for(const a of Object.values(obj.geometry.attributes))assert(a.array.every(Number.isFinite),id)
    triangles+=(obj.geometry.index?.count||obj.geometry.attributes.position.count)/3
  })
+ assert.equal(wisteria,id==='secret_0_3',id+' hidden fox palette')
  assert(dims.y>1&&dims.y<3&&triangles>(catalog.monsters[id]?.bossRules?400000:15000),id)
  for(const pose of [[1,1,0,0,0],[2,0,1,0,0],[3,0,0,1,0],[4,0,0,0,.86]]){
    m.pose(...pose,0,0,id+'_pursuit',1.45)

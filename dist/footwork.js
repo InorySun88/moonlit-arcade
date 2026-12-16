@@ -175,7 +175,7 @@ function boot(c,hip,knee,ankle,s){
     const a=tau*u
     return [...legging(a,rim(a,v),.004+.009*v**7),u,v]
   }
-  add(knee,armored?guard:fox?lining:leather,grid(52,43,shoe,true))
+  add(knee,armored?guard:c.peony?silk:fox?lining:leather,grid(52,43,shoe,true))
   for(const v of [.16,.901,.981])trail(knee,metal,t=>shoe(t,v).slice(0,3),v>.95?.0035:.0021,79)
   if(armored||boots==='rose'||boots==='talon'){
     const plate=(u,v)=>{
@@ -208,7 +208,7 @@ function boot(c,hip,knee,ankle,s){
     const z=lerp(-.058,.176,t),[w,y,h]=sample(outline,z)
     return [sin(a)*w+s*.007*t*t,y+cos(a)*h,z]
   }
-  add(ankle,fox?c.wine:leather,grid(34,49,(u,v)=>shoeSurface(u*tau,v),true))
+  add(ankle,fox&&!c.peony?c.wine:leather,grid(34,49,(u,v)=>shoeSurface(u*tau,v),true))
   add(ankle,lining,rings([[-.096,.038,.057,.11],[-.094,.045,.063,.111],[-.086,.043,.061,.111]],32))
   add(ankle,metal,rings([[-.096,.007,.008,-.035],[-.082,.008,.009,-.035],[-.042,.015,.017,-.027],[-.029,.033,.035,-.017]],24))
   trail(ankle,metal,t=>[.043*cos(t*tau),-.091,.11+.062*sin(t*tau)],.002,43)

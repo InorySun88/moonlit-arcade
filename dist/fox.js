@@ -5,10 +5,10 @@ import {rosette} from './atelier.js'
 
 const sides=[-1,1]
 
-// Fold the peony brocade two ways: gilded cinnabar on the outside,
-// a white reverse with dyed flowers at the borders.
-function peonies({material,tex},reverse){
+// The two bosses share the weave. Keep the fan and peony appliqués cinnabar.
+function peonies({material,tex},reverse,indigo=false){
   const m=material(0xffffff,tex.brocade,.13,.39)
+  if(indigo)m.defines.WISTERIA_SILK=1
   m.onBeforeCompile=s=>{
     s.uniforms.reverseSilk={value:reverse?1:0}
     s.fragmentShader='uniform float reverseSilk;\n'+s.fragmentShader.replace('#include <map_fragment>',`
@@ -17,17 +17,29 @@ function peonies({material,tex},reverse){
       float petal=smoothstep(.041,.46,pattern.g+.22*pattern.r);
       float lightThread=smoothstep(.17,.62,pattern.g);
       float hem=1.-smoothstep(.06,.64,uv.y);
+      #ifdef WISTERIA_SILK
+      vec3 silk=mix(vec3(.028,.005,.094),vec3(.131,.038,.337),.081+pattern.r);
+      vec3 violet=mix(silk,vec3(.242,.065,.511),hem*.255);
+      vec3 lilac=mix(vec3(.344,.208,.652),vec3(.762,.606,1.),.101+pattern.r);
+      vec3 gold=vec3(1.32,.726,.218);
+      vec3 flowers=mix(vec3(.81,.006,.048),gold,smoothstep(.055,.26,pattern.g));
+      vec3 outer=mix(violet,flowers,(.46+.54*hem)*petal);
+      diffuseColor.rgb=mix(mix(lilac,gold,petal),outer,reverseSilk);
+      vec3 sheen=vec3(.094,.044,.195);
+      #else
       vec3 dye=mix(vec3(.344,.002,.021),vec3(.926,.015,.046),.14+pattern.r);
       vec3 pale=mix(vec3(.991,.848,.894),vec3(.753,.433,.588),hem*.447);
       vec3 ink=mix(dye,vec3(1.29,.697,.186),petal);
       vec3 ivory=mix(pale,dye,(.068+.913*hem)*petal);
       diffuseColor.rgb=mix(ink,ivory,reverseSilk);
+      vec3 sheen=vec3(.155,.066,.084);
+      #endif
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       roughnessFactor=mix(.463,.237,lightThread);
     `).replace('#include <opaque_fragment>',`
       float satin=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.4);
-      outgoingLight+=diffuseColor.rgb*.136+satin*vec3(.155,.066,.084);
+      outgoingLight+=diffuseColor.rgb*.136+satin*sheen;
       outgoingLight+=vec3(.325,.129,.028)*lightThread*(1.-reverseSilk);
       #include <opaque_fragment>
     `)
@@ -95,7 +107,11 @@ function crown(c){
 
 export function moonDress(c,point){
   const {breast,add,metal,velvet,crimson,ivory,iris,gem,ball,beads,trail,plate,arms,joint}=c
-  const white=c.silk=peonies(c,true),red=c.lining=peonies(c,false)
+  const silk=c.silk=peonies(c,true,c.peony)
+  const red=c.fanSilk=peonies(c,false)
+  const lining=c.lining=c.peony?peonies(c,false,true):red
+  const sash=c.peony?c.leather:c.wine
+  if(c.peony)sash.color.set(0x27154c)
   crown(c)
   const edge=a=>{
     const k=abs(sin(a))
@@ -103,14 +119,14 @@ export function moonDress(c,point){
     return lerp(.311+.034*k,dip,fade(cos(a),.06,.69))
   }
   const wrap=(a,v,d=0)=>point(a,lerp(-.051,edge(a),v),.006+d+.0015*cos(39*v+a*4)*(1.2-v))
-  add(breast,white,grid(142,69,(u,v)=>[...wrap((u-.5)*tau,v),u*2,(c.peony?.173:.37)+.31*cos((u-.5)*PI*2)-.333*v],true))
+  add(breast,silk,grid(142,69,(u,v)=>[...wrap((u-.5)*tau,v),u*2,(c.peony?.173:.37)+.31*cos((u-.5)*PI*2)-.333*v],true))
   // Two crossing silk edges follow the actual neckline over the fitted lining.
   for(const s of sides){
     const fold=(u,v)=>{
       const a=s*PI*u
       return [...point(a,edge(a)-(.024+.019*abs(sin(a)))*(1-v),.01+.003*sin(v*PI)),u,v]
     }
-    add(breast,red,grid(81,7,fold))
+    add(breast,lining,grid(81,7,fold))
     for(const v of [0,1])trail(breast,metal,t=>fold(t,v).slice(0,3),v?.00173:.00127,83)
     if(c.peony){
       // Embroider nested petals onto the curved fabric, following its normals.
@@ -141,12 +157,12 @@ export function moonDress(c,point){
         const y=.221-.061*u+.066*sin(PI*u)*v+.044*(v-1)
         return [...point(a,y,.016+.002*v+(s>0?.003:0)),u,.52+.198*v]
       }
-      add(breast,white,grid(54,11,overlap))
-      for(const h of [.87,1])trail(breast,h===1?crimson:metal,t=>overlap(t,h).slice(0,3),.00152,57)
+      add(breast,s<0?lining:silk,grid(54,11,overlap))
+      for(const h of [.87,1])trail(breast,h===1?lining:metal,t=>overlap(t,h).slice(0,3),.00152,57)
     }else{
       for(let j=0;j<4;j++){
         const tuck=t=>point(s*(.035+1.59*t),.271-.021*j-.048*t+.019*sin(t*PI),.0092)
-        trail(breast,j===1?metal:white,tuck,j===1?.0011:.00213,39)
+        trail(breast,j===1?metal:silk,tuck,j===1?.0011:.00213,39)
       }
     }
     // Silk narrows over the clavicle and wraps all the way behind her neck.
@@ -155,7 +171,7 @@ export function moonDress(c,point){
       const y=.369+.119*fade(v,0,.789)-.008*sin(PI*v)
       return [...point(a,y,.006+.002*sin(PI*u)),u,v]
     }
-    add(breast,red,grid(11,55,halter))
+    add(breast,lining,grid(11,55,halter))
     for(const u of [0,1])trail(breast,metal,t=>halter(u,t).slice(0,3),.00155,58)
     const chain=t=>point(s*(.034+.786*t),.415+.052*t-.016*sin(PI*t),.01)
     trail(breast,metal,chain,.00145,34)
@@ -167,7 +183,7 @@ export function moonDress(c,point){
       const y=.029+.129*v+tip*(-.025+.061*v+.012*sin(u*PI*3))
       return [...point(a,y,.015+.0054*sin(v*PI)+.002*cos(a*6)),u,v]
     }
-    add(half,c.wine,grid(69,23,obi))
+    add(half,sash,grid(69,23,obi))
     for(const v of [0,.058,.924,.993])trail(half,metal,t=>obi(t,v).slice(0,3),v===.993?.003:.00146,75)
     for(let j=0;j<3;j++){
       const filigree=t=>obi(.028+t*(.66-j*.155),.46+.117*j-.267*sin(PI*t)).slice(0,3)
@@ -181,7 +197,7 @@ export function moonDress(c,point){
         const depth=.003+.006*sin(v*PI)*sin(PI*u)
         return [x+s*depth*sin(a*PI),y,z+depth*cos(a*PI),u,v]
       }
-      add(half,j%2?metal:red,grid(9,17,leaf))
+      add(half,j%2?metal:lining,grid(9,17,leaf))
       trail(half,metal,t=>leaf(0,t).slice(0,3),.00139,24)
     }
     if(c.peony){
@@ -194,7 +210,7 @@ export function moonDress(c,point){
     gem(half,iris,s*.021,.104,.125,.008,1.67)
   }
   const collar=(u,v)=>point(u*tau,.48+.014*v-.006*cos(u*tau),.005)
-  add(breast,c.wine,grid(46,6,collar,true))
+  add(breast,sash,grid(46,6,collar,true))
   for(const v of [0,1])trail(breast,metal,t=>collar(t,v),.00156,55)
   for(const [y,r,lift] of [[.473,.008,.009],[.416,.012,.011],[.138,.016,.025],[.061,.009,.022]]){
     const [,,z]=point(0,y,lift)
@@ -209,7 +225,7 @@ export function moonDress(c,point){
         const a=tau*u,k=r+.002*sin(3*a)+.002*sin(v*PI)
         return [s*(owner===arm?.014:0)+k*sin(a),y+.033*(v-.52)+.01*cos(3*a),k*cos(a),u,v]
       }
-      add(owner,red,grid(48,10,band,true))
+      add(owner,lining,grid(48,10,band,true))
       for(const v of [0,1])trail(owner,metal,t=>band(t,v).slice(0,3),.00223,54)
       for(let j=0;j<9;j++){
         const a=(j+.5)/9
@@ -226,22 +242,22 @@ export function moonDress(c,point){
       return [s*(f*radius+.134*v+.038*sin(v*5.2)), -v*((c.peony?.692:.442)+.089*f+.033*sin(a*3)),
         q*(radius*.776+.011)-.229*v*v-.038*v+.036*sin(v*6)*v,.005+u*.99,1-v]
     }
-    add(robe,c.peony?white:red,grid(72,36,sleeve,true))
+    add(robe,lining,grid(72,36,sleeve,true))
     const scroll=(u,v)=>{
       const a=u*.569-.208
       const [x,y,z]=sleeve(a,v)
       return [x+s*.009*sin(tau*a),y-.064*v*v,z+.011*cos(tau*a),u,1-v]
     }
-    add(robe,white,grid(43,36,scroll))
+    add(robe,silk,grid(43,36,scroll))
     for(const v of [.951,1])trail(robe,metal,t=>sleeve(t,v).slice(0,3),.0025,93)
     for(const u of [0,1])trail(robe,metal,t=>scroll(u,t).slice(0,3),.002,44)
     trail(robe,crimson,t=>scroll(t,.998).slice(0,3),.0035,67)
-    const silk=t=>[s*(.049+.22*t+.122*sin(PI*t)),.004-.312*t+.118*sin(5*t),-.72*t]
+    const ribbon=t=>[s*(.049+.22*t+.122*sin(PI*t)),.004-.312*t+.118*sin(5*t),-.72*t]
     const streamer=(u,v)=>{
-      const [x,y,z]=silk(v)
+      const [x,y,z]=ribbon(v)
       return [x+.043*(u-.5),y+.106*(u-.5)*cos(v*6.7),z+.047*(u-.5),u,1-v]
     }
-    add(robe,red,grid(8,41,streamer))
+    add(robe,lining,grid(8,41,streamer))
     for(const u of [0,1])trail(robe,metal,t=>streamer(u,t).slice(0,3),.0016,45)
     if(c.peony){
       rosette(arm,[s*.053,-.114,.019],.025,[.04,s*.89,-.19],c,crimson,c.wine)
@@ -259,7 +275,7 @@ export function foldingFan(c,owner){
     const a=(u-.5)*2.46,r=.093+.199*v+.004*cos(18*PI*u)*v
     return [r*sin(a),r*cos(a),.0067*cos(u*36*PI)*(.48+.52*v),u,.085+.899*v]
   }
-  add(fan,lining,grid(144,22,blade))
+  add(fan,c.fanSilk||lining,grid(144,22,blade))
   for(const v of [.036,.928,1])trail(fan,metal,t=>blade(t,v).slice(0,3),v===1?.00247:.00142,162)
   for(let j=0;j<=18;j++){
     const edge=!j||j===18,u=j/18,a=(u-.5)*2.46

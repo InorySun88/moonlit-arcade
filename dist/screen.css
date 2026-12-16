@@ -193,3 +193,45 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
   .keys{font-size:.81rem}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Castle atlas and lift stops */
+#chart{width:min(73rem,96%);overscroll-behavior:contain;scrollbar-width:thin}
+#chartTitle{padding-right:3rem}
+#regions{display:grid;grid-template-columns:repeat(9,1fr);margin:0 0 1rem;gap:3px}
+#regions button,#routes button,#towerFloors button{border:1px solid #c9b78c35;background:#07102090;padding:.6em .43em;color:#ced6dc;letter-spacing:.03em}
+#regions button{font-size:clamp(.75rem,1.03vw,.93rem);line-height:1.35;position:relative}
+#regions button small{display:block;color:var(--tone);font:500 .77rem var(--display);margin-bottom:.2em;letter-spacing:.15em}
+#regions button[aria-pressed=true],#regions button:hover,#routes button:hover,#towerFloors button:enabled:hover{background:#5a2036;color:#fff2da;border-color:var(--tone,#dcaf74)}
+#regions button[aria-current]::after{content:'◆';position:absolute;right:.4em;top:.3em;font-size:.6em;color:#ffcf85}
+#chart .map-scroll{max-height:42dvh;background:#080d15;overscroll-behavior:contain}
+#rooms{margin:auto}
+#rooms i{translate:-50% -50%;pointer-events:none}
+#rooms .throne{box-shadow:inset 0 0 0 2px #ce7a82}
+#rooms .gate{background:#ffda7d;width:12px;height:12px;clip-path:polygon(50% 0,62% 34%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 34%)}
+#rooms button.irregular{border:0;background:transparent;pointer-events:none}
+#rooms .irregular>span{display:grid;place-items:center;position:absolute;pointer-events:auto;background:#28384b}
+#rooms .irregular.found>span{background:#524632}
+#rooms .irregular.here>span{background:#8d2537}
+#rooms .irregular:is(:hover,:focus)>span{background:#965035}
+#mapNote{font-size:.88rem;margin-top:.65rem}
+#routes{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem}
+#routes button{font-size:.85rem;color:var(--gold);padding:.46em .86em}
+#routes small{padding:0 .5rem 0 0}
+#liftMenu{width:min(25rem,92vw)}
+#towerFloors{display:grid;gap:.53em}
+#towerFloors button{padding:.83em 1em;text-align:left}
+#towerFloors button:disabled{background:#362c23;color:#f4cf8f;opacity:.79}
+body.riding :is(#top,#quick,#touch,#journey,footer,#toast){display:none!important}
+#journey .passage{border-color:#89e4ea;background:linear-gradient(90deg,#081325ef,#183752f7,#081325ef)}
+#journey .passage.second{bottom:calc(var(--dock-height) + 4em)}
+@media(max-width:960px){
+  #regions{grid-template-columns:repeat(3,1fr);margin-bottom:.68rem}
+  #regions button{padding:.65em .1em;font-size:.82rem}
+  #regions button small{display:inline-block;margin:0 .47em 0 0;font-size:.66rem}
+  #regions button[aria-current]::after{top:auto;right:.12em;bottom:.15em}
+  #chart .map-scroll{max-height:30dvh}
+  #routes{gap:.3em}
+  #routes button{padding:.5em;font-size:.77rem}
+  #mapNote{font-size:.76rem;line-height:1.5}
+  #chart .map-scroll #rooms{max-width:none}
+}
+@media(max-height:525px){#chart .map-scroll{max-height:58dvh}}

@@ -1,4 +1,5 @@
 import './combos.js'
+import {areaMap} from './area.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
@@ -15,16 +16,14 @@ export function eraseSave(storage){
 }
 export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
-export const enemyId=r=>r.type==='主Boss'?'lord_0':'secret_0_'+r.secretIndex
+export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
 export const isLord=r=>r.type.includes('Boss')
-export function createJourney(world,map,storage,seed){
-  const zone=W.apply(world)[0]
-  const room=id=>zone.nodes[id], battles=zone.nodes.filter(n=>['战斗','精英'].includes(n.type))
-  for(const tile of map.tiles.values()){
-    const p=X.layout(room(tile.id))
-    tile.cell=p.cells.find(c=>c.x===tile.u-tile.zone.u&&c.y===tile.v-tile.zone.v)?.id
-    if(tile.cell==null)throw Error('地图版本不符 '+tile.id)
-  }
+export function createJourney(world,entry,storage,seed){
+  const zones=W.apply(world),maps=[]
+  for(const [id,zone] of zones.entries())for(const r of zone.nodes)if(r)r.region=id
+  const area=id=>maps[id]??=areaMap(world,zones,id,entry)
+  let map=area(0)
+  const room=(id,z=map.area.id)=>zones[z]?.nodes[id]
   let s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null
   const current=()=>room(s.node), record=()=>X.record(s,current())
   // This timer only moves the 3D fighter home. Combo state belongs to the turn.
@@ -76,8 +75,9 @@ export function createJourney(world,map,storage,seed){
       const raw=storage?.getItem(slot)
       if(!raw)return false
       const data=JSON.parse(raw)
-      if(data.state?.zone!==0||!room(data.state.node)||!data.state.checkpoint||!Array.isArray(data.state.items))throw Error('存档无效')
-      function valid(p){
+      const state=data.state
+      if(!Number.isInteger(state?.zone)||!room(state.node,state.zone)||!state.checkpoint||!room(state.checkpoint.node,state.checkpoint.zone)||!Array.isArray(state.items))throw Error('存档无效')
+      function valid(p,map){
         if(!p||![p.x,p.z,p.yaw].every(Number.isFinite))return false
         const tile=map.at(p.x,p.z,p.y)
         if(!tile)return false
@@ -89,8 +89,9 @@ export function createJourney(world,map,storage,seed){
         p.y=map.floor(p.x,p.z,false,p.y)
         return true
       }
-      if(!valid(data.place)||!valid(data.checkpoint))throw Error('存档地点无效')
+      if(!valid(data.place,area(state.zone))||!valid(data.checkpoint,area(state.checkpoint.zone)))throw Error('存档地点无效')
       s=G.migrate(data.state)
+      map=area(s.zone)
       endChain()
       W.reconcile(s)
       place=data.place;checkpoint=data.checkpoint;receipt=data.receipt
@@ -98,6 +99,7 @@ export function createJourney(world,map,storage,seed){
       already=true
       return true
     }catch(e){
+      map=area(0)
       storageError='未能读取本地存档'
       console.warn(storageError,e)
       return false
@@ -132,7 +134,7 @@ export function createJourney(world,map,storage,seed){
   function bossReason(){
     const r=current()
     if(!isLord(r))return ''
-    const reason=W.legacyGate(s,0,r,zone.bossId)
+    const reason=W.legacyGate(s,s.zone,r,zones[s.zone].bossId)
     if(reason)return reason
     const cycle=G.cycleFor(s,enemyId(r))
     return cycle?.defeated?'重生还需 '+Math.max(0,Math.ceil((cycle.readyAt-Date.now())/1000))+' 秒':''
@@ -143,9 +145,9 @@ export function createJourney(world,map,storage,seed){
     const reason=bossReason()
     if(reason)return {ok:false,reason}
     const result=G.startBattle(s,{
-      zone:0,node:s.node,monsters:p?.monsters,worldEventId:p?.worldEventId,
+      zone:s.zone,node:s.node,monsters:p?.monsters,worldEventId:p?.worldEventId,
       type:p?.worldEventId?'战斗':r.type,depth:r.depth,secretIndex:r.secretIndex,
-      encounterIndex:r.encounterIndex??Math.max(0,battles.findIndex(n=>n.id===s.node))
+      encounterIndex:r.encounterIndex??zones[s.zone].nodes.slice(0,s.node).filter(n=>n&&['战斗','精英'].includes(n.type)).length
     })
     if(result.ok){receipt=null;save()}
     return result
@@ -156,7 +158,7 @@ export function createJourney(world,map,storage,seed){
     location=tile
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id)
-    s.node=tile.id;s.visited['0:'+tile.id]=true
+    s.node=tile.id;s.visited[s.zone+':'+tile.id]=true
     s.safe=r.type==='入口'||r.type==='休息'
     const p=record()
     p.position=tile.cell;p.visited[tile.cell]=true
@@ -172,6 +174,30 @@ export function createJourney(world,map,storage,seed){
     save(pos,yaw)
     if(X.pending(s,r))return fight()
     return {ok:true,items:s.items.slice(start)}
+  }
+  function travel(id,pos,yaw){
+    if(!ready||s.battle||receipt||s.gameOver||!zones[id])return {ok:false,reason:'当前无法移动'}
+    const next=area(id)
+    if(!next.at(pos.x,pos.z,pos.y))return {ok:false,reason:'落点不可达'}
+    if(s.zone!==id){
+      map=next
+      s.zone=id;s.node=0;s.safe=false
+    }
+    location=null
+    return enter(pos,yaw)
+  }
+  // One reliable patrol at the far end of each new combat room unless it already
+  // rolled an encounter. Looking at the map must never consume a random roll.
+  function patrol(id,z){
+    if(!id||z.type!=='战斗')return
+    const r=room(z.id,id),p=s.roomExploration?.rooms[id+':'+r.id]
+    if(r.defaultEvents===false||Object.values(p?.events||{}).some(e=>e.kind==='encounter'))return
+    const last=X.endCell(X.layout(r))
+    if(!p?.events[last])return z.cells.find(c=>c.cell===last)
+  }
+  function passage(){
+    if(!location||location.tower||s.battle||receipt||s.gameOver||X.pending(s,current())||W.presentation(s))return
+    return map.ports.find(p=>p.room===s.node)
   }
   function prompt(){
     const r=current(),p=record()
@@ -242,13 +268,16 @@ export function createJourney(world,map,storage,seed){
   }
   function leave(){
     if(s.gameOver){
-      requireOK(G.loadCheckpoint(s));settle()
+      requireOK(G.loadCheckpoint(s))
+      map=area(s.zone)
+      settle()
       place={...checkpoint}
     }
     receipt=null;location=null;save()
     return place
   }
   return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},
-    get error(){return storageError},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
+    get error(){return storageError},area,travel,passage,patrol,get map(){return map},get landing(){return location?.landing?location.level:0},
+    get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     current,room,record,begin,enter,save,prompt,bossReason,interact,dispatch,leave,chain,elapse,endChain}
 }

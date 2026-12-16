@@ -1,4 +1,5 @@
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
+import {regions} from './regions.js'
 import {clamp,fade,lerp} from './geometry.js'
 import {skillTint} from './duel.js'
 import {practice} from './practice.js'
@@ -19,7 +20,7 @@ const tag=(id,n)=>n?'<span class="tag">'+html(id)+' '+html(n)+'</span>':''
 const stateNames={charge:'攻击蓄力',counter:'反击架势',lotus:'莲印',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
 const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.name||stateNames[st.id]||st.id,st.remaining)).join('')
 const playerPic=facePic(illustration('study-e01-calm'))
-export function createPlay({trip:campaign,duel,camera,release,reset,hint,preferences,sound,translate}){
+export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences,sound,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -39,15 +40,20 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     const prompt=trip.prompt(),r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
-    const first=!s.bestiary.mob_0_0&&!s.bestiary.court_ember&&s.node===0
-    const dest=trip.tower?'钟塔回廊 · 沿金边台阶上下楼':first?'前往烛火祭坛':lord?trip.bossReason():''
+    const first=s.zone===0&&!s.bestiary.mob_0_0&&!s.bestiary.court_ember&&s.node===0
+    const passage=trip.passage(),gate=passage&&regions[passage.to]
+    const stop=trip.bridge
+    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
     const gear=equipment(s,'weapon')
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'</span>','file')+
       '<div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
       '<div class="guide">'+html(trip.error||dest||'')+'</div>'+
-      (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(G.ZONE_LEVELS[0]+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
-    field.title=gear?gear.name+' · '+(trip.tower?'望月钟塔':r.name.split(' · ').at(-1)+' '+n):''
+      (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
+      (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
+      (gate?button('pass',hintKey(prompt?'G':'E','前往'+gate.name),'prompt passage'+(prompt?' second':'')):'')+
+      (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
+    field.title=gear?gear.name+' · '+(trip.tower?trip.map.area.tower:r.name.split(' · ').at(-1)+' '+n):''
   }
   function walk(player,yaw){
     const change=trip.enter(player,yaw)
@@ -73,6 +79,9 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     if(duel.active)return
     release()
     if(name==='gear'||name==='deck')open(name)
+    if(name==='lift'||name==='interact'&&trip.landing)return pickFloor()
+    if(trip.bridge&&(name==='bridge'||name==='interact'||name==='pass'&&trip.landing))return crossBridge()
+    if(name==='pass'||name==='interact'&&trip.passage()&&!trip.prompt())return pass()
     if(name==='interact')interact()
   }
   field.onclick=e=>fieldAction(e.target.closest('[data-act]')?.dataset.act)
@@ -97,9 +106,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
   }
   function partyStatus(b){
     const party=G.actorHP(s),total=G.actorMax(s)
-    const detail=G.combos.count(b)
-    $('duelist').innerHTML=playerPic+'<div><div class="row"><strong>'+html(b.summon?.name||'银绫')+'</strong><em>Lv. '+s.lv+'</em>'+tag('护盾',b.block)+'</div>'+
-      hp('player',party,total)+'<div class="metas">'+html(families[b.arm])+(b.swaps?tag('换武',b.swaps):'')+effects(b)+'</div>'+
+    const detail=b.summon?'':G.combos.count(b)
+    const spirit=b.summon?.id.slice(5),portrait=spirit?facePic(illustration(spirit),true):playerPic
+    $('duelist').innerHTML=portrait+'<div><div class="row"><strong>'+html(catalog.monsters[spirit]?.name||'银绫')+'</strong><em>Lv. '+(spirit?s.bossGrowth[b.summon.id]?.level||1:s.lv)+'</em>'+tag('护盾',b.block)+'</div>'+
+      hp('player',party,total)+'<div class="metas">'+(spirit?'召唤 · 剩余 '+b.summon.remaining+' 回合':html(families[b.arm])+(b.swaps?tag('换武',b.swaps):''))+effects(b)+'</div>'+
       (detail?'<div class="schoolTokens">'+html(detail)+'</div>':'')+'</div>'
   }
   function status(){
@@ -235,7 +245,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
       card.dataset.i=index
       const rule=cardRule(c),p=rule&&G.combos.plan(s,c,index),m=c.move
       const cost=m?.finish?finishTypes[m.finish].badge:c.link?(c.link.keep?'热':'冷'):m?.use?'用'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id)
-      const cue=c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate?(m.finish?p.channel&&!why?p.hits+'击':'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
+      const cue=c.summonOwner?'召唤技':c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate?(m.finish?p.channel&&!why?p.hits+'击':'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
       const risk=p?.overheat&&!why
       const mark=risk?'过热':index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
@@ -415,7 +425,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
     const tagline=c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
       warning:'血 限 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
-      intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 回廊首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':'银 绫'
+      intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':'银 绫'
     }[c.kind])
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     skill.className=c.kind+(c.form===5?' sheathing':'')+(c.technique?' unleashed':'')
@@ -751,7 +761,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,prefere
     const k=e.code
     if(!duel.active){
       if(e.repeat)return false
-      const name={KeyB:'gear',KeyJ:'deck',KeyE:'interact'}[k]
+      const name={KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
       if(name)fieldAction(name)
       return !!name
     }

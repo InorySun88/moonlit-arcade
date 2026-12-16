@@ -18,13 +18,27 @@ varying vec3 P, N, tint;
 varying vec2 UV;
 uniform float time;
 void main(){
-  vec4 world=instanceMatrix*vec4(position,1.);
   mat3 m=mat3(instanceMatrix);
-  N=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
+  vec3 pos=position,dir=normal;
+  #ifdef TURN
+    float turn=time*.31/max(.54,length(m[0]));
+    mat2 rotor=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
+    pos.xy=rotor*pos.xy;
+    dir.xy=rotor*dir.xy;
+  #endif
+  vec4 world=instanceMatrix*vec4(pos,1.);
+  N=normalize(m*(dir/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
   tint=instanceColor;
   UV=uv;
   #ifdef DRAPE
     world.xyz+=N*(sin(world.y*3.8+world.x*.8+time*1.77)*.067+.073*sin(world.x*2.7+time*1.09))*pow(1.-uv.y,1.2);
+  #endif
+  #ifdef FLAME
+    float phase=instanceMatrix[3].x*14.72+instanceMatrix[3].z*11.9;
+    float flicker=sin(8.4*time+phase)+.5*sin(19.63*time+phase*.481);
+    world.y+=flicker*.128*uv.y;
+    world.x+=sin(4.5*time+uv.y*3.+phase)*.134*uv.y*uv.y;
+    world.z+=cos(7.1*time+phase)*.1*uv.y;
   #endif
   #ifdef PETAL
     vec3 origin=instanceMatrix[3].xyz;
@@ -47,7 +61,8 @@ varying vec3 P,N,tint;
 varying vec2 UV;
 uniform sampler2D pattern,mirror,depthMap;
 uniform mat4 mirrorMatrix,lightMatrix;
-uniform vec3 moon,lamps[10],torchPos,torchDir,hero;
+uniform vec3 moon,lamps[10],torchPos,torchDir,hero,haze;
+uniform float district;
 uniform float time,torch,limit,wet,plane,shadowSize,indoors;
 `+noise+`
 float visible(vec3 p){
@@ -82,6 +97,12 @@ void main(){
   #endif
   #ifdef FLOOR
     coord=P.xz*.316;
+    #ifndef SEAL
+      if(district==4.){
+        vec2 square=floor(mat2(1.,1.,-1.,1.)*P.xz/1.344);
+        albedo*=mix(vec3(.46,.29,.37),vec3(1.77,1.51,1.49),mod(square.x+square.y,2.));
+      }
+    #endif
     #ifdef SEAL
       coord=UV;
     #endif
@@ -156,7 +177,7 @@ void main(){
   float shadow=visible(P+N*.012);
   float fres=pow(1.-max(0.,dot(n,v)),3.);
   vec3 fill=mix(vec3(.086,.08,.109),vec3(.253,.367,.563),n.y*.5+.5);
-  vec3 lit=fill*ao;
+  vec3 lit=fill*ao*mix(vec3(1.),haze,.45);
   vec3 silver=vec3(.58,.84,1.22);
   lit+=silver*(.13+1.23*shadow)*cosine;
   extra+=silver*shine(n,moon,v,gloss)*shadow*spec*1.5;
@@ -188,6 +209,19 @@ void main(){
       color=mix(color,reflection*vec3(.79,.86,.97),mirrorAmount*(.06+puddle*.45+fres*.25));
     }
   #endif
+  #ifdef FLAME
+    float burn=clamp(UV.y+.104*sin(time*7.87+P.y*7.54)+.134*noise2(P.xz*10.),0.,1.);
+    color=mix(vec3(7.,3.2,.477),tint*1.96,smoothstep(.32,1.,burn));
+    color+=vec3(2.51,.95,.309)*pow(max(0.,dot(n,v)),3.);
+  #endif
+  #ifdef TIDE
+    float run=smoothstep(.3,.98,1.-abs(n.y));
+    vec2 flow=mix(P.xz,vec2(P.x+P.z,P.y),run);
+    vec2 samplePoint=flow*vec2(4.,2.)+vec2(.24,1.18+run*3.9)*time;
+    float wakes=noise2(samplePoint+noise2(flow*2.3-time))+.65*noise2(2.*samplePoint);
+    float foam=pow(min(1.,wakes*.74),5.)+run*.13;
+    color=mix(color,tint*(.14+.21*wakes)+vec3(.48,1.37,1.54)*foam,.82);
+  #endif
   #ifdef LUMEN
     color=tint*(1.+.099*sin(time*9.+P.x*2.47+P.z*2.08));
   #endif
@@ -202,12 +236,12 @@ void main(){
     fog*=.51;
   #endif
   mist+=vec3(.041,.068,.107)*valley;
-  color=mix(color,mist,min(.96,fog));
+  color=mix(color,mist*haze,min(.96,fog));
   gl_FragColor=vec4(color,1.);
 }`
 
 export function lighting(scene,tex){
-  const U={pixels:{value:1},time:{value:0},limit:{value:-200},torch:{value:0},torchDir:{value:V()},torchPos:{value:V()},lamps:{value:Array.from({length:10},()=>V(0,-80,0))},moon:{value:V(.67,.83,-.63).normalize()},hero:{value:V()},mirror:{value:null},depthMap:{value:null},mirrorMatrix:{value:new T.Matrix4()},lightMatrix:{value:new T.Matrix4()},wet:{value:1},plane:{value:0},shadowSize:{value:0}}
+  const U={haze:{value:V(1,1,1)},district:{value:0},pixels:{value:1},time:{value:0},limit:{value:-200},torch:{value:0},torchDir:{value:V()},torchPos:{value:V()},lamps:{value:Array.from({length:10},()=>V(0,-80,0))},moon:{value:V(.67,.83,-.63).normalize()},hero:{value:V()},mirror:{value:null},depthMap:{value:null},mirrorMatrix:{value:new T.Matrix4()},lightMatrix:{value:new T.Matrix4()},wet:{value:1},plane:{value:0},shadowSize:{value:0}}
   const make=(flags,map)=>{
     if(map){map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true}
     const defines={}
@@ -217,15 +251,15 @@ export function lighting(scene,tex){
   }
   const surfaces={
     stone:make('ROCK',tex.wall),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
-    floor:make('FLOOR',tex.slate),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
+    flame:make('FLAME'),turn:make('BRASS TURN'),tide:make('TIDE'),floor:make('FLOOR',tex.slate),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
     glass:make('GLASS',tex.glass),ruby:make('GLASS RUBY',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),
     artworks:[0,1,2,3].map(i=>make('PICTURE',tex['painting'+i]))
   }
   const sky=new T.Mesh(new T.SphereGeometry(144,64,24),new T.ShaderMaterial({
-    uniforms:{image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
+    uniforms:{haze:U.haze,image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 ray;
     void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
-    fragmentShader:`varying vec3 ray;uniform sampler2D image;uniform float stage;
+    fragmentShader:`varying vec3 ray;uniform vec3 haze;uniform sampler2D image;uniform float stage;
     void main(){
       vec3 d=normalize(ray);
       float a=atan(d.x,-d.z)-(stage>.5?0.:.91);
@@ -244,6 +278,7 @@ export function lighting(scene,tex){
       float fade=smoothstep(.188,.297,alt);
       bg=mix(bg,vec3(.005,.012,.034),fade);
       bg=mix(bg,vec3(.039,.077,.136),1.-smoothstep(-.23,-.082,alt));
+      bg=bg*haze+max(vec3(0.),haze-1.)*bg.b*.28;
       if(stage>1.5)bg=mix(bg,vec3(bg.b*1.67,bg.g*.25,bg.r*.38),smoothstep(.04,.28,bg.b));
       gl_FragColor=vec4(bg,1.);
     }`

@@ -1,3 +1,4 @@
+import {castellans} from './castellans.js'
 // Corridor bosses use the same combat phases as the lord. The original room
 // and reward tier stay separate so clearing a patrol never unlocks a trial.
 const G=globalThis.SoulGame,book=G.getContent(),monsters=book.monsters
@@ -53,28 +54,33 @@ for(const [i,[key,name,hp,atk,def,speed,limit,attack,skill,special,ultimate]] of
 }
 const slots=G.CORRIDOR_ENCOUNTERS.map(([id])=>id)
 const pick=n=>roster[n%roster.length]
-function formation(list,index,elite){
+function formation(list,index,elite,level=G.ZONE_LEVELS[0]){
   return list.map((raw,i)=>{
     const v=typeof raw==='string'?{id:raw}:raw
     if(monsters[v.id]?.bossRules&&!monsters[v.id].fieldBoss)return raw
     const slot=slots.indexOf(v.id)
     const id=monsters[v.id]?.fieldBoss?v.id:pick(slot<0?index+i:slot)
     const rank=v.rewardKind||((v.kind==='elite'||elite&&!i)?'elite':'normal')
-    return {...v,id,kind:'boss',rewardKind:rank,level:v.level||(v.escort?G.ZONE_LEVELS[0]:undefined)}
+    return {...v,id,kind:'boss',rewardKind:rank,level:v.level||(v.escort?level:undefined)}
   })
 }
+function patrolId(zone,node,cell,extra=0){
+  return zone?'mob_'+zone+'_'+((node+cell*2+extra)%3):pick(node*3+cell*7+extra)
+}
 function encounter(s,c){
-  const zone=c.zone??s.zone
-  if(zone!==0||c.type==='主Boss'||c.type==='隐藏Boss')return c
+  const zone=c.zone??s.zone,level=areaLevel(s,zone)
+  if(c.type==='主Boss'||c.type==='隐藏Boss')return {...c,areaLevel:level}
   const node=c.node??s.node,index=Math.max(0,c.encounterIndex??node)
-  const elite=c.type==='精英',waves=c.waves??book.encounters?.['0:'+node]?.waves??[]
-  const cell=s.roomExploration?.rooms['0:'+node]?.position||1
-  const offset=(node*3+cell*7)%roster.length
-  const list=c.monsters?.length?c.monsters:[{id:pick(offset)}]
+  const elite=c.type==='精英',key=zone+':'+node,waves=c.waves??book.encounters?.[key]?.waves??[]
+  const cell=s.roomExploration?.rooms[key]?.position||1
+  const list=c.monsters?.length?c.monsters:[{id:patrolId(zone,node,cell)}]
   if(!c.monsters?.length&&!c.worldEventId&&!waves.length&&(elite||index%3!==0)){
-    list.push({id:pick(offset+1+node%7),escort:true})
+    list.push({id:patrolId(zone,node,cell,1+node%(zone?2:7)),escort:true})
   }
-  return {...c,monsters:formation(list,index,elite),waves:waves.map((wave,n)=>formation(wave,index+n+1,false))}
+  return {...c,areaLevel:level,monsters:formation(list,index,elite,level),waves:waves.map((wave,n)=>formation(wave,index+n+1,false,level))}
+}
+function areaLevel(s,z){
+  return Math.min(G.ZONE_LEVELS[z],s.lv)
 }
 function migrate(s){
   const b=s.battle
@@ -99,7 +105,7 @@ function migrate(s){
 }
 function limit(b,e){
   const d=b.monsterData[e.monsterId]?.demoStats
-  return d?.fieldBoss&&d.thresholds.find(t=>!e.thresholdDone.includes(t.id))
+  return d?.bossRules&&d.thresholds?.find(t=>!e.thresholdDone.includes(t.id))
 }
 // Connected attacks share one action on the timeline. Only the first chain can reheat per enemy and turn.
 const pursuits={
@@ -108,8 +114,63 @@ const pursuits={
   court_bull:['踏碎',8,.84],court_gear:['连齿',10,.74],court_grove:['缠枝',8,.76],
   court_drake:['余烬',14,.78],lord_0:['狐火追魂',15,.72]
 }
+// Use the area's existing ids for quests, contracts, collection cards and saved kills.
+const effects={bleed,slow,fury,ward,mend}
+const summonStrikes=[
+  '棘针 藤刺 蔷薇剪 花雨 回棘 夜葬',
+  '踏影 冲锋 斩旗 断桥 亡骑突阵 碎誓',
+  '鸣铃 寒星 冰棱 静默 圣钟回响 霜冠',
+  '飞页 裂字 星轨 断章 群星逆行 禁典',
+  '起拍 回旋 舞刃 交错 断弦急奏 终幕',
+  '浮沫 潮涌 水牙 暗流 海鸣三叠 龙卷',
+  '摘叶 荆刺 破土 飞花 蔷薇乱刃 荒春',
+  '刻针 跳秒 逆摆 碎轮 齿轮绞合 时停',
+  '绯刺 影刃 赤斩 弑月 血色加冕 无月'
+].map(line=>line.split(' '))
+function technique(id,[name,power,hits=1,effect]){
+  return {id,enabled:true,...move(name,power,hits,effects[effect])}
+}
+function appoint(id,design,trial=-1){
+  const {name,zone,slot,hp,atk,def,speed,opening,skill,charge,burst,limit,pursuit}=design
+  const d=monsters[id],fieldBoss=slot<3,prior=d.name
+  const art='art/'+(trial<0?id:'lord_'+zone)+'.webp'
+  const title=(trial<0?'':['秘王·','镜影·','遗忘者·'][trial])+name
+  const guardian=trial<0?design:castellans['mob_'+zone+'_'+trial]
+  const thresholds=fieldBoss?[{...technique(id+'_limit',charge),hp:limit,lock:true}]:
+    d.thresholds.map((t,i)=>{
+      const [label,mult,hits=1,effect]=[opening,guardian.skill,charge,guardian.charge,burst][i]
+      const power=mult?Math.round(100*t.power*t.hits/hits)/100:t.power
+      return {...t,...technique(t.id,[label+' · '+['破','引','转','决','绝'][i],power,hits,effect])}
+    })
+  Object.assign(d,{name:title,art,fieldBoss,classification:'boss',hp:trial<0?hp:Math.round(hp*(1.24+trial*.08)),
+    atk:atk+(trial<0?0:2),def:def+(trial<0?0:1),speed,levelScaling:.12,
+    phases:{normal:{name:'通常',art}},
+    bossRules:fieldBoss?{...base.bossRules,ragePerTurn:35,rageFromDamage:78,burstTurns:2}:d.bossRules,
+    imbalance:fieldBoss?{...base.imbalance,max:Math.round(hp*.21),hpRatio:.19,decay:5}:d.imbalance,
+    randomSkills:[technique(id+'_strike',opening),technique(id+'_skill',guardian.skill)],
+    thresholds,burstSkill:technique(id+'_burst',burst)})
+  Object.assign(G.MONSTERS[id],d,{demoStats:{...d}})
+  pursuits[id]=pursuit
+  for(const [key,c] of Object.entries(book.cards)){
+    if(!key.includes('_'+id)||!c.name?.includes(prior))continue
+    c.name=c.name.replaceAll(prior,title)
+    if(c.description)c.description=c.description.replaceAll(prior,title)
+    if(c.desc)c.desc=c.desc.replaceAll(prior,title)
+    if(G.RED[key])Object.assign(G.RED[key],c)
+  }
+}
+for(const [id,d] of Object.entries(castellans)){
+  appoint(id,d)
+  if(d.slot===3)for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,i)
+}
+for(const [key,c] of Object.entries(book.cards))if(c.summonOwner){
+  const zone=Number(key.split('_')[2]),index=Number(key.at(-1))
+  c.name=summonStrikes[zone][index]
+  c.desc='单体 '+Math.round(c.mult*100)+'% 攻击力。消耗 '+c.cost+' 点召唤行动力。'
+  if(G.RED[key])Object.assign(G.RED[key],c)
+}
 function pursuit(e,turn){
   const [name,heat,power]=pursuits[e.monsterId]||['追击',10,.72]
   return {name,heat:e.heatedTurn===turn?0:heat,power,id:e.monsterId+'_pursuit'}
 }
-G.court={roster,encounter,migrate,limit,pursuit}
+G.court={roster,encounter,patrolId,migrate,limit,pursuit,areaLevel}

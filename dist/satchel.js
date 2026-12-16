@@ -1,9 +1,10 @@
+import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
 import {families,keys,cardRule,forecast,disciplines,guide,available,useBonus,usesHeat,coolingRate} from './combos.js'
 export const html=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export function illustration(id,phase='normal'){
   // The three rose trials are forms of the same witch.
-  const base=id.startsWith('secret_')?'secret_0_0':id
+  const base=id.startsWith('secret_0_')?'secret_0_0':id.startsWith('secret_')?'lord_'+id.split('_')[1]:id
   const suffix=phase!=='normal'&&catalog.monsters[base]?.phases?.[phase]?.art?'_'+phase:''
   return './art/'+encodeURIComponent(base+suffix)+'.webp'
 }
@@ -14,6 +15,8 @@ export function face(c,form=1){
   if(id.startsWith('link_weapon_'))return illustration('card_'+id)
   if(id.startsWith('link_'))return './'+catalog.cards[id].art
   if(id.startsWith('monster_'))return illustration(id.slice(8,-2))
+  const actor=id.match(/^(?:boss|summon|green)_((?:mob|secret)_\d+_\d+|lord_\d+)/)
+  if(actor)return illustration(actor[1])
   return illustration(/^(katana_|arts_|tech_|weapon_)/.test(id)?'card_'+id:
     /lord|nine_tail|fox/.test(id)?'lord_0':/secret|rose/.test(id)?'secret_0_0':/guard|ward/.test(id)?'gear_offhand':'gear_weapon')
 }
@@ -129,6 +132,27 @@ export function createSatchel(trip,refresh,train){
       action('arm','装备'+families[family],'',family===equipped?'当前起手武器':error)+action('practice','演武场','',error)+'</div>'+
       '<p class="rule'+(error?' bad':'')+'">'+html(hint)+'</p>'+(pool==='rules'?'<div class="scroll locker">'+rules()+'</div>':'<div class="scroll codex collection">'+(list||'<p>这里没有卡牌。</p>')+'</div>')
   }
+  function portrait(id,phase){
+    const d=catalog.monsters[id]
+    if(!d)return
+    const sheet=document.getElementById('foeSheet'),pic=sheet.querySelector('img')
+    const unit=s.battle?.enemies.find(e=>e.monsterId===id),stats=unit||d
+    const role=d.fieldBoss?'巡逻首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
+    const record=s.bestiary[id],follow=G.court.pursuit({monsterId:id},1)
+    const move=(type,m)=>m?'<div><small>'+html(type)+'</small><strong>'+html(m.name)+'</strong><p>'+html(m.description)+'</p></div>':''
+    pic.src=illustration(id,phase)
+    pic.alt=d.name
+    const data=sheet.querySelector('section')
+    data.innerHTML='<small>'+html(regions[d.zone]?.name||'城堡')+'　/　'+role+'　·　击败 '+(record?.kills||0)+'</small>'+
+      '<h2 id="foeName">'+html(d.name)+'</h2>'+
+      '<p>'+(unit?'本场 Lv. '+unit.level:'基础数值')+'　生命 '+(unit?.maxhp||d.hp)+'　攻击 '+stats.atk+'　防御 '+stats.def+'　速度 '+stats.speed+'</p>'+
+      '<article>'+(d.randomSkills||[]).map(m=>move('常规',m)).join('')+
+      (d.bossRules?move('追击',{name:follow.name,description:'每回合首次追击加热 '+follow.heat+'%，造成 '+Math.round(follow.power*100)+'% 攻击力的伤害。'}):'')+
+      (d.thresholds||[]).map(m=>move(Math.round(m.hp*100)+'% 血限',m)).join('')+
+      move('爆发',d.burstSkill)+'</article>'
+    sheet.showModal()
+    data.scrollTop=sheet.scrollTop=0
+  }
   function reserve(){
     const labels={details:'战况',draw:'抽牌堆',discard:'墓地',excluded:'除外区',hand:'手牌'}
     const b=s.battle
@@ -141,10 +165,12 @@ export function createSatchel(trip,refresh,train){
       }).join('')
       const follow=G.court.pursuit(foe,b.turn),rate=coolingRate(s)
       const phase=G.bossArtPhase(s,foe,intent),limit=G.court.limit(b,foe),boss=b.monsterData[foe.monsterId]?.demoStats
-      return '<div class="strip">'+btn+'</div><div class="scroll locker"><img class="foeArt" alt="" src="'+illustration(foe.monsterId,phase)+'"><h3>'+html(foe.name)+'　Lv. '+foe.level+'</h3>'+
+      return '<div class="strip">'+btn+'</div><div class="scroll locker">'+
+        action('portrait '+foe.monsterId+' '+phase,'<img alt="'+html(foe.name)+'" src="'+illustration(foe.monsterId,phase)+'"><small>查看立绘与招式</small>','foeArt')+
+        '<h3>'+html(foe.name)+'　<span class="foeLevel">Lv. '+foe.level+'</span></h3>'+
         '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+foe.atk+'　防御 '+G.bossDefense(s)+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
         (limit?'<p>血限 '+Math.round(limit.hp*100)+'%　'+html(limit.name)+' · '+html(limit.description)+'。锁血后打满失衡可打断。</p>':'')+
-        (boss?.fieldBoss&&boss.burstSkill?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
+        (boss?.bossRules&&boss.burstSkill?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
         (foe.lockCast?'<p>蓄力锁血时可以继续连段，攻击造成双倍失衡，终结技造成四倍失衡。打满失衡可打断施法。</p>':'')+
         '<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>'+
         (!b.summon&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
@@ -197,7 +223,18 @@ export function createSatchel(trip,refresh,train){
   }
   function journal(){
     const history=s.logs.slice(-32).reverse().map(v=>'<li>'+html(v.text||v)+'</li>').join('')
-    return '<div class="scroll locker"><h3>回廊记录</h3><p>Lv. '+s.lv+'　经验 '+s.xp+' / '+G.xpThreshold(s.lv+1)+'　自动保存于当前浏览器</p><p>沿途会遇到十位回廊首领。血条上的金线标记蓄力时机，锁血后继续连击可打断施法。入口和篝火可以休息并保存进度。</p><h3>已击败的回廊首领　'+G.court.roster.filter(id=>s.bestiary[id]?.kills).length+' / '+G.court.roster.length+'</h3><h3>遭遇记录</h3><div class="codex">'+Object.entries(s.bestiary).map(([id,b])=>'<div class="indexCard"><img src="'+illustration(id)+'" alt=""><b>'+html(catalog.monsters[id]?.name)+'</b><small>击败 '+b.kills+'</small></div>').join('')+'</div><ol>'+history+'</ol></div>'
+    const guards=Object.values(catalog.monsters).filter(d=>d.fieldBoss)
+    const list=Object.entries(s.bestiary).filter(([id])=>catalog.monsters[id]).map(([id,b])=>{
+      const d=catalog.monsters[id]
+      return action('portrait '+id,'<img loading="lazy" src="'+illustration(id)+'" alt=""><span><strong>'+html(d.name)+'</strong>'+
+        '<small>'+html(regions[d.zone]?.name)+'　·　击败 '+(b.kills||0)+'</small></span>','indexCard')
+    }).join('')
+    return '<div class="scroll locker"><h3>城堡记录</h3><p>Lv. '+s.lv+'　经验 '+s.xp+' / '+G.xpThreshold(s.lv+1)+'　自动保存于当前浏览器</p>'+
+      '<p>门厅可跨区通行。乘升降梯到达各层后，可走连桥或直达城门。入口和篝火可以休息并保存归返地点。</p>'+
+      '<p>巡逻首领随玩家升级，最高达到本区等级。血条上的金线标记蓄力时机，锁血后继续连击可打断施法。</p>'+
+      '<h3>巡逻首领　'+guards.filter(d=>s.bestiary[d.id]?.kills).length+' / '+guards.length+'　领主　'+Object.keys(s.bosses).length+' / 9</h3>'+
+      (list?'<p>选择已遭遇的首领，查看立绘与招式。</p><div class="codex">'+list+'</div>':'<p>首次遭遇首领后，图鉴将在这里记录她的招式。</p>')+
+      '<h3>旅途日志</h3><ol>'+history+'</ol></div>'
   }
   function render(message=''){
     const list={gear:'装备',deck:'牌组',bag:'道具与契约',journal:'记录'}
@@ -226,6 +263,7 @@ export function createSatchel(trip,refresh,train){
     let edit=null,msg=''
     confirm=''
     if(type==='close')return menu.close()
+    if(type==='portrait')return portrait(id,card)
     if(type==='practice'&&!s.battle){menu.close();train(family,draft);return}
     if(type==='tab'){tab=id;drafts[family]=draft;family=G.arsenal.equipped(s);draft=drafts[family]||s.deck.slice();pool='all'}
     if(type==='page')page=id

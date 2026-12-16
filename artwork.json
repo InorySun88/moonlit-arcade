@@ -46,31 +46,7 @@
     "dist/art/card_link_weapon_bow.webp": "eclipse/dist/art/card_bow.webp",
     "dist/art/card_link_weapon_whip.webp": "eclipse/dist/art/card_whip.webp",
     "dist/art/card_link_weapon_special.webp": "eclipse/dist/art/card_special.webp",
-    "dist/art/card_link_weapon_katana.webp": "eclipse/dist/art/card_katana_sheathe.webp",
-    "dist/art/mob_1_0.webp": "eclipse/dist/art/mob_1_0.webp",
-    "dist/art/mob_1_1.webp": "eclipse/dist/art/mob_1_1.webp",
-    "dist/art/mob_1_2.webp": "eclipse/dist/art/mob_1_2.webp",
-    "dist/art/mob_2_0.webp": "eclipse/dist/art/mob_2_0.webp",
-    "dist/art/mob_2_1.webp": "eclipse/dist/art/mob_2_1.webp",
-    "dist/art/mob_2_2.webp": "eclipse/dist/art/mob_2_2.webp",
-    "dist/art/mob_3_0.webp": "eclipse/dist/art/mob_3_0.webp",
-    "dist/art/mob_3_1.webp": "eclipse/dist/art/mob_3_1.webp",
-    "dist/art/mob_3_2.webp": "eclipse/dist/art/mob_3_2.webp",
-    "dist/art/mob_4_0.webp": "eclipse/dist/art/mob_4_0.webp",
-    "dist/art/mob_4_1.webp": "eclipse/dist/art/mob_4_1.webp",
-    "dist/art/mob_4_2.webp": "eclipse/dist/art/mob_4_2.webp",
-    "dist/art/mob_5_0.webp": "eclipse/dist/art/mob_5_0.webp",
-    "dist/art/mob_5_1.webp": "eclipse/dist/art/mob_5_1.webp",
-    "dist/art/mob_5_2.webp": "eclipse/dist/art/mob_5_2.webp",
-    "dist/art/mob_6_0.webp": "eclipse/dist/art/mob_6_0.webp",
-    "dist/art/mob_6_1.webp": "eclipse/dist/art/mob_6_1.webp",
-    "dist/art/mob_6_2.webp": "eclipse/dist/art/mob_6_2.webp",
-    "dist/art/mob_7_0.webp": "eclipse/dist/art/mob_7_0.webp",
-    "dist/art/mob_7_1.webp": "eclipse/dist/art/mob_7_1.webp",
-    "dist/art/mob_7_2.webp": "eclipse/dist/art/mob_7_2.webp",
-    "dist/art/mob_8_0.webp": "eclipse/dist/art/mob_8_0.webp",
-    "dist/art/mob_8_1.webp": "eclipse/dist/art/mob_8_1.webp",
-    "dist/art/mob_8_2.webp": "eclipse/dist/art/mob_8_2.webp"
+    "dist/art/card_link_weapon_katana.webp": "eclipse/dist/art/card_katana_sheathe.webp"
   },
   "editReferences": {
     "dist/textures/fox.webp": [
@@ -192,6 +168,203 @@
         "name": "铜烬逆鳞龙姬",
         "sourceSha256": "8ab074543d8693b640275a211c01b1d0b8b18928a0b51702dcfa6aba61f4e1af",
         "sha256": "6679f685f2251a4802f429dbf7e76c3923b5477033c348d7b2de30b2a75da337"
+      }
+    }
+  },
+  "castleBosses": {
+    "collection": "giant-boss-art/overnight-500/gpt-previews/index.html",
+    "portraits": {
+      "dist/art/mob_1_0.webp": {
+        "id": "MB-0035",
+        "name": "血月咒甲幽灵女将",
+        "sourceSha256": "be34894e9382c32c64c81d8903b95bc466233d78fba0e055f6b79a04bc2abb86",
+        "sha256": "4f8fcc2c9675b9d7be9c5fbf93e926fcf9862b701de5b9717e84292f75bf3f46"
+      },
+      "dist/art/mob_1_1.webp": {
+        "id": "MB-0049",
+        "name": "血月月嚎狼女王",
+        "sourceSha256": "0568f435e8322311d57a868a0a6f4106e7deab45abc319fcb7a8a3c249681520",
+        "sha256": "401f8458bd9cd801502ba2225565228ded26737e679f89f791507d70f7c8b558"
+      },
+      "dist/art/mob_1_2.webp": {
+        "id": "MB-0069",
+        "name": "霜冠猫又女剑姬",
+        "sourceSha256": "c5691884d1a9382eb8b054c62ac18aa2daaed120a30959768b4a44d07b12f835",
+        "sha256": "036f6dd821fed3b77bbc707af0c468fd598486561a9590130fc6a11cd36d662a"
+      },
+      "dist/art/lord_1.webp": {
+        "id": "MB-0013",
+        "name": "血月无首幽骑女王",
+        "sourceSha256": "ab56059310c55f853185f3dff1a48faa42199ab0252e9e8c9e0c30f9cd35d8b7",
+        "sha256": "bbe81c25768f289c2b41424353ef862fbbe3ffb0eb9e10d3cdaa86b46f6107fa"
+      },
+      "dist/art/mob_2_0.webp": {
+        "id": "MB-0012",
+        "name": "血月镇魂巫女",
+        "sourceSha256": "8a99d0d604acf54bea249c4e5e1f02cb11ca79523dfe7c3b624b9a13a4d252ab",
+        "sha256": "3f792154f0b68baf3b6c9e32e204b66b014e8ff9d36d689479f08992d4ace54e"
+      },
+      "dist/art/mob_2_1.webp": {
+        "id": "MB-0038",
+        "name": "血月黄泉白骨姬",
+        "sourceSha256": "3538e3ad901fa4dd20048dd78a76fd14827ec100cae7064932c00970949432e6",
+        "sha256": "86216a883fe9e6900a32ea00cbbce32c39ec62b255c25c4624818235c912230f"
+      },
+      "dist/art/mob_2_2.webp": {
+        "id": "MB-0309",
+        "name": "琉镜裂羽鹰身女妖",
+        "sourceSha256": "de756612ef418ff7d35d890c1480c7693ac8efb9c6d7a02d1608213475015aee",
+        "sha256": "cb2beabe6692c89d24346dfb7fe056ede1c64bb81edd10b3b2ca4d9ea0a49046"
+      },
+      "dist/art/lord_2.webp": {
+        "id": "MB-0086",
+        "name": "霜冠永夜巫妖女皇",
+        "sourceSha256": "81f02bf5f3b16f8e1dde9ae11f9061ce9fe16ebc533f80dd679a8819eed3ee1a",
+        "sha256": "6e191001a0d9566ee8d0b6a84b4dcf01f391f8cd38356cc7800548c7e5ebb99a"
+      },
+      "dist/art/mob_3_0.webp": {
+        "id": "MB-0003",
+        "name": "血月梦魇织姬",
+        "sourceSha256": "38b3ac0d46d9c36856b2da659d8a767910c9c161b997911a6f8e22017e4b9072",
+        "sha256": "45b9d1f34eb304c8801d03ae520b25cb97e513801a82df16e262418bef534916"
+      },
+      "dist/art/mob_3_1.webp": {
+        "id": "MB-0014",
+        "name": "血月蛇发女王",
+        "sourceSha256": "50f3f8b650597051ccf70fc6d332279c0f581588a6a9ddcd96c79e7f67204e1f",
+        "sha256": "23793f4fdb966e6898c1cfeab0a38964cee1e63c45a36a4a25170cfc01b2a09f"
+      },
+      "dist/art/mob_3_2.webp": {
+        "id": "MB-0037",
+        "name": "血月符咒僵尸女侯",
+        "sourceSha256": "0ed4a29bf55ddf5531d0702d188ce4096ca7a6ad343bace07feb99aaf039d59b",
+        "sha256": "4bb8431cd549e508fc7403b28441f7e9f0f392f63939fde3a3879eaf0a279fd8"
+      },
+      "dist/art/lord_3.webp": {
+        "id": "MB-0046",
+        "name": "血月虚空星妖",
+        "sourceSha256": "c45f9c452c3df60f8a96b40b46ba5430824792662404b5da5dc6c0d5b0454640",
+        "sha256": "12249efb94ffa61ce84b3acea0373b238e18b56510405ba068348723c51e0d35"
+      },
+      "dist/art/mob_4_0.webp": {
+        "id": "MB-0134",
+        "name": "裂雷古堡女仆长",
+        "sourceSha256": "9b1bb43b9caa015e04fa905ef9cc8a35cf2caf4d883a35471f88cfa8671b4426",
+        "sha256": "6cd5494f582fffb2c5a366df351b8b379fa97cfc1d27ee8f250323ef9a8c7566"
+      },
+      "dist/art/mob_4_1.webp": {
+        "id": "MB-0032",
+        "name": "血月瓷偶女王",
+        "sourceSha256": "ea03113dd6f58c3a634cb9de28ef7902184b926e41617f755c6a258e06a79bdb",
+        "sha256": "2a956cff225e11a65b143ea4cbe79e77ee6dea496705c3f771106f3e5d12e5b7"
+      },
+      "dist/art/mob_4_2.webp": {
+        "id": "MB-0051",
+        "name": "霜冠魅魔女皇",
+        "sourceSha256": "7b10f6f63c743a7fe9e73c98fd5f5f0a46407300f54e7f732a2755dadf2cc789",
+        "sha256": "37c22e0afc1cc05c00a88b5a4b0655f66899faa4e938edb424febe5aafe74fd8"
+      },
+      "dist/art/lord_4.webp": {
+        "id": "MB-0040",
+        "name": "血月幻纱舞娘",
+        "sourceSha256": "3dcff09bf0cbbde08375d4974317500e0801380996483dbce82e5134e1e59f0a",
+        "sha256": "47a8394604922dde6c1c23b67272652211627f19ac499ea137ceb8b0cdc33a13"
+      },
+      "dist/art/mob_5_0.webp": {
+        "id": "MB-0030",
+        "name": "血月黑莲水妖",
+        "sourceSha256": "b668d6513187b0a8d1e86a58fa64449699c345f6c95f3b55e1eeabab3cb9add7",
+        "sha256": "b877bf47b7f852ff19e5a22dc3984804f76254a7b2902c672ac345f349abc5a7"
+      },
+      "dist/art/mob_5_1.webp": {
+        "id": "MB-0048",
+        "name": "血月黑潮水马女妖",
+        "sourceSha256": "d355e73d1af8c76b3d10b56614956fe8be65327b7740f768e63b7fa14569b738",
+        "sha256": "1171d875f9cfd2273e43bec389a326305638ab4d40fb80d863434711145e3703"
+      },
+      "dist/art/mob_5_2.webp": {
+        "id": "MB-0007",
+        "name": "血月蟒冠蛇姬",
+        "sourceSha256": "273b664988000cacda29f37aed23e4a3fe85985db519b8b970f5191f27b4dcc9",
+        "sha256": "4e3c9734a694b34288a83fdf53cd97ebc1bc58f5f00954f27ce93d713e6cf4b3"
+      },
+      "dist/art/lord_5.webp": {
+        "id": "MB-0047",
+        "name": "血月珊瑚海龙姬",
+        "sourceSha256": "c2020b53c1a76fcf7af59915f0b797ab4fdb486b4108ba68959f7bdf7c98ea8d",
+        "sha256": "2a55945c26fbded481c6f359215fec89685f994ad8c951edbe27be0ef89cf57d"
+      },
+      "dist/art/mob_6_0.webp": {
+        "id": "MB-0021",
+        "name": "血月金蝶妖后",
+        "sourceSha256": "6a886f5e36bea8b3fcb5aad5d3892137647bd40c84b1bfcad854c8ed0831176d",
+        "sha256": "6d0b36b786a6419fbe6fa3922c4dec588e5df49d373a2d097b59a32e207f2f39"
+      },
+      "dist/art/mob_6_1.webp": {
+        "id": "MB-0023",
+        "name": "血月螳刃女猎王",
+        "sourceSha256": "cc1f3975dd4e2cf1fe14c4547e28c974e0761107c1ad5155322eb48f92ee0fd1",
+        "sha256": "07280a7eeb2896105bf1a889367ddc5acdb16195c7eef6c310c2da6903475400"
+      },
+      "dist/art/mob_6_2.webp": {
+        "id": "MB-0279",
+        "name": "碧棘菌冠妖后",
+        "sourceSha256": "f7ac47e9c24fa840a9f4d29b42283b7ee942fd1b56d692a38ea73733b098e66e",
+        "sha256": "d76ddc0ab38028142c50995001c2bfba10340f5ab1d7d1206b978a20cb5c54e1"
+      },
+      "dist/art/lord_6.webp": {
+        "id": "MB-0077",
+        "name": "霜冠曼德拉魔花姬",
+        "sourceSha256": "dc2e83fd8b67ca74e8bcbc28a704dc415dd72a1ba3eba7b4b838145e754d26f5",
+        "sha256": "7dc07190b486da337692ee925e1782c4b0c492563903be104489bb7ad8474e53"
+      },
+      "dist/art/mob_7_0.webp": {
+        "id": "MB-0145",
+        "name": "裂雷雷灵女王",
+        "sourceSha256": "42c9994de5a82b4931e75a52f71743e8ab06cfef7071a67c4723fb28bd51e5a1",
+        "sha256": "9ad395f3aae674a739467e2d4eb5b6bb22d191f8a3026bce7bb3c73374dc268f"
+      },
+      "dist/art/mob_7_1.webp": {
+        "id": "MB-0142",
+        "name": "裂雷流砂魔女帝",
+        "sourceSha256": "56b021ee27db7e03f9657b5e3e116cdfec48e4b1724cae1bb100d339b641ce2b",
+        "sha256": "19a27001976d61a68cf3b85b60d15c481f027fc3af008ce68d29b50562ee894f"
+      },
+      "dist/art/mob_7_2.webp": {
+        "id": "MB-0075",
+        "name": "霜冠甲虫女公爵",
+        "sourceSha256": "b80a0e9bc224d0c6b102c9ee1eb26caeb1330908d72ed40488ea8e4767fe0cce",
+        "sha256": "484d173a68f432e50fdfb304cadde2f511a362bd1389eb0585da510b2db13e21"
+      },
+      "dist/art/lord_7.webp": {
+        "id": "MB-0241",
+        "name": "烬日齿轮魔姬",
+        "sourceSha256": "6639df10cef09011e7a001b1142e8f4843eccc9adee2b30dc13e43d8ac9b611f",
+        "sha256": "9c4fec87191de1cea32e357c297ab08da7d0b31af4d97cfd084c7f20c8cf4d21"
+      },
+      "dist/art/mob_8_0.webp": {
+        "id": "MB-0011",
+        "name": "血月赤角鬼女将",
+        "sourceSha256": "21d13ac7a282f88b02396becf138f750da2e8ea3caf0c48d80ad6483316253e7",
+        "sha256": "cd8ffa774b446cbe7b744074558dd3116452de6b21b46bf4cc3c73d7c1c1700e"
+      },
+      "dist/art/mob_8_1.webp": {
+        "id": "MB-0239",
+        "name": "烬日余烬幽女",
+        "sourceSha256": "24d1d7508911ed32b268e7452f593316e7fb7b423471db875664c710211a7c41",
+        "sha256": "d552408e9de2dd62e4e4216090c6789cb9ddac9af8afa3896c67034767e94383"
+      },
+      "dist/art/mob_8_2.webp": {
+        "id": "MB-0058",
+        "name": "霜冠绯丝络新妇",
+        "sourceSha256": "7cfe72b6fe858f611a370bdfcfc96009564138963ed7e399fcc34d66a31947cf",
+        "sha256": "ea46b0ef42b0e9038555ed38a4ffd46e051018193f7be1ca2c34325a0809077d"
+      },
+      "dist/art/lord_8.webp": {
+        "id": "MB-0002",
+        "name": "血月古血女王",
+        "sourceSha256": "aab6147d4ad2983a85590bfe564c9dc841886a77783b35541c4c6bec825f3545",
+        "sha256": "352bbecb7cb83113a55728950d955331f7c504e65f33157009d7dd16edf4980c"
       }
     }
   }

@@ -1,5 +1,6 @@
 import {abs,min,max,clamp,lerp} from './geometry.js'
-import {rise,story,deckHeight} from './tower.js'
+import {rise,story,spire} from './tower.js'
+import {regions,roomLabel,floorOf} from './regions.js'
 
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
@@ -8,15 +9,18 @@ const labels=[
 ]
 labels[82]='Watch Camp'
 const pair=(a,b)=>min(a,b)*100+max(a,b)
-export function buildMap({rooms,doors}){
+export function buildMap({rooms,doors,region=0}){
+  const area=regions[region],lift=spire(area,span),deckHeight=lift.height
   const tiles=new Map(),zones=new Map(),walls=[],arches=[],posts=new Map(),steps=[],blocks=[]
   const links=new Set(doors.map(([a,b])=>pair(a,b)))
   const key=(u,v)=>u+','+v
   const baseAt=(x,z)=>tiles.get(key(1-Math.round(z/span),46+Math.round(x/span)))
   const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
-  for(const [id,name,u,v,w,d,mask] of rooms){
-    const level=story(id),height=level*rise+(id===1||id===3?.64:0)
-    const zone={id,name:id===42?'庭园门厅':name,en:labels[id],u,v,w,d,height,level:level+1,cells:[]}
+  for(const [id,name,u,v,w,d,mask,type,en] of rooms){
+    // Broken Bridge Camp opens directly off the upper stair landing.
+    const level=!region?story(id):region===1&&id===58?2:floorOf(area,v+area.start-46+(d-1)/2)
+    const height=level*rise+(!region&&(id===1||id===3) ? .64 : 0)
+    const zone={id,type,name:!region&&id===42?'庭园门厅':name,en:en||labels[id],u,v,w,d,height,level:level+1,cells:[]}
     zones.set(id,zone)
     for(let i=0;i<w;i++)for(let j=0;j<d;j++){
       if(mask&&!mask.some(([a,b])=>a===i&&b===j))continue
@@ -26,10 +30,14 @@ export function buildMap({rooms,doors}){
     }
   }
   // The tower belongs to Moon Gate. Never roll the encounter in the room underneath a bridge.
-  const towers=Array.from({length:4},(_,i)=>Object.assign(Object.create(tiles.get(key(0,46))),{tower:true,level:i+1}))
+  const towers=lift.stops.map(({level})=>({tower:true,level}))
+  const landings=towers.map(t=>({...t,landing:true})),thresholds=towers.map(t=>({...t,bridge:true}))
   function at(x,z,y){
     const h=deckHeight(x,z,y)
-    return h===undefined?baseAt(x,z):towers[Math.round(h/rise)]
+    if(h===undefined)return baseAt(x,z)
+    const i=Math.round(h/rise)
+    if(region&&z<14.22&&abs(x-lift.stops[i].exit)<1.81)return thresholds[i]
+    return z>=19.2&&abs(x-lift.x)<=2.23?landings[i]:towers[i]
   }
   function block(x,z,rx,rz,top=10){
     blocks.push({x,z,rx,rz,top})
@@ -42,7 +50,7 @@ export function buildMap({rooms,doors}){
       if(other&&(other.id===id||i>=2))continue
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
       // Leave the turn at the foot of the north gallery clear.
-      const portal=other&&!(id===6&&other.id===16&&v===44)&&links.has(pair(id,other.id))&&!found.has(pair(id,other.id))
+      const portal=other&&!(!region&&id===6&&other.id===16&&v===44)&&links.has(pair(id,other.id))&&!found.has(pair(id,other.id))
       const edge={x:cx,z:cz,h:max(h,other?.h??h),base:min(h,other?.h??h),nx,nz,angle:-i*Math.PI/2,cell,other}
       if(portal){
         found.add(pair(id,other.id))
@@ -64,7 +72,7 @@ export function buildMap({rooms,doors}){
           }
         }
       }else{
-        edge.open=!other&&![2,4,5,12,13,17,25,29,33,35,39,43,44,45,46,50,51].includes(id)
+        edge.open=!other&&(region?!['主Boss','隐藏Boss','宝箱','精英'].includes(cell.zone.type):![2,4,5,12,13,17,25,29,33,35,39,43,44,45,46,50,51].includes(id))
         edge.exit=!other&&deckHeight(cx+.1*nx,cz+.1*nz,h)!==undefined
         walls.push(edge)
         if(edge.exit){
@@ -133,5 +141,47 @@ export function buildMap({rooms,doors}){
     }
     return tile?.h??0
   }
-  return {at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
+  const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])
+  const u=min(...us),v=min(...vs),w=max(...rooms.map(r=>r[2]+r[4]))-u,d=max(...rooms.map(r=>r[3]+r[5]))-v
+  return {area,lift,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
+}
+
+// Build an area from the same room masks and connections used by the event engine.
+// The first area retains its authored mesh layout and local save coordinates.
+export function areaMap(source,compiled,id,entry){
+  const area=regions[id],rooms=compiled[id].nodes.filter(r=>r&&!r.deleted)
+  const links=source.links.filter(l=>l.from.zone===id||l.to.zone===id)
+  const ports=links.filter(l=>l.from.zone!==l.to.zone).map(l=>{
+    const [a,b]=l.from.zone===id?[l.from,l.to]:[l.to,l.from]
+    return {room:a.room,to:b.zone,dest:b.room}
+  })
+  const left=id?Math.min(...rooms.map(r=>r.gridX)):0,top=area.start-46
+  const map=id?buildMap({region:id,rooms:rooms.map(r=>{
+    const [name,en]=roomLabel(id,r,ports.find(p=>p.room===r.id)?.to)
+    return [r.id,name,r.gridX-left,r.gridY-top,r.width,r.height,r.cells.map(c=>[c.x,c.y]),r.type,en]
+  }),doors:links.filter(l=>l.from.zone===l.to.zone).map(l=>[l.from.room,l.to.room])}):entry
+  for(const zone of map.zones.values()){
+    const r=compiled[id].nodes[zone.id]
+    zone.type=r.type
+    for(const tile of zone.cells){
+      const pos=r.cells.find(c=>c.x===tile.u-zone.u&&c.y===tile.v-zone.v)
+      if(!pos)throw Error('地图版本不符 '+id+'/'+tile.id)
+      tile.cell=pos.id
+    }
+    if(id&&r.type.includes('Boss')){
+      const anchor=zone.cells.at(-1)
+      zone.focus={x:anchor.x,z:anchor.z}
+    }
+  }
+  map.ports=ports
+  for(const port of ports){
+    const dest=compiled[port.to].nodes[port.dest]
+    const wall=map.walls.find(w=>w.cell.id===port.room&&!w.other&&dest.cells.some(c=>
+      c.x+dest.gridX===w.cell.u+left-w.nz&&c.y+dest.gridY===w.cell.v+top+w.nx))
+    if(!wall)throw Error('Missing castle gate '+id+'/'+port.room)
+    wall.port=port
+    port.cell=wall.cell
+    port.yaw=Math.atan2(wall.nx,-wall.nz)
+  }
+  return map
 }

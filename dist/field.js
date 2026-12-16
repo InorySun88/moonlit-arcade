@@ -1,10 +1,11 @@
 import * as T from './vendor/three.js'
 import {PI,V,sin,cos,fade} from './geometry.js'
 import {createFoe} from './foes.js'
-import {isLord,enemyId} from './rpg.js'
+import {G,isLord,enemyId} from './rpg.js'
 import {contact} from './magic.js'
 
-export function fieldEvents(scene,map,trip,kit,tex){
+export function fieldEvents(scene,trip,kit,tex){
+  let map=trip.map
   const gifts=new T.Group(),box=new T.Group(),cover=new T.Group(),token=new T.Group()
   const shade=contact()
   scene.add(gifts)
@@ -35,7 +36,7 @@ export function fieldEvents(scene,map,trip,kit,tex){
   part(token,new T.TorusGeometry(.134,.006,5,30),precious,0,0,0)
   const beam=new T.PointLight(0xffac42,1,3.67,1.6)
   gifts.add(beam)
-  let lord=null,previous=null,opened=false,hideAt=0,placement=V()
+  let lord=null,sentry=null,previous=null,opened=false,hideAt=0,placement=V()
   let revision=-1,checkTime=0,reason='',chest=false
   const findSpot=(tile,player,yaw)=>{
     const p=V()
@@ -47,11 +48,29 @@ export function fieldEvents(scene,map,trip,kit,tex){
     }
     placement.set(tile.x,tile.h,tile.z)
   }
+  // A living guard in a connected room foreshadows the exact automatic encounter.
+  // Keep only one nearby actor mounted. Adjacent rooms behind solid walls are excluded.
+  function lookout(tile){
+    if(!map.area.id)return
+    const zones=new Set([tile.zone])
+    for(const edge of map.arches){
+      if(edge.cell===tile)zones.add(edge.other.zone)
+      if(edge.other===tile)zones.add(edge.cell.zone)
+    }
+    for(const zone of zones){
+      const p=trip.patrol(map.area.id,zone)
+      if(!p||p===tile||Math.hypot(p.x-tile.x,p.z-tile.z)>16)continue
+      if(!map.clear((p.x+tile.x)*.5,(p.z+tile.z)*.5,.2,1.29))continue
+      return p
+    }
+  }
   function update(view,t,player,yaw){
+    map=trip.map
     const active=view==='walk'
     const tile=map.at(player.x,player.z,player.y)
     if(!trip.active||!active||!tile||tile.tower){
       gifts.visible=false
+      previous=null
       if(lord)lord.root.visible=false
       return
     }
@@ -59,28 +78,41 @@ export function fieldEvents(scene,map,trip,kit,tex){
     if(tile!==previous){
       previous=tile
       const isBoss=isLord(room)
-      if(lord&&(!isBoss||lord.node!==tile.id)){
+      const loot=trip.prompt()==='开启宝箱'
+      sentry=!isBoss&&!loot&&lookout(tile)
+      const id=isBoss?enemyId(room):sentry?G.court.patrolId(map.area.id,sentry.id,sentry.cell):null
+      if(lord&&lord.id!==id){
         lord.release();lord=null
       }
-      if(isBoss&&!lord){
-        lord=createFoe(enemyId(room),tex)
-        lord.node=tile.id
+      if(id&&!lord){
+        lord=createFoe(id,tex)
+        lord.id=id
         scene.add(lord.root)
       }
       if(isBoss){
         const f=tile.zone.focus
-        placement.set(f.x+1.28,tile.h,f.z+2.68)
-      }else if(trip.prompt()==='开启宝箱'){
+        placement.set(f.x+(map.area.id ? .33 : 1.28),tile.h,f.z+(map.area.id ? -1.62 : 2.68))
+      }else if(sentry){
+        const a=Math.atan2(player.x-sentry.x,player.z-sentry.z)
+        placement.set(sentry.x,sentry.h,sentry.z)
+        for(const offset of [1.068,-1.068]){
+          const x=sentry.x+cos(a)*offset,z=sentry.z-sin(a)*offset
+          if(map.clear(x,z,.821)&&Math.abs(map.floor(x,z)-sentry.h)<.04){
+            placement.set(x,sentry.h,z)
+            break
+          }
+        }
+      }else if(loot){
         findSpot(tile,player,yaw)
         box.rotation.y=PI-yaw
       }
-      opened=false;hideAt=0
+      opened=false;hideAt=0;revision=-1
     }
     if(revision!==trip.revision||lord&&t>=checkTime){
       revision=trip.revision;checkTime=t+1
       chest=!lord&&trip.prompt()==='开启宝箱'
-      reason=lord?trip.bossReason():''
-      if(lord){
+      reason=lord&&!sentry?trip.bossReason():''
+      if(lord&&!sentry){
         const text=document.querySelector('#journey .guide')
         if(text&&!trip.error)text.textContent=reason
       }
@@ -101,6 +133,7 @@ export function fieldEvents(scene,map,trip,kit,tex){
     box.visible=token.visible=!!(!lord)
     if(lord){
       lord.root.position.copy(placement)
+      if(lord.style?.flying)lord.root.position.y+=.161+.063*sin(2*t)
       lord.root.rotation.y=Math.atan2(player.x-placement.x,player.z-placement.z)
       lord.pose(t)
       beam.position.set(0,1.11,.47)

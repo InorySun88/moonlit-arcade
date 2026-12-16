@@ -33,6 +33,8 @@ const scripts=[...input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"
 assert.equal(scripts.length,13)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
 const forks={
+  'rules/room-exploration.js':'1247531cccca84453e0a59bec65045405a711f786a3aa7a47dd1995897c3eec9',
+  'rules/world-rules.js':'5dee514defaea379adba5728615194b979602532d40a8b9ad804b47723f5ebfd',
   'rules/soul-engine.js':'a381b0b23925d7143c68c00b40a36a392b2a32194f0585b4566f7f38e29fadc1',
   'rules/complete-combat.js':'600566f8a85cbb9df78747f45578473aaa13113f166a70be0153302416cc4734',
   'rules/katana-combat.js':'d6e26a6481555c56c27cb253c2ceedec4ddb2ab87e5399fe4636007f9a4a5b86'
@@ -392,8 +394,11 @@ console.log(won.length-4+' field encounters, lord victory, respawn lock and all 
 import * as T from './dist/vendor/three.js'
 import {createFoe} from './dist/foes.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
-for(const id of [...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2"]){
+const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
+assert.equal(regional.length,56)
+for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2"]){
  const m=createFoe(id,mat)
+ if(catalog.monsters[id]?.zone>0)assert(m.style?.key,id)
  m.pose(3)
  m.root.updateMatrixWorld(true)
  const bounds=new T.Box3().setFromObject(m.root)
@@ -406,7 +411,7 @@ for(const id of [...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","
  })
  assert(dims.y>1&&dims.y<3&&triangles>15000,id)
  for(const pose of [[1,1,0,0,0],[2,0,1,0,0],[3,0,0,1,0],[4,0,0,0,.86]]){
-   m.pose(...pose)
+   m.pose(...pose,0,0,id+'_pursuit',1.45)
    m.root.updateMatrixWorld(true)
    m.root.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite),id))
  }
@@ -590,3 +595,6 @@ for(const style of Object.values(disciplines))assert(portraits.has(style.hero),s
 assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,216)
 assert.equal(JSON.stringify(field.state),savedBefore)
 console.log('All 216 skills and 24 finisher portraits rendered without changing the campaign.')
+
+import {checkCastle} from './check-castle.mjs'
+checkCastle(newRun,world,slot,G)

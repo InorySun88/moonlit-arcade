@@ -8,11 +8,13 @@ import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geom
 import {createYinling,portraitMaps} from './yinling.js'
 import {buildMap,span} from './area.js'
 import {rise} from './tower.js'
+import {liftCar} from './lift.js'
+import {atlas} from './atlas.js'
 import {buildCastle,worldMaps} from './castle.js'
 import {lighting,pipeline,atmosphere} from './light.js'
 
 const $=id=>document.getElementById(id), body=document.body
-const graphics=$('game'),prefs=$('preferences'),chart=$('chart'),load=$('load')
+const graphics=$('game'),prefs=$('preferences'),chart=$('chart'),liftMenu=$('liftMenu'),load=$('load')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches, touch=matchMedia('(any-pointer: coarse)').matches
 const caption=(id,s)=>$(id).textContent=s
 const wrap=a=>Math.atan2(sin(a),cos(a))
@@ -71,18 +73,38 @@ async function boot(){
   load.value=14
   const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),loadTextures([...worldMaps,...portraitMaps]),json('rules/world-map')])
   load.value=55
-  const map=buildMap(data),kit=solidKit(parts)
-  const lights=lighting(scene,tex),{U}=lights
-  const world=buildCastle(scene,map,kit,lights)
-  atmosphere(scene,map,world,U)
+  const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
+  const origin=buildMap(data),world={},layer=new T.Group()
+  const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
+  scene.add(layer)
+  let map,lift,ride=null
+  function mount(area){
+    if(map===area)return
+    // Discard only area-owned GPU resources. Character, atlas textures and lighting stay resident.
+    const garbage=new Set()
+    layer.traverse(o=>{
+      if(o.isInstancedMesh)garbage.add(o)
+      if(o.geometry)garbage.add(o.geometry)
+      if(o.material)garbage.add(o.material)
+    })
+    layer.clear()
+    for(const resource of garbage)if(!shared.has(resource))resource.dispose()
+    map=area
+    map.baseBlocks??=map.blocks.length
+    map.blocks.length=map.baseBlocks
+    Object.assign(world,buildCastle(layer,map,kit,lights))
+    atmosphere(layer,map,world,U)
+    lift=liftCar(layer,map,kit)
+  }
   const hero=createYinling(tex,kit)
   const player=V()
   let storage
   try{storage=window.localStorage}catch{}
-  const trip=createJourney(source,map,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178)
+  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178)
   addEventListener('storage',e=>{if(e.storageArea===storage&&e.key===slot&&e.newValue===null)location.reload()})
   addEventListener('pageshow',e=>{if(e.persisted&&trip.saved&&!storage.getItem(slot))location.reload()})
-  const events=fieldEvents(scene,map,trip,kit,tex)
+  mount(origin)
+  const events=fieldEvents(scene,trip,kit,tex)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
   const ambient=new T.HemisphereLight(0xd5e8ff,0xbb7d7a,.92)
@@ -104,7 +126,7 @@ async function boot(){
   const pipeline3d=pipeline(renderer,scene,camera,lights)
   load.value=81
   const audio=ambience()
-  const held=new Set(), seen=new Set([0])
+  const held=new Set()
   const motion=$('motion'),reflection=$('reflection'),quality=$('quality')
   const distance=$('cameraDistance'),distanceKey='eclipse.moonlit.camera.distance'
   function setDistance(value,save=true){
@@ -125,10 +147,11 @@ async function boot(){
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
   let play
-  const paused=()=>prefs.open||chart.open||$('satchel').open
-  const persist=()=>{if(trip.active&&view==='walk'&&!duel.active)trip.save(player,yaw)}
+  const paused=()=>prefs.open||chart.open||liftMenu.open||$('satchel').open
+  const persist=()=>{if(trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=saved=>{
+    mount(trip.map)
     yaw=saved.yaw;pitch=-.068;heading=PI-yaw;shoulder=.384
     player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);portrait=false;entrance=null
@@ -136,8 +159,7 @@ async function boot(){
   }
   function startWalk(){
     const saved=trip.begin()
-    for(const k of Object.keys(trip.state.visited))if(k.startsWith('0:'))seen.add(+k.slice(2))
-    if(player.distanceToSquared(V(saved.x,saved.y??player.y,saved.z))>.001)reset(saved)
+    if(map!==trip.map||player.distanceToSquared(V(saved.x,saved.y??player.y,saved.z))>.001)reset(saved)
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
   }
@@ -154,9 +176,9 @@ async function boot(){
     quietTimer=setTimeout(()=>body.classList.add('faded'),5500)
   }
   function locationText(){
-    caption('modeLabel',(view==='free'?txt('Free camera','自由镜头'):txt('Area 01','区域 01'))+(currentRoom===-1?'':'　/　'+currentFloor+'F'))
+    caption('modeLabel',(view==='free'?txt('Free camera','自由镜头'):txt('Area ','区域 ')+String(map.area.id+1).padStart(2,'0')+' · '+txt(map.area.en,map.area.name))+(currentRoom===-1?'':'　/　'+currentFloor+'F'))
     const here=map.zones.get(currentRoom)
-    caption('room',currentRoom===-2?txt('Moon Bell Tower','望月钟塔'):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
+    caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(){
     const focus=view==='free'?camera.position:player
@@ -164,7 +186,6 @@ async function boot(){
     const tile=map.at(focus.x,focus.z,height)
     const id=tile?.tower?-2:tile?.id??-1
     const floor=tile?.level||tile?.zone.level||1
-    if(view==='walk'&&id>=0)seen.add(id)
     if(currentRoom!==id||currentFloor!==floor){currentRoom=id;currentFloor=floor;locationText();wake()}
   }
   function setView(mode){
@@ -182,15 +203,22 @@ async function boot(){
     controls()
     wake()
   }
+  function cover(){
+    const area=trip.map.area
+    caption('coverIndex','Area '+String(area.id+1).padStart(2,'0')+' / 09')
+    caption('coverArea',txt(area.en,area.name))
+    $('play').lastElementChild.textContent=trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
+  }
   function title(){
     persist()
     if(duel.active)play.end()
+    mount(origin)
     player.set(-.3,0,1.88)
     light=false
     $('fire').setAttribute('aria-pressed','false')
     portrait=false
     setView('title')
-    $('play').lastElementChild.textContent=trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
+    cover()
   }
   function enter(){
     if(motion.checked&&view==='title')entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
@@ -202,6 +230,7 @@ async function boot(){
   }
   function free(){
     if(view==='free'){
+      mount(trip.map)
       ;({yaw,pitch,shoulder,portrait,heading}=savedCam)
       setView('walk')
       if(savedCam.title||!trip.active||trip.state.battle||trip.receipt)startWalk()
@@ -293,8 +322,8 @@ async function boot(){
     if(velocity.lengthSq()<.0001)velocity.set(0,0,0)
     if(view==='free'){
       const p=camera.position.addScaledVector(velocity,dt)
-      p.x=clamp(p.x,-117,46);p.z=clamp(p.z,-191,47)
-      p.y=clamp(p.y,map.floor(p.x,p.z)+.11,48)
+      p.x=clamp(p.x,(map.bounds.v-51)*span,46);p.z=clamp(p.z,-(map.bounds.w+3)*span,47)
+      p.y=clamp(p.y,map.floor(p.x,p.z)+.11,64)
     }else{
       const a=player.clone()
       map.walk(player,velocity.x*dt,velocity.z*dt)
@@ -314,10 +343,25 @@ async function boot(){
   function draw(dt,elapsed=dt){
     time+=dt
     if(!duel.active){
-      move(dt)
-      frameCamera(dt);stamp()
+      if(ride){
+        const done=ride(elapsed,player,camera)
+        walkSpeed=0
+        if(done){
+          ride=null;body.classList.remove('riding')
+          entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
+          yaw=0;heading=PI;pitch=-.068;currentRoom=-1
+          hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
+        }
+      }else{
+        move(dt)
+        frameCamera(dt)
+      }
+      if(!ride){
+        stamp()
+        if(view==='walk'&&trip.active)play.walk(player,yaw)
+        if(trip.landing)lift.dock(player.y)
+      }
       hero.root.position.copy(player)
-      if(view==='walk'&&trip.active)play.walk(player,yaw)
     }
     events(duel.active?'duel':view,time,player,yaw)
     if(duel.active){
@@ -338,7 +382,7 @@ async function boot(){
     }
     nearby.color.setHex(0xffad63)
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
-    if(hero.pose(time,dt,walkSpeed,turn,look,view==='title'?.018:0,view==='walk'?support:null))audio.step()
+    if(hero.pose(time,dt,walkSpeed,turn,look,view==='title'?.018:0,view==='walk'&&!ride?support:null))audio.step()
     const pos=camera.position
     U.hero.value.copy(player)
     U.torch.value=light?1:0
@@ -388,18 +432,17 @@ async function boot(){
       lastPinch=0
     }
     function open(d){
-      if(paused())return
+      if(paused()||ride)return
       release()
       body.classList.remove('quiet')
-      if(d===chart)drawMap()
       $('restart').hidden=view==='title'
       $('manageSave').hidden=view!=='title'
       caption('resume',view==='title'?txt('Done','完成'):txt('Resume','继续'))
       d.showModal()
-      if(d===chart)$('rooms').querySelector('.here')?.scrollIntoView({block:'nearest',inline:'center'})
+      if(d===chart)drawMap()
     }
-    play=createPlay({trip,duel,camera,release,reset,hint,preferences:()=>open(prefs),sound:audioToggle,translate:txt})
-    for(const modal of [prefs,chart,$('satchel')]){
+    play=createPlay({trip,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences:()=>open(prefs),sound:audioToggle,translate:txt})
+    for(const modal of [prefs,chart,liftMenu,$('satchel')]){
       modal.onclose=()=>{release();wake();graphics.focus({preventScroll:true})}
       modal.addEventListener('click',e=>{
         const r=modal.getBoundingClientRect()
@@ -409,14 +452,14 @@ async function boot(){
     function localize(){
       document.documentElement.lang=cn?'zh-CN':'en'
       caption('language',txt('中文','EN'))
-      $('play').lastElementChild.textContent=trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
+      cover()
       caption('subtitle',txt('YINLING   ·   CARD RPG','银绫　·　卡牌冒险'))
       $('fly').lastElementChild.textContent=txt('Free camera','自由镜头')
       caption('settingsTitle',txt('Camera & light','镜头与光影'))
       caption('restart',txt('Title screen','返回标题'))
       caption('manageSave',txt('Manage save','管理存档'))
       caption('chartTitle',txt('Moonlit Arcade','月下回廊'))
-      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. E interacts. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. O toggles sound. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，E 调查，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，O 声音，K 保存照片，H 隐藏界面。'))
+      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Use the map to reach a district or lift. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。右上角地图可前往各区，点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. E interacts or calls a lift. G takes a gate or bridge shortcut. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. O toggles sound. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，E 调查或乘梯，G 走连桥捷径或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，O 声音，K 保存照片，H 隐藏界面。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
@@ -428,96 +471,72 @@ async function boot(){
       }
       controls();locationText()
     }
-    function jump(zone,cell){
-      entrance=null
-      const gate=map.arches.find(a=>a.cell===cell||a.other===cell)
-      const target=zone.focus||zone.cells.at(-1)
-      yaw=target!==cell?Math.atan2(target.x-cell.x,cell.z-target.z):
-        gate?Math.atan2(gate.nx,-gate.nz)+(gate.cell===cell?0:PI):0
-      pitch=zone.id===43||zone.id===26?.088:-.058
-      if(zone.tower){yaw=cell.h===rise*3?-PI/2:PI/2;pitch=cell.h===rise*3?-.08:.17}
-      if(zone.id===0){cell={x:-.3,z:1.88,h:0};yaw=.132;pitch=-.068}
-      if(view==='free')camera.position.set(cell.x,cell.h+1.98,cell.z)
-      else{
-        player.set(cell.x,cell.h,cell.z)
-        heading=PI-yaw
-        portrait=false;shoulder=.38
+    function go(area,pos,facing,name){
+      release()
+      if(chart.open)chart.close()
+      if(view==='free'){
+        mount(area);camera.position.set(pos.x,pos.y+1.98,pos.z)
+        yaw=facing;pitch=-.06;currentRoom=-1
+        stamp()
+      }else{
+        const result=trip.travel(area.area.id,pos,facing)
+        if(!result?.ok)return hint(result?.reason||'无法前往')
+        reset({...pos,yaw:facing})
+        if(trip.state.battle)play.begin()
+        else play.fieldUI()
       }
-      if(view==='walk'&&!zone.tower)seen.add(zone.id)
-      stamp();chart.close()
-      hint(cn?zone.name:zone.en)
+      hint(name)
+    }
+    function jump(area,zone,cell=zone.cells[0]){
+      const gate=area.arches.find(a=>a.cell===cell||a.other===cell)
+      const target=zone.focus||zone.cells.at(-1)
+      let facing=target!==cell?Math.atan2(target.x-cell.x,cell.z-target.z):
+        gate?Math.atan2(gate.nx,-gate.nz)+(gate.cell===cell?0:PI):0
+      if(!area.area.id&&zone.id===0){cell={x:-.3,z:1.88,h:0};facing=.132}
+      if(area.area.id&&zone.id===0){cell=zone.cells.find(c=>c.x===0&&c.z===7.6)||cell;facing=0}
+      const port=area.ports.find(p=>p.room===zone.id)
+      if(port&&zone.id!==0)facing=port.yaw
+      go(area,{x:cell.x,y:cell.h,z:cell.z},facing,cn?zone.name:zone.en)
+    }
+    function pass(){
+      const port=trip.passage()
+      if(!port)return
+      const next=trip.area(port.to),end=next.ports.find(p=>p.room===port.dest)
+      const {x,z,h:y}=end.cell
+      go(next,{x,z,y},wrap(end.yaw+PI),cn?next.area.name:next.area.en)
+    }
+    function goLift(area,level){
+      const s=area.lift.stops[level-1]
+      go(area,{x:s.x,y:s.h,z:s.z},0,area.area.tower+' · '+level+'F')
+    }
+    function crossBridge(){
+      const stop=trip.bridge
+      if(trip.landing)go(map,{x:stop.exit,y:stop.h,z:12.77},0,stop.name+' · '+stop.level+'F')
+      else goLift(map,stop.level)
+    }
+    function pickFloor(){
+      if(!trip.landing)return
+      const {area}=map
+      $('towerTitle').textContent=txt(area.en+' lift',area.tower)
+      const list=$('towerFloors')
+      list.replaceChildren()
+      for(const stop of map.lift.stops.slice().reverse()){
+        const b=document.createElement('button')
+        b.disabled=stop.level===trip.landing
+        b.textContent=stop.level+'F　'+txt('Landing '+stop.level,stop.name)+(b.disabled?txt(' · Here',' · 当前'):'')
+        b.onclick=()=>{
+          liftMenu.close()
+          heading=0;portrait=false
+          if(!motion.checked)return goLift(map,stop.level)
+          ride=lift.ride(trip.landing,stop.level,player.clone())
+          body.classList.add('riding')
+        }
+        list.append(b)
+      }
+      open(liftMenu)
     }
     function drawMap(){
-      caption('visited',txt('Rooms explored','已经探索')+'  '+seen.size+' / '+map.zones.size)
-      const container=$('rooms'),picker=$('roomPicker')
-      const prompt=txt('Travel to a room…','选择房间前往…')
-      picker.setAttribute('aria-label',prompt)
-      picker.replaceChildren(new Option(prompt,''))
-      $('landmarks').replaceChildren()
-      for(const [id,en,zh] of [[0,'Moon gate','月门前厅'],[1,'First duel','烛火祭坛'],[2,'Chests','藏兵侧室'],[18,'Rest','篝火小憩'],[43,'Lord','领主之间'],[44,'Trials','秘仪']]){
-        const btn=document.createElement('button'),zone=map.zones.get(id)
-        btn.textContent=txt(en,zh)
-        btn.onclick=()=>jump(zone,zone.cells[0])
-        $('landmarks').append(btn)
-      }
-      picker.onchange=()=>{const zone=map.zones.get(Number(picker.value));if(picker.value&&zone)jump(zone,zone.cells[0])}
-      container.replaceChildren()
-      const note=()=>caption('mapNote',txt('Select a floor to highlight its rooms. Cyan diamonds mark stairs.','楼层按钮高亮对应房间，金色表示到访，蓝色菱形标记楼梯。'))
-      note()
-      let number=0
-      for(const zone of map.zones.values()){
-        const {id,u,v,w,d,cells}=zone
-        const btn=document.createElement('button')
-        const label=zone.level+'F · '+String(++number).padStart(2,'0')+' · '+(cn?zone.name:zone.en)
-        btn.setAttribute('aria-label',label)
-        btn.title=label
-        picker.add(new Option(label,String(id)))
-        btn.textContent=id===currentRoom?'✦':String(number)
-        if(id===currentRoom)btn.setAttribute('aria-current','location')
-        btn.dataset.floor=zone.level
-        btn.style.gridColumn=(u+3)+' / span '+w
-        btn.style.gridRow=(v-35)+' / span '+d
-        btn.className=(seen.has(id)?'found ':'')+(id===currentRoom?'here':'')
-        btn.onclick=()=>jump(zone,cells[0])
-        btn.onpointerenter=btn.onfocus=()=>caption('mapNote',label)
-        btn.onpointerleave=btn.onblur=note
-        for(const a of map.arches){
-          if(a.cell.id!==id&&a.other.id!==id)continue
-          const dot=document.createElement('i')
-          dot.style.left='calc('+100*(1.5-a.z/span-u)/w+'% - 2px)'
-          dot.style.top='calc('+100*(46.5+a.x/span-v)/d+'% - 2px)'
-          if(a.stair)dot.className='stairs'
-          btn.append(dot)
-        }
-        container.append(btn)
-      }
-      const floors=$('floors'),tower=document.createElement('button')
-      const towerName=txt('Moon Bell Tower','望月钟塔')
-      floors.replaceChildren()
-      let deck=currentFloor
-      function filter(level){
-        deck=level||currentFloor
-        for(const b of floors.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===level))
-        for(const b of container.children)b.classList.toggle('remote',level>0&&+b.dataset.floor!==level)
-        const here=currentRoom===-2&&deck===currentFloor
-        tower.textContent=(here?'✦ ':txt('Visit ','前往'))+towerName+' · '+deck+'F'
-        if(here)tower.setAttribute('aria-current','location')
-        else tower.removeAttribute('aria-current')
-        note()
-      }
-      for(let i=0;i<=4;i++){
-        const b=document.createElement('button')
-        b.textContent=i?i+'F':txt('All','全览')
-        b.dataset.level=i
-        b.onclick=()=>filter(i)
-        floors.append(b)
-      }
-      tower.onclick=()=>{
-        const cell={x:.13,z:deck===4?15.2:21.42,h:(deck-1)*rise}
-        jump({tower:true,cells:[cell],name:towerName,en:towerName},cell)
-      }
-      floors.append(tower)
-      filter(0)
+      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift})
     }
     function switchLight(){
       light=!light
@@ -575,7 +594,7 @@ async function boot(){
       draw(0)
     }
     window.addEventListener('keydown',e=>{
-      if(e.ctrlKey||e.metaKey||e.altKey)return
+      if(e.ctrlKey||e.metaKey||e.altKey||ride)return
       if(paused()){
         if(e.code==='KeyM'&&chart.open)chart.close()
         return
@@ -609,12 +628,12 @@ async function boot(){
     document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);last=performance.now()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
-      if(paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return
+      if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return
       e.preventDefault()
       zoom(clamp(e.deltaY*.0013,-.25,.25))
     }
     graphics.onpointerdown=arena.onpointerdown=e=>{
-      if(paused()||view==='title'||duel.active&&(duel.shoulder||e.pointerType!=='touch'||e.target.closest('button,select,#hand')))return
+      if(ride||paused()||view==='title'||duel.active&&(duel.shoulder||e.pointerType!=='touch'||e.target.closest('button,select,#hand')))return
       if(e.pointerType==='touch'&&body.classList.contains('quiet'))body.classList.remove('quiet')
       e.currentTarget.setPointerCapture(e.pointerId)
       pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -622,7 +641,7 @@ async function boot(){
     }
     graphics.onpointermove=arena.onpointermove=e=>{
       const p=pointers.get(e.pointerId)
-      if(!p||paused())return
+      if(!p||ride||paused())return
       entrance=null
       const x=e.clientX-p.x,y=e.clientY-p.y
       p.x=e.clientX;p.y=e.clientY

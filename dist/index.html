@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080d16">
 <title>月下回廊 · Moonlit Arcade | Eclipse Labyrinth</title>
-<meta name="description" content="Explore 52 moonlit rooms as Yinling, build a deck and face the nine-tailed lord in an original real-time 3D card RPG.">
+<meta name="description" content="Explore 521 rooms across nine castle districts as Yinling. Ride tower lifts, chain eight weapon decks and battle the courtiers of Eclipse Labyrinth in 3D.">
 <link rel="icon" href="./moon.svg">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="vendor/cinzel.woff2">
 <link rel="stylesheet" href="./screen.css">
@@ -41,7 +41,7 @@
   </nav>
 </header>
 <main id="title">
-  <div class="zone"><span>Area 01</span><i></i><span lang="zh">月下回廊</span></div>
+  <div class="zone"><span id="coverIndex">Area 01 / 09</span><i></i><span id="coverArea">月下回廊</span></div>
   <h1>Moonlit<br>Arcade</h1>
   <p id="subtitle">银绫 · 回廊战记</p>
   <div class="actions">
@@ -90,14 +90,26 @@
 <dialog id="chart" aria-labelledby="chartTitle">
   <form method="dialog"><button class="circle close" aria-label="Close"><svg><use href="#close"/></svg></button></form>
   <small id="visited"></small><h2 id="chartTitle">Moonlit Arcade</h2>
+  <nav id="regions" aria-label="城堡区域"></nav>
   <div id="landmarks"></div>
   <select id="roomPicker" aria-label="Go to a room"></select>
   <div id="floors"></div>
   <div class="map-scroll"><div id="rooms"></div></div>
   <div id="mapNote"></div>
+  <nav id="routes" aria-label="跨区通路"></nav>
+</dialog>
+<dialog id="liftMenu" aria-labelledby="towerTitle">
+  <form method="dialog"><button class="circle close" aria-label="关闭"><svg><use href="#close"/></svg></button></form>
+  <small>CASTLE LIFT</small><h2 id="towerTitle"></h2>
+  <div id="towerFloors"></div>
 </dialog>
 <div id="journey" lang="zh"></div>
 <dialog id="satchel" aria-label="装备与卡组" lang="zh"></dialog>
+<dialog id="foeSheet" aria-labelledby="foeName" lang="zh">
+  <form method="dialog"><button autofocus aria-label="关闭首领图鉴">×</button></form>
+  <img alt="">
+  <section></section>
+</dialog>
 <div id="battle" hidden lang="zh">
   <div class="curtain"></div>
   <div id="party">

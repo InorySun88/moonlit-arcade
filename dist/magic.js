@@ -300,14 +300,14 @@ export function magic(scene,blade){
   petals.frustumCulled=glass.frustumCulled=false;petals.visible=glass.visible=false
   effects.add(petals,glass)
   function flourish(p,id,color,side=1,draw=true,direction){
-    const shade=/mirror/.test(id)?glass:/lotus|lord|secret/.test(id)?petals:null
+    const shade=/mirror|china|seal|horologe|gorgon/.test(id)?glass:/lotus|lord|secret|rose|spore|dancer|butterfly|shrine/.test(id)?petals:null
     if(shade){
       pattern=shade;origin.copy(p);fall=0
     }
     if(!draw)return
     const angle=direction??side*(swipe%2?-.747:.547)
-    const counter=/isshin/.test(id),bolt=/thunder/.test(id)
-    const echo=shade===glass||counter||bolt||id==='katana_combo'
+    const counter=/isshin/.test(id),bolt=/thunder|volt/.test(id)
+    const echo=shade===glass||counter||bolt||/^(katana_combo|wolf|cat|mantis|harpy)$/.test(id)
     for(let i=0;i<=(echo?1:0);i++){
       const line=streaks[swipe++%streaks.length],u=line.material.uniforms
       line.userData.straight=0
@@ -457,14 +457,14 @@ export function magic(scene,blade){
       attr.needsUpdate=true
     }
   }
-  function cast(camera,from,to,q,color,swirl=0){
+  function cast(camera,from,to,q,color,swirl=0,arc=.37){
     comet.visible=q>0&&q<1
     orb.visible=comet.visible&&!!swirl
     if(!comet.visible)return
     for(const [i,o] of comet.children.entries()){
       const f=clamp(q-.049*i)
       o.material.uniforms.tint.value.set(color)
-      o.position.lerpVectors(from,to,f);o.position.y+=.37*sin(PI*f)
+      o.position.lerpVectors(from,to,f);o.position.y+=arc*sin(PI*f)
       if(swirl&&i){
         const r=.24*sin(PI*f),a=swirl*(q*tau-i*1.82)
         o.position.x+=cos(a)*r;o.position.y+=sin(a)*r

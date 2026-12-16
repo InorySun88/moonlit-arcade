@@ -108,9 +108,13 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
       if(court&&joint!==head){
         const f=fade(h,160,135)
         if(cut==='bob'||joint!==hair&&!loose){
-          h=158+Math.min(0,h-158)*(cut==='bob'?.236:.184)+max(0,h-158)
-          x*=1-.26*f
-          depth+=(joint===front?-3:4.1)*f
+          const looseSide=court.part&&joint===front?fade(depth,2.1,5.4)*fade(court.part*x,2.7,6.11):0
+          const length=cut==='bob'?.236:.184
+          const curl=looseSide*f
+          h=158+Math.min(0,h-158)*(length+looseSide*(cut==='updo'?.244:.479))+max(0,h-158)
+          x*=1-.26*f+curl*.169
+          x+=curl*1.38*sin(h*.51)
+          depth+=(joint===front?-3:4.1)*f+curl*(5.77+1.47*cos(h*.61))
         }else if(cut==='curls'||wavy){
           const wave=.269*y+.128*x+.041*z
           x+=(1.88*sin(wave)+Math.sign(x)*(joint===front?1.68:4.14))*f

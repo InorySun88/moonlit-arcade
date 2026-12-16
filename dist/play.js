@@ -5,7 +5,7 @@ import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {practice,opponents} from './practice.js'
 import {cardRule,category,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock} from './combos.js'
-import {createSatchel,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
+import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
 
 const $=id=>document.getElementById(id)
 const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
@@ -49,12 +49,13 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     $('rivals').innerHTML=ids.map(id=>{
       const name=catalog.monsters[id].name
       return '<label title="'+html(name)+'"><input type="radio" name="foe" value="'+id+'" aria-label="'+html(name)+'">'+
-        '<img alt="" src="'+illustration(id)+'"><span>'+shortName(name)+'</span></label>'
+        '<img alt="" src="'+likeness(id)+'"><span>'+shortName(name)+'</span></label>'
     }).join('')
     match.elements.foe.value=ids.includes(current)?current:ids[0]
     $('rivals').scrollTop=0
   }
   district.onchange=rivals
+  $('rivalDesign').onclick=()=>showDesign(match.elements.foe.value)
   function opponentsMenu(){
     release();command('cancel')
     const b=s.battle
@@ -149,7 +150,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const party=G.actorHP(s),total=G.actorMax(s)
     const detail=b.summon?'':G.combos.count(b),soul=G.forms.pending(s)
     const waiting=soul?'<div class="soulGate">'+html(G.forms.byBoss[soul.mantle].name+' · '+(G.forms.reason(b,soul)||'变身就绪'))+'</div>':''
-    const spirit=b.morph?.owner||b.summon?.id.slice(5),portrait=spirit?facePic(illustration(spirit),true):playerPic
+    const spirit=b.morph?.owner||b.summon?.id.slice(5),portrait=spirit?facePic(catalog.monsters[spirit]?.bossRules?likeness(spirit):illustration(spirit)):playerPic
     $('duelist').innerHTML=portrait+'<div><div class="row"><strong>'+html(catalog.monsters[spirit]?.name||'银绫')+'</strong><em>Lv. '+(b.summon?s.bossGrowth[b.summon.id]?.level||1:s.lv)+'</em>'+tag('护盾',b.block)+'</div>'+
       hp('player',party,total)+'<div class="metas">'+(b.morph?'化身 · 攻击 +25% · 暴击 +10%':spirit?'召唤 · 剩余 '+b.summon.remaining+' 回合':html(families[b.arm])+(b.swaps?tag('换武',b.swaps):''))+effects(b)+'</div>'+
       waiting+(detail?'<div class="schoolTokens">'+html(detail)+'</div>':'')+'</div>'
@@ -183,7 +184,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         return button('target '+i,'<div><div class="row"><em>'+(d?.fieldBoss?'<b class="bossLabel">BOSS</b> ':'')+'Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
           hp(u.instanceId,u.hp,u.maxhp,marks)+(u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+stage+
           '<div class="metas">'+(telegraph?'<span class="intent">◇ '+html(telegraph)+'</span>':'')+tags+'</div></div>'+
-          facePic(illustration(u.monsterId,G.bossArtPhase(s,u)),!!d?.phases),(selected?'marked ':'')+(u.violet?'charging ':u.shattered?'shattered ':'')+'enemy')
+          (d?.bossRules?facePic(likeness(u.monsterId)):facePic(illustration(u.monsterId,G.bossArtPhase(s,u)),!!d?.phases)),(selected?'marked ':'')+(u.violet?'charging ':u.shattered?'shattered ':'')+'enemy')
       }).join('')
       const gauges=G.actionGauges(s)
       $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')

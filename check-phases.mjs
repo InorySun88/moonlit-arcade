@@ -196,5 +196,5 @@ export function checkPhases(G,battle,play,cards,counters){
     assert.equal(b.heat,48)
     assert.equal(b.riposte,cards[id].move.boost)
   }
-  console.log('All 378 boss phases, shield deadlines, counters, overflow, vulnerability and lethal hits passed.')
+  console.log('All '+bosses.length*3+' boss phases, shield deadlines, counters, overflow, vulnerability and lethal hits passed.')
 }

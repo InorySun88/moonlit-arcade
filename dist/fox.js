@@ -252,7 +252,7 @@ export function moonDress(c,point){
 
 // Hold the fan by its pivot. Its pleats share an angular coordinate with
 // the ribs, including the two lacquered end guards.
-function foldingFan(c,owner){
+export function foldingFan(c,owner){
   const {joint,add,trail,gem,ball,metal,black,crimson,lining}=c
   const fan=joint(owner,.011,-.065,.003)
   const blade=(u,v)=>{

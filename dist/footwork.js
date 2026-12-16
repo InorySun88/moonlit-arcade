@@ -225,6 +225,12 @@ const hems={
   split:[.383,.988,.305,14,.83],
   train:[.491,1.032,.427,17,.71],
   cascade:[.922,1.024,.261,10,.491],
+  tiers:[.771,1.024,.333,13,.589],
+  slit:[.976,1.038,.148,9,.21],
+  bustle:[.415,.972,.262,14,.61],
+  glacier:[.829,1.011,.277,8,.374],
+  inferno:[.632,.991,.266,11,.817],
+  stole:[.837,1.02,.32,9,.521],
   sepal:[.549,1.012,.324,12,.566],
   flame:[.329,.825,.392,11,.98],
   pelt:[.238,.474,.202,11,.56],
@@ -232,14 +238,16 @@ const hems={
   petals:[.243,.555,.359,12,.43],
   veil:[.387,.796,.543,15,.87],
   ruffle:[.214,.398,.192,23,.19],
-  bell:[.604,.836,.443,19,0],
+  bell:[.626,.989,.268,14,.211],
   pleat:[.295,.379,.228,21,.04],
   hakama:[.888,1.024,.298,23,0]
 }
 function lowerDress(c){
   const {torso,look,add,metal,silk,lining,lace,velvet,iris,gem,joint,trail,ball,ivory}=c
   const {hem,cut,build,key}=look,fox=key==='moonfox'
-  const scalloped=hem==='sepal',tiered=hem==='cascade'||scalloped
+  const scalloped=hem==='sepal'||hem==='inferno',tiers=hem==='tiers'||hem==='bustle'
+  const sash=hem==='glacier'||hem==='slit'
+  const tiered=hem==='cascade'||hem==='stole'||scalloped||tiers||sash
   const skirt=joint(torso,0,1.054,0)
   const full=hem==='bell'||hem==='hakama',petal=hem==='petals'||hem==='flame',maid=cut==='maid'
   const [front,back,flare,folds,split]=hems[hem]
@@ -279,29 +287,40 @@ function lowerDress(c){
     const point=(u,v,layer=0)=>{
       // On a side slit the cloth starts at the waist knot and opens along
       // the leading thigh. Each upper flounce cuts away at a different angle.
-      const edge=tiered?.17+(near?.89:.371)*fade(v,0,.62)+.091*layer:split
+      const wrap=fade(v,0,.62)
+      const edge=sash?(near?.127+.93*wrap:-.291+.485*wrap)+layer*.19:
+        tiered?.17+(near?.89:.371)*wrap+.091*layer:split
       const a=s*(edge+(PI-edge)*u+.46*split*v+.047*layer-.083*(1-v))
       const f=sin(a),g=cos(a),flute=cos(folds*a+.39*v+.85*sin(3*a))
       const low=front+(back-front)*(.5-.5*cos(PI*u))+(fox?.145*(s-1)*cos(PI*u/2):0)
       const degree=scalloped?.079:petal?.112:hem==='rose'?.057:hem==='plates'?.043:.014
       const rise=(near?.26:.078)*(1-u)**2
-      const length=tiered?max(.128,low-rise+degree*flute-layer*(.252+.071*cos(6*u+s)+.058*sin(u*9))):
+      const fold=tiers?.201+.036*cos(7*u+s)+.018*flute:.252+.071*cos(6*u+s)+.058*sin(u*9)
+      const length=tiered?max(.128,low-rise+degree*flute-layer*fold):
         low+degree*flute-.09*layer-.034*abs(f)
       const billow=flare*v**1.43+v*(.029+.046*flare)*flute+.021*v*sin(a*5+v*3)
+        +(tiers?.033*sin(v*PI*.72):0)
       const r=.154+(radius-.146)*fade(v,0,.238)+billow+(tiered?.022:.03)*layer*v
-      const d=(flareSide?.478:c.peony?.197:fox?.402:tiered?.143:.268)*v*v
+      const d=(flareSide?.478:c.peony?.197:fox?.402:sash?.124*u:tiered?.143:.268)*v*v
       return [r*f*(1+.17*flareSide),-length*v,.817*r*g-d*(full?.435:1)+.055*v*sin(PI*v*2+a*3),
         u*1.91,.984-.96*v]
     }
-    for(const layer of tiered?[0,1]:full||petal||hem==='ruffle'||hem==='rose'?[0,1]:[0]){
+    const count=tiers?3:hem==='slit'&&!near?1:tiered||full||petal||hem==='ruffle'||hem==='rose'?2:1
+    for(let layer=0;layer<count;layer++){
       const surface=(u,v)=>point(u,v,layer)
-      const fabric=fox?(c.peony&&layer?silk:lining):tiered?layer?silk:key==='oracle'?ivory:lining:layer?hem==='rose'?lining:maid?ivory:lace:silk
+      const fabric=fox?(c.peony&&layer?silk:lining):hem==='glacier'&&layer?lace:
+        tiered?layer===1||hem==='slit'?silk:lining:layer?hem==='rose'?lining:maid?silk:lace:silk
       add(panel,fabric,grid(83,31,surface))
       for(const v of [.945,.995])trail(panel,v>.95?metal:lining,t=>point(t,v,layer).slice(0,3),v>.95?.0026:.0041,124)
       trail(panel,metal,t=>point(0,t,layer).slice(0,3),.00275,41)
+      if(tiers||hem==='stole'){
+        const scallop=t=>point(t,.976-.052*sin(t*PI*18)**2,layer).slice(0,3)
+        trail(panel,hem==='stole'?ivory:metal,scallop,hem==='stole'?.0086:.00155,116)
+        for(let j=0;j<9;j++)ball(panel,ivory,...scallop(j/9),.0048,.0068,.0048,7)
+      }
       for(let j=0;j<5;j++){
         const u=(j+.5)*.19
-        if(hem==='plates'||hem==='pleat'||full||petal){
+        if(hem==='plates'||hem==='pleat'||full||petal||hem==='inferno'){
           trail(panel,j===0?metal:lining,t=>point(u,t,layer).slice(0,3),.0019,36)
         }
         if(!layer&&!maid)gem(panel,iris,...point(u,.909,layer).slice(0,3),.0064,1.84)
@@ -312,11 +331,21 @@ function lowerDress(c){
   }
   if(maid){
     const apron=(u,v)=>{
-      const a=(u-.5)*(1.48+.55*v),r=.178+.47*v**1.24+.025*v*cos(45*u)
-      return [sin(a)*r,-.558*v+.047*v*cos(a*3),cos(a)*r*.826,u,v]
+      const a=(u-.5)*(1.43-.261*v),r=.176+.261*v**1.22+.017*v*cos(41*u)
+      return [sin(a)*r,(-.558+.121*abs(2*u-1)**.83+.029*cos(a*8))*v,.856*r*cos(a)+.041*sin(PI*v),u,v]
     }
-    add(skirt,ivory,grid(66,33,apron))
-    for(let j=0;j<35;j++)ball(skirt,ivory,...apron(j/34,.991).slice(0,3),.024,.029,.021,10)
+    add(skirt,lace,grid(66,33,apron))
+    for(let j=0;j<30;j++)ball(skirt,ivory,...apron(j/29,.991).slice(0,3),.0124,.016,.011,9)
+    for(const v of [.912,.971])trail(skirt,metal,t=>apron(t,v),.0019,78)
+    for(const s of sides){
+      const loop=(u,v)=>[s*(.021+.198*sin(PI*v)**.82),-.008+(u-.5)*(.026+.091*sin(PI*v))+.034*sin(v*tau),
+        -.167-.143*v+.024*cos(13*u)*sin(PI*v),u,v]
+      add(skirt,lace,grid(18,32,loop))
+      const tail=(u,v)=>[s*(.061+.19*v+.037*sin(6*v)+(u-.5)*.108),-v*(.629-.12*u),
+        -.177-.449*v-.031*cos(u*11)*v,u,v]
+      add(skirt,lace,grid(16,26,tail))
+      for(const f of [loop,tail])for(const u of [0,1])trail(skirt,metal,t=>f(u,t),.002,32)
+    }
     for(const u of [0,1])trail(skirt,lace,t=>apron(u,t).slice(0,3),.008,35)
   }
   const girdle=(u,v)=>{

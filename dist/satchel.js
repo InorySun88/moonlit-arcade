@@ -10,6 +10,33 @@ export function illustration(id,phase='normal'){
   const suffix=phase!=='normal'&&catalog.monsters[base]?.phases?.[phase]?.art?'_'+phase:''
   return './art/'+encodeURIComponent(base+suffix)+'.webp'
 }
+const bossRole=id=>id==='secret_0_3'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
+export const likeness=id=>'./portraits/'+encodeURIComponent(id)+'.webp'
+export function showDesign(id){
+  const dialog=document.getElementById('concept'),name=catalog.monsters[id].name
+  const pane=dialog.querySelector('div'),pic=pane.querySelector('img'),zoom=dialog.querySelector('.designLink')
+  dialog.querySelector('h2').textContent=name
+  pic.alt=name+' · 角色设定图'
+  pic.removeAttribute('src')
+  const url='./designs/'+encodeURIComponent(id)+'.webp'
+  zoom.disabled=true
+  pic.onload=()=>{zoom.disabled=false}
+  pic.onerror=()=>{pic.alt='未能载入设定图 · 点击重试'}
+  pic.src=url
+  function scale(on,x=.27,y=.175){
+    dialog.classList.toggle('enlarged',on)
+    zoom.textContent=on?'全图':'放大'
+    zoom.setAttribute('aria-pressed',String(on))
+    pane.scrollTo(on?pic.width*x-pane.clientWidth/2:0,on?pic.height*y-pane.clientHeight/2:0)
+  }
+  scale(false)
+  zoom.onclick=()=>scale(!dialog.classList.contains('enlarged'))
+  pic.onclick=e=>{
+    if(!zoom.disabled)scale(!dialog.classList.contains('enlarged'),e.offsetX/pic.width,e.offsetY/pic.height)
+    else if(pic.complete)pic.src=url
+  }
+  dialog.showModal()
+}
 export const description=c=>c.desc||c.description||''
 export function face(c,form=1){
   if(c.mantle)return illustration(c.mantle)
@@ -188,7 +215,7 @@ export function createSatchel(trip,refresh,train){
     if(!d)return
     const sheet=document.getElementById('foeSheet'),pic=sheet.querySelector('img')
     const unit=s.battle?.enemies.find(e=>e.monsterId===id),stats=unit||d
-    const role=d.fieldBoss?'巡逻首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
+    const role=d.fieldBoss?'巡逻首领':bossRole(id)
     const soul=G.forms.byBoss[id],record=s.bestiary[id],follow=G.court.pursuit({monsterId:id},1)
     const move=(type,m)=>m?'<div><small>'+html(type)+'</small><strong>'+html(m.name)+'</strong><p>'+html(m.description)+'</p></div>':''
     pic.src=illustration(id,phase)
@@ -196,12 +223,14 @@ export function createSatchel(trip,refresh,train){
     const data=sheet.querySelector('section')
     data.innerHTML='<small>'+html(regions[d.zone]?.name||'城堡')+'　/　'+role+'　·　击败 '+(record?.kills||0)+'</small>'+
       '<h2 id="foeName">'+html(d.name)+'</h2>'+
+      (d.bossRules?'<button class="designLink" aria-haspopup="dialog">角色设定图</button>':'')+
       '<p>'+(unit?'本场 Lv. '+unit.level:'基础数值')+'　生命 '+(unit?.maxhp||d.hp*(d.hpFactor||1))+'　基础攻击 '+stats.atk+'　基础防御 '+stats.def+'　基础速度 '+stats.speed+'</p>'+
       (soul?'<p>领主首胜 · '+html(catalog.cards[soul.id].name+'（'+families[soul.family]+'限定）')+'</p>':'')+
       '<article>'+(d.randomSkills||[]).map(m=>move('常规',m)).join('')+
       (d.bossRules?move('追击',{name:follow.name,description:'每回合首次追击加热 '+follow.heat+'%，造成 '+Math.round(follow.power*100)+'% 攻击力的伤害。'}):'')+
       (d.thresholds||[]).map(m=>move(Math.round(m.hp*100)+'% 转阶',{name:m.title+'　·　'+m.name,description:m.bonus+'。'+m.description})).join('')+
       move('爆发',d.burstSkill)+'</article>'
+    if(d.bossRules)data.querySelector('.designLink').onclick=()=>showDesign(id)
     sheet.showModal()
     data.scrollTop=sheet.scrollTop=0
   }
@@ -282,8 +311,8 @@ export function createSatchel(trip,refresh,train){
     const entries=regions.map(zone=>{
       const group=all.filter(d=>d.zone===zone.id),seen=group.filter(d=>s.bestiary[d.id]?.seen||s.bestiary[d.id]?.kills)
       const list=seen.map(d=>{
-        const role=d.fieldBoss?'巡逻':G.forms.byBoss[d.id]?'领主':'秘仪'
-        return action('portrait '+d.id,'<img loading="lazy" src="'+illustration(d.id)+'" alt=""><span><strong>'+html(d.name)+'</strong>'+
+        const role=d.fieldBoss?'巡逻':bossRole(d.id)
+        return action('portrait '+d.id,'<img loading="lazy" src="'+likeness(d.id)+'" alt=""><span><strong>'+html(d.name)+'</strong>'+
           '<small>'+role+' · 击败 '+(s.bestiary[d.id].kills||0)+'</small></span>','indexCard')
       }).join('')
       return '<details'+(zone.id===s.zone?' open':'')+'><summary>'+html(zone.name)+'　'+seen.length+' / '+group.length+'</summary>'+

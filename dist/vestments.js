@@ -88,6 +88,24 @@ function headdress(c){
         animations.push((t,p,a)=>knot.rotation.set(.24+.19*sin(t*2.16+s)+.49*a,s*.19,s*(.18+.14*cos(t*1.87)+.44*p)))
       }
     }
+    if(key==='laurel'||key==='hyacinth'||key==='nymphaea'||key==='spore'||key==='butterfly'||key==='basilisk'){
+      const wreath=key==='laurel',violet=key==='hyacinth',bloom=key==='nymphaea'||key==='spore'
+      if(s<0||wreath||violet){
+        const flower=wreath?(c.trial===1?ivory:c.trial===2?velvet:crimson):violet||bloom?lining:metal
+        const crest=joint(head,s*8.16,key==='spore'?169:171,4.62)
+        crest.rotation.y=s*.571
+        for(let i=0;i<(wreath?4:2);i++){
+          const x=wreath?-i*2.29*s:s*2.31*i,y=wreath?i*1.31:i*1.18
+          rosette(crest,[x,y,0],i?1.63:2.751,[.064,.21*s,-s*.563],c,flower,velvet)
+          for(const j of sides)horn(crest,metal,[x,y,0,.137],[x+1.346*j,y+1.824,0,.57],[x+2.751*j,y+3.17,-.711,.027])
+        }
+        if(violet||bloom)for(let j=0;j<4;j++){
+          const p=[1.19*s,-4.24-1.964*j,1.13+j*.23]
+          gem(crest,j%2?iris:ivory,...p,.408,1.96)
+          loop(crest,metal,...p,.791,.098)
+        }
+      }
+    }
     if(key==='dancer'){
       loop(head,metal,s*8.02,157.32,2.08,2.36,.151,.12,s*.376)
       gem(head,iris,s*8.02,154.92,2.11,.423,2.8)
@@ -110,7 +128,7 @@ export function vestments(c){
   const plate=cut==='plate',shell=cut==='shell',kimono=cut==='shrine'||cut==='obi'
   const heavy=plate||cut==='fur',dancer=cut==='dancer'||cut==='harness'
   const royal=cut==='gala',flower=cut==='leaf'||cut==='feather'
-  const rose=cut==='rose',maid=cut==='maid',high=cut==='china'||maid
+  const rose=cut==='rose',maid=cut==='maid',high=cut==='china'||key==='maid'
   const moon=key==='moonfox',queen=key==='queen',clock=key==='horologe'
   const mage=cut==='star',ice=key==='bishop',performer=key==='dancer'
   const feminine=build==='regal',slender=build==='slim',athletic=build==='strong'
@@ -135,6 +153,7 @@ export function vestments(c){
   const lower=a=>dancer?.228+.021*abs(sin(a))-.014*cos(2*a):-.053+.08*abs(sin(a))-.013*cos(a)
   const neckline=a=>{
     const m=abs(sin(a)),f=cos(a),front=fade(f,.05,.9)
+    if(key==='minuet')return .342+.035*abs(sin(a*2))-.016*m
     if(high)return .459-.052*m**3
     if(kimono)return .447-front*(cut==='shrine'?.063:.108)*max(0,1-1.5*m)-.047*m**3
     if(mage||ice||performer||clock||queen||flower||shell){
@@ -169,6 +188,13 @@ export function vestments(c){
         return [...point(a,.436-.291*v-.021*u,.0096+(s>0?.0046:0)),u,v]
       }
       seam(c,breast,cut==='shrine'?ivory:lining,metal,lapel,49,10)
+      if(s>0)for(let i=0;i<8;i++){
+        const [x,y,z]=lapel(.437+.24*sin(i*3.67),.18+.097*i)
+        for(let j=0;j<5;j++){
+          const a=j*tau/5
+          ball(breast,key==='sakura'?ivory:i%2?crimson:metal,x+.0041*sin(a),y+.0041*cos(a),z+.0027,.0031,.0036,.0019,7)
+        }
+      }
       const obi=(u,v)=>{
         const a=(u-.5)*tau,h=.061+.094*v+.01*cos(a*2)
         return [...point(a,h,.018+.003*cos(v*16)),u,v]
@@ -251,7 +277,7 @@ export function vestments(c){
     if(cut==='star'||royal||maid||cut==='china'||plate){
       const edging=(u,v)=>{
         const a=s*(.061+1.71*v+.183*(u-.5))
-        const h=maid?.298+.128*v:plate?.427-.12*v+.023*cos(v*PI*2):.46-.178*v+.033*sin(v*2*PI)
+        const h=maid?(key==='minuet'?.326+.029*v:.298+.128*v):plate?.427-.12*v+.023*cos(v*PI*2):.46-.178*v+.033*sin(v*2*PI)
         return [...point(a,h+(u-.5)*.047,.016+(maid?.012:.004)*sin(PI*u)+.005*cos(v*63)),u,v]
       }
       seam(c,breast,maid?ivory:plate?guard:lining,metal,edging,65,9,.00168)
@@ -295,6 +321,18 @@ export function vestments(c){
       const line=t=>edging(.023+.749*t,.52).slice(0,3)
       beads(breast,shell||ice?ivory:metal,line,.00233,23)
     }
+  }
+  if(key==='ember'||key==='horologe'||key==='amber'||key==='solstice'||key==='rider'){
+    const height=key==='solstice'||key==='rider'?.386:.314
+    for(let i=0;i<12;i++){
+      const a=i*PI/6
+      const petal=(u,v)=>{
+        const w=(u-.5)*sin(v*PI)**.71,k=.015+v*(i%2?.021:.047)
+        return point(k*sin(a)*4.65+w*.076*cos(a),height+k*cos(a)-.011*w*sin(a),.023+.004*sin(PI*u))
+      }
+      add(breast,i%3?metal:ivory,grid(6,12,petal))
+    }
+    jewelry(breast,c,...point(0,height,.024),.016)
   }
   if(!kimono){
     trail(breast,metal,t=>dress(t*tau,1,.002).slice(0,3),heavy?.003:.0018,121)
@@ -341,7 +379,7 @@ function sleeves(c){
   const {key,cut}=look
   const plate=cut==='plate',rose=cut==='rose',royal=cut==='gala',maid=cut==='maid'
   const shell=cut==='shell',flower=cut==='leaf'||cut==='feather',kimono=cut==='shrine'||cut==='obi'
-  const heavy=plate||cut==='fur',high=cut==='china'||maid
+  const heavy=plate||cut==='fur',high=cut==='china'||key==='maid'
   // Each shoulder and arm is built over the same tapered limb.
   for(const item of arms){
     const {s,arm,elbow}=item
@@ -374,9 +412,17 @@ function sleeves(c){
       const sleeve=(u,v)=>{
         const a=u*tau,r=puff?.052+.036*sin(PI*v)**.68:.056+.03*v*v
         const ripple=.0041*cos(a*17)*sin(v*PI)
-        return [s*.021*v+(r+ripple)*sin(a),.014-v*(puff?.195:.286),cos(a)*(r+ripple),u,1-v]
+        return [s*.021*v+(r+ripple)*sin(a),(key==='minuet'?-.047:.014)-v*(puff?.195:.286),cos(a)*(r+ripple),u,1-v]
       }
       add(arm,cut==='shrine'?ivory:silk,grid(70,26,sleeve,true))
+      if(maid){
+        const ruffle=(u,v)=>{
+          const a=u*tau,r=.054+v*(.026+.0075*cos(19*a))
+          return [r*sin(a),(key==='minuet'?-.051:.009)+v*(.017+.011*cos(19*a)),r*cos(a),u,v]
+        }
+        add(arm,lace,grid(84,7,ruffle,true))
+        trail(arm,metal,t=>ruffle(t,1),.0014,92)
+      }
       for(const v of [.83,.965])trail(arm,puff?ivory:velvet,t=>sleeve(t,v).slice(0,3),.005,80)
     }else{
       const cuff=(u,v)=>{

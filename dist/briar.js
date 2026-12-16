@@ -8,9 +8,11 @@ function millinery(c){
   const hat=joint(head,0,173.2,-.37)
   hat.name='rose hat'
   hat.rotation.set(-.063,-.21,.141)
-  const black=material(0x140e21,c.tex.brocade,.061,.66),velour=material(0x4a0720,c.tex.brocade,.12,.53)
+  const mirror=c.trial===1,thorn=c.trial===2
+  const black=material(mirror?0x36455d:0x140e21,c.tex.brocade,.061,.66)
+  const velour=material(mirror?0x4d93a9:thorn?0x631651:0x4a0720,c.tex.brocade,.12,.53)
   const brim=(u,v,dy=0)=>{
-    const a=u*tau,r=7.6+25.7*v
+    const a=u*tau,r=7.6+25.7*v-(thorn?3.69*max(0,cos(13*a))**4*v**4:0)
     const turn=3.41*sin(2*a+.2)-3.34*cos(3*a-.37)+.48*sin(11*a+.3)+.21*sin(27*a)
     return [sin(a)*r,-1.73*v+v*v*(turn+1.05)+dy,r*.847*cos(a)]
   }
@@ -47,7 +49,24 @@ function millinery(c){
     beads(hat,metal,chain,.202,29)
     gem(hat,iris,...chain(.5),.62,2)
   }
-  if(look.key==='damask')hat.scale.setScalar(.935)
+  if(look.key==='damask')hat.scale.set(.911,.754,.944)
+  if(mirror){
+    hat.scale.set(1.01,.726,.944)
+    for(let i=0;i<9;i++){
+      const u=.616+i*.024
+      const cord=t=>brim(u,.797,-.41-(5.74+3.19*sin(54*u))*t)
+      trail(hat,metal,cord,.079,7)
+      gem(hat,i%2?iris:c.ivory,...cord(1),.41,3.31)
+    }
+  }
+  if(thorn){
+    hat.scale.set(.911,1.08,1)
+    for(const s of [-1,1]){
+      const veil=(u,v)=>[s*(11.49+7*u+2.61*sin(10*v)),.48-50*v+4.37*u,-14.2*u-7*v+2.21*sin(11*v),u,v]
+      add(hat,c.lace,grid(9,39,veil))
+      trail(hat,crimson,t=>veil(.98,t),.166,43)
+    }
+  }
   return hat
 }
 
@@ -56,7 +75,7 @@ function thornlight(c){
   const magic=joint(torso),wreath=joint(magic)
   magic.name='wild roses'
   const rand=random(1991)
-  const edge=new T.MeshBasicMaterial({color:new T.Color(3.2,.041,1.43),transparent:true,opacity:.74,
+  const edge=new T.MeshBasicMaterial({color:iris.color.clone().multiplyScalar(3.4),transparent:true,opacity:.74,
     depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending})
   const leaves=[]
   for(let i=0;i<4;i++){
@@ -98,12 +117,13 @@ function thornlight(c){
 
 export function briarWitch(c){
   const hat=millinery(c)
-  if(c.look.key!=='briar')return
+  const tipBrim=low=>{hat.rotation.x=-.063-(c.trial===1?.44:.19)*sin(PI*low)}
+  if(c.look.key!=='briar')return (t,p,a,h,d,low)=>tipBrim(low)
   const {joint,add,material,torso,breast,arms,neck,front,hair,eyes,gem,trail,metal,crimson,wine,core,black,horn}=c
-  const lightning=thornlight(c)
+  const lightning=thornlight(c),magic=c.iris.color
   const [free,held]=arms
-  const edge=material(0xff538c,null,.19,.27,0xda1461)
-  const glow=new T.MeshBasicMaterial({color:new T.Color(3.71,.49,2.26),side:T.DoubleSide})
+  const edge=material(magic,null,.19,.27,magic)
+  const glow=new T.MeshBasicMaterial({color:magic.clone().multiplyScalar(3.8),side:T.DoubleSide})
   const thorn=joint(held.palm,0,-.063,.004)
   thorn.name='rose focus'
   for(const s of [-1,1]){
@@ -124,6 +144,7 @@ export function briarWitch(c){
     const breath=.009*sin(2.18*t)
     lightning(t,low,frame?.dying?0:stage,frame?!!frame.sealed:true)
     const fierce=stage>=2
+    tipBrim(low)
     hat.rotation.z=.143+.037*sin(t*1.97)+.015*low
     if(frame){
       thorn.rotation.set(-.61-.64*frame.push-.28*frame.exhausted,.09,.42-.21*frame.push)
@@ -148,11 +169,13 @@ export function briarWitch(c){
       thorn.rotation.set(lerp(thorn.rotation.x,c.trial===1?-.91:-.37,low),.09,lerp(thorn.rotation.z,.28,low))
       return
     }
+    // Preserve the gaze in torso space as the upper body folds under the brim.
+    orient.copy(breast.quaternion).multiply(neck.quaternion)
     rotation.setFromEuler(angle.set(1.232+breath,-.064,.346,'ZXY'))
     breast.quaternion.slerp(rotation,low)
     inv.copy(breast.quaternion).invert()
-    rotation.setFromEuler(angle.set(-.048+breath,.125,.198,'ZXY')).premultiply(inv)
-    neck.quaternion.slerp(rotation,low)
+    rotation.setFromEuler(angle.set(-.048+breath,.125,.198,'ZXY'))
+    neck.quaternion.copy(inv).multiply(orient.slerp(rotation,low))
     hair.rotation.set(lerp(hair.rotation.x,1.355+.028*sin(1.86*t),low),
       lerp(hair.rotation.y,.415+.063*sin(t),low),lerp(hair.rotation.z,-.599+.043*cos(t*2.1),low))
     front.rotation.x-=.047*low

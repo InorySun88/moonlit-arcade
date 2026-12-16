@@ -28,7 +28,7 @@ const go=(id,cell,run=j)=>run.enter(tile(id,cell),0)
 const act=(type,index=0,run=j)=>run.dispatch({type,index})
 
 const {cues,createDuel}=await import('./dist/duel.js')
-const {face,illustration}=await import('./dist/satchel.js')
+const {face,illustration,likeness}=await import('./dist/satchel.js')
 const scripts=[...input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g)].map(([,n])=>n)
 assert.equal(scripts.length,13)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
@@ -429,6 +429,17 @@ import {wardrobe} from './dist/wardrobe.js'
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
 const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
 assert.equal(playable.size,127)
+assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
+for(const image of [likeness,id=>'./designs/'+id+'.webp']){
+  const hashes=new Set()
+  for(const id of playable){
+    const bytes=fs.readFileSync('dist/'+image(id))
+    assert.equal(bytes.toString('ascii',8,12),'WEBP',id)
+    const hash=createHash('sha256').update(bytes).digest('hex')
+    assert(!hashes.has(hash),'duplicate boss art '+id)
+    hashes.add(hash)
+  }
+}
 import {castellans as designs} from './dist/rules/castellans.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
@@ -475,6 +486,7 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
    const upright=bone('knee -1')
    const signature=()=>['knee -1','knee 1','wrist -1','wrist 1','elbow -1','elbow 1']
      .flatMap(name=>bone(name)?.toArray().map(n=>Math.round(n*25))||[]).join(',')
+   const hat=m.root.getObjectByName('rose hat')
    const standing=m.face.localToWorld(new T.Vector3(0,163,3)).y
    // At 60 fps a flipped IK solution moves a wrist by half a metre in one frame.
    const joints=['wrist -1','wrist 1','elbow -1','elbow 1'].map(name=>m.root.getObjectByName(name))
@@ -482,6 +494,11 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
    for(let f=0;f<=60;f++){
      const t=f/60,q=t/2.24
      m.pose(t,fade(q,0,.33),0,0,0,0,0,'phase_2',0,null,2,fade(q,.06,.417),q)
+     if(hat){
+       const eyes=m.face.localToWorld(new T.Vector3(0,162.3,7))
+       const brim=hat.localToWorld(new T.Vector3(0,-3.21,28))
+       assert(brim.y>eyes.y+.04,id+' hat obscures gaze during collapse')
+     }
      const current=joints.map(j=>j.getWorldPosition(new T.Vector3()))
      if(previous)assert(current.every((pt,i)=>pt.distanceTo(previous[i])<.12),id+' arm discontinuity')
      previous=current

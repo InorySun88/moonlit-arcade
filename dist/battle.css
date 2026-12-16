@@ -1,6 +1,6 @@
 #subtitle{margin:-1.16rem .3rem 2rem;color:#e3c58e;font:500 clamp(.8rem,1.15vw,1.14rem) var(--display);letter-spacing:.25em}
 .fighting :is(#quick,#top,#touch,footer,#journey,#toast),body:not([data-view=walk]) #journey,body.quiet #journey{display:none!important}
-#battle,#journey,#satchel,#foeSheet,#sparring{--serif:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;--shadow:0 2px 5px #000c;--gold:#f0d396;--blood:#781634;--aqua:#97eaff;font-variant-numeric:tabular-nums}
+#battle,#journey,#satchel,#foeSheet,#sparring,#concept{--serif:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;--shadow:0 2px 5px #000c;--gold:#f0d396;--blood:#781634;--aqua:#97eaff;font-variant-numeric:tabular-nums}
 #battle,#journey{position:fixed;inset:0;color:#f8f1e7;--gutter:clamp(16px,3.35vw,72px);--pic:clamp(52px,min(5.47vw,8.91vh),100px)}
 #journey{pointer-events:none;z-index:2;--pic:clamp(40px,4.7vw,67px)}
 #journey button{pointer-events:auto}
@@ -270,6 +270,15 @@
 #foeSheet form{position:absolute;right:1rem;top:1rem}
 #foeSheet button{width:2.6rem;height:2.6rem;border:1px solid #ecc79089;color:var(--gold);background:#060d1bd9;border-radius:50%;font:1.6rem/1 serif}
 #foeSheet section{max-height:88dvh;overflow:auto;scrollbar-width:thin;padding:clamp(1.15rem,2.33vw,2.51rem);line-height:1.57;touch-action:pan-y}
+#foeSheet .designLink,#concept .designLink,#rivalDesign{border:1px solid #ecc79080;border-radius:2px;background:#182234;color:var(--gold);font:500 .94rem var(--serif);width:auto;height:auto;min-height:2.42rem;padding:.4em .86em;white-space:nowrap;cursor:pointer}
+#foeSheet .designLink{margin-bottom:.65rem}
+#concept{width:min(96vw,94rem);padding:0;overflow:hidden}
+#concept form{display:flex;align-items:center;gap:.76rem;padding:.48rem .84rem}
+#concept h2{margin:0 auto 0 0;min-width:0;font:500 clamp(1rem,2vw,1.43rem) var(--serif);color:var(--gold);overflow-wrap:anywhere}
+#concept .circle{flex:none}
+#concept div{max-height:calc(90dvh - 4.86rem);overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;background:#eae5ed}
+#concept img{display:block;margin:auto;width:auto;max-width:100%;max-height:inherit;object-fit:contain;cursor:zoom-in;user-select:none}
+#concept.enlarged img{width:max(75rem,162%);max-width:none;max-height:none;cursor:zoom-out}
 #foeSheet h2{margin:.32em 0 .47em;font-size:clamp(1.56rem,2.57vw,2.33rem);letter-spacing:.043em}
 #foeSheet section>small{letter-spacing:.087em;padding-right:2.59rem;line-height:1.6}
 #foeSheet section>p{word-break:keep-all;overflow-wrap:anywhere}
@@ -435,7 +444,8 @@
   .fieldMenu{top:calc(5.69rem + env(safe-area-inset-top) + var(--pic));gap:.71em}
   .guide{top:calc(8.13rem + env(safe-area-inset-top) + var(--pic));font-size:.75rem}
   body[data-view=walk] #toast{top:59%;width:max-content}
-  .prompt{--dock-height:23%;max-width:93vw;white-space:normal;padding-inline:1em}
+  .prompt{--dock-height:23%;width:max-content;max-width:93vw;white-space:normal;padding-inline:1em;text-wrap:balance}
+  .prompt em{white-space:nowrap}
   body[data-view=walk]:has(#journey .second) #toast{top:45%}
 }
 @media(max-height:609px) and (orientation:landscape),(min-width:771px) and (max-width:1366px) and (orientation:landscape){
@@ -968,6 +978,9 @@
 #match legend{font-size:.91rem;color:var(--gold);margin-bottom:.35rem}
 #match fieldset label{flex:1;padding:.69em .1em;white-space:nowrap;font-size:.97rem}
 #match fieldset label:nth-of-type(3){flex:1.68}
+@media(max-width:365px){
+  .matchTitle h2{position:absolute;clip-path:inset(50%);width:1px}
+}
 @media(max-width:425px){
   #match .matchOptions fieldset:first-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 }
@@ -984,13 +997,19 @@
   #sparring .close{right:.72rem;top:.72rem}
   #match{gap:.71rem}
   .matchTitle{gap:.6rem;padding-right:2.1rem}
-  .matchTitle h2{font-size:1.1rem}
+  .matchTitle h2{font-size:1.1rem;white-space:nowrap}
+  #rivalDesign{padding-inline:.55em}
+  .matchTitle #district{min-width:0;flex:1}
   #district{font-size:1rem;padding-block:.42em}
   #rivals{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   #rivals label{aspect-ratio:1.02}
-  #rivals span{font-size:.82rem}
+  #rivals span{font-size:.82rem;text-wrap:balance}
   #match .primary{height:2.65rem;padding-inline:.45rem}
   #match fieldset label{font-size:.875rem;padding-block:.84em}
+}
+@media(max-width:365px){
+  #rivals label{aspect-ratio:4/5}
+  #rivals span{font-size:.775rem;padding:.93em .12em .41em}
 }
 @media(max-height:540px) and (orientation:landscape){
   #sparring{padding:.65rem}

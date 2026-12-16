@@ -4,9 +4,8 @@ import {disciplines} from './combos.js'
 export {disciplines}
 
 export const opponents=regions.map(({id})=>[
-  'lord_'+id,...(id?Array.from({length:10},(_,i)=>'mob_'+id+'_'+i):G.court.roster),
-  ...[0,1,2].map(i=>'secret_'+id+'_'+i),
-  ...id?[]:['secret_0_3']
+  'lord_'+id,...(id?Array.from({length:10},(_,i)=>'mob_'+id+'_'+i):['secret_0_3',...G.court.roster]),
+  ...[0,1,2].map(i=>'secret_'+id+'_'+i)
 ])
 
 // Run a single real opponent on a disposable copy. Never enter a campaign room.

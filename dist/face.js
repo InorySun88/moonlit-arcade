@@ -126,8 +126,9 @@ function courtFace(map,tile,eyes,expression){
     s.uniforms.gaze=eyes
     s.uniforms.portrait={value:new T.Vector4(cell%3,2-Math.floor(cell/3),x*3-627,y*3-609)}
     s.uniforms.opening={value:height}
+    s.uniforms.irisTint={value:eyes.iris||new T.Color(0)}
     s.uniforms.expression=expression
-    s.uniforms.foxEye={value:tile===9?1:0}
+    s.uniforms.foxEye={value:tile===9?1:eyes.slit?.68:0}
     const vars='varying vec3 facePos;uniform vec3 expression;\n'
     s.vertexShader=vars+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -135,7 +136,7 @@ function courtFace(map,tile,eyes,expression){
       float corner=smoothstep(.17,1.19,abs(facePos.x))*(1.-smoothstep(1.26,2.,abs(facePos.x)));
       transformed.y+=exp(-pow(abs(facePos.y-157.8)*1.68,2.))*corner*(.095*expression.x-.133*expression.z);
     `)
-    s.fragmentShader=vars+'uniform vec4 portrait;uniform vec3 gaze;uniform float opening,foxEye;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    s.fragmentShader=vars+'uniform vec4 portrait;uniform vec3 gaze,irisTint;uniform float opening,foxEye;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 p=vec2(vMapUv.x,1.-vMapUv.y)*1254.;
       float dx=abs(p.x-627.), side=sign(p.x-627.);
       float around=1.-smoothstep(86.,194.,abs(p.y-609.));
@@ -179,6 +180,11 @@ function courtFace(map,tile,eyes,expression){
       paint=mix(paint,vec3(.036,.009,.025),blink*closed);
       float eye=wet*face*(1.-blink)*(1.-smoothstep(48.,64.,radius));
       float lower=smoothstep(-32.,41.,local.y);
+      // Preserve the painted pupil, lid and catchlights over the costume's iris colour.
+      float pigment=max(irisTint.r,max(irisTint.g,irisTint.b));
+      float luminance=dot(paint,vec3(.36,.54,.1));
+      vec3 dye=irisTint*(.08+.43*lower+1.31*luminance);
+      paint=mix(paint,dye,eye*min(1.,pigment*4.)*.67*(1.-smoothstep(.49,.82,luminance)));
       paint*=1.-eye*(.21+.43*(1.-lower));
       float pupil=length(local*vec2(1.+1.28*foxEye,.9-.34*foxEye));
       paint=mix(paint,vec3(.044,.007,.015),eye*(1.-smoothstep(13.,22.,pupil))*.75);

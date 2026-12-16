@@ -117,7 +117,7 @@
 <dialog id="sparring" aria-labelledby="sparTitle" lang="zh">
   <form method="dialog"><button class="circle close" aria-label="关闭"><svg><use href="#close"/></svg></button></form>
   <form id="match">
-    <div class="matchTitle"><h2 id="sparTitle">演武对手</h2><select id="district" aria-label="选择区域"></select></div>
+    <div class="matchTitle"><h2 id="sparTitle">演武对手</h2><select id="district" aria-label="选择区域"></select><button class="designLink" id="rivalDesign" type="button" aria-haspopup="dialog">设定图</button></div>
     <div id="rivals" role="radiogroup" aria-label="选择敌人"></div>
     <div class="matchOptions">
       <fieldset><legend>起始阶段</legend>
@@ -140,6 +140,14 @@
   <form method="dialog"><button autofocus aria-label="关闭首领图鉴">×</button></form>
   <img alt="">
   <section></section>
+</dialog>
+<dialog id="concept" lang="zh" aria-labelledby="conceptName">
+  <form method="dialog">
+    <h2 id="conceptName"></h2>
+    <button type="button" class="designLink" aria-pressed="false">放大</button>
+    <button class="circle" autofocus aria-label="关闭设定图"><svg><use href="#close"/></svg></button>
+  </form>
+  <div tabindex="0"><img alt="" draggable="false"></div>
 </dialog>
 <div id="battle" hidden lang="zh">
   <div class="curtain"></div>

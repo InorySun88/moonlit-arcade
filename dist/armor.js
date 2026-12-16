@@ -6,14 +6,15 @@ import {V,PI,cos,sin,abs,min,max,lerp,fade,grid,random} from './geometry.js'
 export function armor(c){
   const {torso,joint,landing,seed}=c
   const root=torso.parent,rand=random(seed+771),pieces=[]
-  c.plate=(owner,s,center)=>{
+  c.plate=(owner,s,center,silk=false)=>{
     if(!landing)return owner
     const hinge=joint(owner,...center),shell=joint(hinge,...center.map(x=>-x))
     hinge.name='armor '+pieces.length
     const end=V(s*(.49+.48*rand()),0,.39+rand()*.63)
     const turn=new T.Quaternion().setFromEuler(new T.Euler(-1.46+rand()*.28,s*rand()*PI,rand()*PI,'YXZ'))
-    pieces.push({hinge,shell,owner,center,end,turn,delay:.064+.109*rand(),spin:3+rand()*5,
-      speed:.78+rand()*1.31,axis:V(rand(),s*.36,s).normalize(),origin:V(),start:new T.Quaternion()})
+    if(silk)turn.setFromEuler(new T.Euler(0,.78*s,0))
+    pieces.push({silk,hinge,shell,owner,center,end,turn,delay:.064+.109*rand(),spin:silk?.59:3+rand()*5,
+      speed:silk?.18:.78+rand()*1.31,axis:V(rand(),s*.36,s).normalize(),origin:V(),start:new T.Quaternion()})
     return shell
   }
   const v=V(),spin=new T.Quaternion()
@@ -44,10 +45,10 @@ export function armor(c){
             const a=o.geometry.attributes.position
             for(let j=0;j<a.count;j++)bottom=min(bottom,v.fromBufferAttribute(a,j).add(shell.position).applyQuaternion(turn).y)
           }
-          end.y=.006-bottom
+          end.y=.006-bottom*(p.silk?.064:1)
         }
       }
-      const rise=max(0,origin.y-end.y),g=9.81
+      const rise=max(0,origin.y-end.y),g=p.silk?6.3:9.81
       const hit=(p.speed+Math.sqrt(p.speed*p.speed+2*g*rise))/g
       const after=max(0,t-hit),bounce=min(.18,after)
       hinge.position.lerpVectors(origin,end,min(1,t/(hit+.143)))
@@ -55,62 +56,112 @@ export function armor(c){
       const f=fade(t,0,hit)
       hinge.quaternion.copy(start).slerp(turn,f).multiply(spin.setFromAxisAngle(p.axis,t*p.spin*(1-f)))
       hinge.scale.setScalar(debris)
+      if(p.silk)hinge.scale.y*=1-.936*f
     }
   }
 }
 
-// Each half follows the actual bodice profile. Folded seams and split edges expose
-// the original embroidery when the armour breaks, with no cut into the body mesh.
+// A knight loses articulated armour. On a soft costume the detachable parts
+// are the embroidered overbodice, sleeve ornaments and train panels.
 export function cuirass(c,point,neckline){
-  const {look,breast,plate,arms,add,gem,trail,guard,silk,metal,iris,lining,velvet}=c
-  const {cut}=look
-  const heavy=['scale','plate','fur','harness'].includes(cut)
-  const floral=['leaf','feather','rose','shell'].includes(cut)
-  const robe=['obi','shrine','gala','maid','china'].includes(cut)
-  const material=floral?silk:robe?lining:guard
-  const teeth=floral?3:robe?1:2
+  const {look,breast,plate,arms,add,gem,trail,guard,silk,metal,iris,lining,lace,velvet,ivory,beads}=c
+  const {cut,key}=look
+  const knight=cut==='plate'||cut==='scale'
+  const natural=['leaf','feather','rose','shell'].includes(cut)
+  const sash=['obi','shrine','gala','china','maid'].includes(cut)
+  const dance=['dancer','harness','silk'].includes(cut)
+  const accent=natural||key==='dancer'?silk:knight?guard:lining
   for(const {s,arm} of arms){
-    const half=plate(breast,s,[.094*s,.224,.072])
-    const cap=plate(arm,s,[.049*s,-.034,0])
+    const half=plate(breast,s,[.083*s,knight?.201:.127,.061])
     const panel=(u,v)=>{
-      const angle=s*(.032+u*(1.813-.21*v)+(.061+.118*robe)*sin(PI*v))
-      const y0=.021+.051*sin(u*PI)+.025*cos(teeth*PI*2*u)+.083*robe
-      const y1=neckline(angle)+.012+.052*sin(PI*u)+.022*sin(teeth*PI*u)
-      const y=lerp(y0,y1,v)
-      const lift=.029+.009*sin(PI*v)+.014*abs(cos(PI*teeth*u))*(floral?.68:1)
-      return [...point(angle,y,lift),u,v]
+      const tip=sin(PI*u)
+      const a=s*(.031+u*(sash?2.78:1.81)+(.18+.34*v)*tip*v)
+      const lo=(dance?.171:sash?.013:.023)+.037*tip+(knight?.044:.023)*u
+      const hi=knight?neckline(a)-.021+.013*cos(PI*4*u):
+        sash?.139+.045*tip-.026*u:dance?.244+.042*tip:
+        key==='queen'||key==='horologe'?.154+.129*tip+.024*u:
+        .203+.12*tip+.019*sin(5*PI*u)*natural
+      const y=lerp(lo,hi,v)
+      const depth=(knight?.022:sash?.024:.016)+.004*sin(PI*v)+.004*tip
+      return [...point(a,y,depth),u,v]
     }
-    add(half,material,grid(47,29,panel))
-    for(const v of [0,.059,.83,1])trail(half,v===.83?velvet:metal,t=>panel(t,v).slice(0,3),v===1?.004:.0025,48)
-    for(const u of [0,.38,.62,1])trail(half,metal,t=>panel(u+.064*sin(t*PI)*(u<.5?1:-1),t).slice(0,3),u?.002:.003,28)
-    gem(half,metal,...panel(.29,.48).slice(0,3),.021,1.71)
-    gem(half,iris,...panel(.29,.48).slice(0,3),.014,1.97)
-    const wing=(u,v)=>{
-      const k=cos((u-.5)*PI),a=(u-.5)*3.94
-      const w=robe?.115:heavy?.109:.086
-      const d=.017+(w+.049*v)*sin(.91+1.47*v)
-      const crest=(floral?.08:heavy?.054:.034)*k*sin(u*PI*(teeth*2+1))
-      return [s*(d*cos(a)+.025+v*.027),.093-.171*v+crest*(1-v)**2-(.024+.053*k)*v*v,d*sin(a),u,v]
+    add(half,accent,grid(39,23,panel))
+    for(const v of [0,.943,1])trail(half,v===.943?velvet:metal,t=>panel(t,v).slice(0,3),v===1?.0026:.00165,43)
+    for(const u of knight?[0,.32,.66,1]:[0,1])trail(half,metal,t=>panel(u,t).slice(0,3),.00165,24)
+    if(!knight){
+      const chain=t=>panel(.035+.55*t,.84-.532*sin(PI*t)).slice(0,3)
+      trail(half,metal,chain,.0013,26)
+      beads(half,ivory,chain,.00242,14)
     }
-    add(cap,guard,grid(42,17,wing))
-    for(const v of [0,.21,.84,.99])trail(cap,v===.21?material:metal,t=>wing(t,v).slice(0,3),v===.21?.009:.003,57)
-    for(const u of [.28,.5,.72])trail(cap,metal,t=>wing(u,t).slice(0,3),.0025)
-    gem(cap,iris,...wing(.39,.57).slice(0,3),.017,1.6)
+    const p=panel(knight?.31:.303,knight?.49:.312)
+    gem(half,metal,...p.slice(0,3),.012,1.41)
+    gem(half,iris,p[0]+s*.004,p[1],p[2]+.005,.0087,1.52)
+
+    // Sweep the ridge away from the face. The inner edge sits just above the deltoid.
+    const cap=plate(arm,s,[.039*s,-.051,0])
+    if(knight){
+      const scale=cut==='scale'
+      for(let j=0;j<(scale?3:2);j++){
+        const pauldron=(u,v)=>{
+          const a=(u-.5)*3.76,k=cos(a),ridge=sin(PI*u)**3
+          const r=.060+.009*j+.012*v+.012*ridge
+          const crest=scale?.019:.043
+          return [s*(.003+r*k+crest*ridge*(1-v)**2),.039-.035*j-.063*v-.034*abs(sin(a))
+            +crest*ridge*(1-v)-.024*ridge*v*v,r*sin(a)-.01*ridge,u,v]
+        }
+        add(cap,j%2?lining:guard,grid(36,10,pauldron))
+        for(const v of [0,1])trail(cap,metal,t=>pauldron(t,v).slice(0,3),.0021,40)
+        for(const u of [.18,.5,.82])trail(cap,u===.5?metal:silk,t=>pauldron(u,t).slice(0,3),.00184,15)
+      }
+      gem(cap,metal,s*.06,-.017,.061,.012,1.66)
+      gem(cap,iris,s*.06,-.017,.068,.008,1.68)
+    }else{
+      const puff=cut==='maid'||cut==='gala'&&key!=='bishop',wide=puff||cut==='shrine'
+      const band=(u,v)=>{
+        const a=2*PI*u,k=cos(a),flute=sin(PI*v)
+        const w=(wide?(puff?.088:.07):.053)+.004*flute
+        return [s*(.012+w*sin(a)),-.076-.043*v+.009*sin(2*a)-.026*max(0,k)*v*v,w*k,u,v]
+      }
+      add(cap,natural?lining:lace,grid(46,11,band,true))
+      for(const v of [0,1])trail(cap,metal,t=>band(t,v).slice(0,3),.00175,57)
+      const p=band(.114,.65)
+      gem(cap,metal,...p.slice(0,3),.011,1.5)
+      gem(cap,iris,p[0]+.004*s,p[1],p[2]+.006,.008,1.54)
+      if(natural||key==='queen'||key==='horologe')for(let j=0;j<3;j++){
+        const leaf=(u,v)=>{
+          const a=.884+j*.59+.34*(2*u-1)*sin(PI*v)**.81
+          const w=.053+.025*sin(v*2.24)
+          return [s*(.01+w*sin(a)),-.118+.132*v-.034*j*v,w*cos(a),u,v]
+        }
+        add(cap,j===1?lining:silk,grid(7,14,leaf))
+        trail(cap,metal,t=>leaf(.5,t).slice(0,3),.00147,17)
+      }
+    }
   }
 }
 
-export function hipPlate(c,parent,s,leg){
-  const {guard,metal,iris,silk,look,plate,add,trail,gem}=c
+// The hanging panels share the train's curved hem so they follow the thighs
+// into a kneel. Fins and coils carry the same ornament at the waist.
+export function hipPlate(c,parent,s,hem){
+  const {guard,metal,iris,silk,lining,look,plate,add,trail,gem}=c
   const natural=['leaf','rose','feather','shell'].includes(look.cut)
-  const skirt=plate(parent,s,leg?[s*.088,-.123,.056]:[s*.194,.923,.098])
+  const rigid=['plate','scale','fur'].includes(look.cut)
+  const piece=plate(parent,s,hem?[s*.192,-.154,.074]:[s*.171,.91,.105],!rigid)
   const surface=(u,v)=>{
-    const a=s*(.22+1.98*u+.2*v),r=.11+.016*cos(5*PI*u)+.044*(1-v)+.02*v
-    const fringe=(natural?.093:.036)*sin(PI*u)**2-.026*cos(u*PI*4)
-    const y=.059-v*(.297+fringe)+.041*cos(PI*u)
-    return [r*sin(a)+(leg?0:.104*s),y+(leg?0:.963),r*cos(a)+.029+.03*(1-v),u,v]
+    const tip=sin(PI*u)
+    if(hem){
+      const span=rigid?.314:natural?.249:.178
+      const d=rigid?.39:natural?.64:.813
+      const [x,y,z]=hem(.023+u*span+.041*v,v*d*(.722+.278*tip)+.018,0)
+      const lift=.007+.014*tip+.007*v
+      return [x+s*lift,y,z+lift,u,1-v]
+    }
+    const a=s*(.158+1.712*u+.402*v),r=.179+.025*tip+.04*v
+    return [r*sin(a),1.084-.225*v-.121*tip*v,.776*r*cos(a)+.021,u,1-v]
   }
-  add(skirt,natural?silk:guard,grid(36,19,surface))
-  for(const v of [.1,.81,1])trail(skirt,metal,t=>surface(t,v).slice(0,3),.0031,46)
-  for(const u of [0,.35,.67,1])trail(skirt,metal,t=>surface(u,t).slice(0,3),.0026)
-  gem(skirt,iris,...surface(.354,.39).slice(0,3),.014,1.9)
+  const edge=rigid||look.key==='queen'?guard:natural||look.key==='moonfox'?silk:lining
+  add(piece,edge,grid(26,21,surface))
+  for(const v of [.894,1])trail(piece,metal,t=>surface(t,v).slice(0,3),.0021,32)
+  for(const u of [0,1])trail(piece,metal,t=>surface(u,t).slice(0,3),.0019,31)
+  gem(piece,iris,...surface(.5,.949).slice(0,3),.009,1.81)
 }

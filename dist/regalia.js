@@ -13,11 +13,20 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
   const oval=(o,m,x,y,z,w,h,d,a=0)=>add(o,m,ellipsoid(0,0,0,w,h,d,14).rotateZ(a).translate(x,y,z))
   const arc=(o,m,x,y,z,r,t0,t1,w=.013,thick=1)=>add(o,m,new T.TorusGeometry(r,w,6,36,t1-t0).rotateZ(t0).scale(1,1,thick).translate(x,y,z))
   function flower(o,x,y,z,k,petal=cloth){
-    for(let j=0;j<8;j++){
-      const a=j*tau/8
-      oval(o,petal,x+k*.62*sin(a),y+k*.62*cos(a),z,k*.34,k*.62,k*.23,-a)
+    // Fold each petal up from a tight spiral. The small hairpins and the
+    // open bloom at the end of the vine share a silhouette at both scales.
+    for(let j=0;j<17;j++){
+      const f=j/16,a=j*2.4+.15
+      add(o,petal,grid(8,10,(u,v)=>{
+        const t=u-.5,w=sin(PI*v)**.56
+        const r=k*(.073+v*(.186+.794*f)+.2*w)
+        const b=a+t*w*(1.812-.94*f)+.47*v
+        const cup=.043+.72*v*(1.33-.71*f)-t*t*.41+.13*w-.14*v**5+.053*sin(10*u+j)
+        return [x+r*sin(b),y+r*cos(b),z+k*cup,u,v]
+      }))
     }
-    gem(o,core,x,y,z+k*.24,k*.36)
+    for(let i=0;i<9;i++)ball(o,i%3?gold:ivory,x+.144*k*sin(i*2.4),y+.15*k*cos(i*2.4),z+.44*k,.072*k)
+    gem(o,iris,x,y,z+.49*k,.112*k)
   }
   function crown(parent,x,y,z,r){
     loop(parent,gold,x,y,z,r,r*.048)
@@ -31,6 +40,20 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     ball(o,ivory,0,0,0,r)
     loop(o,cloth,0,0,0,r,.003,PI/2)
   }
+  if(is('queen')){
+    // A raised velvet collar frames the braids and leaves the jawline clear.
+    for(const s of sides){
+      const petal=(u,v)=>{
+        const a=.79+2.53*u,h=.054+.15*sin(PI*u)**.78
+        const w=.124+.113*v+.017*sin(7*a)*v
+        return [s*w*sin(a),.403+v*h-.039*cos(a),w*cos(a)-.046*v,u,v]
+      }
+      add(breast,lining,grid(47,21,petal))
+      for(const v of [.88,1])trail(breast,v===1?metal:silk,t=>petal(t,v),.0024,56)
+      for(let j=0;j<5;j++)trail(breast,silk,t=>petal(.08+.17*j+.079*sin(3*t),t),.00215,29)
+      flower(breast,.149*s,.425,.061,.034,cloth)
+    }
+  }
   if(has('cloak')||is('queen','rider','knight','bishop','volt','ash','dream')){
     const cape=joint(breast,0,.434,-.058)
     cape.name='cloak'
@@ -38,9 +61,9 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
       const x=u*2-1
       return [x*(.21+.621*v),-1.33*v+.196*x*x*v+.027*sin(19*u),-.039-.397*v-.181*v*v+.094*sin(u*29)*(.29+v)]
     }
-    add(cape,lining,grid(73,27,(u,v)=>[...edge(u,v),u*2,v]))
-    for(const u of [0,.04,.96,1])trail(cape,gold,t=>edge(u,t))
-    trail(cape,gold,t=>edge(t,.96),.009,54)
+    add(cape,is('queen','bishop')?silk:lining,grid(73,37,(u,v)=>[...edge(u,v),u*2,1-v]))
+    for(const u of [0,.026,.974,1])trail(cape,metal,t=>edge(u,t),.0023)
+    for(const v of [.945,.991])trail(cape,metal,t=>edge(t,v),.0031,99)
     animations.push((t,p,a,h,d,move,beat,aim,low)=>{
       cape.rotation.set(lerp(.15*sin(t)+.54*a-.14*p,(landing?.pitch||0)*-.92+.663,low),
         (.192-.138*low)*cos(1.4*t)-.45*a+.25*low,(.1-.082*low)*sin(t*2))
@@ -131,14 +154,16 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     for(let i=0;i<19;i++){
       const a=i*tau/19
       const petal=joint(blossom)
+      const front=max(0,cos(a))
       petal.rotation.y=a
       const leaf=(u,v)=>{
         const w=sin(v*PI)**.74
-        return [(u-.5)*w*.293,.016+.121*w+.425*v*v-.055*abs(u-.5)+.011*w*cos(21*u),.026+.5*v]
+        return [(u-.5)*w*(.337-.056*front),.016+.082*w+(.385-.209*front)*v*v-.044*abs(u-.5)+.011*w*cos(21*u),
+          .026+(.47-.095*front)*v]
       }
-      add(petal,i%2?silk:lining,grid(15,22,leaf))
+      add(petal,root&&i%3===1?satin:i%2?silk:lining,grid(15,22,leaf))
       for(const u of [.28,.5,.72])trail(petal,u===.5?metal:cloth,t=>leaf(u,t),.0024,21)
-      for(const u of [0,1])trail(petal,i%3?gold:light,t=>leaf(u,t),.0038,14)
+      for(const u of [0,1])trail(petal,i%3?metal:ivory,t=>leaf(u,t),.0015,27)
       animations.push((t,p,a,h,d,move,beat,aim,low)=>petal.rotation.x=
         lerp((i%2 ? .65:.08)+.086*sin(t*1.6+i)-.24*p+.57*a,1.12+.32*cos(3*a+i),low))
     }
@@ -254,16 +279,35 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     }
   }
   if(is('rider')){
-    if(!is('midnight')){
-      neck.position.y+=.117;hair.scale.set(.92,.26,.92)
-      for(const s of sides)trail(breast,light,t=>[s*.032*sin(t*tau),.55+.139*t,.026*cos(t*tau)],.003)
-    }
     loop(head,light,0,181.7,0,12,.45,PI/2)
     loop(head,gold,0,182.1,0,12.8,.24,PI/2)
-    if(!is('midnight'))ball(breast,black,0,.525,0,.122,.038,.113)
     if(!is('midnight')){
-      loop(breast,light,0,.555,0,.069,.007,PI/2)
-      for(let j=0;j<4;j++)gem(breast,light,0,.56+.011*j,0,.005,1.65)
+      // Dullahan. Blue spirit threads emerge inside the scalloped gorget.
+      neck.position.y+=.135
+      hair.scale.set(.991,.273,.99)
+      const collar=(u,v)=>{
+        const a=tau*u,k=.5+.5*cos(a*12)
+        const r=.056+.026*(1-v)**2+.014*v**3+.007*k*v
+        return [r*sin(a),.462+(.085+.026*k)*v-.019*cos(a),r*cos(a),u*2,v]
+      }
+      add(breast,guard,grid(120,17,collar,true))
+      for(const v of [.09,.882,1])trail(breast,v===.882?light:metal,t=>collar(t,v),.00184,148)
+      for(let j=0;j<12;j++)gem(breast,j%3?metal:iris,...collar(j/12,.73).slice(0,3),.0059,1.9)
+      add(breast,black,rings([[.458,.053,.052],[.546,.05,.05],[.552,.003,.003]],36))
+      const mist=joint(breast,0,.546,0)
+      for(let i=0;i<6;i++){
+        const path=t=>{
+          const a=t*3.44+i*tau/6,r=.034-.015*t+.008*sin(PI*t+i)
+          return [r*sin(a),.098*t,r*cos(a)]
+        }
+        trail(mist,i%2?iris:light,path,i%2?.00175:.001,24)
+        gem(mist,core,...path(.22+.128*i),.00237,2.18)
+      }
+      loop(mist,light,0,.005,0,.051,.00277,PI/2)
+      animations.push((t,p,a,h,d,move,beat,aim,low)=>{
+        neck.position.y=.656+(.008*sin(2.5*t)+.021*p)*(1-low)
+        mist.rotation.y=.82*t+1.13*p
+      })
     }
   }
   if(is('butterfly','mantis','beetle','bee'))for(const s of sides){
@@ -278,15 +322,41 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     }
   }
   if(is('coral'))for(const s of sides){
-    horn(head,velvet,[s*5,172,0,2],[s*14,184,-2,1.56],[s*13,195,-4,.19])
-    for(let i=0;i<3;i++)horn(head,cloth,[s*11,181,-1,1.12],[s*(18+i),186+i*2,-3,1.02],[s*(17+3*i),192+i*2,-4,.21])
-    for(let i=-1;i<=1;i++)horn(head,velvet,[s*7,164+i,-1,1.82],[s*14,165+i*2,-3,.89],[s*19,168+i*5,-5,.067])
+    horn(head,velvet,[s*6,172,0,1.44],[s*12,178,-2,1.05],[s*11,184,-4,.084])
+    for(let i=0;i<3;i++){
+      const x=s*(14.1+i*1.61),h=177+2.46*i
+      horn(head,i===1?gold:velvet,[s*8,172,-1,.68],[s*11,175+1.3*i,-2,.62],[x,h,-3,.49],[x-s*.31,h+2.51,-4,.042])
+      ball(head,ivory,x,h+2.26,-4,.305)
+    }
+    for(let i=0;i<4;i++){
+      const fin=(u,v)=>[s*(6.1+v*(9.87+1.29*cos(i))+.41*u),164.5+v*(3.41*i-4.38)+1.83*u*sin(PI*v),
+        -1.1-5.91*v+.91*sin(v*PI)*sin(PI*u)]
+      add(head,i%2?silk:velvet,grid(6,16,fin))
+      trail(head,metal,t=>fin(0,t),.087,17)
+      ball(head,ivory,s*(7.33+.81*i),170+.93*i,3.6,.428)
+    }
+    flower(head,s*8.64,169.3,3.19,1.91,velvet)
   }
   if(is('rose','lotus','dancer','bone')){
     for(let j=-4;j<=4;j++){
       const a=j*.294
-      flower(head,9*sin(a),174.3+1.6*cos(3*a),8*cos(a),j%2?1.7:2.36,is('bone')?ivory:is('rose')?satin:velvet)
+      const full=is('rose'),w=full?1.55:1
+      flower(head,9.73*sin(a),(full?175.82:173.91)+1.26*cos(3*a),9.26*cos(a),
+        w*(j%2?1.74:2.25),is('bone')?ivory:full?satin:velvet)
     }
+  }
+  if(is('rose'))for(const s of sides){
+    for(let j=0;j<6;j++){
+      const a=j*.94-.67
+      const edge=(u,v)=>{
+        const w=.051*(u-.5)*sin(v*PI)**.804
+        return [s*(.081+.168*v+w),.388+.063*cos(v*2.6+a)-.034*v,.056*sin(a)+.089*v*sin(a)+w*cos(a)]
+      }
+      add(breast,j%2?satin:silk,grid(9,15,edge))
+      trail(breast,j%2?ivory:metal,t=>edge(.5,t),.00148,22)
+    }
+    flower(breast,.161*s,.41,.078,.055,satin)
+    flower(breast,.204*s,.387,.059,.035,ivory)
   }
   if(is('ash'))for(const s of sides){
     const smoke=joint(breast,s*.14,.397,-.097)
@@ -305,14 +375,24 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     for(const d of sides)ball(snake,core,x*.83+d*.92,y+.473,7.87,.295)
     animations.push((t,p,a)=>snake.rotation.set(.33*sin(t*3+i)+.64*a,.37*cos(2*t+i)+s*(.27*p-.6*a),.18*sin(1.75*t+i)))
   }
-  if(is('rider','queen','bishop','dream','horologe','oracle','volt','seal')||has('halo')||trial>=0){
+  if(is('dream','oracle','volt','seal')||has('halo')||trial>=0){
     const halo=joint(torso,0,1.49,-.333)
     const r=design.slot===10||!design.motifs&&design.slot===3?.568:.397
-    arc(halo,gold,0,0,0,r,.11,6.14,.013)
+    const arcane=is('oracle')
+    arc(halo,metal,0,0,0,r,.11,6.14,.0048)
+    arc(halo,arcane?iris:metal,0,0,-.005,r-.022,.39,5.64,.002)
+    if(arcane){
+      for(const s of sides)arc(halo,metal,0,0,0,r+.042,s*PI*.483-1.338,s*PI*.483+1.338,.0023)
+      for(let j=0;j<36;j++)ball(halo,j%3?metal:light,(r-.036)*sin(j*tau/36),(r-.036)*cos(j*tau/36),0,.0034)
+    }
     for(let i=0;i<12;i++){
       const a=i*tau/12
-      gem(halo,i%3?iris:gold,r*sin(a),r*cos(a),0,.026,2.7)
-      if(is('horologe','oracle'))box(halo,i%3?gold:light,r*sin(a),r*cos(a),.01,.017,i%3 ? .07:.144,.014,-a)
+      const k=i%3?.011:.016
+      add(halo,i%3?iris:metal,new T.OctahedronGeometry(k).scale(1,2.13,1).rotateZ(-a).translate(r*sin(a),r*cos(a),0))
+      if(arcane&&!(i%3))for(const side of sides)trail(halo,metal,t=>{
+        const x=.036*side*sin(PI*t)**2,y=r+.126*t-.043
+        return [x*cos(a)+y*sin(a),y*cos(a)-x*sin(a),.008]
+      },.0022,17)
       if(is('dream','seal')&&i%3===0){
         const chip=joint(halo,.559*sin(a),.559*cos(a),0)
         if(is('seal'))crown(chip,0,0,0,.103)
@@ -325,7 +405,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
       a.rotation.z=i*2.1
       gem(a,core,.66+.085*i,0,0,.041,2)
     }
-    animations.push((t,p,a,h,d,move,beat,aim,low)=>{halo.position.y=1.49+.172*low;halo.rotation.z=(is('horologe')?-1:1)*(.16*t+.5*p-1.26*a);halo.scale.setScalar(1+.18*p-.1*a)})
+    animations.push((t,p,a,h,d,move,beat,aim,low)=>{halo.position.y=1.49+.172*low;halo.rotation.z=.16*t+.5*p-1.26*a;halo.scale.setScalar(1+.18*p-.1*a)})
   }
 
   // Place both hands on the moving grip. Solve the two rigid arm segments from each
@@ -377,7 +457,10 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
       }
       trail(polearm,light,t=>[path(t)[0],path(t)[1],.024],.007)
       gem(polearm,iris,0,top,.031,.039,1.47)
-      if(is('queen'))loop(polearm,gold,.078,.081,0,.122,.012)
+      if(is('queen')){
+        loop(polearm,gold,.066,.07,0,.083,.0064)
+        flower(polearm,0,.211,.052,.051,cloth)
+      }
       if(is('china'))for(let i=0;i<5;i++)flower(polearm,0,.284+i*.119,.023,.031,velvet)
     }else if(is('ash','bone','dream')){
       for(const s of is('dream')?sides:[1]){
@@ -482,12 +565,23 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
       for(let i=0;i<7;i++)gem(grip,gold,.122*sin(i*tau/7),-.175,.122*cos(i*tau/7),.038,1.3)
       rod(grip,gold,.018,[0,0,0],[0,-.182,0])
     }else if(is('dancer','butterfly')){
-      crescent(grip,.81)
+      if(is('dancer')){
+        const ring=(u,v)=>{
+          const a=tau*v,r=.139+.027*u+.015*cos(3*a)*u
+          return [s*(.145+r*sin(a)),r*cos(a),.009*sin(PI*u),u,v]
+        }
+        add(grip,metal,grid(6,64,ring))
+        for(let j=0;j<7;j++)gem(grip,j%2?iris:velvet,...ring(.54,j/7).slice(0,3),.011,1.4)
+      }else crescent(grip,.81)
       grip.rotation.x=-1.04
       const sash=joint(grip,0,.017,-.036)
-      const curve=(u,v)=>[s*(.1+v*.54+.27*sin(6*v)),.187*cos(v*5)-v*.51,.33*sin(v*6)+u*.136-.49*v]
-      add(sash,s===-1?cloth:velvet,grid(4,30,curve))
-      for(const u of [0,1])trail(sash,gold,t=>curve(u,t),.005)
+      const curve=(u,v)=>{
+        const w=(u-.5)*(.037+.12*sin(PI*v)**.65)
+        return [s*(.034+v*.76+.301*sin(6*v)+w*sin(v*8)),
+          .248*sin(v*7)-v*.42+w*cos(v*8),.373*sin(v*6)+w*sin(v*10)-.49*v,u,.97-v*.94]
+      }
+      add(sash,s===-1?silk:lining,grid(9,54,curve))
+      for(const u of [0,1])trail(sash,metal,t=>curve(u,t),.00255,57)
       animations.push((t,p,a,h,d,move,beat,aim,low)=>{
         sash.rotation.y=s*(.31*sin(t*2)+.33*p-.77*a)
         sash.scale.setScalar(1-.54*sin(PI*low))
@@ -564,12 +658,20 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     breast.rotation.x=.05*breath-.17*p+(heavy ? .39:.219)*a-.193*h+.61*d
     breast.rotation.z=.031*breath-.13*cut+.086*h
     neck.rotation.y=-breast.rotation.y*.64
+    const rest=(1-p)*(1-a)*(1-h)*(1-d)
     if(flying)breast.rotation.x+=.118*a
+    if(is('dancer','queen','bishop','oracle')){
+      const sign=is('dancer','bishop')?1:-1
+      breast.rotation.z+=rest*sign*(.049+.053*sin(t*1.27))
+      neck.rotation.z+=rest*sign*(-.106+.047*sin(t*1.28))
+      neck.rotation.y+=rest*(sign*.161+.126*cos(t*1.45))
+    }
+    if(is('horologe'))breast.rotation.x+=.167*rest
     const giant=torso.parent.scale.y>1.5
     const tilt=is('garnet','foundry','bull','grove','axe','glaive','scorpion')?.093:two&&is('horologe','rose','volt','python','imp') ? .058:two?0:.327
     const handY=y+.024*breath+.17*p+(overhead ? .088:.154)*a+.1*change
     polearm.position.set(tilt+cut*.112,handY,.325+.151*a-.023*p)
-    const x=giant&&is('horologe','queen','coral')?1.94:giant&&is('bishop')?.892:is('china','frost','gear')?1.31:is('shrine')?.64:is('tide','grove','bull')?1.92:is('ember','drake')?.797:is('axe','glaive','scorpion','garnet','foundry')?1.82:is('ash','maid','kelpie')?1.22:is('cat')?-.94:is('horologe','rose','volt','python','imp') ? .982:overhead ? .73:is('rider') ? .48:.4
+    const x=is('horologe','coral')?3.92:giant&&is('queen')?2.41:is('bishop')?.23:is('china','frost','gear')?1.31:is('shrine')?.64:is('tide','grove','bull')?1.92:is('ember','drake')?.797:is('axe','glaive','scorpion','garnet','foundry')?1.82:is('ash','maid','kelpie')?1.22:is('cat')?-.94:is('horologe','rose','volt','python','imp') ? .982:overhead ? .73:is('rider') ? .126:.4
     const flipped=is('rider')?-1:1
     const forward=thrust ? 1.48:1
     const lateral=thrust ? 0:off*(overhead ? .24:.49)
@@ -601,6 +703,18 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
         target.set(s*(extent+.052*breath+.16*p-(cast ? .12:.346)*a),
           high+.052*sin(2*t+s)+p*.169+.138*a+.048*phase+(release ? .136:0)*p,
           .188+(.285+.092*phase)*a-.16*p+(draw ? .118:0))
+        if(is('dancer')){
+          const arc=sin(t*1.13+.39)*s
+          target.y+=rest*(.243+.286*arc)
+          target.z+=rest*.202*arc
+        }else if(is('oracle')){
+          target.y+=rest*(s<0?.197+.099*breath:-.077)
+          target.z+=rest*(s<0?.216:-.17)
+        }else if(is('bishop','queen')){
+          target.x+=rest*(is('queen')?-.133:.094)
+          target.y+=rest*(is('queen')?.099:-.17)
+          target.z+=rest*(.088+.087*breath)
+        }
       }
       reach(arm,target)
     }

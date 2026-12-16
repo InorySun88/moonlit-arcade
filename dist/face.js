@@ -31,23 +31,28 @@ function shape(a,y,hero=false){
       +.39*bump(3.49,162.17,1.99,.91)+.1*bump(3.82,163.62,2.42,.51)
     const lips=.23*bump(0,157.09,1.27,.19)+.16*bump(0,156.74,1.24,.23)
       -.091*bump(0,156.96,1.13,.078)-.071*bump(0,156.42,.79,.24)
-    z+=((hero?.89:1)*nose+cheek+lips)*fade(c,0,.52)
+    z+=((hero?.89:.86)*nose+cheek+lips)*fade(c,0,.52)
   }
+  // Round the very tip and sweep the underside back to the ears in profile.
+  const lift=4.2*(1-fade(z,-6.4,5.2))*(1-fade(y,156.8,164.6))
+  const h=y+lift+.107*exp(-sq((y-154.37)/.387))
+  const jaw=fade(y,157,155.26)
+  if(y===rows[0][0])return [0,h,(front+back)/2,.5,1-(py-32)/1254]
+  let dx=u*pw*(1+.021*c*c),line=py
   if(hero){
     const eye=fade(y,159.36,160.66)*(1-fade(y,164.25,166.21))*fade(c,0,.39)
-    const dx=lerp(u*pw*(1+.021*c*c),eyeWidth*u,eye)
-    const line=613+(eyeLevel-y)*eyeScale+(abs(dx)-236)*eyeTilt
-    // The painted chin has a dark contour. Keep the entire underside inside
-    // the skin, including the vertices turning back towards the neck.
-    const jaw=fade(y,157,155.26)
-    if(y===rows[0][0])return [0,y,(front+back)/2,.5,1-(py-32*jaw)/1254]
-    // Sweep the jaw up toward the ears while keeping the chin and lips in place.
-    const lift=4.2*(1-fade(z,-6.4,5.2))*(1-fade(y,156.8,164.6))
-    return [x,y+lift,z,(627+dx*(1-.26*jaw)*fade(c,-.43,-.23))/1254,1-(lerp(py,line,eye)-32*jaw)/1254]
-  }
-  const px=627+pw*u*(1+.021*c*c-.037*exp(-sq((py-616)/111))*(1-.37*u*u))*fade(c,-.43,-.23)
-  return [x,y,z,px/1254,1-lerp(371,py,fade(c,-.19,.075))/1254]
+    dx=lerp(dx,eyeWidth*u,eye)
+    line=lerp(py,613+(eyeLevel-y)*eyeScale+(abs(dx)-236)*eyeTilt,eye)
+  }else dx-=pw*u*.037*exp(-sq((py-616)/111))*(1-.37*u*u)
+  // Don't carry the dark outside contour around the underside of the chin.
+  return [x,h,z,(627+dx*(1-.26*jaw)*fade(c,-.43,-.23))/1254,1-(line-32*jaw)/1254]
 }
+const jawShadow=`
+      // Keep the shadow under the jaw attached to the face as the head turns.
+      float jaw=facePos.z+.64*(facePos.y-155.18)-.18*abs(facePos.x);
+      float shade=(1.-smoothstep(4.28,5.27,jaw))*(1.-smoothstep(159.6,162.8,facePos.y));
+      lit*=mix(vec3(1.),vec3(.73,.535,.554),shade);
+`
 function skinMaterial(tex,eyes,expression){
   const m=new T.MeshStandardMaterial({map:tex.anime,roughness:.8})
   m.onBeforeCompile=s=>{
@@ -125,10 +130,7 @@ function skinMaterial(tex,eyes,expression){
       lit+=vec3(.22,.137,.12)*lip*exp(-dot(shine*vec2(.079,.28),shine*vec2(.079,.28)));
       lit+=vec3(.07,.103,.164)*wet*exp(-pow(abs((p.y-bottom+6.)*.26),2.));
       lit+=vec3(.094,.069,.098)*pow(1.-facing,3.);
-      // Keep the shadow under the jaw attached to the face as the head turns.
-      float jaw=facePos.z+.64*(facePos.y-155.18)-.18*abs(facePos.x);
-      float shade=(1.-smoothstep(4.28,5.27,jaw))*(1.-smoothstep(159.6,162.8,facePos.y));
-      lit*=mix(vec3(1.),vec3(.73,.535,.554),shade);
+      ${jawShadow}
       outgoingLight=lit*mix(vec3(.651,.458,.501),vec3(1.),smoothstep(.005,.152,facing));
       #include <opaque_fragment>
     `)
@@ -137,7 +139,7 @@ function skinMaterial(tex,eyes,expression){
 }
 // The two atlases use the same landmark grid as the player. Keep eyelid
 // motion in face coordinates and apply the atlas offset only on sampling.
-function courtFace(map,tile,eyes){
+function courtFace(map,tile,eyes,expression){
   const m=new T.MeshStandardMaterial({map,roughness:.72})
   const centers=[[216,208],[212,205],[211,210],[214,211],[213,207],[211,208],[214,211],[213,215],[211,216],
     [210,208],[212,204],[213,210],[211,203],[213,209],[212,209],[215,212],[214,212],[214,212]]
@@ -148,24 +150,34 @@ function courtFace(map,tile,eyes){
     s.uniforms.gaze=eyes
     s.uniforms.portrait={value:new T.Vector4(cell%3,2-Math.floor(cell/3),x*3-627,y*3-609)}
     s.uniforms.opening={value:height}
-    s.vertexShader='varying float faceDepth;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfaceDepth=position.z;')
-    s.fragmentShader='varying float faceDepth;uniform vec4 portrait;uniform vec3 gaze;uniform float opening;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    s.uniforms.expression=expression
+    s.uniforms.foxEye={value:tile===9?1:0}
+    const vars='varying vec3 facePos;uniform vec3 expression;\n'
+    s.vertexShader=vars+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      facePos=position;
+      float corner=smoothstep(.17,1.19,abs(facePos.x))*(1.-smoothstep(1.26,2.,abs(facePos.x)));
+      transformed.y+=exp(-pow(abs(facePos.y-157.8)*1.68,2.))*corner*(.095*expression.x-.133*expression.z);
+    `)
+    s.fragmentShader=vars+'uniform vec4 portrait;uniform vec3 gaze;uniform float opening,foxEye;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 p=vec2(vMapUv.x,1.-vMapUv.y)*1254.;
       float dx=abs(p.x-627.), side=sign(p.x-627.);
       float around=1.-smoothstep(86.,194.,abs(p.y-609.));
       float t=clamp((dx-108.)/283.,0.,1.);
       float lid=sin(3.1415926*t),mask=smoothstep(.025,.32,lid);
       float top=609.+24.-57.*t-46.*lid, bottom=635.-32.*t+41.*lid;
-      float blink=clamp(gaze.z,0.,1.)*mask;
+      float blink=max(gaze.z,side<0.?expression.y:0.)*mask;
       float line=mix(top,bottom,blink);
       float wet=mask*smoothstep(line+1.,line+6.,p.y)*(1.-smoothstep(bottom-3.,bottom+4.,p.y));
       vec2 center=vec2(side*243.+627.,609.);
-      float radius=length(p-center-gaze.xy);
+      vec2 local=p-center-gaze.xy;
+      float radius=length(local*vec2(1.,1.1));
       vec2 sampleP=p-gaze.xy*wet*(1.-smoothstep(61.,96.,radius));
       sampleP.y-=(bottom-top)*blink*smoothstep(522.,line-4.,p.y)*(1.-smoothstep(line-3.,line+3.,p.y));
       sampleP.y-=(sampleP.y-609.)*(opening-1.)*around;
       // The painted iris sits just under the upper lash line.
       sampleP.x+=(p.x-627.)*.043*around;
+      sampleP.y+=expression.z*16.*(1.-t)*smoothstep(410.,464.,p.y)*(1.-smoothstep(497.,556.,p.y));
       sampleP+=portrait.zw;
       sampleP.y-=max(0.,sampleP.y-1050.)*.205;
       sampleP.x-=side*smoothstep(975.,1226.,sampleP.y)*dx*.121;
@@ -173,10 +185,15 @@ function courtFace(map,tile,eyes){
       vec3 paint=texture2D(map,(clamp(uv,.019,.981)+portrait.xy)/3.).rgb;
       vec3 skin=texture2D(map,(portrait.xy+vec2(.53,.763))/3.).rgb;
       float sideFade=smoothstep(340.,448.,dx);
-      float face=smoothstep(.57,3.68,faceDepth);
+      float face=smoothstep(.57,3.68,facePos.z);
       paint=mix(paint,skin*vec3(1.,.877,.848),sideFade*.74);
       paint=mix(skin*vec3(.87,.78,.76),paint,face);
       paint*=vec3(1.,.997,.992)*(1.-.226*(1.-smoothstep(290.,573.,p.y))-.155*sideFade);
+      vec2 rouge=(p-vec2(627.+side*271.,729.))/vec2(142.,78.);
+      paint=mix(paint,vec3(1.,.213,.225),.137*face*exp(-dot(rouge,rouge)));
+      vec2 lips=(p-vec2(627.,1006.))/vec2(77.,21.);
+      float tint=face*exp(-dot(lips,lips));
+      paint=mix(paint,vec3(.91,.067,.102),tint*(.175+.14*foxEye));
       float brow=550.-123.*t;
       float fold=smoothstep(brow,brow+31.,p.y)*(1.-smoothstep(line-17.,line-4.,p.y));
       float crease=exp(-pow(abs((p.y-line+37.)*.104),2.));
@@ -184,20 +201,30 @@ function courtFace(map,tile,eyes){
       paint=mix(paint,lidColor*(1.-.083*crease),fold*smoothstep(0.,.557,blink));
       float closed=1.-smoothstep(3.,9.,abs(p.y-line));
       paint=mix(paint,vec3(.036,.009,.025),blink*closed);
+      float eye=wet*face*(1.-blink)*(1.-smoothstep(48.,64.,radius));
+      float lower=smoothstep(-32.,41.,local.y);
+      paint*=1.-eye*(.21+.43*(1.-lower));
+      float pupil=length(local*vec2(1.+1.28*foxEye,.9-.34*foxEye));
+      paint=mix(paint,vec3(.044,.007,.015),eye*(1.-smoothstep(13.,22.,pupil))*.75);
+      float liner=exp(-pow(abs((p.y-top+3.)*.12),2.))*mask*(1.-blink)*face;
+      paint=mix(paint,vec3(.07,.008,.018),liner*.42);
       diffuseColor.rgb*=paint;
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       roughnessFactor=mix(.74,.36,wet*(1.-gaze.z));
     `).replace('#include <opaque_fragment>',`
       float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-      float eye=wet*face*(1.-gaze.z)*(1.-smoothstep(46.,67.,radius));
-      vec2 spot=p-center-gaze.xy-vec2(-14.+normal.x*14.,-18.+normal.y*8.);
-      vec3 lit=mix(outgoingLight,paint*vec3(.99,.967,.99),.59);
-      vec2 fleck=p-center-gaze.xy-vec2(24.+normal.x*12.,19.);
-      lit+=eye*(paint*.49+.5*exp(-dot(spot,spot)*.014)+.47*exp(-dot(fleck,fleck)*.06));
-      lit+=vec3(.072,.094,.13)*wet*exp(-pow(abs((p.y-bottom+5.)*.24),2.));
-      lit+=vec3(.139,.07,.111)*pow(1.-facing,3.);
-      outgoingLight=lit*(1.-.53*(1.-smoothstep(.0,.135,facing)));
+      vec3 lit=mix(outgoingLight,paint*vec3(1.035,.985,1.01),.62);
+      vec2 spot=local-vec2(-17.+normal.x*10.,-11.+normal.y*11.);
+      vec2 fleck=local-vec2(21.+normal.x*9.,19.);
+      float arc=exp(-pow(abs((radius-42.)*.203),2.));
+      lit+=eye*(vec3(1.,.937,.86)*(.75*exp(-dot(spot,spot)*.022)+.44*exp(-dot(fleck,fleck)*.078))
+               +lower*arc*(paint*.43+vec3(.139,.055,.027)*foxEye));
+      lit+=vec3(.063,.067,.099)*wet*(1.-blink)*exp(-pow(abs((p.y-bottom+5.)*.26),2.));
+      lit+=vec3(.104,.039,.042)*tint*exp(-pow(abs(lips.y-.53)*4.,2.));
+      lit+=vec3(.086,.047,.083)*pow(1.-facing,3.);
+      ${jawShadow}
+      outgoingLight=lit*mix(vec3(.623,.443,.469),vec3(1.),smoothstep(.0,.156,facing));
       #include <opaque_fragment>
     `)
   }
@@ -208,7 +235,7 @@ export function sculptHead({tex,head,add:bind,eyes,expression,tile}){
   function add(g,mat){
     bind(g.scale(1.051,1,1).translate(0,.81,0),mat,head)
   }
-  const face=court?courtFace(tile<9?tex.faces:tex.muses,tile,eyes):skinMaterial(tex,eyes,expression)
+  const face=court?courtFace(tile<9?tex.faces:tex.muses,tile,eyes,expression):skinMaterial(tex,eyes,expression)
   add(grid(126,133,(u,v)=>{
     const t=u*2-1
     const y=v<.69?154.37+10.26*v/.69:164.63+10.27*(v-.69)/.31
@@ -218,8 +245,9 @@ export function sculptHead({tex,head,add:bind,eyes,expression,tile}){
   const lashes=new T.MeshStandardMaterial({color:0x2f1019,roughness:.73,side:T.DoubleSide})
   lashes.onBeforeCompile=s=>{
     s.uniforms.gaze=eyes
-    s.vertexShader='attribute vec3 blinkOffset;uniform vec3 gaze;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\ntransformed+=blinkOffset*gaze.z;')
+    s.uniforms.wink=court?expression:{value:V()}
+    s.vertexShader='attribute vec3 blinkOffset;uniform vec3 gaze,wink;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ntransformed+=blinkOffset*max(gaze.z,position.x<0.?wink.y:0.);')
   }
   // Sample both lid edges on the same UV contour. Curl the tips down as the lids meet.
   function fringe(side){

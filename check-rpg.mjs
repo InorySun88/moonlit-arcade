@@ -454,6 +454,15 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
    assert(plates.length>=6,id+' missing breakable armour')
    m.pose(1)
    const owner=plates.map(p=>p.parent)
+   // In the portrait camera an oversized rigid cap can cover the face.
+   for(const p of plates)if(p.parent.name.startsWith('shoulder ')){
+     assert.notEqual(id,'lord_0','the fox wears hanging silk at the upper arms')
+     for(const part of p.children[0].children){
+       const xyz=part.geometry.attributes.position
+       for(let i=0;i<xyz.count;i++)assert(Math.hypot(xyz.getX(i),xyz.getZ(i))<.15,id+' shoulder silhouette')
+     }
+   }
+   if(id==='lord_0')for(let i=-4;i<=4;i++)assert(m.root.getObjectByName('plume '+i),'missing fox tail '+i)
    const upright=bone('knee -1')
    const signature=()=>['knee -1','knee 1','wrist -1','wrist 1','elbow -1','elbow 1']
      .flatMap(name=>bone(name)?.toArray().map(n=>Math.round(n*25))||[]).join(',')

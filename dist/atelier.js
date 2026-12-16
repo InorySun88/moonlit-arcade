@@ -3,9 +3,17 @@ import {sin,cos,tau,PI,grid} from './geometry.js'
 
 export function textiles({tex,look,material,cloth,velvet,gold,ivory,black}){
   const {cut,key,tile}=look
-  const icy=['frost','hoarfrost','rime','wolf','knight','rider','prism','escapement','calyx','bone','midnight','moth','lunette','harpy','china','kaolin','silver'].includes(key)
+  const icy=['bishop','oracle','frost','hoarfrost','rime','wolf','knight','rider','prism','escapement','calyx','bone','midnight','moth','lunette','harpy','china','kaolin','silver'].includes(key)
   const metal=icy?material(0xcee5fd,null,.66,.26,0x0b111c):gold
   const ink=metal.color.clone()
+  // Deeper linings set off the brocade, bare shoulders and bright gems.
+  const tones={
+    bishop:[0x573781,0x21142f],oracle:[0x633094,0x260f37],
+    dancer:[0x14a897,0x0b4560],coral:[0x135256,0x451833],
+    rose:[0x66843a,0x204820],horologe:[0x801d2b,0x281327],
+    queen:[0x730c29,0x201329]
+  }
+  const [outer,inside]=tones[key]||[cloth.color,velvet.color]
   if(['shrine','obi'].includes(cut))ink.copy(velvet.color).lerp(ink,.59)
   if(cut==='china')ink.set(0x265ab5)
   const color=tile===6?0xe5a382:tile===14?0xfacca9:tile===0?0xffc0b5:
@@ -34,8 +42,8 @@ export function textiles({tex,look,material,cloth,velvet,gold,ivory,black}){
       s.fragmentShader='uniform vec3 panel,thread;\n'+s.fragmentShader.replace('#include <map_fragment>',`
         vec2 p=clamp(fract(vMapUv),.005,.995);
         float stitch=texture2D(map,(p+panel.xy)*.5).r;
-        float jacquard=pow(stitch,.945)*panel.z;
-        vec3 nap=diffuseColor.rgb*(.81+.24*stitch);
+        float jacquard=pow(stitch,1.14)*panel.z;
+        vec3 nap=diffuseColor.rgb*(.79+.31*stitch);
         diffuseColor.rgb=mix(nap,thread,jacquard*.79);
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
@@ -43,7 +51,9 @@ export function textiles({tex,look,material,cloth,velvet,gold,ivory,black}){
       `).replace('#include <opaque_fragment>',`
         float glint=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.5);
         outgoingLight+=glint*(sqrt(diffuseColor.rgb)*.148+vec3(.049,.022,.042));
-        outgoingLight+=thread*jacquard*.086;
+        vec3 view=normalize(vViewPosition);
+        float satin=pow(max(0.,dot(normal,normalize(view+vec3(-.45,.69,.15)))),22.);
+        outgoingLight+=thread*jacquard*.124+sqrt(diffuseColor.rgb)*satin*.172;
         #include <opaque_fragment>
       `)
     }
@@ -68,10 +78,10 @@ export function textiles({tex,look,material,cloth,velvet,gold,ivory,black}){
   const plate=['plate','scale','harness','fur'].includes(cut)
   const pattern=plate?1:['china','obi','shrine','leaf','feather'].includes(cut)?2:
     ['silk','star','shell','gala','dancer'].includes(cut)?3:0
-  const silk=fabric(cloth.color,pattern,plate?.79:cut==='rose'?.195:.51,plate)
-  const lining=fabric(velvet.color,pattern===0?1:pattern,cut==='rose'?.092:.208)
-  const lace=fabric(cut==='maid'?ivory.color:cut==='rose'?0x180f21:velvet.color,0,cut==='rose'?.28:.52)
-  const guard=fabric(icy?0x404761:cut==='rose'?0x241324:velvet.color,1,.825,true)
+  const silk=fabric(outer,pattern,plate?.624:cut==='rose'?.195:.448,plate)
+  const lining=fabric(inside,pattern===0?1:pattern,cut==='rose'?.092:.208)
+  const lace=fabric(cut==='maid'?ivory.color:cut==='rose'?0x180f21:inside,0,cut==='rose'?.28:.52)
+  const guard=fabric(icy?0x404761:cut==='rose'?0x241324:inside,1,.67,true)
   const crimson=material(0xc20a2b,null,.076,.511,0x280008),wine=material(0x4a0319,null,.15,.49)
   const leather=material(look.boots==='snow'?0xd9e1f7:look.boots==='wine'?0x5f1029:0x231828,null,.25,.35)
   const hose=material(look.boots==='wine'?0x652036:look.boots==='silk'?0x655065:0x31232f,null,.05,.52)

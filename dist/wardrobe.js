@@ -2,7 +2,7 @@
 // a fitted bodice, hem, footwear, stance and proportions. Trials share an identity.
 const looks={
   // Moonlit arcade
-  moonfox:  [9,'curls',3,'obi','train','silk','fan','regal'],
+  moonfox:  [9,'curls',3,'obi','train','wrap','vixen','regal'],
   ember:    [10,'braids',4,'stay','flame','greave','charge','strong'],
   thread:   [11,'braids',1,'lace','ruffle','wine','poise','slim'],
   tide:     [15,'updo',0,'shell','tail',null,'cast','regal'],
@@ -16,7 +16,7 @@ const looks={
   briar:    [0,'curls',4,'rose','rose','rose','blade','regal'],
 
   // Drawbridge
-  rider:    [1,'bob',4,'plate','train','greave','sentinel','tall'],
+  rider:    [1,'bob',0,'plate','train','greave','sentinel','tall'],
   knight:   [11,'ponytail',5,'plate','plates','greave','guard','strong'],
   wolf:     [16,'long',4,'fur','pelt','wrap','pounce','lithe'],
   cat:      [8,'twins',1,'obi','pleat','snow','pounce','slim'],
@@ -30,7 +30,7 @@ const looks={
   rook:     [3,'ponytail',5,'feather','flame','onyx','fan','tall'],
 
   // Cathedral
-  bishop:    [11,'ponytail',1,'gala','train','onyx','sentinel','regal'],
+  bishop:    [11,'ponytail',3,'gala','split','onyx','poise','regal'],
   shrine:    [4,'long',2,'shrine','hakama','snow','fan','slim'],
   bone:      [5,'curls',5,'lace','split','onyx','stride','tall'],
   harpy:     [2,'ponytail',4,'feather','veil','talon','soar','strong'],
@@ -44,7 +44,7 @@ const looks={
   lunette:   [11,'updo',5,'silk','petals','wrap','float','regal'],
 
   // Library
-  oracle:     [7,'curls',5,'star','train','onyx','cast','tall'],
+  oracle:     [7,'curls',5,'star','veil','silk','cast','regal'],
   dream:      [7,'long',3,'lace','split','onyx','soar','regal'],
   gorgon:     [13,'updo',3,'scale','train','scale','guard','regal'],
   seal:       [17,'updo',1,'harness','flame','wrap','cast','strong'],
@@ -58,7 +58,7 @@ const looks={
   palimpsest: [11,'long',3,'star','train','silk','sentinel','regal'],
 
   // Theatre
-  dancer:     [2,'curls',1,'silk','veil','wrap','spin','lithe'],
+  dancer:     [2,'curls',3,'silk','petals','wrap','spin','tall'],
   maid:       [4,'updo',0,'maid','bell','onyx','guard','slim'],
   china:      [15,'updo',5,'china','split','snow','strike','lithe'],
   imp:        [3,'ponytail',4,'scale','flame','onyx','soar','regal'],
@@ -72,7 +72,7 @@ const looks={
   brimstone:  [14,'curls',3,'leaf','petals','greave','float','lithe'],
 
   // Cistern
-  coral:     [0,'ponytail',3,'shell','flame','scale','guard','regal'],
+  coral:     [0,'ponytail',0,'shell','split','scale','guard','regal'],
   lotus:     [13,'long',0,'silk','bloom',null,'cast','regal'],
   kelpie:    [15,'ponytail',5,'harness','split','onyx','charge','lithe'],
   python:    [13,'long',3,'scale','coil',null,'sentinel','tall'],
@@ -100,7 +100,7 @@ const looks={
   laurel:    [2,'braids',4,'silk','petals','vine','spin','slim'],
 
   // Clock tower
-  horologe:   [10,'updo',4,'plate','flame','onyx','soar','strong'],
+  horologe:   [10,'bob',4,'stay','flame','greave','soar','regal'],
   volt:       [1,'bob',5,'star','pleat','wrap','guard','slim'],
   sand:       [6,'curls',3,'dancer','whirl',null,'cast','regal'],
   beetle:     [15,'updo',2,'plate','plates','onyx','float','lithe'],
@@ -114,7 +114,7 @@ const looks={
   midnight:   [5,'bob',4,'plate','plates','onyx','guard','regal'],
 
   // Citadel
-  queen:    [3,'braids',1,'lace','train','onyx','blade','regal'],
+  queen:    [3,'braids',1,'lace','train','greave','blade','regal'],
   oni:      [10,'curls',3,'plate','flame','greave','brace','strong'],
   ash:      [2,'long',5,'silk','veil','wrap','spin','tall'],
   weaver:   [3,'updo',1,'obi','shell',null,'cast','lithe'],

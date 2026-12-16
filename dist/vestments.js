@@ -1,4 +1,5 @@
 import {cuirass} from './armor.js'
+import {moonDress} from './fox.js'
 import {PI,tau,sin,cos,abs,min,max,exp,lerp,fade,sample,grid,rings,ellipsoid} from './geometry.js'
 import {rosette,seam} from './atelier.js'
 
@@ -22,25 +23,27 @@ function jewelry(o,{add,ball,gem,metal,iris,ivory},x,y,z,r){
 function headdress(c){
   const {head,look,metal,guard,ivory,iris,silk,lining,velvet,crimson,light,add,ball,horn,loop,gem,trail,beads,joint,animations}=c
   const {key,cut}=look
-  const moon=key==='moonfox',holy=key==='bishop'||key==='raven'||key==='frost',marine=cut==='shell'
+  const ice=key==='bishop',mage=key==='oracle',empress=key==='queen'
+  const holy=key==='bishop'||key==='raven'||key==='frost',marine=cut==='shell'
   const floral=['grove','rose','herbarium','myrtle','dancer','queen','lotus','nymphaea','bone','brimstone','laurel'].includes(key)
   const clock=key==='horologe'||key==='gear',vampire=key==='queen'||key==='claret'||key==='ruby'
-  const inset=moon||vampire?crimson:iris
-  if(c.tiara||clock){
+  const inset=vampire?crimson:iris
+  if((c.tiara||clock)&&!empress&&key!=='dancer'){
     const band=(a,d=0,y=0)=>[sin(a)*(9.1+d),171.36+1.34*sin(a)**2+y,cos(a)*(10.54+d)-.67]
     for(const h of [0,1.11])trail(head,metal,t=>band((t-.5)*2.85,0,h),.142,57)
     for(let i=-4;i<=4;i++){
       const a=i*.281,s=i>=0?1:-1
-      const peak=(holy?6.61:clock?4.43:moon||vampire?2.78:3.11)*(i%2?.62:1)*(1-.102*abs(i))
+      const peak=(ice?9.48:holy?5.97:clock?3.62:mage?2.09:vampire?2.78:3.11)*(i%2?.62:1)*(1-.102*abs(i))
       const leaf=(u,v)=>{
-        const width=.125*sin(PI*v)**.73
+        const width=(ice?.069:mage?.089:.12)*sin(PI*v)**.73
         const angle=a+width*(u*2-1)+s*.116*v*abs(a)
         return band(angle,.51+.82*v+1.07*sin(v*PI)*sin(PI*u),peak*v+.47)
       }
-      add(head,holy?ivory:guard,grid(7,13,leaf))
+      if(!ice)add(head,holy?ivory:guard,grid(7,13,leaf))
+      else gem(head,i%2?metal:inset,...leaf(.5,.8),.348,4.13)
       for(const u of [0,1])trail(head,metal,t=>leaf(u,t),.091,14)
       gem(head,i%2?ivory:inset,...band(a,.67,1.27),.559,1.42)
-      ball(head,metal,...leaf(.5,1),.24)
+      ball(head,ice?ivory:metal,...leaf(.5,1),ice?.33:.24)
     }
     const jewel=clock?2:holy?1.55:1.22
     for(const s of sides){
@@ -48,6 +51,10 @@ function headdress(c){
       beads(head,ivory,t=>band(s*(.21+t*.86),.844,-.335-1.08*sin(PI*t)),.107,17)
     }
     jewelry(head,c,0,170.24,10.82,jewel)
+    if(mage){
+      for(const s of sides)trail(head,metal,t=>band(s*t*1.32,1.14,-.44-2.33*sin(PI*t)),.067,25)
+      gem(head,iris,0,168.89,11.12,.46,2.72)
+    }
     if(clock)for(const r of [2.71,3.16]){
       loop(head,metal,0,175.1,11.07,r,.18)
       for(let j=0;j<12;j++)gem(head,j%3?metal:inset,r*cos(j*PI/6),175.1+r*sin(j*PI/6),11.08,.279,1.66)
@@ -55,23 +62,28 @@ function headdress(c){
   }
   // Hairpins, tassels and ribbons follow the knots at the temples.
   for(const s of sides){
-    if(floral||moon||vampire||cut==='obi'||cut==='shrine'){
+    if(floral||vampire||cut==='obi'||cut==='shrine'){
       const pin=joint(head,s*8.2,169.81,3.119)
       pin.rotation.y=s*.699
-      const bloom=moon||vampire?crimson:key==='frost'?ivory:floral?lining:silk
-      rosette(pin,[0,0,0],moon?3.63:2.39,[0,0,s*.511],c,bloom,velvet)
+      const bloom=vampire||key==='dancer'?crimson:key==='rose'?ivory:floral?lining:silk
+      rosette(pin,[0,0,0],empress&&s===-1?3.51:2.39,[0,0,s*.511],c,bloom,velvet)
+      if(empress||key==='dancer'){
+        rosette(pin,[s*2.83,1.61,-.31],1.539,[.22,.21*s,-s*.71],c,bloom,c.wine)
+        for(let j=0;j<5;j++)horn(pin,j%2?metal:lining,[0,.4,0,.12],[s*(3.5+j*.25),3.82-j,-1,.66],
+          [s*(4.19+j*.51),7.11-j*1.8,-2.7,.021])
+      }
       for(let j=0;j<3;j++){
-        const h=(moon?10:6)+2.61*j
+        const h=6+2.61*j
         horn(pin,j%2?metal:bloom,[0,0,0,.08],[s*(3+j),2.46-j,0,.51],[s*(5+j),3.61-j,-1.7,.049])
         const line=t=>[s*(1.79+.472*j+.53*sin(t*3)),1.51-t*h,-.86+.312*j]
         trail(pin,metal,line,.084,17)
         for(let i=1;i<6;i++)ball(pin,i%2?ivory:metal,...line(i/6),.212)
         gem(pin,inset,...line(1),.47,2.19)
       }
-      if(moon||cut==='shrine'||vampire){
+      if(cut==='shrine'||vampire){
         const knot=joint(pin,1.15*s,-1,-1.81)
         const silkEnd=(u,v)=>[s*(2.19*sin(9*v)+10*v)+(u-.5)*2.32,-29*v+2.11*u*v**5,-6.3*v+1.21*cos(8*v)]
-        add(knot,moon||vampire?crimson:lining,grid(8,32,silkEnd))
+        add(knot,vampire?crimson:lining,grid(8,32,silkEnd))
         for(const u of [0,1])trail(knot,metal,t=>silkEnd(u,t),.068,41)
         animations.push((t,p,a)=>knot.rotation.set(.24+.19*sin(t*2.16+s)+.49*a,s*.19,s*(.18+.14*cos(t*1.87)+.44*p)))
       }
@@ -88,14 +100,15 @@ function headdress(c){
   }
 }
 export function vestments(c){
-  headdress(c)
   const {look,breast,arms,head,skin,metal,silk,lining,lace,guard,crimson,wine,ivory,iris,velvet,cloth,black,
     add,ball,horn,trail,joint,loop,gem,beads,animations,seed}=c
   const {cut,build,key}=look
   const plate=cut==='plate',shell=cut==='shell',kimono=cut==='shrine'||cut==='obi'
   const heavy=plate||cut==='fur',dancer=cut==='dancer'||cut==='harness'
   const royal=cut==='gala',flower=cut==='leaf'||cut==='feather'
-  const rose=cut==='rose',maid=cut==='maid',high=cut==='star'||cut==='china'||maid
+  const rose=cut==='rose',maid=cut==='maid',high=cut==='china'||maid
+  const moon=key==='moonfox',queen=key==='queen',clock=key==='horologe'
+  const mage=cut==='star',ice=key==='bishop',performer=key==='dancer'
   const feminine=build==='regal',slender=build==='slim',athletic=build==='strong'
   const breadth=athletic?1.047:slender?.946:build==='lithe'?.985:1
   const fulness=feminine?1.23:slender?.69:build==='lithe'?.83:1
@@ -104,17 +117,27 @@ export function vestments(c){
     const waist=exp(-sq((y-.152)/.109)),round=exp(-sq((y-.321)/.052))*fr
     const size=lift+.0023*fr*exp(-sq((y-.43+.013*m)/.007))
     const x=s*(w*(breadth-.041*waist*+feminine)+.007*round*fulness+size)
-    const rise=.041*exp(-sq((m-.459)/.41))-.021*exp(-sq(m/.102))
+    const rise=(moon?.054:feminine?.049:.043)*exp(-sq((m-.459)/.41))-.018*exp(-sq(m/.102))
     const depth=z+(d+size)*f+round*fulness*rise+.006*waist*fr
     return [x,y-.006*fade(m,.51,1)*fade(y,.4,.43),depth]
   }
   // Skin remains continuous at the shoulder socket for overhead gestures.
   add(breast,skin,grid(92,78,(u,v)=>point((u-.5)*tau,lerp(dancer?-.04:.237,.542,v)),true))
+  if(moon){
+    moonDress(c,point)
+    return sleeves(c)
+  }
+  headdress(c)
   const lower=a=>dancer?.228+.021*abs(sin(a))-.014*cos(2*a):-.053+.08*abs(sin(a))-.013*cos(a)
   const neckline=a=>{
     const m=abs(sin(a)),f=cos(a),front=fade(f,.05,.9)
     if(high)return .459-.052*m**3
     if(kimono)return .447-front*(cut==='shrine'?.063:.108)*max(0,1-1.5*m)-.047*m**3
+    if(mage||ice||performer||clock||queen||flower||shell){
+      const low=clock?.259:queen||shell?.268:ice||mage?.285:flower?.279:.293
+      const crest=.371+(ice?.008:performer?.004:0)
+      return lerp(.309+.018*m,low+(crest-low)*fade(m,0,.443)**.68-.05*fade(m,.5,1),fade(f,.14,.69))
+    }
     const dip=royal||rose?.042:heavy?.017:.029
     return lerp(.35-.028*cos(a),.353+(.016+dip*.35)*sin(m*PI)-dip*exp(-sq(m/.177)),front)-.015*m**4
   }
@@ -123,7 +146,7 @@ export function vestments(c){
     const ripple=.0019*sin(a*18+y*6)*fade(y,.28,.06)
     return [...point(a,y,(heavy?.011:.0058)+d+ripple),.5+.489*sin(a),.015+.969*v]
   }
-  add(breast,silk,grid(116,84,(u,v)=>dress((u-.5)*tau,v),true))
+  add(breast,ice||clock?lining:silk,grid(116,84,(u,v)=>dress((u-.5)*tau,v),true))
   if(c.landing)cuirass(c,point,neckline)
   // Deep tonal side panels narrow the waist and widen at the hip.
   for(const s of sides){
@@ -167,7 +190,13 @@ export function vestments(c){
         const [x,y,z]=point(a,lerp(neckline(a),.449,v),.009)
         return [x+.001*s*v,y,z-.009*v**6,u,v]
       }
-      if(!dancer&&!flower&&!shell)seam(c,breast,lace,royal||rose?metal:null,strap,25,5,.0014)
+      if(mage||ice||clock){
+        const halter=(u,v)=>{
+          const a=s*(.859+.369*v+(u-.5)*(.19+.227*v))
+          return [...point(a,.347+.139*v,.008+.002*sin(PI*u)),u,v]
+        }
+        seam(c,breast,lining,metal,halter,29,8,.00151)
+      }else if(!dancer&&!flower&&!shell&&!performer&&!queen)seam(c,breast,lace,royal||rose?metal:null,strap,25,5,.0014)
       if(!dancer&&!flower){
         const rows=rose||royal?3:2
         for(let j=0;j<rows;j++){
@@ -194,7 +223,7 @@ export function vestments(c){
         trail(breast,dark?velvet:metal,strap,dark?.00244:.0037,13)
         ball(breast,metal,...strap(0),.0043)
       }
-      if(rose)for(let j=0;j<12;j++){
+      if(rose||queen)for(let j=0;j<12;j++){
         const a=(.193+j*.088)*s
         const lace=t=>point(a+s*.085*t,neckline(a)+.014*sin(t*PI),.014)
         trail(breast,black,lace,.00203,11)
@@ -206,7 +235,8 @@ export function vestments(c){
       for(let j=0;j<(leaf?6:4);j++){
         const petal=(u,v)=>{
           const a=s*(.136+.196*j+v*(.15+.064*j))+(u-.5)*(.417-.027*j)*sin(v*PI)**.69
-          const y=.231+j*.008+v*(neckline(a)-.231-j*.008+(leaf?.064:.028)+.016*cos(3*j))
+          const height=key==='rose'?.022:shell?.013:leaf?.048:.027
+          const y=.231+j*.008+v*(neckline(a)-.231-j*.008+height+.012*cos(3*j))
           return [...point(a,y,.012+.005*j+.012*sin(u*PI)*sin(v*PI)),u,v]
         }
         add(breast,j%2?lining:silk,grid(10,17,petal))
@@ -249,13 +279,26 @@ export function vestments(c){
     add(breast,laceEdge?lace:lining,grid(220,12,border,true))
     trail(breast,laceEdge?velvet:metal,t=>border(t,.98).slice(0,3),.00124,312)
   }
+  if(mage||ice||queen||performer||clock||key==='rose'||shell){
+    // A thin double border follows the cut of each bodice instead of spanning the cleavage.
+    for(const s of sides){
+      const edging=(u,v)=>{
+        const a=s*1.57*u
+        return [...point(a,neckline(a)-.016+.019*v,.012+.003*sin(PI*v)),u,v]
+      }
+      add(breast,queen?wine:ice?guard:lining,grid(52,7,edging))
+      for(const v of [0,1])trail(breast,metal,t=>edging(t,v).slice(0,3),.0016,69)
+      const line=t=>edging(.023+.749*t,.52).slice(0,3)
+      beads(breast,shell||ice?ivory:metal,line,.00233,23)
+    }
+  }
   if(!kimono){
     trail(breast,metal,t=>dress(t*tau,1,.002).slice(0,3),heavy?.003:.0018,121)
     jewelry(breast,c,0,neckline(0)+.002,point(0,neckline(0),.016)[2],plate?.021:.013)
   }
   const collar=(u,v)=>{
-    const a=tau*u,frill=maid||royal||cut==='china'
-    const y=.466+.034*v-.014*cos(a)*(1-v)
+    const a=tau*u,frill=maid||royal&&!ice||cut==='china'
+    const y=.466+.034*v-(mage||ice||clock?.04:.014)*cos(a)*(1-v)
     const r=.002*cos(26*a)+v*v*(frill?.012:.002)
     return [...point(a,y,.005+r),u,.99-.298*(1-v)]
   }
@@ -275,8 +318,8 @@ export function vestments(c){
     ball(earring,ivory,.05,-len+.28,.3,.145)
     animations.push((t,p,a,h)=>earring.rotation.set(.15*sin(t*2.4+s)+.55*a-.26*p,.21*sin(t*3),s*(.11+.063*sin(t*2.7)+.21*a+.42*h)))
   }
-  jewelry(breast,c,0,.427,.081,.012)
-  gem(breast,iris,0,.405,.098,.0067,1.67)
+  jewelry(breast,c,...point(0,.43,.012),.011)
+  gem(breast,iris,...point(0,.412,.013),.0051,1.67)
   if(rose||key==='queen'){
     jewelry(breast,c,0,.474,.061,.017)
     for(const s of sides){
@@ -285,37 +328,38 @@ export function vestments(c){
       trail(breast,metal,t=>point(.56*s*t,.472-.11*t,.017),.0012)
     }
   }
+  sleeves(c)
+}
+
+function sleeves(c){
+  const {look,breast,arms,skin,metal,silk,lining,lace,guard,crimson,ivory,velvet,iris,
+    add,ball,horn,trail,joint,gem,animations}=c
+  const {key,cut}=look
+  const plate=cut==='plate',rose=cut==='rose',royal=cut==='gala',maid=cut==='maid'
+  const shell=cut==='shell',flower=cut==='leaf'||cut==='feather',kimono=cut==='shrine'||cut==='obi'
+  const heavy=plate||cut==='fur',high=cut==='china'||maid
   // Each shoulder and arm is built over the same tapered limb.
-  for(const {s,arm,elbow} of arms){
+  for(const item of arms){
+    const {s,arm,elbow}=item
     const rows=[[-.32,.012,.015,0,s*.027],[-.292,.031,.034,0,s*.027],
       [-.248,.035,.037,0,s*.024],[-.153,.041,.046,.002,s*.017],[-.064,.047,.05,0,s*.008],
       [-.009,.052,.055,0,0],[.022,.045,.046,0,-s*.008],[.04,.024,.03,0,-s*.016],[.043,.004,.004,0,-s*.02]]
     if(key==='briar')for(const row of rows)row[4]=0
-    const exposed=!(high||cut==='shrine'||royal||plate)
+    const exposed=!(high||cut==='shrine'||royal&&key!=='bishop'||plate)
     ball(breast,exposed?skin:silk,arm.position.x*.91,.407,.002,.055,.043,.051,25)
     add(arm,exposed?skin:silk,rings(rows,30,39))
     add(elbow,skin,rings([[-.253,.021,.023],[-.21,.023,.025],[-.112,.032,.036],[-.061,.037,.039],[0,.032,.034],[.025,.014,.016]],28,27))
-    if(plate||cut==='scale'||cut==='fur'){
-      const fur=cut==='fur',outer=fur?arm:c.plate(arm,s,[s*.023,-.038,0])
-      for(let j=0;j<(fur?24:3);j++){
-        if(fur){
-          const a=j*tau/24
-          horn(arm,j%3?ivory:lining,[.033*s*sin(a),.036,.044*cos(a),.008],
-            [.079*s*sin(a),.007,.071*cos(a),.021],[.098*s*sin(a),-.068-.034*sin(7*a),.089*cos(a),.0005])
-          continue
-        }
-        const cap=(u,v)=>{
-          const a=u*tau,f=sin(a)*s,y=.071-j*.041-.059*v+.024*f*(1-v)
-          const r=(.084-.009*j)*(.56+.47*sin(v*1.8))+.009*cos(a*3)*v
-          return [s*(.026+.006*j)+r*sin(a),y-.02*v*cos(a*2),r*cos(a),.5+.47*sin(a),v]
-        }
-        add(outer,j%2?lining:guard,grid(48,16,cap,true))
-        trail(outer,metal,t=>cap(t,1).slice(0,3),.0026,61)
+    if(key==='moonfox')continue
+    if(cut==='fur'){
+      for(let j=0;j<24;j++){
+        const a=j*tau/24
+        horn(arm,j%3?ivory:lining,[.029*s*sin(a),.03,.038*cos(a),.008],
+          [.061*s*sin(a),.002,.064*cos(a),.015],[.074*s*sin(a),-.064-.026*sin(7*a),.076*cos(a),.0005])
       }
-    }else if(kimono||maid||royal){
+    }else if(kimono||maid||royal&&key!=='bishop'){
       const puff=maid||royal
       const sleeve=(u,v)=>{
-        const a=u*tau,r=puff?.052+.036*sin(PI*v)**.68:.06+.078*v*v
+        const a=u*tau,r=puff?.052+.036*sin(PI*v)**.68:.056+.03*v*v
         const ripple=.0041*cos(a*17)*sin(v*PI)
         return [s*.021*v+(r+ripple)*sin(a),.014-v*(puff?.195:.286),cos(a)*(r+ripple),u,1-v]
       }
@@ -351,10 +395,22 @@ export function vestments(c){
       const y=-.238+.187*v+.025*v*v*cos(2*a)+.005*cos(a*3)
       return [base*sin(a),y,(base+.002)*cos(a),u,v]
     }
-    if(kimono||royal){
+    if(cut==='star'||key==='bishop'||key==='dancer'){
+      const veil=joint(arm,s*.055,-.106,-.006)
+      const fall=(u,v)=>{
+        const w=(u-.5)*(.059+.255*v)+.023*sin(PI*v*3)
+        return [s*(w+.071*v+.044*sin(5*v)), -v*(.436+.062*cos(u*5)+.11*u),
+          -.029-.264*v+.071*v*cos(u*13+v*4),u,1-v]
+      }
+      add(veil,silk,grid(36,27,fall))
+      for(const u of [0,1])trail(veil,metal,t=>fall(u,t).slice(0,3),.00187,33)
+      trail(veil,metal,t=>fall(t,1).slice(0,3),.0021,41)
+      item.veil=veil
+    }
+    if(kimono||royal&&key!=='bishop'){
       const sleeve=(u,v)=>{
-        const a=u*tau,r=.058+(kimono?.107:.076)*(1-v)**1.5+.005*cos(14*a)
-        return [r*sin(a),-.239+.259*v,-(kimono?.102:.057)*(1-v)+r*cos(a),u,v]
+        const a=u*tau,r=.046+(kimono?.069:.036)*(1-v)**1.5+.005*cos(14*a)
+        return [r*sin(a),-.239+.259*v,-(kimono?.068:.033)*(1-v)+r*cos(a),u,v]
       }
       const cuff=joint(elbow)
       if(['floor','slide','hip'].includes(s<0?c.landing?.right:c.landing?.left)){

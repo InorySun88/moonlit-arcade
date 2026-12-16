@@ -35,7 +35,9 @@ function strands(map,color,mode='cap',silver=false){
         float groove=sin(u*19.+seed+1.8*sin(y*4.))*.56+sin(u*65.+y*7.)*.27;
         diffuseColor.rgb*=vec3(.97,.967,1.03)*(.967+micro*.347+groove*.116);
       #else
-        diffuseColor.rgb*=1.+micro*.34;
+        float silk=sin(u*23.+seed+1.46*sin(y*5.))*.46+cos(u*67.+y*7.3)*.25;
+        diffuseColor.rgb*=.937+micro*.48+silk*.127;
+        diffuseColor.rgb*=.85+.19*smoothstep(.08,.6,y);
       #endif
       #if defined(USE_ALPHATEST) || defined(VEIL)
         float edge=min(u,1.-u);
@@ -64,6 +66,12 @@ function strands(map,color,mode='cap',silver=false){
         outgoingLight*=mix(shadow,vec3(1.035,1.024,1.055),smoothstep(.154,.97,dot(normal,view)));
         outgoingLight+=diffuseColor.rgb*(glint*vec3(.86,.939,1.09)+gloss*vec3(.122,.097,.139));
         lustre=lustre*.745+contour*.103;
+      #else
+        float band=dot(t,normalize(view+vec3(.38,.61,.031)))+.043*silk;
+        float shine=exp(-band*band*113.)*(.256+.42*clump)+.31*exp(-pow(abs((band-.12)*19.),2.));
+        vec3 gleam=sqrt(max(diffuseColor.rgb,vec3(.014)));
+        outgoingLight+=shine*(gleam*vec3(.92,.73,.82)+vec3(.123,.067,.057));
+        lustre+=contour*.16+.066*exp(-pow(abs((shift-.21)*6.),2.));
       #endif
       diffuseColor.rgb=max(vec3(0.),diffuseColor.rgb);
       vec3 fibreLight=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb),.34);
@@ -415,7 +423,41 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
         q[3]*=1-.179*f
       }
     }
-    tress(p,[1,0,-p[3][0]*.112],head,.814+rand()*.12,.08)
+    const axis=[1,0,-p[3][0]*.112]
+    tress(p,axis,head,.814+rand()*.12,.08)
+    if(court&&court.fringe!==3){
+      const s=i>2?1:-1
+      const wisp=p.map(([x,y,z,w],j)=>{
+        const k=j/(p.length-1)
+        return [x+s*(.44*w+.84*sin(4.1*k+i)),y+.56*cos(i*5+k)*k,z+.64*k,w*.29]
+      })
+      sheet(wisp,axis,.93,head,pearl,9,.28*s,21)
+      thread(wisp.map(([x,y,z])=>[x+s*.09,y,z+.13]),.026,head)
+    }
+  }
+  if(court)for(const side of [-1,1]){
+    // Break up the centre part with tapered flyaways, clear of the pupils.
+    if(court.fringe===3)for(let i=0;i<4;i++){
+      const f=i/3,m=side>0?1:.83
+      const tip=side*(i===1?2.9:5.2+f*1.3)
+      const path=[[.29*side,175.5,4.6,.19],[.31+side*(.47+.21*f),174.1,8.32,.87-.44*f],
+        [.23+side*(.71+1.72*f),171.49,10.38,.919-.44*f],
+        [side*(1.79+1.98*f),168.9+.68*f,10.72-.51*f,.894-.41*f],
+        [side*(3.147+1.822*f),167.1+.51*f,10.23-.74*f,.619-.277*f],
+        [side*(4.19+1.82*f),166.21-(1.48-.815*f)*m,9.77-.42*f,.309-.096*f],
+        [tip,i===1?163.95:164.24-f*1.24,9.33-.73*f,.016]]
+      tress(path,[1,0,-.34*side],head,.97+.102*f,side*.36,i===2)
+    }
+    for(let j=0;j<4;j++){
+      const f=j/3,shine=j===1
+      const path=[[side*3.13,171.48,8.61,.21],[side*5.9,167.8,8.46,.77],
+        [side*(6.84-.34*f),163.7,7.21+.63*f,.44],
+        [side*(6.3+.48*f),160.99,7.61+.21*f,.31],
+        [side*(5.61+2.36*f),159.56-1.77*f,7.89+.51*f,.19],
+        [side*(4.08+4.17*f),159.88-4.18*f,7.41,.012]]
+      sheet(path,[1,0,-.46*side],1.084,front,shine?carmine:pearl,13,side*.37,31)
+      thread(path.map(([x,y,z])=>[x-.15*side,y+.16,z+.17]),.029,front)
+    }
   }
   const streak=[[-.98,175.22,4.46,.11],[-2.63,173.57,7.81,.54],[-4.53,170.22,8.34,.72],
     [-5.47,166.48,7.66,.79],[-6.18,163.01,6.07,.76],[-6.27,160.58,5.06,.78],

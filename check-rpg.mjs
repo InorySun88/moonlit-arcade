@@ -148,12 +148,17 @@ assert(!s.battle)
   assert.equal(b.turn,1)
   cast('katana_sheathe')
   cast('link_style_oath')
-  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',200,20,42])
-  const record=b=>[b.arm,b.strikes,b.comboHits,b.air,b.scale,b.heat,b.heatCap,b.heatUsed,b.turn,...b.entered,...b.hand]
-  const snapshot=record(b)
-  run.elapse(30)
+  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',200,20,0])
+  const record=b=>[b.arm,b.strikes,b.comboHits,b.enemies[0].airborne,b.scale,b.heat,b.heatCap,b.heatUsed,b.turn,...b.entered,...b.hand]
+  assert(b.enemies[0].airborne&&b.comboHits>=4)
+  const beforeTimeout=record(b)
+  assert.deepEqual(record(newRun(77,memory).state.battle),beforeTimeout)
+  run.elapse(2)
   assert.equal(run.chain.remaining,0)
-  assert.deepEqual(record(b),snapshot)
+  assert(!b.enemies[0].airborne)
+  assert.equal(b.comboHits,0)
+  const snapshot=record(b)
+  assert.deepEqual(snapshot.slice(5),beforeTimeout.slice(5))
   const resumed=newRun(78,memory),loaded=resumed.state.battle
   assert.deepEqual(record(loaded),snapshot)
   assert.deepEqual([...loaded.piles.katana.discard],[...b.piles.katana.discard])
@@ -163,6 +168,15 @@ assert(!s.battle)
   assert(loaded.comboHits>b.comboHits)
   // The previous heat rules saved each card's old effect inside the battle.
   const prev=JSON.parse(memory[slot]),v=prev.state.battle
+  const combo=Object.values(v.cardData).find(d=>d.origin==='katana_combo')
+  combo.name='流水'
+  combo.move={heat:14,power:36,hits:2}
+  delete v.chainLeft;v.air=2
+  const oldAir=newRun(79,{...storage,[slot]:JSON.stringify(prev)}).state.battle
+  assert.equal(oldAir.cardData[combo.id].name,'漩涡')
+  assert(oldAir.cardData[combo.id].move.vortex&&oldAir.enemies[oldAir.enemyIndex].airborne)
+  assert.equal(oldAir.chainLeft,2)
+  assert.deepEqual(oldAir.hand,v.hand)
   const card=Object.values(v.cardData).find(d=>d.origin==='katana_sheathe')
   card.move={heat:-20}
   delete v.heatCap;delete v.heatUsed;delete v.coolingBuff
@@ -654,13 +668,13 @@ assert.deepEqual(beats.filter(c=>c.form).map(c=>c.form),[1,2,3,4,5])
 assert.deepEqual(sounds.filter(s=>['slide','sheathe','rift'].includes(s)),['slide','sheathe','rift','rift','rift'])
 assert.equal(beats.find(c=>c.form===4).pierce,true)
 assert(vs.state.battle.hp<vs.state.battle.maxhp)
-assert.equal(vs.state.battle.heat,60)
+assert.equal(vs.state.battle.heat,27)
 assert.equal(vs.chain.count,7)
 assert.equal(vs.chain.remaining>1.9,true)
 for(let i=0;i<54;i++)duel.update(tick+=1/30,1/30,3)
 assert(hero.root.position.z<1&&vs.chain.count===7)
 for(let i=0;i<23;i++)frame()
-assert.equal(vs.chain.count,7,'only the movement timer expired')
+assert.equal(vs.chain.count,0,'two seconds without a hit break the chain')
 assert(Math.abs(hero.root.position.z-2.13)<.002)
 duel.close()
 const lord=newRun(2,null)
@@ -791,6 +805,7 @@ for(const mode of ['repeat','infinite']){
 for(const phase of [0,1,2,3]){
   drill.match('secret_0_0','infinite',phase)
   const b=drill.state.battle,e=b.enemies[0],hp=e.hp,turn=b.turn
+  assert(drill.dispatch({type:'play',index:2}).ok&&e.airborne)
   for(let i=0;i<44;i++)assert(drill.dispatch({type:'play',index:4}).ok)
   assert.equal(e.hp,hp)
   assert.equal(b.turn,turn)

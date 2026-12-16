@@ -18,6 +18,15 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const schools=Object.keys(disciplines)
   assert.equal(new Set(schools.map(k=>sigils[k])).size,24)
   for(const k of schools){
+    if(k==='oboro'){
+      assert(!emblems[k])
+      for(const id of disciplines[k].cards){
+        const d=cards[id]
+        assert.equal(cardRule(d).chain,'')
+        assert.equal((d.desc.match(/[①②③]/g)||[]).length,d.move.use?0:3)
+      }
+      continue
+    }
     const s=battle(k,725,2),b=s.battle
     const basics=disciplines[k].cards.filter(id=>cards[id].move.power&&!cards[id].gate).slice(0,3)
     assert.equal(basics.length,3)
@@ -39,7 +48,7 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   }
   // A one-card bridge preserves both schools. A duplicate breaks just its own chain.
   const mix=battle('katana',121,1,null,s=>s.loadouts.katana.push('katana_combo'))
-  for(const [id,n] of [['katana_basic',0],['katana_lotus_spark',0],['katana_combo',1],['katana_lotus_rain',1],['katana_combo',0]]){
+  for(const [id,n] of [['katana_basic',0],['katana_lotus_spark',0],['katana_combo',0],['katana_lotus_rain',1],['katana_combo',0]]){
     assert.equal(G.combos.resonance(mix.battle,cards[id])?.n||0,n,id)
     play(mix,id)
   }
@@ -171,5 +180,5 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const full=structuredClone(unlocked)
   full.items.length=G.gearCapacity
   assert(!G.relics.forge(full,'relic_bow_1').ok&&full.gold===unlocked.gold)
-  console.log('24 school chains, 127 encounters, 160 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
+  console.log('Oboro rules, 23 school chains, 127 encounters, 160 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
 }

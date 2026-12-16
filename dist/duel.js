@@ -18,6 +18,7 @@ const weaponColors={daggers:0xff638c,greatsword:0xffd78a,hammer:0xff7b3a,spear:0
 export function skillTint(id,style=catalog.cards[id]?.move?.school,family=catalog.arsenal.styles[style]?.family||catalog.cards[id]?.link?.family){
   const soul=G.forms.skills[id]?.aspect||catalog.cards[id]?.mantle
   if(soul)return G.forms.byBoss[soul].tone
+  if((style||catalog.cards[id]?.link?.style)==='oboro')return 0x65dcff
   if(id.startsWith('monster_'))return id.endsWith('_r')?0xe986ff:0x60e8ff
   return emblems[style||catalog.cards[id]?.link?.style]?.[1]||weaponColors[family]||(/lotus|boss_/.test(id)?0xff526d:/mirror/.test(id)?0xae94ff:
     /basic|leap|swallow/.test(id)?0xff369d:/thunder/.test(id)?0x998bff:/zanshin|sheathe/.test(id)?gold:blue)
@@ -26,7 +27,7 @@ const buffColors={charge:gold,shield:blue,counter:0xffc95a,mirror:0xbba4ff,lotus
 const buffsOf=b=>{
   if(!b)return {}
   const states=u=>Object.fromEntries((u.states||[]).filter(st=>st.remaining>0).map(st=>[st.id,st.remaining]))
-  const buffs={player:{shield:b.block,counter:+!!b.isshin,charge:b.focus,...states(b)}}
+  const buffs={player:{shield:b.block,counter:+!!b.isshin,charge:b.focus,evasion:b.evades,...states(b)}}
   for(const e of b.enemies)buffs[e.instanceId]={shield:e.enemyBlock,lotus:e.lotusMarks||0,...states(e)}
   return buffs
 }
@@ -60,12 +61,15 @@ export function cues(events,action,lord,actors){
       c.instance=e.instanceId
       c.self=e.targetSide==='self'
       c.artId=e.artId||e.id
-      c.launch=d?.move?.lift
+      c.launch=e.launch
+      c.pursuit=e.pursuit
       c.air=e.air>0
       c.hot=e.heat>=50
       c.counter=e.forced&&catalog.cards[e.id]?.move?.counter
       if(c.counter)c.label=(catalog.cards[e.id].move.metric==='shield'?'防反':'反击')+' +'+e.bonus+'% · 抢回合'
-      else if(c.launch&&!c.self)c.label='挑空 · '+c.launch+' 招'
+      else if(c.pursuit)c.label='自动追击 · 不升温'
+      else if(c.launch&&!c.self)c.label='挑空'
+      else if(c.air&&d?.move?.slam)c.label='砸地'
       else if(c.air&&!c.self)c.label='空中追击'
       c.all=e.targetMode==='all'
     }else if(e.type==='transform'&&c){
@@ -153,7 +157,7 @@ export function cues(events,action,lord,actors){
     }
     const strike=kind==='strike',enemy=kind==='enemy'
     clip.magic=strike&&(!!contractId(id)||!!summonedBy(id)||!hits.some(h=>h.type==='damage'&&h.target!=='player'||['miss','evade','dodge'].includes(h.type)))
-    clip.special=strike&&(clip.awakening||clip.ultimate||special.test(id))||enemy&&!clip.thermal?.added&&!(clip.thermal?.combo>1)&&(/burst|phase_|_limit|ulti/.test(id)||/burst|ultimate/.test(clip.phase)||lord&&clip.turn===1)
+    clip.special=strike&&!clip.pursuit&&(clip.awakening||clip.ultimate||special.test(id))||enemy&&!clip.thermal?.added&&!(clip.thermal?.combo>1)&&(/burst|phase_|_limit|ulti/.test(id)||/burst|ultimate/.test(clip.phase)||lord&&clip.turn===1)
     if(clip.special&&!(id==='katana_isshin'&&clip.magic)){
       out.push({kind:'portrait',name,id,source,aspect:clip.aspect,awakening:clip.awakening,artId:clip.artId,phase:clip.phase,tint:clip.tint,technique:clip.technique,span:clip.technique?.82:.64})
     }
@@ -248,7 +252,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       else if(a.kneel===1)a.riseAt=clock
       a.kneel=kneel
       a.fallAt=-10
-      if(a.kneel)a.launch=null
+      a.airborne=!!e.airborne
       a.integrity=(e.violet||0)/G.court.shieldSize(e)
       a.sealAt??=-1;a.blockAt??=-1;a.releaseAt=-1
       a.gone=e.hp<=0;a.hiddenForCut=false
@@ -320,7 +324,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         clip.tint=warning||clip.broken?violet:a.energy
         if(warning){
           a.stage=Number(clip.id?.at(-1))||0
-          a.launch=null;a.condition=null
+          a.condition=null
           if(a.stage>=2&&buffs[a.key])buffs[a.key].shield=0
           if(a.kneel&&(a.down||!clip.rupture))a.riseAt=clock
           a.sealed=true;a.integrity=1;a.sealAt=a.blockAt=clock;a.down=0
@@ -336,7 +340,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const weak=clip.condition==='dying'
       if(actor){
         actor.down=actor.integrity=0;actor.sealed=false;actor.riseAt=actor.releaseAt=-10
-        actor.condition=clip.condition;actor.launch=null
+        actor.condition=clip.condition
         actor.post?.reset()
         delete glow[actor.key]
         if(buffs[actor.key]){
@@ -486,7 +490,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(!locked&&trip.chain.remaining){
       trip.elapse(elapsed)
       if(!trip.chain.remaining){
-        buffs=buffsOf(s().battle)
+        placeEnemies()
+        ui.expire?.()
         withdraw()
       }
       ui.chain?.()
@@ -627,7 +632,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const brace=charging?(a===source&&k==='warning'?fade(q,.06,.417):1):0
       const stagger=a.down?fade(clock-a.fallAt,0,.41):dropping?fade(q,.02,.57):0
       a.kneel=max(brace,stagger,m?.low||0,1-fade(clock-a.riseAt,0,.344),falling?fade(q,.015,.389):0)
-      if(a.kneel||falling)a.launch=null
+      if(falling)a.airborne=false
+      if(a.airborne)a.kneel=0
       const rush=moving&&!(a.style?.ranged??spell.test(a.id))?(m?.rush??lunge):0
       const reach=a.lordScale?3.09:(pov?1.256:1.028)+(a.style?.heavy ? .206:0)
       const advance=rush*max(0,1-reach/max(.001,Math.hypot(dx,dz)))
@@ -661,12 +667,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         a.root.position.x+=lean
         a.root.position.z-=prep*(a.style.heavy ? .166:.086)+sin(beat*PI)**2*.119
       }
-      // The launch is ballistic. Reading a card never consumes the airborne follow-up.
-      if(a.launch){
-        const t=clock-a.launch.start
-        a.root.position.y=max(0,a.launch.height+t*(a.launch.speed-4.905*t))
-        if(!a.root.position.y&&t>0)a.launch=null
-      }
+      // Keep the model above its ground shadow until the same target lands in combat.
+      const lift=a.airborne?(lord?.36:.55)+drift*.043*sin(clock*4.3):0
+      a.hoverY=lerp(a.hoverY||0,lift,1-Math.exp(-delta*(a.airborne?12:19)))
+      a.root.position.y+=a.hoverY
       const angle=Math.atan2(dx,dz)
       a.root.rotation.y=a.lordScale?lerp(.374*angle+.23,angle,rush):angle-.132*intro+(lord?-.087:0)
       if(m)a.root.rotation.y+=m.turn
@@ -702,6 +706,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         const friendly=h.target==='player'||!a
         const heal=h.type==='heal',miss=h.type==='miss'||h.type==='dodge'||h.type==='evade'
         const parry=h.type==='parry'
+        if(a&&h.launch)a.airborne=true
+        if(a&&h.slam){a.airborne=false;a.hoverY=0;fx.shock(a.home,gold,true)}
         const blocked=a&&h.violet>0
         const heavy=clip.special||h.critical||thrust||clip.heavy||finish&&h.step===2
         const color=blocked?violet:heal?0x69ffbb:miss?0xffffff:parry||h.shield&&!h.hp?blue:enemy?source?.energy||red:finish?0x9eeeff:clip.tint||gold
@@ -746,9 +752,6 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           else{
             a.recoil=clock+.311
             if(a.frame)a.post.hit(clock,heavy?1.22:1)
-            if(drift&&!a.down&&!a.kneel&&(clip.launch||clip.air)&&!clip.ultimate){
-              a.launch={start:clock,height:min(a.root.position.y,.35),speed:(clip.launch?3.68:2.18)*(lord?.63:1)}
-            }
           }
           shake=heavy?.034:.014
           freeze=clip.heavy?.104:heavy?.078:finish?.027:clip.family==='daggers'?.024:.041

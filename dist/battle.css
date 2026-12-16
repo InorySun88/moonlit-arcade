@@ -75,7 +75,14 @@
 #chain em{font:500 1em var(--display);color:var(--lit);white-space:nowrap}
 #chain>span{display:block;grid-column:2/4;align-self:center;height:.54em;transform:skew(-26deg);background:#17182aca;border:1px solid #ebc68caa;box-shadow:0 0 .5em #c4874b44}
 #fuse{display:block;width:100%;height:100%;transform-origin:left center;background:linear-gradient(90deg,#b74932,var(--lit) 70%,#fff7d4);box-shadow:0 0 .45em var(--lit)}
-#chain.urgent{--lit:#ff806b}
+#chain.airOnly>:not(#airGauge){display:none}
+#airGauge{grid-column:1/-1;display:flex;align-items:center;gap:.6em;font-size:max(.9em,12px);color:#94efff;letter-spacing:.08em;font-variant-numeric:tabular-nums}
+#airGauge span{flex:1;height:.48em;transform:skew(-26deg);background:#071625;border:1px solid #7ce8f888}
+#airGauge i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#289cbf,#aeffff);box-shadow:0 0 .55em #47deffba}
+#airGauge output{min-width:3em;text-align:right}
+.airTag{color:#9decff;font-weight:600;white-space:nowrap}
+.practiceFoe .airTag{display:block;font-size:max(.81em,13px);text-shadow:0 1px 4px #03051c}
+#explain p,#satchel .indexCard p{white-space:pre-line}
 #order{font:500 .77em var(--body);color:#dfd7d1;display:flex;flex-direction:column;gap:.44em;width:10.33em}
 #order div{display:flex;align-items:center;gap:.37em}
 #order span{flex:1;white-space:nowrap}
@@ -701,9 +708,14 @@
   #explain span{display:inline-block;margin-left:.65em;letter-spacing:.025em}
 }
 @media(max-height:440px) and (orientation:landscape){
-  #battle.withCombo #explain{width:76vw;max-width:465px;padding:.65em}
-  #battle.withCombo #explain img{width:19%}
-  #battle.withCombo #explain p{font-size:12px;line-height:1.35;margin-top:.34em}
+  #battle:is(.withCombo,.training) #explain{width:78vw;max-width:540px;padding:.65em}
+  #battle:is(.withCombo,.training) #explain img{width:19%}
+  #battle:is(.withCombo,.training) #explain p{font-size:12px;line-height:1.35;margin-top:.34em}
+}
+@media(max-height:720px) and (max-width:430px),(max-height:360px) and (orientation:landscape){
+  #battle #explain{width:94vw;padding:.7em}
+  #battle #explain img{display:none}
+  #battle #explain p{font-size:13px;line-height:1.38;margin-top:.32em}
 }
 @media(max-width:540px){
   #satchel .collection .indexCard{align-items:flex-start;gap:.52em;position:relative}
@@ -992,6 +1004,7 @@
 }
 @media(max-width:680px){
   .practiceFoe{width:43vw}
+  #battle.training:has(.airTag:not(:empty)) #arenaTools{margin-top:1.9em}
   #battle:is(.training,.trial) #turn em{display:none}
   .practiceFoe>em{float:none;display:block;margin:0}
   #sparring .close{right:.72rem;top:.72rem}
@@ -1021,6 +1034,7 @@
   #rivals span{font-size:.8rem}
   #battle.training #arenaTools,#battle.training:has(.violetGauge) #arenaTools{top:auto;bottom:calc(var(--dock) + var(--ch) + 1em)}
   #battle.training #arenaTools{right:50%;transform:translateX(50%)}
+  #battle.training:has(#explain:not([hidden])) #arenaTools{visibility:hidden}
   .matchOptions{display:grid;grid-template-columns:1fr;gap:.46rem;overflow-y:auto}
   #match fieldset label{padding:.54em .14em;font-size:.86rem}
   #match .primary{height:2.36rem}

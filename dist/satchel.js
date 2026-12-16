@@ -96,7 +96,7 @@ export function ruleLine(rule,bond,tip=false){
     (link?'<p class="bondText'+(bond?' lit':'')+'">'+hint+html(link)+'</p>':'')
 }
 const row=(id,c,n='',right='')=>{
-  const mark=crest(c),tone=emblems[c.move?.school||c.link?.style]?.[1]||G.forms.byBoss[c.mantle||c.aspect]?.tone||0xf0c378
+  const mark=crest(c),school=c.move?.school||c.link?.style,tone=school==='oboro'?0x65dcff:emblems[school]?.[1]||G.forms.byBoss[c.mantle||c.aspect]?.tone||0xf0c378
   const sources=right&&G.relics.sources[id]
   const origin=sources?'<details class="origin"><summary>熟练度来源</summary>'+sources.map(key=>{
     const t=catalog.equipment[key]
@@ -109,7 +109,9 @@ export const styleOptions=Object.entries(families).map(([family,name])=>{
   const options=Object.entries(disciplines).filter(([,d])=>(d.family||'katana')===family)
   return '<optgroup label="'+name+'">'+options.map(([key,d])=>'<option value="'+key+'">'+name+' · '+html(d.name)+'</option>').join('')+'</optgroup>'
 }).join('')
-const rules=()=>'<h3>同流连携</h3><p>同流异名可隔一张，第二招连携，第三招起进入极意。斜杠前后分别是两档数值。换武不断连，同招重出从头计。补牌时优先找同流后续。</p>'+
+const rules=()=>'<h3>连击与浮空</h3><p>挑空后，任意武器的攻击命中都能把浮空槽续满到2秒。换武和辅助不续时。2秒未命中则断连落地。「天坠·启明」可砸落目标。</p>'+
+  '<p>胧月流每击命中浮空敌人叠1层胧标记，每层使胧月招式增伤2%。落地保留标记，燕返第四刀引爆。手中有迅雷时，使用其他胧月牌可触发追击。</p>'+
+  '<h3>同流连携</h3><p>其余流派同流异名可隔一张，第二招连携，第三招起进入极意。斜杠前后分别是两档数值。换武不断连，同招重出从头计。补牌时优先找同流后续。</p>'+
   '<h3>热量</h3><p>'+html(guide())+'</p>'+
   '<p>利用保留热量，每利用1%加快散热1%。强攻和终结按已利用量增伤。热切保留已用，冷切重置已用。两者保留连段、补正和增益。</p>'+
   '<h3>回合交替</h3><p>基础散热50%/秒，归零进入玩家回合。余热每1%多受1%伤害。敌人攻击期间停止散热，每名敌人的首轮追击会加热。</p>'+
@@ -202,7 +204,7 @@ export function createSatchel(trip,refresh,train){
       return '<section class="soulBook">'+entry+'<details><summary>'+html(f.rule)+' · 专属牌 ×20</summary>'+
         f.deck.map(key=>{const a=G.forms.skills[key];return '<p><b>'+html(a.name)+'</b>　'+html(cardRule(a).label)+'　'+html(description(a))+'</p>'}).join('')+'</details></section>'
     }).join('')
-    const hint=pool==='monster'?'旧藏 · 已停止掉落，不可编入牌组':pool==='soul'?'领主房首胜 · 每套限一张 · 每场限变身一次':error||('20–30 张　同流异名可隔一张 · 两招连携 / 三招极意'+
+    const hint=pool==='monster'?'旧藏 · 已停止掉落，不可编入牌组':pool==='soul'?'领主房首胜 · 每套限一张 · 每场限变身一次':error||('20–30 张　胧月追击浮空 · 其他流派两招连携 / 三招极意'+
       (!draft.some(id=>catalog.cards[id].move?.power&&!catalog.cards[id].gate)?' · 无起手攻击':draft.some(id=>catalog.cards[id].link)?'':' · 无换武'))
     const dirty=draft.join()!==s.loadouts[family].join()
     return '<div class="strip rule loadout">'+btn+'<b>'+draft.length+' / 30'+(dirty?' *':'')+'</b>'+

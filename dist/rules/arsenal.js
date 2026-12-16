@@ -25,7 +25,8 @@ for(const k of keys){
     const aid=ids.find(id=>cards[id].move.use)
     const end=ids.find(id=>cards[id].move.finish)
     list.push(light[0],light[1],light.at(-1),aid,strong,end)
-    presets[style]=[...ids,...ids,...light.slice(0,2),...links]
+    presets[style]=style==='oboro'?[...ids,...ids.slice(0,5),ids[7],...Array(3).fill(ids[0]),ids[3],ids[1],...links]:
+      [...ids,...ids,...light.slice(0,2),...links]
   }
   const extras=deckKeys(k).filter(id=>!list.includes(id))
   list.push(extras.find(id=>cards[id].move.counter)||extras.find(id=>cards[id].move.use),
@@ -88,8 +89,11 @@ function migrate(s){
     if(s.battle&&!s.battle.arm)convertBattle(s)
   }
   const b=s.battle
-  if(b?.arm&&(b.coolingBuff==null||b.heatCap==null||!b.cadence)){
+  if(b?.arm&&(b.coolingBuff==null||b.heatCap==null||!b.cadence||b.chainLeft==null)){
     // Old battles snapshot every physical card. Keep the instance IDs and pile order.
+    if(b.air>0)b.enemies[b.enemyIndex].airborne=true
+    b.chainLeft??=b.comboHits||b.air?G.combos.chainSeconds:0
+    delete b.air
     b.heatCap??=Math.min(500,100*(1+(b.swaps||0)))
     b.heatUsed??=0
     b.cadence??=[]
@@ -193,12 +197,13 @@ function recycle(s){
   b.draw=G._internals.shuffle(s,[...b.draw,...available])
   return true
 }
-function seek(s,match){
+function seek(s,match,{recover,excluded}={}){
   const b=s.battle
-  for(const zone of [b.draw,b.discard]){
-    const i=zone.findIndex(id=>!b.spent.includes(id)&&match(G.definition(s,id)))
+  for(const zone of excluded?[b.draw,b.discard,b.excluded]:[b.draw,b.discard]){
+    const i=zone.findIndex(id=>(recover||!b.spent.includes(id))&&match(G.definition(s,id)))
     if(i<0)continue
     const id=zone.splice(i,1)[0]
+    if(recover)b.spent=b.spent.filter(uid=>uid!==id)
     b.hand.push(id);b.cardAcquisition[id]='search'
     return id
   }

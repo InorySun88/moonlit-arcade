@@ -1,4 +1,4 @@
-import {G,catalog,chainSeconds} from './rpg.js'
+import {G,catalog,comboClock} from './rpg.js'
 import {regions} from './regions.js'
 import {disciplines} from './combos.js'
 export {disciplines}
@@ -11,8 +11,7 @@ export const opponents=regions.map(({id})=>[
 // Run a single real opponent on a disposable copy. Never enter a campaign room.
 export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family]){
   let state,style,opening,customTrial=false,target='court_frost',mode='infinite',stage=0
-  const chain={remaining:0,get count(){return state.battle.comboHits||0}}
-  function endChain(){chain.remaining=0}
+  const {chain,endChain,elapse}=comboClock(()=>state.battle)
   function start(free,custom=false){
     const copy=structuredClone(player),k=disciplines[style].family
     customTrial=custom
@@ -70,7 +69,6 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     const events=b.events.slice(from)
     state.hp=state.maxhp
     if(b.freePractice)restore()
-    chain.remaining=b.hp>0&&b.chainCard?chainSeconds:0
     return {ok:true,events}
   }
   const preset=G.arsenal.preset(player,family,draft)
@@ -78,5 +76,5 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   return {get state(){return state},chain,dispatch,choose,match,deal(custom=customTrial){start(false,custom)},endChain,get style(){return style},
     get trial(){return !state.battle.freePractice},get opening(){return opening},get startPhase(){return stage},
     current:()=>({type:target.startsWith('lord_')?'主Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'}),
-    elapse(dt){chain.remaining=Math.max(0,chain.remaining-dt)}}
+    elapse}
 }

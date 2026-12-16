@@ -41,7 +41,7 @@ const sequences={
   prism:'cleave fan pierce guard cross crush lash wheel eclipse'
 }
 const swordMoves={
-  katana_combo:'flurry',katana_leap:'rise',katana_thunder:'draw',katana_swallow:'swallow',
+  katana_combo:'spin',katana_leap:'rise',katana_thunder:'draw',katana_swallow:'swallow',
   katana_retreat:'slip',katana_isshin:'draw',katana_sheathe_isshin:'draw',
   katana_lotus_spark:'cleave',katana_lotus_rain:'spin',katana_lotus_graft:'hook',
   katana_lotus_veil:'ward',katana_lotus_dew:'bloom',katana_lotus_link:'slip',katana_lotus_pluck:'draw',katana_lotus_blaze:'vault',katana_lotus_crown:'plunge',
@@ -88,13 +88,6 @@ const styles={
   katana_mirror_moon:[rise],katana_mirror_dawn:[draw,down,level,plunge]
 }
 
-// Spread the fixed damage and running combo over three frames. Never reroll damage.
-function delayedCuts(h){
-  const part=(n,i)=>Math.floor(n*(i+1)/3)-Math.floor(n*i/3)
-  return [0,1,2].map(i=>({...h,hp:part(h.hp,i),shield:part(h.shield||0,i),
-    critical:h.critical&&i===2,quiet:i<2,hit:i+1,combo:h.combo==null?undefined:h.combo-2+i}))
-}
-
 export function score(c){
   const {id,form}=c
   const {family,move}=c
@@ -113,20 +106,17 @@ export function score(c){
     const [label,arc,at]=basic[form-1]
     c.label=label;impact=at
     c.arcs=arc?[arc]:[down,level,back]
-    if(form===5){
-      pace=.134
-      const h=c.hits[0]
-      if(c.hits.length===1&&h.type==='damage'&&Number.isInteger(h.hp))c.hits=delayedCuts(h)
-    }
+    if(form===5)pace=.134
   }else if(id==='katana_combo'){
-    c.label=c.triple?'三连 · 回潮':'二连 · 逐浪'
-    c.arcs=c.triple?[down,[.93,.25],rise]:[down,[1.07,.282]]
-    impact=c.triple?.281:.302;pace=c.triple?.241:.285
+    c.label=c.air?'浮空 · 五连斩':'回旋二连斩'
+    c.arcs=[level,skim]
+    impact=.284;pace=c.air?.159:.244
   }else{
     c.arcs=styles[id]||arms[move]||[down,level,back]
     if(id==='katana_leap')impact=.453
     if(id==='katana_swallow'){impact=.259;pace=.225;recover=.413}
     if(id==='katana_thunder')impact=.245
+    if(c.pursuit){impact=.144;recover=.159}
     if(id==='katana_retreat')impact=.294
     if(id==='katana_isshin')impact=.473
   }
@@ -251,8 +241,8 @@ export function footwork(c,t,g){
   const settleAt=c.dive?impact:c.vault?impact+(c.ranged?.142:.328):last
   const sink=fade(t,settleAt-.071,settleAt+.068)*(1-fade(t,settleAt+(c.heavy?.225:.104),span))
   if(id==='katana_combo'){
-    side=.37*slide*(1-2*fade(t,impact-.027,impact+.169))
-    if(c.triple)vault=.72*flight(clamp((t-last+.192)/.336))
+    turn=-tau*(c.air?2:1)*fade(t,.037,last+.14)
+    side=.24*slide*sin(turn)
   }
   if(form===3)vault=.73*flight(clamp((t-impact+.112)/.331))
   if(move==='slip')side=.671*slide

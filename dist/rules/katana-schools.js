@@ -4,7 +4,7 @@ export const G=globalThis.SoulGame,catalog=G.getContent(),cards=catalog.cards
 const sword=['basic','combo','leap','thunder','swallow','retreat','sheathe','isshin','zanshin'].map(k=>'katana_'+k)
 const katana=k=>Object.values(cards).filter(c=>c.schoolId===k).map(c=>c.id)
 export const disciplines={
-  oboro:{name:'朧月流',cards:sword},lotus:{name:'红莲流',cards:katana('lotus')},
+  oboro:{name:'胧月流',cards:sword},lotus:{name:'红莲流',cards:katana('lotus')},
   mirror:{name:'镜华流',cards:katana('mirror')},...catalog.arsenal.styles
 }
 export const families={katana:'太刀',...Object.fromEntries(Object.entries(catalog.arsenal.groups).map(([k,[n]])=>[k,k==='special'?'秘械':n]))}
@@ -19,13 +19,12 @@ const aid=(use,shield,extra)=>({heat:0,use,shield,...extra})
 const curse=(use,mark,extra)=>({heat:0,use,mark,...extra})
 const riposte=(counter,boost,metric,extra)=>({heat:0,counter,boost,metric,all:true,...extra})
 export const moves={
-  // Five forms, aerial cuts, counter stance. The fifth cut keeps the three-hit animation.
   oboro:[
-    hit(12,78,{forms:true}), hit(14,36,{hits:2,when:'chain',plus:18,draw:1}),
-    heavy(20,19,146,{lift:2,when:'chain',plus:45}), hit(15,83,{when:'air',plus:55,crit:true}),
-    end('fixed',65,137,{sure:true,hits:4,when:'air',plus:45}),
-    aid(15,80,{draw:1}), aid(20,45,{focus:42,seek:'counter'}),
-    riposte(235,35,'heat'), aid(10,35,{seek:'switch',focus:18})
+    hit(12,78,{forms:true}), hit(14,50,{hits:2,vortex:true}),
+    heavy(20,19,80,{lift:true}), hit(15,83,{when:'air',plus:55,pursuit:40}),
+    end('fixed',65,80,{sure:true,all:true,hits:3,finalCut:150,detonate:30}),
+    aid(15,0,{evade:1,draw:1}), aid(20,0,{seek:'katana_isshin'}),
+    riposte(235,35,'heat'), aid(10,0,{otherSchool:true})
   ],
   lotus:[
     hit(13,78,{bloom:2}),hit(15,61,{all:true,bloom:1}),hit(17,91,{double:true,draw:1}),
@@ -70,7 +69,7 @@ export const moves={
     hit(16,87,{lift:2}),hit(18,58,{hits:2,when:'air',plus:28}),
     aid(15,28,{focus:32,draw:1}),aid(20,123,{lift:2}),hit(14,76,{draw:1,when:'air',plus:47}),
     hit(18,110,{when:'hot',plus:63}),heavy(28,22,177,{lift:3,when:'air',plus:52}),
-    heavy(45,23,61,{hits:3,all:true,when:'air',plus:22}),end('limit',68,520,{when:'air',plus:240})
+    heavy(45,23,61,{hits:3,all:true,when:'air',plus:22}),end('limit',68,520,{when:'air',plus:240,slam:true})
   ],
   lastlight:[
     hit(14,95,{when:'cold',plus:28}),hit(18,105,{when:'red',plus:118}),
@@ -182,7 +181,7 @@ export const moves={
 
 // Conditions are shared by printed rules and actual damage previews.
 export const triggers={
-  chain:['连段中',b=>b.strikes>0],air:['浮空',b=>b.air>0],marked:['目标有破绽',b=>b.enemies[b.enemyIndex].exposed>0],
+  chain:['连段中',b=>b.strikes>0],air:['浮空',b=>!!b.enemies[b.enemyIndex].airborne],marked:['目标有破绽',b=>b.enemies[b.enemyIndex].exposed>0],
   bloom:['莲印≥3',b=>b.enemies[b.enemyIndex].lotusMarks>=3],
   different:['上一攻击属其他流派',(b,i,m)=>b.lastStyle&&b.lastStyle!==m.school],
   moon:['月转日',b=>b.phase===-1],sun:['日转月',b=>b.phase===1],phase:['已有光相',b=>!!b.phase],
@@ -203,18 +202,30 @@ export const triggers={
   sand:['有时砂',b=>b.sand>0],mix:['已有药剂',b=>!!b.tint]
 }
 const colorNames={blue:'蓝',red:'赤',gold:'金'}
+function oboroRule(m){
+  if(m.evade)return '获得1次闪避，并抽1张牌。'
+  if(m.seek)return '从卡组或墓地中将1张「一闪」加入手牌。'
+  if(m.otherSchool)return '随机将1张非胧月系的太刀卡加入手牌。'
+  const common='① 每击命中浮空敌人，施加1层胧标记，层数无上限。\n② 目标每有1层胧标记，此卡对其增伤'+m.markBonus+'%。\n③ '
+  if(m.forms)return common+'单体78%。连续使用时升温逐次减半，最低3%。第5次改为70%×3，第6次重新起算。'
+  if(m.vortex)return common+'单体50%×2。目标浮空时改为20%×5，并抽1张牌。'
+  if(m.lift)return common+'单体80%，使目标浮空。命中前已浮空时，额外随机获得1张胧月系卡牌。'
+  if(m.pursuit)return common+'主动单体83%，目标浮空时为138%。使用其他胧月牌时，手中所有「迅雷」各追击一次。若目标浮空，再从卡组、墓地、除外区合计取回最多2张其他「迅雷」追击。每次追击40%，不升温。'
+  if(m.finalCut)return common+'全体必中'+m.power+'%×3。三击后若仍有敌人浮空，追加全体'+m.finalCut+'%，引爆每名敌人的全部胧标记，每层额外造成'+m.detonate+'%伤害。'
+  return common+'交出回合，迎击敌方下一次行动。若受攻击，必定闪避并反击全体235%。每1%热量使反击增伤1%，最多200%。成功后立即抢回合，保留热量和增益，补正恢复至100%，新连段增伤35%。'
+}
 export function ruleText(m){
+  if(m.school==='oboro')return oboroRule(m)
   const parts=[]
   if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
   if(m.when)parts.push(triggers[m.when][0]+(m.hits?'每击':'')+'+'+m.plus+'%'+(m.crit?'，必暴':''))
-  if(m.school==='oboro'&&m.counter)parts.push('接归刃触发归刃一闪')
-  if(m.forms)parts.push('五式循环，第五式3击共210%')
   if(m.counter){
     const measure={heat:'热量×1',used:'已利用量×2',shield:'先加80%盾，盾值×2%'}[m.metric]
     parts.push('交回合'+(m.metric==='shield'?'格挡，保盾':'必闪')+'，反击全体'+m.counter+'%，增伤='+measure+'（上限200%）。抢回合后整段+'+m.boost+'%')
   }
   if(m.cooling)parts.push('本轮散热+'+m.cooling+'%（取最高）')
-  if(m.lift)parts.push('浮空'+m.lift+'攻')
+  if(m.lift)parts.push('挑空，连击不断则保持浮空')
+  if(m.slam)parts.push('收招时将浮空目标砸落')
   if(m.focus)parts.push('蓄力下击+'+m.focus+'%（取最高，反击保留）')
   if(m.mark)parts.push('破绽，下击增伤'+m.mark+'%')
   if(m.slow)parts.push('下次行动前减速'+m.slow+'%')
@@ -222,7 +233,7 @@ export function ruleText(m){
   if(m.spend)parts.push('消耗'+m.spend+'%盾追加等量伤害，最高300%')
   if(m.heal)parts.push('回血'+m.heal+'%')
   if(m.draw)parts.push('抽'+m.draw+'张')
-  if(m.seek)parts.push('检索1张'+(m.seek==='counter'?'反击牌':'可用换武牌'))
+  if(m.seek)parts.push('检索1张可用换武牌')
   if(m.bloom)parts.push('莲印+'+m.bloom+'（上限5）')
   if(m.double)parts.push('莲印翻倍，最低1，最高5')
   if(m.harvest)parts.push('收莲，每印+'+m.harvest+'%')
@@ -252,7 +263,11 @@ for(const [k,school] of Object.entries(disciplines)){
   school.family||='katana'
   for(const [i,id] of school.cards.entries()){
     const d=cards[id],m=list[i]
-    if(m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
+    if(k==='oboro'){
+      if(m.power||m.counter)m.markBonus=2
+    }else if(m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
+    if(id==='katana_combo')d.name='漩涡'
+    if(id==='katana_retreat')d.name='胧步'
     m.school=k
     if(m.finish)school.hero=id
     for(const field of ['baseFx','bonusFx','ability','nextDiscountAny','once','randomTarget','condition','excludeAfterUse','designIntent','drawCount','evasionBonus','counterMult','comboMult'])delete d[field]

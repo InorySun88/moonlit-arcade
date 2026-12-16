@@ -106,7 +106,10 @@ function trigger(s,on,ctx){const b=s.battle;if(!b)return;b.triggerQueue??=[];for
 function temporary(s,id,opts={}){const b=s.battle,src=definition(s,id);if(!src)return null;if(opts.copy&&src.copied)return null;const key='temp_'+(b.nextTemporary=(b.nextTemporary||0)+1);b.cardData[key]={...copy(src),id:key,origin:src.origin||id,temporary:true,...(opts.copy?{copied:true}:{}),...(opts.overrides||{})};return key;}
 function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.enemies[saved];
  const fixed=T.mode(e)==='random_each'?[]:T.choose(b.enemies,e,selected,()=>G.rng(s));
+ const selectedAir=!!selected.airborne;
  for(let hit=1;hit<=(e.hits||1);hit++){
+  const finalCut=e.finalPower&&hit===e.hits;
+  if(finalCut&&!fixed.some(t=>t.hp>0&&t.airborne))break;
   if(e.channel){
    const c=e.channel;
    if(c.using)b.heatUsed=Math.min(c.heat,c.used+c.step*hit);
@@ -114,7 +117,14 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
   }
   const targets=T.mode(e)==='random_each'?T.choose(b.enemies,e,selected,()=>G.rng(s)):fixed;
   const visible=targets.filter(t=>t.hp>0);if(visible.length&&ctx.card&&!ctx.dot&&(!ctx.source||ctx.source==='player'||ctx.source===ctx.card.id||ctx.source===ctx.card.origin))record(s,'skill-impact',{skillId:ctx.card.id,skillOrigin:ctx.card.origin||ctx.card.effect||ctx.card.id,targetMode:T.mode(e),targets:visible.map(t=>t.instanceId),hit,attackEffect:FX.resolve(ctx.card)});
-  for(const unit of targets){if(unit.hp<=0)continue;const index=b.enemies.indexOf(unit);G.selectEnemy(s,index);ctx.damage=(ctx.damage||0)+G.damageEnemy(s,actorAtk(s)*(e.mult??1)*(e.channel&&hit>1?.25:1),e.element||'physical',{...ctx,hit,targetId:unit.instanceId});}
+  for(const unit of targets){
+   if(unit.hp<=0)continue;
+   G.selectEnemy(s,b.enemies.indexOf(unit));
+   let mult=finalCut?e.finalPower/100:e.mult??1;
+   if(e.airBonus&&!!unit.airborne!==selectedAir)mult+=(unit.airborne?1:-1)*e.airBonus/100;
+   ctx.damage=(ctx.damage||0)+G.damageEnemy(s,actorAtk(s)*mult*(e.channel&&hit>1?.25:1),e.element||'physical',
+    {...ctx,hit,hits:e.hits,detonate:finalCut?e.detonate:0,targetId:unit.instanceId});
+  }
  }
  if(b.enemies[saved]?.hp>0)G.selectEnemy(s,saved);
 }
@@ -238,11 +248,21 @@ function crossings(e,cfg,oldHp,hp){
  }
 }
 H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=0)return 0;const e=enemy(s),d=monster(s,e);const evade=e.states.find(st=>st.id==='evasion'&&st.remaining>0);if(evade&&!ctx.guaranteedHit&&!ctx.card?.guaranteedHit&&G.rng(s)<evade.chance){record(s,'evade',{target:e.instanceId,templateId:e.monsterId});trigger(s,'enemy_evade',{enemy:e});return 0;}
+ if((ctx.weaponHit||ctx.counter)&&ctx.card?.move?.markBonus){
+  raw*=1+(e.oboroMarks||0)*ctx.card.move.markBonus/100;
+  if(e.airborne)e.oboroMarks=(e.oboroMarks||0)+1;
+  if(ctx.detonate){
+   ctx.detonated=e.oboroMarks||0;
+   raw+=actorAtk(s)*ctx.detonate*ctx.detonated/100;
+   delete e.oboroMarks;
+  }
+ }
  if(ctx.weaponHit&&e.exposed)raw*=1+e.exposed/100;
  const cfg=d.demoStats||d;
  const affinity=element===d.weakness?1.22:element===d.resist?(b.kind==='boss'||b.kind==='hidden'?.92:.82):1;
  const crit=ctx.forceCrit||G.rng(s)<s.crit+(b.morph?.10:0);
- let damage=Math.max(1,Math.round((raw-G.bossDefense(s)*.5/(ctx.weaponHit?ctx.card.move.hits||1:1))*affinity*(.9+G.rng(s)*.2)));
+ const hits=ctx.weaponHit&&(ctx.card?.move?.markBonus?ctx.hits:ctx.card?.move?.hits)||1;
+ let damage=Math.max(1,Math.round((raw-G.bossDefense(s)*.5/hits)*affinity*(.9+G.rng(s)*.2)));
  if(crit)damage=Math.round(damage*1.5);
  if(b.bossMode==='down')damage*=2;
  const vulnerable=e.shattered?G.court.vulnerability:0;
@@ -292,7 +312,7 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  for(const eff of b.turnEffects||[])if(eff.op==='damage_shield')b.block+=Math.round(damage*eff.ratio);
  if(damage>0){trigger(s,'damage',{card:ctx.card,damage,enemy:e});if(ctx.lifesteal)setActorHP(s,Math.min(actorMax(s),actorHP(s)+Math.round(damage*ctx.lifesteal)));}
  damageEvent.comboScale=ctx.counter?100:b.scale;
- damageEvent.combo=G.katana?.onDamage(s,e,ctx,damage+shield+violet);
+ damageEvent.combo=G.katana?.onDamage(s,e,ctx,damageEvent);
  I.saveEnemy(s);if(b.hp<=0)queueDeath(s,e,ctx);
  return damage;
 };
@@ -369,10 +389,22 @@ function afterAction(s,ended=false){
  I.saveEnemy(s);
  return yes(returned?{forcedTurn:true,summonReturned:true}:{});
 }
+function finishCard(s,ctx,cost){
+ const b=s.battle,d=ctx.card,id=d.id,types=effectiveTypes(s,d);
+ (d.excludeAfterUse||d.link?.reset?b.excluded:b.discard).push(id);
+ b.previousCard=d.origin||id;b.nextDiscount=null;
+ b.cardsPlayed=(b.cardsPlayed||0)+1;b.challengeStats.cards++;
+ b.typesPlayed=[...new Set([...(b.typesPlayed||[]),...types])];
+ for(const type of types)mastery(s,type);
+ if(d.move||d.link)b.spent.push(id);
+ trigger(s,'card_played',ctx);
+ if(d.move||d.link)record(s,'card-played',{id:d.origin||id,instanceId:id,cost,combo:b.comboHits||0,
+  variant:ctx.pursuit?d.name+'追击':d.name,pursuit:ctx.pursuit});
+}
 H.playCard=(s,index)=>{const reason=G.cardReason(s,index);if(reason)return no(reason);const b=s.battle,id=b.hand[index],d=definition(s,id),previous=b.previousCard;const cost=G.cardCost(s,id);
  const planned=d.move||d.link?G.combos.plan(s,d,index):null;
  b.hand.splice(index,1);b.energy-=cost;b.resolving=true;b.resolvingCard=id;const ctx={card:d,source:'player',damage:0};
- record(s,'card-start',{id:d.origin||id,instanceId:id,name:d.name,art:d.art||null,presentation:true,form:planned?.form,scale:b.scale,heat:b.heat,air:b.air,targetSide:planned?d.targetSide:FX.side(d),targetMode:planned?planned.targetMode||d.targetMode:T.mode(d),targets:planned&&d.targetSide==='self'?[]:planned&&(planned.targetMode||d.targetMode)==='all'?b.enemies.filter(t=>t.hp>0).map(t=>t.instanceId):[b.enemies[b.enemyIndex]?.instanceId].filter(Boolean),cost});
+ record(s,'card-start',{id:d.origin||id,instanceId:id,name:d.name,art:d.art||null,presentation:true,form:planned?.form,scale:b.scale,heat:b.heat,air:!!b.enemies[b.enemyIndex].airborne,launch:!!(d.move?.lift||planned?.bond?.air),targetSide:planned?d.targetSide:FX.side(d),targetMode:planned?planned.targetMode||d.targetMode:T.mode(d),targets:planned&&d.targetSide==='self'?[]:planned&&(planned.targetMode||d.targetMode)==='all'?b.enemies.filter(t=>t.hp>0).map(t=>t.instanceId):[b.enemies[b.enemyIndex]?.instanceId].filter(Boolean),cost});
  try{
   if(planned)G.combos.resolve(s,d,ctx,planned);
   else {
@@ -389,12 +421,9 @@ H.playCard=(s,index)=>{const reason=G.cardReason(s,index);if(reason)return no(re
   if(d.effect==='slow')effect(s,{op:'state',id:'slow',duration:1,clock:'enemy-action',data:{speedFactor:.8}},ctx);
   for(const a of d.effects||[])effect(s,a,ctx);
   }
-  (d.excludeAfterUse||d.link?.reset?b.excluded:b.discard).push(id);b.previousCard=d.origin||id;const types=effectiveTypes(s,d);b.nextDiscount=null;
-  b.cardsPlayed=(b.cardsPlayed||0)+1;b.challengeStats.cards++;b.typesPlayed=[...new Set([...(b.typesPlayed||[]),...types])];for(const type of types)mastery(s,type);
-  if(planned)b.spent.push(id);
-  trigger(s,'card_played',ctx);
-  if(planned)G.combos.after(s,d,planned);
-  if(planned)record(s,'card-played',{id:d.origin||id,cost,combo:b.comboHits||0,variant:d.name});if(!d.link)G.log(s,d.name+(planned?' · 热量 '+b.heat+'% / '+b.heatCap+'% · 已利用 '+b.heatUsed+'%':'')+(ctx.damage?' · '+ctx.damage+'伤害':''));b.resolving=false;const result=afterAction(s);return {...result,damage:ctx.damage};
+  finishCard(s,ctx,cost);
+  if(planned)G.combos.after(s,d,planned,ctx);
+  if(!d.link)G.log(s,d.name+(planned?' · 热量 '+b.heat+'% / '+b.heatCap+'% · 已利用 '+b.heatUsed+'%':'')+(ctx.damage?' · '+ctx.damage+'伤害':''));b.resolving=false;const result=afterAction(s);return {...result,damage:ctx.damage};
  }finally{b.resolving=false;}
 };
 function clockStates(s,unit,clock){for(const st of [...statusList(unit)])if(st.clock===clock&&st.remaining>0){if(st.damage){if(unit===s.battle)receiveDamage(s,st.damage*(st.stacks||1),st.source,{skillId:st.id,bypassShield:!!st.bypassShield});else{const b=s.battle,old=b.enemyIndex,index=b.enemies.indexOf(unit);if(index>=0&&unit.hp>0){G.selectEnemy(s,index);G.damageEnemy(s,st.damage*(st.stacks||1),'status',{source:st.source,card:{id:st.id},dot:true});if(b.enemies[old]?.hp>0)G.selectEnemy(s,old);}}}st.remaining--;}
@@ -505,7 +534,7 @@ function monsterSkill(s,e,skill,phaseAttack=1,chain=0){
    }
   };
   // A missed check can be deliberately countered. Random evasion cannot erase it.
-  if(G.katana&&(!charged||b.isshin)){if(G.katana.enemyAttack(s,e.instanceId,hit))return;}else hit();
+  if(G.katana&&(!charged||b.isshin||b.evades&&!b.summon)){if(G.katana.enemyAttack(s,e.instanceId,hit))return;}else hit();
   const buff=e.stage?.buff;
   if(buff&&b.hp>0&&actorHP(s)>0){
    const drain=b.sparring==='infinite'?0:Math.min(b.maxhp-b.hp,Math.round(Math.max(0,before-actorHP(s))*(buff.drain||0)/100));
@@ -708,7 +737,7 @@ H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no
  s.gold-=item.price;
  G.giveGear(s,G.makeGear(s,s.zone,'weapon','common',item.weaponType,item.id));
  return yes();}if(a.type==='equip'){const result=base.dispatch(s,a);if(result.ok){const gear=s.items.find(i=>i.uid===a.uid);if(gear?.weaponType&&!gear.loan)unlockWeapon(s,gear.weaponType);}return result;}if(a.type==='unlockWeapon')return unlockWeapon(s,a.id);return base.dispatch(s,a);};
-Object.assign(G,{completeVersion:VERSION,enemyAttackStat,chargeThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
+Object.assign(G,{completeVersion:VERSION,enemyAttackStat,chargeThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,finishCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
 if(typeof module==='object'&&module.exports)require('./katana-combat.js')(G);else globalThis.installKatanaCombat(G);
 G.applyContent(G.getContent());
 if(typeof module==='object'&&module.exports)require('./room-exploration.js')(G);else if(globalThis.installRoomExploration)globalThis.installRoomExploration(G);

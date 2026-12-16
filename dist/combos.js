@@ -4,6 +4,8 @@ import {resonance,emblems,accent} from './rules/resonance.js'
 export {disciplines,keys,families,category}
 const original=d=>d.origin||d.id
 const enemy=b=>b.enemies[b.enemyIndex]
+const floating=e=>e.hp>0&&e.airborne
+export const chainSeconds=2
 export const available=b=>b.heat-b.heatUsed
 export const useBonus=(m,used)=>Math.min(10,Math.floor(used/10))*(m.finish?8:m.gate?4:0)
 const has=(s,key)=>s.graySlots.includes(key)&&s.souls.gray[key]>0
@@ -32,7 +34,7 @@ export function cardRule(d){
   const required=m.gate?'需'+m.gate+'%热量 · ':''
   const gain=m.gate?'已用每10%增伤'+useBonus(m,10)+'%，至多'+useBonus(m,100)+'%':''
   const loss=m.counter?'保热、保增益，重启连段':m.finish?'削盾×3 · 衰减'+m.loss+'%':m.power?
-    '衰减 '+m.open+'%起手 / '+m.loss+'%接段':'保热 · 加速散热'
+    '衰减 '+m.open+'%起手 / '+m.loss+'%接段':m.school==='oboro'?'保热':'保热 · 加速散热'
   return {label:d.school+' · '+role+' · '+required+price,
     text:[gain,fin?.step?'后续每击25%':'',loss].filter(Boolean).join(' · '),chain:accent(d)}
 }
@@ -50,9 +52,11 @@ export function forecast(b,d,p){
 export function guide(){
   return '每回合初始上限100%，每次换武增加100%，最高500%。50%热量起攻击伤害+20%。过热和终结都不自动交回合。达到上限只能使用利用热量的牌或结束回合。'
 }
-function clearChain(b){
+function clearChain(b,timeout=false){
+  for(const e of b.enemies)delete e.airborne
   Object.assign(b,{cadence:[],comboHits:0,strikes:0,localStrikes:0,scale:100,played:{},chainCard:null,formIndex:0,
-    air:0,lastStyle:null,lastTarget:null,lastBase:0,lastHeat:0,entry:false,riposte:0,focus:0,lastUsed:false})
+    chainLeft:0,lastStyle:null,lastTarget:null,lastBase:0,lastHeat:0,riposte:0})
+  if(!timeout)Object.assign(b,{entry:false,focus:0,lastUsed:false})
 }
 function startRound(s,opening=false){
   const b=s.battle
@@ -110,9 +114,11 @@ export function plan(s,d,i){
       note:options.length?'可换入 '+options.map(k=>families[k]).join('、'):'无可用目标'}
   }
   if(d.mantle)return {heat:0,heatUsed:0,heatCap:b.heatCap,scale:100,note:G.forms.byBoss[d.mantle].rule}
-  const raw=m.heat>0&&!m.finish&&has(s,'gray_blood')?m.heat-3:m.heat
+  const form=m.forms?(b.formIndex||0)%5+1:0
+  const warmth=form?Math.max(3,m.heat/2**(form-1)):m.heat
+  const raw=warmth>0&&!m.finish&&has(s,'gray_blood')?Math.max(1,warmth-3):warmth
   const breath=raw>0&&!m.finish&&has(s,'gray_breath')&&((b.cardsPlayed||0)+1)%3===0&&G.effectiveTypes(s,d).includes('刀')?Math.min(raw-1,s.souls.gray.gray_breath>=6?10:5):0
-  const heatCap=b.heatCap,delta=m.finish==='limit'?heatCap-b.heat:raw-breath
+  const heatCap=b.heatCap,delta=m.finish==='limit'?heatCap-b.heat:form>1?Math.max(3,raw-breath):raw-breath
   const heat=Math.min(heatCap,b.heat+delta)
   const use=m.finish==='use'?available(b):m.use||0,heatUsed=Math.min(heat,b.heatUsed+use)
   const overheat=!!(!b.freePractice&&b.heat<heatCap&&heat>=heatCap)
@@ -121,6 +127,7 @@ export function plan(s,d,i){
   const channel=step?{step,heat:b.heat,used:b.heatUsed,cap:heatCap,using:m.finish==='use'}:null
   const bond=resonance(b,d),targetMode=bond?.sweep?'all':d.targetMode
   const p={delta,heat,heatUsed,heatCap,overheat,mix,scale:Math.min(100,b.scale+(bond?.restore||0)),note:mix,breath,channel,bond,targetMode}
+  if(m.school==='oboro'&&!m.pursuit)p.pursuits=b.hand.filter(uid=>G.definition(s,uid).move?.pursuit)
   if(m.use&&use<=available(b))p.detail='利用后强攻+'+useBonus({gate:true},heatUsed)+'% · 终结+'+useBonus({finish:true},heatUsed)+'%'
   if(m.counter){
     const shield=b.block+Math.round(s.atk*(m.shield||0)/100)+Math.round(s.atk*(bond?.ward||0)/100)
@@ -131,10 +138,11 @@ export function plan(s,d,i){
   const x=d.aspect&&b.morph?G.forms.preview(b,m):null
   if(x){p.aspect=x;p.detail=x.info}
   if(!m.power)return p
-  const boosted=!!(m.when&&(bond?.trigger||triggers[m.when][1](b,i,m)))
-  const form=m.forms?(b.formIndex||0)%5+1:0
+  const vortex=m.vortex&&foe.airborne,burst=m.finalCut&&b.enemies.some(floating)
+  const boosted=!!(vortex||burst||m.when&&(bond?.trigger||triggers[m.when][1](b,i,m)))
+  if(vortex)p.draw=1
   const spent=m.spend?Math.floor(b.block*m.spend/100):0
-  const base=(bond?.power||0)+(x?.power||0)+(form===5?210:m.power)+(boosted?m.plus:0)+
+  const base=(bond?.power||0)+(x?.power||0)+(form===5?70:vortex?20:m.power)+(boosted&&m.plus||0)+
     (m.harvest||0)*(foe.lotusMarks||0)+(m.pluck||0)*thornCount(foe)+
     (m.crush||0)*b.gems+(m.time||0)*b.sand+(m.spectrum||0)*Math.min(4,b.weapons.length+(bond?.spectrum||0))+
     (b.flags&&b.flag==='gold'?35:0)+Math.min(200,Math.round(b.lastBase*(m.echo||0)/100))+
@@ -144,12 +152,25 @@ export function plan(s,d,i){
   const scale=Math.min(100,Math.max(30,Math.round(b.scale*(100-loss)/100*(repeated?.88:1)))+(x?.restore||0)+(bond?.restore||0))
   const bonus=useBonus(m,b.heatUsed)
   const factor=b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)*(1+bonus/100)
-  const power=base*factor*(x?.mult||1)*(1+(bond?.amp||0)/100),hits=(bond?.hits||0)+(channel?Math.max(1,Math.ceil((channel.using?use:delta)/step)):m.hits||1)+(x?.hits||0)
+  const rate=factor*(x?.mult||1)*(1+(bond?.amp||0)/100)
+  const power=base*rate,hits=(bond?.hits||0)+(channel?Math.max(1,Math.ceil((channel.using?use:delta)/step)):form===5?3:vortex?5:burst?4:m.hits||1)+(x?.hits||0)
+  if(burst){
+    p.finalPower=m.finalCut*rate
+    p.detonate=m.detonate*rate
+  }
+  if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*rate
   const target=targetMode==='all'?'全体':'单体'
-  const preview=Math.round(power*(1+(foe.exposed||0)/100)*(foe.shattered?1+G.court.vulnerability/100:1))
-  const text=target+preview+'%'+(hits>1?channel?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(form===5?' · 三叠':'')+(bond?.crit||x?.crit||boosted&&m.crit?' · 必暴击':'')
+  const marks=m.markBonus?foe.oboroMarks||0:0,perMark=(m.markBonus||0)/100
+  const defense=(1+(foe.exposed||0)/100)*(foe.shattered?1+G.court.vulnerability/100:1)
+  const preview=Math.round(power*(1+marks*perMark)*defense)
+  let text=target+preview+'%'+(hits>1?channel?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(bond?.crit||x?.crit||boosted&&m.crit?' · 必暴击':'')
+  if(burst)text='全体4击 · 引爆'
+  else if(foe.airborne&&perMark&&hits>1){
+    const total=power*hits*(1+(marks+(hits-1)/2)*perMark)
+    text='单体'+hits+'击 · 合计'+Math.round(total*defense)+'%'
+  }
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
-    detail:[x?.info,boosted?triggers[m.when][0]:'',b.heat>=50?'高热+20%':'',bonus?'热量利用+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
+    detail:[x?.info,boosted&&m.when?triggers[m.when][0]:'',marks?'胧标记+'+marks*m.markBonus+'%':'',vortex?'浮空 · 抽1张':'',burst?'当前目标预计引爆'+(marks+(foe.airborne?4:0))+'层':'',b.heat>=50?'高热+20%':'',bonus?'热量利用+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
 }
 const thornCount=e=>e.states.find(x=>x.id==='荆棘')?.stacks||0
 function stack(s,e,m){
@@ -170,19 +191,31 @@ function resolve(s,d,ctx,p){
   b.heat=p.heat
   b.heatUsed=p.heatUsed
   b.lastUsed=usesHeat(m)
+  b.formIndex=p.form||0
+  if(m.evade)b.evades=(b.evades||0)+m.evade
   if(m.cooling)b.coolingBuff=Math.max(m.cooling,b.coolingBuff)
   if(m.power){
-    if(p.form)b.formIndex=p.form
     if(p.spent)b.block-=p.spent
     const from=b.events.length
     ctx.forceCrit=p.bond?.crit||p.aspect?.crit||p.boosted&&m.crit
     ctx.weaponHit=true
-    effect({op:'damage',mult:p.power/100,hits:p.hits,channel:p.channel,targetMode:p.targetMode})
-    const landed=new Set(b.events.slice(from).filter(e=>e.type==='damage'&&e.skillId===d.id).map(e=>e.target))
+    ctx.lift=!!(m.lift||p.bond?.air)
+    const wasAirborne=!!foe.airborne
+    effect({op:'damage',mult:p.power/100,hits:p.hits,channel:p.channel,targetMode:p.targetMode,
+      airBonus:p.airBonus,finalPower:p.finalPower,detonate:p.detonate})
+    const hits=b.events.slice(from).filter(e=>e.type==='damage'&&e.skillId===d.id)
+    const landed=new Set(hits.map(e=>e.target))
+    if(p.finalPower&&!hits.some(e=>e.hit===4)){
+      p.boosted=false
+      p.finalPower=0
+      p.hits=m.hits
+      p.note='全体3击'
+    }
     for(const e of b.enemies)if(landed.has(e.instanceId)){
       delete e.exposed
       stack(s,e,d.aspect==='lord_6'&&!m.pluck?{...m,thorn:(m.thorn||0)+1}:m)
     }
+    if(m.school==='oboro'&&m.lift&&wasAirborne&&landed.has(foe.instanceId))p.gain=true
     if(m.harvest&&landed.has(foe.instanceId))foe.lotusMarks=0
     if(m.pluck&&landed.has(foe.instanceId))foe.states=foe.states.filter(x=>x.id!=='荆棘')
     if(m.crush)b.gems=0
@@ -194,10 +227,10 @@ function resolve(s,d,ctx,p){
       if(b.flag==='blue')shield(45)
       b.flags--
     }
-    b.air=Math.max(0,b.air-1)
     b.entry=false;b.focus=0;b.strikes++;b.localStrikes++
     b.played[original(d)]=true;b.scale=p.scale
-    b.lastTarget=foe.instanceId;b.lastStyle=m.school;b.lastHeat=m.heat;b.lastBase=p.base*(p.channel?1+(p.hits-1)/4:p.hits)
+    b.lastTarget=foe.instanceId;b.lastStyle=m.school;b.lastHeat=m.heat
+    b.lastBase=p.finalPower?p.base*m.hits+m.finalCut:p.base*(p.channel?1+(p.hits-1)/4:p.hits)
   }else{
     if(m.mark)foe.exposed=Math.max(foe.exposed||0,m.mark)
     if(m.slow)effect({op:'state',id:'slow',duration:1,data:{speedFactor:1-m.slow/100}})
@@ -209,7 +242,10 @@ function resolve(s,d,ctx,p){
   if(m.sand)b.sand=Math.min(3,b.sand+m.sand)
   if(m.star)b.star=m.star
   if(m.flag){b.flags=2;b.flag=m.flag}
-  if(m.lift)b.air=Math.max(b.air,m.lift)
+  if(!m.power&&(m.lift||p.bond?.air)){
+    foe.airborne=true
+    b.chainLeft||=chainSeconds
+  }
   if(m.focus)b.focus=Math.max(b.focus,m.focus)
   if(m.shield)shield(m.shield)
   if(m.heal)effect({op:'heal',ratio:m.heal/100})
@@ -220,11 +256,10 @@ function resolve(s,d,ctx,p){
     b.tint=p.mix&&!p.bond?.tint?null:m.tint
   }
   const r=p.bond
-  if(emblems[m.school]){
+  if(emblems[m.school]||m.school==='oboro'){
     b.cadence=[...(b.cadence||[]).slice(-1),{k:m.school,name:original(d),uid:d.id,n:r?.n||0}]
   }
   if(r){
-    if(r.air)b.air=Math.max(b.air,r.air)
     if(r.bloom||r.thorn)stack(s,foe,r)
     if(r.ward)shield(r.ward)
     if(r.focus)b.focus=Math.max(b.focus,r.focus)
@@ -251,11 +286,47 @@ function resolve(s,d,ctx,p){
   note(b,'school-combo',p.note,{source:original(d),boosted:!!p.boosted,heat:b.heat,scale:b.scale,
     bond:r?(r.n===2?'极意 · ':'连携 · ')+r.name:p.aspect?.link,rank:r?.n})
 }
-function after(s,d,p){
+// Snapshot the hand before the main card. Retrieve extras before discarding any pursuit.
+function pursue(s,held,ctx){
+  const b=s.battle
+  if(!held?.length)return
+  const target=()=>{
+    if(enemy(b).hp>0)return enemy(b)
+    const next=b.enemies.findIndex(e=>e.hp>0)
+    if(next<0)return
+    G.selectEnemy(s,next)
+    return enemy(b)
+  }
+  if(!target())return
+  if(enemy(b).airborne){
+    for(let i=0;i<2;i++){
+      const id=arsenal.seek(s,c=>c.move?.pursuit,{recover:true,excluded:true})
+      if(!id)break
+      held.push(id)
+    }
+  }
+  for(const id of held){
+    const i=b.hand.indexOf(id),foe=target()
+    if(!foe)break
+    if(i<0)continue
+    const card=G.definition(s,id),name=card.name+'追击'
+    b.hand.splice(i,1)
+    note(b,'card-start',name,{id:original(card),instanceId:id,name,pursuit:true,scale:b.scale,heat:b.heat,
+      air:!!foe.airborne,targetSide:'enemy',targetMode:'single',targets:[foe.instanceId],cost:0})
+    const before=b.comboHits,chase={card,source:'player',pursuit:true,weaponHit:true,damage:0}
+    const mult=card.move.pursuit/100*b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)
+    G.effect(s,{op:'damage',mult,targetMode:'single'},chase)
+    if(b.comboHits>before)delete foe.exposed
+    ctx.damage+=chase.damage
+    G.finishCard(s,chase,0)
+  }
+}
+function after(s,d,p,ctx){
   const b=s.battle,m=d.move
   b.chainCard=d.id
   if(d.mantle)return G.forms.enter(s,d)
   if(d.link)return arsenal.swap(s,d,p)
+  pursue(s,p.pursuits,ctx)
   if(b.freePractice)return
   if(p.bond?.returnCard){
     const i=b.discard.indexOf(p.bond.prior)
@@ -268,8 +339,17 @@ function after(s,d,p){
   arsenal.fill(s)
   // Bonus draws happen on top of the normal refill, including the card from a search.
   const max=arsenal.ceiling(s)
-  if((m.seek||p.bond?.seek)&&b.hand.length<max)arsenal.seek(s,c=>m.seek==='counter'?c.move?.counter:c.link&&arsenal.targets(b,c.link).length)
-  const bonus=(p.bond?.draw||0)+(m.draw||0)+(p.mix.startsWith('蓝金')?2:0)
+  if(b.hand.length<max){
+    if(m.seek==='katana_isshin')arsenal.seek(s,c=>original(c)===m.seek,{recover:true})
+    else if(m.seek||p.bond?.seek)arsenal.seek(s,c=>c.link&&arsenal.targets(b,c.link).length)
+    if(m.otherSchool||p.gain){
+      const pool=m.otherSchool?[...disciplines.lotus.cards,...disciplines.mirror.cards]:disciplines.oboro.cards
+      const id=pool[Math.floor(G.rng(s)*pool.length)]
+      G.effect(s,{op:'generate',id,overrides:{excludeAfterUse:true}})
+      note(b,'card-granted','获得「'+cards[id].name+'」',{id})
+    }
+  }
+  const bonus=(p.bond?.draw||0)+(m.draw||0)+(p.draw||0)+(p.mix.startsWith('蓝金')?2:0)
   if(bonus&&b.hand.length<max)G.effect(s,{op:'draw',amount:Math.min(max-b.hand.length,bonus)})
 }
 // A recommendation never restricts which playable cards can continue a chain.
@@ -309,9 +389,9 @@ function hint(s){
 }
 function count(b){
   const foe=enemy(b)
-  return [G.forms.readout(b),b.coolingBuff?'散热 +'+b.coolingBuff+'%':'',b.air?'浮空 '+b.air:'',b.focus?'蓄力 +'+b.focus+'%':'',b.riposte?'反击 +'+b.riposte+'%':'',
+  return [G.forms.readout(b),b.coolingBuff?'散热 +'+b.coolingBuff+'%':'',b.evades?'闪避 ×'+b.evades:'',b.focus?'蓄力 +'+b.focus+'%':'',b.riposte?'反击 +'+b.riposte+'%':'',
     b.entry?'换武首攻':'',b.phase?(b.phase>0?'日相':'月相'):'',b.gems?'晶石 '+b.gems:'',b.sand?'时砂 '+b.sand:'',
     b.tint?({gold:'金剂',red:'赤剂',blue:'蓝剂'})[b.tint]:'',b.flags?(b.flag==='blue'?'蓝旗 ':'金旗 ')+b.flags:'',
     b.star!=null?b.star?'星光 '+b.star:'星光就绪':'',b.hunt===foe.instanceId?'追踪':''].filter(Boolean).join(' · ')
 }
-export const combos=G.combos={startRound,clearChain,reason,plan,resolve,after,hint,count,resonance,overheated,heatLock,coolingRate}
+export const combos=G.combos={chainSeconds,startRound,clearChain,reason,plan,resolve,after,hint,count,resonance,overheated,heatLock,coolingRate}

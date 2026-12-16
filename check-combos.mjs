@@ -7,7 +7,7 @@ const input=file=>fs.readFileSync('dist/'+file,'utf8')
 const box=vm.createContext({console,structuredClone})
 for(const [,src] of input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(input(src),box,{filename:src})
 globalThis.SoulGame=box.SoulGame
-const {G,createJourney}=await import('./dist/rpg.js')
+const {G,createJourney,comboClock}=await import('./dist/rpg.js')
 const {cardRule,forecast,disciplines,finishTypes,coolingRate}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 const samples=Number(process.argv[2]||6),seed=Number(process.argv[3]||913721)
@@ -50,7 +50,7 @@ function verifyPiles(s){
   const b=s.battle,seen=new Set()
   for(const [k,pile] of Object.entries({...b.piles,[b.arm]:b})){
     const ids=zones(pile)
-    assert.deepEqual(ids.map(id=>G.katana.origin(s,id)).sort(),s.loadouts[k].slice().sort(),k+' lost a card')
+    assert.deepEqual(ids.filter(id=>!G.definition(s,id).temporary).map(id=>G.katana.origin(s,id)).sort(),s.loadouts[k].slice().sort(),k+' lost a card')
     for(const id of ids){assert(!seen.has(id),id+' duplicated');seen.add(id)}
   }
   assert(b.hand.length<=A.ceiling(s))
@@ -107,6 +107,180 @@ for(const id of all.filter(id=>cards[id].move.use)){
   assert.deepEqual([b.heat,b.heatUsed,b.heatCap,b.turn],[60,60,100,1])
   assert.equal(p.heatUsed,b.heatUsed)
 }
+// Place real copies in explicit zones to isolate pursuit from random draws.
+function oboro(hand,foes=1){
+  const s=battle('oboro',seed,foes),b=s.battle
+  b.draw.push(...b.hand.splice(0))
+  for(const name of hand)assert(A.seek(s,c=>c.origin==='katana_'+name))
+  s.crit=0
+  return s
+}
+const hitsOf=(b,id)=>b.events.filter(e=>e.type==='damage'&&e.skillOrigin==='katana_'+id)
+{
+  const s=oboro(['combo','thunder']),b=s.battle,e=b.enemies[0]
+  // Some legacy effects counter without a weapon card and cannot apply marks.
+  G.damageEnemy(s,10,'physical',{source:'counter',counter:true})
+  assert.equal(b.comboHits,0)
+  e.airborne=true
+  for(const zone of ['discard','excluded']){
+    const uid=A.seek(s,c=>c.origin==='katana_thunder')
+    assert(uid)
+    b.hand.pop()
+    b[zone].push(uid)
+    b.spent.push(uid)
+  }
+  play(s,'katana_combo')
+  assert.deepEqual([b.heat,b.comboHits,e.oboroMarks,b.hand.length],[14,8,8,6])
+  const cuts=hitsOf(b,'combo'),pursuits=hitsOf(b,'thunder')
+  assert.deepEqual(cuts.map(h=>h.oboroMarks),[1,2,3,4,5])
+  cuts.forEach((h,i)=>assert(Math.abs(h.raw-s.atk*.2*(1+.02*i))<1e-6))
+  assert.equal(new Set(pursuits.map(h=>h.skillId)).size,3)
+  pursuits.forEach((h,i)=>assert(Math.abs(h.raw-s.atk*.4*(1.1+.02*i))<1e-6))
+  assert.equal(b.cardsPlayed,4)
+  assert(pursuits.every(h=>!h.critical))
+  assert.equal(new Set(b.spent).size,b.spent.length)
+  verifyPiles(s)
+}
+{
+  const s=oboro(['leap','thunder','thunder']),b=s.battle,e=b.enemies[0]
+  b.heat=20
+  play(s,'katana_leap')
+  assert(e.airborne&&!hitsOf(b,'leap')[0].oboroMarks)
+  assert.equal(hitsOf(b,'thunder').length,3)
+  assert.deepEqual([b.heat,b.comboHits,e.oboroMarks],[39,4,3])
+  assert(!b.hand.some(id=>G.definition(s,id).temporary))
+  play(s,'katana_leap')
+  assert(b.hand.some(id=>G.definition(s,id).temporary&&G.definition(s,id).move.school==='oboro'))
+  verifyPiles(s)
+}
+{
+  const s=oboro(['thunder','thunder']),b=s.battle,e=b.enemies[0]
+  e.airborne=true
+  play(s,'katana_thunder')
+  assert.deepEqual([b.heat,b.comboHits,e.oboroMarks],[15,1,1])
+  assert(Math.abs(hitsOf(b,'thunder')[0].raw-1.38*s.atk)<1e-6)
+  assert(!hitsOf(b,'thunder')[0].critical)
+  verifyPiles(s)
+}
+{
+  const s=oboro(['swallow'],2),b=s.battle,[a,c]=b.enemies
+  b.heat=65
+  a.airborne=true;a.oboroMarks=8;c.oboroMarks=3
+  G.selectEnemy(s,1)
+  play(s,'katana_swallow')
+  const hits=hitsOf(b,'swallow')
+  assert.deepEqual(hits.map(h=>h.hit),[1,1,2,2,3,3,4,4])
+  assert.deepEqual(hits.slice(-2).map(h=>h.detonated),[12,3])
+  assert(a.airborne&&!c.airborne&&!a.oboroMarks&&!c.oboroMarks)
+  assert(Math.abs(hits[6].raw-s.atk*1.2*(1.5*1.22+.3*12))<1e-6)
+  assert.equal(b.comboHits,8)
+}
+for(const killed of [false,true]){
+  const s=oboro(['swallow'],2),b=s.battle,[a,c]=b.enemies
+  b.heat=65
+  if(killed){a.airborne=true;b.hp=a.hp=1}
+  c.oboroMarks=3
+  play(s,'katana_swallow')
+  assert.equal(hitsOf(b,'swallow').filter(h=>h.target===c.instanceId).length,3)
+  assert.equal(c.oboroMarks,3)
+}
+{
+  const s=oboro(['retreat','thunder']),b=s.battle,e=b.enemies[0]
+  b.heat=15
+  play(s,'katana_retreat')
+  assert.deepEqual([b.evades,b.coolingBuff,b.block,b.heat,b.heatUsed,b.comboHits],[1,0,0,15,15,1])
+  assert.equal(hitsOf(b,'thunder').length,1)
+  s.dodge=0
+  let received=0
+  for(let i=0;i<2;i++)G.katana.enemyAttack(s,e.instanceId,()=>received++)
+  assert.deepEqual([received,b.evades],[1,0])
+  verifyPiles(s)
+}
+{
+  const s=oboro(['sheathe','zanshin']),b=s.battle
+  b.heat=35
+  for(let i=0;i<2;i++){
+    index(s,'katana_isshin')
+    const uid=b.hand.pop()
+    b.discard.push(uid);b.spent.push(uid)
+  }
+  play(s,'katana_sheathe')
+  assert(b.hand.some(id=>G.katana.origin(s,id)==='katana_isshin'&&!b.spent.includes(id)))
+  play(s,'katana_zanshin')
+  const gift=definitions(s).find(d=>d.temporary)
+  assert(gift&&['lotus','mirror'].includes(gift.move.school))
+  assert.deepEqual([b.block,b.focus,b.heatUsed],[0,0,30])
+  verifyPiles(s)
+}
+{
+  const s=battle('oboro',seed,1,null,s=>s.loadouts.katana.push('katana_basic')),b=s.battle,e=b.enemies[0]
+  assert.equal(A.presets.oboro.filter(id=>id==='katana_basic').length,5)
+  e.airborne=true
+  // Keep the held copies separate from the normal refill.
+  b.draw.push(...b.hand.splice(0))
+  for(let i=0;i<6;i++)assert(A.seek(s,c=>c.origin==='katana_basic'))
+  const heat=[],raw=[]
+  for(let i=0;i<6;i++){
+    const p=G.combos.plan(s,cards.katana_basic,index(s,'katana_basic'))
+    raw.push(p.base,p.hits)
+    play(s,'katana_basic');heat.push(b.heat)
+  }
+  assert.deepEqual(heat,[12,18,21,24,27,39])
+  assert.deepEqual(raw,[78,1,78,1,78,1,78,1,70,3,78,1])
+  assert.deepEqual(hitsOf(b,'basic').map(h=>h.hit),[1,1,1,1,1,2,3,1])
+  assert.equal(b.formIndex,1)
+  verifyPiles(s)
+}
+{
+  const s=battle('zenith',seed,2,null,s=>{
+    s.loadouts.greatsword.push('link_style_oboro')
+    s.loadouts.katana=A.presets.oboro.slice()
+    s.loadouts.katana.push('link_style_zenith')
+  }),b=s.battle,[a,c]=b.enemies
+  const {elapse}=comboClock(()=>b)
+  play(s,'arts_zenith_1')
+  assert(a.airborne&&!c.airborne)
+  elapse(.625)
+  play(s,'link_style_oboro')
+  assert.equal(b.chainLeft,1.375)
+  G.selectEnemy(s,1)
+  assert.equal(G.combos.plan(s,cards.katana_combo,0).hits,2)
+  G.selectEnemy(s,0)
+  assert.equal(G.combos.plan(s,cards.katana_combo,0).hits,5)
+  play(s,'katana_combo')
+  assert(b.chainLeft===2&&a.oboroMarks>=5)
+  const marks=a.oboroMarks
+  play(s,'link_style_zenith')
+  b.heat=70
+  play(s,'arts_zenith_9')
+  assert(!a.airborne&&a.oboroMarks===marks)
+  assert(b.events.some(e=>e.type==='damage'&&e.slam&&e.target===a.instanceId))
+  verifyPiles(s)
+}
+{
+  const s=oboro(['leap','retreat','basic','basic','basic']),b=s.battle,e=b.enemies[0]
+  const {elapse}=comboClock(()=>b)
+  b.heat=20
+  play(s,'katana_leap')
+  elapse(.5)
+  // Put all newly drawn thunder cards back before testing actions with no hit.
+  const reserve=()=>{for(let i=b.hand.length-1;i>=0;i--)if(G.definition(s,b.hand[i]).move?.pursuit)b.draw.push(...b.hand.splice(i,1))}
+  reserve()
+  play(s,'katana_retreat')
+  assert.equal(b.chainLeft,1.5)
+  e.states.push({id:'evasion',chance:1,remaining:1})
+  reserve()
+  play(s,'katana_basic')
+  assert.equal(b.comboHits,1)
+  assert.equal(b.chainLeft,1.5)
+  assert(!e.oboroMarks)
+  elapse(1.49)
+  assert(e.airborne)
+  elapse(.02)
+  assert(!e.airborne&&!b.comboHits&&!b.formIndex)
+  assert.deepEqual([b.heat,b.heatUsed,b.evades],[51,15,1])
+  verifyPiles(s)
+}
 // Exact and overshooting attacks lock further heat generation but never pass the turn.
 for(const [limit,start,ends] of [[100,87,false],[100,88,true],[100,99,true],[200,88,false],[200,188,true],[500,487,false],[500,493,true]]){
   const s=battle('oboro'),b=s.battle
@@ -125,7 +299,8 @@ for(const [limit,start,ends] of [[100,87,false],[100,88,true],[100,99,true],[200
     for(const type of ['potion','summon','bossCard','steal','charm'])assert.match(G.dispatch(s,{type}).reason,/过热/)
     play(s,'katana_retreat')
     assert.deepEqual([b.heat,b.heatUsed,b.turn],[limit,45,1])
-    assert.equal(coolingRate(s),87.5)
+    assert.equal(coolingRate(s),72.5)
+    assert.equal(b.evades,1)
   }
 }
 {
@@ -156,6 +331,7 @@ for(const [limit,start,ends] of [[100,87,false],[100,88,true],[100,99,true],[200
 // Heat-reducing passives can soften the third attack but cannot make it cool the gauge.
 for(const level of [1,6]){
   const s=battle('oboro',16,1,null,s=>{
+    s.loadouts.katana=s.loadouts.katana.filter(id=>id!=='katana_thunder')
     s.graySlots=['gray_breath','gray_blood']
     s.souls.gray.gray_breath=level
     s.souls.gray.gray_blood=1
@@ -194,16 +370,17 @@ for(const level of [1,6]){
   assert.deepEqual([b.heat,b.scale,b.strikes],[12,100,1])
   const first=b.hand.length
   play(s,'katana_combo')
-  assert(b.hand.length>=6&&b.hand.length>=first)
+  assert(b.hand.length>=5&&b.hand.length<=Math.max(5,first))
   assert.deepEqual([b.heat,b.scale,b.comboHits],[26,96,3])
   play(s,'katana_basic')
   assert.equal(b.scale,81,'a second copy compounds the same-name penalty')
   play(s,'katana_leap')
-  assert.deepEqual([b.air,b.heat],[2,57])
+  assert.deepEqual([b.enemies[0].airborne,b.heat],[true,57])
   const p=G.combos.plan(s,cards.katana_thunder,0)
   assert(p.boosted&&p.detail.includes('高热'))
+  s.crit=0
   const strike=play(s,'katana_thunder')
-  assert(strike.damage>0&&b.events.findLast(e=>e.type==='damage').critical)
+  assert(strike.damage>0&&!b.events.findLast(e=>e.type==='damage').critical)
   const scale=b.scale,heat=b.heat
   play(s,'katana_retreat')
   assert.equal(b.scale,scale)
@@ -231,15 +408,15 @@ for(const level of [1,6]){
   play(s,'katana_leap')
   play(s,'katana_sheathe')
   const guard=b.block
-  const seen=b.spent.slice(),saved=[b.air,b.heat,b.comboHits,b.scale]
+  const seen=b.spent.slice(),saved=[b.enemies[0].airborne,b.heat,b.comboHits,b.scale]
   assert(G.cardReason(s,index(s,'link_reset')))
   play(s,'link_style_oath')
-  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus,b.block],['greatsword',200,20,42,guard])
-  assert.deepEqual([b.air,b.heat,b.comboHits,b.scale],saved)
+  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus,b.block],['greatsword',200,20,0,guard])
+  assert.deepEqual([b.enemies[0].airborne,b.heat,b.comboHits,b.scale],saved)
   assert(definitions(s).some(d=>d.move?.school==='oath'))
   play(s,'link_weapon_katana')
-  assert.deepEqual([b.arm,b.air,b.heat,b.comboHits,b.scale],['katana',...saved])
-  assert.deepEqual([b.heatCap,b.heatUsed,b.focus,b.block],[300,0,42,guard])
+  assert.deepEqual([b.arm,b.enemies[0].airborne,b.heat,b.comboHits,b.scale],['katana',...saved])
+  assert.deepEqual([b.heatCap,b.heatUsed,b.focus,b.block],[300,0,0,guard])
   assert(seen.every(id=>b.discard.includes(id)))
   assert(!A.targets(b,{}).some(k=>k==='katana'||k==='greatsword'))
   assert(G.combos.reason(s,cards.link_style_oath))
@@ -372,7 +549,7 @@ for(const key of schools){
   assert(!forecast(b,d,p).includes('结束回合'))
   play(s,id)
   assert.equal(b.turn,1)
-  const strikes=b.events.filter(e=>e.type==='damage'&&e.source==='player')
+  const strikes=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id&&e.source==='player')
   assert.equal(strikes.length,p.hits)
   if(m.finish==='fixed')assert.deepEqual([b.heat,b.heatUsed],[189,35])
   else{

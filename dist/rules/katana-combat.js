@@ -91,12 +91,21 @@ H.dispatch=(s,a)=>{
   }
   return result
 }
-function onDamage(s,e,ctx,damage){
-  if(ctx.dot||!ctx.card||!damage)return
+function onDamage(s,e,ctx,event){
+  if(ctx.dot||!ctx.card||!event.final)return
   e.damagedOnTurn=s.battle.turn
   if(!ctx.weaponHit&&!ctx.counter)return
   const b=s.battle
-  b.comboHits+=(ctx.card.move?.forms&&b.formIndex===5)?3:1
+  b.chainLeft=G.combos.chainSeconds
+  b.comboHits++
+  if(ctx.lift)e.airborne=event.launch=true
+  if(ctx.card.move?.slam&&e.airborne&&ctx.hit===ctx.hits){
+    event.slam=true
+    delete e.airborne
+  }
+  if(e.airborne)event.airborne=true
+  if(ctx.detonated)event.detonated=ctx.detonated
+  if(e.oboroMarks)event.oboroMarks=e.oboroMarks
   b.maxCombo=Math.max(b.maxCombo||0,b.comboHits)
   return b.comboHits
 }
@@ -111,7 +120,8 @@ function enemyAction(s,fn){
 }
 function enemyAttack(s,source,hit){
   const b=s.battle,st=b.isshin
-  if(!st&&G.rng(s)>=s.dodge){hit();return false}
+  if(!st&&b.evades&&!b.summon)b.evades--
+  else if(!st&&G.rng(s)>=s.dodge){hit();return false}
   if(st?.reacted)return true
   const parry=st?.card.move.metric==='shield'
   b.events.push({type:parry?'parry':'evade',target:'player',turn:b.turn,source})

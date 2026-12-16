@@ -1,4 +1,4 @@
-import './combos.js'
+import {chainSeconds} from './combos.js'
 import {areaMap} from './area.js'
 import {upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
@@ -6,7 +6,19 @@ import './rules/corridor-bosses.js'
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-export const chainSeconds=2
+export {chainSeconds}
+export function comboClock(battle,save){
+  const chain={get remaining(){return battle()?.chainLeft||0},get count(){return battle()?.comboHits||0}}
+  function endChain(){
+    if(chain.remaining)G.combos.clearChain(battle(),true)
+  }
+  function elapse(dt){
+    if(!chain.remaining)return
+    if(dt>=chain.remaining){endChain();save?.()}
+    else battle().chainLeft-=dt
+  }
+  return {chain,endChain,elapse}
+}
 export const slot='eclipse.moonlit.rpg.v1'
 const backup=slot+'.backup'
 export const hasSave=storage=>storage.getItem(slot)!=null||storage.getItem(backup)!=null
@@ -38,10 +50,7 @@ export function createJourney(world,entry,storage,seed){
   const room=(id,z=map.area.id)=>zones[z]?.nodes[id]
   let s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null
   const current=()=>room(s.node), record=()=>X.record(s,current())
-  // This timer only moves the 3D fighter home. Combo state belongs to the turn.
-  const chain={remaining:0,get count(){return s.battle?.comboHits||0}}
-  function endChain(){chain.remaining=0}
-  function elapse(dt){chain.remaining=Math.max(0,chain.remaining-dt)}
+  const {chain,endChain,elapse}=comboClock(()=>s.battle,save)
   function settle(){
     const cards=[]
     // Resolve the original prologue and the equipment tutorial in the same order as the 2D game.
@@ -104,7 +113,6 @@ export function createJourney(world,entry,storage,seed){
       if(!valid(data.place,area(state.zone))||!valid(data.checkpoint,area(state.checkpoint.zone)))throw Error('存档地点无效')
       s=G.migrate(data.state)
       map=area(s.zone)
-      endChain()
       W.reconcile(s)
       place=data.place;checkpoint=data.checkpoint;receipt=data.receipt
       if(!s.battle&&!s.gameOver&&!win(s))settle()
@@ -252,20 +260,16 @@ export function createJourney(world,entry,storage,seed){
     return {ok:true,loot,event:res.event}
   }
   function dispatch(a){
-    const b=s.battle,turn=b?.turn,n=b?.events?.length||0,prev=before()
+    const b=s.battle,n=b?.events?.length||0,prev=before()
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     const events=(b?.events||[]).slice(n)
-    if(b){
-      if(s.battle!==b||!b.chainCard)endChain()
-      else if(a.type==='play'||b.turn!==turn)chain.remaining=chainSeconds
-      if(s.battle===b){
-        if(a.type==='selectEnemy')b.focusId=b.enemies[b.enemyIndex].instanceId
-        if(b.focusId){
-          const i=b.enemies.findIndex(e=>e.instanceId===b.focusId&&e.hp>0)
-          if(i<0)b.focusId=b.enemies[b.enemyIndex]?.instanceId
-          else if(i!==b.enemyIndex)G.selectEnemy(s,i)
-        }
+    if(b&&s.battle===b){
+      if(a.type==='selectEnemy')b.focusId=b.enemies[b.enemyIndex].instanceId
+      if(b.focusId){
+        const i=b.enemies.findIndex(e=>e.instanceId===b.focusId&&e.hp>0)
+        if(i<0)b.focusId=b.enemies[b.enemyIndex]?.instanceId
+        else if(i!==b.enemyIndex)G.selectEnemy(s,i)
       }
     }
     if(b&&!s.battle){

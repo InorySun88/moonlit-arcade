@@ -254,17 +254,17 @@ export function magic(scene,blade){
   function showBarrier(blood,actor,t){
     blood.visible=true
     const {sealed,sealAt,blockAt,releaseAt,root,height}=actor
-    const h=height*root.scale.x*.576
+    const low=actor.kneel||0,h=height*root.scale.x*.576
     const u=blood.material.uniforms
     const burst=sealed?Math.max(0,1-(t-blockAt)*2.8):0
     const open=sealed?min(1,(t-sealAt)*3.1):1
     const release=sealed?0:min(1,(t-releaseAt)*2.33)
     const r=h*(1-(1-open)**3+.043*burst+.51*release)
-    blood.position.copy(root.position);blood.position.y+=h*.856
-    blood.scale.set(r,r*1.018,r*.683)
+    blood.position.copy(root.position);blood.position.y+=h*(.856-.32*low)
+    blood.scale.set(r,r*(1.018-.36*low),r*(.683+.131*low))
     u.pulse.value=burst*burst+release*.48
     u.crack.value=1-(actor.integrity??1)
-    u.power.value=(1-release)*(.67+.094*sin(3*t)+.32*burst)
+    u.power.value=(1-.64*low)*(1-release)*(.67+.094*sin(3*t)+.32*burst)
     u.time.value=t
   }
   // Petals, pieces of mirror and a curved light trace are all driven by real impact events.

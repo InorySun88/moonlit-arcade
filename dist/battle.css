@@ -225,6 +225,9 @@
 #skill.illustrated em::after{transform:scaleX(-1)}
 #skill.illustrated b{background:none;letter-spacing:.14em;text-shadow:0 2px 3px #0c0113,0 0 .35em #0b031a;line-height:1.19}
 #skill.omenTitle{bottom:34%;width:min(32vw,48vh)}
+#battle.busy:has(#skill.briar) .curtain{background:radial-gradient(ellipse,transparent 58%,#160215ad)}
+#battle.busy:has(#skill.briar) :is(#hand,#leftDock,#turnEnd,#tipLine){opacity:0}
+#skill.omenTitle.briar{text-shadow:0 1px 4px #120516;background:radial-gradient(ellipse,#1c031dab,transparent 73%)}
 #skill.omenTitle b{font-size:clamp(20px,2.04vw,42px);padding:0 .32em}
 #cast.duo{inset:18% 0 auto;height:55%;mask-image:linear-gradient(0deg,transparent,#000 12% 85%,transparent)}
 #cast.duo i{width:min(32vw,52vh);opacity:1;overflow:hidden;clip-path:polygon(0 0,100% 0,78% 100%,0 100%);transform:translateX(calc(-100% * var(--sweep)));background-color:#0c0a16}
@@ -586,6 +589,8 @@
   #skill.illustrated em::before,#skill.illustrated em::after{display:none}
   #skill.illustrated b{padding:0;letter-spacing:.07em}
   #skill.omenTitle{top:59%}
+  #skill.omenTitle.briar{width:90%;top:66%;left:5%;text-align:center}
+  #cast.omen.briar{inset:59% 0 auto;height:26%}
   #skill.omenTitle b{font-size:clamp(18px,5vw,34px)}
   #explain{gap:.8em;padding:.72em}
   #explain img{width:30%}

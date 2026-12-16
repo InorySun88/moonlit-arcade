@@ -6,6 +6,10 @@ import {fingers} from './yinling.js'
 import {castellans} from './rules/castellans.js'
 import {regalia} from './regalia.js'
 import {vestments} from './vestments.js'
+import {textiles} from './atelier.js'
+import {wardrobe} from './wardrobe.js'
+import {footwork} from './footwork.js'
+import {briarWitch} from './briar.js'
 
 const sides=[-1,1]
 // Reuse an articulated silhouette for a related character. Hair, ornaments,
@@ -97,7 +101,7 @@ export function createFoe(id,tex){
   const trail=(group,m,fn,r=.006,n=30)=>add(group,m,tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
   const beads=(group,m,fn,r=.005,n=24)=>{for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
   const lordScale=id.startsWith('lord_')?3.5:0
-  let height=1.53,shade=.52,lift=0,hand,style,face
+  let height=1.53,shade=.52,lift=0,hand,style,face,stancePose,rosePose
   function lantern(parent,x,y,z,r){
     const o=joint(parent,x,y,z)
     o.scale.setScalar(r)
@@ -196,27 +200,29 @@ export function createFoe(id,tex){
   }
 
   function lady(){
+    const outfit=wardrobe(secret?'briar':fox?'moonfox':doll?'china':witch?'bishop':elf?'kestrel':song?'bone':aspect)
     height=lord?1.91:1.76
-    const cloth=material(look?look[1]:secret?0x714d86:fox?0xffabc3:witch?0x33898c:elf?0x7fb76e:song?0xe5dbff:0x977ec3,
+    const cloth=material(look?look[1]:secret?0x251324:fox?0xf2c2b9:witch?0x33898c:elf?0x7fb76e:song?0xe5dbff:0x977ec3,
       look&&!['thread','ember'].includes(aspect)?tex.pearl:lord?tex.brocade:elf?tex.carving:tex.wing,.12,.56)
-    const velvet=material(look?look[2]:secret?0x1c102d:fox?0x720725:elf?0x183932:witch?0x073044:0x312034,null,.12,.64)
-    const satin=material(look?look[3]:secret?0xdd1646:fox?0x864229:elf?0x4d3021:doll?0x201624:0x201631,tex.pearl,.14,.39)
+    const velvet=material(look?look[2]:secret?0x590421:fox?0x930819:elf?0x183932:witch?0x073044:0x312034,null,.12,.64)
+    const satin=material(look?look[3]:secret?0xc90b32:fox?0x9c3824:elf?0x4d3021:doll?0x201624:0x201631,tex.pearl,.14,.39)
     const idSeed=Array.from(aspect||id).reduce((v,c)=>Math.imul(v,31)+c.charCodeAt(0)|0,47)>>>0
-    const faceTex=lord&&(fox||idSeed%3)?tex.fox:tex.anime
-    const skin=material(doll?0xe7daff:idSeed%4===0?0xf8c7ac:faceTex===tex.anime?0xfaddd7:0xffd5be,null,.01,.74)
+    const materials=textiles({tex,look:outfit,material,cloth,velvet,gold,ivory,black})
+    const {skin}=materials
     const bone=song||aspect==='frost'?ivory:gold,flower=look?cloth:lord?blood:velvet
     const breast=joint(torso,0,1.02,0)
-    const neck=joint(breast,0,.542,0)
+    const neck=joint(breast,0,.521,0)
     const eyes={value:V()}
-    neck.scale.setScalar(.01034)
+    neck.scale.setScalar(outfit.build==='slim'?.01148:outfit.build==='tall'?.01074:.01108)
     const head=joint(neck,0,-156,.02)
     face=head
-    sculptHead({tex:{anime:faceTex},head,eyes,eyeColor:look?energy:secret?0x4fffa7:fox?0xffbb39:null,add(g,m){
+    head.name='face'
+    sculptHead({tex,head,eyes,tile:outfit.tile,add(g,m){
       if(lord){
         const p=g.attributes.position
         for(let i=0;i<p.count;i++){
           const x=p.getX(i),y=p.getY(i),cheek=fade(y,166,156)
-          const jaw=(idSeed%7-3)*.024,tilt=((idSeed>>>3)%5-2)*.031
+          const jaw=.019+(idSeed%7-3)*.022,tilt=((idSeed>>>3)%5-2)*.019
           p.setXYZ(i,x*(1+jaw*cheek),y+(abs(x)-3)*tilt*fade(y,159,162)*fade(y,167,164),p.getZ(i))
         }
         g.computeVertexNormals()
@@ -224,16 +230,14 @@ export function createFoe(id,tex){
       add(head,m,g)
     }})
     const hair=joint(head,0,161,-8),front=joint(head,0,166,1)
-    const cut=design?.hair||(is('thread','cat','imp','spore')?'twins':is('gear','china','maid','shrine','dancer')?'updo':
-      is('beetle','volt','rider','wolf','raven')?'bob':is('drake','bull','harpy','knight','oni','mantis')?'ponytail':
-      is('frost','coral','grove','rose','bishop','bone')?'braids':fox||secret||is('ember','dream','kelpie','butterfly')?'curls':'long')
+    const cut=outfit.hair
     const color=satin.color.clone(),accent=color.clone().lerp(new T.Color(energy),.36)
-    dressHair({tex,head,hair,front,rand:random(idSeed),court:{color,accent,hair:cut,length:11+idSeed%28,fringe:idSeed%4},
+    dressHair({tex,head,hair,front,rand:random(idSeed),court:{color,accent,hair:cut,length:secret?34:11+idSeed%28,fringe:outfit.fringe,wind:secret||fox||is('rose','dream','queen','garnet','hyacinth','claret','palimpsest','damask')},
       add(g,m,part){
         if(part!==head)g.translate(-part.position.x,-part.position.y,-part.position.z)
         add(part,m,g)
       }})
-    const digits=material(0xffd5be,null,.04,.65)
+    const digits=material(skin.color,null,.04,.65)
     digits.vertexColors=true
     for(const s of sides){
       if(fox||elf||is('fox','tiger','wolf','cat','queen','imp','bishop','kelpie','coral')){
@@ -245,7 +249,7 @@ export function createFoe(id,tex){
         add(ear,fox?blood:ivory,rings([[.2,1.36,.77,1.91],[2.3,2.23,.41,2.13],[6,1.12,.31,.78],[10,.016,.016,-.97]],18))
         for(let j=0;j<5;j++)horn(ear,fox?ivory:skin,[j*.69-1.38,1.3,2.3,.49],[j*.81-1.46,3+rand()*1.61,2.94,.01])
       }
-      for(let j=0;j<(design?1:lord?4:2);j++){
+      if(!secret&&!(design&&!has('flowers')))for(let j=0;j<(design?1:fox?3:1);j++){
         const a=j*1.84,px=s*(8.27+1.61*cos(a)),py=168.73+2.61*sin(a),pz=-3.72+2.88*j
         for(let m=0;m<7;m++)add(head,flower,ellipsoid(0,1,0,.77,1.67,.32,10).rotateZ(m*tau/7).rotateY(.71*s).translate(px,py,pz))
         ball(head,bone,px+s*.36,py,pz+.65,.63)
@@ -257,68 +261,31 @@ export function createFoe(id,tex){
         }
       }
     }
-    if(secret||has('hat')){
-      const hat=joint(head,0,173,-1),rose=material(0xc11038,null,.12,.46,0x390313)
-      hat.rotation.set(-.1,0,.12)
-      const brim=(u,v)=>{
-        const a=u*tau,r=9+21*v
-        return [sin(a)*r,v*v*(3.1*sin(a*2+.7)+2.5)-1.8*v,cos(a)*r*.87]
-      }
-      add(hat,velvet,grid(72,9,brim,true))
-      for(const v of [1,.93])trail(hat,v===1?gold:rose,t=>brim(t,v),v===1?.19:.34,84)
-      add(hat,velvet,rings([[-.5,10.8,10,0,0],[5,9.6,9,0,0],[14,6.6,6,-1,1.2],[21,4.1,3.9,-2,1.1],[25,2.8,2.7,-3,-2],[27,.1,.1,-5,-9]],42,32))
-      add(hat,blood,rings([[0,11,10.3],[4.6,10,9.5]],42))
-      for(let j=-2;j<=2;j++){
-        const a=.41*j-.35,r=1-abs(j)*.15
-        const bud=joint(hat,11*sin(a),2.7,10*cos(a))
-        bud.rotation.y=a
-        for(let i=0;i<12;i++){
-          const size=r*(1+i*.19)
-          add(bud,i%3?rose:blood,ellipsoid(0,size*.69,3*r-i*.21,size*.98,size*.64,.57,10).rotateX(-.5).rotateZ(i*2.4))
-        }
-        ball(bud,gold,0,0,3.26*r,.4)
-      }
-    }
-    const tiara=fox||has('crown')||is('queen','bishop','tide','oracle','lord','drake','dancer','lotus')
-    if(tiara)for(let i=-5;i<=5;i++){
-      const a=i*.226,x=sin(a)*8.51,z=cos(a)*9.18-1,y=172.17+abs(i)*.36
-      const tall=lord?5.51-abs(i)*.76:1.97
-      horn(head,bone,[x,y,z,.6],[x*1.13,y+tall,z*1.042,.08])
-      gem(head,i%2?bone:iris,x,y+.31,z+.3,.55,1.84)
-    }
-    if(tiara)trail(head,gold,t=>[8.83*sin((t-.5)*2.47),172.18+abs(t-.5)*3.31,9.21*cos((t-.5)*2.47)-1],.224)
+    const tiara=fox||has('crown')||is('queen','bishop','tide','oracle','drake','dancer','lotus','frost','raven','thread','knight','gear','horologe','seal','wolf','bull')
     if(doll){
       for(let i=0;i<5;i++)horn(head,black,[-4+i*.47,162-i,5.03,.061],[-3.77+i*.45,161.67-i,5.74,.06],[-3.91+i*.51,161.36-i,6.43,.023])
     }
-    if(!design&&aspect!=='tide'||is('shrine','bishop','maid','queen','damask','kagura','amnesty','seamstress','horizon','edict'))for(let i=0;i<3;i++){
-      const top=[1.119,.96,.45][i],span=[.202,.429,.492][i]*(look&&['bull','drake','gear','raven'].includes(aspect)?.61:1)
-      const skirt=(a,t)=>{
-        const r=.133+span*(1-t)**1.68+(.009+.039*(1-t))*sin(11*a+1.61*t+.69*sin(a*6))
-        return [r*sin(a),.014+t*top+.034*i+.017*(1-t)*sin(3*a),r*.82*cos(a)-.18*(1-t)**2]
-      }
-      add(torso,[velvet,cloth,velvet][i],grid(110,40,(u,v)=>[...skirt(u*tau,v),u*3,v],true))
-      for(const j of [.014,.047])trail(torso,bone,t=>skirt(t*tau,j),i===2?.006:.004,146)
-      for(let j=0;j<8;j++)trail(torso,bone,t=>skirt(j*PI/4,t),.0029,32)
-    }
-    const arms=[],fanSide=fox||aspect==='gear'||aspect==='raven'?-1:1
+    const armed=is('ember','bull','gear','grove','drake','raven','tide','frost')
+    const arms=[],fanSide=fox?-1:1
     for(const s of sides){
-      const arm=joint(breast,s*.158,.403,.004),elbow=joint(arm,s*.027,-.293,0),palm=joint(elbow,0,-.24,0)
+      const arm=joint(breast,s*(outfit.build==='strong'?.151:.14),.403,.004),elbow=joint(arm,secret?0:s*.027,-.293,0),palm=joint(elbow,0,-.24,0)
       const main=s===fanSide
       if(main)hand=palm
       arms.push({s,arm,elbow,palm})
-      ball(arm,velvet,0,0,0,.087,.078,.09)
-      add(arm,cloth,rings([[-.341,.074,.064,0,.032*s],[-.21,.061,.078,0,.014*s],[-.05,.088,.088,0,0],[.021,.093,.09,0,0],[.065,.036,.023,0,0]],30,27))
-      add(elbow,skin,rings([[-.25,.026,.027],[-.14,.033,.039],[-.05,.047,.048],[0,.037,.043]],18))
-      if(!design||is('shrine','oracle','bishop','maid','queen'))add(elbow,cloth,rings([[-.196,.131,.104,-.054],[-.121,.107,.099,-.044],[0,.076,.07,0]],28))
-      if(!design||is('shrine','oracle','bishop','maid','queen'))for(const h of [-.19,-.17])trail(elbow,bone,t=>[.129*sin(t*tau),h,-.054+.103*cos(t*tau)],.0056)
-      if((lord&&!look)||witch||aspect==='frost'||aspect==='moth')for(let k=0;k<2;k++){
-        const panel=(t,u)=>[s*(-.086-.49*t+.058*sin(4*t))+.023*sin(4*PI*u),-.117+.096*(u-.5)+t*.186+k*.011,-.061+.26*(u-.5)+.036*sin(5*u)-t*t*.177]
-        add(elbow,k?velvet:cloth,grid(22,24,(u,v)=>panel(v,u)))
-        trail(elbow,gold,t=>panel(t,0),.004)
-      }
+      arm.name='shoulder '+s;elbow.name='elbow '+s;palm.name='wrist '+s
       add(palm,skin,rings([[-.084,.008,.019,.008],[-.073,.016,.032,.005],[-.052,.019,.035,0],[-.027,.018,.029,0],[.008,.023,.026,0]],25,20))
-      const held=main&&!is('ember','gear','thread','moth','grove','frost','dream','oracle','lotus','seal')
-      add(palm,digits,fingers(s,s*19.51,held).translate(-s*19.51,-95.3,-2.94).scale(.01,.01,.01))
+      const held=armed||main&&!is('thread','moth','dream','oracle','lotus','seal')||
+        is('axe','glaive','scorpion','knight','rider','bone','dream','cat','maid','china','imp','kelpie','python','coral','rose','volt','horologe','oni','ash')
+      const handMesh=fingers(s,s*19.51,held).translate(-s*19.51,-95.3,-2.94).scale(.01,.01,.01)
+      if(secret&&!main){
+        const p=handMesh.attributes.position
+        for(let i=0;i<p.count;i++){
+          const t=fade(-p.getY(i),.065,.151)
+          p.setXYZ(i,p.getX(i)-.009*t,p.getY(i),p.getZ(i)*(1+.88*t))
+        }
+        handMesh.computeVertexNormals()
+      }
+      add(palm,digits,handMesh)
       loop(palm,gold,0,-.015,0,.027,.003,PI/2)
       gem(palm,iris,.019*s,-.048,0,.007,1.72)
       if(main&&fox||has('fan')&&main||has('fox')){
@@ -329,16 +296,17 @@ export function createFoe(id,tex){
         for(let j=0;j<=16;j++)rod(fan,gold,.003, [0,0,0],edge((j/16-.5)*2.35,.352))
         trail(fan,ivory,t=>edge((t-.5)*2.35,.347),.006,94)
         gem(fan,gold,0,0,0,.031)
-        animations.push((t,p,a,h,d)=>fan.rotation.z=-.61+.14*cos(t*1.47)-p*.61+a*1.33+.57*d)
+        animations.push((t,p,a,h,d)=>fan.rotation.z=-.45+.14*cos(t*1.47)-p*.61+a*1.33+.57*d)
       }else if(elf&&main){
         const crescent=joint(palm,0,-.091,0)
         trail(crescent,gold,t=>[.012*sin(4*t*PI),-.46*sin(t*PI)*.44,.51*cos(t*PI)],.014)
         rod(crescent,iris,.002,[0,0,-.51],[0,-.06,0],[0,0,.51])
         for(const k of sides)horn(crescent,cloth,[0,-.15,k*.19,.042],[0,-.13,k*.38,.031],[0,-.15,k*.459,.001])
       }
-      if(!design)animations.push((t,p,a,h,d)=>{
+      if(!design&&!armed)animations.push((t,p,a,h,d)=>{
         arm.rotation.set(-.219-.181*+main+.08*sin(1.34*t+s)-.543*p-.891*a+.336*d-h*.35,-s*(.33+.35*+main-.394*p),s*(.341+.118*+main+.066*cos(t*1.78)+p*.78+a*.12-.175*d))
         elbow.rotation.set(-.854-.992*+main-.142*sin(t*2+s)+.82*a+.6*d,.39*s,-s*.21)
+        if(fox&&main)arm.rotation.z-=.234*(1-a)
         if(fox&&main&&root.scale.y>1.5){
           arm.rotation.y-=.73*(1-a)
           arm.rotation.z-=.49*(1-a)
@@ -357,7 +325,10 @@ export function createFoe(id,tex){
         if(fox&&main&&root.scale.y>1.5)palm.rotation.x+=.42*(1-a)
       })
     }
-    vestments({tex,head,breast,torso,arms,seed:idSeed,fox,secret,trial,is,has,material,add,ball,gem,horn,loop,trail,beads,joint,animations,cloth,velvet,skin,gold,darkGold,black,ivory,iris})
+    const tailoring={tex,tiara,head,breast,torso,neck,hair,front,eyes,arms,seed:idSeed,trial,look:outfit,material,add,ball,gem,horn,loop,trail,beads,joint,animations,cloth,velvet,gold,darkGold,black,ivory,iris,light,core,...materials}
+    vestments(tailoring)
+    stancePose=footwork(tailoring)
+    if(secret||has('hat'))rosePose=briarWitch(tailoring)
     if(look){
       shade=.62
       if(has('wings')||is('moth','raven','drake','imp','butterfly','harpy','beetle','horologe'))wings(torso,1.28)
@@ -391,14 +362,19 @@ export function createFoe(id,tex){
           puppet.rotation.set(-.88*a,.29*sin(t+s),s*(.12+.12*cos(t*2)-p*.4+a*.28))})
       }
       if(is('tide')){
-        const sea=material(design?look[1]:0x64beff,tex.pearl,.42,.23,0x071445)
-        horn(torso,sea,[0,1.08,0,.163],[0,.86,0,.198],[.1,.53,-.034,.152],[.072,.24,.011,.128],[-.26,.104,-.042,.1],[-.624,.169,-.195,.073],[-.819,.433,-.226,.046])
+        const sea=materials.scales(design?look[1]:0x427bc9)
+        add(torso,sea,sweep([[0,1.08,0,.163],[0,.86,0,.198],[.1,.53,-.034,.152],[.072,.24,.011,.128],[-.26,.104,-.042,.1],[-.624,.169,-.195,.073],[-.819,.433,-.226,.046]],39,78,1,2.19))
         const fin=joint(torso,-.819,.433,-.226)
         for(const s of sides){
           const web=(u,v)=>[-v*(.143+u*.27)*s-.173*v,v*(.51-.274*u)+.14*sin(PI*u)*v,.093*sin(v*4)+.017*cos(u*25)]
-          add(fin,cloth,grid(24,14,web))
+          add(fin,materials.silk,grid(31,23,web))
           for(let i=0;i<=5;i++)trail(fin,i%5?sea:iris,t=>web(i/5,t),.005,15)
-          horn(head,sea,[s*7,165,0,1.7],[s*13,168,-3,2.1],[s*19,174,-7,.01])
+          for(let j=0;j<3;j++){
+            const feather=(u,v)=>[s*(6+11*v+.85*sin(PI*v)*cos(PI*u)),163+j*2+v*(2.3+j*3)+3.22*sin(v*PI)*u,-1-5.69*v+1.09*cos(PI*u)]
+            add(head,sea,grid(9,18,feather))
+            trail(head,materials.metal,t=>feather(.034,t),.09,18)
+            gem(head,ivory,...feather(.046,.66),.42,1.24)
+          }
           horn(torso,cloth,[0,1.04,-.025,.094],[s*.25,1.01,-.1,.13],[s*.42,.76,-.26,.076],[s*.53,.61,-.5,.001])
         }
         animations.push((t,p,a)=>fin.rotation.set(.17*cos(2*t),.29*sin(t*2),.14*sin(t*2.28)+.24*p-.32*a))
@@ -420,9 +396,6 @@ export function createFoe(id,tex){
         for(let i=0;i<5;i++)horn(head,plumage,[s*6,169,-3,.71],[s*(12+i),174-i*2,-6,1.65],[s*(14+i*2),185-i*3,-12,.02])
       }
       if(aspect==='bull')for(const s of sides){
-        ball(breast,darkGold,s*.23,.397,0,.168,.134,.181)
-        gem(breast,gold,s*.257,.414,.16,.066,1.4)
-        horn(breast,gold,[s*.211,.44,0,.091],[s*.391,.49,-.032,.054],[s*.49,.65,-.07,.001])
         for(let j=0;j<3;j++){
           const rock=joint(torso,s*(.61+.21*sin(1.47*j)),.34,-.142)
           gem(rock,stone,0,0,0,.149,1.36)
@@ -498,7 +471,7 @@ export function createFoe(id,tex){
             a*(1+.079*sin(t*1.44+i)+.214*p-.37*v)+.098*sin(t*1.61+.66*i)+.36*d)
         })
       }
-    }else if(witch||secret||song){
+    }else if(witch||song){
       const mirror=joint(torso,0,1.14,-.19)
       for(let k=0;k<2;k++)add(mirror,bone,new T.TorusGeometry(.512+k*.022,.009,7,72).scale(.91,1.52,1))
       if(witch)ball(mirror,material(0x416887,tex.glass,.6,.21),0,0,-.06,.46,.779,.04,32)
@@ -514,15 +487,16 @@ export function createFoe(id,tex){
       neck.rotation.set(.091+.04*sin(t*2)+.13*p-.14*a+.28*d,.381+.15*cos(t*.9)-.15*a,.056+.057*sin(t))
       hair.rotation.set(.074*sin(t*1.34)+.29*a+.26*h-.32*d,.042*sin(t*1.61)+p*.29-a*.17,.036*cos(t*1.73)+.119*a)
       front.rotation.set(-.038-.047*sin(t*1.71)-.18*a-.14*p,-.076*cos(t*1.23),.032*cos(t*1.8))
-      eyes.value.set(-4.51+sin(t),.42,Math.max(d,1-abs(t%3.91-3.21)*9))
+      eyes.value.set(-2.3+2.5*sin(t),1.9*a-.47,Math.max(d,1-abs(t%3.91-3.21)*10))
     })
     // Incline the giant toward the challenger. Allied incarnations use the original rig.
     if(lordScale)animations.push((t,p,a,h,d)=>{
       if(root.scale.y>1.5)neck.rotation.x+=(.33-.14*a)*(1-d)
     })
-    if(design){
-      style=regalia({design,trial,arms,breast,head,hair,neck,torso,animations,cloth,velvet,satin,ivory,black,gold,darkGold,light,iris,core,
-        is,has,add,ball,gem,horn,loop,rod,trail,joint})
+    if(design||armed){
+      const profile=design||{key:aspect,slot:Object.keys(courtColors).indexOf(aspect),zone:0}
+      const rig=regalia({...tailoring,design:profile,satin,is,has,rod,sweep})
+      if(design)style=rig
       if(is('weaver','python','rose','mantis','scorpion','tide'))shade=.82
     }
   }
@@ -735,7 +709,7 @@ export function createFoe(id,tex){
         #include <opaque_fragment>`)
     }
   }
-  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null){
+  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0){
     pulse.value=h*h
     ash.value=max(dissolve,fade(d,.53,1))
     const drop=min(1,d+.42*stun)
@@ -745,6 +719,15 @@ export function createFoe(id,tex){
       if(!snake)torso.position.y+=.012*cos(2.1*t)+.012-.061*p
     }
     for(const animate of animations)animate(t,p,a,h,drop,move,beat,aim)
+    if(face){
+      const power=stage===1?.27:stage===2?.72:stage===3?1:0
+      const accent=1+.085*power+.063*p
+      iris.emissiveIntensity=accent+.18*power*(1+sin(t*4))
+      light.color.set(energy).multiplyScalar(2.9*accent)
+    }
+    const low=secret&&stage===2?ward*(1-drop):0
+    stancePose?.(t,p,a,h,drop,low,stage)
+    rosePose?.(t,p,a,h,drop,low,stage)
   }
   function release(){
     for(const g of geometries)g.dispose()

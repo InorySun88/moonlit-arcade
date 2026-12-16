@@ -120,7 +120,9 @@ function ensureBossState(s){const b=s.battle,d=b&&(b.monsterData?.[b.monsterId]|
  return b;
 }
 function bossPhase(s){const b=s.battle;return b&&(b.monsterData?.[b.monsterId]||MONSTERS[b.monsterId])?.bossRules?(b.bossMode||'normal'):null;}
-function bossArtPhase(s,unit,preview){const b=s.battle;if(!b)return 'normal';const e=unit||b;return (unit||b.enemies?.[b.enemyIndex])?.violet?'charge':e.armorBroken?'broken':((preview||e.plannedIntent||b.plannedIntent)?.type==='charge')?'charge':e.bossMode==='burst'?'burst':'normal';}
+function bossArtPhase(s,unit,preview){const b=s.battle;if(!b)return 'normal';const e=unit||b,foe=unit||b.enemies?.[b.enemyIndex];
+ if(foe?.violet)return foe.stage?.id==='phase_2'&&foe.monsterId?.startsWith('secret_0_')?'broken':'charge';
+ return e.armorBroken?'broken':((preview||e.plannedIntent||b.plannedIntent)?.type==='charge')?'charge':e.bossMode==='burst'?'burst':'normal';}
 function bossDefense(s){const b=s.battle;if(!b)return 0;const rules=(b.monsterData?.[b.monsterId]||MONSTERS[b.monsterId]).bossRules;return Math.round(b.def*(1+(b.enemies?.[b.enemyIndex]?.stage?.buff.def||0)/100)*(b.armorBroken&&rules?rules.brokenDefense:1));}
 function rememberBossArt(s,phase){const record=s.bestiary[s.battle.monsterId];if(record){record.phasesSeen??=['normal'];if(!record.phasesSeen.includes(phase))record.phasesSeen.push(phase);}}
 function enterBossBurst(s){const b=s.battle,r=(b.monsterData?.[b.monsterId]||MONSTERS[b.monsterId]).bossRules;b.bossMode='burst';b.rage=r.rageMax;b.burstRemaining=r.burstTurns;b.downRemaining=0;b.modeStartTurn=b.turn+1;b.enemyBlock=0;b.burstCount++;delete b.plannedIntent;rememberBossArt(s,bossArtPhase(s));log(s,`◆ ${b.name}爆气槽已满，进入爆发！持续${r.burstTurns}回合；攻击削减爆气槽，打空可使其爆甲倒地。`);}

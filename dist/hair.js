@@ -78,10 +78,16 @@ export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,cour
           x*=1-.26*f
           depth+=(joint===front?-3:4.1)*f
         }else if(cut==='curls'){
-          const wave=.419*y+.18*x
-          x+=(2.42*sin(wave)+Math.sign(x)*3.4)*f
-          depth+=2.76*cos(wave)*f
+          const wave=.269*y+.128*x+.041*z
+          x+=(1.88*sin(wave)+Math.sign(x)*(joint===front?1.68:4.14))*f
+          depth+=2.33*cos(wave)*f
+          if(joint===hair)h-=court.length*.59*fade(h,154,108)
         }else if(cut==='long'&&joint===hair)h-=court.length*f
+        if(joint===hair&&court.wind){
+          const reach=fade(h,156,77)
+          x+=reach*(-17.7+sin(y*.16)*3.86-.19*abs(x))
+          depth-=reach*(10+4*sin(.171*y))
+        }
       }
       p.setXYZ(i,x,h,depth)
     }
@@ -350,7 +356,18 @@ export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,cour
       const f=fade(q[1],170,162)
       if(court){
         const side=i<3?-1:1
-        if(court.fringe===1){
+        if(court.fringe===4){
+          // An uneven falling part leaves the eyes clear under a hat.
+          const tip=[1.28,.96,.21,-.83,-.17,1.11,.63][i]||0
+          q[0]-=(i<3?.179:1.25)*f
+          q[1]+=tip*f
+          q[2]+=.32*f
+          q[3]*=.88-.22*f
+        }else if(court.fringe===5){
+          q[0]+=3.26*fade(q[1],171,175)-2.26*f
+          q[1]+=f*(i>3?1.51:.24)
+          q[2]+=.53*f
+        }else if(court.fringe===1){
           // Part the fringe at the temple, keeping its tips on the forehead.
           q[0]+=2.18*fade(q[1],170,175)-3.01*f
           q[1]+=f*(i<3?1.56:.52)
@@ -393,7 +410,41 @@ export function dressHair({tex,head,hair,front,add:bind,standard,print,rand,cour
     }
     thread(path,.021+rand()*.032,head)
   }
-  if(court)return
+  if(court){
+    // Separate the face-framing wisps from the back curtain. Sweep out the
+    // longer locks before their tips so the silhouette reads in a wide shot.
+    for(const side of [-1,1]){
+      for(let j=0;j<7;j++){
+        const f=j/6,w=rand(),x=side*(6.58+.84*f)
+        const path=[[side*3,172,7.1,.2],[x,166+w,6.2-f,.62],
+          [x+side*(.25+w),160+f*2,4.98-f*.8,.42],
+          [x+side*(1.12+1.81*w),155-3.46*w,5.28+f,.254],
+          [x+side*(3.1*f+4.22*w),152-8.11*w,6.47+f*2.3,.107],
+          [x+side*(4.61*f+2.79*w),148-10.1*w,7.54+2.21*w,.013]]
+        sheet(path,[1,0,-.5*side],.84+.32*rand(),front,j%3?pearl:carmine,14,side*.3,22)
+        thread(path.map(([x,y,z])=>[x+.17*side,y,z+.15]),.029,front)
+      }
+      if(!court.wind&&!loose)continue
+      const full=court.wind||cut==='curls',n=full?12:8
+      for(let i=0;i<n;i++){
+        const f=i/(n-1),w=rand(),q=rand()*tau,u=rand(),path=[]
+        const length=cut==='bob'?23:51+u*24+(full?7:0)
+        for(let j=0;j<17;j++){
+          const t=j/16,r=sin(t*PI),lift=fade(t,0,.47)
+          const wave=q+9.3*t+(full?sin(t*PI)*1.12:0)
+          const k=full?1:.34
+          const spread=lift*(.61+.39*r)*k
+          const x=side*(6+2.44*w+spread*(3.4+14*f+4.1*sin(wave)+4.1*t))
+          const y=161.5-t*length+spread*(1+6*f+4.91*cos(wave*.91))
+          const z=-4.1-3.63*u-13*lift+spread*(6*sin(wave-.9)+3.9*f)-t*2.4
+          path.push([x,y,z,.017+(.79+.76*w)*sin(PI*t)**.84*(1-.41*t)])
+        }
+        sheet(path,[1,0,.34*side],.71+.37*rand(),hair,i%7?pearl:carmine,13,q*.43,47)
+        for(let j=0;j<3;j++)thread(path.map(([x,y,z,r])=>[x+side*(r+.55*j),y+.31*j,z+.42*j]),.034+rand()*.037,hair)
+      }
+    }
+    return
+  }
   const satin=print(tex.bow,.51,.11)
   // Construct the bow as folded upper loops, hanging folded tails and a gathered knot.
   for(const s of [-1,1]){

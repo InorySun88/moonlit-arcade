@@ -463,7 +463,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(c.release)hud.querySelector('[data-violet="'+c.source+'"]')?.remove()
     skill.style.setProperty('--tone',hex(c.tint||0xffdea2))
     skill.className=c.kind+(c.bond?' inFlow':'')+(c.form===5?' sheathing':'')+(c.technique?' unleashed':'')
-    if(c.kind==='portrait')$('numbers').replaceChildren()
+    if(c.kind==='portrait'||c.briar)$('numbers').replaceChildren()
     if(c.kind==='intro'||c.kind==='veil')hud.classList.add('busy')
     cast.hidden=true
     if(!motion||reduced.matches)return
@@ -475,7 +475,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(!art)return
     if(flight)launchRect=launchRects.get(c.instance)
     cast.removeAttribute('style')
-    cast.className=duo?'duo':flight?'flight':cut?'split':'omen'
+    cast.className=duo?'duo':flight?'flight':cut?'split':c.briar?'omen briar':'omen'
     cast.style.setProperty('--art','url("'+art+'")')
     cast.style.setProperty('--tone',hex(c.tint||0xff457b))
     cast.innerHTML='<i></i>'
@@ -488,6 +488,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       cast.insertAdjacentHTML('beforeend','<i></i>')
     }
     if(omen)skill.classList.add('omenTitle')
+    if(c.briar)skill.classList.add('briar')
     if(!flight){
       skill.classList.add('illustrated')
       skill.style.setProperty('--reveal',0)
@@ -511,7 +512,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     }else{
       const enter=fade(q,0,.21),exit=fade(q,.79,1)
       skill.style.setProperty('--reveal',enter-exit)
-      cast.style.opacity=enter-exit
+      cast.style.opacity=enter-(cast.classList.contains('briar')?fade(q,.32,.58):exit)
       cast.style.setProperty('--sweep',1-enter+exit)
       cast.style.setProperty('--zoom',1.13-.11*q)
       cast.style.setProperty('--change',fade(q,.34,.53))

@@ -311,8 +311,8 @@ function beginPhases(s){
   e.violet=G.court.shieldSize(e);
   e.atb=0;e.imbalance=0;e.bossMode='normal';e.rage=e.burstRemaining=e.downRemaining=0;
   e.actionCount=(e.actionCount||0)+1;delete e.plannedIntent;
-  rememberArt(s,e,'special');rememberArt(s,e,'charge');
-  record(s,'boss-phase',{actor:e.instanceId,id:t.id,hp:t.hp,name:t.name,title:t.title,bonus:t.bonus,violet:e.violet});
+  const artPhase=G.bossArtPhase(s,e);rememberArt(s,e,'special');rememberArt(s,e,artPhase);
+  record(s,'boss-phase',{actor:e.instanceId,artPhase,id:t.id,hp:t.hp,name:t.name,title:t.title,bonus:t.bonus,violet:e.violet});
   record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:'phase',target:e.instanceId});
   G.log(s,e.name+' · '+Math.round(100*t.hp)+'% '+t.title+' · '+t.bonus+'。蓄力「'+t.name+'」，下回合内打破紫盾 '+e.violet+'。');
   s.metrics.turns++;

@@ -416,11 +416,15 @@ console.log(won.length-4+' field encounters, lord victory, respawn lock and all 
 
 import * as T from './dist/vendor/three.js'
 import {createFoe} from './dist/foes.js'
+import {wardrobe} from './dist/wardrobe.js'
+import {castellans as designs} from './dist/rules/castellans.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
 assert.equal(regional.length,112)
 for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2"]){
  const m=createFoe(id,mat)
+ const look=designs[id]?.key||(id.startsWith('court_')?id.slice(6):'')
+ if(look)assert(Number.isInteger(wardrobe(look).tile),id)
  assert.equal(m.lordScale,/^lord_\d+$/.test(id)?3.5:0,id)
  assert.equal(m.root.scale.y,1,'unscaled incarnation '+id)
  if(catalog.monsters[id]?.zone>0)assert(m.style?.key,id)
@@ -439,6 +443,20 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
    m.pose(...pose,0,0,id+'_pursuit',1.45)
    m.root.updateMatrixWorld(true)
    m.root.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite),id))
+ }
+ if(id.startsWith('secret_0_')){
+   const height=name=>m.root.getObjectByName(name).getWorldPosition(new T.Vector3()).y
+   for(const t of [0,1.25,3.1]){
+     m.pose(t,0,0,0,0,0,0,'phase_2',0,null,2,1)
+     assert(Math.abs(height('knee -1')-.064)<.005&&Math.abs(height('ankle 1')-.096)<.004,id)
+     assert(Math.abs(height('wrist -1')-.022)<.005&&height('wrist 1')>.41,id)
+   }
+   m.pose(2,0,0,0,0,0,0,'',0,null,2,0)
+   assert(height('knee -1')>.3)
+   const foe={monsterId:id,violet:12,stage:{id:'phase_2'}}
+   assert.equal(G.bossArtPhase({battle:{}},foe),'broken')
+   foe.stage.id='phase_3'
+   assert.equal(G.bossArtPhase({battle:{}},foe),'charge')
  }
  m.release()
 }

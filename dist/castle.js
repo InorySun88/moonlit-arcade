@@ -4,7 +4,7 @@ import {decks,rise} from './tower.js'
 import {landmarks} from './landmarks.js'
 import {regions} from './regions.js'
 import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube} from './geometry.js'
-export const worldMaps=['sigil','hide','brocade','fox','wing','slate','wall','night','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
+export const worldMaps=['sigil','hide','brocade','fox','faces','muses','jacquard','wing','slate','wall','night','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
 
 // One bay of the arcade. Each archivolt has a separate profile, radial joints and a pointed crown.
 function archivolt(radius,thick,depth,offset,stones=9){

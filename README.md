@@ -105,6 +105,12 @@
 
 `dist/yinling.js` 负责身体、衣饰、骨骼、姿态和脚部落地。`dist/face.js` 负责脸型、眼睛与眼睫。`dist/hair.js` 负责银发、右侧单束红发和黑色缎带。面部绘制和银发材质由原稿引导生成，实机使用骨骼蒙皮的三维网格。原项目的服装、饰品和画作直接复用。素材路径和实际生成提示见 [artwork.json](artwork.json)。
 
+### 首领造型与转阶
+
+`dist/wardrobe.js` 为 108 套造型分别指定面部、发型、剪裁、裙摆、靴型、姿态与身材。18 张脸部底图配合面部网格、眼睫、视线与眨眼使用。`dist/atelier.js` 和 `dist/vestments.js` 负责材质与服饰，`dist/footwork.js` 按落脚点解算腿部及手腕。非人形下身、翅翼和持物在 `dist/foes.js` 与 `dist/regalia.js`。
+
+绯棘三种秘仪形态在 40% 转阶时使用原画 `secret_0_0_broken.webp`。`dist/briar.js` 同步单膝落地、手掌撑地和蔷薇环。蓄力姿势由战斗中的转阶记录与紫盾共同决定，跳过演出或读档后也会保留，破盾或蓄力释放时解除。
+
 ## 运行与检查
 
 静态目录为 `dist/`，用 HTTP 服务打开即可。浏览器需要 WebGL 2。运行资源可独立加载，不需要第三方 CDN。Three.js r169、Cinzel 和 Cormorant Garamond 的许可随 `dist/vendor/` 提供。

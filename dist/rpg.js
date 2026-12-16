@@ -146,6 +146,7 @@ export function createJourney(world,entry,storage,seed){
   function bossReason(){
     const r=current()
     if(!isLord(r))return ''
+    if(r.gateRelic&&!s.relics.includes(r.gateRelic))return '需要'+r.gateRelic+' · 击败绯月'
     const reason=W.legacyGate(s,s.zone,r,zones[s.zone].bossId)
     if(reason)return reason
     const cycle=G.cycleFor(s,enemyId(r))

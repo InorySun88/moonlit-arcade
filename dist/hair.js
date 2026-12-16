@@ -83,7 +83,7 @@ function strands(map,color,mode='cap',silver=false){
   return mat
 }
 export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ruby,silk,ribbons}){
-  const cut=court?.hair,loose=!cut||cut==='long'||cut==='curls'||cut==='bob'
+  const cut=court?.hair,wavy=cut==='waves',loose=!cut||cut==='long'||cut==='curls'||cut==='bob'||wavy
   function add(g,m,joint){
     const p=g.attributes.position
     for(let i=0;i<p.count;i++){
@@ -111,11 +111,17 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
           h=158+Math.min(0,h-158)*(cut==='bob'?.236:.184)+max(0,h-158)
           x*=1-.26*f
           depth+=(joint===front?-3:4.1)*f
-        }else if(cut==='curls'){
+        }else if(cut==='curls'||wavy){
           const wave=.269*y+.128*x+.041*z
           x+=(1.88*sin(wave)+Math.sign(x)*(joint===front?1.68:4.14))*f
           depth+=2.33*cos(wave)*f
-          if(joint===hair)h-=court.length*.59*fade(h,154,108)
+          if(joint===hair){
+            if(wavy){
+              x+=Math.sign(x)*f*(3.52+2.2*cos(.313*y))
+              depth+=4.28*sin(.31*y+.05*x)*f
+            }
+            h-=court.length*.59*fade(h,154,108)
+          }
         }else if(cut==='long'&&joint===hair)h-=court.length*f
         if(joint===hair&&court.wind){
           const reach=fade(h,156,77)
@@ -505,6 +511,18 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
           [x+side*(4.61*f+2.79*w),148-10.1*w,7.54+2.21*w,.013]]
         sheet(path,[1,0,-.5*side],.84+.32*rand(),front,j%3?pearl:carmine,14,side*.3,22)
         thread(path.map(([x,y,z])=>[x+.17*side,y,z+.15]),.029,front)
+      }
+      // Ringlets come forward around the ears, then roll out over the shoulder.
+      if(wavy)for(let i=0;i<3;i++){
+        const path=[]
+        for(let j=0;j<=25;j++){
+          const t=j/25,q=t*(10.3+i)+.97*i+.65*side,f=fade(t,0,.42)
+          const y=166-(43+6*i+side*3)*t+1.43*f*cos(q)
+          const x=side*(7.27+1.22*i+f*(3.86+i+2.24*sin(q)))
+          const z=4.42+f*(7.91+4.69*sin(4.06*t)+2.63*cos(q))-.41*i
+          path.push([x,y,z,.022+(1.54-i*.17)*sin(PI*t)**.72])
+        }
+        tress(path,[1,0,-.48*side],front,.88+i*.047,side*.76,i===2)
       }
       if(!court.wind&&!loose)continue
       const full=court.wind||cut==='curls',n=full?12:8

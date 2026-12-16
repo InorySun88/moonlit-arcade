@@ -146,10 +146,38 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
   if(is('lotus','rose')){
     const root=is('rose')
     const blossom=joint(lower,0,.74,0)
-    if(root)for(const s of sides)for(let i=0;i<4;i++){
-      const d=i*.189-.32
-      horn(blossom,darkGold,[s*.08,.29,-.05,.137],[s*(.103+i*.044),-.115,d,.091],
-        [s*(.25+i*.066),-.395,d+.094,.043],[s*(.219+.078*i),-.614,d-.054,.024],[s*(.457+.124*i),-.714,d,.001])
+    if(root){
+      // Two leg-shaped trunks twist into pale roots. Small leaves break up
+      // the outer arc, and the layered blossom opens around the waist.
+      for(const s of sides){
+        const limb=t=>[s*(.085+.082*t+.035*sin(5*t)),.257-.925*t,.068*s+.029*sin(t*6)]
+        horn(blossom,darkGold,[...limb(0),.104],[...limb(.24),.094],[...limb(.53),.049],
+          [...limb(.729),.057],[...limb(1),.032])
+        for(let j=0;j<7;j++){
+          const a=tau*j/7
+          const rootAt=t=>{
+            const [x,y,z]=limb(min(1,1.18*t))
+            const k=.104-.068*t+.157*max(0,6*t-5),b=a+3.96*t
+            return [x+k*sin(b),y-.061*max(0,6*t-5),z+k*cos(b)]
+          }
+          const twig=Array.from({length:12},(_,i)=>[...rootAt(i/11),.017-.016*i/11])
+          horn(blossom,darkGold,...twig)
+          trail(blossom,metal,rootAt,.0025,26)
+          if(j%2)flower(blossom,...rootAt(.427+j*.049),.021,satin)
+        }
+      }
+      for(let j=0;j<16;j++){
+        const a=.67+(tau-1.34)*j/15
+        for(let i=0;i<3;i++){
+          const leaf=(u,v)=>{
+            const t=(i+v)/3,w=(u-.5)*sin(v*PI)**.67
+            const b=a+.45*w+.12*sin(t*6),r=.177+.274*t*t+.022*sin(v*PI)+.032*u
+            return [sin(b)*r,.299-.293*i-.431*v+.052*w*w,cos(b)*r-.122*t,u,1-v]
+          }
+          add(blossom,i===0&&j%4===0?silk:satin,grid(9,17,leaf))
+          trail(blossom,ivory,t=>leaf(.08,t),.0014,23)
+        }
+      }
     }
     for(let i=0;i<19;i++){
       const a=i*tau/19
@@ -165,7 +193,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
       for(const u of [.28,.5,.72])trail(petal,u===.5?metal:cloth,t=>leaf(u,t),.0024,21)
       for(const u of [0,1])trail(petal,i%3?metal:ivory,t=>leaf(u,t),.0015,27)
       animations.push((t,p,a,h,d,move,beat,aim,low)=>petal.rotation.x=
-        lerp((i%2 ? .65:.08)+.086*sin(t*1.6+i)-.24*p+.57*a,1.12+.32*cos(3*a+i),low))
+        lerp((root?(i%2?1.56:.91):i%2?.65:.08)+.086*sin(t*1.6+i)-.24*p+.57*a,1.12+.32*cos(3*a+i),low))
     }
     if(!root)for(let i=0;i<5;i++)loop(blossom,i%2?light:gold,0,-.69+.094*i,0,.692-.126*i,.008,PI/2)
     animations.push((t,p,a)=>{blossom.rotation.y=.12*sin(t)+a*.82;blossom.position.y=.749+(root?0:.081*sin(t*2)+.11*p)})
@@ -445,7 +473,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     for(const d of sides)rod(polearm,gold,.003,[d*r,bottom,0],[d*r,top,0])
     gem(polearm,gold,0,bottom,0,r*1.58,1.6)
     if(blade){
-      const w=heavy ? .077:is('queen','fencer') ? .023:.043
+      const w=is('rider')?.042:heavy?.077:is('queen','fencer')?.023:.043
       const spine=is('cat','raven','frost') ? .109:is('drake')?-.054:0
       const path=t=>[spine*t*t,top+1.018*t,0]
       for(const s of sides){
@@ -528,7 +556,16 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
       if(is('horologe','gear'))crown(fork,0,.074,0,.188)
       if(is('volt'))for(const s of sides)rod(fork,light,.012,[0,0,0],[s*.139,.22,0],[s*.084,.18,0],[s*.161,.354,0])
     }else if(is('rose','spore')){
-      flower(polearm,0,.736,0,.177,satin)
+      flower(polearm,0,.736,0,.139,satin)
+      if(is('rose'))for(const side of sides){
+        const vine=t=>[side*.057*sin(t*15),-.792+t*1.539,.061*cos(t*15)]
+        trail(polearm,silk,vine,.013,64)
+        for(let j=0;j<6;j++){
+          const [x,y,z]=vine(.12+.143*j)
+          horn(polearm,silk,[x,y,z,.003],[x+side*.05,y+.027,z,.025],[x+side*.082,y+.083,z,.001])
+          if(j%2)flower(polearm,x,y,z+.036,.032,satin)
+        }
+      }
       for(const s of sides)horn(polearm,cloth,[0,.372,0,.007],[s*.101,.471,0,.045],[s*.136,.567,0,.001])
     }else{
       crown(polearm,0,.739,0,.163)

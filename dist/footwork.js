@@ -94,7 +94,7 @@ const lines={
 function boot(c,hip,knee,ankle,s){
   const {look,add,ball,gem,horn,trail,loop,skin,metal,iris,leather,hose,guard,lining,lace,silk,ivory}=c
   const {boots,build}=look,armored=boots==='greave',thighHigh=['wine','onyx','silk','scale'].includes(boots)
-  const fox=look.key==='moonfox'
+  const fox=look.key==='moonfox',scale=c.roseScale||silk
   const volume=build==='strong'?1.064:build==='regal'?1.046:build==='slim'?.919:.972
   const femur=[[-.469,.027,.032,-.002],[-.444,.048,.052,.001],[-.415,.051,.055,.001],[-.375,.053,.06,.001],
     [-.332,.061,.07,.006],[-.238,.073,.084,.007],[-.141,.086,.093,.001],[-.058,.093,.106,-.006],
@@ -107,7 +107,7 @@ function boot(c,hip,knee,ankle,s){
   add(hip,skin,grid(42,44,(u,v)=>leg(u*tau,lerp(end,.082,v)),true))
   const edge=(a,v)=>-.185+.034*cos(a+.27*s)+.014*sin(a*s)+.004*sin(a*12)+v*.046
   if(thighHigh){
-    const m=boots==='scale'?silk:hose
+    const m=boots==='scale'?scale:hose
     add(hip,m,grid(48,41,(u,v)=>[...leg(u*tau,lerp(end,edge(u*tau,.48),v),.003),u,v],true))
   }
   if(fox){
@@ -143,7 +143,7 @@ function boot(c,hip,knee,ankle,s){
     const [w,r,z]=sample(calf,y)
     return [(w+d)*sin(a),y,z+(r+d)*cos(a)]
   }
-  const bare=['wrap','vine'].includes(boots),kneeMat=thighHigh?(boots==='scale'?silk:hose):skin
+  const bare=['wrap','vine'].includes(boots),kneeMat=thighHigh?(boots==='scale'?scale:hose):skin
   add(knee,kneeMat,grid(42,39,(u,v)=>legging(tau*u,lerp(-.454,-.055,v)),true))
   // Share the exact end rings of the stocking and calf. Bend the skin by row
   // around the knee pivot, keeping the radius even when she fully kneels.
@@ -169,7 +169,7 @@ function boot(c,hip,knee,ankle,s){
     }
     position.needsUpdate=normal.needsUpdate=true
   }
-  const top=bare?-.322:armored?-.057:boots==='rose'?-.097:-.114
+  const top=bare||look.key==='coral'?-.322:armored?-.057:boots==='rose'?-.097:-.114
   const rim=(a,v)=>lerp(-.449,top+.028*cos(a)+.012*cos(3*a),v)
   const shoe=(u,v)=>{
     const a=tau*u
@@ -224,6 +224,8 @@ const hems={
   rose:[.324,.838,.316,13,.81],
   split:[.383,.988,.305,14,.83],
   train:[.491,1.032,.427,17,.71],
+  cascade:[.922,1.024,.261,10,.491],
+  sepal:[.549,1.012,.324,12,.566],
   flame:[.329,.825,.392,11,.98],
   pelt:[.238,.474,.202,11,.56],
   plates:[.314,.764,.249,10,.76],
@@ -236,7 +238,8 @@ const hems={
 }
 function lowerDress(c){
   const {torso,look,add,metal,silk,lining,lace,velvet,iris,gem,joint,trail,ball,ivory}=c
-  const {hem,cut,build}=look,fox=look.key==='moonfox'
+  const {hem,cut,build,key}=look,fox=key==='moonfox'
+  const scalloped=hem==='sepal',tiered=hem==='cascade'||scalloped
   const skirt=joint(torso,0,1.054,0)
   const full=hem==='bell'||hem==='hakama',petal=hem==='petals'||hem==='flame',maid=cut==='maid'
   const [front,back,flare,folds,split]=hems[hem]
@@ -247,39 +250,53 @@ function lowerDress(c){
   if(miniskirt){
     const pleat=(u,v)=>{
       const a=(u-.5)*tau,f=sin(a),r=lerp(.152,radius+.056,Math.sqrt(v))+.01*v*sin(17*a+1.1*v)
-      const length=fox?.181-.059*f*f+.091*cos(a-.67)+.012*sin(6*a):.206-.049*f*f+.029*cos(3*a)+.023*cos(11*a)
+      const length=tiered?.201-.068*f*f+.074*cos(a+.717)+.014*sin(6*a):
+        fox?.181-.059*f*f+.091*cos(a-.67)+.012*sin(6*a):.206-.049*f*f+.029*cos(3*a)+.023*cos(11*a)
       return [r*f,-v*length,.792*r*cos(a)-.012,.5+.471*f,1-v]
     }
-    add(skirt,hem==='rose'?lining:silk,grid(91,26,pleat,true))
+    add(skirt,hem==='rose'||tiered&&key!=='dancer'?lining:silk,grid(91,26,pleat,true))
     trail(skirt,metal,t=>pleat(t,.977).slice(0,3),.0019,145)
     if(fox){
       const cross=(u,v)=>{
-        const a=.355+.396*u-.035*v
-        const [x,y,z]=pleat(a,.036+v*(.446+.508*sin(PI*u)))
+        const a=c.peony?.317+.391*u+.123*v:.355+.396*u-.035*v
+        const [x,y,z]=pleat(a,.036+v*(c.peony?.811-.381*u:.446+.508*sin(PI*u)))
         return [1.046*x,y,.012+1.038*z,u,.84-.63*v]
       }
-      add(skirt,lining,grid(54,19,cross))
+      add(skirt,c.peony?silk:lining,grid(54,19,cross))
+      if(c.peony){
+        for(const [u,v,r] of [[.36,.58,.034],[.48,.31,.024],[.21,.75,.021]]){
+          const [x,y,z]=cross(u,v)
+          rosette(skirt,[x,y,z+.007],r,[.24,(u-.36)*2,.42],c)
+        }
+      }
       for(const v of [.938,1])trail(skirt,metal,t=>cross(t,v).slice(0,3),.00197,68)
     }
   }
   for(const s of sides){
     const panel=joint(skirt)
     const flareSide=hem==='rose'||hem==='veil'||hem==='flame'
+    const near=s===lines[look.stance][2]
     const point=(u,v,layer=0)=>{
-      const a=s*(split+(PI-split)*u+.46*split*v+.047*layer-.083*(1-v))
+      // On a side slit the cloth starts at the waist knot and opens along
+      // the leading thigh. Each upper flounce cuts away at a different angle.
+      const edge=tiered?.17+(near?.89:.371)*fade(v,0,.62)+.091*layer:split
+      const a=s*(edge+(PI-edge)*u+.46*split*v+.047*layer-.083*(1-v))
       const f=sin(a),g=cos(a),flute=cos(folds*a+.39*v+.85*sin(3*a))
       const low=front+(back-front)*(.5-.5*cos(PI*u))+(fox?.145*(s-1)*cos(PI*u/2):0)
-      const degree=petal?.112:hem==='rose'?.057:hem==='plates'?.043:.014
-      const length=low+degree*flute-.09*layer-.034*abs(f)
+      const degree=scalloped?.079:petal?.112:hem==='rose'?.057:hem==='plates'?.043:.014
+      const rise=(near?.26:.078)*(1-u)**2
+      const length=tiered?max(.128,low-rise+degree*flute-layer*(.252+.071*cos(6*u+s)+.058*sin(u*9))):
+        low+degree*flute-.09*layer-.034*abs(f)
       const billow=flare*v**1.43+v*(.029+.046*flare)*flute+.021*v*sin(a*5+v*3)
-      const r=.154+(radius-.146)*fade(v,0,.238)+billow+.03*layer*v
-      const d=(flareSide?.478:fox?.402:.268)*v*v
+      const r=.154+(radius-.146)*fade(v,0,.238)+billow+(tiered?.022:.03)*layer*v
+      const d=(flareSide?.478:c.peony?.197:fox?.402:tiered?.143:.268)*v*v
       return [r*f*(1+.17*flareSide),-length*v,.817*r*g-d*(full?.435:1)+.055*v*sin(PI*v*2+a*3),
         u*1.91,.984-.96*v]
     }
-    for(const layer of full||petal||hem==='ruffle'||hem==='rose'?[0,1]:[0]){
+    for(const layer of tiered?[0,1]:full||petal||hem==='ruffle'||hem==='rose'?[0,1]:[0]){
       const surface=(u,v)=>point(u,v,layer)
-      add(panel,fox?lining:layer?hem==='rose'?lining:maid?ivory:lace:silk,grid(83,31,surface))
+      const fabric=fox?(c.peony&&layer?silk:lining):tiered?layer?silk:key==='oracle'?ivory:lining:layer?hem==='rose'?lining:maid?ivory:lace:silk
+      add(panel,fabric,grid(83,31,surface))
       for(const v of [.945,.995])trail(panel,v>.95?metal:lining,t=>point(t,v,layer).slice(0,3),v>.95?.0026:.0041,124)
       trail(panel,metal,t=>point(0,t,layer).slice(0,3),.00275,41)
       for(let j=0;j<5;j++){
@@ -308,9 +325,34 @@ function lowerDress(c){
   }
   add(skirt,lining,grid(73,11,girdle,true))
   for(const v of [0,.96])trail(skirt,metal,t=>girdle(t,v).slice(0,3),.0027,93)
-  gem(skirt,metal,0,-.026,.148,.02,1.36)
-  gem(skirt,iris,0,-.026,.156,.016,1.48)
-  if(fox||cut==='rose'||cut==='lace')rosette(skirt,[-.146,-.031,.099],.056,[.12,-.61,.32],c)
+  if(tiered||c.peony){
+    // Drape the chains along the actual surface, fastened under the clasp.
+    const s=lines[look.stance][2],chain=(v,n)=>{
+      const a=s*(.76-2.35*v)
+      return [.192*sin(a),.014-.058*n-.079*sin(PI*v),.169*cos(a)]
+    }
+    for(const n of [0,1]){
+      trail(skirt,metal,t=>chain(t,n),.0016,36)
+      for(let j=1;j<13;j++)ball(skirt,n?metal:ivory,...chain(j/13,n),.00345,.00345,.00345,8)
+    }
+    const pin=joint(skirt,s*.128,-.018,.134)
+    pin.rotation.y=s*.522
+    if(fox||key==='queen'||key==='dancer')rosette(pin,[0,0,0],.052,[.12,0,.32],c)
+    else{
+      gem(pin,metal,0,0,0,.025,1.26)
+      gem(pin,iris,0,0,.012,.017,1.32)
+    }
+    for(let i=0;i<3;i++){
+      const cord=t=>[(i-1)*.018+.014*s*t,-.012-(.083+.031*i)*t,.019+.038*t]
+      trail(pin,metal,cord,.0017,15)
+      ball(pin,ivory,...cord(.72),.006)
+      gem(pin,i===1?iris:metal,...cord(1),.008,2.51)
+    }
+  }else{
+    gem(skirt,metal,0,-.026,.148,.02,1.36)
+    gem(skirt,iris,0,-.026,.156,.016,1.48)
+    if(fox||cut==='rose'||cut==='lace')rosette(skirt,[-.146,-.031,.099],.056,[.12,-.61,.32],c)
+  }
   return skirt
 }
 // Pelvis height, leading boot position, direction of the grounded thigh and shin.

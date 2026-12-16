@@ -1,6 +1,6 @@
 import {abs,min,max,clamp,lerp} from './geometry.js'
 import {rise,story,spire} from './tower.js'
-import {regions,roomLabel,floorOf} from './regions.js'
+import {regions,roomLabel,floorOf,foxHall} from './regions.js'
 
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
@@ -10,6 +10,11 @@ const labels=[
 labels[82]='Watch Camp'
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
 export function buildMap({rooms,doors,region=0}){
+  if(!region){
+    const {id,name,x,y,width,height,type,upper}=foxHall
+    rooms=[...rooms,[id,name,x,y,width,height,null,type,'Peony Court',upper]]
+    doors=[...doors,[43,id]]
+  }
   const area=regions[region],lift=spire(area,span),deckHeight=lift.height
   const tiles=new Map(),zones=new Map(),walls=[],arches=[],posts=new Map(),steps=[],blocks=[]
   const links=new Set(doors.map(([a,b])=>pair(a,b)))
@@ -72,7 +77,7 @@ export function buildMap({rooms,doors,region=0}){
           }
         }
       }else{
-        edge.open=!other&&(region?!['主Boss','隐藏Boss','宝箱','精英'].includes(cell.zone.type):![2,4,5,12,13,17,25,29,33,35,39,43,44,45,46,50,51].includes(id))
+        edge.open=!other&&(region?!['主Boss','隐藏Boss','宝箱','精英'].includes(cell.zone.type):![2,4,5,12,13,17,25,29,33,35,39,43,44,45,46,50,51,foxHall.id].includes(id))
         edge.exit=!other&&deckHeight(cx+.1*nx,cz+.1*nz,h)!==undefined
         walls.push(edge)
         if(edge.exit){

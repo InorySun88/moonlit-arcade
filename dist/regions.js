@@ -39,6 +39,7 @@ export function floorOf(area,y){
 export function roomLabel(region,r,toward){
   if(toward!=null)return [regions[toward].name+'门廊','Gate to '+regions[toward].en]
   if(r.type==='入口')return [regions[region].floors[0],'Entrance']
+  if(r.gateRelic)return [r.name,'Peony Court']
   if(r.type==='隐藏Boss')return ['秘仪 · '+['封印','镜影','遗忘'][r.secretIndex],'Trial '+(r.secretIndex+1)]
   const i=kinds.indexOf(r.type)
   const n=r.type==='主Boss'?'':' '+String(r.id+1).padStart(2,'0')
@@ -46,9 +47,16 @@ export function roomLabel(region,r,toward){
   return [/^\d+$/.test(title)||r.type==='主Boss'?(themes[region][i]||'连廊')+n:title,(english[i]||'Passage')+n]
 }
 
+// The same annex is added to the handwritten first floor plan and the campaign.
+export const foxHall={id:83,name:'绯月别殿',x:0,y:38,width:2,height:1,type:'隐藏Boss',
+  upper:3,secretIndex:3,legacyGate:false,gateRelic:'月影钥匙'}
+
 // Upper galleries live in separate 3D scenes. Keep the shared editor map, ids and
 // original lift coordinates intact. All wing doors use the normal room compiler.
 export function upperGalleries(world){
+  world.zones[0].rooms.push({...foxHall,role:'hall',events:[],defaultEvents:false,
+    routes:[],terrain:{},internalPlatforms:[],nextCellId:3})
+  world.links.push({id:'fox_annex',from:{zone:0,room:43},to:{zone:0,room:foxHall.id}})
   for(const {id,rooms} of world.zones.slice(1)){
     const area=regions[id],x=Math.min(...rooms.filter(r=>!r.deleted).map(r=>r.x))
     const edge=rooms.filter(r=>!r.deleted&&r.x===x).sort((a,b)=>a.y-b.y)[0]

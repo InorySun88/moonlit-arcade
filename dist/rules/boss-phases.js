@@ -14,6 +14,7 @@ const winter={atk:38,pierce:70,heat:8}, thorn={atk:40,drain:50,pierce:55}
 const clock={speed:50,heat:16,chase:50}
 const styles={
   fox:['狐步 血月狂暴 九尾归一',swift,fury,eclipse],
+  peony:['倾心 花魁乱舞 百花缭乱',{speed:16,heat:5},{...dance,chase:26},thorn],
   briar:['饮露 荆棘盛宴 血蔷薇加冕',sip,feast,thorn],
   ember:['引燃 怒焰 余烬复燃',kindle,scorch,blaze],
   thread:['牵线 连针 血丝收结',edge,rush,thorn],

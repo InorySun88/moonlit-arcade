@@ -37,6 +37,19 @@ function peonies({material,tex},reverse){
 
 function crown(c){
   const {head,add,ball,gem,trail,metal,horn,crimson,wine,ivory,iris,animations,joint}=c
+  if(c.peony){
+    // Plum blossom seal, painted just above the bridge of the nose.
+    for(let j=0;j<5;j++){
+      const a=j*tau/5
+      const petal=(u,v)=>{
+        const w=.42*(u-.5)*sin(PI*v)**.69
+        return [.68*v*sin(a)+w*cos(a),166.08+.68*v*cos(a)-w*sin(a),
+          7.675+.029*sin(PI*v)-.036*cos(a)*v]
+      }
+      add(head,crimson,grid(7,10,petal))
+    }
+    ball(head,metal,0,166.08,7.688,.118)
+  }
   for(const s of sides){
     // A pair of gilded combs at the temples leaves her brow mark exposed.
     const comb=joint(head,8.21*s,168.88,1.96)
@@ -50,7 +63,18 @@ function crown(c){
       add(comb,j%2?wine:metal,grid(9,17,petal))
       trail(comb,metal,t=>petal(0,t),.095,19)
     }
-    rosette(comb,[.81*s,.34,.28],1.87,[0,0,s*.59],c,crimson,wine)
+    if(c.peony){
+      rosette(comb,[1.65*s,.44,1.17],2.72,[0,0,s*.59],c,crimson,wine)
+      for(let i=0;i<6;i++){
+        const a=i*.55-.91
+        trail(comb,metal,t=>[s*(2.84+a),-.21-3.28*t-.67*sin(i),.71-.31*t],.116,7)
+      }
+      const garland=t=>[s*(.21+4.28*t),-.31-4.71*sin(PI*t),.727+.88*sin(PI*t)]
+      trail(comb,metal,garland,.067,14)
+      c.beads(comb,ivory,garland,.197,22)
+    }else{
+      rosette(comb,[.81*s,.34,.28],1.87,[0,0,s*.59],c,crimson,wine)
+    }
     gem(comb,metal,1.33*s,0,1.3,.74,1.22)
     gem(comb,iris,1.33*s,0,1.65,.46,1.35)
     const stream=joint(comb,1.99*s,-.28,.61)
@@ -79,7 +103,7 @@ export function moonDress(c,point){
     return lerp(.311+.034*k,dip,fade(cos(a),.06,.69))
   }
   const wrap=(a,v,d=0)=>point(a,lerp(-.051,edge(a),v),.006+d+.0015*cos(39*v+a*4)*(1.2-v))
-  add(breast,white,grid(142,69,(u,v)=>[...wrap((u-.5)*tau,v),u*2,.37+.31*cos((u-.5)*PI*2)-.333*v],true))
+  add(breast,white,grid(142,69,(u,v)=>[...wrap((u-.5)*tau,v),u*2,(c.peony?.173:.37)+.31*cos((u-.5)*PI*2)-.333*v],true))
   // Two crossing silk edges follow the actual neckline over the fitted lining.
   for(const s of sides){
     const fold=(u,v)=>{
@@ -88,9 +112,42 @@ export function moonDress(c,point){
     }
     add(breast,red,grid(81,7,fold))
     for(const v of [0,1])trail(breast,metal,t=>fold(t,v).slice(0,3),v?.00173:.00127,83)
-    for(let j=0;j<4;j++){
-      const tuck=t=>point(s*(.035+1.59*t),.271-.021*j-.048*t+.019*sin(t*PI),.0092)
-      trail(breast,j===1?metal:white,tuck,j===1?.0011:.00213,39)
+    if(c.peony){
+      // Embroider nested petals onto the curved fabric, following its normals.
+      const motif=(a,y,size)=>{
+        for(let j=0;j<12;j++){
+          const inner=j>=7,angle=j*tau/(inner?5:7)
+          const petal=(u,v)=>{
+            const r=(inner?.57:1)*size*v
+            const w=(u-.5)*size*(inner?.61:.83)*sin(v*PI)**.64
+            const x=(r*sin(angle)+w*cos(angle))/.156
+            return point(s*(a+x),y+r*cos(angle)-w*sin(angle),.011+(inner?.002:0)+.002*sin(v*PI))
+          }
+          add(breast,inner?crimson:red,grid(8,10,petal))
+          trail(breast,metal,t=>petal(0,t),.00073,12)
+        }
+        ball(breast,metal,...point(s*a,y,.014),.0037)
+      }
+      if(s<0){
+        motif(.822,.327,.03)
+        motif(1.032,.283,.018)
+        motif(.593,.296,.012)
+      }else{
+        motif(.938,.228,.021)
+        motif(1.144,.243,.012)
+      }
+      const overlap=(u,v)=>{
+        const a=s*(.112+1.55*u-.698*(1-v)*(1-u)**3)
+        const y=.221-.061*u+.066*sin(PI*u)*v+.044*(v-1)
+        return [...point(a,y,.016+.002*v+(s>0?.003:0)),u,.52+.198*v]
+      }
+      add(breast,white,grid(54,11,overlap))
+      for(const h of [.87,1])trail(breast,h===1?crimson:metal,t=>overlap(t,h).slice(0,3),.00152,57)
+    }else{
+      for(let j=0;j<4;j++){
+        const tuck=t=>point(s*(.035+1.59*t),.271-.021*j-.048*t+.019*sin(t*PI),.0092)
+        trail(breast,j===1?metal:white,tuck,j===1?.0011:.00213,39)
+      }
     }
     // Silk narrows over the clavicle and wraps all the way behind her neck.
     const halter=(u,v)=>{
@@ -127,6 +184,12 @@ export function moonDress(c,point){
       add(half,j%2?metal:red,grid(9,17,leaf))
       trail(half,metal,t=>leaf(0,t).slice(0,3),.00139,24)
     }
+    if(c.peony){
+      for(const sign of sides){
+        trail(half,metal,t=>point(s*(.541-.427*cos(t*tau)),.091+sign*(.024+.021*sin(t*tau)),.023),
+          .0028,27)
+      }
+    }
     gem(half,metal,s*.021,.104,.119,.012,1.72)
     gem(half,iris,s*.021,.104,.125,.008,1.67)
   }
@@ -159,11 +222,11 @@ export function moonDress(c,point){
     const sleeve=(u,v)=>{
       const a=u*tau,f=sin(a),q=cos(a)
       const ripple=.011*cos(11*a+3*v)*sin(PI*.79*v)
-      const radius=.055+.069*v+.039*v*v+ripple
-      return [s*(f*radius+.134*v+.038*sin(v*5.2)), -v*(.442+.089*f+.033*sin(a*3)),
+      const radius=.055+(c.peony?.103:.069)*v+.039*v*v+ripple
+      return [s*(f*radius+.134*v+.038*sin(v*5.2)), -v*((c.peony?.692:.442)+.089*f+.033*sin(a*3)),
         q*(radius*.776+.011)-.229*v*v-.038*v+.036*sin(v*6)*v,.005+u*.99,1-v]
     }
-    add(robe,red,grid(72,36,sleeve,true))
+    add(robe,c.peony?white:red,grid(72,36,sleeve,true))
     const scroll=(u,v)=>{
       const a=u*.569-.208
       const [x,y,z]=sleeve(a,v)
@@ -180,6 +243,9 @@ export function moonDress(c,point){
     }
     add(robe,red,grid(8,41,streamer))
     for(const u of [0,1])trail(robe,metal,t=>streamer(u,t).slice(0,3),.0016,45)
+    if(c.peony){
+      rosette(arm,[s*.053,-.114,.019],.025,[.04,s*.89,-.19],c,crimson,c.wine)
+    }
     item.tie=tie
   }
 }
@@ -235,7 +301,7 @@ export function fanDance(c){
   let veil=0,beckon=0
   animations.push((t,p,a,h,d,move,beat,aim,low)=>{
     const giant=torso.parent.scale.y>1.5
-    const ease=(1-p)*(1-a)*(1-h)*(1-low),time=t*tau/6.82
+    const ease=(1-p)*(1-a)*(1-h)*(1-low),period=c.peony?5.71:6.82,time=t*tau/period
     veil=fade(cos(time+.31),.18,.963)*ease
     beckon=fade(cos(time-1.17),.41,.984)*ease
     const sway=sin(1.53*t)
@@ -246,12 +312,20 @@ export function fanDance(c){
     hair.rotation.x-=giant?.206:.018
     front.rotation.y+=.057*sin(1.63*t)
     eyes.value.x+=4.91*sin(time+.56)
-    const wink=fade(abs((t%6.82)-1.27),.234,.074)*ease
+    const wink=fade(abs((t%period)-1.27),.234,.074)*ease
     expression.value.set(.71+.29*beckon,wink,max(.85*p,a,h))
+    const dance=c.peony?ease:0
+    if(c.peony){
+      breast.rotation.y+=dance*(.21+.263*sin(time))
+      neck.rotation.y-=dance*(.21+.216*sin(time))
+      neck.rotation.z+=dance*(.117-.184*beckon)
+    }
     const lift=giant?-.103:0
     goal.set(-.389+.187*veil-.051*p+.261*a,.192+lift+.028*sway+(giant?-.059:.099)*veil+.17*p,.219-.048*veil+.201*a)
+    if(c.peony)goal.addScaledVector(pole.set(-.048*beckon,.139*veil-.147,.045),dance)
     placeLimb(right.arm,right.elbow,right.palm,goal,pole.set(-1.1,-1.16,-.46),rotation(.04,-.32,1.13))
     goal.set(.292+.04*cos(time)+.092*beckon+.127*p,.092+.071*beckon+.029*sway+.083*a,.149+.234*beckon+.254*a)
+    if(c.peony)goal.addScaledVector(pole.set(.036,.167+.086*beckon,-.036),dance)
     placeLimb(left.arm,left.elbow,left.palm,goal,pole.set(.97,-1.19,-.35),rotation(-.681+.201*beckon,1.093+.202*beckon,-.914-.786*beckon))
   })
   return (t,p,a,low,stage)=>{
@@ -263,11 +337,11 @@ export function fanDance(c){
     for(const {arm,tie,s} of arms){
       tie.quaternion.copy(basis).multiply(arm.quaternion).invert()
         .multiply(rotation(.032+.12*sin(1.9*t+s)+.26*a,-s*.136,s*(.091+.128*cos(1.72*t)+.21*p)))
-      tie.scale.y=1-.37*low
+      tie.scale.y=1-(c.peony?.68:.37)*low
     }
     fan.quaternion.copy(basis).multiply(right.arm.quaternion).multiply(right.elbow.quaternion)
       .multiply(right.palm.quaternion).invert().multiply(rotation(lerp(pitch,.81,low),
-        -.04+.141*sin(t*1.37)-.336*p,lerp(.48+.118*cos(t*2)-.643*veil+.746*p-1.01*a,.92,low)))
+        -.04+.141*sin(t*1.37)-.336*p,lerp((c.peony?1.793:.48)+.118*cos(t*2)-.643*veil+.746*p-1.01*a,.92,low)))
     spark.visible=!stage&&beckon>.05
     if(spark.visible){
       spark.scale.setScalar(beckon*(.95+.05*sin(11*t)))
@@ -283,7 +357,7 @@ export function fanDance(c){
 // follow that same spine, with staggered highlights and a pale rose tip.
 export function foxFur(c,sweep,satin,full){
   const {tex,torso,head,add,material,joint,horn,wine,ivory,metal,trail,animations}=c
-  const fur=material(0xfff8ff,tex.pearl,.03,.624)
+  const fur=material(c.peony?0xffdee1:0xfff8ff,tex.pearl,.03,.624)
   fur.onBeforeCompile=s=>{
     s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
@@ -335,7 +409,7 @@ export function foxFur(c,sweep,satin,full){
   }
   const n=full?4:2
   for(let i=-n;i<=n;i++){
-    const f=i/n,k=abs(f),theta=f*1.61
+    const f=i/n,k=abs(f),theta=f*(c.peony?1.84:1.61)
     const tail=joint(torso,.055*f,.822,-.24)
     tail.name='plume '+i
     const bank=sin(2.281*i+.37),u=sin(theta),v=cos(theta)
@@ -346,7 +420,8 @@ export function foxFur(c,sweep,satin,full){
       return Array.from({length:17},(_,l)=>{
         const t=l/16,p=t*strand,m=sin(PI*p)
         const h=length*(p+.041*m)
-        const arc=p*(.22*sin(7.48*p+bank*.76)-.157*f)+.114*bank*m
+        const arc=p*(.22*sin(7.48*p+bank*.76)-.157*f)+.114*bank*m+
+          (c.peony?.36*p**3*sin(12.4*p+.39*i):0)
         const w=(core?.166:.179)*m**.718*(.414+p*1.24)
         const curl=phase+2.37*p
         const across=arc+(core?0:w*cos(curl)+.043*p**5*cos(j*1.8))
@@ -358,7 +433,7 @@ export function foxFur(c,sweep,satin,full){
     add(tail,fur,sweep(spine(-1),23,63,.881))
     for(let j=0;j<11;j++)add(tail,fur,sweep(spine(j),7,36,.836))
     animations.push((t,p,a,h,d,move,beat,aim,low)=>{
-      const wave=t*1.44+.933*i
+      const wave=c.peony?1.714*t-.81*i:t*1.44+.933*i
       tail.position.y=.82+.51*low+.017*sin(wave)
       tail.rotation.set(-.013+.093*sin(wave)-p*.156+.152*a-.39*low,
         -.061*f+.105*cos(t*1.29+1.7*i),.087*sin(wave*.83)+.073*cos(wave*1.31)+f*(.24*a-.118*p+.165*low))

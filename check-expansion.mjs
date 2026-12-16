@@ -49,9 +49,9 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   assert.equal(Object.keys(G.forms.skills).length,180)
   for(const f of profiles){
     const region=Object.values(monsters).filter(m=>m.zone===f.n&&m.bossRules)
-    assert.equal(region.length,14)
+    assert.equal(region.length,f.n?14:15)
     assert.equal(region.filter(m=>m.fieldBoss).length,10)
-    assert.equal(new Set(region.map(m=>illustration(m.id))).size,12)
+    assert.equal(new Set(region.map(m=>illustration(m.id))).size,f.n?12:13)
     const node=world.zones[f.n].rooms.find(r=>r.type==='主Boss').id
     const old=battle(f.family,128,1,{zone:f.n,node,type:'主Boss'})
     assert(!old.souls.red[f.id])
@@ -171,5 +171,5 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const full=structuredClone(unlocked)
   full.items.length=G.gearCapacity
   assert(!G.relics.forge(full,'relic_bow_1').ok&&full.gold===unlocked.gold)
-  console.log('24 school chains, 126 encounters, 160 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
+  console.log('24 school chains, 127 encounters, 160 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
 }

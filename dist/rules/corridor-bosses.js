@@ -215,9 +215,23 @@ for(const [id,d] of Object.entries(castellans)){
   if(d.slot!==10)appoint(id,d)
   else for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,i)
 }
+// An independent side fight. Keep the lord's contract and the rose trials exclusive.
+const peony='secret_0_3',portrait='art/'+peony+'.webp'
+const {kind,weakness,resist,pattern,bossRules,levelScaling,imbalance,stealRewards,victoryRewards,
+  shop,baseFragments,respawnSeconds,challengePool,coreTargets}=base
+monsters[peony]={
+  id:peony,name:'绯月·九尾花魁',zone:0,classification:'boss',kind,weakness,resist,pattern,
+  bossRules,levelScaling,imbalance,stealRewards,victoryRewards,shop,baseFragments,respawnSeconds,challengePool,coreTargets,
+  hp:292,atk:16,def:5,speed:117,art:portrait,phases:{normal:{name:'花魁',art:portrait}},
+  randomSkills:[technique('peony_fan',['花扇双返',.62,2]),technique('peony_kiss',['狐火留香',.92,1,'slow'])],
+  thresholds:phaseSkills('peony',[{name:'落英三叠',hits:3},{name:'绯扇回雪',hits:5},{name:'九尾葬花',hits:9}]),
+  burstSkill:technique('peony_burst',['月下花宴',.59,4])
+}
+G.MONSTERS[peony]={...monsters[peony],family:G.MONSTERS.lord_0.family}
+pursuits[peony]=['香魂追月',18,.71]
 for(const [id,d] of Object.entries(monsters)){
   if(!d.bossRules)continue
-  if(id==='lord_0'||id.startsWith('secret_0_')){
+  if(id==='lord_0'||/^secret_0_[012]$/.test(id)){
     const secret=id!=='lord_0'
     d.thresholds=phaseSkills(secret?'briar':'fox',[d.thresholds[0],d.thresholds[2],d.thresholds[4]],secret?Number(id.at(-1)):-1)
   }

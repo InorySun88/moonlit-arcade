@@ -1,4 +1,4 @@
-import {regions} from './regions.js'
+import {regions,foxHall} from './regions.js'
 import {span} from './area.js'
 const $=id=>document.getElementById(id)
 function button(parent,label,action){
@@ -62,6 +62,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
     if(!id){
       for(const [room,en,zh] of [[0,'Moon gate','月门前厅'],[1,'First duel','烛火祭坛'],[2,'Chests','藏兵侧室'],[18,'Rest','篝火小憩'],[43,'Lord','领主之间'],[44,'Trials','秘仪']])
         locate('',en,zh,area.zones.get(room))
+      if(trip.state.relics.includes(foxHall.gateRelic))locate('','Peony Court',foxHall.name,area.zones.get(foxHall.id))
     }else{
       locate('入口','Entrance','入口')
       const target=all.map(z=>trip.patrol(id,z)).find(Boolean)

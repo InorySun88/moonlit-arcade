@@ -60,7 +60,7 @@ assert.equal(catalog.revision,122)
 assert.equal(required.length,39)
 for(const k of [...required,...G.court.roster,...G.CORRIDOR_ENCOUNTERS.map(([id])=>id),'lord_0','secret_0_0'])assert(fs.existsSync('dist/art/'+k+'.webp'),k)
 for(const t of map.tiles.values())assert(t.cell&&j.room(t.id))
-assert.equal(new Set(Array.from(map.tiles.values(),t=>t.id+'/'+t.cell)).size,205)
+assert.equal(new Set(Array.from(map.tiles.values(),t=>t.id+'/'+t.cell)).size,207)
 const first=run=>{
   run.begin()
   go(0,6,run)
@@ -247,6 +247,7 @@ assert(kit.dispatch({type:'weaponDeck',kind:'apply',cards:custom}).ok)
 const safe={...storage},risk=newRun(782347,safe)
 risk.begin()
 go(18,1,risk);assert(risk.interact().rest)
+go(83,1,risk);assert.match(risk.interact().reason,/月影钥匙/)
 go(44,1,risk);assert(!risk.interact().ok)
 go(43,1,risk);assert(risk.interact().ok)
 assert.equal(risk.state.battle.hp,378*7)
@@ -372,7 +373,7 @@ function resolve(){
   j.leave()
 }
 for(const t of map.tiles.values()){
-  if([43,44,45,46].includes(t.id))continue
+  if(t.zone.type.includes('Boss'))continue
   const res=j.enter(t,0)
   if(res)assert(res.ok,res.reason)
   if(!s.battle&&j.prompt())assert(j.interact().ok)
@@ -409,9 +410,17 @@ for(const id of [43,44,45,46]){
     assert(!j.interact().ok)
   }
 }
+const contracts=s.bossCopies.boss_lord_0
+go(83)
+assert(j.interact().ok)
+assert.equal(s.battle.monsterId,'secret_0_3')
+assert.equal(newRun(782347,{...storage}).state.battle.monsterId,'secret_0_3')
+resolve()
+assert.equal(s.bossCopies.boss_lord_0,contracts)
+assert(s.bestiary.secret_0_3.kills&&s.bestiary.lord_0.kills)
 assert.equal(s.trials.evolution_boss_lord_0.stage,3)
 for(const kind of ['strike','enemy','portrait','vanish','warning','break'])assert(played.has(kind),kind)
-console.log(won.length-4+' field encounters, lord victory, respawn lock and all three trials passed.')
+console.log(won.length-5+' field encounters, lord victory, independent peony duel, respawn lock and all three trials passed.')
 
 
 import * as T from './dist/vendor/three.js'
@@ -419,16 +428,16 @@ import {createFoe} from './dist/foes.js'
 import {wardrobe} from './dist/wardrobe.js'
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
 const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
-assert.equal(playable.size,126)
+assert.equal(playable.size,127)
 import {castellans as designs} from './dist/rules/castellans.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
 assert.equal(regional.length,112)
-for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2"]){
+for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2","secret_0_3"]){
  const m=createFoe(id,mat)
  const look=designs[id]?.key||(id.startsWith('court_')?id.slice(6):'')
  if(look)assert(Number.isInteger(wardrobe(look).tile),id)
- assert.equal(m.lordScale,/^lord_\d+$/.test(id)?3.5:0,id)
+ assert.equal(m.lordScale,/^lord_\d+$/.test(id)?3.5:id==='secret_0_3'?2.92:0,id)
  assert.equal(m.root.scale.y,1,'unscaled incarnation '+id)
  if(catalog.monsters[id]?.zone>0)assert(m.style?.key,id)
  m.pose(3)
@@ -456,13 +465,13 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
    const owner=plates.map(p=>p.parent)
    // In the portrait camera an oversized rigid cap can cover the face.
    for(const p of plates)if(p.parent.name.startsWith('shoulder ')){
-     assert.notEqual(id,'lord_0','the fox wears hanging silk at the upper arms')
+     assert(!['lord_0','secret_0_3'].includes(id),'the fox wears hanging silk at the upper arms')
      for(const part of p.children[0].children){
        const xyz=part.geometry.attributes.position
        for(let i=0;i<xyz.count;i++)assert(Math.hypot(xyz.getX(i),xyz.getZ(i))<.15,id+' shoulder silhouette')
      }
    }
-   if(id==='lord_0')for(let i=-4;i<=4;i++)assert(m.root.getObjectByName('plume '+i),'missing fox tail '+i)
+   if(id==='lord_0'||id==='secret_0_3')for(let i=-4;i<=4;i++)assert(m.root.getObjectByName('plume '+i),'missing fox tail '+i)
    const upright=bone('knee -1')
    const signature=()=>['knee -1','knee 1','wrist -1','wrist 1','elbow -1','elbow 1']
      .flatMap(name=>bone(name)?.toArray().map(n=>Math.round(n*25))||[]).join(',')
@@ -552,10 +561,10 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
  }
  m.release()
 }
-assert.equal(landings.size,126)
-for(const [key,tracks] of performances)assert.equal(tracks.size,126,'duplicate motion · '+key)
-console.log(performances.size*126+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
-console.log('126 distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
+assert.equal(landings.size,playable.size)
+for(const [key,tracks] of performances)assert.equal(tracks.size,playable.size,'duplicate motion · '+key)
+console.log(performances.size*playable.size+' post-break trajectories, both recoveries, foot clearance and returns to guard passed.')
+console.log(playable.size+' distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
 
 // Sample the two actual combat cameras, including skip, phase change and release.
 import {createYinling} from './dist/yinling.js'

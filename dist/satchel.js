@@ -6,7 +6,7 @@ import {G,W,catalog,actual,equipment} from './rpg.js'
 import {families,keys,cardRule,forecast,disciplines,guide,available,useBonus,usesHeat,coolingRate} from './combos.js'
 export const html=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export function illustration(id,phase='normal'){
-  const base=id.startsWith('secret_')?'secret_'+id.split('_')[1]+'_0':id
+  const base=id.replace(/^(secret_\d+_)[12]$/,(_,zone)=>zone+'0')
   const suffix=phase!=='normal'&&catalog.monsters[base]?.phases?.[phase]?.art?'_'+phase:''
   return './art/'+encodeURIComponent(base+suffix)+'.webp'
 }

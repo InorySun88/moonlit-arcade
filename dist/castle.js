@@ -2,7 +2,7 @@ import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {decks,rise} from './tower.js'
 import {landmarks} from './landmarks.js'
-import {regions} from './regions.js'
+import {regions,foxHall} from './regions.js'
 import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube} from './geometry.js'
 export const worldMaps=['sigil','hide','brocade','fox','faces','muses','jacquard','wing','slate','wall','night','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
 
@@ -306,7 +306,7 @@ export function buildCastle(scene,layout,kit,lights){
   const art=region&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,rubble,roses,box,
     cube,rock,cap,drum,disc,ring,plane,flame,petal,beacon})
   const covered=region?new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
-    ['宝箱','精英','休息'].includes(z.type)||[2,3,4,7].includes(region)&&z.type!=='楼梯'&&z.type!=='连接').map(z=>z.id)):new Set([2,4,5,11,12,13,15,16,17,19,23,24,25,27,28,29,33,34,35,36,39,43,44,45,46,50,51,82])
+    ['宝箱','精英','休息'].includes(z.type)||[2,3,4,7].includes(region)&&z.type!=='楼梯'&&z.type!=='连接').map(z=>z.id)):new Set([2,4,5,11,12,13,15,16,17,19,23,24,25,27,28,29,33,34,35,36,39,43,44,45,46,50,51,82,foxHall.id])
   const wind=random(409)
   for(const {id,x,z,h,u,v,cut} of layout.tiles.values()){
     if(!cut)slab(x,h,z,span,span)
@@ -331,7 +331,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     if(indoor){
       if(region||id!==39)put(vault,m.stone,x,h+7.01,z,1,1,1,gray)
-      if(!throne&&!cut&&((u+v)%4===0||id===15)&&![39,43,44,45,46].includes(id))chandelier(x,h+4.4,z,.88)
+      if(!throne&&!cut&&((u+v)%4===0||id===15)&&![39,43,44,45,46,foxHall.id].includes(id))chandelier(x,h+4.4,z,.88)
       if(!cut&&(region?[2,8].includes(region):[11,15,25,33,43,34].includes(id))){
         put(plane,m.carpet,x,h+.012,z,3.92,span,1,0xffffff,0,-PI/2,0,35)
       }
@@ -364,7 +364,7 @@ export function buildCastle(scene,layout,kit,lights){
         roses(cx,h,cz,2.12,34)
       }
     }
-    if(first||[11,26,43,44,45,46,47].includes(other.id))emblem(x,y+5.39,z,r,.92)
+    if(first||[11,26,43,44,45,46,47,foxHall.id].includes(other.id))emblem(x,y+5.39,z,r,.92)
   }
   for(const s of layout.steps)flight(s)
   let n=0
@@ -520,6 +520,21 @@ export function buildCastle(scene,layout,kit,lights){
   focus(28,-26.6,-117.8)
   focus(29,-3.8,-147.96)
   focus(11,-19,3.8)
+  {
+    const hall=layout.zones.get(foxHall.id)
+    const {x,z,h:y}=hall.cells.at(-1)
+    focus(hall.id,x,z-2.15)
+    for(const s of [-1,1]){
+      roses(x+2.39*s,y,z-1.88,.92,foxHall.id)
+      candles(x+2.43*s,y+.022,z-.88,7,.39,true)
+      standard(x+2.72*s,y+4.13,z-2.38,0,.78,5.92)
+    }
+    for(const radius of [2.36,2.53])gold(ring,x,y+3.72,z-2.75,radius,radius,1.81)
+    for(let i=0;i<9;i++){
+      const a=(i-4)*.486
+      gold(kit.star,x+2.44*sin(a),y+3.72+2.44*cos(a),z-2.73,.143,.263,.86)
+    }
+  }
   for(const id of [44,45,46]){
     const {x,z}=layout.zones.get(id).cells.at(-1), y=h(id)
     focus(id,x,z-1.82)

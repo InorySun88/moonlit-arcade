@@ -88,6 +88,10 @@ function headdress(c){
         animations.push((t,p,a)=>knot.rotation.set(.24+.19*sin(t*2.16+s)+.49*a,s*.19,s*(.18+.14*cos(t*1.87)+.44*p)))
       }
     }
+    if(key==='dancer'){
+      loop(head,metal,s*8.02,157.32,2.08,2.36,.151,.12,s*.376)
+      gem(head,iris,s*8.02,154.92,2.11,.423,2.8)
+    }
     if(marine||holy||key==='oracle'||key==='volt'||key==='thread'){
       for(let i=0;i<3;i++){
         const tip=joint(head,s*8.78,169,-.1)
@@ -302,7 +306,7 @@ export function vestments(c){
     const r=.002*cos(26*a)+v*v*(frill?.012:.002)
     return [...point(a,y,.005+r),u,.99-.298*(1-v)]
   }
-  if(!kimono&&!shell&&!flower){
+  if(!kimono&&(!shell||key==='coral')&&!flower){
     add(breast,lace,grid(120,12,collar,true))
     for(const v of [.07,.92])trail(breast,metal,t=>collar(t,v).slice(0,3),.00165,106)
   }
@@ -350,6 +354,15 @@ function sleeves(c){
     add(arm,exposed?skin:silk,rings(rows,30,39))
     add(elbow,skin,rings([[-.253,.021,.023],[-.21,.023,.025],[-.112,.032,.036],[-.061,.037,.039],[0,.032,.034],[.025,.014,.016]],28,27))
     if(key==='moonfox')continue
+    if(['coral','horologe','bishop','queen','rose','oracle'].includes(key)){
+      const sleeve=(u,v)=>{
+        const a=u*tau,y=-.303+.198*v+.013*cos(a*3)*v
+        const [w,d,z,x]=sample(rows,y)
+        return [x+(w+.002)*sin(a),y,z+(d+.003)*cos(a),u,v]
+      }
+      add(arm,c.roseScale||(key==='rose'?silk:key==='horologe'?guard:lining),grid(46,19,sleeve,true))
+      for(const v of [.868,.99])trail(arm,metal,t=>sleeve(t,v).slice(0,3),.00183,54)
+    }
     if(cut==='fur'){
       for(let j=0;j<24;j++){
         const a=j*tau/24
@@ -419,7 +432,12 @@ function sleeves(c){
       add(cuff,cut==='shrine'?ivory:silk,grid(48,24,sleeve,true))
       for(const v of [.03,.081])trail(cuff,lining,t=>sleeve(t,v).slice(0,3),.005,54)
     }else{
-      add(elbow,maid||cut==='silk'||cut==='gala'?lace:guard,grid(48,25,armlet,true))
+      const glove=c.roseScale||(maid||cut==='silk'||cut==='gala'||key==='queen'?lace:guard)
+      if(key==='dancer'){
+        for(const v of [.054,.114,.72])trail(elbow,metal,t=>armlet(t,v).slice(0,3),.0032,47)
+        continue
+      }
+      add(elbow,glove,grid(48,25,armlet,true))
       for(const v of [.025,.128,.879,.989])trail(elbow,metal,t=>armlet(t,v).slice(0,3),.0022,54)
       for(const j of sides)trail(elbow,metal,t=>armlet(.5+j*t*.92,t).slice(0,3),.0015,48)
       if(heavy)jewelry(elbow,c,0,-.079,.047,.016)

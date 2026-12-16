@@ -6,6 +6,7 @@ function part(rise,seconds,lead,guard,gesture,hit,catchPose,open,follow,charge,f
 }
 const cast={
   // 月下回廊
+  moonfox3:part('pirouette',1.19,1,'fanCall','fanGuard','twist','veil','waltz','twins','lure','eclipse',4.24,'fan'),
   moonfox: part('veil',1.34,-1,'fanGuard','fanCall','flinch','waltz','fan','lure','twins','eclipse',4.65,'fan'),
   ember:   part('spring', .89,1,'brand','roar','reel','edge','rend','pulse','circle','meteor',2.28,'drag'),
   thread:  part('puppet',1.24,-1,'marionette','twin','buck','curl','pluck','snare','shear','loom',3.65,'clutch'),

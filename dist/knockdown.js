@@ -12,6 +12,7 @@ function pose(base,lead,pitch,twist,roll,right,left,gaze,spread=0,slide=0){
 const landings={
   // 月下回廊
   moonfox:   pose('fold',  1,32,-37,-16,'veil','reach',-13,.04,.06),
+  moonfox3:  pose('slide',-1,46, 31, -9,'veil','floor',-17,.085,-.035),
   ember:     pose('lunge', 1,61,-21, 19,'floor','drag', 9,.04,.11),
   thread:    pose('knees',-1,42, 19, -8,'string','loose',-17,-.06,-.04),
   tide:      pose('tide', -1,44, 32,-12,'grip','oar',14,.04,.08),

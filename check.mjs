@@ -20,7 +20,7 @@ const textures=[...portraitMaps,...worldMaps]
 assert.deepEqual(readdirSync('dist/textures').filter(s=>s.endsWith('.webp')).sort(),textures.map(k=>k+'.webp').sort())
 assert.equal(new Set(textures.map(k=>k.split('-').pop())).size,textures.length)
 const castle=buildCastle(scene,area,kit,lighting(scene,{}))
-assert.deepEqual([area.zones.size,area.tiles.size,area.arches.length],[52,205,63])
+assert.deepEqual([area.zones.size,area.tiles.size,area.arches.length],[53,207,64])
 const visited=new Set(),queue=[area.at(0,0)]
 let routes=0
 while(queue.length){
@@ -45,8 +45,8 @@ while(queue.length){
     if(allowed)queue.push(next)
   }
 }
-assert.equal(visited.size,205)
-assert.equal(routes,126)
+assert.equal(visited.size,207)
+assert.equal(routes,128)
 assert.equal(area.walls.filter(w=>w.exit).length,4)
 assert.equal(area.steps.filter(s=>s.large).length,16)
 assert.equal(new Set(Array.from(area.zones.values(),z=>z.level)).size,4)
@@ -209,4 +209,4 @@ for(const [frames,wish,turn] of [[47,1.69,0],[15,.36,1],[51,4.15,0],[7,0,0],[39,
 y.root.updateMatrixWorld(true)
 assert(contacts().every(h=>Math.abs(h)<.0015),'both heels settle after braking')
 console.log(heads.toFixed(2)+' heads, unit skin weights, grounded boots, '+textures.length+' local textures.')
-console.log('All 205 cells reachable, 126 door directions tested, intact walls, '+triangles+' character triangles.')
+console.log('All 207 cells reachable, 128 door directions tested, intact walls, '+triangles+' character triangles.')

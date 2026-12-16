@@ -5,7 +5,8 @@ export {disciplines}
 
 export const opponents=regions.map(({id})=>[
   'lord_'+id,...(id?Array.from({length:10},(_,i)=>'mob_'+id+'_'+i):G.court.roster),
-  ...[0,1,2].map(i=>'secret_'+id+'_'+i)
+  ...[0,1,2].map(i=>'secret_'+id+'_'+i),
+  ...id?[]:['secret_0_3']
 ])
 
 // Run a single real opponent on a disposable copy. Never enter a campaign room.

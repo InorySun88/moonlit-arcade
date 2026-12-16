@@ -1,8 +1,8 @@
 import * as T from './vendor/three.js'
-import {V,PI,tau,cos,sin,abs,max,min,grid,ellipsoid,rings} from './geometry.js'
+import {V,PI,tau,cos,sin,abs,max,min,grid,ellipsoid,rings,lerp} from './geometry.js'
 
 // Local head coordinates are centimetres. Everything below the collar is modelled in metres.
-export function regalia({design,trial,arms,breast,head,hair,neck,torso,animations,cloth,velvet,satin,ivory,black,gold,darkGold,light,iris,core,
+export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,landing,animations,cloth,velvet,satin,ivory,black,gold,darkGold,light,iris,core,
   is,has,add,ball,gem,horn,loop,rod,trail,joint,lining,silk,metal,guard,scales,sweep}){
   const sides=[-1,1]
   const ranged=is('raven','fox','moth','mermaid','tide','shrine','bishop','gorgon','seal','oracle','lotus','python','spore','sand','weaver','rose','volt','horologe','butterfly','kelpie')
@@ -32,6 +32,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
   }
   if(has('cloak')||is('queen','rider','knight','bishop','volt','ash','dream')){
     const cape=joint(breast,0,.434,-.058)
+    cape.name='cloak'
     const edge=(u,v)=>{
       const x=u*2-1
       return [x*(.21+.621*v),-1.33*v+.196*x*x*v+.027*sin(19*u),-.039-.397*v-.181*v*v+.094*sin(u*29)*(.29+v)]
@@ -39,12 +40,16 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
     add(cape,lining,grid(73,27,(u,v)=>[...edge(u,v),u*2,v]))
     for(const u of [0,.04,.96,1])trail(cape,gold,t=>edge(u,t))
     trail(cape,gold,t=>edge(t,.96),.009,54)
-    animations.push((t,p,a)=>{cape.rotation.set(.15*sin(t)+.54*a-.14*p,.192*cos(1.4*t)-.45*a,.1*sin(t*2))})
+    animations.push((t,p,a,h,d,move,beat,aim,low)=>{
+      cape.rotation.set(lerp(.15*sin(t)+.54*a-.14*p,(landing?.pitch||0)*-.92+.663,low),
+        (.192-.138*low)*cos(1.4*t)-.45*a+.25*low,(.1-.082*low)*sin(t*2))
+      cape.scale.y=1-.548*low
+    })
   }
 
   // Nonhuman lower bodies use separate articulated joints, including the spider's eight legs.
   if(is('python')){
-    const coil=joint(torso)
+    const coil=joint(lower)
     const curve=t=>{
       const a=t*PI*3.4+.18
       return [sin(a)*(.38+.57*t)*min(1,t*3.8),.982-.78*sin(min(1,t*1.42)*PI/2)+.49*t**10,
@@ -68,7 +73,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
     animations.push((t,p,a)=>coil.rotation.y=.087*sin(t)+.2*p-.28*a)
   }
   if(is('weaver','mantis','scorpion')){
-    const spider=is('weaver'),shell=joint(torso,0,.635,-.15)
+    const spider=is('weaver'),shell=joint(lower,0,.635,-.15)
     const carapace=scales(velvet.color),mantis=is('mantis')
     ball(shell,carapace,0,-.018,-.233,mantis?.301:.442,.401,.58,37)
     ball(shell,silk,0,.03,.096,.31,.324,.292,33)
@@ -97,10 +102,11 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
         horn(step,black,[0,0,0,.068],[s*.207,-.5,dz*.16,.062],[s*.218,-.92,dz*.25,.026],[s*.151,-1.046,dz*.29,.001])
         horn(step,light,[s*.041,-.013,.038,.012],[s*.226,-.52,dz*.16+.054,.007],[s*.202,-.913,dz*.26+.03,.001])
         gem(step,iris,0,.011,.06,.046,1.36)
-        animations.push((t,p,a,h,d)=>{
-          const stride=.077*sin(t*2.1+j*2.2)+.246*p-.28*a
-          start.rotation.set(stride,.063*sin(t+j)+a*dz,s*(.34*d+.091*stride))
+        animations.push((t,p,a,h,d,move,beat,aim,low)=>{
+          const stride=(.077*sin(t*2.1+j*2.2)+.246*p-.28*a)*(1-low)
+          start.rotation.set(stride,.063*sin(t+j)+a*dz+low*dz*s*.61,s*(.16*low+.091*stride))
           step.rotation.x=-.91*stride
+          step.rotation.z=-s*.42*low
         })
       }
       for(let i=0;i<3;i++){
@@ -112,7 +118,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
   }
   if(is('lotus','rose')){
     const root=is('rose')
-    const blossom=joint(torso,0,.74,0)
+    const blossom=joint(lower,0,.74,0)
     if(root)for(const s of sides)for(let i=0;i<4;i++){
       const d=i*.189-.32
       horn(blossom,darkGold,[s*.08,.29,-.05,.137],[s*(.103+i*.044),-.115,d,.091],
@@ -129,14 +135,15 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
       add(petal,i%2?silk:lining,grid(15,22,leaf))
       for(const u of [.28,.5,.72])trail(petal,u===.5?metal:cloth,t=>leaf(u,t),.0024,21)
       for(const u of [0,1])trail(petal,i%3?gold:light,t=>leaf(u,t),.0038,14)
-      animations.push((t,p,a)=>petal.rotation.x=(i%2 ? .65:.08)+.086*sin(t*1.6+i)-.24*p+.57*a)
+      animations.push((t,p,a,h,d,move,beat,aim,low)=>petal.rotation.x=
+        lerp((i%2 ? .65:.08)+.086*sin(t*1.6+i)-.24*p+.57*a,1.12+.32*cos(3*a+i),low))
     }
     if(!root)for(let i=0;i<5;i++)loop(blossom,i%2?light:gold,0,-.69+.094*i,0,.692-.126*i,.008,PI/2)
     animations.push((t,p,a)=>{blossom.rotation.y=.12*sin(t)+a*.82;blossom.position.y=.749+(root?0:.081*sin(t*2)+.11*p)})
   }
   if(is('sand')){
     for(let i=0;i<7;i++){
-      const spiral=joint(torso)
+      const spiral=joint(lower,0,.116)
       const path=t=>{const a=t*7.7+i*.84,r=.088+.23*t+.094*sin(t*PI*2)
         return [sin(a)*r,t,cos(a)*r]}
       add(spiral,i%2?gold:cloth,grid(4,42,(u,v)=>{
@@ -149,7 +156,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
 
   // Signature features stay readable in silhouette, including from the side of the arena.
   if(is('scorpion')){
-    const hook=joint(torso,-.03,.56,-.32)
+    const hook=joint(lower,-.03,.56,-.32)
     const path=t=>[-.62*sin(t*2.18),.72-.68*cos(PI*t*1.12),-.14-.66*sin(t*4.14)]
     const tangent=V()
     for(let i=0;i<11;i++){
@@ -177,7 +184,9 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
       oval(cage,i%2?velvet:gold,0,-.079*i,-.061*i,r,.132,r)
     }
     horn(cage,iris,[0,-.47,-.36,.081],[0,-.61,-.48,.037],[0,-.869,-.597,.001])
-    animations.push((t,p,a)=>cage.rotation.set(.141*sin(5*t)-.34*p+1.22*a,.61*sin(1.84*t),-.063*sin(3*t)))
+    animations.push((t,p,a,h,d,move,beat,aim,low)=>{
+      cage.rotation.set(lerp(.141*sin(5*t)-.34*p+1.22*a,1.044,low),.61*sin(1.84*t),-.063*sin(3*t))
+    })
   }
   if(is('wolf','cat','kelpie','tiger')){
     const cat=is('cat','tiger'),horse=is('kelpie')
@@ -197,7 +206,11 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
           gem(tail,iris,s*.752,.426,-.123,.053)
         }else for(let j=0;j<11;j++)horn(tail,satin,[.169,-.31,-.27,.081],[.554,-.25+.112*sin(j),-.28+.154*cos(j),.086],[.86+.055*sin(j),.144+.1*cos(j),-.211,.002])
       }
-      animations.push((t,p,a,h,d)=>tail.rotation.set(.088*sin(t*1.75)+.27*p,-.16*s+.42*sin(1.81*t)+.43*a,s*(.17*sin(t*2.2+s)+.23*p-.23*a-.51*d)))
+      animations.push((t,p,a,h,d,move,beat,aim,low)=>{
+        tail.position.y=.911+.074*low
+        tail.rotation.set(lerp(.088*sin(t*1.75)+.27*p,horse?1.318:.584,low),
+          -.16*s+(.42-.29*low)*sin(1.81*t)+.43*a,s*lerp(.17*sin(t*2.2+s)+.23*p-.23*a-.51*d,.356+.093*sin(t),low))
+      })
     }
   }
   if(is('spore')){
@@ -308,7 +321,7 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
       a.rotation.z=i*2.1
       gem(a,core,.66+.085*i,0,0,.041,2)
     }
-    animations.push((t,p,a)=>{halo.rotation.z=(is('horologe')?-1:1)*(.16*t+.5*p-1.26*a);halo.scale.setScalar(1+.18*p-.1*a)})
+    animations.push((t,p,a,h,d,move,beat,aim,low)=>{halo.position.y=1.49+.172*low;halo.rotation.z=(is('horologe')?-1:1)*(.16*t+.5*p-1.26*a);halo.scale.setScalar(1+.18*p-.1*a)})
   }
 
   // Place both hands on the moving grip. Solve the two rigid arm segments from each
@@ -471,7 +484,10 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
       const curve=(u,v)=>[s*(.1+v*.54+.27*sin(6*v)),.187*cos(v*5)-v*.51,.33*sin(v*6)+u*.136-.49*v]
       add(sash,s===-1?cloth:velvet,grid(4,30,curve))
       for(const u of [0,1])trail(sash,gold,t=>curve(u,t),.005)
-      animations.push((t,p,a)=>sash.rotation.y=s*(.31*sin(t*2)+.33*p-.77*a))
+      animations.push((t,p,a,h,d,move,beat,aim,low)=>{
+        sash.rotation.y=s*(.31*sin(t*2)+.33*p-.77*a)
+        sash.scale.setScalar(1-.416*sin(PI*low))
+      })
     }else if(is('weaver')){
       if(s===1){
         for(const j of sides)horn(grip,velvet,[0,0,0,.021],[j*.311,.079,0,.03],[j*.596,-.017,0,.01])
@@ -518,6 +534,8 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
     animations.push((t,p,a)=>{seal.scale.setScalar(max(.001,p*(1-a*.84)));seal.rotation.z=t+1.49*a})
   }
 
+  const held=blade||staff||is('kelpie')
+  if(held)polearm.name='prop'
   const swing=V()
   animations.push((t,p,a,h,d,move,beat,aim)=>{
     const follow=move.endsWith('_pursuit'),release=move.includes('_burst')||move.includes('_limit')||move.startsWith('phase_')
@@ -553,7 +571,6 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
       swing.lerp(target.normalize(),a).normalize()
     }
     // Constrain the grip itself before bending either arm, keeping both hands in contact.
-    const held=blade||staff||is('kelpie')
     if(held)for(let i=0;i<2;i++)for(const {s,arm} of arms)if(two||s===1){
       target.copy(polearm.position).addScaledVector(swing,two ? .131*s:0).sub(arm.position)
       const r=target.length()
@@ -580,5 +597,6 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,animation
   })
   const orbit=is('rose','spore','lotus','butterfly','oracle')?1:is('horologe','sand','weaver','python')?-1:0
   const lift=is('volt','seal','weaver')?0:is('kelpie','python')?-.48:is('lotus','rose','oracle','spore')?1.16:.53
-  return {ranged,flying,heavy,key:design.key,orbit,arc:lift}
+  const prop=held?{polearm,reach,two,heel:blade?.269:is('maid')?1.16:is('kelpie')?.63:.861}:null
+  return {ranged,flying,heavy,key:design.key,orbit,arc:lift,prop}
 }

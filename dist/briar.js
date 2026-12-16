@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {V,tau,PI,sin,cos,abs,max,lerp,grid,rings,random} from './geometry.js'
 import {rosette} from './atelier.js'
-import {placeLimb} from './footwork.js'
+import {reachHand} from './footwork.js'
 
 function millinery(c){
   const {head,add,trail,joint,horn,material,metal,crimson,wine,iris,gem,beads,look}=c
@@ -53,15 +53,15 @@ function millinery(c){
 
 function thornlight(c){
   const {torso,joint,add,trail,crimson,iris,core}=c
-  const magic=joint(torso)
+  const magic=joint(torso),wreath=joint(magic)
   magic.name='wild roses'
   const rand=random(1991)
   const edge=new T.MeshBasicMaterial({color:new T.Color(3.2,.041,1.43),transparent:true,opacity:.74,
     depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending})
   const leaves=[]
   for(let i=0;i<4;i++){
-    const arc=joint(magic)
-    arc.rotation.set(.174*sin(i*4.41),i*1.77,.21*cos(i*2.26))
+    const arc=joint(wreath)
+    arc.rotation.set(.092*sin(i*4.41),i*1.77,.107*cos(i*2.26))
     const path=(t,w)=>{
       const a=t*4.35,r=.92+.233*i+.173*sin(t*PI*2.3)+w
       return [sin(a)*r,.066+.69*t*t+.073*sin(11*t)+w*.63,cos(a)*r]
@@ -82,9 +82,10 @@ function thornlight(c){
   return (t,low,stage)=>{
     magic.visible=stage>=2
     if(!magic.visible){magic.scale.setScalar(.001);return}
-    magic.position.y=-torso.position.y+.012
+    magic.position.y=-torso.position.y+.103+.049*low
     magic.rotation.y=t*(stage===3?1.96:1.28)
     magic.scale.setScalar(.61+.23*low+.23*(stage===3))
+    wreath.scale.y=1-.49*low
     for(const {leaf,r,w,phase,lift} of leaves){
       const a=phase+t*w,h=(lift+t*.47)%1
       leaf.position.set(r*cos(a),2.43*h,r*sin(a))
@@ -115,22 +116,9 @@ export function briarWitch(c){
   gem(thorn,edge,0,.164,0,.017,1.8)
   add(thorn,glow,grid(5,17,(u,v)=>[(u-.5)*.053*(1-v),-.072-.785*v,.012*sin(PI*u)*(1-v)]))
   trail(thorn,core,t=>[.001,-.09-.757*t,.014*(1-t)],.003)
-  const pole=V(),goal=V(),rotation=new T.Quaternion(),inv=new T.Quaternion(),angle=new T.Euler()
+  const pole=V(),rotation=new T.Quaternion(),inv=new T.Quaternion(),angle=new T.Euler()
   const ground=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(V(0,-1,0),V(0,0,-1),V(1,0,0)))
-  // Work in the body frame so the same gesture follows an enemy at any world scale.
-  function reach(chain,point,outward,wrist,f){
-    const {arm,elbow,palm}=chain
-    shoulder.copy(arm.quaternion);lower.copy(elbow.quaternion);hand.copy(palm.quaternion)
-    goal.copy(point).sub(torso.position).applyQuaternion(inv.copy(torso.quaternion).invert())
-    goal.sub(breast.position).applyQuaternion(inv.copy(breast.quaternion).invert())
-    rotation.copy(inv).multiply(wrist)
-    placeLimb(arm,elbow,palm,goal,outward.applyQuaternion(inv),rotation)
-    arm.quaternion.slerp(shoulder,1-f)
-    elbow.quaternion.slerp(lower,1-f)
-    palm.quaternion.slerp(hand,1-f)
-  }
   const point=V(),orient=new T.Quaternion()
-  const shoulder=new T.Quaternion(),lower=new T.Quaternion(),hand=new T.Quaternion()
   return (t,p,a,h,d,low,stage)=>{
     const breath=.009*sin(2.18*t)
     lightning(t,low,stage)
@@ -147,21 +135,25 @@ export function briarWitch(c){
     thorn.rotation.set(-1.347-.93*p+.728*a,.04,1.32-1.06*a)
     const ready=(1-low)*(1-d)*(1-a)*(1-p)
     if(ready>.001){
-      reach(held,point.set(.431,.967+breath,.221),pole.set(.77,.68,-1),orient.setFromEuler(angle.set(-.084,-.47,-.063)),ready)
+      reachHand(c,held,point.set(.431,.967+breath,.221),pole.set(.77,.68,-1),orient.setFromEuler(angle.set(-.084,-.47,-.063)),ready)
       thorn.rotation.set(lerp(thorn.rotation.x,-.523,ready),.06,lerp(thorn.rotation.z,.38,ready))
     }
     if(low<.001)return
+    if(c.trial>0){
+      thorn.rotation.set(lerp(thorn.rotation.x,c.trial===1?-.91:-.37,low),.09,lerp(thorn.rotation.z,.28,low))
+      return
+    }
     rotation.setFromEuler(angle.set(1.232+breath,-.064,.346,'ZXY'))
     breast.quaternion.slerp(rotation,low)
     inv.copy(breast.quaternion).invert()
     rotation.setFromEuler(angle.set(-.048+breath,.125,.198,'ZXY')).premultiply(inv)
     neck.quaternion.slerp(rotation,low)
-    hair.rotation.set(lerp(hair.rotation.x,.802+.056*sin(1.86*t),low),
+    hair.rotation.set(lerp(hair.rotation.x,1.355+.028*sin(1.86*t),low),
       lerp(hair.rotation.y,.415+.063*sin(t),low),lerp(hair.rotation.z,-.599+.043*cos(t*2.1),low))
     front.rotation.x-=.047*low
     eyes.value.set(2.17*sin(t),-5.27,eyes.value.z*.27)
-    reach(free,point.set(-.068,.022,.542),pole.set(-1,.24,-.13),ground,low)
-    reach(held,point.set(.503,.456+breath,.53),pole.set(.87,1,-.76),orient.setFromEuler(angle.set(-.369,-.17,.019)),low)
+    reachHand(c,free,point.set(-.068,.022,.542),pole.set(-1,.24,-.13),ground,low)
+    reachHand(c,held,point.set(.503,.456+breath,.53),pole.set(.87,1,-.76),orient.setFromEuler(angle.set(-.369,-.17,.019)),low)
     thorn.rotation.set(lerp(thorn.rotation.x,-.787,low),lerp(thorn.rotation.y,.102,low),lerp(thorn.rotation.z,.222,low))
   }
 }

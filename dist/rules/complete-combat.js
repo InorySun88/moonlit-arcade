@@ -33,7 +33,7 @@ H.syncStats=s=>{base.syncStats(s);if(!s.souls)return;let fixed=0,pct=0;for(const
 H.applyContent=data=>{data=R.withoutMana(T.normalizeCatalog(K.normalize(data)));const revision=base.applyContent(data);for(const [id,d]of Object.entries(data.cards||{})){if(d.kind==='gray'){G.GRAY[id]={...d,max:d.maxLevel};delete G.RED[id];}if(d.kind==='boss'){G.BLUE[id]=d;delete G.RED[id];}if(d.kind==='material'||d.kind==='gold')delete G.RED[id];}return revision;};
 function definition(s,id){return s.battle?.cardData?.[id]||content().cards[id]||G.SOULS[id];}
 function actorHP(s){return s.battle?.summon?s.battle.summon.hp:s.hp;}
-function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=hp;}
+function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=s.battle?.sparring?Math.max(1,hp):hp;}
 function actorMax(s){return s.battle?.summon?s.battle.summon.maxhp:s.maxhp;}
 function actorAtk(s){return s.battle?.summon?.atk??(s.battle?.morph?Math.round(s.atk*1.25):s.atk);}
 function record(s,type,data={}){const b=s.battle;if(b)(b.events??=[]).push({type,turn:b.turn,...copy(data)});}
@@ -245,8 +245,10 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  if(violet){e.violet-=violet;damage-=Math.ceil(violet/factor);}
  const shield=Math.min(b.enemyBlock||0,damage);
  b.enemyBlock-=shield;
- damage=Math.min(oldHp,damage-shield);
- b.hp-=damage;b.damageDealt+=damage;b.turnDamage=(b.turnDamage||0)+damage;
+ // An endless target stays in the selected phase. Count the full hit, including overkill.
+ damage-=shield;
+ if(b.sparring!=='infinite'){damage=Math.min(oldHp,damage);b.hp-=damage;}
+ b.damageDealt+=damage;b.turnDamage=(b.turnDamage||0)+damage;
  record(s,'damage',{source:ctx.source||'player',skillId:ctx.card?.id||b.resolvingCard||'effect',skillOrigin:ctx.card?.origin||ctx.card?.effect||ctx.card?.id||'effect',target:e.instanceId,templateId:e.monsterId,hit:ctx.hit||1,raw,postDefense:full,final:damage+shield+violet,hp:damage,shield,critical:crit,weakness:affinity>1,
   ...(violet?{violet,violetLeft:e.violet}:{}),...(vulnerable?{vulnerable}:{})});
  const damageEvent=b.events.at(-1);
@@ -337,7 +339,7 @@ function afterAction(s,ended=false){
   if(b.summon)leaveSummon(s,'death');
   if(actorHP(s)<=0)return G.defeat(s);
  }
- if(!b.enemies.some(e=>e.hp>0))return G.victory(s);
+ if(!b.enemies.some(e=>e.hp>0))return b.sparring?yes():G.victory(s);
  if(b.enemies[b.enemyIndex]?.hp<=0)G.selectEnemy(s,b.enemies.findIndex(e=>e.hp>0));
  if(b.shieldTurn!==b.turn&&b.enemies.some(e=>e.hp>0&&e.thresholdQueue?.length)){
   if(!ended&&!b.pendingSummonTurn){

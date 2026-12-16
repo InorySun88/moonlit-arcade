@@ -3,7 +3,7 @@ import {regions} from './regions.js'
 import {clamp,fade,lerp} from './geometry.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
-import {practice} from './practice.js'
+import {practice,opponents} from './practice.js'
 import {cardRule,category,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock} from './combos.js'
 import {createSatchel,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
 
@@ -12,6 +12,7 @@ const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
 const button=(action,label,css='',reason='')=>'<button data-act="'+html(action)+'" class="'+css+'"'+
   (reason?' aria-disabled="true" title="'+html(reason)+'"':'')+'>'+label+'</button>'
 const hintKey=(key,label)=>'<kbd>'+html(key)+'</kbd>'+html(label)
+const shortName=name=>html(name.replace(/^(秘王|镜影|遗忘者)·.*·/,'$1·'))
 const bar=(amount,total,kind='',limit)=>'<span class="hpTrack '+kind+'"><i style="width:'+Math.max(0,100*amount/Math.max(1,total))+'%"></i>'+(limit||[]).map(t=>'<span class="bloodMark" style="left:'+t.hp*100+'%"></span>').join('')+'</span>'
 const hp=(id,amount,total,limit)=>'<span class="hp" data-hp="'+html(id)+'"><span><b>'+amount+'</b> / '+total+'</span>'+bar(amount,total,'',limit)+'</span>'
 function violetBar(id,n,total){
@@ -40,6 +41,41 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     oldSpeed=speed;speed=1
     begin()
   })
+  const picker=$('sparring'),match=$('match'),district=$('district')
+  district.innerHTML=regions.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')
+  function rivals(){
+    const current=s.battle.enemies[0].monsterId
+    const ids=opponents[district.value]
+    $('rivals').innerHTML=ids.map(id=>{
+      const name=catalog.monsters[id].name
+      return '<label title="'+html(name)+'"><input type="radio" name="foe" value="'+id+'" aria-label="'+html(name)+'">'+
+        '<img alt="" src="'+illustration(id)+'"><span>'+shortName(name)+'</span></label>'
+    }).join('')
+    match.elements.foe.value=ids.includes(current)?current:ids[0]
+    $('rivals').scrollTop=0
+  }
+  district.onchange=rivals
+  function opponentsMenu(){
+    release();command('cancel')
+    const b=s.battle
+    district.value=catalog.monsters[b.enemies[0].monsterId].zone
+    match.elements.phase.value=trip.startPhase
+    match.elements.health.value=b.sparring
+    rivals()
+    picker.showModal()
+    $('rivals').querySelector(':checked').parentNode.scrollIntoView({block:'nearest'})
+  }
+  match.onsubmit=e=>{
+    e.preventDefault()
+    if(!trip.style)return
+    const {foe,health,phase}=match.elements
+    picker.close()
+    duel.close()
+    trip.match(foe.value,health.value,+phase.value)
+    s=trip.state
+    $('numbers').replaceChildren()
+    begin()
+  }
   function fieldUI(){
     if(!trip.active)return
     const prompt=trip.prompt(),r=trip.current(),lord=isLord(r)
@@ -125,7 +161,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     partyStatus(b)
     if(trip.style){
       $('turn').innerHTML='<span>演武场</span><em>不计入进度</em>'
-      $('adversaries').innerHTML='<div class="practiceFoe">'+html(b.enemies[0].name)+'<em>演武幻影</em></div>'
+      const u=b.enemies[0],endless=b.sparring==='infinite',mode=endless?'∞ 无限血量':'击败重生'
+      $('adversaries').innerHTML=button('opponents','<span class="rivalName">'+shortName(u.name)+'</span><strong>换敌</strong>'+
+        (endless?'<span class="hp"><span>伤害 <b data-tally>'+b.damageDealt+'</b></span>'+bar(1,1)+'</span>':
+          hp(u.instanceId,u.hp,u.maxhp,catalog.monsters[u.monsterId].thresholds))+
+        (u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+
+        '<em>'+mode+(u.shattered?' · 虚弱':u.stage?' · '+Math.round(u.stage.hp*100)+'%':'')+'</em>','practiceFoe')
       $('order').hidden=true
     }else{
       $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.wave>1||b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
@@ -185,8 +226,9 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         status()
       }
       $('remedies').innerHTML=button('deal','流派试战','tryArt')+button('custom','我的牌组','tryArt')
-      end.innerHTML='<span>连招演示</span><small>COMBO</small>'
-      end.setAttribute('aria-label','连招演示（空格）')
+      const shield=b.shieldTurn===b.turn
+      end.innerHTML=shield?'<span>结束回合</span><small>'+(b.enemies[0].violet?'释放蓄力':'解除虚弱')+'</small>':'<span>连招演示</span><small>COMBO</small>'
+      end.setAttribute('aria-label',shield?'结束回合（空格）':'连招演示（空格）')
       end.classList.remove('needed')
       return
     }
@@ -463,11 +505,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(c.release)hud.querySelector('[data-violet="'+c.source+'"]')?.remove()
     skill.style.setProperty('--tone',hex(c.tint||0xffdea2))
     skill.className=c.kind+(c.bond?' inFlow':'')+(c.form===5?' sheathing':'')+(c.technique?' unleashed':'')
-    if(c.kind==='portrait'||c.briar)$('numbers').replaceChildren()
-    if(c.kind==='intro'||c.kind==='veil')hud.classList.add('busy')
+    if(c.kind==='portrait'||c.rupture)$('numbers').replaceChildren()
+    if(c.kind==='intro'||c.kind==='veil'||c.kind==='warning')hud.classList.add('busy')
     cast.hidden=true
     if(!motion||reduced.matches)return
     const cut=c.kind==='portrait'
+    if(c.rupture)skill.classList.add('omenTitle','rupture')
     const omen=monster?.phases&&(c.kind==='intro'||c.kind==='warning'||c.kind==='break'&&c.phase)
     const flight=c.kind==='strike'&&card&&(!c.special||c.id==='katana_isshin'&&c.self)
     if(!cut&&!omen&&!flight)return
@@ -475,7 +518,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(!art)return
     if(flight)launchRect=launchRects.get(c.instance)
     cast.removeAttribute('style')
-    cast.className=duo?'duo':flight?'flight':cut?'split':c.briar?'omen briar':'omen'
+    cast.className=duo?'duo':flight?'flight':cut?'split':c.rupture?'omen rupture':'omen'
     cast.style.setProperty('--art','url("'+art+'")')
     cast.style.setProperty('--tone',hex(c.tint||0xff457b))
     cast.innerHTML='<i></i>'
@@ -488,7 +531,6 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       cast.insertAdjacentHTML('beforeend','<i></i>')
     }
     if(omen)skill.classList.add('omenTitle')
-    if(c.briar)skill.classList.add('briar')
     if(!flight){
       skill.classList.add('illustrated')
       skill.style.setProperty('--reveal',0)
@@ -512,7 +554,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     }else{
       const enter=fade(q,0,.21),exit=fade(q,.79,1)
       skill.style.setProperty('--reveal',enter-exit)
-      cast.style.opacity=enter-(cast.classList.contains('briar')?fade(q,.32,.58):exit)
+      cast.style.opacity=enter-(cast.classList.contains('rupture')?fade(q,.32,.58):exit)
       cast.style.setProperty('--sweep',1-enter+exit)
       cast.style.setProperty('--zoom',1.13-.11*q)
       cast.style.setProperty('--change',fade(q,.34,.53))
@@ -579,6 +621,9 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       const b=node.querySelector('b'),max=Number(b.parentNode.textContent.split('/')[1])
       b.textContent=Math.min(max,Math.max(0,Number(b.textContent)+(heal?d:-d)))
       node.querySelector('i').style.width=100*Number(b.textContent)/max+'%'
+    }else if(trip.style&&h.type==='damage'){
+      const tally=hud.querySelector('[data-tally]')
+      if(tally)tally.textContent=Number(tally.textContent)+d
     }
   }
   function result(){
@@ -606,6 +651,11 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     chain()
     if(trip.receipt){auto=false;clearTimeout(autoTimer);result();return}
     if(!s.battle)return
+    if(trip.style&&!s.battle.hp){
+      rehearsal(!trip.trial,false)
+      notice('击败 · 对手已重生')
+      return
+    }
     status()
     if(demo){
       const next=G.combos.hint(s)
@@ -639,8 +689,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     release()
     selection=-1
     $('comboGuide').hidden=true
-    hud.className=trip.style?'training':trip.current().type==='主Boss'?'throne':''
-    $('tipLine').textContent=trip.style?'1–9 自由试招　·　忽略热量限制　·　空格演示换武连招':tip
+    hud.className=trip.style?trip.trial?'trial':'training':trip.current().type==='主Boss'?'throne':''
+    $('tipLine').textContent=trip.style?practiceTip():tip
     queued=null
     hand.replaceChildren()
     chainBox.hidden=true
@@ -678,6 +728,9 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const saved=trip.leave()
     end();reset(saved);fieldUI()
   }
+  function practiceTip(){
+    return trip.trial?'热量试战　·　空格结束回合':'1–9 自由试招　·　忽略热量限制'
+  }
   function rehearsal(free,watch,custom){
     command('cancel')
     trip.endChain()
@@ -687,7 +740,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     duel.equip(trip.style)
     hud.classList.toggle('training',free)
     hud.classList.toggle('trial',!free)
-    $('tipLine').textContent=free?'1–9 自由试招　·　忽略热量限制　·　空格演示换武连招':'热量试战　·　建议出牌会高亮　·　空格结束回合'
+    $('tipLine').textContent=practiceTip()
     chainBox.hidden=true
     hand.replaceChildren()
     status()
@@ -700,6 +753,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(!code)return
     const [type,value]=code.split(' ')
     if(type==='exitPractice'&&trip.style){end();fieldUI();return}
+    if(type==='opponents'&&trip.style)return opponentsMenu()
     if(type==='settings')return preferences()
     if(type==='sound')return sound().then(voice)
     if(type==='skip')return duel.skip()
@@ -718,7 +772,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       if(duel.locked)return
       if(type==='free')return rehearsal(true,false)
       if(type==='deal'||type==='watch'||type==='custom')return rehearsal(false,type==='watch',trip.trial?undefined:type==='custom')
-      if(type==='endTurn')return trip.trial?act({type:'endTurn'}):rehearsal(false,true)
+      if(type==='endTurn')return trip.trial||s.battle.shieldTurn===s.battle.turn?act({type:'endTurn'}):rehearsal(false,true)
       return
     }
     if(type==='target')return act({type:'selectEnemy',index:+value})

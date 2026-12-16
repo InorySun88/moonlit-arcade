@@ -269,7 +269,7 @@ export function magic(scene,blade){
     blood.scale.set(r,r*(1.018-.36*low),r*(.683+.131*low))
     u.pulse.value=burst*burst+release*.48
     u.crack.value=1-(actor.integrity??1)
-    u.power.value=(1-.64*low)*(1-release)*(.67+.094*sin(3*t)+.32*burst)
+    u.power.value=(1-.794*low)*(1-release)*(.67+.094*sin(3*t)+.32*burst)
     u.time.value=t
   }
   // Petals, pieces of mirror and a curved light trace are all driven by real impact events.

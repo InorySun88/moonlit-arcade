@@ -417,6 +417,9 @@ console.log(won.length-4+' field encounters, lord victory, respawn lock and all 
 import * as T from './dist/vendor/three.js'
 import {createFoe} from './dist/foes.js'
 import {wardrobe} from './dist/wardrobe.js'
+const {opponents,practice,disciplines}=await import('./dist/practice.js')
+const playable=new Set(opponents.flat()),landings=new Set()
+assert.equal(playable.size,126)
 import {castellans as designs} from './dist/rules/castellans.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
@@ -444,15 +447,66 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
    m.root.updateMatrixWorld(true)
    m.root.traverse(o=>assert(o.matrixWorld.elements.every(Number.isFinite),id))
  }
- if(id.startsWith('secret_0_')){
-   const height=name=>m.root.getObjectByName(name).getWorldPosition(new T.Vector3()).y
+ if(playable.has(id)){
+   const bone=name=>m.root.getObjectByName(name)?.getWorldPosition(new T.Vector3())
+   const plates=[]
+   m.root.traverse(o=>{if(o.name.startsWith('armor '))plates.push(o)})
+   assert(plates.length>=6,id+' missing breakable armour')
+   m.pose(1)
+   const owner=plates.map(p=>p.parent)
+   const upright=bone('knee -1')
+   const signature=()=>['knee -1','knee 1','wrist -1','wrist 1','elbow -1','elbow 1']
+     .flatMap(name=>bone(name)?.toArray().map(n=>Math.round(n*25))||[]).join(',')
+   const standing=m.face.localToWorld(new T.Vector3(0,163,3)).y
+   // At 60 fps a flipped IK solution moves a wrist by half a metre in one frame.
+   const joints=['wrist -1','wrist 1','elbow -1','elbow 1'].map(name=>m.root.getObjectByName(name))
+   let previous
+   for(let f=0;f<=60;f++){
+     const t=f/60,q=t/2.24
+     m.pose(t,fade(q,0,.33),0,0,0,0,0,'phase_2',0,null,2,fade(q,.06,.417),q)
+     const current=joints.map(j=>j.getWorldPosition(new T.Vector3()))
+     if(previous)assert(current.every((pt,i)=>pt.distanceTo(previous[i])<.12),id+' arm discontinuity')
+     previous=current
+   }
    for(const t of [0,1.25,3.1]){
      m.pose(t,0,0,0,0,0,0,'phase_2',0,null,2,1)
-     assert(Math.abs(height('knee -1')-.064)<.005&&Math.abs(height('ankle 1')-.096)<.004,id)
-     assert(Math.abs(height('wrist -1')-.022)<.005&&height('wrist 1')>.41,id)
+     m.root.updateMatrixWorld(true)
+     const head=m.face.localToWorld(new T.Vector3(0,163,3))
+     assert(head.y>.325&&head.y<standing-.26,id+' lower the head')
+     assert(plates.every(p=>p.parent===m.root&&p.position.y>0&&p.visible),id+' loose plates')
+     for(const s of [-1,1]){
+       const knee=bone('knee '+s),foot=bone('ankle '+s)
+       if(knee){
+         const kneeling=Math.abs(knee.y-.064)<.004
+         assert(knee.y>.059&&(kneeling||Math.abs(foot.y-.096)<.005),id+' airborne leg')
+       }
+       assert(bone('wrist '+s).y>.016&&bone('elbow '+s).y>.044,id+' arm through floor')
+     }
+     if(id==='secret_0_0'){
+       assert(Math.abs(bone('knee -1').y-.064)<.005&&Math.abs(bone('wrist -1').y-.022)<.005)
+       assert(Math.abs(bone('ankle 1').y-.096)<.004&&bone('wrist 1').y>.41)
+     }
    }
-   m.pose(2,0,0,0,0,0,0,'',0,null,2,0)
-   assert(height('knee -1')>.3)
+   const pose=signature()
+   assert(!landings.has(pose),id+' repeats a landing')
+   landings.add(pose)
+   m.pose(3.1,0,0,0,0,1)
+   assert.equal(signature(),pose,id+' shield break')
+   // The head dips and elbows yield on defeat, but the base must stay fixed.
+   const support=bone('knee -1')||bone('shoulder -1')
+   m.pose(3.1,0,0,0,.49)
+   assert(support.distanceTo(bone('knee -1')||bone('shoulder -1'))<.039,id+' defeat')
+   assert(m.face.localToWorld(new T.Vector3(0,163,3)).y<standing-.26,id+' defeat height')
+   m.pose(2,0,0,0,0,0,0,'',0,null,2)
+   m.pose(2,0,0,0,0,1,0,'',0,null,2)
+   assert(plates.every(p=>!p.visible),id+' debris came back on stagger')
+   m.pose(2,0,0,0,0,1,0,'',0,null,3)
+   assert(plates.every(p=>!p.visible),id+' armour returned after phase 2')
+   m.pose(1)
+   assert(plates.every((p,i)=>p.visible&&p.parent===owner[i]),id+' armour did not reset')
+   if(upright)assert(upright.distanceTo(bone('knee -1'))<1e-5,id+' stance did not reset')
+ }
+ if(id.startsWith('secret_0_')){
    const foe={monsterId:id,violet:12,stage:{id:'phase_2'}}
    assert.equal(G.bossArtPhase({battle:{}},foe),'broken')
    foe.stage.id='phase_3'
@@ -460,11 +514,12 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
  }
  m.release()
 }
-console.log('All enemy variants have finite positions, normals and combat transforms.')
+assert.equal(landings.size,126)
+console.log('126 distinct grounded poses, breakable plates, recovery and finite enemy transforms.')
 
 // Sample the two actual combat cameras, including skip, phase change and release.
 import {createYinling} from './dist/yinling.js'
-import {solidKit} from './dist/geometry.js'
+import {solidKit,fade} from './dist/geometry.js'
 const vs=newRun(36,null)
 vs.begin()
 assert(vs.dispatch({type:'weaponDeck',cards:[...Array(15).fill('katana_basic'),...Array(3).fill('katana_combo'),'katana_leap','katana_swallow']}).ok)
@@ -617,7 +672,6 @@ distance.valueAsNumber=1.62;camera.aspect=1.62
 console.log('Nine giant lords, targeting and 72 camera framings passed.')
 
 // Exercise the real equipment, cards and motion clocks against a throwaway opponent.
-const {practice,disciplines}=await import('./dist/practice.js')
 for(const id of ['lord_0','secret_0_0','secret_0_1','secret_0_2']){
   const art=new Set(Object.keys(catalog.monsters[id].phases).map(phase=>illustration(id,phase)))
   assert.equal(art.size,7)
@@ -629,6 +683,49 @@ for(const path of forms)assert(fs.existsSync('dist/'+path),path)
 const field=newRun(73,null)
 field.begin()
 const savedBefore=JSON.stringify(field.state),drill=practice(field.state)
+for(const id of playable){
+  drill.match(id,'repeat',2)
+  const b=drill.state.battle,e=b.enemies[0]
+  assert.equal(b.enemies.length,1)
+  assert.equal(e.monsterId,id)
+  assert.equal(e.name,catalog.monsters[id].name)
+  assert.equal(drill.opening?.id,'phase_2')
+  assert.equal(e.violet,G.court.shieldSize(e))
+  assert.equal(e.hp,Math.round(e.maxhp*.4))
+  assert.equal(drill.current().type==='主Boss',id.startsWith('lord_'))
+}
+for(const mode of ['repeat','infinite']){
+  drill.match('court_frost',mode,0)
+  const b=drill.state.battle,e=b.enemies[0]
+  b.hp=e.hp=1
+  const {events}=drill.dispatch({type:'play',index:4})
+  assert.equal(events.some(e=>e.type==='enemy-death'),mode==='repeat')
+  assert(!events.some(e=>e.type==='boss-phase'))
+  assert.equal(b.hp>0,mode==='infinite')
+  assert(!drill.state.lastBattle)
+  if(mode==='infinite')assert(b.hp===1&&b.comboHits>0&&b.damageDealt>1)
+}
+for(const phase of [0,1,2,3]){
+  drill.match('secret_0_0','infinite',phase)
+  const b=drill.state.battle,e=b.enemies[0],hp=e.hp,turn=b.turn
+  for(let i=0;i<44;i++)assert(drill.dispatch({type:'play',index:4}).ok)
+  assert.equal(e.hp,hp)
+  assert.equal(b.turn,turn)
+  assert.equal(e.violet||0,0)
+  assert(b.comboHits>100&&b.damageDealt>e.maxhp,'endless opponent cut a combo short')
+}
+// A lethal charge in the heat trial must still reach cooldown and the next draw.
+drill.match('lord_8','repeat',2)
+drill.deal()
+{
+  const s=drill.state,b=s.battle,turn=b.turn
+  s.hp=1
+  b.heat=b.heatCap=500
+  assert(drill.dispatch({type:'endTurn'}).ok)
+  assert(s.hp===s.maxhp&&b.turn>turn&&b.hand.length&&b.heat===0)
+}
+drill.choose(drill.style)
+drill.match('court_frost','infinite',0)
 const weapons=new Set(),skills=new Set()
 camera.aspect=1.6
 duel=createCombat(field)

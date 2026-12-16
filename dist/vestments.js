@@ -1,3 +1,4 @@
+import {cuirass} from './armor.js'
 import {PI,tau,sin,cos,abs,min,max,exp,lerp,fade,sample,grid,rings,ellipsoid} from './geometry.js'
 import {rosette,seam} from './atelier.js'
 
@@ -123,6 +124,7 @@ export function vestments(c){
     return [...point(a,y,(heavy?.011:.0058)+d+ripple),.5+.489*sin(a),.015+.969*v]
   }
   add(breast,silk,grid(116,84,(u,v)=>dress((u-.5)*tau,v),true))
+  if(c.landing)cuirass(c,point,neckline)
   // Deep tonal side panels narrow the waist and widen at the hip.
   for(const s of sides){
     if(!dancer){
@@ -150,13 +152,14 @@ export function vestments(c){
         jewelry(breast,c,0,.116,.121,.02)
       }
     }else if(plate||cut==='scale'){
+      const outer=c.plate(breast,s,[s*.096,.234,.079])
       for(let i=0;i<3;i++){
         const scale=(u,v)=>{
           const a=s*(.009+u*1.64),q=.054*sin(u*PI)+.129*u
           return [...dress(a,min(1,.36+.132*i+.239*v+q),.005+.005*i+.009*(1-v)**2).slice(0,3),u,v]
         }
-        add(breast,i===1?guard:silk,grid(32,10,scale))
-        for(const v of [.01,.117])trail(breast,metal,t=>scale(t,v).slice(0,3),v<.1?.003:.0016,35)
+        add(outer,i===1?guard:silk,grid(32,10,scale))
+        for(const v of [.01,.117])trail(outer,metal,t=>scale(t,v).slice(0,3),v<.1?.003:.0016,35)
       }
     }else if(!high){
       const strap=(u,v)=>{
@@ -293,7 +296,7 @@ export function vestments(c){
     add(arm,exposed?skin:silk,rings(rows,30,39))
     add(elbow,skin,rings([[-.253,.021,.023],[-.21,.023,.025],[-.112,.032,.036],[-.061,.037,.039],[0,.032,.034],[.025,.014,.016]],28,27))
     if(plate||cut==='scale'||cut==='fur'){
-      const fur=cut==='fur'
+      const fur=cut==='fur',outer=fur?arm:c.plate(arm,s,[s*.023,-.038,0])
       for(let j=0;j<(fur?24:3);j++){
         if(fur){
           const a=j*tau/24
@@ -306,8 +309,8 @@ export function vestments(c){
           const r=(.084-.009*j)*(.56+.47*sin(v*1.8))+.009*cos(a*3)*v
           return [s*(.026+.006*j)+r*sin(a),y-.02*v*cos(a*2),r*cos(a),.5+.47*sin(a),v]
         }
-        add(arm,j%2?lining:guard,grid(48,16,cap,true))
-        trail(arm,metal,t=>cap(t,1).slice(0,3),.0026,61)
+        add(outer,j%2?lining:guard,grid(48,16,cap,true))
+        trail(outer,metal,t=>cap(t,1).slice(0,3),.0026,61)
       }
     }else if(kimono||maid||royal){
       const puff=maid||royal
@@ -353,8 +356,12 @@ export function vestments(c){
         const a=u*tau,r=.058+(kimono?.107:.076)*(1-v)**1.5+.005*cos(14*a)
         return [r*sin(a),-.239+.259*v,-(kimono?.102:.057)*(1-v)+r*cos(a),u,v]
       }
-      add(elbow,cut==='shrine'?ivory:silk,grid(48,24,sleeve,true))
-      for(const v of [.03,.081])trail(elbow,lining,t=>sleeve(t,v).slice(0,3),.005,54)
+      const cuff=joint(elbow)
+      if(['floor','slide','hip'].includes(s<0?c.landing?.right:c.landing?.left)){
+        animations.push((t,p,a,h,d,move,beat,aim,low)=>cuff.scale.set(1-.41*low,1-.35*low,1-.41*low))
+      }
+      add(cuff,cut==='shrine'?ivory:silk,grid(48,24,sleeve,true))
+      for(const v of [.03,.081])trail(cuff,lining,t=>sleeve(t,v).slice(0,3),.005,54)
     }else{
       add(elbow,maid||cut==='silk'||cut==='gala'?lace:guard,grid(48,25,armlet,true))
       for(const v of [.025,.128,.879,.989])trail(elbow,metal,t=>armlet(t,v).slice(0,3),.0022,54)

@@ -1,6 +1,6 @@
 #subtitle{margin:-1.16rem .3rem 2rem;color:#e3c58e;font:500 clamp(.8rem,1.15vw,1.14rem) var(--display);letter-spacing:.25em}
 .fighting :is(#quick,#top,#touch,footer,#journey,#toast),body:not([data-view=walk]) #journey,body.quiet #journey{display:none!important}
-#battle,#journey,#satchel,#foeSheet{--serif:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;--shadow:0 2px 5px #000c;--gold:#f0d396;--blood:#781634;--aqua:#97eaff;font-variant-numeric:tabular-nums}
+#battle,#journey,#satchel,#foeSheet,#sparring{--serif:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif;--shadow:0 2px 5px #000c;--gold:#f0d396;--blood:#781634;--aqua:#97eaff;font-variant-numeric:tabular-nums}
 #battle,#journey{position:fixed;inset:0;color:#f8f1e7;--gutter:clamp(16px,3.35vw,72px);--pic:clamp(52px,min(5.47vw,8.91vh),100px)}
 #journey{pointer-events:none;z-index:2;--pic:clamp(40px,4.7vw,67px)}
 #journey button{pointer-events:auto}
@@ -225,9 +225,9 @@
 #skill.illustrated em::after{transform:scaleX(-1)}
 #skill.illustrated b{background:none;letter-spacing:.14em;text-shadow:0 2px 3px #0c0113,0 0 .35em #0b031a;line-height:1.19}
 #skill.omenTitle{bottom:34%;width:min(32vw,48vh)}
-#battle.busy:has(#skill.briar) .curtain{background:radial-gradient(ellipse,transparent 58%,#160215ad)}
-#battle.busy:has(#skill.briar) :is(#hand,#leftDock,#turnEnd,#tipLine){opacity:0}
-#skill.omenTitle.briar{text-shadow:0 1px 4px #120516;background:radial-gradient(ellipse,#1c031dab,transparent 73%)}
+#battle.busy:has(#skill.rupture) .curtain{background:radial-gradient(ellipse,transparent 58%,#160215ad)}
+#battle.busy:has(#skill.rupture) :is(#hand,#leftDock,#turnEnd,#tipLine,#arenaTools,#chain){opacity:0;pointer-events:none}
+#skill.omenTitle.rupture{text-shadow:0 1px 4px #120516;background:radial-gradient(ellipse,#1c031dab,transparent 73%)}
 #skill.omenTitle b{font-size:clamp(20px,2.04vw,42px);padding:0 .32em}
 #cast.duo{inset:18% 0 auto;height:55%;mask-image:linear-gradient(0deg,transparent,#000 12% 85%,transparent)}
 #cast.duo i{width:min(32vw,52vh);opacity:1;overflow:hidden;clip-path:polygon(0 0,100% 0,78% 100%,0 100%);transform:translateX(calc(-100% * var(--sweep)));background-color:#0c0a16}
@@ -524,7 +524,7 @@
 
 /* Practice uses the battle's real hand, timing and camera. */
 #battle.training{--zone:61.4vw;--cw:min(6.27vw,13.1vh);--dock:max(5.2vh,34px)}
-#battle.training #arenaTools{top:calc(var(--top) + 3.8em);bottom:auto;gap:.3em}
+#battle.training #arenaTools{top:calc(var(--top) + 6.8em);bottom:auto;gap:.3em}
 #battle.training #turnEnd{bottom:calc(var(--dock) + .49em)}
 .training .card :is(.cardType,.cost,small){display:none}
 .training .card .painting{background-image:linear-gradient(180deg,transparent 45%,#0809174f 64%,#060715ee 84%,#0c0c17 97%,var(--tone)),var(--art)}
@@ -538,8 +538,6 @@
 .training #resources{margin:0 0 .6em}
 #stylePick{max-width:100%;font:600 max(.92em,14px) var(--serif);padding:.68em 2em .68em .6em;background-color:#0d101cee;color:#ffe9bf;border:1px solid #caa076b3;border-radius:.2rem;cursor:pointer}
 .training #remedies{font-size:max(.83em,13px);color:#bce7f3;text-shadow:var(--shadow)}
-.training .practiceFoe{text-align:right;font:600 1.2em var(--serif);color:#fff1d7;text-shadow:var(--shadow)}
-.training .practiceFoe em{display:block;font:500 .74em var(--serif);color:var(--gold);margin-top:.32em;letter-spacing:.18em}
 #battle.training #turn em{width:auto;white-space:nowrap}
 .training .cardLabel b{letter-spacing:0;font-size:clamp(12px,.966vw,18px);text-wrap:balance;white-space:normal;line-height:1.16}
 .training #arenaTools button[data-act="exitPractice"]{color:#ffdeae}
@@ -564,7 +562,7 @@
 @media(max-height:500px) and (orientation:landscape){
   #stylePick{font-size:12px;padding:.5em 1.2em .25em .22em;background-position:right .23em center;background-size:.71em}
   #battle.training{--cw:6.31vw;--dock:3.11vh}
-  #battle.training #arenaTools{font-size:.9em;top:calc(var(--top) + 4.5em)}
+  #battle.training #arenaTools{font-size:.9em;top:calc(var(--top) + 6.9em)}
   .training #remedies{font-size:11px}
   .training .cardLabel b{font-size:11px}
 }
@@ -589,8 +587,8 @@
   #skill.illustrated em::before,#skill.illustrated em::after{display:none}
   #skill.illustrated b{padding:0;letter-spacing:.07em}
   #skill.omenTitle{top:59%}
-  #skill.omenTitle.briar{width:90%;top:66%;left:5%;text-align:center}
-  #cast.omen.briar{inset:59% 0 auto;height:26%}
+  #skill.omenTitle.rupture{width:94%;top:75%;left:3%;text-align:center}
+  #cast.omen.rupture{inset:67% 0 auto;height:24%}
   #skill.omenTitle b{font-size:clamp(18px,5vw,34px)}
   #explain{gap:.8em;padding:.72em}
   #explain img{width:30%}
@@ -703,8 +701,6 @@
   #satchel .collection .counter{position:absolute;right:.54em;bottom:.4em}
 }
 #battle .tryArt{font:600 14px var(--serif);border-color:#86d7d6;color:#c0fcf4;background:#0a2633dc}
-.trial .practiceFoe{text-align:right;font:600 1.2em var(--serif);color:#fff1d7;text-shadow:var(--shadow)}
-.trial .practiceFoe em{display:block;font:500 .74em var(--serif);color:var(--gold);margin-top:.32em;letter-spacing:.18em}
 @media(max-width:770px),(max-aspect-ratio:1/1){
   #battle.withCombo:not(.training) #hand{--cw:min(17.7vw,15.1vh,calc((var(--zone) - 14px) / var(--cards)))}
   #battle.withCombo #hand .cardLabel{bottom:7%}
@@ -931,3 +927,73 @@
 #satchel .origin{font-size:.78em;color:#e1cba8;line-height:1.6;margin-top:.32em}
 #satchel .origin summary{cursor:pointer;color:#b8c4d8;width:fit-content}
 #satchel .origin summary:hover,#satchel .origin[open] summary{color:#ffe0ab}
+
+/* Sparring */
+.practiceFoe{width:clamp(15rem,22vw,22rem);text-align:right;font:600 clamp(14px,1.28vw,21px) var(--serif);color:#fff1d7}
+.practiceFoe .rivalName{display:inline-block;vertical-align:middle;max-width:calc(100% - 3.8em);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.practiceFoe strong{display:inline-block;vertical-align:middle;margin-left:.6em;padding:.26em .55em;font-size:max(.75em,13px);color:var(--gold);background:#110e1ace;border:1px solid #be955d99}
+.practiceFoe:hover strong{border-color:#ffe7ba;background:#681f34}
+.practiceFoe>em{color:var(--gold);font:500 max(.75em,12px) var(--serif);float:left;margin-top:-1.28em}
+.practiceFoe .hp{flex-direction:column-reverse}
+.practiceFoe .violetGauge{margin:0}
+.practiceFoe:has(.violetGauge)>em{float:none;display:block;margin:0}
+#battle.training:has(.violetGauge) #arenaTools{top:calc(var(--top) + max(9em,114px))}
+#battle.training #arenaTools{top:calc(var(--top) + max(6.6em,85px))}
+#sparring{width:min(70rem,96vw);padding:clamp(14px,2vw,28px);overflow:hidden;font-family:var(--serif)}
+#sparring .close{top:1em;right:1em}
+#match{display:grid;gap:1rem;max-height:calc(90dvh - 2 * clamp(14px,2vw,28px) - var(--home) - env(safe-area-inset-top));grid-template-rows:auto minmax(0,1fr) auto}
+.matchTitle,.matchOptions,#match fieldset{display:flex;gap:.6rem;align-items:center}
+.matchTitle{padding-right:3rem;gap:1.5em}
+.matchTitle h2{margin:0;font:600 1.5rem var(--serif)}
+#district{background-color:#060c18;border:1px solid #b0926366;color:var(--gold);padding:.48em 2.1em .48em .68em}
+#rivals{overflow:auto;display:grid;align-content:start;grid-auto-rows:max-content;grid-template-columns:repeat(7,minmax(0,1fr));gap:.62rem;overscroll-behavior:contain;scrollbar-color:#ac895a #100e17}
+#match input{position:absolute;width:1px;height:1px;opacity:0;inset:50% auto auto 50%}
+#match label{cursor:pointer;display:grid;position:relative;place-items:center;border:1px solid #a7b8cc47;background:#060911;color:#ded9d9;text-align:center}
+#rivals label{width:100%;aspect-ratio:3/4;align-items:end;isolation:isolate;overflow:hidden}
+#rivals img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 29%;z-index:-1}
+#rivals span{width:100%;padding:2rem .16em .65em;background:linear-gradient(transparent,#070913e0 60%,#070915);text-shadow:0 1px 3px black;font-weight:600;font-size:clamp(.875rem,1.15vw,1.06rem)}
+#match label:hover{border-color:#c59766}
+#match label:has(:checked){border-color:#ffdc95;background-color:#512031;color:#ffdfa1;box-shadow:inset 0 0 0 1px #ffdc95}
+#rivals label:has(:checked)::before{content:'✓';position:absolute;top:0;right:0;background:#ffdf99;color:#421523;font:700 1rem/1.65rem sans-serif;width:1.65rem}
+#match label:focus-within{outline:2px solid white;outline-offset:-4px}
+.matchOptions{justify-content:space-between;align-items:end}
+#match fieldset{min-width:0;border:none;padding:0;margin:0;gap:4px;flex:2}
+#match fieldset+fieldset{flex:1.2}
+#match legend{font-size:.91rem;color:var(--gold);margin-bottom:.35rem}
+#match fieldset label{flex:1;padding:.69em .1em;white-space:nowrap;font-size:.97rem}
+#match fieldset label:nth-of-type(3){flex:1.4}
+#match .primary{height:2.8rem}
+@media(max-width:900px){
+  #rivals{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .matchOptions{display:grid;grid-template-columns:1.2fr 1fr}
+  .matchOptions fieldset:first-child{grid-column:1/-1}
+}
+@media(max-width:680px){
+  .practiceFoe{width:43vw}
+  #battle:is(.training,.trial) #turn em{display:none}
+  .practiceFoe>em{float:none;display:block;margin:0}
+  #sparring .close{right:.72rem;top:.72rem}
+  #match{gap:.71rem}
+  .matchTitle{gap:.6rem;padding-right:2.1rem}
+  .matchTitle h2{font-size:1.1rem}
+  #district{font-size:1rem;padding-block:.42em}
+  #rivals{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #rivals label{aspect-ratio:1.02}
+  #rivals span{font-size:.82rem}
+  #match .primary{height:2.65rem;padding-inline:.45rem}
+  #match fieldset label{font-size:.875rem;padding-block:.84em}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #sparring{padding:.65rem}
+  #match{grid-template-columns:minmax(0,1fr) min(37%,21rem);gap:.6rem;grid-template-rows:auto minmax(0,1fr)}
+  .matchTitle{grid-column:1/-1}
+  #sparring .close{top:.42rem}
+  #rivals{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #rivals label{aspect-ratio:1}
+  #rivals span{font-size:.8rem}
+  #battle.training #arenaTools,#battle.training:has(.violetGauge) #arenaTools{top:auto;bottom:calc(var(--dock) + var(--ch) + 1em)}
+  #battle.training #arenaTools{right:50%;transform:translateX(50%)}
+  .matchOptions{display:grid;grid-template-columns:1fr;gap:.46rem;overflow-y:auto}
+  #match fieldset label{padding:.54em .14em;font-size:.86rem}
+  #match .primary{height:2.36rem}
+}

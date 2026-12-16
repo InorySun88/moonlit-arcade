@@ -187,10 +187,9 @@
 .bruise{position:absolute;inset:0;background:radial-gradient(ellipse,transparent 39%,#840d2433 68%,#ce0b28ad);animation:bruise .47s ease-out both}
 @keyframes bruise{to{opacity:0}}
 .float.wound{color:#ffabb7;-webkit-text-stroke:1px #7b0b1c;text-shadow:0 0 12px #dd0610}
-.float.sealed{font:600 clamp(25px,2.93vw,53px) var(--serif);color:#fff1c7;letter-spacing:.16em;text-shadow:0 0 23px #fa1231,0 2px 4px #4c091c;-webkit-text-stroke:0;white-space:nowrap}
 .float.crit{font-size:clamp(54px,6vw,96px);color:#fff9d9}
-.float.stagger{font:600 clamp(28px,min(3.41vw,6.5vh),64px)/1 var(--display);color:#9ff6ff;-webkit-text-stroke:1px #072132;text-shadow:0 0 .39em #0096da,0 2px 6px #02041d}
-.float.stagger em{font-size:.47em;color:#d4fcff;-webkit-text-stroke:0}
+.float.wardHit{font-size:clamp(32px,min(3.8vw,7vh),72px);color:#edd9ff;text-shadow:0 0 .36em #8833ff,0 2px 6px #02041d;-webkit-text-stroke:1px #3d116c}
+.float.wardHit em{color:#f1defe;-webkit-text-stroke:0;font-size:.45em}
 .float.heal{color:#bfffd4;text-shadow:0 0 16px #17da92;-webkit-text-stroke:1px #295947}
 @keyframes float{0%{opacity:0;transform:translate(-50%,-20%) scale(1.64)}12%{opacity:1;transform:translate(-50%,-53%)}66%{opacity:1}100%{opacity:0;transform:translate(-50%,-205%) scale(.88)}}
 #skill{left:50%;top:9.62%;transform:translateX(-50%);text-align:center;color:#ffefce;font:500 1em var(--display);min-width:15em;letter-spacing:.23em;pointer-events:none;text-shadow:0 1px 7px #030509,0 0 25px #000}
@@ -790,4 +789,43 @@
 @media(max-height:480px) and (orientation:landscape){
   #recovery{bottom:4px;padding:.42em .9em;width:56vw;font-size:13px}
   #recovery .coolTrack{margin:.24em 0 .36em}
+}
+
+/* The ward is an independent meter so both HP and spillover remain visible. */
+.violetGauge{display:grid;gap:.26em;font:600 clamp(12px,.96vw,17px)/1.22 var(--body);color:#edddff;text-shadow:var(--shadow);margin-top:.25em;font-variant-numeric:tabular-nums}
+.violetGauge em{float:left;letter-spacing:.14em;font-style:normal;color:#deb9ff}
+.violetGauge b{color:white}
+.violetGauge.empty{opacity:0;transition:opacity .25s}
+.enemy .violetTrack{background:#170d2feb;border-color:#d0a3ffcd;box-shadow:0 0 .65em #9b43ff61;height:clamp(7px,1vh,12px)}
+.enemy .violetTrack i{background:linear-gradient(90deg,#5a1dd4,#a458ff,#e5c0ff);box-shadow:0 0 .5em #fce6ff}
+.foeStance{display:flex;align-items:center;justify-content:end;gap:.65em;color:#ffe0a6;font:600 max(13px,.86em)/1.45 var(--serif);margin-top:.31em;text-shadow:var(--shadow)}
+.foeStance em{font:500 1em var(--body);color:#f0d6ff;white-space:nowrap}
+.enemy.shattered .foeStance em{color:#8df9ff}
+.enemy.charging:not(.marked){opacity:.97}
+.enemy.charging .intent{color:#dfc6ff;letter-spacing:.06em}
+#skill.warning b{color:#f1dfff}
+#skill.warning small{font:500 clamp(13px,1.03vw,20px)/1.45 var(--body);display:block;color:#e2d6ff;margin:.35em auto;letter-spacing:.04em;text-shadow:var(--shadow)}
+#skill.warning small:last-child{font-weight:600;color:white}
+#skill.warning.illustrated em{letter-spacing:.09em;color:#ecc4ff}
+#skill.warning.illustrated em:before,#skill.warning.illustrated em:after{display:none}
+#comboGuide.shieldNow{--lit:#e6c7ff;background:linear-gradient(90deg,transparent,#201037ed 17% 83%,transparent)}
+#turnEnd.threat{background:linear-gradient(105deg,#291242f7,#5d2282f7);border-color:#dca9ff}
+#turnEnd.threat small{color:#f1d7ff;font-weight:600}
+#turnEnd.lethal{background:linear-gradient(105deg,#6d0922,#ae2039);border-color:#ffbaba}
+#turnEnd.lethal small{color:white}
+#satchel .stageInfo{color:#ffdb9c}
+#satchel .wardInfo{color:#e0baff}
+@media(max-width:770px),(max-aspect-ratio:1/1){
+  .foeStance{flex-direction:column;align-items:end;gap:0;line-height:1.25;font-size:12px}
+  .violetGauge{font-size:12px;gap:.18em}
+  .violetGauge em{letter-spacing:0}
+  .enemy.charging .metas,.enemy.shattered .metas{line-height:1.2;margin-top:.23em}
+  .enemy.charging:not(.marked){transform:scale(.91)}
+  #adversaries:has(.foeStance){gap:.58em}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .foeStance{font-size:11px;line-height:1.2;gap:.4em}
+  .violetGauge{font-size:11px}
+  .enemy.charging .metas{margin:0}
+  #adversaries:has(.foeStance){gap:.25em}
 }

@@ -201,7 +201,6 @@
   }
   function endPlayerTurn(battle, forced = false) {
     if (battle.phase !== 'player' && battle.phase !== 'resolving') reject('当前不是玩家回合');
-    // Boss lock explicitly discards all cards, including gray-card retention.
     const keep = forced ? 0 : battle.rules.retain;
     if (keep !== 'all') {
       integer(keep, 0, Number.MAX_SAFE_INTEGER, '必须定义保留手牌数');
@@ -262,42 +261,16 @@
     const raw = event.amount * (target.mode === 'down' && target.side === 'enemy' ? 2 : 1);
     const shield = event.bypassShield ? 0 : Math.min(target.shield || 0, raw);
     target.shield = (target.shield || 0) - shield;
-    let hpLoss = Math.min(target.hp, raw - shield);
-    if (target.lockHp !== undefined) hpLoss = Math.min(hpLoss, Math.max(0, target.hp - target.lockHp));
+    const hpLoss = Math.min(target.hp, raw - shield);
     target.hp -= hpLoss;
     emit(battle, 'damage', { source: event.source, skillId: event.skillId, target: target.id, cell: event.cell, raw, shield, hp: hpLoss, critical: !!event.critical, weakness: !!event.weakness });
     return { hp: hpLoss, shield };
-  }
-  function beginBossLock(battle, boss, lock) {
-    finite(lock.hp, 0, '锁血阈值尚未配置');
-    if (lock.hp > boss.hp) reject('不能将已扣除生命回填至锁血阈值');
-    boss.lockHp = lock.hp;
-    boss.hp = lock.hp;
-    boss.cast = clone(lock);
-    endPlayerTurn(battle, true);
-    // Neither the player nor the boss spends ATB for this special insertion.
-    battle.phase = 'special';
-    emit(battle, 'boss-special', { actor: boss.id, skillId: lock.skillId });
-  }
-  function finishBossSpecial(battle) {
-    if (battle.phase !== 'special') reject('当前没有Boss特殊插队行动');
-    emit(battle, 'boss-warning');
-    startPlayerTurn(battle);
-  }
-  function interruptBossCast(battle, boss) {
-    if (!boss.cast) return false;
-    emit(battle, 'cast-consumed', { actor: boss.id, skillId: boss.cast.skillId });
-    delete boss.cast;
-    delete boss.lockHp;
-    boss.atb = 0;
-    return true;
   }
   function downBoss(battle, boss, actions) {
     integer(actions, 1, Number.MAX_SAFE_INTEGER, '倒地行动次数尚未配置');
     boss.mode = 'down';
     boss.armorBroken = true;
     boss.downRemaining = actions;
-    interruptBossCast(battle, boss);
     emit(battle, 'boss-down', { actor: boss.id, actions });
   }
   function skipDownAction(battle, boss) {
@@ -366,6 +339,5 @@
   return { stripMana, withoutMana, RULE_VERSION, WEAPONS, RARITIES, ATB_THRESHOLD, deckCopyLimit, validateDeck, validateGray, grantGray, equipGray,
     position, validateEnemies, createBattle, instantiate, copyCard, drawCards, shuffle, emit,
     living, activePlayer, selectNextActor, startPlayerTurn, endPlayerTurn, movePlayer, canTarget,
-    targetsInCells, targets, cardTypes, cardCost, payCard, finishCard, damage, beginBossLock,
-    finishBossSpecial, interruptBossCast, downBoss, skipDownAction, summon, leaveSummon, nextWave, settleResult };
+    targetsInCells, targets, cardTypes, cardCost, payCard, finishCard, damage, downBoss, skipDownAction, summon, leaveSummon, nextWave, settleResult };
 });

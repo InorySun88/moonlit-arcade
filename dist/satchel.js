@@ -145,10 +145,11 @@ export function createSatchel(trip,refresh,train){
     const data=sheet.querySelector('section')
     data.innerHTML='<small>'+html(regions[d.zone]?.name||'城堡')+'　/　'+role+'　·　击败 '+(record?.kills||0)+'</small>'+
       '<h2 id="foeName">'+html(d.name)+'</h2>'+
-      '<p>'+(unit?'本场 Lv. '+unit.level:'基础数值')+'　生命 '+(unit?.maxhp||d.hp)+'　攻击 '+stats.atk+'　防御 '+stats.def+'　速度 '+stats.speed+'</p>'+
+      '<p>'+(unit?'本场 Lv. '+unit.level:'基础数值')+'　生命 '+(unit?.maxhp||d.hp*(d.hpFactor||1))+'　基础攻击 '+stats.atk+'　基础防御 '+stats.def+'　基础速度 '+stats.speed+'</p>'+
+      (d.bossRules?'<p>跨过金线时，当前招式完整结算，可直接击杀。存活的首领抢回合、更换增益并蓄力。连续跨线时，每回合只转阶一次。'+html(G.court.shieldRule)+'</p>':'')+
       '<article>'+(d.randomSkills||[]).map(m=>move('常规',m)).join('')+
       (d.bossRules?move('追击',{name:follow.name,description:'每回合首次追击加热 '+follow.heat+'%，造成 '+Math.round(follow.power*100)+'% 攻击力的伤害。'}):'')+
-      (d.thresholds||[]).map(m=>move(Math.round(m.hp*100)+'% 血限',m)).join('')+
+      (d.thresholds||[]).map(m=>move(Math.round(m.hp*100)+'% 转阶',{name:m.title+'　·　'+m.name,description:m.bonus+'。'+m.description})).join('')+
       move('爆发',d.burstSkill)+'</article>'
     sheet.showModal()
     data.scrollTop=sheet.scrollTop=0
@@ -168,12 +169,15 @@ export function createSatchel(trip,refresh,train){
       return '<div class="strip">'+btn+'</div><div class="scroll locker">'+
         action('portrait '+foe.monsterId+' '+phase,'<img alt="'+html(foe.name)+'" src="'+illustration(foe.monsterId,phase)+'"><small>查看立绘与招式</small>','foeArt')+
         '<h3>'+html(foe.name)+'　<span class="foeLevel">Lv. '+foe.level+'</span></h3>'+
-        '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+foe.atk+'　防御 '+G.bossDefense(s)+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
-        (limit?'<p>血限 '+Math.round(limit.hp*100)+'%　'+html(limit.name)+' · '+html(limit.description)+'。锁血后打满失衡可打断。</p>':'')+
+        '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+Math.round(G.enemyAttackStat(foe))+'　防御 '+G.bossDefense(s)+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
+        (foe.stage?'<p class="stageInfo">'+Math.round(foe.stage.hp*100)+'%　'+html(foe.stage.title)+'　'+html(foe.stage.bonus)+'</p>':'')+
+        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。此时结束回合预计受到 '+G.chargeThreat(s,foe)+' 伤害，未扣除我方护盾。</p>':'')+
+        (foe.shattered?'<p class="stageInfo">虚弱　蓄力已打断，本回合受到的伤害增加 '+G.court.vulnerability+'%。</p>':'')+
+        (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击，收招后依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
+        (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'一闪与大剑防反可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
         (boss?.bossRules&&boss.burstSkill?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
-        (foe.lockCast?'<p>蓄力锁血时可以继续连段，攻击造成双倍失衡，终结技造成四倍失衡。打满失衡可打断施法。</p>':'')+
         '<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>'+
-        (!b.summon&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
+        (!b.summon&&!foe.violet&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
         (tasks?'<h3>本轮挑战</h3>'+tasks:'')+
         '<h3>银绫　Lv. '+s.lv+'</h3><p>攻击 '+s.atk+'　防御 '+s.def+'　护盾 '+b.block+'　命中连击 '+b.comboHits+'</p>'+
         '<p>暴击 '+meter(s.crit*100)+'%　格挡 '+meter(s.block*100)+'%　闪避 '+meter(s.dodge*100)+'%</p>'+
@@ -231,7 +235,7 @@ export function createSatchel(trip,refresh,train){
     }).join('')
     return '<div class="scroll locker"><h3>城堡记录</h3><p>Lv. '+s.lv+'　经验 '+s.xp+' / '+G.xpThreshold(s.lv+1)+'　自动保存于当前浏览器</p>'+
       '<p>门厅可跨区通行。乘升降梯到达各层后，可走连桥或直达城门。入口和篝火可以休息并保存归返地点。</p>'+
-      '<p>巡逻首领随玩家升级，最高达到本区等级。血条上的金线标记蓄力时机，锁血后继续连击可打断施法。</p>'+
+      '<p>巡逻首领随玩家升级，最高达到本区等级。生命首次降至90%、40%、10%时，首领抢回合，更换增益并蓄力。'+html(G.court.shieldRule)+'</p>'+
       '<h3>巡逻首领　'+guards.filter(d=>s.bestiary[d.id]?.kills).length+' / '+guards.length+'　领主　'+Object.keys(s.bosses).length+' / 9</h3>'+
       (list?'<p>选择已遭遇的首领，查看立绘与招式。</p><div class="codex">'+list+'</div>':'<p>首次遭遇首领后，图鉴将在这里记录她的招式。</p>')+
       '<h3>旅途日志</h3><ol>'+history+'</ol></div>'

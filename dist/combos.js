@@ -32,7 +32,7 @@ export function cardRule(d){
   const text=m.counter?'反击保留热量、上限、利用量与增益，以100%补正开新连段。敌方不攻击则正常散热。':m.power?
     (fin?.step?'首击后每击为首击的25%，余量不足一击也结算。':'')+
     (m.finish==='use'?'至少要有1%可用热量，过热也能打。':m.finish?'未过热可以继续出招。':'过热后只能利用热量或结束回合。')+
-    (m.finish?'后续补正衰减10%。':'起手衰减'+m.open+'%，接段衰减'+m.loss+'%。')+'同名再出时再乘88%，最低30%。':
+    (m.finish?'对紫盾造成3倍削盾，溢出按原伤害结算。后续补正衰减10%。':'起手衰减'+m.open+'%，接段衰减'+m.loss+'%。')+'同名再出时再乘88%，最低30%。':
     '过热可用。只占用可用热量，保留连段和补正。每利用1%，散热加快1%。'
   return {label:d.school+' · '+role+' · '+required+price,text:gain+text}
 }
@@ -139,10 +139,10 @@ export function plan(s,d,i){
   const factor=b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)*(1+bonus/100)
   const power=base*factor,hits=channel?Math.max(1,Math.ceil((channel.using?use:delta)/step)):m.hits||1
   const target=m.all?'全体':'单体'
-  const preview=Math.round(power*(1+(foe.exposed||0)/100))
+  const preview=Math.round(power*(1+(foe.exposed||0)/100)*(foe.shattered?1+G.court.vulnerability/100:1))
   const text=target+preview+'%'+(hits>1?channel?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(form===5?' · 三叠':'')+(boosted&&m.crit?' · 必暴击':'')
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
-    detail:[boosted?triggers[m.when][0]:'',b.heat>=50?'高热+20%':'',bonus?'热量利用+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',mix].filter(Boolean).join(' · ')}
+    detail:[boosted?triggers[m.when][0]:'',b.heat>=50?'高热+20%':'',bonus?'热量利用+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
 }
 const thornCount=e=>e.states.find(x=>x.id==='荆棘')?.stacks||0
 function stack(s,e,m){

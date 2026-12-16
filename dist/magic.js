@@ -212,7 +212,7 @@ export function magic(scene,blade){
   }
   const effects=new T.Group()
   const blood=new T.Mesh(new T.SphereGeometry(1,72,48),new T.ShaderMaterial({
-    ...luminous,side:T.FrontSide,uniforms:{pulse:{value:0},power:{value:0},time:{value:0}},
+    ...luminous,side:T.FrontSide,uniforms:{pulse:{value:0},power:{value:0},time:{value:0},crack:{value:0}},
     vertexShader:`varying vec3 unit;varying float rim;
       void main(){
         unit=position;
@@ -220,7 +220,7 @@ export function magic(scene,blade){
         rim=1.-clamp(dot(normalize(normalMatrix*normal),normalize(-v.xyz)),0.,1.);
         gl_Position=projectionMatrix*v;
       }`,
-    fragmentShader:`varying vec3 unit;varying float rim;uniform float pulse,power,time;
+    fragmentShader:`varying vec3 unit;varying float rim;uniform float pulse,power,time,crack;
       void main(){
         float a=atan(unit.x,unit.z)+time*.31,h=unit.y;
         float band=abs(h+.24+.094*sin(a*3.));
@@ -230,9 +230,9 @@ export function magic(scene,blade){
         float halo=pow(rim,2.6);
         float shards=abs(fract(a*1.90986+h*1.8)-.5)+abs(fract(h*4.)-.5);
         float lattice=exp(-58.*abs(shards-.5));
-        vec3 ruby=vec3(1.43,.055,.197),gold=vec3(1.72,.86,.356);
-        vec3 c=ruby*(.018+.326*pulse+1.81*halo+.56*exp(-17.*band))+
-          gold*(braid*.63+jewels*1.21+pow(rim,5.)+lattice*(.04+.736*pulse));
+        vec3 violet=vec3(.68,.15,1.5),silver=vec3(1.06,.81,1.82);
+        vec3 c=violet*(.043+.326*pulse+1.81*halo+.56*exp(-17.*band))+
+          silver*(braid*.63+jewels*1.21+pow(rim,5.)+lattice*(.066+.736*pulse+.39*crack));
         gl_FragColor=vec4(c,power);
       }`
   }))
@@ -263,6 +263,7 @@ export function magic(scene,blade){
     blood.position.copy(root.position);blood.position.y+=h*.856
     blood.scale.set(r,r*1.018,r*.683)
     u.pulse.value=burst*burst+release*.48
+    u.crack.value=1-(actor.integrity??1)
     u.power.value=(1-release)*(.67+.094*sin(3*t)+.32*burst)
     u.time.value=t
   }

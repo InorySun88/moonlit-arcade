@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
+import {checkPhases} from './check-phases.mjs'
 import {buildMap} from './dist/area.js'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
 const box=vm.createContext({console,structuredClone})
@@ -386,6 +387,7 @@ for(const key of schools){
   }
   assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
 }
+checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter))
 // A player chooses any legal attack. The two routes either stay in the equipped
 // style, or transfer after three attacks and attack twice more before finishing.
 const tally=[],rounds=mode==='endurance'?3:1
@@ -429,10 +431,10 @@ for(const key of [...schools,...keys]){
           assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[heat,d.link.keep?used:0,Math.min(500,cap+100)])
         }
         if(d.move?.power){
-          const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.stagger>0))
+          const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
           if(d.move.finish){
-            assert.equal(b.turn,round,'finishers keep the current turn')
-            assert.equal(b.heat,d.move.finish==='use'?heat:d.move.finish==='limit'?cap:Math.min(cap,heat+100))
+            if(b.turn!==round)assert(b.events.slice(n).some(e=>e.type==='boss-phase'),'only a boss transition may take the turn')
+            else assert.equal(b.heat,d.move.finish==='use'?heat:d.move.finish==='limit'?cap:Math.min(cap,heat+100))
             finished=landed
           }else if(landed){
             if(transfers)after++
@@ -447,7 +449,7 @@ for(const key of [...schools,...keys]){
         stats[swap?'swap':'solo']++
         routes.add(route.join(','))
       }else if(!s.battle&&s.lastBattle?.outcome==='win')stats.early++
-      else if(b.turn!==round&&b.enemies.some(e=>e.lockCast))stats.phase++
+      else if(b.turn!==round&&b.enemies.some(e=>e.violet))stats.phase++
       else{
         stats.miss++
         example??={rng,arm:here,turn,swap,attacks,after,finished,route}

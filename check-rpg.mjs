@@ -120,13 +120,13 @@ const choose=(s,id)=>{
   if(find(s,d=>d.origin===id)<0)assert(G.arsenal.seek(s,d=>d.origin===id),id)
   return find(s,d=>d.origin===id)
 }
-assert.deepEqual([s.hp,s.atk,s.def,s.battle.hp,s.battle.energy,s.battle.hand.length,s.deck.length],[220,19,7,186,0,5,24])
+assert.deepEqual([s.hp,s.atk,s.def,s.battle.hp,s.battle.energy,s.battle.hand.length,s.deck.length],[220,19,7,186*5,0,5,24])
 const normal=act('play',G.combos.hint(s))
 assert(normal.ok&&normal.events.some(e=>e.type==='damage'))
-assert(s.battle.heat>0&&s.battle.hp<186)
+assert(s.battle.heat>0&&s.battle.hp<186*5)
 assert.equal(newRun().state.battle.hp,s.battle.hp)
 assert.equal(newRun().state.battle.roomBossId,null)
-for(let i=0;s.battle&&i<5;i++)assert(act('auto').ok)
+for(let i=0;s.battle&&i<18;i++)assert(act('auto').ok)
 assert(j.receipt.xp>0&&j.receipt.gold>0&&j.receipt.items[0].name)
 assert.equal(newRun().receipt.monster,'焰心火妖')
 assert(!s.relics.includes('月影钥匙')&&!s.bossCopies.boss_lord_0)
@@ -249,7 +249,7 @@ risk.begin()
 go(18,1,risk);assert(risk.interact().rest)
 go(44,1,risk);assert(!risk.interact().ok)
 go(43,1,risk);assert(risk.interact().ok)
-assert.equal(risk.state.battle.hp,378)
+assert.equal(risk.state.battle.hp,378*7)
 assert(kit.state!==risk.state)
 let seen=false
 for(let k=0;k<35&&risk.state.battle;k++){
@@ -272,8 +272,9 @@ assert.equal(map.at(fallen.place.x,fallen.place.z).id,18)
   test.begin();go(4,1,test)
   const data=JSON.parse(old[slot]),b=data.state.battle
   const [fallen,target]=b.enemies
+  delete b.phaseVersion
   Object.assign(fallen,{monsterId:'mob_0_0',kind:'normal',hp:0,deathResolved:true})
-  Object.assign(target,{monsterId:'mob_0_1',kind:'normal',hp:25,maxhp:100})
+  Object.assign(target,{monsterId:'mob_0_1',kind:'normal',hp:25,maxhp:100,lockHp:25,lockCast:{lock:true}})
   Object.assign(b,{monsterId:target.monsterId,enemyIndex:1,kind:'normal',heat:63,hp:25,maxhp:100})
   for(const id of G.court.roster)delete b.monsterData[id]
   old[slot]=JSON.stringify(data)
@@ -284,12 +285,17 @@ assert.equal(map.at(fallen.place.x,fallen.place.z).id,18)
   assert.equal(live.heat,63)
   assert.deepEqual(live.hand,b.hand)
   assert.equal(live.monsterId,'court_raven')
+  const e=live.enemies[1]
+  assert(!('lockHp' in e)&&!('lockCast' in e)&&!e.violet&&!e.thresholdQueue.length)
+  assert.equal(e.stage.hp,.4)
+  assert.equal(G.court.limit(live,e).hp,.1)
   restored.begin();restored.save()
   const again=newRun(2,old).state.battle
   assert.equal(again.hp,live.hp)
   assert.equal(again.roomBossId,null)
 }
-const party=newRun(2,null)
+const partySave={getItem:storage.getItem,setItem:storage.setItem}
+const party=newRun(2,partySave)
 party.begin();go(0,6,party);go(4,1,party)
 const multi=party.state.battle
 assert.equal(multi.enemies.length,2)
@@ -298,14 +304,31 @@ assert(act('selectEnemy',1,party).ok)
 const result=act('play',choose(party.state,'katana_basic'),party)
 assert.equal(result.events.find(e=>e.type==='damage').target,multi.enemies[1].instanceId)
 assert.equal(multi.enemies[0].hp,multi.enemies[0].maxhp)
-// One wide strike can lock two independent casts. Stagger only the selected one.
-G.effect(party.state,{op:'damage',targetMode:'all',mult:10},{source:'player',guaranteedHit:true,imbalance:0})
-G.afterAction(party.state,true)
-assert(multi.enemies.every(e=>e.lockCast&&e.lockHp===e.hp))
+// One wide strike can put both bosses in their own charging state.
+G.effect(party.state,{op:'damage',targetMode:'all',mult:12},{source:'player',guaranteedHit:true})
+assert(G.afterAction(party.state).forcedTurn)
+assert.equal(multi.turn,2)
+assert(multi.enemies.every(e=>e.violet===Math.ceil(e.maxhp/2)&&e.hp<e.maxhp*.9&&!('lockHp' in e)))
 assert.equal(multi.enemyIndex,1)
-G.damageEnemy(party.state,120,'physical',{imbalance:150})
-G.afterAction(party.state,true)
-assert(multi.enemies[0].lockCast&&!multi.enemies[1].lockCast&&multi.enemies[1].lockHp===undefined)
+const [charging,broken]=multi.enemies
+const beforeBreak=broken.hp,castHp=charging.hp
+G.damageEnemy(party.state,broken.violet*1.2,'physical',{guaranteedHit:true})
+G.afterAction(party.state)
+assert(charging.violet&&!broken.violet&&broken.shattered)
+assert.equal(charging.hp,castHp)
+assert(broken.hp<beforeBreak&&multi.turn===2)
+G.selectEnemy(party.state,0)
+G.damageEnemy(party.state,20,'physical',{guaranteedHit:true})
+assert(charging.violet>0&&charging.violet<G.court.shieldSize(charging))
+party.save()
+const resumedPair=newRun(2,partySave).state.battle
+assert.equal(resumedPair.enemies[0].violet,charging.violet)
+assert(resumedPair.enemies[1].shattered&&resumedPair.shieldTurn===multi.turn)
+const missed=G.chargeThreat(party.state,charging),beforeCast=party.state.hp
+const expiry=act('endTurn',0,party)
+assert.deepEqual(expiry.events.filter(e=>e.type==='enemy-windup'&&e.charged).map(e=>e.actor),[charging.instanceId])
+assert.equal(beforeCast-party.state.hp,missed)
+assert(!broken.shattered&&!charging.violet&&multi.turn===3)
 
 // A lethal hit ends the wave. Cool before the next wave without giving it a free attack.
 {
@@ -329,7 +352,7 @@ for(let n=0;waves.state.battle&&n<24;n++){
 assert.equal(sequence.wave,3)
 assert.equal(waves.receipt.outcome,'win')
 assert(sequence.allDefeated.every(e=>waves.state.bestiary[e.monsterId].seen>0))
-console.log('Gear, checkpoints, defeat, targeting, simultaneous locks, waves and saves passed.')
+console.log('Gear, checkpoints, defeat, targeting, independent purple shields, waves and saves passed.')
 // Play through the area without changing character, enemy, deck or reward data.
 const won=[],played=new Set()
 function resolve(){
@@ -419,7 +442,7 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
 }
 console.log('All enemy variants have finite positions, normals and combat transforms.')
 
-// Sample the two actual combat cameras, including skip, HP lock and release.
+// Sample the two actual combat cameras, including skip, phase change and release.
 import {createYinling} from './dist/yinling.js'
 import {solidKit} from './dist/geometry.js'
 const vs=newRun(36,null)
@@ -504,21 +527,22 @@ assert(frame().transition<0)
 duel.skip()
 for(let i=0;i<15;i++){
   const b=lord.state.battle
-  if(b.enemies[0].lockHp&&hits.at(-1)?.hp===0)break
+  if(b.enemies[0].violet&&hits.at(-1)?.violet)break
   const action={type:'play',index:G.combos.hint(lord.state)}
   const res=lord.dispatch(action)
   assert(res.ok);duel.run(res.events,action);idle()
 }
 assert(sounds.includes('seal')&&sounds.includes('deflect'))
-assert.equal(lord.state.battle.hp,340)
-assert(hits.at(-1).hp===0&&hits.at(-1).postDefense>hits.at(-1).final)
-// Let the charged enemy move before the cooling window closes.
-lord.state.battle.enemies[0].atb=1000
+const charge=lord.state.battle.enemies[0]
+assert(charge.hp<Math.round(charge.maxhp*.9)&&charge.violet<G.court.shieldSize(charge))
+assert(hits.at(-1).hp===0&&hits.at(-1).violet>0)
+assert(beats.some(c=>c.kind==='warning'&&c.label.includes('90%')))
+assert(charge.atb===0)
 const turn=lord.dispatch({type:'endTurn'})
-assert(turn.events.some(e=>e.type==='enemy-windup'))
+assert(turn.events.some(e=>e.type==='enemy-windup'&&e.charged))
 assert(turn.events.some(e=>e.type==='cooling'&&e.to===0))
 duel.run(turn.events,{type:'endTurn'});idle()
-assert.equal(lord.state.battle.enemies[0].lockHp,undefined)
+assert.equal(lord.state.battle.enemies[0].violet,0)
 duel.close()
 assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
 // 水镜 should announce both shield and focus on the same beat.
@@ -539,7 +563,7 @@ assert(bonuses.some(([,type,n])=>type==='shield'&&n>0))
 assert(bonuses.some(([,type,n])=>type==='charge'&&n===30))
 assert(bonuses.every(([,type,n])=>Number.isFinite(n)),JSON.stringify(bonuses))
 duel.close()
-console.log('Third-person view, first-person option, five forms, portrait framing, saved stair height, stacked buffs and blood limit passed.')
+console.log('Third-person view, first-person option, five forms, portrait framing, saved stair height, stacked buffs and phase transitions passed.')
 
 // Exercise the real equipment, cards and motion clocks against a throwaway opponent.
 const {practice,disciplines}=await import('./dist/practice.js')

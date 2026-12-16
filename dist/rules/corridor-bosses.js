@@ -1,3 +1,4 @@
+import {phaseSkills,shieldSize,shieldFactor,vulnerability,shieldRule} from './boss-phases.js'
 import {castellans} from './castellans.js'
 // Corridor bosses use the same combat phases as the lord. The original room
 // and reward tier stay separate so clearing a patrol never unlocks a trial.
@@ -10,32 +11,32 @@ function move(name,power,hits=1,effect){
   const detail=effect&&({bleed:'流血2回合',slow:'减速22%持续2回合',shield:'获得135%攻击力的护盾',heal:'回复105%攻击力的生命',attack_up:'攻击提升32%持续2次行动'})[effect.op]
   return {name,power,hits,targetMode:power?'single':'self',description:[impact,detail].filter(Boolean).join('，'),effects:effect?[effect]:[]}
 }
-// Two combat techniques, a locked HP threshold and a burst ultimate.
+// Opening, alternate, charge and burst attacks supply the phase choreography.
 const court=[
-  ['ember','焰心火妖',186,12,3,102,.55,
+  ['ember','焰心火妖',186,12,3,102,
     move('燎火',1),move('流焰',.68,2),move('焚环',1.44,1,bleed),move('炽阳坠',.84,3)],
-  ['thread','缝影人偶姬',204,13,4,108,.60,
+  ['thread','缝影人偶姬',204,13,4,108,
     move('穿针',.67,2),move('引线',.88,1,slow),move('剪影',.64,3,bleed),move('千丝戏',.63,4)],
-  ['tide','深海人鱼女帝',231,13,5,98,.48,
+  ['tide','深海人鱼女帝',231,13,5,98,
     move('破潮',1.12),move('潮生',.8,1,mend),move('沉渊歌',1.48,1,slow),move('鲸落',2.08,1,mend)],
-  ['frost','白霜雪女',205,13,5,106,.65,
+  ['frost','白霜雪女',205,13,5,106,
     move('雪刃',1.08),move('冰棺',0,1,ward),move('霜结',1.61,1,slow),move('千层雪',.72,3,slow)],
-  ['raven','雷羽鸦天狗',210,12,4,121,.52,
+  ['raven','雷羽鸦天狗',210,12,4,121,
     move('疾羽',.67,2),move('风眼',.93,1,fury),move('裂空',.94,2),move('夜雷阵',.81,3)],
-  ['moth','月粉蛾后',196,12,4,116,.58,
+  ['moth','月粉蛾后',196,12,4,116,
     move('鳞光',.89,1,slow),move('朔月',1.28),move('月茧',1.32,1,ward),move('满月幻舞',.87,3)],
-  ['bull','玄角牛魔女',258,16,7,86,.45,
+  ['bull','玄角牛魔女',258,16,7,86,
     move('震地',1.31),move('踏阵',0,1,fury),move('破城',2.06),move('山崩',2.48)],
-  ['gear','齿轮魔姬',220,13,6,105,.60,
+  ['gear','齿轮魔姬',220,13,6,105,
     move('刻针',.64,2),move('咬合',.84,1,ward),move('百轮转',.76,3),move('零时逆转',1.13,2,slow)],
-  ['grove','古木树妖女王',238,14,5,95,.50,
+  ['grove','古木树妖女王',238,14,5,95,
     move('棘刺',.85,1,bleed),move('汲露',.89,1,mend),move('根缚',1.56,1,mend),move('万木葬',1.14,2,bleed)],
-  ['drake','逆鳞龙姬',248,15,6,108,.54,
+  ['drake','逆鳞龙姬',248,15,6,108,
     move('紫电',1.17),move('龙鳞',0,1,ward),move('逆鳞',1.68,1,fury),move('天陨龙息',.94,3)]
 ]
 const roster=[]
 const base=monsters.lord_0
-for(const [i,[key,name,hp,atk,def,speed,limit,attack,skill,special,ultimate]] of court.entries()){
+for(const [i,[key,name,hp,atk,def,speed,attack,skill,special,ultimate]] of court.entries()){
   const id='court_'+key,art='art/'+id+'.webp'
   const original=monsters[G.CORRIDOR_ENCOUNTERS[i][0]]
   const d={
@@ -45,7 +46,7 @@ for(const [i,[key,name,hp,atk,def,speed,limit,attack,skill,special,ultimate]] of
     bossRules:{...base.bossRules,ragePerTurn:35,rageFromDamage:78,burstTurns:2},
     imbalance:{...base.imbalance,max:Math.round(hp*.21),hpRatio:.19,decay:5},
     randomSkills:[{...attack,id:key+'_strike'},{...skill,id:key+'_skill'}],
-    thresholds:[{...special,id:key+'_limit',hp:limit,enabled:true,lock:true}],
+    thresholds:phaseSkills(key,[attack,special,ultimate]),
     burstSkill:{...ultimate,id:key+'_burst',enabled:true}
   }
   monsters[id]=d
@@ -82,7 +83,7 @@ function encounter(s,c){
 function areaLevel(s,z){
   return Math.min(G.ZONE_LEVELS[z],s.lv)
 }
-function migrate(s){
+function convertPatrols(s){
   const b=s.battle
   if(!b||b.zone!==0||b.roomBossId||!b.enemies.some(e=>slots.includes(e.monsterId)))return
   // Convert in place so hand, heat, ATB, target and defeated wave members survive.
@@ -96,12 +97,43 @@ function migrate(s){
       hp:ratio>0?Math.max(1,Math.round(stats.hp*ratio)):0,bossMode:'normal',bossMechanicVersion:2,rage:0,armorBroken:false,
       burstRemaining:0,downRemaining:0,burstCount:0,breakCount:0,downActions:0})
     delete e.plannedIntent
-    e.thresholdDone=d.thresholds.filter(t=>e.hp<=Math.round(t.hp*e.maxhp)).map(t=>t.id)
     if(e.hp>0)(s.bestiary[id]??={seen:0,kills:0,misses:0}).seen++
   }
   b.waves=b.waves.map((list,i)=>formation(list,i,false))
   G._internals.loadEnemy(s,b.enemyIndex)
   G.intent(s)
+}
+function migrate(s){
+  const b=s.battle
+  if(!b||b.phaseVersion)return
+  convertPatrols(s)
+  // Earlier saves may be mid-cast. Preserve the remaining life ratio and never bill
+  // a shield for a threshold crossed before this update.
+  for(const [id,d] of Object.entries(b.monsterData)){
+    const current=monsters[id]
+    if(!current?.bossRules)continue
+    for(const cfg of [d,d.demoStats].filter(Boolean)){
+      cfg.hpFactor=current.hpFactor
+      cfg.thresholds=structuredClone(current.thresholds)
+    }
+  }
+  for(const e of b.enemies){
+    const d=b.monsterData[e.monsterId]
+    if(!d?.bossRules)continue
+    const cfg=d.demoStats||d,ratio=e.hp/e.maxhp
+    e.maxhp=G._internals.monsterStats(cfg,e.level,e.kind).maxhp
+    e.hp=ratio>0?Math.max(1,Math.round(e.maxhp*ratio)):0
+    const spent=cfg.thresholds.filter(t=>e.hp<=Math.round(t.hp*e.maxhp))
+    e.thresholdDone=spent.map(t=>t.id)
+    e.thresholdQueue=[]
+    e.stage=spent.at(-1)||null
+    delete e.lockCast
+    delete e.lockHp
+    delete e.plannedIntent
+  }
+  delete b.cancelHits
+  b.phaseVersion=1
+  G._internals.loadEnemy(s,b.enemyIndex)
 }
 function limit(b,e){
   const d=b.monsterData[e.monsterId]?.demoStats
@@ -131,17 +163,13 @@ function technique(id,[name,power,hits=1,effect]){
   return {id,enabled:true,...move(name,power,hits,effects[effect])}
 }
 function appoint(id,design,trial=-1){
-  const {name,zone,slot,hp,atk,def,speed,opening,skill,charge,burst,limit,pursuit}=design
+  const {name,zone,slot,hp,atk,def,speed,opening,skill,charge,burst,pursuit}=design
   const d=monsters[id],fieldBoss=slot<3,prior=d.name
   const art='art/'+(trial<0?id:'lord_'+zone)+'.webp'
   const title=(trial<0?'':['秘王·','镜影·','遗忘者·'][trial])+name
   const guardian=trial<0?design:castellans['mob_'+zone+'_'+trial]
-  const thresholds=fieldBoss?[{...technique(id+'_limit',charge),hp:limit,lock:true}]:
-    d.thresholds.map((t,i)=>{
-      const [label,mult,hits=1,effect]=[opening,guardian.skill,charge,guardian.charge,burst][i]
-      const power=mult?Math.round(100*t.power*t.hits/hits)/100:t.power
-      return {...t,...technique(t.id,[label+' · '+['破','引','转','决','绝'][i],power,hits,effect])}
-    })
+  const thresholds=phaseSkills(design.key,[{name:opening[0],hits:opening[2]},
+    {name:guardian.charge[0],hits:guardian.charge[2]},{name:burst[0],hits:burst[2]}],trial)
   Object.assign(d,{name:title,art,fieldBoss,classification:'boss',hp:trial<0?hp:Math.round(hp*(1.24+trial*.08)),
     atk:atk+(trial<0?0:2),def:def+(trial<0?0:1),speed,levelScaling:.12,
     phases:{normal:{name:'通常',art}},
@@ -163,6 +191,15 @@ for(const [id,d] of Object.entries(castellans)){
   appoint(id,d)
   if(d.slot===3)for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,i)
 }
+for(const [id,d] of Object.entries(monsters)){
+  if(!d.bossRules)continue
+  if(id==='lord_0'||id.startsWith('secret_0_')){
+    const secret=id!=='lord_0'
+    d.thresholds=phaseSkills(secret?'briar':'fox',[d.thresholds[0],d.thresholds[2],d.thresholds[4]],secret?Number(id.at(-1)):-1)
+  }
+  d.hpFactor=d.fieldBoss?5:id.startsWith('secret_')?6:7
+  Object.assign(G.MONSTERS[id],{hpFactor:d.hpFactor,thresholds:d.thresholds,demoStats:d})
+}
 for(const [key,c] of Object.entries(book.cards))if(c.summonOwner){
   const zone=Number(key.split('_')[2]),index=Number(key.at(-1))
   c.name=summonStrikes[zone][index]
@@ -171,6 +208,7 @@ for(const [key,c] of Object.entries(book.cards))if(c.summonOwner){
 }
 function pursuit(e,turn){
   const [name,heat,power]=pursuits[e.monsterId]||['追击',10,.72]
-  return {name,heat:e.heatedTurn===turn?0:heat,power,id:e.monsterId+'_pursuit'}
+  const buff=e.stage?.buff
+  return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:power*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
 }
-G.court={roster,encounter,patrolId,migrate,limit,pursuit,areaLevel}
+G.court={roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,shieldRule}

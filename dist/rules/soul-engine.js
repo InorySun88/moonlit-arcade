@@ -119,8 +119,8 @@ function ensureBossState(s){const b=s.battle,d=b&&(b.monsterData?.[b.monsterId]|
  return b;
 }
 function bossPhase(s){const b=s.battle;return b&&(b.monsterData?.[b.monsterId]||MONSTERS[b.monsterId])?.bossRules?(b.bossMode||'normal'):null;}
-function bossArtPhase(s,unit,preview){const b=s.battle;if(!b)return 'normal';const e=unit||b;return e.armorBroken?'broken':(e.lockCast||(!unit&&b.enemies?.[b.enemyIndex]?.lockCast))||((preview||e.plannedIntent||b.plannedIntent)?.type==='charge')?'charge':e.bossMode==='burst'?'burst':'normal';}
-function bossDefense(s){const b=s.battle;if(!b)return 0;const rules=(b.monsterData?.[b.monsterId]||MONSTERS[b.monsterId]).bossRules;return Math.round(b.def*(b.armorBroken&&rules?rules.brokenDefense:1));}
+function bossArtPhase(s,unit,preview){const b=s.battle;if(!b)return 'normal';const e=unit||b;return (unit||b.enemies?.[b.enemyIndex])?.violet?'charge':e.armorBroken?'broken':((preview||e.plannedIntent||b.plannedIntent)?.type==='charge')?'charge':e.bossMode==='burst'?'burst':'normal';}
+function bossDefense(s){const b=s.battle;if(!b)return 0;const rules=(b.monsterData?.[b.monsterId]||MONSTERS[b.monsterId]).bossRules;return Math.round(b.def*(1+(b.enemies?.[b.enemyIndex]?.stage?.buff.def||0)/100)*(b.armorBroken&&rules?rules.brokenDefense:1));}
 function rememberBossArt(s,phase){const record=s.bestiary[s.battle.monsterId];if(record){record.phasesSeen??=['normal'];if(!record.phasesSeen.includes(phase))record.phasesSeen.push(phase);}}
 function enterBossBurst(s){const b=s.battle,r=(b.monsterData?.[b.monsterId]||MONSTERS[b.monsterId]).bossRules;b.bossMode='burst';b.rage=r.rageMax;b.burstRemaining=r.burstTurns;b.downRemaining=0;b.modeStartTurn=b.turn+1;b.enemyBlock=0;b.burstCount++;delete b.plannedIntent;rememberBossArt(s,bossArtPhase(s));log(s,`◆ ${b.name}爆气槽已满，进入爆发！持续${r.burstTurns}回合；攻击削减爆气槽，打空可使其爆甲倒地。`);}
 function breakBossArmor(s){const b=s.battle,r=(b.monsterData?.[b.monsterId]||MONSTERS[b.monsterId]).bossRules,first=!b.armorBroken;b.bossMode='down';b.rage=0;b.burstRemaining=0;b.downRemaining=r.downTurns;b.modeStartTurn=b.turn+1;b.armorBroken=true;b.enemyBlock=0;b.breakCount++;delete b.plannedIntent;rememberBossArt(s,'broken');log(s,`◆ ${b.name}${first?'爆甲':'再次失衡'}倒地！中断当前招式，并停止行动${r.downTurns}个完整回合。${first?'本场永久攻击−'+Math.round((1-r.brokenAttack)*100)+'%、防御−'+Math.round((1-r.brokenDefense)*100)+'%；爆甲图保留。':'永久削弱不重复叠加。'}`);}
@@ -144,7 +144,7 @@ function base_movePlayer(s,cell){const b=s.battle;if(!b)return fail('尚未开�
 function monsterStats(data,level,kind){
  const scale=1+Math.max(0,level-1)*(data.levelScaling??.12);
  const elite=kind==='elite'?data.elite:null;
- const hp=Math.round(data.hp*scale*(elite?.hp??1));
+ const hp=Math.round(data.hp*scale*(elite?.hp??1))*(data.hpFactor||1);
  return {hp,maxhp:hp,atk:Math.round(data.atk*scale*(elite?.atk??1)),def:Math.round(data.def*scale*(elite?.def??1))};
 }
 function bakeBattle(s,d){

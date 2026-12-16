@@ -11,7 +11,7 @@ const summonedBy=id=>contractId(catalog.cards[id]?.summonOwner)
 const special=/^boss_|swallow|raikiri|leap|senba|gesshoku|mumyo|oborozuki|danchou|isshin|_crown|_blaze|_dawn|_moon|thunder/
 const flourish=(q,a,b,c,d)=>fade(q,a,b)*(1-fade(q,c,d))
 const spell=/cc003|cc005|cc010|cc007|ch3007|lord|secret|court_(ember|thread|tide|frost|moth|gear|grove)/
-const blue=0x80e5ff,gold=0xffc365,red=0xff244b
+const blue=0x80e5ff,gold=0xffc365,red=0xff244b,violet=0xb278ff
 const heroPoint=V(0,0,2.13)
 const weaponColors={daggers:0xff638c,greatsword:0xffd78a,hammer:0xff7b3a,spear:0x69ffdc,bow:0x89dfff,whip:0xff5688,special:0xc3a0ff}
 const schoolColors={twilight:0xffcf68,swarm:0xff688f,sleight:0xa791ff,zenith:0x9cd7ff,lastlight:0xff7565,bells:0xffdd93,geode:0x78ffde,relay:0xf84b5b,banner:0xffcc66,focus:0x72ffef,falcon:0xd4ecff,coil:0x739fff,storm:0xb992ff,clock:0xffca68,elixir:0xff5876}
@@ -43,7 +43,7 @@ export function cues(events,action,lord){
     const c={kind,name,source,id,target,hits:[],falls:[],gains:[]}
     clips.push(c);return c
   }
-  let c,telegraph
+  let c
   if(action.type==='potion')c=add('strike','回复药','player','potion','player')
   for(const e of events){
     if(e.type==='card-start'){
@@ -86,6 +86,7 @@ export function cues(events,action,lord){
       c.stance=e.text
     }else if(e.type==='enemy-windup'||e.type==='enemy-support'){
       c=add('enemy',e.name,e.actor,e.skillId,e.target);c.phase=e.artPhase;c.turn=e.turn
+      if(e.charged){c.release=true;c.label='紫盾未破 · 蓄力释放'}
       if(e.heat>0)c.thermal=e
       if(e.combo>1)c.label='追击 · 第'+e.combo+'击'+(e.added?' · 热量+'+e.added+'%':'')
     }else if(e.type==='damage'||e.type==='heal'||e.type==='dodge'||e.type==='miss'||e.type==='evade'||e.type==='parry'){
@@ -95,15 +96,16 @@ export function cues(events,action,lord){
       c.hits.push({type:'heal',target:e.target,amount:e.applied,source:e.actor})
     }else if(e.type==='monster-skill-effect'&&c){
       if(e.applied)c.gains.push({key:e.target,id:e.op,n:e.applied})
-    }else if(e.type==='boss-special'){
-      telegraph=e
-    }else if(e.type==='bloodlimit-warning'){
-      c=add('warning','蓄力',e.actor,e.id,e.targetId)
-      c.phase=e.artPhase
-      if(telegraph?.actor===e.actor)c.fromPhase=telegraph.artPhase
-    }else if(e.type==='bloodlimit-used'&&c){
-      c.release=true
-    }else if(e.type==='down'||e.type==='cast-interrupted'||e.type==='bloodlimit-interrupted'){
+    }else if(e.type==='boss-phase'){
+      c=add('warning',e.name,e.actor,e.id,e.actor)
+      c.phase='charge';c.fromPhase='special';c.shield=e.violet
+      c.label=Math.round(100*e.hp)+'% 转阶 · '+e.title
+      c.bonus=e.bonus
+    }else if(e.type==='shield-break'){
+      // Keep subsequent hits on the same strike. The barrier shatters on contact.
+      const x=add('break','破盾 · 虚弱',e.actor,e.skill,e.actor)
+      x.broken=true;x.label='蓄力打断 · 本回合易伤 +'+e.bonus+'%'
+    }else if(e.type==='down'||e.type==='cast-interrupted'){
       const interrupted=e.type!=='down'
       // A break may be emitted between hits of the same card. Finish that card first.
       // Knockdown records the monster template, while the stage uses the struck instance.
@@ -136,7 +138,7 @@ export function cues(events,action,lord){
     }
     const strike=kind==='strike',enemy=kind==='enemy'
     clip.magic=strike&&(!!contractId(id)||!!summonedBy(id)||!hits.some(h=>h.type==='damage'&&h.target!=='player'||['miss','evade','dodge'].includes(h.type)))
-    clip.special=strike&&(clip.ultimate||special.test(id))||enemy&&!clip.thermal?.added&&!(clip.thermal?.combo>1)&&(/burst|bloodlimit|_limit|ulti/.test(id)||/burst|ultimate/.test(clip.phase)||lord&&clip.turn===1)
+    clip.special=strike&&(clip.ultimate||special.test(id))||enemy&&!clip.thermal?.added&&!(clip.thermal?.combo>1)&&(/burst|phase_|_limit|ulti/.test(id)||/burst|ultimate/.test(clip.phase)||lord&&clip.turn===1)
     if(clip.special&&!(id==='katana_isshin'&&clip.magic)){
       out.push({kind:'portrait',name,id,source,artId:clip.artId,phase:clip.phase,tint:clip.tint,technique:clip.technique,span:clip.technique?.82:.64})
     }
@@ -210,8 +212,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         if(lord)a.home.z-=.295
         a.root.position.copy(a.home)
       }
-      a.down=e.bossMode==='down'?1:0
-      a.sealed=e.lockHp!==undefined
+      a.down=e.bossMode==='down'?1:e.shattered?.54:0
+      a.sealed=!!e.violet
+      a.integrity=(e.violet||0)/G.court.shieldSize(e)
       a.sealAt??=-1;a.blockAt??=-1;a.releaseAt=-1
       a.gone=e.hp<=0;a.hiddenForCut=false
       a.root.visible=a.shadow.visible=!a.gone
@@ -283,26 +286,15 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const a=actors.get(clip.source)
       const warning=clip.kind==='warning'
       if(a){
-        const d=catalog.monsters[a.id]
-        const skill=(d.demoStats||d).thresholds?.find(t=>t.id===clip.id)
-        clip.tint=a.energy
-        if(warning&&skill){
-          clip.name=skill.name
-          if(skill.lock){
-            clip.label='血限 · 锁血'
-            a.sealed=true;a.sealAt=a.blockAt=clock
-          }
+        clip.tint=warning||clip.broken?violet:a.energy
+        if(warning){
+          a.sealed=true;a.integrity=1;a.sealAt=a.blockAt=clock;a.down=0
         }
         point.copy(a.home);point.y+=a.height*.58
-        if(!warning&&a.sealed){
-          a.sealed=false;a.releaseAt=clock
-          fx.flourish(point,'mirror',gold,1,false)
-          clip.name='破锁 · '+clip.name
-        }
-        fx.bang(point,warning?a.energy:gold,true,warning?'ward':false)
+        fx.bang(point,warning?violet:gold,true,warning?'ward':false)
         if(!warning){a.recoil=clock+.395;shake=.042}
       }
-      audio.effect(clip.label?'seal':warning?'cut':'critical')
+      audio.effect(warning?'seal':'critical')
     }
     const actor=actors.get(clip.source)
     ui.beat(clip,actor?.id,motion.checked)
@@ -576,22 +568,31 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         const friendly=h.target==='player'||!a
         const heal=h.type==='heal',miss=h.type==='miss'||h.type==='dodge'||h.type==='evade'
         const parry=h.type==='parry'
-        const blocked=a&&h.type==='damage'&&h.postDefense>h.final&&!h.hp
+        const blocked=a&&h.violet>0
         const heavy=clip.special||h.critical||thrust||clip.heavy||finish&&h.step===2
-        const color=blocked?0xff7481:heal?0x69ffbb:miss?0xffffff:parry||h.shield&&!h.hp?blue:enemy?source?.energy||red:finish?0x9eeeff:clip.tint||gold
+        const color=blocked?violet:heal?0x69ffbb:miss?0xffffff:parry||h.shield&&!h.hp?blue:enemy?source?.energy||red:finish?0x9eeeff:clip.tint||gold
         const obj=friendly?model:a.root
         point.copy(obj.position)
         point.x+=friendly?(pov?.109:.037):finish?[-.34,.29,.04][h.step]||0:thrust?0:-.043
         point.y+=friendly?(pov?1.216:1.084):a.height*.618*a.root.scale.x
         point.z+=friendly?(pov?-1.13:-.11):blocked?.81:.21
-        if(blocked){a.blockAt=clock;shake=.016;freeze=.037}
+        if(blocked){
+          a.blockAt=clock;shake=.016;freeze=.037
+          a.integrity*=h.violetLeft/(h.violetLeft+h.violet)
+          if(!h.violetLeft){
+            a.sealed=false;a.releaseAt=clock;a.down=.54
+            fx.flourish(point,'mirror',violet,1,false)
+            fx.shock(point,violet,true)
+            shake=.052;freeze=.081
+          }
+        }
         if(h.shield>0)boost(h.target,'shield',h.shield,true)
         if(miss&&buffs[h.target]?.evasion)boost(h.target,'evasion',1,true)
         if(k==='status'&&buffs[h.target]?.[h.skillId])boost(h.target,h.skillId,h.hp,true)
         if(!miss){
           fx.bang(point,color,heavy,heal?'floor':parry||h.shield?'ward':false)
           if(!parry&&!heal&&!clip.pierce&&!finish&&k!=='status'&&!blocked)fx.flourish(point,enemy?source?.style?.key||source?.id:clip.id,color,enemy?-1:1,!clip.ranged&&!(enemy&&(source?.style?.ranged??spell.test(source?.id)))&&!!h.hp,h.angle)
-          if((h.hp||h.stagger)&&(clip.heavy||clip.ultimate||clip.dive||clip.counter||enemy&&source?.style?.heavy))fx.shock(point,clip.hot?0xff933d:color,clip.ultimate)
+          if((h.hp||h.violet)&&(clip.heavy||clip.ultimate||clip.dive||clip.counter||enemy&&source?.style?.heavy))fx.shock(point,clip.hot?0xff933d:color,clip.ultimate)
         }
         if(!heal&&!miss&&h.hp){
           if(friendly)readyAt=clock+.32
@@ -604,7 +605,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           shake=heavy?.034:.014
           freeze=clip.heavy?.104:heavy?.078:finish?.027:clip.family==='daggers'?.024:.041
         }
-        audio.effect(parry?'guard':miss?'swish':heal?'heal':blocked?'deflect':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
+        audio.effect(parry?'guard':miss?'swish':heal?'heal':blocked?h.violetLeft?'deflect':'rift':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
         pending??=[]
         if(clip.channel&&h.hit)ui.channel?.(clip.channel,h.hit)
         pending.push([h,point.clone()])
@@ -666,7 +667,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       a.root.position.z-=struck*.194
       let death=dying?fade(q,.02,.981):0
       if(ending==='win')death=1
-      const slump=clip.kind==='break'&&a===source?fade(q,0,.53):a.down
+      const slump=clip.kind==='break'&&a===source?max(a.down,fade(q,0,.53)):a.down
       a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,slump,0,acting&&clip.id||'',acting?beat:0)
       if(death>.84)a.shadow.visible=false
       if(death>=1)a.root.visible=false

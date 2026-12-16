@@ -11,8 +11,12 @@ const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
 const button=(action,label,css='',reason='')=>'<button data-act="'+html(action)+'" class="'+css+'"'+
   (reason?' aria-disabled="true" title="'+html(reason)+'"':'')+'>'+label+'</button>'
 const hintKey=(key,label)=>'<kbd>'+html(key)+'</kbd>'+html(label)
-const bar=(amount,total,kind='',limit)=>'<span class="hpTrack '+kind+'"><i style="width:'+Math.max(0,100*amount/Math.max(1,total))+'%"></i>'+(limit?'<span class="bloodMark" style="left:'+limit.hp*100+'%"></span>':'')+'</span>'
+const bar=(amount,total,kind='',limit)=>'<span class="hpTrack '+kind+'"><i style="width:'+Math.max(0,100*amount/Math.max(1,total))+'%"></i>'+(limit||[]).map(t=>'<span class="bloodMark" style="left:'+t.hp*100+'%"></span>').join('')+'</span>'
 const hp=(id,amount,total,limit)=>'<span class="hp" data-hp="'+html(id)+'"><span><b>'+amount+'</b> / '+total+'</span>'+bar(amount,total,'',limit)+'</span>'
+function violetBar(id,n,total){
+  return '<span class="violetGauge" data-violet="'+html(id)+'" role="meter" aria-label="紫盾" aria-valuemin="0" aria-valuemax="'+total+'" aria-valuenow="'+n+'">'+
+    bar(n,total,'violetTrack')+'<span><em>紫盾</em><b>'+n+'</b> / '+total+'</span></span>'
+}
 const facePic=(src,boss=false)=>'<span class="portrait'+(boss?' lord':'')+'"><img src="'+src+'" alt=""></span>'
 const hex=color=>'#'+color.toString(16).padStart(6,'0')
 const nextForm=b=>(b.formIndex||0)%5+1
@@ -125,13 +129,18 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.wave>1||b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
       $('adversaries').innerHTML=b.enemies.map((u,i)=>{
         if(u.hp<=0)return ''
-        const selected=i===b.enemyIndex,d=catalog.monsters[u.monsterId],limit=G.court.limit(b,u)
-        const phase=u.lockCast?'蓄力':({burst:'爆发',down:'倒地'})[u.bossMode]
-        const gauge=tag('怒气',meter(u.rage))+(u.lockCast?.lock?'<span class="tag">锁血</span>':'')+(selected?tag('打断所需命中',intent?.interruptLeft):'')
+        const selected=i===b.enemyIndex,d=catalog.monsters[u.monsterId]
+        const marks=d.thresholds?.filter(t=>!u.thresholdDone.includes(t.id))
+        const phase=({burst:'爆发',down:'倒地'})[u.bossMode]
+        const gauge=tag('怒气',meter(u.rage))+(selected?tag('打断所需命中',intent?.interruptLeft):'')
+        const stage=u.stage?'<span class="foeStance" title="'+html(u.stage.bonus)+'">'+html(u.stage.title)+
+          (u.shattered?'<em>虚弱 · 易伤 +'+G.court.vulnerability+'%</em>':u.violet?'<em>本回合破盾</em>':'')+'</span>':''
+        const telegraph=u.violet?'蓄力 · '+u.stage.name:selected?(phase?phase+' · ':'')+(intent?.name||'行动'):''
         const tags=tag('护盾',u.enemyBlock)+tag('莲印',u.lotusMarks)+tag('破绽',u.exposed?u.exposed+'%':'')+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
         return button('target '+i,'<div><div class="row"><em>'+(d?.fieldBoss?'<b class="bossLabel">BOSS</b> ':'')+'Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
-          hp(u.instanceId,u.hp,u.maxhp,limit)+'<div class="metas">'+(selected||u.lockCast?'<span class="intent">◇ '+html(phase?phase+' · ':'')+html(u.lockCast?.name||intent?.name||'行动')+'</span>':'')+tags+'</div></div>'+
-          facePic(illustration(u.monsterId,G.bossArtPhase(s,u)),!!d?.phases),(selected?'marked ':'')+'enemy')
+          hp(u.instanceId,u.hp,u.maxhp,marks)+(u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+stage+
+          '<div class="metas">'+(telegraph?'<span class="intent">◇ '+html(telegraph)+'</span>':'')+tags+'</div></div>'+
+          facePic(illustration(u.monsterId,G.bossArtPhase(s,u)),!!d?.phases),(selected?'marked ':'')+(u.violet?'charging ':u.shattered?'shattered ':'')+'enemy')
       }).join('')
       const gauges=G.actionGauges(s)
       $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')
@@ -158,6 +167,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
   function resources(b){
     const end=$('turnEnd'),box=$('resources'),heat=heatMeter(b)
     if(b.freePractice){
+      end.classList.remove('lethal','threat')
       box.innerHTML='<select aria-label="演武流派" id="stylePick">'+styleOptions+'</select>'+heat
       $('stylePick').value=trip.style
       $('stylePick').onchange=e=>{
@@ -177,8 +187,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       return
     }
     box.innerHTML=b.summon?'<div class="aether"><b>'+b.energy+'</b><em> / '+s.energyMax+'</em></div>召唤行动力':heat
-    const rate=coolingRate(s),speedText=b.summon?'END TURN':'散热 '+rate+'%/秒'
-    end.title=b.summon?'':('预计散热 '+(b.heat/rate).toFixed(2)+' 秒，不计敌方行动和加热')
+    const threat=b.enemies.reduce((sum,e)=>sum+(e.hp>0?G.chargeThreat(s,e):0),0)
+    const loss=Math.max(0,threat-b.block),rate=coolingRate(s)
+    const speedText=threat?loss?'蓄力 −'+loss:'护盾可挡':b.summon?'END TURN':'散热 '+rate+'%/秒'
+    end.classList.toggle('threat',!!threat)
+    end.classList.toggle('lethal',loss>=G.actorHP(s))
+    end.title=threat?'紫盾未破，结束回合将触发蓄力。预计伤害 '+threat+'，抵挡后损失 '+loss+' 生命。':b.summon?'':('预计散热 '+(b.heat/rate).toFixed(2)+' 秒，不计敌方行动和加热')
     end.setAttribute('aria-label','结束回合（空格） '+speedText+' '+end.title)
     end.innerHTML='<span>结束回合</span><small>'+speedText+'</small>'
     end.classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i)))
@@ -201,11 +215,14 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(line.hidden)return -1
     const best=G.combos.hint(s),next=best>=0?G.definition(s,b.hand[best]):null
     const p=next&&G.combos.plan(s,next,best)
-    const cue=overheated(b)?'过热 · 可用 '+available(b)+'%':p?.overheat?'此招将过热':next?.link?'上限 '+p.heatCap+'% · '+(next.link.keep?'保留已用':'已用归零'):
+    const foe=b.enemies[b.enemyIndex]
+    const cue=foe.violet?'本回合破盾 · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':overheated(b)?'过热 · 可用 '+available(b)+'%':p?.overheat?'此招将过热':next?.link?'上限 '+p.heatCap+'% · '+(next.link.keep?'保留已用':'已用归零'):
       next?.move?.use?'利用 '+next.move.use+'% 热量':next?.move?.finish?finishTypes[next.move.finish].name+(p.channel?' · '+p.hits+'击':' +100%'):
-      b.enemies[b.enemyIndex]?.lockHp!==undefined?'锁血 · 连击破势':b.riposte?'反击增伤 '+b.riposte+'%':
+      b.riposte?'反击增伤 '+b.riposte+'%':
       b.heat>=50?'高热增伤 20%':b.strikes?'连段补正 '+b.scale+'%':'50% 热量起增伤'
     line.className=[p?.overheat||overheated(b)?'risk':'',next?.move?.finish?'finale':''].join(' ')
+    if(foe.violet)line.classList.add('shieldNow')
+    if(foe.shattered)line.classList.add('won')
     line.innerHTML='<b>'+html(families[b.arm])+'</b><span>'+html(cue)+'</span><em>'+html(next?'建议 '+next.name:'结束回合')+'</em>'
     return best
   }
@@ -304,7 +321,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const c=G.definition(s,id),reason=G.cardReason(s,i),rule=cardRule(c)
     const p=rule&&G.combos.plan(s,c,i)
     const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id)
-    const hints=[p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.lockHp!==undefined?(c.move.finish?'锁血 · 终结造成4倍失衡，打满打断蓄力':'锁血 · 攻击造成2倍失衡，打满打断蓄力'):'',p?.repeated?'同名再出，后续补正另乘88%':'',!c.move?.finish&&p?.delta>0&&p.delta!==c.heat?'被动少升温 '+(c.heat-p.delta)+'%':'',
+    const hints=[p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(c.move.finish?'终结技削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',!c.move?.finish&&p?.delta>0&&p.delta!==c.heat?'被动少升温 '+(c.heat-p.delta)+'%':'',
       b.freePractice?'自由试招，忽略热量限制':''].filter(Boolean)
     box.dataset.i=i
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
@@ -424,10 +441,16 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const title=card?.school||monster?.name
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
     const tagline=c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
-      warning:'血 限 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
+      warning:'转 阶 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
       intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':'银 绫'
     }[c.kind])
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
+    if(c.kind==='warning'){
+      skill.innerHTML+='<small>'+html(c.bonus)+'</small><small>蓄力中 · 本回合击破 '+c.shield+' 点紫盾</small>'
+      const row=hud.querySelector('[data-hp="'+c.source+'"]')
+      if(row&&!row.parentNode.querySelector('.violetGauge'))row.insertAdjacentHTML('afterend',violetBar(c.source,c.shield,c.shield))
+    }
+    if(c.release)hud.querySelector('[data-violet="'+c.source+'"]')?.remove()
     skill.className=c.kind+(c.form===5?' sheathing':'')+(c.technique?' unleashed':'')
     if(c.kind==='portrait')$('numbers').replaceChildren()
     if(c.kind==='intro'||c.kind==='veil')hud.classList.add('busy')
@@ -523,11 +546,19 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         setTimeout(()=>edge.remove(),510)
       }
     }
-    if(h.quiet&&!d&&!h.shield)return
-    const capped=!d&&h.postDefense>h.final
-    if(capped)el.classList.add(h.stagger?'stagger':'sealed')
-    const details=h.vulnerability?'易伤 +'+h.vulnerability+'%':h.stagger?'失衡':capped?'':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
-    el.innerHTML=(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(h.type==='parry'?'防反':missed?'闪避':h.stagger?'+'+meter(h.stagger):capped?'锁血':h.shield&&!d?'':d)
+    if(h.quiet&&!d&&!h.shield&&!h.violet)return
+    if(h.violet){
+      el.classList.add('wardHit')
+      const meter=hud.querySelector('[data-violet="'+h.target+'"]')
+      if(meter){
+        meter.querySelector('b').textContent=h.violetLeft
+        meter.setAttribute('aria-valuenow',h.violetLeft)
+        meter.querySelector('i').style.width=100*h.violetLeft/+meter.getAttribute('aria-valuemax')+'%'
+        if(!h.violetLeft)meter.classList.add('empty')
+      }
+    }
+    const details=h.violet?(h.violetLeft?'紫盾':'破盾')+(d?' −'+h.violet:''):h.vulnerable?'虚弱 +'+h.vulnerable+'%':h.vulnerability?'易伤 +'+h.vulnerability+'%':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
+    el.innerHTML=(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(h.type==='parry'?'防反':missed?'闪避':h.violet&&!d?h.violet:h.shield&&!d?'':d)
     $('numbers').append(el)
     setTimeout(()=>el.remove(),1370)
     const node=Array.from(hud.querySelectorAll('[data-hp]')).find(n=>n.dataset.hp===h.target)

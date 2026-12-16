@@ -57,10 +57,13 @@ H.autoTurn=s=>{
   if(s.hp<s.maxhp*.38&&s.potions&&!b.potionUsed)G.potion(s)
   let finishing=false
   while(s.battle===b&&b.turn===turn){
+    const target=b.enemies.findIndex(e=>e.hp>0&&e.violet)
+    if(target>=0&&!b.enemies[b.enemyIndex].violet)G.selectEnemy(s,target)
     const i=G.combos.hint(s)
     const move=i>=0&&def(s,b.hand[i]).move
     // Auto protects the recovery window after a finisher. Manual chains stay unrestricted.
-    if(i<0||finishing&&!move?.use)return G.endTurn(s)
+    if(i<0||finishing&&!move?.use&&target<0&&b.shieldTurn!==turn)return G.endTurn(s)
+    if(finishing&&target<0&&b.enemies.some(e=>e.hp>0&&e.thresholdQueue.length))return G.endTurn(s)
     if(move?.finish)finishing=true
     const result=G.playCard(s,i)
     if(!result.ok)return result
@@ -117,7 +120,6 @@ function enemyAttack(s,source,hit){
   const d=st.card,id=d.origin||d.id
   b.events.push({type:'card-start',id,instanceId:d.id,name:d.name+'反击',presentation:true,bonus:st.bonus,heat:b.heat,
     artId:st.sheathed?'katana_sheathe_isshin':id,targetSide:'enemy',targetMode:'all',targets:b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId),forced:true,turn:b.turn})
-  b.cancelHits=false
   b.comboHits=0
   G.effect(s,{op:'damage',targetMode:'all',mult:st.mult},{source:'player',card:d,counter:true,guaranteedHit:true})
   b.counterReady={boost:st.boost,hits:b.comboHits,id:d.id,style:d.move.school,power:d.move.counter,target:source}

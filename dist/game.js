@@ -1,4 +1,5 @@
 import * as T from './vendor/three.js'
+import {bindFullscreen} from './fullscreen.js'
 import {fieldEvents} from './field.js'
 import {createJourney,slot,hasSave,eraseSave} from './rpg.js'
 import {createDuel} from './duel.js'
@@ -176,7 +177,8 @@ async function boot(){
     quietTimer=setTimeout(()=>body.classList.add('faded'),5500)
   }
   function locationText(){
-    caption('modeLabel',(view==='free'?txt('Free camera','自由镜头'):txt('Area ','区域 ')+String(map.area.id+1).padStart(2,'0')+' · '+txt(map.area.en,map.area.name))+(currentRoom===-1?'':'　/　'+currentFloor+'F'))
+    const area=view==='free'?txt('Free camera','自由镜头'):txt('Area ','区域 ')+String(map.area.id+1).padStart(2,'0')
+    caption('modeLabel',area+(currentRoom===-1?'':' / '+currentFloor+'F')+(view==='free'?'':' · '+txt(map.area.en,map.area.name)))
     const here=map.zones.get(currentRoom)
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
@@ -449,6 +451,7 @@ async function boot(){
       d.showModal()
       if(d===chart)drawMap()
     }
+    const display=bindFullscreen(txt,release)
     play=createPlay({trip,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences:()=>open(prefs),sound:audioToggle,translate:txt})
     for(const modal of [prefs,chart,liftMenu,$('satchel')]){
       modal.onclose=()=>{release();wake();graphics.focus({preventScroll:true})}
@@ -471,12 +474,13 @@ async function boot(){
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
-      for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',sound:'声音 (O)',full:'全屏',configBtn:'设置 (Esc)',switch:'切换自由镜头 (V)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
+      for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',sound:'声音 (O)',configBtn:'设置 (Esc)',switch:'切换自由镜头 (V)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
         const b=$(id)
         b.dataset.en??=b.getAttribute('aria-label')
         b.title=txt(b.dataset.en,zh)
         b.setAttribute('aria-label',b.title)
       }
+      display.sync()
       controls();locationText()
     }
     function go(area,pos,facing,name){
@@ -559,10 +563,6 @@ async function boot(){
         $('sound').querySelector('use').setAttribute('href',sound?'#audio-on':'#audio-off')
       }catch{hint(txt('Sound unavailable','声音不可用'))}
     }
-    async function fullscreen(){
-      try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
-      catch{hint(txt('Full screen unavailable in this window','此窗口不支持全屏'))}
-    }
     function still(){
       graphics.toBlob(blob=>{
         if(!blob)return hint(txt('Photo unavailable','未能保存照片'))
@@ -585,8 +585,6 @@ async function boot(){
     $('still').onclick=still
     $('language').onclick=()=>{cn=!cn;localize()}
     $('fire').onclick=switchLight
-    $('full').onclick=fullscreen
-    if(!document.fullscreenEnabled)$('full').hidden=true
     $('run').onclick=()=>{sprint=!sprint;$('run').setAttribute('aria-pressed',String(sprint))}
     for(const id of ['up','down']){
       const code=id==='up'?'KeyE':'KeyQ'
@@ -608,12 +606,13 @@ async function boot(){
         if(e.code==='KeyM'&&chart.open)chart.close()
         return
       }
+      if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
+      if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
       if(view==='walk'&&play.key(e)){e.preventDefault();return}
       if(duel.active&&e.code!=='KeyK')return
       if(e.code==='Escape'){e.preventDefault();open(prefs);return}
       if(e.repeat)return
       if(e.code==='KeyO'){audioToggle();return}
-      if(e.code==='KeyF'&&e.shiftKey){fullscreen();return}
       if((e.code==='Enter'||e.code==='Space')&&e.target.tagName==='BUTTON')return
       if(view==='title'){
         if(e.code==='KeyV'){free();return}
@@ -687,7 +686,9 @@ async function boot(){
   $('portrait').onclick=closeup
   $('resume').onclick=()=>prefs.close()
   $('restart').onclick=()=>{prefs.close();title()}
-  window.addEventListener('resize',()=>{pipeline3d.resize();draw(0)})
+  const resize=()=>{pipeline3d.resize();draw(0)}
+  if(window.ResizeObserver)new ResizeObserver(resize).observe(graphics)
+  else window.addEventListener('resize',resize)
   bindInput()
   requestAnimationFrame(animate)
 }

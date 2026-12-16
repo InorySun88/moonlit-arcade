@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {readdirSync} from 'node:fs'
+import {readdirSync,readFileSync} from 'node:fs'
 import * as T from './dist/vendor/three.js'
 import {buildMap,span} from './dist/area.js'
 import {rise} from './dist/tower.js'
@@ -9,6 +9,12 @@ import {lighting} from './dist/light.js'
 import {solidKit} from './dist/geometry.js'
 import data from './dist/area.json' with {type:'json'}
 import parts from './dist/sculta.json' with {type:'json'}
+const manifest=JSON.parse(readFileSync('dist/game.webmanifest','utf8'))
+assert.deepEqual([manifest.display,manifest.orientation],['fullscreen','any'])
+for(const {src,sizes} of manifest.icons){
+  const png=readFileSync('dist/'+src)
+  assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),sizes)
+}
 const area=buildMap(data),kit=solidKit(parts),scene=new T.Scene()
 const textures=[...portraitMaps,...worldMaps]
 assert.deepEqual(readdirSync('dist/textures').filter(s=>s.endsWith('.webp')).sort(),textures.map(k=>k+'.webp').sort())

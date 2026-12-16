@@ -44,7 +44,7 @@
 .prompt::after,#turnEnd::after{left:auto;right:-5px}
 .guide{position:absolute;left:var(--edge);top:calc(max(5.8rem,13.21vh) + var(--pic) + 54px);color:#fae3b0;font-size:clamp(12px,.89vw,16px);text-shadow:0 1px 5px #000,0 2px 9px #000;letter-spacing:.088em}
 .guide:not(:empty)::before{content:"✧";padding-right:.49em}
-#battle{--cw:clamp(102px,min(10.16vw,15.53vh),186px);--ch:calc(var(--cw) * 1.392);--dock:clamp(29px,4.34vh,54px);--top:max(env(safe-area-inset-top),3.27vh);--zone:min(61.4vw,calc(var(--cw) * 6));z-index:4;isolation:isolate;text-shadow:var(--shadow);font-size:clamp(12px,min(1.094vw,1.81vh),21px);animation:arrival .45s}
+#battle{--cw:clamp(102px,min(10.16vw,15.53vh),186px);--ch:calc(var(--cw) * 1.392);--dock:clamp(29px,4.34vh,54px);--top:max(env(safe-area-inset-top) + 4px,3.27vh);--zone:min(61.4vw,calc(var(--cw) * 6));z-index:4;isolation:isolate;text-shadow:var(--shadow);font-size:clamp(12px,min(1.094vw,1.81vh),21px);animation:arrival .45s}
 #battle .curtain{position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#02040af2,rgba(3,6,15,.54) 18%,transparent 36%,transparent 77%,#030717d9),radial-gradient(ellipse,transparent 55%,#01040b93);pointer-events:none}
 #battle>div:not(.curtain),#battle>section,#battle>button{position:absolute}
 #party,#adversaries{top:var(--top);z-index:2;transition:opacity .21s}
@@ -354,7 +354,7 @@
   #satchel .wallet{gap:.67em}
 }
 @media(max-width:770px),(max-aspect-ratio:1/1){
-  #battle{--pic:clamp(39px,7vw,59px);--gutter:2.92vw;--top:max(19px,env(safe-area-inset-top));--cw:min(17.7vw,15.1vh);--zone:93vw;--dock:calc(4.6vh + env(safe-area-inset-bottom));font-size:clamp(12px,2.27vw,15px)}
+  #battle{--pic:clamp(39px,7vw,59px);--gutter:2.92vw;--top:max(19px,env(safe-area-inset-top) + 4px);--cw:min(17.7vw,15.1vh);--zone:93vw;--dock:calc(4.6vh + env(safe-area-inset-bottom));font-size:clamp(12px,2.27vw,15px)}
   #subtitle{margin:-.74em .15em 1.7em;font-size:.71rem}
   #landmarks{gap:.32rem;margin-bottom:.57rem}
   #landmarks button{padding:.46em .6em;font-size:12px}
@@ -426,7 +426,7 @@
   .boon{padding:.21em .52em}
   #skill.portrait{right:5%;bottom:24%;font-size:.91em;min-width:auto;max-width:90vw}
   #skill.portrait b{font-size:clamp(22px,7.15vw,40px)}
-  .file{top:calc(5.16rem + env(safe-area-inset-top));font-size:.73rem}
+  .file{top:calc(4.83rem + env(safe-area-inset-top));font-size:.73rem}
   .walkBars{width:134px}
   .file .hp>span:first-child{top:7%}
   .fieldMenu{top:calc(5.69rem + env(safe-area-inset-top) + var(--pic));gap:.71em}
@@ -435,8 +435,16 @@
   .prompt{--dock-height:23%;max-width:93vw;white-space:normal;padding-inline:1em}
   body[data-view=walk]:has(#journey .second) #toast{top:45%}
 }
+@media(max-height:609px) and (orientation:landscape),(min-width:771px) and (max-width:1366px) and (orientation:landscape){
+  #battle:not(.training){--tool:clamp(28px,8.55dvh,40px);--floor:max(2.9dvh,var(--home) + 5px);--side:clamp(104px,16.3vw,158px);--zone:min(59vw,100vw - 2 * (var(--gutter) + var(--side) + 9px))}
+  #battle:not(.training) #turnEnd{right:var(--gutter);bottom:calc(var(--floor) + 2 * var(--tool) + 12px);width:var(--side)}
+  #battle:not(.training) #arenaTools{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;bottom:var(--floor);width:var(--side)}
+  #battle:not(.training) #arenaTools button{padding:0;min-height:var(--tool);font-size:clamp(10px,2.98dvh,14px);letter-spacing:0}
+  #battle:not(.training) #leftDock{bottom:var(--floor);width:var(--side)}
+  #battle:not(.training) #skip{bottom:calc(var(--floor) + 2 * var(--tool) + 12px)}
+}
 @media(max-height:609px) and (orientation:landscape){
-  #battle{--dock:4.35vh;--cw:min(10.53vw,18vh);--zone:59vw;--pic:10.33vh;--gutter:3vw;--top:4.21vh;font-size:clamp(10px,2.73vh,13px)}
+  #battle{--dock:4.35dvh;--cw:min(10.53vw,18dvh);--zone:59vw;--pic:10.33dvh;--gutter:max(3vw,var(--cutout) + 6px);--top:max(4.21dvh,env(safe-area-inset-top) + 4px);font-size:clamp(10px,2.73vh,13px)}
   #subtitle{display:none}
   #chain{width:16em;font-size:.85em}
   #adversaries:has(.enemy+.enemy)~#skill.strike,#skill.strike{top:3%}
@@ -448,12 +456,13 @@
   .hpTrack{height:.45em}
   .cardLabel{height:auto;bottom:12%}
   .cardLabel b{font-size:calc(var(--cw) * .167)}
-  #turnEnd{bottom:16vh;height:3.44em;width:14.7vw}
+  #turnEnd{height:3.44em;width:14.7vw}
   #turnEnd span{font-size:1.11em}
   #arenaTools{bottom:2.92vh;gap:.24em}
   #arenaTools button,#arenaTools .voice{min-height:2.39em;padding:.48em}
   #leftDock{width:16vw;bottom:2.1vh;display:block;left:var(--gutter)}
-  #remedies{max-height:5.41em;overflow:auto;gap:.28em;margin-left:0}
+  #remedies{max-height:none;gap:.28em;margin-left:0}
+  #remedies [data-act=draw] span{display:none}
   #remedies button{padding:.38em .43em}
   #resources{font-size:.79em;margin:0 0 .63em .8em;flex-direction:row}
   .caption{display:none}
@@ -657,10 +666,10 @@
   #battle.withCombo #explain img{width:24%}
 }
 @media(max-height:609px) and (orientation:landscape){
-  #battle.withCombo:not(.training){--dock:4.35vh}
+  #battle.withCombo:not(.training){--dock:max(4.35dvh,var(--home) + 9px)}
   #comboGuide{bottom:calc(var(--dock) + var(--ch) + 1.6em);width:auto;font-size:12px;padding:.32em 1em;gap:.63em}
-  .throne #comboGuide{bottom:.1vh;padding:.05em 0;max-width:56vw;font-size:clamp(10px,3vh,14px)}
-  #battle.throne.withCombo{--dock:max(24px,5.75vh)}
+  .throne #comboGuide{bottom:var(--home);padding:.05em 0;max-width:56vw;font-size:clamp(10px,3vh,14px)}
+  #battle.throne.withCombo{--dock:max(25px,var(--home) + 24px)}
   .throne #hand .card:not(.dragging,.queued,.peek,.recommended,:hover){transform:translateY(min(var(--dip),6px)) rotate(var(--tilt))}
   #battle.withCombo #hand .linkMark{font-size:11px;padding:.075em .43em;left:58%}
   #battle.withCombo #hand .cardLabel b{font-size:clamp(10px,calc(var(--cw)*.17),16px)}
@@ -766,6 +775,8 @@
 }
 @media(max-aspect-ratio:1/1){
   #battle:not(.training) #arenaTools{bottom:calc(var(--dock) + var(--ch) + 9.1em)}
+  #arenaTools button,#arenaTools .voice{min-height:clamp(34px,10.4vw,44px);min-width:clamp(34px,10.4vw,44px);padding:.47em}
+  #arenaTools .voice svg{width:1.58em;height:1.58em}
   #battle:not(.training) #leftDock{bottom:calc(var(--dock) + var(--ch) + 1.47em)}
   #remedies [data-act=draw] span{display:none}
   #remedies button{min-height:2.42em;font-size:.86em}

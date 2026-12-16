@@ -27,7 +27,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences,sound,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
-  const field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
+  const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const launchRects=new Map()
   let launchRect
@@ -151,6 +151,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     $('arenaTools').innerHTML=button('speed','× '+speed)+(trip.style?button('exitPractice','退出演武'):button('auto',auto?'停止托管':'自动',auto?'on':''))+
       button('view',duel.shoulder?'主观':'全景','angleSwitch')+button('sound','','voice')+
       button('settings',symbol('config'),'voice')
+    full.className='voice'
+    $('arenaTools').lastElementChild.before(full)
     voice()
     $('arenaTools').querySelector('.angleSwitch').title='切换战斗视角 (V)'
     $('arenaTools').querySelector('[data-act="settings"]').setAttribute('aria-label','设置 (Esc)')
@@ -497,12 +499,13 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(cast.hidden)return
     if(cast.className==='flight'){
       if(t>=1){cast.hidden=true;return}
-      const x=launchRect?launchRect.x+launchRect.width/2:innerWidth*.5
-      const y=launchRect?launchRect.y+launchRect.height/2:innerHeight*.86
+      const {clientWidth:w,clientHeight:h}=hud
+      const x=launchRect?launchRect.x+launchRect.width/2:w*.5
+      const y=launchRect?launchRect.y+launchRect.height/2:h*.86
       const u=fade(t,.21,1),lift=Math.sin(Math.PI*t)
-      const dx=lerp(x,innerWidth*clamp(.5+.5*point.x,.09,.91),u)
-      const dy=lerp(y,innerHeight*clamp(.5-.5*point.y,.2,.75),u)-lift*innerHeight*.136
-      cast.style.transform='translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) perspective(600px) rotateY('+(u*73)+'deg) rotate('+(x/innerWidth-.5)*lift*39+'deg) scale('+(1+.31*lift-.91*u)+')'
+      const dx=lerp(x,w*clamp(.5+.5*point.x,.09,.91),u)
+      const dy=lerp(y,h*clamp(.5-.5*point.y,.2,.75),u)-lift*h*.136
+      cast.style.transform='translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) perspective(600px) rotateY('+(u*73)+'deg) rotate('+(x/w-.5)*lift*39+'deg) scale('+(1+.31*lift-.91*u)+')'
       cast.style.opacity=1-fade(t,.69,1)
       cast.style.setProperty('--shine',u)
     }else{
@@ -664,6 +667,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
   function end(){
     cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
     if(trip.style){trip=campaign;s=trip.state;speed=oldSpeed;demo=false}
+    full.className='circle'
+    $('configBtn').before(full)
     cast.hidden=hud.hidden=true;document.body.classList.remove('fighting')
     $('numbers').replaceChildren()
   }
@@ -786,6 +791,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
   }
   hand.onpointercancel=hand.onlostpointercapture=e=>{if(drag?.pointer===e.pointerId)cancelDrag()}
   window.addEventListener('blur',cancelDrag)
+  window.addEventListener('resize',cancelDrag)
   hud.onclick=e=>{
     const card=e.target.closest('[data-i]')
     if(card){if(!e.detail)use(+card.dataset.i);return}
@@ -794,7 +800,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(button)return command(button.dataset.act)
     if(!canLink())return
     if(selection>=0)command('cancel')
-    const target=duel.pick(e.clientX/innerWidth,e.clientY/innerHeight)
+    const target=duel.pick(e.clientX/hud.clientWidth,e.clientY/hud.clientHeight)
     if(target>=0&&!trip.style)command('target '+target)
   }
   function key(e){

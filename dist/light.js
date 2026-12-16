@@ -515,7 +515,8 @@ export function pipeline(renderer,scene,camera,lights){
   let quality=1
   function resize(q=quality){
     quality=q
-    const w=innerWidth,h=innerHeight,ratio=Math.min([1,1.5,2][q],devicePixelRatio,Math.sqrt([1020000,2210000,3980000][q]/(w*h)))
+    const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight
+    const ratio=Math.min([1,1.5,2][q],devicePixelRatio,Math.sqrt([1020000,2210000,3980000][q]/(w*h)))
     renderer.setPixelRatio(ratio)
     renderer.setSize(w,h,false); renderer.getDrawingBufferSize(res)
     camera.aspect=w/h;camera.updateProjectionMatrix()

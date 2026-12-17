@@ -59,10 +59,10 @@ H.autoTurn=s=>{
   while(s.battle===b&&b.turn===turn){
     const target=b.enemies.findIndex(e=>e.hp>0&&e.violet)
     if(target>=0&&!b.enemies[b.enemyIndex].violet)G.selectEnemy(s,target)
-    const i=G.combos.hint(s)
+    const i=G.combos.hint(s,true)
     const move=i>=0&&def(s,b.hand[i]).move
     // Auto protects the recovery window after a finisher. Manual chains stay unrestricted.
-    if(i<0||finishing&&!move?.use&&target<0&&b.shieldTurn!==turn)return G.endTurn(s)
+    if(i<0||finishing&&!move?.use&&!G.combos.venting(b,def(s,b.hand[i]))&&target<0&&b.shieldTurn!==turn)return G.endTurn(s)
     if(finishing&&target<0&&b.enemies.some(e=>e.hp>0&&e.thresholdQueue.length))return G.endTurn(s)
     if(move?.finish)finishing=true
     const result=G.playCard(s,i)

@@ -1,6 +1,6 @@
 import './incarnations.js'
 import './relics.js'
-import {G,catalog,cards,keys,families,disciplines,stylesOf} from './katana-schools.js'
+import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit} from './katana-schools.js'
 
 const R=G.deckRules
 const own=(o,k)=>Object.hasOwn(o,k)
@@ -20,19 +20,20 @@ for(const k of keys){
   const list=[]
   for(const style of stylesOf(k)){
     const ids=disciplines[style].cards
-    const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate)
+    const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate&&!cards[id].move.finish)
     const strong=ids.find(id=>cards[id].gate&&!cards[id].move.finish)
     const aid=ids.find(id=>cards[id].move.use)
     const end=ids.find(id=>cards[id].move.finish)
     list.push(light[0],light[1],light.at(-1),aid,strong,end)
     presets[style]=style==='oboro'?[...ids,...ids.slice(0,5),ids[7],...Array(3).fill(ids[0]),ids[3],ids[1],...links]:
-      [...ids,...ids,...light.slice(0,2),...links]
+      [...ids,...ids,...(style==='lotus'?ids.slice(0,4):light.slice(0,2)),...links]
   }
   const extras=deckKeys(k).filter(id=>!list.includes(id))
   list.push(extras.find(id=>cards[id].move.counter)||extras.find(id=>cards[id].move.use),
     extras.find(id=>cards[id].move.power&&!cards[id].gate)||list[0])
   mixed[k]=[...list,...links]
 }
+catalog.katanaPresets.lotus=presets.lotus
 export function legal(s,list,k=equipped(s)){
   if(!own(families,k))return '未知武器。'
   if(!Array.isArray(list)||list.length<20||list.length>30)return '每套武器牌组需要20至30张。'
@@ -72,6 +73,46 @@ function unlock(s){
     G.log(s,'Lv.5 · 解锁「轮回换武」，可编入任意武器牌组。')
   }
 }
+function migrateLotus(s){
+  const red=s.souls.red,deck=s.loadouts.katana,b=s.battle
+  delete red[retiredDew]
+  const replacements=[]
+  if(Array.isArray(deck)&&deck.includes(retiredDew)){
+    const options=['katana_lotus_veil','katana_lotus_graft',...disciplines.lotus.cards,...deckKeys('katana')]
+    for(const [i,id] of deck.entries())if(id===retiredDew){
+      const next=options.find(key=>deck.filter(v=>v===key).length<Math.min(red[key]||0,R.deckCopyLimit(cards[key])))
+      if(next){deck[i]=next;replacements.push(next)}
+    }
+    if(deck.slice().sort().join()===presets.lotus.slice().sort().join())s.loadouts.katana=presets.lotus.slice()
+  }
+  if(!b?.arm)return
+  b.lotusCap??=0
+  if(b.lotusReturns&&!b.cardData[retiredDew])return
+  b.lotusReturns??={}
+  for(const e of b.enemies)if(e.lotusMarks!=null){
+    e.lotusSeeds=Math.min(seedLimit,e.lotusMarks)
+    delete e.lotusMarks
+  }
+  // Every pile, including frozen and switched-out hands, refers to these same UIDs.
+  delete b.cardData[retiredDew]
+  delete b.rewardStart?.counts?.['red:'+retiredDew]
+  for(const [uid,d] of Object.entries(b.cardData)){
+    const origin=d.origin===retiredDew?(!d.temporary&&replacements.shift())||'katana_lotus_veil':d.origin
+    const current=d.aspect?G.forms.skills[origin||uid]:cards[origin||uid]
+    if(current?.move?.school==='lotus'){
+      const {temporary,copied,excludeAfterUse}=d
+      b.cardData[uid]={...current,id:uid,origin,temporary,copied,excludeAfterUse}
+    }else if(current){
+      if(d.aspect)d.image=current.image
+      if(d.desc?.includes('利用')||current.id==='gray_blood'||d.move?.blood)d.desc=current.desc
+    }
+  }
+  for(const t of [b.masteryWeapon,...Object.values(b.equipmentData||{})]){
+    if(!t?.mastery?.shifts?.includes(retiredDew))continue
+    const current=catalog.equipment[t.id||t.mastery.key]
+    if(current)t.mastery=current.mastery
+  }
+}
 function migrate(s){
   if(!s)return
   const red=s.souls.red
@@ -105,6 +146,7 @@ function migrate(s){
       if(updated?.move||updated?.link||updated?.kind==='gray')Object.assign(d,updated,{id:d.id})
     }
   }
+  migrateLotus(s)
   unlock(s)
   for(const k of keys)if(legal(s,s.loadouts[k],k))s.loadouts[k]=mixed[k].slice()
   refresh(s)
@@ -213,7 +255,7 @@ function fill(s,opening=false,style){
   const b=s.battle
   if(!b||b.summon||b.freePractice)return
   const size=opening&&!b.swaps?Math.max(5,s.handSize):5,max=ceiling(s)
-  const attack=d=>d.move?.power&&!d.gate
+  const attack=d=>d.move?.power&&!d.gate&&!d.move.finish&&!G.combos.venting(b,d)
   const change=d=>d.link&&targets(b,d.link).length
   const aid=d=>d.move?.use>0&&!d.mantle
   const finale=d=>d.move?.finish&&!G.combos.reason(s,d)
@@ -226,7 +268,7 @@ function fill(s,opening=false,style){
       if(keep.length>=(opening?size:max)){
         const at=keep.findLastIndex(id=>{
           const d=G.definition(s,id)
-          return !d.mantle&&!match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
+          return !d.mantle&&!G.combos.venting(b,d)&&!match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
         })
         if(at>=0)b.draw.unshift(...b.hand.splice(at,1))
         else if(b.hand.length>max){b.draw.push(b.hand.pop());return}
@@ -272,7 +314,7 @@ function swap(s,d,p){
   b.weapons=[...new Set([...b.weapons,to])]
   b.heatCap=p.heatCap;b.heatUsed=p.heatUsed
   fill(s,fresh,link.style)
-  const text=(link.reset?'重置 · ':'')+families[from]+' 换入 '+families[to]+' · 上限'+b.heatCap+'% · '+(link.keep?'继承利用'+b.heatUsed+'%':'利用归零')
+  const text=(link.reset?'重置 · ':'')+families[from]+' 换入 '+families[to]+' · 上限'+b.heatCap+'% · '+(link.keep?'保留已排热量'+b.heatUsed+'%':'已排热量归零')
   b.events.push({type:'weapon-swap',turn:b.turn,from,to,text,heat:b.heat,heatCap:b.heatCap,heatUsed:b.heatUsed,combo:b.comboHits,scale:b.scale,reset:!!link.reset})
   G.log(s,text)
 }

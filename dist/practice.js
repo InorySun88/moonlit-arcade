@@ -63,11 +63,11 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   }
   function dispatch(action){
     if(action.type!=='play'&&action.type!=='endTurn')return {ok:false}
-    const b=state.battle,from=b.events.length
+    const b=state.battle,from=b.events.length,turn=b.turn
     const res=G.dispatch(state,action)
     if(!res.ok)return res
     const events=b.events.slice(from)
-    state.hp=state.maxhp
+    if(b.turn!==turn)state.hp=state.maxhp
     if(b.freePractice)restore()
     return {ok:true,events}
   }

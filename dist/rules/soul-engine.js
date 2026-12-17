@@ -97,7 +97,7 @@ function base_syncStats(s){const previous=s.maxhp;delete s.mp;delete s.maxmp;for
  for(const k of ['maxhp','atk','def'])st[k]=Math.round(st[k]);st.crit=Math.min(.35,st.crit);st.dodge=Math.min(.3,st.dodge);st.block=Math.min(.35,st.block);
  Object.assign(s,st);s.handSize=5;s.energyMax=3;
  if(Number.isFinite(s.hp))s.hp=Math.min(s.hp,s.maxhp);return st;}
-function base_newGame(seed=782347){const s={mapVersion:5,combatVersion:VERSION,zone:0,node:0,lv:1,xp:0,hp:200,atk:14,def:4,maxhp:200,gold:30,potions:3,materials:0,relics:[],cleared:{},visited:{'0:0':true},bosses:{},battle:null,logs:['攻击升温，辅助降温。用换武牌延续连段，终结技结束回合。'],rng:seed>>>0,nextItemId:1,souls:{red:{},blue:{},yellow:{},gray:{}},deck:[...CONTENT.starterDeck],blueSlots:[],yellowSlots:[],items:[],equipment:{},bestiary:{},metrics:{kills:0,deaths:0,turns:0,souls:0,gear:0},pity:{soul:0,gear:0},roomWins:{},safe:true};
+function base_newGame(seed=782347){const s={mapVersion:5,combatVersion:VERSION,zone:0,node:0,lv:1,xp:0,hp:200,atk:14,def:4,maxhp:200,gold:30,potions:3,materials:0,relics:[],cleared:{},visited:{'0:0':true},bosses:{},battle:null,logs:['攻击升温，排热保留当前热量。换武延续连段，交出回合后散热。'],rng:seed>>>0,nextItemId:1,souls:{red:{},blue:{},yellow:{},gray:{}},deck:[...CONTENT.starterDeck],blueSlots:[],yellowSlots:[],items:[],equipment:{},bestiary:{},metrics:{kills:0,deaths:0,turns:0,souls:0,gear:0},pity:{soul:0,gear:0},roomWins:{},safe:true};
  for(const id of CONTENT.starterDeck)s.souls.red[id]=(s.souls.red[id]||0)+1;
  s.graySlots=[];s.grayUnlockedSlots=0;
  for(const slot of ['armor']){const g=makeGear(s,0,slot,'common',undefined,'corridor_'+slot);s.items.push(g);s.equipment[slot]=g.uid;}syncStats(s);s.hp=s.maxhp;return s;}

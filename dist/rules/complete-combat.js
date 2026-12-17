@@ -36,6 +36,12 @@ function actorHP(s){return s.battle?.summon?s.battle.summon.hp:s.hp;}
 function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=s.battle?.sparring?Math.max(1,hp):hp;}
 function actorMax(s){return s.battle?.summon?s.battle.summon.maxhp:s.maxhp;}
 function actorAtk(s){return s.battle?.summon?.atk??(s.battle?.morph?Math.round(s.atk*1.25):s.atk);}
+// A cost never counts as taking damage. Quote it before committing either resource.
+function lifePayment(s,amount){
+ const shield=Math.min(s.battle.block,amount),hp=amount-shield;
+ return {amount,shield,hp,ok:Number.isSafeInteger(amount)&&amount>=0&&actorHP(s)>hp};
+}
+G.lifePayment=lifePayment;
 function record(s,type,data={}){const b=s.battle;if(b)(b.events??=[]).push({type,turn:b.turn,...copy(data)});}
 const E=typeof module==='object'&&module.exports?require('./equipment-designs.js'):globalThis.EclipseEquipment;
 function acquisitionRules(s){return (s.battle?.rulesData||content().progression)?.acquisition||{};}
@@ -116,14 +122,14 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
    else b.heat=Math.min(c.cap,c.heat+c.step*hit);
   }
   const targets=T.mode(e)==='random_each'?T.choose(b.enemies,e,selected,()=>G.rng(s)):fixed;
-  const visible=targets.filter(t=>t.hp>0);if(visible.length&&ctx.card&&!ctx.dot&&(!ctx.source||ctx.source==='player'||ctx.source===ctx.card.id||ctx.source===ctx.card.origin))record(s,'skill-impact',{skillId:ctx.card.id,skillOrigin:ctx.card.origin||ctx.card.effect||ctx.card.id,targetMode:T.mode(e),targets:visible.map(t=>t.instanceId),hit,attackEffect:FX.resolve(ctx.card)});
+  const visible=targets.filter(t=>t.hp>0);if(visible.length&&ctx.card&&!ctx.dot&&(!ctx.source||ctx.source==='player'||ctx.source===ctx.card.id||ctx.source===ctx.card.origin))record(s,'skill-impact',{skillId:ctx.card.id,skillOrigin:ctx.card.origin||ctx.card.effect||ctx.card.id,targetMode:T.mode(e),targets:visible.map(t=>t.instanceId),hit:e.cast||hit,attackEffect:FX.resolve(ctx.card)});
   for(const unit of targets){
    if(unit.hp<=0)continue;
    G.selectEnemy(s,b.enemies.indexOf(unit));
    let mult=finalCut?e.finalPower/100:e.mult??1;
    if(e.airBonus&&!!unit.airborne!==selectedAir)mult+=(unit.airborne?1:-1)*e.airBonus/100;
    ctx.damage=(ctx.damage||0)+G.damageEnemy(s,actorAtk(s)*mult*(e.channel&&hit>1?.25:1),e.element||'physical',
-    {...ctx,hit,hits:e.hits,detonate:finalCut?e.detonate:0,targetId:unit.instanceId});
+    {...ctx,hit:e.cast||hit,hits:e.hits,detonate:finalCut?e.detonate:0,targetId:unit.instanceId});
   }
  }
  if(b.enemies[saved]?.hp>0)G.selectEnemy(s,saved);
@@ -134,7 +140,15 @@ function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(
  else if(e.op==='energy'&&b.summon)b.energy+=amount;
  else if(e.op==='heal'){const before=actorHP(s);setActorHP(s,Math.min(actorMax(s),before+Math.round(e.ratio?actorMax(s)*e.ratio:amount)));record(s,'heal',{amount:actorHP(s)-before});}
  else if(e.op==='shield')b.block+=Math.round(e.ratio?actorAtk(s)*e.ratio:amount);
- else if(e.op==='life_cost')setActorHP(s,Math.max(0,actorHP(s)-amount));
+ else if(e.op==='life_cost'){
+  const payment=lifePayment(s,amount);
+  if(!payment.ok)return false;
+  b.block-=payment.shield;
+  setActorHP(s,actorHP(s)-payment.hp);
+  record(s,'life-cost',{source:ctx.card?.id||ctx.source,amount,hp:payment.hp,shield:payment.shield});
+  G.log(s,'支付生命值 '+amount+(payment.shield?' · 护盾抵扣 '+payment.shield:''));
+  return true;
+ }
  else if(e.op==='search'||e.op==='recover'){for(let n=0;n<amount;n++){if(e.op==='search'&&!b.draw.length&&b.discard.length)effect(s,{op:'shuffle_discard'});const zone=e.op==='search'?b.draw:b.discard;const at=zone.findIndex(id=>(!e.id||definition(s,id)?.origin===e.id||id===e.id)&&(!e.weapon||effectiveTypes(s,definition(s,id)).includes(e.weapon)));if(at<0)break;const id=zone.splice(at,1)[0];b.hand.push(id);(b.cardAcquisition??={})[id]='search';}}
  else if(e.op==='discard'){const chosen=b.hand.splice(e.index||0,amount);b.discard.push(...chosen);for(const id of chosen)trigger(s,'discard',{card:definition(s,id)});}
  else if(e.op==='shuffle_discard'){if(b.arm&&!b.summon){if(G.arsenal.recycle(s))trigger(s,'shuffle',{});}else{b.draw=I.shuffle(s,[...b.draw,...b.discard]);b.discard=[];trigger(s,'shuffle',{});}}
@@ -257,6 +271,11 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
    delete e.oboroMarks;
   }
  }
+ // Ignition belongs to this landed hit. It cannot roll a second evade or advance the combo.
+ if(ctx.weaponHit&&ctx.card?.move?.school==='lotus'&&e.lotusLayers){
+  ctx.ignition=actorAtk(s)*e.lotusLayers*G.combos.ignition/100;
+  raw+=ctx.ignition;
+ }
  if(ctx.weaponHit&&e.exposed)raw*=1+e.exposed/100;
  const cfg=d.demoStats||d;
  const affinity=element===d.weakness?1.22:element===d.resist?(b.kind==='boss'||b.kind==='hidden'?.92:.82):1;
@@ -281,6 +300,7 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  record(s,'damage',{source:ctx.source||'player',skillId:ctx.card?.id||b.resolvingCard||'effect',skillOrigin:ctx.card?.origin||ctx.card?.effect||ctx.card?.id||'effect',target:e.instanceId,templateId:e.monsterId,hit:ctx.hit||1,raw,postDefense:full,final:damage+shield+violet,hp:damage,shield,critical:crit,weakness:affinity>1,
   ...(violet?{violet,violetLeft:e.violet}:{}),...(vulnerable?{vulnerable}:{})});
  const damageEvent=b.events.at(-1);
+ if(ctx.ignition)damageEvent.ignition=ctx.ignition;
  G.log(s,d.name+(violet?' · 紫盾 −'+violet:'')+(damage?' · HP −'+damage:'')+(shield?' · 护盾 −'+shield:'')+(crit?' · 暴击':'')+(vulnerable?' · 易伤':'')+(affinity>1?' · 弱点':''));
  if(violet&&!e.violet){
   e.shattered=true;
@@ -389,14 +409,15 @@ function afterAction(s,ended=false){
  I.saveEnemy(s);
  return yes(returned?{forcedTurn:true,summonReturned:true}:{});
 }
-function finishCard(s,ctx,cost){
+function finishCard(s,ctx,cost,returnIndex){
  const b=s.battle,d=ctx.card,id=d.id,types=effectiveTypes(s,d);
- (d.excludeAfterUse||d.link?.reset?b.excluded:b.discard).push(id);
+ if(returnIndex!=null)b.hand.splice(returnIndex,0,id);
+ else (d.excludeAfterUse||d.link?.reset?b.excluded:b.discard).push(id);
  b.previousCard=d.origin||id;b.nextDiscount=null;
  b.cardsPlayed=(b.cardsPlayed||0)+1;b.challengeStats.cards++;
  b.typesPlayed=[...new Set([...(b.typesPlayed||[]),...types])];
  for(const type of types)mastery(s,type);
- if(d.move||d.link)b.spent.push(id);
+ if((d.move||d.link)&&returnIndex==null)b.spent.push(id);
  trigger(s,'card_played',ctx);
  if(d.move||d.link)record(s,'card-played',{id:d.origin||id,instanceId:id,cost,combo:b.comboHits||0,
   variant:ctx.pursuit?d.name+'追击':d.name,pursuit:ctx.pursuit});
@@ -421,9 +442,9 @@ H.playCard=(s,index)=>{const reason=G.cardReason(s,index);if(reason)return no(re
   if(d.effect==='slow')effect(s,{op:'state',id:'slow',duration:1,clock:'enemy-action',data:{speedFactor:.8}},ctx);
   for(const a of d.effects||[])effect(s,a,ctx);
   }
-  finishCard(s,ctx,cost);
+  finishCard(s,ctx,cost,planned?.returns?index:null);
   if(planned)G.combos.after(s,d,planned,ctx);
-  if(!d.link)G.log(s,d.name+(planned?' · 热量 '+b.heat+'% / '+b.heatCap+'% · 已利用 '+b.heatUsed+'%':'')+(ctx.damage?' · '+ctx.damage+'伤害':''));b.resolving=false;const result=afterAction(s);return {...result,damage:ctx.damage};
+  if(!d.link)G.log(s,d.name+(planned?.returns?' · 回手':planned?.vent?' · 排热发动':'')+(planned?' · 热量 '+b.heat+'% / '+b.heatCap+'% · 已排热 '+b.heatUsed+'%':'')+(ctx.damage?' · '+ctx.damage+'伤害':''));b.resolving=false;const result=afterAction(s);return {...result,damage:ctx.damage};
  }finally{b.resolving=false;}
 };
 function clockStates(s,unit,clock){for(const st of [...statusList(unit)])if(st.clock===clock&&st.remaining>0){if(st.damage){if(unit===s.battle)receiveDamage(s,st.damage*(st.stacks||1),st.source,{skillId:st.id,bypassShield:!!st.bypassShield});else{const b=s.battle,old=b.enemyIndex,index=b.enemies.indexOf(unit);if(index>=0&&unit.hp>0){G.selectEnemy(s,index);G.damageEnemy(s,st.damage*(st.stacks||1),'status',{source:st.source,card:{id:st.id},dot:true});if(b.enemies[old]?.hp>0)G.selectEnemy(s,old);}}}st.remaining--;}
@@ -511,9 +532,9 @@ function chargePower(s,e){
 function chargeHit(total,hits,i){
  return Math.round(total*(i+1)/hits)-Math.round(total*i/hits);
 }
-function chargeThreat(s,e){
+function chargeThreat(s,e,after=s.battle.heat){
  if(!e.violet)return 0;
- const heat=s.battle.summon?0:Math.ceil(s.battle.heat||0),total=chargePower(s,e);
+ const heat=s.battle.summon?0:Math.ceil(after||0),total=chargePower(s,e);
  let loss=0;
  for(let i=0;i<e.stage.hits;i++)loss+=Math.round(chargeHit(total,e.stage.hits,i)*(100+heat)/100);
  return loss;
@@ -551,7 +572,7 @@ function pursue(s,e,hits,phase){
  if(!b.arm||b.summon||!b.heat||b.counterReady||e.hp<=0||actorHP(s)<=0)return;
  const next=G.court.pursuit(e,b.turn),before=b.heat;
  e.heatedTurn=b.turn;
- b.heat=Math.min(b.heatCap,b.heat+next.heat);
+ b.heat=Math.max(before,Math.min(b.heatCap,b.heat+next.heat));
  const added=Math.ceil(b.heat)-Math.ceil(before);
  if(added)G.log(s,e.name+' · 追加热量 +'+added+'%');
  record(s,'enemy-windup',{actor:e.instanceId,target:'player',artPhase:G.bossArtPhase(s,e,G.intent(s)),name:next.name,

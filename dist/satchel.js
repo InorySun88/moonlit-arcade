@@ -95,15 +95,15 @@ export function ruleLine(rule,bond,tip=false){
   return '<p class="cardRule"><b>'+html(label)+'</b> '+html(rule.text)+'</p>'+
     (link?'<p class="bondText'+(bond?' lit':'')+'">'+hint+html(link)+'</p>':'')
 }
-const row=(id,c,n='',right='')=>{
-  const mark=crest(c),school=c.move?.school||c.link?.style,tone=school==='oboro'?0x65dcff:emblems[school]?.[1]||G.forms.byBoss[c.mantle||c.aspect]?.tone||0xf0c378
+const row=(id,c,n='',right='',plan)=>{
+  const mark=crest(c),school=c.move?.school||c.link?.style,tone=school==='oboro'?0x65dcff:school==='lotus'?0xff708b:emblems[school]?.[1]||G.forms.byBoss[c.mantle||c.aspect]?.tone||0xf0c378
   const sources=right&&G.relics.sources[id]
   const origin=sources?'<details class="origin"><summary>熟练度来源</summary>'+sources.map(key=>{
     const t=catalog.equipment[key]
     return html(t.name)+' · '+(t.mastery.shifts.indexOf(id)+1)+'阶'
   }).join('<br>')+'</details>':''
   return '<div class="indexCard'+(mark?' schoolCard':'')+'" style="--tone:#'+tone.toString(16).padStart(6,'0')+'">'+
-    '<img loading="lazy" decoding="async" src="'+face(c)+'" alt=""><div>'+mark+'<strong>'+html(c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p>'+ruleLine(cardRule(c))+origin+'</div>'+right+'</div>'
+    '<img loading="lazy" decoding="async" src="'+face(c)+'" alt=""><div>'+mark+'<strong>'+html(c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p>'+ruleLine(cardRule(c,plan))+origin+'</div>'+right+'</div>'
 }
 export const styleOptions=Object.entries(families).map(([family,name])=>{
   const options=Object.entries(disciplines).filter(([,d])=>(d.family||'katana')===family)
@@ -111,12 +111,15 @@ export const styleOptions=Object.entries(families).map(([family,name])=>{
 }).join('')
 const rules=()=>'<h3>连击与浮空</h3><p>挑空后，任意武器的攻击命中都能把浮空槽续满到2秒。换武和辅助不续时。2秒未命中则断连落地。「天坠·启明」可砸落目标。</p>'+
   '<p>胧月流每击命中浮空敌人叠1层胧标记，每层使胧月招式增伤2%。落地保留标记，燕返第四刀引爆。手中有迅雷时，使用其他胧月牌可触发追击。</p>'+
+  '<h3>红莲流</h3><p>每名敌人最多持有5枚红莲种子。过热后支付生命值发动攻击，结算后回手并改为等量排热。每张牌每回合可回手1次。天华使自己过热也会回手。</p>'+
+  '<p>天华排热后，种子转为等量红莲。本回合红莲系每次命中触发引燃，每层追加'+G.combos.ignition+'%攻击力的伤害。</p>'+
+  '<h3>支付生命值</h3><p>先用护盾抵扣，差额从生命值中扣除。支付后须保留至少1点生命，无法足额支付时不发动，也不扣除任何资源。</p>'+
   '<h3>同流连携</h3><p>其余流派同流异名可隔一张，第二招连携，第三招起进入极意。斜杠前后分别是两档数值。换武不断连，同招重出从头计。补牌时优先找同流后续。</p>'+
   '<h3>热量</h3><p>'+html(guide())+'</p>'+
-  '<p>利用保留热量，每利用1%加快散热1%。强攻和终结按已利用量增伤。热切保留已用，冷切重置已用。两者保留连段、补正和增益。</p>'+
+  '<p>可用热量等于当前热量减去已排热量。排热不降低当前热量，每排热1%加快散热1%。强攻和终结按已排热量增伤。热切保留已排热量，冷切重置已排热量。两者保留连段、补正和增益。</p>'+
   '<h3>回合交替</h3><p>基础散热50%/秒，归零进入玩家回合。余热每1%多受1%伤害。敌人攻击期间停止散热，每名敌人的首轮追击会加热。</p>'+
-  '<p>迎击结束本回合。反击成功保留热量与增益，立即抢回合。一闪看热量，回澜看已用，金垒看护盾。</p>'+
-  '<h3>终结与补正</h3><p>升温终结+100%。连续升温每击+15%至上限，连续利用每击用20%至用尽，不足也结算。终结对紫盾×3，溢出按原伤害。</p>'+
+  '<p>迎击结束本回合。反击成功保留热量与增益，立即抢回合。一闪看热量，回澜看已排热量，金垒看护盾。</p>'+
+  '<h3>终结与补正</h3><p>升温终结+100%。连续升温每击+15%至上限，连续排热每击排热20%至用尽，不足也结算。终结对紫盾×3，溢出按原伤害。</p>'+
   '<p>每张攻击只衰减一次，同名再出额外×88%，最低30%。</p>'+
   '<h3>组牌</h3><p>每套20–30张。同系招式、限定魂卡、换武牌。每种武器每回合限换入一次，起手不计。轮回每场重置一次。</p>'
 
@@ -176,7 +179,7 @@ export function createSatchel(trip,refresh,train){
     const A=G.arsenal,n=counts(draft),error=A.legal(s,draft,family),equipped=A.equipped(s)
     const styles=Object.fromEntries(Object.entries(disciplines).filter(([,d])=>d.family===family).map(([k,d])=>[k,d.name]))
     const options=group=>Object.entries(group).map(([id,text])=>'<option value="'+id+'">'+html(text)+'</option>').join('')
-    const groups={all:'可编入',deck:'当前牌组',...styles,utilize:'热量利用与反击',strong:'强攻与终结',link:'换武牌',soul:'首领魂卡',monster:'魔物旧藏',rules:'战斗规则'}
+    const groups={all:'可编入',deck:'当前牌组',...styles,utilize:'排热与反击',strong:'强攻与终结',link:'换武牌',soul:'首领魂卡',monster:'魔物旧藏',rules:'战斗规则'}
     const weapon='<select id="weaponSlot" aria-label="编辑武器牌组">'+options(Object.fromEntries(keys.map(k=>[k,families[k]+(k===equipped?' · 起手':'')])) )+'</select>'
     const btn=weapon+'<select id="deckPreset" aria-label="载入预设"><option value="" disabled>自选牌组</option>'+options({mixed:'三流混搭',...styles})+'</select>'+
       '<select id="deckFilter" aria-label="筛选卡牌">'+options(groups)+'</select>'
@@ -190,10 +193,10 @@ export function createSatchel(trip,refresh,train){
       if(pool==='all')return true
       if(pool==='deck')return n.has(id)
       if(pool==='link')return c.link
-      if(pool==='utilize')return usesHeat(c.move)||c.move?.counter
-      if(pool==='strong')return c.gate
+      if(pool==='utilize')return usesHeat(c.move)||c.move?.counter||c.move?.school==='lotus'
+      if(pool==='strong')return c.gate||c.move?.finish
       return c.move?.school===pool
-    }).sort((a,b)=>Number(assigned.has(b))-Number(assigned.has(a))).map(id=>{
+    }).sort((a,b)=>pool==='lotus'?0:Number(assigned.has(b))-Number(assigned.has(a))).map(id=>{
       const c=catalog.cards[id],amt=n.get(id)||0,owns=s.souls.red[id]||0
       const f=G.forms.byBoss[c.mantle]
       const need=f?f.lord+'首胜':'Lv.5 解锁'
@@ -204,7 +207,7 @@ export function createSatchel(trip,refresh,train){
       return '<section class="soulBook">'+entry+'<details><summary>'+html(f.rule)+' · 专属牌 ×20</summary>'+
         f.deck.map(key=>{const a=G.forms.skills[key];return '<p><b>'+html(a.name)+'</b>　'+html(cardRule(a).label)+'　'+html(description(a))+'</p>'}).join('')+'</details></section>'
     }).join('')
-    const hint=pool==='monster'?'旧藏 · 已停止掉落，不可编入牌组':pool==='soul'?'领主房首胜 · 每套限一张 · 每场限变身一次':error||('20–30 张　胧月追击浮空 · 其他流派两招连携 / 三招极意'+
+    const hint=pool==='monster'?'旧藏 · 已停止掉落，不可编入牌组':pool==='soul'?'领主房首胜 · 每套限一张 · 每场限变身一次':error||('20–30 张　胧月追击浮空 · 红莲过热回手 · 其余流派两招连携 / 三招极意'+
       (!draft.some(id=>catalog.cards[id].move?.power&&!catalog.cards[id].gate)?' · 无起手攻击':draft.some(id=>catalog.cards[id].link)?'':' · 无换武'))
     const dirty=draft.join()!==s.loadouts[family].join()
     return '<div class="strip rule loadout">'+btn+'<b>'+draft.length+' / 30'+(dirty?' *':'')+'</b>'+
@@ -252,6 +255,7 @@ export function createSatchel(trip,refresh,train){
       return '<div class="strip">'+btn+'</div><div class="scroll locker">'+
         action('portrait '+foe.monsterId+' '+phase,'<img alt="'+html(foe.name)+'" src="'+illustration(foe.monsterId,phase)+'"><small>查看立绘与招式</small>','foeArt')+
         '<h3>'+html(foe.name)+'　<span class="foeLevel">Lv. '+foe.level+'</span></h3>'+
+        (foe.lotusSeeds||foe.lotusLayers?'<p>红莲种子 '+(foe.lotusSeeds||0)+' 枚　红莲 '+(foe.lotusLayers||0)+' 层　每击引燃 +'+(foe.lotusLayers||0)*G.combos.ignition+'%</p>':'')+
         '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+Math.round(G.enemyAttackStat(foe))+'　防御 '+G.bossDefense(s)+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
         (foe.stage?'<p class="stageInfo">'+Math.round(foe.stage.hp*100)+'%　'+html(foe.stage.title)+'　'+html(foe.stage.bonus)+'</p>':'')+
         (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。此时结束回合预计受到 '+G.chargeThreat(s,foe)+' 伤害，未扣除我方护盾。</p>':'')+
@@ -265,14 +269,14 @@ export function createSatchel(trip,refresh,train){
         '<h3>'+html(form?.lord||'银绫')+'　Lv. '+s.lv+'</h3><p>攻击 '+G.actorAtk(s)+'　防御 '+s.def+'　护盾 '+b.block+'　命中连击 '+b.comboHits+'</p>'+
         '<p>暴击 '+meter(s.crit*100+(form?10:0))+'%　格挡 '+meter(s.block*100)+'%　闪避 '+meter(s.dodge*100)+'%</p>'+
         '<h3>'+html(form?'化身':families[b.arm])+'　热量 '+b.heat+'% / '+b.heatCap+'%　补正 '+b.scale+'%</h3>'+
-        '<p>已利用 '+b.heatUsed+'%　可用 '+available(b)+'%　强攻 +'+useBonus({gate:true},b.heatUsed)+'%　终结 +'+useBonus({finish:true},b.heatUsed)+'%</p><p>'+html(G.combos.count(b))+'</p>'+
+        '<p>已排热 '+b.heatUsed+'%　可用 '+available(b)+'%　强攻 +'+useBonus({gate:true},b.heatUsed)+'%　终结 +'+useBonus({finish:true},b.heatUsed)+'%</p><p>'+html(G.combos.count(b))+'</p>'+
         (!b.summon?'<p>散热速度 '+rate+'%/秒　·　预计 '+(b.heat/rate).toFixed(2)+' 秒后行动（不含敌方行动及追加热量）</p>':'')+
         '<p>已换入　'+html(b.entered.map(k=>families[k]).join('、')||'无')+'</p>'+
         '<details><summary>连携与热量规则</summary>'+rules()+'</details></div>'
     }
     const list=page==='hand'?b.hand.map((id,i)=>{
       const c=G.definition(s,id),p=(c.move||c.link)&&G.combos.plan(s,c,i)
-      return row(id,c,G.cardReason(s,i)||(p?[p.note,forecast(b,c,p)].filter(Boolean).join(' · '):'召唤技'))
+      return row(id,c,G.cardReason(s,i)||(p?[p.note,forecast(b,c,p),p.detail].filter(Boolean).join(' · '):'召唤技'),'',p)
     }):[...counts((b[page]||[]).map(id=>actual(G.definition(s,id))))].map(([id,n])=>row(id,G.definition(s,id),'× '+n))
     return '<div class="strip">'+btn+'</div><div class="scroll codex">'+(list.join('')||'<p>这里没有卡牌。</p>')+'</div>'
   }

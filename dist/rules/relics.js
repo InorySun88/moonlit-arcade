@@ -48,9 +48,10 @@ for(const k of keys){
   const styles=stylesOf(k)
   for(const [i,id] of list.entries()){
     const t=gear[id],style=styles[i%3],index=Math.floor(i/3),deck=disciplines[style].cards
-    // Three weapons per school teach all nine techniques. The later tiers also teach transfers.
-    const shifts=index<3?deck.slice(index*3,index*3+3):
-      [deck[(index+2)%9],deck[(index*2+1)%9],index===3?'link_style_'+style:
+    // The first three weapons cycle through the whole school, three lessons each.
+    const pick=n=>deck[n%deck.length]
+    const shifts=index<3?[0,1,2].map(n=>pick(index*3+n)):
+      [pick(index+2),pick(index*2+1),index===3?'link_style_'+style:
         index===4?'link_weapon_'+k:index===5?i%3===0?'link_random_cold':'link_random_hot':'link_reset']
     if(id===base&&k!=='katana')t.name=keepsakes[k]
     if(firstLoot[id])t.price??=id===base?24:66

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import {checkPhases} from './check-phases.mjs'
+import {checkLotus} from './check-lotus.mjs'
 import {buildMap} from './dist/area.js'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
 const box=vm.createContext({console,structuredClone})
@@ -10,15 +11,16 @@ globalThis.SoulGame=box.SoulGame
 const {G,createJourney,comboClock}=await import('./dist/rpg.js')
 const {cardRule,forecast,disciplines,finishTypes,coolingRate}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
-const samples=Number(process.argv[2]||6),seed=Number(process.argv[3]||913721)
-assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(seed))
+// Keep scripted hands stable (in particular, whether 迅雷 is held).
+const seed=913721,samples=Number(process.argv[2]||6),runSeed=Number(process.argv[3]||seed)
+assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(runSeed))
 const base=createJourney(world,map,null,seed)
 base.begin()
 const {cards}=G.getContent(),A=G.arsenal
 const keys=Object.keys(A.mixed),schools=Object.keys(disciplines)
 const zones=b=>[...b.hand,...b.draw,...b.discard,...b.excluded]
 const definitions=s=>s.battle.hand.map(id=>G.definition(s,id))
-const mode=process.argv[4]||'endurance'
+const mode=process.argv[4]||'endurance',blind=process.argv.includes('--blind')
 const fights={
   lord:{node:43,type:'主Boss'},
   first:{node:1,type:'战斗',monsters:['court_ember']},
@@ -55,8 +57,9 @@ function verifyPiles(s){
   }
   assert(b.hand.length<=A.ceiling(s))
   assert.equal(new Set(b.entered).size,b.entered.length)
-  assert(b.heatUsed>=0&&b.heatUsed<=b.heat&&b.heat<=b.heatCap&&b.scale>=30&&b.scale<=100)
-  assert.equal(b.heatCap,Math.min(500,100*(1+b.swaps)))
+  assert(b.heatUsed>=0&&b.heatUsed<=b.heat&&b.scale>=30&&b.scale<=100)
+  if(b.heat>b.heatCap)assert(b.events.some(e=>e.type==='school-combo'&&e.source.startsWith('katana_lotus_')&&e.heat===b.heat))
+  assert.equal(b.heatCap,Math.min(500,100*(1+b.swaps))+b.lotusCap)
 }
 function index(s,id){
   const at=definitions(s).findIndex(d=>d.origin===id)
@@ -72,7 +75,8 @@ function play(s,id){
 assert.equal(schools.length,24)
 assert.equal(keys.length,8)
 const all=schools.flatMap(key=>disciplines[key].cards)
-assert.equal(new Set(all).size,216)
+assert.equal(new Set(all).size,215)
+for(const key of schools)assert.equal(disciplines[key].cards.length,key==='lotus'?8:9)
 const finishes=all.filter(id=>cards[id].move.finish)
 assert.equal(finishes.length,24)
 for(const key of [...schools,...keys]){
@@ -88,9 +92,9 @@ for(const id of all){
   if(m.finish)assert(rule.label.includes(finishTypes[m.finish].cost),id)
   else if(m.power)assert(rule.label.includes('升温'+m.heat+'%'),id)
   else if(m.counter)assert(rule.label.includes('无需热量'),id)
-  else assert(m.use>0&&rule.label.includes('利用'+m.use+'%'),id)
+  else assert(m.use>0&&rule.label.includes('排热'+m.use+'%'),id)
   if(d.gate)assert(rule.label.includes('需'+d.gate+'%热量'),id)
-  if(m.finish)assert(m.gate>=60&&!rule.text.includes('强制结束回合'),id)
+  if(m.finish)assert((id==='katana_lotus_crown'?m.gate===0:m.gate>=60)&&!rule.text.includes('强制结束回合'),id)
   if(m.counter)assert(d.desc.includes('抢回合'),id)
 }
 // Utility reserves the available heat without lowering total heat or hiding attack gates.
@@ -532,7 +536,7 @@ for(const id of all.filter(k=>cards[k].move.counter)){
   assert.deepEqual([b.energy,b.heat,b.scale,b.hand.length],[0,0,100,5])
   assert(G.combos.hint(s)>=0)
 }
-// Every charged move checks the heat before play, including all 24 finishers.
+// Every gated move checks heat before play. 天华 can open from zero.
 for(const key of schools){
   const s=battle(key),b=s.battle
   for(const id of disciplines[key].cards){
@@ -551,7 +555,8 @@ for(const key of schools){
   assert.equal(b.turn,1)
   const strikes=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id&&e.source==='player')
   assert.equal(strikes.length,p.hits)
-  if(m.finish==='fixed')assert.deepEqual([b.heat,b.heatUsed],[189,35])
+  if(m.ignition)assert.deepEqual([b.heat,b.heatUsed,p.hits],[289,35,2])
+  else if(m.finish==='fixed')assert.deepEqual([b.heat,b.heatUsed],[189,35])
   else{
     assert.deepEqual([b.heat,b.heatUsed,p.hits],m.finish==='limit'?[200,35,8]:[89,89,3])
     assert.equal(strikes[1].raw,strikes[0].raw/4)
@@ -564,11 +569,12 @@ for(const key of schools){
   }
   assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
 }
+checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast})
 const {checkExpansion}=await import('./check-expansion.mjs')
 checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule})
 checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter))
-// A player chooses any legal attack. The two routes either stay in the equipped
-// style, or transfer after three attacks and attack twice more before finishing.
+// Reserve enough room for the planned swap or finisher. A seeded 焚苑 can
+// overheat from 42%, leaving neither action available without a life payment.
 const tally=[],rounds=mode==='endurance'?3:1
 const start=Date.now()
 for(const key of [...schools,...keys]){
@@ -576,7 +582,7 @@ for(const key of [...schools,...keys]){
   let example,peak=0
   const routes=new Set()
   for(let i=0;i<samples;i++){
-    const rng=((i+1)*2654435761+seed)>>>0,roll={rng:(rng^0xb2934c19)>>>0}
+    const rng=((i+1)*2654435761+runSeed)>>>0,roll={rng:(rng^0xb2934c19)>>>0}
     const s=battle(key,rng,1+i%2,fights[mode]),b=s.battle
     assert.equal(b.hand.length,5)
     for(const [turn,stats] of turns.entries()){
@@ -584,12 +590,15 @@ for(const key of [...schools,...keys]){
       const here=b.arm,round=b.turn,swap=(i&2)===0
       let attacks=0,after=0,transfers=0,finished=false
       const route=[]
+      if(s.hp<s.maxhp*.5&&s.potions&&!G.combos.overheated(b))assert(G.potion(s).ok)
       verifyPiles(s)
       while(s.battle===b&&b.turn===round&&!finished&&route.length<35){
         const hand=definitions(s),options=hand.map((d,i)=>i).filter(i=>!G.cardReason(s,i))
         const choose=fn=>{
           const choices=options.filter(j=>fn(hand[j]))
-          return choices[Math.floor(G.rng(roll)*choices.length)]
+          const safe=blind?choices:choices.filter(j=>!hand[j].move?.seedHeat||!G.combos.plan(s,hand[j],j).overheat)
+          const pool=safe.length?safe:choices
+          return pool[Math.floor(G.rng(roll)*pool.length)]
         }
         let idx
         if(swap&&!transfers&&attacks>=2&&!b.heatUsed)idx=choose(d=>d.move?.use)
@@ -599,6 +608,7 @@ for(const key of [...schools,...keys]){
         idx??=choose(d=>d.move?.use)
         if(idx===undefined)break
         const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,used=b.heatUsed,cap=b.heatCap,scale=b.scale,hits=b.comboHits
+        const vent=G.combos.venting(b,d)
         route.push(d.origin)
         const res=G.playCard(s,idx)
         assert(res.ok,d.name+' '+res.reason)
@@ -607,12 +617,17 @@ for(const key of [...schools,...keys]){
           assert.notEqual(b.arm,prev)
           assert.equal(b.scale,scale)
           assert.equal(b.comboHits,hits)
-          assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[heat,d.link.keep?used:0,Math.min(500,cap+100)])
+          assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[heat,d.link.keep?used:0,Math.min(500+b.lotusCap,cap+100)])
         }
         if(d.move?.power){
           const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
           if(d.move.finish){
             if(b.turn!==round)assert(b.events.slice(n).some(e=>e.type==='boss-phase'),'only a boss transition may take the turn')
+            else if(d.move.ignition){
+              const casts=b.events.slice(n).filter(e=>e.type==='skill-impact'&&e.skillId===d.id).length
+              assert.equal(b.heat,heat+(vent?0:100*casts))
+              assert.equal(b.heatUsed,used+(vent?100:0))
+            }
             else assert.equal(b.heat,d.move.finish==='use'?heat:d.move.finish==='limit'?cap:Math.min(cap,heat+100))
             finished=landed
           }else if(landed){
@@ -640,7 +655,7 @@ for(const key of [...schools,...keys]){
           if(i<0)break
           assert(G.playCard(s,i).ok)
         }
-        if(s.hp<s.maxhp*.5&&s.potions)assert(G.potion(s).ok)
+        if(s.hp<s.maxhp*.5&&s.potions&&!b.potionUsed&&!G.combos.overheated(b))assert(G.potion(s).ok)
         assert(G.endTurn(s).ok)
       }
     }
@@ -650,7 +665,7 @@ for(const key of [...schools,...keys]){
 }
 const worst=Math.min(...tally.flatMap(row=>row.turns.map(t=>t.pass)))/samples
 console.log('Minimum '+(100*worst).toFixed(2)+'% in '+((Date.now()-start)/1000).toFixed(2)+'s')
-if(process.argv[2])console.log(JSON.stringify({seed,samples,mode,tally}))
+if(process.argv[2])console.log(JSON.stringify({seed:runSeed,samples,mode,blind,tally}))
 if(mode==='endurance'||mode==='lord'){
   const swaps=2*Math.floor(samples/4)+Math.min(samples%4,2)
   for(const row of tally)for(const t of row.turns){

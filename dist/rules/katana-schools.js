@@ -1,6 +1,10 @@
-// The nine rows of each style follow the practice room in order.
+// The moves of each style follow the practice room in order.
 // Power is percent of attack per hit. Heat is added on attack. A gate checks total heat, use reserves available heat.
 export const G=globalThis.SoulGame,catalog=G.getContent(),cards=catalog.cards
+// Keep the source catalog shared with 2D. Retire 凝露 before building any 3D card pools.
+export const retiredDew='katana_lotus_dew'
+for(const book of [cards,G.RED,G.SOULS])delete book[retiredDew]
+catalog.retiredKatanaIds.push(retiredDew)
 const sword=['basic','combo','leap','thunder','swallow','retreat','sheathe','isshin','zanshin'].map(k=>'katana_'+k)
 const katana=k=>Object.values(cards).filter(c=>c.schoolId===k).map(c=>c.id)
 export const disciplines={
@@ -27,10 +31,9 @@ export const moves={
     riposte(235,35,'heat'), aid(10,0,{otherSchool:true})
   ],
   lotus:[
-    hit(13,78,{bloom:2}),hit(15,61,{all:true,bloom:1}),hit(17,91,{double:true,draw:1}),
-    aid(15,105,{bloom:1}),curse(20,32,{bloom:2}),
-    hit(14,75,{bloom:1,when:'marked',plus:42}),heavy(24,18,115,{harvest:42}),
-    heavy(42,23,105,{all:true,bloom:2,when:'bloom',plus:65}),end('limit',70,425,{harvest:68})
+    hit(13,78,{seeds:2,seedHeal:5}),hit(15,61,{all:true,seeds:1,rain:true}),hit(17,91,{graft:true}),
+    aid(15,0,{mend:60,overflow:5}),hit(25,75,{seedStrike:100}),hit(18,115,{lift:true,seeds:1,seedShield:30}),
+    heavy(42,23,105,{all:true,seedPower:50,seedHeat:35,seedCap:30}),end('fixed',0,225,{ignition:30})
   ],
   mirror:[
     hit(12,68,{echo:24}),hit(16,60,{all:true,echo:20}),aid(15,80,{focus:30}),
@@ -181,8 +184,7 @@ export const moves={
 
 // Conditions are shared by printed rules and actual damage previews.
 export const triggers={
-  chain:['连段中',b=>b.strikes>0],air:['浮空',b=>!!b.enemies[b.enemyIndex].airborne],marked:['目标有破绽',b=>b.enemies[b.enemyIndex].exposed>0],
-  bloom:['莲印≥3',b=>b.enemies[b.enemyIndex].lotusMarks>=3],
+  chain:['连段中',b=>b.strikes>0],air:['浮空',b=>!!b.enemies[b.enemyIndex].airborne],
   different:['上一攻击属其他流派',(b,i,m)=>b.lastStyle&&b.lastStyle!==m.school],
   moon:['月转日',b=>b.phase===-1],sun:['日转月',b=>b.phase===1],phase:['已有光相',b=>!!b.phase],
   two:['已达2击',b=>b.comboHits>=2],three:['已达3击',b=>b.comboHits>=3],five:['已达5击',b=>b.comboHits>=5],
@@ -190,13 +192,13 @@ export const triggers={
   edge:['手牌边缘',(b,i)=>!i||i===b.hand.length-1],mid:['手牌内侧',(b,i)=>i>0&&i<b.hand.length-1],
   guard:['持盾',b=>b.block>0],cold:['热量低于50%',b=>b.heat<50],hot:['热量≥50%',b=>b.heat>=50],
   red:['热量≥75%',b=>b.heat>=75],max:['距过热≤20%',b=>b.heatCap-b.heat<=20],
-  used:['上招利用热量',b=>b.lastUsed],beat:['每第3攻',b=>(b.strikes+1)%3===0],
+  used:['上招排热',b=>b.lastUsed],beat:['每第3攻',b=>(b.strikes+1)%3===0],
   gems:['已有晶石',b=>b.gems>0],entry:['换武后首攻',b=>b.entry],
   relay:['转火或单敌连击',b=>b.strikes&&(b.lastTarget!==b.enemies[b.enemyIndex].instanceId||b.enemies.filter(e=>e.hp>0).length===1)],
   transfer:['本段换过武器',b=>b.swaps>0],flag:['有旗支援',b=>b.flags>0],star:['星光已就绪',b=>b.star===0],
   tracked:['目标被追踪',b=>b.hunt===b.enemies[b.enemyIndex].instanceId],
   steady:['连段补正至少80%',b=>b.scale>=80],thorn:['目标有荆棘',b=>b.enemies[b.enemyIndex].states.some(st=>st.id==='荆棘'&&st.stacks>0)],
-  charged:['已用≥30%',b=>b.heatUsed>=30],
+  charged:['已排热≥30%',b=>b.heatUsed>=30],
   up:['基础升温量高于上次攻击',(b,i,m)=>b.strikes&&m.heat>b.lastHeat],
   down:['基础升温量低于上次攻击',(b,i,m)=>b.strikes&&m.heat<b.lastHeat],
   sand:['有时砂',b=>b.sand>0],mix:['已有药剂',b=>!!b.tint]
@@ -214,13 +216,29 @@ function oboroRule(m){
   if(m.finalCut)return common+'全体必中'+m.power+'%×3。三击后若仍有敌人浮空，追加全体'+m.finalCut+'%，引爆每名敌人的全部胧标记，每层额外造成'+m.detonate+'%伤害。'
   return common+'交出回合，迎击敌方下一次行动。若受攻击，必定闪避并反击全体235%。每1%热量使反击增伤1%，最多200%。成功后立即抢回合，保留热量和增益，补正恢复至100%，新连段增伤35%。'
 }
+export const seedLimit=5
+function lotusRule(m){
+  if(m.mend)return '恢复自身攻击力'+m.mend+'%的生命值。溢出治疗每满最大生命值的'+m.overflow+'%，给全体敌人各1枚「红莲种子」，每名敌人最多'+seedLimit+'枚。'
+  const common='① 过热时，可支付最大生命值的'+m.heat+'%发动。无法足额支付时不能发动。\n② 以①发动后，此卡回手，升温改为等量排热。每张牌每回合限1次。\n③ '
+  const strike=(m.all?'全体':'单体')+m.power+'%'+(m.lift?'，使目标浮空':'')+'。'
+  const seeds='升温时，给'+(m.all?'每名命中的敌人':'目标')+m.seeds+'枚「红莲种子」，最多'+seedLimit+'枚。'
+  const consume='排热时，消耗目标全部种子，每枚'
+  if(m.seedHeal)return common+strike+seeds+consume+'恢复自身最大生命值的'+m.seedHeal+'%。'
+  if(m.rain)return common+strike+seeds+'首次排热时立即消耗全场全部种子，每枚额外发动1次。每次均须排热'+m.heat+'%，可用热量不足时停止，种子不返还。'
+  if(m.graft)return common+strike+'升温时，目标的「红莲种子」翻倍，最多'+seedLimit+'枚。若没有，给予1枚。'+consume+'抽1张牌。'
+  if(m.seedStrike)return common+'升温时，单体'+m.power+'%，目标每有1枚「红莲种子」追加1次相同伤害，保留种子。排热时，吸收目标全部种子，单体'+m.power+'%，每枚追加'+m.seedStrike+'%攻击力，合为1击。'
+  if(m.seedShield)return common+strike+seeds+consume+'获得相当于自身攻击力'+m.seedShield+'%的护盾。'
+  if(m.seedHeat)return common+strike+'升温时，全场每枚「红莲种子」使此击对每名敌人追加'+m.seedPower+'%攻击力，并额外升温'+m.seedHeat+'%，保留种子。排热时，消耗全场全部种子，每枚使本回合热量上限提高'+m.seedCap+'个百分点。'
+  return common+'每次'+strike+'升温后若未过热，给全体敌人各1枚「红莲种子」（每人最多'+seedLimit+'枚），再发动1次。若本次进入过热，直接适用②。排热时，攻击后将各敌人的全部种子等量转为「红莲」。本回合每次红莲系命中时触发引燃，每层追加'+m.ignition+'%攻击力的伤害。'
+}
 export function ruleText(m){
   if(m.school==='oboro')return oboroRule(m)
+  if(m.school==='lotus')return lotusRule(m)
   const parts=[]
   if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
   if(m.when)parts.push(triggers[m.when][0]+(m.hits?'每击':'')+'+'+m.plus+'%'+(m.crit?'，必暴':''))
   if(m.counter){
-    const measure={heat:'热量×1',used:'已利用量×2',shield:'先加80%盾，盾值×2%'}[m.metric]
+    const measure={heat:'热量×1',used:'已排热量×2',shield:'先加80%盾，盾值×2%'}[m.metric]
     parts.push('交回合'+(m.metric==='shield'?'格挡，保盾':'必闪')+'，反击全体'+m.counter+'%，增伤='+measure+'（上限200%）。抢回合后整段+'+m.boost+'%')
   }
   if(m.cooling)parts.push('本轮散热+'+m.cooling+'%（取最高）')
@@ -234,9 +252,6 @@ export function ruleText(m){
   if(m.heal)parts.push('回血'+m.heal+'%')
   if(m.draw)parts.push('抽'+m.draw+'张')
   if(m.seek)parts.push('检索1张可用换武牌')
-  if(m.bloom)parts.push('莲印+'+m.bloom+'（上限5）')
-  if(m.double)parts.push('莲印翻倍，最低1，最高5')
-  if(m.harvest)parts.push('收莲，每印+'+m.harvest+'%')
   if(m.echo)parts.push('每击追加上击总基础威力的'+m.echo+'%，上限200%')
   if(m.phase||m.flip)parts.push(m.flip?'日月反转，无相转日':m.phase>0?'转日相':'转月相')
   if(m.gem)parts.push('获得'+m.gem+'颗晶石，上限4')
@@ -252,19 +267,21 @@ export function ruleText(m){
   if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
   return parts.join(' · ')
 }
-export const category=m=>m.finish?'终结':m.counter?'反击':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
+export const category=m=>m.finish?'终结':m.counter?'反击':m.seedShield?'浮空技':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
 function register(d){
   cards[d.id]=d
   G.RED[d.id]=G.SOULS[d.id]=d
 }
 for(const [k,school] of Object.entries(disciplines)){
   const list=moves[k]
-  if(list.length!==9||school.cards.length!==9)throw Error('招式数量不符 '+k)
+  if(!list.length||list.length!==school.cards.length)throw Error('招式数量不符 '+k)
   school.family||='katana'
   for(const [i,id] of school.cards.entries()){
     const d=cards[id],m=list[i]
     if(k==='oboro'){
       if(m.power||m.counter)m.markBonus=2
+    }else if(k==='lotus'){
+      for(const field of ['marks','draw','baseShield','perMark','markLimit','spreadAt','needTotal','needMarks','spread'])delete d[field]
     }else if(m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
     if(id==='katana_combo')d.name='漩涡'
     if(id==='katana_retreat')d.name='胧步'
@@ -296,5 +313,5 @@ catalog.arsenal.links=Object.values(cards).filter(c=>c.link).map(c=>c.id)
 // Convert the old cost passives without altering their ownership or levels.
 Object.assign(cards.gray_archive,{desc:'手牌上限增至8张。重洗墓地时额外抽1张。',rules:{}})
 Object.assign(cards.gray_swift,{desc:'每级提升速度2%，散热速度额外提升15%。',rules:{speedPerLevel:.02}})
-Object.assign(cards.gray_blood,{desc:'开局抽牌+1，非终结攻击少升温3%，回合开始损失至多4点生命。',rules:{openingDraw:1}})
+Object.assign(cards.gray_blood,{desc:'开局抽牌+1，非终结攻击少升温3%，回合开始支付至多4点生命值。',rules:{openingDraw:1}})
 cards.gray_breath.desc='每打出3张牌，若第3张是刀牌，非终结攻击少升温5%（至少升温1%）。3级额外抽1张，6级起少升温10%，9级复制此牌，复制牌不可再复制。'

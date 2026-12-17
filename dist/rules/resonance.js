@@ -1,7 +1,6 @@
 // A one-card bridge lets alternating schools build two separate chains.
 // A repeated move starts over. Transfers preserve the most recent skills.
 export const emblems={
-  lotus:    ['并蒂',0xff486c,'结算后再附1/2枚莲印',n=>({bloom:n})],
   mirror:   ['返照',0xba94ff,'追加上击基础威力20/35%，上限80/140%。非攻击转盾',(n,b,m)=>{
     const echo=Math.min(n===2?140:80,Math.round(b.lastBase*(n===2?.35:.2)))
     return m.power?{power:echo}:{ward:echo}
@@ -45,7 +44,7 @@ export function accent(d,bond){
 export function benefit(r){
   if(!r)return ''
   return [r.hits&&'追加'+r.hits+'击',r.power&&'每击+'+r.power+'%',r.amp&&'增伤'+r.amp+'%',r.crit&&'必暴',r.sweep&&'扫全体',
-    r.ward&&'加盾'+r.ward+'%',r.heal&&'回血'+r.heal+'%',r.air&&'挑空',r.bloom&&'莲印+'+r.bloom,r.gems&&'晶石+'+r.gems,
+    r.ward&&'加盾'+r.ward+'%',r.heal&&'回血'+r.heal+'%',r.air&&'挑空',r.gems&&'晶石+'+r.gems,
     r.thorn&&'荆棘+'+r.thorn,r.focus&&'蓄力'+r.focus+'%',r.expose&&'破绽'+r.expose+'%',r.stars&&'星光−'+r.stars,r.sand&&'时砂+'+r.sand,
     r.track&&'锁定',r.draw&&'抽'+r.draw,r.restore&&'补正+'+r.restore,r.entry&&'重置首攻',r.seek&&'检索换武',r.returnCard&&'回手',
     r.spectrum&&'武器数+'+r.spectrum,r.tint&&'留色',r.trigger&&'强制强化'].filter(Boolean).join(' · ')

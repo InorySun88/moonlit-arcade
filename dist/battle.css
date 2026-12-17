@@ -81,7 +81,8 @@
 #airGauge i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#289cbf,#aeffff);box-shadow:0 0 .55em #47deffba}
 #airGauge output{min-width:3em;text-align:right}
 .airTag{color:#9decff;font-weight:600;white-space:nowrap}
-.practiceFoe .airTag{display:block;font-size:max(.81em,13px);text-shadow:0 1px 4px #03051c}
+.lotusTag{color:#ff9baa;font-weight:600;white-space:nowrap;margin-inline-start:.36em;text-shadow:0 1px 4px #190311}
+.practiceFoe :is(.lotusTag,.airTag){display:inline-block;font-size:max(.81em,13px);text-shadow:0 1px 4px #03051c}
 #explain p,#satchel .indexCard p{white-space:pre-line}
 #order{font:500 .77em var(--body);color:#dfd7d1;display:flex;flex-direction:column;gap:.44em;width:10.33em}
 #order div{display:flex;align-items:center;gap:.37em}
@@ -711,11 +712,15 @@
   #battle:is(.withCombo,.training) #explain{width:78vw;max-width:540px;padding:.65em}
   #battle:is(.withCombo,.training) #explain img{width:19%}
   #battle:is(.withCombo,.training) #explain p{font-size:12px;line-height:1.35;margin-top:.34em}
+  #battle:is(.withCombo,.training) #explain.lotusRule{width:min(94vw,680px);max-width:none}
 }
 @media(max-height:720px) and (max-width:430px),(max-height:360px) and (orientation:landscape){
   #battle #explain{width:94vw;padding:.7em}
   #battle #explain img{display:none}
   #battle #explain p{font-size:13px;line-height:1.38;margin-top:.32em}
+}
+@media(max-width:360px) and (max-height:620px){
+  #battle #explain.lotusRule p{font-size:12px;line-height:1.3}
 }
 @media(max-width:540px){
   #satchel .collection .indexCard{align-items:flex-start;gap:.52em;position:relative}
@@ -758,6 +763,8 @@
 #hand .card .cost{display:grid;width:max(27px,33%)}
 #hand .cost:before{background:radial-gradient(circle at 50% 46%,#842d21,#300c13);inset:13% 5%;transform:skewX(-12deg)}
 #hand .usingHeat .cost:before{background:radial-gradient(circle at 50% 46%,#156270,#0c1c35);border-color:#89f1ff}
+#hand .payLife .cost:before{background:radial-gradient(circle at 50% 46%,#a62d51,#430c26);border-color:#ff98a6}
+#battle #hand .card.payLife .cost b{color:#fff1f3;white-space:nowrap}
 #hand .swap .cost:before{background:radial-gradient(circle at 50% 46%,#6b3e79,#291636)}
 #battle #hand .card .cost b{font:700 clamp(11px,calc(var(--cw)*.124),21px)/1 var(--body);letter-spacing:-.04em;color:#ffe1c0}
 #battle #hand .usingHeat .cost b{color:#acfafa;white-space:nowrap}
@@ -821,6 +828,8 @@
 #turnEnd small{font:500 max(12px,.78em) var(--body);letter-spacing:.03em}
 #battle #hand .card.lastLink .cost{width:max(32px,38%)}
 #battle #hand .card.lastLink.usingHeat .cost:before{background:#14696a;border-color:#96fbf8}
+#battle #hand .card.payLife .cost{width:max(34px,43%);aspect-ratio:1.42}
+#battle #hand .card.lastLink.payLife .cost{width:max(40px,50%)}
 #comboGuide.risk{--lit:#ffa485}
 @media(max-width:770px),(max-aspect-ratio:1/1){
   #recovery{bottom:calc(17px + env(safe-area-inset-bottom));width:96vw;padding:.58em .86em}
@@ -1004,7 +1013,7 @@
 }
 @media(max-width:680px){
   .practiceFoe{width:43vw}
-  #battle.training:has(.airTag:not(:empty)) #arenaTools{margin-top:1.9em}
+  #battle:is(.training,.trial):has(.airTag:not(:empty),.lotusTag) #arenaTools{margin-top:1.9em}
   #battle:is(.training,.trial) #turn em{display:none}
   .practiceFoe>em{float:none;display:block;margin:0}
   #sparring .close{right:.72rem;top:.72rem}

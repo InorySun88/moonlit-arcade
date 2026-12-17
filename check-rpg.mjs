@@ -33,6 +33,7 @@ const scripts=[...input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"
 assert.equal(scripts.length,13)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
 const forks={
+  'rules/world-runtime.js':'75da664f5df125ff26375cce233d3797623b0ba7f9345141f4a09175ea72b93f',
   'rules/room-exploration.js':'1247531cccca84453e0a59bec65045405a711f786a3aa7a47dd1995897c3eec9',
   'rules/world-rules.js':'5dee514defaea379adba5728615194b979602532d40a8b9ad804b47723f5ebfd',
   'rules/soul-engine.js':'a381b0b23925d7143c68c00b40a36a392b2a32194f0585b4566f7f38e29fadc1',
@@ -57,7 +58,7 @@ if(fs.existsSync('../dist/soul-engine.js')){
 }
 const required=Object.keys(catalog.cards).filter(id=>id.startsWith('katana_')).map(k=>'card_'+k)
 assert.equal(catalog.revision,122)
-assert.equal(required.length,39)
+assert.equal(required.length,38)
 for(const k of [...required,...G.court.roster,...G.CORRIDOR_ENCOUNTERS.map(([id])=>id),'lord_0','secret_0_0'])assert(fs.existsSync('dist/art/'+k+'.webp'),k)
 for(const t of map.tiles.values())assert(t.cell&&j.room(t.id))
 assert.equal(new Set(Array.from(map.tiles.values(),t=>t.id+'/'+t.cell)).size,207)
@@ -73,7 +74,7 @@ const first=run=>{
 first(j)
 // First launch and a pre-collection save, including its separate rollback inventory.
 const mainCards=Object.values(catalog.cards).filter(G.arsenal.isLegal)
-assert.equal(mainCards.length,319)
+assert.equal(mainCards.length,318)
 function collection(state){
   for(const d of mainCards){
     if(d.id!=='link_reset')assert(state.souls.red[d.id]>=Math.max(3,d.copies||0),d.id)
@@ -84,7 +85,7 @@ function collection(state){
 collection(s)
 assert.deepEqual([...s.deck],G.arsenal.mixed.katana)
 assert.equal(s.souls.red.katana_basic,15)
-assert.equal(Object.keys(s.souls.red).length,318)
+assert.equal(Object.keys(s.souls.red).length,317)
 const legacy=JSON.parse(storage[slot])
 for(const prev of [legacy.state,legacy.state.checkpoint]){
   delete prev.arcadeCollection
@@ -710,7 +711,7 @@ go(43,1,guard);assert(guard.interact().ok)
 duel=createCombat(guard)
 duel.begin({beat(){},hit(){},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
 duel.skip()
-assert.match(G.cardReason(guard.state,choose(guard.state,'katana_mirror_ward')),/需可用/)
+assert.match(G.cardReason(guard.state,choose(guard.state,'katana_mirror_ward')),/需排热15%，差15%/)
 for(const id of ['katana_mirror_ripple','katana_mirror_ward']){
   const play=act('play',choose(guard.state,id),guard)
   assert(play.ok,play.reason)
@@ -852,8 +853,13 @@ duel.skip()
 for(const [style,d] of Object.entries(disciplines)){
   drill.choose(style)
   duel.equip(style)
+  if(style==='lotus')assert.match(G.cardReason(drill.state,d.cards.indexOf('katana_lotus_veil')),/需排热15%/)
   for(const [index,id] of d.cards.entries()){
     assert(fs.existsSync('dist/'+face(G.definition(drill.state,id))),id)
+    if(id==='katana_lotus_crown'){
+      assert.match(G.cardReason(drill.state,index),/无法足额支付/)
+      assert(drill.dispatch({type:'endTurn'}).ok)
+    }
     const action={type:'play',index},result=drill.dispatch(action)
     assert(result.ok,id+' '+result.reason)
     assert(!result.events.some(e=>e.type==='cast-interrupted'))
@@ -873,11 +879,11 @@ const grounded={type:'play',index:disciplines.oboro.cards.indexOf('katana_swallo
 duel.run(drill.dispatch(grounded).events,grounded);idle()
 duel.close()
 assert.equal(weapons.size,8)
-assert.equal(skills.size,216)
+assert.equal(skills.size,215)
 for(const style of Object.values(disciplines))assert(portraits.has(style.hero),style.hero)
-assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,216)
+assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,215)
 assert.equal(JSON.stringify(field.state),savedBefore)
-console.log('All 216 skills and 24 finisher portraits rendered without changing the campaign.')
+console.log('All 215 skills and 24 finisher portraits rendered without changing the campaign.')
 
 import {checkCastle} from './check-castle.mjs'
 checkCastle(newRun,world,slot,G)

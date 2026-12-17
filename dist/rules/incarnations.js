@@ -52,7 +52,7 @@ const forms=[
     cut('弦切',21,65,{hits:4,phase:1,gate:40}),veil('独舞',20,{heal:5,cooling:45}),
     end('断弦华尔兹','fixed',156,{phase:-1,hits:5}),end('落幕千刃','use',508,{phase:1,all:true})
   ]],
-  ['spear','海龙姬','潮汐','每次利用热量涨潮，最多3层。退潮每层追加一击。',[
+  ['spear','海龙姬','潮汐','每次排热涨潮，最多3层。退潮每层追加一击。',[
     cut('破潮',10,92),cut('投枪',13,118,{draw:1}),cut('浪花',12,50,{hits:2,all:true}),cut('潮音',11,86,{shield:64}),
     veil('月涌',10,{draw:1,focus:28}),cut('飞沫',13,109,{lift:2}),cut('激流',14,89,{ebb:true}),cut('沉枪',16,141,{when:'air',plus:83}),
     veil('回潮',15,{shield:96}),cut('水牢',12,103,{all:true}),cut('翻鳞',15,74,{hits:2,lift:1}),
@@ -78,7 +78,7 @@ const forms=[
     cut('追溯',20,181,{time:68,gate:42}),veil('沙漏',20,{sand:3,cooling:45}),
     end('终焉十二刻','fixed',119,{time:31,hits:5}),end('昨日重演','use',382,{time:122,all:true})
   ]],
-  ['katana','赤绯','血契','献血消耗4%最大生命，最低保留1点。收契每层回4%生命，最多4层。',[
+  ['katana','赤绯','血契','献血支付4%最大生命，无法足额支付时不能发动。收契每层回4%生命，最多4层。',[
     cut('初拥',10,128,{blood:true}),cut('撕夜',12,65,{hits:2}),cut('赤刃',13,154,{all:true,blood:true}),cut('夜蝠',11,89,{draw:1}),
     veil('血杯',10,{blood:true,focus:45}),cut('掠魂',13,101,{reap:55}),cut('血牙',13,60,{hits:3,blood:true}),
     cut('月轮',15,142,{lift:2}),veil('吸魂',16,{mark:45,heal:3}),cut('夜猎',14,107,{reap:63,all:true}),
@@ -101,12 +101,12 @@ for(const [n,[family,name,resource,rule,deck]] of forms.entries()){
   const core={kind:'combat',cost:0,rarity:'UR',school:'魂卡',family,copyLimit:1,weaponTypes:[],tags:['soul']}
   const d={...core,id,name:name+'降临',mantle:owner,gate:70,heat:0,mult:0,excludeAfterUse:true,
     move:{school:'soul',heat:0,use:1},targetSide:'self',targetMode:'single',
-    desc:'清空热量与利用，补正回满。攻击+25%，暴击+10%，获得防御×2护盾。换入20张专属牌，回合结束还原。'}
+    desc:'清空热量与已排热量，补正回满。攻击+25%，暴击+10%，获得防御×2护盾。换入20张专属牌，回合结束还原。'}
   cards[id]=G.SOULS[id]=G.RED[id]=d
   for(const [i,{name:title,...raw}] of deck.entries()){
     const key='aspect_'+n+'_'+i,m={school:'soul',open:0,loss:raw.gate?8:4,...raw}
     const extra=m.ignite?'引燃每枚+'+m.ignite+'%':m.ride?m.ride>0?'突进':'折返':m.rush?'冲决每层+'+m.rush+'%':
-      m.ebb?'退潮':m.blood?'生命−4%（最低1）':m.reap?'收契每层+'+m.reap+'%，回血4%':m.phase?m.phase>0?'日步':'月步':''
+      m.ebb?'退潮':m.blood?'支付4%最大生命值':m.reap?'收契每层+'+m.reap+'%，回血4%':m.phase?m.phase>0?'日步':'月步':''
     // Echo the corresponding weapon's illustrations, preserving the form's seal and palette.
     const match=art.findIndex(id=>{
       const a=cards[id].move
@@ -132,7 +132,7 @@ function reason(b,d){
   if(d.family!==b.arm)return '限定'+families[d.family]
   if(b.comboHits<6)return '还差'+(6-b.comboHits)+'击'
   if(b.heat<70)return '还差'+(70-b.heat)+'%热量'
-  if(b.heatUsed<20)return '还需利用'+(20-b.heatUsed)+'%'
+  if(b.heatUsed<20)return '还需排热'+(20-b.heatUsed)+'%'
   if(b.heat<=b.heatUsed)return '需1%可用热量'
   return ''
 }
@@ -193,7 +193,7 @@ function preview(b,m){
     if(m.reap){power=m.reap*count;heal=count*4;count=0}
     else if(m.blood)count=Math.min(4,count+1)
   }
-  const info=[m.blood?'生命−4%':'',power?'追加'+power+'%':'',hits?'追加'+hits+'击':'',guard?'加盾'+guard+'%':'',mult>1?'增伤'+Math.round(100*mult-100)+'%':'',
+  const info=[power?'追加'+power+'%':'',hits?'追加'+hits+'击':'',guard?'加盾'+guard+'%':'',mult>1?'增伤'+Math.round(100*mult-100)+'%':'',
     crit?'必暴击':'',restore?'补正+'+restore+'%':'',heal?'回复'+heal+'%':'',count!==v.charges?resource+' '+v.charges+'→'+count:'']
   const link=[power&&'引燃',power?'冲决':count>v.charges&&'冲势',guard&&'敲钟',power&&'摘星',step&&count&&'连舞',
     hits&&'退潮',heal&&'采花',restore&&'收砂',power&&'收契'][n]||''
@@ -204,7 +204,6 @@ function apply(s,m,p){
   v.charges=x.count
   if(x.step)v.step=x.step
   if(m.power)v.attacks++
-  if(m.blood)s.hp=Math.max(1,s.hp-Math.ceil(s.maxhp*.04))
   if(x.heal)s.hp=Math.min(s.maxhp,s.hp+Math.round(s.maxhp*x.heal/100))
   if(x.guard)G.effect(s,{op:'shield',ratio:x.guard/100},{source:'player'})
 }

@@ -18,12 +18,12 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const schools=Object.keys(disciplines)
   assert.equal(new Set(schools.map(k=>sigils[k])).size,24)
   for(const k of schools){
-    if(k==='oboro'){
+    if(k==='oboro'||k==='lotus'){
       assert(!emblems[k])
       for(const id of disciplines[k].cards){
         const d=cards[id]
         assert.equal(cardRule(d).chain,'')
-        assert.equal((d.desc.match(/[①②③]/g)||[]).length,d.move.use?0:3)
+        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,d.move.use?0:3)
       }
       continue
     }
@@ -46,13 +46,26 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
     verifyPiles(s)
     assert(G.endTurn(s).ok&&!b.cadence.length)
   }
-  // A one-card bridge preserves both schools. A duplicate breaks just its own chain.
+  // Both reworked schools can still alternate without the retired resonance bonuses.
   const mix=battle('katana',121,1,null,s=>s.loadouts.katana.push('katana_combo'))
-  for(const [id,n] of [['katana_basic',0],['katana_lotus_spark',0],['katana_combo',0],['katana_lotus_rain',1],['katana_combo',0]]){
+  for(const [id,n] of [['katana_basic',0],['katana_lotus_spark',0],['katana_combo',0],['katana_lotus_rain',0],['katana_combo',0]]){
     assert.equal(G.combos.resonance(mix.battle,cards[id])?.n||0,n,id)
     play(mix,id)
   }
   verifyPiles(mix)
+  const bridge=battle('katana',121)
+  play(bridge,'katana_mirror_glint')
+  play(bridge,'katana_lotus_spark')
+  assert.equal(G.combos.resonance(bridge.battle,cards.katana_mirror_ripple).n,1)
+  play(bridge,'katana_mirror_ripple')
+  assert.equal(bridge.battle.events.findLast(e=>e.type==='school-combo').rank,1)
+  const healed=battle('lotus',121),hb=healed.battle
+  hb.heat=100
+  play(healed,'katana_lotus_spark')
+  const from=hb.events.length
+  play(healed,'katana_lotus_spark')
+  const strike=cues(hb.events.slice(from),{type:'play'},false).find(c=>c.kind==='strike')
+  assert.deepEqual(strike.hits.map(h=>[h.type,h.step]),[['damage',0],['heal',0]])
   const profiles=Object.values(G.forms.byBoss)
   assert.equal(profiles.length,9)
   assert.equal(Object.keys(G.forms.skills).length,180)
@@ -171,7 +184,7 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   }
   assert.equal(images.size,160)
   const transferable=A.base.filter(id=>cards[id].link||cards[id].move)
-  assert.equal(transferable.length,251)
+  assert.equal(transferable.length,250)
   assert(transferable.every(id=>seen.has(id)))
   const patrol=battle('katana')
   for(const id of A.base)if(id.startsWith('monster_'))delete patrol.souls.red[id]
@@ -180,5 +193,5 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const full=structuredClone(unlocked)
   full.items.length=G.gearCapacity
   assert(!G.relics.forge(full,'relic_bow_1').ok&&full.gold===unlocked.gold)
-  console.log('Oboro rules, 23 school chains, 127 encounters, 160 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
+  console.log('Oboro and Lotus rules, 22 school chains, 127 encounters, 160 weapons, 250 mastery rewards, 9 transformations and 180 exclusive skills passed.')
 }

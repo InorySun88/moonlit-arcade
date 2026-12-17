@@ -23,12 +23,12 @@ export function skillTint(id,style=catalog.cards[id]?.move?.school,family=catalo
   return emblems[style||catalog.cards[id]?.link?.style]?.[1]||weaponColors[family]||(/lotus|boss_/.test(id)?0xff526d:/mirror/.test(id)?0xae94ff:
     /basic|leap|swallow/.test(id)?0xff369d:/thunder/.test(id)?0x998bff:/zanshin|sheathe/.test(id)?gold:blue)
 }
-const buffColors={charge:gold,shield:blue,counter:0xffc95a,mirror:0xbba4ff,lotus:0xff5688,attack_up:0xff9d41,evasion:0x80fae8,slow:0x9181ff,bleed:red,stun:gold}
+const buffColors={charge:gold,shield:blue,counter:0xffc95a,mirror:0xbba4ff,lotusSeeds:0xff89aa,lotusLayers:0xff365c,attack_up:0xff9d41,evasion:0x80fae8,slow:0x9181ff,bleed:red,stun:gold}
 const buffsOf=b=>{
   if(!b)return {}
   const states=u=>Object.fromEntries((u.states||[]).filter(st=>st.remaining>0).map(st=>[st.id,st.remaining]))
   const buffs={player:{shield:b.block,counter:+!!b.isshin,charge:b.focus,evasion:b.evades,...states(b)}}
-  for(const e of b.enemies)buffs[e.instanceId]={shield:e.enemyBlock,lotus:e.lotusMarks||0,...states(e)}
+  for(const e of b.enemies)buffs[e.instanceId]={shield:e.enemyBlock,lotusSeeds:e.lotusSeeds||0,lotusLayers:e.lotusLayers||0,...states(e)}
   return buffs
 }
 const activeColor=values=>{
@@ -80,7 +80,7 @@ export function cues(events,action,lord,actors){
       c.transfer=e.reset?0xe5a2ff:catalog.cards[c.id].link.keep?0xff8138:0x79efff
       c.tint=weaponColors[e.to]||blue
       c.label=e.text
-    }else if(e.type==='overheat'){
+    }else if(e.type==='overheat'||e.type==='lotus-return'){
       if(c)c.label=e.text
     }else if(e.type==='cooling'){
       c=null
@@ -365,9 +365,6 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     ui.beat(clip,actor?.id,motion.checked)
     if(clip.kind==='strike'){
-      if(catalog.cards[clip.id]?.move?.harvest){
-        for(const key in buffs)if(buffs[key].lotus)boost(key,'lotus',buffs[key].lotus,true)
-      }
       if(clip.bond){
         point.copy(hero.root.position);point.y+=.81
         fx.flourish(point,clip.style,clip.tint,1,true,.82)
@@ -406,7 +403,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         const gain=n-(buffs[key]?.[id]||0)
         if(!(gain>0)||id==='counter')continue
         if(queue.some(c=>c.gains?.some(g=>g.key===key&&g.id===id)))continue
-        const c=queue.findLast(c=>c.kind==='strike'&&(key==='player'||id==='lotus'||c.target===key))
+        const c=queue.findLast(c=>c.kind==='strike'&&(key==='player'||id==='lotusSeeds'||id==='lotusLayers'||c.target===key))
         c?.gains.push({key,id,n:gain})
       }
     }

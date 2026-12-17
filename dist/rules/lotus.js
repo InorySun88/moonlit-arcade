@@ -1,0 +1,132 @@
+import {G,cards,disciplines,seedLimit} from './katana-schools.js'
+
+export const ignition=cards[disciplines.lotus.hero].move.ignition
+export const venting=(b,d)=>b.lotusReturns?.[d.id]==='vent'
+const seeds=e=>e.lotusSeeds||0
+const sow=(e,n)=>Math.min(seedLimit,seeds(e)+n)
+
+// Count living targets once, before damage can change the field.
+export function planLotus(s,d,p){
+  const b=s.battle,m=d.move,foe=b.enemies[b.enemyIndex],n=seeds(foe)
+  const total=b.enemies.reduce((sum,e)=>sum+(e.hp>0?seeds(e):0),0)
+  const free=b.heat-b.heatUsed
+  if(m.mend){
+    const amount=Math.round(G.actorAtk(s)*m.mend/100)
+    p.heal=Math.min(G.actorMax(s)-G.actorHP(s),amount)
+    p.sow=Math.min(seedLimit,Math.floor((amount-p.heal)*100/(G.actorMax(s)*m.overflow)))
+    p.note='恢复 '+p.heal+' · 全体种子+'+p.sow
+    p.detail='治疗 '+amount+' · 溢出 '+(amount-p.heal)
+    return
+  }
+  if(p.vent){
+    if(m.rain){
+      p.casts=Math.min(1+total,Math.floor(free/m.heat))
+      p.heatUsed=b.heatUsed+p.casts*m.heat
+      p.detail='消耗全场'+total+'枚种子 · 合计排热'+p.casts*m.heat+'%'
+    }else if(m.seedCap){
+      p.heatCap+=total*m.seedCap
+      p.detail='消耗全场'+total+'枚种子 · 上限+'+total*m.seedCap+'%'
+    }else if(m.ignition){
+      p.detail='全场'+total+'枚种子转为红莲 · 目标+'+n+'层'
+    }else{
+      let gain
+      if(m.seedHeal){
+        p.heal=Math.round(G.actorMax(s)*n*m.seedHeal/100)
+        gain='恢复 '+Math.min(p.heal,G.actorMax(s)-G.actorHP(s))
+      }else if(m.graft){
+        p.draw=n
+        gain=b.freePractice?'固定手牌，不抽牌':'抽'+n+'张，手牌上限'+G.arsenal.ceiling(s)+'张'
+      }else if(m.seedShield){
+        p.guard=Math.round(G.actorAtk(s)*n*m.seedShield/100)
+        gain='护盾+'+p.guard
+      }else{
+        p.seedPower=n*m.seedStrike
+        gain='单击+'+p.seedPower+'%'
+      }
+      p.detail='消耗'+n+'枚种子 · '+gain
+    }
+  }else{
+    if(m.ignition){
+      p.casts=Math.max(1,Math.ceil((b.heatCap-b.heat)/m.heat))
+      p.delta=p.casts*m.heat
+      p.detail='发动'+p.casts+'次 · 全体种子+'+(p.casts-1)
+    }else if(m.seedHeat){
+      p.delta+=total*m.seedHeat
+      p.seedPower=total*m.seedPower
+      p.detail='全场'+total+'枚种子 · 额外升温'+total*m.seedHeat+'%'
+    }else if(m.seedStrike){
+      p.seedHits=n
+      p.detail='种子'+n+'枚 · 追加'+n+'击'
+    }else{
+      p.sow=m.graft?Math.max(1,n):m.seeds
+      p.detail=(m.all?'全体命中各+'+m.seeds+'枚 · ':'')+'目标种子 '+n+' → '+sow(foe,p.sow)
+    }
+    p.heat=b.heat+p.delta
+    p.overheat=b.heat<b.heatCap&&p.heat>=b.heatCap
+    p.returns=!!(p.payment?.ok||m.ignition&&p.overheat)&&!b.lotusReturns?.[d.id]
+  }
+  if(foe.lotusLayers)p.ignition=foe.lotusLayers*ignition
+  if(m.all&&b.enemies.some(e=>e.hp>0&&e.lotusLayers)){
+    const bonuses=b.enemies.filter(e=>e.hp>0).map(e=>(e.lotusLayers||0)*ignition+'%')
+    p.detail+=' · 各目标引燃 '+bonuses.join(' / ')
+  }else if(p.ignition)p.detail+=' · 每击引燃+'+p.ignition+'%'
+}
+
+// Extra casts pay in sequence, with full power and a single hand/chain settlement.
+export function castLotus(s,m,p,strike){
+  const b=s.battle
+  if(p.vent&&m.rain)for(const e of b.enemies)e.lotusSeeds=0
+  if(p.vent&&m.seedStrike)b.enemies[b.enemyIndex].lotusSeeds=0
+  if(p.casts==null)return strike()
+  let cast=0
+  for(let i=1;i<=p.casts;i++){
+    if(b.enemies[b.enemyIndex].hp<=0){
+      const next=b.enemies.findIndex(e=>e.hp>0)
+      if(next<0)break
+      G.selectEnemy(s,next)
+    }
+    const hot=b.heat>=50
+    if(p.vent){
+      if(b.heat-b.heatUsed<m.heat)break
+      b.heatUsed+=m.heat
+    }else b.heat+=m.heat
+    strike(i,hot&&p.hotPower?p.hotPower:p.power)
+    cast=i
+    if(!p.vent&&b.heat<b.heatCap){
+      for(const e of b.enemies)if(e.hp>0)e.lotusSeeds=sow(e,1)
+    }
+  }
+  // A lethal hit can end a wave before the predicted overheat.
+  if(cast<p.casts){
+    p.hits=cast
+    p.note=(m.all?'全体':'单体')+cast+'击'
+    p.overheat=false
+    p.returns=false
+  }
+}
+
+export function finishLotus(s,d,p,foe,landed){
+  const b=s.battle,m=d.move
+  if(p.returns||p.vent){
+    b.lotusReturns[d.id]=p.returns?'vent':'spent'
+  }
+  if(m.mend||p.sow){
+    for(const e of b.enemies)if(e.hp>0&&(m.mend||landed.has(e.instanceId)))e.lotusSeeds=sow(e,p.sow)
+  }
+  if(p.vent&&(m.seedCap||m.ignition)){
+    for(const e of b.enemies){
+      if(m.ignition&&seeds(e)&&e.hp>0)e.lotusLayers=(e.lotusLayers||0)+seeds(e)
+      e.lotusSeeds=0
+    }
+    if(m.seedCap){
+      b.lotusCap+=p.heatCap-b.heatCap
+      b.heatCap=p.heatCap
+    }
+  }
+  if(p.vent&&(m.seedHeal||m.seedShield||m.graft)){
+    if(!landed.has(foe.instanceId)){p.draw=0;return}
+    foe.lotusSeeds=0
+  }
+  if(p.heal)G.effect(s,{op:'heal',amount:p.heal})
+  if(p.guard)G.effect(s,{op:'shield',amount:p.guard})
+}

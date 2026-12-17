@@ -44,7 +44,7 @@ const swordMoves={
   katana_combo:'spin',katana_leap:'rise',katana_thunder:'draw',katana_swallow:'swallow',
   katana_retreat:'slip',katana_isshin:'draw',katana_sheathe_isshin:'draw',
   katana_lotus_spark:'cleave',katana_lotus_rain:'spin',katana_lotus_graft:'hook',
-  katana_lotus_veil:'ward',katana_lotus_dew:'bloom',katana_lotus_link:'slip',katana_lotus_pluck:'draw',katana_lotus_blaze:'vault',katana_lotus_crown:'plunge',
+  katana_lotus_veil:'bloom',katana_lotus_link:'slip',katana_lotus_pluck:'rise',katana_lotus_blaze:'vault',katana_lotus_crown:'plunge',
   katana_mirror_glint:'draw',katana_mirror_ripple:'wheel',katana_mirror_ward:'guard',katana_mirror_turn:'wheel',katana_mirror_twin:'spring',
   katana_mirror_bell:'cross',katana_mirror_shard:'flurry',katana_mirror_moon:'rise',katana_mirror_dawn:'spin'
 }
@@ -82,7 +82,7 @@ const styles={
   katana_leap:[rise],katana_thunder:[level],katana_swallow:[down,draw,plunge,skim],
   katana_retreat:[flash],katana_isshin:[draw],katana_sheathe_isshin:[draw],
   katana_lotus_spark:[down],katana_lotus_rain:[level],katana_lotus_graft:[back],
-  katana_lotus_link:[flash],katana_lotus_pluck:[skim,draw],katana_lotus_blaze:[rise],
+  katana_lotus_link:[flash,back,level],katana_lotus_pluck:[rise],katana_lotus_blaze:[rise],
   katana_lotus_crown:[plunge],katana_mirror_glint:[draw],katana_mirror_ripple:[skim],
   katana_mirror_twin:[back],katana_mirror_bell:[level,flash],katana_mirror_shard:[flash,down],
   katana_mirror_moon:[rise],katana_mirror_dawn:[draw,down,level,plunge]
@@ -124,7 +124,8 @@ export function score(c){
   let step=0
   for(const [i,h] of c.hits.entries()){
     const prev=c.hits[i-1]
-    if(i&&(!h.hit||h.hit!==prev.hit||h.target===prev.target))step++
+    // 点绯 heals on the same impact, with no second swing.
+    if(i&&!(c.style==='lotus'&&h.type==='heal')&&(!h.hit||h.hit!==prev.hit||h.target===prev.target))step++
     const arc=c.arcs[step%c.arcs.length]
     let at=impact+step*pace
     if(form===5&&step===2)at+=.121

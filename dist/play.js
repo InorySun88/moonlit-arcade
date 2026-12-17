@@ -797,7 +797,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
   function command(code){
     if(!code)return
     const [type,value]=code.split(' ')
-    if(type==='exitPractice'&&trip.style){end();fieldUI();return}
+    if(type==='exitPractice'&&trip.style){end();fieldUI();open('deck');return}
     if(type==='opponents'&&trip.style)return opponentsMenu()
     if(type==='settings')return preferences()
     if(type==='sound')return sound().then(voice)

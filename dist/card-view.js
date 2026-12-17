@@ -1,0 +1,51 @@
+import {emblems,benefit} from './rules/resonance.js'
+import {sigils} from './sigils.js'
+import {G,catalog,actual} from './rpg.js'
+import {disciplines} from './combos.js'
+
+export const html=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+export function illustration(id,phase='normal'){
+  const base=id.replace(/^(secret_\d+_)[12]$/,(_,zone)=>zone+'0')
+  const suffix=phase!=='normal'&&catalog.monsters[base]?.phases?.[phase]?.art?'_'+phase:''
+  return './art/'+encodeURIComponent(base+suffix)+'.webp'
+}
+export const description=c=>c.desc||c.description||''
+export function face(c,form=1){
+  if(c.mantle)return illustration(c.mantle)
+  if(c.aspect)return face(catalog.cards[c.image])
+  const id=actual(c)
+  if(id==='katana_basic'&&form>1)return illustration('card_'+id+'_'+form)
+  if(id.startsWith('link_weapon_'))return illustration('card_'+id)
+  if(id.startsWith('link_'))return './'+catalog.cards[id].art
+  if(id.startsWith('monster_'))return illustration(id.slice(8,-2))
+  const actor=id.match(/^(?:boss|summon|green)_((?:mob|secret)_\d+_\d+|lord_\d+)/)
+  if(actor)return illustration(actor[1])
+  return illustration(/^(katana_|arts_|tech_|weapon_)/.test(id)?'card_'+id:
+    /lord|nine_tail|fox/.test(id)?'lord_0':/secret|rose/.test(id)?'secret_0_0':/guard|ward/.test(id)?'gear_offhand':'gear_weapon')
+}
+export const action=(code,text,cls='',why='')=>'<button class="'+cls+'" data-do="'+html(code)+'"'+(why?' disabled title="'+html(why)+'"':'')+'>'+text+'</button>'
+export function crest(c){
+  const k=c.move?.school||c.link?.style,shape=sigils[k]
+  if(!shape)return ''
+  return '<span class="crest" aria-hidden="true"><svg viewBox="0 0 32 32" fill="currentColor">'+shape+'</svg><i>'+
+    html(c.seal||disciplines[k]?.name||c.school)+'</i></span>'
+}
+export function ruleLine(rule,bond,tip=false){
+  if(!rule)return ''
+  const link=bond?(bond.n===2?'极意':'连携')+' · '+bond.name+'　'+benefit(bond):rule.chain
+  const hint=tip&&rule.chain&&!bond?'同流异招可隔1张 · ②连携 ③极意<br>':''
+  const label=tip||!rule.chain?rule.label:rule.label.slice(rule.label.indexOf(' · ')+3)
+  return '<p class="cardRule"><b>'+html(label)+'</b> '+html(rule.text)+'</p>'+
+    (link?'<p class="bondText'+(bond?' lit':'')+'">'+hint+html(link)+'</p>':'')
+}
+export function cardTone(c){
+  const school=c.move?.school||c.link?.style
+  return school==='oboro'?0x65dcff:school==='lotus'?0xff708b:emblems[school]?.[1]||G.forms.byBoss[c.mantle||c.aspect]?.tone||0xf0c378
+}
+export function cardSource(id){
+  const sources=G.relics.sources[id]
+  return sources?'<details class="origin"><summary>熟练度来源</summary>'+sources.map(key=>{
+    const t=catalog.equipment[key]
+    return html(t.name)+' · '+(t.mastery.shifts.indexOf(id)+1)+'阶'
+  }).join('<br>')+'</details>':''
+}

@@ -258,6 +258,51 @@ const custom=kit.state.deck.slice()
 custom[0]='katana_lotus_spark'
 assert(kit.dispatch({type:'weaponDeck',kind:'apply',cards:custom}).ok)
 
+// Drafts, filtering and undo must never modify the equipped deck or the save.
+{
+  const {deckDraft,deckLibrary}=await import('./dist/deck-editor.js')
+  const mem={...storage,[slot]:null},run=newRun(783,mem)
+  run.begin()
+  const s=run.state,initial=mem[slot],d=deckDraft(s,'katana')
+  const library=opts=>deckLibrary(s,'katana',d.list,opts)
+  for(const family of Object.keys(s.loadouts)){
+    const draft=deckDraft(s,family),ids=deckLibrary(s,family,draft.list)
+    assert.equal(ids.length,new Set(ids).size)
+    assert(ids.every(id=>G.arsenal.fits(id,family)))
+    assert(draft.list.every(id=>ids.includes(id)))
+    assert(!draft.error&&!draft.dirty)
+  }
+  assert.equal(library({group:'lotus'}).length,8)
+  assert.deepEqual(library({query:'种子 红莲'}),library({group:'lotus'}))
+  assert.deepEqual(library({group:'lotus',kind:'finish'}),['katana_lotus_crown'])
+  assert.deepEqual(library({group:'link',kind:'random'}),['link_random_cold','link_random_hot'])
+  for(const id of ['link_reset','link_style_lotus','soul_lord_0','katana_lotus_dew'])d.add(id)
+  assert(!d.dirty&&!d.canUndo)
+  const spark='katana_lotus_spark'
+  d.add(spark);d.add(spark);d.add(spark)
+  assert.equal(d.list.filter(k=>k===spark).length,3)
+  assert.equal(library({sort:'count'})[0],spark)
+  d.remove(spark,d.list.indexOf(spark))
+  assert.equal(d.list[6],'katana_lotus_rain')
+  d.undo()
+  assert.equal(d.list[6],spark)
+  d.replace([])
+  assert(d.error&&!d.canRedo)
+  d.undo();d.redo();d.undo()
+  for(let n=0;n<6;n++)d.add('katana_basic')
+  assert.equal(d.list.length,30)
+  assert(!d.error)
+  assert.deepEqual(s.loadouts.katana,G.arsenal.mixed.katana)
+  assert.equal(mem[slot],initial)
+  assert(run.dispatch({type:'weaponDeck',family:'katana',cards:d.list}).ok)
+  assert(!d.dirty)
+  assert.deepEqual(newRun(1,mem).state.loadouts.katana,d.list)
+  d.undo()
+  s.souls.red.soul_lord_0=s.souls.red.soul_lord_8=1
+  d.add('soul_lord_0');d.remove('katana_basic')
+  assert(d.addReason('soul_lord_8')&&!d.error)
+}
+
 // Death must restore the chosen safe room. The deployed storage envelope survives a reload.
 const safe={...storage},risk=newRun(782347,safe)
 risk.begin()

@@ -1,0 +1,224 @@
+/* The editor shares the journal, but each pile scrolls independently. */
+#satchel.editing{
+  width:min(98vw,1620px);height:min(96dvh,1050px);max-height:calc(100dvh - var(--home) - env(safe-area-inset-top) - 8px);
+  padding:clamp(12px,1.35vw,24px);font-size:clamp(14px,1.04vw,17px);
+  background:radial-gradient(ellipse at 0 0,#263447e8,transparent 52%),linear-gradient(116deg,#101a2afc,#070c17fa 64%,#121b29fc);
+  --gap:clamp(7px,.8vw,14px);--frame:1px solid #dbc19746;--muted:#b5c3d4
+}
+#satchel.editing>.tabs{margin:0 0 .65em;padding-bottom:.56em}
+#deckEditor{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--gap)}
+#deckEditor :is(button,input,select){letter-spacing:0;font-size:1em;min-height:2.33em;line-height:1.25}
+#deckEditor button{padding:.44em .82em}
+#deckEditor :is(select,input){min-width:0;background:#0a1220a8;border:var(--frame);border-radius:2px;color:#f0e8d9;padding:.35em .6em;appearance:auto}
+#deckEditor :is(select,button,input):focus-visible{outline-offset:1px}
+#deckEditor input{cursor:text;user-select:text;-webkit-user-select:text}
+#deckEditor input::placeholder{color:#9dabbe}
+#deckEditor .accent{font-weight:600;padding-inline:1.45em;background:linear-gradient(110deg,#86334a,#972443 65%,#751433);border:1px solid #edb987}
+#deckEditor .accent:disabled{opacity:.58}
+#deckEditor .deckHeading,.deckBar,.deckActions,.deckHistory,.deckFilters,#deckChips,#deckStats,.deckQty,.cardHeading,#deckPopup .deckFooter{display:flex;align-items:center;gap:.45em}
+#deckEditor .deckHeading{flex-shrink:0}
+#deckEditor .deckBar{gap:.55em}
+.deckActions,.deckHistory{margin-left:auto}
+#deckEditor .deckBar select{min-width:9.5em;font-family:var(--serif);font-weight:600;color:#ffe3ac}
+#deckEditor [data-do=practice]{color:#a8e8ea;border-color:#67c5d179}
+#deckEditor .deckHistory{gap:.28em}
+#deckEditor .deckHistory button{font-size:.9em;padding-inline:.54em;border-color:transparent;color:#d0d9e5}
+#deckEditor .deckHistory [data-do=clear]{color:#ffb1ad}
+.deckLayout{min-height:0;flex:1;display:grid;grid-template-columns:minmax(228px,23fr) minmax(440px,45fr) minmax(330px,32fr);gap:var(--gap)}
+.deckLayout>*,.popupDetail{min-width:0;min-height:0;display:flex;flex-direction:column}
+.deckLayout>*{padding:var(--gap);border:var(--frame);background:#080f1dbd;box-shadow:inset 0 1px #ffffff05}
+.deckLayout>section{gap:.54em}
+#deckEditor h3{font:600 1.15em/1.35 var(--serif);letter-spacing:.04em;margin:0;white-space:nowrap}
+#deckEditor .deckHeading>b{font:600 1.35em/1 var(--body);font-variant-numeric:tabular-nums;color:#fff2d1;white-space:nowrap}
+#deckEditor #deckCount.bad{color:#ff9c9a}
+#deckCount small,#deckState{font:400 13px var(--body);color:var(--muted)}
+#deckCount small{display:inline;letter-spacing:0;margin:0}
+#deckState{margin-left:.4em}
+#deckState.unsaved{color:var(--gold)}
+#deckEditor .deckMain:has(#deckCount.bad) #deckState{color:#f4b6ad}
+#deckStats{border-block:1px solid #e1c5a124;padding:.54em .44em;gap:.3em;color:var(--muted);justify-content:space-around;font-size:max(.9em,13px)}
+#deckStats b{color:#f6e6c7;font-variant-numeric:tabular-nums;margin-left:.28em}
+#deckStatus{color:#bdcadd;font-size:max(.88em,13px);text-align:center;line-height:1.4;min-height:1.4em}
+#deckEditor #deckStatus.bad{color:#ffb29e}
+.findCard{display:flex;align-items:center;position:relative;flex:1;min-width:0;margin-left:.36em}
+.findCard svg{position:absolute;left:.63em;color:#dbc398;pointer-events:none;width:1.16em;height:1.16em}
+#deckEditor #deckSearch{width:100%;padding-inline:2.15em .4em}
+#deckChips{gap:.3em}
+#deckEditor #deckChips button{flex:1;white-space:nowrap;padding:.38em .2em;color:var(--muted);border-color:transparent;border-bottom-color:#bcb6c042;line-height:1.25;min-height:2.22em}
+#deckEditor #deckChips .crest{font:500 1em var(--serif);gap:.19em;vertical-align:middle}
+#deckEditor #deckChips .crest svg{width:1.09em;height:1.09em}
+#deckEditor #deckChips button[aria-pressed=true]{color:var(--tone);border-bottom:2px solid var(--tone);background:linear-gradient(transparent,color-mix(in srgb,var(--tone) 15%,transparent))}
+#deckEditor .deckFilters{font-size:max(13px,.92em);gap:.4em}
+#deckEditor .deckFilters select{flex:1}
+#deckEditor .deckFilters button{white-space:nowrap;padding-inline:.6em}
+#deckEditor #librarySize{font-size:1em;color:#ccc3b4}
+
+/* Card art, heat cost and one-tap controls stay in the same place in both piles. */
+.deckGrid,.sampleHand{
+  --space:clamp(5px,.5vw,9px);display:grid;align-content:start;gap:var(--space);padding:3px;
+  grid-template-columns:repeat(6,minmax(0,1fr));scroll-padding:3px;touch-action:pan-y
+}
+#deckList{grid-auto-rows:clamp(84px,calc((100% - 3 * var(--space))/4),175px)}
+#deckList:has(>:nth-child(25)){grid-auto-rows:clamp(82px,calc((100% - 4 * var(--space))/5),150px)}
+#cardLibrary{grid-template-columns:repeat(4,minmax(0,1fr))}
+.deckGrid.dropHere{outline:2px dashed #f7d284;outline-offset:-2px;background:#edc08819}
+.emptyDeck{grid-column:1/-1;color:#ccd6df;text-align:center;line-height:2;margin-top:2em}
+.emptyDeck button{display:block;margin:.7em auto}
+.deckTile{position:relative;isolation:isolate;color:#f8f1df;min-width:0;border-radius:3px;background:#0d1321}
+#cardLibrary .deckTile,.sampleHand .deckTile{aspect-ratio:.76}
+#deckEditor .deckFace{
+  position:absolute;inset:0;width:100%;height:100%;color:inherit;border:1px solid color-mix(in srgb,var(--tone) 64%,#5f513f);
+  border-radius:inherit;padding:0;overflow:hidden;min-height:0;background:#101426
+}
+.deckTile[draggable=true] .deckFace{cursor:grab}
+.deckTile[draggable=true] .deckFace:active{cursor:grabbing}
+.deckFace img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 33%;pointer-events:none}
+.deckTile.locked .deckFace img{filter:grayscale(.85) brightness(.55)}
+.deckFace:after{
+  content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px #1014218a;
+  background:linear-gradient(180deg,#05051036,transparent 25%,transparent 49%,#04081545 61%,#030711ed 85%,#050a14 100%)
+}
+#deckEditor .deckTile:is(.chosen,:hover,:focus-within) .deckFace{border-color:#fff0ba;box-shadow:0 0 0 1px #f7ca74,0 0 10px #f2ab4d66}
+.deckFace strong{position:absolute;bottom:0;left:0;right:0;z-index:1;padding:.25em .06em .35em;color:#fffaec;text-shadow:0 1px 3px #000,0 0 4px #000;font:600 clamp(12px,1.04vw,16px)/1.18 var(--serif);text-wrap:balance;overflow-wrap:anywhere;border-bottom:3px solid var(--tone)}
+.deckFace .price,.deckFace .included{position:absolute;z-index:1;font:650 clamp(11px,.92vw,14px)/1.38 var(--body);text-shadow:0 1px #000}
+.deckFace .price{top:1px;left:1px;color:#ffe1bd;background:#4a1422ed;border-right:1px solid #efab89a8;border-bottom:1px solid #efab89a8;padding:.08em .23em .1em .2em;border-bottom-right-radius:5px;letter-spacing:0}
+.deckFace .price.vent{background:#12505ced;color:#bdfcff;border-color:#80ded5ab}
+.deckFace .included:not(:empty){left:3px;top:1.86em;min-width:2em;padding:0 .21em;color:#fff3c9;background:#0d1024ed;border:1px solid #dfbe78b3;border-radius:2px}
+#deckEditor .deckTile .step{
+  position:absolute;right:1px;top:1px;padding:0;font:600 clamp(18px,1.56vw,23px)/1 var(--body);color:#e4fffb;
+  background:#113c41f2;border:1px solid #9ce2d6d9;border-radius:2px 2px 2px 8px;min-height:0;width:clamp(24px,1.98vw,32px);aspect-ratio:1
+}
+#deckEditor .deckMain .step{background:#471928ed;color:#ffe2de;border-color:#faad9bbb}
+#deckEditor .step:disabled{opacity:.88;color:#a9aeb8;border-color:#aca8a94f;background:#131725}
+#deckEditor .deckTile .step:not(:disabled):hover{background:#206666;border-color:#d6fff9;color:white}
+#deckEditor .deckMain .step:not(:disabled):hover{background:#923548;border-color:#ffe1b8}
+
+/* Full-size selection and the compact touch inspector share the same rules. */
+#deckInspect{padding:0;overflow:hidden}
+.detailScroll{padding:1em;background:radial-gradient(ellipse at 50% 10%,color-mix(in srgb,var(--tone) 16%,transparent),transparent 65%)}
+.deckArt{position:relative;width:fit-content;max-width:100%;margin:.22em auto 1.23em;border:1px solid #ebc887;box-shadow:0 0 0 3px #090d18,0 0 0 4px #af945b94,0 8px 28px #02050d99}
+.deckArt img{display:block;max-width:100%;max-height:clamp(154px,30dvh,326px);object-fit:contain}
+.deckArt>span{position:absolute;top:.35em;left:.35em;background:#070c18d6;border:1px solid #daaf6b99;color:#ffe6a6;padding:.22em .55em;font:600 .84em var(--display);letter-spacing:.06em}
+#deckEditor .releaseCard{display:none;position:absolute;top:.35em;right:.35em;background:#070c18e6;color:#ffe6a6;font-size:.9em}
+#deckInspect.pinned .releaseCard{display:block}
+.cardHeading{color:var(--tone);font:600 1.05em var(--serif)}
+.cardHeading small{color:var(--muted);font:500 .86em var(--body);margin-left:auto}
+.cardHeading .crest{font-size:1em}
+#deckEditor .cardText h3{font-size:1.57em;white-space:normal;letter-spacing:.04em;color:#fff0c9;margin:.27em 0}
+#deckEditor .cardText p,#sampleInfo p{font-size:max(14px,.938em);margin:.54em 0;white-space:pre-line;line-height:1.6;user-select:text;-webkit-user-select:text}
+#deckEditor .cardText .cardRule{color:#bccee0}
+#deckEditor .cardText .cardRule b{color:var(--tone);font-weight:500}
+#deckEditor .cardText .bondText{color:#e6be97}
+#deckEditor .cardText .skillText{padding-top:.69em;border-top:var(--frame);color:#f1ece4}
+#deckEditor .origin{color:#b8d1d9;font-size:.92em;line-height:1.7;margin-top:.6em}
+#deckEditor .origin summary{cursor:pointer;color:#f0ce93}
+.deckQty{padding:.68em .75em;justify-content:space-between;background:#101a29;border-top:var(--frame);color:#f8e5bc;text-align:center}
+.deckQty small{display:block;color:#c7ced9;font-size:max(.86em,12px);margin-top:.26em}
+#deckEditor .deckQty button{min-width:2.28em;min-height:2.14em;padding:0;font-size:1.35em}
+#deckEditor .deckQty .addCopy{color:#b5f3ec;border-color:#70cfc89c;background:#13383d}
+#deckPopup{width:min(92vw,630px);max-height:92dvh;overflow:hidden;padding:1em 1.25em;border:1px solid #dab77aa6;background:#0d1523}
+#deckPopup[open]{display:flex;flex-direction:column;gap:.75em}
+#deckPopup>.deckHeading,#deckPopup>.deckFooter{justify-content:space-between}
+#deckPopup .deckFooter{color:#c3d0d9;font-size:.96em}
+#deckEditor .deckFooter button{white-space:nowrap}
+#deckPopup .scroll{flex:1 1 auto}
+#deckPopup .locker{margin:0}
+#deckPopup .sampleHand{grid-template-columns:repeat(5,minmax(0,1fr));padding:.38em .28em}
+#deckPopup .sampleHand:has(>:nth-child(6)){grid-template-columns:repeat(auto-fit,minmax(52px,1fr))}
+#sampleInfo{padding:.7em .3em;border-block:var(--frame);min-height:5em;max-height:46dvh}
+#sampleInfo>b{color:#ffe4a9}
+
+@media(max-width:1130px){
+  #satchel.editing{padding:12px;--gap:7px}
+  .deckLayout{grid-template-columns:minmax(0,1.27fr) minmax(0,1fr)}
+  #deckInspect,#deckStatus span{display:none}
+  .popupDetail .detailScroll{padding:.5em .7em 1em}
+  #deckEditor .deckBar select{min-width:0;max-width:10em}
+  #deckEditor .deckBar button{padding-inline:.59em}
+  #deckEditor .deckHistory{gap:.1em}
+  #deckEditor .deckHistory button{padding-inline:.35em}
+}
+@media(max-width:900px){
+  #deckList,#deckList:has(>:nth-child(25)){grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:auto}
+  .deckGrid .deckTile{aspect-ratio:.79}
+  #deckEditor .deckBar{gap:.35em}
+  #deckEditor .deckHeading{gap:.35em}
+  #deckEditor .deckBar select{flex:1;max-width:11em}
+  #deckEditor #deckChips svg{display:none}
+  #deckState{font-size:12px;margin:0}
+  #deckStats b{margin-left:0}
+}
+@media(pointer:coarse){
+  #deckEditor .deckTile .step{width:clamp(28px,3vw,31px)}
+}
+@media(max-width:740px) and (orientation:portrait),(max-aspect-ratio:4/5) and (max-width:900px){
+  #satchel.editing{width:100vw;height:100dvh;max-width:calc(100% - 2 * var(--cutout));max-height:calc(100dvh - var(--home) - env(safe-area-inset-top));padding:8px;--gap:5px;outline:none}
+  #satchel.editing>.tabs{gap:.55em;padding:0 0 .25em;margin-bottom:.35em}
+  #satchel.editing>.tabs>span{display:none}
+  #satchel.editing>.tabs button{padding:.4em .48em;min-height:2.45em;font-size:1em}
+  #deckEditor .deckBar{flex-wrap:wrap}
+  #deckEditor .deckBar select{height:2.36em;max-width:none}
+  #deckEditor .deckBar button{padding-inline:.55em}
+  #deckEditor .deckActions{width:100%;display:grid;grid-template-columns:1fr 1fr 1.16fr 1.36fr;gap:5px}
+  .deckLayout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,43fr) minmax(0,57fr)}
+  .deckLayout>section{gap:.33em;padding:.38em .46em}
+  #deckEditor #deckStats{font-size:12px;padding:.26em .12em}
+  #deckEditor #deckStatus{font-size:12px}
+  #deckEditor #deckSearch{font-size:16px;min-height:2.1em;padding-block:.25em}
+  #deckEditor .deckHistory button{min-height:2.06em}
+  #deckEditor #deckChips button{min-height:2.15em}
+  #deckEditor #deckChips svg{display:inline-block}
+  #cardLibrary,#deckList,#deckList:has(>:nth-child(25)){grid-template-columns:repeat(auto-fill,minmax(clamp(60px,15vw,80px),1fr))}
+  #cardLibrary .deckTile,.deckGrid .deckTile{aspect-ratio:.75}
+  #deckEditor .deckTile .step{width:clamp(27px,7.4vw,36px)}
+  .deckGrid{--space:5px;padding:2px}
+  #deckPopup{padding:.64em;width:96vw}
+}
+@media(max-width:370px){
+  #satchel.editing>.tabs{gap:.2em}
+  #satchel.editing>.tabs button{padding-inline:.38em;font-size:.94em}
+  #deckState,#deckEditor #deckChips svg{display:none}
+  #deckEditor .deckBar button{padding-inline:.3em}
+  #deckEditor .deckHistory button{font-size:12px}
+  #deckEditor .deckLayout h3{font-size:1em}
+  #deckEditor .deckHeading>b{font-size:1.14em}
+  #deckList,#deckList:has(>:nth-child(25)),#cardLibrary{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-height:620px) and (orientation:portrait){
+  #deckStats{display:none}
+  #deckEditor .deckLayout>section{gap:.18em;padding:.24em}
+  #satchel.editing>.tabs{padding:0}
+  #deckEditor .deckBar button{min-height:2em}
+  #deckEditor #deckChips button,#deckEditor .deckFilters :is(select,button){min-height:1.95em;padding-block:.2em}
+}
+@media(max-height:550px) and (orientation:landscape),(max-width:740px) and (orientation:landscape){
+  #satchel.editing{height:100dvh;width:100vw;padding:6px 8px;--gap:5px;font-size:13px;outline:none}
+  #satchel.editing>.tabs{gap:.85em;margin-bottom:.25em;padding-bottom:.19em}
+  #satchel.editing>.tabs>span,#deckState,#deckInspect{display:none}
+  #satchel.editing>.tabs button,#deckEditor .deckBar :is(button,select),#deckEditor .deckFilters :is(select,button),#deckEditor #deckChips button{min-height:2em;padding:.28em .45em}
+  #deckEditor .deckBar select{min-width:0;flex:1;max-width:11em}
+  #deckEditor .deckBar button{white-space:nowrap}
+  .deckLayout{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr)}
+  #deckEditor .deckLayout>section{gap:.2em;padding:.26em .39em}
+  #deckEditor .deckLayout h3{font-size:1.02em}
+  #deckEditor .deckHistory button{min-height:2em;padding:.23em .37em}
+  #deckEditor .deckFilters,#deckEditor #deckStatus,#deckEditor #deckChips{font-size:12px}
+  #deckEditor #deckChips svg,#deckStats,#deckStatus span{display:none}
+  #deckEditor #deckSearch{min-height:2em;padding-block:.2em}
+  #cardLibrary,#deckList,#deckList:has(>:nth-child(25)){grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:auto}
+  #deckList .deckTile,#cardLibrary .deckTile{aspect-ratio:.81}
+  #deckPopup{padding:.6em;width:min(92vw,680px);gap:.4em}
+  #deckPopup .detailScroll{display:grid;align-items:start;grid-template-columns:24% minmax(0,1fr);gap:1.5em}
+  #deckPopup .deckArt img{max-height:48dvh}
+  .deckQty{padding:.35em 1em}
+  #deckPopup .sampleHand{width:min(100%,150dvh);margin:auto}
+  #deckPopup .sampleHand .deckTile{aspect-ratio:1}
+}
+@media(max-width:810px) and (orientation:landscape){
+  #cardLibrary,#deckList,#deckList:has(>:nth-child(25)){grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
+}
+@media(max-width:710px) and (orientation:landscape){
+  #deckEditor #deckChips button{padding-inline:0}
+  #deckEditor .deckHistory button{padding-inline:.23em}
+}
+

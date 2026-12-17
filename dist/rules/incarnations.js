@@ -129,7 +129,7 @@ function pending(s){
 }
 function reason(b,d){
   if(b.soulSpent)return '本场已变身'
-  if(d.family!==b.arm)return '限定'+families[d.family]
+  if(d.family!==b.arm&&!b.kept?.[d.id])return '限定'+families[d.family]
   if(b.comboHits<6)return '还差'+(6-b.comboHits)+'击'
   if(b.heat<70)return '还差'+(70-b.heat)+'%热量'
   if(b.heatUsed<20)return '还需排热'+(20-b.heatUsed)+'%'

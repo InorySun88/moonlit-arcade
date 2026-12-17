@@ -241,15 +241,19 @@ export function checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast
     assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[138,23,390])
     assert(cast(s,r).p.vent)
   }
-  // Sample every slot in 残心's 8 + 9 pool, including the last card and returned temporary cards.
+  // Sample every slot in 残心's cross-school pool, including returned temporary cards.
   {
-    const gifts=new Set()
-    for(let i=0;i<17;i++){
+    const gifts=new Set(),pool=[...school,...disciplines.mirror.cards]
+    for(let i=0;i<pool.length;i++){
       const s=battle('oboro',71),b=s.battle
       b.draw.push(...b.hand.splice(0))
       assert(A.seek(s,d=>d.origin==='katana_zanshin'))
-      b.heat=10;s.rng=i*152
-      assert(G.playCard(s,0).ok)
+      b.heat=10
+      const rng=G.rng
+      try{
+        G.rng=()=>(i+.5)/pool.length
+        assert(G.playCard(s,0).ok)
+      }finally{G.rng=rng}
       const uid=b.hand.find(uid=>G.definition(s,uid).temporary),d=G.definition(s,uid)
       assert(d.excludeAfterUse)
       gifts.add(d.origin)
@@ -259,7 +263,7 @@ export function checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast
         verifyPiles(s)
       }
     }
-    assert.deepEqual(gifts,new Set([...school,...disciplines.mirror.cards]))
+    assert.deepEqual(gifts,new Set(pool))
   }
   // v27 stored full card definitions in battle, even for unplayed cards.
   {
@@ -292,5 +296,5 @@ export function checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast
     assert.deepEqual(layers(again.battle),[3])
     verifyPiles(again)
   }
-  console.log('All 8 Lotus techniques, shared life costs, 17 temporary draws, physical returns and save migration passed.')
+  console.log('All 8 Lotus techniques, shared life costs, cross-school draws, physical returns and save migration passed.')
 }

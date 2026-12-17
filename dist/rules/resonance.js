@@ -1,10 +1,6 @@
 // A one-card bridge lets alternating schools build two separate chains.
 // A repeated move starts over. Transfers preserve the most recent skills.
 export const emblems={
-  mirror:   ['返照',0xba94ff,'追加上击基础威力20/35%，上限80/140%。非攻击转盾',(n,b,m)=>{
-    const echo=Math.min(n===2?140:80,Math.round(b.lastBase*(n===2?.35:.2)))
-    return m.power?{power:echo}:{ward:echo}
-  }],
   twilight: ['双蚀',0xffcb4f,'日相下击蓄力25/45%，月相加盾50/90%',(n,b,m)=>(m.phase||(m.flip?-(b.phase||-1):b.phase))>0?{focus:n===2?45:25}:{ward:n===2?90:50}],
   swarm:    ['蝶群',0xff60ac,'攻击追加1/2击。终结或辅助改为下击蓄力25/50%',(n,b,m)=>m.power&&!m.finish?{hits:n}:{focus:25*n}],
   sleight:  ['换幕',0x88a2ff,'无视手牌位置，极意再抽1张',n=>({trigger:true,draw:n-1})],

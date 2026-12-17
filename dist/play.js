@@ -28,6 +28,8 @@ const lotusTag=u=>u.lotusSeeds||u.lotusLayers?'<span class="lotusTag">'+(u.lotus
 const stateNames={charge:'攻击蓄力',counter:'反击架势',lotusSeeds:'红莲种子',lotusLayers:'红莲',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
 const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.name||stateNames[st.id]||st.id,st.remaining)).join('')
 const playerPic=facePic(illustration('study-e01-calm'))
+const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
+const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
 export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences,sound,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
@@ -167,7 +169,17 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const spirit=b.morph?.owner||b.summon?.id.slice(5),portrait=spirit?facePic(catalog.monsters[spirit]?.bossRules?likeness(spirit):illustration(spirit)):playerPic
     $('duelist').innerHTML=portrait+'<div><div class="row"><strong>'+html(catalog.monsters[spirit]?.name||'银绫')+'</strong><em>Lv. '+(b.summon?s.bossGrowth[b.summon.id]?.level||1:s.lv)+'</em>'+tag('护盾',b.block)+'</div>'+
       hp('player',party,total)+'<div class="metas">'+(b.morph?'化身 · 攻击 +25% · 暴击 +10%':spirit?'召唤 · 剩余 '+b.summon.remaining+' 回合':html(families[b.arm])+(b.swaps?tag('换武',b.swaps):''))+effects(b)+'</div>'+
-      waiting+(detail?'<div class="schoolTokens">'+html(detail)+'</div>':'')+'</div>'
+      waiting+(detail?'<div class="schoolTokens">'+html(detail)+'</div>':'')+
+      (b.clones||[]).map((c,i)=>'<div class="mirrorAlly"><b>分身 '+(i+1)+'</b><span>'+c.hp+' / '+c.maxhp+(c.block?'　盾 '+c.block:'')+'</span><em>余 '+c.left+' 次</em></div>').join('')+'</div>'
+  }
+  function imageTargets(b){
+    const images=b.enemies.filter(e=>e.reflectionOf&&e.hp>0)
+    if(!images.length)return
+    const select=u=>b.enemies.indexOf(u)
+    const chip=(u,text)=>button('target '+select(u),text,'imageTarget'+(select(u)===b.enemyIndex?' marked':''))
+    $('adversaries').insertAdjacentHTML('beforeend','<div class="imageList">'+
+      (trip.style?chip(b.enemies[0],'<b>原身</b>'):'')+
+      images.map((e,i)=>chip(e,'<b>倒影 '+(i+1)+'</b>　'+e.hp+' HP　余 '+e.turnsLeft+' 次'+airTag(e)+lotusTag(e))).join('')+'</div>')
   }
   function status(){
     const b=s.battle
@@ -186,7 +198,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     }else{
       $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.wave>1||b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
       $('adversaries').innerHTML=b.enemies.map((u,i)=>{
-        if(u.hp<=0)return ''
+        if(u.hp<=0||u.reflectionOf)return ''
         const selected=i===b.enemyIndex,d=catalog.monsters[u.monsterId]
         const marks=d.thresholds?.filter(t=>!u.thresholdDone.includes(t.id))
         const phase=({burst:'爆发',down:'倒地'})[u.bossMode]
@@ -204,6 +216,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')
       $('order').hidden=gauges.length<3
     }
+    imageTargets(b)
     $('arenaTools').innerHTML=button('speed','× '+speed)+(trip.style?button('exitPractice','退出演武'):button('auto',auto?'停止托管':'自动',auto?'on':''))+
       button('view',duel.shoulder?'主观':'全景','angleSwitch')+button('sound','','voice')+
       button('settings',symbol('config'),'voice')
@@ -217,7 +230,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
   }
   function heatMeter(b){
     const hot=b.heat>=50,cap=b.heatCap,free=available(b),range=Math.max(cap,b.heat)
-    const limit=!b.freePractice||trip.style==='lotus'
+    const limit=!b.freePractice||trip.style==='lotus'||b.mirrorPractice
     const level=b.heat>=cap-12&&limit?'over':hot?'hot':''
     return '<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+range+'" aria-valuenow="'+b.heat+'" '+
       'aria-valuetext="'+b.heat+'%，上限'+cap+'%，已排热'+b.heatUsed+'%，可用'+free+'%">'+
@@ -244,8 +257,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       }
       $('remedies').innerHTML=button('deal','流派试战','tryArt')+button('custom','我的牌组','tryArt')+(trip.style==='lotus'?button('watch','连招演示','tryArt'):'')
       const foe=b.enemies[0],shield=b.shieldTurn===b.turn
-      const label=shield?'结束回合':foe.stage?.form?'对手出招':trip.style==='lotus'?'结束回合':'连招演示'
-      const detail=shield?(foe.violet?'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:trip.style==='lotus'?'散热 · 恢复生命':'COMBO'
+      const label=shield?'结束回合':foe.stage?.form?'对手出招':trip.style==='lotus'||b.mirrorPractice?'结束回合':'连招演示'
+      const detail=shield?(foe.violet?'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:b.mirrorPractice?'对手出招 · 散热':trip.style==='lotus'?'散热 · 恢复生命':'COMBO'
       end.innerHTML='<span>'+label+'</span><small>'+html(detail)+'</small>'
       end.setAttribute('aria-label',label+'（空格）')
       end.classList.remove('needed')
@@ -279,7 +292,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     hud.classList.toggle('withCombo',!line.hidden)
     if(line.hidden)return -1
     const best=G.combos.hint(s),next=best>=0?G.definition(s,b.hand[best]):null
-    const p=next&&G.combos.plan(s,next,best)
+    const p=next&&handPlan(s,next,best)
     const foe=b.enemies[b.enemyIndex]
     const cue=next?.mantle?'化身就绪 · 清空热量':
       p?.vent?'回手 · 排热 '+(p.heatUsed-b.heatUsed)+'%':
@@ -310,9 +323,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       // Match physical copies so a queued card survives hand changes.
       const at=old.findIndex(card=>card.dataset.id===id)
       const card=at<0?document.createElement('button'):old.splice(at,1)[0]
-      if(at<0){
+      if(at<0||card.dataset.name!==handName(c)){
         const spirit=origin.startsWith('monster_'),names=c.name.split('·')
-        const title=spirit?html(names[0])+'<i>'+html(names.at(-1))+'</i>':html(c.name)
+        const title=spirit?html(names[0])+'<i>'+html(names.at(-1))+'</i>':html(handName(c))
+        card.dataset.name=handName(c)
         card.className=spirit?'card spirit':'card'
         card.dataset.id=id
         card.style.setProperty('--tone',hex(skillTint(origin,c.move?.school,c.family)))
@@ -330,7 +344,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         ],{duration:214,easing:'ease-out'})
       }
       card.dataset.i=index
-      const m=c.move,p=(m||c.link)&&G.combos.plan(s,c,index),rule=cardRule(c,p)
+      const m=c.move,p=handPlan(s,c,index),rule=cardRule(c,p)
       const cost=c.mantle?'魂':p?.vent?'排'+m.heat:p?.payment&&m.school==='lotus'?'血'+m.heat+'%':
         m?.finish?finishTypes[m.finish].badge:c.link?(c.link.keep?'热':'冷'):m?.use?'排'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id)
       const cue=c.mantle?'变身':c.summonOwner?'召唤技':c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate&&!p?.vent?(m.finish?p.channel&&!why?p.hits+'击':'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
@@ -349,7 +363,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       card.classList.toggle('recommended',index===best)
       card.classList.toggle('lastLink',!!m?.finish)
       card.querySelector('.linkMark').textContent=mark
-      card.setAttribute('aria-label',(index+1)+' · '+c.name+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):''))
+      card.setAttribute('aria-label',(index+1)+' · '+handName(c)+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):''))
       card.setAttribute('aria-disabled',!!why)
       card.classList.toggle('locked',!!why)
       card.classList.toggle('usingHeat',usesHeat(m)||!!p?.vent)
@@ -397,14 +411,14 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const b=s.battle,id=b?.hand[i],box=$('explain')
     if(!id||!canLink())return
     const c=G.definition(s,id),reason=G.cardReason(s,i)
-    const p=(c.move||c.link)&&G.combos.plan(s,c,i),rule=cardRule(c,p)
+    const p=handPlan(s,c,i),rule=cardRule(c,p)
     const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id)
     const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(c.move.finish?'终结技削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · 升温'+p.delta+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
-      b.freePractice?'自由试招，忽略起手门槛':''].filter(Boolean)
+      b.freePractice&&!b.mirrorPractice?'自由试招，忽略起手门槛':''].filter(Boolean)
     box.dataset.i=i
     box.classList.toggle('lotusRule',c.move?.school==='lotus')
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
-    box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(c.name)+'</strong><span>'+html(preview)+'</span><p>'+html(description(c))+'</p>'+
+    box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span><p>'+html(description(c))+'</p>'+
       ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
       (hints.length?'<p class="suggestion">'+html(hints.join(' · '))+'</p>':'')+(reason?'<em>'+html(reason)+'</em>':'')+'</div>'
     box.hidden=false
@@ -445,11 +459,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(action.type==='selectEnemy'){
       if(!duel.locked)status()
       else{
-        for(const button of $('adversaries').children)button.classList.toggle('marked',button.dataset.act==='target '+action.index)
+        for(const button of $('adversaries').querySelectorAll('button'))button.classList.toggle('marked',button.dataset.act==='target '+action.index)
         drawHand()
       }
       return
     }
+    if(trip.trial&&hud.classList.replace('training','trial'))$('tipLine').textContent=practiceTip()
     const changed=turn!==s.battle?.turn
     if(changed)demo=false
     const linking=action.type==='play'&&trip.chain.remaining>0&&!auto&&!changed
@@ -469,10 +484,40 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(beforeHits)chain(beforeHits,beforeScale)
     duel.run(events.events,action)
   }
+  function chooseMirror(i,c,rect,path=[]){
+    const pick=G.mirror.selection(s,c,path),dialog=$('mirrorChoice')
+    if(!pick.options){
+      if(dialog.open)dialog.close()
+      if(pick.reason)return notice(pick.reason)
+      return act({type:'play',index:i,choice:path},rect)
+    }
+    clearTimeout(hoverTimer)
+    $('explain').hidden=true
+    $('mirrorTitle').textContent=pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
+    dialog.querySelector('p').textContent=pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
+    const options=$('mirrorOptions')
+    options.innerHTML=pick.options.map((id,n)=>{
+      const other=G.definition(s,id),p=G.combos.plan(s,c,i,[...path,id])
+      const preview=p.choosing?'继续选择手牌':pick.copy?p.note||category(other.move):cardRule(other)?.label
+      return '<button data-choice="'+n+'"><img alt="" src="'+face(other,nextForm(s.battle))+'"><span><b>'+html(handName(other))+
+        '</b><small>'+html(preview)+'</small></span></button>'
+    }).join('')
+    // A touch that opened this dialog on pointerup can also send a click to the card beneath it.
+    let pressed
+    options.onpointerdown=e=>{pressed=e.target.closest('[data-choice]')}
+    options.onclick=e=>{
+      const el=e.target.closest('[data-choice]')
+      if(el&&(!e.detail||pressed===el))chooseMirror(i,c,rect,[...path,pick.options[el.dataset.choice]])
+    }
+    if(!dialog.open)dialog.showModal()
+    else options.querySelector('button').focus()
+  }
   function use(i,releaseRect){
     const b=s.battle,id=b?.hand[i]
     if(!canLink()||!id)return
     if(G.cardReason(s,i)){explain(i);return}
+    const c=G.definition(s,id)
+    if(G.mirror.needs(c.move)&&!demo)return chooseMirror(i,c,releaseRect)
     act({type:'play',index:i},releaseRect)
   }
   const recovery=$('recovery'),track=recovery.querySelector('.coolTrack')
@@ -498,7 +543,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     cooling(waiting?e.from:e.heat)
   }
   function channel(c,hit){
-    if(!hud.classList.contains('linking')||!s.battle)return
+    if(c.free||!hud.classList.contains('linking')||!s.battle)return
     const heat=c.using?c.heat:Math.min(c.cap,c.heat+hit*c.step)
     const heatUsed=c.using?Math.min(heat,c.used+hit*c.step):c.used
     const gauge=$('resources').querySelector('.heatGauge')
@@ -640,6 +685,13 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       }
     }
     if(h.quiet&&!d&&!h.shield&&!h.violet)return
+    if(h.volley||h.shadow||h.refund){
+      const lane=h.target+(h.refund?'-return':h.shadow?'-shadow':'-body')
+      for(const old of $('numbers').children)if(old.dataset.lane===lane)old.remove()
+      el.dataset.lane=lane
+      el.classList.add('mirrorNumber')
+      el.style.left=Math.max(8,Math.min(92,(v.x+1)*50))+'%'
+    }
     if(h.violet){
       el.classList.add('wardHit')
       const meter=hud.querySelector('[data-violet="'+h.target+'"]')
@@ -655,7 +707,9 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       if(mark)mark.textContent=(h.airborne?' 浮空':'')+(h.oboroMarks?' 胧 ×'+h.oboroMarks:'')
     }
     const details=h.detonated?'引爆 '+h.detonated+' 层':h.slam?'砸地':h.violet?(h.violetLeft?'紫盾':'破盾')+(d?' −'+h.violet:''):h.vulnerable?'虚弱 +'+h.vulnerable+'%':h.vulnerability?'易伤 +'+h.vulnerability+'%':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
-    el.innerHTML=(h.ignition?'<em>引燃</em>':'')+(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(h.type==='parry'?'防反':missed?'闪避':h.violet&&!d?h.violet:h.shield&&!d?'':d)
+    if(h.shadow||h.refund)el.classList.add(h.shadow?'shadowHit':'refundHit')
+    const projection=h.shadow?'<em>分身'+(h.voices>1?' ×'+h.voices:'')+'</em>':h.refund?'<em>倒影返伤</em>':''
+    el.innerHTML=projection+(h.ignition?'<em>引燃</em>':'')+(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(h.type==='parry'?'防反':missed?'闪避':h.violet&&!d?h.violet:h.shield&&!d?'':d)
     $('numbers').append(el)
     setTimeout(()=>el.remove(),1370)
     const node=Array.from(hud.querySelectorAll('[data-hp]')).find(n=>n.dataset.hp===h.target)
@@ -813,14 +867,14 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       cancelDrag()
       queued=null;demo=false;selection=-1;drawHand();$('explain').hidden=true;return
     }
+    if(type==='target')return act({type:'selectEnemy',index:+value})
     if(trip.style){
       if(duel.locked)return
       if(type==='free')return rehearsal(true,false)
       if(type==='deal'||type==='watch'||type==='custom')return rehearsal(false,type==='watch',trip.trial?undefined:type==='custom')
-      if(type==='endTurn')return trip.trial||trip.style==='lotus'||s.battle.shieldTurn===s.battle.turn||s.battle.enemies[0].stage?.form?act({type:'endTurn'}):rehearsal(false,true)
+      if(type==='endTurn')return trip.trial||trip.style==='lotus'||s.battle.mirrorPractice||s.battle.shieldTurn===s.battle.turn||s.battle.enemies[0].stage?.form?act({type:'endTurn'}):rehearsal(false,true)
       return
     }
-    if(type==='target')return act({type:'selectEnemy',index:+value})
     if(duel.locked)return
     if(type==='continue')return depart()
     if(!s.battle)return
@@ -901,7 +955,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(!canLink())return
     if(selection>=0)command('cancel')
     const target=duel.pick(e.clientX/hud.clientWidth,e.clientY/hud.clientHeight)
-    if(target>=0&&!trip.style)command('target '+target)
+    if(target>=0&&(!trip.style||s.battle.enemies.length>1))command('target '+target)
   }
   function key(e){
     const k=e.code

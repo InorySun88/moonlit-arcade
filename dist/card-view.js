@@ -14,6 +14,7 @@ export function face(c,form=1){
   if(c.mantle)return illustration(c.mantle)
   if(c.aspect)return face(catalog.cards[c.image])
   const id=actual(c)
+  if(c.move?.school==='mirror')return './'+c.art
   if(id==='katana_basic'&&form>1)return illustration('card_'+id+'_'+form)
   if(id.startsWith('link_weapon_'))return illustration('card_'+id)
   if(id.startsWith('link_'))return './'+catalog.cards[id].art
@@ -40,7 +41,7 @@ export function ruleLine(rule,bond,tip=false){
 }
 export function cardTone(c){
   const school=c.move?.school||c.link?.style
-  return school==='oboro'?0x65dcff:school==='lotus'?0xff708b:emblems[school]?.[1]||G.forms.byBoss[c.mantle||c.aspect]?.tone||0xf0c378
+  return school==='oboro'?0x65dcff:school==='lotus'?0xff708b:school==='mirror'?0xba94ff:emblems[school]?.[1]||G.forms.byBoss[c.mantle||c.aspect]?.tone||0xf0c378
 }
 export function cardSource(id){
   const sources=G.relics.sources[id]

@@ -148,7 +148,7 @@ async function boot(){
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
   let play
-  const paused=()=>prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open
+  const paused=()=>prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
   const persist=()=>{if(trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=saved=>{

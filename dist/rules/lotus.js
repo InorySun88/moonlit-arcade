@@ -6,23 +6,24 @@ const seeds=e=>e.lotusSeeds||0
 const sow=(e,n)=>Math.min(seedLimit,seeds(e)+n)
 
 // Count living targets once, before damage can change the field.
-export function planLotus(s,d,p){
+export function planLotus(s,d,p,clone){
   const b=s.battle,m=d.move,foe=b.enemies[b.enemyIndex],n=seeds(foe)
   const total=b.enemies.reduce((sum,e)=>sum+(e.hp>0?seeds(e):0),0)
   const free=b.heat-b.heatUsed
   if(m.mend){
     const amount=Math.round(G.actorAtk(s)*m.mend/100)
-    p.heal=Math.min(G.actorMax(s)-G.actorHP(s),amount)
-    p.sow=Math.min(seedLimit,Math.floor((amount-p.heal)*100/(G.actorMax(s)*m.overflow)))
+    const max=clone?.maxhp??G.actorMax(s)
+    p.heal=Math.min(max-(clone?.hp??G.actorHP(s)),amount)
+    p.sow=Math.min(seedLimit,Math.floor((amount-p.heal)*100/(max*m.overflow)))
     p.note='恢复 '+p.heal+' · 全体种子+'+p.sow
     p.detail='治疗 '+amount+' · 溢出 '+(amount-p.heal)
     return
   }
   if(p.vent){
     if(m.rain){
-      p.casts=Math.min(1+total,Math.floor(free/m.heat))
-      p.heatUsed=b.heatUsed+p.casts*m.heat
-      p.detail='消耗全场'+total+'枚种子 · 合计排热'+p.casts*m.heat+'%'
+      p.casts=p.as?1+total:Math.min(1+total,Math.floor(free/m.heat))
+      if(!p.as)p.heatUsed=b.heatUsed+p.casts*m.heat
+      p.detail='消耗全场'+total+'枚种子 · '+(p.as?'发动'+p.casts+'次':'合计排热'+p.casts*m.heat+'%')
     }else if(m.seedCap){
       p.heatCap+=total*m.seedCap
       p.detail='消耗全场'+total+'枚种子 · 上限+'+total*m.seedCap+'%'
@@ -31,7 +32,7 @@ export function planLotus(s,d,p){
     }else{
       let gain
       if(m.seedHeal){
-        p.heal=Math.round(G.actorMax(s)*n*m.seedHeal/100)
+        p.heal=Math.round((clone?.maxhp??G.actorMax(s))*n*m.seedHeal/100)
         gain='恢复 '+Math.min(p.heal,G.actorMax(s)-G.actorHP(s))
       }else if(m.graft){
         p.draw=n
@@ -86,13 +87,15 @@ export function castLotus(s,m,p,strike){
       G.selectEnemy(s,next)
     }
     const hot=b.heat>=50
-    if(p.vent){
-      if(b.heat-b.heatUsed<m.heat)break
-      b.heatUsed+=m.heat
-    }else b.heat+=m.heat
+    if(!p.as){
+      if(p.vent){
+        if(b.heat-b.heatUsed<m.heat)break
+        b.heatUsed+=m.heat
+      }else b.heat+=m.heat
+    }
     strike(i,hot&&p.hotPower?p.hotPower:p.power)
     cast=i
-    if(!p.vent&&b.heat<b.heatCap){
+    if(!p.vent&&(p.as?i<p.casts:b.heat<b.heatCap)){
       for(const e of b.enemies)if(e.hp>0)e.lotusSeeds=sow(e,1)
     }
   }
@@ -105,9 +108,11 @@ export function castLotus(s,m,p,strike){
   }
 }
 
-export function finishLotus(s,d,p,foe,landed){
+export function finishLotus(s,d,p,foe,landed,ctx){
   const b=s.battle,m=d.move
-  if(p.returns||p.vent){
+  if(p.repeat&&p.vent&&m.rain)for(const e of b.enemies)e.lotusSeeds=0
+  if(p.repeat&&p.vent&&m.seedStrike)foe.lotusSeeds=0
+  if(!p.repeat&&!p.as&&(p.returns||p.vent)){
     b.lotusReturns[d.id]=p.returns?'vent':'spent'
   }
   if(m.mend||p.sow){
@@ -127,6 +132,6 @@ export function finishLotus(s,d,p,foe,landed){
     if(!landed.has(foe.instanceId)){p.draw=0;return}
     foe.lotusSeeds=0
   }
-  if(p.heal)G.effect(s,{op:'heal',amount:p.heal})
-  if(p.guard)G.effect(s,{op:'shield',amount:p.guard})
+  if(p.heal)G.effect(s,{op:'heal',amount:p.heal},ctx)
+  if(p.guard)G.effect(s,{op:'shield',amount:p.guard},ctx)
 }

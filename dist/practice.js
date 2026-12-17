@@ -43,12 +43,13 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
       opening=b.events.find(e=>e.type===(direct?'boss-rise':'boss-phase'))
     }
     b.freePractice=free
+    if(free&&style==='mirror')b.mirrorPractice=true
     endChain()
     if(free)restore()
   }
   function restore(){
     const b=state.battle
-    b.hand=disciplines[style].cards.slice()
+    b.hand=[...disciplines[style].cards,...b.hand.filter(id=>G.definition(state,id).link?.water)]
     b.draw=[];b.discard=[];b.spent=[];b.events=[]
   }
   function choose(key){
@@ -62,7 +63,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     start(state.battle.freePractice,customTrial)
   }
   function dispatch(action){
-    if(action.type!=='play'&&action.type!=='endTurn')return {ok:false}
+    if(!['play','endTurn','selectEnemy'].includes(action.type))return {ok:false}
     const b=state.battle,from=b.events.length,turn=b.turn
     const res=G.dispatch(state,action)
     if(!res.ok)return res

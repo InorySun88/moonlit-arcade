@@ -5,6 +5,25 @@ export const G=globalThis.SoulGame,catalog=G.getContent(),cards=catalog.cards
 export const retiredDew='katana_lotus_dew'
 for(const book of [cards,G.RED,G.SOULS])delete book[retiredDew]
 catalog.retiredKatanaIds.push(retiredDew)
+// Keep the original illustrations, but give every new technique a distinct identity.
+const mirrors=[
+  ['split','叠影','bell','R'],['pass','度影','twin','R'],['shatter','镜华·碎月','shard','UR'],
+  ['copy','照影','glint','C'],['keep','留影','ward','R'],['reflect','倒影','ripple','C'],
+  ['dodge','残影','turn','R'],['thousand','镜华·千影','dawn','UR']
+]
+const mirrorKey=k=>'katana_mirror_'+k
+export const mirrorReplacement=Object.fromEntries(mirrors.map(([key,,old])=>[mirrorKey(old),mirrorKey(key)]))
+mirrorReplacement.katana_mirror_moon=mirrorKey('split')
+export const water='link_mirror_water'
+for(const id of Object.keys(mirrorReplacement)){
+  for(const book of [cards,G.RED,G.SOULS])delete book[id]
+  catalog.retiredKatanaIds.push(id)
+}
+for(const [key,name,art,rarity] of mirrors){
+  const id=mirrorKey(key)
+  cards[id]={id,name,kind:'combat',type:'red',rarity,weaponTypes:['刀'],role:'advanced',copies:3,
+    schoolId:'mirror',effect:id,art:'art/card_'+mirrorKey(art)+'.webp',tier:rarity==='UR'?'秘传':rarity==='C'?'基础':'中阶'}
+}
 const sword=['basic','combo','leap','thunder','swallow','retreat','sheathe','isshin','zanshin'].map(k=>'katana_'+k)
 const katana=k=>Object.values(cards).filter(c=>c.schoolId===k).map(c=>c.id)
 export const disciplines={
@@ -36,10 +55,9 @@ export const moves={
     heavy(42,23,105,{all:true,seedPower:50,seedHeat:35,seedCap:30}),end('fixed',0,225,{ignition:30})
   ],
   mirror:[
-    hit(12,68,{echo:24}),hit(16,60,{all:true,echo:20}),aid(15,80,{focus:30}),
-    riposte(185,30,'used',{draw:1}),hit(18,74,{echo:54}),hit(14,89,{when:'different',plus:38,draw:1}),
-    heavy(30,24,72,{hits:2,echo:30}),heavy(45,20,108,{echo:95}),
-    end('use',65,320,{all:true,echo:110})
+    aid(25,0,{split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true}),
+    {heat:25,copy:true,call:true},aid(25,0,{retain:true,call:true}),{heat:20,reflect:true,call:true},
+    aid(20,0,{phantom:true}),end('limit',0,100,{all:true,thousand:true,call:true})
   ],
   twilight:[
     hit(12,42,{hits:2,phase:1,when:'moon',plus:19}),hit(16,33,{hits:3,phase:-1,when:'sun',plus:20}),
@@ -231,9 +249,22 @@ function lotusRule(m){
   if(m.seedHeat)return common+strike+'升温时，全场每枚「红莲种子」使此击对每名敌人追加'+m.seedPower+'%攻击力，并额外升温'+m.seedHeat+'%，保留种子。排热时，消耗全场全部种子，每枚使本回合热量上限提高'+m.seedCap+'个百分点。'
   return common+'每次'+strike+'升温后若未过热，给全体敌人各1枚「红莲种子」（每人最多'+seedLimit+'枚），再发动1次。若本次进入过热，直接适用②。排热时，攻击后将各敌人的全部种子等量转为「红莲」。本回合每次红莲系命中时触发引燃，每层追加'+m.ignition+'%攻击力的伤害。'
 }
+function mirrorRule(m){
+  if(m.split)return '使场上的1个「镜华分身」分裂出1个新的「镜华分身」。'
+  if(m.pass)return '献祭1具「镜华分身」，随机切换至另一种武器。'
+  if(m.phantom)return '获得1次完全闪避。以此效果成功闪避敌方攻击后，召唤1具「镜华分身」。'
+  const common=(m.shatter?'① 场上没有「镜华分身」的场合，此卡不能发动。':'① 此卡发动时，若场上没有分身，召唤1个「镜华分身」。')+
+    '\n② 「镜华分身」因复现次数用尽而消失时，若手牌中没有「镜花水月」，生成1张「镜花水月」并加入手牌。\n③ '
+  if(m.shatter)return common+'引爆场上所有「镜华分身」。每引爆1具分身，对全体敌人造成1次相当于本体攻击力'+m.power+'%的伤害。'
+  if(m.copy)return common+'将手牌中的另1张卡送入墓地，此效果变为那张卡的效果。'
+  if(m.retain)return common+'换牌或换武时，此卡保留在手牌中。发动时，选择手牌中的另1张卡。只要该卡仍在手牌中，其卡名视为「留影」，并获得上述手牌维持效果。'
+  if(m.reflect)return common+'选择1名敌人，在敌方场上生成其「倒影」，持续至玩家完成接下来的10次出手。「倒影」不能攻击或复现，受到的伤害为通常的300%。「倒影」被战斗破坏或消失时，将其累计所受伤害的15%返还给原身。'
+  return common+'每轮对全体敌人造成1次伤害，首轮为本体攻击力的'+m.power+'%，之后每轮为25%。所有「镜华分身」同步复现本体的每一击。'
+}
 export function ruleText(m){
   if(m.school==='oboro')return oboroRule(m)
   if(m.school==='lotus')return lotusRule(m)
+  if(m.school==='mirror')return mirrorRule(m)
   const parts=[]
   if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
   if(m.when)parts.push(triggers[m.when][0]+(m.hits?'每击':'')+'+'+m.plus+'%'+(m.crit?'，必暴':''))
@@ -267,7 +298,7 @@ export function ruleText(m){
   if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
   return parts.join(' · ')
 }
-export const category=m=>m.finish?'终结':m.counter?'反击':m.seedShield?'浮空技':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
+export const category=m=>m.copy?'复制牌':m.reflect?'特殊技':m.finish?'终结':m.counter?'反击':m.seedShield?'浮空技':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
 function register(d){
   cards[d.id]=d
   G.RED[d.id]=G.SOULS[d.id]=d
@@ -282,14 +313,14 @@ for(const [k,school] of Object.entries(disciplines)){
       if(m.power||m.counter)m.markBonus=2
     }else if(k==='lotus'){
       for(const field of ['marks','draw','baseShield','perMark','markLimit','spreadAt','needTotal','needMarks','spread'])delete d[field]
-    }else if(m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
+    }else if(k!=='mirror'&&m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
     if(id==='katana_combo')d.name='漩涡'
     if(id==='katana_retreat')d.name='胧步'
     m.school=k
     if(m.finish)school.hero=id
     for(const field of ['baseFx','bonusFx','ability','nextDiscountAny','once','randomTarget','condition','excludeAfterUse','designIntent','drawCount','evasionBonus','counterMult','comboMult'])delete d[field]
     register({...d,move:m,schoolId:k,family:school.family,school:school.name,heat:m.heat,gate:m.gate||0,cost:0,minCost:0,
-      guaranteedHit:!!m.sure,targetMode:m.all?'all':'single',targetSide:m.power||m.mark?'enemy':'self',mult:(m.power||0)/100,
+      guaranteedHit:!!m.sure,targetMode:m.all?'all':'single',targetSide:m.power||m.mark||m.reflect?'enemy':'self',mult:(m.power||0)/100,
       tags:m.power?['attack','physical']:[m.counter?'counter':m.mark?'debuff':'buff'],desc:ruleText(m)})
   }
 }
@@ -310,6 +341,8 @@ transfer('link_random_cold','随机冷切',{},'art/card_link_random_cold.webp')
 transfer('link_random_hot','随机热切',{keep:true},'art/card_link_random_hot.webp')
 transfer('link_reset','轮回换武',{reset:true},'art/card_link_reset.webp')
 catalog.arsenal.links=Object.values(cards).filter(c=>c.link).map(c=>c.id)
+register({...cards.link_weapon_katana,id:water,name:'镜花水月',link:{family:'katana',water:true},generatedOnly:true,
+  art:'art/card_katana_mirror_moon.webp',copies:0,excludeAfterUse:true,desc:'冷切到太刀卡组。「镜花水月」每回合只能发动1次。'})
 // Convert the old cost passives without altering their ownership or levels.
 Object.assign(cards.gray_archive,{desc:'手牌上限增至8张。重洗墓地时额外抽1张。',rules:{}})
 Object.assign(cards.gray_swift,{desc:'每级提升速度2%，散热速度额外提升15%。',rules:{speedPerLevel:.02}})

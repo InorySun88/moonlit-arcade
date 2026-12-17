@@ -3,6 +3,7 @@ import {PI,tau,V,sin,cos,clamp,min,max,fade,lerp} from './geometry.js'
 import {G,catalog,equipment,isLord} from './rpg.js'
 import {emblems} from './rules/resonance.js'
 import {createFoe} from './foes.js'
+import {reflection,mirrorParty} from './mirror-actors.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,footwork,formName,choreography,closing,drawLength,gesture} from './strikes.js'
 
@@ -19,6 +20,7 @@ export function skillTint(id,style=catalog.cards[id]?.move?.school,family=catalo
   const soul=G.forms.skills[id]?.aspect||catalog.cards[id]?.mantle
   if(soul)return G.forms.byBoss[soul].tone
   if((style||catalog.cards[id]?.link?.style)==='oboro')return 0x65dcff
+  if(style==='mirror'||id==='link_mirror_water')return 0xba94ff
   if(id.startsWith('monster_'))return id.endsWith('_r')?0xe986ff:0x60e8ff
   return emblems[style||catalog.cards[id]?.link?.style]?.[1]||weaponColors[family]||(/lotus|boss_/.test(id)?0xff526d:/mirror/.test(id)?0xae94ff:
     /basic|leap|swallow/.test(id)?0xff369d:/thunder/.test(id)?0x998bff:/zanshin|sheathe/.test(id)?gold:blue)
@@ -27,7 +29,7 @@ const buffColors={charge:gold,shield:blue,counter:0xffc95a,mirror:0xbba4ff,lotus
 const buffsOf=b=>{
   if(!b)return {}
   const states=u=>Object.fromEntries((u.states||[]).filter(st=>st.remaining>0).map(st=>[st.id,st.remaining]))
-  const buffs={player:{shield:b.block,counter:+!!b.isshin,charge:b.focus,evasion:b.evades,...states(b)}}
+  const buffs={player:{shield:b.block,counter:+!!b.isshin,charge:b.focus,evasion:(b.evades||0)+(b.phantomEvades||0),...states(b)}}
   for(const e of b.enemies)buffs[e.instanceId]={shield:e.enemyBlock,lotusSeeds:e.lotusSeeds||0,lotusLayers:e.lotusLayers||0,...states(e)}
   return buffs
 }
@@ -39,6 +41,33 @@ const enemyLayout=[
   [[-1.052,0,-1.035],[1.049,0,-1.582]],
   [[0,0,-.733],[-1.32,0,-1.713],[1.32,0,-1.728]]
 ]
+// A clone volley runs alongside the body, without adding extra swings to its animation.
+function mirrorBeats(c){
+  const echo=c.repeat
+  if(echo){
+    c.label='复现 · '+echo.name+' ×'+echo.clones.length
+    echo.hits=c.shadows?.filter(h=>h.shadow===echo.clones[0])||[]
+    choreography(echo,catalog.cards[echo.id]||G.forms.skills[echo.id],catalog.arsenal.styles)
+    if(echo.hits.length)score(echo)
+    else echo.span=c.span
+  }
+  if(c.sync)c.label='同步出手 · 分身 ×'+c.sync.length
+  if(!c.shadows)return
+  const grouped=new Map()
+  for(const hit of c.shadows){
+    const wave=(c.sync?c:echo)?.hits.find(h=>h.target===hit.target&&h.hit===hit.hit)
+    const at=hit.refund?c.last:wave?wave.at*(c.sync?1:c.span/echo.span):c.impact
+    const key=hit.target+'/'+at+'/'+!!hit.refund
+    const prior=grouped.get(key)
+    if(!prior)grouped.set(key,{...hit,at,voices:1})
+    else{
+      prior.voices++
+      for(const k of ['hp','shield','final','violet'])prior[k]=(prior[k]||0)+(hit[k]||0)
+      Object.assign(prior,{combo:hit.combo,violetLeft:hit.violetLeft,oboroMarks:hit.oboroMarks})
+    }
+  }
+  c.impacts=[...c.hits.map(h=>({...h,volley:true})),...grouped.values()].sort((a,b)=>a.at-b.at||a.combo-b.combo)
+}
 // Keep event order and per-hit damage. The engine may replace the battle on the last hit.
 const riseSpan=(form,seconds=1)=>form==='dying'?1.27*seconds+.37:.91*seconds
 export function cues(events,action,lord,actors){
@@ -52,9 +81,13 @@ export function cues(events,action,lord,actors){
   for(const e of events){
     if(e.type==='card-start'){
       c=add('strike',e.name,'player',e.id,e.targets?.[0])
-      if(e.id==='katana_basic')c.form=e.form||1
-      const d=catalog.cards[e.id]||G.forms.skills[e.id]
+      const effect=e.effectId||e.id
+      if(effect==='katana_basic')c.form=e.form||1
+      const d=catalog.cards[effect]||G.forms.skills[effect]
+      c.id=effect
       choreography(c,d,catalog.arsenal.styles)
+      c.id=e.id
+      if(e.effectId)c.label='复制 · '+d.name
       c.aspect=d?.aspect||d?.mantle
       c.awakening=!!d?.mantle
       c.tint=skillTint(e.id,c.style,c.family)
@@ -72,12 +105,23 @@ export function cues(events,action,lord,actors){
       else if(c.air&&d?.move?.slam)c.label='砸地'
       else if(c.air&&!c.self)c.label='空中追击'
       c.all=e.targetMode==='all'
+    }else if(e.type==='mirror-born'&&c){
+      ;(c.born??=[]).push(e.clone)
+    }else if(e.type==='mirror-lost'&&c){
+      ;(c.lost??=[]).push(e.clone)
+    }else if(e.type==='mirror-repeat'&&c){
+      c.repeat??={id:e.card,name:e.name,form:e.form,clones:[]}
+      c.repeat.clones.push(e.clone)
+    }else if(e.type==='mirror-sync'&&c){
+      c.sync=e.clones
+    }else if(e.type==='reflection-born'&&c){
+      ;(c.images??=[]).push(e)
     }else if(e.type==='transform'&&c){
       c.label=e.text
     }else if(e.type==='weapon-swap'&&c){
       c.self=true
       c.family=e.to
-      c.transfer=e.reset?0xe5a2ff:catalog.cards[c.id].link.keep?0xff8138:0x79efff
+      c.transfer=e.pass?violet:e.reset?0xe5a2ff:e.hot?0xff8138:0x79efff
       c.tint=weaponColors[e.to]||blue
       c.label=e.text
     }else if(e.type==='overheat'||e.type==='lotus-return'){
@@ -104,7 +148,8 @@ export function cues(events,action,lord,actors){
       if(e.combo>1)c.label='追击 · 第'+e.combo+'击'+(e.added?' · 热量+'+e.added+'%':'')
     }else if(e.type==='damage'||e.type==='heal'||e.type==='dodge'||e.type==='miss'||e.type==='evade'||e.type==='parry'){
       if(!c||e.source&&e.source!==c.source&&e.type==='damage'&&e.source!==c.id)c=add('status',e.skillOrigin==='bleed'?'流血':'',e.source,e.skillOrigin,e.target)
-      c.hits.push(e.type==='heal'&&!e.target?{...e,target:'player'}:e)
+      if(e.shadow||e.refund)(c.shadows??=[]).push(e)
+      else c.hits.push(e.type==='heal'&&!e.target?{...e,target:'player'}:e)
     }else if(e.type==='monster-skill-effect'&&e.op==='heal'&&e.applied&&c){
       c.hits.push({type:'heal',target:e.target,amount:e.applied,source:e.actor})
     }else if(e.type==='monster-skill-effect'&&c){
@@ -172,6 +217,7 @@ export function cues(events,action,lord,actors){
       clip.last=hits.at(-1)?.at||clip.impact
       clip.span=kind==='turn'?.29:clip.last+(kind==='status'?.304:enemy?.516:.273)
     }
+    if(clip.repeat||clip.sync||clip.shadows)mirrorBeats(clip)
     out.push(clip)
     if(falls.length)out.push({kind:'vanish',falls,span:1.27})
   }
@@ -180,6 +226,7 @@ export function cues(events,action,lord,actors){
 export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance}){
   let trip=campaign
   const blade=regalia(hero.grip,hero.offhand,scene),fx=magic(scene,blade),shadow=contact()
+  const party=mirrorParty(scene,hero,blade),clones=new Set()
   scene.add(shadow);shadow.visible=false
   const selector=new T.Group()
   const aura=new T.MeshBasicMaterial({color:0xffcd86,transparent:true,opacity:.82,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
@@ -206,12 +253,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   let retreat=0,stance=0,poise=null,latched=false
   const s=()=>trip.state
+  function releaseActor(a){
+    a.release()
+    a.shadow.geometry.dispose();a.shadow.material.dispose();a.shadow.removeFromParent()
+    actors.delete(a.key)
+  }
   function clearActors(){
-    for(const a of actors.values()){
-      a.release()
-      a.shadow.geometry.dispose();a.shadow.material.dispose();a.shadow.removeFromParent()
-    }
-    actors.clear()
+    for(const a of actors.values())releaseActor(a)
+    clones.clear();party.clear()
     echo?.release();echo=null
   }
   function dress(spirit){
@@ -225,13 +274,43 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   function aspect(){
     return clip.aspect||(!locked||clip.kind==='intro'||clip.kind==='veil'?s().battle?.morph?.owner:null)
   }
+  function placeImage(key,parent,n){
+    const owner=actors.get(parent)
+    if(!owner)return
+    let a=actors.get(key)
+    if(!a){
+      a=reflection(owner)
+      Object.assign(a,{id:owner.id,key,shadow:contact(),home:V(),down:0,kneel:0,stage:0,
+        riseAt:-10,fallAt:-10,releaseAt:-1,sealAt:-1,blockAt:-1})
+      a.root.name=key
+      scene.add(a.root,a.shadow);actors.set(key,a)
+    }
+    // Real enemies keep their footing. The smaller, cyan images fill the flanks.
+    const crowd=s().battle?.enemies.filter(e=>e.hp>0&&!e.reflectionOf).length>1
+    const columns=crowd?2:3,side=n%2?1:-1,lane=Math.floor(n/2)%columns,row=Math.floor(n/(2*columns))
+    a.home.set(home+side*((crowd?2.16:1.28)+.87*lane),0,-1.45+.34*lane-.72*row)
+    a.root.position.copy(a.home)
+    a.root.scale.setScalar(min(.68,1.24/a.height))
+    a.shadow.scale.set(1.38,1.06,1)
+    a.root.visible=a.shadow.visible=true
+    return a
+  }
   function placeEnemies(){
     const b=s().battle
     if(!b)return
     buffs=buffsOf(b)
     if(actors.size&&!b.enemies.some(e=>actors.has(e.instanceId)))clearActors()
-    const line=enemyLayout[min(2,b.enemies.length-1)]
+    clones.clear()
+    for(const c of b.clones||[])clones.add(c.id)
+    party.set([...clones])
+    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(2,count-1)]
+    let imageIndex=0
     for(const [i,e] of b.enemies.entries()){
+      if(e.reflectionOf){
+        const a=placeImage(e.instanceId,e.reflectionOf,imageIndex++)
+        if(a)a.airborne=!!e.airborne
+        continue
+      }
       let a=actors.get(e.instanceId)
       if(a?.id!==e.monsterId){
         if(a){a.release();a.shadow.removeFromParent()}
@@ -257,12 +336,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       a.sealAt??=-1;a.blockAt??=-1;a.releaseAt=-1
       a.gone=e.hp<=0;a.hiddenForCut=false
       a.root.visible=a.shadow.visible=!a.gone
-      const scale=a.lordScale||(b.enemies.length>2?.686:b.enemies.length===2?.826:lord?1.057:1)
+      const scale=a.lordScale||(count>2?.686:count===2?.826:lord?1.057:1)
       a.root.scale.setScalar(scale)
       a.shadow.position.copy(a.home);a.shadow.position.y=.011
       a.shadow.scale.set(3.1*a.shade*scale,2.36*a.shade*scale,1)
     }
-    for(const a of actors.values())if(!b.enemies.some(e=>e.instanceId===a.key))a.root.visible=a.shadow.visible=false
+    for(const a of actors.values())if(!b.enemies.some(e=>e.instanceId===a.key))releaseActor(a)
     selected=b.enemyIndex
     dress(b.morph?.owner||contractId(b.summon?.id))
   }
@@ -295,6 +374,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     retreat=.379
   }
   function first(){
+    if(clip.lost){
+      for(const id of clip.lost)clones.delete(id)
+      party.set([...clones])
+    }
     if(clip.detail)ui.insert?.(false)
     if(clip.kind==='strike'){
       poise=clip.ready
@@ -312,6 +395,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(clip.kind==='strike'&&clip.family){
       if(clip.family!==blade.family)poise=null
       blade.equip(clip.family,clip.tint)
+    }
+    if(clip.born||clip.sync||clip.repeat){
+      for(const id of [...clip.born||[],...clip.sync||[],...clip.repeat?.clones||[]])clones.add(id)
+      party.set([...clones])
+    }
+    if(clip.images){
+      let n=[...actors.values()].filter(a=>a.image).length
+      for(const e of clip.images)placeImage(e.target,e.parent,n++)
     }
     if(clip.kind==='strike'&&!clip.magic)approach(clip)
     if(['enemy','turn','warning','rise','cooling'].includes(clip.kind))withdraw()
@@ -501,7 +592,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     // At normal speed show the exact contact pose even on a slow frame.
     // Time already spent after contact counts towards hit stop.
-    const contactAt=clip.kind==='strike'&&!clip.magic||clip.kind==='enemy'?clip.hits[clip.cursor]?.at:0
+    const impacts=clip.impacts||clip.hits
+    const contactAt=clip.kind==='strike'&&!clip.magic||clip.kind==='enemy'?impacts[clip.cursor]?.at:0
     const overrun=speed<=1&&contactAt>age?max(0,age+delta-contactAt):0
     if(overrun)delta=contactAt-age
     clock+=delta;age+=delta
@@ -693,13 +785,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         if(source.kneel)source.riseAt=clock
       }
       if(arc){
-        const next=clip.hits[clip.cursor]
+        const next=impacts[clip.cursor]
         if(next&&age>=next.at-(clip.travel||.119)&&clip.swish!==next.step){
           clip.swish=next.step;audio.effect(clip.ranged?'release':clip.heavy?'sweep':'swish')
         }
       }
-      while(clip.cursor<clip.hits.length&&clip.hits[clip.cursor].at<=age){
-        const h=clip.hits[clip.cursor++],a=actors.get(h.target)
+      while(clip.cursor<impacts.length&&impacts[clip.cursor].at<=age){
+        const h=impacts[clip.cursor++],a=actors.get(h.target)
         const friendly=h.target==='player'||!a
         const heal=h.type==='heal',miss=h.type==='miss'||h.type==='dodge'||h.type==='evade'
         const parry=h.type==='parry'
@@ -707,7 +799,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         if(a&&h.slam){a.airborne=false;a.hoverY=0;fx.shock(a.home,gold,true)}
         const blocked=a&&h.violet>0
         const heavy=clip.special||h.critical||thrust||clip.heavy||finish&&h.step===2
-        const color=blocked?violet:heal?0x69ffbb:miss?0xffffff:parry||h.shield&&!h.hp?blue:enemy?source?.energy||red:finish?0x9eeeff:clip.tint||gold
+        const color=h.shadow?violet:h.refund?blue:blocked?violet:heal?0x69ffbb:miss?0xffffff:parry||h.shield&&!h.hp?blue:enemy?source?.energy||red:finish?0x9eeeff:clip.tint||gold
         const obj=friendly?model:a.root
         if(a?.lordScale&&a===foe)point.copy(contactPoint)
         else {
@@ -731,7 +823,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         if(h.shield>0)boost(h.target,'shield',h.shield,true)
         if(miss&&buffs[h.target]?.evasion)boost(h.target,'evasion',1,true)
         if(k==='status'&&buffs[h.target]?.[h.skillId])boost(h.target,h.skillId,h.hp,true)
-        if(!miss){
+        if(h.shadow||h.refund){
+          point.y+=.29
+          fx.flourish(point,'mirror',color,-1,true,h.angle,.8)
+        }else if(!miss){
           fx.bang(point,color,heavy,heal?'floor':parry||h.shield?'ward':false)
           if(!parry&&!heal&&!clip.pierce&&!finish&&k!=='status'&&!blocked){
             const draw=!clip.ranged&&!(enemy&&(source?.style?.ranged??spell.test(source?.id)))&&!!h.hp
@@ -753,9 +848,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           shake=heavy?.034:.014
           freeze=clip.heavy?.104:heavy?.078:finish?.027:clip.family==='daggers'?.024:.041
         }
-        audio.effect(parry?'guard':miss?'swish':heal?'heal':blocked?h.violetLeft?'deflect':'rift':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
+        if(!h.shadow&&!h.refund)audio.effect(parry?'guard':miss?'swish':heal?'heal':blocked?h.violetLeft?'deflect':'rift':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
         pending??=[]
-        if(clip.channel&&h.hit)ui.channel?.(clip.channel,h.hit)
+        if(clip.channel&&h.hit&&!h.shadow&&!h.refund)ui.channel?.(clip.channel,h.hit)
         pending.push([h,point.clone()])
       }
       if(!clip.spent&&age>=firstAt-.121){
@@ -788,8 +883,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const ready=attack&&age>=firstAt?clip.ready:poise
     const hold=ready?min(1,stance/.32)*(1-(arc?.weight??max(cast,pivot)))*(1-win-fall):0
     const drive=clamp(slash+.87*wind+.8*cast+.3*intro+.56*charge)
-    hero.combat(clock,{family:blade.family,motionPose,ward,wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath,feet:spring||stanceCast||retained||gather?{...feet,spring,pivot}:feet,thrust,ready,hold})
+    const pose={family:blade.family,motionPose,ward,wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath,feet:spring||stanceCast||retained||gather?{...feet,spring,pivot}:feet,thrust,ready,hold}
+    if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
+    hero.combat(clock,pose)
     blade.pose(clock,drive,fall,sheath,pivot,motionPose,contactPoint)
+    if(clones.size&&clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
     // Follow the head of a descending blow to the floor, after the body hit.
     if(clip.slam&&(blade.end.y<.41||age>clip.slam.at+.117)){
       point.lerpVectors(blade.start,blade.end,clip.family==='hammer'?.56:1)
@@ -834,7 +932,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         clip.spent=true
       }
     }
-    const count=actors.size
+    const count=actors.size,mirrors=clones.size>0||!!s().battle?.enemies.some(e=>e.reflectionOf)
     fx.barrier(actors.values(),clock)
     let slot=0
     function showAura(key,obj){
@@ -884,13 +982,15 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       // Open the shooting side so the drawn string and the releasing
       // shoulder are legible. Leave the two-target and portrait lanes clear.
       const profile=drift&&count===1?(1-narrow)*rangeShot:0
-      const side=count===2?.062:2.748-narrow*1.481+.837*profile
+      const side=mirrors?1.15:count===2?.062:2.748-narrow*1.481+.837*profile
       pos.set(home+side,2.346+.268*narrow-.593*profile,5.26+.93*narrow+(count===2?.648*(1-narrow):0)-.434*profile)
+      if(mirrors){pos.y=3.36+.32*narrow;pos.z=5.87+.86*narrow}
       const offset=!drift?.19*narrow:0
       const spread=drift&&(spin||clip.id==='katana_thunder')?flourish(age,0,.11,lastAt+.187,span):0
-      const across=(count>2?.411:count>1?.373:.339)+.069*frame+.063*spread
+      const across=(mirrors?.435:count>2?.411:count>1?.373:.339)+.069*frame+.063*spread
       target.set(home-(count===2?0:.273)+.027*narrow+offset+.162*profile,.768+.036*narrow+frame*.521+.161*profile,.064+.226*profile)
-      if(arc&&drift&&count===1&&!thrust){
+      if(mirrors)target.x=home
+      if(arc&&drift&&count===1&&!thrust&&!mirrors){
         const push=(1-.82*narrow)*(.046*wind+(clip.ultimate?.124:clip.heavy?.086:.061)*reach)
         if(clip.dive)target.y+=.42*feet.lift
         else if(clip.heavy)target.y+=.177*wind

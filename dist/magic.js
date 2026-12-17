@@ -159,6 +159,7 @@ export function magic(scene,blade){
   // One gently turning sigil per actor. A fresh application or proc sends a wave over it.
   const sigils=[]
   function aura(i,where,t,color,pulse,front=false){
+    if(!i)for(const m of sigils)m.visible=false
     if(!sigils[i]){
       const sigil=new T.Mesh(rune.geometry,rune.material.clone())
       sigil.renderOrder=5

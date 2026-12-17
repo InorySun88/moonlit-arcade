@@ -45,8 +45,8 @@ const swordMoves={
   katana_retreat:'slip',katana_isshin:'draw',katana_sheathe_isshin:'draw',
   katana_lotus_spark:'cleave',katana_lotus_rain:'spin',katana_lotus_graft:'hook',
   katana_lotus_veil:'bloom',katana_lotus_link:'slip',katana_lotus_pluck:'rise',katana_lotus_blaze:'vault',katana_lotus_crown:'plunge',
-  katana_mirror_glint:'draw',katana_mirror_ripple:'wheel',katana_mirror_ward:'guard',katana_mirror_turn:'wheel',katana_mirror_twin:'spring',
-  katana_mirror_bell:'cross',katana_mirror_shard:'flurry',katana_mirror_moon:'rise',katana_mirror_dawn:'spin'
+  katana_mirror_split:'cross',katana_mirror_pass:'spring',katana_mirror_shatter:'flurry',katana_mirror_copy:'draw',
+  katana_mirror_keep:'guard',katana_mirror_reflect:'wheel',katana_mirror_dodge:'slip',katana_mirror_thousand:'spin'
 }
 const forms=['','cleave','sweep','hook','thrust','sheathe']
 const arms={cross:[down,flash,back],flurry:[flash,back,level,down,rise],wheel:[skim,level],
@@ -83,9 +83,7 @@ const styles={
   katana_retreat:[flash],katana_isshin:[draw],katana_sheathe_isshin:[draw],
   katana_lotus_spark:[down],katana_lotus_rain:[level],katana_lotus_graft:[back],
   katana_lotus_link:[flash,back,level],katana_lotus_pluck:[rise],katana_lotus_blaze:[rise],
-  katana_lotus_crown:[plunge],katana_mirror_glint:[draw],katana_mirror_ripple:[skim],
-  katana_mirror_twin:[back],katana_mirror_bell:[level,flash],katana_mirror_shard:[flash,down],
-  katana_mirror_moon:[rise],katana_mirror_dawn:[draw,down,level,plunge]
+  katana_lotus_crown:[plunge],katana_mirror_shatter:[flash,down,plunge],katana_mirror_thousand:[draw,down,level,plunge]
 }
 
 export function score(c){

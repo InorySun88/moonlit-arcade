@@ -1,13 +1,13 @@
 import './incarnations.js'
 import './relics.js'
-import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit} from './katana-schools.js'
+import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water} from './katana-schools.js'
 
 const R=G.deckRules
 const own=(o,k)=>Object.hasOwn(o,k)
 const keyFor=type=>keys.find(k=>catalog.arsenal.groups[k]?.[0]===type)||'katana'
 const equipped=s=>keyFor(s.items.find(g=>g.uid===s.equipment.weapon)?.weaponType)
-const fits=(id,k)=>cards[id]?.link?cards[id].link.family!==k:!!cards[id]?.move&&cards[id].family===k
-const base=Object.keys(cards).filter(id=>cards[id].move&&!cards[id].mantle||cards[id].link||id.startsWith('monster_')&&cards[id].kind==='combat'&&!cards[id].designStatus&&!cards[id].summonOwner&&!G.targeting.pending(cards[id]))
+const fits=(id,k)=>cards[id]?.link?!cards[id].generatedOnly&&cards[id].link.family!==k:!!cards[id]?.move&&cards[id].family===k
+const base=Object.keys(cards).filter(id=>cards[id].move&&!cards[id].mantle||cards[id].link&&!cards[id].generatedOnly||id.startsWith('monster_')&&cards[id].kind==='combat'&&!cards[id].designStatus&&!cards[id].summonOwner&&!G.targeting.pending(cards[id]))
 const resetId='link_reset'
 const deckKeys=k=>stylesOf(k).flatMap(key=>disciplines[key].cards)
 const switchSet=k=>{
@@ -20,6 +20,12 @@ for(const k of keys){
   const list=[]
   for(const style of stylesOf(k)){
     const ids=disciplines[style].cards
+    if(style==='mirror'){
+      const [split,,shatter,copy,keep,reflect,,thousand]=ids
+      list.push(copy,reflect,split,keep,shatter,thousand)
+      presets.mirror=[...ids,...ids,copy,reflect,split,keep,...links]
+      continue
+    }
     const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate&&!cards[id].move.finish)
     const strong=ids.find(id=>cards[id].gate&&!cards[id].move.finish)
     const aid=ids.find(id=>cards[id].move.use)
@@ -34,6 +40,8 @@ for(const k of keys){
   mixed[k]=[...list,...links]
 }
 catalog.katanaPresets.lotus=presets.lotus
+catalog.katanaPresets.mirror=presets.mirror
+catalog.arsenal.examples.reflections.cards=catalog.arsenal.examples.reflections.cards.map(id=>mirrorReplacement[id]||id)
 export function legal(s,list,k=equipped(s)){
   if(!own(families,k))return '未知武器。'
   if(!Array.isArray(list)||list.length<20||list.length>30)return '每套武器牌组需要20至30张。'
@@ -113,6 +121,46 @@ function migrateLotus(s){
     if(current)t.mastery=current.mastery
   }
 }
+function migrateMirror(s){
+  const red=s.souls.red,b=s.battle,deck=s.loadouts.katana
+  delete red[water]
+  for(const [id,next] of Object.entries(mirrorReplacement)){
+    if(red[id])red[next]=Math.max(red[next]||0,red[id])
+    delete red[id]
+  }
+  // Nine old card types become eight. Reserve the one-to-one replacements first.
+  const extra='katana_mirror_moon',fill=[]
+  if(deck?.some(id=>mirrorReplacement[id])){
+    const next=deck.map(id=>id===extra?null:mirrorReplacement[id]||id)
+    const candidates=['katana_mirror_split','katana_mirror_keep',...disciplines.mirror.cards,...deckKeys('katana')]
+    for(const [i,id] of next.entries())if(!id){
+      const choice=candidates.find(k=>next.filter(v=>v===k).length<Math.min(red[k]||0,R.deckCopyLimit(cards[k])))
+      if(choice){next[i]=choice;fill.push(choice)}
+    }
+    s.loadouts.katana=next.slice().sort().join()===presets.mirror.slice().sort().join()?presets.mirror.slice():next
+  }
+  if(!b?.arm||!Object.keys(mirrorReplacement).some(k=>b.cardData[k]))return
+  for(const old of Object.keys(mirrorReplacement)){
+    delete b.cardData[old]
+    delete b.rewardStart?.counts?.['red:'+old]
+  }
+  for(const id of disciplines.mirror.cards){
+    b.cardData[id]=cards[id]
+    if(b.rewardStart?.counts)b.rewardStart.counts['red:'+id]=red[id]||0
+  }
+  for(const [uid,d] of Object.entries(b.cardData)){
+    if(d.aspect)d.image=G.forms.skills[d.origin||uid]?.image||d.image
+    if(!mirrorReplacement[d.origin])continue
+    const origin=d.origin===extra&&!d.temporary&&fill.length?fill.shift():mirrorReplacement[d.origin]
+    const {temporary,copied,excludeAfterUse}=d
+    b.cardData[uid]={...cards[origin],id:uid,origin,temporary,copied,excludeAfterUse}
+  }
+  if(b.isshin?.card.move?.school==='mirror')delete b.isshin
+  b.cadence=b.cadence?.filter(c=>c.k!=='mirror')
+  for(const t of [b.masteryWeapon,...Object.values(b.equipmentData||{})]){
+    if(t?.mastery?.shifts?.some(id=>mirrorReplacement[id]))t.mastery=catalog.equipment[t.id||t.mastery.key]?.mastery
+  }
+}
 function migrate(s){
   if(!s)return
   const red=s.souls.red
@@ -120,7 +168,7 @@ function migrate(s){
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
   if(!s.loadouts){
     for(const id of base)if(id!==resetId)red[id]=Math.max(red[id]||0,cards[id].copies||0,3)
-    const old=s.deck||[]
+    const old=(s.deck||[]).map(id=>mirrorReplacement[id]||id)
     const custom=old.join()!==catalog.starterDeck.join()
     if(custom)s.preHeatDeck=old.slice()
     s.loadouts=Object.fromEntries(keys.map(k=>[k,firstDeck(s,k,custom&&old.some(id=>cards[id]?.family===k&&cards[id].move)?old:[])]))
@@ -146,6 +194,7 @@ function migrate(s){
       if(updated?.move||updated?.link||updated?.kind==='gray')Object.assign(d,updated,{id:d.id})
     }
   }
+  migrateMirror(s)
   migrateLotus(s)
   unlock(s)
   for(const k of keys)if(legal(s,s.loadouts[k],k))s.loadouts[k]=mixed[k].slice()
@@ -191,8 +240,8 @@ function physical(b,id){
   b.cardAcquisition[uid]='deck'
   return uid
 }
-function newPile(s,k){
-  const draw=G._internals.shuffle(s,s.loadouts[k]).map(id=>physical(s.battle,id))
+function newPile(s,k,list=s.loadouts[k]){
+  const draw=G._internals.shuffle(s,list).map(id=>physical(s.battle,id))
   return {draw,hand:[],discard:[],excluded:[]}
 }
 function setup(s,k=equipped(s)){
@@ -251,11 +300,12 @@ function seek(s,match,{recover,excluded}={}){
   }
 }
 const ceiling=s=>s.graySlots.includes('gray_archive')?8:7
+const starter=d=>!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle||d.move?.copy||d.move?.reflect)
 function fill(s,opening=false,style){
   const b=s.battle
   if(!b||b.summon||b.freePractice)return
   const size=opening&&!b.swaps?Math.max(5,s.handSize):5,max=ceiling(s)
-  const attack=d=>d.move?.power&&!d.gate&&!d.move.finish&&!G.combos.venting(b,d)
+  const attack=d=>starter(d)&&!G.combos.venting(b,d)
   const change=d=>d.link&&targets(b,d.link).length
   const aid=d=>d.move?.use>0&&!d.mantle
   const finale=d=>d.move?.finish&&!G.combos.reason(s,d)
@@ -268,10 +318,10 @@ function fill(s,opening=false,style){
       if(keep.length>=(opening?size:max)){
         const at=keep.findLastIndex(id=>{
           const d=G.definition(s,id)
-          return !d.mantle&&!G.combos.venting(b,d)&&!match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
+          return !d.mantle&&!d.link?.water&&!G.mirror.held(b,id)&&!G.combos.venting(b,d)&&!match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
         })
         if(at>=0)b.draw.unshift(...b.hand.splice(at,1))
-        else if(b.hand.length>max){b.draw.push(b.hand.pop());return}
+        else if(b.hand.length>max||opening&&!b.swaps&&b.turn===1){b.draw.push(b.hand.pop());return}
       }
     }
   }
@@ -286,10 +336,15 @@ function fill(s,opening=false,style){
     else if(b.heatUsed<20&&b.heat>b.heatUsed)ensure(d=>aid(d)&&!G.combos.reason(s,d))
   }
   if(style)ensure(d=>d.move?.school===style&&!d.move.finish)
-  if(b.heat>=60)ensure(finale)
+  const mirrors=b.arm==='katana'&&b.clones?.length>0&&b.heat>=40
+  if(b.heat>=60||mirrors)ensure(finale)
   if(b.heat<b.heatCap){
-    if(b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
+    if(mirrors||b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
     ensure(attack)
+    // A hand of 照影 and weapon transfers needs an effect that can keep this weapon.
+    if(count(d=>d.move?.copy)&&!count(d=>d.move&&!d.move.copy&&!d.move.pass)){
+      ensure(d=>d.move?.reflect||d.move?.split||d.move?.phantom)
+    }
   }else if(b.heatUsed<b.heat)ensure(d=>aid(d)&&!G.combos.reason(s,d))
   if(b.morph&&b.heat<b.heatCap)ensure(d=>G.forms.follows(b,d.move)&&!G.combos.reason(s,d))
   const last=b.cadence?.at(-1)
@@ -299,24 +354,38 @@ function fill(s,opening=false,style){
   }
   const missing=size-b.hand.length
   if(missing>0)G.effect(s,{op:'draw',amount:missing})
-  while(b.hand.length>max)b.draw.push(b.hand.pop())
+  if(b.hand.length>max)G.mirror.trim(s)
 }
 function swap(s,d,p){
   const b=s.battle,link=d.link,options=targets(b,link)
   const from=b.arm,to=link.family||options[Math.floor(G.rng(s)*options.length)]
   if(!to)throw Error('没有可换入的武器')
   if(link.reset){b.entered=[];b.resetUsed=true}
+  const carry=G.mirror.moveHand(b,from)
+  if(b.freePractice){
+    // The fixed practice hand stands in for one copy of each technique. Keep
+    // those IDs and deal only the rest of the preset when switching back.
+    const rest=s.loadouts[from].slice()
+    for(const id of [...carry,...b.hand,...b.discard]){
+      const i=rest.indexOf(id)
+      if(i>=0)rest.splice(i,1)
+    }
+    b.draw=newPile(s,from,rest).draw
+    b.freePractice=false
+  }
   b.piles[from]=Object.fromEntries(zones.map(z=>[z,b[z]]))
   const fresh=!b.piles[to]
   Object.assign(b,b.piles[to]||newPile(s,to))
   delete b.piles[to]
   b.arm=to;b.entered.push(to);b.swaps++;b.localStrikes=0;b.entry=true
   b.weapons=[...new Set([...b.weapons,to])]
-  b.heatCap=p.heatCap;b.heatUsed=p.heatUsed
+  if(link.pass)b.passSwaps=(b.passSwaps||0)+1
+  else{b.heatCap=p.heatCap;b.heatUsed=p.heatUsed}
+  G.mirror.enterHand(s,carry)
   fill(s,fresh,link.style)
-  const text=(link.reset?'重置 · ':'')+families[from]+' 换入 '+families[to]+' · 上限'+b.heatCap+'% · '+(link.keep?'保留已排热量'+b.heatUsed+'%':'已排热量归零')
-  b.events.push({type:'weapon-swap',turn:b.turn,from,to,text,heat:b.heat,heatCap:b.heatCap,heatUsed:b.heatUsed,combo:b.comboHits,scale:b.scale,reset:!!link.reset})
+  const text=(link.pass?'度影 · ':link.reset?'重置 · ':'')+families[from]+' 换入 '+families[to]+' · 上限'+b.heatCap+'% · '+(link.keep||link.pass?'保留已排热量'+b.heatUsed+'%':'已排热量归零')
+  b.events.push({type:'weapon-swap',turn:b.turn,from,to,text,heat:b.heat,heatCap:b.heatCap,heatUsed:b.heatUsed,combo:b.comboHits,scale:b.scale,reset:!!link.reset,pass:!!link.pass,hot:!!link.keep})
   G.log(s,text)
 }
 export const arsenal=G.arsenal={equipped,refresh,arm,unlock,regionGift,fits,legal,preset,migrate,edit,presets,mixed,
-  setup,swap,targets,seek,fill,ceiling,recycle,base,deckKeys,isLegal:d=>!!d&&base.includes(d.id)}
+  setup,swap,targets,seek,fill,ceiling,recycle,base,deckKeys,starter,isLegal:d=>!!d&&base.includes(d.id)}

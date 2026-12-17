@@ -12,7 +12,7 @@ const count=(list,id)=>list.filter(k=>k===id).length
 const limit=(s,id)=>Math.min(s.souls.red[id]||0,G.deckRules.deckCopyLimit(cards[id]))
 const same=(a,b)=>a.join()===b.join()
 const role=c=>c.mantle?'魂卡':c.link?'换武':c.move?category(c.move):'旧藏'
-const starter=c=>c.move?.power&&!c.gate&&!c.move.finish&&!c.mantle
+const starter=A.starter
 const vents=c=>usesHeat(c.move)||c.move?.school==='lotus'
 
 // Only the explicit save action writes a loadout. History belongs to this weapon.
@@ -124,7 +124,7 @@ function details(s,d,id){
     action('plus '+id,'＋','addCopy',error)+'</div>')
 }
 
-const filters={all:'全部牌型',starter:'起手攻击',strong:'强攻',finish:'终结技',lift:'浮空技',vent:'排热技',counter:'反击',support:'辅助',deck:'已编入',soul:'首领魂卡',monster:'魔物旧藏'}
+const filters={all:'全部牌型',starter:'起手牌',strong:'强攻',finish:'终结技',lift:'浮空技',vent:'排热技',counter:'反击',support:'辅助',deck:'已编入',soul:'首领魂卡',monster:'魔物旧藏'}
 const links={all:'全部换武',hot:'热切',cold:'冷切',random:'随机换武',deck:'已编入'}
 const sortBy={default:'流派顺序',heat:'升温从低到高',count:'编入数量优先',new:'未编入优先'}
 const icon='<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>'
@@ -260,7 +260,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       browse()
       preview(selected,true)
       const hint=n<20?'还需加入 '+(20-n)+' 张才能保存':error||
-        (!stats.起手?'缺少起手攻击':!stats.换武?'没有换武牌':n===30?'已满 30 张，移出后可加入新牌':'')
+        (!stats.起手?'缺少起手牌':!stats.换武?'没有换武牌':n===30?'已满 30 张，移出后可加入新牌':'')
       showStatus(error?hint:message||hint,error)
       if(!status.textContent)status.innerHTML='20–30 张 · 点卡查看 · ＋ / − 编辑<span>，也可双击或拖动</span>'
       trial=null

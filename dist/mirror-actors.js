@@ -1,0 +1,106 @@
+import * as T from './vendor/three.js'
+import {PI,clamp,fade,sin} from './geometry.js'
+import {arcAt,gesture,footwork} from './strikes.js'
+
+// Share the original geometry. A friendly projection needs its own bones so the
+// hero can be casting a buff while the projections are still swinging a sword.
+const mist=(color,emissive)=>new T.MeshPhongMaterial({color,emissive,shininess:42,
+  transparent:true,opacity:.78,side:T.DoubleSide,forceSinglePass:true})
+const purple=mist(0xd2b9ff,0x452183),violet=mist(0x7950bb,0x270d59)
+const cyan=mist(0x87f3ff,0x0a4963),teal=mist(0x129aa9,0x053553)
+function project(source,light,dark){
+  const parts=new Map(),skins=new Map()
+  function copy(node){
+    const out=node.clone(false)
+    parts.set(node,out)
+    out.layers.set(0)
+    if(out.isMesh){
+      out.castShadow=out.receiveShadow=false
+      const c=node.material.color
+      out.material=c&&c.r+c.g+c.b<.9?dark:light
+    }
+    for(const child of node.children)out.add(copy(child))
+    return out
+  }
+  const root=copy(source)
+  parts.delete(source)
+  for(const [from,to] of parts)if(from.isSkinnedMesh){
+    const skin=from.skeleton
+    if(!skins.has(skin))skins.set(skin,new T.Skeleton(skin.bones.map(b=>parts.get(b)),skin.boneInverses))
+    to.skeleton=skins.get(skin)
+  }
+  function pose(){
+    for(const [from,to] of parts){
+      to.visible=from.visible
+      to.position.copy(from.position)
+      to.quaternion.copy(from.quaternion)
+      to.scale.copy(from.scale)
+      if(from.morphTargetInfluences)for(const [i,v] of from.morphTargetInfluences.entries())to.morphTargetInfluences[i]=v
+    }
+  }
+  function release(){
+    root.removeFromParent()
+    for(const skin of skins.values())skin.dispose()
+  }
+  return {root,pose,release}
+}
+
+export function reflection(owner){
+  const ghost=project(owner.root,cyan,teal)
+  return {...ghost,height:owner.height,shade:owner.shade,energy:0x82efff,image:true,
+    pose(t){ghost.root.position.y+=.052+.027*sin(t*2.6+ghost.root.position.x)}}
+}
+
+export function mirrorParty(scene,hero,blade){
+  const cast=new Map()
+  function clear(){
+    for(const actor of cast.values())actor.release()
+    cast.clear()
+  }
+  function set(ids){
+    for(const [id,actor] of cast)if(!ids.includes(id)){
+      actor.release()
+      cast.delete(id)
+    }
+    for(const id of ids)if(!cast.has(id)){
+      const actor=project(hero.root,purple,violet)
+      actor.arm=blade.family
+      actor.root.name=id
+      cast.set(id,actor)
+      scene.add(actor.root)
+    }
+  }
+  function draw(t,age,clip,home,hidden,pov,pose){
+    if(!cast.size)return
+    for(const actor of cast.values())actor.root.visible=!hidden
+    if(hidden)return
+    const echo=clip.repeat,sync=clip.sync,attack=echo?.arcs
+    const time=echo?age*echo.span/clip.span:0
+    const arc=attack&&echo.form!==5?arcAt(echo,time):null
+    const g=arc?gesture(echo,time):null
+    const feet=attack?footwork(echo,time,g):null
+    if(g)Object.assign(g,{x:arc.x,y:arc.y,reach:arc.reach})
+    const lift=feet?.lift||0,wind=feet?.wind||0
+    const original=blade.family,arm=echo?.family||original
+    if(arm!==original)blade.equip(arm,purple.color)
+    if([...cast.values()].some(a=>a.arm!==arm)){
+      const ids=[...cast.keys()]
+      clear();set(ids)
+    }
+    if(!sync)hero.combat(t,{family:arm,motionPose:g,feet,arc,wind,rise:feet?.air||0,
+      swing:arc?.reach||0,cast:echo&&!attack?sin(PI*clamp(age/clip.span)):0})
+    const body=hero.root,spread=cast.size===3?1.42:1.18
+    let i=0
+    for(const [id,actor] of cast){
+      const obj=actor.root,side=[-1,1,0][i++]
+      const move=sync||echo?.clones.includes(id),advance=move?sync?pose.feet?.forward||0:feet?.forward||0:0
+      obj.position.set(home+(side?side*spread:.57),(sync?body.position.y:move?lift:0)+.025*sin(t*2+i),
+        (side?1.26:.94)-(pov?.52:0)-advance*.94)
+      obj.rotation.set(0,sync?body.rotation.y:PI+side*.32+(move&&feet?.turn||0),0)
+      obj.scale.setScalar(.78)
+      if(!echo||move)actor.pose()
+    }
+    if(arm!==original)blade.equip(original,clip.tint||0xba94ff)
+  }
+  return {set,draw,clear}
+}

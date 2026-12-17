@@ -51,7 +51,8 @@ function battle(key,rng=seed,enemyCount=1,room,prepare){
 function verifyPiles(s){
   const b=s.battle,seen=new Set()
   for(const [k,pile] of Object.entries({...b.piles,[b.arm]:b})){
-    const ids=zones(pile)
+    const ids=zones(pile).filter(id=>!b.carried?.[id])
+    for(const [id,home] of Object.entries(b.carried||{}))if(home===k){assert(b.hand.includes(id),k+' '+id+' '+G.definition(s,id).name+' '+b.arm+' '+b.turn);ids.push(id)}
     assert.deepEqual(ids.filter(id=>!G.definition(s,id).temporary).map(id=>G.katana.origin(s,id)).sort(),s.loadouts[k].slice().sort(),k+' lost a card')
     for(const id of ids){assert(!seen.has(id),id+' duplicated');seen.add(id)}
   }
@@ -59,7 +60,8 @@ function verifyPiles(s){
   assert.equal(new Set(b.entered).size,b.entered.length)
   assert(b.heatUsed>=0&&b.heatUsed<=b.heat&&b.scale>=30&&b.scale<=100)
   if(b.heat>b.heatCap)assert(b.events.some(e=>e.type==='school-combo'&&e.source.startsWith('katana_lotus_')&&e.heat===b.heat))
-  assert.equal(b.heatCap,Math.min(500,100*(1+b.swaps))+b.lotusCap)
+  const initial=b.events.findLast(e=>e.type==='counter-turn'&&e.turn===b.turn)?.heatCap||100
+  assert.equal(b.heatCap,Math.min(500,initial+100*(b.swaps-(b.passSwaps||0)))+b.lotusCap)
 }
 function index(s,id){
   const at=definitions(s).findIndex(d=>d.origin===id)
@@ -75,10 +77,10 @@ function play(s,id){
 assert.equal(schools.length,24)
 assert.equal(keys.length,8)
 const all=schools.flatMap(key=>disciplines[key].cards)
-assert.equal(new Set(all).size,215)
-for(const key of schools)assert.equal(disciplines[key].cards.length,key==='lotus'?8:9)
+assert.equal(new Set(all).size,214)
+for(const key of schools)assert.equal(disciplines[key].cards.length,['lotus','mirror'].includes(key)?8:9)
 const finishes=all.filter(id=>cards[id].move.finish)
-assert.equal(finishes.length,24)
+assert.equal(finishes.length,25)
 for(const key of [...schools,...keys]){
   const list=A.presets[key]||A.mixed[key]
   assert.equal(list.length,24)
@@ -87,20 +89,21 @@ for(const key of [...schools,...keys]){
 }
 for(const id of all){
   const d=cards[id],m=d.move,rule=cardRule(d)
-  assert(d.heat===m.heat&&(m.power&&(!m.finish||m.finish==='fixed')?d.heat>0:d.heat===0),id)
+  assert(d.heat===m.heat&&(m.copy||m.reflect||m.power&&(!m.finish||m.finish==='fixed')?d.heat>0:d.heat===0),id)
   assert.equal(d.cost,0)
-  if(m.finish)assert(rule.label.includes(finishTypes[m.finish].cost),id)
-  else if(m.power)assert(rule.label.includes('升温'+m.heat+'%'),id)
+  if(m.finish)assert(rule.label.includes(m.thousand?'每轮升温15%至上限':finishTypes[m.finish].cost),id)
+  else if(m.power||m.copy||m.reflect)assert(rule.label.includes('升温'+m.heat+'%'),id)
   else if(m.counter)assert(rule.label.includes('无需热量'),id)
   else assert(m.use>0&&rule.label.includes('排热'+m.use+'%'),id)
   if(d.gate)assert(rule.label.includes('需'+d.gate+'%热量'),id)
-  if(m.finish)assert((id==='katana_lotus_crown'?m.gate===0:m.gate>=60)&&!rule.text.includes('强制结束回合'),id)
+  if(m.finish)assert((m.ignition||m.shatter||m.thousand?m.gate===0:m.gate>=60)&&!rule.text.includes('强制结束回合'),id)
   if(m.counter)assert(d.desc.includes('抢回合'),id)
 }
 // Utility reserves the available heat without lowering total heat or hiding attack gates.
 for(const id of all.filter(id=>cards[id].move.use)){
   const {school,use}=cards[id].move,s=battle(school),b=s.battle
   const i=index(s,id)
+  if(school==='mirror')G.mirror.summon(s)
   b.heat=60;b.heatUsed=b.heat-use+1
   assert.match(G.cardReason(s,i),/差1%/)
   assert(!forecast(b,cards[id],G.combos.plan(s,cards[id],i)).includes('→'))
@@ -480,7 +483,7 @@ for(const id of all.filter(k=>cards[k].move.counter)){
   play(s,id)
   assert.equal(s.hp,hp)
   assert.deepEqual([b.heat,b.heatCap,b.heatUsed,b.focus,b.coolingBuff],[164,200,60,42,30])
-  assert.equal(bonus,({katana_isshin:164,katana_mirror_turn:120,arts_oath_6:b.block*2})[id])
+  assert.equal(bonus,({katana_isshin:164,arts_oath_6:b.block*2})[id])
   assert(!b.events.some(e=>e.type==='cooling'))
   assert.equal(b.turn,2)
   assert.equal(b.riposte,d.move.boost)
@@ -553,7 +556,7 @@ for(const key of schools){
   assert(!forecast(b,d,p).includes('结束回合'))
   play(s,id)
   assert.equal(b.turn,1)
-  const strikes=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id&&e.source==='player')
+  const strikes=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id&&e.source==='player'&&!e.shadow)
   assert.equal(strikes.length,p.hits)
   if(m.ignition)assert.deepEqual([b.heat,b.heatUsed,p.hits],[289,35,2])
   else if(m.finish==='fixed')assert.deepEqual([b.heat,b.heatUsed],[189,35])
@@ -569,6 +572,8 @@ for(const key of schools){
   }
   assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
 }
+const {checkMirror}=await import('./check-mirror.mjs')
+checkMirror({G,battle,disciplines,verifyPiles})
 checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast})
 const {checkExpansion}=await import('./check-expansion.mjs')
 checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule})
@@ -588,6 +593,8 @@ for(const key of [...schools,...keys]){
     for(const [turn,stats] of turns.entries()){
       if(!s.battle){stats.miss++;example??={rng,turn,outcome:s.lastBattle?.outcome};continue}
       const here=b.arm,round=b.turn,swap=(i&2)===0
+      // Mirror opens with a summon and a setup card, then a finisher or a change of weapon.
+      const mirror=key==='mirror'&&here==='katana',opening=mirror?2:3
       let attacks=0,after=0,transfers=0,finished=false
       const route=[]
       if(s.hp<s.maxhp*.5&&s.potions&&!G.combos.overheated(b))assert(G.potion(s).ok)
@@ -601,25 +608,43 @@ for(const key of [...schools,...keys]){
           return pool[Math.floor(G.rng(roll)*pool.length)]
         }
         let idx
-        if(swap&&!transfers&&attacks>=2&&!b.heatUsed)idx=choose(d=>d.move?.use)
-        if(swap&&!transfers&&attacks>=3)idx??=choose(d=>d.link)
-        if(swap?after>=2:attacks>=3)idx??=choose(d=>d.move?.finish)
+        if(swap&&!transfers&&attacks>=2&&!b.heatUsed)idx=choose(d=>d.move?.use&&!d.move.pass&&!d.move.finish)
+        if(swap&&!transfers&&attacks>=opening)idx??=choose(d=>d.link)
+        if(swap?after>=2:attacks>=opening)idx??=choose(d=>d.move?.finish)
         idx??=choose(d=>d.move?.power&&!d.move.finish)
-        idx??=choose(d=>d.move?.use)
+        idx??=choose(d=>d.move?.reflect)
+        idx??=choose(d=>d.move?.copy)
+        idx??=choose(d=>d.move?.use&&!d.move.pass&&!d.move.finish)
         if(idx===undefined)break
         const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,used=b.heatUsed,cap=b.heatCap,scale=b.scale,hits=b.comboHits
         const vent=G.combos.venting(b,d)
         route.push(d.origin)
-        const res=G.playCard(s,idx)
+        let choice
+        if(d.move?.copy){
+          // Select a setup skill explicitly. Auto may choose to copy a weapon change.
+          const uid=b.hand.find((id,j)=>j!==idx&&(hand[j].move?.reflect||hand[j].move?.split||hand[j].move?.phantom||hand[j].move?.power&&!hand[j].move.finish))||
+            b.hand.find((id,j)=>j!==idx&&hand[j].move&&!hand[j].move.pass&&!hand[j].move.copy)
+          if(uid){
+            const pick=G.mirror.selection(s,d,[uid])
+            choice=pick.options?[uid,pick.options[0]]:[uid]
+          }
+        }
+        const restore=b.mirrorLast?.bond?.restore||0
+        const res=G.playCard(s,idx,choice)
         assert(res.ok,d.name+' '+res.reason)
         if(d.link){
           transfers++
           assert.notEqual(b.arm,prev)
-          assert.equal(b.scale,scale)
-          assert.equal(b.comboHits,hits)
+          const replays=b.events.slice(n).filter(e=>e.type==='mirror-repeat').length
+          assert.equal(b.scale,Math.min(100,scale+replays*restore))
+          assert.equal(b.comboHits,hits+b.events.slice(n).filter(e=>e.type==='damage'&&e.shadow&&e.combo).length)
           assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[heat,d.link.keep?used:0,Math.min(500+b.lotusCap,cap+100)])
         }
-        if(d.move?.power){
+        if(d.move?.reflect||d.move?.copy){
+          assert(b.clones.length||b.events.slice(n).some(e=>e.type==='mirror-lost'))
+          if(transfers)after++
+          else attacks++
+        }else if(d.move?.power){
           const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
           if(d.move.finish){
             if(b.turn!==round)assert(b.events.slice(n).some(e=>e.type==='boss-phase'),'only a boss transition may take the turn')
@@ -628,7 +653,7 @@ for(const key of [...schools,...keys]){
               assert.equal(b.heat,heat+(vent?0:100*casts))
               assert.equal(b.heatUsed,used+(vent?100:0))
             }
-            else assert.equal(b.heat,d.move.finish==='use'?heat:d.move.finish==='limit'?cap:Math.min(cap,heat+100))
+            else assert.equal(b.heat,d.move.finish==='use'||d.move.shatter?heat:d.move.finish==='limit'?cap:Math.min(cap,heat+100))
             finished=landed
           }else if(landed){
             if(transfers)after++
@@ -638,7 +663,7 @@ for(const key of [...schools,...keys]){
         if(s.battle)verifyPiles(s)
       }
       peak=Math.max(peak,route.length)
-      if(attacks>=3&&finished&&(!swap?here===b.arm:transfers===1&&after>=2)){
+      if(attacks>=opening&&finished&&(!swap?here===b.arm:transfers===1&&after>=2)){
         stats.pass++
         stats[swap?'swap':'solo']++
         routes.add(route.join(','))
@@ -651,7 +676,7 @@ for(const key of [...schools,...keys]){
       if(s.battle&&b.turn===round&&turn+1<rounds){
         // Convert remaining heat into buffs and faster cooling before passing.
         for(;;){
-          const i=definitions(s).findIndex((d,j)=>d.move?.use&&!G.cardReason(s,j))
+          const i=definitions(s).findIndex((d,j)=>d.move?.use&&!d.move.pass&&!G.cardReason(s,j))
           if(i<0)break
           assert(G.playCard(s,i).ok)
         }

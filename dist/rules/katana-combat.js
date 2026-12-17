@@ -37,11 +37,11 @@ H.cardReason=(s,i)=>{
   return b.resolving?'正在结算':G.combos.reason(s,def(s,b.hand[i]))
 }
 H.cardCost=(s,id)=>s.battle?.summon?prior.cardCost(s,id):0
-H.playCard=(s,i)=>{
+H.playCard=(s,i,choice)=>{
   const b=s.battle,turn=b?.turn,d=b&&def(s,b.hand[i])
-  const result=prior.playCard(s,i)
+  const result=prior.playCard(s,i,choice)
   if(!result.ok||!b||s.battle!==b||b.turn!==turn||b.summon)return result
-  if(d.move?.counter){
+  if(d.move?.counter||b.isshin?.card.id===d.id){
     const next=G.endTurn(s)
     return {...result,...next,forcedTurn:true}
   }
@@ -78,6 +78,7 @@ H.setDeck=(s,id,delta)=>{
   return G.arsenal.edit(s,{cards:next})
 }
 H.dispatch=(s,a)=>{
+  if(a.type==='play'&&a.choice!=null&&!s.gameOver)return G.playCard(s,a.index,a.choice)
   // Selecting the target of a usable debuff is still allowed.
   if(G.combos.overheated(s.battle)&&!['play','endTurn','selectEnemy','auto','loadCheckpoint'].includes(a.type))return no(G.combos.heatLock)
   if(a.type==='weaponDeck'||a.type==='katanaPreset')return G.arsenal.edit(s,a)
@@ -120,20 +121,24 @@ function enemyAction(s,fn){
 }
 function enemyAttack(s,source,hit){
   const b=s.battle,st=b.isshin
-  if(!st&&b.evades&&!b.summon)b.evades--
+  const phantom=!st&&!b.summon&&b.phantomEvades>0
+  if(phantom)b.phantomEvades--
+  else if(!st&&b.evades&&!b.summon)b.evades--
   else if(!st&&G.rng(s)>=s.dodge){hit();return false}
   if(st?.reacted)return true
   const parry=st?.card.move.metric==='shield'
   b.events.push({type:parry?'parry':'evade',target:'player',turn:b.turn,source})
   G.trigger(s,parry?'block':'evade',{})
+  if(phantom)G.mirror.summon(s)
   if(!st)return true
   st.reacted=true
   const d=st.card,id=d.origin||d.id
   b.events.push({type:'card-start',id,instanceId:d.id,name:d.name+'反击',presentation:true,bonus:st.bonus,heat:b.heat,
     artId:st.sheathed?'katana_sheathe_isshin':id,targetSide:'enemy',targetMode:'all',targets:b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId),forced:true,turn:b.turn})
   b.comboHits=0
-  G.effect(s,{op:'damage',targetMode:'all',mult:st.mult},{source:'player',card:d,counter:true,guaranteedHit:true})
-  b.counterReady={boost:st.boost,hits:b.comboHits,id:d.id,style:d.move.school,power:d.move.counter,target:source}
+  const record=b.mirrorLast?.card.id===d.id?b.mirrorLast:null
+  G.effect(s,{op:'damage',targetMode:'all',mult:st.mult},{source:'player',card:d,counter:true,guaranteedHit:true,record})
+  b.counterReady={boost:st.boost,hits:b.comboHits,id:d.id,style:d.schoolId||d.move.school,power:d.move.counter,target:source}
   G.log(s,d.name+'反击增伤+'+st.bonus+'% · 保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%')
   return true
 }

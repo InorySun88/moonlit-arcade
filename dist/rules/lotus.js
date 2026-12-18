@@ -7,7 +7,7 @@ const sow=(e,n)=>Math.min(seedLimit,seeds(e)+n)
 
 // Count living targets once, before damage can change the field.
 export function planLotus(s,d,p,clone){
-  const b=s.battle,m=d.move,foe=b.enemies[b.enemyIndex],n=seeds(foe)
+  const b=s.battle,m=d.move,foe=b.enemies[b.enemyIndex],n=foe.hp>0?seeds(foe):0
   const total=b.enemies.reduce((sum,e)=>sum+(e.hp>0?seeds(e):0),0)
   const free=b.heat-b.heatUsed
   if(m.mend){
@@ -48,6 +48,10 @@ export function planLotus(s,d,p,clone){
     }
   }else{
     if(m.ignition){
+      if(p.repeat){
+        p.sow=Math.max(0,(p.repeat.casts??1)-1)
+        return
+      }
       p.casts=Math.max(1,Math.ceil((b.heatCap-b.heat)/m.heat))
       p.delta=p.casts*m.heat
       p.detail='发动'+p.casts+'次 · 全体种子+'+(p.casts-1)
@@ -101,7 +105,7 @@ export function castLotus(s,m,p,strike){
   }
   // A lethal hit can end a wave before the predicted overheat.
   if(cast<p.casts){
-    p.hits=cast
+    p.casts=p.hits=cast
     p.note=(m.all?'全体':'单体')+cast+'击'
     p.overheat=false
     p.returns=false
@@ -116,7 +120,7 @@ export function finishLotus(s,d,p,foe,landed,ctx){
     b.lotusReturns[d.id]=p.returns?'vent':'spent'
   }
   if(m.mend||p.sow){
-    for(const e of b.enemies)if(e.hp>0&&(m.mend||landed.has(e.instanceId)))e.lotusSeeds=sow(e,p.sow)
+    for(const e of b.enemies)if(e.hp>0&&(m.mend||m.ignition||landed.has(e.instanceId)))e.lotusSeeds=sow(e,p.sow)
   }
   if(p.vent&&(m.seedCap||m.ignition)){
     for(const e of b.enemies){
@@ -132,6 +136,7 @@ export function finishLotus(s,d,p,foe,landed,ctx){
     if(!landed.has(foe.instanceId)){p.draw=0;return}
     foe.lotusSeeds=0
   }
+  if(!ctx)return
   if(p.heal)G.effect(s,{op:'heal',amount:p.heal},ctx)
   if(p.guard)G.effect(s,{op:'shield',amount:p.guard},ctx)
 }

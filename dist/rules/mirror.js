@@ -117,6 +117,7 @@ function hurt(b,amount,source){
   }
 }
 const fee=(clone,record)=>Math.ceil(clone.maxhp*record.lifePercent/100)
+const repeatDamage=h=>Math.round(h.final*.8)
 const sacrifice=roster=>roster.reduce((a,c)=>a.left<=c.left?a:c)
 function reflect(s,target){
   const b=s.battle,e=living(b,target)
@@ -151,6 +152,9 @@ function settle(s){
   G.loadEnemy(s,b.enemies.indexOf(next))
 }
 
+function participants(s,prior,spent,sync){
+  return copies(s.battle).filter(c=>c!==spent&&(sync||prior&&G.lifePayment(s,fee(c,prior),c).ok))
+}
 function preview(s,d,p,effect){
   const b=s.battle,m=effect.move,last=b.mirrorLast
   let n=copies(b).length
@@ -158,15 +162,15 @@ function preview(s,d,p,effect){
   const spent=m?.pass&&!p.fizzle&&copies(b).length?sacrifice(copies(b)):null
   if(m?.pass&&!p.fizzle)n=Math.max(0,n-1)
   const prior=m?.thousand?null:last
-  const participants=copies(b).filter(c=>c!==spent&&(m?.thousand||prior&&G.lifePayment(s,fee(c,prior),c).ok))
-  const ready=participants.length
+  const active=participants(s,prior,spent,m?.thousand)
+  const ready=active.length
   if(prior?.card.move?.split&&ready)n=Math.min(limit,n+ready)
   if(m?.split&&n)n=Math.min(limit,n+1)
-  const expired=m?.shatter?0:participants.filter(c=>c.left===1).length
+  const expired=m?.shatter?0:active.filter(c=>c.left===1).length
   p.clones=n-expired
   if(expired)p.detail=[p.detail,expired+'具分身本次到期'].filter(Boolean).join(' · ')
   if(prior&&ready&&n){
-    const dmg=prior.hits.reduce((sum,h)=>sum+(living(b,h.target)?Math.round(h.final*.8):0),0)
+    const dmg=prior.hits.reduce((sum,h)=>sum+(living(b,h.target)?repeatDamage(h):0),0)
     p.echo='复现「'+prior.card.name+'」×'+ready+(dmg?' · 每具'+dmg+'伤害':'')
     if(prior.bond?.restore)p.scale=Math.min(100,p.scale+prior.bond.restore*ready)
   }
@@ -185,7 +189,7 @@ function fixedHit(s,clone,card,h){
   const b=s.battle,unit=living(b,h.target)
   if(!unit)return 0
   if(unit!==b.enemies[b.enemyIndex])G.selectEnemy(s,b.enemies.indexOf(unit))
-  const fixed=Math.round(h.final*.8)
+  const fixed=repeatDamage(h)
   return G.damageEnemy(s,fixed,'physical',{source:'player',card,shadow:clone.id,weaponHit:true,
     hit:h.hit,hits:h.hits,fixed,lift:h.lift,detonate:h.detonate})
 }
@@ -251,7 +255,7 @@ function begin(s,d,ctx,p,replay){
   if(p.choice?.retain)(b.kept??={})[p.choice.retain]=true
   ctx.record={card,art:p.copyId||original(d),target:b.enemies[b.enemyIndex].instanceId,
     lifePercent:p.payment?.percent||0,hits:[],vent:p.vent,form:p.form,retain:p.choice?.retain,bond:p.bond,
-    draw:p.draw,mix:p.mix,gain:p.gain,casts:p.casts}
+    mix:p.mix}
 }
 function repeatUtility(s,last){
   const b=s.battle,m=last.card.move
@@ -270,5 +274,5 @@ function finish(s,ctx){
   const m=r.card.move
   b.mirrorLast=(copies(b).length||b.phantomEvades)&&!m?.pass&&!m?.thousand&&!r.card.mantle?r:null
 }
-export const mirror=G.mirror={selection,needs,reason,held,put,moveHand,enterHand,trim,summon,hurt,settle,preview,
-  begin,hit,damage,repeatUtility,finish}
+export const mirror=G.mirror={selection,needs,reason,held,put,moveHand,enterHand,trim,summon,hurt,settle,preview,participants,
+  begin,hit,damage,repeatDamage,repeatUtility,finish}

@@ -96,6 +96,51 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
       assert.match(G.cardReason(s,b.hand.indexOf(take(split))),/已达/)
       verifyPiles(s)
     }
+    // 天华 repeats its field-wide sowing even when all the damage went to one target.
+    for(const [cap,n,each] of [[200,1,2],[300,1,4],[300,3,5]]){
+      const {s,b,foe,use}=setup(n,0,2,'lotus')
+      b.heatCap=cap;b.swaps=cap/100-1
+      const cast=use('katana_lotus_crown')
+      assert.equal(cast.hits.length,cap/100)
+      assert(cast.hits.every(h=>h.target===foe.instanceId))
+      assert.deepEqual(Array.from(b.enemies,e=>e.lotusSeeds),[cap/100-1,cap/100-1])
+      const echo=use('katana_retreat')
+      assert.equal(echo.hits.length,n*cast.hits.length)
+      assert.deepEqual(Array.from(b.enemies,e=>e.lotusSeeds),[each,each])
+      verifyPiles(s)
+    }
+    {
+      const {b,foe,use}=setup(1,0,1,'lotus')
+      b.heatCap=300;b.swaps=2;b.hp=foe.hp=1
+      use('katana_lotus_crown')
+      assert.equal(b.mirrorLast.casts,1)
+    }
+    // The returned 点绯 consumes exactly the seeds left after all paid repeats.
+    for(const [n,count] of [[0,2],[1,4],[2,4],[3,5]]){
+      const {s,b,foe,use}=setup(n,100,1,'lotus')
+      s.hp=700
+      if(n===2)b.clones[1].hp=130 // Cannot pay 13% and keep 1 HP.
+      const {uid}=use('katana_lotus_spark')
+      assert.deepEqual([s.hp,foe.lotusSeeds],[570,2])
+      const vent=use(uid)
+      assert.deepEqual([s.hp,foe.lotusSeeds,b.heatUsed],[570+50*count,0,13])
+      assert.equal(vent.p.heal,50*count)
+      assert.equal(vent.events.find(e=>e.type==='heal').amount,50*count)
+      verifyPiles(s)
+    }
+    // A lethal repeat redirects the main strike. Previewing it must leave the field intact.
+    {
+      const {s,b,foe,use}=setup(1,100,2,'lotus')
+      s.hp=700
+      const {uid}=use('katana_lotus_spark')
+      b.hp=foe.hp=1
+      b.enemies[1].lotusSeeds=1
+      const before=JSON.stringify(b)
+      assert.equal(G.combos.plan(s,G.definition(s,uid),b.hand.indexOf(uid)).heal,50)
+      assert.equal(JSON.stringify(b),before)
+      const vent=use(uid)
+      assert.deepEqual([vent.hits.at(-1).target,b.enemies[1].lotusSeeds,s.hp],[b.enemies[1].instanceId,0,620])
+    }
     for(const n of [1,3]){
       const {s,b,foe,use}=setup(n,100)
       b.block=30;b.clones[0].block=50

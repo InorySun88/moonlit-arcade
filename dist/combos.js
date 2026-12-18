@@ -151,9 +151,18 @@ export function plan(s,d,i,choice){
       skill={...target,id:d.id,origin:original(d),name:d.name,copiedName:target.name,schoolId:'mirror',school:d.school}
     }
   }
-  const copied=skill!==d,p=calculate(s,skill,i,pick?.source)
+  const view=skill.move?.school==='lotus'?lotusPreview(s):s
+  const p=planMove(view,d,skill,pick,i)
+  if(m?.school==='mirror'||b.clones?.length)mirror.preview(s,d,p,skill)
+  if(p.sync!=null)p.note='全体 '+p.hits+'轮 · 本体＋'+p.sync+'具分身 · 每名敌人'+p.hits*(1+p.sync)+'击'
+  if(skill.move?.shatter)p.note='全体 · 引爆'+p.hits+'具 · 基础'+p.hits*skill.move.power+'%'
+  if(p.echo)p.detail=[p.echo,p.detail].filter(Boolean).join(' · ')
+  return p
+}
+function planMove(s,d,skill,pick,i){
+  const b=s.battle,m=d.move,p=calculate(s,skill,i,pick?.source)
   if(pick)p.choice=pick
-  if(copied){
+  if(skill!==d){
     p.as=skill
     p.copyId=original(pick.source)
     const link=skill.link
@@ -168,10 +177,6 @@ export function plan(s,d,i,choice){
     if(p.channel)p.channel={...p.channel,free:true}
     if(p.fizzle)p.note='复制目标当前无法生效'
   }
-  if(m?.school==='mirror'||b.clones?.length)mirror.preview(s,d,p,skill)
-  if(p.sync!=null)p.note='全体 '+p.hits+'轮 · 本体＋'+p.sync+'具分身 · 每名敌人'+p.hits*(1+p.sync)+'击'
-  if(skill.move?.shatter)p.note='全体 · 引爆'+p.hits+'具 · 基础'+p.hits*skill.move.power+'%'
-  if(p.echo)p.detail=[p.echo,p.detail].filter(Boolean).join(' · ')
   return p
 }
 function calculate(s,d,i,source=d){
@@ -260,25 +265,55 @@ function stack(s,e,m){
 function resolve(s,d,ctx,p){
   const b=s.battle,skill=p.as||d
   if(!b.summon)mirror.begin(s,d,ctx,p,replay)
+  // A repeat can change both the seeds and the surviving target before the main attack.
+  if(skill.move?.school==='lotus'&&b.mirrorLast&&b.clones?.length)Object.assign(p,planMove(s,d,skill,p.choice))
   if(p.as&&(skill.link||skill.mantle||p.fizzle))b.heat=p.heat
   if(p.fizzle)return
   if(d.link?.water)b.waterTurn=b.turn
   ctx.card=skill
   applyMove(s,skill,ctx,p)
   ctx.card=d
-  if(ctx.record)ctx.record.gain=p.gain
+  if(ctx.record)Object.assign(ctx.record,{draw:p.draw,gain:p.gain,casts:p.casts})
 }
-function replay(s,last,ctx){
-  const b=s.battle,d=last.card,m=d.move
-  mirror.repeatUtility(s,last)
-  if(!m||d.mantle)return
+// Preview fixed hits and seed changes on copies, without rolling damage or spending resources.
+function lotusPreview(s){
+  const b=s.battle,last=b.mirrorLast
+  if(!b.clones?.length||!last)return s
+  const active=mirror.participants(s,last)
+  if(!active.length)return s
+  const landed=new Map()
+  for(const h of last.hits)landed.set(h.target,(landed.get(h.target)||0)+mirror.repeatDamage(h))
+  const enemies=b.enemies.map(e=>({...e}))
+  const index=enemies.findIndex(e=>e.instanceId===last.target&&e.hp>0)
+  const view={...s,battle:{...b,enemies,enemyIndex:index<0?b.enemyIndex:index}}
+  if(last.card.move?.school==='lotus')for(const clone of active){
+    const p=repeatPlan(view,last,clone)
+    finishLotus(view,last.card,p,enemy(view.battle),landed)
+  }
+  for(const e of enemies){
+    if(b.sparring==='infinite'&&!e.reflectionOf)continue
+    const damage=(landed.get(e.instanceId)||0)*active.length
+    if(damage>=e.hp+(e.enemyBlock||0)+(e.violet||0))e.hp=0
+  }
+  const next=enemies[b.enemyIndex].hp>0?b.enemyIndex:enemies.findIndex(e=>e.hp>0)
+  view.battle.enemyIndex=next<0?b.enemyIndex:next
+  return view
+}
+function repeatPlan(s,last,clone){
+  const b=s.battle
   const p={vent:last.vent,form:last.form,bond:last.bond,mix:last.mix||'',draw:last.draw,gain:last.gain,
-    scale:b.scale,heat:b.heat,heatUsed:b.heatUsed,heatCap:b.heatCap,delta:0,repeat:true}
-  if(m.school==='lotus'){
-    planLotus(s,d,p,ctx.clone)
-    if(m.ignition&&!p.vent)p.sow=Math.max(0,last.casts-1)
+    scale:b.scale,heat:b.heat,heatUsed:b.heatUsed,heatCap:b.heatCap,delta:0,repeat:last}
+  if(last.card.move.school==='lotus'){
+    planLotus(s,last.card,p,clone)
     p.returns=false
   }
+  return p
+}
+function replay(s,last,ctx){
+  const b=s.battle,d=last.card
+  mirror.repeatUtility(s,last)
+  if(!d.move||d.mantle)return
+  const p=repeatPlan(s,last,ctx.clone)
   applyMove(s,d,ctx,p)
   if(!b.freePractice)extras(s,d,p)
 }

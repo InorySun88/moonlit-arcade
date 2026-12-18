@@ -137,6 +137,8 @@
 
 ## 运行与检查
 
+推送到 `main` 后，Cloudflare Workers Builds 会读取仓库根目录的 [wrangler.jsonc](wrangler.jsonc)，将 `dist/` 自动发布到 [eclipse.inoryworks.com](https://eclipse.inoryworks.com/)。模型和贴图已随仓库提交，发布时无需重新生成。
+
 静态目录为 `dist/`，用 HTTP 服务打开即可。浏览器需要 WebGL 2。运行资源可独立加载，不需要第三方 CDN。Three.js r169、Cinzel 和 Cormorant Garamond 的许可随 `dist/vendor/` 提供。
 
 `npm run combos -- 500 18024765 endurance` 对 24 个流派和八套混搭各发 500 次牌，交替使用单敌和双敌，在提高敌人生命的场景连续测 3 回合。从合法攻击中随机选择，有其他选择时避开将提前过热的焚苑。走本系路线时至少打 3 张攻击并命中终结技，换武路线会优先在第 2 张攻击后使用一张可用的增减益牌，第 3 张攻击后换武，再接至少 2 张攻击和终结技。普通攻击须实际造成生命伤害或削减紫盾。镜华用照影、倒影展开分身，纯镜华预设需先完成两次展开，再走换武或终结路线。每套牌每回合的本系与换武路线均须分别超过 90%。末尾参数也可换成 `first`、`single`、`pair` 或 `lord` 测原始敌人首回合，分别统计完整连段、提前击杀和阶段中断。

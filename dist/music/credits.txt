@@ -1,0 +1,63 @@
+月蚀迷城   /   ECLIPSE
+Moonlit Arcade   •   Music Box
+
+All 30 game tracks are stereo MP3 loop edits prepared from 48 kHz, 24-bit masters.
+
+PRODUCTION
+
+Sequenced   •   All six A tracks and B01, B02, B10, B18, B19 and B23 were written note by note and mixed from individual parts. B10 uses two pulse voices, a triangle bass and synthesized percussion. The water, bronze, glass and bass sounds in B19 were synthesized for this score.
+AI performance   •   B03–B09, B11–B17, B20–B22 and B24 were generated locally from text using ACE-Step 1.5, then selected, edited and mastered. B03 uses Turbo. The other seventeen use XL-SFT. The instrument descriptions refer to the sounds of these generated performances.
+B24   •   Original English lyrics with a synthesized singing voice.
+Artwork   •   Moonlit Arcade in-game card illustrations and moon emblem from the project.
+No recordings from the reference games were used in the music or supplied to the rendering tools.
+
+SAMPLED INSTRUMENTS
+
+The sampled instruments below were arranged, pitched, shaped, layered, processed and mixed for this music. The English horn and oboe key ranges were extended. The drum recordings were mixed from individual microphones.
+
+Sonatina Symphonic Orchestra 4.0
+Mattias Westlund, Peter Eastman and contributors. Organ samples by Nicholas Appleton. Choir loops by Signal Experiments.
+https://github.com/peastman/sso/tree/v4.0
+Creative Commons Sampling Plus 1.0
+https://creativecommons.org/licenses/sampling+/1.0/
+
+Salamander Grand Piano v3
+Alexander Holm. SFZ mapping by kinwie.
+https://github.com/sfzinstruments/SalamanderGrandPiano
+CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+DRSKit 1.0
+DrumGizmo team, Lars Muldjord, Bent Bisballe Nyeng and Jes Eiler of DRSDrums. SFZ edition by kinwie.
+https://github.com/sfzinstruments/DrumGizmo.DRSKit
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+MTG Solo Saxophones
+Music Technology Group, Universitat Pompeu Fabra. Samples from MTG at Freesound. SFZ programming by kinwie.
+https://github.com/sfzinstruments/MTG.SoloSax
+https://freesound.org/people/MTG/
+CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Karoryfer Samples and contributors including D. Smolken and Brian Wood
+Black and Green Guitars, Black and Blue Basses, Emilyguitar, Gogodze Phu Vol. I, Sneakybass, Cithara Barbarica.
+https://github.com/sfzinstruments/karoryfer.black-and-green-guitars/releases/tag/v1.000
+https://github.com/sfzinstruments/karoryfer.black-and-blue-basses
+https://github.com/sfzinstruments/karoryfer.emilyguitar
+https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-i
+https://github.com/sfzinstruments/karoryfer.sneakybass
+https://github.com/sfzinstruments/cithara-barbarica
+CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+EFFECTS AND RENDERING
+
+Public-domain speaker cabinet impulses from Zoyd, selected by 0xFX.
+https://musical-artifacts.com/artifacts/252
+https://github.com/averagenative/0xFX
+Local Apple room responses were used as reverb effects.
+sfizz, Pedalboard, SciPy, soxr, libsndfile, pyloudnorm, MIDI via Mido, FFmpeg and LAME.
+https://github.com/sfztools/sfizz
+https://github.com/ACE-Music/ACE-Step-1.5
+https://huggingface.co/ACE-Music/acestep-v15-xl-sft-diffusers

@@ -1,0 +1,211 @@
+import {tracks} from './music/tracks.js'
+
+const $=id=>document.getElementById(id)
+const stamp=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
+const modes=['repeatAll','repeatOne','shuffle']
+const key='eclipse.moonlit.music.v1'
+
+// Shuffle one full rotation so Back retraces what played and no song repeats early.
+export function songOrder(list,current,shuffle){
+  if(!shuffle)return list
+  const order=list.filter(t=>t!==current)
+  for(let i=order.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1))
+    ;[order[i],order[j]]=[order[j],order[i]]
+  }
+  if(list.includes(current))order.unshift(current)
+  return order
+}
+
+export function bindMusicBox(txt,storage){
+  const box=$('musicBox'),audio=$('bgm'),volume=$('musicVolume'),seek=$('musicSeek')
+  const filters=$('musicFilters'),list=$('musicList'),status=$('musicStatus')
+  let saved={}
+  try{saved=JSON.parse(storage?.getItem(key))||{}}catch{}
+  const picks=new Set(tracks.filter(t=>Array.isArray(saved.picks)&&saved.picks.includes(t.id)).map(t=>t.id))
+  let song=tracks.find(t=>t.id===saved.id)||tracks[0]
+  let mode=modes.includes(saved.mode)?saved.mode:modes[0],filter=0,order,resume=false,gain
+  // Mobile browsers can reserve the element volume for hardware controls.
+  try{audio.volume=.5}catch{}
+  const nativeVolume=audio.volume===.5
+  const covers=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries)if(isIntersecting){
+      target.src=target.dataset.cover
+      covers.unobserve(target)
+    }
+  },{root:list,rootMargin:'72px'})
+  if(Number.isInteger(saved.volume))volume.value=saved.volume
+  const groups=()=>[tracks,tracks.filter(t=>t.id[0]==='B'),tracks.filter(t=>t.id[0]==='A'),tracks.filter(t=>picks.has(t.id))]
+  function queue(){
+    order=songOrder(groups()[filter],song,mode==='shuffle')
+    audio.loop=mode==='repeatOne'
+  }
+  function save(){
+    try{storage?.setItem(key,JSON.stringify({id:song.id,mode,volume:volume.valueAsNumber,picks:[...picks]}))}catch{}
+  }
+  function label(el,name,icon){
+    el.title=name
+    el.setAttribute('aria-label',name)
+    if(icon)el.querySelector('use').setAttribute('href','#'+icon)
+  }
+  function sync(){
+    const title=txt('Music Box','音乐盒')
+    $('musicTitle').textContent=$('musicBtn').lastElementChild.textContent=$('musicSetting').lastElementChild.textContent=title
+    $('musicCredits').textContent=txt('Credits','制作名单')
+    label($('musicClose'),txt('Close','关闭'))
+    label($('musicPrev'),txt('Previous track','上一首'))
+    label($('musicNext'),txt('Next track','下一首'))
+    label(seek,txt('Playback position','播放进度'))
+    label(volume,txt('Music volume','音乐音量'))
+    covers.disconnect()
+    list.replaceChildren()
+    filters.replaceChildren()
+    level()
+  }
+  function level(){
+    const value=volume.valueAsNumber/100
+    if(nativeVolume)audio.volume=value
+    else if(gain)gain.gain.value=value
+    const mute=audio.muted||value===0
+    label($('musicMute'),mute?txt('Unmute','取消静音'):txt('Mute','静音'),mute?'audio-off':'audio-on')
+    $('musicLevel').textContent=(mute?0:volume.value)+'%'
+  }
+  function progress(){
+    if(!box.open)return
+    const duration=Number.isFinite(audio.duration)?audio.duration:song.duration
+    seek.max=duration
+    seek.disabled=!audio.readyState
+    seek.value=audio.currentTime
+    $('musicElapsed').textContent=stamp(audio.currentTime)
+    $('musicLength').textContent=stamp(duration)
+    seek.setAttribute('aria-valuetext',stamp(audio.currentTime)+' / '+stamp(duration))
+  }
+  function playback(){
+    const playing=!audio.paused&&!audio.error
+    $('musicBtn').classList.toggle('playing',playing)
+    box.classList.toggle('playing',playing)
+    label($('musicPlay'),playing?txt('Pause','暂停'):txt('Play','播放'),playing?'pauseSong':'playSong')
+    if(audio.error)status.textContent=txt('Audio unavailable. Press play to retry.','音频加载失败，点播放重试。')
+    else status.textContent=playing&&audio.readyState<3?txt('Loading…','载入中…'):''
+  }
+  function favorite(button,t){
+    const on=picks.has(t.id)
+    button.setAttribute('aria-pressed',on)
+    label(button,txt('Favorite','收藏')+' · '+txt(...t.title))
+  }
+  function refresh(scroll=true){
+    playback()
+    if(!box.open)return
+    if(!list.childElementCount){
+      filters.innerHTML=[txt('All','全部'),txt('New','新曲'),txt('Originals','原曲'),txt('Picks','收藏')]
+        .map((title,i)=>'<button data-group="'+i+'">'+title+' <span></span></button>').join('')
+      list.innerHTML=tracks.map(t=>`
+        <div class="song" data-id="${t.id}">
+          <button class="selectSong"><img alt="" fetchpriority="low" data-cover="${t.cover}">
+            <span><b>${txt(...t.title)}</b><span>${t.id} · ${txt(...t.style)}</span></span>
+            <time>${stamp(t.duration)}</time>
+          </button>
+          <button class="pickSong"><svg><use href="#heart"/></svg></button>
+        </div>`).join('')+'<p>'+txt('Tap a heart to add a favorite.','轻点爱心，收藏你喜欢的曲目。')+'</p>'
+      for(const img of list.querySelectorAll('img'))covers.observe(img)
+    }
+    const sets=groups()
+    for(const [i,b] of Array.from(filters.children).entries()){
+      b.setAttribute('aria-pressed',i===filter)
+      b.firstElementChild.textContent=sets[i].length
+    }
+    const modeName={repeatAll:txt('Repeat list','列表循环'),repeatOne:txt('Repeat one','单曲循环'),shuffle:txt('Shuffle','随机播放')}
+    label($('musicMode'),modeName[mode],mode)
+    $('musicMode').classList.toggle('selected',mode!=='repeatAll')
+    $('musicPrev').disabled=$('musicNext').disabled=!order.length
+    $('musicArt').src=song.cover
+    $('songTitle').textContent=txt(...song.title)
+    $('songAlt').textContent=txt(song.title[1],song.title[0])
+    $('songStyle').textContent=song.id+' · '+txt(...song.style)
+    favorite($('musicPick'),song)
+    for(const [i,t] of tracks.entries()){
+      const row=list.children[i]
+      row.hidden=!sets[filter].includes(t)
+      row.firstElementChild.setAttribute('aria-current',t===song)
+      favorite(row.lastElementChild,t)
+    }
+    list.lastElementChild.hidden=!!order.length
+    progress()
+    if(scroll)list.querySelector('.song:not([hidden]) [aria-current=true]')?.scrollIntoView({block:'nearest'})
+  }
+  function play(t){
+    if(!nativeVolume){
+      if(!gain){
+        const ctx=new AudioContext()
+        gain=ctx.createGain()
+        ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination)
+        level()
+      }
+      if(gain.context.state!=='running')gain.context.resume()
+    }
+    if(t!==song||!audio.hasAttribute('src')||audio.error){
+      song=t
+      audio.src='./music/'+t.id+'.mp3'
+      save()
+    }
+    audio.play().catch(error=>{
+      if(error.name!=='AbortError'&&!audio.error)status.textContent=txt('Press play to resume.','点播放继续。')
+    })
+    refresh()
+  }
+  function advance(delta){
+    if(!order.length)return
+    const i=order.indexOf(song)
+    const next=i<0?(delta>0?order[0]:order.at(-1)):order[(i+delta+order.length)%order.length]
+    if(next===song)audio.currentTime=0
+    play(next)
+  }
+  function pick(t){
+    if(picks.has(t.id))picks.delete(t.id)
+    else picks.add(t.id)
+    if(filter===3)queue()
+    save()
+    refresh(false)
+  }
+  filters.onclick=e=>{
+    const button=e.target.closest('button')
+    if(!button)return
+    filter=+button.dataset.group
+    queue()
+    list.scrollTop=0
+    refresh()
+  }
+  list.onclick=e=>{
+    const b=e.target.closest('button')
+    if(!b)return
+    const t=tracks.find(t=>t.id===b.parentElement.dataset.id)
+    if(b.classList.contains('pickSong'))pick(t)
+    else if(t===song&&!audio.paused&&!audio.error)audio.pause()
+    else play(t)
+  }
+  $('musicPlay').onclick=()=>audio.paused||audio.error?play(song):audio.pause()
+  $('musicPrev').onclick=()=>advance(-1)
+  $('musicNext').onclick=()=>advance(1)
+  $('musicPick').onclick=()=>pick(song)
+  $('musicMode').onclick=()=>{
+    mode=modes[(modes.indexOf(mode)+1)%modes.length]
+    queue()
+    save()
+    refresh(false)
+  }
+  $('musicMute').onclick=()=>{
+    if(volume.valueAsNumber===0){volume.value=50;audio.muted=false;save()}
+    else audio.muted=!audio.muted
+    level()
+  }
+  volume.oninput=()=>{audio.muted=false;level();save()}
+  seek.oninput=()=>{audio.currentTime=seek.valueAsNumber;progress()}
+  audio.ontimeupdate=audio.onloadedmetadata=progress
+  audio.onplay=audio.onplaying=audio.onpause=audio.onwaiting=audio.onerror=playback
+  audio.onended=()=>advance(1)
+  queue()
+  return {sync,refresh,hidden(yes){
+    if(yes){resume=!audio.paused;audio.pause()}
+    else if(resume){resume=false;play(song)}
+  }}
+}

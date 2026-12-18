@@ -1,13 +1,13 @@
 // A low fifth, filtered air, a distant bell and boot heels on stone. No network audio.
-export function ambience(){
+export function ambience(music){
   let ctx,master,air,on=false,index=0
-  function chime(hz,duration,volume,delay=0){
+  function chime(hz,duration,volume,delay=0,output=master){
     const tone=ctx.createOscillator(), gain=ctx.createGain(),t=ctx.currentTime+delay
     tone.frequency.value=hz
     gain.gain.setValueAtTime(.00001,t)
     gain.gain.exponentialRampToValueAtTime(volume,t+minAttack(duration))
     gain.gain.exponentialRampToValueAtTime(.00001,t+duration)
-    tone.connect(gain).connect(master)
+    tone.connect(gain).connect(output)
     tone.start(t);tone.stop(t+duration)
   }
   const minAttack=d=>d<1?.002:.21
@@ -15,20 +15,29 @@ export function ambience(){
     ctx=new AudioContext()
     master=ctx.createGain();master.gain.value=0
     master.connect(ctx.destination)
+    // Fade the castle drone and bells under the score, leaving actions and steps audible.
+    const bed=ctx.createGain()
+    bed.connect(master)
+    const mix=()=>bed.gain.setTargetAtTime(music.paused||music.muted||!music.volume||music.error?1:0,ctx.currentTime,.16)
+    music.addEventListener('playing',mix)
+    music.addEventListener('pause',mix)
+    music.addEventListener('volumechange',mix)
+    music.addEventListener('error',mix)
+    mix()
     for(const hz of [73.42,110,146.74,147.09]){
       const hum=ctx.createOscillator(),gain=ctx.createGain()
       hum.frequency.value=hz;gain.gain.value=.041
-      hum.connect(gain).connect(master);hum.start()
+      hum.connect(gain).connect(bed);hum.start()
     }
     air=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate)
     const d=air.getChannelData(0)
     for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
     const wind=ctx.createBufferSource(),low=ctx.createBiquadFilter()
     wind.buffer=air;wind.loop=true;low.type='lowpass';low.frequency.value=320
-    wind.connect(low).connect(master);wind.start()
+    wind.connect(low).connect(bed);wind.start()
     setInterval(()=>{if(on&&ctx.state==='running'){
       const note=[293.66,440,523.25,329.63,220][index++%5]
-      chime(note,8,.038);chime(note*2.008,5,.01,.04)
+      chime(note,8,.038,0,bed);chime(note*2.008,5,.01,.04,bed)
     }},6700)
   }
   return {

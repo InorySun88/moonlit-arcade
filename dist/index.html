@@ -17,12 +17,21 @@
 <link rel="stylesheet" href="./screen.css">
 <link rel="stylesheet" href="./battle.css">
 <link rel="stylesheet" href="./deck-editor.css">
+<link rel="stylesheet" href="./music-box.css">
 </head>
 <body data-view="title">
 <svg width="0" height="0" class="defs" aria-hidden="true"><defs>
 <symbol id="pack" viewBox="0 0 24 24"><path d="M3 7h18v13H3z M8 7V4h8v3 M3 11l9 3 9-3M11 13h2v3h-2z"/></symbol>
 <symbol id="audio-off" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m-5 0 5-5"/></symbol>
 <symbol id="audio-on" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM15.5 8.6a5 5 0 0 1 0 6.8M18.2 5.7a9 9 0 0 1 0 12.6"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M9 17V6l11-3v11M9 9l11-3"/><ellipse cx="5.8" cy="17.8" rx="3.2" ry="2.6"/><ellipse cx="16.8" cy="14.8" rx="3.2" ry="2.6"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C9 18 2 13 2 8a5.4 5.4 0 0 1 10-2 5.4 5.4 0 0 1 10 2c0 5-7 10-10 13Z"/></symbol>
+<symbol id="playSong" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4l13 8-13 8Z"/></symbol>
+<symbol id="pauseSong" viewBox="0 0 24 24"><path stroke-width="4" stroke-linecap="butt" d="M8 4v16M16 4v16"/></symbol>
+<symbol id="skipSong" viewBox="0 0 24 24"><path fill="currentColor" d="M5 5l10 7-10 7Z"/><path stroke-width="2" d="M18 5v14"/></symbol>
+<symbol id="repeatAll" viewBox="0 0 24 24"><path d="M3 11V9q0-4 4-4h12m-3-3 3 3-3 3m5 5v2q0 4-4 4H5m3 3-3-3 3-3"/></symbol>
+<symbol id="repeatOne" viewBox="0 0 24 24"><use href="#repeatAll"/><path d="m10 11 2-2v6"/></symbol>
+<symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h2C11 6 13 18 18 18h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 2-3 4-3h3m-3-3 3 3-3 3"/></symbol>
 <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
 <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5"/></symbol>
 <symbol id="config" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></symbol>
@@ -43,7 +52,8 @@
   <nav aria-label="View controls">
     <button id="atlas" class="circle inside" aria-label="Area map (M)"><svg><use href="#carto"/></svg></button>
     <button id="still" class="circle inside" aria-label="Save photo (K)"><svg><use href="#photo"/></svg></button>
-    <button id="sound" class="circle" aria-label="Sound (O)" aria-pressed="false"><svg><use href="#audio-off"/></svg></button>
+    <button id="musicBtn" class="circle" aria-label="Music Box (U)" aria-haspopup="dialog"><svg><use href="#note"/></svg><span>Music Box</span></button>
+    <button id="sound" class="circle" aria-label="Sound effects (O)" aria-pressed="false"><svg><use href="#audio-off"/></svg></button>
     <button id="full" class="circle" aria-label="Full screen" aria-pressed="false"><svg aria-hidden="true"><use href="#expand"/></svg></button>
     <button id="configBtn" class="circle" aria-label="Settings (Esc)"><svg><use href="#config"/></svg></button>
   </nav>
@@ -72,10 +82,39 @@
 </div>
 <div id="toast" role="status"></div>
 <div id="screenNotice" role="status" hidden><span></span> <a href="./" target="_blank" rel="noopener" hidden></a></div>
+<audio id="bgm" preload="none"></audio>
+<dialog id="musicBox" aria-labelledby="musicTitle">
+  <div class="musicHead">
+    <svg aria-hidden="true"><use href="#note"/></svg><h2 id="musicTitle">Music Box</h2>
+    <a id="musicCredits" href="./music/credits.txt" target="_blank" rel="noopener">Credits</a>
+    <form method="dialog"><button id="musicClose" class="circle" aria-label="Close"><svg><use href="#close"/></svg></button></form>
+  </div>
+  <div class="musicPlayer">
+    <div class="sleeve">
+      <img id="musicArt" alt="">
+      <div aria-live="polite"><small id="songStyle"></small><h3 id="songTitle"></h3><span id="songAlt"></span></div>
+    </div>
+    <div class="musicLine"><span id="musicElapsed">0:00</span><input type="range" id="musicSeek" min="0" step=".1" value="0"><span id="musicLength"></span></div>
+    <div class="musicTransport">
+      <button id="musicMode"><svg><use href="#repeatAll"/></svg></button>
+      <button id="musicPrev"><svg><use href="#skipSong"/></svg></button>
+      <button id="musicPlay" autofocus><svg><use href="#playSong"/></svg></button>
+      <button id="musicNext"><svg><use href="#skipSong"/></svg></button>
+      <button id="musicPick"><svg><use href="#heart"/></svg></button>
+    </div>
+    <div class="musicLine volume"><button id="musicMute"><svg><use href="#audio-on"/></svg></button><input type="range" id="musicVolume" min="0" max="100" value="50"><span id="musicLevel"></span></div>
+    <div id="musicStatus" role="status"></div>
+  </div>
+  <div class="musicLibrary">
+    <div id="musicFilters"></div>
+    <div id="musicList"></div>
+  </div>
+</dialog>
 <dialog id="preferences" aria-labelledby="settingsTitle">
   <form method="dialog"><button class="circle close" aria-label="Close"><svg><use href="#close"/></svg></button></form>
   <small>Eclipse Labyrinth</small><h2 id="settingsTitle">Camera & light</h2>
   <button id="displayToggle" class="setting" aria-pressed="false"><svg aria-hidden="true"><use href="#expand"/></svg><span>Full screen</span></button>
+  <button id="musicSetting" class="setting" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#note"/></svg><span>Music Box</span></button>
   <div class="setting"><label for="quality">Quality</label><select id="quality"><option value="0">Performance</option><option value="1" selected>Balanced</option><option value="2">Cinematic</option></select></div>
   <div class="setting"><label for="ev">Exposure</label><input type="range" id="ev" min="-1.5" max="1.5" value="0" step=".1"><output for="ev">0 EV</output></div>
   <div class="setting"><label for="lens">Field of view</label><input type="range" id="lens" min="30" max="74" value="48"><output for="lens">48°</output></div>

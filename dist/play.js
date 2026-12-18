@@ -135,7 +135,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const b=$('arenaTools').querySelector('[data-act="sound"]')
     if(!b)return
     const on=$('sound').getAttribute('aria-pressed')==='true'
-    b.setAttribute('aria-label','声音 (O)')
+    b.setAttribute('aria-label',$('sound').getAttribute('aria-label'))
     b.setAttribute('aria-pressed',String(on))
     b.innerHTML=symbol(on?'audio-on':'audio-off')
   }

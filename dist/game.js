@@ -5,6 +5,7 @@ import {createJourney,slot,hasSave,eraseSave} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {ambience} from './sound.js'
+import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps} from './yinling.js'
 import {buildMap,span} from './area.js'
@@ -126,7 +127,8 @@ async function boot(){
   scene.add(ambient,key,rim,fill,lamp,key.target,rim.target,fill.target)
   const pipeline3d=pipeline(renderer,scene,camera,lights)
   load.value=81
-  const audio=ambience()
+  const audio=ambience($('bgm'))
+  const musicBox=$('musicBox'),music=bindMusicBox(txt,storage)
   const held=new Set()
   const motion=$('motion'),reflection=$('reflection'),quality=$('quality')
   const distance=$('cameraDistance'),distanceKey='eclipse.moonlit.camera.distance'
@@ -148,7 +150,7 @@ async function boot(){
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
   let play
-  const paused=()=>prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
+  const paused=()=>musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
   const persist=()=>{if(trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=saved=>{
@@ -465,20 +467,21 @@ async function boot(){
       lastPinch=0
     }
     function open(d){
-      if(paused()||ride)return
+      if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
       release()
       body.classList.remove('quiet')
       $('restart').hidden=view==='title'
       $('manageSave').hidden=view!=='title'
       caption('resume',view==='title'?txt('Done','完成'):txt('Resume','继续'))
       d.showModal()
+      if(d===musicBox)music.refresh()
       if(d===chart)drawMap()
     }
     const display=bindFullscreen(txt,release)
     play=createPlay({trip,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences:()=>open(prefs),sound:audioToggle,translate:txt})
-    for(const modal of [prefs,chart,liftMenu,$('satchel'),$('sparring')]){
+    for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
-      modal.onclose=()=>{wake();graphics.focus({preventScroll:true})}
+      modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
       modal.addEventListener('click',e=>{
         const r=modal.getBoundingClientRect()
         if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
@@ -494,17 +497,18 @@ async function boot(){
       caption('restart',txt('Title screen','返回标题'))
       caption('manageSave',txt('Manage save','管理存档'))
       caption('chartTitle',txt('Moonlit Arcade','月下回廊'))
-      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Use the map to reach a district or lift. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。右上角地图可前往各区，点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. E interacts or calls a lift. G takes a gate or bridge shortcut. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. O toggles sound. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，E 调查或乘梯，G 走连桥捷径或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，O 声音，K 保存照片，H 隐藏界面。'))
+      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Use the map to reach a district or lift. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。右上角地图可前往各区，点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. E interacts or calls a lift. G takes a gate or bridge shortcut. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，E 调查或乘梯，G 走连桥捷径或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
-      for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',sound:'声音 (O)',configBtn:'设置 (Esc)',switch:'切换自由镜头 (V)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
+      for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',musicBtn:'音乐盒 (U)',sound:'音效 (O)',configBtn:'设置 (Esc)',switch:'切换自由镜头 (V)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
         const b=$(id)
         b.dataset.en??=b.getAttribute('aria-label')
         b.title=txt(b.dataset.en,zh)
         b.setAttribute('aria-label',b.title)
       }
       display.sync()
+      music.sync()
       controls();locationText()
     }
     function go(area,pos,facing,name){
@@ -604,6 +608,7 @@ async function boot(){
       else setDistance(distance.valueAsNumber*Math.exp(amount))
     }
     $('configBtn').onclick=()=>open(prefs)
+    $('musicBtn').onclick=$('musicSetting').onclick=()=>open(musicBox)
     $('atlas').onclick=()=>open(chart)
     $('sound').onclick=audioToggle
     $('still').onclick=still
@@ -626,6 +631,11 @@ async function boot(){
     }
     window.addEventListener('keydown',e=>{
       if(e.ctrlKey||e.metaKey||e.altKey||ride)return
+      if(e.code==='KeyU'){
+        e.preventDefault()
+        if(!e.repeat)musicBox.open?musicBox.close():open(musicBox)
+        return
+      }
       if(paused()){
         if(e.code==='KeyM'&&chart.open)chart.close()
         return
@@ -657,7 +667,7 @@ async function boot(){
     })
     window.addEventListener('keyup',e=>held.delete(e.code))
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);last=performance.now()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
       if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return

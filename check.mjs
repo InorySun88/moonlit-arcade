@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import {readdirSync,readFileSync} from 'node:fs'
+import {readdirSync,readFileSync,statSync} from 'node:fs'
+import {tracks} from './dist/music/tracks.js'
+import {songOrder} from './dist/music-box.js'
 import * as T from './dist/vendor/three.js'
 import {buildMap,span} from './dist/area.js'
 import {rise} from './dist/tower.js'
@@ -10,6 +12,13 @@ import {solidKit} from './dist/geometry.js'
 import data from './dist/area.json' with {type:'json'}
 import parts from './dist/sculta.json' with {type:'json'}
 const manifest=JSON.parse(readFileSync('dist/game.webmanifest','utf8'))
+assert.deepEqual(readdirSync('dist/music').filter(s=>s.endsWith('.mp3')).sort(),tracks.map(t=>t.id+'.mp3').sort())
+assert.equal(new Set(tracks.map(t=>t.id)).size,30)
+for(const t of tracks)assert(t.duration>0&&statSync('dist/'+t.cover).size>0,t.id)
+const shuffled=songOrder(tracks,tracks[5],true)
+assert.equal(shuffled[0],tracks[5])
+assert.deepEqual(new Set(shuffled),new Set(tracks))
+assert.deepEqual(songOrder(tracks.slice(0,1),tracks[5],true),[tracks[0]])
 assert.deepEqual([manifest.display,manifest.orientation],['fullscreen','any'])
 for(const {src,sizes} of manifest.icons){
   const png=readFileSync('dist/'+src)

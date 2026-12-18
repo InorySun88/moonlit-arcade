@@ -13,7 +13,10 @@ import data from './dist/area.json' with {type:'json'}
 import parts from './dist/sculta.json' with {type:'json'}
 const manifest=JSON.parse(readFileSync('dist/game.webmanifest','utf8'))
 assert.deepEqual(readdirSync('dist/music').filter(s=>s.endsWith('.mp3')).sort(),tracks.map(t=>t.id+'.mp3').sort())
-assert.equal(new Set(tracks.map(t=>t.id)).size,30)
+assert.equal(new Set(tracks.map(t=>t.id)).size,tracks.length)
+assert.equal(new Set(tracks.map(t=>t.cover)).size,tracks.length)
+assert.equal(tracks.filter(t=>t.id.startsWith('C')).length,55)
+assert.deepEqual(tracks.filter(t=>!t.id.startsWith('C')).map(t=>t.id),['B02','B04','B05','B06','B12','B14','B22','B24'])
 for(const t of tracks)assert(t.duration>0&&statSync('dist/'+t.cover).size>0,t.id)
 const shuffled=songOrder(tracks,tracks[5],true)
 assert.equal(shuffled[0],tracks[5])

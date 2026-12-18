@@ -20,6 +20,7 @@ export function songOrder(list,current,shuffle){
 export function bindMusicBox(txt,storage){
   const box=$('musicBox'),audio=$('bgm'),volume=$('musicVolume'),seek=$('musicSeek')
   const filters=$('musicFilters'),list=$('musicList'),status=$('musicStatus')
+  const genre=$('musicGenre'),search=$('musicSearch')
   let saved={}
   try{saved=JSON.parse(storage?.getItem(key))||{}}catch{}
   const picks=new Set(tracks.filter(t=>Array.isArray(saved.picks)&&saved.picks.includes(t.id)).map(t=>t.id))
@@ -37,7 +38,21 @@ export function bindMusicBox(txt,storage){
     }
   },{root:list,rootMargin:'72px'})
   if(Number.isInteger(saved.volume))volume.value=saved.volume
-  const groups=()=>[tracks,tracks.filter(t=>t.id[0]==='B'),tracks.filter(t=>t.id[0]==='A'),tracks.filter(t=>picks.has(t.id))]
+  const albums=[
+    tracks,
+    tracks.filter(t=>t.id[0]==='C'),
+    tracks.filter(t=>t.style[0].endsWith(' metal')),
+    tracks.filter(t=>t.id[0]==='B')
+  ]
+  const styles=new Map(tracks.map(t=>t.style))
+  function groups(){
+    const query=search.value.trim().toLowerCase()
+    const sets=[...albums,tracks.filter(t=>picks.has(t.id))]
+    if(!genre.value&&!query)return sets
+    return sets.map(set=>set.filter(t=>
+      (!genre.value||genre.value===t.style[0])&&
+      (!query||[t.id,...t.title,...t.style].join(' ').toLowerCase().includes(query))))
+  }
   function queue(){
     order=songOrder(groups()[filter],song,mode==='shuffle')
     audio.loop=mode==='repeatOne'
@@ -59,6 +74,13 @@ export function bindMusicBox(txt,storage){
     label($('musicNext'),txt('Next track','下一首'))
     label(seek,txt('Playback position','播放进度'))
     label(volume,txt('Music volume','音乐音量'))
+    search.placeholder=txt('Title or ID','搜索曲名或编号')
+    label(search,search.placeholder)
+    label(genre,txt('Genre','曲风'))
+    const selected=genre.value
+    genre.replaceChildren(new Option(txt('All genres','全部曲风'),''))
+    for(const [en,zh] of styles)genre.add(new Option(txt(en,zh),en))
+    genre.value=selected
     covers.disconnect()
     list.replaceChildren()
     filters.replaceChildren()
@@ -99,7 +121,7 @@ export function bindMusicBox(txt,storage){
     playback()
     if(!box.open)return
     if(!list.childElementCount){
-      filters.innerHTML=[txt('All','全部'),txt('New','新曲'),txt('Originals','原曲'),txt('Picks','收藏')]
+      filters.innerHTML=[txt('All','全部'),txt('New','新曲'),txt('Metal','金属'),txt('Gems','精选'),txt('Picks','收藏')]
         .map((title,i)=>'<button data-group="'+i+'">'+title+' <span></span></button>').join('')
       list.innerHTML=tracks.map(t=>`
         <div class="song" data-id="${t.id}">
@@ -108,7 +130,7 @@ export function bindMusicBox(txt,storage){
             <time>${stamp(t.duration)}</time>
           </button>
           <button class="pickSong"><svg><use href="#heart"/></svg></button>
-        </div>`).join('')+'<p>'+txt('Tap a heart to add a favorite.','轻点爱心，收藏你喜欢的曲目。')+'</p>'
+        </div>`).join('')+'<p role="status"></p>'
       for(const img of list.querySelectorAll('img'))covers.observe(img)
     }
     const sets=groups()
@@ -125,13 +147,17 @@ export function bindMusicBox(txt,storage){
     $('songAlt').textContent=txt(song.title[1],song.title[0])
     $('songStyle').textContent=song.id+' · '+txt(...song.style)
     favorite($('musicPick'),song)
+    const visible=new Set(sets[filter])
     for(const [i,t] of tracks.entries()){
       const row=list.children[i]
-      row.hidden=!sets[filter].includes(t)
+      row.hidden=!visible.has(t)
       row.firstElementChild.setAttribute('aria-current',t===song)
       favorite(row.lastElementChild,t)
     }
     list.lastElementChild.hidden=!!order.length
+    if(!order.length)list.lastElementChild.textContent=genre.value||search.value.trim()
+      ?txt('No matches in this list.','当前列表中没有匹配的曲目。')
+      :txt('Tap a heart to add a favorite.','轻点爱心，收藏你喜欢的曲目。')
     progress()
     if(scroll)list.querySelector('.song:not([hidden]) [aria-current=true]')?.scrollIntoView({block:'nearest'})
   }
@@ -194,17 +220,22 @@ export function bindMusicBox(txt,storage){
   function pick(t){
     if(picks.has(t.id))picks.delete(t.id)
     else picks.add(t.id)
-    if(filter===3)queue()
+    if(filter===albums.length)queue()
     save()
     refresh(false)
   }
+  function refilter(){
+    queue()
+    list.scrollTop=0
+    refresh()
+  }
+  genre.onchange=search.oninput=refilter
+  search.onkeydown=e=>e.stopPropagation()
   filters.onclick=e=>{
     const button=e.target.closest('button')
     if(!button)return
     filter=+button.dataset.group
-    queue()
-    list.scrollTop=0
-    refresh()
+    refilter()
   }
   list.onclick=e=>{
     const b=e.target.closest('button')

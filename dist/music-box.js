@@ -28,6 +28,8 @@ export function bindMusicBox(txt,storage){
   // Mobile browsers can reserve the element volume for hardware controls.
   try{audio.volume=.5}catch{}
   const nativeVolume=audio.volume===.5
+  let request,failed=false
+  const active=()=>!!request||!audio.paused&&!audio.error
   const covers=new IntersectionObserver(entries=>{
     for(const {target,isIntersecting} of entries)if(isIntersecting){
       target.src=target.dataset.cover
@@ -81,11 +83,11 @@ export function bindMusicBox(txt,storage){
     seek.setAttribute('aria-valuetext',stamp(audio.currentTime)+' / '+stamp(duration))
   }
   function playback(){
-    const playing=!audio.paused&&!audio.error
+    const playing=active()
     $('musicBtn').classList.toggle('playing',playing)
     box.classList.toggle('playing',playing)
     label($('musicPlay'),playing?txt('Pause','暂停'):txt('Play','播放'),playing?'pauseSong':'playSong')
-    if(audio.error)status.textContent=txt('Audio unavailable. Press play to retry.','音频加载失败，点播放重试。')
+    if(failed||audio.error)status.textContent=txt('Audio unavailable. Press play to retry.','音频加载失败，点播放重试。')
     else status.textContent=playing&&audio.readyState<3?txt('Loading…','载入中…'):''
   }
   function favorite(button,t){
@@ -133,7 +135,13 @@ export function bindMusicBox(txt,storage){
     progress()
     if(scroll)list.querySelector('.song:not([hidden]) [aria-current=true]')?.scrollIntoView({block:'nearest'})
   }
-  function play(t){
+  function pause(){
+    request?.abort()
+    request=null
+    audio.pause()
+    playback()
+  }
+  async function play(t){
     if(!nativeVolume){
       if(!gain){
         const ctx=new AudioContext()
@@ -144,9 +152,32 @@ export function bindMusicBox(txt,storage){
       if(gain.context.state!=='running')gain.context.resume()
     }
     if(t!==song||!audio.hasAttribute('src')||audio.error){
+      pause()
+      if(audio.hasAttribute('src')){
+        URL.revokeObjectURL(audio.src)
+        audio.removeAttribute('src')
+        audio.load()
+      }
       song=t
-      audio.src='./music/'+t.id+'.mp3'
+      failed=false
+      const job=request=new AbortController()
       save()
+      refresh()
+      // The static host ignores byte ranges. Keep just the selected MP3 seekable.
+      try{
+        const response=await fetch('./music/'+t.id+'.mp3',{signal:job.signal})
+        if(!response.ok)throw Error(response.status)
+        const file=await response.blob()
+        if(job.signal.aborted)return
+        request=null
+        audio.src=URL.createObjectURL(file)
+      }catch{
+        if(job.signal.aborted)return
+        request=null
+        failed=true
+        playback()
+        return
+      }
     }
     audio.play().catch(error=>{
       if(error.name!=='AbortError'&&!audio.error)status.textContent=txt('Press play to resume.','点播放继续。')
@@ -180,10 +211,10 @@ export function bindMusicBox(txt,storage){
     if(!b)return
     const t=tracks.find(t=>t.id===b.parentElement.dataset.id)
     if(b.classList.contains('pickSong'))pick(t)
-    else if(t===song&&!audio.paused&&!audio.error)audio.pause()
+    else if(t===song&&active())pause()
     else play(t)
   }
-  $('musicPlay').onclick=()=>audio.paused||audio.error?play(song):audio.pause()
+  $('musicPlay').onclick=()=>active()?pause():play(song)
   $('musicPrev').onclick=()=>advance(-1)
   $('musicNext').onclick=()=>advance(1)
   $('musicPick').onclick=()=>pick(song)
@@ -205,7 +236,7 @@ export function bindMusicBox(txt,storage){
   audio.onended=()=>advance(1)
   queue()
   return {sync,refresh,hidden(yes){
-    if(yes){resume=!audio.paused;audio.pause()}
+    if(yes){resume=active();pause()}
     else if(resume){resume=false;play(song)}
   }}
 }

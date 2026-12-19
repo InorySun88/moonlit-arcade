@@ -231,7 +231,17 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     case 'alcove':
       recess(1.035,3.55)
       foot(2.09,key==='alcove'?.58:1)
-      if(key==='alcove')box(0,.61,.062,1.87,.118,.79,red)
+      if(key==='alcove'){
+        box(0,.61,.062,1.87,.118,.79,red)
+        part(k.ogive,ebony,0,.716,-.013,.818,2.619,.057)
+        for(const r of [.877,.731])part(k.giltRib,gold,0,.718,.029,r,2.833*r+.237,.07)
+        for(const s of sides){
+          part(k.volute,bronze,.491*s,1.556,.057,.489,.762,.079,0,0,s<0?PI:0)
+        }
+        box(0,1.337,.085,1.404,.092,.21,bronze)
+        for(let j=-2;j<=2;j++)candle(j*.213,1.384,.112,.301+cos(j)*.121)
+        moon(0,2.349,.092,.297)
+      }
       else{
         rim(0,2.14,.055,.774)
         if(key==='shrine')part(k.moon,silver,0,2.121,.103,.611,.611,.32,.87)
@@ -240,6 +250,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       for(const s of sides)for(let j=0;j<3;j++)candle(s*(.58+j*.157),key==='alcove'?.67:1,.151,.217+j*.141)
       break
+    case 'thurible':
     case 'censer':
     case 'kettle':
       if(key==='kettle'){
@@ -264,7 +275,13 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       part(bowl,key==='kettle'?iron:bronze,0,.779,0,.604,.801,.564)
       rim(0,1.267,0,.593,gold,half)
       if(key==='kettle')flames(0,.35,.091)
-      else{
+      else if(key==='thurible'){
+        // The cold censer has been emptied. Its lid leans against a leg.
+        rod(0,1.037,0,.426,.022,iron)
+        part(cap,bronze,.507,.45,.249,.443,.348,.449,0,1.064)
+        rim(.507,.356,.084,.449,gold,.483)
+        part(gem,gold,.507,.561,.429,.078,.103,.091)
+      }else{
         part(cap,bronze,0,1.462,0,.589,.437,.533)
         part(gem,gold,0,1.729,0,.088,.184,.088)
         for(let i=-2;i<=2;i++)light(.151*i,1.398,.381-.026*i*i,.043,.074)
@@ -366,6 +383,10 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         for(let i=-1;i<=1;i++){
           rod(i*.66,1.057,.187,.238,.068,silver)
           part(k.cup,gold,i*.66,1,-.237,.677)
+          for(const s of sides)rod(i*.66+s*.263,1.042,.164,.013,.386,s>0?gold:silver,0,half)
+          for(let j=-1;j<=1;j++)part(sphere,j===1?0x772649:0xd38143,i*.66+j*.092,1.128,.135+j*.046,.076,.062,.069)
+          rim(i*.66,1.091,.187,.216,gold,half)
+          for(const s of sides)part(gem,gold,i*.66+s*.263,1.044,.364,.023,.017,.035)
         }
       }else if(key==='bench'){
         part(gem,silver,-.252,1.047,.017,.736,.049,.091)
@@ -972,6 +993,49 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         part(k.crownMark,gold,x,h-.082,z+.056,.398,.326,.086)
       }
       break
+    case 'cistern':
+      for(const s of sides){
+        box(s*.806,.549,0,.247,1.105,1.264,slate)
+        for(const h of [.154,.683,.975])box(.805*s,h,0,.382,.114,1.394,bronze)
+        for(const k of sides)part(gem,gold,s*.816,.672,k*.712,.087)
+        box(0,1.263,s*.578,2.917,.607,.152,0x3a646b)
+        box(0,1.574,s*.578,3.036,.086,.218,bronze)
+        box(s*1.417,1.274,0,.148,.588,1.118,0x3a646b)
+        box(s*1.417,1.574,0,.221,.086,1.387,gold)
+        rod(s*1.012,1.738,-.483,.127,1.063,bronze)
+        rod(s*1.012,2.211,-.204,.131,.691,bronze,0,half)
+        rod(s*1.012,1.824,.092,.041,.674,frost)
+        for(const r of [.148,.23,.31])rim(1.012*s,1.481,.1,r,silver,half)
+      }
+      box(0,1.455,0,2.788,.038,1.106,0x5296ae)
+      for(let i=-4;i<=4;i++)part(gem,gold,.294*i,1.274,.667,.07,.168,.048)
+      break
+    case 'gargoyle':{
+      // The two spouts face the shallow channel. Cast wings, horns and
+      // jaws are separate silhouettes even when viewed from the gallery.
+      foot(2.043,.416)
+      part(bowl,slate,0,.393,.199,1.059,.837,.893)
+      part(drum,frost,0,.879,.201,.987,.052,.819)
+      part(hoop,gold,0,.914,.199,1.066,.887,1,0,half)
+      part(k.clusteredPier,slate,0,.187,-.662,.427,3.404,.415)
+      for(const h of [.541,1.21,2.193,3.166])rod(0,h,-.651,.469,.077,bronze)
+      part(k.abacus,iron,0,3.188,-.662,.501,.309,.489)
+      part(sphere,bronze,0,2.418,-.313,.458,.477,.642)
+      part(k.ravenBill,bronze,0,2.396,.125,.449,.498,.461)
+      part(k.ravenBill,iron,0,2.097,.074,.35,.218,.379,PI)
+      for(const s of sides){
+        part(s<0?k.leftBatWing:k.batWing,0x526268,s*.246,2.557,-.523,.774,1.229,.478)
+        part(s<0?k.leftBatHem:k.batHem,gold,s*.246,2.557,-.489,.775,1.229,.478)
+        part(k.thorn,bronze,.237*s,2.705,-.262,.356,.984,.491,-s*.461,0,s<0?PI:0)
+        part(k.escutcheon,iron,s*.226,2.463,.162,.139,.238,.079,s*-.737)
+        light(.226*s,2.541,.214,.063,.061,ruby)
+        for(let i=0;i<3;i++)part(cap,wax,.244*s,2.233,.039+i*.103,.048,.236-.033*i,.052,PI)
+      }
+      rod(0,1.535,.307,.059,1.223,0x64a6bc)
+      for(let i=0;i<5;i++)light(.042*sin(i),1.105+.221*i,.334,.053,.081,ice)
+      for(const r of [.218,.381])rim(0,.935,.292,r,silver,half)
+      break
+    }
     case 'well':
     case 'basin':
       foot(1.842,.358)
@@ -992,8 +1056,17 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         part(taper,oak,0,1.319,.082,.248,.409,.249,PI)
         for(const y of [1.147,1.485])rim(0,y,.084,y>1.4?.251:.203,bronze,half)
       }else{
-        rod(0,1.478,-.416,.077,1.583,bronze)
-        rod(0,2.196,-.203,.084,.538,gold,0,half)
+        part(taper,slate,0,.564,0,.461,.693,.349)
+        rim(0,.483,0,.443,bronze,half)
+        rim(0,.888,0,.785,bronze,half)
+        rod(0,1.478,-.416,.114,1.583,bronze)
+        for(const s of sides){
+          part(k.volute,gold,0,1.08,-.221,.585,.709,.166,0,0,s<0?PI:0)
+          part(k.thorn,bronze,.158*s,1.453,-.312,.311,.786,.159,0,0,s<0?PI:0)
+        }
+        rod(0,2.196,-.203,.102,.538,gold,0,half)
+        part(k.ravenBill,bronze,0,2.173,.011,.182,.258,.149)
+        for(const s of sides)part(gem,ice,.128*s,2.221,-.084,.033,.055,.044,0,0,0,m.glow)
         rod(0,1.523,.047,.033,1.257,frost)
         for(let j=0;j<4;j++)light(0,1.077+j*.243,.037,.063,.119,ice)
       }
@@ -1016,6 +1089,22 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       for(const y of [1.934,2.217])rim(0,y,0,.626,gold,half)
       break
+    case 'bower':
+      for(const s of sides){
+        part(arc,0x3e6352,0,.408,s*.263,1.145,1.739,1.34)
+        for(let j=0;j<14;j++){
+          const a=PI*j/13,x=1.041*cos(a),y=.649+2.817*sin(a),z=.311*s
+          part(k.moonLeaf,j%2?0x40714a:0x477e58,x,y,z,.234,.463,.091,PI-j*.48,0,s>0?0:PI)
+          if(j%2===0)continue
+          for(let t=0;t<6;t++){
+            const p=t*PI/3
+            part(gem,t%2?red:0xd5384d,x+.107*cos(p),y+.088*sin(p),z+s*.047,.132,.085,.113,p)
+          }
+          part(gem,gold,x,y,z+s*.132,.053)
+        }
+        for(const h of [1.117,1.916,2.499])box(0,h,s*.23,1.813,.044,.059,bronze)
+      }
+      // The flower bed forms the bottom of the garden trellis.
     case 'rose':
       foot(2.186,.528)
       box(0,.567,0,2.19,.093,.992,ebony)
@@ -1129,6 +1218,15 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       break
     case 'barricade':
+      for(let j=-4;j<=4;j++){
+        const x=j*.266,h=1.109+.074*sin(4*j)
+        box(x,.109+h/2,-.129,.252,h,.159,j%2?oak:ebony)
+        for(const y of [.247,1.086])part(gem,bronze,x,y,-.027,.054)
+      }
+      for(const s of sides){
+        box(.931*s,.091,0,.407,.182,.951,iron)
+        box(0,.19+(s+1)*.479,-.035,2.414,.133,.142,bronze)
+      }
       for(const x of [-.953,0,.953]){
         box(x,.819,0,.171,1.732,.161,oak,.132)
         part(cap,iron,x-.119,1.829,0,.14,.307,.138)
@@ -1141,12 +1239,24 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     case 'tent':
       for(const s of sides){
         pole(s*1.159,2.509)
-        part(plane,s<0?red:blue,0,2.206,s*.314,2.52,.912,1,0,half+s*.827)
+        // Joined fly sheets over the ridge, brass ferrules and guy lines.
+        part(cube,0xd4ad7b,0,2.209,s*.308,2.524,.038,.894,0,s*.803)
+        box(0,1.884,s*.624,2.544,.109,.082,ebony)
+        for(let j=-4;j<=4;j++){
+          part(k.pennon,j%2?red:wax,j*.279,1.702,s*.642,.122,.206,.114)
+          part(gem,gold,j*.279,1.879,s*.667,.036)
+        }
+        part(tube([[s*1.12,2.524,0],[s*1.195,1.897,.603],[s*1.224,.148,.496]],.023),bronze,0,0,0,1)
+        for(const x of [-.78,0,.78])part(cube,bronze,x,2.226,s*.312,.034,.032,.913,0,s*.803)
         box(0,.367,s*.356,2.134,.123,.13,ebony)
         for(const t of sides)box(s*.936,.231,t*.298,.096,.463,.091,oak)
       }
       box(0,.493,0,2.136,.174,.846,red)
       part(k.slab,wax,-.722,.641,0,.488,.177,.708)
+      for(let j=0;j<4;j++)box(.321+.131*j,.543,.076,.137,.111,.864,j%2?0x722937:0xa44736)
+      part(cloth,0xb69670,0,.483,-.449,2.287,1.512,.72)
+      rod(.831,.748,0,.122,.712,0xb98961,0,half)
+      for(const s of sides)rim(.831,.748,.271*s,.127,ebony)
       rod(0,2.524,0,.066,2.613,bronze,half)
       break
     case 'pinnacle':
@@ -1157,13 +1267,27 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       break
     case 'gutter':
       for(const s of sides){
-        box(.811*s,.473,0,.171,.946,.672,slate)
+        const x=.811*s
+        box(x,.473,0,.248,.946,.672,slate)
+        for(const y of [.076,.782]){
+          box(x,y,0,.396,.143,.753,iron)
+          box(x,y+.067,0,.412,.027,.765,gold)
+        }
+        for(const k of sides)box(x+k*.184,.605,0,.076,.582,.348,bronze,k*-.721)
         box(0,1.038,s*.312,2.63,.385,.077,bronze)
         box(0,1.256,s*.312,2.657,.081,.12,gold)
       }
       box(0,.913,0,2.63,.081,.61,iron)
-      box(0,1.032,0,2.61,.081,.567,0x862b40)
-      for(const s of sides)part(k.grilleSpike,bronze,s*.809,.096,.356,.819,1.698,.364)
+      box(0,1.032,0,2.61,.081,.567,0x4c94ac)
+      for(let j=-3;j<=3;j++){
+        for(const s of sides)part(gem,gold,j*.383,1.101,s*.349,.048,.082,.044)
+        box(j*.386,1.079,.099*sin(j),.281,.016,.041,frost,.015)
+      }
+      for(const s of sides){
+        part(k.grilleSpike,bronze,s*.809,.096,.356,.819,1.698,.364)
+        box(s*1.303,1.045,0,.057,.386,.657,0x407276)
+        box(s*1.303,1.249,0,.077,.079,.721,gold)
+      }
       break
     case 'anvil':
       foot(1.326,.651,oak)
@@ -1173,6 +1297,13 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       part(cap,slate,-.877,1.213,0,.198,.711,.229,half)
       box(.491,1.446,0,.373,.249,.26,iron)
       rod(.019,1.431,0,.057,.703,oak,half)
+      for(const s of sides){
+        rod(-.196+s*.027,.942,.452,.031,.889,iron,.342*s)
+        box(-.168+s*.116,.583,.459,.056,.194,.072,bronze,.562*s)
+      }
+      box(0,.418,0,1.369,.052,1.041,bronze)
+      part(gem,gold,-.208,1.031,.494,.065)
+      box(-.214,1.272,.363,.499,.046,.243,iron)
       break
     case 'cage':
       foot(1.437,.518)
@@ -1187,11 +1318,24 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       break
     case 'nest':
       foot(1.702,.669)
-      for(let i=0;i<15;i++){
-        const a=i*tau/15
-        part(drum,i%2?oak:ebony,.601*cos(a),.781+.092*sin(i*4),.433*sin(a),.083,1.107,.079,half+.174*sin(i*3),0,half-a)
+      part(bowl,ebony,0,.561,0,.823,.646,.533)
+      for(let i=0;i<7;i++){
+        const points=[]
+        for(let j=0;j<=18;j++){
+          const a=j*tau/17+i*.899,r=.497+.052*i+.054*sin(3*a+i)
+          points.push([r*cos(a),.688+i*.055+.042*cos(4*a+i),r*.711*sin(a)])
+        }
+        part(tube(points,.039,5,28),[oak,ebony,0xa1673f][i%3],0,0,0,1)
       }
-      for(const s of [-1,0,1])part(sphere,s?wax:frost,s*.294,.899,s?.151:-.18,.192,.287,.188)
+      for(let j=0;j<21;j++){
+        const a=j*tau/21,x=.714*cos(a),z=.496*sin(a)
+        part(k.moonLeaf,j%3?0x926133:0xc49860,x,.762,z,.114,.533,.071,.625,0,-a)
+      }
+      for(const s of [-1,0,1]){
+        const x=s*.327,z=s?.157:-.18
+        part(sphere,s?0xe2cfaa:0x97bfc5,x,1.021,z,.213,.298,.191,s*-.21)
+        for(let j=0;j<6;j++)part(gem,0x9a8367,x+.133*sin(4*j),1.089+.072*cos(j),z+.169*Math.abs(cos(4*j)),.021)
+      }
       break
     case 'bucket':
       for(const s of sides){
@@ -1207,13 +1351,21 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     case 'rib':
       for(const s of sides){
         const x=s*.879
-        part(k.plinth,iron,x,0,0,.371,.381,.488)
+        part(k.plinth,iron,x,0,0,.411,.381,.488)
+        for(const y of [.081,.323])part(k.plinth,bronze,x,y,0,.421,.049,.503)
+        part(k.escutcheon,slate,x,.071,.51,.162,.308,.061)
+        star(x,.188,.534,.085)
         for(let j=0;j<(key==='rib'?3:1);j++){
           const y=key==='rib'?2.582-j*.618:2.691
           const tusk=rings([[0,.194,.193,0,0],[.301,.231,.221,0,0],[.81,.162,.153,0,-s*.111],[1.36,.083,.069,0,-s*.442],[1.58,.004,.006,0,-s*.752]],8,10)
           part(tusk,wax,x,.361,j*.279-.202,1,y/1.58,.631)
         }
         rod(x,.431,-.071,.31,.168,gold)
+        for(let j=0;j<3;j++)rod(x-s*.018*j,.54+j*.101,-.202,.233,.04,j===1?iron:bronze)
+        for(let j=0;j<6;j++){
+          const a=j*tau/6
+          part(gem,gold,x+.23*sin(a),.799,-.202+.211*cos(a),.037,.152,.036)
+        }
       }
       break
     case 'cask':
@@ -1230,6 +1382,15 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       if(key==='window'){
         part(k.slit,0xc7d7fd,0,.197,-.202,.932,3.66,.026,0,0,0,m.glass)
         part(k.tracery,silver,0,0,-.117,1.053,3.941,.113)
+        box(0,.179,0,2.484,.358,.812,slate)
+        box(0,.351,0,2.544,.076,.874,bronze)
+        for(const s of sides){
+          part(k.clusteredPier,slate,s*1.091,.331,.115,.174,2.816,.173)
+          part(k.pinnacle,bronze,s*1.091,3.106,.115,.226,1.229,.206)
+          for(const h of [.414,.59,2.887,3.097])rod(1.091*s,h,.115,.224,.087,gold)
+          part(k.pennon,red,.844*s,.392,.105,.137,1.723,.231)
+        }
+        part(k.trefoil,gold,0,0,-.002,1.012,3.936,.113)
       }else if(key==='shutter'){
         for(let i=0;i<10;i++)part(cube,i%2?oak:ebony,0,.192+i*.268,-.034,2.094,.237,.127,0,.43)
         for(const s of sides)box(s*.733,1.351,.108,.128,2.679,.093,iron)
@@ -1258,12 +1419,32 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       rod(.702,1.046,0,.122,.593,bronze)
       rod(.122,2.669,0,.092,1.919,oak,1.325)
       part(k.ratchet,iron,-.327,2.779,.046,.718,.718,1.327)
+      rod(-.327,2.766,.115,.093,.281,gold,0,half)
+      for(const y of [.746,.857,1.896,2.025])rim(-.321,y,0,.244,iron,half)
+      part(bowl,0x406f76,.716,.121,0,.454,.783,.458)
+      rod(.716,.59,0,.392,.047,frost)
+      for(const y of [.641,.747,.893])light(.702,y,0,.032,.066,ice)
+      for(const s of sides){
+        box(-.321,1.447,.241+s*.044,.419,.396,.067,s>0?blue:bronze)
+        part(gem,gold,s*.141-.321,1.443,.325,.043)
+      }
+      star(-.321,1.417,.336,.103)
       break
     case 'bell':
       frame(2.269,3.813)
       chain(0,2.52,0,1.184)
       part(k.lampBell,bronze,0,1.496,0,2.349,3.453,1.789)
       part(hoop,gold,0,1.559,0,.814,.618,1,0,half)
+      part(hoop,gold,0,1.649,0,.683,.506,1,0,half)
+      for(let j=0;j<12;j++){
+        const a=j*tau/12
+        part(gem,j%3?gold:red,.659*cos(a),1.693,.504*sin(a),.068,j%3?.073:.174,.057)
+      }
+      part(k.pennon,red,0,.539,-.39,.917,3.015,.341)
+      for(const s of sides){
+        part(k.volute,gold,.528*s,2.677,-.027,.647,.943,.174,0,0,s<0?PI:0)
+        rod(s*1.119,2.579,0,.114,.114,gold)
+      }
       part(k.garnet,red,0,1.047,0,.147,.681,.188)
       light(0,1.155,.142,.047,.109,ruby)
       break
@@ -1390,6 +1571,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
             part(k.garnet,j%2?frost:silver,o,3.931-drop,.12,.132,drop,.143)
           }
           box(x,1.334,.05,1.32,.127,.36,bronze)
+          box(x,2.519,-.067,.273,4.96,.23,slate)
           part(k.basin,slate,x,.829,.058,.571,.506,.208)
         }else if(key==='vineyard'||key==='trellis'){
           for(const t of sides)box(x+t*.357,2.665,.165,.067,4.771,.066,oak)
@@ -1403,7 +1585,8 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
             }
           }
         }else{
-          box(x,2.46,0,.188,h,.242,oak)
+          box(x,2.46,0,.274,h,.253,oak)
+          box(x,2.46,.133,.082,h,.022,bronze)
           box(x-s*.481,h-.828,0,.146,1.683,.137,oak,-s*.777)
           for(const y of [.698,3.024,h-.52]){
             box(x,y,.074,.394,.233,.221,iron)

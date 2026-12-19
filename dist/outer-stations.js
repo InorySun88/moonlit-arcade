@@ -1,4 +1,5 @@
 // Room key → paving, then objects with zero-based zone.cells index and outward edge.
+// C is a freestanding piece at the NE corner shared by four level paving bays.
 export const stations={
   0: 'eclipse eagle3N eagle3N votive1E votive2W standard2N', // 月门前厅
   1: 'sun votive0E votive0W shrine1W censer2E', // 烛火祭坛
@@ -57,50 +58,50 @@ export const stations={
   86: 'feather crown2E feather1S vane1N', // 冠羽檐
   87: 'feather eagle1S cage3W flagstone5N eagle2S', // 角鸦角楼
   88: 'gust nest2N eagle1S feather3N', // 石鸦巢
-  89: 'path ruin2W feather1E chain1S', // 断羽落阶
+  89: 'path ruin2W fallen2W feather1E chain1S', // 断羽落阶
   90: 'moon votive1S reliquary0W lantern1N', // 密烛甬道
   91: 'eclipse sunclock1S crescent3W pennant5E sunclock2S', // 迎月坪
   92: 'path scroll0N shield2S torch0W', // 曲门槛
-  93: 'drop well1W bucket0S chain1N', // 露井沿
-  94: 'drop gutter2E beast9W basin8E gutter0W beast5E basin11E gutter1S', // 龙涎槽
+  93: 'drop well1W bucket0S chain1N winch0S', // 露井沿
+  94: 'drop gutter2E beast9W basin8E gutter0W beast5E basin11E gutter1S gargoyle1C gargoyle6C', // 龙涎槽
   95: 'sun fang0S beast7N brazier4W fang1S beast5E', // 双牙柱
   96: 'drop bottles4N cask2S lantern0W bottles5N', // 瓶阶
   97: 'gust pipe0W vane3W pennant1W', // 风切口
   98: 'gust alcove0N votive1S pew0W', // 背风龛
-  99: 'gust alcove0S urn1S torch0N', // 避风耳洞
+  99: 'gust alcove0S urn1S torch0N urn1S', // 避风耳洞
   100: 'moon crescent3N hearth2S pennant5N crescent0S', // 半月息亭
-  101: 'path barricade4W chain11E lantern1S barricade8W chain6W lantern10W barricade0W', // 潜行壁
+  101: 'path barricade4W chain11E lantern1S barricade8W chain6W lantern10W barricade0W coffer2C coffer6C', // 潜行壁
   102: 'star pinnacle1E shield6W vane5E pinnacle3E shield7E', // 飞檐下
   103: 'moon lantern0S arch2S chain1S', // 藏灯桥
-  104: 'drop winch0N rope2S bucket1N', // 汲绳石梁
+  104: 'drop winch0N rope2S bucket1N cask2S', // 汲绳石梁
   105: 'drop well0W rope3N gutter2W', // 井口连台
   106: 'sun fang5E barricade0S spears3N fang2S', // 牙石夹院
   107: 'runner spears5E shield0W chalice2E spears6E', // 咽门石道
-  108: 'lotus banquet6N standard0S candelabrum3E banquet2W standard5E', // 夜宴前庭
+  108: 'lotus banquet6N standard0S candelabrum3E banquet2W standard5E candelabrum0C', // 夜宴前庭
   109: 'eclipse crescent0W crown13N votive14W crescent3E crown4W votive16N crescent2S crown9N', // 亏月门坪
   110: 'moon lock2E crescent3N torch5E lock0S', // 扣月阶
   111: 'path censer0S hearth2S lantern1S', // 烟灯廊
-  112: 'star censer1N urn0S candelabrum1E', // 空香炉
+  112: 'star thurible1N urn0S candelabrum1E urn0S', // 空香炉
   113: 'drop standard3S chalice0N rose1S', // 血纹栏台
   114: 'drop basin1E gutter4N lantern5E basin0S', // 小滴台
   115: 'runner chalice1S bottles8W standard5E chalice2W bottles9N standard0W', // 长杯夹道
   116: 'path frame0N chain3N pennant1N', // 侧影横梁
-  117: 'moon portrait0W frame10W lantern7E portrait4W frame2W lantern6W portrait1S', // 贴墙暗道
+  117: 'moon portrait0W frame10W lantern7E portrait4W frame2W lantern6W portrait1S frame8C', // 贴墙暗道
   118: 'star lock3N coffer0S torch1N', // 夹层秘门
   119: 'runner loom0E standard7W lantern3E loom5E standard6E', // 帷后栈廊
-  120: 'path chimney2N ruin0N brazier3N', // 烟阶侧口
-  121: 'lotus rose5W basin4E candelabrum7N rose1S basin6N candelabrum9N', // 猩红斜庭
+  120: 'path chimney2N ruin0N brazier3N fallen0N', // 烟阶侧口
+  121: 'lotus rose5W basin4E candelabrum7N rose1S basin6N candelabrum9N bower0C', // 猩红斜庭
   122: 'runner window3E chalice4W mirror1E window2W', // 红窗后室
-  123: 'drop pump1S gutter10W winch7E pump2W gutter11N winch0W pump3E', // 抽水廊
+  123: 'drop pump1S gutter10W winch7E pump2W gutter11N winch0W pump3E cistern8C', // 抽水廊
   124: 'eclipse bell7N chain2S votive0W bell8N chain5E', // 血铃龛
   125: 'runner rope0W bell3W standard1W', // 绛绳梁
   126: 'path anvil2E forge0W spears1S', // 寒砧道
-  127: 'path arrow0S shield3S torch1S', // 门东踏道
+  127: 'path arrow0S shield3S torch1S torch1S', // 门东踏道
   128: 'gust lock2N eagle1S vane3N', // 西锁鞍
   129: 'feather feather0W eagle2W pennant0E', // 鸦羽门侧
-  130: 'feather beast3E spears13N shield0S beast11E spears8W shield15E beast1S spears2S shield14N', // 尖喙堡
+  130: 'feather beast3E spears13N shield0S beast11E spears8W shield15E beast1S spears2S shield14N eagle2C eagle9C', // 尖喙堡
   131: 'runner spears0S seal3N armor1S', // 封蜡武库
-  132: 'path ruin5N barricade1S torch2W ruin3E', // 松动的垛口
+  132: 'path ruin5N barricade1S torch2W ruin3E fallen5N fallen3E', // 松动的垛口
   133: 'gust hook1S chain5N pennant2E hook4N', // 弯钩阶
   134: 'sun forge2E anvil6N bucket8N forge1S anvil3W', // 落雪兵炉
   135: 'path anvil0S brazier5S chimney2S anvil1S', // 煤灰梁
@@ -509,4 +510,84 @@ export const stations={
   538: 'lotus shrine2E rose6W basin8E shrine0S rose7N', // 血蔷薇坛
   539: 'drop bell0S basin7N chain2S bell1S basin3S', // 沉钟酒池
   540: 'moon coffer4N chart1S bottles5N coffer1E', // 守窖人暗柜
+}
+
+// In metres, relative to the centre of the paving bay. u follows the wall
+// from left to right as seen from the room. A pair may flank one wide arch.
+const flank={width:2.397,u:[-1.392,1.392]}
+const dial={width:3.46,depth:2.252,limit:1.357,offset:1.772}
+const pew={width:2.563,u:0,offset:2.593}
+const crown={width:2.827,depth:1.967,offset:1.808,limit:1.367}
+const flankLight={width:2.076,offset:.168}
+export const spacing={
+  0:{eagle:{width:1.899,u:[-2.324,2.324]}},
+  4:{all:{width:3.112,offset:1.482},command:{width:3.112,depth:2.063,offset:1.616},
+    '5E':{u:2.017,width:3.112,offset:1.482}},
+  6:{armillary:{offset:1.698,depth:2.389}},
+  9:{fracture:{width:5.318,offset:1.876,depth:1.92},'0S':{width:2.046,offset:1.876,depth:1.92,u:[-1.394,1.394]}},
+  // These four pews sit on the level returns of separate stairways.
+  11:{'0N':pew,'1N':pew,pew:{...pew,offset:-2.593},votive:{width:1.987,u:-.697,offset:1.316}},
+  13:{all:{width:1.528,u:[-1.682,0,1.682]}},
+  14:{sunclock:dial},
+  16:{portcullis:{width:4.576,depth:1.582,limit:1.722,offset:1.957}},
+  19:{screen:{width:5.173,offset:1.905}},
+  24:{'2W':flank},
+  25:{'2W':flank,'0S':flank},
+  26:{all:{width:3.391,depth:1.821,limit:1.576,offset:1.91}},
+  29:{'1S':{u:1.102}},
+  31:{'0W':{width:3.529,depth:.92,u:1.176,offset:2.604},'1W':{width:3.529,depth:.92,u:-.441,offset:2.604}},
+  33:{'0W':{...flankLight,u:2.087},'2E':{...flankLight,u:-2.087},'3W':{...crown,u:-2.134},'5E':{...crown,u:2.134}},
+  34:{armor:flank,organ:{width:4.593,depth:2.097,offset:1.714,limit:1.534}},
+  36:{eagle:flank},
+  43:{throne:{u:.379,width:3.79,offset:1.77,depth:1.92,limit:1.294},
+    '1E':{u:[1.633,-1.249],width:2.274,offset:1.77,depth:1.92,limit:1.294}},
+  46:{hourglass:{offset:1.947,limit:1.375,depth:1.761}},
+  // Leave a full turning circle behind the scope at the tower bridge.
+  55:{all:{offset:1.739,width:1.751,u:[-1.883,0,1.883]}},
+  82:{'0E':{u:[-.701,1.421],width:1.984,offset:2.133},kettle:{u:.427,width:1.9,offset:2.168}},
+  83:{'0E':{...flank,u:[-.923,1.53],depth:1.563,offset:1.99},harp:{width:3.566,depth:1.664,limit:1.412,offset:1.922}},
+  84:{all:{width:1.715,u:[-1.799,0,1.799]}},
+  85:{gutter:{width:4.783,limit:1.637},anvil:{depth:1.791,offset:1.874,limit:1.473}},
+  86:{crown},
+  87:{eagle:{width:3.432,depth:2.032,offset:1.755,limit:1.483},cage:{depth:1.899,offset:1.754,limit:1.522}},
+  88:{nest:{width:3.122,depth:2.192,limit:1.798,offset:1.729},eagle:{width:3.186,depth:2.102,offset:1.674,limit:1.574}},
+  89:{'2W':{width:2.297,u:[-1.249,1.191],depth:1.69,offset:1.923}},
+  90:{votive:{width:3.497,depth:1.533,offset:1.936,limit:1.437}},
+  91:{sunclock:{...dial,offset:1.646},crescent:{limit:1.478,width:4.196,depth:1.971,offset:1.876}},
+  93:{well:{depth:1.44,width:2.699,offset:2.013,u:-.615},'0S':flank},
+  94:{gutter:{width:4.657,limit:1.638},basin:{width:3.28,depth:1.833,limit:1.43,offset:1.864}},
+  95:{fang:{width:3.55,depth:1.83,offset:1.903,limit:1.561},beast:{width:2.961,depth:2,limit:1.529,offset:1.748}},
+  96:{bottles:{width:3.682,limit:1.581,depth:1.572,offset:2.066},cask:{depth:1.861,offset:1.901,limit:1.531}},
+  99:{urn:flank},
+  100:{hearth:{width:3.657,depth:1.721,limit:1.589,offset:1.816}},
+  101:{barricade:{width:3.51,limit:1.352},chain:{width:3.841,depth:1.677,offset:1.881,limit:1.394}},
+  102:{pinnacle:{width:3.06,depth:2.141,offset:1.657,limit:1.691}},
+  103:{arch:{width:3.422,depth:1.698,limit:1.464,offset:1.912}},
+  104:{winch:{width:3.588,depth:1.737,offset:1.895,limit:1.506},'2S':flank},
+  105:{well:{width:3.928,depth:1.822,limit:1.539,offset:1.819}},
+  106:{fang:{width:3.754,depth:1.606,limit:1.496,offset:1.962}},
+  107:{spears:{width:3.816,limit:1.49}},
+  108:{banquet:{width:4.029,depth:1.853,offset:1.853,limit:1.711},candelabrum:{limit:1.498,depth:1.862,offset:1.873}},
+  109:{crown,crescent:{width:3.627,depth:1.819,limit:1.524,offset:1.778}},
+  110:{lock:{width:3.345,limit:1.715,depth:1.771,offset:1.871}},
+  112:{urn:flank},
+  113:{rose:{width:3.644,depth:1.678,limit:1.491,offset:1.891}},
+  114:{basin:{width:3.754,depth:2.123,offset:1.676,limit:1.461}},
+  115:{chalice:{width:3.171,depth:1.793,offset:1.873,limit:1.556}},
+  116:{frame:{width:3.924,depth:1.752,offset:1.903,limit:1.451}},
+  117:{portrait:{width:3.352,depth:1.633,limit:1.449,offset:1.896}},
+  118:{lock:{width:3.254,depth:1.681,offset:1.909,limit:1.561}},
+  120:{brazier:{width:2.447,depth:1.96,offset:1.769,limit:1.48},'0N':flank},
+  121:{rose:{width:4.338,depth:1.926,offset:1.789,limit:1.673},basin:{width:3.373,depth:2.072,offset:1.697,limit:1.52}},
+  122:{window:{width:4.471,depth:1.416,limit:1.688,offset:2.129},chalice:{width:3.134,depth:1.872,offset:1.876,limit:1.519}},
+  123:{gutter:{width:4.396,limit:1.476},pump:{depth:1.947,width:3.348,limit:1.591,offset:1.83}},
+  124:{bell:{width:3.796,depth:1.886,limit:1.464,offset:1.847}},
+  125:{rope:{width:3.813,depth:1.739,limit:1.67,offset:1.83}},
+  126:{forge:{width:4.041,depth:1.688,offset:1.928,limit:1.508},anvil:{width:3.245,depth:1.856,offset:1.861,limit:1.58}},
+  127:{'1S':flank},
+  128:{lock:{width:3.969,depth:1.849,limit:1.704,offset:1.872},eagle:{width:3.426,depth:2.065,limit:1.51,offset:1.754}},
+  130:{beast:{width:3.19,depth:2.22,offset:1.66,limit:1.753}},
+  131:{armor:{width:3.381,depth:1.883,offset:1.852,limit:1.527},seal:{width:3.824,depth:1.774,offset:1.896,limit:1.53}},
+  132:{'5N':flank,'3E':flank},
+  133:{hook:{width:3.493,depth:1.463,limit:1.397,offset:1.922}},
 }

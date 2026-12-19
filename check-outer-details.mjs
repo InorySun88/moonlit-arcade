@@ -74,6 +74,17 @@ assert.equal(inspectSpots(),4918)
 for(const gate of map.curtain.devices)gate.open=true
 assert.equal(inspectSpots(),5160)
 
+// Keep the whole axis through each open gateway passable, including ramps.
+for(const {cell,other,nx,nz,x,z} of map.arches){
+  for(let k=-38;k<=38;k++){
+    const u=x+k*.1*nx,v=z+k*.1*nz,h=map.floor(u,v,false,k<0?cell.h:other.h)
+    assert(map.clear(u,v,.29,0,h),'blocked gateway '+cell.id+'–'+other.id+' at '+k)
+  }
+}
+for(const z of map.zones.values())for(const c of z.cells){
+  if(!c.cut&&!c.steps)assert(map.clear(c.x,c.z,.29,0,c.h),'blocked centre '+c.id+'/'+c.cell)
+}
+
 // The reserve has bespoke solids. Every other room adds one collision box
 // for each complete fitting, after the original wall, stair and gate blocks.
 const rooms=[...map.zones.keys()].filter(id=>id!==2)
@@ -93,14 +104,15 @@ for(const [i,[id,slot,key]] of specs.entries()){
   assert(t&&h===t.h&&rx>0&&rz>0&&top>0,label)
   for(const u of [-1,-.5,0,.5,1])for(const v of [-1,-.5,0,.5,1]){
     const a=x+u*rx,c=z+v*rz
-    assert(map.at(a,c,h)===t&&map.clear(a,c,.015,0,h),label+' clips a boundary')
+    const tile=map.at(a,c,h)
+    assert((slot.endsWith('C')?tile?.zone===t.zone:tile===t)&&map.clear(a,c,.015,0,h),label+' clips a boundary')
     for(const tread of [false,true])assert(Math.abs(map.floor(a,c,tread,h)-h)<.001,label+' crosses a stair')
   }
-  if(!occupied.has(t))occupied.set(t,[])
-  for(const other of occupied.get(t)){
+  if(!occupied.has(id))occupied.set(id,[])
+  for(const other of occupied.get(id)){
     assert(Math.abs(x-other.x)>=rx+other.rx-.001||Math.abs(z-other.z)>=rz+other.rz-.001,label+' overlaps its neighbour')
   }
-  occupied.get(t).push(b)
+  occupied.get(id).push(b)
 }
 map.blocks.push(...fittings)
 map.index()

@@ -254,7 +254,7 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
         lanterns.push(V(x-1.66*nx,h+1.24,z-1.66*nz))
       }
       roses(x-2.43*nx,h,z-2.43*nz,1.64,28)
-      if(!chapel)put(plane,m.carpet,x-3.87*nx,h+.012,z-3.87*nz,3.56,4.83,1,cool?0xabc5ff:0xffddcb,r,-PI/2,0,49)
+      if(!chapel&&id!==82)put(plane,m.carpet,x-3.87*nx,h+.012,z-3.87*nz,3.56,4.83,1,cool?0xabc5ff:0xffddcb,r,-PI/2,0,49)
     }else if(mirror){
       // Intact silver mirror and its blackened counterpart face the trials.
       p(disc,id===45?m.glass:m.plain,0,3.69,.532,2.024,3.58,1,id===45?ice:iron)
@@ -524,6 +524,9 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
       box(t.x+s*3.54,t.h+7.23,t.z,.129,.129,7.63,m.plain,wine)
       box(t.x+s*1.47,t.h+.017,t.z,.081,.022,7.61,metal,gold)
     }
-    put(plane,m.carpet,t.x,t.h+.012,t.z,2.84,7.6,1,wine,0,-PI/2,0,89)
+    put(plane,m.carpet,t.x,t.h+.012,t.z,2.84,7.6,1,0xe8a48e,0,-PI/2,0,89)
+    put(ring,metal,t.x,t.h+.026,t.z,.668,.668,1,gold,0,-PI/2,0,43)
+    put(kit.moon,metal,t.x,t.h+.037,t.z,.453,.453,.069,gold,.793,-PI/2,0,34)
+    for(const s of sides)put(kit.star,metal,t.x,t.h+.037,t.z+1.131*s,.163,.353,.024,gold,0,-PI/2,0,32)
   }
 }

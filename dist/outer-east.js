@@ -549,8 +549,7 @@ function crimsonCourt({kit,m,front,hall,cube,drum,disc,hoop,turret,curtain,gem,
     recess(drum,metal,x,1.263,1.942,.179,.221,.181,brass,76)
   }
   recess.light(0,1.983,1.771)
-  recess(cube,m.carpet,0,.022,8.575,2.286,.039,13.008,red,82)
-  recess(hoop,metal,0,.052,7.6,2.98,2.98,.584,gold,69,0,-quarter)
+  // Leave the court floor clear for its inlaid peony.
   for(const id of [44,51,404,432]){
     const p=hall(id)
     const z=id===44||id===51?-6.739:-14.364

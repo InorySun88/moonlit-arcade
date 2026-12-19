@@ -19,7 +19,7 @@ const endWall=e=>e.cell.id===501&&e.nx===1||e.cell.id===509&&e.nx===-1
 const axial=new Set([0,1,3,5,7,8,16,26,35,36,97,98,99,100,107,108,109,110])
 // Position along the room's south-to-north rows, then the exposed face.
 // These are physical bays, independent of the story event numbering.
-const fixtures={2:'3N',4:'3W',11:'1S',12:'4E',13:'1W',17:'2E',18:'3N',19:'2S',23:'1S',25:'5N',27:'6N',
+const fixtures={4:'3W',11:'1S',12:'4E',13:'1W',17:'2E',18:'3N',19:'2S',23:'1S',25:'5N',27:'6N',
   28:'2E',34:'6E',39:'5N',45:'2N',46:'2N',50:'2S',82:'1N',122:'6N'}
 const bay=({cell,nx,nz})=>(cell.zone.cells.indexOf(cell)+1)+(nx?(nx>0?'E':'W'):nz>0?'S':'N')
 
@@ -85,7 +85,7 @@ function masonry({layout,put,box,kit,m,plane,arch,cube,cap,lanterns}){
     }
     box(x,(base+crown)*.5,z,7.62,crown-base,.78,m.stone,grotto?0x686671:rock,r,386)
     for(const y of [base+.29,crown-.29])box(x,y,z,7.63,.58,.944,m.trim,ash,r,130)
-    if(!other&&fixtures[cell.id]===bay(e))return
+    if(!other&&(cell.id===2||fixtures[cell.id]===bay(e)))return
     if(grotto){
       for(const a of sides)face(kit.counterfort,m.stone,a*3.24,base,.28,.56,crown-base,.47,basalt,71)
       if(n%3===1)lantern(x-nx*inner*.67,h+1.78,z-nz*inner*.67,r,ember)
@@ -93,6 +93,7 @@ function masonry({layout,put,box,kit,m,plane,arch,cube,cap,lanterns}){
     }
     const spring=height(inner===1?cell:other)-8.75
     for(const dir of other?[inner,-inner]:[inner]){
+      if((dir===1?cell:other)?.id===2)continue
       const y=dir===inner?spring:h+.75
       const w=n%3===0?1.96:1.34
       const dark=n%5===3||cell.id===29
@@ -206,7 +207,7 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
   // nor the candles are placed on a treasure or an arrival cell.
   function alcove(e,id){
     const {x,h,z,nx,nz,angle:r}=e,p=side(e)
-    const western=[2,4,12,23,25,27,50].includes(id)
+    const western=[4,12,23,25,27,50].includes(id)
     const rest=e.cell.zone.type==='休息',chapel=id===11,mirror=id===45||id===46
     const tint=chapel||western||id===45?blue:ruby
     const w=rest?2.43:2.84,deep=rest||chapel?1.58:1.06

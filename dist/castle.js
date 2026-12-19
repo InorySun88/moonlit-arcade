@@ -15,6 +15,7 @@ import {decks,rise} from './tower.js'
 import {buildAvenue,avenueBackdrop} from './avenue.js'
 import {buildCellar} from './cellar.js'
 import {skyline} from './avenue-skyline.js'
+import {dressOuterWall} from './outer-rooms.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
@@ -770,6 +771,9 @@ export function buildCastle(scene,layout,kit,lights){
     }
     roses(x,.005,-1.23,3.46,110)
   }
+  // Dress the reserve last so its candles do not shift the shared random sequence.
+  arena=false
+  if(!region)dressOuterWall(parts)
   layout.index()
   // Reject whole bays first. Fill only the visible prefix of each shared instance buffer.
   const batches=Array.from(items.values()),sectors=Array.from(cells.values())

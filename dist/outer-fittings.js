@@ -1,0 +1,912 @@
+import * as T from './vendor/three.js'
+import {PI,tau,sin,cos,join,tube,rings,grid,V} from './geometry.js'
+
+const sides=[-1,1],half=PI/2
+const gold=0xf7bb60,bronze=0xa46a42,iron=0x393440,silver=0xc9d7ea,slate=0x686981
+const oak=0x854533,ebony=0x412224,red=0x9e1931,blue=0x1e3555,frost=0x6ec6d9,wax=0xffdfa3
+const amber=new T.Color(5.9,2.23,.51),ice=new T.Color(.54,1.28,2.28),ruby=new T.Color(3.2,.09,.14)
+
+// Bake the joinery once per design. Rivets and carved edges share the instanced
+// draw of the whole object, including where the same room repeats a fitting.
+export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
+  const cache=new Map()
+  const hoop=new T.TorusGeometry(1,.052,5,24),link=new T.TorusGeometry(1,.148,4,10)
+  const sphere=new T.SphereGeometry(1,12,8),gem=new T.OctahedronGeometry(1)
+  const bowl=rings([[0,.17],[.04,.26],[.28,.84],[.56,1],[.63,1],[.65,.91],[.52,.91],[.16,.18]],14,9)
+  const flask=rings([[0,.86],[.08,1],[.51,1],[.68,.39],[.94,.36],[.96,.48],[1,.48]],9,9)
+  const barrel=rings([[-.5,.85],[-.31,.95],[0,1],[.31,.95],[.5,.85]],14,6).rotateX(half)
+  const taper=new T.CylinderGeometry(.76,1,1,9)
+  const cloth=grid(14,6,(u,v)=>[u-.5,v+.12*(1-v)*Math.abs(2*u-1),.036*sin(25*u+v)])
+  const arc=tube([[-.91,0,0],[-.82,.93,0],[-.46,1.58,0],[0,1.81,0],[.46,1.58,0],[.82,.93,0],[.91,0,0]],.036)
+  let groups
+  function part(g,color,x,y,z,w,h=w,d=w,rz=0,rx=0,ry=0,mat=m.enamel){
+    const a=g.clone()
+    a.scale(w,h,d).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))).translate(x,y,z)
+    if(mat===m.enamel){
+      const tint=new T.Color(color),arr=new Float32Array(a.attributes.position.count*3)
+      for(let i=0;i<arr.length;i+=3)tint.toArray(arr,i)
+      a.setAttribute('color',new T.BufferAttribute(arr,3))
+    }
+    const key=mat===m.enamel?mat:color
+    if(!groups.has(key))groups.set(key,{mat,tint:mat===m.enamel?0xffffff:color,bits:[]})
+    groups.get(key).bits.push(a)
+  }
+  const box=(x,y,z,w,h,d,c=oak,angle=0)=>part(cube,c,x,y,z,w,h,d,angle)
+  const rod=(x,y,z,r,h,c,angle=0,tilt=0)=>part(drum,c,x,y,z,r,h,r,angle,tilt)
+  const rim=(x,y,z,r,c=gold,rx=0)=>part(hoop,c,x,y,z,r,r,r,0,rx)
+  const star=(x,y,z,r,c=gold)=>part(k.star,c,x,y,z,r,r*1.35,.25)
+  const moon=(x,y,z,r)=>part(k.moon,gold,x,y,z,r,r,.32,.87)
+  const light=(x,y,z,r,h,c=amber)=>part(gem,c,x,y,z,r,h,r,0,0,0,m.glow)
+  function foot(w=1.33,h=.7,c=slate){
+    part(k.plinth,iron,0,0,0,w*.56,.135,.57)
+    part(k.plinth,c,0,.128,0,w*.49,h-.238,.491)
+    part(k.plinth,bronze,0,h-.159,0,w*.504,.062,.508)
+    part(k.plinth,c,0,h-.1,0,w*.535,.1,.539)
+    if(h>.52)star(0,h*.51,.502,.127)
+  }
+  function pole(x,h,z=0,r=.079,color=ebony){
+    rod(x,h/2,z,r,h,color)
+    for(const y of [.13,h-.16,h-.03])rod(x,y,z,r*1.39,.081,gold)
+    part(gem,gold,x,h+.109,z,r*1.24,.178,r*1.24)
+  }
+  function frame(w,h,z=-.2){
+    for(const s of sides){
+      const x=s*w/2
+      box(x,h/2,z,.147,h,.195,ebony)
+      box(x,.115,0,.272,.23,.86,oak)
+      box(x,h-.15,z,.211,.189,.241,bronze)
+      part(gem,gold,x,h+.119,z,.091,.185,.086)
+    }
+    for(const y of [.261,h-.122]){
+      box(0,y,z,w+.19,.178,.174,oak)
+      box(0,y-.065,z+.096,w,.029,.026,gold)
+    }
+  }
+  function candle(x,y,z,h=.27){
+    rod(x,y+h/2,z,.049,h,wax)
+    rod(x,y+.02,z,.087,.051,bronze)
+    light(x,y+h+.088,z,.042,.103)
+  }
+  function flames(x,y,z){
+    for(let i=-2;i<=2;i++){
+      const b=.43-.079*Math.abs(i)
+      part(cap,red,x+i*.147,y+b*.5,z,.196,b,.144,-i*.21)
+      light(x+i*.147,y+b*.61,z+.1,.101,b*.92)
+    }
+  }
+  function chain(x,y,z,h){
+    const n=Math.max(1,Math.round(h/.163))
+    for(let i=0;i<n;i++)part(link,i%2?bronze:gold,x,y+(i+.5)*h/n,z,.066,.118,.108,0,0,i%2*.99)
+  }
+  function shield(x,y,z,r){
+    rod(x,y,z,r,.144,blue,0,half)
+    rim(x,y,z+.086,r)
+    moon(x,y,z+.113,r*.478)
+    for(let j=0;j<8;j++){
+      const t=j*PI/4
+      part(gem,bronze,x+cos(t)*r*.791,y+sin(t)*r*.791,z+.1,.041)
+    }
+  }
+  function wings(x,y,z,r){
+    for(const s of sides)for(let i=0;i<5;i++){
+      const a=-s*(i*.151+.034)
+      part(s>0?k.pinion:k.leftPinion,i%2?slate:silver,x+s*.103*r,y-i*.069*r,z+.014*i,.42*r,(1.49-.114*i)*r,.39*r,a)
+    }
+  }
+  function table(h=1,w=2.28){
+    for(const s of sides){
+      for(const t of sides){
+        box(s*(w/2-.17),h/2,t*.37,.132,h,.137,ebony)
+        box(s*(w/2-.17),.126,t*.37,.165,.093,.169,bronze)
+      }
+      box(0,.301,s*.37,w-.24,.083,.132,oak)
+    }
+    for(let j=-1;j<=1;j++)box(0,h-.081,j*.354,w,.162,.344,j?oak:0x9f6044)
+    for(const s of sides)box(s*(w/2-.08),h-.078,0,.084,.166,1.069,bronze)
+  }
+  function roll(x,y,z,r=.088){
+    rod(x,y+r,z,r,.69,wax,0,half)
+    rod(x,y+r,z,r*1.04,.106,red,0,half)
+  }
+  function cask(x,y,r){
+    part(barrel,oak,x,y,0,r,r,1.1)
+    for(const s of sides){
+      const z=s*.542
+      rod(x,y,z,r*.826,.026,ebony,0,half)
+      rim(x,y,z*1.017,r*.865,bronze)
+      rim(x,y,s*.32,r*.967,iron)
+    }
+    rod(x,y-.21*r,.592,.057,.121,gold,0,half)
+    for(const s of sides)box(x+s*r*.36,y,.558,.024,r*1.438,.027,oak)
+  }
+  function flasks(y,n){
+    for(let j=0;j<n;j++){
+      const x=(j-(n-1)*.5)*.343,h=.379+.071*(j%3)
+      part(flask,[red,0x287577,0x713456][j%3],x,y,.052,.126,h,.126)
+      rod(x,y+h,.052,.056,.095,bronze)
+      rod(x,y+h*.36,.052,.128,.081,wax)
+    }
+  }
+  function recess(w,h){
+    part(k.ogive,blue,0,0,-.239,w,h,.167)
+    part(k.archivolt,slate,0,0,-.09,w,h,.278)
+    part(k.giltRib,gold,0,0,-.072,w,h,.048)
+    for(const s of sides)part(k.clusteredPier,slate,w*s,0,-.17,.11,h*.622,.157)
+  }
+  function spool(x,y,z,r,w,angle=0){
+    rod(x,y,z,r,w,oak,angle)
+    for(const s of sides)rod(x-s*sin(angle)*w*.49,y+s*cos(angle)*w*.49,z,r*1.273,.084,bronze,angle)
+    for(let i=-3;i<=3;i++)rod(x-sin(angle)*i*w*.113,y+cos(angle)*i*w*.113,z,r*1.06,w*.093,0xb28752,angle)
+  }
+  function firebox(h){
+    recess(1.12,h)
+    for(const s of sides){
+      box(.81*s,.576,0,.37,1.152,.78,slate)
+      rod(0,.39,s*.109,.118,1.11,ebony,half+s*.277)
+    }
+    box(0,.092,.106,2.33,.184,.974,iron)
+    box(0,1.277,0,2.298,.262,.81,iron)
+    box(0,1.418,.007,2.356,.072,.853,bronze)
+    flames(0,.482,.126)
+  }
+  function draw(key){
+    switch(key){
+    case 'eagle':
+    case 'beast':
+    case 'wing':
+      foot(1.35,.974)
+      if(key!=='beast')wings(0,1.397,-.192,1)
+      if(key==='wing'){
+        part(gem,red,0,1.475,.022,.349,.661,.274)
+        light(0,1.51,.24,.081,.28,ruby)
+      }else{
+        part(sphere,slate,0,1.53,0,.357,.647,.302)
+        part(k.helm,silver,0,2.014,.146,.22,.306,.195)
+        part(k.ravenBill,key==='beast'?bronze:gold,0,1.948,.26,.274,.277,.211)
+        for(const s of sides){
+          part(k.grilleSpike,bronze,s*.175,.983,.18,.88,.73,1)
+          light(s*.157,2.133,.364,.048,.054,key==='beast'?ruby:ice)
+          if(key==='beast')part(k.thorn,iron,s*.09,1.88,-.102,.57,.958,.225,-s*.26,0,s<0?PI:0)
+        }
+      }
+      break
+    case 'votive':
+      frame(2.16,2.568,-.365)
+      for(let i=0;i<3;i++){
+        const y=.491+.611*i,z=.336-i*.291
+        box(0,y,z,2.18,.108,.324,bronze)
+        for(let j=-4;j<=4;j++)candle(j*.22,y+.054,z,.223+.132*cos(j*2+i))
+      }
+      moon(0,2.729,-.347,.308)
+      break
+    case 'standard':
+    case 'pennant':
+      for(const s of sides){
+        const x=s*.678,h=key==='standard'?4.38:3.16+.266*s
+        pole(x,h)
+        part(k.plinth,iron,x,0,0,.308,.267,.335)
+        box(x,h-.359,0,1.227,.081,.102,gold)
+        part(k.pennon,gold,x,h-2.871,.103,.527,2.5,.52)
+        part(k.pennon,s<0?red:blue,x,h-2.79,.136,.49,2.419,.53)
+        moon(x,h-1.28,.184,.244)
+        star(x,h-1.873,.19,.139)
+      }
+      break
+    case 'shrine':
+    case 'reliquary':
+    case 'alcove':
+      recess(1.035,3.55)
+      foot(2.09,key==='alcove'?.58:1)
+      if(key==='alcove')box(0,.61,.062,1.87,.118,.79,red)
+      else{
+        rim(0,2.14,.055,.774)
+        if(key==='shrine')moon(0,2.121,.103,.611)
+        else star(0,2.14,.099,.545)
+        light(0,1.99,.183,.119,.316,key==='shrine'?ruby:ice)
+      }
+      for(const s of sides)for(let j=0;j<3;j++)candle(s*(.58+j*.157),key==='alcove'?.67:1,.151,.217+j*.141)
+      break
+    case 'censer':
+    case 'kettle':
+      frame(2.04,2.83)
+      for(const s of sides)chain(s*.402,1.16,0,1.56)
+      part(bowl,key==='kettle'?iron:bronze,0,.779,0,.604,.801,.564)
+      rim(0,1.267,0,.593,gold,half)
+      if(key==='kettle')flames(0,.35,.091)
+      else{
+        part(cap,bronze,0,1.462,0,.589,.437,.533)
+        part(gem,gold,0,1.729,0,.088,.184,.088)
+        for(let i=-2;i<=2;i++)light(.151*i,1.398,.381-.026*i*i,.043,.074)
+      }
+      break
+    case 'spears':
+    case 'shield':
+      frame(2.39,key==='spears'?1.797:2.221)
+      for(let i=-2;i<=2;i++){
+        const x=.44*i
+        if(key==='spears'){
+          rod(x,1.666,0,.051,2.883,oak)
+          for(const y of [.412,1.692,3.036])rod(x,y,0,.076,.145,gold)
+          part(gem,silver,x,3.46,0,.133,.439,.104)
+          part(k.pennon,red,x+.051,2.19,.061,.128,.816,.27,.151)
+        }else if(Math.abs(i)<2)shield(i*.781,1.19,.044,.377)
+      }
+      if(key==='shield')box(0,1.19,-.103,2.424,.139,.167,bronze)
+      break
+    case 'armor':
+      foot(1.44,.481)
+      for(const s of sides){
+        const a=.214*s
+        rod(a,1.024,0,.134,1.038,iron)
+        part(k.helm,silver,a,.478,.129,.112,.157,.176)
+        part(k.gorget,silver,a,.657,.014,.088,.307,.094)
+        part(gem,bronze,a,1.116,.117,.128,.187,.106)
+        rod(s*.445,2.002,0,.103,.898,iron,s*.064)
+        part(k.pauldron,silver,s*.419,2.239,0,.155,.167,.169,s*.261)
+        part(k.gorget,bronze,s*.463,1.646,.073,.071,.213,.073)
+      }
+      part(k.cuirass,slate,0,1.499,0,.164)
+      part(k.breastplate,silver,0,1.948,0,.164)
+      part(k.binding,gold,0,1.812,0,.334,.068,.331)
+      part(k.gorget,iron,0,2.341,0,.156,.263,.156)
+      part(k.cheek,slate,0,2.55,0,.177)
+      part(k.helm,silver,0,2.832,0,.177)
+      part(k.visorSlit,iron,0,2.782,.023,.181,.276,.177)
+      part(k.crest,red,0,2.906,0,.263,.301,.288,0,0,half)
+      moon(0,2.166,.399,.126)
+      break
+    case 'chart':
+    case 'bench':
+    case 'banquet':
+    case 'seal':
+      table()
+      candle(-.919,1,-.276,.422)
+      candle(.891,1,-.276,.356)
+      if(key==='banquet'){
+        for(let i=-1;i<=1;i++){
+          rod(i*.66,1.057,.187,.238,.068,silver)
+          part(k.cup,gold,i*.66,1,-.237,.677)
+        }
+      }else if(key==='bench'){
+        part(gem,silver,-.252,1.047,.017,.736,.049,.091)
+        rod(.641,1.061,.017,.051,.464,ebony,half)
+        box(.436,1.087,.017,.083,.106,.474,gold)
+        rod(.749,1.091,.299,.049,.622,oak,1.279)
+        box(.474,1.107,.386,.201,.209,.291,iron)
+      }else{
+        box(0,1.014,0,1.239,.019,.811,wax)
+        for(const s of sides)roll(s*.629,1.021,0)
+        if(key==='seal'){
+          rod(0,1.077,0,.297,.09,red)
+          part(k.urn,gold,0,1.108,0,1.221,1.187,1.221)
+          roll(.461,1.02,.078)
+        }else{
+          rim(0,1.034,0,.31,bronze,half)
+          part(k.star,red,0,1.039,0,.249,.249,.032,0,-half)
+          for(let i=0;i<4;i++)box(-.413,1.033,.126*i-.204,.248,.004,.019,ebony)
+        }
+      }
+      break
+    case 'ruin':
+      foot(1.09,.367)
+      part(k.clusteredPier,slate,0,.367,-.062,.386,1.73,.407)
+      for(const s of sides){
+        part(k.plinth,silver,s*.158,2.026,-.089,.154,.279+s*.142,.299,s*.13)
+        part(k.clusteredPier,slate,s*.682,.249,.294,.26,.581,.254,-s*half)
+      }
+      box(0,.521,0,.889,.112,.841,bronze)
+      break
+    case 'brazier':
+      foot(1.13,.421)
+      for(const s of sides)rod(s*.287,.812,0,.101,.986,iron,-s*.268)
+      part(bowl,iron,0,1.079,0,.749,.913,.532)
+      rim(0,1.612,0,.632,bronze,half)
+      flames(0,1.567,0)
+      break
+    case 'sphere':
+    case 'vane':
+    case 'sunclock':
+      foot(1.5,.639)
+      rod(0,1.204,0,.104,1.129,bronze)
+      if(key==='sphere'){
+        part(sphere,blue,0,2,0,.521)
+        for(let i=0;i<3;i++)part(hoop,i===1?silver:gold,0,2,0,1.063-i*.083,1.063-i*.083,.884,.54*i,.31*i,.52*i)
+        rod(0,2,0,.043,2.367,gold,-.413)
+        light(.389,2.939,.16,.112,.151,ice)
+      }else if(key==='vane'){
+        rod(0,2.23,0,.061,2.695,iron)
+        rod(0,2.475,0,.041,2.014,gold,half)
+        rod(0,2.475,0,.046,1.021,gold,0,half)
+        part(gem,bronze,-.827,2.475,0,.409,.237,.111)
+        part(k.pinion,silver,.566,2.478,0,.433,.479,.173)
+        part(k.sun,gold,0,3.326,0,.409,.413,.37)
+      }else{
+        rod(0,1.379,0,.842,.104,slate,0,.563)
+        rim(0,1.421,0,.844,gold,half+.563)
+        part(cap,gold,0,1.672,.116,.133,.823,.135,0,.563)
+        for(let i=0;i<12;i++){
+          const t=i*PI/6
+          box(.706*cos(t),1.458-.381*sin(t),.045+.593*sin(t),.061,.064,.061,gold)
+        }
+      }
+      break
+    case 'lantern':
+    case 'torch':
+      foot(1.196,.278)
+      pole(0,3.432,-.245,.112,iron)
+      for(let j=-1;j<=1;j++){
+        const y=2.579-.688*Math.abs(j),x=j*.822
+        box(x*.5,y+.432,-.15,Math.abs(x)+.22,.088,.213,bronze)
+        if(key==='torch'){
+          rod(x,y+.059,0,.084,.992,oak,.216*j)
+          part(bowl,iron,x,y+.411,0,.226,.35,.222)
+          light(x,y+.821,.036,.137,.374)
+        }else{
+          for(const s of sides){
+            rod(x+s*.154,y,0,.033,.585,iron)
+            rod(x,y+s*.289,0,.243,.075,bronze)
+          }
+          part(cap,gold,x,y+.371,0,.247,.17,.244)
+          light(x,y,0,.162,.291)
+        }
+      }
+      break
+    case 'scroll':
+    case 'crescent':
+    case 'phase':
+      foot(2.161,.787)
+      if(key==='phase'){
+        for(const s of sides)pole(s*1.22,1.889)
+        box(0,1.357,0,2.431,.674,.172,blue)
+        for(let i=-2;i<=2;i++){
+          if(!i)rod(0,1.357,.114,.19,.071,gold,0,half)
+          else part(k.moon,silver,.477*i,1.357,.119,.2,.2,.121,i<0?.83:3.971)
+        }
+      }else if(key==='crescent'){
+        moon(0,1.819,.034,1.052)
+        rim(0,1.906,-.104,1.11,bronze)
+        part(gem,red,0,1.957,0,.277,.578,.181)
+        light(0,1.898,.165,.052,.184,ruby)
+      }else{
+        part(k.clusteredPier,slate,0,.744,0,.277,1.884,.269)
+        for(const s of sides)part(k.volute,gold,0,1.684,0,1.141,1.483,.169,0,0,s<0?PI:0)
+        star(0,2.581,.307,.267)
+      }
+      break
+    case 'pipe':
+    case 'organ':
+      frame(2.388,2.384)
+      for(let i=-3;i<=3;i++){
+        const x=i*.317,h=3.983-.472*Math.abs(i)
+        rod(x,h*.5+.238,0,.134,h,i%2?bronze:slate)
+        for(const y of [.429,1.428,h+.2])rod(x,y,0,.154,.087,gold)
+        rod(x,h+.245,0,.114,.022,iron)
+        box(x,h-.167,.134,.137,.284,.018,iron)
+      }
+      if(key==='organ'){
+        box(0,.656,.212,2.26,1.12,.481,ebony)
+        for(let i=-11;i<=11;i++){
+          box(i*.093,1.252,.347,.086,.068,.372,wax)
+          if(i%3)box(i*.093+.043,1.313,.259,.042,.067,.23,iron)
+        }
+      }
+      break
+    case 'feather':
+      foot(1.595,.421)
+      for(const s of [-1,0,1]){
+        const x=s*.207,h=3.171-Math.abs(s)*.549,a=-s*.227
+        part(k.pinion,s?slate:silver,x,.413,0,.339,h,.343,a)
+        part(k.rachis,gold,x,.411,.027,.34,h,.354,a)
+      }
+      for(const y of [.616,.787])box(.131,y,.124,.891,.087,.257,gold)
+      break
+    case 'coffer':
+    case 'lock':
+      for(const [x,y,w] of (key==='lock'?[[0,0,1.932]]:[[-.466,0,1.427],[.788,0,.915],[-.274,.787,1.217]])){
+        box(x,y+.389,0,w,.779,.854,ebony)
+        for(const s of sides){
+          box(x+w*s*.36,y+.391,0,.097,.799,.881,bronze)
+          box(x,y+.397+s*.271,0,w+.049,.067,.878,bronze)
+        }
+        box(x,y+.441,.463,.249,.243,.079,gold)
+        for(const j of [-1,0,1])part(gem,iron,x+j*.281,y+.13,.442,.031)
+      }
+      if(key==='lock'){
+        part(arc,gold,0,.774,0,.668,.529,1.837)
+        rim(0,.46,.508,.232)
+        rod(0,.53,.512,.082,.066,iron,0,half)
+        part(cap,iron,0,.397,.513,.068,.181,.052)
+      }else for(const s of sides)roll(.802+s*.124,.786,.015,.111)
+      break
+    case 'winch':
+    case 'rope':
+      for(const s of sides){
+        const x=s*.818
+        box(x,.714,0,.193,1.428,.228,ebony)
+        box(x,.136,0,.304,.272,1.046,oak)
+        rod(x,1.189,0,.191,.286,gold,half)
+      }
+      box(0,.359,0,1.604,.169,.243,oak)
+      spool(0,1.189,0,.369,1.44,half)
+      if(key==='winch'){
+        part(k.ratchet,bronze,1.028,1.189,0,1.391,1.391,1.133,0,0,half)
+        rod(1.181,1.594,0,.052,.344,gold,half)
+      }else for(let i=0;i<5;i++)rim(-.251,.054+i*.051,.241,.338,0xc08b56,half)
+      break
+    case 'chalice':
+      foot(1.528,.598)
+      part(taper,gold,0,1.224,0,.177,1.321,.174)
+      for(const [y,r] of [[.668,.449],[1.231,.27],[1.728,.333]])rod(0,y,0,r,.113,bronze)
+      part(bowl,bronze,0,1.811,0,.906,1.447,.627)
+      rod(0,2.662,0,.573,.071,red)
+      for(const s of sides){
+        rim(s*.809,2.306,0,.306)
+        part(k.thorn,gold,0,1.09,0,.466,.852,.129,0,0,s<0?PI:0)
+      }
+      for(let i=-2;i<=2;i++)part(gem,red,i*.293,2.479,.601-.048*i*i,.101,.176,.084)
+      break
+    case 'pew':
+    case 'stool':
+      if(key==='pew'){
+        frame(2.22,1.492,-.36)
+        box(0,.54,0,2.201,.159,.786,oak)
+        box(0,.657,.048,1.94,.114,.619,red)
+        for(let j=-4;j<=4;j++)box(j*.239,1,-.354,.214,.703,.097,j%2?oak:ebony)
+        for(const s of sides)box(s*1.042,.916,0,.147,.106,.869,bronze)
+      }else for(const s of sides){
+        for(let i=0;i<3;i++){
+          const a=i*tau/3
+          rod(.55*s+.24*cos(a),.341,.24*sin(a),.061,.689,oak)
+        }
+        rim(.55*s,.213,0,.241,bronze,half)
+        rod(.55*s,.681,0,.387,.126,ebony)
+        rod(.55*s,.78,0,.352,.1,s===1?blue:red)
+      }
+      break
+    case 'shelf':
+    case 'bottles':
+      frame(2.249,2.663,-.349)
+      for(let j=0;j<3;j++){
+        const y=.246+j*.768
+        box(0,y,0,2.297,.099,.824,oak)
+        if(key==='bottles')flasks(y+.049,6)
+        else for(let i=-4;i<=4;i++){
+          const h=.454+.118*cos(7*i+j),x=i*.216
+          box(x,y+.048+h*.5,.046,.198,h,.501,[blue,ebony,red,oak][(i+4+j)%4])
+          box(x,y+.12,.301,.19,.031,.016,gold)
+          box(x,y+h,.301,.19,.027,.016,gold)
+        }
+      }
+      break
+    case 'chain':
+    case 'hook':
+      frame(2.289,3.421)
+      for(const a of [-1,0,1]){
+        const x=.758*a,y=1.091+.43*a
+        chain(x,y,-.106,3.33-y)
+        if(key==='hook'){
+          const hook=tube([[0,0,0],[0,-.433,0],[.206,-.541,0],[.375,-.4,0],[.317,-.289,0]],.063)
+          part(hook,bronze,x,y,-.106,1)
+        }else rim(x,y-.198,-.105,.227)
+      }
+      break
+    case 'candelabrum':
+      foot(1.114,.317)
+      pole(0,2.52,0,.083,bronze)
+      for(let i=-2;i<=2;i++){
+        const x=i*.497,y=2.791-.193*Math.abs(i)
+        rod(x,(y+1.628)*.5,0,.039,y-1.628,gold)
+        rod(x,y,0,.151,.067,gold)
+        candle(x,y+.037,0,.393)
+        if(i)part(k.volute,bronze,0,1.391,0,Math.abs(x)*1.12,.78,.093,0,0,i<0?PI:0)
+      }
+      box(0,1.647,0,2.066,.066,.084,gold)
+      break
+    case 'portcullis':
+      frame(2.43,3.003)
+      for(let j=-3;j<=3;j++){
+        const x=j*.313
+        box(x,1.813,0,.092,2.15,.108,iron)
+        part(k.grilleSpike,bronze,x,.749,0,.773,.97,.684,PI)
+      }
+      for(const y of [1.204,2.061,2.794]){
+        box(0,y,.016,2.434,.104,.123,iron)
+        for(const s of sides)part(gem,gold,s*.946,y,.084,.064)
+      }
+      break
+    case 'hearth':
+    case 'forge':
+      firebox(3.42)
+      if(key==='hearth')moon(0,2.08,-.08,.366)
+      else{
+        for(const s of sides)box(s*.35,2.456,.046,.081,1.982,.112,iron,-s*.36)
+        part(k.ratchet,bronze,0,2.263,.152,.77,.77,.684)
+      }
+      for(const s of sides)candle(s*.888,1.457,.097)
+      break
+    case 'fan':
+      foot(1.464,.613)
+      for(let j=-6;j<=6;j++){
+        const a=j*.191
+        part(k.escutcheon,j%2?red:ebony,0,.578,-.011*Math.abs(j),.153,1.324,.076,a)
+        box(-.623*sin(a),.579+.623*cos(a),.048,.034,1.318,.045,gold,a)
+        star(-1.156*sin(a),.579+1.156*cos(a),.089,.064)
+      }
+      rod(0,.663,.067,.166,.143,bronze,0,half)
+      break
+    case 'mirror':
+      foot(1.951,.493)
+      for(const s of sides){
+        pole(s*.966,2.502)
+        rod(s*.833,1.841,0,.102,.326,gold,half)
+      }
+      part(disc,0x658aa6,0,1.879,0,.808,1.359,1)
+      for(const w of [.808,.884])part(hoop,gold,0,1.879,.013,w,w*1.682,1)
+      for(const s of sides)box(.292*s,1.88,.026,.031,1.414,.012,silver,-.366)
+      star(0,3.321,.06,.204)
+      break
+    case 'loom':
+    case 'hide':
+      frame(2.227,2.834)
+      for(let i=-5;i<=5;i++){
+        const x=i*.181
+        rod(x,1.437,-.144,.015,2.371,wax)
+        if(key==='loom'){
+          box(x,1.182,-.067,.163,1.633,.067,i%3?red:bronze)
+          box(x,1.78,.016,.163,.059,.077,gold)
+        }
+      }
+      if(key==='loom'){
+        spool(0,.527,.043,.139,1.967,half)
+        box(0,1.424,.073,2.303,.083,.09,ebony,-.084)
+        moon(0,1.194,.009,.349)
+      }else{
+        part(cloth,0x9e6b44,0,.462,-.032,1.819,1.99,1.686)
+        for(const s of sides)for(let j=0;j<5;j++)box(s*.978,.653+j*.38,-.101,.297,.041,.054,bronze,s*.24)
+      }
+      break
+    case 'telescope':
+      for(const s of sides)rod(.432*s,.861,0,.056,1.896,bronze,s*.46)
+      rod(0,.821,-.236,.057,1.72,bronze,0,.29)
+      rim(0,1.041,0,.368,iron,half)
+      rod(0,1.568,0,.172,.448,gold,0,half)
+      const a=1.127
+      for(const [u,r,h,c] of [[-.631,.247,.796,blue],[.12,.183,.721,bronze],[.677,.118,.413,ebony],[-1.039,.292,.111,gold],[-1.102,.238,.022,frost],[.91,.159,.124,gold]]){
+        rod(u*sin(a),1.846-u*cos(a),0,r,h,c,a)
+      }
+      break
+    case 'flagstone':
+    case 'tablet':
+      foot(1.924,.323)
+      part(k.ogive,slate,0,.298,.098,.716,2.286,.331)
+      part(k.archivolt,bronze,0,.29,.124,.722,2.276,.264)
+      if(key==='tablet'){
+        for(let j=0;j<7;j++)box(0,.716+j*.143,.122,.787+.218*sin(j*3),.034,.037,gold)
+        star(0,2.01,.135,.246)
+      }else{
+        moon(0,1.566,.205,.433)
+        for(const s of sides)part(k.pinnacle,silver,s*.844,.278,0,.201,1.49,.209)
+      }
+      break
+    case 'dummy':
+      foot(1.598,.256,oak)
+      pole(0,2.897,0,.122)
+      box(0,1.996,.089,2.226,.197,.185,oak)
+      rod(0,1.949,.138,.694,.273,0xb27d41,0,half)
+      for(const r of [.214,.434,.656])rim(0,1.949,.284,r,red)
+      part(gem,gold,0,1.949,.304,.092)
+      break
+    case 'harp':
+      foot(2.013,.248,ebony)
+      part(tube([[-.756,.27,0],[-.986,2.037,0],[-.973,2.864,0],[-.422,2.731,0],[.246,2.069,0],[.906,2.292,0],[.577,1.442,0],[-.276,.281,0]],.109,8,36),bronze,0,0,0,1)
+      for(let i=0;i<12;i++){
+        const x=-.752+i*.132,lo=.311+Math.max(0,x+.273)*1.38,hi=2.879-.872*Math.sin(i*.167)**2
+        rod(x,(lo+hi)/2,0,.012,hi-lo,gold)
+        part(gem,wax,x,hi,.111,.039)
+      }
+      break
+    case 'portrait':
+    case 'frame':
+      for(let j=0;j<(key==='portrait'?1:2);j++){
+        const x=j*.456-.218,h=2.643-j*.68,z=j*.22-.104
+        for(const s of sides){
+          box(x+s*.829,h*.5,z,.162,h,.166,bronze)
+          box(x+s*.746,h*.5,z+.079,.041,h,.061,gold)
+          box(x,h*.5+s*(h*.5-.067),z,1.757,.143,.171,gold)
+          star(x+s*.826,h-.11,z+.096,.116)
+        }
+        if(key==='portrait')part(plane,0xffffff,x,h*.5,z,1.516,h-.23,1,0,0,0,m.artworks[2])
+      }
+      break
+    case 'well':
+    case 'basin':
+      foot(1.842,.358)
+      part(k.basin,slate,0,.296,0,.913,.727,.496)
+      part(drum,frost,0,.886,0,.939,.051,.469)
+      if(key==='well'){
+        frame(2.089,2.807,-.151)
+        spool(0,2.403,0,.211,1.901,half)
+        chain(0,.941,.084,1.46)
+      }else{
+        rod(0,1.478,-.416,.077,1.583,bronze)
+        rod(0,2.196,-.203,.084,.538,gold,0,half)
+        rod(0,1.523,.047,.033,1.257,frost)
+        for(let j=0;j<4;j++)light(0,1.077+j*.243,.037,.063,.119,ice)
+      }
+      break
+    case 'crown':
+      foot(1.739,1.145)
+      rod(0,1.378,0,.565,.458,bronze)
+      for(let i=0;i<9;i++){
+        const a=i*tau/9,x=.56*cos(a),z=.56*sin(a),h=i%3?.296:.555
+        part(cap,gold,x,1.568+h*.5,z,.204,h,.204)
+        part(gem,red,x,1.616+h,z,.084,.135,.084)
+      }
+      rim(0,1.236,0,.563,gold,half)
+      break
+    case 'rose':
+      foot(2.186,.528)
+      for(let i=-3;i<=3;i++){
+        const x=i*.307,y=1.31+.32*cos(i*4),z=.25*sin(i*3)
+        rod(x,(y+.485)*.5,z,.024,y-.484,0x487260)
+        for(const s of sides)part(gem,0x416052,x+s*.093,.477+(y-.477)*.55,z,.067,.189,.072,-s*.833)
+        for(let j=0;j<6;j++){
+          const a=j*PI/3
+          part(gem,j%2?red:0xe34a51,x+.095*cos(a),y+.086*sin(a),z,.084,.152,.114,a)
+        }
+        part(gem,gold,x,y,z+.109,.061)
+      }
+      break
+    case 'urn':
+      for(const s of sides){
+        const x=.527*s,r=1.45+.267*s
+        part(k.urn,s===1?blue:slate,x,0,0,r,r*1.542,r)
+        rod(x,r*.919,0,r*.209,.101,gold)
+        part(gem,bronze,x,r*.953+.103,0,.087,.186,.087)
+        for(const t of sides)rim(x+t*r*.209,r*.592,0,.143,bronze)
+      }
+      break
+    case 'throne':
+      recess(1.017,4.235)
+      part(k.pennon,red,0,.57,-.044,.784,3.139,.398)
+      part(k.crownMark,gold,0,3.19,.015,.586,.426,.091)
+      foot(2.023,.898,iron)
+      box(0,.944,.057,1.62,.159,.904,red)
+      for(const s of sides){
+        pole(.914*s,2.374,-.116,.092,bronze)
+        box(s*.864,1.463,.21,.231,.19,.845,gold)
+        part(k.ravenBill,bronze,s*.859,1.359,.498,.214,.241,.134)
+        rod(s*.859,1.099,.342,.087,.621,iron)
+      }
+      break
+    case 'hourglass':
+      foot(1.479,.48)
+      for(const s of sides){
+        rod(s*.629,1.56,0,.062,2.206,gold)
+        rod(0,1.56+s*1.021,0,.717,.127,bronze)
+        part(cap,s<0?gold:frost,0,1.56+s*.483,0,.535,.971,.535,s>0?PI:0)
+      }
+      rim(0,1.586,0,.108)
+      break
+    case 'arrow':
+      pole(0,2.659)
+      for(const s of sides){
+        box(0,1.786+s*.34,.102,1.826,.48,.195,s>0?red:blue)
+        for(const t of sides)box(s*.763,1.786+s*.337+t*.117,.219,.377,.067,.043,gold,-t*s*.71)
+        star(0,1.786+s*.336,.223,.13)
+      }
+      break
+    case 'barricade':
+      for(const x of [-.953,0,.953]){
+        box(x,.819,0,.171,1.732,.161,oak,.132)
+        part(cap,iron,x-.119,1.829,0,.14,.307,.138)
+      }
+      for(const s of sides){
+        box(0,.809,.176+s*.082,2.565,.193,.113,ebony,s*.387)
+        for(const t of sides)part(gem,gold,s*.917,.807+t*.379,.319,.061)
+      }
+      break
+    case 'tent':
+      for(const s of sides){
+        pole(s*1.159,2.509)
+        part(plane,s<0?red:blue,0,2.206,s*.314,2.52,.912,1,0,half+s*.827)
+        box(0,.367,s*.356,2.134,.123,.13,ebony)
+        for(const t of sides)box(s*.936,.231,t*.298,.096,.463,.091,oak)
+      }
+      box(0,.493,0,2.136,.174,.846,red)
+      part(k.slab,wax,-.722,.641,0,.488,.177,.708)
+      rod(0,2.524,0,.066,2.613,bronze,half)
+      break
+    case 'pinnacle':
+      foot(1.516,.367)
+      part(k.pinnacle,slate,0,.365,0,.459,4.986,.451)
+      for(const s of sides)part(k.pinnacle,silver,.619*s,.178,0,.181,2.517,.183)
+      for(const y of [.533,1.054,1.509])rod(0,y,0,.487,.097,bronze)
+      break
+    case 'gutter':
+      for(const s of sides){
+        box(.811*s,.473,0,.171,.946,.672,slate)
+        box(0,1.038,s*.312,2.63,.385,.077,bronze)
+        box(0,1.256,s*.312,2.657,.081,.12,gold)
+      }
+      box(0,.913,0,2.63,.081,.61,iron)
+      box(0,1.032,0,2.61,.081,.567,0x862b40)
+      for(const s of sides)part(k.grilleSpike,bronze,s*.809,.096,.356,.819,1.698,.364)
+      break
+    case 'anvil':
+      foot(1.326,.651,oak)
+      part(k.plinth,iron,0,.647,0,.536,.141,.269)
+      box(0,.951,0,.543,.366,.381,iron)
+      part(k.slab,slate,0,1.209,0,1.188,.233,.534)
+      part(cap,slate,-.877,1.213,0,.198,.711,.229,half)
+      box(.491,1.446,0,.373,.249,.26,iron)
+      rod(.019,1.431,0,.057,.703,oak,half)
+      break
+    case 'cage':
+      foot(1.437,.518)
+      for(const y of [.569,2.025])rim(0,y,0,.642,bronze,half)
+      for(let i=0;i<12;i++){
+        const a=i*PI/6
+        rod(.632*sin(a),1.282,.632*cos(a),.028,1.475,gold)
+        if(i<6)part(arc,bronze,0,2.02,0,.687,.343,.613,0,0,a)
+      }
+      rod(0,1.089,0,.044,1.296,oak,half)
+      rim(0,2.766,0,.121)
+      break
+    case 'nest':
+      foot(1.702,.669)
+      for(let i=0;i<15;i++){
+        const a=i*tau/15
+        part(drum,i%2?oak:ebony,.601*cos(a),.781+.092*sin(i*4),.433*sin(a),.083,1.107,.079,half+.174*sin(i*3),0,half-a)
+      }
+      for(const s of [-1,0,1])part(sphere,s?wax:frost,s*.294,.899,s?.151:-.18,.192,.287,.188)
+      break
+    case 'bucket':
+      for(const s of sides){
+        const x=s*.564
+        part(taper,oak,x,.391,0,.391,.763,.391,PI)
+        rim(x,.696,0,.397,bronze,half)
+        rim(x,.126,0,.331,iron,half)
+        part(arc,iron,x,.759,0,.419,.263,.612)
+        rod(x,.778,0,.353,.038,s===1?frost:ebony)
+      }
+      break
+    case 'fang':
+    case 'rib':
+      for(const s of sides){
+        const x=s*.879
+        part(k.plinth,iron,x,0,0,.371,.381,.488)
+        for(let j=0;j<(key==='rib'?3:1);j++){
+          const y=key==='rib'?2.582-j*.618:2.691
+          const tusk=rings([[0,.194,.193,0,0],[.301,.231,.221,0,0],[.81,.162,.153,0,-s*.111],[1.36,.083,.069,0,-s*.442],[1.58,.004,.006,0,-s*.752]],8,10)
+          part(tusk,wax,x,.361,j*.279-.202,1,y/1.58,.631)
+        }
+        rod(x,.431,-.071,.31,.168,gold)
+      }
+      break
+    case 'cask':
+      for(const s of sides){
+        box(s*.547,.078,0,.976,.156,1.194,ebony)
+        cask(s*.557,.697,.542)
+      }
+      cask(0,1.656,.531)
+      break
+    case 'arch':
+    case 'window':
+    case 'shutter':
+      recess(1.061,3.991)
+      if(key==='window'){
+        part(k.slit,0xc7d7fd,0,.197,-.202,.932,3.66,.026,0,0,0,m.glass)
+        part(k.tracery,silver,0,0,-.117,1.053,3.941,.113)
+      }else if(key==='shutter'){
+        for(let i=0;i<10;i++)part(cube,i%2?oak:ebony,0,.192+i*.268,-.034,2.094,.237,.127,0,.43)
+        for(const s of sides)box(s*.733,1.351,.108,.128,2.679,.093,iron)
+      }else{
+        part(k.tracery,slate,0,0,-.117,1.053,3.941,.113)
+        part(k.trefoil,gold,0,0,-.061,1.043,3.922,.073)
+      }
+      break
+    case 'chimney':
+      foot(1.653,.598)
+      for(let j=0;j<9;j++){
+        const w=1.33-.066*j
+        box(0,.74+j*.29,0,w,.277,.704,j%2?slate:iron)
+        box(j%2?.149:-.149,.74+j*.29,.355,.028,.279,.028,iron)
+      }
+      for(const y of [1.024,2.477,3.253])box(0,y,0,1.535-.189*y,.122,.825,bronze)
+      rod(0,3.47,0,.296,.426,iron)
+      part(cap,bronze,0,3.798,0,.593,.412,.559)
+      break
+    case 'pump':
+      foot(1.589,.326)
+      rod(-.323,1.324,0,.238,2.03,bronze)
+      rod(-.323,2.386,0,.126,.914,iron)
+      for(const y of [.511,1.729,2.289])rod(-.323,y,0,.285,.149,gold)
+      rod(.189,1.218,0,.116,1.018,bronze,half)
+      rod(.702,1.046,0,.122,.593,bronze)
+      rod(.122,2.669,0,.092,1.919,oak,1.325)
+      part(k.ratchet,iron,-.327,2.779,.046,.718,.718,1.327)
+      break
+    case 'bell':
+      frame(2.269,3.813)
+      chain(0,2.52,0,1.184)
+      part(k.lampBell,bronze,0,1.496,0,2.349,3.453,1.789)
+      part(hoop,gold,0,1.559,0,.814,.618,1,0,half)
+      part(k.garnet,red,0,1.047,0,.147,.681,.188)
+      light(0,1.155,.142,.047,.109,ruby)
+      break
+    case 'crystal':
+      foot(2.014,.232)
+      for(let j=-3;j<=3;j++){
+        const h=1.616-.276*Math.abs(j),x=j*.259,z=.278*cos(j*3)
+        part(gem,j%2?frost:silver,x,h*.754,z,.253,h,.262,-j*.139)
+        light(x,h*.813,z+.201,.061,h*.29,ice)
+      }
+      break
+    case 'bellows':
+      table(.722)
+      for(let j=0;j<7;j++)part(k.slab,j%2?ebony:red,0,.827+.108*j,0,1.551,.134,.817,.037*j)
+      box(.096,1.604,0,2.139,.151,.876,oak,.245)
+      rod(-.994,1.059,0,.108,.721,bronze,half)
+      rod(1.054,1.841,0,.077,.292,gold,0,half)
+      break
+    case 'horn':
+      foot(1.811,.443)
+      for(const s of sides)rod(.547*s,.849,0,.062,.838,bronze)
+      const horn=rings([[0,.049],[.253,.083],[.736,.108],[1.299,.168],[1.671,.237],[1.887,.407],[1.997,.543],[2,.469],[1.87,.332],[1.629,.143]],14,14)
+      part(horn,gold,-.846,1.006,0,1,1,1,-1.228)
+      part(hoop,bronze,1.04,1.673,0,.541,.541,.51,-1.228,half)
+      break
+    case 'bat':
+      foot(1.268,.431)
+      pole(0,2.394,-.149)
+      part(k.cellarBat,slate,0,.983,0,.227,1.527,.293)
+      for(const s of sides){
+        part(s<0?k.leftBatWing:k.batWing,red,0,1.972,0,1.344,1.653,.89)
+        part(s<0?k.leftBatHem:k.batHem,gold,0,1.972,.037,1.344,1.653,.89)
+        part(k.cellarEar,iron,s*.155,2.389,0,.176,.316,.144,-s*.267)
+        light(s*.088,2.364,.229,.041,.04,ruby)
+      }
+      break
+    case 'wheel':
+      frame(2.336,2.421)
+      part(k.ratchet,bronze,0,1.37,.036,2.602,2.602,1.88)
+      rim(0,1.37,.165,.856)
+      for(let i=0;i<4;i++)box(0,1.37,.211,.069,1.737,.143,iron,i*PI/4)
+      rod(0,1.37,.033,.181,.913,gold,0,half)
+      break
+    case 'press':
+      frame(2.302,3.396,0)
+      box(0,.365,0,2.525,.121,1.11,ebony)
+      rod(0,.954,0,.573,1.072,oak)
+      for(let i=0;i<18;i++){
+        const a=i*tau/18
+        part(cube,i%2?oak:ebony,.591*sin(a),.967,.591*cos(a),.167,1.058,.056,0,0,a)
+      }
+      for(const y of [.581,1.328])rim(0,y,0,.621,iron,half)
+      rod(0,1.549,0,.65,.147,bronze)
+      rod(0,2.526,0,.127,1.966,iron)
+      for(let j=0;j<13;j++)rod(0,1.718+j*.109,0,.157,.04,bronze,.14)
+      rod(0,3.555,0,.061,1.618,oak,half)
+      break
+    default: throw Error('Unknown outer wall fitting: '+key)
+    }
+  }
+  return key=>{
+    if(!cache.has(key)){
+      groups=new Map()
+      draw(key)
+      const meshes=[],bounds=new T.Box3()
+      for(const {mat,tint,bits} of groups.values()){
+        const g=join(bits)
+        g.computeBoundingBox()
+        bounds.union(g.boundingBox)
+        meshes.push({g,mat,tint})
+      }
+      const size=bounds.getSize(V()),center=bounds.getCenter(V())
+      for(const {g} of meshes)g.translate(-center.x,-bounds.min.y,-center.z)
+      cache.set(key,{meshes,size})
+    }
+    return cache.get(key)
+  }
+}

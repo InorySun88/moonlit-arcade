@@ -42,6 +42,9 @@ void main(){
   vec4 world=instanceMatrix*vec4(pos,1.);
   N=normalize(m*(dir/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
   tint=instanceColor;
+  #ifdef USE_COLOR
+    tint*=color;
+  #endif
   UV=uv;
   #ifdef DRAPE
     world.xyz+=N*(sin(world.y*3.8+world.x*.8+time*1.77)*.067+.073*sin(world.x*2.7+time*1.09))*pow(1.-uv.y,1.2);
@@ -327,6 +330,7 @@ export function lighting(scene,tex){
     return new T.ShaderMaterial({defines,uniforms:{...U,pattern:{value:map||null}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
   }
   const surfaces={
+    enamel:Object.assign(make('BRASS'),{vertexColors:true}),
     stone:make('ROCK',tex.wall),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
     flame:make('FLAME'),turn:make('BRASS TURN'),tide:make('TIDE'),floor:make('FLOOR',tex.slate),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
     glass:make('GLASS',tex.glass),ruby:make('GLASS RUBY',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),

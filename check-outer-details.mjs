@@ -42,6 +42,14 @@ for(const h of [0,4.48,8.96,13.44]){
   guard(1.9,21.48,h,1,0,h>13)
   guard(9.06,21.48,h,-1,0,h===0)
 }
+// The central pier, stool, workbench, suit and supplies have solid footprints.
+for(const [x,z] of [[-19,-11.4],[-22.48,-6.67],[-22.8,-5.42],[-25.22,-11.4],[-12.45,-11.4]]){
+  assert(!map.clear(x,z,.29,0,0),'walk through arms reserve furniture')
+}
+for(const t of map.zones.get(2).cells.filter(t=>t.cell<=2)){
+  const spot=outerChestSpot(map,t)
+  assert(Math.hypot(spot.x+20.45,spot.z+(t.cell===1?9.95:12.85))<.001,'reserve chest moved')
+}
 // The unopened and fully unlocked maps must both offer a stable flat spot in
 // every accessible event cell; the approach stays in the original cell/layer.
 const start=map.zones.get(0).cells[0]

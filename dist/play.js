@@ -342,6 +342,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
     const p=next&&handPlan(s,next,best)
     const foe=b.enemies[b.enemyIndex]
     const cue=next?.mantle?'化身就绪 · 清空热量':
+      p?.lanterns?p.note:
       p?.price?.mode==='solar'||p?.price?.mode==='cool'||p?.price?.changed?'热量 '+b.heat+'% → '+p.heat+'%':
       p?.vent?'回手 · 排热 '+(p.heatUsed-b.heatUsed)+'%':
       p?.payment?'支付 '+p.payment.amount+' 点生命值':
@@ -427,7 +428,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
       card.querySelector('small').textContent=why===heatLock?'过热中':why||(c.link?(p.heatCap===b.heatCap?'上限已满':'上限+100%')+' · '+(c.link.keep?'保留已排热量':'已排热量归零'):
         (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(p.note?p.note+' · ':'')+benefit(combo):p?.note||description(c).split(/。| · /)[0]))
       card.classList.toggle('enhanced',!!p?.boosted&&!why)
-      const target=c.link?'换武':c.targetSide==='self'?'自身':(p?.targetMode||c.targetMode)==='all'?'全体敌人':b.enemies[b.enemyIndex]?.name
+      const target=c.link?'换武':c.targetSide==='self'?'自身':m?.scatter?'每击随机':(p?.targetMode||c.targetMode)==='all'?'全体敌人':b.enemies[b.enemyIndex]?.name
       card.querySelector('.cardLabel').dataset.aim='◇ '+target
       order.push(card)
     }
@@ -461,7 +462,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
     const c=G.definition(s,id),reason=G.cardReason(s,i)
     const p=handPlan(s,c,i),rule=cardRule(c,p)
     const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id)
-    const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(c.move.finish?'终结技削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
+    const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
       b.freePractice&&!b.mirrorPractice&&!b.sunPractice?'自由试招，忽略起手门槛':''].filter(Boolean)
     box.dataset.i=i
     box.classList.toggle('lotusRule',c.move?.school==='lotus'||shadow(c.move))
@@ -897,6 +898,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
   function practiceTip(){
     if(trip.trial)return '热量试战　·　空格结束回合'
     if(trip.style==='sleight')return '1–9、0 固定手牌　·　盈袖抽牌后点选发动顺序'
+    if(trip.style==='swarm')return '1–9、0 固定手牌　·　每回合双槽全满，归蝶取牌请用流派试战'
     return '1–'+s.battle.hand.length+' 固定手牌　·　抽牌与取牌请用流派试战'
   }
   function rehearsal(free,watch,custom){

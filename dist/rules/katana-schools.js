@@ -47,6 +47,12 @@ cards[dusk]={...cards.arts_sleight_1,id:dusk,rarity:'R',art:'art/card_katana_mir
 moonlight.cards.splice(8,0,dusk)
 Object.assign(moonlight,{name:'月影流',en:'Moonshadow',tag:'寒月与砸落',rule:sunlight.rule,
   example:'023',turns:[[0,2,3].map(i=>moonlight.cards[i])],tip:'月牙起手，破闸排热，月涌转化已排热量攒满月影。闻潮浮空后用月蚀砸落。'})
+const swarm=disciplines.swarm,burial='arts_swarm_10'
+const swarmNames=['绯翅','蝶阵','薄翼','破茧','天际','翼展','逐影','归蝶','蝶葬','绯蝶·万灯']
+cards[burial]={...cards.arts_swarm_8,id:burial,art:'art/card_katana_kagenui.webp'}
+swarm.cards.splice(8,0,burial)
+Object.assign(swarm,{tag:'双影连击',rule:'需烈日或寒月。烈日使连击段数翻倍，寒月使费用减半。两者可叠加。万灯消耗满槽，借用其他武器的攻击牌。',
+  example:'068',turns:[[0,6,8].map(i=>swarm.cards[i])],tip:'用日影或月影攒满一槽。烈日下绯翅连中4击，逐影接8击，蝶葬再攻16次。'})
 
 // Start loss affects the entire follow-up. The mid-chain loss applies once per attack card.
 const hit=(heat,power,extra)=>({heat,power,open:heat<=14?0:heat<=18?5:12,loss:heat<=15?4:heat<=20?6:8,...extra})
@@ -79,11 +85,11 @@ export const moves={
     riposte(100,0,'over'),hit(0,120,{use:25,obsidian:true}),hit(10,60,{chilian:true})
   ],
   swarm:[
-    hit(12,36,{hits:2,lift:1}),hit(16,31,{hits:3,when:'two',plus:14}),
-    aid(10,70,{draw:1,focus:15}),hit(10,28,{hits:2,when:'three',plus:25,draw:1}),
-    hit(15,45,{hits:2,when:'air',plus:24}),heavy(20,21,55,{hits:2,all:true,when:'three',plus:24}),
-    hit(17,37,{hits:3,when:'five',plus:20}),heavy(42,23,42,{hits:5,when:'five',plus:17}),
-    end('fixed',65,103,{hits:5,when:'five',plus:36})
+    hit(20,50,{hits:2,ramp:10}),hit(24,40,{hits:4,scatter:true}),
+    riposte(40,0,'dodge',{heat:30,all:false,hits:3}),hit(32,40,{hits:4,breaker:true}),
+    hit(0,130,{use:20,drain:.2}),hit(20,55,{wings:true,hits:2}),
+    hit(0,30,{use:30,chase:true}),hit(0,40,{use:20,hits:2,retrieve:true}),
+    hit(0,20,{use:40,hits:8,burial:true}),{heat:0,finish:'lanterns'}
   ],
   sleight:[
     hit(25,90,{crescent:true}),hit(25,90,{moonGate:true}),hit(0,105,{use:20,flood:true}),
@@ -297,12 +303,27 @@ function moonRule(m){
   if(m.sleeve)return common+'手中全部月影牌送墓并抽等量牌。自选顺序发动本次送墓的牌，每张固定升温15%。过热或无热量也继续，无法生效时仍付费。全部结算后清空月影。'
   return common+'单体100%并浮空。若目标已浮空，改为将全部月影转为日影，蓄力砸落。每溢出1点日影，本击威力提高10个百分点。'+slamRule
 }
+function swarmRule(m){
+  const need='① 需拥有「烈日」或「寒月」。\n'
+  if(m.finish)return need+'② 烈日耗尽日影，从热切武器牌组随机取5张攻击牌。寒月耗尽月影，从冷切武器牌组随机取5张攻击牌。双满共10张。\n③ 无视发动条件和费用，依次发动。'
+  const common=need+'② 烈日使攻击段数翻倍，寒月使费用减半。可叠加。\n③ '
+  if(m.ramp)return common+'单体2击，首击50%。每连续命中1次，下击威力增加10个百分点，未命中重置。'
+  if(m.scatter)return common+'随机攻击4次，每击40%。若目标与本卡上一击不同，该击必暴。'
+  if(m.counter)return common+'闪避下一次攻击，对攻击者反击3次，每击40%且必暴。反击后立即抢回合。'
+  if(m.breaker)return common+'单体40%×4，对紫盾造成3倍伤害。若本卡击破紫盾，剩余各击必暴。'
+  if(m.drain)return common+'单体130%。寒月下每击吸取生命伤害的'+m.drain*100+'%，烈日下每击必暴。'
+  if(m.wings)return common+'单体55%×2。攻击结束后，日影和月影点数各自翻倍，最多各100点。'
+  if(m.chase)return common+'本回合上一张攻击牌对当前目标每命中1次，就攻击该目标1次，每击30%。至少需命中1次。'
+  if(m.retrieve)return common+'单体40%×2。烈日从墓地随机取回1张月影牌，寒月随机取回1张日影牌。'
+  return common+'单体20%×8。每击前目标生命不高于30%时，该击伤害翻倍。击杀时停止攻击，此卡回手。'
+}
 export function ruleText(m){
   if(m.school==='oboro')return oboroRule(m)
   if(m.school==='lotus')return lotusRule(m)
   if(m.school==='mirror')return mirrorRule(m)
   if(m.school==='twilight')return sunRule(m)
   if(m.school==='sleight')return moonRule(m)
+  if(m.school==='swarm')return swarmRule(m)
   const parts=[]
   if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
   if(m.when)parts.push(triggers[m.when][0]+(m.hits?'每击':'')+'+'+m.plus+'%'+(m.crit?'，必暴':''))
@@ -335,8 +356,8 @@ export function ruleText(m){
   if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
   return parts.join(' · ')
 }
-export const shadow=m=>m?.school==='twilight'||m?.school==='sleight'
-export const category=m=>shadow(m)?(m.sea?'终结技':m.counter?'反击':m.chilian||m.drop?'连击':m.tide?'全体攻击':m.lift?'浮空技':m.power||m.sleeve?'普攻':'辅助'):
+export const shadow=m=>m?.school==='twilight'||m?.school==='sleight'||m?.school==='swarm'
+export const category=m=>shadow(m)?(m.finish?'终结技':m.counter?'反击':m.breaker?'破盾技':m.drain?'强攻':m.retrieve?'回收技':m.chilian||m.drop||m.scatter||m.chase||m.burial?'连击':m.tide?'全体攻击':m.lift?'浮空技':m.power||m.sleeve?'普攻':'辅助'):
   m.copy?'复制牌':m.reflect?'特殊技':m.finish?'终结':m.counter?'反击':m.seedShield?'浮空技':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
 function register(d){
   cards[d.id]=d
@@ -356,6 +377,8 @@ for(const [k,school] of Object.entries(disciplines)){
       d.name=sunNames[i]
     }else if(k==='sleight'){
       d.name=moonNames[i]
+    }else if(k==='swarm'){
+      d.name=swarmNames[i]
     }else if(k!=='mirror'&&m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
     if(id==='katana_combo')d.name='漩涡'
     if(id==='katana_retreat')d.name='胧步'
@@ -363,8 +386,8 @@ for(const [k,school] of Object.entries(disciplines)){
     if(m.finish)school.hero=id
     for(const field of ['baseFx','bonusFx','ability','nextDiscountAny','once','randomTarget','condition','excludeAfterUse','designIntent','drawCount','evasionBonus','counterMult','comboMult'])delete d[field]
     register({...d,move:m,schoolId:k,family:school.family,school:school.name,heat:m.heat,gate:m.gate||0,cost:0,minCost:0,
-      guaranteedHit:!!m.sure,targetMode:m.all?'all':'single',targetSide:m.power||m.mark||m.reflect?'enemy':'self',mult:(m.power||0)/100,
-      tags:m.power?['attack','physical']:[m.counter?'counter':m.mark?'debuff':'buff'],desc:ruleText(m)})
+      guaranteedHit:!!m.sure,targetMode:m.all?'all':m.scatter?'random_each':'single',targetSide:m.power||m.finish||m.mark||m.reflect?'enemy':'self',mult:(m.power||0)/100,
+      tags:m.power||m.finish?['attack','physical']:[m.counter?'counter':m.mark?'debuff':'buff'],desc:ruleText(m)})
   }
 }
 function transfer(id,name,link,art){

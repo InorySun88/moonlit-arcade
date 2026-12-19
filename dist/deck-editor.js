@@ -61,11 +61,11 @@ function matches(c,group,draft){
   if(group==='random')return c.link&&!c.link.family&&!c.link.reset
   if(group==='vent')return vents(c)
   if(group==='counter')return c.move?.counter
-  if(group==='strong')return c.gate&&!c.move?.finish&&!c.mantle
+  if(group==='strong')return role(c)==='强攻'
   if(group==='starter')return starter(c)
   if(group==='finish')return c.move?.finish
   if(group==='lift')return c.move?.lift
-  if(group==='support')return c.move&&!c.move.power&&!c.move.counter&&!c.mantle
+  if(group==='support')return c.move&&!c.move.power&&!c.move.counter&&!c.move.finish&&!c.mantle
   return c.move?.school===group
 }
 const fold=x=>x.normalize('NFKC').toLowerCase().replace(/[·\s]/g,'')
@@ -249,7 +249,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       q('#deckCount').classList.toggle('bad',!!error)
       q('#deckState').textContent=draft.dirty?'未保存':'已保存'
       q('#deckState').classList.toggle('unsaved',draft.dirty)
-      const group=c=>c.link?'换武':c.mantle?'魂卡':c.move?.finish?'终结':starter(c)?'起手':c.move?.power?c.gate?'强攻':'攻击':'辅助'
+      const group=c=>c.link?'换武':c.mantle?'魂卡':c.move?.finish?'终结':starter(c)?'起手':c.move?.power?role(c)==='强攻'?'强攻':'攻击':'辅助'
       const stats={起手:0,强攻:0,终结:0,辅助:0,换武:0}
       for(const id of list){const k=group(cards[id]);stats[k]=(stats[k]||0)+1}
       q('#deckStats').innerHTML=Object.entries(stats).map(([k,v])=>'<span>'+k+' <b>'+v+'</b></span>').join('')

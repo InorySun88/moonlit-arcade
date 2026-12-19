@@ -1,7 +1,6 @@
 // A one-card bridge lets alternating schools build two separate chains.
 // A repeated move starts over. Transfers preserve the most recent skills.
 export const emblems={
-  swarm:    ['蝶群',0xff60ac,'攻击追加1/2击。终结或辅助改为下击蓄力25/50%',(n,b,m)=>m.power&&!m.finish?{hits:n}:{focus:25*n}],
   oath:     ['誓垒',0xffbc51,'结算加盾45/90%，防反计入新盾',n=>({ward:45*n})],
   zenith:   ['坠星',0x69dcff,'空袭每击+24/48%，否则挑空',(n,b,m,e)=>e.airborne&&m.power?{power:n*24}:{air:!m.slam}],
   lastlight:['余晖',0xff6157,'热量≥50%回血3/6%，低热加盾40/80%',(n,b)=>b.heat>=50?{heal:n*3}:{ward:n*40}],

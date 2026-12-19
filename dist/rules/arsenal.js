@@ -38,6 +38,13 @@ for(const k of keys){
       presets[style]=[...ids,...ids,...links]
       continue
     }
+    if(style==='swarm'){
+      const [dawn,,,,fence,,,stone]=disciplines.twilight.cards
+      const [tooth,,flood,surge]=disciplines.sleight.cards
+      list.push(...[0,3,5,6,8,9].map(i=>ids[i]))
+      presets[style]=[...ids,dawn,dawn,dawn,stone,stone,tooth,tooth,fence,flood,surge,...links]
+      continue
+    }
     const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate&&!cards[id].move.finish)
     const strong=ids.find(id=>cards[id].gate&&!cards[id].move.finish)
     const aid=ids.find(id=>cards[id].move.use)
@@ -48,7 +55,7 @@ for(const k of keys){
   }
   const extras=deckKeys(k).filter(id=>!list.includes(id))
   list.push(extras.find(id=>cards[id].move.counter)||extras.find(id=>cards[id].move.use),
-    extras.find(id=>cards[id].move.power&&!cards[id].gate)||list[0])
+    extras.find(id=>cards[id].move.fence)||extras.find(id=>cards[id].move.power&&!cards[id].gate)||list[0])
   mixed[k]=[...list,...links]
 }
 catalog.katanaPresets.lotus=presets.lotus
@@ -175,22 +182,35 @@ function migrateMirror(s){
 }
 function migrateShadows(s){
   const b=s.battle
-  const dusk='arts_sleight_10'
-  s.souls.red[dusk]=Math.max(3,s.souls.red[dusk]||0)
-  if(!b?.arm||b.sun!=null&&b.cardData[dusk])return
+  const dusk='arts_sleight_10',burial='arts_swarm_10'
+  // The old all-butterfly preset cannot charge either gauge. Keep custom lists intact.
+  const old=disciplines.swarm.cards.filter(id=>id!==burial)
+  const preset=s.loadouts.daggers?.join()===[...old,...old,...old.slice(0,2),...switchSet('daggers')].join()
+  if(preset)s.loadouts.daggers=presets.swarm.slice()
+  for(const id of [dusk,burial])s.souls.red[id]=Math.max(3,s.souls.red[id]||0)
+  if(!b?.arm||b.sun!=null&&b.cardData[dusk]&&b.cardData[burial])return
   const oldSun=b.sun==null
+  const oldMoon=!b.cardData[dusk],oldSwarm=!b.cardData[burial]
   if(oldSun){
     Object.assign(b,{sun:0,moon:0,obsidian:0,dawnFees:{}})
     delete b.phase
   }
-  const retired=k=>k==='sleight'||oldSun&&k==='twilight'
+  const retired=k=>oldMoon&&k==='sleight'||oldSun&&k==='twilight'||oldSwarm&&k==='swarm'
   b.cadence=b.cadence.filter(c=>!retired(c.k))
   if(retired(b.mirrorLast?.card.move?.school)||b.mirrorLast?.card.move?.finalCut)delete b.mirrorLast
-  b.cardData[dusk]={...cards[dusk]}
+  for(const id of [dusk,burial])if(!b.cardData[id]){
+    b.cardData[id]={...cards[id]}
+    if(b.rewardStart?.counts)b.rewardStart.counts['red:'+id]=s.souls.red[id]
+  }
+  const kept=new Set(),replacements=presets.swarm.filter(id=>!old.includes(id)&&!cards[id].link)
   // Piles, frozen hands and retained cards point at these same physical IDs.
   for(const [uid,d] of Object.entries(b.cardData)){
+    if(preset&&!d.temporary&&old.includes(d.origin)){
+      if(kept.has(d.origin))d.origin=replacements.shift()
+      else kept.add(d.origin)
+    }
     const current=cards[d.origin||uid]
-    if(!retired(current?.move?.school)&&!retired(current?.link?.style)&&!current?.move?.finalCut)continue
+    if(!retired(current?.move?.school)&&!retired(current?.link?.style)&&!current?.move?.finalCut&&!(preset&&d.move?.school==='swarm'))continue
     const {origin,temporary,copied,excludeAfterUse}=d
     b.cardData[uid]={...current,id:uid,origin,temporary,copied,excludeAfterUse}
   }
@@ -319,6 +339,21 @@ function targets(b,link){
   if(link.reset&&(b.resetUsed||!b.entered.length))return []
   return keys.filter(k=>k!==b.arm&&(!link.family||link.family===k)&&(link.reset||!b.entered.includes(k)))
 }
+// Borrow from the configured decks, without moving their physical cards or changing weapons.
+function borrow(s,side){
+  const directed=new Set(s.loadouts.daggers.map(id=>cards[id].link)
+    .filter(link=>link?.family&&!!link.keep===(side==='hot')).map(link=>link.family))
+  const attack=id=>cards[id].move?.power&&!cards[id].mantle
+  const choices=keys.filter(k=>k!=='daggers'&&(!directed.size||directed.has(k)))
+  const armed=choices.filter(k=>s.loadouts[k].some(attack))
+  // All-support custom decks are legal. Keep the selected weapon and use its mixed preset.
+  const pool=armed.length?armed:choices
+  const family=pool[Math.floor(G.rng(s)*pool.length)]
+  const deck=(armed.length?s.loadouts:mixed)[family].filter(attack)
+  const result=[]
+  while(result.length<5)result.push(...G._internals.shuffle(s,deck).slice(0,5-result.length))
+  return result
+}
 function recycle(s){
   const b=s.battle
   const available=b.discard.filter(id=>!b.spent.includes(id))
@@ -376,7 +411,12 @@ function fill(s,opening=false,style){
   }
   if(style)ensure(d=>d.move?.school===style&&!d.move.finish&&(!shadow(d.move)||attack(d)))
   const mirrors=b.arm==='katana'&&b.clones?.length>0&&b.heat>=40
-  if(b.heat>=60||mirrors||b.arm==='daggers'&&(b.heat>b.heatUsed||b.sun===100))ensure(finale)
+  if(b.heat>=60||mirrors||b.arm==='daggers'&&(b.heat>b.heatUsed||b.sun===100||b.moon===100))ensure(finale)
+  if(b.arm==='daggers'&&!b.morph){
+    if(b.sun===100||b.moon===100)ensure(d=>d.move?.school==='swarm'&&attack(d))
+    else if(b.sun===75)ensure(d=>d.move?.obsidian&&attack(d))
+    else if(b.moon>=75)ensure(d=>(d.move?.dawn||d.move?.obsidian)&&attack(d))
+  }
   if(b.heat<b.heatCap){
     if(mirrors||b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
     // Once both starters are spent, 一滴 or 赤练 alone can overheat before a transfer.
@@ -412,6 +452,7 @@ function fill(s,opening=false,style){
     }
   }
   if(b.morph&&b.heat<b.heatCap)ensure(d=>G.forms.follows(b,d.move)&&!G.combos.reason(s,d))
+  if(b.arm==='daggers'&&b.enemies[b.enemyIndex].violet&&(b.sun===100||b.moon===100))ensure(d=>d.move?.breaker&&attack(d))
   const last=b.cadence?.at(-1)
   if(last&&!opening&&!b.morph&&b.hand.length<size){
     const follows=d=>d.move?.school===last.k&&(d.origin||d.id)!==last.name&&!d.move.counter&&!G.combos.reason(s,d)
@@ -457,4 +498,4 @@ function swap(s,d,p){
   G.log(s,text)
 }
 export const arsenal=G.arsenal={equipped,refresh,arm,unlock,regionGift,fits,legal,preset,migrate,edit,presets,mixed,
-  setup,swap,targets,seek,fill,ceiling,recycle,base,deckKeys,starter,isLegal:d=>!!d&&base.includes(d.id)}
+  setup,swap,targets,borrow,seek,fill,ceiling,recycle,base,deckKeys,starter,isLegal:d=>!!d&&base.includes(d.id)}

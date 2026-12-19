@@ -125,20 +125,30 @@ function temporary(s,id,opts={}){const b=s.battle,src=definition(s,id);if(!src||
 function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.enemies[saved];
  const fixed=T.mode(e)==='random_each'?[]:T.choose(b.enemies,e,selected,()=>G.rng(s));
  const selectedAir=!!selected.airborne;
+ const m=ctx.weaponHit&&ctx.card?.move;
+ let streak=0,previous,broken=false;
  for(let hit=1;hit<=(e.hits||1);hit++){
   const finalCut=e.finalPower&&hit===e.hits;
   if(finalCut&&!fixed.some(t=>t.hp>0&&t.airborne))break;
   if(e.channel&&!e.channel.free)Object.assign(b,e.channel.frames[hit]);
   const targets=T.mode(e)==='random_each'?T.choose(b.enemies,e,selected,()=>G.rng(s)):fixed;
+  if(m?.school==='swarm'&&!targets.some(t=>t.hp>0))break;
   const visible=targets.filter(t=>t.hp>0);if(visible.length&&ctx.card&&!ctx.dot&&(!ctx.source||ctx.source==='player'||ctx.source===ctx.card.id||ctx.source===ctx.card.origin))record(s,'skill-impact',{skillId:ctx.card.id,skillOrigin:ctx.card.origin||ctx.card.effect||ctx.card.id,targetMode:T.mode(e),targets:visible.map(t=>t.instanceId),hit:e.cast||hit,attackEffect:FX.resolve(ctx.card)});
   for(const unit of targets){
    if(unit.hp<=0)continue;
    G.selectEnemy(s,b.enemies.indexOf(unit));
    let mult=finalCut?e.finalPower/100:e.mult??1;
+   if(e.ramp)mult+=streak*e.ramp/100;
+   if(m?.burial&&unit.hp*10<=unit.maxhp*3)mult*=2;
+   const forceCrit=ctx.forceCrit||broken||m?.scatter&&previous&&previous!==unit;
+   const violet=m?.breaker&&unit.violet,before=b.comboHits;
    if(e.airBonus&&!!unit.airborne!==selectedAir)mult+=(unit.airborne?1:-1)*e.airBonus/100;
    const share=e.channel?.powers?e.channel.powers[hit-1]/ctx.card.move.power:e.channel&&!e.channel.full&&hit>1?.25:1;
    ctx.damage=(ctx.damage||0)+G.damageEnemy(s,actorAtk(s)*mult*share,e.element||'physical',
-    {...ctx,hit:e.cast||hit,hits:e.hits,targetId:unit.instanceId});
+    {...ctx,forceCrit,hit:e.cast||hit,hits:e.hits,targetId:unit.instanceId});
+   if(e.ramp)streak=b.comboHits>before?streak+1:0;
+   if(violet&&!unit.violet)broken=true;
+   previous=unit;
   }
  }
  if(b.enemies[saved]?.hp>0)G.selectEnemy(s,saved);
@@ -292,7 +302,7 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  const cfg=d.demoStats||d;
  const affinity=element===d.weakness?1.22:element===d.resist?(b.kind==='boss'||b.kind==='hidden'?.92:.82):1;
  const crit=!fixed&&(ctx.forceCrit||G.rng(s)<s.crit+(b.morph?.10:0));
- const hits=ctx.weaponHit&&(ctx.card?.move?.markBonus?ctx.hits:ctx.card?.move?.hits)||1;
+ const hits=ctx.card?.move?.school==='swarm'?ctx.hits||1:ctx.weaponHit&&(ctx.card?.move?.markBonus?ctx.hits:ctx.card?.move?.hits)||1;
  let damage=fixed?ctx.fixed:Math.max(1,Math.round((raw-G.bossDefense(s)*.5/hits)*affinity*(.9+G.rng(s)*.2)));
  if(crit)damage=Math.round(damage*1.5);
  if(!fixed&&b.bossMode==='down')damage*=2;
@@ -352,7 +362,14 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
   }
  }
  for(const eff of b.turnEffects||[])if(eff.op==='damage_shield')b.block+=Math.round(damage*eff.ratio);
- if(damage>0){trigger(s,'damage',{card:ctx.card,damage,enemy:e});if(ctx.lifesteal)setActorHP(s,Math.min(actorMax(s),actorHP(s)+Math.round(damage*ctx.lifesteal)));}
+ if(damage>0){
+  trigger(s,'damage',{card:ctx.card,damage,enemy:e});
+  if(ctx.lifesteal){
+   const before=actorHP(s);
+   setActorHP(s,Math.min(actorMax(s),before+Math.round(damage*ctx.lifesteal)));
+   if(actorHP(s)>before)record(s,'heal',{amount:actorHP(s)-before,hit:ctx.hit});
+  }
+ }
  damageEvent.comboScale=ctx.counter?100:b.scale;
  damageEvent.combo=G.katana?.onDamage(s,e,ctx,damageEvent);
  I.saveEnemy(s);
@@ -380,7 +397,7 @@ function beginPhases(s){
  const pending=b.enemies.filter(e=>e.hp>0&&e.thresholdQueue?.length);
  if(!pending.length)return false;
  // Changing stance is a boss action, but not an attack a parry can catch.
- if(b.isshin){b.isshin=null;record(s,'stance-ended',{reason:'enemy-action'});}
+ if(b.isshin)G.katana.endStance(s);
  I.saveEnemy(s);
  for(const e of pending){
   G.court.charge(e,e.thresholdQueue.shift());
@@ -443,12 +460,12 @@ function finishCard(s,ctx,cost,returnIndex){
  const b=s.battle,d=ctx.card,id=d.id,types=effectiveTypes(s,d);
  if(returnIndex!=null&&b.carried?.[id])G.mirror.put(s,id,'hand');
  else if(returnIndex!=null)b.hand.splice(returnIndex,0,id);
- else if(!ctx.fromSleeve)G.mirror.put(s,id,d.excludeAfterUse||d.link?.reset?'excluded':'discard');
+ else if(!ctx.fromSleeve&&!ctx.borrowed)G.mirror.put(s,id,d.excludeAfterUse||d.link?.reset?'excluded':'discard');
  b.previousCard=d.origin||id;b.nextDiscount=null;
  b.cardsPlayed=(b.cardsPlayed||0)+1;b.challengeStats.cards++;
  b.typesPlayed=[...new Set([...(b.typesPlayed||[]),...types])];
  for(const type of types)mastery(s,type);
- if(!ctx.fromSleeve&&(d.move||d.link)&&returnIndex==null)b.spent.push(id);
+ if(!ctx.fromSleeve&&!ctx.borrowed&&(d.move||d.link)&&returnIndex==null)b.spent.push(id);
  trigger(s,'card_played',ctx);
  if(d.move||d.link)record(s,'card-played',{id:d.origin||id,instanceId:id,cost,combo:b.comboHits||0,
   variant:ctx.pursuit?d.name+'追击':d.name,pursuit:ctx.pursuit});
@@ -587,7 +604,7 @@ function monsterSkill(s,e,skill,phaseAttack=1,chain=0){
    }
   };
   // A missed check can be deliberately countered. Random evasion cannot erase it.
-  if(G.katana&&(!charged||b.isshin||(b.evades||b.phantomEvades||b.physicalBlocks&&G.katana.physical(skill.element))&&!b.summon)){if(G.katana.enemyAttack(s,e.instanceId,hit,skill.element))return;}else hit();
+  if(G.katana&&(!charged||b.isshin||(b.wingGuard||b.evades||b.phantomEvades||b.physicalBlocks&&G.katana.physical(skill.element))&&!b.summon)){if(G.katana.enemyAttack(s,e.instanceId,hit,skill.element))return;}else hit();
   const buff=e.stage?.buff;
   if(buff&&b.hp>0&&actorHP(s)>0){
    const drain=b.sparring==='infinite'?0:Math.min(b.maxhp-b.hp,Math.round(Math.max(0,before-actorHP(s))*(buff.drain||0)/100));

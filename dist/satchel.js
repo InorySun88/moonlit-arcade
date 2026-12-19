@@ -74,7 +74,7 @@ export const styleOptions=Object.entries(families).map(([family,name])=>{
 const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的三个流派、换往其他武器的牌和至多一张对应的首领魂卡。卡库中的 × 数字表示已编入的张数。</p>'+
   '<p>点 ＋ 加入，点 − 移出。电脑上还可双击或在两栏间拖动，单击卡面固定详情。搜索支持用空格组合多个关键词。</p>'+
   '<p>各武器的草稿独立保留到本次游戏结束。试抽和演武场的「我的牌组」都使用草稿。保存牌组后，修改才会写入存档。</p>'+
-  '<h3>连击与浮空</h3><p>回合内等待不会中断连击或重置伤害补正。敌人被挑空后持续浮空至回合结束。燕返末刀、月蚀和天坠·启明可提前砸落浮空目标，保留连击，额外造成目标最大生命值25%（首领5%）的伤害。</p>'+
+  '<h3>连击与浮空</h3><p>回合内等待不会中断连击或重置伤害补正。敌人被挑空后持续浮空至回合结束。浮空期间防御减半，落地立即恢复。燕返末刀、月蚀和天坠·启明可提前砸落浮空目标，保留连击，额外造成目标最大生命值25%（首领5%）的伤害。</p>'+
   '<p>胧月流每击命中浮空敌人叠1层胧标记，每层使胧月招式增伤2%。砸落会引爆该目标的全部标记，每层使砸落伤害提高10%。自然落地保留标记。手中有迅雷时，使用其他胧月牌可触发追击。</p>'+
   '<h3>红莲流</h3><p>每名敌人最多持有5枚红莲种子。过热后支付生命值发动攻击，结算后回手并改为等量排热。每张牌每回合可回手1次。天华使自己过热也会回手。</p>'+
   '<p>天华排热后，种子转为等量红莲。本回合红莲系每次命中触发引燃，每层追加'+G.combos.ignition+'%攻击力的伤害。</p>'+
@@ -86,11 +86,13 @@ const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的
   '<p>月牙 → 破闸 → 月涌，从零攒满月影。闻潮浮空后用月蚀砸落，每溢出1点日影，月蚀威力提高10个百分点。一滴逐击转槽，每击按本击日影溢出计算，每点使该击伤害提高10%。</p>'+
   '<p>盈袖将其他月影牌一起送墓，抽完牌再按点选顺序发动送墓的牌，每张升温15%。遇到另一张盈袖，先为新一批牌选序并结算。每层结束各清空一次月影。</p>'+
   '<h3>支付生命值</h3><p>先用护盾抵扣，差额从生命值中扣除。支付后须保留至少1点生命，无法足额支付时不发动，也不扣除任何资源。</p>'+
+  '<h3>绯蝶流</h3><p>拥有烈日或寒月才能发动。烈日让攻击段数翻倍，寒月让费用减半，两者可叠加。翼展在攻击后翻倍双槽点数。逐影按本回合上一张攻击牌对所选目标的实际命中次数出招，段数不限。</p>'+
+  '<p>万灯清空已满的槽，保留未满的槽。烈日借热切武器5张攻击牌，寒月借冷切武器5张，两者兼有时共10张。优先从定向换武牌指向的牌组中随机选一套，无定向时随机选其他武器。攻击牌不足5张时重抽，候选牌组全无攻击牌时使用对应武器的混搭预设。借招无视发动条件，不另付费，也不消耗原牌。</p>'+
   '<h3>同流连携</h3><p>其余流派同流异名可隔一张，第二招连携，第三招起进入极意。斜杠前后分别是两档数值。换武不断连，同招重出从头计。补牌时优先找同流后续。</p>'+
   '<h3>热量</h3><p>'+html(guide())+'</p>'+
   '<p>可用热量等于当前热量减去已排热量。排热不降低当前热量，每排热1%加快散热1%。强攻和终结按已排热量增伤。热切保留已排热量，冷切重置已排热量。两者保留连段、补正和增益。</p>'+
   '<h3>回合交替</h3><p>基础散热50%/秒，归零进入玩家回合。余热每1%多受1%伤害。敌人攻击期间停止散热，每名敌人的首轮追击会加热。</p>'+
-  '<p>迎击结束本回合。反击成功立即抢回合。一闪看热量，金垒看护盾，两者均保留热量。反刃按越限量增伤，清空热量和日影。反弦清空热量和月影，每消耗1点月影，下回合热量上限提高1个百分点。</p>'+
+  '<p>迎击结束本回合。反击成功立即抢回合。一闪看热量，金垒看护盾，两者均保留热量。反刃按越限量增伤，清空热量和日影。反弦清空热量和月影，每消耗1点月影，下回合热量上限提高1个百分点。薄翼只反击攻击者，对方的非攻击行动不会消耗这次闪避。</p>'+
   '<h3>终结与补正</h3><p>升温终结+100%。连续升温每击+15%至上限，连续排热每击排热20%至用尽，不足也结算。终结对紫盾×3，溢出按原伤害。</p>'+
   '<p>每张攻击只衰减一次，同名再出额外×88%，最低30%。</p>'+
   '<h3>换武</h3><p>每种武器每回合限换入一次，起手不计。轮回每场重置一次。</p>'
@@ -189,12 +191,12 @@ export function createSatchel(trip,refresh,train){
         action('portrait '+foe.monsterId+' '+phase,'<img alt="'+html(foe.name)+'" src="'+illustration(foe.monsterId,phase)+'"><small>查看立绘与招式</small>','foeArt')+
         '<h3>'+html(foe.name)+'　<span class="foeLevel">Lv. '+foe.level+'</span></h3>'+
         (foe.lotusSeeds||foe.lotusLayers?'<p>红莲种子 '+(foe.lotusSeeds||0)+' 枚　红莲 '+(foe.lotusLayers||0)+' 层　每击引燃 +'+(foe.lotusLayers||0)*G.combos.ignition+'%</p>':'')+
-        '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+Math.round(G.enemyAttackStat(foe))+'　防御 '+G.bossDefense(s)+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
+        '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+Math.round(G.enemyAttackStat(foe))+'　防御 '+G.bossDefense(s)+(foe.airborne?'（浮空减半）':'')+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
         (foe.stage?'<p class="stageInfo">'+Math.round(foe.stage.hp*100)+'%　'+html(foe.stage.title)+'　'+html(foe.stage.bonus)+'</p>':'')+
         (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。此时结束回合预计受到 '+G.chargeThreat(s,foe)+' 伤害，未扣除我方护盾。</p>':'')+
         (foe.shattered?'<p class="stageInfo">虚弱　蓄力已打断，本回合受到的伤害增加 '+G.court.vulnerability+'%。</p>':'')+
         (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击，收招后依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
-        (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'一闪与大剑防反可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
+        (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
         (boss?.bossRules&&boss.burstSkill&&foe.stage?.form!=='dying'?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
         (foe.reflectionOf?'<p>倒影　剩余 '+foe.turnsLeft+' 次出手　累计损失 '+foe.loss+' 点生命　预计返伤 '+Math.round(foe.loss*.15)+'</p>':'<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>')+
         (!b.summon&&!foe.violet&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+

@@ -252,7 +252,8 @@ function begin(s,d,ctx,p,replay){
     if(target)G.selectEnemy(s,b.enemies.indexOf(target))
   }
   if(m?.shatter){
-    p.hits=copies(b).length
+    // 万灯 can cast without a clone. Count the single borrowed strike in the next combo.
+    p.hits=copies(b).length||(ctx.borrowed?1:0)
     for(const c of [...copies(b)])remove(b,c,'detonate')
   }
   if(m?.split&&copies(b).length)summon(s)

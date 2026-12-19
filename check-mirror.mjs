@@ -502,6 +502,10 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
     const {s,b,use}=setup(1,d.move?.edict&&!viaCopy?100:75,2,viaCopy?'mirror':style)
     if(d.move?.chilian||d.move?.fence)b.sun=40
     if(d.move?.drop)b.moon=40
+    if(d.move?.school==='swarm'){
+      b.sun=100
+      b.lastHits={[b.enemies[0].instanceId]:2}
+    }
     const actor=b.clones[0]
     if(d.link?.reset)b.entered=['greatsword']
     const give=id=>{
@@ -517,12 +521,13 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
     if(viaCopy)assert.equal(b.heat,100,id)
     verifyPiles(s)
     if(!b.clones.length||!b.mirrorLast)continue
+    const replayed=d.move?.finish==='lanterns'?b.mirrorLast.card.id:uid
     const next=give(b.heat-b.heatUsed>=20?dodge:reflect)
     ;(b.kept??={})[next]=true
     const echoesNow=use(next)
     assert(echoesNow.events.some(e=>e.type==='mirror-repeat'),id)
     const actual=echoesNow.hits.filter(e=>e.shadow===actor.id)
-    const first=cast.hits.filter(e=>e.skillId===uid&&!e.shadow)
+    const first=cast.hits.filter(e=>e.skillId===replayed&&!e.shadow)
     assert.deepEqual(Array.from(actual,h=>h.final),Array.from(first,h=>Math.round(h.final*.8)),id)
     echoes+=actual.length
     verifyPiles(s)

@@ -170,5 +170,5 @@ export function rise(e,broken){
 }
 export const shieldSize=e=>Math.ceil(e.maxhp/2)
 export const vulnerability=50
-export const shieldFactor=card=>card?.move?.finish?3:1
-export const shieldRule='紫盾值为首领最大生命的 50%。终结技对紫盾造成 3 倍伤害。破盾打断蓄力，本回合可继续连击，后续伤害提高 '+vulnerability+'%。交回合时紫盾仍在，首领立即释放蓄力技。40% 起身后狂暴，不再获得普通护盾。10% 破盾后若存活，起身进入垂死，仅保留防御降低。'
+export const shieldFactor=card=>card?.move?.finish||card?.move?.breaker?3:1
+export const shieldRule='紫盾值为首领最大生命的 50%。破茧和终结技对紫盾造成 3 倍伤害。破盾打断蓄力，本回合可继续连击，后续伤害提高 '+vulnerability+'%。交回合时紫盾仍在，首领立即释放蓄力技。40% 起身后狂暴，不再获得普通护盾。10% 破盾后若存活，起身进入垂死，仅保留防御降低。'

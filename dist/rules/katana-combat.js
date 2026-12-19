@@ -102,24 +102,35 @@ function onDamage(s,e,ctx,event){
   if(!ctx.weaponHit&&!ctx.counter)return
   const b=s.battle
   b.comboHits++
+  if(!ctx.shadow&&b.lastHits)b.lastHits[e.instanceId]=(b.lastHits[e.instanceId]||0)+1
   if(ctx.lift&&!event.slam)e.airborne=event.launch=true
   if(e.airborne)event.airborne=true
   if(e.oboroMarks)event.oboroMarks=e.oboroMarks
   b.maxCombo=Math.max(b.maxCombo||0,b.comboHits)
   return b.comboHits
 }
-function enemyAction(s,fn){
+function endStance(s){
   const b=s.battle,stance=b.isshin
-  try{return fn()}finally{
-    if(stance){
-      b.isshin=null
-      b.events.push({type:'stance-ended',turn:b.turn,reason:stance.reacted?'counter':'enemy-action'})
-    }
-  }
+  if(!stance)return
+  b.isshin=null
+  // A non-attack releases the timeline. 薄翼 still guards the next attack.
+  if(!stance.reacted&&stance.card.move.metric==='dodge')b.wingGuard=stance
+  else b.events.push({type:'stance-ended',turn:b.turn,reason:stance.reacted?'counter':'enemy-action'})
+}
+function enemyAction(s,fn){
+  try{return fn()}finally{endStance(s)}
 }
 const physical=element=>!element||element==='physical'
 function enemyAttack(s,source,hit,element){
-  const b=s.battle,st=b.isshin
+  const b=s.battle
+  if(!b.summon&&b.wingGuard){
+    b.isshin??=b.wingGuard
+    delete b.wingGuard
+    // A delayed counter can interrupt cooling partway through a heat point.
+    b.heat=Math.ceil(b.heat)
+    b.heatUsed=Math.min(b.heatUsed,b.heat)
+  }
+  const st=b.isshin
   if(!st&&!b.summon&&b.physicalBlocks&&physical(element)){
     b.physicalBlocks--
     b.events.push({type:'parry',target:'player',turn:b.turn,source,physical:true})
@@ -131,22 +142,25 @@ function enemyAttack(s,source,hit,element){
   else if(!st&&b.evades&&!b.summon)b.evades--
   else if(!st&&G.rng(s)>=s.dodge){hit();return false}
   if(st?.reacted)return true
-  const parry=st&&st.card.move.metric!=='heat'
+  const parry=st&&st.card.move.metric!=='heat'&&st.card.move.metric!=='dodge'
   b.events.push({type:parry?'parry':'evade',target:'player',turn:b.turn,source})
   G.trigger(s,parry?'block':'evade',{})
   if(phantom)G.mirror.summon(s)
   if(!st)return true
   st.reacted=true
   const d=st.card,id=d.origin||d.id
+  const targetMode=d.move.all?'all':'single'
+  if(!d.move.all)G.selectEnemy(s,b.enemies.findIndex(e=>e.instanceId===source))
   b.events.push({type:'card-start',id,instanceId:d.id,name:d.name+'反击',presentation:true,bonus:st.bonus,heat:b.heat,
-    artId:st.sheathed?'katana_sheathe_isshin':id,targetSide:'enemy',targetMode:'all',targets:b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId),forced:true,turn:b.turn})
+    artId:st.sheathed?'katana_sheathe_isshin':id,targetSide:'enemy',targetMode,targets:d.move.all?b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId):[source],forced:true,turn:b.turn})
   b.comboHits=0
+  b.lastHits={}
   const record=b.mirrorLast?.card.id===d.id?b.mirrorLast:null
-  G.effect(s,{op:'damage',targetMode:'all',mult:st.mult},{source:'player',card:d,counter:true,guaranteedHit:true,forceCrit:st.forceCrit,record})
+  G.effect(s,{op:'damage',targetMode,mult:st.mult,hits:st.hits},{source:'player',card:d,counter:true,guaranteedHit:true,forceCrit:st.forceCrit,record})
   b.counterReady={boost:st.boost,hits:b.comboHits,id:d.id,style:d.schoolId||d.move.school,power:d.move.counter,target:source}
-  G.log(s,d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
+  G.log(s,st.hits?d.name+' · 闪避反击'+st.hits+'击，抢回合':d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
   return true
 }
-G.katana={origin,slamDamage,onDamage,enemyAction,enemyAttack,physical}
+G.katana={origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,physical}
 return G
 })

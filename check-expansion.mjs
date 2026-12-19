@@ -18,12 +18,12 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const schools=Object.keys(disciplines)
   assert.equal(new Set(schools.map(k=>sigils[k])).size,24)
   for(const k of schools){
-    if(['oboro','lotus','mirror','twilight','sleight'].includes(k)){
+    if(['oboro','lotus','mirror','twilight','sleight','swarm'].includes(k)){
       assert(!emblems[k])
       for(const id of disciplines[k].cards){
         const d=cards[id]
         assert.equal(cardRule(d).chain,'')
-        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,k==='sleight'?(d.move.power&&!d.move.drop||d.move.sleeve?3:0):k==='twilight'?d.move.power&&!d.move.chilian?3:0:k==='mirror'?d.move.call||d.move.shatter?3:0:d.move.use?0:3)
+        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,k==='swarm'?3:k==='sleight'?(d.move.power&&!d.move.drop||d.move.sleeve?3:0):k==='twilight'?d.move.power&&!d.move.chilian?3:0:k==='mirror'?d.move.call||d.move.shatter?3:0:d.move.use?0:3)
       }
       continue
     }
@@ -185,7 +185,7 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   }
   assert.equal(images.size,160)
   const transferable=A.base.filter(id=>cards[id].link||cards[id].move)
-  assert.equal(transferable.length,250)
+  assert.equal(transferable.length,251)
   assert(transferable.every(id=>seen.has(id)))
   const patrol=battle('katana')
   for(const id of A.base)if(id.startsWith('monster_'))delete patrol.souls.red[id]
@@ -194,5 +194,5 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const full=structuredClone(unlocked)
   full.items.length=G.gearCapacity
   assert(!G.relics.forge(full,'relic_bow_1').ok&&full.gold===unlocked.gold)
-  console.log('Oboro, Lotus, Mirror, Sunshadow and Moonshadow rules, 19 school chains, 127 encounters, 160 weapons, 250 mastery rewards, 9 transformations and 180 exclusive skills passed.')
+  console.log('Oboro, Lotus, Mirror, Sunshadow, Moonshadow and Scarlet Swarm rules, 18 school chains, 127 encounters, 160 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
 }

@@ -85,6 +85,8 @@ function checkViews(map,scene,castle){
       }
       for(const id of [0,1,6,22,23])vista(map.zones.get(id).center,-471.2,id>=22?30:19,-1238.8,13)
       vista(map.zones.get(71).center,-471.2,19,-1238.8,13)
+      // The flag terrace faces the west window.
+      vista(map.zones.get(17).center,-507.85,744,-1238,6)
       const portrait=new T.PerspectiveCamera(69,360/800,.12,1960)
       for(const id of [15,17,21,26,37,39,50]){
         const t=map.zones.get(id).center,[yaw,pitch]=map.keep.views[id]
@@ -94,7 +96,7 @@ function checkViews(map,scene,castle){
         portrait.position.set(t.x,t.h+1.68,t.z)
         portrait.rotation.set(pitch,-yaw,0,'YXZ')
         portrait.updateMatrixWorld()
-        const tower=main=>new T.Vector3(...(main?[-471.2,744,-1201.35]:[380,452,-979.2])).project(portrait)
+        const tower=main=>new T.Vector3(...(main?[-507.85,744,-1238]:[380,452,-979.2])).project(portrait)
         const visible=v=>Math.abs(v.x)<1&&Math.abs(v.y)<1&&v.z<1
         assert(visible(tower(west))&&!visible(tower(!west)),'Keep portrait framing '+id)
       }
@@ -210,6 +212,20 @@ function explore(map,kit){
       // The Queen's aisle wraps around 13 bays in the open crypt nave.
       if(map.crypt&&[cell.id,other.id].includes(18))assert(Math.abs(detour-13*span)<.01)
       else assert(detour>150,map.area.name+' '+cell.id+' / '+other.id)
+    }
+    if(map.survey.plan)assert.equal(locks.length,7)
+    if(map.survey.plan)for(let mask=0;mask<128;mask++){
+      for(const g of locks)g.open=!!(mask&g.bit)
+      for(const {edge:e,open,gap} of locks){
+        assert.equal(map.clear(e.x,e.z,.29,0,e.h),open)
+        for(const [a,b] of [[e.cell,e.other],[e.other,e.cell]]){
+          const p=point(a)
+          map.walk(p,b.x-a.x,b.z-a.z)
+          assert(map.at(p.x,p.z,p.y)===(open?b:a),map.area.name+' gate '+a.id+' → '+b.id+', mask '+mask)
+          if(open)assert(Math.hypot(p.x-b.x,p.z-b.z)<.03)
+          else if(gap)assert(Math.hypot(p.x-e.x,p.z-e.z)>gap)
+        }
+      }
     }
     for(const g of locks)g.open=true
   }

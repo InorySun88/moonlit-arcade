@@ -30,7 +30,7 @@ function shape(b,z){
     b.append(cell)
   }
 }
-export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
+export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview}){
   const nav=$('regions'),container=$('rooms'),picker=$('roomPicker'),places=$('landmarks'),floors=$('floors'),routes=$('routes')
   const visited=trip.state.visited,active=map.area.id
   const title=a=>txt(a.en,a.name)
@@ -63,7 +63,13 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
     tab.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
     for(const el of [container,picker,places,floors,routes])el.replaceChildren()
     container.classList.toggle('cellar',!!area.vintage)
-    if(area.vintage)container.innerHTML=cellarDiagram(area,here)
+    if(area.vintage){
+      container.innerHTML=cellarDiagram(area,here)
+      container.firstElementChild.onclick=event=>{
+        const pin=event.target.closest('[data-focus]')
+        if(pin)jump(area,area.zones.get(+pin.dataset.focus))
+      }
+    }
     const prompt=txt('Go to a room…','选择房间前往…')
     picker.setAttribute('aria-label',prompt)
     picker.add(new Option(prompt,''))
@@ -76,7 +82,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
       const open=button(places,txt('Area map','全区图'),()=>{
         survey.innerHTML=avenueSurvey(area,here,txt)
         const back=button(survey,txt('Back to detail','返回局部'),()=>detail())
-        survey.prepend(back,txt(' Tap a district to locate it.',' 点片区查看房间'))
+        survey.prepend(back,preview()?txt(' Tap a room to teleport.',' 点房间或地标传送'):txt(' Tap a district to locate it.',' 点片区查看房间'))
         survey.hidden=false
         $('chart').scrollTop=0
         back.focus({preventScroll:true})
@@ -88,14 +94,15 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
         filter(level==null?0:area.vintage?level:level<1?-1:level>area.lift.stops.length?99:level,room)
         if(room==null)open.focus()
       }
+      const select=id=>preview()?jump(area,area.zones.get(+id)):detail(+id)
       survey.onclick=event=>{
         const pin=event.target.closest('[data-focus]')
-        if(pin)detail(+pin.dataset.focus)
+        if(pin)select(pin.dataset.focus)
       }
       survey.onkeydown=event=>{
         if(event.target.hasAttribute('data-focus')&&['Enter',' '].includes(event.key)){
           event.preventDefault()
-          detail(+event.target.dataset.focus)
+          select(event.target.dataset.focus)
         }
       }
     }
@@ -149,7 +156,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
       const z=area.zones.get(p.room)
       button(routes,floorLabel(z.level)+'　› '+title(p.name?p:regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
     }
-    const legend=area.vintage?'金色旧窖　红色税廊　青色暗河　虚线未通　·　点房间指路':!id?txt('North ↑  • guards  ◎ mechanisms  ◆ stairs','北 ↑　红点 守卫　青环 机关　◆ 楼梯')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Red · guards   Teal · horns   ▲ batteries   ◆ stairs','北 ↑　红色 驻军　青环 号角　▲ 弩台　◆ 楼梯　✦ 跨区门'):''
+    const legend=preview()?txt('Tap a room to tour without changing your save','点房间传送参观，退出后返回原处'):area.vintage?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  • guards  ◎ mechanisms  ◆ stairs','北 ↑　红点 守卫　青环 机关　◆ 楼梯')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Red · guards   Teal · horns   ▲ batteries   ◆ stairs','北 ↑　红色 驻军　青环 号角　▲ 弩台　◆ 楼梯　✦ 跨区门'):''
     let caption=''
     const note=()=>{$('mapNote').textContent=caption||legend||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
     const mark=(z,b,x,y,style)=>{

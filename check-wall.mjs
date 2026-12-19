@@ -239,6 +239,10 @@ function checkCellar(newRun,walk){
   const diagram=avenueSurvey(m,0,(en,zh)=>zh)
   assert(!/NaN|undefined/.test(diagram))
   assert.equal((diagram.match(/<path [^>]*data-focus=/g)||[]).length,m.zones.size)
+  for(const [,id] of diagram.matchAll(/<g data-focus="(\d+)"/g)){
+    const t=m.zones.get(+id).center
+    assert(m.at(t.x,t.z,t.h)===t&&m.clear(t.x,t.z,.29,0,t.h),'Invalid cellar tour stop '+id)
+  }
   const lip=m.zones.get(1).ends[0].tile
   assert(j.enter(point(lip),0).ok)
   assert(!j.travel(9,point(lip.zone.center),0).ok)

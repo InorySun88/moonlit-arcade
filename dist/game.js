@@ -164,10 +164,12 @@ async function boot(){
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
   let play
   const paused=()=>musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
-  const persist=()=>{if(trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
+  let tour=null
+  const direct=$('direct')
+  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
   addEventListener('pagehide',persist)
-  const reset=saved=>{
-    mount(trip.map)
+  const reset=(saved,area=trip.map)=>{
+    mount(area)
     vista=null
     yaw=saved.yaw
     const entry=map.at(saved.x,saved.z,saved.y)
@@ -217,7 +219,8 @@ async function boot(){
   }
   function setView(mode){
     if(mode!=='walk'){entrance=null;leaveLookout()}
-    view=body.dataset.view=mode
+    view=mode
+    body.dataset.view=tour&&mode==='walk'?'tour':mode
     body.classList.remove('quiet','faded')
     clearTimeout(toastTimer)
     $('toast').classList.remove('show')
@@ -238,6 +241,8 @@ async function boot(){
   }
   function title(){
     persist()
+    tour=null
+    $('leaveTour').hidden=true
     if(duel.active)play.end()
     mount(origin)
     player.set(-.3,0,1.88)
@@ -257,16 +262,16 @@ async function boot(){
   }
   function free(){
     if(view==='free'){
-      mount(trip.map)
+      mount(tour?savedCam.area:trip.map)
       ;({yaw,pitch,shoulder,portrait,heading}=savedCam)
       setView('walk')
-      if(savedCam.title||!trip.active||trip.state.battle||trip.receipt)startWalk()
+      if(!tour&&(savedCam.title||!trip.active||trip.state.battle||trip.receipt))startWalk()
     }else{
       persist()
       if(view==='title'){
         heading=hero.root.rotation.y
         savedCam={title:true,yaw:0,pitch:.095,shoulder:.384,portrait:false,heading:PI}
-      }else savedCam={yaw,pitch,shoulder,portrait,heading}
+      }else savedCam={yaw,pitch,shoulder,portrait,heading,area:map}
       freeFov=+ $('lens').value
       setView('free')
     }
@@ -504,17 +509,17 @@ async function boot(){
       }
       if(!ride){
         stamp()
-        if(view==='walk'&&trip.active){
+        if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw)
           const hit=trip.barrage(player,dt)
           if(hit){play.fieldUI();audio.effect('sheathe');hint(hit)}
         }
-        if(trip.landing)lift.dock(player.y)
+        if(view==='walk'&&!tour&&trip.landing)lift.dock(player.y)
       }
       hero.root.position.copy(player)
     }
     guide()
-    events.update(duel.active?'duel':vista&&map.curtain?'lookout':view,time,player,yaw)
+    events.update(duel.active?'duel':tour?'tour':vista&&map.curtain?'lookout':view,time,player,yaw)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position
@@ -613,6 +618,8 @@ async function boot(){
     }
     function localize(){
       document.documentElement.lang=cn?'zh-CN':'en'
+      caption('leaveTour',txt('End tour','结束参观'))
+      direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
       caption('language',txt('中文','EN'))
       cover()
       caption('subtitle',txt('YINLING   ·   CARD RPG','银绫　·　卡牌冒险'))
@@ -621,7 +628,7 @@ async function boot(){
       caption('restart',txt('Title screen','返回标题'))
       caption('manageSave',txt('Manage save','管理存档'))
       caption('chartTitle',txt('Outer Wall','外墙'))
-      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap an unseen room on the map to mark your route until you open the inner gate and enter the city. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。进城开门前，地图可为未到访房间指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. Pin an unseen room for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，点未到访房间可指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
+      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap a room to tour without saving. Untick map teleport for directions. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。地图默认点房间传送参观，不影响存档。取消勾选后按冒险进度指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. Map teleport starts a tour without saving. Untick it for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，默认点图传送参观，不影响存档。取消勾选后按冒险进度指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
@@ -635,8 +642,23 @@ async function boot(){
       music.sync()
       controls();locationText()
     }
+    // Touring moves the avatar and camera only. Keep the campaign and its
+    // checkpoint on the original map even when touring from the title.
+    $('leaveTour').onclick=()=>{
+      release()
+      if(tour.title)return title()
+      const back=tour
+      tour=null
+      $('leaveTour').hidden=true
+      reset(back)
+      pitch=back.pitch;heading=back.heading
+      setView('walk')
+      play.fieldUI()
+    }
+    const preview=()=>view==='free'||!!tour||view==='title'||direct.checked
     function go(area,pos,facing,name){
-      const reason=trip.travelReason(area.area.id,pos)
+      const visit=chart.open&&preview()
+      const reason=visit?'':trip.travelReason(area.area.id,pos)
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
         if(area===map&&(map.area.id<=1||map.vintage)&&view==='walk'&&t&&!t.tower&&(!t.flood||t.flood.open)){
@@ -654,8 +676,14 @@ async function boot(){
       if(chart.open)chart.close()
       if(view==='free'){
         mount(area);camera.position.set(pos.x,pos.y+1.98,pos.z)
-        yaw=facing;pitch=-.06;currentRoom=-1
+        yaw=facing;pitch=area.vintage?cellarViews[area.at(pos.x,pos.z,pos.y)?.id]?.[1]??0:-.06
+        currentRoom=-1
         stamp()
+      }else if(visit){
+        tour??={title:view==='title',x:player.x,y:player.y,z:player.z,yaw,pitch,heading}
+        $('leaveTour').hidden=false
+        reset({...pos,yaw:facing},area)
+        setView('walk')
       }else{
         const result=trip.travel(area.area.id,pos,facing)
         if(!result?.ok)return hint(result?.reason||'无法前往')
@@ -663,7 +691,7 @@ async function boot(){
         if(trip.state.battle)play.begin()
         else play.fieldUI()
       }
-      if(view==='free'||trip.current().type!=='主Boss')hint(name)
+      if(visit||trip.current().type!=='主Boss')hint(name)
     }
     function jump(area,zone,cell,aim){
       const entry=!cell&&zone.id===0
@@ -696,6 +724,12 @@ async function boot(){
         }
       }
       cell??=zone.cells[0]
+      if(preview()&&(cell.bridgeGate&&!cell.bridgeGate.open||cell.flood&&!cell.flood.open)){
+        // A raised leaf or flooded trench has no floor. Face it from the bank.
+        const bank=area.arches.filter(a=>a.cell.id===zone.id||a.other.id===zone.id)
+          .map(a=>a.cell.id===zone.id?a.other:a.cell).find(t=>t.id!==zone.id&&area.clear(t.x,t.z,.29,0,t.h))
+        if(bank){aim=Math.atan2(cell.x-bank.x,bank.z-cell.z);cell=bank}
+      }
       if(cell.bridgeGate&&!cell.bridgeGate.open)return hint('先斩断'+cell.bridgeGate.name+'绞索')
       if(zone.type==='主Boss'&&zone.w>2&&cell===zone.cells[0])cell=zone.cells.at(-1-zone.d)
       const gate=area.arches.find(a=>a.cell===cell||a.other===cell)
@@ -783,8 +817,18 @@ async function boot(){
       }
       open(liftMenu)
     }
+    let adventurePreview=true
+    direct.onchange=()=>{
+      adventurePreview=direct.checked
+      const tab=$('regions').querySelector('[aria-pressed=true]')
+      const overview=!$('survey').hidden
+      tab.click()
+      if(overview)$('landmarks').querySelector('[aria-controls=survey]')?.click()
+    }
     function drawMap(){
-      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift})
+      direct.disabled=view!=='walk'||!!tour
+      direct.checked=direct.disabled||adventurePreview
+      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview})
     }
     function switchLight(){
       light=!light
@@ -849,13 +893,14 @@ async function boot(){
       }
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
-      if(view==='walk'&&play.key(e)){e.preventDefault();return}
+      if(view==='walk'&&!tour&&play.key(e)){e.preventDefault();return}
       if(duel.active&&e.code!=='KeyK')return
       if(e.code==='Escape'){e.preventDefault();open(prefs);return}
       if(e.repeat)return
       if(e.code==='KeyO'){audioToggle();return}
       if((e.code==='Enter'||e.code==='Space')&&e.target.tagName==='BUTTON')return
       if(view==='title'){
+        if(e.code==='KeyM'){open(chart);return}
         if(e.code==='KeyV'){free();return}
         if(['Enter','Space','KeyW','KeyS','KeyA','KeyD'].includes(e.code)){e.preventDefault();enter()}
         else return
@@ -918,6 +963,13 @@ async function boot(){
     pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))steer(e)}
     pad.onlostpointercapture=()=>{stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
     localize()
+    const district=new URLSearchParams(location.search).get('map')
+    if(district){
+      open(chart)
+      const tab=[...$('regions').children].find(b=>b.firstChild.textContent===district)
+      tab?.click()
+      $('landmarks').querySelector('[aria-controls=survey]')?.click()
+    }
   }
   title()
   draw(0)

@@ -307,9 +307,17 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #rooms.cellar{position:relative;display:block;padding:0}
 #rooms.cellar svg{display:block;width:100%;height:auto;stroke:none}
 #rooms.cellar svg,#chart:has(.cellar) #survey svg{stroke-linecap:butt}
-#rooms.cellar button{position:absolute;translate:-50% -50%;border-radius:50%;height:34px;width:34px;font:600 12px var(--body);padding:0}
+#rooms.cellar button{position:absolute;translate:-50% -50%;border-radius:2px;height:32px;width:32px;font:600 12px var(--body);padding:0}
 #rooms.cellar button.remote{display:flex;opacity:.26}
 #chart:has(.cellar) :is(#landmarks,#floors){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:.25rem}
 #chart:has(.cellar) :is(#landmarks,#floors) button{flex:none;white-space:nowrap}
 #chart:has(.cellar) .map-scroll{max-height:40dvh}
-#chart:has(.cellar) #survey svg{width:min(100%,78dvh)}
+#chart:has(.cellar) #survey svg{width:min(100%,56dvh)}
+#rooms.cellar button:not(.here,.found){background:#1b2b40e8;border-color:#94a8be}
+#rooms.cellar button:not(.here,.found):is(:focus,:hover){background:#803d3d}
+
+#mapMode{display:flex;align-items:center;gap:.55rem;width:fit-content;color:#f6d59c;margin:0 0 .75rem;font-size:.88rem;cursor:pointer}
+#direct{width:1.1rem;height:1.1rem;margin:0;accent-color:#ae3c51}
+#direct:disabled{display:none}
+#leaveTour{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem;z-index:3}
+body.quiet #leaveTour,body[data-view=tour] :is(#up,#down){display:none}

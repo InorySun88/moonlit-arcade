@@ -69,37 +69,53 @@ export function avenueSurvey(area,here,txt){
 export const cellarFrame={x:-545,z:-1110,w:1140,d:990}
 export function cellarDiagram(area,here,overview=false){
   const {halls,runs}=area.vintage,{x,z,w,d}=cellarFrame
-  const color={tax:'#e98c85',old:'#e4be79',river:'#72cbd4'}
+  const color=b=>b<=12?'#e9c994':b<=21?'#b8c9ec':'#79d1db'
   const point=p=>p.x.toFixed(1)+' '+p.z.toFixed(1)
-  let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,z,w,d].join(' ')+'" text-anchor="middle">'
-  svg+='<rect x="-545" y="-1110" width="1140" height="990" fill="#081320"/>'
-  const height=p=>p.edges?p.h:(p.a.h+p.b.h)*.5
-  for(const r of [...halls,...runs].sort((a,b)=>height(a)-height(b))){
+  const frame=overview?[x,z-210,w,d+420]:[x,z,w,d]
+  let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+frame.join(' ')+'" text-anchor="middle">'
+  svg+='<rect x="'+x+'" y="'+frame[1]+'" width="'+w+'" height="'+frame[3]+'" fill="#081320"/>'
+  const depth=p=>p.edges?p.b:(p.a.b+p.b.b)*.5
+  for(const r of [...halls,...runs].sort((a,b)=>depth(b)-depth(a))){
+    const ink=color(depth(r))
     if(r.edges){
       const outline=r.edges.map(e=>point(e.a)).join('L')
-      svg+='<path d="M'+outline+'Z" fill="'+color[r.kind]+'" '+(r.id<0?'':'data-focus="'+r.id+'" stroke="#081320" stroke-width="1.6"')+'/>'
+      svg+='<path d="M'+outline+'Z" fill="'+ink+'" fill-opacity="'+(overview?.88:.32)+'" stroke="'+ink+'" stroke-width="1.3" '+(r.id<0?'':'data-focus="'+r.id+'"')+'/>'
       continue
     }
     const line='d="M'+point(r.head)+'L'+point(r.tail)+'"'
     const closed=r.gate&&!r.gate.open
-    svg+='<path '+line+' stroke="#081320" stroke-width="'+(r.width+7)+'"/>'
-    svg+='<path '+line+' stroke="'+color[r.kind]+'" stroke-width="'+r.width+'" '+(closed?'stroke-dasharray="6 6"':'')+'/>'
+    svg+='<path '+line+' stroke="#081320" stroke-width="'+(r.width+6)+'"/>'
+    svg+='<path '+line+' stroke="'+ink+'" stroke-width="'+r.width+'" '+(closed?'stroke-dasharray="5 6"':'')+'/>'
+    if(!closed){
+      svg+='<path '+line+' stroke="#233649" stroke-width="'+(r.width-2.4)+'"/>'
+      if(r.step){
+        const {x,z,length,dx,dz}=r.step
+        svg+='<path d="M'+point(r.step)+'L'+point({x:x-length*dx,z:z-length*dz})+'" stroke="'+ink+'" stroke-width="'+r.width+'" stroke-dasharray="1 2.5"/>'
+      }
+    }
     if(closed&&!overview)svg+='<circle cx="'+r.gate.edge.x+'" cy="'+r.gate.edge.z+'" r="4" fill="#ff765b" stroke="#15151b"/>'
   }
   if(overview){
-    const labels=[[15,-22,-1074],[42,-396,-1033],[48,-158,-1029],[13,328,-980],[7,-192,-803],
-      [30,-446,-627],[53,474,-862],[66,399,-614],[77,503,-553],[87,-5,-505],[3,-140,-298],
-      [27,-426,-204],[0,-22,-156],[59,451,-153]]
+    const labels=[[42,-390,-1250],[15,25,-1250],[13,440,-1250],
+      [30,-397,-1146],[7,-115,-1146],[48,165,-1146],[53,448,-1146],
+      [66,445,-617],
+      [91,-397,-103],[3,-115,-103],[87,165,-103],[77,448,-103],
+      [27,-390,-5],[0,25,-5],[59,440,-5]]
     for(const [id,u,v] of labels){
-      const t=area.zones.get(id),tone=color[t.kind]
+      const t=area.zones.get(id)
+      svg+='<path d="M'+u+' '+v+'L'+point(t)+'" stroke="'+color(t.b)+'" stroke-opacity=".5" stroke-width="1.8" pointer-events="none"/>'
+    }
+    for(const [id,u,v] of labels){
+      const t=area.zones.get(id),tone=color(t.b)
       svg+='<g data-focus="'+id+'" role="button" tabindex="0" transform="translate('+u+' '+v+')" fill="'+tone+'">'+
-        '<path d="M0 0L'+point({x:t.x-u,z:t.z-v})+'" stroke="'+tone+'" stroke-width="2"/>'+
-        '<rect x="-74" y="-24" width="148" height="48" rx="6" fill="#101d2f" stroke="'+tone+'"/>'+
-        '<text y="10" font-size="31">'+t.name+'</text></g>'
+        '<rect x="-114" y="-39" width="228" height="78" rx="6" fill="#101d2f" stroke="'+tone+'" stroke-opacity=".65"/>'+
+        '<text y="15" font-size="45">'+t.name+'</text></g>'
     }
     const t=area.zones.get(here)
-    if(t)svg+='<circle cx="'+t.x+'" cy="'+t.z+'" r="13" stroke="#fff5ba" stroke-width="5" fill="#971c34" pointer-events="none"/>'
+    if(t)svg+='<circle cx="'+t.x+'" cy="'+t.z+'" r="15" stroke="#fff5ba" stroke-width="5" fill="#971c34" pointer-events="none"/>'
     svg+='<path fill="#f7dfb4" d="M545 -1084l-17 58 17-16 17 16Z"/><text x="545" y="-992" fill="#f7dfb4" font-size="30">N</text>'
+    for(const [x,b,name] of [[-390,4,'B3–12'],[25,16,'B13–21'],[440,24,'B22–34']])
+      svg+='<text x="'+x+'" y="74" fill="'+color(b)+'" font-size="39">◆ '+name+'</text>'
   }
   return svg+'</svg>'
 }

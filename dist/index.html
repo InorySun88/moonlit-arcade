@@ -50,7 +50,7 @@
   <div class="brand"><img src="moon.svg" alt=""><span>Eclipse Labyrinth</span></div>
   <div class="place"><img src="moon.svg" alt=""><div><small id="modeLabel"></small><span id="room"></span></div></div>
   <nav aria-label="View controls">
-    <button id="atlas" class="circle inside" aria-label="Area map (M)"><svg><use href="#carto"/></svg></button>
+    <button id="atlas" class="circle" aria-label="Area map (M)"><svg><use href="#carto"/></svg></button>
     <button id="still" class="circle inside" aria-label="Save photo (K)"><svg><use href="#photo"/></svg></button>
     <button id="musicBtn" class="circle" aria-label="Music Box (U)" aria-haspopup="dialog"><svg><use href="#note"/></svg><span>Music Box</span></button>
     <button id="sound" class="circle" aria-label="Sound effects (O)" aria-pressed="false"><svg><use href="#audio-off"/></svg></button>
@@ -80,6 +80,7 @@
   <button class="circle" id="portrait" aria-label="Portrait / Full figure / Follow (P)"><svg><use href="#eye"/></svg></button>
   <button class="circle" id="fire" aria-label="Lantern (F)" aria-pressed="false"><svg><use href="#lamp"/></svg></button>
 </div>
+<button id="leaveTour" hidden>结束参观</button>
 <div id="toast" role="status"></div>
 <div id="screenNotice" role="status" hidden><span></span> <a href="./" target="_blank" rel="noopener" hidden></a></div>
 <audio id="bgm" preload="none"></audio>
@@ -143,6 +144,7 @@
 <dialog id="chart" aria-labelledby="chartTitle">
   <form method="dialog"><button class="circle close" aria-label="Close"><svg><use href="#close"/></svg></button></form>
   <small id="visited"></small><h2 id="chartTitle">Outer Wall</h2>
+  <label id="mapMode"><input id="direct" type="checkbox" checked><span>点图传送 · 仅参观，不存档</span></label>
   <div id="survey" hidden></div>
   <nav id="regions" aria-label="城堡区域"></nav>
   <div id="landmarks"></div>

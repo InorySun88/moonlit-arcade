@@ -1,0 +1,40 @@
+# 10　舞踏馆
+
+[全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [场景与装饰样稿](study.png) · [施工放线](construction.md) · [实机验收](acceptance.md)
+
+从藏书库东门出来，两道尖拱把远处的蔷薇吊灯遮得只剩一角。走上镜面舞池，灯花在脚下合拢，双竖琴之间露出上楼的红毯。要找出这座舞台靠什么转动，得先离开舞池，去更衣间南边找一架向下的梯子。
+
+![镜池正面，双竖琴与倒垂的灯花](review/w4.jpg)
+
+## 同一座舞台有三个入口
+
+[![六层分色，橙点为楼梯，红条为可开启的栅门](routes.png)](routes.svg)
+
+| 走法 | 地标顺序 | 关闸时经过的格边 |
+|---|---|---:|
+| 正面 | 藏书库门 → 化妆厅 → 镜面舞池 → 旋舞台 → 双竖琴 → 红毯长阶 → 断弦剧场 → 终幕舞台 → 午夜舞台梯 → 钟面后门 | 199 |
+| 台底 | 藏书库门 → 落景梯 → 卸景灯房 → 止舞绞盘 → 提线暗道 → 提线梯台 → 乐师席 → 黄铜号角厅 → 卸妆室 → 玫瑰宴堂 → 断弦剧场 → 终幕舞台 → 钟面后门 | 325 |
+| 包厢 | 藏书库门 → 假面回廊 → 假面前廊 → 蔷薇看台 → 空中包厢 → 午夜露台 → 乐师外梯 → 听风台 → 钟面后门 | 157 |
+
+正面的终幕封扣在门背后。初次抵达王座，要退回断弦剧场，从指挥休憩室绕去午夜舞台梯。拉开封扣，下次可直通王座。台底路线能绕过舞池守卫，从后台走进乐师席。包厢路线起初要从更衣镜后绕进假面回廊，沿南北两排包厢从灯花上方经过。
+
+| 舞台上 | 舞台下 |
+|---|---|
+| ![旋舞台两侧的天鹅琴](review/w3.jpg) | ![配重与绞盘](review/w84.jpg) |
+| ![从假面前廊跨栏望向蔷薇](review/w51.jpg) | ![更衣间的立镜与舞衣](review/w44.jpg) |
+
+## 最后一段向西折回
+
+[![楼板分解及沿正面走法展开的高差](structure.png)](structure.svg)
+
+上层外梯向北，听风台接入钟塔后门。从较低的残月露台看西北主塔，到了午夜露台再回头看钟盘。两处都能看见自己将去的高处。
+
+| 残月露台 | 午夜露台 | 乐师外梯 |
+|---|---|---|
+| ![红窗与尖顶](review/67.jpg) | ![东塔盘心](review/73.jpg) | ![外梯上望](review/103.jpg) |
+
+## 空间参考
+
+对照[《晓月圆舞曲》区域图](https://www.castlevaniacrypt.com/aos-maps/)和[《血污》藏书库回路](https://holdtoreset.com/BLOODSTAINED-RITUAL-OF-THE-NIGHT-LIVRE-EX-MACHINA-GUIDE/)，把主厅两端连接到可以从背面开启的支路。[史东薇尔](https://eldenring.wiki.gg/wiki/Stormveil_Castle)的高低绕行、[洛斯里克高墙](https://www.neoseeker.com/dark-souls-iii/walkthrough/High_Wall_of_Lothric)与[王城](https://www.neoseeker.com/dark-souls-iii/walkthrough/Lothric_Castle)的回程启发了后台梯与幕侧短门。[幽邃教堂](https://www.neoseeker.com/dark-souls-iii/walkthrough/Cathedral_of_the_Deep)和[冷冽谷往亚诺尔隆德](https://www.gamepressure.com/darksouls3/irithyll-of-the-boreal-valley-path-to-anor-londo/zc8938)用于比较高处回望和登阶后地标重现的时机。房间、三条路线与模型按本区门坐标独立设计。
+
+![ImageGen 场景及竖琴、灯、包厢、扳柄样稿](study.png)

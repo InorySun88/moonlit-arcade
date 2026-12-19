@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {PI,cos,sin,fade,V} from './geometry.js'
 import {moving,place} from './outer-east.js'
 import {mechanisms} from './outer-cellar.js'
+import {rift} from './cellar-rift.js'
 import {cellarVault} from './cellar-vault.js'
 import {decanter} from './cellar-decanter.js'
 import {furnish} from './cellar-furnish.js'
@@ -13,17 +14,14 @@ export function buildCellar(parts){
   const {actor,finish}=mechanisms({scene,moving,place})
   cellarVault(parts)
   furnish(parts)
-  const pour=decanter(parts)
+  const pour=decanter(parts),lower=rift(parts)
   function seal(t,c){
     for(const r of [1.21,1.39])put(ring,m.glow,t.x,t.h+.032,t.z,r,r,.51,c,0,-PI/2)
     put(kit.star,m.bronze,t.x,t.h+.029,t.z,.98,1,.087,gold,0,-PI/2)
     put(disc,m.seal,t.x,t.h+.012,t.z,1.18,1.18,1,c,0,-PI/2)
   }
-  for(const z of layout.zones.values())if(z.type==='休息')seal(z.cells[Math.floor(z.cells.length/2)],new T.Color(2.51,1.24,.29))
-  for(const id of [27,30,59]){
-    const cells=layout.zones.get(id).cells
-    seal(cells[Math.floor(cells.length/2)],ice)
-  }
+  for(const z of layout.zones.values())if(z.type==='休息')seal(z.center,new T.Color(2.51,1.24,.29))
+  for(const id of [27,30,59])seal(layout.zones.get(id).center,ice)
   function grille({x,z,base:y,angle:r,port},g){
     const p=(geo,mat,u,h,v,w,a,d,c)=>put(geo,mat,x+cos(r)*u+sin(r)*v,y+h,z+cos(r)*v-sin(r)*u,w,a,d,c,r,0,0,81)
     for(const s of [-1,1]){
@@ -34,7 +32,7 @@ export function buildCellar(parts){
     p(kit.archivolt,m.edge,0,3.9,0,2.81,3.56,.61,stone)
     p(kit.giltRib,m.bronze,0,3.9,0,2.74,3.55,.71,gold)
     if(port){
-      p(cube,m.stone,0,6,-1.1,7.63,13,.39,iron)
+      p(cube,m.stone,0,8,-1.1,7.63,17,.39,iron)
       p(kit.ogive,m.plain,0,0,-.86,3.1,7.5,.16,0x10253c)
       for(const a of [1.25,1.53])p(ring,m.glow,0,2.42,-.58,a,a,.94,ice)
       p(kit.moon,m.bronze,0,2.42,-.32,1.12,1.12,.98,gold)
@@ -57,10 +55,12 @@ export function buildCellar(parts){
   const {devices,tide}=layout.vintage
   for(const wall of layout.walls)if(wall.port)grille(wall,wall.port.room===15?tide:null)
   for(const g of devices){
-    if(g.edge)grille(g.edge,g)
+    if(g.edge&&!g.edge.bridge)grille(g.edge,g)
     if(g===tide)continue
     seal(g.trigger,ice)
-    const {x:a,z:b,h}=g.trigger,x=a+2,z=b-1.8
+    const {x:a,z:b,h,zone}=g.trigger
+    const e=zone.edges.filter(e=>!e.door).sort((p,q)=>q.length-p.length)[0]
+    const x=a+3.8*e.nx,z=b+3.8*e.nz
     layout.block(x,z,.91,.68,2.31).layer=h
     put(kit.abacus,m.edge,x,h,z,.84,.33,.82,stone)
     put(drum,m.bronze,x,h+.84,z,.36,1.5,.36,brass)
@@ -77,5 +77,5 @@ export function buildCellar(parts){
     wheel(drum,m.bronze,0,.81,.17,.089,.48,.089,gold,40,0,PI/2)
   }
   const move=finish()
-  return (dt,pos)=>{move(dt,pos,stage.value);pour(dt,pos)}
+  return (dt,pos)=>{move(dt,pos,stage.value);pour(dt,pos);lower(dt,pos)}
 }

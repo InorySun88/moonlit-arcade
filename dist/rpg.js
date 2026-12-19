@@ -1,5 +1,6 @@
 import './combos.js'
-import {cellar} from './cellar-plan.js'
+import {cellar,cellarViews} from './cellar-plan.js'
+import {cellarFloor} from './cellar-floor.js'
 import {muster,volley} from './avenue-plan.js'
 import {swing} from './avenue-escapement.js'
 import {areaMap} from './area.js'
@@ -18,6 +19,51 @@ export function discardPreviousJourney(storage){
     if(storage?.getItem(key)!=null)storage.removeItem(key)
 }
 const backup=slot+'.backup'
+// v2 initially numbered staircase segments 101–556. Each lands at the
+// nearest original chamber. Preserve the chamber's resolved or pending event.
+const formerStairs=[
+  0,0,1,1,1,2,2,2,3,3,4,5,5,6,6,3,8,8,8,9,9,9,10,10,7,7,11,11,11,12,18,1,
+  19,17,17,17,51,51,18,18,16,16,16,2,2,17,18,20,20,23,23,26,26,26,25,25,25,29,29,29,30,30,30,38,
+  38,38,38,38,42,42,42,42,43,43,20,21,21,21,22,22,34,34,33,25,25,24,24,24,24,21,21,21,28,28,27,27,
+  27,23,23,23,24,24,24,31,31,35,32,32,32,39,29,36,36,36,37,37,30,30,30,32,32,32,33,33,38,39,39,39,
+  39,40,40,40,40,41,41,11,42,45,45,45,46,46,46,46,12,43,43,44,44,44,47,47,13,45,45,44,44,44,48,48,
+  48,48,49,49,49,49,47,47,47,46,46,19,50,50,50,55,55,55,57,57,57,61,61,61,61,62,62,62,62,62,66,66,
+  66,66,66,69,69,69,69,69,75,75,75,75,75,75,80,50,51,51,52,52,52,53,53,53,54,54,54,54,54,72,72,72,
+  72,72,72,73,73,73,78,55,56,56,56,63,63,68,68,67,67,67,71,71,71,71,74,57,57,58,58,58,58,58,58,58,
+  59,59,59,59,59,59,59,59,59,60,60,60,60,60,60,60,60,64,64,64,64,64,64,65,65,65,65,65,70,70,70,70,
+  70,76,76,76,76,76,75,75,77,77,78,51,51,56,56,56,61,61,61,61,61,60,60,60,63,62,62,62,62,64,64,54,
+  67,67,66,66,66,66,65,65,72,72,71,71,69,69,69,70,70,12,12,73,73,73,73,74,14,14,81,81,81,79,79,79,
+  79,80,80,81,81,82,82,82,82,15,15,25,25,93,93,93,93,94,94,95,95,95,83,83,83,83,91,91,91,84,84,84,
+  84,92,92,92,92,92,95,95,95,84,85,85,86,86,87,88,88,54,83,89,89,90,90,85,91,90,86,86,97,97,96,96,
+  100,100,88,97,98,99,22,4,33,33,33,6,6,52,8,53,9,40,40,40,33,33,87,96,77,77,74,74,12,13,13,13,
+  14,14,15,77,77,77,79,79
+]
+function relocateCellar(state,pos,north){
+  const log=state.roomExploration
+  if(!log||log.cellarRevision===2)return
+  for(const key in log.rooms){
+    if(!key.startsWith('9:'))continue
+    const z=north.zones.get(+key.slice(2))
+    if(!z){
+      delete log.rooms[key]
+      delete state.visited[key]
+      continue
+    }
+    const p=log.rooms[key],n=z.center.cell
+    const e=Object.values(p.events).find(e=>e.kind!=='quiet')
+    p.events=e?{[n]:{...e,position:n}}:{}
+    p.visited={[n]:true}
+    p.position=p.furthest=p.endCell=n
+    if(p.last)p.last.position=n
+  }
+  if(state.zone!==cellar)return
+  if(state.node>=101)state.node=formerStairs[state.node-101]
+  const z=north.zones.get(state.node)
+  if(!z)throw Error('酒窖地点无效')
+  Object.assign(pos,{x:z.x,y:z.h,z:z.z,yaw:cellarViews[z.id]?.[0]??pos.yaw})
+  state.safe=z.type==='休息'
+  if(state.battle?.explorationPoint)state.battle.explorationPoint.position=z.center.cell
+}
 // The room grid is rebuilt by exploration.record. Persist the rolls, including
 // empty cells, so revisiting a quiet spot can never turn it into a chest.
 function saveProgress(state,live,patterns=[],lookup=new Map()){
@@ -39,8 +85,8 @@ function saveProgress(state,live,patterns=[],lookup=new Map()){
     const value={...progress,pattern:lookup.get(signature)}
     rooms[key]=live?.[key]&&JSON.stringify(value)===JSON.stringify(live[key])?0:value
   }
-  if(live)return {...state,roomExploration:{...log,rooms}}
-  return {...state,roomExploration:{...log,rooms,patterns},checkpoint:saveProgress(state.checkpoint,rooms,patterns,lookup)}
+  if(live)return {...state,roomExploration:{...log,cellarRevision:2,rooms}}
+  return {...state,roomExploration:{...log,cellarRevision:2,rooms,patterns},checkpoint:saveProgress(state.checkpoint,rooms,patterns,lookup)}
 }
 export const hasSave=storage=>storage.getItem(slot)!=null||storage.getItem(backup)!=null
 export function eraseSave(storage){
@@ -53,7 +99,8 @@ export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
 export const isLord=r=>r.type.includes('Boss')
 export function createJourney(world,entry,storage,seed){
-  const zones=W.apply(world,w=>upperGalleries(w,entry)),maps=[],castle=W.get()
+  const cellarMap=cellarFloor(regions[cellar])
+  const zones=W.apply(world,w=>upperGalleries(w,entry,cellarMap)),maps=[],castle=W.get()
   zones[0].name=regions[0].name
   for(const [id,zone] of zones.entries()){
     let patrol=0,vault=0
@@ -67,7 +114,7 @@ export function createJourney(world,entry,storage,seed){
       if(id&&r.type==='战斗'&&r.defaultEvents!==false)r.patrol=patrol++
     }
   }
-  const area=id=>maps[id]??=areaMap(castle,zones,id,entry)
+  const area=id=>maps[id]??=areaMap(castle,zones,id,entry,cellarMap)
   muster(zones[1].nodes)
   let map=area(0)
   map.avenue=area(1)
@@ -76,7 +123,7 @@ export function createJourney(world,entry,storage,seed){
   north.avenue=map.avenue
   for(const z of north.zones.values()){
     const r=zones[cellar].nodes[z.id]
-    if(r.type==='战斗')r.endCell=z.cells[Math.floor(z.cells.length/2)].cell
+    r.endCell=z.center.cell
   }
   map.avenue.outerGate=wall.gate
   map.avenue.postern=wall.postern
@@ -144,7 +191,7 @@ export function createJourney(world,entry,storage,seed){
       if(!raw)return false
       const data=JSON.parse(raw)
       const state=data.state
-      if(!Number.isInteger(state?.zone)||!room(state.node,state.zone)||!state.checkpoint||!room(state.checkpoint.node,state.checkpoint.zone)||!Array.isArray(state.items))throw Error('存档无效')
+      if(!Number.isInteger(state?.zone)||!state.checkpoint||!Array.isArray(state.items))throw Error('存档无效')
       const saved=state.checkpoint.roomExploration?.rooms
       for(const key in saved)if(saved[key]===0)saved[key]=structuredClone(state.roomExploration.rooms[key])
       for(const at of [state,state.checkpoint])for(const p of Object.values(at.roomExploration?.rooms||{})){
@@ -156,7 +203,10 @@ export function createJourney(world,entry,storage,seed){
         for(const n in p.events)if(p.events[n]===0)p.events[n]={kind:'quiet',status:'done',position:+n}
       }
       if(state.roomExploration)delete state.roomExploration.patterns
+      relocateCellar(state,data.place,north)
+      relocateCellar(state.checkpoint,data.checkpoint,north)
       function valid(p,at){
+        if(!room(at.node,at.zone))return false
         restoreGates(at)
         const map=area(at.zone)
         if(!p||![p.x,p.y,p.z,p.yaw].every(Number.isFinite))return false
@@ -253,7 +303,7 @@ export function createJourney(world,entry,storage,seed){
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id)
     s.node=tile.id;s.visited[s.zone+':'+tile.id]=true
-    s.safe=r.type==='入口'||r.type==='休息'
+    s.safe=(r.type==='入口'||r.type==='休息')&&(!map.vintage||tile===tile.zone.center)
     const p=record()
     if(s.zone<=1||map.vintage)p.rules.encounterChance=0
     if(!s.zone||map.vintage)p.rules.treasureChance=0
@@ -293,7 +343,7 @@ export function createJourney(world,entry,storage,seed){
       const p=passage()
       if(p?.to===id&&next.ports.some(q=>q.to===s.zone&&q.cell===target&&q.room===p.dest))return ''
       if(id!==s.zone)return '请步行到沉闸或逆潮闸通行'
-      return s.visited[id+':'+target.id]?'':'初访北窖请沿箭头步行'
+      return s.roomExploration.rooms[id+':'+target.id]?.visited[target.cell]?'':'初访北窖请沿箭头步行'
     }
     if(inside&&wall.gate.open&&!(id===0&&target.id>=512&&!wall.postern.open))return ''
     if(id===s.zone)return target.tower||s.visited[id+':'+target.id]?'':'初访请步行，地图只能返回已到过的房间'

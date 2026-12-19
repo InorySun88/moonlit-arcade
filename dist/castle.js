@@ -262,11 +262,11 @@ export function buildCastle(scene,layout,kit,lights){
       put(cube,m.stone,x-length*.5*dx,(h+base)*.5-.152,z-length*.5*dz,Math.hypot(length,h-base)+.05,.367,width+.13,gray,Math.atan2(-dz,dx),0,slope,avenue?255:72)
     }
     for(const s of [-1,1]){
-      const a=x+s*dz*width*.5,b=z+s*dx*width*.5
+      const a=x+s*dz*width*.5,b=z-s*dx*width*.5
       if(large)rail(a-dx*length,b-dz*length,base,a,b,h)
       if(!avenue)for(let i=0;i<count;i+=large?4:2){
         const k=length-(i+.5)*tread
-        candle(a-k*dx-s*dz*.222,base+(i+1)*.16,b-k*dz-s*dx*.222,.93)
+        candle(a-k*dx-s*dz*.222,base+(i+1)*.16,b-k*dz+s*dx*.222,.93)
       }
     }
   }
@@ -274,7 +274,7 @@ export function buildCastle(scene,layout,kit,lights){
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22]][region])
   const stage=lights.sky.material.uniforms.stage
-  const parts={scene,layout,kit,m,put,box,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame}
+  const parts={scene,layout,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame}
   if(layout.vintage){
     city=true
     skyline({...parts,layout:layout.avenue,underground:true})
@@ -292,7 +292,7 @@ export function buildCastle(scene,layout,kit,lights){
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
     ['宝箱','精英','休息'].includes(z.type)||[2,3,4,7].includes(region)&&z.type!=='楼梯'&&z.type!=='连接').map(z=>z.id))
   const wind=random(409)
-  for(const {id,x,z,h,u,v,cut,bridgeGate} of layout.tiles.values()){
+  if(!layout.vintage)for(const {id,x,z,h,u,v,cut,bridgeGate} of layout.tiles.values()){
     if(bridgeGate)continue
     if(!cut)slab(x,h,z,span,span)
     else{
@@ -329,7 +329,7 @@ export function buildCastle(scene,layout,kit,lights){
     if(rand()<.34||abs(x)<5&&abs(z)<6)vine(x,h+5.2,z,rand()*tau,3.16+rand()*1.3)
     if(rand()<.61)rubble(x,h,z,1.56)
   }
-  for(const {x,z,base,h,angle:r,cell,other,stair} of layout.arches){
+  if(!layout.vintage)for(const {x,z,base,h,angle:r,cell,other,stair} of layout.arches){
     const y=stair?(h+base)*.5:base
     if(stair)for(const s of [-1,1]){
       const wing=(span-stair.width)*.5,off=s*(half-wing*.5)
@@ -349,7 +349,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     if(first||[11,26,43,44,45,46,47,foxHall.id].includes(other.id))emblem(x,y+5.39,z,r,.92)
   }
-  for(const s of layout.steps)flight(s)
+  if(!layout.vintage)for(const s of layout.steps)flight(s)
   let n=0
   if(!avenue)for(const {x,z,base,h,angle:r,open,cell,other,nx,nz,exit,port} of layout.walls){
     const first=cell.id===0, id=cell.id

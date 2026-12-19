@@ -26,23 +26,20 @@ const outer=[
   [450,153,883,'沉桶配重','Hoist'],[513,423,883,'猩红酒窖','Cellar'],[534,741,883,'运酒暗门','Postern']
 ]
 export function avenueSurvey(area,here,txt){
-  const cellar=area.vintage
-  const stills=cellar&&[[15,438,63],[42,155,236],[13,467,236],[77,756,236],
-    [30,151,438],[7,422,438],[66,756,438],[87,433,556],[3,430,680],
-    [27,151,879],[0,430,913],[59,756,879]].map(([id,x,y])=>[id,x,y,area.zones.get(id)?.name,area.zones.get(id)?.name])
+  if(area.vintage)return cellarDiagram(area,here,true)
   const wall=area.curtain
-  const [left,bottom,size]=cellar?[457,960,6]:wall?[466,643,4.17]:[452,1010,6]
+  const [left,bottom,size]=wall?[466,643,4.17]:[452,1010,6]
   const point=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
   const gate=id=>area.ports.some(p=>p.room===id)
   const rooms=[...area.zones.values()].sort((a,b)=>a.level-b.level)
   const tiles=rooms.map(z=>{
-    const color=cellar?z.level>=-9?'#e8c988':z.level>=-17?'#8fb4e6':z.level>=-23?'#ec8990':'#75d9d8':z.level<1?'#b29acc':z.level>5?'#ef8791':z.level>1?'#7ad8dc':'#98aec5'
+    const color=z.level<1?'#b29acc':z.level>5?'#ef8791':z.level>1?'#7ad8dc':'#98aec5'
     const [x,y]=point(z),w=size*z.d,h=size*z.w
     const path=z.cells.length===z.w*z.d?`M${x-w/2} ${y-h/2}h${w}v${h}h-${w}Z`:
       z.cells.map(c=>'M'+(left+size*(c.v-46.5))+' '+(bottom-size*(c.u+.5))+'h'+size+'v'+size+'h-'+size+'Z').join('')
     return `<path data-focus="${z.id}" fill="${color}" d="${path}"/>`
   }).join('')
-  const markers=(cellar?stills:wall?outer:labels).map(([id,x,y,zh,en])=>{
+  const markers=(wall?outer:labels).map(([id,x,y,zh,en])=>{
     const [a,b]=point(area.zones.get(id)),tone=wall?.devices.some(g=>g.trigger.id===id&&g.open)?'#7ee6d2':gate(id)||wall&&[221,409,450,513].includes(id)?'#ffdb9b':'#c6deed'
     return `<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})" fill="${tone}">
       <path d="M0 0L${a-x} ${b-y}" stroke="${tone}" stroke-width="2"/>
@@ -62,8 +59,47 @@ export function avenueSurvey(area,here,txt){
     ${wall?`<g font-size="30" fill="#f9d699">
       <text x="450" y="965">${mark(wall.wind)+txt('West pipes','西墙风喉')}　+　${mark(wall.cup)+txt('Chalice','东楼血爵')}　→　${mark(wall.gate)+txt('Inner gate','内城大门')}</text>
       <text x="450" y="1018" fill="#7ee6d2">${mark(wall.hoist)+txt('Hoist','沉桶配重')}　→　${mark(wall.postern)+txt('Postern','运酒暗门')}　→　${txt('Unbar inside','从内侧开门')}</text></g>`:''}
-    ${cellar?'<text x="450" y="1062" fill="#e8c988" font-size="26">金 · 井口　蓝 · 桶库　红 · 守桥　青 · 井底</text>':`<g font-size="29"><text x="127" y="1082" fill="#b29acc">◆ ${txt('Below','地下')}</text>
+    <g font-size="29"><text x="127" y="1082" fill="#b29acc">◆ ${txt('Below','地下')}</text>
     <text x="337" y="1082" fill="#98aec5">◆ 1F</text><text x="543" y="1082" fill="#7ad8dc">◆ 2–5F</text>
-    <text x="755" y="1082" fill="#ef8791">◆ 6–${wall?26:21}F</text></g>`}
+    <text x="755" y="1082" fill="#ef8791">◆ 6–${wall?26:21}F</text></g>
   </svg>`
+}
+
+// Same north-up projection for the interactive detail and the whole cellar.
+export const cellarFrame={x:-545,z:-1110,w:1140,d:990}
+export function cellarDiagram(area,here,overview=false){
+  const {halls,runs}=area.vintage,{x,z,w,d}=cellarFrame
+  const color={tax:'#e98c85',old:'#e4be79',river:'#72cbd4'}
+  const point=p=>p.x.toFixed(1)+' '+p.z.toFixed(1)
+  let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,z,w,d].join(' ')+'" text-anchor="middle">'
+  svg+='<rect x="-545" y="-1110" width="1140" height="990" fill="#081320"/>'
+  const height=p=>p.edges?p.h:(p.a.h+p.b.h)*.5
+  for(const r of [...halls,...runs].sort((a,b)=>height(a)-height(b))){
+    if(r.edges){
+      const outline=r.edges.map(e=>point(e.a)).join('L')
+      svg+='<path d="M'+outline+'Z" fill="'+color[r.kind]+'" '+(r.id<0?'':'data-focus="'+r.id+'" stroke="#081320" stroke-width="1.6"')+'/>'
+      continue
+    }
+    const line='d="M'+point(r.head)+'L'+point(r.tail)+'"'
+    const closed=r.gate&&!r.gate.open
+    svg+='<path '+line+' stroke="#081320" stroke-width="'+(r.width+7)+'"/>'
+    svg+='<path '+line+' stroke="'+color[r.kind]+'" stroke-width="'+r.width+'" '+(closed?'stroke-dasharray="6 6"':'')+'/>'
+    if(closed&&!overview)svg+='<circle cx="'+r.gate.edge.x+'" cy="'+r.gate.edge.z+'" r="4" fill="#ff765b" stroke="#15151b"/>'
+  }
+  if(overview){
+    const labels=[[15,-22,-1074],[42,-396,-1033],[48,-158,-1029],[13,328,-980],[7,-192,-803],
+      [30,-446,-627],[53,474,-862],[66,399,-614],[77,503,-553],[87,-5,-505],[3,-140,-298],
+      [27,-426,-204],[0,-22,-156],[59,451,-153]]
+    for(const [id,u,v] of labels){
+      const t=area.zones.get(id),tone=color[t.kind]
+      svg+='<g data-focus="'+id+'" role="button" tabindex="0" transform="translate('+u+' '+v+')" fill="'+tone+'">'+
+        '<path d="M0 0L'+point({x:t.x-u,z:t.z-v})+'" stroke="'+tone+'" stroke-width="2"/>'+
+        '<rect x="-74" y="-24" width="148" height="48" rx="6" fill="#101d2f" stroke="'+tone+'"/>'+
+        '<text y="10" font-size="31">'+t.name+'</text></g>'
+    }
+    const t=area.zones.get(here)
+    if(t)svg+='<circle cx="'+t.x+'" cy="'+t.z+'" r="13" stroke="#fff5ba" stroke-width="5" fill="#971c34" pointer-events="none"/>'
+    svg+='<path fill="#f7dfb4" d="M545 -1084l-17 58 17-16 17 16Z"/><text x="545" y="-992" fill="#f7dfb4" font-size="30">N</text>'
+  }
+  return svg+'</svg>'
 }

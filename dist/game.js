@@ -9,6 +9,7 @@ import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps} from './yinling.js'
 import {buildMap,span} from './area.js'
+import {cellarViews} from './cellar-plan.js'
 import {towerSite} from './avenue-plan.js'
 import {wallOffset,wallViews,wallDirections} from './outer-wall-plan.js'
 import {rise} from './tower.js'
@@ -170,7 +171,8 @@ async function boot(){
     vista=null
     yaw=saved.yaw
     const entry=map.at(saved.x,saved.z,saved.y)
-    pitch=map.vintage?({3:.17,7:.17,5:.2,9:.48,27:.4,30:.85,59:.5}[entry?.id]??.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
+    const lookout=map.vintage&&entry===entry?.zone.center&&cellarViews[entry?.id]
+    pitch=map.vintage?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
     if(map.area.id===1){
       if(entry?.id===0)pitch=.08
       if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
@@ -320,7 +322,7 @@ async function boot(){
     const {to,steps}=path
     arrow.style.transform='rotate('+(Math.atan2(to.x-player.x,player.z-to.z)-yaw)+'rad)'
     const z=trail.next.zone
-    const tag=txt(z.en,z.name)+' · '+Math.round(steps*span)+' m'
+    const tag=txt(z.en,z.name)+' · '+Math.round(path.metres??steps*span)+' m'
     if(tag!==targetName.textContent)targetName.textContent=tag
   }
   function viewFromRampart(){
@@ -666,8 +668,8 @@ async function boot(){
     function jump(area,zone,cell,aim){
       const entry=!cell&&zone.id===0
       if(!cell&&area.vintage){
-        cell=area.ports.find(p=>p.room===zone.id)?.cell||zone.cells[Math.floor(zone.cells.length/2)]
-        aim=({7:PI,9:-PI/2,5:PI/2,27:1.07,30:-.15,59:-.1})[zone.id]??0
+        cell=area.ports.find(p=>p.room===zone.id)?.cell||zone.center
+        aim=cellarViews[zone.id]?.[0]??0
       }
       if(!cell&&area.curtain){
         const view=wallViews[zone.id]

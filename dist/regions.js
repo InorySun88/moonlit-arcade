@@ -1,4 +1,4 @@
-import {cellar,vintage} from './cellar-plan.js'
+import {cellar} from './cellar-plan.js'
 import {wards} from './avenue-wards.js'
 
 // Coordinates in the editor run east and down. Each named gallery is an actual floor.
@@ -114,7 +114,7 @@ export const foxHall={id:83,name:'绯月别殿',x:0,y:38,width:2,height:1,type:'
 
 // Upper galleries live in separate 3D scenes. Keep the shared editor map, ids and
 // original lift coordinates intact. All wing doors use the normal room compiler.
-export function upperGalleries(world,entry){
+export function upperGalleries(world,entry,north){
   world.zones[0].name=regions[0].name
   world.links=world.links.filter(l=>l.id!=='portal_0_42_6_1')
   world.zones[0].rooms.push({...foxHall,role:'hall',events:[],defaultEvents:false,
@@ -169,9 +169,9 @@ export function upperGalleries(world,entry){
     }
   }
   // Keep the editor map intact. Narrow approach rooms offer cover between patrols.
-  world.zones.push({id:cellar,name:regions[cellar].name,rooms:vintage.rooms.map(([id,name,x,y,width,height,,type])=>({
-    id,name,x,y,width,height,type,role:'hall',routes:[],terrain:{},internalPlatforms:[],events:[],
-    defaultEvents:['战斗','宝箱','祭坛'].includes(type),nextCellId:width*height+1
+  world.zones.push({id:cellar,name:regions[cellar].name,rooms:Array.from(north.zones.values(),({id,name,type,cells})=>({
+    id,name,x:0,y:id*2,width:cells.length,height:1,type,role:'hall',routes:[],terrain:{},internalPlatforms:[],events:[],
+    defaultEvents:['战斗','宝箱','祭坛'].includes(type),nextCellId:cells.length+1
   }))})
   const avenue=world.zones[1]
   avenue.name=regions[1].name

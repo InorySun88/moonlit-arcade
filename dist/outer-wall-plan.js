@@ -1,3 +1,5 @@
+import {cellarDirections} from './cellar-floor.js'
+
 // +Z points out of the castle. Cell 56 sits one bay south of the Avenue's first cell.
 export const wallOffset=57*7.6
 export const wallViews={
@@ -90,6 +92,7 @@ export function operateWall(wall,g,inside=false){
 // The destination tree includes stairs, drained paths and unlatched screens
 // only. A missed turn simply reads the next edge from the adjoining tile.
 export function wallDirections(layout,destination){
+  if(layout.vintage)return cellarDirections(destination)
   const doors=new Map(),way=new Map([[destination,{steps:0}]])
   function link(a,b){
     if(!doors.has(a))doors.set(a,[])

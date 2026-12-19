@@ -57,11 +57,11 @@ function journey(j,route,walk){
   assert(!j.travel(6,point(j.area(6).zones.get(1).cells[0]),0).ok)
   assert(!j.travel(0,point(w.gate.trigger),0).ok)
   assert(!j.travel(0,point(w.postern.trigger),0).ok)
-  if(route==='cellar'||route==='wax'||route==='north'){
+  if(route==='cellar'||route==='wax'||['north','river'].includes(route)){
     const north=j.area(9)
     assert(!j.travel(9,point(north.ports[0].cell),0).ok)
     operate(w.hoist)
-    if(route==='wax'||route==='north')reach(j.map.zones.get(516).cells[3])
+    if(route==='wax'||['north','river'].includes(route))reach(j.map.zones.get(516).cells[3])
     operate(w.postern)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
     p=through(j)
@@ -75,7 +75,7 @@ function journey(j,route,walk){
     assert(!j.passage()&&j.prompt().includes('横闩'))
     assert(j.interact().ok&&w.gate.open)
     assert(!w.wind.open&&!w.cup.open,'Inside bolt changed the outside machinery')
-    if(route==='north'){
+    if(['north','river'].includes(route)){
       assert(!j.travel(9,point(north.ports[0].cell),0).ok)
       reach(a.ports[4].cell)
       p=through(j)
@@ -86,8 +86,17 @@ function journey(j,route,walk){
       assert(!j.travel(9,point(tide.trigger),0).ok)
       assert(!j.travel(5,point(j.area(5).ports.at(-1).cell),0).ok)
       const start=steps
-      reach(north.zones.get(3).cells[7])
-      reach(north.zones.get(9).cells[7])
+      const via=(...ids)=>ids.forEach(id=>reach(north.zones.get(id).center))
+      const release=id=>operate(north.vintage.devices.find(g=>g.id===id))
+      if(route==='north'){
+        via(3,22,91,30,41)
+        release(33)
+        via(7,17,6,11)
+      }else{
+        via(1,83,51)
+        release(87)
+        via(66,53,13)
+      }
       reach(tide.trigger)
       assert(!j.interact().ok&&!j.passage())
       const first=steps-start
@@ -97,11 +106,12 @@ function journey(j,route,walk){
       assert.equal(s.zone,5)
       p=through(j)
       const out=steps
-      for(const id of [12,42,30,21,1])reach(north.zones.get(id).cells[0])
+      release(48)
+      via(17,7,3,1)
       reach(north.ports[0].cell)
       p=through(j)
       assert.equal(s.node,527)
-      console.log('Scarlet cellar to tide gate',first,'return via western shaft',steps-out,'steps,',wins,'victories')
+      console.log('Scarlet cellar to tide gate',first,'return via lifting bridge',steps-out,'steps,',wins,'victories')
       return
     }
   }else{
@@ -126,7 +136,7 @@ function journey(j,route,walk){
 
 export function checkWall(newRun,walk){
   checkCellar(newRun,walk)
-  for(const way of ['west','east','cellar','wax','north'])journey(newRun(782347,null),way,walk)
+  for(const way of ['west','east','cellar','wax','north','river'])journey(newRun(782347,null),way,walk)
   const storage=store(),j=newRun(16,storage),m=j.map,w=m.curtain
   j.begin()
   const cell=id=>m.zones.get(id).cells[0]
@@ -226,8 +236,30 @@ function checkCellar(newRun,walk){
   for(const g of [w.hoist,w.postern,w.sluice])operate(g)
   through(j)
   const m=j.map,{devices,pressure,tide}=m.vintage
-  assert(j.enter(point(m.zones.get(1).cells[0]),0).ok&&j.interact().rest)
+  const diagram=avenueSurvey(m,0,(en,zh)=>zh)
+  assert(!/NaN|undefined/.test(diagram))
+  assert.equal((diagram.match(/<path [^>]*data-focus=/g)||[]).length,m.zones.size)
+  const lip=m.zones.get(1).ends[0].tile
+  assert(j.enter(point(lip),0).ok)
+  assert(!j.travel(9,point(lip.zone.center),0).ok)
+  assert(j.enter(point(m.zones.get(1).center),0).ok&&j.interact().rest)
   const anchor={...j.place}
+  // A v2 character can be standing on a retired stair with a different
+  // checkpoint. Move both once, and leave new mid-flight saves alone.
+  const key='eclipse.moonlit.rpg.v2',old=JSON.parse(data[key])
+  for(const at of [old.state,old.state.checkpoint])delete at.roomExploration.cellarRevision
+  old.state.node=556
+  old.state.visited['9:556']=true
+  old.state.roomExploration.rooms['9:556']=structuredClone(old.state.roomExploration.rooms['9:1'])
+  const memory={...data,[key]:JSON.stringify(old)}
+  const moved=newRun(16,memory)
+  assert(!moved.error&&moved.state.node===79&&!moved.state.visited['9:556'])
+  assert.equal(moved.begin().x,m.zones.get(79).x)
+  assert.equal(moved.state.checkpoint.node,1)
+  const stair=m.vintage.runs.find(r=>r.step&&r.a.id===0).samples[2]
+  assert(moved.enter(point(stair),0).ok)
+  const resumed=newRun(16,memory).begin()
+  assert(Math.hypot(resumed.x-stair.x,resumed.y-stair.h,resumed.z-stair.z)<1e-6)
   for(const g of devices.filter(g=>g.edge)){
     operate(g)
     const {cell,other}=g.edge

@@ -303,3 +303,13 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
   #chart .map-scroll #rooms{max-width:none}
 }
 @media(max-height:525px){#chart .map-scroll{max-height:58dvh}}
+
+#rooms.cellar{position:relative;display:block;padding:0}
+#rooms.cellar svg{display:block;width:100%;height:auto;stroke:none}
+#rooms.cellar svg,#chart:has(.cellar) #survey svg{stroke-linecap:butt}
+#rooms.cellar button{position:absolute;translate:-50% -50%;border-radius:50%;height:34px;width:34px;font:600 12px var(--body);padding:0}
+#rooms.cellar button.remote{display:flex;opacity:.26}
+#chart:has(.cellar) :is(#landmarks,#floors){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:.25rem}
+#chart:has(.cellar) :is(#landmarks,#floors) button{flex:none;white-space:nowrap}
+#chart:has(.cellar) .map-scroll{max-height:40dvh}
+#chart:has(.cellar) #survey svg{width:min(100%,78dvh)}

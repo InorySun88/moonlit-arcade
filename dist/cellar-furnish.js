@@ -1,7 +1,6 @@
 import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,V,tube,join} from './geometry.js'
 import {front} from './outer-gate.js'
-import {vintage} from './cellar-plan.js'
 
 const sides=[-1,1],quarter=PI/2
 const ivory=0xeee1c9,silver=0xc3ccd2,ash=0x737583,slate=0x434351,iron=0x292635,ink=0x181420
@@ -12,19 +11,71 @@ const glint=new T.Color(.28,1.31,1.68),amber=new T.Color(2.35,.87,.12)
 
 export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
   const metal=m.bronze
-  // All feet sit on crossings of four tiles. A stair cut consumes part of
-  // the upper tile, so reserve the full flight and both handrails there.
-  function stand(site,i,j,model,scale=1,side=false){
-    const z=layout.zones.get(site.id),h=z.height
-    const x=7.6*(site.x+i-Math.sign(i)*.5),v=7.6*(1-site.u+j-Math.sign(j)*.5)
-    const yaw=side?-Math.sign(i)*quarter:j>0?PI:0
-    const k=z.cells.some(t=>t.cut&&Math.abs(t.x-x)<4&&Math.abs(t.z-v)<4)?Math.min(scale,.56):scale
-    const emit=front(put,x,h,v,yaw)
-    const p=(g,mat,a,b,c,w,d,l,tint,range=48,r=0,rx=0,rz=0)=>
-      emit(g,mat,k*a,k*b,k*c,k*w,k*d,k*l,tint,r,rx,rz,range)
-    p.light=y=>lanterns.push(V(x,h+y*k,v))
-    const [w,d,y]=model(p)
-    layout.block(x,v,(side?d:w)*k,(side?w:d)*k,y*k).layer=h
+
+  // Each fixture has local +Z facing the room. Keep its footprint in the
+  // same axes for projection tests and collision, even on short oblique bays.
+  const models=new Map()
+  function build(model){
+    if(!models.has(model)){
+      const parts=[],lights=[]
+      const p=(...args)=>parts.push(args)
+      p.light=y=>lights.push(y)
+      const [w,d,h]=model(p)
+      models.set(model,{w,d,h,parts,lights})
+    }
+    return models.get(model)
+  }
+  const abs=Math.abs
+  function span({nx,nz,w,d},x,z){
+    return w*abs(nz*x-nx*z)+d*abs(nx*x+nz*z)
+  }
+  function overlaps(a,b){
+    const x=b.x-a.x,z=b.z-a.z
+    const clear=(u,v)=>abs(x*u+z*v)>span(a,u,v)+span(b,u,v)+.45
+    return !(clear(a.nx,a.nz)||clear(a.nz,-a.nx)||clear(b.nx,b.nz)||clear(b.nz,-b.nx))
+  }
+  function fits(hall,box){
+    const {x,z,nx,nz,w,d}=box,u=x-hall.x,v=z-hall.z
+    if(Math.hypot(Math.max(0,abs(u*nz-v*nx)-w),Math.max(0,abs(u*nx+v*nz)-d))<4.4)return false
+    for(const e of hall.edges){
+      if((e.x-x)*e.nx+(e.z-z)*e.nz<span(box,e.nx,e.nz)+.38)return false
+    }
+    for(const {dx,dz} of hall.ends){
+      if(u*dx+v*dz>0&&abs(u*dz-v*dx)<span(box,dz,-dx)+1.7)return false
+    }
+    return true
+  }
+  function install(hall,items){
+    const used=[],walls=hall.edges.filter(e=>!e.door).sort((a,b)=>b.length-a.length)
+    for(const model of items){
+      const {w,d,h,parts,lights}=build(model)
+      const target=hall.open ? .72:Math.min(1.38,.66+hall.r*.036,7.6/h)
+      let slot
+      for(let k=target;k>=.44&&!slot;k-=.105){
+        let best=-Infinity
+        for(const wall of walls){
+          const {nx,nz,angle,length}=wall,margin=length/2-w*k-.61
+          if(margin<0)continue
+          const depth=d*k+.81
+          for(const t of margin>1?[0,-margin,margin]:[0]){
+            const x=wall.x-depth*nx+t*nz,z=wall.z-depth*nz-t*nx
+            const box={x,z,nx,nz,w:w*k,d:d*k}
+            if(!fits(hall,box)||used.some(b=>overlaps(box,b)))continue
+            // Spread large silhouettes around the room before filling gaps.
+            const rating=length*.13-abs(t)*.11+Math.min(hall.r,...used.map(b=>Math.hypot(b.x-x,b.z-z)))
+            if(rating>best){best=rating;slot={box,k,yaw:angle+PI}}
+          }
+        }
+      }
+      if(!slot)continue
+      const {box,k,yaw}=slot,{x,z}=box
+      used.push(box)
+      const emit=front(put,x,hall.h,z,yaw)
+      for(const [g,mat,a,b,c,sx,sy,sz,tint,range=48,r=0,rx=0,rz=0] of parts)
+        emit(g,mat,k*a,k*b,k*c,k*sx,k*sy,k*sz,tint,r,rx,rz,range)
+      for(const y of lights)lanterns.push(V(x,hall.h+y*k,z))
+      Object.assign(layout.block(x,z,box.w,box.d,h*k),{layer:hall.h,angle:yaw})
+    }
   }
   function foot(p,w,d,tint=ash){
     p(kit.plinth,m.edge,0,0,0,w,.24,d,tint,87)
@@ -57,7 +108,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     p(kit.escutcheon,metal,0,.88,1.13,.442,.93,.151,gold)
     p(kit.garnet,m.glow,0,1.077,1.147,.164,.499,.12,garnet)
     for(const s of sides)p(kit.link,metal,s*1.653,1.158,0,.542,.53,.71,gold,32,quarter)
-    return [1.82,1.22,2.57]
+    return [1.82,1.25,2.57]
   }
   const barrel=new T.LatheGeometry([[-1.32,.882],[-.95,.931],[0,1],[.95,.931],[1.32,.882]]
     .map(([z,r])=>new T.Vector2(r,z)),16).rotateX(quarter)
@@ -68,13 +119,14 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return tube([[-1.3,.886],[0,1],[1.3,.886]].map(([z,r])=>[r*sin(a),r*cos(a),z]),.011,3,4)
   }))
   const tap=tube([[0,-.31,1.35],[0,-.31,1.61],[0,-.38,1.722],[0,-.51,1.722]],.064)
-  function cask(p,x,y,k,open){
+  function cask(p,x,y,k,open,hanging=false){
     p(barrel,m.plain,x,y,0,k,k,k,oak,77)
     p(staves,m.plain,x,y,0,k,k,k,ink,29)
     p(hoops,metal,x,y,0,k,k,k,iron,63)
     for(const s of sides){
       const z=s*1.32*k
-      p(disc,m.plain,x,y,z,.89*k,.89*k,1,ebony,77)
+      p(disc,m.plain,x,y,z,.89*k,.89*k,1,ebony,77,s<0?PI:0)
+      if(s<0&&!hanging)continue
       p(kit.dialRim,metal,x,y,z,.911*k,.911*k,k,brass,46)
       p(kit.crownMark,metal,x,y+.009*k,z+s*.047*k,.379*k,.449*k,.056*k,gold,42,s<0?PI:0)
       for(let i=0;i<8;i++){
@@ -123,24 +175,22 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
       p(kit.column,m.trim,x,.3,0,.65,1.17,.65,ivory,83)
       p(kit.pinnacle,metal,x,5.425,0,.49,1.4,.49,gold,68)
     }
-    for(const s of sides){
-      p(kit.ogive,m.plain,0,.3,s*.569,2.06,6.1,.575,ebony,88,s<0?PI:0)
-      p(kit.archivolt,metal,0,.3,s*.891,2.03,6.1,.34,brass,82,s<0?PI:0)
-      p(kit.giltRib,metal,0,.3,s*.922,2.03,6.1,.114,gold,62,s<0?PI:0)
-      p(kit.regalLight,metal,0,3.462,s*.746,1.373,2.7,.153,gold,49,s<0?PI:0)
-      p(kit.ogive,m.ruby,0,3.462,s*.582,1.373,2.7,.035,blood,52,s<0?PI:0)
-      for(let row=0;row<3;row++){
-        const y=.48+.96*row
-        p(kit.slab,metal,0,y,s*.827,3.7,.132,.706,brass,59)
-        for(let j=-3;j<=3;j++){
-          const x=.51*j
-          p(bottle,m.plain,x,y+.065,s*.878,1,1,1,row===1?peacock:blood,37)
-          p(drum,metal,x,y+.846,s*.878,.112,.118,.112,gold,29)
-        }
+    p(kit.ogive,m.plain,0,.3,.569,2.06,6.1,.575,ebony,88)
+    p(kit.archivolt,metal,0,.3,.891,2.03,6.1,.34,brass,82)
+    p(kit.giltRib,metal,0,.3,.922,2.03,6.1,.114,gold,62)
+    p(kit.regalLight,metal,0,3.462,.746,1.373,2.7,.153,gold,49)
+    p(kit.ogive,m.ruby,0,3.462,.582,1.373,2.7,.035,blood,52)
+    for(let row=0;row<3;row++){
+      const y=.48+.96*row
+      p(kit.slab,metal,0,y,.827,3.7,.132,.706,brass,59)
+      for(let j=-3;j<=3;j++){
+        const x=.51*j
+        p(bottle,m.plain,x,y+.065,.878,1,1,1,row===1?peacock:blood,37)
+        p(drum,metal,x,y+.846,.878,.112,.118,.112,gold,29)
       }
     }
     p(kit.spire,metal,0,6.44,0,.528,.571,.528,gold)
-    return [2.56,1.26,7.48]
+    return [2.6,1.26,7.49]
   }
   function wax(p){
     foot(p,2.13,1.37)
@@ -250,12 +300,15 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
       p(crystal,j%3?metal:m.edge,x,.232,z,w,h,w,j%2?ice:silver,74,a,.155*r)
       p(crystal,m.glow,x,.36,z,w*.24,h*1.024,w*.24,glint,42,a,.155*r)
     }
-    return [2.62,2.62,7.08]
+    return [2.62,2.62,7.14]
   }
+  // The miniature table cups fade at 16 m in castle.js. Give the
+  // processional cup its own instance group to keep the silhouette.
+  const greatCup=kit.cup.clone()
   function chalice(p){
     foot(p,1.82,1.82)
     p(kit.altar,m.trim,0,.301,0,1.834,1.256,1.834,ivory,68)
-    p(kit.cup,metal,0,1.739,0,6.59,5.98,6.59,gold,83)
+    p(greatCup,metal,0,1.739,0,6.59,5.98,6.59,gold,83)
     p(disc,m.glow,0,5.744,0,.919,.919,.5,garnet,64,0,-quarter)
     for(const s of sides){
       p(kit.volute,metal,s*.243,3.47,.157,1.827,2.027,.314,brass,61,s<0?PI:0)
@@ -280,225 +333,160 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     p.light(2.62)
     return [2.49,.95,2.76]
   }
-  // A continuous spine hangs over the north aisle. The ribs curve away from
-  // the walking lane until they are above the camera's shoulder clearance.
-  const rib=tube([[3.8,.83,0],[4.347,2.87,0],[4.151,4.838,0],[3.188,6.315,0],[1.55,7.467,0],[0,7.743,0]],.288,8,18)
-  function whale({id,x,u,c}){
-    const origin=front(put,x*7.6,layout.zones.get(id).height,(1-u)*7.6)
-    const h=layout.zones.get(id).height
-    for(let i=0;i<c*2;i++){
-      const z=(i-c+.5)*7.6
+  function crest(p){
+    foot(p,3.73,1.28,slate)
+    p(kit.altar,m.trim,0,.29,0,2.77,1.69,1.52,ivory)
+    p(kit.ogive,m.plain,0,1.38,-.26,2.11,5.79,.46,blood,66)
+    p(kit.archivolt,metal,0,1.38,-.09,2.11,5.79,.22,brass,66)
+    p(disc,m.plain,0,4.36,.197,1.58,1.58,1,ebony)
+    p(kit.dialRim,metal,0,4.36,.242,1.68,1.68,2.63,gold)
+    p(kit.dialRim,metal,0,4.36,.262,1.34,1.34,1.86,brass)
+    p(kit.wineDrop,m.glow,0,3.44,.43,.56,1.84,.42,garnet)
+    p(kit.crownMark,metal,0,5.43,.43,1.15,1.47,.23,gold)
+    for(let i=0;i<16;i++){
+      const a=i*PI/8
+      p(kit.sun,metal,1.409*sin(a),4.36+1.409*cos(a),.341,.086,.159,.664,ivory,42,0,0,-a)
+    }
+    for(const s of sides){
+      p(s>0?kit.batWing:kit.leftBatWing,m.trim,s*1.43,4.96,.27,3.47,3.61,1.32,ivory,72)
+      p(s>0?kit.batHem:kit.leftBatHem,metal,s*1.43,4.96,.42,3.47,3.61,1.32,gold,72)
+      p(kit.volute,metal,s*1.45,1.73,.45,2.52,2.53,.19,brass,57,s<0?PI:0)
+      p(kit.rail,metal,3.1*s,.29,.86,1.28,2.07,1.28,gold)
+      p(fire,m.glow,3.1*s,2.27,.86,.176,.335,.176,amber)
+    }
+    return [4.92,1.31,7.42]
+  }
+  function mantle(p){
+    // A crimson tabard backed by a riveted frame, with the tax guard's
+    // empty harness hung on it. The paired spears form the finials.
+    foot(p,2.23,1.14,iron)
+    p(kit.slab,m.edge,0,.76,0,3.29,.95,1.71,slate)
+    p(kit.slab,metal,0,1.24,0,3.41,.16,1.87,brass)
+    p(kit.pennon,m.cloth,0,.52,-.59,1.81,5.97,1.92,0xb51030,77)
+    p(kit.crownMark,metal,0,4.93,-.51,1.01,.95,.18,gold)
+    p(kit.cuirass,metal,0,1.32,.15,.41,.428,.292,ash)
+    p(kit.breastplate,metal,0,2.19,.219,.394,.458,.333,brass)
+    p(kit.gorget,metal,0,3.28,.183,.398,.439,.41,iron)
+    p(kit.helm,metal,0,3.877,.199,.45,.51,.397,brass)
+    p(kit.cheek,metal,0,3.632,.231,.43,.34,.413,iron)
+    p(kit.visorSlit,m.glow,0,3.992,.343,.48,.39,.429,garnet)
+    p(drum,metal,0,6.39,-.65,.129,4.02,.129,gold,63,0,0,quarter)
+    for(const s of sides){
+      p(kit.pauldron,metal,s*1.03,2.46,.14,.438,.458,.416,brass)
+      p(drum,metal,s*1.98,3.341,-.641,.118,6.15,.118,brass,61)
+      p(kit.grilleSpike,metal,s*1.98,6.39,-.641,1.74,1.75,1.74,gold)
+      for(const y of [.33,3.546,6.22])p(kit.ferrule,metal,s*1.98,y,-.641,.192,.207,.192,gold)
+    }
+    return [2.29,1.15,7.31]
+  }
+  // Suspended pieces attach to the centre of the domes. No part dips into
+  // the walkable volume; the lowest glass drop is over four metres up.
+  const rib=tube([[0,0,0],[1.55,-.3,0],[3.18,-1.43,0],[3.87,-2.67,0],[3.5,-4.16,0],[2.69,-4.95,0]],.193,8,17)
+  function whale(hall){
+    const {x,h,z}=hall
+    const p=front(put,x,h,z,hall.ends[0].run.angle)
+    p(drum,m.edge,0,10.11,0,.33,15.02,.33,ivory,0,quarter)
+    for(const s of sides){
+      p(drum,metal,0,12.55,5.4*s,.156,5.01,.156,bronze)
+      for(let i=0;i<5;i++)p(kit.link,metal,0,10.76+i*.93,5.4*s,.94,.866,1,brass,i%2?0:quarter)
+    }
+    for(let i=-4;i<=4;i++){
+      const a=1.8*i,k=1.1-.026*i*i
       for(const s of sides){
-        const a=s*3.8
-        origin(rib,m.edge,0,0,z,1,1,1,ivory,s<0?PI:0)
-        origin(kit.altar,m.trim,a,0,z,1.348,1.122,1.348,peacock)
-        origin(kit.ferrule,metal,a+s*.172,1.399,z,.542,.478,.542,brass,0,0,-s*.27)
-        layout.block(x*7.6+a,(1-u)*7.6+z,1.078,1.078,6).layer=h
-        for(let j=0;j<3;j++){
-          const b=1.11+j*.662
-          origin(kit.grilleSpike,m.edge,b*s,6.129-j*.24,z,1.476,2.678,1.47,silver,0,0,-s*.16)
-        }
+        p(rib,m.edge,0,10.13,a,k,k,k,ivory,s<0?PI:0)
+        p(kit.ferrule,metal,s*3.81*k,10.13-2.91*k,a,.285,.461,.285,brass)
+        p(kit.wineDrop,m.glow,s*2.69*k,9.32-4.95*k,a,.224,.781,.224,glint)
       }
-      origin(kit.ferrule,m.edge,0,7.744,z,.671,1.323,.671,ivory,0,quarter)
-      origin(kit.garnet,m.glow,0,6.404,z,.417,.932,.572,glint)
-      if(i+1<2*c)origin(drum,m.edge,0,7.744,z+3.8,.433,7.6,.433,ivory,0,quarter)
+      p(kit.ferrule,m.edge,0,10.11,a,.61,1.04,.61,silver,0,quarter)
+      p(kit.grilleSpike,m.edge,0,8.38,a,1.92,2.97,1.86,ivory)
+      p(kit.garnet,m.glow,0,8.16,a,.266,.539,.266,glint)
+    }
+  }
+  function sampler({x,z,h}){
+    const p=front(put,x,h,z)
+    p(drum,metal,0,11.7,0,.171,6.86,.171,bronze)
+    p(kit.carafe,m.ruby,0,5.165,0,.107,.105,.107,blood)
+    p(kit.wineDrop,m.glow,0,4.152,0,.382,1.063,.382,garnet)
+    for(const y of [5.32,7.09,7.76,9.46,10.31,11.75,13.19]){
+      const r=y>9?.65:y<6?.48:1.707
+      p(kit.ferrule,metal,0,y,0,r,.187,r,gold)
+    }
+    for(let i=0;i<8;i++){
+      const a=i*PI/4,s=sin(a),c=cos(a)
+      p(kit.carafeRib,metal,0,5.165,0,.108,.105,.108,gold,a)
+      p(kit.volute,metal,s*.381,6.18,c*.381,3.31,3.31,.42,brass,a-quarter)
+      p(kit.garnet,m.glow,s*2.36,6.783,c*2.36,.151,.471,.198,amber,a)
+    }
+  }
+  function hoist({x,h,z}){
+    // Twin slings under the oak staves, above the return from the royal cache.
+    const emit=front(put,x,h,z,.61)
+    const p=(g,mat,a,b,c,w,d,l,tint,range,r,rx,rz)=>emit(g,mat,a,b,c,w,d,l,tint,r,rx,rz,range)
+    cask(p,0,6.46,1.94,true,true)
+    for(const s of sides){
+      p(kit.dialRim,metal,0,6.46,s*1.23,1.97,1.97,2.51,brass)
+      for(const t of sides){
+        p(kit.slab,metal,1.93*t,8.25,s*1.23,.14,3.71,.452,brass)
+        p(kit.ferrule,metal,1.93*t,9.931,s*1.23,.27,.416,.27,gold)
+      }
+      p(kit.slab,m.plain,0,10.15,s*1.23,4.764,.414,.58,ebony)
+      p(drum,metal,0,12.41,s*1.23,.188,5.67,.188,bronze)
+    }
+  }
+  function frozenEaves(hall){
+    for(const e of hall.edges)if(!e.door){
+      const p=front(put,e.x,hall.h,e.z,e.angle+PI),roof=hall.id===77?11.38:10.48
+      p(cube,m.edge,0,roof-.08,.84,e.length-.1,.34,1.78,silver)
+      const n=Math.floor(e.length/1.48)-1
+      for(let i=-n;i<=n;i++){
+        const w=.25+.127*cos(5.661*i),h=3.28+sin(i*3.63)+1.23*cos(i*1.22)
+        p(crystal,metal,.713*i,roof-.12,1.13+.221*sin(i),w,h,w,ice,.38*i,PI)
+        p(crystal,m.glow,.713*i,roof-.12,1.13+.221*sin(i),w*.27,h+.135,w*.27,glint,.38*i,PI)
+      }
     }
   }
 
-  // A pendant wine sampler previews the silhouette of the hanging carafe.
-  function sampler({id,x,u}){
-    const p=front(put,x*7.6,layout.zones.get(id).height,(1-u)*7.6-9.64)
-    p(drum,metal,0,11.315,0,.121,6.76,.121,bronze)
-    p(kit.carafe,m.ruby,0,4.899,0,.077,.083,.077,blood)
-    p(kit.wineDrop,m.glow,0,4.117,0,.291,.824,.291,garnet)
-    for(const y of [5.004,6.41,6.956,8.291])
-      p(kit.ferrule,metal,0,y,0,y>8?.52:y<6?.33:1.225,.144,y>8?.52:y<6?.33:1.225,gold)
-    for(let i=0;i<8;i++){
-      const a=i*PI/4,s=sin(a),c=cos(a)
-      p(kit.carafeRib,metal,0,4.899,0,.078,.083,.078,gold,a)
-      p(kit.volute,metal,s*.267,5.736,c*.267,2.36,2.36,.32,brass,a-quarter)
-      p(kit.garnet,m.glow,s*1.69,6.149,c*1.69,.106,.337,.127,amber,a)
-    }
+  // Numbered chambers only. Never crowd the turn landings or viewing shafts.
+  // Front-load the distinctive fittings for each room; a very short wall
+  // may lose a small secondary piece if a gate takes most of its chord.
+  const stock={
+    0:[mantle,wax,wax],1:[banquet,banquet,banquet,banquet,chalice,chalice,cabinet,rack,cabinet,rack],
+    2:[banquet,banquet,banquet,mantle],4:[mantle,mantle,mantle,mantle,wax,wax,chalice],
+    5:[banquet,mantle],8:[filter],10:[rack,banquet,banquet],11:[chalice,chalice],
+    12:[brazier,pipe,pipe,tun],13:[pipe,pipe,filter,filter,pipe,pipe],14:[pipe,filter,filter,tun],
+    15:[pipe,pipe,filter],16:[banquet],18:[wax,wax],19:[tun],
+
+    20:[wax,wax,wax,wax],21:[press,press,wax,wax,wax],22:[wax,press,wax,press,wax,wax],
+    23:[press,tun],24:[tun,rack,tun,rack],25:[brazier,brazier,rack,rack,tun],26:[tun],
+    28:[banquet],29:[press,rack],31:[press,press,tun],32:[tun],33:[rack,rack,tun,press],
+    34:[tun],35:[tun,tun,rack],36:[tun],37:[wax,mantle,wax],38:[brazier,cabinet,wax],
+    39:[rack,rack,cabinet,rack,rack,cabinet,press],40:[cabinet,mantle],41:[banquet,banquet],
+    42:[crest,cabinet,cabinet,chalice,chalice,cabinet,cabinet,cabinet,cabinet,banquet],
+    43:[cabinet,cabinet],44:[cabinet,frost],45:[cabinet,press],46:[banquet,mantle],
+    47:[cabinet,cabinet],49:[mantle],
+
+    50:[filter,rack,filter],51:[tun,tun,filter,pipe,filter,chalice],52:[pipe,pipe],
+    53:[filter],54:[filter],55:[tun,filter,filter],56:[brazier,brazier,alembic],
+    57:[alembic,alembic,brazier,brazier],58:[pipe,pipe,filter],60:[alembic],
+    61:[alembic,alembic,alembic,alembic,pipe,pipe,tun],62:[alembic,brazier],
+    63:[pipe,pipe],64:[pipe,pipe],65:[pipe,pipe,pipe,filter],66:[filter,filter,pipe,pipe,filter,filter,filter,filter],
+    67:[filter,filter,pipe],68:[filter],69:[pipe,alembic],70:[frost],71:[pipe],
+    72:[pipe,pipe,pipe,pipe,filter,filter],73:[filter],75:[frost,frost],76:[frost],
+    77:[frost,frost,frost,frost,frost,frost,frost],78:[frost,pipe],79:[frost,frost,pipe],
+    80:[frost,frost],81:[tun,filter],82:[filter,pipe],83:[rack,tun],84:[filter],
+    85:[pipe],86:[frost],87:[filter],88:[filter],89:[tun],90:[rack,tun],
+    91:[rack,rack,rack,rack,tun,tun,rack,rack],92:[tun,rack],93:[brazier],
+    94:[tun,tun,rack,rack,press,press],95:[rack],97:[chalice],98:[press],99:[tun],100:[pipe]
   }
-  function crest(){
-    const {x,h,z}=layout.arches.find(e=>e.cell.id===0||e.other.id===0)
-    const p=front(put,x,h,z)
-    p(disc,m.plain,0,6.21,.557,1.59,1.59,1,ebony)
-    p(kit.dialRim,metal,0,6.21,.604,1.677,1.677,2.69,gold)
-    p(kit.dialRim,metal,0,6.21,.621,1.34,1.34,1.862,brass)
-    p(kit.wineDrop,m.glow,0,5.302,.781,.568,1.842,.466,garnet)
-    p(kit.crownMark,metal,0,7.28,.752,1.146,1.472,.24,gold)
-    for(let i=0;i<16;i++){
-      const a=i*PI/8
-      p(kit.sun,metal,1.409*sin(a),6.21+1.409*cos(a),.723,.086,.159,.664,ivory,0,0,-a)
-    }
-    for(const s of sides){
-      p(s>0?kit.batWing:kit.leftBatWing,m.trim,s*1.421,6.83,.57,3.471,3.61,1.321,ivory)
-      p(s>0?kit.batHem:kit.leftBatHem,metal,s*1.421,6.83,.744,3.471,3.61,1.321,gold)
-      p(kit.volute,metal,s*1.449,3.596,.767,2.519,2.53,.193,brass,s<0?PI:0)
-      lanterns.push(V(x+s*1.426,h+5.886,z+2.21))
-    }
-  }
-  function frozenEaves({id,x,u}){
-    const p=front(put,x*7.6,layout.zones.get(id).height,(1-u)*7.6,-quarter)
-    for(let i=-17;i<=17;i++){
-      const size=.22+.13*cos(5.661*i),h=4.67+sin(i*3.63)+1.33*cos(i*1.22)
-      p(crystal,metal,.54*i,11.91,-15.18+.477*sin(i),size,h,size,ice,.38*i,PI)
-      p(crystal,m.glow,.54*i,11.91,-15.18+.477*sin(i),size*.27,h+.137,size*.27,glint,.38*i,PI)
-    }
-  }
-  function manifold({id,x,u}){
-    const p=front(put,7.6*x,layout.zones.get(id).height,7.6*(1-u)-11.4)
-    const necks=sides.map(s=>s*11.4-.74*1.07)
-    for(const [i,a] of necks.entries()){
-      p(drum,metal,a,7.973,0,.137,3.947,.137,bronze)
-      for(const y of [6.107,8.531,9.293])p(kit.ferrule,metal,a,y,0,.247,.284,.247,gold)
-      p(kit.volute,metal,a,7.993,.156,1.731,1.844,.309,brass,i?PI:0)
-    }
-    p(drum,metal,-.74*1.07,9.838,0,.261,23.282,.261,bronze,0,0,quarter)
-    for(let j=-6;j<=6;j++){
-      const a=1.9*j-.74*1.07
-      p(kit.ferrule,metal,a,9.838,0,.334,.326,.334,gold,0,0,quarter)
-      if(j%2===0)continue
-      p(drum,metal,a,9.38,0,.087,.636,.087,brass)
-      p(kit.wineDrop,m.glow,a,8.127,0,.318,1.034,.318,amber)
-    }
-  }
-  // Each pair serves a specific aisle, with an uninterrupted view north
-  // through the middle. One corner is reserved for the return valves.
-  const sites=vintage.sites
-  for(const site of Object.values(sites)){
-    const {id,a,c}=site,{type}=layout.zones.get(id)
-    if(type==='休息')stand(site,-1,-1,brazier)
-    if(type==='宝箱')stand(site,1,-1,coffer)
-    if(type==='祭坛')stand(site,-1,1,chalice,.89)
-    const pair=(model,j=-c,scale=1,side=false)=>{
-      for(const s of sides)stand(site,s*a,j,model,scale,side)
-    }
-    switch(id){
-      case 0:crest();pair(wax,-1,.63);break
-      case 1:
-        sampler(site)
-        for(const s of sides){
-          stand(site,s,-2,chalice,1.26)
-          stand(site,s*2,-1,banquet,1,true)
-          stand(site,s*2,1,banquet,1,true)
-          for(let j=-2;j<=2;j++)if(j)stand(site,s*3,j,s<0?rack:cabinet,1.06,true)
-        }
-        break
-      case 2:
-        for(const s of sides){
-          stand(site,-1,s,banquet,1,true)
-          stand(site,1,2*s,banquet,1,true)
-        }
-        break
-      case 3:pair(chalice,1);break
-      case 4:stand(site,-1,-1,wax,.76,true);break
-      case 5:stand(site,-1,1,banquet,.84,true);break
-      case 6:pair(cabinet,-2);break
-      case 7:pair(banquet,-1);break
-      case 8:stand(site,1,1,filter);break
-      case 9:stand(site,1,-1,pipe,.79,true);break
-      case 10:stand(site,1,-1,rack,.92,true);break
-      case 11:pair(chalice,-1,1.33);pair(brazier,2);break
-      case 12:pair(brazier,-2,1.49);pair(pipe,2,1.02,true);break
-      case 13:stand(site,-2,-1,pipe);break
-      case 14:
-        whale(site)
-        for(const s of sides){
-          stand(site,s*3,-2,pipe,1.04,true)
-          stand(site,s*3,-1,filter)
-          stand(site,s*2,1,filter)
-          stand(site,s*3,2,tun,.92,true)
-        }
-        break
-      case 15:pair(pipe,-2,1,true);pair(filter,1);break
-      case 16:case 28:case 41:stand(site,-1,-1,banquet);break
-      case 17:pair(chalice);pair(tun,1);break
-      case 18:pair(wax,-1,.81);break
-      case 19:case 32:stand(site,1,-2,tun);break
-      case 20:pair(wax,-1);pair(wax,1,.82);break
-      case 21:
-        pair(press,-2,1.09);pair(wax,1,1,true)
-        for(const s of sides)stand(site,s,-2,wax)
-        break
-      case 22:stand(site,-1,-1,wax,.8,true);break
-      case 23:pair(press,1,1,true);pair(tun,-2);break
-      case 24:pair(rack);pair(tun,1);break
-      case 25:pair(brazier,-1,1.6);pair(rack,2,1.05,true);break
-      case 26:case 34:case 36:case 89:stand(site,-a,1,tun,.81);break
-      case 29:pair(press,-3);pair(tun,3);pair(rack,1,1.05,true);break
-      case 31:pair(press);break
-      case 33:pair(rack,2,1.07);break
-      case 35:pair(tun,-1,.94,true);break
-      case 37:stand(site,1,-1,wax,.73);break
-      case 38:stand(site,1,-1,brazier,1.32);stand(site,-1,1,cabinet,.7);break
-      case 39:pair(rack,-2,1,true);pair(rack,2,1,true);pair(press,1);break
-      case 40:stand(site,-1,1,cabinet,.93,true);break
-      case 42:
-        pair(chalice,-2,1.34);pair(chalice,2,1.34)
-        for(const s of sides)stand(site,s,-2,cabinet)
-        for(const j of [-2,-1,1,2])for(const s of sides)
-          stand(site,s*2,j,cabinet,1.069,true)
-        break
-      case 43:case 49:stand(site,-a,-1,cabinet);break
-      case 44:case 45:case 47:pair(cabinet);break
-      case 46:pair(banquet,-2,1,true);break
-      case 48:pair(chalice,-2);pair(cabinet,2);break
-      case 50:pair(filter);pair(rack,2,1,true);break
-      case 51:case 88:pair(filter);break
-      case 52:pair(pipe,1);break
-      case 53:pair(filter);pair(filter,1);break
-      case 54:case 68:case 87:case 96:stand(site,-1,1,filter);break
-      case 55:pair(tun);pair(filter,1);break
-      case 56:pair(brazier,1,1.47);break
-      case 57:pair(alembic);pair(brazier,2,1.52);break
-      case 58:case 63:case 64:pair(pipe);break
-      case 60:stand(site,-1,2,alembic,.797);break
-      case 61:
-        manifold(site)
-        for(const s of sides){
-          stand(site,s*2,-2,alembic,1.07)
-          stand(site,s,-2,alembic)
-          stand(site,s*2,-1,alembic)
-          stand(site,s*3,-2,alembic,1.019)
-          stand(site,s*3,1,pipe,1,true)
-          stand(site,s*2,2,tun,.892,true)
-        }
-        break
-      case 62:pair(alembic,1);break
-      case 65:case 73:pair(pipe,1,.94,true);break
-      case 66:
-        for(const s of sides)for(const t of sides){
-          stand(site,3*s,3*t,pipe,1.046,true)
-          for(let i=1;i<=2;i++)for(let j=1;j<=3;j++)if(i+j>2)stand(site,s*i,t*j,filter)
-        }
-        break
-      case 67:pair(filter,1);break
-      case 69:pair(pipe);pair(alembic,2);break
-      case 70:case 80:stand(site,-1,-1,frost,.89);break
-      case 71:case 74:case 85:stand(site,1,-1,pipe,.84);break
-      case 72:pair(pipe,-2);pair(pipe,2,.87,true);break
-      case 75:pair(frost,-2);pair(frost,1,.86);break
-      case 76:case 78:stand(site,-1,1,frost,.74);break
-      case 77:
-        frozenEaves(site)
-        pair(frost);pair(frost,1,.821)
-        stand(site,-1,-1,frost)
-        break
-      case 79:pair(frost,-1,1.07);pair(pipe,2);break
-      case 81:pair(tun,-1,.8,true);break
-      case 82:stand(site,1,1,filter);break
-      case 83:case 95:stand(site,-1,1,rack,.81);break
-      case 84:pair(tun,-2);pair(filter,2);break
-      case 86:pair(frost,-1,.827);break
-      case 90:pair(rack,-2,.92);pair(tun,2);break
-      case 91:stand(site,1,-1,press,.713,true);break
-      case 92:pair(tun);pair(rack,2);break
-      case 93:case 94:stand(site,-1,-1,brazier);break
-      case 97:pair(chalice,-1,.77);pair(filter,1);break
-      case 98:case 99:stand(site,-1,-1,tun,.83);break
-      case 100:stand(site,1,1,pipe,.77);break
-    }
+  const special={'休息':brazier,'宝箱':coffer,'祭坛':chalice}
+  for(const hall of layout.vintage.halls){
+    const {id,open,type}=hall
+    if(id<0||open==='sky')continue
+    const items=stock[id]||[]
+    install(hall,special[type]?[special[type],...items]:items)
+    if(id===1)sampler(hall)
+    if(id===14)whale(hall)
+    if(id===94)hoist(hall)
+    if(id===77||id===80)frozenEaves(hall)
   }
 }

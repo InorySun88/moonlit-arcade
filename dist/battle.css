@@ -1064,3 +1064,12 @@
   #battle.training:has(.imageList) #arenaTools{top:calc(var(--top) + max(10em,144px) + 16dvh);bottom:auto}
   #battle.training:has(#explain:not([hidden])) #arenaTools{visibility:hidden}
 }
+
+/* Keep both rows clear of the independently clickable compass on narrow portrait screens. */
+@media(orientation:portrait) and (max-width:560px){
+  .fieldControls{position:absolute;left:var(--edge);top:calc(5.69rem + env(safe-area-inset-top) + var(--pic));display:grid;justify-items:start;gap:.65rem}
+  .fieldControls :is(.fieldMenu,.guide){position:static}
+  .fieldMenu{display:grid;grid-template-columns:repeat(2,max-content);gap:.45em .71em}
+  .fieldMenu button{justify-self:start}
+  .fieldControls .guide:empty{display:none}
+}

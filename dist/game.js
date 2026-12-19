@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {fieldEvents} from './field.js'
-import {createJourney,slot,hasSave,eraseSave,discardPreviousJourney} from './rpg.js'
+import {G,createJourney,slot,hasSave,eraseSave,discardPreviousJourney} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {ambience} from './sound.js'
@@ -114,6 +114,7 @@ async function boot(){
   addEventListener('storage',e=>{if(e.storageArea===storage&&e.key===slot&&e.newValue===null)location.reload()})
   addEventListener('pageshow',e=>{if(e.persisted&&trip.saved&&!storage.getItem(slot))location.reload()})
   mount(origin)
+  let fieldStrike=false,swingAt=-Infinity
   const events=fieldEvents(scene,trip,kit,tex)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
@@ -546,6 +547,10 @@ async function boot(){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw)
+          if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
+            const opened=trip.fieldContact(player,PI-heading,yaw,time,fieldStrike)
+            if(opened?.ok)play.begin()
+          }
           const hit=trip.barrage(player,dt)
           if(hit){play.fieldUI();audio.effect('sheathe');hint(hit)}
         }
@@ -553,6 +558,7 @@ async function boot(){
       }
       hero.root.position.copy(player)
     }
+    fieldStrike=false
     guide()
     if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
     events.update(duel.active?'duel':tour?'tour':vista&&map.curtain?'lookout':view,time,player,yaw)
@@ -584,6 +590,10 @@ async function boot(){
     const local=onFoot||view==='free'&&map===(tour?savedCam.area:trip.map)
     if(view==='free'&&!local)hero.root.visible=false
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
+    if(onFoot&&!vista&&time-swingAt<.28){
+      const phase=(time-swingAt)/.28
+      hero.combat(time,{family:G.arsenal.equipped(trip.state),cut:sin(PI*phase),swing:sin(PI*phase)})
+    }
     if((onFoot&&!vista||view==='free')&&currentRoom!==-1){
       radar(map,onFoot?player:camera.position,currentRoom,currentFloor,local?player:null,
         hero.root.rotation.y,-camera.rotation.y,direction.hidden?null:trail.tree,gates())
@@ -649,7 +659,11 @@ async function boot(){
       if(d===chart)drawMap()
     }
     const display=bindFullscreen(txt,release)
-    play=createPlay({trip,duel,camera,release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    play=createPlay({trip,duel,camera,attack:()=>{
+      if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
+        fieldStrike=true;swingAt=time;audio.effect('sheathe')
+      }
+    },release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}

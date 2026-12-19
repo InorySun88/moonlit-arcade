@@ -3,13 +3,13 @@ export const stations={
   0: 'eclipse eagle3N eagle3N votive1E votive2W standard2N', // 月门前厅
   1: 'sun votive0E votive0W shrine1W censer2E', // 烛火祭坛
   3: 'eclipse ruin0E fallen0W standard1E brazier1W ruin2W fallen2E standard3N', // 断柱长廊
-  4: 'moon spears0S chart0W shield5E spears5N shield1E spears4W', // 拱顶卫兵厅
+  4: 'moon command2W salute0S salute1E salute4W salute5N salute5E', // 拱顶卫兵厅
   5: 'runner armor2W spears5E standard0W spears1E standard4W', // 双层卫兵厅
-  6: 'star sphere1N lantern0S lantern2S scroll2E', // 东侧旋梯
+  6: 'star armillary2E lantern0S lantern2S scroll1N', // 东侧旋梯
   7: 'crescent phase0E phase0W pipe1E pipe1W feather2E pipe3W pipe3E phase4W phase4E', // 月光长廊
   8: 'eclipse lock0E lock0W winch1E winch1W chalice2E eagle2W', // 内城大门
-  9: 'path ruin0N lantern0S standard0S', // 断阶平台
-  11: 'runner votive0S pew3E shrine0S', // 祷告侧厅
+  9: 'moon fracture0N lantern0S standard0S', // 断阶平台
+  11: 'runner votive0S pew0N pew1N pew2N pew3N', // 祷告侧厅
   12: 'star coffer3N shelf0W chart1E shelf2W', // 西翼藏室
   13: 'moon reliquary0W lock0W votive0W', // 墙龛密匣
   14: 'sun sunclock3E ruin0W spears1S', // 斜阶中庭
@@ -37,7 +37,7 @@ export const stations={
   39: 'star sphere1S pew4W hearth3E sphere5E', // 穹顶休息厅
   40: 'moon basin1W chain0S phase2E', // 月井上廊
   42: 'lotus rose0E ruin0N urn0S', // 断园望台
-  43: 'runner throne0E crown1E chalice0E', // 绯月王座
+  43: 'runner throne0E crown1E chalice1E', // 绯月王座
   44: 'eclipse seal0E lock1W tablet0W', // 秘仪·封印
   45: 'moon mirror1W frame0E candelabrum0S', // 秘仪·镜影
   46: 'star hourglass0E reliquary0W censer0S', // 秘仪·遗忘

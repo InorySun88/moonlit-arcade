@@ -26,7 +26,14 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     a.scale(w,h,d).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))).translate(x,y,z)
     if(mat===m.enamel){
       const tint=new T.Color(color),arr=new Float32Array(a.attributes.position.count*3)
-      for(let i=0;i<arr.length;i+=3)tint.toArray(arr,i)
+      // These parts have no image texture. Store the surface finish in U
+      // so a painted rack and its steel blades still take one draw.
+      const finish=color===oak||color===ebony?-1:
+        [iron,gold,bronze,silver].includes(color)?1:color===red||color===blue?.4:0
+      for(let i=0;i<a.attributes.position.count;i++){
+        tint.toArray(arr,i*3)
+        a.attributes.uv.setX(i,finish)
+      }
       a.setAttribute('color',new T.BufferAttribute(arr,3))
     }
     const key=mat===m.enamel?mat:color
@@ -39,12 +46,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
   const star=(x,y,z,r,c=gold)=>part(k.star,c,x,y,z,r,r*1.35,.25)
   const moon=(x,y,z,r)=>part(k.moon,gold,x,y,z,r,r,.32,.87)
   const light=(x,y,z,r,h,c=amber)=>part(gem,c,x,y,z,r,h,r,0,0,0,m.glow)
-  function foot(w=1.33,h=.7,c=slate){
-    part(k.plinth,iron,0,0,0,w*.56,.135,.57)
-    part(k.plinth,c,0,.128,0,w*.49,h-.238,.491)
-    part(k.plinth,bronze,0,h-.159,0,w*.504,.062,.508)
-    part(k.plinth,c,0,h-.1,0,w*.535,.1,.539)
-    if(h>.52)star(0,h*.51,.502,.127)
+  function foot(w=1.33,h=.7,c=slate,x=0){
+    part(k.plinth,iron,x,0,0,w*.56,.135,.57)
+    part(k.plinth,c,x,.128,0,w*.49,h-.238,.491)
+    part(k.plinth,bronze,x,h-.159,0,w*.504,.062,.508)
+    part(k.plinth,c,x,h-.1,0,w*.535,.1,.539)
+    if(h>.52)star(x,h*.51,.502,.127)
   }
   function pole(x,h,z=0,r=.079,color=ebony){
     rod(x,h/2,z,r,h,color)
@@ -105,6 +112,18 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     }
     for(let j=-1;j<=1;j++)box(0,h-.081,j*.354,w,.162,.344,j?oak:0x9f6044)
     for(const s of sides)box(s*(w/2-.08),h-.078,0,.084,.166,1.069,bronze)
+  }
+  // The plotting stool is pulled out toward the map, so the feet
+  // and the brass foot ring share the table's collision footprint.
+  function stool(x,z){
+    for(let i=0;i<3;i++){
+      const a=i*tau/3
+      rod(x+.24*cos(a),.341,z+.24*sin(a),.061,.689,oak)
+    }
+    rim(x,.249,z,.243,gold,half)
+    rod(x,.706,z,.342,.112,ebony)
+    rod(x,.756,z,.313,.062,bronze)
+    rod(x,.793,z,.287,.071,red)
   }
   function roll(x,y,z,r=.088){
     rod(x,y+r,z,r,.69,wax,0,half)
@@ -225,6 +244,31 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         for(let i=-2;i<=2;i++)light(.151*i,1.398,.381-.026*i*i,.043,.074)
       }
       break
+    case 'salute':
+      frame(2.51,1.887,-.184)
+      box(0,1.263,-.226,2.53,.617,.162,ebony)
+      for(const s of sides){
+        for(const v of sides){
+          const x=s*.551,a=.357*v,y=1.837,r=1.658
+          rod(x,y,-.276+v*.069,.049,r*2,oak,a)
+          const tip=x-sin(a)*r,high=y+cos(a)*r
+          rod(tip,high,-.276+v*.069,.079,.296,bronze,a)
+          part(gem,silver,tip-sin(a)*.28,high+cos(a)*.28,-.27+v*.069,.111,.481,.091,a)
+          part(k.thorn,silver,tip,high-.126,-.26+v*.069,.273,.367,.036,a,0,v<0?PI:0)
+        }
+        box(0,1.267+s*.344,-.136,2.518,.063,.082,bronze)
+      }
+      for(let j=-1;j<=1;j++){
+        const x=j*.772,y=j?.497:.433
+        part(k.escutcheon,gold,x,y,.044,.368,1.371,.162)
+        part(k.escutcheon,blue,x,y+.073,.058,.326,1.254,.077)
+        moon(x,y+.821,.105,.219)
+        for(const s of sides){
+          part(gem,gold,x+.264*s,y+1.225,.094,.041)
+          box(x+.144*s,y+.347,.083,.034,.373,.017,gold,-s*.529)
+        }
+      }
+      break
     case 'spears':
     case 'shield':
       frame(2.39,key==='spears'?1.797:2.221)
@@ -277,11 +321,13 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       part(k.crest,red,0,2.906,0,.263,.301,.288,0,0,half)
       moon(0,2.166,.399,.126)
       break
+    case 'command':
     case 'chart':
     case 'bench':
     case 'banquet':
     case 'seal':
       table()
+      if(key==='command')stool(.389,.947)
       candle(-.919,1,-.276,.422)
       candle(.891,1,-.276,.356)
       if(key==='banquet'){
@@ -322,25 +368,80 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         }
       }
       break
+    case 'armillary':{
+      // A miniature staircase wraps the sighting shaft. Gild the nosing
+      // separately so the pitch is legible from the western entry.
+      const steps=21,sector=tau/14
+      const tread=new T.CylinderGeometry(1,1,1,4,1,false,-sector*.518,sector*1.036)
+      const rail=[]
+      rod(0,2.338,0,.202,4.676,slate)
+      for(const y of [.19,.362,3.516,3.747,4.022])rod(0,y,0,.294,.119,bronze)
+      for(let i=0;i<steps;i++){
+        const a=i*sector-1.11,y=.186*(i+1)
+        const x=1.081*sin(a),z=1.081*cos(a)
+        part(tread,i%2?slate:0x9593a7,0,y-.091,0,1.144,.177,1.144,0,0,a)
+        part(tread,gold,0,y-.011,0,1.16,.022,1.16,0,0,a)
+        part(k.rail,bronze,x,y,z,.392,.672,.392)
+        rail.push([x,y+.683,z])
+        if(i%7===0)part(gem,gold,x,y+.733,z,.067,.177,.067)
+      }
+      part(tube(rail,.039),gold,0,0,0,1)
+      part(k.basin,bronze,0,4.029,0,.719,.431,.719)
+      part(sphere,blue,0,5.364,0,.38)
+      for(let i=0;i<4;i++)part(hoop,i%2?gold:silver,0,5.364,0,1-i*.088,1-i*.088,1,i*.418,i*.636,i*.721)
+      rod(0,5.351,0,.034,2.539,gold,-.39)
+      star(.491,6.505,.024,.217)
+      light(0,5.362,.337,.088,.162,ice)
+      break
+    }
+    case 'fracture':{
+      for(let i=0;i<5;i++){
+        const x=-.582-i*.094,w=3.618-i*.204,z=.644-i*.144
+        box(x,.093+i*.183,z-.695,w,.187,1.394,slate)
+        box(x,.158+i*.183,z,w+.027,.043,.043,gold)
+        part(gem,0x898695,x+w*.5,.134+i*.178,z-.188,.204,.128,.298,.39*i)
+      }
+      part(k.plinth,iron,1.622,0,-.24,.551,.272,.547)
+      part(k.clusteredPier,slate,1.622,.262,-.24,.409,2.119,.395,-.11)
+      for(let i=0;i<9;i++){
+        const a=i*tau/9
+        part(gem,0x858298,1.842+.25*sin(a),2.314+.178*sin(a),-.24+.26*cos(a),.164,.221,.166,a)
+        part(gem,i%2?slate:iron,1.864+.477*cos(a),.112,.217+.342*sin(a),.251,.131,.184,1.211*i)
+      }
+      part(k.clusteredPier,0x828294,.443,.614,.449,.219,1.579,.224,-1.769)
+      rod(.522,.584,.449,.244,.102,bronze,-1.769)
+      break
+    }
     case 'ruin':
     case 'fallen':{
       const h=key==='ruin'?2.84:1.234
-      foot(1.09,.367)
-      part(k.clusteredPier,slate,0,.367,-.062,.397,h-.367,.407)
+      const stump=key==='fallen'?-.741:0
+      foot(1.09,.367,slate,stump)
+      part(k.clusteredPier,slate,stump,.367,-.062,.397,h-.367,.407)
       for(const y of [.391,h-.172]){
-        rod(0,y,-.063,.461,.128,slate)
-        rod(0,y+.067,-.063,.455,.043,bronze)
+        rod(stump,y,-.063,.461,.128,slate)
+        rod(stump,y+.067,-.063,.455,.043,bronze)
       }
       for(let j=0;j<8;j++){
         const a=j*PI/4
         const x=.291*cos(a),z=.291*sin(a)-.062
         const length=h-.45+.56*x+.085*cos(a*3)
-        rod(x,.467+length/2,z,.116,length,j%2?slate:0x9293a3)
-        part(gem,slate,x,.467+length,z,.133,.157,.109,a)
+        rod(stump+x,.467+length/2,z,.116,length,j%2?slate:0x9293a3)
+        part(gem,slate,stump+x,.467+length,z,.133,.157,.109,a)
         part(gem,j%2?iron:slate,.842*cos(a),.117,.397*sin(a),.261,.22,.211,2*a)
       }
-      part(k.clusteredPier,slate,-.69,.219,.476,.192,1.469,.194,-1.61)
-      rod(.602,.212,.477,.215,.078,bronze,half)
+      if(key==='fallen'){
+        // A fallen shaft rests on the stump and one corner of its capital.
+        const a=-2.021,length=2.176
+        part(k.clusteredPier,0x9692a1,-.868,1.241,0,.318,length,.332,a)
+        for(const t of [.126,.248,length-.205,length-.121]){
+          rod(-.868-sin(a)*t,1.241+cos(a)*t,0,.356,.064,bronze,a)
+        }
+        part(k.abacus,slate,1.069,.332,0,.412,.247,.409,a)
+      }else{
+        part(k.clusteredPier,slate,-.69,.219,.476,.192,1.469,.194,-1.61)
+        rod(.602,.212,.477,.215,.078,bronze,half)
+      }
       break
     }
     case 'brazier':
@@ -368,13 +469,18 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         part(k.pinion,silver,.566,2.478,0,.433,.479,.173)
         part(k.sun,gold,0,3.326,0,.409,.413,.37)
       }else{
-        rod(0,1.379,0,.842,.104,slate,0,.563)
-        rim(0,1.421,0,.844,gold,half+.563)
-        part(cap,gold,0,1.672,.116,.133,.823,.135,0,.563)
-        for(let i=0;i<12;i++){
-          const t=i*PI/6
-          box(.706*cos(t),1.458-.381*sin(t),.045+.593*sin(t),.061,.064,.061,gold)
+        const tilt=.673
+        rod(0,1.73,0,1.094,.167,slate,0,tilt)
+        for(const r of [.432,.856,1.067])rim(0,1.791,.046,r,gold,half+tilt)
+        // The triangular gnomon rises along the polar axis of the dial.
+        part(k.brokenBlade,bronze,0,1.788,.069,.73,.962,.126,.06,tilt,half)
+        rod(0,2.154,.343,.046,.918,gold,0,tilt)
+        for(let i=0;i<24;i++){
+          const t=i*PI/12,u=sin(t)*.925
+          const x=.925*cos(t),y=1.813-u*sin(tilt),z=.071+u*cos(tilt)
+          part(gem,i%3?silver:gold,x,y,z,i%3?.03:.068,.049,i%3?.077:.139,0,tilt,t+half)
         }
+        for(const s of sides)part(k.volute,bronze,0,.739,0,1.01,.703,.101,0,0,s<0?PI:0)
       }
       break
     case 'lantern':
@@ -466,6 +572,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       if(key==='lock'){
         part(arc,gold,0,.774,0,.668,.529,1.837)
+        for(const s of sides){
+          for(let i=0;i<4;i++){
+            part(link,i%2?bronze:gold,s*(.289+i*.156),.504+.042*i*i*.667,.482,.119,.061,.062,s*.419,i%2*1.084)
+          }
+          part(gem,gold,s*.791,.763,.441,.088,.124,.068)
+        }
         rim(0,.46,.508,.232)
         rod(0,.53,.512,.082,.066,iron,0,half)
         part(cap,iron,0,.397,.513,.068,.181,.052)
@@ -511,15 +623,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
           part(k.volute,gold,s*.081,1.054,-.287,.629,.426,.078,0,0,s<0?PI:0)
         }
         star(0,1.096,-.241,.188)
-      }else for(const s of sides){
-        for(let i=0;i<3;i++){
-          const a=i*tau/3
-          rod(.55*s+.24*cos(a),.341,.24*sin(a),.061,.689,oak)
-        }
-        rim(.55*s,.213,0,.241,bronze,half)
-        rod(.55*s,.681,0,.387,.126,ebony)
-        rod(.55*s,.78,0,.352,.1,s===1?blue:red)
-      }
+      }else for(const s of sides)stool(.55*s,0)
       break
     case 'shelf':
     case 'bottles':
@@ -729,19 +833,48 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         for(const t of sides)rim(x+t*r*.209,r*.592,0,.143,bronze)
       }
       break
-    case 'throne':
-      recess(1.017,4.235)
-      part(k.pennon,red,0,.57,-.044,.784,3.139,.398)
-      part(k.crownMark,gold,0,3.19,.015,.586,.426,.091)
-      foot(2.023,.898,iron)
-      box(0,.944,.057,1.62,.159,.904,red)
+    case 'throne':{
+      recess(1.079,4.811)
+      part(k.pennon,0x5c1022,0,.56,-.067,.798,3.637,.461)
+      const cushion=grid(20,14,(u,v)=>[(u-.5)*1.414,.96+v*(2.588-.254*Math.abs(2*u-1)),
+        .039+.051*sin(PI*u)+.021*cos(PI*8*u)*cos(PI*14*v)])
+      part(cushion,red,0,0,0,1,1,1)
+      for(let j=0;j<7;j++){
+        for(let i=-2;i<=2;i++){
+          const x=(i+j%2*.5)*.281
+          if(Math.abs(x)>.64)continue
+          part(gem,gold,x,1.28+j*.299,.087-.06*x*x,.027,.035,.036)
+        }
+      }
+      part(k.crownMark,gold,0,3.627,.031,.644,.528,.104)
+      part(gem,red,0,4.176,.037,.117,.241,.087)
+      for(let j=0;j<3;j++){
+        const w=1.332-.071*j,d=.767-.11*j
+        part(k.plinth,iron,0,j*.159,.114,w,.144,d)
+        part(k.plinth,bronze,0,j*.159+.133,.114,w+.013,.025,d+.013)
+        box(0,j*.159+.071,.114+d,.862,.124,.032,red)
+      }
+      part(k.plinth,ebony,0,.467,0,1.053,.412,.57)
+      part(k.plinth,bronze,0,.875,0,1.076,.057,.594)
+      box(0,1.014,.071,1.662,.168,1.029,0x741730)
       for(const s of sides){
-        pole(.914*s,2.374,-.116,.092,bronze)
-        box(s*.864,1.463,.21,.231,.19,.845,gold)
-        part(k.ravenBill,bronze,s*.859,1.359,.498,.214,.241,.134)
-        rod(s*.859,1.099,.342,.087,.621,iron)
+        const shaft=s*.86
+        for(let i=0;i<4;i++){
+          const a=-s*(.273+i*.183)
+          part(s<0?k.leftPinion:k.pinion,i%2?gold:bronze,shaft,1.624+.153*i,-.128,.241,2.639-.543*i,.229,a)
+        }
+        pole(shaft,3.453,-.081,.093,bronze)
+        part(k.pinnacle,gold,shaft,3.376,-.081,.121,.842,.125)
+        box(shaft,1.583,.245,.192,.167,.843,bronze)
+        box(shaft,1.647,.254,.213,.042,.854,gold)
+        rod(shaft,1.046,.512,.089,.972,iron)
+        for(const y of [.757,1.453])rod(shaft,y,.512,.124,.075,gold)
+        part(k.ravenBill,gold,shaft,1.531,.633,.237,.249,.168)
+        part(k.garnet,red,shaft,1.643,.521,.138,.277,.119)
+        part(k.volute,gold,shaft,1.042,.514,.418,.443,.127,0,0,s>0?PI:0)
       }
       break
+    }
     case 'hourglass':
       foot(1.479,.48)
       for(const s of sides){
@@ -952,6 +1085,122 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       for(let j=0;j<13;j++)rod(0,1.718+j*.109,0,.157,.04,bronze,.14)
       rod(0,3.555,0,.061,1.618,oak,half)
       break
+    // Wall shoulders straddle the window or cliff view. The iron and timber
+    // work sits on the existing wall sill, clear of its adjacent door jambs.
+    case 'watch':
+    case 'vespers':
+    case 'rookery':
+    case 'vineyard':
+    case 'meridian':
+    case 'spring':
+    case 'trellis':
+    case 'gallery':
+    case 'rig':
+    case 'ossuary':{
+      const timber=key==='rig'||key==='gallery'
+      const airy=key==='rookery'||key==='spring'||key==='ossuary'
+      const h=timber?4.84:airy?5.22:5.76
+      const body=timber?ebony:airy?0x8591a9:slate
+      for(const s of sides){
+        const x=s*2.591
+        part(k.clusteredPier,body,x,0,0,.164,h,.131)
+        for(const y of [0,.43,h-.36]){
+          box(x,y+.126,0,.618,.252,.34,body)
+          box(x,y+.223,0,.626,.043,.351,bronze)
+        }
+        part(k.pinnacle,body,x,h-.117,0,.235,.98,.163)
+        if(key==='watch'||key==='vespers'){
+          const c=key==='watch'?blue:red
+          box(x,h-.42,.167,1.206,.081,.09,gold)
+          part(k.pennon,gold,x,1.185,.142,.532,h-1.637,.4)
+          part(k.pennon,c,x,1.357,.166,.481,h-1.812,.413)
+          if(key==='watch'){
+            for(const d of sides){
+              box(x,3.314,.255,.044,1.619,.039,silver,d*.425)
+              box(x+d*.231,2.814,.291,.253,.073,.044,gold,d*.425)
+            }
+            part(k.escutcheon,bronze,x,2.825,.292,.34,.781,.067)
+            part(k.escutcheon,red,x,2.923,.321,.278,.622,.048)
+            moon(x,3.308,.334,.179)
+          }else{
+            part(k.ogive,blue,x,2.159,.221,.378,1.73,.061)
+            part(k.giltRib,gold,x,2.159,.237,.369,1.741,.06)
+            star(x,3.221,.251,.271)
+            for(let j=-1;j<=1;j++)candle(x+j*.167,2.114,.271,.437-.129*Math.abs(j))
+            box(x,2.063,.194,.751,.107,.325,bronze)
+          }
+        }else if(key==='rookery'||key==='ossuary'){
+          for(let j=0;j<4;j++){
+            const plume=key==='rookery'
+            const shape=plume?(s>0?k.pinion:k.leftPinion):k.thorn
+            part(shape,j%2?body:silver,x,1.37+.129*j,.142+j*.028,plume?.372:.627,3.937-.331*j,.102,s*(.138*j-.067),0,!plume&&s<0?PI:0)
+          }
+          for(const y of [1.516,1.764])box(x,y,.179,.552,.074,.359,gold)
+          part(gem,key==='rookery'?blue:red,x,1.651,.359,.116,.321,.071)
+        }else if(key==='meridian'){
+          for(const r of [.531,.761])rim(x,3.655,.147,r,gold)
+          star(x,3.655,.227,.451)
+          for(let j=0;j<8;j++){
+            const a=j*PI/4
+            part(gem,silver,x+.657*cos(a),3.655+.657*sin(a),.137,.062,.097,.051,a)
+          }
+          for(const t of sides)box(x+t*.106,2.231,.168,.034,2.251,.05,bronze)
+          moon(x,1.16,.203,.332)
+        }else if(key==='spring'){
+          part(k.volute,gold,x-1.021*s,3.929,.109,1.71,1.281,.129,0,0,s<0?PI:0)
+          for(let j=-2;j<=2;j++){
+            const o=x+j*.198,drop=1.411-.322*Math.abs(j)
+            box(o,4.512,.112,.028,1.207,.034,bronze)
+            part(k.garnet,j%2?frost:silver,o,3.931-drop,.12,.132,drop,.143)
+          }
+          box(x,1.334,.05,1.32,.127,.36,bronze)
+          part(k.basin,slate,x,.829,.058,.571,.506,.208)
+        }else if(key==='vineyard'||key==='trellis'){
+          for(const t of sides)box(x+t*.357,2.665,.165,.067,4.771,.066,oak)
+          for(let j=0;j<10;j++){
+            const y=.774+j*.441,u=x+.214*sin(1.36*j)
+            box(x,y,.171,.867,.063,.061,bronze,j%2?.474:-.474)
+            part(k.escutcheon,0x377263,u,y,.227,.167,.442,.041,j%2?.895:-.895)
+            if(j%2===0)for(let a=0;a<5;a++){
+              const t=a*PI*.4
+              part(gem,key==='vineyard'?0x772641:0xd23d50,u+.096*cos(t),y+.091*sin(t),.286,.093,.143,.074,t)
+            }
+          }
+        }else{
+          box(x,2.46,0,.188,h,.242,oak)
+          box(x-s*.481,h-.828,0,.146,1.683,.137,oak,-s*.777)
+          for(const y of [.698,3.024,h-.52]){
+            box(x,y,.074,.394,.233,.221,iron)
+            part(gem,gold,x,y,.197,.078)
+          }
+          if(key==='rig'){
+            part(k.ratchet,bronze,x,2.446,.112,1.517,1.517,1.08)
+            rod(x,2.446,.122,.127,.287,gold,0,half)
+            for(const t of sides)box(x+.451*t,3.487,.125,.045,2.437,.056,iron)
+          }else{
+            for(let j=0;j<3;j++){
+              const y=1.11+j*1.182
+              box(x,y,.053,1.231,.122,.332,oak)
+              for(let i=-2;i<=2;i++){
+                const height=.653+.124*sin(2*j+i)
+                box(x+i*.174,y+.063+height/2,.155,.168,height,.169,[blue,red,ebony][(j+i+3)%3])
+                box(x+i*.174,y+.162,.244,.151,.042,.016,gold)
+              }
+            }
+          }
+        }
+      }
+      if(timber){
+        box(0,h-.176,0,5.67,.296,.292,oak)
+        box(0,h-.191,.161,5.731,.037,.048,bronze)
+        for(let j=-4;j<=4;j++)part(gem,gold,j*.542,h-.187,.197,.053)
+      }else{
+        for(const s of sides){
+          part(k.volute,bronze,s*1.66,h-.715,.074,1.414,1.303,.091,0,0,s<0?PI:0)
+        }
+      }
+      break
+    }
     default: throw Error('Unknown outer wall fitting: '+key)
     }
   }
@@ -968,7 +1217,10 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       const size=bounds.getSize(V()),center=bounds.getCenter(V())
       for(const {g} of meshes)g.translate(-center.x,-bounds.min.y,-center.z)
-      cache.set(key,{meshes,size})
+      // A glint in a painted eye or a cold crystal should not cast firelight.
+      const burner=meshes.find(group=>group.mat===m.glow&&group.tint===amber)
+      const light=burner?.g.boundingBox.getCenter(V())
+      cache.set(key,{meshes,size,light})
     }
     return cache.get(key)
   }

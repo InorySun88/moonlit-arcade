@@ -254,7 +254,7 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
         lanterns.push(V(x-1.66*nx,h+1.24,z-1.66*nz))
       }
       roses(x-2.43*nx,h,z-2.43*nz,1.64,28)
-      put(plane,m.carpet,x-3.87*nx,h+.012,z-3.87*nz,3.56,4.83,1,cool?0xabc5ff:0xffddcb,r,-PI/2,0,49)
+      if(!chapel)put(plane,m.carpet,x-3.87*nx,h+.012,z-3.87*nz,3.56,4.83,1,cool?0xabc5ff:0xffddcb,r,-PI/2,0,49)
     }else if(mirror){
       // Intact silver mirror and its blackened counterpart face the trials.
       p(disc,id===45?m.glass:m.plain,0,3.69,.532,2.024,3.58,1,id===45?ice:iron)
@@ -266,6 +266,22 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
       p(kit.moon,metal,0,3.78,.627,1.168,1.168,.37,gold,0,0,id===46?PI:0)
       p(kit.star,m.glow,id===46?-.346:.346,3.87,.713,.403,.883,.227,tint)
       for(const s of sides)p(kit.pennon,m.cloth,2.303*s,1.42,.816,.416,6.93,.99,id===45?ash:wine)
+    }else if(id===13){
+      // Three separate niches behind the star relic, chain lock and tapers.
+      // Shorter side arches leave the upper tracery of the old vault intact.
+      for(let j=-1;j<=1;j++){
+        const u=1.682*j,top=j?4.13:5.483
+        p(kit.ogive,m.trim,u,.119,.586,.832,top,.142,basalt)
+        p(kit.ogive,j?m.plain:m.ruby,u,.202,.609,.709,top-.223,.107,j?ink:ice)
+        p(kit.giltRib,metal,u,.181,.673,.782,top-.097,.127,gold)
+        p(kit.star,metal,u,top-.671,.718,.228,.373,.083,gold)
+        for(const s of sides)p(kit.clusteredPier,m.edge,u+.768*s,0,.689,.068,top*.669,.097,ash)
+      }
+      for(const s of sides){
+        p(kit.pennon,m.cloth,s*1.781,4.182,.74,.394,1.961,.426,wine)
+        p(kit.garnet,metal,s*1.782,4.772,.807,.113,.412,.093,gold)
+      }
+      p(kit.moon,metal,0,6.492,.697,.611,.614,.168,ice,0,0,.687)
     }else if(id===19){
       // Folded lacquer panels spread out from the pin opposite the secret screen.
       for(let i=-5;i<=5;i++){
@@ -278,7 +294,7 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
       p(kit.pennon,m.plain,0,.45,.514,.36,2.21,.441,wine)
     }else{
       // Lower racks are stripped of blades. The royal watch kept its swords.
-      const bare=id===13||id===23,regal=id===25||id===34
+      const bare=id===23,regal=id===25||id===34
       for(const b of [.44,1.318,2.56])p(cube,metal,0,b,.585,5.013,.152,.221,gold)
       for(let i=-4;i<=4;i++){
         if(!i)continue
@@ -303,7 +319,10 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
   for(const e of layout.walls){
     const {cell:t,other,port,exit,nx,nz,x,h,z}=e,id=t.id
     if(other||port||exit||e.seal||id>129&&id!==510&&id!==502)continue
-    if(fixtures[id]===bay(e))alcove(e,id)
+    if(fixtures[id]===bay(e)){
+      e.alcove=true
+      alcove(e,id)
+    }
 
     if(id===42&&nx===1){
       // The old garden landing has no gate. A broken trellis runs into air.
@@ -428,6 +447,23 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
   }
   const prayer=layout.zones.get(11)
   chandelier(-19,prayer.height+4.516,3.8,1.121)
+  // The four stair returns in the prayer chapel leave a level cross
+  // between them. Blue wool ends before the first riser in each direction.
+  for(const r of [0,PI/2]){
+    const aisle=front(put,-19,prayer.height,3.8,r)
+    aisle(plane,m.plain,0,r?.018:.014,0,2.124,13.224,1,0x14284b,0,-PI/2,0,41)
+    for(const s of sides){
+      for(const k of sides){
+        aisle(cube,m.bronze,s*.927,.022,k*3.821,.047,.007,5.571,gold)
+        aisle(cube,m.bronze,s*.861,.022,k*3.821,.013,.007,5.571,gold)
+      }
+      for(let j=0;j<4;j++)aisle(kit.star,m.bronze,0,.036,s*(1.96+j*1.397),.138,.263,.053,ice,0,-PI/2)
+    }
+    if(!r){
+      aisle(ring,m.bronze,0,.026,0,.889,.889,1,gold,0,-PI/2)
+      aisle(kit.moon,m.bronze,0,.037,0,.568,.568,.037,gold,-.69,-PI/2)
+    }
+  }
   for(const id of [15,29,34,39,122]){
     const z=layout.zones.get(id)
     for(const t of z.cells){

@@ -201,6 +201,24 @@ void main(){
     else albedo*=1.31;
     ao*=1.-.79*exp(-dot(P.xz-hero.xz,P.xz-hero.xz)*5.3);
   #endif
+  #ifdef JOINERY
+    vec2 surface=abs(n.y)>.7?P.xz:vec2(P.x+P.z,P.y);
+    if(UV.x<-.5){
+      float knot=noise2(surface*vec2(1.2,3.3));
+      albedo*=.84+.31*noise2(vec2(surface.x,27.*surface.y+3.*knot));
+      spec=.055;
+    }else if(UV.x>.8){
+      albedo*=.69+.33*noise2(surface*12.);
+      spec=.63;
+      gloss=72.;
+    }else if(UV.x>.2){
+      albedo*=1.08+.14*noise2(surface*42.);
+      spec=.043;
+    }else{
+      albedo*=.74+.43*noise2(surface*16.);
+      spec=.12;
+    }
+  #endif
   #ifdef BRASS
     gloss=78.;
     spec=.77;
@@ -330,7 +348,7 @@ export function lighting(scene,tex){
     return new T.ShaderMaterial({defines,uniforms:{...U,pattern:{value:map||null}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
   }
   const surfaces={
-    enamel:Object.assign(make('BRASS'),{vertexColors:true}),
+    enamel:Object.assign(make('JOINERY'),{vertexColors:true}),
     stone:make('ROCK',tex.wall),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
     flame:make('FLAME'),turn:make('BRASS TURN'),tide:make('TIDE'),floor:make('FLOOR',tex.slate),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
     glass:make('GLASS',tex.glass),ruby:make('GLASS RUBY',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),

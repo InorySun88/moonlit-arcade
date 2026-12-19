@@ -1,0 +1,59 @@
+// Serve dist/ locally, then run node check-map.mjs <url> with Playwright installed.
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+const {chromium}=createRequire(import.meta.url)('playwright')
+const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']})
+try{
+  for(const [width,height,mobile] of [[1280,760,false],[390,844,true]]){
+    const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile})
+    const $=selector=>page.locator(selector)
+    const room=id=>$('#rooms [data-room="'+id+'"]')
+    const press=async el=>{
+      await el.scrollIntoViewIfNeeded()
+      const {x,y,width,height}=await el.boundingBox()
+      await (mobile?page.touchscreen.tap(x+width/2,y+height/2):page.mouse.click(x+width/2,y+height/2))
+    }
+    page.setDefaultTimeout(90000)
+    page.on('pageerror',error=>console.error(error))
+    await page.goto(new URL('?map=05',process.argv[2]).href)
+    await $('#survey button').waitFor()
+    const floor=$('#floors').getByText('B18',{exact:true})
+    const located=async()=>{
+      assert(await $('#chart[open]').isVisible())
+      assert.equal(await floor.getAttribute('aria-pressed'),'true')
+      assert(await room(2).evaluate(b=>{
+        const r=b.getBoundingClientRect()
+        return b.classList.contains('located')&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===b
+      }))
+    }
+    const arrive=async (id,name)=>{
+      await press(room(id))
+      await $('#chart').waitFor({state:'hidden'})
+      await page.waitForFunction(name=>document.getElementById('room').textContent===name,name)
+      console.log(width,name)
+    }
+    const pin=$('#survey g[data-focus="2"]')
+    await pin.press('Enter')
+    await located()
+    await press($('#floors [data-level="null"]'))
+    assert.equal(await $('#rooms .located').count(),0)
+    const before=await $('#room').textContent()
+    await press(room(2))
+    await located()
+    assert.equal(await $('#room').textContent(),before)
+    await arrive(2,'王族墓穴南门')
+    await page.keyboard.press('m')
+    await press($('#landmarks [aria-controls=survey]'))
+    await press($('#survey g[data-focus="2"] text'))
+    await located()
+    await arrive(107,'陪葬室')
+    await page.keyboard.press('m')
+    await press(floor)
+    await arrive(2,'王族墓穴南门')
+    await page.keyboard.press('m')
+    await press($('#regions').getByText('08',{exact:true}))
+    await press(floor)
+    await arrive(16,'帛画墓室')
+    await page.close()
+  }
+}finally{await browser.close()}

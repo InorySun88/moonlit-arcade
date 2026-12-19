@@ -694,6 +694,7 @@ function campaign(newRun,world,slot){
       const before=s.roomExploration.rooms[key],after=next.state.roomExploration.rooms[key]
       assert.equal(JSON.stringify(after.visited),JSON.stringify(before.visited),key+' visited')
       assert.equal(JSON.stringify(after.events),JSON.stringify(before.events),key+' rolls')
+      assert.equal(JSON.stringify(after.last),JSON.stringify(before.last),key+' last event')
     }
     console.log(map.area.name,'level',s.lv,'battles',count,'save length',store[slot].length)
   }

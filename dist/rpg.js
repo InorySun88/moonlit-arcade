@@ -68,16 +68,20 @@ function saveProgress(state,live,patterns=[],lookup=new Map()){
   // Share room templates and unchanged checkpoint records on disk only.
   for(const key in log.rooms){
     const {cells,cellOrder,geometrySignature,visited,events,...record}=log.rooms[key]
-    // A resolved empty square needs one cell ID in place of both dictionary entries.
-    record.events={}
-    record.visited={}
+    // Integer cell keys enumerate in order. Save consecutive quiet rolls as
+    // inclusive ranges, leaving gaps for unvisited cells and authored events.
+    const ranges=[]
     for(const n in events){
       const e=events[n]
-      if(visited[n]===true&&e.kind==='quiet'&&e.status==='done'&&Object.keys(e).length===3&&e.position===+n)
-        (record.quiet??=[]).push(+n)
-      else record.events[n]=e
+      if(visited[n]===true&&e.kind==='quiet'&&e.status==='done'&&Object.keys(e).length===3&&e.position===+n){
+        if(ranges.at(-1)===+n-1)ranges[ranges.length-1]=+n
+        else ranges.push(+n,+n)
+        // A checkpoint deep-copies the last roll, so compare by value too.
+        if(record.last===e||record.last?.position===+n&&JSON.stringify(record.last)===JSON.stringify(e))record.last=+n
+      }else (record.events??={})[n]=e
     }
-    for(const n in visited)if(!events[n]||record.events[n])record.visited[n]=visited[n]
+    if(ranges.length)record.quietRanges=ranges
+    for(const n in visited)if(!events[n]||record.events?.[n])(record.visited??={})[n]=visited[n]
     const {columns,rows,total,rules,cellVersion,spawnPlacementVersion,spawnPlacementCell,shaped,endCell,...progress}=record
     const pattern={columns,rows,total,rules,cellVersion,spawnPlacementVersion,spawnPlacementCell,shaped,endCell}
     const signature=JSON.stringify(pattern)
@@ -204,17 +208,35 @@ export function createJourney(world,entry,storage,seed){
       if(!Number.isInteger(state?.zone)||!state.checkpoint||!Array.isArray(state.items))throw Error('存档无效')
       const saved=state.checkpoint.roomExploration?.rooms
       for(const key in saved)if(saved[key]===0)saved[key]=structuredClone(state.roomExploration.rooms[key])
+      // A saved roll may refer to a non-contiguous editor cell ID. Limit the
+      // decoded count to both copies of the castle, independent of those IDs.
+      let remaining=2*zones.reduce((n,z)=>n+z.nodes.reduce((k,r)=>k+(r?.cells?.length||0),0),0)
       for(const at of [state,state.checkpoint])for(const p of Object.values(at.roomExploration?.rooms||{})){
         if(p.pattern!=null){
           Object.assign(p,state.roomExploration.patterns[p.pattern])
           p.rules={...p.rules}
           delete p.pattern
         }
-        for(const n of p.quiet||[]){
+        p.visited??={}
+        p.events??={}
+        const quiet=n=>{
           p.visited[n]=true
           p.events[n]={kind:'quiet',status:'done',position:n}
         }
+        for(const n of p.quiet||[])quiet(n)
         delete p.quiet
+        const ranges=p.quietRanges||[]
+        let prev=0
+        for(let i=0;i<ranges.length;i+=2){
+          const lo=ranges[i],hi=ranges[i+1]
+          remaining-=hi-lo+1
+          if(!Number.isSafeInteger(lo)||!Number.isSafeInteger(hi)||lo<=prev||hi<lo||remaining<0)
+            throw Error('存档格子越界')
+          for(let n=lo;n<=hi;n++)quiet(n)
+          prev=hi
+        }
+        delete p.quietRanges
+        if(typeof p.last==='number')p.last=p.events[p.last]
         for(const n in p.events)if(p.events[n]===0)p.events[n]={kind:'quiet',status:'done',position:+n}
       }
       if(state.roomExploration)delete state.roomExploration.patterns

@@ -194,7 +194,8 @@ void main(){
   #endif
   #ifdef CARPET
     spec=.029;
-    albedo*=1.31;
+    if(district<0.)albedo=tint*(.34+1.47*texture2D(pattern,coord).r);
+    else albedo*=1.31;
     ao*=1.-.79*exp(-dot(P.xz-hero.xz,P.xz-hero.xz)*5.3);
   #endif
   #ifdef BRASS
@@ -205,6 +206,7 @@ void main(){
       vec2 metal=P.xy+P.zy*vec2(.81,.34);
       float age=.58*noise2(metal*1.6)+.42*noise2(metal*9.);
       if(tint.g>tint.r)albedo=mix(albedo,vec3(.47,.22,.083),.56*smoothstep(.56,.82,age));
+      if(district<0.)albedo=mix(albedo,vec3(.03,.28,.22),.54*smoothstep(.56,.8,age));
       albedo*=.58+age*.78;
       gloss=50.;
     }
@@ -240,7 +242,7 @@ void main(){
     float falloff=dot(gap,gap);
     if(falloff>39.)continue;
     vec3 l=normalize(gap);
-    vec3 flux=vec3(1.,.365,.119)*(1.-smoothstep(6.,39.,falloff))*(2.39+.101*sin(time*8.34+lamps[i].z))/(.27+falloff);
+    vec3 flux=(district<0.?vec3(.19,1.08,.89):vec3(1.,.365,.119))*(1.-smoothstep(6.,39.,falloff))*(2.39+.101*sin(time*8.34+lamps[i].z))/(.27+falloff);
     lit+=flux*(.12+max(0.,dot(n,l)));
     extra+=spec*flux*shine(n,l,v,gloss)*1.49;
   }

@@ -218,7 +218,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
 
 // Build an area from the same room masks and connections used by the event engine.
 // The first two districts have independent maps and stable campaign cell IDs.
-export function areaMap(source,compiled,id,entry,north,chapel){
+export function areaMap(source,compiled,id,entry,north,chapel,keep){
   const area=regions[id],rooms=compiled[id].nodes.filter(r=>r&&!r.deleted)
   const links=source.links.filter(l=>l.from.zone===id||l.to.zone===id)
   const ports=links.filter(l=>l.from.zone!==l.to.zone&&l.from.zone!==1&&l.to.zone!==1).map(l=>{
@@ -230,12 +230,13 @@ export function areaMap(source,compiled,id,entry,north,chapel){
     if(id===p.to)ports.push({room:p.dest,to:from,dest:p.room,u:p.back[0],v:p.back[1],nx:p.backX??-p.nx,nz:p.backX?0:-p.nz})
   }
   for(const [a,room,u,v,nx,nz,to,dest] of [
+    [10,1,162,-16,0,-1,8,0],[8,0,2,46,1,0,10,1],
     [2,20,100,46,0,-1,3,10],[3,10,0,43,0,1,2,20],
     [7,37,0,20,0,1,6,1],[6,1,12,47,1,0,7,37],
     [6,29,23,40,0,-1,8,26],[8,26,47,42,0,-1,6,29]])
     if(id===a)ports.push({room,u,v,nx,nz,to,dest})
   const left=id?Math.min(...rooms.map(r=>r.gridX)):0,top=area.start-46
-  const map=id===2?chapel:id===cellar?north:id===1?buildMap({region:id,...avenuePlan(compiled[id].nodes)}):id?buildMap({region:id,rooms:rooms.map(r=>{
+  const map=id===10?keep:id===2?chapel:id===cellar?north:id===1?buildMap({region:id,...avenuePlan(compiled[id].nodes)}):id?buildMap({region:id,rooms:rooms.map(r=>{
     const [name,en]=roomLabel(id,r,ports.find(p=>p.room===r.id)?.to)
     return [r.id,name,r.gridX-left,r.gridY-top,r.width,r.height,r.cells.map(c=>[c.x,c.y]),r.type,en,r.upper]
   }),doors:links.filter(l=>l.from.zone===l.to.zone).map(l=>[l.from.room,l.to.room])}):entry
@@ -270,6 +271,7 @@ export function areaMap(source,compiled,id,entry,north,chapel){
       wall.block.top=port.room===8?40:8
       if(port.room===534)Object.assign(port,{name:'鹰门桥下',en:'Eagle Underpass'})
     }
+    if(id===10&&port.to===8)Object.assign(port,{name:'主塔上层',en:'Upper Keep'})
     port.cell=wall.cell
     port.yaw=Math.atan2(wall.nx,-wall.nz)
   }

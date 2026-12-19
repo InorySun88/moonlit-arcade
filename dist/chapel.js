@@ -4,16 +4,20 @@ import {moving,place} from './outer-east.js'
 import {mechanisms} from './outer-cellar.js'
 import {buildNave} from './chapel-nave.js'
 import {buildWings} from './chapel-wings.js'
-import {furnishChapel} from './chapel-furnish.js'
+import {furnishHalls} from './chapel-furnish.js'
 
 export function buildChapel(parts){
-  const {scene,layout,kit,m,cube,ring,put,stage,lanterns,flight}=parts
-  const {actor,finish}=mechanisms({scene,moving,place})
   const bell=buildNave(parts)
   buildWings(parts)
-  furnishChapel(parts)
+  furnishHalls(parts)
+  return finishSurvey(parts,bell)
+}
+
+export function finishSurvey(parts,animate){
+  const {scene,layout,kit,m,cube,ring,put,stage,lanterns,flight}=parts
+  const {actor,finish}=mechanisms({scene,moving,place})
   for(const s of layout.steps)flight(s)
-  const gold=0xe3ac65,iron=0x424456,blue=new T.Color(.24,1.7,2.8),ruby=new T.Color(2.3,.08,.17)
+  const gold=0xe3ac65,iron=0x424456,blue=layout.keep?new T.Color(.075,2.97,2.18):new T.Color(.24,1.7,2.8),ruby=new T.Color(2.3,.08,.17)
   function sigil({x,h,z},color){
     for(const r of [1.48,1.58])put(ring,m.glow,x,h+.035,z,r,r,.63,color,0,-PI/2)
     put(kit.star,m.bronze,x,h+.027,z,1.35,1.35,.086,gold,0,-PI/2)
@@ -22,7 +26,7 @@ export function buildChapel(parts){
     if(['休息','入口','祭坛','宝箱'].includes(z.type))sigil(z.center,z.type==='祭坛'?ruby:gold)
   }
   for(const e of [...layout.walls,...layout.arches]){
-    if(!e.gate&&!e.port)continue
+    if(!e.gate&&!e.port||layout.keep&&e.port?.room===1)continue
     const {x,z,h,angle:r,gate}=e
     const p=(g,mat,u,y,v,w,a,d,c)=>put(g,mat,x+cos(r)*u+sin(r)*v,h+y,z+cos(r)*v-sin(r)*u,w,a,d,c,r,0,0,105)
     for(const s of [-1,1]){
@@ -41,13 +45,26 @@ export function buildChapel(parts){
       sigil(e.cell,blue)
       continue
     }
-    const grate=actor(gate.name,x,h,z,r,gate,110,1.3,(mat,t)=>mat.makeTranslation(0,5.6*fade(t,0,1),0))
-    for(let i=-6;i<=6;i++){
-      grate(cube,m.bronze,i*.4,3,0,.098,6,.16,iron)
-      grate(kit.grilleSpike,m.bronze,i*.4,0,0,1.42,1.43,1.4,gold)
+    if(gate.gap){
+      const d=gate.gap
+      for(const s of [-1,1]){
+        const leaf=actor(gate.name,x+s*d*e.nx,h+.02,z+s*d*e.nz,r+(s===1?PI:0),gate,112,2.2,
+          (mat,t)=>mat.makeRotationX(PI*.5*fade(t,0,1)))
+        leaf(cube,m.edge,0,d/2,.17,5.12,d,.31,iron)
+        for(let i=-3;i<=3;i++)leaf(cube,m.bronze,i*.79,d/2,.01,.086,d,.041,gold)
+        for(const y of [.14,d-.14])leaf(cube,m.bronze,0,y,.027,5.11,.21,.071,gold)
+        leaf(kit.crownMark,m.bronze,0,.54,-.06,1.13,1.23,.055,gold,0,PI)
+        leaf(kit.garnet,m.glow,0,1.41,-.07,.19,.66,.061,ruby)
+      }
+    }else{
+      const grate=actor(gate.name,x,h,z,r,gate,110,1.3,(mat,t)=>mat.makeTranslation(0,5.6*fade(t,0,1),0))
+      for(let i=-6;i<=6;i++){
+        grate(cube,m.bronze,i*.4,3,0,.098,6,.16,iron)
+        grate(kit.grilleSpike,m.bronze,i*.4,0,0,1.42,1.43,1.4,gold)
+      }
+      for(const y of [.7,3,4.1])grate(cube,m.bronze,0,y,0,5.19,.16,.21,gold)
+      for(const s of [-1,1])grate(kit.garnet,m.glow,0,2,s*.14,.38,1.7,.19,ruby)
     }
-    for(const y of [.7,3,4.1])grate(cube,m.bronze,0,y,0,5.19,.16,.21,gold)
-    for(const s of [-1,1])grate(kit.garnet,m.glow,0,2,s*.14,.38,1.7,.19,ruby)
     sigil(gate.trigger,blue)
     const a=gate.trigger.x+2.04,b=gate.trigger.z-2.23,y=gate.trigger.h
     layout.block(a,b,.84,.8,2.7).layer=y
@@ -60,5 +77,5 @@ export function buildChapel(parts){
     lever(kit.garnet,m.glow,0,1,0,.22,.65,.24,blue)
   }
   const move=finish()
-  return (dt,pos)=>{move(dt,pos,stage.value);bell(dt,pos)}
+  return (dt,pos)=>{move(dt,pos,stage.value);animate(dt,pos)}
 }

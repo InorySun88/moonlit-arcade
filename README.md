@@ -23,7 +23,7 @@
 | 地下水脉 | 105 | 9 | 水车、溢流渠 |
 | 浮游庭园 | 95 | 10 | 悬花棚、花圃 |
 | 时计塔 | 85 | 11 | 逆时机塔、联动齿轮 |
-| 恶魔城最上层 | 119 | 12 | 蚀月王座、赤月尖塔 |
+| 城堡最上层 | 119 | 12 | 蚀月王座、赤月尖塔 |
 
 **[外墙](design/01-outer-wall/README.md)**　东西两座封路塔之间能登上内城高墙。正面进城要合上西侧五喙风喉、倒转东侧血爵，顺序任选，最后亲手推开内城大门。另一条路从沉桶窟放下配重，穿过猩红酒窖南段，从鹰门桥下进入大道，向南返回门内抽掉横闩。两条路线彼此独立。酒窖南段的 29 间计入外墙，在 527 水脉沉闸接北窖。
 
@@ -194,16 +194,8 @@ M 地图的「全区图」可定位片区，进城并打开内城大门后可点
 
 在 `endurance` 后加 `--blind` 可对照完全随机选择合法攻击的结果。两组使用同一通过门槛。红莲在 42% 热量时若场上已有 1 枚种子，焚苑就会达到 100% 热量。之后可能无法换武或支付天华的费用，随机路线可能低于门槛。
 
-设计参考了 [Baldr Sky 的起手选择](https://moccos.hatenablog.com/entry/20100103/p1)、[玩家对起手修正的测试](https://c.tieba.baidu.com/p/6400714014?fr=good) 和 [兰博的热量机制](https://www.leagueoflegends.com/en-us/champions/rumble/)。本作的热量数值、补正系数与回合规则按这套卡牌系统独立设定。
+热量数值、起手补正与回合规则由卡牌系统统一结算。
 
 `npm run castle` 用同一份新档逐区前往各房间并自动战斗，每区重新读取存档，检查 90 位巡逻首领、9 位领主与 27 场秘仪。实际步行通路与升降梯另用碰撞、楼高和停靠点检查覆盖。
 
 `check-sun.mjs` 检查日影九张牌、双槽共存、逐击热量、选牌、反击、换武与旧档。`check-moon.mjs` 检查月影十张牌、双槽跨回合、格挡、砸落、盈袖连锁、逐击溢出与旧档。`check-swarm.mjs` 检查绯蝶十式、双槽门槛、逐目标连击、随机回收、击杀回手、万灯和旧档。`check-mirror.mjs` 检查镜华 8 张牌与生成牌、复现、引爆、返伤、跨武器换牌和读档。`check-lotus.mjs` 检查 8 张牌的结算与预览、生命值支付、同名牌回手、临时牌和旧档迁移。`check-expansion.mjs` 检查胧月、红莲、镜华、日影、月影和绯蝶共通效果及其他 18 个流派的连携、混搭、160 把武器、251 种熟练度奖励、9 种化身和 180 张专属牌。`npm test` 中的 `check-phases.mjs` 覆盖 127 种敌人的 381 个转阶、蓄力伤害、破盾溢出、反击、跨线追击及直接击杀。测试用 Node.js 24 或更新版本检查地图连通性、墙壁、台阶、模型坐标与权重、头身比例、平地及阶梯接触、双手握柄、攻击取景、贴图清单、卡牌结算、装备、存档、跨区归返、全部首领模型与姿势、立绘校验值以及演武场全部 216 张卡的演出和存档隔离。发布副本清空了含编辑者联系方式的 `changeLog`。旁边有原版工程时，会核对内容数据、地图和上述站点改动以外的脚本。`dist/sculta.json` 存放已生成的硬表面部件。只有重建这些部件才需要安装 `package.json` 中的 [Sculta](https://github.com/wrong-nebula/sculta) 并运行 `npm run model`。未使用 Blender。
-
-《Fate/unlimited codes》的 [Saber 招式资料](https://w.atwiki.jp/fateuc/pages/16.html)和[电击在线战斗截图](https://dengekionline.com/data/news/2007/11/21/34fd30c4f1a42dc335f10573f5f3e23b.html)用于研究动作节奏和前冲时的身体轮廓。银绫的五式、连续落脚和镜头均在本站实现。
-
-[卡普空公布的《鬼泣 5》维吉尔实机画面](https://prtimes.jp/main/html/rd/p/000001869.000013450.html)用于研究收刃停顿与延迟命中的节奏。银绫使用本项目的模型、刀鞘、镜头和实时裂光效果。
-
-[《尼尔：机械纪元》官方战斗画面](https://www.jp.square-enix.com/nierautomata/gameplay/battle.html)和[白金工作室的动作设计分享](https://www.platinumgames.com/official-blog/article/8997)用于研究蓄势、空中轮廓、快速变向和动作衔接。银绫的动作由本项目骨骼实时计算。
-
-[《Wizardry Variants Daphne》](https://wizardry.info/zh-hans/daphne/) 的主观视角是战斗构图参考。[Afterlight](https://afterlight-piscine-des-ormes.openai.chatgpt.site/) 提供场景游览的交互参考。[《零 ～濡鸦之巫女～》探索模式](https://www.koeitecmoamerica.com/manual/fatalframe-mobw/en/3100.html) 与[官方近景画面](https://www.koeitecmoamerica.com/fatalframe/mobw/img/summary/ss2.jpg) 用于研究跟随镜头、湿润环境的光影和发丝层次。

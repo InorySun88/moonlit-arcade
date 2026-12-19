@@ -18,7 +18,7 @@ const trip=createJourney(world,buildMap(JSON.parse(read('area.json'))),null,16)
 const area=preview?(await load('preview-area')).previewArea(trip.area(1)):trip.area(5)
 const {zones,tiles,steps,survey:{devices}}=area
 assert.deepEqual([zones.size,tiles.size,steps.length],[117,9778,19])
-assert.deepEqual(area.ports.map(({room,cell:t,nx,nz})=>[room,t.v-46,t.u-1,t.level-1,nx,nz]),ports)
+assert.deepEqual(area.ports.map(({room,cell:t,nx,nz})=>[room,t.v-46,t.u-1,t.level-1,nx===0?0:nx,nz===0?0:nz]),ports)
 const T=await load('vendor/three'),{lighting}=await load('light'),{buildCastle}=await load('castle')
 const {solidKit}=await load('geometry'),{towerSite}=await load('avenue-plan')
 const scene=new T.Scene(),castle=buildCastle(scene,area,solidKit(JSON.parse(read('sculta.json'))),lighting(scene,{}))

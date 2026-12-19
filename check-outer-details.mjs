@@ -25,7 +25,7 @@ const castle=buildCastle(scene,map,kit,lighting(scene,{}))
 const camera=new T.PerspectiveCamera(55,1,.12,800)
 function guard(x,z,h,dx,dz,expected){
   const p=new T.Vector3(x-1.1*dx,h+1.68,z-1.1*dz)
-  assert(map.at(p.x,p.z,h)&&map.clear(p.x,p.z,.29,0,h),'illegal probe position')
+  assert(map.at(p.x,p.z,h)&&map.clear(p.x,p.z,.29,0,h),'blocked approach '+[p.x,p.z,h])
   camera.position.copy(p);camera.lookAt(x,h+.985,z);camera.updateMatrixWorld()
   castle.update(p,.1,camera,h);scene.updateMatrixWorld(true)
   const meshes=[]

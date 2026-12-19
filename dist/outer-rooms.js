@@ -82,6 +82,16 @@ export function dressOuterWall(parts){
     .scale(.105,j%2?.147:.332,.075).translate(0,1.734,0).rotateZ(PI*j/4)))
   const rays=join(Array.from({length:16},(_,j)=>k.sunRay.clone()
     .scale(j%2?.51:.797,.601,.036).translate(.536,0,0).rotateZ(PI*j/8)))
+  const leaf=new T.Shape()
+  leaf.moveTo(0,.112)
+  leaf.bezierCurveTo(-.183,.467,-.516,.672,0,1.417)
+  leaf.bezierCurveTo(.516,.672,.183,.467,0,.112)
+  const petals=join(Array.from({length:8},(_,j)=>new T.ShapeGeometry(leaf,8).rotateZ(PI*j/4)))
+  const vane=new T.Shape()
+  vane.moveTo(0,.042)
+  vane.bezierCurveTo(.969,-.186,1.363,.468,.543,1.436)
+  vane.bezierCurveTo(.901,.587,.641,.309,0,.042)
+  const gale=join(Array.from({length:4},(_,j)=>new T.ShapeGeometry(vane,12).rotateZ(PI*j/2)))
   const rose=join(Array.from({length:8},(_,j)=>k.escutcheon.clone()
     .scale(j%2?.108:.183,j%2?1.166:1.529,.016).rotateZ(PI*j/4)))
   for(const [id,zone] of layout.zones){
@@ -145,6 +155,56 @@ export function dressOuterWall(parts){
           limit=1.722
           offset=1.957
         }
+        if(key==='screen'){
+          width=5.173
+          offset=1.905
+        }
+        if([24,25,34,36].includes(id)&&items.length===2){
+          width=2.397
+          u=i?1.392:-1.392
+        }
+        if(id===26){
+          width=3.391
+          depth=1.821
+          limit=1.576
+          offset=1.91
+        }
+        if(id===29&&slot==='1S')u=1.102
+        if(key==='davit'){
+          offset=2.604
+          u=slot==='0W'?1.176:-.441
+          width=3.529
+          depth=.92
+        }
+        if(id===33&&key==='candelabrum'){
+          u=slot==='0W'?2.087:-2.087
+          offset=.168
+          width=2.076
+        }
+        if(id===33&&key==='crown'){
+          u=slot==='3W'?-2.134:2.134
+          width=2.827
+          depth=1.967
+          offset=1.808
+          limit=1.367
+        }
+        if(id===34&&key==='organ'){
+          width=4.593
+          depth=2.097
+          offset=1.714
+          limit=1.534
+        }
+        if(id===46&&key==='hourglass'){
+          limit=1.375
+          depth=1.761
+          offset=1.947
+        }
+        if(id===55){
+          // Leave the turning clearance at the tower bridge behind the scope.
+          offset=1.739
+          width=1.751
+          u=(i-1)*1.883
+        }
         const x=tile.x+u*dz-offset*dx,z=tile.z-u*dx-offset*dz
         const scale=Math.min(limit,width/size.x,depth/size.z)
         const w=size.x*scale,d=size.z*scale,h=size.y*scale
@@ -156,7 +216,7 @@ export function dressOuterWall(parts){
       }
     }
     // Leave the wind warnings, water level, gateway and lift diagrams uncovered.
-    if([0,1,7,8,26,97,98,99,109,110,125,221,409,414,450,480,527,534].includes(id))continue
+    if([0,1,7,8,26,33,97,98,99,109,110,125,221,409,414,450,480,527,534].includes(id))continue
     const floor=zone.cells.filter(t=>!t.steps&&!t.cut&&!t.bridgeGate)
     if(!floor.length)continue
     const lateral=zone.d>zone.w
@@ -184,8 +244,22 @@ export function dressOuterWall(parts){
         }else q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
       }
     }else{
-      const face=front(put,full?cx:t.x,t.h,full?cz:t.z)
-      const r=full?Math.min(2.226,.515+.437*Math.min(zone.w,zone.d)):.873
+      // A stair in a corner need not push the rose into another bay.
+      // Size it to the closest edge of the actual stair run.
+      let radius=Math.min(2.226,.515+.437*Math.min(zone.w,zone.d))
+      for(const tile of zone.cells){
+        if(tile.bridgeGate){radius=0;break}
+        for(const s of tile.steps??[]){
+          const w=s.dx?s.length:s.width,d=s.dx?s.width:s.length
+          // Step coordinates mark the high end, not the centre.
+          const x=s.x-s.dx*s.length/2,z=s.z-s.dz*s.length/2
+          const gap=Math.hypot(Math.max(0,Math.abs(cx-x)-w/2),Math.max(0,Math.abs(cz-z)-d/2))
+          radius=Math.min(radius,(gap-.07)/2.096)
+        }
+      }
+      const centered=zone.cells.length===zone.w*zone.d&&radius>.661
+      const face=front(put,centered?cx:t.x,t.h,centered?cz:t.z)
+      const r=centered?radius:.873
       const p=(g,mat,x,y,z,w,h,d,...args)=>face(g,mat,x*r,y,z*r,w*r,h*r,d,...args)
       p(hoop,m.bronze,0,.029,0,1.618,1.618,1,gold,0,-PI/2,0,37)
       p(hoop,m.bronze,0,.029,0,1.767,1.767,1,silver,0,-PI/2,0,37)
@@ -211,11 +285,19 @@ export function dressOuterWall(parts){
       }else if(motif==='sun'||motif==='eclipse'){
         p(rays,m.bronze,0,.033,0,1,1,.071,gold,0,-PI/2,0,33)
         p(motif==='sun'?k.sun:k.moon,m.bronze,0,.038,0,.512,.512,.084,gold,-.86,-PI/2,0,33)
-      }else if(motif==='feather'||motif==='gust'){
-        for(const s of sides)p(s>0?k.pinion:k.leftPinion,m.bronze,0,.029,.758,.91,1.491,.028,silver,s*.337,-PI/2,0,28)
-        if(motif==='gust')p(k.star,m.bronze,0,.044,0,.254,1.234,.103,gold,0,-PI/2,0,25)
+      }else if(motif==='feather'){
+        for(const s of sides){
+          p(s>0?k.pinion:k.leftPinion,m.bronze,0,.029,.758,.91,1.491,.028,silver,s*.337,-PI/2,0,28)
+          p(s>0?k.rachis:k.leftRachis,m.bronze,0,.051,.758,.921,1.491,.023,gold,s*.337,-PI/2,0,28)
+        }
+      }else if(motif==='gust'){
+        p(gale,m.bronze,0,.037,0,1,1,1,gold,0,-PI/2,0,29)
+        p(gale,m.bronze,0,.043,0,.596,.596,1,silver,-.48,-PI/2,0,29)
+        p(hoop,m.bronze,0,.047,0,.324,.324,1,gold,0,-PI/2,0,29)
       }else if(motif==='lotus'){
-        for(let i=0;i<8;i++)p(k.escutcheon,m.bronze,0,.037,0,.258,1.37,.011,i%2?wine:gold,i*PI/4,-PI/2,0,27)
+        p(petals,m.bronze,0,.031,0,1,1,1,gold,0,-PI/2,0,31)
+        p(petals,m.bronze,0,.037,0,.761,.761,1,wine,PI/8,-PI/2,0,31)
+        p(k.sun,m.bronze,0,.044,0,.349,.349,.051,gold,0,-PI/2,0,31)
       }else if(motif==='drop'){
         p(k.garnet,m.bronze,0,.036,1.137,.576,2.274,.024,wine,0,-PI/2,0,31)
         p(k.star,m.bronze,0,.061,0,.268,.457,.036,gold,0,-PI/2,0,27)

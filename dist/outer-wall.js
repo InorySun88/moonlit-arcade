@@ -412,7 +412,7 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
         p(kit.garnet,m.glow,0,2.23,.168,.202,1.331,.129,blue)
         p(kit.pinnacle,m.edge,3.55,q,-.121,.827,5.331,.91,ice,0,0,0,167)
       }else if(water){
-        const long=id===30||id===105
+        const long=id===105
         p(kit.ratchet,metal,0,4.028,-.459,long?3.69:1.98,long?3.69:1.98,1.898,gold)
         p(drum,m.edge,0,4.028,-.748,.229,2.11,.229,rock,0,PI/2)
         for(const s of sides){
@@ -462,6 +462,25 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
     if(!r){
       aisle(ring,m.bronze,0,.026,0,.889,.889,1,gold,0,-PI/2)
       aisle(kit.moon,m.bronze,0,.037,0,.568,.568,.037,gold,-.69,-PI/2)
+    }
+  }
+  // A second, narrow stone arcade rides above the wall recesses. Its
+  // support corbels and balustrade are above the doors and sight lines.
+  for(const s of sides){
+    const walk=front(put,-41.8+s*7.6,0,-190,-s*PI/2)
+    walk(cube,m.stone,0,5.79,.937,22.53,.326,1.129,ash)
+    walk(cube,m.edge,0,5.617,.96,22.541,.184,1.231,ice)
+    walk(cube,metal,0,5.475,.949,22.531,.056,1.16,gold)
+    walk(cube,m.edge,0,6.846,1.211,22.527,.147,.197,rock)
+    for(let i=-16;i<=16;i++)walk(kit.rail,m.stone,i*.684,5.947,1.211,.594,1.059,.594,ash)
+    for(let j=-2;j<=2;j++){
+      const x=j*4.421
+      walk(kit.archivolt,m.edge,x,7.12,1.19,2.187,2.051,.181,ice)
+      walk(kit.giltRib,metal,x,7.107,1.237,2.186,2.047,.047,gold)
+      for(const k of sides){
+        walk(kit.clusteredPier,m.stone,x+k*2.122,5.965,1.156,.13,1.793,.16,ash)
+        walk(kit.volute,metal,x+k*1.273,4.696,1.427,.989,.751,.097,gold,k<0?PI:0)
+      }
     }
   }
   for(const id of [15,29,34,39,122]){

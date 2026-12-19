@@ -17,36 +17,36 @@ export const stations={
   16: 'sun portcullis3N shield0W torch1S shield2W', // 内墙门厅
   17: 'runner shield0W spears5N chart4W shield1S', // 东翼守卫厅
   18: 'moon hearth0E stool2E kettle1W', // 篝火小憩
-  19: 'lotus fan0S mirror5N loom2E fan3W', // 折扇密室
-  22: 'path telescope3E flagstone0W brazier2N', // 西翼露台
+  19: 'lotus screen1S mirror5N loom2E fan3W', // 折扇密室
+  22: 'moon telescope3E flagstone0W brazier2N', // 西翼露台
   23: 'sun spears2W dummy1E shield5N spears3E', // 折返战厅
-  24: 'star chart1S shelf2W telescope0W', // 西楼上室
-  25: 'eclipse armor2W shield5N standard4W armor0S', // 王卫高厅
+  24: 'star chart1S shelf2W telescope0W shelf2W', // 西楼上室
+  25: 'eclipse armor2W armor2W shield5N standard4W armor0S armor0S', // 王卫高厅
   26: 'eclipse crescent5E eagle0W chalice6N crescent8E eagle1S', // 月弧中庭
-  27: 'path tablet1S torch4W pew5E tablet2W', // 双层石廊
-  28: 'runner pew3N hearth1S harp2W', // 静谧休息室
-  29: 'lotus portrait0W frame3N votive2W', // 残画侧厅
+  27: 'path tablet1S torch4W pew5E tablet2W pew1E tablet4N', // 双层石廊
+  28: 'runner pew3N hearth1S harp2W pew3E', // 静谧休息室
+  29: 'lotus portrait0W frame3N votive2W frame1S frame3E', // 残画侧厅
   30: 'moon well5E winch0W basin2E well3N', // 三层月井
-  31: 'path chain1W lantern1W pennant1W', // 高架石桥
-  33: 'runner crown3W standard5N candelabrum1S crown5E', // 领主前高厅
-  34: 'lotus organ2E chalice3W armor8E organ0S chalice7N', // 东翼大殿
+  31: 'path davit1W davit0W', // 高架石桥
+  33: 'runner crown3W standard5N candelabrum0W crown5E candelabrum2E standard3N', // 领主前高厅
+  34: 'lotus organ1S chalice3W armor8E armor8E organ2E chalice7N candelabrum0S candelabrum5E', // 东翼大殿
   35: 'gust vane0S pipe3E shield2N', // 捕风门卫
-  36: 'path eagle4N spears1E chalice0S eagle3E', // 北翼横厅
+  36: 'path eagle4N eagle4N spears1E chalice0S spears3E', // 北翼横厅
   37: 'eclipse winch1N chain3S lantern2N', // 中央阶梯井
   38: 'gust vane1E pennant0S chain1N', // 东塔横桥
-  39: 'star sphere1S pew4W hearth3E sphere5E', // 穹顶休息厅
+  39: 'star sphere1S pew4W pew0W hearth3E sphere5E', // 穹顶休息厅
   40: 'moon basin1W chain0S phase2E', // 月井上廊
   42: 'lotus rose0E ruin0N urn0S', // 断园望台
   43: 'runner throne0E crown1E chalice1E', // 绯月王座
   44: 'eclipse seal0E lock1W tablet0W', // 秘仪·封印
   45: 'moon mirror1W frame0E candelabrum0S', // 秘仪·镜影
   46: 'star hourglass0E reliquary0W censer0S', // 秘仪·遗忘
-  47: 'path ruin0S rose2S urn1S', // 废园残阶
+  47: 'path fallen0S rose1S urn2S', // 废园残阶
   48: 'feather eagle1N arrow0E lantern2N', // 西塔折阶
   49: 'drop chalice1E arrow1S torch0N', // 东塔折阶
   50: 'star telescope5E chart0S sphere3W telescope4N', // 西塔三层厅
-  51: 'moon sphere0S hourglass5N telescope2S sphere4N', // 东塔三层厅
-  54: 'path ruin0E shield0S torch0W', // 西侧旧城墙
+  51: 'moon sphere0S hourglass5N telescope2S sphere4N coffer2E', // 东塔三层厅
+  54: 'path ruin0E shield0S torch0W fallen1E', // 西侧旧城墙
   55: 'star telescope0W vane0W flagstone0W', // 西侧瞭望台
   56: 'path pennant0S shield0W lantern0S', // 西侧外廊
   57: 'sun barricade0W winch1W brazier0E', // 城墙下段

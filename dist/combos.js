@@ -705,7 +705,9 @@ function hint(s,auto=false){
     else if(m.finish)score=nearLimit||b.strikes>=4&&(!b.swaps||b.localStrikes>=2)?420+(m.finish==='use'?7:0):9
     else if(m.power){
       const p=plan(s,d,i)
-      score=p.overheat?.25:95+(p.boosted?22:0)+(p.bond?.n===2?36:p.bond?24:0)-(p.repeated?35:0)+
+      // Launch before switching so both weapons can attack at half defense.
+      const setup=auto&&!b.swaps&&m.lift&&!enemy(b).airborne
+      score=p.overheat?.25:95+(p.boosted||setup?22:0)+(p.bond?.n===2?36:p.bond?24:0)-(p.repeated?35:0)+
         (b.strikes<2?20-m.open:0)+Math.min(30,p.base*p.hits/8)
       if(soul&&(!p.overheat||b.comboHits+p.hits>=6))score+=240+Math.min(Math.max(6-b.comboHits,0),p.hits)*14
     }else if(m.counter)score=2

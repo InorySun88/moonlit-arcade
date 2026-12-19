@@ -31,7 +31,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -89,7 +89,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const n=trip.record().position
     const first=s.zone===0&&!s.bestiary.mob_0_0&&!s.bestiary.court_ember&&s.node===0
     const passage=trip.passage(),gate=passage&&(passage.name?passage:regions[passage.to])
-    const stop=trip.bridge
+    const stop=trip.bridge,sight=viewFromRampart()
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
     const way=s.zone===1&&!trip.tower&&({
       56:'前方两道盾阵　·　西上军械楼　东入兵舍',
@@ -100,7 +100,31 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       4:'穿过熄炬台和战车库，可从东闸后登屋脊',
       57:'沿北侧连廊可绕回广场背后的歇台',
       50:'北上鸣金阶，沿屋脊抵达礼拜堂',
-      52:'向北去礼拜堂　·　两侧鸣号可开翼闸'
+      52:'向北去礼拜堂　·　两侧鸣号可开翼闸',
+      38:'下穿鹰门去礼拜堂　·　鹰门屋脊通向东西两翼',
+      68:'穿门上行　·　桥上是鹰门顶',
+      70:'中央七阶通往礼拜堂　·　西侧井口下探墓道',
+      73:trip.map.shortcuts[2]?.open?'外堡闸开启　·　通往倒悬兵营':'从北面的倒枪堡绕到外堡闸背面',
+      118:'东南侧号角可开通返回旗道的近路',
+      78:'东下钟街　·　西去王垒　·　两侧石阶通内庭',
+      84:'向西过百矛桥　·　向下穿墓道到裂钟环庭',
+      96:'走地面躲摆锤　·　东侧发条阶通往保险掣',
+      98:'沿栏杆避让　·　等摆锤掠过再走',
+      107:'机廊北端的保险掣可以锁住两台摆锤',
+      125:'桥上有铁狮　·　向西攀崖可穿过守关上方',
+      129:'向北上王垒　·　过狮鹫脊顶可抄到铁狮背后',
+      143:trip.map.winch?.open?'西北角绞盘直上天坠王垒':'绞盘在高处锁住了　·　沿西崖上行可解锁',
+      172:'东侧绞盘下抵斩首广场　·　北侧栈道去王座',
+      192:'到东侧靠崖的控制盘旁乘坐绞盘',
+      204:'向东穿过无名者墓场可从井口返回钟街',
+      262:sight?'城主之间在西北　·　钟楼在东北':'站上中央罗盘，可分别眺望两座塔',
+      289:sight?'':'走到观礼台中央，仰望城主之间',
+      308:sight?'':'走到观星台中央，仰望大钟',
+      276:'西进卫所　·　北上迎风阶绕过铁王闸',
+      279:trip.map.shortcuts[3]?.open?'铁王闸开启　·　直通冠冕牢':'朝南绕过重甲厅　·　闸后号角开近道',
+      280:'北侧号角可开铁王闸',
+      299:'走子午桥或向南登观星台',
+      301:'向北绕过报时禁卫，穿过钟鼓库'
     })[s.node]
     const gear=equipment(s,'weapon')
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
@@ -109,6 +133,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       '<div class="guide">'+html(trip.error||dest||way||'')+'</div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
+      (sight?button('pass',hintKey('G',sight.label),'prompt passage'+(prompt?' second':'')):'')+
       (gate?button('pass',hintKey(prompt?'G':'E','前往'+gate.name),'prompt passage'+(prompt?' second':'')):'')+
       (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
     field.title=gear?gear.name+' · '+(trip.tower?trip.map.area.tower:r.name.split(' · ').at(-1)+' '+n):''
@@ -125,6 +150,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const res=trip.interact()
     if(!res.ok)return hint(res.reason)
     if(s.battle)return begin()
+    if(res.winch)return rideWinch(res.winch)
     if(res.cut)effect('sheathe')
     if(res.horn)effect(res.horn===1?'eastHorn':'westHorn')
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')

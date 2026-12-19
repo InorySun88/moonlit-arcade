@@ -1,5 +1,6 @@
 import {regions,foxHall} from './regions.js'
 import {formations} from './avenue-plan.js'
+import {avenueSurvey} from './avenue-map.js'
 import {span} from './area.js'
 const $=id=>document.getElementById(id)
 function button(parent,label,action){
@@ -9,6 +10,8 @@ function button(parent,label,action){
   parent.append(b)
   return b
 }
+
+export const floorLabel=level=>level<1?'B'+(1-level):level+'F'
 
 // Draw irregular rooms as joined cells so the empty parts of their bounds remain clickable.
 function shape(b,z){
@@ -45,6 +48,9 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
     tab.push(b)
   }
   function render(id){
+    const survey=$('survey')
+    survey.hidden=true
+    survey.replaceChildren()
     const area=trip.area(id),all=Array.from(area.zones.values()),local=id===active
     // North is up on the avenue. Only rotate display bounds, never travel coordinates.
     const plan=id!==1?all:all.map(z=>({...z,u:z.v,v:-z.u-z.w,w:z.d,d:z.w,
@@ -68,6 +74,32 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
         locate('',en,zh,area.zones.get(room))
       if(trip.state.relics.includes(foxHall.gateRelic))locate('','Peony Court',foxHall.name,area.zones.get(foxHall.id))
     }else{
+      if(id===1){
+        const open=button(places,txt('Area map','全区图'),()=>{
+          survey.innerHTML=avenueSurvey(area,here,txt)
+          const back=button(survey,txt('Back to detail','返回局部'),()=>detail())
+          survey.prepend(back,txt(' Tap a district to locate it.',' 点片区查看房间'))
+          survey.hidden=false
+          $('chart').scrollTop=0
+          back.focus({preventScroll:true})
+        })
+        open.setAttribute('aria-controls','survey')
+        const detail=room=>{
+          survey.hidden=true
+          filter(0,room)
+          if(room==null)open.focus()
+        }
+        survey.onclick=event=>{
+          const pin=event.target.closest('[data-focus]')
+          if(pin)detail(+pin.dataset.focus)
+        }
+        survey.onkeydown=event=>{
+          if(event.target.hasAttribute('data-focus')&&['Enter',' '].includes(event.key)){
+            event.preventDefault()
+            detail(+event.target.dataset.focus)
+          }
+        }
+      }
       locate('入口','Entrance','入口')
       const target=all.map(z=>trip.patrol(id,z)).find(Boolean)
       const hunt=button(places,target?txt('Patrol','巡逻首领'):txt('Cleared','已清剿'),()=>jump(area,target.zone,target))
@@ -79,13 +111,22 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
     }
     for(const g of area.shortcuts){
       const t=area.at(g.trigger.x,g.trigger.z,0)
-      const name=txt(g.side<0?'West horn':'East horn',g.name+'号角')
+      const name=txt(g.trigger.room===118?'Postern':g.trigger.room===280?'Iron gate':g.side<0?'West horn':'East horn',g.name+'号角')
       button(places,name+(g.open?' ✓':''),()=>jump(area,t.zone,t,Math.atan2(g.x-t.x,t.z-g.z)))
     }
     for(const g of area.batteries){
       const z=area.zones.get(g.room),t=z.cells.find(c=>c.cell===g.cell)
       const label=txt(g.side<0?'West battery':'East battery',g.name+'台')
       button(places,label+(g.open?' ✓':''),()=>jump(area,z,t,Math.atan2(g.x-t.x,t.z-g.z)))
+    }
+    if(id===1){
+      const {escapement:brake,winch}=area
+      const t=area.zones.get(brake.room).cells.find(c=>c.u===brake.u&&c.v===brake.v)
+      // Face the stair-side edge so the player doesn't hide the lever.
+      const yaw=Math.atan2(brake.base.x-t.x,t.z-brake.base.z+brake.base.rz)
+      button(places,txt('Brake','停摆掣')+(brake.open?' ✓':''),()=>jump(area,t.zone,t,yaw))
+      const top=area.at(-129.2,-592.8)
+      button(places,txt('Cliff winch','王垒绞盘')+(winch.open?' ✓':''),()=>jump(area,top.zone,top,.36))
     }
     const routeHead=document.createElement('small')
     routeHead.textContent=txt('Gates','跨区门')
@@ -94,7 +135,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
       const z=area.zones.get(p.room)
       button(routes,z.level+'F　› '+title(p.name?p:regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
     }
-    const legend=id===1?txt('North ↑   Red · guards   Teal · horns   ▲ batteries   ◆ stairs','北 ↑　红线 驻军　青环 号角　▲ 弩台　◆ 楼梯　✦ 跨区门'):''
+    const legend=id===1?txt('North ↑   Red · guards   Teal · horns   ▲ batteries   ◆ stairs','北 ↑　红色 驻军　青环 号角　▲ 弩台　◆ 楼梯　✦ 跨区门'):''
     let caption=''
     const note=()=>{$('mapNote').textContent=caption||legend||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
     const mark=(z,b,x,y,style)=>{
@@ -106,7 +147,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
     }
     for(const [i,z] of all.entries()){
       const n=String(id===1?z.id:i+1).padStart(2,'0'),current=here===z.id
-      const label=z.level+'F · '+n+' · '+title(z)
+      const label=floorLabel(z.level)+' · '+n+' · '+title(z)
       const b=button(container,current?'✦':n,()=>jump(area,z))
       b.setAttribute('aria-label',label)
       b.title=label
@@ -114,6 +155,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
       if(current)b.setAttribute('aria-current','location')
       b.dataset.floor=z.level
       b.dataset.room=z.id
+      if(id===1&&z.level<1)b.dataset.band='below'
+      if(id===1&&z.level>5)b.dataset.band='above'
       if(z.level>area.area.baseFloors){
         const role=document.createElement('small')
         role.textContent=txt(z.en.split(' ')[0],z.type)
@@ -141,51 +184,67 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
           mark(drawn,b,t.u+.76,t.v+.74,'battery'+(g.open?' cut':''))
         }
       }
+      if(id===1&&(z.id===107||z.id===192||z.id===143)){
+        const brake=z.id===107
+        const device=brake?area.escapement:area.winch
+        mark(drawn,b,brake?57.5:79.5,brake?62.5:z.id===192?29.5:30.5,'horn'+(device.open?' raised':''))
+      }
+      if(id===1){
+        const guard=trip.patrol(id,z)
+        if(guard)mark(drawn,b,guard.u+.24,guard.v+.5,'sentry')
+      }
       if(id===1)for(const f of formations)if(f.room===z.id&&!trip.state.worldState?.receipts?.[f.id])
         mark(drawn,b,f.u+.18,46.5,'defence')
     }
     let deck=local?currentFloor:1
     const tower=document.createElement('button')
-    function filter(level){
+    function filter(level,room){
       deck=level||(local?currentFloor:1)
+      const matches=z=>!level||(level===-1?z.level<1:level===99?z.level>5:z.level===level)
       for(const b of floors.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===level))
-      const rooms=level?plan.filter(z=>z.level===level):plan
+      const rooms=plan.filter(matches)
       const u=Math.min(...rooms.map(z=>z.u)),v=Math.min(...rooms.map(z=>z.v))
       const w=Math.max(...rooms.map(z=>z.u+z.w))-u,d=Math.max(...rooms.map(z=>z.v+z.d))-v
       container.style.gridTemplateColumns='repeat('+w+',1fr)'
       container.style.gridTemplateRows='repeat('+d+',1fr)'
-      const overview=id===1&&!level&&innerWidth>=900
+      const overview=id===1&&!level
       container.classList.toggle('avenue',overview)
-      container.style.aspectRatio=w*(overview?2.15:1)+'/'+d
-      container.style.minWidth=w*(level?39:overview?27:30)+'px'
-      container.style.maxWidth=w*(level?Math.max(48,Math.min(108,innerHeight*.38/d)):overview?innerHeight*.88/d:44)+'px'
+      container.style.aspectRatio=w*(overview?1.05:1)+'/'+d
+      container.style.minWidth=w*(level?39:overview?29:30)+'px'
+      container.style.maxWidth=w*(level?Math.max(48,Math.min(108,innerHeight*.38/d)):overview?39:44)+'px'
       container.classList.toggle('filtered',!!level)
       for(const [i,z] of plan.entries()){
         const b=container.children[i]
-        b.classList.toggle('remote',!!level&&z.level!==level)
+        b.classList.toggle('remote',!matches(z))
         b.style.gridColumn=(z.u-u+1)+' / span '+z.w
         b.style.gridRow=(z.v-v+1)+' / span '+z.d
       }
       const vault=level&&rooms.find(z=>z.name.includes('藏兵室「'))
       caption=vault?txt('Vault · ',level+'F　')+vault.name+(trip.state.cleared[id+':'+vault.id]?txt(' · Opened',' · 已开启'):''):''
+      tower.hidden=deck<1||deck>area.lift.stops.length
       const onDeck=here===-2&&deck===currentFloor
       tower.textContent=(onDeck?'✦ ':'↕ ')+txt('Lift',area.area.tower+'升降梯')+' · '+deck+'F'
       if(onDeck)tower.setAttribute('aria-current','location')
       else tower.removeAttribute('aria-current')
       const view=container.parentElement
-      const current=container.querySelector('.here:not(.remote)')
-      const focus=current&&(!level||+current.dataset.floor===deck)?current:container.querySelector('[data-floor="'+deck+'"]')
+      const current=container.querySelector(room==null?'.here:not(.remote)':'[data-room="'+room+'"]')
+      const focus=current||container.querySelector('[data-floor="'+deck+'"]:not(.remote)')||container.querySelector('button:not(.remote)')
       if(focus){
         const rect=focus.getBoundingClientRect(),frame=view.getBoundingClientRect()
         view.scrollTop+=rect.top-frame.top+(rect.height-frame.height)*.5
         view.scrollLeft+=rect.left-frame.left+(rect.width-frame.width)*.5
       }
       note()
+      if(room!=null)focus.focus({preventScroll:false})
     }
     for(let i=0;i<=area.lift.stops.length;i++){
       const b=button(floors,i?i+'F':txt('All','全览'),()=>filter(i))
       b.dataset.level=i
       if(i)b.title=area.lift.stops[i-1].name
+    }
+    if(id===1)for(const [n,label] of [[-1,txt('Below','地下')],[99,txt('Heights','高处')]]){
+      const b=button(floors,label,()=>filter(n))
+      b.dataset.level=n
     }
     tower.onclick=()=>goLift(area,deck)
     floors.append(tower)

@@ -1,26 +1,26 @@
 import * as T from './vendor/three.js'
+import {towerSite,ribBridges} from './avenue-plan.js'
 import {PI,tau,sin,cos,random} from './geometry.js'
 
-// Three separate skylines. The nave is at the north door, the keep behind
-// the cloister and the nearer clock tower east of the roof walk.
-export function skyline({m,kit,put,box,cube,drum,disc,ring,cap,plane,arch}){
+// The whole approach, including the two tower gates, shares one world scale.
+export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch}){
   const pale=0xdbceaf,limestone=0xb1a694,slate=0x57535a,ink=0x30303a
   const gold=0xe3a552,green=0x2f665e,claret=0x823445,sides=[-1,1]
-  const warm=new T.Color(2.9,1.23,.31),amber=new T.Color(1.36,.54,.111)
+  const warm=new T.Color(2.37,1.28,.5),amber=new T.Color(.767,.439,.237)
   const roof=new T.ConeGeometry(1,1,4).rotateY(PI/4)
   const octagon=new T.CylinderGeometry(1,1,1,8).rotateY(PI/8)
   const vault=new T.Shape().moveTo(-1,0).lineTo(1,0).lineTo(0,1).closePath()
   const gable=new T.ExtrudeGeometry(vault,{depth:1,bevelEnabled:false})
-  const far=215
+  const far=1960
   const block=(x,y,z,w,h,d,c=limestone,r=0,mat=m.stone)=>box(x,y,z,w,h,d,mat,c,r,far)
   const solid=(g,mat,x,y,z,w,h,d,c,r=0,rz=0)=>put(g,mat,x,y,z,w,h,d,c,r,0,rz,far)
   function finial(x,y,z,s){
     solid(cap,m.bronze,x,y+s,z,.31*s,2*s,.31*s,gold)
     solid(kit.star,m.glow,x,y+1.61*s,z,.13*s,.38*s,.13*s,warm)
   }
-  function turret(x,z,h,w,spire,tint=slate){
+  function turret(x,z,h,w,spire,tint=slate,base=-25){
     const r=w*.57
-    solid(octagon,m.stone,x,(h-12)/2,z,r,h+12,r,limestone)
+    solid(octagon,m.stone,x,(h+base)/2,z,r,h-base,r,limestone)
     for(const a of [h-.26,h-2.38])solid(octagon,m.edge,x,a,z,r*1.12,.38,r*1.12,pale)
     solid(cap,m.edge,x,h+spire/2,z,r*1.25,spire,r*1.25,tint,PI/8)
     for(let i=0;i<4;i++){
@@ -40,88 +40,509 @@ export function skyline({m,kit,put,box,cube,drum,disc,ring,cap,plane,arch}){
     facet(arch,m.edge,0,h*.76,w/6.44,h*.062,.52,pale,.1)
     facet(disc,m.glow,0,h*.803,w*.113,w*.113,1,warm,.178)
   }
-  // Clock dial and chapel rosette use different tracery and spoke counts.
-  function dial(x,y,z,r,clock,angle=0){
+  function dial(x,y,z,r,angle){
     const face=(g,mat,u,v,w,h,c,b=0,a=0)=>
       solid(g,mat,x+cos(angle)*u+sin(angle)*b,y+v,z-sin(angle)*u+cos(angle)*b,w,h,.16,c,angle,a)
     face(disc,m.edge,0,0,r*1.13,r*1.13,ink)
-    face(disc,m.glow,0,0,.85*r,.85*r,clock?new T.Color(.112,.068,.035):amber,.06)
-    for(const k of [1.11,1,.86,.31])face(ring,k===1?m.glow:m.bronze,0,0,k*r,k*r,k===1?warm:gold,.21)
-    const n=clock?60:16
-    for(let i=0;i<n;i++){
-      const a=i*tau/n,k=clock?(i%5?.087:.24):.54
-      if(!clock){
-        face(disc,m.stone,.58*r*sin(a),.58*r*cos(a),.09*r,.242*r,ink,.11,-a)
-        face(ring,m.bronze,.58*r*sin(a),.58*r*cos(a),.091*r,.246*r,pale,.18,-a)
+    face(disc,m.glow,0,0,.86*r,.86*r,new T.Color(.052,.036,.024),.61)
+    for(const k of [1.11,1,.86,.31])face(ring,k===1?m.glow:m.bronze,0,0,k*r,k*r,k===1?warm:gold,1.03)
+    for(let i=0;i<60;i++){
+      const a=i*tau/60,k=i%5?.087:.24,d=r*(.86-k/2)
+      face(cube,i%5?m.bronze:m.glow,d*sin(a),d*cos(a),r*(i%5?.012:.029),k*r,i%5?gold:warm,1.56,-a)
+    }
+    for(const [a,k] of [[-1.09,.57],[.41,.79]])face(cube,m.glow,r*k*.45*sin(a),r*k*.45*cos(a),.049*r,k*r,warm,2.1,-a)
+    face(kit.star,m.glow,0,0,.205*r,.205*r,warm,2.87)
+  }
+  const keep=towerSite(layout,true),clockTower=towerSite(layout,false)
+  const {x:wx,z:wz}=keep,{x:ex,z:ez}=clockTower
+  const blue=0x4a515d,ash=0x878588
+  // The towers begin on top of the two great halls. The street portals,
+  // transepts, choirs and stepped galleries live in avenue-foundations.
+  function bastion(x,z,west){
+    const tint=west?claret:green
+    const tiers=west?[[138,224,28],[224,304,26],[304,387,25],[387,484,22],[484,568,21]]:
+      [[122,198,24],[198,276,22],[276,356,21],[356,421,18],[421,482,20],[482,500,14]]
+    for(const [bottom,top,r] of tiers){
+      const clock=!west&&bottom===421,h=top-bottom,mid=(top+bottom)/2
+      block(x,mid,z,2*r,h,2*r,blue)
+      for(const [y,d] of [[bottom+.91,.81],[top-4.6,1.31],[top-2.5,1.8],[top-.42,2.31]])
+        block(x,y,z,2*(r+d),y===top-2.5?2:.99,2*(r+d),y===top-4.6?ash:pale,0,m.edge)
+      for(let i=0;i<4;i++){
+        const a=i*PI/2,dx=cos(a),dz=-sin(a)
+        const ledge=(u,y,v,w,height,d,color,mat=m.stone)=>
+          block(x+dx*u-dz*(r+v),y,z+dz*u+dx*(r+v),w,height,d,color,a,mat)
+        for(const s of sides){
+          ledge(s*(r-1),mid,1.6,3.65,h+8.71,5.4,ash)
+          ledge(s*(r-1),mid,4.25,1.12,h+6.7,1.13,pale,m.edge)
+          if(!clock)for(const f of [.23,.69]){
+            ledge(s*f*r,mid,.9,1.6,h-3.1,2.1,limestone,m.edge)
+            ledge(s*f*r,mid,2,.58,h-1,1,pale,m.edge)
+          }
+        }
+        if(clock){
+          dial(x-dz*(r+.46),clockTower.focus,z+dx*(r+.46),15.76,a)
+          for(const s of sides){
+            ledge(15*s,427,1.28,3.87,2.18,2.6,pale,m.edge)
+            ledge(15*s,476,1.28,3.87,2.18,2.6,pale,m.edge)
+          }
+        }else{
+          const n=h>60?2:1,height=(h-10)/n
+          for(let j=0;j<n;j++){
+            for(const k of [-1,0,1]){
+              const u=k*r*.46
+              lancet(x-dz*(r+.19)+dx*u,bottom+3+j*height,z+dx*(r+.19)+dz*u,r*.288,height*.87,a)
+              ledge(u,bottom+2+j*height,1,.38*r,.9,2.5,limestone,m.edge)
+            }
+          }
+        }
+        for(let j=-3;j<=3;j++)ledge(j*r*.26,top+.84,1.3,r*.15,2.1,1.39,ash)
       }
-      const d=r*(.86-k/2)
-      face(cube,i%5&&clock?m.bronze:m.glow,d*sin(a),d*cos(a),r*(i%5&&clock?.012:.029),k*r,i%5&&clock?gold:warm,.2,-a)
+      for(const s of sides)for(const d of sides){
+        const u=x+s*(r+.83),v=z+d*(r+.83)
+        turret(u,v,top+7,8.7,west?36:23,tint,bottom-.7)
+        for(let k=0;k<3;k++)solid(octagon,m.edge,u,top-9-k*13,v,5.25,.92,5.25,pale)
+      }
     }
-    if(clock)for(const [a,k] of [[-1.09,.57],[.41,.79]]){
-      face(cube,m.glow,r*k*.45*sin(a),r*k*.45*cos(a),.049*r,k*r,warm,.35,-a)
+    if(west)royalChamber()
+    const summit=west?keep.summit:clockTower.summit
+    const tiersRoof=west?[[806,850,47,18.6],[850,876,18.6,18.2],[876,summit-20,22,1.4]]:
+      [[500,520,18,7],[520,528,7,7],[528,552,9,.27]]
+    for(const [a,b,w,t] of tiersRoof){
+      const drum=new T.CylinderGeometry(t,w,b-a,8).rotateY(PI/8)
+      solid(drum,t===w||t/w>.75?m.edge:m.plain,x,(a+b)/2,z,1,1,1,t/w>.75?slate:tint)
+      solid(octagon,m.bronze,x,a,z,w+.76,1.3,w+.76,gold)
+      for(let j=0;j<8;j++){
+        const angle=PI/8+j*PI/4,u=(w+t)/2
+        solid(cube,m.bronze,x+cos(angle)*u,(a+b)/2,z+sin(angle)*u,Math.hypot(w-t,b-a),.54,.6,gold,-angle,Math.atan2(b-a,t-w))
+      }
     }
-    face(kit.star,m.glow,0,0,.205*r,.205*r,warm,.44)
+    for(const s of sides)for(const d of sides){
+      const k=west?20:10
+      turret(x+s*k,z+d*k,west?858:509,west?9.2:5.02,west?59:21,tint,west?801:497)
+    }
+    const tip=west?10:2.5
+    finial(x,summit-2*tip,z,tip)
   }
-  // West / high. A crown of red needles around a tall, narrow core.
-  const wx=-46,wz=-146,ex=34,ez=-121
-  block(wx,18,wz,14,57,14,slate)
-  for(const h of [9,21,35,43,46])block(wx,h,wz,15,.86,15,pale,0,m.edge)
-  solid(roof,m.plain,wx,55,wz,10.8,18,10.8,claret)
-  finial(wx,64,wz,1.16)
+  // A palace in its own right. The arriving stair, the supports beneath
+  // the galleries and the seven lights all read in silhouette from below.
+  function royalChamber(){
+    const blood=new T.Color(3.82,.126,.082),ruby=new T.Color(2.3,.116,.09)
+    const heart=keep.focus,quartz=0xf0d1a1
+    block(wx,620,wz,44,108,44,blue)
+    for(const [h,w,d] of [[573,25,3],[610,26,4],[662,33,6],[670,40,7],[677,39,2.6],[800,38,6],[805,40,2.4]])
+      block(wx,h,wz,w*2,d,w*2,h===677?gold:ash,0,h===677?m.bronze:m.edge)
+    block(wx,736,wz,72,129,72,blue)
+    for(let i=0;i<4;i++){
+      const a=i*PI/2,dx=cos(a),dz=-sin(a)
+      const face=(g,mat,u,y,v,w,h,d,c)=>solid(g,mat,wx+dx*u-dz*v,y,wz+dz*u+dx*v,w,h,d,c,a)
+      for(const s of sides){
+        for(const u of [5,17]){
+          const x=wx+dx*u*s-dz*21,z=wz+dz*u*s+dx*21
+          solid(kit.flyer,m.stone,x-dx*1.94,553,z-dz*1.94,18,120,3.88,ash,a-PI/2)
+          solid(kit.flyerCap,m.edge,x-dx*2.06,553,z-dz*2.06,18,120,4.12,limestone,a-PI/2)
+        }
+        face(kit.clusteredPier,m.edge,s*18,563,22,3.8,111,3.8,limestone)
+        face(kit.ogive,m.glow,s*8.5,582,22.42,3.5,62,1,amber)
+        face(kit.tracery,m.edge,s*8.5,582,23.05,3.5,62,1.4,ash)
+      }
+      // The western landing meets the doorway off-centre. The other
+      // fronts repeat its proportions as three smaller gallery arches.
+      if(i===3){
+        face(cube,m.edge,7,680,40.5,13,2,11,limestone)
+        face(kit.ogive,m.plain,7,681,36.37,4.22,14.8,1,0x1e1226)
+        face(kit.archivolt,m.edge,7,681,38.83,4.62,15.5,3.1,limestone)
+        face(kit.giltRib,m.bronze,7,681,38.96,4.3,15,1.71,gold)
+        face(kit.crownMark,m.bronze,7,689,36.51,2,3,.32,gold)
+        face(cube,m.glow,7,685,36.59,.26,8,.2,warm)
+        for(const s of sides)face(kit.clusteredPier,m.edge,7+s*5,681,40,.87,13,.87,quartz)
+      }else for(const u of [-6,0,6]){
+        face(kit.ogive,m.plain,u,680,36.45,2.53,13,.81,ink)
+        face(kit.archivolt,m.edge,u,680,37.56,2.61,13.4,2,limestone)
+        face(kit.ogive,m.glow,u,682,36.67,1.18,8.73,.43,amber)
+      }
+      // Front gable, deeply recessed crimson windows and a pierced crown.
+      face(gable,m.stone,0,797,22,29,58,15,blue)
+      face(kit.lancetHood,m.edge,0,795,38.29,29.9,54,3.3,limestone)
+      face(kit.crownMark,m.bronze,0,807,38.68,11,22,1.7,gold)
+      for(let j=-3;j<=3;j++){
+        const k=Math.abs(j),u=j?Math.sign(j)*(8+7.51*k):0,w=j?3.21:10.4
+        const y=heart-(j?52:46.5),h=j?102-10.5*k:93
+        face(kit.ogive,m.ruby,u,y,36.65,w,h,1.3,j?ruby:blood)
+        face(kit.archivolt,m.edge,u,y,38.16,w,h,2.7,quartz)
+        face(kit.giltRib,m.bronze,u,y,38.53,w,h,1.4,gold)
+        if(!j){
+          face(kit.regalLight,m.bronze,u,y,37.85,w,h,1.2,0x875131)
+          face(cube,m.edge,0,y-.27,37.86,22.87,2.06,4.2,limestone)
+        }else{
+          face(kit.tracery,m.edge,u,y,37.56,w,h,1.28,ink)
+          face(kit.trefoil,m.glow,u,y,36.91,w,h,.72,warm)
+          face(kit.lancetHood,m.edge,u,y+h*.82,38.25,4.59,22,3,limestone)
+          face(kit.pinnacle,m.bronze,u,y+h*.82+23,37.34,1.42,18,1.42,gold)
+        }
+      }
+      for(const s of sides){
+        face(kit.clusteredPier,m.edge,s*11.64,672,37.73,1.93,127,2.37,limestone)
+        face(kit.pinnacle,m.edge,s*11.64,797,37.73,2.48,29,2.48,ash)
+        face(kit.pennon,m.edge,s*23,648,39,4.3,39,4.3,claret)
+        face(kit.sun,m.bronze,s*23,676,39.87,3.22,7.54,2.6,quartz)
+      }
+      face(kit.pinnacle,m.bronze,0,854,36.73,2.27,27,2.27,gold)
+      for(let j=-2;j<=2;j++)face(kit.ogive,m.glow,j*5,855,18.59,1.75,16.2,2.53,amber)
+    }
+    for(const s of sides)for(const d of sides){
+      const x=wx+s*36,z=wz+d*36
+      solid(kit.clusteredPier,m.stone,x,660,z,8.83,163,8.83,ash)
+      turret(x,z,824,13.5,s*d<0?81:64,claret,657)
+      for(const y of [670,687,782,807])solid(octagon,m.edge,x,y,z,9.63,3.6,9.63,pale)
+      solid(cap,m.edge,x,637,z,9.62,44,9.62,slate,0,PI)
+    }
+    // Two unequal wings balance the mass. Their open flying arches spring
+    // from the existing shaft, leaving the inclined stair silhouetted.
+    for(const s of sides){
+      const left=s<0,reach=left?139:76,x=wx+s*reach,z=wz+(left?7:-7)
+      const spring=left?420:504,base=left?547:633,eave=left?651:783
+      for(const d of sides){
+        const r=left?PI:0
+        for(const y of [spring,spring+47]){
+          const p=z+d*7+s*4
+          solid(kit.flyer,m.stone,wx+s*19,y,p,reach-19,base+48-y,8,ash,r)
+          solid(kit.flyerCap,m.edge,wx+s*19,y,p+s*.24,reach-19,base+48-y,8.48,limestone,r)
+        }
+      }
+      turret(x,z,eave,25.6,left?91:76,claret,base)
+      solid(cap,m.edge,x,base-37,z,13.6,76,13.6,slate,0,PI)
+      for(const y of [base+13,eave-53,eave-29,eave-11])solid(octagon,m.edge,x,y,z,16.1,3.2,16.1,limestone)
+      for(let j=0;j<8;j++){
+        const a=(j+.5)*PI/4,u=x+13.52*sin(a),v=z+13.52*cos(a)
+        solid(kit.clusteredPier,m.edge,u,base,v,1.47,eave-base+2,1.47,ash,a)
+        solid(kit.pinnacle,m.edge,u,eave,v,1.82,24,1.82,limestone,a)
+        if(!j||j===7)continue
+        const r=PI*j/4
+        if(left&&j===2){
+          solid(kit.ogive,m.plain,x+13.69,611,z,4.6,17,1.61,ink,r)
+          solid(kit.archivolt,m.edge,x+15.2,611,z,4.7,17,2.44,limestone,r)
+        }else lancet(x+sin(r)*13.63,eave-48,z+cos(r)*13.63,6.19,37,r)
+      }
+      for(const d of sides){
+        turret(x+d*12,z-8,eave-22,9.4,58,slate,base+8)
+        solid(kit.ogive,m.ruby,x+d*3.2,eave-51,z+13.75,2.49,42,1.76,ruby)
+        solid(kit.archivolt,m.edge,x+d*3.2,eave-51,z+14.25,2.49,42,1.6,limestone)
+      }
+      if(left){
+        stair([x+10,612,z],[wx-35,681,z])
+        const run=reach-45
+        solid(cube,m.edge,x+10+run/2,642,z,Math.hypot(69,run),6.8,10.14,ash,0,Math.atan2(69,run))
+        for(let j=0;j<6;j++)for(const d of sides){
+          const t=(j+.5)/6,u=x+10+run*t,v=z+4.23*d,h=612+69*t
+          solid(kit.pinnacle,m.edge,u,h,v,1.32,8,1.32,limestone)
+          solid(cap,m.edge,u,h-9,v,1.43,10,1.43,slate,0,PI)
+        }
+      }else{
+        for(const y of [711,766]){
+          block(wx+52,y,z,38,6,9.8,limestone)
+          solid(kit.spandrel,m.stone,wx+52,y-35,z+3.48,15.41,32.15,6.96,ash)
+        }
+      }
+    }
+  }
+  bastion(wx,wz,true)
+  bastion(ex,ez,false)
+
+  // Distant courtyard slabs and foundations follow real rooms. There is
+  // open air below the two crossing decks and the suspended walkways.
+  const suspended=new Set([76,77,78,79,130,131,132,167,168,...ribBridges])
+  for(const z of layout.zones.values()){
+    if(z.id>=193&&z.id<=220||z.id===65||z.id===66)continue
+    const top=z.height-(z.cells.some(c=>c.cut)?4.53:.39)
+    const plate=(x,v,w,d)=>{
+      const bottom=suspended.has(z.id)?top-1.44:-62
+      block(x,(top+bottom)/2,v,w-.12,top-bottom,d-.12,z.height>0?ash:blue)
+    }
+    if(z.cells.length===z.w*z.d)plate(z.cells[0].x+3.8*(z.d-1),z.cells[0].z-3.8*(z.w-1),z.d*7.6,z.w*7.6)
+    else for(const t of z.cells)plate(t.x,t.z,7.6,7.6)
+  }
+  function gatehouse(x,z,sigil,tint){
+    const y=17.92
+    for(const d of sides)for(const s of sides){
+      const v=z+d*3.8,a=d===1?0:PI
+      // The supporting wall is cut away under the bridge, not just painted black.
+      const stair=d<0&&(x===0||s>0),len=stair?13.7:30.4
+      block(x+s*(3.8+len/2),-17.23,v,len,67.62,1.24,blue)
+      for(const h of [1.23,13.5,15.58,16.32])block(x+s*(3.8+len/2),h,v,len,.45,1.18,limestone)
+      for(let j=0;j<(stair?2:5);j++){
+        const u=x+s*(6.79+j*6.04)
+        const w=j%2?2.61:1.82
+        lancet(u,3.34,v+d*.62,w,8.87,a)
+        for(const k of sides){
+          block(u+2.81*k,6.59,v,1.31,14.52,1.93,ash)
+          block(u+2.81*k,13.3,v,1.52,.69,2.21,pale)
+        }
+      }
+      const gate=x+s*4.53
+      const foot=x===0?-13.44:0
+      block(gate,(10.58+foot)/2,v,.9,10.58-foot,2.32,ash)
+      if(foot){
+        for(const y of [foot+1,foot+3.42,-.55])block(gate,y,v,1.54,.7,2.88,limestone)
+        for(const j of [0,1,2])block(x+s*(7.6+6.31*j),-8,v,1.86,17.75,2.22,ash)
+      }
+      for(const k of [.64,10.09])block(gate,k,v,1.57,.81,2.51,pale)
+      for(const k of [0,1]){
+        const r=3.92+k*.47
+        if(s===1)solid(arch,k?m.edge:m.bronze,x,10.42,v+.91*d,r/3.22,1.42+.12*k,1.33,k?pale:gold,a)
+        block(x+s*r,5.22,v+d*(.92-k*.26),.39,10.47,1.04,k?pale:gold)
+      }
+      solid(sigil,m.bronze,x,16.36,v+1.02*d,1.65,1.65,.6,gold,a)
+      for(const k of [11.79,29.6]){
+        if(stair&&k>20)continue
+        const u=x+s*k,t=k<15
+        const h=t?20.82:24.65+(s+1)*1.05
+        turret(u,v+d*(t?2.76:3.66),h,t?4.66:6.02,t?7.45:10.16,t?tint:slate)
+        block(u,10.51,v+d*2.07,1.54,16,4.68,limestone)
+      }
+    }
+    if(x===0)for(const s of sides){
+      block(s*7.72,-9.72,z,7.86,51.16,7.73,blue)
+      for(const h of [-12.58,-9.17,-4.16,0,9.82])block(s*4.24,h,z,1.68,.67,7.85,pale,0,m.edge)
+      for(const d of sides)solid(kit.clusteredPier,m.edge,s*3.99,-13.44,z+d*2.41,.53,23.4,.53,limestone)
+      if(s===1)for(let i=-1;i<=1;i++)solid(arch,m.edge,0,10.28,z+i*2.57,1.21,1.18,1.59,ash)
+    }
+    for(const d of sides){
+      const width=d<0?34.2:68.4
+      block(x,y-.85,z+d*3.6,width,1,1.37,limestone)
+      block(x,y-.24,z+d*3.6,width,.31,1.46,pale,0,m.edge)
+      for(let j=-7;j<=7;j++){
+        if(d<0&&Math.abs(j)>3)continue
+        const u=x+j*4.38
+        block(u,y+.81,z+d*3.65,1.47,1.71,.94,ash)
+        if(j%2)finial(u,y+1.64,z+d*3.65,.79)
+      }
+    }
+  }
+  gatehouse(0,-152,kit.sun,green)
+  gatehouse(-114,-410.4,kit.star,claret)
+
+  // The chapel is a full precinct. The crossing rises behind the west
+  // front, so the roofline hides both tower shafts from the entry.
+  const z=-326,landing=31.36
+  function chapel(g,mat,x,y,v,w,h,d,c,r=0){
+    put(g,mat,x,y,v,w,h,d,c,r,0,0,760)
+  }
+  function window(x,y,v,w,h,r=0){
+    const layer=(g,mat,d,u,c)=>chapel(g,mat,x+sin(r)*d,y,v+cos(r)*d,w,h,u,c,r)
+    layer(kit.ogive,m.plain,.07,.48,ink)
+    layer(kit.ogive,m.glass,.29,.17,pale)
+    layer(kit.trefoil,m.glow,.39,.08,amber)
+    layer(kit.tracery,m.edge,.74,.52,limestone)
+    layer(kit.archivolt,m.edge,.88,.95,pale)
+    layer(kit.giltRib,m.bronze,1.03,.39,gold)
+  }
+  function buttress(x,v,y,h,r){
+    const n=Math.ceil(h/22.4)
+    for(let i=0;i<n;i++){
+      const w=r*(1.17-i/n*.53),a=y+i*h/n,b=h/n
+      block(x,a+b/2,v,w,b+.06,w*1.52,ash)
+      for(const t of [a+.56,a+b-1.1])block(x,t,v,w+.69,1.06,w*1.55+.5,limestone)
+      for(const d of sides)chapel(kit.clusteredPier,m.edge,x+d*w*.36,a,v+w*.74,w*.113,b,w*.113,pale)
+    }
+    chapel(kit.pinnacle,m.edge,x,y+h,v,r*.64,4.61*r,r*.64,slate,PI/8)
+    finial(x,y+h+4.26*r,v,.91)
+  }
+  // Depth between the front portal and the crossing is 114 m.
+  // Keep the core continuous behind the façade down to the crypt ceiling.
+  block(0,-12,z-62,144,21.5,81.5,blue)
+  block(0,landing*.5-1,z-44.7,104,landing+1.93,110.58,ash)
+  block(0,82.5,z-55,43.3,111,110,blue)
+  solid(gable,m.stone,0,138,z-110,21.64,36.72,110,ash)
   for(const s of sides){
-    for(const d of sides)turret(wx+s*6.6,wz+d*6.6,44+d*1.15,3.62,10.9,claret)
-    turret(wx+s*11,wz+1,31,5,9.6,claret)
-    for(const y of [11,23,36])for(const a of [0,1]){
-      lancet(wx+s*(a===0?1.12:3.15),y,wz+7.02,1.22,6.2)
-      lancet(wx+s*7.02,y,wz+3.12*(2*a-1),1.33,6.2,s*PI/2)
+    // Transept and low outer cloister. Set the eastern edge back from the wells.
+    block(s*36,50.51,z-58,28.74,42,111,ash)
+    block(s*38,75.73,z-76,39,46.54,32,blue)
+    solid(roof,m.edge,s*38,112.32,z-76,30,29,24,slate)
+    for(const h of [2.16,15.7,27.03,30.94]){
+      block(s*31.4,h,z+10.61,41.6,1.03,1.35,limestone,0,m.edge)
+      for(let j=0;j<5;j++)block(s*(14+j*8.38),14.9,z+10.12,2.31,30,3.28,ash)
+    }
+    // A wide, stepped shoulder on each side of the nave.
+    for(let j=0;j<4;j++){
+      const u=s*(25.74+j*8.42),v=z-1.4-j*2.2,top=136-j*11.8
+      block(u,(top+26)/2,v-16,8.47,top-26,32,j%2?ash:blue)
+      solid(roof,m.edge,u,top+6.74,v-16,6.38,14.7,23.1,slate)
+      window(u,37.45,v,2.98,34.73)
+      window(u,78.62,v,2.52,top-82.1)
+      for(const h of [34.77,75.6,top-.6])block(u,h,v,8.75,1.43,2.78,pale,0,m.edge)
+      buttress(u+s*4.17,v+.66,30.27,top-26.37,j===3?3.4:2.39)
+    }
+    for(let j=0;j<8;j++){
+      const v=z-19.95-12.34*j
+      const h=j===4||j===5?105:76+(j%3)*4
+      turret(s*50.3,v,h,4.88,16+j%3*5,slate,-3)
+      for(const k of [0,1])solid(cube,m.edge,s*(36.6+k*4.23),82.34+k*8.68,v,
+        k?26.68:34.53,1.88,2.93,limestone,0,-s*.63)
+      if(j<7){
+        window(s*50.48,36,v-6.21,3.44,28,s*PI/2)
+        window(s*21.77,80.12,v-6.21,3.62,47,s*PI/2)
+      }
+    }
+    // Two flights rise from the aisle abutment to the octagonal lantern.
+    const pier=s*64.2,foot=z-48
+    const dx=s*21-pier,dz=-23,r=Math.atan2(-dz,dx)
+    buttress(pier,foot,-3,142,7.25)
+    for(const [level,rise] of [[93,62],[119,77]]){
+      for(const [g,mat,t,c] of [[kit.flyer,m.stone,3.62,ash],[kit.flyerCap,m.edge,4.17,pale]])
+        chapel(g,mat,pier+sin(r)*t*.5,level,foot+cos(r)*t*.5,Math.hypot(dx,dz),rise,t,c,r)
+    }
+    // Deep, buttressed shoulders sit between the crossing and the nave.
+    // They screen the last ordinary windows of the two distant towers.
+    const massX=s*36.4,v=z-23
+    for(const [bottom,h,r] of [[89,34,14],[123,26,11.31],[149,8,9.71]]){
+      solid(octagon,m.stone,massX,bottom+h/2,v,r,h,r,blue)
+      for(const k of [bottom+.45,bottom+h-1.15,bottom+h])solid(octagon,m.edge,massX,k,v,r+.81,.97,r+.81,limestone)
+      for(let j=0;j<8;j++){
+        const a=tau*j/8
+        lancet(massX+.934*r*sin(a),bottom+1.52,v+.934*r*cos(a),r*.46,h-3.4,a)
+      }
+    }
+    solid(cap,m.edge,massX,167.4,v,10.98,21.67,10.98,slate,PI/8)
+    for(let j=0;j<8;j++){
+      const a=(j+.5)*tau/8
+      turret(massX+12.6*sin(a),v+12.6*cos(a),142.56+(j%2)*9,2.76,23.4,blue,74)
+    }
+    // Paired pinnacles frame the rose. Outer needles break up the silhouette.
+    turret(s*21.16,z+.44,141.21,8.57,39.44,slate,29)
+    for(const d of sides)turret(s*21.16+d*3.23,z+3.51,134.83,2.41,24.44,blue,29)
+    turret(s*42.92,z-29,134.4,7.11,36.29,blue,29)
+    for(const k of [0,1,2]){
+      const u=s*(8.33+k*4.63)
+      window(u,35.2,z+.31,1.77,35.5)
+      buttress(u+s*2.3,z+2.28,31.23,39,2.02)
+    }
+    solid(cube,m.edge,s*10.94,156.73,z-54,43.39,1.83,113.21,slate,0,-s*1.039)
+    for(let j=0;j<6;j++){
+      const u=s*(3.21+3.14*j),y=175.78-Math.abs(u)*1.688
+      chapel(kit.pinnacle,m.edge,u,y,z+1.12,.78,7.42,.89,pale)
+      finial(u,y+6.74,z+1,.74)
     }
   }
-  // East / low. The clock is also readable from the parapet below.
-  block(ex,12,ez,13.8,46,13.8,slate)
-  for(const y of [8,19,23,35])block(ex,y,ez,15.5,.84,15.5,pale,0,m.edge)
-  solid(roof,m.plain,ex,40.7,ez,11.7,11.2,11.7,green)
-  finial(ex,46.3,ez,1.29)
-  for(const s of sides)for(const d of sides)turret(ex+s*6.75,ez+d*6.75,36,2.44,5.85,green)
-  for(const a of [0,-PI/2,PI/2]){
-    dial(ex+sin(a)*7,29,ez+cos(a)*7,4.88,true,a)
-    for(let i=-2;i<=2;i++)lancet(ex+sin(a)*6.93+i*1.86*cos(a),10,ez+cos(a)*6.93-i*1.86*sin(a),1.29,7.8,a)
-  }
-  // A recessed triple west front. The working doorway is at z = -125.4.
-  const z=-131
-  block(0,4.1,z-5,16.6,26.4,10)
-  solid(gable,m.stone,0,17.3,z-10,8.4,8.2,10,limestone)
-  for(const s of sides){
-    // Raking cornice follows the gable, set in front of the stone face.
-    solid(cube,m.edge,s*4.25,21.4,z+.56,12.06,.49,.93,pale,0,-s*.776)
-    for(let j=0;j<5;j++)finial(s*(1.49+1.49*j),24.42-1.46*j,z+.62,.55)
-    block(s*13,2.8,z-5,9.8,19.2,10)
-    turret(s*8.64,z+.1,19.22,3.44,7.33)
-    turret(s*17.63,z-1,13.12,3.14,7.11)
-    for(const x of [4.74,6.46])lancet(s*x,1,z+.12,1.17,8.4)
-    for(const x of [10.85,13.12,15.4])lancet(s*x,1,z+.12,1.65,9.9)
-    for(const x of [3.96,7.08,10.21,16.8]){
-      for(let j=0;j<3;j++)block(s*x,1.85+3.5*j,z+1,1.11-j*.16,3.7,3.2-j*.81,pale)
-      solid(roof,m.edge,s*x,11.45,z+1,1.27,2,1.27,slate)
-    }
-    for(let j=0;j<3;j++){
-      const x=s*(19.6+4.65*j),y=11.7-j*2.4
-      block(x,y*.5-4,z-4,4.7,y+8,7)
-      turret(x,z-.26,y,1.33,4.7)
-      lancet(x-s*1.48,1,z-.43,1.26,y-1.2)
+  for(const y of [32.4,74.66,126.12,137.94])block(0,y,z+.45,42.4,.98,1.48,pale,0,m.edge)
+  for(let j=-5;j<=5;j++)window(3.02*j,127.42,z+.16,1.16,39.7-5.16*Math.abs(j))
+  for(const j of [-2,-1,0,1,2])window(j*3.3,57.2,z+.28,1.27,16.13)
+  // The lantern is seen from the city long before the portal is visible.
+  for(const [y,h,r] of [[88,64,34],[152,54,30],[206,18,24]]){
+    const v=z-81
+    solid(octagon,m.stone,0,y+h/2,v,r,h,r,blue)
+    for(const k of [y+1,y+h-1])solid(octagon,m.edge,0,k,v,r+1.47,1.7,r+1.47,pale)
+    for(let j=0;j<8;j++){
+      const a=tau*j/8
+      window(.921*r*sin(a),y+2.12,v+.921*r*cos(a),r*.307,h*.852,a)
+      turret(r*sin(a+PI/8),v+r*cos(a+PI/8),y+h+3.1,4.02,19.91,slate,y)
     }
   }
-  finial(0,25.4,z,1.26)
-  dial(0,13.28,z+.56,4,false)
-  lancet(0,18.23,z+.2,2,5.6)
-  for(let i=0;i<3;i++){
-    const w=2.38+i*.56
-    solid(arch,i===1?m.bronze:m.edge,0,4,z+2.51+i*.6,w/3.22,.99+i*.14,1.05,i===1?gold:pale)
-    for(const s of sides)block(s*w,2,z+2.48+i*.6,.56,4,1,pale)
+  solid(cap,m.edge,0,240,z-81,24.47,36.44,24.47,blue,PI/8)
+  for(let i=0;i<8;i++){
+    const a=tau*(i+.5)/8
+    // Ridge seams converge on the central pinnacle.
+    put(cube,m.edge,12.5*sin(a),240,z-81+12.5*cos(a),.85,44.7,.96,limestone,a,-.588,0,812)
   }
-  block(0,2.1,z+1,4.92,4.21,1,ink)
-  solid(gable,m.edge,0,4.2,z+.6,2.38,3.52,.94,ink)
-  for(const s of sides)for(let i=0;i<6;i++)block(s*(.213+i*.36),2.71-i*.115,z+1.6,.28,5.25-i*.23,.38,0x68402d,0,m.edge)
-  block(0,2.58,z+1.93,.09,5.19,.18,warm,0,m.glow)
+  chapel(kit.pinnacle,m.edge,0,251,z-81,3.11,18.64,3.11,blue)
+  finial(0,268,z-81,2.7)
+  chapel(kit.pinnacle,m.edge,0,173.41,z,1.96,14.53,1.96,slate)
+  finial(0,187,z,1.46)
+  // Stained glass rosette. Separate the two wheels of petal lights from
+  // their stone tracery to retain depth even when viewed from the steps.
+  function rose(g,mat,a,r,d,w,h,b,color){
+    const k=1.177
+    solid(g,mat,r*k*sin(a),100.27+r*k*cos(a),z+d,w*k,h*k,b,color,0,-a)
+  }
+  rose(disc,m.edge,0,0,1.16,16.64,16.64,1,ink)
+  for(const [r,d,c] of [[16,1.39,pale],[14.83,1.54,gold],[13.79,1.71,pale],[6.79,2.21,gold],[2.8,2.41,gold]])
+    rose(kit.dialRim,c===gold?m.bronze:m.edge,0,0,d,r,r,6.8,c)
+  for(let i=0;i<16;i++){
+    const a=i*tau/16
+    rose(kit.ogive,i%2?m.ruby:m.glass,a,5.71,1.61,1.79,7.88,.21,pale)
+    rose(kit.tracery,m.edge,a,5.71,1.96,1.79,7.88,.37,ash)
+    rose(kit.giltRib,m.bronze,a,5.71,2.26,1.79,7.88,.37,gold)
+    rose(kit.trefoil,m.glow,a,5.71,1.79,1.79,7.88,.13,warm)
+    rose(cube,m.edge,a+PI/16,10.51,1.77,.33,7.16,.61,limestone)
+    rose(disc,m.glow,a+PI/16,12.81,2.16,.41,.41,1,amber)
+    if(i%2===0){
+      rose(kit.ogive,m.ruby,a,1.36,2.21,1.36,5.36,.25,pale)
+      rose(kit.archivolt,m.edge,a,1.36,2.41,1.36,5.36,.29,pale)
+      rose(disc,m.glow,a,4.1,2.61,.41,1.65,1,warm)
+    }
+  }
+  rose(kit.sun,m.glow,0,0,3.06,2.54,2.54,1,warm)
+  rose(disc,m.edge,0,0,3.53,1.32,1.32,1,ink)
+  rose(kit.star,m.bronze,0,0,3.83,.83,.83,.38,gold)
+  for(let j=0;j<32;j++){
+    const a=tau*j/32
+    solid(kit.pinnacle,m.edge,18.62*sin(a),100.27+18.62*cos(a),z+1.32,1.16,3.39,1.24,limestone,0,-a)
+  }
+  for(const s of sides)for(let j=0;j<4;j++){
+    const w=6.37+j*1.84
+    block(s*w,40.34,z+2.16,1.1,16.94,3.7,ash)
+    if(s===1)solid(arch,m.edge,0,48.63,z+2.02,w/3.22,2.21+.24*j,2.66,limestone)
+  }
+  // Keep the doors, latch and gilded reveals at human scale.
+  {
+    const blockAtDoor=(x,y,v,w,h,d,c=limestone,r=0,mat=m.stone)=>block(x,y+landing,v,w,h,d,c,r,mat)
+    const fit=(g,mat,x,y,v,w,h,d,c)=>solid(g,mat,x,y+landing,v,w,h,d,c)
+    for(let i=0;i<5;i++){
+      const w=3.24+.68*i
+      fit(arch,i===2?m.bronze:m.edge,0,7.91,z+2.03+i*.73,w/3.22,1.38+i*.194,1.28,i===2?gold:pale)
+      for(const s of sides){
+        blockAtDoor(s*w,4,z+2+i*.73,.73,8,1,limestone)
+        for(const y of [.8,7.64])blockAtDoor(s*w,y,z+2+i*.73,.92,.84,1.45,pale)
+      }
+    }
+    blockAtDoor(0,4,z+.61,6.5,8.07,1,ink)
+    fit(gable,m.edge,0,8,z+.29,3.24,5.52,.94,ink)
+    for(const s of sides)for(let i=0;i<8;i++){
+      const h=12.83-i*.63
+      blockAtDoor(s*(.228+i*.39),h/2,z+1.4,.36,h,.48,0x633a31,0,m.edge)
+      for(const y of [1,3.75,6.68])blockAtDoor(s*(.228+i*.39),y,z+1.69,.4,.17,.19,gold,0,m.bronze)
+    }
+    blockAtDoor(0,5.86,z+1.93,.083,11.72,.112,warm,0,m.glow)
+    // The large rose recurs as an eclipse in two hammered bronze leaves.
+    // Fine relief is confined to the last flight, at hand and eye height.
+    const mount=(g,mat,x,y,v,w,h,d,c,rz=0,r=0)=>
+      put(g,mat,x,landing+y,z+v,w,h,d,c,r,0,rz,118)
+    for(const s of sides){
+      for(const u of [.157,2.89]){
+        mount(cube,m.bronze,s*u,4.1,1.79,.114,8.1,.142,0x9d6336)
+        for(let j=0;j<11;j++)mount(disc,m.bronze,s*u,.34+j*.728,1.872,.033,.033,.052,gold)
+      }
+      for(const u of [.877,2.186])for(const y of [1.18,3.98,6.92]){
+        const length=y>6?1.65:2.31
+        mount(kit.ogive,m.plain,s*u,y,1.78,.522,length,.126,0x492535)
+        mount(kit.archivolt,m.bronze,s*u,y,1.862,.552,length,.184,0xad6f35)
+        mount(kit.giltRib,m.bronze,s*u,y,1.905,.485,length*.97,.096,gold)
+        mount(kit.sun,m.bronze,s*u,y+length*.56,1.945,.34,length*.328,.685,gold)
+      }
+      for(const y of [.88,3.79,6.77]){
+        mount(cube,m.bronze,s*1.582,y,1.878,2.96,.139,.146,0xba7738)
+        for(let i=0;i<5;i++)mount(disc,m.bronze,s*(.49+i*.56),y,1.967,.058,.058,1,pale)
+        for(const d of sides){
+          mount(kit.volute,m.bronze,s*2.91,y,1.973,.987,.911,.153,gold,d===s?PI:0,d===1?PI:0)
+        }
+        mount(drum,m.bronze,s*3.04,y,1.741,.159,.72,.159,gold)
+      }
+      mount(kit.escutcheon,m.bronze,s*.749,1.17,1.994,.38,.84,.156,0xa96829)
+      mount(kit.star,m.bronze,s*.749,1.739,2.06,.283,.285,.389,gold)
+      mount(ring,m.bronze,s*.749,1.468,2.119,.277,.277,2.17,pale)
+      mount(disc,m.bronze,s*.749,1.72,2.183,.086,.086,1,gold)
+    }
+    mount(disc,m.plain,0,5.46,2.116,1.76,1.76,1,0x292236)
+    for(const r of [1.56,1.75])mount(ring,m.bronze,0,5.46,2.19,r,r,1.87,gold)
+    for(let j=0;j<16;j++){
+      const a=tau*j/16
+      mount(kit.sun,m.bronze,1.198*sin(a),5.46+1.198*cos(a),2.242,.16,j%2?.29:.458,.46,j%2?limestone:gold,-a)
+      mount(disc,m.glow,1.654*sin(a),5.46+1.654*cos(a),2.24,.035,.035,1,amber)
+    }
+    mount(disc,m.glow,0,5.46,2.232,.854,.854,1,warm)
+    mount(disc,m.plain,.115,5.574,2.279,.792,.792,1,0x251d31)
+    mount(kit.sun,m.bronze,.152,5.624,2.294,.361,.473,.61,pale)
+    window(0,landing+8.983,z+1.412,1.656,3.336)
+  }
 
   // Only the lower arches touch. Two folded stairs cross the broken alignments.
   function span(a,b,y,count){
@@ -129,52 +550,53 @@ export function skyline({m,kit,put,box,cube,drum,disc,ring,cap,plane,arch}){
     function section(t,lift,side,w,h,d,c,mat=m.edge){
       block(a[0]+dx*t+side*sin(r),y+lift,a[1]+dz*t+side*cos(r),w,h,d,c,r,mat)
     }
-    section(.5,-.43,0,len+.3,.86,4.56,pale)
+    section(.5,-1.1,0,len+.3,2.21,7.86,pale)
     for(const s of sides){
       for(const h of [.15,1.24])section(.5,h,s*2.09,len,.15,.24,h>1?gold:slate)
       for(let j=0;j<count*6;j++)section((j+.5)/(count*6),.67,s*2.09,.153,1.19,.23,slate)
     }
     for(let i=0;i<=count;i++){
       const x=a[0]+dx*i/count,z=a[1]+dz*i/count
-      section(i/count,.12,0,1.12,2.67,4.93,slate)
-      solid(cap,m.edge,x,y-3.52,z,1.07,6.36,1.54,slate,0,PI)
-      solid(cap,m.bronze,x,y-6.42,z,.26,1.66,.26,gold,0,PI)
+      section(i/count,.12,0,2.38,5.21,8.32,slate)
+      solid(cap,m.edge,x,y-9.82,z,3.14,17.36,3.32,slate,0,PI)
+      solid(cap,m.bronze,x,y-18.42,z,.64,3.62,.64,gold,0,PI)
       for(const s of sides)finial(x+s*2.1*sin(r),y+1.47,z+s*2.1*cos(r),i&&i!==count?.61:1.13)
       if(i===count)continue
-      for(const s of sides)solid(arch,m.edge,x+dx/(2*count)+s*1.35*sin(r),y-5.3,z+dz/(2*count)+s*1.35*cos(r),len/count/6.77,1.12,1.62,limestone,r)
+      for(const s of sides)solid(arch,m.edge,x+dx/(2*count)+s*1.35*sin(r),y-10.68,z+dz/(2*count)+s*1.35*cos(r),len/count/6.77,2.43,3.52,limestone,r)
     }
   }
   function stair(a,b){
     const [x,y,z]=a,dx=b[0]-x,dy=b[1]-y,dz=b[2]-z,len=Math.hypot(dx,dz)
-    const r=Math.atan2(-dz,dx),slope=Math.atan2(dy,len),n=Math.ceil(Math.abs(dy)/.21)
+    const r=Math.atan2(-dz,dx),slope=Math.atan2(dy,len),n=Math.ceil(Math.abs(dy)/.57)
     for(let i=0;i<n;i++){
       const t=(i+.5)/n
-      block(x+t*dx,y+t*dy-.38,z+t*dz,len/n+.05,.75,3.29,pale,r)
+      block(x+t*dx,y+t*dy-.38,z+t*dz,len/n+.05,1.39,6.38,pale,r)
       if(i%2===0)for(const s of sides)block(x+t*dx+s*sin(r)*1.53,y+t*dy+.59,z+t*dz+s*cos(r)*1.53,.13,1.2,.15,slate,r)
     }
     for(const s of sides)solid(cube,m.bronze,x+dx/2+sin(r)*s*1.53,y+dy/2+1.23,z+dz/2+cos(r)*s*1.53,Math.hypot(len,dy),.18,.18,gold,r,slope)
   }
-  span([wx+7,wz+3],[-23,-139],44,2)
-  span([-15,-151],[14,-151],36,4)
-  span([21,-132],[ex-6,ez+2],25,2)
+  span([wx+22,wz+15],[-49,-1152],397,16)
+  span([-29,-1180],[31,-1180],354,3)
+  span([46,-1064],[ex-19,ez-5],311,13)
   for(const [a,b,c] of [
-    [[-23,44,-139],[-16,40,-141],[-15,36,-151]],
-    [[14,36,-151],[24,30.5,-140],[21,25,-132]]
+    [[-49,397,-1152],[-18,375.5,-1121],[-29,354,-1180]],
+    [[31,354,-1180],[59,332.5,-1112],[46,311,-1064]]
   ]){
     stair(a,b);stair(b,c)
-    block(b[0],b[1]-.45,b[2],4.77,.9,4.77,pale)
-    for(const s of sides)finial(b[0]+s*2,b[1],b[2],1.28)
+    block(b[0],b[1]-.65,b[2],7.67,1.3,7.67,pale)
+    for(const s of sides)finial(b[0]+s*3.2,b[1],b[2],2.06)
   }
-  // Octagonal hanging garden, visible from below through the two gaps.
-  solid(octagon,m.edge,0,35.4,-151,8.56,1.34,8.56,pale)
-  solid(cap,m.stone,0,33.52,-151,7.87,3.1,7.87,slate,0,PI)
-  solid(cap,m.bronze,0,30.97,-151,1,3.12,1,gold,0,PI)
-  for(let j=0;j<14;j++){
-    const a=j*tau/14,x=6.89*cos(a),z=-151+6.89*sin(a),h=3+(j*5%7)*.67
-    if(Math.abs(sin(a))<.3)continue
-    solid(octagon,m.stone,x,36.6,z,.86,1.23,.86,slate)
-    for(let k=0;k<3;k++)solid(cap,m.edge,x,37+h*(.34+k*.161),z,.98-k*.19,h*.67,.98-k*.19,0x26554b)
-    finial(7.8*cos(a),36, -151+7.8*sin(a),.54)
+  // The garden stands on the middle bridge. Inverted stone ribs converge
+  // behind the nave. The route appears only after clearing the transept.
+  solid(octagon,m.edge,0,352.64,-1180,15.76,2.78,15.76,pale)
+  solid(cap,m.stone,0,345.48,-1180,14.77,12.2,14.77,slate,0,PI)
+  solid(cap,m.bronze,0,337.37,-1180,1.42,6.26,1.42,gold,0,PI)
+  for(let j=0;j<16;j++){
+    const a=j*tau/16,x=12.89*cos(a),z=-1180+12.89*sin(a),h=7+(j*5%7)*1.24
+    if(Math.abs(sin(a))<.25)continue
+    solid(octagon,m.stone,x,355,z,1.6,2.5,1.6,slate)
+    for(let k=0;k<3;k++)solid(cap,m.edge,x,356+h*(.34+k*.161),z,2.28-k*.39,h*.67,2.28-k*.39,0x26554b)
+    finial(14.8*cos(a),354,-1180+14.8*sin(a),1.47)
   }
   // Looking back, the gatehouse identifies the same south wall as the Moonlit Arcade.
   // The lift cage and its five working bridges occupy z <= 28.
@@ -203,15 +625,121 @@ export function skyline({m,kit,put,box,cube,drum,disc,ring,cap,plane,arch}){
     block(x,4.15,26.66,4.56,11.1,3.26,limestone)
     for(const i of [-1,0,1])lancet(x+i,2.07,24.93,.78,4.26,PI)
   }
+  // Fortress wings behind the playable streets. The banks climb in tiers,
+  // with exposed rock and different heights on either side of the valley.
   const rand=random(8305)
-  for(const s of sides){
-    for(let j=0;j<11;j++){
-      const z=-53-j*9.51,x=s*(97+rand()*13)
-      turret(x,z,6+rand()*22,3+rand()*5,6+rand()*9,j%2?green:slate)
+  const crag=new T.DodecahedronGeometry(1,0)
+  const ridge=new T.CylinderGeometry(.64,1,1,7)
+  const peak=new T.ConeGeometry(1,1,5)
+  function rampart(x,z,w,d,h,tint){
+    const r=Math.min(w,d)*.53,front=z+d*.5
+    const eave=h-r*.88
+    // Leave headroom wherever the burial passage passes beneath a foundation.
+    const base=Math.abs(x)<90&&z>-492&&z<-218?-2:-96
+    block(x,(eave+base)/2,z,w,eave-base,d,ash)
+    block(x,eave,z,w+1.34,1.4,d+1.34,limestone,0,m.edge)
+    solid(roof,m.edge,x,eave+.53*r,z,(w+2)*.72,1.14*r,(d+2)*.72,tint)
+    for(const s of sides){
+      const u=x+s*w*.46
+      const top=eave+rand()*r*.83
+      turret(u,front,top,r*.39,r*(.66+rand()*.83),tint,base)
+      if(r>=8){
+        const a=x+s*w*.23
+        block(a,eave-7,front,1.39,17.92,2.65,limestone)
+        solid(peak,m.edge,a,eave+3,front,1.09,5.1,1.09,blue)
+      }
     }
-    for(let j=0;j<14;j++){
-      const x=s*(11+j*6.3)
-      turret(x,-157+rand()*7,6+rand()*14,1.81+rand()*4,3+rand()*7)
+    const n=Math.min(6,Math.ceil(w/4.6))
+    for(let i=0;i<n;i++){
+      const u=x+w*((i+.5)/n-.5)*.84
+      const k=rand()
+      block(u,eave-6.21,front,1.64,9.13,.61,ink,0,m.edge)
+      if(k<.84)solid(plane,m.glow,u,eave-6.12,front+.38,.71,7.43,1,k>.68?warm:amber)
+    }
+    if(h>35){
+      block(x,eave-14.25,z,w+1.44,1.22,d+1.44,limestone)
+      block(x,eave-16.68,z,w+.87,.67,d+.87,limestone)
+    }
+    if(Math.abs(x)<95&&w>10){
+      const back=z-d*.5
+      for(const y of [base< -20?-13:-1.5,1.42,eave*.53]){
+        block(x,y,z,w+1.63,.81,d+1.72,limestone,0,m.edge)
+        block(x,y-.75,z,w+1.21,.37,d+1.21,blue,0,m.edge)
+      }
+      const up=eave-4
+      for(const s of sides){
+        const u=x+s*(w*.5-.93)
+        block(u,(up+base)/2,back,2.05,up-base,3.74,blue)
+        chapel(kit.clusteredPier,m.edge,u,base,back-1.61,.86,up-base,.86,limestone)
+        chapel(kit.pinnacle,m.edge,u,up,back,1.51,12,1.51,slate)
+        for(const t of [-.25,0,.25]){
+          const v=z+d*t
+          block(x+s*w*.5,up*.39,v,1.68,up*.9,1.16,ash)
+          if(h>34)lancet(x+s*w*.5,up*.18,v+.103*d,Math.min(2.86,d*.14),up*.261,s*PI/2)
+        }
+      }
+      for(const t of [-.22,0,.22])for(const b of [.14,.61]){
+        const height=eave*(b<.5?.31:.28)
+        lancet(x+w*t,eave*b,back,.14*w,height,PI)
+        if(h>42&&b<.5)lancet(x+w*t,eave*b,front,.14*w,height)
+      }
     }
   }
+  // These are solid masses set into the empty plots between the three roads.
+  for(const [x,v,w,d,h] of [
+    [-47,-112,25,23,24],[-26,-89,11,14,22],
+    [-53,-187,20,28,38],[44,-183,7.4,14,39],
+    [-40,-255,13,20,39],[-58,-272,20,32,48],[43,-272,17,22,31],
+    [-69,-345,23,25,49],[38,-455,28,34,53],
+    [-51,-463,30,33,69],[-17,-475,19,33,46],[16,-487,21,25,52],
+    [-60,-564,28,33,81],[-22,-576,20,40,68],[28,-566,22,21,94],
+    [-52,-640,26,39,92],[-12,-651,29,45,109],[11,-692,34,41,78],
+    [-54,-679,26,47,124],[-14.6,-789,13.5,23,82],[24,-802,18,29,111],
+    [59,-825,22,42,141],[16,-865,41,43,164],[-22,-897,28,57,189],
+    [-57,-890,22,42,109],[57,-879,33,62,123],[38,-936,63,38,155],
+    [-39,-948,49,44,140],[1,-967,27,74,203]
+  ])rampart(x,v,w,d,h,x<0?0x4a3046:0x284857)
+  for(const s of sides){
+    for(let j=0;j<6;j++){
+      const u=118+rand()*8
+      rampart(s*(j===5?144:u),-22-j*19.4,12,15,12+rand()*23,blue)
+    }
+    // The outline slopes away into narrow needles at the edges. Reserve
+    // the foreground for windows, banner galleries and playable links.
+    for(let j=0;j<34;j++){
+      const v=-131-j*34
+      const setback=s<0?(v< -901?583:v< -411?300:v> -261?164:202):v< -698?481:v< -275?183:133
+      const x=s*(setback+rand()*29)
+      const h=23+rand()*39-j*v*.0025
+      rampart(x,v,22+rand()*11,25+rand()*8,h+9,s<0?slate:green)
+      solid(ridge,m.stone,x+s*43,(h-120)*.5,v,51,h+110,44,blue,j)
+      solid(crag,m.stone,x+s*46,h*.78,v,31,25+rand()*42,38,blue,j,.19)
+      const b=s*(setback+91+rand()*57),height=h*1.48+rand()*34
+      solid(ridge,m.stone,b,(height-118)/2,v,57,height+118,75,ink,j*1.1)
+      for(const offset of [-16,5,21]){
+        const y=height+rand()*36,w=8+rand()*11
+        solid(octagon,m.stone,b+offset,y*.5,v,w,y,w,ash)
+        solid(peak,m.edge,b+offset,y+18,v,w*1.21,41+rand()*24,w*1.21,slate)
+      }
+    }
+  }
+  // Back wall and palace behind the towers. Leave the middle of the hanging
+  // garden backlit. Neither of these wings folds into the playable aprons.
+  for(const [x,v,width,y] of [[wx,wz-39,245,136],[ex,ez-47,174,126]]){
+    const s=x<0?-1:1
+    block(x+s*(width*.48+27),y/2-41,v,width,y+82,69,blue)
+    for(let j=0;j<7;j++){
+      const b=x+s*(56+26*j),z=v+rand()*25
+      const h=y+16+rand()*73
+      rampart(b,z,22+rand()*7,53,h,slate)
+      turret(b,z-9,h+12,12,26+rand()*34,j%2?claret:blue)
+    }
+    for(let i=0;i<5;i++){
+      const b=x+s*(5+i*28),z=v-64-i*2.71,h=(x<0?213:140)+rand()*34-i*17
+      rampart(b,z,32,34,h,slate)
+    }
+  }
+  // Keep a continuous bed under the cliffs even from a high lookout.
+  block(0,-101,-616,1624,12,1650,0x172b36)
+
 }

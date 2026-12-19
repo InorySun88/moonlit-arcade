@@ -101,8 +101,7 @@ export function avenueMonuments({scene,layout,kit,m,put,cube,drum,ring,lanterns}
     fan(drum,metal,0,8.008,.773,.234,.18,.234,gold,0,PI/2)
   }
 
-  function horn({trigger,side,x,z}){
-    const px=trigger.x+side*2.05,pz=trigger.z-1.18
+  function horn({horn:{x:px,z:pz},x,z}){
     const part=mount(px,pz,Math.atan2(x-px,z-pz),42)
     for(const [y,r,h,c] of [[0,.68,.176,basalt],[.166,.633,.044,gold],[.205,.574,.625,basalt],
       [.813,.597,.077,bronze],[.883,.629,.105,basalt],[.977,.607,.026,brass],[.991,.554,.031,basalt]]){

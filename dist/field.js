@@ -42,8 +42,8 @@ export function fieldEvents(scene,trip,kit,tex){
     const p=V()
     for(const a of [.38,-.38,.08,.89,-.91,1.72,2.61]){
       p.set(player.x+2.29*sin(yaw+a),0,player.z-2.29*cos(yaw+a))
-      if(map.at(p.x,p.z)!==tile||!map.clear(p.x,p.z,.57))continue
-      placement.set(p.x,map.floor(p.x,p.z),p.z)
+      if(map.at(p.x,p.z,tile.h)!==tile||!map.clear(p.x,p.z,.57,0,tile.h))continue
+      placement.set(p.x,map.floor(p.x,p.z,false,tile.h),p.z)
       return
     }
     placement.set(tile.x,tile.h,tile.z)
@@ -60,7 +60,7 @@ export function fieldEvents(scene,trip,kit,tex){
     for(const zone of zones){
       const p=trip.patrol(map.area.id,zone)
       if(!p||p===tile||Math.hypot(p.x-tile.x,p.z-tile.z)>16)continue
-      if(!map.clear((p.x+tile.x)*.5,(p.z+tile.z)*.5,.2,1.29))continue
+      if(!map.clear((p.x+tile.x)*.5,(p.z+tile.z)*.5,.2,1.29,tile.h))continue
       return p
     }
   }
@@ -100,7 +100,7 @@ export function fieldEvents(scene,trip,kit,tex){
         placement.set(sentry.x,sentry.h,sentry.z)
         for(const offset of [1.068,-1.068]){
           const x=sentry.x+cos(a)*offset,z=sentry.z-sin(a)*offset
-          if(map.clear(x,z,.821)&&Math.abs(map.floor(x,z)-sentry.h)<.04){
+          if(map.clear(x,z,.821,0,sentry.h)&&Math.abs(map.floor(x,z,false,sentry.h)-sentry.h)<.04){
             placement.set(x,sentry.h,z)
             break
           }

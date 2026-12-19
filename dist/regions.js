@@ -1,3 +1,5 @@
+import {wards} from './avenue-wards.js'
+
 // Coordinates in the editor run east and down. Each named gallery is an actual floor.
 export const regions=[
   ['月下回廊','Moonlit Arcade','望月钟塔',46,3,0xf4bc7a,'月门前厅 下城墙 上层回廊 望月台'],
@@ -63,7 +65,8 @@ const avenueRooms=[
   ['授勋长阶','Stairs of Honour'],['金羽列阵','Gilded Wings'],
   ['捧冠近卫','Crown Guard'],['冠台暗道','Hidden Passage'],
   ['授勋冠台·藏兵室','Vault of Honour'],['冠台望亭','Crown Overlook'],
-  ['镜渠吊桥','Mirror Canal Drawbridge'],['归阵吊桥','Muster Drawbridge']
+  ['镜渠吊桥','Mirror Canal Drawbridge'],['归阵吊桥','Muster Drawbridge'],
+  ...wards.map(r=>r.slice(6,8))
 ]
 const avenueLines={
   48:['银绫敲了敲翼卫的青铜面甲。','里面是空的。','再敲一次。',
@@ -153,6 +156,11 @@ export function upperGalleries(world){
     type:'通道',role:'hall',events:[],routes:[],terrain:{},internalPlatforms:[],
     defaultEvents:false,nextCellId:width+1
   })
+  for(const [id,x,east,width,height,,name,,type='通道',endCell] of wards){
+    avenue.rooms.push({id,name,x,y:46+east,width,height,type,role:'hall',endCell,
+      events:[],routes:[],terrain:{},internalPlatforms:[],defaultEvents:!['通道','休息'].includes(type),
+      nextCellId:width*height+1})
+  }
   for(const room of avenue.rooms){
     const [name]=avenueRooms[room.id]
     if([4,17,28,37].includes(room.id)){

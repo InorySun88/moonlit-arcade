@@ -1,5 +1,6 @@
 import './combos.js'
 import {muster,volley} from './avenue-plan.js'
+import {swing} from './avenue-escapement.js'
 import {areaMap} from './area.js'
 import {upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
@@ -83,7 +84,7 @@ export function createJourney(world,entry,storage,seed){
     const mask=state.roomExploration?.avenueGates||0
     if(!mask&&!maps[1])return
     const m=area(1)
-    for(const g of [...m.shortcuts,...m.batteries])g.open=!!(mask&g.bit)
+    for(const g of [...m.shortcuts,...m.batteries,m.escapement,m.winch])g.open=!!(mask&g.bit)
   }
   function read(){
     try{
@@ -97,7 +98,8 @@ export function createJourney(world,entry,storage,seed){
         const map=area(at.zone)
         if(!p||![p.x,p.z,p.yaw].every(Number.isFinite))return false
         // Legacy avenue coordinates can now land in entirely different rooms.
-        if(!data.avenueVersion&&at.zone===1&&!map.at(p.x,p.z,p.y)?.tower){
+        if((data.avenueVersion??0)<2&&at.zone===1&&!map.at(p.x,p.z,p.y)?.tower&&
+           (!data.avenueVersion||map.at(p.x,p.z,p.y)?.id!==at.node)){
           const cells=map.zones.get(at.node).cells
           const saved=at.roomExploration?.rooms?.['1:'+at.node]?.position
           const anchor=cells.find(t=>t.cell===saved)||cells[0]
@@ -145,7 +147,7 @@ export function createJourney(world,entry,storage,seed){
         const original=storage.getItem(slot)
         if(original)storage.setItem(backup,original)
       }
-      storage.setItem(slot,JSON.stringify({avenueVersion:1,state:s,place,checkpoint,receipt}))
+      storage.setItem(slot,JSON.stringify({avenueVersion:2,state:s,place,checkpoint,receipt}))
       already=true;storageError=''
     }catch{storageError='本机无法保存，关闭页面会丢失进度'}
   }
@@ -217,10 +219,11 @@ export function createJourney(world,entry,storage,seed){
     location=null
     return enter(pos,yaw)
   }
-  // One reliable patrol at the far end of each new combat room unless it already
+  // One patrol per combat post or new avenue elite, unless the room already
   // rolled an encounter. Looking at the map must never consume a random roll.
   function patrol(id,z){
-    if(!id||z.type!=='战斗')return
+    const wardElite=id===1&&z.id>=67&&z.type==='精英'
+    if(!id||z.type!=='战斗'&&!wardElite)return
     const r=room(z.id,id),p=s.roomExploration?.rooms[id+':'+r.id]
     if(r.defaultEvents===false||Object.values(p?.events||{}).some(e=>e.kind==='encounter'))return
     const last=X.endCell(X.layout(r))
@@ -231,6 +234,10 @@ export function createJourney(world,entry,storage,seed){
     return map.ports.find(p=>p.room===s.node)
   }
   function mechanism(){
+    if(map.winch&&location?.u===79&&
+      (location.id===192&&location.v===29||map.winch.open&&location.id===143&&location.v===30))return map.winch
+    const brake=map.escapement
+    if(brake&&!brake.open&&location?.id===brake.room&&location.u===brake.u&&location.v===brake.v)return brake
     const engine=map.batteries.find(g=>!g.open&&location?.id===g.room&&location.cell===g.cell)
     if(engine)return engine
     return map.shortcuts.find(g=>!g.open&&g.trigger.u===location?.u&&g.trigger.v===location?.v)
@@ -244,6 +251,8 @@ export function createJourney(world,entry,storage,seed){
     if(s.safe)return '休息并存档'
     const g=mechanism()
     if(g?.formation)return '斩断'+g.name+'绞索'
+    if(g&&g===map.winch)return location.id===192?g.open?'乘绞盘下到斩首广场':'解开绞盘并下行':'乘绞盘登上天坠王垒'
+    if(g&&g===map.escapement)return '扣下保险掣'
     if(g)return '吹响'+g.name+'号角'
     if(!X.investigable(s,r,p))return ''
     if((r.events||[]).some(e=>e.cell===p.position&&e.type==='chest')||p.events[p.position]?.status==='unopened')return '开启宝箱'
@@ -266,11 +275,15 @@ export function createJourney(world,entry,storage,seed){
       s.roomExploration.avenueGates=(s.roomExploration.avenueGates||0)|g.bit
       g.open=true
       save()
+      if(g===map.winch)return {ok:true,winch:location.id===192?'down':'up'}
+      if(g===map.escapement)return {ok:true,cut:true,event:{text:'两根铜索同时绷紧。钟摆锁在外侧，下方险道可以通行了。'}}
       if(g.formation){
         const bridge=map.zones.get(g.bridge).name
         const diverted=s.worldState?.receipts?.[g.formation.id]?'':'，'+g.formation.name+'撤去一名副将'
         return {ok:true,cut:true,event:{text:g.name+'停火，'+bridge+'落下'+diverted+'。'}}
       }
+      if(g.trigger.room===280)return {ok:true,horn:g.side,event:{text:'铁王闸升起。回程可以直接横穿壁垒。'}}
+      if(g.trigger.room===118)return {ok:true,horn:g.side,event:{text:'外堡的栅门升起。可以从王冠旗道直穿兵营了。'}}
       return {ok:true,horn:g.side,event:{text:g.name+'号角响起，翼闸升起。通往'+(g.side===1?'时计塔':'主塔')+'的近路已打开。'}}
     }
     const prior=before()
@@ -291,10 +304,12 @@ export function createJourney(world,entry,storage,seed){
   function barrage(pos,dt){
     if(!ready||s.zone!==1||s.battle||receipt||s.gameOver||!dt)return
     const gun=volley(map,pos,dt)
-    if(!gun||s.safe||s.hp<=1)return
-    const loss=Math.min(s.hp-1,Math.ceil(s.maxhp*.1))
+    const struck=swing(map.escapement,pos,dt)
+    if((!gun&&!struck)||s.safe||s.hp<=1)return
+    const loss=Math.min(s.hp-1,Math.ceil(s.maxhp*(struck?.16:.1)))
     s.hp-=loss
     save()
+    if(struck)return '钟摆扫击　−'+loss+' HP　·　靠边避开摆锤'
     return gun.name+'命中　−'+loss+' HP　·　离开红色射界'
   }
   function dispatch(a){

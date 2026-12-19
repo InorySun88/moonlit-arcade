@@ -4,7 +4,8 @@ import {createHash} from 'node:crypto'
 import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
 import {span} from './dist/area.js'
-import {impactTime} from './dist/avenue-plan.js'
+import {avenueSurvey} from './dist/avenue-map.js'
+import {halls,impactTime,towerSite} from './dist/avenue-plan.js'
 import {lighting} from './dist/light.js'
 import {liftCar} from './dist/lift.js'
 import {solidKit} from './dist/geometry.js'
@@ -22,26 +23,70 @@ function walk(map,start,end,arrive){
 }
 const point=t=>({x:t.x,y:t.h,z:t.z})
 function walkRooms(map){
-  const reached=new Set(),queue=[map.zones.get(0).cells[0]]
-  while(queue.length){
-    const t=queue.pop()
-    if(reached.has(t))continue
-    reached.add(t)
+  const entrance=map.area.id===1?map.ports[0].cell:map.zones.get(0).cells[0]
+  const reached=new Map([[entrance,0]]),queue=[entrance]
+  for(const t of queue){
     for(const [dx,dz] of [[span,0],[-span,0],[0,span],[0,-span]]){
-      const dest=map.at(t.x+dx,t.z+dz)
-      if(dest?.bridgeGate&&!dest.bridgeGate.open)continue
-      if(dest?.id!==t.id&&!map.arches.some(a=>a.cell===t&&a.other===dest||a.cell===dest&&a.other===t))continue
+      const dest=map.at(t.x+dx,t.z+dz,t.h)
+      if(!dest||dest.bridgeGate&&!dest.bridgeGate.open)continue
+      // Ground-level outdoor rooms share the entire frontage, including lanes beside the door marker.
+      const broad=map.area.id===1&&!t.h&&!dest.h&&!halls.has(t.id)&&!halls.has(dest.id)
+      const matches=(a,b)=>a===b||broad&&a.id===b.id
+      if(dest.id!==t.id&&!map.arches.some(({cell:a,other:b})=>
+        matches(a,t)&&matches(b,dest)||matches(a,dest)&&matches(b,t)))continue
       walk(map,point(t),point(dest))
-      queue.push(dest)
+      if(!reached.has(dest)){
+        reached.set(dest,reached.get(t)+1)
+        queue.push(dest)
+      }
     }
   }
+  if(map.area.id===1&&map.batteries.every(g=>!g.open)){
+    // Shortest paths in 7.6 m cells, without room jumps or opened shortcuts.
+    assert.deepEqual(Array.from(map.ports,p=>[p.room,reached.get(p.cell)]),[[0,0],[43,42],[20,239],[1,176]])
+    assert.equal(new Set([...reached.keys()].map(t=>t.h)).size,31)
+  }
   return reached.size
+}
+// Use real meshes, including the distance proxies. A visible tower axis
+// alone would miss a misplaced foreground roof across the face.
+function checkAvenueView(map,scene,castle){
+  const camera=new T.PerspectiveCamera(50,576/1280,.12,1960)
+  function first(from,x,y,z){
+    const target=new T.Vector3(x,y,z)
+    camera.position.copy(from)
+    camera.lookAt(target)
+    camera.updateMatrixWorld()
+    castle.update(from,.01,camera,map.floor(from.x,from.z,false,from.y-1.68))
+    scene.updateMatrixWorld(true)
+    const models=scene.children.filter(o=>o.isInstancedMesh&&o.visible)
+    for(const o of models)o.computeBoundingSphere()
+    const ray=new T.Raycaster(from,target.sub(from).normalize(),.12)
+    return ray.intersectObjects(models,false)[0].point
+  }
+  const gate=new T.Vector3(0,1.68,7.6),terrace=new T.Vector3(-7.6,19.6,-744.8)
+  assert(first(gate,0,100.27,-324).z< -320,'Chapel rose hidden')
+  const tips=[true,false].map(west=>{
+    const {x,z,focus,summit}=towerSite(map,west)
+    for(const from of [gate,terrace]){
+      // Aim at the actual window or dial, not the centre inside the shaft.
+      const face=west?new T.Vector3(x,focus,z+36.65):from===gate?
+        new T.Vector3(x,focus,z+20.46):new T.Vector3(x-20.46,focus,z)
+      assert(first(from,face.x,face.y,face.z).distanceTo(face)<6,'Tower crown hidden')
+    }
+    assert(first(gate,x,west?568:377,z).z> -90,'Tower shaft exposed at entry')
+    const tip=first(gate,x,summit-7,z)
+    assert(Math.abs(tip.y-summit)<12,'Missing finial')
+    return Math.atan2(tip.y-gate.y,Math.hypot(tip.x-gate.x,tip.z-gate.z))
+  })
+  assert(tips[0]-tips[1]>9*Math.PI/180,'Both towers read as the same height at the gate')
 }
 function explore(map,kit){
   const scene=new T.Scene(),lights=lighting(scene,{})
   const castle=buildCastle(scene,map,kit,lights),lift=liftCar(scene,map,kit)
   if(map.area.id===1){
-    assert.equal(walkRooms(map),205) // Only the two raised leaves are inaccessible.
+    checkAvenueView(map,scene,castle)
+    assert.equal(walkRooms(map),map.tiles.size-2) // Only the two raised leaves are inaccessible.
     for(const g of map.batteries)g.open=true
   }
   assert.equal(walkRooms(map),map.tiles.size,map.area.name)
@@ -77,26 +122,70 @@ function cut(j,id,cell){
 function avenue(newRun,slot){
   const store=memory(),j=newRun(16,store),m=j.area(1)
   j.begin()
-  assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length],[67,207,78])
-  assert.deepEqual(Array.from(m.ports,p=>[p.room,p.to,p.dest,p.cell.h]),[[0,0,8,0],[43,2,1,0],[20,8,0,0],[1,7,0,0]])
+  assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length,m.steps.length],[315,2030,368,190])
+  assert.deepEqual(Array.from(m.ports,p=>[p.room,p.to,p.dest,p.cell.u,p.cell.v-46,p.cell.h]),
+    [[0,0,8,0,0,0],[43,2,1,42,0,7*4.48],[20,8,0,157,-62,0],[1,7,0,124,50,0]])
+  const entrance=m.ports[0].cell
+  const bearings=[false,true].map(west=>{
+    const {x,z}=towerSite(m,west)
+    return Math.atan2(x-entrance.x,entrance.z-z)
+  })
+  // The tower axes are separated by over 40 degrees at the gate.
+  assert(bearings[0]-bearings[1]>40*Math.PI/180)
+  for(const t of m.tiles.values())if(t.steps?.length>1)
+    assert(!(t.steps.some(g=>g.dx)&&t.steps.some(g=>g.dz)),'No landing in '+t.id)
+  const survey=avenueSurvey(m,0,(en,zh)=>zh)
+  assert.equal((survey.match(/<path data-focus=/g)||[]).length,m.zones.size)
+  for(const [,id] of survey.matchAll(/<g data-focus="(\d+)"/g))assert(m.zones.has(+id))
+  for(const [low,high] of [[68,78],[139,131]]){
+    const {x,z,h}=m.zones.get(high).cells[0]
+    assert.deepEqual([m.at(x,z).id,m.at(x,z,0).id,m.at(x,z,h).id],[low,low,high])
+    assert.equal(h,17.92)
+    for(const y of [h,m.at(x,z).h]){
+      assert(j.travel(1,{x,y,z},.4).ok)
+      const loaded=newRun(16,{...store})
+      assert.deepEqual(loaded.begin(),{x,y,z,yaw:.4})
+      assert.equal(loaded.state.node,y===h?high:low)
+    }
+  }
   assert.deepEqual(m.batteries.map(g=>[g.room,g.cell,g.bridge]),[[15,1,65],[22,2,66]])
   walk(m,avenueCell(m,0,2),avenueCell(m,43,1))
   for(const x of [-span,span])walk(m,{x,y:0,z:-3*span},{x,y:0,z:-10*span})
-  // Walk the lines printed in routes.svg, with no room jumps after the south gate.
-  for(const [cutMask,path] of [
-    [0,[[0,17]]],
-    [4,[[0,1],[-3,1],[-3,2],[-4,2],[-4,5],[-5,5],[-5,10],[0,10],[0,17]]],
-    [8,[[0,1],[5,1],[5,5],[6,5],[6,11],[7,11],[6,11],[6,15],[2,15],[2,16],[0,16],[0,17]]]
+  // Walk from the south gate without room jumps. Each waypoint is [east, north].
+  const west=[[0,1],[-3,1],[-3,2],[-4,2],[-4,5],[-5,5],[-5,8]]
+  const east=[[0,1],[5,1],[5,5],[6,5],[6,8]]
+  const ridge=[...west,[-10,8],[-10,21]]
+  const keep=[...ridge,[-17,21],[-17,30],[-16,30],[-16,40]]
+  const crown=[[-15,86],[-18,86],[-18,96],[-14,96],[-14,112],[-17,112],[-17,135],[-45,135],[-45,131],[-49,131],[-49,133],[-50,133],[-50,135],[-64,135],[-64,145],[-62,145],[-62,157]]
+  const brake=[[16,42],[16,61],[10,61],[10,70],[11,70],[11,90],[14,90],[14,100],[15,100],[15,108],[47,108],[47,116],[50,116],[50,124]]
+  const crypt=[[-5,10],[0,10],[0,26],[-1,26],[-1,29],[-4,29],[-4,30],[-7,30],[-7,39],[-9,39],[-9,52],[-7,52],[-7,54],[7,54],[7,45],[6,45],[6,38],[7,38],[7,39],[13,39],[13,42]]
+  const high=[[-21,40],[-21,57],[-23,57],[-23,63],[-29,63],[-29,70],[-28,70],[-28,71],[-22,71],[-22,77],[-20,77],[-20,78],[-19,78],[-23,78],[-23,79],[-27,79],[-27,85],[-24,85],[-24,86],[-20,86],[-20,91],[-21,91],[-21,92],[-25,92],[-25,99],[-20,99],[-20,96]]
+  const lookout=[[-12,96],[-12,97],[-6,97],[-6,98],[7,98],[7,99],[13,99],[13,103],[14,103],[14,107],[17,107],[17,108],[25,108],[25,102],[42,102],[42,108],[47,108],[47,115],[50,115],[50,124]]
+  for(const [gate,cutMask,crossing,path] of [
+    [2,0,68,[[0,42]]],
+    [2,4,68,[...west,[-5,10],[0,10],[0,42]]],
+    [2,8,68,[...east,[6,11],[7,11],[6,11],[6,15],[2,15],[2,16],[0,16],[0,42]]],
+    [2,4,78,[...ridge,[3,21],[3,29],[0,29],[0,42]]],
+    [8,4,131,[...keep,[-21,40],[-21,55],[-11,55],[-11,67],[-15,67],...crown]],
+    [8,4,139,[...keep,[-15,40],...crown]],
+    [7,0,107,[...east,[10,8],[10,30],[9,30],[9,42],...brake]],
+    [7,4,206,[...west,...crypt,...brake]],
+    [7,4,262,[...keep,...high,...lookout]]
   ]){
-    const run=newRun(782347,null),state=run.state,front=[]
+    const run=newRun(782347,null),state=run.state,front=[],seen=new Set(),fought=new Set()
     let from=avenueCell(m,0,2),hits=0
     run.begin()
     assert(run.travel(1,from,0).ok)
     for(const [v,u] of path){
-      const dest=point(m.tiles.get(u+','+(46+v)))
+      const dest=point(m.at(v*span,(1-u)*span,from.y))
       walk(run.map,from,dest,p=>{
         if(run.enter(p,0)){
+          seen.add(state.node)
           if(state.battle){
+            if(state.node>=67){
+              assert(!fought.has(state.node),'Duplicate sentry '+state.node)
+              fought.add(state.node)
+            }
             if([48,52].includes(state.node))front.push(state.node)
             for(let t=0;state.battle&&t<105;t++)assert(run.dispatch({type:'auto'}).ok)
             assert.equal(run.receipt?.outcome,'win')
@@ -109,10 +198,28 @@ function avenue(newRun,slot){
       })
       from=dest
     }
-    assert.equal(run.passage()?.to,2)
-    assert.deepEqual(front,cutMask?[]:[48,52])
+    assert.equal(run.passage()?.to,gate)
+    assert(seen.has(crossing),'Missed room '+crossing)
+    if(crossing===262)for(const id of [172,192,308])assert(seen.has(id),'Missed room '+id)
+    // Following the guarded street and taking the adjacent roof must
+    // differ even if both paths enter the same guardhouse.
+    if(gate===2)assert.equal(fought.has(69),crossing===68)
+    if(gate===8)assert.equal(fought.has(138),crossing===139)
+    if(gate===7){
+      assert(seen.has(302))
+      assert.equal(fought.has(235),crossing!==262)
+      assert.equal(fought.has(302),crossing!==262)
+      assert(fought.has(239))
+    }
+    for(const id of fought)assert(!run.patrol(1,run.map.zones.get(id)))
+    assert.deepEqual(front,gate===2&&!cutMask?[48,52]:[])
     assert.equal(state.roomExploration.avenueGates||0,cutMask)
-    if(cutMask)assert.equal(hits,0)
+    assert.equal(hits,gate===2&&!cutMask?2:0)
+    if(gate!==2){
+      const port=run.passage(),back=run.area(gate).ports.find(q=>q.to===1)
+      assert(run.travel(gate,point(back.cell),back.yaw).ok&&run.passage()===back)
+      assert(run.travel(1,point(port.cell),port.yaw).ok&&run.passage()===port)
+    }
   }
   // Both legacy coordinates still lie on the new map, in the wrong rooms.
   const rest=avenueCell(m,34,2),altar=avenueCell(m,12,2)
@@ -124,6 +231,17 @@ function avenue(newRun,slot){
   const legacy={...store,[slot]:JSON.stringify(old)}
   assert.deepEqual(newRun(16,legacy).begin(),{...altar,yaw:.4})
   assert.deepEqual(JSON.parse(legacy[slot]).checkpoint,{...rest,yaw:.4})
+  // The three former gate sites are now ordinary streets. Restore the saved gate cell.
+  for(const [room,east,u] of [[1,10,8],[20,-10,14],[43,0,17]]){
+    const gate=point(m.ports.find(p=>p.room===room).cell)
+    assert(j.travel(1,gate,.4).ok)
+    const v1=JSON.parse(store[slot])
+    v1.avenueVersion=1
+    v1.place={x:east*span,y:0,z:(1-u)*span,yaw:.4}
+    const copy={...store,[slot]:JSON.stringify(v1)}
+    assert.deepEqual(newRun(16,copy).begin(),{...gate,yaw:.4})
+    assert.equal(JSON.parse(copy[slot]).avenueVersion,2)
+  }
 
   for(const [i,gun] of m.batteries.entries()){
     const horn=m.shortcuts[i],leaf=point(m.zones.get(gun.bridge).cells.find(t=>t.bridgeGate===gun))
@@ -139,8 +257,31 @@ function avenue(newRun,slot){
     const a={x:horn.x-span/2,y:0,z:horn.z},b={...a,x:a.x+span}
     walk(m,a,b);walk(m,b,a)
     const reload=newRun(16,store).area(1)
-    for(const pair of [reload.batteries,reload.shortcuts])assert.deepEqual(pair.map(g=>g.open),[true,i===1])
+    assert.deepEqual(reload.batteries.map(g=>g.open),[true,i===1])
+    assert.deepEqual(reload.shortcuts.map(g=>g.open),[true,i===1,false,false])
   }
+  for(const postern of m.shortcuts.slice(2)){
+    const {x,z}=postern
+    assert(!m.clear(x,z,.29))
+    assert(j.travel(1,{...postern.trigger,y:0},0).ok&&j.interact().horn===1)
+    walk(m,{x:x-span/2,y:0,z},{x:x+span/2,y:0,z})
+  }
+  const controlsStore={...store},controls=newRun(4,controlsStore)
+  controls.begin()
+  const visit=(id,x,z)=>controls.travel(1,point(m.zones.get(id).cells.find(t=>t.u===z&&t.v===46+x)),0)
+  assert(controls.area(1).shortcuts.every(g=>g.open))
+  assert(visit(143,-16,79).ok&&!controls.prompt().includes('绞盘'))
+  assert(visit(192,-17,79).ok&&controls.interact().winch==='down')
+  assert(visit(143,-16,79).ok&&controls.interact().winch==='up')
+  const hardware=controls.map.escapement
+  const victim={x:87.4,y:0,z:-387.6}
+  hardware.phase=1.43
+  assert(controls.barrage(victim,.08))
+  assert(visit(107,16,57).ok&&controls.interact().cut)
+  hardware.phase=1.43
+  assert(!controls.barrage(victim,.08))
+  const again=newRun(4,controlsStore)
+  assert(again.area(1).winch.open&&again.area(1).escapement.open)
   // Each line protects all three lanes. Only disabling its own battery removes a guard.
   for(const [i,room] of [48,52].entries())for(const disabled of [0,1,2,3])for(const lane of [-1,0,1]){
     const run=newRun(782347,null)
@@ -184,7 +325,7 @@ function checkpoint(newRun){
   assert.deepEqual(after.leave(),anchor)
   for(const run of [after,newRun(16,store)]){
     assert.deepEqual(run.area(1).batteries.map(g=>g.open),[true,false])
-    assert.deepEqual(run.area(1).shortcuts.map(g=>g.open),[false,true])
+    assert.deepEqual(run.area(1).shortcuts.map(g=>g.open),[false,true,false,false])
     assert.equal(run.state.zone,5)
     assert.equal(run.map.area.id,5)
     assert(run.state.hp>0&&!run.state.gameOver)
@@ -218,7 +359,7 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,G.court.patrolId(z.id,p.id,p.cell))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===z.id))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[734,2856,844,24,72])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[982,4679,1134,24,72])
   const explorer=newRun(326,null),found=new Set()
   explorer.begin()
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
@@ -243,7 +384,7 @@ export function checkCastle(newRun,world,slot,G){
   }
   avenue(newRun,slot)
   checkpoint(newRun)
-  console.log('Nine districts, 734 rooms, 844 doors, 12 gates and 72 lift stops checked.')
+  console.log('Nine districts, 982 rooms, 1134 doors, 12 gates and 72 lift stops checked.')
   if(process.argv.includes('--tour'))campaign(newRun,world,slot)
 }
 

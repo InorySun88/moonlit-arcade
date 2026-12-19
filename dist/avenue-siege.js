@@ -137,7 +137,7 @@ function shieldWall({scene,layout,kit,m,drum,cube,cap}){
     obj.name='Avenue shield wall'
     obj.layers.enable(2)
     if(i!==2)obj.layers.enable(1)
-    obj.frustumCulled=false
+    obj.boundingSphere=new T.Sphere(V(0,2,-42),18)
     scene.add(obj)
     return obj
   })

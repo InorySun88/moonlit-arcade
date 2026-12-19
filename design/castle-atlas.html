@@ -2200,7 +2200,7 @@ html&gt;body{padding:0}&lt;/style&gt;
           &lt;span&gt;&lt;svg aria-hidden=&quot;true&quot; width=&quot;16&quot; height=&quot;16&quot; viewBox=&quot;0 0 16 16&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.4&quot; stroke-linejoin=&quot;round&quot; stroke-linecap=&quot;round&quot;&gt;&lt;path d=&quot;M4 13V2L1 5m3-3 3 3m5-2v11l-3-3m3 3 3-3&quot;/&gt;&lt;/svg&gt;已通&lt;/span&gt;
         &lt;/div&gt;
       &lt;/div&gt;
-      &lt;canvas id=&quot;ea-flat&quot; class=&quot;cursor-interaction&quot; role=&quot;img&quot; aria-label=&quot;可选择的分区展开图。上方是相连的双塔与浮庭长桥。中部是同一地面的城门外墙、凯旋大道、礼拜堂和两座塔底。下方为酒窖、水脉和王族墓穴。&quot;&gt;&lt;/canvas&gt;
+      &lt;canvas id=&quot;ea-flat&quot; class=&quot;cursor-interaction&quot; role=&quot;img&quot; aria-label=&quot;可选择的分区展开图。上方是相连的双塔与浮庭长桥。中部是平接的城门外墙与凯旋大道、阶梯尽头的礼拜堂和两座塔底。下方为酒窖、水脉和王族墓穴。&quot;&gt;&lt;/canvas&gt;
     &lt;/section&gt;
     &lt;section&gt;
       &lt;div class=&quot;ea-head&quot;&gt;
@@ -2211,7 +2211,7 @@ html&gt;body{padding:0}&lt;/style&gt;
           &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;false&quot;&gt;地下&lt;/button&gt;
         &lt;/div&gt;
       &lt;/div&gt;
-      &lt;canvas id=&quot;ea-volume&quot; role=&quot;img&quot; aria-label=&quot;可拖动旋转的城堡体块。南侧是城门外墙，凯旋大道同层通向北侧礼拜堂、西北主塔和东侧时计塔，空中的花园与长桥为同一区。地下层展开显示。&quot;&gt;&lt;/canvas&gt;
+      &lt;canvas id=&quot;ea-volume&quot; role=&quot;img&quot; aria-label=&quot;可拖动旋转的城堡体块。南侧是城门外墙，凯旋大道经七道宽阶向北通往礼拜堂，西北主塔高于东侧时计塔，空中的花园与长桥为同一区。地下层展开显示。&quot;&gt;&lt;/canvas&gt;
     &lt;/section&gt;
   &lt;/div&gt;
   &lt;div class=&quot;ea-bottom&quot;&gt;
@@ -2236,7 +2236,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   const unit=a=&gt;{const l=hypot(...a)||1;return a.map(x=&gt;x/l)},clip=(x,a,b)=&gt;max(a,min(x,b))
   const names=[&#x27;全城总览&#x27;,&#x27;月下回廊&#x27;,&#x27;凯旋大道&#x27;,&#x27;猩红酒窖&#x27;,&#x27;礼拜堂&#x27;,&#x27;主塔下层&#x27;,&#x27;时计塔下层&#x27;,&#x27;地下水脉&#x27;,&#x27;王族墓穴&#x27;,&#x27;藏书库&#x27;,&#x27;舞踏馆&#x27;,&#x27;时计塔上层&#x27;,&#x27;浮庭长桥&#x27;,&#x27;主塔上层&#x27;]
   const short=[&#x27;总览&#x27;,&#x27;外墙&#x27;,&#x27;大道&#x27;,&#x27;酒窖&#x27;,&#x27;礼拜堂&#x27;,&#x27;主塔下&#x27;,&#x27;钟塔下&#x27;,&#x27;水脉&#x27;,&#x27;墓穴&#x27;,&#x27;书库&#x27;,&#x27;舞踏馆&#x27;,&#x27;钟塔上&#x27;,&#x27;浮庭桥&#x27;,&#x27;主塔上&#x27;]
-  const note=[&#x27;&#x27;,&#x27;南侧城门外墙。穿门平接大道，向下进入酒窖。&#x27;,&#x27;从南门直望礼拜堂。西支到主塔，东支到时计塔，全程同层。&#x27;,&#x27;外墙地基下。沿运酒道向城堡深处接入地下水脉。&#x27;,&#x27;大道北端。沿唱诗席的楼梯上行，进入后殿的藏书库。&#x27;,&#x27;西北塔基。守陵道向下通往王族墓穴。&#x27;,&#x27;东侧塔基。排水闸与水脉东端相通。&#x27;,&#x27;酒窖北面。西通王族墓穴，东接时计塔底的排水闸。&#x27;,&#x27;主塔地基下。守陵道把西侧地下通路接回地面。&#x27;,&#x27;礼拜堂后上方。穿过高书架之间的夹层，抵达舞踏馆。&#x27;,&#x27;内城东翼。沿乐师楼的外梯绕进时计塔上层。&#x27;,&#x27;钟面后方。西门通往浮庭长桥。&#x27;,&#x27;西高东低，折返石阶衔接两处断口。桥心的浮游庭院向北退入双塔之间。&#x27;,&#x27;西北主塔的最上阶。王座厅俯瞰长桥和城门。&#x27;]
+  const note=[&#x27;&#x27;,&#x27;南侧城门外墙。穿门平接大道，向下进入酒窖。&#x27;,&#x27;从南门直望礼拜堂，经七段宽阶登门。西支到主塔，东支到时计塔。&#x27;,&#x27;外墙地基下。沿运酒道向城堡深处接入地下水脉。&#x27;,&#x27;大道北端。沿唱诗席的楼梯上行，进入后殿的藏书库。&#x27;,&#x27;西北塔基。守陵道向下通往王族墓穴。&#x27;,&#x27;东侧塔基。排水闸与水脉东端相通。&#x27;,&#x27;酒窖北面。西通王族墓穴，东接时计塔底的排水闸。&#x27;,&#x27;主塔地基下。守陵道把西侧地下通路接回地面。&#x27;,&#x27;礼拜堂后上方。穿过高书架之间的夹层，抵达舞踏馆。&#x27;,&#x27;内城东翼。沿乐师楼的外梯绕进时计塔上层。&#x27;,&#x27;时计塔尖高 556 米。钟盘后方的西门通往浮庭长桥。&#x27;,&#x27;西高东低，折返石阶衔接两处断口。桥心的浮游庭院向北退入双塔之间。&#x27;,&#x27;城主之间的冠窗高 744 米，主塔尖高 1,008 米。&#x27;]
   const presets=[[-.16,.44],[0,PI/2],[0,PI/2]]
   const atGrade=[1,2,4,5,6],below=[3,7,8]
   let phase=0,view=0,chosen=0,[yaw,pitch]=presets[0],W,H,dpi,scene,hit,boxes=[]
@@ -2518,7 +2518,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   const basement=-94
   const pins=[null,[0,17,78],[13,1.8,18],[0,basement+17,65],[-10,10,-3],
     [-73,17,-23],[73,14,9],[6,basement+10,20],[-73,basement+25,-44],
-    [-26,46,-36],[37,35,-22],[86,77,8],[0,80,-34],[-73,99,-24]]
+    [-26,46,-36],[37,35,-22],[83,97,8],[0,80,-34],[-73,181,-23]]
   function makeScene(view){
     mesh={faces:[]}
     id=0
@@ -2542,36 +2542,59 @@ html&gt;body{padding:0}&lt;/style&gt;
       roundel(&#x27;r2&#x27;,0,1.2,18,12,.65,12,8)
       roundel(&#x27;light&#x27;,0,1.85,18,7,.35,7,8)
       id=4
-      slab(&#x27;a4&#x27;,0,0,-19,32,24,32)
-      slab(&#x27;r4&#x27;,0,24,-19,34,16,34,0,2,34)
-      slab(&#x27;r4&#x27;,0,0,-19,52,17,13)
+      slab(&#x27;a4&#x27;,0,0,-19,32,35,32)
+      slab(&#x27;r4&#x27;,0,35,-19,34,15,34,0,2,34)
+      slab(&#x27;r4&#x27;,0,0,-19,52,19,13)
+      roundel(&#x27;a4&#x27;,0,39,-19,7,10,7,8)
+      roundel(&#x27;r4&#x27;,0,49,-19,8,11,0,8)
+      for(const x of [-15,15]){
+        roundel(&#x27;a4&#x27;,x,0,-5,3.5,34,3.5,8)
+        roundel(&#x27;r4&#x27;,x,34,-5,4,13,0,8)
+      }
       slab(&#x27;iron&#x27;,0,0,-2.8,8,12,1)
-      ringFace(&#x27;light&#x27;,0,20,-2.8,4,1.5)
+      ringFace(&#x27;brass&#x27;,0,22,-2.8,6,6)
+      ringFace(&#x27;light&#x27;,0,22,-2.3,4.5,4.5)
       for(const [i,x,z,d] of [[5,-73,-44,42],[6,73,-9,36]]){
         id=i
-        slab(&#x27;a&#x27;+i,x,0,z,38,30,d)
-        slab(&#x27;r&#x27;+i,x,30,z,40,3,d+2)
-        slab(&#x27;r&#x27;+i,x,0,z+d/2,8,17,1.1)
+        slab(&#x27;a&#x27;+i,x,0,z,38,23,d)
+        slab(&#x27;r&#x27;+i,x,23,z,40,10,d+2,0,23,d+2)
+        slab(&#x27;iron&#x27;,x,0,z+d/2,8,15,1.1)
+        for(const s of [-1,1]){
+          roundel(&#x27;a&#x27;+i,x+s*16,0,z+d/2,4,25,4,8)
+          roundel(&#x27;r&#x27;+i,x+s*16,25,z+d/2,5,11,0,8)
+        }
       }
       if(view===0){
+        // The gatehouse diagram keeps the ratios of the two summits and the two focal windows.
         id=13
-        slab(&#x27;a13&#x27;,-73,33,-44,33,72,37)
-        slab(&#x27;r13&#x27;,-73,103,-44,38,4,40)
-        slab(&#x27;r13&#x27;,-73,107,-44,38,33,40,0,3,4)
-        roundel(&#x27;brass&#x27;,-73,140,-44,1.6,8,0,6)
-        for(const x of [-88,-58]){
-          roundel(&#x27;a13&#x27;,x,76,-28,4.5,24,4.5,8)
-          roundel(&#x27;r13&#x27;,x,100,-28,5,15,0,8)
+        slab(&#x27;a13&#x27;,-73,31,-44,26,100,28)
+        for(const y of [57,88,116])slab(&#x27;r13&#x27;,-73,y,-44,29,3,31)
+        slab(&#x27;r13&#x27;,-73,130,-44,26,18,28,0,42,40)
+        slab(&#x27;a13&#x27;,-73,148,-44,42,32,40)
+        for(let k=-3;k&lt;=3;k++){
+          const h=23-3*abs(k)
+          slab(&#x27;iron&#x27;,-73+5*k,152,-23.6,4,h,1)
+          slab(&#x27;light&#x27;,-73+5*k,153,-23,2.3,h-3,1)
+          slab(&#x27;brass&#x27;,-73+5*k,150+h,-23,3,5,1,0,.1,1)
+        }
+        slab(&#x27;r13&#x27;,-73,180,-44,45,4,43)
+        slab(&#x27;r13&#x27;,-73,184,-44,40,27,40,0,4,4)
+        roundel(&#x27;brass&#x27;,-73,211,-44,2.4,12,0,6)
+        for(const [x,y,s] of [[-104,135,-1],[-46,164,1]]){
+          rod(&#x27;r13&#x27;,[-73+9*s,112,-36],[x,y-5,-30],3,6,5)
+          roundel(&#x27;a13&#x27;,x,y-8,-30,5,26,5,8)
+          roundel(&#x27;r13&#x27;,x,y+18,-30,6,22,0,8)
+          rod(&#x27;r13&#x27;,[x,y,-30],[-73+18*s,151,-30],2.5)
         }
         id=11
-        slab(&#x27;a11&#x27;,73,33,-9,32,58,33)
-        slab(&#x27;r11&#x27;,73,91,-9,37,4,38)
-        slab(&#x27;r11&#x27;,73,95,-9,37,19,38,0,8,9)
-        roundel(&#x27;brass&#x27;,73,114,-9,2,9,0,6)
-        ringFace(&#x27;brass&#x27;,73,77,7.9,11,11)
-        ringFace(&#x27;light&#x27;,73,77,8.3,9.1,9.1)
-        rod(&#x27;iron&#x27;,[73,77,9],[73,84,9],1)
-        rod(&#x27;iron&#x27;,[73,77,9],[78,74,9],1)
+        slab(&#x27;a11&#x27;,73,31,-9,29,74,31)
+        for(const y of [48,69,86,105])slab(&#x27;r11&#x27;,73,y,-9,33,3,34)
+        slab(&#x27;r11&#x27;,73,108,-9,34,11,35,0,5,7)
+        roundel(&#x27;brass&#x27;,73,119,-9,2,4,0,6)
+        ringFace(&#x27;brass&#x27;,73,97,7.9,10,10)
+        ringFace(&#x27;light&#x27;,73,97,8.3,8,8)
+        rod(&#x27;iron&#x27;,[73,97,9],[73,103,9],1)
+        rod(&#x27;iron&#x27;,[73,97,9],[78,94,9],1)
         id=9
         slab(&#x27;a9&#x27;,-15,0,-52,51,44,33)
         slab(&#x27;r9&#x27;,-15,44,-52,52,11,34,0,41,14)
@@ -2836,11 +2859,11 @@ html&gt;body{padding:0}&lt;/style&gt;
     let detail=note[chosen]||[
       &#x27;两塔近路关闭。先经礼拜堂绕上时计塔，再过浮庭长桥。&#x27;,
       &#x27;时计塔升降梯已放下。由大道东支上塔，再过浮庭长桥。&#x27;,
-      &#x27;主塔升降梯已放下。由大道西支可直上王座厅。&#x27;
+      &#x27;主塔升降梯已放下。由大道西支可直达城主之间。&#x27;
     ][phase]
     const lift=chosen===5||chosen===13?2:chosen===6||chosen===11?1:0
     if(lift)detail+=phase&lt;lift?&#x27; 升降梯需从上层开启。&#x27;:&#x27; 升降梯已通。&#x27;
-    if(!chosen&amp;&amp;view===1)detail=&#x27;城门与大道同高。北到礼拜堂，西北接主塔底，东接时计塔底。&#x27;
+    if(!chosen&amp;&amp;view===1)detail=&#x27;城门平接大道。北登礼拜堂，西北接主塔底，东接时计塔底。&#x27;
     if(!chosen&amp;&amp;view===2)detail=&#x27;酒窖在外墙正下方，向北接水脉。东西两端可分别返回两座塔底。&#x27;
     $(&#x27;#ea-detail&#x27;).textContent=detail
     $(&#x27;#ea-route&#x27;).textContent=chosen===1?&#x27;往里 → 凯旋大道　向下 → 猩红酒窖&#x27;:

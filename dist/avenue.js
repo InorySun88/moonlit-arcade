@@ -1,12 +1,22 @@
 import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,V} from './geometry.js'
 import {span} from './area.js'
-import {halls as indoor} from './avenue-plan.js'
+import {halls as indoor,ribBridges} from './avenue-plan.js'
+import {gaol,gaolHalls} from './avenue-gaol.js'
+import {belfry} from './avenue-belfry.js'
+import {redoubt} from './avenue-redoubt.js'
+import {winch} from './avenue-winch.js'
+import {ossuary} from './avenue-ossuary.js'
+import {avenueFoundations} from './avenue-foundations.js'
+import {escapement} from './avenue-escapement.js'
+import {procession} from './avenue-procession.js'
 import {skyline} from './avenue-skyline.js'
 import {avenueMonuments} from './avenue-monuments.js'
 import {siege} from './avenue-siege.js'
 
+const crypt=tile=>tile?.id>=193&&tile.id<=220
 const sides=[-1,1],jade=0x325153,brass=0xe8ae60,bone=0xe0d6b8,rock=0xada9a2,ink=0x464550
+const barracks=new Set([75,82,86,119,124,128,134,140,144,260,265])
 const bronze=0x936333,patina=0x307669,coal=0x303236,wood=0x654236
 const fire=new T.Color(3.13,1.13,.26),gold=new T.Color(1.8,.81,.24)
 
@@ -74,6 +84,26 @@ function pavement({put,plane,disc,m,box,kit,lanterns}){
 }
 
 function boundaries({layout,kit,put,m,box,arch,plane,drum,cap,ring,lanterns}){
+  // Paired lancets face the room. On shared walls the street gets its own reveal.
+  function bay(x,y,z,r,west,inside){
+    const c=cos(r),s=sin(r)
+    const relief=(g,mat,u,h,v,w,b,d,color,ry=0)=>
+      put(g,mat,x+c*u+s*v,y+h,z-s*u+c*v,w,b,d,color,r+ry,0,0,74)
+    for(const sign of sides){
+      const u=sign*1.77
+      relief(kit.ogive,west?m.ruby:m.glass,u,1.03,.343,.981,3.89,.038,bone)
+      relief(kit.archivolt,m.edge,u,1.03,.467,.998,3.89,.166,rock)
+      relief(kit.tracery,m.edge,u,1.03,.413,.97,3.84,.097,ink)
+      relief(kit.trefoil,m.glow,u,1.03,.387,.97,3.84,.026,west?amberLight:0x6f8792)
+      relief(kit.lancetHood,m.bronze,u,4.02,.496,1.23,1.25,.146,brass)
+    }
+    if(inside)relief(kit.flyer,m.edge,-.12,3.49,.41,2.21,2.48,.24,rock,-PI/2)
+    for(const u of [-3.53,0,3.53]){
+      relief(kit.clusteredPier,m.edge,u,0,.366,.214,5.71,.214,rock)
+      relief(kit.abacus,m.edge,u,5.18,.369,.332,.52,.332,bone)
+    }
+    box(x+s*.39,y+.87,z+c*.39,7.61,.17,.41,m.edge,bone,r,81)
+  }
   function post(x,y,z,w,h,r,lit=false){
     box(x,y+h*.48,z,w*.86,h,.91*w,m.edge,rock,r,66)
     for(const k of [.14,h-.1])box(x,y+k,z,w+.07,.19,w+.079,m.edge,bone,r,68)
@@ -87,15 +117,21 @@ function boundaries({layout,kit,put,m,box,arch,plane,drum,cap,ring,lanterns}){
   }
   for(const e of layout.walls){
     const {x,z,h,cell,other,port,exit,base,angle:r,nx,nz}=e
-    if(e.shortcut||cell.bridgeGate||other?.bridgeGate)continue
+    if((cell.id===192&&other?.id===143||cell.id===143&&other?.id===192)&&Math.abs(z+592.8)<.1)continue
+    if(crypt(cell)||crypt(other)||e.shortcut||cell.bridgeGate||other?.bridgeGate)continue
     const inner=indoor.has(cell.id),outer=other&&indoor.has(other.id)
     const dx=cos(r),dz=-sin(r)
-    if(!other||h>base){
-      const bottom=other?base-.51:-12
-      box(x,(h+bottom)*.5-.22,z,span+.007,h-bottom-.38,.72,m.stone,rock,r,123)
+    if(!cell.overpass&&(!other||h>base)){
+      const bottom=other?base-.51:ribBridges.has(cell.id)?h-1.78:cell.id===167||cell.id===168?h-6.02:Math.min(-12,h-12)
+      box(x,(h+bottom)*.5-.22,z,span+.007,h-bottom-.38,.72,m.stone,rock,r,1110)
       box(x,h-.32,z,span,.44,.92,m.edge,ink,r,101)
     }
     if(port||exit){
+      if(port&&port.room!==0){
+        for(const s of sides)post(x+s*4.35,h,z,.84,.96,r,true)
+        put(ring,m.glow,x,h+.024,z+1.36,1.68,1.68,.78,gold,0,-PI/2)
+        continue
+      }
       for(const s of sides){
         const a=x+2.97*s*dx,b=z+2.97*s*dz
         post(a,h,b,port?1.22:.78,port?5.56:1.15,r,true)
@@ -113,11 +149,19 @@ function boundaries({layout,kit,put,m,box,arch,plane,drum,cap,ring,lanterns}){
       continue
     }
     if(inner||outer){
-      const top=Math.max(inner?cell.h+6.13:0,outer?other.h+6.13:0)
+      const top=6.13+Math.max(inner?cell.h:base,outer?other.h:base)
       const side=inner?-1:1
       const u=x+side*nx*.365,v=z+side*nz*.365
-      box(x,(top+base)/2,z,span+.02,top-base,.62,m.stone,rock,r,97)
+      box(x,(top+base)/2,z,span+.02,top-base,.62,m.stone,rock,r,1110)
       for(const k of [base+.22,top-.46,top-.1])box(x,k,z,span,.25,.79,m.edge,bone,r,64)
+      const hall=inner?cell:other
+      if(barracks.has(hall.id)){
+        const a=inner?r:r+PI
+        bay(x,top-6.13,z,a,hall.x<0,true)
+        if(other&&h===base)bay(x,top-6.13,z,a+PI,hall.x<0,false)
+        if(!other)box(x+nx*.36,top-3.19,z+nz*.36,1.52,3.34,.106,m.edge,ink,r,87)
+        continue
+      }
       // Slit embrasures and inset bronze jambs give exterior and interior faces depth.
       for(const s of sides){
         const a=u+dx*s*1.79,b=v+dz*s*1.79
@@ -132,16 +176,17 @@ function boundaries({layout,kit,put,m,box,arch,plane,drum,cap,ring,lanterns}){
       continue
     }
     const canal=h===0&&Math.abs(Math.abs(x)-11.4)<.02&&z<=-7&&z>=-23
-    const low=canal||h===0&&!other&&Math.abs(x)<=26.61
+    const low=canal||cell.id===107&&nx<0||cell.id===172&&nz!==0||h===0&&!other&&Math.abs(x)<=26.61
     const y=low?.31:1.03
     box(x,h+y*.46,z,span,y*.87,.56,m.stone,rock,r,67)
     box(x,h+y-.033,z,span,.118,.7,m.edge,bone,r,79)
     box(x,h+y+.034,z,span,.034,.41,m.bronze,bronze,r,49)
     const n=cell.u+cell.v
     if(!other||h>base)post(x,h,z,.67,low?.44:1.18,r,n%2===0)
-    if(h>7&&!other)for(const s of sides)box(x+dx*s*2.4,h+1.28,z+dz*s*2.4,1.43,.54,.68,m.stone,rock,r,85)
+    if(h>7&&!low&&!other)for(const s of sides)box(x+dx*s*2.4,h+1.28,z+dz*s*2.4,1.43,.54,.68,m.stone,rock,r,85)
   }
   for(const {x,z,h,base,angle:r,cell,other,stair} of layout.arches){
+    if(crypt(cell)||crypt(other))continue
     const enclosed=indoor.has(cell.id)||indoor.has(other.id)
     if(!h&&!enclosed)continue
     const floor=stair?(h+base)*.5:h
@@ -151,6 +196,14 @@ function boundaries({layout,kit,put,m,box,arch,plane,drum,cap,ring,lanterns}){
       if(enclosed)box(a,floor+1.69,b,1.57,3.36,.69,m.stone,rock,r)
     }
     if(enclosed){
+      // Prison doors have a separate carved surround and stepped lintel.
+      if(!gaolHalls.includes(cell.id)&&!gaolHalls.includes(other.id)){
+        put(kit.spandrel,m.stone,x+sin(r)*.35,floor,z+cos(r)*.35,2.55,5.72,.7,rock,r,0,0,179)
+        // The spandrel spans 6.12 m of the 7.6 m bay. Carry the jambs to the lintel.
+        for(const s of sides)box(x+cos(r)*s*3.42,floor+3,z-sin(r)*s*3.42,.8,6,.68,m.stone,rock,r,179)
+        const ceiling=Math.max(indoor.has(cell.id)?cell.h:base,indoor.has(other.id)?other.h:base)+6.16
+        if(ceiling>floor+6.31)box(x,(ceiling+floor+6)*.5,z,7.61,ceiling-floor-6,.69,m.stone,rock,r,182)
+      }
       put(arch,m.edge,x,floor+3.03,z,.756,.724,.98,bone,r,0,0,60)
       put(arch,m.bronze,x,floor+3.01,z,.697,.67,1,brass,r,0,0,56)
       box(x,floor+5.99,z,7.6,.52,.81,m.edge,coal,r)
@@ -167,6 +220,7 @@ function buildings({layout,put,m,kit,cap,drum,cube,box,arch,plane,lanterns}){
   const hip=new T.ConeGeometry(1,1,4).rotateY(PI/4)
   for(const id of indoor){
     const zone=layout.zones.get(id),{cells,height:h,w,d}=zone
+    if(h<0)continue
     const eave=h+6.16,west=cells[0].x<0
     const tint=west?0x473645:0x245558
     for(const t of cells){
@@ -183,7 +237,7 @@ function buildings({layout,put,m,kit,cap,drum,cube,box,arch,plane,lanterns}){
         lanterns.push(V(x,eave-1.67,z))
       }
       if(cells.length!==w*d){
-        put(hip,m.edge,x,eave+1.84,z,5.49,3.76,5.49,tint,0,0,0,103)
+        put(hip,m.edge,x,eave+1.84,z,5.49,3.76,5.49,tint,0,0,0,1110)
         put(kit.spire,m.bronze,x,eave+3.51,z,.64,1.91,.64,brass)
       }
     }
@@ -191,7 +245,7 @@ function buildings({layout,put,m,kit,cap,drum,cube,box,arch,plane,lanterns}){
       const x=cells[0].x+span*(d-1)/2,z=cells[0].z-span*(w-1)/2
       const a=Math.min(w,d)*span+.43,b=Math.max(w,d)*span+.39
       const r=w<d?PI/2:0,h=a*.41
-      put(roof,m.edge,x,eave,z,a,h,b,tint,r,0,0,116)
+      put(roof,m.edge,x,eave,z,a,h,b,tint,r,0,0,1110)
       box(x,eave+h,z,.3,.24,b+.44,m.bronze,bronze,r,94)
       for(let j=0;j<=Math.ceil(b/3.87);j++){
         const k=b*(j/Math.ceil(b/3.87)-.5)
@@ -201,6 +255,24 @@ function buildings({layout,put,m,kit,cap,drum,cube,box,arch,plane,lanterns}){
         }
         if(Math.abs(k)>b*.49)put(kit.spire,m.bronze,px,eave+h,pz,.7,1.86,.7,brass,0,0,0,101)
       }
+      if(barracks.has(id))for(const s of sides){
+        const angle=r+(s<0?PI:0),c=cos(angle),sn=sin(angle)
+        const relief=(g,mat,u,y,v,w,bh,d,color,rz=0)=>
+          put(g,mat,x+u*c+(v+b*.5)*sn,eave+y,z-u*sn+(v+b*.5)*c,w,bh,d,color,angle,0,rz,191)
+        const size=Math.min(2.36,h*.21)
+        relief(cube,m.edge,0,0,0,a+.47,.38,.84,rock)
+        relief(cube,m.bronze,0,.27,.21,a,.107,.56,bronze)
+        relief(kit.ogive,west?m.ruby:m.glass,0,h*.16,.15,size,h*.5,.21,bone)
+        relief(kit.tracery,m.edge,0,h*.16,.337,size,h*.5,.19,rock)
+        relief(kit.archivolt,m.edge,0,h*.16,.5,size,h*.5,.32,bone)
+        for(const d of sides){
+          const angle=d*Math.atan2(h,a*.5)
+          relief(cube,m.edge,d*a*.25,h*.5,.26,Math.hypot(a*.5,h),.43,.68,rock,-angle)
+          relief(cube,m.bronze,d*a*.25,h*.5,.628,Math.hypot(a*.5,h),.132,.109,brass,-angle)
+          relief(kit.lancetHood,m.edge,d*a*.24,.32,.352,a*.117,h*.31,.49,rock)
+          relief(kit.pinnacle,m.edge,d*(a*.5-.29),0,.02,.74,4.35,1,ink)
+        }
+      }
       if(d*w>1){
         const px=x+1.8*cos(r),pz=z-1.8*sin(r)
         box(px,eave+h,pz,.96,4.41,.89,m.stone,rock,0,94)
@@ -209,7 +281,7 @@ function buildings({layout,put,m,kit,cap,drum,cube,box,arch,plane,lanterns}){
     }
   }
   for(const {cell,other,x,z,nx,nz,angle:r,h,port,exit} of layout.walls){
-    if(!indoor.has(cell.id)||other||port||exit)continue
+    if(cell.h<0||!indoor.has(cell.id)||other||port||exit)continue
     const n=(cell.v+cell.u*3+cell.id)%5
     const wall=(u,v,y,w,b,d,mat,c)=>box(x+u*cos(r)+v*nx,h+y,z-u*sin(r)+v*nz,w,b,d,mat,c,r,85)
     for(const s of sides){
@@ -248,7 +320,9 @@ function armouries({layout,put,kit,cube,plane,cap,ring,drum,disc,m,box,lanterns}
     [4,'pikes'],[6,'shields'],[9,'drums'],[11,'shields'],[13,'shields'],[14,'pikes'],
     [17,'harness'],[18,'cart'],[19,'drums'],[23,'shields'],[24,'pikes'],[35,'harness'],
     [36,'shields'],[40,'pikes'],[45,'shields'],[50,'winch'],[51,'drums'],[55,'harness'],
-    [57,'winch'],[61,'pikes'],[63,'shields']
+    [57,'winch'],[61,'pikes'],[63,'shields'],[75,'pikes'],[82,'shields'],[86,'harness'],
+    [119,'pikes'],[124,'harness'],[128,'shields'],[134,'drums'],[140,'harness'],[144,'winch'],
+    [260,'winch'],[265,'shields']
   ])
   for(const {cell,other,x,z,nx,nz,angle:r,port,exit,shortcut} of layout.walls){
     const {id,h}=cell,style=wallTypes.get(id)
@@ -346,6 +420,13 @@ export function buildAvenue(parts){
   buildings(parts)
   armouries(parts)
   skyline(parts)
+  procession(parts)
+  avenueFoundations(parts)
+  ossuary(parts)
+  redoubt(parts)
+  gaol(parts)
+  belfry(parts)
+  const pendulums=escapement(parts),car=winch(parts)
   const gates=avenueMonuments(parts),engines=siege(parts)
-  return dt=>{gates(dt);engines(dt)}
+  return dt=>{gates(dt);engines(dt);pendulums(dt);car(dt)}
 }

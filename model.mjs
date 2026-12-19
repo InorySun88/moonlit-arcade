@@ -51,6 +51,76 @@ function feather(kind,side){
     return [y,section.map(([x,z])=>[x+bow,z])]
   }))
 }
+
+// Both citadels use the same two-centred pointed arch. Width is specified as
+// a half span. The spring line is 48% up. Keep all front planes at local Z=0
+// so the successive archivolts and their reveals mate without double faces.
+function lancet(w=1,h=1,x=0,y=0,n=8){
+  const side=Array.from({length:n+1},(_,i)=>{
+    const a=i*Math.PI/(3*n)
+    return [w*(2*Math.cos(a)-1),h*(.48+.52*Math.sin(a)/Math.sin(Math.PI/3))]
+  })
+  return [[w,0],...side,...side.slice(0,-1).reverse().map(([u,v])=>[-u,v]),[-w,0]]
+    .map(([u,v])=>[x+u,y+v])
+}
+function relief(edge,holes=[]){
+  const path=list=>'['+list.map(p=>'('+p.map(v=>+v.toFixed(6))+')').join()+']'
+  return 'extrude2d('+path(edge)+',holes=['+holes.map(path)+'],z0=-1,z1=0) | rot(90,0,0)'
+}
+const roundel=(x,y,w,h,n=12)=>Array.from({length:n},(_,i)=>{
+  const a=i*2*Math.PI/n
+  return [x+w*Math.sin(a),y+h*Math.cos(a)]
+})
+const trefoil=[0,1,2].map(i=>{
+  const a=i*2*Math.PI/3
+  return roundel(.253*Math.sin(a),.755+.069*Math.cos(a),.181,.05)
+})
+// Throne-room light, 20.8 by 93 m. The upper opening leaves five metal
+// teeth above the long central drop. Each half-path starts and ends on axis.
+const mirrorOpening=half=>[...half,...half.slice(1,-1).reverse().map(([x,y])=>[-x,y])]
+const crownLight=mirrorOpening([
+  [0,.956],[.377,.852],[.649,.738],[.843,.618],[.881,.534],[.582,.513],
+  [.664,.679],[.414,.59],[.331,.759],[.15,.644],[0,.833]
+])
+const dropLight=mirrorOpening([
+  [0,.668],[.092,.493],[.217,.34],[.338,.222],[.363,.145],[.295,.078],[.162,.038],[0,.023]
+])
+const wingLight=[
+  [.174,.527],[.506,.463],[.91,.49],[.914,.031],[.385,.032],[.452,.124],[.419,.247],[.288,.333]
+]
+// Fluted hanging metalwork. The side tails and the centre point are all
+// modelled in the lower edge rather than discarded by a fragment shader.
+const pennon='sheet(['+[0,.327,.766,1].map(t=>{
+  const points=[.073,.136,.232,.156,.077,0,.077,.156,.232,.136,.073]
+  return '['+points.map((v,i)=>{
+    const depth=(.5-.5*Math.cos(i*Math.PI*.8))*(.151-.089*t)
+    return '('+[(i-5)*.2,depth,v+(1-v)*t].map(n=>+n.toFixed(5))+')'
+  })+']'
+})+'], t=.021)'
+const clusteredPier=loft([0,1].map(y=>[y,Array.from({length:16},(_,i)=>{
+  const a=i*Math.PI/8,r=[1,.843,.623,.843][i%4]*(1-.05*y)
+  return [r*Math.sin(a),r*Math.cos(a)]
+})]))
+const counterfort=loft([[0,1,1],[.242,1,1],[.294,.833,.864],[.516,.833,.864],
+  [.556,.724,.692],[.75,.724,.692],[.791,.61,.54],[.929,.61,.54],[1,.476,.33]]
+  .map(([y,w,d])=>[y,[[-w*.74,0],[w*.74,0],[w,.093],[w,d-.094],
+    [w*.712,d],[-w*.712,d],[-w,d-.094],[-w,.093]]]))
+// Projecting stone scroll with a matching raised fillet. Offset the centre
+// line along its normals so both ribs follow the same shrinking spiral.
+function scroll(width){
+  const curve=[[0,1],[.018,.894],[.063,.774],[.133,.673],[.225,.6],[.346,.551],[.47,.532]]
+  for(let i=0;i<=44;i++){
+    const t=i/44,a=Math.PI*(.5-t*3.05),r=.269-.233*t
+    curve.push([.612+r*Math.cos(a),.26+r*Math.sin(a)])
+  }
+  const edge=s=>curve.map(([x,y],i)=>{
+    const a=curve[Math.max(0,i-1)],b=curve[Math.min(curve.length-1,i+1)]
+    const dx=b[0]-a[0],dy=b[1]-a[1]
+    const k=s*width*(1-.741*i/curve.length)/Math.hypot(dx,dy)
+    return [x-dy*k,y+dx*k]
+  })
+  return relief([...edge(1),...edge(-1).reverse()])
+}
 const pieces = {
   // Wardrobe dimensions in centimetres.
   buckle:'box(3.35,0.5,3.1) | bevel(all,0.14,2) | cut(box(2.6,1.2,2.35) | bevel(vertical,0.13,2))',
@@ -142,7 +212,40 @@ const pieces = {
     ]])),
   pawlLink:'extrude2d([(-.021,.08),(.021,.08),(.043,.054),(.043,-.054),(.021,-.08),(-.021,-.08),(-.043,-.054),(-.043,.054)],'+
     'holes=[[(-.014,.06),(.014,.06),(.023,.043),(.023,-.043),(.014,-.06),(-.014,-.06),(-.023,-.043),(-.023,.043)]],'+
-    'z0=-.009,z1=.009) | rot(90,0,0)'
+    'z0=-.009,z1=.009) | rot(90,0,0)',
+
+  // Lower keep and clock tower. The vault, clerestory and flying arches
+  // are solids with cut-through openings, including the trefoil tracery.
+  volute:scroll(.073),scrollFillet:scroll(.018),
+  spandrel:relief([[-1.2,0],...lancet().reverse(),[1.2,0],[1.2,1.07],[-1.2,1.07]]),
+  ogive:relief(lancet()),
+  slit:relief(lancet(1,1,0,0,3)),
+  archivolt:relief([...lancet(1.084,1.041),...lancet(.988,.995).reverse()]),
+  giltRib:relief([...lancet(1.019,1.012),...lancet(.997,1.001).reverse()]),
+  tracery:relief(lancet(),[lancet(.239,.482,-.568,.052,4),lancet(.239,.482,.568,.052,4),lancet(.251,.595,0,.052,4),...trefoil]),
+  regalLight:relief(lancet(),[crownLight,dropLight,wingLight,wingLight.map(([x,y])=>[-x,y]).reverse()]),
+  trefoil:relief(roundel(0,.755,.457,.123,20)),
+  clusteredPier,counterfort,
+  abacus:lathe([[.79,0],[.89,.071],[.89,.195],[.811,.266],[.829,.326],
+    [.972,.626],[1,.672],[1,.782],[.931,.847],[1,.901],[1,1]],8),
+  flyer:relief([[0,0],[.034,0],[.092,.19],[.189,.367],[.344,.52],[.549,.666],
+    [.788,.75],[1,.783],[1,1],[.732,.869],[.413,.679],[.195,.518],[0,.294]],
+    [lancet(.034,.12,.101,.272),lancet(.043,.085,.769,.761),lancet(.047,.126,.899,.799)]),
+  flyerCap:relief([[0,.277],[.195,.504],[.413,.664],[.732,.85],[1,.987],[1,1.033],
+    [.732,.896],[.413,.706],[.195,.545],[0,.324]]),
+  lancetHood:relief([[-1,0],[0,.896],[1,0],[.89,.224],[0,1.139],[-.89,.224]]),
+  cornerShaft:lathe([[1,0],[1,.106],[.943,.121],[.909,.139],[.894,.607],
+    [.938,.616],[.938,.645],[.898,.655],[.873,.91],[.926,.943],[.992,.963],[.992,1]],8),
+  pinnacle:lathe([[1,0],[1,.038],[.892,.071],[.643,.293],[.59,.334],[.614,.359],
+    [.587,.378],[.504,.437],[.314,.602],[.119,.83],[.066,.927],[.019,1]],8),
+  crownMark:relief([[-1,.737],[-.64,.446],[-.448,.805],[-.257,.524],[0,1],
+    [.257,.524],[.448,.805],[.64,.446],[1,.737],[.744,.124],[.744,0],[-.744,0],[-.744,.124]]),
+  brokenBlade:relief([[-.142,0],[.142,0],[.175,.476],[.118,.553],[-.014,.477],[-.161,.627]]),
+  bladeTip:relief([[-.158,.736],[-.02,.588],[.161,.69],[0,1]]),
+  escutcheon:relief([[-1,.949],[-.499,.912],[0,1],[.499,.912],[1,.949],[.927,.522],
+    [.741,.277],[.327,.098],[0,0],[-.327,.098],[-.741,.277],[-.927,.522]]),
+  pennon,
+  dialRim:'pipe(1,.885,.115,segs=32) | rot(90,0,0)'
 }
 const shapes={}
 for(const [name,code] of Object.entries(pieces)){

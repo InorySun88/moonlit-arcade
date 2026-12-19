@@ -218,6 +218,12 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 /* Castle atlas and lift stops */
 #chart{width:min(73rem,96%);overscroll-behavior:contain;scrollbar-width:thin}
 #chartTitle{padding-right:3rem}
+#survey:not([hidden])~*{display:none}
+#survey{text-align:center;color:#c6deed;font-size:.87rem}
+#survey svg{display:block;margin:.7rem auto 0;height:auto;width:min(100%,56dvh);max-height:70dvh;stroke:none;stroke-width:1;fill:none}
+#survey [data-focus]{cursor:pointer}
+#survey g[data-focus]:is(:hover,:focus) rect{fill:#782737;stroke:#ffd184;stroke-width:4}
+#survey button,#landmarks button[aria-controls=survey]{padding:.5em .85em;border:1px solid #c69e62;color:#ffde98;background:#342631}
 #regions{display:grid;grid-template-columns:repeat(9,1fr);margin:0 0 1rem;gap:3px}
 #regions button,#routes button,#towerFloors button{border:1px solid #c9b78c35;background:#07102090;padding:.6em .43em;color:#ced6dc;letter-spacing:.03em}
 #regions button{font-size:clamp(.75rem,1.03vw,.93rem);line-height:1.35;position:relative}
@@ -235,9 +241,12 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #rooms.avenue [data-floor="3"]:not(.here,.found){background:#2c4c45}
 #rooms.avenue [data-floor="4"]:not(.here,.found){background:#4a4344}
 #rooms.avenue [data-floor="5"]:not(.here,.found){background:#54374e}
+#rooms.avenue [data-band="below"]:not(.here,.found){background:#283040;border-color:#786b9b}
+#rooms.avenue [data-band="above"]:not(.here,.found){background:#633842;border-color:#b6745d}
 #rooms .battery{background:#ff7352;width:13px;height:12px;clip-path:polygon(50% 0,100% 100%,0 100%)}
 #rooms .battery.cut{background:#87e7c1}
 #rooms .raised-bridge{background:repeating-linear-gradient(45deg,#623933 0 3px,#321e1e 3px 6px)}
+#rooms .sentry{width:7px;height:7px;background:#ff7251;border-radius:50%;box-shadow:0 0 0 1px #4c1320}
 #rooms .defence{width:97%;height:3px;background:#ff7251;box-shadow:0 0 5px #c83424}
 #rooms .horn{width:11px;height:11px;border:2px solid #72ffd9;border-radius:50%;background:#1e4345}
 #rooms .horn.raised{background:#72ffd9}
@@ -260,6 +269,19 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 body.riding :is(#top,#quick,#touch,#journey,footer,#toast){display:none!important}
 #journey .passage{border-color:#89e4ea;background:linear-gradient(90deg,#081325ef,#183752f7,#081325ef)}
 #journey .passage.second{bottom:calc(var(--dock-height) + 4em)}
+/* The moon can pass directly behind the name and currency on a turn. */
+body[data-region="1"] :is(#top .place,.fieldMenu>span){position:relative;isolation:isolate;text-shadow:0 1px 2px #020716,0 0 4px #020716}
+body[data-region="1"] :is(#top .place,.fieldMenu>span)::before{content:"";position:absolute;inset:-.7em -1em;z-index:-1;background:radial-gradient(ellipse,#050d20ba 30%,transparent 73%);pointer-events:none}
+/* Preserve the sightline through the two prompts at the southern gate. */
+body[data-region="1"] #journey:has(.passage.second) .prompt{bottom:var(--dock-height);left:66%}
+body[data-region="1"] #journey:has(.passage.second) .passage.second{left:34%}
+@media(max-aspect-ratio:91/100){
+  body[data-region="1"] #room{font-size:clamp(.73rem,3.43vw,1.1rem);letter-spacing:0}
+  body[data-region="1"] #modeLabel{font-size:clamp(9px,2.52vw,12px)}
+  body[data-region="1"] #top nav .circle{width:clamp(32px,9.6vw,42px);height:clamp(32px,9.6vw,42px)}
+  body[data-region="1"] #journey:has(.passage.second) .prompt{left:80%;max-width:32vw;padding:.8em .48em;letter-spacing:.02em;font-size:clamp(12px,3.5vw,16px);min-height:44px}
+  body[data-region="1"] #journey:has(.passage.second) .passage.second{left:20%}
+}
 @media(max-width:960px){
   #regions{grid-template-columns:repeat(3,1fr);margin-bottom:.68rem}
   #regions button{padding:.65em .1em;font-size:.82rem}

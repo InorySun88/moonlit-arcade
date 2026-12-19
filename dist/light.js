@@ -13,6 +13,19 @@ float noise2(vec2 p){
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
 `
+// Long, wind-sheared layers in world space. The same cloud crosses the
+// sky, the clock and the royal chamber even as the viewer moves below it.
+const ridgeMist=noise+`
+float vapour(vec3 eye,vec3 ray,float distanceToSurface,float time){
+  if(ray.y<.035||distanceToSurface<174.||eye.y>378.)return 0.;
+  float hit=(273.-eye.y)/ray.y;
+  vec2 uv=(eye.xz+hit*ray.xz)*vec2(.0042,.0091)+vec2(-.006,.002)*time;
+  float cloud=.52*noise2(uv)+.3*noise2(uv*2.71)+.18*noise2(uv*7.48);
+  float depth=eye.z+hit*ray.z+(.5-cloud)*231.;
+  float bank=smoothstep(-1080.,-842.,depth)*(1.-smoothstep(-744.,-557.,depth));
+  return bank*smoothstep(.21,.67,cloud)*smoothstep(hit-126.,hit+65.,distanceToSurface);
+}
+`
 const vertex=`
 varying vec3 P, N, tint;
 varying vec2 UV;
@@ -64,7 +77,7 @@ uniform mat4 mirrorMatrix,lightMatrix;
 uniform vec3 moon,lamps[10],torchPos,torchDir,hero,haze;
 uniform float district;
 uniform float time,torch,limit,wet,plane,shadowSize,indoors;
-`+noise+`
+`+ridgeMist+`
 float visible(vec3 p){
   vec3 coord=(lightMatrix*vec4(p,1.)).xyz*.5+.5;
   float border=max(abs(coord.x-.5),abs(coord.y-.5));
@@ -86,7 +99,7 @@ void main(){
   vec3 dir=cameraPosition-P;
   float dist=length(dir);
   vec3 v=dir/dist;
-  bool avenue=district==1.&&P.x<140.;
+  bool avenue=district==1.&&(P.x<140.||P.z< -39.);
   vec3 albedo=tint;
   vec3 extra=vec3(0.);
   float gloss=26.,spec=.048,ao=1.,puddle=0.;
@@ -115,11 +128,16 @@ void main(){
     coord=P.xz*.64+P.y*.321;
   #endif
   #ifdef TEXTURED
+    #ifdef RUBY
+      // Emissive lancets use a single pane across the full [-1,1] arch.
+      if(tint.r>1.)coord.x=coord.x*.5+.5;
+    #endif
     vec3 tex=texture2D(pattern,coord).rgb;
     #ifdef GLASS
       extra=tex*vec3(.9,1.41,1.76)*.83;
       #ifdef RUBY
         extra=tex.bgr*vec3(1.26,.46,.581);
+        if(tint.r>1.)extra=tint*(.23+2.42*tex.bgr)+vec3(1.,.59,.31)*tex.r*tex.g;
       #endif
       albedo*=.17;
     #else
@@ -188,9 +206,14 @@ void main(){
   vec3 lit=fill*ao*mix(vec3(1.),haze,.45);
   vec3 silver=vec3(.58,.84,1.22);
   if(avenue){
-    lit=ao*mix(vec3(.155,.155,.186),vec3(.36,.48,.55),n.y*.5+.5);
-    silver=vec3(1.13,.788,.477);
-    lit+=vec3(.46,.25,.16)*max(0.,dot(n,vec3(-.34,.11,.93)));
+    lit=ao*mix(vec3(.068,.103,.183),vec3(.259,.416,.742),n.y*.5+.5);
+    silver=vec3(.68,.92,1.56);
+    lit+=vec3(.147,.214,.331)*max(0.,dot(n,vec3(-.34,.11,.93)));
+    // Moonlit ribs and roof edges stay legible against the indigo stone.
+    float skyLight=smoothstep(5.,76.,P.y);
+    lit*=mix(vec3(1.),vec3(.64,.69,.76),skyLight);
+    lit+=vec3(.498,.73,1.286)*skyLight*max(0.,dot(n,vec3(-.81,.42,-.33)));
+    extra+=fres*fres*vec3(.036,.06,.119)*skyLight;
     #ifdef BRASS
       extra+=fres*vec3(.45,.285,.135);
     #endif
@@ -241,23 +264,38 @@ void main(){
   #ifdef LUMEN
     color=tint*(1.+.099*sin(time*9.+P.x*2.47+P.z*2.08));
   #endif
-  float valley=1.-smoothstep(-6.,1.4,P.y-plane);
-  float ground=1.-smoothstep(-.28,1.53,P.y-plane);
+  // Keep valley fog at street level instead of pulling it up to the player
+  // when looking down from the ninety-metre redoubt.
+  float datum=avenue?min(plane,0.):plane;
+  float valley=1.-smoothstep(avenue?-26.:-6.,1.4,P.y-datum);
+  float ground=1.-smoothstep(-.28,1.53,P.y-datum);
   float drift=noise2(P.xz*.18+time*vec2(.046,-.025));
   float density=.000479+.00014*drift;
-  if(avenue)density*=.018;
+  if(avenue)density*=.0024;
   float fog=(1.-exp(-density*dist*dist))*.79;
   fog+=ground*.36*smoothstep(1.,18.,dist)*drift+.11*valley;
   vec3 mist=mix(vec3(.034,.066,.127),vec3(.092,.173,.317),smoothstep(-.22,.6,-v.y));
   if(avenue){
-    mist=mix(vec3(.032,.071,.093),vec3(.082,.136,.176),smoothstep(-.25,.3,-v.y));
-    fog+=.34*(1.-smoothstep(1.,15.,P.y))*smoothstep(40.,120.,dist);
+    float horizon=1.-smoothstep(0.,.47,abs(v.y+.06));
+    mist=mix(vec3(.036,.062,.136),vec3(.099,.177,.309),horizon);
+    float height=P.y-datum;
+    fog+=.39*(1.-smoothstep(-7.,43.,height))*smoothstep(35.,278.,dist);
+    fog+=.13*smoothstep(25.,185.,dist)+.17*(1.-smoothstep(-31.,.9,height));
+    // Keep the palace above the cloud bank legible at over 1.3 km.
+    fog*=1.-.37*smoothstep(530.,756.,height);
+    float backlight=smoothstep(.08,.41,-v.y)*smoothstep(120.,570.,dist);
+    mist=mix(mist,vec3(.187,.257,.51),.43*backlight);
+    if(plane<0.)mist=mix(mist,vec3(.013,.033,.045),smoothstep(0.,29.,-plane));
   }
   #if defined(GLASS) || defined(LUMEN)
-    fog*=.51;
+    fog*=avenue?mix(.51,.77,smoothstep(344.,804.,dist)):.51;
   #endif
   mist+=vec3(.041,.068,.107)*valley;
   color=mix(color,mist*haze,min(.96,fog));
+  if(avenue){
+    float veil=vapour(cameraPosition,-v,dist,time)*mix(.86,.41,smoothstep(371.,425.,P.y));
+    color=mix(color,vec3(.233,.345,.616),veil);
+  }
   gl_FragColor=vec4(color,1.);
 }`
 
@@ -277,10 +315,10 @@ export function lighting(scene,tex){
     artworks:[0,1,2,3].map(i=>make('PICTURE',tex['painting'+i]))
   }
   const sky=new T.Mesh(new T.SphereGeometry(144,64,24),new T.ShaderMaterial({
-    uniforms:{haze:U.haze,district:U.district,vesper:{value:tex.vesper},image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
+    uniforms:{time:U.time,haze:U.haze,district:U.district,vesper:{value:tex.vesper},image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 ray;
     void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
-    fragmentShader:`varying vec3 ray;uniform vec3 haze;uniform sampler2D image,vesper;uniform float stage,district;
+    fragmentShader:ridgeMist+`varying vec3 ray;uniform vec3 haze;uniform sampler2D image,vesper;uniform float stage,district,time;
     void main(){
       vec3 d=normalize(ray);
       float a=atan(d.x,-d.z)-(stage>.5?0.:.91);
@@ -288,11 +326,24 @@ export function lighting(scene,tex){
       float alt=asin(clamp(d.y,-1.,1.))+(stage>.5?.083:0.);
       if(district==1.&&stage<.5){
         float az=atan(d.x,-d.z);
-        vec2 st=vec2(1.-abs(mod(.5+az*.63662,2.)-1.),clamp(.207+1.24*alt,.003,.997));
-        vec3 sunset=texture2D(vesper,st).rgb;
-        sunset=mix(sunset,vec3(.011,.045,.061),smoothstep(.48,.78,alt));
-        sunset=mix(vec3(.036,.072,.084),sunset,smoothstep(-.175,-.03,alt));
-        gl_FragColor=vec4(sunset*1.19,1.);
+        float t=.164+.83*alt;
+        if(t>.72)t=.72+.275*(1.-exp(-3.64*(t-.72)));
+        vec2 st=vec2(1.-abs(mod(.554+az*.63662,2.)-1.),clamp(t,.003,.997));
+        vec3 night=texture2D(vesper,st).rgb;
+        vec3 moon=normalize(vec3(.279,.592,-1.));
+        float r=distance(d,moon),glow=exp(-r*8.);
+        float lit=dot(night,vec3(.259,.58,.161));
+        // A single eclipsed moon, independent of the panorama's wrapped edges.
+        float disk=1.-smoothstep(.046,.048,r);
+        float eclipse=smoothstep(.039,.041,distance(d,normalize(moon+vec3(.013,.006,0.))));
+        night=night*1.33+vec3(.235,.36,.692)*(.12+1.57*lit)*glow;
+        night+=vec3(.726,1.12,1.58)*disk*(.19+2.81*eclipse)*(.45+lit);
+        // Blend into a polar projection before the azimuth degenerates.
+        vec3 zenith=texture2D(vesper,vec2(.352,.684)+d.xz*.34).rgb;
+        night=mix(night,zenith*.54+vec3(.006,.014,.041),smoothstep(.696,1.28,alt));
+        night=mix(vec3(.021,.043,.087),night,smoothstep(-.198,-.047,alt));
+        night=mix(night,vec3(.233,.345,.616),vapour(cameraPosition,d,3100.,time)*.86);
+        gl_FragColor=vec4(night,1.);
         return;
       }
       float u=.5+a/1.468;

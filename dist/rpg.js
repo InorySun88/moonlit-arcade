@@ -290,17 +290,17 @@ export function createJourney(world,entry,storage,seed){
     return patrolPose(map,post,lanes.get(post),t)
   }
   let armed=null
-  function fieldContact(player,yaw,t,strike=false){
+  function fieldContact(player,attackYaw,cameraYaw,t,strike=false){
     if(!armed||armed!==location||!ready||s.battle||receipt||s.gameOver)return
-    const who=fieldInitiative(map,player,guardPose(armed,t),yaw,strike)
-    if(who)return fight(who)
+    const who=fieldInitiative(map,player,guardPose(armed,t),attackYaw,strike)
+    if(who)return fight(who,player,cameraYaw)
   }
   function wakePost(r,p){
     if(!physical(r,p))return false
     armed=location
     return true
   }
-  function fight(initiative){
+  function fight(initiative,position,cameraYaw){
     const r=current(),p=X.pending(s,r)
     if(!p&&!isLord(r))return {ok:false,reason:'没有遭遇'}
     const reason=bossReason()
@@ -330,7 +330,9 @@ export function createJourney(world,entry,storage,seed){
         G.fieldOpening(s,initiative)
         if(!s.battle&&s.gameOver)receipt={...s.lastBattle,outcome:'lose'}
       }
-      save()
+      // Normal field combat returns to the contact point, not the previous cell save.
+      // Keep defeat on the separate checkpoint, and do not write anything on a miss.
+      save(position,cameraYaw)
     }
     return result
   }

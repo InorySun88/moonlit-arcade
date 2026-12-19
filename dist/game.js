@@ -548,7 +548,7 @@ async function boot(){
         if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
-            const opened=trip.fieldContact(player,PI-heading,time,fieldStrike)
+            const opened=trip.fieldContact(player,PI-heading,yaw,time,fieldStrike)
             if(opened?.ok)play.begin()
           }
           const hit=trip.barrage(player,dt)

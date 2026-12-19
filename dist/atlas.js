@@ -2,6 +2,7 @@ import {regions,foxHall,districtOrder} from './regions.js'
 import {formations} from './avenue-plan.js'
 import {avenueSurvey,cellarFrame,cellarDiagram} from './avenue-map.js'
 import {span} from './area.js'
+import {rise,decks} from './tower.js'
 const $=id=>document.getElementById(id)
 function button(parent,label,action){
   const b=document.createElement('button')
@@ -12,6 +13,138 @@ function button(parent,label,action){
 }
 
 export const floorLabel=level=>level<1?'B'+(1-level):level+'F'
+
+// A cellar route sample can span several treads on opposite sides of a floor boundary.
+export function floorAt(map,tile,x,z,y){
+  if(map.vintage&&tile)return 1+Math.round(map.floor(x,z,false,y)/rise)
+  return tile?.level??tile?.zone?.level
+}
+
+// Match the orientation of the room picker, including the older west-up plans.
+const northUp=area=>area.area.id<=1||!!area.vintage
+
+export function minimap(){
+  const button=$('minimap'),ctx=button.firstElementChild.getContext('2d')
+  const ground=document.createElement('canvas'),g=ground.getContext('2d')
+  ground.width=ground.height=512
+  g.scale(4,4)
+  const flights=decks.filter(d=>d.flight).map(d=>({base:d.h,h:d.h+rise,x:d.x1,z:(d.z0+d.z1)/2,
+    dx:1,dz:0,width:d.z1-d.z0,length:d.x1-d.x0}))
+  const scale=30/span,pi=Math.PI
+  let cache,previous,route
+  return (map,focus,room,level,player,heading,yaw,tree,gates)=>{
+    const {x,z}=focus,cx=Math.round(x/span)*span,cz=Math.round(z/span)*span
+    const key=[map.area.id,room,level,cx,cz,gates].join('/')
+    const frame=[key,x,z,focus===player,heading,yaw].join('/')
+    if(frame===previous&&tree===route)return
+    previous=frame;route=tree
+    const h=(level-1)*rise,rotation=northUp(map)?0:pi/2
+    // Sample the same footprint as walk(), only when crossing a cell or opening a gate.
+    if(cache!==key){
+      cache=key
+      button.classList.toggle('turned',!!rotation)
+      button.lastElementChild.textContent=floorLabel(level)
+      g.clearRect(0,0,128,128)
+      for(let j=0;j<128;j++)for(let i=0;i<128;i++){
+        const u=cx+(i-63.5)*span/16,v=cz+(j-63.5)*span/16
+        const t=map.at(u,v,h)
+        if(floorAt(map,t,u,v,h)!==level||!map.clear(u,v,.29,0,h))continue
+        g.fillStyle=(t.tower?-2:t.id)===room?'#728fa2':'#425b71'
+        g.fillRect(i,j,1,1)
+      }
+      g.globalCompositeOperation='source-atop'
+      g.fillStyle='#b5dff927'
+      for(let n=8;n<128;n+=16){g.fillRect(n,0,.45,128);g.fillRect(0,n,128,.45)}
+      g.globalCompositeOperation='source-over'
+      for(const s of map.area.id?map.steps:map.steps.concat(flights)){
+        // A single diagonal flight can cross several storeys in the cellar.
+        const floors=Math.round((s.h-s.base)/rise),below=Math.round((s.h-h)/rise)
+        if(below<0||below>floors)continue
+        const run=s.length/floors,x=s.x-cx-s.dx*run*below,z=s.z-cz-s.dz*run*below
+        if(Math.hypot(x,z)>5*span)continue
+        const angle=Math.atan2(s.dz,s.dx),w=s.width*16/span,l=run*16/span
+        for(const up of [true,false]){
+          if(up?below===0:below===floors)continue
+          g.save()
+          g.translate(64+x*16/span,64+z*16/span)
+          g.rotate(up?angle:angle+pi)
+          g.fillStyle='#112538';g.fillRect(0,-w/2,l,w)
+          g.fillStyle=up?'#99f6e5':'#edb788'
+          for(let k=1;k<6;k++)g.fillRect(k*l/6-.5,-w/2,1,w)
+          g.translate(l+3.2,0)
+          g.rotate(-rotation-angle)
+          g.strokeStyle=g.fillStyle
+          g.fillStyle='#071326';g.beginPath();g.arc(0,0,5,0,2*pi);g.fill()
+          g.lineWidth=.5;g.stroke()
+          g.lineWidth=1.3;g.lineJoin='round'
+          g.beginPath();g.moveTo(-2.6,0);g.lineTo(0,-2.8);g.lineTo(2.6,0)
+          g.moveTo(0,-2.8);g.lineTo(0,3);g.stroke()
+          g.restore()
+        }
+      }
+      const stop=map.lift.stops[level-1]
+      if(stop){
+        g.save()
+        g.translate(64+(stop.x-cx)*16/span,64+(stop.z-cz)*16/span)
+        g.rotate(-rotation)
+        g.fillStyle='#071326';g.fillRect(-4,-5,8,10)
+        g.strokeStyle='#ffe2a2';g.lineWidth=1
+        g.beginPath();g.moveTo(0,-3.5);g.lineTo(0,3.5)
+        for(const d of [-1,1]){g.moveTo(-2.3,d);g.lineTo(0,3.5*d);g.lineTo(2.3,d)}
+        g.stroke();g.restore()
+      }
+      function barrier({x,z},w,d,angle=0){
+        const rx=Math.max(1.5,w*16/span),rz=Math.max(1.5,d*16/span)
+        g.save()
+        g.translate(64+(x-cx)*16/span,64+(z-cz)*16/span)
+        g.rotate(-angle)
+        g.beginPath();g.rect(-rx,-rz,rx*2,rz*2)
+        g.lineWidth=1.6;g.strokeStyle='#350e1b';g.stroke()
+        g.fillStyle='#ff3648';g.fill()
+        g.restore()
+      }
+      for(const b of map.blocks)if(b.gate&&!b.gate.open&&(b.layer??map.at(b.x,b.z,h)?.h)===h)barrier(b,b.rx,b.rz)
+      if(map.vintage){
+        const {runs,tide}=map.vintage
+        for(const r of runs)if(r.gate&&!r.gate.open&&r.gate.edge.h===h){
+          barrier(r.gate.edge,r.width/2,0,r.angle)
+          if(r.bridge)barrier(r.head,r.width/2,0,r.angle)
+        }
+        if(!tide.open&&tide.trigger.h===h)barrier(map.walls.find(w=>w.cell===tide.trigger),2.6,0)
+      }
+    }
+    ctx.setTransform(2,0,0,2,180,180)
+    ctx.clearRect(-90,-90,180,180)
+    ctx.rotate(rotation)
+    ctx.drawImage(ground,(cx-x)*scale-120,(cz-z)*scale-120,240,240)
+    ctx.save();ctx.rotate(yaw)
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,60,-pi/2-.47,-pi/2+.47);ctx.closePath()
+    ctx.fillStyle='#61dbff55';ctx.fill()
+    ctx.strokeStyle='#9ceaff';ctx.lineWidth=1.6;ctx.stroke()
+    ctx.restore()
+    if(tree){
+      let t=map.at(x,z,focus.y)
+      ctx.beginPath();ctx.moveTo(0,0)
+      while(t=tree.get(t)?.to){
+        ctx.lineTo((t.x-x)*scale,(t.z-z)*scale)
+        if((t.level??t.zone.level)!==level||Math.hypot(t.x-x,t.z-z)>3*span)break
+      }
+      ctx.lineWidth=5;ctx.strokeStyle='#112032';ctx.stroke()
+      ctx.lineWidth=3;ctx.strokeStyle='#ffe094';ctx.stroke()
+    }
+    if(focus!==player){
+      ctx.fillStyle='#9ceaff';ctx.beginPath();ctx.arc(0,0,4,0,2*pi);ctx.fill()
+      if(!player)return
+      const at=map.at(player.x,player.z,player.y)
+      if(floorAt(map,at,player.x,player.z,player.y)!==level)return
+      ctx.translate((player.x-x)*scale,(player.z-z)*scale)
+    }
+    ctx.rotate(pi-heading)
+    ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,8);ctx.lineTo(0,5);ctx.lineTo(-8,8);ctx.closePath()
+    ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle='#091423';ctx.stroke()
+    ctx.fillStyle='#ffda74';ctx.fill()
+  }
+}
 
 // Draw irregular rooms as joined cells so the empty parts of their bounds remain clickable.
 function shape(b,z){
@@ -53,7 +186,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     survey.replaceChildren()
     const area=trip.area(id),all=Array.from(area.zones.values()),local=id===active
     // North is up on the avenue. Only rotate display bounds, never travel coordinates.
-    const authored=id<=1||!!area.vintage
+    const authored=northUp(area)
     const plan=!authored||area.vintage?all:all.map(z=>({...z,u:z.v,v:-z.u-z.w,w:z.d,d:z.w,
       cells:z.cells.map(c=>({u:c.v,v:-c.u-1}))}))
     const here=local?currentRoom:-1,seen=n=>visited[id+':'+n]

@@ -52,7 +52,8 @@ function height(run,d,tread){
   if(!s)return run.a.h
   const f=clamp((d-(run.length-s.length)/2)/s.length,0,1)
   const t=run.a.h===s.base?f:1-f
-  return s.base+(tread?Math.floor(t*s.count)*.16:t*(s.h-s.base))
+  // The foot rests on top of each slab. Walking still follows the continuous grade.
+  return s.base+(tread?Math.ceil(t*s.count)*.16:t*(s.h-s.base))
 }
 const locks=[
   [33,7,33,'降下货栈梯'],[95,1,95,'抽开运桶暗栓'],[67,54,67,'揭开滤网'],

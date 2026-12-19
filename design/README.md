@@ -19,7 +19,7 @@
 - 西墙关风、东楼倒爵后能从正面推开内城大门。两翼可以按任意顺序完成。
 - 从沉桶窟放下配重，能穿过猩红酒窖南段，打开鹰门桥下的运酒暗门。从大道向南折返可抽掉大门内闩，无需操作两翼。
 
-**[第三区猩红酒窖](03-scarlet-cellar/README.md)**的南段 29 间保留在外墙地图。拉开运酒暗门后，可从 527 水脉沉闸进入北窖。放气室泄压、内城大门已开且进过大道，方可从北窖升起逆潮闸，往返地下水脉。见[交互草图](03-scarlet-cellar/proposal/plan.html)、[实装平面](03-scarlet-cellar/routes.svg)、[纵剖面](03-scarlet-cellar/structure.svg)与[通行实测](03-scarlet-cellar/acceptance.md)。
+**[第三区猩红酒窖](03-scarlet-cellar/README.md)**的南段 29 间保留在外墙地图。拉开运酒暗门后，可从 527 水脉沉闸进入北窖。放气室泄压、内城大门已开且进过大道，方可从北窖升起逆潮闸，往返地下水脉。见[分层方格图](03-scarlet-cellar/proposal/plan.html)、[实装平面](03-scarlet-cellar/routes.svg)、[纵剖面](03-scarlet-cellar/structure.svg)与[通行实测](03-scarlet-cellar/acceptance.md)。
 
 地图显示十三区规划号，礼拜堂仍在原存档位置，显示为 04。05、06、08 暂无独立地图。11、12、13 暂用原时计塔、浮游庭园、最上层承接。
 

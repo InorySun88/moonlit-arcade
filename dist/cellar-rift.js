@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {PI,tau,sin,cos,V,clamp,fade,random,grid} from './geometry.js'
+import {PI,tau,sin,cos,V,fade,random,grid,join} from './geometry.js'
 import {front} from './outer-gate.js'
 import {mechanisms} from './outer-cellar.js'
 import {moving,place} from './outer-east.js'
@@ -9,18 +9,20 @@ const bronze=0x966739,salt=0x669799,claret=0x6a2033
 const honey=new T.Color(3.46,1.28,.32),ice=new T.Color(.392,1.21,1.8),wine=new T.Color(2.29,.133,.118)
 const brass=new T.Color(1.76,.686,.195),copper=new T.Color(.77,.289,.073)
 const sides=[-1,1],wellX=-22.8,wellZ=-486.4
+const bay=7.6,X=i=>wellX+bay*i,Z=j=>wellZ+bay*(40-j)
+const oak=0x70412d,tar=0x38282a
 
 // The deck and its underside turn together. The cables reel out from fixed
 // sheaves and track the moving eyes on the deck, even between keyframes.
-function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch},run){
+function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},run){
   const {actor,finish}=mechanisms({scene,moving,place})
   const {angle,width:w,length,gate}=run
   const h=run.a.h,half=length*.5,reach=half*.83,top=Math.min(23,half*.83)
-  // The nearest valid interaction is 6.95 m away. Seat the leaves before a
-  // sprint (4.15 m/s) can reach the north hinge.
+  // The trigger is on the north winch landing, one and a half bays
+  // from the pivot. The leaves seat before a sprint can reach the bridge.
   const seconds=1.56
   const lift=t=>1.29*(1-fade(t,0,1))
-  const n=Math.ceil(half/1.13),bay=half/3
+  const n=Math.ceil(half/1.13),crossings=[0,11.28,17.04,half]
   const planks=[new T.Color(.281,.062,.028),new T.Color(.39,.103,.034)]
   const grain=new T.Color(.142,.026,.014),rand=random(541)
   for(const end of [0,1]){
@@ -43,18 +45,19 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch},run){
       }
       if(j%3===0)leaf(cube,m.bronze,0,-.49,p,w,.45,.32,coal)
     }
-    leaf(cube,m.plain,0,-.38,half/2,w,.21,half,coal)
+    leaf(cube,m.plain,0,-.38,half/2,w,.21,half+.084,coal)
     leaf(cube,m.bronze,0,-.46,half-.17,w,.92,.34,brass)
     // These are shallow inlays in the walking surface. The first crossing
     // becomes the lock's heraldic face when the deck stands upright.
     for(let j=0;j<3;j++){
-      const p=bay*(j+.5),span=w*.77,spanZ=bay-.94,len=Math.hypot(span,spanZ)
+      const from=crossings[j],size=crossings[j+1]-from
+      const p=from+size*.5,span=w*.77,spanZ=size-.94,len=Math.hypot(span,spanZ)
       for(const s of sides){
         const tilt=s*Math.atan2(span,spanZ)
         leaf(cube,m.bronze,0,.012+s*.002,p,.53,.029,len,brass,0,tilt)
         leaf(cube,m.glow,0,.032+s*.002,p,.067,.006,len,copper,0,tilt)
-        leaf(cube,m.bronze,s*span/2,.018,p,.41,.044,bay,brass)
-        leaf(cube,m.glow,s*(span/2+.13),.044,p,.063,.009,bay,honey)
+        leaf(cube,m.bronze,s*span/2,.018,p,.41,.044,size,brass)
+        leaf(cube,m.glow,s*(span/2+.13),.044,p,.063,.009,size,honey)
         for(let k=0;k<11;k++){
           const v=p+spanZ*(k/10-.5)
           leaf(drum,m.bronze,s*span/2,.058,v,.108,.056,.108,bronze)
@@ -84,6 +87,7 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch},run){
       q(kit.ratchet,m.bronze,a-s*1.32,top,2,2.91,2.91,2.91,gilt,PI/2,0,0,104)
       q(kit.garnet,m.glow,a,2.1,.68,.36,1.58,.43,honey,0,0,0,144)
       q(kit.clusteredPier,m.edge,a,-1.75,-1.32,.94,8.42,.94,ash,0,0,0,185)
+      layout.block(x+a*cos(yaw),z-1.32*cos(yaw),.95,1.12,6.67).layer=h
       q(cube,m.bronze,a,6.49,.37,1.97,.53,5.21,brass,0,0,0,177)
       q(kit.garnet,m.glow,a,2.22,-2.4,.34,2.95,.27,wine,0,0,0,142)
       lanterns.push(V(x+a*cos(yaw),h+2.8,z-a*sin(yaw)))
@@ -113,70 +117,120 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch},run){
 }
 
 export function rift(parts){
-  const {layout,kit,m,put,box,cube,plane,arch,ring,disc}=parts
-  const {halls,runs}=layout.vintage
+  const {layout,kit,m,put,box,cube,plane,arch,ring,disc,drum}=parts
+  const tiles=[...layout.tiles.values()]
   // Continuous bedrock behind the broken masonry. Only the three surveyed
   // shafts pierce it. Long oblique views through a tunnel must stay indoors.
   const roof=new T.Shape().moveTo(-580,76).lineTo(700,76).lineTo(700,1220).lineTo(-580,1220).closePath()
-  // A vertical section can intersect several routes. Keep every opening,
-  // including those below a bridge or halfway along a diagonal flight.
-  function wall(x,z,r,lo,hi,build){
-    const cuts=[]
-    for(const t of halls)if((t.x-x)**2+(t.z-z)**2<(r+t.r)**2)cuts.push([t.h-1,t.h+10])
-    for(const run of runs){
-      const {a,b,dx,dz,width,length,step}=run
-      const d=(x-run.x)*dx+(z-run.z)*dz,v=Math.max(0,Math.abs((x-run.x)*dz-(z-run.z)*dx)-width/2)
-      if(v>r||d< -r||d>length+r)continue
-      const pad=(length-(step?.length||0))/2,span=Math.sqrt(r*r-v*v)
-      const at=k=>step?a.h+(b.h-a.h)*clamp((k-pad)/step.length):a.h
-      const s=at(d-span),t=at(d+span)
-      cuts.push([Math.min(s,t)-1.6,Math.max(s,t)+(run.bridge?length*.5+2:10)])
+  // Rectangular retaining walls are split at each floor crossing. Two
+  // doors can share a bay at different heights, as can a stair and a sill.
+  function envelope(i0,i1,j0,j1,bed,top,well){
+    const x=X((i0+i1)/2),z=Z((j0+j1)/2),w=(i1-i0+1)*bay,d=(j1-j0+1)*bay
+    box(x,top+1,z,w+1,2,d+1,m.stone,lead,0,328)
+    box(x,bed-1,z,w+1,1.8,d+1,m.stone,coal,0,328)
+    put(plane,m.tide,x,bed,z,w,d,1,well?0x9a152c:0x19424d,0,-PI/2,0,316)
+    const local=tiles.filter(t=>t.i>=i0-1&&t.i<=i1+1&&t.j>=j0-1&&t.j<=j1+1)
+    function panel(px,pz,r,index){
+      const q=front(put,px,0,pz,r)
+      const cuts=[]
+      for(const t of local)if(Math.abs(t.x-px)<4&&Math.abs(t.z-pz)<4){
+        const d=t.step?4:0
+        cuts.push([t.h-1.1-d,t.h+9.6+d])
+      }
+      function fill(lo,hi){
+        if(hi-lo<.05)return
+        q(cube,m.stone,0,(lo+hi)/2,-.12,bay+.028,hi-lo,.93,lead,0,0,0,287)
+        q(cube,m.plain,0,(lo+hi)/2,.45,.48,hi-lo,.41,index%3===1?oak:tar,0,0,0,166)
+        if(index%4===1&&hi-lo>7){
+          for(const s of sides){
+            const u=.81*s,r=s<0?.367:.217
+            q(drum,m.bronze,u,(lo+hi)/2,.9,r,hi-lo,r,s<0?0xbd6a40:salt,0,0,0,166)
+            for(const v of [lo+.11,hi-.11])q(drum,m.bronze,u,v,.56,r+.041,.84,r+.041,bronze,0,PI/2,0,136)
+            for(let v=hi-.48;v>lo+.34;v-=5.6){
+              q(drum,m.bronze,u,v,.9,r+.094,.267,r+.094,gilt,0,0,0,107)
+              q(cube,m.plain,u,v,.54,2*r+.136,.179,.86,tar,0,0,0,81)
+            }
+          }
+        }
+        for(let y=hi-12;y>lo;y-=12){
+          q(cube,m.edge,0,y,.48,bay+.04,.84,.85,ash,0,0,0,172)
+          q(cube,m.bronze,0,y+.45,.51,bay+.02,.113,.93,bronze,0,0,0,147)
+          if(index%3===0){
+            q(kit.slit,m.glow,0,y+.64,.67,1.93,8.72,.14,well?new T.Color(.61,.094,.04):new T.Color(.079,.26,.32),0,0,0,197)
+            q(kit.tracery,m.stone,0,y+.64,.82,2.11,8.98,.23,ash,0,0,0,181)
+            q(kit.archivolt,m.bronze,0,y+.62,.96,2.11,8.98,.39,bronze,0,0,0,173)
+          }
+        }
+      }
+      let lo=bed-1
+      for(const [a,b] of cuts.sort((a,b)=>a[0]-b[0])){
+        fill(lo,Math.min(top,a))
+        lo=Math.max(lo,b)
+      }
+      fill(lo,top)
     }
-    for(const [base,top] of cuts.sort((a,b)=>a[0]-b[0])){
-      if(base>lo+.05)build(lo,Math.min(base,hi))
-      lo=Math.max(lo,top)
-      if(lo>=hi)return
+    for(let i=i0;i<=i1;i++){
+      panel(X(i),Z(j0-.5),PI,i)
+      panel(X(i),Z(j1+.5),0,i)
     }
-    if(hi>lo+.05)build(lo,hi)
+    for(let j=j0;j<=j1;j++){
+      panel(X(i0-.5),Z(j),PI/2,j)
+      panel(X(i1+.5),Z(j),-PI/2,j)
+    }
+  }
+
+  // The beams follow only exposed deck edges. A second walk below the
+  // landing gets a cantilever rather than a post through its floor.
+  function shores(){
+    const apron=join([
+      cube.clone().scale(bay,.55,.62).translate(0,-.78,-.13),
+      ...sides.map(s=>cube.clone().scale(.44,.53,1.53).translate(s*2.42,-1.13,-.47))
+    ])
+    const frame=join(sides.map(s=>cube.clone().scale(.31,4.1,.36)
+      .rotateZ(-s*.7).translate(s*1.31,-2.81,-.38)))
+    const low=tiles.filter(t=>t.open==='rift'||t.open==='well')
+    for(const w of layout.walls){
+      const {cell,x,z,h,angle,nx,nz,open}=w
+      if(open==='sky'){
+        // The overhead oval can be larger than the viewing gallery.
+        // Retain the stone vault below with a sill low enough to see out.
+        const q=front(put,x,h,z,angle+PI)
+        const H=cell.id===27&&nx>0?6.54:Math.max(8,-h-5)
+        q(cube,m.stone,0,H/2-1.1,-.48,bay+.04,H+2.2,.75,lead,0,0,0,157)
+        q(cube,m.edge,0,H,-.42,bay+.09,.35,1.04,ash,0,0,0,126)
+        q(cube,m.plain,0,1.63,-.37,bay+.07,.21,.977,oak,0,0,0,93)
+        q(kit.clusteredPier,m.edge,-3.64,0,-.19,.36,H,.38,ash,0,0,0,101)
+        continue
+      }
+      if((open!=='well'&&open!=='rift')||cell.step||cell.id===6)continue
+      const q=front(put,x,h,z,angle)
+      q(apron,m.plain,0,0,0,1,1,1,oak,0,0,0,132)
+      q(cube,m.bronze,0,-.633,.202,bay,.148,.09,bronze,0,0,0,101)
+      const bed=open==='well'?-156:-137
+      const below=low.some(t=>t.h<h-1&&Math.abs(t.x-x)<4.3&&Math.abs(t.z-z)<4.3)
+      if(!below&&(cell.i+nz+cell.j+nx)%2===0){
+        const H=h-bed-.72
+        q(cube,m.stone,0,-H*.5-.72,-.38,1.15,H,1.1,ash,0,0,0,187)
+        if(H>8){
+          q(frame,m.plain,0,0,0,1,1,1,oak,0,0,0,139)
+          for(let y=-4.53;y>-H;y-=9.5)q(cube,m.bronze,0,y,-.38,1.33,.29,1.28,bronze,0,0,0,129)
+        }
+      }
+      if(open==='well'&&cell.b<30){
+        q(drum,m.bronze,0,-1.16,.41,.213,bay,.213,0xcf7643,0,0,PI/2,111)
+        for(const s of sides)q(drum,m.bronze,s*2.42,-1.16,.41,.28,.172,.28,gilt,0,0,PI/2,88)
+      }
+    }
   }
 
   function cistern(){
-    const lip=halls.filter(t=>t.open==='well')
-    const r=Math.max(95,...lip.map(t=>Math.hypot(t.x-wellX,t.z-wellZ)+t.r+5))
-    const diameter=r*2+6
-    box(wellX,-32.9,wellZ,diameter,2.2,diameter,m.stone,lead,0,318)
-    put(disc,m.seal,wellX,-34.06,wellZ,41,41,1,claret,0,PI/2,0,290)
-    for(const width of [17,25,40])put(ring,m.bronze,wellX,-34.47,wellZ,width,width,24,gilt,0,PI/2,0,288)
+    envelope(-7,7,33,47,-155.6,-34,true)
+    put(disc,m.seal,wellX,-34.06,wellZ,41,41,1,claret,0,PI/2,0,168)
+    for(const width of [17,25,40])put(ring,m.bronze,wellX,-34.47,wellZ,width,width,24,gilt,0,PI/2,0,168)
     for(let i=0;i<16;i++){
       const a=PI*i/8,x=wellX+35*sin(a),z=wellZ+35*cos(a)
-      box(x,-34.78,z,1.383,1.604,38,m.trim,chalk,a,287)
+      box(x,-34.78,z,1.383,1.604,38,m.trim,chalk,a,153)
       put(kit.garnet,m.glow,x,-37.16,z,.59,2.54,.59,i%2?honey:wine,a,0,0,211)
-    }
-    box(wellX,-158.5,wellZ,diameter,4,diameter,m.stone,coal,0,284)
-    put(plane,m.tide,wellX,-155.6,wellZ,diameter,diameter,1,0x9a152c,0,-PI/2,0,293)
-    // Concentric arcades leave the diagonal entrances and the siphon clear.
-    const count=40,w=2*r*Math.tan(PI/count)
-    for(let i=0;i<count;i++){
-      const a=i*tau/count,x=wellX+r*sin(a),z=wellZ+r*cos(a)
-      const q=front(put,x,0,z,a+PI)
-      wall(x,z,w*.5+3,-159,-34,(lo,hi)=>{
-        q(cube,m.stone,0,(lo+hi)/2,-1,w+.52,hi-lo,2.2,lead,0,0,0,321)
-        if(hi-lo<5)return
-        q(kit.clusteredPier,m.edge,-w/2,lo,.07,1.28,hi-lo,1.55,ash,0,0,0,269)
-        for(let y=hi-18;y>lo;y-=18){
-          q(cube,m.trim,0,y+.52,.53,w+.05,1.04,2.28,chalk,0,0,0,238)
-          q(cube,m.bronze,0,y+1.14,.63,w+.02,.18,2.35,bronze,0,0,0,201)
-          q(arch,m.edge,0,y+7.48,.71,w*.122,2.27,2.63,chalk,0,0,0,237)
-          q(kit.slit,m.glow,0,y+1.27,.29,3.05,12.84,.11,(i%3===0?wine:honey).clone().multiplyScalar(.29),0,0,0,256)
-          q(kit.tracery,m.stone,0,y+1.25,.59,3.11,13.11,.24,chalk,0,0,0,238)
-          q(kit.archivolt,m.bronze,0,y+1.25,.69,3.11,13.11,.39,bronze,0,0,0,171)
-          q(kit.abacus,m.edge,-w/2,y+6.34,.1,1.63,1.46,1.67,chalk,0,0,0,189)
-        }
-        if(hi===-34&&lo< -50&&i%2===0){
-          q(kit.flyer,m.edge,-w/2,-48,.41,r-36,14,.94,ash,-PI/2,0,0,246)
-          q(kit.flyerCap,m.bronze,-w/2,-48,.41,r-36,14,1.07,bronze,-PI/2,0,0,232)
-        }
-      })
     }
   }
 
@@ -188,8 +242,7 @@ export function rift(parts){
     const yaw=Math.atan2(x-tx,z-tz),dx=sin(yaw),dz=cos(yaw)
     const q=front(put,x,0,z,yaw),metal=id===30?gilt:id===59?salt:bronze
     const spanR=id===30?31:28
-    const base=h-32
-    q(cube,m.stone,0,base,-(reach-32)/2,2*spanR+5,1.2,reach+68,coal,0,0,0,162)
+    const base=h+8
     for(const s of sides){
       const u=s*span
       q(cube,m.stone,u,-1.94,2-reach,4.82,4.28,9.7,lead,0,0,0,153)
@@ -213,15 +266,14 @@ export function rift(parts){
       const r=yaw+Math.atan2(b-d,c-a)
       const f=front(put,px,0,pz,r)
       const back=cos(tau*(i+.5)/sidesN)<.03,y=back?12:0
-      wall(px,pz,w*.5+1.86,base,y,(lo,hi)=>{
+      if(y>base){
+        const lo=base,hi=y
         f(cube,m.stone,0,(lo+hi)/2,0,w+.37,hi-lo,1.24,lead,0,0,0,162)
-        if(hi-lo<4)return
         f(kit.clusteredPier,m.edge,-w*.5,lo,.49,.75,hi-lo,1.07,chalk,0,0,0,152)
-        if(hi-lo<12)return
         f(kit.ogive,m.plain,0,lo,.67,w*.36,hi-lo-1,.104,coal,0,0,0,145)
         f(kit.archivolt,m.edge,0,lo,.88,w*.36,hi-lo-1,.39,ash,0,0,0,140)
         f(kit.garnet,m.glow,0,hi-4.3,.84,.33,1.6,.33,id===59?ice:honey,0,0,0,114)
-      })
+      }
       f(cube,m.trim,0,y+.15,0,w+.48,.52,1.73,chalk,0,0,0,155)
       f(cube,m.bronze,0,y-.27,0,w+.45,.28,1.45,metal,0,0,0,135)
       if(Math.abs(u)<span+4&&!back)continue
@@ -233,122 +285,228 @@ export function rift(parts){
 
   function hangingSpans(){
     const link=new T.TorusGeometry(1,.24,4,8)
-    for(const {x,z,a,b,width,length,angle,dx,dz} of runs){
-      if(!(a.id===7&&b.id===6||a.id===6&&b.id===11))continue
-      const q=front(put,x,a.h,z,angle),pitch=(length-4)/4
-      for(const s of sides){
-        const u=s*(width/2+.83)
-        q(cube,m.edge,u,-.879,length/2,1.73,1.78,length,ash,0,0,0,242)
-        q(cube,m.bronze,u,-1.76,length/2,1.89,.32,length,brass,0,0,0,229)
-        q(cube,m.glow,u+s*.876,-.62,length/2,.057,.135,length,honey,0,0,0,218)
-        q(cube,m.glow,s*width/2,1.134,length/2,.097,.045,length,copper,0,0,0,179)
-        for(let j=0;j<=4;j++){
-          const p=2+j*pitch
-          // Carry each crosspiece on two interlocked chains. The lower
-          // lanterns and the ribs behind them mark the span from the river.
-          for(let k=0;k<28;k++)q(link,m.bronze,u,2.93+k*1.867,p,.512,1.16,.649,brass,k%2*PI/2,0,0,198)
-          q(kit.abacus,m.edge,u,50.65,p,2.73,3.47,2.74,ash,0,0,0,219)
-          q(kit.abacus,m.bronze,u,50.27,p,1.36,.58,1.48,brass,0,0,0,219)
-          q(kit.clusteredPier,m.edge,u,-8.28,p,.746,10.44,.83,chalk,0,0,0,217)
-          for(const v of [-8.35,-2.38,1.98])q(kit.abacus,m.bronze,u,v,p,.972,.64,.976,brass,0,0,0,214)
-          q(kit.garnet,m.glow,u,-11.97,p,.665,3.65,.83,honey,0,0,0,239)
-          q(kit.garnet,m.glow,u,2.34,p-.79,.287,1.64,.381,wine,0,0,0,183)
-          q(kit.garnet,m.glow,u,2.34,p+.79,.287,1.64,.381,wine,0,0,0,183)
-          parts.lanterns.push(V(x+dz*u+dx*p,a.h+2.7,z-dx*u+dz*p))
-          if(j===4)continue
-          q(arch,m.bronze,u,-8.07,p+pitch/2,pitch/6.44,1.71,1.55,brass,PI/2,0,0,203)
-          if(s===1){
-            const v=p+pitch/2
-            q(cube,m.edge,0,-.98,v,width+1.4,1.11,1.34,chalk,0,0,0,220)
-            q(ring,m.glow,0,-1.64,v,2.08,2.08,2.39,copper,0,PI/2,0,178)
-            q(kit.garnet,m.glow,0,-1.62,v,.829,5.32,1.11,wine,0,PI,0,205)
-          }
+    const {x,h}=layout.zones.get(6),z=Z(71.5),length=14*bay,width=bay,dx=0,dz=-1
+    const q=front(put,x,h,z,PI),pitch=(length-4)/5
+    for(const s of sides){
+      const u=s*(width/2+.83)
+      q(cube,m.plain,u,-.879,length/2,1.73,1.78,length,oak,0,0,0,242)
+      q(cube,m.bronze,u,-1.76,length/2,1.89,.32,length,brass,0,0,0,229)
+      q(cube,m.glow,u+s*.876,-.62,length/2,.057,.135,length,honey,0,0,0,218)
+      for(let j=0;j<=5;j++){
+        const p=2+j*pitch
+        for(let k=0;k<17;k++)q(link,m.bronze,u,2.93+k*1.867,p,.512,1.16,.649,brass,k%2*PI/2,0,0,198)
+        q(kit.abacus,m.edge,u,31.65,p,2.73,3.47,2.74,ash,0,0,0,219)
+        q(kit.abacus,m.bronze,u,31.27,p,1.36,.58,1.48,brass,0,0,0,219)
+        q(kit.clusteredPier,m.edge,u,-8.28,p,.746,10.44,.83,chalk,0,0,0,217)
+        for(const v of [-8.35,-2.38,1.98])q(kit.abacus,m.bronze,u,v,p,.972,.64,.976,brass,0,0,0,214)
+        q(kit.garnet,m.glow,u,-11.97,p,.665,3.65,.83,honey,0,0,0,239)
+        q(kit.garnet,m.glow,u,2.34,p-.79,.287,1.64,.381,wine,0,0,0,183)
+        q(kit.garnet,m.glow,u,2.34,p+.79,.287,1.64,.381,wine,0,0,0,183)
+        parts.lanterns.push(V(x+dz*u+dx*p,h+2.7,z-dx*u+dz*p))
+        if(j===5)continue
+        q(arch,m.bronze,u,-8.07,p+pitch/2,pitch/6.44,1.71,1.55,brass,PI/2,0,0,203)
+        if(s===1){
+          const v=p+pitch/2
+          q(cube,m.edge,0,-.98,v,width+1.4,1.11,1.34,chalk,0,0,0,220)
+          q(ring,m.glow,0,-1.64,v,2.08,2.08,2.39,copper,0,PI/2,0,178)
+          q(kit.garnet,m.glow,0,-1.62,v,.829,5.32,1.11,wine,0,PI,0,205)
         }
       }
     }
   }
 
-  function abyss(){
-    // Longitudinal section of the fault. u follows the bed from NW to SE.
-    const theta=-.555,ox=wellX,oz=wellZ-440/1.3,rand=random(7624)
-    const point=(u,v)=>[ox+u*cos(theta)+v*sin(theta),oz-u*sin(theta)+v*cos(theta)]
-    const profile=[[-180,-29],[-129,-65],[-70,-89],[-6,-81],[61,-103],[106,-98],
-      [131,-67],[187,-78],[261,-56],[322,-77],[404,-39],[438,18],[374,57],
-      [274,77],[222,92],[187,72],[122,96],[53,112],[11,154],[-29,185],
-      [-76,174],[-113,94],[-153,72],[-181,13]]
-    const q=front(put,ox,0,oz,theta)
-    q(cube,m.stone,120,-17,40,721,4,361,coal,0,0,0,677)
-    q(plane,m.tide,120,-191,40,720,360,1,0x11303e,0,-PI/2,0,665)
-    const shard=new T.DodecahedronGeometry(1)
-    const ore=[0x22283c,0x364156,0x282938,0x414058,0x424454]
-    for(let i=0;i<profile.length;i++){
-      const [a,b]=profile[i],[c,d]=profile[(i+1)%profile.length]
-      const length=Math.hypot(c-a,d-b),n=Math.ceil(length/14),w=length/n
-      const yaw=theta+Math.atan2(b-d,c-a)
-      for(let j=0;j<n;j++){
-        const t=(j+.5)/n,[x,z]=point(a+(c-a)*t,b+(d-b)*t)
-        const f=front(put,x,0,z,yaw)
-        wall(x,z,w*.5+9,-195,-17,(lo,hi)=>{
-          f(cube,m.stone,0,(lo+hi)/2,-2,w+3.21,hi-lo,5.3,coal,0,0,0,487)
-          // Dark striated basalt, teal faults in the lower beds and remnants
-          // of the original galleries still bolted to the cliff.
-          const height=hi-lo
-          if(height<6)return
-          const count=Math.ceil(height/31)
-          for(let k=0;k<count;k++){
-            const thick=height/count,y=lo+(k+.5)*thick
-            f(shard,m.stone,0,y,1.73,w*.84,thick*.51,4+rand()*4,ore[Math.floor(rand()*5)],rand()*.38,0,0,263)
-            if(k%2===0&&thick>9){
-              f(shard,m.glow,w*.27,y,3.1,.33,thick*.47,3.32,new T.Color(.044,.29,.37),0,0,.109,227)
-              f(shard,m.stone,-w*.29,y,5.2,w*.39,thick*.47,3.94,lead,0,0,.077,208)
-            }
-          }
-          if(hi!==-17||height<51||i%3!==1)return
-          f(cube,m.stone,0,-38.71,6.4,w+1,41,6.31,lead,0,0,0,258)
-          f(kit.clusteredPier,m.edge,w/2,-60,9.51,.91,42,1.14,ash,0,0,0,254)
-          f(kit.slit,m.glow,0,-55,9.72,w*.287,23,.1,new T.Color(.42,.12,.034),0,0,0,265)
-          f(kit.tracery,m.edge,0,-55,9.98,w*.293,23.21,.52,ash,0,0,0,239)
-          f(kit.pinnacle,m.edge,w/2,-59,9.78,1.43,8.41,1.44,ash,0,PI,0,229)
-        })
+  // The wash water stops below the working bank. The tubs are open at the
+  // top so the upper galleries can look down into the sediment.
+  function washHouse(){
+    const rand=random(8285),mud=0x604234,verdigris=0x55827b
+    const silt=0x473226,lime=0xa99c74
+    // Two irregular tide marks on each stave. A high chalk crust trails
+    // down to long fingers of wet wood, above the old brown waterline.
+    const deposits=top=>join(Array.from({length:20},(_,i)=>{
+      const edge=Array.from({length:10},()=>rand()**3)
+      return grid(9,1,(u,v)=>{
+        const streak=edge[Math.round(u*9)]
+        return [(u-.5)*.944,top?3.51-v*(.08+1.11*streak):v*(.78+.79*streak),3.247]
+      }).rotateY(tau*i/20)
+    }))
+    const crust=deposits(true),lees=deposits(false)
+    const grate=join(Array.from({length:13},(_,i)=>cube.clone()
+      .scale(.073,.034,.715).translate((i-6)*.178,.028,0)))
+    const scaleLine=Array.from({length:4},()=>{
+      const edge=Array.from({length:42},()=>.14+rand()**4*.59)
+      return grid(41,1,(u,v)=>[(u-.5)*bay,.014,-.19-v*edge[Math.round(u*41)]])
+    })
+    // Calcified drainage slots and old bollards stay outside the walking
+    // line. Leave the shared north passage from the river to the outlet open.
+    for(const {cell,angle,x,h,z,open} of layout.walls){
+      if(open!=='rift'||cell.step||![53,74,73,85].includes(cell.id))continue
+      const q=front(put,x,h,z,angle),n=Math.abs(cell.i*19+cell.j*13)
+      q(scaleLine[n%4],m.plain,0,0,0,1,1,1,n%3===0?0x8b7b5d:0x65573f,0,0,0,48)
+      if(n%3!==1){
+        q(cube,m.plain,0,.012,-.81,2.32,.016,.69,0x1f2024,0,0,0,49)
+        q(grate,m.bronze,0,0,-.81,1,1,1,verdigris,0,0,0,52)
+        for(const s of sides)q(cube,m.bronze,0,.021,-.81+s*.358,2.41,.025,.079,bronze,0,0,0,71)
+      }
+      if(n%3===0)continue
+      const u=n%2===0?-2.73:2.71,l=2.86+.29*(n%4)
+      q(drum,m.plain,u,l/2-1.82,.48,.241,l,.241,oak,0,0,0,72)
+      q(drum,m.plain,u,-.54,.48,.249,1.72,.249,silt,0,0,0,67)
+      q(drum,m.edge,u,.36,.48,.258,.17,.258,chalk,0,0,0,49)
+      for(let k=0;k<4;k++)q(drum,m.bronze,u,l-2.52+k*.114,.48,.283,.098,.283,k%2?bronze:tar,0,0,0,52)
+    }
+    const stave=join(Array.from({length:20},(_,i)=>{
+      const a=tau*i/20
+      return cube.clone().scale(.95,3.56,.212).translate(0,1.78,3.13).rotateY(a)
+    }))
+    const splits=join(Array.from({length:100},(_,i)=>{
+      const a=tau*Math.floor(i/5)/20,x=(i%5-2)*.178+rand()*.094
+      const start=rand()*2.18,end=start+rand()*(3.53-start),w=.014+rand()*.044
+      return grid(7,1,(u,v)=>[x+.021*sin(7*u+i)+w*v*sin(PI*u),
+        start+u*(end-start),3.241]).rotateY(a)
+    }))
+    const lining=new T.CylinderGeometry(3.07,3.07,3.48,20,1,true)
+    const band=new T.TorusGeometry(3.243,.099,4,24).rotateX(PI/2)
+    const dirt=new T.DodecahedronGeometry(1)
+    const beam=(x,y,z,l,r)=>put(cube,m.plain,x,y,z,.61,.56,l,oak,r,0,0,139)
+    const cable=join(Array.from({length:8},(_,k)=>new T.TorusGeometry(.12,.033,4,8)
+      .scale(1,1.54,1).rotateY(k%2*PI/2).translate(0,-k*.27,0)))
+    for(const [i,j,n,r] of [[-4.05,75.15,3,0],[5.83,76.1,4,PI/2],[7.21,81.41,4,PI/2],[15.4,80,2,0]]){
+      const base=-133.14,q=front(put,X(i),base,Z(j),r)
+      const length=n*7.69
+      q(cube,m.stone,0,-.4,0,8.23,5.72,length,ash,0,0,0,206)
+      q(cube,m.plain,0,2.47,0,7.83,.257,length,tar,0,0,0,152)
+      for(const side of sides){
+        q(cube,m.edge,side*3.98,2.55,0,.33,.7,length,lead,0,0,0,167)
+        q(drum,m.bronze,side*3.98,3.13,0,.211,length,.211,verdigris,0,PI/2,0,154)
+        q(cube,m.plain,side*3.46,9.83,0,.43,.46,length+.86,oak,0,0,0,163)
+        for(let k=0;k<=n;k++){
+          const v=(k-n*.5)*7.69
+          q(cube,m.plain,side*3.46,6.17,v,.42,7.91,.48,k%2?oak:0x85563c,0,0,0,164)
+          q(cube,m.plain,side*3.46,3.53,v,.46,2.18,.53,silt,0,0,0,129)
+          q(cube,m.plain,side*3.46,4.68,v,.475,.14,.534,lime,0,0,0,93)
+          q(cube,m.plain,side*2.46,9.05,v,.34,3.06,.33,oak,0,0,side*.732,143)
+          for(const h of [5.12,9.49])q(cube,m.bronze,side*3.46,h,v,.49,.29,.57,bronze,0,0,0,126)
+          if(side===1)q(cube,m.plain,0,10.13,v,8.36,.46,.44,oak,0,0,0,176)
+        }
+      }
+      q(cube,m.plain,0,10.46,0,.34,.35,length+1.12,tar,0,0,0,171)
+      q(drum,m.bronze,-3.98,9.67,0,.257,length,.257,0xbc7c4e,0,PI/2,0,172)
+      for(let k=0;k<n;k++){
+        const v=(k-(n-1)*.5)*7.69
+        q(stave,m.plain,0,2.52,v,1,1,1,k%2?oak:0x8d492e,0,0,0,166)
+        q(lining,m.plain,0,4.29,v,1,1,1,tar,PI/20,0,0,98)
+        q(splits,m.plain,0,2.52,v,1,1,1,tar,k*PI/2,0,0,56)
+        q(crust,m.plain,0,2.52,v,1,1,1,lime,k*PI/2,0,0,81)
+        q(lees,m.plain,0,2.52,v,1,1,1,silt,k*PI/2,0,0,76)
+        for(const y of [2.93,4.06,5.82])q(band,m.bronze,0,y,v,1,1,1,y===5.82?brass:tar,0,0,0,137)
+        q(disc,m.tide,0,5.41,v,3.07,3.07,1,k%2?0x4d594a:0x91402f,0,-PI/2,0,166)
+        q(drum,m.bronze,-3.98,6.38,v,.236,6.65,.236,0xcc7840,0,0,0,145)
+        q(drum,m.bronze,-2.93,7.88,v,.211,2.49,.211,brass,0,0,PI/2,147)
+        q(drum,m.bronze,-1.73,7.65,v,.228,.84,.228,bronze,0,0,0,136)
+        for(const y of [4.22,6.91,7.74])q(drum,m.bronze,-3.98,y,v,.324,.21,.324,gilt,0,0,0,136)
+        q(drum,m.bronze,-1.73,7.31,v,.287,.17,.287,gilt,0,0,0,139)
+        if(k===0)q(drum,m.tide,-1.73,6.34,v,.113,1.91,.113,0x89c5bd,0,0,0,132)
+        else q(dirt,m.plain,.47,5.29,v,2.47,.82,1.72,mud,.76,0,0,156)
+        q(drum,m.bronze,0,9.96,v,.51,.64,.51,bronze,0,0,PI/2,151)
+        q(ring,m.bronze,.36,9.96,v,.51,.51,3.9,gilt,PI/2,0,0,85)
+        q(cable,m.bronze,0,9.47,v,1,1,1,brass,0,0,0,91)
+        q(kit.eyelet,m.bronze,0,7.41,v,1.32,1.32,1.53,bronze,PI/2,0,0,77)
+        if(k%2){
+          q(drum,m.plain,0,6.88,v,.43,.77,.43,oak,0,0,0,93)
+          for(const y of [6.62,7.11])q(drum,m.bronze,0,y,v,.46,.081,.46,brass,0,0,0,95)
+        }
+        if(!(k%2)){
+          q(cube,m.plain,3.86,5.18,v,.26,4.47,.26,oak,0,0,0,139)
+          q(kit.lampBell,m.bronze,3.86,8.16,v,1.31,1.24,1.31,brass,0,0,0,121)
+          q(kit.garnet,m.glow,3.86,7.38,v,.32,.89,.37,honey,0,0,0,155)
+          parts.lanterns.push(V(X(i)+3.86*cos(r)+v*sin(r),base+7.73,Z(j)-3.86*sin(r)+v*cos(r)))
+        }
       }
     }
-    // Fractured strata catch the cold light between the two skins of rock.
-    for(let u=-161;u<388;u+=17){
-      const v=7*Math.sin(u*.09)+4*rand()
-      q(shard,m.glow,u,-20,v,17,.71,4.9,new T.Color(.21,.62,.77),0,0,0,317)
-      for(const s of sides)q(shard,m.stone,u,-17,v+s*12.4,19,6+rand()*8,10+rand()*3,ore[u%2?0:2],0,0,0,290)
-    }
-    for(const hall of halls)if(hall.open==='rift'){
-      const {x,z,h,r,kind}=hall
-      // The river passes directly below the upper bridge. Split each
-      // buttress where the lower riverbed needs headroom.
-      const a=r*.54
-      wall(x,z,a+1.5,-193,h-1.3,(lo,hi)=>{
-        put(kit.clusteredPier,m.stone,x,lo,z,a,hi-lo,a,lead,0,0,0,277)
-        if(hi-lo>9)put(kit.abacus,m.edge,x,hi-4,z,a*1.16,3.99,a*1.16,ash,0,0,0,206)
-        if(hall.id===6)for(let y=hi-5.37;y>lo+2;y-=19.34){
-          put(kit.abacus,m.bronze,x,y,z,a*1.105,1.37,a*1.105,brass,0,0,0,206)
-          put(ring,m.glow,x,y-.08,z,a*1.063,a*1.063,3.05,copper,0,PI/2,0,183)
-          if(y-lo<16)continue
-          for(let i=0;i<6;i++){
-            const f=front(put,x,y,z,i*PI/3)
-            f(kit.garnet,m.glow,0,-10.6,a+.14,.647,9.23,.7,wine,0,0,0,183)
-            f(kit.archivolt,m.bronze,0,-15,a+.32,1.92,14.54,.61,brass,0,0,0,183)
-          }
+
+    // Stranded punt. Both chines rise at the bow; two missing boards and a
+    // snapped oar leave the stern down in the mud.
+    const hull=grid(17,12,(u,v)=>{
+      const t=2*u-1,a=v*PI
+      return [Math.cos(a)*(1.98-1.6*t**4),1.57*t*t-1.34*Math.sin(a)+t*.59,7.68*t]
+    })
+    for(const [i,j,yaw] of [[-4.93,79.8,-.43],[5.43,72.95,1.14]]){
+      const y=-128.34,q=front(put,X(i),y,Z(j),yaw)
+      q(dirt,m.plain,0,-4.31,0,4.27,3.96,10.42,mud,0,0,0,159)
+      q(hull,m.plain,0,0,0,1,1,1,oak,0,0,-.19,171)
+      // The tow line hangs slack from the spar to brass rings at either end.
+      for(const s of sides){
+        const tip=6.97*s,high=s<0?.74:1.83
+        q(kit.eyelet,m.bronze,0,high,tip,2.04,2.04,2.04,gilt,PI/2,0,0,113)
+        const rope=grid(14,5,(u,v)=>[
+          2.08*u+.047*sin(tau*v),high+(7.36-high)*u-.92*sin(u*PI)+.047*cos(tau*v),
+          tip+(1.83-tip)*u
+        ])
+        q(rope,m.plain,0,0,0,1,1,1,0xb38956,0,0,0,105)
+      }
+      // Two washed-out casks still sit in the stern cradle.
+      for(const v of [-3.94,-2.31]){
+        q(drum,m.plain,0,.56,v,.807,2.14,.807,0x97502e,0,0,PI/2-.19,108)
+        for(const s of sides){
+          q(drum,m.bronze,s*.86,.56-s*.17,v,.841,.152,.841,bronze,0,0,PI/2-.19,97)
+          q(ring,m.bronze,s*1.056,.56-s*.205,v,.744,.744,1.69,gilt,PI/2,.19,0,67)
         }
+      }
+      const cloth=grid(13,8,(u,v)=>{
+        const t=v*(.82+.19*sin(u*12)+.067*cos(u*39)),x=2.23+u*2.41-.62*t
+        return [x,7.46-(x-1.82)*.26-3.11*t,1.88+.23*sin(u*PI)+.17*sin(v*3+u*9)]
       })
-      put(kit.abacus,m.edge,x,h-2.26,z,a*1.35,1.75,a*1.35,kind==='river'?salt:bronze,0,0,0,222)
+      q(cloth,m.plain,0,0,0,1,1,1,0x987956,0,0,0,167)
+      q(drum,m.plain,1.02,3.68,1.83,.155,8.87,.155,oak,0,0,-.262,126)
+      q(cube,m.plain,1.91,7.11,1.83,6.11,.21,.29,oak,0,0,-.262,132)
+      for(const s of sides)q(drum,m.bronze,1.97+s*1.32,7.16-s*.35,1.83,.18,.26,.18,brass,0,0,PI/2-.262,98)
+      q(cube,m.plain,-.41,5.83,1.83,.056,3.94,.052,tar,0,0,0,132)
+      q(kit.lampBell,m.bronze,-.41,3.99,1.83,1.21,1.14,1.21,gilt,0,0,0,119)
+      q(kit.garnet,m.glow,-.41,3.26,1.83,.28,.83,.37,honey,0,0,0,154)
+      parts.lanterns.push(V(X(i)-.41*cos(yaw)+1.83*sin(yaw),y+3.55,Z(j)+1.83*cos(yaw)+.41*sin(yaw)))
+      for(let k=-5;k<=6;k++){
+        const t=k/7,y=1.57*t*t+t*.59
+        if(k%3===0)q(cube,m.plain,0,y-.31,t*7.68,3.62-2.71*t**4,.15,.57,0xa96839,0,0,-.19,137)
+        for(const s of sides){
+          if(k===-4&&s<0)continue
+          const u=s*(1.98-1.6*t**4)
+          q(cube,m.plain,u+.19*y,y-.19*u,7.68*t,.168,.24,1.39,tar,-s*.81*t**3,-.42*t-.077,-.19,142)
+        }
+      }
+      q(cube,m.plain,.39,.28,.14,.13,.18,6.81,0xb88a65,.72,.24,0,134)
+      q(cube,m.plain,2.81,-.41,2.9,.52,.18,1.42,oak,.72,.24,0,132)
+      for(let k=0;k<18;k++){
+        const x=X(i)+rand()*12-6,z=Z(j)+rand()*18-9
+        put(dirt,m.plain,x,-132.18,z,1.43+rand()*3,1.48+rand()*.47,2+rand()*3,mud,rand()*PI,0,0,165)
+        if(k%4===1)beam(x,-130.88,z,2.1+rand()*3,rand()*PI)
+      }
+    }
+    // Oak queen-post trusses carry the roof over the flooded channel.
+    for(let i=-11;i<19;i+=3){
+      const q=front(put,X(i),-38,Z(79),0)
+      q(cube,m.plain,0,-2,0,1.27,1.53,bay*15,oak,0,0,0,241)
+      q(cube,m.plain,0,-7.54,0,.866,.82,bay*15,tar,0,0,0,241)
+      for(let j=-3;j<=3;j++){
+        const p=j*15.2
+        q(cube,m.plain,0,-4.82,p,.78,6.16,.78,oak,0,0,0,194)
+        q(cube,m.bronze,0,-7.92,p,.976,.63,1.13,bronze,0,0,0,166)
+        for(const s of sides)q(cube,m.plain,0,-4.82,p+s*3.8,.47,9.31,.48,oak,0,-s*.95,0,172)
+        if((i+j)%3===0)q(kit.garnet,m.glow,0,-10.7,p,.36,2.54,.38,honey,0,0,0,211)
+      }
     }
   }
+
   cistern()
-  for(const t of halls)if(t.open==='sky')shaft(t)
+  for(const id of [27,30,59])shaft(layout.zones.get(id))
   put(new T.ShapeGeometry(roof),m.stone,0,-5.5,0,1,1,1,coal,0,-PI/2,0,1850)
   for(const s of sides){
     box(60+s*640,-101,-648,3,194,1145,m.stone,coal,0,1800)
     box(60,-101,-648+s*572,1281,194,3,m.stone,coal,0,1800)
   }
   box(60,-196,-648,1280,2,1144,m.stone,coal,0,1800)
-  abyss()
+  envelope(-12,18,72,86,-131.37,-38,false)
+  shores()
+  washHouse()
   hangingSpans()
-  return drawbridge(parts,runs.find(t=>t.bridge))
+  return drawbridge(parts,layout.vintage.bridge)
 }

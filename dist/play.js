@@ -97,14 +97,14 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
     const way=s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?({
-      0:'北下百味厅　·　西侧暗栓须从桶库开启',
-      1:'北穿酒税长桌去井沿，东下暗河',
-      3:'北沿井壁去断桥哨，西折进旧桶库',
+      0:'北进百味厅　·　西侧暗栓须从桶库开启',
+      1:'北下榨汁间，西去制桶场，东下暗河',
+      3:'西沿井壁去断桥哨，东下检修台',
       7:'东过悬梁桥去放气室　·　吊桥要从对岸放下',
       12:'北通逆潮闸，东经鲸骨码头去放气室',
       15:'逆潮闸由酒窖一侧开启',
-      66:'沿水道向北，穿悬梁桥底去放气室',
-      87:'扳动分流舌，打通回井沿的路'
+      66:'西经排酸塔，上盲井去桥下水洞',
+      87:'扳动分流舌，开西侧检修梯回短笛龛'
     })[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node):s.zone===1&&!trip.tower&&({
       56:'前方两道盾阵　·　西上军械楼　东入兵舍',
       12:'红纹标出弩矢落点　·　横移换道',

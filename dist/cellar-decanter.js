@@ -6,6 +6,7 @@ const X=-22.8,Z=-486.4,ivory=0xe5d6c4,ash=0xaca6aa,iron=0x332735
 const gold=0xffca78,brass=0xc38543,bronze=0x874b33
 const scarlet=new T.Color(2.44,.037,.048),amber=new T.Color(1.73,.54,.091)
 const wine=new T.Color(1.57,.023,.092)
+const scale=.64,spout=-3.87,level=90-spout-(28.6-spout)*scale
 
 // A dark meniscus, suspended lees and long moving highlights on the curved panes.
 // Reuse world-space positions and the mirror plane from the castle surface pass.
@@ -18,7 +19,7 @@ function ruby({uniforms,vertexShader}){
       vec3 v=normalize(cameraPosition-P),n=normalize(N);
       vec3 r=reflect(-v,n);
       float fres=pow(1.-abs(dot(n,v)),2.7);
-      float line=P.y+61.4+.079*sin(time*1.4+P.x*.84+P.z*.41);
+      float line=P.y+${level.toFixed(4)}+.079*sin(time*1.4+P.x*.84+P.z*.41);
       float arc=atan(r.z,r.x);
       float flash=pow(.5+.5*cos(arc*14.+.12*sin(7.*r.y)),28.);
       float filigree=.5+.5*sin(P.y*1.65+4.*sin(arc*6.)+.67*sin(line*4.+time));
@@ -37,20 +38,35 @@ function ruby({uniforms,vertexShader}){
 
 export function decanter({scene,layout,kit,m,put,disc,stage}){
   const metal=m.bronze,glass=ruby(m.tide)
-  const face=a=>front(put,X,-90,Z,a)
-  const p=face(0),band=new T.CylinderGeometry(1,1,1,48)
+  // The walk now passes six bays from the axis. Size the flask around the
+  // outlet so the spill lips, roof bearings and lower maintenance deck stay put.
+  const world=a=>front(put,X,-90,Z,a)
+  const face=a=>{
+    const place=world(a)
+    return (g,m,x,y,z,w,h,d,...rest)=>place(g,m,x*scale,spout+(y-spout)*scale,z*scale,
+      w*scale,h*scale,d*scale,...rest)
+  }
+  const p=world(0),flask=face(0),band=new T.CylinderGeometry(1,1,1,48)
   const bead=new T.OctahedronGeometry()
   function collar(y,r,h,tint){
     p(band,metal,0,y,0,r,h,r,tint,0,0,0,186)
   }
-  p(kit.carafe,glass,0,0,0,1,1,1,0xffffff,0,0,0,188)
+  flask(kit.carafe,glass,0,0,0,1,1,1,0xffffff,0,0,0,188)
   for(const [y,r,h,c] of [[-3.87,1.39,.48,gold],[-3.41,1.6,.51,bronze],[-2.14,1.41,2.21,brass],
     [-1.11,2.08,.46,gold],[-.22,2.72,1.37,bronze],[.62,2.89,.32,gold],[1.29,2.64,1.08,brass],
     [1.96,2.91,.29,gold],[17.74,14.88,.31,gold],[18.45,15.14,1.31,bronze],[19.18,15.43,.27,gold],
     [25.15,15.31,.31,gold],[25.79,15.03,1.12,bronze],[26.42,14.87,.29,gold],
     [37.97,5.09,.44,gold],[39.94,4.89,.61,brass],[41.37,5.41,1.7,bronze],
-    [42.38,5.96,.56,gold],[49,3.72,14,iron],[54.45,5.91,1.77,brass],[55.81,8.91,1.33,gold]])
-    collar(y,r,h,c)
+    [42.38,5.96,.56,gold]])
+    flask(band,metal,0,y,0,r,h,r,c,0,0,0,172)
+  const neck=spout+(42-spout)*scale
+  collar((56+neck)/2,2.43,56-neck,iron)
+  for(let y=neck+.9;y<54;y+=5.35){
+    collar(y,2.71,.56,brass)
+    collar(y+.36,2.59,.15,gold)
+  }
+  collar(54.45,5.91,1.77,brass)
+  collar(55.81,8.91,1.33,gold)
   p(kit.wineDrop,glass,0,-9.22,0,2.21,5.32,2.21,0xffffff,0,0,0,177)
   const strap=tube([[0,26,14],[0,30.28,12.39],[0,34.51,7.02],[0,38.6,5.08]],.18,5,11)
   for(let i=0;i<24;i++){
@@ -95,9 +111,9 @@ export function decanter({scene,layout,kit,m,put,disc,stage}){
     f(kit.escutcheon,metal,0,17.4,17.77,1.61,4.55,.41,gold,0,0,0,141)
     f(kit.garnet,m.glow,0,18.12,17.84,.67,3.15,.52,scarlet,0,0,0,145)
     f(link,metal,0,29.77,12.41,1.53,1.87,1.91,gold,0,0,0,169)
-    for(let k=0;k<12;k++)f(k%2?link:returnLink,metal,0,31.53+k*2.16,12.41+k*.62,.88,1.43,.88,brass,
-      0,.28,0,170)
-    f(kit.abacus,metal,0,53.38,19.37,2.44,2.91,2.44,bronze,0,0,0,163)
+    for(let k=0;k<26;k++)f(k%2?link:returnLink,metal,0,31.53+k*2.16,12.41+k*.715,.88,1.43,.88,brass,
+      0,.32,0,170)
+    world(i*PI/2+PI/9)(kit.abacus,metal,0,53.38,19.37,2.44,2.91,2.44,bronze,0,0,0,163)
   }
 
   // Cantilevered stone lips. Each overflow sheet follows a ballistic arc from
@@ -126,7 +142,7 @@ export function decanter({scene,layout,kit,m,put,disc,stage}){
     if(j!==2)collar(y-14,r*.413,5,iron)
     const n=12+8*j,spills=[]
     for(let i=0;i<n;i++){
-      const a=(i+.21*j)*tau/n,f=face(a+PI/n)
+      const a=(i+.21*j)*tau/n,f=world(a+PI/n)
       f(kit.vineCrest,metal,0,y-h*.284,r*.955,r*PI/n*.81,3.21,.73,brass,0,PI+.51,0,118)
       f(bead,m.glow,0,y-1.58,r*1.008,.28,.49,.13,amber,0,0,0,126)
       if(j===2)continue

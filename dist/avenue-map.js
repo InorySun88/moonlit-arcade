@@ -68,37 +68,33 @@ export function avenueSurvey(area,here,txt){
 // Same north-up projection for the interactive detail and the whole cellar.
 export const cellarFrame={x:-545,z:-1110,w:1140,d:990}
 export function cellarDiagram(area,here,overview=false){
-  const {halls,runs}=area.vintage,{x,z,w,d}=cellarFrame
+  const {x,z,w,d}=cellarFrame
   const color=b=>b<=12?'#e9c994':b<=21?'#b8c9ec':'#79d1db'
   const point=p=>p.x.toFixed(1)+' '+p.z.toFixed(1)
   const frame=overview?[x,z-210,w,d+420]:[x,z,w,d]
   let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+frame.join(' ')+'" text-anchor="middle">'
   svg+='<rect x="'+x+'" y="'+frame[1]+'" width="'+w+'" height="'+frame[3]+'" fill="#081320"/>'
-  const depth=p=>p.edges?p.b:(p.a.b+p.b.b)*.5
-  for(const r of [...halls,...runs].sort((a,b)=>depth(b)-depth(a))){
-    const ink=color(depth(r))
-    if(r.edges){
-      const outline=r.edges.map(e=>point(e.a)).join('L')
-      svg+='<path d="M'+outline+'Z" fill="'+ink+'" fill-opacity="'+(overview?.88:.32)+'" stroke="'+ink+'" stroke-width="1.3" '+(r.id<0?'':'data-focus="'+r.id+'"')+'/>'
-      continue
-    }
-    const line='d="M'+point(r.head)+'L'+point(r.tail)+'"'
-    const closed=r.gate&&!r.gate.open
-    svg+='<path '+line+' stroke="#081320" stroke-width="'+(r.width+6)+'"/>'
-    svg+='<path '+line+' stroke="'+ink+'" stroke-width="'+r.width+'" '+(closed?'stroke-dasharray="5 6"':'')+'/>'
-    if(!closed){
-      svg+='<path '+line+' stroke="#233649" stroke-width="'+(r.width-2.4)+'"/>'
-      if(r.step){
-        const {x,z,length,dx,dz}=r.step
-        svg+='<path d="M'+point(r.step)+'L'+point({x:x-length*dx,z:z-length*dz})+'" stroke="'+ink+'" stroke-width="'+r.width+'" stroke-dasharray="1 2.5"/>'
-      }
-    }
-    if(closed&&!overview)svg+='<circle cx="'+r.gate.edge.x+'" cy="'+r.gate.edge.z+'" r="4" fill="#ff765b" stroke="#15151b"/>'
+  for(const room of [...area.zones.values()].sort((a,b)=>b.b-a.b)){
+    const path=room.cells.map(c=>'M'+(c.x-3.8).toFixed(1)+' '+(c.z-3.8).toFixed(1)+'h7.6v7.6h-7.6Z').join('')
+    svg+='<path data-focus="'+room.id+'" fill="'+color(room.b)+'" fill-opacity="'+(overview?.93:.5)+'" stroke="#081320" stroke-width=".85" d="'+path+'"/>'
   }
+  const line=(a,b)=>'M'+point(a)+'L'+point(b)
+  const walls=area.walls.filter(e=>e.other).map(({x,z,nx,nz})=>line({x:x-3.8*nz,z:z+3.8*nx},{x:x+3.8*nz,z:z-3.8*nx}))
+  svg+='<g pointer-events="none"><path stroke="#081320" stroke-width="2.3" d="'+walls.join('')+'"/>'
+  for(const s of area.steps){
+    const end={x:s.x-s.dx*s.length,z:s.z-s.dz*s.length}
+    svg+='<path d="'+line(s,end)+'" stroke="#ff9166" stroke-width="6.4" stroke-dasharray="2 1.8"/>'
+  }
+  for(const e of area.arches){
+    const closed=e.gate&&!e.gate.open
+    if(e.bridge)svg+='<path d="'+line(e.cell,e.other)+'" stroke="#ffe9ac" stroke-width="6" '+(closed?'stroke-dasharray="4 4"':'')+'/>'
+    if(closed)svg+='<rect x="'+(e.x-3)+'" y="'+(e.z-3)+'" width="6" height="6" fill="#fe5a53" stroke="#121423"/>'
+  }
+  svg+='</g>'
   if(overview){
     const labels=[[42,-390,-1250],[15,25,-1250],[13,440,-1250],
       [30,-397,-1146],[7,-115,-1146],[48,165,-1146],[53,448,-1146],
-      [66,445,-617],
+      [66,445,-710],
       [91,-397,-103],[3,-115,-103],[87,165,-103],[77,448,-103],
       [27,-390,-5],[0,25,-5],[59,440,-5]]
     for(const [id,u,v] of labels){

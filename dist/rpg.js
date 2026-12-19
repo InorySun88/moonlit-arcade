@@ -21,6 +21,7 @@ export function discardPreviousJourney(storage){
 const backup=slot+'.backup'
 // v2 initially numbered staircase segments 101–556. Each lands at the
 // nearest original chamber. Preserve the chamber's resolved or pending event.
+const cellarRevision=3
 const formerStairs=[
   0,0,1,1,1,2,2,2,3,3,4,5,5,6,6,3,8,8,8,9,9,9,10,10,7,7,11,11,11,12,18,1,
   19,17,17,17,51,51,18,18,16,16,16,2,2,17,18,20,20,23,23,26,26,26,25,25,25,29,29,29,30,30,30,38,
@@ -40,7 +41,7 @@ const formerStairs=[
 ]
 function relocateCellar(state,pos,north){
   const log=state.roomExploration
-  if(!log||log.cellarRevision===2)return
+  if(!log||log.cellarRevision===cellarRevision)return
   for(const key in log.rooms){
     if(!key.startsWith('9:'))continue
     const z=north.zones.get(+key.slice(2))
@@ -85,8 +86,8 @@ function saveProgress(state,live,patterns=[],lookup=new Map()){
     const value={...progress,pattern:lookup.get(signature)}
     rooms[key]=live?.[key]&&JSON.stringify(value)===JSON.stringify(live[key])?0:value
   }
-  if(live)return {...state,roomExploration:{...log,cellarRevision:2,rooms}}
-  return {...state,roomExploration:{...log,cellarRevision:2,rooms,patterns},checkpoint:saveProgress(state.checkpoint,rooms,patterns,lookup)}
+  if(live)return {...state,roomExploration:{...log,cellarRevision,rooms}}
+  return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,rooms,patterns,lookup)}
 }
 export const hasSave=storage=>storage.getItem(slot)!=null||storage.getItem(backup)!=null
 export function eraseSave(storage){

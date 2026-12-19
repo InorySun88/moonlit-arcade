@@ -447,7 +447,7 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,G.court.patrolId(z.id,p.id,p.cell))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===z.id))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[1540,11094,1786,28,72])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[1540,15143,1799,28,72])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
@@ -473,7 +473,7 @@ export function checkCastle(newRun,world,slot,G){
   checkWall(newRun,walk)
   avenue(newRun,slot)
   checkpoint(newRun)
-  console.log('Ten districts, 1540 rooms, 1786 doors, 14 gates and 72 lift stops checked.')
+  console.log('Ten districts, 1540 rooms, 1799 doors, 14 gates and 72 lift stops checked.')
   if(process.argv.includes('--tour'))campaign(newRun,world,slot)
 }
 

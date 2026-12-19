@@ -31,8 +31,10 @@ export function buildCellar(parts){
     }
     p(kit.archivolt,m.edge,0,3.9,0,2.81,3.56,.61,stone)
     p(kit.giltRib,m.bronze,0,3.9,0,2.74,3.55,.71,gold)
+    p(cube,m.stone,0,13.24,0,7.62,14,.62,iron)
+    for(const s of [-1,1])p(cube,m.stone,s*3.31,3.14,0,1.04,6.32,.64,iron)
     if(port){
-      p(cube,m.stone,0,8,-1.1,7.63,17,.39,iron)
+      p(cube,m.stone,0,10,-1.1,7.63,21,.39,iron)
       p(kit.ogive,m.plain,0,0,-.86,3.1,7.5,.16,0x10253c)
       for(const a of [1.25,1.53])p(ring,m.glow,0,2.42,-.58,a,a,.94,ice)
       p(kit.moon,m.bronze,0,2.42,-.32,1.12,1.12,.98,gold)
@@ -53,14 +55,13 @@ export function buildCellar(parts){
     }
   }
   const {devices,tide}=layout.vintage
-  for(const wall of layout.walls)if(wall.port)grille(wall,wall.port.room===15?tide:null)
+  for(const wall of layout.walls)if(wall.port)grille({...wall,angle:wall.angle+PI},wall.port.room===15?tide:null)
   for(const g of devices){
     if(g.edge&&!g.edge.bridge)grille(g.edge,g)
     if(g===tide)continue
     seal(g.trigger,ice)
-    const {x:a,z:b,h,zone}=g.trigger
-    const e=zone.edges.filter(e=>!e.door).sort((p,q)=>q.length-p.length)[0]
-    const x=a+3.8*e.nx,z=b+3.8*e.nz
+    const {x:a,z:b,h}=g.trigger
+    const x=a+2.1,z=b+2.1
     layout.block(x,z,.91,.68,2.31).layer=h
     put(kit.abacus,m.edge,x,h,z,.84,.33,.82,stone)
     put(drum,m.bronze,x,h+.84,z,.36,1.5,.36,brass)

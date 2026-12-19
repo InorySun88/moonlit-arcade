@@ -12,8 +12,8 @@ const glint=new T.Color(.28,1.31,1.68),amber=new T.Color(2.35,.87,.12)
 export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
   const metal=m.bronze
 
-  // Each fixture has local +Z facing the room. Keep its footprint in the
-  // same axes for projection tests and collision, even on short oblique bays.
+  // A work island may occupy a four-bay corner, never a bay centre or
+  // an aisle. The vault reserves even/even corners for its stone piers.
   const models=new Map()
   function build(model){
     if(!models.has(model)){
@@ -25,56 +25,49 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     }
     return models.get(model)
   }
-  const abs=Math.abs
-  function span({nx,nz,w,d},x,z){
-    return w*abs(nz*x-nx*z)+d*abs(nx*x+nz*z)
+  function place(zone,x,z,yaw,model,scale){
+    const {w,d,h,parts,lights}=build(model),k=Math.min(scale,2.57/Math.max(w,d))
+    const emit=front(put,x,zone.h,z,yaw)
+    for(const [g,mat,a,b,c,sx,sy,sz,tint,range=48,r=0,rx=0,rz=0] of parts)
+      emit(g,mat,k*a,k*b,k*c,k*sx,k*sy,k*sz,tint,r,rx,rz,range)
+    for(const y of lights)lanterns.push(V(x,zone.h+y*k,z))
+    const side=Math.abs(sin(yaw))>.5
+    layout.block(x,z,k*(side?d:w),k*(side?w:d),h*k).layer=zone.h
   }
-  function overlaps(a,b){
-    const x=b.x-a.x,z=b.z-a.z
-    const clear=(u,v)=>abs(x*u+z*v)>span(a,u,v)+span(b,u,v)+.45
-    return !(clear(a.nx,a.nz)||clear(a.nz,-a.nx)||clear(b.nx,b.nz)||clear(b.nz,-b.nx))
-  }
-  function fits(hall,box){
-    const {x,z,nx,nz,w,d}=box,u=x-hall.x,v=z-hall.z
-    if(Math.hypot(Math.max(0,abs(u*nz-v*nx)-w),Math.max(0,abs(u*nx+v*nz)-d))<4.4)return false
-    for(const e of hall.edges){
-      if((e.x-x)*e.nx+(e.z-z)*e.nz<span(box,e.nx,e.nz)+.38)return false
+  function install(zone,items){
+    const bays=new Map(),corners=[]
+    for(const t of zone.cells)if(!t.step&&(!t.open||zone.type==='祭坛'&&t.open==='rift'))bays.set(t.i*1024+t.j,t)
+    for(const [key,t] of bays){
+      const {i,j}=t
+      if(!(i%2||j%2)||!bays.has(key+1)||!bays.has(key+1024)||!bays.has(key+1025))continue
+      if(i===zone.i&&j===zone.j&&layout.vintage.devices.some(g=>g.id===zone.id))continue
+      // Reserve the camera arm behind the arrival views of the
+      // receiving carts and distillery.
+      if((zone.id===1&&i===0&&j===7)||(zone.id===61&&i===38&&j===19))continue
+      const di=i+.5-zone.i,dj=j+.5-zone.j
+      const yaw=Math.abs(di)>Math.abs(dj)?-Math.sign(di)*quarter:dj>0?0:PI
+      corners.push({i,j,x:t.x+3.8,z:t.z-3.8,yaw})
     }
-    for(const {dx,dz} of hall.ends){
-      if(u*dx+v*dz>0&&abs(u*dz-v*dx)<span(box,dz,-dx)+1.7)return false
+    const used=[]
+    function take(index,model,scale,yaw){
+      const [p]=corners.splice(index,1)
+      used.push(p)
+      place(zone,p.x,p.z,yaw??p.yaw,model,scale)
     }
-    return true
-  }
-  function install(hall,items){
-    const used=[],walls=hall.edges.filter(e=>!e.door).sort((a,b)=>b.length-a.length)
+    for(const [i,j,model,scale,yaw] of work[zone.id]||[]){
+      const n=corners.findIndex(t=>t.i===i&&t.j===j)
+      if(n>=0)take(n,model,scale,yaw)
+    }
     for(const model of items){
-      const {w,d,h,parts,lights}=build(model)
-      const target=hall.open ? .72:Math.min(1.38,.66+hall.r*.036,7.6/h)
-      let slot
-      for(let k=target;k>=.44&&!slot;k-=.105){
-        let best=-Infinity
-        for(const wall of walls){
-          const {nx,nz,angle,length}=wall,margin=length/2-w*k-.61
-          if(margin<0)continue
-          const depth=d*k+.81
-          for(const t of margin>1?[0,-margin,margin]:[0]){
-            const x=wall.x-depth*nx+t*nz,z=wall.z-depth*nz-t*nx
-            const box={x,z,nx,nz,w:w*k,d:d*k}
-            if(!fits(hall,box)||used.some(b=>overlaps(box,b)))continue
-            // Spread large silhouettes around the room before filling gaps.
-            const rating=length*.13-abs(t)*.11+Math.min(hall.r,...used.map(b=>Math.hypot(b.x-x,b.z-z)))
-            if(rating>best){best=rating;slot={box,k,yaw:angle+PI}}
-          }
-        }
+      if(!corners.length)break
+      let best=-1,index=0
+      for(const [n,t] of corners.entries()){
+        const d=Math.hypot(t.i+.5-zone.i,t.j+.5-zone.j)
+        const score=Math.min(4,...used.map(p=>Math.hypot(p.i-t.i,p.j-t.j)))/(1+.08*d)
+        if(score>best){best=score;index=n}
       }
-      if(!slot)continue
-      const {box,k,yaw}=slot,{x,z}=box
-      used.push(box)
-      const emit=front(put,x,hall.h,z,yaw)
-      for(const [g,mat,a,b,c,sx,sy,sz,tint,range=48,r=0,rx=0,rz=0] of parts)
-        emit(g,mat,k*a,k*b,k*c,k*sx,k*sy,k*sz,tint,r,rx,rz,range)
-      for(const y of lights)lanterns.push(V(x,hall.h+y*k,z))
-      Object.assign(layout.block(x,z,box.w,box.d,h*k),{layer:hall.h,angle:yaw})
+      const scale=model===banquet ? .78 : model===coffer ? .65 : model===wax ? .74 : model===brazier ? .72 : .94
+      take(index,model,scale)
     }
   }
   function foot(p,w,d,tint=ash){
@@ -119,14 +112,14 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return tube([[-1.3,.886],[0,1],[1.3,.886]].map(([z,r])=>[r*sin(a),r*cos(a),z]),.011,3,4)
   }))
   const tap=tube([[0,-.31,1.35],[0,-.31,1.61],[0,-.38,1.722],[0,-.51,1.722]],.064)
-  function cask(p,x,y,k,open,hanging=false){
+  function cask(p,x,y,k,open){
     p(barrel,m.plain,x,y,0,k,k,k,oak,77)
     p(staves,m.plain,x,y,0,k,k,k,ink,29)
     p(hoops,metal,x,y,0,k,k,k,iron,63)
     for(const s of sides){
       const z=s*1.32*k
       p(disc,m.plain,x,y,z,.89*k,.89*k,1,ebony,77,s<0?PI:0)
-      if(s<0&&!hanging)continue
+      if(s<0)continue
       p(kit.dialRim,metal,x,y,z,.911*k,.911*k,k,brass,46)
       p(kit.crownMark,metal,x,y+.009*k,z+s*.047*k,.379*k,.449*k,.056*k,gold,42,s<0?PI:0)
       for(let i=0;i<8;i++){
@@ -209,10 +202,10 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return [2.13,1.37,5.83]
   }
   const coil=tube(Array.from({length:65},(_,i)=>[sin(i*PI/8),i/64,cos(i*PI/8)]),.052,6,96)
-  function press(p){
+  function press(p,wine=false){
     foot(p,2.284,1.97)
     p(kit.basin,metal,0,.309,0,1.39,1.76,1.39,bronze,71)
-    p(disc,m.plain,0,1.797,0,1.48,1.48,1,ivory,52,0,-quarter)
+    p(disc,m.plain,0,wine?1.948:1.797,0,1.48,1.48,1,wine?blood:ivory,52,0,-quarter)
     for(const s of sides){
       p(kit.slab,m.plain,s*1.934,2.47,0,.449,4.45,.615,oak,73)
       for(const y of [.41,1.717,3.7,4.21])p(kit.binding,metal,s*1.934,y,0,.29,.267,.387,brass)
@@ -379,114 +372,317 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     }
     return [2.29,1.15,7.31]
   }
-  // Suspended pieces attach to the centre of the domes. No part dips into
-  // the walkable volume; the lowest glass drop is over four metres up.
-  const rib=tube([[0,0,0],[1.55,-.3,0],[3.18,-1.43,0],[3.87,-2.67,0],[3.5,-4.16,0],[2.69,-4.95,0]],.193,8,17)
-  function whale(hall){
-    const {x,h,z}=hall
-    const p=front(put,x,h,z,hall.ends[0].run.angle)
-    p(drum,m.edge,0,10.11,0,.33,15.02,.33,ivory,0,quarter)
-    for(const s of sides){
-      p(drum,metal,0,12.55,5.4*s,.156,5.01,.156,bronze)
-      for(let i=0;i<5;i++)p(kit.link,metal,0,10.76+i*.93,5.4*s,.94,.866,1,brass,i%2?0:quarter)
-    }
-    for(let i=-4;i<=4;i++){
-      const a=1.8*i,k=1.1-.026*i*i
+  // Solid footprints in the nave. The wide banks have two back-to-back
+  // sets of tuns. The narrow east bank has a single through barrel per bay.
+  function bondedStore(zone){
+    const h=zone.h,z=zone.z-(36.5-zone.j)*7.6
+    const planks=Array.from({length:3},(_,group)=>{
+      // Clip each stave to the circular head. The recessed lines are real
+      // gaps showing the dark backing, independent of the floor material.
+      const pieces=[]
+      for(let i=0;i<11;i++){
+        if(i%3!==group)continue
+        const path=new T.Shape()
+        for(let j=0;j<=6;j++){
+          const b=(i-5)*.459-.215+.43*j/6
+          const y=Math.sqrt(2.533**2-b*b)
+          if(j)path.lineTo(b,y)
+          else path.moveTo(b,y)
+        }
+        for(let j=6;j>=0;j--){
+          const b=(i-5)*.459-.215+.43*j/6
+          path.lineTo(b,-Math.sqrt(2.533**2-b*b))
+        }
+        path.closePath()
+        pieces.push(new T.ShapeGeometry(path))
+      }
+      return join(pieces)
+    })
+    const rim=new T.TorusGeometry(2.476,.138,5,32)
+    const wheel=new T.TorusGeometry(.456,.051,5,21)
+    const stud=new T.CylinderGeometry(.056,.056,.078,6)
+    const bolts=join(Array.from({length:12},(_,n)=>{
+      const a=n*PI/6
+      return stud.clone().rotateX(quarter).translate(2.365*sin(a),2.365*cos(a),0)
+    }))
+    for(const [lo,hi] of [[-40,-39],[-36,-34],[-30,-28],[-25,-25]]){
+      const x=zone.x+((lo+hi)/2-zone.i)*7.6,w=(hi-lo+1)*3.8
+      const p=front(put,x,h,z),single=hi===lo
+      const body=single?w*2:w,length=body-1.61
+      p(cube,m.stone,0,-.28,0,2*w,.56,76,ash,0,0,0,146)
+      p(cube,m.edge,0,.36,0,2*w-.36,.72,75.6,slate,0,0,0,146)
+      layout.block(x,z,w,38,14).layer=h
+      // Sawn cross braces tie both ends into the outer posts. Brass tally
+      // bars on each red headboard identify the four aisles from either end.
       for(const s of sides){
-        p(rib,m.edge,0,10.13,a,k,k,k,ivory,s<0?PI:0)
-        p(kit.ferrule,metal,s*3.81*k,10.13-2.91*k,a,.285,.461,.285,brass)
-        p(kit.wineDrop,m.glow,s*2.69*k,9.32-4.95*k,a,.224,.781,.224,glint)
+        const q=front(put,x,h,z+s*37.53,s<0?PI:0)
+        for(const y of [4.21,10.626]){
+          for(const t of sides){
+            const half=(w-.751)/2
+            q(cube,m.plain,t*half,y,0,Math.hypot(half*2,5.826),.33,.35,oak,0,0,t*Math.atan2(5.826,half*2),94)
+          }
+        }
+        q(cube,m.plain,0,7.377,.032,.56,13.38,.36,ebony,0,0,0,112)
+        q(kit.escutcheon,metal,0,4.617,.258,1.307,2.831,.168,brass,0,0,0,86)
+        q(kit.escutcheon,m.plain,0,4.762,.302,1.197,2.602,.09,blood,0,0,0,83)
+        const marks=lo===-40?1:lo===-36?2:lo===-30?3:4
+        for(let i=0;i<marks;i++)q(cube,metal,.351*(i-(marks-1)/2),6.306,.343,.12,1.075,.055,gold,0,0,0,62)
+        for(const a of sides)q(cube,metal,0,6.306+a*.529,.343,marks*.35,.123,.055,gold,0,0,0,62)
+        for(let j=0;j<4;j++)q(cube,metal,0,1.315+j*.799,.243,.713,.153,.235,brass,0,0,0,42)
       }
-      p(kit.ferrule,m.edge,0,10.11,a,.61,1.04,.61,silver,0,quarter)
-      p(kit.grilleSpike,m.edge,0,8.38,a,1.92,2.97,1.86,ivory)
-      p(kit.garnet,m.glow,0,8.16,a,.266,.539,.266,glint)
+      for(const y of [1.03,7.44,13.82]){
+        p(cube,m.plain,0,y,0,2*w-.57,.49,75.36,ebony,0,0,0,159)
+        for(const s of sides)
+          p(cube,m.plain,s*(w-.44),y,0,.58,.55,75.36,oak,0,0,0,110)
+      }
+      for(let j=-5;j<=5;j++){
+        const v=j*7.46
+        for(const s of sides){
+          const u=s*(w-.67)
+          p(cube,m.plain,u,7.39,v,.84,13.29,.64,oak,0,0,0,134)
+          for(const y of [1.06,6.91,7.94,13.74])
+            p(cube,metal,u,y,v,.971,.37,.746,iron,0,0,0,68)
+        }
+        if(j===5)break
+        const station=v+3.73
+        for(const y of [4.27,10.68]){
+          for(const s of sides){
+            const mid=single?0:s*(w*.5-.137),end=mid+s*length/2
+            if(!single||s===1){
+              p(barrel,m.plain,mid,y,station,2.92,2.92,length/2.64,j%3===0?0x814327:oak,quarter,0,0,129)
+              p(hoops,metal,mid,y,station,2.931,2.931,length/2.64,iron,quarter,0,0,102)
+              p(staves,m.plain,mid,y,station,2.94,2.94,length/2.64,ink,quarter,0,0,42)
+              for(const r of sides)p(cube,m.plain,mid,y-2.42,station+r*1.71,length,1.19,.78,ebony,0,0,0,87)
+            }
+            const q=front(put,x+end,h+y,z+station,s*quarter)
+            q(disc,m.plain,0,0,0,2.589,2.589,1,ink,0,0,0,134)
+            for(const [i,g] of planks.entries())q(g,m.plain,0,0,.031,1,1,1,[0xac6536,0x814127,0x955531][(i+j+6)%3],0,0,0,134)
+            q(rim,metal,0,0,.094,1,1,1,brass,0,0,0,103)
+            q(bolts,metal,0,0,.192,1,1,1,iron,0,0,0,42)
+            for(const a of sides){
+              q(cube,metal,0,a*1.27,.114,4.178,.244,.147,iron,0,0,0,86)
+              for(const t of sides)q(drum,metal,t*1.792,a*1.27,.22,.091,.092,.091,gold,0,quarter,0,38)
+            }
+            q(kit.crownMark,metal,0,.13,.142,.894,.837,.108,gold,0,0,0,76)
+            if(y<6){
+              q(kit.ferrule,metal,0,-1.83,.197,.44,.331,.44,bronze,0,quarter,0,65)
+              q(kit.ferrule,metal,0,-1.83,.485,.221,.51,.221,gold,0,quarter,0,58)
+              q(kit.ferrule,metal,0,-1.078,.547,.105,1.58,.105,brass,0,0,0,58)
+              q(wheel,metal,0,-.571,.621,1,1,1,0xd95532,0,0,0,59)
+              for(let i=0;i<3;i++)q(cube,metal,0,-.571,.617,.089,.918,.078,gold,0,0,i*PI/3,44)
+              q(kit.garnet,m.glow,0,-.724,.694,.121,.283,.118,garnet,0,0,0,45)
+              q(kit.ferrule,metal,0,-2.036,.581,.197,.246,.197,brass,0,0,0,46)
+              q(kit.garnet,m.glow,0,-2.357,.566,.055,.218,.055,garnet,0,0,0,27)
+            }else q(drum,m.plain,0,-.561,.107,.336,.118,.336,blood,0,quarter,0,44)
+          }
+        }
+      }
     }
   }
-  function sampler({x,z,h}){
-    const p=front(put,x,h,z)
-    p(drum,metal,0,11.7,0,.171,6.86,.171,bronze)
-    p(kit.carafe,m.ruby,0,5.165,0,.107,.105,.107,blood)
-    p(kit.wineDrop,m.glow,0,4.152,0,.382,1.063,.382,garnet)
-    for(const y of [5.32,7.09,7.76,9.46,10.31,11.75,13.19]){
-      const r=y>9?.65:y<6?.48:1.707
-      p(kit.ferrule,metal,0,y,0,r,.187,r,gold)
-    }
-    for(let i=0;i<8;i++){
-      const a=i*PI/4,s=sin(a),c=cos(a)
-      p(kit.carafeRib,metal,0,5.165,0,.108,.105,.108,gold,a)
-      p(kit.volute,metal,s*.381,6.18,c*.381,3.31,3.31,.42,brass,a-quarter)
-      p(kit.garnet,m.glow,s*2.36,6.783,c*2.36,.151,.471,.198,amber,a)
-    }
-  }
-  function hoist({x,h,z}){
-    // Twin slings under the oak staves, above the return from the royal cache.
-    const emit=front(put,x,h,z,.61)
-    const p=(g,mat,a,b,c,w,d,l,tint,range,r,rx,rz)=>emit(g,mat,a,b,c,w,d,l,tint,r,rx,rz,range)
-    cask(p,0,6.46,1.94,true,true)
+  function scaleBench(p){
     for(const s of sides){
-      p(kit.dialRim,metal,0,6.46,s*1.23,1.97,1.97,2.51,brass)
+      p(cube,m.plain,s*1.51,.473,0,.2,.95,1.32,ebony)
+      p(cube,metal,s*1.51,.14,0,.261,.184,1.39,brass)
+      p(cube,m.plain,0,1,.68*s,3.79,.104,.096,oak)
+    }
+    p(cube,m.plain,0,.915,0,3.85,.172,1.49,oak)
+    p(kit.ferrule,metal,0,1.01,0,.272,.265,.272,brass)
+    p(drum,metal,0,1.84,0,.076,1.63,.076,gold)
+    p(cube,metal,0,2.44,0,2.624,.09,.117,brass,42,0,0,.052)
+    p(kit.crownMark,metal,0,2.52,.073,.291,.25,.115,gold)
+    for(const s of sides){
+      const y=1.491+s*.061
+      p(kit.basin,metal,s*1.153,y,0,.419,.189,.419,brass)
+      for(let j=0;j<3;j++){
+        const a=j*tau/3
+        p(drum,metal,s*1.153+.22*sin(a),y+.521,.22*cos(a),.013,.979,.013,gold,34,a,-.465)
+      }
+      if(s>0)p(drum,metal,s*1.153,y+.243,0,.168,.247,.168,iron)
+      else p(kit.urn,m.plain,s*1.153,y+.122,0,1.18,.994,1.18,peacock)
+    }
+    for(let i=0;i<3;i++){
+      p(cube,m.plain,-.93,1.032+.018*i,.328,.66,.017,.43,ivory,34,.152*i)
+      p(drum,metal,.51+.281*i,1.12,.401,.102,.22,.102,brass,33)
+    }
+    return [1.94,.762,2.78]
+  }
+  function winePress(p){
+    press(p,true)
+    for(let i=0;i<20;i++){
+      const a=i*PI/10
+      p(cube,m.plain,1.484*sin(a),1.317,1.484*cos(a),.432,1.383,.11,i%3?oak:ebony,62,a)
+    }
+    for(const y of [.91,1.813])p(kit.dialRim,metal,0,y,0,1.57,1.57,2.397,iron,53,0,quarter)
+    p(kit.ferrule,metal,0,.83,1.621,.147,.371,.147,brass,38,0,quarter)
+    p(kit.basin,metal,0,.299,1.84,.342,.339,.342,brass,44)
+    p(drum,m.glow,0,.646,1.757,.022,.278,.022,garnet,32)
+    return [2.48,2.29,5.53]
+  }
+  function staving(p){
+    // One finished head, one open shell. Unbent staves spread above
+    // the temporary hoop until the cooper seats the second hoop.
+    for(const s of sides){
+      const x=s*.98
+      for(let i=0;i<16;i++){
+        const a=i*PI/8,r=s===1 ? .709 : .666
+        p(cube,m.plain,x+r*sin(a),.842,r*cos(a),.247,1.687,.075,i%3?oak:0xc98657,55,a,s>0 ? .164 : 0)
+      }
+      for(const y of [.201,.596,1.356]){
+        const r=s>0 ? .621+.164*y : .732
+        if(s<0||y<1)p(kit.dialRim,metal,x,y,0,r,r,1.26,iron,44,0,quarter)
+      }
+      if(s<0)p(disc,m.plain,x,1.68,0,.654,.654,1,ebony,47,0,-quarter)
+      else p(cube,m.plain,x+.412,1.931,.228,.089,2.62,.062,oak,42,.67,.172)
+    }
+    return [1.918,.962,3.24]
+  }
+  function iceRack(p){
+    // The warmer part of the ice house holds cut blocks on raised slats,
+    // separated by dry battens. Frost gathers on the drip edge above.
+    for(const s of sides){
       for(const t of sides){
-        p(kit.slab,metal,1.93*t,8.25,s*1.23,.14,3.71,.452,brass)
-        p(kit.ferrule,metal,1.93*t,9.931,s*1.23,.27,.416,.27,gold)
+        p(cube,m.plain,2.091*s,2.761,1.134*t,.273,5.52,.319,ebony,69)
+        for(const y of [.323,2.52,5.271])p(cube,metal,2.091*s,y,1.134*t,.341,.21,.401,peacock,49)
       }
-      p(kit.slab,m.plain,0,10.15,s*1.23,4.764,.414,.58,ebony)
-      p(drum,metal,0,12.41,s*1.23,.188,5.67,.188,bronze)
+      p(cube,m.plain,0,5.391,s*1.147,4.764,.311,.324,oak,64)
     }
+    for(const y of [.312,2.59]){
+      for(let j=-2;j<=2;j++)p(cube,m.plain,0,y,.491*j,4.514,.225,.437,oak,58)
+      for(let row=0;row<2;row++){
+        for(const s of sides){
+          const x=s*.93
+          p(kit.slab,m.edge,x,y+.601+.952*row,0,1.768,.853,1.984,row?ice:0x7ca5bf,75)
+          for(const j of sides)p(cube,m.plain,x+.534*j,y+1.074+.952*row,0,.113,.106,2.092,ebony)
+        }
+      }
+    }
+    for(let i=-10;i<=10;i++){
+      const w=.077+.031*cos(i*3.381)
+      p(crystal,metal,i*.203,5.293,1.261,w,.49+.334*cos(i*5),w,ice,43,.117*i,PI)
+    }
+    return [2.39,1.39,5.56]
   }
-  function frozenEaves(hall){
-    for(const e of hall.edges)if(!e.door){
-      const p=front(put,e.x,hall.h,e.z,e.angle+PI),roof=hall.id===77?11.38:10.48
-      p(cube,m.edge,0,roof-.08,.84,e.length-.1,.34,1.78,silver)
-      const n=Math.floor(e.length/1.48)-1
-      for(let i=-n;i<=n;i++){
-        const w=.25+.127*cos(5.661*i),h=3.28+sin(i*3.63)+1.23*cos(i*1.22)
-        p(crystal,metal,.713*i,roof-.12,1.13+.221*sin(i),w,h,w,ice,.38*i,PI)
-        p(crystal,m.glow,.713*i,roof-.12,1.13+.221*sin(i),w*.27,h+.135,w*.27,glint,.38*i,PI)
+  function winch(p){
+    foot(p,2.31,1.53,slate)
+    for(const s of sides){
+      p(cube,m.plain,s*2.011,3.487,0,.42,6.44,.62,ebony,77)
+      for(const y of [.45,2.201,4.691,6.511])p(cube,metal,s*2.011,y,0,.512,.199,.705,brass)
+      p(cube,m.plain,s*1.217,5.758,0,.343,2.128,.458,oak,55,0,0,s*.772)
+      p(cube,m.plain,s*.765,6.487,0,.169,.195,2.312,oak)
+      p(kit.dialRim,metal,s*.76,3.536,0,1.076,1.076,1.21,brass,56,quarter)
+    }
+    p(cube,m.plain,0,6.611,0,4.66,.414,.687,oak,78)
+    p(drum,metal,0,3.536,0,1.011,2.81,1.011,iron,63,0,0,quarter)
+    p(barrel,m.plain,0,3.539,0,1.054,1.054,1.106,oak,74,quarter)
+    for(const s of sides){
+      p(disc,m.plain,s*1.462,3.539,0,.932,.932,1,ebony,62,s*quarter)
+      p(cube,m.plain,s*.765,2.488,0,.154,.147,2.22,oak)
+      for(const t of sides)p(drum,metal,s*.765,4.476,t*1.066,.042,4.02,.042,brass,52)
+    }
+    return [2.34,1.54,6.84]
+  }
+  function trolley(p){
+    // Two iron-shod wheels with oak spokes, an axle, a foot and two
+    // handles at waist height. Side rails keep the load on the bed.
+    p(cube,m.plain,0,.795,-.857,1.56,.154,2.324,oak)
+    p(drum,metal,0,.618,-.91,.078,2.12,.078,iron,47,0,0,quarter)
+    for(const s of sides){
+      const x=.919*s
+      p(kit.dialRim,metal,x,.623,-.91,.612,.612,1.42,iron,46,quarter)
+      p(drum,metal,x,.623,-.91,.162,.347,.162,brass,34,0,0,quarter)
+      for(let j=0;j<5;j++)p(cube,m.plain,x,.623,-.91,.104,1.221,.069,oak,33,0,j*PI/5)
+      p(cube,m.plain,s*.59,.677,.189,.16,.156,4.39,ebony,53,0,-.064)
+      p(cube,m.plain,s*.59,.358,.219,.141,.716,.12,oak)
+      p(cube,m.plain,s*.783,.984,-.857,.084,.266,2.34,ebony)
+      for(const v of [-1.836,.131])p(cube,metal,s*.816,1.01,v,.091,.61,.125,brass)
+    }
+    for(const u of [-1.39,-.372]){
+      p(barrel,m.plain,0,1.378,u,.49,.49,.54,oak,59,quarter)
+      p(hoops,metal,0,1.378,u,.494,.494,.54,iron,54,quarter)
+      p(staves,m.plain,0,1.378,u,.494,.494,.54,ebony,26,quarter)
+      for(const s of sides){
+        p(disc,m.plain,s*.713,1.378,u,.442,.442,1,ebony,47,s*quarter)
+        p(kit.dialRim,metal,s*.716,1.378,u,.449,.449,.559,brass,31,s*quarter)
+        p(kit.crownMark,metal,s*.738,1.378,u,.194,.206,.041,gold,23,s*quarter)
+        p(drum,m.plain,s*.742,1.201,u,.099,.064,.099,blood,23,0,0,quarter)
       }
     }
+    return [1.11,2.44,1.87]
+  }
+  function boards(p){
+    for(const x of [-1.51,1.51])p(cube,m.plain,x,.118,0,.207,.236,2.4,ebony)
+    for(let j=0;j<6;j++){
+      for(let i=-2;i<=2;i++)p(cube,m.plain,.08*sin(i+j),.312+j*.158,.411*i,4.1+.31*cos(i-j),.148,.392,(i+j)%2?oak:0xbb8351)
+    }
+    for(const x of [-1.51,1.51])p(cube,metal,x,.706,0,.129,.964,2.09,iron)
+    return [2.31,1.21,1.19]
+  }
+  function cooper(p){
+    boards(p)
+    for(const s of sides){
+      p(kit.dialRim,metal,1.189*s,1.254,0,.847,.847,1.77,iron,48,0,quarter)
+      p(kit.dialRim,metal,1.189*s,1.448,0,.826,.826,1.77,brass,48,0,quarter)
+    }
+    return [2.31,1.21,1.61]
   }
 
-  // Numbered chambers only. Never crowd the turn landings or viewing shafts.
-  // Front-load the distinctive fittings for each room; a very short wall
-  // may lose a small secondary piece if a gate takes most of its chord.
+  // Deliberate material flow from the delivery dock through the weigh
+  // station, the press and the cooper's yard to the bonded store.
+  const work={
+    0:[[-1,2,trolley,1,PI],[2,1,boards,.95],[-3,2,tun,.71,quarter],[1,3,tun,.66]],
+    1:[[-1,8,trolley,1,0],[-2,9,winch,.86,quarter],[-1,6,trolley,1,PI],[1,6,trolley,1,0],[-3,6,boards,1],[3,6,tun,.74],
+       [-6,5,trolley,1,quarter],[-5,7,tun,.72],[-3,8,scaleBench,1],[2,9,banquet,.82],
+       [-4,9,winch,.91,quarter],[5,9,trolley,1,quarter],[6,9,boards,.87]],
+    2:[[-1,12,banquet,.81,quarter],[1,12,banquet,.81,-quarter],[-1,14,banquet,.81,quarter],[1,14,banquet,.81,-quarter]],
+    8:[[-4,23,winePress,1,PI],[-2,23,winePress,1,PI],[1,23,winePress,1,PI],[3,23,winePress,1,PI],
+       [-4,25,tun,.78],[-2,25,trolley,.95,-quarter],[1,25,trolley,.95,quarter],[3,25,tun,.78],[5,25,winePress,.98,PI]],
+    35:[[-35,17,boards,1],[-35,19,staving,1],[-35,21,cooper,1],[-35,23,boards,1],
+        [-31,18,trolley,1,PI],[-31,20,tun,.75],[-31,22,staving,1],[-31,24,tun,.75],[-33,23,press,.9]],
+    42:[[-35,81,cabinet,.98,quarter],[-35,83,cabinet,.98,quarter],[-35,85,cabinet,.98,quarter],
+        [-35,87,cabinet,.98,quarter],[-35,89,cabinet,.98,quarter],[-31,81,cabinet,.98,-quarter],
+        [-31,83,cabinet,.98,-quarter],[-31,85,cabinet,.98,-quarter],[-31,87,cabinet,.98,-quarter],
+        [-31,89,cabinet,.98,-quarter],[-33,89,crest,.52,0]],
+    66:[[25,61,filter,.98],[24,61,pipe,.94,quarter],[23,61,filter,.99],[23,59,filter,.97],[23,60,filter,.94]],
+    77:[[39,33,iceRack,1,quarter],[39,35,frost,.92],[39,31,iceRack,.98,quarter],
+        [41,31,trolley,.94,0],[41,29,iceRack,.97,quarter]],
+    94:[[-33,72,winch,1,0],[-32,73,winch,.97,0],[-31,71,trolley,1,-quarter],[-35,73,tun,.78]],
+    91:[[-37,29,trolley,1,0],[-32,29,trolley,1,-quarter],[-28,29,boards,.9],[-31,43,trolley,.92]],
+    95:[[-17,5,trolley,1,quarter],[-15,5,trolley,1,quarter],[-12,5,boards,.84],[-10,5,tun,.73]]
+  }
   const stock={
-    0:[mantle,wax,wax],1:[banquet,banquet,banquet,banquet,chalice,chalice,cabinet,rack,cabinet,rack],
-    2:[banquet,banquet,banquet,mantle],4:[mantle,mantle,mantle,mantle,wax,wax,chalice],
-    5:[banquet,mantle],8:[filter],10:[rack,banquet,banquet],11:[chalice,chalice],
-    12:[brazier,pipe,pipe,tun],13:[pipe,pipe,filter,filter,pipe,pipe],14:[pipe,filter,filter,tun],
-    15:[pipe,pipe,filter],16:[banquet],18:[wax,wax],19:[tun],
+    0:[tun,cooper],1:[banquet,banquet,tun,tun,cooper,rack,cabinet],
+    2:[scaleBench,mantle,trolley,scaleBench],4:[mantle,mantle,mantle,mantle,wax,wax,chalice],
+    5:[banquet,mantle],8:[filter,boards,tun],10:[rack,banquet,banquet],11:[chalice,chalice],
+    12:[brazier,pipe,pipe,tun],13:[pipe,pipe,filter,filter,pipe,pipe],14:[winch,filter,winch,tun,boards,trolley],
+    15:[pipe,pipe,filter],16:[banquet],18:[wax,wax,wax,boards],19:[tun],
 
-    20:[wax,wax,wax,wax],21:[press,press,wax,wax,wax],22:[wax,press,wax,press,wax,wax],
-    23:[press,tun],24:[tun,rack,tun,rack],25:[brazier,brazier,rack,rack,tun],26:[tun],
-    28:[banquet],29:[press,rack],31:[press,press,tun],32:[tun],33:[rack,rack,tun,press],
-    34:[tun],35:[tun,tun,rack],36:[tun],37:[wax,mantle,wax],38:[brazier,cabinet,wax],
-    39:[rack,rack,cabinet,rack,rack,cabinet,press],40:[cabinet,mantle],41:[banquet,banquet],
-    42:[crest,cabinet,cabinet,chalice,chalice,cabinet,cabinet,cabinet,cabinet,banquet],
-    43:[cabinet,cabinet],44:[cabinet,frost],45:[cabinet,press],46:[banquet,mantle],
+    20:[wax,wax,wax,wax,press,wax,boards,wax],21:[press,press,wax,wax,wax],22:[wax,press,wax,press,wax,wax],
+    23:[press,tun,cooper,staving,boards],24:[tun,rack,tun,rack,staving,trolley,boards],25:[brazier,brazier,rack,rack,tun],26:[tun],
+    28:[banquet],29:[winch,rack,trolley,winch],31:[press,press,tun],32:[boards,cooper,boards,boards,trolley,staving],33:[rack,rack,tun,press],
+    34:[tun],35:[trolley,boards,cooper],36:[tun],37:[wax,mantle,wax],38:[brazier,cabinet,wax],
+    39:[rack,rack,cabinet,rack,rack,cabinet,press],40:[cabinet,mantle],41:[banquet,banquet,scaleBench,trolley,tun,banquet],
+    42:[chalice,chalice,banquet,cabinet,tun,tun],
+    43:[cabinet,cabinet],44:[cabinet,frost],45:[cabinet,press],46:[banquet,mantle,scaleBench,banquet],
     47:[cabinet,cabinet],49:[mantle],
 
     50:[filter,rack,filter],51:[tun,tun,filter,pipe,filter,chalice],52:[pipe,pipe],
-    53:[filter],54:[filter],55:[tun,filter,filter],56:[brazier,brazier,alembic],
-    57:[alembic,alembic,brazier,brazier],58:[pipe,pipe,filter],60:[alembic],
+    54:[filter],55:[tun,filter,filter,boards,trolley,filter],56:[brazier,brazier,alembic,alembic,pipe],
+    57:[alembic,alembic,brazier,brazier,alembic,alembic,pipe,pipe],58:[pipe,pipe,filter,filter,pipe],60:[alembic],
     61:[alembic,alembic,alembic,alembic,pipe,pipe,tun],62:[alembic,brazier],
-    63:[pipe,pipe],64:[pipe,pipe],65:[pipe,pipe,pipe,filter],66:[filter,filter,pipe,pipe,filter,filter,filter,filter],
-    67:[filter,filter,pipe],68:[filter],69:[pipe,alembic],70:[frost],71:[pipe],
-    72:[pipe,pipe,pipe,pipe,filter,filter],73:[filter],75:[frost,frost],76:[frost],
-    77:[frost,frost,frost,frost,frost,frost,frost],78:[frost,pipe],79:[frost,frost,pipe],
-    80:[frost,frost],81:[tun,filter],82:[filter,pipe],83:[rack,tun],84:[filter],
-    85:[pipe],86:[frost],87:[filter],88:[filter],89:[tun],90:[rack,tun],
-    91:[rack,rack,rack,rack,tun,tun,rack,rack],92:[tun,rack],93:[brazier],
-    94:[tun,tun,rack,rack,press,press],95:[rack],97:[chalice],98:[press],99:[tun],100:[pipe]
+    63:[pipe,pipe,alembic,alembic],64:[pipe,pipe],65:[pipe,pipe,pipe,filter],66:[filter,filter,pipe,pipe,filter],
+    67:[filter,filter,pipe],68:[filter],69:[pipe,alembic],70:[frost,boards,frost],71:[pipe],
+    72:[pipe,pipe,pipe,pipe,filter,filter],75:[frost,winch,iceRack,frost],76:[frost],
+    77:[frost,frost,frost,iceRack,frost],78:[frost,pipe,cabinet,frost],79:[frost,frost,pipe,winch],
+    80:[frost,iceRack,frost,pipe],81:[tun,filter],82:[filter,pipe],83:[rack,tun,trolley,winch,boards],84:[filter],
+    86:[frost,frost,filter],87:[filter],88:[filter],89:[tun],90:[rack,tun],
+    91:[cooper,tun,trolley],92:[tun,rack],93:[brazier],
+    94:[tun,tun,rack,rack,winch,winch,trolley],95:[trolley],97:[chalice],98:[press,boards,cooper,staving],99:[tun,rack,tun],100:[pipe,cabinet,wax,cabinet]
   }
   const special={'休息':brazier,'宝箱':coffer,'祭坛':chalice}
-  for(const hall of layout.vintage.halls){
-    const {id,open,type}=hall
-    if(id<0||open==='sky')continue
-    const items=stock[id]||[]
-    install(hall,special[type]?[special[type],...items]:items)
-    if(id===1)sampler(hall)
-    if(id===14)whale(hall)
-    if(id===94)hoist(hall)
-    if(id===77||id===80)frozenEaves(hall)
+
+  for(const zone of layout.zones.values()){
+    const items=stock[zone.id]||[]
+    install(zone,special[zone.type]?[special[zone.type],...items]:items)
+    if(zone.id===91)bondedStore(zone)
   }
 }

@@ -243,7 +243,16 @@ function checkCellar(newRun,walk){
     const t=m.zones.get(+id).center
     assert(m.at(t.x,t.z,t.h)===t&&m.clear(t.x,t.z,.29,0,t.h),'Invalid cellar tour stop '+id)
   }
-  const lip=m.zones.get(1).ends[0].tile
+  // Every passable bay has a square in the room path, including stacked decks.
+  for(const [,id,d] of diagram.matchAll(/<path data-focus="(\d+)" [^>]* d="([^"]+)"/g)){
+    const room=m.zones.get(+id)
+    assert.equal(d.split('M').length-1,room.cells.length)
+    for(const t of room.cells){
+      assert(m.at(t.x,t.z,t.h)===t)
+      assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001)
+    }
+  }
+  const lip=m.zones.get(1).cells[0]
   assert(j.enter(point(lip),0).ok)
   assert(!j.travel(9,point(lip.zone.center),0).ok)
   assert(j.enter(point(m.zones.get(1).center),0).ok&&j.interact().rest)
@@ -251,6 +260,10 @@ function checkCellar(newRun,walk){
   // A v2 character can be standing on a retired stair with a different
   // checkpoint. Move both once, and leave new mid-flight saves alone.
   const key='eclipse.moonlit.rpg.v2',old=JSON.parse(data[key])
+  for(const at of [old.state,old.state.checkpoint])at.roomExploration.cellarRevision=2
+  old.place.x=old.place.z=0
+  const fromHall=newRun(16,{...data,[key]:JSON.stringify(old)})
+  assert(!fromHall.error&&fromHall.begin().z===m.zones.get(1).center.z)
   for(const at of [old.state,old.state.checkpoint])delete at.roomExploration.cellarRevision
   old.state.node=556
   old.state.visited['9:556']=true
@@ -260,7 +273,7 @@ function checkCellar(newRun,walk){
   assert(!moved.error&&moved.state.node===79&&!moved.state.visited['9:556'])
   assert.equal(moved.begin().x,m.zones.get(79).x)
   assert.equal(moved.state.checkpoint.node,1)
-  const stair=m.vintage.runs.find(r=>r.step&&r.a.id===0).samples[2]
+  const stair=m.zones.get(8).cells.find(t=>t.step)
   assert(moved.enter(point(stair),0).ok)
   const resumed=newRun(16,memory).begin()
   assert(Math.hypot(resumed.x-stair.x,resumed.y-stair.h,resumed.z-stair.z)<1e-6)

@@ -1,5 +1,6 @@
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
 import {regions} from './regions.js'
+import {wallGuide} from './outer-wall-plan.js'
 import {clamp,fade,lerp} from './geometry.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
@@ -31,7 +32,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -90,8 +91,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const first=s.zone===0&&!s.bestiary.mob_0_0&&!s.bestiary.court_ember&&s.node===0
     const passage=trip.passage(),gate=passage&&(passage.name?passage:regions[passage.to])
     const stop=trip.bridge,sight=viewFromRampart()
+    if(sight?.looking){
+      field.innerHTML=button('pass',hintKey('G',sight.label),'prompt passage lookout')
+      return
+    }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
-    const way=s.zone===1&&!trip.tower&&({
+    const way=trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node):s.zone===1&&!trip.tower&&({
       56:'前方两道盾阵　·　西上军械楼　东入兵舍',
       12:'红纹标出弩矢落点　·　横移换道',
       10:'穿军械楼登西弩台，或沿暗阶下到西闸后',
@@ -102,7 +107,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
       50:'北上鸣金阶，沿屋脊抵达礼拜堂',
       52:'向北去礼拜堂　·　两侧鸣号可开翼闸',
       38:'下穿鹰门去礼拜堂　·　鹰门屋脊通向东西两翼',
-      68:'穿门上行　·　桥上是鹰门顶',
+      0:trip.map.outerGate?.open?'南门通往外墙　·　西侧是升降桥':'走到南门正中，抽掉内闩',
+      68:trip.map.postern?.open?'向南上阶，沿大道返回内城大门':'东壁暗门由酒窖一侧开启',
       70:'中央七阶通往礼拜堂　·　西侧井口下探墓道',
       73:trip.map.shortcuts[2]?.open?'外堡闸开启　·　通往倒悬兵营':'从北面的倒枪堡绕到外堡闸背面',
       118:'东南侧号角可开通返回旗道的近路',
@@ -151,6 +157,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     if(!res.ok)return hint(res.reason)
     if(s.battle)return begin()
     if(res.winch)return rideWinch(res.winch)
+    if(res.aim)aimWall(...res.aim)
     if(res.cut)effect('sheathe')
     if(res.horn)effect(res.horn===1?'eastHorn':'westHorn')
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')
@@ -780,7 +787,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const r=trip.receipt
     if(!r)return
     const won=r.outcome==='win',loot=gains(r),jump=r.levelAfter>r.levelBefore
-    $('resolution').innerHTML='<small>'+html(r.monster||'月下回廊')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?'胜利':'战败')+
+    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?'胜利':'战败')+
       '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:'银绫的生命耗尽了。')+'</p>'+
       (won?'<div class="prizes" tabindex="0" aria-label="战利品">'+loot.map(v=>'<span>'+v+'</span>').join('')+'</div>'+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+

@@ -3,7 +3,7 @@ import {towerSite,ribBridges} from './avenue-plan.js'
 import {PI,tau,sin,cos,random} from './geometry.js'
 
 // The whole approach, including the two tower gates, shares one world scale.
-export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch}){
+export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch},fromWall=false){
   const pale=0xdbceaf,limestone=0xb1a694,slate=0x57535a,ink=0x30303a
   const gold=0xe3a552,green=0x2f665e,claret=0x823445,sides=[-1,1]
   const warm=new T.Color(2.37,1.28,.5),amber=new T.Color(.767,.439,.237)
@@ -301,8 +301,13 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
       }
     }
     if(x===0)for(const s of sides){
-      block(s*7.72,-9.72,z,7.86,51.16,7.73,blue)
-      for(const h of [-12.58,-9.17,-4.16,0,9.82])block(s*4.24,h,z,1.68,.67,7.85,pale,0,m.edge)
+      // East pier: the cellar arch runs through the bottom of the support.
+      if(s>0)block(7.72,5.29,z,7.86,21.14,7.73,blue)
+      else block(-7.72,-9.72,z,7.86,51.16,7.73,blue)
+      for(const h of [-12.58,-9.17,-4.16,0,9.82]){
+        if(s>0&&h< -5)continue
+        block(s*4.24,h,z,1.68,.67,7.85,pale,0,m.edge)
+      }
       for(const d of sides)solid(kit.clusteredPier,m.edge,s*3.99,-13.44,z+d*2.41,.53,23.4,.53,limestone)
       if(s===1)for(let i=-1;i<=1;i++)solid(arch,m.edge,0,10.28,z+i*2.57,1.21,1.18,1.59,ash)
     }
@@ -598,14 +603,17 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
     for(let k=0;k<3;k++)solid(cap,m.edge,x,356+h*(.34+k*.161),z,2.28-k*.39,h*.67,2.28-k*.39,0x26554b)
     finial(14.8*cos(a),354,-1180+14.8*sin(a),1.47)
   }
-  // Looking back, the gatehouse identifies the same south wall as the Moonlit Arcade.
+  // The raised gate leaves a view of the outer wall through the yard.
   // The lift cage and its five working bridges occupy z <= 28.
-  block(0,2,35,194,24,8,slate)
-  for(const h of [3,12.6,14])block(0,h,35,194,.48,9.1,pale,0,m.edge)
+  for(const s of sides){
+    block(s*50.6,2,35,92.8,24,8,slate)
+    block(s*50.6,3,35,92.8,.48,9.1,pale,0,m.edge)
+  }
+  for(const h of [12.6,14])block(0,h,35,194,.48,9.1,pale,0,m.edge)
   for(let i=-11;i<=11;i++){
     const x=8.2*i,h=14+(i%3===0?4:0)
     if(i===0){
-      block(0,12.5,35,13,16,9,limestone)
+      block(0,14.3,35,13,12.4,9,limestone)
       solid(roof,m.plain,0,25.2,35,10.2,9.4,9.3,claret)
       solid(disc,m.glow,0,15.4,30.4,2.73,2.73,1,warm,PI)
       solid(disc,m.plain,-.72,15.9,30.34,2.46,2.46,1,ink,PI)
@@ -712,14 +720,42 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
       const x=s*(setback+rand()*29)
       const h=23+rand()*39-j*v*.0025
       rampart(x,v,22+rand()*11,25+rand()*8,h+9,s<0?slate:green)
-      solid(ridge,m.stone,x+s*43,(h-120)*.5,v,51,h+110,44,blue,j)
-      solid(crag,m.stone,x+s*46,h*.78,v,31,25+rand()*42,38,blue,j,.19)
+      // The wall walk looks down on these foothills. Keep the rock line
+      // below the roof tiles so their profiles carry the view to the clock.
+      const near=fromWall&&v>=-595,rockTop=h*(near?.48:1)
+      solid(ridge,m.stone,x+s*43,(rockTop-120)*.5,v,51,rockTop+110,44,blue,j)
+      solid(crag,m.stone,x+s*46,rockTop*.78,v,31,(25+rand()*42)*(near?.26:1),38,blue,j,.19)
       const b=s*(setback+91+rand()*57),height=h*1.48+rand()*34
-      solid(ridge,m.stone,b,(height-118)/2,v,57,height+118,75,ink,j*1.1)
+      const bank=near?height*.5:height
+      solid(ridge,m.stone,b,(bank-118)/2,v,57,bank+118,75,ink,j*1.1)
       for(const offset of [-16,5,21]){
         const y=height+rand()*36,w=8+rand()*11
-        solid(octagon,m.stone,b+offset,y*.5,v,w,y,w,ash)
-        solid(peak,m.edge,b+offset,y+18,v,w*1.21,41+rand()*24,w*1.21,slate)
+        const spire=41+rand()*24
+        if(!near){
+          solid(octagon,m.stone,b+offset,y*.5,v,w,y,w,ash)
+          solid(peak,m.edge,b+offset,y+18,v,w*1.21,spire,w*1.21,slate)
+          continue
+        }
+        // From the southern parapet we see the formerly hidden, inward-facing
+        // towers almost at eye level. One fluted tower emerges from each bank.
+        if(offset!==5)continue
+        const foot=height*.48,top=Math.max(height+13,y),u=b+offset
+        solid(octagon,m.stone,u,(top+foot)*.5,v,w,top-foot,w,ash)
+        for(const [h,r] of [[top,1.15],[top-2,1.09],[top-25,1.12],[top-28,1.01]]){
+          solid(octagon,m.edge,u,h,v,w*r,1.07,w*r,limestone)
+        }
+        solid(cap,m.edge,u,top+spire*.5,v,w*1.22,spire,w*1.22,s<0?claret:slate,PI/8)
+        finial(u,top+spire,v,1.73)
+        for(const k of [-1,0,1,2,-2]){
+          const a=k*PI/4,dx=sin(a),dz=cos(a)
+          const X=u+dx*w*.94,Z=v+dz*w*.94
+          solid(kit.ogive,m.plain,X,top-23,Z,w*.219,18,.64,ink,a)
+          for(const side of sides)solid(kit.slit,m.glow,X+side*dz*w*.077+.2*dx,top-22,Z-side*dx*w*.077+.2*dz,w*.049,14,.33,k?amber:warm,a)
+          solid(kit.archivolt,m.edge,X+dx*.38,top-23,Z+dz*.38,w*.239,18.53,.83,limestone,a)
+          const f=a+PI/8,x=u+w*sin(f),z=v+w*cos(f)
+          solid(kit.cornerShaft,m.edge,x,foot,z,1.25,top-foot,1.25,limestone,f)
+          solid(kit.pinnacle,m.stone,x,top,z,2.27,14.2,2.27,slate,f)
+        }
       }
     }
   }

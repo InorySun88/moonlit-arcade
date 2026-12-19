@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080d16">
-<title>月下回廊 · Moonlit Arcade | Eclipse Labyrinth</title>
-<meta name="description" content="Explore 734 rooms across 72 castle floors. Chain techniques from eight weapon decks and transform into fallen lords in Eclipse Labyrinth.">
+<title>外墙 · Outer Wall | Eclipse Labyrinth</title>
+<meta name="description" content="Explore 1,439 rooms across nine castle districts. Chain techniques from eight weapon decks and transform into fallen lords in Eclipse Labyrinth.">
 <link rel="icon" href="./moon.svg">
 <link rel="manifest" href="./game.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="./moon-192.png">
@@ -43,7 +43,7 @@
 <symbol id="lamp" viewBox="0 0 24 24"><path d="M7 8h10l1 11H6L7 8ZM5 22h14M5 8l7-5 7 5M12 1v2m0 8 1.6 3-1.6 3-1.6-3z"/></symbol>
 <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
 </defs></svg>
-<canvas id="game" aria-label="Moonlit Arcade, real-time 3D exploration" tabindex="0"></canvas>
+<canvas id="game" aria-label="Outer Wall, real-time 3D exploration" tabindex="0"></canvas>
 <div id="cover" aria-hidden="true"></div>
 <div id="loading" role="status"><img src="moon.svg" alt=""><p id="loadLabel">Opening the moon gate</p><progress id="load" max="100" value="4"></progress><button id="retry" hidden>Reload</button></div>
 <header id="top">
@@ -59,9 +59,9 @@
   </nav>
 </header>
 <main id="title">
-  <div class="zone"><span id="coverIndex">Area 01 / 09</span><i></i><span id="coverArea">月下回廊</span></div>
-  <h1>Moonlit<br>Arcade</h1>
-  <p id="subtitle">银绫 · 回廊战记</p>
+  <div class="zone"><span id="coverIndex">Area 01 / 09</span><i></i><span id="coverArea">外墙</span></div>
+  <h1>Outer<br>Wall</h1>
+  <p id="subtitle">银绫 · 卡牌冒险</p>
   <div class="actions">
     <button id="play" class="primary"><span class="gem"></span><span>Enter as Yinling</span></button>
     <button id="fly"><svg><use href="#orbit"/></svg><span>Free camera</span></button>
@@ -131,7 +131,7 @@
 </dialog>
 <section hidden id="saveManager" lang="zh-CN" aria-labelledby="saveTitle">
   <div>
-    <div class="zone"><img src="moon.svg" width="38" height="38" alt="">Moonlit Arcade<i></i><span lang="zh">月下回廊</span></div>
+    <div class="zone"><img src="moon.svg" width="38" height="38" alt="">Outer Wall<i></i><span lang="zh">外墙</span></div>
     <h2 id="saveTitle">本机存档</h2>
     <p id="saveStatus" role="status"></p>
     <div class="buttons">
@@ -142,7 +142,7 @@
 </section>
 <dialog id="chart" aria-labelledby="chartTitle">
   <form method="dialog"><button class="circle close" aria-label="Close"><svg><use href="#close"/></svg></button></form>
-  <small id="visited"></small><h2 id="chartTitle">Moonlit Arcade</h2>
+  <small id="visited"></small><h2 id="chartTitle">Outer Wall</h2>
   <div id="survey" hidden></div>
   <nav id="regions" aria-label="城堡区域"></nav>
   <div id="landmarks"></div>

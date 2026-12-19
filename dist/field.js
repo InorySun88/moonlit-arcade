@@ -51,7 +51,6 @@ export function fieldEvents(scene,trip,kit,tex){
   // A living guard in a connected room foreshadows the exact automatic encounter.
   // Keep only one nearby actor mounted. Adjacent rooms behind solid walls are excluded.
   function lookout(tile){
-    if(!map.area.id)return
     const zones=new Set([tile.zone])
     for(const edge of map.arches){
       if(edge.cell===tile)zones.add(edge.other.zone)

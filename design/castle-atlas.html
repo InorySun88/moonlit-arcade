@@ -2184,6 +2184,10 @@ html&gt;body{padding:0}&lt;/style&gt;
   &lt;/style&gt;
   &lt;div class=&quot;ea-top&quot;&gt;
     &lt;h3&gt;月蚀迷城 &lt;span class=&quot;ea-secondary text-small&quot;&gt;　13 区&lt;/span&gt;&lt;/h3&gt;
+    &lt;div class=&quot;ea-modes&quot; id=&quot;ea-entrances&quot; role=&quot;group&quot; aria-label=&quot;选择入城路线&quot;&gt;
+      &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;true&quot;&gt;正门双锁&lt;/button&gt;
+      &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;false&quot;&gt;酒窖绕行&lt;/button&gt;
+    &lt;/div&gt;
     &lt;div class=&quot;ea-modes&quot; id=&quot;ea-phases&quot; role=&quot;group&quot; aria-label=&quot;双塔近路开放进度&quot;&gt;
       &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;true&quot;&gt;初访&lt;/button&gt;
       &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;false&quot;&gt;时计塔已通&lt;/button&gt;
@@ -2234,12 +2238,13 @@ html&gt;body{padding:0}&lt;/style&gt;
   const sub=(a,b)=&gt;a.map((v,i)=&gt;v-b[i]),dot=(a,b)=&gt;a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
   const cross=(a,b)=&gt;[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
   const unit=a=&gt;{const l=hypot(...a)||1;return a.map(x=&gt;x/l)},clip=(x,a,b)=&gt;max(a,min(x,b))
-  const names=[&#x27;全城总览&#x27;,&#x27;月下回廊&#x27;,&#x27;凯旋大道&#x27;,&#x27;猩红酒窖&#x27;,&#x27;礼拜堂&#x27;,&#x27;主塔下层&#x27;,&#x27;时计塔下层&#x27;,&#x27;地下水脉&#x27;,&#x27;王族墓穴&#x27;,&#x27;藏书库&#x27;,&#x27;舞踏馆&#x27;,&#x27;时计塔上层&#x27;,&#x27;浮庭长桥&#x27;,&#x27;主塔上层&#x27;]
+  const names=[&#x27;全城总览&#x27;,&#x27;外墙&#x27;,&#x27;凯旋大道&#x27;,&#x27;猩红酒窖&#x27;,&#x27;礼拜堂&#x27;,&#x27;主塔下层&#x27;,&#x27;时计塔下层&#x27;,&#x27;地下水脉&#x27;,&#x27;王族墓穴&#x27;,&#x27;藏书库&#x27;,&#x27;舞踏馆&#x27;,&#x27;时计塔上层&#x27;,&#x27;浮庭长桥&#x27;,&#x27;主塔上层&#x27;]
   const short=[&#x27;总览&#x27;,&#x27;外墙&#x27;,&#x27;大道&#x27;,&#x27;酒窖&#x27;,&#x27;礼拜堂&#x27;,&#x27;主塔下&#x27;,&#x27;钟塔下&#x27;,&#x27;水脉&#x27;,&#x27;墓穴&#x27;,&#x27;书库&#x27;,&#x27;舞踏馆&#x27;,&#x27;钟塔上&#x27;,&#x27;浮庭桥&#x27;,&#x27;主塔上&#x27;]
-  const note=[&#x27;&#x27;,&#x27;南侧城门外墙。穿门平接大道，向下进入酒窖。&#x27;,&#x27;从南门直望礼拜堂，经七段宽阶登门。西支到主塔，东支到时计塔。&#x27;,&#x27;外墙地基下。沿运酒道向城堡深处接入地下水脉。&#x27;,&#x27;大道北端。沿唱诗席的楼梯上行，进入后殿的藏书库。&#x27;,&#x27;西北塔基。守陵道向下通往王族墓穴。&#x27;,&#x27;东侧塔基。排水闸与水脉东端相通。&#x27;,&#x27;酒窖北面。西通王族墓穴，东接时计塔底的排水闸。&#x27;,&#x27;主塔地基下。守陵道把西侧地下通路接回地面。&#x27;,&#x27;礼拜堂后上方。穿过高书架之间的夹层，抵达舞踏馆。&#x27;,&#x27;内城东翼。沿乐师楼的外梯绕进时计塔上层。&#x27;,&#x27;时计塔尖高 556 米。钟盘后方的西门通往浮庭长桥。&#x27;,&#x27;西高东低，折返石阶衔接两处断口。桥心的浮游庭院向北退入双塔之间。&#x27;,&#x27;城主之间的冠窗高 744 米，主塔尖高 1,008 米。&#x27;]
+  const note=[&#x27;&#x27;,&#x27;东西长墙止于两座高塔。正门与大道齐平，城墙下是运酒道。&#x27;,&#x27;南门对着礼拜堂。鹰门桥下的暗门接酒窖，南返可抽内闩。西支到主塔，东支到时计塔。&#x27;,&#x27;从沉桶窟放下配重。火室东北上行至鹰门桥下，北面沉闸预留给地下水脉。&#x27;,&#x27;大道北端。沿唱诗席的楼梯上行，进入后殿的藏书库。&#x27;,&#x27;西北塔基。守陵道向下通往王族墓穴。&#x27;,&#x27;东侧塔基。排水闸与水脉东端相通。&#x27;,&#x27;酒窖北面。西通王族墓穴，东接时计塔底的排水闸。&#x27;,&#x27;主塔地基下。守陵道把西侧地下通路接回地面。&#x27;,&#x27;礼拜堂后上方。穿过高书架之间的夹层，抵达舞踏馆。&#x27;,&#x27;内城东翼。沿乐师楼的外梯绕进时计塔上层。&#x27;,&#x27;时计塔尖高 556 米。钟盘后方的西门通往浮庭长桥。&#x27;,&#x27;西高东低，折返石阶衔接两处断口。桥心的浮游庭院向北退入双塔之间。&#x27;,&#x27;城主之间的冠窗高 744 米，主塔尖高 1,008 米。&#x27;]
   const presets=[[-.16,.44],[0,PI/2],[0,PI/2]]
   const atGrade=[1,2,4,5,6],below=[3,7,8]
-  let phase=0,view=0,chosen=0,[yaw,pitch]=presets[0],W,H,dpi,scene,hit,boxes=[]
+  const entrances=[...host.querySelectorAll(&#x27;#ea-entrances button&#x27;)]
+  let entryMode=0,phase=0,view=0,chosen=0,[yaw,pitch]=presets[0],W,H,dpi,scene,hit,boxes=[]
   let pw,ph,cell,ox2,oy2,route=[]
   // Each area starts with its label room. Positions on this chart are unfolded.
   const rooms=[[],
@@ -2259,7 +2264,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   ]
   // Openings at grid edges connect exactly two regions. The last two are the lifts.
   const gates=[
-    [1,2,27.5,26],[1,3,27.5,29],[2,4,27.5,22],[2,5,13,22.5],[2,6,43,22.5],
+    [1,2,27.5,26],[1,3,27.5,29],[2,3,33.5,24,0,30],[2,4,27.5,22],[2,5,13,22.5],[2,6,43,22.5],
     [3,7,34,33.5],[7,6,49.5,28],[7,8,15,38.5],[8,5,4.5,28],
     [4,9,27.5,17],[9,10,31,13.5],[10,11,42,11.5],[11,12,42,5.5],[12,13,14,5.5],
     [6,11,49.5,13,1,17],[5,13,7.5,12,2,17]
@@ -2319,7 +2324,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   const entry=key(27,28)
   let path=[]
   function itinerary(){
-    const active=junctions.filter(j=&gt;j.s&lt;=phase)
+    const active=junctions.filter(j=&gt;j.s&lt;=phase&amp;&amp;!(entryMode&amp;&amp;j.a===1&amp;&amp;j.b===2))
     route=trace(1,chosen||13,i=&gt;active.filter(j=&gt;j.a===i||j.b===i).map(j=&gt;j.a===i?j.b:j.a))
     let p=entry
     path=[]
@@ -2426,7 +2431,10 @@ html&gt;body{padding:0}&lt;/style&gt;
       mark(e,1,rgb(fg),max(1.1,boundary*.85))
     g.lineCap=&#x27;butt&#x27;
     for(const {x,y,Y,s} of junctions){
-      if(s){
+      if(!s&amp;&amp;y!==Y){
+        line(g,[[tx(x),ty(y)],[tx(x),ty(Y)]],rgb(region[3]),max(cell*.46,3))
+        line(g,[[tx(x),ty(y)],[tx(x),ty(Y)]],rgb(ink),1.4,[2,2])
+      }else if(s){
         for(const a of [-1,1])line(g,[[tx(x+a*.36),ty(y)],[tx(x+a*.36),ty(Y)]],
           rgb(s&lt;=phase?ink:flatInk,.68),1.3,phase&lt;s?[3,3]:[])
       }else{
@@ -2455,6 +2463,13 @@ html&gt;body{padding:0}&lt;/style&gt;
       roundBox(g,midX-width/2-1.5,midY-bgHeight/2,width+3,bgHeight,1.4,rgb(tint))
       g.fillStyle=rgb(darkText?deep:white)
       g.fillText(label,midX,midY+.5)
+    }
+    for(const {x,y,Y,s} of junctions)if(!s&amp;&amp;Y!==y){
+      for(const endpoint of [Y,y]){
+        g.beginPath();g.arc(tx(x),ty(endpoint),max(2.4,cell*.36),0,tau)
+        g.fillStyle=rgb(tones.brass);g.fill()
+        g.strokeStyle=rgb(deep);g.lineWidth=1.2;g.stroke()
+      }
     }
     for(const {s,x,y,Y} of junctions)if(s)
       signal(g,tx(x),ty((y+Y)*.5),s,clip(cell*.97,8,11))
@@ -2525,6 +2540,21 @@ html&gt;body{padding:0}&lt;/style&gt;
     if(view!==2){
       slab(&#x27;base&#x27;,0,-4,0,194,4,162)
       id=1
+      // The two tower fronts stop the parapet. Behind them masonry
+      // steps north into the lower workshops of the Avenue.
+      for(const s of [-1,1]){
+        const x=67*s,f=s&lt;0?28:23
+        slab(&#x27;a1&#x27;,x,0,56,14,f,16)
+        slab(&#x27;r1&#x27;,x,f,56,15,13,17,0,6,6)
+        roundel(&#x27;brass&#x27;,x,f+13,56,1.4,4,0,6)
+        slab(&#x27;a1&#x27;,35*s,0,57,60,10,7)
+        slab(&#x27;r1&#x27;,35*s,10,57,61,1.42,8)
+        for(let k=0;k&lt;3;k++){
+          const h=f-11-2*k
+          slab(&#x27;a2&#x27;,x+3*s*k,0,43-9*k,14,h,10)
+          slab(&#x27;r2&#x27;,x+3*s*k,h,43-9*k,15,5,11,0,9,5)
+        }
+      }
       slab(&#x27;a1&#x27;,0,0,72,190,13,14)
       slab(&#x27;r1&#x27;,0,13,72,192,2,15)
       for(const x of [-88,-13,13,88]){
@@ -2639,6 +2669,9 @@ html&gt;body{padding:0}&lt;/style&gt;
       id=3
       slab(&#x27;a3&#x27;,0,y,63,98,17,31)
       for(const x of [-35,0,35])slab(&#x27;r3&#x27;,x,y+17,63,27,2,27)
+      slab(&#x27;a3&#x27;,17,y,47,9,14,23)
+      for(let i=0;i&lt;5;i++)slab(&#x27;r3&#x27;,17-i*2.7,y+14+i*1.21,40,4.6,1.7,7)
+      roundel(&#x27;brass&#x27;,4,y+20,40,3,1,3,8)
     }
     return pack(mesh.faces)
   }
@@ -2840,12 +2873,13 @@ html&gt;body{padding:0}&lt;/style&gt;
   const visible=i=&gt;!i||!view||(view===1?atGrade:below).includes(i)
   names.forEach((name,i)=&gt;pick.add(new Option(i?String(i).padStart(2,&#x27;0&#x27;)+&#x27; &#x27;+name:name,String(i))))
   function save(){
-    const privateContent={view,phase,chosen,yaw,pitch}
-    const modelContent={区域:names[chosen],方位:modes[view].textContent,近路:stages[phase].textContent}
+    const privateContent={view,phase,chosen,yaw,pitch,entryMode}
+    const modelContent={区域:names[chosen],方位:modes[view].textContent,入城:entrances[entryMode].textContent,近路:stages[phase].textContent}
     window.openai?.setWidgetState?.({modelContent,privateContent})?.catch(()=&gt;{})
   }
   function restore(state){
     const o=state?.privateContent
+    entryMode=o?.entryMode===1?1:0
     if(o&amp;&amp;Number.isInteger(o.view)&amp;&amp;presets[o.view]&amp;&amp;Number.isInteger(o.phase)&amp;&amp;stages[o.phase]&amp;&amp;Number.isInteger(o.chosen)&amp;&amp;names[o.chosen]&amp;&amp;Number.isFinite(o.yaw)&amp;&amp;Number.isFinite(o.pitch)){
       phase=o.phase;view=o.view;chosen=visible(o.chosen)?o.chosen:0
       yaw=clip(o.yaw,-PI,PI);pitch=clip(o.pitch,.09,PI/2)
@@ -2854,7 +2888,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   function update(){
     itinerary()
     pick.value=String(chosen)
-    for(const [group,idx] of [[modes,view],[stages,phase]])
+    for(const [group,idx] of [[modes,view],[stages,phase],[entrances,entryMode]])
       group.forEach((b,i)=&gt;b.setAttribute(&#x27;aria-pressed&#x27;,String(i===idx)))
     let detail=note[chosen]||[
       &#x27;两塔近路关闭。先经礼拜堂绕上时计塔，再过浮庭长桥。&#x27;,
@@ -2863,11 +2897,12 @@ html&gt;body{padding:0}&lt;/style&gt;
     ][phase]
     const lift=chosen===5||chosen===13?2:chosen===6||chosen===11?1:0
     if(lift)detail+=phase&lt;lift?&#x27; 升降梯需从上层开启。&#x27;:&#x27; 升降梯已通。&#x27;
-    if(!chosen&amp;&amp;view===1)detail=&#x27;城门平接大道。北登礼拜堂，西北接主塔底，东接时计塔底。&#x27;
-    if(!chosen&amp;&amp;view===2)detail=&#x27;酒窖在外墙正下方，向北接水脉。东西两端可分别返回两座塔底。&#x27;
-    $(&#x27;#ea-detail&#x27;).textContent=detail
-    $(&#x27;#ea-route&#x27;).textContent=chosen===1?&#x27;往里 → 凯旋大道　向下 → 猩红酒窖&#x27;:
-      !chosen&amp;&amp;view===2?&#x27;西侧回路　猩红酒窖 → 地下水脉 → 王族墓穴 → 主塔下层&#x27;:
+    if(!chosen&amp;&amp;view===1)detail=&#x27;内城大门平接大道。高墙东西两端的塔楼封路，后墙连入内城。&#x27;
+    if(!chosen&amp;&amp;view===2)detail=&#x27;运酒道经过外墙地基，东北暗门上通大道。水脉位于酒窖北面。&#x27;
+    const opening=entryMode?&#x27;落配重，穿酒窖，从鹰门桥下返回大道抽闩。&#x27;:&#x27;合风喉、倒血爵，从正面推开内城大门。&#x27;
+    $(&#x27;#ea-detail&#x27;).textContent=chosen?detail:opening+detail
+    $(&#x27;#ea-route&#x27;).textContent=chosen===1?opening:
+      !chosen&amp;&amp;view===2?&#x27;酒窖南段　外墙 → 猩红酒窖 → 鹰门桥下 → 大道南门&#x27;:
       (chosen?&#x27;从城门出发　&#x27;:&#x27;前往王座　&#x27;)+route.map(i=&gt;names[i]).join(&#x27; → &#x27;)
     drawFlat();render()
   }
@@ -2894,6 +2929,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     if(!visible(i))return preset(below.includes(i)?2:0)
     update();save()
   }
+  entrances.forEach((b,i)=&gt;b.onclick=()=&gt;{entryMode=i;update();save()})
   modes.forEach((b,i)=&gt;b.onclick=()=&gt;preset(i))
   stages.forEach((b,i)=&gt;b.onclick=()=&gt;{phase=i;update();save()})
   pick.onchange=()=&gt;choose(+pick.value)

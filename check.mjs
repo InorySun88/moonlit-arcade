@@ -32,16 +32,17 @@ const textures=[...portraitMaps,...worldMaps]
 assert.deepEqual(readdirSync('dist/textures').filter(s=>s.endsWith('.webp')).sort(),textures.map(k=>k+'.webp').sort())
 assert.equal(new Set(textures.map(k=>k.split('-').pop())).size,textures.length)
 const castle=buildCastle(scene,area,kit,lighting(scene,{}))
-assert.deepEqual([area.zones.size,area.tiles.size,area.arches.length],[53,207,64])
+assert.deepEqual([area.zones.size,area.tiles.size,area.arches.length],[510,5160,593])
+area.curtain.cup.open=area.curtain.hoist.open=true
 const visited=new Set(),queue=[area.at(0,0)]
 let routes=0
 while(queue.length){
   const c=queue.pop()
   if(visited.has(c))continue
   visited.add(c)
-  assert(c.zone.en&&area.clear(c.x,c.z,.29),c.zone.name)
+  assert(c.zone.en&&area.clear(c.x,c.z,.29,0,c.h),c.zone.name)
   for(const [dx,dz] of [[span,0],[-span,0],[0,span],[0,-span]]){
-    const next=area.at(c.x+dx,c.z+dz)
+    const next=area.at(c.x+dx,c.z+dz,c.h)
     const p={x:c.x,z:c.z,y:c.h}
     const door=area.arches.some(a=>a.cell===c&&a.other===next||a.cell===next&&a.other===c)
     const allowed=next&&(c.id===next.id||door)
@@ -52,16 +53,16 @@ while(queue.length){
     }
     const exit=area.walls.find(w=>w.cell===c&&w.exit&&dx===span*w.nx&&dz===span*w.nz)
     if(exit){assert(area.at(p.x,p.z,p.y)?.tower);continue}
-    assert.equal(area.at(p.x,p.z),allowed?next:c,'Traversal from '+c.id+' to '+next?.id+' at '+[c.x,c.z]+' via '+[dx,dz])
+    assert(area.at(p.x,p.z,p.y)===(allowed?next:c),'Traversal from '+c.id+' to '+next?.id+' at '+[c.x,c.z]+' via '+[dx,dz])
     if(door)routes++
     if(allowed)queue.push(next)
   }
 }
-assert.equal(visited.size,207)
-assert.equal(routes,128)
+assert.equal(visited.size,5160)
+assert.equal(routes,1186)
 assert.equal(area.walls.filter(w=>w.exit).length,4)
-assert.equal(area.steps.filter(s=>s.large).length,16)
-assert.equal(new Set(Array.from(area.zones.values(),z=>z.level)).size,4)
+assert.equal(area.steps.filter(s=>s.large).length,261)
+assert.equal(new Set(Array.from(area.zones.values(),z=>z.level)).size,40)
 function walkTo(p,x,z){
   const dx=x-p.x,dz=z-p.z,steps=Math.ceil(Math.hypot(dx,dz)/.072)
   for(let i=0;i<steps;i++){
@@ -93,14 +94,14 @@ for(const point of path.reverse())walkTo(player,...point)
 assert.equal(player.y,0)
 console.log('Walked up and down four stacked galleries and crossed all three bridges in both directions.')
 castle.update(new T.Vector3(0,1,0))
-const batches=scene.children.filter(o=>o.isInstancedMesh)
+const batches=scene.children.filter(o=>o.isInstancedMesh&&o.name==='Castle masonry')
 const visible=batches.filter(o=>o.visible)
 assert(visible.length>0&&visible.length<batches.length)
 for(const o of visible){
   assert(o.count>0&&o.count<=o.instanceMatrix.count)
   for(const a of [o.instanceMatrix,o.instanceColor])assert.equal(a.updateRanges[0].count,o.count*a.itemSize)
 }
-castle.update(new T.Vector3(1000,1,1000))
+castle.update(new T.Vector3(5000,1,5000))
 assert(batches.every(o=>!o.visible&&!o.count),'distant geometry still submitted')
 const tex=Object.fromEntries(portraitMaps.map(key=>[key.split('-').at(-1),new T.Texture()]))
 const y=createYinling(tex,kit)
@@ -221,4 +222,4 @@ for(const [frames,wish,turn] of [[47,1.69,0],[15,.36,1],[51,4.15,0],[7,0,0],[39,
 y.root.updateMatrixWorld(true)
 assert(contacts().every(h=>Math.abs(h)<.0015),'both heels settle after braking')
 console.log(heads.toFixed(2)+' heads, unit skin weights, grounded boots, '+textures.length+' local textures.')
-console.log('All 207 cells reachable, 128 door directions tested, intact walls, '+triangles+' character triangles.')
+console.log('All 5160 cells reachable, 1186 door directions tested, intact walls, '+triangles+' character triangles.')

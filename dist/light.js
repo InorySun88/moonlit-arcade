@@ -99,7 +99,7 @@ void main(){
   vec3 dir=cameraPosition-P;
   float dist=length(dir);
   vec3 v=dir/dist;
-  bool avenue=district==1.&&(P.x<140.||P.z< -39.);
+  bool avenue=district<=1.&&(P.x<140.||P.z< -39.);
   vec3 albedo=tint;
   vec3 extra=vec3(0.);
   float gloss=26.,spec=.048,ao=1.,puddle=0.;
@@ -259,7 +259,8 @@ void main(){
     vec2 samplePoint=flow*vec2(4.,2.)+vec2(.24,1.18+run*3.9)*time;
     float wakes=noise2(samplePoint+noise2(flow*2.3-time))+.65*noise2(2.*samplePoint);
     float foam=pow(min(1.,wakes*.74),5.)+run*.13;
-    color=mix(color,tint*(.14+.21*wakes)+vec3(.48,1.37,1.54)*foam,.82);
+    vec3 foamLight=district==0.&&tint.r>tint.g*2.?vec3(.55,.066,.07):vec3(.48,1.37,1.54);
+    color=mix(color,tint*(.14+.21*wakes)+foamLight*foam,.82);
   #endif
   #ifdef LUMEN
     color=tint*(1.+.099*sin(time*9.+P.x*2.47+P.z*2.08));
@@ -324,7 +325,7 @@ export function lighting(scene,tex){
       float a=atan(d.x,-d.z)-(stage>.5?0.:.91);
       a=atan(sin(a),cos(a));
       float alt=asin(clamp(d.y,-1.,1.))+(stage>.5?.083:0.);
-      if(district==1.&&stage<.5){
+      if(district<=1.&&stage<.5){
         float az=atan(d.x,-d.z);
         float t=.164+.83*alt;
         if(t>.72)t=.72+.275*(1.-exp(-3.64*(t-.72)));
@@ -429,7 +430,7 @@ export function atmosphere(scene,map,world,U){
   }
   lights(world.flames,true)
   const dust=[]
-  for(const c of map.tiles.values())for(let j=0;j<23;j++){
+  for(const c of map.tiles.values())for(let j=0;j<(map.curtain?6:23);j++){
     dust.push([c.x+7.6*(rand()-.5),c.h+.51+rand()*5.3,c.z+7.6*(rand()-.5),.009+rand()**2*.044])
   }
   for(const x of world.stages)for(let i=0;i<245;i++)dust.push([x+12*rand()-6,.16+4.3*rand(),rand()*10-6,.01+rand()*.04])

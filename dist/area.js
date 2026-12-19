@@ -1,21 +1,13 @@
 import {abs,min,max,clamp,lerp} from './geometry.js'
-import {rise,story,spire} from './tower.js'
+import {rise,spire} from './tower.js'
 import {avenuePlan,avenueGates,avenueShortcuts,avenueRoad,batteries,halls,landings as flightBays} from './avenue-plan.js'
-import {regions,roomLabel,floorOf,foxHall} from './regions.js'
+import {regions,roomLabel,floorOf} from './regions.js'
+import {installCurtain} from './outer-wall-plan.js'
 
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
-const labels=[
-  'Moon Gate','Candle Altar','Side Vault','Broken Colonnade','Vaulted Hall','Guard Gallery','East Stair','Moonlit Walk','Gate of Triumph','Broken Landing',null,'Chapel','West Vault','Hidden Niche','Stepped Court','Lantern Gallery','Inner Gate','East Guardroom','Ember Rest','East Tower',null,null,'West Terrace','Returning Hall','Upper Chamber','Royal Guard Hall','Central Court','Stone Gallery','Quiet Room','Portrait Gallery','Moon Well','High Bridge',null,'Lord’s Antechamber','East Hall','North Guardroom','North Hall','Central Stair','Tower Bridge','Domed Sanctuary','Upper Walk',null,'Garden Gate','Throne Room','First Sigil','Second Sigil','Third Sigil','Garden Lift','West Landing','East Landing','West Tower','Upper East Tower',null,null,'Old Rampart','Lookout','Outer Gallery','Lower Wall'
-]
-labels[82]='Watch Camp'
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
-export function buildMap({rooms,doors,region=0}){
-  if(!region){
-    const {id,name,x,y,width,height,type,upper}=foxHall
-    rooms=[...rooms,[id,name,x,y,width,height,null,type,'Peony Court',upper]]
-    doors=[...doors,[43,id]]
-  }
+export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[]}){
   const area=regions[region],lift=spire(area,span),deckHeight=lift.height
   const engines=region===1?batteries():[]
   const shortcuts=region===1?avenueShortcuts.map(s=>({...s,open:false})):[]
@@ -24,29 +16,35 @@ export function buildMap({rooms,doors,region=0}){
   const tiles=new Map(),zones=new Map(),walls=[],arches=[],posts=new Map(),steps=[],blocks=[]
   const links=new Set(doors.map(([a,b])=>pair(a,b)))
   const key=(u,v)=>u+','+v
-  // The two roof crossings have a street and a walkable deck at the same X/Z.
+  // A shaft may cross both a street and a roof. Follow the nearest deck continuously.
   function atLevel(u,v,y){
-    const t=tiles.get(key(u,v))
-    return t?.above&&y>(t.h+t.above.h)*.5?t.above:t
+    let t=tiles.get(key(u,v))
+    while(t?.above&&y>(t.h+t.above.h)*.5)t=t.above
+    return t
   }
   const baseAt=(x,z,y)=>atLevel(1-Math.round(z/span),46+Math.round(x/span),y)
   const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
   for(const [id,name,u,v,w,d,mask,type,en,upper] of rooms){
-    const level=upper??(!region?story(id):floorOf(area,v+area.start-46+(d-1)/2))
-    const height=level*rise+(!region&&(id===1||id===3) ? .64 : 0)
-    const zone={id,type,name:!region&&id===42?'庭园门厅':name,en:en||labels[id],u,v,w,d,height,level:level+1,cells:[]}
+    const level=upper??floorOf(area,v+area.start-46+(d-1)/2)
+    const height=level*rise
+    const zone={id,type,name,en,u,v,w,d,height,level:level+1,cells:[]}
+    if(!region)Object.assign(zone,{inside:inside.includes(id),span:spans.includes(id),
+      canopy:canopies.includes(id),grotto:grottos.includes(id),guard:guards[id]})
     zones.set(id,zone)
     for(let i=0;i<w;i++)for(let j=0;j<d;j++){
       if(mask&&!mask.some(([a,b])=>a===i&&b===j))continue
       const cell={id,u:u+i,v:v+j,x:(v+j-46)*span,z:(1-u-i)*span,h:height,zone}
       const k=key(cell.u,cell.v),overlap=tiles.get(k)
-      if(overlap&&region===1){
-        if(overlap.above||abs(height-overlap.h)<rise*2)throw Error('Overlapping floors '+region+'/'+id+' '+k)
-        const [low,high]=height>overlap.h?[overlap,cell]:[cell,overlap]
-        low.above=high
-        high.overpass=true
-        tiles.set(k,low)
-        tiles.set(k+',upper',high)
+      if(overlap&&region<=1){
+        const stack=[cell]
+        for(let t=overlap;t;t=t.above)stack.push(t)
+        stack.sort((a,b)=>a.h-b.h)
+        for(const [i,t] of stack.entries()){
+          if(i&&t.h-stack[i-1].h<rise*2-.01)throw Error('Overlapping floors '+region+'/'+id+' '+k)
+          t.above=stack[i+1]
+          t.overpass=i>0
+          tiles.set(i?k+','+i:k,t)
+        }
       }else tiles.set(k,cell)
       zone.cells.push(cell)
     }
@@ -66,22 +64,23 @@ export function buildMap({rooms,doors,region=0}){
     blocks.push(b)
     return b
   }
-  const offsets=new Map(region===1?flightBays.map(([a,b,n])=>[pair(a,b),n]):[])
+  const offsets=new Map((region===1?flightBays:bays).map(([a,b,n])=>[pair(a,b),n]))
   const found=new Set()
   for(const cell of tiles.values()){
     const {id,u,v,x,z,h}=cell
     for(let i=0;i<4;i++){
       const [du,dv]=dirs[i],adjacent=atLevel(u+du,v+dv,h)
-      const separate=(cell.overpass||cell.above||adjacent?.overpass||adjacent?.above)&&abs(h-adjacent?.h)>rise+.01
+      const separate=(!region||cell.overpass||cell.above||adjacent?.overpass||adjacent?.above)&&abs(h-adjacent?.h)>rise+.01
       const other=separate?undefined:adjacent
       if(other&&(other.id===id||i>=2))continue
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
       // Leave the turn at the foot of the north gallery clear.
       const broadStair=region===1&&i===0&&abs(x)<8&&(u>=17&&u<19||u>=33&&u<=40)
       const offset=other&&offsets.get(pair(id,other.id))
-      const portal=other&&(offset==null||offset===(nx?u:v-46))&&!(!region&&id===6&&other.id===16&&v===44)&&links.has(pair(id,other.id))&&
+      const portal=other&&(offset==null||offset===(nx?u:v-46))&&links.has(pair(id,other.id))&&
         (broadStair||!found.has(pair(id,other.id)))
       const edge={x:cx,z:cz,h:max(h,other?.h??h),base:min(h,other?.h??h),nx,nz,angle:-i*Math.PI/2,cell,other}
+      const before=blocks.length
       if(region===1&&other){
         const shortcut=shortcuts.find(s=>abs(s.x-cx)<.01&&abs(s.z-cz)<.01)
         if(shortcut){
@@ -124,17 +123,19 @@ export function buildMap({rooms,doors,region=0}){
           }
         }
       }else{
-        edge.open=region===1?!halls.has(id)&&!halls.has(other?.id):!other&&(region?!['主Boss','隐藏Boss','宝箱','精英'].includes(cell.zone.type):![2,4,5,12,13,17,25,29,33,35,39,43,44,45,46,50,51,foxHall.id].includes(id))
+        edge.open=!region?!cell.zone.inside&&!other?.zone.inside:region===1?!halls.has(id)&&!halls.has(other?.id):!other&&!['主Boss','隐藏Boss','宝箱','精英'].includes(cell.zone.type)
         edge.exit=!other&&deckHeight(cx+.1*nx,cz+.1*nz,h)!==undefined
         walls.push(edge)
         if(edge.exit){
           for(const s of [-1,1])block(cx+s*nz*2.85,cz+s*nx*2.85,nx?.33:.95,nx?.95:.33)
         }else{
           const b=block(cx,cz,nx?.39:half,nx?half:.39,edge.open?1.15:12)
+          if(!region)edge.block=b
           if(cell.overpass||cell.above)b.layer=h
         }
       }
-      if(region===1)continue
+      if(!region)for(let j=before;j<blocks.length;j++)blocks[j].layer=edge.base
+      if(region<=1)continue
       for(const s of [-1,1]){
         const px=cx+nz*half*s,pz=cz+nx*half*s,k=key(Math.round(px*10),Math.round(pz*10))
         if(!posts.has(k)){
@@ -167,6 +168,7 @@ export function buildMap({rooms,doors,region=0}){
         }
     }
   }
+  const curtain=!region?installCurtain(zones,walls,arches,block):null
   index()
   function clear(x,z,r,eye=0,y){
     if(deckHeight(x,z,y)!==undefined){
@@ -177,7 +179,7 @@ export function buildMap({rooms,doors,region=0}){
       return true
     }
     for(const b of bins.get(key(Math.floor(x/span),Math.floor(z/span)))||[]){
-      if(eye>b.top||b.gate?.open||b.layer!=null&&abs((y??0)-b.layer)>rise)continue
+      if(eye>b.top||b.gate?.open||b.layer!=null&&abs((y??0)-b.layer)>rise+.01)continue
       const dx=max(0,abs(x-b.x)-b.rx),dz=max(0,abs(z-b.z)-b.rz)
       if(dx*dx+dz*dz<r*r)return false
     }
@@ -210,11 +212,11 @@ export function buildMap({rooms,doors,region=0}){
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])
   const u=min(...us),v=min(...vs),w=max(...rooms.map(r=>r[2]+r[4]))-u,d=max(...rooms.map(r=>r[3]+r[5]))-v
-  return {area,lift,shortcuts,escapement,winch,batteries:engines,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
+  return {area,lift,curtain,shortcuts,escapement,winch,batteries:engines,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
 }
 
 // Build an area from the same room masks and connections used by the event engine.
-// The first area retains its authored mesh layout and local save coordinates.
+// The first two districts have independent maps and stable campaign cell IDs.
 export function areaMap(source,compiled,id,entry){
   const area=regions[id],rooms=compiled[id].nodes.filter(r=>r&&!r.deleted)
   const links=source.links.filter(l=>l.from.zone===id||l.to.zone===id)
@@ -236,11 +238,11 @@ export function areaMap(source,compiled,id,entry){
     zone.type=r.type
     if(id===1)[zone.name,zone.en]=roomLabel(id,r)
     for(const [index,tile] of zone.cells.entries()){
-      const pos=id===1?r.cells[index]:r.cells.find(c=>c.x===tile.u-zone.u&&c.y===tile.v-zone.v)
+      const pos=id===1||!id&&(r.width!==zone.w||r.height!==zone.d)?r.cells[index]:r.cells.find(c=>c.x===tile.u-zone.u&&c.y===tile.v-zone.v)
       if(!pos)throw Error('地图版本不符 '+id+'/'+tile.id)
       tile.cell=pos.id
     }
-    if(id&&r.type.includes('Boss')){
+    if(r.type.includes('Boss')){
       const anchor=zone.cells.at(-1)
       zone.focus={x:anchor.x,z:anchor.z}
     }
@@ -253,6 +255,10 @@ export function areaMap(source,compiled,id,entry){
         dest.cells.some(c=>c.x+dest.gridX===w.cell.u+left-w.nz&&c.y+dest.gridY===w.cell.v+top+w.nx)))
     if(!wall)throw Error('Missing castle gate '+id+'/'+port.room)
     wall.port=port
+    if(map.curtain){
+      wall.block.top=port.room===8?40:8
+      if(port.room===534)Object.assign(port,{name:'鹰门桥下',en:'Eagle Underpass'})
+    }
     port.cell=wall.cell
     port.yaw=Math.atan2(wall.nx,-wall.nz)
   }

@@ -1,3 +1,4 @@
+import {checkWall} from './check-wall.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -5,6 +6,7 @@ import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
 import {span} from './dist/area.js'
 import {avenueSurvey} from './dist/avenue-map.js'
+import {wallOffset,wallViews} from './dist/outer-wall-plan.js'
 import {halls,impactTime,towerSite} from './dist/avenue-plan.js'
 import {lighting} from './dist/light.js'
 import {liftCar} from './dist/lift.js'
@@ -28,12 +30,13 @@ function walkRooms(map){
   for(const t of queue){
     for(const [dx,dz] of [[span,0],[-span,0],[0,span],[0,-span]]){
       const dest=map.at(t.x+dx,t.z+dz,t.h)
-      if(!dest||dest.bridgeGate&&!dest.bridgeGate.open)continue
+      if(!dest||dest.bridgeGate&&!dest.bridgeGate.open||dest.flood&&!dest.flood.open)continue
       // Ground-level outdoor rooms share the entire frontage, including lanes beside the door marker.
       const broad=map.area.id===1&&!t.h&&!dest.h&&!halls.has(t.id)&&!halls.has(dest.id)
       const matches=(a,b)=>a===b||broad&&a.id===b.id
       if(dest.id!==t.id&&!map.arches.some(({cell:a,other:b})=>
         matches(a,t)&&matches(b,dest)||matches(a,dest)&&matches(b,t)))continue
+      if(map.curtain&&!map.curtain.hoist.open&&dest.id===512)continue
       walk(map,point(t),point(dest))
       if(!reached.has(dest)){
         reached.set(dest,reached.get(t)+1)
@@ -43,26 +46,56 @@ function walkRooms(map){
   }
   if(map.area.id===1&&map.batteries.every(g=>!g.open)){
     // Shortest paths in 7.6 m cells, without room jumps or opened shortcuts.
-    assert.deepEqual(Array.from(map.ports,p=>[p.room,reached.get(p.cell)]),[[0,0],[43,42],[20,239],[1,176]])
+    assert.deepEqual(Array.from(map.ports,p=>[p.room,reached.get(p.cell)]),[[0,0],[43,42],[20,239],[1,176],[68,21]])
     assert.equal(new Set([...reached.keys()].map(t=>t.h)).size,31)
   }
   return reached.size
 }
 // Use real meshes, including the distance proxies. A visible tower axis
 // alone would miss a misplaced foreground roof across the face.
-function checkAvenueView(map,scene,castle){
-  const camera=new T.PerspectiveCamera(50,576/1280,.12,1960)
+function checkViews(map,scene,castle){
+  const camera=new T.PerspectiveCamera(50,576/1280,.12,2620)
   function first(from,x,y,z){
     const target=new T.Vector3(x,y,z)
     camera.position.copy(from)
     camera.lookAt(target)
     camera.updateMatrixWorld()
-    castle.update(from,.01,camera,map.floor(from.x,from.z,false,from.y-1.68))
+    castle.update(from,map.curtain?2.5:.01,camera,map.floor(from.x,from.z,false,from.y-1.68))
     scene.updateMatrixWorld(true)
-    const models=scene.children.filter(o=>o.isInstancedMesh&&o.visible)
+    const models=[]
+    scene.traverseVisible(o=>{if(o.isInstancedMesh)models.push(o)})
     for(const o of models)o.computeBoundingSphere()
     const ray=new T.Raycaster(from,target.sub(from).normalize(),.12)
     return ray.intersectObjects(models,false)[0].point
+  }
+  if(map.curtain){
+    for(const p of map.ports){
+      const back=map.avenue.ports.find(q=>q.room===p.dest&&q.dest===p.room)
+      const dx=back.cell.x-p.cell.x,dz=back.cell.z-wallOffset-p.cell.z
+      assert(Math.hypot(dx-span*Math.sin(p.yaw),dz+span*Math.cos(p.yaw))<.01)
+      assert.equal(back.cell.h,p.cell.h)
+      assert(Math.cos(p.yaw-back.yaw)<-.9999)
+    }
+    for(const [id,u,east] of [[232,30,-79],[303,49,-8],[511,66,-22],[410,49,44],[500,63,22],[283,39,0],[494,60,0]]){
+      const t=map.zones.get(id).cells.find(t=>t.u===u&&t.v===46+east)
+      const from=new T.Vector3(t.x,t.h+1.68,id===494?-451.2:t.z)
+      const [name,,x,y,z]=wallViews[id]
+      const face=new T.Vector3(x,y,z-wallOffset+(x<0?36.65:x?20.46:0))
+      const hit=first(from,face.x,face.y,face.z)
+      assert(hit.distanceTo(face)<(x?6:25),id+' blocked sightline to '+name)
+      if(x){
+        const opposite=towerSite(map.avenue,x>0)
+        const ndc=new T.Vector3(opposite.x,opposite.focus,opposite.z-wallOffset).project(camera)
+        assert(Math.abs(ndc.x)>1.12,id+' contains both tower faces')
+      }
+    }
+    const threshold=new T.Vector3(0,1.68,map.curtain.gate.trigger.z)
+    const rose=()=>first(threshold,0,100.27,-324-wallOffset)
+    assert(rose().z> -425,'Gate is missing')
+    map.curtain.gate.open=true
+    assert(rose().z< -750,'Chapel rose hidden after unlocking the gate')
+    map.curtain.gate.open=false
+    return
   }
   const gate=new T.Vector3(0,1.68,7.6),terrace=new T.Vector3(-7.6,19.6,-744.8)
   assert(first(gate,0,100.27,-324).z< -320,'Chapel rose hidden')
@@ -84,8 +117,13 @@ function checkAvenueView(map,scene,castle){
 function explore(map,kit){
   const scene=new T.Scene(),lights=lighting(scene,{})
   const castle=buildCastle(scene,map,kit,lights),lift=liftCar(scene,map,kit)
+  if(map.curtain){
+    checkViews(map,scene,castle)
+    assert.equal(walkRooms(map),4918)
+    map.curtain.cup.open=map.curtain.hoist.open=true
+  }
   if(map.area.id===1){
-    checkAvenueView(map,scene,castle)
+    checkViews(map,scene,castle)
     assert.equal(walkRooms(map),map.tiles.size-2) // Only the two raised leaves are inaccessible.
     for(const g of map.batteries)g.open=true
   }
@@ -107,7 +145,10 @@ function explore(map,kit){
     }
     assert(map.at(s.exit,12.77,s.h).bridge)
   }
-  for(const x of castle.stages)castle.update(new T.Vector3(x,1.6,0))
+  for(const [i,x] of castle.stages.entries()){
+    lights.sky.material.uniforms.stage.value=i+1
+    castle.update(new T.Vector3(x,1.6,0))
+  }
   scene.traverse(m=>{
     if(m.isInstancedMesh)assert(m.instanceMatrix.array.every(Number.isFinite),map.area.name)
   })
@@ -119,12 +160,26 @@ function cut(j,id,cell){
   assert(j.travel(1,avenueCell(j.area(1),id,cell),0).ok)
   assert(j.interact().cut)
 }
+// Start the other district tests after a real gate operation, with no
+// injected stats, progress flags or room skips in the travel implementation.
+export function enterCity(j){
+  j.begin()
+  const {wind,cup,gate}=j.map.curtain
+  for(const g of [wind,cup,gate]){
+    assert(j.enter(point(g.trigger),0).ok)
+    assert(j.interact().ok)
+  }
+  assert(j.travel(1,point(j.area(1).ports[0].cell),0).ok)
+}
 function avenue(newRun,slot){
   const store=memory(),j=newRun(16,store),m=j.area(1)
-  j.begin()
+  enterCity(j)
   assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length,m.steps.length],[315,2030,368,190])
   assert.deepEqual(Array.from(m.ports,p=>[p.room,p.to,p.dest,p.cell.u,p.cell.v-46,p.cell.h]),
-    [[0,0,8,0,0,0],[43,2,1,42,0,7*4.48],[20,8,0,157,-62,0],[1,7,0,124,50,0]])
+    [[0,0,8,0,0,0],[43,2,1,42,0,7*4.48],[20,8,0,157,-62,0],[1,7,0,124,50,0],[68,0,534,21,0,-3*4.48]])
+  // The postern cannot be opened from the Avenue after a front-door arrival.
+  assert(j.travel(1,point(m.ports.find(p=>p.room===68).cell),0).ok)
+  assert(!j.passage()&&!j.interact().ok&&!m.postern.open)
   const entrance=m.ports[0].cell
   const bearings=[false,true].map(west=>{
     const {x,z}=towerSite(m,west)
@@ -174,7 +229,7 @@ function avenue(newRun,slot){
   ]){
     const run=newRun(782347,null),state=run.state,front=[],seen=new Set(),fought=new Set()
     let from=avenueCell(m,0,2),hits=0
-    run.begin()
+    enterCity(run)
     assert(run.travel(1,from,0).ok)
     for(const [v,u] of path){
       const dest=point(m.at(v*span,(1-u)*span,from.y))
@@ -221,28 +276,16 @@ function avenue(newRun,slot){
       assert(run.travel(1,point(port.cell),port.yaw).ok&&run.passage()===port)
     }
   }
-  // Both legacy coordinates still lie on the new map, in the wrong rooms.
   const rest=avenueCell(m,34,2),altar=avenueCell(m,12,2)
   assert(j.travel(1,rest,.4).ok&&j.interact().rest&&j.travel(1,altar,.4).ok)
-  const old=JSON.parse(store[slot])
-  delete old.avenueVersion
-  old.place={x:-22.8,y:4.48,z:0,yaw:.4}
-  old.checkpoint={x:-68.4,y:13.44,z:0,yaw:.4}
-  const legacy={...store,[slot]:JSON.stringify(old)}
-  assert.deepEqual(newRun(16,legacy).begin(),{...altar,yaw:.4})
-  assert.deepEqual(JSON.parse(legacy[slot]).checkpoint,{...rest,yaw:.4})
-  // The three former gate sites are now ordinary streets. Restore the saved gate cell.
-  for(const [room,east,u] of [[1,10,8],[20,-10,14],[43,0,17]]){
-    const gate=point(m.ports.find(p=>p.room===room).cell)
+  const copy={...store}
+  assert.deepEqual(newRun(16,copy).begin(),{...altar,yaw:.4})
+  assert.deepEqual(JSON.parse(copy[slot]).checkpoint,{...rest,yaw:.4})
+  for(const port of m.ports.filter(p=>p.to)){
+    const gate=point(port.cell)
     assert(j.travel(1,gate,.4).ok)
-    const v1=JSON.parse(store[slot])
-    v1.avenueVersion=1
-    v1.place={x:east*span,y:0,z:(1-u)*span,yaw:.4}
-    const copy={...store,[slot]:JSON.stringify(v1)}
-    assert.deepEqual(newRun(16,copy).begin(),{...gate,yaw:.4})
-    assert.equal(JSON.parse(copy[slot]).avenueVersion,2)
+    assert.deepEqual(newRun(16,{...store}).begin(),{...gate,yaw:.4})
   }
-
   for(const [i,gun] of m.batteries.entries()){
     const horn=m.shortcuts[i],leaf=point(m.zones.get(gun.bridge).cells.find(t=>t.bridgeGate===gun))
     assert(!m.clear(leaf.x,leaf.z,.29)&&!j.travel(1,leaf,0).ok)
@@ -285,7 +328,7 @@ function avenue(newRun,slot){
   // Each line protects all three lanes. Only disabling its own battery removes a guard.
   for(const [i,room] of [48,52].entries())for(const disabled of [0,1,2,3])for(const lane of [-1,0,1]){
     const run=newRun(782347,null)
-    run.begin()
+    enterCity(run)
     if(disabled&1)cut(run,15,1)
     if(disabled&2)cut(run,22,2)
     assert(run.travel(1,avenueCell(m,room,4+i+lane),0).ok)
@@ -300,7 +343,7 @@ function avenue(newRun,slot){
 }
 function checkpoint(newRun){
   const store=memory(),j=newRun(16,store)
-  j.begin()
+  enterCity(j)
   function visit(area,kind){
     const z=[...j.area(area).zones.values()].find(z=>z.type===kind)
     assert(j.travel(area,point(z.cells[0]),.38).ok)
@@ -353,15 +396,15 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(new Set(posts.map(p=>G.court.patrolId(z.id,p.id,p.cell))).size,10)
     const p=posts[0]
     const test=newRun(3876,null)
-    test.begin()
+    enterCity(test)
     assert(test.travel(z.id,point(p),0).ok)
     const enemies=test.state.battle.enemies
     assert.equal(enemies[0].monsterId,G.court.patrolId(z.id,p.id,p.cell))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===z.id))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[982,4679,1134,24,72])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[1439,9632,1663,24,72])
   const explorer=newRun(326,null),found=new Set()
-  explorer.begin()
+  enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
     if(!z.name.includes('藏兵室「'))continue
     const last=z.cells.reduce((a,c)=>c.cell>a.cell?c:a)
@@ -382,16 +425,17 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(createHash('sha256').update(fs.readFileSync(path)).digest('hex'),files[path].sha256)
     assert(G.MONSTERS[id].bossRules)
   }
+  checkWall(newRun,walk)
   avenue(newRun,slot)
   checkpoint(newRun)
-  console.log('Nine districts, 982 rooms, 1134 doors, 12 gates and 72 lift stops checked.')
+  console.log('Nine districts, 1439 rooms, 1663 doors, 12 gates and 72 lift stops checked.')
   if(process.argv.includes('--tour'))campaign(newRun,world,slot)
 }
 
 // Separate from walking tests. Use the in-game map travel and auto turns, no injected stats.
 function campaign(newRun,world,slot){
   const store=memory(),j=newRun(782347,store),s=j.state,seen=new Set()
-  j.begin()
+  enterCity(j)
   let count=0
   function win(){
     const b=s.battle
@@ -420,6 +464,12 @@ function campaign(newRun,world,slot){
   }
   for(const {id} of world.zones){
     const map=j.area(id)
+    if(!id){
+      go(0,map.curtain.hoist.trigger)
+      assert(j.interact().ok)
+      j.enter(point(map.curtain.postern.trigger),0)
+      assert(j.interact().ok)
+    }
     for(const t of map.tiles.values())if(!t.zone.type.includes('Boss'))go(id,t)
     for(const room of map.zones.values())if(room.type.includes('Boss')){
       go(id,room.cells[0])
@@ -428,6 +478,7 @@ function campaign(newRun,world,slot){
       win()
     }
     const next=newRun(16,{...store})
+    assert(store[slot].length*2<5*1024*1024,'Full save exceeds a 5 MiB storage budget')
     assert.equal(next.state.zone,id)
     assert.equal(next.state.node,s.node)
     assert(!next.error)

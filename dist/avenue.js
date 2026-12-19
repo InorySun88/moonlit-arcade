@@ -127,6 +127,7 @@ function boundaries({layout,kit,put,m,box,arch,plane,drum,cap,ring,lanterns}){
       box(x,h-.32,z,span,.44,.92,m.edge,ink,r,101)
     }
     if(port||exit){
+      if(port?.room===68)continue
       if(port&&port.room!==0){
         for(const s of sides)post(x+s*4.35,h,z,.84,.96,r,true)
         put(ring,m.glow,x,h+.024,z+1.36,1.68,1.68,.78,gold,0,-PI/2)
@@ -414,7 +415,41 @@ function armouries({layout,put,kit,cube,plane,cap,ring,drum,disc,m,box,lanterns}
   }
 }
 
+// The wine road runs through the east footing of Eagle Gate. Its latch is
+// in the other district, so it cannot change while this scene is mounted.
+function wineDoor({layout,m,box,cube,put,kit,arch,lanterns}){
+  const port=layout.ports.find(p=>p.room===68)
+  const {z,h}=port.cell
+  const face=(g,mat,u,y,v,w,a,d,c)=>put(g,mat,3.8-v,h+y,z+u,w,a,d,c,-PI/2,0,0,75)
+  const red=new T.Color(2.6,.31,.15),open=layout.postern.open
+  for(const side of sides){
+    const u=2.64*side
+    face(cube,m.stone,u,3.1,-5.52,1.21,6.24,11.83,ink)
+    face(kit.clusteredPier,m.edge,u,0,.24,.52,5.68,.45,rock)
+    face(kit.abacus,m.bronze,u,3.11,.17,.77,.61,.83,brass)
+    face(kit.garnet,m.glow,u,1.51,.78,.158,.695,.17,red)
+    lanterns.push(V(3.01,h+1.8,z+u))
+    for(const x of [0,3.77,7.55]){
+      face(kit.cornerShaft,m.edge,side*1.92,0,-x,.228,3.72,.23,rock)
+      face(cube,m.bronze,side*1.75,.024,-x-1.882,.086,.054,3.77,bronze)
+    }
+  }
+  face(cube,m.stone,0,-.296,-5.58,6.37,.58,11.76,rock)
+  face(cube,m.edge,0,6.61,-5.45,6.62,1.37,11.97,ink)
+  for(const a of [.53,-3.71,-7.55])face(arch,m.edge,0,3.32,a,.601,.615,.93,bone)
+  face(kit.spandrel,m.stone,0,3.28,.199,2.04,2.61,.73,rock)
+  face(kit.escutcheon,m.bronze,0,5.29,.63,.61,1.18,.22,bronze)
+  face(kit.garnet,m.glow,0,5.5,.86,.26,.756,.086,red)
+  const x=open?-10.95:0
+  face(cube,m.plain,0,3.02,x-.21,4.25,6.22,.38,0x251926)
+  for(let i=-4;i<=4;i++)face(cube,m.bronze,i*.44,2.91,x+.041,.093,5.86,.13,bronze)
+  for(const y of [.99,3.29])face(cube,m.bronze,0,y,x+.17,4.11,.15,.16,brass)
+  face(kit.moon,m.bronze,0,2.18,x+.14,.67,.67,.42,brass)
+  face(kit.star,m.glow,0,2.19,x+.29,.23,.31,.1,red)
+}
+
 export function buildAvenue(parts){
+  wineDoor(parts)
   pavement(parts)
   boundaries(parts)
   buildings(parts)
@@ -429,4 +464,37 @@ export function buildAvenue(parts){
   const pendulums=escapement(parts),car=winch(parts)
   const gates=avenueMonuments(parts),engines=siege(parts)
   return dt=>{gates(dt);engines(dt);pendulums(dt);car(dt)}
+}
+
+// Rebuild the visible north side of the seam in wall coordinates. No second
+// journey, gate state, collision or lights are installed by a distant view.
+export function avenueBackdrop(parts,offset){
+  const {m,cube,plane}=parts
+  const {avenue}=parts.layout
+  const layout={...avenue,walls:avenue.walls.filter(e=>e.port?.room!==0),shortcuts:[],block(){}}
+  function put(g,mat,x,y,z,w=1,h=w,d=w,c,r,rx,rz,range=39){
+    if(z>11.401||y< -30)return
+    const reach=range>=700?range+offset:range
+    // All 01 viewpoints are south of the inner wall. Drop unreachable detail.
+    if(z< -70-reach&&y<290)return
+    parts.put(g,mat,x,y,z-offset,w,h,d,c,r,rx,rz,reach)
+  }
+  const box=(x,y,z,w,h,d,mat=m.stone,c,r,far)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
+  const distant={...parts,layout,put,box,lanterns:[]}
+  skyline(distant,true)
+  avenueFoundations(distant)
+  for(const {x,h,z,bridgeGate} of layout.tiles.values()){
+    if(bridgeGate||h< -20||z< -335)continue
+    put(plane,m.floor,x,h,z,span,span,1,0xf5e5c8,0,-PI/2,0,400)
+    box(x,h-.32,z,span,.61,span,m.stone,rock,0,426)
+  }
+  for(const {x,z,h,dx,dz,length,base,width} of layout.steps){
+    if(z< -330||h< -20)continue
+    put(cube,m.edge,x-length*.5*dx,(h+base)*.5,z-length*.5*dz,Math.hypot(length,h-base),.32,width,bone,Math.atan2(-dz,dx),0,Math.atan2(h-base,length),420)
+  }
+  pavement(distant)
+  boundaries(distant)
+  buildings(distant)
+  procession(distant)
+  avenueMonuments(distant)
 }

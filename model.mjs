@@ -121,6 +121,30 @@ function scroll(width){
   })
   return relief([...edge(1),...edge(-1).reverse()])
 }
+// South curtain. The five sails share a wrist, with a raised ridge on each
+// finger. Thicken a short strip of the same surface for the rolled gold hem.
+function batWing(side,hem=false){
+  const tips=[[.306,.334],[.873,.217],[1,-.245],[.769,-.565],[.466,-.758],[.147,-.813]]
+  const rows=(hem?[.976,.988,1.003]:[.119,.213,.356,.567,.75,.92,1]).map(t=>{
+    const row=[]
+    for(let j=0;j<=30;j++){
+      const i=Math.min(4,Math.floor(j/6)),u=j/6-i,bow=Math.sin(u*Math.PI)
+      const a=tips[i],b=tips[i+1]
+      const curl=Math.sin(t*Math.PI)
+      const angle=(1-u)*Math.atan2(a[1],a[0])+u*Math.atan2(b[1],b[0])+.075*(1-t)
+      const r=t*((1-u)*Math.hypot(...a)+u*Math.hypot(...b)+[.067,-.14,-.177,-.211,-.232][i]*bow)
+      const x=side*r*Math.cos(angle),y=r*Math.sin(angle)
+      const z=.016+.111*(1-t)+.043*curl*(1-.857*bow)+(hem?.007:0)
+      row.push('('+[x,-z,y].map(n=>+n.toFixed(6))+')')
+    }
+    return '['+row+']'
+  })
+  return 'sheet(['+rows+'],t='+(hem?.009:.005)+')'
+}
+const halfMoon=relief([[0,.003],[.211,.029],[.425,.094],[.658,.225],[.836,.393],
+  [.957,.611],[1,.82],[.956,1],[.903,.815],[.803,.672],[.681,.564],[.617,.607],[.611,.52],
+  [.426,.432],[.367,.507],[.338,.398],[.14,.353],[0,.487]],
+  [roundel(.651,.392,.059,.057),roundel(.332,.232,.079,.073),roundel(.851,.584,.036,.034)])
 const pieces = {
   // Wardrobe dimensions in centimetres.
   buckle:'box(3.35,0.5,3.1) | bevel(all,0.14,2) | cut(box(2.6,1.2,2.35) | bevel(vertical,0.13,2))',
@@ -245,7 +269,24 @@ const pieces = {
   escutcheon:relief([[-1,.949],[-.499,.912],[0,1],[.499,.912],[1,.949],[.927,.522],
     [.741,.277],[.327,.098],[0,0],[-.327,.098],[-.741,.277],[-.927,.522]]),
   pennon,
-  dialRim:'pipe(1,.885,.115,segs=32) | rot(90,0,0)'
+  dialRim:'pipe(1,.885,.115,segs=32) | rot(90,0,0)',
+  // Split ogival leaves, their appliqué and the basalt beaks facing the bridge.
+  moonLeaf:relief([[0,0],...lancet().slice(0,10)]),
+  batWing:batWing(1),leftBatWing:batWing(-1),batHem:batWing(1,true),leftBatHem:batWing(-1,true),
+  halfMoon,
+  thorn:relief([[0,0],[.174,.057],[.278,.197],[.267,.321],[.133,.477],[.078,.601],[.111,.734],
+    [.211,.837],[.416,.89],[.458,1],[.526,.901],[.727,.87],[.876,.774],[.986,.599],[.869,.67],
+    [.911,.527],[.766,.612],[.781,.492],[.675,.586],[.634,.676],[.513,.718],[.411,.691],
+    [.369,.615],[.417,.512],[.559,.382],[.609,.26],[.586,.136],[.487,.036],[.297,0]],
+    [roundel(.451,.229,.069,.11)]),
+  garnet:armour([[0,.012,.031,.028],[.361,.826,.607,.592],[.505,1,.758,.663],
+    [.608,.979,.764,.586],[.847,.497,.394,.301],[1,.017,.022,.013]]),
+  ravenBill:loft([[0,.028,1.76,1.648],[.168,.113,1.812,1.497],[.391,.341,1.697,.944],
+    [.502,.519,1.612,.049],[.763,.648,1.382,-.394],[1.028,.473,.831,-.318],[1.154,.232,.449,-.09]]
+    .map(([y,w,f,b])=>[y,[[0,f],[.36*w,f*.95+.05*b],[w,f*.564+.436*b],[.918*w,b],
+      [0,b-.028],[-.918*w,b],[-w,f*.564+.436*b],[-.36*w,f*.95+.05*b]]])),
+  lampBell:lathe([[.027,.002],[.338,.002],[.351,.04],[.271,.079],[.223,.172],
+    [.14,.226],[.123,.264],[.137,.275],[.103,.301],[.029,.323]],12)
 }
 const shapes={}
 for(const [name,code] of Object.entries(pieces)){

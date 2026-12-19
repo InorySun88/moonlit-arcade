@@ -1,17 +1,6 @@
 import {abs,clamp} from './geometry.js'
 
 export const rise=4.48
-const levels=[
-  [0,1,3,5,6,7,8,13,18,45,46,82],
-  [2,4,9,11,14,15,16,17,19,22,23,29,30,57],
-  [12,24,25,26,27,28,31,33,34,35,36,37,38,39,40,54,56],
-  [42,43,44,47,48,49,50,51,55]
-]
-export function story(id){
-  const level=levels.findIndex(ids=>ids.includes(id))
-  if(level<0)throw Error('Missing floor for room '+id)
-  return level
-}
 
 // Walkable decks share x,z coordinates. Stairs rise east, the return gallery runs west.
 export const decks=[]
@@ -47,6 +36,8 @@ export function deckHeight(x,z,y,tread=false){
 export function spire(area,span){
   const count=area.baseFloors,center=area.id?-Math.floor((count-1)/2)*area.pitch*span:-.95
   const stops=area.floors.map((name,i)=>({name,h:i*rise,level:i+1,x:center,z:21.34,exit:-i*area.pitch*span}))
+  // The street-level gangway runs beside the south gate's sliding leaves.
+  if(area.id===1)stops[0].exit=-span
   function height(x,z,y,tread=false){
     if(!area.id)return deckHeight(x,z,y,tread)
     if(z<11.3999||z>23.56||!Number.isFinite(y))return

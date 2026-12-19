@@ -17,25 +17,36 @@ const labels=[
   [118,153,926,'外堡闸后','Postern'],
   [0,668,989,'南门','South gate']
 ]
+const outer=[
+  [509,144,73,'西封路塔','West tower'],[494,413,73,'门顶望廊','Wall crown'],[501,681,73,'东禁行塔','East tower'],
+  [221,144,162,'五喙风喉','Wind pipes'],[8,423,162,'内城大门','Inner gate'],[409,743,162,'悬杯楼','Chalice'],
+  [232,144,251,'无月高巢','Dark nest'],[283,420,251,'月下回廊','Moon gallery'],[43,747,251,'绯月王座','Throne'],
+  [191,144,686,'风蚀岩廊','Wind cave'],[100,423,686,'半月息亭','Hearth'],[414,742,686,'沉血槽','Blood sluice'],
+  [139,144,778,'折翼庭','Wing court'],[0,423,778,'月门前厅','Moon gate'],[329,742,778,'压榨厅','Winepress'],
+  [450,153,883,'沉桶配重','Hoist'],[513,423,883,'猩红酒窖','Cellar'],[534,741,883,'运酒暗门','Postern']
+]
 export function avenueSurvey(area,here,txt){
-  const point=z=>[452+6*(z.v-46+(z.d-1)/2),1010-6*(z.u+(z.w-1)/2)]
+  const wall=area.curtain
+  const [left,bottom,size]=wall?[466,643,4.17]:[452,1010,6]
+  const point=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
   const gate=id=>area.ports.some(p=>p.room===id)
   const rooms=[...area.zones.values()].sort((a,b)=>a.level-b.level)
   const tiles=rooms.map(z=>{
     const color=z.level<1?'#b29acc':z.level>5?'#ef8791':z.level>1?'#7ad8dc':'#98aec5'
-    const [x,y]=point(z),w=6*z.d,h=6*z.w
+    const [x,y]=point(z),w=size*z.d,h=size*z.w
     const path=z.cells.length===z.w*z.d?`M${x-w/2} ${y-h/2}h${w}v${h}h-${w}Z`:
-      z.cells.map(c=>'M'+(449+6*(c.v-46))+' '+(1007-6*c.u)+'h6v6h-6Z').join('')
+      z.cells.map(c=>'M'+(left+size*(c.v-46.5))+' '+(bottom-size*(c.u+.5))+'h'+size+'v'+size+'h-'+size+'Z').join('')
     return `<path data-focus="${z.id}" fill="${color}" d="${path}"/>`
   }).join('')
-  const markers=labels.map(([id,x,y,zh,en])=>{
-    const [a,b]=point(area.zones.get(id)),tone=gate(id)?'#ffdb9b':'#c6deed'
+  const markers=(wall?outer:labels).map(([id,x,y,zh,en])=>{
+    const [a,b]=point(area.zones.get(id)),tone=wall?.devices.some(g=>g.trigger.id===id&&g.open)?'#7ee6d2':gate(id)||wall&&[221,409,450,513].includes(id)?'#ffdb9b':'#c6deed'
     return `<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})" fill="${tone}">
       <path d="M0 0L${a-x} ${b-y}" stroke="${tone}" stroke-width="2"/>
       <path transform="translate(${a-x} ${b-y})" d="M0 -9L7 0 0 9 -7 0Z" stroke="#071221" stroke-width="2"/>
       <rect x="-121" y="-33" width="242" height="66" fill="#101d2f" stroke="${tone}" stroke-opacity=".52" rx="5"/>
       <text y="10">${txt(en,zh)}</text></g>`
   }).join('')
+  const mark=g=>g.open?'◆ ':'◇ '
   const pos=area.zones.get(here),[x,y]=pos?point(pos):[]
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1120" font-size="32" text-anchor="middle">
     <rect x="1" y="1" width="898" height="1118" fill="#081323" stroke="#536074"/>
@@ -44,8 +55,11 @@ export function avenueSurvey(area,here,txt){
     <g stroke="#081323" stroke-width=".9">${tiles}</g>
     ${markers}
     ${pos?`<g transform="translate(${x} ${y})" pointer-events="none"><circle r="19" fill="#7f1832" stroke="#fff6bf" stroke-width="4"/><circle r="7" fill="#fff6bf"/></g>`:''}
+    ${wall?`<g font-size="30" fill="#f9d699">
+      <text x="450" y="965">${mark(wall.wind)+txt('West pipes','西墙风喉')}　+　${mark(wall.cup)+txt('Chalice','东楼血爵')}　→　${mark(wall.gate)+txt('Inner gate','内城大门')}</text>
+      <text x="450" y="1018" fill="#7ee6d2">${mark(wall.hoist)+txt('Hoist','沉桶配重')}　→　${mark(wall.postern)+txt('Postern','运酒暗门')}　→　${txt('Unbar inside','从内侧开门')}</text></g>`:''}
     <g font-size="29"><text x="127" y="1082" fill="#b29acc">◆ ${txt('Below','地下')}</text>
     <text x="337" y="1082" fill="#98aec5">◆ 1F</text><text x="543" y="1082" fill="#7ad8dc">◆ 2–5F</text>
-    <text x="755" y="1082" fill="#ef8791">◆ 6–21F</text></g>
+    <text x="755" y="1082" fill="#ef8791">◆ 6–${wall?26:21}F</text></g>
   </svg>`
 }

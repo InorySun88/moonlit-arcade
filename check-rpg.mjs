@@ -13,9 +13,14 @@ const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
 const newRun=(seed=782347,memory=storage)=>createJourney(world,map,memory,seed)
 // Forget only this game's current slot and backup, even with another journey still open.
 const other={...storage,theme:'night',removeItem(k){delete this[k]}}
+const retired='eclipse.moonlit.rpg.v1'
+other[retired]=other[retired+'.backup']='pre-wall save'
 const active=newRun(783,other)
+assert(!active.saved&&!(retired in other)&&!(retired+'.backup' in other))
 active.begin()
 other[slot+'.backup']=other[slot]
+other[retired]='old tab'
+assert(newRun(1,other).saved&&!(retired in other)&&other[slot+'.backup']===other[slot])
 assert(hasSave(other))
 eraseSave(other)
 active.save()
@@ -61,7 +66,7 @@ assert.equal(catalog.revision,122)
 assert.equal(required.length,37)
 for(const k of [...required,...G.court.roster,...G.CORRIDOR_ENCOUNTERS.map(([id])=>id),'lord_0','secret_0_0'])assert(fs.existsSync('dist/art/'+k+'.webp'),k)
 for(const t of map.tiles.values())assert(t.cell&&j.room(t.id))
-assert.equal(new Set(Array.from(map.tiles.values(),t=>t.id+'/'+t.cell)).size,207)
+assert.equal(new Set(Array.from(map.tiles.values(),t=>t.id+'/'+t.cell)).size,5160)
 const first=run=>{
   run.begin()
   go(0,6,run)
@@ -329,7 +334,7 @@ assert.equal(fallen.receipt.outcome,'lose')
 fallen.begin();fallen.leave()
 assert.equal(fallen.state.node,18)
 assert.equal(fallen.state.hp,fallen.state.maxhp)
-assert.equal(map.at(fallen.place.x,fallen.place.z).id,18)
+assert.equal(map.at(fallen.place.x,fallen.place.z,fallen.place.y).id,18)
 // Reload a partially cleared legacy room twice, with the second enemy selected.
 {
   const old={getItem:storage.getItem,setItem:storage.setItem},test=newRun(2,old)
@@ -440,7 +445,10 @@ for(const t of map.tiles.values()){
   if(t.zone.type.includes('Boss'))continue
   const res=j.enter(t,0)
   if(res)assert(res.ok,res.reason)
-  if(!s.battle&&j.prompt())assert(j.interact().ok)
+  if(!s.battle&&j.prompt()){
+    const inspection=j.prompt().startsWith('检查')||j.prompt()==='查看水脉沉闸'
+    assert.equal(j.interact().ok,!inspection,j.current().name)
+  }
   if(s.battle)resolve()
 }
 assert(won.length>20&&s.explorationAbilities.double_jump)
@@ -784,7 +792,7 @@ console.log('Third-person view, first-person option, five forms, portrait framin
 // Keep both heads and the boss footprint in frame at either zoom limit.
 for(let zone=0;zone<9;zone++){
   const run=newRun(16,null)
-  run.begin()
+  enterCity(run)
   const room=Array.from(run.area(zone).zones.values()).find(r=>r.type==='主Boss')
   const {x,h:y,z}=room.cells[0]
   assert(run.travel(zone,{x,y,z},0).ok&&run.interact().ok)
@@ -1013,5 +1021,5 @@ assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,215)
 assert.equal(JSON.stringify(field.state),savedBefore)
 console.log('All 215 skills and 24 finisher portraits rendered without changing the campaign.')
 
-import {checkCastle} from './check-castle.mjs'
+import {checkCastle,enterCity} from './check-castle.mjs'
 checkCastle(newRun,world,slot,G)

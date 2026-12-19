@@ -130,8 +130,8 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #rooms{display:grid;grid-template-columns:repeat(26,1fr);grid-template-rows:repeat(12,1fr);aspect-ratio:26/12;width:100%;background:#080d15;gap:3px;padding:8px}
 #rooms button{position:relative;background:#273445;border:1px solid #435164;display:flex;align-items:center;justify-content:center;min-width:0;font:.87rem Cormorant,var(--body)}
 #rooms .found{background:#524632;border-color:#bd9d67}
-#rooms .here{background:#8d2537;border-color:#efce94}
-#rooms button:hover,#rooms button:focus{background:#965035;outline:1px solid var(--gold)}
+#rooms .here{z-index:2;background:#8d2537;border-color:#efce94}
+#rooms button:hover,#rooms button:focus{z-index:3;background:#965035;outline:1px solid var(--gold)}
 #rooms i{position:absolute;height:4px;width:5px;background:#d5b582;z-index:1}
 #mapNote{margin-top:1rem;color:#f2dec1;text-align:center;min-height:1.6em}
 #stick,#stick i{border-radius:50%;border:1px solid #fff6;background:#121a284d}
@@ -231,7 +231,7 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #regions button[aria-pressed=true],#regions button:hover,#routes button:hover,#towerFloors button:enabled:hover{background:#5a2036;color:#fff2da;border-color:var(--tone,#dcaf74)}
 #regions button[aria-current]::after{content:'◆';position:absolute;right:.4em;top:.3em;font-size:.6em;color:#ffcf85}
 #chart .map-scroll{max-height:42dvh;background:#080d15;overscroll-behavior:contain}
-#rooms{margin:auto}
+#rooms{margin:auto;isolation:isolate}
 #rooms i{translate:-50% -50%;pointer-events:none}
 #rooms .throne{box-shadow:inset 0 0 0 2px #ce7a82}
 #rooms .gate{background:#ffda7d;width:12px;height:12px;clip-path:polygon(50% 0,62% 34%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 34%)}
@@ -267,20 +267,29 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #towerFloors button{padding:.83em 1em;text-align:left}
 #towerFloors button:disabled{background:#362c23;color:#f4cf8f;opacity:.79}
 body.riding :is(#top,#quick,#touch,#journey,footer,#toast){display:none!important}
+#wallGuide{position:fixed;z-index:3;right:var(--edge);top:max(13dvh,5rem);display:flex;gap:.5em;align-items:center;font-size:clamp(.75rem,1vw,.95rem);color:#e3faff;border:1px solid #75afc699;background:#061328d9;min-height:42px;padding:.34em .75em}
+#wallGuide span:first-child{font-size:1.63em;color:#77ded7}
+@media(orientation:portrait) and (max-width:560px){
+  #wallGuide{top:calc(5.47rem + 40px + env(safe-area-inset-top));max-width:42vw;min-height:36px;padding:.22em .46em;gap:.34em;font-size:clamp(11px,3vw,14px)}
+  #wallGuide span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+body:is(.quiet,.riding,.fighting) #wallGuide{display:none}
+body[data-view=walk]:has(#journey .lookout) :is(header,footer,#quick,#touch){visibility:hidden}
+#journey .prompt.lookout{bottom:calc(1.7rem + env(safe-area-inset-bottom));opacity:.86}
 #journey .passage{border-color:#89e4ea;background:linear-gradient(90deg,#081325ef,#183752f7,#081325ef)}
 #journey .passage.second{bottom:calc(var(--dock-height) + 4em)}
 /* The moon can pass directly behind the name and currency on a turn. */
-body[data-region="1"] :is(#top .place,.fieldMenu>span){position:relative;isolation:isolate;text-shadow:0 1px 2px #020716,0 0 4px #020716}
-body[data-region="1"] :is(#top .place,.fieldMenu>span)::before{content:"";position:absolute;inset:-.7em -1em;z-index:-1;background:radial-gradient(ellipse,#050d20ba 30%,transparent 73%);pointer-events:none}
+body:is([data-region="0"],[data-region="1"]) :is(#top .place,.fieldMenu>span){position:relative;isolation:isolate;text-shadow:0 1px 2px #020716,0 0 4px #020716}
+body:is([data-region="0"],[data-region="1"]) :is(#top .place,.fieldMenu>span)::before{content:"";position:absolute;inset:-.7em -1em;z-index:-1;background:radial-gradient(ellipse,#050d20ba 30%,transparent 73%);pointer-events:none}
 /* Preserve the sightline through the two prompts at the southern gate. */
-body[data-region="1"] #journey:has(.passage.second) .prompt{bottom:var(--dock-height);left:66%}
-body[data-region="1"] #journey:has(.passage.second) .passage.second{left:34%}
+body:is([data-region="0"],[data-region="1"]) #journey:has(.passage.second) .prompt{bottom:var(--dock-height);left:66%}
+body:is([data-region="0"],[data-region="1"]) #journey:has(.passage.second) .passage.second{left:34%}
 @media(max-aspect-ratio:91/100){
-  body[data-region="1"] #room{font-size:clamp(.73rem,3.43vw,1.1rem);letter-spacing:0}
-  body[data-region="1"] #modeLabel{font-size:clamp(9px,2.52vw,12px)}
-  body[data-region="1"] #top nav .circle{width:clamp(32px,9.6vw,42px);height:clamp(32px,9.6vw,42px)}
-  body[data-region="1"] #journey:has(.passage.second) .prompt{left:80%;max-width:32vw;padding:.8em .48em;letter-spacing:.02em;font-size:clamp(12px,3.5vw,16px);min-height:44px}
-  body[data-region="1"] #journey:has(.passage.second) .passage.second{left:20%}
+  body:is([data-region="0"],[data-region="1"]) #room{font-size:clamp(.73rem,3.43vw,1.1rem);letter-spacing:0}
+  body:is([data-region="0"],[data-region="1"]) #modeLabel{font-size:clamp(9px,2.52vw,12px)}
+  body:not([data-view=title]):is([data-region="0"],[data-region="1"]) #top nav .circle{width:clamp(32px,9.6vw,42px);height:clamp(32px,9.6vw,42px)}
+  body:is([data-region="0"],[data-region="1"]) #journey:has(.passage.second) .prompt{left:80%;max-width:32vw;padding:.8em .48em;letter-spacing:.02em;font-size:clamp(12px,3.5vw,16px);min-height:44px}
+  body:is([data-region="0"],[data-region="1"]) #journey:has(.passage.second) .passage.second{left:20%}
 }
 @media(max-width:960px){
   #regions{grid-template-columns:repeat(3,1fr);margin-bottom:.68rem}

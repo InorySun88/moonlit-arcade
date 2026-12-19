@@ -2,7 +2,7 @@ import {wards} from './avenue-wards.js'
 
 // Coordinates in the editor run east and down. Each named gallery is an actual floor.
 export const regions=[
-  ['月下回廊','Moonlit Arcade','望月钟塔',46,3,0xf4bc7a,'月门前厅 下城墙 上层回廊 望月台'],
+  ['外墙','Outer Wall','望月钟塔',46,3,0xf4bc7a,'月门前厅 下城墙 上层回廊 望月台'],
   ['凯旋大道','Avenue of Triumph','军旗绞盘',46,3,0xd4af58,'凯旋大道 仪仗看台 军械露台 翼卫高台'],
   ['礼拜堂','Chapel of Silence','圣烛钟楼',34,3,0xa2dbff,'告解门廊 圣歌席 彩窗步廊 圣坛穹顶'],
   ['藏书库','The Astral Archive','观星书塔',34,4,0xb998ff,'借阅长廊 天球仪厅 禁书阁'],
@@ -26,7 +26,7 @@ export const regions=[
 // Indexed by campaign room ID, independent of the room's position on the avenue.
 const avenueRooms=[
   // 00–09
-  ['南门·月下回廊','South Gate · Moonlit Arcade'],['东门·时计塔下层','East Gate · Lower Clock Tower'],
+  ['南门·外墙','South Gate · Outer Wall'],['东门·时计塔下层','East Gate · Lower Clock Tower'],
   ['誓剑坛','Altar of Swords'],['东闸侧道','East Gate Bypass'],
   ['东兵舍侧门','Barracks Gate'],['圣堂前庭','Chapel Forecourt'],
   ['黑甲卫队','Black Guard'],['王冠旗道','Crown Banner Walk'],
@@ -108,11 +108,26 @@ export const foxHall={id:83,name:'绯月别殿',x:0,y:38,width:2,height:1,type:'
 
 // Upper galleries live in separate 3D scenes. Keep the shared editor map, ids and
 // original lift coordinates intact. All wing doors use the normal room compiler.
-export function upperGalleries(world){
-  world.zones[0].rooms[8].name='月下回廊 · 凯旋门厅'
+export function upperGalleries(world,entry){
+  world.zones[0].name=regions[0].name
+  world.links=world.links.filter(l=>l.id!=='portal_0_42_6_1')
   world.zones[0].rooms.push({...foxHall,role:'hall',events:[],defaultEvents:false,
     routes:[],terrain:{},internalPlatforms:[],nextCellId:3})
   world.links.push({id:'fox_annex',from:{zone:0,room:43},to:{zone:0,room:foxHall.id}})
+  const outer=world.zones[0].rooms
+  // This old story switch now has a physical lever on the reverse of the screen.
+  outer[19].events=outer[19].events.filter(e=>e.id!=='east_tower_shortcut_switch')
+  for(const z of entry.zones.values()){
+    const name=regions[0].name+' · '+z.name
+    if(outer[z.id]){
+      outer[z.id].name=name
+      continue
+    }
+    const cells=z.cells.map(({u,v},i)=>({id:i+1,x:u-z.u,y:v-z.v}))
+    outer.push({id:z.id,name,x:z.u,y:z.v,width:z.w,height:z.d,type:z.type,role:'hall',
+      cells,events:[],routes:[],terrain:{},internalPlatforms:[],nextCellId:cells.length+1,
+      defaultEvents:['宝箱','祭坛','事件','战斗'].includes(z.type)})
+  }
   for(const {id,rooms} of world.zones.slice(1)){
     const area=regions[id],x=Math.min(...rooms.filter(r=>!r.deleted).map(r=>r.x))
     const edge=rooms.filter(r=>!r.deleted&&r.x===x).sort((a,b)=>a.y-b.y)[0]

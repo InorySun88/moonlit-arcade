@@ -1,6 +1,6 @@
 import {regions,foxHall,districtOrder} from './regions.js'
 import {formations} from './avenue-plan.js'
-import {avenueSurvey,cellarFrame,cellarDiagram} from './avenue-map.js'
+import {avenueSurvey,cellarFrame,cellarDiagram,roomPath} from './avenue-map.js'
 import {span} from './area.js'
 const $=id=>document.getElementById(id)
 function button(parent,label,action){
@@ -14,7 +14,7 @@ function button(parent,label,action){
 export const floorLabel=level=>level<1?'B'+(1-level):level+'F'
 
 // Draw irregular rooms as joined cells so the empty parts of their bounds remain clickable.
-function shape(b,z){
+function shape(b,z,authored){
   if(z.cells.length===z.w*z.d)return
   b.classList.add('irregular')
   const label=document.createElement('span')
@@ -22,6 +22,13 @@ function shape(b,z){
   b.textContent=''
   const dist=c=>(c.u-z.u-(z.w-1)/2)**2+(c.v-z.v-(z.d-1)/2)**2
   const center=z.cells.reduce((a,c)=>dist(c)<dist(a)?c:a)
+  if(authored){
+    b.innerHTML=`<svg aria-hidden="true" viewBox="${z.u} ${z.v} ${z.w} ${z.d}" preserveAspectRatio="none"><path fill-rule="evenodd" vector-effect="non-scaling-stroke" d="${roomPath(z)}"/></svg>`
+    label.style.left=(center.u-z.u+.5)*100/z.w+'%'
+    label.style.top=(center.v-z.v+.5)*100/z.d+'%'
+    b.append(label)
+    return
+  }
   for(const c of z.cells){
     const cell=document.createElement('span')
     const x=c.u-z.u,y=c.v-z.v
@@ -200,7 +207,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         if(area.ports.some(p=>p.room===z.id))mark({u:0,v:0,w:1,d:1},b,.9,.1,'gate')
         continue
       }
-      shape(b,drawn)
+      shape(b,drawn,authored)
       for(const a of area.arches)if(a.cell.id===z.id||a.other.id===z.id)
         mark(drawn,b,1.5-a.z/span,46.5+a.x/span,a.stair?'stairs':'')
       for(const p of area.ports)if(p.room===z.id)mark(drawn,b,p.cell.u+.81,p.cell.v+.2,'gate')

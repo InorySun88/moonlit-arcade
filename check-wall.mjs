@@ -134,7 +134,35 @@ function journey(j,route,walk){
   console.log('Outer Wall',route,steps,'steps',wins,'victories, gate open both ways')
 }
 
+// No internal seams. Include the inner rims of shafts and cask aisles.
+function checkOutlines(area){
+  const svg=avenueSurvey(area,-1,(en,zh)=>zh)
+  const paths=[...svg.matchAll(/<path data-focus="(\d+)" [^>]* d="([^"]+)"/g)]
+  assert.equal(paths.length,area.zones.size)
+  for(const [,id,path] of paths){
+    const {cells,w,d}=area.zones.get(+id)
+    if(cells.length===w*d)continue
+    const floor=new Set(cells.map(t=>t.u+' '+t.v))
+    let perimeter=0
+    for(const {u,v} of cells)for(const [x,y] of [[u+1,v],[u-1,v],[u,v+1],[u,v-1]])
+      if(!floor.has(x+' '+y))perimeter++
+    let signed=0
+    for(const ring of path.split('Z').filter(Boolean)){
+      const points=ring.slice(1).split('L').map(p=>p.split(' ').map(Number))
+      perimeter-=points.length
+      for(const [i,[x,y]] of points.entries()){
+        const [a,b]=points[(i+1)%points.length]
+        signed+=x*b-y*a
+      }
+    }
+    assert.equal(perimeter,0,'Extra edges in '+id)
+    assert.equal(signed,2*cells.length,'Wrong area in '+id)
+  }
+}
+
 export function checkWall(newRun,walk){
+  const sample=newRun(16,null)
+  for(const id of [0,1,9])checkOutlines(sample.area(id))
   checkCellar(newRun,walk)
   for(const way of ['west','east','cellar','wax','north','river'])journey(newRun(782347,null),way,walk)
   const storage=store(),j=newRun(16,storage),m=j.map,w=m.curtain
@@ -243,14 +271,9 @@ function checkCellar(newRun,walk){
     const t=m.zones.get(+id).center
     assert(m.at(t.x,t.z,t.h)===t&&m.clear(t.x,t.z,.29,0,t.h),'Invalid cellar tour stop '+id)
   }
-  // Every passable bay has a square in the room path, including stacked decks.
-  for(const [,id,d] of diagram.matchAll(/<path data-focus="(\d+)" [^>]* d="([^"]+)"/g)){
-    const room=m.zones.get(+id)
-    assert.equal(d.split('M').length-1,room.cells.length)
-    for(const t of room.cells){
-      assert(m.at(t.x,t.z,t.h)===t)
-      assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001)
-    }
+  for(const t of m.tiles.values()){
+    assert(m.at(t.x,t.z,t.h)===t)
+    assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001)
   }
   const lip=m.zones.get(1).cells[0]
   assert(j.enter(point(lip),0).ok)

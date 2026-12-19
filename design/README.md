@@ -8,6 +8,10 @@
 
 全城图以色块表示分区。塔尖的高低比例取自第二区，精确尺寸和从南门看到的遮挡关系见[双塔剖面](02-triumphal-avenue/structure.svg)。
 
+01 外墙、02 凯旋大道、03 猩红酒窖的[游戏内地图](https://eclipse.inoryworks.com/?map=03)按房间轮廓显示。同一间房去掉格线，穿堂、凹角、井口和酒桶架保留界线。图中依次是折翼庭、青铜翼卫列像和陈酿大库。
+
+![三区局部地图实测](room-outlines.webp)
+
 [第一区外墙](01-outer-wall/README.md)有[逐室平面](01-outer-wall/routes.svg)、[立体剖面](01-outer-wall/structure.svg)、[酒窖绕行图](01-outer-wall/cellar.svg)和[实景与路线验收](01-outer-wall/acceptance.md)。交互图可切换「正门双锁」和「酒窖绕行」，另可选择双塔升降梯的开放进度。
 
 第二区另有[全区平面图](02-triumphal-avenue/routes.svg)、[主岛攻防图](02-triumphal-avenue/defence.svg)、[建筑剖面](02-triumphal-avenue/structure.svg)和[游戏内验收](02-triumphal-avenue/acceptance.md)。大道内部的吊桥、翼闸和王垒绞盘与双塔上下层的升降梯各自独立。
@@ -19,7 +23,7 @@
 - 西墙关风、东楼倒爵后能从正面推开内城大门。两翼可以按任意顺序完成。
 - 从沉桶窟放下配重，能穿过猩红酒窖南段，打开鹰门桥下的运酒暗门。从大道向南折返可抽掉大门内闩，无需操作两翼。
 
-**[第三区猩红酒窖](03-scarlet-cellar/README.md)**的南段 29 间保留在外墙地图。拉开运酒暗门后，可从 527 水脉沉闸进入北窖。放气室泄压、内城大门已开且进过大道，方可从北窖升起逆潮闸，往返地下水脉。见[分层方格图](03-scarlet-cellar/proposal/plan.html)、[实装平面](03-scarlet-cellar/routes.svg)、[纵剖面](03-scarlet-cellar/structure.svg)与[通行实测](03-scarlet-cellar/acceptance.md)。
+**[第三区猩红酒窖](03-scarlet-cellar/README.md)**的南段 29 间保留在外墙地图。拉开运酒暗门后，可从 527 水脉沉闸进入北窖。放气室泄压、内城大门已开且进过大道，方可从北窖升起逆潮闸，往返地下水脉。见[分层轮廓图](03-scarlet-cellar/proposal/plan.html)、[实装平面](03-scarlet-cellar/routes.svg)、[纵剖面](03-scarlet-cellar/structure.svg)与[通行实测](03-scarlet-cellar/acceptance.md)。
 
 地图显示十三区规划号，礼拜堂仍在原存档位置，显示为 04。05、06、08 暂无独立地图。11、12、13 暂用原时计塔、浮游庭园、最上层承接。
 

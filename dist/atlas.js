@@ -410,11 +410,11 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         for(const b of container.querySelectorAll('button')){
           const remote=!matches(area.zones.get(+b.dataset.room))
           b.classList.toggle('remote',remote)
-          if(area.chapel||area.survey.plan)b.hidden=remote
+          b.hidden=remote
         }
         if(area.survey.plan)for(const path of container.querySelectorAll('path[data-deck]'))
           path.style.display=level==null||path.dataset.deck.split(' ').includes(String(level))?'':'none'
-        if(area.chapel||area.survey.plan)for(const path of container.querySelectorAll('path[data-focus]')){
+        for(const path of container.querySelectorAll('path[data-focus]')){
           const remote=!matches(area.zones.get(+path.dataset.focus))
           path.style.opacity=remote?.09:1
           path.style.pointerEvents=remote?'none':'fill'

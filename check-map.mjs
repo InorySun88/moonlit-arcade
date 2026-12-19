@@ -54,6 +54,10 @@ try{
     await press($('#regions').getByText('08',{exact:true}))
     await press(floor)
     await arrive(16,'帛画墓室')
+    await page.keyboard.press('m')
+    await press($('#regions').getByText('03',{exact:true}))
+    await press($('#floors').getByText('B16',{exact:true}))
+    await arrive(6,'悬梁桥')
     await page.close()
   }
 }finally{await browser.close()}

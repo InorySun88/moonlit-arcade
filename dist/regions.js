@@ -1,3 +1,4 @@
+import {districts} from './districts.js'
 import {cellar} from './cellar-plan.js'
 import {wards} from './avenue-wards.js'
 
@@ -9,9 +10,9 @@ export const regions=[
   ['藏书库','The Astral Archive','观星书塔',34,4,0xb998ff,'借阅长廊 天球仪厅 禁书阁'],
   ['舞踏馆','The Masquerade','蔷薇阶塔',46,3,0xff89b3,'化妆厅 镜面舞池 乐师席 断弦剧场'],
   ['地下水脉','The Undercroft','潮汐水塔',58,3,0x4ed9ff,'沉井 河闸廊 蓄水池 引水桥'],
-  ['浮游庭园','Hanging Gardens','花冠风塔',34,3,0x78efae,'花房 避雨廊 悬空花圃 风之庭'],
-  ['时计塔','The Clockworks','逆时机塔',44,5,0xffb354,'报时门厅 发条室 摆锤井 擒纵层 齿轮桥 钟面廊 无分之顶'],
-  ['恶魔城最上层','The Eclipse Crown','王冠尖塔',22,4,0xff4c73,'暮色城门 赤月王庭 蚀月王座']
+  ['浮庭长桥','Hanging Gardens','花冠风塔',34,3,0x78efae,'花房 避雨廊 悬空花圃 风之庭'],
+  ['时计塔上层','Upper Clock Tower','逆时机塔',44,5,0xffb354,'报时门厅 发条室 摆锤井 擒纵层 齿轮桥 钟面廊 无分之顶'],
+  ['主塔上层','Upper Keep','王冠尖塔',22,4,0xff4c73,'暮色城门 赤月王庭 蚀月王座']
 ].map(([name,en,tower,start,pitch,color,floors],id)=>{
   const lower=floors.split(' ')
   const high=[
@@ -25,9 +26,14 @@ export const regions=[
 })
 
 regions.push({id:cellar,name:'猩红酒窖',en:'Scarlet Cellar',tower:'',start:46,pitch:3,color:0xe77482,baseFloors:0,floors:[]})
-// Display the approved atlas numbers without shifting campaign / checkpoint keys.
-export const districtOrder=[0,1,cellar,2,5,3,4,7,6,8].map(id=>regions[id])
-for(const r of regions)r.number=String([1,2,4,9,10,7,12,11,13,3][r.id]).padStart(2,'0')
+regions.push({id:10,name:'主塔下层',en:'Lower Keep',tower:'',start:46,pitch:3,color:0x57e6cb,baseFloors:0,floors:[]})
+regions.push({id:11,name:'时计塔下层',en:'Lower Clock Tower',tower:'',start:46,pitch:3,color:0xffac64,baseFloors:0,floors:[]})
+regions.push({id:12,name:'王族墓穴',en:'Royal Crypt',tower:'',start:46,pitch:3,color:0x92d2bc,baseFloors:0,floors:[]})
+export const districtOrder=[0,1,cellar,2,10,11,5,12,3,4,7,6,8].map((id,i)=>{
+  const area=regions[id]
+  area.number=String(i+1).padStart(2,'0')
+  return area
+})
 
 // Indexed by campaign room ID, independent of the room's position on the avenue.
 const avenueRooms=[
@@ -112,11 +118,10 @@ export function roomLabel(region,r,toward){
 export const foxHall={id:83,name:'绯月别殿',x:0,y:38,width:2,height:1,type:'隐藏Boss',
   upper:3,secretIndex:3,legacyGate:false,gateRelic:'月影钥匙'}
 
-// Upper galleries live in separate 3D scenes. Keep the shared editor map, ids and
-// original lift coordinates intact. All wing doors use the normal room compiler.
+// Keep campaign IDs and rewards. The physical plan owns all passageways
+// beyond the avenue, including any seam between two separate scenes.
 export function upperGalleries(world,entry,north,chapel){
   world.zones[0].name=regions[0].name
-  world.links=world.links.filter(l=>!['portal_0_42_6_1','portal_2_24_6_29','portal_3_36_8_1','portal_4_1_5_51','portal_7_37_8_26'].includes(l.id))
   world.zones[0].rooms.push({...foxHall,role:'hall',events:[],defaultEvents:false,
     routes:[],terrain:{},internalPlatforms:[],nextCellId:3})
   world.links.push({id:'fox_annex',from:{zone:0,room:43},to:{zone:0,room:foxHall.id}})
@@ -168,7 +173,7 @@ export function upperGalleries(world,entry,north,chapel){
       link(plan===3?a:b,d);link(plan===1?stairs:b,e)
     }
   }
-  world.links=world.links.filter(l=>l.from.zone!==2&&l.to.zone!==2)
+  world.links=world.links.filter(l=>l.from.zone<2&&l.to.zone<2)
   const choir=world.zones[2]
   choir.rooms=Array.from(chapel.zones.values(),({id,name,type,cells,center})=>{
     const r=choir.rooms[id]
@@ -177,10 +182,26 @@ export function upperGalleries(world,entry,north,chapel){
       events:(r?.events||[]).map((e,k)=>({...e,cell:center.cell+k})),defaultEvents:r?.defaultEvents??false}
   })
   // Keep the editor map intact. Narrow approach rooms offer cover between patrols.
-  world.zones.push({id:cellar,name:regions[cellar].name,rooms:Array.from(north.zones.values(),({id,name,type,cells})=>({
+  for(const {area,zones} of [north])world.zones.push({id:area.id,name:area.name,rooms:Array.from(zones.values(),({id,name,type,cells})=>({
     id,name,x:0,y:id*2,width:cells.length,height:1,type,role:'hall',routes:[],terrain:{},internalPlatforms:[],events:[],
     defaultEvents:['战斗','宝箱','祭坛'].includes(type),nextCellId:cells.length+1
   }))})
+  for(const [id,{plan,sizes}] of districts){
+    const original=world.zones[id]?.rooms||[]
+    const rooms=plan.sites.map(({id:i,name,type},index)=>{
+      const r=original[i],width=sizes[index],endCell=Math.floor(width/2)+1
+      // Relocate a group of events together, preserving co-located triggers.
+      const grouped=new Map()
+      const events=(r?.events||[]).map(e=>{
+        if(!grouped.has(e.cell))grouped.set(e.cell,(endCell-1+grouped.size)%width+1)
+        return {...e,cell:grouped.get(e.cell)}
+      })
+      return {...r,id:i,name,x:0,y:2*i,width,height:1,type:r?.type??type,role:'hall',
+        cells:undefined,routes:[],terrain:{},internalPlatforms:[],nextCellId:width+1,endCell,events,
+        defaultEvents:r?.defaultEvents??['战斗','宝箱','祭坛','精英','事件'].includes(r?.type??type)}
+    })
+    world.zones[id]={id,name:regions[id].name,rooms}
+  }
   const avenue=world.zones[1]
   avenue.name=regions[1].name
   // Bridge decks are new, event-free rooms. Never renumber an existing save.

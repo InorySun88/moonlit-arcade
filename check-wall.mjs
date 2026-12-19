@@ -53,6 +53,58 @@ function journey(j,route,walk){
     const r=j.interact()
     assert(r.ok&&g.open,r.reason||g.name)
   }
+  if(route==='pilgrim'){
+    operate(w.wind);operate(w.cup);operate(w.gate)
+    p=through(j)
+    const door=to=>j.map.ports.find(d=>d.to===to).cell
+    for(const to of [2,3,4,7,11,7,6,8,10,8,10,12,5,11,1]){
+      if(s.zone===10&&to===12){
+        const m=j.map
+        for(const id of [6,41,42,43,83,87,97,106,107,2])reach(m.zones.get(id).center)
+        assert.equal(j.passage()?.to,12)
+        for(const id of [108,84,74,66,36,28,8]){
+          const g=m.keep.devices.find(d=>d.id===id)
+          const {cell,other}=g.edge
+          operate(g)
+          reach(cell);reach(other);reach(cell)
+        }
+        assert.equal(s.roomExploration.keep,127)
+      }
+      reach(door(to))
+      if((s.zone===8&&to===10||s.zone===7&&to===11)&&!j.passage())assert(j.interact().cut)
+      p=through(j)
+      assert.equal(s.zone,to)
+    }
+    reach(door(11))
+    assert.equal(j.passage()?.to,11)
+    console.log('Crown, both tower lifts, crypt and waterway',steps,wins)
+    return
+  }
+  if(route.keep){
+    operate(w.wind);operate(w.cup);operate(w.gate)
+    p=through(j)
+    reach(a.ports.find(g=>g.to===10).cell)
+    p=through(j)
+    const start=steps,m=j.map,guards=m.zones.get(3).center,before=wins
+    for(const id of route.keep)reach(m.zones.get(id).center)
+    reach(m.ports[1].cell)
+    assert(!j.passage()&&!j.interact().ok)
+    assert.equal(!!s.visited['10:3'],route.keep[0]===3)
+    if(route.keep[0]===3){
+      assert.equal(wins-before,1)
+      assert(s.cleared['10:3']&&s.roomWins['10:3']===1)
+      assert(!s.cleared['9:3']&&!s.roomWins['9:3'])
+      const opening=m.zones.get(0).cells.flatMap(t=>t.links).filter(l=>l.to.id===3)
+      assert.equal(opening.length,1)
+      assert(opening[0].to===guards)
+    }
+    const out=steps
+    reach(m.ports[0].cell)
+    through(j)
+    assert.equal(s.zone,1)
+    console.log('Keep',route.keep.join('/'),out-start,'steps, return',steps-out)
+    return
+  }
   if(Array.isArray(route)){
     operate(w.wind);operate(w.cup);operate(w.gate)
     p=through(j)
@@ -79,7 +131,7 @@ function journey(j,route,walk){
   assert(!j.travel(6,point(j.area(6).zones.get(1).cells[0]),0).ok)
   assert(!j.travel(0,point(w.gate.trigger),0).ok)
   assert(!j.travel(0,point(w.postern.trigger),0).ok)
-  if(route==='cellar'||route==='wax'||['north','river'].includes(route)){
+  if(['cellar','wax','north','river','posternKeep'].includes(route)){
     const north=j.area(9)
     assert(!j.travel(9,point(north.ports[0].cell),0).ok)
     operate(w.hoist)
@@ -90,6 +142,20 @@ function journey(j,route,walk){
     assert.equal(s.node,68)
     assert(!j.travel(0,point(w.gate.trigger),0).ok)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
+    if(route==='posternKeep'){
+      // The avenue is accessible on foot before the front gate unlocks map travel.
+      const keep=j.area(10)
+      assert(!j.travel(10,point(keep.ports[1].cell),0).ok)
+      reach(a.ports.find(d=>d.to===10).cell)
+      p=through(j)
+      assert(s.zone===10&&s.node===0&&!w.gate.open)
+      p=through(j)
+      assert(s.zone===1&&s.node===20)
+      reach(a.ports.find(d=>d.room===68).cell)
+      through(j)
+      assert(s.zone===0&&s.node===534&&!w.gate.open&&w.postern.open)
+      return
+    }
     p=through(j)
     assert.equal(s.node,534)
     p=through(j)
@@ -184,11 +250,14 @@ function checkOutlines(area){
 
 export function checkWall(newRun,walk){
   const sample=newRun(16,null)
-  for(const id of [0,1,2,9])checkOutlines(sample.area(id))
+  for(let id=0;id<13;id++)checkOutlines(sample.area(id))
+  for(const keep of [[3],[9,10,15,20,21,22,25,39,24,43,42,41,6,4],[58,60,61,62,77,76,79,80,73,65,66,41,6,5]])
+    journey(newRun(782347,null),{keep},walk)
+  journey(newRun(782347,null),'pilgrim',walk)
   checkCellar(newRun,walk)
   for(const way of [[0,2,50,7,55,98],[48,71,15,16,82,83,30,56,59,99],[51,87,88,52,54,97,7,55]])
     journey(newRun(782347,null),way,walk)
-  for(const way of ['west','east','cellar','wax','north','river'])journey(newRun(782347,null),way,walk)
+  for(const way of ['west','east','cellar','wax','north','river','posternKeep'])journey(newRun(782347,null),way,walk)
   const storage=store(),j=newRun(16,storage),m=j.map,w=m.curtain
   j.begin()
   const cell=id=>m.zones.get(id).cells[0]

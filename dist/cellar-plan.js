@@ -169,6 +169,6 @@ for(const id of [16,26,28,34,36,43,49,54,60,68,76,78,89,96])sites[id].type='宝�
 for(const id of [19,31,47,64,74,92])sites[id].type='祭坛'
 export const cellarGates=[
   {room:0,u:25,v:43,nx:0,nz:1,to:0,dest:527,back:[81,43],name:'酒窖南段',en:'South cellar'},
-  {room:15,u:140,v:43,nx:0,nz:-1,to:5,dest:0,back:[1,46],backX:1}
+  {room:15,u:140,v:43,nx:0,nz:-1,to:5,dest:0,back:[141,43]}
 ]
 export {sites,stairs}

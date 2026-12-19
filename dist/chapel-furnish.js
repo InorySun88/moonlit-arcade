@@ -7,7 +7,8 @@ const copper=0xb26541,verdigris=0x468783,ebony=0x42212a,oak=0x8b5036,wine=0x9c11
 const ice=new Color(.29,1.21,2.18),ember=new Color(2.16,.069,.076),wick=new Color(4.8,1.65,.28)
 const sides=[-1,1],q=PI/2
 
-export function furnishChapel({layout,put,m,kit,drum,cube,disc,flame,lanterns,roses}){
+export function furnishHalls(parts,arrange){
+  const {layout,put,m,kit,drum,cube,disc,flame,lanterns,roses}=parts
   const metal=m.bronze
   function foot(p,w,d){
     p(kit.plinth,m.edge,0,0,0,w,.23,d,slate)
@@ -383,7 +384,7 @@ export function furnishChapel({layout,put,m,kit,drum,cube,disc,flame,lanterns,ro
   }
   // Equipment is assigned by room, with the principal object placed ahead
   // of the arrival mark and work surfaces toward the sides of the room.
-  const equipment={
+  const equipment=arrange?arrange(parts,{candelabrum,spring,wheel,winch,hammer,bier,tablet,ledger,oils,mortar,spout,stall,vane}):{
     3:[candelabrum,tablet],4:[oils,ledger,sphere],8:[tablet,tablet,tablet],9:[bier,chemise,loom],
     12:[candelabrum,tablet],14:[oils,ledger],15:[tablet,candelabrum],16:[bell,bell,winch],
     17:[stall,winch],18:[vane],19:[chemise,chemise],20:[ledger,candelabrum,candelabrum],
@@ -407,10 +408,10 @@ export function furnishChapel({layout,put,m,kit,drum,cube,disc,flame,lanterns,ro
     102:[loom,ledger,chemise],103:[loom,loom,loom],105:[bell,winch],106:[bell,wings],
     107:[bell,hammer,winch],108:[wheel]
   }
-  shaft()
+  if(layout.chapel)shaft()
   for(const [id,items] of Object.entries(equipment)){
     const zone=layout.zones.get(+id)
-    const device=layout.chapel.devices.find(g=>g.id===zone.id)
+    const device=layout.survey.devices.find(g=>g.id===zone.id)
     const bays=new Set(zone.cells.filter(t=>!t.step&&t!==device?.trigger).map(t=>t.i+t.j*256))
     const corners=[]
     for(const t of zone.cells){
@@ -420,6 +421,7 @@ export function furnishChapel({layout,put,m,kit,drum,cube,disc,flame,lanterns,ro
       const a=t.i+.5-zone.i,b=t.j+.5-zone.j
       if(zone.kind==='roof'&&[24,66].includes(zone.id)&&b>0)continue
       if(Math.abs(a)===.5&&b===-.5)continue
+      if(layout.keep&&layout.blocks.some(p=>p.layer===zone.h&&Math.abs(p.x-t.x-3.8)<p.rx+2.4&&Math.abs(p.z-t.z+3.8)<p.rz+2.4))continue
       const yaw=Math.abs(a)>Math.abs(b)?-Math.sign(a)*q:b>0?0:PI
       corners.push({a,b,x:t.x+3.8,z:t.z-3.8,yaw})
     }
@@ -437,7 +439,7 @@ export function furnishChapel({layout,put,m,kit,drum,cube,disc,flame,lanterns,ro
       const p=(g,mat,u,v,k,w,h,d,c,r,rx,rz)=>emit(g,mat,u,v,k,w,h,d,c,r,rx,rz,Math.max(w,h,d)<.39?26:68)
       p.light=h=>lanterns.push(V(x,zone.h+h,z))
       const [w,d,h]=model(p)
-      if(model===bier||model===tablet||model===wings)roses(x,zone.h,z,2.72,21)
+      if(!layout.keep&&(model===bier||model===tablet||model===wings))roses(x,zone.h,z,2.72,21)
       Object.assign(layout.block(x,z,w,d,h),{layer:zone.h,angle:yaw})
     }
   }

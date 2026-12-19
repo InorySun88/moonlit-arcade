@@ -1,3 +1,4 @@
+import {rise} from './tower.js'
 // Coordinates in the margins only. Room footprints and leaders come from the live plan.
 const labels=[
   [20,277,65,'主塔下层','Lower Keep'],
@@ -62,11 +63,12 @@ function footprints(area,left,bottom,size,color,opacity=1){
   const rooms=[...area.zones.values()].sort((a,b)=>a.level-b.level)
   const map=rooms.map(z=>`<path data-focus="${z.id}" fill="${color(z)}" d="${roomPath(z)}"/>`).join('')
   const doors=[]
-  for(const {cell,nx,nz,gate,stair,bridge} of area.arches){
+  for(const {cell,other,nx,nz,gate,stair,bridge} of area.arches){
     if(bridge)continue
     const u=cell.u+.5-nz*.5,v=cell.v+.5+nx*.5
     const tone=gate&&!gate.open?'#e64d47':stair?'#ee955f':'#fff5da'
-    doors.push(`<path stroke="${tone}" d="M${u-.3*nx} ${v-.3*nz}l${.6*nx} ${.6*nz}"/>`)
+    const level=area.survey?.plan?' data-deck="'+(cell.step?other:cell).zone.level+'"':''
+    doors.push(`<path${level} stroke="${tone}" d="M${u-.3*nx} ${v-.3*nz}l${.6*nx} ${.6*nz}"/>`)
   }
   return `<g transform="matrix(0 ${-size} ${size} 0 ${left-46.5*size} ${bottom+size/2})">
     <g stroke="#081320" stroke-width=".25" fill-opacity="${opacity}" fill-rule="evenodd">${map}</g>
@@ -109,10 +111,11 @@ export function avenueSurvey(area,here,txt){
 // Same north-up projection for the interactive detail and the whole cellar.
 export const cellarFrame={x:-545,z:-1110,w:1140,d:990}
 const chapelFrame={x:-441,z:-865,w:882,d:599}
-export const surveyFrame=area=>area.chapel?chapelFrame:cellarFrame
+export const surveyFrame=area=>area.keep?{x:-950,z:-1910,w:960,d:890}:area.survey.frame||(area.chapel?chapelFrame:cellarFrame)
 export function cellarDiagram(area,here,overview=false){
   const {x,z,w,d}=surveyFrame(area)
-  const color=area.chapel?b=>b<=-13?'#e9c994':b<=-7?'#b8c9ec':'#79d1db':b=>b<=12?'#e9c994':b<=21?'#b8c9ec':'#79d1db'
+  const bands=area.survey.bands
+  const color=bands&&!area.keep?b=>b<=bands[0]?'#e9c994':b<=bands[1]?'#b8c9ec':'#79d1db':area.keep?b=>b<0?'#e9c994':b===0?'#b8c9ec':'#79d1db':area.chapel?b=>b<=-13?'#e9c994':b<=-7?'#b8c9ec':'#79d1db':b=>b<=12?'#e9c994':b<=21?'#b8c9ec':'#79d1db'
   const point=p=>p.x.toFixed(1)+' '+p.z.toFixed(1)
   const frame=overview?[x,z-210,w,d+420]:[x,z,w,d]
   let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+frame.join(' ')+'" text-anchor="middle">'
@@ -122,33 +125,35 @@ export function cellarDiagram(area,here,overview=false){
   svg+='<g pointer-events="none">'
   for(const s of area.steps){
     const end={x:s.x-s.dx*s.length,z:s.z-s.dz*s.length}
-    svg+='<path d="'+line(s,end)+'" stroke="#aa4d38" stroke-width="5.4" stroke-dasharray="1.5 1.6"/>'
+    const decks=area.survey.plan?' data-deck="'+[1+Math.round(s.h/rise),1+Math.round(s.base/rise)].join(' ')+'"':''
+    svg+='<path'+decks+' d="'+line(s,end)+'" stroke="#aa4d38" stroke-width="5.4" stroke-dasharray="1.5 1.6"/>'
   }
   for(const e of area.arches){
     const closed=e.gate&&!e.gate.open
+    if(area.survey.plan&&closed)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#f54d50" stroke-width="5"/>'
     if(e.bridge)svg+='<path d="'+line(e.cell,e.other)+'" stroke="#ffe9ac" stroke-width="6" '+(closed?'stroke-dasharray="4 4"':'')+'/>'
     if(e.bridge&&closed)svg+='<rect x="'+(e.x-3)+'" y="'+(e.z-3)+'" width="6" height="6" fill="#fe5a53" stroke="#121423"/>'
   }
   svg+='</g>'
   if(overview){
-    const labels=area.chapel?[[24,-297,-963],[20,0,-963],[66,297,-963],[71,-297,-191],[0,0,-191],[87,297,-191]]:[[42,-390,-1250],[15,25,-1250],[13,440,-1250],
+    const labels=area.survey.plan?.pins?.map((id,i)=>[id,x+w*(i%3+.5)/3,i<3?z-95:z+d+95])||(area.keep?[[36,-795,-2010],[2,-470,-2010],[38,-145,-2010],[10,-795,-920],[0,-470,-920],[1,-145,-920]]:area.chapel?[[24,-297,-963],[20,0,-963],[66,297,-963],[71,-297,-191],[0,0,-191],[87,297,-191]]:[[42,-390,-1250],[15,25,-1250],[13,440,-1250],
       [30,-397,-1146],[7,-115,-1146],[48,165,-1146],[53,448,-1146],
       [66,445,-710],
       [91,-397,-103],[3,-115,-103],[87,165,-103],[77,448,-103],
-      [27,-390,-5],[0,25,-5],[59,440,-5]]
+      [27,-390,-5],[0,25,-5],[59,440,-5]])
     for(const [id,u,v] of labels){
       const t=area.zones.get(id)
       svg+='<path d="M'+u+' '+v+'L'+point(t)+'" stroke="'+color(t.b)+'" stroke-opacity=".5" stroke-width="1.8" pointer-events="none"/>'
     }
     for(const [id,u,v] of labels){
-      const t=area.zones.get(id),tone=color(t.b)
+      const t=area.zones.get(id),tone=color(t.b),label=area.keep&&id===2?'王族墓门':t.name.split('·藏兵室')[0]
       svg+='<g data-focus="'+id+'" role="button" tabindex="0" transform="translate('+u+' '+v+')" fill="'+tone+'">'+
         '<rect x="-114" y="-39" width="228" height="78" rx="6" fill="#101d2f" stroke="'+tone+'" stroke-opacity=".65"/>'+
-        '<text y="15" font-size="45">'+t.name+'</text></g>'
+        '<text y="15" font-size="'+Math.min(45,216/label.length)+'">'+label+'</text></g>'
     }
     const t=area.zones.get(here)
     if(t)svg+='<circle cx="'+t.x+'" cy="'+t.z+'" r="15" stroke="#fff5ba" stroke-width="5" fill="#971c34" pointer-events="none"/>'
-    if(area.chapel)return svg+'</svg>'
+    if(area.survey.plan||area.chapel)return svg+'</svg>'
     svg+='<path fill="#f7dfb4" d="M545 -1084l-17 58 17-16 17 16Z"/><text x="545" y="-992" fill="#f7dfb4" font-size="30">N</text>'
     for(const [x,b,name] of [[-390,4,'B3–12'],[25,16,'B13–21'],[440,24,'B22–34']])
       svg+='<text x="'+x+'" y="74" fill="'+color(b)+'" font-size="39">◆ '+name+'</text>'

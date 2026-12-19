@@ -1,3 +1,4 @@
+import {districtOrder} from './dist/regions.js'
 import {checkWall} from './check-wall.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -75,8 +76,36 @@ function checkViews(map,scene,castle){
     const ray=new T.Raycaster(from,target.sub(from).normalize(),.12)
     return ray.intersectObjects(models,false)[0].point
   }
-  if(map.chapel){
-    for(const [id,x,y,z] of [[24,-471.2,744,-1201.35],[66,380,452,-958.74],[104,0,39,-148]]){
+  if(map.chapel||map.survey?.plan){
+    if(map.keep){
+      const vista=(t,x,y,z,r)=>{
+        const target=new T.Vector3(x,y,z)
+        const hit=first(new T.Vector3(t.x,t.h+1.68,t.z),x,y,z)
+        assert(hit.distanceTo(target)<r,'Keep vista '+t.id+' '+hit.toArray())
+      }
+      for(const id of [0,1,6,22,23])vista(map.zones.get(id).center,-471.2,id>=22?30:19,-1238.8,13)
+      vista(map.zones.get(71).center,-471.2,19,-1238.8,13)
+      // The flag terrace faces the west window.
+      vista(map.zones.get(17).center,-507.85,744,-1238,6)
+      const portrait=new T.PerspectiveCamera(69,360/800,.12,1960)
+      for(const id of [15,17,21,26,37,39,50]){
+        const t=map.zones.get(id).center,[yaw,pitch]=map.keep.views[id]
+        const west=id===17||id===26
+        if(west)vista(t,-471.2,1008,-1238,12)
+        else vista(t,380,452,-979.2,38)
+        portrait.position.set(t.x,t.h+1.68,t.z)
+        portrait.rotation.set(pitch,-yaw,0,'YXZ')
+        portrait.updateMatrixWorld()
+        const tower=main=>new T.Vector3(...(main?[-507.85,744,-1238]:[380,452,-979.2])).project(portrait)
+        const visible=v=>Math.abs(v.x)<1&&Math.abs(v.y)<1&&v.z<1
+        assert(visible(tower(west))&&!visible(tower(!west)),'Keep portrait framing '+id)
+      }
+      // A clear centre ray can pass between two suspension cables across the dial.
+      for(const y of [438,452,466])vista(map.zones.get(37).center,359.54,y,-979.2,6)
+      for(const id of [4,57])vista(map.zones.get(id).center,0,196,-406,42)
+      for(const t of map.zones.get(0).cells)if(!t.j&&[1,2].includes(Math.abs(t.i)))vista(t,0,196,-406,42)
+    }
+    if(map.chapel)for(const [id,x,y,z] of [[24,-471.2,744,-1201.35],[66,380,452,-958.74],[104,0,39,-148]]){
       const t=map.zones.get(id).center
       const hit=first(new T.Vector3(t.x,t.h+1.68,t.z),x,y,z)
       assert(hit.distanceTo(new T.Vector3(x,y,z))<(id===104?12:6),'Chapel sightline '+id)
@@ -86,7 +115,7 @@ function checkViews(map,scene,castle){
       }
     }
     for(const aspect of [360/800,1280/760]){
-      const cam=new T.PerspectiveCamera(48,aspect,.12,1960)
+      const cam=new T.PerspectiveCamera(map.keep&&aspect<1?69:48,aspect,.12,1960)
       let peak=0,batches=0
       for(const {id,center:t} of map.zones.values()){
         cam.position.set(t.x,t.h+1.68,t.z)
@@ -100,12 +129,12 @@ function checkViews(map,scene,castle){
             draws++
             triangles+=o.count*(o.geometry.index?.count||o.geometry.attributes.position.count)/3
           })
-          assert(draws&&draws<=200&&triangles<=450000,'Chapel view '+[id,aspect,yaw,draws,triangles])
+          assert(draws&&draws<=200&&triangles<=450000,map.area.name+' view '+[id,aspect,yaw,draws,triangles])
           peak=Math.max(peak,triangles)
           batches=Math.max(batches,draws)
         }
       }
-      console.log('Chapel',aspect,'peak triangles',peak,'peak batches',batches)
+      console.log(map.area.name,aspect,'peak triangles',peak,'peak batches',batches)
     }
     return
   }
@@ -179,7 +208,24 @@ function explore(map,kit){
       const p=point(cell)
       map.walk(p,other.x-cell.x,other.z-cell.z)
       assert(map.at(p.x,p.z,p.y)===cell)
-      assert(wallDirections(map,cell).get(other).metres>150)
+      const detour=wallDirections(map,cell).get(other).metres
+      // The Queen's aisle wraps around 13 bays in the open crypt nave.
+      if(map.crypt&&[cell.id,other.id].includes(18))assert(Math.abs(detour-13*span)<.01)
+      else assert(detour>150,map.area.name+' '+cell.id+' / '+other.id)
+    }
+    if(map.survey.plan)assert.equal(locks.length,7)
+    if(map.survey.plan)for(let mask=0;mask<128;mask++){
+      for(const g of locks)g.open=!!(mask&g.bit)
+      for(const {edge:e,open,gap} of locks){
+        assert.equal(map.clear(e.x,e.z,.29,0,e.h),open)
+        for(const [a,b] of [[e.cell,e.other],[e.other,e.cell]]){
+          const p=point(a)
+          map.walk(p,b.x-a.x,b.z-a.z)
+          assert(map.at(p.x,p.z,p.y)===(open?b:a),map.area.name+' gate '+a.id+' → '+b.id+', mask '+mask)
+          if(open)assert(Math.hypot(p.x-b.x,p.z-b.z)<.03)
+          else if(gap)assert(Math.hypot(p.x-e.x,p.z-e.z)>gap)
+        }
+      }
     }
     for(const g of locks)g.open=true
   }
@@ -242,7 +288,7 @@ function avenue(newRun,slot){
   enterCity(j)
   assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length,m.steps.length],[315,2030,368,190])
   assert.deepEqual(Array.from(m.ports,p=>[p.room,p.to,p.dest,p.cell.u,p.cell.v-46,p.cell.h]),
-    [[0,0,8,0,0,0],[43,2,1,42,0,7*4.48],[20,8,0,157,-62,0],[1,7,0,124,50,0],[68,0,534,21,0,-3*4.48]])
+    [[0,0,8,0,0,0],[43,2,1,42,0,7*4.48],[20,10,0,157,-62,0],[1,11,0,124,50,0],[68,0,534,21,0,-3*4.48]])
   // The postern cannot be opened from the Avenue after a front-door arrival.
   assert(j.travel(1,point(m.ports.find(p=>p.room===68).cell),0).ok)
   assert(!j.passage()&&!j.interact().ok&&!m.postern.open)
@@ -287,11 +333,11 @@ function avenue(newRun,slot){
     [2,4,68,[...west,[-5,10],[0,10],[0,42]]],
     [2,8,68,[...east,[6,11],[7,11],[6,11],[6,15],[2,15],[2,16],[0,16],[0,42]]],
     [2,4,78,[...ridge,[3,21],[3,29],[0,29],[0,42]]],
-    [8,4,131,[...keep,[-21,40],[-21,55],[-11,55],[-11,67],[-15,67],...crown]],
-    [8,4,139,[...keep,[-15,40],...crown]],
-    [7,0,107,[...east,[10,8],[10,30],[9,30],[9,42],...brake]],
-    [7,4,206,[...west,...crypt,...brake]],
-    [7,4,262,[...keep,...high,...lookout]]
+    [10,4,131,[...keep,[-21,40],[-21,55],[-11,55],[-11,67],[-15,67],...crown]],
+    [10,4,139,[...keep,[-15,40],...crown]],
+    [11,0,107,[...east,[10,8],[10,30],[9,30],[9,42],...brake]],
+    [11,4,206,[...west,...crypt,...brake]],
+    [11,4,262,[...keep,...high,...lookout]]
   ]){
     const run=newRun(782347,null),state=run.state,front=[],seen=new Set(),fought=new Set()
     let from=avenueCell(m,0,2),hits=0
@@ -319,15 +365,14 @@ function avenue(newRun,slot){
       })
       from=dest
     }
-    if(gate===2)assert.equal(run.passage()?.to,gate)
-    else assert(!run.passage()&&!run.interact().ok)
+    assert.equal(run.passage()?.to,gate)
     assert(seen.has(crossing),'Missed room '+crossing)
     if(crossing===262)for(const id of [172,192,308])assert(seen.has(id),'Missed room '+id)
     // Following the guarded street and taking the adjacent roof must
     // differ even if both paths enter the same guardhouse.
     if(gate===2)assert.equal(fought.has(69),crossing===68)
-    if(gate===8)assert.equal(fought.has(138),crossing===139)
-    if(gate===7){
+    if(gate===10)assert.equal(fought.has(138),crossing===139)
+    if(gate===11){
       assert(seen.has(302))
       assert.equal(fought.has(235),crossing!==262)
       assert.equal(fought.has(302),crossing!==262)
@@ -339,7 +384,6 @@ function avenue(newRun,slot){
     assert.equal(hits,gate===2&&!cutMask?2:0)
     const port=run.map.ports.find(p=>p.to===gate),back=run.area(gate).ports.find(q=>q.to===1)
     assert(run.travel(gate,point(back.cell),back.yaw).ok)
-    if(gate!==2)assert(!run.passage()&&run.interact().cut)
     assert.equal(run.passage(),back)
     assert(run.travel(1,point(port.cell),port.yaw).ok&&run.passage()===port)
   }
@@ -413,7 +457,7 @@ function checkpoint(newRun){
   enterCity(j)
   function visit(area,kind){
     const z=[...j.area(area).zones.values()].find(z=>z.type===kind)
-    assert(j.travel(area,point(z.cells[0]),.38).ok)
+    assert(j.travel(area,point(z.center||z.cells[0]),.38).ok)
     assert(j.interact().ok)
   }
   cut(j,15,1)
@@ -443,25 +487,26 @@ function checkpoint(newRun){
   }
 }
 
-function checkChapel(newRun){
+function checkSurvey(newRun,id,rest,guard){
   const store=memory(),run=newRun(16,store)
   enterCity(run)
-  const hall=run.area(2)
-  const visit=id=>assert(run.travel(2,point(hall.zones.get(id).center),0).ok)
-  visit(0)
+  const hall=run.area(id)
+  const visit=n=>assert(run.travel(id,point(hall.zones.get(n).center),0).ok)
+  visit(rest)
   assert(run.interact().rest)
   const anchor={...run.place}
-  for(const g of hall.chapel.devices){
-    visit(g.id)
+  for(const g of hall.survey.devices){
+    assert(run.travel(id,point(g.trigger),0).ok)
     assert(run.interact().cut&&g.open)
   }
   const resumed=newRun(16,store)
   resumed.begin()
-  assert(resumed.map.chapel.devices.every(g=>g.open))
+  assert(resumed.map.survey.devices.every(g=>g.open))
   const encounter=(j,n)=>{
-    assert(j.enter(point(j.map.zones.get(50).center),0).ok)
-    assert(j.interact().ok)
+    assert(j.enter(point(j.map.zones.get(guard).center),0).ok)
+    if(!j.state.battle)assert(j.interact().ok)
     assert.equal(j.state.battle.enemies.length,n)
+    assert.equal(j.state.battle.zone,id)
   }
   encounter(resumed,1)
   resumed.state.hp=1
@@ -473,14 +518,14 @@ function checkChapel(newRun){
   const retry=newRun(16,store)
   retry.begin()
   assert.deepEqual(retry.leave(),anchor)
-  assert(retry.map.chapel.devices.every(g=>!g.open))
+  assert(retry.map.survey.devices.every(g=>!g.open))
   encounter(retry,2)
 }
 
 export function checkCastle(newRun,world,slot,G){
   const trip=newRun(16,null),kit=solidKit(JSON.parse(fs.readFileSync('dist/sculta.json')))
   let doors=0,rooms=0,tiles=0,links=0,stops=0
-  for(const z of [...world.zones,{id:9}]){
+  for(const z of districtOrder){
     const map=trip.area(z.id)
     assert.equal(map.lift.stops.length,map.survey?0:z.id+4)
     assert.equal(map.tiles.size,[...map.zones.values()].reduce((sum,r)=>sum+r.cells.length,0))
@@ -489,6 +534,16 @@ export function checkCastle(newRun,world,slot,G){
     for(const p of map.ports){
       const back=trip.area(p.to).ports.find(q=>q.to===z.id&&q.room===p.dest&&q.dest===p.room)
       assert(back?.cell&&Number.isFinite(back.yaw))
+      if(z.id&&p.to){
+        const dx=back.cell.x-p.cell.x,dz=back.cell.z-p.cell.z
+        if(p.cell.h!==back.cell.h){
+          assert([[8,10],[7,11]].some(pair=>pair.includes(z.id)&&pair.includes(p.to)))
+          assert(Math.hypot(dx,dz)<.01)
+        }else{
+          assert(Math.hypot(dx-span*p.nx,dz-span*p.nz)<.01,z.name+' gate '+p.room)
+          assert(Math.cos(p.yaw-back.yaw)<-.9999)
+        }
+      }
       if(map.vintage&&p.to===0){
         assert(Math.abs(p.cell.x-back.cell.x)<.01&&Math.abs(p.cell.h-back.cell.h)<.01)
         assert(Math.abs(back.cell.z+wallOffset-p.cell.z-span)<.01)
@@ -514,9 +569,9 @@ export function checkCastle(newRun,world,slot,G){
     assert(test.travel(z.id,point(p),0).ok)
     const enemies=test.state.battle.enemies
     assert.equal(enemies[0].monsterId,G.court.patrolId(z.id,p.id,p.cell))
-    assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===z.id))
+    assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[1582,21582,1871,24,66])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[2043,111676,2778,34,9])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
@@ -539,22 +594,56 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(createHash('sha256').update(fs.readFileSync(path)).digest('hex'),files[path].sha256)
     assert(G.MONSTERS[id].bossRules)
   }
-  checkChapel(newRun)
+  checkSurvey(newRun,2,0,50)
+  checkSurvey(newRun,10,15,3)
+  for(const {id} of districtOrder.slice(5)){
+    const hall=trip.area(id),guard=hall.survey.plan.guard
+    const rest=[...hall.zones.values()].find(z=>z.type==='休息'&&!hall.survey.devices.some(g=>g.trigger===z.center))
+    checkSurvey(newRun,id,rest.id,guard.room)
+  }
+  const save=memory(),ride=newRun(16,save)
+  enterCity(ride)
+  const dock=(a,b)=>ride.area(a).ports.find(p=>p.to===b)
+  const land=(a,b)=>assert(ride.travel(a,point(dock(a,b).cell),0).ok)
+  land(10,8)
+  assert(!ride.passage()&&!ride.interact().ok)
+  land(8,6)
+  assert.equal(ride.passage()?.to,6)
+  land(8,10)
+  assert(!ride.passage()&&ride.interact().cut)
+  assert.equal(ride.passage()?.to,10)
+  land(10,8)
+  assert.equal(ride.passage()?.to,8)
+  const loaded=newRun(16,save)
+  loaded.enter(loaded.begin(),0)
+  assert(loaded.map.keep.liftOpen&&loaded.passage()?.to===8)
+  land(11,7)
+  assert(!ride.passage()&&!ride.interact().ok)
+  land(7,11)
+  assert(!ride.passage()&&ride.interact().cut)
+  land(11,7)
+  assert.equal(ride.passage()?.to,7)
+  const both=newRun(16,save)
+  both.enter(both.begin(),0)
+  assert.equal(both.passage()?.to,7)
+  for(const id of [7,8,10,11])assert(both.area(id).survey.liftOpen)
   checkWall(newRun,walk)
   avenue(newRun,slot)
   checkpoint(newRun)
-  console.log('Ten districts, 1582 rooms, 1871 doors, 12 gates and 66 lift stops checked.')
+  console.log({rooms,tiles,doors,links,stops})
   if(process.argv.includes('--tour'))campaign(newRun,world,slot)
 }
 
 // Separate from walking tests. Use the in-game map travel and auto turns, no injected stats.
 function campaign(newRun,world,slot){
-  const store=memory(),j=newRun(782347,store),s=j.state,seen=new Set()
+  let count=0,largest=0
+  const store=memory()
+  store.setItem=function(k,v){this[k]=v;largest=Math.max(largest,v.length*2)}
+  const j=newRun(782347,store),s=j.state,seen=new Set()
   enterCity(j)
-  let count=0
   function win(){
     const b=s.battle
-    assert(store[slot].length*2<5*1024*1024,'Battle save exceeds a 5 MiB storage budget')
+    assert.equal(b.zone,s.zone,'Battle credited to the wrong district')
     for(let turn=0;s.battle&&turn<105;turn++){
       for(const e of b.enemies){
         if(e.reflectionOf){assert(e.kind==='reflection'&&e.actionCount===0);continue}
@@ -568,7 +657,8 @@ function campaign(newRun,world,slot){
     count++;j.leave()
   }
   function go(id,t){
-    assert(j.travel(id,point(t),0).ok)
+    const result=j.travel(id,point(t),0)
+    assert(result.ok,id+"/"+t.id+" "+result.reason)
     if(s.battle)win()
     if(j.map.batteries.some(g=>g.room===t.id&&g.cell===t.cell))assert(j.interact().cut)
     if(['开启宝箱','调查','触碰祭坛'].includes(j.prompt())){
@@ -578,7 +668,7 @@ function campaign(newRun,world,slot){
     }
     if(j.prompt()==='休息并存档'&&s.checkpoint.node!==s.node)assert(j.interact().ok)
   }
-  for(const {id} of [...world.zones,{id:9}]){
+  for(const {id} of [...world.zones,{id:10},{id:11},{id:12},{id:9}]){
     const map=j.area(id)
     if(id===9){
       const w=j.area(0).curtain
@@ -610,12 +700,20 @@ function campaign(newRun,world,slot){
       assert(r.ok,r.reason)
       win()
     }
+    j.save()
     const next=newRun(16,{...store})
-    assert(store[slot].length*2<5*1024*1024,'Full save exceeds a 5 MiB storage budget')
+    assert(largest<5*1024*1024,'Save exceeds a 5 MiB storage budget '+largest)
     assert.equal(next.state.zone,id)
     assert.equal(next.state.node,s.node)
     assert(!next.error)
+    for(const key in s.roomExploration.rooms){
+      const before=s.roomExploration.rooms[key],after=next.state.roomExploration.rooms[key]
+      assert.equal(JSON.stringify(after.visited),JSON.stringify(before.visited),key+' visited')
+      assert.equal(JSON.stringify(after.events),JSON.stringify(before.events),key+' rolls')
+      assert.equal(JSON.stringify(after.last),JSON.stringify(before.last),key+' last event')
+    }
     console.log(map.area.name,'level',s.lv,'battles',count,'save length',store[slot].length)
   }
+  console.log('Largest save',largest,'bytes')
   assert.deepEqual([seen.size,Object.keys(s.bosses).length,Object.keys(s.trials).length],[127,9,9])
 }

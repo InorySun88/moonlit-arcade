@@ -65,12 +65,14 @@ assert.equal(routes,1186)
 assert.equal(area.walls.filter(w=>w.exit).length,4)
 assert.equal(area.steps.filter(s=>s.large).length,261)
 // The first rendered slab already rises one step above the lower landing.
-const cellar=cellarFloor()
-for(const s of cellar.steps)for(let i=0;i<s.count;i++){
+const keep=cellarFloor({id:10,floors:[]})
+assert.equal(keep.steps.length,20)
+assert.equal(keep.steps.reduce((n,s)=>n+s.count,0),3360)
+for(const map of [cellarFloor(),keep])for(const s of map.steps)for(let i=0;i<s.count;i++){
   const d=s.length*(i+.5)/s.count,x=s.x-d*s.dx,z=s.z-d*s.dz,top=s.h-i*.16
-  assert(Math.abs(cellar.floor(x,z,true,top)-top)<.002,'cellar tread below slab')
-  assert(Math.abs(cellar.floor(x,z,false,top)-(top-.08))<.002,'cellar walking slope')
-  assert.equal(floorAt(cellar,cellar.at(x,z,top),x,z,top),1+Math.round((top-.08)/rise),'cellar minimap floor')
+  assert(Math.abs(map.floor(x,z,true,top)-top)<.002,'survey tread below slab')
+  assert(Math.abs(map.floor(x,z,false,top)-(top-.08))<.002,'survey walking slope')
+  assert.equal(floorAt(map,map.at(x,z,top),x,z,top),1+Math.round((top-.08)/rise),'survey minimap floor')
 }
 assert.equal(new Set(Array.from(area.zones.values(),z=>z.level)).size,40)
 function walkTo(p,x,z){
@@ -154,11 +156,11 @@ y.root.traverse(obj=>{
 // The reference spans about eight heads. Check the bind pose independently of camera perspective.
 const heads=crown/(crown-chin)
 assert(heads>7.83&&heads<8.32,'head to body ratio '+heads)
-function contacts(onSteps=false){
+function contacts(map){
   const low=[Infinity,Infinity]
   for(const [mesh,i,side] of soles){
     mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld)
-    const floor=onSteps?area.floor(v.x,v.z,true,y.root.position.y):0
+    const floor=map?map.floor(v.x,v.z,true,y.root.position.y):0
     low[side]=Math.min(low[side],v.y-floor)
   }
   return low
@@ -200,13 +202,13 @@ for(const sign of [-1,1]){
 }
 // Check the skinned heel edges on a turn and the knees on a sprint.
 const west=area.steps.find(s=>s.dx===-1&&s.base===0)
-function stairPose(dt,speed,turn=0){
+function stairPose(dt,speed,turn=0,map=area){
   const p=y.root.position,a=y.root.rotation.y,c=Math.cos(a),s=Math.sin(a)
   y.pose(time+=dt,dt,speed,turn,0,0,(x,z,tread=true)=>
-    100*(area.floor(p.x+(x*c+z*s)*.01,p.z+(z*c-x*s)*.01,tread,p.y)-p.y))
+    100*(map.floor(p.x+(x*c+z*s)*.01,p.z+(z*c-x*s)*.01,tread,p.y)-p.y))
   y.root.updateMatrixWorld(true)
   assert(feet.every(f=>Math.abs(f.parent.rotation.x)<145*Math.PI/180),'knee folded on stairs')
-  const low=contacts(true)
+  const low=contacts(map)
   assert(Math.min(...low)>-.02,'boot through stair '+low)
   if(!speed&&dt===1)assert(Math.max(...low)<.01,'boot above stair '+low)
 }
@@ -224,7 +226,7 @@ for(let i=0;i<45;i++){
     stairPose(1/60,.36,1)
   }else stairPose(1/60,0)
 }
-assert(Math.max(...contacts(true))<.01,'boot above stair after stopping')
+assert(Math.max(...contacts(area))<.01,'boot above stair after stopping')
 for(const sign of [1,-1]){
   const p=y.root.position
   p.set(sign>0?1.28:9.52,sign>0?0:rise,21.42)
@@ -234,6 +236,16 @@ for(const sign of [1,-1]){
     const speed=4.15*(1-Math.exp(-13*(i+1)/60))
     area.walk(p,sign*speed/60,0)
     stairPose(1/60,speed)
+  }
+}
+// Stop and turn on all twenty keep flights, including the stacked burial stairs.
+for(const s of keep.steps){
+  const d=s.length*(s.count/2+.5)/s.count
+  const p=y.root.position
+  p.set(s.x-d*s.dx,s.h-.16*(s.count/2+.5),s.z-d*s.dz)
+  for(let k=0;k<8;k++){
+    y.root.rotation.y=s.angle+k*Math.PI/4
+    stairPose(1,0,0,keep)
   }
 }
 console.log('Grounded boots during stair turns and stops, bounded knee flexion on tower sprints.')

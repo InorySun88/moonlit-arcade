@@ -96,7 +96,12 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       return
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
-    const way=trip.map.chapel?({
+    const way=trip.map.keep?({
+      0:'北进王座厅　·　西上扶壁，东下运柩道',
+      1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
+      6:'绕井南返　·　北行寻找守陵道',
+      2:'北穿守陵道　·　通往王族墓穴'
+    })[s.node]:trip.map.chapel?({
       0:'北上唱诗席　·　西绕回院，东下洗礼池',
       2:'悬钟下有伏兵　·　西院钟索房能切断钟索',
       7:'两翼登风琴背后，循书桥去藏书库',
@@ -113,7 +118,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       15:'逆潮闸由酒窖一侧开启',
       66:'西经排酸塔，上盲井去桥下水洞',
       87:'扳动分流舌，开西侧检修梯回短笛龛'
-    })[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node):s.zone===1&&!trip.tower&&({
+    })[s.node]:trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node):s.zone===1&&!trip.tower&&({
       56:'前方两道盾阵　·　西上军械楼　东入兵舍',
       12:'红纹标出弩矢落点　·　横移换道',
       10:'穿军械楼登西弩台，或沿暗阶下到西闸后',

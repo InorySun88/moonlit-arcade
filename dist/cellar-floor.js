@@ -1,3 +1,4 @@
+import {districts} from './districts.js'
 import {cellarViews} from './cellar-plan.js'
 import * as chapelPlan from './chapel-plan.js'
 import {sites as cellarSites,stairs as cellarStairs} from './cellar-plan.js'
@@ -18,20 +19,21 @@ const cellarLocks=[
   [45,33,45,'放下吊桶'],[17,48,48,'放下断层吊桥'],[87,5,87,'扳动分流舌'],[77,70,77,'凿开冰封']
 ]
 export function cellarFloor(area){
-  const chapel=area?.id===2
-  const {sites,stairs,locks}=chapel?chapelPlan:{sites:cellarSites,stairs:cellarStairs,locks:cellarLocks}
-  const east=chapel?0:-3,north=chapel?43:24
+  const {plan,key:keyName}=districts.get(area?.id)||{}
+  const chapel=area?.id===2&&!plan,custom=plan||chapel
+  const {sites,stairs,locks}=plan||(chapel?chapelPlan:{sites:cellarSites,stairs:cellarStairs,locks:cellarLocks})
+  const east=plan?.east??(chapel?0:-3),north=plan?.north??(chapel?43:24)
   const X=i=>(i+east)*bay,Z=j=>-(north+j)*bay
   const zones=new Map(),tiles=new Map(),stacks=new Map(),steps=[],walls=[],arches=[],blocks=[]
-  const devices=locks.map(([, ,id,name],i)=>({id,name,bit:1<<i,open:false}))
+  const devices=locks.map(([, ,id,name,gap],i)=>({id,name,gap,bit:1<<i,open:false}))
   const pressure={id:13,name:'开启泄压阀',bit:128,open:false}
   const tide={id:15,name:'升起逆潮闸',bit:256,open:false}
-  if(!chapel)devices.push(pressure,tide)
+  if(!custom)devices.push(pressure,tide)
   const stack=(i,j)=>stacks.get(key(i,j))||[]
   function tile(zone,i,j,b,step){
     const column=stack(i,j)
     if(column.some(t=>t.id===zone.id&&t.b===b))return
-    const {id}=zone,open=chapel?false:[27,30,59].includes(id)?'sky':voidAt(i,j)
+    const {id}=zone,open=custom?false:[27,30,59].includes(id)?'sky':voidAt(i,j)
     const t={zone,id,i,j,b,x:X(i),z:Z(j),u:north+1+j,v:46+east+i,h:-b*rise,level:1-round(b),links:[],sides:[],step,open}
     column.push(t)
     stacks.set(key(i,j),column)
@@ -56,12 +58,13 @@ export function cellarFloor(area){
   }
   // The exploration engine numbers cells from 1 and encounters start at the median.
   for(const z of zones.values()){
+    if(!z.center)throw Error('Room centre outside '+z.id+' '+z.name)
     const i=z.cells.indexOf(z.center),mid=Math.floor(z.cells.length/2)
     z.cells[i]=z.cells[mid];z.cells[mid]=z.center
     z.cells.forEach((t,k)=>t.cell=k+1)
   }
   for(const g of devices)g.trigger=zones.get(g.id).center
-  if(!chapel)tide.trigger=stack(0,115)[0]
+  if(!custom)tide.trigger=stack(0,115)[0]
 
   function link(a,b,gate){
     const length=hypot(a.x-b.x,a.z-b.z,a.h-b.h)
@@ -82,7 +85,7 @@ export function cellarFloor(area){
     const dir=nx*s.dx+nz*s.dz
     return dir?t.h+dir*half*(s.h-s.base)/s.length:NaN
   }
-  const head=!chapel&&stack(-6,75)[0],tail=!chapel&&stack(-6,82)[0]
+  const head=!custom&&stack(-6,75)[0],tail=!custom&&stack(-6,82)[0]
   const contacts=new Map()
   for(const t of tiles.values())for(const [nx,nz] of faces){
     const i=t.i+nx,j=t.j-nz
@@ -91,10 +94,10 @@ export function cellarFloor(area){
     if(!other){
       const w=side(t,null,nx,nz)
       w.open=t.open==='sky'||t.open&&voidAt(i,j)===t.open?t.open:''
-      if(!chapel&&t.id===91&&i>=-40&&i<=-25&&j>=32&&j<=41)w.open='rack'
+      if(!custom&&t.id===91&&i>=-40&&i<=-25&&j>=32&&j<=41)w.open='rack'
       walls.push(w)
     }else if(nx===1||nz===1){
-      if(other.id===t.id||chapel&&t.zone.kind==='nave'&&other.zone.kind==='nave')link(t,other)
+      if(other.id===t.id||plan?.openPair?.(t,other)||chapel&&t.zone.kind==='nave'&&other.zone.kind==='nave')link(t,other)
       else{
         const k=min(t.id,other.id)*256+max(t.id,other.id)
         if(!contacts.has(k))contacts.set(k,[])
@@ -103,7 +106,8 @@ export function cellarFloor(area){
     }
   }
   // One door through a shared wall. Prefer a stair landing when present.
-  for(const edges of contacts.values()){
+  for(const [pair,edges] of contacts){
+    if(plan?.sealed?.has(pair)){walls.push(...edges);continue}
     const door=edges.find(e=>e.stair)||edges[Math.floor(edges.length/2)]
     const {cell:a,other:b}=door
     const gate=devices[locks.findIndex(([i,j])=>a.id===i&&b.id===j||a.id===j&&b.id===i)]
@@ -114,8 +118,9 @@ export function cellarFloor(area){
     for(const e of edges)if(e!==door)walls.push(e)
   }
   const survey={devices}
-  if(chapel){
-    survey.views=chapelPlan.views
+  if(custom){
+    survey.views=(plan||chapelPlan).views
+    if(plan)Object.assign(survey,{plan,key:keyName,liftOpen:false})
   }else{
     const a=head.zone,b=tail.zone,gate=devices[4]
     const bridge={a,b,x:head.x,z:head.z-half,angle:PI,dx:0,dz:-1,width:bay,length:head.z-tail.z-bay,bridge:true,gate,
@@ -125,8 +130,20 @@ export function cellarFloor(area){
     link(head,tail,gate)
     Object.assign(survey,{views:cellarViews,pressure,tide,bridge})
   }
-  return {zones,tiles,steps,arches,walls,blocks,survey,[chapel?'chapel':'vintage']:survey,
-    area,lift:area&&spire(area,bay),shortcuts:[],posts:new Map(),batteries:[],bounds:{u:15,v:-27,w:136,d:160},...navigation(stack,survey.bridge,blocks,east,north)}
+  let bounds={u:15,v:-27,w:136,d:160}
+  if(plan){
+    let u=Infinity,v=Infinity,U=-Infinity,V=-Infinity
+    for(const t of tiles.values()){
+      u=min(u,t.u);v=min(v,t.v);U=max(U,t.u);V=max(V,t.v)
+    }
+    bounds={u,v,w:U-u+1,d:V-v+1}
+    const w=max(795,(V-v+1)*bay+65),d=max(380,(U-u+1)*bay+65)
+    survey.frame={x:((v+V)/2-46)*bay-w/2,z:(1-(u+U)/2)*bay-d/2,w,d}
+    const floors=[...new Set(sites.map(r=>r.b))].sort((a,b)=>a-b)
+    survey.bands=[floors[Math.floor((floors.length-1)/3)],floors[Math.floor(2*floors.length/3)]]
+  }
+  return {zones,tiles,steps,arches,walls,blocks,survey,[keyName||(chapel?'chapel':'vintage')]:survey,
+    area,lift:area&&spire(area,bay),shortcuts:[],posts:new Map(),batteries:[],bounds,...navigation(stack,survey.bridge,blocks,east,north)}
 }
 
 function navigation(stack,bridge,blocks,east,north){
@@ -173,7 +190,9 @@ function navigation(stack,bridge,blocks,east,north){
     if(abs(z-t.z)>half+.001)return abs(x-bridge.x)<half-r
     for(const e of t.sides){
       const u=x-e.x,v=z-e.z
-      if(abs(u*e.nx+v*e.nz)>r+.24)continue
+      const along=abs(u*e.nx+v*e.nz)
+      if(e.gate?.gap&&!e.gate.open&&along<e.gate.gap+r&&abs(u*e.nz-v*e.nx)<2.52+r)return false
+      if(along>r+.24)continue
       if(!e.door){
         if(eye<(e.open&&e.open!=='rack'?1.18:12))return false
       }else if(e.gate&&!e.gate.open||!e.stair&&abs(u*e.nz-v*e.nx)>2.5-r)return false

@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {fieldEvents} from './field.js'
-import {G,createJourney,slot,hasSave,eraseSave,discardPreviousJourney} from './rpg.js'
+import {G,createJourney,slot,hasSave,eraseSave} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {ambience} from './sound.js'
@@ -52,7 +52,6 @@ function manageSave(){
   }
   function refresh(deleted=false){
     try{
-      discardPreviousJourney(localStorage)
       if(!hasSave(localStorage)){
         show(deleted?'存档已删除':'此浏览器没有存档',deleted?'银绫的进度和备份已清除。下次冒险将从月门前厅开始。':'如果你在其他浏览器或设备上玩过，请在那里打开本页。')
         return
@@ -291,7 +290,7 @@ async function boot(){
   }
   let trail
   const radar=minimap()
-  const gates=()=>trip.state.roomExploration?.[map.curtain?'outerWall':map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
+  const gates=()=>trip.state.roomExploration?.[map.curtain?'outerWall':map.survey?.key?map.survey.key:map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
   function aimWall(x,y,z){
     if(view!=='walk')return
     if(motion.checked)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
@@ -341,6 +340,15 @@ async function boot(){
     if(view!=='walk')return
     const t=map.at(player.x,player.z,player.y)
     if(t?.id!==id)return
+    if(map.keep){
+      if(vista)return {label:txt('Look back','收回视线'),looking:true}
+      const gallery=id===0&&!t.j&&[1,2].includes(Math.abs(t.i))
+      if(t!==t.zone.center&&!gallery)return
+      if(gallery||id===4||id===57)return {label:txt('Chapel','回望礼拜堂'),target:{x:0,focus:196,z:-406}}
+      if(id===17||id===26)return {label:txt('Spire','仰望主塔尖顶'),target:{x:-471.2,focus:1008,z:-1238}}
+      if([15,21,37,39,50].includes(id))return {label:txt('Clock','眺望时计塔'),target:towerSite(map.avenue,false)}
+      return
+    }
     if(map.chapel&&[24,66,104].includes(id)){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
       const [name,en,x,focus,z]=wallViews[{24:232,66:410,104:494}[id]]
@@ -395,6 +403,7 @@ async function boot(){
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
+      if(map.keep&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
       // Look up from shoulder height without lowering the camera into the floor.
       elevation=portrait?pitch:min(upperPitch(),pitch+arrival*(mobile?.147:.12)+events.tilt(player,yaw,radius,camera.fov))
       let arm=(map.area.id<=1||map.survey)&&!portrait?min(pitch,.046):pitch
@@ -497,7 +506,7 @@ async function boot(){
       // The duel room occupies the southeast corner off the castle map.
       const east=avenue?(p.z> -39?135:(map.bounds.v+map.bounds.d-41)*span):46
       p.x=clamp(p.x,(map.bounds.v-51)*span,east)
-      p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,avenue?775:64)
+      p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,map.crown?1100:avenue?775:64)
     }else{
       const a=player.clone()
       map.walk(player,velocity.x*dt,velocity.z*dt,.29,events.blocks)

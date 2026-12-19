@@ -48,9 +48,10 @@ export function fieldEvents(scene,trip,kit,tex){
     }
     placement.set(tile.x,tile.h,tile.z)
   }
-  // A living guard in a connected room foreshadows the exact automatic encounter.
+  // A living guard foreshadows its post; occupying the same tile is not contact.
   // Keep only one nearby actor mounted. Adjacent rooms behind solid walls are excluded.
   function lookout(tile){
+    if(trip.guardPost===tile)return tile
     const zones=new Set([tile.zone])
     for(const edge of map.arches){
       if(edge.cell===tile)zones.add(edge.other.zone)
@@ -58,7 +59,7 @@ export function fieldEvents(scene,trip,kit,tex){
     }
     for(const zone of zones){
       const p=trip.patrol(map.area.id,zone)
-      if(!p||p===tile||Math.hypot(p.x-tile.x,p.z-tile.z)>16)continue
+      if(!p||Math.hypot(p.x-tile.x,p.z-tile.z)>16)continue
       if(!map.clear((p.x+tile.x)*.5,(p.z+tile.z)*.5,.2,1.29,tile.h))continue
       return p
     }
@@ -75,7 +76,7 @@ export function fieldEvents(scene,trip,kit,tex){
       return
     }
     const room=trip.current()
-    if(tile!==previous){
+    if(tile!==previous||trip.guardPost===tile&&sentry!==tile){
       previous=tile
       const isBoss=isLord(room)
       const loot=trip.prompt()==='开启宝箱'
@@ -95,15 +96,7 @@ export function fieldEvents(scene,trip,kit,tex){
         if(lord.lordScale)placement.set(f.x+.43,tile.h,f.z+(map.area.id ? .64:2.87))
         else placement.set(f.x+(map.area.id ? .33 : 1.28),tile.h,f.z+(map.area.id ? -1.62 : 2.68))
       }else if(sentry){
-        const a=Math.atan2(player.x-sentry.x,player.z-sentry.z)
         placement.set(sentry.x,sentry.h,sentry.z)
-        for(const offset of [1.068,-1.068]){
-          const x=sentry.x+cos(a)*offset,z=sentry.z-sin(a)*offset
-          if(map.clear(x,z,.821,0,sentry.h)&&Math.abs(map.floor(x,z,false,sentry.h)-sentry.h)<.04){
-            placement.set(x,sentry.h,z)
-            break
-          }
-        }
       }
       opened=false;hideAt=0;revision=-1
     }
@@ -132,6 +125,8 @@ export function fieldEvents(scene,trip,kit,tex){
     gifts.visible=!!visible
     if(lord)lord.root.visible=!!visible
     if(!visible)return
+    const guard=sentry&&trip.guardPose(sentry,t)
+    if(guard)placement.set(guard.x,guard.y,guard.z)
     gifts.position.copy(placement)
     shade.position.set(0,.017,0)
     shade.scale.set(lord?2.41:1.96,1.55,1).multiplyScalar(lord?.lordScale||1)
@@ -139,7 +134,7 @@ export function fieldEvents(scene,trip,kit,tex){
     if(lord){
       lord.root.position.copy(placement)
       if(lord.style?.flying)lord.root.position.y+=.161+.063*sin(2*t)
-      lord.root.rotation.y=Math.atan2(player.x-placement.x,player.z-placement.z)
+      lord.root.rotation.y=guard?guard.yaw:Math.atan2(player.x-placement.x,player.z-placement.z)
       lord.pose(t)
       const scale=lord.lordScale||1
       beam.position.set(0,1.11*scale,.47*scale)

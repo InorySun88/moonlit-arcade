@@ -102,6 +102,11 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns}){
     }
   }
 
+  // The statue terrace keeps its centre aisle, but its south arch is one
+  // bay east. Shift the last two bays together, including both trim lines.
+  const terraceStrip=width=>grid(1,1,(u,v)=>[(u-.5)*width+(1-v)*half,(v-.5)*bay,0])
+  const terracePaving=terraceStrip(3.29),terraceTrim=terraceStrip(.073)
+
   function pavement(t){
     const {x,h,z}=t,style=ours(t)
     if(t.zone.kind==='water'&&t.i===t.zone.i){
@@ -121,6 +126,13 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns}){
     // The pilgrim's way runs along the axis, not along the paving joints.
     const {kind}=t.zone
     if(t.i===t.zone.i&&kind!=='water'&&kind!=='sacristy'){
+      if(t.id===66&&(t.j===51||t.j===52)){
+        const start=x+(52-t.j)*half
+        put(terracePaving,m.edge,start,h+.011,z,1,1,1,lead,0,-PI/2,0,118)
+        for(const s of sides)put(terraceTrim,m.bronze,start+s*1.594,h+.025,z,1,1,1,bronze,0,-PI/2,0,74)
+        if(t.j%2===0)put(kit.sun,m.bronze,start+half*.5,h+.037,z,.79,1.524,.113,bronze,0,-PI/2,0,52)
+        return
+      }
       const crimson=kind==='apse'||kind==='bell'
       put(plane,crimson?m.carpet:m.edge,x,h+.011,z,crimson?3.83:3.29,bay,1,crimson?0xb83d4a:lead,0,-PI/2,0,118)
       for(const s of sides)box(x+s*1.594,h+.019,z,.073,.012,bay,m.bronze,bronze,0,74)

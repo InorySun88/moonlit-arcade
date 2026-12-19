@@ -367,11 +367,12 @@ export function createJourney(world,entry,storage,seed){
     const start=s.items.length
     G.arsenal.regionGift(s)
     const world=W.data(s)
-    // An empty wall cell has no story transaction or random encounter to
-    // resolve. Keep the small visit record instead of cloning a full journey.
+    // Survey patrols start at the centre. The outer wall uses scripted
+    // guard cells only, so its empty centres must not consume a random roll.
+    const fixed=['宝箱','事件','祭坛','精英'].includes(r.type)||map.survey&&r.type==='战斗'
     const quiet=(!s.zone||map.survey)&&!r.events.some(e=>e.cell===tile.cell)&&!world.flowPending&&!world.victoryPending&&
       !W.presentation(s)&&!W.tutorial(s)&&(!p.events[tile.cell]||p.events[tile.cell].kind==='quiet')&&
-      (!r.defaultEvents||!['宝箱','事件','祭坛','精英','战斗'].includes(r.type)||tile.cell!==p.endCell)
+      (!r.defaultEvents||tile.cell!==p.endCell||!fixed)
     if(quiet)p.last=p.events[tile.cell]??={kind:'quiet',status:'done',position:tile.cell}
     else{
       requireOK(W.enterCell(s,r,p))

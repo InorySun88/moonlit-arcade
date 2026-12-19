@@ -540,6 +540,15 @@ function nextATB(s){
  }
  return next;
 }
+// Resolve an ordinary field opening once, after battle and weapon initialization.
+function fieldOpening(s,who){
+ const b=s.battle;if(!b||b.fieldInitiative||!['player','enemy'].includes(who))return;
+ b.fieldInitiative=who;record(s,'field-initiative',{first:who});G.log(s,who==='enemy'?'敌人先攻！':'先制成功！');
+ if(who==='enemy'){
+  const index=b.enemies.findIndex(e=>e.hp>0&&!e.part);if(index<0)return;
+  enemyAction(s,index);afterAction(s,true);
+ }
+}
 function enemyAction(s,index){const b=s.battle;G.selectEnemy(s,index);const e=enemy(s),wasStunned=e.states.some(st=>st.id==='stun'&&st.remaining>0);clockStates(s,e,'enemy-action');resolveDeaths(s);if(e.hp<=0)return;rememberArt(s,e,G.bossArtPhase(s,e,G.intent(s)));const act=()=>performEnemyAction(s,index,wasStunned);return G.katana?G.katana.enemyAction(s,act):act();}
 function rememberArt(s,e,phase){const r=s.bestiary[e.monsterId];if(r){r.phasesSeen??=['normal'];if(!r.phasesSeen.includes(phase))r.phasesSeen.push(phase);}}
 function monsterSkillEffects(s,e,skill){
@@ -823,7 +832,7 @@ H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no
  s.gold-=item.price;
  G.giveGear(s,G.makeGear(s,s.zone,'weapon','common',item.weaponType,item.id));
  return yes();}if(a.type==='equip'){const result=base.dispatch(s,a);if(result.ok){const gear=s.items.find(i=>i.uid===a.uid);if(gear?.weaponType&&!gear.loan)unlockWeapon(s,gear.weaponType);}return result;}if(a.type==='unlockWeapon')return unlockWeapon(s,a.id);return base.dispatch(s,a);};
-Object.assign(G,{completeVersion:VERSION,enemyAttackStat,chargeThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
+Object.assign(G,{completeVersion:VERSION,fieldOpening,enemyAttackStat,chargeThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
 if(typeof module==='object'&&module.exports)require('./katana-combat.js')(G);else globalThis.installKatanaCombat(G);
 G.applyContent(G.getContent());
 if(typeof module==='object'&&module.exports)require('./room-exploration.js')(G);else if(globalThis.installRoomExploration)globalThis.installRoomExploration(G);

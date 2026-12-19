@@ -32,7 +32,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -157,8 +157,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
     const gear=equipment(s,'weapon')
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'</span>','file')+
-      '<div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
-      '<div class="guide">'+html(trip.error||dest||way||'')+'</div>'+
+      '<div class="fieldControls"><div class="fieldMenu">'+button('attack',hintKey('X',translate('Attack','攻击')))+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
+      '<div class="guide">'+html(trip.error||dest||way||'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
       (sight?button('pass',hintKey('G',sight.label),'prompt passage'+(prompt?' second':'')):'')+
@@ -192,6 +192,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
   }
   function fieldAction(name){
     if(duel.active)return
+    if(name==='attack')return attack()
     release()
     if(name==='gear'||name==='deck')open(name)
     if(name==='lift'||name==='interact'&&trip.landing)return pickFloor()
@@ -879,6 +880,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
     document.body.classList.add('fighting')
     hud.hidden=false
     if(s.battle){
+      if(s.battle.fieldInitiative&&s.battle.turn===1)hint(s.battle.fieldInitiative==='player'?'先制成功 · 玩家先攻':'遭遇突袭 · 敌人先攻')
       status()
       // Warm only this encounter's phase art and the alternate cards hidden behind combos.
       const warm=src=>{const img=new Image();img.fetchPriority='low';img.src=src}
@@ -1044,7 +1046,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
     const k=e.code
     if(!duel.active){
       if(e.repeat)return false
-      const name={KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
+      const name={KeyX:'attack',KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
       if(name)fieldAction(name)
       return !!name
     }

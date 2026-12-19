@@ -10,7 +10,23 @@ globalThis.SoulGame=box.SoulGame
 const {G,X,W,catalog,createJourney,slot,hasSave,eraseSave}=await import('./dist/rpg.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
-const newRun=(seed=782347,memory=storage)=>createJourney(world,map,memory,seed)
+// The campaign tour deliberately fights every post it visits. Model the
+// walk up to the physical guard; tile arrival alone is tested separately.
+function newRun(seed=782347,memory=storage){
+  const run=createJourney(world,map,memory,seed)
+  for(const name of ['enter','travel']){
+    const go=run[name];run[name]=(...args)=>{
+      const result=go(...args),post=result?.fieldPost
+      if(!post)return result
+      const actor=run.guardPose(post,0)
+      assert(actor,'tour: missing physical guard at '+run.state.zone+':'+post.id)
+      const opened=run.fieldContact(actor,0,args[args.length-1],0,true)
+      assert(opened?.ok,'tour: could not engage patrol '+post.id)
+      return opened
+    }
+  }
+  return run
+}
 // Forget only this game's current slot and backup, even with another journey still open.
 const other={...storage,theme:'night',removeItem(k){delete this[k]}}
 const retired=['v1','v1.backup','v2','v2.backup'].map(k=>'eclipse.moonlit.rpg.'+k)

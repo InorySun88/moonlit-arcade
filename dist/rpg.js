@@ -1,4 +1,5 @@
 import './combos.js'
+import {patrolLane,patrolPose,fieldInitiative} from './field-patrol.js'
 import {cellar,cellarViews} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
 import {muster,volley} from './avenue-plan.js'
@@ -102,6 +103,7 @@ export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
 export const isLord=r=>r.type.includes('Boss')
+
 export function createJourney(world,entry,storage,seed){
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
   const zones=W.apply(world,w=>upperGalleries(w,entry,cellarMap,chapel)),maps=[]
@@ -319,7 +321,30 @@ export function createJourney(world,entry,storage,seed){
     const cycle=G.cycleFor(s,enemyId(r))
     return cycle?.defeated?'重生还需 '+Math.max(0,Math.ceil((cycle.readyAt-Date.now())/1000))+' 秒':''
   }
-  function fight(){
+  // Only ordinary posts and ordinary generated fights opt in. Scripted
+  // formations, the prologue, ability guards and Boss doors keep their triggers.
+  function physical(r,p){
+    if(!p||p.kind!=='encounter'||isLord(r))return false
+    if(p.worldEventId)return p.worldEventId==='wall_guard_'+r.id
+    return !(r.events||[]).some(e=>e.afterVictory&&e.cell===p.position)
+  }
+  const lanes=new WeakMap()
+  function guardPose(post,t){
+    if(!lanes.has(post))lanes.set(post,patrolLane(map,post))
+    return patrolPose(map,post,lanes.get(post),t)
+  }
+  let armed=null
+  function fieldContact(player,attackYaw,cameraYaw,t,strike=false){
+    if(!armed||armed!==location||!ready||s.battle||receipt||s.gameOver)return
+    const who=fieldInitiative(map,player,guardPose(armed,t),attackYaw,strike)
+    if(who)return fight(who,player,cameraYaw)
+  }
+  function wakePost(r,p){
+    if(!physical(r,p))return false
+    armed=location
+    return true
+  }
+  function fight(initiative,position,cameraYaw){
     const r=current(),p=X.pending(s,r)
     if(!p&&!isLord(r))return {ok:false,reason:'没有遭遇'}
     const reason=bossReason()
@@ -344,7 +369,16 @@ export function createJourney(world,entry,storage,seed){
       type:p?.worldEventId?'战斗':r.type,depth:r.depth,secretIndex:r.secretIndex,
       encounterIndex:r.encounterIndex??zones[s.zone].nodes.slice(0,s.node).filter(n=>n&&['战斗','精英'].includes(n.type)).length
     })
-    if(result.ok){receipt=null;save()}
+    if(result.ok){
+      armed=null;receipt=null
+      if(initiative&&s.battle){
+        G.fieldOpening(s,initiative)
+        if(!s.battle&&s.gameOver)receipt={...s.lastBattle,outcome:'lose'}
+      }
+      // Normal field combat returns to the contact point, not the previous cell save.
+      // Keep defeat on the separate checkpoint, and do not write anything on a miss.
+      save(position,cameraYaw)
+    }
     return result
   }
   function enter(pos,yaw){
@@ -353,7 +387,7 @@ export function createJourney(world,entry,storage,seed){
     if(tile?.flood&&!tile.flood.open)return {ok:false,reason:'血槽未退，先到悬杯楼倒转血爵'}
     if(!ready||!tile||s.battle||receipt||s.gameOver||location===tile)return
     const sameRoom=location?.zone===tile.zone
-    location=tile
+    location=tile;armed=null
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id)
     s.node=tile.id;s.visited[s.zone+':'+tile.id]=true
@@ -383,7 +417,11 @@ export function createJourney(world,entry,storage,seed){
       settle()
     }
     save(pos,yaw,quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
-    if(X.pending(s,r))return fight()
+    const pending=X.pending(s,r)
+    if(pending){
+      if(!wakePost(r,pending))return fight()
+      return {ok:true,fieldPost:tile,items:s.items.slice(start)}
+    }
     return {ok:true,items:s.items.slice(start)}
   }
   function travelReason(id,pos){
@@ -427,6 +465,8 @@ export function createJourney(world,entry,storage,seed){
   function patrol(id,z){
     const wardElite=id===1&&z.id>=67&&z.type==='精英'
     const r=room(z.id,id),p=s.roomExploration?.rooms[id+':'+r.id]
+    const pending=Object.values(p?.events||{}).find(e=>e.status==='pending'&&physical(r,e))
+    if(pending)return z.cells.find(c=>c.cell===pending.position)
     if(!id){
       if(!z.guard||p?.events[z.guard]?.status==='done'||s.cleared['0:'+z.id])return
       return z.cells.find(c=>c.cell===z.guard)
@@ -476,7 +516,7 @@ export function createJourney(world,entry,storage,seed){
     const r=current(),p=record()
     if(location?.tower||s.battle||receipt||s.gameOver)return ''
     if(W.presentation(s)?.capacityBlocked)return '装备已满 · 请分解装备'
-    if(X.pending(s,r))return '迎战'
+    if(X.pending(s,r))return armed?'':'迎战'
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
     const g=mechanism()
     if(g&&map.survey)return g.name
@@ -584,7 +624,10 @@ export function createJourney(world,entry,storage,seed){
     const res=X.inspect(s,r)
     if(!res.ok)return res
     const loot=collect(prior,settle())
-    if(X.pending(s,r))return fight()
+    if(X.pending(s,r)){
+      if(!wakePost(r,X.pending(s,r)))return fight()
+      save();return {ok:true,fieldPost:location}
+    }
     save()
     return {ok:true,loot,event:res.event}
   }
@@ -649,5 +692,5 @@ export function createJourney(world,entry,storage,seed){
   return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},
     get error(){return storageError},area,travel,travelReason,passage,patrol,barrage,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
-    current,room,record,begin,enter,save,prompt,bossReason,interact,dispatch,leave}
+    get guardPost(){return armed},guardPose,fieldContact,current,room,record,begin,enter,save,prompt,bossReason,interact,dispatch,leave}
 }

@@ -131,7 +131,7 @@ function journey(j,route,walk){
   assert(!j.travel(6,point(j.area(6).zones.get(1).cells[0]),0).ok)
   assert(!j.travel(0,point(w.gate.trigger),0).ok)
   assert(!j.travel(0,point(w.postern.trigger),0).ok)
-  if(route==='cellar'||route==='wax'||['north','river'].includes(route)){
+  if(['cellar','wax','north','river','posternKeep'].includes(route)){
     const north=j.area(9)
     assert(!j.travel(9,point(north.ports[0].cell),0).ok)
     operate(w.hoist)
@@ -142,6 +142,20 @@ function journey(j,route,walk){
     assert.equal(s.node,68)
     assert(!j.travel(0,point(w.gate.trigger),0).ok)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
+    if(route==='posternKeep'){
+      // The avenue is accessible on foot before the front gate unlocks map travel.
+      const keep=j.area(10)
+      assert(!j.travel(10,point(keep.ports[1].cell),0).ok)
+      reach(a.ports.find(d=>d.to===10).cell)
+      p=through(j)
+      assert(s.zone===10&&s.node===0&&!w.gate.open)
+      p=through(j)
+      assert(s.zone===1&&s.node===20)
+      reach(a.ports.find(d=>d.room===68).cell)
+      through(j)
+      assert(s.zone===0&&s.node===534&&!w.gate.open&&w.postern.open)
+      return
+    }
     p=through(j)
     assert.equal(s.node,534)
     p=through(j)
@@ -243,7 +257,7 @@ export function checkWall(newRun,walk){
   checkCellar(newRun,walk)
   for(const way of [[0,2,50,7,55,98],[48,71,15,16,82,83,30,56,59,99],[51,87,88,52,54,97,7,55]])
     journey(newRun(782347,null),way,walk)
-  for(const way of ['west','east','cellar','wax','north','river'])journey(newRun(782347,null),way,walk)
+  for(const way of ['west','east','cellar','wax','north','river','posternKeep'])journey(newRun(782347,null),way,walk)
   const storage=store(),j=newRun(16,storage),m=j.map,w=m.curtain
   j.begin()
   const cell=id=>m.zones.get(id).cells[0]

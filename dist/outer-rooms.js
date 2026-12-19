@@ -9,24 +9,31 @@ const angles={N:0,E:-PI/2,S:PI,W:PI/2}
 const gold=0xe8b164,silver=0xbad4ec,wine=0x8d2740
 const sides=[-1,1]
 
+export function roomBays(id){
+  const [motif,...furniture]=stations[id].split(' ')
+  const bays=new Map()
+  for(const code of furniture){
+    const [,key,slot]=code.match(/^([a-z]+)(\d+[NESW])$/)
+    if(!bays.has(slot))bays.set(slot,[])
+    bays.get(slot).push(key)
+  }
+  return {motif,bays}
+}
+
 // The working floor, moving doors and stairs are still built by the area.
 // A bay can carry a single focal piece or a smaller group on a narrow landing.
 export function dressOuterWall(parts){
   const {layout,put,m,kit:k,lanterns}=parts
   armsReserve(parts)
   const fitting=wallFittings(parts)
-  const hoop=new T.TorusGeometry(1,.024,4,32)
+  const hoop=new T.RingGeometry(.98,1.02,40)
+  const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
+    .scale(.105,j%2?.147:.332,.075).translate(0,1.734,0).rotateZ(PI*j/4)))
   const rays=join(Array.from({length:16},(_,j)=>k.sunRay.clone()
     .scale(j%2?.51:.797,.601,.036).translate(.536,0,0).rotateZ(PI*j/8)))
   for(const [id,zone] of layout.zones){
     if(id===2)continue
-    const [motif,...furniture]=stations[id].split(' ')
-    const bays=new Map()
-    for(const code of furniture){
-      const [,key,slot]=code.match(/^([a-z]+)(\d+[NESW])$/)
-      if(!bays.has(slot))bays.set(slot,[])
-      bays.get(slot).push(key)
-    }
+    const {motif,bays}=roomBays(id)
     for(const [slot,items] of bays){
       const tile=zone.cells[Number(slot.slice(0,-1))],angle=angles[slot.at(-1)]
       const dx=sin(angle),dz=cos(angle)
@@ -35,6 +42,10 @@ export function dressOuterWall(parts){
         const {meshes,size}=fitting(key)
         let u=(i-(items.length-1)/2)*1.359,offset=2.122
         let width=items.length===1?2.7:items.length===2?1.31:1.225
+        if(id===0&&key==='eagle'){
+          u=i?2.324:-2.324
+          width=1.899
+        }
         // Prayer Room has a stair on every tile. Use the level returns.
         if(id===11){
           u=slot==='3E'?1.688:-1.25+i*1.03
@@ -58,8 +69,12 @@ export function dressOuterWall(parts){
     const floor=zone.cells.filter(t=>!t.steps&&!t.cut&&!t.bridgeGate)
     if(!floor.length)continue
     const lateral=zone.d>zone.w
-    const t=floor[Math.floor(floor.length/2)]
-    const p=front(put,t.x,t.h,t.z)
+    // Centre inlays on the hall, including even bay counts. On an irregular
+    // floor, use the nearest intact bay rather than spanning a stair or void.
+    const cx=(zone.v-46+(zone.d-1)*.5)*7.6,cz=(1-zone.u-(zone.w-1)*.5)*7.6
+    const dist=t=>(t.x-cx)**2+(t.z-cz)**2
+    const t=floor.reduce((a,b)=>dist(a)<dist(b)?a:b)
+    const full=floor.length===zone.w*zone.d
     if(motif==='runner'||motif==='path'){
       const mid=lateral?t.u:t.v
       for(const b of floor){
@@ -70,13 +85,17 @@ export function dressOuterWall(parts){
         q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
       }
     }else{
-      p(hoop,m.bronze,0,.029,0,1.618,1.618,.229,gold,0,PI/2,0,37)
-      p(hoop,m.bronze,0,.029,0,1.767,1.767,.173,silver,0,PI/2,0,37)
+      const face=front(put,full?cx:t.x,t.h,full?cz:t.z)
+      const r=full?Math.min(2.226,.515+.437*Math.min(zone.w,zone.d)):.873
+      const p=(g,mat,x,y,z,w,h,d,...args)=>face(g,mat,x*r,y,z*r,w*r,h*r,d,...args)
+      p(hoop,m.bronze,0,.029,0,1.618,1.618,1,gold,0,-PI/2,0,37)
+      p(hoop,m.bronze,0,.029,0,1.767,1.767,1,silver,0,-PI/2,0,37)
+      p(compass,m.bronze,0,.033,0,1,1,.061,gold,0,-PI/2,0,31)
       if(motif==='sun'||motif==='eclipse'){
         p(rays,m.bronze,0,.033,0,1,1,.071,gold,0,-PI/2,0,33)
         p(motif==='sun'?k.sun:k.moon,m.bronze,0,.038,0,.512,.512,.084,gold,-.86,-PI/2,0,33)
       }else if(motif==='feather'||motif==='gust'){
-        for(const s of sides)p(s>0?k.pinion:k.leftPinion,m.bronze,0,.029,.758,.976,1.491,.028,s*.337,-PI/2,0,28)
+        for(const s of sides)p(s>0?k.pinion:k.leftPinion,m.bronze,0,.029,.758,.91,1.491,.028,silver,s*.337,-PI/2,0,28)
         if(motif==='gust')p(k.star,m.bronze,0,.044,0,.254,1.234,.103,gold,0,-PI/2,0,25)
       }else if(motif==='lotus'){
         for(let i=0;i<8;i++)p(k.escutcheon,m.bronze,0,.037,0,.258,1.37,.011,i%2?wine:gold,i*PI/4,-PI/2,0,27)

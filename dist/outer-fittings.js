@@ -12,7 +12,9 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
   const cache=new Map()
   const hoop=new T.TorusGeometry(1,.052,5,24),link=new T.TorusGeometry(1,.148,4,10)
   const sphere=new T.SphereGeometry(1,12,8),gem=new T.OctahedronGeometry(1)
-  const bowl=rings([[0,.17],[.04,.26],[.28,.84],[.56,1],[.63,1],[.65,.91],[.52,.91],[.16,.18]],14,9)
+  // These profiles double back along the inner surface of the mouth.
+  const lathe=rows=>new T.LatheGeometry(rows.map(([y,r])=>new T.Vector2(r,y)),14)
+  const bowl=lathe([[0,.17],[.04,.26],[.28,.84],[.56,1],[.63,1],[.65,.91],[.52,.91],[.16,.18],[.16,0]])
   const flask=rings([[0,.86],[.08,1],[.51,1],[.68,.39],[.94,.36],[.96,.48],[1,.48]],9,9)
   const barrel=rings([[-.5,.85],[-.31,.95],[0,1],[.31,.95],[.5,.85]],14,6).rotateX(half)
   const taper=new T.CylinderGeometry(.76,1,1,9)
@@ -89,8 +91,8 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
   }
   function wings(x,y,z,r){
     for(const s of sides)for(let i=0;i<5;i++){
-      const a=-s*(i*.151+.034)
-      part(s>0?k.pinion:k.leftPinion,i%2?slate:silver,x+s*.103*r,y-i*.069*r,z+.014*i,.42*r,(1.49-.114*i)*r,.39*r,a)
+      const a=-s*(i*.155+.171)
+      part(s>0?k.pinion:k.leftPinion,i%2?0x989caf:silver,x+s*.103*r,y-i*.069*r,z+.039*i,.365*r,(1.616-.128*i)*r,.39*r,a)
     }
   }
   function table(h=1,w=2.28){
@@ -161,10 +163,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         light(0,1.51,.24,.081,.28,ruby)
       }else{
         part(sphere,slate,0,1.53,0,.357,.647,.302)
+        part(k.escutcheon,bronze,0,1.223,.32,.251,.521,.062)
+        star(0,1.527,.332,.139,silver)
         part(k.helm,silver,0,2.014,.146,.22,.306,.195)
         part(k.ravenBill,key==='beast'?bronze:gold,0,1.948,.26,.274,.277,.211)
         for(const s of sides){
-          part(k.grilleSpike,bronze,s*.175,.983,.18,.88,.73,1)
+          for(let i=-1;i<=1;i++)part(k.ravenBill,bronze,s*.178+i*.079,.971,.179,.077,.131,.129)
           light(s*.157,2.133,.364,.048,.054,key==='beast'?ruby:ice)
           if(key==='beast')part(k.thorn,iron,s*.09,1.88,-.102,.57,.958,.225,-s*.26,0,s<0?PI:0)
         }
@@ -175,6 +179,8 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       for(let i=0;i<3;i++){
         const y=.491+.611*i,z=.336-i*.291
         box(0,y,z,2.18,.108,.324,bronze)
+        for(const s of sides)box(1.066*s,y,(z-.365)/2,.096,.087,z+.589,ebony)
+        box(0,y,z+.164,2.139,.038,.026,gold)
         for(let j=-4;j<=4;j++)candle(j*.22,y+.054,z,.223+.132*cos(j*2+i))
       }
       moon(0,2.729,-.347,.308)
@@ -200,7 +206,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       if(key==='alcove')box(0,.61,.062,1.87,.118,.79,red)
       else{
         rim(0,2.14,.055,.774)
-        if(key==='shrine')moon(0,2.121,.103,.611)
+        if(key==='shrine')part(k.moon,silver,0,2.121,.103,.611,.611,.32,.87)
         else star(0,2.14,.099,.545)
         light(0,1.99,.183,.119,.316,key==='shrine'?ruby:ice)
       }
@@ -222,19 +228,35 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     case 'spears':
     case 'shield':
       frame(2.39,key==='spears'?1.797:2.221)
+      if(key==='shield')for(const s of sides){
+        rod(0,1.611,-.331,.048,3.248,oak,-s*.572)
+        part(gem,silver,1.017*s,3.187,-.331,.141,.414,.087,-s*.572)
+        rod(.834*s,2.907,-.331,.083,.171,gold,-s*.572)
+      }
       for(let i=-2;i<=2;i++){
         const x=.44*i
         if(key==='spears'){
           rod(x,1.666,0,.051,2.883,oak)
           for(const y of [.412,1.692,3.036])rod(x,y,0,.076,.145,gold)
           part(gem,silver,x,3.46,0,.133,.439,.104)
+          if(Math.abs(i)===2)part(k.thorn,silver,x,2.867,0,.324,.462,.081,0,0,i<0?PI:0)
+          part(k.escutcheon,i%2?blue:red,x,.397,.093,.196,.896,.053)
+          moon(x,.998,.111,.131)
           part(k.pennon,red,x+.051,2.19,.061,.128,.816,.27,.151)
         }else if(Math.abs(i)<2)shield(i*.781,1.19,.044,.377)
       }
       if(key==='shield')box(0,1.19,-.103,2.424,.139,.167,bronze)
       break
     case 'armor':
-      foot(1.44,.481)
+      foot(1.811,.481)
+      box(0,3.567,-.349,1.912,.081,.097,gold)
+      part(k.pennon,red,0,.671,-.351,.736,2.867,.619)
+      for(const s of sides){
+        pole(s*.816,3.561,-.349,.057,bronze)
+        rod(s*.751,1.722,.234,.039,3.139,iron)
+        part(gem,silver,s*.751,3.381,.234,.126,.353,.083)
+        rod(s*.751,3.057,.234,.067,.178,gold)
+      }
       for(const s of sides){
         const a=.214*s
         rod(a,1.024,0,.134,1.038,iron)
@@ -263,6 +285,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       candle(-.919,1,-.276,.422)
       candle(.891,1,-.276,.356)
       if(key==='banquet'){
+        box(0,1.009,0,.812,.021,1.071,red)
+        for(const s of sides){
+          box(0,.802,s*.522,.812,.436,.027,red)
+          for(const x of [-.349,.349])box(x,.82,s*.538,.026,.398,.016,gold)
+          star(0,.786,s*.541,.114)
+        }
         for(let i=-1;i<=1;i++){
           rod(i*.66,1.057,.187,.238,.068,silver)
           part(k.cup,gold,i*.66,1,-.237,.677)
@@ -284,18 +312,37 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
           rim(0,1.034,0,.31,bronze,half)
           part(k.star,red,0,1.039,0,.249,.249,.032,0,-half)
           for(let i=0;i<4;i++)box(-.413,1.033,.126*i-.204,.248,.004,.019,ebony)
+          rod(.893,1.073,.222,.123,.158,iron)
+          rod(.893,1.148,.222,.093,.055,gold)
+          part(k.pinion,silver,.89,1.133,.224,.152,.646,.172,.419)
+          for(const i of [-1,1]){
+            rod(i*.246,1.089,.138,.009,.139,bronze)
+            part(gem,i>0?red:blue,i*.246,1.158,.138,.042)
+          }
         }
       }
       break
     case 'ruin':
+    case 'fallen':{
+      const h=key==='ruin'?2.84:1.234
       foot(1.09,.367)
-      part(k.clusteredPier,slate,0,.367,-.062,.386,1.73,.407)
-      for(const s of sides){
-        part(k.plinth,silver,s*.158,2.026,-.089,.154,.279+s*.142,.299,s*.13)
-        part(k.clusteredPier,slate,s*.682,.249,.294,.26,.581,.254,-s*half)
+      part(k.clusteredPier,slate,0,.367,-.062,.397,h-.367,.407)
+      for(const y of [.391,h-.172]){
+        rod(0,y,-.063,.461,.128,slate)
+        rod(0,y+.067,-.063,.455,.043,bronze)
       }
-      box(0,.521,0,.889,.112,.841,bronze)
+      for(let j=0;j<8;j++){
+        const a=j*PI/4
+        const x=.291*cos(a),z=.291*sin(a)-.062
+        const length=h-.45+.56*x+.085*cos(a*3)
+        rod(x,.467+length/2,z,.116,length,j%2?slate:0x9293a3)
+        part(gem,slate,x,.467+length,z,.133,.157,.109,a)
+        part(gem,j%2?iron:slate,.842*cos(a),.117,.397*sin(a),.261,.22,.211,2*a)
+      }
+      part(k.clusteredPier,slate,-.69,.219,.476,.192,1.469,.194,-1.61)
+      rod(.602,.212,.477,.215,.078,bronze,half)
       break
+    }
     case 'brazier':
       foot(1.13,.421)
       for(const s of sides)rod(s*.287,.812,0,.101,.986,iron,-s*.268)
@@ -408,7 +455,13 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
           box(x+w*s*.36,y+.391,0,.097,.799,.881,bronze)
           box(x,y+.397+s*.271,0,w+.049,.067,.878,bronze)
         }
+        for(const s of sides){
+          box(x+w*s*.36,y+.789,0,.099,.042,.857,bronze)
+          for(const h of [.133,.668])part(gem,gold,x+w*s*.361,y+h,.448,.039)
+        }
         box(x,y+.441,.463,.249,.243,.079,gold)
+        rod(x,y+.449,.507,.043,.027,iron,0,half)
+        box(x,y+.403,.512,.033,.086,.016,iron)
         for(const j of [-1,0,1])part(gem,iron,x+j*.281,y+.13,.442,.031)
       }
       if(key==='lock'){
@@ -452,7 +505,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         box(0,.54,0,2.201,.159,.786,oak)
         box(0,.657,.048,1.94,.114,.619,red)
         for(let j=-4;j<=4;j++)box(j*.239,1,-.354,.214,.703,.097,j%2?oak:ebony)
-        for(const s of sides)box(s*1.042,.916,0,.147,.106,.869,bronze)
+        for(const s of sides){
+          box(s*1.042,.916,0,.147,.106,.869,bronze)
+          rod(s*1.042,.534,.367,.068,.747,ebony)
+          part(k.volute,gold,s*.081,1.054,-.287,.629,.426,.078,0,0,s<0?PI:0)
+        }
+        star(0,1.096,-.241,.188)
       }else for(const s of sides){
         for(let i=0;i<3;i++){
           const a=i*tau/3
@@ -466,6 +524,11 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     case 'shelf':
     case 'bottles':
       frame(2.249,2.663,-.349)
+      box(0,2.633,0,2.457,.103,.913,ebony)
+      part(arc,bronze,0,2.645,-.29,1.23,.403,1.247)
+      box(0,2.666,.444,2.464,.025,.034,gold)
+      for(const s of sides)box(s*1.091,1.388,.378,.093,2.473,.081,oak)
+      part(key==='shelf'?k.star:k.garnet,key==='shelf'?gold:red,0,key==='shelf'?2.953:2.673,-.284,.208,.483,.118)
       for(let j=0;j<3;j++){
         const y=.246+j*.768
         box(0,y,0,2.297,.099,.824,oak)
@@ -853,7 +916,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     case 'horn':
       foot(1.811,.443)
       for(const s of sides)rod(.547*s,.849,0,.062,.838,bronze)
-      const horn=rings([[0,.049],[.253,.083],[.736,.108],[1.299,.168],[1.671,.237],[1.887,.407],[1.997,.543],[2,.469],[1.87,.332],[1.629,.143]],14,14)
+      const horn=lathe([[0,.049],[.253,.083],[.736,.108],[1.299,.168],[1.671,.237],[1.887,.407],[1.997,.543],[2,.469],[1.87,.332],[1.629,.143]])
       part(horn,gold,-.846,1.006,0,1,1,1,-1.228)
       part(hoop,bronze,1.04,1.673,0,.541,.541,.51,-1.228,half)
       break

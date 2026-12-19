@@ -1,20 +1,20 @@
 // Room key → paving, then objects with zero-based zone.cells index and outward edge.
 export const stations={
-  0: 'eclipse eagle3E eagle2N votive1E standard2W', // 月门前厅
+  0: 'eclipse eagle3N eagle3N votive1E votive2W standard2N', // 月门前厅
   1: 'sun votive0E votive0W shrine1W censer2E', // 烛火祭坛
-  3: 'eclipse ruin0E ruin0W standard1E brazier1W ruin2W ruin2E standard3N', // 断柱长廊
-  4: 'sun spears0S chart0W shield5E spears5N shield1E', // 拱顶卫兵厅
-  5: 'runner armor2W spears5E standard0W standard1E', // 双层卫兵厅
+  3: 'eclipse ruin0E fallen0W standard1E brazier1W ruin2W fallen2E standard3N', // 断柱长廊
+  4: 'moon spears0S chart0W shield5E spears5N shield1E spears4W', // 拱顶卫兵厅
+  5: 'runner armor2W spears5E standard0W spears1E standard4W', // 双层卫兵厅
   6: 'star sphere1N lantern0S lantern2S scroll2E', // 东侧旋梯
   7: 'crescent phase0E phase0W pipe1E pipe1W feather2E pipe3W pipe3E phase4W phase4E', // 月光长廊
   8: 'eclipse lock0E lock0W winch1E winch1W chalice2E eagle2W', // 内城大门
   9: 'path ruin0N lantern0S standard0S', // 断阶平台
   11: 'runner votive0S pew3E shrine0S', // 祷告侧厅
-  12: 'star coffer3N shelf0W chart1E', // 西翼藏室
+  12: 'star coffer3N shelf0W chart1E shelf2W', // 西翼藏室
   13: 'moon reliquary0W lock0W votive0W', // 墙龛密匣
   14: 'sun sunclock3E ruin0W spears1S', // 斜阶中庭
   15: 'runner lantern0S chain3E candelabrum2W lantern1E', // 悬灯回廊
-  16: 'sun portcullis3N shield0W torch1S', // 内墙门厅
+  16: 'sun portcullis3N shield0W torch1S shield2W', // 内墙门厅
   17: 'runner shield0W spears5N chart4W shield1S', // 东翼守卫厅
   18: 'moon hearth0E stool2E kettle1W', // 篝火小憩
   19: 'lotus fan0S mirror5N loom2E fan3W', // 折扇密室

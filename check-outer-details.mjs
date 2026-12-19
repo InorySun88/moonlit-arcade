@@ -8,6 +8,8 @@ import {buildCastle} from './dist/castle.js'
 import {lighting} from './dist/light.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
 import {outerChestSpot} from './dist/outer-chests.js'
+import {stations} from './dist/outer-stations.js'
+import {roomBays} from './dist/outer-rooms.js'
 
 const read=name=>fs.readFileSync('dist/'+name,'utf8')
 const box=vm.createContext({console,structuredClone})
@@ -71,6 +73,39 @@ function inspectSpots(){
 assert.equal(inspectSpots(),4918)
 for(const gate of map.curtain.devices)gate.open=true
 assert.equal(inspectSpots(),5160)
+
+// The reserve has bespoke solids. Every other room adds one collision box
+// for each complete fitting, after the original wall, stair and gate blocks.
+const rooms=[...map.zones.keys()].filter(id=>id!==2)
+assert.deepEqual(Object.keys(stations).map(Number),rooms)
+const specs=[]
+for(const id of rooms){
+  const {bays}=roomBays(id)
+  assert(bays.size,'missing furniture in '+id)
+  for(const [slot,items] of bays)for(const key of items)specs.push([id,slot,key])
+}
+const fittings=map.blocks.splice(-specs.length)
+map.index()
+const occupied=new Map()
+for(const [i,[id,slot,key]] of specs.entries()){
+  const t=map.zones.get(id).cells[+slot.slice(0,-1)],label=id+'/'+key+slot
+  const b=fittings[i],{x,z,rx,rz,top,layer:h}=b
+  assert(t&&h===t.h&&rx>0&&rz>0&&top>0,label)
+  for(const u of [-1,-.5,0,.5,1])for(const v of [-1,-.5,0,.5,1]){
+    const a=x+u*rx,c=z+v*rz
+    assert(map.at(a,c,h)===t&&map.clear(a,c,.015,0,h),label+' clips a boundary')
+    for(const tread of [false,true])assert(Math.abs(map.floor(a,c,tread,h)-h)<.001,label+' crosses a stair')
+  }
+  if(!occupied.has(t))occupied.set(t,[])
+  for(const other of occupied.get(t)){
+    assert(Math.abs(x-other.x)>=rx+other.rx-.001||Math.abs(z-other.z)>=rz+other.rz-.001,label+' overlaps its neighbour')
+  }
+  occupied.get(t).push(b)
+}
+map.blocks.push(...fittings)
+map.index()
+for(const {x,z,layer} of fittings)assert(!map.clear(x,z,.29,0,layer))
+console.log('01:',rooms.length+1,'rooms including the arms reserve,',fittings.length,'additional solid fittings.')
 // Check actual placement for authored chests, not just the position calculator.
 run.begin()
 for(const [id,cell,item] of [[2,1,'苔原猎装'],[2,2,'旅鸦软帽'],[12,1,'麻绳缠腕'],[50,7,'止水'],[55,1,'雾隐']]){

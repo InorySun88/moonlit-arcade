@@ -601,7 +601,24 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
   // Leave the approach to the western stair and the lift behind it empty.
   const entry=front(put,0,0,-3.8)
   lancets(entry,0,1.032,0,2.575,9.412,102)
+  // A pair of silver crescents rises from the existing piers. The enamel
+  // pendant hangs above the sight line to the next altar.
+  const horn=new T.TorusGeometry(1,.081,8,32,2.042).rotateZ(-.551)
+  const fillet=new T.TorusGeometry(1,.013,5,32,2.042).rotateZ(-.551)
+  entry(cube,brasswork,0,8.19,.469,.061,4.51,.061,brass)
+  entry(kit.garnet,brasswork,0,5.232,.529,.384,1.408,.287,gold)
+  entry(kit.garnet,m.glow,0,5.36,.637,.339,1.139,.341,ruby)
   for(const s of sides){
+    const yaw=s<0?PI:0
+    entry(horn,brasswork,0,3.424,.497,2.576,3.539,3.859,silver,yaw)
+    for(const t of sides){
+      const r=1+t*.052
+      entry(fillet,brasswork,0,3.424,.764,2.576*r,3.539*r,2.974,gold,yaw)
+    }
+    for(let j=0;j<8;j++){
+      const a=j*.259-.424
+      entry(kit.star,brasswork,s*2.576*cos(a),3.424+3.539*sin(a),.823,.081,.132,.224,gold,0,0,s*a,34)
+    }
     fluted(entry,s*2.985,1.032,0,.423,5.299,bone)
     needle(entry,s*2.985,6.298,0,.421,3.703)
     lamp(s*2.985,1.066,-26.6,.956)
@@ -638,6 +655,19 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
   curb(11.395,-49.392,2.065)
   seal(0,0,1.612)
   seal(0,-15.2,1.916)
+  // The north end is a live passage. Set the altar canopy on the west
+  // return, opposite the side door, so its tiers face the processional path.
+  const altar=front(put,-3.8,0,-15.2,PI/2)
+  lancets(altar,0,1.092,0,2.723,5.911,91)
+  crescent(altar,0,4.213,.291,.84)
+  altar(cube,brasswork,0,6.087,.253,.041,2.079,.041,gold)
+  for(const s of sides){
+    fluted(altar,2.917*s,1.062,0,.238,3.979,ash)
+    altar(kit.pennon,m.plain,2.178*s,1.414,.498,.491,4.039,.873,0x22395f)
+    altar(cube,brasswork,2.178*s,5.454,.541,1.166,.093,.081,gold)
+    altar(kit.star,brasswork,2.178*s,3.933,.573,.272,.53,.24,gold)
+    for(let j=0;j<9;j++)inlay(kit.star,s*1.398,-5.611-2.154*j,.085,.128,brass,brasswork,0,.026,.063,33)
+  }
   // The lower hooks emerge through the parapet on the long sides of the pier.
   for(const s of sides){
     for(const [z,h] of [[-7.6,2.911],[-30.4,5.701],[-38,4.053]]){
@@ -730,6 +760,25 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
     guard(cube,m.stone,3.44*s,10.347,0,.457,2.695,22.215,slate,0,0,0,164)
     ribbons(guard,3.366*s,2.771,10.996,.914,5.937)
     for(const z of [-7.827,0,7.827])guard(kit.slit,m.glow,3.731*s,9.178,z,.381,2.036,.124,amber,s*PI/2)
+  }
+  // Timber sentry gallery underneath the original open storey. Braces
+  // clear the plumes and the upper arches retain the view of the west cliff.
+  const watch=front(put,-11.4,0,-106.4,PI/2)
+  for(const x of [-7.6,0,7.6]){
+    watch(cube,m.plain,x,4.835,.809,7.589,.29,2.063,0x492c25)
+    watch(cube,brasswork,x,4.871,1.854,7.578,.081,.074,gold)
+    watch(cube,m.plain,x,6.048,1.716,7.596,.127,.17,0x844634)
+    watch(arch,limestone,x,5.85,-.12,1.057,.65,.657,ash)
+    for(let i=-5;i<=5;i++){
+      watch(kit.rail,limestone,x+.626*i,4.974,1.713,.612,1.239,.612,flint)
+    }
+    for(const s of sides){
+      const u=x+s*2.933
+      watch(cube,m.plain,u,4.202,.714,.217,.206,2.218,0x734731,0,-.619)
+      watch(cube,m.plain,u,5.469,1.727,.163,1.281,.216,0x472b28)
+      watch(kit.grilleSpike,brasswork,u,6.08,1.734,.607,.864,.622,gold)
+    }
+    ribbons(watch,x,3.639,1.906,.574,2.399)
   }
   guard(cube,m.stone,0,8.42,0,7.585,.517,22.719,slate,0,0,0,203)
   for(const z of [-10.881,10.881]){

@@ -426,6 +426,8 @@ function watchRooms({layout,put,box,kit,m,plane,cube,drum,disc,ring,cap,arch,lan
       }
     }
   }
+  const prayer=layout.zones.get(11)
+  chandelier(-19,prayer.height+4.516,3.8,1.121)
   for(const id of [15,29,34,39,122]){
     const z=layout.zones.get(id)
     for(const t of z.cells){

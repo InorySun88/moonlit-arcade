@@ -1032,11 +1032,17 @@ async function boot(){
     pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))steer(e)}
     pad.onlostpointercapture=()=>{stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
     localize()
-    const district=new URLSearchParams(location.search).get('map')
+    const params=new URLSearchParams(location.search),district=params.get('map')
     if(district){
       open(chart)
       const tab=[...$('regions').children].find(b=>b.firstChild.textContent===district)
       tab?.click()
+      // Use the same unsaved title tour as the room picker.
+      const room=params.get('room')
+      if(tab&&/^\d+$/.test(room)){
+        const area=trip.area(+tab.dataset.region),zone=area.zones.get(+room)
+        if(zone)return jump(area,zone)
+      }
       $('landmarks').querySelector('[aria-controls=survey]')?.click()
     }
   }

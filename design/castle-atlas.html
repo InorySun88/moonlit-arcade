@@ -1,0 +1,3274 @@
+<!doctype html>
+<html lang="zh-CN" data-visualize-standalone>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<title>月蚀迷城 · 城堡 13 区平面图与 3D 方位</title>
+<style>:root{color-scheme:light dark;background:light-dark(rgb(255 255 255), rgb(24 24 24))}html,body{margin:0}body{box-sizing:border-box;padding:1rem;background:inherit}iframe{display:block;max-width:1200px;width:100%;height:calc(100vh - 2rem);margin:0 auto;border:0}</style>
+
+</head>
+<body>
+<iframe id="codex-visualization" sandbox="allow-scripts" referrerpolicy="no-referrer" title="月蚀迷城 · 城堡 13 区平面图与 3D 方位" data-srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;zh-CN&quot; data-visualize-standalone&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#x27;none&#x27;; script-src &#x27;unsafe-inline&#x27;; style-src &#x27;unsafe-inline&#x27;; img-src data:; frame-src &#x27;self&#x27;; base-uri &#x27;none&#x27;; form-action &#x27;none&#x27;&quot;&gt;
+&lt;title&gt;月蚀迷城 · 城堡 13 区平面图与 3D 方位&lt;/title&gt;
+&lt;style&gt;:root {
+  color-scheme: light dark;
+  background-color: var(
+    --background,
+    var(--color-background-primary, light-dark(rgb(255 255 255), rgb(24 24 24)))
+  ) !important;
+
+  /* Agent-facing contract; keep in sync with SKILL.md. */
+  --background: var(
+    --color-background-primary,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --card: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --card-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --popover: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255), rgb(45 45 45))
+  );
+  --popover-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --primary: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --primary-foreground: var(
+    --color-text-inverse,
+    light-dark(rgb(255 255 255), rgb(13 13 13))
+  );
+  --secondary: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255 / 96%), rgb(54 54 54 / 96%))
+  );
+  --secondary-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --muted-foreground: var(
+    --color-text-secondary,
+    light-dark(rgb(0 0 0 / 60%), rgb(255 255 255 / 49.8%))
+  );
+  --accent: var(
+    --color-background-info,
+    light-dark(rgb(229 242 255), rgb(13 39 63))
+  );
+  --accent-foreground: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --destructive: var(
+    --color-text-warning,
+    light-dark(rgb(226 85 7), rgb(255 133 73))
+  );
+  --border: var(
+    --color-border-secondary,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+  --input: var(
+    --color-border-primary,
+    light-dark(
+      rgb(26 28 31 / 11.8%),
+      color-mix(in oklab, rgb(0 0 0) 10%, transparent)
+    )
+  );
+  --ring: var(
+    --color-ring-primary,
+    light-dark(rgb(51 156 255), rgb(131 195 255 / 76%))
+  );
+  --font-size-base: var(--font-text-md-size, 16px);
+  --blue: light-dark(rgb(51 156 255), rgb(51 156 255));
+  --orange: light-dark(rgb(226 85 7), rgb(251 106 34));
+  --green: light-dark(rgb(0 162 64), rgb(64 201 119));
+  --red: light-dark(rgb(224 46 42), rgb(255 103 100));
+  --purple: light-dark(rgb(146 79 247), rgb(173 123 249));
+  --yellow: light-dark(rgb(255 195 0), rgb(255 210 64));
+  --viz-series-1: light-dark(rgb(51 156 255), rgb(131 195 255));
+  --viz-series-2: light-dark(rgb(243 136 59), rgb(245 154 86));
+  --viz-series-3: light-dark(rgb(93 201 119), rgb(116 213 139));
+  --viz-series-4: light-dark(rgb(235 119 177), rgb(240 143 192));
+  --viz-series-5: light-dark(rgb(155 121 236), rgb(170 145 239));
+  --viz-series-6: light-dark(rgb(58 185 177), rgb(90 203 194));
+
+  /* Internal implementation variables; not part of the agent contract. */
+  /* Keep explicit Plot ranges and sibling HTML keys on the page palette. */
+  --viz-page-series-1: var(--viz-series-1);
+  --viz-page-series-2: var(--viz-series-2);
+  --viz-page-series-3: var(--viz-series-3);
+  --viz-page-series-4: var(--viz-series-4);
+  --viz-page-series-5: var(--viz-series-5);
+  --viz-page-series-6: var(--viz-series-6);
+  --font-sans:
+    -apple-system-body, ui-sans-serif, -apple-system, system-ui, &quot;Segoe UI&quot;,
+    Helvetica, &quot;Apple Color Emoji&quot;, Arial, sans-serif, &quot;Segoe UI Emoji&quot;,
+    &quot;Segoe UI Symbol&quot;;
+  --font-mono:
+    ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;,
+    monospace;
+  --font-size-normal: max(11px, var(--font-size-base));
+  --font-size-tooltip: calc(var(--font-size-base) - 1px);
+  --font-size-small: max(11px, calc(var(--font-size-base) - 2px));
+  --font-size-h1: calc(var(--font-size-normal) * 1.7142857143);
+  --font-size-h2: calc(var(--font-size-normal) * 1.4285714286);
+  --font-size-h3: calc(var(--font-size-normal) * 1.2857142857);
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --icon-size: 16px;
+  --line-height-normal: calc(var(--font-size-normal) * 1.5);
+  --line-height-tooltip: calc(var(--font-size-tooltip) * 1.4285714286);
+  --line-height-small: calc(var(--font-size-small) + 4px);
+  --corner-shape: round;
+  --radius: var(--border-radius-lg, 8px);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --checkmark-image: url(&quot;data:image/svg+xml,%3Csvg xmlns=&#x27;http://www.w3.org/2000/svg&#x27; viewBox=&#x27;0 0 17 17&#x27;%3E%3Cpath d=&#x27;M12.8961 3.64101C13.1297 3.41418 13.4984 3.37523 13.7779 3.56581C14.0571 3.75635 14.1554 4.11331 14.0299 4.41347L13.9615 4.53847L7.71151 13.7045C7.59411 13.8767 7.4063 13.9877 7.19881 14.0072C6.99136 14.0267 6.78564 13.9533 6.63826 13.806L2.88826 10.056L2.79842 9.9457C2.6192 9.67407 2.64927 9.30496 2.88826 9.06581C3.12738 8.82669 3.49647 8.79676 3.76815 8.97597L3.8785 9.06581L7.03084 12.2182L12.8053 3.74941L12.8961 3.64101Z&#x27;/%3E%3C/svg%3E&quot;);
+
+  /* Legacy aliases; not part of the current agent contract. */
+  --viz-bg: transparent;
+  --viz-panel: var(--card);
+  --viz-border: var(--border);
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted-foreground);
+  --viz-accent: var(--primary);
+  --viz-accent-text: var(--primary-foreground);
+  --viz-accent-bg: var(--accent);
+  --viz-font-size: var(--font-size-base);
+  --viz-warning: var(--destructive);
+}
+
+:root[data-theme=&quot;light&quot;] {
+  color-scheme: light;
+}
+
+:root[data-theme=&quot;dark&quot;] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Keep the floating Page header&#x27;s clearance inside the scrolling document. */
+html[data-visualize-page-header] {
+  padding-block-start: var(--page-header-clearance);
+  scroll-padding-block-start: var(--page-header-clearance);
+}
+
+html[data-visualize-page-inline-inset] &gt; body {
+  padding-inline: var(--page-content-inline-inset);
+}
+
+html &gt; body {
+  /* Preserve MCP aliases for older inline renderers without creating :root cycles. */
+  --color-background-primary: var(
+    --background,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --color-text-primary: var(
+    --foreground,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --color-border-secondary: var(
+    --border,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+
+  margin: 0;
+  padding: var(--visualize-paint-gutter, 0px);
+  color: var(--foreground);
+  background: transparent !important;
+  font-family: var(--font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  font-size: var(--font-size-base);
+  line-height: calc(var(--font-size-base) * 1.625);
+  font-weight: var(--font-weight-normal);
+}
+
+.cursor-interaction {
+  cursor: var(--cursor-interaction, pointer);
+}
+
+a {
+  color: color-mix(in srgb, var(--viz-accent) 80%, var(--viz-text) 20%);
+  cursor: var(--cursor-interaction, pointer);
+  text-decoration: none;
+  text-underline-offset: 2px;
+  font-weight: inherit;
+}
+
+a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-block: 0;
+}
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+li,
+.table {
+  font-family: var(--font-sans);
+}
+
+h1 {
+  font-size: calc(var(--font-size-base) * 1.5);
+  line-height: 1.3333333333;
+}
+
+h2 {
+  font-size: calc(var(--font-size-base) * 1.25);
+  line-height: 1.4;
+}
+h3 {
+  font-size: calc(var(--font-size-base) * 1.125);
+  line-height: 1.5555555556;
+}
+h4 {
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+}
+h5,
+h6 {
+  font-size: var(--font-size-base);
+  line-height: calc(var(--font-size-base) * 1.625);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+b,
+strong,
+th {
+  font-weight: 600;
+}
+
+code:not(pre code) {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  corner-shape: var(--corner-shape);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  word-break: break-word;
+}
+pre,
+pre code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.table {
+  width: 100%;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: calc(var(--font-size-base) * 0.875);
+  line-height: calc(var(--font-size-base) * 1.625);
+  font-family: var(--font-sans);
+}
+
+.table :is(th, td) {
+  padding-block: 10px;
+  padding-inline: 0 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  border-bottom-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.table :is(th, td):not(:last-child) {
+  padding-inline-end: calc(var(--font-size-base) * 1.5);
+}
+
+.table-responsive &gt; .table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.table :is(caption, thead th) {
+  font-weight: 600;
+}
+
+.table thead :is(th, td) {
+  border-bottom-color: var(--border-strong, var(--input));
+  padding-block: calc(var(--font-size-base) / 2);
+  line-height: var(--font-size-base);
+}
+
+.table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.table tbody :is(th, td) {
+  padding-block: calc(var(--font-size-base) * 0.625);
+}
+
+.table.table-sm :is(th, td) {
+  padding-block: 8px;
+}
+
+.table.table-sm :is(th, td):not(:last-child) {
+  padding-inline-end: 16px;
+}
+
+.table :is(.text-end, [align=&quot;right&quot;]) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(.text-center, [align=&quot;center&quot;]) {
+  text-align: center;
+}
+
+.table .text-nowrap {
+  white-space: nowrap;
+}
+
+#widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent !important;
+}
+
+.card {
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border-radius: var(--radius-2xl);
+  corner-shape: var(--corner-shape);
+  color: var(--card-foreground);
+  background: var(--card);
+}
+
+.widget {
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  corner-shape: var(--corner-shape);
+  box-shadow: 0 0 0 0.5px var(--border-strong, var(--border));
+  color: var(--foreground);
+  background: var(--background);
+}
+
+#widget &gt; :not(.card, .widget, .progress) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-codex-dashboard-review-surface]:popover-open {
+  all: initial;
+  position: fixed;
+  inset: 0;
+  cursor: var(--codex-dashboard-review-cursor, crosshair);
+}
+
+/* Also hide previews opened by focus, or still closing as review starts. */
+[data-codex-dashboard-commenting]
+  :is([role=&quot;tooltip&quot;], [data-visualize-tooltip-root]) {
+  display: none !important;
+}
+
+@supports not (top: anchor(top)) {
+  [data-codex-dashboard-annotation-hover] {
+    outline: 2px dashed var(--blue) !important;
+    outline-offset: -2px;
+  }
+}
+
+[data-codex-dashboard-review-overlay]:popover-open,
+[data-codex-dashboard-note-marker] {
+  all: initial;
+}
+
+[data-dashboard-inspection=&quot;available&quot;]:not(:focus-visible) {
+  outline: none;
+}
+
+[data-dashboard-inspection=&quot;current&quot;],
+[data-codex-dashboard-review-overlay]:popover-open {
+  outline: 2px solid var(--blue);
+  outline-offset: min(
+    3px,
+    calc(var(--dashboard-gap, 16px) / 4),
+    calc(var(--visualize-paint-gutter, 5px) - 2px)
+  );
+}
+
+[data-codex-dashboard-review-overlay]:popover-open {
+  position: fixed;
+  position-anchor: auto;
+  left: anchor(left);
+  top: anchor(top);
+  width: anchor-size(width);
+  height: anchor-size(height);
+  position-visibility: anchors-visible;
+  pointer-events: none;
+  /* Annotation targets range from individual table cells to whole blocks. */
+  border-radius: min(var(--radius-2xl), 20%);
+  outline-style: dashed;
+}
+
+[data-codex-dashboard-note-marker] {
+  position: absolute;
+  cursor: var(--codex-dashboard-review-cursor, crosshair);
+  left: 100%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50% 50% 50% 3px;
+  background: var(--color-background-info-solid, var(--blue));
+  box-shadow:
+    0 0 0 1px white,
+    0 4px 8px -2px rgb(0 0 0 / 16%);
+}
+
+[data-codex-dashboard-note-marker]:enabled {
+  pointer-events: auto;
+}
+
+[data-codex-dashboard-note-marker]:enabled:is(:hover, :focus-visible) {
+  scale: 1.08;
+  transform-origin: bottom left;
+}
+
+[data-dashboard-direct-editing]
+  &gt; :is(experimental-dash-block, dash-block)::part(header) {
+  touch-action: auto;
+  user-select: auto;
+}
+
+/* Outside the dot, contrast against the canvas and mask passing gridlines. */
+.viz-point-label {
+  fill: currentColor;
+  stroke: var(--color-background-primary, var(--background));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+/* Plot can use the dot&#x27;s outline color as the hover fill, hiding the dot. */
+.viz-scatter-trend &gt; g &gt; [data-plot-highlight=&quot;guide&quot;] + circle[data-plot-highlight=&quot;point&quot;]:last-child,
+.viz-scatter-trend:not(:focus-visible) &gt; g &gt; circle[data-plot-highlight=&quot;point&quot;]:only-child {
+  display: none;
+}
+
+.viz-scatter-trend:focus-visible &gt; g &gt; circle[data-plot-highlight=&quot;point&quot;]:only-child {
+  fill: none;
+  stroke: currentColor;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(
+    20rem,
+    var(--tooltip-available-width, calc(100vw - 10px)),
+    calc(100vw - 10px)
+  );
+  max-height: min(
+    var(--tooltip-available-height, calc(100vh - 10px)),
+    calc(100vh - 10px)
+  );
+  overflow-wrap: break-word;
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+  --tooltip-ink: var(--foreground);
+}
+
+/* Plot scopes --foreground to the chart. Use the host color for its tooltip. */
+.tooltip.viz-readout {
+  --tooltip-ink: var(--color-text-primary);
+}
+
+/* Outrank pinned Plot styles for appearance only. Plot owns placement and overflow. */
+.tooltip,
+body .tooltip.viz-readout {
+  border: 1px solid var(--border);
+  corner-shape: var(--corner-shape);
+  font-family: var(--font-sans);
+  padding: 5px 12px;
+  border-color: color-mix(
+    in oklab,
+    light-dark(var(--primary-foreground), var(--tooltip-ink)) 5%,
+    transparent
+  );
+  border-radius: var(--radius-2xl);
+  color: light-dark(var(--primary-foreground), var(--tooltip-ink));
+  background: light-dark(var(--tooltip-ink), var(--popover));
+  box-shadow: none;
+  letter-spacing: -0.15px;
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+body .tooltip.viz-readout &gt; strong:only-child {
+  font-weight: inherit;
+}
+
+/* Keep values legible on the inverted surface without dimming series swatches. */
+:root .tooltip.viz-readout &gt; span:has(&gt; b),
+:root .tooltip.viz-readout &gt; span:has(&gt; b) &gt; b,
+:root .tooltip.viz-readout .viz-tooltip-detail {
+  color: inherit;
+}
+
+body .tooltip.viz-readout[data-reading=&quot;single&quot;] &gt; span &gt; .viz-tooltip-label + b,
+body .tooltip.viz-readout :is(.viz-tooltip-label, .viz-tooltip-detail) {
+  opacity: 0.75;
+  font-weight: var(--font-weight-normal);
+}
+
+body .tooltip.viz-readout &gt; span &gt; i {
+  top: 0.5lh;
+  translate: 0 -50%;
+}
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, 24%), 1fr));
+  gap: 10px;
+}
+
+.viz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.viz-stat-value {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+hr {
+  width: 100%;
+  height: 1px;
+  margin-block: 6px;
+  border: 0;
+  background: var(--border);
+}
+
+.nav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.progress {
+  display: flex;
+  height: 8px;
+  margin-block: calc((var(--line-height-normal, 1.5em) - 8px) / 2);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+}
+
+.progress-bar:only-child {
+  border-radius: var(--radius-full);
+}
+
+.progress-bar {
+  height: 100%;
+  flex-shrink: 0;
+  border: 0;
+  background: var(--viz-series-1);
+}
+
+.viz-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: color-mix(in srgb, var(--foreground) 40%, var(--muted-foreground));
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-family: var(--font-sans);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 1;
+}
+
+small,
+.text-small {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.text-muted {
+  color: var(--muted-foreground);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-controls &gt; .form-label {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 0;
+}
+
+.viz-controls &gt; .form-label &gt; :is(.form-control, .form-range, .form-select) {
+  grid-column: 1 / -1;
+}
+
+.btn,
+.nav-link,
+.form-check-input,
+.form-control,
+.form-range,
+.form-select {
+  font: inherit;
+}
+
+/* Match inline alignment without overriding a containing flex or grid layout. */
+.btn,
+.nav-link,
+.form-control,
+.form-select,
+.form-range,
+.form-check {
+  vertical-align: middle;
+}
+
+.btn,
+.nav-link {
+  --btn-size: calc(12px + 2 * var(--control-spacing, 12px));
+  appearance: button;
+  display: inline-flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--input);
+  corner-shape: var(--corner-shape);
+  cursor: var(--cursor-interaction, pointer);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-font-smoothing: inherit;
+  font-family: var(--font-sans);
+  height: fit-content;
+  min-height: var(--btn-size);
+  padding-inline: var(--control-spacing, 12px);
+  border-color: transparent;
+  border-radius: var(--radius-full);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+}
+
+.btn {
+  border-color: var(--border);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+}
+
+/* Codex Button size=&quot;compact&quot;; appearance stays with the button variant. */
+.btn-sm {
+  --btn-size: 24px;
+  padding-inline: 8px;
+  font-size: calc(var(--font-size-base) * 12 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 12 / 16), 1px);
+  line-height: 16px;
+}
+
+.btn:is(.btn-block, .viz-tile) {
+  inline-size: 100%;
+}
+
+.btn.viz-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.btn {
+  cursor: var(--cursor-interaction, pointer);
+  text-decoration: none;
+}
+
+.btn:not(:disabled):hover {
+  background: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.nav-link:not(:disabled):not([aria-disabled=&quot;true&quot;]):hover {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.btn-primary {
+  border-color: var(--border);
+  color: var(--primary-foreground);
+  background: var(--foreground);
+  background-clip: border-box;
+}
+
+.btn-primary .text-muted {
+  color: color-mix(in srgb, var(--primary-foreground) 50%, transparent);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  background-clip: border-box;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  color: var(--muted-foreground);
+  background: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.nav-pills .nav-link {
+  min-width: 0;
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.nav-justified .nav-link {
+  flex: 1 1 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.nav-pills .nav-link.active {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+/* Shared preview chrome; product styles stay inside each variant. */
+.viz-dotted-background {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--foreground) 14%, transparent) 0.8px,
+    transparent 0.8px
+  );
+  background-position: center;
+  background-size: 16px 16px;
+}
+
+.viz-carousel {
+  position: relative;
+  min-width: 0;
+}
+
+.viz-carousel:has(&gt; .viz-carousel-controls) {
+  min-height: calc(60px + var(--viz-carousel-picker-height, 0px));
+  padding-bottom: 60px;
+}
+
+.viz-carousel &gt; [data-variant][hidden] {
+  display: none !important;
+}
+
+.viz-carousel &gt; [data-variant] {
+  isolation: isolate;
+}
+
+.viz-carousel-controls {
+  --viz-carousel-hover: light-dark(
+    color-mix(in srgb, var(--foreground) 5.4%, transparent),
+    color-mix(in srgb, var(--foreground) 7.8%, transparent)
+  );
+  position: absolute;
+  z-index: 2;
+  bottom: 8px;
+  left: 50%;
+  display: flex;
+  width: max-content;
+  /* Leave room for the host&#x27;s design-controls launcher at the trailing edge. */
+  max-width: calc(100% - 96px);
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-sans);
+  /* Match the settings dropdown chrome independently of the content font size. */
+  font-size: 13px;
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+  transform: translateX(-50%);
+  user-select: none;
+}
+
+/* Keep authored mockup button styles out of the shared carousel chrome. */
+.viz-carousel-controls button,
+.viz-carousel-picker &gt; summary {
+  display: flex !important;
+  height: auto !important;
+  min-height: 30px;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px;
+  padding: 0 6px !important;
+  -webkit-app-region: no-drag;
+  border: 0 !important;
+  border-radius: 14px !important;
+  color: inherit !important;
+  background: transparent !important;
+  font: inherit !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.viz-carousel-controls &gt; button,
+.viz-carousel-picker &gt; summary {
+  position: relative;
+  isolation: isolate;
+}
+
+.viz-carousel-controls &gt; button {
+  --icon-size: 16px;
+  width: 30px !important;
+  padding: 0 !important;
+}
+
+.viz-carousel-picker &gt; summary {
+  padding-inline: 12px !important;
+}
+
+.viz-carousel-controls .viz-carousel-caret {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin: 0;
+  color: inherit;
+  transform: rotate(180deg);
+}
+
+.viz-carousel-controls &gt; button &gt; svg,
+.viz-carousel-controls .viz-carousel-caret,
+.viz-carousel-count {
+  opacity: 0.5;
+}
+
+.viz-carousel-controls &gt; button::before,
+.viz-carousel-picker &gt; summary::before {
+  position: absolute;
+  z-index: -1;
+  inset: 3px;
+  border-radius: 12px;
+  content: &quot;&quot;;
+  pointer-events: none;
+}
+
+.viz-carousel-controls &gt; button:hover::before,
+.viz-carousel-picker &gt; summary:hover::before {
+  background: var(--viz-carousel-hover);
+}
+
+.viz-carousel-controls &gt; button,
+.viz-carousel-controls [data-lucide],
+.viz-carousel-controls .lucide {
+  flex-shrink: 0;
+}
+
+.viz-carousel-picker {
+  min-width: 0;
+}
+
+.viz-carousel-picker &gt; summary {
+  min-width: 0;
+  list-style: none;
+}
+
+.viz-carousel-picker &gt; summary::-webkit-details-marker {
+  display: none;
+}
+
+.viz-carousel-count {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.viz-carousel-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viz-carousel-options {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  max-height: 240px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--background);
+  box-shadow: 0 4px 12px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 25%));
+}
+
+.viz-carousel-options &gt; button {
+  border-radius: max(0px, calc(var(--radius-lg) - 5px)) !important;
+  width: 100% !important;
+  min-height: 28px;
+  justify-content: flex-start !important;
+  padding: 4px 8px !important;
+  font-size: var(--font-size-small) !important;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.viz-carousel-options &gt; [aria-current=&quot;true&quot;],
+.viz-carousel-options &gt; button:hover {
+  background: var(--viz-carousel-hover) !important;
+}
+
+.btn:disabled,
+.nav-link:disabled,
+.nav-link[aria-disabled=&quot;true&quot;] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-lucide] {
+  stroke-width: 1.6;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--foreground);
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  padding: 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  corner-shape: var(--corner-shape);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  padding-inline: calc(4px + var(--control-spacing, 12px) / 2);
+  border-color: var(--input);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--popover) 96%, transparent);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 1.4285714286;
+}
+.form-control:is(
+  [type=&quot;file&quot;],
+  [type=&quot;date&quot;],
+  [type=&quot;datetime-local&quot;],
+  [type=&quot;month&quot;],
+  [type=&quot;week&quot;],
+  [type=&quot;color&quot;]
+) {
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  line-height: 18px;
+}
+.form-control:is(
+  [type=&quot;date&quot;],
+  [type=&quot;datetime-local&quot;],
+  [type=&quot;month&quot;],
+  [type=&quot;week&quot;]
+) {
+  padding-inline: var(--control-spacing, 12px);
+}
+
+.form-control::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form-control[type=&quot;file&quot;] {
+  overflow: hidden;
+  cursor: var(--cursor-interaction, pointer);
+  padding: 0;
+}
+
+.form-control[type=&quot;file&quot;]::file-selector-button {
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--input);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: inherit;
+  font: inherit;
+  min-height: calc(10px + 2 * var(--control-spacing, 12px));
+  padding-inline: var(--control-spacing, 12px);
+  margin-inline-end: var(--control-spacing, 12px);
+}
+
+.form-control[type=&quot;file&quot;]:not(:disabled):hover::file-selector-button {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-control-color[type=&quot;color&quot;] {
+  width: 40px;
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  padding: 3px;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 4px);
+  corner-shape: var(--corner-shape);
+}
+
+textarea.form-control {
+  height: auto;
+  resize: vertical;
+  min-height: 96px;
+  padding: 8px 10px;
+}
+
+.form-control:focus-visible {
+  border-color: var(--ring);
+  box-shadow: none;
+}
+.form-control:disabled {
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  opacity: 1;
+}
+.form-control[aria-invalid=&quot;true&quot;] {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 20%, transparent);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  cursor: not-allowed;
+}
+
+.form-select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: fit-content;
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  margin: 0;
+  /* The secondary icon role is 14px at compact density and 16px at web density. */
+  --icon-size: calc(10px + var(--control-spacing, 12px) / 2);
+  /* Settings dropdowns retain a 12px inset and a 4px text-to-chevron gap. */
+  padding: 0 calc(16px + var(--icon-size)) 0 12px;
+  outline: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  corner-shape: var(--corner-shape);
+  color: var(--foreground);
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.6px),
+      var(--muted-foreground) calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.6px)
+    ),
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.6px),
+      var(--muted-foreground) calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.6px)
+    );
+  background-position:
+    calc(100% - 12px - var(--icon-size) / 2) 50%,
+    calc(100% - 12px - var(--icon-size) * 0.18) 50%;
+  background-repeat: no-repeat;
+  background-size: calc(var(--icon-size) * 0.32) calc(var(--icon-size) * 0.32);
+  cursor: var(--cursor-interaction, default);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+}
+
+.form-select :is(option, optgroup) {
+  color: var(--popover-foreground);
+  background-color: var(--popover);
+}
+
+.form-select :is(option, optgroup):disabled {
+  color: var(--muted-foreground);
+}
+
+.form-select:not(:disabled):hover {
+  background-color: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.form-select:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.form-select:disabled {
+  opacity: 0.4;
+}
+
+.form-check {
+  display: flex;
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  align-items: center;
+  gap: 6px;
+}
+
+.form-check-input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--input);
+  color: var(--primary-foreground);
+  background-color: transparent;
+  cursor: var(--cursor-interaction, default);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;] {
+  corner-shape: round;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  width: calc(10px + var(--control-spacing, 12px) / 2);
+  height: calc(10px + var(--control-spacing, 12px) / 2);
+  border-color: var(--border-strong, var(--input));
+  border-radius: calc(var(--radius-sm) / 2);
+  background-color: transparent;
+  color: var(--foreground);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input:not(:disabled):not(:checked):hover {
+  background-color: var(--card);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:is(:checked, :indeterminate) {
+  border-color: var(--border-strong, var(--input));
+  background-color: color-mix(in srgb, var(--popover) 96%, transparent);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:checked::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-foreground);
+  content: &quot;&quot;;
+  mask: var(--checkmark-image) center / 12px 12px no-repeat;
+  background-color: var(--foreground);
+}
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:indeterminate::before {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 65%;
+  height: 6.65%;
+  margin: auto;
+  border-radius: var(--radius-full);
+  background: var(--foreground);
+  mask: none;
+  content: &quot;&quot;;
+}
+
+.form-check-input[type=&quot;radio&quot;] {
+  border-radius: var(--radius-full);
+  width: 16px;
+  height: 16px;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--input);
+}
+
+.form-check-input[type=&quot;radio&quot;]:checked {
+  border: 0;
+  background: radial-gradient(
+    circle,
+    var(--primary-foreground) 0 3px,
+    var(--foreground) 3px
+  );
+  box-shadow: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;]:focus-visible {
+  border-color: var(--ring);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+}
+.form-check:not(.form-switch) .form-check-input[type=&quot;radio&quot;]:disabled,
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;radio&quot;]:disabled
+  + .form-check-label {
+  opacity: 0.5;
+}
+
+.form-switch .form-check-input:disabled,
+.form-switch .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-check-label {
+  color: var(--foreground);
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-switch .form-check-input {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  box-shadow: none;
+  transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid light-dark(var(--primary-foreground), var(--foreground));
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
+  content: &quot;&quot;;
+  transform: translate(2px, -50%);
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+  border-color: #fff;
+  background: #fff;
+}
+
+.form-switch .form-check-input:checked {
+  background: var(--blue);
+}
+
+.form-switch .form-check-input:checked::before {
+  transform: translate(14px, -50%);
+}
+
+.form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+  outline: none;
+}
+
+.form-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--primary);
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  outline: none;
+  border-radius: var(--radius-full);
+  color: var(--foreground);
+  background: transparent;
+}
+
+.form-range::-webkit-slider-runnable-track {
+  background: var(--form-range-track, var(--border));
+  height: 2px;
+  border-radius: var(--radius-full);
+}
+
+.form-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  margin-top: -9px;
+  border-color: transparent;
+  background: currentColor;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Outline the native track and thumb, preserving the larger input hit area. */
+.form-range:focus-visible::-webkit-slider-runnable-track {
+  outline: 2px auto Highlight;
+  outline-color: -webkit-focus-ring-color;
+}
+
+.form-range::-moz-range-track {
+  background: var(--form-range-track, var(--border));
+  height: 2px;
+  border-radius: var(--radius-full);
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  border-color: transparent;
+  background: currentColor;
+  box-shadow: var(--shadow-sm);
+}
+
+.form-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+
+.form-range:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.btn:not(.btn-primary, .viz-tile):is(
+  [aria-pressed=&quot;true&quot;],
+  [aria-selected=&quot;true&quot;],
+  .is-selected
+) {
+  border-color: transparent;
+  color: var(--primary-foreground);
+  background: var(--blue);
+}
+
+.btn.viz-tile:is([aria-pressed=&quot;true&quot;], [aria-selected=&quot;true&quot;], .is-selected) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.btn:focus-visible,
+.nav-link:focus-visible {
+  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.viz-carousel-controls :is(button, summary):focus-visible {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: 2px !important;
+}
+
+/* Web recipes are the default, including on renderers without inline style queries. */
+@supports (border-radius: if(style(--corner-shape: round): 1px; else: 2px)) {
+  /* Match the host&#x27;s proportional text-sm scale at every text preference. */
+  .tooltip,
+  body .tooltip.viz-readout,
+  .viz-badge,
+  .btn,
+  .nav-link,
+  .form-control,
+  .form-select {
+    font-size: if(
+      style(--corner-shape: round): round(
+          nearest,
+          calc(var(--font-size-base) * 14 / 16),
+          1px
+        );
+        else: round(nearest, calc(var(--font-size-base) * 13 / 14), 1px)
+    );
+  }
+
+  .btn-sm {
+    font-size: if(
+      style(--corner-shape: round): round(
+          nearest,
+          calc(var(--font-size-base) * 12 / 16),
+          1px
+        );
+        else: round(nearest, calc(var(--font-size-base) * 12 / 14), 1px)
+    );
+  }
+
+  .btn,
+  .nav-link,
+  .form-select {
+    border-radius: if(
+      style(--corner-shape: round): var(--radius-full); else: var(--radius-lg)
+    );
+  }
+
+  .form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;] {
+    border-radius: if(
+      style(--corner-shape: round): calc(var(--radius-sm) / 2);
+        else: calc(var(--radius-lg) * 0.4)
+    );
+  }
+
+  .tooltip,
+  body .tooltip.viz-readout {
+    font-weight: if(
+      style(--corner-shape: round): 600; else: var(--font-weight-normal)
+    );
+  }
+}
+
+@media (pointer: coarse) {
+  .viz-carousel:has(&gt; .viz-carousel-controls) {
+    min-height: calc(76px + var(--viz-carousel-picker-height, 0px));
+    padding-bottom: 76px;
+  }
+
+  .btn,
+  .nav-link,
+  .viz-carousel-controls button,
+  .viz-carousel-picker &gt; summary,
+  .form-control,
+  .form-select {
+    --btn-size: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Keep small-screen WebKit from zooming when a text field receives focus. */
+  .form-control,
+  .form-select {
+    font-size: max(16px, calc(var(--font-size-base) * 14 / 16));
+    font-size: max(
+      16px,
+      round(nearest, calc(var(--font-size-base) * 14 / 16), 1px)
+    );
+  }
+  .form-control:is(
+    [type=&quot;file&quot;],
+    [type=&quot;date&quot;],
+    [type=&quot;datetime-local&quot;],
+    [type=&quot;month&quot;],
+    [type=&quot;week&quot;],
+    [type=&quot;time&quot;],
+    [type=&quot;color&quot;]
+  ) {
+    height: 44px;
+    min-height: 44px;
+    font-size: max(16px, calc(var(--font-size-base) * 14 / 16));
+    font-size: max(
+      16px,
+      round(nearest, calc(var(--font-size-base) * 14 / 16), 1px)
+    );
+  }
+
+  .form-control[type=&quot;file&quot;]::file-selector-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .form-control-color[type=&quot;color&quot;] {
+    width: 44px;
+    height: 44px;
+  }
+
+  .form-control:is(
+    [type=&quot;date&quot;],
+    [type=&quot;datetime-local&quot;],
+    [type=&quot;month&quot;],
+    [type=&quot;time&quot;],
+    [type=&quot;week&quot;]
+  ) {
+    min-width: 0;
+    max-width: 100%;
+    padding-block: 8px;
+  }
+
+  .form-check {
+    min-height: 44px;
+    padding-inline: 15px;
+  }
+
+  .form-check-input {
+    position: relative;
+  }
+
+  .form-check-input::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    content: &quot;&quot;;
+    transform: translate(-50%, -50%);
+  }
+
+  .form-check-label {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .form-range {
+    height: 44px;
+    touch-action: pan-y;
+  }
+}
+
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+svg:where([viewBox], :not([height$=&quot;%&quot;])) {
+  height: auto;
+}
+
+#widget &gt; svg {
+  width: 100%;
+}
+
+/* Model-authored chart rules can otherwise stretch icons after these styles load. */
+svg.lucide {
+  display: block;
+  width: var(--icon-size) !important;
+  height: var(--icon-size) !important;
+  flex: none;
+  margin: 0 !important;
+  stroke-width: 1.6;
+}
+
+.text-warning,
+.text-destructive {
+  color: var(--destructive);
+}
+
+html:where([data-visualize-live]) &gt; body {
+  line-height: var(--font-line-height-base);
+}
+
+:where(html[data-visualize-live]) table,
+:where(html[data-visualize-live]) .table {
+  font: inherit;
+}
+
+:where(html[data-visualize-live]) small,
+:where(html[data-visualize-live]) .text-small {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+:where(html[data-visualize-live]) .table thead :is(th, td) {
+  line-height: inherit;
+}
+
+html&gt;body{padding:0}&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;script type=&quot;application/json&quot; id=&quot;codex-visualization-widget-state&quot;&gt;__CODEX_VISUALIZATION_WIDGET_STATE__&lt;/script&gt;
+&lt;script&gt;(() =&gt; {
+  const root = document.documentElement;
+  const mediaQuery = globalThis.matchMedia(&quot;(prefers-color-scheme: dark)&quot;);
+  const apply = Reflect.apply;
+  const isArray = Array.isArray;
+  const hasOwn = Object.hasOwn;
+  const parentWindow = globalThis.parent;
+  const stringify = JSON.stringify;
+  const parse = JSON.parse;
+  const encode = TextEncoder.prototype.encode.bind(new TextEncoder());
+  const initialStateElement = document.getElementById(
+    &quot;codex-visualization-widget-state&quot;,
+  );
+  const initialGlobals = parse(initialStateElement?.textContent ?? &quot;{}&quot;);
+  initialStateElement?.remove();
+  /** @type {Record&lt;string, unknown&gt; | null} */
+  let state = initialGlobals.widgetState ?? null;
+  const statePersistence = initialGlobals.statePersistence ?? &quot;none&quot;;
+  let nextStateRequestId = 0;
+  /** @type {Map&lt;number, { resolve: () =&gt; void; reject: (error: Error) =&gt; void; timeout: ReturnType&lt;typeof globalThis.setTimeout&gt;; serializedState: string }&gt;} */
+  const pendingStateWrites = new Map();
+  const persistenceError = () =&gt;
+    Object.assign(
+      new Error(&quot;The host could not persist the widget state update&quot;),
+      {
+        code: -32000,
+        data: { code: &quot;widget_state_persistence_failed&quot;, retryable: false },
+      },
+    );
+  /**
+   * @param {object} prototype
+   * @param {string} property
+   */
+  const getPrototypeGetter = (prototype, property) =&gt; {
+    // oxlint-disable-next-line typescript/unbound-method -- invoked through captured Reflect.apply
+    const getter = Object.getOwnPropertyDescriptor(prototype, property)?.get;
+    if (getter == null) {
+      throw new Error(`Missing ${property} getter`);
+    }
+    return getter;
+  };
+  const getMessageData = getPrototypeGetter(MessageEvent.prototype, &quot;data&quot;);
+  const getMessagePorts = getPrototypeGetter(MessageEvent.prototype, &quot;ports&quot;);
+  const getMessageSource = getPrototypeGetter(MessageEvent.prototype, &quot;source&quot;);
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const addHostMessageListener = MessagePort.prototype.addEventListener;
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const postHostMessage = MessagePort.prototype.postMessage;
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const startHostPort = MessagePort.prototype.start;
+  // oxlint-disable-next-line typescript/unbound-method -- captured before the untrusted fragment runs
+  const stopMessagePropagation = Event.prototype.stopImmediatePropagation;
+  /** @type {MessagePort | null} */
+  let hostPort = null;
+  const postToHost = (type, payload) =&gt; {
+    if (hostPort != null) {
+      apply(postHostMessage, hostPort, [{ type, ...payload }]);
+    }
+  };
+  // The preview shell owns image writes. Match the Page host&#x27;s one trusted
+  // menu click, then pass only that PNG over a single-use reply port. Capture
+  // the browser methods before the authored fragment can replace them.
+  if (initialGlobals.copyCapability) {
+    // oxlint-disable-next-line typescript/unbound-method -- called with captured Reflect.apply
+    const path = Event.prototype.composedPath;
+    // oxlint-disable-next-line typescript/unbound-method -- called with captured Reflect.apply
+    const matches = Element.prototype.matches;
+    const label = getPrototypeGetter(Node.prototype, &quot;textContent&quot;);
+    const phase = getPrototypeGetter(Event.prototype, &quot;eventPhase&quot;);
+    const now = performance.now.bind(performance);
+    const send = parentWindow.postMessage.bind(parentWindow);
+    const Channel = MessageChannel;
+    let click;
+    globalThis.addEventListener(
+      &quot;click&quot;,
+      (event) =&gt; {
+        if (!event.isTrusted) return;
+        click = undefined;
+        const nodes = apply(path, event, []);
+        for (let i = 0; i &lt; nodes.length; i++) {
+          const node = nodes[i];
+          if (
+            node instanceof Element &amp;&amp;
+            apply(matches, node, [
+              &#x27;[role=&quot;menu&quot;]:popover-open &gt; button[role=&quot;menuitem&quot;][data-dashboard-action=&quot;copyImage&quot;]:enabled:not([aria-disabled=&quot;true&quot;])&#x27;,
+            ]) &amp;&amp;
+            apply(label, node, []) === &quot;Copy as image&quot;
+          ) {
+            click = { event, used: false, expires: now() + 5000 };
+            return;
+          }
+        }
+      },
+      true,
+    );
+    globalThis.addEventListener(
+      &quot;visualization-copy-image&quot;,
+      (event) =&gt; {
+        const current = click;
+        if (
+          !current ||
+          current.used ||
+          !current.event.isTrusted ||
+          !apply(phase, current.event, [])
+        )
+          return;
+        current.used = true;
+        const { port1, port2 } = new Channel();
+        const receipt = new Promise((resolve, reject) =&gt; {
+          const timer = globalThis.setTimeout(() =&gt; {
+            port1.close();
+            resolve(false);
+          }, 5500);
+          port1.onmessage = ({ data }) =&gt; {
+            globalThis.clearTimeout(timer);
+            port1.close();
+            if (data !== true &amp;&amp; current !== click)
+              reject(new Error(&quot;Copy superseded&quot;));
+            else resolve(data === true ? undefined : false);
+          };
+        });
+        // In WebKit only a window message sent during the click, before PNG
+        // encoding or a MessagePort hop, carries the browser&#x27;s user gesture.
+        send(
+          {
+            type: &quot;dashboard-copy-image&quot;,
+            capability: initialGlobals.copyCapability,
+          },
+          &quot;*&quot;,
+          [port2],
+        );
+        event.detail.respondWith(receipt);
+        Promise.resolve(event.detail.png).then(
+          (png) =&gt;
+            port1.postMessage(
+              current === click &amp;&amp; now() &lt;= current.expires ? png : null,
+            ),
+          () =&gt; port1.postMessage(null),
+        );
+      },
+      true,
+    );
+  }
+  const openExternal = ({ href }) =&gt; {
+    if (globalThis.navigator.userActivation?.isActive === true) {
+      postToHost(&quot;open-external&quot;, { href });
+    }
+  };
+  const sendFollowUpMessage = ({ context, prompt, title }) =&gt; {
+    if (globalThis.navigator.userActivation?.isActive === true) {
+      postToHost(&quot;follow-up&quot;, { context, prompt, title });
+    }
+    return Promise.resolve();
+  };
+  /**
+   * @param {Record&lt;string, unknown&gt; | ((previous: Record&lt;string, unknown&gt; | null) =&gt; Record&lt;string, unknown&gt;)} next
+   * @returns {Promise&lt;void&gt;}
+   */
+  const setWidgetState = async (next) =&gt; {
+    const nextState = typeof next === &quot;function&quot; ? next(state) : next;
+    if (
+      nextState == null ||
+      typeof nextState !== &quot;object&quot; ||
+      isArray(nextState)
+    ) {
+      throw new TypeError(&quot;Widget state must be a JSON object&quot;);
+    }
+    const inputState = stringify(
+      nextState,
+      (_key, /** @type {unknown} */ value) =&gt; {
+        if (
+          typeof value === &quot;undefined&quot; ||
+          typeof value === &quot;function&quot; ||
+          typeof value === &quot;symbol&quot; ||
+          (typeof value === &quot;number&quot; &amp;&amp; !Number.isFinite(value))
+        ) {
+          throw new TypeError(&quot;Widget state must be a JSON object&quot;);
+        }
+        return value;
+      },
+    );
+    const parsedState = parse(inputState);
+    if (
+      parsedState == null ||
+      typeof parsedState !== &quot;object&quot; ||
+      isArray(parsedState)
+    ) {
+      throw new TypeError(&quot;Widget state must be a JSON object&quot;);
+    }
+    const storedState = {
+      modelContent: null,
+      privateContent: null,
+      ...parsedState,
+    };
+    const serializedState = stringify(storedState);
+    if (encode(serializedState).length &gt; 16 * 1024) {
+      throw new TypeError(
+        &quot;Widget state must be a JSON object of at most 16 KiB&quot;,
+      );
+    }
+    if (
+      hasOwn(storedState, &quot;imageIds&quot;) &amp;&amp;
+      (!isArray(storedState.imageIds) ||
+        storedState.imageIds.some(
+          (/** @type {unknown} */ id) =&gt; typeof id !== &quot;string&quot;,
+        ))
+    ) {
+      throw new TypeError(&quot;Widget state imageIds must be an array of strings&quot;);
+    }
+    if (storedState.imageIds?.length &gt; 0) {
+      throw Object.assign(
+        new TypeError(&quot;Visualization state does not support image attachments&quot;),
+        { code: -32602, data: { code: &quot;images_unsupported&quot; } },
+      );
+    }
+    state = storedState;
+    globalThis.openai.widgetState = state;
+    globalThis.dispatchEvent(
+      new CustomEvent(&quot;openai:set_globals&quot;, {
+        detail: { globals: { widgetState: state } },
+      }),
+    );
+    if (statePersistence === &quot;none&quot;) {
+      throw persistenceError();
+    }
+    const id = ++nextStateRequestId;
+    return new Promise((resolve, reject) =&gt; {
+      const timeout = globalThis.setTimeout(() =&gt; {
+        pendingStateWrites.delete(id);
+        reject(persistenceError());
+      }, 30_000);
+      pendingStateWrites.set(id, { resolve, reject, timeout, serializedState });
+      postToHost(&quot;widget-state-write&quot;, { id, state: serializedState });
+    });
+  };
+  const bindingElement = document.getElementById(&quot;codex-visualization-bindings&quot;);
+  const mockElement = document.getElementById(&quot;codex-connector-mocks&quot;);
+  const fileElement = document.getElementById(&quot;codex-preview-files&quot;);
+  const connectorGlobals = {};
+  if (bindingElement != null || mockElement != null || fileElement != null) {
+    const bindings = parse(bindingElement?.textContent ?? &quot;{}&quot;);
+    bindingElement?.remove();
+    const values = new Map();
+    for (const [name, binding] of Object.entries(bindings)) {
+      if (binding.type === &quot;json&quot;) values.set(name, structuredClone(binding.value));
+    }
+    const pending = [bindings];
+    while (pending.length) {
+      const object = pending.pop();
+      Object.freeze(object);
+      for (const child of Object.values(object)) {
+        if (child !== null &amp;&amp; typeof child === &quot;object&quot;) pending.push(child);
+      }
+    }
+    const updates = [];
+    if (mockElement != null) {
+      const mocks = Object.entries(parse(mockElement.textContent));
+      mockElement.remove();
+      for (const [name, value] of mocks) {
+        values.set(name, value);
+        updates.push({ name, revision: 1, state: &quot;ready&quot;, value: { type: &quot;json&quot;, value } });
+      }
+    }
+    if (fileElement != null) {
+      const files = parse(fileElement.textContent);
+      fileElement.remove();
+      const blobs = new Map();
+      const urls = [];
+      for (const [name, binding] of Object.entries(bindings)) {
+        if (binding.type !== &quot;file&quot; || !hasOwn(files, binding.path)) continue;
+        const file = files[binding.path];
+        let blob = blobs.get(binding.path);
+        if (blob == null) {
+          const bytes = Uint8Array.fromBase64?.(file.base64) ??
+            Uint8Array.from(atob(file.base64), (char) =&gt; char.charCodeAt(0));
+          blob = new Blob([bytes], { type: file.mimeType });
+          blobs.set(binding.path, blob);
+        }
+        const url = URL.createObjectURL(blob);
+        urls.push(url);
+        values.set(name, { name: file.name, blob, url });
+        updates.push({ name, revision: 1, state: &quot;ready&quot;, value: { type: &quot;file&quot;, ...file } });
+      }
+      globalThis.addEventListener(&quot;pagehide&quot;, (event) =&gt; {
+        // A persisted pagehide can restore this same document and its subscriptions.
+        if (event.persisted) return;
+        for (const url of urls) URL.revokeObjectURL(url);
+        urls.length = 0;
+      });
+    }
+    if (mockElement != null || fileElement != null) connectorGlobals.visualizationData = { updates };
+    connectorGlobals.visualization = {
+      get bindings() {
+        return bindings;
+      },
+      /** @param {string} name @param {(value: unknown) =&gt; void} callback */
+      onData(name, callback) {
+        if (typeof callback !== &quot;function&quot;) {
+          throw new TypeError(&quot;onData requires a callback&quot;);
+        }
+        try {
+          callback(values.get(name));
+        } catch (error) {
+          // oxlint-disable-next-line no-console -- Keep authored callback failures local.
+          console.error(&quot;Live visualization data callback failed&quot;, error);
+        }
+        // A static preview delivers the current value once per subscription.
+        return () =&gt; {};
+      },
+    };
+  }
+  const syncTheme = () =&gt; {
+    const theme = mediaQuery.matches ? &quot;dark&quot; : &quot;light&quot;;
+    root.dataset.theme = theme;
+    globalThis.openai = {
+      ...globalThis.openai,
+      ...connectorGlobals,
+      openExternal,
+      sendFollowUpMessage,
+      setWidgetState,
+      theme,
+      visualizationStyleVariables: {},
+      visualizationTheme: theme,
+      widgetState: state,
+      statePersistence,
+      stateModelContext: &quot;none&quot;,
+    };
+    globalThis.dispatchEvent(
+      new CustomEvent(&quot;openai:set_globals&quot;, {
+        detail: { globals: globalThis.openai },
+      }),
+    );
+  };
+  const sendHeight = () =&gt; {
+    postToHost(&quot;height&quot;, {
+      height: Math.ceil(
+        Math.max(
+          document.body.scrollHeight,
+          document.body.getBoundingClientRect().height,
+        ),
+      ),
+    });
+  };
+
+  globalThis.addEventListener(
+    &quot;message&quot;,
+    (event) =&gt; {
+      const data = apply(getMessageData, event, []);
+      const ports = apply(getMessagePorts, event, []);
+      const source = apply(getMessageSource, event, []);
+      if (
+        hostPort != null ||
+        source !== parentWindow ||
+        typeof data !== &quot;object&quot; ||
+        data?.type !== &quot;codex-visualization-initialize&quot; ||
+        !isArray(ports) ||
+        ports.length !== 1
+      ) {
+        return;
+      }
+      apply(stopMessagePropagation, event, []);
+      const nextHostPort = ports[0];
+      try {
+        apply(addHostMessageListener, nextHostPort, [
+          &quot;message&quot;,
+          (event) =&gt; {
+            const data = apply(getMessageData, event, []);
+            if (typeof data === &quot;object&quot; &amp;&amp; data?.type === &quot;measure&quot;) {
+              sendHeight();
+            } else if (
+              typeof data === &quot;object&quot; &amp;&amp;
+              data?.type === &quot;widget-state-result&quot;
+            ) {
+              /** @type {unknown} */
+              const id = data.id;
+              if (typeof id !== &quot;number&quot;) {
+                return;
+              }
+              const pending = pendingStateWrites.get(id);
+              if (pending != null) {
+                pendingStateWrites.delete(id);
+                globalThis.clearTimeout(pending.timeout);
+                if (data.ok === true) {
+                  pending.resolve();
+                } else {
+                  pending.reject(persistenceError());
+                }
+              }
+            }
+          },
+        ]);
+        apply(startHostPort, nextHostPort, []);
+      } catch {
+        return;
+      }
+      hostPort = nextHostPort;
+      for (const [id, { serializedState }] of pendingStateWrites) {
+        postToHost(&quot;widget-state-write&quot;, { id, state: serializedState });
+      }
+      sendHeight();
+    },
+    { capture: true },
+  );
+  document.currentScript?.remove();
+  mediaQuery.addEventListener(&quot;change&quot;, syncTheme);
+  globalThis.addEventListener(&quot;click&quot;, (event) =&gt; {
+    if (event.defaultPrevented) {
+      return;
+    }
+    let element = null;
+    if (event.target instanceof globalThis.Element) {
+      element = event.target;
+    } else if (event.target instanceof globalThis.Node) {
+      element = event.target.parentElement;
+    }
+    const link = element?.closest(&quot;a[href]&quot;);
+    const href = link?.getAttribute(&quot;href&quot;);
+    if (href == null) {
+      return;
+    }
+    if (href.startsWith(&quot;#&quot;)) {
+      let id;
+      try {
+        id = decodeURIComponent(href.slice(1));
+      } catch {
+        return;
+      }
+      const target = id.length === 0 ? root : document.getElementById(id);
+      if (
+        target == null ||
+        globalThis.navigator.userActivation?.isActive !== true
+      ) {
+        return;
+      }
+      event.preventDefault();
+      postToHost(&quot;scroll-to&quot;, {
+        top: target.getBoundingClientRect().top + globalThis.scrollY,
+      });
+      return;
+    }
+    event.preventDefault();
+    openExternal({ href });
+  });
+  new ResizeObserver(sendHeight).observe(document.body);
+  syncTheme();
+})();
+&lt;/script&gt;
+&lt;div id=&quot;eclipse-atlas&quot; lang=&quot;zh-CN&quot;&gt;
+  &lt;style&gt;
+    #eclipse-atlas {container-type:inline-size;--dim:color-mix(in srgb,var(--foreground) 72%,var(--background))}
+    #eclipse-atlas .ea-top,#eclipse-atlas .ea-head,#eclipse-atlas .ea-modes,#eclipse-atlas .ea-bottom {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    #eclipse-atlas .ea-top {justify-content:space-between;padding-right:84px;margin-bottom:14px}
+    #eclipse-atlas .ea-modes {gap:5px}
+    #eclipse-atlas .ea-pair {display:grid;grid-template-columns:minmax(0,1.29fr) minmax(0,1fr);gap:18px}
+    #eclipse-atlas .ea-head {min-height:40px;justify-content:space-between}
+    #eclipse-atlas .ea-secondary {color:var(--dim)}
+    #eclipse-atlas .ea-legend {display:flex;align-items:center;gap:5px;flex-wrap:wrap;color:var(--dim)}
+    #eclipse-atlas .ea-legend&gt;span {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+    #eclipse-atlas .ea-legend&gt;span+span {margin-left:7px}
+    #eclipse-atlas canvas {display:block;width:100%;user-select:none;-webkit-user-select:none}
+    #eclipse-atlas #ea-volume {touch-action:none;cursor:grab}
+    #eclipse-atlas #ea-volume:active {cursor:grabbing}
+    #eclipse-atlas #ea-flat {touch-action:pan-y}
+    #eclipse-atlas .ea-bottom {align-items:flex-start;gap:9px 15px;padding-top:13px;border-top:1px solid var(--border)}
+    #eclipse-atlas .ea-bottom&gt;label {flex:0 1 164px}
+    #eclipse-atlas .ea-desc {flex:1 1 290px;min-width:0;line-height:1.7}
+    #eclipse-atlas #ea-route {overflow-wrap:anywhere}
+    #eclipse-atlas .ea-mark {width:9px;height:9px;background:var(--viz-series-2);transform:rotate(45deg);margin:0 3px}
+    @container (max-width:708px) {
+      #eclipse-atlas .ea-pair {grid-template-columns:minmax(0,1fr);gap:4px}
+      #eclipse-atlas .ea-top {padding-right:0;margin-bottom:7px}
+      #eclipse-atlas .ea-top h3 {padding-right:40px}
+    }
+    @container (max-width:510px) {
+      #eclipse-atlas .ea-top {display:grid;justify-items:start}
+      #eclipse-atlas .ea-head {min-height:34px}
+      #eclipse-atlas .ea-bottom {gap:6px}
+    }
+  &lt;/style&gt;
+  &lt;div class=&quot;ea-top&quot;&gt;
+    &lt;h3&gt;月蚀迷城 &lt;span class=&quot;ea-secondary text-small&quot;&gt;　13 区&lt;/span&gt;&lt;/h3&gt;
+    &lt;div class=&quot;ea-modes&quot; id=&quot;ea-phases&quot; role=&quot;group&quot; aria-label=&quot;双塔近路开放进度&quot;&gt;
+      &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;true&quot;&gt;初访&lt;/button&gt;
+      &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;false&quot;&gt;时计塔已通&lt;/button&gt;
+      &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;false&quot;&gt;双塔已通&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;ea-pair&quot;&gt;
+    &lt;section&gt;
+      &lt;div class=&quot;ea-head&quot;&gt;
+        &lt;strong&gt;房间展开图&lt;/strong&gt;
+        &lt;div class=&quot;ea-legend text-small&quot;&gt;
+          &lt;span&gt;&lt;i class=&quot;ea-mark&quot;&gt;&lt;/i&gt;城门&lt;/span&gt;
+          &lt;span&gt;&lt;svg aria-hidden=&quot;true&quot; width=&quot;16&quot; height=&quot;16&quot; viewBox=&quot;0 0 16 16&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.4&quot; stroke-linejoin=&quot;round&quot; stroke-linecap=&quot;round&quot;&gt;&lt;path d=&quot;M4 7V5a4 4 0 0 1 8 0v2&quot;/&gt;&lt;rect x=&quot;2&quot; y=&quot;7&quot; width=&quot;12&quot; height=&quot;8&quot; rx=&quot;2&quot;/&gt;&lt;path d=&quot;M8 10v2&quot;/&gt;&lt;/svg&gt;近路关闭&lt;/span&gt;
+          &lt;span&gt;&lt;svg aria-hidden=&quot;true&quot; width=&quot;16&quot; height=&quot;16&quot; viewBox=&quot;0 0 16 16&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.4&quot; stroke-linejoin=&quot;round&quot; stroke-linecap=&quot;round&quot;&gt;&lt;path d=&quot;M4 13V2L1 5m3-3 3 3m5-2v11l-3-3m3 3 3-3&quot;/&gt;&lt;/svg&gt;已通&lt;/span&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+      &lt;canvas id=&quot;ea-flat&quot; class=&quot;cursor-interaction&quot; role=&quot;img&quot; aria-label=&quot;可选择的分区展开图。上方是相连的双塔与浮庭长桥。中部是同一地面的城门外墙、凯旋大道、礼拜堂和两座塔底。下方为酒窖、水脉和王族墓穴。&quot;&gt;&lt;/canvas&gt;
+    &lt;/section&gt;
+    &lt;section&gt;
+      &lt;div class=&quot;ea-head&quot;&gt;
+        &lt;strong&gt;3D 方位&lt;/strong&gt;
+        &lt;div class=&quot;ea-modes&quot; id=&quot;ea-views&quot; role=&quot;group&quot; aria-label=&quot;查看城堡空间位置&quot;&gt;
+          &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;true&quot;&gt;全城&lt;/button&gt;
+          &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;false&quot;&gt;地面&lt;/button&gt;
+          &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;false&quot;&gt;地下&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+      &lt;canvas id=&quot;ea-volume&quot; role=&quot;img&quot; aria-label=&quot;可拖动旋转的城堡体块。南侧是城门外墙，凯旋大道同层通向北侧礼拜堂、西北主塔和东侧时计塔，空中的花园与长桥为同一区。地下层展开显示。&quot;&gt;&lt;/canvas&gt;
+    &lt;/section&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;ea-bottom&quot;&gt;
+    &lt;label&gt;&lt;span class=&quot;sr-only&quot;&gt;从城门前往&lt;/span&gt;&lt;select id=&quot;ea-select&quot; class=&quot;form-select&quot;&gt;&lt;/select&gt;&lt;/label&gt;
+    &lt;div aria-live=&quot;polite&quot; aria-atomic=&quot;true&quot; class=&quot;ea-desc&quot;&gt;
+      &lt;div id=&quot;ea-detail&quot;&gt;&lt;/div&gt;
+      &lt;div id=&quot;ea-route&quot; class=&quot;text-small ea-secondary&quot;&gt;&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;script&gt;
+(()=&gt;{
+  const host=document.getElementById(&#x27;eclipse-atlas&#x27;)
+  const $=s=&gt;host.querySelector(s)
+  const canvas=$(&#x27;#ea-volume&#x27;),ctx=canvas.getContext(&#x27;2d&#x27;),plan=$(&#x27;#ea-flat&#x27;),g=plan.getContext(&#x27;2d&#x27;)
+  const modes=[...host.querySelectorAll(&#x27;#ea-views button&#x27;)],stages=[...host.querySelectorAll(&#x27;#ea-phases button&#x27;)]
+  const pick=$(&#x27;#ea-select&#x27;)
+  const {sin,cos,PI,sqrt,hypot,min,max,abs,round,floor}=Math,tau=2*PI
+  const mix=(a,b,t)=&gt;a.map((v,i)=&gt;v+(b[i]-v)*t)
+  const sub=(a,b)=&gt;a.map((v,i)=&gt;v-b[i]),dot=(a,b)=&gt;a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+  const cross=(a,b)=&gt;[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+  const unit=a=&gt;{const l=hypot(...a)||1;return a.map(x=&gt;x/l)},clip=(x,a,b)=&gt;max(a,min(x,b))
+  const names=[&#x27;全城总览&#x27;,&#x27;月下回廊&#x27;,&#x27;凯旋大道&#x27;,&#x27;猩红酒窖&#x27;,&#x27;礼拜堂&#x27;,&#x27;主塔下层&#x27;,&#x27;时计塔下层&#x27;,&#x27;地下水脉&#x27;,&#x27;王族墓穴&#x27;,&#x27;藏书库&#x27;,&#x27;舞踏馆&#x27;,&#x27;时计塔上层&#x27;,&#x27;浮庭长桥&#x27;,&#x27;主塔上层&#x27;]
+  const short=[&#x27;总览&#x27;,&#x27;外墙&#x27;,&#x27;大道&#x27;,&#x27;酒窖&#x27;,&#x27;礼拜堂&#x27;,&#x27;主塔下&#x27;,&#x27;钟塔下&#x27;,&#x27;水脉&#x27;,&#x27;墓穴&#x27;,&#x27;书库&#x27;,&#x27;舞踏馆&#x27;,&#x27;钟塔上&#x27;,&#x27;浮庭桥&#x27;,&#x27;主塔上&#x27;]
+  const note=[&#x27;&#x27;,&#x27;南侧城门外墙。穿门平接大道，向下进入酒窖。&#x27;,&#x27;从南门直望礼拜堂。西支到主塔，东支到时计塔，全程同层。&#x27;,&#x27;外墙地基下。沿运酒道向城堡深处接入地下水脉。&#x27;,&#x27;大道北端。沿唱诗席的楼梯上行，进入后殿的藏书库。&#x27;,&#x27;西北塔基。守陵道向下通往王族墓穴。&#x27;,&#x27;东侧塔基。排水闸与水脉东端相通。&#x27;,&#x27;酒窖北面。西通王族墓穴，东接时计塔底的排水闸。&#x27;,&#x27;主塔地基下。守陵道把西侧地下通路接回地面。&#x27;,&#x27;礼拜堂后上方。穿过高书架之间的夹层，抵达舞踏馆。&#x27;,&#x27;内城东翼。沿乐师楼的外梯绕进时计塔上层。&#x27;,&#x27;钟面后方。西门通往浮庭长桥。&#x27;,&#x27;西高东低，折返石阶衔接两处断口。桥心的浮游庭院向北退入双塔之间。&#x27;,&#x27;西北主塔的最上阶。王座厅俯瞰长桥和城门。&#x27;]
+  const presets=[[-.16,.44],[0,PI/2],[0,PI/2]]
+  const atGrade=[1,2,4,5,6],below=[3,7,8]
+  let phase=0,view=0,chosen=0,[yaw,pitch]=presets[0],W,H,dpi,scene,hit,boxes=[]
+  let pw,ph,cell,ox2,oy2,route=[]
+  // Each area starts with its label room. Positions on this chart are unfolded.
+  const rooms=[[],
+    [[24,26,8,3],[20,26,4,2],[15,26,5,2],[11,26,4,2],[9,25,2,4],[13,28,3,1],[18,25,2,1],[22,28,2,1],[32,26,4,2],[36,26,5,2],[41,26,4,2],[45,25,2,4],[40,28,3,1],[36,25,2,1],[32,28,2,1]],
+    [[23,22,10,2],[26,24,4,2],[13,22,4,2],[17,22,6,2],[15,20,2,2],[18,24,3,1],[33,22,6,2],[39,22,4,2],[39,20,2,2],[35,24,3,1]],
+    [[22,31,9,4],[26,29,4,2],[20,30,6,1],[18,30,2,4],[20,32,2,2],[16,32,2,1],[17,34,3,1],[19,35,4,2],[23,35,4,1],[25,36,4,1],[27,35,4,1],[30,30,4,1],[31,31,2,2],[31,33,3,2],[32,35,2,2]],
+    [[24,17,8,5],[20,18,4,3],[32,18,4,3],[21,17,2,1],[33,17,2,1],[19,18,1,2],[36,18,1,2]],
+    [[3,19,8,4],[6,17,3,2],[3,17,3,2],[1,16,2,3],[1,19,2,4],[0,21,1,1],[1,23,2,3],[3,23,4,2],[4,25,2,3],[7,23,4,2],[11,21,2,3],[11,19,2,2],[10,17,3,2],[12,16,2,1]],
+    [[45,19,8,4],[43,20,2,4],[43,18,2,2],[45,17,3,2],[48,17,3,2],[51,18,2,1],[53,16,2,3],[53,19,2,6],[55,22,1,2],[49,23,4,2],[49,25,2,3],[45,23,3,2],[52,25,2,1]],
+    [[39,32,9,4],[34,33,3,2],[37,32,2,2],[36,35,2,3],[38,36,4,2],[42,36,3,1],[39,30,4,2],[38,30,1,1],[45,30,5,2],[48,28,3,2],[48,32,2,2],[50,30,3,2],[52,28,3,2],[53,30,2,5],[50,34,3,1],[47,36,3,2],[50,36,4,2],[52,38,2,2],[45,38,7,2],[41,38,4,1],[36,38,5,2],[31,38,5,1],[28,38,3,2],[22,38,6,2],[19,38,3,1],[15,38,4,2],[16,37,2,1]],
+    [[4,31,8,4],[4,28,2,3],[2,29,2,3],[2,32,2,5],[0,34,2,2],[6,29,3,1],[7,30,3,1],[12,30,2,4],[14,30,2,1],[12,34,3,2],[4,35,2,3],[6,37,4,1],[7,35,3,1],[10,36,3,3],[13,37,2,3],[8,39,4,1]],
+    [[20,11,8,4],[15,10,2,6],[17,10,3,2],[17,13,3,2],[17,15,6,1],[20,9,5,2],[25,10,4,1],[28,11,2,4],[23,15,4,1],[27,15,3,2],[30,13,1,2],[13,12,2,1],[15,9,3,1]],
+    [[33,11,7,4],[31,11,2,2],[31,13,2,3],[33,9,4,2],[37,10,3,1],[40,10,2,3],[40,13,2,4],[33,15,4,2],[37,15,3,2],[38,9,1,1]],
+    [[44,5,8,4],[42,5,2,2],[42,7,2,5],[44,9,3,2],[47,9,3,3],[48,12,3,1],[50,9,2,2],[52,4,2,7],[54,7,2,2],[44,2,2,3],[46,1,4,2],[46,3,4,2],[50,3,2,2],[47,0,2,1],[53,11,2,1]],
+    [[24,3,8,4],[14,5,5,2],[19,5,5,2],[32,5,5,2],[37,5,5,2],[18,3,3,2],[16,2,4,1],[22,4,2,1],[25,1,2,2],[27,0,3,2],[29,2,2,1],[33,3,2,2],[35,2,4,2],[38,4,2,1],[26,7,4,1]],
+    [[4,4,8,4],[2,3,2,7],[4,2,2,2],[6,0,4,3],[6,3,4,1],[10,1,3,3],[0,6,2,2],[12,5,2,2],[12,7,2,3],[9,8,3,2],[4,8,5,2],[6,10,3,2],[3,10,2,1],[11,10,2,1]]
+  ]
+  // Openings at grid edges connect exactly two regions. The last two are the lifts.
+  const gates=[
+    [1,2,27.5,26],[1,3,27.5,29],[2,4,27.5,22],[2,5,13,22.5],[2,6,43,22.5],
+    [3,7,34,33.5],[7,6,49.5,28],[7,8,15,38.5],[8,5,4.5,28],
+    [4,9,27.5,17],[9,10,31,13.5],[10,11,42,11.5],[11,12,42,5.5],[12,13,14,5.5],
+    [6,11,49.5,13,1,17],[5,13,7.5,12,2,17]
+  ]
+  const key=(x,y)=&gt;x+64*y
+  const tile=[],junctions=[],edges=[],inside=[],adj=new Map()
+  let num=0
+  rooms.forEach((group,area)=&gt;group.forEach(([x,y,w,h])=&gt;{
+    const block=++num
+    for(let i=x;i&lt;x+w;i++)for(let j=y;j&lt;y+h;j++){
+      tile[key(i,j)]={area,block,x:i,y:j}
+      adj.set(key(i,j),[])
+    }
+  }))
+  function join(a,b){adj.get(a).push(b);adj.get(b).push(a)}
+  const shares=new Map()
+  tile.forEach(({area,block,x,y},a)=&gt;{
+    for(const [dx,dy] of [[0,1],[1,0],[-1,0],[0,-1]]){
+      const b=key(x+dx,y+dy),other=tile[b]
+      if(other&amp;&amp;b&lt;a)continue
+      if(other?.block===block){join(a,b);continue}
+      const edge={x:x+.5+.5*dx,y:y+.5+.5*dy,dx,dy,a,b,outer:other?.area!==area}
+      edges.push(edge)
+      if(edge.outer)continue
+      const k=block+&#x27;-&#x27;+other.block
+      if(!shares.has(k))shares.set(k,[])
+      shares.get(k).push(edge)
+    }
+  })
+  for(const list of shares.values()){
+    const opening=list[floor(list.length*.5)]
+    inside.push(opening)
+    join(opening.a,opening.b)
+  }
+  for(const [a,b,x,y,s=0,Y=y] of gates){
+    const k=key(floor(x-.01),floor(y-.01)),l=key(floor(x),floor(Y))
+    junctions.push({a,b,x,y,Y,s,k,l})
+  }
+  // Minimise district transitions before choosing a walk through the rooms.
+  function trace(start,end,neighbours){
+    const prev=new Map([[start,-1]]),queue=[start]
+    for(const p of queue){
+      if(p===end)break
+      for(const next of neighbours(p))if(!prev.has(next)){
+        queue.push(next);prev.set(next,p)
+      }
+    }
+    if(!prev.has(end))return []
+    const seq=[]
+    for(let p=end;p!==-1;p=prev.get(p))seq.push(p)
+    return seq.reverse()
+  }
+  const centre=i=&gt;{
+    const [x,y,w,h]=rooms[i][0]
+    return key(x+floor((w-1)/2),y+floor((h-1)/2))
+  }
+  const entry=key(27,28)
+  let path=[]
+  function itinerary(){
+    const active=junctions.filter(j=&gt;j.s&lt;=phase)
+    route=trace(1,chosen||13,i=&gt;active.filter(j=&gt;j.a===i||j.b===i).map(j=&gt;j.a===i?j.b:j.a))
+    let p=entry
+    path=[]
+    for(let i=0;i&lt;route.length;i++){
+      const from=route[i],to=route[i+1]
+      const gate=active.find(j=&gt;j.a===from&amp;&amp;j.b===to||j.b===from&amp;&amp;j.a===to)
+      let dst=centre(from)
+      if(gate)dst=tile[gate.k].area===from?gate.k:gate.l
+      path.push(...trace(p,dst,k=&gt;adj.get(k)))
+      if(gate)p=dst===gate.k?gate.l:gate.k
+    }
+  }
+  const probe=document.createElement(&#x27;span&#x27;)
+  probe.hidden=true
+  host.append(probe)
+  let bg,fg,ink,dark,white,deep,region,tones,flatInk,flatBg
+  const rgb=(c,a=1)=&gt;&#x27;rgba(&#x27;+c.map(round).join(&#x27;,&#x27;)+&#x27;,&#x27;+a+&#x27;)&#x27;
+  function readColor(k){
+    probe.style.color=&#x27;var(--&#x27;+k+&#x27;)&#x27;
+    ctx.setTransform(1,0,0,1,0,0)
+    ctx.fillStyle=getComputedStyle(probe).color
+    ctx.fillRect(0,0,1,1)
+    return [...ctx.getImageData(0,0,1,1).data].slice(0,3)
+  }
+  function theme(){
+    bg=readColor(&#x27;background&#x27;);fg=readColor(&#x27;foreground&#x27;)
+    dark=bg[1]&lt;fg[1]
+    ink=mix(fg,bg,.23)
+    white=dark?fg:bg;deep=dark?bg:fg
+    const [blue,orange,green,pink,purple,cyan]=[1,2,3,4,5,6].map(i=&gt;readColor(&#x27;viz-series-&#x27;+i))
+    const gold=mix(orange,readColor(&#x27;yellow&#x27;),.46),red=readColor(&#x27;red&#x27;)
+    const steel=mix(blue,purple,.38)
+    const tinted=(c,t)=&gt;mix(c,deep,t)
+    flatBg=mix(bg,steel,dark?.115:.055)
+    flatInk=mix(fg,steel,.23)
+    region=[flatBg,tinted(blue,.17),tinted(gold,.05),tinted(mix(red,pink,.42),.18),purple,
+        tinted(mix(pink,purple,.55),.29),tinted(cyan,.25),mix(blue,cyan,.54),
+        tinted(mix(purple,cyan,.48),.35),mix(purple,blue,.5),pink,cyan,green,mix(red,pink,.15)]
+    tones={base:mix(white,steel,dark?.29:.135),brass:gold,light:mix(white,gold,.3),
+      iron:mix(deep,steel,.16),trim:mix(white,steel,.1),conduit:tinted(steel,.52)}
+    for(let i=1;i&lt;names.length;i++){
+      tones[&#x27;a&#x27;+i]=mix(region[i],white,.22)
+      tones[&#x27;r&#x27;+i]=tinted(region[i],.16)
+    }
+  }
+  const focusArea=i=&gt;chosen&gt;0&amp;&amp;i===chosen
+  function setFont(c,size,weight=500){
+    c.font=weight+&#x27; &#x27;+size+&#x27;px -apple-system,&quot;PingFang SC&quot;,&quot;Microsoft YaHei&quot;,system-ui,sans-serif&#x27;
+    c.textBaseline=&#x27;middle&#x27;;c.textAlign=&#x27;center&#x27;
+  }
+  function line(c,points,color,width=1,dashes=[]){
+    c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dashes);c.beginPath()
+    points.forEach(([x,y],k)=&gt;k?c.lineTo(x,y):c.moveTo(x,y))
+    c.stroke();c.setLineDash([])
+  }
+  function roundBox(c,x,y,w,h,r,fill){
+    c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()
+  }
+  function signal(c,x,y,num,r){
+    const opened=phase&gt;=num,col=opened?region[12]:mix(region[13],region[2],.25)
+    c.save();c.translate(x,y);c.scale(r/10,r/10);c.lineJoin=&#x27;round&#x27;
+    c.beginPath();c.arc(0,0,10,0,tau);c.fillStyle=rgb(bg);c.fill()
+    c.strokeStyle=rgb(mix(col,fg,.19));c.lineWidth=1.35;c.stroke()
+    if(opened){
+      line(c,[[-3.6,-2],[0,-6],[3.6,-2]],rgb(ink),1.45)
+      line(c,[[0,-5],[0,5]],rgb(ink),1.45)
+      line(c,[[-3.6,2],[0,6],[3.6,2]],rgb(ink),1.45)
+    }else{
+      c.beginPath();c.arc(0,-2,3,PI,2*PI);c.lineTo(3,0);c.lineTo(-3,0);c.closePath()
+      c.strokeStyle=rgb(ink);c.lineWidth=1.6;c.stroke()
+      roundBox(c,-4.65,-1.6,9.3,6.8,1.25,rgb(ink))
+      c.beginPath();c.arc(0,1.4,1.12,0,tau);c.fillStyle=rgb(bg);c.fill()
+    }
+    c.restore()
+  }
+  function drawFlat(){
+    g.setTransform(dpi,0,0,dpi,0,0)
+    g.clearRect(0,0,pw,ph)
+    const tx=x=&gt;ox2+cell*x,ty=y=&gt;oy2+cell*y
+    const base=rgb(flatBg)
+    roundBox(g,0,2,pw,ph-4,10,base)
+    g.fillStyle=rgb(flatInk,.13)
+    for(let x=0;x&lt;=56;x+=2)for(let y=0;y&lt;=40;y+=2)
+      g.fillRect(tx(x)-.5,ty(y)-.5,1.07,1.07)
+    const drawTint=i=&gt;{
+      const muted=chosen&amp;&amp;i!==chosen&amp;&amp;!route.includes(i)
+      return mix(region[i],flatBg,muted?.7:chosen&amp;&amp;i!==chosen?.26:dark?.08:.07)
+    }
+    rooms.forEach((group,i)=&gt;{
+      const tint=drawTint(i)
+      g.fillStyle=rgb(tint)
+      for(const [x,y,w,h] of group)
+        g.fillRect(tx(x)-.11,ty(y)-.11,w*cell+.22,h*cell+.22)
+    })
+    const boundary=clip(cell*.157,.98,1.95)
+    function mark(edge,size,color,w){
+      const {x,y,dx,dy}=edge,v=cell*size*.5
+      line(g,[[tx(x)-v*dy,ty(y)-v*dx],[tx(x)+v*dy,ty(y)+v*dx]],color,w)
+    }
+    g.lineCap=&#x27;square&#x27;
+    for(const e of edges)mark(e,1,e.outer?base:rgb(flatBg,.83),e.outer?boundary:boundary*.65)
+    for(const e of inside)mark(e,.42,rgb(drawTint(tile[e.a].area)),boundary*.98)
+    if(chosen)for(const e of edges)if(e.outer&amp;&amp;(tile[e.a].area===chosen||tile[e.b]?.area===chosen))
+      mark(e,1,rgb(fg),max(1.1,boundary*.85))
+    g.lineCap=&#x27;butt&#x27;
+    for(const {x,y,Y,s} of junctions){
+      if(s){
+        for(const a of [-1,1])line(g,[[tx(x+a*.36),ty(y)],[tx(x+a*.36),ty(Y)]],
+          rgb(s&lt;=phase?ink:flatInk,.68),1.3,phase&lt;s?[3,3]:[])
+      }else{
+        const dx=Number.isInteger(x)?1:0,dy=1-dx
+        const door=[[tx(x-dx*.31),ty(y-dy*.31)],[tx(x+dx*.31),ty(y+dy*.31)]]
+        line(g,door,rgb(fg),cell*.48)
+        line(g,door,rgb(bg),cell*.23)
+      }
+    }
+    const trail=path.map(k=&gt;[tx(tile[k].x+.5),ty(tile[k].y+.5)])
+    if((chosen||!view)&amp;&amp;trail.length){
+      g.lineJoin=&#x27;round&#x27;
+      line(g,trail,rgb(deep,chosen?.72:.57),max(2.8,cell*.41))
+      line(g,trail,rgb(white),max(1.35,cell*.21))
+    }
+    for(let i=1;i&lt;rooms.length;i++){
+      const [x,y,w,h]=rooms[i][0],midX=tx(x+w*.5),midY=ty(y+h*.5)
+      const fs=clip(cell*1.25,11,14)
+      let label=names[i]
+      setFont(g,fs,chosen===i?700:600)
+      if(g.measureText(label).width&gt;w*cell+1)label=short[i]
+      const tint=drawTint(i)
+      const darkText=tint[0]*.28+tint[1]*.57+tint[2]*.15&gt;147
+      const width=g.measureText(label).width
+      const bgHeight=min(h*cell-1,fs+4)
+      roundBox(g,midX-width/2-1.5,midY-bgHeight/2,width+3,bgHeight,1.4,rgb(tint))
+      g.fillStyle=rgb(darkText?deep:white)
+      g.fillText(label,midX,midY+.5)
+    }
+    for(const {s,x,y,Y} of junctions)if(s)
+      signal(g,tx(x),ty((y+Y)*.5),s,clip(cell*.97,8,11))
+    const gateX=tx(27.5),gateY=ty(28.84)
+    g.save();g.translate(gateX,gateY);g.rotate(PI*.25)
+    const rr=clip(cell*.81,5.6,10)
+    g.fillStyle=rgb(deep);g.fillRect(-rr*.65,-rr*.65,rr*1.3,rr*1.3)
+    g.fillStyle=rgb(tones.brass);g.fillRect(-rr*.47,-rr*.47,rr*.94,rr*.94)
+    g.restore()
+    if(pw&gt;440){
+      setFont(g,11,500);g.fillStyle=rgb(ink)
+      g.fillText(&#x27;城门层&#x27;,tx(2.9),ty(14.3))
+      g.fillText(&#x27;地下&#x27;,tx(1.7),ty(28.1))
+    }
+  }
+  const sun=unit([-.68,1,.52])
+  let mesh,id
+  function face(col,a,b,c,d){
+    const n=unit(cross(sub(b,a),sub(c,a)))
+    const light=.74+.29*abs(dot(n,sun))+.08*abs(n[1])
+    const value=col===&#x27;light&#x27;?1.13:light
+    mesh.faces.push([a,b,c,col,value,id])
+    if(d)mesh.faces.push([a,c,d,col,value,id])
+  }
+  function stitch(col,a,b,ends=true){
+    const n=a.length
+    for(let i=0;i&lt;n;i++){
+      const j=(i+1)%n
+      face(col,a[i],a[j],b[j],b[i])
+      if(ends&amp;&amp;i&gt;0&amp;&amp;i&lt;n-1){
+        face(col,a[0],a[i],a[j])
+        face(col,b[0],b[i],b[j])
+      }
+    }
+  }
+  function rect(x,y,z,w,d,t=0){
+    return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=&gt;[x+u*w*cos(t)/2-v*d*sin(t)/2,y,z+u*w*sin(t)/2+v*d*cos(t)/2])
+  }
+  function slab(c,x,y,z,w,h,d,t=0,W=w,D=d){
+    stitch(c,rect(x,y,z,w,d,t),rect(x,y+h,z,W,D,t))
+  }
+  function circle(x,y,z,r,n=12,t=0,rz=r){
+    return Array.from({length:n},(_,i)=&gt;[x+cos(i*tau/n+t)*r,y,z+sin(i*tau/n+t)*rz])
+  }
+  function roundel(c,x,y,z,r,h,R=r,n=12,t=0){
+    stitch(c,circle(x,y,z,r,n,t),circle(x,y+h,z,R,n,t))
+  }
+  function rod(c,a,b,r,n=4,end=r){
+    const dir=unit(sub(b,a)),u=unit(cross(dir,abs(dir[1])&gt;.93?[1,0,0]:[0,1,0])),v=cross(dir,u)
+    const section=(o,R)=&gt;Array.from({length:n},(_,i)=&gt;{
+      const k=tau*(i+.5)/n,cs=cos(k)*R,sn=sin(k)*R
+      return o.map((q,j)=&gt;q+u[j]*cs+v[j]*sn)
+    })
+    stitch(c,section(a,r),section(b,end))
+  }
+  function ringFace(c,x,y,z,r,w,t=0,n=24){
+    const p=(i,R)=&gt;[x+R*cos(i*tau/n)*cos(t),y+R*sin(i*tau/n),z+R*cos(i*tau/n)*sin(t)]
+    for(let i=0;i&lt;n;i++)face(c,p(i,r),p(i+1,r),p(i+1,r-w),p(i,r-w))
+  }
+  // X is east, Y is up. The basement is lowered for the cutaway.
+  const basement=-94
+  const pins=[null,[0,17,78],[13,1.8,18],[0,basement+17,65],[-10,10,-3],
+    [-73,17,-23],[73,14,9],[6,basement+10,20],[-73,basement+25,-44],
+    [-26,46,-36],[37,35,-22],[86,77,8],[0,80,-34],[-73,99,-24]]
+  function makeScene(view){
+    mesh={faces:[]}
+    id=0
+    if(view!==2){
+      slab(&#x27;base&#x27;,0,-4,0,194,4,162)
+      id=1
+      slab(&#x27;a1&#x27;,0,0,72,190,13,14)
+      slab(&#x27;r1&#x27;,0,13,72,192,2,15)
+      for(const x of [-88,-13,13,88]){
+        slab(&#x27;a1&#x27;,x,0,71,13,19,19)
+        slab(&#x27;r1&#x27;,x,19,71,14,7,20,0,7,12)
+      }
+      slab(&#x27;r1&#x27;,0,14,72,18,4,15)
+      slab(&#x27;iron&#x27;,0,0,79.3,10,11,1)
+      slab(&#x27;brass&#x27;,0,13.5,79.6,4,2.5,1)
+      id=2
+      slab(&#x27;a2&#x27;,0,0,31,17,1.1,69)
+      slab(&#x27;a2&#x27;,0,0,18,160,1.15,15)
+      slab(&#x27;a2&#x27;,-73,0,-3,14,1.2,42)
+      slab(&#x27;a2&#x27;,73,0,13,14,1.2,11)
+      roundel(&#x27;r2&#x27;,0,1.2,18,12,.65,12,8)
+      roundel(&#x27;light&#x27;,0,1.85,18,7,.35,7,8)
+      id=4
+      slab(&#x27;a4&#x27;,0,0,-19,32,24,32)
+      slab(&#x27;r4&#x27;,0,24,-19,34,16,34,0,2,34)
+      slab(&#x27;r4&#x27;,0,0,-19,52,17,13)
+      slab(&#x27;iron&#x27;,0,0,-2.8,8,12,1)
+      ringFace(&#x27;light&#x27;,0,20,-2.8,4,1.5)
+      for(const [i,x,z,d] of [[5,-73,-44,42],[6,73,-9,36]]){
+        id=i
+        slab(&#x27;a&#x27;+i,x,0,z,38,30,d)
+        slab(&#x27;r&#x27;+i,x,30,z,40,3,d+2)
+        slab(&#x27;r&#x27;+i,x,0,z+d/2,8,17,1.1)
+      }
+      if(view===0){
+        id=13
+        slab(&#x27;a13&#x27;,-73,33,-44,33,72,37)
+        slab(&#x27;r13&#x27;,-73,103,-44,38,4,40)
+        slab(&#x27;r13&#x27;,-73,107,-44,38,33,40,0,3,4)
+        roundel(&#x27;brass&#x27;,-73,140,-44,1.6,8,0,6)
+        for(const x of [-88,-58]){
+          roundel(&#x27;a13&#x27;,x,76,-28,4.5,24,4.5,8)
+          roundel(&#x27;r13&#x27;,x,100,-28,5,15,0,8)
+        }
+        id=11
+        slab(&#x27;a11&#x27;,73,33,-9,32,58,33)
+        slab(&#x27;r11&#x27;,73,91,-9,37,4,38)
+        slab(&#x27;r11&#x27;,73,95,-9,37,19,38,0,8,9)
+        roundel(&#x27;brass&#x27;,73,114,-9,2,9,0,6)
+        ringFace(&#x27;brass&#x27;,73,77,7.9,11,11)
+        ringFace(&#x27;light&#x27;,73,77,8.3,9.1,9.1)
+        rod(&#x27;iron&#x27;,[73,77,9],[73,84,9],1)
+        rod(&#x27;iron&#x27;,[73,77,9],[78,74,9],1)
+        id=9
+        slab(&#x27;a9&#x27;,-15,0,-52,51,44,33)
+        slab(&#x27;r9&#x27;,-15,44,-52,52,11,34,0,41,14)
+        slab(&#x27;r9&#x27;,-2,13,-36,15,5,9)
+        id=10
+        slab(&#x27;a10&#x27;,33,0,-39,42,37,32)
+        slab(&#x27;r10&#x27;,33,37,-39,44,8,33,0,37,17)
+        slab(&#x27;a10&#x27;,11,28,-45,8,5,11)
+        slab(&#x27;r10&#x27;,54,36,-24,14,4,12)
+        id=12
+        const spans=[[-60,90,-42],[-40,90,-39],[-26,84,-36],[-35,78,-23],[-12,78,-31],
+          [13,78,-31],[30,78,-25],[40,72,-30],[33,66,-15],[61,66,-12]]
+        for(let j=1;j&lt;spans.length;j++){
+          const [x,y,z]=spans[j-1],[X,Y,Z]=spans[j]
+          const n=y===Y?1:5,tilt=Math.atan2(Z-z,X-x),len=hypot(X-x,Z-z)/n
+          for(let k=0;k&lt;n;k++){
+            const t=(k+.5)/n,h=y+(Y-y)*t
+            slab(&#x27;r12&#x27;,x+(X-x)*t,h-4,z+(Z-z)*t,len+1,4,8,tilt)
+            slab(&#x27;a12&#x27;,x+(X-x)*t,h,z+(Z-z)*t,len+1,1.5,9,tilt)
+          }
+          roundel(&#x27;r12&#x27;,X,Y-10,Z,1,7,4,6)
+        }
+        roundel(&#x27;r12&#x27;,0,67,-34,6,10,17,10)
+        roundel(&#x27;a12&#x27;,0,77,-34,17,3,17,10)
+        for(const [x,z,h] of [[-10,-35,12],[-4,-42,16],[8,-40,11],[11,-30,8],[-6,-26,8]])
+          roundel(&#x27;r12&#x27;,x,79,z,3.9,h,0,7)
+      }
+    }
+    if(view!==1){
+      const y=basement
+      if(view===2)slab(&#x27;base&#x27;,0,y-4,0,194,4,162)
+      id=7
+      slab(&#x27;a7&#x27;,0,y,-1,21,9,98)
+      slab(&#x27;a7&#x27;,-31,y,-44,66,9,18)
+      slab(&#x27;a7&#x27;,36,y,7,73,9,17)
+      slab(&#x27;a7&#x27;,73,y,-4,18,9,39)
+      for(const [x,z,w,d] of [[0,2,8,94],[-34,-44,68,8],[37,7,74,8],[73,-3,8,28]])
+        slab(&#x27;r7&#x27;,x,y+9,z,w,1,d)
+      id=8
+      slab(&#x27;a8&#x27;,-73,y,-44,40,18,42)
+      slab(&#x27;r8&#x27;,-73,y+18,-44,42,7,44,0,29,31)
+      id=3
+      slab(&#x27;a3&#x27;,0,y,63,98,17,31)
+      for(const x of [-35,0,35])slab(&#x27;r3&#x27;,x,y+17,63,27,2,27)
+    }
+    return pack(mesh.faces)
+  }
+  function basis(yaw,pitch){
+    const left=[cos(yaw),0,-sin(yaw)]
+    const towards=[sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)]
+    return [left,cross(towards,left),towards]
+  }
+  const lightAxis=basis(Math.atan2(sun[0],sun[2]),Math.asin(sun[1]))
+  const shadowN=1024
+  function pack(faces){
+    const map=new Map(),points=[],ix=[],mats=[],areas=[],light=[]
+    for(const [a,b,c,mat,l,area] of faces){
+      for(const v of [a,b,c]){
+        if(!map.has(v)){map.set(v,points.length);points.push(...v)}
+        ix.push(map.get(v))
+      }
+      areas.push(area);mats.push(mat);light.push(l)
+    }
+    const geom={xyz:new Float32Array(points),proj:new Float32Array(points.length),ix:new Uint32Array(ix),areas:new Uint8Array(areas),mats,light}
+    geom.sunCam=project(geom,lightAxis,shadowN,shadowN,6,6)
+    geom.depth=rasterize(geom,shadowN,shadowN,null)
+    return geom
+  }
+  function project(geom,axes,w,h,mx,my){
+    const {xyz:v,proj:p}=geom,[a,b,c]=axes
+    let x0=1e6,x1=-1e6,y0=1e6,y1=-1e6
+    for(let i=0;i&lt;v.length;i+=3){
+      const x=v[i],y=v[i+1],z=v[i+2]
+      const px=p[i]=a[0]*x+a[2]*z,py=p[i+1]=-b[0]*x-b[1]*y-b[2]*z
+      p[i+2]=c[0]*x+c[1]*y+c[2]*z
+      x0=min(x0,px);x1=max(x1,px);y0=min(y0,py);y1=max(y1,py)
+    }
+    const scale=min((w-2*mx)/(x1-x0),(h-2*my)/(y1-y0))
+    const ox=(w-(x0+x1)*scale)/2,oy=(h-(y0+y1)*scale)/2
+    for(let i=0;i&lt;p.length;i+=3){
+      p[i]=p[i]*scale+ox;p[i+1]=p[i+1]*scale+oy
+    }
+    return {axes,ox,oy,scale}
+  }
+  function rasterize(geo,w,h,idx){
+    const zbuf=new Float32Array(w*h).fill(-1e4)
+    const {proj:p,ix}=geo
+    for(let k=0;k&lt;ix.length;k+=3){
+      const a=ix[k],b=ix[k+1],c=ix[k+2]
+      const x=p[a],y=p[a+1],z=p[a+2]
+      const bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1]
+      const left=Math.ceil(min(x,bx,cx)),right=floor(max(x,bx,cx)),top=Math.ceil(min(y,by,cy)),end=floor(max(y,by,cy))
+      if(right&lt;left||end&lt;top)continue
+      const u=bx-x,v=by-y,s=cx-x,t=cy-y,area=u*t-v*s
+      if(abs(area)&lt;1e-7)continue
+      const ax=t/area,ay=-s/area,dx=-v/area,dy=u/area
+      const az=p[b+2]-z,bz=p[c+2]-z
+      for(let r=top;r&lt;=end;r++){
+        let g=ax*(left-x)+ay*(r-y),j=dx*(left-x)+dy*(r-y)
+        for(let q=r*w+left,last=r*w+right;q&lt;=last;q++,g+=ax,j+=dx){
+          if(g&lt;-.00001||j&lt;-.00001||g+j&gt;1.00001)continue
+          const d=z+az*g+bz*j
+          if(d&lt;zbuf[q])continue
+          zbuf[q]=d
+          if(idx)idx[q]=k/3+1
+        }
+      }
+    }
+    return zbuf
+  }
+  const cache=[]
+  let screen,fit,paint=document.createElement(&#x27;canvas&#x27;)
+  const pixels=paint.getContext(&#x27;2d&#x27;)
+  function render(fast=false){
+    scene=cache[view]??=makeScene(view)
+    const w=round(W*(fast?1:W&lt;490?3:2)),h=round(w*H/W),factor=w/W
+    paint.width=w;paint.height=h
+    const axes=basis(yaw,pitch)
+    const hpad=min(W*.18,76)*factor
+    const vpad=24*factor
+    fit=project(scene,axes,w,h,hpad,vpad)
+    const {ox,oy,scale}=fit
+    screen=p=&gt;[(ox+dot(axes[0],p)*scale)/factor,(oy-dot(axes[1],p)*scale)/factor]
+    const map=new Uint32Array(w*h)
+    const z=rasterize(scene,w,h,map)
+    const frame=pixels.createImageData(w,h),data=frame.data
+    const palette=new Uint8ClampedArray(scene.mats.length*3)
+    for(let k=0;k&lt;scene.mats.length;k++){
+      const tone=tones[scene.mats[k]],emphasis=focusArea(scene.areas[k])
+      const shade=scene.light[k]*(emphasis?1.07:1)
+      for(let j=0;j&lt;3;j++)palette[3*k+j]=tone[j]*shade
+    }
+    const sh=scene.sunCam,depth=scene.depth
+    const m=lightAxis.map(a=&gt;[dot(a,axes[0])/scale,-dot(a,axes[1])/scale,dot(a,axes[2])])
+    const rows=[-1,1,-w,w],occlusion=[-2,-2*w,2,2*w,-3*w-3,-3*w+3,3*w-3,3*w+3]
+    const probe=[0,1,-1,-shadowN,shadowN]
+    for(let i=0;i&lt;h;i++){
+      const ry=i-oy
+      for(let j=0,q=i*w;j&lt;w;j++,q++){
+        const k=map[q]-1
+        if(k&lt;0)continue
+        const d=z[q],rx=j-ox
+        const sx=sh.ox+(m[0][0]*rx+m[0][1]*ry+m[0][2]*d)*sh.scale
+        const sy=sh.oy-(m[1][0]*rx+m[1][1]*ry+m[1][2]*d)*sh.scale
+        const sunZ=m[2][0]*rx+m[2][1]*ry+m[2][2]*d+.95
+        const loc=round(sy)*shadowN+round(sx)
+        let shadow=0,line=0,ao=0
+        for(let a=0;a&lt;probe.length;a++)if(depth[loc+probe[a]]&gt;sunZ)shadow++
+        for(let a=0;a&lt;rows.length;a++)if(d-z[q+rows[a]]&gt;1.54)line++
+        if(!fast)for(let a=0;a&lt;occlusion.length;a++){
+          const gap=z[q+occlusion[a]]-d
+          if(gap&gt;.7&amp;&amp;gap&lt;8)ao++
+        }
+        const area=scene.areas[k],on=focusArea(area)
+        const f=1-min(.52,line*.29)-ao*.029
+        const atten=shadow*.047,dim=chosen&amp;&amp;!on?.57:0
+        for(let c=0;c&lt;3;c++){
+          const v=palette[3*k+c]*f*(1-atten*(1.1-c*.17))
+          data[q*4+c]=v*(1-dim)+bg[c]*dim
+        }
+        data[q*4+3]=255
+      }
+    }
+    pixels.putImageData(frame,0,0)
+    hit={w,h,map,areas:scene.areas}
+    ctx.setTransform(dpi,0,0,dpi,0,0)
+    ctx.clearRect(0,0,W,H)
+    roundBox(ctx,0,2,W,H-4,10,rgb(flatBg,.75))
+    if(view===0)for(const [x,z] of [[-73,-44],[73,-9],[-41,70],[41,70]]){
+      line(ctx,[screen([x,0,z]),screen([x,basement+9,z])],rgb(ink,.52),.9,[3,4])
+    }
+    ctx.imageSmoothingEnabled=true
+    ctx.imageSmoothingQuality=fast?&#x27;low&#x27;:&#x27;high&#x27;
+    ctx.drawImage(paint,0,0,W,H)
+    boxes=[]
+    if(!fast)annotate()
+    if(pitch&gt;.07)compass()
+  }
+  function compass(){
+    const x=W-30,y=31,a=[sin(yaw),-cos(yaw)]
+    const pt=(u,v=0)=&gt;[x+a[0]*u-a[1]*v,y+a[1]*u+a[0]*v]
+    ctx.beginPath();ctx.arc(x,y,10.8,0,tau);ctx.strokeStyle=rgb(ink,.35);ctx.lineWidth=.8;ctx.stroke()
+    const tip=pt(12)
+    ctx.beginPath();ctx.moveTo(...tip);ctx.lineTo(...pt(-7,-3));ctx.lineTo(...pt(-3));ctx.lineTo(...pt(-7,3));ctx.closePath()
+    ctx.fillStyle=rgb(ink);ctx.fill()
+    setFont(ctx,11);ctx.fillText(&#x27;北&#x27;,...pt(21))
+  }
+  function annotate(){
+    const sz=W&lt;380?11:W&lt;600?12:13
+    const pts=pins.map(p=&gt;p&amp;&amp;screen(p))
+    function label(i,pos,align){
+      const [x,y]=pos,active=chosen===i
+      setFont(ctx,sz,active?700:500)
+      const name=names[i],w=ctx.measureText(name).width+9,h=sz+9
+      const l=align===0?x:align===1?x-w:x-w*.5
+      const [u,v]=pts[i]
+      const e=align===0?l+w:align===1?l:x
+      const end=align===2?[x,y+h/2]:[e,y]
+      const linePts=[[u,v],align===2?[x,v-5]:[e+(align===0?7:-7),y],end]
+      line(ctx,linePts,rgb(bg,.86),2.5)
+      line(ctx,linePts,rgb(active?fg:ink,.88),active?1.6:.8)
+      ctx.beginPath();ctx.arc(u,v,active?4.3:3,0,tau)
+      ctx.fillStyle=rgb(region[i]);ctx.fill()
+      ctx.lineWidth=1.15;ctx.strokeStyle=rgb(white);ctx.stroke()
+      roundBox(ctx,l,y-h*.5,w,h,4,rgb(active?fg:bg,.96))
+      ctx.fillStyle=rgb(active?bg:fg);ctx.fillText(name,l+w*.5,y+.5)
+      boxes.push({x:l-2,y:y-h*.5-2,w:w+4,h:h+4,key:i})
+    }
+    const slots=[[],[]]
+    for(let i=1;i&lt;names.length;i++){
+      if(!visible(i))continue
+      const [x,y]=pts[i]
+      if(i===12&amp;&amp;pitch&lt;.94&amp;&amp;abs(yaw)&lt;.72){
+        label(i,[x,max(16,y-54)],2);continue
+      }
+      const side=view===0&amp;&amp;abs(yaw)&lt;.36&amp;&amp;pitch&lt;.94?+[2,3,6,7,10,11].includes(i):+(x&gt;=W/2)
+      slots[side].push({i,y})
+    }
+    slots.forEach((a,k)=&gt;{
+      a.sort((a,b)=&gt;a.y-b.y)
+      const top=k?69:18,space=min(30,(H-17-top)/max(1,a.length-1))
+      let low=top,high=H-17
+      for(const t of a){t.y=max(t.y,low);low=t.y+space}
+      for(const t of a.reverse()){t.y=min(t.y,high);high=t.y-space}
+      for(const t of a)label(t.i,[k?W-3:3,t.y],k)
+    })
+    if(view===2&amp;&amp;pitch&gt;1.25&amp;&amp;abs(yaw)&lt;.25){
+      setFont(ctx,11,500)
+      for(const [i,x,z,w,d,sign] of [[5,-73,-44,38,42,-1],[6,73,-9,38,36,-1],[1,0,72,190,14,1]]){
+        const footprint=rect(x,basement+28,z,w,d).map(screen)
+        line(ctx,[...footprint,footprint[0]],rgb(ink,.8),1.1,[3,3])
+        const [u,v]=screen([x,basement+28,z+sign*d/2])
+        const label=&#x27;↑ &#x27;+names[i],wd=ctx.measureText(label).width+6
+        roundBox(ctx,u-wd/2,v+sign*14-8,wd,16,3,rgb(bg,.95))
+        ctx.fillStyle=rgb(ink);ctx.fillText(label,u,v+sign*14)
+      }
+    }
+    if(!view&amp;&amp;pitch&lt;1.06){
+      for(const [lift,pos] of [[2,[-73,32,-22]],[1,[73,32,10]]])
+        signal(ctx,...screen(pos),lift,W&lt;380?8:9)
+    }
+  }
+  const visible=i=&gt;!i||!view||(view===1?atGrade:below).includes(i)
+  names.forEach((name,i)=&gt;pick.add(new Option(i?String(i).padStart(2,&#x27;0&#x27;)+&#x27; &#x27;+name:name,String(i))))
+  function save(){
+    const privateContent={view,phase,chosen,yaw,pitch}
+    const modelContent={区域:names[chosen],方位:modes[view].textContent,近路:stages[phase].textContent}
+    window.openai?.setWidgetState?.({modelContent,privateContent})?.catch(()=&gt;{})
+  }
+  function restore(state){
+    const o=state?.privateContent
+    if(o&amp;&amp;Number.isInteger(o.view)&amp;&amp;presets[o.view]&amp;&amp;Number.isInteger(o.phase)&amp;&amp;stages[o.phase]&amp;&amp;Number.isInteger(o.chosen)&amp;&amp;names[o.chosen]&amp;&amp;Number.isFinite(o.yaw)&amp;&amp;Number.isFinite(o.pitch)){
+      phase=o.phase;view=o.view;chosen=visible(o.chosen)?o.chosen:0
+      yaw=clip(o.yaw,-PI,PI);pitch=clip(o.pitch,.09,PI/2)
+    }else{phase=view=chosen=0;[yaw,pitch]=presets[0]}
+  }
+  function update(){
+    itinerary()
+    pick.value=String(chosen)
+    for(const [group,idx] of [[modes,view],[stages,phase]])
+      group.forEach((b,i)=&gt;b.setAttribute(&#x27;aria-pressed&#x27;,String(i===idx)))
+    let detail=note[chosen]||[
+      &#x27;两塔近路关闭。先经礼拜堂绕上时计塔，再过浮庭长桥。&#x27;,
+      &#x27;时计塔升降梯已放下。由大道东支上塔，再过浮庭长桥。&#x27;,
+      &#x27;主塔升降梯已放下。由大道西支可直上王座厅。&#x27;
+    ][phase]
+    const lift=chosen===5||chosen===13?2:chosen===6||chosen===11?1:0
+    if(lift)detail+=phase&lt;lift?&#x27; 升降梯需从上层开启。&#x27;:&#x27; 升降梯已通。&#x27;
+    if(!chosen&amp;&amp;view===1)detail=&#x27;城门与大道同高。北到礼拜堂，西北接主塔底，东接时计塔底。&#x27;
+    if(!chosen&amp;&amp;view===2)detail=&#x27;酒窖在外墙正下方，向北接水脉。东西两端可分别返回两座塔底。&#x27;
+    $(&#x27;#ea-detail&#x27;).textContent=detail
+    $(&#x27;#ea-route&#x27;).textContent=chosen===1?&#x27;往里 → 凯旋大道　向下 → 猩红酒窖&#x27;:
+      !chosen&amp;&amp;view===2?&#x27;西侧回路　猩红酒窖 → 地下水脉 → 王族墓穴 → 主塔下层&#x27;:
+      (chosen?&#x27;从城门出发　&#x27;:&#x27;前往王座　&#x27;)+route.map(i=&gt;names[i]).join(&#x27; → &#x27;)
+    drawFlat();render()
+  }
+  function resize(){
+    W=round(canvas.getBoundingClientRect().width);pw=round(plan.getBoundingClientRect().width)
+    if(!W||!pw)return
+    ph=max(host.clientWidth&gt;708?335:0,round(pw*.73+14))
+    cell=min((pw-14)/56,(ph-20)/40)
+    ox2=(pw-56*cell)/2;oy2=(ph-40*cell)/2
+    H=host.clientWidth&gt;708?ph:round(clip(W*.9,333,500))
+    dpi=max(2,min(3,window.devicePixelRatio||1))
+    for(const [el,w,h] of [[canvas,W,H],[plan,pw,ph]]){
+      el.width=round(w*dpi);el.height=round(h*dpi);el.style.height=h+&#x27;px&#x27;
+    }
+    theme();update()
+  }
+  function preset(i){
+    view=i;[yaw,pitch]=presets[i]
+    if(!visible(chosen))chosen=0
+    update();save()
+  }
+  function choose(i){
+    chosen=i
+    if(!visible(i))return preset(below.includes(i)?2:0)
+    update();save()
+  }
+  modes.forEach((b,i)=&gt;b.onclick=()=&gt;preset(i))
+  stages.forEach((b,i)=&gt;b.onclick=()=&gt;{phase=i;update();save()})
+  pick.onchange=()=&gt;choose(+pick.value)
+  plan.onclick=e=&gt;{
+    const x=(e.offsetX-ox2)/cell,y=(e.offsetY-oy2)/cell
+    const dest=tile[key(floor(x),floor(y))]?.area||0
+    choose(chosen===dest?0:dest)
+  }
+  let drag,raf
+  canvas.onpointerdown=e=&gt;{
+    if(drag||e.button!==0)return
+    drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw,pitch,moved:false}
+    canvas.setPointerCapture(e.pointerId)
+  }
+  canvas.onpointermove=e=&gt;{
+    if(!drag||drag.id!==e.pointerId)return
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+    if(!drag.moved&amp;&amp;hypot(dx,dy)&lt;4)return
+    drag.moved=true
+    yaw=drag.yaw-dx*4.5/W
+    pitch=clip(drag.pitch+dy*2.4/H,.09,PI/2)
+    yaw=Math.atan2(sin(yaw),cos(yaw))
+    if(!raf)raf=requestAnimationFrame(()=&gt;{raf=0;if(drag)render(true)})
+  }
+  function finish(e){
+    if(!drag||drag.id!==e.pointerId)return
+    const moved=drag.moved
+    drag=null
+    if(raf){cancelAnimationFrame(raf);raf=0}
+    if(moved){render();save();return}
+    if(e.type!==&#x27;pointerup&#x27;)return
+    const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top
+    const box=boxes.find(b=&gt;x&gt;=b.x&amp;&amp;x&lt;b.x+b.w&amp;&amp;y&gt;=b.y&amp;&amp;y&lt;b.y+b.h)
+    const k=hit.map[floor(y*hit.h/H)*hit.w+floor(x*hit.w/W)]
+    const next=box?.key??hit.areas[k-1]??0
+    choose(chosen===next?0:next)
+  }
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=finish
+  restore(window.openai?.widgetState)
+  window.addEventListener(&#x27;openai:set_globals&#x27;,e=&gt;{
+    const d=e.detail?.globals
+    if(d&amp;&amp;&#x27;widgetState&#x27; in d){restore(d.widgetState);resize()}
+  })
+  const observer=new ResizeObserver(()=&gt;{if(round(canvas.getBoundingClientRect().width)!==W||round(plan.getBoundingClientRect().width)!==pw)resize()})
+  observer.observe(host)
+  matchMedia(&#x27;(prefers-color-scheme: dark)&#x27;).addEventListener(&#x27;change&#x27;,resize)
+  new MutationObserver(resize).observe(document.documentElement,{attributes:true,attributeFilter:[&#x27;data-theme&#x27;,&#x27;style&#x27;]})
+  resize()
+})()
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe>
+
+<script>(() => {
+  const frame = document.getElementById("codex-visualization");
+  if (!(frame instanceof HTMLIFrameElement)) {
+    return;
+  }
+  const isShare = document.documentElement.classList.contains(
+    "visualization-share-root",
+  );
+  let viewportHeight = globalThis.innerHeight;
+  let sizeFingerprint = null;
+  let sizeWriteTimeout;
+  let lastSize = null;
+  let pendingSize = null;
+  const storageKey = `codex:visualization-widget-state-v2:${JSON.stringify([
+    globalThis.location.pathname,
+    globalThis.location.search,
+  ])}`;
+  const sizeStorageKey = `${storageKey}:share-size-v1`;
+  const parseState = (serializedState) => {
+    if (
+      typeof serializedState !== "string" ||
+      new TextEncoder().encode(serializedState).length > 16 * 1024
+    ) {
+      throw new TypeError(
+        "Widget state must be a JSON object of at most 16 KiB",
+      );
+    }
+    /** @type {unknown} */
+    const state = JSON.parse(serializedState);
+    if (
+      state == null ||
+      typeof state !== "object" ||
+      Array.isArray(state) ||
+      ("imageIds" in state &&
+        (!Array.isArray(state.imageIds) || state.imageIds.length > 0))
+    ) {
+      throw new TypeError("Widget state must be a JSON object");
+    }
+    const storedState = { modelContent: null, privateContent: null, ...state };
+    const canonicalState = JSON.stringify(
+      storedState,
+      (_key, /** @type {unknown} */ value) => {
+        if (typeof value === "number" && !Number.isFinite(value)) {
+          throw new TypeError("Widget state must contain finite numbers");
+        }
+        return value;
+      },
+    );
+    if (new TextEncoder().encode(canonicalState).length > 16 * 1024) {
+      throw new TypeError(
+        "Widget state must be a JSON object of at most 16 KiB",
+      );
+    }
+    return storedState;
+  };
+  let storage = null;
+  let state = null;
+  try {
+    const localStorage = globalThis.localStorage;
+    const probeKey = `${storageKey}:probe`;
+    localStorage.setItem(probeKey, "1");
+    localStorage.removeItem(probeKey);
+    storage = localStorage;
+    const savedState = storage.getItem(storageKey);
+    if (savedState != null) {
+      try {
+        state = parseState(savedState);
+      } catch {
+        // Invalid saved state does not disable future writes.
+      }
+    }
+  } catch {
+    storage = null;
+  }
+  const persistSize = () => {
+    globalThis.clearTimeout(sizeWriteTimeout);
+    if (pendingSize == null) {
+      return;
+    }
+    try {
+      storage?.setItem(sizeStorageKey, pendingSize);
+    } catch {
+      // A denied or full cache must not affect the visualization.
+    }
+    pendingSize = null;
+  };
+  if (isShare) {
+    globalThis.addEventListener("pagehide", persistSize);
+  }
+  // The frame bootstrap removes this capability before running the fragment.
+  // A navigated frame or an ordinary message cannot authorize clipboard access.
+  const copyCapability = frame.hasAttribute("data-dashboard-copy")
+    ? globalThis.crypto?.randomUUID?.()
+    : undefined;
+  if (copyCapability) {
+    globalThis.addEventListener("message", async (event) => {
+      if (
+        event.source !== frame.contentWindow ||
+        event.origin !== "null" ||
+        event.data?.type !== "dashboard-copy-image" ||
+        event.data.capability !== copyCapability ||
+        event.ports.length !== 1
+      )
+        return;
+      const [reply] = event.ports;
+      const active = () =>
+        document.hasFocus() &&
+        document.activeElement === frame &&
+        globalThis.navigator.userActivation?.isActive;
+      let timeout;
+      let copied = false;
+      try {
+        if (!active()) throw new Error("Copy requires a click");
+        // Give write() the promise during the gesture. Bound the bytes just
+        // like the Page host. The browser decodes and sanitizes image/png.
+        const png = new Promise((resolve, reject) => {
+          timeout = globalThis.setTimeout(
+            () => reject(new Error("Copy expired")),
+            5000,
+          );
+          reply.onmessage = ({ data }) => {
+            if (
+              active() &&
+              data instanceof Blob &&
+              data.type === "image/png" &&
+              data.size > 0 &&
+              data.size <= 16 * 1024 * 1024
+            )
+              resolve(data);
+            else reject(new Error("Image unavailable"));
+          };
+        });
+        // Denied writes may never read the promise.
+        void png.catch(() => {});
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": png }),
+        ]);
+        copied = true;
+      } catch {
+        return;
+      } finally {
+        globalThis.clearTimeout(timeout);
+        reply.postMessage(copied);
+        reply.close();
+      }
+      // The guest supplies the picture. Report the write in trusted host UI.
+      const status = document.createElement("div");
+      status.setAttribute("role", "status");
+      status.style.cssText =
+        "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 12px;border-radius:12px;background:CanvasText;color:Canvas;font:14px system-ui";
+      document.body.append(status);
+      status.textContent = "Chart image copied";
+      globalThis.setTimeout(() => status.remove(), 2400);
+    });
+  }
+  const initialGlobals = {
+    copyCapability,
+    widgetState: state,
+    statePersistence: storage == null ? "none" : "local",
+  };
+
+  const channel = new MessageChannel();
+  channel.port1.addEventListener("message", (event) => {
+    const data = event.data;
+    if (typeof data !== "object" || data == null) {
+      return;
+    }
+    if (data.type === "widget-state-write") {
+      if (!Number.isSafeInteger(data.id) || data.id <= 0) {
+        return;
+      }
+      let ok = false;
+      try {
+        if (storage != null) {
+          const state = parseState(data.state);
+          storage.setItem(storageKey, JSON.stringify(state));
+          ok = true;
+        }
+      } catch {
+        // Storage denial, quota limits, and invalid state return a failed receipt.
+      }
+      channel.port1.postMessage({
+        type: "widget-state-result",
+        id: data.id,
+        ok,
+      });
+      return;
+    }
+    if (data.type === "height") {
+      const height = data.height;
+      if (
+        typeof height !== "number" ||
+        !Number.isFinite(height) ||
+        height < 0
+      ) {
+        return;
+      }
+      if (height <= 10_000) {
+        const width = isShare && storage != null ? frame.clientWidth : null;
+        frame.style.height = Math.ceil(height) + "px";
+        if (isShare && storage != null) {
+          const size = JSON.stringify({
+            fingerprint: sizeFingerprint,
+            width,
+            viewportHeight: globalThis.innerHeight,
+            dark: globalThis.matchMedia("(prefers-color-scheme: dark)").matches,
+            scale: globalThis.devicePixelRatio,
+            height: Math.ceil(height),
+          });
+          if (size !== lastSize) {
+            lastSize = size;
+            pendingSize = size;
+            globalThis.clearTimeout(sizeWriteTimeout);
+            sizeWriteTimeout = globalThis.setTimeout(persistSize, 100);
+          }
+        }
+      }
+      if (isShare) {
+        // Keep unusually tall content accessible without accepting an unbounded height.
+        if (height > 10_000 && Number.parseFloat(frame.style.height) === 0) {
+          frame.style.removeProperty("height");
+        }
+        frame.scrolling = height > 10_000 ? "auto" : "no";
+        document.documentElement.classList.add("visualization-share-ready");
+      }
+      return;
+    }
+    if (data.type === "scroll-to") {
+      const top = data.top;
+      if (
+        typeof top === "number" &&
+        Number.isFinite(top) &&
+        top >= 0 &&
+        globalThis.navigator.userActivation?.isActive === true
+      ) {
+        globalThis.scrollTo({
+          top: Math.ceil(
+            globalThis.scrollY + frame.getBoundingClientRect().top + top,
+          ),
+        });
+      }
+      return;
+    }
+    if (data.type === "open-external") {
+      const rawHref = data.href;
+      if (typeof rawHref !== "string") {
+        return;
+      }
+      let href;
+      try {
+        const url = new URL(rawHref, document.baseURI);
+        if (url.protocol !== "https:") {
+          return;
+        }
+        href = url.href;
+      } catch {
+        return;
+      }
+      if (globalThis.navigator.userActivation?.isActive === true) {
+        const anchor = document.createElement("a");
+        anchor.href = href;
+        anchor.rel = "noopener noreferrer";
+        anchor.target = "_blank";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+      }
+      return;
+    }
+    if (data.type === "follow-up") {
+      const prompt = data.prompt;
+      if (
+        typeof prompt !== "string" ||
+        globalThis.navigator.userActivation?.isActive !== true
+      ) {
+        return;
+      }
+      const title = data.title;
+      globalThis.prompt(typeof title === "string" ? title : prompt, prompt);
+    }
+  });
+  channel.port1.start();
+  const srcdoc = frame.dataset.srcdoc;
+  if (srcdoc == null) {
+    return;
+  }
+  globalThis.addEventListener("resize", () => {
+    const height = Number.parseFloat(frame.style.height);
+    if (!isShare && (!Number.isFinite(height) || height <= viewportHeight)) {
+      frame.style.removeProperty("height");
+    }
+    viewportHeight = globalThis.innerHeight;
+    channel.port1.postMessage({ type: "measure" });
+  });
+  frame.addEventListener(
+    "load",
+    () => {
+      frame.contentWindow?.postMessage(
+        { type: "codex-visualization-initialize" },
+        "*",
+        [channel.port2],
+      );
+    },
+    { once: true },
+  );
+  // Match the trusted bootstrap element, not the same text in an authored title.
+  const frameHtml = srcdoc.replace(
+    '<script type="application/json" id="codex-visualization-widget-state">__CODEX_VISUALIZATION_WIDGET_STATE__<\/script>',
+    () =>
+      '<script type="application/json" id="codex-visualization-widget-state">' +
+      JSON.stringify(initialGlobals).replaceAll("<", "\\u003c") +
+      "<\/script>",
+  );
+  if (isShare && storage != null) {
+    // Fingerprint the rendered document, including restored widget state, without
+    // storing its content. This is a layout cache, not a security identity.
+    let hash = 5381;
+    for (let index = 0; index < frameHtml.length; index += 1) {
+      hash = (hash * 33 + frameHtml.charCodeAt(index)) % 4_294_967_296;
+    }
+    sizeFingerprint = hash.toString(36);
+    try {
+      const size = JSON.parse(storage.getItem(sizeStorageKey) ?? "null");
+      if (
+        size?.fingerprint === sizeFingerprint &&
+        size.width === frame.clientWidth &&
+        size.viewportHeight === globalThis.innerHeight &&
+        size.dark ===
+          globalThis.matchMedia("(prefers-color-scheme: dark)").matches &&
+        size.scale === globalThis.devicePixelRatio &&
+        typeof size.height === "number" &&
+        Number.isFinite(size.height) &&
+        size.height >= 0 &&
+        size.height <= 10_000
+      ) {
+        frame.style.height = size.height + "px";
+      }
+    } catch {
+      // Ignore missing or invalid cache entries and measure the live frame.
+    }
+  }
+  frame.srcdoc = frameHtml;
+  delete frame.dataset.srcdoc;
+})();
+</script>
+</body>
+</html>

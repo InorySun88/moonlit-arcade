@@ -1,11 +1,12 @@
 import {abs,min,max,clamp,lerp} from './geometry.js'
 import {rise,story,spire} from './tower.js'
+import {avenuePlan,avenueGates,avenueShortcuts,avenueRoad,batteries,halls} from './avenue-plan.js'
 import {regions,roomLabel,floorOf,foxHall} from './regions.js'
 
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
 const labels=[
-  'Moon Gate','Candle Altar','Side Vault','Broken Colonnade','Vaulted Hall','Guard Gallery','East Stair','Moonlit Walk','Ruined Passage','Broken Landing',null,'Chapel','West Vault','Hidden Niche','Stepped Court','Lantern Gallery','Inner Gate','East Guardroom','Ember Rest','East Tower',null,null,'West Terrace','Returning Hall','Upper Chamber','Royal Guard Hall','Central Court','Stone Gallery','Quiet Room','Portrait Gallery','Moon Well','High Bridge',null,'Lord’s Antechamber','East Hall','North Guardroom','North Hall','Central Stair','Tower Bridge','Domed Sanctuary','Upper Walk',null,'Garden Gate','Throne Room','First Sigil','Second Sigil','Third Sigil','Garden Lift','West Landing','East Landing','West Tower','Upper East Tower',null,null,'Old Rampart','Lookout','Outer Gallery','Lower Wall'
+  'Moon Gate','Candle Altar','Side Vault','Broken Colonnade','Vaulted Hall','Guard Gallery','East Stair','Moonlit Walk','Gate of Triumph','Broken Landing',null,'Chapel','West Vault','Hidden Niche','Stepped Court','Lantern Gallery','Inner Gate','East Guardroom','Ember Rest','East Tower',null,null,'West Terrace','Returning Hall','Upper Chamber','Royal Guard Hall','Central Court','Stone Gallery','Quiet Room','Portrait Gallery','Moon Well','High Bridge',null,'Lord’s Antechamber','East Hall','North Guardroom','North Hall','Central Stair','Tower Bridge','Domed Sanctuary','Upper Walk',null,'Garden Gate','Throne Room','First Sigil','Second Sigil','Third Sigil','Garden Lift','West Landing','East Landing','West Tower','Upper East Tower',null,null,'Old Rampart','Lookout','Outer Gallery','Lower Wall'
 ]
 labels[82]='Watch Camp'
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
@@ -16,14 +17,15 @@ export function buildMap({rooms,doors,region=0}){
     doors=[...doors,[43,id]]
   }
   const area=regions[region],lift=spire(area,span),deckHeight=lift.height
+  const engines=region===1?batteries():[]
+  const shortcuts=region===1?avenueShortcuts.map(s=>({...s,open:false})):[]
   const tiles=new Map(),zones=new Map(),walls=[],arches=[],posts=new Map(),steps=[],blocks=[]
   const links=new Set(doors.map(([a,b])=>pair(a,b)))
   const key=(u,v)=>u+','+v
   const baseAt=(x,z)=>tiles.get(key(1-Math.round(z/span),46+Math.round(x/span)))
   const dirs=[[1,0],[0,1],[-1,0],[0,-1]]
   for(const [id,name,u,v,w,d,mask,type,en,upper] of rooms){
-    // Broken Bridge Camp opens directly off the upper stair landing.
-    const level=upper??(!region?story(id):region===1&&id===58?2:floorOf(area,v+area.start-46+(d-1)/2))
+    const level=upper??(!region?story(id):floorOf(area,v+area.start-46+(d-1)/2))
     const height=level*rise+(!region&&(id===1||id===3) ? .64 : 0)
     const zone={id,type,name:!region&&id===42?'庭园门厅':name,en:en||labels[id],u,v,w,d,height,level:level+1,cells:[]}
     zones.set(id,zone)
@@ -45,7 +47,9 @@ export function buildMap({rooms,doors,region=0}){
     return z>=19.2&&abs(x-lift.x)<=2.23?landings[i]:towers[i]
   }
   function block(x,z,rx,rz,top=10){
-    blocks.push({x,z,rx,rz,top})
+    const b={x,z,rx,rz,top}
+    blocks.push(b)
+    return b
   }
   const found=new Set()
   for(const cell of tiles.values()){
@@ -57,6 +61,28 @@ export function buildMap({rooms,doors,region=0}){
       // Leave the turn at the foot of the north gallery clear.
       const portal=other&&!(!region&&id===6&&other.id===16&&v===44)&&links.has(pair(id,other.id))&&!found.has(pair(id,other.id))
       const edge={x:cx,z:cz,h:max(h,other?.h??h),base:min(h,other?.h??h),nx,nz,angle:-i*Math.PI/2,cell,other}
+      if(region===1&&other){
+        const shortcut=shortcuts.find(s=>abs(s.x-cx)<.01&&abs(s.z-cz)<.01)
+        if(shortcut){
+          edge.shortcut=shortcut
+          walls.push(edge)
+          for(const s of [-1,1])block(cx,cz+s*3.3,.74,.5,7)
+          block(cx,cz,.22,2.8,3.6).gate=shortcut
+          continue
+        }
+        // Open the entire shared frontage. Retain a single central map marker per room pair.
+        if(h===0&&other.h===0&&!halls.has(id)&&!halls.has(other.id)&&links.has(pair(id,other.id))){
+          const middle=nx?abs(cz+53.2)<.01:abs(cx)<.01
+          if(portal){
+            found.add(pair(id,other.id))
+            arches.push(edge)
+          }else if(middle&&avenueRoad(cell)&&avenueRoad(other)){
+            const marker=arches.find(a=>pair(a.cell.id,a.other.id)===pair(id,other.id))
+            Object.assign(marker,edge)
+          }
+          continue
+        }
+      }
       if(portal){
         found.add(pair(id,other.id))
         arches.push(edge)
@@ -77,13 +103,14 @@ export function buildMap({rooms,doors,region=0}){
           }
         }
       }else{
-        edge.open=!other&&(region?!['主Boss','隐藏Boss','宝箱','精英'].includes(cell.zone.type):![2,4,5,12,13,17,25,29,33,35,39,43,44,45,46,50,51,foxHall.id].includes(id))
+        edge.open=region===1?!halls.has(id)&&!halls.has(other?.id):!other&&(region?!['主Boss','隐藏Boss','宝箱','精英'].includes(cell.zone.type):![2,4,5,12,13,17,25,29,33,35,39,43,44,45,46,50,51,foxHall.id].includes(id))
         edge.exit=!other&&deckHeight(cx+.1*nx,cz+.1*nz,h)!==undefined
         walls.push(edge)
         if(edge.exit){
           for(const s of [-1,1])block(cx+s*nz*2.85,cz+s*nx*2.85,nx?.33:.95,nx?.95:.33)
         }else block(cx,cz,nx?.39:half,nx?half:.39,edge.open?1.15:12)
       }
+      if(region===1)continue
       for(const s of [-1,1]){
         const px=cx+nz*half*s,pz=cz+nx*half*s,k=key(Math.round(px*10),Math.round(pz*10))
         if(!posts.has(k)){
@@ -92,6 +119,13 @@ export function buildMap({rooms,doors,region=0}){
         }else posts.get(k).h=min(posts.get(k).h,edge.base)
       }
     }
+  }
+  for(const {trigger,side} of shortcuts)block(trigger.x+side*2.05,trigger.z-1.18,.68,.68,1.68)
+  for(const g of engines){
+    block(g.x,g.z,1.1,1.1,2.5)
+    const t=tiles.get(key(g.u,g.v))
+    t.bridgeGate=g
+    block(t.x,t.z,half,half,7.6).gate=g
   }
   const bins=new Map()
   function index(){
@@ -115,7 +149,7 @@ export function buildMap({rooms,doors,region=0}){
       return true
     }
     for(const b of bins.get(key(Math.floor(x/span),Math.floor(z/span)))||[]){
-      if(eye>b.top)continue
+      if(eye>b.top||b.gate?.open)continue
       const dx=max(0,abs(x-b.x)-b.rx),dz=max(0,abs(z-b.z)-b.rz)
       if(dx*dx+dz*dz<r*r)return false
     }
@@ -148,7 +182,7 @@ export function buildMap({rooms,doors,region=0}){
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])
   const u=min(...us),v=min(...vs),w=max(...rooms.map(r=>r[2]+r[4]))-u,d=max(...rooms.map(r=>r[3]+r[5]))-v
-  return {area,lift,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
+  return {area,lift,shortcuts,batteries:engines,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
 }
 
 // Build an area from the same room masks and connections used by the event engine.
@@ -156,20 +190,25 @@ export function buildMap({rooms,doors,region=0}){
 export function areaMap(source,compiled,id,entry){
   const area=regions[id],rooms=compiled[id].nodes.filter(r=>r&&!r.deleted)
   const links=source.links.filter(l=>l.from.zone===id||l.to.zone===id)
-  const ports=links.filter(l=>l.from.zone!==l.to.zone).map(l=>{
+  const ports=links.filter(l=>l.from.zone!==l.to.zone&&l.from.zone!==1&&l.to.zone!==1).map(l=>{
     const [a,b]=l.from.zone===id?[l.from,l.to]:[l.to,l.from]
     return {room:a.room,to:b.zone,dest:b.room}
   })
+  for(const p of avenueGates){
+    if(id===1)ports.push({...p})
+    if(id===p.to)ports.push({room:p.dest,to:1,dest:p.room,u:p.back[0],v:p.back[1],nx:-p.nx,nz:-p.nz})
+  }
   const left=id?Math.min(...rooms.map(r=>r.gridX)):0,top=area.start-46
-  const map=id?buildMap({region:id,rooms:rooms.map(r=>{
+  const map=id===1?buildMap({region:id,...avenuePlan(compiled[id].nodes)}):id?buildMap({region:id,rooms:rooms.map(r=>{
     const [name,en]=roomLabel(id,r,ports.find(p=>p.room===r.id)?.to)
     return [r.id,name,r.gridX-left,r.gridY-top,r.width,r.height,r.cells.map(c=>[c.x,c.y]),r.type,en,r.upper]
   }),doors:links.filter(l=>l.from.zone===l.to.zone).map(l=>[l.from.room,l.to.room])}):entry
   for(const zone of map.zones.values()){
     const r=compiled[id].nodes[zone.id]
     zone.type=r.type
-    for(const tile of zone.cells){
-      const pos=r.cells.find(c=>c.x===tile.u-zone.u&&c.y===tile.v-zone.v)
+    if(id===1)[zone.name,zone.en]=roomLabel(id,r)
+    for(const [index,tile] of zone.cells.entries()){
+      const pos=id===1?r.cells[index]:r.cells.find(c=>c.x===tile.u-zone.u&&c.y===tile.v-zone.v)
       if(!pos)throw Error('地图版本不符 '+id+'/'+tile.id)
       tile.cell=pos.id
     }
@@ -181,8 +220,9 @@ export function areaMap(source,compiled,id,entry){
   map.ports=ports
   for(const port of ports){
     const dest=compiled[port.to].nodes[port.dest]
-    const wall=map.walls.find(w=>w.cell.id===port.room&&!w.other&&dest.cells.some(c=>
-      c.x+dest.gridX===w.cell.u+left-w.nz&&c.y+dest.gridY===w.cell.v+top+w.nx))
+    const wall=map.walls.find(w=>w.cell.id===port.room&&!w.other&&(
+      port.u!=null?w.cell.u===port.u&&w.cell.v===port.v&&w.nx===port.nx&&w.nz===port.nz:
+        dest.cells.some(c=>c.x+dest.gridX===w.cell.u+left-w.nz&&c.y+dest.gridY===w.cell.v+top+w.nx)))
     if(!wall)throw Error('Missing castle gate '+id+'/'+port.room)
     wall.port=port
     port.cell=wall.cell

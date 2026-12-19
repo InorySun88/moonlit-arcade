@@ -155,7 +155,7 @@ async function boot(){
   addEventListener('pagehide',persist)
   const reset=saved=>{
     mount(trip.map)
-    yaw=saved.yaw;pitch=-.068;heading=PI-yaw;shoulder=.384
+    yaw=saved.yaw;pitch=map.area.id===1?.038:-.068;heading=PI-yaw;shoulder=.384
     player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null
     currentRoom=-1;stamp()
@@ -280,7 +280,8 @@ async function boot(){
       const sway=bob*hero.bob
       const fwd=forward(),side=right()
       const offset=shoulder*min(1,aspect*.59)*min(1,dist/1.33)
-      const pivot=V(player.x,player.y+baseline+sway,player.z)
+      const liftView=map.area.id===1&&!portrait?.32*fade(dist,.68,1.57):0
+      const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       camera.fov=portrait?36:+$('lens').value
       // Look up from shoulder height without lowering the camera into the floor.
       elevation=portrait?pitch:min(.81,pitch+events.tilt(player,yaw,radius,camera.fov))
@@ -385,7 +386,11 @@ async function boot(){
       }
       if(!ride){
         stamp()
-        if(view==='walk'&&trip.active)play.walk(player,yaw)
+        if(view==='walk'&&trip.active){
+          play.walk(player,yaw)
+          const hit=trip.barrage(player,dt)
+          if(hit){play.fieldUI();audio.effect('sheathe');hint(hit)}
+        }
         if(trip.landing)lift.dock(player.y)
       }
       hero.root.position.copy(player)
@@ -408,7 +413,7 @@ async function boot(){
         nearby.position.set(arena.x+2.52,1.97,-.21)
         nearby.color.setHex(arena.lord?0xff4145:0xffbd91);nearby.intensity=arena.lord?2.17:.83
       }
-      world.update(camera.position)
+      world.update(camera.position,dt)
       pipeline3d.render(time,0,arena.depth,2**Number($('ev').value),reflection.checked,arena.transition,arena.rift)
       return
     }
@@ -433,7 +438,7 @@ async function boot(){
     lamp.position.copy(player).addScaledVector(right(),-.46).addScaledVector(forward(),-.33)
     lamp.position.y+=1.38
     lamp.intensity=light?.74:.08
-    world.update(pos)
+    world.update(pos,dt)
     const nearest=U.lamps.value.reduce((a,b)=>a.distanceToSquared(player)<b.distanceToSquared(player)?a:b)
     nearby.position.lerp(nearest,dt?response(dt,6.4):1)
     nearby.intensity=1.49*min(1,nearest.distanceToSquared(player)*.57)*(1+.08*sin(9.67*time))
@@ -478,7 +483,7 @@ async function boot(){
       if(d===chart)drawMap()
     }
     const display=bindFullscreen(txt,release)
-    play=createPlay({trip,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences:()=>open(prefs),sound:audioToggle,translate:txt})
+    play=createPlay({trip,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -527,24 +532,28 @@ async function boot(){
       }
       if(view==='free'||trip.current().type!=='主Boss')hint(name)
     }
-    function jump(area,zone,cell=zone.cells[0]){
+    function jump(area,zone,cell,aim){
+      const entry=!cell&&zone.id===0
+      cell??=zone.cells[0]
+      if(cell.bridgeGate&&!cell.bridgeGate.open)return hint('先斩断'+cell.bridgeGate.name+'绞索')
       if(zone.type==='主Boss'&&zone.w>2&&cell===zone.cells[0])cell=zone.cells.at(-1-zone.d)
       const gate=area.arches.find(a=>a.cell===cell||a.other===cell)
       const target=zone.focus||zone.cells.at(-1)
       let facing=target!==cell?Math.atan2(target.x-cell.x,cell.z-target.z):
         gate?Math.atan2(gate.nx,-gate.nz)+(gate.cell===cell?0:PI):0
-      if(!area.area.id&&zone.id===0){cell={x:-.3,z:1.88,h:0};facing=.132}
-      if(area.area.id&&zone.id===0){cell=zone.cells.find(c=>c.x===0&&c.z===7.6)||cell;facing=0}
+      if(!area.area.id&&entry){cell={x:-.3,z:1.88,h:0};facing=.132}
+      if(area.area.id&&entry){cell=zone.cells.find(c=>c.x===0&&c.z===7.6)||cell;facing=0}
       const port=area.ports.find(p=>p.room===zone.id)
-      if(port&&zone.id!==0)facing=port.yaw
+      if(port&&!entry)facing=port.yaw
+      if(aim!=null)facing=aim
       go(area,{x:cell.x,y:cell.h,z:cell.z},facing,cn?zone.name:zone.en)
     }
     function pass(){
       const port=trip.passage()
       if(!port)return
-      const next=trip.area(port.to),end=next.ports.find(p=>p.room===port.dest)
+      const next=trip.area(port.to),end=next.ports.find(p=>p.room===port.dest&&p.to===map.area.id&&p.dest===port.room)
       const {x,z,h:y}=end.cell
-      go(next,{x,z,y},wrap(end.yaw+PI),cn?next.area.name:next.area.en)
+      go(next,{x,z,y},wrap(end.yaw+PI),cn?port.name||next.area.name:port.en||next.area.en)
     }
     function goLift(area,level){
       const s=area.lift.stops[level-1]

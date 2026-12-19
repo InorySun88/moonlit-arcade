@@ -3,7 +3,7 @@ import {PI,tau,sin,cos,abs,join,grid,random} from './geometry.js'
 
 // Each district uses the arcade's instanced masonry, so the same visibility and
 // reflection passes handle its galleries, lift and battle backdrop.
-export function landmarks({layout,m,kit,put,block,beamSites,flames,candles,rubble,roses,box,
+export function landmarks({layout,m,kit,put,block,beamSites,flames,candles,roses,box,
   cube,rock,cap,drum,disc,ring,plane,flame,petal,beacon}){
   const {id,color}=layout.area
   const sides=[-1,1],rand=random(311+id),brass=0xd19b54,bronze=0x805035,iron=0x373036,wood=0x602c24
@@ -98,23 +98,6 @@ export function landmarks({layout,m,kit,put,block,beamSites,flames,candles,rubbl
     const piece=(g,mat,a,h,b,w,H,d,c,rx=0,rz=0,far=38)=>
       put(g,mat,X(a,b),y+h*k,Z(a,b),w*k,H*k,d*k,c,r,rx,rz,far)
     const trim=(a,h,b,w,H,d,c=brass)=>piece(cube,m.bronze,a,h,b,w,H,d,c)
-    if(id===1){
-      for(const s of sides){
-        const h=s===1?4.85:3.23
-        piece(drum,m.edge,s*1.741,h*.5,.17,.416,h,.421,0x988482)
-        for(let j=0;j<5;j++){
-          piece(rock,m.stone,s*1.741+.167*sin(j),h,.192+.163*cos(j),.236,.483*rand(),.239,0xba9487,0,.33*j)
-          const a=s*(.35+j*.172)
-          piece(cube,m.plain,a,2.174,.21,.174,4.15-j*.31,.19,wood,0,.127*s)
-          piece(cap,m.bronze,a-.221*s,4.366-.166*j,.23,.12,.67,.135,brass,0,.127*s)
-        }
-        brazier(X(s*2.18,.72),y,Z(s*2.18,.72),k)
-      }
-      piece(disc,m.bronze,0,2.93,.41,1.063,1.21,1,bronze)
-      piece(ring,m.bronze,0,2.93,.441,1.033,1.19,1.25,brass)
-      piece(kit.moon,m.glow,0,2.93,.46,.74,.74,.74,beacon)
-      rubble(x,y,z,1.48*k,24)
-    }
     if(id===2){
       for(let j=-10;j<=10;j++){
         const h=3.37+.226*abs(j)+.8*cos(j*.64)
@@ -299,13 +282,10 @@ export function landmarks({layout,m,kit,put,block,beamSites,flames,candles,rubbl
     if(id===3)astrolabe(x,y+3.94,z-2.118,1.326)
     for(const s of sides){
       const px=x+s*2.479,pz=z-2.28
-      if(id===1||id===8){
+      if(id===8){
         brazier(px,y,pz,1.216)
-        if(id===1)rubble(px,y,pz,1.223,26)
-        if(id===8){
-          put(kit.spire,m.edge,px,y,pz-.783,.611,.966,.617,0x946d76)
-          put(ring,m.glow,px,y+2.889,pz-.426,.661,.661,.473,beacon)
-        }
+        put(kit.spire,m.edge,px,y,pz-.783,.611,.966,.617,0x946d76)
+        put(ring,m.glow,px,y+2.889,pz-.426,.661,.661,.473,beacon)
       }
       if(id===4)harp(px,y,pz,s)
       if(id===2){

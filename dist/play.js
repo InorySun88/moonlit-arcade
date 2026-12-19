@@ -31,7 +31,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences,sound,translate}){
+export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pickFloor,crossBridge,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -88,14 +88,25 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
     const first=s.zone===0&&!s.bestiary.mob_0_0&&!s.bestiary.court_ember&&s.node===0
-    const passage=trip.passage(),gate=passage&&regions[passage.to]
+    const passage=trip.passage(),gate=passage&&(passage.name?passage:regions[passage.to])
     const stop=trip.bridge
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
+    const way=s.zone===1&&!trip.tower&&({
+      56:'前方两道盾阵　·　西上军械楼　东入兵舍',
+      12:'红纹标出弩矢落点　·　横移换道',
+      10:'穿军械楼登西弩台，或沿暗阶下到西闸后',
+      14:'西弩台在北面　·　卸甲暗阶通往闸后',
+      3:'北上鸣金阶，向东转到弩台斩断绞索',
+      4:'穿过熄炬台和战车库，可从东闸后登屋脊',
+      57:'沿北侧连廊可绕回广场背后的歇台',
+      50:'北上鸣金阶，沿屋脊抵达礼拜堂',
+      52:'向北去礼拜堂　·　两侧鸣号可开翼闸'
+    })[s.node]
     const gear=equipment(s,'weapon')
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'</span>','file')+
       '<div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
-      '<div class="guide">'+html(trip.error||dest||'')+'</div>'+
+      '<div class="guide">'+html(trip.error||dest||way||'')+'</div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
       (gate?button('pass',hintKey(prompt?'G':'E','前往'+gate.name),'prompt passage'+(prompt?' second':'')):'')+
@@ -114,6 +125,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const res=trip.interact()
     if(!res.ok)return hint(res.reason)
     if(s.battle)return begin()
+    if(res.cut)effect('sheathe')
+    if(res.horn)effect(res.horn===1?'eastHorn':'westHorn')
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')
     else{
       const list=gains(res.loot||{})

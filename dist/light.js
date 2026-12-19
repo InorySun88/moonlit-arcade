@@ -86,6 +86,7 @@ void main(){
   vec3 dir=cameraPosition-P;
   float dist=length(dir);
   vec3 v=dir/dist;
+  bool avenue=district==1.&&P.x<140.;
   vec3 albedo=tint;
   vec3 extra=vec3(0.);
   float gloss=26.,spec=.048,ao=1.,puddle=0.;
@@ -168,6 +169,13 @@ void main(){
     gloss=78.;
     spec=.77;
     albedo*=.53+.56*noise2(P.xy*47.2+P.zy*2.);
+    if(avenue){
+      vec2 metal=P.xy+P.zy*vec2(.81,.34);
+      float age=.58*noise2(metal*1.6)+.42*noise2(metal*9.);
+      if(tint.g>tint.r)albedo=mix(albedo,vec3(.47,.22,.083),.56*smoothstep(.56,.82,age));
+      albedo*=.58+age*.78;
+      gloss=50.;
+    }
   #endif
   #ifdef DRAPE
     spec=.089;
@@ -179,6 +187,14 @@ void main(){
   vec3 fill=mix(vec3(.086,.08,.109),vec3(.253,.367,.563),n.y*.5+.5);
   vec3 lit=fill*ao*mix(vec3(1.),haze,.45);
   vec3 silver=vec3(.58,.84,1.22);
+  if(avenue){
+    lit=ao*mix(vec3(.155,.155,.186),vec3(.36,.48,.55),n.y*.5+.5);
+    silver=vec3(1.13,.788,.477);
+    lit+=vec3(.46,.25,.16)*max(0.,dot(n,vec3(-.34,.11,.93)));
+    #ifdef BRASS
+      extra+=fres*vec3(.45,.285,.135);
+    #endif
+  }
   lit+=silver*(.13+1.23*shadow)*cosine;
   extra+=silver*shine(n,moon,v,gloss)*shadow*spec*1.5;
   extra+=fres*spec*vec3(.096,.154,.224);
@@ -229,9 +245,14 @@ void main(){
   float ground=1.-smoothstep(-.28,1.53,P.y-plane);
   float drift=noise2(P.xz*.18+time*vec2(.046,-.025));
   float density=.000479+.00014*drift;
+  if(avenue)density*=.018;
   float fog=(1.-exp(-density*dist*dist))*.79;
   fog+=ground*.36*smoothstep(1.,18.,dist)*drift+.11*valley;
   vec3 mist=mix(vec3(.034,.066,.127),vec3(.092,.173,.317),smoothstep(-.22,.6,-v.y));
+  if(avenue){
+    mist=mix(vec3(.032,.071,.093),vec3(.082,.136,.176),smoothstep(-.25,.3,-v.y));
+    fog+=.34*(1.-smoothstep(1.,15.,P.y))*smoothstep(40.,120.,dist);
+  }
   #if defined(GLASS) || defined(LUMEN)
     fog*=.51;
   #endif
@@ -256,15 +277,24 @@ export function lighting(scene,tex){
     artworks:[0,1,2,3].map(i=>make('PICTURE',tex['painting'+i]))
   }
   const sky=new T.Mesh(new T.SphereGeometry(144,64,24),new T.ShaderMaterial({
-    uniforms:{haze:U.haze,image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
+    uniforms:{haze:U.haze,district:U.district,vesper:{value:tex.vesper},image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 ray;
     void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
-    fragmentShader:`varying vec3 ray;uniform vec3 haze;uniform sampler2D image;uniform float stage;
+    fragmentShader:`varying vec3 ray;uniform vec3 haze;uniform sampler2D image,vesper;uniform float stage,district;
     void main(){
       vec3 d=normalize(ray);
       float a=atan(d.x,-d.z)-(stage>.5?0.:.91);
       a=atan(sin(a),cos(a));
       float alt=asin(clamp(d.y,-1.,1.))+(stage>.5?.083:0.);
+      if(district==1.&&stage<.5){
+        float az=atan(d.x,-d.z);
+        vec2 st=vec2(1.-abs(mod(.5+az*.63662,2.)-1.),clamp(.207+1.24*alt,.003,.997));
+        vec3 sunset=texture2D(vesper,st).rgb;
+        sunset=mix(sunset,vec3(.011,.045,.061),smoothstep(.48,.78,alt));
+        sunset=mix(vec3(.036,.072,.084),sunset,smoothstep(-.175,-.03,alt));
+        gl_FragColor=vec4(sunset*1.19,1.);
+        return;
+      }
       float u=.5+a/1.468;
       if(abs(a)>.726){
         float strip=.341+.151*cos((abs(a)-.726)*4.58);

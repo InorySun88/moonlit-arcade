@@ -1,10 +1,11 @@
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {decks,rise} from './tower.js'
+import {buildAvenue} from './avenue.js'
 import {landmarks} from './landmarks.js'
 import {regions,foxHall} from './regions.js'
 import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube} from './geometry.js'
-export const worldMaps=['sigil','hide','brocade','fox','faces','muses','jacquard','wing','slate','wall','night','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
+export const worldMaps=['sigil','hide','brocade','fox','faces','muses','jacquard','wing','slate','wall','night','vesper','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
 
 // One bay of the arcade. Each archivolt has a separate profile, radial joints and a pointed crown.
 function archivolt(radius,thick,depth,offset,stones=9){
@@ -32,6 +33,7 @@ const blue=0xb0c3da, pale=0xd5d7de,gray=0xa29c9a,iron=0x473b38,brass=0xad7944,eb
 const yaw=new T.Euler(0,0,0,'YXZ'),quat=new T.Quaternion(),normal=V()
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
+  const avenue=region===1
   const rand=random(747+region*101),{surfaces:m,U}=lights, items=new Map(),lanterns=[],flames=[],beamSites=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rock=new T.DodecahedronGeometry(1,0),drum=new T.CylinderGeometry(1,1,1,10)
@@ -264,7 +266,7 @@ export function buildCastle(scene,layout,kit,lights){
   // can be seen from outside by the detached camera.
   function slab(x,h,z,w,d){
     box(x,h-.284,z,w,.55,d,m.stone,gray,0,67)
-    put(plane,m.floor,x,h,z,w,d,1,0xbecee1,0,-PI/2,0,44)
+    put(plane,m.floor,x,h,z,w,d,1,avenue?0xf5e5c8:0xbecee1,0,-PI/2,0,avenue?130:44)
   }
   function rail(x,z,y,X,Z,Y=y){
     const dx=X-x,dz=Z-z,dy=Y-y,r=Math.atan2(-dz,dx)
@@ -294,21 +296,23 @@ export function buildCastle(scene,layout,kit,lights){
     for(const s of [-1,1]){
       const a=x+s*dz*width*.5,b=z+s*dx*width*.5
       if(large)rail(a-dx*length,b-dz*length,base,a,b,h)
-      for(let i=0;i<count;i+=large?4:2){
+      if(!avenue)for(let i=0;i<count;i+=large?4:2){
         const k=length-(i+.5)*tread
         candle(a-k*dx-s*dz*.222,base+(i+1)*.16,b-k*dz-s*dx*.222,.93)
       }
     }
   }
   U.district.value=region
-  U.haze.value.set(...[[1,1,1],[2.16,.718,.539],[1.016,1.296,1.47],[1.59,.816,1.358],
+  U.haze.value.set(...[[1,1,1],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68]][region])
-  const art=region&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,rubble,roses,box,
+  const animateAvenue=avenue&&buildAvenue({scene,layout,kit,m,put,box,cube,plane,drum,disc,ring,arch,cap,lanterns})
+  const art=region&&!avenue&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,roses,box,
     cube,rock,cap,drum,disc,ring,plane,flame,petal,beacon})
-  const covered=region?new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
+  const covered=avenue?new Set():region?new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
     ['宝箱','精英','休息'].includes(z.type)||[2,3,4,7].includes(region)&&z.type!=='楼梯'&&z.type!=='连接').map(z=>z.id)):new Set([2,4,5,11,12,13,15,16,17,19,23,24,25,27,28,29,33,34,35,36,39,43,44,45,46,50,51,82,foxHall.id])
   const wind=random(409)
-  for(const {id,x,z,h,u,v,cut} of layout.tiles.values()){
+  for(const {id,x,z,h,u,v,cut,bridgeGate} of layout.tiles.values()){
+    if(bridgeGate)continue
     if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.
@@ -320,6 +324,7 @@ export function buildCastle(scene,layout,kit,lights){
         box(a+s*dz*w*.5,h-k/2,b+s*dx*w*.5,dx?k:.095,k,dx?.095:k,m.stone)
       }
     }
+    if(avenue)continue
     const indoor=covered.has(id)
     const throne=layout.zones.get(id).type==='主Boss'
     if(!throne&&art&&!cut&&(id===0&&x===0&&z===0||id!==0&&layout.zones.get(id).type!=='楼梯'&&
@@ -353,6 +358,7 @@ export function buildCastle(scene,layout,kit,lights){
       const wing=(span-stair.width)*.5,off=s*(half-wing*.5)
       box(x+cos(r)*off,y,z-sin(r)*off,wing,h-base,.68,m.stone,gray,r,57)
     }
+    if(avenue)continue
     const first=cell.id===0&&other.id===1
     opening(x,y,z,r,.887,.94)
     for(const s of [-1,1]){
@@ -368,7 +374,7 @@ export function buildCastle(scene,layout,kit,lights){
   }
   for(const s of layout.steps)flight(s)
   let n=0
-  for(const {x,z,base,h,angle:r,open,cell,other,nx,nz,exit,port} of layout.walls){
+  if(!avenue)for(const {x,z,base,h,angle:r,open,cell,other,nx,nz,exit,port} of layout.walls){
     const first=cell.id===0, id=cell.id
     n++
     if(!other){
@@ -743,7 +749,7 @@ export function buildCastle(scene,layout,kit,lights){
   put(kit.spire,m.bronze,cx,crown+7.78,cz,1.12,2.78,1.12,brass,0,0,0,111)
   for(const h of [crown,crown+1.48])put(ring,m.glow,cx,h,cz,3.58,3.58,.65,beacon,0,PI/2,0,102)
   // Distant, fully modeled aqueducts, spires and buttresses hold parallax against the sky.
-  for(const side of [-1,1]){
+  if(!avenue)for(const side of [-1,1]){
     const x=!region?(side>0?27:-101):side>0?32:(layout.bounds.v-49)*span
     for(let j=-2;j<(region?Math.ceil(layout.bounds.w*2/3)+2:19);j++){
       const z=14-j*11.4, y=-.73+1.03*sin(j*.47)+5.8*(side<0)
@@ -853,11 +859,13 @@ export function buildCastle(scene,layout,kit,lights){
     scene.add(obj)
   }
   const last=V(999,999,999)
-  function update(pos){
+  function update(pos,dt=0){
+    if(animateAvenue)animateAvenue(dt)
     if(last.distanceToSquared(pos)<.845)return
     last.copy(pos)
     for(const {obj} of batches)obj.count=0
     for(const cell of sectors){
+      if(avenue&&(cell.x>140)!==(pos.x>140))continue
       if((cell.x-pos.x)**2+(cell.z-pos.z)**2>cell.r2)continue
       for(const part of cell.parts){
         const d2=(part.x-pos.x)**2+(part.z-pos.z)**2+.82*(part.y-pos.y)**2

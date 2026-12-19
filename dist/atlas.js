@@ -1,4 +1,5 @@
 import {regions,foxHall} from './regions.js'
+import {formations} from './avenue-plan.js'
 import {span} from './area.js'
 const $=id=>document.getElementById(id)
 function button(parent,label,action){
@@ -45,6 +46,9 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
   }
   function render(id){
     const area=trip.area(id),all=Array.from(area.zones.values()),local=id===active
+    // North is up on the avenue. Only rotate display bounds, never travel coordinates.
+    const plan=id!==1?all:all.map(z=>({...z,u:z.v,v:-z.u-z.w,w:z.d,d:z.w,
+      cells:z.cells.map(c=>({u:c.v,v:-c.u-1}))}))
     const here=local?currentRoom:-1,seen=n=>visited[id+':'+n]
     const count=all.filter(r=>seen(r.id)).length
     $('visited').textContent=txt('Explored ','已探索 ')+count+' / '+all.length+'　·　'+txt('Castle ','全城 ')+Object.keys(visited).length
@@ -73,23 +77,35 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
       locate('主Boss','Lord','领主之间')
       locate('隐藏Boss','Trials','秘仪')
     }
+    for(const g of area.shortcuts){
+      const t=area.at(g.trigger.x,g.trigger.z,0)
+      const name=txt(g.side<0?'West horn':'East horn',g.name+'号角')
+      button(places,name+(g.open?' ✓':''),()=>jump(area,t.zone,t,Math.atan2(g.x-t.x,t.z-g.z)))
+    }
+    for(const g of area.batteries){
+      const z=area.zones.get(g.room),t=z.cells.find(c=>c.cell===g.cell)
+      const label=txt(g.side<0?'West battery':'East battery',g.name+'台')
+      button(places,label+(g.open?' ✓':''),()=>jump(area,z,t,Math.atan2(g.x-t.x,t.z-g.z)))
+    }
     const routeHead=document.createElement('small')
     routeHead.textContent=txt('Gates','跨区门')
     routes.append(routeHead)
     for(const p of area.ports){
       const z=area.zones.get(p.room)
-      button(routes,z.level+'F　› '+title(regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
+      button(routes,z.level+'F　› '+title(p.name?p:regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
     }
+    const legend=id===1?txt('North ↑   Red · guards   Teal · horns   ▲ batteries   ◆ stairs','北 ↑　红线 驻军　青环 号角　▲ 弩台　◆ 楼梯　✦ 跨区门'):''
     let caption=''
-    const note=()=>{$('mapNote').textContent=caption||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
+    const note=()=>{$('mapNote').textContent=caption||legend||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
     const mark=(z,b,x,y,style)=>{
+      if(id===1)[x,y]=[y,-x]
       const dot=document.createElement('i')
       dot.className=style
       dot.style.left=(100*(x-z.u)/z.w)+'%';dot.style.top=(100*(y-z.v)/z.d)+'%'
       b.append(dot)
     }
     for(const [i,z] of all.entries()){
-      const n=String(i+1).padStart(2,'0'),current=here===z.id
+      const n=String(id===1?z.id:i+1).padStart(2,'0'),current=here===z.id
       const label=z.level+'F · '+n+' · '+title(z)
       const b=button(container,current?'✦':n,()=>jump(area,z))
       b.setAttribute('aria-label',label)
@@ -106,28 +122,45 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift}){
       }
       b.className=(seen(z.id)?'found ':'')+(current?'here':'')
       if(z.type==='主Boss')b.classList.add('throne')
-      shape(b,z)
+      const drawn=plan[i]
+      shape(b,drawn)
       b.onpointerenter=b.onfocus=()=>$('mapNote').textContent=label
       b.onpointerleave=b.onblur=note
       for(const a of area.arches)if(a.cell.id===z.id||a.other.id===z.id)
-        mark(z,b,1.5-a.z/span,46.5+a.x/span,a.stair?'stairs':'')
-      for(const p of area.ports)if(p.room===z.id)mark(z,b,p.cell.u+.81,p.cell.v+.2,'gate')
+        mark(drawn,b,1.5-a.z/span,46.5+a.x/span,a.stair?'stairs':'')
+      for(const p of area.ports)if(p.room===z.id)mark(drawn,b,p.cell.u+.81,p.cell.v+.2,'gate')
+      for(const g of area.shortcuts)if(g.trigger.room===z.id)
+        mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
+      for(const g of area.batteries){
+        if(g.bridge===z.id&&!g.open){
+          b.classList.add('raised-bridge')
+          b.title=txt('Raised drawbridge · ','吊桥升起 · ')+g.name
+        }
+        if(g.room===z.id){
+          const t=z.cells.find(c=>c.cell===g.cell)
+          mark(drawn,b,t.u+.76,t.v+.74,'battery'+(g.open?' cut':''))
+        }
+      }
+      if(id===1)for(const f of formations)if(f.room===z.id&&!trip.state.worldState?.receipts?.[f.id])
+        mark(drawn,b,f.u+.18,46.5,'defence')
     }
     let deck=local?currentFloor:1
     const tower=document.createElement('button')
     function filter(level){
       deck=level||(local?currentFloor:1)
       for(const b of floors.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===level))
-      const rooms=level?all.filter(z=>z.level===level):all
+      const rooms=level?plan.filter(z=>z.level===level):plan
       const u=Math.min(...rooms.map(z=>z.u)),v=Math.min(...rooms.map(z=>z.v))
       const w=Math.max(...rooms.map(z=>z.u+z.w))-u,d=Math.max(...rooms.map(z=>z.v+z.d))-v
       container.style.gridTemplateColumns='repeat('+w+',1fr)'
       container.style.gridTemplateRows='repeat('+d+',1fr)'
-      container.style.aspectRatio=w+'/'+d
-      container.style.minWidth=w*(level?39:30)+'px'
-      container.style.maxWidth=w*(level?Math.max(48,Math.min(108,innerHeight*.38/d)):44)+'px'
+      const overview=id===1&&!level&&innerWidth>=900
+      container.classList.toggle('avenue',overview)
+      container.style.aspectRatio=w*(overview?2.15:1)+'/'+d
+      container.style.minWidth=w*(level?39:overview?27:30)+'px'
+      container.style.maxWidth=w*(level?Math.max(48,Math.min(108,innerHeight*.38/d)):overview?innerHeight*.88/d:44)+'px'
       container.classList.toggle('filtered',!!level)
-      for(const [i,z] of all.entries()){
+      for(const [i,z] of plan.entries()){
         const b=container.children[i]
         b.classList.toggle('remote',!!level&&z.level!==level)
         b.style.gridColumn=(z.u-u+1)+' / span '+z.w

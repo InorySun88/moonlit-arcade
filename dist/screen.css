@@ -229,6 +229,18 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #rooms i{translate:-50% -50%;pointer-events:none}
 #rooms .throne{box-shadow:inset 0 0 0 2px #ce7a82}
 #rooms .gate{background:#ffda7d;width:12px;height:12px;clip-path:polygon(50% 0,62% 34%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 34%)}
+#rooms.avenue{gap:2px;padding:3px}
+#rooms.avenue button{font:600 11px/1 var(--body);padding:0}
+#rooms.avenue [data-floor="2"]:not(.here,.found,.irregular),#rooms.avenue [data-floor="2"].irregular:not(.here,.found)>span{background:#1c4750}
+#rooms.avenue [data-floor="3"]:not(.here,.found){background:#2c4c45}
+#rooms.avenue [data-floor="4"]:not(.here,.found){background:#4a4344}
+#rooms.avenue [data-floor="5"]:not(.here,.found){background:#54374e}
+#rooms .battery{background:#ff7352;width:13px;height:12px;clip-path:polygon(50% 0,100% 100%,0 100%)}
+#rooms .battery.cut{background:#87e7c1}
+#rooms .raised-bridge{background:repeating-linear-gradient(45deg,#623933 0 3px,#321e1e 3px 6px)}
+#rooms .defence{width:97%;height:3px;background:#ff7251;box-shadow:0 0 5px #c83424}
+#rooms .horn{width:11px;height:11px;border:2px solid #72ffd9;border-radius:50%;background:#1e4345}
+#rooms .horn.raised{background:#72ffd9}
 #rooms button.irregular{border:0;background:transparent;pointer-events:none}
 #rooms .irregular>span{display:grid;place-items:center;position:absolute;pointer-events:auto;background:#28384b}
 #rooms .irregular.found>span{background:#524632}

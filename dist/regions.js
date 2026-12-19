@@ -1,7 +1,7 @@
 // Coordinates in the editor run east and down. Each named gallery is an actual floor.
 export const regions=[
   ['月下回廊','Moonlit Arcade','望月钟塔',46,3,0xf4bc7a,'月门前厅 下城墙 上层回廊 望月台'],
-  ['荒废回廊','Ruined Arcade','残垣烽塔',46,3,0xff8844,'断桥门楼 旧兵营 失火回廊 碎誓城垛'],
+  ['凯旋大道','Avenue of Triumph','军旗绞盘',46,3,0xd4af58,'凯旋大道 仪仗看台 军械露台 翼卫高台'],
   ['礼拜堂','Chapel of Silence','圣烛钟楼',34,3,0xa2dbff,'告解门廊 圣歌席 彩窗步廊 圣坛穹顶'],
   ['藏书库','The Astral Archive','观星书塔',34,4,0xb998ff,'借阅长廊 天球仪厅 禁书阁'],
   ['舞踏馆','The Masquerade','蔷薇阶塔',46,3,0xff89b3,'化妆厅 镜面舞池 乐师席 断弦剧场'],
@@ -12,7 +12,7 @@ export const regions=[
 ].map(([name,en,tower,start,pitch,color,floors],id)=>{
   const lower=floors.split(' ')
   const high=[
-    '', '烬火卫城', '风琴暗室 圣像露台', '螺旋书井 群星讲坛 占星台 天文穹顶',
+    '', '授勋冠台', '风琴暗室 圣像露台', '螺旋书井 群星讲坛 占星台 天文穹顶',
     '假面回廊 蔷薇看台 空中包厢 午夜舞台', '高架蓄水渠 溢流阶梯 水晶闸门 雾鲸天池 月潮水庭',
     '蝶翼花室 琉璃温床 蜂巢悬廊 藤蔓回廊 白藤钟楼 天空花园',
     '天文齿盘 逆流摆廊 日蚀钟室 子夜之巅',
@@ -21,8 +21,59 @@ export const regions=[
   return {id,name,en,tower,start,pitch,color,baseFloors:lower.length,floors:high?lower.concat(high.split(' ')):lower}
 })
 
+// Indexed by campaign room ID, independent of the room's position on the avenue.
+const avenueRooms=[
+  // 00–09
+  ['南门·月下回廊','South Gate · Moonlit Arcade'],['东门·时计塔下层','East Gate · Lower Clock Tower'],
+  ['誓剑坛','Altar of Swords'],['东闸侧道','East Gate Bypass'],
+  ['东兵舍侧门','Barracks Gate'],['圣堂前庭','Chapel Forecourt'],
+  ['黑甲卫队','Black Guard'],['王冠旗道','Crown Banner Walk'],
+  ['钟纹旗道','Clock Banner Walk'],['息鼓台','Silent Drums'],
+  // 10–19
+  ['展旗阶','Banner Steps'],['卸甲暗阶','Armoury Back Stair'],
+  ['列旗祭坛','Altar of Standards'],['仪仗宝库','Regalia Vault'],
+  ['西军械楼','West Armoury'],['西弩台','West Battery'],
+  ['闭盔禁卫','Visored Guard'],['马具间','Tack Room'],
+  ['战车库','Chariot House'],['熄炬台','Cold Braziers'],
+  // 20–29
+  ['西门·主塔下层','West Gate · Lower Keep'],['佩剑阶','Sword Steps'],
+  ['鸣金阶·东弩台','Gong Steps · East Battery'],['金印库','Seal Vault'],
+  ['列刃台','Blade Ranks'],['悬盾台','Shield Racks'],
+  ['缚链卫所','Chain Guard'],['王冠石道','Crown Causeway'],
+  ['箭楼夹道','Arrow Gallery'],['歇马台','Cavalry Rest'],
+  // 30–39
+  ['点兵碑','Muster Stone'],['黑铁垛口','Iron Parapet'],
+  ['飞羽阶','Wing Steps'],['仪刀阶','Sabre Steps'],
+  ['白石歇台','Ivory Rest'],['戍旗台','Watch Standards'],
+  ['羽盔亲卫','Crested Guard'],['圣堂屋脊','Chapel Roof'],
+  ['长枪仪门','Gate of Lances'],['静旗台','Still Standards'],
+  // 40–49
+  ['西闸侧道','West Gate Bypass'],['扬旌台','Flying Pennants'],
+  ['血誓坛','Blood Oath Altar'],['北门·礼拜堂','North Gate · Chapel'],
+  ['凯旋阅兵台','Triumphal Dais'],['秘仪·封印','Trial of Seals'],
+  ['秘仪·镜影','Trial of Mirrors'],['秘仪·遗忘','Trial of Oblivion'],
+  ['青铜翼卫列像','Bronze Wing Guards'],['东翼号角台','East Horn'],
+  // 50–58
+  ['东闸锁室','East Lockhouse'],['军饷库','War Treasury'],
+  ['日轮广场','Sunwheel Plaza'],['翼泉庭','Winged Fountain'],
+  ['西翼号角台','West Horn'],['血瓶库','Blood Vial Vault'],
+  ['双纹石道','Twin Sigil Walk'],['西闸锁室','West Lockhouse'],
+  ['翼卫灯亭','Guard Lantern'],
+  // 59–64
+  ['授勋长阶','Stairs of Honour'],['金羽列阵','Gilded Wings'],
+  ['捧冠近卫','Crown Guard'],['冠台暗道','Hidden Passage'],
+  ['授勋冠台·藏兵室','Vault of Honour'],['冠台望亭','Crown Overlook'],
+  ['镜渠吊桥','Mirror Canal Drawbridge'],['归阵吊桥','Muster Drawbridge']
+]
+const avenueLines={
+  48:['银绫敲了敲翼卫的青铜面甲。','里面是空的。','再敲一次。',
+    '她轻叩两下。大道两侧的闭盔由近及远，依次回了两声。','回声？','那第三声是谁敲的？'],
+  56:['两道金线嵌进灰白的石板。一道刻着钟面，另一道刻着王冠。',
+    '盾阵把整座主岛封了。看，西边军械楼有道背梯。','东兵舍也能走。穿过战车库，沿屋顶绕到圣堂。']
+}
+
 const themes=[
-  '', '断柱庭院 裂甲卫所 烽火祭台 军械库 坍塌箭楼 遗民营地 守望暗室 断桥刑场',
+  '', '',
   '礼拜中殿 唱诗长廊 奉烛台 圣器库 钟楼旋梯 静默忏室 石像神龛 无声圣殿',
   '秘典书廊 封印书架 星盘祭坛 卷轴藏室 索引阶梯 阅览间 抄写室 群星禁库',
   '水晶舞厅 镜廊 玫瑰祭坛 衣装间 红毯长阶 演员休息室 琴房 终幕舞台',
@@ -37,6 +88,7 @@ export function floorOf(area,y){
   return Math.max(0,Math.min(area.floors.length-1,Math.round((area.start-y)/area.pitch)))
 }
 export function roomLabel(region,r,toward){
+  if(region===1)return [r.name.split(' · ').at(-1),avenueRooms[r.id][1]]
   if(toward!=null)return [regions[toward].name+'门廊','Gate to '+regions[toward].en]
   if(r.type==='入口')return [regions[region].floors[0],'Entrance']
   if(r.gateRelic)return [r.name,'Peony Court']
@@ -54,6 +106,7 @@ export const foxHall={id:83,name:'绯月别殿',x:0,y:38,width:2,height:1,type:'
 // Upper galleries live in separate 3D scenes. Keep the shared editor map, ids and
 // original lift coordinates intact. All wing doors use the normal room compiler.
 export function upperGalleries(world){
+  world.zones[0].rooms[8].name='月下回廊 · 凯旋门厅'
   world.zones[0].rooms.push({...foxHall,role:'hall',events:[],defaultEvents:false,
     routes:[],terrain:{},internalPlatforms:[],nextCellId:3})
   world.links.push({id:'fox_annex',from:{zone:0,room:43},to:{zone:0,room:foxHall.id}})
@@ -89,6 +142,28 @@ export function upperGalleries(world){
       const e=plan===1?add(...camp,2,2,run,1):plan===3?add(...camp,end,2,2,1):add(...camp,outer,1-turn,2,1)
       link(stairs,a);link(stairs,c);link(a,b);link(c,b);link(d,e)
       link(plan===3?a:b,d);link(plan===1?stairs:b,e)
+    }
+  }
+  // Keep the editor map intact. Narrow approach rooms offer cover between patrols.
+  const avenue=world.zones[1]
+  avenue.name=regions[1].name
+  // Bridge decks are new, event-free rooms. Never renumber an existing save.
+  for(const [id,width] of [[65,2],[66,1]])avenue.rooms.push({
+    id,name:avenueRooms[id][0],x:id===65?3:10,y:id===65?43:48,width,height:1,
+    type:'通道',role:'hall',events:[],routes:[],terrain:{},internalPlatforms:[],
+    defaultEvents:false,nextCellId:width+1
+  })
+  for(const room of avenue.rooms){
+    const [name]=avenueRooms[room.id]
+    if([4,17,28,37].includes(room.id)){
+      room.type=room.id===37?'楼梯':'通道'
+      room.defaultEvents=false
+    }
+    room.name=room.upper==null?avenue.name+' · '+name:name
+    for(const e of room.events){
+      if(e.id!=='wing_1_'+room.id)continue
+      e.name=e.name.replace(/^[^ ]+/,name)
+      if(avenueLines[room.id])e.lines.forEach((line,i)=>line.text=avenueLines[room.id][i])
     }
   }
 }

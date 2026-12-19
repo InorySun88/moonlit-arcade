@@ -50,6 +50,14 @@ export function ambience(music){
     },
     effect(kind){
       if(!on)return
+      if(kind==='westHorn'||kind==='eastHorn'){
+        const root=kind==='westHorn'?110:146.83
+        for(const [i,n] of [1,1.5,2].entries()){
+          for(let j=1;j<=5;j++)chime(root*n*j,i===2?2.7:.87,.137/j,i*.27)
+          chime(932+i*89,.15,.048,.54+i*.36)
+        }
+        return
+      }
       if(kind==='sheathe'){
         chime(235,.09,.21);chime(1811,.162,.108);chime(2654,.66,.067,.009)
         chime(523.25,1.135,.048,.039)

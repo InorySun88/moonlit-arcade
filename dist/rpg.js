@@ -1,4 +1,5 @@
 import './combos.js'
+import {muster,volley} from './avenue-plan.js'
 import {areaMap} from './area.js'
 import {upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
@@ -33,6 +34,7 @@ export function createJourney(world,entry,storage,seed){
     }
   }
   const area=id=>maps[id]??=areaMap(castle,zones,id,entry)
+  muster(zones[1].nodes)
   let map=area(0)
   const room=(id,z=map.area.id)=>zones[z]?.nodes[id]
   let s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null
@@ -77,6 +79,12 @@ export function createJourney(world,entry,storage,seed){
     place=checkpoint={x:-.3,z:1.88,yaw:.132}
     receipt=null
   }
+  function restoreGates(state){
+    const mask=state.roomExploration?.avenueGates||0
+    if(!mask&&!maps[1])return
+    const m=area(1)
+    for(const g of [...m.shortcuts,...m.batteries])g.open=!!(mask&g.bit)
+  }
   function read(){
     try{
       const raw=storage?.getItem(slot)
@@ -84,8 +92,17 @@ export function createJourney(world,entry,storage,seed){
       const data=JSON.parse(raw)
       const state=data.state
       if(!Number.isInteger(state?.zone)||!room(state.node,state.zone)||!state.checkpoint||!room(state.checkpoint.node,state.checkpoint.zone)||!Array.isArray(state.items))throw Error('存档无效')
-      function valid(p,map){
+      restoreGates(state)
+      function valid(p,at){
+        const map=area(at.zone)
         if(!p||![p.x,p.z,p.yaw].every(Number.isFinite))return false
+        // Legacy avenue coordinates can now land in entirely different rooms.
+        if(!data.avenueVersion&&at.zone===1&&!map.at(p.x,p.z,p.y)?.tower){
+          const cells=map.zones.get(at.node).cells
+          const saved=at.roomExploration?.rooms?.['1:'+at.node]?.position
+          const anchor=cells.find(t=>t.cell===saved)||cells[0]
+          p.x=anchor.x;p.z=anchor.z;p.y=anchor.h
+        }
         const tile=map.at(p.x,p.z,p.y)
         if(!tile)return false
         // A new banister can occupy a previously valid point. Keep the same room and cell.
@@ -96,7 +113,7 @@ export function createJourney(world,entry,storage,seed){
         p.y=map.floor(p.x,p.z,false,p.y)
         return true
       }
-      if(!valid(data.place,area(state.zone))||!valid(data.checkpoint,area(state.checkpoint.zone)))throw Error('存档地点无效')
+      if(!valid(data.place,state)||!valid(data.checkpoint,state.checkpoint))throw Error('存档地点无效')
       s=G.migrate(data.state)
       map=area(s.zone)
       W.reconcile(s)
@@ -106,6 +123,7 @@ export function createJourney(world,entry,storage,seed){
       return true
     }catch(e){
       map=area(0)
+      restoreGates({})
       storageError='未能读取本地存档'
       console.warn(storageError,e)
       return false
@@ -127,7 +145,7 @@ export function createJourney(world,entry,storage,seed){
         const original=storage.getItem(slot)
         if(original)storage.setItem(backup,original)
       }
-      storage.setItem(slot,JSON.stringify({state:s,place,checkpoint,receipt}))
+      storage.setItem(slot,JSON.stringify({avenueVersion:1,state:s,place,checkpoint,receipt}))
       already=true;storageError=''
     }catch{storageError='本机无法保存，关闭页面会丢失进度'}
   }
@@ -151,8 +169,9 @@ export function createJourney(world,entry,storage,seed){
     if(!p&&!isLord(r))return {ok:false,reason:'没有遭遇'}
     const reason=bossReason()
     if(reason)return {ok:false,reason}
+    const isolated=map.batteries.some(g=>g.open&&g.formation.id===p?.worldEventId)
     const result=G.startBattle(s,{
-      zone:s.zone,node:s.node,monsters:p?.monsters,worldEventId:p?.worldEventId,
+      zone:s.zone,node:s.node,monsters:isolated?p.monsters.slice(0,1):p?.monsters,worldEventId:p?.worldEventId,
       type:p?.worldEventId?'战斗':r.type,depth:r.depth,secretIndex:r.secretIndex,
       encounterIndex:r.encounterIndex??zones[s.zone].nodes.slice(0,s.node).filter(n=>n&&['战斗','精英'].includes(n.type)).length
     })
@@ -168,6 +187,8 @@ export function createJourney(world,entry,storage,seed){
     s.node=tile.id;s.visited[s.zone+':'+tile.id]=true
     s.safe=r.type==='入口'||r.type==='休息'
     const p=record()
+    // Sighted units and patrol posts on the avenue replace hidden random ambushes.
+    if(s.zone===1)p.rules.encounterChance=0
     p.position=tile.cell;p.visited[tile.cell]=true
     p.furthest=Math.max(p.furthest,p.position)
     p.worldVisit=++W.data(s).visit
@@ -186,7 +207,9 @@ export function createJourney(world,entry,storage,seed){
   function travel(id,pos,yaw){
     if(!ready||s.battle||receipt||s.gameOver||!zones[id])return {ok:false,reason:'当前无法移动'}
     const next=area(id)
-    if(!next.at(pos.x,pos.z,pos.y))return {ok:false,reason:'落点不可达'}
+    const target=next.at(pos.x,pos.z,pos.y)
+    if(target?.bridgeGate&&!target.bridgeGate.open)return {ok:false,reason:'吊桥尚未落下'}
+    if(!target)return {ok:false,reason:'落点不可达'}
     if(s.zone!==id){
       map=next
       s.zone=id;s.node=0;s.safe=false
@@ -207,6 +230,11 @@ export function createJourney(world,entry,storage,seed){
     if(!location||location.tower||s.battle||receipt||s.gameOver||X.pending(s,current())||W.presentation(s))return
     return map.ports.find(p=>p.room===s.node)
   }
+  function mechanism(){
+    const engine=map.batteries.find(g=>!g.open&&location?.id===g.room&&location.cell===g.cell)
+    if(engine)return engine
+    return map.shortcuts.find(g=>!g.open&&g.trigger.u===location?.u&&g.trigger.v===location?.v)
+  }
   function prompt(){
     const r=current(),p=record()
     if(location?.tower||s.battle||receipt||s.gameOver)return ''
@@ -214,6 +242,9 @@ export function createJourney(world,entry,storage,seed){
     if(X.pending(s,r))return '迎战'
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
     if(s.safe)return '休息并存档'
+    const g=mechanism()
+    if(g?.formation)return '斩断'+g.name+'绞索'
+    if(g)return '吹响'+g.name+'号角'
     if(!X.investigable(s,r,p))return ''
     if((r.events||[]).some(e=>e.cell===p.position&&e.type==='chest')||p.events[p.position]?.status==='unopened')return '开启宝箱'
     return r.type==='祭坛'?'触碰祭坛':'调查'
@@ -230,6 +261,18 @@ export function createJourney(world,entry,storage,seed){
     if(!prompt())return {ok:false,reason:'这里没有可调查的物品'}
     if(W.presentation(s)?.capacityBlocked)return {ok:false,reason:prompt()}
     if(isLord(r)||X.pending(s,r))return fight()
+    const g=mechanism()
+    if(g){
+      s.roomExploration.avenueGates=(s.roomExploration.avenueGates||0)|g.bit
+      g.open=true
+      save()
+      if(g.formation){
+        const bridge=map.zones.get(g.bridge).name
+        const diverted=s.worldState?.receipts?.[g.formation.id]?'':'，'+g.formation.name+'撤去一名副将'
+        return {ok:true,cut:true,event:{text:g.name+'停火，'+bridge+'落下'+diverted+'。'}}
+      }
+      return {ok:true,horn:g.side,event:{text:g.name+'号角响起，翼闸升起。通往'+(g.side===1?'时计塔':'主塔')+'的近路已打开。'}}
+    }
     const prior=before()
     if(s.safe){
       requireOK(G.rest(s))
@@ -244,6 +287,15 @@ export function createJourney(world,entry,storage,seed){
     if(X.pending(s,r))return fight()
     save()
     return {ok:true,loot,event:res.event}
+  }
+  function barrage(pos,dt){
+    if(!ready||s.zone!==1||s.battle||receipt||s.gameOver||!dt)return
+    const gun=volley(map,pos,dt)
+    if(!gun||s.safe||s.hp<=1)return
+    const loss=Math.min(s.hp-1,Math.ceil(s.maxhp*.1))
+    s.hp-=loss
+    save()
+    return gun.name+'命中　−'+loss+' HP　·　离开红色射界'
   }
   function dispatch(a){
     const b=s.battle,n=b?.events?.length||0,prev=before()
@@ -273,6 +325,7 @@ export function createJourney(world,entry,storage,seed){
   function leave(){
     if(s.gameOver){
       requireOK(G.loadCheckpoint(s))
+      restoreGates(s)
       map=area(s.zone)
       settle()
       place={...checkpoint}
@@ -281,7 +334,7 @@ export function createJourney(world,entry,storage,seed){
     return place
   }
   return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},
-    get error(){return storageError},area,travel,passage,patrol,get map(){return map},get landing(){return location?.landing?location.level:0},
+    get error(){return storageError},area,travel,passage,patrol,barrage,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     current,room,record,begin,enter,save,prompt,bossReason,interact,dispatch,leave}
 }

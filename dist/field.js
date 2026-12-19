@@ -67,6 +67,7 @@ export function fieldEvents(scene,trip,kit,tex){
   function update(view,t,player,yaw){
     map=trip.map
     const active=view==='walk'
+    for(const g of map.batteries)g.cleared=!!trip.state.worldState?.receipts?.[g.formation.id]
     const tile=map.at(player.x,player.z,player.y)
     if(!trip.active||!active||!tile||tile.tower){
       gifts.visible=false
@@ -104,9 +105,6 @@ export function fieldEvents(scene,trip,kit,tex){
             break
           }
         }
-      }else if(loot){
-        findSpot(tile,player,yaw)
-        box.rotation.y=PI-yaw
       }
       opened=false;hideAt=0;revision=-1
     }
@@ -121,8 +119,12 @@ export function fieldEvents(scene,trip,kit,tex){
         if(challenge)challenge.hidden=!!reason
       }
     }
-    if(chest)opened=true
-    else if(opened){
+    // Cutting a battery cable can expose a previously rolled chest on this tile.
+    if(chest&&!opened){
+      findSpot(tile,player,yaw)
+      box.rotation.y=PI-yaw
+      opened=true
+    }else if(!chest&&opened){
       hideAt=t
       opened=false
     }

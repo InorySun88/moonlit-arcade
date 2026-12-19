@@ -1,8 +1,8 @@
 月蚀迷城   /   ECLIPSE
 Moonlit Arcade   •   Music Box
 
-This listening edition includes 55 new tracks and 8 returning favorites.
-All 63 tracks are stereo MP3 loops prepared from 48 kHz, 24-bit masters.
+This listening edition includes 63 loops and two standalone arrangements of C09.
+All 65 tracks are stereo MP3s prepared from 48 kHz, 24-bit masters.
 
 PRODUCTION
 
@@ -10,6 +10,7 @@ Sequenced   •   B02, C05, C08, C18, C26 and all included tracks from C33 onwar
 AI performance   •   B04, B05, B06, B12, B14, B22, B24, C01, C03, C04, C07, C09, C10, C11, C12, C17 and C25 feature locally generated performances made with ACE-Step 1.5 XL-SFT, edited and mastered for the game.
 Additional scoring   •   C01, C03, C10 and C11 include separately sequenced instrumental parts.
 Lyrics   •   B24, C09, C12 and C25 feature original English lyrics and synthesized singing.
+C09-OP and C09-Full   •   Both arrangements of Roses on the Blade retain the original C09 vocal performance and include newly scored instrumental parts. The original loop remains available as C09.
 Artwork   •   Moonlit Arcade in-game card illustrations and moon emblem from the project.
 No recordings from the reference games were used in the music or supplied to the rendering tools.
 

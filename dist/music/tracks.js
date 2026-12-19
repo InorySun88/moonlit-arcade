@@ -1,4 +1,4 @@
-// Stable IDs match the listening editions. Times are the decoded lengths of the loop edits.
+// Stable IDs match the listening editions. Times are decoded lengths in seconds.
 export const tracks=[
   ['C01',124.0,'arts_swarm_9','Watch at the Scarlet Gate','绯门守夜','Classical gothic metal','古典哥特金属'],
   ['C03',130.21,'arts_falcon_1','The Bride of Winter','霜雪新娘','Classical gothic metal','古典哥特金属'],
@@ -7,6 +7,8 @@ export const tracks=[
   ['C07',104.27,'arts_clock_5','A Key of Bone','白骨之钥','Nu metal','新金属'],
   ['C08',120.0,'arts_bells_9','After the Ninth Toll','第九声钟后','Classical gothic metal','古典哥特金属'],
   ['C09',146.07,'arts_briar_5','Roses on the Blade','刃上蔷薇','Classical gothic metal','古典哥特金属'],
+  ['C09-OP',90,'arts_briar_8','Roses on the Blade (OP)','刃上蔷薇（片头曲）','Classical gothic metal','古典哥特金属'],
+  ['C09-Full',221.28,'arts_briar_9','Roses on the Blade (Full)','刃上蔷薇（完整版）','Classical gothic metal','古典哥特金属'],
   ['C10',115.897,'arts_gale_6','Heather by the Black Bridge','黑桥旁的石楠','Celtic folk','凯尔特民谣'],
   ['C11',105.88,'arts_forge_7','Foundry of Souls','铸魂炉','Industrial metal','工业金属'],
   ['C12',147.12,'arts_briar_6','Where the Roses End','蔷薇尽头','Classical pop metal','古典流行金属'],

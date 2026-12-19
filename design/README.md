@@ -16,6 +16,8 @@
 
 第二区另有[全区平面图](02-triumphal-avenue/routes.svg)、[主岛攻防图](02-triumphal-avenue/defence.svg)、[建筑剖面](02-triumphal-avenue/structure.svg)和[游戏内验收](02-triumphal-avenue/acceptance.md)。大道内部的吊桥、翼闸和王垒绞盘与双塔上下层的升降梯各自独立。
 
+第三区[猩红酒窖](03-scarlet-cellar/README.md)在大道下方。第四区[礼拜堂](04-chapel/README.md)接大道北端，可查看[分层平面](04-chapel/routes.svg)、[轴测和纵剖](04-chapel/structure.svg)、[实机验收](04-chapel/acceptance.md)，或[直接参观](https://eclipse.inoryworks.com/?map=04)。
+
 ## 从南门进城
 
 外墙沿城堡南缘横向展开。东西的高墙被塔楼封路，塔后墙体继续向内城两侧延伸。初访时内城大门与酒窖铁闸都锁着。

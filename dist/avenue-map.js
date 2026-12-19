@@ -74,7 +74,7 @@ function footprints(area,left,bottom,size,color,opacity=1){
 }
 
 export function avenueSurvey(area,here,txt){
-  if(area.vintage)return cellarDiagram(area,here,true)
+  if(area.survey)return cellarDiagram(area,here,true)
   const wall=area.curtain
   const [left,bottom,size]=wall?[466,643,4.17]:[452,1010,6]
   const point=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
@@ -108,9 +108,11 @@ export function avenueSurvey(area,here,txt){
 
 // Same north-up projection for the interactive detail and the whole cellar.
 export const cellarFrame={x:-545,z:-1110,w:1140,d:990}
+const chapelFrame={x:-441,z:-865,w:882,d:599}
+export const surveyFrame=area=>area.chapel?chapelFrame:cellarFrame
 export function cellarDiagram(area,here,overview=false){
-  const {x,z,w,d}=cellarFrame
-  const color=b=>b<=12?'#e9c994':b<=21?'#b8c9ec':'#79d1db'
+  const {x,z,w,d}=surveyFrame(area)
+  const color=area.chapel?b=>b<=-13?'#e9c994':b<=-7?'#b8c9ec':'#79d1db':b=>b<=12?'#e9c994':b<=21?'#b8c9ec':'#79d1db'
   const point=p=>p.x.toFixed(1)+' '+p.z.toFixed(1)
   const frame=overview?[x,z-210,w,d+420]:[x,z,w,d]
   let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+frame.join(' ')+'" text-anchor="middle">'
@@ -129,7 +131,7 @@ export function cellarDiagram(area,here,overview=false){
   }
   svg+='</g>'
   if(overview){
-    const labels=[[42,-390,-1250],[15,25,-1250],[13,440,-1250],
+    const labels=area.chapel?[[24,-297,-963],[20,0,-963],[66,297,-963],[71,-297,-191],[0,0,-191],[87,297,-191]]:[[42,-390,-1250],[15,25,-1250],[13,440,-1250],
       [30,-397,-1146],[7,-115,-1146],[48,165,-1146],[53,448,-1146],
       [66,445,-710],
       [91,-397,-103],[3,-115,-103],[87,165,-103],[77,448,-103],
@@ -146,6 +148,7 @@ export function cellarDiagram(area,here,overview=false){
     }
     const t=area.zones.get(here)
     if(t)svg+='<circle cx="'+t.x+'" cy="'+t.z+'" r="15" stroke="#fff5ba" stroke-width="5" fill="#971c34" pointer-events="none"/>'
+    if(area.chapel)return svg+'</svg>'
     svg+='<path fill="#f7dfb4" d="M545 -1084l-17 58 17-16 17 16Z"/><text x="545" y="-992" fill="#f7dfb4" font-size="30">N</text>'
     for(const [x,b,name] of [[-390,4,'B3–12'],[25,16,'B13–21'],[440,24,'B22–34']])
       svg+='<text x="'+x+'" y="74" fill="'+color(b)+'" font-size="39">◆ '+name+'</text>'

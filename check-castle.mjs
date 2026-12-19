@@ -28,7 +28,7 @@ function walkRooms(map){
   const entrance=map.area.id===1?map.ports[0].cell:map.zones.get(0).cells[0]
   const reached=new Map([[entrance,0]]),queue=[entrance]
   for(const t of queue){
-    if(map.vintage){
+    if(map.survey){
       for(const {to} of t.links){
         walk(map,point(t),point(to))
         if(!reached.has(to)){reached.set(to,reached.get(t)+1);queue.push(to)}
@@ -74,6 +74,40 @@ function checkViews(map,scene,castle){
     for(const o of models)o.computeBoundingSphere()
     const ray=new T.Raycaster(from,target.sub(from).normalize(),.12)
     return ray.intersectObjects(models,false)[0].point
+  }
+  if(map.chapel){
+    for(const [id,x,y,z] of [[24,-471.2,744,-1201.35],[66,380,452,-958.74],[104,0,39,-148]]){
+      const t=map.zones.get(id).center
+      const hit=first(new T.Vector3(t.x,t.h+1.68,t.z),x,y,z)
+      assert(hit.distanceTo(new T.Vector3(x,y,z))<(id===104?12:6),'Chapel sightline '+id)
+      if(id!==104){
+        const other=towerSite(map.avenue,id===66)
+        assert(Math.abs(new T.Vector3(other.x,other.focus,other.z).project(camera).x)>1.12)
+      }
+    }
+    for(const aspect of [360/800,1280/760]){
+      const cam=new T.PerspectiveCamera(48,aspect,.12,1960)
+      let peak=0,batches=0
+      for(const {id,center:t} of map.zones.values()){
+        cam.position.set(t.x,t.h+1.68,t.z)
+        for(const [yaw,pitch] of [map.survey.views[id]||[0,.025],[0,0],[Math.PI,0],[Math.PI/2,0],[-Math.PI/2,0]]){
+          cam.rotation.set(pitch,-yaw,0,'YXZ')
+          cam.updateMatrixWorld()
+          castle.update(cam.position,.04,cam,t.h)
+          let triangles=0,draws=0
+          scene.traverseVisible(o=>{
+            if(!o.isInstancedMesh||!o.count)return
+            draws++
+            triangles+=o.count*(o.geometry.index?.count||o.geometry.attributes.position.count)/3
+          })
+          assert(draws&&draws<=200&&triangles<=450000,'Chapel view '+[id,aspect,yaw,draws,triangles])
+          peak=Math.max(peak,triangles)
+          batches=Math.max(batches,draws)
+        }
+      }
+      console.log('Chapel',aspect,'peak triangles',peak,'peak batches',batches)
+    }
+    return
   }
   if(map.vintage){
     for(const [id,x,y,z] of [[27,0,100.27,-324],[30,-471.2,744,-1201.35],[59,380,452,-958.74]]){
@@ -136,11 +170,11 @@ function checkViews(map,scene,castle){
 }
 function explore(map,kit){
   const scene=new T.Scene(),lights=lighting(scene,{})
-  const castle=buildCastle(scene,map,kit,lights),lift=!map.vintage&&liftCar(scene,map,kit)
-  if(map.vintage){
+  const castle=buildCastle(scene,map,kit,lights),lift=!map.survey&&liftCar(scene,map,kit)
+  if(map.survey){
     checkViews(map,scene,castle)
     assert.equal(wallDirections(map,map.ports[0].cell).size,map.tiles.size)
-    const locks=map.vintage.devices.filter(g=>g.edge)
+    const locks=map.survey.devices.filter(g=>g.edge)
     for(const {edge:{cell,other}} of locks){
       const p=point(cell)
       map.walk(p,other.x-cell.x,other.z-cell.z)
@@ -285,7 +319,8 @@ function avenue(newRun,slot){
       })
       from=dest
     }
-    assert.equal(run.passage()?.to,gate)
+    if(gate===2)assert.equal(run.passage()?.to,gate)
+    else assert(!run.passage()&&!run.interact().ok)
     assert(seen.has(crossing),'Missed room '+crossing)
     if(crossing===262)for(const id of [172,192,308])assert(seen.has(id),'Missed room '+id)
     // Following the guarded street and taking the adjacent roof must
@@ -302,11 +337,11 @@ function avenue(newRun,slot){
     assert.deepEqual(front,gate===2&&!cutMask?[48,52]:[])
     assert.equal(state.roomExploration.avenueGates||0,cutMask)
     assert.equal(hits,gate===2&&!cutMask?2:0)
-    if(gate!==2){
-      const port=run.passage(),back=run.area(gate).ports.find(q=>q.to===1)
-      assert(run.travel(gate,point(back.cell),back.yaw).ok&&run.passage()===back)
-      assert(run.travel(1,point(port.cell),port.yaw).ok&&run.passage()===port)
-    }
+    const port=run.map.ports.find(p=>p.to===gate),back=run.area(gate).ports.find(q=>q.to===1)
+    assert(run.travel(gate,point(back.cell),back.yaw).ok)
+    if(gate!==2)assert(!run.passage()&&run.interact().cut)
+    assert.equal(run.passage(),back)
+    assert(run.travel(1,point(port.cell),port.yaw).ok&&run.passage()===port)
   }
   const rest=avenueCell(m,34,2),altar=avenueCell(m,12,2)
   assert(j.travel(1,rest,.4).ok&&j.interact().rest&&j.travel(1,altar,.4).ok)
@@ -408,12 +443,46 @@ function checkpoint(newRun){
   }
 }
 
+function checkChapel(newRun){
+  const store=memory(),run=newRun(16,store)
+  enterCity(run)
+  const hall=run.area(2)
+  const visit=id=>assert(run.travel(2,point(hall.zones.get(id).center),0).ok)
+  visit(0)
+  assert(run.interact().rest)
+  const anchor={...run.place}
+  for(const g of hall.chapel.devices){
+    visit(g.id)
+    assert(run.interact().cut&&g.open)
+  }
+  const resumed=newRun(16,store)
+  resumed.begin()
+  assert(resumed.map.chapel.devices.every(g=>g.open))
+  const encounter=(j,n)=>{
+    assert(j.enter(point(j.map.zones.get(50).center),0).ok)
+    assert(j.interact().ok)
+    assert.equal(j.state.battle.enemies.length,n)
+  }
+  encounter(resumed,1)
+  resumed.state.hp=1
+  for(let i=0;resumed.state.battle&&i<16;i++){
+    resumed.state.battle.heat=100
+    assert(resumed.dispatch({type:'endTurn'}).ok)
+  }
+  assert(resumed.state.gameOver)
+  const retry=newRun(16,store)
+  retry.begin()
+  assert.deepEqual(retry.leave(),anchor)
+  assert(retry.map.chapel.devices.every(g=>!g.open))
+  encounter(retry,2)
+}
+
 export function checkCastle(newRun,world,slot,G){
   const trip=newRun(16,null),kit=solidKit(JSON.parse(fs.readFileSync('dist/sculta.json')))
   let doors=0,rooms=0,tiles=0,links=0,stops=0
   for(const z of [...world.zones,{id:9}]){
     const map=trip.area(z.id)
-    assert.equal(map.lift.stops.length,map.vintage?0:z.id+4)
+    assert.equal(map.lift.stops.length,map.survey?0:z.id+4)
     assert.equal(map.tiles.size,[...map.zones.values()].reduce((sum,r)=>sum+r.cells.length,0))
     for(const s of map.lift.stops)assert([...map.zones.values()].some(r=>r.level===s.level))
     explore(map,kit)
@@ -447,12 +516,12 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,G.court.patrolId(z.id,p.id,p.cell))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===z.id))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[1540,15143,1799,28,72])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[1582,21582,1871,24,66])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
     if(!z.name.includes('藏兵室「'))continue
-    const last=z.cells.reduce((a,c)=>c.cell>a.cell?c:a)
+    const last=z.center||z.cells.reduce((a,c)=>c.cell>a.cell?c:a)
     assert(explorer.travel(id,point(last),0).ok)
     assert.equal(explorer.prompt(),'开启宝箱',z.name)
     const item=explorer.interact().loot.items[0]
@@ -470,10 +539,11 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(createHash('sha256').update(fs.readFileSync(path)).digest('hex'),files[path].sha256)
     assert(G.MONSTERS[id].bossRules)
   }
+  checkChapel(newRun)
   checkWall(newRun,walk)
   avenue(newRun,slot)
   checkpoint(newRun)
-  console.log('Ten districts, 1540 rooms, 1799 doors, 14 gates and 72 lift stops checked.')
+  console.log('Ten districts, 1582 rooms, 1871 doors, 12 gates and 66 lift stops checked.')
   if(process.argv.includes('--tour'))campaign(newRun,world,slot)
 }
 

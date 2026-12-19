@@ -96,7 +96,15 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
       return
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
-    const way=s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?({
+    const way=trip.map.chapel?({
+      0:'北上唱诗席　·　西绕回院，东下洗礼池',
+      2:'悬钟下有伏兵　·　西院钟索房能切断钟索',
+      7:'两翼登风琴背后，循书桥去藏书库',
+      51:'池东暗阶下穿井底，沿水道去祭衣间',
+      71:'向北穿缄口石门，上楼去钟索房',
+      54:'往南登阶，绕到唱诗席身后',
+      104:'向南俯瞰七道宽阶　·　东侧下行去高音廊'
+    })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?({
       0:'北进百味厅　·　西侧暗栓须从桶库开启',
       1:'北下榨汁间，西去制桶场，东下暗河',
       3:'西沿井壁去断桥哨，东下检修台',

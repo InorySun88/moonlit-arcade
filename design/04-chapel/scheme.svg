@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="950" viewBox="0 0 1400 950">
+<defs><pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" stroke="#20334b" fill="none"/></pattern></defs>
+<rect width="1400" height="950" fill="#091525"/><rect x="35" y="105" width="1330" height="790" fill="url(#grid)"/>
+<g font-family="PingFang SC,sans-serif" fill="#eaf2ff" font-size="21">
+<text x="54" y="72" font-size="36" font-weight="bold">04　礼拜堂　/　悬钟下的三条路</text><text x="1320" y="68" text-anchor="end" fill="#dbb97c">月 蚀 迷 城　　 I　·　初访路线与标高</text>
+<path d="M850 104V895" stroke="#62758f"/>
+<g stroke-width="2" stroke="#a7bed7" fill="#243b56">
+<path d="M374 801V715H354V561H275V471H361V386H389V296L419 266H483L512 296V387H550V471H623V561H544V715H520V801Z"/>
+<path fill="#111c31" d="M400 721V566H427V529H398V472H505V529H476V566H501V721Z"/>
+<path fill="#244741" stroke="#73cfbe" fill-rule="evenodd" d="M354 681H281V713H116V670H80V562H145V479H99V363H176V285H302V370H261V456H222V525H275V556H295V631H354ZM153 584V652H236V584Z"/>
+<path fill="#213957" stroke="#76b4fb" fill-rule="evenodd" d="M544 703H618V758H777V653H811V530H756V470H688V379H610V433H550V476H621V550H665V614H544ZM695 577V684H744V577Z"/>
+<path fill="#342946" stroke="#cb9edb" d="M324 372V198H385V157H514V193H594V362H538V297H514V354H388V317H361V372Z"/>
+<circle cx="451" cy="504" r="27" fill="#693846" stroke="#fb8a8f"/>
+</g>
+<g fill="none" stroke-width="6" stroke-linejoin="round">
+<path stroke="#e7be75" d="M450 848V535M450 473V413H477V356L450 331V263H504V212H450V134"/>
+<path stroke="#7ad9be" d="M450 748H373V655H265V683H129V534H190V414H216V336H337V404H422V466"/>
+<path stroke="#75bafa" d="M450 715H581V660H661V720H757V549H699V510H655V421H570V455H529V397H477"/>
+<path stroke="#e49ad1" stroke-dasharray="7 7" d="M335 332V235H450M378 654V509H422M659 660V527H532M374 759H526V575H478"/>
+</g>
+<g text-anchor="middle" stroke="#091525" stroke-width="6" paint-order="stroke">
+<text x="105" y="160">北 ↑</text><text x="452" y="131">09　藏书库</text><text x="446" y="216">后殿书桥</text><text x="448" y="314">风琴暗室</text><text x="454" y="393">唱诗席</text><text x="450" y="511">蚀月悬钟</text><text x="450" y="616">中殿</text><text x="450" y="761">告解门廊</text><text x="450" y="866">02　凯旋大道</text>
+<text x="213" y="340">钟索房</text><text x="168" y="454">西侧廊</text><text x="184" y="616">无顶回院</text><text x="329" y="681">献烛台</text>
+<text x="664" y="412">祭衣间</text><text x="720" y="526">东耳堂</text><text x="718" y="644">溢水井</text><text x="687" y="733">洗礼池</text><text x="596" y="795">南窗高廊</text>
+</g>
+<g transform="translate(890 163)">
+<text font-size="25">从大道七道宽阶进入</text>
+<text y="56" fill="#e7be75">正面　穿中殿，在悬钟下迎战</text>
+<text y="101" fill="#7ad9be">西绕　回院登楼，断钟索撤走副手</text>
+<text y="146" fill="#75bafa">东潜　循洗礼水渠，从祭衣间上行</text>
+<text y="191" fill="#e49ad1">虚线　由背面开栓，折返门廊与两翼</text>
+<text y="270" font-size="25">南北纵剖　/　米</text>
+<path d="M5 527H124V483H194V352L232 304L269 352V484H326V397H425V581H5Z" fill="#1a2d46" stroke="#869fb9" stroke-width="2"/>
+<path d="M5 527H256L309 475H333L386 423H425M0 553L25 527" fill="none" stroke="#edbf70" stroke-width="4"/>
+<path d="M58 391H123V404H158M226 304V386" fill="none" stroke="#ddb6ee" stroke-width="4"/>
+<path d="M201 428L212 389Q226 376 240 389L251 428Z" fill="#ae5c67" stroke="#efba79"/>
+<path d="M32 527L77 570H276L317 528" fill="none" stroke="#75bafa" stroke-width="4"/>
+<g font-size="18"><text x="5" y="376">南花窗 100.27</text><text x="290" y="380">书桥 85.12</text><text x="240" y="463">唱诗席 58.24</text><text x="17" y="514">门廊 31.36</text><text x="65" y="605">洗礼下渠　8.96</text></g>
+<text y="680" fill="#dbb97c">两端初访可往返　·　双塔仍从上层放梯</text>
+</g><text x="49" y="927" fill="#869fb9" font-size="17">路线示意　/　楼层展开，非等比。逐格施工以分层平面为准。</text></g></svg>

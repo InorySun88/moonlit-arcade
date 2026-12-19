@@ -9,7 +9,6 @@ import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps} from './yinling.js'
 import {buildMap,span} from './area.js'
-import {cellarViews} from './cellar-plan.js'
 import {towerSite} from './avenue-plan.js'
 import {wallOffset,wallViews,wallDirections} from './outer-wall-plan.js'
 import {rise} from './tower.js'
@@ -95,17 +94,17 @@ async function boot(){
     })
     layer.clear()
     for(const resource of garbage)if(!shared.has(resource))resource.dispose()
-    if(map&&!customDistance)setDistance((area.area.id<=1||area.vintage)?5.4:1.62,false)
+    if(map&&!customDistance)setDistance((area.area.id<=1||area.survey)?5.4:1.62,false)
     map=area
     body.dataset.region=area.area.id
-    camera.near=(area.area.id<=1||area.vintage)?.12:.035
-    camera.far=!area.area.id?2620:area.area.id===1||area.vintage?1960:180
+    camera.near=(area.area.id<=1||area.survey)?.12:.035
+    camera.far=!area.area.id?2620:area.area.id===1||area.survey?1960:180
     camera.updateProjectionMatrix()
     map.baseBlocks??=map.blocks.length
     map.blocks.length=map.baseBlocks
     Object.assign(world,buildCastle(layer,map,kit,lights))
     atmosphere(layer,map,world,U)
-    lift=!map.vintage&&liftCar(layer,map,kit)
+    lift=!map.survey&&liftCar(layer,map,kit)
   }
   const hero=createYinling(tex,kit)
   const player=V()
@@ -174,8 +173,8 @@ async function boot(){
     vista=null
     yaw=saved.yaw
     const entry=map.at(saved.x,saved.z,saved.y)
-    const lookout=map.vintage&&entry===entry?.zone.center&&cellarViews[entry?.id]
-    pitch=map.vintage?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
+    const lookout=map.survey&&entry===entry?.zone.center&&map.survey.views[entry?.id]
+    pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
     if(map.area.id===1){
       if(entry?.id===0)pitch=.08
       if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
@@ -204,7 +203,7 @@ async function boot(){
     quietTimer=setTimeout(()=>body.classList.add('faded'),5500)
   }
   function locationText(){
-    const short=(map.area.id<=1||map.vintage)&&innerWidth<480
+    const short=(map.area.id<=1||map.survey)&&innerWidth<480
     const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+map.area.number
     caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor))+(view==='free'?'':' · '+txt(map.area.en,map.area.name)))
     const here=map.zones.get(currentRoom)
@@ -291,7 +290,7 @@ async function boot(){
   }
   let trail
   const radar=minimap()
-  const gates=()=>trip.state.roomExploration?.[map.curtain?'outerWall':map.vintage?'cellar':'avenueGates']||0
+  const gates=()=>trip.state.roomExploration?.[map.curtain?'outerWall':map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
   function aimWall(x,y,z){
     if(view!=='walk')return
     if(motion.checked)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
@@ -341,6 +340,11 @@ async function boot(){
     if(view!=='walk')return
     const t=map.at(player.x,player.z,player.y)
     if(t?.id!==id)return
+    if(map.chapel&&[24,66,104].includes(id)){
+      if(vista)return {label:txt('Look back','收回视线'),looking:true}
+      const [name,en,x,focus,z]=wallViews[{24:232,66:410,104:494}[id]]
+      return {label:txt(en,'眺望'+name),target:{x,focus,z,rose:id===104}}
+    }
     if(map.vintage&&[27,30,59].includes(id)){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
       const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410}[id]]
@@ -386,13 +390,13 @@ async function boot(){
       const sway=bob*hero.bob
       const fwd=forward(),side=right()
       const offset=shoulder*min(1,aspect*.59)*min(1,dist/1.33)
-      const liftView=(map.area.id<=1||map.vintage)&&!portrait?.32*fade(dist,.68,1.57):0
+      const liftView=(map.area.id<=1||map.survey)&&!portrait?.32*fade(dist,.68,1.57):0
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
       // Look up from shoulder height without lowering the camera into the floor.
       elevation=portrait?pitch:min(upperPitch(),pitch+arrival*(mobile?.147:.12)+events.tilt(player,yaw,radius,camera.fov))
-      let arm=(map.area.id<=1||map.vintage)&&!portrait?min(pitch,.046):pitch
+      let arm=(map.area.id<=1||map.survey)&&!portrait?min(pitch,.046):pitch
       const grade=(dx,dz)=>(groundOffset(dx,dz,false)-groundOffset(-dx,-dz,false))/.5
       const cut=U.cutaway.value.set(grade(.25,0),.65,grade(0,.25))
       const ramp=-cut.dot(fwd)
@@ -440,6 +444,7 @@ async function boot(){
       // The masonry sill is three metres beyond the centre of the tile.
       // Lean over that sill for a wider view of the street below.
       if(vista.ledge)camera.position.set(0,player.y+1.68,-451.2)
+      if(vista.rose)camera.position.set(0,player.y+1.68,-338.32)
       camera.fov=vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
       camera.lookAt(vista.x,vista.focus,vista.z)
     }
@@ -455,7 +460,7 @@ async function boot(){
     camera.updateMatrixWorld()
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
-  const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.vintage)?1.51:.74
+  const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -472,7 +477,7 @@ async function boot(){
     if(view==='walk'&&(v||h)){
       if(portrait){portrait=false;shoulder=.384;pitch=-.068;yaw=PI-heading}
       // Leave a skyward arrival shot on the first step, keeping manually adjusted views.
-      else if(map.vintage&&pitch===cellarViews[currentRoom]?.[1]&&pitch>=camera.fov*PI/360)pitch=.025
+      else if(map.survey&&pitch===map.survey.views[currentRoom]?.[1]&&pitch>=camera.fov*PI/360)pitch=.025
     }
     const travel=forward().multiplyScalar(v*(view==='free'?cos(pitch):1)).addScaledVector(right(),h)
     if(view==='free')travel.y=v*sin(pitch)+active('KeyE')-active('KeyQ')+active('Space')-active('KeyC')
@@ -486,7 +491,7 @@ async function boot(){
     if(velocity.lengthSq()<.0001)velocity.set(0,0,0)
     if(view==='free'){
       const p=camera.position.addScaledVector(velocity,dt)
-      const avenue=(map.area.id<=1||map.vintage)
+      const avenue=(map.area.id<=1||map.survey)
       p.z=clamp(p.z,-(map.bounds.w+map.bounds.u+(avenue?12:3))*span,47)
       // The duel room occupies the southeast corner off the castle map.
       const east=avenue?(p.z> -39?135:(map.bounds.v+map.bounds.d-41)*span):46
@@ -702,7 +707,7 @@ async function boot(){
       const reason=visit?'':trip.travelReason(area.area.id,pos)
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
-        if(area===map&&(map.area.id<=1||map.vintage)&&view==='walk'&&t&&!t.tower&&(!t.flood||t.flood.open)){
+        if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower&&(!t.flood||t.flood.open)){
           const hoist=map.curtain?.hoist,locked=hoist&&t.id>=512&&!hoist.open
           trail={map,target:t}
           release()
@@ -717,7 +722,7 @@ async function boot(){
       if(chart.open)chart.close()
       if(view==='free'){
         mount(area);camera.position.set(pos.x,pos.y+1.98,pos.z)
-        yaw=facing;pitch=area.vintage?cellarViews[area.at(pos.x,pos.z,pos.y)?.id]?.[1]??0:-.06
+        yaw=facing;pitch=area.survey?area.survey.views[area.at(pos.x,pos.z,pos.y)?.id]?.[1]??0:-.06
         currentRoom=-1
         stamp()
       }else if(visit){
@@ -736,9 +741,9 @@ async function boot(){
     }
     function jump(area,zone,cell,aim){
       const entry=!cell&&zone.id===0
-      if(!cell&&area.vintage){
+      if(!cell&&area.survey){
         cell=area.ports.find(p=>p.room===zone.id)?.cell||zone.center
-        aim=cellarViews[zone.id]?.[0]??0
+        aim=area.survey.views[zone.id]?.[0]??0
       }
       if(!cell&&area.curtain){
         const view=wallViews[zone.id]

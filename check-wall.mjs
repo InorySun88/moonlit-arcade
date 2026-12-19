@@ -9,7 +9,7 @@ function through(j){
   assert(a,'No open passage in '+j.current().name)
   const b=j.area(a.to).ports.find(q=>q.to===j.state.zone&&q.room===a.dest&&q.dest===a.room)
   assert(j.travel(a.to,point(b.cell),b.yaw+Math.PI).ok)
-  assert(j.passage()===b,'Return gate mismatch')
+  assert(j.passage()===b,'Return gate mismatch '+j.state.zone+' '+j.state.node+' '+j.state.battle?.name+' '+j.prompt())
   return point(b.cell)
 }
 
@@ -52,6 +52,28 @@ function journey(j,route,walk){
     reach(g.trigger)
     const r=j.interact()
     assert(r.ok&&g.open,r.reason||g.name)
+  }
+  if(Array.isArray(route)){
+    operate(w.wind);operate(w.cup);operate(w.gate)
+    p=through(j)
+    reach(a.ports[1].cell)
+    p=through(j)
+    const start=steps,m=j.map
+    for(const id of route){
+      const g=m.chapel.devices.find(d=>d.id===id)
+      if(g)operate(g)
+      else reach(m.zones.get(id).center)
+    }
+    reach(m.ports[1].cell)
+    p=through(j)
+    assert.equal(s.zone,3)
+    p=through(j)
+    const out=steps
+    reach(m.ports[0].cell)
+    through(j)
+    assert.equal(s.zone,1)
+    console.log('Chapel',route.join('/'),out-start,'steps to archive,',steps-out,'back')
+    return
   }
   assert(!j.travel(1,point(a.ports[0].cell),0).ok)
   assert(!j.travel(6,point(j.area(6).zones.get(1).cells[0]),0).ok)
@@ -162,8 +184,10 @@ function checkOutlines(area){
 
 export function checkWall(newRun,walk){
   const sample=newRun(16,null)
-  for(const id of [0,1,9])checkOutlines(sample.area(id))
+  for(const id of [0,1,2,9])checkOutlines(sample.area(id))
   checkCellar(newRun,walk)
+  for(const way of [[0,2,50,7,55,98],[48,71,15,16,82,83,30,56,59,99],[51,87,88,52,54,97,7,55]])
+    journey(newRun(782347,null),way,walk)
   for(const way of ['west','east','cellar','wax','north','river'])journey(newRun(782347,null),way,walk)
   const storage=store(),j=newRun(16,storage),m=j.map,w=m.curtain
   j.begin()
@@ -282,7 +306,7 @@ function checkCellar(newRun,walk){
   const anchor={...j.place}
   // A v2 character can be standing on a retired stair with a different
   // checkpoint. Move both once, and leave new mid-flight saves alone.
-  const key='eclipse.moonlit.rpg.v2',old=JSON.parse(data[key])
+  const key='eclipse.moonlit.rpg.v3',old=JSON.parse(data[key])
   for(const at of [old.state,old.state.checkpoint])at.roomExploration.cellarRevision=2
   old.place.x=old.place.z=0
   const fromHall=newRun(16,{...data,[key]:JSON.stringify(old)})

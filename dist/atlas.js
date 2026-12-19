@@ -1,6 +1,6 @@
 import {regions,foxHall,districtOrder} from './regions.js'
 import {formations} from './avenue-plan.js'
-import {avenueSurvey,cellarFrame,cellarDiagram,roomPath} from './avenue-map.js'
+import {avenueSurvey,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
 import {span} from './area.js'
 import {rise,decks} from './tower.js'
 const $=id=>document.getElementById(id)
@@ -16,12 +16,12 @@ export const floorLabel=level=>level<1?'B'+(1-level):level+'F'
 
 // A single stair cell in the cellar can span an entire storey.
 export function floorAt(map,tile,x,z,y){
-  if(map.vintage&&tile?.step)return 1+Math.round(map.floor(x,z,false,y)/rise)
+  if(map.survey&&tile?.step)return 1+Math.round(map.floor(x,z,false,y)/rise)
   return tile?.level??tile?.zone?.level
 }
 
 // Match the orientation of the room picker, including the older west-up plans.
-const northUp=area=>area.area.id<=1||!!area.vintage
+const northUp=area=>area.area.id<=1||!!area.survey
 
 export function minimap(){
   const button=$('minimap'),ctx=button.firstElementChild.getContext('2d')
@@ -39,7 +39,7 @@ export function minimap(){
     if(frame===previous&&tree===route)return
     previous=frame;route=tree
     // Cover the wider cellar halls with the same number of ground samples.
-    const density=(map.vintage?8:16)/span,scale=density*240/128
+    const density=(map.survey?8:16)/span,scale=density*240/128
     const h=(level-1)*rise,rotation=northUp(map)?0:pi/2
     // Sample the same footprint as walk(), only when crossing a cell or opening a gate.
     if(cache!==key){
@@ -68,9 +68,9 @@ export function minimap(){
           g.rotate(up?angle:angle+pi)
           g.fillStyle='#112538';g.fillRect(0,-w/2,l,w)
           g.fillStyle=up?'#99f6e5':'#edb788'
-          const n=map.vintage?4:6
+          const n=map.survey?4:6
           for(let k=1;k<n;k++)g.fillRect(k*l/n-.5,-w/2,1,w)
-          g.translate(l+(map.vintage?6:3.2),0)
+          g.translate(l+(map.survey?6:3.2),0)
           g.rotate(-rotation-angle)
           g.strokeStyle=g.fillStyle
           g.fillStyle='#071326';g.beginPath();g.arc(0,0,5,0,2*pi);g.fill()
@@ -104,14 +104,14 @@ export function minimap(){
         g.restore()
       }
       for(const b of map.blocks)if(b.gate&&!b.gate.open&&(b.layer??map.at(b.x,b.z,h)?.h)===h)barrier(b,b.rx,b.rz)
-      if(map.vintage){
-        const {devices,tide}=map.vintage
+      if(map.survey){
+        const {devices,tide}=map.survey
         for(const {open,edge} of devices)if(!open&&edge?.h===h){
           const width=edge.width??edge.stair?.width??5
           barrier(edge,width/2,0,edge.angle)
           if(edge.bridge)barrier({x:edge.x+edge.dx*edge.length,z:edge.z+edge.dz*edge.length},width/2,0,edge.angle)
         }
-        if(!tide.open&&tide.trigger.h===h)barrier(map.walls.find(w=>w.port&&w.cell===tide.trigger),2.6,0)
+        if(tide&&!tide.open&&tide.trigger.h===h)barrier(map.walls.find(w=>w.port&&w.cell===tide.trigger),2.6,0)
       }
     }
     ctx.setTransform(2,0,0,2,180,180)
@@ -195,7 +195,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     const area=trip.area(id),all=Array.from(area.zones.values()),local=id===active
     // North is up on the avenue. Only rotate display bounds, never travel coordinates.
     const authored=northUp(area)
-    const plan=!authored||area.vintage?all:all.map(z=>({...z,u:z.v,v:-z.u-z.w,w:z.d,d:z.w,
+    const plan=!authored||area.survey?all:all.map(z=>({...z,u:z.v,v:-z.u-z.w,w:z.d,d:z.w,
       cells:z.cells.map(c=>({u:c.v,v:-c.u-1}))}))
     const here=local?currentRoom:-1,seen=n=>visited[id+':'+n]
     const count=all.filter(r=>seen(r.id)).length
@@ -203,8 +203,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     $('chartTitle').textContent=title(area.area)
     tab.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
     for(const el of [container,picker,places,floors,routes])el.replaceChildren()
-    container.classList.toggle('cellar',!!area.vintage)
-    if(area.vintage){
+    container.classList.toggle('cellar',!!area.survey)
+    if(area.survey){
       container.innerHTML=cellarDiagram(area,here)
       container.firstElementChild.onclick=event=>{
         const pin=event.target.closest('[data-focus]')
@@ -232,7 +232,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const detail=room=>{
         survey.hidden=true
         const level=area.zones.get(room)?.level
-        filter(level==null?0:area.vintage?level:level<1?-1:level>area.lift.stops.length?99:level,room)
+        filter(level==null?0:area.survey?level:level<1?-1:level>area.lift.stops.length?99:level,room)
         if(room==null)open.focus()
       }
       const select=id=>preview()?jump(area,area.zones.get(+id)):detail(+id)
@@ -254,12 +254,12 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       }
       if(trip.state.relics.includes(foxHall.gateRelic))locate('','Peony Court',foxHall.name,area.zones.get(foxHall.id))
     }else{
-      if(area.vintage){
-        for(const id of [3,27,30,59,66,87]){
+      if(area.survey){
+        for(const id of area.chapel?[0,2,50,7,104,24,66,44,87]:[3,27,30,59,66,87]){
           const z=area.zones.get(id)
           button(places,z.name,()=>jump(area,z))
         }
-        for(const g of area.vintage.devices)
+        for(const g of area.survey.devices)
           button(places,g.name+(g.open?' ✓':''),()=>jump(area,g.trigger.zone,g.trigger,0))
       }
       locate('入口','Entrance','入口')
@@ -297,11 +297,11 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const z=area.zones.get(p.room)
       button(routes,floorLabel(z.level)+'　› '+title(p.name?p:regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
     }
-    const legend=preview()?txt('Tap a room to tour without changing your save','点房间传送参观，退出后返回原处'):area.vintage?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  • guards  ◎ mechanisms  ◆ stairs','北 ↑　红点 守卫　青环 机关　◆ 楼梯')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Red · guards   Teal · horns   ▲ batteries   ◆ stairs','北 ↑　红色 驻军　青环 号角　▲ 弩台　◆ 楼梯　✦ 跨区门'):''
+    const legend=preview()?txt('Tap a room to tour without changing your save','点房间传送参观，退出后返回原处'):area.chapel?'金色高廊　银色中殿　青色水渠　红线未通':area.survey?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  • guards  ◎ mechanisms  ◆ stairs','北 ↑　红点 守卫　青环 机关　◆ 楼梯')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Red · guards   Teal · horns   ▲ batteries   ◆ stairs','北 ↑　红色 驻军　青环 号角　▲ 弩台　◆ 楼梯　✦ 跨区门'):''
     let caption=''
     const note=()=>{$('mapNote').textContent=caption||legend||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
     const mark=(z,b,x,y,style)=>{
-      if(authored&&!area.vintage)[x,y]=[y,-x]
+      if(authored&&!area.survey)[x,y]=[y,-x]
       const dot=document.createElement('i')
       dot.className=style
       dot.style.left=(100*(x-z.u)/z.w)+'%';dot.style.top=(100*(y-z.v)/z.d)+'%'
@@ -330,12 +330,12 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const drawn=plan[i]
       b.onpointerenter=b.onfocus=()=>$('mapNote').textContent=label
       b.onpointerleave=b.onblur=note
-      if(area.vintage){
-        const {x,z:top,w,d}=cellarFrame
+      if(area.survey){
+        const {x,z:top,w,d}=surveyFrame(area)
         b.style.left=(z.x-x)*100/w+'%'
         b.style.top=(z.z-top)*100/d+'%'
         const icon=style=>mark({u:0,v:0,w:1,d:1},b,.9,.9,style)
-        const device=area.vintage.devices.find(g=>g.id===z.id)
+        const device=area.survey.devices.find(g=>g.id===z.id)
         if(device)icon('horn'+(device.open?' raised':''))
         if(trip.patrol(id,z))icon('sentry')
         if(area.ports.some(p=>p.room===z.id))mark({u:0,v:0,w:1,d:1},b,.9,.1,'gate')
@@ -379,17 +379,26 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     const tower=document.createElement('button')
     function filter(level,room){
       deck=level||(local?currentFloor:1)
-      const matches=z=>!level||(area.vintage?z.level===level:level===-1?z.level<1:level===99?z.level>area.lift.stops.length:z.level===level)
+      const matches=z=>!level||(area.survey?z.level===level:level===-1?z.level<1:level===99?z.level>area.lift.stops.length:z.level===level)
       for(const b of floors.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===level))
       const rooms=plan.filter(matches)
       container.classList.toggle('filtered',!!level)
-      if(area.vintage){
+      if(area.survey){
         container.classList.remove('avenue')
         const active=floors.querySelector('[aria-pressed=true]')
         if(active)floors.scrollLeft=active.offsetLeft-floors.offsetLeft-floors.clientWidth/2
-        container.style.aspectRatio=cellarFrame.w+'/'+cellarFrame.d
+        container.style.aspectRatio=surveyFrame(area).w+'/'+surveyFrame(area).d
         container.style.minWidth=container.style.maxWidth='1910px'
-        for(const b of container.querySelectorAll('button'))b.classList.toggle('remote',!matches(area.zones.get(+b.dataset.room)))
+        for(const b of container.querySelectorAll('button')){
+          const remote=!matches(area.zones.get(+b.dataset.room))
+          b.classList.toggle('remote',remote)
+          if(area.chapel)b.hidden=remote
+        }
+        if(area.chapel)for(const path of container.querySelectorAll('path[data-focus]')){
+          const remote=!matches(area.zones.get(+path.dataset.focus))
+          path.style.opacity=remote?.09:1
+          path.style.pointerEvents=remote?'none':'fill'
+        }
       }else{
         const u=Math.min(...rooms.map(z=>z.u)),v=Math.min(...rooms.map(z=>z.v))
         const w=Math.max(...rooms.map(z=>z.u+z.w))-u,d=Math.max(...rooms.map(z=>z.v+z.d))-v
@@ -430,7 +439,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       b.dataset.level=i
       if(i)b.title=area.lift.stops[i-1].name
     }
-    if(area.vintage)for(const n of [...new Set(all.map(z=>z.level))].sort((a,b)=>b-a)){
+    if(area.survey)for(const n of [...new Set(all.map(z=>z.level))].sort((a,b)=>b-a)){
       const b=button(floors,floorLabel(n),()=>filter(n))
       b.dataset.level=n
     }

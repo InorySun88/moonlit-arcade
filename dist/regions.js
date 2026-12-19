@@ -114,9 +114,9 @@ export const foxHall={id:83,name:'绯月别殿',x:0,y:38,width:2,height:1,type:'
 
 // Upper galleries live in separate 3D scenes. Keep the shared editor map, ids and
 // original lift coordinates intact. All wing doors use the normal room compiler.
-export function upperGalleries(world,entry,north){
+export function upperGalleries(world,entry,north,chapel){
   world.zones[0].name=regions[0].name
-  world.links=world.links.filter(l=>l.id!=='portal_0_42_6_1')
+  world.links=world.links.filter(l=>!['portal_0_42_6_1','portal_2_24_6_29','portal_3_36_8_1','portal_4_1_5_51','portal_7_37_8_26'].includes(l.id))
   world.zones[0].rooms.push({...foxHall,role:'hall',events:[],defaultEvents:false,
     routes:[],terrain:{},internalPlatforms:[],nextCellId:3})
   world.links.push({id:'fox_annex',from:{zone:0,room:43},to:{zone:0,room:foxHall.id}})
@@ -168,6 +168,14 @@ export function upperGalleries(world,entry,north){
       link(plan===3?a:b,d);link(plan===1?stairs:b,e)
     }
   }
+  world.links=world.links.filter(l=>l.from.zone!==2&&l.to.zone!==2)
+  const choir=world.zones[2]
+  choir.rooms=Array.from(chapel.zones.values(),({id,name,type,cells,center})=>{
+    const r=choir.rooms[id]
+    return {...r,id,name,x:0,y:id*2,width:cells.length,height:1,type:r?.type??type,role:'hall',
+      cells:undefined,routes:[],terrain:{},internalPlatforms:[],nextCellId:cells.length+1,
+      events:(r?.events||[]).map((e,k)=>({...e,cell:center.cell+k})),defaultEvents:r?.defaultEvents??false}
+  })
   // Keep the editor map intact. Narrow approach rooms offer cover between patrols.
   world.zones.push({id:cellar,name:regions[cellar].name,rooms:Array.from(north.zones.values(),({id,name,type,cells})=>({
     id,name,x:0,y:id*2,width:cells.length,height:1,type,role:'hall',routes:[],terrain:{},internalPlatforms:[],events:[],

@@ -1,3 +1,4 @@
+import {buildChapel} from './chapel.js'
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {decks,rise} from './tower.js'
@@ -39,7 +40,7 @@ const blue=0xb0c3da, pale=0xd5d7de,gray=0xa29c9a,iron=0x473b38,brass=0xad7944,eb
 const yaw=new T.Euler(0,0,0,'YXZ'),quat=new T.Quaternion(),normal=V()
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
-  const avenue=region<=1||!!layout.vintage
+  const avenue=region<=1||!!layout.survey
   const rand=random(747+region*101),{surfaces:m,U}=lights, items=new Map(),lanterns=[],flames=[],beamSites=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rock=new T.DodecahedronGeometry(1,0),drum=new T.CylinderGeometry(1,1,1,10)
@@ -123,7 +124,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     cell.r2=max(cell.r2,(range+.71*cellSize)**2)
     const close=!region&&(g===kit.column||g===kit.rail)?10:17
-    const change=avenue&&proxy&&g!==arch&&g!==kit.column&&g!==kit.rail?max(50,w*5,h*2):close
+    const change=avenue&&proxy&&g!==arch&&g!==kit.column&&g!==kit.rail?max(layout.chapel?28:50,w*5,h*2):close
     const {min:lo,max:hi}=bounds
     const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-y,y-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
     cell.parts.push({x,y,z,matrix,tint,radius,range2:range*range,lod2:change*change,full:batch(g,mat),far:proxy&&batch(proxy,mat)})
@@ -270,12 +271,16 @@ export function buildCastle(scene,layout,kit,lights){
       }
     }
   }
-  U.district.value=layout.vintage?0:region
+  U.district.value=layout.survey?0:region
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22]][region])
   const stage=lights.sky.material.uniforms.stage
   const parts={scene,layout,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame}
-  if(layout.vintage){
+  if(layout.chapel){
+    city=true
+    avenueBackdrop(parts,0)
+    city=false
+  }else if(layout.vintage){
     city=true
     skyline({...parts,layout:layout.avenue,underground:true})
     city=false
@@ -286,13 +291,13 @@ export function buildCastle(scene,layout,kit,lights){
     city=false
   }
   const animateGate=region===1&&innerGate(parts)
-  const animateDistrict=layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
+  const animateDistrict=layout.chapel?buildChapel(parts):layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
   const art=region&&!avenue&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,roses,box,
     cube,rock,cap,drum,disc,ring,plane,flame,petal,beacon})
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
     ['宝箱','精英','休息'].includes(z.type)||[2,3,4,7].includes(region)&&z.type!=='楼梯'&&z.type!=='连接').map(z=>z.id))
   const wind=random(409)
-  if(!layout.vintage)for(const {id,x,z,h,u,v,cut,bridgeGate} of layout.tiles.values()){
+  if(!layout.survey)for(const {id,x,z,h,u,v,cut,bridgeGate} of layout.tiles.values()){
     if(bridgeGate)continue
     if(!cut)slab(x,h,z,span,span)
     else{
@@ -329,7 +334,7 @@ export function buildCastle(scene,layout,kit,lights){
     if(rand()<.34||abs(x)<5&&abs(z)<6)vine(x,h+5.2,z,rand()*tau,3.16+rand()*1.3)
     if(rand()<.61)rubble(x,h,z,1.56)
   }
-  if(!layout.vintage)for(const {x,z,base,h,angle:r,cell,other,stair} of layout.arches){
+  if(!layout.survey)for(const {x,z,base,h,angle:r,cell,other,stair} of layout.arches){
     const y=stair?(h+base)*.5:base
     if(stair)for(const s of [-1,1]){
       const wing=(span-stair.width)*.5,off=s*(half-wing*.5)
@@ -349,7 +354,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     if(first||[11,26,43,44,45,46,47,foxHall.id].includes(other.id))emblem(x,y+5.39,z,r,.92)
   }
-  if(!layout.vintage)for(const s of layout.steps)flight(s)
+  if(!layout.survey)for(const s of layout.steps)flight(s)
   let n=0
   if(!avenue)for(const {x,z,base,h,angle:r,open,cell,other,nx,nz,exit,port} of layout.walls){
     const first=cell.id===0, id=cell.id
@@ -579,7 +584,7 @@ export function buildCastle(scene,layout,kit,lights){
   for(const side of [-1,1])standard(5.48+side*2.84,roof+1.14,18.2,0,1.16,7.514)
   }
   // The lift stays outside the walkable balconies. A recessed apron leads to the cage.
-  if(!layout.vintage)buildLift()
+  if(!layout.survey)buildLift()
   function buildLift(){
   const {x:cx,z:cz,stops}=layout.lift
   const crown=stops.at(-1).h+5.38,piers=new Map()
@@ -803,8 +808,8 @@ export function buildCastle(scene,layout,kit,lights){
       if(view){
         sphere.copy(cell.ball)
         const d=sphere.center.distanceTo(pos)
-        if(d>sphere.radius+(region?41:9)){
-          if(!layout.vintage&&behindChapel(cell.bounds,pos,plane))continue
+        if(d>sphere.radius+(layout.chapel?14:region?41:9)){
+          if(!layout.survey&&behindChapel(cell.bounds,pos,plane))continue
           sphere.radius+=3+d*.044
           if(!visible(plane))continue
         }
@@ -812,7 +817,7 @@ export function buildCastle(scene,layout,kit,lights){
       for(const part of cell.parts){
         const d2=(part.x-pos.x)**2+(part.z-pos.z)**2+.82*(part.y-pos.y)**2
         if(d2>part.range2)continue
-        if(view&&d2>(part.radius+(region?38:7))**2){
+        if(view&&d2>(part.radius+(layout.chapel?11:region?38:7))**2){
           sphere.center.set(part.x,part.y,part.z)
           sphere.radius=part.radius+3+sqrt(d2)*.05
           if(!visible(plane))continue

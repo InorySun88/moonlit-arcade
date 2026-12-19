@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {PI,tau,V,sin,cos,clamp,min,max,fade,lerp} from './geometry.js'
 import {G,catalog,equipment,isLord} from './rpg.js'
+import {inCombo} from './combos.js'
 import {emblems} from './rules/resonance.js'
 import {createFoe} from './foes.js'
 import {reflection,mirrorParty} from './mirror-actors.js'
@@ -361,7 +362,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(c.all){
         const ids=new Set(c.hits.filter(h=>h.type==='damage').map(h=>h.target))
         c.marks=[]
-        for(const a of actors.values())if(ids.has(a.key))c.marks.push(a.home.clone().add(V(0,a.height*a.root.scale.x*.618,0)))
+        for(const a of actors.values())if(ids.has(a.key))c.marks.push(a.root.position.clone().add(V(0,a.height*a.root.scale.x*.618,0)))
       }
       landing.copy(start);return
     }
@@ -389,7 +390,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       locked=false;clip=rest;age=0
       outcome=trip.receipt?.outcome||''
       placeEnemies()
-      if(!trip.chain.remaining&&!outcome)withdraw()
+      if(!inCombo(s().battle)&&!outcome)withdraw()
       ui.complete()
       return
     }
@@ -407,7 +408,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       for(const e of clip.images)placeImage(e.target,e.parent,n++)
     }
     if(clip.kind==='strike'&&!clip.magic)approach(clip)
-    if(['enemy','turn','warning','rise','cooling'].includes(clip.kind))withdraw()
+    if(['enemy','turn','warning','rise','cooling'].includes(clip.kind)){
+      withdraw()
+      for(const a of actors.values())a.airborne=false
+      clip.turnEnd=true
+    }
     const spirit=aspect()||contractId(clip.id)||summonedBy(clip.id)||contractId(s().battle?.summon?.id)
     dress(spirit)
     if(clip.kind==='warning'||clip.kind==='break'){
@@ -557,7 +562,6 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function close(){
     active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
-    trip.endChain()
     trip=campaign
     hero.firstPerson(false)
     hero.root.visible=true
@@ -568,7 +572,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   function skip(){
     if(!locked)return
     for(const a of actors.values())if(trip.receipt?.outcome==='win')a.shadow.visible=a.root.visible=false
-    if(trip.chain.remaining){
+    if(inCombo(s().battle)){
       const finalStrike=queue.findLast(c=>c.kind==='strike'&&!c.magic)
       if(finalStrike){approach(finalStrike);poise=finalStrike.ready;blade.equip(finalStrike.family,finalStrike.tint)}
       if(finalStrike||clip.kind==='strike'&&!clip.magic){anchor.copy(landing);stance=.32}
@@ -576,16 +580,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     for(const a of actors.values())a.post?.reset()
     queue=[];glow={};shake=freeze=0;fx.clear();first()
   }
-  function update(t,dt,speed=1,elapsed=dt){
-    if(!locked&&trip.chain.remaining){
-      trip.elapse(elapsed)
-      if(!trip.chain.remaining){
-        placeEnemies()
-        ui.expire?.()
-        withdraw()
-      }
-      ui.chain?.()
-    }
+  function update(t,dt,speed=1){
     let delta=dt*speed
     if(freeze>0){
       const pause=min(delta,freeze)
@@ -619,7 +614,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const arc=strike&&!finish?arcAt(clip,age):null
     const motionPose=arc?gesture(clip,age):null
     const feet=strike?footwork(clip,age,motionPose):null
-    if(arc)arc.aim=clamp(((foe?.height||1.84)*(foe?.root.scale.x||1)*.609-1.125-feet.lift)*.83,-.89,.21)
+    if(arc)arc.aim=clamp(((foe?.height||1.84)*(foe?.root.scale.x||1)*.609+(foe?.hoverY||0)-1.125-feet.lift)*.83,-.89,foe?.airborne ? .55 : .21)
     if(motionPose)Object.assign(motionPose,{aim:arc.aim,x:arc.x,y:arc.y,reach:arc.reach})
     const t0=age-firstAt,t1=age-lastAt
     // Alternate the swing on each beat of a flurry, in sync with the hit timestamps.
@@ -710,6 +705,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         echo.pose(clock,attack?flourish(q,0,.24,.32,.57):0,strike,0,fall,0,0,clip.id||'')
       }
     }
+    let highestLift=0
     for(const a of actors.values()){
       if(!a.root.visible)continue
       const dx=model.position.x-a.home.x,dz=model.position.z-a.home.z
@@ -759,9 +755,10 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         a.root.position.z-=prep*(a.style.heavy ? .166:.086)+sin(beat*PI)**2*.119
       }
       // Keep the model above its ground shadow until the same target lands in combat.
-      const lift=a.airborne?(lord?.36:.55)+drift*.043*sin(clock*4.3):0
+      const lift=a.airborne?(lord ? .78 : 1.12)+drift*.043*sin(clock*4.3):0
       a.hoverY=lerp(a.hoverY||0,lift,1-Math.exp(-delta*(a.airborne?12:19)))
       a.root.position.y+=a.hoverY
+      highestLift=max(highestLift,a.hoverY)
       const angle=Math.atan2(dx,dz)
       a.root.rotation.y=a.lordScale?lerp(.374*angle+.23,angle,rush):angle-.132*intro+(lord?-.087:0)
       if(m)a.root.rotation.y+=m.turn
@@ -873,7 +870,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     if(overrun)freeze=max(0,freeze-overrun)
     const aimAt=actors.get(s().battle?.enemies[s().battle?.enemyIndex]?.instanceId)
-    selector.visible=!!(aimAt?.root.visible&&(!locked||trip.chain.remaining)&&!cutIn&&!detail&&s().battle.enemies.filter(e=>e.hp>0).length>1)
+    selector.visible=!!(aimAt?.root.visible&&(!locked||inCombo(s().battle))&&!cutIn&&!detail&&s().battle.enemies.filter(e=>e.hp>0).length>1)
     if(selector.visible){
       selector.position.copy(aimAt.home);selector.position.y=.037
       selector.scale.setScalar(max(.416,aimAt.shade*1.22))
@@ -1002,6 +999,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(distance)pos.sub(target).multiplyScalar(1+.085*(distance.valueAsNumber-1.62)).add(target)
       camera.fov=Math.atan(max(.377+frame*.058,across/r))*360/PI
     }
+    target.y+=pov?(actor?.hoverY||0)*.87:highestLift*.52
     if(detail){
       const macro=age>=closing.detail
       focus.lerpVectors(blade.start,blade.joint,.5)

@@ -392,7 +392,7 @@ async function boot(){
     }
     events.update(duel.active?'duel':view,time,player,yaw)
     if(duel.active){
-      const arena=duel.update(time,dt,play.speed,elapsed)
+      const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position
       U.hero.value.copy(p);U.torch.value=0
       key.position.copy(p).add(V(.84,2.39,1.47))

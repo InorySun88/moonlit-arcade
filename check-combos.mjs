@@ -9,8 +9,8 @@ const input=file=>fs.readFileSync('dist/'+file,'utf8')
 const box=vm.createContext({console,structuredClone})
 for(const [,src] of input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(input(src),box,{filename:src})
 globalThis.SoulGame=box.SoulGame
-const {G,createJourney,comboClock}=await import('./dist/rpg.js')
-const {cardRule,forecast,disciplines,finishTypes,coolingRate}=await import('./dist/combos.js')
+const {G,createJourney}=await import('./dist/rpg.js')
+const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 // Keep scripted hands stable (in particular, whether 迅雷 is held).
 const seed=913721,samples=Number(process.argv[2]||6),runSeed=Number(process.argv[3]||seed)
@@ -256,49 +256,54 @@ for(const killed of [false,true]){
     s.loadouts.katana=A.presets.oboro.slice()
     s.loadouts.katana.push('link_style_zenith')
   }),b=s.battle,[a,c]=b.enemies
-  const {elapse}=comboClock(()=>b)
   play(s,'arts_zenith_1')
   assert(a.airborne&&!c.airborne)
-  elapse(.625)
   play(s,'link_style_oboro')
-  assert.equal(b.chainLeft,1.375)
+  assert(inCombo(b)&&a.airborne&&b.comboHits===1)
   G.selectEnemy(s,1)
   assert.equal(G.combos.plan(s,cards.katana_combo,0).hits,2)
   G.selectEnemy(s,0)
   assert.equal(G.combos.plan(s,cards.katana_combo,0).hits,5)
   play(s,'katana_combo')
-  assert(b.chainLeft===2&&a.oboroMarks>=5)
-  const marks=a.oboroMarks
+  assert(a.airborne&&a.oboroMarks>=5)
+  const marks=a.oboroMarks,hits=b.comboHits
   play(s,'link_style_zenith')
   b.heat=70
+  c.airborne=true
   play(s,'arts_zenith_9')
-  assert(!a.airborne&&a.oboroMarks===marks)
+  assert(!a.airborne&&c.airborne&&a.oboroMarks===marks)
+  assert(b.comboHits>hits&&inCombo(b))
   assert(b.events.some(e=>e.type==='damage'&&e.slam&&e.target===a.instanceId))
   verifyPiles(s)
+  assert(G.endTurn(s).ok)
+  assert(!c.airborne&&!inCombo(b)&&a.oboroMarks===marks)
+}
+{
+  const s=battle('zenith'),b=s.battle
+  b.heat=20
+  play(s,'arts_zenith_4')
+  assert(b.enemies[0].airborne&&inCombo(b)&&!b.comboHits)
+  assert(G.endTurn(s).ok)
+  assert(!b.enemies[0].airborne&&!inCombo(b))
 }
 {
   const s=oboro(['leap','retreat','basic','basic','basic']),b=s.battle,e=b.enemies[0]
-  const {elapse}=comboClock(()=>b)
   b.heat=20
   play(s,'katana_leap')
-  elapse(.5)
   // Put all newly drawn thunder cards back before testing actions with no hit.
   const reserve=()=>{for(let i=b.hand.length-1;i>=0;i--)if(G.definition(s,b.hand[i]).move?.pursuit)b.draw.push(...b.hand.splice(i,1))}
   reserve()
   play(s,'katana_retreat')
-  assert.equal(b.chainLeft,1.5)
+  assert(e.airborne&&b.comboHits===1)
   e.states.push({id:'evasion',chance:1,remaining:1})
   reserve()
   play(s,'katana_basic')
   assert.equal(b.comboHits,1)
-  assert.equal(b.chainLeft,1.5)
-  assert(!e.oboroMarks)
-  elapse(1.49)
-  assert(e.airborne)
-  elapse(.02)
-  assert(!e.airborne&&!b.comboHits&&!b.formIndex)
+  assert(!e.oboroMarks&&e.airborne&&b.formIndex===1)
   assert.deepEqual([b.heat,b.heatUsed,b.evades],[51,15,1])
   verifyPiles(s)
+  assert(G.endTurn(s).ok)
+  assert(!e.airborne&&!b.comboHits&&!b.formIndex&&b.scale===100)
 }
 // Exact and overshooting attacks lock further heat generation but never pass the turn.
 for(const [limit,start,ends] of [[100,87,false],[100,88,true],[100,99,true],[200,88,false],[200,188,true],[500,487,false],[500,493,true]]){
@@ -483,6 +488,7 @@ for(const level of [1,6]){
 for(const id of all.filter(k=>cards[k].move.counter)){
   const d=cards[id],s=battle(d.move.school,seed,2),b=s.battle
   for(const enemy of b.enemies){
+    enemy.airborne=true
     const data=b.monsterData[enemy.monsterId]
     ;(data.demoStats||data).randomSkills=[{id:'attack',name:'试招',power:1,hits:3}]
     enemy.atb=1000
@@ -501,6 +507,7 @@ for(const id of all.filter(k=>cards[k].move.counter)){
   assert.equal(b.turn,2)
   assert.equal(b.riposte,d.move.boost)
   assert.equal(b.comboHits,2)
+  assert(b.enemies.every(e=>!e.airborne&&!e.oboroMarks))
   assert.equal(b.events.filter(e=>e.type==='enemy-windup').length,1)
   const p=G.combos.plan(s,cards[disciplines[d.move.school].cards[0]],0)
   assert(Math.abs(p.power/p.base-(blade?1:1.2)*1.42*(1+b.riposte/100))<.00001)
@@ -542,13 +549,19 @@ for(const id of all.filter(k=>cards[k].move.counter)){
   play(s,'katana_combo')
   play(s,'katana_thunder')
   b.draw.push(...b.hand.splice(1))
+  b.enemies[0].airborne=true
   assert(G.dispatch(s,{type:'summon',id}).ok)
+  assert(b.enemies[0].airborne)
+  const lost=structuredClone(s)
+  lost.battle.summon.hp=0
+  assert(G.afterAction(lost).forcedTurn&&!lost.battle.enemies[0].airborne)
   delete s.loadouts
   delete b.arm
   delete b.scale
   G.arsenal.migrate(s)
   assert.equal(b.energy,cards[id].summon.energy)
   assert(G.dispatch(s,{type:'dismissSummon'}).ok)
+  assert(b.enemies[0].airborne)
   assert.deepEqual([b.energy,b.heat,b.scale,b.hand.length],[0,0,100,5])
   assert(G.combos.hint(s)>=0)
 }
@@ -587,8 +600,8 @@ for(const key of schools){
 }
 const {checkMirror}=await import('./check-mirror.mjs')
 checkMirror({G,battle,disciplines,verifyPiles})
-checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast})
-checkSun({G,battle,disciplines,verifyPiles,comboClock,forecast})
+checkLotus({G,battle,disciplines,verifyPiles,forecast})
+checkSun({G,battle,disciplines,verifyPiles,forecast})
 const {checkExpansion}=await import('./check-expansion.mjs')
 checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule})
 checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter))

@@ -97,7 +97,6 @@ function onDamage(s,e,ctx,event){
   e.damagedOnTurn=s.battle.turn
   if(!ctx.weaponHit&&!ctx.counter)return
   const b=s.battle
-  b.chainLeft=G.combos.chainSeconds
   b.comboHits++
   if(ctx.lift)e.airborne=event.launch=true
   if(ctx.card.move?.slam&&e.airborne&&ctx.hit===ctx.hits){

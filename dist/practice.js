@@ -1,4 +1,4 @@
-import {G,catalog,comboClock} from './rpg.js'
+import {G,catalog} from './rpg.js'
 import {regions} from './regions.js'
 import {disciplines} from './combos.js'
 export {disciplines}
@@ -11,7 +11,6 @@ export const opponents=regions.map(({id})=>[
 // Run a single real opponent on a disposable copy. Never enter a campaign room.
 export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family]){
   let state,style,opening,customTrial=false,target='court_frost',mode='infinite',stage=0
-  const {chain,endChain,elapse}=comboClock(()=>state.battle)
   function start(free,custom=false){
     const copy=structuredClone(player),k=disciplines[style].family
     customTrial=custom
@@ -45,7 +44,6 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     b.freePractice=free
     if(free&&style==='mirror')b.mirrorPractice=true
     if(free&&style==='twilight')b.sunPractice=true
-    endChain()
     if(free)restore()
   }
   function restore(discard=[]){
@@ -75,8 +73,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   }
   const preset=G.arsenal.preset(player,family,draft)
   choose(disciplines[preset]?preset:Object.keys(disciplines).find(k=>disciplines[k].family===family))
-  return {get state(){return state},chain,dispatch,choose,match,deal(custom=customTrial){start(false,custom)},endChain,get style(){return style},
+  return {get state(){return state},dispatch,choose,match,deal(custom=customTrial){start(false,custom)},get style(){return style},
     get trial(){return !state.battle.freePractice},get opening(){return opening},get startPhase(){return stage},
-    current:()=>({type:target.startsWith('lord_')?'主Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'}),
-    elapse}
+    current:()=>({type:target.startsWith('lord_')?'主Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
 }

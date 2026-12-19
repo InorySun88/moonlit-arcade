@@ -74,12 +74,7 @@
 #chain strong{font:600 1.12em var(--serif);letter-spacing:.24em;color:#fff1cf}
 #chain em{font:500 1em var(--display);color:var(--lit);white-space:nowrap}
 #chain>span{display:block;grid-column:2/4;align-self:center;height:.54em;transform:skew(-26deg);background:#17182aca;border:1px solid #ebc68caa;box-shadow:0 0 .5em #c4874b44}
-#fuse{display:block;width:100%;height:100%;transform-origin:left center;background:linear-gradient(90deg,#b74932,var(--lit) 70%,#fff7d4);box-shadow:0 0 .45em var(--lit)}
-#chain.airOnly>:not(#airGauge){display:none}
-#airGauge{grid-column:1/-1;display:flex;align-items:center;gap:.6em;font-size:max(.9em,12px);color:#94efff;letter-spacing:.08em;font-variant-numeric:tabular-nums}
-#airGauge span{flex:1;height:.48em;transform:skew(-26deg);background:#071625;border:1px solid #7ce8f888}
-#airGauge i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#289cbf,#aeffff);box-shadow:0 0 .55em #47deffba}
-#airGauge output{min-width:3em;text-align:right}
+#scaleFill{display:block;width:100%;height:100%;transform-origin:left center;background:linear-gradient(90deg,#b74932,var(--lit) 70%,#fff7d4);box-shadow:0 0 .45em var(--lit)}
 .airTag{color:#9decff;font-weight:600;white-space:nowrap}
 .lotusTag{color:#ff9baa;font-weight:600;white-space:nowrap;margin-inline-start:.36em;text-shadow:0 1px 4px #190311}
 .practiceFoe :is(.lotusTag,.airTag){display:inline-block;font-size:max(.81em,13px);text-shadow:0 1px 4px #03051c}

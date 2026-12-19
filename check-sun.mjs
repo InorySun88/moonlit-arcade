@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export function checkSun({G,battle,disciplines,verifyPiles,comboClock,forecast}){
+export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
   const A=G.arsenal,{cards}=G.getContent(),school=disciplines.twilight.cards
   const [dawn,offering,eclipse,sea,fence,edict,blade,obsidian,chilian]=school
   assert.deepEqual(Array.from(school,id=>cards[id].name),['双曙','祭晨','日蚀','日海','金篱','急火令','反刃','曜石','日影·赤练'])
@@ -167,7 +167,6 @@ export function checkSun({G,battle,disciplines,verifyPiles,comboClock,forecast})
     const attack=b.hand.find(k=>A.starter(G.definition(s,k)))
     cast(s,attack)
     assert.deepEqual(balance(b),[Math.max(used,74+amount-G.definition(s,attack).move.heat),used,100,100])
-    comboClock(()=>b).elapse(2)
     assert.equal(b.sun+b.moon,200)
     assert(G.endTurn(s).ok)
     assert.deepEqual(balance(b),[0,0,0,0])

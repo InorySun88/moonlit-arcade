@@ -4,7 +4,7 @@ import {clamp,fade,lerp} from './geometry.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {practice,opponents} from './practice.js'
-import {cardRule,category,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge} from './combos.js'
+import {cardRule,category,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
 
 const $=id=>document.getElementById(id)
@@ -23,7 +23,8 @@ const facePic=(src,boss=false)=>'<span class="portrait'+(boss?' lord':'')+'"><im
 const hex=color=>'#'+color.toString(16).padStart(6,'0')
 const nextForm=b=>(b.formIndex||0)%5+1
 const tag=(id,n)=>n?'<span class="tag">'+html(id)+' '+html(n)+'</span>':''
-const airTag=u=>'<span class="airTag" data-air="'+html(u.instanceId)+'">'+(u.airborne?' 浮空':'')+(u.oboroMarks?' 胧 ×'+u.oboroMarks:'')+'</span>'
+const airStatus=u=>(u.airborne?' 浮空':'')+(u.oboroMarks?' 胧 ×'+u.oboroMarks:'')
+const airTag=u=>'<span class="airTag" data-air="'+html(u.instanceId)+'">'+airStatus(u)+'</span>'
 const lotusTag=u=>u.lotusSeeds||u.lotusLayers?'<span class="lotusTag">'+(u.lotusSeeds?'种子 ×'+u.lotusSeeds:'')+(u.lotusLayers?' 红莲 ×'+u.lotusLayers:'')+'</span>':''
 const stateNames={charge:'攻击蓄力',counter:'反击架势',lotusSeeds:'红莲种子',lotusLayers:'红莲',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
 const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.name||stateNames[st.id]||st.id,st.remaining)).join('')
@@ -139,28 +140,16 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     b.setAttribute('aria-pressed',String(on))
     b.innerHTML=symbol(on?'audio-on':'audio-off')
   }
-  const chainBox=$('chain'),counter=$('chainCount'),seconds=$('seconds'),fuse=$('fuse')
-  const airGauge=$('airGauge'),airFill=airGauge.querySelector('i'),airSeconds=airGauge.querySelector('output')
-  function chain(count=trip.chain.count,scale=s.battle?.scale??100){
-    const left=trip.chain.remaining,air=left>0&&s.battle?.enemies.some(e=>e.hp>0&&e.airborne)
-    chainBox.hidden=!count&&!air
-    chainBox.classList.toggle('airOnly',!count)
-    airGauge.hidden=!air
-    if(air){
-      const time=(Math.ceil(left*10)/10).toFixed(1)
-      airFill.style.transform='scaleX('+left/G.combos.chainSeconds+')'
-      if(airGauge.getAttribute('aria-valuenow')!==time){
-        airSeconds.textContent=time+' 秒'
-        airGauge.setAttribute('aria-valuenow',time)
-      }
-    }
+  const chainBox=$('chain'),counter=$('chainCount'),chainScale=$('chainScale'),scaleFill=$('scaleFill')
+  function chain(count=s.battle?.comboHits,scale=s.battle?.scale??100){
+    chainBox.hidden=!count
     if(!count)return
     if(counter.textContent!==String(count)){
       counter.textContent=count
       if(!reduced.matches)counter.animate([{scale:'1.28',color:'#fff'},{}],{duration:192,easing:'ease-out'})
     }
-    seconds.textContent='补正 '+scale+'%'
-    fuse.style.transform='scaleX('+scale/100+')'
+    chainScale.textContent='补正 '+scale+'%'
+    scaleFill.style.transform='scaleX('+scale/100+')'
   }
   function partyStatus(b){
     const party=G.actorHP(s),total=G.actorMax(s)
@@ -258,10 +247,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         chain()
         status()
       }
-      $('remedies').innerHTML=button('deal','流派试战','tryArt')+button('custom','我的牌组','tryArt')+(trip.style==='lotus'||b.sunPractice?button('watch','连招演示','tryArt'):'')
+      $('remedies').innerHTML=button('deal','流派试战','tryArt')+button('custom','我的牌组','tryArt')+button('watch','连招演示','tryArt')
       const foe=b.enemies[0],shield=b.shieldTurn===b.turn
-      const label=shield?'结束回合':foe.stage?.form?'对手出招':trip.style==='lotus'||b.mirrorPractice||b.sunPractice?'结束回合':'连招演示'
-      const detail=shield?(foe.violet?'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:b.mirrorPractice||b.sunPractice?'对手出招 · 散热':trip.style==='lotus'?'散热 · 恢复生命':'COMBO'
+      const label=!shield&&foe.stage?.form?'对手出招':'结束回合'
+      const detail=shield?(foe.violet?'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:b.mirrorPractice||b.sunPractice?'对手出招 · 散热':'散热 · 恢复生命'
       end.innerHTML='<span>'+label+'</span><small>'+html(detail)+'</small>'
       end.setAttribute('aria-label',label+'（空格）')
       end.classList.remove('needed')
@@ -455,7 +444,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       if(action.type!=='selectEnemy')return
     }
     clearTimeout(hoverTimer)
-    const beforeHits=trip.chain.count,turn=s.battle.turn,beforeScale=s.battle.scale
+    const beforeHits=s.battle.comboHits,turn=s.battle.turn,beforeScale=s.battle.scale
     const events=trip.dispatch(action)
     if(!events.ok){notice(events.reason);drawHand();if(auto)toggleAuto(false);return}
     selection=-1
@@ -471,7 +460,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(trip.trial&&hud.classList.replace('training','trial'))$('tipLine').textContent=practiceTip()
     const changed=turn!==s.battle?.turn
     if(changed)demo=false
-    const linking=action.type==='play'&&trip.chain.remaining>0&&!auto&&!changed
+    const linking=action.type==='play'&&inCombo(s.battle)&&!auto&&!changed
     // Auto can play a whole hand in one dispatch. Track each physical copy before the hand moves.
     launchRects.clear()
     for(const e of events.events)if(e.type==='card-start'&&!e.forced){
@@ -554,6 +543,13 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
   }
   function beat(c,foeId,motion){
     recoveryBeat(c)
+    if(c.turnEnd){
+      chain(0)
+      for(const e of s.battle?.enemies||[]){
+        const tag=hud.querySelector('[data-air="'+e.instanceId+'"]')
+        if(tag)tag.textContent=airStatus(e)
+      }
+    }
     if(c.channel)channel(c.channel,0)
     hud.classList.toggle('entering',c.kind==='veil')
     hud.classList.toggle('portraitCut',c.kind==='portrait')
@@ -707,7 +703,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     }
     if(h.oboroMarks||h.detonated||h.launch||h.slam){
       const mark=hud.querySelector('[data-air="'+h.target+'"]')
-      if(mark)mark.textContent=(h.airborne?' 浮空':'')+(h.oboroMarks?' 胧 ×'+h.oboroMarks:'')
+      if(mark)mark.textContent=airStatus(h)
     }
     const details=h.detonated?'引爆 '+h.detonated+' 层':h.slam?'砸地':h.violet?(h.violetLeft?'紫盾':'破盾')+(d?' −'+h.violet:''):h.vulnerable?'虚弱 +'+h.vulnerable+'%':h.vulnerability?'易伤 +'+h.vulnerability+'%':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
     if(h.shadow||h.refund)el.classList.add(h.shadow?'shadowHit':'refundHit')
@@ -812,10 +808,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         }
       }
     }
-    duel.begin({beat,artFrame,hit,boost,complete,chain,cooling,channel,expire(){
-      status()
-      if(!$('explain').hidden)explain(+$('explain').dataset.i)
-    },insert:on=>hud.classList.toggle('insert',on)},trip)
+    duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
   function end(){
     cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
@@ -835,7 +828,6 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
   }
   function rehearsal(free,watch,custom){
     command('cancel')
-    trip.endChain()
     if(free)trip.choose(trip.style)
     else trip.deal(custom)
     s=trip.state
@@ -875,7 +867,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       if(duel.locked)return
       if(type==='free')return rehearsal(true,false)
       if(type==='deal'||type==='watch'||type==='custom')return rehearsal(false,type==='watch',trip.trial?undefined:type==='custom')
-      if(type==='endTurn')return trip.trial||trip.style==='lotus'||s.battle.mirrorPractice||s.battle.sunPractice||s.battle.shieldTurn===s.battle.turn||s.battle.enemies[0].stage?.form?act({type:'endTurn'}):rehearsal(false,true)
+      if(type==='endTurn')return act({type:'endTurn'})
       return
     }
     if(duel.locked)return

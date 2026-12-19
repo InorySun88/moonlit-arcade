@@ -203,10 +203,9 @@ function migrate(s){
     if(s.battle&&!s.battle.arm)convertBattle(s)
   }
   const b=s.battle
-  if(b?.arm&&(b.coolingBuff==null||b.heatCap==null||!b.cadence||b.chainLeft==null)){
+  if(b?.arm&&(b.coolingBuff==null||b.heatCap==null||!b.cadence||b.air!=null)){
     // Old battles snapshot every physical card. Keep the instance IDs and pile order.
     if(b.air>0)b.enemies[b.enemyIndex].airborne=true
-    b.chainLeft??=b.comboHits||b.air?G.combos.chainSeconds:0
     delete b.air
     b.heatCap??=Math.min(500,100*(1+(b.swaps||0)))
     b.heatUsed??=0
@@ -219,6 +218,7 @@ function migrate(s){
       if(updated?.move||updated?.link||updated?.kind==='gray')Object.assign(d,updated,{id:d.id})
     }
   }
+  if(b)delete b.chainLeft
   migrateMirror(s)
   migrateLotus(s)
   migrateSun(s)

@@ -10,9 +10,11 @@ export function checkPhases(G,battle,play,cards,counters){
     const b=s.battle,e=b.enemies[0],turn=b.turn
     const at=Math.round(e.maxhp*line)
     b.hp=e.hp=at+1;b.enemyBlock=e.enemyBlock=0
+    e.airborne=true
     G.effect(s,{op:'damage',mult:1,hits:3},{source:'player',card:cards.katana_basic,guaranteedHit:true})
     assert(b.hp<at&&b.hp>0)
     assert(G.afterAction(s).forcedTurn)
+    assert(!e.airborne)
     assert.equal(b.turn,turn+1)
     assert.equal(e.stage.hp,line)
     assert.equal(e.violet,Math.ceil(e.maxhp/2))

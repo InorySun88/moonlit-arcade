@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export function checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast}){
+export function checkLotus({G,battle,disciplines,verifyPiles,forecast}){
   const A=G.arsenal,{cards}=G.getContent(),id=name=>'katana_lotus_'+name
   const dew=id('dew'),school=disciplines.lotus.cards
   assert.deepEqual(school,['spark','rain','graft','veil','link','pluck','blaze','crown'].map(id))
@@ -66,8 +66,7 @@ export function checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast
       assert.equal(b.hand.length,7)
     }
     assert.deepEqual([s.hp,b.heat,b.heatUsed],[610,159,0])
-    comboClock(()=>b).elapse(2)
-    assert.equal(b.comboHits,0)
+    assert.equal(b.comboHits,3)
     assert.equal(cast(s,hand[0]).p.heal,250)
     assert.deepEqual([s.hp,foe.lotusSeeds,b.heat,b.heatUsed],[860,0,159,13])
     assert(A.seek(s,c=>c.id===hand[0],{recover:true}))
@@ -122,8 +121,7 @@ export function checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast
     assert(foe.airborne&&foe.lotusSeeds===4)
     b.heat=100
     cast(s,c)
-    comboClock(()=>b).elapse(2)
-    assert(!foe.airborne&&foe.lotusSeeds===5)
+    assert(foe.airborne&&foe.lotusSeeds===5)
     cast(s,c)
     assert.deepEqual([foe.airborne,foe.lotusSeeds,b.block,b.heatUsed],[true,0,450,18])
   }
@@ -155,12 +153,12 @@ export function checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast
     assert.deepEqual([b.heat,b.heatUsed],[200,100])
     assert.deepEqual(seeds(b),[0,0,0])
     assert.deepEqual(layers(b),[5,2,1])
-    comboClock(()=>b).elapse(2)
+    assert.equal(b.comboHits,3)
     const rain=cast(s,r)
     assert.deepEqual(rain.hits.map(h=>h.ignition),[450,180,90])
     assert.deepEqual(seeds(b),[1,1,1])
     assert.deepEqual(cast(s,l).hits.map(h=>h.ignition),[450,450])
-    assert.equal(b.comboHits,5)
+    assert.equal(b.comboHits,8)
     assert.deepEqual(cast(s,r).hits.map(h=>h.ignition),Array(4).fill([450,180,90]).flat())
     assert.deepEqual(layers(b),[5,2,1])
     b.sparring='infinite'

@@ -1,4 +1,4 @@
-import {chainSeconds} from './combos.js'
+import './combos.js'
 import {areaMap} from './area.js'
 import {upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
@@ -6,19 +6,6 @@ import './rules/corridor-bosses.js'
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-export {chainSeconds}
-export function comboClock(battle,save){
-  const chain={get remaining(){return battle()?.chainLeft||0},get count(){return battle()?.comboHits||0}}
-  function endChain(){
-    if(chain.remaining)G.combos.clearChain(battle(),true)
-  }
-  function elapse(dt){
-    if(!chain.remaining)return
-    if(dt>=chain.remaining){endChain();save?.()}
-    else battle().chainLeft-=dt
-  }
-  return {chain,endChain,elapse}
-}
 export const slot='eclipse.moonlit.rpg.v1'
 const backup=slot+'.backup'
 export const hasSave=storage=>storage.getItem(slot)!=null||storage.getItem(backup)!=null
@@ -50,7 +37,6 @@ export function createJourney(world,entry,storage,seed){
   const room=(id,z=map.area.id)=>zones[z]?.nodes[id]
   let s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null
   const current=()=>room(s.node), record=()=>X.record(s,current())
-  const {chain,endChain,elapse}=comboClock(()=>s.battle,save)
   function settle(){
     const cards=[]
     // Resolve the original prologue and the equipment tutorial in the same order as the 2D game.
@@ -297,5 +283,5 @@ export function createJourney(world,entry,storage,seed){
   return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},
     get error(){return storageError},area,travel,passage,patrol,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
-    current,room,record,begin,enter,save,prompt,bossReason,interact,dispatch,leave,chain,elapse,endChain}
+    current,room,record,begin,enter,save,prompt,bossReason,interact,dispatch,leave}
 }

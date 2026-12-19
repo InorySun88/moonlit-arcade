@@ -108,7 +108,15 @@ function turnStart(s,opening=false){
  const b=s.battle,r=grayRules(s),counter=!!b.counterReady;
  if(!opening)cool(s);
  G.combos.startRound(s,opening);b.energy=b.summon?r.energy:0;b.previousCard=null;b.nextDiscount=null;b.cardsPlayed=0;b.typesPlayed=[];b.turnDamage=0;if(!counter)b.turnEffects=[];b.potionUsed=false;const missing=(opening?r.openingDraw:r.turnDraw)-b.hand.length;if(missing>0){const before=b.discard.length;I.draw(s,missing);if(b.discard.length<before)trigger(s,'shuffle',{});}if(b.charmCooldown>0)b.charmCooldown--;trigger(s,'turn_start',{});if(b.arm&&!b.summon)G.arsenal.fill(s);}
-function finishHand(s){const b=s.battle;G.forms.leave(b);b.energy=0;b.nextDiscount=null;b.previousCard=null;if(!b.isshin)b.turnEffects=[];}
+// Land before enemy actions and counters. Losing a summon can also force a new turn.
+function landEnemies(b){
+ for(const e of b.enemies)delete e.airborne;
+}
+function finishHand(s){
+ const b=s.battle;
+ landEnemies(b);
+ G.forms.leave(b);b.energy=0;b.nextDiscount=null;b.previousCard=null;if(!b.isshin)b.turnEffects=[];
+}
 function effectiveTypes(s,d){const types=new Set([...(d?.weaponTypes||[]),...grayRules(s).types]);for(const e of s.battle?.turnEffects||[])if(e.op==='types'){if(e.replace)types.clear();for(const t of e.types||[])types.add(t);}return [...types];}
 function condition(s,rule={},ctx={}){const b=s.battle;if(rule.previous&&b.previousCard!==rule.previous)return false;if(rule.cardInterval&&(b.cardsPlayed||0)%rule.cardInterval!==0)return false;if(rule.minCards&&(b.cardsPlayed||0)<rule.minCards)return false;if(rule.weapon&&!effectiveTypes(s,ctx.card).includes(rule.weapon))return false;if(rule.rarity&&ctx.card?.rarity!==rule.rarity)return false;if(rule.emptyHand&&b.hand.length)return false;if(rule.minHand&&b.hand.length<rule.minHand)return false;if(rule.hpBelow&&actorHP(s)/actorMax(s)>rule.hpBelow)return false;return true;}
 function trigger(s,on,ctx){const b=s.battle;if(!b)return;b.triggerQueue??=[];for(const g of grayDefinitions(s).filter(d=>activeGray(s,d)))for(const t of [...(g.triggers||[]),...(g.levelTriggers||[]).filter(t=>s.souls.gray[g.id]>=t.level)])if(t.on===on&&condition(s,t.when,ctx))for(const action of t.effects||[])b.triggerQueue.push({action,ctx:{...ctx,source:g.id}});if(b.drainingTriggers)return;b.drainingTriggers=true;try{while(b.triggerQueue.length){const event=b.triggerQueue.shift();effect(s,event.action,event.ctx);}}finally{b.drainingTriggers=false;}}
@@ -707,7 +715,11 @@ function leaveSummon(s,why){const b=s.battle;if(!b.summon)return;const summon=b.
   if(why==='manual'&&b.hand.length<5)G.arsenal.fill(s,true);
  }else if(policy.energy==='inherit')b.energy=remainingEnergy;
  else if(policy.energy==='zero')b.energy=0;
- if(policy.turn==='new_turn'&&['expired','death'].includes(why))b.pendingSummonTurn=why;}
+ if(policy.turn==='new_turn'&&['expired','death'].includes(why)){
+  landEnemies(b);
+  b.pendingSummonTurn=why;
+ }
+}
 function dismissReason(s){const b=s.battle,cfg=b?.summon;if(!cfg)return '当前没有召唤兽';if(b.resolving)return '正在结算';if(cfg.manualReturnPolicy?.turn!=='continue'||cfg.manualReturnPolicy?.draw!==0)return '主动解除后的行动规则尚未确认';if(!Number.isFinite(cfg.dismissCost)||cfg.dismissCost<0)return '主动解除费用尚未确认';if(b.energy<cfg.dismissCost)return '费用不足';return '';}
 G.dismissReason=dismissReason;
 function buildExtra(s,id,delta){if(s.battle)return no('战斗中不能构筑');const d=bossDefinition(id);if(!d||d.kind!=='boss')return no('不是Boss卡');const count=s.extraDeck.filter(k=>k===id).length;if(delta>0){if(s.extraDeck.length>=10||s.extraDeck.filter(k=>bossDefinition(k)?.name===d.name).length>=3||count>=(s.bossCopies[id]||0))return no('额外牌组容量、同名数量或持有副本不足');s.extraDeck.push(id);}else{const i=s.extraDeck.indexOf(id);if(i<0)return no('未编入');s.extraDeck.splice(i,1);}return yes();}

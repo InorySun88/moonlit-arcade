@@ -152,15 +152,14 @@ assert(!s.battle)
   assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',200,20,0])
   const record=b=>[b.arm,b.strikes,b.comboHits,b.enemies[0].airborne,b.scale,b.heat,b.heatCap,b.heatUsed,b.turn,...b.entered,...b.hand]
   assert(b.enemies[0].airborne&&b.comboHits>=4)
-  const beforeTimeout=record(b)
-  assert.deepEqual(record(newRun(77,memory).state.battle),beforeTimeout)
-  run.elapse(2)
-  assert.equal(run.chain.remaining,0)
-  assert(!b.enemies[0].airborne)
-  assert.equal(b.comboHits,0)
   const snapshot=record(b)
-  assert.deepEqual(snapshot.slice(5),beforeTimeout.slice(5))
+  assert(!('chainLeft' in b))
+  assert.deepEqual(record(newRun(77,memory).state.battle),snapshot)
+  const oldTimer=JSON.parse(memory[slot])
+  oldTimer.state.battle.chainLeft=.001
+  memory[slot]=JSON.stringify(oldTimer)
   const resumed=newRun(78,memory),loaded=resumed.state.battle
+  assert(!('chainLeft' in loaded))
   assert.deepEqual(record(loaded),snapshot)
   assert.deepEqual([...loaded.piles.katana.discard],[...b.piles.katana.discard])
   resumed.begin()
@@ -172,11 +171,11 @@ assert(!s.battle)
   const combo=Object.values(v.cardData).find(d=>d.origin==='katana_combo')
   combo.name='流水'
   combo.move={heat:14,power:36,hits:2}
-  delete v.chainLeft;v.air=2
+  delete v.enemies[v.enemyIndex].airborne;v.air=2
   const oldAir=newRun(79,{...storage,[slot]:JSON.stringify(prev)}).state.battle
   assert.equal(oldAir.cardData[combo.id].name,'漩涡')
   assert(oldAir.cardData[combo.id].move.vortex&&oldAir.enemies[oldAir.enemyIndex].airborne)
-  assert.equal(oldAir.chainLeft,2)
+  assert(!('chainLeft' in oldAir)&&!('air' in oldAir))
   assert.deepEqual(oldAir.hand,v.hand)
   const card=Object.values(v.cardData).find(d=>d.origin==='katana_sheathe')
   card.move={heat:-20}
@@ -720,12 +719,19 @@ assert.deepEqual(sounds.filter(s=>['slide','sheathe','rift'].includes(s)),['slid
 assert.equal(beats.find(c=>c.form===4).pierce,true)
 assert(vs.state.battle.hp<vs.state.battle.maxhp)
 assert.equal(vs.state.battle.heat,27)
-assert.equal(vs.chain.count,7)
-assert.equal(vs.chain.remaining>1.9,true)
+const chainState=()=>[vs.state.battle.comboHits,vs.state.battle.scale,vs.state.battle.formIndex,vs.state.battle.strikes]
+assert.equal(vs.state.battle.comboHits,7)
+const beforeWait=chainState()
 for(let i=0;i<54;i++)duel.update(tick+=1/30,1/30,3)
-assert(hero.root.position.z<1&&vs.chain.count===7)
+assert(hero.root.position.z<1&&vs.state.battle.comboHits===7)
 for(let i=0;i<23;i++)frame()
-assert.equal(vs.chain.count,0,'two seconds without a hit break the chain')
+assert.deepEqual(chainState(),beforeWait)
+assert(hero.root.position.z<1)
+const passTurn=vs.dispatch({type:'endTurn'})
+assert(passTurn.ok)
+duel.run(passTurn.events,{type:'endTurn'});idle()
+for(let i=0;i<15;i++)frame()
+assert.deepEqual(chainState(),[0,100,0,0])
 assert(Math.abs(hero.root.position.z-2.13)<.002)
 duel.close()
 const lord=newRun(2,null)
@@ -816,7 +822,39 @@ assert.equal(forms.size,5)
 for(const path of forms)assert(fs.existsSync('dist/'+path),path)
 const field=newRun(73,null)
 field.begin()
-const savedBefore=JSON.stringify(field.state),drill=practice(field.state)
+const savedBefore=JSON.stringify(field.state)
+// A long wait, camera changes and skipping a launch must leave the same target in the air.
+for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
+  const drill=practice(field.state)
+  drill.match(id,'infinite',0)
+  const b=drill.state.battle,original=new Set(scene.children)
+  duel.begin({beat(){},hit(){},boost(){},complete(){}},drill)
+  duel.skip();frame()
+  const foe=scene.children.find(o=>!original.has(o)&&o.visible&&o.isGroup)
+  const launch={type:'play',index:2}
+  const result=drill.dispatch(launch)
+  assert(result.ok&&b.enemies[0].airborne)
+  duel.run(result.events,launch)
+  if(skip)duel.skip()
+  idle()
+  const before=[b.comboHits,b.scale,b.heat,b.turn]
+  for(const aspect of [.46,1.62]){
+    camera.aspect=aspect
+    for(let n=0;n<90;n++)frame()
+    assert(foe.position.y>minimum&&b.enemies[0].airborne,id)
+    assert.deepEqual([b.comboHits,b.scale,b.heat,b.turn],before)
+    const head=foe.localToWorld(new T.Vector3(0,1.73,.08)).project(camera)
+    assert(Math.abs(head.x)<.9&&Math.abs(head.y)<.9,id+' outside frame')
+    duel.switchView()
+  }
+  const turn=drill.dispatch({type:'endTurn'})
+  assert(turn.ok&&!b.enemies[0].airborne&&!b.comboHits)
+  duel.run(turn.events,{type:'endTurn'});idle()
+  for(let n=0;n<15;n++)frame()
+  assert(foe.position.y<.01,id+' still airborne')
+  duel.close()
+}
+const drill=practice(field.state)
 for(const id of playable){
   drill.match(id,'repeat',2)
   const b=drill.state.battle,e=b.enemies[0]

@@ -8,7 +8,7 @@ export {disciplines,keys,families,category,finishTypes}
 const original=d=>d.origin||d.id
 const enemy=b=>b.enemies[b.enemyIndex]
 const floating=e=>e.hp>0&&e.airborne
-export const chainSeconds=2
+export const inCombo=b=>!!(b?.comboHits||b?.enemies.some(floating))
 export const available=b=>b.heat-b.heatUsed
 export function pendingCharge(s,heat=s.battle.heat){
   const b=s.battle
@@ -88,11 +88,9 @@ export function forecast(b,d,p){
 export function guide(){
   return '每回合初始上限100%，换武每次增加100%，最高500%。焚苑的额外上限另计。50%热量起攻击伤害+20%。过热和终结都不自动交回合。过热时仍可排热、降温或以烈日升温，红莲攻击可支付生命值发动。'
 }
-function clearChain(b,timeout=false){
-  for(const e of b.enemies)delete e.airborne
+function clearChain(b){
   Object.assign(b,{cadence:[],comboHits:0,strikes:0,localStrikes:0,scale:100,played:{},chainCard:null,formIndex:0,
-    chainLeft:0,lastStyle:null,lastTarget:null,lastBase:0,lastHeat:0,riposte:0})
-  if(!timeout)Object.assign(b,{entry:false,focus:0,lastUsed:false})
+    lastStyle:null,lastTarget:null,lastBase:0,lastHeat:0,riposte:0,entry:false,focus:0,lastUsed:false})
 }
 function startRound(s,opening=false){
   const b=s.battle
@@ -428,10 +426,7 @@ function applyMove(s,d,ctx,p){
   if(m.sand)b.sand=Math.min(3,b.sand+m.sand)
   if(m.star)b.star=m.star
   if(m.flag){b.flags=2;b.flag=m.flag}
-  if(!m.power&&(m.lift||p.bond?.air)){
-    foe.airborne=true
-    b.chainLeft||=chainSeconds
-  }
+  if(!m.power&&(m.lift||p.bond?.air))foe.airborne=true
   if(m.focus)b.focus=Math.max(b.focus,m.focus)
   if(m.shield)shield(m.shield)
   if(m.heal)effect({op:'heal',ratio:m.heal/100})
@@ -612,4 +607,4 @@ function count(b){
     b.tint?({gold:'金剂',red:'赤剂',blue:'蓝剂'})[b.tint]:'',b.flags?(b.flag==='blue'?'蓝旗 ':'金旗 ')+b.flags:'',
     b.star!=null?b.star?'星光 '+b.star:'星光就绪':'',b.hunt===foe.instanceId?'追踪':''].filter(Boolean).join(' · ')
 }
-export const combos=G.combos={chainSeconds,startRound,clearChain,reason,plan,resolve,after,hint,count,resonance,overheated,heatLock,coolingRate,ignition,venting}
+export const combos=G.combos={startRound,clearChain,reason,plan,resolve,after,hint,count,resonance,overheated,heatLock,coolingRate,ignition,venting}

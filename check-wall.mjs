@@ -57,11 +57,11 @@ function journey(j,route,walk){
     operate(w.wind);operate(w.cup);operate(w.gate)
     p=through(j)
     const door=to=>j.map.ports.find(d=>d.to===to).cell
-    for(const to of [2,3,4,7,6,8,10,8,10,1]){
-      if(s.zone===10&&to===1){
+    for(const to of [2,3,4,7,11,7,6,8,10,8,10,12,5,11,1]){
+      if(s.zone===10&&to===12){
         const m=j.map
         for(const id of [6,41,42,43,83,87,97,106,107,2])reach(m.zones.get(id).center)
-        assert(!j.passage()&&j.interact().reason.includes('封门'))
+        assert.equal(j.passage()?.to,12)
         for(const id of [108,84,74,66,36,28,8]){
           const g=m.keep.devices.find(d=>d.id===id)
           const {cell,other}=g.edge
@@ -71,13 +71,13 @@ function journey(j,route,walk){
         assert.equal(s.roomExploration.keep,127)
       }
       reach(door(to))
-      if(s.zone===8&&to===10&&!j.passage())assert(j.interact().cut)
+      if((s.zone===8&&to===10||s.zone===7&&to===11)&&!j.passage())assert(j.interact().cut)
       p=through(j)
       assert.equal(s.zone,to)
     }
-    reach(door(7))
-    assert(!j.passage()&&!j.interact().ok)
-    console.log('Main approach to Crown and both directions on the keep lift',steps,wins)
+    reach(door(11))
+    assert.equal(j.passage()?.to,11)
+    console.log('Crown, both tower lifts, crypt and waterway',steps,wins)
     return
   }
   if(route.keep){
@@ -236,7 +236,7 @@ function checkOutlines(area){
 
 export function checkWall(newRun,walk){
   const sample=newRun(16,null)
-  for(const id of [0,1,2,9,10])checkOutlines(sample.area(id))
+  for(let id=0;id<13;id++)checkOutlines(sample.area(id))
   for(const keep of [[3],[9,10,15,20,21,22,25,39,24,43,42,41,6,4],[58,60,61,62,77,76,79,80,73,65,66,41,6,5]])
     journey(newRun(782347,null),{keep},walk)
   journey(newRun(782347,null),'pilgrim',walk)

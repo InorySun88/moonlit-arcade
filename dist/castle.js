@@ -1,3 +1,11 @@
+import {buildDistrict as buildFoundry} from './foundry.js'
+import {buildDistrict as buildTides} from './tides.js'
+import {buildDistrict as buildCrypt} from './crypt.js'
+import {buildDistrict as buildArchive} from './archive.js'
+import {buildDistrict as buildBallroom} from './ballroom.js'
+import {buildDistrict as buildClock} from './clock.js'
+import {buildDistrict as buildSkybridge} from './skybridge.js'
+import {buildDistrict as buildCrown} from './crown.js'
 import {buildShell} from './keep-shell.js'
 import {buildHeart} from './keep-heart.js'
 import {buildChapel,finishSurvey} from './chapel.js'
@@ -42,7 +50,7 @@ const blue=0xb0c3da, pale=0xd5d7de,gray=0xa29c9a,iron=0x473b38,brass=0xad7944,eb
 const yaw=new T.Euler(0,0,0,'YXZ'),quat=new T.Quaternion(),normal=V()
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
-  const avenue=region<=1||!!layout.survey,interior=layout.chapel||layout.keep
+  const avenue=region<=1||!!layout.survey,interior=layout.chapel||layout.survey?.plan
   const rand=random(747+region*101),{surfaces:m,U}=lights, items=new Map(),lanterns=[],flames=[],beamSites=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rock=new T.DodecahedronGeometry(1,0),drum=new T.CylinderGeometry(1,1,1,10)
@@ -275,7 +283,7 @@ export function buildCastle(scene,layout,kit,lights){
   }
   U.district.value=layout.keep?-1:layout.survey?0:region
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
-    [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38]][region])
+    [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
   const parts={scene,layout,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame}
   const heart=layout.keep&&buildHeart(parts)
@@ -289,14 +297,15 @@ export function buildCastle(scene,layout,kit,lights){
     city=true
     skyline({...parts,layout:layout.avenue,underground:true})
     city=false
-  }else if(avenue){
+  }else if(region<=1){
     city=!region
     if(city&&layout.avenue)avenueBackdrop(parts,wallOffset)
     towers(parts)
     city=false
   }
   const animateGate=region===1&&innerGate(parts)
-  const animateDistrict=heart?finishSurvey(parts,heart):layout.chapel?buildChapel(parts):layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
+  const build={foundry:buildFoundry,tides:buildTides,crypt:buildCrypt,archive:buildArchive,ballroom:buildBallroom,clock:buildClock,skybridge:buildSkybridge,crown:buildCrown}[layout.survey?.key]
+  const animateDistrict=build?build(parts):heart?finishSurvey(parts,heart):layout.chapel?buildChapel(parts):layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
   const art=region&&!avenue&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,roses,box,
     cube,rock,cap,drum,disc,ring,plane,flame,petal,beacon})
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||

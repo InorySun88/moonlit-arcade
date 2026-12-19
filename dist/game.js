@@ -289,7 +289,7 @@ async function boot(){
   }
   let trail
   const radar=minimap()
-  const gates=()=>trip.state.roomExploration?.[map.curtain?'outerWall':map.keep?'keep':map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
+  const gates=()=>trip.state.roomExploration?.[map.curtain?'outerWall':map.survey?.key?map.survey.key:map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
   function aimWall(x,y,z){
     if(view!=='walk')return
     if(motion.checked)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
@@ -505,7 +505,7 @@ async function boot(){
       // The duel room occupies the southeast corner off the castle map.
       const east=avenue?(p.z> -39?135:(map.bounds.v+map.bounds.d-41)*span):46
       p.x=clamp(p.x,(map.bounds.v-51)*span,east)
-      p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,avenue?775:64)
+      p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,map.crown?1100:avenue?775:64)
     }else{
       const a=player.clone()
       map.walk(player,velocity.x*dt,velocity.z*dt,.29,events.blocks)

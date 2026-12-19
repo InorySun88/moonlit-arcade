@@ -59,8 +59,8 @@ function ok(extra={}){return {ok:true,...extra};}
 function xpStep(l){return Math.round(45+18*l+6*l*l);}
 function xpThreshold(l){let sum=0;for(let n=1;n<l;n++)sum+=xpStep(n);return sum;}
 function addSoul(s,id,amount=1){if(!Number.isInteger(amount)||amount<1)return fail('无效魂数量');if(REGION_MARKS[id])return grantRegionMark(s,id);const d=SOULS[id];if(!d)return fail('未知的魂');const book=s.souls[d.type],old=book[id]||0;const cap=d.max??99;book[id]=Math.min(cap,old+amount);const overflow=Math.max(0,old+amount-cap);if(overflow&&d.type!=='gray'){s.materials+=overflow;log(s,`${d.name}溢出${overflow}份，转为魂晶。`);}if(old<cap)log(s,`✦ 获得${{red:'红',blue:'蓝',yellow:'黄',gray:'灰'}[d.type]}魂「${d.name}」×${Math.min(amount,cap-old)}`);if(old<cap)hooks.cardAcquired?.(s,d,Math.min(amount,cap-old),old,d.type==='gray'?book[id]:undefined);syncStats(s);return ok();}
-// The independent cellar keeps ID 9 for saves and shares the avenue's loot and patrol tier.
-function areaTier(zone){return zone===10?2:zone===9?1:zone;}
+// Keep campaign IDs. Only enemy and loot tiers are shared between districts.
+function areaTier(zone){return zone===12?5:zone===11||zone===10?2:zone===9?1:zone;}
 function gearTemplate(zone,slot,type='刀'){return EquipmentDesigns.template(CONTENT,areaTier(zone),slot,type);}
 function gearAppearance(g){return EquipmentDesigns.appearance(CONTENT,g);}
 function weaponPool(s){

@@ -54,7 +54,7 @@ export const avenueGates=[
   {room:0,u:0,v:46,nx:0,nz:1,to:0,dest:8,back:[56,46]},
   {room:43,u:42,v:46,nx:0,nz:-1,to:2,dest:1,back:[43,46]},
   {room:20,u:157,v:-16,nx:0,nz:-1,to:10,dest:0,back:[158,-16],name:'主塔下层',en:'Lower Keep'},
-  {room:1,u:124,v:96,nx:0,nz:-1,backX:-1,to:7,dest:0,back:[1,46],name:'时计塔下层',en:'Lower Clock Tower'},
+  {room:1,u:124,v:96,nx:0,nz:-1,to:11,dest:0,back:[125,96],name:'时计塔下层',en:'Lower Clock Tower'},
   {room:68,u:21,v:46,nx:1,nz:0,to:0,dest:534,back:[78,47],name:'猩红酒窖',en:'Scarlet Cellar'}
 ]
 

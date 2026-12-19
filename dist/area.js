@@ -1,3 +1,5 @@
+import {districts,thresholds} from './districts.js'
+import {cellarFloor} from './cellar-floor.js'
 import {cellar,cellarGates} from './cellar-plan.js'
 import {abs,min,max,clamp,lerp} from './geometry.js'
 import {rise,spire} from './tower.js'
@@ -218,32 +220,27 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
 
 // Build an area from the same room masks and connections used by the event engine.
 // The first two districts have independent maps and stable campaign cell IDs.
-export function areaMap(source,compiled,id,entry,north,chapel,keep){
-  const area=regions[id],rooms=compiled[id].nodes.filter(r=>r&&!r.deleted)
-  const links=source.links.filter(l=>l.from.zone===id||l.to.zone===id)
-  const ports=links.filter(l=>l.from.zone!==l.to.zone&&l.from.zone!==1&&l.to.zone!==1).map(l=>{
-    const [a,b]=l.from.zone===id?[l.from,l.to]:[l.to,l.from]
-    return {room:a.room,to:b.zone,dest:b.room}
-  })
+export function areaMap(compiled,id,entry,north,chapel){
+  const area=regions[id],ports=[]
   for(const [from,gates] of [[1,avenueGates],[cellar,cellarGates]])for(const p of gates){
     if(id===from)ports.push({...p})
     if(id===p.to)ports.push({room:p.dest,to:from,dest:p.room,u:p.back[0],v:p.back[1],nx:p.backX??-p.nx,nz:p.backX?0:-p.nz})
   }
-  for(const [a,room,u,v,nx,nz,to,dest] of [
-    [10,1,162,-16,0,-1,8,0],[8,0,2,46,1,0,10,1],
-    [2,20,100,46,0,-1,3,10],[3,10,0,43,0,1,2,20],
-    [7,37,0,20,0,1,6,1],[6,1,12,47,1,0,7,37],
-    [6,29,23,40,0,-1,8,26],[8,26,47,42,0,-1,6,29]])
-    if(id===a)ports.push({room,u,v,nx,nz,to,dest})
-  const left=id?Math.min(...rooms.map(r=>r.gridX)):0,top=area.start-46
-  const map=id===10?keep:id===2?chapel:id===cellar?north:id===1?buildMap({region:id,...avenuePlan(compiled[id].nodes)}):id?buildMap({region:id,rooms:rooms.map(r=>{
-    const [name,en]=roomLabel(id,r,ports.find(p=>p.room===r.id)?.to)
-    return [r.id,name,r.gridX-left,r.gridY-top,r.width,r.height,r.cells.map(c=>[c.x,c.y]),r.type,en,r.upper]
-  }),doors:links.filter(l=>l.from.zone===l.to.zone).map(l=>[l.from.room,l.to.room])}):entry
+  const spec=districts.get(id)
+  for(const [a,i,b,j] of thresholds){
+    if(id!==a&&id!==b)continue
+    const [room,to,dest]=id===a?[i,b,j]:[j,a,i]
+    const [,east,north,level,nx,nz]=id===2?[20,0,99,19,0,-1]:spec.plan.ports.find(p=>p[0]===room)
+    ports.push({room,to,dest,u:north+1,v:east+46,level:level+1,nx,nz})
+  }
+  const map=spec?cellarFloor({...area,floors:[]}):
+    id===2?chapel:id===cellar?north:id===1?buildMap({region:id,...avenuePlan(compiled[id].nodes)}):entry
   for(const zone of map.zones.values()){
     const r=compiled[id].nodes[zone.id]
     zone.type=r.type
     if(map.survey){
+      if(r.cells.length!==zone.cells.length)throw Error("Room size mismatch "+id+"/"+zone.id)
+      r.endCell=zone.center.cell
       if(r.vault)zone.name=zone.en=r.name
       if(r.type.includes('Boss'))zone.focus=zone.center
       continue
@@ -259,12 +256,18 @@ export function areaMap(source,compiled,id,entry,north,chapel,keep){
       zone.focus={x:anchor.x,z:anchor.z}
     }
   }
+  // Leave the room centre for its scripted encounter, vault or rest point.
+  if(spec&&!map.keep)for(const g of map.survey.devices){
+    const r=compiled[id].nodes[g.id]
+    if(!r.events.length&&['通道','楼梯','连接'].includes(r.type))continue
+    const next=g.trigger.links.find(({to})=>to.id===g.id&&!to.step&&!r.events.some(e=>e.cell===to.cell))
+    if(!next)throw Error('No free mechanism cell '+id+'/'+g.id)
+    g.trigger=next.to
+  }
   map.ports=ports
   for(const port of ports){
-    const dest=compiled[port.to].nodes[port.dest]
-    const wall=map.walls.find(w=>w.cell.id===port.room&&!w.other&&(
-      port.u!=null?w.cell.u===port.u&&w.cell.v===port.v&&w.nx===port.nx&&w.nz===port.nz:
-        dest.cells.some(c=>c.x+dest.gridX===w.cell.u+left-w.nz&&c.y+dest.gridY===w.cell.v+top+w.nx)))
+    const wall=map.walls.find(w=>!w.other&&w.cell.id===port.room&&w.cell.u===port.u&&w.cell.v===port.v&&
+      (port.level==null||w.cell.level===port.level)&&w.nx===port.nx&&w.nz===port.nz)
     if(!wall)throw Error('Missing castle gate '+id+'/'+port.room)
     wall.port=port
     if(map.curtain){

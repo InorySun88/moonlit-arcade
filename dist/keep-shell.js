@@ -426,36 +426,9 @@ export function buildShell(parts){
     }
     if(n%3===0||high)torch(p,3.38,2.63,.94,dry?amber:ghost)
   }
-  // A crossed brace physically bolts the bronze leaves together; neither
-  // side is a port until the burial district exists.
-  function seal(e){
-    const p=face(e,-1)
-    p(cube,m.stone,0,7.5,0,7.63,15.52,.6,ash,148)
-    p(kit.ogive,m.plain,0,0,.34,2.87,10.7,.08,jet,123)
-    p(kit.archivolt,m.edge,0,0,.81,2.88,10.7,.83,silver,116)
-    p(kit.giltRib,m.bronze,0,0,.84,2.88,10.7,.1,gold,91)
-    p(kit.crownMark,m.bronze,0,6.17,.5,1.31,1.72,.14,gold,88)
-    for(const s of sides){
-      p(cube,m.bronze,s*1.16,3.04,.43,2.29,6.08,.14,0x766055)
-      p(cube,m.edge,s*1.16,3.04,.53,1.99,5.67,.11,jet)
-      p(cube,m.bronze,0,2.84,.66+s*.06,5.96,.28,.12,gold,81,0,0,s*.83)
-      p(kit.clusteredPier,m.edge,s*3.25,0,.5,.54,12,.54,silver,111)
-      torch(p,3.25*s,2.23,1.06,ghost)
-    }
-    p(ring,m.bronze,0,2.84,.89,1.19,1.19,3,gold,94)
-    p(kit.garnet,m.glow,0,2.03,1.05,.41,1.62,.34,new T.Color(3,.055,.12),106)
-    p(ring,m.bronze,0,2.84,.94,.79,.79,2,gold,92)
-    for(let i=0;i<16;i++){
-      const a=i*PI/8
-      p(kit.grilleSpike,m.bronze,1.17*sin(a),2.84+1.17*cos(a),.89,i%4?.88:1.52,i%4?.89:1.88,1,gold,62,0,0,PI-a)
-      p(prism,m.glow,.98*sin(a),2.84+.98*cos(a),1,.039,.068,.036,amber,46,0,0,-a)
-    }
-    lanterns.push(V(e.x,e.h+2.86,e.z+1.36))
-  }
   function wall(e){
     const {cell:t,other:q,nx,nz,x,h,z,angle}=e
     if(t.step)return
-    if(t.id===2&&t.i===0&&nz===-1)return seal(e)
     if(t.id===3&&q?.id===0){
       rail(e,true)
       const p=face(e)

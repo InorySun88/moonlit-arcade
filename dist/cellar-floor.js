@@ -1,5 +1,5 @@
+import {districts} from './districts.js'
 import {cellarViews} from './cellar-plan.js'
-import * as keepPlan from './keep-plan.js'
 import * as chapelPlan from './chapel-plan.js'
 import {sites as cellarSites,stairs as cellarStairs} from './cellar-plan.js'
 import {rise,spire} from './tower.js'
@@ -19,9 +19,10 @@ const cellarLocks=[
   [45,33,45,'放下吊桶'],[17,48,48,'放下断层吊桥'],[87,5,87,'扳动分流舌'],[77,70,77,'凿开冰封']
 ]
 export function cellarFloor(area){
-  const keep=area?.id===10,chapel=area?.id===2,custom=keep||chapel
-  const {sites,stairs,locks}=keep?keepPlan:chapel?chapelPlan:{sites:cellarSites,stairs:cellarStairs,locks:cellarLocks}
-  const east=keep?-62:chapel?0:-3,north=keep?157:chapel?43:24
+  const {plan,key:keyName}=districts.get(area?.id)||{}
+  const chapel=area?.id===2&&!plan,custom=plan||chapel
+  const {sites,stairs,locks}=plan||(chapel?chapelPlan:{sites:cellarSites,stairs:cellarStairs,locks:cellarLocks})
+  const east=plan?.east??(chapel?0:-3),north=plan?.north??(chapel?43:24)
   const X=i=>(i+east)*bay,Z=j=>-(north+j)*bay
   const zones=new Map(),tiles=new Map(),stacks=new Map(),steps=[],walls=[],arches=[],blocks=[]
   const devices=locks.map(([, ,id,name,gap],i)=>({id,name,gap,bit:1<<i,open:false}))
@@ -57,6 +58,7 @@ export function cellarFloor(area){
   }
   // The exploration engine numbers cells from 1 and encounters start at the median.
   for(const z of zones.values()){
+    if(!z.center)throw Error('Room centre outside '+z.id+' '+z.name)
     const i=z.cells.indexOf(z.center),mid=Math.floor(z.cells.length/2)
     z.cells[i]=z.cells[mid];z.cells[mid]=z.center
     z.cells.forEach((t,k)=>t.cell=k+1)
@@ -95,9 +97,7 @@ export function cellarFloor(area){
       if(!custom&&t.id===91&&i>=-40&&i<=-25&&j>=32&&j<=41)w.open='rack'
       walls.push(w)
     }else if(nx===1||nz===1){
-      // The throne guards hold the single gap in the processional rail.
-      const hall=keep?t.id!==0&&other.id!==0&&t.zone.kind==='core':chapel&&t.zone.kind==='nave'
-      if(other.id===t.id||hall&&other.zone.kind===t.zone.kind)link(t,other)
+      if(other.id===t.id||plan?.openPair?.(t,other)||chapel&&t.zone.kind==='nave'&&other.zone.kind==='nave')link(t,other)
       else{
         const k=min(t.id,other.id)*256+max(t.id,other.id)
         if(!contacts.has(k))contacts.set(k,[])
@@ -106,13 +106,10 @@ export function cellarFloor(area){
     }
   }
   // One door through a shared wall. Prefer a stair landing when present.
-  for(const edges of contacts.values()){
+  for(const [pair,edges] of contacts){
+    if(plan?.sealed?.has(pair)){walls.push(...edges);continue}
     const door=edges.find(e=>e.stair)||edges[Math.floor(edges.length/2)]
     const {cell:a,other:b}=door
-    if(keep&&keepPlan.sealed.has(min(a.id,b.id)*256+max(a.id,b.id))){
-      walls.push(...edges)
-      continue
-    }
     const gate=devices[locks.findIndex(([i,j])=>a.id===i&&b.id===j||a.id===j&&b.id===i)]
     if(gate)gate.edge=door
     Object.assign(door,{door:true,gate})
@@ -122,7 +119,8 @@ export function cellarFloor(area){
   }
   const survey={devices}
   if(custom){
-    survey.views=keep?keepPlan.views:chapelPlan.views
+    survey.views=(plan||chapelPlan).views
+    if(plan)Object.assign(survey,{plan,key:keyName,liftOpen:false})
   }else{
     const a=head.zone,b=tail.zone,gate=devices[4]
     const bridge={a,b,x:head.x,z:head.z-half,angle:PI,dx:0,dz:-1,width:bay,length:head.z-tail.z-bay,bridge:true,gate,
@@ -132,8 +130,20 @@ export function cellarFloor(area){
     link(head,tail,gate)
     Object.assign(survey,{views:cellarViews,pressure,tide,bridge})
   }
-  return {zones,tiles,steps,arches,walls,blocks,survey,[keep?'keep':chapel?'chapel':'vintage']:survey,
-    area,lift:area&&spire(area,bay),shortcuts:[],posts:new Map(),batteries:[],bounds:keep?{u:141,v:-66,w:107,d:108}:{u:15,v:-27,w:136,d:160},...navigation(stack,survey.bridge,blocks,east,north)}
+  let bounds={u:15,v:-27,w:136,d:160}
+  if(plan){
+    let u=Infinity,v=Infinity,U=-Infinity,V=-Infinity
+    for(const t of tiles.values()){
+      u=min(u,t.u);v=min(v,t.v);U=max(U,t.u);V=max(V,t.v)
+    }
+    bounds={u,v,w:U-u+1,d:V-v+1}
+    const w=max(795,(V-v+1)*bay+65),d=max(380,(U-u+1)*bay+65)
+    survey.frame={x:((v+V)/2-46)*bay-w/2,z:(1-(u+U)/2)*bay-d/2,w,d}
+    const floors=[...new Set(sites.map(r=>r.b))].sort((a,b)=>a-b)
+    survey.bands=[floors[Math.floor((floors.length-1)/3)],floors[Math.floor(2*floors.length/3)]]
+  }
+  return {zones,tiles,steps,arches,walls,blocks,survey,[keyName||(chapel?'chapel':'vintage')]:survey,
+    area,lift:area&&spire(area,bay),shortcuts:[],posts:new Map(),batteries:[],bounds,...navigation(stack,survey.bridge,blocks,east,north)}
 }
 
 function navigation(stack,bridge,blocks,east,north){

@@ -1,0 +1,317 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1560" viewBox="0 0 1920 1560" font-family="PingFang SC, Noto Sans CJK SC, system-ui, sans-serif" stroke-linecap="round" stroke-linejoin="round"><title>月蚀迷城 · 猩红酒窖   /   两道剖切</title><desc>按格心位置和地面标高绘制。纵向放大 1.68 倍，浅线标注同位高差，虚线经过另一条轴线。</desc>
+<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#0e1f34"/><stop offset=".64" stop-color="#081520"/><stop offset="1" stop-color="#0a1526"/></linearGradient></defs>
+<rect x="0" y="0" width="1920" height="1560" rx="0" fill="url(#g)" stroke="none"/>
+<rect x="29" y="29" width="1862" height="1502" rx="0" fill="none" stroke="#415468"/>
+<path d="M29,23L35,29L29,35L23,29L29,23" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<path d="M29,1525L35,1531L29,1537L23,1531L29,1525" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<path d="M1891,23L1897,29L1891,35L1885,29L1891,23" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<path d="M1891,1525L1897,1531L1891,1537L1885,1531L1891,1525" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<text x="79" y="88" font-size="18" fill="#e8c988" text-anchor="start" font-weight="550" letter-spacing="3">ECLIPSE     ／     03      ·      SECTIONS</text>
+<text x="76" y="166" font-size="54" fill="#e1e5eb" text-anchor="start" font-weight="600" letter-spacing="4">猩红酒窖   /   两道剖切</text>
+<text x="80" y="216" font-size="22" fill="#a6c5da" text-anchor="start" font-weight="400" >按格心位置和地面标高绘制。纵向放大 1.68 倍，浅线标注同位高差，虚线经过另一条轴线。</text>
+<text x="1845" y="163" font-size="84" fill="#e8c988" text-anchor="end" font-weight="350" font-family="Georgia,serif">V</text>
+<path d="M79,249L1841,249" fill="none" stroke="#30485e" stroke-width="2" />
+<text x="84" y="310" font-size="24" fill="#e8c988" text-anchor="start" font-weight="550" letter-spacing="3">A   /   沿运酒道向西看     ·     X −22.8 m</text>
+<path d="M135,352L1845,352" fill="none" stroke="#a6c5da" stroke-width="2" />
+<text x="114" y="357" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >0 m</text>
+<path d="M135,419.5L1845,419.5" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="424.5" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B5</text>
+<path d="M135,487L1845,487" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="492" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B10</text>
+<path d="M135,554.5L1845,554.5" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="559.5" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B15</text>
+<path d="M135,622L1845,622" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="627" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B20</text>
+<path d="M135,689.5L1845,689.5" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="694.5" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B25</text>
+<path d="M135,757L1845,757" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="762" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B30</text>
+<path d="M135,811L1845,811" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="816" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B34</text>
+<path d="M147,352L147,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M215.3,352L215.3,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M283.6,352L283.6,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M351.9,352L351.9,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M420.2,352L420.2,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M488.5,352L488.5,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M556.8,352L556.8,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M625.1,352L625.1,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M693.4,352L693.4,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M761.7,352L761.7,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M830,352L830,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M898.3,352L898.3,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M966.6,352L966.6,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1034.9,352L1034.9,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1103.2,352L1103.2,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1171.5,352L1171.5,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1239.8,352L1239.8,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1308.1,352L1308.1,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1376.4,352L1376.4,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1444.7,352L1444.7,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1513,352L1513,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1581.3,352L1581.3,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1649.6,352L1649.6,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1717.9,352L1717.9,811" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1786.2,352L1786.2,811" fill="none" stroke="#182d40" stroke-width="1" />
+<text x="1840" y="339" font-size="18" fill="#a6c5da" text-anchor="end" font-weight="400" >南    →    北</text>
+<g transform="translate(707.0600000000001 352) rotate(0)">
+<path d="M-45,0L-20,156" fill="none" stroke="#e8c988" stroke-width="2" />
+<path d="M-94,285L-94,86L-71,53L-46,44L0,44" fill="none" stroke="#30485e" stroke-width="9" />
+<path d="M45,0L20,156" fill="none" stroke="#e8c988" stroke-width="2" />
+<path d="M94,285L94,86L71,53L46,44L0,44" fill="none" stroke="#30485e" stroke-width="9" />
+<path d="M-87,69L87,69" fill="none" stroke="#30485e" stroke-width="2" />
+<path d="M-87,86L87,86" fill="none" stroke="#30485e" stroke-width="2" />
+<path d="M-87,107L87,107" fill="none" stroke="#30485e" stroke-width="2" />
+<path d="M-9 141 L-9 165 Q-9 177 -27 199 Q-43 221 0 279 Q43 221 27 199 Q9 177 9 165 L9 141Z" fill="#822339" stroke="#e8c988" stroke-width="3" />
+<path d="M-14,153L14,153" fill="none" stroke="#e8c988" stroke-width="4" />
+<path d="M-29,205L29,205" fill="none" stroke="#e8c988" stroke-width="4" />
+<path d="M-29,229L29,229" fill="none" stroke="#e8c988" stroke-width="4" />
+<path d="M-21,244L21,244" fill="none" stroke="#e8c988" stroke-width="4" />
+<path d="M0,279L0,356" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M-22 356h44l-12 26h-20Z" fill="#421a2e" stroke="#e8c988" stroke-width="2" />
+<path d="M-22,356L-30,404" fill="none" stroke="#ec8990" stroke-width="3" />
+<path d="M22,356L30,404" fill="none" stroke="#ec8990" stroke-width="3" />
+<path d="M-41 404h82l-12 26h-58Z" fill="#421a2e" stroke="#e8c988" stroke-width="2" />
+<path d="M-41,404L-49,452" fill="none" stroke="#ec8990" stroke-width="3" />
+<path d="M41,404L49,452" fill="none" stroke="#ec8990" stroke-width="3" />
+<path d="M-60 452h120l-12 26h-96Z" fill="#421a2e" stroke="#e8c988" stroke-width="2" />
+<text x="0" y="118" font-size="19" fill="#e8c988" text-anchor="middle" font-weight="400" >倒悬醒酒器</text>
+</g>
+<path d="M174.32,487L187.98,487L208.47,500.5L228.96,514L249.45,527.5L269.94,541L297.26,541" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M174.32,487L187.98,487L208.47,500.5L228.96,514L249.45,527.5L269.94,541L297.26,541" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M297.26,541L324.58,541L340.97,554.5L357.36,568L373.76,581.5L390.15,595L406.54,608.5L433.86,608.5" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M297.26,541L324.58,541L340.97,554.5L357.36,568L373.76,581.5L390.15,595L406.54,608.5L433.86,608.5" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M433.86,608.5L461.18,608.5L508.99,622L556.8,635.5L570.46,635.5" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M433.86,608.5L461.18,608.5L508.99,622L556.8,635.5L570.46,635.5" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M843.66,635.5L857.32,635.5L898.3,649L939.28,662.5L980.26,676L1007.58,676" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M843.66,635.5L857.32,635.5L898.3,649L939.28,662.5L980.26,676L1007.58,676" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M1007.58,676L1034.9,676L1065.64,662.5L1096.37,649L1127.11,635.5L1157.84,622L1185.16,622" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M1007.58,676L1034.9,676L1065.64,662.5L1096.37,649L1127.11,635.5L1157.84,622L1185.16,622" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M1185.16,622L1212.48,622L1253.46,608.5L1294.44,595L1335.42,581.5L1349.08,581.5" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M1185.16,622L1212.48,622L1253.46,608.5L1294.44,595L1335.42,581.5L1349.08,581.5" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M1349.08,581.5L1362.74,581.5L1400.31,595L1437.87,608.5L1475.43,622L1513,635.5L1540.32,635.5" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M1349.08,581.5L1362.74,581.5L1400.31,595L1437.87,608.5L1475.43,622L1513,635.5L1540.32,635.5" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M1540.32,635.5L1567.64,635.5L1622.28,649L1676.92,662.5L1704.24,662.5" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M1540.32,635.5L1567.64,635.5L1622.28,649L1676.92,662.5L1704.24,662.5" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M570.46,635.5L612.46,635.5L792.06,635.5L843.66,635.5" fill="none" stroke="#e8c988" stroke-width="3" stroke-dasharray="7 7"/>
+<text x="773.06" y="626.5" font-size="17" fill="#e8c988" text-anchor="middle" font-weight="400" >西桥</text>
+<path d="M570.46,635.5L612.46,730L792.06,730L843.66,635.5" fill="none" stroke="#75d9d8" stroke-width="3" stroke-dasharray="7 7"/>
+<text x="773.06" y="755" font-size="17" fill="#75d9d8" text-anchor="middle" font-weight="400" >水舌</text>
+<rect x="153.83" y="482" width="40.98" height="10" rx="0" fill="#e8c988" stroke="none"/>
+<path d="M174.32,480L181.32,487L174.32,494L167.32,487L174.32,480" fill="#091322" stroke="#e8c988" stroke-width="1.3" />
+<rect x="115.32" y="439" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="174.32" y="457" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >0  沉闸背面</text>
+<text x="174.32" y="475" font-size="15" fill="#e8c988" text-anchor="middle" font-weight="400" >B10</text>
+<rect x="263.11" y="536" width="68.3" height="10" rx="0" fill="#8fb4e6" stroke="none"/>
+<path d="M297.26,534L304.26,541L297.26,548L290.26,541L297.26,534" fill="#091322" stroke="#8fb4e6" stroke-width="1.3" />
+<rect x="238.26" y="493" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="297.26" y="511" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >1  百味厅</text>
+<text x="297.26" y="529" font-size="15" fill="#8fb4e6" text-anchor="middle" font-weight="400" >B14</text>
+<rect x="399.71" y="603.5" width="68.3" height="10" rx="0" fill="#ec8990" stroke="none"/>
+<path d="M433.86,601.5L440.86,608.5L433.86,615.5L426.86,608.5L433.86,601.5" fill="#091322" stroke="#ec8990" stroke-width="1.3" />
+<rect x="374.86" y="560.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="433.86" y="578.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >2  酒税长桌</text>
+<text x="433.86" y="596.5" font-size="15" fill="#ec8990" text-anchor="middle" font-weight="400" >B19</text>
+<rect x="549.97" y="630.5" width="40.98" height="10" rx="0" fill="#ec8990" stroke="none"/>
+<path d="M570.46,628.5L577.46,635.5L570.46,642.5L563.46,635.5L570.46,628.5" fill="#091322" stroke="#ec8990" stroke-width="1.3" />
+<rect x="511.46" y="587.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="570.46" y="605.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >3  分酒坛</text>
+<text x="570.46" y="623.5" font-size="15" fill="#ec8990" text-anchor="middle" font-weight="400" >B21</text>
+<rect x="823.17" y="630.5" width="40.98" height="10" rx="0" fill="#ec8990" stroke="none"/>
+<path d="M843.66,628.5L850.66,635.5L843.66,642.5L836.66,635.5L843.66,628.5" fill="#091322" stroke="#ec8990" stroke-width="1.3" />
+<rect x="784.66" y="652.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="843.66" y="670.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >7  滴血台</text>
+<text x="843.66" y="688.5" font-size="15" fill="#ec8990" text-anchor="middle" font-weight="400" >B21</text>
+<rect x="973.43" y="671" width="68.3" height="10" rx="0" fill="#ec8990" stroke="none"/>
+<path d="M1007.58,669L1014.58,676L1007.58,683L1000.58,676L1007.58,669" fill="#091322" stroke="#ec8990" stroke-width="1.3" />
+<rect x="948.58" y="628" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1007.58" y="646" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >11  红髓坛</text>
+<text x="1007.58" y="664" font-size="15" fill="#ec8990" text-anchor="middle" font-weight="400" >B24</text>
+<rect x="1151.01" y="617" width="68.3" height="10" rx="0" fill="#ec8990" stroke="none"/>
+<path d="M1185.16,615L1192.16,622L1185.16,629L1178.16,622L1185.16,615" fill="#091322" stroke="#ec8990" stroke-width="1.3" />
+<rect x="1126.16" y="574" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1185.16" y="592" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >12  回声炉</text>
+<text x="1185.16" y="610" font-size="15" fill="#ec8990" text-anchor="middle" font-weight="400" >B20</text>
+<rect x="1328.59" y="576.5" width="40.98" height="10" rx="0" fill="#8fb4e6" stroke="none"/>
+<path d="M1349.08,574.5L1356.08,581.5L1349.08,588.5L1342.08,581.5L1349.08,574.5" fill="#091322" stroke="#8fb4e6" stroke-width="1.3" />
+<rect x="1290.08" y="533.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1349.08" y="551.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >13  放气室</text>
+<text x="1349.08" y="569.5" font-size="15" fill="#8fb4e6" text-anchor="middle" font-weight="400" >B17</text>
+<rect x="1506.17" y="630.5" width="68.3" height="10" rx="0" fill="#ec8990" stroke="none"/>
+<path d="M1540.32,628.5L1547.32,635.5L1540.32,642.5L1533.32,635.5L1540.32,628.5" fill="#091322" stroke="#ec8990" stroke-width="1.3" />
+<rect x="1481.32" y="587.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1540.32" y="605.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >14  鲸骨码头</text>
+<text x="1540.32" y="623.5" font-size="15" fill="#ec8990" text-anchor="middle" font-weight="400" >B21</text>
+<rect x="1670.09" y="657.5" width="68.3" height="10" rx="0" fill="#ec8990" stroke="none"/>
+<path d="M1704.24,655.5L1711.24,662.5L1704.24,669.5L1697.24,662.5L1704.24,655.5" fill="#091322" stroke="#ec8990" stroke-width="1.3" />
+<rect x="1645.24" y="614.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1704.24" y="632.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >15  逆潮闸</text>
+<text x="1704.24" y="650.5" font-size="15" fill="#ec8990" text-anchor="middle" font-weight="400" >B23</text>
+<text x="84" y="876" font-size="24" fill="#e8c988" text-anchor="start" font-weight="550" letter-spacing="3">B   /   过滴血台向北看     ·     Z −562.4 m</text>
+<path d="M135,918L1845,918" fill="none" stroke="#a6c5da" stroke-width="2" />
+<text x="114" y="923" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >0 m</text>
+<path d="M135,985.5L1845,985.5" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="990.5" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B5</text>
+<path d="M135,1053L1845,1053" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="1058" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B10</text>
+<path d="M135,1120.5L1845,1120.5" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="1125.5" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B15</text>
+<path d="M135,1188L1845,1188" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="1193" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B20</text>
+<path d="M135,1255.5L1845,1255.5" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="1260.5" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B25</text>
+<path d="M135,1323L1845,1323" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="1328" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B30</text>
+<path d="M135,1377L1845,1377" fill="none" stroke="#30485e" stroke-width="1" />
+<text x="114" y="1382" font-size="17" fill="#a6c5da" text-anchor="end" font-weight="400" >B34</text>
+<path d="M147,918L147,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M215.3,918L215.3,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M283.6,918L283.6,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M351.9,918L351.9,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M420.2,918L420.2,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M488.5,918L488.5,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M556.8,918L556.8,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M625.1,918L625.1,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M693.4,918L693.4,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M761.7,918L761.7,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M830,918L830,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M898.3,918L898.3,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M966.6,918L966.6,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1034.9,918L1034.9,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1103.2,918L1103.2,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1171.5,918L1171.5,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1239.8,918L1239.8,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1308.1,918L1308.1,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1376.4,918L1376.4,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1444.7,918L1444.7,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1513,918L1513,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1581.3,918L1581.3,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1649.6,918L1649.6,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1717.9,918L1717.9,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<path d="M1786.2,918L1786.2,1377" fill="none" stroke="#182d40" stroke-width="1" />
+<text x="1840" y="905" font-size="18" fill="#a6c5da" text-anchor="end" font-weight="400" >西    →    东</text>
+<path d="M174.32,999L187.98,999L242.62,985.5L297.26,972L338.24,972" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M174.32,999L187.98,999L242.62,985.5L297.26,972L338.24,972" fill="none" stroke="#e8c988" stroke-width="5" />
+<path d="M338.24,972L379.22,972L406.54,985.5L433.86,999L461.18,1012.5L488.5,1026L502.16,1026" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M338.24,972L379.22,972L406.54,985.5L433.86,999L461.18,1012.5L488.5,1026L502.16,1026" fill="none" stroke="#e8c988" stroke-width="5" />
+<path d="M502.16,1026L515.82,1026L543.14,1039.5L570.46,1053L597.78,1066.5L625.1,1080L652.42,1093.5L679.74,1093.5" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M502.16,1026L515.82,1026L543.14,1039.5L570.46,1053L597.78,1066.5L625.1,1080L652.42,1093.5L679.74,1093.5" fill="none" stroke="#e8c988" stroke-width="5" />
+<path d="M843.66,1174.5L870.98,1174.5L905.13,1188L939.28,1201.5L966.6,1201.5" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M843.66,1174.5L870.98,1174.5L905.13,1188L939.28,1201.5L966.6,1201.5" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M966.6,1201.5L993.92,1201.5L1021.24,1215L1048.56,1228.5L1075.88,1242L1089.54,1242" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M966.6,1201.5L993.92,1201.5L1021.24,1215L1048.56,1228.5L1075.88,1242L1089.54,1242" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M502.16,1336.5L529.48,1336.5L597.78,1323L666.08,1309.5L679.74,1309.5" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M502.16,1336.5L529.48,1336.5L597.78,1323L666.08,1309.5L679.74,1309.5" fill="none" stroke="#75d9d8" stroke-width="5" />
+<path d="M679.74,1309.5L693.4,1309.5L734.38,1323L775.36,1336.5L816.34,1350L843.66,1350" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M679.74,1309.5L693.4,1309.5L734.38,1323L775.36,1336.5L816.34,1350L843.66,1350" fill="none" stroke="#75d9d8" stroke-width="5" />
+<path d="M843.66,1350L870.98,1350L952.94,1363.5L966.6,1363.5" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M843.66,1350L870.98,1350L952.94,1363.5L966.6,1363.5" fill="none" stroke="#75d9d8" stroke-width="5" />
+<path d="M966.6,1363.5L980.26,1363.5L1028.07,1350L1075.88,1336.5L1089.54,1336.5" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M966.6,1363.5L980.26,1363.5L1028.07,1350L1075.88,1336.5L1089.54,1336.5" fill="none" stroke="#75d9d8" stroke-width="5" />
+<path d="M1089.54,1336.5L1103.2,1336.5L1239.8,1350L1253.46,1350" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M1089.54,1336.5L1103.2,1336.5L1239.8,1350L1253.46,1350" fill="none" stroke="#75d9d8" stroke-width="5" />
+<path d="M1253.46,1350L1267.12,1350L1417.38,1350L1444.7,1350" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M1253.46,1350L1267.12,1350L1417.38,1350L1444.7,1350" fill="none" stroke="#75d9d8" stroke-width="5" />
+<path d="M1444.7,1350L1472.02,1350L1526.66,1363.5L1581.3,1377L1622.28,1377" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M1444.7,1350L1472.02,1350L1526.66,1363.5L1581.3,1377L1622.28,1377" fill="none" stroke="#75d9d8" stroke-width="5" />
+<path d="M1622.28,1377L1663.26,1377L1686.03,1363.5L1708.79,1350L1731.56,1336.5L1754.33,1323L1777.09,1309.5L1799.86,1296L1827.18,1296" fill="none" stroke="#091322" stroke-width="11" />
+<path d="M1622.28,1377L1663.26,1377L1686.03,1363.5L1708.79,1350L1731.56,1336.5L1754.33,1323L1777.09,1309.5L1799.86,1296L1827.18,1296" fill="none" stroke="#75d9d8" stroke-width="5" />
+<path d="M679.74,1093.5L843.66,1174.5" fill="none" stroke="#b8a4e9" stroke-width="4" stroke-dasharray="8 6"/>
+<text x="1370" y="1023" font-size="21" fill="#b8a4e9" text-anchor="start" font-weight="400" >紫虚线   ·   从沉钉堆抽出横钉</text>
+<text x="1370" y="1067" font-size="21" fill="#a6c5da" text-anchor="start" font-weight="400" >滴血台至漏斗底相差 53.76 m</text>
+<text x="1370" y="1111" font-size="21" fill="#a6c5da" text-anchor="start" font-weight="400" >沉桶底向南接暗滴槽</text>
+<path d="M338.24,979L338.24,1201.5" fill="none" stroke="#a6c5da" stroke-width="1" stroke-dasharray="3 6"/>
+<path d="M502.16,1033L502.16,1282.5" fill="none" stroke="#a6c5da" stroke-width="1" stroke-dasharray="3 6"/>
+<path d="M679.74,1100.5L679.74,1255.5" fill="none" stroke="#a6c5da" stroke-width="1" stroke-dasharray="3 6"/>
+<path d="M843.66,1181.5L843.66,1296" fill="none" stroke="#a6c5da" stroke-width="1" stroke-dasharray="3 6"/>
+<path d="M966.6,1208.5L966.6,1309.5" fill="none" stroke="#a6c5da" stroke-width="1" stroke-dasharray="3 6"/>
+<path d="M1089.54,1249L1089.54,1282.5" fill="none" stroke="#a6c5da" stroke-width="1" stroke-dasharray="3 6"/>
+<rect x="153.83" y="994" width="40.98" height="10" rx="0" fill="#e8c988" stroke="none"/>
+<path d="M174.32,992L181.32,999L174.32,1006L167.32,999L174.32,992" fill="#091322" stroke="#e8c988" stroke-width="1.3" />
+<rect x="115.32" y="951" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="174.32" y="969" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >37  鸦骨井</text>
+<text x="174.32" y="987" font-size="15" fill="#e8c988" text-anchor="middle" font-weight="400" >B6</text>
+<rect x="290.43" y="967" width="95.62" height="10" rx="0" fill="#e8c988" stroke="none"/>
+<path d="M338.24,965L345.24,972L338.24,979L331.24,972L338.24,965" fill="#091322" stroke="#e8c988" stroke-width="1.3" />
+<rect x="279.24" y="924" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="338.24" y="942" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >30  箍梁井</text>
+<text x="338.24" y="960" font-size="15" fill="#e8c988" text-anchor="middle" font-weight="400" >B4</text>
+<rect x="481.67" y="1021" width="40.98" height="10" rx="0" fill="#e8c988" stroke="none"/>
+<path d="M502.16,1019L509.16,1026L502.16,1033L495.16,1026L502.16,1019" fill="#091322" stroke="#e8c988" stroke-width="1.3" />
+<rect x="443.16" y="978" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="502.16" y="996" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >32  长箍梁</text>
+<text x="502.16" y="1014" font-size="15" fill="#e8c988" text-anchor="middle" font-weight="400" >B8</text>
+<rect x="645.59" y="1088.5" width="68.3" height="10" rx="0" fill="#8fb4e6" stroke="none"/>
+<path d="M679.74,1086.5L686.74,1093.5L679.74,1100.5L672.74,1093.5L679.74,1086.5" fill="#091322" stroke="#8fb4e6" stroke-width="1.3" />
+<rect x="620.74" y="1045.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="679.74" y="1063.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >33  沉钉堆</text>
+<text x="679.74" y="1081.5" font-size="15" fill="#8fb4e6" text-anchor="middle" font-weight="400" >B13</text>
+<rect x="809.51" y="1169.5" width="68.3" height="10" rx="0" fill="#ec8990" stroke="none"/>
+<path d="M843.66,1167.5L850.66,1174.5L843.66,1181.5L836.66,1174.5L843.66,1167.5" fill="#091322" stroke="#ec8990" stroke-width="1.3" />
+<rect x="784.66" y="1126.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="843.66" y="1144.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >6  悬杯哨</text>
+<text x="843.66" y="1162.5" font-size="15" fill="#ec8990" text-anchor="middle" font-weight="400" >B19</text>
+<rect x="932.45" y="1196.5" width="68.3" height="10" rx="0" fill="#ec8990" stroke="none"/>
+<path d="M966.6,1194.5L973.6,1201.5L966.6,1208.5L959.6,1201.5L966.6,1194.5" fill="#091322" stroke="#ec8990" stroke-width="1.3" />
+<rect x="907.6" y="1153.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="966.6" y="1171.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >7  滴血台</text>
+<text x="966.6" y="1189.5" font-size="15" fill="#ec8990" text-anchor="middle" font-weight="400" >B21</text>
+<rect x="1069.05" y="1237" width="40.98" height="10" rx="0" fill="#ec8990" stroke="none"/>
+<path d="M1089.54,1235L1096.54,1242L1089.54,1249L1082.54,1242L1089.54,1235" fill="#091322" stroke="#ec8990" stroke-width="1.3" />
+<rect x="1030.54" y="1194" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1089.54" y="1212" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >10  洗杯架</text>
+<text x="1089.54" y="1230" font-size="15" fill="#ec8990" text-anchor="middle" font-weight="400" >B24</text>
+<rect x="1232.97" y="1345" width="40.98" height="10" rx="0" fill="#75d9d8" stroke="none"/>
+<path d="M1253.46,1343L1260.46,1350L1253.46,1357L1246.46,1350L1253.46,1343" fill="#091322" stroke="#75d9d8" stroke-width="1.3" />
+<rect x="1194.46" y="1302" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1253.46" y="1320" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >54  滤渣窟</text>
+<text x="1253.46" y="1338" font-size="15" fill="#75d9d8" text-anchor="middle" font-weight="400" >B32</text>
+<rect x="1410.55" y="1345" width="68.3" height="10" rx="0" fill="#75d9d8" stroke="none"/>
+<path d="M1444.7,1343L1451.7,1350L1444.7,1357L1437.7,1350L1444.7,1343" fill="#091322" stroke="#75d9d8" stroke-width="1.3" />
+<rect x="1385.7" y="1302" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1444.7" y="1320" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >67  滤砂堤</text>
+<text x="1444.7" y="1338" font-size="15" fill="#75d9d8" text-anchor="middle" font-weight="400" >B32</text>
+<rect x="1574.47" y="1372" width="95.62" height="10" rx="0" fill="#75d9d8" stroke="none"/>
+<path d="M1622.28,1370L1629.28,1377L1622.28,1384L1615.28,1377L1622.28,1370" fill="#091322" stroke="#75d9d8" stroke-width="1.3" />
+<rect x="1563.28" y="1329" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1622.28" y="1347" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >66  深滤床</text>
+<text x="1622.28" y="1365" font-size="15" fill="#75d9d8" text-anchor="middle" font-weight="400" >B34</text>
+<rect x="1793.03" y="1291" width="68.3" height="10" rx="0" fill="#75d9d8" stroke="none"/>
+<path d="M1827.18,1289L1834.18,1296L1827.18,1303L1820.18,1296L1827.18,1289" fill="#091322" stroke="#75d9d8" stroke-width="1.3" />
+<rect x="1768.18" y="1248" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1827.18" y="1266" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >65  青铜龙口</text>
+<text x="1827.18" y="1284" font-size="15" fill="#75d9d8" text-anchor="middle" font-weight="400" >B28</text>
+<rect x="304.09" y="1250.5" width="68.3" height="10" rx="0" fill="#75d9d8" stroke="none"/>
+<path d="M338.24,1248.5L345.24,1255.5L338.24,1262.5L331.24,1255.5L338.24,1248.5" fill="#091322" stroke="#75d9d8" stroke-width="1.3" />
+<rect x="279.24" y="1207.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="338.24" y="1225.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >92  沉桶底</text>
+<text x="338.24" y="1243.5" font-size="15" fill="#75d9d8" text-anchor="middle" font-weight="400" >B25</text>
+<rect x="468.01" y="1331.5" width="68.3" height="10" rx="0" fill="#75d9d8" stroke="none"/>
+<path d="M502.16,1329.5L509.16,1336.5L502.16,1343.5L495.16,1336.5L502.16,1329.5" fill="#091322" stroke="#75d9d8" stroke-width="1.3" />
+<rect x="443.16" y="1288.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="502.16" y="1306.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >84  盲井</text>
+<text x="502.16" y="1324.5" font-size="15" fill="#75d9d8" text-anchor="middle" font-weight="400" >B31</text>
+<rect x="659.25" y="1304.5" width="40.98" height="10" rx="0" fill="#75d9d8" stroke="none"/>
+<path d="M679.74,1302.5L686.74,1309.5L679.74,1316.5L672.74,1309.5L679.74,1302.5" fill="#091322" stroke="#75d9d8" stroke-width="1.3" />
+<rect x="620.74" y="1261.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="679.74" y="1279.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >85  引流道</text>
+<text x="679.74" y="1297.5" font-size="15" fill="#75d9d8" text-anchor="middle" font-weight="400" >B29</text>
+<rect x="809.51" y="1345" width="68.3" height="10" rx="0" fill="#75d9d8" stroke="none"/>
+<path d="M843.66,1343L850.66,1350L843.66,1357L836.66,1350L843.66,1343" fill="#091322" stroke="#75d9d8" stroke-width="1.3" />
+<rect x="784.66" y="1302" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="843.66" y="1320" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >86  酒石洞</text>
+<text x="843.66" y="1338" font-size="15" fill="#75d9d8" text-anchor="middle" font-weight="400" >B32</text>
+<rect x="946.11" y="1358.5" width="40.98" height="10" rx="0" fill="#75d9d8" stroke="none"/>
+<path d="M966.6,1356.5L973.6,1363.5L966.6,1370.5L959.6,1363.5L966.6,1356.5" fill="#091322" stroke="#75d9d8" stroke-width="1.3" />
+<rect x="907.6" y="1315.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="966.6" y="1333.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >87  漏斗底</text>
+<text x="966.6" y="1351.5" font-size="15" fill="#75d9d8" text-anchor="middle" font-weight="400" >B33</text>
+<rect x="1069.05" y="1331.5" width="40.98" height="10" rx="0" fill="#75d9d8" stroke="none"/>
+<path d="M1089.54,1329.5L1096.54,1336.5L1089.54,1343.5L1082.54,1336.5L1089.54,1329.5" fill="#091322" stroke="#75d9d8" stroke-width="1.3" />
+<rect x="1030.54" y="1288.5" width="118" height="42" rx="4" fill="#091322" stroke="#30485e"/>
+<text x="1089.54" y="1306.5" font-size="17" fill="#e1e5eb" text-anchor="middle" font-weight="550" >88  滤网</text>
+<text x="1089.54" y="1324.5" font-size="15" fill="#75d9d8" text-anchor="middle" font-weight="400" >B31</text>
+<path d="M79,1448L1841,1448" fill="none" stroke="#30485e" stroke-width="2" />
+<text x="80" y="1495" font-size="19" fill="#a6c5da" text-anchor="start" font-weight="400" >厅间按楼梯总高差连接。浅色竖线不通行。A 图东西岔道投影到井心，B 图为同列叠层。</text>
+<text x="1587" y="1495" font-size="17" fill="#e8c988" text-anchor="start" font-weight="550" letter-spacing="3">月蚀迷城  /  酒窖</text>
+</svg>

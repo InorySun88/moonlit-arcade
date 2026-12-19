@@ -10,7 +10,7 @@ const ice=new T.Color(.343,.892,1.483),blue=new T.Color(.071,.512,.796)
 
 // Each rigid group shares one instance transform. Bake the carved pieces by
 // finish so the individual rivets, chain links and stamps never need updating.
-function mechanisms({scene,moving,place}){
+export function mechanisms({scene,moving,place}){
   const actors=[]
   function actor(name,x,y,z,yaw,control,range,seconds,motion){
     const buckets=new Map(),matrix=new T.Matrix4(),local=new T.Matrix4()
@@ -1245,12 +1245,17 @@ function northSluice(parts){
   const metal=m.bronze,verdigris=0x3b7577,deep=0x293e47,algae=0x4c6757
   const aqua=new T.Color(.069,.426,.45),glint=new T.Color(.164,1.225,1.193)
   const rim=new T.RingGeometry(.928,1,28)
-  const grate=front(-19,-44.8,-611.8)
-  grate(kit.ogive,m.plain,0,.147,1.032,5.812,8.601,.151,ink,101)
-  grate(kit.archivolt,m.edge,0,.036,1.514,5.97,8.623,.649,ash,102)
-  grate(kit.giltRib,metal,0,.037,1.591,5.832,8.596,.152,verdigris,98)
-  grate(cube,m.tide,0,.782,1.146,11.746,1.652,.178,aqua,86)
-  grate.foot(0,1.527,6.293,.94,8.972)
+  const frame=front(-19,-44.8,-611.8)
+  frame(kit.ogive,m.plain,0,.147,1.032,5.812,8.601,.151,ink,101)
+  frame(kit.archivolt,m.edge,0,.036,1.514,5.97,8.623,.649,ash,102)
+  frame(kit.giltRib,metal,0,.037,1.591,5.832,8.596,.152,verdigris,98)
+  frame(cube,m.tide,0,.09,1.146,11.746,.18,.178,aqua,86)
+  for(const r of [1.61,1.86,2.34])frame(hoop,r===1.86?m.glow:metal,-3.38,3.38,1.14,r,r,1.6,r===1.86?glint:brass,90)
+  frame(kit.moon,metal,-3.38,3.38,1.16,1.41,1.41,.28,gold,90)
+  frame(kit.wineDrop,m.glow,-3.38,2.65,1.22,.5,1.42,.26,new T.Color(3.1,.142,.29),86)
+  frame.foot(0,1.527,6.293,.94,8.972)
+  const grate=parts.actor('cellar sluice',-19,-44.8,-611.8,0,parts.layout.curtain.sluice,85,1.65,
+    (matrix,t)=>matrix.makeTranslation(0,5.1*t*t*(3-2*t),0))
   for(let j=-10;j<=10;j++){
     const x=j*.536,y=4.373+4.349*Math.sqrt(1-(x/5.715)**2)
     grate(cube,metal,x,y*.5,1.378,.143,y,.195,verdigris,87)
@@ -1283,11 +1288,11 @@ function northSluice(parts){
   for(let i=-14;i<=14;i++)channel(cube,metal,0,.047,i*.987-.852,3.268,.041,.111,iron,47)
   for(const s of sides){
     const x=6.273*s
-    pillar(grate,x,1.556,.661,8.657)
-    grate(kit.volute,metal,x,5.521,1.992,2.898,2.349,.499,verdigris,78,s>0?PI:0)
-    grate(kit.volute,metal,x,1.603,2.008,1.326,2.441,.412,brass,81,s>0?PI:0)
-    chain(grate,s*4.338,6.936,2.178,3.587,1.23)
-    cage(grate,s*4.338,2.037,2.178,.893,glint)
+    pillar(frame,x,1.556,.661,8.657)
+    frame(kit.volute,metal,x,5.521,1.992,2.898,2.349,.499,verdigris,78,s>0?PI:0)
+    frame(kit.volute,metal,x,1.603,2.008,1.326,2.441,.412,brass,81,s>0?PI:0)
+    chain(frame,s*4.338,6.936,2.178,3.587,1.23)
+    cage(frame,s*4.338,2.037,2.178,.893,glint)
     channel(cube,metal,1.577*s,.044,-.793,.142,.071,28.58,verdigris,85)
     for(const u of [-7.6,0,7.6]){
       pillar(channel,x,u,.538,8.867)

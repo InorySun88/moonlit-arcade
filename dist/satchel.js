@@ -248,14 +248,14 @@ export function createSatchel(trip,refresh,train){
   function journal(){
     const history=s.logs.slice(-32).reverse().map(v=>'<li>'+html(v.text||v)+'</li>').join('')
     const all=Object.values(catalog.monsters).filter(d=>d.bossRules)
-    const entries=regions.map(zone=>{
+    const entries=regions.filter(z=>all.some(d=>d.zone===z.id)).map(zone=>{
       const group=all.filter(d=>d.zone===zone.id),seen=group.filter(d=>s.bestiary[d.id]?.seen||s.bestiary[d.id]?.kills)
       const list=seen.map(d=>{
         const role=d.fieldBoss?'巡逻':bossRole(d.id)
         return action('portrait '+d.id,'<img loading="lazy" src="'+likeness(d.id)+'" alt=""><span><strong>'+html(d.name)+'</strong>'+
           '<small>'+role+' · 击败 '+(s.bestiary[d.id].kills||0)+'</small></span>','indexCard')
       }).join('')
-      return '<details'+(zone.id===s.zone?' open':'')+'><summary>'+html(zone.name)+'　'+seen.length+' / '+group.length+'</summary>'+
+      return '<details'+(zone.id===G.areaTier(s.zone)?' open':'')+'><summary>'+html(zone.name)+'　'+seen.length+' / '+group.length+'</summary>'+
         (list?'<div class="codex">'+list+'</div>':'<p>尚未遭遇</p>')+'</details>'
     }).join('')
     return '<div class="scroll locker"><h3>城堡记录　Lv. '+s.lv+'　经验 '+s.xp+' / '+G.xpThreshold(s.lv+1)+'</h3>'+

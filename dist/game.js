@@ -94,17 +94,17 @@ async function boot(){
     })
     layer.clear()
     for(const resource of garbage)if(!shared.has(resource))resource.dispose()
-    if(map&&!customDistance)setDistance(area.area.id<=1?5.4:1.62,false)
+    if(map&&!customDistance)setDistance((area.area.id<=1||area.vintage)?5.4:1.62,false)
     map=area
     body.dataset.region=area.area.id
-    camera.near=area.area.id<=1?.12:.035
-    camera.far=!area.area.id?2620:area.area.id===1?1960:180
+    camera.near=(area.area.id<=1||area.vintage)?.12:.035
+    camera.far=!area.area.id?2620:area.area.id===1||area.vintage?1960:180
     camera.updateProjectionMatrix()
     map.baseBlocks??=map.blocks.length
     map.blocks.length=map.baseBlocks
     Object.assign(world,buildCastle(layer,map,kit,lights))
     atmosphere(layer,map,world,U)
-    lift=liftCar(layer,map,kit)
+    lift=!map.vintage&&liftCar(layer,map,kit)
   }
   const hero=createYinling(tex,kit)
   const player=V()
@@ -170,7 +170,7 @@ async function boot(){
     vista=null
     yaw=saved.yaw
     const entry=map.at(saved.x,saved.z,saved.y)
-    pitch=map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
+    pitch=map.vintage?({3:.17,7:.17,5:.2,9:.48,27:.4,30:.85,59:.5}[entry?.id]??.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
     if(map.area.id===1){
       if(entry?.id===0)pitch=.08
       if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
@@ -199,8 +199,8 @@ async function boot(){
     quietTimer=setTimeout(()=>body.classList.add('faded'),5500)
   }
   function locationText(){
-    const short=map.area.id<=1&&innerWidth<480
-    const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+String(map.area.id+1).padStart(2,'0')
+    const short=(map.area.id<=1||map.vintage)&&innerWidth<480
+    const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+map.area.number
     caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor))+(view==='free'?'':' · '+txt(map.area.en,map.area.name)))
     const here=map.zones.get(currentRoom)
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
@@ -230,7 +230,7 @@ async function boot(){
   }
   function cover(){
     const area=trip.map.area
-    caption('coverIndex','Area '+String(area.id+1).padStart(2,'0')+' / 09')
+    caption('coverIndex','Area '+area.number+' / 13')
     caption('coverArea',txt(area.en,area.name))
     $('play').lastElementChild.textContent=trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
   }
@@ -304,7 +304,7 @@ async function boot(){
       return
     }
     const t=map.at(player.x,player.z,player.y)
-    const state=trip.state.roomExploration[map.curtain?'outerWall':'avenueGates']||0
+    const state=trip.state.roomExploration[map.curtain?'outerWall':map.vintage?'cellar':'avenueGates']||0
     if(state!==trail.state){
       const hoist=map.curtain?.hoist
       trail.next=hoist&&trail.target.id>=512&&!hoist.open?hoist.trigger:trail.target
@@ -328,6 +328,11 @@ async function boot(){
     if(view!=='walk')return
     const t=map.at(player.x,player.z,player.y)
     if(t?.id!==id)return
+    if(map.vintage&&[27,30,59].includes(id)){
+      if(vista)return {label:txt('Look back','收回视线'),looking:true}
+      const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410}[id]]
+      return {label:txt(en,'眺望'+name),target:{x,focus,z}}
+    }
     if(map.curtain&&wallViews[id]){
       if(id===494&&(t.u!==60||t.v!==46))return
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
@@ -368,13 +373,13 @@ async function boot(){
       const sway=bob*hero.bob
       const fwd=forward(),side=right()
       const offset=shoulder*min(1,aspect*.59)*min(1,dist/1.33)
-      const liftView=map.area.id<=1&&!portrait?.32*fade(dist,.68,1.57):0
+      const liftView=(map.area.id<=1||map.vintage)&&!portrait?.32*fade(dist,.68,1.57):0
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
       // Look up from shoulder height without lowering the camera into the floor.
       elevation=portrait?pitch:min(upperPitch(),pitch+arrival*(mobile?.147:.12)+events.tilt(player,yaw,radius,camera.fov))
-      const arm=map.area.id<=1&&!portrait?min(pitch,.046):pitch
+      const arm=(map.area.id<=1||map.vintage)&&!portrait?min(pitch,.046):pitch
       const ideal=pivot.clone().addScaledVector(fwd,-radius*cos(arm)).addScaledVector(side,offset)
       ideal.y-=radius*sin(arm)
       const path=ideal.clone().sub(pivot),test=V()
@@ -422,7 +427,7 @@ async function boot(){
     camera.updateMatrixWorld()
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
-  const upperPitch=()=>view!=='walk'?1.42:map.area.id<=1?1.51:.74
+  const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.vintage)?1.51:.74
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -449,8 +454,8 @@ async function boot(){
     if(velocity.lengthSq()<.0001)velocity.set(0,0,0)
     if(view==='free'){
       const p=camera.position.addScaledVector(velocity,dt)
-      const avenue=map.area.id<=1
-      p.z=clamp(p.z,-(map.bounds.w+(avenue?12:3))*span,47)
+      const avenue=(map.area.id<=1||map.vintage)
+      p.z=clamp(p.z,-(map.bounds.w+map.bounds.u+(avenue?12:3))*span,47)
       // The duel room occupies the southeast corner off the castle map.
       const east=avenue?(p.z> -39?135:(map.bounds.v+map.bounds.d-41)*span):46
       p.x=clamp(p.x,(map.bounds.v-51)*span,east)
@@ -632,7 +637,7 @@ async function boot(){
       const reason=trip.travelReason(area.area.id,pos)
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
-        if(area===map&&map.area.id<=1&&view==='walk'&&t&&!t.tower&&(!t.flood||t.flood.open)){
+        if(area===map&&(map.area.id<=1||map.vintage)&&view==='walk'&&t&&!t.tower&&(!t.flood||t.flood.open)){
           const hoist=map.curtain?.hoist,locked=hoist&&t.id>=512&&!hoist.open
           trail={map,target:t}
           release()
@@ -660,9 +665,14 @@ async function boot(){
     }
     function jump(area,zone,cell,aim){
       const entry=!cell&&zone.id===0
+      if(!cell&&area.vintage){
+        cell=area.ports.find(p=>p.room===zone.id)?.cell||zone.cells[Math.floor(zone.cells.length/2)]
+        aim=({7:PI,9:-PI/2,5:PI/2,27:1.07,30:-.15,59:-.1})[zone.id]??0
+      }
       if(!cell&&area.curtain){
         const view=wallViews[zone.id]
         cell=area.curtain.devices.find(g=>g.trigger.id===zone.id)?.trigger
+        if(zone.id===527)cell=area.curtain.sluice.trigger
         if(zone.id===480)cell=area.curtain.cellar
         if(zone.id===494)cell=zone.cells.find(t=>t.u===60&&t.v===46)
         if(zone.id===283)cell=zone.cells.find(t=>t.u===39&&t.v===46)

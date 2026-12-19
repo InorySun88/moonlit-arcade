@@ -1,3 +1,4 @@
+import {cellar,cellarGates,vintage,installCellar} from './cellar-plan.js'
 import {abs,min,max,clamp,lerp} from './geometry.js'
 import {rise,spire} from './tower.js'
 import {avenuePlan,avenueGates,avenueShortcuts,avenueRoad,batteries,halls,landings as flightBays} from './avenue-plan.js'
@@ -35,7 +36,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       if(mask&&!mask.some(([a,b])=>a===i&&b===j))continue
       const cell={id,u:u+i,v:v+j,x:(v+j-46)*span,z:(1-u-i)*span,h:height,zone}
       const k=key(cell.u,cell.v),overlap=tiles.get(k)
-      if(overlap&&region<=1){
+      if(overlap&&(region<=1||region===cellar)){
         const stack=[cell]
         for(let t=overlap;t;t=t.above)stack.push(t)
         stack.sort((a,b)=>a.h-b.h)
@@ -70,7 +71,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     const {id,u,v,x,z,h}=cell
     for(let i=0;i<4;i++){
       const [du,dv]=dirs[i],adjacent=atLevel(u+du,v+dv,h)
-      const separate=(!region||cell.overpass||cell.above||adjacent?.overpass||adjacent?.above)&&abs(h-adjacent?.h)>rise+.01
+      const separate=(!region||region===cellar||cell.overpass||cell.above||adjacent?.overpass||adjacent?.above)&&abs(h-adjacent?.h)>rise+.01
       const other=separate?undefined:adjacent
       if(other&&(other.id===id||i>=2))continue
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
@@ -130,12 +131,12 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
           for(const s of [-1,1])block(cx+s*nz*2.85,cz+s*nx*2.85,nx?.33:.95,nx?.95:.33)
         }else{
           const b=block(cx,cz,nx?.39:half,nx?half:.39,edge.open?1.15:12)
-          if(!region)edge.block=b
+          if(!region||region===cellar)edge.block=b
           if(cell.overpass||cell.above)b.layer=h
         }
       }
-      if(!region)for(let j=before;j<blocks.length;j++)blocks[j].layer=edge.base
-      if(region<=1)continue
+      if(!region||region===cellar)for(let j=before;j<blocks.length;j++)blocks[j].layer=edge.base
+      if(region<=1||region===cellar)continue
       for(const s of [-1,1]){
         const px=cx+nz*half*s,pz=cz+nx*half*s,k=key(Math.round(px*10),Math.round(pz*10))
         if(!posts.has(k)){
@@ -169,6 +170,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     }
   }
   const curtain=!region?installCurtain(zones,walls,arches,block):null
+  const cellarWorks=region===cellar?installCellar(zones,arches,block):null
   index()
   function clear(x,z,r,eye=0,y){
     if(deckHeight(x,z,y)!==undefined){
@@ -212,7 +214,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])
   const u=min(...us),v=min(...vs),w=max(...rooms.map(r=>r[2]+r[4]))-u,d=max(...rooms.map(r=>r[3]+r[5]))-v
-  return {area,lift,curtain,shortcuts,escapement,winch,batteries:engines,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
+  return {area,vintage:cellarWorks,lift,curtain,shortcuts,escapement,winch,batteries:engines,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
 }
 
 // Build an area from the same room masks and connections used by the event engine.
@@ -224,12 +226,12 @@ export function areaMap(source,compiled,id,entry){
     const [a,b]=l.from.zone===id?[l.from,l.to]:[l.to,l.from]
     return {room:a.room,to:b.zone,dest:b.room}
   })
-  for(const p of avenueGates){
-    if(id===1)ports.push({...p})
-    if(id===p.to)ports.push({room:p.dest,to:1,dest:p.room,u:p.back[0],v:p.back[1],nx:p.backX??-p.nx,nz:p.backX?0:-p.nz})
+  for(const [from,gates] of [[1,avenueGates],[cellar,cellarGates]])for(const p of gates){
+    if(id===from)ports.push({...p})
+    if(id===p.to)ports.push({room:p.dest,to:from,dest:p.room,u:p.back[0],v:p.back[1],nx:p.backX??-p.nx,nz:p.backX?0:-p.nz})
   }
   const left=id?Math.min(...rooms.map(r=>r.gridX)):0,top=area.start-46
-  const map=id===1?buildMap({region:id,...avenuePlan(compiled[id].nodes)}):id?buildMap({region:id,rooms:rooms.map(r=>{
+  const map=id===cellar?buildMap({region:id,...vintage}):id===1?buildMap({region:id,...avenuePlan(compiled[id].nodes)}):id?buildMap({region:id,rooms:rooms.map(r=>{
     const [name,en]=roomLabel(id,r,ports.find(p=>p.room===r.id)?.to)
     return [r.id,name,r.gridX-left,r.gridY-top,r.width,r.height,r.cells.map(c=>[c.x,c.y]),r.type,en,r.upper]
   }),doors:links.filter(l=>l.from.zone===l.to.zone).map(l=>[l.from.room,l.to.room])}):entry

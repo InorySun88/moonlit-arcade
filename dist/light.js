@@ -430,7 +430,7 @@ export function atmosphere(scene,map,world,U){
   }
   lights(world.flames,true)
   const dust=[]
-  for(const c of map.tiles.values())for(let j=0;j<(map.curtain?6:23);j++){
+  for(const c of map.tiles.values())for(let j=0;j<(map.curtain||map.vintage?6:23);j++){
     dust.push([c.x+7.6*(rand()-.5),c.h+.51+rand()*5.3,c.z+7.6*(rand()-.5),.009+rand()**2*.044])
   }
   for(const x of world.stages)for(let i=0;i<245;i++)dust.push([x+12*rand()-6,.16+4.3*rand(),rand()*10-6,.01+rand()*.04])

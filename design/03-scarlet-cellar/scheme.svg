@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="1390" viewBox="0 0 1620 1390" font-family="PingFang SC, Noto Sans CJK SC, system-ui, sans-serif" stroke-linecap="round" stroke-linejoin="round"><title>月蚀迷城 · 猩红酒窖   /   倒悬的酒海</title><desc>从南往北读。循红灯强穿守桥，沿白蜡攀上桶梁，或跟着铜管下潜到井底。</desc>
+<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#0e1f34"/><stop offset=".64" stop-color="#081520"/><stop offset="1" stop-color="#0a1526"/></linearGradient></defs>
+<rect x="0" y="0" width="1620" height="1390" rx="0" fill="url(#g)" stroke="none"/>
+<rect x="29" y="29" width="1562" height="1332" rx="0" fill="none" stroke="#415468"/>
+<path d="M29,23L35,29L29,35L23,29L29,23" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<path d="M29,1355L35,1361L29,1367L23,1361L29,1355" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<path d="M1591,23L1597,29L1591,35L1585,29L1591,23" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<path d="M1591,1355L1597,1361L1591,1367L1585,1361L1591,1355" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<text x="79" y="88" font-size="18" fill="#e8c988" text-anchor="start" font-weight="550" letter-spacing="3">ECLIPSE     ／     03      ·      SCARLET CELLAR</text>
+<text x="76" y="166" font-size="54" fill="#e1e5eb" text-anchor="start" font-weight="600" letter-spacing="4">猩红酒窖   /   倒悬的酒海</text>
+<text x="80" y="216" font-size="22" fill="#a6c5da" text-anchor="start" font-weight="400" >从南往北读。循红灯强穿守桥，沿白蜡攀上桶梁，或跟着铜管下潜到井底。</text>
+<text x="1545" y="163" font-size="84" fill="#e8c988" text-anchor="end" font-weight="350" font-family="Georgia,serif">III</text>
+<path d="M79,249L1541,249" fill="none" stroke="#30485e" stroke-width="2" />
+<rect x="80" y="290" width="910" height="925" rx="0" fill="#091322" stroke="#30485e"/>
+<path d="M130,290L130,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M180,290L180,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M230,290L230,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M280,290L280,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M330,290L330,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M380,290L380,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M430,290L430,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M480,290L480,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M530,290L530,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M580,290L580,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M630,290L630,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M680,290L680,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M730,290L730,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M780,290L780,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M830,290L830,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M880,290L880,1215" fill="none" stroke="#132338" stroke-width="1" />
+<path d="M930,290L930,1215" fill="none" stroke="#132338" stroke-width="1" />
+<text x="113" y="338" font-size="18" fill="#e8c988" text-anchor="start" font-weight="550" letter-spacing="3">平面  /  北 ↑</text>
+<path d="M530,1160L530,1070L310,1070L310,985L530,985L530,906" fill="none" stroke="#091322" stroke-width="15" />
+<path d="M530,1160L530,1070L310,1070L310,985L530,985L530,906" fill="none" stroke="#a6c5da" stroke-width="6" />
+<path d="M530,1070L620,1070L620,985L530,985" fill="none" stroke="#091322" stroke-width="15" />
+<path d="M530,1070L620,1070L620,985L530,985" fill="none" stroke="#a6c5da" stroke-width="6" />
+<path d="M620,985L750,985L750,1100L880,1100" fill="none" stroke="#091322" stroke-width="15" />
+<path d="M620,985L750,985L750,1100L880,1100" fill="none" stroke="#e8c988" stroke-width="6" />
+<path d="M530,906L530,760L458,760L458,615L530,615L530,420L530,332" fill="none" stroke="#091322" stroke-width="18" />
+<path d="M530,906L530,760L458,760L458,615L530,615L530,420L530,332" fill="none" stroke="#ec8990" stroke-width="9" />
+<path d="M530,906L346,906L346,818L177,818L177,613L349,613L349,516L530,516" fill="none" stroke="#091322" stroke-width="15" />
+<path d="M530,906L346,906L346,818L177,818L177,613L349,613L349,516L530,516" fill="none" stroke="#e8c988" stroke-width="6" />
+<path d="M177,737L272,737L272,640L346,640L346,759L458,759" fill="none" stroke="#091322" stroke-width="13" />
+<path d="M177,737L272,737L272,640L346,640L346,759L458,759" fill="none" stroke="#e8c988" stroke-width="4" />
+<path d="M177,614L177,457L349,457L349,516" fill="none" stroke="#091322" stroke-width="13" />
+<path d="M177,614L177,457L349,457L349,516" fill="none" stroke="#e8c988" stroke-width="4" />
+<path d="M530,906L709,906L709,845L881,845L881,676L719,676L719,537L530,537" fill="none" stroke="#091322" stroke-width="15" />
+<path d="M530,906L709,906L709,845L881,845L881,676L719,676L719,537L530,537" fill="none" stroke="#75d9d8" stroke-width="6" />
+<path d="M881,676L881,442L719,442L719,536" fill="none" stroke="#091322" stroke-width="13" />
+<path d="M881,676L881,442L719,442L719,536" fill="none" stroke="#75d9d8" stroke-width="4" />
+<path d="M458,759L590,759L590,616L530,616" fill="none" stroke="#091322" stroke-width="14" />
+<path d="M458,759L590,759L590,616L530,616" fill="none" stroke="#ec8990" stroke-width="5" />
+<path d="M709,845L709,784L800,784L800,675" fill="none" stroke="#091322" stroke-width="13" />
+<path d="M709,845L709,784L800,784L800,675" fill="none" stroke="#75d9d8" stroke-width="4" />
+<path d="M347,818L347,759" fill="none" stroke="#091322" stroke-width="14" />
+<path d="M347,818L347,759" fill="none" stroke="#b8a4e9" stroke-width="5" stroke-dasharray="13 12"/>
+<path d="M589,698L718,698" fill="none" stroke="#091322" stroke-width="14" />
+<path d="M589,698L718,698" fill="none" stroke="#b8a4e9" stroke-width="5" stroke-dasharray="13 12"/>
+<path d="M345,614L458,614" fill="none" stroke="#091322" stroke-width="14" />
+<path d="M345,614L458,614" fill="none" stroke="#b8a4e9" stroke-width="5" stroke-dasharray="13 12"/>
+<circle cx="523" cy="685" r="24" fill="none" stroke="#ec8990" stroke-width="2"/>
+<circle cx="523" cy="685" r="34" fill="none" stroke="#ec8990" stroke-width="2"/>
+<circle cx="523" cy="685" r="44" fill="none" stroke="#ec8990" stroke-width="2"/>
+<path d="M517 657 Q516 665 508 675 Q494 692 523 710 Q552 692 538 675 Q530 665 529 657 Z" fill="#842c49" stroke="#e8c988" stroke-width="2" />
+<rect x="385" y="1138" width="290" height="44" rx="5" fill="#091322" stroke="#e1e5eb"/>
+<text x="530" y="1168" font-size="23" fill="#e1e5eb" text-anchor="middle" font-weight="550" >01  外墙 · 配重</text>
+<rect x="481" y="1048" width="98" height="44" rx="5" fill="#091322" stroke="#e1e5eb"/>
+<text x="530" y="1078" font-size="23" fill="#e1e5eb" text-anchor="middle" font-weight="550" >验酒厅</text>
+<rect x="433" y="963" width="194" height="44" rx="5" fill="#091322" stroke="#e1e5eb"/>
+<text x="530" y="993" font-size="23" fill="#e1e5eb" text-anchor="middle" font-weight="550" >518  火室</text>
+<rect x="433" y="884" width="194" height="44" rx="5" fill="#091322" stroke="#e1e5eb"/>
+<text x="530" y="914" font-size="23" fill="#e1e5eb" text-anchor="middle" font-weight="550" >527  沉闸</text>
+<rect x="481" y="738" width="98" height="44" rx="5" fill="#091322" stroke="#ec8990"/>
+<text x="530" y="768" font-size="23" fill="#ec8990" text-anchor="middle" font-weight="550" >分酒坛</text>
+<rect x="481" y="593" width="98" height="44" rx="5" fill="#091322" stroke="#ec8990"/>
+<text x="530" y="623" font-size="23" fill="#ec8990" text-anchor="middle" font-weight="550" >醒酒器</text>
+<rect x="493" y="493" width="74" height="44" rx="5" fill="#091322" stroke="#ec8990"/>
+<text x="530" y="523" font-size="23" fill="#ec8990" text-anchor="middle" font-weight="550" >北岸</text>
+<rect x="481" y="398" width="98" height="44" rx="5" fill="#091322" stroke="#ec8990"/>
+<text x="530" y="428" font-size="23" fill="#ec8990" text-anchor="middle" font-weight="550" >逆潮闸</text>
+<rect x="421" y="310" width="218" height="44" rx="5" fill="#091322" stroke="#75d9d8"/>
+<text x="530" y="340" font-size="23" fill="#75d9d8" text-anchor="middle" font-weight="550" >07  地下水脉</text>
+<rect x="249" y="1048" width="122" height="44" rx="5" fill="#091322" stroke="#e1e5eb"/>
+<text x="310" y="1078" font-size="23" fill="#e1e5eb" text-anchor="middle" font-weight="550" >封蜡作坊</text>
+<rect x="618" y="1048" width="98" height="44" rx="5" fill="#091322" stroke="#e1e5eb"/>
+<text x="667" y="1078" font-size="23" fill="#e1e5eb" text-anchor="middle" font-weight="550" >浸血池</text>
+<rect x="654" y="963" width="194" height="44" rx="5" fill="#091322" stroke="#e8c988"/>
+<text x="751" y="993" font-size="23" fill="#e8c988" text-anchor="middle" font-weight="550" >534  暗门</text>
+<rect x="773" y="1078" width="170" height="44" rx="5" fill="#091322" stroke="#e8c988"/>
+<text x="858" y="1108" font-size="23" fill="#e8c988" text-anchor="middle" font-weight="550" >02  大道</text>
+<rect x="206" y="796" width="98" height="44" rx="5" fill="#091322" stroke="#e8c988"/>
+<text x="255" y="826" font-size="23" fill="#e8c988" text-anchor="middle" font-weight="550" >白蜡廊</text>
+<rect x="128" y="593" width="98" height="44" rx="5" fill="#091322" stroke="#e8c988"/>
+<text x="177" y="623" font-size="23" fill="#e8c988" text-anchor="middle" font-weight="550" >箍梁井</text>
+<rect x="176" y="435" width="98" height="44" rx="5" fill="#091322" stroke="#e8c988"/>
+<text x="225" y="465" font-size="23" fill="#e8c988" text-anchor="middle" font-weight="550" >王酿库</text>
+<rect x="276" y="668" width="146" height="44" rx="5" fill="#091322" stroke="#e8c988"/>
+<text x="349" y="698" font-size="23" fill="#e8c988" text-anchor="middle" font-weight="550" >高架运桶道</text>
+<rect x="769" y="823" width="98" height="44" rx="5" fill="#091322" stroke="#75d9d8"/>
+<text x="818" y="853" font-size="23" fill="#75d9d8" text-anchor="middle" font-weight="550" >蒸馏器</text>
+<rect x="755" y="654" width="98" height="44" rx="5" fill="#091322" stroke="#75d9d8"/>
+<text x="804" y="684" font-size="23" fill="#75d9d8" text-anchor="middle" font-weight="550" >深滤床</text>
+<rect x="779" y="422" width="74" height="44" rx="5" fill="#091322" stroke="#75d9d8"/>
+<text x="816" y="452" font-size="23" fill="#75d9d8" text-anchor="middle" font-weight="550" >冰窖</text>
+<rect x="672" y="535" width="98" height="44" rx="5" fill="#091322" stroke="#75d9d8"/>
+<text x="721" y="565" font-size="23" fill="#75d9d8" text-anchor="middle" font-weight="550" >虹吸管</text>
+<path d="M103,986L223,986" fill="none" stroke="#091322" stroke-width="13" />
+<path d="M103,986L223,986" fill="none" stroke="#b8a4e9" stroke-width="4" stroke-dasharray="13 12"/>
+<text x="104" y="960" font-size="21" fill="#b8a4e9" text-anchor="start" font-weight="400" >可回开的近路</text>
+<text x="1040" y="331" font-size="18" fill="#e8c988" text-anchor="start" font-weight="550" letter-spacing="3">纵深  /  沿大道地基向下</text>
+<path d="M1040,460L1535,460" fill="none" stroke="#30485e" stroke-width="1.6" />
+<text x="1042" y="448" font-size="21" fill="#e1e5eb" text-anchor="start" font-weight="400" >大道   0 m</text>
+<path d="M1040,547L1535,547" fill="none" stroke="#30485e" stroke-width="1.6" />
+<text x="1042" y="535" font-size="21" fill="#a6c5da" text-anchor="start" font-weight="400" >南闸   B10</text>
+<path d="M1040,672L1535,672" fill="none" stroke="#30485e" stroke-width="1.6" />
+<text x="1042" y="660" font-size="21" fill="#ec8990" text-anchor="start" font-weight="400" >守桥   B21</text>
+<path d="M1040,807L1535,807" fill="none" stroke="#30485e" stroke-width="1.6" />
+<text x="1042" y="795" font-size="21" fill="#75d9d8" text-anchor="start" font-weight="400" >滤床   B34</text>
+<path d="M1201 460v-17q42 -78 84 0v17m0 0v-17q42 -78 84 0v17m0 0v-17q42 -78 84 0v17" fill="none" stroke="#a6c5da" stroke-width="4" />
+<path d="M1201,546L1235,546L1300,672L1380,672L1442,694L1507,694" fill="none" stroke="#091322" stroke-width="15" />
+<path d="M1201,546L1235,546L1300,672L1380,672L1442,694L1507,694" fill="none" stroke="#ec8990" stroke-width="6" />
+<path d="M1235,546L1303,497L1404,497L1450,694" fill="none" stroke="#091322" stroke-width="15" />
+<path d="M1235,546L1303,497L1404,497L1450,694" fill="none" stroke="#e8c988" stroke-width="6" />
+<path d="M1265,600L1314,806L1422,806L1450,694" fill="none" stroke="#091322" stroke-width="15" />
+<path d="M1265,600L1314,806L1422,806L1450,694" fill="none" stroke="#75d9d8" stroke-width="6" />
+<path d="M1343 502 Q1343 530 1313 550 Q1265 594 1358 635 Q1451 594 1403 550 Q1373 530 1373 502 Z" fill="#76263e" stroke="#e8c988" stroke-width="4" />
+<path d="M1321,545L1395,545" fill="none" stroke="#e8c988" stroke-width="2" />
+<path d="M1306,568L1410,568" fill="none" stroke="#e8c988" stroke-width="2" />
+<path d="M1306,586L1410,586" fill="none" stroke="#e8c988" stroke-width="2" />
+<path d="M1306,608L1410,608" fill="none" stroke="#e8c988" stroke-width="2" />
+<path d="M1358,635L1358,792" fill="none" stroke="#ec8990" stroke-width="4" />
+<text x="1040" y="894" font-size="18" fill="#e8c988" text-anchor="start" font-weight="550" letter-spacing="3">通行顺序  /  开启后双向</text>
+<path d="M1060,955L1079,974L1060,993L1041,974L1060,955" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<text x="1060" y="981" font-size="19" fill="#091322" text-anchor="middle" font-weight="700" >1</text>
+<text x="1102" y="980" font-size="25" fill="#e1e5eb" text-anchor="start" font-weight="400" >拆下外墙配重</text>
+<text x="1102" y="1017" font-size="22" fill="#a6c5da" text-anchor="start" font-weight="400" >经 B14 验酒厅到火室</text>
+<path d="M1060,1053L1079,1072L1060,1091L1041,1072L1060,1053" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<text x="1060" y="1079" font-size="19" fill="#091322" text-anchor="middle" font-weight="700" >2</text>
+<text x="1102" y="1078" font-size="25" fill="#e1e5eb" text-anchor="start" font-weight="400" >从内侧拉开运酒暗门</text>
+<text x="1102" y="1115" font-size="22" fill="#a6c5da" text-anchor="start" font-weight="400" >可去大道，也可折回提起 527 沉闸</text>
+<path d="M1060,1151L1079,1170L1060,1189L1041,1170L1060,1151" fill="#e8c988" stroke="#091322" stroke-width="1.3" />
+<text x="1060" y="1177" font-size="19" fill="#091322" text-anchor="middle" font-weight="700" >3</text>
+<text x="1102" y="1176" font-size="25" fill="#e1e5eb" text-anchor="start" font-weight="400" >在北岸泄压，打通内城正门</text>
+<text x="1102" y="1213" font-size="22" fill="#a6c5da" text-anchor="start" font-weight="400" >从酒窖一侧开启水脉逆潮闸</text>
+<path d="M79,1278L1541,1278" fill="none" stroke="#30485e" stroke-width="2" />
+<text x="80" y="1325" font-size="19" fill="#a6c5da" text-anchor="start" font-weight="400" >路线关系示意   /   井上有路，井底有路。南段保留两条进城路线，北段接向地下水脉。</text>
+<text x="1287" y="1325" font-size="17" fill="#e8c988" text-anchor="start" font-weight="550" letter-spacing="3">月蚀迷城  /  酒窖</text>
+</svg>

@@ -57,9 +57,11 @@ function journey(j,route,walk){
   assert(!j.travel(6,point(j.area(6).zones.get(1).cells[0]),0).ok)
   assert(!j.travel(0,point(w.gate.trigger),0).ok)
   assert(!j.travel(0,point(w.postern.trigger),0).ok)
-  if(route==='cellar'||route==='wax'){
+  if(route==='cellar'||route==='wax'||route==='north'){
+    const north=j.area(9)
+    assert(!j.travel(9,point(north.ports[0].cell),0).ok)
     operate(w.hoist)
-    if(route==='wax')reach(j.map.zones.get(516).cells[3])
+    if(route==='wax'||route==='north')reach(j.map.zones.get(516).cells[3])
     operate(w.postern)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
     p=through(j)
@@ -73,6 +75,35 @@ function journey(j,route,walk){
     assert(!j.passage()&&j.prompt().includes('横闩'))
     assert(j.interact().ok&&w.gate.open)
     assert(!w.wind.open&&!w.cup.open,'Inside bolt changed the outside machinery')
+    if(route==='north'){
+      assert(!j.travel(9,point(north.ports[0].cell),0).ok)
+      reach(a.ports[4].cell)
+      p=through(j)
+      operate(w.sluice)
+      p=through(j)
+      assert.equal(s.zone,9)
+      const {pressure,tide}=north.vintage
+      assert(!j.travel(9,point(tide.trigger),0).ok)
+      assert(!j.travel(5,point(j.area(5).ports.at(-1).cell),0).ok)
+      const start=steps
+      reach(north.zones.get(3).cells[7])
+      reach(north.zones.get(9).cells[7])
+      reach(tide.trigger)
+      assert(!j.interact().ok&&!j.passage())
+      const first=steps-start
+      operate(pressure)
+      operate(tide)
+      p=through(j)
+      assert.equal(s.zone,5)
+      p=through(j)
+      const out=steps
+      for(const id of [12,42,30,21,1])reach(north.zones.get(id).cells[0])
+      reach(north.ports[0].cell)
+      p=through(j)
+      assert.equal(s.node,527)
+      console.log('Scarlet cellar to tide gate',first,'return via western shaft',steps-out,'steps,',wins,'victories')
+      return
+    }
   }else{
     const west=route==='west'
     operate(west?w.wind:w.cup)
@@ -94,12 +125,13 @@ function journey(j,route,walk){
 }
 
 export function checkWall(newRun,walk){
-  for(const way of ['west','east','cellar','wax'])journey(newRun(782347,null),way,walk)
+  checkCellar(newRun,walk)
+  for(const way of ['west','east','cellar','wax','north'])journey(newRun(782347,null),way,walk)
   const storage=store(),j=newRun(16,storage),m=j.map,w=m.curtain
   j.begin()
   const cell=id=>m.zones.get(id).cells[0]
   const enter=t=>assert(j.enter(point(t),0)?.ok,'Enter '+t.id)
-  assert.deepEqual(Array.from(m.ports,p=>[p.room,p.dest,p.cell.id]),[[8,0,8],[534,68,534]])
+  assert.deepEqual(Array.from(m.ports,p=>[p.room,p.dest,p.cell.id]),[[8,0,8],[534,68,534],[527,0,527]])
   const diagram=avenueSurvey(m,0,(en,zh)=>zh)
   assert.equal((diagram.match(/<path data-focus=/g)||[]).length,m.zones.size)
   for(const [,id] of diagram.matchAll(/<g data-focus="(\d+)"/g))assert(m.zones.has(+id))
@@ -174,5 +206,63 @@ export function checkWall(newRun,walk){
     }
     assert(run.enter(point(guard.cells.find(t=>t.cell===guard.guard)),0).ok)
     assert.equal(run.state.battle.enemies.length,drained?1:2)
+  }
+}
+
+// Arrive before visiting the avenue. Venting cannot replace the inside bolt.
+function checkCellar(newRun,walk){
+  const data=store(),j=newRun(16,data),w=j.map.curtain
+  j.begin()
+  const operate=g=>{
+    assert(j.enter(point(g.trigger),0).ok)
+    if(j.state.battle){
+      for(let turn=0;j.state.battle&&turn<105;turn++)assert(j.dispatch({type:'auto'}).ok)
+      assert.equal(j.receipt?.outcome,'win')
+      j.leave()
+      j.enter(point(g.trigger),0)
+    }
+    assert(j.interact().cut&&g.open,g.name)
+  }
+  for(const g of [w.hoist,w.postern,w.sluice])operate(g)
+  through(j)
+  const m=j.map,{devices,pressure,tide}=m.vintage
+  assert(j.enter(point(m.zones.get(1).cells[0]),0).ok&&j.interact().rest)
+  const anchor={...j.place}
+  for(const g of devices.filter(g=>g.edge)){
+    operate(g)
+    const {cell,other}=g.edge
+    assert.equal(wallDirections(m,cell).get(other).steps,1)
+    walk(m,point(cell),point(other))
+    walk(m,point(other),point(cell))
+  }
+  operate(pressure)
+  assert(j.enter(point(tide.trigger),0).ok)
+  assert(!j.interact().ok&&!j.passage())
+  const guard=(run,id,count)=>{
+    const t=run.patrol(9,run.map.zones.get(id))
+    assert(run.enter(point(t),0).ok)
+    assert.equal(run.state.battle.enemies.length,count)
+    assert.equal(run.state.battle.zone,9)
+    assert(run.state.battle.enemies.every(e=>e.monsterId.startsWith('mob_1_')))
+  }
+  for(const id of [4,14]){
+    const run=newRun(16,{...data})
+    run.begin()
+    assert(run.map.vintage.devices.every(g=>g.open===(g!==run.map.vintage.tide)))
+    guard(run,id,1)
+  }
+  guard(j,14,1)
+  j.state.hp=1
+  for(let i=0;j.state.battle&&i<16;i++){
+    j.state.battle.heat=100
+    assert(j.dispatch({type:'endTurn'}).ok)
+  }
+  assert(j.state.gameOver)
+  for(const id of [4,14]){
+    const retry=newRun(16,{...data})
+    retry.begin()
+    assert.deepEqual(retry.leave(),anchor)
+    assert(retry.area(0).curtain.sluice.open&&retry.map.vintage.devices.every(g=>!g.open))
+    guard(retry,id,2)
   }
 }

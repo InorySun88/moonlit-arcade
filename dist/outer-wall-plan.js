@@ -42,9 +42,10 @@ export function installCurtain(zones,walls,arches,block){
     t.flood=cup
     Object.assign(block(t.x,t.z,3.8,3.8,2.4),{gate:cup,layer:t.h})
   }
+  const sluice={trigger:tile(527,-3,81),open:false,bit:8192,name:'水脉沉闸'}
   const devices=[wind,cup,gate,hoist,postern,...seals]
   for(const g of devices)g.open=false
-  return {wind,cup,gate,cellar,hoist,postern,seals,devices}
+  return {wind,cup,gate,sluice,cellar,hoist,postern,seals,devices}
 }
 
 // The first campaign encounter and ability guardians retain their original
@@ -78,6 +79,7 @@ export function operateWall(wall,g,inside=false){
   else if(east)text='血爵倾空，沉血槽可以穿行。咽门撤去一名守卫。'
   else if(g===wall.gate)text=inside?'横闩已抽开。内城大门已从内侧打开，可返回外墙。':'双翼分开。门后就是凯旋大道。'
   else if(g===wall.hoist)text='配重落井，北边的闸门升起。往酒窖走，可以绕进内城。'
+  else if(g===wall.sluice)text='沉闸升起，前往北窖。朝北穿过醒酒器下方，到放气室泄压。'
   else if(g===wall.postern)text='暗门已开。穿过鹰门桥下，沿大道向南，可以抽掉城门内闩。'
   else text=g.name+'已移开，近路可以双向通行。'
   if((west||east)&&!wall.gate.open)text+=wallLock(wall)||'回内城大门，推开双翼。'
@@ -130,6 +132,6 @@ export function wallGuide(w,id){
   if(id===42)return '花园的残阶断在崖边'
   if([450,464,473,478,479,480].includes(id))return w.hoist.open?'铁闸已升　·　北进猩红酒窖':'沉桶窟的配重牵着北面铁闸'
   if([512,513].includes(id))return '西穿蜡坊，东绕血池，两路通往火室'
-  if([518,524,525,527].includes(id))return '火室东北上行通鹰门　·　北面水闸封闭'
+  if([518,524,525,527].includes(id))return w.sluice.open?'北闸通往猩红酒窖深处':w.postern.open?'北引水廊尽头可提起沉闸':'先向火室东北上行，开运酒暗门'
   if([531,532,533,534].includes(id))return '向西出暗门　·　沿大道南返可开城门'
 }

@@ -48,7 +48,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
     begin()
   })
   const picker=$('sparring'),match=$('match'),district=$('district')
-  district.innerHTML=regions.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')
+  district.innerHTML=regions.filter(r=>opponents[r.id]?.length).map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')
   function rivals(){
     const current=s.battle.enemies[0].monsterId
     const ids=opponents[district.value]
@@ -96,7 +96,16 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
       return
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
-    const way=trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node):s.zone===1&&!trip.tower&&({
+    const way=s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?({
+      0:'前方百味厅　·　正北守桥，西走蜡廊，东下滤床',
+      1:'西上箍梁井　·　北下分酒坛　·　东入曲霉室',
+      3:'西桥有重兵，向东沿水舌下到桥底',
+      7:'北经红髓坛到放气室，泄压可使醒酒器断流',
+      12:'沿铜簧管北上泄压，继续向北通往水脉',
+      15:'逆潮闸由酒窖一侧开启',
+      66:'向西穿过滤砂堤可到漏斗底',
+      87:'西通盲井，东达滤床　·　上方是滴血台'
+    })[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node):s.zone===1&&!trip.tower&&({
       56:'前方两道盾阵　·　西上军械楼　东入兵舍',
       12:'红纹标出弩矢落点　·　横移换道',
       10:'穿军械楼登西弩台，或沿暗阶下到西闸后',

@@ -1,3 +1,4 @@
+import {cellar,vintage} from './cellar-plan.js'
 import {wards} from './avenue-wards.js'
 
 // Coordinates in the editor run east and down. Each named gallery is an actual floor.
@@ -22,6 +23,11 @@ export const regions=[
   ][id]
   return {id,name,en,tower,start,pitch,color,baseFloors:lower.length,floors:high?lower.concat(high.split(' ')):lower}
 })
+
+regions.push({id:cellar,name:'猩红酒窖',en:'Scarlet Cellar',tower:'',start:46,pitch:3,color:0xe77482,baseFloors:0,floors:[]})
+// Display the approved atlas numbers without shifting campaign / checkpoint keys.
+export const districtOrder=[0,1,cellar,2,5,3,4,7,6,8].map(id=>regions[id])
+for(const r of regions)r.number=String([1,2,4,9,10,7,12,11,13,3][r.id]).padStart(2,'0')
 
 // Indexed by campaign room ID, independent of the room's position on the avenue.
 const avenueRooms=[
@@ -163,6 +169,10 @@ export function upperGalleries(world,entry){
     }
   }
   // Keep the editor map intact. Narrow approach rooms offer cover between patrols.
+  world.zones.push({id:cellar,name:regions[cellar].name,rooms:vintage.rooms.map(([id,name,x,y,width,height,,type])=>({
+    id,name,x,y,width,height,type,role:'hall',routes:[],terrain:{},internalPlatforms:[],events:[],
+    defaultEvents:['战斗','宝箱','祭坛'].includes(type),nextCellId:width*height+1
+  }))})
   const avenue=world.zones[1]
   avenue.name=regions[1].name
   // Bridge decks are new, event-free rooms. Never renumber an existing save.

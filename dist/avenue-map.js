@@ -26,19 +26,23 @@ const outer=[
   [450,153,883,'沉桶配重','Hoist'],[513,423,883,'猩红酒窖','Cellar'],[534,741,883,'运酒暗门','Postern']
 ]
 export function avenueSurvey(area,here,txt){
+  const cellar=area.vintage
+  const stills=cellar&&[[15,438,63],[42,155,236],[13,467,236],[77,756,236],
+    [30,151,438],[7,422,438],[66,756,438],[87,433,556],[3,430,680],
+    [27,151,879],[0,430,913],[59,756,879]].map(([id,x,y])=>[id,x,y,area.zones.get(id)?.name,area.zones.get(id)?.name])
   const wall=area.curtain
-  const [left,bottom,size]=wall?[466,643,4.17]:[452,1010,6]
+  const [left,bottom,size]=cellar?[457,960,6]:wall?[466,643,4.17]:[452,1010,6]
   const point=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
   const gate=id=>area.ports.some(p=>p.room===id)
   const rooms=[...area.zones.values()].sort((a,b)=>a.level-b.level)
   const tiles=rooms.map(z=>{
-    const color=z.level<1?'#b29acc':z.level>5?'#ef8791':z.level>1?'#7ad8dc':'#98aec5'
+    const color=cellar?z.level>=-9?'#e8c988':z.level>=-17?'#8fb4e6':z.level>=-23?'#ec8990':'#75d9d8':z.level<1?'#b29acc':z.level>5?'#ef8791':z.level>1?'#7ad8dc':'#98aec5'
     const [x,y]=point(z),w=size*z.d,h=size*z.w
     const path=z.cells.length===z.w*z.d?`M${x-w/2} ${y-h/2}h${w}v${h}h-${w}Z`:
       z.cells.map(c=>'M'+(left+size*(c.v-46.5))+' '+(bottom-size*(c.u+.5))+'h'+size+'v'+size+'h-'+size+'Z').join('')
     return `<path data-focus="${z.id}" fill="${color}" d="${path}"/>`
   }).join('')
-  const markers=(wall?outer:labels).map(([id,x,y,zh,en])=>{
+  const markers=(cellar?stills:wall?outer:labels).map(([id,x,y,zh,en])=>{
     const [a,b]=point(area.zones.get(id)),tone=wall?.devices.some(g=>g.trigger.id===id&&g.open)?'#7ee6d2':gate(id)||wall&&[221,409,450,513].includes(id)?'#ffdb9b':'#c6deed'
     return `<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})" fill="${tone}">
       <path d="M0 0L${a-x} ${b-y}" stroke="${tone}" stroke-width="2"/>
@@ -58,8 +62,8 @@ export function avenueSurvey(area,here,txt){
     ${wall?`<g font-size="30" fill="#f9d699">
       <text x="450" y="965">${mark(wall.wind)+txt('West pipes','西墙风喉')}　+　${mark(wall.cup)+txt('Chalice','东楼血爵')}　→　${mark(wall.gate)+txt('Inner gate','内城大门')}</text>
       <text x="450" y="1018" fill="#7ee6d2">${mark(wall.hoist)+txt('Hoist','沉桶配重')}　→　${mark(wall.postern)+txt('Postern','运酒暗门')}　→　${txt('Unbar inside','从内侧开门')}</text></g>`:''}
-    <g font-size="29"><text x="127" y="1082" fill="#b29acc">◆ ${txt('Below','地下')}</text>
+    ${cellar?'<text x="450" y="1062" fill="#e8c988" font-size="26">金 · 井口　蓝 · 桶库　红 · 守桥　青 · 井底</text>':`<g font-size="29"><text x="127" y="1082" fill="#b29acc">◆ ${txt('Below','地下')}</text>
     <text x="337" y="1082" fill="#98aec5">◆ 1F</text><text x="543" y="1082" fill="#7ad8dc">◆ 2–5F</text>
-    <text x="755" y="1082" fill="#ef8791">◆ 6–${wall?26:21}F</text></g>
+    <text x="755" y="1082" fill="#ef8791">◆ 6–${wall?26:21}F</text></g>`}
   </svg>`
 }

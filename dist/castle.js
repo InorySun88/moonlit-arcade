@@ -2,6 +2,8 @@ import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {decks,rise} from './tower.js'
 import {buildAvenue,avenueBackdrop} from './avenue.js'
+import {buildCellar} from './cellar.js'
+import {skyline} from './avenue-skyline.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
@@ -37,7 +39,7 @@ const blue=0xb0c3da, pale=0xd5d7de,gray=0xa29c9a,iron=0x473b38,brass=0xad7944,eb
 const yaw=new T.Euler(0,0,0,'YXZ'),quat=new T.Quaternion(),normal=V()
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
-  const avenue=region<=1
+  const avenue=region<=1||!!layout.vintage
   const rand=random(747+region*101),{surfaces:m,U}=lights, items=new Map(),lanterns=[],flames=[],beamSites=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rock=new T.DodecahedronGeometry(1,0),drum=new T.CylinderGeometry(1,1,1,10)
@@ -268,19 +270,23 @@ export function buildCastle(scene,layout,kit,lights){
       }
     }
   }
-  U.district.value=region
+  U.district.value=layout.vintage?0:region
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
-    [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68]][region])
+    [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22]][region])
   const stage=lights.sky.material.uniforms.stage
   const parts={scene,layout,kit,m,put,box,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame}
-  if(avenue){
+  if(layout.vintage){
+    city=true
+    skyline({...parts,layout:layout.avenue,underground:true})
+    city=false
+  }else if(avenue){
     city=!region
     if(city&&layout.avenue)avenueBackdrop(parts,wallOffset)
     towers(parts)
     city=false
   }
   const animateGate=region===1&&innerGate(parts)
-  const animateDistrict=avenue&&(region?buildAvenue:buildOuterWall)(parts)
+  const animateDistrict=layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
   const art=region&&!avenue&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,roses,box,
     cube,rock,cap,drum,disc,ring,plane,flame,petal,beacon})
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
@@ -573,6 +579,8 @@ export function buildCastle(scene,layout,kit,lights){
   for(const side of [-1,1])standard(5.48+side*2.84,roof+1.14,18.2,0,1.16,7.514)
   }
   // The lift stays outside the walkable balconies. A recessed apron leads to the cage.
+  if(!layout.vintage)buildLift()
+  function buildLift(){
   const {x:cx,z:cz,stops}=layout.lift
   const crown=stops.at(-1).h+5.38,piers=new Map()
   for(const stop of stops){
@@ -632,6 +640,7 @@ export function buildCastle(scene,layout,kit,lights){
   put(cap,m.stone,cx,crown+3.73,cz,3.37,8.78,3.37,ebony,0,0,0,108)
   put(kit.spire,m.bronze,cx,crown+7.78,cz,1.12,2.78,1.12,brass,0,0,0,111)
   for(const h of [crown,crown+1.48])put(ring,m.glow,cx,h,cz,3.58,3.58,.65,beacon,0,PI/2,0,102)
+  }
   // Distant, fully modeled aqueducts, spires and buttresses hold parallax against the sky.
   if(!avenue)for(const side of [-1,1]){
     const x=side>0?32:(layout.bounds.v-49)*span
@@ -786,6 +795,7 @@ export function buildCastle(scene,layout,kit,lights){
     for(const {obj} of batches)obj.count=0
     for(const cell of sectors){
       if(avenue&&cell.arena!==!!stage.value)continue
+      if(layout.vintage&&cell.city&&plane< -28)continue
       if(cellar&&(cell.city||cell.bounds.min.y>plane+24))continue
       if((cell.x-pos.x)**2+(cell.z-pos.z)**2>cell.r2)continue
       // Small movements reuse this prefix. Keep a padded frustum, nearby
@@ -794,7 +804,7 @@ export function buildCastle(scene,layout,kit,lights){
         sphere.copy(cell.ball)
         const d=sphere.center.distanceTo(pos)
         if(d>sphere.radius+(region?41:9)){
-          if(behindChapel(cell.bounds,pos,plane))continue
+          if(!layout.vintage&&behindChapel(cell.bounds,pos,plane))continue
           sphere.radius+=3+d*.044
           if(!visible(plane))continue
         }

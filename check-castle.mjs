@@ -6,7 +6,7 @@ import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
 import {span} from './dist/area.js'
 import {avenueSurvey} from './dist/avenue-map.js'
-import {wallOffset,wallViews} from './dist/outer-wall-plan.js'
+import {wallOffset,wallViews,wallDirections} from './dist/outer-wall-plan.js'
 import {halls,impactTime,towerSite} from './dist/avenue-plan.js'
 import {lighting} from './dist/light.js'
 import {liftCar} from './dist/lift.js'
@@ -68,8 +68,21 @@ function checkViews(map,scene,castle){
     const ray=new T.Raycaster(from,target.sub(from).normalize(),.12)
     return ray.intersectObjects(models,false)[0].point
   }
+  if(map.vintage){
+    for(const [id,x,y,z] of [[27,0,100.27,-324],[30,-471.2,744,-1201.35],[59,380,452,-958.74]]){
+      const cells=map.zones.get(id).cells,t=cells[Math.floor(cells.length/2)]
+      const eye=new T.Vector3(t.x,t.h+1.68,t.z)
+      const hit=first(eye,x,y,z)
+      assert(hit.distanceTo(new T.Vector3(x,y,z))<(id===27?25:6),'Obstructed cellar window '+id+' '+hit.toArray())
+      if(id!==27){
+        const other=towerSite(map.avenue,id===59)
+        assert(Math.abs(new T.Vector3(other.x,other.focus,other.z).project(camera).x)>1.12)
+      }
+    }
+    return
+  }
   if(map.curtain){
-    for(const p of map.ports){
+    for(const p of map.ports.filter(p=>p.to===1)){
       const back=map.avenue.ports.find(q=>q.room===p.dest&&q.dest===p.room)
       const dx=back.cell.x-p.cell.x,dz=back.cell.z-wallOffset-p.cell.z
       assert(Math.hypot(dx-span*Math.sin(p.yaw),dz+span*Math.cos(p.yaw))<.01)
@@ -116,7 +129,19 @@ function checkViews(map,scene,castle){
 }
 function explore(map,kit){
   const scene=new T.Scene(),lights=lighting(scene,{})
-  const castle=buildCastle(scene,map,kit,lights),lift=liftCar(scene,map,kit)
+  const castle=buildCastle(scene,map,kit,lights),lift=!map.vintage&&liftCar(scene,map,kit)
+  if(map.vintage){
+    checkViews(map,scene,castle)
+    assert.equal(wallDirections(map,map.ports[0].cell).size,3987)
+    const locks=map.vintage.devices.filter(g=>g.edge)
+    for(const {edge:{cell,other}} of locks){
+      const p=point(cell)
+      map.walk(p,other.x-cell.x,other.z-cell.z)
+      assert(map.at(p.x,p.z,p.y)===cell)
+      assert(wallDirections(map,cell).get(other).steps>30)
+    }
+    for(const g of locks)g.open=true
+  }
   if(map.curtain){
     checkViews(map,scene,castle)
     assert.equal(walkRooms(map),4918)
@@ -379,21 +404,34 @@ function checkpoint(newRun){
 export function checkCastle(newRun,world,slot,G){
   const trip=newRun(16,null),kit=solidKit(JSON.parse(fs.readFileSync('dist/sculta.json')))
   let doors=0,rooms=0,tiles=0,links=0,stops=0
-  for(const z of world.zones){
+  for(const z of [...world.zones,{id:9}]){
     const map=trip.area(z.id)
-    assert.equal(map.lift.stops.length,z.id+4)
+    assert.equal(map.lift.stops.length,map.vintage?0:z.id+4)
     assert.equal(map.tiles.size,[...map.zones.values()].reduce((sum,r)=>sum+r.cells.length,0))
     for(const s of map.lift.stops)assert([...map.zones.values()].some(r=>r.level===s.level))
     explore(map,kit)
     for(const p of map.ports){
       const back=trip.area(p.to).ports.find(q=>q.to===z.id&&q.room===p.dest&&q.dest===p.room)
       assert(back?.cell&&Number.isFinite(back.yaw))
+      if(map.vintage&&p.to===0){
+        assert(Math.abs(p.cell.x-back.cell.x)<.01&&Math.abs(p.cell.h-back.cell.h)<.01)
+        assert(Math.abs(back.cell.z+wallOffset-p.cell.z-span)<.01)
+        assert(Math.cos(p.yaw-back.yaw)<-.9999)
+      }
       links++
     }
     doors+=map.arches.length;tiles+=map.tiles.size;rooms+=map.zones.size;stops+=map.lift.stops.length
     if(!z.id)continue
     const posts=[...map.zones.values()].map(room=>trip.patrol(z.id,room)).filter(Boolean)
     assert.equal(new Set(posts.map(p=>G.court.patrolId(z.id,p.id,p.cell))).size,10)
+    if(map.vintage){
+      const run=newRun(16,null)
+      enterCity(run)
+      const water=run.area(5).ports.find(p=>p.to===9)
+      assert(run.travel(5,point(water.cell),0).ok)
+      assert(!run.passage()&&!run.travel(9,point(map.ports[1].cell),0).ok)
+      continue
+    }
     const p=posts[0]
     const test=newRun(3876,null)
     enterCity(test)
@@ -402,7 +440,7 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,G.court.patrolId(z.id,p.id,p.cell))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===z.id))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[1439,9632,1663,24,72])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[1996,13619,2266,28,72])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
@@ -428,7 +466,7 @@ export function checkCastle(newRun,world,slot,G){
   checkWall(newRun,walk)
   avenue(newRun,slot)
   checkpoint(newRun)
-  console.log('Nine districts, 1439 rooms, 1663 doors, 12 gates and 72 lift stops checked.')
+  console.log('Ten districts, 1996 rooms, 2266 doors, 14 gates and 72 lift stops checked.')
   if(process.argv.includes('--tour'))campaign(newRun,world,slot)
 }
 
@@ -439,6 +477,7 @@ function campaign(newRun,world,slot){
   let count=0
   function win(){
     const b=s.battle
+    assert(store[slot].length*2<5*1024*1024,'Battle save exceeds a 5 MiB storage budget')
     for(let turn=0;s.battle&&turn<105;turn++){
       for(const e of b.enemies){
         if(e.reflectionOf){assert(e.kind==='reflection'&&e.actionCount===0);continue}
@@ -462,15 +501,32 @@ function campaign(newRun,world,slot){
     }
     if(j.prompt()==='休息并存档'&&s.checkpoint.node!==s.node)assert(j.interact().ok)
   }
-  for(const {id} of world.zones){
+  for(const {id} of [...world.zones,{id:9}]){
     const map=j.area(id)
+    if(id===9){
+      const w=j.area(0).curtain
+      go(0,w.sluice.trigger)
+      assert(j.interact().ok&&j.passage().to===9)
+      go(id,map.ports[0].cell)
+      for(const g of map.vintage.devices){
+        assert(j.enter(point(g.trigger),0)?.ok)
+        if(s.battle){win();j.enter(point(g.trigger),0)}
+        assert(j.interact().cut)
+      }
+      // The cellar never allows first visits via map travel.
+      for(const t of map.tiles.values()){
+        j.enter(point(t),0)
+        if(s.battle)win()
+        if(['开启宝箱','触碰祭坛','休息并存档'].includes(j.prompt())&&s.checkpoint.node!==t.id)assert(j.interact().ok)
+      }
+    }
     if(!id){
       go(0,map.curtain.hoist.trigger)
       assert(j.interact().ok)
       j.enter(point(map.curtain.postern.trigger),0)
       assert(j.interact().ok)
     }
-    for(const t of map.tiles.values())if(!t.zone.type.includes('Boss'))go(id,t)
+    if(id!==9)for(const t of map.tiles.values())if(!t.zone.type.includes('Boss'))go(id,t)
     for(const room of map.zones.values())if(room.type.includes('Boss')){
       go(id,room.cells[0])
       const r=j.interact()

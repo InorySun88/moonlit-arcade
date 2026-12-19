@@ -68,7 +68,7 @@ function formation(list,index,elite,level=G.ZONE_LEVELS[0]){
 function patrolId(zone,node,cell,extra=0){
   if(!zone)return pick(node*3+cell*7+extra)
   const index=G.world.room(zone,node)?.patrol??node+cell*2
-  return 'mob_'+zone+'_'+((index+extra)%10)
+  return 'mob_'+G.areaTier(zone)+'_'+((index+extra)%10)
 }
 function encounter(s,c){
   const zone=c.zone??s.zone,level=areaLevel(s,zone)
@@ -83,7 +83,7 @@ function encounter(s,c){
   return {...c,areaLevel:level,monsters:formation(list,index,elite,level),waves:waves.map((wave,n)=>formation(wave,index+n+1,false,level))}
 }
 function areaLevel(s,z){
-  return Math.min(G.ZONE_LEVELS[z],s.lv)
+  return Math.min(G.ZONE_LEVELS[G.areaTier(z)],s.lv)
 }
 function convertPatrols(s){
   const b=s.battle

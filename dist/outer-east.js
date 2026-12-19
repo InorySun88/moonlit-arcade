@@ -783,7 +783,7 @@ function sluice({scene,layout,kit,m,hall,cube,drum,sign,cage,pillar,vault,chain,
 }
 // A material batch is rigid with respect to the two trunnions. The castle
 // shader consumes world transforms from instanceMatrix, not the object matrix.
-function moving(scene,g,mat,tint,name,count=1){
+export function moving(scene,g,mat,tint,name,count=1){
   const obj=new T.InstancedMesh(g,mat,count)
   obj.name='Outer Wall · '+name
   obj.layers.enable(2)
@@ -793,7 +793,7 @@ function moving(scene,g,mat,tint,name,count=1){
   scene.add(obj)
   return obj
 }
-function place(obj,matrix){
+export function place(obj,matrix){
   obj.setMatrixAt(0,matrix)
   obj.instanceMatrix.needsUpdate=true
   obj.computeBoundingSphere()

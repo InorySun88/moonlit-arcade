@@ -90,8 +90,9 @@ function equipGray(s,id){profile(s);if(s.battle||!s.safe)return no('只能在安
 }else{if(content().cards[id]?.kind!=='gray')return no('不是可装备灰卡');if(content().cards[id]?.pendingRedesign)return no('旧空间效果待重设');if(!s.souls.gray[id])return no('尚未获得');if(s.graySlots.length>=s.grayUnlockedSlots)return no('没有可用灰卡槽位');s.graySlots.push(id);}G.syncStats(s);return yes();}
 function familyShop(s){
  if(!G.shopAvailable(s))return [];
+ const tier=G.areaTier(s.zone);
  return G.weaponPool(s).filter(type=>type!=='刀'&&Object.hasOwn(E.weapons,type)).map(type=>({
-  ...G.gearTemplate(s.zone,'weapon',type),price:55*(s.zone+1),levelRequired:E.weaponLevel(s.zone)
+  ...G.gearTemplate(tier,'weapon',type),price:55*(tier+1),levelRequired:E.weaponLevel(tier)
  }));
 }
 function unlockWeapon(s,type){const data=content().progression?.weapons?.[type];if(!data)return no('未配置此武器');if(!s.weaponTypesOwned.includes(type)){
@@ -769,7 +770,7 @@ H.victory=s=>{const b=s.battle;if(!b)return no('没有进行中的战斗');resol
  if(b.roomKind==='hidden'){s.grayUnlockedSlots=Math.max(s.grayUnlockedSlots,2);if(!s.relics.includes('深渊刻印'))s.relics.push('深渊刻印');}
  if(b.roomKind==='boss'&&b.zone===0&&defeated.some(e=>!e.part&&e.kind==='boss'&&e.monsterId==='lord_0'))s.permanent.charmUnlocked=true;
  if(Object.keys(s.bosses).length>=2){s.permanent.stealUnlocked=true;s.grayUnlockedSlots=Math.max(s.grayUnlockedSlots,4);}
- const slots=Object.keys(G.SLOT_NAMES).filter(slot=>E.candidates({equipment:b.equipmentData||content().equipment},b.zone,slot).length);if(slots.length&&(G.rng(s)<.3||b.roomKind==='boss'))G.giveGear(s,G.makeGear(s,b.zone,slots[Math.floor(G.rng(s)*slots.length)],b.roomKind==='boss'?'rare':undefined));
+ const slots=Object.keys(G.SLOT_NAMES).filter(slot=>E.candidates({equipment:b.equipmentData||content().equipment},G.areaTier(b.zone),slot).length);if(slots.length&&(G.rng(s)<.3||b.roomKind==='boss'))G.giveGear(s,G.makeGear(s,b.zone,slots[Math.floor(G.rng(s)*slots.length)],b.roomKind==='boss'?'rare':undefined));
  const names=b.enemies.some(e=>e.escort)?b.enemies.map(e=>e.name).join('、'):b.name;
  s.lastBattle={outcome:'win',masteryReward,monster:names,kind:b.roomKind,turns:b.turn,xp,gold,damageDealt:b.damageDealt,damageTaken:b.damageTaken,potions:b.potionsUsed,bursts:b.burstCount||0,armorBreaks:b.breakCount||0,downActions:b.downActions||0,targets:b.challengeTargets,completedTargets:b.completedTargets};s.battle=null;s.safe=false;G.awardXP(s,xp);Object.assign(s.lastBattle,rewardReceipt(s,b,rewardBefore),{pendingConfirmation:true,aftermath:{units:b.enemies.map(e=>({id:e.instanceId,name:e.name,maxhp:e.maxhp,hp:e.hp,art:b.monsterData[e.monsterId]?.phases?.[e.armorBroken?'broken':'normal']?.art||b.monsterData[e.monsterId]?.art})),events:copy((b.events||[]).slice(-64))}});G.log(s,'胜利！+'+xp+' XP，+'+gold+' G。');return yes({victory:true,result:s.lastBattle});
 };

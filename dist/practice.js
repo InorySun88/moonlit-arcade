@@ -3,7 +3,7 @@ import {regions} from './regions.js'
 import {disciplines} from './combos.js'
 export {disciplines}
 
-export const opponents=regions.map(({id})=>[
+export const opponents=regions.filter(r=>catalog.monsters['lord_'+r.id]).map(({id})=>[
   'lord_'+id,...(id?Array.from({length:10},(_,i)=>'mob_'+id+'_'+i):['secret_0_3',...G.court.roster]),
   ...[0,1,2].map(i=>'secret_'+id+'_'+i)
 ])

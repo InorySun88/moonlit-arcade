@@ -3,7 +3,7 @@ import {towerSite,ribBridges} from './avenue-plan.js'
 import {PI,tau,sin,cos,random} from './geometry.js'
 
 // The whole approach, including the two tower gates, shares one world scale.
-export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch},fromWall=false){
+export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch,underground},fromWall=false){
   const pale=0xdbceaf,limestone=0xb1a694,slate=0x57535a,ink=0x30303a
   const gold=0xe3a552,green=0x2f665e,claret=0x823445,sides=[-1,1]
   const warm=new T.Color(2.37,1.28,.5),amber=new T.Color(.767,.439,.237)
@@ -633,6 +633,7 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
     block(x,4.15,26.66,4.56,11.1,3.26,limestone)
     for(const i of [-1,0,1])lancet(x+i,2.07,24.93,.78,4.26,PI)
   }
+  if(underground)return // The street slopes and bedrock would fill the wine shafts.
   // Fortress wings behind the playable streets. The banks climb in tiers,
   // with exposed rock and different heights on either side of the valley.
   const rand=random(8305)

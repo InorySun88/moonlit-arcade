@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,V,grid,tube,rings,join,fade} from './geometry.js'
+import {calyxPetal as outline,dewProfile,calyxTile} from './skybridge-calyx.js'
 import {moving,place} from './outer-east.js'
 import {front} from './outer-gate.js'
 import {mechanisms} from './outer-cellar.js'
@@ -26,12 +27,8 @@ function valley(parts){
 // The openwork cup is fixed to a suspended spindle. Three independent
 // gimbals turn around the same drop of dew above the crossing.
 function calyx({layout,scene,put,kit,m,ring,cap,drum,stage}){
-  const {x,h,z}=layout.zones.get(22).cells.find(t=>t.i===0&&t.j===28)
+  const {x,h,z}=layout.zones.get(calyxTile.room).cells.find(t=>t.i===calyxTile.i&&t.j===calyxTile.j)
   const y=h+10
-  const outline=(u,t)=>{
-    const w=sin(PI*t)**.69,k=2*u-1
-    return [k*(.07+4.9*w),9*t*t+1.35*w*k*k,2.6+11*sin(t*1.93)-w*k*k*1.83]
-  }
   const leaf=join([false,true].map(reverse=>grid(8,17,outline,false,reverse)))
   const veins=join([0,.5,1].map(u=>tube(Array.from({length:17},(_,i)=>outline(u,i/16)),.155)))
   for(let j=0;j<6;j++){
@@ -50,7 +47,7 @@ function calyx({layout,scene,put,kit,m,ring,cap,drum,stage}){
   }
   put(cap,m.bronze,x,y-3.45,z,2.5,4,2.5,gold,0,PI,0,279)
   put(kit.garnet,m.glow,x,y-6.21,z,.53,1.61,.53,mint,0,0,0,115)
-  const dew=rings([[-4,.05],[-2.4,2.3],[-.8,2.45],[1.72,1.32],[6,.04]])
+  const dew=rings(dewProfile)
   put(dew,m.glow,x,y+14,z,1,1,1,mint,0,0,0,590)
   for(const r of [5,5.27,10.6,11.12,14.5])put(ring,m.bronze,x,h+.045,z,r,r,.23,gold,0,-PI/2,0,105)
   for(let i=0;i<12;i++){

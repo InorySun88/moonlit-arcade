@@ -1,9 +1,10 @@
 import * as T from './vendor/three.js'
+import {distantCalyx} from './skybridge-calyx.js'
 import {towerSite,ribBridges} from './avenue-plan.js'
 import {PI,tau,sin,cos,random} from './geometry.js'
 
 // The whole approach, including the two tower gates, shares one world scale.
-export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch,underground},fromWall=false){
+export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch,underground,onLanternCourse},fromWall=false){
   const pale=0xdbceaf,limestone=0xb1a694,slate=0x57535a,ink=0x30303a
   const gold=0xe3a552,green=0x2f665e,claret=0x823445,sides=[-1,1]
   const warm=new T.Color(2.37,1.28,.5),amber=new T.Color(.767,.439,.237)
@@ -433,6 +434,7 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
   for(const j of [-2,-1,0,1,2])window(j*3.3,57.2,z+.28,1.27,16.13)
   // The lantern is seen from the city long before the portal is visible.
   for(const [y,h,r] of [[88,64,34],[152,54,30],[206,18,24]]){
+    onLanternCourse?.(y)
     const v=z-81
     solid(octagon,m.stone,0,y+h/2,v,r,h,r,blue)
     for(const k of [y+1,y+h-1])solid(octagon,m.edge,0,k,v,r+1.47,1.7,r+1.47,pale)
@@ -442,6 +444,7 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
       turret(r*sin(a+PI/8),v+r*cos(a+PI/8),y+h+3.1,4.02,19.91,slate,y)
     }
   }
+  onLanternCourse?.(224)
   solid(cap,m.edge,0,240,z-81,24.47,36.44,24.47,blue,PI/8)
   for(let i=0;i<8;i++){
     const a=tau*(i+.5)/8
@@ -450,6 +453,7 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
   }
   chapel(kit.pinnacle,m.edge,0,251,z-81,3.11,18.64,3.11,blue)
   finial(0,268,z-81,2.7)
+  onLanternCourse?.(0)
   chapel(kit.pinnacle,m.edge,0,173.41,z,1.96,14.53,1.96,slate)
   finial(0,187,z,1.46)
   // Stained glass rosette. Separate the two wheels of petal lights from
@@ -603,6 +607,7 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
     for(let k=0;k<3;k++)solid(cap,m.edge,x,356+h*(.34+k*.161),z,2.28-k*.39,h*.67,2.28-k*.39,0x26554b)
     finial(14.8*cos(a),354,-1180+14.8*sin(a),1.47)
   }
+  distantCalyx(put,m,drum)
   // The raised gate leaves a view of the outer wall through the yard.
   // The lift cage and its five working bridges occupy z <= 28.
   for(const s of sides){

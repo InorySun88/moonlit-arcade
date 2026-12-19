@@ -469,6 +469,7 @@ export function buildAvenue(parts){
 // Rebuild the visible north side of the seam in wall coordinates. No second
 // journey, gate state, collision or lights are installed by a distant view.
 export function avenueBackdrop(parts,offset){
+  let upperLantern=false
   const {m,cube,plane}=parts
   const {avenue}=parts.layout
   const layout={...avenue,walls:avenue.walls.filter(e=>e.port?.room!==0),shortcuts:[],block(){}}
@@ -476,7 +477,7 @@ export function avenueBackdrop(parts,offset){
     if(!offset){
       // Leave the nave and its wings hollow. Keep the avenue, both tower
       // groups and the far end of the valley in the original world frame.
-      if(z< -315&&z> -863&&Math.abs(x)<407)return
+      if(!upperLantern&&z< -315&&z> -863&&Math.abs(x)<407)return
       if(z>=-315&&z< -294&&y>35&&Math.abs(x)<64)return
       return parts.put(g,mat,x,y,z,w,h,d,c,r,rx,rz,range>65?Math.max(422,range):range)
     }
@@ -488,7 +489,7 @@ export function avenueBackdrop(parts,offset){
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c,r,far)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const distant={...parts,layout,put,box,lanterns:[]}
-  skyline(distant,true)
+  skyline({...distant,onLanternCourse:base=>{upperLantern=base>=152}},true)
   avenueFoundations(distant)
   for(const {x,h,z,bridgeGate} of layout.tiles.values()){
     if(bridgeGate||h< -20||z< -335)continue

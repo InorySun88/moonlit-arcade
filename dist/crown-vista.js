@@ -22,6 +22,8 @@ export function buildVista(parts){
     if(x< -540||x>495||y< -8&&Math.max(w,d)<30)return
     // The foot of the survey is visible from the top parapet. Extend it beyond the far plane.
     if(y<0&&w>1600&&d>1600)return parts.put(g,valley,x,y,z,6000,h,6000,c,r,rx,rz,1960)
+    // These three low-detail meshes have world-sized vertices and unit instance scale.
+    if(g.userData.skybridgeCalyx)return parts.put(g,mat===m.glow?mat:distantStone,x,y,z,w,h,d,c,r,rx,rz,1960)
     const size=Math.max(w,h,d)
     if(x>340&&x<420&&z< -940&&z> -1020&&y>410){
       // The gallery sees the north and west dials, including both hands.

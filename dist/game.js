@@ -13,7 +13,7 @@ import {towerSite} from './avenue-plan.js'
 import {wallOffset,wallViews,wallDirections} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 import {liftCar} from './lift.js'
-import {atlas,floorLabel} from './atlas.js'
+import {atlas,floorLabel,minimap} from './atlas.js'
 import {buildCastle,worldMaps} from './castle.js'
 import {lighting,pipeline,atmosphere} from './light.js'
 
@@ -158,6 +158,7 @@ async function boot(){
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,portrait=false
   let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
+  let boom=1
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
@@ -175,7 +176,7 @@ async function boot(){
       if(entry?.id===0)pitch=.08
       if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
     }
-    heading=PI-yaw;shoulder=.384
+    heading=PI-yaw;shoulder=.384;boom=1
     player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null
     currentRoom=-1;stamp()
@@ -211,6 +212,7 @@ async function boot(){
     const tile=map.at(focus.x,focus.z,height)
     const id=tile?.tower?-2:tile?.id??-1
     const floor=tile?.level??tile?.zone?.level??1
+    $('minimap').hidden=id===-1
     if(currentRoom!==id||currentFloor!==floor){currentRoom=id;currentFloor=floor;locationText();wake()}
   }
   function setView(mode){
@@ -281,6 +283,8 @@ async function boot(){
     wake()
   }
   let trail
+  const radar=minimap()
+  const gates=()=>trip.state.roomExploration?.[map.curtain?'outerWall':map.vintage?'cellar':'avenueGates']||0
   function aimWall(x,y,z){
     if(view!=='walk')return
     if(motion.checked)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
@@ -304,7 +308,7 @@ async function boot(){
       return
     }
     const t=map.at(player.x,player.z,player.y)
-    const state=trip.state.roomExploration[map.curtain?'outerWall':map.vintage?'cellar':'avenueGates']||0
+    const state=gates()
     if(state!==trail.state){
       const hoist=map.curtain?.hoist
       trail.next=hoist&&trail.target.id>=512&&!hoist.open?hoist.trigger:trail.target
@@ -379,19 +383,37 @@ async function boot(){
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
       // Look up from shoulder height without lowering the camera into the floor.
       elevation=portrait?pitch:min(upperPitch(),pitch+arrival*(mobile?.147:.12)+events.tilt(player,yaw,radius,camera.fov))
-      const arm=(map.area.id<=1||map.vintage)&&!portrait?min(pitch,.046):pitch
+      let arm=(map.area.id<=1||map.vintage)&&!portrait?min(pitch,.046):pitch
+      // Measure inside the player's footprint. A longer probe can cross a rail
+      // and read the storey below instead of the flight we are standing on.
+      const grade=(dx,dz)=>(map.floor(player.x+dx,player.z+dz,false,player.y)-
+        map.floor(player.x-dx,player.z-dz,false,player.y))/.5
+      const cut=U.cutaway.value.set(grade(.25,0),.65,grade(0,.25))
+      const ramp=-cut.dot(fwd)
+      if(ramp>0){
+        const adjustment=max(0,arm+Math.atan(ramp))*(1-fade(pitch,.15,.64))
+        arm-=adjustment
+        elevation-=adjustment
+      }
       const ideal=pivot.clone().addScaledVector(fwd,-radius*cos(arm)).addScaledVector(side,offset)
       ideal.y-=radius*sin(arm)
       const path=ideal.clone().sub(pivot),test=V()
       let amount=1
       for(let j=1;j<=44;j++){
         test.copy(pivot).addScaledVector(path,j/44)
-        if(events.blocks(test.x,test.z,pivot)||!map.clear(test.x,test.z,.14,test.y-player.y,player.y)||test.y<map.floor(test.x,test.z,false,player.y)+.17){
-          amount=max(.04,(j-1)/44)
+        if(events.blocks(test.x,test.z,pivot)||!map.clear(test.x,test.z,.24,test.y-player.y-.78*(1-j/44),player.y)||
+          map.at(test.x,test.z,player.y)&&test.y<map.floor(test.x,test.z,false,player.y)+.24){
+          // Inside this radius the foreground gives way instead of pushing through the hair.
+          amount=(j-1)/44
+          cut.y+=2.55*(1-fade(radius*amount,3.55,4.8))
+          amount=min(1,max(amount,3.55/radius))
           break
         }
       }
+      boom=dt&&motion.checked?lerp(boom,amount,response(dt,amount<boom?19:7)):amount
+      amount=max(boom,min(1,3.55/radius))
       camera.position.copy(pivot).addScaledVector(path,amount)
+      camera.position.y-=liftView*(1-fade(radius*amount,3.55,5.4))
       // Both portrait modes can be zoomed. Ease out at full length or in profile.
       let gaze=clamp(wrap(PI-yaw-heading),-.38,.38)*.49,tilt=0
       if(portrait){
@@ -477,7 +499,8 @@ async function boot(){
     }
   }
   function support(x,z,tread=true){
-    const h=map.floor(player.x+(x*cos(heading)+z*sin(heading))*.01,player.z+(z*cos(heading)-x*sin(heading))*.01,tread,player.y)-player.y
+    const a=hero.root.rotation.y
+    const h=map.floor(player.x+(x*cos(a)+z*sin(a))*.01,player.z+(z*cos(a)-x*sin(a))*.01,tread,player.y)-player.y
     return Math.abs(h)<.8?100*h:0
   }
   function draw(dt,elapsed=dt){
@@ -512,6 +535,7 @@ async function boot(){
       hero.root.position.copy(player)
     }
     guide()
+    if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
     events.update(duel.active?'duel':vista&&map.curtain?'lookout':view,time,player,yaw)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
@@ -538,7 +562,12 @@ async function boot(){
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
     const onFoot=view==='walk'&&!ride
     const tilt=onFoot?nod:view==='title'?.018:0
-    if(hero.pose(time,dt,walkSpeed,turn,look,tilt,onFoot?support:null,walkSpeed?intent:0))audio.step()
+    const local=onFoot||view==='free'&&map===trip.map
+    if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
+    if((onFoot&&!vista||view==='free')&&currentRoom!==-1){
+      radar(map,onFoot?player:camera.position,currentRoom,currentFloor,local?player:null,
+        hero.root.rotation.y,-camera.rotation.y,direction.hidden?null:trail.tree,gates())
+    }
     const pos=camera.position
     U.hero.value.copy(player)
     U.torch.value=light?1:0
@@ -619,7 +648,11 @@ async function boot(){
       caption('restart',txt('Title screen','返回标题'))
       caption('manageSave',txt('Manage save','管理存档'))
       caption('chartTitle',txt('Outer Wall','外墙'))
+      const legend=txt('Open map (M) · Gold arrow shows facing, blue fan shows view, red marks barriers','打开地图 (M) · 金箭头指示角色朝向，蓝扇面指示镜头方向，红色表示封锁')
+      $('minimap').title=legend
+      $('minimap').setAttribute('aria-label',legend)
       caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap an unseen room on the map to mark your route until you open the inner gate and enter the city. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。进城开门前，地图可为未到访房间指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. Pin an unseen room for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，点未到访房间可指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
+      $('help').prepend(legend+txt('. Teal arrows lead up, orange arrows lead down. The double arrow marks a lift. ','。青色向上，橙色向下，双箭头标记升降梯。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
@@ -814,7 +847,7 @@ async function boot(){
     }
     $('configBtn').onclick=()=>open(prefs)
     $('musicBtn').onclick=$('musicSetting').onclick=()=>open(musicBox)
-    $('atlas').onclick=()=>open(chart)
+    $('atlas').onclick=$('minimap').onclick=()=>open(chart)
     $('sound').onclick=audioToggle
     $('still').onclick=still
     $('language').onclick=()=>{cn=!cn;localize()}

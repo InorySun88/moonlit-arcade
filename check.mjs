@@ -129,7 +129,7 @@ y.root.traverse(obj=>{
         assert(v<.18&&Math.abs(u-.5)+.008<1.26*v,'chin UV outside the painted jaw')
       }
     }
-    if(h<1.55||h<6&&p.getZ(i)>18)soles.push([obj,i,p.getX(i)<0?0:1])
+    if(h<8.5)soles.push([obj,i,p.getX(i)<0?0:1])
     let sum=0
     for(let j=0;j<4;j++){
       assert(idx.array[i*4+j]<obj.skeleton.bones.length)
@@ -144,11 +144,12 @@ y.root.traverse(obj=>{
 // The reference spans about eight heads. Check the bind pose independently of camera perspective.
 const heads=crown/(crown-chin)
 assert(heads>7.83&&heads<8.32,'head to body ratio '+heads)
-function contacts(){
+function contacts(onSteps=false){
   const low=[Infinity,Infinity]
   for(const [mesh,i,side] of soles){
     mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld)
-    low[side]=Math.min(low[side],v.y)
+    const floor=onSteps?area.floor(v.x,v.z,true,y.root.position.y):0
+    low[side]=Math.min(low[side],v.y-floor)
   }
   return low
 }
@@ -187,6 +188,45 @@ for(const sign of [-1,1]){
     assert(low>-.017&&low<.041,'step contact '+low)
   }
 }
+// Check the skinned heel edges on a turn and the knees on a sprint.
+const west=area.steps.find(s=>s.dx===-1&&s.base===0)
+function stairPose(dt,speed,turn=0){
+  const p=y.root.position,a=y.root.rotation.y,c=Math.cos(a),s=Math.sin(a)
+  y.pose(time+=dt,dt,speed,turn,0,0,(x,z,tread=true)=>
+    100*(area.floor(p.x+(x*c+z*s)*.01,p.z+(z*c-x*s)*.01,tread,p.y)-p.y))
+  y.root.updateMatrixWorld(true)
+  assert(feet.every(f=>Math.abs(f.parent.rotation.x)<145*Math.PI/180),'knee folded on stairs')
+  const low=contacts(true)
+  assert(Math.min(...low)>-.02,'boot through stair '+low)
+  if(!speed&&dt===1)assert(Math.max(...low)<.01,'boot above stair '+low)
+}
+for(let i=0;i<24;i++){
+  const p=y.root.position
+  p.set(west.x+west.length*14.5/west.count,0,west.z)
+  p.y=area.floor(p.x,p.z,false,west.base)
+  y.root.rotation.y=i*Math.PI/12
+  stairPose(1,0)
+}
+for(let i=0;i<45;i++){
+  if(i<15){
+    y.root.rotation.y+=Math.PI/15
+    area.walk(y.root.position,Math.sin(y.root.rotation.y)*.36/60,Math.cos(y.root.rotation.y)*.36/60)
+    stairPose(1/60,.36,1)
+  }else stairPose(1/60,0)
+}
+assert(Math.max(...contacts(true))<.01,'boot above stair after stopping')
+for(const sign of [1,-1]){
+  const p=y.root.position
+  p.set(sign>0?1.28:9.52,sign>0?0:rise,21.42)
+  y.root.rotation.y=sign*Math.PI/2
+  stairPose(1,0)
+  for(let i=0;i<110;i++){
+    const speed=4.15*(1-Math.exp(-13*(i+1)/60))
+    area.walk(p,sign*speed/60,0)
+    stairPose(1/60,speed)
+  }
+}
+console.log('Grounded boots during stair turns and stops, bounded knee flexion on tower sprints.')
 y.root.position.setScalar(0);y.root.rotation.y=0
 for(const pose of [{},{draw:1},{guard:1},{wind:1},{swing:1,charge:1},{follow:1},{hit:1},{dodge:1},{fall:1},{win:1},{cast:1}]){
   y.combat(2.7,pose)

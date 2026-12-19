@@ -38,10 +38,10 @@ H.cardReason=(s,i)=>{
 }
 H.cardCost=(s,id)=>s.battle?.summon?prior.cardCost(s,id):0
 H.playCard=(s,i,choice)=>{
-  const b=s.battle,turn=b?.turn,d=b&&def(s,b.hand[i])
+  const b=s.battle,turn=b?.turn
   const result=prior.playCard(s,i,choice)
   if(!result.ok||!b||s.battle!==b||b.turn!==turn||b.summon)return result
-  if(d.move?.counter||b.isshin?.card.id===d.id){
+  if(b.isshin){
     const next=G.endTurn(s)
     return {...result,...next,forcedTurn:true}
   }
@@ -92,19 +92,18 @@ H.dispatch=(s,a)=>{
   }
   return result
 }
+function slamDamage(e,marks=e.oboroMarks||0){
+  const percent=e.kind==='boss'||e.kind==='hidden'?5:25
+  return Math.round(e.maxhp*percent*(10+marks)/1000)
+}
 function onDamage(s,e,ctx,event){
   if(ctx.dot||!ctx.card||!event.final)return
   e.damagedOnTurn=s.battle.turn
   if(!ctx.weaponHit&&!ctx.counter)return
   const b=s.battle
   b.comboHits++
-  if(ctx.lift)e.airborne=event.launch=true
-  if(ctx.card.move?.slam&&e.airborne&&ctx.hit===ctx.hits){
-    event.slam=true
-    delete e.airborne
-  }
+  if(ctx.lift&&!event.slam)e.airborne=event.launch=true
   if(e.airborne)event.airborne=true
-  if(ctx.detonated)event.detonated=ctx.detonated
   if(e.oboroMarks)event.oboroMarks=e.oboroMarks
   b.maxCombo=Math.max(b.maxCombo||0,b.comboHits)
   return b.comboHits
@@ -118,14 +117,21 @@ function enemyAction(s,fn){
     }
   }
 }
-function enemyAttack(s,source,hit){
+const physical=element=>!element||element==='physical'
+function enemyAttack(s,source,hit,element){
   const b=s.battle,st=b.isshin
+  if(!st&&!b.summon&&b.physicalBlocks&&physical(element)){
+    b.physicalBlocks--
+    b.events.push({type:'parry',target:'player',turn:b.turn,source,physical:true})
+    G.trigger(s,'block',{})
+    return true
+  }
   const phantom=!st&&!b.summon&&b.phantomEvades>0
   if(phantom)b.phantomEvades--
   else if(!st&&b.evades&&!b.summon)b.evades--
   else if(!st&&G.rng(s)>=s.dodge){hit();return false}
   if(st?.reacted)return true
-  const parry=st?.card.move.metric==='shield'||st?.card.move.metric==='over'
+  const parry=st&&st.card.move.metric!=='heat'
   b.events.push({type:parry?'parry':'evade',target:'player',turn:b.turn,source})
   G.trigger(s,parry?'block':'evade',{})
   if(phantom)G.mirror.summon(s)
@@ -141,6 +147,6 @@ function enemyAttack(s,source,hit){
   G.log(s,d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
   return true
 }
-G.katana={origin,onDamage,enemyAction,enemyAttack}
+G.katana={origin,slamDamage,onDamage,enemyAction,enemyAttack,physical}
 return G
 })

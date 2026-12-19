@@ -39,7 +39,7 @@ function selection(s,d,path=[],automatic=false){
     left.splice(left.indexOf(id),1)
     source=G.definition(s,id)
   }
-  if(choices.length>discard.length+(retain?1:0))return {reason:'手牌选择已改变'}
+  if(!source.move?.sleeve&&choices.length>discard.length+(retain?1:0))return {reason:'手牌选择已改变'}
   return {discard,retain,source}
 }
 
@@ -195,10 +195,10 @@ function fixedHit(s,clone,card,h){
   if(unit!==b.enemies[b.enemyIndex])G.selectEnemy(s,b.enemies.indexOf(unit))
   const fixed=repeatDamage(h)
   return G.damageEnemy(s,fixed,'physical',{source:'player',card,shadow:clone.id,weaponHit:true,
-    hit:h.hit,hits:h.hits,fixed,lift:h.lift,detonate:h.detonate})
+    hit:h.hit,hits:h.hits,fixed,lift:h.lift,slam:h.slam})
 }
 function hit(s,ctx,event){
-  const h={target:event.target,hit:event.hit,hits:ctx.hits,final:event.final,lift:ctx.lift,detonate:ctx.detonate}
+  const h={target:event.target,hit:event.hit,hits:ctx.hits,final:event.final,lift:ctx.lift,slam:ctx.slam}
   if(ctx.card.move?.thousand){
     let damage=0
     for(const c of copies(s.battle))damage+=fixedHit(s,c,ctx.card,h)
@@ -222,7 +222,7 @@ function begin(s,d,ctx,p,replay){
     delete b.dawnFees[id]
     note(b,d.move?.copy?'mirror-discard':'sun-discard',{target:id,name:G.definition(s,id).name})
   }
-  if(p.choice?.change)b.dawnFees[p.choice.change]=true
+  if(p.choice?.change)b.dawnFees[p.choice.change]=p.choice.direction
   if(!copies(b).length&&!b.phantomEvades&&d.move?.school!=='mirror'&&!b.enemies.some(e=>e.reflectionOf))return
   // Only the roster at the start of the card can replay the previous action.
   const existing=[...copies(b)]

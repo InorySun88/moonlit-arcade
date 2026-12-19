@@ -4,7 +4,7 @@ import {clamp,fade,lerp} from './geometry.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {practice,opponents} from './practice.js'
-import {cardRule,category,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo} from './combos.js'
+import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
 
 const $=id=>document.getElementById(id)
@@ -383,7 +383,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
       const risk=p?.overheat&&!why
       const combo=!why&&p?.bond
       const flow=!why&&p?.aspect?.link
-      const mark=p?.price?.changed?'祭晨':p?.vent?'回手':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
+      const mark=p?.price?.changed?p.price.reserve?'祭暮':'祭晨':p?.vent?'回手':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
       tag.classList.toggle('ruleCue',!!rule)
       tag.textContent=cue
@@ -407,7 +407,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
       card.style.setProperty('--tilt',offset*Math.min(3.31,16/n)+'deg')
       card.style.setProperty('--dip',Math.min(26,offset*offset*3.22)+'px')
       card.querySelector('.cost b').textContent=cost
-      card.querySelector('em').textContent=index<9?index+1:''
+      card.querySelector('em').textContent=index<10?(index+1)%10:''
       card.querySelector('small').textContent=why===heatLock?'过热中':why||(c.link?(p.heatCap===b.heatCap?'上限已满':'上限+100%')+' · '+(c.link.keep?'保留已排热量':'已排热量归零'):
         (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(p.note?p.note+' · ':'')+benefit(combo):p?.note||description(c).split(/。| · /)[0]))
       card.classList.toggle('enhanced',!!p?.boosted&&!why)
@@ -448,7 +448,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(c.move.finish?'终结技削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
       b.freePractice&&!b.mirrorPractice&&!b.sunPractice?'自由试招，忽略起手门槛':''].filter(Boolean)
     box.dataset.i=i
-    box.classList.toggle('lotusRule',c.move?.school==='lotus'||c.move?.school==='twilight')
+    box.classList.toggle('lotusRule',c.move?.school==='lotus'||shadow(c.move))
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
     box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span><p>'+html(description(c))+'</p>'+
       ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
@@ -518,6 +518,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
   }
   function chooseHand(i,c,rect,path=[]){
     const pick=G.mirror.selection(s,c,path),dialog=$('mirrorChoice')
+    const sleeve=pick.source?.move?.sleeve
+    if(sleeve){
+      const p=G.combos.plan(s,c,i,path)
+      if(p.prompt)Object.assign(pick,p.prompt)
+      else if(p.invalid)pick.reason=p.invalid
+    }
     if(!pick.options){
       if(dialog.open)dialog.close()
       if(pick.reason)return notice(pick.reason)
@@ -525,22 +531,32 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     }
     clearTimeout(hoverTimer)
     $('explain').hidden=true
-    const {offering,edict}=pick.source.move
-    $('mirrorTitle').textContent=offering?'祭晨 · 选择双刀牌':edict?'急火令 · 选择排热牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
-    dialog.querySelector('p').textContent=offering?'排热牌本回合下次发动改为升温。升温牌送入墓地，获得25点日影。':edict?'将所选牌送入墓地，每1%排热费用降低5个百分点可用热量。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
+    const {offering,edict,school}=pick.source.move
+    const dusk=offering&&school==='sleight'||pick.target
+    const names=(ids,separator)=>ids.map(id=>handName(G.definition(s,id))).join(separator)
+    $('mirrorTitle').textContent=dusk?'祭暮 · 选择双刀牌':sleeve?'盈袖 · 选择第'+(pick.order.length+1)+'张发动的牌':offering?'祭晨 · 选择双刀牌':edict?'急火令 · 选择排热牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
+    const tip=dusk?'升温改为等量排热。排热牌送墓，获得25点月影。':sleeve?'按顺序点选送墓的牌。每张升温15%，选完依次发动。':offering?'排热牌本回合下次发动改为升温。升温牌送入墓地，获得25点日影。':edict?'将所选牌送入墓地，每1%排热费用降低5个百分点可用热量。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
+    dialog.querySelector('p').textContent=sleeve?[tip,'热量 '+pick.heat+'%　日影 '+pick.sun+'　月影 '+pick.moon,
+      '抽到　'+(names(pick.drawn,'、')||'无可抽取的牌'),pick.order.length?'顺序　'+names(pick.order,' → '):''].filter(Boolean).join('\n'):tip
     const options=$('mirrorOptions')
     options.innerHTML=pick.options.map((id,n)=>{
-      const other=G.definition(s,id),p=G.combos.plan(s,c,i,[...path,id])
-      const preview=p.choosing?'继续选择手牌':p.invalid|| (offering||edict||pick.copy?p.note||category(other.move):cardRule(other)?.label)
-      return '<button data-choice="'+n+'"><img alt="" src="'+face(other,nextForm(s.battle))+'"><span><b>'+(s.battle.hand.indexOf(id)+1)+' · '+html(handName(other))+
+      const other=G.definition(s,id),p=!sleeve&&G.combos.plan(s,c,i,[...path,id])
+      const preview=sleeve?pick.target?pick.prices[n].reserve?'送墓 · 月影 +25':'下次改为排热'+pick.prices[n].amount+'%':
+        other.move.counter?'格挡反击全体100%，连锁结束后交回合。':
+        other.move.drop?'每击60% · 转槽至月影耗尽，本击每溢出1点日影增伤10%。':
+        other.move.sleeve?'将新手牌中的月影牌送墓，抽等量牌，另选发动顺序。':
+        description(other).split('③ ').at(-1).split('。').slice(0,2).join('。'):
+        p.choosing?'继续选择手牌':p.invalid|| (offering||edict||pick.copy?p.note||category(other.move):cardRule(other)?.label)
+      const pos=sleeve?pick.target?pick.hand.indexOf(id)+1:n+1:s.battle.hand.indexOf(id)+1
+      return '<button data-choice="'+n+'" title="'+html(description(other))+'"><img alt="" src="'+face(other,nextForm(s.battle))+'"><span><b>'+pos+' · '+html(handName(other))+
         '</b><small>'+html(preview)+'</small></span></button>'
-    }).join('')
+    }).join('')+(sleeve&&path.length?'<button data-choice="back">撤回上一步</button>':'')
     // A touch that opened this dialog on pointerup can also send a click to the card beneath it.
     let pressed
     options.onpointerdown=e=>{pressed=e.target.closest('[data-choice]')}
     options.onclick=e=>{
       const el=e.target.closest('[data-choice]')
-      if(el&&(!e.detail||pressed===el))chooseHand(i,c,rect,[...path,pick.options[el.dataset.choice]])
+      if(el&&(!e.detail||pressed===el))chooseHand(i,c,rect,el.dataset.choice==='back'?path.slice(0,-1):[...path,pick.options[el.dataset.choice]])
     }
     if(!dialog.open)dialog.showModal()
     else options.querySelector('button').focus()
@@ -550,7 +566,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     if(!canLink()||!id)return
     if(G.cardReason(s,i)){explain(i);return}
     const c=G.definition(s,id)
-    if(G.mirror.needs(c.move)&&!demo)return chooseHand(i,c,releaseRect)
+    if((G.mirror.needs(c.move)||c.move?.sleeve)&&!demo)return chooseHand(i,c,releaseRect)
     act({type:'play',index:i},releaseRect)
   }
   const recovery=$('recovery'),track=recovery.querySelector('.coolTrack')
@@ -744,10 +760,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
       const mark=hud.querySelector('[data-air="'+h.target+'"]')
       if(mark)mark.textContent=airStatus(h)
     }
-    const details=h.detonated?'引爆 '+h.detonated+' 层':h.slam?'砸地':h.violet?(h.violetLeft?'紫盾':'破盾')+(d?' −'+h.violet:''):h.vulnerable?'虚弱 +'+h.vulnerable+'%':h.vulnerability?'易伤 +'+h.vulnerability+'%':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
+    const details=h.slam?'砸落 +'+h.slamDamage+(h.detonated?' · 胧×'+h.detonated:''):h.violet?(h.violetLeft?'紫盾':'破盾')+(d?' −'+h.violet:''):h.vulnerable?'虚弱 +'+h.vulnerable+'%':h.vulnerability?'易伤 +'+h.vulnerability+'%':h.shield?'格挡 '+h.shield:h.critical?'会心':h.weakness?'弱点':''
     if(h.shadow||h.refund)el.classList.add(h.shadow?'shadowHit':'refundHit')
     const projection=h.shadow?'<em>分身'+(h.voices>1?' ×'+h.voices:'')+'</em>':h.refund?'<em>倒影返伤</em>':''
-    el.innerHTML=projection+(h.ignition?'<em>引燃</em>':'')+(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(h.type==='parry'?'防反':missed?'闪避':h.violet&&!d?h.violet:h.shield&&!d?'':d)
+    el.innerHTML=projection+(h.ignition?'<em>引燃</em>':'')+(details?'<em>'+html(details)+'</em>':'')+(heal?'+':'')+(h.type==='parry'?h.physical?'格挡':'防反':missed?'闪避':h.violet&&!d?h.violet:h.shield&&!d?'':d)
     $('numbers').append(el)
     setTimeout(()=>el.remove(),1370)
     const node=Array.from(hud.querySelectorAll('[data-hp]')).find(n=>n.dataset.hp===h.target)
@@ -863,7 +879,9 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     end();reset(saved);fieldUI()
   }
   function practiceTip(){
-    return trip.trial?'热量试战　·　空格结束回合':'1–'+s.battle.hand.length+' 固定手牌　·　抽牌与取牌请用流派试战'
+    if(trip.trial)return '热量试战　·　空格结束回合'
+    if(trip.style==='sleight')return '1–9、0 固定手牌　·　盈袖抽牌后点选发动顺序'
+    return '1–'+s.battle.hand.length+' 固定手牌　·　抽牌与取牌请用流派试战'
   }
   function rehearsal(free,watch,custom){
     command('cancel')
@@ -1007,7 +1025,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
       else if(trip.receipt)depart()
       else if(k==='Space')command('endTurn')
       else if(e.target.tagName==='BUTTON')return false
-    }else if(/^Digit[1-9]$/.test(k))use(+k.at(-1)-1)
+    }else if(/^Digit[0-9]$/.test(k))use((+k.at(-1)||10)-1)
     else if(k==='Tab'&&s.battle?.enemies.filter(e=>e.hp>0).length>1&&!e.shiftKey){
       const b=s.battle
       for(let i=1;i<=b.enemies.length;i++){

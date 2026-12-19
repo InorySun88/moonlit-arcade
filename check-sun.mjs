@@ -169,7 +169,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
     assert.deepEqual(balance(b),[Math.max(used,74+amount-G.definition(s,attack).move.heat),used,100,100])
     assert.equal(b.sun+b.moon,200)
     assert(G.endTurn(s).ok)
-    assert.deepEqual(balance(b),[0,0,0,0])
+    assert.deepEqual(balance(b),[0,0,100,100])
     verifyPiles(s)
   }
   {

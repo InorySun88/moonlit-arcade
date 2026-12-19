@@ -1,6 +1,6 @@
 import './incarnations.js'
 import './relics.js'
-import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water} from './katana-schools.js'
+import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow} from './katana-schools.js'
 
 const R=G.deckRules
 const own=(o,k)=>Object.hasOwn(o,k)
@@ -30,6 +30,12 @@ for(const k of keys){
       const [dawn,offering,eclipse,sea,,,,obsidian,chilian]=ids
       list.push(dawn,offering,eclipse,sea,obsidian,chilian)
       presets[style]=[...ids,...ids,dawn,offering,...links]
+      continue
+    }
+    if(style==='sleight'){
+      const [crescent,,flood,surge,,tide,,eclipse,,drop]=ids
+      list.push(crescent,flood,surge,tide,eclipse,drop)
+      presets[style]=[...ids,...ids,...links]
       continue
     }
     const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate&&!cards[id].move.finish)
@@ -167,17 +173,24 @@ function migrateMirror(s){
     if(t?.mastery?.shifts?.some(id=>mirrorReplacement[id]))t.mastery=catalog.equipment[t.id||t.mastery.key]?.mastery
   }
 }
-function migrateSun(s){
+function migrateShadows(s){
   const b=s.battle
-  if(!b?.arm||b.sun!=null)return
-  Object.assign(b,{sun:0,moon:0,obsidian:0,dawnFees:{}})
-  delete b.phase
-  b.cadence=b.cadence.filter(c=>c.k!=='twilight')
-  if(b.mirrorLast?.card.move?.school==='twilight')delete b.mirrorLast
+  const dusk='arts_sleight_10'
+  s.souls.red[dusk]=Math.max(3,s.souls.red[dusk]||0)
+  if(!b?.arm||b.sun!=null&&b.cardData[dusk])return
+  const oldSun=b.sun==null
+  if(oldSun){
+    Object.assign(b,{sun:0,moon:0,obsidian:0,dawnFees:{}})
+    delete b.phase
+  }
+  const retired=k=>k==='sleight'||oldSun&&k==='twilight'
+  b.cadence=b.cadence.filter(c=>!retired(c.k))
+  if(retired(b.mirrorLast?.card.move?.school)||b.mirrorLast?.card.move?.finalCut)delete b.mirrorLast
+  b.cardData[dusk]={...cards[dusk]}
   // Piles, frozen hands and retained cards point at these same physical IDs.
   for(const [uid,d] of Object.entries(b.cardData)){
     const current=cards[d.origin||uid]
-    if(current?.move?.school!=='twilight'&&current?.link?.style!=='twilight')continue
+    if(!retired(current?.move?.school)&&!retired(current?.link?.style)&&!current?.move?.finalCut)continue
     const {origin,temporary,copied,excludeAfterUse}=d
     b.cardData[uid]={...current,id:uid,origin,temporary,copied,excludeAfterUse}
   }
@@ -221,7 +234,7 @@ function migrate(s){
   if(b)delete b.chainLeft
   migrateMirror(s)
   migrateLotus(s)
-  migrateSun(s)
+  migrateShadows(s)
   unlock(s)
   for(const k of keys)if(legal(s,s.loadouts[k],k))s.loadouts[k]=mixed[k].slice()
   refresh(s)
@@ -326,15 +339,15 @@ function seek(s,match,{recover,excluded}={}){
   }
 }
 const ceiling=s=>s.graySlots.includes('gray_archive')?8:7
-const starter=d=>d.move?.school==='twilight'?!!d.move.dawn:!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle||d.move?.copy||d.move?.reflect)
+const starter=d=>shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle||d.move?.copy||d.move?.reflect)
 function fill(s,opening=false,style){
   const b=s.battle
   if(!b||b.summon||b.freePractice)return
   const size=opening&&!b.swaps?Math.max(5,s.handSize):5,max=ceiling(s)
-  const attack=d=>d.move?.school==='twilight'?d.move.power&&!d.move.finish&&!G.combos.reason(s,d):starter(d)&&!G.combos.venting(b,d)
+  const attack=d=>shadow(d.move)?d.move.power&&!d.move.finish&&!G.combos.reason(s,d):starter(d)&&!G.combos.venting(b,d)
   const change=d=>d.link&&targets(b,d.link).length
   const aid=d=>d.move?.use>0&&!d.mantle
-  const finale=d=>d.move?.finish&&!G.combos.reason(s,d)
+  const finale=d=>(d.move?.finish||d.move?.drop)&&!G.combos.reason(s,d)
   const count=match=>b.hand.filter(id=>match(G.definition(s,id))).length
   // Draw from real piles. At a fresh deal exchange only redundant cards for missing roles.
   function ensure(match,n=1){
@@ -361,15 +374,24 @@ function fill(s,opening=false,style){
     if(!G.forms.reason(b,soul))ensure(d=>d.mantle)
     else if(b.heatUsed<20&&b.heat>b.heatUsed)ensure(d=>aid(d)&&!G.combos.reason(s,d))
   }
-  if(style)ensure(d=>d.move?.school===style&&!d.move.finish&&(style!=='twilight'||attack(d)))
+  if(style)ensure(d=>d.move?.school===style&&!d.move.finish&&(!shadow(d.move)||attack(d)))
   const mirrors=b.arm==='katana'&&b.clones?.length>0&&b.heat>=40
   if(b.heat>=60||mirrors||b.arm==='daggers'&&(b.heat>b.heatUsed||b.sun===100))ensure(finale)
   if(b.heat<b.heatCap){
     if(mirrors||b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
-    // Leave a playable opener alongside 赤练 before a possible third-hit transfer.
+    // Once both starters are spent, 一滴 or 赤练 alone can overheat before a transfer.
     if(b.arm==='daggers'&&b.localStrikes<3&&!b.morph){
       ensure(starter)
-      if(b.heat+25>=b.heatCap)ensure(d=>attack(d)&&!G.combos.plan(s,d).overheat)
+      if(b.heat+25>=b.heatCap||!count(starter))ensure(d=>attack(d)&&!G.combos.plan(s,d).overheat)
+    }
+    if(b.arm==='daggers'&&b.moon===100){
+      // Cold at zero heat needs a transfer before ordinary heating can resume.
+      if(!b.enemies[b.enemyIndex].airborne)ensure(d=>d.move?.lift&&!d.move.lunarEclipse&&!G.combos.reason(s,d))
+      ensure(d=>d.move?.lunarEclipse)
+      if(b.sun<100&&b.heat===b.heatUsed){
+        ensure(d=>d.move?.chilian)
+        ensure(d=>d.move?.offering&&d.move.school==='twilight')
+      }
     }
     if(b.sun===100&&b.arm==='daggers')ensure(d=>d.move?.fence)
     ensure(attack)
@@ -423,7 +445,11 @@ function swap(s,d,p){
   b.arm=to;b.entered.push(to);b.swaps++;b.localStrikes=0;b.entry=true
   b.weapons=[...new Set([...b.weapons,to])]
   if(link.pass)b.passSwaps=(b.passSwaps||0)+1
-  else{b.heatCap=p.heatCap;b.heatUsed=p.heatUsed}
+  else{
+    // At 500%, a permanent weapon slot displaces the temporary 反弦 bonus first.
+    if(b.moonCap)b.moonCap=Math.max(0,b.moonCap-(b.heatCap+100-p.heatCap))
+    b.heatCap=p.heatCap;b.heatUsed=p.heatUsed
+  }
   G.mirror.enterHand(s,carry)
   fill(s,fresh,link.style)
   const text=(link.pass?'度影 · ':link.reset?'重置 · ':'')+families[from]+' 换入 '+families[to]+' · 上限'+b.heatCap+'% · '+(link.keep||link.pass?'保留已排热量'+b.heatUsed+'%':'已排热量归零')

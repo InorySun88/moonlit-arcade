@@ -539,6 +539,9 @@
 .training .cardLabel{height:auto;bottom:10%;left:2%;right:2%}
 .training .card>em{font-size:clamp(12px,1.07vw,19px);background:#080f22b8;padding:.03em .3em}
 #battle.training #hand .card{--overlap:0px;margin-inline:.21vw}
+@media(aspect-ratio > 1/1){
+  #battle.training #hand{--cw:min(6.27vw,13.1vh,calc(var(--zone) / var(--cards) - .5vw))}
+}
 #battle.training.busy:not(.insert):not(.portraitCut) #hand:not(:hover):not(:focus-within){opacity:.57}
 #battle.training #tipLine{bottom:.87vh}
 .training #skill.strike{max-width:43vw}
@@ -1028,7 +1031,8 @@
 #mirrorChoice{width:min(40rem,94vw);max-height:90dvh;padding:clamp(1rem,3vw,2rem);font-family:"Songti SC","STSong",serif;color:#fcf5ff;background:linear-gradient(138deg,#222239,#131123 70%);border:1px solid #b498dd88}
 #mirrorChoice .close{right:.8rem;top:.8rem}
 #mirrorChoice h2{margin:0 2.6rem 0 0;font-size:clamp(1.15rem,3vw,1.65rem);color:#ead8ff}
-#mirrorChoice p{margin:.6rem 0 1rem;font-size:.91rem;color:#cfc5dc}
+#mirrorChoice p{margin:.6rem 0 1rem;font-size:.91rem;white-space:pre-line;line-height:1.6;color:#cfc5dc}
+#mirrorOptions [data-choice="back"]{justify-content:center;min-height:2.6rem;color:#c6ddff}
 #mirrorOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));gap:.5rem}
 #mirrorOptions button{display:flex;align-items:center;gap:.8rem;padding:.4rem;text-align:left;background:#9885c210;border:1px solid #bcacee42;color:inherit;font:inherit;cursor:pointer}
 #mirrorOptions button:is(:hover,:focus-visible){background:#53406b;border-color:#edd0ff}
@@ -1046,6 +1050,7 @@
   .mirrorAlly{font-size:10px;padding:.28em .2em;gap:.15em;flex-wrap:wrap}
   .imageTarget{font-size:11px;padding:.42em}
   .imageList{max-width:43vw;max-height:23dvh}
+  #mirrorChoice .close{top:.5rem;right:.6rem;width:44px;height:44px;padding:0}
   #mirrorOptions img{width:2.4rem;height:3rem}
 }
 .float.mirrorNumber{font-size:clamp(22px,2.8vw,46px);-webkit-text-stroke:0;text-shadow:0 2px 4px #210824,0 0 8px #15082e;letter-spacing:0}

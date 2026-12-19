@@ -74,7 +74,7 @@ const first=run=>{
 first(j)
 // First launch and a pre-collection save, including its separate rollback inventory.
 const mainCards=Object.values(catalog.cards).filter(G.arsenal.isLegal)
-assert.equal(mainCards.length,317)
+assert.equal(mainCards.length,318)
 function collection(state){
   for(const d of mainCards){
     if(d.id!=='link_reset')assert(state.souls.red[d.id]>=Math.max(3,d.copies||0),d.id)
@@ -85,7 +85,7 @@ function collection(state){
 collection(s)
 assert.deepEqual([...s.deck],G.arsenal.mixed.katana)
 assert.equal(s.souls.red.katana_basic,15)
-assert.equal(Object.keys(s.souls.red).length,316)
+assert.equal(Object.keys(s.souls.red).length,317)
 const legacy=JSON.parse(storage[slot])
 for(const prev of [legacy.state,legacy.state.checkpoint]){
   delete prev.arcadeCollection
@@ -895,8 +895,10 @@ for(const mode of ['repeat','infinite']){
 for(const phase of [0,1,2,3]){
   drill.match('secret_0_0','infinite',phase)
   const b=drill.state.battle,e=b.enemies[0],hp=e.hp,turn=b.turn
-  assert(drill.dispatch({type:'play',index:2}).ok&&e.airborne)
-  for(let i=0;i<44;i++)assert(drill.dispatch({type:'play',index:4}).ok)
+  for(let i=0;i<44;i++){
+    assert(drill.dispatch({type:'play',index:2}).ok&&e.airborne)
+    assert(drill.dispatch({type:'play',index:4}).ok&&!e.airborne&&!e.oboroMarks)
+  }
   assert.equal(e.hp,hp)
   assert.equal(b.turn,turn)
   assert.equal(e.violet||0,0)
@@ -968,6 +970,10 @@ for(const [style,d] of Object.entries(disciplines)){
       b.heat=50
       if(index<3)G.mirror.summon(drill.state)
     }
+    if(style==='sleight'){
+      drill.choose(style)
+      Object.assign(drill.state.battle,{heat:50,moon:85})
+    }
     if(style==='twilight'){
       drill.choose(style)
       const m=catalog.cards[id].move
@@ -1001,11 +1007,11 @@ const grounded={type:'play',index:disciplines.oboro.cards.indexOf('katana_swallo
 duel.run(drill.dispatch(grounded).events,grounded);idle()
 duel.close()
 assert.equal(weapons.size,8)
-assert.equal(skills.size,214)
+assert.equal(skills.size,215)
 for(const id of skills)if(catalog.cards[id].move.finish)assert(portraits.has(id),id)
-assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,214)
+assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,215)
 assert.equal(JSON.stringify(field.state),savedBefore)
-console.log('All 214 skills and 25 finisher portraits rendered without changing the campaign.')
+console.log('All 215 skills and 24 finisher portraits rendered without changing the campaign.')
 
 import {checkCastle} from './check-castle.mjs'
 checkCastle(newRun,world,slot,G)

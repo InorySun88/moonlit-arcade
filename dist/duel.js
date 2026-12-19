@@ -22,6 +22,7 @@ export function skillTint(id,style=catalog.cards[id]?.move?.school,family=catalo
   if(soul)return G.forms.byBoss[soul].tone
   if((style||catalog.cards[id]?.link?.style)==='oboro')return 0x65dcff
   if((style||catalog.cards[id]?.link?.style)==='twilight')return 0xffcb4f
+  if((style||catalog.cards[id]?.link?.style)==='sleight')return 0x91c1ff
   if(style==='mirror'||id==='link_mirror_water')return 0xba94ff
   if(id.startsWith('monster_'))return id.endsWith('_r')?0xe986ff:0x60e8ff
   return emblems[style||catalog.cards[id]?.link?.style]?.[1]||weaponColors[family]||(/lotus|boss_/.test(id)?0xff526d:/mirror/.test(id)?0xae94ff:
@@ -31,7 +32,7 @@ const buffColors={charge:gold,shield:blue,counter:0xffc95a,mirror:0xbba4ff,lotus
 const buffsOf=b=>{
   if(!b)return {}
   const states=u=>Object.fromEntries((u.states||[]).filter(st=>st.remaining>0).map(st=>[st.id,st.remaining]))
-  const buffs={player:{shield:b.block,counter:+!!b.isshin,charge:b.focus,evasion:(b.evades||0)+(b.phantomEvades||0),...states(b)}}
+  const buffs={player:{shield:b.block||b.physicalBlocks,counter:+!!b.isshin,charge:b.focus,evasion:(b.evades||0)+(b.phantomEvades||0),...states(b)}}
   for(const e of b.enemies)buffs[e.instanceId]={shield:e.enemyBlock,lotusSeeds:e.lotusSeeds||0,lotusLayers:e.lotusLayers||0,...states(e)}
   return buffs
 }
@@ -101,10 +102,11 @@ export function cues(events,action,lord,actors){
       c.air=e.air>0
       c.hot=e.heat>=50
       c.counter=e.forced&&catalog.cards[e.id]?.move?.counter
-      if(c.counter)c.label=(catalog.cards[e.id].move.metric==='heat'?'反击':'防反')+' +'+e.bonus+'% · 抢回合'
+      if(c.counter)c.label=(catalog.cards[e.id].move.metric==='heat'?'反击':'防反')+(e.bonus?' +'+e.bonus+'%':'')+' · 抢回合'
       else if(c.pursuit)c.label='自动追击 · 不升温'
       else if(c.launch&&!c.self)c.label='挑空'
-      else if(c.air&&d?.move?.slam)c.label='砸地'
+      else if(e.slam){c.label='蓄力砸落';c.move='plunge';c.dive=true}
+      else if(c.air&&d?.move?.slam)c.label='砸落'
       else if(c.air&&!c.self)c.label='空中追击'
       c.all=e.targetMode==='all'
     }else if(e.type==='mirror-born'&&c){
@@ -139,6 +141,7 @@ export function cues(events,action,lord,actors){
       c.ultimate=true
     }else if(e.type==='school-combo'&&c){
       c.enhanced=e.boosted
+      if(e.fizzle)c.label=e.text
       if(e.channel)c.channel=e.channel
       if(e.bond){c.bond=e.bond;c.rank=e.rank}
       if(c.id==='katana_swallow'&&e.boosted)c.artId='katana_great_swallow'

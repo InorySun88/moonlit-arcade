@@ -37,8 +37,16 @@ export const stylesOf=f=>Object.keys(disciplines).filter(k=>(disciplines[k].fami
 const sunlight=disciplines.twilight
 const sunNames=['双曙','祭晨','日蚀','日海','金篱','急火令','反刃','曜石','日影·赤练']
 Object.assign(sunlight,{name:'日影流',en:'Sunshadow',tag:'烈日与寒月',
-  rule:'日影满槽时获得烈日，排热改为升温。月影满槽时获得寒月，升温改为降温。',
+  rule:'双槽跨回合保留。日影满槽时获得烈日，排热改为升温。月影满槽时获得寒月，升温改为降温。',
   example:'0073',turns:[[0,0,7,3].map(i=>sunlight.cards[i])],tip:'双曙两次，曜石攒满日影，日海升温至500%。'})
+const moonlight=disciplines.sleight
+const moonNames=['月牙','月门','破闸','月涌','反弦','闻潮','盈袖','月蚀','祭暮','月影·一滴']
+// Keep the old rare card and its portrait in the last slot. 祭暮 uses the retired moon illustration.
+const dusk='arts_sleight_10'
+cards[dusk]={...cards.arts_sleight_1,id:dusk,rarity:'R',art:'art/card_katana_mirror_moon.webp'}
+moonlight.cards.splice(8,0,dusk)
+Object.assign(moonlight,{name:'月影流',en:'Moonshadow',tag:'寒月与砸落',rule:sunlight.rule,
+  example:'023',turns:[[0,2,3].map(i=>moonlight.cards[i])],tip:'月牙起手，破闸排热，月涌转化已排热量攒满月影。闻潮浮空后用月蚀砸落。'})
 
 // Start loss affects the entire follow-up. The mid-chain loss applies once per attack card.
 const hit=(heat,power,extra)=>({heat,power,open:heat<=14?0:heat<=18?5:12,loss:heat<=15?4:heat<=20?6:8,...extra})
@@ -51,7 +59,7 @@ export const moves={
   oboro:[
     hit(12,78,{forms:true}), hit(14,50,{hits:2,vortex:true}),
     heavy(20,19,80,{lift:true}), hit(15,83,{when:'air',plus:55,pursuit:40}),
-    end('fixed',65,80,{sure:true,all:true,hits:3,finalCut:150,detonate:30}),
+    end('fixed',65,80,{sure:true,all:true,hits:3,finalCut:150,slam:true}),
     aid(15,0,{evade:1,draw:1}), aid(20,0,{seek:'katana_isshin'}),
     riposte(235,35,'heat'), aid(10,0,{otherSchool:true})
   ],
@@ -78,11 +86,10 @@ export const moves={
     end('fixed',65,103,{hits:5,when:'five',plus:36})
   ],
   sleight:[
-    hit(12,78,{when:'left',plus:45}),hit(14,85,{when:'right',plus:43}),
-    hit(16,89,{when:'mid',plus:46,draw:1}),aid(10,75,{draw:1}),
-    curse(15,25,{draw:1}),hit(18,56,{hits:2,when:'mid',plus:27}),
-    hit(17,67,{all:true,when:'edge',plus:31}),heavy(35,22,170,{when:'left',plus:84}),
-    end('use',62,505,{when:'right',plus:210})
+    hit(25,90,{crescent:true}),hit(25,90,{moonGate:true}),hit(0,105,{use:20,flood:true}),
+    hit(20,80,{surge:true}),riposte(100,0,'moon'),hit(0,65,{use:15,all:true,lift:true,tide:true}),
+    {heat:15,sleeve:true},hit(25,100,{lift:true,lunarEclipse:true}),aid(0,0,{offering:true}),
+    hit(0,60,{use:10,drop:true})
   ],
   oath:[
     hit(16,92,{shield:35}),heavy(25,23,140,{spend:50}),hit(15,82,{shield:60}),
@@ -234,7 +241,7 @@ function oboroRule(m){
   if(m.vortex)return common+'单体50%×2。目标浮空时改为20%×5，并抽1张牌。'
   if(m.lift)return common+'单体80%，使目标浮空。命中前已浮空时，额外随机获得1张胧月系卡牌。'
   if(m.pursuit)return common+'主动单体83%，目标浮空时为138%。使用其他胧月牌时，手中所有「迅雷」各追击一次。若目标浮空，再从卡组、墓地、除外区合计取回最多2张其他「迅雷」追击。每次追击40%，不升温。'
-  if(m.finalCut)return common+'全体必中'+m.power+'%×3。三击后若仍有敌人浮空，追加全体'+m.finalCut+'%，引爆每名敌人的全部胧标记，每层额外造成'+m.detonate+'%伤害。'
+  if(m.finalCut)return common+'全体必中'+m.power+'%×3。三击后若仍有敌人浮空，追加全体'+m.finalCut+'%，砸落命中的浮空目标。'+slamRule
   return common+'交出回合，迎击敌方下一次行动。若受攻击，必定闪避并反击全体235%。每1%热量使反击增伤1%，最多200%。成功后立即抢回合，保留热量和增益，补正恢复至100%，新连段增伤35%。'
 }
 export const seedLimit=5
@@ -276,11 +283,26 @@ function sunRule(m){
   if(m.sea)return common+'首击全体90%并使其浮空。首击前拥有「烈日」时，首击改为220%。后续每击为首击的四分之一。连击结束时若拥有「烈日」，清空日影。'
   return common+'单体120%。拥有「烈日」时，排热费用改为50%。本次每溢出1点热量，攻击力提高1%，持续至本回合结束。'
 }
+const slamRule='砸落额外造成目标最大生命值25%（首领5%）的伤害，引爆其全部胧标记，每层使砸落伤害提高10%。'
+function moonRule(m){
+  if(m.offering)return '选择手中1张双刀牌。升温费用改为等量排热，仅限本回合下次发动。若为排热费用，将该牌送入墓地并获得25点月影。'
+  if(m.counter)return '清空热量、已排热量和月影，保留日影。每消耗1点月影，下回合热量上限提高1个百分点，最多提高100个百分点。格挡下一次攻击，反击全体100%并抢回合。'
+  if(m.drop)return '月影大于0时，连续攻击同一目标直至月影耗尽。每击60%，将最多10点月影转为等量日影。本击每溢出1点日影，本击伤害提高10%。后续排热不足时差额计入过热，最高500%。'
+  const common='① 发动时，每有1%卡面升温或排热费用，获得1点月影。\n② 月影槽满时获得「寒月」，升温费用改为等量降温，最低降至已排热量。月影槽不满时失去「寒月」。\n③ '
+  if(m.crescent)return common+'单体90%。若①生效前月影槽为空，追加一次90%攻击，并额外获得25点月影。'
+  if(m.moonGate)return common+'单体90%，获得相当于攻击力50%的护盾。拥有「寒月」时改为获得1次格挡，免疫下一次物理攻击。'
+  if(m.flood)return common+'单体105%。拥有「寒月」时，连续攻击同一目标，每击排热20%，直至可用热量耗尽。后续每击26.25%，不足20%也打完最后一击。'
+  if(m.surge)return common+'单体80%。每消耗20个百分点已排热量，追加一次40%攻击并获得10点月影，当前热量不变。月影满槽或已排热量不足20%时停止。'
+  if(m.tide)return common+'全体65%并浮空。拥有「寒月」时追加5次全体25%攻击，每击排热5%。排热不足时差额计入过热。热量达到500%仍可攻击，热量不再增加。'
+  if(m.sleeve)return common+'手中全部月影牌送墓并抽等量牌。自选顺序发动本次送墓的牌，每张固定升温15%。过热或无热量也继续，无法生效时仍付费。全部结算后清空月影。'
+  return common+'单体100%并浮空。若目标已浮空，改为将全部月影转为日影，蓄力砸落。每溢出1点日影，本击威力提高10个百分点。'+slamRule
+}
 export function ruleText(m){
   if(m.school==='oboro')return oboroRule(m)
   if(m.school==='lotus')return lotusRule(m)
   if(m.school==='mirror')return mirrorRule(m)
   if(m.school==='twilight')return sunRule(m)
+  if(m.school==='sleight')return moonRule(m)
   const parts=[]
   if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
   if(m.when)parts.push(triggers[m.when][0]+(m.hits?'每击':'')+'+'+m.plus+'%'+(m.crit?'，必暴':''))
@@ -313,7 +335,8 @@ export function ruleText(m){
   if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
   return parts.join(' · ')
 }
-export const category=m=>m.school==='twilight'?(m.sea?'终结技':m.counter?'反击':m.chilian?'连击':m.lift?'浮空技':m.power?'普攻':'辅助'):
+export const shadow=m=>m?.school==='twilight'||m?.school==='sleight'
+export const category=m=>shadow(m)?(m.sea?'终结技':m.counter?'反击':m.chilian||m.drop?'连击':m.tide?'全体攻击':m.lift?'浮空技':m.power||m.sleeve?'普攻':'辅助'):
   m.copy?'复制牌':m.reflect?'特殊技':m.finish?'终结':m.counter?'反击':m.seedShield?'浮空技':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
 function register(d){
   cards[d.id]=d
@@ -331,6 +354,8 @@ for(const [k,school] of Object.entries(disciplines)){
       for(const field of ['marks','draw','baseShield','perMark','markLimit','spreadAt','needTotal','needMarks','spread'])delete d[field]
     }else if(k==='twilight'){
       d.name=sunNames[i]
+    }else if(k==='sleight'){
+      d.name=moonNames[i]
     }else if(k!=='mirror'&&m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
     if(id==='katana_combo')d.name='漩涡'
     if(id==='katana_retreat')d.name='胧步'

@@ -16,11 +16,11 @@ export function drawLength(t){
   return 1-.864*fade(t,.384,closing.pause)-.136*fade(t,.997,closing.click)
 }
 
-// Each row follows the nine cards in its school's original order.
+// Each row follows the school's practice order.
 const sequences={
   twilight:'cross guard rise spin guard ward wheel plunge flurry',
   swarm:'flurry cross guard spring wheel spin vault flurry dive',
-  sleight:'hook cross slip guard ward flurry wheel dive spin',
+  sleight:'cross hook flurry wheel guard spin ward rise guard flurry',
   oath:'cleave crush rise guard sweep ward cross spin plunge',
   zenith:'rise dive ward guard sweep cross vault spin plunge',
   lastlight:'cleave rise slip guard cross spin sweep wheel dive',
@@ -79,7 +79,7 @@ export function choreography(c,definition,styles){
   c.pierce=c.form===4||c.move==='pierce'||c.family==='spear'&&c.move==='flurry'
 }
 const styles={
-  katana_leap:[rise],katana_thunder:[level],katana_swallow:[down,draw,plunge,skim],
+  katana_leap:[rise],katana_thunder:[level],katana_swallow:[down,draw,skim,plunge],
   katana_retreat:[flash],katana_isshin:[draw],katana_sheathe_isshin:[draw],
   katana_lotus_spark:[down],katana_lotus_rain:[level],katana_lotus_graft:[back],
   katana_lotus_link:[flash,back,level],katana_lotus_pluck:[rise],katana_lotus_blaze:[rise],

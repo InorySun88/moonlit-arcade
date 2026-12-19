@@ -71,6 +71,30 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
       assert.deepEqual([b.heatUsed,b.clones.length,countWater(s)],[50,0,0])
       verifyPiles(s)
     }
+    // The copied slam and its replay can cross 90%, but the grounded replay cannot detonate twice.
+    {
+      const {s,b,foe,use}=setup(0,25)
+      foe.airborne=true
+      const cut=use(copy,'katana_swallow')
+      assert.equal(cut.hits.at(-1).slamDamage,7000)
+      assert(!foe.airborne&&!foe.oboroMarks&&b.turn===1)
+      const next=use(dodge)
+      assert.deepEqual(Array.from(next.hits,h=>h.final),Array.from(cut.hits,h=>Math.round(h.final*.8)))
+      assert(next.hits.every(h=>h.shadow&&!h.slam))
+      assert(b.turn===2&&foe.violet>0)
+      verifyPiles(s)
+    }
+    {
+      const {s,b,take,use}=setup()
+      const [tooth,,,,,,sleeve]=disciplines.sleight.cards
+      const a=take(copy),chosen=take(sleeve),other=take(tooth)
+      const prompt=G.combos.plan(s,G.definition(s,a),0,[chosen]).prompt
+      assert.deepEqual([...prompt.options],[other])
+      const result=use(a,chosen,other)
+      assert.deepEqual([b.heat,b.moon,result.hits.length],[40,0,1])
+      for(const uid of [a,chosen,other])assert.equal(b.discard.filter(id=>id===uid).length,1)
+      verifyPiles(s)
+    }
     // A real 250-damage 折花. Damage stays 200 even after crit, attack and defence change.
     {
       const {s,b,foe,take,use}=setup(0,25)
@@ -477,6 +501,7 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
     const d=cards[id],style=d.move?.school||(d.link.family==='katana'?'daggers':'katana')
     const {s,b,use}=setup(1,d.move?.edict&&!viaCopy?100:75,2,viaCopy?'mirror':style)
     if(d.move?.chilian||d.move?.fence)b.sun=40
+    if(d.move?.drop)b.moon=40
     const actor=b.clones[0]
     if(d.link?.reset)b.entered=['greatsword']
     const give=id=>{

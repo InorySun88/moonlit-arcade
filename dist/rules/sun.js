@@ -8,18 +8,18 @@ export const finishTypes={
   use:{name:'连续排热',cost:'每击排热20%至用尽',badge:'排尽',step:20}
 }
 
-// 祭晨 changes the printed direction for one UID. Only then can one of the two buffs apply.
+// 祭晨 / 祭暮 change one physical card's direction before either full gauge applies.
 export function fee(b,d){
   const m=d.move
   const used=venting(b,d)?m.heat:m.finish==='use'?finishTypes.use.step:m.obsidian&&b.sun===100?50:m.use
   const amount=used||finishTypes[m.finish]?.step||m.heat
-  const changed=!!b.dawnFees?.[d.id],reserve=!!used&&!changed
+  const change=b.dawnFees?.[d.id],changed=!!change,reserve=changed?change==='vent':!!used
   const mode=!amount?'none':reserve?b.sun===100?'solar':'vent':b.moon===100?'cool':'heat'
   return {amount,mode,reserve,changed}
 }
 
 export function sunChoice(s,source,left,discard,choices,automatic){
-  const b=s.battle,edict=source.move.edict
+  const b=s.battle,edict=source.move.edict,dusk=source.move.school==='sleight'
   const n=discard.length
   // A copied support can fail after 照影 discards it. Never pay a second card for a failed effect.
   const fail=reason=>n&&(automatic||choices.length===n)?{source,discard,fizzle:true}:{reason}
@@ -32,18 +32,21 @@ export function sunChoice(s,source,left,discard,choices,automatic){
   })
   if(!options.length)return fail(edict?'需要1张排热牌':'需要1张升温或排热的双刀牌')
   let id=choices[n]
-  if(id==null&&automatic)id=options.find(k=>fee(b,G.definition(s,k)).reserve)||options[0]
+  if(id==null&&automatic){
+    const cold=!dusk&&b.moon===100&&b.heat===b.heatUsed&&b.sun<100
+    if(cold)id=options.find(k=>G.definition(s,k).move.chilian)
+    id??=options.find(k=>fee(b,G.definition(s,k)).reserve===(cold?false:!dusk))||options[0]
+  }
   if(id==null)return {options,source,discard}
   if(!options.includes(id)||!automatic&&choices.length!==n+1)return {reason:'请选择符合条件的手牌'}
   const price=fee(b,G.definition(s,id))
-  if(!edict&&price.reserve)return {source,discard,change:id,amount:price.amount}
+  if(!edict&&price.reserve!==dusk)return {source,discard,change:id,direction:dusk?'vent':'heat',amount:price.amount}
   return {source,discard:[...discard,id],amount:price.amount}
 }
 
 function pay(state,mode,amount,cap){
   if(mode==='vent')state.heatUsed=Math.min(state.heat,state.heatUsed+amount)
-  if(mode==='solar')state.heat=Math.min(500,state.heat+amount)
-  if(mode==='heat')state.heat=Math.min(cap,state.heat+amount)
+  if(mode==='solar'||mode==='heat')state.heat=Math.min(Math.max(state.heat,mode==='solar'?500:cap),state.heat+amount)
   if(mode==='cool')state.heat=Math.max(state.heatUsed,state.heat-amount)
 }
 
@@ -53,8 +56,8 @@ function sequence(b,m,price,amount){
   const frames=[{...state}]
   if(m.chilian){
     for(let left=b.sun;left>0;left-=10){
-      const cold=state.moon===100
-      pay(state,cold?'cool':'heat',cold?price.amount:amount,b.heatCap)
+      const mode=price.reserve?state.sun===100?'solar':'vent':state.moon===100?'cool':'heat'
+      pay(state,mode,mode==='heat'?amount:price.amount,b.heatCap)
       const take=Math.min(10,left),overflow=Math.max(0,state.moon+take-100)
       state.sun-=take
       state.moon=Math.min(100,state.moon+take)
@@ -81,8 +84,98 @@ function sequence(b,m,price,amount){
   return {frames,full:!!m.chilian}
 }
 
+function planMoon(b,m,p,amount,pick){
+  const {price}=p
+  const frame=()=>({heat:p.heat,heatUsed:p.heatUsed,sun:p.sun,moon:p.moon})
+  const frames=[frame()],powers=[]
+  const hit=power=>{frames.push(frame());powers.push(power)}
+  const cap=price.sleeve?500:b.heatCap
+  const charge=n=>{p.moon=Math.min(100,p.moon+n)}
+  if(!m.drop||price.sleeve)pay(p,price.mode,amount,cap)
+  if(pick?.fizzle)return p
+  if(m.offering){
+    if(pick?.change)p.note='本回合下次发动改为排热'+pick.amount+'%'
+    else if(pick){
+      charge(25)
+      p.note='送入墓地 · 月影 '+b.moon+' → '+p.moon
+    }
+    return p
+  }
+  if(m.counter){
+    if(!price.sleeve){
+      p.moonCap=b.moon
+      p.moon=p.heat=p.heatUsed=0
+      p.heatCap=Math.min(500,b.heatCap-(b.lotusCap||0)-(b.moonCap||0)+p.moonCap)
+    }
+    return p
+  }
+  if(!m.drop)charge(price.amount)
+  const cold=p.moon===100
+  if(m.sleeve){
+    p.note='送墓并抽取等量牌 · 自选发动顺序'
+    return p
+  }
+  if(m.crescent&&!b.moon){
+    charge(25)
+    p.sunHits=2
+  }
+  if(m.moonGate){
+    if(cold)p.physicalBlock=1
+    else p.ward=50
+    p.detail=cold?'格挡物理攻击 ×1':'护盾 +50%'
+  }
+  if(m.lunarEclipse&&b.enemies[b.enemyIndex].airborne){
+    const total=p.sun+p.moon
+    p.sunPower=m.power+10*Math.max(0,total-100)
+    p.sun=Math.min(100,total)
+    p.moon=0
+    p.slam=true
+  }
+  // A deficit becomes heat after the sequence. It cannot fund another hit in that sequence.
+  let free=p.heat-p.heatUsed
+  function vent(n){
+    const used=p.sun===100?0:Math.min(n,free)
+    free-=used
+    p.heatUsed+=used
+    pay(p,'solar',n-used)
+  }
+  if(m.drop){
+    while(p.moon>0){
+      if(!price.sleeve){
+        if(price.reserve)vent(price.amount)
+        else pay(p,p.moon===100?'cool':'heat',price.amount,cap)
+      }
+      const take=Math.min(10,p.moon),total=p.sun+take
+      p.moon-=take
+      p.sun=Math.min(100,total)
+      hit(m.power*(10+Math.max(0,total-100))/10)
+    }
+  }else if(m.surge){
+    hit(m.power)
+    while(p.moon<100&&p.heatUsed>=20){
+      p.heatUsed-=20
+      charge(10)
+      hit(40)
+    }
+  }else if(m.tide&&cold){
+    hit(m.power)
+    for(let i=0;i<5;i++){vent(5);hit(25)}
+  }else if(m.flood&&cold){
+    hit(m.power)
+    const mode=price.sleeve?p.sun===100?'solar':'vent':price.mode
+    const room=mode==='solar'?500-p.heat:mode==='heat'?cap-p.heat:free
+    for(let left=room;left>0;left-=m.use){
+      pay(p,mode,m.use,cap)
+      hit(m.power/4)
+    }
+  }
+  if(powers.length)p.channel={frames,powers,full:true}
+  return p
+}
+
 export function planHeat(b,m,price,amount,pick){
   const p={heat:b.heat,heatUsed:b.heatUsed,heatCap:b.heatCap,sun:b.sun,moon:b.moon,price}
+  if(m.school==='sleight')return planMoon(b,m,p,amount,pick)
   if(m.finish==='use'||m.finish==='limit'||m.chilian){
     p.channel=sequence(b,m,price,amount)
     Object.assign(p,p.channel.frames.at(-1))

@@ -10,7 +10,7 @@ export const opponents=regions.map(({id})=>[
 
 // Run a single real opponent on a disposable copy. Never enter a campaign room.
 export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family]){
-  let state,style,opening,customTrial=false,target='court_frost',mode='infinite',stage=0
+  let state,style,opening,reserve,customTrial=false,target='court_frost',mode='infinite',stage=0
   function start(free,custom=false){
     const copy=structuredClone(player),k=disciplines[style].family
     customTrial=custom
@@ -43,13 +43,23 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     }
     b.freePractice=free
     if(free&&style==='mirror')b.mirrorPractice=true
-    if(free&&style==='twilight')b.sunPractice=true
+    if(free&&(style==='twilight'||style==='sleight'))b.sunPractice=true
+    // The fixed hand stands in for one copy of every move. 盈袖 can draw the second copies.
+    reserve=[]
+    if(free&&style==='sleight'){
+      const pool=new Map()
+      for(const uid of [...b.hand,...b.draw]){
+        const d=G.definition(copy,uid)
+        if(d.move?.school===style)pool.set(d.origin,uid)
+      }
+      reserve=[...pool.values()]
+    }
     if(free)restore()
   }
   function restore(discard=[]){
     const b=state.battle
     b.hand=[...disciplines[style].cards.filter(id=>!discard.includes(id)),...b.hand.filter(id=>G.definition(state,id).link?.water)]
-    b.draw=[];b.discard=discard;b.spent=[];b.events=[]
+    b.draw=reserve.slice();b.discard=discard;b.spent=discard.slice();b.events=[]
   }
   function choose(key){
     if(!Object.hasOwn(disciplines,key))return

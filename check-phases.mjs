@@ -195,7 +195,7 @@ export function checkPhases(G,battle,play,cards,counters){
     play(s,id)
     assert(!b.enemies[0].violet&&!b.enemies[0].shattered)
     assert.equal(s.hp,hp)
-    assert.equal(b.heat,cards[id].move.metric==='over'?0:48)
+    assert.equal(b.heat,['over','moon'].includes(cards[id].move.metric)?0:48)
     assert.equal(b.riposte,cards[id].move.boost)
   }
   console.log('All '+bosses.length*3+' boss phases, shield deadlines, counters, overflow, vulnerability and lethal hits passed.')

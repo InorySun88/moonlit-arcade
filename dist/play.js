@@ -96,7 +96,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,ai
       return
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
-    const way=trip.map.chapel?({
+    const way=trip.map.keep?({
+      0:'北进王座厅　·　西上扶壁，东下运柩道',
+      1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
+      6:'绕井南返　·　北行寻找守陵道',
+      2:'王族墓穴　·　封门'
+    })[s.node]:trip.map.chapel?({
       0:'北上唱诗席　·　西绕回院，东下洗礼池',
       2:'悬钟下有伏兵　·　西院钟索房能切断钟索',
       7:'两翼登风琴背后，循书桥去藏书库',

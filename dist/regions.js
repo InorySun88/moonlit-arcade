@@ -25,9 +25,10 @@ export const regions=[
 })
 
 regions.push({id:cellar,name:'猩红酒窖',en:'Scarlet Cellar',tower:'',start:46,pitch:3,color:0xe77482,baseFloors:0,floors:[]})
+regions.push({id:10,name:'主塔下层',en:'Lower Keep',tower:'',start:46,pitch:3,color:0x57e6cb,baseFloors:0,floors:[]})
 // Display the approved atlas numbers without shifting campaign / checkpoint keys.
-export const districtOrder=[0,1,cellar,2,5,3,4,7,6,8].map(id=>regions[id])
-for(const r of regions)r.number=String([1,2,4,9,10,7,12,11,13,3][r.id]).padStart(2,'0')
+export const districtOrder=[0,1,cellar,2,10,5,3,4,7,6,8].map(id=>regions[id])
+for(const r of regions)r.number=String([1,2,4,9,10,7,12,11,13,3,5][r.id]).padStart(2,'0')
 
 // Indexed by campaign room ID, independent of the room's position on the avenue.
 const avenueRooms=[
@@ -114,7 +115,7 @@ export const foxHall={id:83,name:'绯月别殿',x:0,y:38,width:2,height:1,type:'
 
 // Upper galleries live in separate 3D scenes. Keep the shared editor map, ids and
 // original lift coordinates intact. All wing doors use the normal room compiler.
-export function upperGalleries(world,entry,north,chapel){
+export function upperGalleries(world,entry,north,chapel,keep){
   world.zones[0].name=regions[0].name
   world.links=world.links.filter(l=>!['portal_0_42_6_1','portal_2_24_6_29','portal_3_36_8_1','portal_4_1_5_51','portal_7_37_8_26'].includes(l.id))
   world.zones[0].rooms.push({...foxHall,role:'hall',events:[],defaultEvents:false,
@@ -177,7 +178,7 @@ export function upperGalleries(world,entry,north,chapel){
       events:(r?.events||[]).map((e,k)=>({...e,cell:center.cell+k})),defaultEvents:r?.defaultEvents??false}
   })
   // Keep the editor map intact. Narrow approach rooms offer cover between patrols.
-  world.zones.push({id:cellar,name:regions[cellar].name,rooms:Array.from(north.zones.values(),({id,name,type,cells})=>({
+  for(const {area,zones} of [north,keep])world.zones.push({id:area.id,name:area.name,rooms:Array.from(zones.values(),({id,name,type,cells})=>({
     id,name,x:0,y:id*2,width:cells.length,height:1,type,role:'hall',routes:[],terrain:{},internalPlatforms:[],events:[],
     defaultEvents:['战斗','宝箱','祭坛'].includes(type),nextCellId:cells.length+1
   }))})

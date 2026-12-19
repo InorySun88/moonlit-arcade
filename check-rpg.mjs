@@ -13,19 +13,19 @@ const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
 const newRun=(seed=782347,memory=storage)=>createJourney(world,map,memory,seed)
 // Forget only this game's current slot and backup, even with another journey still open.
 const other={...storage,theme:'night',removeItem(k){delete this[k]}}
-const retired='eclipse.moonlit.rpg.v1'
-other[retired]=other[retired+'.backup']='pre-wall save'
+const retired=['v1','v1.backup','v2','v2.backup'].map(k=>'eclipse.moonlit.rpg.'+k)
+for(const key of retired)other[key]='untouched '+key
 const active=newRun(783,other)
-assert(!active.saved&&!(retired in other)&&!(retired+'.backup' in other))
+assert(!active.saved&&!hasSave(other))
 active.begin()
 other[slot+'.backup']=other[slot]
-other[retired]='old tab'
-assert(newRun(1,other).saved&&!(retired in other)&&other[slot+'.backup']===other[slot])
+assert(newRun(1,other).saved&&other[slot+'.backup']===other[slot])
 assert(hasSave(other))
 eraseSave(other)
 active.save()
 assert(!hasSave(other)&&!newRun(783,other).saved)
 assert.equal(other.theme,'night')
+for(const key of retired)assert.equal(other[key],'untouched '+key)
 assert.throws(()=>eraseSave({...other,[slot]:'locked',removeItem(){}}))
 const j=newRun(),s=j.state
 const tile=(id,cell=1)=>map.zones.get(id).cells.find(c=>c.cell===cell)

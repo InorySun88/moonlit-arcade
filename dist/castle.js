@@ -1,4 +1,6 @@
-import {buildChapel} from './chapel.js'
+import {buildShell} from './keep-shell.js'
+import {buildHeart} from './keep-heart.js'
+import {buildChapel,finishSurvey} from './chapel.js'
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {decks,rise} from './tower.js'
@@ -40,7 +42,7 @@ const blue=0xb0c3da, pale=0xd5d7de,gray=0xa29c9a,iron=0x473b38,brass=0xad7944,eb
 const yaw=new T.Euler(0,0,0,'YXZ'),quat=new T.Quaternion(),normal=V()
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
-  const avenue=region<=1||!!layout.survey
+  const avenue=region<=1||!!layout.survey,interior=layout.chapel||layout.keep
   const rand=random(747+region*101),{surfaces:m,U}=lights, items=new Map(),lanterns=[],flames=[],beamSites=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rock=new T.DodecahedronGeometry(1,0),drum=new T.CylinderGeometry(1,1,1,10)
@@ -124,7 +126,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     cell.r2=max(cell.r2,(range+.71*cellSize)**2)
     const close=!region&&(g===kit.column||g===kit.rail)?10:17
-    const change=avenue&&proxy&&g!==arch&&g!==kit.column&&g!==kit.rail?max(layout.chapel?28:50,w*5,h*2):close
+    const change=avenue&&proxy&&g!==arch&&g!==kit.column&&g!==kit.rail?max(interior?28:50,w*5,h*2):close
     const {min:lo,max:hi}=bounds
     const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-y,y-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
     cell.parts.push({x,y,z,matrix,tint,radius,range2:range*range,lod2:change*change,full:batch(g,mat),far:proxy&&batch(proxy,mat)})
@@ -271,12 +273,15 @@ export function buildCastle(scene,layout,kit,lights){
       }
     }
   }
-  U.district.value=layout.survey?0:region
+  U.district.value=layout.keep?-1:layout.survey?0:region
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
-    [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22]][region])
+    [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38]][region])
   const stage=lights.sky.material.uniforms.stage
   const parts={scene,layout,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame}
-  if(layout.chapel){
+  const heart=layout.keep&&buildHeart(parts)
+  if(layout.keep){
+    buildShell(parts)
+  }else if(layout.chapel){
     city=true
     avenueBackdrop(parts,0)
     city=false
@@ -291,7 +296,7 @@ export function buildCastle(scene,layout,kit,lights){
     city=false
   }
   const animateGate=region===1&&innerGate(parts)
-  const animateDistrict=layout.chapel?buildChapel(parts):layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
+  const animateDistrict=heart?finishSurvey(parts,heart):layout.chapel?buildChapel(parts):layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
   const art=region&&!avenue&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,roses,box,
     cube,rock,cap,drum,disc,ring,plane,flame,petal,beacon})
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
@@ -822,7 +827,7 @@ export function buildCastle(scene,layout,kit,lights){
       if(view){
         sphere.copy(cell.ball)
         const d=sphere.center.distanceTo(pos)
-        if(d>sphere.radius+(layout.chapel?14:region?41:9)){
+        if(d>sphere.radius+(interior?14:region?41:9)){
           if(!layout.survey&&behindChapel(cell.bounds,pos,plane))continue
           sphere.radius+=3+d*.044
           if(!visible(plane))continue
@@ -831,7 +836,7 @@ export function buildCastle(scene,layout,kit,lights){
       for(const part of cell.parts){
         const d2=(part.x-pos.x)**2+(part.z-pos.z)**2+.82*(part.y-pos.y)**2
         if(d2>part.range2)continue
-        if(view&&d2>(part.radius+(layout.chapel?11:region?38:7))**2){
+        if(view&&d2>(part.radius+(interior?11:region?38:7))**2){
           sphere.center.set(part.x,part.y,part.z)
           sphere.radius=part.radius+3+sqrt(d2)*.05
           if(!visible(plane))continue

@@ -19,6 +19,40 @@ export function front(put,x,y,z,yaw=0){
     put(g,mat,x+u*a+k*b,y+v,z+k*a-u*b,w,h,d,c,yaw+r,rx,rz,far)
 }
 
+// Both sides see the same load-bearing shell in their own world frame.
+function gateNeedle({kit,m,cap,drum},p,x,y,z,r,h,c=slate,range=290){
+  p(kit.pinnacle,m.edge,x,y,z,r,h,r,c,PI/8,0,0,range)
+  p(cap,m.bronze,x,y+h,z,.131*r,.24*h,.131*r,gold,0,0,0,range)
+  p(drum,m.bronze,x,y+h*.093,z,r,.037*h,r,brass,0,0,0,Math.min(range,114))
+}
+function gateCrown(parts,p){
+  const {kit,m,cube}=parts
+  const stone=(x,y,z,w,h,d,color,range,mat=m.stone)=>p(cube,mat,x,y,z,w,h,d,color,0,0,0,range)
+  p(kit.spandrel,m.stone,0,0,.99,11.36,31.48,8.59,slate,0,0,0,612)
+  stone(0,45.341,-3.29,28.58,23.416,8.62,slate,612)
+  for(const y of [44.033,54.37,56.274])stone(0,y,-2.931,32.11,.736,9.636,ash,465,m.edge)
+  for(const s of sides){
+    stone(s*17.39,7.517,-3.064,8.08,82.24,10.6,flint,576)
+    for(const y of [.39,3.37,17.344,23.276,34.46,47.9]){
+      stone(s*17.551,y,-2.982,8.9,.616,11.508,ash,412,m.edge)
+      stone(s*17.551,y+.41,-2.982,9.268,.211,11.855,bone,339,m.edge)
+    }
+    gateNeedle(parts,p,s*17.551,48.38,-2.256,3.996,16.512)
+  }
+}
+const gateFlankSite=s=>[s*29.28,s<0?8.21:4.11,s<0?88.8:63.932]
+function gateFlank(parts,p,s,h){
+  const {kit,m}=parts
+  p(kit.plinth,m.stone,0,-28,0,8.79,h+28,8.79,slate,0,0,0,696)
+  p(kit.plinth,m.stone,0,h,0,6.482,12.729,6.482,iron,0,0,0,584)
+  gateNeedle(parts,p,0,h+12.19,0,7.779,s<0?31.08:26.41,iron,681)
+  for(const y of [0,6.73,h*.491,h*.777,h,h+12.317]){
+    const a=y>h?6.94:9.352
+    p(kit.plinth,m.edge,0,y-.791,0,a,.921,a,ash,0,0,0,512)
+    p(kit.plinth,m.edge,0,y-.927,0,a+.34,.312,a+.34,bone,0,0,0,471)
+  }
+}
+
 // Bake each finish of a moving leaf once. Only the leaf transform changes
 // during travel. Instance matrices are in world space in the castle shaders.
 function carriage(scene,x,y,z,yaw){
@@ -133,11 +167,8 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
   const plaza=front(put,0,0,threshold)
   const sill=(x,y,z,w,h,d,color=flint,range=320,mat=m.stone)=>
     plaza(cube,mat,x,y,z,w,h,d,color,0,0,0,range)
-  const needle=(p,x,y,z,r,h,c=slate,range=290)=>{
-    p(kit.pinnacle,limestone,x,y,z,r,h,r,c,PI/8,0,0,range)
-    p(cap,brasswork,x,y+h,z,.131*r,.24*h,.131*r,gold,0,0,0,range)
-    p(drum,brasswork,x,y+h*.093,z,r,.037*h,r,brass,0,0,0,Math.min(range,114))
-  }
+  const gateParts={kit,m,cube,cap,drum}
+  const needle=(...v)=>gateNeedle(gateParts,...v)
   function fluted(p,x,y,z,r,h,c=ash,far=161){
     p(kit.clusteredPier,limestone,x,y,z,r,h,r,c,0,0,0,far)
     for(const f of sides){
@@ -272,8 +303,7 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
 
   // The gatehouse reaches the underside of the wall walk. The opening is
   // continuous through the full 7.6 m depth of the boundary with the Avenue.
-  plaza(kit.spandrel,m.stone,0,0,.99,11.36,31.48,8.59,slate,0,0,0,612)
-  sill(0,45.341,-3.29,28.58,23.416,8.62,slate,612)
+  gateCrown(gateParts,plaza)
   sill(0,-13.66,-.939,37.41,27.281,12.43,slate,455)
   for(const z of [1.017,-2.663,-6.75])lancets(plaza,0,0,z,11.29,31.483,444)
   plaza(arch,limestone,0,15.167,1.876,3.662,4.194,1.93,bone,0,0,0,408)
@@ -283,15 +313,9 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
       fluted(plaza,s*x,0,k,r,h,x>13?ash:bone,349)
       needle(plaza,s*x,h,k,r*.876,7.412,flint)
     }
-    sill(s*17.39,7.517,-3.064,8.08,82.24,10.6,flint,576)
-    for(const y of [.39,3.37,17.344,23.276,34.46,47.9]){
-      sill(s*17.551,y,-2.982,8.9,.616,11.508,ash,412,limestone)
-      sill(s*17.551,y+.41,-2.982,9.268,.211,11.855,bone,339,limestone)
-    }
     window(plaza,s*17.591,4.049,2.196,1.95,12.114,false,206)
     window(plaza,s*17.591,35.193,2.243,1.629,10.751,true,352)
     for(const k of sides)fluted(plaza,s*17.535+k*2.848,34.81,2.083,.524,12.92,bone)
-    needle(plaza,s*17.551,48.38,-2.256,3.996,16.512)
     scroll(plaza,s,14.17*s,13.76,3.86,7.42,10.16,1.95)
     scroll(plaza,-s,19.157*s,20.74,3.46,5.83,7.16,1.54)
     relief(plaza,s,kit.thorn,limestone,14.618*s,24.816,3.333,5.76,7.25,1.54,bone,233)
@@ -307,7 +331,6 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
     window(plaza,x,42.564-h*.84,1.034,1.061,h,i%3===0,223)
     if(i!==4)fluted(plaza,x+1.48,34.32,1.327,.289,9.581,ash)
   }
-  for(const y of [44.033,54.37,56.274])sill(0,y,-2.931,32.11,.736,9.636,ash,465,limestone)
   for(const s of sides){
     scroll(plaza,s,0,34.24,2.99,7.114,8.225,1.62)
     relief(plaza,s,kit.thorn,limestone,.361*s,37.32,3.445,3.01,3.68,.75,ash)
@@ -324,16 +347,8 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
   // Counterforts recede in depth. Lower niches, belfry and roof are visible
   // from below and from the returning path on the north side of the wall.
   function flank(s){
-    const u=s*29.28,z=s<0?8.21:4.11,h=s<0?88.8:63.932,r=8.79
-    const p=front(put,u,0,threshold+z)
-    p(kit.plinth,m.stone,0,-28,0,r,h+28,r,slate,0,0,0,696)
-    p(kit.plinth,m.stone,0,h,0,6.482,12.729,6.482,iron,0,0,0,584)
-    needle(p,0,h+12.19,0,7.779,s<0?31.08:26.41,iron,681)
-    for(const y of [0,6.73,h*.491,h*.777,h,h+12.317]){
-      const a=y>h?6.94:9.352
-      p(kit.plinth,limestone,0,y-.791,0,a,.921,a,ash,0,0,0,512)
-      p(kit.plinth,limestone,0,y-.927,0,a+.34,.312,a+.34,bone,0,0,0,471)
-    }
+    const [u,z,h]=gateFlankSite(s)
+    gateFlank(gateParts,front(put,u,0,threshold+z),s,h)
     for(const yaw of [0,PI,-s*PI/2,s*PI/2]){
       const wall=front(put,u,0,threshold+z,yaw)
       for(const v of sides){
@@ -970,10 +985,17 @@ export function outerGate({scene,layout,kit,m,put,box,cube,plane,drum,disc,arch,
 
 // North side of the shared threshold, seen from the Avenue. The Avenue
 // supplies its street-side posts, pointed archivolts and floor medallion.
-export function innerGate({scene,layout,kit,m,cube,plane,disc,drum,cap,stage}){
+export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage}){
   const entry=layout.outerGate
   if(!entry)return ()=>{}
   const z=threshold+wallOffset,house=carriage(scene,0,0,z,PI),back=house.emit
+  // Keep solid outer masonry visible even when the close-range latch is culled.
+  const gateParts={kit,m,cube,cap,drum}
+  gateCrown(gateParts,front(put,0,0,z))
+  for(const s of sides){
+    const [x,d,h]=gateFlankSite(s)
+    gateFlank(gateParts,front(put,x,0,z+d),s,h)
+  }
   const metal=m.bronze,jade=0x305657,steel=0x232e3d
   const lift=carriage(scene,0,0,z,PI),arms=[]
   for(const s of sides){

@@ -222,7 +222,10 @@ const hitsOf=(b,id)=>b.events.filter(e=>e.type==='damage'&&e.skillOrigin==='kata
   assert(Math.abs(hits[6].raw-s.atk*1.2*1.5*1.22)<1e-6)
   assert.deepEqual(hits.slice(-2).map(h=>h.slamDamage),[11000,undefined])
   assert.equal(hits[7].combo,8)
-  assert.equal(b.turn,2,'the 11% slam crosses the 90% boss threshold after all eight hits')
+  assert.equal(b.turn,1,'the first shield does not end this manual turn')
+  assert.equal(b.shieldTurn,b.turn)
+  assert(b.events.findIndex(e=>e.type==='boss-phase')>b.events.indexOf(hits[7]),
+    'the 90% shield activates after all eight hits of the triggering card')
 }
 for(const killed of [false,true]){
   const s=oboro(['swallow'],2),b=s.battle,[a,c]=b.enemies

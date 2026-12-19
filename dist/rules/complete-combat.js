@@ -389,7 +389,7 @@ function receiveDamage(s,amount,source,opts={}){const b=s.battle;if(!b)return;
 }
 function resolveDeaths(s){const b=s.battle;while(b?.deathQueue.length){const {enemy:e,ctx}=b.deathQueue.shift();if(e.deathResolved)continue;e.deathResolved=true;record(s,'enemy-death',{target:e.instanceId,templateId:e.monsterId});b.resolvedDeaths.push(e.instanceId);b.allDefeated.push(copy(e));const cfg=monster(s,e).demoStats||monster(s,e);trigger(s,'kill',{enemy:e,card:ctx.card});for(const a of e.deathEffects||cfg.deathEffects||[]){if(a.op==='damage_player')receiveDamage(s,a.amount,e.instanceId,{skillId:'death-effect'});else effect(s,a,{source:e.instanceId});}if(e.part&&(e.parentDamage||cfg.parentDamage)){const parent=b.enemies.find(p=>p.monsterId===e.parentId);if(parent){parent.hp=Math.max(0,parent.hp-(e.parentDamage||cfg.parentDamage));if(parent.hp<=0)queueDeath(s,parent,{source:e.monsterId});}}}
 }
-function beginPhases(s){
+function beginPhases(s,continueTurn=false){
  const b=s.battle;
  // A partially broken shield and the follow-up after a break both own the rest
  // of this turn. Later crossings wait in order, one per living enemy per turn.
@@ -397,7 +397,7 @@ function beginPhases(s){
  const pending=b.enemies.filter(e=>e.hp>0&&e.thresholdQueue?.length);
  if(!pending.length)return false;
  // Changing stance is a boss action, but not an attack a parry can catch.
- if(b.isshin)G.katana.endStance(s);
+ if(b.isshin&&!continueTurn)G.katana.endStance(s);
  I.saveEnemy(s);
  for(const e of pending){
   G.court.charge(e,e.thresholdQueue.shift());
@@ -408,7 +408,7 @@ function beginPhases(s){
   const artPhase=G.bossArtPhase(s,e);rememberArt(s,e,'special');rememberArt(s,e,artPhase);
   record(s,'boss-phase',{actor:e.instanceId,artPhase,id:t.id,hp:t.hp,name:t.name,title:t.title,bonus:t.bonus,violet:e.violet});
   record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:'phase',target:e.instanceId});
-  G.log(s,e.name+' · '+Math.round(100*t.hp)+'% '+t.title+' · '+t.bonus+'。蓄力「'+t.name+'」，下回合内打破紫盾 '+e.violet+'。');
+  G.log(s,e.name+' · '+Math.round(100*t.hp)+'% '+t.title+' · '+t.bonus+'。蓄力「'+t.name+'」，下回合结束前打破紫盾 '+e.violet+'。');
   s.metrics.turns++;
  }
  I.loadEnemy(s,b.enemyIndex);
@@ -416,9 +416,10 @@ function beginPhases(s){
   G.selectEnemy(s,b.enemies.indexOf(pending[0]));
   b.focusId=pending[0].instanceId;
  }
- b.shieldTurn=++b.turn;
- b.challengeStats.turns++;
- turnStart(s);
+ if(!continueTurn)b.turn++;
+ b.shieldTurn=b.turn;
+ if(continueTurn)b.shieldCarry=true;
+ if(!continueTurn){b.challengeStats.turns++;turnStart(s);}
  I.saveEnemy(s);
  return true;
 }
@@ -434,8 +435,10 @@ function afterAction(s,ended=false){
  }
  if(!b.enemies.some(e=>e.hp>0))return b.sparring?yes():G.victory(s);
  if(b.enemies[b.enemyIndex]?.hp<=0)G.selectEnemy(s,b.enemies.findIndex(e=>e.hp>0));
- if(b.shieldTurn!==b.turn&&b.enemies.some(e=>e.hp>0&&e.thresholdQueue?.length)){
+ const phases=b.shieldTurn!==b.turn?b.enemies.filter(e=>e.hp>0&&e.thresholdQueue?.length):[];
+ if(phases.length){
   if(!ended&&!b.pendingSummonTurn){
+   if(!b.autoPhaseBoundary&&phases.every(e=>e.thresholdQueue[0].hp===.9)&&beginPhases(s,true))return yes();
    trigger(s,'turn_end',{});clockStates(s,b,'player-turn');finishHand(s);
    if(actorHP(s)<=0)return afterAction(s,true);
    if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');
@@ -672,7 +675,7 @@ function settleShields(s){
   if(b.summon&&actorHP(s)<=0)leaveSummon(s,'death');
  }
  if(b.enemies[selected]?.hp>0)G.selectEnemy(s,selected);
- delete b.shieldTurn;
+ delete b.shieldTurn;delete b.shieldCarry;
 }
 H.endTurn=s=>{
  const b=s.battle;
@@ -684,6 +687,14 @@ H.endTurn=s=>{
  const selected=b.enemyIndex,extraTurn=b.extraTurns>0&&!b.isshin;
  const spar=b.freePractice&&b.sparring&&(b.enemies[0].stage?.form||b.mirrorPractice||b.sunPractice);
  let enemyActions=0;
+ if(b.shieldTurn===b.turn&&b.shieldCarry&&b.enemies.some(e=>e.hp>0&&e.violet)){
+  // Keep the original full shield window after allowing the triggering hand to finish.
+  delete b.shieldCarry;
+  if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');
+  delete b.pendingSummonTurn;
+  b.shieldTurn=++b.turn;b.challengeStats.turns++;turnStart(s);
+  I.saveEnemy(s);return yes({forcedTurn:true});
+ }
  if(b.shieldTurn===b.turn){
   enemyActions=b.enemies.filter(e=>e.violet&&e.hp>0).length;
   settleShields(s);
@@ -769,7 +780,7 @@ function settleBoss(s,b,e){const snapshot=b.monsterData[e.monsterId],cfg=snapsho
  if(cfg.trial){const trial=s.trials[cfg.trial.id]??={stage:0};if(trial.stage===cfg.trial.stage-1){trial.stage=cfg.trial.stage;const grow=s.bossGrowth[cfg.trial.bossCard]??={level:1,cap:3,evolution:0};grow.cap=Math.max(grow.cap,cfg.trial.unlockCap);grow.evolution=Math.max(grow.evolution||0,cfg.trial.stage);}}
 }
 H.victory=s=>{const b=s.battle;if(!b)return no('没有进行中的战斗');resolveDeaths(s);if(actorHP(s)<=0){if(b.summon){leaveSummon(s,'death');if(actorHP(s)<=0)return G.defeat(s);}else return G.defeat(s);}if(b.enemies.some(e=>e.hp>0))return yes();
- if(b.waves.length){delete b.shieldTurn;trigger(s,'turn_end',{});clockStates(s,b,'player-turn');if(actorHP(s)<=0){if(b.summon)leaveSummon(s,'death');else return G.defeat(s);}if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');finishHand(s);delete b.pendingSummonTurn;const wave=b.waves.shift();b.wave++;b.enemies=wave.map(v=>makeEnemy(s,v));for(const e of b.enemies)markSeen(s,e);I.loadEnemy(s,0);b.turn++;turnStart(s);G.log(s,'第'+b.wave+'波立即开始；生命与牌区继承。');return yes({nextWave:true});}
+ if(b.waves.length){delete b.shieldTurn;delete b.shieldCarry;trigger(s,'turn_end',{});clockStates(s,b,'player-turn');if(actorHP(s)<=0){if(b.summon)leaveSummon(s,'death');else return G.defeat(s);}if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');finishHand(s);delete b.pendingSummonTurn;const wave=b.waves.shift();b.wave++;b.enemies=wave.map(v=>makeEnemy(s,v));for(const e of b.enemies)markSeen(s,e);I.loadEnemy(s,0);b.turn++;turnStart(s);G.log(s,'第'+b.wave+'波立即开始；生命与牌区继承。');return yes({nextWave:true});}
  const rewardBefore=b.rewardStart||rewardSnapshot(s);if(b.summon)leaveSummon(s,'victory');const defeated=b.allDefeated.length?b.allDefeated:b.enemies,xp=defeated.reduce((sum,e)=>sum+monsterXP(s,e),0),masteryReward=awardKillMastery(s,defeated);let gold=0;
  for(const e of defeated){if(e.part)continue;const snapshot=b.monsterData[e.monsterId],cfg=snapshot?.demoStats||snapshot||{},record=s.bestiary[e.monsterId]??={seen:1,kills:0,misses:0};record.kills++;s.metrics.kills++;
  // Generated escorts count for the journal, with partial XP and no second loot roll.

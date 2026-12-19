@@ -81,7 +81,7 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
       const next=use(dodge)
       assert.deepEqual(Array.from(next.hits,h=>h.final),Array.from(cut.hits,h=>Math.round(h.final*.8)))
       assert(next.hits.every(h=>h.shadow&&!h.slam))
-      assert(b.turn===2&&foe.violet>0)
+      assert(b.turn===1&&b.shieldTurn===b.turn&&foe.violet>0)
       verifyPiles(s)
     }
     {

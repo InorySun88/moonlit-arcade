@@ -49,7 +49,14 @@ H.playCard=(s,i,choice)=>{
 }
 const potion=G.potion
 G.potion=s=>G.combos.overheated(s.battle)?no(G.combos.heatLock):potion(s)
+// Auto keeps its conservative phase boundary; manually played chains can continue.
 H.autoTurn=s=>{
+  const b=s.battle
+  if(!b)return runAutoTurn(s)
+  b.autoPhaseBoundary=true
+  try{return runAutoTurn(s)}finally{delete b.autoPhaseBoundary}
+}
+function runAutoTurn(s){
   const b=s.battle
   if(!b)return no('尚未开战')
   if(b.summon)return prior.autoTurn(s)

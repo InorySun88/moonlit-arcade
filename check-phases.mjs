@@ -13,9 +13,13 @@ export function checkPhases(G,battle,play,cards,counters){
     e.airborne=true
     G.effect(s,{op:'damage',mult:1,hits:3},{source:'player',card:cards.katana_basic,guaranteedHit:true})
     assert(b.hp<at&&b.hp>0)
-    assert(G.afterAction(s).forcedTurn)
-    assert(!e.airborne)
-    assert.equal(b.turn,turn+1)
+    Object.assign(b,{heat:73,heatCap:400,heatUsed:19,scale:128,energy:2})
+    const ongoing=()=>structuredClone([b.hand,b.draw,b.discard,b.heat,b.heatCap,b.heatUsed,b.scale,b.energy,b.comboHits,b.cardsPlayed,b.challengeStats.turns])
+    const before=ongoing()
+    const continues=line===.9
+    assert.equal(!!G.afterAction(s).forcedTurn,!continues)
+    if(continues)assert.deepEqual(ongoing(),before)
+    assert.equal(b.turn,turn+(continues?0:1))
     assert.equal(e.stage.hp,line)
     assert.equal(e.violet,Math.ceil(e.maxhp/2))
     assert.equal(b.shieldTurn,b.turn)
@@ -32,7 +36,8 @@ export function checkPhases(G,battle,play,cards,counters){
       const t=e.stage
       assert(t.bonus&&t.name&&t.power>0&&t.hits>=1&&!t.lock)
       assert.equal(G.enemySpeed(s,e),e.speed*(1+(t.buff.speed||0)/100))
-      assert.equal(G.bossDefense(s),Math.round(e.def*(1+(t.buff.def||0)/100)))
+      assert.equal(!!e.airborne,line===.9)
+      assert.equal(G.bossDefense(s),Math.round(e.def*(1+(t.buff.def||0)/100))/(line===.9?2:1))
       assert.equal(G.enemyAttackStat(e),e.atk*(1+(t.buff.atk||0)/100))
       if(line<.9){
         const save=structuredClone(s),alt=save.battle,u=alt.enemies[0]
@@ -72,6 +77,14 @@ export function checkPhases(G,battle,play,cards,counters){
           const skill=G.intent(save).customSkill
           assert(!skill.effects?.some(a=>a.op==='shield'||line===.1&&a.op==='attack_up'))
         }
+      }
+      // The triggering hand can end without firing the charge or losing its normal full shield window.
+      if(line===.9){
+        const continued=b.turn,carryStart=b.events.length
+        assert(G.endTurn(s).ok)
+        assert.equal(b.turn,continued+1)
+        assert(b.shieldTurn===b.turn&&e.violet&&!b.shieldCarry)
+        assert(!b.events.slice(carryStart).some(x=>x.charged))
       }
       // The deadline fires before an extra turn or a single tick of cooling.
       b.heat=37;b.heatUsed=16;b.block=4;b.extraTurns=1
@@ -153,7 +166,7 @@ export function checkPhases(G,battle,play,cards,counters){
     try{G.rng=()=>.5;hit(s,e.maxhp*.95+e.def*.5)}finally{G.rng=rng}
     const left=b.hp
     assert(left>0&&left<.1*b.maxhp)
-    assert(G.afterAction(s).forcedTurn)
+    assert(!G.afterAction(s).forcedTurn)
     for(const line of [.9,.4,.1]){
       assert.equal(e.stage.hp,line)
       assert.equal(e.hp,left)
@@ -190,6 +203,7 @@ export function checkPhases(G,battle,play,cards,counters){
   for(const id of counters){
     const s=fight('lord_0',cards[id].move.school),b=s.battle
     cross(s,.9)
+    assert(G.endTurn(s).ok&&!b.shieldCarry&&b.shieldTurn===b.turn)
     b.heat=48;b.heatUsed=20
     const dodge=cards[id].move.metric==='dodge'
     if(dodge)b.moon=100

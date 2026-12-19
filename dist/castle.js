@@ -489,8 +489,22 @@ export function buildCastle(scene,layout,kit,lights){
     if(up)flight({x:b,z,base:h,h:h+rise,dx:1,dz:0,length:b-a,count:28,angle:PI/2,width:d-c,large:true})
     else slab(x,h,z,b-a,d-c)
   }
+  // The grid wall reserves two shoulders at each of the four deck exits;
+  // only the middle 3.8 m is a crossing. The ground-floor west shoulder
+  // is already the north rail of the left-hand landing.
+  for(const e of layout.walls){
+    if(!e.exit)continue
+    for(const sign of [-1,1]){
+      if(e.cell.id===0&&sign<0)continue
+      const a=sign*1.9,b=sign*half
+      rail(e.x+a*e.nz,e.z-a*e.nx,e.h,e.x+b*e.nz,e.z-b*e.nx)
+    }
+  }
   for(let i=0;i<4;i++){
     const y=rise*i
+    // Guard the recessed edges, not the bridge mouth or the usable stair ends.
+    for(const x of [1.9,9.06])rail(x,11.4,y,x,13.28)
+    if(i===0)rail(9.06,19.28,y,9.06,23.56)
     rail(1.9,13.28,y,9.06,13.28)
     rail(1.9,17.12,y,9.06,17.12)
     if(i===3)rail(1.9,19.28,y,1.9,23.56)

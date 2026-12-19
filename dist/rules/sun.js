@@ -2,6 +2,7 @@ import {G} from './katana-schools.js'
 import {venting} from './lotus.js'
 
 export const finishTypes={
+  lanterns:{name:'绯蝶·万灯',cost:'清空满槽',badge:'清槽'},
   fixed:{name:'升温终结',cost:'升温100%',badge:'+100'},
   shatter:{name:'终结技',cost:'排热50%',badge:'排50'},
   limit:{name:'连续升温',cost:'每击升温15%至上限',badge:'满热',step:15},
@@ -12,7 +13,7 @@ export const finishTypes={
 export function fee(b,d){
   const m=d.move
   const used=venting(b,d)?m.heat:m.finish==='use'?finishTypes.use.step:m.obsidian&&b.sun===100?50:m.use
-  const amount=used||finishTypes[m.finish]?.step||m.heat
+  const amount=(used||finishTypes[m.finish]?.step||m.heat)/(m.school==='swarm'&&b.moon===100?2:1)
   const change=b.dawnFees?.[d.id],changed=!!change,reserve=changed?change==='vent':!!used
   const mode=!amount?'none':reserve?b.sun===100?'solar':'vent':b.moon===100?'cool':'heat'
   return {amount,mode,reserve,changed}
@@ -180,6 +181,22 @@ export function planHeat(b,m,price,amount,pick){
     p.channel=sequence(b,m,price,amount)
     Object.assign(p,p.channel.frames.at(-1))
   }else pay(p,price.mode,amount,b.heatCap)
+  if(m.school==='swarm'){
+    const sun=b.sun===100,moon=b.moon===100
+    if(m.finish){
+      p.lanterns=[]
+      if(sun){p.sun=0;p.lanterns.push('hot')}
+      if(moon){p.moon=0;p.lanterns.push('cold')}
+      p.note=p.lanterns.map(side=>side==='hot'?'热切5张':'冷切5张').join(' · ')
+    }else{
+      const hits=m.chase?b.lastHits?.[b.enemies[b.enemyIndex].instanceId]||0:m.hits||1
+      p.hits=hits*(sun?2:1)
+      if(m.wings){p.sun=Math.min(100,b.sun*2);p.moon=Math.min(100,b.moon*2)}
+      if(m.drain&&moon)p.lifesteal=m.drain
+      if(m.counter||m.drain&&sun)p.forceCrit=true
+    }
+    return p
+  }
   if(m.school!=='twilight'||pick?.fizzle)return p
   if(m.dawn||m.eclipse||m.obsidian)p.sun=Math.min(100,b.sun+price.amount)
   if(m.dawn&&!b.sun){

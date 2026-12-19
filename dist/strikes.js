@@ -19,7 +19,7 @@ export function drawLength(t){
 // Each row follows the school's practice order.
 const sequences={
   twilight:'cross guard rise spin guard ward wheel plunge flurry',
-  swarm:'flurry cross guard spring wheel spin vault flurry dive',
+  swarm:'cross spin slip flurry hook wheel flurry cross flurry spin',
   sleight:'cross hook flurry wheel guard spin ward rise guard flurry',
   oath:'cleave crush rise guard sweep ward cross spin plunge',
   zenith:'rise dive ward guard sweep cross vault spin plunge',
@@ -118,7 +118,7 @@ export function score(c){
     if(id==='katana_retreat')impact=.294
     if(id==='katana_isshin')impact=.473
   }
-  if(c.channel)pace=min(pace,2.7/max(1,(c.hits.at(-1)?.hit||1)-1))
+  if(c.channel||c.style==='swarm')pace=min(pace,2.7/max(1,(c.hits.at(-1)?.hit||1)-1))
   let step=0
   for(const [i,h] of c.hits.entries()){
     const prev=c.hits[i-1]

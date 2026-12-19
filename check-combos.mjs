@@ -84,8 +84,8 @@ function play(s,id){
 assert.equal(schools.length,24)
 assert.equal(keys.length,8)
 const all=schools.flatMap(key=>disciplines[key].cards)
-assert.equal(new Set(all).size,215)
-for(const key of schools)assert.equal(disciplines[key].cards.length,['lotus','mirror'].includes(key)?8:key==='sleight'?10:9)
+assert.equal(new Set(all).size,216)
+for(const key of schools)assert.equal(disciplines[key].cards.length,['lotus','mirror'].includes(key)?8:['sleight','swarm'].includes(key)?10:9)
 const finishes=all.filter(id=>cards[id].move.finish)
 assert.equal(finishes.length,24)
 for(const key of [...schools,...keys]){
@@ -96,6 +96,16 @@ for(const key of [...schools,...keys]){
 }
 for(const id of all){
   const d=cards[id],m=d.move,rule=cardRule(d)
+  if(m.school==='swarm'){
+    const i=disciplines.swarm.cards.indexOf(id)
+    const cost=['升温20%','升温24%','升温30%','升温32%','排热20%','升温20%','排热30%','排热20%','排热40%','清空满槽'][i]
+    assert(rule.label.endsWith(cost),id)
+    assert.deepEqual([d.cost,d.gate,d.heat,m.heat],[0,0,m.heat,[20,24,30,32,0,20,0,0,0,0][i]])
+    assert.equal(!!m.counter,i===2)
+    assert.equal(!!m.finish,i===9)
+    assert(!m.lift&&!m.slam&&!m.cooling)
+    continue
+  }
   if(m.school==='sleight'){
     const i=disciplines.sleight.cards.indexOf(id)
     const cost=['升温25%','升温25%','排热20%','升温20%','消耗全部热量和月影','排热15%','升温15%','升温25%','无费用','每击排热10%'][i]
@@ -130,7 +140,11 @@ for(const id of all.filter(id=>cards[id].move.use)){
   const i=index(s,id)
   if(school==='mirror')G.mirror.summon(s)
   if(cards[id].move.drop)b.moon=10
-  b.heat=60;b.heatUsed=b.heat-use+1
+  if(school==='swarm'){
+    b.moon=100
+    b.lastHits={[b.enemies[0].instanceId]:1}
+  }
+  b.heat=60;b.heatUsed=b.heat-(school==='swarm'?use/2:use)+1
   assert.match(G.cardReason(s,i),/差1%/)
   assert(!forecast(b,cards[id],G.combos.plan(s,cards[id],i)).includes('→'))
   assert(!G.playCard(s,i).ok)
@@ -518,17 +532,19 @@ for(const id of all.filter(k=>cards[k].move.counter)){
   }
   b.atb=1000;delete b.plannedIntent
   Object.assign(b,{swaps:1,heat:164,heatCap:200,heatUsed:60,block:22,focus:42,coolingBuff:30})
+  const dodge=d.move.metric==='dodge'
+  if(dodge)b.sun=100
   const bonus=G.combos.plan(s,d,0).counterBonus
   const hp=s.hp
   play(s,id)
   assert.equal(s.hp,hp)
   const blade=['over','moon'].includes(d.move.metric)
-  assert.deepEqual([b.heat,b.heatCap,b.heatUsed,b.focus,b.coolingBuff],blade?[0,200,0,42,30]:[164,200,60,42,30])
-  assert.equal(bonus,({katana_isshin:164,arts_oath_6:b.block*2,arts_twilight_7:0,arts_sleight_5:0})[id])
+  assert.deepEqual([b.heat,b.heatCap,b.heatUsed,b.focus,b.coolingBuff],blade?[0,200,0,42,30]:[dodge?194:164,200,60,42,30])
+  assert.equal(bonus,({katana_isshin:164,arts_oath_6:b.block*2,arts_twilight_7:0,arts_sleight_5:0,arts_swarm_3:0})[id])
   assert(!b.events.some(e=>e.type==='cooling'))
   assert.equal(b.turn,2)
   assert.equal(b.riposte,d.move.boost)
-  assert.equal(b.comboHits,2)
+  assert.equal(b.comboHits,dodge?6:2)
   assert(b.enemies.every(e=>!e.airborne&&!e.oboroMarks))
   assert.equal(b.events.filter(e=>e.type==='enemy-windup').length,1)
   const p=G.combos.plan(s,cards[disciplines[d.move.school].cards[0]],0)
@@ -599,6 +615,7 @@ for(const key of schools){
     assert(!G.combos.reason(s,d))
   }
   if(key==='sleight'){assert(cards[disciplines[key].hero].move.drop);continue}
+  if(key==='swarm')b.sun=100
   Object.assign(b,{heat:89,heatCap:200,heatUsed:35,swaps:1})
   const id=disciplines[key].hero,d=cards[id],m=d.move
   const p=G.combos.plan(s,d,index(s,id))
@@ -606,6 +623,12 @@ for(const key of schools){
   play(s,id)
   assert.equal(b.turn,1)
   const strikes=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id&&e.source==='player'&&!e.shadow)
+  if(key==='swarm'){
+    assert.deepEqual([strikes.length,b.sun,b.moon,b.heat,b.heatUsed],[0,0,0,89,35])
+    assert.equal(b.events.find(e=>e.type==='lanterns').order.length,5)
+    assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
+    continue
+  }
   assert.equal(strikes.length,p.hits)
   if(m.ignition)assert.deepEqual([b.heat,b.heatUsed,p.hits],[289,35,2])
   else if(m.finish==='fixed')assert.deepEqual([b.heat,b.heatUsed],[189,35])
@@ -626,6 +649,8 @@ checkMirror({G,battle,disciplines,verifyPiles})
 checkLotus({G,battle,disciplines,verifyPiles,forecast})
 checkSun({G,battle,disciplines,verifyPiles,forecast})
 checkMoon({G,battle,disciplines,verifyPiles,forecast,pendingCharge})
+const {checkSwarm}=await import('./check-swarm.mjs')
+checkSwarm({G,battle,disciplines,verifyPiles,forecast,index})
 const {checkExpansion}=await import('./check-expansion.mjs')
 checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule})
 checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter))
@@ -657,7 +682,7 @@ for(const key of [...schools,...keys]){
           const safe=blind?choices:choices.filter(j=>{
             const m=hand[j].move
             const switching=swap&&!transfers
-            if(!m?.seedHeat&&!(m?.power&&(m.school==='sleight'||m.school==='twilight'&&(switching||m.chilian&&b.moon))))return true
+            if(!m?.seedHeat&&!(m?.power&&(m.school==='sleight'||m.school==='swarm'&&switching||m.school==='twilight'&&(switching||m.chilian&&b.moon))))return true
             const p=G.combos.plan(s,hand[j],j)
             return !p.overheat&&!(p.moon===100&&b.moon<100&&(switching||p.heat===p.heatUsed&&!p.sun))
           })
@@ -718,6 +743,11 @@ for(const key of [...schools,...keys]){
           assert(b.clones.length||b.events.slice(n).some(e=>e.type==='mirror-lost'))
           if(transfers)after++
           else attacks++
+        }else if(d.move?.finish==='lanterns'){
+          const events=b.events.slice(n),order=events.find(e=>e.type==='lanterns').order
+          assert.equal(order.length,5*((sun===100)+(moon===100)))
+          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,sun===100?0:sun,moon===100?0:moon])
+          finished=events.some(e=>e.type==='damage'&&order.includes(e.skillOrigin)&&e.final>0)
         }else if(d.move?.power){
           const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
           if(d.move.drop&&ready){

@@ -98,7 +98,7 @@ export function castLotus(s,m,p,strike){
       G.selectEnemy(s,next)
     }
     const hot=b.heat>=50
-    if(!p.as){
+    if(!p.as&&!p.choice?.borrowed){
       if(p.vent){
         if(p.price.mode==='solar')b.heat=Math.min(500,b.heat+m.heat)
         else{
@@ -110,7 +110,7 @@ export function castLotus(s,m,p,strike){
     }
     strike(i,hot&&p.hotPower?p.hotPower:!hot&&p.coldPower?p.coldPower:p.power)
     cast=i
-    if(!p.vent&&(p.as||p.price.mode==='cool'?i<p.casts:b.heat<b.heatCap)){
+    if(!p.vent&&(p.as||p.choice?.borrowed||p.price.mode==='cool'?i<p.casts:b.heat<b.heatCap)){
       for(const e of b.enemies)if(e.hp>0)e.lotusSeeds=sow(e,1)
     }
   }

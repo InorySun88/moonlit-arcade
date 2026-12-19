@@ -79,7 +79,7 @@ const first=run=>{
 first(j)
 // First launch and a pre-collection save, including its separate rollback inventory.
 const mainCards=Object.values(catalog.cards).filter(G.arsenal.isLegal)
-assert.equal(mainCards.length,318)
+assert.equal(mainCards.length,319)
 function collection(state){
   for(const d of mainCards){
     if(d.id!=='link_reset')assert(state.souls.red[d.id]>=Math.max(3,d.copies||0),d.id)
@@ -90,7 +90,7 @@ function collection(state){
 collection(s)
 assert.deepEqual([...s.deck],G.arsenal.mixed.katana)
 assert.equal(s.souls.red.katana_basic,15)
-assert.equal(Object.keys(s.souls.red).length,317)
+assert.equal(Object.keys(s.souls.red).length,318)
 const legacy=JSON.parse(storage[slot])
 for(const prev of [legacy.state,legacy.state.checkpoint]){
   delete prev.arcadeCollection
@@ -679,8 +679,8 @@ function frame(){
   assert(camera.matrixWorld.elements.every(Number.isFinite))
   return view
 }
-function idle(){
-  for(let n=0;n<300&&duel.locked;n++)frame()
+function idle(frames=300){
+  for(let n=0;n<frames&&duel.locked;n++)frame()
   assert(!duel.locked);frame()
 }
 duel.begin({beat:c=>beats.push(c),hit:(h,p)=>{assert(p.toArray().every(Number.isFinite));hits.push(h)},boost(){},complete(){}})
@@ -768,23 +768,26 @@ duel.run(turn.events,{type:'endTurn'});idle()
 assert.equal(lord.state.battle.enemies[0].violet,0)
 duel.close()
 assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
-// 蝶群 resonance should announce both shield and focus on the same beat.
-const guard=newRun(12,null),bonuses=[]
+// 翼展 only gains 烈日 after its own two hits. Both 天际 criticals can then heal.
+const guard=newRun(12,null),bonuses=[],butterfly=[]
 guard.begin();assert(guard.dispatch({type:'armWeapon',family:'daggers'}).ok)
 assert(guard.dispatch({type:'katanaPreset',key:'swarm',family:'daggers'}).ok)
 go(43,1,guard);assert(guard.interact().ok)
 duel=createCombat(guard)
-duel.begin({beat(){},hit(){},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
+duel.begin({beat(){},hit(h){butterfly.push(h)},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
 duel.skip()
-assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.swarm.cards[2])),/需排热10%，差10%/)
-for(const id of [disciplines.swarm.cards[0],disciplines.swarm.cards[2]]){
+assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.swarm.cards[2])),/烈日或寒月/)
+Object.assign(guard.state.battle,{sun:50,moon:100,heat:60})
+guard.state.hp=50
+for(const id of [disciplines.swarm.cards[5],disciplines.swarm.cards[4]]){
   const play=act('play',choose(guard.state,id),guard)
   assert(play.ok,play.reason)
   duel.run(play.events,{type:'play'});idle()
 }
-assert.deepEqual([guard.state.battle.heat,guard.state.battle.heatUsed],[12,10])
-assert(bonuses.some(([,type,n])=>type==='shield'&&n>0))
-assert(bonuses.some(([,type,n])=>type==='charge'&&n===25))
+assert.deepEqual([guard.state.battle.heat,guard.state.battle.heatUsed],[60,0])
+assert.equal(butterfly.filter(h=>h.type==='damage').length,4)
+assert.equal(butterfly.filter(h=>h.type==='heal').length,2)
+assert(!bonuses.some(([,type])=>type==='charge'))
 assert(bonuses.every(([,type,n])=>Number.isFinite(n)),JSON.stringify(bonuses))
 duel.close()
 console.log('Third-person view, first-person option, five forms, portrait framing, saved stair height, stacked buffs and phase transitions passed.')
@@ -992,7 +995,7 @@ for(const [style,d] of Object.entries(disciplines)){
     assert(!result.events.some(e=>e.type==='cast-interrupted'))
     if(id==='katana_isshin')assert(result.events.some(e=>e.type==='evade'))
     duel.run(result.events,action)
-    idle()
+    idle(catalog.cards[id].move.finish==='lanterns'?1500:300)
     for(const hand of [hero.grip,hero.offhand]){
       hand.updateWorldMatrix(true,false)
       assert(hand.matrixWorld.elements.every(Number.isFinite),id)
@@ -1015,11 +1018,11 @@ const grounded={type:'play',index:disciplines.oboro.cards.indexOf('katana_swallo
 duel.run(drill.dispatch(grounded).events,grounded);idle()
 duel.close()
 assert.equal(weapons.size,8)
-assert.equal(skills.size,215)
+assert.equal(skills.size,216)
 for(const id of skills)if(catalog.cards[id].move.finish)assert(portraits.has(id),id)
-assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,215)
+assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,216)
 assert.equal(JSON.stringify(field.state),savedBefore)
-console.log('All 215 skills and 24 finisher portraits rendered without changing the campaign.')
+console.log('All 216 skills and 24 finisher portraits rendered without changing the campaign.')
 
 import {checkCastle,enterCity} from './check-castle.mjs'
 checkCastle(newRun,world,slot,G)

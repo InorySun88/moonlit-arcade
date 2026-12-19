@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict'
+
+export function checkSun({G,battle,disciplines,verifyPiles,comboClock,forecast}){
+  const A=G.arsenal,{cards}=G.getContent(),school=disciplines.twilight.cards
+  const [dawn,offering,eclipse,sea,fence,edict,blade,obsidian,chilian]=school
+  assert.deepEqual(Array.from(school,id=>cards[id].name),['双曙','祭晨','日蚀','日海','金篱','急火令','反刃','曜石','日影·赤练'])
+  function setup(ids,heat=0,heatUsed=0,sun=0,moon=0){
+    const s=battle('twilight',71,2),b=s.battle
+    s.hp=s.maxhp=1000;s.atk=100;s.crit=0
+    Object.assign(b,{heat,heatUsed,sun,moon})
+    b.draw.push(...b.hand.splice(0))
+    const hand=ids.map(id=>A.seek(s,d=>d.origin===id))
+    assert(hand.every(Boolean))
+    return {s,b,hand}
+  }
+  const balance=b=>[b.heat,b.heatUsed,b.sun,b.moon]
+  function cast(s,uid,choice){
+    const b=s.battle,i=b.hand.indexOf(uid),d=G.definition(s,uid),from=b.events.length
+    assert(i>=0,uid)
+    assert.equal(G.cardReason(s,i),'',d.name)
+    const p=G.combos.plan(s,d,i,choice)
+    assert(!p.invalid,p.invalid)
+    assert(forecast(b,d,p))
+    const result=G.playCard(s,i,choice)
+    assert(result.ok,d.name+' '+result.reason)
+    if(!d.link)assert.deepEqual(balance(b),balance(p),d.name)
+    assert.equal(b.heatCap,p.heatCap)
+    const hits=Array.from(b.events.slice(from)).filter(e=>e.type==='damage'&&e.skillId===uid&&!e.shadow)
+    if(d.move?.power){
+      assert.equal(hits.length,p.hits*(p.targetMode==='all'?2:1),d.name)
+      for(const h of hits){
+        const share=d.move.sea&&h.hit>1?.25:1
+        assert(Math.abs(h.raw-G.actorAtk(s)*p.power/100*share)<1e-6,d.name)
+      }
+    }
+    return {p,hits}
+  }
+  {
+    const {s,b,hand:[first,next,stone,end]}=setup([dawn,dawn,obsidian,sea])
+    assert.equal(cast(s,first).hits.length,2)
+    assert.deepEqual(balance(b),[25,0,50,0])
+    assert.equal(cast(s,next).hits.length,1)
+    assert.deepEqual(balance(b),[50,0,75,0])
+    cast(s,stone)
+    assert.deepEqual(balance(b),[50,25,100,0])
+    const {p}=cast(s,end)
+    assert.deepEqual([p.base,p.hits,b.lastBase,b.strikes,b.heatCap],[220,23,1430,4,100])
+    assert.deepEqual(balance(b),[500,25,0,0])
+    assert(b.enemies.every(e=>e.airborne))
+    assert.equal(G.combos.reason(s,cards[obsidian]),'')
+    verifyPiles(s)
+  }
+  for(const [h,u,n,base,hits,end,used,left] of [
+    [100,0,100,220,20,500,0,0],[40,20,80,90,24,500,40,0],
+    [500,491,80,90,1,500,500,0],[51,10,75,90,3,51,51,95]
+  ]){
+    const {s,b,hand:[id]}=setup([sea],h,u,n,100)
+    const {p}=cast(s,id)
+    assert.deepEqual([p.base,p.hits,...balance(b)],[base,hits,end,used,left,100])
+    if(n===80)assert.deepEqual(balance(p.channel.frames[1]),[h,used,100,100])
+  }
+  for(const n of [74,75]){
+    const {s,b,hand:[id]}=setup([eclipse],50,20,n,40)
+    s.hp=200
+    const {p}=cast(s,id)
+    assert.deepEqual([p.base,b.enemies.filter(e=>e.airborne).length,s.hp,...balance(b)],n===75?
+      [150,2,600,50,45,0,100]:[100,1,200,50,45,99,40])
+  }
+  for(const h of [74,75]){
+    const {s,b,hand:[stone,id]}=setup([obsidian,dawn],h,30,100,100)
+    cast(s,stone)
+    assert.deepEqual(balance(b),[h+50,30,100,100])
+    cast(s,id)
+    assert.deepEqual(balance(b),[h+25,30,100,100])
+    assert.equal(G.combos.overheated(b),h===75)
+  }
+  {
+    const {s,b,hand:[id]}=setup([dawn])
+    s.souls.gray.gray_blood=1;s.graySlots=['gray_blood']
+    cast(s,id)
+    assert.deepEqual(balance(b),[22,0,50,0]) // Charge uses the printed cost.
+  }
+  {
+    const {s,b,hand:[id]}=setup([chilian],60,50,50,80)
+    const {p,hits}=cast(s,id)
+    assert.deepEqual(p.channel.frames.slice(1).map(balance),[
+      [70,50,40,90],[80,50,30,100],[60,40,20,100],[40,30,10,100],[20,20,0,100]])
+    assert.deepEqual([p.base,hits.length,b.lastBase,b.strikes],[60,5,300,1])
+    assert(hits.every(h=>h.target===b.enemies[0].instanceId))
+    assert(G.combos.reason(s,cards[chilian]))
+  }
+  for(const [n,hits,heat,used] of [[7,1,43,0],[25,3,5,0],[100,10,0,0]]){
+    const {s,b,hand:[id]}=setup([chilian],60,4,n,100)
+    assert.equal(cast(s,id).hits.length,hits)
+    assert.deepEqual(balance(b),[heat,used,0,100])
+  }
+  for(const h of [100,480]){
+    const {s,b,hand:[stone,counter]}=setup([obsidian,blade],h,50,100,100)
+    for(const e of b.enemies){
+      const data=b.monsterData[e.monsterId]
+      ;(data.demoStats||data).randomSkills=[{id:'attack',name:'试招',power:1,hits:3}]
+      e.atb=1000;delete e.plannedIntent
+    }
+    b.atb=1000;delete b.plannedIntent
+    cast(s,stone)
+    const heat=h===100?150:500,atk=h===100?100:130
+    assert.deepEqual([...balance(b),G.actorAtk(s)],[heat,50,100,100,atk])
+    if(heat===500)for(const id of [sea,eclipse,obsidian])assert.match(G.combos.reason(s,cards[id]),/500/)
+    const {p,hits}=cast(s,counter)
+    assert.equal(p.returnPower,heat)
+    assert(p.forceCrit&&hits.length===2&&hits.every(e=>e.critical&&e.raw===atk*heat/100))
+    assert(b.events.some(e=>e.type==='parry'))
+    assert.deepEqual([...balance(b),b.turn,b.obsidian,G.actorAtk(s)],[0,0,0,100,2,0,100])
+  }
+  for(const [n,u,h,shield] of [[100,0,50,400],[100,80,80,400],[74,0,150,200]]){
+    const {s,b,hand:[id]}=setup([fence],150,u,n,40)
+    cast(s,id)
+    assert.deepEqual([...balance(b),b.block],[h,u,0,40,shield])
+  }
+  {
+    const {s,b,hand:[offer,first,second]}=setup([offering,obsidian,obsidian])
+    for(const path of [[offer],[first,second],['missing'],[]])assert(!G.playCard(s,0,path).ok)
+    assert.deepEqual([...b.hand],[offer,first,second])
+    cast(s,offer,[second])
+    assert.deepEqual(Object.keys(b.dawnFees),[second])
+    assert(G.cardReason(s,b.hand.indexOf(first)))
+    cast(s,second)
+    assert.deepEqual(balance(b),[25,0,25,0])
+    assert(A.seek(s,d=>d.id===second,{recover:true}))
+    cast(s,second)
+    assert.deepEqual(balance(b),[25,25,50,0])
+    verifyPiles(s)
+  }
+  for(const [h,u,n,m,hits,end] of [[0,0,0,0,5,100],[75,30,100,100,3,30],[50,50,100,100,1,50]]){
+    const {s,b,hand:[offer,id]}=setup([offering,sea],h,u,n,m)
+    cast(s,offer) // No UID supplied by the automatic player.
+    assert.deepEqual(balance(b),[h,u,n,m])
+    const {p}=cast(s,id)
+    assert(p.price.changed)
+    assert.deepEqual([p.hits,...balance(b)],[hits,end,u,n?0:20,m])
+  }
+  {
+    const {s,b,hand:[offer,id]}=setup([offering,dawn])
+    cast(s,offer,id)
+    assert(b.discard.includes(id)&&b.spent.includes(id))
+    assert.deepEqual(balance(b),[0,0,25,0])
+    verifyPiles(s)
+  }
+  for(const [sacrifice,h,u,end] of [[obsidian,150,60,60],[sea,500,25,400]]){
+    const {s,b,hand:[order,id,wrong]}=setup([edict,sacrifice,dawn],h,u)
+    b.sun=1;assert(G.cardReason(s,0))
+    b.sun=0;b.heat=99;assert(G.cardReason(s,0))
+    b.heat=h;assert(!G.playCard(s,0,[wrong]).ok)
+    cast(s,order,id)
+    assert(b.discard.includes(id)&&b.spent.includes(id))
+    assert.deepEqual(balance(b),[end,u,0,0])
+  }
+  for(const link of ['link_weapon_greatsword','link_style_forge']){
+    const {s,b,hand:[id]}=setup([link],74,30,100,100)
+    cast(s,id)
+    const used=cards[link].link.keep?30:0
+    assert.deepEqual([...balance(b),b.heatCap],[74,used,100,100,200])
+    const aid=b.hand.find(k=>G.definition(s,k).move?.use)
+    const amount=G.definition(s,aid).move.use
+    cast(s,aid)
+    assert.deepEqual(balance(b),[74+amount,used,100,100])
+    const attack=b.hand.find(k=>A.starter(G.definition(s,k)))
+    cast(s,attack)
+    assert.deepEqual(balance(b),[Math.max(used,74+amount-G.definition(s,attack).move.heat),used,100,100])
+    comboClock(()=>b).elapse(2)
+    assert.equal(b.sun+b.moon,200)
+    assert(G.endTurn(s).ok)
+    assert.deepEqual(balance(b),[0,0,0,0])
+    verifyPiles(s)
+  }
+  {
+    const {s,b,hand:[first,next]}=setup([dawn,dawn])
+    G.mirror.summon(s)
+    cast(s,first);cast(s,next)
+    assert(b.events.some(e=>e.type==='damage'&&e.shadow))
+    assert.deepEqual(balance(b),[50,0,75,0])
+  }
+  {
+    const s=battle('twilight',2,1,null,s=>s.loadouts.daggers=s.loadouts.daggers.filter(id=>id!==dawn))
+    const b=s.battle,open=b.hand.findIndex(id=>G.definition(s,id).move?.offering)
+    assert(open>=0&&G.playCard(s,open).ok)
+    assert(b.hand.some((id,i)=>G.definition(s,id).move?.power&&!G.cardReason(s,i)))
+    verifyPiles(s)
+  }
+  {
+    const s=battle('coil'),b=s.battle
+    b.moon=100
+    b.draw.push(...b.hand.splice(0))
+    for(const id of disciplines.coil.cards.slice(0,2))assert(A.seek(s,d=>d.origin===id))
+    b.cadence=[{k:'coil',name:disciplines.coil.cards[1],n:1}]
+    for(const id of b.hand)b.played[G.katana.origin(s,id)]=true
+    assert.equal(G.cardReason(s,0),'')
+    assert.notEqual(G.combos.hint(s,true),0,'Auto must not loop on free 回环 returns')
+  }
+  {
+    const {s,b,hand:[id,offer,stone]}=setup([dawn,offering,obsidian],30,10)
+    delete b.sun;delete b.moon;delete b.dawnFees
+    b.phase=-1;b.cadence=[{k:'twilight'}]
+    b.cardData[id]={...b.cardData[id],name:'旧牌',move:{school:'twilight',phase:1}}
+    const loaded=G.migrate(JSON.parse(JSON.stringify(s))),active=loaded.battle
+    assert.deepEqual(balance(active),[30,10,0,0])
+    assert.equal(G.definition(loaded,id).name,'双曙')
+    assert(!('phase' in active)&&!active.cadence.length)
+    assert.deepEqual([...active.hand],[id,offer,stone])
+    cast(loaded,offer,stone)
+    const restored=G.migrate(JSON.parse(JSON.stringify(loaded)))
+    assert(restored.battle.dawnFees[stone])
+    assert(G.endTurn(restored).ok)
+    assert(!restored.battle.dawnFees[stone])
+    verifyPiles(restored)
+  }
+  console.log('日影 9 张，双槽转换、选牌、逐击预览、反击、分身、换武与读档通过')
+}

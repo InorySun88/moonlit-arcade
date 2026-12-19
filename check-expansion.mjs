@@ -18,12 +18,12 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const schools=Object.keys(disciplines)
   assert.equal(new Set(schools.map(k=>sigils[k])).size,24)
   for(const k of schools){
-    if(['oboro','lotus','mirror'].includes(k)){
+    if(['oboro','lotus','mirror','twilight'].includes(k)){
       assert(!emblems[k])
       for(const id of disciplines[k].cards){
         const d=cards[id]
         assert.equal(cardRule(d).chain,'')
-        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,k==='mirror'?d.move.call||d.move.shatter?3:0:d.move.use?0:3)
+        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,k==='twilight'?d.move.power&&!d.move.chilian?3:0:k==='mirror'?d.move.call||d.move.shatter?3:0:d.move.use?0:3)
       }
       continue
     }
@@ -194,5 +194,5 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const full=structuredClone(unlocked)
   full.items.length=G.gearCapacity
   assert(!G.relics.forge(full,'relic_bow_1').ok&&full.gold===unlocked.gold)
-  console.log('Oboro, Lotus and Mirror rules, 21 school chains, 127 encounters, 160 weapons, 249 mastery rewards, 9 transformations and 180 exclusive skills passed.')
+  console.log('Oboro, Lotus, Mirror and Sunshadow rules, 20 school chains, 127 encounters, 160 weapons, 249 mastery rewards, 9 transformations and 180 exclusive skills passed.')
 }

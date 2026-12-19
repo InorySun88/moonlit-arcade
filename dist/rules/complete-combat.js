@@ -38,7 +38,7 @@ function definition(s,id){
 function actorHP(s){return s.battle?.summon?s.battle.summon.hp:s.hp;}
 function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=s.battle?.sparring?Math.max(1,hp):hp;}
 function actorMax(s){return s.battle?.summon?s.battle.summon.maxhp:s.maxhp;}
-function actorAtk(s){return s.battle?.summon?.atk??(s.battle?.morph?Math.round(s.atk*1.25):s.atk);}
+function actorAtk(s){const b=s.battle;return b?.summon?.atk??Math.round(s.atk*(b?.morph?1.25:1)*(1+(b?.obsidian||0)/100));}
 // A cost never counts as taking damage. Quote it before committing either resource.
 function lifePayment(s,amount,clone){
  const shield=Math.min((clone||s.battle).block,amount),hp=amount-shield;
@@ -119,11 +119,7 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
  for(let hit=1;hit<=(e.hits||1);hit++){
   const finalCut=e.finalPower&&hit===e.hits;
   if(finalCut&&!fixed.some(t=>t.hp>0&&t.airborne))break;
-  if(e.channel&&!e.channel.free){
-   const c=e.channel;
-   if(c.using)b.heatUsed=Math.min(c.heat,c.used+c.step*hit);
-   else b.heat=Math.min(c.cap,c.heat+c.step*hit);
-  }
+  if(e.channel&&!e.channel.free)Object.assign(b,e.channel.frames[hit]);
   const targets=T.mode(e)==='random_each'?T.choose(b.enemies,e,selected,()=>G.rng(s)):fixed;
   const visible=targets.filter(t=>t.hp>0);if(visible.length&&ctx.card&&!ctx.dot&&(!ctx.source||ctx.source==='player'||ctx.source===ctx.card.id||ctx.source===ctx.card.origin))record(s,'skill-impact',{skillId:ctx.card.id,skillOrigin:ctx.card.origin||ctx.card.effect||ctx.card.id,targetMode:T.mode(e),targets:visible.map(t=>t.instanceId),hit:e.cast||hit,attackEffect:FX.resolve(ctx.card)});
   for(const unit of targets){
@@ -131,7 +127,7 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
    G.selectEnemy(s,b.enemies.indexOf(unit));
    let mult=finalCut?e.finalPower/100:e.mult??1;
    if(e.airBonus&&!!unit.airborne!==selectedAir)mult+=(unit.airborne?1:-1)*e.airBonus/100;
-   ctx.damage=(ctx.damage||0)+G.damageEnemy(s,actorAtk(s)*mult*(e.channel&&hit>1?.25:1),e.element||'physical',
+   ctx.damage=(ctx.damage||0)+G.damageEnemy(s,actorAtk(s)*mult*(e.channel&&!e.channel.full&&hit>1?.25:1),e.element||'physical',
     {...ctx,hit:e.cast||hit,hits:e.hits,detonate:finalCut?e.detonate:0,targetId:unit.instanceId});
   }
  }
@@ -654,7 +650,7 @@ H.endTurn=s=>{
  if(actorHP(s)<=0)return afterAction(s,true);
  finishHand(s);
  const selected=b.enemyIndex,extraTurn=b.extraTurns>0&&!b.isshin;
- const spar=b.freePractice&&b.sparring&&(b.enemies[0].stage?.form||b.mirrorPractice);
+ const spar=b.freePractice&&b.sparring&&(b.enemies[0].stage?.form||b.mirrorPractice||b.sunPractice);
  let enemyActions=0;
  if(b.shieldTurn===b.turn){
   enemyActions=b.enemies.filter(e=>e.violet&&e.hp>0).length;

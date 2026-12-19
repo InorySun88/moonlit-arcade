@@ -754,21 +754,21 @@ duel.run(turn.events,{type:'endTurn'});idle()
 assert.equal(lord.state.battle.enemies[0].violet,0)
 duel.close()
 assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
-// 夕暮 should announce both shield and focus on the same beat.
+// 蝶群 resonance should announce both shield and focus on the same beat.
 const guard=newRun(12,null),bonuses=[]
 guard.begin();assert(guard.dispatch({type:'armWeapon',family:'daggers'}).ok)
-assert(guard.dispatch({type:'katanaPreset',key:'twilight',family:'daggers'}).ok)
+assert(guard.dispatch({type:'katanaPreset',key:'swarm',family:'daggers'}).ok)
 go(43,1,guard);assert(guard.interact().ok)
 duel=createCombat(guard)
 duel.begin({beat(){},hit(){},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
 duel.skip()
-assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.twilight.cards[4])),/需排热15%，差15%/)
-for(const id of [disciplines.twilight.cards[1],disciplines.twilight.cards[4]]){
+assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.swarm.cards[2])),/需排热10%，差10%/)
+for(const id of [disciplines.swarm.cards[0],disciplines.swarm.cards[2]]){
   const play=act('play',choose(guard.state,id),guard)
   assert(play.ok,play.reason)
   duel.run(play.events,{type:'play'});idle()
 }
-assert.deepEqual([guard.state.battle.heat,guard.state.battle.heatUsed],[16,15])
+assert.deepEqual([guard.state.battle.heat,guard.state.battle.heatUsed],[12,10])
 assert(bonuses.some(([,type,n])=>type==='shield'&&n>0))
 assert(bonuses.some(([,type,n])=>type==='charge'&&n===25))
 assert(bonuses.every(([,type,n])=>Number.isFinite(n)),JSON.stringify(bonuses))
@@ -930,6 +930,11 @@ for(const [style,d] of Object.entries(disciplines)){
       b.heat=50
       if(index<3)G.mirror.summon(drill.state)
     }
+    if(style==='twilight'){
+      drill.choose(style)
+      const m=catalog.cards[id].move
+      Object.assign(drill.state.battle,{heat:m.edict?150:50,sun:m.edict?0:m.sea?100:75})
+    }
     const action={type:'play',index},result=drill.dispatch(action)
     assert(result.ok,id+' '+result.reason)
     assert(!result.events.some(e=>e.type==='cast-interrupted'))
@@ -944,6 +949,15 @@ for(const [style,d] of Object.entries(disciplines)){
   }
 }
 assert(portraits.has('katana_great_swallow'),'an airborne 燕返 should use its enhanced portrait')
+drill.choose('twilight')
+const sunHand=disciplines.twilight.cards
+for(const index of [0,0,7,3])assert(drill.dispatch({type:'play',index}).ok)
+const sunBattle=drill.state.battle
+assert.deepEqual([sunBattle.heat,sunBattle.heatUsed,sunBattle.sun],[500,25,0])
+assert(drill.dispatch({type:'play',index:5,choice:[sunHand[2]]}).ok)
+assert(sunBattle.heat===375&&!sunBattle.hand.includes(sunHand[2]))
+assert(drill.dispatch({type:'endTurn'}).ok)
+assert.deepEqual([...sunBattle.hand],[...sunHand])
 drill.choose('oboro')
 const grounded={type:'play',index:disciplines.oboro.cards.indexOf('katana_swallow')}
 duel.run(drill.dispatch(grounded).events,grounded);idle()

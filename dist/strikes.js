@@ -18,7 +18,7 @@ export function drawLength(t){
 
 // Each row follows the nine cards in its school's original order.
 const sequences={
-  twilight:'cross flurry wheel hook guard cross spin plunge vault',
+  twilight:'cross guard rise spin guard ward wheel plunge flurry',
   swarm:'flurry cross guard spring wheel spin vault flurry dive',
   sleight:'hook cross slip guard ward flurry wheel dive spin',
   oath:'cleave crush rise guard sweep ward cross spin plunge',
@@ -122,8 +122,8 @@ export function score(c){
   let step=0
   for(const [i,h] of c.hits.entries()){
     const prev=c.hits[i-1]
-    // 点绯 heals on the same impact, with no second swing.
-    if(i&&!(c.style==='lotus'&&h.type==='heal')&&(!h.hit||h.hit!==prev.hit||h.target===prev.target))step++
+    // 点绯 and 日蚀 heal on the same impact, with no second swing.
+    if(i&&!(h.type==='heal'&&(c.style==='lotus'||c.style==='twilight'))&&(!h.hit||h.hit!==prev.hit||h.target===prev.target))step++
     const arc=c.arcs[step%c.arcs.length]
     let at=impact+step*pace
     if(form===5&&step===2)at+=.121

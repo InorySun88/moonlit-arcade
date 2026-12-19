@@ -20,6 +20,7 @@ export function skillTint(id,style=catalog.cards[id]?.move?.school,family=catalo
   const soul=G.forms.skills[id]?.aspect||catalog.cards[id]?.mantle
   if(soul)return G.forms.byBoss[soul].tone
   if((style||catalog.cards[id]?.link?.style)==='oboro')return 0x65dcff
+  if((style||catalog.cards[id]?.link?.style)==='twilight')return 0xffcb4f
   if(style==='mirror'||id==='link_mirror_water')return 0xba94ff
   if(id.startsWith('monster_'))return id.endsWith('_r')?0xe986ff:0x60e8ff
   return emblems[style||catalog.cards[id]?.link?.style]?.[1]||weaponColors[family]||(/lotus|boss_/.test(id)?0xff526d:/mirror/.test(id)?0xae94ff:
@@ -99,7 +100,7 @@ export function cues(events,action,lord,actors){
       c.air=e.air>0
       c.hot=e.heat>=50
       c.counter=e.forced&&catalog.cards[e.id]?.move?.counter
-      if(c.counter)c.label=(catalog.cards[e.id].move.metric==='shield'?'防反':'反击')+' +'+e.bonus+'% · 抢回合'
+      if(c.counter)c.label=(catalog.cards[e.id].move.metric==='heat'?'反击':'防反')+' +'+e.bonus+'% · 抢回合'
       else if(c.pursuit)c.label='自动追击 · 不升温'
       else if(c.launch&&!c.self)c.label='挑空'
       else if(c.air&&d?.move?.slam)c.label='砸地'
@@ -137,6 +138,7 @@ export function cues(events,action,lord,actors){
       c.ultimate=true
     }else if(e.type==='school-combo'&&c){
       c.enhanced=e.boosted
+      if(e.channel)c.channel=e.channel
       if(e.bond){c.bond=e.bond;c.rank=e.rank}
       if(c.id==='katana_swallow'&&e.boosted)c.artId='katana_great_swallow'
     }else if(e.type==='stance-start'&&c){

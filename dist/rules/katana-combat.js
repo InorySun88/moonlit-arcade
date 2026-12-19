@@ -62,7 +62,7 @@ H.autoTurn=s=>{
     const i=G.combos.hint(s,true)
     const move=i>=0&&def(s,b.hand[i]).move
     // Auto protects the recovery window after a finisher. Manual chains stay unrestricted.
-    if(i<0||finishing&&!move?.use&&!G.combos.venting(b,def(s,b.hand[i]))&&target<0&&b.shieldTurn!==turn)return G.endTurn(s)
+    if(i<0||finishing&&!move?.use&&!move?.edict&&!move?.fence&&move?.metric!=='over'&&!G.combos.venting(b,def(s,b.hand[i]))&&target<0&&b.shieldTurn!==turn)return G.endTurn(s)
     if(finishing&&target<0&&b.enemies.some(e=>e.hp>0&&e.thresholdQueue.length))return G.endTurn(s)
     if(move?.finish)finishing=true
     const result=G.playCard(s,i)
@@ -126,7 +126,7 @@ function enemyAttack(s,source,hit){
   else if(!st&&b.evades&&!b.summon)b.evades--
   else if(!st&&G.rng(s)>=s.dodge){hit();return false}
   if(st?.reacted)return true
-  const parry=st?.card.move.metric==='shield'
+  const parry=st?.card.move.metric==='shield'||st?.card.move.metric==='over'
   b.events.push({type:parry?'parry':'evade',target:'player',turn:b.turn,source})
   G.trigger(s,parry?'block':'evade',{})
   if(phantom)G.mirror.summon(s)
@@ -137,9 +137,9 @@ function enemyAttack(s,source,hit){
     artId:st.sheathed?'katana_sheathe_isshin':id,targetSide:'enemy',targetMode:'all',targets:b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId),forced:true,turn:b.turn})
   b.comboHits=0
   const record=b.mirrorLast?.card.id===d.id?b.mirrorLast:null
-  G.effect(s,{op:'damage',targetMode:'all',mult:st.mult},{source:'player',card:d,counter:true,guaranteedHit:true,record})
+  G.effect(s,{op:'damage',targetMode:'all',mult:st.mult},{source:'player',card:d,counter:true,guaranteedHit:true,forceCrit:st.forceCrit,record})
   b.counterReady={boost:st.boost,hits:b.comboHits,id:d.id,style:d.schoolId||d.move.school,power:d.move.counter,target:source}
-  G.log(s,d.name+'反击增伤+'+st.bonus+'% · 保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%')
+  G.log(s,d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
   return true
 }
 G.katana={origin,onDamage,enemyAction,enemyAttack}

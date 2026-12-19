@@ -33,6 +33,12 @@ export const disciplines={
 export const families={katana:'太刀',...Object.fromEntries(Object.entries(catalog.arsenal.groups).map(([k,[n]])=>[k,k==='special'?'秘械':n]))}
 export const keys=Object.keys(families)
 export const stylesOf=f=>Object.keys(disciplines).filter(k=>(disciplines[k].family||'katana')===f)
+// Keep the nine dagger IDs in place for artwork, mastery and saved decks.
+const sunlight=disciplines.twilight
+const sunNames=['双曙','祭晨','日蚀','日海','金篱','急火令','反刃','曜石','日影·赤练']
+Object.assign(sunlight,{name:'日影流',en:'Sunshadow',tag:'烈日与寒月',
+  rule:'日影满槽时获得烈日，排热改为升温。月影满槽时获得寒月，升温改为降温。',
+  example:'0073',turns:[[0,0,7,3].map(i=>sunlight.cards[i])],tip:'双曙两次，曜石攒满日影，日海升温至500%。'})
 
 // Start loss affects the entire follow-up. The mid-chain loss applies once per attack card.
 const hit=(heat,power,extra)=>({heat,power,open:heat<=14?0:heat<=18?5:12,loss:heat<=15?4:heat<=20?6:8,...extra})
@@ -60,11 +66,9 @@ export const moves={
     aid(20,0,{phantom:true}),end('limit',0,100,{all:true,thousand:true,call:true})
   ],
   twilight:[
-    hit(12,42,{hits:2,phase:1,when:'moon',plus:19}),hit(16,33,{hits:3,phase:-1,when:'sun',plus:20}),
-    hit(15,93,{phase:1,when:'moon',plus:55}),hit(13,71,{phase:-1,draw:1,when:'sun',plus:33}),
-    aid(15,72,{flip:true,focus:25}),hit(18,62,{hits:2,flip:true,when:'phase',plus:15}),
-    heavy(42,24,96,{all:true,hits:2,phase:1,when:'moon',plus:34}),curse(20,40,{phase:-1}),
-    end('limit',68,507,{when:'phase',plus:144})
+    hit(25,100,{dawn:true}),aid(0,0,{offering:true}),hit(0,100,{use:25,lift:true,eclipse:true}),
+    end('use',0,90,{all:true,lift:true,sea:true}),aid(0,0,{fence:true}),aid(0,0,{edict:true}),
+    riposte(100,0,'over'),hit(0,120,{use:25,obsidian:true}),hit(10,60,{chilian:true})
   ],
   swarm:[
     hit(12,36,{hits:2,lift:1}),hit(16,31,{hits:3,when:'two',plus:14}),
@@ -204,7 +208,6 @@ export const moves={
 export const triggers={
   chain:['连段中',b=>b.strikes>0],air:['浮空',b=>!!b.enemies[b.enemyIndex].airborne],
   different:['上一攻击属其他流派',(b,i,m)=>b.lastStyle&&b.lastStyle!==m.school],
-  moon:['月转日',b=>b.phase===-1],sun:['日转月',b=>b.phase===1],phase:['已有光相',b=>!!b.phase],
   two:['已达2击',b=>b.comboHits>=2],three:['已达3击',b=>b.comboHits>=3],five:['已达5击',b=>b.comboHits>=5],
   left:['手牌最左',(_,i)=>i===0],right:['手牌最右',(b,i)=>i===b.hand.length-1],
   edge:['手牌边缘',(b,i)=>!i||i===b.hand.length-1],mid:['手牌内侧',(b,i)=>i>0&&i<b.hand.length-1],
@@ -261,10 +264,23 @@ function mirrorRule(m){
   if(m.reflect)return common+'选择1名敌人，在敌方场上生成其「倒影」，持续至玩家完成接下来的10次出手。「倒影」不能攻击或复现，受到的伤害为通常的300%。「倒影」被战斗破坏或消失时，将其累计所受伤害的15%返还给原身。'
   return common+'每轮对全体敌人造成1次伤害，首轮为本体攻击力的'+m.power+'%，之后每轮为25%。所有「镜华分身」同步复现本体的每一击。'
 }
+function sunRule(m){
+  if(m.offering)return '选择手中1张双刀牌。排热费用改为等量升温，仅限本回合下次发动。若为升温费用，将该牌送入墓地并获得25点日影。'
+  if(m.fence)return '每消耗满25点日影，获得相当于攻击力100%的护盾。发动前拥有「烈日」时，额外降温100个百分点。'
+  if(m.edict)return '过热且日影槽为空时，将手中1张排热牌送入墓地。该牌每有1%排热费用，降低5个百分点的可用热量，最低降至0。'
+  if(m.counter)return '格挡下一次攻击，反击全体100%。发动前热量每超出上限1个百分点，反击倍率增加1个百分点。发动前拥有「烈日」时必定暴击。'
+  if(m.chilian)return '持续攻击同一目标，直到日影槽清空。每击60%，将最多10点日影转为等量月影。每溢出1点月影，额外降温1个百分点，优先降低已排热量，再降低可用热量。'
+  const common='① 发动时，每有1%卡面升温或排热费用，获得1点日影。\n② 日影槽满时获得「烈日」，排热费用改为等量升温，可越过热量上限，最高500%。日影槽不满时失去「烈日」。\n③ '
+  if(m.dawn)return common+'单体100%。若①生效前日影槽为空，追加一次100%攻击，并额外获得25点日影。'
+  if(m.eclipse)return common+'单体100%并使其浮空。拥有「烈日」时，改为全体150%并使其浮空，将全部日影转为等量月影。每溢出1点月影，恢复1%最大生命值。'
+  if(m.sea)return common+'首击全体90%并使其浮空。首击前拥有「烈日」时，首击改为220%。后续每击为首击的四分之一。连击结束时若拥有「烈日」，清空日影。'
+  return common+'单体120%。拥有「烈日」时，排热费用改为50%。本次每溢出1点热量，攻击力提高1%，持续至本回合结束。'
+}
 export function ruleText(m){
   if(m.school==='oboro')return oboroRule(m)
   if(m.school==='lotus')return lotusRule(m)
   if(m.school==='mirror')return mirrorRule(m)
+  if(m.school==='twilight')return sunRule(m)
   const parts=[]
   if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
   if(m.when)parts.push(triggers[m.when][0]+(m.hits?'每击':'')+'+'+m.plus+'%'+(m.crit?'，必暴':''))
@@ -284,7 +300,6 @@ export function ruleText(m){
   if(m.draw)parts.push('抽'+m.draw+'张')
   if(m.seek)parts.push('检索1张可用换武牌')
   if(m.echo)parts.push('每击追加上击总基础威力的'+m.echo+'%，上限200%')
-  if(m.phase||m.flip)parts.push(m.flip?'日月反转，无相转日':m.phase>0?'转日相':'转月相')
   if(m.gem)parts.push('获得'+m.gem+'颗晶石，上限4')
   if(m.crush)parts.push('消耗全部晶石，每颗+'+m.crush+'%攻击力')
   if(m.flag)parts.push('立'+colorNames[m.flag]+'旗，下两张攻击各'+(m.flag==='blue'?'获得45%护盾':'追加35%攻击力'))
@@ -298,7 +313,8 @@ export function ruleText(m){
   if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
   return parts.join(' · ')
 }
-export const category=m=>m.copy?'复制牌':m.reflect?'特殊技':m.finish?'终结':m.counter?'反击':m.seedShield?'浮空技':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
+export const category=m=>m.school==='twilight'?(m.sea?'终结技':m.counter?'反击':m.chilian?'连击':m.lift?'浮空技':m.power?'普攻':'辅助'):
+  m.copy?'复制牌':m.reflect?'特殊技':m.finish?'终结':m.counter?'反击':m.seedShield?'浮空技':m.power?m.gate?'强攻':'攻击':m.mark?'减益':'增益'
 function register(d){
   cards[d.id]=d
   G.RED[d.id]=G.SOULS[d.id]=d
@@ -313,6 +329,8 @@ for(const [k,school] of Object.entries(disciplines)){
       if(m.power||m.counter)m.markBonus=2
     }else if(k==='lotus'){
       for(const field of ['marks','draw','baseShield','perMark','markLimit','spreadAt','needTotal','needMarks','spread'])delete d[field]
+    }else if(k==='twilight'){
+      d.name=sunNames[i]
     }else if(k!=='mirror'&&m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
     if(id==='katana_combo')d.name='漩涡'
     if(id==='katana_retreat')d.name='胧步'

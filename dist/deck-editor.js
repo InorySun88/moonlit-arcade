@@ -93,6 +93,7 @@ function badge(c){
   if(c.mantle)return '魂'
   if(c.link)return c.link.reset?'轮回':c.link.keep?'热切':'冷切'
   if(!m)return c.rarity
+  if(m.school==='twilight')return cardRule(c).badge
   if(m.finish)return finishTypes[m.finish].badge
   if(m.counter)return '反击'
   return m.use?'排'+m.use:'+'+m.heat
@@ -248,7 +249,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       q('#deckCount').classList.toggle('bad',!!error)
       q('#deckState').textContent=draft.dirty?'未保存':'已保存'
       q('#deckState').classList.toggle('unsaved',draft.dirty)
-      const group=c=>c.link?'换武':c.mantle?'魂卡':c.move?.finish?'终结':starter(c)?'起手':c.move?.power?'强攻':'辅助'
+      const group=c=>c.link?'换武':c.mantle?'魂卡':c.move?.finish?'终结':starter(c)?'起手':c.move?.power?c.gate?'强攻':'攻击':'辅助'
       const stats={起手:0,强攻:0,终结:0,辅助:0,换武:0}
       for(const id of list){const k=group(cards[id]);stats[k]=(stats[k]||0)+1}
       q('#deckStats').innerHTML=Object.entries(stats).map(([k,v])=>'<span>'+k+' <b>'+v+'</b></span>').join('')

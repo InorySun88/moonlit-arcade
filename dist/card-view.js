@@ -41,6 +41,7 @@ export function ruleLine(rule,bond,tip=false){
 }
 export function cardTone(c){
   const school=c.move?.school||c.link?.style
+  if(school==='twilight')return 0xffcb4f
   return school==='oboro'?0x65dcff:school==='lotus'?0xff708b:school==='mirror'?0xba94ff:emblems[school]?.[1]||G.forms.byBoss[c.mantle||c.aspect]?.tone||0xf0c378
 }
 export function cardSource(id){

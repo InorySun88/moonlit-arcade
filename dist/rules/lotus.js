@@ -9,7 +9,7 @@ const sow=(e,n)=>Math.min(seedLimit,seeds(e)+n)
 export function planLotus(s,d,p,clone){
   const b=s.battle,m=d.move,foe=b.enemies[b.enemyIndex],n=foe.hp>0?seeds(foe):0
   const total=b.enemies.reduce((sum,e)=>sum+(e.hp>0?seeds(e):0),0)
-  const free=b.heat-b.heatUsed
+  const free=b.heat-b.heatUsed,solar=p.price?.mode==='solar',cold=p.price?.mode==='cool'
   if(m.mend){
     const amount=Math.round(G.actorAtk(s)*m.mend/100)
     const max=clone?.maxhp??G.actorMax(s)
@@ -21,11 +21,16 @@ export function planLotus(s,d,p,clone){
   }
   if(p.vent){
     if(m.rain){
-      p.casts=p.as?1+total:Math.min(1+total,Math.floor(free/m.heat))
-      if(!p.as)p.heatUsed=b.heatUsed+p.casts*m.heat
-      p.detail='消耗全场'+total+'枚种子 · '+(p.as?'发动'+p.casts+'次':'合计排热'+p.casts*m.heat+'%')
+      p.casts=p.as?1+total:Math.min(1+total,solar?Math.max(0,Math.ceil((500-b.heat)/m.heat)):Math.floor(free/m.heat))
+      if(!p.as){
+        if(solar)p.heat=Math.min(500,b.heat+p.casts*m.heat)
+        else p.heatUsed=b.heatUsed+p.casts*m.heat
+        p.overheat=b.heat<b.heatCap&&p.heat>=b.heatCap
+      }
+      p.detail='消耗全场'+total+'枚种子 · '+(p.as?'发动'+p.casts+'次':solar?'合计升温'+(p.heat-b.heat)+'%':'合计排热'+p.casts*m.heat+'%')
     }else if(m.seedCap){
       p.heatCap+=total*m.seedCap
+      p.overheat=b.heat<b.heatCap&&p.heat>=p.heatCap
       p.detail='消耗全场'+total+'枚种子 · 上限+'+total*m.seedCap+'%'
     }else if(m.ignition){
       p.detail='全场'+total+'枚种子转为红莲 · 目标+'+n+'层'
@@ -52,13 +57,14 @@ export function planLotus(s,d,p,clone){
         p.sow=Math.max(0,(p.repeat.casts??1)-1)
         return
       }
-      p.casts=Math.max(1,Math.ceil((b.heatCap-b.heat)/m.heat))
+      // 寒月 cannot overheat. Stop on the first cast that reaches the cooling floor.
+      p.casts=cold&&b.heat-m.heat>=b.heatCap?1:Math.max(1,Math.ceil((cold?free:b.heatCap-b.heat)/m.heat))
       p.delta=p.casts*m.heat
       p.detail='发动'+p.casts+'次 · 全体种子+'+(p.casts-1)
     }else if(m.seedHeat){
-      p.delta+=total*m.seedHeat
+      p.delta=(cold?m.heat:p.delta)+total*m.seedHeat
       p.seedPower=total*m.seedPower
-      p.detail='全场'+total+'枚种子 · 额外升温'+total*m.seedHeat+'%'
+      p.detail='全场'+total+'枚种子 · 额外'+(cold?'降温':'升温')+total*m.seedHeat+'%'
     }else if(m.seedStrike){
       p.seedHits=n
       p.detail='种子'+n+'枚 · 追加'+n+'击'
@@ -66,6 +72,7 @@ export function planLotus(s,d,p,clone){
       p.sow=m.graft?Math.max(1,n):m.seeds
       p.detail=(m.all?'全体命中各+'+m.seeds+'枚 · ':'')+'目标种子 '+n+' → '+sow(foe,p.sow)
     }
+    if(cold)p.delta=-Math.min(free,m.ignition||m.seedHeat?p.delta:m.heat)
     p.heat=b.heat+p.delta
     p.overheat=b.heat<b.heatCap&&p.heat>=b.heatCap
     p.returns=!!(p.payment?.ok||m.ignition&&p.overheat)&&!b.lotusReturns?.[d.id]
@@ -93,13 +100,17 @@ export function castLotus(s,m,p,strike){
     const hot=b.heat>=50
     if(!p.as){
       if(p.vent){
-        if(b.heat-b.heatUsed<m.heat)break
-        b.heatUsed+=m.heat
-      }else b.heat+=m.heat
+        if(p.price.mode==='solar')b.heat=Math.min(500,b.heat+m.heat)
+        else{
+          if(b.heat-b.heatUsed<m.heat)break
+          b.heatUsed+=m.heat
+        }
+      }else if(p.price.mode==='cool')b.heat=Math.max(b.heatUsed,b.heat-m.heat)
+      else b.heat+=m.heat
     }
-    strike(i,hot&&p.hotPower?p.hotPower:p.power)
+    strike(i,hot&&p.hotPower?p.hotPower:!hot&&p.coldPower?p.coldPower:p.power)
     cast=i
-    if(!p.vent&&(p.as?i<p.casts:b.heat<b.heatCap)){
+    if(!p.vent&&(p.as||p.price.mode==='cool'?i<p.casts:b.heat<b.heatCap)){
       for(const e of b.enemies)if(e.hp>0)e.lotusSeeds=sow(e,1)
     }
   }

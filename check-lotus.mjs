@@ -28,10 +28,34 @@ export function checkLotus({G,battle,disciplines,verifyPiles,comboClock,forecast
     assert.equal(b.hand.includes(uid),!!p.returns,d.name)
     const hits=Array.from(b.events.slice(from)).filter(e=>e.type==='damage'&&e.skillId===uid)
     for(const h of hits){
-      const power=h.hit>1&&p.hotPower||p.power
+      const power=h.hit>1&&p.hotPower||h.hit===p.hits&&p.coldPower||p.power
       assert(Math.abs(h.raw-power*G.actorAtk(s)/100-(h.ignition||0))<1e-6,d.name)
     }
     return {p,hits}
+  }
+  // The returned card keeps its seed effect when 烈日 converts its cost.
+  {
+    const {s,b,hand:[uid],foe}=setup(['spark'],[0],100)
+    b.sun=100
+    assert(cast(s,uid).p.returns)
+    assert.deepEqual([s.hp,b.heat,foe.lotusSeeds],[870,113,2])
+    assert.equal(cast(s,uid).p.heal,100)
+    assert.deepEqual([s.hp,b.heat,b.heatUsed,foe.lotusSeeds],[970,126,0,0])
+  }
+  {
+    const {s,b,hand:[uid]}=setup(['rain'],[4],465)
+    b.sun=100
+    assert(cast(s,uid).p.returns)
+    assert.equal(cast(s,uid).hits.length,2)
+    assert.deepEqual([b.heat,b.heatUsed],[500,0])
+  }
+  for(const h of [0,125]){
+    const {s,b,hand:[uid]}=setup(['crown'],[0],h)
+    b.moon=100
+    const {p,hits}=cast(s,uid)
+    assert.deepEqual([s.hp,b.heat,b.heatUsed,hits.length],[1000,0,0,h?2:1])
+    assert(!p.payment&&!p.returns)
+    if(h)assert.equal(p.coldPower,225)
   }
   // Same-name cards return independently. Reclaiming an already used UID cannot restart it.
   {

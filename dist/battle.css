@@ -742,6 +742,10 @@
 .heatGauge i span:first-child{background:repeating-linear-gradient(125deg,#a46ef8 0 3px,#dcb7ff 3px 5px);box-shadow:none}
 .heatGauge .heatSplit span{font:500 .87em/1.1 var(--body)}
 .heatSplit span:first-child{color:#dfbaff}
+.heatGauge .shadowGauges{margin-top:.58em;gap:.65em}
+.heatGauge .shadowGauges span{flex:1;padding-bottom:.35em;color:#ffcf67;text-align:center;font:600 .9em/1.2 var(--body);background:linear-gradient(to right,currentColor var(--value),#ffffff30 var(--value)) bottom/100% 3px no-repeat}
+.heatGauge .shadowGauges span+span{color:#a5deff}
+.shadowGauges [aria-valuenow="100"]{text-shadow:0 0 .5em currentColor}
 #comboGuide.risk{--lit:#ff9679}
 #hand .overheats{--link:#ff9776;--ink:#74171c}
 #hand .overheats .frame{border-color:#ff8666;box-shadow:inset 0 0 12px #f8352c66}

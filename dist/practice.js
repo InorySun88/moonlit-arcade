@@ -44,13 +44,14 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     }
     b.freePractice=free
     if(free&&style==='mirror')b.mirrorPractice=true
+    if(free&&style==='twilight')b.sunPractice=true
     endChain()
     if(free)restore()
   }
-  function restore(){
+  function restore(discard=[]){
     const b=state.battle
-    b.hand=[...disciplines[style].cards,...b.hand.filter(id=>G.definition(state,id).link?.water)]
-    b.draw=[];b.discard=[];b.spent=[];b.events=[]
+    b.hand=[...disciplines[style].cards.filter(id=>!discard.includes(id)),...b.hand.filter(id=>G.definition(state,id).link?.water)]
+    b.draw=[];b.discard=discard;b.spent=[];b.events=[]
   }
   function choose(key){
     if(!Object.hasOwn(disciplines,key))return
@@ -64,12 +65,12 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   }
   function dispatch(action){
     if(!['play','endTurn','selectEnemy'].includes(action.type))return {ok:false}
-    const b=state.battle,from=b.events.length,turn=b.turn
+    const b=state.battle,from=b.events.length,turn=b.turn,played=b.hand[action.index]
     const res=G.dispatch(state,action)
     if(!res.ok)return res
     const events=b.events.slice(from)
     if(b.turn!==turn)state.hp=state.maxhp
-    if(b.freePractice)restore()
+    if(b.freePractice)restore(b.sunPractice&&turn===b.turn?b.discard.filter(id=>id!==played):[])
     return {ok:true,events}
   }
   const preset=G.arsenal.preset(player,family,draft)

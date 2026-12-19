@@ -230,13 +230,16 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
   }
   function heatMeter(b){
     const hot=b.heat>=50,cap=b.heatCap,free=available(b),range=Math.max(cap,b.heat)
-    const limit=!b.freePractice||trip.style==='lotus'||b.mirrorPractice
+    const limit=!b.freePractice||trip.style==='lotus'||b.mirrorPractice||b.sunPractice
     const level=b.heat>=cap-12&&limit?'over':hot?'hot':''
+    const gauge=(name,buff,n)=>'<span role="meter" aria-label="'+name+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+n+
+      '" style="--value:'+n+'%">'+(n===100?buff:name)+' '+n+'</span>'
+    const shadows=b.arm==='daggers'||b.sun||b.moon?'<div class="shadowGauges">'+gauge('日影','烈日',b.sun)+gauge('月影','寒月',b.moon)+'</div>':''
     return '<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+range+'" aria-valuenow="'+b.heat+'" '+
       'aria-valuetext="'+b.heat+'%，上限'+cap+'%，已排热'+b.heatUsed+'%，可用'+free+'%">'+
       '<div><span>'+(b.heat>=cap&&limit?'过热':hot?'高热<em> +20%</em>':'热量')+'</span><b>'+b.heat+'%<small> / '+cap+'%</small></b></div>'+
       '<i style="--step:'+10000/range+'%;--hot:'+5000/range+'%"><span style="width:'+100*b.heatUsed/range+'%"></span><span style="width:'+100*free/range+'%"></span></i>'+
-      '<div class="heatSplit"><span>已排热 '+b.heatUsed+'%</span><span>可用 '+free+'%</span></div></div>'
+      '<div class="heatSplit"><span>已排热 '+b.heatUsed+'%</span><span>可用 '+free+'%</span></div>'+shadows+'</div>'
   }
   function resources(b){
     const end=$('turnEnd'),box=$('resources'),heat=heatMeter(b)
@@ -255,10 +258,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
         chain()
         status()
       }
-      $('remedies').innerHTML=button('deal','流派试战','tryArt')+button('custom','我的牌组','tryArt')+(trip.style==='lotus'?button('watch','连招演示','tryArt'):'')
+      $('remedies').innerHTML=button('deal','流派试战','tryArt')+button('custom','我的牌组','tryArt')+(trip.style==='lotus'||b.sunPractice?button('watch','连招演示','tryArt'):'')
       const foe=b.enemies[0],shield=b.shieldTurn===b.turn
-      const label=shield?'结束回合':foe.stage?.form?'对手出招':trip.style==='lotus'||b.mirrorPractice?'结束回合':'连招演示'
-      const detail=shield?(foe.violet?'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:b.mirrorPractice?'对手出招 · 散热':trip.style==='lotus'?'散热 · 恢复生命':'COMBO'
+      const label=shield?'结束回合':foe.stage?.form?'对手出招':trip.style==='lotus'||b.mirrorPractice||b.sunPractice?'结束回合':'连招演示'
+      const detail=shield?(foe.violet?'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:b.mirrorPractice||b.sunPractice?'对手出招 · 散热':trip.style==='lotus'?'散热 · 恢复生命':'COMBO'
       end.innerHTML='<span>'+label+'</span><small>'+html(detail)+'</small>'
       end.setAttribute('aria-label',label+'（空格）')
       end.classList.remove('needed')
@@ -295,6 +298,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const p=next&&handPlan(s,next,best)
     const foe=b.enemies[b.enemyIndex]
     const cue=next?.mantle?'化身就绪 · 清空热量':
+      p?.price?.mode==='solar'||p?.price?.mode==='cool'||p?.price?.changed?'热量 '+b.heat+'% → '+p.heat+'%':
       p?.vent?'回手 · 排热 '+(p.heatUsed-b.heatUsed)+'%':
       p?.payment?'支付 '+p.payment.amount+' 点生命值':
       foe.violet?'本回合破盾 · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':
@@ -345,13 +349,13 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       }
       card.dataset.i=index
       const m=c.move,p=handPlan(s,c,index),rule=cardRule(c,p)
-      const cost=c.mantle?'魂':p?.vent?'排'+m.heat:p?.payment&&m.school==='lotus'?'血'+m.heat+'%':
-        m?.finish?finishTypes[m.finish].badge:c.link?(c.link.keep?'热':'冷'):m?.use?'排'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id)
+      const cost=rule?.badge|| (c.mantle?'魂':p?.vent?'排'+m.heat:p?.payment&&m.school==='lotus'?'血'+m.heat+'%':
+        m?.finish?finishTypes[m.finish].badge:c.link?(c.link.keep?'热':'冷'):m?.use?'排'+m.use:m?.counter?'反':p?'+'+p.delta:G.cardCost(s,id))
       const cue=c.mantle?'变身':c.summonOwner?'召唤技':c.link?c.link.reset?'轮回':c.link.family?'定向':'随机':m?.gate&&!p?.vent?(m.finish?p.channel&&!why?p.hits+'击':'终':'强')+' ≥'+c.gate+'%':m?.forms?duel.nextForm.split(' ')[0]:m?category(m):c.tier
       const risk=p?.overheat&&!why
       const combo=!why&&p?.bond
       const flow=!why&&p?.aspect?.link
-      const mark=p?.vent?'回手':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
+      const mark=p?.price?.changed?'祭晨':p?.vent?'回手':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
       tag.classList.toggle('ruleCue',!!rule)
       tag.textContent=cue
@@ -366,7 +370,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       card.setAttribute('aria-label',(index+1)+' · '+handName(c)+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):''))
       card.setAttribute('aria-disabled',!!why)
       card.classList.toggle('locked',!!why)
-      card.classList.toggle('usingHeat',usesHeat(m)||!!p?.vent)
+      card.classList.toggle('usingHeat',p?.price?p.price.mode==='vent'||p.price.mode==='cool':usesHeat(m))
       card.classList.toggle('payLife',!!p?.payment)
       card.classList.toggle('overheats',!!risk)
       card.classList.toggle('swap',!!c.link)
@@ -413,10 +417,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     const c=G.definition(s,id),reason=G.cardReason(s,i)
     const p=handPlan(s,c,i),rule=cardRule(c,p)
     const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id)
-    const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(c.move.finish?'终结技削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · 升温'+p.delta+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
-      b.freePractice&&!b.mirrorPractice?'自由试招，忽略起手门槛':''].filter(Boolean)
+    const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(c.move.finish?'终结技削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
+      b.freePractice&&!b.mirrorPractice&&!b.sunPractice?'自由试招，忽略起手门槛':''].filter(Boolean)
     box.dataset.i=i
-    box.classList.toggle('lotusRule',c.move?.school==='lotus')
+    box.classList.toggle('lotusRule',c.move?.school==='lotus'||c.move?.school==='twilight')
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
     box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span><p>'+html(description(c))+'</p>'+
       ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
@@ -484,7 +488,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(beforeHits)chain(beforeHits,beforeScale)
     duel.run(events.events,action)
   }
-  function chooseMirror(i,c,rect,path=[]){
+  function chooseHand(i,c,rect,path=[]){
     const pick=G.mirror.selection(s,c,path),dialog=$('mirrorChoice')
     if(!pick.options){
       if(dialog.open)dialog.close()
@@ -493,13 +497,14 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     }
     clearTimeout(hoverTimer)
     $('explain').hidden=true
-    $('mirrorTitle').textContent=pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
-    dialog.querySelector('p').textContent=pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
+    const {offering,edict}=pick.source.move
+    $('mirrorTitle').textContent=offering?'祭晨 · 选择双刀牌':edict?'急火令 · 选择排热牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
+    dialog.querySelector('p').textContent=offering?'排热牌本回合下次发动改为升温。升温牌送入墓地，获得25点日影。':edict?'将所选牌送入墓地，每1%排热费用降低5个百分点可用热量。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
     const options=$('mirrorOptions')
     options.innerHTML=pick.options.map((id,n)=>{
       const other=G.definition(s,id),p=G.combos.plan(s,c,i,[...path,id])
-      const preview=p.choosing?'继续选择手牌':pick.copy?p.note||category(other.move):cardRule(other)?.label
-      return '<button data-choice="'+n+'"><img alt="" src="'+face(other,nextForm(s.battle))+'"><span><b>'+html(handName(other))+
+      const preview=p.choosing?'继续选择手牌':p.invalid|| (offering||edict||pick.copy?p.note||category(other.move):cardRule(other)?.label)
+      return '<button data-choice="'+n+'"><img alt="" src="'+face(other,nextForm(s.battle))+'"><span><b>'+(s.battle.hand.indexOf(id)+1)+' · '+html(handName(other))+
         '</b><small>'+html(preview)+'</small></span></button>'
     }).join('')
     // A touch that opened this dialog on pointerup can also send a click to the card beneath it.
@@ -507,7 +512,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     options.onpointerdown=e=>{pressed=e.target.closest('[data-choice]')}
     options.onclick=e=>{
       const el=e.target.closest('[data-choice]')
-      if(el&&(!e.detail||pressed===el))chooseMirror(i,c,rect,[...path,pick.options[el.dataset.choice]])
+      if(el&&(!e.detail||pressed===el))chooseHand(i,c,rect,[...path,pick.options[el.dataset.choice]])
     }
     if(!dialog.open)dialog.showModal()
     else options.querySelector('button').focus()
@@ -517,7 +522,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
     if(!canLink()||!id)return
     if(G.cardReason(s,i)){explain(i);return}
     const c=G.definition(s,id)
-    if(G.mirror.needs(c.move)&&!demo)return chooseMirror(i,c,releaseRect)
+    if(G.mirror.needs(c.move)&&!demo)return chooseHand(i,c,releaseRect)
     act({type:'play',index:i},releaseRect)
   }
   const recovery=$('recovery'),track=recovery.querySelector('.coolTrack')
@@ -544,10 +549,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
   }
   function channel(c,hit){
     if(c.free||!hud.classList.contains('linking')||!s.battle)return
-    const heat=c.using?c.heat:Math.min(c.cap,c.heat+hit*c.step)
-    const heatUsed=c.using?Math.min(heat,c.used+hit*c.step):c.used
     const gauge=$('resources').querySelector('.heatGauge')
-    if(gauge)gauge.outerHTML=heatMeter({heat,heatUsed,heatCap:c.cap,arm:true})
+    if(gauge)gauge.outerHTML=heatMeter({...s.battle,...c.frames[hit]})
   }
   function beat(c,foeId,motion){
     recoveryBeat(c)
@@ -872,7 +875,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,pi
       if(duel.locked)return
       if(type==='free')return rehearsal(true,false)
       if(type==='deal'||type==='watch'||type==='custom')return rehearsal(false,type==='watch',trip.trial?undefined:type==='custom')
-      if(type==='endTurn')return trip.trial||trip.style==='lotus'||s.battle.mirrorPractice||s.battle.shieldTurn===s.battle.turn||s.battle.enemies[0].stage?.form?act({type:'endTurn'}):rehearsal(false,true)
+      if(type==='endTurn')return trip.trial||trip.style==='lotus'||s.battle.mirrorPractice||s.battle.sunPractice||s.battle.shieldTurn===s.battle.turn||s.battle.enemies[0].stage?.form?act({type:'endTurn'}):rehearsal(false,true)
       return
     }
     if(duel.locked)return

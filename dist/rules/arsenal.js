@@ -26,6 +26,12 @@ for(const k of keys){
       presets.mirror=[...ids,...ids,copy,reflect,split,keep,...links]
       continue
     }
+    if(style==='twilight'){
+      const [dawn,offering,eclipse,sea,,,,obsidian,chilian]=ids
+      list.push(dawn,offering,eclipse,sea,obsidian,chilian)
+      presets[style]=[...ids,...ids,dawn,offering,...links]
+      continue
+    }
     const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate&&!cards[id].move.finish)
     const strong=ids.find(id=>cards[id].gate&&!cards[id].move.finish)
     const aid=ids.find(id=>cards[id].move.use)
@@ -161,6 +167,25 @@ function migrateMirror(s){
     if(t?.mastery?.shifts?.some(id=>mirrorReplacement[id]))t.mastery=catalog.equipment[t.id||t.mastery.key]?.mastery
   }
 }
+function migrateSun(s){
+  const b=s.battle
+  if(!b?.arm||b.sun!=null)return
+  Object.assign(b,{sun:0,moon:0,obsidian:0,dawnFees:{}})
+  delete b.phase
+  b.cadence=b.cadence.filter(c=>c.k!=='twilight')
+  if(b.mirrorLast?.card.move?.school==='twilight')delete b.mirrorLast
+  // Piles, frozen hands and retained cards point at these same physical IDs.
+  for(const [uid,d] of Object.entries(b.cardData)){
+    const current=cards[d.origin||uid]
+    if(current?.move?.school!=='twilight'&&current?.link?.style!=='twilight')continue
+    const {origin,temporary,copied,excludeAfterUse}=d
+    b.cardData[uid]={...current,id:uid,origin,temporary,copied,excludeAfterUse}
+  }
+  if(b.arm==='daggers'&&!b.summon&&!b.morph&&!b.hand.some(id=>{
+    const d=G.definition(s,id)
+    return d.move&&!G.combos.reason(s,d)
+  }))fill(s)
+}
 function migrate(s){
   if(!s)return
   const red=s.souls.red
@@ -196,6 +221,7 @@ function migrate(s){
   }
   migrateMirror(s)
   migrateLotus(s)
+  migrateSun(s)
   unlock(s)
   for(const k of keys)if(legal(s,s.loadouts[k],k))s.loadouts[k]=mixed[k].slice()
   refresh(s)
@@ -300,12 +326,12 @@ function seek(s,match,{recover,excluded}={}){
   }
 }
 const ceiling=s=>s.graySlots.includes('gray_archive')?8:7
-const starter=d=>!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle||d.move?.copy||d.move?.reflect)
+const starter=d=>d.move?.school==='twilight'?!!d.move.dawn:!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle||d.move?.copy||d.move?.reflect)
 function fill(s,opening=false,style){
   const b=s.battle
   if(!b||b.summon||b.freePractice)return
   const size=opening&&!b.swaps?Math.max(5,s.handSize):5,max=ceiling(s)
-  const attack=d=>starter(d)&&!G.combos.venting(b,d)
+  const attack=d=>d.move?.school==='twilight'?d.move.power&&!d.move.finish&&!G.combos.reason(s,d):starter(d)&&!G.combos.venting(b,d)
   const change=d=>d.link&&targets(b,d.link).length
   const aid=d=>d.move?.use>0&&!d.mantle
   const finale=d=>d.move?.finish&&!G.combos.reason(s,d)
@@ -318,7 +344,7 @@ function fill(s,opening=false,style){
       if(keep.length>=(opening?size:max)){
         const at=keep.findLastIndex(id=>{
           const d=G.definition(s,id)
-          return !d.mantle&&!d.link?.water&&!G.mirror.held(b,id)&&!G.combos.venting(b,d)&&!match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
+          return !d.mantle&&!d.link?.water&&!b.dawnFees[id]&&!G.mirror.held(b,id)&&!G.combos.venting(b,d)&&!match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
         })
         if(at>=0)b.draw.unshift(...b.hand.splice(at,1))
         else if(b.hand.length>max||opening&&!b.swaps&&b.turn===1){b.draw.push(b.hand.pop());return}
@@ -335,17 +361,34 @@ function fill(s,opening=false,style){
     if(!G.forms.reason(b,soul))ensure(d=>d.mantle)
     else if(b.heatUsed<20&&b.heat>b.heatUsed)ensure(d=>aid(d)&&!G.combos.reason(s,d))
   }
-  if(style)ensure(d=>d.move?.school===style&&!d.move.finish)
+  if(style)ensure(d=>d.move?.school===style&&!d.move.finish&&(style!=='twilight'||attack(d)))
   const mirrors=b.arm==='katana'&&b.clones?.length>0&&b.heat>=40
-  if(b.heat>=60||mirrors)ensure(finale)
+  if(b.heat>=60||mirrors||b.arm==='daggers'&&(b.heat>b.heatUsed||b.sun===100))ensure(finale)
   if(b.heat<b.heatCap){
     if(mirrors||b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
+    // Leave a playable opener alongside 赤练 before a possible third-hit transfer.
+    if(b.arm==='daggers'&&b.localStrikes<3&&!b.morph){
+      ensure(starter)
+      if(b.heat+25>=b.heatCap)ensure(d=>attack(d)&&!G.combos.plan(s,d).overheat)
+    }
+    if(b.sun===100&&b.arm==='daggers')ensure(d=>d.move?.fence)
     ensure(attack)
+    // A custom deck can omit 双曙 and open by repricing a vent with 祭晨.
+    if(b.arm==='daggers'&&!b.morph&&!count(attack)){
+      ensure(d=>d.move?.use||d.move?.finish==='use')
+      ensure(d=>d.move?.offering&&!G.combos.reason(s,d))
+    }
     // A hand of 照影 and weapon transfers needs an effect that can keep this weapon.
     if(count(d=>d.move?.copy)&&!count(d=>d.move&&!d.move.copy&&!d.move.pass)){
       ensure(d=>d.move?.reflect||d.move?.split||d.move?.phantom)
     }
-  }else if(b.heatUsed<b.heat)ensure(d=>aid(d)&&!G.combos.reason(s,d))
+  }else{
+    if(b.heatUsed<b.heat||b.sun===100)ensure(d=>aid(d)&&!G.combos.reason(s,d))
+    if(b.arm==='daggers'&&!b.morph){
+      if(b.heat>b.heatCap)ensure(d=>d.move?.metric==='over')
+      ensure(d=>(d.move?.edict||d.move?.fence)&&!G.combos.reason(s,d))
+    }
+  }
   if(b.morph&&b.heat<b.heatCap)ensure(d=>G.forms.follows(b,d.move)&&!G.combos.reason(s,d))
   const last=b.cadence?.at(-1)
   if(last&&!opening&&!b.morph&&b.hand.length<size){

@@ -1,4 +1,5 @@
 import {G,cards,water} from './katana-schools.js'
+import {sunChoice} from './sun.js'
 
 const limit=3,duration=10
 const note=(b,type,data)=>b.events.push({type,turn:b.turn,...data})
@@ -6,14 +7,16 @@ const original=d=>d.origin||d.id
 const living=(b,id)=>b.enemies.find(e=>e.instanceId===id&&e.hp>0)
 const copies=b=>b.clones||[]
 const held=(b,id)=>!!(b.kept?.[id]||(b.cardData[id]||cards[id])?.move?.retain)
-const needs=m=>m?.copy||m?.retain
+const needs=m=>m?.copy||m?.retain||m?.offering||m?.edict
 
 // Choices are physical cards. Copying another 照影 or a 留影 can require another choice.
 function selection(s,d,path=[],automatic=false){
   const b=s.battle,discard=[],left=b.hand.filter(id=>id!==d.id)
   let source=d,retain
   const choices=Array.isArray(path)?path:[path]
-  while(needs(source.move)&&left.length){
+  while(needs(source.move)){
+    if(source.move.offering||source.move.edict)return sunChoice(s,source,left,discard,choices,automatic)
+    if(!left.length)break
     const copy=source.move.copy
     let id=choices[discard.length]
     if(id==null&&automatic){
@@ -48,8 +51,9 @@ function reason(s,d){
   if(m.split&&n>=limit)return '镜华分身已达3具'
   if(m.pass&&!G.arsenal.targets(b,{}).length)return '本回合没有可换入的武器'
   if(m.reflect&&b.enemies[b.enemyIndex].reflectionOf)return '请选择敌人原身'
+  if(m.offering||m.edict)return selection(s,d).reason||''
   if(needs(m)&&!b.hand.some(id=>id!==d.id))return '需要另1张手牌'
-  if(m.thousand&&b.heat>=b.heatCap)return '已达到热量上限'
+  if(m.thousand&&b.moon!==100&&b.heat>=b.heatCap)return '已达到热量上限'
   return ''
 }
 
@@ -210,17 +214,19 @@ function damage(s,ctx){
 }
 function begin(s,d,ctx,p,replay){
   const b=s.battle,card=p.as||d,m=card.move
-  if(!copies(b).length&&!b.phantomEvades&&d.move?.school!=='mirror'&&!b.enemies.some(e=>e.reflectionOf))return
-  // Only the roster at the start of the card can replay the previous action.
-  const existing=[...copies(b)]
-  ctx.reflections=b.enemies.filter(e=>e.reflectionOf)
   if(b.kept)delete b.kept[d.id]
   for(const id of p.choice?.discard||[]){
     b.hand.splice(b.hand.indexOf(id),1)
     put(s,id,'discard')
     b.spent.push(id)
-    note(b,'mirror-discard',{target:id,name:G.definition(s,id).name})
+    delete b.dawnFees[id]
+    note(b,d.move?.copy?'mirror-discard':'sun-discard',{target:id,name:G.definition(s,id).name})
   }
+  if(p.choice?.change)b.dawnFees[p.choice.change]=true
+  if(!copies(b).length&&!b.phantomEvades&&d.move?.school!=='mirror'&&!b.enemies.some(e=>e.reflectionOf))return
+  // Only the roster at the start of the card can replay the previous action.
+  const existing=[...copies(b)]
+  ctx.reflections=b.enemies.filter(e=>e.reflectionOf)
   if(d.move?.call&&!copies(b).length)summon(s)
   if(m?.pass&&!p.fizzle&&copies(b).length){
     remove(b,sacrifice(copies(b)),'sacrifice')

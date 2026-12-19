@@ -13,6 +13,7 @@ import {procession} from './avenue-procession.js'
 import {skyline} from './avenue-skyline.js'
 import {avenueMonuments} from './avenue-monuments.js'
 import {siege} from './avenue-siege.js'
+import {dressAvenue} from './avenue-room-details.js'
 
 const crypt=tile=>tile?.id>=193&&tile.id<=220
 const sides=[-1,1],jade=0x325153,brass=0xe8ae60,bone=0xe0d6b8,rock=0xada9a2,ink=0x464550
@@ -461,6 +462,7 @@ export function buildAvenue(parts){
   redoubt(parts)
   gaol(parts)
   belfry(parts)
+  dressAvenue(parts)
   const pendulums=escapement(parts),car=winch(parts)
   const gates=avenueMonuments(parts),engines=siege(parts)
   return dt=>{gates(dt);engines(dt);pendulums(dt);car(dt)}

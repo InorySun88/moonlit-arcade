@@ -3,6 +3,7 @@ import {PI,V,sin,cos,fade} from './geometry.js'
 import {createFoe} from './foes.js'
 import {G,isLord,enemyId} from './rpg.js'
 import {contact} from './magic.js'
+import {outerChestSpot} from './outer-chests.js'
 
 export function fieldEvents(scene,trip,kit,tex){
   let map=trip.map
@@ -39,6 +40,15 @@ export function fieldEvents(scene,trip,kit,tex){
   let lord=null,sentry=null,previous=null,opened=false,hideAt=0,placement=V()
   let revision=-1,checkTime=0,reason='',chest=false
   const findSpot=(tile,player,yaw)=>{
+    if(map.area.id===0){
+      const spot=outerChestSpot(map,tile)
+      if(spot){
+        placement.set(spot.x,spot.y,spot.z)
+        box.rotation.y=spot.yaw
+        return
+      }
+    }
+    box.rotation.y=PI-yaw
     const p=V()
     for(const a of [.38,-.38,.08,.89,-.91,1.72,2.61]){
       p.set(player.x+2.29*sin(yaw+a),0,player.z-2.29*cos(yaw+a))
@@ -121,7 +131,6 @@ export function fieldEvents(scene,trip,kit,tex){
     // Cutting a battery cable can expose a previously rolled chest on this tile.
     if(chest&&!opened){
       findSpot(tile,player,yaw)
-      box.rotation.y=PI-yaw
       opened=true
     }else if(!chest&&opened){
       hideAt=t

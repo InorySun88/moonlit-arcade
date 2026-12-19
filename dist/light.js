@@ -75,6 +75,7 @@ varying vec2 UV;
 uniform sampler2D pattern,mirror,depthMap;
 uniform mat4 mirrorMatrix,lightMatrix;
 uniform vec3 moon,lamps[10],torchPos,torchDir,hero,haze;
+uniform vec3 cutaway;
 uniform float district;
 uniform float time,torch,limit,wet,plane,shadowSize,indoors;
 `+ridgeMist+`
@@ -98,6 +99,19 @@ void main(){
   if(!gl_FrontFacing)n=-n;
   vec3 dir=cameraPosition-P;
   float dist=length(dir);
+  // Only cut foreground masonry in the main follow view. Measure in the
+  // vertical plane through the player so a rail below the aim point counts too.
+  if(cutaway.y>0.&&limit<plane&&dist<8.&&P.y>hero.y-.52){
+    vec3 arm=cameraPosition-hero,rel=P-hero;
+    float reach=max(.001,length(arm.xz)),along=dot(rel.xz,arm.xz)/reach;
+    float t=along/reach;
+    float tread=dot(rel.xz,cutaway.xz)+.02+.16*step(.01,dot(cutaway.xz,cutaway.xz));
+    float sill=max(mix(-.46,arm.y-.14,t),tread);
+    if(along>0.&&t<1.&&rel.y>sill){
+      float side=length(rel.xz-t*arm.xz);
+      if(side<mix(cutaway.y,1.5,t)&&rel.y<mix(2.12+cutaway.y,arm.y+1.5,t))discard;
+    }
+  }
   vec3 v=dir/dist;
   bool avenue=district<=1.&&(P.x<140.||P.z< -39.);
   vec3 albedo=tint;
@@ -302,6 +316,7 @@ void main(){
 
 export function lighting(scene,tex){
   const U={haze:{value:V(1,1,1)},district:{value:0},pixels:{value:1},time:{value:0},limit:{value:-200},torch:{value:0},torchDir:{value:V()},torchPos:{value:V()},lamps:{value:Array.from({length:10},()=>V(0,-80,0))},moon:{value:V(.67,.83,-.63).normalize()},hero:{value:V()},mirror:{value:null},depthMap:{value:null},mirrorMatrix:{value:new T.Matrix4()},lightMatrix:{value:new T.Matrix4()},wet:{value:1},plane:{value:0},shadowSize:{value:0}}
+  U.cutaway={value:V()}
   const make=(flags,map)=>{
     if(map){map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true}
     const defines={}
@@ -490,6 +505,7 @@ export function pipeline(renderer,scene,camera,lights){
   const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
   const quad=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const settings={rift:{value:new T.Vector4()},transition:{value:0},exposure:{value:1},focus:{value:0},pixel:{value:new T.Vector2()},image:{value:color.texture},depths:{value:color.depthTexture},time:U.time,grain:{value:1}}
+  settings.clipPlanes={value:new T.Vector2()}
   const pass=new T.ShaderMaterial({
     uniforms:settings,
     vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -497,9 +513,10 @@ export function pipeline(renderer,scene,camera,lights){
       varying vec2 st;
       uniform float exposure,focus,time,grain,transition;
       uniform vec4 rift;
-      uniform vec2 pixel;
+      uniform vec2 pixel,clipPlanes;
       uniform sampler2D image,depths;
-      float zAt(vec2 q){return .035/(1.0001945-texture2D(depths,q).x);}
+      #include <packing>
+      float zAt(vec2 q){return -perspectiveDepthToViewZ(texture2D(depths,q).x,clipPlanes.x,clipPlanes.y);}
       void main(){
         vec2 uv=st,edge=vec2(0.);
         float energy=0.,seam=0.;
@@ -621,6 +638,7 @@ export function pipeline(renderer,scene,camera,lights){
     }
     U.time.value=t;U.plane.value=plane
     U.wet.value=reflections&&quality!==0?1:0
+    settings.clipPlanes.value.set(camera.near,camera.far)
     settings.focus.value=quality===0?0:focus
     settings.exposure.value=exposure
     camera.updateMatrixWorld()

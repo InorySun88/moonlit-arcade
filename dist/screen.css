@@ -281,15 +281,39 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #towerFloors button{padding:.83em 1em;text-align:left}
 #towerFloors button:disabled{background:#362c23;color:#f4cf8f;opacity:.79}
 body.riding :is(#top,#quick,#touch,#journey,footer,#toast){display:none!important}
-#wallGuide{position:fixed;z-index:3;right:var(--edge);top:max(13dvh,5rem);display:flex;gap:.5em;align-items:center;font-size:clamp(.75rem,1vw,.95rem);color:#e3faff;border:1px solid #75afc699;background:#061328d9;min-height:42px;padding:.34em .75em}
+body{--radar:clamp(90px,min(32vw,27dvh),200px);--radar-top:calc(max(env(safe-area-inset-top),clamp(24px,4.3vh,58px)) + 3.9rem)}
+#minimap,#wallGuide{position:fixed;z-index:3;right:var(--edge)}
+#minimap{top:var(--radar-top);width:var(--radar);height:var(--radar);border-radius:50%;background:#061326e6;border:1px solid #d6ba83;box-shadow:0 2px 14px #0009,inset 0 0 0 3px #051121,inset 0 0 0 4px #dfc78d61}
+#minimap canvas{width:calc(100% - 10px);height:calc(100% - 10px);display:block;margin:auto;border-radius:50%}
+#minimap::before,#minimap b{position:absolute;left:50%;transform:translateX(-50%);padding:.08em .6em;color:#ffe6b3;background:#081426f5;border:1px solid #dab77585;font:600 clamp(11px,calc(var(--radar) / 13),15px) var(--body)}
+#minimap::before{content:"N";top:-.4em;padding:0 .3em;border-radius:50%;font-family:var(--display)}
+#minimap.turned::before{top:50%;left:100%;transform:translate(-65%,-50%)}
+#minimap b{top:95%;left:87%;transform:translate(-50%,-50%);border-radius:3px}
+#minimap:hover{border-color:#fff2c8}
+body:is([data-view=title],.quiet,.riding,.fighting,:has(dialog[open]),:has(#journey .lookout)) :is(#minimap,#wallGuide){display:none}
+#wallGuide{top:calc(var(--radar-top) + var(--radar) + 1rem);display:flex;gap:.5em;align-items:center;font-size:clamp(.75rem,1vw,.95rem);color:#e3faff;border:1px solid #75afc699;background:#061328d9;min-height:42px;padding:.34em .75em}
 #wallGuide span:first-child{font-size:1.63em;color:#77ded7}
+#wallGuide span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(orientation:portrait) and (max-width:560px){
-  #wallGuide{top:calc(5.47rem + 40px + env(safe-area-inset-top));max-width:42vw;min-height:36px;padding:.22em .46em;gap:.34em;font-size:clamp(11px,3vw,14px)}
-  #wallGuide span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #wallGuide{max-width:42vw;min-height:36px;padding:.22em .46em;gap:.34em;font-size:clamp(11px,3vw,14px)}
+  #journey .guide{max-width:55vw}
 }
-body:is(.quiet,.riding,.fighting) #wallGuide{display:none}
+@media(max-height:600px) and (orientation:landscape){
+  body{--radar-top:calc(max(4dvh,env(safe-area-inset-top)) + 3.6rem)}
+  #wallGuide{top:var(--radar-top);right:calc(var(--edge) + var(--radar) + .75rem);max-width:28vw;min-height:36px}
+}
 body[data-view=walk]:has(#journey .lookout) :is(header,footer,#quick,#touch){visibility:hidden}
 #journey .prompt.lookout{bottom:calc(1.7rem + env(safe-area-inset-bottom));opacity:.86}
+/* Keep the single interaction button clear of the boots and the touch controls. */
+@media(orientation:landscape){
+  #journey:not(:has(.second)) .prompt:not(.lookout){left:calc(50% + min(13vw,12rem));max-width:23vw;white-space:normal;text-wrap:balance}
+}
+@media(orientation:landscape) and (max-width:620px){
+  #journey:not(:has(.second)) .prompt:not(.lookout){left:60%;padding-inline:.5em}
+}
+@media(orientation:portrait){
+  #journey:not(:has(.second)) .prompt:not(.lookout){--dock-height:max(15dvh,var(--base,0px) + 7.5rem);left:80%;max-width:32vw;min-height:44px;padding-inline:.48em;white-space:normal;text-wrap:balance}
+}
 #journey .passage{border-color:#89e4ea;background:linear-gradient(90deg,#081325ef,#183752f7,#081325ef)}
 #journey .passage.second{bottom:calc(var(--dock-height) + 4em)}
 /* The moon can pass directly behind the name and currency on a turn. */

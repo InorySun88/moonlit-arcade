@@ -131,7 +131,8 @@ function navigation(stack,bridge,blocks){
     const t=at(x,z,y),s=t?.step
     if(!s)return t?.h??-999
     const k=1+((x-s.x)*s.dx+(z-s.z)*s.dz)/s.length
-    return s.base+(tread?Math.floor(k*s.count)*.16:k*(s.h-s.base))
+    // k starts at the lower landing. The first slab already rises one tread.
+    return s.base+(tread?min(s.count,Math.ceil(k*s.count))*.16:k*(s.h-s.base))
   }
   function block(x,z,rx,rz,top=10){
     const b={x,z,rx,rz,top}

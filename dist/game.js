@@ -14,7 +14,7 @@ import {createYinling,portraitMaps} from './yinling.js'
 import {framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
-import {birth,wallViews,wallDirections,wallLookout} from './outer-wall-plan.js'
+import {birth,wallViews,wallDirections,wallLookout,wallAim} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 import {regions} from './regions.js'
 import {liftCar} from './lift.js'
@@ -234,7 +234,7 @@ async function boot(){
   function locationText(short=compactHUD()){
     const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
     const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
-    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor))+(view==='free'?'':' · '+txt(district.en,district.name)))
+    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(short){
@@ -346,10 +346,16 @@ async function boot(){
     if(trail&&trail.map!==map)trail=null
     const t=map.at(player.x,player.z,player.y)
     const hint=arrivalHint // a route arrival must not replace an active guard warning
-    if(map.curtain&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
+    if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
       const throne=map.zones.get(43)
       const past=mode==='all-cards'&&(t===throne.cells[1]||t?.id===56)
-      const target=trip.state.bosses['0:43']||past?map.curtain.gate.trigger:throne.cells[0]
+      const w=map.curtain,seen=trip.state.visited
+      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:
+        trip.state.bosses['0:43']||past?w.gate.trigger:
+        !seen['0:38']&&!trip.state.roomExploration.rooms['0:5']?.visited[w.outer.back.cell]?w.outer.back:
+        !seen['0:38']?map.zones.get(38).cells[0]:
+        !seen['0:495']&&!w.clock.open?w.jump.to:
+        !w.clock.open?w.clock.trigger:throne.cells[0]
       if(target!==trail?.target)trail={map,target,auto:true}
     }
     if(!trail||view!=='walk'||tour||duel.active||vista||ride){
@@ -369,13 +375,14 @@ async function boot(){
       return
     }
     const {to,steps}=path
-    if(t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
+    if(t.drop===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
       aimGuide(null)
-      const tag=t.mirror?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
+      const tag=t.drop?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
       if(tag!==targetName.textContent)targetName.textContent=tag
       return
     }
-    aimGuide(Math.atan2(to.x-player.x,player.z-to.z)-yaw)
+    const aim=map.curtain?wallAim(player,t,to):to
+    aimGuide(Math.atan2(aim.x-player.x,player.z-aim.z)-yaw)
     const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
@@ -729,11 +736,12 @@ async function boot(){
           body.classList.remove('riding')
           frameCamera(dt)
         }else if(done){
-          const {landing,up}=ride
+          const {landing,up,drop}=ride
           ride=null;body.classList.remove('riding')
           entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
           yaw=0;heading=PI;pitch=-.068;currentRoom=-1
-          if(landing){
+          if(drop)hint(drop.zone.name)
+          else if(landing){
             yaw=up===!!map.avenuePlan?PI:0;heading=PI-yaw
             hint(landing.zone.name)
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
@@ -792,6 +800,7 @@ async function boot(){
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
+    if(ride?.drop)hero.leap(ride.air,ride.bend)
     if(onFoot&&!vista&&time-swingAt<.28){
       const phase=(time-swingAt)/.28
       hero.combat(time,{family:G.arsenal.equipped(trip.state),cut:sin(PI*phase),swing:sin(PI*phase)})
@@ -877,7 +886,7 @@ async function boot(){
       if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
         fieldStrike=true;swingAt=time;audio.effect('sheathe')
       }
-    },release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    },release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -1097,6 +1106,29 @@ async function boot(){
       }
       ride.prayer=true
       ride.t=0
+    }
+    function dropToRoof(to){
+      if(ride)return
+      release()
+      leaveLookout()
+      const start=player.clone(),lip=map.curtain.jump.edge.x-.7
+      heading=PI/2;portrait=false;entrance=null
+      hero.root.visible=true
+      body.classList.add('riding')
+      let t=0
+      ride=(dt,p,cam)=>{
+        t+=motion.checked?dt:2
+        const run=fade(t,0,.44),air=clamp((t-.44)/1.33)
+        ride.air=sin(air*PI)
+        ride.bend=sin(PI*run)+sin(PI*fade(t,1.74,2))
+        p.set(lerp(lerp(start.x,lip,run),to.x,air),
+          lerp(start.y,to.h,air)+8.68*air*(1-air),lerp(start.z,to.z,run))
+        cam.position.set(p.x-2.8,p.y+3.1,p.z+5.3)
+        cam.lookAt(p.x+.65,p.y+.87,p.z)
+        cam.updateMatrixWorld()
+        return t>=2
+      }
+      ride.drop=to
     }
     function climbLadder(to){
       if(ride)return

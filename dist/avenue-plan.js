@@ -22,7 +22,7 @@ function latch(a,b,name,en){
   latches.push({a,b,name,en,bit:1<<latches.length})
 }
 
-export const procession=[0,56,48,52,34,2,5,58,44,38,53,70,69,12,67,71,72,73,74,75,76,77,79,43]
+export const procession=[0,56,17,18,51,49,21,34,2,5,58,44,38,53,70,69,12,67,71,72,73,74,75,76,77,79,43]
 room(0,0,0,1,1,0,'归旗门','Homecoming Gate','入口')
 room(56,-1,1,3,2,0,'无主仪仗','Absent Host','事件')
 room(48,-1,3,3,3,0,'收旗池','Banner Pool','事件')
@@ -43,9 +43,10 @@ for(const [i,name] of ['卸鞍','解剑','收缨','熄号','献杯','还旗','�
 room(79,-2,41,5,1,7,'千烛庭','Thousand Candles')
 room(43,0,42,1,1,7,'北扉 · 礼拜堂','Chapel Doors','连接')
 link(...procession)
+link(56,48,52)
 
-// Leave the shield line before it closes. The side entrances and the two
-// posterns are at opposite ends of their buildings.
+// The shield line ends at a parapet. Each wing opens its own way back
+// into the formation, one bay before the turn into the shrine.
 section=1
 room(4,-3,2,2,2,0,'卸甲门','Armour Door','通道','shield salute')
 room(14,-5,2,2,3,0,'白翎军械厅','Quill Armoury','战斗','armor spears')
@@ -72,7 +73,8 @@ link(6,23,30,7)
 link(10,57)
 link(30,28)
 link(11,32,2)
-latch(11,34,'还甲门','Armour Gate')
+link(11,34)
+latch(11,52,'还甲门','Armour Gate')
 
 section=2
 room(17,2,2,2,1,0,'乐队侧门','Band Door','通道','horn')
@@ -94,14 +96,14 @@ room(33,2,10,2,2,0,'复调廊','Roundelay','通道','pipe')
 room(27,8,11,3,2,0,'剧院门廊','Stage Door','战斗','gallery')
 room(35,2,12,2,2,0,'红绳小院','Knotted Court','战斗','+trellis')
 room(37,2,14,2,2,0,'观礼花房','Viewing Bower','通道','bower rose')
-link(56,17,18,19,8,24,31,40,26,8)
-link(17,51,49,21,22,16,18)
+link(18,19,8,24,31,40,26,8)
+link(33,22,16,18)
 link(8,50,55,19)
 link(22,31)
 link(26,24)
 link(21,33,35,37)
 link(40,27)
-latch(21,34,'止乐门','Silent Gate')
+latch(21,52,'止乐门','Silent Gate')
 
 // The same vertical line at u=21 carries the freight vault, the Queen’s road
 // and this walk. The two high landings point south to 01's reserved stations.

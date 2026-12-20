@@ -26,7 +26,7 @@ function path(...ids){
 
 // Royal workshops. The dry line carries a billet from the weigh-house
 // to the die. The other aisle follows the water back to the armoury.
-survey(47,8,3,[
+survey(51,5,0,[
   [753,753,754,754,755,755,756,756,757,758,758],
   [752,752,752,754,755,755,759,759,757,758,758],
   [750,750,751,751,751,760,760,760,761,761,762],
@@ -67,7 +67,7 @@ survey(47,8,3,[
   [778,'敕造文库','Royal Commissions','通道','scroll shelf'],
   [779,'匠首遗赠','Master Smith’s Bequest','宝箱']
 ])
-path(50,750,751,752,754,755,756,757,758)
+path(750,751,752,754,755,756,757,758)
 path(752,753)
 path(755,759,760,751,767,770,778,774,777)
 path(756,759)
@@ -80,11 +80,10 @@ path(751,766,765,763)
 path(766,774,773,765)
 path(773,776)
 path(771,772)
-shortcuts.push([763,50,'回水铜闸'])
 
 // The grave road lies one storey below the forges. Both descents enter
 // through a straight bay. The two coffin lifts at the far end are stairs.
-survey(47,19,2,[
+survey(51,5,2,[
   [780,780,781,781,782,782,783,783,783,784],
   [780,780,781,785,785,786,786,786,787,784],
   [788,788,785,785,789,789,789,786,787,790,790,790],
@@ -103,18 +102,18 @@ survey(47,19,2,[
   [785,'陈尸石台','Laying Out Slab','通道','flagstone urn'],
   [786,'移灵暗道','The Bearers’ Turn','通道','torch hook'],
   [787,'哑铃绳廊','Muffled Bell Pull','通道','rope bell'],
-  [788,'垂幕下阶','Pall Stair','楼梯',null,3],
+  [788,'垂幕下阶','Pall Stair','楼梯',null],
   [789,'佩剑殉葬厅','Hall of Entombed Swords','精英','armor ossuary tattered'],
   [790,'背誓者囚龛','Oathbreaker Cells','战斗','portcullis chain'],
   [791,'吊唁人席','Mourners’ Seats','祭坛','pew'],
-  [792,'枯花门','Withered Garland','通道','rose'],
+  [792,'枯花门','Withered Garland','休息','rose'],
   [793,'灵车侧洞','Hearse Tunnel','通道','wheel'],
   [794,'遗骨下的誓书','Oath Beneath the Bones','宝箱'],
   [795,'洗剑渠','Blade Runnel','通道','basin gutter'],
   [796,'白骨围场','Bone Enclosure','战斗','ribwall shield'],
   [797,'伴葬铠库','Funeral Armour','通道','salute armor'],
   [798,'守墓者柴屋','Sexton’s Hearth','通道','hearth kindling'],
-  [799,'背棺阶','Pallbearer Steps','楼梯',null,3],
+  [799,'背棺阶','Pallbearer Steps','楼梯',null],
   [800,'墓志拓印房','Epitaph Press','通道','rubbing tablet'],
   [801,'耳语夹墙','Whispering Wall','休息','alcove censer'],
   [802,'纸灯巡廊','Paper Lantern Walk','通道','lantern'],
@@ -124,24 +123,23 @@ survey(47,19,2,[
   [806,'封椁礼台','Closing of the Tomb','通道','thurible shrine'],
   [807,'引魂天井','Well of Souls','通道','wing stained'],
   [808,'焚香祭器库','Incense Treasury','宝箱'],
-  [809,'眠者升阶','Sleepers’ Ascent','楼梯',null,3]
+  [809,'眠者升阶','Sleepers’ Ascent','楼梯',null]
 ])
-path(762,788,785,781,780)
+path(788,785,781,780)
 path(781,782,783,784)
 path(783,786,789,785)
 path(786,787,790,794)
-path(790,793,789,792,791,795,799,772)
+path(790,793,789,792,791,795,799)
 path(795,796,789)
 path(797,798,801,805,804,800,796)
 path(797,804)
 path(800,807,808)
 path(795,802,806,809)
 path(802,803,807)
-shortcuts.push([798,793,'陪葬者铁扉'])
 
 // Broken Sword. Two stairs flank the great blade; the choir can be reached
 // from the nave, the funeral procession or the palace garden.
-survey(55,8,4,[
+survey(51,5,4,[
   [  0,  0,810,811,811,811,811,812,813,813,813],
   [  0,  0,810,810,814,814,815,812,815,813,813],
   [  0,  0,816,816,814,814,815,815,815,818,818],
@@ -185,7 +183,7 @@ survey(55,8,4,[
   [838,'主教内堂','Prelate’s Parlour','通道','portrait throne'],
   [839,'被删去的圣名','The Erased Name','宝箱']
 ])
-path(777,810,811,814,816,820,817,815,812,775)
+path(810,811,814,816,820,817,815,812)
 path(814,815,818,813,815)
 path(815,821,822,827,830,837)
 path(820,823,819)
@@ -196,11 +194,10 @@ path(820,829,832,835,828)
 path(829,836,838,839)
 path(835,838)
 path(833,836)
-shortcuts.push([819,491,'王旗归城门'])
 
 // Two shafts pierce the garden floor. The winter beds on the upper
 // terrace wrap back around the fountain, with a balcony over the chapel.
-survey(56,19,4,[
+survey(51,5,6,[
   [  0,  0,840,841,841,842,845,845],
   [843,843,840,841,841,844,845,845,845,845,846],
   [843,847,847,848,848,844,845,849,849,846,846],
@@ -215,7 +212,7 @@ survey(56,19,4,[
 ],[
   [840,'蔷薇根阶','Rose Root Steps','楼梯'],
   [841,'王后花房','Queen’s Conservatory','通道','bower trellis'],
-  [842,'萤火石梯','Firefly Stair','楼梯',null,3],
+  [842,'萤火石梯','Firefly Stair','楼梯',null],
   [843,'侍女摘花径','Handmaids’ Walk','通道','rose fan'],
   [844,'洗尘台阶','Cleansing Stair','楼梯'],
   [845,'白羽鸟苑','White Feather Aviary','战斗','cage nest perch'],
@@ -235,22 +232,22 @@ survey(56,19,4,[
   [859,'观雪轩','Snow Viewing Pavilion','楼梯','loggia'],
   [860,'冰窖石阶','Icehouse Stair','楼梯'],
   [861,'宫廷画舫厅','Painted Barge Hall','通道','portrait gallery'],
-  [862,'银杏高台','Ginkgo Terrace','通道','trellis vane',5],
-  [863,'冬日舞榭','Winter Ballroom','战斗','harp stained',5],
-  [864,'霜叶花坛','Frost Garden','通道','rime bower',5],
-  [865,'初雪遗簪','First Snow Hairpin','宝箱',null,5],
-  [866,'取冰吊楼','Ice Hoist','楼梯',null,5],
-  [867,'雪中宴席','Banquet in Snow','通道','banquet silverurn',5],
-  [868,'石榴树下','Under the Pomegranate','祭坛','rose votive',5],
-  [869,'王后未寄的信','The Queen’s Unsent Letter','宝箱',null,5]
+  [862,'银杏高台','Ginkgo Terrace','通道','trellis vane'],
+  [863,'冬日舞榭','Winter Ballroom','战斗','harp stained'],
+  [864,'霜叶花坛','Frost Garden','通道','rime bower'],
+  [865,'初雪遗簪','First Snow Hairpin','宝箱',null],
+  [866,'取冰吊楼','Ice Hoist','楼梯',null],
+  [867,'雪中宴席','Banquet in Snow','通道','banquet silverurn'],
+  [868,'石榴树下','Under the Pomegranate','祭坛','rose votive'],
+  [869,'王后未寄的信','The Queen’s Unsent Letter','宝箱',null]
 ])
-path(809,840,843,818)
+path(840,843)
 path(840,841,848,853)
 path(847,843)
-path(807,842,844,851,848)
+path(842,844,851,848)
 path(845,846,852,854,851)
 path(844,845,849,854)
-path(847,850,855,859,861,837)
+path(847,850,855,859,861)
 path(847,853,851,856,853,859)
 path(854,857,858,852)
 path(851,860,866,864,865)
@@ -258,9 +255,21 @@ path(866,868,864)
 path(866,867,869)
 path(867,862,863,867)
 path(859,862)
-shortcuts.push([850,822,'宫人传膳门'])
-landings.push([757,758,48],[765,766,52],[795,799,52],[814,815,57],
-  [823,820,60],[837,861,64],[840,841,57],[844,845,58],[859,862,-21],[862,863,64],[864,866,64],[815,812,56])
+path(38,754)
+path(765,86,799)
+path(791,87,823)
+path(819,88,843)
+path(839,50)
+path(763,750)
+path(772,769)
+path(777,776)
+path(809,803)
+path(812,813)
+path(837,833)
+path(842,841)
+path(861,855)
+landings.push(...[[757,758,52],[765,766,56],[795,799,56],[814,815,53],[823,820,56],[840,841,52],[844,845,53],[859,862,-7],[862,863,59],[864,866,59],[815,812,52],[765,86,55],[799,86,56],[791,87,54],[823,87,55],[819,88,54],[843,88,53]])
+shortcuts.push([762,758,'送丧车栅'],[788,791,'帷幕暗门'],[798,793,'陪葬者铁扉'],[810,816,'守誓侧门'])
 export const plan={rooms,doors,landings,halls:rooms.map(r=>r[0]),shortcuts,decor}
 
 const sides=[-1,1],quarter=PI/2
@@ -328,7 +337,7 @@ export function buildWing({layout,put,kit:k,m,cube,drum,disc,ring}){
 
   // The ram is caught halfway through a strike. Four guides continue
   // through the crosshead to the ceiling and frame the strip of hot steel.
-  const ram=crossing(751,49,10,2.46,1.73)
+  const ram=crossing(751,53,7,2.46,1.73)
   ram(k.plinth,m.edge,0,0,0,2.44,.37,1.7,iron)
   ram(k.plinth,m.bronze,0,.36,0,2.32,.11,1.59,brass)
   ram(k.slab,m.bronze,0,1.08,0,2.39,1.24,1.66,iron)
@@ -353,7 +362,7 @@ export function buildWing({layout,put,kit:k,m,cube,drum,disc,ring}){
   for(let i=0;i<8;i++)ram(drum,m.bronze,0,6.27+i*.412,0,.85,.134,.85,brass)
 
   // Trial of the smiths. One pan carries a billet, the other a crown.
-  const scale=crossing(760,49,13,2.66,1.12)
+  const scale=crossing(760,53,10,2.66,1.12)
   scale(k.plinth,m.edge,0,0,0,1.09,.45,1.06,obsidian)
   scale(k.clusteredPier,m.bronze,0,.43,0,.256,5.47,.27,brass)
   scale(k.slab,m.bronze,0,5.42,0,4.36,.16,.19,gold,0,0,.214)
@@ -369,7 +378,7 @@ export function buildWing({layout,put,kit:k,m,cube,drum,disc,ring}){
   // Paired tombs. Three blades have been driven through each
   // basalt lid; only the visors remain above the foot of the tomb.
   for(const w of [23,24]){
-    const t=crossing(789,49,w,1.66,2.39)
+    const t=crossing(789,53,w-14,1.66,2.39)
     t(k.plinth,m.edge,0,0,0,1.57,.38,2.34,obsidian)
     t(k.plinth,m.edge,0,.37,0,1.28,.96,2.07,iron)
     t(k.plinth,m.bronze,0,1.29,0,1.37,.08,2.13,brass)
@@ -390,7 +399,7 @@ export function buildWing({layout,put,kit:k,m,cube,drum,disc,ring}){
     }
   }
 
-  const censer=crossing(807,54,23,1.59,1.59)
+  const censer=crossing(807,58,9,1.59,1.59)
   censer(k.plinth,m.edge,0,0,0,1.55,.43,1.55,obsidian)
   censer(k.clusteredPier,m.edge,0,.43,0,.81,1.56,.81,iron)
   censer(k.abacus,m.bronze,0,1.98,0,1.24,.37,1.24,gold)
@@ -402,7 +411,7 @@ export function buildWing({layout,put,kit:k,m,cube,drum,disc,ring}){
 
   // An illuminated fracture between the sword and its tip, visible from
   // both choir doors. The halo goes behind the blade, the guard in front.
-  const blade=crossing(820,59,11,2.28,2.28)
+  const blade=crossing(820,55,8,2.28,2.28)
   for(const [y,w,h,c] of [[0,2.26,.23,obsidian],[.22,1.99,.34,steel],[.55,1.8,.11,gold],[.66,1.44,.73,iron],[1.38,1.58,.17,ivory]]){
     blade(drum,m.edge,0,y+h/2,0,w,h,w,c)
   }
@@ -424,7 +433,7 @@ export function buildWing({layout,put,kit:k,m,cube,drum,disc,ring}){
   }
 
   // Curving bronze branches and water jets share one casting per motif.
-  const pool=crossing(851,59,23,2.55,2.55)
+  const pool=crossing(851,54,9,2.55,2.55)
   const branches=[],leaves=[],jets=[]
   for(let i=0;i<8;i++){
     const a=i*PI/4,y=i%2?4.29:5.77

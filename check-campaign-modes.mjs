@@ -70,10 +70,12 @@ assert.equal(restoredLimited.state.checkpoint.campaignMode,challenge)
 // Neither an old live state nor just an old checkpoint may enter the decoder.
 const oldKeys={}
 for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
-  for(const checkpointOnly of [false,true]){
+  assert.equal(JSON.parse(raw).wallRevision,2)
+  for(const variant of ['live','checkpoint','wall']){
     const data=JSON.parse(raw)
-    const at=checkpointOnly?data.state.checkpoint:data.state
-    at.storySaveVersion=10
+    const at=variant==='checkpoint'?data.state.checkpoint:data.state
+    if(variant==='wall')data.wallRevision=1
+    else at.storySaveVersion=10
     at.lv=37
     at.worldState.flags.awakening_read=true
     const before=JSON.stringify(data)
@@ -84,8 +86,28 @@ for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
     assert.deepEqual(blocked.place,birth)
     blocked.save()
     assert.equal(memory.get(key),before)
-    if(!checkpointOnly)oldKeys[key.replace('.v4','.v3')]=before
+    if(variant==='live')oldKeys[key.replace('.v4','.v3')]=before
   }
+  memory.set(key,raw)
+  // The live journey can cross the felled tree while its earlier checkpoint cannot.
+  const journey=run(mode),tree=journey.map.curtain.tree
+  const point=t=>({x:t.x,y:t.h,z:t.z})
+  journey.begin()
+  journey.enter(point(tree.trigger),0)
+  assert(journey.interact().cut)
+  const log=journey.map.zones.get(85).cells.find(t=>t.log)
+  journey.enter(point(log),.2)
+  journey.save(point(log),.2)
+  const resumed=run(mode)
+  assert(resumed.saved&&resumed.map.curtain.tree.open)
+  assert.deepEqual(resumed.place,{...point(log),yaw:.2})
+  const unsafe=JSON.parse(memory.get(key))
+  unsafe.state.checkpoint.node=log.id
+  unsafe.checkpoint=unsafe.place
+  const invalid=JSON.stringify(unsafe)
+  memory.set(key,invalid)
+  assert(!run(mode).saved)
+  assert.equal(memory.get(key),invalid)
   memory.set(key,raw)
 }
 

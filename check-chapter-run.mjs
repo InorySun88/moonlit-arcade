@@ -135,7 +135,12 @@ function campaign(seed,kind,route){
     step(here)
     while(!stopped&&here!==t){
       const next=way.get(here).to
-      if(here.mirror?.end===next){
+      if(here.drop===next){
+        assert.equal(j.interact().drop,next)
+        p=point(next);steps++
+        assert(j.enter(p,0).ok)
+        visits.add(s.node);camp()
+      }else if(here.mirror?.end===next){
         const gate=j.passage()
         assert(gate?.end===next&&j.travel(gate.to,point(next),gate.yaw).ok)
         p=point(next);visits.add(s.node)
@@ -154,19 +159,25 @@ function campaign(seed,kind,route){
   reach(tile(1,1))
   const indexes=kind==='normal'?ordinary[route%3]:ordinary[2]
   for(const i of indexes)if(!stopped)cache(authored[i])
-  if(!stopped&&indexes.includes(2)){
-    const door=j.map.curtain.seals[0]
-    reach(door.trigger)
-    if(!stopped)assert(j.interact().ok&&door.open)
+  const w=j.map.curtain
+  function unlock(g){
+    if(stopped)return
+    reach(g.trigger)
+    if(!stopped)assert(j.interact().cut&&g.open,g.name)
+  }
+  if(!stopped)reach(w.outer.back)
+  if(kind==='completion'&&!stopped)reach(tile(5,7))
+  if(indexes.includes(2)){
+    unlock(w.royal)
+    unlock(w.outer)
   }
   if(kind==='completion'&&!stopped){
     // All named first-map gear and school caches; optional landmarks and finite
     // supply caches, then local farming; never follow a postern into a later map.
-    training=true;pack();reach(tile(5,7)) // obtain the authored jumping-ability reward
-    const w=j.map.curtain
-    reach(w.seals[1].trigger)
-    if(!stopped)assert(j.interact().ok&&w.seals[1].open)
-    for(const i of [6,3,4])if(!stopped)cache(authored[i])
+    training=true;pack()
+    for(const i of [3,4,6])if(!stopped)cache(authored[i])
+    unlock(w.clock)
+    unlock(w.tree)
     // Collect neighboring vaults together. Each opened grille can shorten
     // the next walk. Use the same walkable edges as the player's compass.
     const targets=new Set(w.seals.filter(g=>!g.open).map(g=>g.trigger))
@@ -184,7 +195,7 @@ function campaign(seed,kind,route){
       targets.delete(t)
       reach(t);if(stopped)break
       const gate=w.seals.find(g=>g.trigger===t)
-      if(gate){
+      if(gate&&!gate.open){
         assert(j.interact().cut&&gate.open,gate.name)
         continue
       }
@@ -220,6 +231,7 @@ function campaign(seed,kind,route){
     }
     training=false
   }
+  if(!w.clock.open)unlock(w.clock)
   if(!stopped){reach(tile(33));if(!stopped)reach(tile(43))}
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)

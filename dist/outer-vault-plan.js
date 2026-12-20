@@ -1,8 +1,8 @@
-// One unit north or east = 7.6 m. The short loop and the two distant
-// thresholds share a single descent from the wall.
+import {innerShift} from './outer-belfries.js'
+// The observatory mouth and both north exits share the same datum.
 const rooms=[],doors=[],landings=[]
-function room(id,name,en,u,east,h,w=1,d=1,type='通道'){
-  rooms.push([id,name,u,46+east,w,d,null,type,en,h])
+function room(id,name,en,u,east,h,w=1,d=1,type='通道',mask=null){
+  rooms.push([id,name,u+innerShift,46+east,w,d,mask,type,en,h])
 }
 function route(...ids){
   for(let i=1;i<ids.length;i++)doors.push([ids[i-1],ids[i]])
@@ -12,13 +12,15 @@ room(439,'卸桶阶','Dray Stair',41,3,-1)
 room(440,'湿石阶','Damp Steps',41,4,-2)
 room(441,'红泥阶','Red Clay Steps',41,5,-3)
 room(442,'初榨池','First Press',41,6,-4,2,2)
-room(443,'封蜡廊','Wax Gallery',43,7,-4,3)
+// Enter Twin Cups facing the deep stair, one bay before the west return.
+room(443,'封蜡廊','Wax Gallery',43,7,-4,3,2,'通道',[[0,0],[1,0],[2,0],[2,1]])
+landings.push([443,445,8])
 room(444,'窖主私藏','Private Reserve',44,8,-4,1,1,'宝箱')
 room(445,'双盏厅','Twin Cups',46,7,-4,3,2)
 room(446,'空桶坡','Empty Casks',47,6,-3)
 room(447,'绞绳阶','Hauling Stair',47,5,-2)
 room(448,'透风梯','Breezeway',47,4,-1)
-room(449,'运桶侧门','Coopers’ Postern',47,3,0)
+room(449,'运桶侧门','Coopers’ Postern',45,3,0,3,1,'休息')
 route(37,439,440,441,442,443,445,446,447,448,449)
 route(443,444)
 

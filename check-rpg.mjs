@@ -517,6 +517,16 @@ for(const id of [43,44,45,46]){
   if(id===43){
     assert(s.relics.includes('月影钥匙')&&s.bossCopies.boss_lord_0>0&&s.fragments.lord_0>0)
     assert(s.permanent.charmUnlocked)
+    const replay=newRun(782347,{...storage}),site=map.zones.get(43).bossTile
+    replay.begin()
+    go(43,1,replay)
+    assert(replay.clearedBoss(site)&&!replay.prompt())
+    go(43,site.cell,replay)
+    assert(!replay.interact().ok&&replay.bossReason())
+    replay.state.serverClockOffset=86400000
+    assert.match(replay.prompt(),/^再次挑战/)
+    assert(!replay.state.battle&&replay.interact().ok)
+    assert.equal(replay.state.battle.roomBossId,'lord_0')
     const contract=newRun(782347,{...storage}),body=contract.state
     contract.begin()
     assert(contract.dispatch({type:'extraDeck',id:'boss_lord_0',delta:1}).ok)

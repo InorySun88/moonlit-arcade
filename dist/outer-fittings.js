@@ -1545,10 +1545,17 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         for(const s of sides)part(k.moonLeaf,0x43704f,x,(y+.423)*.5,z,.256,.363,.09,-s*.432,0,s<0?PI:0)
       }
       break
+    case 'silverurn':
     case 'urn':
       for(const s of sides){
         const x=.527*s,r=1.45+.267*s
-        part(k.urn,s===1?blue:slate,x,0,0,r,r*1.542,r)
+        part(k.urn,key==='silverurn'?silver:s===1?blue:slate,x,0,0,r,r*1.542,r)
+        if(key==='silverurn'){
+          for(const y of [.589,.756])rod(x,r*y,0,r*.155,.067,iron)
+          box(x,r*.701,r*.157,.094,r*.294,.037,red)
+          part(drum,red,x,r*.612,r*.166,.107,.059,.107,0,half)
+          star(x,r*.612,r*.166+.036,.072)
+        }
         rod(x,r*.919,0,r*.209,.101,gold)
         part(gem,bronze,x,r*.953+.103,0,.087,.186,.087)
         for(const t of sides)rim(x+t*r*.209,r*.592,0,.143,bronze)

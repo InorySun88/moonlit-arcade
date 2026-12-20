@@ -53,12 +53,13 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       if(t.id===521&&edge==='N')continue // Seven vintages already line this wall.
       // Leave the broken chalice, sluice, wreck, eagle and key hooks exposed.
       if(t.id===525&&slot==='7N'||[527,529,531,533].includes(t.id)&&edge==='N')continue
-      if(t.id===534&&slot==='0W')continue
+      if(t.id===534&&slot==='0W'||(t.id===535||t.id===538)&&edge==='E')continue
+      if(t.id===537&&edge==='N'||t.id===540&&edge==='W')continue // Silver dies and the keeper's drawers.
       const key=rooms.get(t.id).bays.get(slot)?.[0]
       // In the wine shafts a higher adjoining landing can share one solid
       // wall all the way up to the lower room's ceiling.
       const cellar=t.id>=452&&t.id<=486&&t.zone.grotto||t.id===471&&edge==='W'||
-        t.id>=512&&t.id<=534&&(t.zone.grotto||t.zone.inside)
+        t.id>=512&&t.id<=540&&(t.zone.grotto||t.zone.inside)
       const low=t.h<h&&!(cellar&&t.h===base&&block.top>=8.93)
       const open=!low&&block.top<=1.2
       // The customs walk and rain galleries have continuous open arcades.
@@ -93,7 +94,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
         }
       }
       const trim=frames.get(key)
-      const wineCellar=cellar&&![461,465,486,515,524,526,527,530].includes(t.id)
+      const wineCellar=cellar&&![461,465,486,515,524,526,527,530,536,539].includes(t.id)
       const vault=(cellar||t.id>=439&&t.id<=451)&&!open&&!low
       const frame=vault?(wineCellar?'winevault':'saltvault'):pressShaft?'vineyard':colonnade&&(!trim||trim==='gallery'||trim==='rig')?'loggia':trim
       if(!frame)continue
@@ -160,7 +161,7 @@ export function dressOuterWall(parts){
     489:2.128,491:2.372,493:1.489,494:3.106,497:2.267,498:3.312,499:1.589,500:3.476,
     502:2.472,503:1.412,504:3.832,506:3.379,510:2.662,
     514:2.553,516:2.337,518:2.203,519:1.237,521:2.764,523:2.716,
-    524:2.619,525:3.316,526:2.808,533:2.854}
+    524:2.619,525:3.316,526:2.808,533:2.854,536:2.387,537:2.575,538:3.153,540:2.734}
   const gusts={165:10.813,168:12.514,178:5.969,231:11.128,294:3.752,439:5.617,487:2.629,489:4.341}
   const hoop=new T.RingGeometry(.98,1.02,40)
   const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
@@ -319,8 +320,8 @@ export function dressOuterWall(parts){
       for(const z of [1.459,1.981])q(parts.cube,m.bronze,.317,.039,z,.747,.014,.182,gold,0,0,0,43)
       continue
     }
-    if(id===517){
-      // The three vats stand on the centreline. Mark the gaps where the
+    if(id===517||id===539){
+      // The vats and sunken bells stand on the centreline. Mark the gaps where the
       // taster can reach the rim and keep each drop in sight.
       const q=front(put,cx,t.h,cz)
       for(const x of [-7.6,0,7.6]){
@@ -332,7 +333,7 @@ export function dressOuterWall(parts){
       }
       for(const s of sides){
         q(tear,m.bronze,s*3.8,.032,0,.927,1.46,1,gold,0,-PI/2,0,39)
-        q(tear,m.plain,s*3.8,.042,0,.861,1.33,1,wine,0,-PI/2,0,37)
+        q(tear,m.plain,s*3.8,.042,0,.861,1.33,1,id===539?0x298198:wine,0,-PI/2,0,37)
         q(k.star,m.bronze,s*3.8,.049,.379,.307,.481,.033,gold,0,-PI/2,0,32)
       }
       continue
@@ -363,7 +364,7 @@ export function dressOuterWall(parts){
       for(const b of centered?zone.cells:floor){
         if((lateral?b.u:b.v)!==mid)continue
         const q=front(put,centered&&!lateral?cx:b.x,b.h+(id===392?.041:0),centered&&lateral?cz:b.z,lateral?PI/2:0)
-        const silk=id===390||id===392||id===394||id===400||id===426||id===429||id===479||id===492||id===508||id===531
+        const silk=id===390||id===392||id===394||id===400||id===426||id===429||id===479||id===492||id===508||id===531||id===535
         if(motif==='runner')q(parts.plane,m.carpet,0,.016,0,silk?3.616:2.432,7.599,1,id===266?0xe79aff:0xd98979,0,-PI/2,0,41)
         for(const side of sides)q(parts.cube,m.bronze,side*(silk?1.711:1.081),.021,0,.034,.006,7.598,gold,0,0,0,32)
         if(id===484){
@@ -590,7 +591,7 @@ export function dressOuterWall(parts){
           q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
         }
       }
-      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420,421,424,426,429,433,438,441,445,449,451,454,458,463,467,468,471,472,474,475,476,477,478,481,483,485,488,492,496,501,505,507,509,515,520,522,528,529,532].includes(id)){
+      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420,421,424,426,429,433,438,441,445,449,451,454,458,463,467,468,471,472,474,475,476,477,478,481,483,485,488,492,496,501,505,507,509,515,520,522,528,529,532,535].includes(id)){
         const q=front(put,cx,t.h,cz+(id===324?2.842:0))
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -622,7 +623,7 @@ export function dressOuterWall(parts){
       p(compass,m.bronze,0,.033,0,1,1,.061,gold,0,-PI/2,0,31)
       // Scribed sight lines run up to the central emblem and stop just
       // short of the walls. Leave broken floors and stairs unbridged.
-      if((full||[252,254,295,298,302,369,375,377,378,380,383,384,386,388,389,393,395,396,398,401,402,404,406,413,416,417,418,427,428,430,431,432,434,436,439,440,442,444,446,447,448,452,453,455,456,457,459,462,465,466,469,470,473,490,491,497,498,504,506,514,516,518,519,521,523,533].includes(id))&&Math.min(zone.d,zone.w)>1){
+      if((full||[252,254,295,298,302,369,375,377,378,380,383,384,386,388,389,393,395,396,398,401,402,404,406,413,416,417,418,427,428,430,431,432,434,436,439,440,442,444,446,447,448,452,453,455,456,457,459,462,465,466,469,470,473,490,491,497,498,504,506,514,516,518,519,521,523,533,536,537].includes(id))&&Math.min(zone.d,zone.w)>1){
         for(const a of [0,PI/2]){
           const stair=a?id===389||id===406||id===427||id===436||id===440||id===456||id===457||id===465||id===497||id===521:id===298||id===302||id===418||id===431||id===436||id===447
           const reach=(a?zone.d:zone.w)*3.8-(stair?4.976:1.491)
@@ -771,7 +772,7 @@ export function dressOuterWall(parts){
         p(petals,m.bronze,0,.037,0,.761,.761,1,wine,PI/8,-PI/2,0,31)
         p(k.sun,m.bronze,0,.044,0,.349,.349,.051,gold,0,-PI/2,0,31)
       }else if(motif==='drop'){
-        if([315,319,320,326,336,337,341,354,358,359,367,368,372,375,377,378,381,386,401,406,409,412,422,425,452,453,455,456,457,466,469,502,514,523,524,526].includes(id)){
+        if([315,319,320,326,336,337,341,354,358,359,367,368,372,375,377,378,381,386,401,406,409,412,422,425,452,453,455,456,457,466,469,502,514,523,524,526,536].includes(id)){
           for(const s of sides){
             for(const j of sides)p(parts.cube,m.bronze,s*1.227,.024,j*1.227,3.449,.007,.048,gold,s*j*PI/4,0,0,37)
             p(k.star,m.bronze,s*2.453,.037,0,.44,.226,.06,gold,0,-PI/2,0,34)
@@ -868,8 +869,8 @@ export function dressOuterWall(parts){
           }
         }
         p(tear,m.bronze,0,.036,0,1,1,1,gold,0,-PI/2,0,38)
-        p(tear,m.bronze,0,.041,0,.917,.916,1,id===523?0x211627:id===524||id===526?0x20777f:wine,0,-PI/2,0,38)
-        p(k.garnet,m.bronze,0,.05,.863,.451,1.845,.021,id===523?0x56314a:id===524||id===526?0x83c7c1:0xc0173e,0,-PI/2,0,35)
+        p(tear,m.bronze,0,.041,0,.917,.916,1,id===523?0x211627:id===524||id===526||id===536?0x20777f:wine,0,-PI/2,0,38)
+        p(k.garnet,m.bronze,0,.05,.863,.451,1.845,.021,id===523?0x56314a:id===524||id===526||id===536?0x83c7c1:0xc0173e,0,-PI/2,0,35)
         p(k.star,m.bronze,0,.073,.246,.268,.457,.036,gold,0,-PI/2,0,32)
       }else{
         p(k.moon,m.bronze,0,.036,0,.866,1.091,.113,id===250||id===330||id===365?gold:silver,-.84,-PI/2,0,36)
@@ -884,7 +885,7 @@ export function dressOuterWall(parts){
             for(const x of [7.6,15.2])face(k.star,m.bronze,s*x,.038,0,.467,.866,.083,silver,0,-PI/2,0,34)
           }
         }
-        if(id===389||id===418||id===465||id===470||id===486||id===521||id===525||id===533){
+        if(id===389||id===418||id===465||id===470||id===486||id===521||id===525||id===533||id===537||id===540){
           for(let j=0;j<16;j++){
             const a=j*PI/8,x=2.151*sin(a),z=2.151*cos(a)
             p(petals,m.bronze,x,.04,z,j%2?.118:.207,j%2?.118:.207,1,gold,a,-PI/2,0,46)

@@ -506,8 +506,8 @@ export const stations={
   534: 'path eagle5E portcullis0S lock3N eagle1S', // 鹰门桥下·运酒暗门
   535: 'runner shelf0S bottles8N coffer2S shelf6W bottles1S', // 私藏架
   536: 'drop gutter4N crystal2S rope5N gutter1S', // 横穿冷槽
-  537: 'moon urn1S seal2S crystal1S', // 银封坛
-  538: 'lotus shrine2E rose6W basin8E shrine0S rose7N', // 血蔷薇坛
+  537: 'moon silverurn1S seal2S crystal1S', // 银封坛
+  538: 'lotus shrine2E bower6W font8E shrine0S bower7N', // 血蔷薇坛
   539: 'drop bell0S basin7N chain2S bell1S basin3S', // 沉钟酒池
   540: 'moon coffer4N chart1S bottles5N coffer1E', // 守窖人暗柜
 }
@@ -996,4 +996,10 @@ export const spacing={
   532:{window:wide,arrow:wide,lantern:work},
   533:{'0W':{...work,u:1.108},'0S':{...work,u:-1.201},coffer:monument,shelf:wide},
   534:{portcullis:wide,eagle:monument,lock:wide},
+  535:{'8N':{...work,u:-1.171},'2S':{...work,u:1.2},shelf:wide,bottles:wide},
+  536:{gutter:wide,rope:wide,crystal:monument},
+  537:{'1S':{...work,width:2.441,u:[-1.347,1.282]},seal:wide},
+  538:{'2E':{...work,u:1.109},'8E':{...work,u:-1.129},bower:wide,shrine:wide},
+  539:{bell:monument,basin:monument,chain:wide},
+  540:{'1S':{...work,u:1.172},'1E':{...work,u:-1.19},'4N':{...work,u:1.035},bottles:wide},
 }

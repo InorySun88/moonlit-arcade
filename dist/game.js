@@ -214,24 +214,24 @@ async function boot(){
     clearTimeout(quietTimer)
     quietTimer=setTimeout(()=>body.classList.add('faded'),5500)
   }
-  function locationText(){
-    const short=(map.area.id<=1||map.survey)&&innerWidth<480
+  const compactHUD=()=>(map.area.id<=1||map.survey)&&innerWidth<480
+  function locationText(short=compactHUD()){
     const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
     const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
     caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
-  function stamp(){
+  function stamp(short){
     const focus=view==='free'?camera.position:player
     const height=focus.y-(view==='free'?1.47:0)
     const tile=map.at(focus.x,focus.z,height)
     const id=tile?.tower?-2:tile?.id??-1
     const floor=floorAt(map,tile,focus.x,focus.z,height)??1
     $('minimap').hidden=id===-1
-    if(currentRoom!==id||currentFloor!==floor){currentRoom=id;currentFloor=floor;locationText();wake()}
+    if(currentRoom!==id||currentFloor!==floor){currentRoom=id;currentFloor=floor;locationText(short);wake()}
   }
   function syncSprint(){ $('run').setAttribute('aria-pressed',String(view==='free'?touchSprint:sprint)) }
-  function setView(mode){
+  function setView(mode,short){
     if(mode!=='walk'){entrance=null;leaveLookout()}
     view=mode
     if(mode==='title')sprint=touchSprint
@@ -244,8 +244,8 @@ async function boot(){
     velocity.set(0,0,0)
     stick.x=stick.z=0
     turn=walkSpeed=intent=0
-    stamp()
-    locationText()
+    stamp(short)
+    locationText(short)
     controls()
     wake()
   }
@@ -269,7 +269,7 @@ async function boot(){
     if(motion.checked&&view==='title')entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
     yaw=0;pitch=.095;heading=PI-yaw;shoulder=.384
     portrait=false
-    setView('walk')
+    setView('walk',compactHUD())
     startWalk()
     graphics.focus({preventScroll:true})
   }
@@ -718,7 +718,7 @@ async function boot(){
         if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
       })
     }
-    function localize(){
+    function localize(short){
       document.documentElement.lang=cn?'zh-CN':'en'
       caption('leaveTour',txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
@@ -757,7 +757,7 @@ async function boot(){
       }
       display.sync()
       music.sync()
-      controls();locationText()
+      controls();locationText(short)
     }
     // Touring moves the avatar and camera only. Keep the campaign and its
     // checkpoint on the original map even when touring from the title.
@@ -1038,7 +1038,7 @@ async function boot(){
     $('atlas').onclick=$('minimap').onclick=()=>open(chart)
     $('sound').onclick=audioToggle
     $('still').onclick=still
-    $('language').onclick=()=>{cn=!cn;localize()}
+    $('language').onclick=()=>{cn=!cn;localize(compactHUD())}
     $('fire').onclick=switchLight
     // The touch button has always selected one pace for walking and flying.
     $('run').onclick=()=>{sprint=touchSprint=!(view==='free'?touchSprint:sprint);syncSprint()}

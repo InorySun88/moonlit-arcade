@@ -865,7 +865,10 @@ export function buildCastle(scene,layout,kit,lights){
       }
     }
     const nearest=lanterns.filter(p=>p.distanceToSquared(pos)<31**2).sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos))
-    U.lamps.value.forEach((v,i)=>nearest[i]?v.copy(nearest[i]):v.set(0,-80,0))
+    U.lamps.value.forEach((v,i)=>{
+      if(nearest[i])v.copy(nearest[i]);else v.set(0,-80,0)
+      if(layout.keep)U.tapers.value[i]=nearest[i]?.taper?1:0
+    })
   }
   return {update,flames,beamSites,stages}
 }

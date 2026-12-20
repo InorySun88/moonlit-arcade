@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {slot} from './dist/save-slots.js'
 import {wallDirections,crossed} from './dist/outer-wall-plan.js'
 import {avenueSurvey} from './dist/avenue-map.js'
 
@@ -446,24 +447,22 @@ function checkCellar(newRun,walk){
   assert(!j.travel(9,point(lip.zone.center),0).ok)
   assert(j.enter(point(m.zones.get(1).center),0).ok&&j.interact().rest)
   const anchor={...j.place}
-  // A v2 character can be standing on a retired stair with a different
-  // checkpoint. Move both once, and leave new mid-flight saves alone.
-  const key='eclipse.moonlit.rpg.v3',old=JSON.parse(data[key])
-  for(const at of [old.state,old.state.checkpoint])at.roomExploration.cellarRevision=2
-  old.place.x=old.place.z=0
-  const fromHall=newRun(16,{...data,[key]:JSON.stringify(old)})
-  assert(!fromHall.error&&fromHall.begin().z===m.zones.get(1).center.z)
-  for(const at of [old.state,old.state.checkpoint])delete at.roomExploration.cellarRevision
-  old.state.node=556
-  old.state.visited['9:556']=true
-  old.state.roomExploration.rooms['9:556']=structuredClone(old.state.roomExploration.rooms['9:1'])
-  const memory={...data,[key]:JSON.stringify(old)}
-  const moved=newRun(16,memory)
-  assert(!moved.error&&moved.state.node===79&&!moved.state.visited['9:556'])
-  assert.equal(moved.begin().x,m.zones.get(79).x)
-  assert.equal(moved.state.checkpoint.node,1)
+  // Never relocate an obsolete live state or rollback stair into a different room.
+  for(const checkpointOnly of [false,true]){
+    const old=JSON.parse(data[slot])
+    const at=checkpointOnly?old.state.checkpoint:old.state
+    at.roomExploration.cellarRevision=2
+    at.node=556
+    const raw=JSON.stringify(old),memory={...data,[slot]:raw}
+    const blocked=newRun(16,memory)
+    assert(blocked.incompatible&&!blocked.saved)
+    assert.equal(memory[slot],raw)
+  }
+  const memory={...data},saved=newRun(16,memory)
+  assert(saved.saved)
+  assert.deepEqual(saved.begin(),anchor)
   const stair=m.zones.get(8).cells.find(t=>t.step)
-  assert(moved.enter(point(stair),0).ok)
+  assert(saved.enter(point(stair),0).ok)
   const resumed=newRun(16,memory).begin()
   assert(Math.hypot(resumed.x-stair.x,resumed.y-stair.h,resumed.z-stair.z)<1e-6)
   for(const g of devices.filter(g=>g.edge)){

@@ -370,3 +370,13 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #direct:disabled{display:none}
 #leaveTour{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem;z-index:3}
 body.quiet #leaveTour,body[data-view=tour] :is(#up,#down){display:none}
+
+/* Native modal sits above the current game/menu without replacing it. */
+#phoneRotation{inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:max(1.5rem,env(safe-area-inset-top)) max(1.5rem,var(--cutout)) max(1.5rem,var(--home));background:#0b1320;text-align:center;touch-action:manipulation;overflow:auto}
+#phoneRotation[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center}
+#phoneRotation::backdrop{background:#0b1320;backdrop-filter:none}
+#phoneRotation svg{flex:none;color:var(--gold)}
+#phoneRotation h2{margin:.8rem 0 .45rem;font:600 1.55rem var(--body)}
+#phoneRotation p{max-width:25em;margin:.35rem 0;line-height:1.55;color:var(--ivory)}
+#rotatePhone{margin-top:.8rem;padding:.65rem 1.1rem;border:1px solid var(--rule);border-radius:.35rem;color:var(--gold)}
+#rotationStatus:empty{display:none}

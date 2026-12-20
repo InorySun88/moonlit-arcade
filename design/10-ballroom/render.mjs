@@ -288,7 +288,7 @@ async function capture(){
 try{
   if(direct)await directTours()
   else await capture()
-  assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('eclipse.moonlit.rpg.v3'))),[])
+  assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('eclipse.moonlit.rpg.v'))),[])
   assert.deepEqual(errors,[])
 }finally{await browser.close()}
 

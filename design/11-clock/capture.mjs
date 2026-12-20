@@ -241,7 +241,7 @@ async function capture(browser,pass){
     assert(!errors.length,errors.join('\n'))
     console.log(pass,tag,sites[id].name)
   }
-  if(tour)assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('eclipse.moonlit.rpg.v3'))),[])
+  if(tour)assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('eclipse.moonlit.rpg.v'))),[])
   assert(!errors.length,errors.join('\n'))
   await page.close()
 }

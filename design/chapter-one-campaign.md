@@ -1,6 +1,6 @@
 # 闯关档：外墙的胧月流 / Outer Wall, Oboro
 
-**全卡档 / All Cards** keeps the original untagged save key and library. **闯关档 / Challenge** has its own save. Continue and delete act only on the selected mode. Each mode starts with Fujino at the Chapel of the Fallen Bell. Existing saves resume without replaying the opening.
+**全卡档 / All Cards** and **闯关档 / Challenge** have separate v4 saves. Each mode starts with Fujino at the Chapel of the Fallen Bell. If only an older save or backup exists, the title explains the incompatibility and offers New game. Older data stays in place. Continue and delete apply only to the selected v4 slot. Resuming skips the opening.
 
 ## What the player earns
 

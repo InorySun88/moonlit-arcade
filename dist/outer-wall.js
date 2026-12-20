@@ -70,7 +70,7 @@ function masonry({layout,put,box,kit,m,plane,arch,cube,cap,lanterns}){
       layout.block(u,v,.324,.324,1.27).layer=y
       box(u,y+.57,v,.545,1.15,.545,m.stone,rock,r,122)
       box(u,y+1.139,v,.653,.116,.653,m.edge,ice,r,86)
-      if(!axial.has(cell.id)&&n%6===2)lantern(u,y+1.21,v,r,cell.zone.grotto||cell.zone.span&&cell.h>22?blue:ember)
+      if(cell.id===468||!axial.has(cell.id)&&n%6===2)lantern(u,y+1.21,v,r,cell.zone.grotto||cell.zone.span&&cell.h>22?blue:ember)
       else if(heavy)put(kit.pinnacle,m.edge,u,y+1.19,v,.287,.537,.287,rock,r,0,0,60)
     }
   }

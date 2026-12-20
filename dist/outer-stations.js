@@ -430,9 +430,9 @@ export const stations={
   458: 'path pipe3E shutter4W arrow6N pipe7E shutter3S', // 盲管梯
   459: 'sun flywheel1S chain5N forge2W flywheel1E', // 铁锈转台
   460: 'path barricade3N arrow1S rope3N', // 湿板阶
-  461: 'moon coffer0W crystal11N shelf9W coffer5E crystal3W shelf1S coffer8E', // 雪埋藏室
-  462: 'sun chimney4E hearth10W urn14E chimney2S hearth0S urn9E chimney11N hearth3S', // 回烟室
-  463: 'path hook1S arrow6N chain2W hook5E arrow7E', // 藏钩侧阶
+  461: 'moon coffer0W crystal11N shelf9W coffer5E crystal3W shelf1S coffer8E rime11E', // 雪埋藏室
+  462: 'sun chimney4E hearth10W urn14E chimney2S hearth0S urn9E chimney11N hearth3S kindling10N', // 回烟室
+  463: 'path hook1S arrow6N chain2W hook5E arrow7E cask1E', // 藏钩侧阶
   464: 'path press2S cask12W barricade11E press0S cask6W barricade9W press8E cask14E', // 压桶坡
   465: 'moon crystal0W gutter7E chain5N crystal1S gutter6N', // 冰脊侧槽
   466: 'drop shrine7E basin12W chalice0W shrine15E basin2S chalice14N shrine8W basin3S', // 渗血坛
@@ -922,4 +922,16 @@ export const spacing={
   458:{'3E':{...work,u:-1.223},'3S':{...work,u:1.167},pipe:wide,arrow:work,shutter:wide},
   459:{'1E':{...work,u:-1.115},'1S':{...work,u:1.358},chain:wide,forge:monument},
   460:{'3N':{...work,width:2.412,u:[-1.89,.667]},arrow:work},
+  461:{coffer:monument,crystal:work,shelf:wide,'11N':{...work,u:-1.22},rime:{...work,u:1.21}},
+  462:{chimney:work,hearth:monument,urn:work,'10W':{...work,u:-1.203},kindling:{...wide,u:1.196}},
+  463:{'1S':{...work,limit:1.086,u:1.194},'1E':{...work,u:-1.118},arrow:work,chain:wide,hook:wide},
+  464:{'2S':{...work,u:1.229},'12W':{...work,u:-1.192},cask:monument,press:monument,barricade:wide},
+  465:{'0W':{...work,u:1.174},'7E':{...work,u:.952},gutter:wide,chain:wide,crystal:monument},
+  466:{shrine:wide,'15E':{...work,limit:1.1},basin:monument,chalice:monument},
+  467:{flywheel:{...wide,limit:1.333},barricade:work,cask:monument},
+  468:{chain:wide,hook:wide,winch:wide},
+  469:{'0W':{...work,u:1.198},'0S':{...work,u:-1.173},cask:monument,urn:monument},
+  470:{seal:wide,coffer:monument,shelf:wide},
+  471:{cask:monument,barricade:wide,arrow:wide},
+  472:{cask:monument,hook:wide,chain:wide},
 }

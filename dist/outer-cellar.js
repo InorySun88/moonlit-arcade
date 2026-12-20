@@ -736,9 +736,27 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
       pendant(p,0,8.492,z,cold?.973:1.16)
     }
   }
+  ribs(464,false)
+  // The two ice troughs have their inlets at different heights. Carry
+  // their common feed around the northeast bend, above both rims.
+  const iceFeed=hall(465)
+  const siphon=tube([[1.851,2.666,-6.131],[1.851,3.814,-6.131],[2.023,4.22,-6.131],
+    [2.698,4.375,-6.131],[7.6,4.375,-6.131],[12.891,4.375,-6.131],
+    [13.511,4.375,-5.921],[13.531,4.375,-5.027],[13.531,4.17,-4.279],
+    [13.531,3.429,-4.279],[13.531,1.886,-4.279]],.156,10,48)
+  iceFeed(siphon,metal,0,0,0,1,1,1,bronze,57)
+  for(const x of [3.8,7.6,11.4]){
+    iceFeed(drum,metal,x,4.375,-6.131,.239,.198,.239,gold,55,0,0,quarter)
+    iceFeed(cube,metal,x,4.376,-6.583,.146,.129,1.036,brass,53)
+    iceFeed(gem,m.glow,x,4.17,-6.131,.165,.441,.162,ice,48)
+  }
+  for(const [x,y,z] of [[1.851,2.734,-6.131],[13.531,1.963,-4.279]]){
+    iceFeed(drum,metal,x,y,z,.212,.169,.212,brass,51)
+    iceFeed(drum,metal,x,y+.504,z,.193,.115,.193,gold,49)
+  }
   for(const id of [439,440,441,442,443,444,445,446,447,448,461,462,463,465,486]){
     const bays=wallBays(id)
-    if(id<=448)ribs(id,true)
+    if(id!==486)ribs(id,id!==462&&id!==463)
     for(const [j,p] of bays.entries()){
       if(j%3)continue
       const k=id===447||id===444?1.287:.867
@@ -760,7 +778,7 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
     }
   }
   for(const id of [452,453,454,455,456,457,458,459,460,466,467,469,470,474,475,477,481,482,483,484,485]){
-    if(id<=460)ribs(id,false)
+    if(id<=470)ribs(id,false)
     const bays=wallBays(id)
     for(const [j,p] of bays.entries()){
       if((j+id)%2)continue

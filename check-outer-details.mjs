@@ -6,7 +6,7 @@ import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {lighting} from './dist/light.js'
-import {wallDirections,birth,wallOffset} from './dist/outer-wall-plan.js'
+import {wallDirections} from './dist/outer-wall-plan.js'
 import {outerChestSpot} from './dist/outer-chests.js'
 
 const read=name=>fs.readFileSync('dist/'+name,'utf8')
@@ -14,7 +14,7 @@ const box=vm.createContext({console,structuredClone})
 for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
   vm.runInContext(read(src),box,{filename:src})
 globalThis.SoulGame=box.SoulGame
-const {createJourney,restoreCell,saveSlot}=await import('./dist/rpg.js')
+const {createJourney,restoreCell}=await import('./dist/rpg.js')
 const {fieldEvents}=await import('./dist/field.js')
 const map=buildMap(JSON.parse(read('area.json')))
 const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347)
@@ -33,6 +33,22 @@ assert.equal(path.get(map.zones.get(43).cells[0]).steps,20)
 assert.equal(path.get(map.curtain.gate.trigger).steps,26)
 assert.deepEqual([...map.tiles.values()].filter(t=>!path.has(t)).map(t=>t.id).sort(),[502,508])
 assert.equal(map.lift.stops.length,0)
+// Every cul-de-sac must pay off, have a return latch or be an area exit.
+const w=map.curtain
+assert.equal(map.zones.size,516)
+const ends=new Set([0,...map.ports.map(p=>p.room),...w.devices.map(d=>d.trigger.id),...w.seals.map(g=>g.back.id)])
+for(const r of map.zones.values()){
+  if(ends.has(r.id)||['宝箱','隐藏Boss'].includes(r.type))continue
+  const links=map.arches.filter(a=>a.cell.id===r.id||a.other.id===r.id)
+  assert(links.length>=2,r.name+' has no reward or return')
+}
+for(const g of w.seals){
+  g.open=true
+  const directions=wallDirections(map,g.back)
+  assert([...directions].some(([t,e])=>e.steps<=4&&t.zone.cells[0]===t&&['入口','休息'].includes(t.zone.type)),g.name+' has no nearby shrine')
+  g.open=false
+}
+
 for(const t of map.tiles.values()){
   const goal={x:t.x,y:t.h,z:t.z,yaw:.67}
   assert(restoreCell(map,goal)===t,t.zone.name)
@@ -103,5 +119,67 @@ for(const [id,cell,item] of [[2,1,'苔原猎装'],[2,2,'旅鸦软帽'],[12,1,'�
   }
   assert.equal(run.interact().loot.items[0].name,item)
   assert(!run.interact().ok,'double reward')
+}
+const caches=[...map.zones.values()].flatMap(z=>z.caches||[])
+assert.equal(caches.length,67)
+assert.equal(new Set(caches).size,67)
+assert.equal(caches.filter(run.unopened).length,62)
+for(const t of caches.filter(run.unopened)){
+  run.enter({x:t.x,y:t.h,z:t.z},0)
+  assert.equal(run.prompt(),'开启宝箱',t.zone.name)
+  assert(run.interact().ok&&!run.unopened(t),t.zone.name)
+  assert(!run.interact().loot?.items?.length,t.zone.name+' repeated loot')
+}
+// Mirror travel uses the real host scene's doorway. Early visitors may
+// collect the cache and turn back, but only the host can release the bolt.
+const point=t=>({x:t.x,y:t.h,z:t.z})
+for(const mode of ['challenge','all-cards']){
+  const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
+  const open=()=>createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221,mode)
+  const j=open(),wall=j.map.curtain
+  j.begin()
+  const enter=t=>assert(j.enter(point(t),0)?.ok,t.zone.name)
+  function through(t){
+    const p=j.passage()
+    assert(p?.end===t,t.zone.name+' missing passage')
+    assert(j.travel(p.to,point(t),p.yaw).ok)
+  }
+  for(const g of wall.mirrors){
+    const host=j.area(g.area)
+    assert(wallDirections(j.map,g.landing).has(j.map.zones.get(g.reward).caches.find(j.unopened)))
+    assert.equal(g.trigger.u+57,g.lock.u+1)
+    assert.equal(g.trigger.v,g.lock.v)
+    assert.equal(g.trigger.h,g.lock.h)
+    assert.equal(host.rear,g)
+    assert(j.travelReason(0,point(g.landing)))
+    enter(g.origin);through(g.landing)
+    assert(j.travelReason(0,point(wall.gate.trigger)))
+    enter(g.lock)
+    assert(j.interact().loot.items.length)
+    assert(!j.passage()&&!j.interact().ok&&!g.open)
+    assert(!j.travel(g.area,point(g.trigger),0).ok)
+    const early=open()
+    early.enter(early.begin(),0)
+    assert(!early.passage()&&!early.interact().ok)
+    enter(g.landing);through(g.origin)
+  }
+  if(mode==='challenge')continue
+  enter(wall.gate.trigger);assert(j.interact().ok)
+  assert(j.travel(1,point(j.area(1).ports[0].cell),0).ok)
+  for(const g of wall.mirrors){
+    const host=j.area(g.area),t=g.trigger
+    assert(!j.travel(g.area,point(t),0).ok)
+    assert(j.travel(g.area,point(host.ports[0].cell),0).ok)
+    const stage=new T.Scene()
+    buildCastle(stage,host,kit,lighting(stage,{}))
+    assert(host.clear(t.x,t.z,.29,0,t.h))
+    enter(t)
+    assert(!j.passage()&&j.interact().cut&&g.open)
+    through(g.lock);through(t);through(g.lock)
+    enter(g.landing);through(g.origin)
+    assert(!j.travel(0,point(g.lock),0).ok,'map must not skip the mirror')
+  }
+  const restored=open()
+  assert(restored.saved&&restored.map.curtain.mirrors.every(g=>g.open))
 }
 console.log('01 verified',map.zones.size,'rooms,',map.tiles.size,'cells,',map.steps.length,'stairs and five named rewards.')

@@ -32,7 +32,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,climbLadder,pray,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,rideWinch,climbLadder,pray,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -85,7 +85,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function fieldUI(){
     if(!trip.active)return
-    const tip=trip.prompt(),prompt=tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip
+    const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip
     const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
@@ -189,7 +189,6 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
     if(res.ladder)return climbLadder(res.ladder)
     if(res.winch)return rideWinch(res.winch)
-    if(res.aim)aimWall(...res.aim)
     if(res.cut)effect('sheathe')
     if(res.horn)effect(res.horn===1?'eastHorn':'westHorn')
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')

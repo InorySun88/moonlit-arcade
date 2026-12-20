@@ -2,9 +2,9 @@
 // They use 01's encounter and save rules until the player crosses the bolt.
 // Wall coordinates differ from the Avenue by 57 bays in the north direction.
 export const towers=[
-  {area:10,host:15,north:155,east:-96,door:1000,source:490,u:57,e:-7,side:1,
+  {area:10,host:15,north:155,east:-96,door:1000,reward:1021,source:490,u:57,e:-7,side:1,
     name:'主塔 · 守风楼',en:'Keep · Gale Watch',returnName:'铸剑亭',bolt:'风剪台',bit:262144},
-  {area:11,host:37,north:115,east:61,door:1040,source:39,u:60,e:7,side:-1,
+  {area:11,host:37,north:115,east:61,door:1040,reward:1063,source:39,u:60,e:7,side:-1,
     name:'时计塔 · 余摆楼',en:'Clock · Afterbeat',returnName:'报时人歇所',bolt:'引烟桥',bit:524288}
 ]
 const rooms=[],doors=[],halls=[],shortcuts=[],decor={}
@@ -23,7 +23,7 @@ function tower(site){
 }
 {
   const {hall,link,bolt}=tower(towers[0])
-  hall(0,'风剪台南扉','Gale Bolt',0,0,1,1,6,'连接')
+  hall(0,'风剪台南扉','Gale Bolt',0,0,1,1,6,'宝箱')
   hall(1,'守风楼镜廊','Looking Glass',-1,1,2,3,6,'连接')
   hall(2,'折羽礼拜室','Fallen Feathers',0,3,2,1,6,'祭坛','wing votive')
   hall(3,'织旗间','Bannermakers',1,3,2,3,6,'通道','standard tattered')
@@ -58,7 +58,7 @@ function tower(site){
 }
 {
   const {hall,link,bolt}=tower(towers[1])
-  hall(0,'引烟桥南扉','Flue Bolt',0,0,1,1,6,'连接')
+  hall(0,'引烟桥南扉','Flue Bolt',0,0,1,1,6,'宝箱')
   hall(1,'余摆楼镜廊','Pendulum Glass',0,1,2,2,6,'连接')
   hall(2,'调音台','Tuning Room',-2,1,2,2,6,'通道','pipe bell')
   hall(3,'沉锤踏道','Sinker Stair',-3,2,1,1,5,'楼梯')

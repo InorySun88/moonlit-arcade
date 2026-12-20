@@ -43,4 +43,13 @@ for(const t of [0,.52,1,1.75,2.65,3.32]){
   }
   if(t===3.32)assert(knee>.48&&scene.children.every(m=>!m.visible))
 }
+const wrists=[]
+for(const height of [0,.12,.35,2.1,8.96]){
+  hero.pose(height,.04,0)
+  hero.climb(height,1)
+  const left=joint('left hand'),right=joint('right hand')
+  assert([left,right,joint('right shin'),joint('left shin')].every(p=>Number.isFinite(p.length())))
+  wrists.push(left.y-right.y)
+}
+assert(wrists[0]*wrists[2]<-.07)
 console.log('Prayer checks passed at',sites.length,'shrines')

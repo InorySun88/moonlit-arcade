@@ -1,5 +1,5 @@
 import {districtOrder} from './dist/regions.js'
-import {checkWall} from './check-wall.mjs'
+import {checkWall,beginWalk} from './check-wall.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -319,6 +319,7 @@ function avenue(newRun,slot){
   ]){
     const run=newRun(782347,null),state=run.state,front=[],seen=new Set(),fought=new Set()
     let from=avenueCell(m,0,2),hits=0
+    beginWalk(run)
     enterCity(run)
     assert(run.travel(1,from,0).ok)
     for(const [v,u] of path){
@@ -618,6 +619,7 @@ function campaign(newRun,world,slot){
   const store=memory()
   store.setItem=function(k,v){this[k]=v;largest=Math.max(largest,v.length*2)}
   const j=newRun(782347,store),s=j.state,seen=new Set()
+  beginWalk(j)
   enterCity(j)
   function win(){
     const b=s.battle
@@ -644,7 +646,7 @@ function campaign(newRun,world,slot){
       assert(r.ok,r.reason)
       if(s.battle)win()
     }
-    if(j.prompt()==='休息并存档'&&s.checkpoint.node!==s.node)assert(j.interact().ok)
+    if(/祈祷|休息并存档/.test(j.prompt())&&s.checkpoint.node!==s.node)assert(j.interact().rest)
   }
   for(const {id} of [...world.zones,{id:10},{id:11},{id:12},{id:9}]){
     const map=j.area(id)
@@ -666,10 +668,29 @@ function campaign(newRun,world,slot){
       }
     }
     if(!id){
-      j.enter(point(map.curtain.postern.trigger),0)
-      assert(j.interact().ok)
+      const w=map.curtain
+      go(0,w.gate.trigger)
+      assert(j.enter(point(w.postern.trigger),0).ok)
+      assert(j.interact().cut)
+      for(const g of w.mirrors){
+        go(0,g.origin)
+        go(0,g.landing)
+        for(const t of map.tiles.values())if(t.zone.outpost===g){
+          j.enter(point(t),0)
+          if(['开启宝箱','触碰祭坛'].includes(j.prompt()))assert(j.interact().ok)
+        }
+        j.enter(point(g.landing),0)
+        go(0,g.origin)
+      }
     }
-    if(id!==9)for(const t of map.tiles.values())if(!t.zone.type.includes('Boss'))go(id,t)
+    if(id!==9)for(const t of map.tiles.values()){
+      if(t.zone.type.includes('Boss')||t.zone.outpost)continue
+      if(map.curtain?.ladders.some(g=>g.trigger===t)){
+        assert(j.travelReason(id,point(t)))
+        continue
+      }
+      go(id,t)
+    }
     // Map hops cannot sample a roaming roster. Walk sampled distances in a
     // district gallery until the original ten enemy/droptable IDs are seen.
     const eligible=[...map.tiles.values()].find(t=>{
@@ -685,7 +706,11 @@ function campaign(newRun,world,slot){
       assert(s.battle?.encounterContext.roaming);win()
     }
     assert(pool.every(key=>seen.has(key)),'missing roaming enemy in '+id)
-    for(const room of map.zones.values())if(room.type.includes('Boss')){
+    // Optional wings are authored in geographic order. The trial sequence
+    // still follows its stage numbers, even when the hall is visible early.
+    const bosses=[...map.zones.values()].filter(r=>r.type.includes('Boss'))
+    if(!id)bosses.sort((a,b)=>a.id-b.id)
+    for(const room of bosses){
       go(id,room.cells[0])
       const r=j.interact()
       assert(r.ok,r.reason)

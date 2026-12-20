@@ -24,7 +24,7 @@ export function floorAt(map,tile,x,z,y){
 // Match the orientation of the room picker, including the older west-up plans.
 const northUp=area=>area.area.id<=1||!!area.survey
 
-export function minimap(){
+export function minimap(trip){
   const button=$('minimap'),ctx=button.firstElementChild.getContext('2d')
   const ground=document.createElement('canvas'),g=ground.getContext('2d')
   ground.width=ground.height=512
@@ -33,7 +33,7 @@ export function minimap(){
   let cache,previous,route
   return (map,focus,room,level,player,heading,yaw,tree,gates)=>{
     const {x,z}=focus,cx=Math.round(x/span)*span,cz=Math.round(z/span)*span
-    const key=[map.area.id,room,level,cx,cz,gates].join('/')
+    const key=[map.area.id,room,level,cx,cz,gates,map.curtain&&trip.revision].join('/')
     const frame=[key,x,z,focus===player,heading,yaw].join('/')
     if(frame===previous&&tree===route)return
     previous=frame;route=tree
@@ -95,9 +95,17 @@ export function minimap(){
           g.fillStyle='#f5c573'
           g.fillRect(63-cx*density,64+(-55*span-cz)*density,2,26*span*density)
         }
+        for(const {origin,landing} of map.curtain.mirrors)for(const t of [origin,landing]){
+          if(t.zone.level!==level)continue
+          const a=64+(t.x-cx)*density,b=64+(t.z-cz)*density
+          g.strokeStyle='#87f5ff';g.lineWidth=1.4
+          g.beginPath();g.moveTo(a,b-4);g.lineTo(a+3,b);g.lineTo(a,b+4);g.lineTo(a-3,b);g.closePath();g.stroke()
+        }
         for(const z of map.zones.values()){
-          if(z.level!==level)continue
-          const t=z.cells[0],a=64+(t.x-cx)*density,b=64+(t.z-cz)*density
+          if(z.level!==level||!z.caches&&z.type!=='入口'&&z.type!=='休息')continue
+          const t=z.caches?z.caches.find(trip.unopened):z.cells[0]
+          if(!t)continue
+          const a=64+(t.x-cx)*density,b=64+(t.z-cz)*density
           if(a<0||a>128||b<0||b>128)continue
           if(z.type==='入口'||z.type==='休息'){
             g.fillStyle='#d6fffc'
@@ -199,7 +207,7 @@ function shape(b,z,authored){
     b.append(cell)
   }
 }
-export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview}){
+export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin}){
   const nav=$('regions'),container=$('rooms'),picker=$('roomPicker'),places=$('landmarks'),floors=$('floors'),routes=$('routes')
   const visited=trip.state.visited,active=map.area.id
   const title=a=>txt(a.en,a.name)
@@ -259,9 +267,9 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     picker.setAttribute('aria-label',prompt)
     picker.add(new Option(prompt,''))
     picker.onchange=()=>{if(picker.value)jump(area,area.zones.get(+picker.value))}
-    const locate=(type,en,zh,room)=>{
+    const locate=(type,en,zh,room,cell,aim)=>{
       const z=room??all.find(z=>z.type===type)
-      if(z)button(places,txt(en,zh),()=>select(z)).title=title(z)
+      if(z)button(places,txt(en,zh),()=>select(z,cell,aim)).title=title(z)
     }
     if(authored){
       const open=button(places,txt('Area map','全区图'),()=>{
@@ -285,11 +293,16 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       }
     }
     if(!id){
-      for(const room of [0,18,33,43,56,509,501,37,38]){
+      if(local&&!preview()){
+        button(places,txt('Guide to main route','主线指路'),()=>pin('road'))
+        button(places,txt('Nearest statue','最近圣像'),()=>pin('rest'))
+      }
+      for(const room of [0,18,33,43,56,490,39,509,501,37,38]){
         const z=area.zones.get(room)
         const device=area.curtain.devices.find(g=>(g.foot||g.trigger).id===room)
-        const mark=device?.open?' ✓':''
-        locate('',z.en+mark,z.name+mark,z)
+        const mirror=area.curtain.mirrors.find(g=>g.source===room)
+        const mark=device?.open?' ✓':mirror?' ◈':''
+        locate('',z.en+mark,z.name+mark,z,mirror?.origin,mirror&&mirror.side*Math.PI/2)
       }
       if(trip.state.relics.includes(foxHall.gateRelic))locate('','Peony Court',foxHall.name,area.zones.get(foxHall.id))
     }else{
@@ -416,7 +429,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         for(const g of area.curtain.devices)if(g.trigger.zone===z)
           mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
         if(z.type==='休息'||z.type==='入口')mark(drawn,b,z.cells[0].u+.45,z.cells[0].v+.25,'votive')
-        if(z.type==='宝箱')mark(drawn,b,z.cells[0].u+.78,z.cells[0].v+.23,'cache')
+        for(const t of z.caches||[])if(trip.unopened(t))mark(drawn,b,t.u+.78,t.v+.23,'cache')
         for(const t of z.cells)if(t.mirror||t.rear)mark(drawn,b,t.u+.5,t.v+.72,'glass')
         if(road.includes(z.id))b.classList.add('procession')
       }
@@ -508,7 +521,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     for(let i=0;i<=levels;i++){
       const b=button(floors,i?i+'F':txt('All','全览'),()=>filter(i||null))
       b.dataset.level=i||"null"
-      if(i)b.title=area.curtain?txt('Main road','主路'):area.lift.stops[i-1].name
+      if(i)b.title=area.lift.stops[i-1].name
     }
     if(area.survey)for(const n of [...new Set(all.map(z=>z.level))].sort((a,b)=>b-a)){
       const b=button(floors,floorLabel(n),()=>filter(n))

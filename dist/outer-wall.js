@@ -111,17 +111,27 @@ function stonework(parts){
     used.set(t.id,n+1)
     const key=choices[n%choices.length]
     const {meshes,size,light}=fitting(key)
-    const s=Math.min(1.5,3.66/size.x,5.8/size.y,1.44/size.z)
+    const s=Math.min(t.id>=600?1.12:1.5,3.66/size.x,5.8/size.y,1.44/size.z)
     const d=size.z*s*.5,w=size.x*s*.5,h=size.y*s
     const x=t.x+nx*(3.26-d),z=t.z+nz*(3.26-d)
     for(const {g,mat,tint} of meshes)put(g,mat,x,t.h,z,s,s,s,tint,r,0,0,32)
     layout.block(x,z,nx?d:w,nx?w:d,h).layer=t.h
     if(light)lanterns.push(V(x,t.h+light.y*s,z))
     const p=front(put,t.x+3.8*nx,t.h,t.z+3.8*nz,r)
-    const boss=t.zone.type==='隐藏Boss'
+    const boss=t.zone.type==='隐藏Boss',barracks=t.id>=600&&t.id<750
+    const works=t.id>=750&&t.id<870,clock=t.id>=870&&t.id<990
+    const blind=t.h<0||!boss&&t.id>=600&&(n+t.id)%3!==0
+    const frame=clock?0x68a5a7:works?0xc1a0a7:barracks?0xb69978:ash
     p(k.ogive,m.plain,0,.34,.418,2.49,7.84,.06,ink)
-    p(k.slit,boss?m.ruby:m.glass,0,.63,.451,2.2,7.27,.04,silver)
-    p(k.tracery,m.edge,0,.53,.58,2.36,7.41,.14,ash)
+    if(blind){
+      p(k.ogive,m.stone,0,.48,.469,2.18,7.31,.04,frame)
+      const mark=barracks?k.escutcheon:works?k.crownMark:k.dialRim
+      p(mark,m.bronze,0,5.3,.59,.77,1.12,.14,gold)
+      p(k.garnet,m.glow,0,5.4,.79,.097,.53,.06,clock?cold:warm)
+    }else{
+      p(k.slit,boss||barracks||works?m.ruby:m.glass,0,.63,.451,2.2,7.27,.04,silver)
+      p(k.tracery,m.edge,0,.53,.58,2.36,7.41,.14,frame)
+    }
     p(k.archivolt,m.edge,0,.34,.644,2.49,7.84,.23,silver)
     p(k.giltRib,m.bronze,0,.34,.67,2.49,7.84,.079,gold)
     for(const a of sides)p(k.clusteredPier,m.edge,a*3.53,0,.43,.27,8.84,.27,ash)
@@ -130,7 +140,10 @@ function stonework(parts){
     if(zone.grotto||!zone.inside)continue
     const {x,z}=zone.cells[0],top=height(zone.cells[0])
     const midX=(zone.v-46+(zone.d-1)/2)*7.6,midZ=(1-zone.u-(zone.w-1)/2)*7.6
-    box(midX,top+.23,midZ,7.6*zone.d+.76,.46,7.6*zone.w+.76,m.stone,slate,0,104)
+    if(zone.cells.length===zone.w*zone.d)
+      box(midX,top+.23,midZ,7.6*zone.d+.76,.46,7.6*zone.w+.76,m.stone,slate,0,104)
+    else for(const t of zone.cells)
+      box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,104)
     if(!decor[zone.id])continue
     for(const t of zone.cells){
       for(const a of sides)box(t.x,top-.13,t.z,10.72,.26,.25,m.trim,ash,PI*.25*a,33)

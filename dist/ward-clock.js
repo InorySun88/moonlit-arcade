@@ -38,7 +38,7 @@ bay(893,'钟楼点名堂','Ringers’ Roll Call',55,12,4,2,2,'战斗',['bell','c
 bay(894,'冬至暖廊','Solstice Hearth',56,9,4,1,2,'通道',['hearth'])
 bay(895,'观测员值宿间','Observer’s Lodge',55,14,4,2,1,'休息',['bench'])
 bay(896,'余滴计数室','Last Drops',55,17,4,2,1,'战斗',['regulator'])
-bay(897,'虹吸罐口','Siphon Mouth',55,18,4,2,1,'祭坛',['funnel'])
+bay(897,'虹吸罐口','Siphon Mouth',55,18,4,2,1,'宝箱',['funnel'])
 bay(898,'浮箭阶','Float Needle Stair',55,16,4,2,1,'楼梯',['hourglass'])
 bay(899,'晨昏线门房','Twilight Gatehouse',55,15,4,2,1,'通道',['phase'])
 route(92,870,880,887,892,931)

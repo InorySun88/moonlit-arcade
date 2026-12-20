@@ -58,7 +58,7 @@ export function installCurtain(zones,walls,block,shortcuts){
   })
   const devices=[gate,postern,sluice,...seals,...ladders]
   for(const g of devices)g.open=false
-  return {gate,postern,sluice,seals,ladders,mirrors,devices}
+  return {gate,postern,sluice,seals,ladders,mirrors,devices,revision:0}
 }
 
 export function postGuards(map,nodes,court){
@@ -73,6 +73,7 @@ export function postGuards(map,nodes,court){
 
 export function operateWall(wall,g,inside=false){
   g.open=true
+  wall.revision++
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
     g===wall.postern?'运酒暗门已开，穿过鹰门桥下即可抵达大道。':
     g===wall.sluice?'水脉沉闸已升，前方是猩红酒窖。':
@@ -118,6 +119,11 @@ export function wallDirections(layout,destination){
 export function wallGuide(w,id){
   const ladder=w.ladders.find(g=>g.foot.id===id)
   if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
+  const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)
+  if(tower){
+    if(id===tower.door)return tower.open?'门闩已开　·　可抵达'+tower.bolt:'门闩在'+tower.bolt+'一侧　·　南返镜廊'
+    return tower.open?'北门已通　·　镜门返回'+tower.returnName:'北门尚锁　·　镜门返回'+tower.returnName
+  }
   if(id===84||id===12)return w.seals[0].open?'向东穿门回歇所':'向东推开近门，回到巡礼者歇所'
   if(id===38)return w.seals[1].open?'东下酒窖　·　西返中庭':'门闩在酒窖一侧　·　西返中庭'
   if(id===w.seals[1].trigger.id)return '西推便门，可回到月弧中庭'
@@ -138,7 +144,10 @@ export function wallGuide(w,id){
     37:'下行入窖　·　从酒商便门可回到中庭',
     22:'沿王旗向北　·　止水军械库',
     50:'向北沿西墙去烽台　·　南返中庭',
-    490:'北取雾隐　·　西门通往封印秘仪',
-    39:'西侧秘库　·　北面是时计塔悬梯'
+    490:'北取雾隐　·　东侧镜门通往守风楼',
+    39:'西侧镜门通往余摆楼　·　北面是悬梯',
+    92:'北上东墙　·　东入占星工坊',
+    445:'西行回中庭　·　北下压榨坊',
+    520:'西行去猩红酒窖　·　东行去运酒暗门'
   })[id]
 }

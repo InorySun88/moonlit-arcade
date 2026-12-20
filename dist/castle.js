@@ -752,6 +752,7 @@ export function buildCastle(scene,layout,kit,lights){
     return U.wet.value&&frustum.intersectsSphere(sphere)
   }
   function update(pos,dt=0,camera,plane=0){
+    U.indoors.value=layout.curtain&&!stage.value?min(1,max(0,-plane/8.96)):0
     if(animateGate)animateGate(dt,pos,camera)
     if(animateDistrict)animateDistrict(dt,pos)
     if(mirrors)mirrors(dt,pos)

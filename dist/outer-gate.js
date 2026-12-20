@@ -468,66 +468,24 @@ export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage
   back(kit.giltRib,metal,0,0,-18.655,3.971,7.795,.097,gold)
   house.root.name='Outer Wall · portal'
   house.bake()(0,0)
-  // Continue the actual centre line beyond the two portals. Work in outer
-  // wall coordinates so the pavement, lamps and two crossings line up with
-  // the landmarks on the return transition, including the off-centre span.
+  // From the Avenue only the five bays between the gate and throne are visible.
   const road=carriage(scene,0,0,wallOffset,0),q=road.emit
-  for(const [a,b,w] of [[threshold,-399,7.6],[-399,-383.8,22.8],[-383.8,-353.4,38],[-353.4,-247,7.6]]){
-    const v=(a+b)*.5
-    q(plane,m.floor,0,0,v,w,b-a,1,ash,0,-PI/2)
-    q(cube,m.stone,0,-1.121,v,w,2.232,b-a,slate)
-    for(const s of sides)q(cube,m.edge,s*(w*.5-.152),.411,v,.323,.827,b-a,flint)
-  }
+  const end=threshold+38,mid=threshold+19
+  q(plane,m.floor,0,0,mid,7.6,38,1,ash,0,-PI/2)
+  q(plane,m.carpet,0,.021,mid,3.8,38,1,0xffffff,0,-PI/2)
+  q(cube,m.stone,0,-1.12,mid,7.6,2.23,38,slate)
+  q(cube,m.stone,0,6,end,9,13,.64,slate)
+  q(kit.ogive,m.glass,0,0,end-.35,2.73,9.12,.16,jade,PI)
+  q(kit.archivolt,m.edge,0,0,end-.48,2.91,9.28,.32,bone,PI)
+  q(kit.moon,m.glow,0,4.76,end-.89,1.4,1.4,.15,ruby,PI)
   for(const s of sides){
-    for(const [a,b,w] of [[threshold,-375.5,2.173],[-361.7,-353.4,2.173],[-353.4,-247,1.982]]){
-      q(plane,m.edge,w*s,.012,(a+b)*.5,.366,b-a,1,iron,0,-PI/2)
-      for(const k of sides)q(plane,metal,w*s+k*.175,.022,(a+b)*.5,.034,b-a,1,brass,0,-PI/2)
-    }
-    for(const v of [-414.2,-406.6,-399,-383.8,-353.4,-323,-300.2,-277.4,-262.2,-247]){
-      const x=s*(v< -399||v===-277.4||v===-262.2?3.8:2.985)
-      q(cube,m.edge,x,.562,v,.847,1.124,.847,ash)
-      q(drum,metal,x,1.169,v,.311,.146,.311,brass)
-      q(drum,m.glow,x,1.539,v,.168,.637,.168,flame)
-      q(drum,metal,x,1.853,v,.311,.096,.311,brass)
-      q(cap,metal,x,1.997,v,.308,.219,.308,brass)
-      q(drum,metal,x,2.166,v,.046,.137,.046,gold)
-      for(const k of sides)q(cube,metal,x+k*.184,1.522,v-.109,.038,.617,.044,brass)
-    }
-    for(const [i,v] of [-252.43,-265.216,-278.002].entries()){
-      const x=s*(6.456+i*.688),h=[6.146,8.518,12.751][i]
-      q(drum,m.stone,x,h*.5-6,v,1.116,h+12,1.116,slate)
-      q(cap,m.edge,x,h+3.413,v,1.328,6.826,1.328,flint)
-      q(kit.pennon,m.plain,x,1.298,v-1.17,.711,h*.616,1.045,plum,PI)
-    }
-    // A glimpse of the two open cupolas at 100 and the southern bell tower
-    // keeps the skyline beyond the second arch from reading as a dead end.
-    const x=s*7.6
-    for(const k of sides)q(drum,m.edge,x+3.793*k,4.199,-193.795,.254,8.428,.254,flint)
-    q(drum,m.stone,x,8.467,-190,4.016,.496,4.037,slate)
-    q(cap,m.edge,x,10.759,-190,4.083,4.209,4.083,steel)
-    q(cap,metal,x,14.823,-190,.693,4.152,.682,brass)
-    q(drum,m.glow,x,4.582,-190,.516,1.481,.463,amber)
-    const tower=s*7.738,h=s<0?36.44:25.846
-    q(cube,m.stone,tower,h*.5-6,-44.983,6.462,h+12,6.284,slate)
-    q(cap,m.edge,tower,h+(s<0?7.133:4.947),-44.983,3.407,s<0?12.76:8.387,3.407,steel)
-    for(const f of [.28,.62,.87])q(plane,m.glow,tower,f*h,-48.137,1.121,h*.115,1,amber,PI)
-  }
-  q(cube,m.stone,0,-.857,-124.45,7.6,1.711,245.1,slate)
-  q(cube,m.stone,5.48,9.066,18.21,12.581,18.12,10.364,flint)
-  q(cap,m.edge,5.48,23.34,18.21,8.691,11.056,8.458,steel)
-  q(kit.archivolt,m.edge,0,0,-44.983,5.338,18.116,.743,ash,PI)
-  q(disc,m.edge,0,.019,-368.6,6.514,6.514,1,iron,0,-PI/2)
-  q(kit.moon,metal,0,.059,-371.944,1.742,1.742,.111,gold,-.887,-PI/2)
-  q(kit.garnet,m.glow,0,.061,-366.27,.766,4.461,.022,ruby,0,-PI/2)
-  for(const [x,v,r,h] of [[3.8,-357.2,26.6,19],[0,-296.4,15.2,13.102],[0,-304.451,10.935,12.863]]){
-    const y=35.84-1.69-h*1.07,w=r*.884
-    q(kit.spandrel,m.stone,x,y,v-3.281,w,h,6.544,flint,PI)
-    q(kit.archivolt,m.edge,x,y,v-3.718,w,h,.575,bone,PI)
-    q(cube,m.stone,x,35.522,v,5*r,2.987,7.615,slate)
-    for(const s of sides){
-      const px=x+s*r
-      q(drum,m.stone,px,12.862,v,2.865,43.675,3.212,slate)
-      for(const k of [0,1,2])q(drum,m.edge,px,y*.61+k*3.3,v,3.468,.881,3.827,flint)
+    q(plane,metal,s*1.77,.033,mid,.058,38,1,gold,0,-PI/2)
+    q(cube,m.stone,s*4.01,2.2,mid,.51,6,38,slate)
+    for(let i=1;i<=4;i++){
+      const v=threshold+7.6*i
+      q(kit.clusteredPier,m.edge,s*3.52,0,v,.42,6.11,.42,bone)
+      q(kit.basin,metal,s*3.13,1.48,v,.44,.28,.4,brass)
+      q(kit.garnet,m.glow,s*3.13,1.65,v,.16,.77,.18,flame)
     }
   }
   road.root.name='Outer Wall · return road'

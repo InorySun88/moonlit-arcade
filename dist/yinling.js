@@ -938,6 +938,28 @@ export function createYinling(tex,kit){
     }
     liftHem()
   }
+  // Hands and opposite boots move in pairs. The supporting pair stays on
+  // the same .35 m rung as the root moves, also when climbing down.
+  function climb(height,weight){
+    const cycles=height/.7
+    const step=q=>q-Math.floor(q)
+    const reachAt=f=>.7*(fade(f,.55,1)-f)
+    hips.position.x+=3*sin(cycles*tau)*weight
+    spine.rotation.x+=.113*weight
+    head.rotation.x-=.34*weight
+    for(const leg of limbs){
+      const {s,goal,pitch,yaw}=leg
+      const hand=step(cycles+(s>0?.5:0)),foot=step(cycles+(s<0?.5:0))
+      const lift=max(0,35+100*reachAt(foot))
+      const swing=sin(PI*fade(foot,.55,1))
+      positionLeg(leg,lerp(goal.x,s*15,weight),lerp(goal.z,19-15*swing,weight),
+        lerp(goal.y,lift,weight),lerp(pitch,.08+.37*swing,weight),yaw*(1-weight))
+      wristAt.set(s*.245,min(1.75+reachAt(hand),9.52-height),.315-.1*sin(PI*fade(hand,.55,1)))
+      wrist.setFromEuler(rot.set(-1.99,0,-s*.18,'YXZ'))
+      reachHand(leg,weight)
+    }
+    liftHem()
+  }
   function gripPair(shaft,length,clearance,pitch,yaw,roll,weight){
     root.worldToLocal(limbs[0].arm.getWorldPosition(shoulder))
     root.worldToLocal(limbs[1].arm.getWorldPosition(otherShoulder))
@@ -1193,5 +1215,5 @@ export function createYinling(tex,kit){
     eyesOnly=on
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
-  return {root,pose,pray,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
+  return {root,pose,pray,climb,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
 }

@@ -80,12 +80,14 @@ function campaign(seed,kind,route){
     const start=kit(),t={room:s.node,kind:b.roomBossId?'lord':b.encounterContext?.roaming?'roaming':'fixed',foes:b.enemies.map(e=>e.monsterId),
       levels:b.enemies.map(e=>e.level),hp:b.enemies.map(e=>e.maxhp),atk:b.enemies.map(e=>e.atk),startHP:s.hp}
     if(b.roomBossId==='lord_0')bossKit=start
-    assert.equal(b.arm,'katana')
+    const chapter=!s.bosses['0:43']
+    if(chapter)assert.equal(b.arm,'katana')
     let turns=0
     while(s.battle&&turns++<150){
       // This is the live Auto button, including its real boss-phase rules,
       // potion use and targeting. No replacement heuristic or battle mutation.
       const r=act({type:'auto'})
+      if(!chapter)continue // The post-victory passage witness has unrestricted combat.
       for(const e of r.events){
         assert.notEqual(e.type,'weapon-swap')
         if(e.type==='card-start'){
@@ -166,13 +168,28 @@ function campaign(seed,kind,route){
     reach(w.seals[1].trigger)
     if(!stopped)assert(j.interact().ok&&w.seals[1].open)
     for(const i of [6,3,4])if(!stopped)cache(authored[i])
+    // Collect neighboring vaults together. Each opened grille can shorten
+    // the next walk. Use the same walkable edges as the player's compass.
+    const targets=new Set(w.seals.filter(g=>!g.open).map(g=>g.trigger))
     for(const [id,z] of j.map.zones){
-      if(stopped)break
       const r=j.room(id)
       if(!['宝箱','祭坛'].includes(r.type)||r.defaultEvents===false)continue
       const end=G.exploration.endCell(G.exploration.layout(r)),t=z.cells.find(c=>c.cell===end)
-      if(!t)continue
+      assert(t,'missing reward tile '+id+'/'+end)
+      if(!s.roomExploration.rooms['0:'+id]?.rewardClaimed)targets.add(t)
+    }
+    while(targets.size&&!stopped){
+      const from=j.map.at(p.x,p.z,p.y)
+      const t=[...wallDirections(j.map,from).keys()].find(c=>targets.has(c))
+      assert(t,'remaining rewards or grilles unreachable')
+      targets.delete(t)
       reach(t);if(stopped)break
+      const gate=w.seals.find(g=>g.trigger===t)
+      if(gate){
+        assert(j.interact().cut&&gate.open,gate.name)
+        continue
+      }
+      const {id,cell:end}=t,r=j.room(id)
       if(!j.record().rewardClaimed){
         const action=j.prompt()
         assert(['开启宝箱','调查','触碰祭坛'].includes(action),'unresolved fixed event '+id+'/'+end+': '+action)
@@ -208,7 +225,7 @@ function campaign(seed,kind,route){
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
   const result={seed,kind,route:route%3,win:done,steps,metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
-    starter,chests,altars,acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,
+    shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,altars,acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,
     roaming:battles.filter(b=>b.kind==='roaming').length,fixed:battles.filter(b=>b.kind==='fixed').length,
     final:battles.at(-1),fail:done?null:battles.at(-1),battles:[...battles]}
   if(done&&process.argv.includes('--witness')){

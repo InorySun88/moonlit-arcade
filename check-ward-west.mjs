@@ -9,12 +9,7 @@ import {wallFittings} from './dist/outer-fittings.js'
 import {plan,buildWing} from './dist/ward-west.js'
 
 const json=file=>JSON.parse(readFileSync(new URL('./dist/'+file,import.meta.url)))
-const source=json('area.json')
-let layout=buildMap(source)
-if(!layout.zones.has(600)){
-  for(const field of ['rooms','doors','halls','landings'])source[field].push(...plan[field])
-  layout=buildMap(source)
-}
+const layout=buildMap(json('area.json'))
 const ids=plan.rooms.map(r=>r[0])
 assert.deepEqual(ids,Array.from({length:144},(_,i)=>600+i))
 for(const i of [1,8])assert.equal(new Set(plan.rooms.map(r=>r[i])).size,144)
@@ -39,7 +34,7 @@ for(const {cell:a,other:b,stair} of layout.arches){
 assert(!expected.size)
 for(const id of ids){
   const count=plan.doors.filter(p=>p.includes(id)).length
-  if(count<2)assert(['宝箱','祭坛'].includes(layout.zones.get(id).type))
+  if(count<2)assert.equal(layout.zones.get(id).type,'宝箱')
 }
 
 const parts={layout,kit:solidKit(json('sculta.json')),m:lighting(new T.Scene(),{}).surfaces,

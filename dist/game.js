@@ -286,16 +286,8 @@ async function boot(){
     wake()
   }
   let trail,showRoute=true
-  const radar=minimap()
-  const gates=()=>map.curtain?map.curtain.devices.filter(g=>g.open).length:trip.state.roomExploration?.[map.survey?.key?map.survey.key:map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
-  function aimWall(x,y,z){
-    if(view!=='walk')return
-    if(motion.checked)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
-    portrait=false
-    yaw=Math.atan2(x-player.x,player.z-z)
-    pitch=Math.atan2(y-player.y-1.42,Math.hypot(x-player.x,z-player.z)+distance.valueAsNumber)
-    heading=PI-yaw
-  }
+  const radar=minimap(trip)
+  const gates=()=>map.curtain?map.curtain.revision:trip.state.roomExploration?.[map.survey?.key?map.survey.key:map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
   const direction=document.createElement('button')
   direction.id='wallGuide'
   direction.hidden=true
@@ -310,7 +302,7 @@ async function boot(){
       const target=trip.state.bosses['0:43']?map.curtain.gate.trigger:map.zones.get(43).cells[0]
       if(target!==trail?.target)trail={map,target,auto:true}
     }
-    if(!trail||view!=='walk'||tour||duel.active||vista){
+    if(!trail||view!=='walk'||tour||duel.active||vista||ride){
       direction.hidden=true
       return
     }
@@ -432,6 +424,7 @@ async function boot(){
       }
       boom=dt&&motion.checked?lerp(boom,amount,response(dt,amount<boom?19:7)):amount
       amount=max(boom,min(1,3.55/radius))
+      if(map.curtain&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)*(1-fade(radius*amount,3.55,6.7))
       camera.position.copy(pivot).addScaledVector(path,amount)
       camera.position.y-=liftView*(1-fade(radius*amount,3.55,5.4))
       // Both portrait modes can be zoomed. Ease out at full length or in profile.
@@ -609,6 +602,7 @@ async function boot(){
     if(view==='free'&&!local)hero.root.visible=false
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
     if(ride?.prayer)hero.pray(ride.t)
+    if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
     if(onFoot&&!vista&&time-swingAt<.28){
       const phase=(time-swingAt)/.28
       hero.combat(time,{family:G.arsenal.equipped(trip.state),cut:sin(PI*phase),swing:sin(PI*phase)})
@@ -687,7 +681,7 @@ async function boot(){
       if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
         fieldStrike=true;swingAt=time;audio.effect('sheathe')
       }
-    },release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,climbLadder,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    },release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,rideWinch,climbLadder,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -756,7 +750,7 @@ async function boot(){
       const reason=visit?'':trip.travelReason(area.area.id,pos)
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
-        if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower&&(!t.flood||t.flood.open)){
+        if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower){
           if(map.curtain&&!wallDirections(map,t).has(map.at(player.x,player.z,player.y))){
             $('mapNote').textContent=reason
             return
@@ -800,6 +794,7 @@ async function boot(){
       if(!cell&&area.curtain){
         cell=area.curtain.devices.find(g=>g.trigger.id===zone.id)?.trigger
         if(cell)aim=zone.id===534?-PI/2:0
+        else if(!preview()&&zone.caches)cell=zone.caches.find(trip.unopened)
         else if(zone.type==='休息')aim=-PI/2
       }
       if(!cell&&area.area.id===1){
@@ -818,8 +813,8 @@ async function boot(){
         }
       }
       cell??=zone.cells[0]
-      if(preview()&&(cell.bridgeGate&&!cell.bridgeGate.open||cell.flood&&!cell.flood.open)){
-        // A raised leaf or flooded trench has no floor. Face it from the bank.
+      if(preview()&&cell.bridgeGate&&!cell.bridgeGate.open){
+        // A raised bridge has no floor. Face it from the bank.
         const bank=area.arches.filter(a=>a.cell.id===zone.id||a.other.id===zone.id)
           .map(a=>a.cell.id===zone.id?a.other:a.cell).find(t=>t.id!==zone.id&&area.clear(t.x,t.z,.29,0,t.h))
         if(bank){aim=Math.atan2(cell.x-bank.x,bank.z-cell.z);cell=bank}
@@ -852,7 +847,11 @@ async function boot(){
         audio.effect('boon')
         const pin=trail
         go(trip.area(port.to),{x,z,y},port.yaw,txt(port.en,port.name))
-        if(pin?.map===map)trail=pin
+        if(pin?.map===map){
+          const tower=port.end.zone.outpost
+          const cache=pin.auto&&tower?.landing===port.end&&map.zones.get(tower.reward).caches.find(trip.unopened)
+          trail=cache?{map,target:cache}:pin
+        }
         return
       }
       const next=trip.area(port.to),end=next.ports.find(p=>p.room===port.dest&&p.to===map.area.id&&p.dest===port.room)
@@ -905,19 +904,21 @@ async function boot(){
       if(ride)return
       release()
       const start=player.clone(),up=to.h>start.y
-      const rail=to.z+(up?4.56:-3.04)
+      const rail=to.z+(up?4.64:-2.96)
       heading=PI;portrait=false;entrance=null
       body.classList.add('riding')
       let t=0
       ride=(dt,p,cam)=>{
-        t+=motion.checked?dt:4
-        const on=fade(t,0,.55),off=fade(t,2.72,3.28)
-        p.set(lerp(start.x,to.x,on),lerp(start.y,to.h,fade(t,.55,2.72)),lerp(lerp(start.z,rail,on),to.z,off))
+        t+=motion.checked?dt:6
+        const on=fade(t,0,.55),off=fade(t,4.95,5.5)
+        ride.grip=fade(t,.24,.55)*fade(t,5.26,4.95)
+        p.set(lerp(start.x,to.x,on),lerp(start.y,to.h,clamp((t-.55)/4.4)),lerp(lerp(start.z,rail,on),to.z,off))
         cam.position.set(p.x+1.46,p.y+2.11,p.z+4.85)
         cam.lookAt(p.x,p.y+1.36,p.z)
         cam.updateMatrixWorld()
-        return t>=3.28
+        return t>=5.5
       }
+      ride.base=min(start.y,to.h)
       ride.up=up
       ride.landing=to
     }
@@ -979,10 +980,25 @@ async function boot(){
       tab.click()
       if(overview)$('landmarks').querySelector('[aria-controls=survey]')?.click()
     }
+    function pin(kind){
+      if(kind==='road'){
+        showRoute=true
+        trail=null
+      }else{
+        const t=map.at(player.x,player.z,player.y)
+        const target=Array.from(wallDirections(map,t).keys()).find(c=>
+          c===c.zone.cells[0]&&['入口','休息'].includes(c.zone.type))
+        if(!target)return
+        trail={map,target}
+      }
+      release()
+      chart.close()
+      hint(txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
+    }
     function drawMap(){
       direct.disabled=view!=='walk'||!!tour
       direct.checked=direct.disabled||(adventurePreview??!!map.area.id)
-      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview})
+      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin})
     }
     function switchLight(){
       light=!light

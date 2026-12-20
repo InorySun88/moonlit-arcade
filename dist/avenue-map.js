@@ -1,3 +1,4 @@
+import {wallSections,sectionOf,road} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 // Coordinates in the margins only. Room footprints and leaders come from the live plan.
 const labels=[
@@ -17,14 +18,6 @@ const labels=[
   [78,666,885,'鹰门顶','Eagle gate'],
   [118,153,926,'外堡闸后','Postern'],
   [0,668,989,'南门','South gate']
-]
-const outer=[
-  [527,151,112,'猩红酒窖','Scarlet Cellar'],[534,712,134,'运酒暗门','Postern'],
-  [509,146,312,'西墙悬梯','West Ladder'],[501,750,314,'东墙悬梯','East Ladder'],
-  [56,147,421,'内城大门','Inner Gate'],[43,147,531,'绯月王座','Scarlet Throne'],
-  [33,750,516,'领主前厅','Queen’s Rest'],[38,750,617,'酒商便门','Wine Door'],
-  [18,147,639,'巡礼者歇所','Pilgrim’s Rest'],[37,750,731,'酒窖入口','Cellar Stair'],
-  [2,147,766,'藏兵侧室','Arms Reserve'],[0,147,875,'沉钟葬堂','Fallen Bell']
 ]
 // Trace the outside of each room in grid coordinates. Shared edges cancel.
 // Separate loops keep courtyards, shafts and racks open to the floor below.
@@ -75,22 +68,60 @@ function footprints(area,left,bottom,size,color,opacity=1){
     <g pointer-events="none" stroke-width=".34">${doors.join('')}</g></g>`
 }
 
+// A single world projection would shrink the main road to a few pixels:
+// the two mirror courts sit at the coordinates of their later districts.
+function wallSurvey(area,here,txt){
+  const frames=[
+    [267,277,366,724], [17,646,237,355], [17,277,237,355], [646,277,237,355],
+    [646,646,237,355], [17,15,427,249], [456,15,427,249]
+  ]
+  const doors=[0,12,50,92,37,490,39],tones=['#f8cc7f','#d39e85','#b5bdd6','#e6b388','#af93d2','#74dacf','#e6b388']
+  const groups=wallSections.map(([en,zh,id],i)=>{
+    const [x,y,w,h]=frames[i],tone=tones[i],zones=Array.from(area.zones.values()).filter(z=>sectionOf(z)===i)
+    const arches=area.arches.filter(e=>sectionOf(e.cell.zone)===i&&sectionOf(e.other.zone)===i)
+    const u=Math.min(...zones.map(z=>z.u)),v=Math.min(...zones.map(z=>z.v))
+    const depth=Math.max(...zones.map(z=>z.u+z.w))-u,width=Math.max(...zones.map(z=>z.v+z.d))-v
+    const size=Math.min((w-21)/width,(h-101)/depth)
+    const left=x+w/2-(v-46+(width-1)/2)*size,bottom=y+h/2+6+(u+(depth-1)/2)*size
+    const center=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
+    const color=z=>road.includes(z.id)?'#ffcf68':z.type==='休息'?'#fff':z.type==='宝箱'?'#edb86c':z.type.includes('Boss')?'#f47377':i?tone:'#91b8cf'
+    const source=area.zones.get(doors[i])
+    const active=zones.find(z=>z.id===here)
+    const pins=i?'':[[509,'西','W'],[501,'东','E'],[56,'门','Gate'],[43,'王','Lord'],[0,'始','Start']].map(([key,name,label])=>{
+      const [a,b]=center(area.zones.get(key))
+      return `<g data-focus="${key}" transform="translate(${a} ${b})"><circle r="23" fill="#172032" stroke="${tone}" stroke-width="2"/><text y="7" fill="${tone}" font-size="${txt(15,22)}">${txt(label,name)}</text></g>`
+    }).join('')
+    return `<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})">
+      <rect width="${w}" height="${h}" rx="7" stroke="${active?'#fff1ae':'#425777'}" stroke-width="${active?3:1.5}" fill="#101e33"/>
+      <text x="${w/2}" y="34" font-size="${txt(23,29)}" fill="${tone}">${i>=5?'◈ ':''}${txt(en,zh)} · ${zones.length}</text>
+      <text x="${w/2}" y="${h-15}" fill="#b4c9d9" font-size="${txt(18,23)}">${i?txt('via '+source.en,source.name+(i>=5?'镜门':'入口')):txt('Fallen Bell → Throne → Gate','沉钟葬堂 → 绯月 → 内城门')}</text></g>
+      ${footprints({zones,arches},left,bottom,size,color)}
+      ${pins}
+      ${active?`<g transform="translate(${center(active).join(' ')})" pointer-events="none"><circle r="14" fill="#b21a43" stroke="#fff6bf" stroke-width="4"/><circle r="5" fill="#fff6bf"/></g>`:''}`
+  })
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1110" text-anchor="middle">
+    <rect width="900" height="1110" fill="#081323"/>
+    ${groups.join('')}
+    <text x="450" y="1047" font-size="27" fill="#f5dbaa">${txt('North ↑    Gold road   ·   ◈ Mirror gate   ·   ● You','北 ↑　金线为主路　　◈ 镜门　　● 当前位置')}</text>
+    <text x="450" y="1090" font-size="24" fill="#b8cfe4">${txt('Select a district for its rooms and paths','点选片区查看房间和通路')}</text>
+  </svg>`
+}
+
 export function avenueSurvey(area,here,txt){
   if(area.survey)return cellarDiagram(area,here,true)
-  const wall=area.curtain
-  const [left,bottom,size]=wall?[445,1272,14.65]:[452,1010,6]
+  if(area.curtain)return wallSurvey(area,here,txt)
+  const [left,bottom,size]=[452,1010,6]
   const point=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
   const gate=id=>area.ports.some(p=>p.room===id)
-  const color=z=>wall&&z.level===1&&z.cells.some(t=>t.v===46)?'#d9a959':z.level<1?'#b29acc':z.level>5?'#ef8791':z.level>1?'#7ad8dc':'#98aec5'
-  const markers=(wall?outer:labels).map(([id,x,y,zh,en])=>{
-    const [a,b]=point(area.zones.get(id)),tone=wall?.devices.some(g=>g.trigger.id===id&&g.open)?'#7ee6d2':gate(id)||wall&&[0,18,33,43].includes(id)?'#ffdb9b':'#c6deed'
+  const color=z=>z.level<1?'#b29acc':z.level>5?'#ef8791':z.level>1?'#7ad8dc':'#98aec5'
+  const markers=labels.map(([id,x,y,zh,en])=>{
+    const [a,b]=point(area.zones.get(id)),tone=gate(id)?'#ffdb9b':'#c6deed'
     return `<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})" fill="${tone}">
       <path d="M0 0L${a-x} ${b-y}" stroke="${tone}" stroke-width="2"/>
       <path transform="translate(${a-x} ${b-y})" d="M0 -9L7 0 0 9 -7 0Z" stroke="#071221" stroke-width="2"/>
       <rect x="-121" y="-33" width="242" height="66" fill="#101d2f" stroke="${tone}" stroke-opacity=".52" rx="5"/>
       <text y="10">${txt(en,zh)}</text></g>`
   }).join('')
-  const mark=g=>g.open?'◆ ':'◇ '
   const pos=area.zones.get(here),[x,y]=pos?point(pos):[]
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1120" font-size="32" text-anchor="middle">
     <rect x="1" y="1" width="898" height="1118" fill="#081323" stroke="#536074"/>
@@ -99,12 +130,9 @@ export function avenueSurvey(area,here,txt){
     ${footprints(area,left,bottom,size,color)}
     ${markers}
     ${pos?`<g transform="translate(${x} ${y})" pointer-events="none"><circle r="19" fill="#7f1832" stroke="#fff6bf" stroke-width="4"/><circle r="7" fill="#fff6bf"/></g>`:''}
-    ${wall?`<g font-size="30" fill="#f9d699">
-      <text x="450" y="949">${txt('Gold road • Fallen Bell → Scarlet Throne → Inner Gate','沿金线北行　沉钟葬堂 → 绯月王座 → 内城大门')}</text>
-      <text x="450" y="1009" fill="#7ee6d2">${mark(wall.seals[0])+txt('West shortcut','西翼近门')}　　${mark(wall.seals[1])+txt('Wine Door','酒商便门')}</text></g>`:''}
     <g font-size="29"><text x="127" y="1082" fill="#b29acc">◆ ${txt('Below','地下')}</text>
     <text x="337" y="1082" fill="#98aec5">◆ 1F</text><text x="543" y="1082" fill="#7ad8dc">◆ 2–5F</text>
-    <text x="755" y="1082" fill="#ef8791">◆ 6–${wall?7:21}F</text></g>
+    <text x="755" y="1082" fill="#ef8791">◆ 6–21F</text></g>
   </svg>`
 }
 

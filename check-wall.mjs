@@ -13,11 +13,21 @@ function through(j){
   return point(b.cell)
 }
 
+// Use the legal 14/3/3 starter deck for the long walking tests. The full
+// collection's mixed weapon preset can die at an Avenue guard before we
+// reach the route under test. Keep all guards and their actual stats.
+export function beginWalk(j){
+  const p=j.begin()
+  const cards=[...Array(14).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat')]
+  assert(j.dispatch({type:'weaponDeck',family:'katana',cards}).ok)
+  return p
+}
+
 // Walk the same cell tree as the in-game compass, including the first
 // encounter, stairs, damage pulses and optional rests. No map jumps.
 function journey(j,route,walk){
   const s=j.state,w=j.map.curtain,a=j.area(1)
-  let p={...j.begin()},steps=0,wins=0
+  let p={...beginWalk(j)},steps=0,wins=0
   const reach=t=>{
     const m=j.map,way=wallDirections(m,t)
     let here=m.at(p.x,p.z,p.y)
@@ -295,6 +305,8 @@ export function checkWall(newRun,walk){
   assert(j.interact().prayer)
   for(const g of w.ladders){
     enter(g.foot)
+    assert.equal(j.prompt(),'开启宝箱')
+    assert(j.interact().loot.items.length)
     assert(!j.interact().ok&&!g.open)
     assert(j.travelReason(0,point(g.trigger)))
     assert(!wallDirections(m,g.foot).has(g.trigger))

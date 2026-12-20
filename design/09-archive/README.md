@@ -1,10 +1,26 @@
 # 09　藏书库
 
-[全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [场景与构件设定](study.png) · [施工尺寸](construction.md) · [实机验收](acceptance.md)
+[109 室实机图录](index.html) · [全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [场景与构件设定](study.png) · [施工尺寸](construction.md) · [实机验收](acceptance.md)
 
 穿过礼拜堂后殿的书桥，长廊尽头有一册展开的巨书。它下方的楼梯通向天球仪。站在井边能看到脚下封存的旧卷、对岸的读台和头顶的栈道，三层都能走到。西翼的绞车能移开守卫立足的梯架，东翼的墨道通到书井底。
 
-[![天球仪厅实机](review/w14.jpg)](review/14.jpg)
+[![天球仪厅实机](field/14.webp)](field/14.webp)
+
+## 逐室对照
+
+[图录](index.html#14)可在本地直接打开。左右键切房，拖动滑块对照同机位改造前后。每一室都有角色视角、四向实机、五视图设定、模型俯视和立面。施工平面标明层高、相邻房间、门位、陈设朝向和机关。20 段阶梯还可对照上行和下行视角。
+
+| 路段 | 设定 | 实机 | 细部 |
+|---|---|---|---|
+| 11 登星大阶 | [五视图](11.webp) | [楼梯口](field/11.webp) | [登阶与回望](field/11-stairs.webp) |
+| 16 鎏金抄本室 | [五视图](16.webp) | [鎏金折页](field/16.webp) | [绕角地毯](field/16-top.webp) |
+| 37 禁典司书之间 | [五视图](37.webp) | [月轮与王座](field/37.webp) | [领主在场](review/rooms-37.jpg) |
+| 66 穹顶密道 | [五视图](66.webp) | [隐星密钥](field/66.webp) | [转廊与窄翼](field/66-top.webp) |
+| 73 抄经工坊 | [五视图](73.webp) | [抄经台](field/73.webp) | [四壁陈列](field/73-facades.webp) |
+| 74 蓝墨铺 | [五视图](74.webp) | [月泉与墨池](field/74.webp) | [四向实机](field/74-walls.webp) |
+| 93 钟盘望台 | [五视图](93.webp) | [望台与群楼](field/93.webp) | [望向东塔](field/93-walk.webp) |
+
+109 张设定图由 ImageGen 按[房间资料](prompt.txt)逐室生成。手绘式设定中的透视、开口和比例有偏差，实装采用游戏地图的轮廓、标高和通路。图录及图片只存放在设计目录。
 
 ## 由书桥到舞踏馆
 

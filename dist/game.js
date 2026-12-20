@@ -183,8 +183,8 @@ async function boot(){
       if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
     }
     heading=PI-yaw;shoulder=.384;boom=1
-    // Keep furnishings are indexed during mount, after the save was validated.
-    if(map.keep&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
+    // Keep and archive furnishings are indexed during mount, after the save was validated.
+    if((map.keep||map.archive)&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
       player.set(entry.x,entry.h,entry.z)
     else player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null

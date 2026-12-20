@@ -6,15 +6,17 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 47% 41%,#fffaf6 10%,#efe9ea 55%,#d4cbd5);color:#30202f;font:14px "Songti SC","Noto Serif SC",serif}
+body{display:grid;grid-template-rows:1fr auto 1fr;row-gap:16px;place-items:start}
 canvas{position:absolute;inset:0;touch-action:none;cursor:grab;outline:none}
 canvas:active{cursor:grabbing}
-header,footer,.bar,nav{position:absolute;display:flex;gap:7px}
-header{left:4vw;top:6vh;flex-direction:column;pointer-events:none}
-h1{font-size:clamp(32px,4vw,72px);margin:.09em 0;font-weight:500;letter-spacing:.12em}
+header,footer,.bar,nav{display:flex;gap:7px}
+footer,.bar{position:absolute}
+header,nav{position:relative;left:4vw;flex-direction:column}
+header{margin-top:6vh;pointer-events:none}
+h1{font-size:clamp(32px,min(4vw,8vh),72px);margin:.09em 0;font-weight:500;letter-spacing:.12em}
 small{font-family:Georgia,serif;letter-spacing:.29em;font-size:12px;color:#944956}
 em{display:flex;align-items:center;gap:12px;font-size:16px;font-style:normal;letter-spacing:.26em}
 em:before{content:'';display:inline-block;width:25px;height:1px;background:#ab7954}
-nav{top:50%;transform:translateY(-50%);left:4vw;flex-direction:column}
 .bar{right:4vw;top:6vh;justify-content:flex-end}
 button{padding:10px 15px;border:1px solid transparent;font:inherit;font-size:15px;letter-spacing:.09em;color:inherit;background:transparent;cursor:pointer;min-height:40px;border-radius:2px}
 nav button,.bar button{background:#fffaf6c9}
@@ -26,8 +28,9 @@ button:focus-visible{outline:2px solid #b37c48;outline-offset:2px}
 footer{bottom:4vh;left:4vw;right:4vw;justify-content:space-between;font:12px system-ui,sans-serif;letter-spacing:.12em;color:#7b6574;pointer-events:none}
 #msg{position:absolute;top:48%;width:100%;text-align:center;letter-spacing:.2em}
 @media(max-width:820px),(max-height:600px){
-header{gap:1px;top:2.7vh;left:5vw}h1{font-size:28px}small{font-size:9px;letter-spacing:.15em}em,footer{display:none}
-nav{bottom:max(14px,env(safe-area-inset-bottom));left:0;right:0;top:auto;transform:none;flex-direction:row;justify-content:center;gap:1px}
+header{gap:1px;margin-top:2.7vh;left:5vw}h1{font-size:28px}small{font-size:9px;letter-spacing:.15em}footer{display:none}
+em{gap:6px;font-size:12px;letter-spacing:.12em}em:before{width:14px}
+nav{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:0;right:0;flex-direction:row;justify-content:center;gap:1px}
 .bar{right:4vw;top:2.7vh;gap:4px}button{padding:7px 1.6vw;font-size:13px;letter-spacing:.04em}
 }
 </style>

@@ -305,10 +305,23 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       if(z)button(places,txt(en,zh),()=>select(z,cell,aim)).title=title(z)
     }
     if(authored){
+      // Returning to detail hides this survey, but doesn't discard its SVG.
+      // This cache lasts one district render. Recheck live gates, journey
+      // revision and the localized mode before reusing the hidden controls.
+      const devices=(area.curtain||area.avenuePlan||area.survey)?.devices||[]
+      // Both surveys also draw markers outside the ordinary device list.
+      const drawnGates=area.chapel?[...devices,...area.chapel.mirrors.flatMap(g=>[g,g.ladder])]:
+        area.vintage?[...devices,...area.vintage.ladders,area.vintage.home]:devices
+      let back,previous
       const open=button(places,txt('Area map','全区图'),()=>{
-        survey.innerHTML=avenueSurvey(area,here,txt,road)
-        const back=button(survey,txt('Back to detail','返回局部'),()=>{survey.hidden=true;filter(area.curtain?district(here):null);open.focus()})
-        survey.prepend(back,preview()?txt(' Tap a room or landmark to show its floor.',' 点房间或地标定位楼层'):txt(' Tap a district to locate it.',' 点片区查看房间'))
+        const tip=preview()?txt(' Tap a room or landmark to show its floor.',' 点房间或地标定位楼层'):txt(' Tap a district to locate it.',' 点片区查看房间')
+        const state=trip.revision+'/'+drawnGates.map(g=>g.open?'1':'0').join('')+'/'+tip
+        if(previous!==state){
+          survey.innerHTML=avenueSurvey(area,here,txt,road)
+          back=button(survey,txt('Back to detail','返回局部'),()=>{survey.hidden=true;filter(area.curtain?district(here):null);open.focus()})
+          survey.prepend(back,tip)
+          previous=state
+        }
         survey.hidden=false
         $('chart').scrollTop=0
         back.focus({preventScroll:true})

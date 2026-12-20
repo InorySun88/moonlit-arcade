@@ -720,28 +720,36 @@ export function archiveDisplays({put,kit,m,cube,plane,drum,disc,ring,flame,lante
   // Wool, brass wire and a darker selvedge. Each repeat meets the next
   // at a bay boundary. Bake the embroidery once per cloth colour.
   const w=256,h=384,stitches=new Uint8Array(w*h),rugs=new Map()
-  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-    const x=Math.abs(i+.5-w/2),y=Math.abs(j+.5-h/2)
-    const band=Math.abs(x-107),v=Math.abs(y%48-24),b=Math.abs(y-96)
-    const leaf=Math.abs(Math.hypot(x*.94-35,b*.75-27)-25)
-    const medallion=Math.abs(Math.hypot(x,b)-55)
-    const border=band<1.3||band>12&&band<14||Math.abs(1.69*band+v-20)<1.9||band<4&&v<5
-    const knot=Math.abs(x+b-78)<1.6||Math.abs(x+b-86)<1.3||medallion<1.6||leaf<1.1
-    const stitch=7*sin(i*1.5)+5*cos(j*1.43)+7*sin(.19*i+.04*j)
-    stitches[j*w+i]=(border?221:x>91?47:knot?156:90)+stitch
+  const warp=Float64Array.from({length:w},(_,i)=>7*sin(i*1.5))
+  for(let j=0;j<h;j++){
+    const y=Math.abs(j+.5-h/2),v=Math.abs(y%48-24),b=Math.abs(y-96),weft=5*cos(j*1.43)
+    for(let i=0;i<w;i++){
+      const x=Math.abs(i+.5-w/2),band=Math.abs(x-107)
+      // A stitch is in a ring if its squared radius lies between the two edges.
+      const leaf=(x*.94-35)**2+(b*.75-27)**2,medallion=x*x+b*b
+      const border=band<1.3||band>12&&band<14||Math.abs(1.69*band+v-20)<1.9||band<4&&v<5
+      const knot=Math.abs(x+b-78)<1.6||Math.abs(x+b-86)<1.3||
+        medallion>53.4**2&&medallion<56.6**2||leaf>23.9**2&&leaf<26.1**2
+      const stitch=warp[i]+weft+7*sin(.19*i+.04*j)
+      stitches[j*w+i]=(border?221:x>91?47:knot?156:90)+stitch
+    }
   }
   function rug(cloth){
     if(rugs.has(cloth))return rugs.get(cloth)
-    const data=new Uint8ClampedArray(w*h*4)
-    for(let i=0;i<stitches.length;i++){
-      const shade=stitches[i]
+    // Each byte in the stencil holds one of just 256 shades. Use clamped
+    // channels when constructing the palette to preserve the dye's rounding.
+    const rgba=new Uint8ClampedArray(256*4),palette=new Uint32Array(rgba.buffer)
+    for(let shade=0;shade<256;shade++){
       for(let k=0;k<3;k++){
         const c=cloth>>(16-8*k)&255
-        data[i*4+k]=shade>190?shade*[.946,.657,.346][k]:shade>122?c*.84+[63,36,11][k]:c*shade*.0084
+        rgba[shade*4+k]=shade>190?shade*[.946,.657,.346][k]:shade>122?c*.84+[63,36,11][k]:c*shade*.0084
       }
-      data[i*4+3]=255
+      rgba[shade*4+3]=255
     }
-    const texture=new T.DataTexture(new Uint8Array(data.buffer),w,h)
+    // Both views use the same native byte order; the texture still receives RGBA bytes.
+    const pixels=new Uint32Array(stitches.length)
+    for(let i=0;i<stitches.length;i++)pixels[i]=palette[stitches[i]]
+    const texture=new T.DataTexture(new Uint8Array(pixels.buffer),w,h)
     texture.generateMipmaps=true
     texture.colorSpace=T.SRGBColorSpace
     texture.minFilter=T.LinearMipmapLinearFilter

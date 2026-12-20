@@ -50,7 +50,7 @@
 
 ![陈酿架转运道，单侧桶架与格栅上的暖光在石地上反射](review/ward-barrels.jpg)
 
-对照 03 的[下行楼梯](../03-scarlet-cellar/review/downstairs.webp)和[陈酿桶架](../03-scarlet-cellar/review/barrel.webp)，南窖从卸货、压榨、陈酿一直走到分酒。下阶逐步压暗环境光，连拱和岩顶遮住天空。红色灯盏和冷色水滴区分去向。
+对照 03 的[下行楼梯](../03-scarlet-cellar/review/downstairs.webp)、[陈酿桶架](../03-scarlet-cellar/review/barrel.webp)和[沉闸背面](../03-scarlet-cellar/five-views/arrival/0.webp)，南窖从卸货、压榨、陈酿一直走到分酒。下阶逐步压暗环境光，连拱和岩顶遮住天空。红色灯盏和冷色水滴区分去向。
 
 1. **B4 封蜡廊。** 一侧能看见窖主私藏。到双盏厅可爬空桶坡，从酒商便门回到中庭，也可沿水迹继续深入。
 2. **B8 守窖人炉边。** 长桶架、洗桶槽和分酒台之后，炉火与白翼圣像让玩家在两个深层出口之前停下。

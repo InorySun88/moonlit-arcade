@@ -549,25 +549,15 @@ export function buildAvenue(parts){
   return dt=>{gates(dt);engines(dt);pendulums(dt);car(dt)}
 }
 
-// Rebuild the visible north side of the seam in wall coordinates. No second
-// journey, gate state, collision or lights are installed by a distant view.
-export function avenueBackdrop(parts,offset){
+// The chapel windows face the Avenue. Keep only its visible exterior.
+export function avenueBackdrop(parts){
   const {m,cube,plane}=parts
   const {avenue}=parts.layout
   const layout={...avenue,walls:avenue.walls.filter(e=>e.port?.room!==0),shortcuts:[],block(){}}
   function put(g,mat,x,y,z,w=1,h=w,d=w,c,r,rx,rz,range=39){
-    if(!offset){
-      // Leave the nave and its wings hollow. Keep the avenue, both tower
-      // groups and the far end of the valley in the original world frame.
-      if(z< -315&&z> -863&&Math.abs(x)<407)return
-      if(z>=-315&&z< -294&&y>35&&Math.abs(x)<64)return
-      return parts.put(g,mat,x,y,z,w,h,d,c,r,rx,rz,range>65?Math.max(422,range):range)
-    }
-    if(z>11.401||y< -30)return
-    const reach=range>=700?range+offset:range
-    // All 01 viewpoints are south of the inner wall. Drop unreachable detail.
-    if(z< -70-reach&&y<290)return
-    parts.put(g,mat,x,y,z-offset,w,h,d,c,r,rx,rz,reach)
+    if(z< -315&&z> -863&&Math.abs(x)<407)return
+    if(z>=-315&&z< -294&&y>35&&Math.abs(x)<64)return
+    parts.put(g,mat,x,y,z,w,h,d,c,r,rx,rz,range>65?Math.max(422,range):range)
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c,r,far)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const distant={...parts,layout,put,box,lanterns:[]}

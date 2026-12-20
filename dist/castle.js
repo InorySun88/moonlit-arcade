@@ -350,10 +350,9 @@ export function buildCastle(scene,layout,kit,lights){
     buildShell(parts)
   }else if(layout.chapel){
     city=true
-    avenueBackdrop(parts,0)
+    avenueBackdrop(parts)
     city=false
   }else if(layout.vintage){
-    parts.proxies=proxies
     city=true
     skyline({...parts,layout:layout.avenue,underground:true})
     city=false

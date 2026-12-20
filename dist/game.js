@@ -156,7 +156,7 @@ async function boot(){
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
   let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
-  let boom=1
+  let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
@@ -186,7 +186,7 @@ async function boot(){
       if([224,227,254,260].includes(entry?.id))pitch=.28
       if([86,87,92,93,270,302].includes(entry?.id))pitch=.19
     }
-    heading=PI-yaw;shoulder=.384;boom=1
+    heading=PI-yaw;shoulder=.384;boom=stairBoom=1;stairLift=0
     // These areas index furnishings during mount, after save validation.
     if(entry&&!entry.step&&(map.keep||map.archive||map.skybridge||map.vintage||map.area.id===1&&entry.zone)&&
       !map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
@@ -399,20 +399,26 @@ async function boot(){
     vista=null
     play.fieldUI()
   }
-  // Intersect the shoulder-to-camera arm with the uphill plane. Carry it
-  // over short intermediate landings so each new flight doesn't pump the zoom.
+  const stairLead=1.38,stairClearance=.30
+  // Check the authored footprint at the player's level, not an entire stair tile.
+  function flightAt(s,margin){
+    const x=player.x-s.x,z=player.z-s.z,along=x*s.dx+z*s.dz
+    return along>=-s.length-margin&&along<=margin&&Math.abs(x*s.dz-z*s.dx)<=s.width/2+margin&&
+      Math.abs(player.y-lerp(s.h,s.base,clamp(-along/s.length)))<=.27
+  }
+  function atFlight(tile,margin){
+    return tile?.step&&flightAt(tile.step,margin)||tile?.steps?.some(s=>flightAt(s,margin))
+  }
+  // Ease in over the lip, retaining the shoulder shot across short landings.
   function flightFraction(s,x,z,eye,backY){
     const grade=(s.h-s.base)/s.length,up=(x*s.dx+z*s.dz)*grade
-    if(up<=0)return 1
+    if(up<=0||!flightAt(s,stairLead))return 1
     const px=player.x-s.x,pz=player.z-s.z,along=px*s.dx+pz*s.dz
-    if(Math.abs(player.y-clamp(s.h+along*grade,s.base,s.h))>.3)return 1 // another deck
-    const across=px*s.dz-pz*s.dx,endAcross=across+x*s.dz-z*s.dx
-    const side=across*endAcross>0?min(Math.abs(across),Math.abs(endAcross)):0
-    const half=s.width/2
-    const fadeOut=max(fade(along,.55,span*.65),fade(side,half-.3,half+.3))
-    const room=eye-player.y-.30+grade*max(0,-s.length-along-.55)
+    const side=Math.abs(px*s.dz-pz*s.dx),half=s.width/2
+    const blend=(1-fade(along,-.64,stairLead))*(1-fade(side,half-.20,half+.23))
+    const room=eye-player.y-stairClearance+grade*max(0,-s.length-along-.30)
     const need=up+eye-backY
-    return need>room?lerp(room/need,1,fadeOut):1
+    return need>room?lerp(1,room/need,blend):1
   }
   function stairFraction(tile,x,z,eye,backY){
     if(tile?.step)return flightFraction(tile.step,x,z,eye,backY)
@@ -420,7 +426,72 @@ async function boot(){
     if(tile?.steps)for(const s of tile.steps)t=min(t,flightFraction(s,x,z,eye,backY))
     return t
   }
+  // Anticipate the solid deck just outside a stair rail before the camera reaches it.
+  function ledgeHeight(s,x,z){
+    if(!flightAt(s,.29))return -Infinity
+    const px=x-s.x,pz=z-s.z,along=px*s.dx+pz*s.dz,across=px*s.dz-pz*s.dx
+    const gap=s.width/2-Math.abs(across)
+    if(gap>.92||gap<-.08||along>0||along<-s.length)return -Infinity
+    const margin=(gap+.08)*Math.sign(across),tx=x+s.dz*margin,tz=z-s.dx*margin
+    if(!map.at(tx,tz,player.y))return -Infinity
+    const plane=lerp(s.h,s.base,-along/s.length)
+    const rise=max(0,map.floor(tx,tz,false,player.y)-plane)
+    return plane+stairClearance+rise*(1-fade(gap,.04,.92))
+  }
+  function sideHeight(tile,x,z){
+    if(tile?.step)return ledgeHeight(tile.step,x,z)
+    let y=-Infinity
+    if(tile?.steps)for(const s of tile.steps)y=max(y,ledgeHeight(s,x,z))
+    return y
+  }
+  function cameraFloor(x,z,y){
+    return map.at(x,z,y)?map.floor(x,z,false,y):-Infinity
+  }
+  function frameStair(dt,here,front,rear,onFlight,pivot,sway){
+    const back=camera.position,eye=player.y+1.69+sway
+    const x=back.x-player.x,z=back.z-player.z
+    let t=min(stairFraction(here,x,z,eye,back.y),stairFraction(front,x,z,eye,back.y),stairFraction(rear,x,z,eye,back.y))
+    const framing=onFlight||t<1
+    if(!framing&&stairBoom>=.999&&stairLift<=.001){stairBoom=1;stairLift=0;return}
+    const side=(cx,cz)=>max(sideHeight(here,cx,cz),sideHeight(front,cx,cz),sideHeight(rear,cx,cz))
+    if(framing){
+      // Leave enough room for the upper body as the arm clears a raised side deck.
+      const tx=player.x+x*t,tz=player.z+z*t
+      const rise=max(cameraFloor(tx,tz,player.y)+stairClearance,side(tx,tz))-lerp(eye,back.y,t)
+      t=min(1,t+.9*clamp(rise-.045)/max(.15,Math.hypot(x,z)))
+    }
+    stairBoom=min(t,lerp(stairBoom,t,response(dt,6)))
+    const u=stairBoom,cx=player.x+x*u,cz=player.z+z*u,cy=lerp(eye,back.y,u)
+    const floor=cameraFloor(cx,cz,player.y),solid=max(0,floor+stairClearance-cy)
+    const target=framing?max(solid,side(cx,cz)-cy):0
+    stairLift=max(framing?solid:0,lerp(stairLift,target,response(dt,target>stairLift?20:6)))
+    const clear=(x,y,z)=>map.clear(x,z,.24,y-player.y,player.y)&&!events.blocks(x,z,pivot)
+    const cutaway=!clear(back.x,back.y,back.z),place=V()
+    function fit(u){
+      const px=player.x+x*u,pz=player.z+z*u,baseY=lerp(eye,back.y,u)
+      const floor=cameraFloor(px,pz,player.y)
+      let y=framing?max(baseY+stairLift,floor+stairClearance):baseY+stairLift
+      // Respect the next deck as a ceiling in a stacked corridor.
+      const above=cameraFloor(px,pz,y+.28)
+      if(above>floor+stairClearance)y=min(y,above-stairClearance)
+      if(y<floor+stairClearance-1e-6||!cutaway&&!clear(px,y,pz))return false
+      place.set(px,y,pz)
+      return true
+    }
+    if(fit(u))back.copy(place)
+    else {
+      // Stay on the near side of a newly hit wall, then ease out through stairBoom.
+      const width=Math.hypot(x,z)
+      for(let d=u*width-.08;d>.4;d-=.08){
+        if(!fit(d/width))continue
+        stairBoom=d/width
+        back.copy(place)
+        break
+      }
+    }
+  }
   function frameCamera(dt){
+    if(view!=='walk'||portrait||vista){stairBoom=1;stairLift=0}
     const aspect=camera.aspect, mobile=aspect<=.91
     const bob=motion.checked?1:0
     let elevation
@@ -454,9 +525,9 @@ async function boot(){
       const cut=U.cutaway.value.set(grade(.25,0),.65,grade(0,.25))
       const ramp=-cut.dot(fwd)
       const here=!portrait&&map.at(player.x,player.z,player.y)
-      const dx=fwd.x*span/2,dz=fwd.z*span/2
+      const dx=fwd.x*stairLead,dz=fwd.z*stairLead
       const front=!portrait&&map.at(player.x+dx,player.z+dz,player.y),rear=!portrait&&map.at(player.x-dx,player.z-dz,player.y)
-      const stairs=here?.step||here?.steps||rear?.step||rear?.steps||front?.step||front?.steps
+      const stairs=atFlight(here,.28)||atFlight(front,.28)||atFlight(rear,.28)
       if(ramp>0&&!stairs){
         const adjustment=max(0,arm+Math.atan(ramp))*(1-fade(pitch,.15,.64))
         arm-=adjustment
@@ -482,12 +553,7 @@ async function boot(){
       if(map.curtain&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)*(1-fade(radius*amount,3.55,6.7))
       camera.position.copy(pivot).addScaledVector(path,amount)
       camera.position.y-=liftView*(1-fade(radius*amount,3.55,5.4))
-      if(stairs){
-        const back=camera.position,eye=player.y+1.51+sway
-        const x=back.x-player.x,z=back.z-player.z
-        const t=min(stairFraction(here,x,z,eye,back.y),stairFraction(front,x,z,eye,back.y),stairFraction(rear,x,z,eye,back.y))
-        if(t<1)back.set(lerp(player.x,back.x,t),lerp(eye,back.y,t),lerp(player.z,back.z,t))
-      }
+      if(!portrait&&!vista)frameStair(dt,here,front,rear,stairs,pivot,sway)
       // Both portrait modes can be zoomed. Ease out at full length or in profile.
       let gaze=clamp(wrap(PI-yaw-heading),-.38,.38)*.49,tilt=0
       if(portrait){

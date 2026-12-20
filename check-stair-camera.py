@@ -25,8 +25,23 @@ probe = """  bindInput()
     return [player.y,Math.asin(camera.getWorldDirection(V()).y),pitch,
       V(player.x,player.y+1.68,player.z).project(camera).y,
       back.y-map.floor(back.x,back.z,false,player.y),
-      Math.hypot(back.x-player.x,back.z-player.z),yaw,currentRoom]
-  })"""
+      Math.hypot(back.x-player.x,back.z-player.z),yaw,currentRoom,player.x,player.z,back.y-player.y]
+  })
+  window.stairCrown=()=>{
+    // Project the real posed hair/head, not just the character origin.
+    hero.root.updateMatrixWorld(true)
+    const p=V()
+    let count=0,top=-Infinity
+    hero.root.traverse(m=>{
+      if(!m.isSkinnedMesh||!m.visible)return
+      const a=m.geometry.attributes.position
+      for(let i=0;i<a.count;i++)if(a.getY(i)>=168){
+        m.getVertexPosition(i,p).applyMatrix4(m.matrixWorld).project(camera)
+        top=Math.max(top,p.y);count++
+      }
+    })
+    return [count,top]
+  }"""
 assert game.count(renderer) == game.count(clock) == 1
 game = game.replace(renderer, cpu).replace(clock, probe)
 
@@ -41,8 +56,8 @@ def serve(route):
     return route.fulfill(status=404, body='not found')
 
 
-def check(browser, area, room, bearing, mobile):
-    ctx = browser.new_context(viewport=dict(width=390 if mobile else 850, height=700 if mobile else 490),
+def entry(browser, area, room, mobile, width, height):
+    ctx = browser.new_context(viewport=dict(width=width, height=height),
                               has_touch=mobile, is_mobile=mobile, device_scale_factor=1)
     errors = []
     ctx.route(url + '**', serve)
@@ -56,12 +71,20 @@ def check(browser, area, room, bearing, mobile):
         delta = angle - frames(1)[0][6]
         delta = math.atan2(math.sin(delta), math.cos(delta))
         if abs(delta) < 1e-8:
-            return
+            return frames(1)
         k = 'ArrowRight' if delta > 0 else 'ArrowLeft'
         n = math.ceil(abs(delta) * 60 / 1.58)
         page.keyboard.down(k)
-        frames(n, abs(delta) / (n * 1.58))
+        result = frames(n, abs(delta) / (n * 1.58))
         page.keyboard.up(k)
+        return result
+
+    return ctx, page, frames, face, errors
+
+
+def check(browser, area, room, bearing, mobile):
+    width, height = (390, 700) if mobile else (850, 490)
+    ctx, page, frames, face, errors = entry(browser, area, room, mobile, width, height)
 
     face(bearing)
     start = frames(12)[-1]
@@ -98,9 +121,73 @@ def check(browser, area, room, bearing, mobile):
     print(f'{area:02}/{room}: descended, stopped, looked and climbed back')
 
 
+def geometry_case(browser, name, area, room, bearing, mobile=False):
+    width, height = (392, 725) if mobile else (900, 520)
+    ctx, page, frames, face, errors = entry(browser, area, room, mobile, width, height)
+
+    def move(n, *keys, dt=1/60):
+        for k in keys:
+            page.keyboard.down(k)
+        result = frames(n, dt)
+        for k in keys:
+            page.keyboard.up(k)
+        return result
+
+    def delta(rows, col):
+        return max(abs(b[col]-a[col]) for a, b in zip(rows, rows[1:]))
+
+    for field, val in [('cameraDistance', 5.4), ('lens', 30 if name == 'crop' else 48)]:
+        page.locator('#'+field).evaluate(
+            "(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}", val)
+    face(bearing)
+    frames(18)
+    page.keyboard.press('Shift')
+    if name == 'crop':
+        move(82, 'w')
+        feet = frames(32)[-1]
+        count, top = page.evaluate('stairCrown()')
+        assert feet[7] == 99 and 10.19 < feet[0] < 10.22
+        assert abs(feet[1]-feet[2]) < 1e-6
+        assert count and top < .97, 'the 30° lens cuts off the character on the first flight'
+    elif name == 'rail':
+        # Descend next to the solid landing and turn right at the stop.
+        for n, keys in [(200, 'w'), (55, ''), (70, 'd'), (38, ''), (95, 'aw'), (80, 'a'),
+                        (48, ''), (400, 'w'), (60, '')]:
+            feet = move(n, *keys)[-1]
+        assert math.dist([feet[8], feet[0], feet[9]], [2.4223, 29.6738, -293.411]) < .01
+        turn = move(120, 'ArrowRight', dt=math.pi/(120*1.58))
+        assert all(abs(f[1]-f[2]) < 1e-6 for f in turn)
+        assert turn[40][4] > .23 and turn[40][5] > 1.2, 'camera crossed the solid landing or hid the player'
+        assert -1 < turn[40][3] < 1, 'rail clearance hid the character'
+        assert delta(turn, 5) < .21 and delta(turn, 10) < .23, 'stair camera jumped while turning'
+    else:
+        approach = move(250, 'w')
+        frames(60)
+        turn = move(120, 'ArrowLeft' if name == 'side' else 'ArrowRight', dt=math.pi/(120*1.58))
+        if name == 'side':
+            assert math.dist([turn[43][8], turn[43][0], turn[43][9]], [15.2, 0, -300.89259]) < .01
+            assert delta(turn, 5) < .56 and turn[43][5] > 4.25, 'off-flight orbit retracted at the side of the stair'
+        elif name == 'flat':
+            assert abs(turn[41][6]-1.10) < .005
+            assert delta(turn, 5) < .24 and turn[41][5] > 5.35, 'flat survey room retracted on a turn'
+        else:
+            assert abs(approach[119][9]+478.7925) < .02
+            assert 6.79 < approach[119][5] < 6.81, 'camera retracted one bay before the stair'
+            assert delta(approach, 5) < .34, 'camera distance jumped at the actual lip'
+    assert not errors, errors
+    ctx.close()
+    print(f'{area:02}/{room}: {name} geometry passed')
+
+
 if __name__ == '__main__':
     chrome = os.environ.get('CHROMIUM') or shutil.which('chromium')
     with sync_playwright() as pw, pw.chromium.launch(executable_path=chrome, args=[
             '--disable-gpu', '--disable-webgl', '--disable-software-rasterizer']) as browser:
         check(browser, 1, 87, math.pi/2, False)
         check(browser, 2, 97, 0, True)
+
+        geometry_case(browser, 'crop', 2, 97, 0)
+        geometry_case(browser, 'rail', 2, 43, math.pi)
+        geometry_case(browser, 'side', 1, 37, math.pi)
+        geometry_case(browser, 'flat', 3, 2, 0)
+        geometry_case(browser, 'approach', 4, 7, math.pi, True)

@@ -163,6 +163,7 @@ function journey(j,route,walk){
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
     p=through(j)
     assert.equal(s.node,68)
+    assert.equal(j.passage().name,'酒窖南段')
     assert(!j.travel(0,point(w.gate.trigger),0).ok)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
     if(route==='posternKeep'){

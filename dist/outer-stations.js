@@ -373,7 +373,7 @@ export const stations={
   401: 'drop basin9W crescent2E arrow0W basin11N crescent3W arrow1S basin8E', // 浸月阶
   402: 'lotus wheel1E loom3E stool1S', // 缫丝台
   403: 'drop window1S basin3S gutter2S', // 回潮窗
-  404: 'lotus rose10N loom0S lantern5E rose11N loom3W lantern1S rose2S', // 绣球外厅
+  404: 'lotus bower10N loom0S lantern5E bower11N loom3W lantern1S bower2S', // 绣球外厅
   405: 'path standard0N wing4S chain2N', // 悬宫西梁
   406: 'drop chalice3E wheel16N banquet15E chalice4W wheel1S banquet7E chalice18N wheel2S banquet17N chalice12W wheel3S', // 翻杯亭
   407: 'path crystal0S chalice7N arrow2S crystal1S chalice4W', // 琥珀阶
@@ -859,4 +859,11 @@ export const spacing={
   395:{standard:wide,chain:wide,fang:monument},
   396:{bower:wide,basin:wide,urn:wide},
   397:{torn:wide,ruin:monument,rope:work},
+  398:{loom:wide,mirror:wide,bench:wide},
+  399:{arrow:work,'1S':{...wide,u:1.187},'1E':{...work,u:-1.337}},
+  400:{loom:wide,shelf:wide,stool:work},
+  401:{basin:wide,crescent:monument,arrow:work},
+  402:{loom:wide,wheel:{...wide,u:-1.234},stool:{...work,u:1.013}},
+  403:{window:wide,basin:wide,gutter:wide},
+  404:{bower:wide,loom:wide,lantern:wide},
 }

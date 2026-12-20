@@ -157,6 +157,7 @@ function swarmLock(b,m){
 function reason(s,d){
   const b=s.battle
   if(!b)return '尚未开战'
+  if(G.chapterOne.cardAllowed(s,d)===false)return '外墙尚未解锁换武'
   if(d?.mantle)return G.forms.reason(b,d)
   if(b.morph&&d?.aspect!==b.morph.owner||!b.morph&&d?.aspect)return '仅化身时可用'
   if(!d||!d.move&&!d.link)return '这张牌不在当前武器牌组中'
@@ -728,7 +729,11 @@ function extras(s,d,p){
     if(m.seek==='katana_isshin')arsenal.seek(s,c=>original(c)===m.seek,{recover:true})
     else if(m.seek||p.bond?.seek)arsenal.seek(s,c=>c.link&&arsenal.targets(b,c.link).length)
     if(m.otherSchool||p.gain){
-      const pool=m.otherSchool?[...disciplines.lotus.cards,...disciplines.mirror.cards]:disciplines.oboro.cards
+      const pool=(m.otherSchool?[...disciplines.lotus.cards,...disciplines.mirror.cards]:disciplines.oboro.cards)
+        // In the opening campaign, 升月 recalls a technique from the equipped
+        // 胧月 deck; it cannot teach an unseen secret or silently add 残心 to
+        // a pure build. 残心 deliberately borrows from the two other schools.
+        .filter(id=>G.chapterOne.cardAllowed(s,cards[id])&&(!G.chapterOne.active(s)||m.otherSchool||s.loadouts.katana.includes(id)))
       const id=pool[Math.floor(G.rng(s)*pool.length)]
       G.effect(s,{op:'generate',id,overrides:{excludeAfterUse:true}})
       note(b,'card-granted','获得「'+cards[id].name+'」',{id})

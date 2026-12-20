@@ -66,6 +66,7 @@ catalog.progression.acquisition.masteryThresholds=[12,25,45]
 function requirement(s,id){
   const t=gear[id]
   if(!t||t.icon==null)return '图样不存在'
+  if(G.chapterOne?.weaponAllowed(s,t)===false)return '外墙仅限太刀'
   if(s.battle||s.gameOver||!s.safe)return '在入口或篝火锻造'
   if(firstLoot[id]&&!Object.keys(s.bosses).some(k=>k.startsWith('0:')&&s.bosses[k]))return firstLoot[id]+' · 绯月首胜后可重铸'
   if(!s.zone&&t.weaponType!=='刀')return '前往第二区及以后锻造'

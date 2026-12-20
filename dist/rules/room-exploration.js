@@ -32,7 +32,7 @@ function reward(s,room,p,event){const key=roomKey(s,room),tier=G.areaTier(s.zone
   event.gold=30+tier*25;s.gold+=event.gold;s.potions++;s.materials++;
   const weapon=G.getContent().equipment[room.vault];
   if(weapon)G.giveGear(s,G.makeGear(s,s.zone,'weapon','rare',weapon.weaponType,weapon.id));
-  else{
+  else if(!G.chapterOne?.fixedTreasure(s,room)){
    const slots=Object.keys(G.SLOT_NAMES).filter(slot=>equipment.candidates(G.getContent(),tier,slot).length);
    if(slots.length)G.giveGear(s,G.makeGear(s,s.zone,slots[Math.floor(G.rng(s)*slots.length)]));
   }

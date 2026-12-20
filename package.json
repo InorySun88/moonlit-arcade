@@ -6,7 +6,9 @@
     "model": "node model.mjs",
     "test": "node check-field-encounters.mjs && node check.mjs && node check-rpg.mjs && node check-combos.mjs",
     "combos": "node check-combos.mjs",
-    "castle": "node check-rpg.mjs --tour"
+    "castle": "node check-rpg.mjs --tour",
+    "chapter:checks": "node check-chapter-baseline.mjs && node check-campaign-modes.mjs && node check-chapter-loot.mjs && node check-chapter-balance.mjs verify design/qa/chapter-one-autoplay.ndjson.gz",
+    "chapter:balance": "node check-chapter-balance.mjs run"
   },
   "devDependencies": {
     "sculta-3d": "0.4.7"

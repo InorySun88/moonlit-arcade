@@ -1,0 +1,159 @@
+// Independent fixed-placement/ownership test. The full seeded physical campaign
+// runs (including roaming encounters and Lord victory) are in check-chapter-run.mjs.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import vm from 'node:vm'
+import {buildMap} from './dist/area.js'
+import {wallDirections} from './dist/outer-wall-plan.js'
+
+const input=file=>fs.readFileSync('dist/'+file,'utf8')
+const box=vm.createContext({console,structuredClone})
+for(const [,src] of input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
+  vm.runInContext(input(src),box,{filename:src})
+globalThis.SoulGame=box.SoulGame
+const {createJourney,G,W,X,catalog}=await import('./dist/rpg.js')
+const {active,boss,caches,starter,switchCard}=await import('./dist/chapter-one.js')
+const {disciplines}=await import('./dist/rules/katana-schools.js')
+const {practice}=await import('./dist/practice.js')
+const world=JSON.parse(input('rules/world-map.json'))
+const store=()=>({getItem(k){return this[k]},setItem(k,v){this[k]=v}})
+const newRun=(seed,storage=store(),mode='challenge')=>createJourney(world,buildMap(JSON.parse(input('area.json'))),storage,seed,mode)
+const gear=s=>s.items.find(i=>i.uid===s.equipment.weapon)
+const tile=(run,id,cell)=>run.map.zones.get(id).cells.find(t=>t.cell===cell)
+const where=run=>{
+  const p=run.place
+  return run.map.at(p.x,p.z,p.y)
+}
+const allowed=(state,id)=>G.canAcquireCardDrop(state,id)
+
+const starting={katana_basic:14,katana_combo:3,katana_retreat:3}
+const counts=[]
+for(const seed of [14,221,4027]){
+  const memory=store(),run=newRun(seed,memory),s=run.state
+  assert(active(s))
+  assert.equal(s.lv,1)
+  assert.equal(gear(s).templateId,'corridor_weapon')
+  assert.deepEqual(s.souls.red,starting)
+  assert.deepEqual(s.deck,starter)
+  assert(s.deck.every(id=>catalog.cards[id].tier==='基础'&&catalog.cards[id].schoolId==='oboro'))
+  assert.deepEqual(Object.keys(s.loadouts).filter(k=>s.loadouts[k].length),['katana'])
+  assert(!G.arsenal.legal(s,s.deck,'katana'))
+  assert(!G.arsenal.arm(s,'daggers').ok)
+  assert(!run.dispatch({type:'unequip',slot:'weapon'}).ok)
+  assert(!G.unlockWeapon(s,'双匕首').ok)
+  assert.throws(()=>practice(s),/绯月/)
+  assert(!run.dispatch({type:'buyWeapon',id:'weapon_daggers'}).ok)
+  assert(!run.dispatch({type:'buy',what:'weapon'}).ok)
+  assert(!run.dispatch({type:'forge',id:'weapon_daggers'}).ok)
+  assert(!run.dispatch({type:'steal'}).ok)
+  assert(!G.startBattle(s,{zone:1,node:1,type:'战斗',encounterIndex:0}).ok)
+  assert(!run.dispatch({type:'weaponDeck',family:'daggers',cards:G.arsenal.presets.twilight}).ok)
+  assert(!run.dispatch({type:'katanaPreset',family:'katana',key:'mixed'}).ok)
+  assert(!run.dispatch({type:'katanaPreset',family:'katana',key:'lotus'}).ok)
+  assert.match(run.travelReason(1,{x:0,y:0,z:0}),/绯月/)
+  assert.match(run.travelReason(9,{x:0,y:0,z:0}),/绯月/)
+  for(const p of run.map.ports){
+    assert.match(W.rawTravelReason(s,'0:'+p.room,p.to+':'+p.dest),/绯月/)
+    assert.match(W.travelReason(s,'0:'+p.room,p.to+':'+p.dest),/绯月/)
+    assert(!X.travel(s,p.to,p.dest).ok)
+  }
+
+  for(const d of Object.values(catalog.cards).filter(switchCard)){
+    assert(!allowed(s,d.id),d.id)
+    assert(!G.grantCard(s,d.id).ok,d.id)
+    assert(!G.addSoul(s,d.id).ok,d.id)
+    if(!d.generatedOnly)assert.equal(W.grant(s,{kind:'card',id:d.id,amount:1}),false,d.id)
+    assert(G.arsenal.legal(s,[...s.deck.slice(1),d.id],'katana'),d.id)
+  }
+
+  run.begin()
+  const reachable=wallDirections(run.map,where(run)),receipts=[]
+  for(const [key,cache] of Object.entries(caches)){
+    const [room,explicit]=key.split(':').map(Number)
+    const cell=explicit||X.endCell(X.layout(run.room(room)))
+    const at=tile(run,room,cell)
+    assert(reachable.has(at),'unreachable before opening gates: '+key)
+    assert(!run.enter(at,0)?.items?.length,'entry gave chest loot: '+key)
+    assert.equal(run.prompt(),'开启宝箱')
+    const result=run.interact()
+    assert(result.ok)
+    assert.deepEqual(result.loot.cards.filter(r=>r.source?.type==='chapter_one_chest').map(r=>r.id),cache.cards)
+    assert.equal(run.prompt(),'')
+    assert.equal(run.interact().ok,false)
+    receipts.push({room,cell,cards:cache.cards.map(id=>catalog.cards[id].name),gear:result.loot.items.map(g=>g.name)})
+  }
+  counts.push(Object.fromEntries(['oboro','lotus','mirror'].map(k=>[k,disciplines[k].cards.filter(id=>s.souls.red[id]).length])))
+  assert.equal(s.items.find(g=>g.templateId==='corridor_stillwater_blade').stats.atk,9)
+  assert.equal(s.items.find(g=>g.templateId==='corridor_mist_blade').stats.atk,12)
+  assert.equal(s.items.find(g=>g.templateId==='solo_armor_01').stats.def,5)
+  assert.deepEqual(new Set(s.items.map(g=>g.slot)),new Set(Object.keys(G.SLOT_NAMES)))
+  assert(!Object.keys(s.souls.red).some(id=>switchCard(catalog.cards[id])))
+  const nearGate=run.map.ports.find(p=>p.to===1&&p.room===8)
+  const gate=run.map.curtain.gate
+  run.enter(nearGate.cell,0)
+  assert(!run.passage())
+  assert.match(run.prompt(),/绯月/)
+  assert(!run.interact().ok)
+  assert(!gate.open)
+  const wall=run.map.curtain
+  for(const g of [wall.wind,wall.cup,wall.gate,wall.hoist,wall.postern,wall.sluice]){
+    assert(run.enter(g.trigger,0)?.ok)
+    assert(run.interact().ok)
+    assert(g.open)
+    if(g===wall.gate||g===wall.postern||g===wall.sluice){
+      assert.match(run.prompt(),/绯月/)
+      assert(!run.passage())
+    }
+  }
+  assert.match(run.prompt(),/绯月/)
+  assert(!run.passage())
+  assert(!run.interact().ok)
+
+
+  const red=JSON.parse(JSON.stringify(s.souls.red))
+  const resumed=newRun(seed+1,memory)
+  assert.deepEqual(JSON.parse(JSON.stringify(resumed.state.souls.red)),red)
+  assert(active(resumed.state));assert(active(resumed.state.checkpoint))
+  assert.equal(Object.keys(resumed.state.chapterOneCaches).length,7)
+  assert(!G.loadCheckpoint(resumed.state).reason)
+  assert.deepEqual({...resumed.state.souls.red},starting)
+  if(seed===14)console.table(receipts.map(r=>({...r,cards:r.cards.join('、'),gear:r.gear.join('、')})))
+
+  // Unit-only guard checks: level and arbitrary other boss flags do not lift the cap.
+  // The full runs assert actual Chapter 1 completion through a real victory.
+  const lockProbe=structuredClone(s)
+  lockProbe.lv=8;lockProbe.bosses['0:83']=true
+  G.arsenal.unlock(lockProbe)
+  assert(active(lockProbe));assert(!lockProbe.souls.red.link_reset)
+  lockProbe.bosses[boss]=true
+  G.arsenal.chapter.win(lockProbe);G.arsenal.unlock(lockProbe)
+  assert(!active(lockProbe));assert.equal(lockProbe.souls.red.link_reset,1)
+  lockProbe.bosses={} // New Game+ shouldn't re-lock a completed save.
+  assert(!active(lockProbe))
+  assert(!G.arsenal.arm(lockProbe,'daggers').ok)
+  const equip=G.gearTemplate(1,'weapon','双匕首')
+  lockProbe.zone=1
+  const dropped=G.makeGear(lockProbe,1,'weapon','common','双匕首',equip.id)
+  G.giveGear(lockProbe,dropped)
+  assert(lockProbe.items.some(g=>g.uid===dropped.uid))
+  assert(G.dispatch(lockProbe,{type:'equip',uid:dropped.uid}).ok)
+  const family=G.arsenal.equipped(lockProbe)
+  assert.notEqual(family,'katana')
+  assert.equal(G.arsenal.legal(lockProbe,lockProbe.loadouts[family],family),'')
+  assert.equal(lockProbe.souls.red.link_weapon_daggers,1)
+  assert.equal(lockProbe.souls.red.link_weapon_katana,1)
+  assert.equal(Object.entries(lockProbe.loadouts).filter(([,cards])=>cards.length).length,2)
+}
+assert.deepEqual(counts,Array(3).fill({oboro:9,lotus:5,mirror:5}))
+
+const all=newRun(221,store(),'all-cards')
+const baseline=all.state.souls.red
+assert(!active(all.state))
+assert(Object.keys(baseline).length>100)
+assert(G.arsenal.arm(all.state,'daggers').ok)
+all.begin()
+all.enter(tile(all,2,1),0)
+const original=all.interact()
+assert.deepEqual({...original.loot.items[0].stats},{def:3,maxhp:20})
+assert.equal(original.loot.cards.filter(c=>c.source?.type==='chapter_one_chest').length,0)
+console.log('Fixed Chapter 1 coverage independent of seeds: Oboro 9/9, Crimson Lotus 5/8, Mirror 5/8; all slots; save recovery; no pre-clear swaps.')

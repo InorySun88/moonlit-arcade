@@ -88,7 +88,7 @@ for(const seed of [14,221,4027]){
   assert.equal(s.items.find(g=>g.templateId==='solo_armor_01').stats.def,5)
   assert.deepEqual(new Set(s.items.map(g=>g.slot)),new Set(Object.keys(G.SLOT_NAMES)))
   assert(!Object.keys(s.souls.red).some(id=>switchCard(catalog.cards[id])))
-  const nearGate=run.map.ports.find(p=>p.to===1&&p.room===8)
+  const nearGate=run.map.ports.find(p=>p.to===1&&p.room===56)
   const gate=run.map.curtain.gate
   run.enter(nearGate.cell,0)
   assert(!run.passage())
@@ -96,20 +96,15 @@ for(const seed of [14,221,4027]){
   assert(!run.interact().ok)
   assert(!gate.open)
   const wall=run.map.curtain
-  for(const g of [wall.wind,wall.cup,wall.gate,wall.hoist,wall.postern,wall.sluice]){
+  for(const g of [wall.postern,wall.sluice]){
     assert(run.enter(g.trigger,0)?.ok)
-    assert(run.interact().ok)
-    assert(g.open)
-    if(g===wall.gate||g===wall.postern||g===wall.sluice){
-      assert.match(run.prompt(),/绯月/)
-      assert(!run.passage())
-    }
+    assert.match(run.prompt(),/绯月/)
+    assert(!run.interact().ok&&!g.open&&!run.passage())
   }
-  assert.match(run.prompt(),/绯月/)
-  assert(!run.passage())
-  assert(!run.interact().ok)
-
-
+  for(const g of wall.seals){
+    assert(run.enter(g.trigger,0)?.ok)
+    assert(run.interact().ok&&g.open)
+  }
   const red=JSON.parse(JSON.stringify(s.souls.red))
   const resumed=newRun(seed+1,memory)
   assert.deepEqual(JSON.parse(JSON.stringify(resumed.state.souls.red)),red)

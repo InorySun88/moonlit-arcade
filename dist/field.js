@@ -121,7 +121,7 @@ export function fieldEvents(scene,trip,kit,tex){
       reason=lord&&!sentry?trip.bossReason():''
       if(lord&&!sentry){
         const text=document.querySelector('#journey .guide')
-        if(text&&!trip.error)text.textContent=reason
+        if(reason&&text&&!trip.error)text.textContent=reason
         const challenge=document.querySelector('#journey [data-act="interact"]')
         if(challenge)challenge.hidden=!!reason
       }

@@ -92,14 +92,14 @@ function prepareChapterFoes(s,b,ctx){
     const d=data.demoStats
     if(!d?.bossRules)continue
     // No phase is removed: the same threshold scripts, shields and specials fire.
-    d.hpFactor=isLord?10:hidden?2:1
-    d.atk=Math.max(1,Math.round(d.atk*(isLord?1.5:hidden?.85:.52)))
+    d.hpFactor=isLord?4:hidden?2:1
+    d.atk=Math.max(1,Math.round(d.atk*(isLord?.5:hidden?.85:.52)))
     d.def=Math.max(1,Math.round(d.def*(isLord?1:.65)))
   }
   // The original first target is already baked; later targets use makeEnemy.
   const e=b.enemies[0],d=b.monsterData[e.monsterId]?.demoStats
   if(d)Object.assign(e,G._internals.monsterStats(d,e.level,e.kind))
-  if(isLord)e.speed=Math.round(e.speed*2.4)
+  if(isLord)e.speed=Math.round(e.speed*4.3)
   G._internals.loadEnemy(s,0)
 }
 function areaLevel(s,z){

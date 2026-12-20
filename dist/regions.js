@@ -4,7 +4,7 @@ import {rooms as avenueRooms,doors as avenueDoors} from './avenue-plan.js'
 
 // Coordinates in the editor run east and down. Each named gallery is an actual floor.
 export const regions=[
-  ['外墙','Outer Wall','望月钟塔',46,3,0xf4bc7a,'月门前厅 下城墙 上层回廊 望月台'],
+  ['外墙','Outer Wall','',46,3,0xf4bc7a,'沉钟葬堂'],
   ['凯旋大道','Avenue of Triumph','',46,3,0xd4af58,''],
   ['礼拜堂','Chapel of Silence','圣烛钟楼',34,3,0xa2dbff,'告解门廊 圣歌席 彩窗步廊 圣坛穹顶'],
   ['藏书库','The Astral Archive','观星书塔',34,4,0xb998ff,'借阅长廊 天球仪厅 禁书阁'],
@@ -75,23 +75,25 @@ export const foxHall={id:83,name:'绯月别殿',x:0,y:38,width:2,height:1,type:'
 // beyond the avenue, including any seam between two separate scenes.
 export function upperGalleries(world,entry,north,chapel){
   world.zones[0].name=regions[0].name
-  world.zones[0].rooms.push({...foxHall,role:'hall',events:[],defaultEvents:false,
-    routes:[],terrain:{},internalPlatforms:[],nextCellId:3})
-  world.links.push({id:'fox_annex',from:{zone:0,room:43},to:{zone:0,room:foxHall.id}})
   const outer=world.zones[0].rooms
-  // This old story switch now has a physical lever on the reverse of the screen.
-  outer[19].events=outer[19].events.filter(e=>e.id!=='east_tower_shortcut_switch')
+  // Preserve numbered story and gear events, including their sparse cell IDs.
+  // Rebuild physical links instead of inheriting the old stair tower's routes.
+  for(const r of outer)if(!entry.zones.has(r.id))r.deleted=true
   for(const z of entry.zones.values()){
     const name=regions[0].name+' · '+z.name
-    if(outer[z.id]){
-      outer[z.id].name=name
+    const old=outer[z.id]
+    if(old&&!old.deleted&&old.width===z.w&&old.height===z.d){
+      Object.assign(old,{x:z.u,y:z.v,name,type:z.type})
       continue
     }
     const cells=z.cells.map(({u,v},i)=>({id:i+1,x:u-z.u,y:v-z.v}))
-    outer.push({id:z.id,name,x:z.u,y:z.v,width:z.w,height:z.d,type:z.type,role:'hall',
+    outer[z.id]={...(z.id===foxHall.id?foxHall:{}),id:z.id,name,x:z.u,y:z.v,width:z.w,height:z.d,type:z.type,role:'hall',
       cells,events:[],routes:[],terrain:{},internalPlatforms:[],nextCellId:cells.length+1,
-      defaultEvents:['宝箱','祭坛','事件','战斗'].includes(z.type)})
+      defaultEvents:['宝箱','祭坛','事件','战斗'].includes(z.type)}
   }
+  world.links=world.links.filter(l=>l.from.zone&&l.to.zone)
+  for(const {cell,other} of entry.arches)world.links.push({id:'wall_'+cell.id+'_'+other.id,
+    from:{zone:0,room:cell.id},to:{zone:0,room:other.id}})
   for(const {id,rooms} of world.zones.slice(1)){
     const area=regions[id],x=Math.min(...rooms.filter(r=>!r.deleted).map(r=>r.x))
     const edge=rooms.filter(r=>!r.deleted&&r.x===x).sort((a,b)=>a.y-b.y)[0]

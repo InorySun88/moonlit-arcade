@@ -448,16 +448,13 @@ export function buildAvenue(parts){
   buildVotives(parts)
 }
 
-// Use the same 3D coordinates for oblique views from 01 and 04. Interiors,
+// Use the same 3D coordinates when looking south from 04. Interiors,
 // collisions, appliances and point lights belong only to the active district.
-export function avenueBackdrop(parts,offset){
+export function avenueBackdrop(parts){
   const {m,cube,plane,layout:{avenue:layout}}=parts
   function put(g,mat,x,y,z,w=1,h=w,d=w,c,r,rx,rz,range=39){
-    if(!offset&&z< -315&&z> -863&&Math.abs(x)<407)return
-    if(offset&&z>11.401)return
-    const reach=range>=700?range+offset:Math.max(453,range)
-    if(offset&&z< -70-reach&&y<290)return
-    parts.put(g,mat,x,y,z-offset,w,h,d,c,r,rx,rz,reach)
+    if(z< -315&&z> -863&&Math.abs(x)<407)return
+    parts.put(g,mat,x,y,z,w,h,d,c,r,rx,rz,Math.max(453,range))
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c,r,far)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const distant={...parts,layout,put,box}
@@ -469,9 +466,5 @@ export function avenueBackdrop(parts,offset){
     const top=a.height+(a.inside?roof(a):0)
     box(x,top-1,z,a.d*7.6,2,a.w*7.6,m.stone,ash,0,422)
     if(!a.inside)put(plane,m.floor,x,top,z,a.d*7.6,a.w*7.6,1,bone,0,-PI/2)
-  }
-  if(offset){
-    put(plane,m.carpet,0,.018,-113.99,3.64,250.74,1,wine,0,-PI/2)
-    avenueMonuments(distant)
   }
 }

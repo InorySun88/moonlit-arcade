@@ -5,12 +5,26 @@ import {abs,min,max,clamp,lerp} from './geometry.js'
 import {rise,spire} from './tower.js'
 import {rooms as avenueRooms,doors as avenueDoors,avenueGates,installAvenue,halls,landings as flightBays} from './avenue-plan.js'
 import {regions,roomLabel,floorOf} from './regions.js'
+import {vaultPlan} from './outer-vault-plan.js'
+import {belfries} from './outer-belfries.js'
+import {plan as west} from './ward-west.js'
+import {plan as crown} from './ward-crown.js'
+import {plan as clock} from './ward-clock.js'
 import {installCurtain} from './outer-wall-plan.js'
 
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
 export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[]}){
+  const additions=[belfries,west,crown,clock]
+  if(!region){
+    rooms=rooms.concat(vaultPlan.rooms,...additions.map(a=>a.rooms))
+    doors=doors.concat(vaultPlan.doors,...additions.map(a=>a.doors))
+    bays=bays.concat(vaultPlan.landings,...additions.map(a=>a.landings||[]))
+    guards={...guards,...vaultPlan.posts}
+    grottos=vaultPlan.rooms.map(r=>r[0])
+    inside=inside.concat(grottos,...additions.map(a=>a.halls))
+  }
   const area=regions[region],lift=spire(area,span),deckHeight=lift.height
   const tiles=new Map(),zones=new Map(),walls=[],arches=[],posts=new Map(),steps=[],blocks=[]
   const links=new Set(doors.map(([a,b])=>pair(a,b)))
@@ -48,6 +62,8 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       zone.cells.push(cell)
     }
   }
+  // Face the first votive across the nave, leaving the rear bell bay empty.
+  if(!region)zones.get(0).cells.unshift(zones.get(0).cells.splice(1,1)[0])
   // The tower belongs to Moon Gate. Never roll the encounter in the room underneath a bridge.
   const towers=lift.stops.map(({level})=>({tower:true,level}))
   const landings=towers.map(t=>({...t,landing:true})),thresholds=towers.map(t=>({...t,bridge:true}))
@@ -72,7 +88,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       // At the lip of an underpass two storeys can be equally near a
       // stair. The upper room needs its own wall, above the lower flight.
       const separate=region<=1&&(abs(h-adjacent?.h)>rise+.01||
-        adjacent&&adjacent.h!==h&&atLevel(u,v,adjacent.h)!==cell)
+        region===1&&adjacent&&adjacent.h!==h&&atLevel(u,v,adjacent.h)!==cell)
       const other=separate?undefined:adjacent
       if(other&&(other.id===id||i>=2))continue
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
@@ -148,7 +164,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
         }
     }
   }
-  const curtain=!region?installCurtain(zones,walls,arches,block):null
+  const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts)):null
   index()
   function clear(x,z,r,eye=0,y){
     if(deckHeight(x,z,y)!==undefined){
@@ -199,8 +215,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
 // The first two districts have independent maps and stable campaign cell IDs.
 export function areaMap(compiled,id,entry,north,chapel){
   const area=regions[id],ports=[]
-  for(const [from,gates] of [[1,avenueGates],[cellar,cellarGates]])for(const gate of gates){
-    const p=from===1&&gate.room===0?{...gate,dest:entry.curtain.gate.trigger.id}:gate
+  for(const [from,gates] of [[1,avenueGates],[cellar,cellarGates]])for(const p of gates){
     if(id===from)ports.push({...p})
     if(id===p.to)ports.push({room:p.dest,to:from,dest:p.room,u:p.back[0],v:p.back[1],nx:p.backX??-p.nx,nz:p.backX?0:-p.nz})
   }
@@ -250,9 +265,13 @@ export function areaMap(compiled,id,entry,north,chapel){
     wall.port=port
     if(map.curtain){
       wall.block.top=wall.cell===map.curtain.gate.trigger?40:8
+      if(port.dest===94||port.dest===95)Object.assign(port,{high:true,name:port.dest===94?'内墙 · 断剑悬梯':'内墙 · 星钟悬梯',en:port.dest===94?'Sword landing':'Clock landing'})
       if(port.room===534)Object.assign(port,{name:'鹰门桥下',en:'Eagle Underpass'})
     }
     if(id===10&&port.to===8)Object.assign(port,{name:'主塔上层',en:'Upper Keep'})
+    // Leave the upper lip flush. The adjoining tile is in the other scene,
+    // so map.walk stops at the seam until the matching passage is used.
+    if(port.high)wall.block.top=-1
     port.cell=wall.cell
     port.yaw=Math.atan2(wall.nx,-wall.nz)
   }

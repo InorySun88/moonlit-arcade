@@ -1,43 +1,14 @@
-import {abs,clamp} from './geometry.js'
+import {abs} from './geometry.js'
 
 export const rise=4.48
 
-// Walkable decks share x,z coordinates. Stairs rise east, the return gallery runs west.
-export const decks=[]
-function deck(i,x0,x1,z0,z1,flight=false){
-  decks.push({x0,x1,z0,z1,h:i*rise,flight})
-}
-for(let i=0;i<4;i++){
-  deck(i,-3.8,1.9,11.4,23.56)
-  deck(i,9.06,13.6,11.4,23.56)
-  deck(i,1.9,9.06,13.28,17.12)
-  // Leave the stairwell open above the top flight.
-  if(i<3)deck(i,1.9,9.06,19.28,23.56,true)
-}
-// From the upper three landings to the lower wall, outer gallery and lookout.
-deck(1,-11.4,-3.8,13.28,17.12)
-deck(2,-26.6,-3.8,13.28,17.12)
-deck(3,-36.08,-3.8,13.28,17.12)
-deck(3,-39.92,-36.08,13.28,30.52)
-deck(3,-51.28,-39.92,26.68,30.52)
-deck(3,-55.12,-51.28,19,30.52)
-
-export function deckHeight(x,z,y,tread=false){
-  if(z<11.3999||z>30.52||x< -55.12||x>13.6||!Number.isFinite(y))return
-  for(const p of decks){
-    if(x<p.x0-.0001||x>p.x1+.0001||z<p.z0-.0001||z>p.z1+.0001)continue
-    const t=p.flight?clamp((x-p.x0)/(p.x1-p.x0)):0
-    const h=p.h+rise*t
-    if(abs(h-y)<rise*.5)return tread?p.h+Math.ceil(t*28)*.16:h
-  }
-}
 // The western lift docks outside the wall. Only its bridges share a footprint.
 // Select by height as the player moves, including on saves made on a bridge.
 export function spire(area,span){
-  const count=area.baseFloors,center=area.id?-Math.floor((count-1)/2)*area.pitch*span:-.95
+  if(!area.id)return {stops:[],height:()=>undefined}
+  const count=area.baseFloors,center=-Math.floor((count-1)/2)*area.pitch*span
   const stops=area.floors.map((name,i)=>({name,h:i*rise,level:i+1,x:center,z:21.34,exit:-i*area.pitch*span}))
   function height(x,z,y,tread=false){
-    if(!area.id)return deckHeight(x,z,y,tread)
     if(z<11.3999||z>23.56||!Number.isFinite(y))return
     const s=stops[Math.round(y/rise)]
     if(!s)return

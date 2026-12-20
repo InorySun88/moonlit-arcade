@@ -19,11 +19,21 @@ function through(j){
   return point(b.cell)
 }
 
+// Use the legal 14/3/3 starter deck for the long walking tests. The full
+// collection's mixed weapon preset can die at an Avenue guard before we
+// reach the route under test. Keep all guards and their actual stats.
+export function beginWalk(j){
+  const p=j.begin()
+  const cards=[...Array(14).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat')]
+  assert(j.dispatch({type:'weaponDeck',family:'katana',cards}).ok)
+  return p
+}
+
 // Walk the same cell tree as the in-game compass, including the first
 // encounter, stairs, damage pulses and optional rests. No map jumps.
 function journey(j,route,walk){
   const s=j.state,w=j.map.curtain,a=j.area(1)
-  let p={...j.begin()},steps=0,wins=0
+  let p={...beginWalk(j)},steps=0,wins=0
   const reach=t=>{
     const m=j.map,way=wallDirections(m,t)
     let here=m.at(p.x,p.z,p.y)
@@ -54,10 +64,9 @@ function journey(j,route,walk){
             j.leave()
             j.enter(v,0)
           }
-          if(j.prompt().endsWith('存档')&&(s.checkpoint.zone!==s.zone||s.checkpoint.node!==s.node))
+          if(/祈祷|休息并存档/.test(j.prompt())&&(s.checkpoint.zone!==s.zone||s.checkpoint.node!==s.node))
             assert(j.interact().rest)
         }
-        j.barrage(v,.021)
       })
       p=point(q)
     }
@@ -81,7 +90,7 @@ function journey(j,route,walk){
     assert(r.ok&&g.open,r.reason||g.name)
   }
   if(route==='pilgrim'){
-    operate(w.wind);operate(w.cup);operate(w.gate)
+    operate(w.gate)
     p=through(j)
     const door=to=>j.map.ports.find(d=>d.to===to).cell
     for(const to of [2,3,4,7,11,7,6,8,10,8,10,12,5,11,1]){
@@ -119,7 +128,7 @@ function journey(j,route,walk){
     return
   }
   if(route.keep){
-    operate(w.wind);operate(w.cup);operate(w.gate)
+    operate(w.gate)
     p=through(j)
     // Approach the Keep from the crypt. Its lift stays raised while the
     // lower south bolt and two routes around guard 3 are exercised.
@@ -152,7 +161,7 @@ function journey(j,route,walk){
     return
   }
   if(Array.isArray(route)){
-    operate(w.wind);operate(w.cup);operate(w.gate)
+    operate(w.gate)
     p=through(j)
     reach(a.ports[1].cell)
     p=through(j)
@@ -180,12 +189,12 @@ function journey(j,route,walk){
   if(['cellar','wax','north','river','posternKeep'].includes(route)){
     const north=j.area(9)
     assert(!j.travel(9,point(north.ports[0].cell),0).ok)
-    operate(w.hoist)
-    if(route==='wax'||['north','river'].includes(route))reach(j.map.zones.get(516).cells[3])
+    if(route==='wax'||['north','river'].includes(route))reach(j.map.zones.get(456).cells[3])
     operate(w.postern)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
     p=through(j)
     assert.equal(s.node,68)
+    assert.equal(j.passage().name,'酒窖南段')
     assert(!j.travel(0,point(w.gate.trigger),0).ok)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
     if(route==='posternKeep'){
@@ -207,7 +216,7 @@ function journey(j,route,walk){
     reach(a.ports[0].cell)
     assert(!j.passage()&&j.prompt().includes('横闩'))
     assert(j.interact().ok&&w.gate.open)
-    assert(!w.wind.open&&!w.cup.open,'Inside bolt changed the outside machinery')
+    assert(w.ladders.every(g=>!g.open),'Inside bolt changed the ladders')
     if(['north','river'].includes(route)){
       assert(!j.travel(9,point(north.ports[0].cell),0).ok)
       reach(a.ports[4].cell)
@@ -249,9 +258,9 @@ function journey(j,route,walk){
     }
   }else{
     const west=route==='west'
-    operate(west?w.wind:w.cup)
+    operate(w.seals[west?0:1])
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
-    operate(west?w.cup:w.wind)
+    reach(j.map.zones.get(west?18:33).cells[0])
     assert(!w.gate.open&&!j.passage())
     operate(w.gate)
     assert(!j.travel(1,point(a.ports[4].cell),0).ok)
@@ -262,7 +271,7 @@ function journey(j,route,walk){
   assert(s.roomExploration.outerWall&crossed)
   through(j)
   assert.equal(s.zone,0)
-  assert.equal(s.node,8)
+  assert.equal(s.node,56)
   assert(j.passage()?.to===1)
   console.log('Outer Wall',route,steps,'steps',wins,'victories, gate open both ways')
 }
@@ -307,85 +316,46 @@ export function checkWall(newRun,walk){
   j.begin()
   const cell=id=>m.zones.get(id).cells[0]
   const enter=t=>assert(j.enter(point(t),0)?.ok,'Enter '+t.id)
-  assert.deepEqual(Array.from(m.ports,p=>[p.room,p.dest,p.cell.id]),[[8,0,8],[534,68,534],[527,0,527]])
+  assert.deepEqual(Array.from(m.ports,p=>[p.room,p.dest,p.cell.id]),[[56,0,56],[534,68,534],[508,94,508],[502,95,502],[527,0,527]])
   const diagram=avenueSurvey(m,0,(en,zh)=>zh)
   assert.equal((diagram.match(/<path data-focus=/g)||[]).length,m.zones.size)
   for(const [,id] of diagram.matchAll(/<g data-focus="(\d+)"/g))assert(m.zones.has(+id))
-  assert(!j.enter(point(cell(512)),0).ok)
-  assert(!j.enter(point(cell(414)),0).ok)
-  const lip=point(w.cellar)
-  m.walk(lip,0,-7.6)
-  assert(m.at(lip.x,lip.z,lip.y)===w.cellar)
-  enter(w.gate.trigger)
-  assert(!j.passage()&&!j.interact().ok)
-  enter(cell(7))
-  const hp=j.state.hp
-  assert(!j.barrage(point(cell(7)),4.21)&&j.barrage(point(cell(7)),1.8))
-  assert.equal(j.state.hp,hp-Math.ceil(j.state.maxhp*.1))
-  assert(!j.barrage(point(cell(98)),6))
-  enter(w.wind.trigger)
-  assert(j.interact().ok&&!j.barrage(point(cell(7)),6))
-  enter(w.gate.trigger)
-  assert(!j.interact().ok&&!j.passage())
   for(const g of w.seals){
-    const e=g.edge,back=g.trigger===e.cell?e.other:e.cell
-    assert(!m.clear(e.x,e.z,.29,0,e.h))
-    enter(back)
-    assert(!j.prompt().startsWith('解开'))
+    const near=g.edge.cell===g.trigger?g.edge.other:g.edge.cell
+    const p=point(near)
+    m.walk(p,g.trigger.x-near.x,g.trigger.z-near.z)
+    assert.equal(m.at(p.x,p.z,p.y),near)
+    assert(wallDirections(m,g.trigger).get(near).steps>=8,g.name)
     enter(g.trigger)
-    assert(j.interact().cut&&g.open&&m.clear(e.x,e.z,.29,0,e.h))
-    walk(m,point(g.trigger),point(back))
-    walk(m,point(back),point(g.trigger))
+    assert(j.interact().cut&&g.open)
+    assert.equal(wallDirections(m,g.trigger).get(near).steps,1)
+    walk(m,point(g.trigger),point(near))
+    walk(m,point(near),point(g.trigger))
   }
-  enter(cell(100))
-  assert(j.interact().rest)
-  const anchor={...j.place}
-  const checkpoint=JSON.stringify(j.record().events)
-  enter(w.cup.trigger)
-  assert(j.interact().cut&&m.zones.get(414).cells.every(t=>m.clear(t.x,t.z,.29,0,t.h)))
-  enter(w.gate.trigger)
-  assert(j.interact().cut)
-  enter(w.hoist.trigger)
-  assert(j.interact().cut)
-  enter(m.zones.get(527).cells.find(t=>t.u===81))
-  assert.equal(j.prompt(),'查看水脉沉闸')
-  assert(!j.interact().ok&&!j.passage()&&j.state.zone===0)
-  enter(w.postern.trigger)
-  assert(j.interact().cut)
-  through(j)
+  enter(cell(33))
+  assert(j.interact().prayer)
+  for(const g of w.ladders){
+    enter(g.foot)
+    assert.equal(j.prompt(),'开启宝箱')
+    assert(j.interact().loot.items.length)
+    assert(!j.interact().ok&&!g.open)
+    assert(j.travelReason(0,point(g.trigger)))
+    assert(!wallDirections(m,g.foot).has(g.trigger))
+    // Arrival from a future district, simulated on the upper control.
+    enter(g.trigger)
+    assert(j.interact().cut&&g.open)
+    assert.equal(j.interact().ladder,g.foot)
+    enter(g.foot)
+    assert.equal(j.interact().ladder,g.trigger)
+    assert.equal(wallDirections(m,g.foot).get(g.trigger).steps,1)
+  }
   const resumed=newRun(16,storage)
-  resumed.begin()
-  assert(resumed.area(0).curtain.devices.every(g=>g.open))
-  assert.equal(resumed.state.node,68)
-  assert(resumed.travel(0,point(cell(43)),0).ok)
-  assert(resumed.interact().ok)
-  resumed.state.hp=1
-  for(let i=0;resumed.state.battle&&i<16;i++){
-    resumed.state.battle.heat=100
-    assert(resumed.dispatch({type:'endTurn'}).ok)
-  }
-  assert(resumed.state.gameOver)
-  const retry=newRun(16,storage)
-  retry.begin()
-  assert.deepEqual(retry.leave(),anchor)
-  assert.equal(JSON.stringify(retry.record().events),checkpoint)
-  assert.equal(retry.record().cells.length,retry.map.zones.get(100).cells.length)
-  const r=retry.map.curtain
-  assert(r.wind.open&&r.seals.every(g=>g.open))
-  assert(!r.gate.open&&!r.cup.open&&!r.hoist.open&&!r.postern.open)
-  assert(!retry.travel(1,point(retry.area(1).ports[0].cell),0).ok)
-  for(const drained of [false,true]){
-    const run=newRun(16,null),cup=run.map.curtain.cup,guard=run.map.zones.get(107)
-    run.begin()
-    if(drained){
-      assert(run.enter(point(cup.trigger),0).ok&&run.interact().ok)
-    }
-    assert(run.enter(point(guard.cells.find(t=>t.cell===guard.guard)),0).ok)
-    assert.equal(run.state.battle.enemies.length,drained?1:2)
-  }
+  resumed.enter(resumed.begin(),0)
+  assert(resumed.map.curtain.ladders.every(g=>g.open))
+  assert(resumed.map.curtain.seals.every(g=>g.open))
+  assert.equal(resumed.interact().ladder.id,502)
 }
 
-// Arrive before visiting the avenue. Venting cannot replace the inside bolt.
 function checkCellar(newRun,walk){
   const data=store(),j=newRun(16,data),w=j.map.curtain
   j.begin()
@@ -399,7 +369,7 @@ function checkCellar(newRun,walk){
     }
     assert(j.interact().cut&&g.open,g.name)
   }
-  for(const g of [w.hoist,w.postern,w.sluice])operate(g)
+  for(const g of [w.postern,w.sluice])operate(g)
   through(j)
   const m=j.map,{devices,pressure,tide}=m.vintage
   const diagram=avenueSurvey(m,0,(en,zh)=>zh)

@@ -24,9 +24,8 @@ const texture=new T.Texture(),tex=new Proxy({},{get:()=>texture})
 const walkSpeed=1.69, frameSeconds=1/30
 const moves=new Set(disciplines.oboro.cards)
 const authored=[[2,1],[2,2],[12,1],[50,7],[55,1],[13,1],[22,3]]
-// Each ordinary route visits five of the seven authored caches and no repeated
-// training loop. Route choice depends on index, never on the seed or outcomes.
-const ordinary=[[0,1,2,5,3],[1,0,6,2,4],[0,1,5,3,4]]
+// Direct, the first armoury, or the full west loop. No grinding.
+const ordinary=[[],[0,1],[0,1,5,2]]
 const point=t=>({x:t.x,y:t.h,z:t.z})
 const count=(o,k,n=1)=>o[k]=(o[k]||0)+n
 const counted=a=>a.reduce((o,k)=>(count(o,k),o),{})
@@ -68,7 +67,7 @@ function campaign(seed,kind,route){
     assert(s.loadouts.katana.every(k=>moves.has(k)&&k!=='katana_zanshin'))
   }
   function camp(){
-    if(!s.safe||j.prompt()!=='休息并存档'||restUntil===s.node)return
+    if(!s.safe||!j.prompt().includes('祈祷')||restUntil===s.node)return
     assert(j.interact().rest);restUntil=s.node
     for(const k of ['weapon','armor','offhand','head','boots','accessory']){
       const uid=s.equipment[k]
@@ -81,12 +80,14 @@ function campaign(seed,kind,route){
     const start=kit(),t={room:s.node,kind:b.roomBossId?'lord':b.encounterContext?.roaming?'roaming':'fixed',foes:b.enemies.map(e=>e.monsterId),
       levels:b.enemies.map(e=>e.level),hp:b.enemies.map(e=>e.maxhp),atk:b.enemies.map(e=>e.atk),startHP:s.hp}
     if(b.roomBossId==='lord_0')bossKit=start
-    assert.equal(b.arm,'katana')
+    const chapter=!s.bosses['0:43']
+    if(chapter)assert.equal(b.arm,'katana')
     let turns=0
     while(s.battle&&turns++<150){
       // This is the live Auto button, including its real boss-phase rules,
       // potion use and targeting. No replacement heuristic or battle mutation.
       const r=act({type:'auto'})
+      if(!chapter)continue // The post-victory passage witness has unrestricted combat.
       for(const e of r.events){
         assert.notEqual(e.type,'weapon-swap')
         if(e.type==='card-start'){
@@ -119,7 +120,6 @@ function campaign(seed,kind,route){
           if(strike)lastStrike=time
           j.fieldContact(p,Math.atan2(e.x-p.x,p.z-e.z),0,time,strike)
         }}
-      j.barrage(p,dt)
       events.update(s.battle?'duel':'walk',time,p,0)
       if(s.battle)fight()
       if(stopped)return
@@ -133,7 +133,15 @@ function campaign(seed,kind,route){
     const way=wallDirections(j.map,t)
     let here=j.map.at(p.x,p.z,p.y);assert(way.has(here),'unreachable '+t.id+'/'+t.cell)
     step(here)
-    while(!stopped&&here!==t){here=way.get(here).to;step(here);steps++}
+    while(!stopped&&here!==t){
+      const next=way.get(here).to
+      if(here.mirror?.end===next){
+        const gate=j.passage()
+        assert(gate?.end===next&&j.travel(gate.to,point(next),gate.yaw).ok)
+        p=point(next);visits.add(s.node)
+      }else{step(next);steps++}
+      here=next
+    }
     if(!stopped)camp()
   }
   function cache(a){
@@ -144,24 +152,43 @@ function campaign(seed,kind,route){
   pack()
   // Tutorial mandatory in the walk, then branch along actual collision paths.
   reach(tile(1,1))
-  const indexes=kind==='normal'?ordinary[route%3]:[...ordinary[route%3],...Array.from({length:7},(_,i)=>i)].filter((v,i,a)=>a.indexOf(v)===i)
+  const indexes=kind==='normal'?ordinary[route%3]:ordinary[2]
   for(const i of indexes)if(!stopped)cache(authored[i])
+  if(!stopped&&indexes.includes(2)){
+    const door=j.map.curtain.seals[0]
+    reach(door.trigger)
+    if(!stopped)assert(j.interact().ok&&door.open)
+  }
   if(kind==='completion'&&!stopped){
     // All named first-map gear and school caches; optional landmarks and finite
     // supply caches, then local farming; never follow a postern into a later map.
     training=true;pack();reach(tile(5,7)) // obtain the authored jumping-ability reward
     const w=j.map.curtain
-    for(const name of ['wind','cup','gate','hoist','postern']){
-      reach(w[name].trigger);if(stopped)break
-      if(!w[name].open){const r=j.interact();assert(r.ok&&w[name].open,r.reason)}
-    }
+    reach(w.seals[1].trigger)
+    if(!stopped)assert(j.interact().ok&&w.seals[1].open)
+    for(const i of [6,3,4])if(!stopped)cache(authored[i])
+    // Collect neighboring vaults together. Each opened grille can shorten
+    // the next walk. Use the same walkable edges as the player's compass.
+    const targets=new Set(w.seals.filter(g=>!g.open).map(g=>g.trigger))
     for(const [id,z] of j.map.zones){
-      if(stopped)break
       const r=j.room(id)
       if(!['宝箱','祭坛'].includes(r.type)||r.defaultEvents===false)continue
-        const end=G.exploration.endCell(G.exploration.layout(r)),t=z.cells.find(c=>c.cell===end)
-      if(!t)continue
+      const end=G.exploration.endCell(G.exploration.layout(r)),t=z.cells.find(c=>c.cell===end)
+      assert(t,'missing reward tile '+id+'/'+end)
+      if(!s.roomExploration.rooms['0:'+id]?.rewardClaimed)targets.add(t)
+    }
+    while(targets.size&&!stopped){
+      const from=j.map.at(p.x,p.z,p.y)
+      const t=[...wallDirections(j.map,from).keys()].find(c=>targets.has(c))
+      assert(t,'remaining rewards or grilles unreachable')
+      targets.delete(t)
       reach(t);if(stopped)break
+      const gate=w.seals.find(g=>g.trigger===t)
+      if(gate){
+        assert(j.interact().cut&&gate.open,gate.name)
+        continue
+      }
+      const {id,cell:end}=t,r=j.room(id)
       if(!j.record().rewardClaimed){
         const action=j.prompt()
         assert(['开启宝箱','调查','触碰祭坛'].includes(action),'unresolved fixed event '+id+'/'+end+': '+action)
@@ -197,7 +224,7 @@ function campaign(seed,kind,route){
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
   const result={seed,kind,route:route%3,win:done,steps,metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
-    starter,chests,altars,acquired,gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used,generated,bossKit,
+    shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,altars,acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,
     roaming:battles.filter(b=>b.kind==='roaming').length,fixed:battles.filter(b=>b.kind==='fixed').length,
     final:battles.at(-1),fail:done?null:battles.at(-1),battles:[...battles]}
   if(done&&process.argv.includes('--witness')){
@@ -205,17 +232,17 @@ function campaign(seed,kind,route){
     j.leave()
     // The two actual outer-wall -> Avenue entrances (front and cellar postern).
     // This occurs AFTER the measured run. Do not count it as another victory.
-    for(const room of [8,534]){
+    for(const room of [56,534]){
       const port=j.map.ports.find(q=>q.room===room&&q.to===1);assert(port)
-      // Both endpoints were already reached on foot before the boss. Return via
-      // the public map-travel UI path, then step through the actual passage.
-      assert(s.visited['0:'+room]);assert(j.travel(0,point(port.cell),port.yaw).ok)
+      done=false
+      reach(port.cell)
+      assert(!stopped&&j.interact().ok)
       assert.equal(j.passage(),port)
       const back=j.area(1).ports.find(q=>q.room===port.dest&&q.dest===room&&q.to===0)
       assert(j.travel(1,point(back.cell),back.yaw).ok);assert.equal(j.state.zone,1)
       assert(j.travel(0,point(port.cell),port.yaw).ok);p=point(port.cell)
     }
-    result.crossedAfterLord=[8,534]
+    result.crossedAfterLord=[56,534]
   }
   return result
 }

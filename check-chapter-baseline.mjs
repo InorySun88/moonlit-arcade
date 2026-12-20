@@ -6,7 +6,7 @@ import vm from 'node:vm'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-const dir=resolve(process.argv[2]||'.','dist'),read=n=>fs.readFileSync(resolve(dir,n),'utf8')
+const dir=resolve(process.argv.slice(2).find(v=>v!=='--print')||'.','dist'),read=n=>fs.readFileSync(resolve(dir,n),'utf8')
 const hash=o=>createHash('sha256').update(typeof o==='string'?o:JSON.stringify(o)).digest('hex')
 const b=vm.createContext({console,structuredClone})
 for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(src),b,{filename:src})
@@ -15,7 +15,15 @@ const {buildMap}=await import(pathToFileURL(resolve(dir,'area.js')))
 const {G,catalog,createJourney,slot}=await import(pathToFileURL(resolve(dir,'rpg.js')))
 const m=new Map(),storage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}
 const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221)
-const grab=()=>hash(storage.getItem(slot))
+const grab=()=>{
+  const saved=JSON.parse(storage.getItem(slot))
+  // 02 adds a revision marker. Verify the rest of each 01 save byte for byte.
+  if(j.map.avenue?.avenuePlan){
+    assert.equal(saved.avenueRevision,1)
+    delete saved.avenueRevision
+  }
+  return hash(saved)
+}
 j.begin()
 const snapshots={start:grab(),catalog:hash([catalog.cards,catalog.monsters,catalog.equipment,catalog.progression]),
   owned:hash([j.state.souls,j.state.loadouts,j.state.items,j.state.weaponTypesOwned])}
@@ -35,6 +43,12 @@ snapshots.boss=hash({id:boss.roomBossId,level:boss.level,enemies:boss.enemies,mo
 if(process.argv.includes('--print'))console.log(JSON.stringify(snapshots))
 else{
   const expected=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-all-cards-main.json',import.meta.url),'utf8'))
+  // Rebuilding 01 changes the save envelope, spawn and visited tiles.
+  // Combat data, owned library, 52 formations and lord must still match main.
+  if(j.map.curtain.mirrors){
+    const saves=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-outer-wall.json',import.meta.url),'utf8'))
+    for(const k of ['start','first','loot','receipt','cache'])expected[k]=saves[k]
+  }
   assert.deepEqual(snapshots,expected)
-  console.log('All Cards fingerprints equal original main: complete catalogs, owned library, opening/training, drop receipts, 52 region/type contexts and the real first lord.')
+  console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

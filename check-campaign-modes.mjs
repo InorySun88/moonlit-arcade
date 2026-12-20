@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
+import {birth} from './dist/outer-wall-plan.js'
 import {buildMap} from './dist/area.js'
 
 const read=file=>fs.readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
@@ -20,9 +21,9 @@ const memory=new Map()
 const storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}
 const run=(mode,seed=221)=>createJourney(world,buildMap(data),storage,seed,mode)
 function rest(j,id,yaw){
-  const tile=j.map.zones.get(id).cells.find(c=>c.cell===6)
+  const tile=j.map.zones.get(id).cells[0]
   j.enter({x:tile.x,y:tile.h,z:tile.z},yaw)
-  assert.equal(j.prompt(),'休息并存档')
+  assert.match(j.prompt(),/祈祷/)
   assert(j.interact().rest)
 }
 const legacy=run()
@@ -52,6 +53,47 @@ assert.deepEqual(restoredLimited.place,JSON.parse(current).place)
 assert.equal(restoredAll.state.campaignMode,undefined)
 assert.equal(restoredLimited.state.campaignMode,challenge)
 assert.equal(restoredLimited.state.checkpoint.campaignMode,challenge)
+
+// Both profiles may have been anywhere in the castle. Older files have
+// no wall revision, and both live and checkpoint coordinates are obsolete.
+for(const [key,mode,raw] of [[slot,all,old],[other,challenge,current]]){
+  const data=JSON.parse(raw)
+  delete data.wallRevision
+  data.place={x:0,y:134.4,z:19,yaw:1}
+  data.checkpoint={x:100,y:-30,z:20,yaw:1}
+  data.receipt={outcome:'lose'}
+  for(const s of [data.state,data.state.checkpoint]){
+    Object.assign(s,{zone:1,node:34,safe:false,battle:{zone:1},gameOver:true,hp:0})
+    s.visited['0:304']=s.visited['1:34']=true
+    s.roomExploration.outerWall=4|1024|16
+    s.worldState.flowPending={zone:1,node:34}
+  }
+  const prior=JSON.stringify(data),backup=key+'.backup',savedBackup=memory.get(backup)
+  memory.set(key,prior)
+  const journey=run(mode)
+  assert(journey.saved&&!journey.error)
+  assert.equal(memory.get(key),prior)
+  assert.deepEqual(journey.begin(),birth)
+  assert.equal(memory.get(backup),savedBackup??prior)
+  const now=JSON.parse(memory.get(key))
+  assert.deepEqual(now.checkpoint,birth)
+  assert.equal(now.receipt,null)
+  assert.equal(now.wallRevision,1)
+  assert.deepEqual(now.state.items,data.state.items)
+  assert.deepEqual(now.state.souls,data.state.souls)
+  for(const s of [now.state,now.state.checkpoint]){
+    assert.equal(s.zone,0)
+    assert.equal(s.node,0)
+    assert(s.hp>0&&!s.gameOver&&!s.battle&&s.safe)
+    assert(!s.visited['0:304']&&s.visited['1:34'])
+    assert.equal(s.roomExploration.outerWall,4|1024)
+    assert(!s.worldState.flowPending)
+  }
+  rest(journey,33,.65)
+  assert.equal(run(mode).state.node,33,'new saves must not migrate again')
+  memory.set(key,raw)
+  if(!savedBackup)memory.delete(backup)
+}
 
 // Refuse a manually misplaced valid payload rather than claiming it as the
 // other profile. The original payload remains where it was before the load.

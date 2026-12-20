@@ -11,19 +11,18 @@ import {buildHeart} from './keep-heart.js'
 import {buildChapel,finishSurvey} from './chapel.js'
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
-import {decks,rise} from './tower.js'
+import {rise} from './tower.js'
 import {buildAvenue,avenueBackdrop} from './avenue.js'
 import {buildCellar} from './cellar.js'
 import {skyline} from './avenue-skyline.js'
-import {dressOuterWall} from './outer-rooms.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
-import {wallOffset} from './outer-wall-plan.js'
+import {buildMirrors} from './outer-mirrors.js'
 import {landmarks} from './landmarks.js'
 import {regions,foxHall} from './regions.js'
 import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube} from './geometry.js'
-export const worldMaps=['sigil','hide','brocade','faces','muses','jacquard','wing','slate','wall','night','vesper','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
+export const worldMaps=['sigil','hide','brocade','faces','muses','jacquard','wing','slate','wall','night','vesper','glass','banner','carving','velvet','painting0','painting1','painting2','painting3','triumph','westview','eastview']
 
 // One bay of the arcade. Each archivolt has a separate profile, radial joints and a pointed crown.
 function archivolt(radius,thick,depth,offset,stones=9){
@@ -341,7 +340,7 @@ export function buildCastle(scene,layout,kit,lights){
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
-  const parts={scene,layout,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
+  const parts={scene,layout,proxies,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
   const heart=layout.keep&&buildHeart(parts)
   if(layout.keep){
     buildShell(parts)
@@ -353,13 +352,11 @@ export function buildCastle(scene,layout,kit,lights){
     city=true
     skyline({...parts,layout:layout.avenue,underground:true})
     city=false
-  }else if(region<=1){
-    city=!region
-    if(city&&layout.avenue)avenueBackdrop(parts,wallOffset)
+  }else if(region===1){
     towers(parts)
-    city=false
   }
   const animateGate=region===1&&innerGate(parts)
+  const mirrors=buildMirrors(parts)
   const build={foundry:buildFoundry,tides:buildTides,crypt:buildCrypt,archive:buildArchive,ballroom:buildBallroom,clock:buildClock,skybridge:buildSkybridge,crown:buildCrown}[layout.survey?.key]
   const animateDistrict=build?build(parts):heart?finishSurvey(parts,heart):layout.chapel?buildChapel(parts):layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
   const art=region&&!avenue&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,roses,box,
@@ -551,124 +548,7 @@ export function buildCastle(scene,layout,kit,lights){
       }
     }
   }
-  if(!region)bellTower()
-  function bellTower(){
-  // The open stair tower looks across the west wall at three different heights.
-  for(const {x0:a,x1:b,z0:c,z1:d,h,flight:up} of decks){
-    const x=(a+b)/2,z=(c+d)/2
-    if(up)flight({x:b,z,base:h,h:h+rise,dx:1,dz:0,length:b-a,count:28,angle:PI/2,width:d-c,large:true})
-    else slab(x,h,z,b-a,d-c)
-  }
-  // The grid wall reserves two shoulders at each of the four deck exits;
-  // only the middle 3.8 m is a crossing. The ground-floor west shoulder
-  // is already the north rail of the left-hand landing.
-  for(const e of layout.walls){
-    if(!e.exit)continue
-    for(const sign of [-1,1]){
-      if(e.cell.id===0&&sign<0)continue
-      const a=sign*1.9,b=sign*half
-      rail(e.x+a*e.nz,e.z-a*e.nx,e.h,e.x+b*e.nz,e.z-b*e.nx)
-    }
-  }
-  for(let i=0;i<4;i++){
-    const y=rise*i
-    // Guard the recessed edges, not the bridge mouth or the usable stair ends.
-    for(const x of [1.9,9.06])rail(x,11.4,y,x,13.28)
-    if(i===0)rail(9.06,19.28,y,9.06,23.56)
-    rail(1.9,13.28,y,9.06,13.28)
-    rail(1.9,17.12,y,9.06,17.12)
-    if(i===3)rail(1.9,19.28,y,1.9,23.56)
-    for(const [a,b] of [[-3.8,1.9],[9.06,13.6]]){
-      if(i||a>0)rail(a,11.4,y,b,11.4)
-      else rail(a,11.4,y,-1.9,11.4)
-      if(a>0)rail(a,23.56,y,b,23.56)
-      else for(const s of [-1,1])rail(-.95+s*2.85,23.56,y,-.95+s*1.88,23.56)
-      for(const z of [11.4,23.56]){
-        pillar(a,y,z,.954,.66)
-        pillar(b,y,z,.954,.66)
-        opening((a+b)/2,y,z,0,(b-a)/7.36,.476)
-      }
-      if(a>0)rail(a,17.12,y,a,19.28)
-      if(b<4)rail(b,17.12,y,b,19.28)
-    }
-    rail(-3.8,11.4,y,-3.8,i?13.28:23.56)
-    if(i)rail(-3.8,17.12,y,-3.8,23.56)
-    rail(13.6,11.4,y,13.6,23.56)
-    for(const x of [-3.8,13.6]){
-      const left=x<0
-      const z=left?20.73:15.21
-      pillar(x,y,17.52,.952,.73)
-      put(glass,i===3?m.ruby:m.glass,x,y+.54,z,4.89,3.77,1,pale,PI/2)
-      for(const k of [-1,0,1])gold(cube,x,y+1.85,z+k*1.23,.065,3.2,.079)
-      const sign=left?1:-1
-      candles(x+.43*sign,y+.092,17.77,8,.41,true)
-      for(let j=0;j<=i;j++)gold(kit.star,x+.16*sign,y+2.25,z+.527*(j-i*.5),.224,.37,.535,PI/2,0xffd38b)
-    }
-    for(const x of [-.14,10.96]){
-      put(disc,m.seal,x,y+.009,15.2,1.69,1.69,1,0xe8cf99,0,-PI/2)
-      put(ring,m.bronze,x,y+.025,15.2,1.63,1.63,.678,brass,0,PI/2,0,31)
-    }
-    for(const x of [1.9,9.06]){
-      pillar(x,y,18.21,.953,.574)
-      candles(x,y+.144,17.05,5,.31,true)
-    }
-  }
-  for(const [i,end] of [[1,-11.4],[2,-26.6],[3,-36.08]]){
-    const h=i*rise
-    for(const z of [13.28,17.12]){
-      rail(-3.8,z,h,end,z)
-      for(let x=-7.6;x>end;x-=7.6){
-        pillar(x,h,z,.955,.597)
-        candles(x+.52,h,z+(z<15?.31:-.31),4,.207)
-        if(i===3)gold(kit.spire,x,h+4.333,z,.604,.674,.604)
-      }
-    }
-    for(let x=-7.6;x>end;x-=7.6)opening(x,h,15.2,PI/2,.515,.466)
-  }
-  const roof=rise*3
-  for(const [x,z,X,Z] of [[-36.08,17.12,-36.08,30.52],[-39.92,13.28,-39.92,26.68],[-39.92,13.28,-36.08,13.28],
-    [-36.08,30.52,-55.12,30.52],[-39.92,26.68,-51.28,26.68],[-55.12,19,-55.12,30.52],[-51.28,19,-51.28,26.68]])rail(x,z,roof,X,Z)
-  for(const x of [-55.12,-36.08,-39.92])for(const z of [21.87,30.52]){
-    box(x,2.12,z,.91,22.64,.91,m.stone,gray,0,78)
-    pillar(x,roof,z,1,.74)
-    gold(kit.spire,x,roof+4.56,z,.691,1,.691)
-    candles(x+.44,roof,z-.34,6)
-  }
-  for(const x of [-3.8,1.9,9.06,13.6])for(const z of [11.4,23.56]){
-    if(z===11.4)layout.block(x,z,.69,.69,roof+4.3)
-    box(x,-5.18,z,.887,10.33,.887,m.stone,gray,0,74)
-    gold(kit.spire,x,roof+4.29,z,.849,1.245,.849,0,brass,79)
-  }
-  // Carry the bridges down into the fog with stone piers and open bays.
-  for(const [x0,x1,z,y,n] of [[-11.4,-3.8,15.2,rise,1],[-26.6,-19,15.2,rise*2,1],[-39.92,-34.2,15.2,roof,1],[-55.12,-36.08,28.6,roof,2],[1.9,9.06,21.42,0,1]]){
-    const step=(x1-x0)/n
-    for(const s of [-1,1]){
-      const Z=z+1.64*s
-      box((x0+x1)/2,y-.511,Z,x1-x0,.37,.729,m.edge,gray,0,78)
-      for(let j=0;j<=n;j++){
-        const px=x0+j*step
-        if(y>rise&&z===15.2)layout.block(px,Z,.82,.89,y)
-        box(px,y*.5-10.5,Z,1.33,y+20.82,1.49,m.stone,gray,0,78)
-        for(const lift of [1.09,6.43,12.07])box(px,y-lift,Z,1.63,.284,1.76,m.edge,pale,0,72)
-        if(j<n)put(arch,m.stone,px+step*.5,y-5.37,Z,step/7.47,1.07,1.084,pale,0,0,0,79)
-      }
-    }
-  }
-  // Hanging astrolabe and the crown over the open central shaft.
-  for(const x of [1.9,9.06])opening(x,roof,18.21,PI/2,1.68,.87)
-  put(ceiling,m.stone,5.48,roof+6.37,18.21,6.38,5.23,6.38,pale,0,0,0,82)
-  const bell=new T.LatheGeometry([[0,1.45],[.63,1.31],[.79,1.11],[.876,.13],[1.15,-.96],[1.48,-1.328],[1.452,-1.43],[1.24,-1.37],[1,-1],[.67,.1],[.52,1.04],[0,1.05]].map(p=>new T.Vector2(...p)),32)
-  put(bell,m.bronze,5.48,roof+6.83,18.21,1.39,1.39,1.39,brass,0,0,0,53)
-  put(kit.jewel,m.bronze,5.48,roof+5.14,18.21,.43,.67,.43,brass)
-  put(cap,m.edge,5.48,roof+13.036,18.21,3.11,6.07,3.11,ebony,0,0,0,86)
-  put(kit.spire,m.bronze,5.48,roof+15.82,18.21,1.31,1.91,1.31,brass,0,0,0,86)
-  for(const r of [2.16,2.49,2.71])put(ring,m.bronze,5.48,roof+3.46,18.21,r,r,1.53,brass,.364*r,.46*r,0,64)
-  emblem(5.48,roof+3.46,18.21,PI/2,1.98)
-  for(let j=0;j<3;j++)emblem(5.48,2.29+j*rise,18.21,PI/2,1.029)
-  for(const side of [-1,1])standard(5.48+side*2.84,roof+1.14,18.2,0,1.16,7.514)
-  }
-  // The lift stays outside the walkable balconies. A recessed apron leads to the cage.
-  if(!layout.survey)buildLift()
+  if(region&&!layout.survey)buildLift()
   function buildLift(){
   const {x:cx,z:cz,stops}=layout.lift
   const crown=stops.at(-1).h+5.38,piers=new Map()
@@ -826,9 +706,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     roses(x,.005,-1.23,3.46,110)
   }
-  // Dress the reserve last so its candles do not shift the shared random sequence.
   arena=false
-  if(!region)dressOuterWall({...parts,proxies})
   layout.index()
   // Reject whole bays first. Fill only the visible prefix of each shared instance buffer.
   const sectors=Array.from(cells.values())
@@ -859,7 +737,7 @@ export function buildCastle(scene,layout,kit,lights){
   // A section fully inside the chapel masonry, including its underground
   // footing. Only drop a batch if both projections fit behind that section.
   function behindChapel({min:lo,max:hi},eye,plane){
-    const depth=352+(region?0:wallOffset)
+    const depth=352
     if(hi.z>=-depth||eye.z<=2-depth)return false
     const near=(eye.z+depth)/(eye.z-hi.z),far=(eye.z+depth)/(eye.z-lo.z)
     const bottom=U.wet.value?min(eye.y,2*plane-eye.y):eye.y
@@ -876,6 +754,7 @@ export function buildCastle(scene,layout,kit,lights){
   function update(pos,dt=0,camera,plane=0){
     if(animateGate)animateGate(dt,pos,camera)
     if(animateDistrict)animateDistrict(dt,pos)
+    if(mirrors)mirrors(dt,pos)
     const view=avenue&&camera
     if(view){
       camera.getWorldDirection(direction)
@@ -889,9 +768,7 @@ export function buildCastle(scene,layout,kit,lights){
       if(last.distanceToSquared(pos)<.845)return
     }
     last.copy(pos)
-    // The sealed stone roof of the cellar separates the two sets of
-    // foundations. The only opening is the matching Eagle postern.
-    const cellar=!region&&plane< -8&&pos.z< -380
+    const cellar=!region&&plane< -8&&layout.at(pos.x,pos.z,plane)?.zone?.grotto
     for(const {obj} of batches)obj.count=0
     for(const cell of sectors){
       if(avenue&&cell.arena!==!!stage.value)continue
@@ -904,7 +781,7 @@ export function buildCastle(scene,layout,kit,lights){
         sphere.copy(cell.ball)
         const d=sphere.center.distanceTo(pos)
         if(d>sphere.radius+(interior?14:region?41:9)){
-          if(!layout.survey&&behindChapel(cell.bounds,pos,plane))continue
+          if(region===1&&behindChapel(cell.bounds,pos,plane))continue
           sphere.radius+=3+d*.044
           if(!visible(plane))continue
         }

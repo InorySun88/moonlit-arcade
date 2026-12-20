@@ -137,7 +137,7 @@ export function createSatchel(trip,refresh,train){
       const m=G.equipmentMasteryInfo(s,g)
       const cost=30*(g.tier+1)*(g.upgrade+1)+' G · '+(1+Math.floor(g.upgrade/2))+' 魂晶'
       const gift={common:1,uncommon:2,rare:3,epic:5}[g.quality]
-      const lock=g.loan?'借用的演武武器在换装后归还。':s.safe?'':'在月门前厅或篝火处可强化'
+      const lock=g.loan?'借用的演武武器在换装后归还。':s.safe?'':'在圣像或休息处可强化'
       const extra=m?'<div class="lessons">'+masteryLine(m)+'</div><p>'+(m.claimed?'熟练已满':'熟练 '+m.xp+' / '+m.xpRequired+'　满卡转魂晶')+'</p><meter min="0" max="'+m.xpRequired+'" value="'+m.xp+'"></meter>':''
       info='<div class="iconPanel">'+gem(g.slot,g)+'</div><small>'+html(qualities[g.quality]||g.quality)+' · '+html(G.SLOT_NAMES[g.slot])+'　Lv. '+g.levelRequired+'</small><h3>'+title(g)+'</h3>'+
         '<p>'+stats(g)+'</p><p>'+html(g.setName||g.weaponType||'独立装备')+'</p>'+extra+

@@ -20,9 +20,9 @@ const memory=new Map()
 const storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}
 const run=(mode,seed=221)=>createJourney(world,buildMap(data),storage,seed,mode)
 function rest(j,id,yaw){
-  const tile=j.map.zones.get(id).cells.find(c=>c.cell===6)
+  const tile=j.map.zones.get(id).cells[0]
   j.enter({x:tile.x,y:tile.h,z:tile.z},yaw)
-  assert.equal(j.prompt(),'休息并存档')
+  assert.match(j.prompt(),/祈祷/)
   assert(j.interact().rest)
 }
 const legacy=run()

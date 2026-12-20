@@ -28,6 +28,7 @@ for(const [id,E,N,L,nx,nz] of ports){
   const p=map.ports.find(p=>p.room===id)
   assert.deepEqual([p.cell.v-46,p.cell.u-1,p.cell.level-1,p.nx,p.nz],[E,N,L,nx,nz])
 }
+if(!preview)await (await import(root+'district-painters.js')).readPainter(7)
 const castle=buildCastle(scene,map,solidKit(JSON.parse(file('sculta.json'))),lights)
 const center=i=>map.zones.get(i).center
 const all=[...map.tiles.values()],groups=new Map()
@@ -268,10 +269,8 @@ console.log('seven grates, lift, pendulum and escapement passed')
 
 if(!preview){
   for(const g of map.survey.devices)g.open=false
-  const {wind,cup,gate}=trip.map.curtain
-  trip.begin()
-  for(const g of [wind,cup,gate])assert(trip.enter(g.trigger,0)?.ok&&trip.interact()?.ok)
-  assert(trip.travel(1,trip.area(1).ports[0].cell,0).ok)
+  const {enterCity}=await import('../../check-castle.mjs')
+  enterCity(trip)
   assert(trip.travel(7,map.ports.find(p=>p.room===5).cell,0).ok)
   let guards=0,rests=0,lords=0
   for(const z of map.zones.values()){

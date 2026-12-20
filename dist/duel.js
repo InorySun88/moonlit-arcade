@@ -230,6 +230,15 @@ export function cues(events,action,lord,actors){
   }
   return out
 }
+function readyToDefer(node){
+  if(node.raycast!==T.Object3D.prototype.raycast){
+    const mesh=T.Mesh.prototype
+    if(node.constructor!==T.Mesh||node.raycast!==mesh.raycast||node.getVertexPosition!==mesh.getVertexPosition||
+      node._computeIntersections!==mesh._computeIntersections||!node.geometry.boundingSphere)return false
+  }
+  for(const child of node.children)if(!readyToDefer(child))return false
+  return true
+}
 export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance}){
   let trip=campaign
   const blade=regalia(hero.grip,hero.offhand,scene),fx=magic(scene,blade),shadow=contact()
@@ -514,23 +523,51 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function pick(x,y){
-    if(!active||!s().battle)return -1
-    const hit=new T.Raycaster()
-    hit.setFromCamera(new T.Vector2(x*2-1,1-y*2),camera)
-    let best=1,index=-1,distance=Infinity
-    for(const [i,e] of s().battle.enemies.entries()){
+    const b=active&&s().battle
+    if(!b)return -1
+    const nx=x*2-1,ny=1-y*2,hit=new T.Raycaster()
+    hit.setFromCamera(new T.Vector2(nx,ny),camera)
+    const actor=e=>{
       const a=actors.get(e.instanceId)
-      if(!a||!a.root.visible||e.hp<=0)continue
-      const nearest=hit.intersectObject(a.root,true)[0]
-      if(nearest&&nearest.distance<distance){distance=nearest.distance;index=i}
-      if(distance<Infinity)continue
+      return !a||!a.root.visible||e.hp<=0?null:a
+    }
+    const ellipse=a=>{
       const size=a.height*a.root.scale.x
       const base=a.root.position.clone().project(camera)
       const top=a.root.position.clone().add(V(0,size,0)).project(camera)
       const w=max(.087,(top.y-base.y)*max(.38,a.shade*.835)/camera.aspect)
-      const dx=(x*2-1-(base.x+top.x)*.5)/w,dy=(1-y*2-(base.y+top.y)*.5)/((top.y-base.y)*.552)
-      const score=dx*dx+dy*dy
-      if(score<best){best=score;index=i}
+      const dx=(nx-(base.x+top.x)*.5)/w,dy=(ny-(base.y+top.y)*.5)/((top.y-base.y)*.552)
+      return dx*dx+dy*dy
+    }
+    let best=1,defer=-1
+    for(const [i,e] of b.enemies.entries()){
+      const a=actor(e)
+      if(!a)continue
+      const score=ellipse(a)
+      if(score<best){best=score;defer=i}
+    }
+    // Three's first Mesh.raycast can capture bounds of a moving boot fold. Cold
+    // geometry and nonstandard raycasts must run in the original enemy/mesh order.
+    if(defer>=0)for(const e of b.enemies){
+      const a=actor(e)
+      if(a&&!readyToDefer(a.root)){defer=-1;break}
+    }
+    let index=defer,distance=Infinity
+    best=1
+    for(const [i,e] of b.enemies.entries()){
+      const a=actor(e)
+      if(!a||i===defer)continue
+      const nearest=hit.intersectObject(a.root,true)[0]
+      if(nearest&&nearest.distance<distance){distance=nearest.distance;index=i}
+      if(defer<0&&distance===Infinity){
+        const score=ellipse(a)
+        if(score<best){best=score;index=i}
+      }
+    }
+    // Without a competing mesh hit, the ellipse winner wins even if its own mesh misses.
+    if(defer>=0&&distance<Infinity){
+      const nearest=hit.intersectObject(actors.get(b.enemies[defer].instanceId).root,true)[0]
+      if(nearest&&(nearest.distance<distance||nearest.distance===distance&&defer<index))return defer
     }
     return index
   }

@@ -492,6 +492,37 @@ export function atmosphere(scene,map,world,U){
   }
   for(const x of world.stages)for(let i=0;i<245;i++)dust.push([x+12*rand()-6,.16+4.3*rand(),rand()*10-6,.01+rand()*.04])
   lights(dust,false)
+  if(map.chapel){
+    // One draw for the uncovered pool. Drop heads and tails share a phase
+    // so the wrap never produces a streak the full height of the court.
+    const drops=[],ends=[],rain=new T.BufferGeometry()
+    for(let i=0;i<1024;i++){
+      const x=(rand()-.5)*29.8,y=rand()*23,z=(rand()-.5)*37.4
+      drops.push(x,y,z,x,y,z)
+      ends.push(0,.23+rand()*.58)
+    }
+    rain.setAttribute('position',new T.Float32BufferAttribute(drops,3))
+    rain.setAttribute('tail',new T.Float32BufferAttribute(ends,1))
+    const lines=new T.LineSegments(rain,material(`
+      uniform float time,limit;
+      attribute float tail;
+      varying float strength;
+      void main(){
+        vec3 p=position;
+        p.y=mod(p.y-14.*time,23.)+tail;
+        p.x-=tail*.14;
+        vec4 world=modelMatrix*vec4(p,1.);
+        strength=step(limit,world.y)*(1.-smoothstep(12.,54.,distance(cameraPosition,world.xyz)));
+        strength*=(1.-smoothstep(20.,23.,p.y))*(1.-tail);
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,`
+      varying float strength;
+      void main(){gl_FragColor=vec4(vec3(.079,.143,.23)*strength,1.);}
+    `))
+    lines.position.copy(map.chapel.basin)
+    lines.layers.enable(2)
+    scene.add(lines)
+  }
   // A camera-facing cross section follows each slanted shaft into the nave.
   const g=new T.BufferGeometry(),p=[],coords=[],indices=[],axes=[]
   for(const [x,y,z,dx,dz] of world.beamSites){

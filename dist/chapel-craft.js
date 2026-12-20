@@ -16,6 +16,7 @@ function surface({vertexShader,fragmentShader,uniforms,side},name,defines){
   mat.name=name
   if(typeof document!=='undefined'){
     const map=new T.TextureLoader().load(new URL('./art/chapel-'+name+'.jpg',import.meta.url).href,()=>{
+      if(pattern.value!==fallback)return
       pattern.value=map
       fallback.dispose()
     })
@@ -24,6 +25,7 @@ function surface({vertexShader,fragmentShader,uniforms,side},name,defines){
     mat.addEventListener('dispose',()=>{
       map.dispose()
       if(pattern.value===fallback)fallback.dispose()
+      pattern.value=null
     })
   }
   return mat

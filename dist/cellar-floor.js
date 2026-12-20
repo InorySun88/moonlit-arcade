@@ -25,7 +25,7 @@ export function cellarFloor(area){
   const east=plan?.east??(chapel?0:-3),north=plan?.north??(chapel?43:24)
   const X=i=>(i+east)*bay,Z=j=>-(north+j)*bay
   const zones=new Map(),tiles=new Map(),stacks=new Map(),steps=[],walls=[],arches=[],blocks=[]
-  const devices=locks.map(([, ,id,name,gap],i)=>({id,name,gap,bit:1<<i,open:false}))
+  const devices=locks.map(([, ,id,name,gap,bit],i)=>({id,name,gap,bit:bit??1<<i,open:false}))
   const pressure={id:13,name:'开启泄压阀',bit:128,open:false}
   const tide={id:15,name:'升起逆潮闸',bit:256,open:false}
   if(!custom)devices.push(pressure,tide)
@@ -105,13 +105,17 @@ export function cellarFloor(area){
       }
     }
   }
-  // One door through a shared wall. Prefer a stair landing when present.
+  const shrine=t=>t.zone.type==='休息'&&t.zone.center===t
+  // Prefer stair landings and the short approach to a new votive.
   for(const [pair,edges] of contacts){
-    if(plan?.sealed?.has(pair)){walls.push(...edges);continue}
-    const door=edges.find(e=>e.stair)||edges[Math.floor(edges.length/2)]
+    if((plan||chapel&&chapelPlan)?.sealed?.has(pair)){walls.push(...edges);continue}
+    const door=edges.find(e=>e.stair)||(chapel&&edges.find(e=>shrine(e.cell)||shrine(e.other)))||edges[Math.floor(edges.length/2)]
     const {cell:a,other:b}=door
     const gate=devices[locks.findIndex(([i,j])=>a.id===i&&b.id===j||a.id===j&&b.id===i)]
-    if(gate)gate.edge=door
+    if(gate){
+      gate.edge=door
+      if(chapel)gate.trigger=a.id===gate.id?a:b
+    }
     Object.assign(door,{door:true,gate})
     arches.push(door)
     link(a,b,gate)
@@ -131,7 +135,7 @@ export function cellarFloor(area){
     Object.assign(survey,{views:cellarViews,pressure,tide,bridge})
   }
   let bounds={u:15,v:-27,w:136,d:160}
-  if(plan){
+  if(custom){
     let u=Infinity,v=Infinity,U=-Infinity,V=-Infinity
     for(const t of tiles.values()){
       u=min(u,t.u);v=min(v,t.v);U=max(U,t.u);V=max(V,t.v)
@@ -140,11 +144,12 @@ export function cellarFloor(area){
     const w=max(795,(V-v+1)*bay+65),d=max(380,(U-u+1)*bay+65)
     survey.frame={x:((v+V)/2-46)*bay-w/2,z:(1-(u+U)/2)*bay-d/2,w,d}
     const floors=[...new Set(sites.map(r=>r.b))].sort((a,b)=>a-b)
-    survey.bands=[floors[Math.floor((floors.length-1)/3)],floors[Math.floor(2*floors.length/3)]]
+    survey.bands=chapel?[-13,-7]:[floors[Math.floor((floors.length-1)/3)],floors[Math.floor(2*floors.length/3)]]
   }
   const map={zones,tiles,steps,arches,walls,blocks,survey,[keyName||(chapel?'chapel':'vintage')]:survey,
     area,lift:area&&spire(area,bay),shortcuts:[],posts:new Map(),batteries:[],bounds,...navigation(stack,survey.bridge,blocks,east,north)}
   // Saved positions are checked before the first mesh is mounted.
+  if(chapel)chapelPlan.installGalleries(map)
   plan?.installFixtures?.(map,X,Z)
   return map
 }
@@ -225,7 +230,7 @@ export function cellarDirections(destination){
   while(queue.length){
     const {tile:to,metres}=queue.pop(),path=way.get(to)
     if(metres!==path.metres)continue // a shorter path superseded this entry
-    for(const link of to.links){
+    for(const link of to.transfer?[...to.links,to.transfer]:to.links){
       if(link.gate&&!link.gate.open)continue
       const d=metres+link.length,t=link.to
       if(way.has(t)&&way.get(t).metres<=d)continue

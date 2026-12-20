@@ -1,3 +1,4 @@
+import {offerings} from './crypt-offerings.js'
 import * as T from './vendor/three.js'
 import {V,PI,sin,cos,fade,grid,tube} from './geometry.js'
 import {moving,place} from './outer-east.js'
@@ -176,11 +177,12 @@ function portals({layout,kit,m,ring,cube,put,lanterns},actor){
 export function buildDistrict(parts){
   const {scene,layout,flight,stage}=parts
   const {actor,finish}=mechanisms({scene,moving,place})
-  buildVault(parts)
+  const dressWalls=buildVault(parts)
   const crown=buildCrown(parts)
-  furnishCrypt(parts)
   river(parts,actor)
   portals(parts,actor)
+  furnishCrypt(parts)
+  dressWalls(offerings(parts))
   for(const s of layout.steps)flight(s)
   lightwell(parts)
   const move=finish()

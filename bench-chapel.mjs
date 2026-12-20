@@ -97,9 +97,10 @@ try{
         body:src.slice(0,p)+';if(typeof readPainter==="function")await Promise.all([2,3].map(readPainter));('+instrument+')()\n}'}:{path:file})
     })
     await page.goto('http://chapel.local/index.html')
-    await page.waitForFunction(()=>window.config||!document.getElementById('retry').hidden,null,{timeout:90000})
-    await page.waitForFunction(()=>window.ready())
+    // The inline SVG also has id="config" while the two dynamic imports are pending.
+    await page.waitForFunction(()=>window.config?.gpu||!document.getElementById('retry').hidden,null,{timeout:90000})
     assert.deepEqual(errors,[])
+    await page.waitForFunction(()=>window.ready())
     const config=await page.evaluate(()=>window.config)
     assert.deepEqual(config,baseline??=config)
     console.log(JSON.stringify({folder,browser:browser.version(),...config}))

@@ -108,10 +108,6 @@ for(const r of rooms){
    }
  }
  assert(a.clear(t.x,t.z,.65,0,t.h),r.name+' centre')
- if(r.type==='战斗'){
-   const post=journey.patrol(12,zone)
-   assert(post&&patrolLane(a,post)?.length>3.5,r.name+' patrol')
- }
  if(r.type==='宝箱'){
    for(let j=0;j<16;j++){
      const yaw=j*Math.PI/8
@@ -307,11 +303,28 @@ for(const {id,type,name,center} of a.zones.values()){
  const visit=run.travel(12,pos(center),0)
  assert(visit.ok,name)
  if(type==='战斗'){
-   assert.equal(visit.fieldPost.id,id)
-   const guard=run.guardPose(visit.fieldPost,0)
-   assert(run.fieldContact(guard,0,0,0,true)?.ok,name)
+   if(id===plan.guard.room){
+     const post=journey.patrol(12,a.zones.get(id))
+     assert(post&&patrolLane(a,post)?.length>3.5,name+' patrol')
+     assert.equal(visit.fieldPost.id,id)
+     const guard=run.guardPose(visit.fieldPost,0)
+     assert(run.fieldContact(guard,0,0,0,true)?.ok,name)
+     assert.equal(run.state.battle.enemies.length,2)
+   }else{
+     // Walk inside the furnished room, counting actual travel, not key presses.
+     const p=pos(center)
+     assert(!visit.fieldPost&&!run.patrol(12,run.map.zones.get(id)),name)
+     assert.equal(run.risk,'low',name)
+     for(let i=0;i<900&&!run.state.battle;i++){
+       const {x,z}=p
+       a.walk(p,i%8<4?.2:-.2,0)
+       run.enter(p,0)
+       run.walkRisk(p,0,Math.hypot(p.x-x,p.z-z))
+     }
+     assert(run.state.battle?.encounterContext.roaming,name)
+   }
    assert.equal(run.state.battle.zone,12)
-   if(id===plan.guard.room)assert.equal(run.state.battle.enemies.length,2)
+   assert.equal(run.state.battle.node,id)
  }else{
    assert.equal(run.prompt(),{宝箱:'开启宝箱',祭坛:'触碰祭坛',休息:'休息并存档'}[type])
    const result=run.interact()

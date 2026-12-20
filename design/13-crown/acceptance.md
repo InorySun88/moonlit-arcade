@@ -1,5 +1,7 @@
 # 13　主塔上层单区验收
 
+> 本页保留初版单区预览记录。最新版本见 [逐房图册](index.html) 和 [全区实机验收](details.md)。
+
 [分层路线](routes.svg) · [轴测和剖面](structure.svg) · [施工表](construction.md) · [闸前后距离](README.md)
 
 ## 实景复核

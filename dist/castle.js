@@ -52,7 +52,7 @@ const yaw=new T.Euler(0,0,0,'YXZ'),quat=new T.Quaternion(),normal=V()
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
   const avenue=region<=1||!!layout.survey,interior=layout.chapel||layout.survey?.plan
-  const rand=random(747+region*101),{surfaces:m,U}=lights, items=new Map(),lanterns=[],flames=[],beamSites=[]
+  const rand=random(747+region*101),{surfaces:m,U}=lights, batches=[],byGeometry=new Map(),palette=new Map(),lanterns=[],flames=[],beamSites=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rock=new T.DodecahedronGeometry(1,0),drum=new T.CylinderGeometry(1,1,1,10)
   const cap=new T.ConeGeometry(1,1,8)
@@ -100,27 +100,45 @@ export function buildCastle(scene,layout,kit,lights){
     proxies.set(kit.pinnacle,new T.ConeGeometry(.915,1,8).translate(0,.5,0))
     proxies.set(kit.abacus,new T.CylinderGeometry(1,.79,1,8).translate(0,.5,0))
     proxies.set(kit.cornerShaft,new T.CylinderGeometry(.93,.977,1,8).translate(0,.5,0))
+    if(layout.chapel){
+      proxies.set(kit.clusteredPier,proxies.get(kit.cornerShaft))
+      // Distant drops along the bell and choir still need their glowing silhouette.
+      proxies.set(kit.garnet,new T.OctahedronGeometry(1).scale(1,.5,.72).translate(0,.5,.04))
+    }
   }
+  // Keep the original first-use draw order without building a string key for every placement.
   function batch(g,mat){
-    const id=g.id+'/'+mat.id
-    if(!items.has(id))items.set(id,{g,mat,total:0})
-    const group=items.get(id)
+    let materials=byGeometry.get(g)
+    if(!materials)byGeometry.set(g,materials=new Map())
+    let group=materials.get(mat)
+    if(!group){
+      materials.set(mat,group={g,mat,total:0})
+      batches.push(group)
+    }
     group.total++
     return group
   }
+  // Bounds still use the full-precision transform. Only its eventual GPU copy
+  // is stored as float32. Pages grow per district, not per geometry or room.
+  const matrix=new T.Matrix4(),position=V(),size=V()
+  let matrixPage,matrixOffset=0
   function put(g,mat,x,y,z,w=1,h=w,d=w,color=pale,rot=0,rx=0,rz=0,range=39){
     const a=Math.floor(x/cellSize),b=Math.floor(z/cellSize)
     const key=avenue?(a*1024+b)*256+Math.floor(y/22)+(arena?1e8:city?2e8:0):a*1024+b
     if(!cells.has(key))cells.set(key,{x:(a+.5)*cellSize,z:(b+.5)*cellSize,r2:0,parts:[],arena,city})
     const cell=cells.get(key)
     quat.setFromEuler(yaw.set(rx,rot,rz))
-    const matrix=new T.Matrix4().compose(V(x,y,z),quat,V(w,h,d))
+    matrix.compose(position.set(x,y,z),quat,size.set(w,h,d))
     if(avenue){
       if(!g.boundingBox)g.computeBoundingBox()
       cell.bounds??=new T.Box3()
       cell.bounds.union(bounds.copy(g.boundingBox).applyMatrix4(matrix))
     }
-    const tint=color?.isColor?color:new T.Color(color)
+    let tint=color
+    if(!color?.isColor){
+      tint=palette.get(color)
+      if(!tint)palette.set(color,tint=new T.Color(color))
+    }
     const proxy=proxies.get(g)
     if(g===arch||g===kit.column||g===kit.spire||g===vault||g===cube&&mat===m.stone&&max(w,h,d)>5)range=max(range,75)
     else if(g===fabric||g===glass)range=max(range,53)
@@ -133,12 +151,25 @@ export function buildCastle(scene,layout,kit,lights){
       const {min:a,max:b}=bounds
       range=min(range,max(390,max(b.x-a.x,b.y-a.y,b.z-a.z)*477))
     }
+    // From the chapel keep the near gate and skyline. Trim only distant
+    // avenue fittings before either the cell or the instance stores its range.
+    if(layout.chapel&&city&&range>150){
+      const {min:lo,max:hi}=bounds
+      const radius=sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-y,y-lo.y)**2+max(hi.z-z,z-lo.z)**2)
+      range=min(range,max(150,144*radius))
+    }
     cell.r2=max(cell.r2,(range+.71*cellSize)**2)
     const close=!region&&(g===kit.column||g===kit.rail)?10:17
     const change=avenue&&proxy&&g!==arch&&g!==kit.column&&g!==kit.rail?max(interior?28:50,w*5,h*2):close
     const {min:lo,max:hi}=bounds
     const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-y,y-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
-    cell.parts.push({x,y,z,matrix,tint,radius,range2:range*range,lod2:change*change,full:batch(g,mat),far:proxy&&batch(proxy,mat)})
+    if(!matrixPage||matrixOffset===matrixPage.length){
+      matrixPage=new Float32Array(1024*16)
+      matrixOffset=0
+    }
+    matrix.toArray(matrixPage,matrixOffset)
+    cell.parts.push({x,y,z,matrixPage,matrixOffset,tint,radius,range2:range*range,lod2:change*change,full:batch(g,mat),far:proxy&&batch(proxy,mat)})
+    matrixOffset+=16
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c=blue,r=0,far=39)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const stone=(x,y,z,w,h,d,c=pale,r=0,far=28)=>put(kit.slab,m.edge,x,y,z,w,h,d,c,r,0,0,far)
@@ -286,7 +317,7 @@ export function buildCastle(scene,layout,kit,lights){
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
-  const parts={scene,layout,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame}
+  const parts={scene,layout,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
   const heart=layout.keep&&buildHeart(parts)
   if(layout.keep){
     buildShell(parts)
@@ -776,7 +807,7 @@ export function buildCastle(scene,layout,kit,lights){
   if(!region)dressOuterWall(parts)
   layout.index()
   // Reject whole bays first. Fill only the visible prefix of each shared instance buffer.
-  const batches=Array.from(items.values()),sectors=Array.from(cells.values())
+  const sectors=Array.from(cells.values())
   for(const group of batches){
     const {g,mat,total}=group
     const obj=group.obj=new T.InstancedMesh(g,mat,total)
@@ -855,7 +886,8 @@ export function buildCastle(scene,layout,kit,lights){
           if(!visible(plane))continue
         }
         const {obj}=part.far&&d2>part.lod2?part.far:part.full
-        obj.setMatrixAt(obj.count,part.matrix)
+        const dst=obj.instanceMatrix.array,start=obj.count*16
+        for(let i=0;i<16;i++)dst[start+i]=part.matrixPage[part.matrixOffset+i]
         obj.setColorAt(obj.count++,part.tint)
       }
     }
@@ -869,7 +901,10 @@ export function buildCastle(scene,layout,kit,lights){
       }
     }
     const nearest=lanterns.filter(p=>p.distanceToSquared(pos)<31**2).sort((a,b)=>a.distanceToSquared(pos)-b.distanceToSquared(pos))
-    U.lamps.value.forEach((v,i)=>nearest[i]?v.copy(nearest[i]):v.set(0,-80,0))
+    U.lamps.value.forEach((v,i)=>{
+      if(nearest[i])v.copy(nearest[i]);else v.set(0,-80,0)
+      if(layout.keep)U.tapers.value[i]=nearest[i]?.taper?1:0
+    })
   }
   return {update,flames,beamSites,stages}
 }

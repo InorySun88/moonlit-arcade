@@ -36,7 +36,7 @@ export function checkLotus({G,battle,disciplines,verifyPiles,forecast}){
   // The returned card keeps its seed effect when 烈日 converts its cost.
   {
     const {s,b,hand:[uid],foe}=setup(['spark'],[0],100)
-    b.sun=100
+    {b.sun=100;b.sunTurn=b.turn}
     assert(cast(s,uid).p.returns)
     assert.deepEqual([s.hp,b.heat,foe.lotusSeeds],[870,113,2])
     assert.equal(cast(s,uid).p.heal,100)
@@ -44,14 +44,14 @@ export function checkLotus({G,battle,disciplines,verifyPiles,forecast}){
   }
   {
     const {s,b,hand:[uid]}=setup(['rain'],[4],465)
-    b.sun=100
+    {b.sun=100;b.sunTurn=b.turn}
     assert(cast(s,uid).p.returns)
     assert.equal(cast(s,uid).hits.length,2)
     assert.deepEqual([b.heat,b.heatUsed],[500,0])
   }
   for(const h of [0,125]){
     const {s,b,hand:[uid]}=setup(['crown'],[0],h)
-    b.moon=100
+    {b.moon=100;b.moonTurn=b.turn}
     const {p,hits}=cast(s,uid)
     assert.deepEqual([s.hp,b.heat,b.heatUsed,hits.length],[1000,0,0,h?2:1])
     assert(!p.payment&&!p.returns)

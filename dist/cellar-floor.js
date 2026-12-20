@@ -142,8 +142,11 @@ export function cellarFloor(area){
     const floors=[...new Set(sites.map(r=>r.b))].sort((a,b)=>a-b)
     survey.bands=[floors[Math.floor((floors.length-1)/3)],floors[Math.floor(2*floors.length/3)]]
   }
-  return {zones,tiles,steps,arches,walls,blocks,survey,[keyName||(chapel?'chapel':'vintage')]:survey,
+  const map={zones,tiles,steps,arches,walls,blocks,survey,[keyName||(chapel?'chapel':'vintage')]:survey,
     area,lift:area&&spire(area,bay),shortcuts:[],posts:new Map(),batteries:[],bounds,...navigation(stack,survey.bridge,blocks,east,north)}
+  // Saved positions are checked before the first mesh is mounted.
+  plan?.installFixtures?.(map,X,Z)
+  return map
 }
 
 function navigation(stack,bridge,blocks,east,north){

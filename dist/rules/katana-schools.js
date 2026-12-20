@@ -33,11 +33,14 @@ export const disciplines={
 export const families={katana:'太刀',...Object.fromEntries(Object.entries(catalog.arsenal.groups).map(([k,[n]])=>[k,k==='special'?'秘械':n]))}
 export const keys=Object.keys(families)
 export const stylesOf=f=>Object.keys(disciplines).filter(k=>(disciplines[k].family||'katana')===f)
-// Keep the nine dagger IDs in place for artwork, mastery and saved decks.
+// Keep existing dagger IDs in place for artwork, mastery and saved decks.
 const sunlight=disciplines.twilight
-const sunNames=['双曙','祭晨','日蚀','日海','金篱','急火令','反刃','曜石','日影·赤练']
+export const sunStrike='arts_twilight_10',shadowDouble='arts_swarm_11'
+cards[sunStrike]={...cards.arts_twilight_9,id:sunStrike,art:'art/card_sun_strike.svg',rarity:'R'}
+sunlight.cards.push(sunStrike)
+const sunNames=['双曙','祭晨','裂昼','日海','金篱','曦轮','反刃','曜石','日影·赤练','蓄阳']
 Object.assign(sunlight,{name:'日影流',en:'Sunshadow',tag:'烈日与寒月',
-  rule:'双槽跨回合保留。日影满槽时获得烈日，排热改为升温。月影满槽时获得寒月，升温改为降温。',
+  rule:'双槽跨回合保留。充至满槽，或对已满但到期的槽再次主动充能，可获得本回合的烈日／寒月；分别把排热改为升温、升温改为降温。离开满槽或回合结束立即失效。',
   example:'0073',turns:[[0,0,7,3].map(i=>sunlight.cards[i])],tip:'双曙两次，曜石攒满日影，日海升温至500%。'})
 const moonlight=disciplines.sleight
 const moonNames=['月牙','月门','破闸','月涌','反弦','闻潮','盈袖','月蚀','祭暮','月影·一滴']
@@ -48,10 +51,12 @@ moonlight.cards.splice(8,0,dusk)
 Object.assign(moonlight,{name:'月影流',en:'Moonshadow',tag:'寒月与砸落',rule:sunlight.rule,
   example:'023',turns:[[0,2,3].map(i=>moonlight.cards[i])],tip:'月牙起手，破闸排热，月涌转化已排热量攒满月影。闻潮浮空后用月蚀砸落。'})
 const swarm=disciplines.swarm,burial='arts_swarm_10'
-const swarmNames=['绯翅','蝶阵','薄翼','破茧','天际','翼展','逐影','归蝶','蝶葬','绯蝶·万灯']
+const swarmNames=['绯翅','蝶阵','薄翼','破茧','天际','翼展','逐影','归蝶','蝶葬','绯蝶·万灯','映轮']
 cards[burial]={...cards.arts_swarm_8,id:burial,art:'art/card_katana_kagenui.webp'}
 swarm.cards.splice(8,0,burial)
-Object.assign(swarm,{tag:'双影连击',rule:'需烈日或寒月。烈日使连击段数翻倍，寒月使费用减半。两者可叠加。万灯消耗满槽，借用其他武器的攻击牌。',
+cards[shadowDouble]={...cards.arts_swarm_1,id:shadowDouble,art:'art/card_shadow_double.svg',rarity:'R'}
+swarm.cards.push(shadowDouble)
+Object.assign(swarm,{tag:'双影连击',rule:'除映轮外，需烈日或寒月。烈日使连击段数翻倍，寒月使费用减半。两者可叠加。万灯消耗满槽，借用其他武器的攻击牌。',
   example:'068',turns:[[0,6,8].map(i=>swarm.cards[i])],tip:'用日影或月影攒满一槽。烈日下绯翅连中4击，逐影接8击，蝶葬再攻16次。'})
 
 // Start loss affects the entire follow-up. The mid-chain loss applies once per attack card.
@@ -81,15 +86,15 @@ export const moves={
   ],
   twilight:[
     hit(25,100,{dawn:true}),aid(0,0,{offering:true}),hit(0,100,{use:25,lift:true,eclipse:true}),
-    end('use',0,90,{all:true,lift:true,sea:true}),aid(0,0,{fence:true}),aid(0,0,{edict:true}),
-    riposte(100,0,'over'),hit(0,120,{use:25,obsidian:true}),hit(10,60,{chilian:true})
+    end('use',0,90,{all:true,lift:true,sea:true}),aid(0,0,{fence:true}),hit(25,35,{sunwheel:true,hits:3}),
+    riposte(100,0,'over'),hit(0,120,{use:25,obsidian:true}),hit(10,60,{chilian:true}),aid(0,0,{sunStrike:true})
   ],
   swarm:[
     hit(20,50,{hits:2,ramp:10}),hit(24,40,{hits:4,scatter:true}),
     riposte(40,0,'dodge',{heat:30,all:false,hits:3}),hit(32,40,{hits:4,breaker:true}),
     hit(0,130,{use:20,drain:.2}),hit(20,55,{wings:true,hits:2}),
     hit(0,30,{use:30,chase:true}),hit(0,40,{use:20,hits:2,retrieve:true}),
-    hit(0,20,{use:40,hits:8,burial:true}),{heat:0,finish:'lanterns'}
+    hit(0,20,{use:40,hits:8,burial:true}),{heat:0,finish:'lanterns'},aid(0,0,{shadowDouble:true})
   ],
   sleight:[
     hit(25,90,{crescent:true}),hit(25,90,{moonGate:true}),hit(0,105,{use:20,flood:true}),
@@ -279,22 +284,23 @@ function mirrorRule(m){
 }
 function sunRule(m){
   if(m.offering)return '选择手中1张双刀牌。排热费用改为等量升温，仅限本回合下次发动。若为升温费用，将该牌送入墓地并获得25点日影。'
-  if(m.fence)return '每消耗满25点日影，获得相当于攻击力100%的护盾。发动前拥有「烈日」时，额外降温100个百分点。'
-  if(m.edict)return '过热且日影槽为空时，将手中1张排热牌送入墓地。该牌每有1%排热费用，降低5个百分点的可用热量，最低降至0。'
+  if(m.fence)return '消耗自身全部护盾。相当于当前攻击力1%的护盾转为1点日影（向下取整），每溢出1点回复1%最大生命值。'
+  if(m.sunStrike)return '消耗全部日影。每消耗1点，攻击力提高1%，持续至第三个玩家回合结束（计本回合）。同名再次发动替换数值并刷新时长，可与其他攻击力加成相加。'
   if(m.counter)return '格挡下一次攻击，反击全体100%。发动前热量每超出上限1个百分点，反击倍率增加1个百分点。发动前拥有「烈日」时必定暴击。'
   if(m.chilian)return '持续攻击同一目标，直到日影槽清空。每击60%，将最多10点日影转为等量月影。每溢出1点月影，额外降温1个百分点，优先降低已排热量，再降低可用热量。'
-  const common='① 发动时，每有1%卡面升温或排热费用，获得1点日影。\n② 日影槽满时获得「烈日」，排热费用改为等量升温，可越过热量上限，最高500%。日影槽不满时失去「烈日」。\n③ '
+  const common='① 发动时，每有1%卡面升温或排热费用，获得1点日影。\n② 日影充至满槽，或对到期的满槽再次补日影时，获得本回合的「烈日」，排热费用改为等量升温，可越过热量上限，最高500%。离开满槽或回合结束时失去「烈日」。\n③ '
   if(m.dawn)return common+'单体100%。若①生效前日影槽为空，追加一次100%攻击，并额外获得25点日影。'
-  if(m.eclipse)return common+'单体100%并使其浮空。拥有「烈日」时，改为全体150%并使其浮空，将全部日影转为等量月影。每溢出1点月影，恢复1%最大生命值。'
-  if(m.sea)return common+'首击全体90%并使其浮空。首击前拥有「烈日」时，首击改为220%。后续每击为首击的四分之一。连击结束时若拥有「烈日」，清空日影。'
-  return common+'单体120%。拥有「烈日」时，排热费用改为50%。本次每溢出1点热量，攻击力提高1%，持续至本回合结束。'
+  if(m.eclipse)return common+'单体100%并使其浮空。结算时拥有「烈日」则改为全体150%并使其浮空。'
+  if(m.sea)return common+'首击全体90%并使其浮空。首击前拥有「烈日」时，首击改为220%。后续每击为首击的四分之一。'
+  if(m.sunwheel)return common+'单体35%×3。出牌前已有「烈日」则改为35%×5，五击必暴击。'
+  return common+'单体120%。拥有「烈日」时，排热费用改为50%。本次每新产生1个百分点过热，攻击力提高1%（最多50%），持续至本回合结束。同名增益替换，不叠加。'
 }
 const slamRule='砸落额外造成目标最大生命值25%（首领5%）的伤害，引爆其全部胧标记，每层使砸落伤害提高10%。'
 function moonRule(m){
   if(m.offering)return '选择手中1张双刀牌。升温费用改为等量排热，仅限本回合下次发动。若为排热费用，将该牌送入墓地并获得25点月影。'
   if(m.counter)return '清空热量、已排热量和月影，保留日影。每消耗1点月影，下回合热量上限提高1个百分点，最多提高100个百分点。格挡下一次攻击，反击全体100%并抢回合。'
   if(m.drop)return '月影大于0时，连续攻击同一目标直至月影耗尽。每击60%，将最多10点月影转为等量日影。本击每溢出1点日影，本击伤害提高10%。后续排热不足时差额计入过热，最高500%。'
-  const common='① 发动时，每有1%卡面升温或排热费用，获得1点月影。\n② 月影槽满时获得「寒月」，升温费用改为等量降温，最低降至已排热量。月影槽不满时失去「寒月」。\n③ '
+  const common='① 发动时，每有1%卡面升温或排热费用，获得1点月影。\n② 月影充至满槽，或对到期的满槽再次补月影时，获得本回合的「寒月」，升温费用改为等量降温，最低降至已排热量。离开满槽或回合结束时失去「寒月」。\n③ '
   if(m.crescent)return common+'单体90%。若①生效前月影槽为空，追加一次90%攻击，并额外获得25点月影。'
   if(m.moonGate)return common+'单体90%，获得相当于攻击力50%的护盾。拥有「寒月」时改为获得1次格挡，免疫下一次物理攻击。'
   if(m.flood)return common+'单体105%。拥有「寒月」时，连续攻击同一目标，每击排热20%，直至可用热量耗尽。后续每击26.25%，不足20%也打完最后一击。'
@@ -304,6 +310,7 @@ function moonRule(m){
   return common+'单体100%并浮空。若目标已浮空，改为将全部月影转为日影，蓄力砸落。每溢出1点日影，本击威力提高10个百分点。'+slamRule
 }
 function swarmRule(m){
+  if(m.shadowDouble)return '本回合下一张产生同系槽值的日影或月影牌，新增日影或月影点数翻倍（不翻存量、互转点数或溢出效果），不叠加。无需烈日或寒月。'
   const need='① 需拥有「烈日」或「寒月」。\n'
   if(m.finish)return need+'② 烈日耗尽日影，从热切武器牌组随机取5张攻击牌。寒月耗尽月影，从冷切武器牌组随机取5张攻击牌。双满共10张。\n③ 无视发动条件和费用，依次发动。'
   const common=need+'② 烈日使攻击段数翻倍，寒月使费用减半。可叠加。\n③ '

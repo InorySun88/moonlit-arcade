@@ -7,7 +7,7 @@ const original=d=>d.origin||d.id
 const living=(b,id)=>b.enemies.find(e=>e.instanceId===id&&e.hp>0)
 const copies=b=>b.clones||[]
 const held=(b,id)=>!!(b.kept?.[id]||(b.cardData[id]||cards[id])?.move?.retain)
-const needs=m=>m?.copy||m?.retain||m?.offering||m?.edict
+const needs=m=>m?.copy||m?.retain||m?.offering
 
 // Choices are physical cards. Copying another 照影 or a 留影 can require another choice.
 function selection(s,d,path=[],automatic=false){
@@ -15,7 +15,7 @@ function selection(s,d,path=[],automatic=false){
   let source=d,retain
   const choices=Array.isArray(path)?path:[path]
   while(needs(source.move)){
-    if(source.move.offering||source.move.edict)return sunChoice(s,source,left,discard,choices,automatic)
+    if(source.move.offering)return sunChoice(s,source,left,discard,choices,automatic)
     if(!left.length)break
     const copy=source.move.copy
     let id=choices[discard.length]
@@ -51,9 +51,9 @@ function reason(s,d){
   if(m.split&&n>=limit)return '镜华分身已达3具'
   if(m.pass&&!G.arsenal.targets(b,{}).length)return '本回合没有可换入的武器'
   if(m.reflect&&b.enemies[b.enemyIndex].reflectionOf)return '请选择敌人原身'
-  if(m.offering||m.edict)return selection(s,d).reason||''
+  if(m.offering)return selection(s,d).reason||''
   if(needs(m)&&!b.hand.some(id=>id!==d.id))return '需要另1张手牌'
-  if(m.thousand&&b.moon!==100&&b.heat>=b.heatCap)return '已达到热量上限'
+  if(m.thousand&&!G.combos.moonlit(b)&&b.heat>=b.heatCap)return '已达到热量上限'
   return ''
 }
 

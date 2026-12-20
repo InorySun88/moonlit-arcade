@@ -174,6 +174,9 @@ async function boot(){
     yaw=saved.yaw
     if(map.curtain&&saved===trip.place)restoreCell(map,saved)
     const entry=map.at(saved.x,saved.z,saved.y)
+    // An older chapel save may be inside a furnishing indexed during mount.
+    if(map.chapel&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
+      saved={...saved,x:entry.x,y:entry.h,z:entry.z}
     const lookout=map.survey&&entry===entry?.zone.center&&map.survey.views[entry?.id]
     pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
     if(map.area.id===1){
@@ -181,7 +184,10 @@ async function boot(){
       if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
     }
     heading=PI-yaw;shoulder=.384;boom=1
-    player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
+    // Keep furnishings are indexed during mount, after the save was validated.
+    if(map.keep&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
+      player.set(entry.x,entry.h,entry.z)
+    else player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null
     currentRoom=-1;stamp()
   }
@@ -522,6 +528,7 @@ async function boot(){
       heading+=pivot
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
+      return moved // includes braking after key/stick release; excludes blocked motion, rides and camera drift
     }
   }
   // Neither the boots nor the camera should follow the void beyond a raised bridge.
@@ -536,6 +543,7 @@ async function boot(){
   function draw(dt,elapsed=dt){
     time+=dt
     if(!duel.active){
+      let footDistance=0
       if(ride){
         const done=ride(elapsed,player,camera)
         walkSpeed=0
@@ -550,13 +558,13 @@ async function boot(){
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
       }else{
-        move(dt)
+        footDistance=move(dt)||0
         frameCamera(dt)
       }
       if(!ride){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
-          play.walk(player,yaw)
+          play.walk(player,yaw,!vista&&!paused()?footDistance:0)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
             const opened=trip.fieldContact(player,PI-heading,yaw,time,fieldStrike)
             if(opened?.ok)play.begin()

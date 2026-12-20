@@ -75,7 +75,7 @@ function encounter(s,c){
   if(c.type==='主Boss'||c.type==='隐藏Boss')return {...c,areaLevel:level}
   const node=c.node??s.node,index=Math.max(0,c.encounterIndex??node)
   const elite=c.type==='精英',key=zone+':'+node,waves=c.waves??book.encounters?.[key]?.waves??[]
-  const cell=s.roomExploration?.rooms[key]?.position||1
+  const cell=c.fieldCell??s.roomExploration?.rooms[key]?.position??1
   const list=c.monsters?.length?c.monsters:[{id:patrolId(zone,node,cell)}]
   if(!c.monsters?.length&&!c.worldEventId&&!waves.length&&(elite||index%3!==0)){
     list.push({id:patrolId(zone,node,cell,1+node%(zone?9:7)),escort:true})

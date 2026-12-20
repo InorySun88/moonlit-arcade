@@ -99,10 +99,10 @@ function roseWindow({put,kit,m,box,cube,ring}){
   for(let i=0;i<16;i++){
     const a=i*tau/16
     const petal=(g,mat,r,w,h,d,b,c)=>put(g,mat,r*sin(a),y+r*cos(a),z-d,w,h,b,c,0,0,-a,253)
-    if(i<6||i>10)petal(kit.ogive,i%2?m.ruby:m.glass,6.72,2.11,9.27,.22,.16,pearl)
+    if(i<6||i>10)petal(kit.ogive,m.ruby,6.72,2.11,9.27,.22,.16,pearl)
     petal(kit.tracery,m.edge,6.72,2.11,9.27,.39,.31,slate)
     petal(kit.giltRib,m.bronze,6.72,2.11,9.27,.68,.15,gilt)
-    petal(kit.trefoil,m.glow,6.72,2.11,9.27,.56,.078,i%2?candle:frost)
+    petal(kit.trefoil,m.glow,6.72,2.11,9.27,.56,.078,i%2?candle:ruby)
     petal(cube,m.bronze,16.52,.27,2.62,.95,.54,gilt)
     if(i%2===0){
       petal(kit.archivolt,m.edge,1.58,1.59,6.34,.83,.61,pearl)
@@ -248,7 +248,7 @@ function organ({put,box,kit,m,drum,cube}){
   box(0,75.91,z+7.68,35.91,.26,.75,m.bronze,gilt,0,255)
 }
 
-function screen({layout,put,m,kit,cube,box}){
+function screen({layout,put,m,kit,cube,box,craft}){
   const nave=t=>t?.zone.kind==='nave',rose=t=>t?.zone.kind==='rose'
   function rail(x,h,z,r){
     box(x,h+.97,z,7.6,.17,.31,m.bronze,gilt,r,145)
@@ -260,9 +260,14 @@ function screen({layout,put,m,kit,cube,box}){
   }
   for(const e of [...layout.walls,...layout.arches]){
     const {cell,other,x,z,angle:r,door,gate,port}=e
+    // The eastern tribune crosses the transept. Its own floor and
+    // windows close the upper storey, including above the gate.
+    const tribune=e.h<choir-1&&layout.at(x-.1*e.nx,z-.1*e.nz,choir)?.id===97&&
+      layout.at(x+.1*e.nx,z+.1*e.nz,choir)?.id===97
+    const head=tribune?choir-.81:76
     if(gate||port){
       if(nave(cell)||nave(other)){
-        const top=port?45.48:75.74
+        const top=port?45.48:head-.26
         box(x,(e.h+12+top)*.5,z,bay,top-e.h-11.96,.66,m.stone,ash,r,212)
       }
       continue
@@ -300,10 +305,10 @@ function screen({layout,put,m,kit,cube,box}){
     if(Math.abs(i)===1&&j>=14&&j<=19&&n*e.nx===-i)continue
     if(e.stair&&!door)continue
     const p=front(put,x,h,z,t===cell?r+PI:r)
-    const height=76-h
+    const height=head-h
     const cut=door?8.5:0
     p(cube,m.stone,0,(cut+height)/2,0,7.62,height-cut,.72,slate,0,0,0,260)
-    if(e.nx&&Math.abs(i)>=6){
+    if(!tribune&&e.nx&&Math.abs(i)>=6){
       const q=front(put,x,66,z,t===cell?r:r+PI)
       q(kit.ogive,m.glass,0,0,.41,2.59,8.43,.16,pearl,0,0,0,133)
       q(kit.tracery,m.edge,0,0,.71,2.59,8.43,.21,ash,0,0,0,128)
@@ -320,7 +325,26 @@ function screen({layout,put,m,kit,cube,box}){
     }
     const heightLeft=height-cut
     if(heightLeft<11)continue
-    const bottom=cut+1.92,H=heightLeft-4.17
+    if(t.id===1)continue // The workshop windows rise from the instrument benches.
+    const leaded=!door&&heightLeft>24
+    const bottom=leaded?13.956:cut+1.92,H=height-bottom-2.25
+    if(!door){
+      const a=craft.at(x,h,z,t===cell?r+PI:r)
+      if(leaded){
+        const motif=(Math.abs(i)*3+j)%4
+        if((j+i)%3===0){
+          for(const s of sides)craft.window(a,motif,1.31*s,2.417,.434,2.21,9.628)
+        }else craft.window(a,motif,0,2.417,.434,4.72,10.362)
+        p(cube,m.trim,0,13.414,.519,7.61,.428,1.071,pearl)
+        for(const s of sides){
+          p(kit.clusteredPier,m.edge,3.481*s,0,.66,.312,13.448,.328,ash)
+          for(const y of [.25,2.014,12.693])p(kit.plinth,m.bronze,3.481*s,y,.66,.442,.201,.416,gilt,0,0,0,47)
+        }
+      }
+      p(craft.timber,craft.inlay,0,.822,.433,7.584,1.472,.244,pearl)
+      for(let u=-2;u<=2;u++)craft.panel(a,8,u*1.421,.803,.569,1.377,1.354,pearl,0,0,46)
+      p(cube,m.bronze,0,1.56,.544,7.61,.084,.231,gilt)
+    }
     p(kit.ogive,m.glass,0,bottom,.44,2.77,H,.21,pearl,0,0,0,229)
     p(kit.tracery,m.edge,0,bottom,.84,2.77,H,.38,midnight,0,0,0,207)
     p(kit.archivolt,m.edge,0,bottom,1.12,2.77,H,.64,ash,0,0,0,167)
@@ -345,7 +369,7 @@ function screen({layout,put,m,kit,cube,box}){
     put(kit.ogive,m.ruby,x,63.06,-326.9,2.46,12.2,.24,pearl,PI,0,0,235)
     put(kit.tracery,m.edge,x,63.06,-327.24,2.46,12.2,.29,ash,PI,0,0,230)
   }
-  for(let i=-2.5;i<=2.5;i++){
+  for(let i=-1.5;i<=1.5;i++){
     const x=bay*i
     put(kit.clusteredPier,m.edge,x,street,Z(-.5),.76,30.15,.76,pearl,PI,0,0,201)
     layout.block(x,Z(-.5),.78,.78,30).layer=street
@@ -353,7 +377,7 @@ function screen({layout,put,m,kit,cube,box}){
   put(kit.archivolt,m.edge,0,street,Z(-.5)-.61,3.22,10.42,1.07,pearl,PI,0,0,218)
 }
 
-function stalls({put,kit,m,layout,box,cube,drum,lanterns,flame,roses}){
+function stalls({put,kit,m,layout,box,cube,drum,lanterns,flame,roses,craft}){
   function light(x,y,z){
     put(kit.abacus,m.bronze,x,y,z,.45,.31,.45,gilt,0,0,0,62)
     put(kit.cornerShaft,m.bronze,x,y+.25,z,.128,1.85,.128,brass,0,0,0,94)
@@ -406,9 +430,18 @@ function stalls({put,kit,m,layout,box,cube,drum,lanterns,flame,roses}){
         p(kit.cornerShaft,m.bronze,d*2,0,1.12,.176,4.13,.18,brass)
         p(kit.pinnacle,m.bronze,d*2,4.3,1.12,.19,1.61,.19,gilt)
       }
-      p(kit.tracery,m.plain,0,1.59,.74,2.06,2.59,.12,oak)
-      light(s*4.18,choir,z)
-      layout.block(s*4.18,z,.46,.46,2.54).layer=choir
+      p(craft.timber,craft.inlay,0,.379,.86,3.961,.73,.106,pearl)
+      p(kit.archivolt,m.bronze,0,1.239,-.246,1.723,3.063,.228,brass)
+      p(kit.ogive,m.plain,0,4.291,1.132,2.1,1.472,.164,oak)
+      craft.panel(p,11,0,4.677,1.159,1.162,.795)
+      for(const d of sides){
+        p(kit.giltRib,m.bronze,d*.948,1.135,-.344,.828,2.671,.117,brass)
+        p(craft.timber,craft.inlay,1.91*d,1.297,-.061,.223,.751,1.953,pearl)
+        p(cube,m.bronze,1.91*d,1.661,-.056,.239,.084,1.951,gilt)
+      }
+      const candleX=s*(j>=24.5?6.42:4.18)
+      light(candleX,choir,z)
+      layout.block(candleX,z,.46,.46,2.54).layer=choir
     }
     for(const j of [.5,10.5,12.5]){
       const x=s*3.8,z=Z(j)
@@ -455,10 +488,34 @@ export function buildNave(parts){
     box(0,y+.081,z+run*.5+.016,3.23,.163,.01,m.carpet,0xffffff,0,223)
     box(0,y+.151,z+run*.5+.021,3.35,.023,.021,m.bronze,gilt,0,158)
   }
+  // The long flight is visible all the way from the avenue doorway.
+  // Lantern posts stand on its solid cheeks, outside the carpet and treads.
+  for(const s of sides){
+    const x=stair.width*.5*s
+    const incline=Math.atan2(stair.h-stair.base,stair.length)
+    const length=Math.hypot(stair.h-stair.base,stair.length)
+    for(const lift of [.27,1.22]){
+      put(cube,m.bronze,x,(stair.h+stair.base)*.5+lift,stair.z+stair.length*.5,
+        length,.077,.17,gilt,quarter,0,incline,207)
+    }
+    for(let i=0;i<=stair.count;i+=14){
+      const z=stair.z+stair.length-i*run,y=stair.base+i*.16
+      box(x,y+.758,z,.321,1.661,.321,m.edge,pearl,0,195)
+      for(const lift of [.161,.44,1.204,1.509])box(x,y+lift,z,.451,.102,.451,m.bronze,brass,0,176)
+      put(kit.garnet,m.glow,x,y+1.566,z,.166,.713,.168,i%28?frost:candle,0,0,0,183)
+      for(const d of sides)box(x+.164*d,y+1.863,z,.044,.624,.044,m.bronze,gilt,0,136)
+      put(kit.pinnacle,m.bronze,x,y+2.177,z,.197,.482,.197,brass,0,0,0,161)
+      if(i%28===0)parts.lanterns.push(V(x,y+1.971,z))
+    }
+  }
   for(const s of sides){
     const x=38*s
+    // The last two bays bridge the lateral aisles of the hall below.
+    // Return the side walls onto the vault instead of through the aisle.
     for(const d of sides){
-      box(x+d*3.8,74.09,Z(29.5),.65,44.15,45.69,m.stone,slate,0,133)
+      const edge=x+d*3.8
+      box(edge,74.09,Z(28.5),.65,44.15,30.41,m.stone,slate,0,133)
+      box(edge,85.18,Z(31.5),.65,21.97,15.21,m.stone,slate,0,133)
     }
     box(x,95.68,Z(29.5),7.94,.64,45.72,m.stone,midnight,0,157)
     for(let k=0;k<3;k++){

@@ -16,7 +16,7 @@ const box=vm.createContext({console,structuredClone})
 for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
   vm.runInContext(read(src),box,{filename:src})
 globalThis.SoulGame=box.SoulGame
-const {createJourney}=await import('./dist/rpg.js')
+const {createJourney,restoreCell}=await import('./dist/rpg.js')
 const {fieldEvents}=await import('./dist/field.js')
 const map=buildMap(JSON.parse(read('area.json')))
 const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347)
@@ -116,7 +116,18 @@ for(const [i,[id,slot,key]] of specs.entries()){
 }
 map.blocks.push(...fittings)
 map.index()
-for(const {x,z,layer} of fittings)assert(!map.clear(x,z,.29,0,layer))
+for(const {x,z,layer:y} of fittings){
+  assert(!map.clear(x,z,.29,0,y))
+  // Replaying a pre-decoration save must preserve the cell, deck and yaw.
+  const p={x,y,z,yaw:.73},tile=map.at(x,z,y)
+  assert.equal(restoreCell(map,p),tile)
+  assert.equal(map.at(p.x,p.z,p.y),tile)
+  assert.equal(p.yaw,.73)
+  assert(map.clear(p.x,p.z,.29,0,p.y))
+  const safe={...p}
+  restoreCell(map,p)
+  assert.deepEqual(p,safe)
+}
 console.log('01:',rooms.length+1,'rooms including the arms reserve,',fittings.length,'additional solid fittings.')
 // Check actual placement for authored chests, not just the position calculator.
 run.begin()

@@ -104,6 +104,20 @@ export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
 export const isLord=r=>r.type.includes('Boss')
 
+// Furniture and some gateposts enter the collision index when their
+// district is mounted, after the save and checkpoint have been read.
+export function restoreCell(map,p){
+  const tile=map.at(p.x,p.z,p.y)
+  if(!tile)return
+  if(!map.clear(p.x,p.z,tile.tower?.278:.29,0,p.y)){
+    if(tile.tower)return
+    p.x=tile.x
+    p.z=tile.z
+  }
+  p.y=map.floor(p.x,p.z,false,p.y)
+  return tile
+}
+
 export function createJourney(world,entry,storage,seed){
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
   const zones=W.apply(world,w=>upperGalleries(w,entry,cellarMap,chapel)),maps=[]
@@ -249,15 +263,7 @@ export function createJourney(world,entry,storage,seed){
         const map=area(at.zone)
         restoreGates(at)
         if(!p||![p.x,p.y,p.z,p.yaw].every(Number.isFinite))return false
-        const tile=map.at(p.x,p.z,p.y)
-        if(!tile)return false
-        // A new banister can occupy a previously valid point. Keep the same room and cell.
-        if(!map.clear(p.x,p.z,.278,0,p.y)){
-          if(tile.tower)return false
-          p.x=tile.x;p.z=tile.z
-        }
-        p.y=map.floor(p.x,p.z,false,p.y)
-        return true
+        return !!restoreCell(map,p)
       }
       if(!valid(data.checkpoint,state.checkpoint)||!valid(data.place,state))throw Error('存档地点无效')
       s=G.migrate(data.state)

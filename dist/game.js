@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {fieldEvents} from './field.js'
-import {G,createJourney,slot,hasSave,eraseSave} from './rpg.js'
+import {G,createJourney,slot,hasSave,eraseSave,restoreCell} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {ambience} from './sound.js'
@@ -172,7 +172,7 @@ async function boot(){
     mount(area)
     vista=null
     yaw=saved.yaw
-    const entry=map.at(saved.x,saved.z,saved.y)
+    const entry=saved===trip.place?restoreCell(map,saved):map.at(saved.x,saved.z,saved.y)
     const lookout=map.survey&&entry===entry?.zone.center&&map.survey.views[entry?.id]
     pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
     if(map.area.id===1){

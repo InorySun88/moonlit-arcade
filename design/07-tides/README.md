@@ -1,8 +1,10 @@
 # 07　地下水脉
 
-[全城方位](../castle-atlas.html) · [首访与门禁](scheme.svg) · [逐室平面](routes.svg) · [剖面](structure.svg) · [场景与构件](study.png) · [施工坐标](construction.md) · [实机验收](acceptance.md)
+**[117 间逐室图册](index.html) · [本轮实机验收](five-views.md)**
 
-[![逆潮闸北望水轮](review/w0.jpg)](review/0.jpg)
+[全城方位](../castle-atlas.html) · [首访与门禁](scheme.svg) · [逐室平面](routes.svg) · [剖面](structure.svg) · [场景与构件](study.png) · [施工坐标](construction.md) · [早期预览记录](acceptance.md)
+
+图册可离线查看。每间都能对照设计稿、游戏俯视、四向和改造前后的入室画面。推荐从[配重武库](index.html#7)、[鲸骨暗河](index.html#109)、[溢流渠](index.html#82)、[鳞甲藏兵室](index.html#91)和[沉钟湖](index.html#52)看起。
 
 从酒窖出闸，水轮正对着门。右手能看见轮下守军，左手的锈闸却只能从背面打开。顺着左墙的灯走进泵房，沿沉井西梯下到盐晶滩。鲸的两排肋骨从暗河里拱起，脊骨一直指向送葬的水道。再见到薄荷色的灯时，它们已挂在一艘没有摆渡人的船上。
 
@@ -22,7 +24,7 @@
 
 | B29　鲸骨暗河 | B23　送葬桥 |
 |---|---|
-| [![鲸骨下的石道](review/w109.jpg)](review/w14.jpg) | [![西侧葬船](review/w108.jpg)](review/w107.jpg) |
+| [![鲸骨暗河设计五视图](109.webp)](index.html#109) | [![送葬桥设计五视图](108.webp)](index.html#108) |
 
 ## 回程和门禁
 

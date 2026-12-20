@@ -3,6 +3,11 @@ import {PI,tau,sin,cos,V,grid} from './geometry.js'
 import {front} from './outer-gate.js'
 import {wallFittings} from './outer-fittings.js'
 import {buildVotives} from './votive.js'
+import {ruby,overflow} from './cellar-decanter.js'
+import {workshop} from './cellar-workshop.js'
+import {banquet} from './cellar-banquet.js'
+import {stores} from './cellar-stores.js'
+import {craft} from './cellar-craft.js'
 import {fittings} from './avenue-plan.js'
 import {avenueFoundations} from './avenue-foundations.js'
 import {skyline} from './avenue-skyline.js'
@@ -14,10 +19,38 @@ const fire=new T.Color(4.6,1.61,.37),ice=new T.Color(.34,1.92,2.86),red=new T.Co
 const roof=z=>z.height<0?6.92:z.type.includes('Boss')?12.7:z.district===3?7.7:8.26
 const tint=z=>[wine,wine,blue,jade,0x62243b,wine,blue][z.district]
 
+// The casks come from 03. Their stamped heads, bottle labels, copper hoops
+// and pressing tools continue from the wharf to the Avenue receiving rooms.
+const stock={
+  3:'pikes',4:'blades',6:'pikes',7:'tools',9:'vestments',10:'bolts',11:'standard',13:'strongbox',14:'pikes blades',
+  23:'blades',28:'rig',30:'ledger',32:'barrels crates',45:'standard standard',54:'bolts shears',57:'vestments',
+  16:'pikes',17:'score',18:'score votives',19:'taperTree',21:'score',22:'rig',24:'tools',26:'score',27:'flowers',
+  31:'score books',33:'score',36:'vestments',37:'flowers',39:'leftSettle',40:'score ledger',41:'bank',47:'standard flowers',
+  49:'score',50:'bolts',51:'scales',55:'cot bottles',84:'goldFire',85:'chart',
+  100:'register',101:'crates',102:'forge tools',103:'strongbox',104:'spanners',106:'cot',107:'bolts',108:'rig',
+  116:'register',121:'pikes',122:'blades',123:'altar',124:'blades',125:'cot',129:'rightSettle',133:'ledger',134:'bank',
+  137:'taperTree',138:'tools',139:'register',141:'picks',142:'seals',143:'books',144:'register',146:'votives',147:'taperTree',
+  152:'flowers',153:'leftSettle',154:'bolts',155:'oval',156:'silversmith',157:'casket',159:'vestments',160:'pans',
+  161:'cordial',166:'vestments',169:'score',170:'books',173:'flowers',174:'leftSettle',175:'score',183:'planks',184:'crates',
+  186:'rightSettle',187:'leftSettle',188:'windlass',192:'score',193:'casket',194:'books',195:'windowDesk',196:'votives',
+  29:'cellar decanters',46:'royalFire altar',63:'vault',64:'taperTree',65:'safe',66:'crates trio',68:'barrels',
+  202:'barrels scales',203:'barrels trio barrels barrels',204:'ledger cellar',206:'libation votives',207:'windlass bracedTun',
+  211:'trio windlass',212:'hoops barrels',216:'cot',217:'keys',218:'bank',219:'cellar decanters',
+  228:'winepress trio',230:'bracedTun',231:'spanners windlass',232:'towels',235:'rig',236:'cellar bottles',
+  237:'pans trio',238:'scales',239:'china',240:'decanters',241:'bottles',242:'roseTuns',243:'trio cellar',
+  244:'books',245:'cot towels',248:'votives',249:'taperTree',250:'register',251:'libation',253:'votives',
+  255:'altar taperTree',256:'votives',257:'bolts',258:'standard',259:'taperTree',261:'vault',262:'seals',
+  265:'crates',266:'bottles',267:'scales',
+  271:'blades',274:'pikes',275:'blades',276:'forge',277:'safe',278:'cot',279:'tools',285:'seals',288:'altar',289:'blades',
+  290:'ledger',291:'standard',292:'windlass',294:'royalFire',295:'keys',296:'pikes',300:'blades',301:'vault',
+  303:'chart',306:'ledger',307:'votives',308:'forge',309:'tools',310:'register',311:'score',313:'silversmith',
+  318:'score',319:'altar',321:'windlass',322:'spanners',323:'scales',325:'chart',326:'books',327:'chart',333:'vault',335:'ledger'
+}
+
 // Ground-level rooms form two continuous street fronts. Cut the doors from
 // the very edges used by collision, including the flights below street level.
-function precinct(parts){
-  const {layout,m,kit:k,box,put,cube,cap,plane,drum,disc,ring,arch,lanterns,candles}=parts
+function precinct(parts,service){
+  const {layout,m,kit:k,box,put,cube,cap,drum,disc,ring,arch,lanterns,candles}=parts
   const build=wallFittings(parts),bays=new Map()
   const column=(p,x,y,z,r,h)=>{
     p(k.clusteredPier,m.edge,x,y,z,r,h,r,ash,0,0,0,58)
@@ -27,12 +60,27 @@ function precinct(parts){
   function flame(p,s,y,light){
     p(k.lampBell,m.bronze,s,y,.76,.84,.83,.84,brass)
     p(k.garnet,m.glow,s,y+.175,.76,.121,.492,.121,light)
-    p(cube,m.bronze,s,y-.083,.54,.093,.11,.57,gold)
+    p(cube,m.bronze,s,y+.028,.528,.12,.094,.67,gold)
   }
   function door(e){
     const {angle,x,z,h,cell,other,gate}=e,p=front(put,x,h,z,angle)
-    if(e.promenade||e.stair)return
+    if(e.promenade)return
     const a=cell.zone,b=other.zone
+    if(e.stair){
+      // Step the ceiling with the stairs. Close the gap between consecutive
+      // vaults without placing a wall across the rising half of a tread.
+      if(a.district===4||b.district===4){
+        const low=roof(cell.h<other.h?a:b)-4.48,high=roof(cell.h>other.h?a:b)
+        p(cube,m.stone,0,(low+high)/2,0,7.63,high-low+.13,.47,slate)
+        p(cube,m.edge,0,low,0,7.63,.33,.69,ash)
+        for(const s of sides){
+          p(cube,m.stone,s*2.99,low/2-2,0,1.67,low+4,.56,slate)
+          column(p,s*2.17,-3.22,0,.27,low+3.19)
+          for(const face of sides)flame(front(put,x,h,z,angle+(face<0?PI:0)),s*2.19,.16,fire)
+        }
+      }
+      return
+    }
     const enclosed=a.inside||b.inside
     if(!enclosed&&!gate&&a.district===b.district)return
     const top=Math.max(a.inside?roof(a):0,b.inside?roof(b):0)
@@ -77,8 +125,11 @@ function precinct(parts){
       for(const s of sides)flame(p,s*2.55,1.9,fire)
       continue
     }
-    const top=Math.max(a.inside?a.height+roof(a):h+1.08,b?.inside?b.height+roof(b):h+1.08)
-    const high=a.inside||b?.inside
+    // Only the gallery edges inside the shaft are open to the three storeys.
+    const well=Math.abs(x+30.4)<=11.41&&Math.abs(z+136.8)<=11.41
+    const vault=a.district===4&&!well
+    const top=Math.max(a.inside||vault?a.height+roof(a):h+1.08,b?.inside?b.height+roof(b):h+1.08)
+    const high=a.inside||b?.inside||vault
     const support=!other&&base>=0&&base<=.1?4.8:.62
     const H=top-base+support
     box(x,top-H/2,z,7.61,H,high?.72:.52,m.stone,high?slate:ash,angle,high?132:88)
@@ -113,7 +164,7 @@ function precinct(parts){
           if(!lit)flame(q,2.73,1.77,t.h<0?fire:ice)
         }
       }
-      if(!fittings[t.id]||t.mirror||t.bolt||t.returnMirror||t.steps||t===zone.shrine)continue
+      if(!(fittings[t.id]||stock[t.id])||t.mirror||t.bolt||t.returnMirror||t.steps||t===zone.shrine)continue
       if(!bays.has(t.id))bays.set(t.id,[])
       bays.get(t.id).push({x,z,r,t,nx:-nx*sign,nz:-nz*sign})
     }
@@ -130,7 +181,7 @@ function precinct(parts){
       for(let i=0;i<len;i++){
         const u=(i-(len-1)/2)*7.6
         const e=front(put,x+(north?0:u),y,z+(north?u:0),north?0:PI/2)
-        e(arch,m.edge,0,h-2.55,0,width*1.13,.61,1.11,ash)
+        e(arch,m.edge,0,h-2.55,0,width*.986,.55,1.11,ash)
         for(const side of sides)e(cube,m.bronze,side*width*3.31,h-1.62,0,.15,3.27,.15,brass)
       }
       if(cells.length>=4){
@@ -152,19 +203,35 @@ function precinct(parts){
     }
     if(a.shrine){
       const t=a.shrine
-      put(disc,m.seal,t.x,t.h+.014,t.z,2.31,2.31,1,bone,0,-PI/2)
+      put(disc,m.seal,t.x,t.h+.016,t.z,2.31,2.31,1,bone,0,-PI/2)
       candles(t.x-2.48,t.h,t.z+.56,6,.26)
     }
     const list=bays.get(id)
     if(!list)continue
-    for(const [i,key] of fittings[id].entries()){
-      const {x,z,r,t,nx,nz}=list[(Math.floor(i*list.length/fittings[id].length)+id)%list.length]
-      const {meshes,size,light}=build(key)
-      const scale=Math.min(1.5,4.59/size.x,4.36/size.y,2.14/size.z)
-      const d=.62+size.z*scale*.5,X=x+nx*d,Z=z+nz*d
-      for(const {g,mat,tint} of meshes)put(g,mat,X,t.h,Z,scale,scale,scale,tint,r,0,0,32)
-      layout.block(X,Z,(nz?size.x:size.z)*scale*.46,(nx?size.x:size.z)*scale*.46,size.y*scale).layer=t.h
-      if(light)lanterns.push(V(X+light.x*scale,t.h+light.y*scale,Z+light.z*scale))
+    const own=(fittings[id]||[]).slice(0,list.length)
+    const extra=stock[id]?.split(' ')||[]
+    const count=Math.min(own.length+extra.length,list.length)
+    for(let i=0;i<count;i++){
+      const {x,z,r,t,nx,nz}=list[(Math.floor(i*list.length/count)+id)%list.length]
+      let size,scale
+      if(i<own.length){
+        const item=build(own[i])
+        size=item.size
+        scale=Math.min(1.5,4.59/size.x,4.36/size.y,2.14/size.z)
+        const p=front(put,x,t.h,z,r),d=.62+size.z*scale*.5
+        for(const {g,mat,tint} of item.meshes)p(g,mat,0,0,d,scale,scale,scale,tint,0,0,0,28)
+        if(item.light)lanterns.push(V(x+nx*d,t.h+item.light.y*scale,z+nz*d))
+      }else{
+        const key=extra[i-own.length],g=service.make(key,stores[key]||banquet[key]||craft[key])
+        if(!g.boundingBox)g.computeBoundingBox()
+        size=g.boundingBox.getSize(V())
+        const mid=g.boundingBox.getCenter(V()),lo=g.boundingBox.min
+        scale=Math.min(1.35,5.36/size.x,4.77/size.y,2.14/size.z)
+        service.draw(front(put,x,t.h,z,r),g,-mid.x*scale,-lo.y*scale,.62-lo.z*scale,scale,scale,scale,27)
+        if(y<0)lanterns.push(V(x+nx*2,t.h+2.83,z+nz*2))
+      }
+      const d=.62+size.z*scale*.5
+      layout.block(x+nx*d,z+nz*d,(nz?size.x:size.z)*scale*.46,(nx?size.x:size.z)*scale*.46,size.y*scale).layer=t.h
     }
   }
 }
@@ -173,6 +240,8 @@ function precinct(parts){
 // The hanging brass badge is visible looking south from the chapel.
 function eagle({put,kit:k,cube,cap,m,arch,drum,ring}){
   const h=17.92
+  put(ring,m.bronze,0,h+.019,-152,3.05,3.05,.52,gold,0,PI/2)
+  put(k.star,m.bronze,0,h+.027,-152,1.21,2.79,.31,gold,0,-PI/2)
   for(const s of sides){
     const p=front(put,0,0,-152+3.76*s,s>0?0:PI)
     p(arch,m.edge,0,9.6,0,1.34,1.74,1.48,bone,0,0,0,361)
@@ -187,8 +256,9 @@ function eagle({put,kit:k,cube,cap,m,arch,drum,ring}){
       for(let i=0;i<3;i++){
         const x=j*(15.2+i*13.54)
         p(k.clusteredPier,m.stone,x,-5,0,1.78,h+4.47,1.98,ash,0,0,0,266)
-        p(arch,m.edge,x+6.77*j,7.68,0,1.89,2.13,1.48,bone,0,0,0,301)
-        p(k.spandrel,m.stone,x+6.77*j,7.61,0,5.93,8.18,1,slate,0,0,0,249)
+        const stair=s<0&&i===1
+        p(arch,m.edge,x+6.77*j,7.68,0,1.89,stair?1.32:2.13,1.48,bone,0,0,0,301)
+        p(k.spandrel,m.stone,x+6.77*j,7.61,0,5.93,stair?5.07:8.18,1,slate,0,0,0,249)
       }
       // Piers sit beyond each lip so one can cross the bridge uninterrupted.
       p(k.clusteredPier,m.stone,8.5*j,h,.87,.832,11.7,1,bone,0,0,0,340)
@@ -196,8 +266,11 @@ function eagle({put,kit:k,cube,cap,m,arch,drum,ring}){
       p(k.pennon,m.cloth,8.5*j,h+2.27,1.89,1.5,8.92,.75,s*j<0?wine:blue,0,0,0,227)
     }
     p(arch,m.edge,0,26.67,1,2.51,2.36,1.24,bone,0,0,0,340)
-    p(cube,m.edge,0,h-.46,0,113.81,1.04,1.68,ash,0,0,0,344)
-    p(cube,m.bronze,0,h-1.07,.51,113.81,.24,.78,gold,0,0,0,344)
+    // Leave two notches in the north cornice for the flights to Bridle Court.
+    for(const [x,w] of s>0?[[0,113.81]]:[[0,71.88],[-48.49,16.8],[48.49,16.8]]){
+      p(cube,m.edge,x,h-.46,0,w,1.04,1.68,ash,0,0,0,344)
+      p(cube,m.bronze,x,h-1.07,.51,w,.24,.78,gold,0,0,0,344)
+    }
     p(k.crownMark,m.bronze,0,15.13,.99,1.91,1.91,.21,gold,0,0,0,188)
     p(ring,m.bronze,0,35.45,1.02,4.92,4.92,2.42,gold,0,0,0,376)
     p(k.sun,m.glow,0,35.45,1.11,1.68,2.09,.27,fire,0,0,0,376)
@@ -207,23 +280,23 @@ function eagle({put,kit:k,cube,cap,m,arch,drum,ring}){
   }
   for(const s of sides)for(const u of [9,13,17]){
     const x=s*53.2,z=7.6*(1-u)
-    put(k.pinnacle,m.edge,x,5.7,z,2.71,11,2.72,slate,0,0,PI,195)
+    put(k.pinnacle,m.edge,x,14.84,z,2.71,5.33,2.72,slate,0,0,PI,195)
     put(drum,m.edge,x,14.11,z,3.52,.55,3.52,bone,0,0,0,186)
-    put(cap,m.bronze,x,3.34,z,.65,5.79,.69,brass,0,PI,0,188)
+    put(cap,m.bronze,x,9.71,z,.65,1.43,.69,brass,0,PI,0,188)
   }
 }
 
-function march(parts){
+function march(parts,{underfoot}){
   const {m,kit:k,put,box,plane,drum,ring,disc,cube,lanterns,candles,roses}=parts
-  const flat=(g,mat,x,y,z,w,d,c,r=0,far=121)=>put(g,mat,x,y,z,w,d,1,c,r,-PI/2,0,far)
+  const flat=(g,mat,x,y,z,w,d,c,r=0,far=121)=>put(g,underfoot(mat),x,y,z,w,d,g===k.star?.21:1,c,r,-PI/2,0,far)
   // A pair of continuous gilded channels leads from the hinges to the stair.
-  flat(plane,m.carpet,0,.007,-113.99,3.64,250.74,wine,0,285)
+  flat(plane,m.carpet,0,.007,-116.12,3.64,255,wine,0,285)
   for(const s of sides){
     for(const [x,w,c] of [[1.82,.16,gold],[1.98,.033,bone],[2.23,.085,brass]])
-      flat(plane,m.bronze,x*s,.014,-113.99,w,250.74,c,0,283)
+      flat(plane,m.bronze,x*s,.014,-116.12,w,255,c,0,283)
     for(let i=0;i<=32;i++){
       const z=-7.6*i
-      flat(k.star,m.bronze,s*2.23,.026,z,.218,.42,gold)
+      flat(k.star,m.bronze,s*2.23,.022,z,.218,.42,gold)
       flat(k.star,m.glow,s*1.8,.024,z,.072,.108,fire)
     }
     // The pool is shallow enough to wade, with a cutout for each side door.
@@ -238,13 +311,18 @@ function march(parts){
     for(const u of [1,4,7,10,16,18,24,28,31,33]){
       const x=10.74*s,z=7.6*(1-u)+1.81
       const p=front(put,x,0,z,-s*.52)
-      const c=s<0?wine:blue
+      const c=s<0?0xff8876:0x8acfff
       p(drum,m.edge,0,.89,0,.61,1.78,.61,slate,0,0,0,105)
-      p(drum,m.bronze,0,7.3,0,.095,14.6,.095,gold,0,0,0,151)
+      p(cube,m.bronze,0,7.3,-.09,.133,14.6,.133,gold,0,0,0,151)
       p(k.pinnacle,m.bronze,0,14.46,0,.31,1.46,.32,gold,0,0,0,162)
       p(cube,m.bronze,0,13.35,0,3.28,.148,.15,gold,0,0,0,157)
       p(k.pennon,m.cloth,0,4.13,.06,1.37,9.15,.63,c,0,0,0,164)
-      p(s<0?k.crownMark:k.dialRim,m.bronze,0,9.2,.13,.93,1.61,.15,gold,0,0,0,134)
+      p(s<0?k.crownMark:k.dialRim,m.bronze,0,s<0?8.28:9.26,.17,.96,s<0?1.66:1.07,.15,gold,0,0,0,134)
+      p(k.star,m.bronze,0,6.88,.17,.23,.86,.17,gold,0,0,0,125)
+      for(const j of sides){
+        p(cube,m.bronze,1.18*j,9.51,.151,.043,7.52,.041,brass,0,0,0,129)
+        if(s>0)p(cube,m.bronze,.17*j,9.59,.195,.086,j<0?.6:.91,.067,gold,0,0,-j*.55,124)
+      }
       p(k.garnet,m.glow,0,1.49,0,.28,1.51,.28,s<0?fire:ice)
       lanterns.push(V(x,2.19,z))
     }
@@ -259,25 +337,31 @@ function march(parts){
       roses(x*s,31.39,-304.41,1.43,18)
     }
   }
-  for(const u of [2,9,14,17,26,32]){
+  for(const u of [2,9,17]){
     const z=7.6*(1-u),r=u===17?3.38:1.53
     flat(disc,m.seal,0,.025,z,r,r,bone)
     flat(ring,m.bronze,0,.024,z,r,r,gold)
     for(let i=0;i<12;i++)flat(k.star,m.bronze,r*1.14*sin(i*PI/6),.039,z+r*1.14*cos(i*PI/6),.091,.218,gold,-i*PI/6)
   }
-  // One cavalry standard snapped across the Queen's empty stirrup.
+  // The paired swords stand on the two banks outside the riding lane.
   for(const s of sides){
-    const p=front(put,6.31*s,0,-130,-s*.36)
-    p(k.brokenBlade,m.edge,0,1.24,0,4,12,.41,bone,0,0,s*.19,146)
-    p(k.bladeTip,m.bronze,0,1.38,.11,4,12,.37,gold,0,0,s*.19,141)
-    p(drum,m.bronze,0,1.01,0,.86,2,.86,brass)
+    const p=front(put,9.51*s,0,-126.2,-s*.36)
+    p(k.brokenBlade,m.bronze,0,1.58,0,5,11,.47,gold,0,0,-s*.083,146)
+    p(k.bladeTip,m.bronze,-.059*s,.89,.01,5,11,.47,gold,0,0,-s*.083,146)
+    p(cube,m.edge,s*.37,6.17,.091,.37,8.53,.11,bone,0,0,-s*.083,145)
+    p(cube,m.bronze,0,3.02,.12,4.44,.38,.54,gold,0,0,0,145)
+    p(k.sun,m.bronze,0,3,.52,1.02,1.02,.66,brass,0,0,0,145)
+    p(k.star,m.glow,0,3,.57,.29,.65,.27,fire,0,0,0,114)
+    p(drum,m.bronze,0,1.01,0,.86,2,.86,slate)
     p(ring,m.bronze,0,1.18,0,1.88,1.89,1,gold)
+    for(const h of [.19,1.73,1.95])p(drum,m.bronze,0,h,0,.99,.13,.99,gold)
+    p(k.crownMark,m.bronze,0,.54,.96,.57,.82,.19,gold)
     p(drum,m.glow,0,1.54,.04,.33,1.09,.47,fire)
   }
   avenueMonuments(parts)
 }
 
-function libations({layout,m,kit:k,cube,put,box,drum,cap,arch,ring,plane,lanterns}){
+function libations({layout,m,kit:k,cube,put,box,drum,disc,arch,ring,lanterns},{underfoot}){
   // Red and gold freight rails lead between the intake, well and north exit.
   for(const id of [202,203,205,29,206,207,208,66]){
     const a=layout.zones.get(id)
@@ -287,37 +371,59 @@ function libations({layout,m,kit:k,cube,put,box,drum,cap,arch,ring,plane,lantern
       if(cross?t.u!==22:t.v!==44)continue
       const p=front(put,t.x,t.h,t.z,cross?PI/2:0)
       for(const s of sides){
-        p(cube,m.bronze,s*.85,.04,0,.09,.077,7.6,gold)
-        for(let i=-2;i<=2;i++)p(cube,m.trim,s*.855,.025,i*1.5,.38,.056,.29,ash)
+        p(cube,underfoot(m.bronze),s*.85,.04,0,.09,.077,7.6,gold)
+        for(let i=-2;i<=2;i++)p(cube,underfoot(m.trim),s*.855,.025,i*1.5,.38,.056,.29,ash)
       }
     }
   }
   const x=-30.4,z=-136.8
   const p=front(put,x,-40.32,z)
-  p(cube,m.stone,0,31.47,0,61,1.82,52,iron)
-  p(k.winePan,m.bronze,0,1.33,0,10.91,4.71,10.91,brass)
-  p(drum,m.tide,0,1.16,0,10.47,.08,10.47,wine)
-  p(k.carafe,m.ruby,0,8,0,.498,.412,.498,new T.Color(1.62,.116,.23),0,0,0,112)
-  for(let i=0;i<12;i++){
-    const a=tau*i/12
-    p(k.carafeRib,m.bronze,0,8,0,.5,.412,.5,gold,a)
-    if(i%3)continue
-    p(drum,m.bronze,6.23*sin(a),22.16,6.23*cos(a),.121,17.21,.121,brass)
-    p(k.garnet,m.glow,8.42*sin(a),14.43,8.42*cos(a),.28,1.39,.28,red,a)
-    p(k.clusteredPier,m.stone,10.35*sin(a+PI/4),-3.11,10.35*cos(a+PI/4),1.31,34,1.3,slate)
+  // The same liquid and ribs as 03. See the feed from B3, the fill line
+  // from B6 and the spout and receiving tray from B9.
+  p(cube,m.stone,0,34.15,0,38.08,.63,38.08,iron)
+  p(k.winePan,m.edge,0,1.33,0,10.91,4.71,10.91,ash)
+  p(disc,m.tide,0,1.24,0,10.47,10.47,1,red,0,-PI/2)
+  const glass=ruby(m.tide,40.32-10.4-.49*22)
+  p(k.carafe,glass,0,10.4,0,.277,.49,.277,bone)
+  const jet=grid(12,11,(u,v)=>{
+    const a=tau*u,r=.18+.25/(1+9*v)
+    return [sin(a)*r,9.7-v*8.51,cos(a)*r,u,Math.sqrt(v)]
+  },true)
+  p(jet,overflow(m.tide),0,0,0,1,1,1,red)
+  const band=new T.CylinderGeometry(1,1,1,32)
+  for(const [h,r,d] of [[.98,11,.35],[9.99,.64,.82],[10.6,.83,.33],[19.12,4.21,.39],[23.11,4.25,.45],
+    [29.2,1.47,.59],[32.3,1.46,4.4],[30.77,1.75,.32],[33.36,2.68,.91]]){
+    p(band,m.bronze,0,h,0,r,d,r,brass)
+    p(ring,m.bronze,0,h+d/2,0,r,r,1.14,gold,0,PI/2)
   }
-  for(const [h,r] of [[8,2.01],[13.4,7.35],[15,7.49],[24,1.75],[26,3.1]]){
-    p(ring,m.bronze,0,h,0,r,r,1.73,gold,0,PI/2)
+  for(let i=0;i<16;i++){
+    const a=tau*i/16,f=front(put,x,-40.32,z,a)
+    f(k.carafeRib,m.bronze,0,10.4,0,.278,.49,.278,gold)
+    for(const y of [19.12,23.11]){
+      f(k.sun,m.bronze,0,y,4.29,.39,.41,.37,gold)
+      f(k.garnet,m.glow,0,y-.11,4.33,.075,.23,.09,fire)
+    }
+    f(k.vineCrest,m.bronze,0,23.34,4.18,.71,1.74,.23,brass,0,-.29)
+    if(i%4)continue
+    f(drum,m.bronze,0,28.36,4.18,.163,11.32,.163,brass)
+    f(k.garnet,m.glow,0,27.93,4.18,.31,1.63,.29,red)
+    f(k.clusteredPier,m.stone,6.79,-3.11,6.79,1.11,37,1.11,slate)
+    for(const y of [3.41,16.85,30.29]){
+      f(arch,m.edge,0,y,6.79,1.98,.85,1.13,ash)
+      f(k.vineCrest,m.bronze,0,y+1.26,7.36,1.41,2.27,.1,gold)
+      for(const s of sides){
+        f(k.lampBell,m.bronze,6.78*s,y-.71,7.98,1.9,1.63,1.98,brass)
+        f(k.garnet,m.glow,6.78*s,y-.25,7.98,.18,.86,.17,fire)
+      }
+    }
   }
-  p(drum,m.glow,0,4.61,0,.234,6.91,.234,red)
-  p(cap,m.glow,0,1.88,0,.79,1.32,.79,red)
   for(const t of layout.tiles.values()){
-    if(t.zone.district!==4||t.zone.inside||t.cut||t.steps)continue
+    if(t.zone.district!==4||t.zone.inside)continue
     const dx=t.x-x,dz=t.z-z
     const well=Math.max(Math.abs(dx),Math.abs(dz))<=15.3
-    if(!well)box(t.x,t.h+7.1,t.z,7.63,.45,7.63,m.stone,iron)
+    if(!well)box(t.x,t.h+6.92,t.z,7.63,.49,7.63,m.stone,iron)
     if(well&&Math.abs(dx)>14.9&&Math.abs(dz)<10){
-      const a=front(put,t.x,t.h,t.z,dx>0?PI/2:-PI/2)
+      const a=front(put,t.x-Math.sign(dx)*3.59,t.h,t.z,dx>0?PI/2:-PI/2)
       a(arch,m.edge,0,3.4,0,1.06,.78,1.11,ash)
       for(const side of sides){
         a(k.clusteredPier,m.stone,side*3.42,0,0,.271,3.58,.271,ash)
@@ -333,9 +439,10 @@ export function buildAvenue(parts){
   skyline({...parts,approach:true})
   avenueFoundations(parts)
   eagle(parts)
-  precinct(parts)
-  march(parts)
-  libations(parts)
+  const service=workshop(parts)
+  precinct(parts,service)
+  march(parts,service)
+  libations(parts,service)
   buildVotives(parts)
 }
 

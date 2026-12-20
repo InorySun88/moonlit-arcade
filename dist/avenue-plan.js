@@ -106,7 +106,7 @@ latch(21,34,'止乐门','Silent Gate')
 // The same vertical line at u=21 carries the freight vault, the Queen’s road
 // and this walk. The two high landings point south to 01's reserved stations.
 section=3
-room(78,-2,21,5,1,4,'鹰门冠梁','Eagle Crown','通道','+eagle')
+room(78,-2,21,5,1,4,'鹰门冠梁','Eagle Crown')
 room(80,-7,21,5,1,4,'西翼垛道','West Battlement')
 room(81,3,21,5,1,4,'东翼垛道','East Battlement')
 room(82,-7,18,1,3,4,'断剑墙','Wall of Swords','通道','+spears')
@@ -495,7 +495,7 @@ export function installAvenue(zones,arches,block){
     z.district=district[z.id]
     z.inside=halls.has(z.id)
     z.center=z.cells[Math.floor(z.w/2)*z.d+Math.floor(z.d/2)]
-    if(z.type==='休息'||!z.id)z.shrine=z.center
+    if(z.type==='休息'||!z.id)z.shrine=z.id===67?z.cells[1]:z.center
   }
   const seals=latches.map(l=>{
     const edge=arches.find(({cell,other})=>cell.id===l.a&&other.id===l.b||cell.id===l.b&&other.id===l.a)

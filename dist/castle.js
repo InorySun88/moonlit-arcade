@@ -916,10 +916,15 @@ export function buildCastle(scene,layout,kit,lights){
     // The sealed stone roof of the cellar separates the two sets of
     // foundations. The only opening is the matching Eagle postern.
     const cellar=!region&&plane< -8&&pos.z< -380
+    const underStreet=region===1&&!stage.value&&plane< -11
+    const inStreet=region===1&&!stage.value&&plane>=0&&pos.z> -370
     for(const {obj} of batches)obj.count=0
     for(const cell of sectors){
       if(avenue&&cell.arena!==!!stage.value)continue
       if(layout.vintage&&cell.city&&plane< -28)continue
+      // The covered stair turns under a continuous ceiling at B3. Keep
+      // its upper lip and the entire shaft, even in a reflected view.
+      if(underStreet&&cell.bounds.min.y>3||inStreet&&cell.bounds.max.y< -12)continue
       if(cellar&&(cell.city||cell.bounds.min.y>plane+24))continue
       if((cell.x-pos.x)**2+(cell.z-pos.z)**2>cell.r2)continue
       // Small movements reuse this prefix. Keep a padded frustum, nearby

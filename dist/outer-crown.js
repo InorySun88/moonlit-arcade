@@ -56,7 +56,7 @@ export function towers({layout,m,kit,put,box,cube,disc,ring,cap,arch,lanterns}){
         const x=s*(w+.12)
         p(kit.clusteredPier,m.stone,x,27,.16,1.15,y-27,1.46,lead,502)
         p(kit.abacus,m.edge,x,y-rise-3.21,.34,1.28,1.61,1.38,quartz,372)
-        p(cap,m.edge,x,23,.16,1.69,8.14,1.71,slate,353,0,PI)
+        if(outside||u)p(cap,m.edge,x,23,.16,1.69,8.14,1.71,slate,353,0,PI)
       }
       p(kit.escutcheon,m.bronze,0,y-3.13,.92,1.15,2.37,.34,brass,311)
       p(kit.sun,m.glow,0,y-1.93,1.096,.62,.81,.27,ice,323)
@@ -72,7 +72,7 @@ export function towers({layout,m,kit,put,box,cube,disc,ring,cap,arch,lanterns}){
     const p=stonework(x,z+offset,angle+PI)
     const east=t.v>46,n=Math.abs(2*t.u+3*t.v+nx+2*nz)
     const thin=t.zone.span||t.id===494
-    const bottom=thin?h-2.68:Math.abs(x)<104&&z< -418?26:-33
+    const bottom=thin?h-2.68:(!outside||Math.abs(x)<104)&&z< -418?26:-33
     p(cube,m.stone,0,(h+bottom)*.5-.42,0,7.61,h-bottom,.87,stone,498)
     for(const y of [.49,1.54,2.39]){
       p(cube,m.edge,0,h-y,0,7.68,.296,1.29,y===1.54?slate:bone,339)
@@ -90,9 +90,7 @@ export function towers({layout,m,kit,put,box,cube,disc,ring,cap,arch,lanterns}){
         p(kit.archivolt,m.edge,-.53,h-25,.78,1.47,17.71,.36,stone,264)
         for(const s of sides)p(kit.slit,m.glow,-.53+s*.5,h-24.54,.67,.312,11,.14,n%4?gold:ice,316)
       }else{
-        // On the Avenue side the Stairs of Honour rise under this corbel.
-        // Keep its upper seat fixed and the point above the walking surface.
-        const drop=!outside&&layout.at(x+nx,z+offset+nz)?.id===59?4.47:8.93
+        const drop=outside?8.93:5.32
         p(cap,m.edge,3.12,bottom+.465-drop/2,.91,1.76,drop,1.81,slate,381,0,PI)
         p(kit.ogive,m.trim,-.77,h-24,.52,1.44,18,.16,iron,247)
         p(kit.lancetHood,m.edge,-.77,h-14.6,.81,1.71,8.87,.41,east?bone:lead,245)

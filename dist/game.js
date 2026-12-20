@@ -168,6 +168,9 @@ async function boot(){
       if(entry?.id===0)pitch=.11
       if([1,20,43,69,70,78,80,81].includes(entry?.id)&&cos(yaw)>.4)pitch=.22
       if(entry?.zone?.district===4)pitch=-.035
+      if([205,213].includes(entry?.id))pitch=-.21
+      if([224,227,254,260].includes(entry?.id))pitch=.28
+      if([86,87,92,93,270,302].includes(entry?.id))pitch=.19
     }
     heading=PI-yaw;shoulder=.384;boom=1
     // These areas index furnishings during mount, after save validation.
@@ -806,13 +809,15 @@ async function boot(){
         }
       }
       if(!cell&&area.avenuePlan){
-        cell=area.avenuePlan.seals.find(g=>g.a===zone.id)?.trigger||zone.cells.find(t=>t.mirror)||zone.center
+        cell=area.avenuePlan.seals.find(g=>g.a===zone.id)?.trigger||zone.cells.find(t=>t.mirror)||zone.shrine||zone.center
         if([80,81].includes(zone.id)){
           const tower=towerSite(area,zone.id===80)
           aim=Math.atan2(tower.x-cell.x,cell.z-tower.z)
         }else if(zone.id===86||zone.id===87)aim=zone.id===86?-PI/2:PI/2
         else if(zone.id===270||zone.id===302||zone.id===92||zone.id===93)aim=PI
         else if(zone.shrine&&!entry)aim=-PI/2
+        else if([205,224,260].includes(zone.id))aim=-PI/2
+        else if([213,227,254].includes(zone.id))aim=PI/2
         else if(zone.district===0||zone.id===78)aim=0
       }
       cell??=zone.cells[0]

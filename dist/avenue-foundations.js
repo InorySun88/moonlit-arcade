@@ -351,7 +351,9 @@ export function avenueFoundations({layout,m,kit,put,cube,drum,disc,cap}){
           pier(p,b,-10,v+.612,1.166,h+14.34,skyline)
           pinnacle(p,b,h+4.16,v+.612,1.94,j!==1?12.43:18.47,coal,skyline)
           const reach=(west?26.3:25.94)-v
-          p(kit.counterfort,m.stone,b,0,v+reach*.5,1.54,h*.577,reach*.58,ash,skyline)
+          // Carry the east buttresses on the roof of the clock workshops.
+          const foot=west||s<0?0:10
+          p(kit.counterfort,m.stone,b,foot,v+reach*.5,1.54,h*.577-foot,reach*.58,ash,skyline)
           p(kit.flyer,m.stone,b+.794,h*.497,v+reach,reach,h*.369,1.588,stone,masonry,PI/2)
           p(kit.flyerCap,edge,b+.861,h*.497,v+reach,reach,h*.369,1.722,ivory,masonry,PI/2)
         }

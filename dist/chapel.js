@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {PI,sin,cos,fade,V,join} from './geometry.js'
 import {moving,place} from './outer-east.js'
 import {mechanisms} from './outer-cellar.js'
+import {buildVotives} from './votive.js'
 import {chapelCraft} from './chapel-craft.js'
 import {bronzeDoor,libraryDoor} from './chapel-porch.js'
 import {buildNave} from './chapel-nave.js'
@@ -14,6 +15,7 @@ export function buildChapel(parts){
   buildWings(parts)
   bronzeDoor(parts)
   libraryDoor(parts)
+  buildVotives(parts)
   furnishHalls(parts)
   const wheel=wellWheel(parts)
   return finishSurvey(parts,(dt,pos)=>{bell(dt,pos);wheel(dt,pos)})
@@ -133,6 +135,14 @@ export function finishSurvey(parts,animate){
     put(kit.clusteredPier,m.bronze,a,y+.3,b,.5,1.26,.5,gold)
     put(kit.sun,m.bronze,a,y+1.41,b+.4,.73,.72,.29,gold)
     lanterns.push(V(a,y+2,b+.74))
+    if(layout.chapel&&gate.trigger.id===82){
+      const rope=actor('钟索',a,y+1.7,b+.66,0,gate,68,.72,
+        (mat,t)=>mat.makeTranslation(0,10.6*fade(t,0,1),0))
+      rope(cube,m.bronze,0,5.63,0,.143,11.26,.143,0x962739)
+      for(let i=0;i<4;i++)rope(kit.link,m.bronze,0,.36+i*.56,0,.69,.81,.69,gold,68,i%2*PI/2)
+      rope(kit.garnet,m.glow,0,0,0,.226,.49,.224,ruby)
+      continue
+    }
     const lever=actor(gate.name,a,y+1.45,b+.66,0,gate,66,.75,(mat,t)=>mat.makeRotationZ(1.62*fade(t,0,1)-.81))
     lever(cube,m.bronze,0,.52,0,.15,1.15,.15,gold)
     lever(kit.garnet,m.glow,0,1,0,.22,.65,.24,blue)

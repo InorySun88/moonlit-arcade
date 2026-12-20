@@ -89,7 +89,7 @@ export function buildCastle(scene,layout,kit,lights){
   const cells=new Map(),cellSize=13
   // Test the cellar's dense runs of furniture against both the main
   // and reflected frusta just beyond the nearest bay.
-  const nearParts=layout.vintage?9:interior?11:region?38:7
+  const nearParts=layout.chapel?2:layout.vintage?9:interior?11:region?38:7
   const bounds=new T.Box3(),frustum=new T.Frustum(),viewMatrix=new T.Matrix4(),sphere=new T.Sphere()
   if(avenue){
     proxies.set(ring,new T.RingGeometry(.968,1.032,32))
@@ -98,8 +98,8 @@ export function buildCastle(scene,layout,kit,lights){
     // but drop their return faces once the carving is too far to read.
     const reliefs=[kit.regalLight,kit.tracery,kit.trefoil,kit.archivolt,kit.giltRib,kit.ogive,
       kit.slit,kit.sun,kit.star,kit.volute,kit.scrollFillet,kit.lancetHood,kit.escutcheon]
+    if(layout.chapel||layout.clock)reliefs.push(kit.moon,kit.ratchet,kit.spandrel,kit.dialRim)
     if(layout.clock){
-      reliefs.push(kit.moon,kit.ratchet,kit.spandrel,kit.dialRim)
       // Preserve the split hem in silhouette beyond the nearest arcade.
       proxies.set(kit.pennon,grid(10,1,(u,v)=>{
         const x=u*2-1,t=Math.abs(x)
@@ -115,7 +115,7 @@ export function buildCastle(scene,layout,kit,lights){
       proxies.set(g,flat)
     }
     proxies.set(kit.pinnacle,new T.ConeGeometry(.915,1,8).translate(0,.5,0))
-    const facets=layout.clock?6:8
+    const facets=layout.clock||layout.chapel?6:8
     proxies.set(kit.abacus,new T.CylinderGeometry(1,.79,1,facets).translate(0,.5,0))
     proxies.set(kit.cornerShaft,new T.CylinderGeometry(.93,.977,1,facets).translate(0,.5,0))
     if(region<=1){
@@ -164,6 +164,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
     if(!s)s=recentBasis[i]={matrix:new T.Matrix4()}
     s.w=w;s.h=h;s.d=d;s.rot=rot;s.rx=rx;s.rz=rz
+    s.shape=null
     s.matrix.compose(position.set(x,y,z),quat.setFromEuler(yaw.set(rx,rot,rz)),size.set(w,h,d))
     if(!matrixPage||matrixOffset===matrixPage.length){
       matrixPage=new Float32Array(1024*9)
@@ -214,10 +215,22 @@ export function buildCastle(scene,layout,kit,lights){
     cell.r2=max(cell.r2,(range+.71*cellSize)**2)
     const close=!region&&(g===kit.column||g===kit.rail)?10:17
     const facade=avenue&&proxy&&mat!==m.enamel&&g!==arch&&g!==kit.column&&g!==kit.rail
-    const change=facade?max(!region||interior?28:50,w*5,h*2):close
+    // Keep large silhouettes intact. A small fitting can use its relief
+    // front sooner than a whole window can.
+    const detail=layout.chapel?min(28,14+2*max(w,h,d)):!region||interior?28:50
+    const change=facade?g.userData.detailRange??max(detail,w*5,h*2):close
     const {min:lo,max:hi}=bounds
-    const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-y,y-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
-    cell.parts.push({x,y,z,matrixPage:linear.page,matrixOffset:linear.offset,tint,radius,range2:range*range,lod2:change*change,full:batch(g,mat),far:proxy&&batch(proxy,mat)})
+    // A hanging lamp and a pier may use the same transform but have
+    // different origins. Share local bounds only with the same geometry.
+    if(layout.chapel&&linear.shape!==g){
+      linear.shape=g
+      linear.clip={dy:(lo.y+hi.y)/2-y,top:hi.y-y,rx:max(hi.x-x,x-lo.x),rz:max(hi.z-z,z-lo.z)}
+    }
+    const clip=linear.clip,cy=clip?y+clip.dy:y
+    const full=batch(g,mat)
+    if(proxy)full.far=batch(proxy,mat)
+    const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-cy,cy-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
+    cell.parts.push({x,y,z,matrixPage:linear.page,matrixOffset:linear.offset,tint,radius,clip,range2:range*range,lod2:change*change,full})
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c=blue,r=0,far=39)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const stone=(x,y,z,w,h,d,c=pale,r=0,far=28)=>put(kit.slab,m.edge,x,y,z,w,h,d,c,r,0,0,far)
@@ -388,7 +401,7 @@ export function buildCastle(scene,layout,kit,lights){
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
-  const parts={scene,layout,proxies,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
+  const parts={scene,layout,proxies,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames,beamSites}
   const paint=districtPainter(region),heart=layout.keep&&paint.heart(parts)
   const openViews=new Set()
   if(layout.keep){
@@ -775,6 +788,7 @@ export function buildCastle(scene,layout,kit,lights){
     obj.frustumCulled=false
     if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat))obj.layers.enable(1)
     if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)
+    group.layers=obj.layers.mask
     scene.add(obj)
   }
   // Only the visible prefix is submitted. Keep all authoritative placements and
@@ -806,11 +820,14 @@ export function buildCastle(scene,layout,kit,lights){
   }
   function visible(plane){
     if(frustum.intersectsSphere(sphere))return true
+    if(layout.chapel&&sphere.center.y+sphere.radius<plane)return false
     sphere.center.y=2*plane-sphere.center.y
     return U.wet.value&&frustum.intersectsSphere(sphere)
   }
   function update(pos,dt=0,camera,plane=0){
-    U.indoors.value=(layout.curtain||layout.avenuePlan)&&!stage.value?min(1,max(0,-plane/8.96)):0
+    const belowFont=layout.chapel&&!stage.value&&pos.z> -800&&plane<31.36
+    U.indoors.value=belowFont?min(.82,(31.36-plane)/27):
+      (layout.curtain||layout.avenuePlan)&&!stage.value?min(1,max(0,-plane/8.96)):0
     if(animateGate)animateGate(dt,pos,camera)
     if(animateDistrict)animateDistrict(dt,pos)
     if(mirrors)mirrors(dt,pos)
@@ -832,10 +849,22 @@ export function buildCastle(scene,layout,kit,lights){
     const hiddenSky=room&&(room.grotto||room.inside&&pos.y<plane+8&&!openViews.has(room))
     const underStreet=region===1&&!stage.value&&plane< -11
     const inStreet=region===1&&!stage.value&&plane>=0&&pos.z> -370
-    for(const {obj} of batches)obj.count=0
+    // From below the font only the open shaft and its upper lip break
+    // the vault. From inside the nave the floor hides the buried conduit.
+    const cistern=belowFont&&plane<16&&pos.y<25
+    const inNave=layout.chapel&&!stage.value&&abs(pos.x)<36&&pos.z< -312&&pos.z> -520&&pos.y>30&&plane>=30
+    const inApse=layout.chapel&&!stage.value&&abs(pos.x)<40&&pos.z< -600&&pos.z> -752&&pos.y>57&&plane>=57
+    // The uninterrupted three-tile strip includes both abutments, j=38..56.
+    const onBridge=inApse&&plane>=85&&pos.y>=85.12&&abs(pos.x)<10&&abs(pos.z+684)<70
+    for(const {obj} of batches){
+      obj.count=0
+      if(layout.chapel)obj.layers.mask=0
+    }
     for(const cell of sectors){
       if(avenue&&cell.arena!==!!stage.value)continue
-      if(cell.city&&(hiddenSky||layout.vintage&&plane< -28))continue
+      if(cell.city&&(hiddenSky||layout.vintage&&plane< -28||cistern))continue
+      if(cistern&&cell.bounds.min.y>33&&(cell.bounds.max.x<101||cell.bounds.min.x>240||cell.bounds.max.z< -556||cell.bounds.min.z> -380))continue
+      if(inNave&&!cell.city&&cell.bounds.max.y<30||inApse&&cell.bounds.max.y<55)continue
       if(cellar&&cell.bounds.min.y>plane+24)continue
       // Solid stone separates the upper curtain from the buried vaults.
       if(!region&&plane>=8.96&&cell.bounds.max.y< -2)continue
@@ -857,13 +886,32 @@ export function buildCastle(scene,layout,kit,lights){
       for(const part of cell.parts){
         const d2=(part.x-pos.x)**2+(part.z-pos.z)**2+.82*(part.y-pos.y)**2
         if(d2>part.range2)continue
-        if(view&&d2>(part.radius+nearParts)**2){
-          sphere.center.set(part.x,part.y,part.z)
-          sphere.radius=part.radius+3+sqrt(d2)*.05
-          if(!visible(plane))continue
+        const clip=part.clip,cy=clip?part.y+clip.dy:part.y,top=clip?part.y+clip.top:part.y
+        if(inNave&&!cell.city&&top<30||inApse&&top<55)continue
+        if(cistern&&2*cy-top>54)continue
+        // Project the top of the batch onto the deck. Lower points project
+        // closer to the eye. Reserve a metre for camera motion between tests.
+        if(onBridge&&top<84.8){
+          const t=(pos.y+1-85.12)/(pos.y+1-top)
+          if(abs(pos.x+t*(part.x-pos.x))+t*clip.rx<10&&
+            abs(pos.z+684+t*(part.z-pos.z))+t*clip.rz<70)continue
         }
-        const group=part.far&&d2>part.lod2?part.far:part.full
+        const group=part.full.far&&d2>part.lod2?part.full.far:part.full
         const {obj}=group
+        if(view&&d2>(part.radius+nearParts)**2){
+          sphere.center.set(part.x,cy,part.z)
+          sphere.radius=part.radius+(layout.chapel?1.25+sqrt(d2)*.043:3+sqrt(d2)*.05)
+          if(layout.chapel){
+            // Reflections discard everything below the floor. The shadow
+            // camera only covers a small patch around the observer.
+            const main=frustum.intersectsSphere(sphere)
+            sphere.center.y=2*plane-cy
+            const mirror=(top+1.2>=plane||group.mat===m.falling)&&frustum.intersectsSphere(sphere)
+            if(!main&&(!mirror||!U.wet.value))continue
+            const shade=d2<(part.radius+52+abs(clip.dy))**2
+            obj.layers.mask|=group.layers&((main?1:0)|(shade?2:0)|(mirror?4:0))
+          }else if(!visible(plane))continue
+        }else if(layout.chapel)obj.layers.mask=group.layers
         if(obj.count===obj.instanceMatrix.count)grow(group)
         const dst=obj.instanceMatrix.array,start=obj.count*16
         const src=part.matrixPage,i=part.matrixOffset

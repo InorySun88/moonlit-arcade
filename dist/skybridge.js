@@ -6,7 +6,7 @@ import {front} from './outer-gate.js'
 import {mechanisms} from './outer-cellar.js'
 import {skyline} from './avenue-skyline.js'
 import {buildMasonry} from './skybridge-masonry.js'
-import {plantGardens} from './skybridge-gardens.js'
+import {plantGardens,gardenShapes} from './skybridge-gardens.js'
 import {furnishBridge} from './skybridge-furnish.js'
 
 const gold=0xf5c780,teal=0x237273,slate=0x36415b,pearl=0xdce0dd
@@ -113,6 +113,7 @@ function calyx({layout,scene,put,kit,m,ring,cap,drum,stage}){
 }
 
 export function buildDistrict(parts){
+  parts={...parts,...gardenShapes()}
   const {scene,layout,kit,m,cube,ring,put,stage,lanterns,flight,cap}=parts
   const {actor,finish}=mechanisms({scene,moving,place})
   valley(parts)

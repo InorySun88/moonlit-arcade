@@ -1,7 +1,10 @@
 // Optional Playwright + Chromium, as for bench-castle-build.mjs.
 // node bench-cellar-turn.mjs [worktree=.] [rooms=0,3,6,53,13,15] [frames=120]
-// Use "-" for rooms to run just the release test. fbc76b3 has a known Tides
-// retention issue (EXPECT_TIDES_RETAINED=523 to assert that baseline).
+// PAIR_WITH=../main node bench-cellar-turn.mjs .   (10 interleaved pairs, no release pass)
+// Use "-" to test release across all 13 districts without timings.
+// EXPECT_MAIN_REFS=1 asserts the known retained objects on f72b41a only.
+// For a pixel comparison without timings on the new map:
+// VERIFY_MIRROR=1 node bench-cellar-turn.mjs . 0,3,6,53,13,15,106,121,131,139 24
 // For canvas captures instead of timings:
 // SHOTS=.qa/framebench SHOT_YAW=0 SHOT_PITCH=.04 node bench-cellar-turn.mjs . 0,3
 // Angles in radians from north, positive east/up. Test placement only, not a walk.
@@ -12,8 +15,8 @@ import {resolve,sep} from 'node:path'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
 const [root='.',rooms='0,3,6,53,13,15',count='120']=process.argv.slice(2)
-const dist=resolve(root,'dist'),frames=Number(count)
-const {SHOTS,SHOT_YAW='0',SHOT_PITCH='.04',CHROMIUM_PATH}=process.env
+const frames=Number(count),targets=rooms==='-'?[]:rooms.split(',').map(Number)
+const {SHOTS,SHOT_YAW='0',SHOT_PITCH='.04',CHROMIUM_PATH,PAIR_WITH,VERIFY_MIRROR}=process.env
 assert(/^(?:\d+(?:,\d+)*|-)$/.test(rooms)&&Number.isInteger(frames)&&frames>0)
 assert(Number.isFinite(+SHOT_YAW)&&Number.isFinite(+SHOT_PITCH))
 
@@ -30,12 +33,13 @@ function probe(){
     renderer.info.reset()
     const start=performance.now()
     draw(1/60)
+    const cpu=performance.now()-start
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
     const ms=performance.now()-start
     const {calls,triangles}=renderer.info.render
     if(!calls||!triangles||gl.isContextLost()||gl.getError()||!U.wet.value||camera.position.y<=player.y+.05||!hero.root.visible||
       duel.active||tour||direct.checked||map!==trip.map||currentRoom!==trip.state.node)throw Error('Invalid walk frame')
-    return {ms,calls,triangles}
+    return {ms,cpu,calls,triangles}
   }
   function place(id,room=0){
     trip.benchArea(id)
@@ -47,7 +51,37 @@ function probe(){
     return {district:area.area.number,room,name:z.name,cell:t.cell,position:player.toArray()}
   }
   let retired=[]
+  // Replay the same reflection with all skinned parts enabled. Read the
+  // actual float render target before the main pass samples it.
+  const checked={frames:0,pixels:0,parts:0,culled:0}
+  function compare(){
+    const render=renderer.render.bind(renderer),clip=scene.onBeforeRender
+    renderer.render=(s,c)=>{
+      render(s,c)
+      if(s!==scene||c.layers.mask!==4||!map.vintage||!hero.root.visible)return
+      const {width,height}=renderer.getRenderTarget()
+      const read=()=>{
+        const pixels=new Float32Array(4*width*height)
+        gl.readPixels(0,0,width,height,gl.RGBA,gl.FLOAT,pixels)
+        if(gl.getError()||!pixels.some(v=>v>.1))throw Error('Invalid mirror target')
+        return pixels
+      }
+      const fast=read()
+      hero.root.traverse(o=>{
+        if(!o.isSkinnedMesh)return
+        checked.parts++
+        if(!o.layers.test(c.layers))checked.culled++
+      })
+      clipMirror(null)
+      scene.onBeforeRender=()=>{}
+      try{render(s,c)}finally{scene.onBeforeRender=clip}
+      if(read().some((v,i)=>v!==fast[i]))throw Error('Reflection changed at '+[currentRoom,yaw,pitch])
+      checked.frames++
+      checked.pixels+=width*height
+    }
+  }
   window.bench={
+    compare,checked,
     settings:{gpu:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
       quality:quality.value,reflection:reflection.checked,lens:+$('lens').value},
     turn(room,n){
@@ -92,22 +126,21 @@ function probe(){
     retained(){return retired.filter(r=>r.deref()).length}
   }
 }
-async function inject(file,anchor,code){
-  const source=await readFile(resolve(dist,file),'utf8')
-  assert.equal(source.split(anchor).length,2,'Missing or ambiguous hook '+anchor)
-  return source.replace(anchor,()=>code)
-}
-const scripts={
-  'game.js':(await inject('game.js','  bindInput()\n  requestAnimationFrame(animate)','  bindInput()\n  ;('+probe+')()'))
-    .replace('crypto.getRandomValues(new Uint32Array(1))[0]||178','221'),
-  'rpg.js':await inject('rpg.js','get map(){return map}', 'get map(){return map},benchArea(id){map=area(id);s.zone=id;location=null}')
-}
-const browser=await chromium.launch({executablePath:CHROMIUM_PATH,args:['--enable-webgl','--use-gl=angle',
-  '--use-angle='+(process.platform==='darwin'?'metal':'default')]})
-try{
+const errors=[]
+async function openPage(root){
+  const dist=resolve(root,'dist')
+  async function inject(file,anchor,code){
+    const source=await readFile(resolve(dist,file),'utf8')
+    assert.equal(source.split(anchor).length,2,'Missing or ambiguous hook '+anchor)
+    return source.replace(anchor,()=>code)
+  }
+  const scripts={
+    'game.js':(await inject('game.js','  bindInput()\n  requestAnimationFrame(animate)','  bindInput()\n  ;('+probe+')()'))
+      .replace('crypto.getRandomValues(new Uint32Array(1))[0]||178','221'),
+    'rpg.js':await inject('rpg.js','get map(){return map}', 'get map(){return map},benchArea(id){map=area(id);s.zone=id;location=null}')
+  }
   const viewport={width:960,height:540}
   const page=await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'reduce'})
-  const errors=[]
   page.on('pageerror',err=>errors.push(err.message))
   await page.route('**/*',route=>{
     const u=new URL(route.request().url()),name=decodeURIComponent(u.pathname.slice(1))||'index.html'
@@ -120,35 +153,71 @@ try{
   const settings=await page.evaluate(()=>window.bench.settings)
   console.log(JSON.stringify({root,chromium:browser.version(),...settings}))
   assert(settings.width===960&&settings.height===540&&settings.quality==='1'&&settings.reflection&&settings.lens===48)
+  return page
+}
+async function measure(page,room,run={}){
+  const {samples,...pose}=await page.evaluate(args=>window.bench.turn(...args),[room,frames])
+  if(VERIFY_MIRROR==='1')return
+  const sorted=k=>samples.map(s=>s[k]).sort((a,b)=>a-b)
+  const median=a=>(a[(frames-1)>>1]+a[frames>>1])/2
+  const ms=sorted('ms'),cpu=sorted('cpu')
+  console.log(JSON.stringify({...run,...pose,frames,p50:+median(ms).toFixed(2),p95:+ms[Math.ceil(.95*frames)-1].toFixed(2),
+    preReadMs:+median(cpu).toFixed(2),calls:median(sorted('calls')),triangles:median(sorted('triangles'))}))
+}
+async function paired(){
+  assert(!SHOTS&&VERIFY_MIRROR!=='1'&&targets.length)
+  const main=await openPage(PAIR_WITH),north=await openPage(root)
+  for(const page of [north,main]){
+    await page.bringToFront()
+    await page.evaluate(()=>{window.bench.turn(0,100)})
+  }
+  // Swap the first build at each stop and on each lap. Keep the two
+  // spins adjacent so a load spike is less likely to skew the comparison.
+  for(let pair=1;pair<=10;pair++)for(const [i,room] of targets.entries()){
+    for(const page of (pair+i)%2?[main,north]:[north,main]){
+      await page.bringToFront()
+      await measure(page,room,{pair,build:page===main?'main':'north'})
+      assert.deepEqual(errors,[])
+    }
+  }
+}
+async function single(){
+  const page=await openPage(root),verify=VERIFY_MIRROR==='1'
+  if(verify)await page.evaluate(()=>window.bench.compare())
   if(SHOTS)await mkdir(SHOTS,{recursive:true})
-  if(rooms!=='-')for(const room of rooms.split(',').map(Number)){
+  for(const room of targets){
     if(SHOTS){
       const data=await page.evaluate(args=>window.bench.shot(...args),[room,+SHOT_YAW,+SHOT_PITCH])
       await writeFile(resolve(SHOTS,'room-'+room+'.png'),Buffer.from(data.split(',')[1],'base64'))
       continue
     }
-    const {samples,...pose}=await page.evaluate(args=>window.bench.turn(...args),[room,frames])
-    const sorted=k=>samples.map(s=>s[k]).sort((a,b)=>a-b)
-    const median=a=>(a[(frames-1)>>1]+a[frames>>1])/2
-    const ms=sorted('ms')
-    console.log(JSON.stringify({...pose,frames,p50:+median(ms).toFixed(2),p95:+ms[Math.ceil(.95*frames)-1].toFixed(2),
-      calls:median(sorted('calls')),triangles:median(sorted('triangles'))}))
+    await measure(page,room)
   }
-  if(!SHOTS){
+  if(verify){
+    const tally=await page.evaluate(()=>window.bench.checked)
+    console.log(JSON.stringify(tally))
+    assert(tally.culled&&tally.frames===targets.length*(2*frames+1))
+  }else if(!SHOTS){
     const cdp=await page.context().newCDPSession(page)
     await page.evaluate(()=>window.bench.home())
-    const memory=[],alive=[]
-    for(let cycle=1;cycle<=2;cycle++)for(const id of [1,9,10,9,11,9,5,0]){
+    const memory=[]
+    const circuit=targets.length?[1,9,10,9,11,9,5,0]:[1,2,3,4,7,6,8,10,12,5,11,9,0]
+    const expected=process.env.EXPECT_MAIN_REFS==='1'?{'07':523,'11':10,'12':7}:{}
+    for(let cycle=1;cycle<=2;cycle++)for(const id of circuit){
       const row=await page.evaluate(id=>window.bench.switchTo(id),id)
       await cdp.send('HeapProfiler.collectGarbage')
       const retained=await page.evaluate(()=>window.bench.retained())
       console.log(JSON.stringify({cycle,...row,retained}))
-      alive.push(retained)
+      assert.equal(retained,expected[row.from]??0,'Retired objects from '+row.from+' after GC')
       if(!id)memory.push(row.memory)
     }
     assert.deepEqual(memory[1],memory[0],'Outer Wall GPU resource counts changed')
-    const expected=[0,0,0,0,0,0,0,Number(process.env.EXPECT_TIDES_RETAINED||0)]
-    assert.deepEqual(alive,expected.concat(expected),'Retired district objects after GC')
   }
+}
+const browser=await chromium.launch({executablePath:CHROMIUM_PATH,args:['--enable-webgl','--use-gl=angle',
+  '--use-angle='+(process.platform==='darwin'?'metal':'default')]})
+try{
+  if(PAIR_WITH)await paired()
+  else await single()
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

@@ -1,7 +1,7 @@
 import {Color} from './vendor/three.js'
 import {PI,tau,sin,cos,tube,fade,V,join} from './geometry.js'
 import {front} from './outer-gate.js'
-import {commissions,spindle,link,enamel} from './clock-details.js'
+import {commissions,enamel} from './clock-details.js'
 import {instrument} from './clock-instruments.js'
 import {rotor} from './clock-engine.js'
 
@@ -66,7 +66,7 @@ const settings={
 }
 
 export function furnishClock(parts,baysByRoom){
-  const {layout,put,m,kit,drum,cube,stage,disc}=parts
+  const {layout,put,m,kit,drum,cube,stage,disc,spindle,link}=parts
   const metal=m.bronze
   function base(p,w,d){
     p(kit.plinth,m.edge,0,0,0,w,.25,d,iron)

@@ -1,4 +1,4 @@
-import {clockDetails,stations} from './clock-details.js'
+import {clockDetails,clockShapes,stations} from './clock-details.js'
 import * as T from './vendor/three.js'
 import {PI,V,cos,sin,fade} from './geometry.js'
 import {skyline} from './avenue-skyline.js'
@@ -30,6 +30,7 @@ function valley(parts){
   skyline({...parts,layout:layout.avenue,box,put})
 }
 export function buildDistrict(parts){
+  parts={...parts,...clockShapes()}
   const {scene,layout,kit,m,cube,ring,put,stage,lanterns,flight}=parts
   valley(parts)
   const bays=new Map([...layout.zones].map(([id,z])=>[id,stations(layout,z)]))

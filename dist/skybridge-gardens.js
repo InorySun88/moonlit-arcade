@@ -1,28 +1,32 @@
-export {flower,raceme,rosette,needles}
 import {Color,OctahedronGeometry} from './vendor/three.js'
 import {PI,tau,sin,cos,random,grid,join,tube} from './geometry.js'
 import {front} from './outer-gate.js'
 
 const gold=0xe4b86a,stone=0xc4d1d6,pine=0x196d5d,jade=0x5ccea1,cream=new Color(1.91,1.64,1.34),plum=0xcf8cde
-const mint=new Color(.21,2.6,1.42),bud=new OctahedronGeometry()
-const leaf=grid(2,3,(u,v)=>[(u-.5)*(.02+sin(v*PI)**.74),.7*v-.28*v*v+.16*Math.abs(2*u-1),v])
-const flower=join(Array.from({length:6},(_,i)=>
-  leaf.clone().scale(.91,1,i%2?.88:1).rotateX(i%2?-.49:-.09).rotateY(i*PI/3)))
-// Alternating bracts spiral down the stem. The same cluster also hangs
-// beneath the trellis in the winter gardens.
-const raceme=join(Array.from({length:10},(_,i)=>{
-  const r=1-i*.07
-  return leaf.clone().scale(.36*r,.52*r,.55*r).rotateX(1.49).rotateY(i*2.4).translate(0,-.213*i,0)
-}))
-const rosette=join(Array.from({length:5},(_,i)=>
-  leaf.clone().scale(1.16,1.25,1).rotateY(i*tau/5)))
-const needles=grid(16,2,(u,v)=>{
-  const tip=cos(u*tau*8),a=tau*(u+.15*v),r=(1-v)**1.5*(.82+.18*tip)+.004
-  return [sin(a)*r,v-(1-v)*(.107*tip+.032*sin(a*3)),cos(a)*r]
-},true)
-const crook=tube([[0,0,0],[0,1.8,0],[.37,2.9,0],[1.04,3.43,0],[1.46,3.26,0],[1.52,2.87,0]],.068,5,10)
+const mint=new Color(.21,2.6,1.42)
 
-export function plantGardens({layout,kit,m,put,cube,drum}){
+export function gardenShapes(){
+  const leaf=grid(2,3,(u,v)=>[(u-.5)*(.02+sin(v*PI)**.74),.7*v-.28*v*v+.16*Math.abs(2*u-1),v])
+  const flower=join(Array.from({length:6},(_,i)=>
+    leaf.clone().scale(.91,1,i%2?.88:1).rotateX(i%2?-.49:-.09).rotateY(i*PI/3)))
+  // Alternating bracts spiral down the stem. The same cluster also hangs
+  // beneath the trellis in the winter gardens.
+  const raceme=join(Array.from({length:10},(_,i)=>{
+    const r=1-i*.07
+    return leaf.clone().scale(.36*r,.52*r,.55*r).rotateX(1.49).rotateY(i*2.4).translate(0,-.213*i,0)
+  }))
+  const rosette=join(Array.from({length:5},(_,i)=>
+    leaf.clone().scale(1.16,1.25,1).rotateY(i*tau/5)))
+  const needles=grid(16,2,(u,v)=>{
+    const tip=cos(u*tau*8),a=tau*(u+.15*v),r=(1-v)**1.5*(.82+.18*tip)+.004
+    return [sin(a)*r,v-(1-v)*(.107*tip+.032*sin(a*3)),cos(a)*r]
+  },true)
+  return {leaf,flower,raceme,rosette,needles}
+}
+
+export function plantGardens({layout,kit,m,put,cube,drum,leaf,flower,raceme,rosette,needles}){
+  const bud=new OctahedronGeometry()
+  const crook=tube([[0,0,0],[0,1.8,0],[.37,2.9,0],[1.04,3.43,0],[1.46,3.26,0],[1.52,2.87,0]],.068,5,10)
   const rand=random(1289),metal=m.bronze
   function lily(p,u,v,k,r,color){
     p(flower,m.plain,u,v,k,r,r,r,color,u+v,0,0,33)

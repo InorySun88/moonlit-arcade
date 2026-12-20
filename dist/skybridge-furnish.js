@@ -1,5 +1,4 @@
 import {Color,Matrix4} from './vendor/three.js'
-import {flower,rosette,raceme} from './skybridge-gardens.js'
 import {PI,tau,sin,cos,V,grid,join,tube} from './geometry.js'
 import {front} from './outer-gate.js'
 import {moving,place} from './outer-east.js'
@@ -9,7 +8,7 @@ const velvet=0x5e2859,ebony=0x382032,slate=0x50637f
 const mint=new Color(.39,2.31,1.71),ice=new Color(.73,1.48,2.73)
 const sides=[-1,1],q=PI/2
 
-export function furnishBridge({scene,stage,layout,put,kit,m,cube,drum,cap,lanterns}){
+export function furnishBridge({scene,stage,layout,put,kit,m,cube,drum,cap,lanterns,flower,rosette,raceme}){
   const metal=m.bronze
   const silk=grid(16,8,(u,v)=>[(u-.5)*(1-.25*v),v-.16*Math.abs(2*u-1)*(1-v),
     (.08+.08*(1-v))*sin(u*19+v*3)+.32*(1-v)**2])

@@ -145,6 +145,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       rim(x,y,s*.32,r*.967,iron)
     }
     rod(x,y-.21*r,.592,.057,.121,gold,0,half)
+    rod(x,y-.254*r,.636,.029,.179,bronze)
+    box(x,y-.085*r,.636,.13,.028,.028,gold)
+    for(let j=0;j<14;j++){
+      const a=j*PI/7
+      for(const s of sides)part(gem,bronze,x+r*.964*sin(a),y+r*.964*cos(a),s*.321,.021)
+    }
     for(const s of sides)box(x+s*r*.36,y,.558,.024,r*1.438,.027,oak)
   }
   function flasks(y,n){
@@ -1036,8 +1042,21 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     }
     case 'hearth':
     case 'forge':
+    case 'waxpot':
       firebox(3.42)
-      if(key==='hearth')moon(0,2.08,-.08,.366)
+      if(key==='waxpot'){
+        // A wide copper melting pan with a suspended ladle. Black
+        // sealing wax has hardened over the lip of the hot plate.
+        part(bowl,bronze,0,1.454,.211,.492,.672,.328)
+        rod(0,1.832,.214,.285,.067,0x21172c)
+        for(const s of sides)rim(s*.489,1.788,.231,.134)
+        rod(.147,2.262,.219,.043,.962,ebony,-.453)
+        rim(.357,2.744,.218,.087)
+        for(let j=-2;j<=2;j++){
+          const h=.217+.137*cos(j*5)
+          part(sphere,0x28162c,j*.103,1.889-h,.524-j*j*.008,.042,h,.043)
+        }
+      }else if(key==='hearth')moon(0,2.08,-.08,.366)
       else{
         for(const s of sides)box(s*.35,2.456,.046,.081,1.982,.112,iron,-s*.36)
         part(k.ratchet,bronze,0,2.263,.152,.77,.77,.684)
@@ -1633,15 +1652,24 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         box(0,1.256,s*.312,2.657,.081,.12,gold)
       }
       box(0,.913,0,2.63,.081,.61,iron)
-      box(0,1.032,0,2.61,.081,.567,0x4c94ac)
+      box(0,1.079,0,2.61,.019,.552,0x4c94ac)
       for(let j=-3;j<=3;j++){
         for(const s of sides)part(gem,gold,j*.383,1.101,s*.349,.048,.082,.044)
-        box(j*.386,1.079,.099*sin(j),.281,.016,.041,frost,.015)
+        box(j*.386,1.092,.099*sin(j),.281,.016,.041,frost,.015)
       }
       for(const s of sides){
         part(k.grilleSpike,bronze,s*.809,.096,.356,.819,1.698,.364)
         box(s*1.303,1.045,0,.057,.386,.657,0x407276)
         box(s*1.303,1.249,0,.077,.079,.721,gold)
+        part(k.lancetHood,bronze,s*.811,.534,.413,.291,.487,.067)
+        part(k.garnet,blue,s*.811,.552,.413,.093,.247,.081)
+        // The inlet drops into the open trough from its high end.
+        if(s>0)continue
+        rod(-1.207,1.354,-.201,.087,.561,bronze)
+        rod(-1.031,1.645,-.201,.077,.469,bronze,half)
+        rod(-.849,1.558,-.201,.074,.176,bronze)
+        for(const y of [1.267,1.547])rod(-1.207,y,-.201,.099,.063,gold)
+        for(const y of [1.166,1.29,1.405])light(-.849,y,-.201,.038,.057,ice)
       }
       break
     case 'anvil':
@@ -1741,6 +1769,11 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         rim(x,.696,0,.397,bronze,half)
         rim(x,.126,0,.331,iron,half)
         part(arc,iron,x,.759,0,.419,.263,.612)
+        box(x,1.215,0,.282,.072,.076,oak)
+        for(const t of sides){
+          rod(x+t*.377,.746,0,.051,.108,gold,half)
+          rim(x+t*.376,.742,0,.063,bronze)
+        }
         rod(x,.778,0,.353,.038,s===1?frost:ebony)
         for(let i=-2;i<=2;i++){
           const angle=i*.56
@@ -2118,6 +2151,20 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       rod(0,2.526,0,.127,1.966,iron)
       for(let j=0;j<13;j++)rod(0,1.718+j*.109,0,.157,.04,bronze,.14)
       rod(0,3.555,0,.061,1.618,oak,half)
+      for(const s of sides){
+        rod(.752*s,3.555,0,.087,.13,bronze,half)
+        box(s*1.15,2.765,0,.192,.076,.229,bronze)
+        box(s*.835,2.947,0,.093,.766,.118,oak,s*.813)
+        for(const y of [.581,1.328])part(gem,gold,.364*s,y,.514,.041)
+      }
+      // A little draining tap feeds a removable tasting bowl.
+      rod(0,.767,.677,.065,.273,bronze,0,half)
+      rod(0,.711,.794,.059,.197,gold)
+      box(0,.312,.703,.51,.093,.697,ebony)
+      for(const s of sides)box(s*.169,.226,.581,.063,.345,.059,bronze,0)
+      part(bowl,bronze,0,.358,.786,.221,.329,.21)
+      rod(0,.548,.787,.179,.027,red)
+      light(0,.597,.791,.021,.046,ruby)
       break
     // Wall shoulders straddle the window or cliff view. The iron and timber
     // work sits on the existing wall sill, clear of its adjacent door jambs.

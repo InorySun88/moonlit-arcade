@@ -1844,10 +1844,25 @@ export function outerWest(parts){
     for(const t of sides)column(x,H(312),-311.6+10.547*t,.492,6.173)
   }
   arch(face(87.4,H(313)+5.166,-288.8),12.842,13.827,9.867,slate)
+  // Expose the ribs of the deep vault. The two rows of crystal plummets
+  // follow the red stone veins in the paving beneath the crossing.
+  const ledge=face(87.4,H(313),-288.8)
+  for(const z of [-8.73,-4.365,0,4.365,8.73]){
+    ledge(kit.archivolt,m.edge,0,4.949,z,12.684,13.686,.473,bone,131)
+    ledge(kit.giltRib,metal,0,4.864,z,12.576,13.597,.235,gold,113)
+    for(const s of sides){
+      ledge(cube,m.edge,s*13.527,5.117,z,2.379,.672,.854,ash,111)
+      ledge(cube,metal,s*13.451,4.864,z,2.379,.162,.858,bronze,101)
+      curl(ledge,s*13.72,4.709,z,s,1.113,1.29)
+      drop(ledge,s*6.728,18.336,z,z===0?10.318:8.191,ruby,1.264)
+    }
+  }
   for(const s of sides){
     const x=87.4+14.388*s
     for(const t of sides)column(x,H(313),-288.8+10.689*t,.821,17.184)
-    const p=face(87.4,H(313),-288.8)
+    const p=ledge
+    p(cube,m.edge,s*14.376,5.132,0,.851,.821,21.394,slate,128)
+    p(cube,metal,s*13.926,5.086,0,.074,.152,21.387,bronze,108)
     p(plane,m.ruby,s*6.728,.038,0,.766,20.367,1,0x8f5863,89,0,-PI/2)
     p(cube,metal,s*7.242,.037,0,.103,.036,20.369,bronze,72)
   }

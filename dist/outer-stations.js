@@ -294,7 +294,7 @@ export const stations={
   322: 'path wheel9E cask5W arrow2S wheel12N cask14E arrow1S wheel3S cask11N', // 圆箍阶
   323: 'drop cask1S shelf26N coffer22W cask9S shelf10W coffer3S cask16W shelf0W coffer25N cask3E shelf16N coffer22N', // 斜桶库
   324: 'path gutter8N barricade15N bucket3S gutter13N barricade10N bucket9N gutter11N barricade12N bucket14N', // 渣沟桥
-  325: 'sun forge12W seal3E votive27N forge0W seal15E votive20W forge4W seal16W votive25N forge1S seal2S votive11E', // 黑蜡炉
+  325: 'sun waxpot12W seal3E votive27N waxpot0W seal15E votive20W waxpot4W seal16W votive25N waxpot1S seal2S votive11E', // 黑蜡炉
   326: 'drop press9E rose10W cask1S press12N rose14E cask3S press5W rose0S', // 血藤榨间
   327: 'path hook0S winch27N chain14W hook8E winch18E chain24W hook2S winch1S chain3S hook9W winch19W chain23N', // 钳口庭
   328: 'drop bottles9N basin0W pump5E bottles6W basin1S pump2W', // 灌装槽
@@ -302,10 +302,10 @@ export const stations={
   330: 'moon basin7E shutter16W lantern0S basin19E shutter8W lantern11E basin15E shutter2S lantern17N basin4W shutter12W', // 盲滴台
   331: 'runner cask2S shelf20E seal9W cask3W shelf15W seal6W cask12W shelf17E seal2E', // 尘封桶库
   332: 'path winch5N bucket9N cask2S winch6N bucket8N cask1S', // 提桶台
-  333: 'path rib0W chain7N press3S rib5N chain1N', // 承重梁
-  334: 'sun shield2E chalice23N ruin22E shield3S chalice13W ruin25N shield7E chalice17E ruin26E shield18W chalice1S ruin3W', // 失血棱堡
-  335: 'path ruin1S cask23N arrow12W ruin11E cask3S arrow20N ruin2S cask4W arrow7E ruin8W cask15E arrow16W', // 腐木梯
-  336: 'drop ruin14N gutter6E fang17N ruin1S gutter19N fang3S ruin16N gutter18N fang20N ruin0W gutter2S', // 血潮缺墙
+  333: 'path rib0W chain7N press3S rib5N chain1N rib1S rib6N', // 承重梁
+  334: 'sun shield2E chalice23N ruin22E shield3S chalice13W fallen25N shield7E chalice17E ruin26E shield18W chalice1S fallen3W', // 失血棱堡
+  335: 'path fallen1S cask23N arrow12W fallen11E cask3S arrow20N ruin2S cask4W arrow7E ruin8W cask15E arrow16W', // 腐木梯
+  336: 'drop ruin14N gutter6E fang17N fallen1S gutter19N fang3S fallen16N gutter18N fang20N ruin0W gutter2S', // 血潮缺墙
   337: 'drop gutter1N rope4S bucket2N', // 低潮梁
   338: 'runner seal5E coffer6W bottles8E seal2S coffer3W', // 酒封密藏
   339: 'eclipse chalice0S crown15N tablet3S chalice12W crown1S tablet2S chalice7E crown4W tablet8W', // 旧王之杯
@@ -770,4 +770,40 @@ export const spacing={
   306:{bat:wide,rib:wide,wing:wide},
   307:{pinnacle:wide,vane:work,rib:wide},
   308:{'0N':flank,ruin:wide},
+  309:{'1S':flank,window:wide},
+  310:{gutter:wide,bottles:wide,arrow:work},
+  311:{well:wide,chain:wide,arch:wide},
+  312:{gutter:wide,basin:monument,arrow:work},
+  313:{standard:wide,basin:monument,fang:wide},
+  314:{ruin:monument,arrow:work,bucket:work},
+  315:{pump:wide,basin:monument,gutter:wide},
+  316:{bucket:work,cask:wide,rope:work},
+  317:{tent:{...work,u:-.566},well:{...work,u:.574},chain:{u:-.032,width:2.318}},
+  318:{arch:wide,bottles:wide,seal:work,'12N':{...wide,u:.856}},
+  319:{gutter:wide,pump:wide,basin:monument},
+  320:{basin:monument,chalice:monument,chain:wide},
+  321:{cask:wide,winch:work,rope:work},
+  322:{wheel:wide,cask:wide,arrow:work},
+  323:{shelf:wide,cask:wide,coffer:work,'3E':{...wide,u:-1.271},'16N':{...wide,u:1.122},'22N':{...work,u:1.063}},
+  324:{gutter:wide,barricade:wide,bucket:work},
+  325:{waxpot:wide,votive:wide,seal:work},
+  326:{press:monument,rose:wide,cask:wide},
+  327:{hook:wide,winch:work,chain:wide},
+  328:{bottles:wide,basin:monument,pump:wide},
+  329:{press:monument,cask:wide,winch:work},
+  330:{basin:monument,shutter:wide,lantern:work},
+  331:{cask:wide,shelf:wide,seal:work,'2E':{...work,u:-1.023},'2S':{...wide,u:.986}},
+  332:{winch:work,cask:wide,bucket:work},
+  333:{chain:wide,rib:work,press:monument},
+  334:{shield:wide,chalice:monument,ruin:work,'3W':{...work,u:1.003},'3S':{...wide,u:-.813}},
+  335:{cask:wide,arrow:work,ruin:monument,fallen:wide},
+  336:{fallen:wide,ruin:work,gutter:wide,fang:wide},
+  337:{gutter:wide,bucket:work,rope:work},
+  338:{'5E':monument,bottles:wide,coffer:work},
+  339:{crown:monument,chalice:monument,tablet:wide},
+  340:{cask:wide,winch:work,arrow:work},
+  341:{well:wide,basin:monument,bottles:wide},
+  342:{wheel:wide,portcullis:wide,chain:wide},
+  343:{votive:wide,standard:wide,rose:wide},
+  344:{rope:work,winch:work,tent:wide},
 }

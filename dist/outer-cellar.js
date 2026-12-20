@@ -116,7 +116,17 @@ export function cooperage(parts){
   }
   function rack(p,x,v,n,k=1){
     for(const s of sides){
-      p(cube,m.edge,x+s*1.238*k,(n+.18)*k,v,.272*k,(2*n+.36)*k,2.151*k,walnut)
+      // The rack is open on both sides. Cross-braces expose the barrel
+      // hoops from the aisle, with a strap over the end of each beam.
+      const u=x+s*1.238*k
+      for(const j of sides){
+        p(cube,m.plain,u,(n+.18)*k,v+.933*j*k,.272*k,(2*n+.36)*k,.289*k,oak)
+        for(let a=0;a<n;a++){
+          p(cube,m.plain,u+s*j*.057*k,(a*2.088+1.282)*k,v,.095*k,.156*k,2.733*k,oak,68,0,j*.809)
+          p(cube,metal,u,(a*2.088+.241)*k,v+j*.917*k,.321*k,.164*k,.368*k,brass,52)
+        }
+      }
+      for(let a=0;a<n;a++)p(drum,metal,u+s*.121*k,(a*2.088+1.282)*k,v,.117*k,.086*k,.117*k,gold,51,0,0,quarter)
       p(kit.plinth,metal,x+s*1.236*k,0,v,.195*k,.266*k,1.109*k,brass,46)
     }
     for(let i=0;i<=n;i++){

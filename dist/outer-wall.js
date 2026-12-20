@@ -42,7 +42,9 @@ function masonry({layout,put,box,kit,m,plane,arch,cube,cap,lanterns}){
     let y=-106
     for(const [n,k] of [[u,v],[u-e.nz,v+e.nx]]){
       for(let t=layout.tiles.get(n+','+k);t;t=t.above)
-        if(t.h<e.base-.1)y=Math.max(y,t.h+(indoor(t)?height(t)-t.h:8.1))
+        // The Veined Ledge has an open-sided, 19 m high vault beneath
+        // the pavilion. Its crown carries the deck above it.
+        if(t.h<e.base-.1)y=Math.max(y,indoor(t)?height(t):t.h+(t.id===313?19.4:8.1))
     }
     return y
   }

@@ -72,7 +72,9 @@ export function buildCastle(scene,layout,kit,lights){
   })
   const fabric=grid(32,27,(u,v)=>[(u-.5),v-.5-.097*abs(u*2-1)**.84,.059*sin(u*21.4+v*.84)+.023*sin(37*u+v*1.91)])
   const glass=grid(18,10,(u,v)=>[u-.5,v*(.59+.41*sqrt(max(0,1-(u*2-1)**2))),0,u,v])
-  const silhouette=join([-1,1].flatMap(s=>[-1,1].map(face=>grid(11,1,(u,v)=>{
+  // The clock sees the Avenue's arch profile only across the valley.
+  const sides=layout.clock?[1]:[-1,1]
+  const silhouette=join([-1,1].flatMap(s=>sides.map(face=>grid(layout.clock?5:11,1,(u,v)=>{
     const r=3.96+.58*v,a=u*Math.acos(.74/r)
     return [s*(cos(a)*r-.74),r*sin(a),face*.392]
   },false,s===face))))
@@ -88,8 +90,17 @@ export function buildCastle(scene,layout,kit,lights){
     proxies.set(disc,new T.CircleGeometry(1,20))
     // Keep the exact outlines and window openings from the Sculta solids
     // but drop their return faces once the carving is too far to read.
-    for(const g of [kit.regalLight,kit.tracery,kit.trefoil,kit.archivolt,kit.giltRib,kit.ogive,
-      kit.slit,kit.sun,kit.star,kit.volute,kit.scrollFillet,kit.lancetHood,kit.escutcheon]){
+    const reliefs=[kit.regalLight,kit.tracery,kit.trefoil,kit.archivolt,kit.giltRib,kit.ogive,
+      kit.slit,kit.sun,kit.star,kit.volute,kit.scrollFillet,kit.lancetHood,kit.escutcheon]
+    if(layout.clock){
+      reliefs.push(kit.moon,kit.ratchet,kit.spandrel,kit.dialRim)
+      // Preserve the split hem in silhouette beyond the nearest arcade.
+      proxies.set(kit.pennon,grid(10,1,(u,v)=>{
+        const x=u*2-1,t=Math.abs(x)
+        return [x,v||Math.min(t*.39,.47-.4*t),0]
+      }))
+    }
+    for(const g of reliefs){
       const {normal}=g.attributes,front=[]
       for(let i=0;i<normal.count;i+=3)if(normal.getZ(i)>.999)front.push(i,i+1,i+2)
       const flat=new T.BufferGeometry()
@@ -98,8 +109,9 @@ export function buildCastle(scene,layout,kit,lights){
       proxies.set(g,flat)
     }
     proxies.set(kit.pinnacle,new T.ConeGeometry(.915,1,8).translate(0,.5,0))
-    proxies.set(kit.abacus,new T.CylinderGeometry(1,.79,1,8).translate(0,.5,0))
-    proxies.set(kit.cornerShaft,new T.CylinderGeometry(.93,.977,1,8).translate(0,.5,0))
+    const facets=layout.clock?6:8
+    proxies.set(kit.abacus,new T.CylinderGeometry(1,.79,1,facets).translate(0,.5,0))
+    proxies.set(kit.cornerShaft,new T.CylinderGeometry(.93,.977,1,facets).translate(0,.5,0))
     if(!region){
       // Preserve the three setbacks and the foot of the high spires at a distance.
       proxies.set(kit.counterfort,join([
@@ -111,7 +123,7 @@ export function buildCastle(scene,layout,kit,lights){
       proxies.set(kit.spire,join([new T.CylinderGeometry(.301,.38,.49,8).translate(0,.245,0),
         new T.ConeGeometry(.255,1.33,8).translate(0,1.155,0)]))
     }
-    if(layout.chapel||!region){
+    if(layout.chapel||layout.clock||!region){
       proxies.set(kit.clusteredPier,proxies.get(kit.cornerShaft))
       // Distant drops along the bell and choir still need their glowing silhouette.
       proxies.set(kit.garnet,new T.OctahedronGeometry(1).scale(1,.5,.72).translate(0,.5,.04))

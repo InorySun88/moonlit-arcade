@@ -722,23 +722,23 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
   for(const t of [.23,.988])hearth(cube,metal,0,t,2.527,4.751,.116,.207,bronze,77)
   // Walk down from the west through salt crystals. From the eastern vat
   // stairs, the same warm line is a copper pipe with inspection glasses.
+  function ribs(id,cold){
+    const room=layout.zones.get(id),turn=room.d>room.w
+    const p=hall(id,turn?quarter:0),n=turn?room.d:room.w,w=3.8*Math.min(room.d,room.w)-.516
+    for(let i=1;i<n;i++){
+      const z=(i-n*.5)*7.6
+      p(kit.archivolt,m.edge,0,5.533,z+.342,w,3.507,.684,cold?ash:brick,49)
+      for(const s of sides){
+        p(kit.giltRib,metal,0,5.531,z+s*.364,w,3.495,.063,brass,43)
+        p(kit.volute,m.edge,s*(w-.049),4.769,z+.336,1.166,1.667,.641,cold?salt:brass,42,s>0?PI:0)
+      }
+      p(kit.abacus,metal,0,8.43,z,.535,.366,.511,brass,49)
+      pendant(p,0,8.492,z,cold?.973:1.16)
+    }
+  }
   for(const id of [439,440,441,442,443,444,445,446,447,448,461,462,463,465,486]){
     const bays=wallBays(id)
-    // Ribs spring from the rock piers along the short span of the salt rooms.
-    if(id<=448){
-      const room=layout.zones.get(id),turn=room.d>room.w
-      const p=hall(id,turn?quarter:0),n=turn?room.d:room.w,w=3.8*Math.min(room.d,room.w)-.516
-      for(let i=1;i<n;i++){
-        const z=(i-n*.5)*7.6
-        p(kit.archivolt,m.edge,0,5.533,z+.342,w,3.507,.684,ash,49)
-        for(const s of sides){
-          p(kit.giltRib,metal,0,5.531,z+s*.364,w,3.495,.063,brass,43)
-          p(kit.volute,m.edge,s*(w-.049),4.769,z+.336,1.166,1.667,.641,salt,42,s>0?PI:0)
-        }
-        p(kit.abacus,metal,0,8.43,z,.535,.366,.511,brass,49)
-        pendant(p,0,8.492,z,.973)
-      }
-    }
+    if(id<=448)ribs(id,true)
     for(const [j,p] of bays.entries()){
       if(j%3)continue
       const k=id===447||id===444?1.287:.867
@@ -760,12 +760,17 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
     }
   }
   for(const id of [452,453,454,455,456,457,458,459,460,466,467,469,470,474,475,477,481,482,483,484,485]){
+    if(id<=460)ribs(id,false)
     const bays=wallBays(id)
     for(const [j,p] of bays.entries()){
       if((j+id)%2)continue
       p(drum,metal,0,4.27,1.018,.366,8.757,.366,bronze,68)
       for(const h of [.32,2.267,5.448,8.19])p(kit.ferrule,metal,0,h,1.018,.549,.245,.549,brass,42)
-      p(cube,m.stone,0,4.232,1.023,.896,1.479,.929,slate,81)
+      p(cube,m.edge,0,4.232,1.023,.896,1.479,.929,bronze,81)
+      for(const y of [3.557,4.89]){
+        p(cube,metal,0,y,1.041,1.062,.102,1.096,brass,54)
+        for(const s of sides)p(cube,metal,s*.375,y,1.583,.103,.123,.103,gold,39)
+      }
       p(kit.dialRim,metal,0,4.137,1.557,.433,.464,.796,gold,65)
       p(disc,m.glow,0,4.137,1.513,.406,.408,1,ruby,65)
       p(cube,metal,0,4.164,1.634,.055,.674,.041,bronze,43,0,0,(j%7-.39)*.431)

@@ -1688,6 +1688,8 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       part(gem,gold,0,5.261,0,.089,.249,.1)
       break
+    case 'funnel':
+    case 'spillway':
     case 'gutter':
       for(const s of sides){
         const x=.811*s
@@ -1701,10 +1703,10 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         box(0,1.256,s*.312,2.657,.081,.12,gold)
       }
       box(0,.913,0,2.63,.081,.61,iron)
-      box(0,1.079,0,2.61,.019,.552,0x4c94ac)
+      box(0,1.079,0,2.61,.019,.552,key==='spillway'?red:0x4c94ac)
       for(let j=-3;j<=3;j++){
         for(const s of sides)part(gem,gold,j*.383,1.101,s*.349,.048,.082,.044)
-        box(j*.386,1.092,.099*sin(j),.281,.016,.041,frost,.015)
+        box(j*.386,1.092,.099*sin(j),.281,.016,.041,key==='spillway'?0xe96562:frost,.015)
       }
       for(const s of sides){
         part(k.grilleSpike,bronze,s*.809,.096,.356,.819,1.698,.364)
@@ -1718,7 +1720,28 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         rod(-1.031,1.645,-.201,.077,.469,bronze,half)
         rod(-.849,1.558,-.201,.074,.176,bronze)
         for(const y of [1.267,1.547])rod(-1.207,y,-.201,.099,.063,gold)
-        for(const y of [1.166,1.29,1.405])light(-.849,y,-.201,.038,.057,ice)
+        for(const y of [1.166,1.29,1.405])light(-.849,y,-.201,.038,.057,key==='spillway'?ruby:ice)
+      }
+      if(key==='spillway'){
+        // Wine weeps through the seam under the lip, between the trestles.
+        for(let j=-2;j<=2;j++){
+          const x=-.379+.074*j,h=.323+.191*sin(j*2.614)
+          box(x,1.232-h/2,.384,.072,h,.025,0x871333)
+          part(sphere,red,x,1.232-h,.388,.037,.071,.028)
+        }
+      }
+      if(key==='funnel'){
+        // A rolled copper rim, a hollow throat and a goose-neck outlet.
+        const cone=lathe([[0,.137],[.237,.151],[.779,.579],[.862,.602],[.923,.602],
+          [.923,.532],[.829,.526],[.268,.092],[0,.09]])
+        part(cone,bronze,.58,1.534,0,1)
+        rim(.58,2.457,0,.59,gold,half)
+        for(const x of [.102,1.058]){
+          rod(x,1.72,-.189,.049,1.154,iron)
+          rod(x,1.766,-.189,.077,.09,gold)
+        }
+        part(tube([[.58,1.653,0],[.582,1.491,0],[.366,1.476,0],[.366,1.366,0]],.095),bronze,0,0,0,1)
+        for(const y of [1.14,1.277])light(.366,y,0,.049,.089,ice)
       }
       break
     case 'mortar':{
@@ -1951,6 +1974,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       star(0,3.462,.057,.244)
       break
     case 'window':
+    case 'stained':
     case 'shutter':
       recess(1.061,3.991)
       if(key==='window'){
@@ -1981,7 +2005,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         for(const s of sides){
           for(let i=0;i<3;i++)part(gem,gold,s*.846,.608+i*.237,.132,.044,.082,.039)
         }
-      }else if(key==='shutter'){
+      }else if(key==='shutter'||key==='stained'){
         // Hinged shutters. Stagger the angle at the centre seam and put
         // the hinge pins on the two outer stiles, clear of the louvres.
         box(0,.086,0,2.422,.172,.679,slate)
@@ -2010,6 +2034,16 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         box(0,2.682,.126,2.119,.022,.061,gold)
         moon(0,3.123,.052,.314)
         star(.118,3.215,.149,.141,silver)
+        if(key==='stained'){
+          for(let j=-2;j<=2;j++){
+            const x=.511+.139*j,h=.608+.194*sin(j*5.91)
+            box(x,.267+h*.5,.137,.079,h,.024,0x64172b)
+            part(gem,red,x,.273,.149,.061,.11,.023)
+            part(sphere,red,x,.215,.212,.084,.016,.095)
+          }
+          part(k.escutcheon,bronze,0,1.468,.274,.188,.493,.062)
+          part(k.garnet,red,0,1.565,.346,.117,.296,.067)
+        }
       }
       break
     case 'kindling':{
@@ -2248,6 +2282,29 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       rod(0,.518,.601,.078,.056,iron,0,half)
       box(0,.417,.621,.091,.189,.027,iron)
       break
+    case 'flywheel':{
+      // Open spokes leave the valve and rear axle visible between the teeth.
+      for(const s of sides){
+        box(s*.883,.141,0,.498,.282,.843,slate)
+        box(s*.783,.854,-.22,.249,1.411,.246,ebony,s*.179)
+        box(0,.261,s*.27,2.163,.137,.131,bronze)
+        box(.416*s,.929,-.221,.15,1.57,.138,bronze,s*.585)
+      }
+      box(0,1.489,-.216,1.982,.208,.228,iron)
+      for(const z of [.071,.236])rim(0,1.524,z,1.167,bronze)
+      rim(0,1.524,.248,1.036,gold)
+      for(let j=0;j<32;j++){
+        const a=j*PI/16
+        box(-1.278*sin(a),1.524+1.278*cos(a),.154,.134,.212,.245,j%4?bronze:gold,a)
+        if(j%2===0)part(gem,gold,-1.118*sin(a),1.524+1.118*cos(a),.281,.039)
+      }
+      for(let j=0;j<6;j++)box(0,1.524,.152,.081,2.359,.137,j%2?bronze:gold,j*PI/6)
+      rod(0,1.524,0,.163,.942,iron,0,half)
+      rod(0,1.524,.212,.32,.203,bronze,0,half)
+      rim(0,1.524,.321,.297)
+      part(gem,gold,0,1.524,.474,.137,.14,.065)
+      break
+    }
     case 'wheel':
       frame(2.336,2.421)
       part(k.ratchet,bronze,0,1.37,.036,2.602,2.602,1.88)
@@ -2285,10 +2342,11 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       break
     // Wall shoulders straddle the window or cliff view. The iron and timber
     // work sits on the existing wall sill, clear of its adjacent door jambs.
+    case 'winevault':
     case 'saltvault':{
       // Stone ribs and caged lights stand in the depth of the rock face.
       // Keep the lower opening free for crystals, pumps and shelving.
-      const stone=0x838399
+      const cellar=key==='winevault',stone=cellar?0xab795d:0x838399
       for(const s of sides){
         const x=2.629*s
         part(k.clusteredPier,stone,x,0,0,.339,4.884,.279)
@@ -2304,7 +2362,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         part(k.lampBell,bronze,x,3.226,.479,1.081,1.244,.926)
         light(x,2.885,.498,.179,.346)
         for(const d of sides)rod(x+d*.189,2.927,.599,.026,.767,iron)
-        part(k.garnet,silver,x,1.683,.301,.09,.572,.066)
+        part(k.garnet,cellar?gold:silver,x,1.683,.301,.09,.572,.066)
+        if(cellar){
+          for(let i=0;i<8;i++)box(x,.439+.48*i,.116,.717,.052,.394,i%3===0?bronze:0x664044)
+          part(k.escutcheon,red,x,3.478,.289,.296,.763,.108)
+          star(x,3.717,.414,.131)
+        }
       }
       part(k.archivolt,slate,0,4.746,-.024,2.773,3.773,.423)
       part(k.archivolt,stone,0,4.746,.048,2.633,3.453,.333)
@@ -2316,7 +2379,15 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       part(k.giltRib,bronze,0,4.746,.116,2.608,3.398,.084)
       part(k.giltRib,gold,0,4.735,.076,2.429,3.136,.071)
       part(k.escutcheon,bronze,0,7.602,.093,.39,.756,.138)
-      star(0,7.824,.229,.229)
+      if(cellar){
+        for(const s of sides){
+          part(k.volute,bronze,s*.826,6.518,.094,.885,.774,.179,0,0,s>0?PI:0)
+          part(k.garnet,gold,s*1.855,5.527,.108,.131,.49,.074)
+        }
+        part(k.garnet,gold,0,7.167,.264,.33,.91,.114)
+        part(k.garnet,red,0,7.228,.343,.261,.807,.083)
+        light(0,7.612,.417,.104,.152,ruby)
+      }else star(0,7.824,.229,.229)
       break
     }
     case 'loggia':

@@ -421,14 +421,14 @@ export const stations={
   449: 'path hook3W coffer2S chain4N hook5E', // 藏钩槽
   450: 'drop winch3E cask12N chain15E winch0S cask11E chain8W winch14N cask1S chain2S', // 沉桶窟
   451: 'path cask3S shelf6W hook11N cask1S shelf4S hook5S cask0S standard10N standard7N', // 悬酒架
-  452: 'drop well2S pump12W wheel15E well0W pump8W wheel11E', // 分流井
-  453: 'drop gutter6W basin2E cask0S gutter8E basin3W cask5E', // 赤水落槽
-  454: 'path shutter11E seal0W standard2S shutter10N seal0S', // 血渍暗门
+  452: 'drop well2S pump12W flywheel15E well0W pump8W flywheel11E', // 分流井
+  453: 'drop spillway6W basin2E cask0S spillway8E basin3W cask5E', // 赤水落槽
+  454: 'path stained11E seal0W standard2S stained10N seal0S', // 血渍暗门
   455: 'drop portcullis11N gutter0W chain5E portcullis3W gutter10N chain8E', // 截流槽
-  456: 'drop lock4N basin7E hook1S lock6N', // 凝血栓
-  457: 'drop gutter6W cask2S wheel0W gutter8E cask7N', // 漏斗阁
+  456: 'drop lock4N basin7E hook1S lock6N standard5N', // 凝血栓
+  457: 'drop funnel6W cask2S flywheel0W funnel8E cask7N', // 漏斗阁
   458: 'path pipe3E shutter4W arrow6N pipe7E shutter3S', // 盲管梯
-  459: 'sun wheel1S chain5N forge2W wheel1E', // 铁锈转台
+  459: 'sun flywheel1S chain5N forge2W flywheel1E', // 铁锈转台
   460: 'path barricade3N arrow1S rope3N', // 湿板阶
   461: 'moon coffer0W crystal11N shelf9W coffer5E crystal3W shelf1S coffer8E', // 雪埋藏室
   462: 'sun chimney4E hearth10W urn14E chimney2S hearth0S urn9E chimney11N hearth3S', // 回烟室
@@ -436,7 +436,7 @@ export const stations={
   464: 'path press2S cask12W barricade11E press0S cask6W barricade9W press8E cask14E', // 压桶坡
   465: 'moon crystal0W gutter7E chain5N crystal1S gutter6N', // 冰脊侧槽
   466: 'drop shrine7E basin12W chalice0W shrine15E basin2S chalice14N shrine8W basin3S', // 渗血坛
-  467: 'path wheel1S cask8N barricade6N wheel5E cask3W', // 滚木眼
+  467: 'path flywheel1S cask8N barricade6N flywheel5E cask3W', // 滚木眼
   468: 'path chain0N hook6S winch3N chain1N', // 铁链栈
   469: 'drop urn8W cask7E bottles0W urn9N cask0S', // 空酒坛
   470: 'moon seal4E shelf10W coffer12N seal2S shelf5W', // 蜡封暗柜
@@ -913,4 +913,13 @@ export const spacing={
   449:{hook:wide,coffer:monument,chain:wide},
   450:{winch:wide,chain:wide,cask:monument},
   451:{cask:monument,'1S':{...work,u:1.772},'4S':{...work,u:1.951},shelf:wide,hook:wide},
+  452:{well:monument,pump:work,flywheel:wide},
+  453:{spillway:wide,basin:monument,cask:work},
+  454:{stained:wide,'0S':{...work,u:-1.103},'0W':{...work,u:1.135},standard:wide},
+  455:{portcullis:wide,gutter:wide,chain:wide},
+  456:{lock:wide,basin:work,hook:wide,standard:{...work,u:2.219,width:2.76}},
+  457:{flywheel:wide,'6W':{...work,u:-.939},'8E':{...work,u:.934},cask:monument},
+  458:{'3E':{...work,u:-1.223},'3S':{...work,u:1.167},pipe:wide,arrow:work,shutter:wide},
+  459:{'1E':{...work,u:-1.115},'1S':{...work,u:1.358},chain:wide,forge:monument},
+  460:{'3N':{...work,width:2.412,u:[-1.89,.667]},arrow:work},
 }

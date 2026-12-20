@@ -29,10 +29,10 @@ const surrounds={
   ossuary:['fang','talon','beast','corbel','hide','rib','antler','buttress','cage','urn','ruin','fallen','shards'],
   vineyard:['press','bottles','cask','banquet'],
   meridian:['sphere','crescent','telescope','sunclock','hourglass','seal','phase','mirror','crystal','rime'],
-  spring:['well','basin','font','gutter','pump','bucket','gargoyle','regulator'],
+  spring:['well','basin','font','gutter','spillway','funnel','pump','bucket','gargoyle','regulator'],
   trellis:['rose','bower','fan','loom','torn','portrait','frame'],
   gallery:['shelf','damp','chart','scroll','coffer','bench','tablet','hearth','rubbing','volute'],
-  rig:['winch','wheel','chain','rope','rigging','anvil','bellows','forge','waxpot','kiln','hook','shutter','lock','hatch','chimney','kindling']
+  rig:['winch','wheel','flywheel','chain','rope','rigging','anvil','bellows','forge','waxpot','kiln','hook','shutter','stained','lock','hatch','chimney','kindling']
 }
 function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
   const frames=new Map(),amber=new T.Color(2.68,1.027,.292)
@@ -70,8 +70,9 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       // decoration against that rock instead of burying it behind the vein.
       const crag=[191,193,194,198].includes(t.id)
       const trim=frames.get(key)
-      const vault=t.id>=439&&t.id<=451&&!open&&!low
-      const frame=vault?'saltvault':pressShaft?'vineyard':colonnade&&(!trim||trim==='gallery'||trim==='rig')?'loggia':trim
+      const wineCellar=t.id>=452&&t.id<=460
+      const vault=(wineCellar||t.id>=439&&t.id<=451)&&!open&&!low
+      const frame=vault?(wineCellar?'winevault':'saltvault'):pressShaft?'vineyard':colonnade&&(!trim||trim==='gallery'||trim==='rig')?'loggia':trim
       if(!frame)continue
       if(open&&(framed||t.zone.span&&frame!=='rookery'&&!arcade&&t.id!==166))continue
       if(low&&(h-t.h<3.82||t.h!==base))continue
@@ -130,7 +131,8 @@ export function dressOuterWall(parts){
     389:3.475,391:2.424,393:3.369,395:3.421,396:3.721,398:3.051,401:2.38,402:2.613,404:3.179,
     406:3.907,408:4.012,409:2.84,410:2.978,412:4.273,413:3.166,416:2.332,417:2.117,418:3.441,
     422:3.181,423:2.323,425:1.801,427:2.634,428:3.227,430:2.786,431:3.429,432:3.606,434:3.961,
-    436:2.346,437:1.287,439:1.587,440:2.447,442:2.619,444:3.119,446:3.021,447:2.439,448:3.277}
+    436:2.346,437:1.287,439:1.587,440:2.447,442:2.619,444:3.119,446:3.021,447:2.439,448:3.277,
+    452:3.468,453:2.792,455:3.052,456:1.894,457:2.619,459:2.139}
   const gusts={165:10.813,168:12.514,178:5.969,231:11.128,294:3.752,439:5.617}
   const hoop=new T.RingGeometry(.98,1.02,40)
   const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
@@ -320,7 +322,7 @@ export function dressOuterWall(parts){
           }
         }else{
           q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
-          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352,362,363,374,415,420,424,433,435,438,441,443,445,449,451].includes(id)){
+          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352,362,363,374,415,420,424,433,435,438,441,443,445,449,451,454,458,460].includes(id)){
             for(const s of sides)for(const j of sides){
               q(parts.cube,m.bronze,j*.552,.024,s*.552,.037,.007,1.536,gold,-s*j*PI/4,0,0,31)
             }
@@ -499,7 +501,7 @@ export function dressOuterWall(parts){
           q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
         }
       }
-      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420,421,424,426,429,433,438,441,445,449,451].includes(id)){
+      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420,421,424,426,429,433,438,441,445,449,451,454,458].includes(id)){
         const q=front(put,cx,t.h,cz+(id===324?2.842:0))
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -531,9 +533,9 @@ export function dressOuterWall(parts){
       p(compass,m.bronze,0,.033,0,1,1,.061,gold,0,-PI/2,0,31)
       // Scribed sight lines run up to the central emblem and stop just
       // short of the walls. Leave broken floors and stairs unbridged.
-      if((full||[252,254,295,298,302,369,375,377,378,380,383,384,386,388,389,393,395,396,398,401,402,404,406,413,416,417,418,427,428,430,431,432,434,436,439,440,442,444,446,447,448].includes(id))&&Math.min(zone.d,zone.w)>1){
+      if((full||[252,254,295,298,302,369,375,377,378,380,383,384,386,388,389,393,395,396,398,401,402,404,406,413,416,417,418,427,428,430,431,432,434,436,439,440,442,444,446,447,448,452,453,455,456,457,459].includes(id))&&Math.min(zone.d,zone.w)>1){
         for(const a of [0,PI/2]){
-          const stair=a?id===389||id===406||id===427||id===436||id===440:id===298||id===302||id===418||id===431||id===436||id===447
+          const stair=a?id===389||id===406||id===427||id===436||id===440||id===456||id===457:id===298||id===302||id===418||id===431||id===436||id===447
           const reach=(a?zone.d:zone.w)*3.8-(stair?4.976:1.491)
           const start=1.781*r
           if(reach<start+.352)continue
@@ -664,7 +666,7 @@ export function dressOuterWall(parts){
         p(petals,m.bronze,0,.037,0,.761,.761,1,wine,PI/8,-PI/2,0,31)
         p(k.sun,m.bronze,0,.044,0,.349,.349,.051,gold,0,-PI/2,0,31)
       }else if(motif==='drop'){
-        if([315,319,320,326,336,337,341,354,358,359,367,368,372,375,377,378,381,386,401,406,409,412,422,425].includes(id)){
+        if([315,319,320,326,336,337,341,354,358,359,367,368,372,375,377,378,381,386,401,406,409,412,422,425,452,453,455,456,457].includes(id)){
           for(const s of sides){
             for(const j of sides)p(parts.cube,m.bronze,s*1.227,.024,j*1.227,3.449,.007,.048,gold,s*j*PI/4,0,0,37)
             p(k.star,m.bronze,s*2.453,.037,0,.44,.226,.06,gold,0,-PI/2,0,34)

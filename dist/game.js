@@ -15,6 +15,7 @@ import {framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
 import {birth,wallViews,wallDirections,wallLookout,wallAim} from './outer-wall-plan.js'
+import {chapelWalk} from './cellar-floor.js'
 import {rise} from './tower.js'
 import {regions} from './regions.js'
 import {liftCar} from './lift.js'
@@ -981,7 +982,7 @@ async function boot(){
         const t=area.at(pos.x,pos.z,pos.y)
         if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower){
           if(map.curtain||map.avenuePlan||map.chapel){
-            const tree=wallDirections(map,t)
+            const tree=map.chapel?chapelWalk(t):wallDirections(map,t)
             if(!tree.has(map.at(player.x,player.z,player.y))){
               if(chart.open)$('mapNote').textContent=reason
               else hint(reason)

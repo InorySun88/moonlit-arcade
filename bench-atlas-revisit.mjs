@@ -44,8 +44,8 @@ try{
   })
   await page.goto('http://atlas.test/')
   await page.evaluate(async ({chart,parts})=>{
-    const [{atlas:base},{atlas:head,floorAt},{buildMap},{createJourney},{districtOrder},{wallDirections}]=await Promise.all([
-      import('/base-atlas.js'),import('/atlas.js'),import('/area.js'),import('/rpg.js'),import('/regions.js'),import('/outer-wall-plan.js')])
+    const [{atlas:base},{atlas:head,floorAt},{buildMap},{createJourney},{districtOrder},{wallDirections},{chapelWalk}]=await Promise.all([
+      import('/base-atlas.js'),import('/atlas.js'),import('/area.js'),import('/rpg.js'),import('/regions.js'),import('/outer-wall-plan.js'),import('/cellar-floor.js')])
     const read=f=>fetch('/'+f+'.json').then(r=>r.json())
     const world=await read('rules/world-map'),layout=await read('area')
     const makeTrip=(mode='all-cards')=>{const j=createJourney(structuredClone(world),buildMap(layout),undefined,221,mode);j.begin();return j}
@@ -133,8 +133,8 @@ try{
         ...parts,
         "return {open:drawMap,pass,stage(t){const at={x:t.x,y:t.h,z:t.z,yaw:0};const result=trip.enter(at,0);if(result?.ok===false)throw Error(result.reason);reset(at)},read(){return {map,view,currentRoom,currentFloor,tour,trail,message,player}}}"
       ].join('\n')
-      const live=new Function('atlas','trip','cn','wallDirections','floorAt',code)(
-        version==='base'?base:head,trip,cn,wallDirections,floorAt)
+      const live=new Function('atlas','trip','cn','wallDirections','floorAt','chapelWalk',code)(
+        version==='base'?base:head,trip,cn,wallDirections,floorAt,chapelWalk)
       launch.onclick=live.open
       if(chartEl.open)throw Error('New game fixture leaked a modal')
       return {trip,live}

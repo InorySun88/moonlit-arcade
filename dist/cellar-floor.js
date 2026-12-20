@@ -226,25 +226,49 @@ function navigation(stack,bridge,blocks,east,north){
 // Dijkstra over the measured runs. The two endpoints of the lifting bridge
 // are neighbours even though they are a full span apart.
 export function cellarDirections(destination){
+  return surveyRoutes(destination,false)
+}
+
+// The chapel picker needs only the current tile, its arrow, and the visible
+// line at first. Keep the frontier so a missed turn can continue the same walk.
+export function chapelWalk(destination){
+  return surveyRoutes(destination,true)
+}
+function surveyRoutes(destination,partial){
   const way=new Map([[destination,{steps:0,metres:0}]]),queue=[{tile:destination,metres:0}]
-  while(queue.length){
-    const {tile:to,metres}=queue.pop(),path=way.get(to)
-    if(metres!==path.metres)continue // a shorter path superseded this entry
-    for(const link of to.transfer?[...to.links,to.transfer]:to.links){
-      if(link.gate&&!link.gate.open)continue
-      const d=metres+link.length,t=link.to
-      if(way.has(t)&&way.get(t).metres<=d)continue
-      way.set(t,{steps:path.steps+1,metres:d,to})
-      // Pop the nearest tile; among equal distances the newest still wins,
-      // just as it did with stable descending sort followed by pop().
-      let lo=0,hi=queue.length
-      while(lo<hi){
-        const mid=(lo+hi)>>>1
-        if(queue[mid].metres>=d)lo=mid+1
-        else hi=mid
+  function extend(until){
+    while(queue.length){
+      const {tile:to,metres}=queue.pop(),path=way.get(to)
+      if(metres!==path.metres)continue // a shorter path superseded this entry
+      for(const link of to.transfer?[...to.links,to.transfer]:to.links){
+        if(link.gate&&!link.gate.open)continue
+        const d=metres+link.length,t=link.to
+        if(way.has(t)&&way.get(t).metres<=d)continue
+        way.set(t,{steps:path.steps+1,metres:d,to})
+        // Pop the nearest tile; among equal distances the newest still wins,
+        // just as it did with stable descending sort followed by pop().
+        let lo=0,hi=queue.length
+        while(lo<hi){
+          const mid=(lo+hi)>>>1
+          if(queue[mid].metres>=d)lo=mid+1
+          else hi=mid
+        }
+        queue.splice(lo,0,{tile:t,metres:d})
       }
-      queue.splice(lo,0,{tile:t,metres:d})
+      if(to===until)break
     }
+    return way
   }
-  return way
+  if(!partial)return extend()
+  return {
+    get(t){
+      const p=way.get(t)
+      // No unprocessed route can beat a known distance <= the frontier min.
+      // Equal candidates never replace the first predecessor, even at a mirror.
+      if(!t||!queue.length||p&&p.metres<=queue[queue.length-1].metres)return p
+      return extend(t).get(t)
+    },
+    has(t){return this.get(t)!==undefined},
+    [Symbol.iterator](){return extend()[Symbol.iterator]()}
+  }
 }

@@ -421,6 +421,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     case 'bench':
     case 'banquet':
     case 'seal':
+    case 'blackseal':
       table()
       if(key==='command')stool(.389,.947)
       candle(-.919,1,-.276,.422)
@@ -471,18 +472,19 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }else{
         box(0,1.014,0,1.239,.019,.811,wax)
         for(const s of sides)roll(s*.629,1.021,0)
-        if(key==='seal'){
+        if(key==='seal'||key==='blackseal'){
+          const waxColor=key==='blackseal'?0x211627:red
           // An upright wax impression and its brass matrix hang over the
           // registration desk. The two small seals below tie up the rolls.
           for(const s of sides){
             box(s*.792,1.726,-.417,.109,1.474,.172,ebony)
             box(s*.792,2.319,-.417,.136,.111,.194,bronze)
             part(k.pennon,red,.36*s,1.011,-.281,.106,1.104,.284,.179*s)
-            part(gem,red,s*.404,1.071,.219,.077,.051,.084)
+            part(gem,waxColor,s*.404,1.071,.219,.077,.051,.084)
           }
           rod(0,2.339,-.356,.937,.183,bronze,0,half)
-          rod(0,2.339,-.247,.841,.139,red,0,half)
-          for(const r of [.687,.765])rim(0,2.339,-.169,r,0xdb5960)
+          rod(0,2.339,-.247,.841,.139,waxColor,0,half)
+          for(const r of [.687,.765])rim(0,2.339,-.169,r,key==='blackseal'?0x675263:0xdb5960)
           moon(0,2.339,-.139,.483)
           star(.159,2.439,-.109,.133)
           for(let j=0;j<16;j++){

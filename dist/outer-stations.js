@@ -488,11 +488,11 @@ export const stations={
   516: 'sun seal4N bench7N votive1S seal5N bench6N', // 封蜡作坊
   517: 'drop bottles4W shelf7N rose1S bottles2S shelf5N', // 酒母廊
   518: 'sun hearth7E forge12W cask0S hearth11E forge2S cask8W hearth1S forge0W', // 酒窖火室
-  519: 'drop basin0S gutter4S bottles7N basin1S gutter2S bottles3S', // 浸血池边
-  520: 'path rose5N ruin1E arrow2W rose3E', // 枯藤阶
+  519: 'drop font0S spillway4S bottles7N font1S spillway2S bottles3S', // 浸血池边
+  520: 'path rose5N ruin1E arrow2W bower3E', // 枯藤阶
   521: 'moon cask0W hourglass11E shelf8W cask3S hourglass1S shelf7E cask0S', // 七年窖
   522: 'path bottles3E arrow2W cask2N', // 倒瓶坡
-  523: 'drop seal0S cask11N shrine2S seal9N cask1S shrine3S seal4W', // 黑蜡陈酿
+  523: 'drop blackseal0S cask11N shrine2S blackseal9N cask1S shrine3S blackseal4W', // 黑蜡陈酿
   524: 'drop gutter3N pump0W chain1S', // 北引水廊
   525: 'moon chalice6W ruin2S shrine8N chalice0S ruin3W', // 残杯祭所
   526: 'drop rib2E basin6W rose8E rib0S basin5E', // 藻骨坑
@@ -978,4 +978,11 @@ export const spacing={
   514:{cask:monument,votive:wide,seal:wide,'14E':{...work,u:1.169},'14N':{...work,u:-1.15}},
   515:{crystal:monument,'3N':{...work,u:-1.179},'3E':{...work,u:1.207}},
   516:{seal:wide,bench:wide,votive:monument},
+  517:{bottles:wide,shelf:wide,rose:monument},
+  518:{hearth:monument,forge:wide,cask:monument,'0S':{...work,u:-1.142},'0W':{...work,u:1.172}},
+  519:{font:monument,spillway:wide,bottles:wide},
+  520:{rose:work,bower:wide,ruin:monument,arrow:wide},
+  521:{'0W':{...work,u:1.21},'0S':{...work,u:-1.192},'8W':{...work,u:-1.027},'11E':{...work,u:1.158},cask:monument,hourglass:work,shelf:wide},
+  522:{'2W':{...work,u:-1.162},'2N':{...work,u:1.179},bottles:wide},
+  523:{blackseal:wide,cask:monument,shrine:wide},
 }

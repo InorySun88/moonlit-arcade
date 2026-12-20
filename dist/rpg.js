@@ -696,7 +696,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(g===wall.postern)return '拉开运酒暗门'
       if(g)return '解开'+g.name
     }
-    if(g)return '抽开'+g.name+'门闩'
+    if(g)return '抽开门闩 · '+g.name
     if(!X.investigable(s,r,p))return ''
     if((r.events||[]).some(e=>e.cell===p.position&&e.type==='chest')||p.events[p.position]?.status==='unopened')return '开启宝箱'
     return r.type==='祭坛'?'触碰祭坛':'调查'

@@ -121,16 +121,25 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
         if(edge.h>edge.base+.01){
           const slope=h<other.h?1:-1
           const height=edge.h-edge.base,large=height>2
-          const dx=nx*slope,dz=nz*slope,inset=large?3.28:0,width=broadStair?5.61:large?3.62:5.54
+          const dx=nx*slope,dz=nz*slope,width=broadStair?5.61:large?3.62:5.54
+          // Reserve a landing on the side that takes a turn. A straight
+          // flight can still run almost to the centre of the next tile.
+          const extent=t=>region===1&&!broadStair&&[-1,1].some(s=>{
+            const side=atLevel(t.u+s*nx,t.v+s*nz,t.h)
+            return side?.h===t.h&&(side.id===t.id||links.has(pair(t.id,side.id)))
+          })?2.2:3.28
+          const upper=h>other.h?cell:other
+          const inset=large?extent(upper):0
+          const length=large?inset+extent(upper===cell?other:cell):min(3.48,1.2+height*1.45)
           const step={x:cx+inset*dx,z:cz+inset*dz,angle:edge.angle,base:edge.base,h:edge.h,dx,dz,
-            count:Math.round(height/.16),length:large?inset*2:min(3.48,1.2+height*1.45),width,large}
+            count:Math.round(height/.16),length,inset,width,large}
           steps.push(step)
           for(const c of [cell,other])(c.steps??=[]).push(step)
           if(large){
             edge.stair=step
-            const upper=h>other.h?cell:other
             upper.cut=step
-            for(const s of [-1,1])block(cx+s*dz*width/2,cz+s*dx*width/2,dx?inset:.09,dx?.09:inset,1.12)
+            const mid=length/2
+            for(const s of [-1,1])block(step.x-mid*dx+s*dz*width/2,step.z-mid*dz+s*dx*width/2,dx?mid:.09,dx?.09:mid,1.12)
           }
         }
       }else{

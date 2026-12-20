@@ -53,6 +53,31 @@ const wide=new Set(arches.filter(e=>e.promenade).map(e=>pair(e.cell.id,e.other.i
 const open=(a,b)=>a.id===b.id||wide.has(pair(a.id,b.id))||
   arches.some(e=>e.cell===a&&e.other===b||e.other===a&&e.cell===b)
 
+// At a right-angle turn the banister must not consume the last metre
+// of the doorway. Approach the landing off centre, as a running player can.
+let turns=0
+for(const {cell,other,nx,nz,stair} of arches){
+  if(!stair||stair.width>5)continue
+  for(const t of [cell,other])for(const sign of [-1,1]){
+    const a=map.at(t.x+nz*span*sign,t.z+nx*span*sign,t.h)
+    if(!a||a.h!==t.h||!open(t,a))continue
+    for(const d of [-1.26,1.26]){
+      const goal=point(t,0)
+      goal.x+=nx*d
+      goal.z+=nz*d
+      const start=goal.clone()
+      start.x+=nz*sign*4.7
+      start.z+=nx*sign*4.7
+      const p=start.clone()
+      map.walk(p,goal.x-p.x,goal.z-p.z)
+      assert(p.distanceTo(goal)<.04,'turn into '+label(t)+' from '+label(a))
+      map.walk(p,start.x-p.x,start.z-p.z)
+      assert(p.distanceTo(start)<.04,'turn out of '+label(t))
+      turns+=2
+    }
+  }
+}
+
 // Collision boxes miss decorative geometry. Query the loaded instanced
 // meshes in small neighbourhoods so each ray only sees nearby masonry.
 const groups=new Map()
@@ -129,8 +154,22 @@ for(const group of groups.values()){
       walk(t,u,through)
       if(!through||dx+dz<0)continue
       pairs++
-      for(const h of [.61,1.61]){
-        assert(!blocked(t,point(t,h),point(u,h)),label(t)+' → '+label(u)+' at '+h)
+      for(const h of [.61,1.61,2.08]){
+        // Follow the two horizontal landings and the real slope. A ray
+        // between cell centres would run through the last few risers.
+        const path=[point(t,h),point(u,h)]
+        if(stair){
+          const {x,z,dx,dz,length,base,h:top}=stair.stair
+          const low=new T.Vector3(x-dx*length,base+h,z-dz*length)
+          const high=new T.Vector3(x,top+h,z)
+          path.splice(1,0,...(t.h<u.h?[low,high]:[high,low]))
+        }
+        for(const d of stair?[0,-1.26,1.26]:[0]){
+          const offset=new T.Vector3(dz*d/span,0,dx*d/span)
+          for(let i=1;i<path.length;i++)
+            assert(!blocked(t,path[i-1].clone().add(offset),path[i].clone().add(offset)),
+              label(t)+' → '+label(u)+' at '+h+', offset '+d)
+        }
       }
     }
   }
@@ -138,4 +177,4 @@ for(const group of groups.values()){
 // Only the nine galleries looking into the decanter shaft lack a low ceiling.
 assert.deepEqual(sky,new Set([223,224,225,226,227,229,252,254,260]))
 assert.equal(pairs,1989)
-console.log({rooms:zones.size,cells:tiles.size,walks,pairs,thresholds,casts,openGalleries:sky.size})
+console.log({rooms:zones.size,cells:tiles.size,walks,pairs,thresholds,turns,casts,openGalleries:sky.size})

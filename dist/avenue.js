@@ -133,7 +133,8 @@ function precinct(parts,service){
     const vault=a.district===4&&!well
     const top=Math.max(a.inside||vault?a.height+roof(a):h+1.08,b?.inside?b.height+roof(b):h+1.08)
     const high=a.inside||b?.inside||vault
-    const support=!other&&base>=0&&base<=.1?4.8:.62
+    // Over a sword pit or bell crypt, end the wall at the floor slab.
+    const support=!other&&base===0?(cell.overpass?2.5:4.8):.62
     const H=top-base+support
     box(x,top-H/2,z,7.61,H,high?.72:.52,m.stone,high?slate:ash,angle,high?132:88)
     if(high){
@@ -189,7 +190,8 @@ function precinct(parts,service){
       box(x,y+h,z,7.6*d,.49,7.6*w,m.stone,slate,0,126)
       box(x,y+h+.193,z,7.6*d+.15,.291,7.6*w+.15,m.edge,tint(a),0,130)
       // A vaulted canopy follows the long axis. The bindings sit above the camera.
-      const north=w>=d,len=north?w:d,width=north?d:w
+      const north=w===d&&cells[0].steps?!!cells[0].steps[0].dz:w>=d
+      const len=north?w:d,width=north?d:w
       for(let i=0;i<len;i++){
         const u=(i-(len-1)/2)*7.6
         const e=front(put,x+(north?0:u),y,z+(north?u:0),north?0:PI/2)
@@ -493,7 +495,7 @@ function rites({layout,put,box,m,kit:k,cube,plane,drum,disc,ring,candles,roses,l
       }
       if(stage){
         // Two ranks of open pipes, each with a speaking mouth and lip.
-        const a=sign*6.92
+        const a=sign*(id===172?7.29:6.92)
         p(cube,m.edge,a,.57,1.48,4,1.14,2.11,iron)
         p(cube,m.bronze,a,1.2,1.48,4.12,.17,2.16,brass)
         for(let i=-4;i<=4;i++){

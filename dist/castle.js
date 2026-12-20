@@ -412,7 +412,7 @@ export function buildCastle(scene,layout,kit,lights){
     if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.
-      const {dx,dz,width:w}=cut,k=cut.length*.5,side=(span-w)*.5
+      const {dx,dz,width:w,inset:k}=cut,side=(span-w)*.5
       slab(x+dx*k*.5,h,z+dz*k*.5,span-abs(dx)*k,span-abs(dz)*k)
       for(const s of [-1,1]){
         const a=x-dx*(half-k*.5),b=z-dz*(half-k*.5)

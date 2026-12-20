@@ -1,6 +1,9 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
+import {phoneRotation} from './phone-rotation.js'
 import {fieldEvents} from './field.js'
+import {fujino} from './fujino.js'
+import {awakening} from './awakening.js'
 import {G,createJourney,saveSlot,restoreCell} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
@@ -11,7 +14,7 @@ import {createYinling,portraitMaps} from './yinling.js'
 import {framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
-import {birth,wallViews,wallDirections,wallLookout} from './outer-wall-plan.js'
+import {birth,wallViews,wallDirections,wallLookout,wallAim} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 import {regions} from './regions.js'
 import {liftCar} from './lift.js'
@@ -69,6 +72,8 @@ async function boot(){
   const scene=new T.Scene()
   load.value=14
   const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),loadTextures([...worldMaps,...portraitMaps]),json('rules/world-map')])
+  // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
+  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   load.value=55
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
   const origin=buildMap(data),world={},layer=new T.Group()
@@ -107,11 +112,14 @@ async function boot(){
   try{storage=window.localStorage}catch{}
   const saveKey=saveSlot(mode)
   const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,mode)
-  addEventListener('storage',e=>{if(e.storageArea===storage&&(e.key===null||e.key===saveKey)&&e.newValue===null)location.reload()})
-  addEventListener('pageshow',e=>{if(e.persisted&&trip.saved&&!storage.getItem(saveKey))location.reload()})
+  addEventListener('storage',e=>{
+    if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
+  })
+  addEventListener('pageshow',e=>{if(e.persisted&&storage&&trip.saved!==(storage.getItem(saveKey)!=null))location.reload()})
   mount(origin)
   let fieldStrike=false,swingAt=-Infinity,fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex)
+  const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(scene,talk)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
   const ambient=new T.HemisphereLight(0xd5e8ff,0xbb7d7a,.92)
@@ -156,12 +164,13 @@ async function boot(){
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
   let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
-  let boom=1
+  let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
-  let play
-  const paused=()=>musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
+  let play,conversation
+  const covered=()=>phoneRotation.open||story.open
+  const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
   const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
@@ -187,7 +196,7 @@ async function boot(){
       if([224,227,254,260].includes(entry?.id))pitch=.28
       if([86,87,92,93,270,302].includes(entry?.id))pitch=.19
     }
-    heading=PI-yaw;shoulder=.384;boom=1
+    heading=PI-yaw;shoulder=.384;boom=stairBoom=1;stairLift=0
     // These areas index furnishings during mount, after save validation.
     if(entry&&!entry.step&&(map.keep||map.archive||map.skybridge||map.vintage||map.area.id===1&&entry.zone)&&
       !map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
@@ -197,6 +206,13 @@ async function boot(){
     currentRoom=-1;stamp()
   }
   function startWalk(){
+    if(trip.awakening){
+      guideNPC.prepare()
+      return conversation()
+    }
+    resumeWalk()
+  }
+  function resumeWalk(){
     const saved=trip.begin()
     if(map!==trip.map||player.distanceToSquared(V(saved.x,saved.y??player.y,saved.z))>.001)reset(saved)
     play.fieldUI()
@@ -219,7 +235,7 @@ async function boot(){
   function locationText(short=compactHUD()){
     const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
     const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
-    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor))+(view==='free'?'':' · '+txt(district.en,district.name)))
+    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(short){
@@ -251,7 +267,16 @@ async function boot(){
     wake()
   }
   function cover(){
-    $('play').lastElementChild.textContent=trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
+    $('play').disabled=trip.blocked
+    $('play').lastElementChild.textContent=trip.blocked?txt('Save protected','已保护存档'):trip.incompatible?txt('New game','开始新游戏'):
+      trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
+    $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible||trip.blocked)
+    caption('campaignModeDetail',trip.blocked?txt('Could not safely resume. Original save preserved.',trip.error):
+      trip.relocated?txt('Chapel rebuilt. Resume in the same room at a safe spot.','礼拜堂已改建，续玩时将在原房间的安全位置恢复。'):
+      trip.incompatible?
+      txt('Incompatible save. Please start a new game.','此存档与新版不兼容，请开始新游戏。'):
+      mode==='challenge'?txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
+        txt('Full card library · separate save','完整卡库 · 独立存档'))
   }
   function title(){
     persist()
@@ -267,15 +292,17 @@ async function boot(){
     cover()
   }
   function enter(){
-    if(motion.checked&&view==='title')entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
+    if(trip.blocked)return
+    if(motion.checked&&view==='title'&&!trip.awakening)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
     yaw=0;pitch=.095;heading=PI-yaw;shoulder=.384
     portrait=false
     setView('walk',compactHUD())
     startWalk()
-    graphics.focus({preventScroll:true})
+    if(!paused())graphics.focus({preventScroll:true})
   }
   function free(){
     if(view==='free'){
+      if(savedCam.title&&(trip.incompatible||trip.blocked))return title()
       mount(tour?savedCam.area:trip.map)
       ;({yaw,pitch,shoulder,portrait,heading}=savedCam)
       setView('walk')
@@ -324,10 +351,16 @@ async function boot(){
     if(trail&&trail.map!==map)trail=null
     const t=map.at(player.x,player.z,player.y)
     const hint=arrivalHint // a route arrival must not replace an active guard warning
-    if(map.curtain&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
+    if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
       const throne=map.zones.get(43)
       const past=mode==='all-cards'&&(t===throne.cells[1]||t?.id===56)
-      const target=trip.state.bosses['0:43']||past?map.curtain.gate.trigger:throne.cells[0]
+      const w=map.curtain,seen=trip.state.visited
+      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:
+        trip.state.bosses['0:43']||past?w.gate.trigger:
+        !seen['0:38']&&!trip.state.roomExploration.rooms['0:5']?.visited[w.outer.back.cell]?w.outer.back:
+        !seen['0:38']?map.zones.get(38).cells[0]:
+        !seen['0:495']&&!w.clock.open?w.jump.to:
+        !w.clock.open?w.clock.trigger:throne.cells[0]
       if(target!==trail?.target)trail={map,target,auto:true}
     }
     if(!trail||view!=='walk'||tour||duel.active||vista||ride){
@@ -347,13 +380,14 @@ async function boot(){
       return
     }
     const {to,steps}=path
-    if(t.transfer?.to===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
+    if(t.drop===to||t.transfer?.to===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
       aimGuide(null)
-      const tag=t.mirror?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
+      const tag=t.drop?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
       if(tag!==targetName.textContent)targetName.textContent=tag
       return
     }
-    aimGuide(Math.atan2(to.x-player.x,player.z-to.z)-yaw)
+    const aim=map.curtain?wallAim(player,t,to):to
+    aimGuide(Math.atan2(aim.x-player.x,player.z-aim.z)-yaw)
     const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
@@ -400,7 +434,138 @@ async function boot(){
     vista=null
     play.fieldUI()
   }
+  const stairLead=1.38,stairClearance=.30
+  // Check the authored footprint at the player's level, not an entire stair tile.
+  function flightAt(s,margin){
+    const x=player.x-s.x,z=player.z-s.z,along=x*s.dx+z*s.dz
+    return along>=-s.length-margin&&along<=margin&&Math.abs(x*s.dz-z*s.dx)<=s.width/2+margin&&
+      Math.abs(player.y-lerp(s.h,s.base,clamp(-along/s.length)))<=.27
+  }
+  function atFlight(tile,margin){
+    return tile?.step&&flightAt(tile.step,margin)||tile?.steps?.some(s=>flightAt(s,margin))
+  }
+  // Ease in over the lip, retaining the shoulder shot across short landings.
+  function flightFraction(s,x,z,eye,backY){
+    if(!flightAt(s,stairLead))return 1
+    const grade=(s.h-s.base)/s.length,axis=x*s.dx+z*s.dz,up=axis*grade
+    const px=player.x-s.x,pz=player.z-s.z,along=px*s.dx+pz*s.dz
+    const across=px*s.dz-pz*s.dx,half=s.width/2,side=Math.abs(across)
+    const blend=(1-fade(along,-.64,stairLead))*(1-fade(side,half-.20,half+.23))
+    const room=eye-player.y-stairClearance+grade*max(0,-s.length-along-.30)
+    const need=up+eye-backY
+    let t=up>0&&need>room?lerp(1,room/need,blend):1
+    // As the arm turns out across a low side, stay on this side of the rail
+    // rather than letting it expand behind the wall and retract all at once.
+    const drift=x*s.dz-z*s.dx,sign=Math.sign(drift)
+    const edge=sign?(sign*half-across)/drift:1
+    const run=along+edge*axis
+    if(edge>0&&edge<1&&run<=0&&run>=-s.length&&half-side<.90&&flightAt(s,.28)){
+      const ex=player.x+x*edge+s.dz*sign*.16,ez=player.z+z*edge-s.dx*sign*.16
+      const drop=s.h+run*grade-cameraFloor(ex,ez,player.y)
+      const sideways=axis<0?fade(Math.abs(drift),-.65*axis,-1.4*axis):1
+      const reserve=sideways*(1-fade(half-side,.45,.90))*fade(drop,.22,.58)
+      t=min(t,lerp(1,edge,reserve))
+    }
+    return t
+  }
+  function stairFraction(tile,x,z,eye,backY){
+    if(tile?.step)return flightFraction(tile.step,x,z,eye,backY)
+    let t=1
+    if(tile?.steps)for(const s of tile.steps)t=min(t,flightFraction(s,x,z,eye,backY))
+    return t
+  }
+  // Anticipate the solid deck just outside a stair rail before the camera reaches it.
+  function ledgeHeight(s,x,z,shoulder,face){
+    if(!flightAt(s,.29))return -Infinity
+    const px=x-s.x,pz=z-s.z,along=px*s.dx+pz*s.dz,across=px*s.dz-pz*s.dx
+    const gap=s.width/2-Math.abs(across)
+    if(gap>.92||gap<-.08||along>0||along<-s.length)return -Infinity
+    const margin=(gap+.08)*Math.sign(across),tx=x+s.dz*margin,tz=z-s.dx*margin
+    if(!map.at(tx,tz,player.y))return -Infinity
+    const plane=lerp(s.h,s.base,-along/s.length)
+    const rise=max(0,map.floor(tx,tz,false,player.y)-plane)
+    const level=plane+stairClearance+rise*(1-fade(gap,.04,.92))
+    if(shoulder===undefined)return level
+    // Keep the shoulders in view until solid ground is immediately beside the lens.
+    return min(level,lerp(shoulder,face,1-fade(gap,.02,.20)))
+  }
+  function sideHeight(tile,x,z,shoulder,face){
+    if(tile?.step)return ledgeHeight(tile.step,x,z,shoulder,face)
+    let y=-Infinity
+    if(tile?.steps)for(const s of tile.steps)y=max(y,ledgeHeight(s,x,z,shoulder,face))
+    return y
+  }
+  function cameraFloor(x,z,y){
+    return map.at(x,z,y)?map.floor(x,z,false,y):-Infinity
+  }
+  function frameStair(dt,here,front,rear,onFlight,pivot,sway,elevation){
+    const back=camera.position,eye=player.y+1.69+sway
+    const x=back.x-player.x,z=back.z-player.z
+    let t=min(stairFraction(here,x,z,eye,back.y),stairFraction(front,x,z,eye,back.y),stairFraction(rear,x,z,eye,back.y))
+    const framing=onFlight||t<1
+    if(!framing&&stairBoom>=.999&&stairLift<=.001){stairBoom=1;stairLift=0;return}
+    const side=(cx,cz,h,a)=>max(sideHeight(here,cx,cz,h,a),sideHeight(front,cx,cz,h,a),sideHeight(rear,cx,cz,h,a))
+    if(framing){
+      // Leave enough room for the upper body as the arm clears a raised side deck.
+      const tx=player.x+x*t,tz=player.z+z*t
+      const rise=max(cameraFloor(tx,tz,player.y)+stairClearance,side(tx,tz))-lerp(eye,back.y,t)
+      t=min(1,t+.9*clamp(rise-.045)/max(.15,Math.hypot(x,z)))
+    }
+    // Settle the distance in both directions; fit() still enforces real obstacles immediately.
+    stairBoom=lerp(stairBoom,t,response(dt,t<stairBoom?12:6))
+    const depth=max(0,z*cos(yaw)-x*sin(yaw))
+    const screen=Math.tan(camera.fov*PI/360)
+    // Translate the boom, not the chosen angle. A nearby ledge may only
+    // lift the view within its lower screen edge, including at narrow FOV.
+    const lowerRay=p=>depth*Math.tan(min(1.50,Math.atan(p*screen)-elevation))
+    const shoulders=lowerRay(.90),face=lowerRay(.98)
+    const height=(u,h,ray)=>max(lerp(eye,back.y,u),player.y+h+sway+ray*u)
+    const clear=(x,y,z)=>map.clear(x,z,.24,y-player.y,player.y)&&!events.blocks(x,z,pivot)
+    const cutaway=!clear(back.x,back.y,back.z)
+    function fit(u){
+      const px=player.x+x*u,pz=player.z+z*u,baseY=lerp(eye,back.y,u)
+      const floor=cameraFloor(px,pz,player.y)+stairClearance
+      const crown=height(u,1.66,face),shoulder=height(u,1.40,shoulders)
+      // Predict a raised side deck at this candidate only; don't carry a lift
+      // computed for another, blocked position to the final camera.
+      const solid=max(0,floor-baseY)
+      const target=framing?max(solid,side(px,pz,shoulder,crown)-baseY):0
+      const lift=lerp(stairLift,target,response(dt,target>stairLift?20:6))
+      let y=min(crown,baseY+min(lift,stairLift+7.2*dt))
+      // A high floor is not permission to teleport above it. If it can't be
+      // cleared this frame, find a nearer legal position instead.
+      if(framing&&floor<=baseY+stairLift+12.6*max(dt,1/60))y=max(y,floor)
+      const above=cameraFloor(px,pz,y+.28)
+      const cap=above>floor?min(crown,above-stairClearance):crown
+      y=min(y,cap)
+      if(y<floor-1e-6)return false
+      if(!cutaway&&!clear(px,y,pz)){
+        // Clear low rails without crossing them or collapsing the boom.
+        let lo=y,hi=min(cap,y+.36)
+        const raisedCap=cameraFloor(px,pz,hi+.28)
+        if(raisedCap>floor)hi=min(hi,raisedCap-stairClearance)
+        if(hi<=lo||!clear(px,hi,pz))return false
+        for(let i=0;i<4;i++){
+          const mid=(hi+lo)*.5
+          if(clear(px,mid,pz))hi=mid;else lo=mid
+        }
+        y=hi
+      }
+      stairLift=max(0,y-baseY)
+      back.set(px,y,pz)
+      return true
+    }
+    if(!fit(stairBoom)){
+      // Find the closest valid radius without crossing the ordinary boom limit.
+      const width=Math.hypot(x,z),at=stairBoom*width
+      for(let delta=.08;delta<width;delta+=.08){
+        if(at-delta>.4&&fit((at-delta)/width)){stairBoom=(at-delta)/width;break}
+        if(at+delta<=width&&fit((at+delta)/width)){stairBoom=(at+delta)/width;break}
+      }
+    }
+  }
   function frameCamera(dt){
+    if(view!=='walk'||portrait||vista){stairBoom=1;stairLift=0}
     const aspect=camera.aspect, mobile=aspect<=.91
     const bob=motion.checked?1:0
     let elevation
@@ -433,7 +598,11 @@ async function boot(){
       const grade=(dx,dz)=>(groundOffset(dx,dz,false)-groundOffset(-dx,-dz,false))/.5
       const cut=U.cutaway.value.set(grade(.25,0),.65,grade(0,.25))
       const ramp=-cut.dot(fwd)
-      if(ramp>0){
+      const here=!portrait&&map.at(player.x,player.z,player.y)
+      const dx=fwd.x*stairLead,dz=fwd.z*stairLead
+      const front=!portrait&&map.at(player.x+dx,player.z+dz,player.y),rear=!portrait&&map.at(player.x-dx,player.z-dz,player.y)
+      const stairs=atFlight(here,.28)||atFlight(front,.28)||atFlight(rear,.28)
+      if(ramp>0&&!stairs){
         const adjustment=max(0,arm+Math.atan(ramp))*(1-fade(pitch,.15,.64))
         arm-=adjustment
         elevation-=adjustment
@@ -458,6 +627,7 @@ async function boot(){
       if(map.curtain&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)*(1-fade(radius*amount,3.55,6.7))
       camera.position.copy(pivot).addScaledVector(path,amount)
       camera.position.y-=liftView*(1-fade(radius*amount,3.55,5.4))
+      if(!portrait&&!vista)frameStair(dt,here,front,rear,stairs,pivot,sway,elevation)
       // Both portrait modes can be zoomed. Ease out at full length or in profile.
       let gaze=clamp(wrap(PI-yaw-heading),-.38,.38)*.49,tilt=0
       if(portrait){
@@ -497,7 +667,7 @@ async function boot(){
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
-  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
+  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -572,11 +742,12 @@ async function boot(){
           body.classList.remove('riding')
           frameCamera(dt)
         }else if(done){
-          const {landing,up}=ride
+          const {landing,up,drop}=ride
           ride=null;body.classList.remove('riding')
           entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
           yaw=0;heading=PI;pitch=-.068;currentRoom=-1
-          if(landing){
+          if(drop)hint(drop.zone.name)
+          else if(landing){
             yaw=map.chapel?Math.sign(landing.x)*(up?1:-1)*PI/2:up===!!map.avenuePlan?PI:0
             heading=PI-yaw
             hint(landing.zone.name)
@@ -612,6 +783,8 @@ async function boot(){
         player.z> -800?.42*fade(31.36-player.y,0,22.4):0)
     }
     audio.water(water)
+    const inChapel=map===origin&&view!=='title'&&!duel.active&&!ride&&!vista&&currentRoom===0
+    guideNPC.update(inChapel,inChapel&&!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position
@@ -642,6 +815,7 @@ async function boot(){
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
+    if(ride?.drop)hero.leap(ride.air,ride.bend)
     if(onFoot&&!vista&&time-swingAt<.28){
       const phase=(time-swingAt)/.28
       hero.combat(time,{family:G.arsenal.equipped(trip.state),cut:sin(PI*phase),swing:sin(PI*phase)})
@@ -704,6 +878,10 @@ async function boot(){
       pointers.clear()
       lastPinch=0
     }
+    phoneRotation.addEventListener('rotationchange',()=>{
+      last=performance.now()
+      if(phoneRotation.open){release();fieldStrike=false}
+    })
     function open(d){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
       release()
@@ -716,11 +894,14 @@ async function boot(){
       if(d===musicBox)music.refresh()
     }
     const display=bindFullscreen(txt,release)
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk,hint,effect:audio.effect})
+    talk.onclick=()=>{if(!talk.hidden&&!paused())conversation()}
+    story.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
     play=createPlay({trip,duel,camera,attack:()=>{
       if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
         fieldStrike=true;swingAt=time;audio.effect('sheathe')
       }
-    },release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    },release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -731,6 +912,7 @@ async function boot(){
     }
     function localize(short){
       document.documentElement.lang=cn?'zh-CN':'en'
+      talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       caption('leaveTour',txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
       caption('language',txt('中文','EN'))
@@ -748,9 +930,6 @@ async function boot(){
         if(mode===value)$(id).setAttribute('aria-current','true')
         else $(id).removeAttribute('aria-current')
       }
-      caption('campaignModeDetail',mode==='challenge'?
-        txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
-        txt('Original progression and existing save','保留原版玩法和已有存档'))
       caption('chartTitle',txt('Outer Wall','外墙'))
       const legend=txt('Open map (M) · Gold arrow shows facing, blue fan shows view, red marks barriers','打开地图 (M) · 金箭头指示角色朝向，蓝扇面指示镜头方向，红色表示封锁')
       $('minimap').title=legend
@@ -944,6 +1123,29 @@ async function boot(){
       ride.prayer=true
       ride.t=0
     }
+    function dropToRoof(to){
+      if(ride)return
+      release()
+      leaveLookout()
+      const start=player.clone(),lip=map.curtain.jump.edge.x-.7
+      heading=PI/2;portrait=false;entrance=null
+      hero.root.visible=true
+      body.classList.add('riding')
+      let t=0
+      ride=(dt,p,cam)=>{
+        t+=motion.checked?dt:2
+        const run=fade(t,0,.44),air=clamp((t-.44)/1.33)
+        ride.air=sin(air*PI)
+        ride.bend=sin(PI*run)+sin(PI*fade(t,1.74,2))
+        p.set(lerp(lerp(start.x,lip,run),to.x,air),
+          lerp(start.y,to.h,air)+8.68*air*(1-air),lerp(start.z,to.z,run))
+        cam.position.set(p.x-2.8,p.y+3.1,p.z+5.3)
+        cam.lookAt(p.x+.65,p.y+.87,p.z)
+        cam.updateMatrixWorld()
+        return t>=2
+      }
+      ride.drop=to
+    }
     function climbLadder(to){
       if(ride)return
       release()
@@ -1076,6 +1278,7 @@ async function boot(){
       !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&!e.target.isContentEditable&&
       !e.target.closest?.('input,textarea,select,[role="textbox"]')
     window.addEventListener('keydown',e=>{
+      if(covered())return
       // A Shift shortcut (e.g. fullscreen or reverse Tab) is not a pace tap.
       // Allow movement keys during the press so changing pace never interrupts a stride.
       if(view==='walk'&&e.shiftKey&&!isShift(e.code)&&!/^Key[WASD]$|^Arrow/.test(e.code)){
@@ -1094,6 +1297,7 @@ async function boot(){
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
       if(view==='walk'&&!tour&&play.key(e)){e.preventDefault();return}
+      if(e.code==='KeyT'&&!e.repeat&&!talk.hidden){talk.click();return}
       if(duel.active&&e.code!=='KeyK')return
       if(e.code==='Escape'){e.preventDefault();open(prefs);return}
       if(e.repeat)return
@@ -1102,8 +1306,11 @@ async function boot(){
       if(view==='title'){
         if(e.code==='KeyM'){open(chart);return}
         if(e.code==='KeyV'){free();return}
-        if(['Enter','Space','KeyW','KeyS','KeyA','KeyD'].includes(e.code)){e.preventDefault();enter()}
-        else return
+        if(!['Enter','Space','KeyW','KeyS','KeyA','KeyD'].includes(e.code))return
+        e.preventDefault()
+        if(trip.incompatible||trip.blocked)return $('play').focus({preventScroll:true})
+        enter()
+        if(paused())return
       }
       const command={KeyH:()=>body.classList.toggle('quiet'),KeyF:switchLight,KeyM:()=>open(chart),KeyP:closeup,KeyV:free,KeyK:still,KeyR:()=>{
         entrance=null;yaw=PI-heading;pitch=-.06;portrait=false;shoulder=.384
@@ -1191,7 +1398,8 @@ async function boot(){
   $('portrait').onclick=closeup
   $('resume').onclick=()=>prefs.close()
   $('restart').onclick=()=>{prefs.close();title()}
-  const resize=()=>{pipeline3d.resize();draw(0)}
+  // Even a zero-time frame enters the spawn tile and saves after the handover.
+  const resize=()=>{pipeline3d.resize();if(!covered())draw(0)}
   if(window.ResizeObserver)new ResizeObserver(resize).observe(graphics)
   else window.addEventListener('resize',resize)
   bindInput()

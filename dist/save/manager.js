@@ -1,4 +1,4 @@
-import {saveSlot,hasSave,eraseSave} from '../save-slots.js'
+import {saveSlot,hasSave,hasLegacySave,eraseSave} from '../save-slots.js'
 
 const $=id=>document.getElementById(id)
 const caption=(id,s)=>$(id).textContent=s
@@ -27,6 +27,11 @@ function manageSave(){
   function refresh(deleted=false){
     try{
       if(!hasSave(localStorage,mode)){
+        if(hasLegacySave(localStorage,mode)){
+          show(deleted?txt('Save deleted','存档已删除'):txt('Incompatible save','存档不兼容'),
+            txt('Your old save is unchanged. Return to the title to start a new game.','旧版存档已保留，请返回标题页开始新游戏。'))
+          return
+        }
         show(deleted?txt('Save deleted','存档已删除'):txt('No save on this browser','此浏览器没有存档'),
           deleted?txt('Progress and backup for this mode are gone. The other mode is unchanged.','此模式的进度和备份已清除，另一模式不受影响。'):txt('If you played on another browser or device, open the game there.','如果你在其他浏览器或设备上玩过，请在那里打开本页。'))
         return

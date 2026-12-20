@@ -228,6 +228,7 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #survey:not([hidden])~*{display:none}
 #survey{text-align:center;color:#c6deed;font-size:.87rem}
 #survey svg{display:block;margin:.7rem auto 0;height:auto;width:min(100%,56dvh);max-height:70dvh;stroke:none;stroke-width:1;fill:none}
+#survey svg.wall{width:min(100%,60rem);max-height:none}
 #survey [data-focus]{cursor:pointer}
 #survey g[data-focus]:is(:hover,:focus) rect{fill:#782737;stroke:#ffd184;stroke-width:4}
 #survey button,#landmarks button[aria-controls=survey]{padding:.5em .85em;border:1px solid #c69e62;color:#ffde98;background:#342631}
@@ -362,6 +363,12 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #chart:has(.cellar,.procession) :is(#landmarks,#floors) button{flex:none;white-space:nowrap}
 #chart:has(.cellar) .map-scroll{max-height:40dvh}
 #chart:has(.cellar) #survey svg{width:min(100%,56dvh)}
+@media(max-height:525px) and (orientation:landscape){
+  #chart[open]:has(#survey:not([hidden]) svg.chapel){width:min(96%,22rem + 86dvh);height:94dvh;display:flex;flex-direction:column;justify-content:safe center;padding:1rem min(54vw,3.8rem + 72dvh) 1rem min(4vw,2rem)}
+  #chart:has(svg.chapel) #survey{text-align:left}
+  #chart:has(svg.chapel) #survey button{display:block;margin:.8rem 0}
+  #chart:has(.cellar) #survey svg.chapel{position:absolute;right:3.4rem;top:50%;translate:0 -50%;width:min(55% - 3.4rem,72dvh);max-height:88dvh;margin:0}
+}
 #rooms.cellar button:not(.here,.found){background:#1b2b40e8;border-color:#94a8be}
 #rooms.cellar button:not(.here,.found):is(:focus,:hover){background:#803d3d}
 
@@ -370,3 +377,13 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #direct:disabled{display:none}
 #leaveTour{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem;z-index:3}
 body.quiet #leaveTour,body[data-view=tour] :is(#up,#down){display:none}
+
+/* Native modal sits above the current game/menu without replacing it. */
+#phoneRotation{inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:max(1.5rem,env(safe-area-inset-top)) max(1.5rem,var(--cutout)) max(1.5rem,var(--home));background:#0b1320;text-align:center;touch-action:manipulation;overflow:auto}
+#phoneRotation[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center}
+#phoneRotation::backdrop{background:#0b1320;backdrop-filter:none}
+#phoneRotation svg{flex:none;color:var(--gold)}
+#phoneRotation h2{margin:.8rem 0 .45rem;font:600 1.55rem var(--body)}
+#phoneRotation p{max-width:25em;margin:.35rem 0;line-height:1.55;color:var(--ivory)}
+#rotatePhone{margin-top:.8rem;padding:.65rem 1.1rem;border:1px solid var(--rule);border-radius:.35rem;color:var(--gold)}
+#rotationStatus:empty{display:none}

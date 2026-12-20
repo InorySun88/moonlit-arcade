@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {slot} from './dist/save-slots.js'
 import {wallDirections,crossed} from './dist/outer-wall-plan.js'
 import {avenueSurvey} from './dist/avenue-map.js'
 
@@ -74,7 +75,12 @@ function journey(j,route,walk){
     step(here)
     while(here!==t){
       const next=way.get(here).to
-      if(here.mirror?.end===next)p=through(j)
+      if(here.drop===next){
+        assert.equal(j.interact().drop,next)
+        p=point(next)
+        assert(j.enter(p,0).ok)
+        assert(j.interact().rest)
+      }else if(here.mirror?.end===next)p=through(j)
       else if(Math.abs(here.h-next.h)>4.49){
         if(j.prompt()==='开启宝箱')assert(j.interact().ok)
         assert(j.interact().ladder===next)
@@ -90,6 +96,13 @@ function journey(j,route,walk){
     const r=j.interact()
     assert(r.ok&&g.open,r.reason||g.name)
   }
+  if(route==='west'){
+    operate(w.royal)
+    operate(w.outer)
+    reach(j.map.zones.get(18).cells[0])
+    assert(!wallDirections(j.map,j.map.zones.get(43).cells[0]).has(w.outer.trigger))
+  }
+  if(!['cellar','wax','north','river','posternKeep'].includes(route))operate(w.clock)
   if(route==='avenue'){
     // No map travel or health overrides. Visit the rites here, fight
     // them in order with their prerequisites in the campaign test.
@@ -112,7 +125,7 @@ function journey(j,route,walk){
     const open=g=>{
       operate(g)
       reach(g.back)
-      reach(g.back.zone.shrine)
+      reach(g.back.zone.shrine||a.zones.get(34).shrine)
     }
     via(56,4,14,3,9,13,45,9,6,23,30,28,107)
     open(seals[2])
@@ -314,10 +327,9 @@ function journey(j,route,walk){
       return
     }
   }else{
-    const west=route==='west'
-    operate(w.seals[west?0:1])
+    if(route==='west')operate(w.tree)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
-    reach(j.map.zones.get(west?18:33).cells[0])
+    reach(j.map.zones.get(33).cells[0])
     assert(!w.gate.open&&!j.passage())
     operate(w.gate)
     assert(!j.travel(1,point(a.ports[4].cell),0).ok)
@@ -339,7 +351,8 @@ function checkOutlines(area){
   const paths=[...svg.matchAll(/<path data-focus="(\d+)" [^>]* d="([^"]+)"/g)]
   assert.equal(paths.length,area.zones.size)
   for(const [,id,path] of paths){
-    const {cells,w,d}=area.zones.get(+id)
+    const zone=area.zones.get(+id),{w,d}=zone
+    const cells=zone.cells.filter(t=>!t.log||t.log.open)
     if(cells.length===w*d)continue
     const floor=new Set(cells.map(t=>t.u+' '+t.v))
     let perimeter=0
@@ -362,6 +375,8 @@ function checkOutlines(area){
 export function checkWall(newRun,walk){
   const sample=newRun(16,null)
   for(let id=0;id<13;id++)checkOutlines(sample.area(id))
+  sample.map.curtain.tree.open=true
+  checkOutlines(sample.map)
   for(const keep of [[3],[9,10,15,20,21,22,25,39,24,43,42,41,6,4],[58,60,61,62,77,76,79,80,73,65,66,41,6,5]])
     journey(newRun(782347,null),{keep},walk)
   journey(newRun(782347,null),'avenue',walk)
@@ -379,16 +394,17 @@ export function checkWall(newRun,walk){
   assert.equal((diagram.match(/<path data-focus=/g)||[]).length,m.zones.size)
   for(const [,id] of diagram.matchAll(/<g data-focus="(\d+)"/g))assert(m.zones.has(+id))
   for(const g of w.seals){
-    const near=g.edge.cell===g.trigger?g.edge.other:g.edge.cell
+    const near=g.back,far=g.edge.cell===near?g.edge.other:g.edge.cell
     const p=point(near)
-    m.walk(p,g.trigger.x-near.x,g.trigger.z-near.z)
+    m.walk(p,far.x-near.x,far.z-near.z)
     assert.equal(m.at(p.x,p.z,p.y),near)
-    assert(wallDirections(m,g.trigger).get(near).steps>=8,g.name)
+    const detour=wallDirections(m,far).get(near)
+    assert(!detour||detour.steps>=7,g.name)
     enter(g.trigger)
     assert(j.interact().cut&&g.open)
-    assert.equal(wallDirections(m,g.trigger).get(near).steps,1)
-    walk(m,point(g.trigger),point(near))
-    walk(m,point(near),point(g.trigger))
+    assert.equal(wallDirections(m,far).get(near).steps,1)
+    walk(m,point(far),point(near))
+    walk(m,point(near),point(far))
   }
   enter(cell(33))
   assert(j.interact().prayer)
@@ -446,24 +462,22 @@ function checkCellar(newRun,walk){
   assert(!j.travel(9,point(lip.zone.center),0).ok)
   assert(j.enter(point(m.zones.get(1).center),0).ok&&j.interact().rest)
   const anchor={...j.place}
-  // A v2 character can be standing on a retired stair with a different
-  // checkpoint. Move both once, and leave new mid-flight saves alone.
-  const key='eclipse.moonlit.rpg.v3',old=JSON.parse(data[key])
-  for(const at of [old.state,old.state.checkpoint])at.roomExploration.cellarRevision=2
-  old.place.x=old.place.z=0
-  const fromHall=newRun(16,{...data,[key]:JSON.stringify(old)})
-  assert(!fromHall.error&&fromHall.begin().z===m.zones.get(1).center.z)
-  for(const at of [old.state,old.state.checkpoint])delete at.roomExploration.cellarRevision
-  old.state.node=556
-  old.state.visited['9:556']=true
-  old.state.roomExploration.rooms['9:556']=structuredClone(old.state.roomExploration.rooms['9:1'])
-  const memory={...data,[key]:JSON.stringify(old)}
-  const moved=newRun(16,memory)
-  assert(!moved.error&&moved.state.node===79&&!moved.state.visited['9:556'])
-  assert.equal(moved.begin().x,m.zones.get(79).x)
-  assert.equal(moved.state.checkpoint.node,1)
+  // Never relocate an obsolete live state or rollback stair into a different room.
+  for(const checkpointOnly of [false,true]){
+    const old=JSON.parse(data[slot])
+    const at=checkpointOnly?old.state.checkpoint:old.state
+    at.roomExploration.cellarRevision=2
+    at.node=556
+    const raw=JSON.stringify(old),memory={...data,[slot]:raw}
+    const blocked=newRun(16,memory)
+    assert(blocked.incompatible&&!blocked.saved)
+    assert.equal(memory[slot],raw)
+  }
+  const memory={...data},saved=newRun(16,memory)
+  assert(saved.saved)
+  assert.deepEqual(saved.begin(),anchor)
   const stair=m.zones.get(8).cells.find(t=>t.step)
-  assert(moved.enter(point(stair),0).ok)
+  assert(saved.enter(point(stair),0).ok)
   const resumed=newRun(16,memory).begin()
   assert(Math.hypot(resumed.x-stair.x,resumed.y-stair.h,resumed.z-stair.z)<1e-6)
   for(const g of devices.filter(g=>g.edge)){

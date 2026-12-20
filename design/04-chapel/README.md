@@ -31,6 +31,10 @@
 
 [![中轴纵剖、两翼高差、书桥与地下水路](structure.png)](structure.svg)
 
+## 续玩
+
+全卡、闯关各自沿用 v4 存档。改建后若旧落脚处已经悬空，续玩前会看到[位置调整提示](review/walk/v4-notice-phone.jpg)。例如原钟索房位于现在的上空，银绫会回到[同一房间的钟索前](review/walk/v4-rope-phone.jpg)，仍能按原计划断索。战败归返点单独校正。[查看实档对照](acceptance.md#v4-实档回读)
+
 ## 图册
 
 [离线图册](index.html#1)按实机房号检索 137 间。[current](current) 中每张图包含俯视、角色尺度、局部、四向实景和四向正交切面。另有 14 组领奖前后和 3 处远眺。[拍摄机位](shots.json)与[碰撞平面](survey.js)和游戏共用放线数据。图册与[实走截屏](review/walk)均保存在 design，游戏无需下载。

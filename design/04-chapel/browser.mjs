@@ -3,11 +3,13 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import {slot} from '../../dist/save-slots.js'
 // Use the saves written by CHAPEL_PROOF=.qa/proof node check-chapel-walk.mjs.
+// CHAPEL_V4_PROOF may point at the matching run's pre-remodel main saves.
 // Feed a fixed delta to the real game loop. All interactions use browser inputs.
-const {chromium}=await import(process.env.PLAYWRIGHT_CORE||'playwright')
+const {chromium,devices}=await import(process.env.PLAYWRIGHT_CORE||'playwright')
 const gallery=['entry','entry:phone','prayer','prayer:phone','avenue','room-20','room-7','room-98','lord',
   'room-24','room-66','room-104','room-71','room-87','gate-82','gate-82:phone','gate-94','gate-99',
   ...['foot','locked','bolt','high','ladder'].flatMap(key=>[key+'-117',key+'-127']),'ladder-117:phone']
+if(process.env.CHAPEL_V4_PROOF)gallery.push('v4-ordinary','v4-rain','v4-rope:phone','v4-checkpoint','v4-battle','v4-loot','v4-invalid')
 function instrument(){
   window.step=({n=1,dt=.05})=>{
     for(let i=0;i<n;i++)if(!paused())draw(dt)
@@ -37,8 +39,9 @@ try{
   for(const opt of process.argv.length>2?process.argv.slice(2):gallery){
     assert(gallery.includes(opt),'Unknown check '+opt)
     const [tag,device]=opt.split(':'),mobile=!!device
-    const viewport=mobile?{width:390,height:844}:{width:1280,height:800}
-    const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,reducedMotion:'no-preference'})
+    const viewport=mobile?{width:844,height:390}:{width:1280,height:800}
+    const page=await browser.newPage({...mobile?devices['iPhone 13 landscape']:{},viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,reducedMotion:'no-preference'})
+    if(mobile)assert.match(await page.evaluate(()=>navigator.userAgent),/iPhone/)
     const errors=[]
     page.on('pageerror',err=>{errors.push(err.message);console.error(err.stack.slice(0,600))})
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))})
@@ -48,9 +51,19 @@ try{
       const body=u.pathname==='/game.js'?output:u.pathname==='/sound.js'?sound:null
       return route.fulfill(body?{body,contentType:'text/javascript'}:{path:file})
     })
-    const raw=await readFile(path.join(process.env.CHAPEL_PROOF||'.qa/proof',tag+'.json'),'utf8')
-    await page.addInitScript(([k,v])=>{if(!localStorage.getItem(k))localStorage.setItem(k,v)},[slot,raw])
-    const original=JSON.parse(raw)
+    const legacy=tag.startsWith('v4-'),invalid=tag==='v4-invalid'
+    const folder=legacy?process.env.CHAPEL_V4_PROOF:process.env.CHAPEL_PROOF||'.qa/proof'
+    const input=await readFile(path.join(folder,(invalid?'v4-rope':tag)+'.json'),'utf8')
+    const original=JSON.parse(input)
+    if(invalid)original.state.checkpoint.node=777
+    const raw=invalid?JSON.stringify(original):input
+    await page.addInitScript(([k,v])=>{
+      if(!localStorage.getItem(k)){
+        localStorage.setItem(k,v)
+        localStorage.setItem(k.replace('.v4','.v3'),'retired')
+        localStorage.setItem(k+'.challenge','separate')
+      }
+    },[slot,raw])
     const key=async name=>page.keyboard.press(name)
     async function hold(keys,n){
       for(const k of keys)await page.keyboard.down(k)
@@ -70,12 +83,65 @@ try{
     }
     await page.goto('http://chapel.local/index.html',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.step,null,{timeout:60000})
+    const readSave=key=>page.evaluate(k=>localStorage.getItem(k),key)
+    assert.equal(await readSave(slot),raw)
+    if(legacy)await page.locator('#loading').waitFor({state:'hidden'})
+    if(invalid){
+      assert(await page.locator('#play').isDisabled())
+      assert.match(await page.locator('#campaignModeDetail').innerText(),/原档已保留/)
+      await key('w')
+      await page.screenshot({path:dir+'/'+tag+'.jpg',type:'jpeg',quality:89})
+      await page.reload({waitUntil:'domcontentloaded'})
+      await page.waitForFunction(()=>window.step)
+      assert.equal(await readSave(slot),raw)
+      assert.equal(await readSave(slot+'.backup'),null)
+      assert.deepEqual(errors,[])
+      await page.close()
+      console.log(tag,'kept intact')
+      continue
+    }
+    if(legacy){
+      const detail=await page.locator('#campaignModeDetail').innerText()
+      assert.equal(detail.includes('原房间'),['v4-rain','v4-rope','v4-checkpoint'].includes(tag))
+      assert.match(await page.locator('#play').innerText(),/继续冒险/)
+      if(tag==='v4-rope')await page.screenshot({path:dir+'/v4-notice-phone.jpg',type:'jpeg',quality:89})
+    }
     await page.locator('#play').click()
     await ready()
     const s=await snap(tag,17)
+    if(mobile&&tag==='entry'){
+      await page.setViewportSize({width:390,height:844})
+      await page.waitForFunction(()=>document.getElementById('phoneRotation').open)
+      await page.screenshot({path:dir+'/rotate-phone.jpg',type:'jpeg',quality:89})
+      await hold(['w'],45)
+      assert.deepEqual((await advance()).point,s.point)
+      await page.setViewportSize(viewport)
+      await page.waitForFunction(()=>!document.getElementById('phoneRotation').open)
+      assert.deepEqual((await advance()).point,s.point)
+    }
     assert.equal(s.area,original.state.zone)
     assert.equal(s.node,original.state.node)
-    if(tag==='prayer'){
+    if(legacy){
+      const first=JSON.parse(await readSave(slot))
+      assert.equal(first.chapelRevision,1)
+      assert.equal(first.wallRevision,2)
+      assert.equal(first.state.checkpoint.node,original.state.checkpoint.node)
+      assert.equal(first.state.lv,original.state.lv)
+      assert.equal(s.battle,tag==='v4-battle')
+      if(tag==='v4-rope')assert.match(s.prompt,/切断钟索/)
+      if(tag==='v4-checkpoint')assert(Math.abs(first.checkpoint.z+501.6)<.001)
+      await page.reload({waitUntil:'domcontentloaded'})
+      await page.waitForFunction(()=>window.step)
+      assert(!(await page.locator('#campaignModeDetail').innerText()).includes('原房间'))
+      await page.locator('#play').click()
+      await ready()
+      const next=await advance(10)
+      assert.deepEqual(next.point,s.point)
+      assert.equal(next.battle,s.battle)
+      assert.equal(await readSave(slot+'.backup'),tag==='v4-ordinary'?null:raw)
+      assert.equal(await readSave(slot+'.challenge'),'separate')
+      assert.equal(await readSave(slot.replace('.v4','.v3')),'retired')
+    }else if(tag==='prayer'){
       assert.match(s.prompt,/祈祷/)
       if(device)await page.locator('button.prompt[data-act=interact]').tap()
       else await key('e')
@@ -129,6 +195,19 @@ try{
       assert.deepEqual(overlaps,[])
       await page.locator('#landmarks [aria-controls=survey]').click()
       await snap('overview')
+      if(mobile){
+        for(const size of [{width:568,height:320},{width:736,height:414},viewport]){
+          await page.setViewportSize(size)
+          const box=await page.locator('#survey svg').boundingBox()
+          assert(box.y>=0&&box.y+box.height<=size.height&&box.x>=0&&box.x+box.width<=size.width)
+          const back=await page.locator('#survey button').boundingBox()
+          assert(back.x+back.width<box.x&&back.y+back.height<size.height)
+        }
+        await page.locator('#survey [data-focus="87"] rect').tap()
+        assert(await page.locator('#survey').isHidden())
+        assert(await page.locator('#rooms button[data-room="87"]').isVisible())
+        await page.locator('#landmarks [aria-controls=survey]').tap()
+      }
       await page.locator('#survey button').first().click()
       await page.locator('#landmarks button').filter({hasText:'最近圣像'}).click()
       const guided=await snap('guide')

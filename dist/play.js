@@ -56,7 +56,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,pray,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -122,6 +122,9 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'沿金线向北，穿过烛火祭坛':lord?trip.bossReason():''
     const note=trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscription(s)
+    const [west,east]=trip.map.avenuePlan?.seals||[]
+    const flank=west?.open&&east?.open?'两侧门已开':west?.open?'西出还甲门':east?.open?'东出止乐门':''
+    const approach=flank&&'北穿盾阵　·　'+flank
     const way=trip.map.keep?({
       0:'北进王座厅　·　西上扶壁，东下运柩道',
       1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
@@ -161,13 +164,21 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       66:'西经排酸塔，上盲井去桥下水洞',
       87:'扳动分流舌，开西侧检修梯回短笛龛'
     })[s.node]:trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s)):s.zone===1&&!trip.tower&&({
-      0:trip.map.outerGate?.open?'循金线北行　·　断桥尽头是幽骑女王':'南门正中有横闩，抽开可回外墙',
-      56:'盾阵拦路　·　西进军械厅，东入礼乐厅',
-      48:'银绫敲了两下空盔。第三下，从桥底传来。',
+      0:trip.map.outerGate?.open?approach||'前方仪仗分两路　·　西营或东院':'南门正中有横闩，抽开可回外墙',
+      56:approach||'盾阵拦路　·　西进军械厅，东入礼乐厅',
+      48:approach||'北面是断路　·　南回仪仗，从两翼绕行',
+      52:flank?flank+'　·　绕到合军歇所':'门闩在外侧　·　南回仪仗，从两翼绕行',
       3:'三副空甲各留下一件遗物　·　北侧有圣像',
       9:'西面鸦旗低垂　·　旗后藏着试炼',
       14:'沿裁旗所穿过针廊，可从内侧开还甲门',
-      17:'北入军饷房，穿过号手长房可绕开盾阵',
+      54:'东进穿针廊，北到还甲门',
+      10:'向北到还甲门　·　抽开门闩可回盾阵',
+      11:'东侧门闩通盾阵　·　东北去合军歇所',
+      17:'东进礼乐厅，绕到军饷房',
+      18:'西入军饷房　·　穿过号手长房绕开盾阵',
+      51:'向北穿过号手长房',
+      49:'北到止乐门　·　抽开门闩可回盾阵',
+      21:'西侧门闩通盾阵　·　西北去合军歇所',
       34:'断桥向北　·　西侧运酒廊通往地下',
       58:'再往前一步，就是女王的凯旋庭',
       38:'抬头是鹰门桥　·　脚下是运酒暗门',
@@ -225,6 +236,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       return pray(res.prayer,trip.error||res.event?.text||translate('Prayer answered · Checkpoint saved','祈祷完成 · 已记录归返地点'))
     }
     if(res.ladder)return climbLadder(res.ladder)
+    if(res.drop)return dropToRoof(res.drop)
     if(res.cut)effect('sheathe')
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')
     else{
@@ -866,7 +878,6 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:'银绫的生命耗尽了。')+'</p>'+
       (won?'<div class="prizes" tabindex="0" aria-label="战利品">'+loot.map(v=>'<span>'+v+'</span>').join('')+'</div>'+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
-        (r.items?.some(g=>g.name==='流泉')?'<p>已装备「流泉」　熟练度可解锁「漩涡」</p>':'')+
         (r.masteryReward?'<p>武器熟练度　'+html(r.masteryReward.xp||r.masteryReward.amount||r.masteryReward.gained||'已提升')+'</p>':''):
         '<p>返回最近一次休息的存档。此后取得的物品和经验会一并回退。</p>')+
       button('continue',won?'继续探索':'读取存档','primary')
@@ -1081,6 +1092,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
   }
   hand.onpointercancel=hand.onlostpointercapture=e=>{if(drag?.pointer===e.pointerId)cancelDrag()}
+  $('phoneRotation').addEventListener('rotationchange',cancelDrag)
   window.addEventListener('blur',cancelDrag)
   window.addEventListener('resize',cancelDrag)
   hud.onclick=e=>{

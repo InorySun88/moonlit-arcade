@@ -4,6 +4,7 @@ import {createFoe} from './foes.js'
 import {isLord,enemyId} from './rpg.js'
 import {contact} from './magic.js'
 import {outerChestSpot} from './outer-chests.js'
+import {outerChestViews} from './outer-chest-view.js'
 
 export function fieldEvents(scene,trip,kit,tex){
   let map=trip.map
@@ -37,6 +38,7 @@ export function fieldEvents(scene,trip,kit,tex){
   part(token,new T.TorusGeometry(.134,.006,5,30),precious,0,0,0)
   const beam=new T.PointLight(0xffac42,1,3.67,1.6)
   gifts.add(beam)
+  const outer=outerChestViews(scene,box)
   let lord=null,sentry=null,previous=null,opened=false,hideAt=0,placement=V()
   let revision=-1,checkTime=0,reason='',chest=false
   const findSpot=(tile,player,yaw)=>{
@@ -85,17 +87,18 @@ export function fieldEvents(scene,trip,kit,tex){
     const active=view==='walk'
     const tile=map.at(player.x,player.z,player.y)
     if(!trip.active||!active||!tile||tile.tower){
-      gifts.visible=false
+      outer.hide();gifts.visible=false
       previous=null
       if(lord)lord.root.visible=false
       return
     }
+    outer.update(map,tile,player,trip)
     const room=trip.current()
     if(tile!==previous||trip.guardPost===tile&&sentry!==tile){
       previous=tile
-      const isBoss=isLord(room)
+      const isBoss=isLord(room)&&!trip.clearedBoss(tile)
       const loot=trip.prompt()==='开启宝箱'
-      sentry=!isBoss&&!loot&&lookout(tile)
+      sentry=!isLord(room)&&!loot&&lookout(tile)
       const id=isBoss?enemyId(room):sentry?trip.sentryId(sentry):null
       if(lord&&lord.id!==id){
         lord.release();lord=null
@@ -115,15 +118,15 @@ export function fieldEvents(scene,trip,kit,tex){
       }
       opened=false;hideAt=0;revision=-1
     }
-    if(revision!==trip.revision||lord&&t>=checkTime){
+    if(revision!==trip.revision||isLord(room)&&t>=checkTime){
       revision=trip.revision;checkTime=t+1
       chest=!lord&&trip.prompt()==='开启宝箱'
-      reason=lord&&!sentry?trip.bossReason():''
-      if(lord&&!sentry){
+      reason=isLord(room)?trip.bossReason():''
+      if(isLord(room)){
         const text=document.querySelector('#journey .guide')
-        if(reason&&text&&!trip.error)text.textContent=reason
+        if(text&&!trip.error&&(reason||text.textContent.startsWith('重生还需')))text.textContent=reason
         const challenge=document.querySelector('#journey [data-act="interact"]')
-        if(challenge)challenge.hidden=!!reason
+        if(challenge)challenge.hidden=!!reason||!trip.prompt()
       }
     }
     if(chest&&!opened){

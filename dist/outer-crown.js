@@ -81,7 +81,7 @@ export function towers({layout,m,kit,put,box,cube,cap,arch}){
   }
   for(const side of sides){
     const west=side<0,x=west?-262.2:216.6
-    const z=(west?-444.6:-459.8)+wallOffset
+    const z=west?-11.4:-26.6
     const y=west?76.16:67.2,top=west?139:108,c=west?plum:blue
     const radius=west?23:18,length=radius*2
     const p=stonework(x,z,-side*PI/2)

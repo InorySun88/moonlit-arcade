@@ -6,7 +6,7 @@ import {rise,spire} from './tower.js'
 import {rooms as avenueRooms,doors as avenueDoors,avenueGates,installAvenue,halls,landings as flightBays} from './avenue-plan.js'
 import {regions,roomLabel,floorOf} from './regions.js'
 import {vaultPlan} from './outer-vault-plan.js'
-import {belfries} from './outer-belfries.js'
+import {belfries,innerShift} from './outer-belfries.js'
 import {plan as west} from './ward-west.js'
 import {plan as crown} from './ward-crown.js'
 import {plan as clock} from './ward-clock.js'
@@ -88,12 +88,12 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       let adjacent=atLevel(u+du,v+dv,h)
       // A landing can be equidistant from the stage below and its fly
       // gallery. Only the authored stair may meet the upper deck here.
-      if(region===1&&adjacent?.above&&abs(adjacent.above.h-h)<=rise+.01&&links.has(pair(id,adjacent.above.id)))
+      if(region<=1&&adjacent?.above&&abs(adjacent.above.h-h)<=rise+.01&&links.has(pair(id,adjacent.above.id)))
         adjacent=adjacent.above
       // At the lip of an underpass two storeys can be equally near a
       // stair. The upper room needs its own wall, above the lower flight.
       const separate=region<=1&&(abs(h-adjacent?.h)>rise+.01||
-        region===1&&adjacent&&adjacent.h!==h&&atLevel(u,v,adjacent.h)!==cell&&!links.has(pair(id,adjacent.id)))
+        adjacent&&adjacent.h!==h&&atLevel(u,v,adjacent.h)!==cell&&!links.has(pair(id,adjacent.id)))
       const other=separate?undefined:adjacent
       if(other&&(other.id===id||i>=2))continue
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
@@ -137,6 +137,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
           for(const c of [cell,other])(c.steps??=[]).push(step)
           if(large){
             edge.stair=step
+            if(!region&&upper.id===489)step.rubble=true
             upper.cut=step
             const mid=length/2
             for(const s of [-1,1])block(step.x-mid*dx+s*dz*width/2,step.z-mid*dz+s*dx*width/2,dx?mid:.09,dx?.09:mid,1.12)
@@ -181,6 +182,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts)):null
   index()
   function clear(x,z,r,eye=0,y){
+    if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36))return false
     if(deckHeight(x,z,y)!==undefined){
       for(const [a,b] of dirs){
         const u=x+a*r,v=z+b*r
@@ -215,7 +217,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       const forward=(sx-x)*dx+(sz-z)*dz,across=abs((sx-x)*dz-(sz-z)*dx)
       if(forward>=-.01&&forward<length&&across<=step.width*.5){
         const t=clamp(forward/length)
-        return lerp(step.h,base,tread?Math.floor(t*step.count)/step.count:t)
+        return lerp(step.h,base,tread&&!step.rubble?Math.floor(t*step.count)/step.count:t)
       }
     }
     return tile?.h??0
@@ -231,7 +233,7 @@ export function areaMap(compiled,id,entry,north,chapel){
   const area=regions[id],ports=[]
   for(const [from,gates] of [[1,avenueGates],[cellar,cellarGates]])for(const p of gates){
     if(id===from)ports.push({...p})
-    if(id===p.to)ports.push({room:p.dest,to:from,dest:p.room,u:p.back[0],v:p.back[1],nx:p.backX??-p.nx,nz:p.backX?0:-p.nz})
+    if(id===p.to)ports.push({room:p.dest,to:from,dest:p.room,u:p.back[0]+(id===0?innerShift:0),v:p.back[1],nx:p.backX??-p.nx,nz:p.backX?0:-p.nz})
   }
   const spec=districts.get(id)
   for(const [a,i,b,j] of thresholds){
@@ -242,9 +244,14 @@ export function areaMap(compiled,id,entry,north,chapel){
   }
   const map=spec?cellarFloor({...area,floors:[]}):
     id===2?chapel:id===cellar?north:id===1?buildMap({region:id,rooms:avenueRooms,doors:avenueDoors}):entry
+  map.bossSites=[]
   for(const zone of map.zones.values()){
     const r=compiled[id].nodes[zone.id]
     zone.type=r.type
+    if(r.type.includes('Boss')){
+      zone.bossTile=zone.center||zone.cells.at(-1)
+      map.bossSites.push(zone.bossTile)
+    }
     if(map.survey){
       if(r.cells.length!==zone.cells.length)throw Error("Room size mismatch "+id+"/"+zone.id)
       r.endCell=zone.center.cell

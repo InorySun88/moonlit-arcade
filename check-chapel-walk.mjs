@@ -38,6 +38,14 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
   const proofDir=!challenge&&!cutFirst&&process.env.CHAPEL_PROOF
   const chests=[],claims=[],lords=[]
   const sweep=process.argv.includes('--sweep')
+  const baseline=!j.area(2).chapel.mirrors
+  function sample(tag,yaw=.53){
+    if(!baseline||cutFirst!==challenge)return
+    if(!previous.has(mode))previous.set(mode,new Map())
+    j.save(p,yaw)
+    previous.get(mode).set(tag,memory.get(key))
+    snapshot('v4-'+tag,yaw)
+  }
   // Optional local captures start from these saves at the actual interaction.
   function snapshot(tag,yaw=0){
     if(!proofDir)return
@@ -87,6 +95,7 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
     if(!roaming&&s.zone===2&&s.node===50){
       assert.equal(guards,0)
       assert.equal(j.map.chapel.devices.find(d=>d.id===82).open,cutFirst)
+      sample('battle')
       guards=b.enemies.length
       assert.equal(guards,cutFirst?1:2)
     }
@@ -132,8 +141,13 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
     while(here!==t){
       const next=w.get(here).to
       assert.notEqual(here.transfer?.to,next,'use an interaction to cross a mirror or ladder')
+      if(here.drop===next){
+        assert.equal(j.interact().drop,next)
+        p=point(next)
+        assert(j.enter(p,0).ok)
+        events.update('walk',time,p,0)
+      }else walk(next)
       here=next
-      walk(here)
       assert(m.at(p.x,p.z,p.y)===here,'wrong layer '+here.id)
     }
   }
@@ -157,9 +171,12 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       assert(j.interact().loot.items.length)
       equip()
     }
-    const seal=j.map.curtain.seals[0]
-    reach(seal.trigger);assert(j.interact().cut)
+    for(const seal of [j.map.curtain.royal,j.map.curtain.outer]){
+      reach(seal.trigger);assert(j.interact().cut&&seal.open)
+    }
   }
+  const {clock}=j.map.curtain
+  reach(clock.trigger);assert(j.interact().cut&&clock.open)
   reach(zone(33).cells[0])
   const {gate}=j.map.curtain,{z}=zone(43).focus
   walk({x:0,z:z+7.6})
@@ -181,11 +198,12 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
   distance.wall=metres
   through(1)
   const focus=zone(44).focus
-  walk({x:0,z:focus.z+7.6})
+  reach(zone(44).cells.find(t=>Math.hypot(t.x-focus.x,t.z-focus.z-7.6)<.01))
   assert(events.blocks(0,focus.z+.64,p),'living Avenue lord')
   walk({x:-2.5,z:focus.z+3});walk({x:-2.5,z:focus.z-2});walk({x:0,z:focus.z-7.6})
-  walk(j.map.ports.find(g=>g.to===2).cell)
+  reach(j.map.ports.find(g=>g.to===2).cell)
   distance.avenue=metres-distance.wall
+  sample('ordinary')
   snapshot('avenue')
   through(2)
   snapshot('entry')
@@ -196,6 +214,8 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       reach(g?.trigger||j.map.ports.find(port=>port.room===id)?.cell||zone(id).center)
       assert.equal(s.node,id)
       if(j.map.chapel.mirrors&&[7,20,24,66,71,87,98,104].includes(id))snapshot('room-'+id,j.map.survey.views[id][0])
+      if(id===71)sample('rain')
+      if(id===82)sample('rope')
       if(g&&!g.open){
         const {cell,other}=g.edge
         const near=cell.id===id?cell:other
@@ -216,11 +236,15 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
   }
   // If the rope goes first, return to the same nave tile before timing the main path.
   const approach=via(opening)
-  if(cutFirst)distance.west=via(west)
+  if(cutFirst){
+    distance.west=via(west)
+    // In both builds, take the same rest at the entrance between segments.
+    distance.rest=via([0,2])
+  }
   assert.equal(s.node,2)
   distance.main=approach+via(main)
   assert.equal(guards,cutFirst?1:2)
-  through(3);through(2)
+  through(3);sample('archive');through(2)
   distance.return=via([1])
   assert.equal(j.passage()?.to,1)
   via(opening)
@@ -236,7 +260,7 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
   if(j.map.chapel.mirrors)assert(prayer.prayer)
   else{
     assert.equal(j.prompt(),'休息并存档')
-    if(!previous.has(mode))previous.set(mode,[memory.get(key)])
+    sample('prayer',0)
   }
   const saved=JSON.parse(memory.get(key))
   assert.deepEqual(saved.checkpoint,{...p,yaw:0})
@@ -434,12 +458,14 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
   }else if(sweep){
     // Check a second pre-remodel slot with a shared checkpoint and a
     // group of three adjacent scripted rewards, then save outside 04.
+    via([54]);camp()
+    via([52]);sample('checkpoint')
     collect(4)
     via([0]);camp()
     collect(48)
   }
   via([1]);through(1)
-  if(sweep&&previous.get(mode)?.length===1)previous.get(mode).push(memory.get(key))
+  if(sweep)sample('loot')
   assert.equal(!!s.bosses['0:43'],challenge)
   assert(fights.roaming>0&&!s.metrics.deaths)
   for(const k in distance)distance[k]=+distance[k].toFixed(2)
@@ -456,58 +482,106 @@ if(process.argv.includes('--reverse')){
   campaign('challenge',1923654,false)
 }
 
-// When a pre-remodel checkout is supplied, feed its *real* compressed
-// checkpoint and live slot to the new loader, including prior wing events.
+// Read native main v4 files, including an active guard fight and a
+// checkpoint whose old floor has gone. Never use a map jump to make a save.
 if(previous.size){
   loadRules(new URL('./dist/',import.meta.url))
-  const {createJourney:upgrade}=await import('./dist/rpg.js')
+  const {createJourney:upgrade,G:live}=await import('./dist/rpg.js')
   const {buildMap:build}=await import('./dist/area.js')
-  const {birth}=await import('./dist/outer-wall-plan.js')
-  for(const [mode,slots] of previous)for(const raw of slots){
-    const key=saveSlot(mode),old=JSON.parse(raw)
-    memory.set(key,raw)
-    const run=()=>upgrade(world,build(entry),storage,1,mode)
-    const j=run()
-    assert(j.saved&&!j.error)
-    assert.deepEqual(j.begin(),birth)
-    j.enter(birth,birth.yaw)
-    const saved=JSON.parse(memory.get(key))
-    // Loading a later legacy slot must leave the first backup intact.
-    assert.equal(memory.get(key+'.backup'),slots[0])
-    assert.equal(saved.chapelRevision,1)
-    assert.deepEqual(saved.checkpoint,birth)
-    for(const [a,b] of [[old.state,saved.state],[old.state.checkpoint,saved.state.checkpoint]]){
-      assert.equal(b.zone,0)
-      assert.equal(b.node,0)
-      for(const k of ['lv','xp','gold','hp','items','loadouts','relics','equipment','souls','bosses','cleared','roomWins','bestiary','materials','fragments'])
-        assert.deepEqual(b[k],a[k],mode+' '+k)
-      assert.deepEqual(b.worldState.receipts,a.worldState.receipts)
-      assert.equal(b.roomExploration.chapel,a.roomExploration.chapel)
-      for(const k in a.visited)assert.equal(b.visited[k],a.visited[k])
-    }
-    const area=j.area(2)
-    if(old.state.zone===1){
-      for(const state of [j.state,j.state.checkpoint]){
-        const row=state.roomExploration.rooms['2:4']
-        assert(row.rewardClaimed)
-        for(const e of j.room(4,2).events){
-          assert.equal(state.worldState.receipts[e.id].status,'done')
-          assert(row.visited[e.cell])
+  for(const [mode,slots] of previous){
+    const key=saveSlot(mode),backup=key+'.backup'
+    const other=saveSlot(mode==='challenge'?'all-cards':'challenge')
+    const run=(store=storage)=>upgrade(world,build(entry),store,1,mode)
+    const legacy=key.replace('.v4','.v3')
+    memory.set(legacy,slots.get('ordinary'))
+    memory.set(legacy+'.backup','legacy backup')
+    memory.set('eclipse.moonlit.camera.distance','2.5')
+    const preserved=new Map([...memory].filter(([k])=>k!==key&&k!==backup))
+    assert(preserved.has(other))
+    for(const [tag,raw] of slots){
+      memory.delete(backup)
+      memory.set(key,raw)
+      const old=JSON.parse(raw)
+      assert.equal(old.wallRevision,2)
+      assert.equal(old.chapelRevision,undefined)
+      const j=run()
+      assert(j.saved&&!j.error&&!j.awakening&&!j.incompatible&&!j.active,tag)
+      assert.equal(memory.get(key),raw,'changed at title')
+      const pos=j.begin(),saved=JSON.parse(memory.get(key))
+      assert.equal(saved.wallRevision,2)
+      assert.equal(saved.chapelRevision,1)
+      assert.equal(memory.get(backup),tag==='ordinary'?undefined:raw)
+      for(const [a,b,from,to] of [[old.state,saved.state,old.place,pos],
+        [old.state.checkpoint,saved.state.checkpoint,old.checkpoint,saved.checkpoint]]){
+        for(const k of ['zone','node','storySaveVersion','campaignMode','lv','xp','gold','hp','items','loadouts',
+          'relics','equipment','souls','bosses','cleared','roomWins','bestiary','materials','fragments','visited'])
+          assert.deepEqual(b[k],a[k],mode+' '+tag+' '+k)
+        assert.deepEqual(b.worldState.receipts,a.worldState.receipts)
+        assert.equal(b.roomExploration.chapel,a.roomExploration.chapel)
+        assert.equal(from.yaw,to.yaw)
+        const m=j.area(b.zone),t=m.at(to.x,to.z,to.y)
+        assert(t?.id===b.node&&m.clear(to.x,to.z,.29,0,to.y),tag+' '+b.node)
+        if(b.zone!==2)assert.deepEqual(to,from)
+        else if([71,82,54].includes(b.node))assert.equal(t,t.zone.center)
+      }
+      if(tag==='battle'){
+        assert.deepEqual(saved.state.battle,old.state.battle)
+        assert.equal(saved.state.battle.explorationPoint.position,j.area(2).zones.get(50).center.cell)
+      }
+      if(tag==='loot'){
+        for(const state of [j.state,j.state.checkpoint]){
+          const row=state.roomExploration.rooms['2:4']
+          assert(row.rewardClaimed&&!live.exploration.hasUnopenedChest(state,j.room(4,2),2))
+          for(const e of j.room(4,2).events){
+            assert.equal(state.worldState.receipts[e.id].status,'done')
+            assert(row.visited[e.cell])
+          }
         }
       }
-    }
-    assert(area.chapel.devices[0].open&&!j.patrol(2,area.zones.get(50)))
-    for(const state of [j.state,j.state.checkpoint]){
-      for(const [name,p] of Object.entries(state.roomExploration.rooms))if(name.startsWith('2:')){
-        const z=area.zones.get(+name.slice(2))
-        assert.equal(p.endCell,z.center.cell)
-        for(const k of Object.keys(p.events))assert(+k>0&&+k<=z.cells.length)
+      const restored=run()
+      assert(restored.saved&&!restored.error&&!restored.relocated)
+      assert.deepEqual(restored.begin(),pos)
+      if(tag==='checkpoint'){
+        assert(live.loadCheckpoint(restored.state).ok)
+        const cp=restored.state
+        assert.deepEqual([cp.zone,cp.node],[2,54])
+        assert.equal(cp.roomExploration.rooms['2:54'].position,restored.area(2).zones.get(54).shrine.cell)
       }
+      assert.deepEqual(new Map([...memory].filter(([k])=>k!==key&&k!==backup)),preserved)
+      console.log(JSON.stringify({mode,continued:tag,zone:saved.state.zone,node:saved.state.node,
+        moved:j.relocated,from:old.place,to:pos,checkpointNode:saved.state.checkpoint.node,
+        previousCheckpoint:old.checkpoint,checkpoint:saved.checkpoint}))
     }
-    const pos={...point(j.map.curtain.gate.trigger),yaw:1.23}
-    assert(j.enter(pos,pos.yaw).ok)
-    j.save(pos,pos.yaw)
-    assert.deepEqual(run().begin(),pos)
-    console.log(JSON.stringify({mode,upgraded:true,from:old.state.zone,lv:old.state.lv,items:old.state.items.length,visited:Object.keys(old.state.visited).length}))
+    // A full store, an intervening save in a second tab or an existing
+    // backup must not let the first write destroy the only original.
+    const raw=slots.get('rain'),newer=slots.get('rope')
+    memory.set(key,raw);memory.delete(backup)
+    const full=run({...storage,setItem(k,v){
+      if(k===backup)throw Error('quota')
+      storage.setItem(k,v)
+    }})
+    full.begin()
+    assert(full.error&&memory.get(key)===raw&&!memory.has(backup))
+    const stale=run()
+    memory.set(key,newer)
+    stale.begin()
+    assert(stale.error&&memory.get(key)===newer&&!memory.has(backup))
+    memory.set(backup,raw)
+    const resumed=run()
+    resumed.begin()
+    assert(!resumed.error&&memory.get(backup)===raw)
+    assert.equal(JSON.parse(memory.get(key)).chapelRevision,1)
+    assert.deepEqual(new Map([...memory].filter(([k])=>k!==key&&k!==backup)),preserved)
+    // An unknown room or future map revision must never replace the slot,
+    // even if a caller tries to start or flush while recovery is blocked.
+    for(const change of [v=>v.state.node=777,v=>v.chapelRevision=9]){
+      const data=JSON.parse(slots.get('rain'))
+      change(data);memory.set(key,JSON.stringify(data))
+      const before=new Map(memory),j=run()
+      assert(j.blocked&&!j.saved&&j.error)
+      j.begin();j.save()
+      assert(!j.active)
+      assert.deepEqual(memory,before)
+    }
   }
 }

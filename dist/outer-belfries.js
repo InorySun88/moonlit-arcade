@@ -1,10 +1,12 @@
 // The two outposts are on the south faces of the real tower districts.
 // They use 01's encounter and save rules until the player crosses the bolt.
-// Wall coordinates differ from the Avenue by 57 bays in the north direction.
+// The outer gate occupies the old throne site. Retain the north port alignments.
+export const innerShift=19
+export const wallBays=57+innerShift
 export const towers=[
-  {area:10,host:15,north:155,east:-96,door:1000,reward:1021,source:490,u:57,e:-7,side:1,
+  {area:10,host:15,north:155,east:-96,door:1000,reward:1021,source:490,u:76,e:-7,side:1,
     name:'主塔 · 守风楼',en:'Keep · Gale Watch',returnName:'铸剑亭',bolt:'风剪台',bit:262144},
-  {area:11,host:37,north:115,east:61,door:1040,reward:1063,source:39,u:60,e:7,side:-1,
+  {area:11,host:37,north:115,east:61,door:1040,reward:1063,source:39,u:79,e:7,side:-1,
     name:'时计塔 · 余摆楼',en:'Clock · Afterbeat',returnName:'报时人歇所',bolt:'引烟桥',bit:524288}
 ]
 const rooms=[],doors=[],halls=[],shortcuts=[],decor={}
@@ -13,7 +15,7 @@ function tower(site){
   const id=i=>site.door+i
   return {
     hall(i,zh,en,e,s,w,d,h=6,type='通道',props=''){
-      rooms.push([id(i),zh,site.north+57-s-w,46+site.east+e,w,d,null,type,en,h])
+      rooms.push([id(i),zh,site.north+wallBays-s-w,46+site.east+e,w,d,null,type,en,h])
       halls.push(id(i))
       if(props)decor[id(i)]=props.split(' ')
     },

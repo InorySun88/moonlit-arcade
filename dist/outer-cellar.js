@@ -3,6 +3,7 @@ import {V,PI,tau,sin,cos,join,grid,tube,clamp} from './geometry.js'
 import {front} from './outer-gate.js'
 import {moving,place} from './outer-east.js'
 import {vaultPlan} from './outer-vault-plan.js'
+import {innerShift} from './outer-belfries.js'
 
 // Each rigid group shares one instance transform. Bake the carved pieces by
 // finish so the individual rivets, chain links and stamps never need updating.
@@ -146,7 +147,7 @@ export function buildWineVault({scene,stage,layout,put,m,kit,cube,drum,disc,flam
     for(const s of sides)p(cube,m.stone,s*3.02,spring+rise*.625,0,1.58,rise*1.25,.71,slate)
   }
   for(const {cell,other,x,z,base,h,angle,stair} of layout.arches){
-    if(cell.id===38||other.id===38||!ids.has(cell.id)&&!ids.has(other.id))continue
+    if(!ids.has(cell.id)&&!ids.has(other.id))continue
     const p=frame(x,(base+h)*.5,z,angle)
     const hue=other.zone.type==='宝箱'||cell.zone.type==='宝箱'?amber:tone(cell.id===445||cell.id===520?other.id:cell.id)
     portal(p,stair,hue)
@@ -398,7 +399,7 @@ export function buildWineVault({scene,stage,layout,put,m,kit,cube,drum,disc,flam
   }
   for(const e of layout.walls){
     const {x,z,base,h,nx,nz,angle,cell,other,block}=e
-    if(!ids.has(cell.id)&&!ids.has(other?.id)||cell.id===38||other?.id===38)continue
+    if(e.seal||!ids.has(cell.id)&&!ids.has(other?.id))continue
     const a=ids.has(cell.id)?cell:other
     const {id,v}=a
     const p=frame(x,a.h,z,angle+(a===cell?0:PI))
@@ -416,7 +417,7 @@ export function buildWineVault({scene,stage,layout,put,m,kit,cube,drum,disc,flam
     for(const t of [cell,other]){
       if(!ids.has(t?.id))continue
       const sign=t===cell?1:-1,f=t===a?p:frame(x,t.h,z,angle+PI)
-      const {id,u,v}=t,k=u+v*7+nx*3+nz
+      const {id,v}=t,u=t.u-innerShift,k=u+v*7+nx*3+nz
       const side=nx*sign>0?'E':nx*sign<0?'W':nz*sign>0?'S':'N'
       const hue=tone(id)
       f(cube,m.edge,0,.296,.524,7.59,.589,.439,slate,0,0,0,61)

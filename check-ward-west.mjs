@@ -14,12 +14,13 @@ const ids=plan.rooms.map(r=>r[0])
 assert.deepEqual(ids,Array.from({length:144},(_,i)=>600+i))
 for(const i of [1,8])assert.equal(new Set(plan.rooms.map(r=>r[i])).size,144)
 const west=ids.flatMap(id=>layout.zones.get(id).cells)
-assert(west.every(t=>t.u<=46&&t.v<=42&&!t.above&&!t.overpass))
-const links=new Map([...west,...layout.zones.get(12).cells].map(t=>[t,[]]))
+assert(west.every(t=>t.u<=49&&t.v<=43&&t.h===(t.id<663?0:-2*rise)))
+assert(west.some(t=>t.above)&&west.some(t=>t.overpass))
+const links=new Map([...west,...[13,18,38].flatMap(id=>layout.zones.get(id).cells)].map(t=>[t,[]]))
 for(const t of links.keys()){
   for(const s of t.zone.cells)if(Math.abs(s.u-t.u)+Math.abs(s.v-t.v)===1)links.get(t).push(s)
   assert((t.steps?.length||0)<=1)
-  if(t.steps)assert(['楼梯','通道'].includes(t.zone.type),t.zone.name)
+  if(t.steps)assert(t.id===18&&t!==t.zone.cells[0]||['楼梯','通道'].includes(t.zone.type),t.zone.name)
 }
 const pair=(a,b)=>[Math.min(a,b),Math.max(a,b)].join('/')
 const expected=new Set(plan.doors.map(([a,b])=>pair(a,b)))
@@ -34,7 +35,7 @@ for(const {cell:a,other:b,stair} of layout.arches){
 assert(!expected.size)
 for(const id of ids){
   const count=plan.doors.filter(p=>p.includes(id)).length
-  if(count<2)assert.equal(layout.zones.get(id).type,'宝箱')
+  if(count<2&&!plan.shortcuts.some(([a,b])=>a===id||b===id))assert.equal(layout.zones.get(id).type,'宝箱')
 }
 
 const parts={layout,kit:solidKit(json('sculta.json')),m:lighting(new T.Scene(),{}).surfaces,
@@ -45,10 +46,10 @@ const parts={layout,kit:solidKit(json('sculta.json')),m:lighting(new T.Scene(),{
     g.computeBoundingBox()
     const box=g.boundingBox.clone().applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),
       new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')),new T.Vector3(w,h,d)))
-    const room=layout.at(x,z,y).zone
+    const room=layout.at(x,z,box.min.y<0?-2*rise:0).zone
     assert(box.min.y>=room.height-.01&&box.max.y<=room.height+9.61,room.name)
     for(const a of [box.min,box.max])for(const b of [box.min,box.max])
-      assert.equal(layout.at(a.x,b.z,y)?.id,room.id)
+      assert.equal(layout.at(a.x,b.z,room.height)?.id,room.id)
   }}
 const fit=wallFittings(parts)
 for(const key of new Set(Object.values(plan.decor).flat()))assert(fit(key).meshes.length)
@@ -65,10 +66,10 @@ function distances(t){
   for(const [a,n] of d)for(const b of links.get(a))if(!d.has(b))d.set(b,n+1)
   return d
 }
-const from=distances(layout.zones.get(12).cells[0])
+const from=new Map([...distances(layout.zones.get(13).cells[0]),...distances(layout.zones.get(18).cells[0])])
 assert.equal(from.size,links.size)
 const rests=west.filter(t=>t.zone.type==='休息'&&t.zone.cells[0]===t).map(distances)
-const refuge=Math.max(...west.map(t=>Math.min(...rests.map(r=>r.get(t)))))
+const refuge=Math.max(...west.map(t=>Math.min(...rests.map(r=>r.get(t)??Infinity))))
 assert(Math.max(...from.values())<=35)
 assert(refuge<=12)
 const lengths=[]

@@ -3,7 +3,11 @@
 import fs from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
+import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
+import {buildCastle} from './dist/castle.js'
+import {solidKit} from './dist/geometry.js'
+import {lighting} from './dist/light.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
 const read=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 const box=vm.createContext({console,structuredClone})
@@ -11,7 +15,13 @@ for(const [,file] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+
 globalThis.SoulGame=box.SoulGame
 const {G,createJourney,catalog}=await import('./dist/rpg.js')
 const {disciplines}=await import('./dist/combos.js')
+const {fieldEvents}=await import('./dist/field.js')
+// fieldEvents' two HUD text lookups and textures are visual only in this headless run.
+globalThis.document={querySelector:()=>null}
 const world=JSON.parse(read('rules/world-map.json')),entry=JSON.parse(read('area.json'))
+const parts=JSON.parse(read('sculta.json'))
+const texture=new T.Texture(),tex=new Proxy({},{get:()=>texture})
+const walkSpeed=1.69, frameSeconds=1/30
 const moves=new Set(disciplines.oboro.cards)
 const authored=[[2,1],[2,2],[12,1],[50,7],[55,1],[13,1],[22,3]]
 // Each ordinary route visits five of the seven authored caches and no repeated
@@ -23,7 +33,10 @@ const counted=a=>a.reduce((o,k)=>(count(o,k),o),{})
 function campaign(seed,kind,route){
   // No storage provider: identical journey/rewards, no disk serialization.
   const j=createJourney(world,buildMap(entry),null,seed,'challenge'),s=j.state
-  let p={...j.begin()},time=0,metres=0,steps=0,done=false,stopped=false,bossKit=null,restUntil=-1,training=false
+  const scene=new T.Scene(),kitRenderer=solidKit(parts)
+  buildCastle(scene,j.map,kitRenderer,lighting(scene,{}))
+  const events=fieldEvents(scene,j,kitRenderer,tex),solidColliders=j.map.blocks.length
+  let p={...j.begin()},time=0,lastStrike=-Infinity,metres=0,steps=0,done=false,stopped=false,bossKit=null,restUntil=-1,training=false
   const generated={},used={},acquired={},gearUsed={},gearSeen={},chests=[],altars=[],battles=[],visits=new Set()
   const kit=()=>({level:s.lv,hp:s.hp,maxhp:s.maxhp,potions:s.potions,atk:s.atk,def:s.def,deck:counted(s.loadouts.katana),
     gear:Object.fromEntries(Object.entries(s.equipment).map(([k,u])=>{const g=s.items.find(g=>g.uid===u);return [k,g?[g.templateId||g.name,g.quality,g.upgrade]:null]}))})
@@ -93,17 +106,23 @@ function campaign(seed,kind,route){
   }
   function step(t){
     const target=point(t),dx=target.x-p.x,dz=target.z-p.z,dist=Math.hypot(dx,dz)
-    const n=Math.max(1,Math.ceil(dist/.35))
+    if(dist<1e-8)return
+    const n=Math.ceil(dist/(walkSpeed*frameSeconds)),dt=dist/(n*walkSpeed)
     for(let i=0;i<n&&!stopped;i++){
-      const ox=p.x,oz=p.z;j.map.walk(p,dx/n,dz/n)
-      const d=Math.hypot(p.x-ox,p.z-oz),dt=d/4.5;metres+=d;time+=dt
+      const ox=p.x,oz=p.z;j.map.walk(p,dx/n,dz/n,.29,events.blocks)
+      const d=Math.hypot(p.x-ox,p.z-oz);metres+=d;time+=dt
       const arrived=j.enter(p,0);assert(arrived?.ok!==false,arrived?.reason)
       if(!s.battle){const r=j.walkRisk(p,0,d);assert(r?.ok!==false,r?.reason)}
       if(!s.battle&&j.guardPost){const e=j.guardPose(j.guardPost,time)
-        if(e)j.fieldContact(p,Math.atan2(e.x-p.x,p.z-e.z),0,time,true)}
+        if(e){
+          const strike=time-lastStrike>=.32
+          if(strike)lastStrike=time
+          j.fieldContact(p,Math.atan2(e.x-p.x,p.z-e.z),0,time,strike)
+        }}
+      j.barrage(p,dt)
+      events.update(s.battle?'duel':'walk',time,p,0)
       if(s.battle)fight()
       if(stopped)return
-      j.barrage(p,dt)
       if(arrived){visits.add(s.node);if(!s.safe)restUntil=-1;else camp()}
     }
     assert(Math.hypot(p.x-target.x,p.z-target.z,p.y-target.y)<.05,'blocked edge for '+t.id+'/'+t.cell)
@@ -177,7 +196,7 @@ function campaign(seed,kind,route){
   if(!stopped){reach(tile(33));if(!stopped)reach(tile(43))}
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
-  const result={seed,kind,route:route%3,win:done,steps,metres:Math.round(metres),timeSeconds:Math.round(time),roomCount:visits.size,
+  const result={seed,kind,route:route%3,win:done,steps,metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
     starter,chests,altars,acquired,gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used,generated,bossKit,
     roaming:battles.filter(b=>b.kind==='roaming').length,fixed:battles.filter(b=>b.kind==='fixed').length,
     final:battles.at(-1),fail:done?null:battles.at(-1),battles:[...battles]}

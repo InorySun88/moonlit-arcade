@@ -15,6 +15,9 @@ function verify(rows){
     for(const [i,r] of a.entries()){
       assert.equal(r.seed,1400009+104729*i+(kind==='completion'?700001:0))
       assert.equal(r.route,i%3)
+      assert.equal(r.walkSpeed,1.69)
+      assert(r.solidColliders>10000)
+      assert(Math.abs(r.walkSeconds-r.metres/r.walkSpeed)<2,'walking clock does not match the distance')
       assert.deepEqual(r.starter.deck,{katana_basic:14,katana_combo:3,katana_retreat:3})
       assert.equal(r.starter.level,1);assert(!r.final.stalled)
       assert(r.roaming>0&&r.fixed>0&&r.final.room===43&&r.final.kind==='lord')
@@ -27,7 +30,7 @@ function verify(rows){
     const wins=a.filter(r=>r.win).length,pct=100*wins/n
     const range=k=>{const ns=a.map(r=>r[k]);return [Math.min(...ns),Math.max(...ns)]}
     console.log(JSON.stringify({kind,wins,n,pct,byRoute:[0,1,2].map(v=>a.filter(r=>r.route===v&&r.win).length),
-      roaming:range('roaming'),steps:range('steps'),metres:range('metres'),walkSeconds:range('timeSeconds'),
+      roaming:range('roaming'),steps:range('steps'),metres:range('metres'),walkSeconds:range('walkSeconds'),
       failRooms:[...new Set(a.filter(r=>!r.win).map(r=>r.fail.room))]}))
     assert(kind==='normal'?pct>60&&pct<=80:wins===n,'outside predeclared band: '+kind+' '+wins+'/'+n)
   }

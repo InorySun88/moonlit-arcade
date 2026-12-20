@@ -75,6 +75,7 @@ varying vec2 UV;
 uniform sampler2D pattern,mirror,depthMap;
 uniform mat4 mirrorMatrix,lightMatrix;
 uniform vec3 moon,lamps[10],torchPos,torchDir,hero,haze;
+uniform float tapers[10];
 uniform vec3 cutaway;
 uniform float district;
 uniform float time,torch,limit,wet,plane,shadowSize,indoors;
@@ -242,7 +243,7 @@ void main(){
     float falloff=dot(gap,gap);
     if(falloff>39.)continue;
     vec3 l=normalize(gap);
-    vec3 flux=(district<0.?vec3(.19,1.08,.89):vec3(1.,.365,.119))*(1.-smoothstep(6.,39.,falloff))*(2.39+.101*sin(time*8.34+lamps[i].z))/(.27+falloff);
+    vec3 flux=(district<0.&&tapers[i]<.5?vec3(.19,1.08,.89):vec3(1.,.365,.119))*(1.-smoothstep(6.,39.,falloff))*(2.39+.101*sin(time*8.34+lamps[i].z))/(.27+falloff);
     lit+=flux*(.12+max(0.,dot(n,l)));
     extra+=spec*flux*shine(n,l,v,gloss)*1.49;
   }
@@ -319,6 +320,7 @@ void main(){
 export function lighting(scene,tex){
   const U={haze:{value:V(1,1,1)},district:{value:0},pixels:{value:1},time:{value:0},limit:{value:-200},torch:{value:0},torchDir:{value:V()},torchPos:{value:V()},lamps:{value:Array.from({length:10},()=>V(0,-80,0))},moon:{value:V(.67,.83,-.63).normalize()},hero:{value:V()},mirror:{value:null},depthMap:{value:null},mirrorMatrix:{value:new T.Matrix4()},lightMatrix:{value:new T.Matrix4()},wet:{value:1},plane:{value:0},shadowSize:{value:0}}
   U.cutaway={value:V()}
+  U.tapers={value:new Float32Array(10)}
   const make=(flags,map)=>{
     if(map){map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true}
     const defines={}

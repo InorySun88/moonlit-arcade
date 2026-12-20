@@ -521,15 +521,17 @@ const monument={width:3.379,depth:2.183,offset:1.719,limit:1.596}
 const dial={width:3.46,depth:2.252,limit:1.357,offset:1.772}
 const pew={width:2.563,u:0,offset:2.593}
 const crown={width:2.827,depth:1.967,offset:1.808,limit:1.367}
-const flankLight={width:2.076,offset:.168}
+const flankLight={width:2.076,offset:1.553}
 export const spacing={
   0:{eagle:{width:1.899,u:[-2.324,2.324]}},
   4:{all:{width:3.112,offset:1.482},command:{width:3.112,depth:2.063,offset:1.616},
     '5E':{u:2.017,width:3.112,offset:1.482}},
   6:{armillary:{offset:1.698,depth:2.389}},
   9:{fracture:{width:5.318,offset:1.876,depth:1.92},'0S':{width:2.046,offset:1.876,depth:1.92,u:[-1.394,1.394]}},
-  // These four pews sit on the level returns of separate stairways.
-  11:{'0N':pew,'1N':pew,pew:{...pew,offset:-2.593},votive:{width:1.987,u:-.697,offset:1.316}},
+  // Four level stair returns. Leave the centre aisle and both tile axes open.
+  11:{'0N':{...pew,width:2.122,u:1.792},'1N':{...pew,width:2.122,u:-1.792},
+    '2N':{width:2.122,u:1.792,offset:-2.593},'3N':{width:2.122,u:-1.792,offset:-2.593},
+    votive:{width:1.987,u:-.697,offset:1.316}},
   13:{all:{width:1.528,u:[-1.682,0,1.682]}},
   14:{sunclock:dial},
   16:{portcullis:{width:4.576,depth:1.582,limit:1.722,offset:1.957}},
@@ -539,7 +541,7 @@ export const spacing={
   26:{all:{width:3.391,depth:1.821,limit:1.576,offset:1.91}},
   29:{'1S':{u:1.102}},
   31:{'0W':{width:3.529,depth:.92,u:1.176,offset:2.604},'1W':{width:3.529,depth:.92,u:-.441,offset:2.604}},
-  33:{'0W':{...flankLight,u:2.087},'2E':{...flankLight,u:-2.087},'3W':{...crown,u:-2.134},'5E':{...crown,u:2.134}},
+  33:{'0W':{...flankLight,u:2.426},'2E':{...flankLight,u:-2.426},'3W':{...crown,u:-2.134},'5E':{...crown,u:2.134}},
   34:{armor:flank,organ:{width:4.593,depth:2.097,offset:1.714,limit:1.534}},
   36:{eagle:flank},
   43:{throne:{u:.379,width:3.79,offset:1.77,depth:1.92,limit:1.294},
@@ -691,7 +693,7 @@ export const spacing={
   // Keep the view of the red window from the summit path between the spires.
   230:{pinnacle:work,phase:wide,chain:wide,'5N':{u:-2.048,limit:.932}},
   231:{'17N':flank,'2S':{...flank,u:[-.537,1.996]},'14N':flank,'3S':{...wide,u:-1.122},pipe:wide,vane:monument},
-  232:{'10N':{...monument,u:-1.571},nest:{...monument,limit:2.146},telescope:monument,eagle:monument},
+  232:{'10N':{...monument,u:-1.571},'11N':{...monument,u:-1.762},nest:{...monument,limit:2.146},telescope:monument,eagle:monument},
   233:{coffer:wide,wing:wide,reliquary:wide},
   234:{organ:wide,seal:monument,hourglass:monument},
   235:{bell:wide,chain:wide,shutter:wide},
@@ -744,7 +746,7 @@ export const spacing={
   280:{antler:wide,pinnacle:wide,beast:work},
   281:{telescope:monument,pennant:wide,chart:wide},
   282:{all:wide},
-  283:{all:{...wide,width:3.326,offset:1.647}},
+  283:{all:{...wide,width:3.326,offset:1.647},'6N':{...work,u:1.798}},
   284:{shield:wide,chain:wide,sphere:work},
   285:{hook:wide,crescent:wide,vane:work},
   286:{basin:monument,rope:work,chain:wide},
@@ -764,7 +766,7 @@ export const spacing={
   300:{brazier:monument,flagstone:work,arrow:work},
   301:{shutter:wide,lantern:wide,arrow:work},
   302:{crescent:wide,phase:wide,pennant:wide},
-  303:{crystal:monument,telescope:monument,sphere:monument},
+  303:{'17N':{...monument,u:1.775},crystal:monument,telescope:monument,sphere:monument},
   304:{window:wide,phase:wide,chain:wide},
   305:{basin:monument,rose:wide,crystal:monument},
   306:{bat:wide,rib:wide,wing:wide},
@@ -871,7 +873,7 @@ export const spacing={
   407:{crystal:work,chalice:monument,arrow:work},
   408:{chalice:monument,basin:wide,bower:wide},
   409:{chalice:monument,crown:work,chain:wide},
-  410:{telescope:monument,bell:wide,lantern:work},
+  410:{'16N':{...wide,u:1.827},telescope:monument,bell:wide,lantern:work},
   411:{gutter:wide,arrow:work,bucket:work},
   412:{basin:wide,cask:monument,ruin:monument},
   413:{gutter:wide,basin:wide,pennant:wide},
@@ -961,7 +963,8 @@ export const spacing={
   497:{mirror:wide,crystal:monument,arrow:wide},
   498:{sphere:monument,shield:wide,brazier:monument},
   499:{fang:monument,wheel:monument,shield:wide},
-  500:{'10N':{...monument,u:-1.49},bell:monument,telescope:monument,chain:wide},
+  500:{'10N':{...monument,u:-1.49},'11N':{...monument,u:-1.79},'5E':{...wide,u:1.287},
+    bell:monument,telescope:monument,chain:wide},
   501:{portcullis:wide,lock:wide,'0S':wide},
   502:{gutter:wide,basin:monument,flywheel:work},
   503:{crystal:monument,flagstone:wide,shield:wide},
@@ -972,7 +975,7 @@ export const spacing={
   508:{crown:monument,phase:wide,shield:wide},
   509:{portcullis:wide,lock:wide,'13N':monument,'12W':work},
   510:{tablet:wide,beast:monument,crescent:monument},
-  511:{telescope:monument,eagle:monument,nest:monument},
+  511:{telescope:monument,eagle:{...monument,u:1.782},nest:monument},
   512:{arch:wide,chain:wide,cask:monument},
   513:{banquet:wide,bottles:wide,chart:wide,'0S':{...work,u:-1.196},'0W':{...work,u:1.174},'15W':{...work,u:-1.16},'15N':{...work,u:1.173}},
   514:{cask:monument,votive:wide,seal:wide,'14E':{...work,u:1.169},'14N':{...work,u:-1.15}},

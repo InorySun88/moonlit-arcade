@@ -49,7 +49,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       const bay=t.zone.cells.indexOf(t),slot=bay+edge
       if(t.id===473&&slot==='18N'||t.id===518&&(slot==='13N'||slot==='14N'))continue // Full-height hearths.
       // Keep the distant lit windows and the clock dial in the lookout frame.
-      if((t.id===232||t.id===500)&&slot==='10N')continue
+      if((t.id===232||t.id===500)&&slot==='10N'||t.id===488&&slot==='1E')continue
       if(t.id===521&&edge==='N')continue // Seven vintages already line this wall.
       // Leave the broken chalice, sluice, wreck, eagle and key hooks exposed.
       if(t.id===525&&slot==='7N'||[527,529,531,533].includes(t.id)&&edge==='N')continue
@@ -123,7 +123,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       }
       // Capped window bays on the covered terraces stay open in the middle.
       // Adjacent rooms share their sill and can still see one another.
-      if(open&&arcade&&frame!=='gallery'&&frame!=='rig'){
+      if(open&&arcade&&frame!=='gallery'&&frame!=='rig'&&!(t.id===500&&slot==='11N')){
         const q=front(put,x-nx*side*depth,y,z-nz*side*depth,r)
         const spring=(size.y-1.241)*v
         q(k.archivolt,m.edge,0,spring,.041,2.586*w,2.739,.237,0x99939c,0,0,0,37)

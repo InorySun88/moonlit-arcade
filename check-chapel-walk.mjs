@@ -1,6 +1,6 @@
 // node check-chapel-walk.mjs [checkout] — run the same physical route on main and the rebuild.
 import assert from 'node:assert/strict'
-import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
+import {readFileSync,mkdirSync,writeFileSync,existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import vm from 'node:vm'
@@ -15,6 +15,9 @@ function loadRules(root){
   globalThis.SoulGame=box.SoulGame
 }
 loadRules(dist)
+// Exercise the chosen checkout's own scene builders, including pre-lazy-loading baselines.
+const painters=new URL('../test-district-painters.mjs',dist)
+if(existsSync(painters))await import(painters)
 const T=await load('vendor/three')
 const {createJourney,G,saveSlot}=await load('rpg'),{buildMap}=await load('area')
 const {solidKit}=await load('geometry'),{lighting}=await load('light'),{buildCastle}=await load('castle')

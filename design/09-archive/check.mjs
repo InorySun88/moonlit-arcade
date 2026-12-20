@@ -24,6 +24,7 @@ const a=preview?(await load('preview-area')).previewArea(trip.area(1)):trip.area
 assert(a.archive&&a.archive===a.survey,'Requires the shared district runtime or --preview')
 const T=await load('vendor/three'),scene=new T.Scene()
 const kit=solidKit(data('sculta'))
+if(!preview)await (await load('district-painters')).readPainter(3)
 const castle=buildCastle(scene,a,kit,lighting(scene,{}))
 const c=id=>a.zones.get(id).center
 assert.equal(a.zones.size,109)

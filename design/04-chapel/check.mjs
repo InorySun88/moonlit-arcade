@@ -6,6 +6,7 @@ import vm from 'node:vm'
 import * as T from '../../dist/vendor/three.js'
 import {buildMap,span} from '../../dist/area.js'
 import {buildCastle} from '../../dist/castle.js'
+import {readPainter} from '../../dist/district-painters.js'
 import {solidKit} from '../../dist/geometry.js'
 import {lighting} from '../../dist/light.js'
 import {sites} from '../../dist/chapel-plan.js'
@@ -23,6 +24,7 @@ const {cellarDirections}=await import('../../dist/cellar-floor.js')
 const journey=createJourney(JSON.parse(src('rules/world-map.json')),buildMap(JSON.parse(src('area.json'))),null,782347)
 const map=journey.area(2),scene=new T.Scene()
 const kit=solidKit(JSON.parse(src('sculta.json')))
+await readPainter(2)
 const castle=buildCastle(scene,map,kit,lighting(scene,{}))
 const plans=sites.map(({id,name})=>{
   const z=map.zones.get(id)

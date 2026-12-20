@@ -317,7 +317,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         restoreGates(at)
         if(!p||![p.x,p.y,p.z,p.yaw].every(Number.isFinite))return false
         const t=restoreCell(map,p)
-        return !!t&&(at.zone!==2||t.id===at.node&&!!at.roomExploration.rooms['2:'+at.node])
+        // A current v4 arrival can precede the first room inspection.
+        return !!t&&(at.zone!==2||t.id===at.node)
       }
       if(!valid(data.checkpoint,state.checkpoint)||!valid(data.place,state))throw Error('存档地点无效')
       s=G.migrate(state)

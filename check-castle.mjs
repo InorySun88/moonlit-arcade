@@ -1,3 +1,4 @@
+import './test-district-painters.mjs'
 import {districtOrder} from './dist/regions.js'
 import {checkWall,beginWalk} from './check-wall.mjs'
 import assert from 'node:assert/strict'

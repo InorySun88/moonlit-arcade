@@ -19,7 +19,8 @@ mkdirSync(out,{recursive:true})
 const shots=JSON.parse(readFileSync(new URL('shots.json',import.meta.url)))
 assert.equal(shots.length,sites.length)
 const survey=`
-  window.visit=()=>{
+  window.visit=async()=>{
+    if(typeof readPainter==='function')await readPainter(7)
     const started=performance.now()
     mount(trip.area(7))
     window.mountMs=performance.now()-started

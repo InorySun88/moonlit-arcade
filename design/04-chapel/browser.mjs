@@ -23,7 +23,7 @@ function instrument(){
       sound:window.water?.(),motion:motion.checked
     }
   }
-  window.ready=()=>map.area.id!==2||['masters','bronze','glass','standards'].every(name=>layer.children.some(o=>o.material?.name===name&&o.material.uniforms?.pattern?.value?.image?.width>1))
+  window.ready=()=>!regionLoading.active&&(map.area.id!==2||['masters','bronze','glass','standards'].every(name=>layer.children.some(o=>o.material?.name===name&&o.material.uniforms?.pattern?.value?.image?.width>1)))
 }
 const root=path.resolve('dist'),dir='.qa/live'
 await mkdir(dir,{recursive:true})
@@ -218,6 +218,35 @@ try{
       assert.equal(moved.node,0)
       assert.match(moved.prompt,/祈祷/)
     }else if(tag==='avenue'||tag==='room-20'){
+      if(tag==='avenue'){
+        // At the physical north gate, a failed module must leave the old
+        // scene and both saves intact. Reload before retrying the same URL.
+        const modal=page.locator('dialog.district-loading[open]')
+        const before=await readSave(slot)
+        await page.route('**/chapel.js',route=>route.fulfill({
+          contentType:'text/javascript',body:"throw Error('Chapel load fixture')"
+        }),{times:1})
+        await key('g')
+        await modal.locator('#retry').waitFor({state:'visible'})
+        assert.equal(await readSave(slot),before)
+        assert.deepEqual((await advance(30)).point,s.point)
+        await Promise.all([page.waitForEvent('domcontentloaded'),modal.locator('#retry').click()])
+        await page.waitForFunction(()=>window.step)
+        assert.equal(await readSave(slot+'.challenge'),'separate')
+        await page.locator('#play').click()
+        await ready()
+        assert.deepEqual((await advance(17)).point,s.point)
+        const pending=Promise.withResolvers(),saved=await readSave(slot)
+        await page.route('**/chapel.js',route=>pending.resolve(route),{times:1})
+        await key('g')
+        await modal.waitFor({state:'visible'})
+        await key('Escape')
+        await modal.waitFor({state:'hidden'})
+        await (await pending.promise).fulfill({path:path.join(root,'chapel.js')})
+        await page.waitForFunction(async()=>!(await import('./district-painters.js')).readPainter(2))
+        assert.deepEqual((await advance(10)).point,s.point)
+        assert.equal(await readSave(slot),saved)
+      }
       await key('g')
       await ready()
       const a=await snap('through-'+tag,8)

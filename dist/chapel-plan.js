@@ -197,7 +197,7 @@ for(const {base:n,x,j,side:s,name} of towers){
 }
 for(const id of [83,109,110])sites[id].type='休息'
 for(const id of [91,108])sites[id].type='宝箱'
-// Do not recycle bits belonging to removed handles in v3 saves.
+// Reserve the old handles’ bits in pre-remodel v4 saves.
 export const locks=[
   [82,83,82,'切断钟索',0,1],[94,6,94,'抬起东耳堂帘栅',0,4],[99,20,99,'拨开书门暗锁',0,32]
 ]

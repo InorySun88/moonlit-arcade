@@ -1,19 +1,8 @@
-import {buildDistrict as buildFoundry} from './foundry.js'
-import {buildDistrict as buildTides} from './tides.js'
-import {buildDistrict as buildCrypt} from './crypt.js'
-import {buildDistrict as buildArchive} from './archive.js'
-import {buildDistrict as buildBallroom} from './ballroom.js'
-import {buildDistrict as buildClock} from './clock.js'
-import {buildDistrict as buildSkybridge} from './skybridge.js'
-import {buildDistrict as buildCrown} from './crown.js'
-import {buildShell} from './keep-shell.js'
-import {buildHeart} from './keep-heart.js'
-import {buildChapel,finishSurvey} from './chapel.js'
+import {districtPainter} from './district-painters.js'
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {rise} from './tower.js'
 import {buildAvenue,avenueBackdrop} from './avenue.js'
-import {buildCellar} from './cellar.js'
 import {skyline} from './avenue-skyline.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers,wallSkyline} from './outer-crown.js'
@@ -413,10 +402,10 @@ export function buildCastle(scene,layout,kit,lights){
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
   const parts={scene,layout,proxies,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames,beamSites}
-  const heart=layout.keep&&buildHeart(parts)
+  const paint=districtPainter(region),heart=layout.keep&&paint.heart(parts)
   const openViews=new Set()
   if(layout.keep){
-    buildShell(parts)
+    paint.shell(parts)
   }else if(layout.chapel){
     city=true
     avenueBackdrop(parts)
@@ -439,8 +428,7 @@ export function buildCastle(scene,layout,kit,lights){
   }
   const animateGate=region===1&&innerGate(parts)
   const mirrors=buildMirrors(parts)
-  const build={foundry:buildFoundry,tides:buildTides,crypt:buildCrypt,archive:buildArchive,ballroom:buildBallroom,clock:buildClock,skybridge:buildSkybridge,crown:buildCrown}[layout.survey?.key]
-  const animateDistrict=build?build(parts):heart?finishSurvey(parts,heart):layout.chapel?buildChapel(parts):layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
+  const animateDistrict=heart?paint.finish(parts,heart):paint?paint.build(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
   const art=region&&!avenue&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,roses,box,
     cube,rock,cap,drum,disc,ring,plane,flame,petal,beacon})
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||

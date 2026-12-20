@@ -94,7 +94,7 @@ try{
       const url=new URL(route.request().url()),file=path.resolve(root,'.'+decodeURIComponent(url.pathname))
       if(url.origin!=='http://chapel.local'||!file.startsWith(root+path.sep))return route.abort()
       return route.fulfill(url.pathname==='/game.js'?{contentType:'text/javascript',
-        body:src.slice(0,p)+';('+instrument+')()\n}'}:{path:file})
+        body:src.slice(0,p)+';if(typeof readPainter==="function")await Promise.all([2,3].map(readPainter));('+instrument+')()\n}'}:{path:file})
     })
     await page.goto('http://chapel.local/index.html')
     await page.waitForFunction(()=>window.config||!document.getElementById('retry').hidden,null,{timeout:90000})

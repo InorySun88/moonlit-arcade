@@ -16,7 +16,8 @@ assert(rooms.every(id=>selected.some(s=>String(s.id)===id)),'Unknown room')
 mkdirSync(out,{recursive:true})
 
 const survey=`
-  window.visit=live=>{
+  window.visit=async live=>{
+    await readPainter(2)
     if(live){enter();entrance=null}
     else mount(trip.area(2))
     if(map.area.id!==2)throw Error('Missing chapel')

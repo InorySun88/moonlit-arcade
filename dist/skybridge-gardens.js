@@ -1,3 +1,4 @@
+export {flower,raceme,rosette,needles}
 import {Color,OctahedronGeometry} from './vendor/three.js'
 import {PI,tau,sin,cos,random,grid,join,tube} from './geometry.js'
 import {front} from './outer-gate.js'

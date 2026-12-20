@@ -1,10 +1,27 @@
 # 12　浮庭长桥
 
-[全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [分层平面](routes.svg) · [轴测和剖面](structure.svg) · [施工放线](construction.md) · [实机验收](acceptance.md)
+[110 室逐间图录](index.html) · [全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [分层平面](routes.svg) · [轴测和剖面](structure.svg) · [施工放线](construction.md) · [实机验收](acceptance.md)
 
-[![从沉香阶看月萼庭，顶上的倒塔托着摘星花园](review/w23.jpg)](review/23.jpg)
+[![90F 荆花王座，荆枝从翼座两面拱起，红毯通向冠饰与玫瑰圣盏](after/42.webp)](index.html#42)
 
 从时计塔西门出来，三重尖券框住远处的红窗。沿着金边走，风把人引到两名守卫跟前。想避开他们，就在归雁廊转向北面的垂链阶。桥下有一台还在转的风箱，循着风管向上走，可以从背后合拢百叶。
+
+## 五视图与实机对照
+
+[逐间图录](index.html)可在本地离线打开。拖动滑块对照同机位改造前后，点出口沿实际路线换房。每室都有一张独立的 [ImageGen 设计稿](prompt.txt)、一张实景去顶俯视、一张竖屏参观画面和两组四向实景。原地环视保留各面之间的距离，分面细看展示沿墙陈设。四格都按北、东、南、西顺序横向阅读。
+
+[实机平面](rooms.js)从游戏读取每格的楼梯、门洞、闸门、操作柄和新增陈设。概念板中的标字、开口和比例偶有偏差，建模时保留游戏原有通路和交互位置。六处藏兵室按宝箱实际奖励分别展示六柄长枪。
+
+| 房号与主景 | 设计 | 实机布局 | 同机位 | 四向实景 | 角色 |
+|---|---|---|---|---|---|
+| 0 归雁廊 · 双雁衔露 | [五视图](0.webp) | [俯视](plan/0.webp) | [前](before/0.webp) / [后](after/0.webp) | [环视](around/0.webp) / [细看](views/0.webp) | [竖屏](tour/0.webp) |
+| 5 停风闸室 · 铜轮百叶 | [五视图](5.webp) | [俯视](plan/5.webp) | [前](before/5.webp) / [后](after/5.webp) | [环视](around/5.webp) / [细看](views/5.webp) | [竖屏](tour/5.webp) |
+| 22 月萼庭 · 悬萼露珠 | [五视图](22.webp) | [俯视](plan/22.webp) | [前](before/22.webp) / [后](after/22.webp) | [环视](around/22.webp) / [细看](views/22.webp) | [竖屏](tour/22.webp) |
+| 42 荆花王座 · 荆枝翼座 | [五视图](42.webp) | [俯视](plan/42.webp) | [前](before/42.webp) / [后](after/42.webp) | [环视](around/42.webp) / [细看](views/42.webp) | [竖屏](tour/42.webp) |
+| 63 蝶翼花室 · 青丘春 | [五视图](63.webp) | [俯视](plan/63.webp) | [前](before/63.webp) / [后](after/63.webp) | [环视](around/63.webp) / [细看](views/63.webp) | [竖屏](tour/63.webp) |
+| 81 藤蔓回廊 · 九尾渡川 | [五视图](81.webp) | [俯视](plan/81.webp) | [前](before/81.webp) / [后](after/81.webp) | [环视](around/81.webp) / [细看](views/81.webp) | [竖屏](tour/81.webp) |
+| 86 白藤钟楼 · 白藤洪钟 | [五视图](86.webp) | [俯视](plan/86.webp) | [前](before/86.webp) / [后](after/86.webp) | [环视](around/86.webp) / [细看](views/86.webp) | [竖屏](tour/86.webp) |
+| 109 银冠回台 · 悬月银冠 | [五视图](109.webp) | [俯视](plan/109.webp) | [前](before/109.webp) / [后](after/109.webp) | [环视](around/109.webp) / [细看](views/109.webp) | [竖屏](tour/109.webp) |
 
 ## 从东塔到西北主塔
 

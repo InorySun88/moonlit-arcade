@@ -69,6 +69,15 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},
       leaf(drum,m.plain,0,.092,p,r*.91,.018,r*.91,claret)
       leaf(ring,m.glow,0,.104,p,r*.846,r*.846,.45,copper,0,0,PI/2)
       if(!j){
+        // The inlays fold down with the deck. Keep them below the jewel.
+        for(let k=0;k<32;k++){
+          const a=k*tau/32
+          leaf(cube,m.bronze,1.557*sin(a),.116,p+1.557*cos(a),.041,.025,k%4?.146:.286,brass,0,a)
+        }
+        for(const s of sides){
+          leaf(kit.vineCrest,m.bronze,0,.102,p+2.402*s,.741,1.714,.046,brass,0,s===1?PI:0,-PI/2)
+          for(const t of sides)leaf(kit.star,m.bronze,2.334*s,.104,p+1.358*t,.256,.471,.093,brass,0,0,-PI/2)
+        }
         leaf(kit.moon,m.glow,0,.118,p,1.325,1.325,.163,honey,0,0,PI/2)
         leaf(kit.garnet,m.glow,.469,.123,p-.643,.467,1.42,.04,wine,0,0,PI/2)
       }else leaf(kit.garnet,m.glow,0,.123,p-.6,.338,1.2,.04,wine,0,0,PI/2)
@@ -191,18 +200,58 @@ export function rift(parts){
     const low=tiles.filter(t=>t.open==='rift'||t.open==='well')
     for(const w of layout.walls){
       const {cell,x,z,h,angle,nx,nz,open}=w
+      if(!open||cell.step)continue
+      // The far side of a parapet may also line a descending flight.
+      // Keep the front at the same depth and recess only the backing.
+      const neighbour=layout.at(cell.x+nx*bay,cell.z+nz*bay,h)
+      const stair=neighbour?.step&&Math.abs(neighbour.h-h)<12
       if(open==='sky'){
         // The overhead oval can be larger than the viewing gallery.
         // Retain the stone vault below with a sill low enough to see out.
         const q=front(put,x,h,z,angle+PI)
         const H=cell.id===27&&nx>0?6.54:Math.max(8,-h-5)
-        q(cube,m.stone,0,H/2-1.1,-.48,bay+.04,H+2.2,.75,lead,0,0,0,157)
+        q(cube,m.stone,0,H/2-1.1,stair?-.18:-.48,bay+.04,H+2.2,stair?.15:.75,lead,0,0,0,157)
         q(cube,m.edge,0,H,-.42,bay+.09,.35,1.04,ash,0,0,0,126)
-        q(cube,m.plain,0,1.63,-.37,bay+.07,.21,.977,oak,0,0,0,93)
-        q(kit.clusteredPier,m.edge,-3.64,0,-.19,.36,H,.38,ash,0,0,0,101)
+        q(cube,m.plain,0,1.63,stair?-.07:-.37,bay+.07,.21,stair?.377:.977,oak,0,0,0,93)
+        q(kit.clusteredPier,m.edge,-3.64,0,stair?-.032:-.19,.36,H,stair?.222:.38,ash,0,0,0,101)
+        // Keep the carved recess below the surveyed skyline and behind the
+        // handrail, including the low east parapet facing the chapel.
+        const rise=H-2.55,y=1.77+rise*.426,n=Math.abs(cell.i+cell.j)
+        const trim=cell.id===59?salt:gilt
+        q(kit.ogive,m.plain,0,1.77,-.046,3.12,rise,.05,n%3?coal:claret,0,0,0,77)
+        q(kit.archivolt,m.edge,0,1.77,.084,3.12,rise,.184,ash,0,0,0,77)
+        q(kit.giltRib,m.bronze,0,1.77,.127,3.09,rise,.063,trim,0,0,0,63)
+        if(n%3===0){
+          q(cube,m.bronze,0,y+rise*.31,.046,2.604,.104,.138,gilt,0,0,0,49)
+          q(kit.pennon,m.bronze,0,y-rise*.341,.049,1.221,rise*.651,.48,trim,0,0,0,47)
+          q(kit.pennon,m.cloth,0,y-rise*.32,.087,1.16,rise*.63,.48,0xda5242,0,0,0,54)
+          q(kit.moon,m.bronze,0,y+rise*.087,.104,.614,.614,.14,gilt,0,0,.81,49)
+          q(kit.vineCrest,m.bronze,0,y-rise*.158,.119,.822,.716,.098,trim,0,0,0,46)
+          for(const s of sides){
+            q(kit.garnet,m.glow,s*2.045,y,.054,.183,.761,.144,cell.id===59?ice:honey,0,0,0,57)
+            q(kit.dialRim,m.bronze,s*2.045,y,.088,.377,.879,.73,gilt,0,0,0,46)
+          }
+        }else if(cell.id===27){
+          for(const s of sides){
+            q(kit.slit,m.glass,s,2.17,.008,.875,rise*.67,.044,ice,0,0,0,66)
+            q(kit.tracery,m.edge,s,2.17,.084,.879,rise*.67,.087,ash,0,0,0,48)
+            q(kit.giltRib,m.bronze,s,2.17,.122,.906,rise*.67,.089,gilt,0,0,0,56)
+          }
+        }else if(cell.id===30){
+          for(const r of [1.56,1.94,2.173])q(kit.dialRim,m.bronze,0,y,.031,r,r,1.26,r===1.94?bronze:gilt,0,0,0,59)
+          for(const s of sides){
+            q(cube,m.plain,s*1.218,y,.039,.152,6.17,.161,oak,0,0,0,51)
+            for(const v of sides)q(cube,m.bronze,s*1.218,y+1.51*v,.123,.363,.243,.146,gilt,0,0,0,41)
+          }
+          q(kit.crownMark,m.bronze,0,y-.568,.018,.886,.967,.109,gilt,0,0,0,42)
+        }else{
+          q(kit.dialRim,m.bronze,0,y,.03,2.028,2.028,1.12,trim,0,0,0,61)
+          for(let j=-4;j<=4;j++)q(cube,m.bronze,0,y+j*.43,.007,2*Math.sqrt(4-(j*.43)**2),.149,.157,salt,0,.347,0,46)
+          q(kit.star,m.bronze,0,y,.116,.628,1.647,.119,gilt,0,0,.347,48)
+        }
         continue
       }
-      if((open!=='well'&&open!=='rift')||cell.step||cell.id===6)continue
+      if((open!=='well'&&open!=='rift')||cell.id===6)continue
       const q=front(put,x,h,z,angle)
       q(apron,m.plain,0,0,0,1,1,1,oak,0,0,0,132)
       q(cube,m.bronze,0,-.633,.202,bay,.148,.09,bronze,0,0,0,101)
@@ -217,8 +266,9 @@ export function rift(parts){
         }
       }
       if(open==='well'&&cell.b<30){
-        q(drum,m.bronze,0,-1.16,.41,.213,bay,.213,0xcf7643,0,0,PI/2,111)
-        for(const s of sides)q(drum,m.bronze,s*2.42,-1.16,.41,.28,.172,.28,gilt,0,0,PI/2,88)
+        const offset=stair?-.134:.41,level=stair?-1.349:-1.16
+        q(drum,m.bronze,0,level,offset,.213,bay,.213,0xcf7643,0,0,PI/2,111)
+        for(const s of sides)q(drum,m.bronze,s*2.42,level,offset,.28,.172,.28,gilt,0,0,PI/2,88)
       }
     }
   }

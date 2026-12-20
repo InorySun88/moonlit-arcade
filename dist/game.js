@@ -168,7 +168,7 @@ async function boot(){
     }
     heading=PI-yaw;shoulder=.384;boom=1
     // These areas index furnishings during mount, after save validation.
-    if(entry&&!entry.step&&(map.keep||map.archive||map.skybridge||map.area.id===1&&entry.zone)&&
+    if(entry&&!entry.step&&(map.keep||map.archive||map.skybridge||map.vintage||map.area.id===1&&entry.zone)&&
       !map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
       player.set(entry.x,entry.h,entry.z)
     else player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)

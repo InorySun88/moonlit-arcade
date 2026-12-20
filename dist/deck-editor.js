@@ -22,7 +22,8 @@ export function deckDraft(s,family){
   function addReason(id){
     const c=cards[id],list=history[cursor]
     if(!A.fits(id,family))return c?.mantle?families[c.family]+'限定':'不可编入'
-    if(!s.souls.red[id])return c.mantle?'首胜'+G.forms.byBoss[c.mantle].lord+'解锁':'Lv.5 解锁'
+    if(G.chapterOne.cardAllowed(s,c)===false)return A.chapter.locked
+    if(!s.souls.red[id])return s.campaignMode===A.chapter.mode?A.chapter.unavailable:c.mantle?'首胜'+G.forms.byBoss[c.mantle].lord+'解锁':'Lv.5 解锁'
     if(c.mantle&&list.some(k=>cards[k].mantle))return '只可编入 1 张魂卡'
     if(list.length>=30)return '牌组已满，先移出 1 张'
     if(count(list,id)>=limit(s,id))return '已达 '+limit(s,id)+' 张上限'
@@ -76,6 +77,7 @@ export function deckLibrary(s,family,draft,{group='all',kind='all',query='',sort
     kind==='soul'?[...G.forms.souls]:[...A.deckKeys(family),...catalog.arsenal.links,...G.forms.souls.filter(owned)]
       .filter(id=>A.fits(id,family)&&matches(cards[id],group,draft)&&matches(cards[id],kind,draft))
   const list=ids.filter(id=>{
+    if(!G.chapterOne.cardAllowed(s,cards[id]))return false
     if(!words.length)return true
     const c=cards[id],rule=cardRule(c)
     const text=fold([c.name,c.school,c.rarity,role(c),c.move?.finish?'终结技':'',families[c.link?.family||c.family],description(c),
@@ -233,7 +235,8 @@ export function createDeckEditor(trip,refresh,train,rules){
     }
     function paint(message=''){
       const list=draft.list,error=draft.error,n=list.length,equipped=A.equipped(s)
-      slot.innerHTML=options(names(keys,k=>families[k]+(k===equipped?' · 起手':'')+(drafts.get(k)?.dirty?' *':'')))
+      const offered=s.campaignMode===A.chapter.mode?keys.filter(k=>s.loadouts[k]?.length):keys
+      slot.innerHTML=options(names(offered,k=>families[k]+(k===equipped?' · 起手':'')+(drafts.get(k)?.dirty?' *':'')))
       slot.value=family
       preset.value=A.preset(s,family,list)
       button('arm').hidden=equipped===family
@@ -243,8 +246,9 @@ export function createDeckEditor(trip,refresh,train,rules){
       available('clear',!n?'牌组已空':'')
       available('undo',draft.canUndo?'':'暂无操作')
       available('redo',draft.canRedo?'':'暂无操作')
-      available('practice',error)
-      available('drawTest',error)
+      const training=G.chapterOne.active(s)?'闯关档的演武场在击败绯月后开放':error
+      available('practice',training)
+      available('drawTest',training)
       q('#deckCount').innerHTML=n+'<small> / 30</small>'
       q('#deckCount').classList.toggle('bad',!!error)
       q('#deckState').textContent=draft.dirty?'未保存':'已保存'

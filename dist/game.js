@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {fieldEvents} from './field.js'
-import {G,createJourney,slot,hasSave,eraseSave} from './rpg.js'
+import {G,createJourney,saveSlot,hasSave,eraseSave} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {ambience} from './sound.js'
@@ -28,8 +28,18 @@ const json=async name=>{
   if(!res.ok)throw Error('Missing '+name)
   return res.json()
 }
-let cn=true
+const params=new URLSearchParams(location.search)
+const mode=params.get('mode')==='challenge'?'challenge':'all-cards'
+let cn=params.get('lang')!=='en'
 const txt=(en,zh)=>cn?zh:en
+const modeName=mode=>mode==='challenge'?txt('Challenge','闯关档'):txt('All Cards','全卡档')
+function campaignURL(mode,manage=false){
+  const q=new URLSearchParams()
+  if(mode==='challenge')q.set('mode',mode)
+  if(!cn)q.set('lang','en')
+  if(manage)q.set('save','manage')
+  return q.size?'?'+q:'./'
+}
 function fail(error){
   console.error(error)
   caption('loadLabel',error.message?.includes('WebGL')?'WebGL 2 is unavailable. Enable hardware acceleration in this browser.':'The moon gate could not open. Please reload.')
@@ -39,36 +49,41 @@ function fail(error){
 }
 function manageSave(){
   const panel=$('saveManager'),remove=$('eraseSave'),back=$('keepSave')
-  document.documentElement.lang='zh-CN'
-  document.title='管理存档 · 外墙'
+  panel.lang=document.documentElement.lang=cn?'zh-CN':'en'
+  document.title=txt('Manage save','管理存档')+' · '+modeName(mode)
+  back.href=campaignURL(mode)
+  remove.textContent=txt('Delete this save permanently','永久删除此档')
   body.replaceChildren(panel)
   panel.hidden=false
   function show(title,detail,canDelete=false){
-    caption('saveTitle',title)
+    caption('saveTitle',modeName(mode)+' · '+title)
     caption('saveStatus',detail)
-    back.textContent=canDelete?'取消':'返回标题'
+    back.textContent=canDelete?txt('Cancel','取消'):txt('Back to title','返回标题')
     remove.hidden=!canDelete
     back.focus()
   }
   function refresh(deleted=false){
     try{
-      if(!hasSave(localStorage)){
-        show(deleted?'存档已删除':'此浏览器没有存档',deleted?'银绫的进度和备份已清除。下次冒险将从月门前厅开始。':'如果你在其他浏览器或设备上玩过，请在那里打开本页。')
+      if(!hasSave(localStorage,mode)){
+        show(deleted?txt('Save deleted','存档已删除'):txt('No save on this browser','此浏览器没有存档'),
+          deleted?txt('Progress and backup for this mode are gone. The other mode is unchanged.','此模式的进度和备份已清除，另一模式不受影响。'):txt('If you played on another browser or device, open the game there.','如果你在其他浏览器或设备上玩过，请在那里打开本页。'))
         return
       }
-      show('删除本机存档？','将永久删除此浏览器内银绫的等级、装备、牌组、探索进度、归返点和存档备份，无法恢复。其他设备不受影响。',true)
-    }catch{show('无法读取存档','请允许此站点访问本地存储后重试。')}
+      show(txt('Delete this local save?','删除本机存档？'),
+        txt('This permanently deletes levels, gear, decks, exploration, checkpoints and backups for this mode only. Other devices are unaffected.','将永久删除此浏览器内此模式的等级、装备、牌组、探索进度、归返点和备份，无法恢复。另一模式及其他设备不受影响。'),true)
+    }catch{show(txt('Cannot read saves','无法读取存档'),txt('Allow local storage for this site and try again.','请允许此站点访问本地存储后重试。'))}
   }
   remove.onclick=()=>{
-    try{eraseSave(localStorage)}
-    catch{show('未能完成删除','请重新打开本页检查存档。');return}
+    try{eraseSave(localStorage,mode)}
+    catch{show(txt('Deletion failed','未能完成删除'),txt('Reopen this page to check the save.','请重新打开本页检查存档。'));return}
     refresh(true)
   }
   addEventListener('pageshow',()=>refresh())
-  addEventListener('storage',e=>{if(e.key===slot)refresh()})
+  const key=saveSlot(mode)
+  addEventListener('storage',e=>{if(e.key===key||e.key===key+'.backup'||e.key===null)refresh()})
   refresh()
 }
-if(new URLSearchParams(location.search).get('save')==='manage')manageSave()
+if(params.get('save')==='manage')manageSave()
 else boot().catch(fail)
 async function boot(){
   const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,preserveDrawingBuffer:true})
@@ -109,9 +124,10 @@ async function boot(){
   const player=V()
   let storage
   try{storage=window.localStorage}catch{}
-  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178)
-  addEventListener('storage',e=>{if(e.storageArea===storage&&e.key===slot&&e.newValue===null)location.reload()})
-  addEventListener('pageshow',e=>{if(e.persisted&&trip.saved&&!storage.getItem(slot))location.reload()})
+  const saveKey=saveSlot(mode)
+  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,mode)
+  addEventListener('storage',e=>{if(e.storageArea===storage&&(e.key===null||e.key===saveKey)&&e.newValue===null)location.reload()})
+  addEventListener('pageshow',e=>{if(e.persisted&&trip.saved&&!storage.getItem(saveKey))location.reload()})
   mount(origin)
   let fieldStrike=false,swingAt=-Infinity
   const events=fieldEvents(scene,trip,kit,tex)
@@ -699,7 +715,18 @@ async function boot(){
       $('fly').lastElementChild.textContent=txt('Free camera','自由镜头')
       caption('settingsTitle',txt('Camera & light','镜头与光影'))
       caption('restart',txt('Title screen','返回标题'))
-      caption('manageSave',txt('Manage save','管理存档'))
+      caption('manageSave',txt('Manage save','管理存档')+' · '+modeName(mode))
+      $('manageSave').href=campaignURL(mode,true)
+      $('campaignModes').setAttribute('aria-label',txt('Campaign mode','冒险模式'))
+      for(const [id,value] of [['modeAll','all-cards'],['modeChallenge','challenge']]){
+        caption(id,modeName(value))
+        $(id).href=campaignURL(value)
+        if(mode===value)$(id).setAttribute('aria-current','true')
+        else $(id).removeAttribute('aria-current')
+      }
+      caption('campaignModeDetail',mode==='challenge'?
+        txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
+        txt('Original progression and existing save','保留原版玩法和已有存档'))
       caption('chartTitle',txt('Outer Wall','外墙'))
       const legend=txt('Open map (M) · Gold arrow shows facing, blue fan shows view, red marks barriers','打开地图 (M) · 金箭头指示角色朝向，蓝扇面指示镜头方向，红色表示封锁')
       $('minimap').title=legend
@@ -975,7 +1002,7 @@ async function boot(){
       if(e.code==='Escape'){e.preventDefault();open(prefs);return}
       if(e.repeat)return
       if(e.code==='KeyO'){audioToggle();return}
-      if((e.code==='Enter'||e.code==='Space')&&e.target.tagName==='BUTTON')return
+      if((e.code==='Enter'||e.code==='Space')&&e.target.closest?.('button,a,input,select,textarea'))return
       if(view==='title'){
         if(e.code==='KeyM'){open(chart);return}
         if(e.code==='KeyV'){free();return}

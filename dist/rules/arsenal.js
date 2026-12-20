@@ -1,5 +1,6 @@
 import './incarnations.js'
 import './relics.js'
+import * as chapter from '../chapter-one.js'
 import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble} from './katana-schools.js'
 
 const R=G.deckRules
@@ -64,9 +65,11 @@ catalog.katanaPresets.mirror=presets.mirror
 catalog.arsenal.examples.reflections.cards=catalog.arsenal.examples.reflections.cards.map(id=>mirrorReplacement[id]||id)
 export function legal(s,list,k=equipped(s)){
   if(!own(families,k))return '未知武器。'
+  if(chapter.active(s)&&k!=='katana')return chapter.locked
   if(!Array.isArray(list)||list.length<20||list.length>30)return '每套武器牌组需要20至30张。'
   for(const id of list){
     if(typeof id!=='string'||!own(cards,id))return '无法识别的卡牌。'
+    if(chapter.active(s)&&chapter.switchCard(cards[id]))return chapter.locked
     if(!fits(id,k))return cards[id].link?'不能切换到当前武器。':cards[id].mantle?'限定'+families[cards[id].family]:'仅限同系招式、换武和限定魂卡。'
   }
   if(list.filter(id=>cards[id].mantle).length>1)return '每套牌组限一张首领魂卡。'
@@ -96,7 +99,7 @@ function firstDeck(s,k,old){
 }
 function unlock(s){
   const red=s.souls.red
-  if(s.lv>=5&&!red[resetId]){
+  if(!chapter.active(s)&&s.lv>=5&&!red[resetId]){
     red[resetId]=1
     G.log(s,'Lv.5 · 解锁「轮回换武」，可编入任意武器牌组。')
   }
@@ -225,6 +228,13 @@ function migrate(s){
   const red=s.souls.red
   G.forms.restore(s)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
+  if(s.campaignMode===chapter.mode){
+    chapter.win(s)
+    unlock(s)
+    refresh(s)
+    if(s.checkpoint)migrate(s.checkpoint)
+    return
+  }
   if(!s.loadouts){
     for(const id of base)if(id!==resetId)red[id]=Math.max(red[id]||0,cards[id].copies||0,3)
     const old=(s.deck||[]).map(id=>mirrorReplacement[id]||id)
@@ -289,9 +299,11 @@ function edit(s,a){
 // It cannot be sold or upgraded and is returned when normal equipment replaces it.
 function arm(s,k){
   if(!own(families,k)||s.battle||s.gameOver)return {ok:false,reason:'当前不能更换起手武器。'}
+  if(chapter.active(s)&&k!=='katana')return {ok:false,reason:chapter.locked}
   let gear=s.items.filter(g=>g.slot==='weapon'&&!g.loan&&keyFor(g.weaponType)===k&&g.levelRequired<=s.lv)
     .sort((a,b)=>G.gearStats(b).atk-G.gearStats(a).atk)[0]
   if(!gear){
+    if(chapter.active(s)||s.campaignMode===chapter.mode&&!s.loadouts[k]?.length)return {ok:false,reason:'先取得对应武器。'}
     const loan=s.items.find(g=>g.loan)
     if(!loan&&s.items.length>=G.gearCapacity)return {ok:false,reason:'仓库已满。'}
     gear={uid:'armory_'+k,id:'armory_'+k,slot:'weapon',loan:true,quality:'common',levelRequired:1,tier:0,upgrade:0,
@@ -319,6 +331,8 @@ function newPile(s,k,list=s.loadouts[k]){
 }
 function setup(s,k=equipped(s)){
   const b=s.battle
+  if(chapter.active(s))b.chapterOne=true
+  else if(s.campaignMode===chapter.mode)b.unlockedArms=keys.filter(key=>s.loadouts[key]?.length)
   b.arm=k;b.piles={};b.heat=0;b.spent=[];b.cardAcquisition={};b.entered=[];b.nextTemporary||=0
   for(const zone of ['hand','draw'])b[zone]=b[zone].map(id=>physical(b,id))
   G.combos.startRound(s,true)
@@ -350,8 +364,8 @@ function convertBattle(s){
   if(!b.summon)fill(s,true)
 }
 function targets(b,link){
-  if(link.reset&&(b.resetUsed||!b.entered.length))return []
-  return keys.filter(k=>k!==b.arm&&(!link.family||link.family===k)&&(link.reset||!b.entered.includes(k)))
+  if(b.chapterOne||link.reset&&(b.resetUsed||!b.entered.length))return []
+  return (b.unlockedArms||keys).filter(k=>k!==b.arm&&(!link.family||link.family===k)&&(link.reset||!b.entered.includes(k)))
 }
 // Borrow from the configured decks, without moving their physical cards or changing weapons.
 function borrow(s,side){
@@ -478,6 +492,7 @@ function fill(s,opening=false,style){
 }
 function swap(s,d,p){
   const b=s.battle,link=d.link,options=targets(b,link)
+  if(b.chapterOne)return {ok:false,reason:chapter.locked}
   const from=b.arm,to=link.family||options[Math.floor(G.rng(s)*options.length)]
   if(!to)throw Error('没有可换入的武器')
   if(link.reset){b.entered=[];b.resetUsed=true}
@@ -511,5 +526,5 @@ function swap(s,d,p){
   b.events.push({type:'weapon-swap',turn:b.turn,from,to,text,heat:b.heat,heatCap:b.heatCap,heatUsed:b.heatUsed,combo:b.comboHits,scale:b.scale,reset:!!link.reset,pass:!!link.pass,hot:!!link.keep})
   G.log(s,text)
 }
-export const arsenal=G.arsenal={equipped,refresh,arm,unlock,regionGift,fits,legal,preset,migrate,edit,presets,mixed,
+export const arsenal=G.arsenal={equipped,refresh,arm,unlock,regionGift,chapter,fits,legal,preset,migrate,edit,presets,mixed,
   setup,swap,targets,borrow,seek,fill,ceiling,recycle,base,deckKeys,starter,isLegal:d=>!!d&&base.includes(d.id)}

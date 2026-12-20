@@ -82,6 +82,26 @@ function encounter(s,c){
   }
   return {...c,areaLevel:level,monsters:formation(list,index,elite,level),waves:waves.map((wave,n)=>formation(wave,index+n+1,false,level))}
 }
+// The outer wall in Challenge is a first expedition, not the All Cards sandbox.
+// Scale the *encounter snapshot*, never the shared catalogue. All later summons,
+// waves and parts in this fight read the same saved definitions after a reload.
+function prepareChapterFoes(s,b,ctx){
+  if(b.zone!==0||ctx.practiceFamily||!G.chapterOne?.active(s))return
+  const isLord=b.roomBossId==='lord_0',hidden=b.roomKind==='hidden'
+  for(const data of Object.values(b.monsterData)){
+    const d=data.demoStats
+    if(!d?.bossRules)continue
+    // No phase is removed: the same threshold scripts, shields and specials fire.
+    d.hpFactor=isLord?10:hidden?2:1
+    d.atk=Math.max(1,Math.round(d.atk*(isLord?1.5:hidden?.85:.52)))
+    d.def=Math.max(1,Math.round(d.def*(isLord?1:.65)))
+  }
+  // The original first target is already baked; later targets use makeEnemy.
+  const e=b.enemies[0],d=b.monsterData[e.monsterId]?.demoStats
+  if(d)Object.assign(e,G._internals.monsterStats(d,e.level,e.kind))
+  if(isLord)e.speed=Math.round(e.speed*2.4)
+  G._internals.loadEnemy(s,0)
+}
 function areaLevel(s,z){
   return Math.min(G.ZONE_LEVELS[G.areaTier(z)],s.lv)
 }
@@ -249,4 +269,4 @@ function pursuit(e,turn){
   const buff=e.stage?.buff
   return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:power*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
 }
-G.court={charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,shieldRule}
+G.court={prepareChapterFoes,charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,shieldRule}

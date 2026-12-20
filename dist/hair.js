@@ -176,12 +176,14 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     })
     const solid=mat===pearl||mat===carmine
     const width=solid?(court?18:W<.76?8:W<1.84?12:16):W<.65?4:8
+    // grid stores scalar coordinates, never the scratch point itself.
+    const point=V()
     const g=fibre(grid(width,segments,(u,v)=>{
       const {lat,mid,radial,w}=info[Math.round(v*segments)]
-      const f=solid?sin(tau*u):u*2-1,a=mid.clone().addScaledVector(lat,w*f)
+      const f=solid?sin(tau*u):u*2-1,a=point.copy(mid).addScaledVector(lat,w*f)
       a.addScaledVector(radial,w*(solid?.294*cos(tau*u):.19*(1-f*f)+.008*sin(11*u+v)))
       const ao=shade*tone*(.61+.39*fade(v,0,.16))*(1-(solid?.44:.134)*pow(abs(f),3))
-      return [...a.toArray(),u,v,ao,ao,ao]
+      return [a.x,a.y,a.z,u,v,ao,ao,ao]
     },false,true),fullness,info)
     const uv=g.attributes.uv
     for(let i=0;i<uv.count;i++){

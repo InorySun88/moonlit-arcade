@@ -517,7 +517,12 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
         queued=queued?.index===action.index?null:action
         selection=-1
         $('explain').hidden=true
-        drawHand()
+        // Keep the live combo guide update; the hand itself only changes highlights.
+        comboGuide(s.battle)
+        for(const card of hand.children){
+          card.classList.toggle('peek',false)
+          card.classList.toggle('queued',+card.dataset.i===queued?.index)
+        }
         return
       }
       if(action.type!=='selectEnemy')return

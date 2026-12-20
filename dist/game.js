@@ -180,7 +180,10 @@ async function boot(){
       if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
     }
     heading=PI-yaw;shoulder=.384;boom=1
-    player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
+    // Keep furnishings are indexed during mount, after the save was validated.
+    if(map.keep&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
+      player.set(entry.x,entry.h,entry.z)
+    else player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null
     currentRoom=-1;stamp()
   }
@@ -521,6 +524,7 @@ async function boot(){
       heading+=pivot
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
+      return moved // includes braking after key/stick release; excludes blocked motion, rides and camera drift
     }
   }
   // Neither the boots nor the camera should follow the void beyond a raised bridge.
@@ -535,6 +539,7 @@ async function boot(){
   function draw(dt,elapsed=dt){
     time+=dt
     if(!duel.active){
+      let footDistance=0
       if(ride){
         const done=ride(elapsed,player,camera)
         walkSpeed=0
@@ -549,13 +554,13 @@ async function boot(){
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
       }else{
-        move(dt)
+        footDistance=move(dt)||0
         frameCamera(dt)
       }
       if(!ride){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
-          play.walk(player,yaw)
+          play.walk(player,yaw,!vista&&!paused()?footDistance:0)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
             const opened=trip.fieldContact(player,PI-heading,yaw,time,fieldStrike)
             if(opened?.ok)play.begin()
@@ -696,7 +701,7 @@ async function boot(){
       const legend=txt('Open map (M) · Gold arrow shows facing, blue fan shows view, red marks barriers','打开地图 (M) · 金箭头指示角色朝向，蓝扇面指示镜头方向，红色表示封锁')
       $('minimap').title=legend
       $('minimap').setAttribute('aria-label',legend)
-      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap a room to tour without saving. Untick map teleport for directions. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。地图默认点房间传送参观，不影响存档。取消勾选后按冒险进度指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. Map teleport starts a tour without saving. Untick it for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，默认点图传送参观，不影响存档。取消勾选后按冒险进度指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
+      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap once in the overview to show the floor, then tap a room to tour without saving. Untick map teleport for directions. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. Click a room in the overview to show its floor, then click a room to tour without saving. Untick it for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
       $('help').prepend(legend+txt('. Teal arrows lead up, orange arrows lead down. The double arrow marks a lift. ','。青色向上，橙色向下，双箭头标记升降梯。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))

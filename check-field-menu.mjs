@@ -26,7 +26,7 @@ const server=http.createServer(async(req,res)=>{
 await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok)})
 let browser
 try{
-  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader']})
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader']})
   for(const [width,height,mobile] of [[320,568,true],[375,812,true],[1280,800,false]])for(const lang of ['en','zh-CN']){
     const ctx=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1})
     const page=await ctx.newPage()
@@ -61,6 +61,9 @@ try{
           overlaps:[attack,equipment,deck,gold].map(el=>overlap(el,map))}
       })
       const label=`${width}×${height} ${lang}`
+      const risk=page.locator('#journey .fieldRisk')
+      assert.equal(await risk.innerText(),lang==='en'?'Roaming: None':'随机遇敌：无')
+      assert(await risk.isVisible())
       assert.match(positions.deckText,lang==='en'?/Deck/:/牌组/)
       assert.deepEqual(positions.overlaps,[0,0,0,0],label+' overlaps minimap')
       assert(positions.deckHit&&positions.mapHit,label+' controls do not own their hit targets')
@@ -79,6 +82,70 @@ try{
       console.log(label,positions.goldText,'Deck → satchel; minimap → chart; overlap 0 px²')
     }finally{await ctx.close()}
   }
+  // Load an ordinary campaign save near the encounter threshold, not a duel
+  // debug mode. All decisive inputs below go to the production game page.
+  const {execFileSync}=await import('node:child_process')
+  const fixture=String.raw`import fs from 'node:fs/promises'; import {resolve} from 'node:path'; const dist='./dist'; const {default:vm}=await import('node:vm')
+  const box=vm.createContext({console,structuredClone}),read=f=>fs.readFile(resolve(dist,f),'utf8')
+  for(const [,src] of (await read('index.html')).matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(await read(src),box)
+  globalThis.SoulGame=box.SoulGame
+  const {createJourney,slot:saved}=await import('./dist/rpg.js'),{buildMap}=await import('./dist/area.js')
+  const m=buildMap(JSON.parse(await read('area.json'))),memory=new Map()
+  const j=createJourney(JSON.parse(await read('rules/world-map.json')),m,{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)},221)
+  j.begin();const t=m.zones.get(14).cells.find(c=>c.cell===5),p={x:t.x,y:t.h,z:t.z}
+  j.enter(p,0);j.walkRisk(p,0,.1)
+  const r=j.state.roomExploration.fieldRisk;j.walkRisk(p,0,r.target-r.distance-.28)
+  j.save(p,0)
+    process.stdout.write(JSON.stringify([saved,memory.get(saved)]))`
+  const [saved,encoded]=JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',fixture],{cwd:resolve(dist,'..'),maxBuffer:4*1024*1024}))
+  const page=await browser.newPage({viewport:{width:375,height:640},deviceScaleFactor:1,reducedMotion:'reduce'})
+  // Browser-only probe: tick the production movement loop with keyboard and
+  // thumbstick state, then release. Never expose a runtime API in the game.
+  await page.route('**/game.js',async route=>{
+    const response=await route.fetch(),source=await response.text()
+    const marker='  function move(dt){'
+    assert(source.includes(marker))
+    const probe=`  window.checkFieldCoast=()=>{
+      const origin=player.clone(),originalBlock=events.blocks,facing=heading,results=[]
+      for(const input of ['keyboard','touch','wall']){
+        player.copy(origin);velocity.setScalar(0);heading=facing
+        if(input==='wall')events.blocks=()=>true
+        if(input==='keyboard')held.add('KeyW');else stick.z=-1
+        let total=0,coast=0,maxError=0
+        for(let i=0;i<12;i++){
+          if(i===4){held.delete('KeyW');stick.z=0}
+          const old=player.clone(),counted=move(1/60)||0
+          const actual=Math.hypot(player.x-old.x,player.z-old.z)
+          total+=actual;if(i>=4)coast+=actual
+          maxError=Math.max(maxError,Math.abs(counted-actual))
+        }
+        results.push({input,total,coast,maxError});events.blocks=originalBlock
+      }
+      player.copy(origin);velocity.setScalar(0);heading=facing
+      return results
+    }\n`
+    await route.fulfill({response,body:source.replace(marker,probe+marker)})
+  })
+  await page.addInitScript(([k,v])=>localStorage.setItem(k,v),[saved,encoded])
+  const url='http://127.0.0.1:'+server.address().port
+  await page.goto(url);await page.waitForSelector('body.ready',{timeout:90_000})
+  await page.locator('#play').click()
+  await page.waitForSelector('.fieldRisk[data-risk="high"]')
+  for(const {input,total,coast,maxError} of await page.evaluate(()=>window.checkFieldCoast())){
+    assert.equal(maxError,0,input+' credited distance differs from actual steps')
+    if(input==='wall')assert.equal(total,0);else assert(coast>0,input+' must physically coast after release')
+  }
+  await page.keyboard.press('ArrowRight');await page.keyboard.press('x')
+  await page.locator('#minimap').click();await page.waitForSelector('#chart[open]')
+  await page.keyboard.press('w');await page.keyboard.press('m')
+  await page.waitForSelector('#chart:not([open])',{state:'attached'})
+  assert(!await page.locator('body').evaluate(el=>el.classList.contains('fighting')))
+  await page.keyboard.down('w')
+  try{await page.waitForSelector('body.fighting',{timeout:150_000})}finally{await page.keyboard.up('w')}
+  const battle=await page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)).state.battle,saved)
+  assert(battle?.encounterContext.roaming&&!battle.worldEventId&&!battle.fieldInitiative)
+  await page.close()
+  console.log('Actual game entry: loaded high risk, idle/turn/attack/chart were free; W triggered a neutral roaming battle.')
 }finally{
   await browser?.close()
   await new Promise(ok=>server.close(ok))

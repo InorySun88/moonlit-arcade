@@ -554,7 +554,7 @@ export function checkCastle(newRun,world,slot,G){
     doors+=map.arches.length;tiles+=map.tiles.size;rooms+=map.zones.size;stops+=map.lift.stops.length
     if(!z.id)continue
     const posts=[...map.zones.values()].map(room=>trip.patrol(z.id,room)).filter(Boolean)
-    assert.equal(new Set(posts.map(p=>G.court.patrolId(z.id,p.id,p.cell))).size,10)
+    assert(posts.length>0,'each district still has a fixed encounter')
     if(map.vintage){
       const run=newRun(16,null)
       enterCity(run)
@@ -568,7 +568,7 @@ export function checkCastle(newRun,world,slot,G){
     enterCity(test)
     assert(test.travel(z.id,point(p),0).ok)
     const enemies=test.state.battle.enemies
-    assert.equal(enemies[0].monsterId,G.court.patrolId(z.id,p.id,p.cell))
+    assert.equal(enemies[0].monsterId,test.sentryId(p))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
   assert.deepEqual([rooms,tiles,doors,links,stops],[2043,111676,2778,34,9])
@@ -694,6 +694,21 @@ function campaign(newRun,world,slot){
       assert(j.interact().ok)
     }
     if(id!==9)for(const t of map.tiles.values())if(!t.zone.type.includes('Boss'))go(id,t)
+    // Map hops cannot sample a roaming roster. Walk sampled distances in a
+    // district gallery until the original ten enemy/droptable IDs are seen.
+    const eligible=[...map.tiles.values()].find(t=>{
+      if(t.tower||t.step||!['通道','战斗'].includes(t.zone.type)||j.patrol(id,t.zone))return false
+      const r=j.travel(id,point(t),0)
+      return r.ok&&!s.battle&&j.risk!=='safe'
+    })
+    assert(eligible,'no roaming gallery in '+id)
+    const pool=Array.from({length:10},(_,n)=>globalThis.SoulGame.court.patrolId(id,eligible.id,eligible.cell,n))
+    for(let cycle=0;cycle<160&&pool.some(key=>!seen.has(key));cycle++){
+      const p=point(eligible);j.enter(p,0)
+      for(let i=0;i<23&&!s.battle;i++)j.walkRisk(p,0,7.6)
+      assert(s.battle?.encounterContext.roaming);win()
+    }
+    assert(pool.every(key=>seen.has(key)),'missing roaming enemy in '+id)
     for(const room of map.zones.values())if(room.type.includes('Boss')){
       go(id,room.cells[0])
       const r=j.interact()

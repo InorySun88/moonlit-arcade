@@ -1,3 +1,6 @@
+import {arrangements} from './foundry-arrangements.js'
+export {installFixtures} from './foundry-arrangements.js'
+
 // Local grid origin at the avenue sill. Rectangles are inclusive.
 export const east=50,north=124,sites=[],stairs=[]
 export const ports=[[0,50,124,0,0,1],[2,30,162,-18,0,-1],[1,50,129,0,0,-1]]
@@ -157,13 +160,19 @@ export const locks=[
   [61,60,61,'抽出淬火槽栓'],[70,65,70,'翻开散热隔板'],[87,88,88,'旋开卸压阀'],[95,2,2,'拉起检修门']
 ]
 export const sealed=new Set([[3,9],[6,9],[7,9],[4,18],[6,18],[45,49],[51,62],[60,57],[61,62],[87,92],[88,89],[97,93],[16,18],[8,13],[28,30]].map(([a,b])=>Math.min(a,b)*256+Math.max(a,b)))
-export const views={0:[0,.19],1:[0,.49],5:[0,1.32],34:[Math.PI,.04],20:[.19,.39],45:[-.45,.43],46:[-.24,.22],61:[-.22,.16],87:[0,.36],2:[Math.PI,.18],83:[0,.36],105:[0,.37],108:[0,.38],27:[-1.14,.78],38:[0,1.34]}
+export const views={0:[0,.19],1:[0,.49],5:[0,1.32],34:[Math.PI,.04],20:[.19,.39],45:[-.45,.43],46:[-.298,.253],61:[.19,.22],87:[0,.36],2:[Math.PI,.32],83:[0,.36],105:[0,.37],108:[0,.38],27:[-1.14,.78],38:[0,1.34]}
 export const pins=[2,45,61,34,0,20]
 export const routes=[[0,5,45,65,87,91,88,2],[0,10,26,29,34,33,15,46,67,2],[0,16,20,61,77,73,69,91,2]]
 export const guard={room:45,device:0,text:'撞锤停止，齿列守卫撤去一人。'}
 // Tour arrivals use the threshold cell. Keep it identical to the view anchor.
 for(const [id,e,n] of ports)Object.assign(sites[id],{i:e-east,j:n-north})
 sites[6].j=16
+// Keep authored vistas. In the workshops, frame the principal machine just
+// off the player's shoulder, including narrow phone views.
+for(const {id,i,j} of sites){
+  const [,x,y]=arrangements[id][0]
+  views[id]??=[Math.atan2(x-i,y-j)+(id===70?.148:-.103),.089]
+}
 sites[0].type='入口'
 for(const id of [3,10,14,19,23,29,43,45,49,58,63,71,78,86,94,102])sites[id].type='战斗'
 for(const id of [13,22,31,42,57,64,72,84,90,108])sites[id].type='宝箱'

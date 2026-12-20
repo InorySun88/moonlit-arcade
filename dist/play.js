@@ -154,9 +154,11 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       299:'走子午桥或向南登观星台',
       301:'向北绕过报时禁卫，穿过钟鼓库'
     })[s.node]
-    const gear=equipment(s,'weapon')
+    const gear=equipment(s,'weapon'),risk=trip.risk
+    const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
-      hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'</span>','file')+
+      hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'<small class="fieldRisk" data-risk="'+risk+'">'+
+      translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
       '<div class="fieldControls"><div class="fieldMenu">'+button('attack',hintKey('X',translate('Attack','攻击')))+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
       '<div class="guide">'+html(trip.error||dest||way||'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
@@ -166,11 +168,13 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
     field.title=gear?gear.name+' · '+(trip.tower?trip.map.area.tower:r.name.split(' · ').at(-1)+' '+n):''
   }
-  function walk(player,yaw){
+  function walk(player,yaw,metres=0){
     const change=trip.enter(player,yaw)
-    if(!change)return
-    if(!change.ok)hint(change.reason)
-    if(change.items?.length)hint('获得 '+change.items.map(g=>g.name).join(' · '))
+    const risk=change?.ok===false?null:trip.walkRisk(player,yaw,metres)
+    if(risk&&!risk.ok)hint(risk.reason)
+    if(!change&&!risk)return
+    if(change&&!change.ok)hint(change.reason)
+    if(change?.items?.length)hint('获得 '+change.items.map(g=>g.name).join(' · '))
     if(s.battle||trip.receipt||s.gameOver)return begin()
     fieldUI()
   }
@@ -290,9 +294,9 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const hot=b.heat>=50,cap=b.heatCap,free=available(b),range=Math.max(cap,b.heat)
     const limit=!b.freePractice||trip.style==='lotus'||b.mirrorPractice||b.sunPractice
     const level=b.heat>=cap-12&&limit?'over':hot?'hot':''
-    const gauge=(name,buff,n)=>'<span role="meter" aria-label="'+name+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+n+
-      '" style="--value:'+n+'%">'+(n===100?buff:name)+' '+n+'</span>'
-    const shadows=b.arm==='daggers'||b.sun||b.moon?'<div class="shadowGauges">'+gauge('日影','烈日',b.sun)+gauge('月影','寒月',b.moon)+'</div>':''
+    const gauge=(name,buff,n,active)=>'<span role="meter" aria-label="'+name+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+n+
+      '" style="--value:'+n+'%">'+(active?buff:name)+' '+n+'</span>'
+    const shadows=b.arm==='daggers'||b.sun||b.moon?'<div class="shadowGauges">'+gauge('日影','烈日',b.sun,G.combos.sunlit(b))+gauge('月影','寒月',b.moon,G.combos.moonlit(b))+'</div>':''
     return '<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+range+'" aria-valuenow="'+b.heat+'" '+
       'aria-valuetext="'+b.heat+'%，上限'+cap+'%，已排热'+b.heatUsed+'%，可用'+free+'%">'+
       '<div><span>'+(b.heat>=cap&&limit?'过热':hot?'高热<em> +20%</em>':'热量')+'</span><b>'+b.heat+'%<small> / '+cap+'%</small></b></div>'+
@@ -562,11 +566,11 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
     clearTimeout(hoverTimer)
     $('explain').hidden=true
-    const {offering,edict,school}=pick.source.move
+    const {offering,school}=pick.source.move
     const dusk=offering&&school==='sleight'||pick.target
     const names=(ids,separator)=>ids.map(id=>handName(G.definition(s,id))).join(separator)
-    $('mirrorTitle').textContent=dusk?'祭暮 · 选择双刀牌':sleeve?'盈袖 · 选择第'+(pick.order.length+1)+'张发动的牌':offering?'祭晨 · 选择双刀牌':edict?'急火令 · 选择排热牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
-    const tip=dusk?'升温改为等量排热。排热牌送墓，获得25点月影。':sleeve?'按顺序点选送墓的牌。每张升温15%，选完依次发动。':offering?'排热牌本回合下次发动改为升温。升温牌送入墓地，获得25点日影。':edict?'将所选牌送入墓地，每1%排热费用降低5个百分点可用热量。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
+    $('mirrorTitle').textContent=dusk?'祭暮 · 选择双刀牌':sleeve?'盈袖 · 选择第'+(pick.order.length+1)+'张发动的牌':offering?'祭晨 · 选择双刀牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
+    const tip=dusk?'升温改为等量排热。排热牌送墓，获得25点月影。':sleeve?'按顺序点选送墓的牌。每张升温15%，选完依次发动。':offering?'排热牌本回合下次发动改为升温。升温牌送入墓地，获得25点日影。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
     dialog.querySelector('p').textContent=sleeve?[tip,'热量 '+pick.heat+'%　日影 '+pick.sun+'　月影 '+pick.moon,
       '抽到　'+(names(pick.drawn,'、')||'无可抽取的牌'),pick.order.length?'顺序　'+names(pick.order,' → '):''].filter(Boolean).join('\n'):tip
     const options=$('mirrorOptions')
@@ -577,7 +581,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
         other.move.drop?'每击60% · 转槽至月影耗尽，本击每溢出1点日影增伤10%。':
         other.move.sleeve?'将新手牌中的月影牌送墓，抽等量牌，另选发动顺序。':
         description(other).split('③ ').at(-1).split('。').slice(0,2).join('。'):
-        p.choosing?'继续选择手牌':p.invalid|| (offering||edict||pick.copy?p.note||category(other.move):cardRule(other)?.label)
+        p.choosing?'继续选择手牌':p.invalid|| (offering||pick.copy?p.note||category(other.move):cardRule(other)?.label)
       const pos=sleeve?pick.target?pick.hand.indexOf(id)+1:n+1:s.battle.hand.indexOf(id)+1
       return '<button data-choice="'+n+'" title="'+html(description(other))+'"><img alt="" src="'+face(other,nextForm(s.battle))+'"><span><b>'+pos+' · '+html(handName(other))+
         '</b><small>'+html(preview)+'</small></span></button>'
@@ -912,8 +916,9 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function practiceTip(){
     if(trip.trial)return '热量试战　·　空格结束回合'
+    if(trip.style==='twilight')return '1–9、0 固定手牌　·　回合结束双槽保留，烈日／寒月到期'
     if(trip.style==='sleight')return '1–9、0 固定手牌　·　盈袖抽牌后点选发动顺序'
-    if(trip.style==='swarm')return '1–9、0 固定手牌　·　每回合双槽全满，归蝶取牌请用流派试战'
+    if(trip.style==='swarm')return '1–9、0 或点击手牌　·　演示每回合重置为烈日＋寒月；试战不会自动刷新'
     return '1–'+s.battle.hand.length+' 固定手牌　·　抽牌与取牌请用流派试战'
   }
   function rehearsal(free,watch,custom){

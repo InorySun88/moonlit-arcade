@@ -95,8 +95,23 @@ const first=run=>{
 first(j)
 // First launch and a pre-collection save, including its separate rollback inventory.
 const mainCards=Object.values(catalog.cards).filter(G.arsenal.isLegal)
-assert.equal(mainCards.length,319)
+const legalIds=new Set(mainCards.map(d=>d.id))
+assert.equal(mainCards.length,321)
+assert.equal(legalIds.size,mainCards.length,'duplicate legal card ID')
+assert(legalIds.has('link_reset'))
+const addedArts=['arts_twilight_10','arts_swarm_11']
+for(const [id,name,art] of [
+  ['arts_twilight_6','曦轮','./art/card_arts_twilight_6.webp'], // renamed 急火令, same ID
+  [addedArts[0],'蓄阳','./art/card_sun_strike.svg'],
+  [addedArts[1],'映轮','./art/card_shadow_double.svg']
+]){
+  assert(legalIds.has(id),id)
+  assert.equal(catalog.cards[id].name,name)
+  assert.equal(face(catalog.cards[id]),art,id)
+}
 function collection(state){
+  assert.equal(Object.keys(state.souls.red).length,320)
+  assert(!Object.hasOwn(state.souls.red,'link_reset'),'reset is legal but not owned')
   for(const d of mainCards){
     if(d.id!=='link_reset')assert(state.souls.red[d.id]>=Math.max(3,d.copies||0),d.id)
     assert(fs.existsSync('dist/'+face(d)),d.id)
@@ -106,7 +121,19 @@ function collection(state){
 collection(s)
 assert.deepEqual([...s.deck],G.arsenal.mixed.katana)
 assert.equal(s.souls.red.katana_basic,15)
-assert.equal(Object.keys(s.souls.red).length,318)
+// A pre-expansion save already has its loadouts: grant the two new arts even
+// when the much older first-collection migration below is not needed.
+const previous=JSON.parse(storage[slot])
+for(const current of [previous.state,previous.state.checkpoint]){
+  for(const id of addedArts)delete current.souls.red[id]
+  current.souls.red.arts_twilight_6=7
+}
+const updated=newRun(99,{...storage,[slot]:JSON.stringify(previous)})
+for(const current of [updated.state,updated.state.checkpoint]){
+  collection(current)
+  for(const id of addedArts)assert.equal(current.souls.red[id],3,id)
+  assert.equal(current.souls.red.arts_twilight_6,7)
+}
 const legacy=JSON.parse(storage[slot])
 for(const prev of [legacy.state,legacy.state.checkpoint]){
   delete prev.arcadeCollection
@@ -469,12 +496,22 @@ for(const t of map.tiles.values()){
   }
   if(s.battle)resolve()
 }
-assert(won.length>20&&s.explorationAbilities.double_jump)
+assert(won.length>=4&&s.explorationAbilities.double_jump)
+// Walking the map also samples the random regional roster; jumping directly
+// to each event cell above deliberately does not add travel distance.
+const hunt=map.zones.get(14).cells.find(t=>t.cell===5)
+for(let n=0;n<90&&(n<50||!G.court.roster.every(id=>s.bestiary[id]?.kills>0));n++){
+  if(n%5===0){go(18);assert(j.interact().rest)}
+  j.enter(hunt,0)
+  for(let step=0;!s.battle&&step<24;step++)j.walkRisk({...hunt,y:hunt.h},0,7.6)
+  assert(s.battle?.encounterContext.roaming);resolve()
+}
 assert(G.court.roster.every(id=>s.bestiary[id]?.kills>0))
 assert(!s.demoComplete&&!s.relics.includes('月影钥匙'))
 assert(s.lv>1)
 go(18);assert(j.interact().rest)
 for(const id of [43,44,45,46]){
+  go(18);assert(j.interact().rest)
   go(id);assert(j.interact().ok)
   const expected=id===43?'lord_0':'secret_0_'+(id-44)
   assert.equal(s.battle.monsterId,expected)
@@ -681,7 +718,7 @@ import {solidKit,fade} from './dist/geometry.js'
 const vs=newRun(36,null)
 vs.begin()
 assert(vs.dispatch({type:'weaponDeck',cards:[...Array(15).fill('katana_basic'),...Array(3).fill('katana_combo'),'katana_leap','katana_swallow']}).ok)
-go(16,1,vs)
+go(8,1,vs) // fixed three-wave guard, not an obsolete ordinary post
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(46,1.62,.035,180)
 const hero=createYinling(mat,solidKit(JSON.parse(input('sculta.json'))))
 scene.add(hero.root)
@@ -802,7 +839,7 @@ duel=createCombat(guard)
 duel.begin({beat(){},hit(h){butterfly.push(h)},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
 duel.skip()
 assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.swarm.cards[2])),/烈日或寒月/)
-Object.assign(guard.state.battle,{sun:50,moon:100,heat:60})
+Object.assign(guard.state.battle,{sun:50,moon:100,moonTurn:guard.state.battle.turn,heat:60})
 guard.state.hp=50
 for(const id of [disciplines.swarm.cards[5],disciplines.swarm.cards[4]]){
   const play=act('play',choose(guard.state,id),guard)
@@ -1013,7 +1050,7 @@ for(const [style,d] of Object.entries(disciplines)){
     if(style==='twilight'){
       drill.choose(style)
       const m=catalog.cards[id].move
-      Object.assign(drill.state.battle,{heat:m.edict?150:50,sun:m.edict?0:m.sea?100:75})
+      Object.assign(drill.state.battle,{heat:50,sun:m.sea?100:75,sunTurn:m.sea?drill.state.battle.turn:null,block:m.fence?50:0})
     }
     const action={type:'play',index},result=drill.dispatch(action)
     assert(result.ok,id+' '+result.reason)
@@ -1033,21 +1070,21 @@ drill.choose('twilight')
 const sunHand=disciplines.twilight.cards
 for(const index of [0,0,7,3])assert(drill.dispatch({type:'play',index}).ok)
 const sunBattle=drill.state.battle
-assert.deepEqual([sunBattle.heat,sunBattle.heatUsed,sunBattle.sun],[500,25,0])
-assert(drill.dispatch({type:'play',index:5,choice:[sunHand[2]]}).ok)
-assert(sunBattle.heat===375&&!sunBattle.hand.includes(sunHand[2]))
+assert.deepEqual([sunBattle.heat,sunBattle.heatUsed,sunBattle.sun],[500,25,100])
+assert(G.combos.sunlit(sunBattle))
 assert(drill.dispatch({type:'endTurn'}).ok)
+assert(!G.combos.sunlit(sunBattle)&&sunBattle.sun===100)
 assert.deepEqual([...sunBattle.hand],[...sunHand])
 drill.choose('oboro')
 const grounded={type:'play',index:disciplines.oboro.cards.indexOf('katana_swallow')}
 duel.run(drill.dispatch(grounded).events,grounded);idle()
 duel.close()
 assert.equal(weapons.size,8)
-assert.equal(skills.size,216)
+assert.equal(skills.size,218)
 for(const id of skills)if(catalog.cards[id].move.finish)assert(portraits.has(id),id)
-assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,216)
+assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,218)
 assert.equal(JSON.stringify(field.state),savedBefore)
-console.log('All 216 skills and 24 finisher portraits rendered without changing the campaign.')
+console.log('All 218 skills and 24 finisher portraits rendered without changing the campaign.')
 
 import {checkCastle,enterCity} from './check-castle.mjs'
 checkCastle(newRun,world,slot,G)

@@ -131,6 +131,7 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #rooms button{position:relative;background:#273445;border:1px solid #435164;display:flex;align-items:center;justify-content:center;min-width:0;font:.87rem Cormorant,var(--body)}
 #rooms .found{background:#524632;border-color:#bd9d67}
 #rooms .here{z-index:2;background:#8d2537;border-color:#efce94}
+#rooms button.located{z-index:3;outline:3px solid var(--gold);outline-offset:2px}
 #rooms button:hover,#rooms button:focus{z-index:3;background:#965035;outline:1px solid var(--gold)}
 #rooms i{position:absolute;height:4px;width:5px;background:#d5b582;z-index:1}
 #mapNote{margin-top:1rem;color:#f2dec1;text-align:center;min-height:1.6em}
@@ -254,11 +255,11 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #rooms .irregular>span{display:grid;place-items:center;position:absolute;pointer-events:auto;background:#28384b}
 #rooms .irregular.found>span{background:#524632}
 #rooms .irregular.here>span{background:#8d2537}
-#rooms .irregular:is(:hover,:focus)>span{background:#965035}
+#rooms .irregular:is(:hover,:focus,.located)>span{background:#965035}
 #rooms.avenue button.irregular[data-floor]{background:none}
 #rooms .irregular>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:#28384b;stroke:#53647b}
 #rooms .irregular>svg path{pointer-events:visiblePainted}
-#rooms button.irregular>svg+span{background:none;pointer-events:none;translate:-50% -50%}
+#rooms button.irregular>svg+span{background:none;pointer-events:auto;translate:-50% -50%}
 #rooms.avenue [data-floor="2"]>svg{fill:#1c4750}
 #rooms.avenue [data-floor="3"]>svg{fill:#2c4c45}
 #rooms.avenue [data-floor="4"]>svg{fill:#4a4344}
@@ -268,7 +269,7 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #rooms button.found>svg{fill:#524632;stroke:#bd9d67}
 #rooms button.here>svg{fill:#8d2537;stroke:#efce94}
 #rooms button.irregular:is(:hover,:focus){background:none;outline:none}
-#rooms button.irregular:is(:hover,:focus)>svg{fill:#965035;stroke:var(--gold)}
+#rooms button.irregular:is(:hover,:focus,.located)>svg{fill:#965035;stroke:var(--gold)}
 #mapNote{font-size:.88rem;margin-top:.65rem}
 #routes{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem}
 #routes button{font-size:.85rem;color:var(--gold);padding:.46em .86em}
@@ -346,7 +347,6 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #rooms.cellar svg{display:block;width:100%;height:auto;stroke:none}
 #rooms.cellar svg,#chart:has(.cellar) #survey svg{stroke-linecap:butt}
 #rooms.cellar button{position:absolute;translate:-50% -50%;border-radius:2px;height:32px;width:32px;font:600 12px var(--body);padding:0}
-#rooms.cellar button.remote{display:flex;opacity:.26}
 #chart:has(.cellar) :is(#landmarks,#floors){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:.25rem}
 #chart:has(.cellar) :is(#landmarks,#floors) button{flex:none;white-space:nowrap}
 #chart:has(.cellar) .map-scroll{max-height:40dvh}

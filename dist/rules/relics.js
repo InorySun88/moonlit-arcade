@@ -1,4 +1,4 @@
-import {G,catalog,keys,disciplines,stylesOf} from './katana-schools.js'
+import {G,catalog,keys,disciplines,stylesOf,sunStrike,shadowDouble} from './katana-schools.js'
 
 const names={
  "daggers": [
@@ -47,7 +47,7 @@ for(const k of keys){
   collection[k]=list
   const styles=stylesOf(k)
   for(const [i,id] of list.entries()){
-    const t=gear[id],style=styles[i%3],index=Math.floor(i/3),deck=disciplines[style].cards
+    const t=gear[id],style=styles[i%3],index=Math.floor(i/3),deck=disciplines[style].cards.filter(id=>id!==sunStrike&&id!==shadowDouble)
     // The first three weapons cycle through the whole school, three lessons each.
     const pick=n=>deck[n%deck.length]
     const shifts=index<3?[0,1,2].map(n=>pick(index*3+n)):

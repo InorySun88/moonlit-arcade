@@ -106,6 +106,19 @@ export function checkPhases(G,battle,play,cards,counters){
     assert.equal(b.events.filter(x=>x.type==='boss-phase').length,3)
     assert.equal(b.events.filter(x=>x.type==='damage'&&x.source==='player').length,9)
   }
+  {
+    const s=fight(),b=s.battle
+    const turn=b.turn
+    Object.assign(b,{sun:100,moon:100,sunTurn:turn,moonTurn:turn,shadowDouble:true,sunAttack:{percent:70,until:turn}})
+    const active=()=>[G.combos.sunlit(b),G.combos.moonlit(b),b.shadowDouble,G.combos.sunAttack(b)]
+    cross(s,.9)
+    assert.deepEqual(active(),[true,true,true,70],'The first purple shield is not a player turn boundary')
+    assert(G.dispatch(s,{type:'endTurn'}).ok)
+    assert.equal(b.turn,turn+1)
+    assert.deepEqual(active(),[false,false,false,0])
+    assert.deepEqual([b.sun,b.moon],[100,100])
+    assert.equal(b.shieldTurn,b.turn,'The normal full shield window still opens after ending the triggering hand')
+  }
   // Lethal follow-up damage cannot create a recovery for a dead opponent.
   for(const line of [.4,.1]){
     const s=fight(),b=s.battle,e=b.enemies[0]
@@ -206,7 +219,7 @@ export function checkPhases(G,battle,play,cards,counters){
     assert(G.endTurn(s).ok&&!b.shieldCarry&&b.shieldTurn===b.turn)
     b.heat=48;b.heatUsed=20
     const dodge=cards[id].move.metric==='dodge'
-    if(dodge)b.moon=100
+    if(dodge){b.moon=100;b.moonTurn=b.turn}
     const hp=s.hp
     play(s,id)
     assert(!b.enemies[0].violet&&!b.enemies[0].shattered)

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>月蚀迷城 · 主塔下层｜109 室图录</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:2.5vw 4vw 6vw;max-width:1600px;background:#090e18;color:#e7dbc6;font:16px/1.65 system-ui}
+header,nav,label,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{border-bottom:1px solid #635032;padding-bottom:1.3rem}
+h1,h2{font:500 2rem/1.3 "Songti SC",serif;letter-spacing:.08em;margin:.4em 0 0}
+h2{font-size:1.36rem;margin:1.5em 0 .9em}
+button,select{background:#111b29;color:#f4d599;border:1px solid #685538;padding:.45em .75em;font:inherit;border-radius:.2em}
+button,a,select,summary{cursor:pointer}
+button:hover,select:hover{background:#223048}
+a{color:#efc57e;text-underline-offset:.24em;text-decoration-color:#80633d}
+a:hover{color:white}
+small,label{color:#e3bb78}
+p,aside{color:#acbbcf}
+.row a{font-size:.92rem}
+section{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:2.4rem}
+img,svg{display:block;width:100%}
+svg{height:clamp(260px,21vw,330px);background:#111927;padding:.7em}
+figure{margin:0}
+#compare,.frame{position:relative;overflow:hidden;aspect-ratio:16/9;background:#121b29}
+#compare img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--x))}
+#compare:after{content:'';position:absolute;inset:0 auto 0 var(--x);width:2px;background:#f3ce84;pointer-events:none}
+input{flex:1;accent-color:#ebbb76;cursor:ew-resize}
+label{margin:.5rem 0}
+#key{font-size:.88rem;color:#aebfda;margin:.7em 0}
+#meta{color:#ddccb1}
+#doors a,#device a{white-space:nowrap}
+#device,#field,#flights{margin-top:.42em}
+#walls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4rem}
+.frame img{width:200%}
+.frame{display:block}
+figcaption{display:flex;align-items:center;gap:1rem;margin:0 0 .55rem}
+figcaption b{color:#efc57e;font-weight:500}
+#references{display:grid;gap:1.4rem}
+#pair{flex:none;cursor:pointer}
+@media(min-width:1050px){
+ body:has(#pair:checked) #references{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media(max-width:1049px){#pairLabel{display:none}}
+#note{font-size:.9rem;color:#acbbcf}
+summary{color:#efc57e;padding:.3rem 0}
+#camera{font-size:.88rem}
+@media(max-width:890px){
+ section{grid-template-columns:1fr;gap:0}
+ body{padding:5vw}
+ h1{font-size:1.65rem}
+ h2{font-size:1.23rem}
+ header{gap:1.3em}
+ select{max-width:calc(90vw - 120px)}
+ nav{gap:.45em}
+ svg{height:310px}
+}
+@media(max-width:600px){#walls{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header>
+ <div><small>月 蚀 迷 城　 /　05　 /　109 室</small><h1>主塔下层 · 陈设图录</h1></div>
+ <nav aria-label="房间"><button id="prev" aria-label="上一间">←</button><select id="pick" aria-label="选择房间"></select><button id="next" aria-label="下一间">→</button></nav>
+</header>
+<section>
+ <div>
+  <h2 id="room" aria-live="polite"></h2>
+  <figure id="compare"><img id="old" alt="原版实机"><img id="now" alt="新增陈设后实机"></figure>
+  <label>原版<input aria-label="对比位置" id="split" type="range" value="22">本版</label>
+  <div class="row"><span id="main"></span><span><a id="left">原版大图</a>　<a id="right">本版大图</a></span></div>
+  <p id="note">两张实机画面采用同一自由镜头。拖动滑块可比较同一位置的变化。</p>
+  <details><summary>地图参观落点 · 玩家视角</summary><a id="visit"><img id="arrival" alt="通过区域地图选择本室后看到的实机画面"></a></details>
+ </div>
+ <aside>
+  <div class="row"><h2>实机平面 · 北 ↑</h2>
+   <select id="camera" aria-label="平面图上的镜头位置和朝向"><option>主景机位</option><option>北向机位</option><option>东向机位</option><option>南向机位</option><option>西向机位</option><option>参观落点</option></select>
+  </div>
+  <svg id="plan" role="img" aria-label="实际地块、通路与新增陈设"></svg>
+  <p id="key">每格 7.6 米。白色箭头指向取景中心，金色为主景，浅蓝为配套陈设，斜纹为楼梯。绿点为通路，红点为机关门，紫点为跨区口，菱形为机关。</p>
+  <div id="meta"></div><div id="doors"></div><div id="device"></div>
+  <div id="field"></div>
+  <div id="flights"></div>
+ </aside>
+</section>
+<div class="row"><h2>四向实机</h2><a id="board">查看四向合图</a></div>
+<div id="walls"></div>
+<div class="row"><h2>五视图 · 设计与模型</h2><label id="pairLabel"><input id="pair" type="checkbox">并排对照</label></div>
+<p>点击图片查看原尺寸。每张左侧为北向上的平面，右侧按北、东、南、西排列。设计稿里的比例、题字和门窗可能有偏差，建模时保留实际地形、出入口和机关。</p>
+<div id="references">
+ <figure><figcaption><b>设计稿</b>ImageGen</figcaption><a id="full"><img id="plate" alt="五视图"></a></figure>
+ <figure><figcaption><b>模型</b>正交剖视</figcaption><a id="ortho"><img id="cut" alt="游戏模型正交剖视"></a></figure>
+</div>
+<p>模型俯视图剖开屋顶，沿用平面图的通路颜色。井厅保留相通的邻室，本室用金边标出。立面沿房间外缘取景，开放侧可见栏杆或相邻空间。实际游玩时的透视、反射和灯光见上方实机画面。</p>
+<script src="./rooms.js"></script>
+<script>
+const focal=[
+'门厅月轨浑仪 囚王月盘 双翼王棺 日蚀翼座 悬链星盘 斜轴星盘 井沿星池 落齿闸架 高门星轮 阶上星仪',
+'木芯绞筒 油瓮月灯 秘钥天球 钢绳弦月 阶式承台 剪风双刃 斧盾残甲 王旗冠环 碎檐石排 斜插断刃',
+'听风管琴 飞针风标 井台浑仪 东侧起重臂 悬臂吊架 绳索绞架 投石机 鸦翼观星台 冠顶配重 冠饰导轮',
+'牵索桥台 双列簧管 三卫盾阵 绞弦重弩 断齿机轮 沉箱架 桥头绞索台 悬链桥门 风亭穹顶 南桥石拱',
+'阶式棘轮 双卫誓剑 金翼弦月 披风与卷册 黑水月池 风化石面 阵亡名册 断矛酒席 浮环王冠 肋骨旗架',
+'双卫大盾 飞镰架 刀剑架 审判天平 双盘判秤 银面圣龛 北垒沙盘 角楼模型 双卫石棺 长钉压架',
+'帷幔柩床 铸铅压印机 弦月烛台 双龙石刻 翼纹洗石盆 阶梯柩台 断轴车轮 紫幔灵车 镀银双耳器 翻覆木船',
+'层叠引水钵 泄洪栅口 径柄绞盘 断轮残齿 双镐结晶 盐晶蒸馏器 铁齿水闸 桨叶水轮 未合龙的船肋 链吊青帆船',
+'倒悬灯组 双阀井盘 井上金钥 甲卫栅门 双剑石函 紫帆渡船 逆涌泉台 三灯仪仗 双链封碑 日蚀翼徽',
+'铭文石碑 金页名册 绯毯石床 铭刻案 碎碑堆 铁轨柩车 骨塔模型 残剑排 冠拱双棺 铜灯龛',
+'翡翠盾座 引魂铃门 鸦翼蚀环 环形剑阵 绯红盾座 衔环石狮 白蜡冠灯 金箍王棺 垂首三卫'
+].join(' ').split(' ')
+const labels={
+ chainDrum:'卧式链轴',staves:'束木架',trestle:'横枪架',anvil:'小锻砧',bier:'双瓮祭案',stoneBier:'月纹石椁',prayer:'花烛供桌',
+ armour:'铠甲架',stoneLion:'石狮像',sentinel:'仪卫立像',atlas:'星图屏',banner:'纹章旗',bed:'卧榻',bench:'工案',blades:'刀剑架',bolts:'弩矢架',bottles:'油瓶柜',
+ cabinet:'器物柜',cart:'柩车',casks:'木桶架',censer:'香炉',chains:'悬链绞轮',chart:'本室舆图',chimes:'悬铃',gear:'齿轮架',
+ goblets:'酒器柜',ingots:'金属锭柜',key:'钥匙架',lantern:'三联灯',library:'典籍柜',lock:'锁匣柜',mantle:'挂幔',mask:'头盔龛',
+ oars:'桨架',organ:'风琴管',pikes:'长枪架',pipes:'铜管组',plates:'银盘柜',rope:'缆绳架',scope:'望远镜',shield:'三盾墙',
+ standard:'旗台',tablet:'碑铭柜',rubble:'弃碑堆',tools:'工具柜',urns:'瓮柜',valve:'双阀轮',vane:'风向标',votive:'献烛台',winch:'卷扬架',writing:'书案'
+}
+const el=id=>document.getElementById(id),pick=el('pick'),split=el('split')
+const num=id=>String(id).padStart(3,'0')
+const controls=rooms.flatMap(t=>t.devices.map(d=>[t,...d.slice(2)]))
+for(const r of rooms)pick.add(new Option(num(r.id)+'　'+r.name,r.id))
+split.oninput=()=>el('compare').style.setProperty('--x',split.value+'%')
+split.oninput()
+pick.onchange=()=>location.hash=pick.value
+el('prev').onclick=()=>location.hash=(pick.selectedIndex+rooms.length-1)%rooms.length
+el('next').onclick=()=>location.hash=(pick.selectedIndex+1)%rooms.length
+function show(){
+ const r=rooms[Number(location.hash.slice(1))]||rooms[0],n=num(r.id)
+ pick.value=r.id
+ el('room').textContent=n+'　'+r.name
+ el('main').textContent='主景　'+focal[r.id]
+ el('old').src=el('left').href='before/'+n+'.webp'
+ el('now').src=el('right').href='after/'+n+'.webp'
+ el('arrival').src=el('visit').href='visit/'+n+'.webp'
+ el('plate').src=el('full').href='plates/'+n+'.webp'
+ el('plate').alt=r.name+'的俯视及北、东、南、西立面设计'
+ el('cut').src=el('ortho').href='sections/'+n+'.webp'
+ el('cut').alt=r.name+'的游戏模型俯视及北、东、南、西正交立面'
+ el('meta').textContent=r.type+' · 标高 '+r.h+' m · 新增 '+r.furniture.length+' 组'
+ el('doors').innerHTML='通向　'+[...new Set(r.doors.map(d=>d[2]))].map(id=>typeof id==='string'?id:'<a href="#'+id+'">'+rooms[id].name+'</a>').join('　')
+ el('flights').innerHTML=r.landings.map(([i,lo,hi])=>'<a href="stairs/'+num(i)+'.webp">S'+String(i).padStart(2,'0')+'　'+(lo===r.id?'上行至'+rooms[hi].name:'下行至'+rooms[lo].name)+' · 楼梯实机</a>').join('<br>')+
+   (r.landings.length?'<small><br>上排从下往上，下排从上往下。左为入口，右为途中。</small>':'')
+ if(r.landings.some(([i])=>i===4))el('flights').innerHTML+='<br><a href="stairs/004-before.webp">S04 · 修复前的屋面遮挡</a>'
+ el('device').innerHTML=controls.filter(([t,,a,b])=>[t.id,a,b].includes(r.id)).map(([t,name,a,b])=>
+   '<a href="mechanisms/'+num(t.id)+'.webp">'+name+' · 开合实机</a><br>操作处　<a href="#'+t.id+'">'+t.name+'</a><br>连通　'+rooms[a].name+' ↔ '+rooms[b].name+
+   '<br><small>上排是机关，下排是通道。左为操作前，右为操作后。</small>').join('<br>')
+ el('field').innerHTML=['宝箱','战斗'].includes(r.type)?'<a href="encounters/'+n+'.webp">'+(r.type==='宝箱'?'开箱前':'巡逻接敌前')+' · 冒险实机</a>':''
+ if(r.id===3||r.id===28)el('field').innerHTML+='<p>王座厅战斗　<a href="encounters/throne-2.webp">卸重前双卫</a> · <a href="encounters/throne-1.webp">卸重后单卫</a></p>'
+ const sheet='walls/'+n+'.webp'
+ el('board').href=sheet
+ el('walls').innerHTML=r.views.map(([k],i)=>{
+   const name=k<0?'空间远眺':k===0?focal[r.id]:labels[r.furniture[k][3]]
+   const side='北东南西'[i]
+   return '<figure><figcaption><b>'+side+'</b>'+name+'</figcaption><a class="frame" href="'+sheet+'"><img alt="'+r.name+'朝'+side+'实机" src="'+sheet+'" style="transform:translate('+(-50*(i%2))+'%,'+(-50*(i>>1))+'%)"></a></figure>'
+ }).join('')
+ const tiles=r.stairs.slice()
+ for(const [a,b,c,d] of r.footprint)for(let i=a;i<=c;i++)for(let j=b;j<=d;j++)tiles.push([i,j])
+ const xs=tiles.map(t=>t[0]),ys=tiles.map(t=>-t[1]),x=Math.min(...xs)-1,y=Math.min(...ys)-1
+ const svg=el('plan')
+ svg.setAttribute('viewBox',[x,y,Math.max(...xs)-x+1,Math.max(...ys)-y+1].join(' '))
+ svg.innerHTML='<defs><pattern id="stair" width=".22" height=".22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".12" height=".22" fill="#899ab9"/></pattern></defs>'+
+ tiles.map(([i,j],k)=>'<rect x="'+(i-.49)+'" y="'+(-j-.49)+'" width=".98" height=".98" fill="'+(k<r.stairs.length?'url(#stair)':'#304057')+'"/>').join('')+
+ r.furniture.map(([i,j,a,model,w,d],k)=>'<rect transform="translate('+i+' '+(-j)+') rotate('+(-a*180/Math.PI)+')" x="'+(-w)+'" y="'+(-d)+'" width="'+(2*w)+'" height="'+(2*d)+'" fill="'+(k?'#93d8f8':'#ffc25f')+'"><title>'+(k?labels[model]:focal[r.id])+'</title></rect>').join('')+
+ r.devices.map(([i,j,title])=>'<path fill="#ffe" d="M'+i+' '+(-j-.35)+'l.28 .35 -.28 .35 -.28 -.35z"><title>'+title+'</title></path>').join('')+
+ r.doors.map(([i,j,id,g])=>'<circle cx="'+i+'" cy="'+(-j)+'" r=".19" fill="'+['#72f3bc','#ff755e','#cf83ff'][g]+'"><title>'+(rooms[id]?.name||id)+'</title></circle>').join('')+
+ '<path id="look" fill="#fff" stroke="#fff" stroke-width=".062" pointer-events="none"/>'
+ const camera=el('camera')
+ camera.onchange=()=>{
+   const i=camera.selectedIndex
+   const arrow=el('look')
+   let [a,b,yaw]=r.arrival,d=1
+   if(i<5){
+     const [x,,z,u,,v]=i?r.views[i-1].slice(1):r.pose
+     a=x/7.6+62;b=-z/7.6-157;yaw=Math.atan2(u-x,z-v);d=Math.hypot(v-z,u-x)/7.6
+   }
+   arrow.setAttribute('transform','translate('+a+' '+(-b)+') rotate('+(yaw*180/Math.PI-90)+')')
+   arrow.setAttribute('d','M-.2 -.17L.26 0L-.2 .17L-.12 0ZM0 0H'+d)
+ }
+ camera.onchange()
+}
+window.onhashchange=show
+show()
+</script>
+</html>

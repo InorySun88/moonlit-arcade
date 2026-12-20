@@ -2,15 +2,15 @@ import assert from 'node:assert/strict'
 
 export function checkSwarm({G,battle,disciplines,verifyPiles,forecast,index}){
   const A=G.arsenal,{cards}=G.getContent(),ids=disciplines.swarm.cards
-  const [ramp,scatter,counter,breaker,sky,wings,chase,retrieve,burial,lights]=ids
+  const [ramp,scatter,counter,breaker,sky,wings,chase,retrieve,burial,lights,double]=ids
   const [dawn,,,,,,,stone]=disciplines.twilight.cards
   const [tooth,,flood,,,,,,,drop]=disciplines.sleight.cards
-  assert.deepEqual(Array.from(ids,id=>cards[id].name),['绯翅','蝶阵','薄翼','破茧','天际','翼展','逐影','归蝶','蝶葬','绯蝶·万灯'])
+  assert.deepEqual(Array.from(ids,id=>cards[id].name),['绯翅','蝶阵','薄翼','破茧','天际','翼展','逐影','归蝶','蝶葬','绯蝶·万灯','映轮'])
   const balance=b=>[b.sun,b.moon,b.heat,b.heatUsed]
   function setup(sun=100,moon=0,heat=0,extra=[]){
     const s=battle('swarm',71,2,null,s=>s.loadouts.daggers.push(...extra)),b=s.battle
     Object.assign(s,{atk:100,crit:0,dodge:0,hp:500,maxhp:2000})
-    Object.assign(b,{sun,moon,heat})
+    Object.assign(b,{sun,moon,heat,sunTurn:sun===100?b.turn:null,moonTurn:moon===100?b.turn:null})
     b.draw.push(...b.hand.splice(0))
     const [a,z]=b.enemies
     function cast(id){
@@ -31,7 +31,7 @@ export function checkSwarm({G,battle,disciplines,verifyPiles,forecast,index}){
   }
   {
     const {s,b}=setup(99,99,50)
-    for(const id of ids){
+    for(const id of ids.filter(id=>id!==double)){
       const i=index(s,id)
       assert.match(G.cardReason(s,i),/烈日或寒月/)
       assert(!G.playCard(s,i).ok)
@@ -141,7 +141,8 @@ export function checkSwarm({G,battle,disciplines,verifyPiles,forecast,index}){
     const {b,s,cast}=setup(100,0,0,[chase,chase])
     for(const [id,n] of [[burial,16],[chase,32],[chase,64],[chase,128]])assert.equal(cast(id).hits.length,n)
     assert(G.endTurn(s).ok)
-    assert.match(G.combos.reason(s,cards[chase]),/未命中/)
+    assert.match(G.combos.reason(s,cards[chase]),/需要烈日或寒月/)
+    assert.equal(b.sun,100)
     assert.deepEqual(b.lastHits,{})
   }
   // Recover the original instances, even when the hand started full.
@@ -229,14 +230,14 @@ export function checkSwarm({G,battle,disciplines,verifyPiles,forecast,index}){
       s.loadouts.daggers=s.loadouts.daggers.map(id=>id==='link_weapon_greatsword'?'link_weapon_katana':id)
       s.loadouts.katana=['katana_mirror_shatter',...A.base.filter(id=>cards[id].link&&cards[id].link.family!=='katana').slice(0,19)]
     }),b=s.battle
-    b.moon=100
+    b.moon=100;b.moonTurn=b.turn
     assert(G.playCard(s,index(s,lights)).ok)
     assert.equal(b.events.filter(e=>e.type==='damage'&&e.skillOrigin==='katana_mirror_shatter').length,5)
     assert.equal(b.lastBase,300)
     verifyPiles(s)
   }
   {
-    const old=ids.filter(id=>id!==burial)
+    const old=ids.filter(id=>id!==burial&&id!==double)
     const s=battle('swarm',71,1,null,s=>{
       s.loadouts.daggers=[...old,...old,...old.slice(0,2),...A.presets.swarm.slice(-4)]
     }),b=s.battle
@@ -253,5 +254,5 @@ export function checkSwarm({G,battle,disciplines,verifyPiles,forecast,index}){
     verifyPiles(loaded)
     verifyPiles(G.migrate(JSON.parse(JSON.stringify(loaded))))
   }
-  console.log('绯蝶十式，双槽锁定、逐目标命中、随机取牌、击杀回手、万灯与旧档通过')
+  console.log('绯蝶十一式，双槽锁定、逐目标命中、随机取牌、击杀回手、万灯与旧档通过')
 }

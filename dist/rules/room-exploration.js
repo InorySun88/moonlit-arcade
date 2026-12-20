@@ -57,7 +57,7 @@ function hasUnopenedChest(s,room,zone){
  if(Object.values(p?.events||{}).some(e=>e.status==='unopened'))return true;
  return room.type==='宝箱'&&!s.cleared?.[key]&&!p?.rewardClaimed&&!p?.events[endCell(p||layout(room))];
 }
-function inspect(s,room,{automatic=false}={}){
+function inspect(s,room,{automatic=false,roaming=false}={}){
  if(G.world?.presentation(s))return no('请先阅读当前事件');
  if(s.battle||s.gameOver)return no('当前不能调查');
  const p=record(s,room);
@@ -73,7 +73,7 @@ function inspect(s,room,{automatic=false}={}){
  const safe=room.type==='入口'||room.type==='休息',boss=room.type==='主Boss'||room.type==='隐藏Boss',final=p.position===endCell(p);
  let kind=fixed||(existing?.status==='unopened'?existing.kind:'quiet');
  if(!existing&&!fixed){
-  const elite=room.type==='精英',patrol=s.zone>0&&room.type==='战斗';
+  const elite=room.type==='精英',patrol=!roaming&&s.zone>0&&room.type==='战斗';
   const guardsAbility=elite&&(room.events||[]).some(e=>e.type==='learn_ability'&&e.afterVictory&&e.cell===p.position&&!s.explorationAbilities?.[e.ability]);
   if(guardsAbility||(elite||patrol)&&final&&!Object.values(p.events).some(e=>e.kind==='encounter'))kind='encounter';
   else if(!safe&&!boss){const roll=G.rng(s);kind=roll<p.rules.encounterChance?'encounter':roll<p.rules.encounterChance+p.rules.treasureChance?'treasure':'quiet';}

@@ -725,7 +725,7 @@ async function boot(){
         else $(id).removeAttribute('aria-current')
       }
       caption('campaignModeDetail',mode==='challenge'?
-        txt('Start with Dragon Leap · separate save','龙跃流起步 · 独立存档'):
+        txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
         txt('Original progression and existing save','保留原版玩法和已有存档'))
       caption('chartTitle',txt('Outer Wall','外墙'))
       const legend=txt('Open map (M) · Gold arrow shows facing, blue fan shows view, red marks barriers','打开地图 (M) · 金箭头指示角色朝向，蓝扇面指示镜头方向，红色表示封锁')

@@ -608,7 +608,8 @@ function crimsonCourt({kit,m,front,hall,cube,drum,disc,hoop,turret,curtain,gem,
         cage(p,u,2.937,.286,.849)
         p(cube,metal,u*.773,.019,0,.066,.032,spacing*2+.154,gold,82)
       }
-      if(turn)p(cube,m.carpet,0,.014,0,1.631,.024,2*spacing,red,82)
+      // The silk bridges have their own patterned runners.
+      if(id===405)p(cube,m.carpet,0,.014,0,1.631,.024,2*spacing,red,82)
     }
     // A standing loom, four full-height bobbins and skeins of unfinished
     // tapestry. The dyed cloth can be seen from both street levels.

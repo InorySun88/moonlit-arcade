@@ -360,13 +360,13 @@ export const stations={
   388: 'drop bottles6N arch11N pennant2S bottles9N arch7N pennant8N bottles10N', // 瓶颈桥
   389: 'moon standard4W crescent19N chalice3E standard16W crescent1S chalice8W standard2S crescent7E chalice15E standard17N crescent18N', // 绯月外栏
   390: 'runner wing4E lantern5W standard2S wing8N lantern1S standard3S', // 朱雀吊廊
-  391: 'drop banquet1S bottles2W stool3N', // 试饮桌
+  391: 'drop banquet1S bottles2W stools3N', // 试饮桌
   392: 'runner throne13N chalice2E loom3W throne8E chalice14N loom9W throne1S chalice5E', // 绯月悬宫
-  393: 'lotus window6W rose17N arch3S window14N rose12W arch11E window2S rose0S arch4S window17E', // 花窗门廊
+  393: 'lotus window6W bower17N arch3S window14N bower12W arch11E window2S bower0S arch4S window17E', // 花窗门廊
   394: 'runner loom11E pennant6W rose2S loom9N pennant4S rose1S loom3S', // 缦绸桥
   395: 'drop standard0S chain23N fang7E standard16W chain8W fang15E standard2S chain1S fang3S standard21N chain11E fang12W', // 血丝垛
-  396: 'lotus rose12N basin3S urn15N rose0W basin13N urn14N rose7E basin1S urn11E', // 飞花庭
-  397: 'path loom3W ruin5N rope1S loom4N', // 断绫梁
+  396: 'lotus bower12N basin3S urn15N bower0W basin13N urn14N bower7E basin1S urn11E', // 飞花庭
+  397: 'path torn3W ruin5N rope1S torn4N', // 断绫梁
   398: 'lotus loom5E bench15N mirror14E loom0S bench6W mirror11E loom17E bench1S mirror3W loom9W', // 夜绣阁
   399: 'path loom1S arrow3N pennant1E', // 落丝梯
   400: 'runner loom9N shelf1S stool8E loom3W shelf10N stool6W loom0S', // 红纱坊
@@ -850,4 +850,13 @@ export const spacing={
   386:{wheel:wide,gutter:wide,basin:wide,'5W':{...work,u:-.962},'5N':{...wide,u:1.133}},
   387:{press:wide,standard:wide,chain:wide},
   388:{arch:wide,bottles:wide,pennant:wide},
+  389:{crescent:monument,standard:wide,chalice:monument},
+  390:{wing:monument,lantern:wide,standard:wide},
+  391:{banquet:wide,bottles:wide,stools:wide},
+  392:{throne:monument,chalice:monument,loom:wide},
+  393:{window:wide,arch:wide,bower:wide,'17N':{...wide,u:-1.173},'17E':{...wide,u:1.211}},
+  394:{loom:wide,pennant:wide,rose:wide},
+  395:{standard:wide,chain:wide,fang:monument},
+  396:{bower:wide,basin:wide,urn:wide},
+  397:{torn:wide,ruin:monument,rope:work},
 }

@@ -889,6 +889,9 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       for(let i=-2;i<=2;i++)part(gem,red,i*.293,2.479,.601-.048*i*i,.101,.176,.084)
       break
+    case 'stools':
+      for(const i of [-1,0,1])stool(i*.978,0)
+      break
     case 'pew':
     case 'stool':
       if(key==='pew'){
@@ -1189,6 +1192,16 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         for(const a of sides)box(s*.503+.432*a,2.932-length/2,.167,.023,length,.033,bronze)
         part(s<0?k.pinion:k.leftPinion,silver,.569*s,3.197-length,.236,.224,length*.619,.153,.192*s)
         for(let j=0;j<11;j++)rod(s*.503+(j-5)*.083,2.912-length,.147,.018,.164,gold,.128*sin(j))
+      }
+      break
+    case 'torn':
+      // A cut web spills off the beam in irregular, gold-edged strips.
+      draw('loom')
+      for(let i=-4;i<=4;i++){
+        const h=.437+.281*(1+cos(i*4.196))*.5
+        const cloth=grid(3,11,(u,v)=>[(u-.5)*.216+.064*cos(i+4*v)*(1-v),
+          h*v+.116*Math.abs(2*u-1)*(1-v),.318+.327*(1-v)+.083*sin(5*v+i)])
+        part(cloth,i%3?red:bronze,i*.205,.828-h,0,1)
       }
       break
     case 'loom':

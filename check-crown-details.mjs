@@ -262,6 +262,24 @@ function measure(key,ground,checkView=false){
       meshes.push(o)
     }
   })
+  // The side view used to lose the breastplate and chair legs before the
+  // plume and backs. Count the actual GPU instances in the east aisle.
+  if(key==='42E'){
+    const hall=map.zones.get(42),matrix=new T.Matrix4()
+    for(const b of hall.fixtures){
+      const seat=b.model==='听席'
+      if(b.x<hall.center.x||!seat&&b.model!=='兵甲')continue
+      let parts=0
+      for(const m of meshes)if(m.geometry===(seat?kit.clusteredPier:kit.cuirass)){
+        for(let i=0;i<m.count;i++){
+          m.getMatrixAt(i,matrix)
+          const [x,y,z]=matrix.elements.slice(12,15)
+          if(Math.hypot(x-b.x,z-b.z)<2&&Math.abs(y-ground-(seat?0:2.43))<.01)parts++
+        }
+      }
+      assert.equal(parts,seat?8:1,'distant '+b.model+' at '+b.z)
+    }
+  }
   if(checkView){
     const ray=new T.Raycaster()
     for(const x of [0,-.39,.39,-.68,.68]){
@@ -311,6 +329,17 @@ for(const aspect of [360/800,1280/760,1.6]){
     }
   }
   console.log(aspect.toFixed(3),frames,'views, peaks',triangles,'triangles and',batches,'batches.')
+  if(aspect===1280/760&&process.argv.includes('--walk')){
+    batches=triangles=frames=0
+    for(const t of map.tiles.values()){
+      camera.position.copy(eye(t.x,t.h,t.z))
+      for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+        camera.rotation.set(0,-yaw,0,'YXZ')
+        record(measure([t.id,t.i,t.j,yaw],t.h))
+      }
+    }
+    console.log(frames,'tile views, peaks',triangles,'triangles and',batches,'batches.')
+  }
 }
 
 // Capture the positions from the assembled game, never from the painted

@@ -214,7 +214,7 @@ function armillary({kit,m,ground,ring,disc,plane,cube,drum},p){
   p(kit.star,ground.bronze,0,.069,d,3.62,4.64,.073,gold,0,-q)
   p(kit.star,ground.bronze,0,.084,d,3.52,3.52,.073,ivory,PI/4,-q)
   p(kit.crownMark,ground.bronze,0,.106,d-.801,1.46,1.81,.031,bronze,PI,-q)
-  p(drum,m.bronze,0,45.09,d,.102,61,.102,bronze)
+  p(drum,m.bronze,0,51.51,d,.168,48.9,.168,bronze,0,0,0,140)
   for(const s of sides){
     p(ring,m.bronze,0,y,d,6.02,6.02,6.02,gold,s*.925,s*.37)
     p(kit.abacus,m.bronze,0,y+s*6-.28,d,.558,.56,.558,gold)

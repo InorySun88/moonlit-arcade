@@ -1637,6 +1637,7 @@ export function furnishCrown({layout,put,m,ground,kit,drum,cube,disc,plane,cap,l
     }
     lanterns.push(V(x,h+high-1.169,z))
   }
+  const size=V()
   for(const room of layout.zones.values()){
     const {id,cloth,fixtures}=room,H=height(room)
     if(id!==42)medallion(room)
@@ -1647,9 +1648,15 @@ export function furnishCrown({layout,put,m,ground,kit,drum,cube,disc,plane,cap,l
       const local=front(put,x,y,z,angle)
       const wall=side!=null
       const p=(g,mat,u,v,k,w,h,d,c,r,rx,rz)=>{
-        const length=Math.max(w,h,d)
-        if(g===kit.garnet&&length<.43)g=bead
-        const far=length<.16?24:length<.45?31:length<.85?38:wall?48:58
+        if(g===kit.garnet&&Math.max(w,h,d)<.43)g=bead
+        // Scale factors alone miss the full width of a plinth or breastplate.
+        // Keep the silhouette and its supports together beyond the small-prop cutoff.
+        if(g===drum&&w<.16&&h>=.45)g=rod
+        if(!g.boundingBox)g.computeBoundingBox()
+        g.boundingBox.getSize(size)
+        const length=Math.max(w*size.x,h*size.y,d*size.z)
+        const structural=length>=.45||mat===m.flame||g===rod&&h>.2
+        const far=structural?(id===42?100:wall?48:58):length<.16?24:31
         const tint=!original&&c===wine?cloth:c===gold?0xf4b961:c===brass?0xbc7c40:c
         local(g,mat,u,v,k,w,h,d,tint,r,rx,rz,far)
       }

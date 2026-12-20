@@ -231,6 +231,38 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const mask=state.roomExploration?.avenueGates||0
     for(const g of avenue.devices)g.open=!!(mask&g.bit)
   }
+  function returnToChapel(state,wallRevision,retireAvenue){
+    const log=state.roomExploration,retireWall=!wallRevision
+    if(log){
+      if(retireWall){
+        log.outerWall&=wall.gate.bit|wall.sluice.bit|wall.postern.bit|crossed
+        delete log.wallDoors
+      }else if(wallRevision===1){
+        // The new outer and cooper doors reuse two retired shortcuts’ bits.
+        log.outerWall&=~(wall.outer.bit|wall.cooper.bit)
+      }
+      if(retireAvenue)delete log.avenueGates
+      delete log.fieldRisk
+      const first=log.rooms?.['0:0']
+      if(first)first.position=entry.zones.get(0).cells[0].cell
+    }
+    // Preserve boss, trial and relic vault claims. A retired guard post
+    // must not mark the replacement cache or its first visit as complete.
+    for(const records of [log?.rooms,state.visited,state.cleared,state.roomWins]){
+      for(const key in records){
+        const id=+key.slice(2)
+        if(retireWall&&key.startsWith('0:')&&(id>83||!entry.zones.has(id)||[8,9,38,56].includes(id)))delete records[key]
+        if(retireAvenue&&key.startsWith('1:')&&(records===log?.rooms||records===state.visited||id!==63&&(id<44||id>47)))delete records[key]
+      }
+    }
+    // A contact in a retired room has no return position. Never resolve it as a win.
+    Object.assign(state,{zone:0,node:0,safe:true,battle:null,gameOver:false})
+    if(state.hp<=0)state.hp=state.maxhp
+    if(state.lastBattle)state.lastBattle.pendingConfirmation=false
+    // A position-bound prompt cannot resume here. Earned victory rewards
+    // are independent of the old trigger and are settled normally on load.
+    if(state.worldState)delete state.worldState.flowPending
+  }
   function read(){
     try{
       const raw=storage?.getItem(key)

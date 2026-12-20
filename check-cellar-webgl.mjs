@@ -87,6 +87,11 @@ function drive(tape,index,extended){
       ok(s.zone===x&&s.node===z,'Wrong room')
       if(cmd==='core'){
         ok(!!s.bosses['0:43']===(mode==='challenge'),'Wrong first clear')
+      }else if(cmd==='drop'){
+        click('interact')
+        ok(ride?.drop===here()?.drop,'No roof jump')
+        flush()
+        ok(s.node===a,'Wrong roof landing')
       }else if(cmd==='rest'){
         const prayer=/祈祷/.test(j.prompt())
         ok(s.safe,'Not a refuge')

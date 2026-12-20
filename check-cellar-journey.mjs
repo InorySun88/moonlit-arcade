@@ -138,7 +138,15 @@ function journey(mode,posternOnly=false){
       const prev=a
       a=way.get(a).to
       assert(prev.mirror?.end!==a&&(!a.ladder||prev.ladder!==a.ladder),'non-walking link to '+a.zone.name)
-      walk(a.x,a.z)
+      if(prev.drop===a){
+        assert.equal(j.interact().drop,a)
+        tape?.push(['drop',s.zone,s.node,a.id])
+        p=point(a)
+        check(j.enter(p,0))
+        assert(s.safe&&j.interact().rest)
+        tape?.push(['rest',s.zone,s.node])
+        rests++
+      }else walk(a.x,a.z)
       assert(here()===a,'wrong floor at '+a.zone.name)
     }
   }
@@ -327,12 +335,16 @@ function journey(mode,posternOnly=false){
     assert.equal(j.prompt(),'开启宝箱')
     check(interact());pack()
   }
-  const home=wall().seals[0]
-  reach(home.trigger);operate(home)
+  for(const gate of [wall().royal,wall().outer,wall().clock]){
+    reach(gate.trigger);operate(gate)
+  }
   // Try both cellar exits before the first clear on the alternate run.
   if(posternOnly&&challenge)for(const g of [wall().sluice,wall().postern]){
     reach(g.trigger)
-    denied(g,/绯月/)
+    // Main #68 exposes 527 before the first clear. Walk to the same latch
+    // without opening it there, so both runs still take 534 first.
+    if(g===wall().sluice&&!north().home)assert.match(j.prompt(),/提起水脉沉闸/)
+    else denied(g,/绯月/)
     assert(!s.bosses['0:43'])
   }
   reach(room(33).cells[0])

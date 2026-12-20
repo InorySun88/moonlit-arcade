@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {slot} from './dist/save-slots.js'
 import {cellarDirections} from './dist/cellar-floor.js'
-import {wallDirections,birth,crossed} from './dist/outer-wall-plan.js'
+import {wallDirections,wallOffset,birth,crossed} from './dist/outer-wall-plan.js'
 import {avenueSurvey} from './dist/avenue-map.js'
 
 const point=t=>({x:t.x,y:t.h,z:t.z})
@@ -463,7 +463,7 @@ function checkCellar(newRun,walk){
   for(const id of [0,1,5,10,11]){
     const other=j.area(id)
     for(const t of m.tiles.values()){
-      const q=other.at(t.x,id?t.z:t.z-433.2,t.h)
+      const q=other.at(t.x,id?t.z:t.z-wallOffset,t.h)
       if(q)assert(Math.abs(q.h-t.h)>=4.47,'Overlapping floors 03/'+t.id+' and '+id+'/'+q.id)
     }
   }

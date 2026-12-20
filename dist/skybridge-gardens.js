@@ -17,11 +17,14 @@ export function gardenShapes(){
   }))
   const rosette=join(Array.from({length:5},(_,i)=>
     leaf.clone().scale(1.16,1.25,1).rotateY(i*tau/5)))
-  const needles=grid(16,2,(u,v)=>{
+  return {leaf,flower,raceme,rosette,needles:pineNeedles()}
+}
+
+export function pineNeedles(){
+  return grid(16,2,(u,v)=>{
     const tip=cos(u*tau*8),a=tau*(u+.15*v),r=(1-v)**1.5*(.82+.18*tip)+.004
     return [sin(a)*r,v-(1-v)*(.107*tip+.032*sin(a*3)),cos(a)*r]
   },true)
-  return {leaf,flower,raceme,rosette,needles}
 }
 
 export function plantGardens({layout,kit,m,put,cube,drum,leaf,flower,raceme,rosette,needles}){

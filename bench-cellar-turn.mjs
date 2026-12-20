@@ -204,7 +204,7 @@ async function single(){
     await page.evaluate(()=>window.bench.home())
     const memory=[]
     const circuit=targets.length?[1,9,10,9,11,9,5,0]:[1,2,3,4,7,6,8,10,12,5,11,9,0]
-    const expected=process.env.EXPECT_MAIN_REFS==='1'?{'07':523,'11':10,'12':7}:{}
+    const expected=process.env.EXPECT_MAIN_REFS==='1'?{'01':1,'07':523,'11':10,'12':7}:{}
     for(let cycle=1;cycle<=2;cycle++)for(const id of circuit){
       const row=await page.evaluate(id=>window.bench.switchTo(id),id)
       await cdp.send('HeapProfiler.collectGarbage')

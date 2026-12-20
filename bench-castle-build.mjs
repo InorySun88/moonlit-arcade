@@ -88,7 +88,7 @@ try{
           if(await page.locator('#regions [aria-pressed=true]').getAttribute('data-region')!==String(region))
             await page.locator('#regions [data-region="'+region+'"]').dispatchEvent('click')
           await page.locator('#roomPicker').selectOption(String(room),{force:true})
-          assert.equal(await page.locator('body').getAttribute('data-region'),String(region))
+          await page.waitForFunction(id=>document.body.dataset.region===String(id),region)
           assert(!await page.locator('#leaveTour').isHidden())
           const ms=await page.evaluate(()=>window.surveyBuildMs),steps=[]
           // Hold forward for two simulation ticks in each scene; also compare the initial idle view.

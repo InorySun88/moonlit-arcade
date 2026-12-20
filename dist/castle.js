@@ -1,20 +1,8 @@
-import {buildDistrict as buildFoundry} from './foundry.js'
-import {buildDistrict as buildTides} from './tides.js'
-import {buildDistrict as buildCrypt} from './crypt.js'
-import {buildDistrict as buildArchive} from './archive.js'
-import {buildDistrict as buildBallroom} from './ballroom.js'
-import {buildDistrict as buildClock} from './clock.js'
-import {buildDistrict as buildSkybridge} from './skybridge.js'
-import {buildDistrict as buildCrown} from './crown.js'
-import {buildShell} from './keep-shell.js'
-import {buildHeart} from './keep-heart.js'
-import {buildChapel,finishSurvey} from './chapel.js'
+import {districtPainter} from './district-painters.js'
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {rise} from './tower.js'
 import {buildAvenue,avenueBackdrop} from './avenue.js'
-import {buildCellar,cellarSight} from './cellar.js'
-import {cellarSkyline} from './cellar-skyline.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers,wallSkyline} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
@@ -101,7 +89,8 @@ export function buildCastle(scene,layout,kit,lights){
   // Test the cellar's dense runs of furniture against both the main
   // and reflected frusta just beyond the nearest bay.
   const nearParts=interior?11:region?38:7
-  const throughDoor=layout.vintage&&cellarSight(layout)
+  const paint=districtPainter(region)
+  const throughDoor=layout.vintage&&paint.sight(layout)
   const bounds=new T.Box3(),frustum=new T.Frustum(),viewMatrix=new T.Matrix4(),sphere=new T.Sphere()
   if(avenue){
     proxies.set(ring,new T.RingGeometry(.968,1.032,32))
@@ -407,17 +396,17 @@ export function buildCastle(scene,layout,kit,lights){
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
   const parts={scene,layout,proxies,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
-  const heart=layout.keep&&buildHeart(parts)
+  const heart=layout.keep&&paint.heart(parts)
   const openViews=new Set()
   if(layout.keep){
-    buildShell(parts)
+    paint.shell(parts)
   }else if(layout.chapel){
     city=true
     avenueBackdrop(parts)
     city=false
   }else if(layout.vintage){
     city=true
-    cellarSkyline(parts)
+    paint.skyline(parts)
     city=false
   }else if(layout.curtain&&layout.avenue){
     city=true
@@ -433,8 +422,7 @@ export function buildCastle(scene,layout,kit,lights){
   }
   const animateGate=region===1&&innerGate(parts)
   const mirrors=buildMirrors(parts)
-  const build={foundry:buildFoundry,tides:buildTides,crypt:buildCrypt,archive:buildArchive,ballroom:buildBallroom,clock:buildClock,skybridge:buildSkybridge,crown:buildCrown}[layout.survey?.key]
-  const animateDistrict=build?build(parts):heart?finishSurvey(parts,heart):layout.chapel?buildChapel(parts):layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
+  const animateDistrict=heart?paint.finish(parts,heart):paint?paint.build(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
   const art=region&&!avenue&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,roses,box,
     cube,rock,cap,drum,disc,ring,plane,flame,petal,beacon})
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||

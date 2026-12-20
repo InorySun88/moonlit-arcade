@@ -20,6 +20,8 @@ import {regions} from './regions.js'
 import {liftCar} from './lift.js'
 import {atlas,floorAt,floorLabel,minimap} from './atlas.js'
 import {buildCastle,worldMaps} from './castle.js'
+import {readPainter} from './district-painters.js'
+import {districtLoading} from './district-loading.js'
 import {lighting,pipeline,atmosphere} from './light.js'
 
 const $=id=>document.getElementById(id), body=document.body
@@ -116,6 +118,14 @@ async function boot(){
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||trip.importing||e.newValue===null)))location.reload()
   })
   addEventListener('pageshow',e=>{if(e.persisted&&storage&&(trip.saved&&!trip.importing)!==(storage.getItem(saveKey)!=null))location.reload()})
+  // A saved location or its KO checkpoint can be in another district. A
+  // fresh/incompatible slot has no remote dependency. Prime an explicit tour
+  // link here too, using the public atlas number rather than the engine ID.
+  const initial=[trip.map.area.id,trip.state?.checkpoint?.zone]
+  if(/^\d+$/.test(params.get('room')||''))initial.push(regions.find(r=>r.number===params.get('map'))?.id)
+  await Promise.all(initial.map(readPainter))
+  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
+  const regionLoading=districtLoading(loading,txt)
   mount(origin)
   let fieldStrike=false,swingAt=-Infinity,fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex)
@@ -181,7 +191,7 @@ async function boot(){
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
   let play,conversation
-  const covered=()=>phoneRotation.open||story.open
+  const covered=()=>regionLoading.active||phoneRotation.open||story.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
@@ -909,7 +919,7 @@ async function boot(){
     }
     phoneRotation.addEventListener('rotationchange',()=>{
       last=performance.now()
-      if(phoneRotation.open){release();fieldStrike=false}
+      if(phoneRotation.open){regionLoading.close();release();fieldStrike=false}
     })
     function open(d){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
@@ -1012,6 +1022,15 @@ async function boot(){
           hint('已标出步行方向　·　点箭头取消')
         }else if(chart.open)$('mapNote').textContent=reason
         else hint(reason)
+        return
+      }
+      if(regionLoading.active)return
+      const read=readPainter(area.area.id)
+      if(read){
+        release()
+        // A cancelled trip must allow choosing the same room again.
+        if(chart.open)$('roomPicker').value=''
+        regionLoading.wait(read,()=>go(area,pos,facing,name))
         return
       }
       trail=null

@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import {routes,guard,ports} from '../../dist/tides-plan.js'
 const preview=process.argv.includes('--preview')
+if(!preview)await import('../../test-district-painters.mjs')
 const root=preview?'.qa/preview/':'dist/'
 const read=f=>fs.readFileSync(root+f,'utf8')
 const load=f=>import('../../'+root+f+'.js')

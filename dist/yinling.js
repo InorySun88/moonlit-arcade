@@ -907,6 +907,8 @@ export function createYinling(tex,kit){
     const kneel=fade(t,.23,1.13)*fade(t,3.2,2.35)
     const clasp=fade(t,.45,1.22)*fade(t,2.96,2.23)
     const bow=fade(t,1.05,1.58)*fade(t,2.49,2.02)
+    // Raise her gaze to the crescent before releasing the clasp.
+    const lift=fade(t,1.96,2.38)*fade(t,2.99,2.48)
     const breath=sin(t*4.6)*bow
     hips.position.lerp(offset.set(0,50,-3),kneel)
     hips.quaternion.slerp(aligned.identity(),kneel)
@@ -914,10 +916,10 @@ export function createYinling(tex,kit){
     spine.rotation.x+=.086*kneel+.149*bow+.012*breath
     chest.rotation.x+=.056*bow
     neck.rotation.x+=.163*bow
-    head.rotation.x+=.287*bow-.126*(kneel-bow)
+    head.rotation.x+=.287*bow-.126*(kneel-bow)-.125*lift
     hairRoot.rotation.x-=.61*bow
     hairMid.rotation.x-=.14*bow
-    eyes.value.z=lerp(eyes.value.z,1,clasp)
+    eyes.value.z=lerp(eyes.value.z,1,clasp*(1-lift))
     for(const leg of limbs){
       const {s,goal,pitch,yaw,tail,tip,lock}=leg,back=s>0
       const step=fade(kneel,0,back?.89:.61)
@@ -932,7 +934,7 @@ export function createYinling(tex,kit){
         wrist.setFromEuler(rot.set(-.61,0,back?-.58:1.15,'YXZ'))
         reachHand(leg,sheath)
       }
-      wristAt.set(s*.024,.01*hips.position.y+.344-.063*bow+.005*breath,.28+.067*bow)
+      wristAt.set(s*.024,.01*hips.position.y+.344-.063*bow+.005*breath+.037*lift,.28+.067*bow+.039*lift)
       wrist.setFromEuler(rot.set(-2.91,0,-s*.053,'YXZ'))
       reachHand(leg,clasp)
     }

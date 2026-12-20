@@ -50,7 +50,7 @@ const blue=0xb0c3da, pale=0xd5d7de,gray=0xa29c9a,iron=0x473b38,brass=0xad7944,eb
 const yaw=new T.Euler(0,0,0,'YXZ'),quat=new T.Quaternion(),normal=V()
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
-  const avenue=region<=1||!!layout.survey,interior=layout.chapel||layout.survey?.plan||layout.vintage
+  const avenue=region<=1||!!layout.survey,interior=region===1||layout.chapel||layout.survey?.plan||layout.vintage
   const rand=random(747+region*101),{surfaces:m,U}=lights, batches=[],byGeometry=new Map(),palette=new Map(),lanterns=[],flames=[],beamSites=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rock=new T.DodecahedronGeometry(1,0),drum=new T.CylinderGeometry(1,1,1,10)
@@ -114,7 +114,7 @@ export function buildCastle(scene,layout,kit,lights){
     const facets=layout.clock?6:8
     proxies.set(kit.abacus,new T.CylinderGeometry(1,.79,1,facets).translate(0,.5,0))
     proxies.set(kit.cornerShaft,new T.CylinderGeometry(.93,.977,1,facets).translate(0,.5,0))
-    if(!region){
+    if(region<=1){
       // Preserve the three setbacks and the foot of the high spires at a distance.
       proxies.set(kit.counterfort,join([
         cube.clone().scale(2,.266,1).translate(0,.133,.5),
@@ -125,7 +125,7 @@ export function buildCastle(scene,layout,kit,lights){
       proxies.set(kit.spire,join([new T.CylinderGeometry(.301,.38,.49,8).translate(0,.245,0),
         new T.ConeGeometry(.255,1.33,8).translate(0,1.155,0)]))
     }
-    if(layout.chapel||layout.clock||!region){
+    if(layout.chapel||layout.clock||region<=1){
       proxies.set(kit.clusteredPier,proxies.get(kit.cornerShaft))
       // Distant drops along the bell and choir still need their glowing silhouette.
       proxies.set(kit.garnet,new T.OctahedronGeometry(1).scale(1,.5,.72).translate(0,.5,.04))
@@ -337,12 +337,25 @@ export function buildCastle(scene,layout,kit,lights){
   }
   function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large}){
     const tread=length/count
+    const votive=region===1&&width>5&&z< -240&&x===0
     for(let i=0;i<count;i++){
       const inset=length-(i+.5)*tread
       // In the cellar each tread bears on solid masonry down to the lower floor.
-      const skirt=!region&&base<0?.16*i:0
+      const skirt=(!region&&base<0||region===1&&large)?.16*i:0
       stone(x-inset*dx,base+.16*i+.071-skirt*.5,z-inset*dz,width+.126,.176+skirt,tread+.018,pale,r,avenue&&width>5?302:skirt?99:46)
       gold(cube,x-(inset+tread*.5)*dx,base+.16*i+.127,z-(inset+tread*.5)*dz,width,.019,.018,r,0xb49869,23)
+      if(votive){
+        const u=z+inset,y=base+i*.16
+        box(0,y+.087,u,3.64,.177,tread+.031,m.carpet,0x9c2134,0,112)
+        for(const side of [-1,1]){
+          box(side*1.78,y+.09,u,.094,.187,tread+.042,m.bronze,0xf2c785,0,89)
+          if(i%5===1)candle(side*2.45,y+.16,u,1.48,i%10===1)
+        }
+      }
+    }
+    if(votive){
+      box(0,h+.006,z-.52,3.64,.014,1.05,m.carpet,0x9c2134,0,110)
+      for(const s of [-1,1])box(s*1.78,h+.02,z-.52,.094,.014,1.05,m.bronze,0xf2c785,0,95)
     }
     if(large){
       const slope=Math.atan2(h-base,length)
@@ -395,12 +408,11 @@ export function buildCastle(scene,layout,kit,lights){
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
     ['宝箱','精英','休息'].includes(z.type)||[2,3,4,7].includes(region)&&z.type!=='楼梯'&&z.type!=='连接').map(z=>z.id))
   const wind=random(409)
-  if(!layout.survey)for(const {id,x,z,h,u,v,cut,bridgeGate} of layout.tiles.values()){
-    if(bridgeGate)continue
+  if(!layout.survey)for(const {id,x,z,h,u,v,cut} of layout.tiles.values()){
     if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.
-      const {dx,dz,width:w}=cut,k=cut.length*.5,side=(span-w)*.5
+      const {dx,dz,width:w,inset:k}=cut,side=(span-w)*.5
       slab(x+dx*k*.5,h,z+dz*k*.5,span-abs(dx)*k,span-abs(dz)*k)
       for(const s of [-1,1]){
         const a=x-dx*(half-k*.5),b=z-dz*(half-k*.5)
@@ -579,7 +591,7 @@ export function buildCastle(scene,layout,kit,lights){
       }
     }
   }
-  if(region&&!layout.survey)buildLift()
+  if(layout.lift.stops.length)buildLift()
   function buildLift(){
   const {x:cx,z:cz,stops}=layout.lift
   const crown=stops.at(-1).h+5.38,piers=new Map()
@@ -784,7 +796,7 @@ export function buildCastle(scene,layout,kit,lights){
     return U.wet.value&&frustum.intersectsSphere(sphere)
   }
   function update(pos,dt=0,camera,plane=0){
-    U.indoors.value=layout.curtain&&!stage.value?min(1,max(0,-plane/8.96)):0
+    U.indoors.value=(layout.curtain||layout.avenuePlan)&&!stage.value?min(1,max(0,-plane/8.96)):0
     if(animateGate)animateGate(dt,pos,camera)
     if(animateDistrict)animateDistrict(dt,pos)
     if(mirrors)mirrors(dt,pos)
@@ -804,6 +816,8 @@ export function buildCastle(scene,layout,kit,lights){
     const room=!region&&layout.at(pos.x,pos.z,plane)?.zone
     const cellar=plane< -8&&room?.grotto
     const hiddenSky=room&&(room.grotto||room.inside&&pos.y<plane+8&&!openViews.has(room))
+    const underStreet=region===1&&!stage.value&&plane< -11
+    const inStreet=region===1&&!stage.value&&plane>=0&&pos.z> -370
     for(const {obj} of batches)obj.count=0
     for(const cell of sectors){
       if(avenue&&cell.arena!==!!stage.value)continue
@@ -811,6 +825,9 @@ export function buildCastle(scene,layout,kit,lights){
       if(cellar&&cell.bounds.min.y>plane+24)continue
       // Solid stone separates the upper curtain from the buried vaults.
       if(!region&&plane>=8.96&&cell.bounds.max.y< -2)continue
+      // The covered stair turns under a continuous ceiling at B3. Keep
+      // its upper lip and the entire shaft, even in a reflected view.
+      if(underStreet&&cell.bounds.min.y>3||inStreet&&cell.bounds.max.y< -12)continue
       if((cell.x-pos.x)**2+(cell.z-pos.z)**2>cell.r2)continue
       // Small movements reuse this prefix. Keep a padded frustum, nearby
       // shadow casters and the reflected view below the current floor.

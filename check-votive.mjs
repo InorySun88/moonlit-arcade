@@ -1,22 +1,27 @@
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
+import {rooms,doors} from './dist/avenue-plan.js'
 import area from './dist/area.json' with {type:'json'}
 import parts from './dist/sculta.json' with {type:'json'}
 import {V,solidKit} from './dist/geometry.js'
 import {createYinling,portraitMaps} from './dist/yinling.js'
 import {buildVotives,votiveAt,framePrayer,prayerLight} from './dist/votive.js'
 
-const layout=buildMap(area),lanterns=[],casts=new Set()
-buildVotives({layout,lanterns,m:{},put:g=>casts.add(g)})
-layout.index()
-const sites=[...layout.zones.values()].filter(z=>['休息','入口'].includes(z.type))
-assert(sites.length>1&&casts.size)
-assert.equal(lanterns.length,sites.length)
-for(const zone of sites){
-  const t=zone.cells[0],a=votiveAt(zone)
-  assert(!layout.clear(a.x,a.z,.29,0,a.y),zone.name)
-  for(let i=-30;i<=30;i++)assert(layout.clear(t.x,t.z+i*.1,.29,0,t.h),zone.name)
+let shrines=0
+for(const layout of [buildMap(area),buildMap({region:1,rooms,doors})]){
+  const lanterns=[],casts=new Set()
+  buildVotives({layout,lanterns,m:{},put:g=>casts.add(g)})
+  layout.index()
+  const sites=[...layout.zones.values()].filter(z=>['休息','入口'].includes(z.type))
+  assert(sites.length>1&&casts.size)
+  assert.equal(lanterns.length,sites.length)
+  for(const zone of sites){
+    const t=zone.shrine||zone.cells[0],a=votiveAt(zone)
+    assert(!layout.clear(a.x,a.z,.29,0,a.y),zone.name)
+    for(let i=-30;i<=30;i++)assert(layout.clear(t.x,t.z+i*.1,.29,0,t.h),zone.name)
+  }
+  shrines+=sites.length
 }
 const camera=new T.PerspectiveCamera(50,1,.12,1960)
 for(const aspect of [.45,.8,1,1.78])for(const t of [0,1.72,3.2]){
@@ -52,4 +57,4 @@ for(const height of [0,.12,.35,2.1,8.96]){
   wrists.push(left.y-right.y)
 }
 assert(wrists[0]*wrists[2]<-.07)
-console.log('Prayer checks passed at',sites.length,'shrines')
+console.log('Prayer checks passed at',shrines,'shrines')

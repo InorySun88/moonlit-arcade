@@ -8,6 +8,22 @@ import {practice,opponents} from './practice.js'
 import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
 
+// The quartermaster, the orchestra and the cellar each kept a different
+// account of the homecoming. Reuse the inscription's claim on revisits.
+const inscriptions={
+  30:'「铠甲点齐了。要我签收的人，却一个也没回来。」',
+  40:'末行涂掉了“万岁”，底下还看得出“安息”。',
+  116:'「若见白马独归，别卸鞍。它还要去桥下接人。」',
+  135:'碑上最快的一匹马，终点刻在起点的背面。',
+  157:'「每副笑脸两个铜子。认出亲人的，面具白送。」',
+  172:'幕布背面缝满了名字。金线的断口，恰好接上军旗。',
+  216:'「桥上叩两下，我便在井下应一声。今夜还要应几次？」',
+  244:'「一杯敬女王，一杯敬生者。第三杯不加水，倒进井里。」',
+  258:'灵旗上绣着最后一道军令。「听见第三声，就回家。」',
+  278:'「剑折了还能接。来领剑的人，总不能拿铁打吧。」',
+  310:'「他们叫我停钟。我把那一分钟藏在钟腹里了。」'
+}
+
 const $=id=>document.getElementById(id)
 const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
 const button=(action,label,css='',reason='')=>'<button data-act="'+html(action)+'" class="'+css+'"'+
@@ -32,7 +48,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,rideWinch,climbLadder,pray,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,pray,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -97,6 +113,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       return
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'沿金线向北，穿过烛火祭坛':lord?trip.bossReason():''
+    const note=s.zone===1&&trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscriptions[s.node]
     const way=trip.map.keep?({
       0:'北进王座厅　·　西上扶壁，东下运柩道',
       1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
@@ -120,40 +137,36 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       66:'西经排酸塔，上盲井去桥下水洞',
       87:'扳动分流舌，开西侧检修梯回短笛龛'
     })[s.node]:trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s)):s.zone===1&&!trip.tower&&({
-      56:'前方两道盾阵　·　西上军械楼　东入兵舍',
-      12:'红纹标出弩矢落点　·　横移换道',
-      10:'穿军械楼登西弩台，或沿暗阶下到西闸后',
-      14:'西弩台在北面　·　卸甲暗阶通往闸后',
-      3:'北上鸣金阶，向东转到弩台斩断绞索',
-      4:'穿过熄炬台和战车库，可从东闸后登屋脊',
-      57:'沿北侧连廊可绕回广场背后的歇台',
-      50:'北上鸣金阶，沿屋脊抵达礼拜堂',
-      52:'向北去礼拜堂　·　两侧鸣号可开翼闸',
-      38:'下穿鹰门去礼拜堂　·　鹰门屋脊通向东西两翼',
-      0:trip.map.outerGate?.open?'南门通往外墙　·　西侧是升降桥':'走到南门正中，抽掉内闩',
-      68:trip.map.postern?.open?'向南上阶，沿大道返回内城大门':'东壁暗门由酒窖一侧开启',
-      70:'中央七阶通往礼拜堂　·　西侧井口下探墓道',
-      73:trip.map.shortcuts[2]?.open?'外堡闸开启　·　通往倒悬兵营':'从北面的倒枪堡绕到外堡闸背面',
-      118:'东南侧号角可开通返回旗道的近路',
-      78:'东下钟街　·　西去王垒　·　两侧石阶通内庭',
-      84:'向西过百矛桥　·　向下穿墓道到裂钟环庭',
-      96:'走地面躲摆锤　·　东侧发条阶通往保险掣',
-      98:'沿栏杆避让　·　等摆锤掠过再走',
-      107:'机廊北端的保险掣可以锁住两台摆锤',
-      125:'桥上有铁狮　·　向西攀崖可穿过守关上方',
-      129:'向北上王垒　·　过狮鹫脊顶可抄到铁狮背后',
-      143:trip.map.winch?.open?'西北角绞盘直上天坠王垒':'绞盘在高处锁住了　·　沿西崖上行可解锁',
-      172:'东侧绞盘下抵斩首广场　·　北侧栈道去王座',
-      192:'到东侧靠崖的控制盘旁乘坐绞盘',
-      204:'向东穿过无名者墓场可从井口返回钟街',
-      262:sight?'城主之间在西北　·　钟楼在东北':'站上中央罗盘，可分别眺望两座塔',
-      289:sight?'':'走到观礼台中央，仰望城主之间',
-      308:sight?'':'走到观星台中央，仰望大钟',
-      276:'西进卫所　·　北上迎风阶绕过铁王闸',
-      279:trip.map.shortcuts[3]?.open?'铁王闸开启　·　直通冠冕牢':'朝南绕过重甲厅　·　闸后号角开近道',
-      280:'北侧号角可开铁王闸',
-      299:'走子午桥或向南登观星台',
-      301:'向北绕过报时禁卫，穿过钟鼓库'
+      0:trip.map.outerGate?.open?'循金线北行　·　断桥尽头是幽骑女王':'南门正中有横闩，抽开可回外墙',
+      56:'盾阵拦路　·　西进军械厅，东入礼乐厅',
+      48:'银绫敲了两下空盔。第三下，从桥底传来。',
+      3:'三副空甲各留下一件遗物　·　北侧有圣像',
+      9:'西面鸦旗低垂　·　旗后藏着试炼',
+      14:'沿裁旗所穿过针廊，可从内侧开还甲门',
+      17:'北入军饷房，穿过号手长房可绕开盾阵',
+      34:'断桥向北　·　西侧运酒廊通往地下',
+      58:'再往前一步，就是女王的凯旋庭',
+      38:'抬头是鹰门桥　·　脚下是运酒暗门',
+      53:'洗尘泉恢复生命　·　北面中庭可存档',
+      70:'北上白蔷薇圣阶　·　东西马桩通往城墙',
+      67:'沿七级圣阶北行，进入礼拜堂',
+      68:trip.map.postern?.open?'东回酒窖　·　北上中庭，西下悬杯井':'东壁暗门须从酒窖一侧开启',
+      29:'东面是鹰门暗门，往西沿井下探',
+      78:'西面是王冠，东面是星钟　·　桥两头向南有镜门',
+      86:'镜门只通折剑楼　·　主塔南扉须从塔内开启',
+      87:'镜门只通回音楼　·　时计塔南扉须从塔内开启',
+      92:'断剑悬梯通往外墙　·　从主塔高处折回可放梯',
+      93:'星钟悬梯通往外墙　·　从时计塔高处折回可放梯',
+      94:'北面放梯下西墙　·　南穿拱门回外墙',
+      95:'北面放梯下东墙　·　南穿拱门回外墙',
+      106:'向北穿过卸鞍坪，沿东侧石阶可上西墙',
+      166:'向西上东墙　·　向东下乐池',
+      186:'东去乐师的秘仪，西开便门回马桩',
+      214:'北面由灌装台下楼，穿过压榨机房可绕回桶库',
+      245:'东下抬棺房，去找第三只杯子',
+      255:'西侧骨门后传来敲击声',
+      271:'北至主塔南扉，西边刀匠的炉火还没熄',
+      303:'北至时计塔南扉　·　两座工坊由钟腹相连'
     })[s.node]
     const gear=equipment(s,'weapon'),risk=trip.risk
     const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
@@ -161,7 +174,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'<small class="fieldRisk" data-risk="'+risk+'">'+
       translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
       '<div class="fieldControls"><div class="fieldMenu">'+button('attack',hintKey('X',translate('Attack','攻击')))+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
-      '<div class="guide">'+html(trip.error||dest||way||'')+'</div></div>'+
+      '<div class="guide">'+html(trip.error||dest||note||way||'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
       (sight?button('pass',hintKey('G',sight.label),'prompt passage'+(prompt?' second':'')):'')+
@@ -188,13 +201,13 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       return pray(res.prayer,trip.error||res.event?.text||translate('Prayer answered · Checkpoint saved','祈祷完成 · 已记录归返地点'))
     }
     if(res.ladder)return climbLadder(res.ladder)
-    if(res.winch)return rideWinch(res.winch)
     if(res.cut)effect('sheathe')
-    if(res.horn)effect(res.horn===1?'eastHorn':'westHorn')
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')
     else{
       const list=gains(res.loot||{})
-      if(list.length)hint('获得 '+list.join('　'))
+      const note=s.zone===1&&res.event?.kind==='inscription'&&inscriptions[s.node]
+      if(note)hint(note+'　'+list.join('　'),4700)
+      else if(list.length)hint('获得 '+list.join('　'))
       else hint(res.event?.text?.slice(0,64)||'调查完成')
     }
     fieldUI()

@@ -120,7 +120,6 @@ function campaign(seed,kind,route){
           if(strike)lastStrike=time
           j.fieldContact(p,Math.atan2(e.x-p.x,p.z-e.z),0,time,strike)
         }}
-      j.barrage(p,dt)
       events.update(s.battle?'duel':'walk',time,p,0)
       if(s.battle)fight()
       if(stopped)return

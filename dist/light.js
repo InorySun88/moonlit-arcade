@@ -196,9 +196,10 @@ void main(){
     extra=albedo*.22;
     spec=.11;
   #endif
-  #ifdef CARPET
+  #if defined(CARPET) && defined(TEXTURED)
     spec=.029;
-    if(district<0.)albedo=tint*(.34+1.47*texture2D(pattern,coord).r);
+    if(district==1.)albedo=tint*(.86+2.09*tex.r);
+    else if(district<0.)albedo=tint*(.34+1.47*tex.r);
     else albedo*=1.31;
     ao*=1.-.79*exp(-dot(P.xz-hero.xz,P.xz-hero.xz)*5.3);
   #endif

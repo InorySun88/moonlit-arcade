@@ -6,6 +6,7 @@ import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {lighting} from './dist/light.js'
+import {enterTower} from './check-castle.mjs'
 import {wallDirections,wallLookout} from './dist/outer-wall-plan.js'
 import {outerChestSpot} from './dist/outer-chests.js'
 
@@ -235,7 +236,7 @@ for(const mode of ['challenge','all-cards']){
   for(const g of wall.mirrors){
     const host=j.area(g.area),t=g.trigger
     assert(!j.travel(g.area,point(t),0).ok)
-    assert(j.travel(g.area,point(host.ports[0].cell),0).ok)
+    enterTower(j,g.area)
     const stage=new T.Scene()
     buildCastle(stage,host,kit,lighting(stage,{}))
     assert(host.clear(t.x,t.z,.29,0,t.h))

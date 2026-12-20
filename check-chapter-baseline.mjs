@@ -15,7 +15,15 @@ const {buildMap}=await import(pathToFileURL(resolve(dir,'area.js')))
 const {G,catalog,createJourney,slot}=await import(pathToFileURL(resolve(dir,'rpg.js')))
 const m=new Map(),storage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}
 const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221)
-const grab=()=>hash(storage.getItem(slot))
+const grab=()=>{
+  const saved=JSON.parse(storage.getItem(slot))
+  // 02 adds a revision marker. Verify the rest of each 01 save byte for byte.
+  if(j.map.avenue?.avenuePlan){
+    assert.equal(saved.avenueRevision,1)
+    delete saved.avenueRevision
+  }
+  return hash(saved)
+}
 j.begin()
 const snapshots={start:grab(),catalog:hash([catalog.cards,catalog.monsters,catalog.equipment,catalog.progression]),
   owned:hash([j.state.souls,j.state.loadouts,j.state.items,j.state.weaponTypesOwned])}

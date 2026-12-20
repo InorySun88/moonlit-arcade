@@ -856,7 +856,7 @@ for(let zone=0;zone<9;zone++){
   enterCity(run)
   const room=Array.from(run.area(zone).zones.values()).find(r=>r.type==='主Boss')
   const {x,h:y,z}=room.cells[0]
-  assert(run.travel(zone,{x,y,z},0).ok&&run.interact().ok)
+  assert((zone===1?run.enter({x,y,z},0):run.travel(zone,{x,y,z},0)).ok&&run.interact().ok)
   assert.equal(run.state.battle.enemies[0].monsterId,'lord_'+zone)
   duel.begin({beat(){},complete(){}},run);duel.skip();frame()
   const boss=scene.children.find(o=>o.isGroup&&o.visible&&o.scale.y===3.5)

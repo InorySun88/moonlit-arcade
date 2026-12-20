@@ -10,7 +10,7 @@ import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geom
 import {createYinling,portraitMaps} from './yinling.js'
 import {framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
-import {avenueTours,towerSite} from './avenue-plan.js'
+import {towerSite} from './avenue-plan.js'
 import {birth,wallViews,wallDirections,wallLookout} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 import {regions} from './regions.js'
@@ -178,9 +178,13 @@ async function boot(){
     const lookout=map.survey&&entry===entry?.zone.center&&map.survey.views[entry?.id]
     pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
     if(map.area.id===1){
-      if(entry?.id===0)pitch=.08
-      if(tour&&entry?.id===301)pitch=.26
-      if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
+      if(entry?.id===0)pitch=.11
+      if([1,20,43,69,70,78,80,81].includes(entry?.id)&&cos(yaw)>.4)pitch=.22
+      if(entry?.zone?.district===4)pitch=-.035
+      if(entry?.id===205)pitch=0
+      if(entry?.id===213)pitch=-.21
+      if([224,227,254,260].includes(entry?.id))pitch=.28
+      if([86,87,92,93,270,302].includes(entry?.id))pitch=.19
     }
     heading=PI-yaw;shoulder=.384;boom=1
     // These areas index furnishings during mount, after save validation.
@@ -198,11 +202,11 @@ async function boot(){
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
   }
   const active=k=>held.has(k)?1:0
-  function hint(text){
+  function hint(text,duration=1900){
     caption('toast',text)
     $('toast').classList.add('show')
     clearTimeout(toastTimer)
-    toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1900)
+    toastTimer=setTimeout(()=>$('toast').classList.remove('show'),duration)
   }
   const arrivalHint=text=>{if(!trip.guardAlerted)hint(text)}
   function wake(){
@@ -342,9 +346,9 @@ async function boot(){
       return
     }
     const {to,steps}=path
-    if(t.mirror?.end===to){
+    if(t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
       aimGuide(null)
-      const tag=txt('Use mirror','穿过镜门')
+      const tag=t.mirror?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
       if(tag!==targetName.textContent)targetName.textContent=tag
       return
     }
@@ -385,11 +389,9 @@ async function boot(){
       const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410}[id]]
       return {label:txt(en,'眺望'+name),target:{x,focus,z}}
     }
-    if(map.area.id!==1||![262,289,308].includes(id))return
-    const {u,v,w,d}=t.zone
-    if(t.u===u||t.v===v||t.u===u+w-1||t.v===v+d-1)return
-    if(vista&&(id!==262||!vista.west))return {label:txt('Look back','收回视线')}
-    const west=id!==308&&!vista
+    if(!map.avenuePlan||![78,80,81].includes(id))return
+    if(vista&&(id!==78||!vista.west))return {label:txt('Look back','收回视线'),looking:true}
+    const west=id!==81&&!vista
     return {label:west?txt('Throne','仰望王座'):txt('Clock','仰望钟盘'),west}
   }
   function leaveLookout(){
@@ -423,7 +425,7 @@ async function boot(){
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
-      if((map.keep||map.clock)&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
+      if((map.keep||map.clock||map.avenuePlan)&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
       // Look up from shoulder height without lowering the camera into the floor.
       elevation=portrait?pitch:min(upperPitch(),pitch+arrival*(mobile?.147:.12)+events.tilt(player,yaw,radius,camera.fov))
       let arm=(map.area.id<=1||map.survey)&&!portrait?min(pitch,.046):pitch
@@ -568,16 +570,13 @@ async function boot(){
           body.classList.remove('riding')
           frameCamera(dt)
         }else if(done){
-          const {cliff,landing,up}=ride
+          const {landing,up}=ride
           ride=null;body.classList.remove('riding')
           entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
           yaw=0;heading=PI;pitch=-.068;currentRoom=-1
           if(landing){
-            yaw=up?0:PI;heading=PI-yaw
+            yaw=up===!!map.avenuePlan?PI:0;heading=PI-yaw
             hint(landing.zone.name)
-          }else if(cliff){
-            pitch=.085
-            hint(player.y>0?'天坠王垒　·　绞盘已接通':'斩首广场　·　绞盘已接通')
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
       }else{
@@ -593,8 +592,6 @@ async function boot(){
             if(opened?.alert)hint(txt('Guard alerted · Close in and strike first','守卫警戒 · 靠近挥击可抢先手'))
             if(opened?.ok)play.begin()
           }
-          const hit=trip.barrage(player,dt)
-          if(hit){play.fieldUI();audio.effect('sheathe');hint(hit)}
         }
         if(view==='walk'&&!tour&&trip.landing)lift.dock(player.y)
       }
@@ -712,7 +709,7 @@ async function boot(){
       if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
         fieldStrike=true;swingAt=time;audio.effect('sheathe')
       }
-    },release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,rideWinch,climbLadder,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    },release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -782,11 +779,15 @@ async function boot(){
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
         if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower){
-          if(map.curtain&&!wallDirections(map,t).has(map.at(player.x,player.z,player.y))){
-            $('mapNote').textContent=reason
-            return
-          }
-          trail={map,target:t}
+          if(map.curtain||map.avenuePlan){
+            const tree=wallDirections(map,t)
+            if(!tree.has(map.at(player.x,player.z,player.y))){
+              if(chart.open)$('mapNote').textContent=reason
+              else hint(reason)
+              return
+            }
+            trail={map,target:t,tree,state:gates()}
+          }else trail={map,target:t}
           release()
           if(chart.open)chart.close()
           hint('已标出步行方向　·　点箭头取消')
@@ -828,29 +829,29 @@ async function boot(){
         else if(!preview()&&zone.caches)cell=zone.caches.find(trip.unopened)
         else if(zone.type==='休息')aim=-PI/2
       }
-      if(!cell&&area.area.id===1){
-        if([34,38,69,70,78].includes(zone.id)){
-          cell=zone.cells.find(c=>c.x===0)
-          aim=0
-        }else if([239,258,262,289,308].includes(zone.id)){
-          const tower=towerSite(area,[258,262,289].includes(zone.id))
-          if(zone.id===239||zone.id===258)cell=zone.cells.find(c=>c.x===tower.x&&c.u===zone.u+1)
-          else cell=zone.cells.find(c=>c.u===zone.u+Math.floor(zone.w/2)&&c.v===zone.v+Math.floor(zone.d/2))
+      if(!cell&&area.avenuePlan){
+        const latch=area.avenuePlan.seals.find(g=>g.a===zone.id)
+        const rise=zone.type==='楼梯'&&zone.cells.find(t=>t.steps?.some(s=>s.base===t.h))
+        cell=latch?.trigger||zone.cells.find(t=>t.mirror)||zone.shrine||rise||zone.center
+        if(latch)aim=Math.atan2(latch.back.x-cell.x,cell.z-latch.back.z)
+        else if(rise){
+          const step=rise.steps.find(s=>s.base===rise.h)
+          aim=Math.atan2(step.dx,-step.dz)
+        }else if([80,81].includes(zone.id)){
+          const tower=towerSite(area,zone.id===80)
           aim=Math.atan2(tower.x-cell.x,cell.z-tower.z)
-        }else if(chart.open&&preview()&&avenueTours[zone.id]){
-          const [index,bearing]=avenueTours[zone.id]
-          cell=zone.cells[index]
-          aim=bearing*PI/180
+        }else if(zone.id===86||zone.id===87)aim=zone.id===86?-PI/2:PI/2
+        else if(zone.id===270||zone.id===302||zone.id===92||zone.id===93)aim=PI
+        else if(zone.shrine&&!entry)aim=-PI/2
+        else if([205,224,260].includes(zone.id))aim=-PI/2
+        else if([213,227,254].includes(zone.id))aim=PI/2
+        else if(zone.district===0||[45,46,47,78,172].includes(zone.id))aim=0
+        else if(chart.open&&preview()&&!area.ports.some(p=>p.room===zone.id)){
+          mount(area)
+          if(zone.fittingYaw!=null)aim=zone.fittingYaw-.26
         }
       }
       cell??=zone.cells[0]
-      if(preview()&&cell.bridgeGate&&!cell.bridgeGate.open){
-        // A raised bridge has no floor. Face it from the bank.
-        const bank=area.arches.filter(a=>a.cell.id===zone.id||a.other.id===zone.id)
-          .map(a=>a.cell.id===zone.id?a.other:a.cell).find(t=>t.id!==zone.id&&area.clear(t.x,t.z,.29,0,t.h))
-        if(bank){aim=Math.atan2(cell.x-bank.x,bank.z-cell.z);cell=bank}
-      }
-      if(cell.bridgeGate&&!cell.bridgeGate.open)return hint('先斩断'+cell.bridgeGate.name+'绞索')
       if(zone.type==='主Boss'&&zone.w>2&&cell===zone.cells[0])cell=zone.cells.at(-1-zone.d)
       const gate=area.arches.find(a=>a.cell===cell||a.other===cell)
       const target=zone.focus||zone.cells.at(-1)
@@ -880,7 +881,7 @@ async function boot(){
         go(trip.area(port.to),{x,z,y},port.yaw,txt(port.en,port.name))
         if(pin?.map===map){
           const tower=port.end.zone.outpost
-          const cache=pin.auto&&tower?.landing===port.end&&map.zones.get(tower.reward).caches.find(trip.unopened)
+          const cache=pin.auto&&map.curtain&&tower?.landing===port.end&&map.zones.get(tower.reward).caches.find(trip.unopened)
           trail=cache?{map,target:cache,returnTo:tower.origin}:pin.returnTo===port.end?null:pin
         }
         return
@@ -935,8 +936,9 @@ async function boot(){
       if(ride)return
       release()
       const start=player.clone(),up=to.h>start.y
-      const rail=to.z+(up?4.64:-2.96)
-      heading=PI;portrait=false;entrance=null
+      const side=map.curtain?1:-1
+      const rail=to.z+side*(up?4.64:-2.96)
+      heading=side===1?PI:0;portrait=false;entrance=null
       body.classList.add('riding')
       let t=0
       ride=(dt,p,cam)=>{
@@ -944,43 +946,15 @@ async function boot(){
         const on=fade(t,0,.55),off=fade(t,4.95,5.5)
         ride.grip=fade(t,.24,.55)*fade(t,5.26,4.95)
         p.set(lerp(start.x,to.x,on),lerp(start.y,to.h,clamp((t-.55)/4.4)),lerp(lerp(start.z,rail,on),to.z,off))
-        cam.position.set(p.x+1.46,p.y+2.11,p.z+4.85)
+        cam.position.set(p.x+side*1.46,p.y+2.11,p.z+side*4.85)
         cam.lookAt(p.x,p.y+1.36,p.z)
         cam.updateMatrixWorld()
         return t>=5.5
       }
+      hero.root.visible=true
       ride.base=min(start.y,to.h)
       ride.up=up
       ride.landing=to
-    }
-    function rideWinch(direction){
-      if(ride)return
-      const up=direction==='up'
-      const high=map.at(-129.2,-592.8),low=map.at(-121.6,-592.8)
-      const to=up?high:low,start=player.clone(),car=map.winch
-      release()
-      portrait=false
-      velocity.setScalar(0)
-      if(!motion.checked){
-        car.y=to.h
-        return go(map,{x:to.x,y:to.h,z:to.z},0,to.zone.name)
-      }
-      body.classList.add('riding')
-      const pickup=up?low:high,initial=car.y
-      const recall=Math.abs(pickup.h-initial)>1?1.64:.48
-      const depart=recall+(up?0:1.12),arrival=depart+5.19
-      let t=0
-      ride=(dt,p,cam)=>{
-        t+=dt
-        car.y=t<recall?lerp(initial,pickup.h,fade(t,0,recall)):lerp(pickup.h,to.h,fade(t,depart,arrival))
-        const board=fade(t,0,recall),cross=up?fade(t,arrival,arrival+1.12):1-fade(t,recall,depart)
-        p.set(lerp(start.x,lerp(low.x,high.x,cross),board),t<recall?pickup.h:car.y,lerp(start.z,low.z,board))
-        cam.position.set(p.x+.31,p.y+1.86,p.z+5.32)
-        cam.lookAt(p.x-.06,p.y+2.57,p.z-2)
-        cam.updateMatrixWorld()
-        return t>=arrival+(up?1.12:0)
-      }
-      ride.cliff=true
     }
     function pickFloor(){
       if(!trip.landing)return

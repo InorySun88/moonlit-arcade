@@ -32,22 +32,23 @@ export function buildOuterWall(parts){
 
 // Both ends of a ladder are solid rooms. The brake is on the upper landing.
 // Moving the instances never changes the static wall collision on either lip.
-function hardware({scene,kit,m,cube,layout,stage,put},g){
+export function hardware({scene,kit,m,cube,layout,stage,put},g){
   const ladder=g.foot,low=ladder||g.trigger,travel=ladder?g.trigger.h-low.h:5.8
-  const {x,z,angle}=ladder?{x:low.x,z:low.z-3.36,angle:0}:g.edge
+  const side=ladder&&g.trigger.z>low.z?1:-1
+  const {x,z,angle}=ladder?{x:low.x,z:low.z+side*3.36,angle:side===1?PI:0}:g.edge
   const bar=(x,y,w,h,d)=>cube.clone().scale(w,h,d).translate(x,y,0)
   const rods=[],bands=[]
   if(ladder){
     for(const s of sides){
       rods.push(bar(.62*s,4.86,.138,9.72,.19))
       for(const h of [.21,4.43,8.89,9.52])bands.push(bar(.62*s,h,.197,.13,.24))
-      put(kit.grilleSpike,m.bronze,x+s*.97,g.trigger.h,z-.5,.86,1.17,.86,gold)
+      put(kit.grilleSpike,m.bronze,x+s*.97,g.trigger.h,z+side*.5,.86,1.17,.86,gold)
     }
     for(let i=1;i<=25;i++)bands.push(bar(0,i*.35,1.18,.079,.13))
-    put(cube,m.stone,x,low.h+travel/2,z-.73,7.6,travel,.8,slate)
-    for(let i=0;i<6;i++)put(cube,m.trim,x,low.h+i*1.48,z-.285,7.56,.18,.12,ash)
+    put(cube,m.stone,x,low.h+travel/2,z+side*.73,7.6,travel,.8,slate)
+    for(let i=0;i<6;i++)put(cube,m.trim,x,low.h+i*1.48,z+side*.285,7.56,.18,.12,ash)
     const crest=x<0?kit.crownMark:kit.dialRim
-    const face=front(put,x,low.h,z)
+    const face=front(put,x,low.h,z,angle)
     for(const s of sides){
       face(kit.clusteredPier,m.edge,s*2.91,0,-.18,.42,travel+.48,.44,ash)
       face(kit.pinnacle,m.edge,s*2.91,travel+.48,-.18,.52,2.06,.56,silver)
@@ -60,11 +61,10 @@ function hardware({scene,kit,m,cube,layout,stage,put},g){
     face(cube,m.bronze,0,travel-.49,-.33,7.64,.09,.58,gold)
     face(cube,m.edge,1.27,travel+.51,-.99,.41,1.15,.43,slate)
     face(kit.ratchet,m.bronze,1.27,travel+1.02,-.76,.8,.8,.67,gold)
-    for(const side of sides){
-      const a=x+side*1.78
-      put(kit.ratchet,m.bronze,a,low.h+2.34,z,.61,.61,.31,gold)
-      put(kit.garnet,m.glow,a,low.h+2.34,z+.179,.116,.32,.11,x<0?warm:cold)
-      put(cube,m.bronze,a,low.h+5.63,z-.062,.058,6.5,.082,gold)
+    for(const sign of sides){
+      face(kit.ratchet,m.bronze,sign*1.78,2.34,0,.61,.61,.31,gold)
+      face(kit.garnet,m.glow,sign*1.78,2.34,.179,.116,.32,.11,x<0?warm:cold)
+      face(cube,m.bronze,sign*1.78,5.63,-.062,.058,6.5,.082,gold)
     }
     layout.block(x,z,.79,.19,travel).layer=low.h
   }else{
@@ -87,7 +87,7 @@ function hardware({scene,kit,m,cube,layout,stage,put},g){
     const visible=!stage.value&&Math.hypot(pos.x-x,pos.y-low.h,pos.z-z)<81
     base.visible=trim.visible=visible
     const target=+g.open
-    const next=t==null||!dt||!visible?target:clamp(t+(target?1:-1)*dt/1.1)
+    const next=t==null||!dt||!visible?target:clamp(t+(target?1:-1)*dt/(ladder?1.1:.36))
     if(t===next)return
     t=next
     const open=fade(t,0,1)
@@ -222,21 +222,6 @@ function stonework(parts){
     }
     const wall=cell.id>=488,west=cell.x<0
     const p=front(put,x,h,z,r)
-    if(nz===-1&&layout.curtain.ladders.some(g=>g.trigger===cell)){
-      // The future gallery begins at this sealed threshold on the 7F deck.
-      p(cube,m.stone,0,3.41,-.15,7.62,6.86,.72,slate)
-      p(west?k.crownMark:k.dialRim,m.bronze,0,4.53,.55,.81,.92,.12,gold)
-      p(k.ogive,m.plain,0,0,.29,2.25,6.24,.08,ink)
-      p(k.archivolt,m.edge,0,0,.57,2.27,6.27,.42,silver)
-      p(k.giltRib,m.bronze,0,0,.61,2.13,6.24,.33,gold)
-      for(let i=-4;i<=4;i++)p(cube,m.bronze,i*.443,2.04,.4,.093,4.1,.088,gold)
-      for(const a of sides){
-        p(k.clusteredPier,m.edge,a*3,0,.38,.43,6.9,.42,ash)
-        p(k.pinnacle,m.edge,a*3,6.9,.38,.48,2.33,.53,ash)
-        p(k.garnet,m.glow,a*3,1.84,.91,.12,.67,.13,west?warm:cold)
-      }
-      continue
-    }
     p(cube,m.stone,0,.285,0,7.63,.57,.69,ash)
     p(cube,m.trim,0,.64,0,7.63,.17,.787,silver)
     p(cube,m.bronze,0,.75,0,7.6,.04,.62,gold)

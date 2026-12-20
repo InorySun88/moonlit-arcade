@@ -3,7 +3,7 @@ import {cellarFloor} from './cellar-floor.js'
 import {cellar,cellarGates} from './cellar-plan.js'
 import {abs,min,max,clamp,lerp} from './geometry.js'
 import {rise,spire} from './tower.js'
-import {avenuePlan,avenueGates,avenueShortcuts,avenueRoad,batteries,halls,landings as flightBays} from './avenue-plan.js'
+import {rooms as avenueRooms,doors as avenueDoors,avenueGates,installAvenue,halls,landings as flightBays} from './avenue-plan.js'
 import {regions,roomLabel,floorOf} from './regions.js'
 import {vaultPlan} from './outer-vault-plan.js'
 import {belfries} from './outer-belfries.js'
@@ -26,10 +26,6 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     inside=inside.concat(grottos,...additions.map(a=>a.halls))
   }
   const area=regions[region],lift=spire(area,span),deckHeight=lift.height
-  const engines=region===1?batteries():[]
-  const shortcuts=region===1?avenueShortcuts.map(s=>({...s,open:false})):[]
-  const winch=region===1?{y:0,open:false,bit:32}:null
-  const escapement=region===1?{room:107,u:57,v:62,bit:16,phase:0,open:false}:null
   const tiles=new Map(),zones=new Map(),walls=[],arches=[],posts=new Map(),steps=[],blocks=[]
   const links=new Set(doors.map(([a,b])=>pair(a,b)))
   const key=(u,v)=>u+','+v
@@ -88,39 +84,35 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   for(const cell of tiles.values()){
     const {id,u,v,x,z,h}=cell
     for(let i=0;i<4;i++){
-      const [du,dv]=dirs[i],adjacent=atLevel(u+du,v+dv,h)
-      const separate=(!region||cell.overpass||cell.above||adjacent?.overpass||adjacent?.above)&&abs(h-adjacent?.h)>rise+.01
+      const [du,dv]=dirs[i]
+      let adjacent=atLevel(u+du,v+dv,h)
+      // A landing can be equidistant from the stage below and its fly
+      // gallery. Only the authored stair may meet the upper deck here.
+      if(region===1&&adjacent?.above&&abs(adjacent.above.h-h)<=rise+.01&&links.has(pair(id,adjacent.above.id)))
+        adjacent=adjacent.above
+      // At the lip of an underpass two storeys can be equally near a
+      // stair. The upper room needs its own wall, above the lower flight.
+      const separate=region<=1&&(abs(h-adjacent?.h)>rise+.01||
+        region===1&&adjacent&&adjacent.h!==h&&atLevel(u,v,adjacent.h)!==cell&&!links.has(pair(id,adjacent.id)))
       const other=separate?undefined:adjacent
       if(other&&(other.id===id||i>=2))continue
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
-      // Leave the turn at the foot of the north gallery clear.
-      const broadStair=region===1&&i===0&&abs(x)<8&&(u>=17&&u<19||u>=33&&u<=40)
+      const broadStair=region===1&&i===0&&abs(x)<8&&u>=33&&u<40
       const offset=other&&offsets.get(pair(id,other.id))
       const portal=other&&(offset==null||offset===(nx?u:v-46))&&links.has(pair(id,other.id))&&
         (broadStair||!found.has(pair(id,other.id)))
       const edge={x:cx,z:cz,h:max(h,other?.h??h),base:min(h,other?.h??h),nx,nz,angle:-i*Math.PI/2,cell,other}
       const before=blocks.length
-      if(region===1&&other){
-        const shortcut=shortcuts.find(s=>abs(s.x-cx)<.01&&abs(s.z-cz)<.01)
-        if(shortcut){
-          edge.shortcut=shortcut
-          walls.push(edge)
-          for(const s of [-1,1])block(cx,cz+s*3.3,.74,.5,7)
-          block(cx,cz,.22,2.8,3.6).gate=shortcut
-          continue
+      // Keep an uninterrupted north/south promenade. Outside it the
+      // doorway and its threshold have the same width on both sides.
+      if(region===1&&other&&h===0&&other.h===0&&i===0&&abs(x)<12&&
+          !halls.has(id)&&!halls.has(other.id)&&links.has(pair(id,other.id))){
+        if(portal){
+          found.add(pair(id,other.id))
+          edge.promenade=true
+          arches.push(edge)
         }
-        // Open the entire shared frontage. Retain a single central map marker per room pair.
-        if(h===0&&other.h===0&&!halls.has(id)&&!halls.has(other.id)&&links.has(pair(id,other.id))){
-          const middle=nx?abs(cz+53.2)<.01:abs(cx)<.01
-          if(portal){
-            found.add(pair(id,other.id))
-            arches.push(edge)
-          }else if(middle&&avenueRoad(cell)&&avenueRoad(other)){
-            const marker=arches.find(a=>pair(a.cell.id,a.other.id)===pair(id,other.id))
-            Object.assign(marker,edge)
-          }
-          continue
-        }
+        continue
       }
       if(portal){
         found.add(pair(id,other.id))
@@ -129,16 +121,25 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
         if(edge.h>edge.base+.01){
           const slope=h<other.h?1:-1
           const height=edge.h-edge.base,large=height>2
-          const dx=nx*slope,dz=nz*slope,inset=large?3.28:0,width=broadStair?5.61:large?3.62:5.54
+          const dx=nx*slope,dz=nz*slope,width=broadStair?5.61:large?3.62:5.54
+          // Reserve a landing on the side that takes a turn. A straight
+          // flight can still run almost to the centre of the next tile.
+          const extent=t=>region===1&&!broadStair&&[-1,1].some(s=>{
+            const side=atLevel(t.u+s*nx,t.v+s*nz,t.h)
+            return side?.h===t.h&&(side.id===t.id||links.has(pair(t.id,side.id)))
+          })?2.2:3.28
+          const upper=h>other.h?cell:other
+          const inset=large?extent(upper):0
+          const length=large?inset+extent(upper===cell?other:cell):min(3.48,1.2+height*1.45)
           const step={x:cx+inset*dx,z:cz+inset*dz,angle:edge.angle,base:edge.base,h:edge.h,dx,dz,
-            count:Math.round(height/.16),length:large?inset*2:min(3.48,1.2+height*1.45),width,large}
+            count:Math.round(height/.16),length,inset,width,large}
           steps.push(step)
           for(const c of [cell,other])(c.steps??=[]).push(step)
           if(large){
             edge.stair=step
-            const upper=h>other.h?cell:other
             upper.cut=step
-            for(const s of [-1,1])block(cx+s*dz*width/2,cz+s*dx*width/2,dx?inset:.09,dx?.09:inset,1.12)
+            const mid=length/2
+            for(const s of [-1,1])block(step.x-mid*dx+s*dz*width/2,step.z-mid*dz+s*dx*width/2,dx?mid:.09,dx?.09:mid,1.12)
           }
         }
       }else{
@@ -149,11 +150,11 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
           for(const s of [-1,1])block(cx+s*nz*2.85,cz+s*nx*2.85,nx?.33:.95,nx?.95:.33)
         }else{
           const b=block(cx,cz,nx?.39:half,nx?half:.39,edge.open?1.15:12)
-          if(!region)edge.block=b
+          if(region<=1)edge.block=b
           if(cell.overpass||cell.above)b.layer=h
         }
       }
-      if(!region)for(let j=before;j<blocks.length;j++)blocks[j].layer=edge.base
+      if(region<=1)for(let j=before;j<blocks.length;j++)blocks[j].layer=edge.base
       if(region<=1)continue
       for(const s of [-1,1]){
         const px=cx+nz*half*s,pz=cz+nx*half*s,k=key(Math.round(px*10),Math.round(pz*10))
@@ -164,17 +165,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       }
     }
   }
-  for(const s of shortcuts){
-    s.horn=block(s.trigger.x+s.side*2.05,s.trigger.z-1.58,.68,.68,1.68)
-  }
-  for(const g of engines){
-    block(g.x,g.z,1.1,1.1,2.5)
-    const t=tiles.get(key(g.u,g.v))
-    t.bridgeGate=g
-    block(t.x,t.z,half,half,7.6).gate=g
-  }
-  if(winch)for(const x of [-129.2,-121.6])block(x,-595,.67,.72,1.53)
-  if(escapement)escapement.base=block(119.6,-424.68,.755,.935,1.8)
+  const avenuePlan=region===1?installAvenue(zones,arches,block):null
   const bins=new Map()
   function index(){
     bins.clear()
@@ -231,7 +222,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])
   const u=min(...us),v=min(...vs),w=max(...rooms.map(r=>r[2]+r[4]))-u,d=max(...rooms.map(r=>r[3]+r[5]))-v
-  return {area,lift,curtain,shortcuts,escapement,winch,batteries:engines,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
+  return {area,lift,curtain,avenuePlan,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
 }
 
 // Build an area from the same room masks and connections used by the event engine.
@@ -250,7 +241,7 @@ export function areaMap(compiled,id,entry,north,chapel){
     ports.push({room,to,dest,u:north+1,v:east+46,level:level+1,nx,nz})
   }
   const map=spec?cellarFloor({...area,floors:[]}):
-    id===2?chapel:id===cellar?north:id===1?buildMap({region:id,...avenuePlan(compiled[id].nodes)}):entry
+    id===2?chapel:id===cellar?north:id===1?buildMap({region:id,rooms:avenueRooms,doors:avenueDoors}):entry
   for(const zone of map.zones.values()){
     const r=compiled[id].nodes[zone.id]
     zone.type=r.type
@@ -268,7 +259,7 @@ export function areaMap(compiled,id,entry,north,chapel){
       tile.cell=pos.id
     }
     if(r.type.includes('Boss')){
-      const anchor=zone.cells.at(-1)
+      const anchor=zone.center||zone.cells.at(-1)
       zone.focus={x:anchor.x,z:anchor.z}
     }
   }
@@ -287,10 +278,14 @@ export function areaMap(compiled,id,entry,north,chapel){
     if(!wall)throw Error('Missing castle gate '+id+'/'+port.room)
     wall.port=port
     if(map.curtain){
-      wall.block.top=port.room===56?40:8
+      wall.block.top=wall.cell===map.curtain.gate.trigger?40:8
+      if(port.dest===94||port.dest===95)Object.assign(port,{high:true,name:port.dest===94?'内墙 · 断剑悬梯':'内墙 · 星钟悬梯',en:port.dest===94?'Sword landing':'Clock landing'})
       if(port.room===534)Object.assign(port,{name:'鹰门桥下',en:'Eagle Underpass'})
     }
     if(id===10&&port.to===8)Object.assign(port,{name:'主塔上层',en:'Upper Keep'})
+    // Leave the upper lip flush. The adjoining tile is in the other scene,
+    // so map.walk stops at the seam until the matching passage is used.
+    if(port.high)wall.block.top=-1
     port.cell=wall.cell
     port.yaw=Math.atan2(wall.nx,-wall.nz)
   }

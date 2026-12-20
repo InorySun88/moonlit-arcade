@@ -332,9 +332,28 @@ export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage
   // Keep solid outer masonry visible even when the close-range latch is culled.
   const gateParts={kit,m,cube,cap,drum,inner:true}
   gateCrown(gateParts,front(put,0,0,z))
+  // The same window bays as the south approach, reduced to a stone reveal
+  // and two lights at the scale of the view across the bridge.
+  function lights(p,x,y,d,w,h,warm){
+    p(kit.ogive,m.plain,x,y,d,w,h,.14,iron,0,0,0,315)
+    for(const side of sides)p(kit.slit,m.glow,x+side*w*.36,y+h*.065,d+.092,w*.19,h*.69,.081,warm?amber:frost,0,0,0,292)
+  }
+  const north=front(put,0,0,z,PI)
+  for(let i=-3;i<=3;i++)lights(north,i*3.86,44.51,7.62,1.41,8.7,i%2)
+  for(const s of sides)lights(north,s*17.39,35.08,8.19,2.39,11.98,true)
   for(const s of sides){
     const [x,d,h]=gateFlankSite(s)
     gateFlank(gateParts,front(put,x,0,z+d),s,h)
+    for(const yaw of [PI,-s*PI/2,s*PI/2]){
+      const face=front(put,x,0,z+d,yaw)
+      for(const v of sides){
+        gateNeedle(gateParts,face,v*5.765,h,8.704,1.052,10.719,slate,365)
+        face(cube,m.edge,v*5.765,h*.6,8.765,1.08,h*.8,1.04,flint,0,0,0,288)
+        lights(face,v*2.278,h*.524,8.81,1.582,h*.221,v===s)
+        lights(face,v*2.278,h*.787,8.81,1.434,h*.172,v!==s)
+      }
+      lights(face,0,h+.893,6.5,2.621,9.82,false)
+    }
   }
   const metal=m.bronze,jade=0x305657,steel=0x232e3d
   const lift=carriage(scene,0,0,z,PI),arms=[]

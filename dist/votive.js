@@ -2,7 +2,7 @@ import * as T from './vendor/three.js'
 import {V,PI,tau,sin,cos,lerp,fade,grid,rings,tube,ellipsoid,join} from './geometry.js'
 
 export function votiveAt(zone){
-  const t=zone.cells[0]
+  const t=zone.shrine||zone.cells[0]
   return {x:t.x-2.1,y:t.h,z:t.z-1.45}
 }
 
@@ -117,8 +117,8 @@ export function buildVotives({layout,m,put,lanterns}){
 // Both figures stay within one floor cell. Move closer along the line
 // between them in portrait so that the raised hands still read in profile.
 export function framePrayer(camera,{x,y,z},t){
-  const narrow=fade(camera.aspect,1.24,.43),push=fade(t,0,2.7)
-  camera.position.set(x+3.36+1.06*narrow-.28*push,y+1.34+.18*narrow-.16*push,z+2.96-.92*narrow-.17*push)
+  const narrow=fade(camera.aspect,1.24,.43),push=fade(t,0,1.78)*fade(t,3.32,2.29)
+  camera.position.set(x+3.36+1.06*narrow-.28*push,y+1.34+.18*narrow-.16*push,z+2.96-.92*narrow-.25*push)
   camera.lookAt(x+1.16+.098*narrow,y+1.36-.112*push-.224*narrow,z+.07)
   camera.fov=Math.atan(Math.max(.64,(.678-.156*narrow)/camera.aspect))*360/PI
   camera.updateProjectionMatrix()
@@ -147,11 +147,17 @@ export function prayerLight(scene){
       const v=(i*.618+t*.63)%1,a=i*3.71+t*.94,r=.64+.091*cos(i)-v*.36
       const size=(.005+.007*sin(i)**2)*sin(PI*v)
       matrix.makeScale(size,3*size,size)
-      if(i<48)matrix.setPosition(p.x+r*cos(a),p.y+1.61*v,p.z+r*sin(a))
-      else{
+      if(i<40)matrix.setPosition(p.x+r*cos(a),p.y+1.61*v,p.z+r*sin(a))
+      else if(i<56){
         // A strand of sparks falls from the moon into the joined hands.
         const curl=.118*sin(PI*v)
-        matrix.setPosition(p.x-1.567+1.22*v,p.y+1.96-1.1*v+curl*(1+cos(a)),p.z+curl*sin(a))
+        matrix.setPosition(p.x-1.567+1.22*v,p.y+1.96-1.166*v+curl*(1+cos(a)),p.z+curl*sin(a))
+      }else{
+        // Eight points break away from the halo as she lifts her head.
+        const angle=i*PI/4+.33*t,spread=fade(t,1.56,2.64),radius=.458+spread*.39
+        const d=.023*q*(1-.58*spread)
+        matrix.makeScale(d,2*d,d)
+        matrix.setPosition(p.x-2.28+.17*spread,p.y+2.314+radius*sin(angle),p.z+radius*cos(angle))
       }
       dust.setMatrixAt(i,matrix)
     }

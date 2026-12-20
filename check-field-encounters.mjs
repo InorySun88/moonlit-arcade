@@ -329,7 +329,7 @@ for(const cut of [false,true]){
 {
   const testStore=newMemory(),j=make(testStore);enterCity(j)
   const m=j.map,hall=m.zones.get(7),p=pos(hall.cells.at(-1))
-  assert(j.travel(1,p,0).ok);assert.equal(j.risk,'low')
+  assert(j.enter(p,0).ok);assert.equal(j.risk,'low')
   const original=[]
   for(const z of m.zones.values()){
     const r=j.room(z.id,1)
@@ -338,7 +338,7 @@ for(const cut of [false,true]){
     const fieldCell=G.exploration.endCell(G.exploration.layout(r))
     original.push(G.court.encounter(j.state,{zone:1,node:r.id,type:'战斗',fieldCell,encounterIndex:r.encounterIndex??before}).monsters)
   }
-  assert.equal(original.length,30)
+  assert.equal(original.length,45)
   j.save(p,0);const snapshot=testStore[slot],sizes=new Set(),pairs=new Set()
   for(const [n,formation] of original.entries()){
     const save=JSON.parse(snapshot)

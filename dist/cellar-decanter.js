@@ -10,7 +10,7 @@ const scale=.64,spout=-3.87,level=90-spout-(28.6-spout)*scale
 
 // A dark meniscus, suspended lees and long moving highlights on the curved panes.
 // Reuse world-space positions and the mirror plane from the castle surface pass.
-function ruby({uniforms,vertexShader}){
+export function ruby({uniforms,vertexShader},line=level){
   return new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:`
     uniform float time,limit;
     varying vec3 P,N;
@@ -19,7 +19,7 @@ function ruby({uniforms,vertexShader}){
       vec3 v=normalize(cameraPosition-P),n=normalize(N);
       vec3 r=reflect(-v,n);
       float fres=pow(1.-abs(dot(n,v)),2.7);
-      float line=P.y+${level.toFixed(4)}+.079*sin(time*1.4+P.x*.84+P.z*.41);
+      float line=P.y+${line.toFixed(4)}+.079*sin(time*1.4+P.x*.84+P.z*.41);
       float arc=atan(r.z,r.x);
       float flash=pow(.5+.5*cos(arc*14.+.12*sin(7.*r.y)),28.);
       float filigree=.5+.5*sin(P.y*1.65+4.*sin(arc*6.)+.67*sin(line*4.+time));
@@ -38,7 +38,7 @@ function ruby({uniforms,vertexShader}){
 
 // v is time of flight, not height. Streaks and surface ripples accelerate
 // down the parabolic sheets while the upper and lower rims stay fixed.
-function overflow({uniforms,vertexShader,fragmentShader,side}){
+export function overflow({uniforms,vertexShader,fragmentShader,side}){
   const vertex=vertexShader.replace('UV=uv;',`
     UV=uv;
     float t=uv.y-time*.54;

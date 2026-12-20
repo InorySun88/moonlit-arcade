@@ -289,6 +289,21 @@ assert.deepEqual(flowing(6),[false,false,false,false])
 layout.vintage.pressure.open=false
 assert.deepEqual(flowing(.1),[false,true,true,true])
 
+// The three seals reflect independent conditions, even when a player
+// arrives via the Avenue first. No hidden duplicate lit meshes.
+const marks=scene.children.filter(o=>o.name.endsWith('逆潮闸 · 印记'))
+assert.equal(marks.length,3)
+assert(marks.every(o=>!o.visible))
+const {pressure,crossing,tide}=layout.vintage
+const conditions=[pressure,crossing,layout.avenue.outerGate]
+const gateEye=new T.Vector3(tide.trigger.x,tide.trigger.h+1.68,tide.trigger.z)
+for(let state=7;state>=0;state--){
+  conditions.forEach((g,i)=>g.open=!!(state&1<<i))
+  world.update(gateEye,0)
+  assert(marks.every(o=>o.visible))
+  assert.deepEqual(marks.map(o=>o.material===lights.surfaces.glow),conditions.map(g=>g.open))
+}
+
 const camera=new T.PerspectiveCamera(55,1.6,.12,1960)
 
 // The three falling streams used to disappear with short cylinder details at 19 m.

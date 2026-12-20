@@ -1,5 +1,6 @@
 // node check-cellar-journey.mjs [worktree] [challenge|all-cards]
-// Run against an independent checkout without copying the test or altering its saves.
+// Run against an independent checkout without touching its saves. WEBGL=1 also
+// replays the walk through the real browser controls (requires Playwright).
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -24,7 +25,9 @@ const makeMount=new Function('buildCastle','atmosphere','liftCar','camera','body
   'let map,lift,customDistance=true;\n'+game.slice(start,end)+'\nreturn mount')
 const point=t=>({x:t.x,y:t.h,z:t.z})
 const round=n=>+n.toFixed(2)
+const replay=process.env.WEBGL==='1'?(await import('./check-cellar-webgl.mjs')).replay:null
 function journey(mode,posternOnly=false){
+  const tape=replay?[]:null
   const challenge=mode==='challenge',seed=1609467
   const db=new Map(),storage={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v)}
   const open=()=>createJourney(json('rules/world-map.json'),buildMap(json('area.json')),storage,seed,mode)
@@ -81,12 +84,13 @@ function journey(mode,posternOnly=false){
   }
   const blocksStep=(x,z,from)=>field.blocks(x,z,from)||j.guardBoundary?.(x,z,from)
   function walk(x,z,bump=false){
+    if(bump||Math.hypot(x-p.x,z-p.z)>.0001)tape?.push([bump?'bump':'walk',x,z,s.zone])
     const dx=x-p.x,dz=z-p.z,n=Math.ceil(Math.hypot(dx,dz)/(1.69/30)),dt=Math.hypot(dx,dz)/n/1.69
     for(let i=0;i<n;i++){
       const old={...p}
       j.map.walk(p,dx/n,dz/n,.29,blocksStep)
       const d=Math.hypot(p.x-old.x,p.z-old.z)
-      if(bump&&d===0){
+      if(bump&&d<1e-8){
         assert(field.blocks(p.x+dx/n,p.z+dz/n,p),'carpet blocked by scenery')
         return
       }
@@ -108,6 +112,9 @@ function journey(mode,posternOnly=false){
       field.update(s.battle?'duel':'walk',time,p,0)
       if(s.battle)fight()
       if(arrived&&s.safe&&/祈祷|休息并存档/.test(j.prompt())){
+        // The first movement enters the spawn tile before leaving the shrine.
+        if(tape?.length===1)tape.unshift(['rest',s.zone,s.node])
+        else tape?.push(['rest',s.zone,s.node])
         const rest=j.interact()
         assert(rest.rest)
         if(j.map.vintage?.home)assert(rest.prayer&&Math.abs(rest.prayer.x+2.1-here().x)<.01)
@@ -133,10 +140,16 @@ function journey(mode,posternOnly=false){
       assert(here()===a,'wrong floor at '+a.zone.name)
     }
   }
+  function interact(){
+    const r=j.interact()
+    tape?.push(['interact',s.zone,s.node,r.ok,r.ladder?.id,r.loot?.items?.[0]?.templateId])
+    return r
+  }
   function through(room,to){
     const a=j.passage()
     assert(a&&a.room===room&&a.to===to&&a.cell===here(),'closed '+s.zone+'/'+room)
     const b=j.area(to).ports.find(q=>q.to===s.zone&&q.room===a.dest&&q.dest===room)
+    tape?.push(['pass',s.zone,s.node,to,b.room])
     const landing=point(b.cell)
     check(j.travel(to,landing,b.yaw+Math.PI))
     p=landing
@@ -146,11 +159,11 @@ function journey(mode,posternOnly=false){
   }
   function operate(g){
     assert(!g.open&&here()===g.trigger)
-    assert(check(j.interact()).cut&&g.open,g.name)
+    assert(check(interact()).cut&&g.open,g.name)
   }
   function denied(g,reason){
     assert(here()===g.trigger)
-    const result=j.interact()
+    const result=interact()
     assert(!result.ok&&!g.open&&!j.passage())
     assert.match(result.reason,reason)
     refusals.push(result.reason)
@@ -162,6 +175,7 @@ function journey(mode,posternOnly=false){
     legs.push({label,metres:round(metres-d),horizontal:round(planar-h)})
   }
   function reload(){
+    tape?.push(['save',s.zone,s.node])
     const status=()=>[s.roomExploration.cellar,north().home?.open,s.zone,s.node,s.lv,s.hp,s.items.length,s.bosses['0:43'],s.roomExploration.outerWall,
       ...[...wall().devices,...north().devices,...north().mirrors||[],...north().ladders||[]].map(g=>g.open)]
     const before=status()
@@ -181,6 +195,7 @@ function journey(mode,posternOnly=false){
   function mirror(t){
     const gate=j.passage(),old=j.map
     assert(gate?.end===t,'no mirror or rear passage at '+s.zone+'/'+s.node)
+    tape?.push(['pass',s.zone,s.node,gate.to,t.id])
     check(j.travel(gate.to,point(t),gate.yaw))
     p=point(t)
     if(old!==j.map)mountArea()
@@ -189,7 +204,7 @@ function journey(mode,posternOnly=false){
     if(s.battle)fight()
   }
   function climb(t){
-    assert(check(j.interact()).ladder===t)
+    assert(check(interact()).ladder===t)
     p=point(t)
     check(j.enter(p,0))
     field.update('walk',time,p,0)
@@ -201,7 +216,7 @@ function journey(mode,posternOnly=false){
     reach(z.center)
     if(!z.vault||vaults.has(id))return
     assert.equal(j.prompt(),'开启宝箱',z.name)
-    const item=check(j.interact()).loot.items[0]
+    const item=check(interact()).loot.items[0]
     assert.equal(item?.templateId,z.vault,z.name)
     assert(j.record().rewardClaimed&&j.prompt()!=='开启宝箱')
     vaults.add(id);pack()
@@ -225,7 +240,7 @@ function journey(mode,posternOnly=false){
     reach(boss.cells.find(t=>t.i===-3&&t.j===3))
     walk(p.x,body.z);walk(body.x,body.z,true)
     assert.equal(j.bossReason(),'')
-    check(j.interact())
+    check(interact())
     assert.equal(s.battle.roomBossId,'secret_9_0')
     fight()
     assert(s.bestiary.secret_9_0.kills&&s.relics.includes('深渊刻印')&&s.grayUnlockedSlots>=2)
@@ -237,12 +252,12 @@ function journey(mode,posternOnly=false){
     for(const i of [0,1]){
       const g=north().mirrors[i]
       visit(g.ladder.foot.id)
-      assert(!j.interact().ok&&!g.ladder.open&&!j.passage())
+      assert(!interact().ok&&!g.ladder.open&&!j.passage())
       assert(j.travelReason(9,point(g.ladder.trigger)))
       reach(g.origin);mirror(g.landing)
       const rear=j.area(g.area)
       visit(g.base+2);visit(g.base+1);visit(g.base)
-      assert(!g.open&&!j.passage()&&!j.interact().ok&&j.travelReason(g.area,point(g.trigger)))
+      assert(!g.open&&!j.passage()&&!interact().ok&&j.travelReason(g.area,point(g.trigger)))
       assert(j.travelReason(g.area,point(rear.ports[0].cell)))
       for(const n of [4,5,7,6,3])visit(g.base+n)
       reload()
@@ -296,6 +311,10 @@ function journey(mode,posternOnly=false){
     return {centres:centres.size,vaults:vaults.size,wins,metres:round(metres),frames,rests,mountReleases:disposals.length}
   }
 
+  async function finish(result){
+    if(replay)result.browser=await replay({dist,mode,seed,posternOnly,tape,pack,extended:!!result.extended})
+    return result
+  }
   assert(s.zone===0&&s.node===0&&p.x===birth.x&&p.z===birth.z)
   mountArea()
   pack()
@@ -304,10 +323,16 @@ function journey(mode,posternOnly=false){
   for(const [id,cell] of [[2,1],[2,2],[13,1],[12,1]]){
     reach(room(id).cells.find(t=>t.cell===cell))
     assert.equal(j.prompt(),'开启宝箱')
-    check(j.interact());pack()
+    check(interact());pack()
   }
   const home=wall().seals[0]
   reach(home.trigger);operate(home)
+  // Try both cellar exits before the first clear on the alternate run.
+  if(posternOnly&&challenge)for(const g of [wall().sluice,wall().postern]){
+    reach(g.trigger)
+    denied(g,/绯月/)
+    assert(!s.bosses['0:43'])
+  }
   reach(room(33).cells[0])
   const {x,z}=room(43).focus
   walk(x,z+span)
@@ -321,7 +346,7 @@ function journey(mode,posternOnly=false){
   if(challenge)denied(wall().gate,/绯月/)
   walk(x,z-1.97)
   if(challenge){
-    check(j.interact())
+    check(interact())
     assert.equal(s.battle.roomBossId,'lord_0')
     fight()
     assert(s.bosses['0:43'])
@@ -349,7 +374,9 @@ function journey(mode,posternOnly=false){
       denied(tide,/还需打开内城大门。/)
       reach(home.landing);mirror(home.origin);reach(room(0).center);through(0,0)
     }
-    return result
+    result.refusals=refusals
+    result.roundTripMetres=round(metres)
+    return finish(result)
   }
   reach(wall().sluice.trigger);operate(wall().sluice)
   assert(!wall().postern.open&&!wall().gate.open)
@@ -375,7 +402,7 @@ function journey(mode,posternOnly=false){
   through(0,0)
   reach(wall().postern.trigger);through(534,1)
   reach(j.map.ports.find(q=>q.room===0&&q.to===0).cell)
-  assert(!j.passage()&&check(j.interact()).cut&&wall().gate.open)
+  assert(!j.passage()&&check(interact()).cut&&wall().gate.open)
   through(0,0);through(56,1)
   reach(j.map.ports.find(q=>q.room===68&&q.to===0).cell)
   through(68,0)
@@ -388,10 +415,11 @@ function journey(mode,posternOnly=false){
   assert(s.node===527&&guardFights&&wins.roaming&&wins.fixed&&wins.lord===Number(challenge))
   assert.equal(!!s.bosses['0:43'],challenge)
   const core={mode,seed,wins:{...wins},frames,rests,guardFights,metres:round(metres),horizontal:round(planar),legs,refusals,passages:passages.slice(),disposals:disposals.slice()}
+  tape?.push(['core',s.zone,s.node])
   if(north().home)core.extended=extras()
-  return core
+  return finish(core)
 }
 for(const mode of process.argv[3]?[process.argv[3]]:['all-cards','challenge']){
   assert(['all-cards','challenge'].includes(mode))
-  console.log(JSON.stringify({...journey(mode),posternFirst:journey(mode,true)}))
+  console.log(JSON.stringify({...await journey(mode),posternFirst:await journey(mode,true)}))
 }

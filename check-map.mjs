@@ -59,6 +59,32 @@ try{
     await press($('#floors').getByText('B16',{exact:true}))
     await arrive(6,'悬梁桥')
     await page.keyboard.press('m')
+    // The preview towers and the stair under the bridge have adjacent
+    // room centres. A full-size touch target must fit on each local floor.
+    const cellar=await $('#floors [data-level]:not([data-level="null"])').evaluateAll(tabs=>{
+      const seen=[]
+      for(const tab of tabs){
+        tab.click()
+        const buttons=[...document.querySelectorAll('#rooms [data-room]:not(.remote)')]
+        const rects=buttons.map(b=>b.getBoundingClientRect())
+        buttons.forEach((b,i)=>{
+          const a=rects[i]
+          if(a.width<32||a.height<32||rects.slice(0,i).some(r=>
+            r.left<a.right&&a.left<r.right&&r.top<a.bottom&&a.top<r.bottom))
+            throw Error('Overlapping room '+b.title)
+          seen.push(+b.dataset.room)
+        })
+        for(const p of document.querySelectorAll('#rooms [data-deck]'))
+          if(p.style.display!=='none'&&!p.dataset.deck.split(' ').includes(tab.dataset.level))
+            throw Error('Wrong floor for cellar marker')
+      }
+      return [tabs.length,seen.sort((a,b)=>a-b)]
+    })
+    assert.deepEqual(cellar,[19,Array.from({length:143},(_,i)=>i)])
+    await press($('#landmarks [aria-controls=survey]'))
+    await press($('#survey g[data-focus="135"] text'))
+    assert.equal(await $('#rooms .located').getAttribute('data-room'),'135')
+    assert.equal(await $('#floors [aria-pressed=true]').innerText(),'7F')
     await press($('#regions').getByText('02',{exact:true}))
     const sheets=$('#floors [data-level]')
     assert.equal(await sheets.count(),14)

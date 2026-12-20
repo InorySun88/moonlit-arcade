@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
+import {cellarFloor} from './dist/cellar-floor.js'
+import {regions} from './dist/regions.js'
 import {rooms,doors} from './dist/avenue-plan.js'
 import area from './dist/area.json' with {type:'json'}
 import parts from './dist/sculta.json' with {type:'json'}
@@ -9,15 +11,20 @@ import {createYinling,portraitMaps} from './dist/yinling.js'
 import {buildVotives,votiveAt,framePrayer,prayerLight} from './dist/votive.js'
 
 let shrines=0
-for(const layout of [buildMap(area),buildMap({region:1,rooms,doors})]){
-  const lanterns=[],casts=new Set()
-  buildVotives({layout,lanterns,m:{},put:g=>casts.add(g)})
+for(const layout of [buildMap(area),buildMap({region:1,rooms,doors}),cellarFloor(regions[9])]){
+  const lanterns=[],casts=new Set(),proxies=new Map()
+  buildVotives({layout,lanterns,proxies,m:{},put:g=>casts.add(g)})
   layout.index()
   const sites=[...layout.zones.values()].filter(z=>['休息','入口'].includes(z.type))
   assert(sites.length>1&&casts.size)
+  if(layout.vintage){
+    assert.equal(sites.length,19)
+    assert.equal(proxies.size,casts.size)
+    for(const g of casts)assert(proxies.get(g).attributes.position.count<=g.attributes.position.count)
+  }
   assert.equal(lanterns.length,sites.length)
   for(const zone of sites){
-    const t=zone.shrine||zone.cells[0],a=votiveAt(zone)
+    const t=zone.shrine||zone.center||zone.cells[0],a=votiveAt(zone)
     assert(!layout.clear(a.x,a.z,.29,0,a.y),zone.name)
     for(let i=-30;i<=30;i++)assert(layout.clear(t.x,t.z+i*.1,.29,0,t.h),zone.name)
   }

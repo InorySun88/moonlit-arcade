@@ -416,7 +416,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       b.onpointerleave=b.onblur=note
       if(area.survey){
         const {x,z:top,w,d}=surveyFrame(area)
-        if(area.survey.plan){
+        if(area.survey.plan||area.vintage){
           if(z.kind==='core'){
             b.querySelector('small')?.remove()
             b.style.width='24px'
@@ -432,6 +432,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         const device=area.survey.devices.find(g=>g.id===z.id)
         if(device)icon('horn'+(device.open?' raised':''))
         if(z.caches?.some(trip.unopened))icon('cache')
+        if(area.vintage&&z.type==='休息')icon('votive')
+        if(area.vintage&&z.cells.some(t=>t.mirror||t.rear))icon('glass')
         if(area.cellarRear&&(area.cellarRear.host===z.id||area.cellarRear.high===z.id))icon('glass')
         if(trip.patrol(id,z))icon('sentry')
         if(area.ports.some(p=>p.room===z.id))mark({u:0,v:0,w:1,d:1},b,.9,.1,'gate')
@@ -474,13 +476,21 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       if(area.survey){
         container.classList.remove('avenue')
         container.style.aspectRatio=surveyFrame(area).w+'/'+surveyFrame(area).d
-        container.style.minWidth=container.style.maxWidth='1910px'
+        // On compact floors (the two mirror towers in particular) door,
+        // shrine and mirror centres can be just one bay apart. Keep the
+        // 32px buttons distinct without enlarging the whole-district map.
+        let width=1910
+        if(area.vintage&&!overview){
+          for(const z of rooms)for(const p of rooms)if(p.id<z.id)
+            width=Math.max(width,36*surveyFrame(area).w/Math.max(Math.abs(p.x-z.x),Math.abs(p.z-z.z)))
+        }
+        container.style.minWidth=container.style.maxWidth=Math.ceil(width)+'px'
         for(const b of container.querySelectorAll('button')){
           const remote=!matches(area.zones.get(+b.dataset.room))
           b.classList.toggle('remote',remote)
           b.hidden=remote
         }
-        if(area.survey.plan)for(const path of container.querySelectorAll('path[data-deck]'))
+        if(area.survey.plan||area.vintage)for(const path of container.querySelectorAll('[data-deck]'))
           path.style.display=level==null||path.dataset.deck.split(' ').includes(String(level))?'':'none'
         for(const path of container.querySelectorAll('path[data-focus]')){
           const remote=!matches(area.zones.get(+path.dataset.focus))

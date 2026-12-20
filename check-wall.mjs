@@ -460,10 +460,10 @@ function checkCellar(newRun,walk){
   }
   // A tower preview shares a sill, never a floor cell, with the rear
   // districts. Check the lower smuggler's stair against the waterway too.
-  for(const id of [5,10,11]){
+  for(const id of [0,1,5,10,11]){
     const other=j.area(id)
     for(const t of m.tiles.values()){
-      const q=other.at(t.x,t.z,t.h)
+      const q=other.at(t.x,id?t.z:t.z-433.2,t.h)
       if(q)assert(Math.abs(q.h-t.h)>=4.47,'Overlapping floors 03/'+t.id+' and '+id+'/'+q.id)
     }
   }
@@ -500,6 +500,26 @@ function checkCellar(newRun,walk){
   operate(pressure)
   assert(j.enter(point(tide.trigger),0).ok)
   assert(!j.interact().ok&&!j.passage())
+  // Opening both southern latches and the city gate still leaves a
+  // distinct visit requirement. Even with all three seals lit, coming
+  // down the clock lift to the back of the gate must not lift it.
+  const reverse=newRun(16,{...data})
+  reverse.begin()
+  const approach=t=>assert(reverse.enter(point(t),0)?.ok,'Gate '+reverse.state.zone+'/'+t.id)
+  approach(reverse.map.ports[0].cell)
+  through(reverse)
+  approach(reverse.map.curtain.gate.trigger)
+  assert(reverse.interact().cut)
+  assert.equal(reverse.tideReason(),'还需踏入凯旋大道')
+  through(reverse)
+  assert.equal(reverse.tideReason(),'')
+  for(const id of [2,3,4,7,11,5]){
+    approach(reverse.map.ports.find(p=>p.to===id).cell)
+    if(id===11)assert(reverse.interact().cut)
+    through(reverse)
+  }
+  approach(reverse.map.ports.find(p=>p.to===9).cell)
+  assert(!reverse.passage()&&!reverse.interact().cut&&!reverse.area(9).vintage.tide.open)
   const guard=(run,id,count)=>{
     const t=run.patrol(9,run.map.zones.get(id))
     assert(run.enter(point(t),0).ok)

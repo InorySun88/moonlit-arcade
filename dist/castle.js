@@ -791,6 +791,9 @@ export function buildCastle(scene,layout,kit,lights){
     const {g,mat}=group
     const obj=group.obj=new T.InstancedMesh(g,mat,0)
     obj.name='Castle masonry'
+    // All masonry uses world-space instance matrices. The batch transform
+    // stays at identity across the depth, reflection and colour passes.
+    obj.matrixAutoUpdate=obj.matrixWorldAutoUpdate=false
     obj.frustumCulled=false
     if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat))obj.layers.enable(1)
     if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)

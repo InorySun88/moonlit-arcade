@@ -19,7 +19,7 @@ export function buildCellar(parts){
   const service=workshop(parts)
   const lightSlate=cellarVault(parts,service)
   buildVotives(parts)
-  const lifts=layout.vintage.ladders.map(g=>hardware(parts,g))
+  const lifts=layout.vintage.ladders.map(g=>hardware(parts,g)),marks=[]
   furnish(parts,service)
   const pour=decanter(parts),lower=rift(parts,service)
   function seal(t,c){
@@ -51,17 +51,24 @@ export function buildCellar(parts){
       if(g===layout.vintage.tide){
         // The drop, road and crown light independently. The matching
         // prompt spells out precisely which conditions remain.
-        const {pressure,crossing}=layout.vintage
+        const {pressure,crossing}=layout.vintage,dim=new T.Color(brass)
+        const front=new T.Matrix4().makeRotationY(r).setPosition(x,y,z)
         for(const [i,condition] of [pressure,crossing,layout.avenue.outerGate].entries()){
           const u=(i-1)*1.15
           p(disc,m.plain,u,5.61,.74,.54,.54,1,iron)
           p(ring,m.bronze,u,5.61,.79,.53,.53,1.62,gold)
-          const lit=actor('逆潮闸 · 印记',x,y,z,r,condition,42,.5,(mat,t)=>mat.makeTranslation(0,0,.18*fade(t,0,1)))
-          const args=[u,i===1?5.61:5.23,.81,.288,i===1?.3:.76,.04]
-          const mark=[kit.wineDrop,kit.star,kit.crownMark][i]
-          p(mark,m.bronze,...args,brass)
-          args[2]=.71
-          lit(mark,m.glow,...args,ice)
+          // An unlit badge and its lit face never need to be drawn together.
+          const mark=moving(scene,[kit.wineDrop,kit.star,kit.crownMark][i],m.bronze,brass,'逆潮闸 · 印记')
+          const y0=i===1?5.61:5.23
+          const local=new T.Matrix4().makeScale(.288,i===1?.3:.76,.04).setPosition(u,y0,.81)
+          place(mark,local.premultiply(front))
+          marks.push(pos=>{
+            mark.visible=!stage.value&&(!pos||(pos.x-x)**2+(pos.y-y)**2+(pos.z-z)**2<42**2)
+            if(!mark.visible||condition.open===(mark.material===m.glow))return
+            mark.material=condition.open?m.glow:m.bronze
+            mark.setColorAt(0,condition.open?ice:dim)
+            mark.instanceColor.needsUpdate=true
+          })
         }
       }
     }
@@ -112,6 +119,7 @@ export function buildCellar(parts){
   return (dt,pos)=>{
     move(dt,pos,stage.value);pour(dt,pos);lower(dt,pos)
     for(const lift of lifts)lift(dt,pos)
+    for(const update of marks)update(pos)
   }
 }
 

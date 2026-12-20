@@ -50,7 +50,7 @@ function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath,show=
     if(bridge||!show(cell.zone)||!show(other.zone))continue
     const u=cell.u+.5-nz*.5,v=cell.v+.5+nx*.5
     const tone=gate&&!gate.open?'#e64d47':stair?'#ee955f':'#fff5da'
-    const level=area.survey?.plan?' data-deck="'+(cell.step?other:cell).zone.level+'"':''
+    const level=area.survey?.plan||area.vintage?' data-deck="'+(cell.step?other:cell).zone.level+'"':''
     doors.push(`<path${level} stroke="${tone}" d="M${u-.3*nx} ${v-.3*nz}l${.6*nx} ${.6*nz}"/>`)
   }
   return `<g transform="matrix(0 ${-size} ${size} 0 ${left-46.5*size} ${bottom+size/2})">
@@ -154,18 +154,18 @@ export function cellarDiagram(area,here,overview=false){
   svg+='<g pointer-events="none">'
   for(const s of area.steps){
     const end={x:s.x-s.dx*s.length,z:s.z-s.dz*s.length}
-    const decks=area.survey.plan?' data-deck="'+[1+Math.round(s.h/rise),1+Math.round(s.base/rise)].join(' ')+'"':''
+    const decks=area.survey.plan||area.vintage?' data-deck="'+[1+Math.round(s.h/rise),1+Math.round(s.base/rise)].join(' ')+'"':''
     svg+='<path'+decks+' d="'+line(s,end)+'" stroke="#aa4d38" stroke-width="5.4" stroke-dasharray="1.5 1.6"/>'
   }
   for(const e of area.arches){
     const closed=e.gate&&!e.gate.open
     if((area.survey.plan||area.vintage)&&closed&&!e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#f54d50" stroke-width="5"/>'
-    if(e.bridge)svg+='<path d="'+line(e.cell,e.other)+'" stroke="#ffe9ac" stroke-width="6" '+(closed?'stroke-dasharray="4 4"':'')+'/>'
-    if(e.bridge&&closed)svg+='<rect x="'+(e.x-3)+'" y="'+(e.z-3)+'" width="6" height="6" fill="#fe5a53" stroke="#121423"/>'
+    if(e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#ffe9ac" stroke-width="6" '+(closed?'stroke-dasharray="4 4"':'')+'/>'
+    if(e.bridge&&closed)svg+='<rect data-deck="'+e.cell.zone.level+'" x="'+(e.x-3)+'" y="'+(e.z-3)+'" width="6" height="6" fill="#fe5a53" stroke="#121423"/>'
   }
   if(area.vintage)for(const g of [...area.vintage.mirrors,area.vintage.home]){
-    for(const t of [g.origin,g.landing])svg+='<path d="M'+point(t)+'m0 -6l5 6-5 6-5-6Z" fill="'+(t.mirror?.gate?.open===false?'#ea9872':'#86fcff')+'" stroke="#111927" stroke-width="2"/>'
-    if(g.ladder)svg+='<path d="'+line(g.ladder.foot,g.ladder.trigger)+'" stroke="'+(g.ladder.open?'#ffe9ac':'#fe5a53')+'" stroke-width="5" stroke-dasharray="2 1"/>'
+    for(const t of [g.origin,g.landing])svg+='<path data-deck="'+t.zone.level+'" d="M'+point(t)+'m0 -6l5 6-5 6-5-6Z" fill="'+(t.mirror?.gate?.open===false?'#ea9872':'#86fcff')+'" stroke="#111927" stroke-width="2"/>'
+    if(g.ladder)svg+='<path data-deck="'+g.ladder.foot.zone.level+' '+g.ladder.trigger.zone.level+'" d="'+line(g.ladder.foot,g.ladder.trigger)+'" stroke="'+(g.ladder.open?'#ffe9ac':'#fe5a53')+'" stroke-width="5" stroke-dasharray="2 1"/>'
   }
   svg+='</g>'
   if(overview){

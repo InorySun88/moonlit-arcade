@@ -448,7 +448,7 @@ async function boot(){
       if(id===3&&t.j===34&&t.i<=-2&&t.i>=-5)
         return sight('Look up','仰望悬槽梁',V(t.x,t.h+1.77,t.z-3.4),map.zones.get(121).center)
       if(id===101&&t===t.zone.center)
-        return sight('Look beneath','俯看断桥',V(t.x+.03,t.h+1.87,t.z-8.9),map.zones.get(104).center)
+        return sight('Look beneath','俯看断桥',V(t.x+4.4,t.h+1.8,t.z-2.8),map.zones.get(104).center)
     }
     if(map.vintage&&[27,30,59,131,139].includes(id)){
       const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410,131:232,139:410}[id]]
@@ -1234,7 +1234,7 @@ async function boot(){
         const t=map.at(player.x,player.z,player.y)
         let target,nearest=Infinity
         for(const [c,path] of wallDirections(map,t)){
-          if(c!==(c.zone.center||c.zone.cells[0])||!['入口','休息'].includes(c.zone.type))continue
+          if(c!==(c.zone.shrine||c.zone.center||c.zone.cells[0])||!['入口','休息'].includes(c.zone.type))continue
           const d=path.metres??path.steps*span
           if(d<nearest){target=c;nearest=d}
         }

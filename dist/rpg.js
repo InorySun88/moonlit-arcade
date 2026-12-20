@@ -536,7 +536,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return '先步行挑战守关首领'
     const p=passage()
     if(p?.to===id&&(p.end?p.end===target:next.ports.some(q=>q.to===s.zone&&q.cell===target&&q.room===p.dest)))return ''
-    // A tower preview is still an Avenue room. Neither that visit nor a
+    // The preview is part of the district with the mirror. Neither that visit nor a
     // lowered rope can stand in for reaching the Keep / Clock Tower proper.
     const from=map.zones.get(s.node)?.outpost,to=target.zone?.outpost
     if(from!==to&&(from||to))return '请走对应镜门，南扉只能从塔内开闩'
@@ -656,7 +656,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(tower&&!(s.roomExploration.towerLifts&1<<tower))return tower
   }
   const lockedExit=()=>map.ports.some(p=>p.cell===location&&chapterBlocks(p.to))
-  const atVotive=()=>s.safe&&!!location&&(map.vintage||(map.avenuePlan?location===location.zone.shrine:map.curtain&&location===location.zone.cells[0]))
+  const atVotive=()=>s.safe&&!!location&&(map.vintage?location===location.zone.center:
+    map.avenuePlan?location===location.zone.shrine:map.curtain&&location===location.zone.cells[0])
   const atLadder=()=>location?.ladder||(map.curtain||map.avenuePlan)?.ladders.find(g=>location===g.trigger||location===g.foot)
   function rearExit(){
     const g=location?.rear
@@ -808,7 +809,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(g&&map.vintage){
       const {tide,pressure}=map.vintage
-      if(g===tide&&tideReason())return {ok:false,reason:tideReason()+'。南侧蓝灯东边的回水镜可回折桥门。'}
+      const reason=g===tide&&tideReason()
+      if(reason)return {ok:false,reason:reason+'。南侧蓝灯东边的回水镜可回折桥门。'}
       g.open=true
       s.roomExploration.cellar=(s.roomExploration.cellar||0)|g.bit
       save()

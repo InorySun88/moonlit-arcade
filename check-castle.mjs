@@ -718,8 +718,10 @@ function campaign(newRun,world,slot){
         if(['开启宝箱','触碰祭坛','向圣像祈祷 · 存档'].includes(j.prompt())&&s.checkpoint.node!==t.id)assert(j.interact().ok)
       }
       const outpost=map.zones.get(s.node).outpost
-      assert(j.enter(point(outpost.landing),0)?.ok)
-      go(id,outpost.origin)
+      if(outpost){
+        assert(j.enter(point(outpost.landing),0)?.ok)
+        go(id,outpost.origin)
+      }
     }
     if(!id){
       const w=map.curtain

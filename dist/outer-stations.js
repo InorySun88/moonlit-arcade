@@ -764,4 +764,10 @@ export const spacing={
   300:{brazier:monument,flagstone:work,arrow:work},
   301:{shutter:wide,lantern:wide,arrow:work},
   302:{crescent:wide,phase:wide,pennant:wide},
+  303:{crystal:monument,telescope:monument,sphere:monument},
+  304:{window:wide,phase:wide,chain:wide},
+  305:{basin:monument,rose:wide,crystal:monument},
+  306:{bat:wide,rib:wide,wing:wide},
+  307:{pinnacle:wide,vane:work,rib:wide},
+  308:{'0N':flank,ruin:wide},
 }

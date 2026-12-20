@@ -54,7 +54,8 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       // Fill only exposed parapets, never the gate to a neighbouring room.
       const colonnade=open&&!other&&(
         [164,167,170,173,176,178,188,189,195,197,273,274,275,279,281,282,285,287].includes(t.id)||
-        t.id>=291&&t.id<=302||
+        t.id>=291&&t.id<=305||t.id===308||
+        t.id===306&&edge==='E'||
         // The moon crossing already has a staggered screen on each side.
         t.id===278&&(edge==='N'?bay>=3:bay<4)||
         t.id===284&&(edge==='N'?bay<1||bay>3:bay<5||bay>8)||
@@ -106,7 +107,7 @@ export function dressOuterWall(parts){
   const rooms=new Map(Object.keys(stations).map(id=>[+id,roomBays(id)]))
   dressReveals(parts,rooms,fitting)
   const island={width:3.08,depth:3.08,limit:1.53}
-  const medallions={83:1.507,237:3.871,250:4.289,252:3.132,254:3.526,261:3.951,267:3.238,268:2.165}
+  const medallions={83:1.507,237:3.871,250:4.289,252:3.132,254:3.526,261:3.951,267:3.238,268:2.165,305:3.064}
   const gusts={165:10.813,168:12.514,178:5.969,231:11.128,294:3.752}
   const hoop=new T.RingGeometry(.98,1.02,40)
   const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
@@ -335,7 +336,7 @@ export function dressOuterWall(parts){
           q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
         }
       }
-      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301].includes(id)){
+      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307].includes(id)){
         const q=front(put,cx,t.h,cz)
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -381,6 +382,13 @@ export function dressOuterWall(parts){
         }
       }
       if(motif==='star'){
+        if(id===304)for(const s of sides){
+          face(parts.cube,m.bronze,s*19.4,.024,0,33.983,.006,.046,gold,0,0,0,45)
+          for(let j=1;j<=4;j++){
+            face(k.star,m.bronze,s*7.6*j,.032,0,.565,.877,.059,silver,0,-PI/2,0,42)
+            face(hoop,m.bronze,s*7.6*j,.025,0,.683,.683,1,gold,0,-PI/2,0,40)
+          }
+        }
         if(id===284){
           for(const s of sides){
             face(parts.cube,m.bronze,0,.023,s*1.458,75.31,.009,.046,gold,0,0,0,42)

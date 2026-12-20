@@ -1680,6 +1680,49 @@ export function outerWest(parts){
     arch(face(57,deck+4.115,z),6.488,5.283,.512)
     drop(p,0,9.117,.131,4.843,ice,1.411)
   }
+  // The ivory ribs rise from the bat gate's two existing piers. Keep
+  // the hanging ice drop and the full headroom of the stair approach.
+  const tusk=rings([[0,.307,.257,0,0],[.58,.373,.273,0,.091],[2.1,.261,.222,0,.77],
+    [3.495,.182,.181,0,2.492],[4.218,.078,.091,0,4.508],[4.437,.003,.003,0,5.621]],11,21)
+  for(const s of sides){
+    const p=face(57,deck,-323+s*10.873)
+    for(const t of sides)for(let j=-1;j<=1;j++){
+      const x=t*7.056,z=.906*j
+      p(tusk,m.edge,x,3.053,z,1-j*.083,1-j*.11,1,bone,114,t>0?PI:0)
+      p(kit.abacus,metal,x,3.041,z,.418,.468,.413,bronze,68)
+      p(kit.abacus,metal,x-t*.067,3.667,z,.391,.153,.394,gold,67)
+      if(j)for(const h of [2.977,3.438])p(cube,metal,t*7.281,h,z*.5,.456,.143,1.153,iron,72)
+    }
+  }
+  // A red double-pitched roof caps the four bays of the return bridge.
+  // Its posts spring from the rail ends, leaving both doorways open.
+  {
+    const [x,y,z]=centre(307),p=face(x,y,z)
+    const pitch=Math.atan2(3.367,4.024),length=Math.hypot(3.367,4.024)
+    p(cube,metal,0,10.846,0,30.79,.231,.339,bronze,123)
+    for(const s of sides){
+      p(cube,m.edge,0,9.122,s*2.018,30.6,.277,length,blood,198,0,s*pitch)
+      p(cube,m.edge,0,7.335,s*3.786,30.513,.406,.494,slate,145)
+      p(cube,metal,0,7.166,s*3.965,30.533,.099,.191,gold,84)
+      for(let i=-8;i<=8;i++){
+        const u=i*1.9
+        p(cube,metal,u,9.29,s*2.007,i%4?.074:.194,.111,length,bronze,103,0,s*pitch)
+        if(i%4)continue
+        p(kit.clusteredPier,m.edge,u,1.087,s*3.765,.243,6.252,.234,ash,107)
+        for(const h of [1.207,4.898,6.933])p(kit.abacus,metal,u,h,s*3.768,.313,.201,.313,gold,73)
+        point(p,u,7.46,s*3.753,.487,2.121,slate,129)
+        if(s>0)continue
+        const q=face(x+u,y,z,PI/2)
+        q(kit.archivolt,m.edge,0,3.142,.193,3.661,5.311,.381,stone,136)
+        q(kit.giltRib,metal,0,3.165,.218,3.656,5.339,.029,gold,98)
+        q(kit.giltRib,metal,0,3.165,-.188,3.656,5.339,.029,gold,98)
+        if(i%8===0){
+          drop(q,0,8.378,0,1.431,lamp,.837)
+          q(kit.moon,metal,0,9.233,.041,.669,.669,.614,gold,101,0,0,-.815)
+        }
+      }
+    }
+  }
   // Two separate descents to the south lower court. The nearer one
   // carries a hand-bent iron windscreen while the other is canvas-covered.
   drape(-209.549,H(288),-273.6,PI/2,22.187,8.196,ink)

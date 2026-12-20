@@ -807,8 +807,14 @@ async function boot(){
         else if(zone.type==='休息')aim=-PI/2
       }
       if(!cell&&area.avenuePlan){
-        cell=area.avenuePlan.seals.find(g=>g.a===zone.id)?.trigger||zone.cells.find(t=>t.mirror)||zone.shrine||zone.center
-        if([80,81].includes(zone.id)){
+        const latch=area.avenuePlan.seals.find(g=>g.a===zone.id)
+        const rise=zone.type==='楼梯'&&zone.cells.find(t=>t.steps?.some(s=>s.base===t.h))
+        cell=latch?.trigger||zone.cells.find(t=>t.mirror)||zone.shrine||rise||zone.center
+        if(latch)aim=Math.atan2(latch.back.x-cell.x,cell.z-latch.back.z)
+        else if(rise){
+          const step=rise.steps.find(s=>s.base===rise.h)
+          aim=Math.atan2(step.dx,-step.dz)
+        }else if([80,81].includes(zone.id)){
           const tower=towerSite(area,zone.id===80)
           aim=Math.atan2(tower.x-cell.x,cell.z-tower.z)
         }else if(zone.id===86||zone.id===87)aim=zone.id===86?-PI/2:PI/2
@@ -816,7 +822,11 @@ async function boot(){
         else if(zone.shrine&&!entry)aim=-PI/2
         else if([205,224,260].includes(zone.id))aim=-PI/2
         else if([213,227,254].includes(zone.id))aim=PI/2
-        else if(zone.district===0||zone.id===78)aim=0
+        else if(zone.district===0||[45,46,47,78,172].includes(zone.id))aim=0
+        else if(chart.open&&preview()&&!area.ports.some(p=>p.room===zone.id)){
+          mount(area)
+          if(zone.fittingYaw!=null)aim=zone.fittingYaw-.26
+        }
       }
       cell??=zone.cells[0]
       if(zone.type==='主Boss'&&zone.w>2&&cell===zone.cells[0])cell=zone.cells.at(-1-zone.d)

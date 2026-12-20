@@ -4,6 +4,8 @@ import {front} from './outer-gate.js'
 import {wallFittings} from './outer-fittings.js'
 import {buildVotives} from './votive.js'
 import {ruby,overflow} from './cellar-decanter.js'
+import {arcades} from './cellar-arcade.js'
+import {inlays} from './cellar-inlay.js'
 import {workshop} from './cellar-workshop.js'
 import {banquet} from './cellar-banquet.js'
 import {stores} from './cellar-stores.js'
@@ -51,7 +53,8 @@ const stock={
 // the very edges used by collision, including the flights below street level.
 function precinct(parts,service){
   const {layout,m,kit:k,box,put,cube,cap,drum,disc,ring,arch,lanterns,candles}=parts
-  const build=wallFittings(parts),bays=new Map()
+  const build=wallFittings(parts),bays=new Map(),vaultWall=arcades(service)
+  const brocade=new Set([29,46,63,64,206,218,239,240,249,251,255,258,259,261])
   const column=(p,x,y,z,r,h)=>{
     p(k.clusteredPier,m.edge,x,y,z,r,h,r,ash,0,0,0,58)
     p(k.abacus,m.edge,x,y,z,r*1.3,.41,r*1.3,bone)
@@ -69,7 +72,7 @@ function precinct(parts,service){
     if(e.stair){
       // Step the ceiling with the stairs. Close the gap between consecutive
       // vaults without placing a wall across the rising half of a tread.
-      if(a.district===4||b.district===4){
+      if(a.district===4||b.district===4||a.inside&&b.inside){
         const low=roof(cell.h<other.h?a:b)-4.48,high=roof(cell.h>other.h?a:b)
         p(cube,m.stone,0,(low+high)/2,0,7.63,high-low+.13,.47,slate)
         p(cube,m.edge,0,low,0,7.63,.33,.69,ash)
@@ -154,7 +157,15 @@ function precinct(parts,service){
         column(q,-3.39,0,.37,.32,H-.42)
         q(cube,m.trim,0,.36,.394,7.61,.69,.18,ash)
         q(cube,m.bronze,0,.718,.479,7.61,.078,.11,brass)
-        if(H>5.8){
+        if(zone.district===4&&zone.inside&&H>=6.8){
+          // Receiving rooms are lower than 03's vaults. Compress the ribs,
+          // but keep the width, floor line and bottle racks at the same scale.
+          const fit=(g,m,x,y,z,w,h,d,...args)=>q(g,m,x,y*.76,z,w,h*.76,d,...args)
+          const rich=brocade.has(t.id),deep=t.h<-36
+          const style=rich?(nz?(deep?'choir':'rose'):'royal'):
+            deep?'banner':nz?'panels':'lancets'
+          vaultWall(fit,style,25,0xffffff,nz===0,null,rich||deep)
+        }else if(H>5.8){
           const lit=(t.u+2*t.v+t.id)%3!==0,rich=t.id%4===0||zone.type.includes('Boss')
           q(k.ogive,lit?(zone.district===2||zone.district===6?m.glass:m.ruby):m.plain,0,sill,.414,1.48,H-1-sill,.1,lit?bone:iron,0,0,0,67)
           q(k.archivolt,m.edge,0,sill,.533,1.54,H-1-sill,.19,ash,0,0,0,65)
@@ -219,6 +230,9 @@ function precinct(parts,service){
     const count=Math.min(own.length+extra.length,list.length)
     for(let i=0;i<count;i++){
       const {x,z,r,t,nx,nz}=list[(Math.floor(i*list.length/count)+id)%list.length]
+      // Title tours look at the actual first fitting, even when a later
+      // doorway changes which stretch of wall is available.
+      if(i===0)a.fittingYaw=Math.atan2(x-a.center.x,a.center.z-z)
       let size,scale
       if(i<own.length){
         const item=build(own[i])
@@ -527,7 +541,21 @@ function rites({layout,put,box,m,kit:k,cube,plane,drum,disc,ring,candles,roses,l
   for(const z of [-125.4,-133])box(144.4,6.13,z,39.61,.86,.84,m.edge,iron,0,148)
 }
 
-function libations({layout,m,kit:k,cube,put,box,drum,disc,arch,ring,lanterns},{underfoot}){
+function libations({layout,m,kit:k,cube,plane,put,box,drum,disc,arch,ring,lanterns},service){
+  const {floor,underfoot}=inlays(service)
+  for(const a of layout.zones.values()){
+    if(a.district!==4||!a.inside||a.id===46)continue
+    const funeral=a.height<-36,press=a.height<-22&&!funeral
+    const cloth=funeral||a.shrine||[64,206,218,239,240].includes(a.id)
+    if(!cloth&&!press)continue
+    const across=a.d>a.w
+    for(const t of a.cells){
+      if(t.cut||(across?t.u!==a.center.u:t.v!==a.center.v))continue
+      const p=front(put,t.x,t.h,t.z,across?PI/2:0)
+      if(cloth)p(plane,underfoot(m.carpet),0,.009,0,5.86,7.6,1,funeral?0x650e2a:wine,0,-PI/2,0,36)
+      floor((g,m,...args)=>p(g,underfoot(m),...args),0,cloth?'velvet':'wave',t===a.center&&!a.shrine,false,false)
+    }
+  }
   // Red and gold freight rails lead between the intake, well and north exit.
   for(const id of [202,203,205,29,206,207,208,66]){
     const a=layout.zones.get(id)

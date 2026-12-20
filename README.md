@@ -1,4 +1,4 @@
-# 月蚀迷城 · 城堡十三区 3D
+# 月蚀迷城 · Eclipse Saga · 城堡十三区 3D
 
 已批准的[城堡 13 区设计](design/README.md)包含[平面图与 3D 方位对照](design/castle-atlas.html)。下文记录当前可玩版本。
 

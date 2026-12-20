@@ -70,8 +70,11 @@
   .selectSong span span{font-size:.72rem}
   #songTitle{font-size:1.4rem}
 }
-@media(max-width:510px){
-  [data-view=title] .brand span{display:none}
+@media(max-width:510px),(max-width:760px) and (max-height:360px) and (orientation:landscape){
+  [data-view=title] .brand span{position:absolute;top:calc(100% + .35rem);left:0}
+}
+@media(max-width:760px) and (max-height:360px) and (orientation:landscape){
+  [data-view=title] .brand span{left:auto;right:0}
 }
 @media(max-width:650px),(max-height:580px){
   .musicHead{padding:.3rem .6rem .3rem 1rem;gap:.55rem}

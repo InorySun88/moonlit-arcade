@@ -1,0 +1,70 @@
+# 狮誓 · 藤乃　FUJINO
+
+《月蚀迷城》　｜　友方 NPC　｜　26 岁　｜　狮誓流大剑使
+
+[完整设定图 · 10488 × 6098](fujino-sheet.png)　·　[预览 · 4200 × 2442](fujino-sheet.jpg)　·　[持剑正面原图](fujino-front.png)
+
+[![藤乃角色设定全图，含三视图、服装、表情、装备和色板](fujino-sheet.jpg)](fujino-sheet.png)
+
+## 性格
+
+藤乃说话轻，爱开一本正经的玩笑。她越生气，礼数越周全。银绫看到她收起笑容、郑重行礼，就知道该给她腾出挥剑的地方。
+
+她曾在凯旋大道负责断后。每回过桥，谁丢了盾，谁伤了腿，她都记得清清楚楚。可轮到清点人数，她总漏掉自己。求援是她最不擅长的事。
+
+## 与银绫并肩作战
+
+藤乃擅长用狮誓流的金垒挡住重击，反击时震开整排敌人的盾。她以剑尖轻点地面为号，银绫从她披甲的右肩后切入，赶在敌人站稳前拔刀。
+
+两人在凯旋大道的收旗池相识。最初藤乃总把银绫护在身后。直到银绫折返接替她断后，她才慢慢习惯把自己的安危也交给同伴。
+
+## 造型基准
+
+- 紫黑高马尾，右鬓垂着藤花。细红椭圆镜框下是琥珀色双眼，左眼下有一颗小痣。她习惯用左手食指推镜框。
+- 象牙白交领绸缎收进黑金束腰。右肩至指尖覆狮首重甲，左臂是绣金宽袖，左手露出。腰结、金穗和长裙片上的藤花都在本人左侧。
+- 大剑以狮首为护手，长柄可容双手，深色剑脊两侧是宽阔的银刃。待机时右手握柄，剑尖朝下触地。护手的一端朝向玩家，正面看到窄刃，右侧面能看到狮首和宽刃。迎击时双手握剑。
+
+## 三维模型
+
+[离线预览](model/viewer.html)　·　[完整模型 GLB](model/Fujino.glb)　·　[Sculta 金属件](model/Fujino.sculta)　·　[头肩四视图](model/fujino-profile.jpg)
+
+用支持 WebGL 2 的浏览器打开下载到本地的 [viewer.html](model/viewer.html)，就能从七个镜头查看藤乃。预览内嵌完整模型，支持旋转、缩放、持剑与空手切换、播放待机。
+
+[![持剑正面、持剑右侧和空手背面，附眼镜和狮首护手细节](model/fujino-3d.jpg)](model/fujino-3d.jpg)
+
+后脑的发束从后颈和耳后向上收进高马尾。藤花垂在右耳后方，镜腿从鬓角露出。右肩护甲的狮首朝外，左肩与宽袖分开活动。
+
+[![左侧、右侧、右前和右后四个角度的发型与肩甲](model/fujino-profile.jpg)](model/fujino-profile.jpg)
+
+持剑原画和 A07 展示大剑宽面。模型待机时，剑绕竖直的握柄转过 90°，保持剑尖着地。模型的左手自然垂下，方便看清眼镜和绣金宽袖。
+
+### 模型文件
+
+- [Fujino.glb](model/Fujino.glb) 使用米制、Y 轴向上、正面朝 +Z。模型含 35 个关节、10 张内嵌贴图和 775,460 个三角面。大剑节点 `Lionheart` 连接在右手，持剑和空手待机各为 5 秒循环，包含眨眼、呼吸和衣发摆动。
+- [Fujino.sculta](model/Fujino.sculta) 是剑身、护手、握柄、剑首、右臂甲片、护胫和靴跟的 17 件金属部件，单位为厘米。[金属件生成脚本](model/sculta.mjs) 通过 Sculta 严格检查后，将其装入[角色模型](model/fujino.mjs)。骨架、面部和手指沿用项目的[银绫](../../../dist/yinling.js)建模基础。
+- [构建脚本](model/build.mjs) 会检查金属件、网格、蒙皮和两套待机动作，按每秒 60 帧核对剑尖位置及护手方向，并用 Khronos glTF Validator 验证导出文件。重建命令为 `cd design/characters/fujino/model && npm install && npm run build`，使用 Node.js 22.12 及以上版本。macOS 下会用系统的 sips 压缩内嵌贴图，其他系统保留 PNG。
+
+当前交付为独立角色资产，游戏场景和战斗逻辑保持原样。
+
+## 分件索引
+
+持剑正面原图和人设已通过。三视图统一采用无剑站姿。侧面、背面与原图遮挡处的结构依据正面推定，方位以藤乃自身为准。
+
+| 类别 | 独立原图 |
+| --- | --- |
+| 三视图 | [V01 正面](studies/v01-front.png) · [V02 右向侧面](studies/v02-profile.png) · [V03 背面](studies/v03-back.png) |
+| 服装分解 | [C01 交领束腰](studies/c01-bodice.png) · [C02 狮甲与宽袖](studies/c02-sleeves.png) · [C03 藤花长摆裙](studies/c03-skirt.png) · [C04 鎏金战靴](studies/c04-boots.png) |
+| 表情设定 | [E01 平静](studies/e01-calm.png) · [E02 迷茫](studies/e02-confused.png) · [E03 痛苦](studies/e03-pain.png) · [E04 悲伤](studies/e04-sorrow.png) · [E05 戒备](studies/e05-guarded.png) · [E06 震惊](studies/e06-shock.png) · [E07 歉疚](studies/e07-remorse.png) · [E08 释然](studies/e08-relief.png) |
+| 配饰与武器 | [A01 垂藤发簪](studies/a01-wisteria.png) · [A02 绯红眼镜](studies/a02-glasses.png) · [A03 紫晶立领](studies/a03-collar.png) · [A04 紫晶耳坠](studies/a04-earrings.png) · [A05 金绳腰结](studies/a05-obi.png) · [A06 金扣腿带](studies/a06-bands.png) · [A07 狮首大剑](studies/a07-greatsword.png) |
+
+## 色彩基准
+
+| 紫黑发 | 绯红镜框 | 琥珀瞳 | 绀紫绸 | 藤花 | 鎏金 |
+| --- | --- | --- | --- | --- | --- |
+| `#342136` | `#8F202B` | `#DF9E54` | `#522F56` | `#CFA2D9` | `#D4A56D` |
+
+色样从持剑原图与平静表情取样，采用 sRGB。插画由内置 imagegen 绘制。[参考与生成提示词](prompts.md)
+
+## 持剑正面
+
+![藤乃持剑正面原图](fujino-front.png)

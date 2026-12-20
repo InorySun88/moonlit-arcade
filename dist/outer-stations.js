@@ -495,9 +495,9 @@ export const stations={
   523: 'drop blackseal0S cask11N shrine2S blackseal9N cask1S shrine3S blackseal4W', // 黑蜡陈酿
   524: 'drop gutter3N pump0W chain1S', // 北引水廊
   525: 'moon chalice6W ruin2S shrine8N chalice0S ruin3W', // 残杯祭所
-  526: 'drop rib2E basin6W rose8E rib0S basin5E', // 藻骨坑
-  527: 'drop portcullis1S wheel4W pump3E portcullis0W wheel2W', // 水脉沉闸
-  528: 'path cask6N wheel1E arrow2W cask7N wheel3E', // 运酒旋阶
+  526: 'drop ribwall2E basin6W bower8E rib0S basin5E', // 藻骨坑
+  527: 'drop portcullis1S flywheel4W pump3E portcullis0W flywheel2W', // 水脉沉闸
+  528: 'path cask6N flywheel1E arrow2W cask7N flywheel3E', // 运酒旋阶
   529: 'path bench2W cask3E ruin2W', // 碎橡木台
   530: 'path well1E winch5E arrow2W well3E', // 斜井
   531: 'runner eagle1S chart3E seal1S', // 鹰纹税卡
@@ -985,4 +985,11 @@ export const spacing={
   521:{'0W':{...work,u:1.21},'0S':{...work,u:-1.192},'8W':{...work,u:-1.027},'11E':{...work,u:1.158},cask:monument,hourglass:work,shelf:wide},
   522:{'2W':{...work,u:-1.162},'2N':{...work,u:1.179},bottles:wide},
   523:{blackseal:wide,cask:monument,shrine:wide},
+  524:{gutter:wide,pump:work,chain:wide},
+  525:{chalice:monument,ruin:work,shrine:wide},
+  526:{ribwall:wide,basin:monument,bower:wide},
+  527:{portcullis:wide,flywheel:wide,pump:work},
+  528:{cask:monument,flywheel:work,arrow:wide},
+  529:{'2W':{...work,width:2.262,u:[-1.428,1.007]},cask:monument},
+  530:{well:monument,winch:wide,arrow:wide},
 }

@@ -51,11 +51,12 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       // Keep the distant lit windows and the clock dial in the lookout frame.
       if((t.id===232||t.id===500)&&slot==='10N')continue
       if(t.id===521&&edge==='N')continue // Seven vintages already line this wall.
+      if(t.id===525&&slot==='7N'||t.id===527&&edge==='N'||t.id===529&&edge==='N')continue
       const key=rooms.get(t.id).bays.get(slot)?.[0]
       // In the wine shafts a higher adjoining landing can share one solid
       // wall all the way up to the lower room's ceiling.
       const cellar=t.id>=452&&t.id<=486&&t.zone.grotto||t.id===471&&edge==='W'||
-        t.id>=512&&t.id<=523&&(t.zone.grotto||t.zone.inside)
+        t.id>=512&&t.id<=530&&(t.zone.grotto||t.zone.inside)
       const low=t.h<h&&!(cellar&&t.h===base&&block.top>=8.93)
       const open=!low&&block.top<=1.2
       // The customs walk and rain galleries have continuous open arcades.
@@ -90,7 +91,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
         }
       }
       const trim=frames.get(key)
-      const wineCellar=cellar&&![461,465,486,515].includes(t.id)
+      const wineCellar=cellar&&![461,465,486,515,524,526,527,530].includes(t.id)
       const vault=(cellar||t.id>=439&&t.id<=451)&&!open&&!low
       const frame=vault?(wineCellar?'winevault':'saltvault'):pressShaft?'vineyard':colonnade&&(!trim||trim==='gallery'||trim==='rig')?'loggia':trim
       if(!frame)continue
@@ -156,7 +157,8 @@ export function dressOuterWall(parts){
     461:3.082,462:3.453,465:2.341,466:3.619,469:2.976,470:3.253,473:3.852,482:2.052,486:2.414,
     489:2.128,491:2.372,493:1.489,494:3.106,497:2.267,498:3.312,499:1.589,500:3.476,
     502:2.472,503:1.412,504:3.832,506:3.379,510:2.662,
-    514:2.553,516:2.337,518:2.203,519:1.237,521:2.764,523:2.716}
+    514:2.553,516:2.337,518:2.203,519:1.237,521:2.764,523:2.716,
+    524:2.619,525:3.316,526:2.808}
   const gusts={165:10.813,168:12.514,178:5.969,231:11.128,294:3.752,439:5.617,487:2.629,489:4.341}
   const hoop=new T.RingGeometry(.98,1.02,40)
   const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
@@ -397,7 +399,7 @@ export function dressOuterWall(parts){
           }
         }else{
           q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
-          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352,362,363,374,415,420,424,433,435,438,441,443,445,449,451,454,458,460,463,467,468,471,472,474,475,476,477,478,481,483,485,488,495,496,501,505,507,509,512,515,520,522].includes(id)){
+          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352,362,363,374,415,420,424,433,435,438,441,443,445,449,451,454,458,460,463,467,468,471,472,474,475,476,477,478,481,483,485,488,495,496,501,505,507,509,512,515,520,522,528,529,530].includes(id)){
             for(const s of sides)for(const j of sides){
               q(parts.cube,m.bronze,j*.552,.024,s*.552,.037,.007,1.536,gold,-s*j*PI/4,0,0,31)
             }
@@ -586,7 +588,7 @@ export function dressOuterWall(parts){
           q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
         }
       }
-      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420,421,424,426,429,433,438,441,445,449,451,454,458,463,467,468,471,472,474,475,476,477,478,481,483,485,488,492,496,501,505,507,509,515,520,522].includes(id)){
+      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420,421,424,426,429,433,438,441,445,449,451,454,458,463,467,468,471,472,474,475,476,477,478,481,483,485,488,492,496,501,505,507,509,515,520,522,528,529].includes(id)){
         const q=front(put,cx,t.h,cz+(id===324?2.842:0))
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -767,7 +769,7 @@ export function dressOuterWall(parts){
         p(petals,m.bronze,0,.037,0,.761,.761,1,wine,PI/8,-PI/2,0,31)
         p(k.sun,m.bronze,0,.044,0,.349,.349,.051,gold,0,-PI/2,0,31)
       }else if(motif==='drop'){
-        if([315,319,320,326,336,337,341,354,358,359,367,368,372,375,377,378,381,386,401,406,409,412,422,425,452,453,455,456,457,466,469,502,514,523].includes(id)){
+        if([315,319,320,326,336,337,341,354,358,359,367,368,372,375,377,378,381,386,401,406,409,412,422,425,452,453,455,456,457,466,469,502,514,523,524,526].includes(id)){
           for(const s of sides){
             for(const j of sides)p(parts.cube,m.bronze,s*1.227,.024,j*1.227,3.449,.007,.048,gold,s*j*PI/4,0,0,37)
             p(k.star,m.bronze,s*2.453,.037,0,.44,.226,.06,gold,0,-PI/2,0,34)
@@ -864,8 +866,8 @@ export function dressOuterWall(parts){
           }
         }
         p(tear,m.bronze,0,.036,0,1,1,1,gold,0,-PI/2,0,38)
-        p(tear,m.bronze,0,.041,0,.917,.916,1,id===523?0x211627:wine,0,-PI/2,0,38)
-        p(k.garnet,m.bronze,0,.05,.863,.451,1.845,.021,id===523?0x56314a:0xc0173e,0,-PI/2,0,35)
+        p(tear,m.bronze,0,.041,0,.917,.916,1,id===523?0x211627:id===524||id===526?0x20777f:wine,0,-PI/2,0,38)
+        p(k.garnet,m.bronze,0,.05,.863,.451,1.845,.021,id===523?0x56314a:id===524||id===526?0x83c7c1:0xc0173e,0,-PI/2,0,35)
         p(k.star,m.bronze,0,.073,.246,.268,.457,.036,gold,0,-PI/2,0,32)
       }else{
         p(k.moon,m.bronze,0,.036,0,.866,1.091,.113,id===250||id===330||id===365?gold:silver,-.84,-PI/2,0,36)
@@ -880,7 +882,7 @@ export function dressOuterWall(parts){
             for(const x of [7.6,15.2])face(k.star,m.bronze,s*x,.038,0,.467,.866,.083,silver,0,-PI/2,0,34)
           }
         }
-        if(id===389||id===418||id===465||id===470||id===486||id===521){
+        if(id===389||id===418||id===465||id===470||id===486||id===521||id===525){
           for(let j=0;j<16;j++){
             const a=j*PI/8,x=2.151*sin(a),z=2.151*cos(a)
             p(petals,m.bronze,x,.04,z,j%2?.118:.207,j%2?.118:.207,1,gold,a,-PI/2,0,46)

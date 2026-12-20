@@ -1929,6 +1929,23 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       break
     }
+    case 'ribwall':{
+      // Four separate ribs curve out over the black masonry of the landing.
+      const rib=rings([[0,.212,.198,0],[.252,.263,.234,0],[1.82,.197,.181,-.097],
+        [2.576,.157,.155,.056],[3.222,.121,.142,.437],[3.658,.062,.098,.893],
+        [3.824,.003,.006,1.236]],9,22)
+      for(let j=0;j<4;j++){
+        const x=(j-1.5)*1.129,h=1.153-j*.097
+        box(x,.161,0,.882,.322,.902,iron)
+        box(x,.334,0,.942,.089,.956,bronze)
+        rod(x,.532,0,.37,.317,slate)
+        part(rib,wax,x,.595,0,1,h,1)
+        for(const y of [.647,.881,.96])rod(x,y,0,.301,.061,gold)
+        part(k.escutcheon,iron,x,.131,.479,.138,.204,.047)
+        star(x,.214,.517,.088)
+      }
+      break
+    }
     case 'talon':
     case 'fang':
     case 'rib':

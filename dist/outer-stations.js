@@ -471,10 +471,10 @@ export const stations={
   499: 'sun fang0S wheel5S shield2S fang1S', // 齿缘墙道
   500: 'star bell10N telescope0S chain5E bell11N telescope3W chain1S bell2S', // 倚钟台
   501: 'path portcullis5W shield4E lock2S portcullis8N shield0S lock1S shield3S', // 禁行塔前
-  502: 'drop gutter1E basin2N wheel3E', // 铜雨槽
+  502: 'drop gutter1E basin2N flywheel3E', // 铜雨槽
   503: 'moon crystal0S shield5S flagstone2S crystal1S', // 覆雪女墙
   504: 'star telescope10N frame0S lantern2E telescope6W frame11N lantern1S telescope3W', // 窥城角
-  505: 'path rib2W pinnacle3N chain3E', // 黑石肋
+  505: 'path ribwall2W pinnacle3N chain3E', // 黑石肋
   506: 'eclipse crescent7E pinnacle8N standard1S crescent11E pinnacle4W standard2S crescent10N', // 逆光墙脊
   507: 'path fang1S arrow4N spears2W fang3E', // 折锋外阶
   508: 'runner crown0N shield4N phase2N crown1N', // 冠影墙道
@@ -963,4 +963,14 @@ export const spacing={
   499:{fang:monument,wheel:monument,shield:wide},
   500:{'10N':{...monument,u:-1.49},bell:monument,telescope:monument,chain:wide},
   501:{portcullis:wide,lock:wide,'0S':wide},
+  502:{gutter:wide,basin:monument,flywheel:work},
+  503:{crystal:monument,flagstone:wide,shield:wide},
+  504:{telescope:monument,frame:wide,lantern:work},
+  505:{ribwall:{...wide,width:5.349,depth:2.174,offset:1.715},'3N':{...work,u:-1.147},'3E':{...work,u:1.227}},
+  506:{crescent:monument,pinnacle:work,standard:wide},
+  507:{fang:monument,arrow:wide,spears:wide},
+  508:{crown:monument,phase:wide,shield:wide},
+  509:{portcullis:wide,lock:wide,'13N':monument,'12W':work},
+  510:{tablet:wide,beast:monument,crescent:monument},
+  511:{telescope:monument,eagle:monument,nest:monument},
 }

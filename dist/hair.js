@@ -149,14 +149,12 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
   const base=hairMat(color||0xe3d8ed)
   const fine=new T.MeshStandardMaterial({color:color||0xe7e2e9,roughness:.75,side:T.DoubleSide,transparent:true,opacity:court?.42:.259,depthWrite:false,forceSinglePass:true})
   if(!court)tex.pearl.wrapS=tex.pearl.wrapT=T.MirroredRepeatWrapping
-  function fibre(g,hardness=13,info=null){
-    const seed=rand()*.98,vertex=g.attributes.position,attr=[]
-    const flow=[]
+  function fibre(g){
+    const strand=13+rand()*.98,vertex=g.attributes.position,attr=[],flow=[]
     for(let i=0;i<vertex.count;i++){
       const u=g.attributes.uv.getX(i),v=g.attributes.uv.getY(i)
-      attr.push(u,v,hardness+seed)
-      if(info)flow.push(...info[Math.round(v*(info.length-1))].normal.toArray())
-      else flow.push(0,-1,.001)
+      attr.push(u,v,strand)
+      flow.push(0,-1,.001)
     }
     g.setAttribute('flow',new T.Float32BufferAttribute(flow,3))
     g.setAttribute('fibre',new T.Float32BufferAttribute(attr,3))
@@ -176,19 +174,40 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     })
     const solid=mat===pearl||mat===carmine
     const width=solid?(court?18:W<.76?8:W<1.84?12:16):W<.65?4:8
-    // grid stores scalar coordinates, never the scratch point itself.
-    const point=V()
-    const g=fibre(grid(width,segments,(u,v)=>{
-      const {lat,mid,radial,w}=info[Math.round(v*segments)]
-      const f=solid?sin(tau*u):u*2-1,a=point.copy(mid).addScaledVector(lat,w*f)
-      a.addScaledVector(radial,w*(solid?.294*cos(tau*u):.19*(1-f*f)+.008*sin(11*u+v)))
-      const ao=shade*tone*(.61+.39*fade(v,0,.16))*(1-(solid?.44:.134)*pow(abs(f),3))
-      return [a.x,a.y,a.z,u,v,ao,ao,ao]
-    },false,true),fullness,info)
-    const uv=g.attributes.uv
-    for(let i=0;i<uv.count;i++){
-      const x=solid?sin(uv.getX(i)*tau)*.5+.5:uv.getX(i)
-      uv.setXY(i,U+x*W*.103,1-offset-uv.getY(i)*(.41+.116*W))
+    // A lock's final normals come from add() after deformation. Author the other
+    // attributes directly instead of building, copying and shading an intermediate grid.
+    const g=new T.BufferGeometry(),stride=width+1,count=stride*(segments+1)
+    const attribute=(name,size)=>{
+      const a=new T.Float32BufferAttribute(count*size,size)
+      g.setAttribute(name,a)
+      return a
+    }
+    const position=attribute('position',3),uv=attribute('uv',2),color=attribute('color',3)
+    g.setAttribute('normal',new T.BufferAttribute(new Float32Array(count*3),3))
+    const flow=attribute('flow',3),fibreData=attribute('fibre',3)
+    // Three reserves 0xffff for primitive restart (largest index is count-1).
+    const Index=count>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute
+    g.setIndex(new Index(width*segments*6,1))
+    const indices=g.index.array,point=V(),strand=fullness+rand()*.98
+    for(let j=0,i=0,k=0;j<=segments;j++){
+      const v=j/segments,{lat,mid,radial,w,normal}=info[j]
+      const rowShade=shade*tone*(.61+.39*fade(v,0,.16)),fv=Math.fround(v)
+      for(let column=0;column<=width;column++,i++){
+        const u=column/width,f=solid?sin(tau*u):u*2-1,a=point.copy(mid).addScaledVector(lat,w*f)
+        a.addScaledVector(radial,w*(solid?.294*cos(tau*u):.19*(1-f*f)+.008*sin(11*u+v)))
+        const ao=rowShade*(1-(solid?.44:.134)*pow(abs(f),3))
+        position.setXYZ(i,a.x,a.y,a.z);color.setXYZ(i,ao,ao,ao)
+        flow.setXYZ(i,normal.x,normal.y,normal.z)
+        // The original atlas remap consumes the already-rounded Float32 grid UVs.
+        const fu=Math.fround(u)
+        fibreData.setXYZ(i,fu,fv,strand)
+        uv.setXY(i,U+(solid?sin(fu*tau)*.5+.5:fu)*W*.103,1-offset-fv*(.41+.116*W))
+        if(column<width&&j<segments){
+          const b=i+stride
+          indices[k++]=i;indices[k++]=b;indices[k++]=i+1
+          indices[k++]=b;indices[k++]=b+1;indices[k++]=i+1
+        }
+      }
     }
     add(g,mat,joint)
   }

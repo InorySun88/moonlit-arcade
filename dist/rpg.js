@@ -864,5 +864,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get error(){return storageError},area,travel,travelReason,passage,patrol,barrage,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
+    get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
     get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,prompt,bossReason,interact,dispatch,leave}
 }

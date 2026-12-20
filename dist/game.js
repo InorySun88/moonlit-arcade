@@ -204,6 +204,7 @@ async function boot(){
     clearTimeout(toastTimer)
     toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1900)
   }
+  const arrivalHint=text=>{if(!trip.guardAlerted)hint(text)}
   function wake(){
     body.classList.remove('faded')
     clearTimeout(quietTimer)
@@ -312,6 +313,7 @@ async function boot(){
   function guide(){
     if(trail&&trail.map!==map)trail=null
     const t=map.at(player.x,player.z,player.y)
+    const hint=arrivalHint // a route arrival must not replace an active guard warning
     if(map.curtain&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
       const throne=map.zones.get(43)
       const past=mode==='all-cards'&&(t===throne.cells[1]||t?.id===56)

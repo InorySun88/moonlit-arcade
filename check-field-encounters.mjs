@@ -68,8 +68,9 @@ for(const opening of ['player','enemy']){
  assert(!resumed.state.battle&&resumed.guardPost?.cell===p.cell)
  const before=resumed.state.hp,a=opening==='player'
  const contact={...g,z:g.z+(a?1.12:.2)}
- if(!a)assert(resumed.fieldContact(contact,0,0,0,false)?.alert) // close spawn has a visible warning first
+ if(!a)assert(resumed.fieldContact(contact,0,0,0,false)?.alert&&resumed.guardAlerted) // visible warning at t=0
  assert(resumed.fieldContact(contact,0,0,.2,a)?.ok)
+ assert(!resumed.guardAlerted,'battle takes over the warning')
  const s=resumed.state,b=s.battle,openingActions=b.events.filter(e=>e.type==='enemy-decision').length
  assert.equal(b.fieldInitiative,opening);assert.equal(b.turn,1);assert.equal(b.hand.length,5)
  assert.equal(b.events.filter(e=>e.type==='field-initiative').length,1)
@@ -210,10 +211,11 @@ for(const opening of ['player','enemy'])for(const reload of [false,true]){
   const j=createJourney(world,hall,newMemory(),221),start=pos(hall.zones.get(3).cells[0])
   const p={x:1.55,y:0,z:-262.5}
   j.begin();j.enter(start,0);j.enter(p,0)
-  assert(j.fieldContact(p,0,0,0,false)?.alert)
-  assert(j.travel(0,start,0)?.ok);assert(!j.guardPost&&!j.fieldContact(start,0,0,20,false))
-  j.enter(p,0);assert(j.fieldContact(p,0,0,21,false)?.alert)
-  j.begin();assert(!j.guardPost&&!j.guardBoundary(start.x,start.z,p))
+  assert(j.guardPost&&!j.guardAlerted,'arming alone is not a visible warning')
+  assert(j.fieldContact(p,0,0,0,false)?.alert&&j.guardAlerted)
+  assert(j.travel(0,start,0)?.ok);assert(!j.guardAlerted&&!j.guardPost&&!j.fieldContact(start,0,0,20,false))
+  j.enter(p,0);assert(j.fieldContact(p,0,0,21,false)?.alert&&j.guardAlerted)
+  j.begin();assert(!j.guardAlerted&&!j.guardPost&&!j.guardBoundary(start.x,start.z,p))
  }
  // The wall between 03 and 04 is not an entry. The same x,z on a lower
  // Chapel gallery does not see or arm the guard directly overhead.

@@ -10,7 +10,7 @@ const modeName=mode=>mode==='challenge'?txt('Challenge','闯关档'):txt('All Ca
 function manageSave(){
   const panel=$('saveManager'),remove=$('eraseSave'),back=$('keepSave')
   panel.lang=document.documentElement.lang=cn?'zh-CN':'en'
-  document.title=txt('Manage save','管理存档')+' · '+modeName(mode)
+  document.title=txt('Manage save','管理存档')+' · '+modeName(mode)+' · Eclipse Saga'
   const q=new URLSearchParams()
   if(mode==='challenge')q.set('mode',mode)
   if(!cn)q.set('lang','en')

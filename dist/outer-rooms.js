@@ -24,7 +24,7 @@ export function roomBays(id){
 // within the collision depth already reserved for the sill or balustrade.
 const surrounds={
   watch:['spears','salute','armor','shield','arch','portcullis','barricade','tent','horn','arrow','pinnacle','dummy'],
-  vespers:['shrine','alcove','organ','votive','pew','reliquary','chalice','censer','throne','crown','candelabrum','harp','bell','lantern','standard'],
+  vespers:['shrine','alcove','organ','votive','pew','reliquary','chalice','censer','throne','crown','candelabrum','harp','bell','lantern','standard','tattered'],
   rookery:['eagle','nest','perch','vane','feather','wing','pennant','pipe'],
   ossuary:['fang','beast','corbel','hide','rib','cage','urn','ruin','fallen'],
   vineyard:['press','bottles','cask','banquet'],
@@ -34,7 +34,7 @@ const surrounds={
   gallery:['shelf','chart','scroll','coffer','bench','tablet','hearth'],
   rig:['winch','wheel','chain','rope','rigging','anvil','bellows','forge','hook','shutter','lock','chimney','kindling']
 }
-function dressReveals({layout,put,kit:k,m,lanterns},rooms,fitting){
+function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
   const frames=new Map(),amber=new T.Color(2.68,1.027,.292)
   for(const [frame,types] of Object.entries(surrounds))for(const type of types)frames.set(type,frame)
   for(const {cell,other,x,z,h,base,angle,nx,nz,block,exit,port,seal,alcove} of layout.walls){
@@ -45,14 +45,17 @@ function dressReveals({layout,put,kit:k,m,lanterns},rooms,fitting){
       if(!t||t.steps||t.cut||t.bridgeGate||[0,1,2,3,7,8,26,97,98,99,109,110,221,409,414,480].includes(t.id))continue
       const side=t===cell?1:-1
       const edge=nx?(side*nx>0?'E':'W'):side*nz>0?'S':'N'
-      if(t.id===5&&edge==='W'||t.id===42&&edge==='E')continue
+      if(t.id===5&&edge==='W'||t.id===42&&edge==='E'||t.id===230&&edge==='N')continue
       const slot=t.zone.cells.indexOf(t)+edge
       const key=rooms.get(t.id).bays.get(slot)?.[0]
       const low=t.h<h
       const open=!low&&block.top<=1.2
       // The customs walk and rain galleries have continuous open arcades.
       // Fill only exposed parapets, never the gate to a neighbouring room.
-      const colonnade=open&&!other&&[164,167,170,173,176,178,188,189,195,197,202,203,204,205,206,207,208,209,211,212,213,214,215,216,217].includes(t.id)
+      const colonnade=open&&!other&&(
+        [164,167,170,173,176,178,188,189,195,197].includes(t.id)||
+        t.id>=202&&t.id<=236&&![210,221,229,233,234].includes(t.id)
+      )
       const arcade=colonnade||t.zone.canopy||[103,107,111,164,176,183,189].includes(t.id)
       // At these four bays rock fills the space above the rail. Set the
       // decoration against that rock instead of burying it behind the vein.
@@ -69,16 +72,17 @@ function dressReveals({layout,put,kit:k,m,lanterns},rooms,fitting){
       const y=open?h+1.109:t.h
       const w=Math.min(1,6.29/size.x),v=open?.673:low?Math.min(.83,(h-t.h-.106)/size.y):1
       const d=(crag&&open?.207:open?.332:low?.138:.419)/size.z
-      for(const {g,mat,tint} of meshes)put(g,mat,x-nx*side*depth,y,z-nz*side*depth,w,v,d,tint,r,0,0,open?29:33)
+      for(const {g,mat,tint} of meshes)put(g,mat,x-nx*side*depth,y,z-nz*side*depth,w,v,d,tint,r,0,0,open&&arcade?39:33)
       // Capped window bays on the covered terraces stay open in the middle.
       // Adjacent rooms share their sill and can still see one another.
       if(open&&arcade&&frame!=='gallery'&&frame!=='rig'){
         const q=front(put,x-nx*side*depth,y,z-nz*side*depth,r)
         const spring=(size.y-1.241)*v
-        q(k.archivolt,m.edge,0,spring,0,2.586*w,2.739,.237,0x99939c,0,0,0,49)
+        q(k.archivolt,m.edge,0,spring,.041,2.586*w,2.739,.237,0x99939c,0,0,0,37)
         q(k.giltRib,m.bronze,0,spring,.096,2.572*w,2.712,.068,gold,0,0,0,34)
         q(k.garnet,m.bronze,0,spring+2.416,.047,.171,.521,.16,gold,0,0,0,34)
         if(frame==='vespers'||frame==='meridian'||frame==='watch'||frame==='loggia'){
+          q(cube,m.bronze,0,spring+2.226,.021,.056,.593,.056,gold,0,0,0,32)
           q(k.lampBell,m.bronze,0,spring+1.626,.021,.927,1.32,.927,gold,0,0,0,31)
           q(k.garnet,m.glow,0,spring+1.094,.036,.125,.563,.131,amber,0,0,0,30)
           lanterns.push(V(x-nx*side*(depth+.38),y+spring+1.094,z-nz*side*(depth+.38)))
@@ -224,7 +228,7 @@ export function dressOuterWall(parts){
           }
         }else{
           q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
-          if([164,167,170,173,176,185,186,189,191,200,206].includes(id)){
+          if([164,167,170,173,176,185,186,189,191,200,206,224,227].includes(id)){
             for(const s of sides)for(const j of sides){
               q(parts.cube,m.bronze,j*.552,.024,s*.552,.037,.007,1.536,gold,-s*j*PI/4,0,0,31)
             }
@@ -244,7 +248,22 @@ export function dressOuterWall(parts){
         }
         q(hoop,m.bronze,0,.038,0,1.431,1.431,1,gold,0,-PI/2,0,36)
       }
-      if([206,209,211,219].includes(id)){
+      // The broken pipes face a double-lined turn between two ranks of
+      // fallen capitals. Neither turn reaches the stair in the south bay.
+      if(id===236){
+        const q=front(put,cx,t.h,cz)
+        for(const s of sides){
+          for(const j of sides){
+            q(parts.cube,m.bronze,j*1.081,.022,s*6.067,.034,.006,9.943,gold,0,0,0,35)
+            q(parts.cube,m.bronze,j*5.917,.022,s*7.598,9.581,.006,.036,gold,0,0,0,35)
+            q(hoop,m.bronze,j*10.945,.033,s*7.598,.417,.417,1,gold,0,-PI/2,0,35)
+            q(k.star,m.bronze,j*10.945,.044,s*7.598,.175,.283,.031,silver,0,-PI/2,0,34)
+          }
+          q(hoop,m.bronze,0,.033,s*7.598,.817,.817,1,gold,0,-PI/2,0,35)
+          q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
+        }
+      }
+      if([206,209,211,219,228,236].includes(id)){
         const q=front(put,cx,t.h,cz)
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -267,7 +286,7 @@ export function dressOuterWall(parts){
         }
       }
       // Only the far corners are missing at the bellows gate.
-      const centered=(zone.cells.length===zone.w*zone.d||id===168)&&radius>.661
+      const centered=(zone.cells.length===zone.w*zone.d||[168,229,231].includes(id))&&radius>.661
       const face=front(put,centered?cx:t.x,t.h,centered?cz:t.z)
       const r=centered?radius:.873
       const p=(g,mat,x,y,z,w,h,d,...args)=>face(g,mat,x*r,y,z*r,w*r,h*r,d,...args)
@@ -302,7 +321,7 @@ export function dressOuterWall(parts){
         p(gale,m.bronze,0,.037,0,1,1,1,gold,0,-PI/2,0,29)
         p(gale,m.bronze,0,.043,0,.596,.596,1,silver,-.48,-PI/2,0,29)
         p(hoop,m.bronze,0,.047,0,.324,.324,1,gold,0,-PI/2,0,29)
-        if([201,204,205,208,213,217].includes(id)){
+        if([201,204,205,208,213,217,222,226].includes(id)){
           // The two arms of the wind rose follow the long axis. They end
           // inside the landings and stay below the stair openings.
           const w=Math.max(zone.d,zone.w)*3.8-5.799
@@ -312,9 +331,9 @@ export function dressOuterWall(parts){
             q(stream,m.bronze,.817,.035,.898,w*.808,4.391,1,gold,0,-PI/2,0,42)
             q(k.star,m.bronze,w+.474,.034,-.621,.32,.446,.054,silver,.67,-PI/2,0,39)
           }
-        }else if([165,168,172,174,175,178,199,215].includes(id)){
+        }else if([165,168,172,174,175,178,199,215,231,234].includes(id)){
           const n=id===168||id===178?2:4
-          const size=id===168?12.514:id===165?10.813:id===178?5.969:7.145
+          const size=id===168?12.514:id===231?11.128:id===165?10.813:id===178?5.969:7.145
           for(let j=0;j<n;j++){
             const angle=2*PI*j/n+(n===2?.927:.217)
             face(swirl,m.bronze,0,.054,0,size,size,1,gold,angle,-PI/2,0,46)

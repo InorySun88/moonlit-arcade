@@ -193,19 +193,19 @@ export const stations={
   221: 'gust pipe0W organ20N winch13W pipe7S organ3W winch18W pipe2E organ17N winch1S pipe12E', // 五喙风喉
   222: 'gust vane0N horn6S rope3N vane1N', // 仰风梁
   223: 'moon tablet2S armor12N pew3W tablet11E armor1S pew5E tablet6W armor9W', // 看守人遗台
-  224: 'path standard7N ruin1E barricade2W standard3E ruin4W', // 破旗阶
+  224: 'path tattered7N ruin1E barricade2W tattered3E ruin4W fallen1E fallen4W', // 破旗阶
   225: 'feather feather0W crystal19N lantern15W feather3S crystal9E lantern10W feather1S crystal2S lantern14E feather16N crystal18N', // 寒羽回廊
-  226: 'gust ruin7E rope4N pennant1S ruin2S rope5N', // 露台断梁
+  226: 'gust ruin7E rope4N pennant1S ruin2S rope5N fallen7E fallen2S', // 露台断梁
   227: 'path rose2S barricade12N torch3W rose8E barricade14N torch1S rose5E barricade6W', // 枯枝外垒
-  228: 'path ruin6N arrow2E gutter8N ruin0S arrow3W', // 剥蚀梯
-  229: 'moon shrine0W beast21N wing14W shrine3E beast13E wing4W shrine9W beast1S wing2S shrine18N', // 鸦面圣所
+  228: 'path ruin6N arrow2E gutter8N ruin0S arrow3W fallen6N fallen0S', // 剥蚀梯
+  229: 'moon shrine0W corbel21N wing14W shrine3E corbel13E wing4W shrine9W corbel1S wing2S shrine18N', // 鸦面圣所
   230: 'star pinnacle7E phase4W chain1S pinnacle5N phase2S', // 虚空脊
-  231: 'gust vane0S ruin17N pipe11W vane10E ruin2S pipe3S vane1S ruin14N', // 狂风尽头
+  231: 'gust vane0S ruin17N pipe11W vane10E ruin2S pipe3S vane1S ruin14N fallen17N fallen2S fallen14N', // 狂风尽头
   232: 'star nest9N telescope2S eagle11N nest3W telescope10N eagle5E nest1S', // 无月高巢
   233: 'moon coffer3W wing2E reliquary8N coffer6W wing0S', // 乌银秘库
   234: 'gust organ5E seal0S hourglass10N organ6W seal8E hourglass11E organ1S', // 失声阁
   235: 'moon bell2S chain5N shutter7E bell3S chain6N', // 无声梁
-  236: 'path pipe15N ruin4S harp18N pipe0W ruin2S harp14E pipe16N ruin17N harp19N pipe3S ruin5W', // 断笛回转
+  236: 'path pipe15N ruin4S harp18N pipe0W ruin2S harp14E pipe16N ruin17N harp19N pipe3S ruin5W fallen4S fallen2S fallen17N fallen5W', // 断笛回转
   237: 'moon crescent0W ruin11N lantern8W crescent2S ruin4W lantern7E crescent10N', // 月影断垣
   238: 'gust beast2E horn14E pipe6W beast0S horn5E pipe11E beast13N horn1S', // 鸟喙侧喉
   239: 'path fang1S bellows7E gutter4W fang2S', // 锯齿风道
@@ -680,4 +680,20 @@ export const spacing={
   219:{arrow:work,crystal:monument,feather:monument},
   220:{'18N':flank,'5S':flank,'19W':{...work,u:-1.028},'19N':{...wide,u:1.023},pew:wide,hearth:wide,nest:work,kindling:work},
   221:{pipe:wide,organ:wide,winch:work},
+  222:{vane:monument,horn:monument,rope:work},
+  223:{tablet:monument,armor:monument,pew:wide},
+  224:{tattered:wide,'1E':flank,'4W':flank,barricade:wide},
+  225:{feather:monument,crystal:monument,lantern:work},
+  226:{'7E':flank,'2S':flank,pennant:wide,rope:work},
+  227:{rose:wide,barricade:wide,torch:work},
+  228:{'6N':flank,'0S':flank,arrow:work,gutter:wide},
+  229:{shrine:wide,wing:wide,corbel:monument},
+  // Keep the view of the red window from the summit path between the spires.
+  230:{pinnacle:work,phase:wide,chain:wide,'5N':{u:-2.048,limit:.932}},
+  231:{'17N':flank,'2S':{...flank,u:[-.537,1.996]},'14N':flank,'3S':{...wide,u:-1.122},pipe:wide,vane:monument},
+  232:{nest:{...monument,limit:2.146},telescope:monument,eagle:monument},
+  233:{coffer:wide,wing:wide,reliquary:wide},
+  234:{organ:wide,seal:monument,hourglass:monument},
+  235:{bell:wide,chain:wide,shutter:wide},
+  236:{pipe:wide,harp:wide,ruin:flank,fallen:flank},
 }

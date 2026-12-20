@@ -213,15 +213,32 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       moon(0,2.729,-.347,.308)
       break
+    case 'tattered':
     case 'standard':
     case 'pennant':
       for(const s of sides){
-        const x=s*.678,h=key==='standard'?4.38:3.16+.266*s
+        const x=s*.678,h=key==='pennant'?3.16+.266*s:4.38
         pole(x,h)
         part(k.plinth,iron,x,0,0,.308,.267,.335)
         box(x,h-.359,0,1.227,.081,.102,gold)
-        part(k.pennon,gold,x,h-2.871,.103,.527,2.5,.52)
-        part(k.pennon,s<0?red:blue,x,h-2.79,.136,.49,2.419,.53)
+        if(key==='tattered'){
+          // Separate tongues of torn silk below a continuous embroidered yoke.
+          const silk=grid(28,9,(u,v)=>{
+            const i=Math.round(28*u)
+            const tear=i%7===3?.606:i%5===2?.259:.035*cos(9*i)
+            const hem=.631*(1-Math.abs(2*u-1))+tear+.094*sin(i+s)
+            return [u-.5+.093*s*(1-v),hem*(1-v)+v*2.864,.046*sin(25*u+v*s)*(1-v)]
+          })
+          part(silk,s<0?red:0x7a1228,x,h-3.234,.117,1)
+          for(const j of sides){
+            box(x,h-.618+j*.047,.152,1,.018,.01,gold)
+            box(x+j*.372,h-.371,.061,.068,.158,.154,bronze)
+            star(x+j*.367,h-1.75,.168,.071,silver)
+          }
+        }else{
+          part(k.pennon,gold,x,h-2.871,.103,.527,2.5,.52)
+          part(k.pennon,s<0?red:blue,x,h-2.79,.136,.49,2.419,.53)
+        }
         moon(x,h-1.28,.184,.244)
         star(x,h-1.873,.19,.139)
       }
@@ -604,9 +621,21 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       if(key==='phase'){
         for(const s of sides)pole(s*1.22,1.889)
         box(0,1.357,0,2.431,.674,.172,blue)
+        for(const s of sides){
+          box(0,1.357+s*.341,.065,2.469,.057,.084,bronze)
+          for(let j=-4;j<=4;j++)part(gem,gold,j*.273,1.357+s*.273,.103,.027,.047,.022)
+        }
         for(let i=-2;i<=2;i++){
-          if(!i)rod(0,1.357,.114,.19,.071,gold,0,half)
-          else part(k.moon,silver,.477*i,1.357,.119,.2,.2,.121,i<0?.83:3.971)
+          const x=.477*i
+          rod(x,1.357,.098,.207,.03,iron,0,half)
+          rim(x,1.357,.112,.209,bronze)
+          // Slice the lit side of each disc between the limb and terminator.
+          const phase=grid(1,20,(u,v)=>{
+            const y=-cos(PI*v),r=sin(PI*v)
+            const edge=i===0?-1:Math.abs(i)===1?0:.657
+            return [(i<0?-r:r)*(edge+u*(1-edge)),y,0]
+          },false,i<0)
+          part(phase,i?silver:gold,x,1.357,.118,.187)
         }
       }else if(key==='crescent'){
         moon(0,1.819,.034,1.052)
@@ -826,6 +855,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
           const x=j*.139,y=2.147+s*.372+.662*x*x
           part(link,j%3?bronze:gold,x,y,.125,.112,.062,.077,Math.atan(1.324*x),j%2*1.075)
         }
+        for(const side of sides)for(const row of sides){
+          const x=1.131*side,y=2.965+row*.372
+          box(x,y,-.196,.203,.26,.239,bronze)
+          rod(x,y,-.021,.044,.426,iron,0,half)
+          part(gem,gold,x,y,.192,.086)
+        }
         part(k.moon,gold,0,3.316,.139,.251,.251,.193,.887)
         for(const s of sides){
           box(.973*s,.161,0,.257,.311,.797,slate)
@@ -1039,8 +1074,23 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       part(k.ogive,slate,0,.298,.098,.716,2.286,.331)
       part(k.archivolt,bronze,0,.29,.124,.722,2.276,.264)
       if(key==='tablet'){
-        for(let j=0;j<7;j++)box(0,.716+j*.143,.122,.787+.218*sin(j*3),.034,.037,gold)
-        star(0,2.01,.135,.246)
+        part(k.giltRib,gold,0,.342,.151,.661,2.096,.103)
+        for(const s of sides){
+          part(k.pinnacle,bronze,s*.831,.286,0,.159,1.264,.167)
+          rod(.832*s,.577,.208,.107,.622,iron)
+          candle(.832*s,.897,.208,.286)
+        }
+        for(let j=0;j<7;j++){
+          const y=.716+j*.143,n=[3,4,3,4,3,2,3][j]
+          for(let i=-n;i<=n;i++){
+            const x=.126*i
+            box(x,y,.112,.025,.091,.044,gold)
+            box(x+.029,y+.012,.112,.021,.085,.042,gold,(i+j)%2?.871:-.871)
+          }
+        }
+        for(const y of [.548,1.671])box(0,y,.126,1.143,.026,.034,bronze)
+        rim(0,2.01,.139,.247,bronze)
+        star(0,2.01,.152,.188)
       }else{
         moon(0,1.566,.205,.433)
         rim(0,1.566,.212,.59)
@@ -1674,6 +1724,9 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       break
     case 'bell':
       frame(2.269,3.813)
+      box(0,3.684,-.112,.437,.223,.426,iron)
+      rod(0,3.642,.069,.053,.233,gold,0,half)
+      rod(0,1.946,0,.057,1.112,iron)
       chain(0,2.52,0,1.184)
       part(k.lampBell,bronze,0,1.496,0,2.349,3.453,1.789)
       part(hoop,gold,0,1.559,0,.814,.618,1,0,half)
@@ -1683,6 +1736,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         part(gem,j%3?gold:red,.659*cos(a),1.693,.504*sin(a),.068,j%3?.073:.174,.057)
       }
       part(k.pennon,red,0,.539,-.39,.917,3.015,.341)
+      box(0,3.554,-.341,2.307,.067,.154,bronze)
       for(const s of sides){
         part(k.volute,gold,.528*s,2.677,-.027,.647,.943,.174,0,0,s<0?PI:0)
         rod(s*1.119,2.579,0,.114,.114,gold)

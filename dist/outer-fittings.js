@@ -710,27 +710,47 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         part(gem,red,0,1.957,0,.277,.578,.181)
         light(0,1.898,.165,.052,.184,ruby)
       }else{
-        part(k.clusteredPier,slate,0,.744,0,.277,1.884,.269)
-        for(const s of sides)part(k.volute,gold,0,1.684,0,1.141,1.483,.169,0,0,s<0?PI:0)
-        star(0,2.581,.307,.267)
+        part(k.clusteredPier,slate,0,.744,0,.374,1.067,.356)
+        for(const y of [.811,1.551,1.734])part(k.abacus,bronze,0,y,0,.439,.087,.439)
+        part(k.volute,bronze,-.764,1.763,.244,1.643,1.468,.488)
+        rod(.242,2.144,0,.128,.589,bronze,0,half)
+        for(const s of sides){
+          part(k.scrollFillet,gold,-.764,1.763,.251*s+.017,1.643,1.468,.034)
+          for(let j=-2;j<=2;j++)part(gem,gold,.341*sin(j*.497),1.641,s*.341*cos(j*.497),.04)
+          part(gem,blue,.242,2.144,s*.278,.112,.123,.069)
+        }
+        star(.242,2.144,.33,.078)
       }
       break
     case 'pipe':
-    case 'organ':
+    case 'organ':{
       frame(2.388,2.384)
+      const wind=key==='pipe'
+      const lip=wind&&lathe([[0,.132],[.189,.139],[.292,.19],[.337,.19],[.337,.157],[.289,.157],[.174,.113],[0,.107]])
       for(let i=-3;i<=3;i++){
-        const x=i*.317,h=3.983-.472*Math.abs(i)
+        const x=i*.317,h=wind?2.947+i*.331:3.983-.472*Math.abs(i)
         rod(x,h*.5+.238,0,.134,h,i%2?bronze:slate)
         for(const y of [.429,1.428,h+.2])rod(x,y,0,.154,.087,gold)
-        if(key==='pipe'){
-          const lip=lathe([[0,.132],[.189,.139],[.292,.19],[.337,.19],[.337,.157],[.289,.157],[.174,.113],[0,.107]])
+        if(wind){
           part(lip,bronze,x,h+.192,0,1)
           rim(x,h+.504,0,.186,gold,half)
+          for(const y of [1.327,h-.388])rod(x,y,0,.147,.057,bronze)
+          part(gem,gold,x,1.035,.367,.058,.146,.038)
         }
         rod(x,h+.245,0,.114,.022,iron)
         box(x,h-.167,.134,.137,.284,.018,iron)
       }
-      if(key==='organ'){
+      if(wind){
+        // Stagger the open mouths above a common, braced wind chest.
+        box(0,.686,0,2.282,1.138,.684,slate)
+        for(const y of [.166,.374,1.226])box(0,y,0,2.341,.081,.723,bronze)
+        for(let j=-3;j<=3;j++)part(k.giltRib,gold,j*.317,.362,.375,.134,.771,.066)
+        box(0,2.651,.184,2.991,.097,.064,bronze,.807)
+        for(const s of sides){
+          part(k.clusteredPier,bronze,s*1.119,.179,.125,.111,2.472+s*1.129,.149)
+          part(k.pinnacle,gold,s*1.119,2.596+s*1.129,.143,.122,.621,.173)
+        }
+      }else{
         box(0,.656,.212,2.26,1.12,.481,ebony)
         for(const s of sides){
           const x=1.237*s
@@ -756,6 +776,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         star(0,4.361,.226,.216)
       }
       break
+    }
     case 'feather':
       foot(1.595,.421)
       for(const s of [-1,0,1]){

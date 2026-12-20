@@ -54,6 +54,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       // Fill only exposed parapets, never the gate to a neighbouring room.
       const colonnade=open&&!other&&(
         [164,167,170,173,176,178,188,189,195,197,273,274,275,279,281,282,285,287].includes(t.id)||
+        t.id>=291&&t.id<=302||
         // The moon crossing already has a staggered screen on each side.
         t.id===278&&(edge==='N'?bay>=3:bay<4)||
         t.id===284&&(edge==='N'?bay<1||bay>3:bay<5||bay>8)||
@@ -106,7 +107,7 @@ export function dressOuterWall(parts){
   dressReveals(parts,rooms,fitting)
   const island={width:3.08,depth:3.08,limit:1.53}
   const medallions={83:1.507,237:3.871,250:4.289,252:3.132,254:3.526,261:3.951,267:3.238,268:2.165}
-  const gusts={165:10.813,168:12.514,178:5.969,231:11.128}
+  const gusts={165:10.813,168:12.514,178:5.969,231:11.128,294:3.752}
   const hoop=new T.RingGeometry(.98,1.02,40)
   const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
     .scale(.105,j%2?.147:.332,.075).translate(0,1.734,0).rotateZ(PI*j/4)))
@@ -243,6 +244,25 @@ export function dressOuterWall(parts){
           }
         }
       }
+      if(id===296||id===299){
+        const q=front(put,cx,t.h,cz)
+        if(id===296){
+          for(let j=0;j<4;j++){
+            const phi=j*PI/2+.11
+            q(swirl,m.bronze,0,.039,0,5.597,5.597,1,gold,phi,-PI/2,0,37)
+            q(swirl,m.bronze,0,.039,0,5.34,5.34,1,gold,phi,-PI/2,0,37)
+          }
+        }else{
+          for(const j of sides)for(const s of sides){
+            if(j===1)q(parts.cube,m.bronze,s*3.396,.023,0,.039,.009,22.568,gold,0,0,0,37)
+            q(parts.cube,m.bronze,s*5.873,.022,j*3.396,10.834,.007,.039,gold,0,0,0,37)
+            q(hoop,m.bronze,s*3.396,.029,j*3.396,.789,.789,1,gold,0,-PI/2,0,36)
+            q(k.star,m.bronze,s*3.396,.038,j*3.396,.732,.732,.045,silver,0,-PI/2,0,36)
+          }
+        }
+        q(hoop,m.bronze,0,.035,0,1.673,1.673,1,gold,0,-PI/2,0,40)
+        q(k.star,m.bronze,0,.051,0,1.5,1.51,.073,gold,0,-PI/2,0,36)
+      }
       if(id===287){
         // The meal is served around the edges. Keep the two axes free
         // between the doors, with an inset moon at their crossing.
@@ -315,7 +335,7 @@ export function dressOuterWall(parts){
           q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
         }
       }
-      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288].includes(id)){
+      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301].includes(id)){
         const q=front(put,cx,t.h,cz)
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -347,9 +367,9 @@ export function dressOuterWall(parts){
       p(compass,m.bronze,0,.033,0,1,1,.061,gold,0,-PI/2,0,31)
       // Scribed sight lines run up to the central emblem and stop just
       // short of the walls. Leave broken floors and stairs unbridged.
-      if((full||id===252||id===254)&&Math.min(zone.d,zone.w)>1){
+      if((full||[252,254,295,298,302].includes(id))&&Math.min(zone.d,zone.w)>1){
         for(const a of [0,PI/2]){
-          const reach=(a?zone.d:zone.w)*3.8-1.491
+          const reach=(a?zone.d:zone.w)*3.8-(!a&&(id===298||id===302)?4.976:1.491)
           const start=1.781*r
           const q=front(put,cx,t.h,cz,a)
           for(const s of sides){
@@ -395,7 +415,7 @@ export function dressOuterWall(parts){
         p(gale,m.bronze,0,.037,0,1,1,1,gold,0,-PI/2,0,29)
         p(gale,m.bronze,0,.043,0,.596,.596,1,silver,-.48,-PI/2,0,29)
         p(hoop,m.bronze,0,.047,0,.324,.324,1,gold,0,-PI/2,0,29)
-        if([201,204,205,208,213,217,222,226,241,251,256,265,270,275,276,289].includes(id)){
+        if([201,204,205,208,213,217,222,226,241,251,256,265,270,275,276,289,291,292].includes(id)){
           // The two arms of the wind rose follow the long axis. They end
           // inside the landings and stay below the stair openings.
           const w=Math.max(zone.d,zone.w)*3.8-5.799
@@ -405,7 +425,7 @@ export function dressOuterWall(parts){
             q(stream,m.bronze,.817,.035,.898,w*.808,4.391,1,gold,0,-PI/2,0,42)
             q(k.star,m.bronze,w+.474,.034,-.621,.32,.446,.054,silver,.67,-PI/2,0,39)
           }
-        }else if([165,168,172,174,175,178,199,215,231,234,238,248,263].includes(id)){
+        }else if([165,168,172,174,175,178,199,215,231,234,238,248,263,294].includes(id)){
           const n=id===168||id===178?2:4
           const size=gusts[id]??7.145
           for(let j=0;j<n;j++){

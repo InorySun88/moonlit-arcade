@@ -1,3 +1,4 @@
+import {clockDetails,stations} from './clock-details.js'
 import * as T from './vendor/three.js'
 import {PI,V,cos,sin,fade} from './geometry.js'
 import {skyline} from './avenue-skyline.js'
@@ -11,9 +12,18 @@ import {furnishClock} from './clock-furnish.js'
 // and the high bridge stub where they would bury the playable decks.
 function valley(parts){
   const {layout,cube,m}=parts
-  function put(g,mat,x,y,z,w,h,d,c,r,rx,rz,far){
+  function put(g,mat,x,y,z,w,h,d,c,r=0,rx,rz,far){
     if(x>100&&z< -795&&y+Math.max(h,w,d)*.5>220)return
     if(y<0||Math.max(w,h,d)<1.5&&mat!==m.glow)return
+    // Drop only the subpixel cornice bands on the distant avenue turrets.
+    if(mat===m.edge&&h<=.4&&!rz)far=Math.min(far,420)
+    // Avenue lancets are hundreds of metres from these galleries. Render
+    // the front of each thin jamb and lit pane without its hidden box faces.
+    if(g===cube&&d<=.31&&h>2*w&&!rx&&!rz){
+      x+=sin(r)*d*.5
+      z+=cos(r)*d*.5
+      g=parts.plane
+    }
     parts.put(g,mat,x,y,z,w,h,d,c,r,rx,rz,far)
   }
   const box=(x,y,z,w,h,d,mat,c,r,far)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
@@ -22,8 +32,9 @@ function valley(parts){
 export function buildDistrict(parts){
   const {scene,layout,kit,m,cube,ring,put,stage,lanterns,flight}=parts
   valley(parts)
-  buildMasonry(parts)
-  const turn=buildEngine(parts),furnish=furnishClock(parts)
+  const bays=new Map([...layout.zones].map(([id,z])=>[id,stations(layout,z)]))
+  buildMasonry(parts,bays)
+  const turn=buildEngine(parts),furnish=furnishClock(parts,bays)
   for(const s of layout.steps)flight(s)
   const {actor,finish}=mechanisms({scene,moving,place})
   const gold=0xe9aa54,iron=0x343044,blue=new T.Color(.18,1.55,2.9),amber=new T.Color(4.5,1.46,.18)
@@ -74,6 +85,7 @@ export function buildDistrict(parts){
     lever(cube,m.bronze,0,.52,0,.15,1.15,.15,gold)
     lever(kit.garnet,m.glow,0,1,0,.22,.65,.24,blue)
   }
+  clockDetails(parts,bays)
   const move=finish()
   return (dt,pos)=>{move(dt,pos,stage.value);turn(dt,pos);furnish(dt,pos)}
 }

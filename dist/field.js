@@ -40,9 +40,10 @@ export function fieldEvents(scene,trip,kit,tex){
   let lord=null,sentry=null,previous=null,opened=false,hideAt=0,placement=V()
   let revision=-1,checkTime=0,reason='',chest=false
   const findSpot=(tile,player,yaw)=>{
-    if(tile.chapelStand){
-      placement.copy(tile.chapelStand)
-      box.rotation.y=0
+    const stand=tile.chapelStand||tile.clockStand
+    if(stand){
+      placement.copy(stand)
+      box.rotation.y=stand.yaw||0
       return
     }
     if(map.area.id===0){

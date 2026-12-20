@@ -458,6 +458,7 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
     for(const id of [31,41,123,133])assert(s.roomExploration.rooms['2:'+id].rewardClaimed)
     assert(j.map.chapel.devices.every(g=>g.open))
     assert.equal(s.roomExploration.chapel,1|4|32|128|256|512|1024)
+    assert(j.area(9).vintage.mirrors.every(g=>!g.open&&!g.ladder.open))
   }else if(sweep){
     // Check a second pre-remodel slot with a shared checkpoint and a
     // group of three adjacent scripted rewards, then save outside 04.

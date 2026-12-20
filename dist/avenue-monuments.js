@@ -115,8 +115,11 @@ export function avenueMonuments({scene,layout,kit,m,put,cube,drum,ring,lanterns}
     part(kit.eyelet,metal,0,.648,-.623,1,1,1,brass)
     part(kit.slab,metal,0,.803,-.628,.078,.153,.104,gold)
     // The return profile of the turned horn is visible right into the throat.
-    const tilt=.144,pitch=PI/2-tilt,Y=t=>1.206+t*sin(tilt),Z=t=>(t-.854)*cos(tilt)
-    part(kit.trumpet,metal,0,Y(0),Z(0),1,1,1,0xe9a856,0,pitch)
+    // Keep the bell lip inside the plinth's clearance, even when it points
+    // diagonally across the approach. Move the collars with the tapered bore.
+    const tilt=.144,pitch=PI/2-tilt,length=.894
+    const Y=t=>1.206+t*length*sin(tilt),Z=t=>(t-.854)*length*cos(tilt)
+    part(kit.trumpet,metal,0,Y(0),Z(0),1,length,1,0xe9a856,0,pitch)
     part(kit.eyelet,metal,0,Y(1.739),Z(1.739),2.425,2.425,1.135,gold,0,-tilt)
     for(const [t,r,w] of [[.16,.046,.036],[.291,.058,.039],[.442,.073,.055],[.66,.096,.129],
       [1.063,.123,.061],[1.149,.136,.063],[1.247,.158,.074]]){

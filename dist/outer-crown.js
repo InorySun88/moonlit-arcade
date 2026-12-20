@@ -90,7 +90,10 @@ export function towers({layout,m,kit,put,box,cube,disc,ring,cap,arch,lanterns}){
         p(kit.archivolt,m.edge,-.53,h-25,.78,1.47,17.71,.36,stone,264)
         for(const s of sides)p(kit.slit,m.glow,-.53+s*.5,h-24.54,.67,.312,11,.14,n%4?gold:ice,316)
       }else{
-        p(cap,m.edge,3.12,bottom-4,.91,1.76,8.93,1.81,slate,381,0,PI)
+        // On the Avenue side the Stairs of Honour rise under this corbel.
+        // Keep its upper seat fixed and the point above the walking surface.
+        const drop=!outside&&layout.at(x+nx,z+offset+nz)?.id===59?4.47:8.93
+        p(cap,m.edge,3.12,bottom+.465-drop/2,.91,1.76,drop,1.81,slate,381,0,PI)
         p(kit.ogive,m.trim,-.77,h-24,.52,1.44,18,.16,iron,247)
         p(kit.lancetHood,m.edge,-.77,h-14.6,.81,1.71,8.87,.41,east?bone:lead,245)
         p(kit.star,m.glow,-.77,h-15,.69,.667,1.31,.31,n%2?gold:ice,238)

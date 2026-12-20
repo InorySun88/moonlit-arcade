@@ -1,5 +1,7 @@
 # 02　凯旋大道
 
+[315 间五视图与实机对照](rooms/index.html)　·　[逐室验收](rooms/report.md)
+
 [建筑立面与纵剖](structure.svg)　·　[全区平面](routes.svg)　·　[主岛攻防](defence.svg)　·　[场景设计](cathedral.png)　·　[三向样稿](sample.webp)　·　[城主之间](crown.webp)　·　[装饰图](details.webp)　·　[三维施工方案](citadel.md)　·　[游戏内验收](acceptance.md)
 
 ![同一个南门落点，依次向西、向北、向东看。三张独立的手机画幅分别只见王座、礼拜堂、钟盘。](sample.webp)

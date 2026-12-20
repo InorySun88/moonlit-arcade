@@ -3,7 +3,7 @@ import {PI,sin,cos} from './geometry.js'
 
 // The foreground colonnade and the eagle portal overlap in the entrance view.
 // The centre bay is open from the sun pavement all the way to the stair.
-export function procession({layout,m,kit,put,box,cube,drum,cap,arch,disc}){
+export function procession({layout,fitted,m,kit,put,box,cube,drum,cap,arch,disc}){
   const sides=[-1,1],slate=0x454452,flint=0x807c83,salt=0xd2caca,iron=0x393745
   const bronze=0xb98348,gold=0xf7cc91,claret=0x76172c,lead=0x48495a
   const candle=new T.Color(1.17,.64,.246),silver=new T.Color(.73,1.34,2.31)
@@ -107,6 +107,48 @@ export function procession({layout,m,kit,put,box,cube,drum,cap,arch,disc}){
     }
   }
 
+  // Gate of Lances. One clear span crosses all three running lanes. The
+  // feet stand inside the parapets on either end of the upper landing.
+  const gate=-117.53
+  carve(arch,0,4.945,gate,3.25,1.83,1.091,salt,m.edge,0,208)
+  carve(arch,0,4.944,gate,3.107,1.756,.953,gold,m.bronze,0,162)
+  for(const s of sides){
+    const x=11.47*s
+    stone(x,2.469,gate,.758,4.98,.624,slate,0,m.edge,139)
+    carve(kit.clusteredPier,x,.028,gate+.078,.342,5.104,.272,flint,m.edge,0,103)
+    for(const y of [.41,2.51,4.14,5.078])stone(x,y,gate,y<2?.759:1.372,.204,.739,bronze,0,m.bronze,109)
+    carve(kit.abacus,x,4.398,gate,.944,.73,.701,salt,m.edge,0,121)
+    needle(x,5.141,gate,.623,2.78)
+    standard(s*9.673,2.868,gate+.548,.672,4.942)
+    // The shafts must carry their points even beyond the 19 m cull for thin cylinders.
+    for(let j=-1;j<=1;j++){
+      const angle=s*j*.192
+      const u=s*(10.971+.226*j),h=j?4.053:4.929
+      const lance=(g,y,r,b,tint)=>put(g,m.bronze,u+sin(angle)*y,5.127+cos(angle)*y,gate+.65,r,b,r,tint,0,0,-angle,86)
+      lance(cube,h*.5,.136,h,gold)
+      lance(cube,h-.26,.208,.166,claret)
+      lance(cap,h+.479,.191,1.106,salt)
+    }
+    // One gilded stud per stone, skipping the two covered by the banners.
+    for(let j=3;j<8;j++){
+      const a=(j+.5)*Math.acos(.74/4.25)/9
+      const u=s*3.25*(4.25*cos(a)-.74),y=4.945+4.25*1.83*sin(a)
+      for(const face of sides)put(cube,m.bronze,u,y,gate+.451*face,.266,.266,.12,gold,0,0,PI/4,79)
+    }
+    // Gold pinions on both faces of the keystone.
+    for(const face of sides)for(let j=0;j<5;j++){
+      const a=-s*(.52+j*.284),v=gate+face*(.494+j*.035),h=2.566-.214*j
+      put(s>0?kit.pinion:kit.leftPinion,m.bronze,.38*s,12.078,v,.379,h,.158,j%2?gold:bronze,0,0,a,103)
+    }
+  }
+  for(const s of sides){
+    const v=gate+s*.593,r=s<0?PI:0
+    carve(kit.escutcheon,0,10.882,v,.938,2.396,.214,0x1f4b4d,m.edge,r,142)
+    carve(kit.dialRim,0,12.231,v+s*.121,.913,.913,.172,gold,m.bronze,r,128)
+    carve(kit.sun,0,12.231,v+s*.167,.866,.866,.141,gold,m.bronze,r,118)
+    carve(disc,0,12.231,v+s*.279,.169,.169,1,candle,m.glow,r,85)
+  }
+
   // Dominant arch above the sunken gate. An entire elevated street
   // traverses the space between its supports at right angles.
   for(const s of sides){
@@ -164,10 +206,11 @@ export function procession({layout,m,kit,put,box,cube,drum,cap,arch,disc}){
         standard(x,y+1.34,z+1.27*w+.2,w*.562,i===6?20.13:5.89)
       }else needle(x,y,z,1.11,6.53)
       for(const k of [0,1,2])niche(s*(19.4+4.68*k),y-3.86,z+3.97,1.47,2.93,i%3===k)
-      const lamp=s*10.92
-      layout.block(lamp,z,.46,.46,1.56)
-      carve(drum,lamp,y+.354,z,.457,.727,.457,iron)
-      carve(kit.sun,lamp,y+1.162,z,.451,.779,.421,silver,m.glow)
+      // Keep the seven stair lamps beside the racks and within the parapet.
+      const lamp=s*10.92,along=z+(fitted?3.319:0),radius=fitted?.387:.46
+      layout.block(lamp,along,radius,radius,1.56)
+      carve(drum,lamp,y+.354,along,radius,.727,radius,iron)
+      carve(kit.sun,lamp,y+1.162,along,.451,.779,.421,silver,m.glow)
     }
     // The coupled scrolls project over the front buttresses of the nave.
     for(const [x,y,z,k,d] of [[19.8,105,-318,12.28,5.72],[35.3,73,-320,9.76,5.47],[22.9,49,-313,8.36,3.56]]){

@@ -1060,15 +1060,35 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       for(const r of [.214,.434,.656])rim(0,1.949,.284,r,red)
       part(gem,gold,0,1.949,.304,.092)
       break
-    case 'harp':
-      foot(2.013,.248,ebony)
-      part(tube([[-.756,.27,0],[-.986,2.037,0],[-.973,2.864,0],[-.422,2.731,0],[.246,2.069,0],[.906,2.292,0],[.577,1.442,0],[-.276,.281,0]],.109,8,36),bronze,0,0,0,1)
-      for(let i=0;i<12;i++){
-        const x=-.752+i*.132,lo=.311+Math.max(0,x+.273)*1.38,hi=2.879-.872*Math.sin(i*.167)**2
-        rod(x,(lo+hi)/2,0,.012,hi-lo,gold)
-        part(gem,wax,x,hi,.111,.039)
+    case 'harp':{
+      foot(2.014,.281,ebony)
+      // One neck curve supplies both the wood and the tuning-pin heights.
+      const neck=x=>2.467-.429*sin(3.611*x+.373)
+      const shoulder=Array.from({length:19},(_,j)=>{
+        const x=-.917+j*.101
+        return [x,neck(x),0]
+      })
+      part(tube(shoulder,.125,8,32),oak,0,0,0,1)
+      part(tube(shoulder,.026,6,32),gold,0,.055,.113,1)
+      part(taper,ebony,-.892,1.393,0,.129,2.248,.124)
+      part(k.pinnacle,bronze,-.899,2.39,0,.128,.447,.132)
+      for(const y of [.35,.524,1.934,2.254])rod(-.894,y,0,.146,.094,gold)
+      box(-.528,.385,0,.817,.227,.379,oak)
+      part(taper,oak,.328,1.301,0,.184,2.267,.18,-.511)
+      part(taper,bronze,.339,1.295,.159,.078,2.273,.068,-.511)
+      part(tube([[.752,2.068,0],[.891,2.294,0],[.942,2.448,0],[.893,neck(.893),0]],.11,7,12),oak,0,0,0,1)
+      for(let i=0;i<16;i++){
+        const x=-.773+i*.097,lo=Math.max(.459,.707+x*1.777),hi=neck(x)
+        rod(x,(lo+hi)*.5,0,.012,hi-lo,i%7===0?red:i%7===3?blue:gold)
+        rod(x,hi,0,.031,.309,bronze,0,half)
+        part(gem,wax,x,hi,.17,.043)
       }
+      for(const s of sides)part(k.volute,gold,.008,.339,.181,.724,.418,.081,0,0,s<0?PI:0)
+      part(k.moon,gold,-.535,2.917,0,.218,.23,.084,.674)
+      rim(.893,neck(.893),0,.176)
+      part(gem,red,.893,neck(.893),0,.09,.182,.069)
       break
+    }
     case 'portrait':
     case 'frame':
       for(let j=0;j<(key==='portrait'?1:2);j++){
@@ -1386,9 +1406,23 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       break
     case 'pinnacle':
       foot(1.516,.367)
-      part(k.pinnacle,slate,0,.365,0,.459,4.986,.451)
-      for(const s of sides)part(k.pinnacle,silver,.619*s,.178,0,.181,2.517,.183)
-      for(const y of [.533,1.054,1.509])rod(0,y,0,.487,.097,bronze)
+      part(k.clusteredPier,slate,0,.365,0,.417,2.097,.416)
+      part(k.pinnacle,slate,0,2.348,0,.478,2.914,.497)
+      for(const s of sides){
+        const x=.621*s
+        part(k.pinnacle,silver,x,.178,0,.196,2.536,.192)
+        part(gem,gold,x,2.692,0,.057,.164,.059)
+        box(.37*s,1.164,.289,.089,1.894,.083,bronze)
+      }
+      for(const y of [.381,.696,2.169,2.445])rod(0,y,0,.507,.097,bronze)
+      for(let j=0;j<4;j++){
+        const a=j*half,x=sin(a),z=cos(a)
+        part(k.ogive,iron,x*.442,.914,z*.442,.229,1.163,.062,0,0,a)
+        part(k.giltRib,gold,x*.457,.911,z*.457,.23,1.171,.045,0,0,a)
+        light(x*.475,1.442,z*.475,.075,.374)
+        part(k.thorn,bronze,x*.351,2.234,z*.351,.15,.802,.217,0,0,a)
+      }
+      part(gem,gold,0,5.261,0,.089,.249,.1)
       break
     case 'gutter':
       for(const s of sides){
@@ -1557,7 +1591,17 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
           for(const h of [.414,.59,2.887,3.097])rod(1.091*s,h,.115,.224,.087,gold)
           part(k.pennon,red,.844*s,.392,.105,.137,1.723,.231)
         }
-        part(k.trefoil,gold,0,0,-.002,1.012,3.936,.113)
+        // Open six-lobed tracery leaves the blue glass visible.
+        rim(0,2.966,-.028,.482,bronze)
+        for(let j=0;j<6;j++){
+          const a=j*PI/3
+          rim(.295*cos(a),2.966+.295*sin(a),-.024,.156)
+          part(gem,blue,.29*cos(a),2.966+.29*sin(a),-.036,.067,.116,.051,a-half)
+        }
+        star(0,2.966,.017,.151)
+        for(const s of sides){
+          for(let i=0;i<3;i++)part(gem,gold,s*.846,.608+i*.237,.132,.044,.082,.039)
+        }
       }else if(key==='shutter'){
         for(let i=0;i<10;i++)part(cube,i%2?oak:ebony,0,.192+i*.268,-.034,2.094,.237,.127,0,.43)
         for(const s of sides)box(s*.733,1.351,.108,.128,2.679,.093,iron)
@@ -1566,6 +1610,29 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         part(k.trefoil,gold,0,0,-.061,1.043,3.922,.073)
       }
       break
+    case 'kindling':{
+      // Split wood sits in a pegged cradle. Rotate the knots between logs.
+      for(const s of sides){
+        box(0,.162,.383*s,2.472,.142,.16,ebony)
+        box(s*.914,.095,0,.308,.176,1.071,oak)
+        for(const j of sides){
+          box(j*1.058,.663,s*.391,.114,1.175,.106,oak,-j*.091)
+          box(j*1.107,1.177,s*.391,.122,.116,.124,bronze,-j*.091)
+          part(gem,gold,j*1.12,1.331,s*.391,.073,.137,.071)
+        }
+      }
+      for(let j=0;j<4;j++)for(let i=0;i<6-j;i++){
+        const x=(i-(5-j)/2)*.321,y=.387+j*.277,z=.067*sin(17*i+11*j)
+        const radius=.153+.013*cos(i*4+j)
+        rod(x,y,z,radius,1.012,(j+i)%2?ebony:oak,0,half)
+        for(const s of sides)rod(x,y,z+s*.506,radius*.863,.013,0xd3a775,0,half)
+        rod(x+.039*cos(i*11),y+.033*sin(i*3),z+.523,radius*.331,.017,bronze,0,half)
+      }
+      for(const s of sides){
+        part(tube([[s*.439,.072,.134],[s*1.05,.321,.134],[s*.439,1.331,.134],[0,1.383,.134]],.036,6,14),0xc89960,0,0,0,1)
+      }
+      break
+    }
     case 'chimney':
       foot(1.653,.598)
       for(let j=0;j<9;j++){
@@ -1575,7 +1642,15 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       for(const y of [1.024,2.477,3.253])box(0,y,0,1.535-.189*y,.122,.825,bronze)
       rod(0,3.47,0,.296,.426,iron)
-      part(cap,bronze,0,3.798,0,.593,.412,.559)
+      // The cowl sits above the pot on four wrought brackets.
+      rod(0,3.685,0,.246,.044,ebony)
+      for(const s of sides)for(const t of sides)rod(.184*s,3.841,.184*t,.027,.342,bronze)
+      part(cap,bronze,0,4.082,0,.593,.412,.559)
+      rim(0,3.887,0,.548,gold,half)
+      part(k.garnet,gold,0,4.225,0,.092,.321,.096)
+      box(0,1.542,.382,.683,.792,.071,ebony)
+      for(let j=-2;j<=2;j++)box(j*.139,1.544,.429,.029,.787,.041,bronze)
+      for(const s of sides)box(0,1.54+s*.407,.41,.824,.077,.082,bronze)
       break
     case 'pump':
       foot(1.589,.326)

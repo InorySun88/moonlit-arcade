@@ -32,7 +32,7 @@ const surrounds={
   spring:['well','basin','gutter','pump','bucket'],
   trellis:['rose','fan','loom','portrait','frame'],
   gallery:['shelf','chart','scroll','coffer','bench','tablet','hearth'],
-  rig:['winch','wheel','chain','rope','rigging','anvil','bellows','forge','hook','shutter','lock','chimney']
+  rig:['winch','wheel','chain','rope','rigging','anvil','bellows','forge','hook','shutter','lock','chimney','kindling']
 }
 function dressReveals({layout,put,kit:k,m,lanterns},rooms,fitting){
   const frames=new Map(),amber=new T.Color(2.68,1.027,.292)
@@ -52,7 +52,7 @@ function dressReveals({layout,put,kit:k,m,lanterns},rooms,fitting){
       const open=!low&&block.top<=1.2
       // The customs walk and rain galleries have continuous open arcades.
       // Fill only exposed parapets, never the gate to a neighbouring room.
-      const colonnade=open&&!other&&[164,167,170,173,176,178,188,189,195,197].includes(t.id)
+      const colonnade=open&&!other&&[164,167,170,173,176,178,188,189,195,197,202,203,204,205,206,207,208,209,211,212,213,214,215,216,217].includes(t.id)
       const arcade=colonnade||t.zone.canopy||[103,107,111,164,176,183,189].includes(t.id)
       // At these four bays rock fills the space above the rail. Set the
       // decoration against that rock instead of burying it behind the vein.
@@ -107,6 +107,26 @@ export function dressOuterWall(parts){
   leaf.bezierCurveTo(-.183,.467,-.516,.672,0,1.417)
   leaf.bezierCurveTo(.516,.672,.183,.467,0,.112)
   const petals=join(Array.from({length:8},(_,j)=>new T.ShapeGeometry(leaf,8).rotateZ(PI*j/4)))
+  // Individual vanes leave narrow stone cuts between the inlays. A
+  // curved silver shaft ties the two unequal sides into one flight feather.
+  const quill=[]
+  const spine=y=>.169*y*y-.114
+  for(const s of sides)for(let j=0;j<13;j++){
+    const y=-1.016+j*.151
+    const end=y+.467+.12*sin(j*.144)
+    const u=spine(y),v=spine(end)+s*(.141+.272*sin(PI*(j+1)/14))*(s<0?.88:1)
+    const barb=new T.Shape()
+    barb.moveTo(u,y)
+    barb.quadraticCurveTo(v,y+.154,v,end)
+    barb.quadraticCurveTo((u+v)*.5,y+.24,spine(y+.135),y+.135)
+    quill.push(new T.ShapeGeometry(barb,7))
+  }
+  const plume=join(quill)
+  const spinePath=new T.Shape()
+  spinePath.moveTo(spine(-1.466),-1.466)
+  spinePath.quadraticCurveTo(-.571,0,spine(1.411),1.411)
+  spinePath.quadraticCurveTo(-.255,0,spine(-1.466),-1.466)
+  const shaft=new T.ShapeGeometry(spinePath,29)
   const vane=new T.Shape()
   vane.moveTo(0,.042)
   vane.bezierCurveTo(.969,-.186,1.363,.468,.543,1.436)
@@ -120,6 +140,11 @@ export function dressOuterWall(parts){
   curl.bezierCurveTo(.306,.659,.499,1.006,.794,.817)
   curl.bezierCurveTo(1.202,.52,.843,.014,.334,.019)
   const swirl=new T.ShapeGeometry(curl,14)
+  const sweep=new T.Shape()
+  sweep.moveTo(0,.126)
+  sweep.bezierCurveTo(.262,.658,.619,-.891,1,.107)
+  sweep.bezierCurveTo(.604,-.796,.278,.746,0,.126)
+  const stream=new T.ShapeGeometry(sweep,26)
   const rose=join(Array.from({length:8},(_,j)=>k.escutcheon.clone()
     .scale(j%2?.108:.183,j%2?1.166:1.529,.016).rotateZ(PI*j/4)))
   for(const [id,zone] of layout.zones){
@@ -178,9 +203,15 @@ export function dressOuterWall(parts){
     }
     if(motif==='runner'||motif==='path'){
       const mid=lateral?t.u:t.v
-      for(const b of floor){
+      // A stair at the outer edge needn't displace the runner into the
+      // next row. Check the centreline against the actual stair rectangle.
+      const centered=full||id===15||id===220||zone.cells.length===zone.w*zone.d&&zone.cells.every(b=>
+        !b.bridgeGate&&!b.steps?.some(s=>{
+          const gap=lateral?Math.abs(s.z-s.dz*s.length/2-cz):Math.abs(s.x-s.dx*s.length/2-cx)
+          return gap<1.24+((lateral?s.dz:s.dx)?s.length:s.width)/2
+        }))
+      for(const b of centered?zone.cells:floor){
         if((lateral?b.u:b.v)!==mid)continue
-        const centered=full||id===15
         const q=front(put,centered&&!lateral?cx:b.x,b.h,centered&&lateral?cz:b.z,lateral?PI/2:0)
         if(motif==='runner')q(parts.plane,m.carpet,0,.016,0,2.432,7.599,1,0xd98979,0,-PI/2,0,41)
         for(const side of sides)q(parts.cube,m.bronze,side*1.081,.021,0,.034,.006,7.598,gold,0,0,0,32)
@@ -193,18 +224,38 @@ export function dressOuterWall(parts){
           }
         }else{
           q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
-          if([164,167,170,173,176,185,186,189,191,200].includes(id)){
+          if([164,167,170,173,176,185,186,189,191,200,206].includes(id)){
             for(const s of sides)for(const j of sides){
-              q(parts.cube,m.bronze,j*.552,.024,s*.552,.037,.007,1.536,gold,s*j*PI/4,0,0,31)
+              q(parts.cube,m.bronze,j*.552,.024,s*.552,.037,.007,1.536,gold,-s*j*PI/4,0,0,31)
             }
             q(hoop,m.bronze,0,.028,0,.414,.414,1,gold,0,-PI/2,0,28)
           }
         }
       }
+      if(id===220){
+        const q=front(put,cx,t.h,cz)
+        for(const s of sides){
+          q(parts.plane,m.carpet,0,.016,s*6.421,2.432,10.41,1,0xd98979,0,-PI/2,0,41)
+          for(const j of sides)q(parts.cube,m.bronze,j*1.081,.021,s*6.421,.034,.006,10.41,gold,0,0,0,35)
+          for(const d of [3.8,7.6,10.94]){
+            q(k.star,m.bronze,0,.032,s*d,.179,.347,.083,gold,0,-PI/2,0,31)
+            q(hoop,m.bronze,0,.028,s*d,.449,.449,1,gold,0,-PI/2,0,30)
+          }
+        }
+        q(hoop,m.bronze,0,.038,0,1.431,1.431,1,gold,0,-PI/2,0,36)
+      }
+      if([206,209,211,219].includes(id)){
+        const q=front(put,cx,t.h,cz)
+        for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
+        q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
+      }
     }else{
       // A stair in a corner need not push the rose into another bay.
       // Size it to the closest edge of the actual stair run.
       let radius=id===83?1.507:Math.min(2.226,.515+.437*Math.min(zone.w,zone.d))
+      if(motif==='feather'&&![...bays.keys()].some(key=>key.endsWith('C'))){
+        radius=Math.min(4.55,1.026*Math.min(zone.w,zone.d))
+      }
       for(const tile of zone.cells){
         if(tile.bridgeGate){radius=0;break}
         for(const s of tile.steps??[]){
@@ -245,15 +296,23 @@ export function dressOuterWall(parts){
         p(rays,m.bronze,0,.033,0,1,1,.071,gold,0,-PI/2,0,33)
         p(motif==='sun'?k.sun:k.moon,m.bronze,0,.038,0,.512,.512,.084,gold,-.86,-PI/2,0,33)
       }else if(motif==='feather'){
-        for(const s of sides){
-          p(s>0?k.pinion:k.leftPinion,m.bronze,0,.029,.758,.91,1.491,.028,silver,s*.337,-PI/2,0,28)
-          p(s>0?k.rachis:k.leftRachis,m.bronze,0,.051,.758,.921,1.491,.023,gold,s*.337,-PI/2,0,28)
-        }
+        p(plume,m.bronze,0,.039,0,1.058,1,1,gold,-.676,-PI/2,0,36)
+        p(shaft,m.bronze,0,.046,0,1.058,1,1,silver,-.676,-PI/2,0,36)
       }else if(motif==='gust'){
         p(gale,m.bronze,0,.037,0,1,1,1,gold,0,-PI/2,0,29)
         p(gale,m.bronze,0,.043,0,.596,.596,1,silver,-.48,-PI/2,0,29)
         p(hoop,m.bronze,0,.047,0,.324,.324,1,gold,0,-PI/2,0,29)
-        if([165,168,172,174,175,178,199].includes(id)){
+        if([201,204,205,208,213,217].includes(id)){
+          // The two arms of the wind rose follow the long axis. They end
+          // inside the landings and stay below the stair openings.
+          const w=Math.max(zone.d,zone.w)*3.8-5.799
+          for(const a of [0,PI]){
+            const q=front(put,cx,t.h,cz,a+(lateral?0:PI/2))
+            q(stream,m.bronze,.436,.039,0,w,5.424,1,gold,0,-PI/2,0,43)
+            q(stream,m.bronze,.817,.035,.898,w*.808,4.391,1,gold,0,-PI/2,0,42)
+            q(k.star,m.bronze,w+.474,.034,-.621,.32,.446,.054,silver,.67,-PI/2,0,39)
+          }
+        }else if([165,168,172,174,175,178,199,215].includes(id)){
           const n=id===168||id===178?2:4
           const size=id===168?12.514:id===165?10.813:id===178?5.969:7.145
           for(let j=0;j<n;j++){

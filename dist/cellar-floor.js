@@ -221,17 +221,25 @@ function navigation(stack,bridge,blocks,east,north){
 // Dijkstra over the measured runs. The two endpoints of the lifting bridge
 // are neighbours even though they are a full span apart.
 export function cellarDirections(destination){
-  const way=new Map([[destination,{steps:0,metres:0}]]),queue=[destination]
+  const way=new Map([[destination,{steps:0,metres:0}]]),queue=[{tile:destination,metres:0}]
   while(queue.length){
-    const to=queue.pop(),{steps,metres}=way.get(to)
+    const {tile:to,metres}=queue.pop(),path=way.get(to)
+    if(metres!==path.metres)continue // a shorter path superseded this entry
     for(const link of to.links){
       if(link.gate&&!link.gate.open)continue
       const d=metres+link.length,t=link.to
       if(way.has(t)&&way.get(t).metres<=d)continue
-      way.set(t,{steps:steps+1,metres:d,to})
-      queue.push(t)
+      way.set(t,{steps:path.steps+1,metres:d,to})
+      // Pop the nearest tile; among equal distances the newest still wins,
+      // just as it did with stable descending sort followed by pop().
+      let lo=0,hi=queue.length
+      while(lo<hi){
+        const mid=(lo+hi)>>>1
+        if(queue[mid].metres>=d)lo=mid+1
+        else hi=mid
+      }
+      queue.splice(lo,0,{tile:t,metres:d})
     }
-    queue.sort((a,b)=>way.get(b).metres-way.get(a).metres)
   }
   return way
 }

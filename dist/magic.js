@@ -140,7 +140,8 @@ export function magic(scene,blade){
   const count=82,rng=random(9514),spark=new T.OctahedronGeometry(1)
   const stars=new T.InstancedMesh(spark,new T.MeshBasicMaterial(luminous),count),tmp=new T.Object3D()
   stars.frustumCulled=false;stars.renderOrder=8
-  const particles=[]
+  // Active sparks keep emission order. Recycle only discarded slots within this effect instance.
+  const particles=[],spare=[],hot=new T.Color(1,.963,.82)
   const glint=new T.Mesh(new T.PlaneGeometry(1,1),haloMaterial(.6))
   glint.renderOrder=9
   const rune=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
@@ -415,13 +416,20 @@ export function magic(scene,blade){
       rune.material.uniforms.color.value.copy(shade).multiplyScalar(2.18)
     }
     const n=click?9:large?57:29
+    // Retire the oldest sparks before adding this burst so active + spare never exceeds count.
+    const overflow=particles.length+n-count
+    if(overflow>0)spare.push(...particles.splice(0,overflow))
     for(let i=0;i<n;i++){
       const a=rng()*tau,len=(1.61+rng()*5.7)*(click?.23:large?1.37:1)
-      const dir=(p.y<.12?V(cos(a),rng()*1.29+.209,sin(a)):V(cos(a),sin(a),rng()-.51)).normalize()
-      particles.push({p:p.clone(),dir,len,t:0,life:.14+rng()*.44,scale:(rng()*.71+.5)*(click?.386:1),
-        color:shade.clone().lerp(new T.Color(1,.963,.82),rng()**3).multiplyScalar(3.492)})
+      const v=spare.pop()||{p:V(),dir:V(),color:new T.Color()}
+      v.p.copy(p);v.len=len;v.t=0
+      if(p.y<.12)v.dir.set(cos(a),rng()*1.29+.209,sin(a))
+      else v.dir.set(cos(a),sin(a),rng()-.51)
+      v.dir.normalize()
+      v.life=.14+rng()*.44;v.scale=(rng()*.71+.5)*(click?.386:1)
+      v.color.copy(shade).lerp(hot,rng()**3).multiplyScalar(3.492)
+      particles.push(v)
     }
-    if(particles.length>count)particles.splice(0,particles.length-count)
   }
   const edgeLight=new T.Mesh(glint.geometry,new T.ShaderMaterial({
     ...luminous,uniforms:{color:{value:new T.Color()},power:{value:0}},vertexShader:glint.material.vertexShader,
@@ -457,10 +465,10 @@ export function magic(scene,blade){
     if(pattern&&fall<.88){
       pattern.visible=true
       const age=fall/.88
-      for(const [i,[a,amp,w,drift]] of scatter.entries()){
-        const turn=a+fall*drift
+      for(let i=0;i<scatter.length;i++){
+        const [a,amp,w,drift]=scatter[i],turn=a+fall*drift
         const r=.138+(1-(1-age)**3)*amp*.611
-        tmp.position.copy(origin).add(V(cos(turn)*r,(amp-1.16)*age*1.66+sin(PI*age)*.66-age*age*.36,sin(turn)*r))
+        tmp.position.set(cos(turn)*r,(amp-1.16)*age*1.66+sin(PI*age)*.66-age*age*.36,sin(turn)*r).add(origin)
         tmp.rotation.set(a+fall*6,drift+fall*9,a+age*3)
         tmp.scale.setScalar(w*sin(PI*age)**.56)
         tmp.updateMatrix();pattern.setMatrixAt(i,tmp.matrix)
@@ -481,21 +489,20 @@ export function magic(scene,blade){
       else{rune.quaternion.copy(camera.quaternion);rune.rotateZ(lifetime*1.71)}
       rune.scale.setScalar((ground?3.21:1.66)*(1-.67*Math.exp(-lifetime*14)+lifetime*.19))
     }
-    for(let i=particles.length-1;i>=0;i--){
-      const v=particles[i]
+    let live=0
+    for(const v of particles){
       v.t+=dt
-      if(v.t>v.life)particles.splice(i,1)
-    }
-    for(const [i,v] of particles.entries()){
+      if(v.t>v.life){spare.push(v);continue}
+      particles[live]=v
       const q=1-v.t/v.life
       tmp.position.copy(v.p).addScaledVector(v.dir,v.len*v.t*(.243+.62*q))
       tmp.position.y-=v.t*v.t*(v.p.y<.12?4.91:1.89)
       tmp.quaternion.setFromUnitVectors(up,v.dir)
       const w=v.scale*q*.015
       tmp.scale.set(w,w*(1+v.len*(.46+2.39*q**4)),w)
-      tmp.updateMatrix();stars.setMatrixAt(i,tmp.matrix);stars.setColorAt(i,v.color)
+      tmp.updateMatrix();stars.setMatrixAt(live,tmp.matrix);stars.setColorAt(live,v.color);live++
     }
-    stars.count=particles.length
+    particles.length=stars.count=live
     if(stars.count){stars.instanceMatrix.needsUpdate=stars.instanceColor.needsUpdate=true}
     const power=g&&!g.eyeView?max(g.pull,g.wind*.89):0
     edgeLight.visible=power>.032
@@ -567,6 +574,7 @@ export function magic(scene,blade){
   }
   function clear(){
     for(const m of [...sigils,...streaks,glint,edgeLight,rune,petals,glass,ribbon,leftRibbon,shockwave,...barriers,stream,comet,orb])m.visible=false
+    spare.push(...particles)
     particles.length=stars.count=embers.count=path.length=leftPath.length=0
     shockAge=fall=flash=lifetime=1;sparks.intensity=0
   }

@@ -180,7 +180,10 @@ async function boot(){
       if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
     }
     heading=PI-yaw;shoulder=.384;boom=1
-    player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
+    // Keep furnishings are indexed during mount, after the save was validated.
+    if(map.keep&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
+      player.set(entry.x,entry.h,entry.z)
+    else player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null
     currentRoom=-1;stamp()
   }
@@ -521,7 +524,7 @@ async function boot(){
       heading+=pivot
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
-      return (v||h)?moved:0 // horizontal foot travel accepted by collision, never ride/camera drift
+      return moved // includes braking after key/stick release; excludes blocked motion, rides and camera drift
     }
   }
   // Neither the boots nor the camera should follow the void beyond a raised bridge.

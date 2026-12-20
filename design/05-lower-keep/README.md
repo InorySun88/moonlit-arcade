@@ -1,6 +1,6 @@
 # 05　主塔下层
 
-[全城方位](../castle-atlas.html) · [步行与塔井](approach.svg) · [六层平面](routes.svg) · [轴测与纵剖](structure.svg) · [施工尺寸](construction.md) · [实机验收](acceptance.md)
+[全城方位](../castle-atlas.html) · [步行与塔井](approach.svg) · [六层平面](routes.svg) · [轴测与纵剖](structure.svg) · [施工尺寸](construction.md) · [原版实机验收](acceptance.md) · [109 室五视图与实机对照](rooms/index.html) · [逐室验收记录](rooms/README.md)
 
 从凯旋大道西门进来，王座悬在半空。近处有守卫，头顶有一圈能走的高廊，井壁深处还能看到青灯。眼前的王座就是以后从城主之间放下来的梯笼。
 

@@ -360,31 +360,33 @@ export function createJourney(world,entry,storage,seed){
     armed=location
     return true
   }
+  // One source of truth for a fixed enemy's field identity and its opening
+  // lineup. Use the post, not the player's current record. Rendering is a read.
+  function postContext(a,tile,event){
+    const zone=a.area.id,node=tile.id,cell=tile.cell,r=room(node,zone)
+    const worldEventId=event?.worldEventId,guard=a.survey?.plan?.guard
+    const isolated=a.batteries.some(g=>g.open&&g.formation.id===worldEventId)||
+      wall.cup.open&&worldEventId==='wall_guard_107'
+    let monsters=isolated?event.monsters.slice(0,1):event?.monsters
+    const post=extra=>G.court.patrolId(zone,node,cell,extra)
+    if(a.chapel&&node===50||guard?.room===node){
+      monsters=[{id:post(0)}]
+      if(!a.survey.devices[guard?.device??0].open)monsters.push({id:post(3),escort:true})
+    }else if(a.vintage){
+      monsters=[{id:post(0)}]
+      if(node===4&&!a.vintage.devices[0].open||node===14&&!a.vintage.pressure.open)
+        monsters.push({id:post(3),escort:true})
+    }
+    return {zone,node,fieldCell:cell,monsters,worldEventId,type:worldEventId?'战斗':r.type,
+      depth:r.depth,secretIndex:r.secretIndex,
+      encounterIndex:r.encounterIndex??zones[zone].nodes.slice(0,node).filter(n=>n&&['战斗','精英'].includes(n.type)).length}
+  }
   function fight(initiative,position,cameraYaw){
     const r=current(),p=X.pending(s,r)
     if(!p&&!isLord(r))return {ok:false,reason:'没有遭遇'}
     const reason=bossReason()
     if(reason)return {ok:false,reason}
-    const isolated=map.batteries.some(g=>g.open&&g.formation.id===p?.worldEventId)||
-      wall.cup.open&&p?.worldEventId==='wall_guard_107'
-    let monsters=isolated?p.monsters.slice(0,1):p?.monsters
-    const guard=map.survey?.plan?.guard
-    if(map.chapel&&s.node===50||guard?.room===s.node){
-      const post=extra=>G.court.patrolId(s.zone,s.node,location.cell,extra)
-      monsters=[{id:post(0)}]
-      if(!map.survey.devices[guard?.device??0].open)monsters.push({id:post(3),escort:true})
-    }
-    if(map.vintage){
-      const post=extra=>G.court.patrolId(cellar,s.node,location.cell,extra)
-      monsters=[{id:post(0)}]
-      if(s.node===4&&!map.vintage.devices[0].open||s.node===14&&!map.vintage.pressure.open)
-        monsters.push({id:post(3),escort:true})
-    }
-    const result=G.startBattle(s,{
-      zone:s.zone,node:s.node,monsters,worldEventId:p?.worldEventId,
-      type:p?.worldEventId?'战斗':r.type,depth:r.depth,secretIndex:r.secretIndex,
-      encounterIndex:r.encounterIndex??zones[s.zone].nodes.slice(0,s.node).filter(n=>n&&['战斗','精英'].includes(n.type)).length
-    })
+    const result=G.startBattle(s,postContext(map,location,p))
     if(result.ok){
       armed=null;receipt=null
       if(initiative&&s.battle){
@@ -498,10 +500,28 @@ export function createJourney(world,entry,storage,seed){
     if(!record?.events[last]||record.events[last].status==='pending')return z.cells.find(c=>c.cell===last)
   }
   function sentryId(tile){
-    const e=room(tile.id).events.find(e=>scripted(e)&&e.cell===tile.cell)
-    const id=e?.monsters?.[0]?.id
-    return id?G.court.encounter(s,{zone:s.zone,node:tile.id,monsters:[{id}],type:'战斗'}).monsters[0].id:
-      G.court.patrolId(s.zone,tile.id,tile.cell)
+    const r=room(tile.id),e=r.events.find(e=>e.type==='encounter'&&e.cell===tile.cell)
+    const saved=s.roomExploration.rooms[s.zone+':'+tile.id]?.events[tile.cell]
+    const event=saved?.kind==='encounter'?saved:e&&{worldEventId:e.id,monsters:e.monsters}
+    return G.court.encounter(s,postContext(map,tile,event)).monsters[0].id
+  }
+  const pools=new WeakMap()
+  function roamingPool(a){
+    if(pools.has(a))return pools.get(a)
+    const pool=[],id=a.area.id
+    for(const z of a.zones.values()){
+      const r=room(z.id,id)
+      if(r.events.some(scripted)||isLord(r)||fixedDefault(a,r))continue
+      // Ordinary outer-wall posts were solo. Other regions used the original
+      // normal end-cell formation, whose index sometimes adds a second unit.
+      if(id ? r.type!=='战斗'||r.defaultEvents===false : !z.guard||z.type==='精英')continue
+      const cell=id?X.endCell(X.layout(r)):z.guard,t=z.cells.find(c=>c.cell===cell)
+      if(!t)continue
+      const source=!id?{monsters:[{id:G.court.patrolId(id,z.id,cell)}]}:null
+      pool.push(postContext(a,t,source))
+    }
+    pools.set(a,pool)
+    return pool
   }
   function fieldEligible(){
     if(!ready||!location||location.tower||location.step||location.bridge||location.landing||
@@ -514,9 +534,14 @@ export function createJourney(world,entry,storage,seed){
     if(!metres||!fieldEligible()||map.at(pos.x,pos.z,pos.y)!==location)return
     const log=s.roomExploration,before=riskBand(log.fieldRisk)
     if(advanceRisk(log,metres,()=>G.rng(s))){
-      const priorRng=s.rng,index=Math.floor(G.rng(s)*10)
+      const pool=roamingPool(map)
+      if(!pool.length)return
+      const priorRng=s.rng,post=pool[Math.floor(G.rng(s)*pool.length)]
+      const {monsters}=G.court.encounter(s,{...post,waves:[]})
+      // The sampled team brings its escorts/XP/drop rules, never its room
+      // receipt, waves or event. Credit the battle to the actual walking point.
       const ctx={zone:s.zone,node:s.node,depth:current().depth,type:'战斗',roaming:true,waves:[],
-        encounterIndex:index,monsters:[{id:G.court.patrolId(s.zone,s.node,location.cell,index)}]}
+        encounterIndex:post.encounterIndex,monsters}
       const result=G.startBattle(s,ctx)
       if(result.ok){
         delete log.fieldRisk

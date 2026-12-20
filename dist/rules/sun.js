@@ -228,7 +228,12 @@ export function planHeat(b,m,price,amount,pick,attack){
     p.sunHits=2
   }
   if(m.eclipse&&sunlit(p))p.sunPower=150
-  if(m.sea&&sunlit(b))p.sunPower=220
+  if(m.school==='twilight'&&m.sea&&sunlit(b)){
+    // The only affected card is 日海. Lighting the sun on hit one is too late.
+    const fullSunBank=sunAttack(b)===100
+    p.sunPower=fullSunBank?280:220
+    p.channel.full=fullSunBank
+  }
   if(m.sunwheel&&sunlit(b)){
     p.sunHits=5
     p.forceCrit=true

@@ -59,7 +59,7 @@ room(111,'酒盏密柜',16,4,20,[4,19,5,21])
 
 // The old feasting tables survive in the west wing, the scales in the east.
 room(1,'百味厅',10,-15,-2,[-22,-5,-10,0],[-20,1,-18,2],[-9,-2,-7,0],[-22,-8,-21,-6])
-room(2,'酒税长桌',10,11,3,[8,0,13,5],[14,1,17,3],[6,4,7,5],[8,6,8,9])
+room(2,'酒税长桌',10,11,3,[8,0,13,5],[14,1,17,3],[6,4,7,5])
 room(112,'西运酒廊',10,-5,1,[-6,0,-4,1],[-5,2,-5,5])
 room(113,'东运酒廊',10,5,1,[4,0,7,1],[5,2,5,5])
 room(114,'沉星高廊',10,-5,7,[-5,6,-5,10])
@@ -156,8 +156,10 @@ room(45,'折冠坊',16,-18,78,[-19,77,-14,80],[-18,81,-16,82])
 // The wash water follows the retaining wall under the dray crossing.
 // The ice stores occupy the dry terrace. The deep beds are below it.
 kind='river'
-stair(83,9,9,10,14,9,16)
-room(83,'穿桶井',16,17,8,[15,6,20,12],[18,3,20,5],[21,8,24,10])
+// Leave the central aisle open all the way down to the barrel well.
+// A blind counter at the end of the tables trapped the orbiting camera.
+stair(83,11,6,10,11,11,16)
+room(83,'穿桶井',16,17,8,[15,6,20,12],[11,12,14,12],[18,3,20,5],[21,8,24,10])
 room(50,'曲霉室',16,19,16,[16,13,22,18],[13,14,15,17])
 stair(51,19,19,16,19,25,23)
 room(51,'沉没酒坛',23,20,29,[16,26,24,32],[15,27,15,30],[21,33,23,35])

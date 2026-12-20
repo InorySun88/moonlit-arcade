@@ -1,9 +1,9 @@
 // Optional Playwright + Chromium, as for bench-castle-build.mjs.
 // node bench-cellar-turn.mjs [worktree=.] [rooms=0,3,6,53,13,15] [frames=120]
 // PAIR_WITH=../main node bench-cellar-turn.mjs .   (10 interleaved pairs, no release pass)
-// Set PORTRAIT=1 for 390 × 844 on the same GPU.
+// PHONE=1 emulates a phone in landscape at 844 × 390. PORTRAIT=1 is a narrow desktop window.
 // Use "-" to test release across all 13 districts without timings.
-// EXPECT_MAIN_REFS=1 asserts the known retained objects on f72b41a only.
+// EXPECT_MAIN_REFS=1 asserts the known retained objects on the reference main.
 // For a pixel comparison without timings on the new map:
 // VERIFY_MIRROR=1 node bench-cellar-turn.mjs . 0,3,6,53,13,15,106,121,131,139 24
 // For canvas captures instead of timings:
@@ -14,7 +14,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import {resolve,sep} from 'node:path'
 
-const {chromium}=createRequire(import.meta.url)('playwright')
+const {chromium,devices}=createRequire(import.meta.url)('playwright')
 const [root='.',rooms='0,3,6,53,13,15',count='120']=process.argv.slice(2)
 const frames=Number(count),targets=rooms==='-'?[]:rooms.split(',').map(Number)
 const {SHOTS,SHOT_YAW='0',SHOT_PITCH='.04',CHROMIUM_PATH,PAIR_WITH,VERIFY_MIRROR}=process.env
@@ -140,8 +140,9 @@ async function openPage(root){
       .replace('crypto.getRandomValues(new Uint32Array(1))[0]||178','221'),
     'rpg.js':await inject('rpg.js','get map(){return map}', 'get map(){return map},benchArea(id){map=area(id);s.zone=id;location=null}')
   }
-  const viewport=process.env.PORTRAIT==='1'?{width:390,height:844}:{width:960,height:540}
-  const page=await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'reduce'})
+  const phone=process.env.PHONE==='1'
+  const viewport=phone?{width:844,height:390}:process.env.PORTRAIT==='1'?{width:390,height:844}:{width:960,height:540}
+  const page=await browser.newPage({...(phone?devices['iPhone 13']:{}),viewport,screen:viewport,deviceScaleFactor:1,reducedMotion:'reduce'})
   page.on('pageerror',err=>errors.push(err.message))
   await page.route('**/*',route=>{
     const u=new URL(route.request().url()),name=decodeURIComponent(u.pathname.slice(1))||'index.html'

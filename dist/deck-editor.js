@@ -204,17 +204,29 @@ export function createDeckEditor(trip,refresh,train,rules){
       if(y)panel.querySelector('.detailScroll').scrollTop=y
       for(const [cls,text] of [['.removeCopy','移出'],['.addCopy','加入']])panel.querySelector(cls)?.setAttribute('aria-label',text+cards[id].name)
     }
-    function browse(reset=false){
+    function reorderLibrary(ids){
+      if(!ids.length||ids.length!==shown.length)return false
+      const byId=new Map([...library.children].map(el=>[el.dataset.id,el]))
+      const next=ids.map(id=>byId.get(id))
+      if(next.includes(undefined)||new Set(next).size!==ids.length)return false
+      // Move the same faces in physical (and keyboard) order; no offscreen cache.
+      next.forEach((el,i)=>{el.dataset.index=i})
+      library.replaceChildren(...next)
+      return true
+    }
+    function browse(reset=false,resort=false){
       const kind=filter.value
       const ids=deckLibrary(s,family,draft.list,{group,kind,query:search.value,sort:order.value})
       q('#librarySize').textContent=ids.length
       for(const btn of chips.children)btn.setAttribute('aria-pressed',btn.dataset.do==='filter '+group)
       if(!same(shown,ids)||!library.children.length){
-        const top=library.scrollTop
-        library.innerHTML=ids.map((id,i)=>tile(id,'library',i)).join('')||
-          '<div class="emptyDeck">没有符合条件的卡牌'+action('unfilter','清除筛选')+'</div>'
+        if(!resort||!reorderLibrary(ids)){
+          const top=library.scrollTop
+          library.innerHTML=ids.map((id,i)=>tile(id,'library',i)).join('')||
+            '<div class="emptyDeck">没有符合条件的卡牌'+action('unfilter','清除筛选')+'</div>'
+          library.scrollTop=top
+        }
         shown=ids
-        library.scrollTop=top
       }
       if(reset){
         library.scrollTop=0
@@ -344,7 +356,8 @@ export function createDeckEditor(trip,refresh,train,rules){
     }
     slot.onchange=()=>load(slot.value)
     preset.onchange=()=>change('preset',preset.value)
-    search.oninput=order.onchange=()=>browse(true)
+    search.oninput=()=>browse(true)
+    order.onchange=()=>browse(true,true)
     filter.onchange=()=>{
       if(['soul','monster'].includes(filter.value))group='all'
       browse(true)

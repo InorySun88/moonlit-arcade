@@ -309,6 +309,14 @@ async function boot(){
   direction.append(arrow,targetName,' ×')
   direction.onclick=()=>{showRoute=false;trail=null;direction.hidden=true}
   body.append(direction)
+  let guideBearing
+  function aimGuide(bearing){
+    if(bearing===guideBearing)return
+    if(bearing===null)arrow.textContent='◈'
+    else if(guideBearing===null)arrow.textContent='↑'
+    arrow.style.transform=bearing===null?'none':'rotate('+bearing+'rad)'
+    guideBearing=bearing
+  }
   function guide(){
     if(trail&&trail.map!==map)trail=null
     const t=map.at(player.x,player.z,player.y)
@@ -319,7 +327,7 @@ async function boot(){
       if(target!==trail?.target)trail={map,target,auto:true}
     }
     if(!trail||view!=='walk'||tour||duel.active||vista||ride){
-      direction.hidden=true
+      if(!direction.hidden)direction.hidden=true
       return
     }
     const state=gates()
@@ -328,20 +336,20 @@ async function boot(){
       trail.state=state
     }
     const path=trail.tree.get(t)
-    direction.hidden=!path?.to
-    if(!path?.to){
+    const hidden=!path?.to
+    if(direction.hidden!==hidden)direction.hidden=hidden
+    if(hidden){
       if(path&&!trail.auto){trail=null;hint(txt('Arrived','已到达')+' · '+txt(t.zone.en,t.zone.name))}
       return
     }
     const {to,steps}=path
     if(t.mirror?.end===to){
-      arrow.style.transform='none'
-      arrow.textContent='◈'
-      targetName.textContent=txt('Use mirror','穿过镜门')
+      aimGuide(null)
+      const tag=txt('Use mirror','穿过镜门')
+      if(tag!==targetName.textContent)targetName.textContent=tag
       return
     }
-    arrow.textContent='↑'
-    arrow.style.transform='rotate('+(Math.atan2(to.x-player.x,player.z-to.z)-yaw)+'rad)'
+    aimGuide(Math.atan2(to.x-player.x,player.z-to.z)-yaw)
     const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)

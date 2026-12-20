@@ -48,6 +48,21 @@ function archivolt(radius,thick,depth,offset,stones=9){
 }
 const blue=0xb0c3da, pale=0xd5d7de,gray=0xa29c9a,iron=0x473b38,brass=0xad7944,ebony=0x231f24
 const yaw=new T.Euler(0,0,0,'YXZ'),quat=new T.Quaternion(),normal=V()
+// Castle placements use finite affine transforms. Take each output axis's
+// extremes from three independent products, keeping Vector3.applyMatrix4's
+// addition order; a rounded centre/half-extent calculation could differ.
+function placementBounds(out,box,matrix){
+  if(box.isEmpty())return out.copy(box)
+  const {min:lo,max:hi}=box,e=matrix.elements
+  for(let i=0;i<3;i++){
+    const x0=e[i]*lo.x,x1=e[i]*hi.x
+    const y0=e[i+4]*lo.y,y1=e[i+4]*hi.y
+    const z0=e[i+8]*lo.z,z1=e[i+8]*hi.z
+    out.min.setComponent(i,min(x0,x1)+min(y0,y1)+min(z0,z1)+e[i+12])
+    out.max.setComponent(i,max(x0,x1)+max(y0,y1)+max(z0,z1)+e[i+12])
+  }
+  return out
+}
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
   const avenue=region<=1||!!layout.survey,interior=region===1||layout.chapel||layout.survey?.plan||layout.vintage
@@ -181,7 +196,7 @@ export function buildCastle(scene,layout,kit,lights){
     if(avenue){
       if(!g.boundingBox)g.computeBoundingBox()
       cell.bounds??=new T.Box3()
-      cell.bounds.union(bounds.copy(g.boundingBox).applyMatrix4(matrix))
+      cell.bounds.union(placementBounds(bounds,g.boundingBox,matrix))
     }
     let tint=color
     if(!color?.isColor){

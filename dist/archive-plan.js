@@ -184,3 +184,54 @@ export const hints={
   31:'向东穿过羽管谱厅，折向南面的乐谱墙。',
   89:'墙后就是舞踏馆。移开谱架，西侧架桥便能直达这里。'
 }
+
+// Signature exhibits, east and north of the encounter in half bays (3.8 m).
+// The odd coordinates keep the centre lines clear. Existing lookouts take priority.
+export const displays=[
+  [3,3,'moon','月轮借阅台'],[-1,3,'harp','舞会吊灯'],[-3,3,'book','黄铜活页'],[3,1,'eye','双梯月眼'],[-1,-3,'blade','裁纸悬刃'], // 00
+  [-3,-1,'shield','失物盾徽'],[3,1,'key','寄存钥圈'],[-1,3,'sun','日纹晒架'],[1,-3,'seal','靛墨漆印'],[3,1,'plate','印版辊架'],
+  [-3,1,'book','后殿门楣'],[3,-1,'star','登星巨书'],[1,3,'sun','鎏金双秤'],[-1,-3,'tide','靛池月瀑'],[3,1,'orbit','天球赤道环'], // 10
+  [3,-1,'drop','暗柜墨滴'],[-1,3,'book','鎏金折页'],[3,1,'quill','垂纸灯笼'],[-3,-1,'fire','炉心火笼'],[1,-3,'quill','赤羽笔'],
+  [-3,-1,'orbit','赤道测星仪'],[1,3,'eye','校勘格灯'],[1,-3,'book','残卷断页'],[1,3,'sun','黄道刻盘'],[3,-1,'moon','新月刻针'], // 20
+  [3,1,'eye','东望之眼'],[-1,-3,'star','中天经纬仪'],[-3,1,'lamp','星灯笼'],[3,-1,'key','秘钥悬架'],[1,3,'quill','羽笔琴管'],
+  [1,-3,'harp','弦谱金弓'],[-3,1,'harp','双翼管风琴'],[3,-1,'plate','空白星盘'],[-3,-1,'key','持匙门冠'],[-1,3,'book','卷首祭书'], // 30
+  [-1,3,'seal','六棱秘匣'],[3,1,'orbit','崖壁浑仪'],[-3,3,'crown','禁典王座'],[-1,3,'quill','梦纸螺卷'],[1,-3,'snake','蛇文金杖'],
+  [-3,1,'seal','丹符长幡'],[1,-3,'letter','双翼信封'],[3,1,'drop','泼墨旋页'],[-1,-3,'seal','月牙蜡印'],[-3,-1,'fire','营地提灯'], // 40
+  [-1,3,'orbit','西阶星环'],[1,7,'star','坠星垂摆'],[1,-3,'shield','东哨星环'],[-3,1,'star','星砂仪'],[3,1,'book','井口月盾'],
+  [3,1,'lamp','羊皮纸灯'],[-1,-3,'book','折阶浑仪'],[3,1,'star','群星罗盘'],[-1,3,'quill','金羽笔'],[-1,3,'orbit','讲坛星仪'], // 50
+  [3,-1,'plate','讲坛月盾'],[1,3,'star','群星龛灯'],[3,1,'sun','黄道阶仪'],[-3,-1,'moon','双环壁月'],[-1,3,'shield','宿卫星仪'],
+  [-1,-3,'orbit','内庭浑仪'],[3,-1,'sun','银核浑仪'],[1,3,'lamp','星龛悬灯'],[-1,3,'moon','螺阶模型'],[-3,1,'eye','交轨双环'], // 60
+  [1,-3,'crown','星冠'],[-1,3,'key','隐星密钥'],[-3,1,'cup','金杯星环'],[1,3,'moon','天文穹架'],[3,1,'wheel','梯架曳轮'],
+  [-3,3,'wheel','回车转盘'],[1,-3,'book','卷轴匣'],[-3,1,'tide','三联纸架'],[1,3,'quill','展卷抄经台'],[1,3,'drop','蓝墨月泉'], // 70
+  [3,-1,'tide','四碗淬墨'],[-1,-3,'seal','沉字金牌'],[1,-3,'drop','引墨流槽'],[-1,3,'moon','西望月环'],[1,-3,'sun','东望日环'],
+  [3,1,'orbit','子午读架'],[-3,-1,'plate','双螺杆压机'],[1,-3,'sun','日印晾纸'],[-1,3,'letter','层叠晾架'],[3,-1,'seal','灰粉天平'], // 80
+  [1,-3,'plate','历法星盘'],[-1,3,'sun','黄铜象限仪'],[3,1,'star','星表抽柜'],[-3,-1,'moon','朔望弯月'],[1,-3,'harp','弦柱乐墙'],
+  [-3,1,'book','乐谱拱桥'],[-1,-3,'star','星调琴管'],[3,-1,'harp','轮唱谱带'],[-3,1,'wheel','钟楼望远镜'],[1,-3,'orbit','双星同轨'], // 90
+  [-3,1,'orbit','金环望廊'],[1,3,'star','流星引灯'],[-1,-3,'moon','弯月引灯'],[3,-1,'quill','书签金羽'],[-3,-1,'wheel','天轴齿轮'],
+  [3,1,'key','禁书门钥'],[-3,1,'wheel','交叉锁链'],[1,-3,'seal','三联配重'],[-3,-1,'harp','回声琴管'],[-1,-3,'quill','银羽笔'], // 100
+  [-1,3,'book','锁链巨书'],[3,1,'seal','丹封卷帘'],[-3,-1,'fire','逐字悬炉'],[1,-3,'crown','王冠压机']
+]
+// Bias the shoulder towards the straight aisle so the reader and
+// the exhibit do not coincide, including on a narrow portrait screen.
+for(const [id,[x,y]] of displays.entries()){
+  const turn=Math.sign(x*y*(x*x-y*y))
+  const shallow=id===16||id===62||id===99
+  views[id]??=[Math.atan2(x,y)+turn*(shallow?.169:.106),shallow?.168:.109]
+}
+
+// Principal finish of each elevation in the model sheets (N, E, S, W).
+// A glazed arcade, W lancets between stacks, B books, R rose, T hanging,
+// P organ pipes, D card files. Open views take precedence over any finish.
+export const elevations=[
+  'TWAB','TRTA','BABB','RBAW','TWTW','ARTB','WWTA','WATW','RTRW','RWAW', // 00
+  'ABWB','RATA','TAWA','WTRW','RBAT','WRBW','WTRB','TAWB','WRAT','TRAW',
+  'ATWB','WBRA','TWRA','ARWB','RWTB','WTRB','WRAW','RWWB','WTAB','WPAB', // 20
+  'RWTA','WBPW','TWAB','WWDA','RBTA','WAWB','WBRA','WRTB','RWTW','RAWB',
+  'TWAB','DWWA','RWTA','TARB','ATRA','RARB','RTAT','WRBA','TWAR','RBWB', // 40
+  'RAWT','RWAT','AWAW','RTWW','WTAB','TWAB','RBAW','WWRT','WTRB','TWAB',
+  'RWAB','RTAW','TWRA','ARAT','WRAW','WWTB','ABAT','ATWB','ARAW','WTBW', // 60
+  'TADA','RWAB','TARB','RTAB','AWRA','WTAA','RAWB','ARAW','RWAW','AWAT',
+  'RBAB','TDTW','TABW','BWBW','WTRA','DAWA','RDTW','WBDB','RWAW','PTAB', // 80
+  'RATP','PWTB','PTWP','WAAB','RWAW','RTWB','BRAA','AABR','WRAW','RWTW',
+  'TBAW','WWAB','ARTW','APBT','AWAB','TARA','TRAW','ATRB','BWRW'
+]

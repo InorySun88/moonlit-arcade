@@ -144,17 +144,41 @@ export function buildCastle(scene,layout,kit,lights){
     group.total++
     return group
   }
-  // Bounds still use the full-precision transform. Only its eventual GPU copy
-  // is stored as float32. Pages grow per district, not per geometry or room.
-  const matrix=new T.Matrix4(),position=V(),size=V()
+  // Bounds use the full-precision transform. In the district's CPU pages
+  // only the nine basis coefficients vary: the fourth row is constant, and
+  // the translation is already stored on the placement for distance tests.
+  const position=V(),size=V(),recentBasis=[]
   let matrixPage,matrixOffset=0
+  // The hash picks one of 512 construction-only slots; Object.is checks
+  // all six inputs, including signed zero. Evictions never overwrite the
+  // immutable coefficients already referenced by placements.
+  function basis(w,h,d,rot,rx,rz,x,y,z){
+    const i=((w*2971+h*7901+d*1319+rot*4051+rx*7411+rz*3541)|0)&511
+    let s=recentBasis[i]
+    if(s&&Object.is(w,s.w)&&Object.is(h,s.h)&&Object.is(d,s.d)&&Object.is(rot,s.rot)&&Object.is(rx,s.rx)&&Object.is(rz,s.rz)){
+      s.matrix.setPosition(x,y,z)
+      return s
+    }
+    if(!s)s=recentBasis[i]={matrix:new T.Matrix4()}
+    s.w=w;s.h=h;s.d=d;s.rot=rot;s.rx=rx;s.rz=rz
+    s.matrix.compose(position.set(x,y,z),quat.setFromEuler(yaw.set(rx,rot,rz)),size.set(w,h,d))
+    if(!matrixPage||matrixOffset===matrixPage.length){
+      matrixPage=new Float32Array(1024*9)
+      matrixOffset=0
+    }
+    const e=s.matrix.elements,j=matrixOffset
+    matrixPage[j]=e[0];matrixPage[j+1]=e[1];matrixPage[j+2]=e[2]
+    matrixPage[j+3]=e[4];matrixPage[j+4]=e[5];matrixPage[j+5]=e[6]
+    matrixPage[j+6]=e[8];matrixPage[j+7]=e[9];matrixPage[j+8]=e[10]
+    s.page=matrixPage;s.offset=j;matrixOffset+=9
+    return s
+  }
   function put(g,mat,x,y,z,w=1,h=w,d=w,color=pale,rot=0,rx=0,rz=0,range=39){
     const a=Math.floor(x/cellSize),b=Math.floor(z/cellSize)
     const key=avenue?(a*1024+b)*256+Math.floor(y/22)+(arena?1e8:city?2e8:0):a*1024+b
     if(!cells.has(key))cells.set(key,{x:(a+.5)*cellSize,z:(b+.5)*cellSize,r2:0,parts:[],arena,city})
     const cell=cells.get(key)
-    quat.setFromEuler(yaw.set(rx,rot,rz))
-    matrix.compose(position.set(x,y,z),quat,size.set(w,h,d))
+    const linear=basis(w,h,d,rot,rx,rz,x,y,z),matrix=linear.matrix
     if(avenue){
       if(!g.boundingBox)g.computeBoundingBox()
       cell.bounds??=new T.Box3()
@@ -190,13 +214,7 @@ export function buildCastle(scene,layout,kit,lights){
     const change=facade?max(!region||interior?28:50,w*5,h*2):close
     const {min:lo,max:hi}=bounds
     const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-y,y-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
-    if(!matrixPage||matrixOffset===matrixPage.length){
-      matrixPage=new Float32Array(1024*16)
-      matrixOffset=0
-    }
-    matrix.toArray(matrixPage,matrixOffset)
-    cell.parts.push({x,y,z,matrixPage,matrixOffset,tint,radius,range2:range*range,lod2:change*change,full:batch(g,mat),far:proxy&&batch(proxy,mat)})
-    matrixOffset+=16
+    cell.parts.push({x,y,z,matrixPage:linear.page,matrixOffset:linear.offset,tint,radius,range2:range*range,lod2:change*change,full:batch(g,mat),far:proxy&&batch(proxy,mat)})
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c=blue,r=0,far=39)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const stone=(x,y,z,w,h,d,c=pale,r=0,far=28)=>put(kit.slab,m.edge,x,y,z,w,h,d,c,r,0,0,far)
@@ -833,6 +851,7 @@ export function buildCastle(scene,layout,kit,lights){
   // Dress the reserve last so its candles do not shift the shared random sequence.
   arena=false
   if(!region)dressOuterWall({...parts,proxies})
+  recentBasis.length=0
   layout.index()
   // Reject whole bays first. Fill only the visible prefix of each shared instance buffer.
   const sectors=Array.from(cells.values())
@@ -925,7 +944,11 @@ export function buildCastle(scene,layout,kit,lights){
         const {obj}=group
         if(obj.count===obj.instanceMatrix.count)grow(group)
         const dst=obj.instanceMatrix.array,start=obj.count*16
-        for(let i=0;i<16;i++)dst[start+i]=part.matrixPage[part.matrixOffset+i]
+        const src=part.matrixPage,i=part.matrixOffset
+        dst[start]=src[i];dst[start+1]=src[i+1];dst[start+2]=src[i+2];dst[start+3]=0
+        dst[start+4]=src[i+3];dst[start+5]=src[i+4];dst[start+6]=src[i+5];dst[start+7]=0
+        dst[start+8]=src[i+6];dst[start+9]=src[i+7];dst[start+10]=src[i+8];dst[start+11]=0
+        dst[start+12]=part.x;dst[start+13]=part.y;dst[start+14]=part.z;dst[start+15]=1
         obj.setColorAt(obj.count++,part.tint)
       }
     }

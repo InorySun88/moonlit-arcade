@@ -56,6 +56,7 @@ footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 <div class="row">
 <p id="meta"></p>
 <a href="arms/index.html" id="arms" hidden>样板间五组对照</a>
+<a id="extra" hidden></a>
 <a href="" id="tour" hidden>在游戏中参观 ↗</a>
 </div>
 <div id="views" role="group" aria-label="对照方式">
@@ -136,6 +137,13 @@ function update(){
   $('prompt').hidden=pilot
   if(!pilot)$('prompt').textContent=sheetPrompt(r,r.design)
   compare(r)
+  const lookout=[232,283,303,410,494,500,511].includes(r.id)
+  const state={409:'血爵倒转',414:'沉血槽排空',450:'配重落下',480:'配重闸升起',527:'水闸升起',534:'暗门开启'}[r.id]
+  $('extra').hidden=!lookout&&!state
+  if(lookout||state){
+    $('extra').textContent=lookout?'查看眺望实景':'查看'+state+'后的实景'
+    $('extra').href='review/'+(lookout?'look-':'open-')+r.id+'.webp'
+  }
   $('tour').hidden=location.protocol==='file:'
   $('tour').href='../../dist/?map=01&room='+r.id
 }

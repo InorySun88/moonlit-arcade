@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
@@ -19,9 +20,46 @@ globalThis.SoulGame=box.SoulGame
 const {createJourney,restoreCell}=await import('./dist/rpg.js')
 const {fieldEvents}=await import('./dist/field.js')
 const map=buildMap(JSON.parse(read('area.json')))
+// Compare the catalogue against the playable cells, including the
+// cut-out courts and the stair mouths on stacked wall walks.
+const catalogue='design/01-outer-wall/'
+const sheets=vm.runInNewContext(fs.readFileSync(catalogue+'rooms-data.js','utf8')+'\n;rooms')
+assert.deepEqual(Array.from(sheets,r=>r.id),[...map.zones.keys()])
+const files=new Set()
+for(const r of sheets){
+  const z=map.zones.get(r.id),no=String(r.id).padStart(3,'0')
+  assert.deepEqual([r.name,r.type,r.w,r.d],[z.name,z.type,z.d,z.w],no)
+  assert(Math.abs(r.height-z.height)<.001,no)
+  const shape=Array.from({length:z.w},()=>Array(z.d).fill('.'))
+  for(const t of z.cells)shape[z.u+z.w-1-t.u][t.v-z.v]='X'
+  assert.equal(r.shape,shape.map(row=>row.join('')).join('/'),no)
+  const mouths=map.arches.filter(e=>e.cell.id===r.id||e.other?.id===r.id).map(e=>{
+    const t=e.cell.id===r.id?e.cell:e.other,s=t===e.cell?1:-1
+    const side=e.nx?s*e.nx>0?'E':'W':s*e.nz>0?'S':'N'
+    const bay=e.nx?z.u+z.w-t.u:1+t.v-z.v
+    return side+bay+(e.stair?(e.base===z.height?'up':'down'):'')
+  })
+  assert.deepEqual([...r.openings],mouths,no)
+  const art=r.id===2?['arms/plan.png','arms/walls.png']:['rooms/'+no+'.webp']
+  if(wallViews[r.id])art.push('review/look-'+r.id+'.webp')
+  if([409,414,450,480,527,534].includes(r.id))art.push('review/open-'+r.id+'.webp')
+  for(const name of [...art,'before/'+no+'.webp','views/'+no+'.webp','model/'+no+'.webp']){
+    const data=fs.readFileSync(catalogue+name)
+    if(name.endsWith('.webp')){
+      assert.equal(data.toString('ascii',8,12),'WEBP',name)
+      assert.equal(data.readUInt32LE(4)+8,data.length,name)
+    }else assert.equal(data.toString('ascii',1,4),'PNG',name)
+    const hash=createHash('sha256').update(data).digest('hex')
+    assert(!files.has(hash),'repeated gallery image '+name)
+    files.add(hash)
+  }
+}
+console.log('01:',sheets.length,'room plans and door layouts,',files.size,'distinct images.')
+
 const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347)
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
-const castle=buildCastle(scene,map,kit,lighting(scene,{}))
+const lights=lighting(scene,{})
+const castle=buildCastle(scene,map,kit,lights)
 const camera=new T.PerspectiveCamera(55,1,.12,800)
 function visibleMeshes(p,h){
   castle.update(p,.1,camera,h);scene.updateMatrixWorld(true)
@@ -48,16 +86,21 @@ for(const h of [0,4.48,8.96,13.44]){
   guard(1.9,21.48,h,1,0,h>13)
   guard(9.06,21.48,h,-1,0,h===0)
 }
-// Use the in-game lookout and gallery landing. A clear walkable tile alone
-// does not guarantee that the clock or the lit windows are still in view.
+// Check each possible lookout cell, including approaches other than the
+// gallery landing. Original buttresses may frame the edges of the view.
 for(const [key,[,,x,y,z]] of Object.entries(wallViews)){
   const id=Number(key),zone=map.zones.get(id)
-  const t=zone.cells.find(t=>id===494?t.u===60&&t.v===46:id===283?t.u===39&&t.v===46:
-    t.u===zone.u+Math.floor(zone.w/2)&&t.v===zone.v+Math.floor(zone.d/2))
-  const p=new T.Vector3(t.x,t.h+1.68,id===494?-451.2:t.z)
-  camera.position.copy(p);camera.lookAt(x,y,z-wallOffset);camera.updateMatrixWorld()
-  const ray=new T.Raycaster(p,camera.getWorldDirection(new T.Vector3()),.05,21)
-  assert.equal(ray.intersectObjects(visibleMeshes(p,t.h),false).length,0,'obstructed lookout '+id)
+  for(const t of zone.cells){
+    if(id===494&&(t.u!==60||t.v!==46))continue
+    const p=new T.Vector3(t.x,t.h+1.68,id===494?-451.2:t.z)
+    camera.position.copy(p);camera.lookAt(x,y,z-wallOffset);camera.updateMatrixWorld()
+    const ray=new T.Raycaster(p,camera.getWorldDirection(new T.Vector3()),.05,40)
+    const hit=ray.intersectObjects(visibleMeshes(p,t.h),false)[0]
+    const landing=id===494||id===283&&t.u===39&&t.v===46||
+      t.u===zone.u+Math.floor(zone.w/2)&&t.v===zone.v+Math.floor(zone.d/2)
+    if(landing)assert(!hit,'obstructed lookout '+id)
+    if(hit)assert(hit.object.material!==lights.surfaces.enamel,'fitting across view '+[id,t.u,t.v])
+  }
 }
 
 // The central pier, stool, workbench, suit and supplies have solid footprints.

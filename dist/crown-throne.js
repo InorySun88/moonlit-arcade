@@ -159,7 +159,7 @@ function gallery({kit,m,cube,plane,drum},p,shell){
   }
 }
 
-function aisle({kit,m,plane,cube,drum,flame,cap,lanterns,layout},p){
+function aisle({kit,m,ground,plane,cube,drum,flame,cap,lanterns,layout},p){
   function block(x,d,r,h){
     layout.block(X-x,Z-d,r,r,h).layer=Y
   }
@@ -167,10 +167,10 @@ function aisle({kit,m,plane,cube,drum,flame,cap,lanterns,layout},p){
   layout.block(X,Z-4.17,4.62,.99,5.6).layer=Y
   for(let i=0;i<14;i++){
     const d=7.05+7.6*i
-    p(plane,m.carpet,0,.022,d,4.52,7.6,1,0xffffff,0,-q)
+    p(plane,ground.carpet,0,.022,d,4.52,7.6,1,0xffffff,0,-q)
     for(const s of sides){
-      p(cube,m.bronze,s*2.3,.024,d,.084,.019,7.6,gold)
-      p(kit.star,m.bronze,s*2.3,.044,d,.19,.52,.12,gold,0,-q)
+      p(cube,ground.bronze,s*2.3,.024,d,.084,.019,7.6,gold)
+      p(kit.star,ground.bronze,s*2.3,.044,d,.19,.52,.12,gold,0,-q)
       if(i%2)continue
       block(s*26.6,d-3.8,2.17,51)
       const x=3.8*s,z=d+3.8
@@ -188,6 +188,49 @@ function aisle({kit,m,plane,cube,drum,flame,cap,lanterns,layout},p){
     }
   }
   for(const s of sides)block(s*26.6,109.65,2.17,51)
+}
+
+// A suspended armillary echoes the seven windows without taking space
+// from the combat lane. The inlaid compass lies between two lamp pairs.
+function armillary({kit,m,ground,ring,disc,plane,cube,drum},p){
+  const d=48.85,y=21.16
+  for(const s of sides){
+    for(let i=0;i<12;i++){
+      const z=14.65+i*7.6
+      p(plane,ground.carpet,s*15.2,.013,z,2.56,7.61,1,0xe0bbcc,0,-q)
+      for(const a of sides)p(cube,ground.bronze,s*15.2+a*1.31,.016,z,.086,.009,7.613,gold)
+      p(kit.star,ground.bronze,s*15.2,.032,z,.404,1.21,.041,gold,0,-q)
+    }
+  }
+  p(disc,ground.plain,0,.041,d,6.975,6.975,1,ink,0,-q)
+  for(const r of [4.67,5.82,6.75])
+    p(ring,ground.bronze,0,.055,d,r,r,.26,gold,0,-q)
+  for(let k=0;k<28;k++){
+    const a=k*PI/14,x=sin(a),z=cos(a)
+    p(cube,ground.bronze,x*6.31,.061,d+z*6.31,.091,.015,k%7?.39:.921,ivory,a)
+    if(k%2)continue
+    p(kit.star,ground.bronze,5.25*x,.079,d+5.25*z,.26,.45,.03,gold,a,-q)
+  }
+  p(kit.star,ground.bronze,0,.069,d,3.62,4.64,.073,gold,0,-q)
+  p(kit.star,ground.bronze,0,.084,d,3.52,3.52,.073,ivory,PI/4,-q)
+  p(kit.crownMark,ground.bronze,0,.106,d-.801,1.46,1.81,.031,bronze,PI,-q)
+  p(drum,m.bronze,0,45.09,d,.102,61,.102,bronze)
+  for(const s of sides){
+    p(ring,m.bronze,0,y,d,6.02,6.02,6.02,gold,s*.925,s*.37)
+    p(kit.abacus,m.bronze,0,y+s*6-.28,d,.558,.56,.558,gold)
+    p(kit.garnet,m.glow,0,y+s*6.73-.71,d,.407,1.472,.62,amber)
+  }
+  p(ring,m.bronze,0,y,d,6.72,6.72,6.72,ivory,0,-q)
+  p(ring,m.bronze,0,y,d,5.58,5.58,5.58,bronze,0,-q)
+  p(ring,m.bronze,0,y,d,4.36,4.36,4.36,gold,0,-.29)
+  p(kit.garnet,m.glow,0,y-2.55,d,1.42,5.1,1.85,ruby)
+  for(let k=0;k<14;k++){
+    const a=k*PI/7,x=sin(a),z=cos(a)
+    p(cube,m.bronze,x*6.13,y,d+z*6.13,.172,.154,1.16,gold,a)
+    if(k%2)continue
+    p(kit.garnet,m.glow,6.71*x,y-.39,d+6.71*z,.194,.877,.275,amber,a)
+    p(kit.crownMark,m.bronze,6.69*x,y+.14,d+6.69*z,.683,1.386,.14,gold,a)
+  }
 }
 
 // The roof and lantern stay on the old tower axis, south of the longer nave.
@@ -227,5 +270,6 @@ export function buildThrone(parts){
   throne(parts,p)
   gallery(parts,p,shell)
   aisle(parts,p)
+  armillary(parts,p)
   diadem(parts)
 }

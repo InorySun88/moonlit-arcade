@@ -683,7 +683,7 @@ function campaign(newRun,world,slot){
     count++;j.leave()
   }
   function go(id,t){
-    const first=j.map.area.id===id&&!s.visited[id+':'+t.id]
+    const first=j.map.area.id===id&&(!s.visited[id+':'+t.id]||t.zone.champion&&!j.clearedBoss(t))
     const result=first?j.enter(point(t),0):j.travel(id,point(t),0)
     assert(result.ok,id+"/"+t.id+" "+result.reason)
     if(s.battle)win()
@@ -719,6 +719,8 @@ function campaign(newRun,world,slot){
       go(0,w.gate.trigger)
       assert(j.enter(point(w.postern.trigger),0).ok)
       assert(j.interact().cut)
+      go(0,w.tree.trigger)
+      assert(j.interact().cut&&w.tree.open)
       for(const g of w.mirrors){
         go(0,g.origin)
         go(0,g.landing)

@@ -120,7 +120,7 @@ function stonework(parts){
   const haunch=new T.ExtrudeGeometry(spandrel,{depth:.87,bevelEnabled:false,curveSegments:12}).translate(0,0,-.435)
   function dress(t,nx,nz,r){
     const choices=decor[t.id]
-    if(!choices||t.mirror||t.rear||t.steps||t.zone.type==='休息'&&t.zone.cells[0]===t)return
+    if(!choices||t.mirror||t.rear||t.steps||t.id===37&&nz===1||t.zone.type==='休息'&&t.zone.cells[0]===t)return
     const n=used.get(t.id)||0
     used.set(t.id,n+1)
     const key=choices[n%choices.length]

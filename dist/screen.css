@@ -228,6 +228,7 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #survey:not([hidden])~*{display:none}
 #survey{text-align:center;color:#c6deed;font-size:.87rem}
 #survey svg{display:block;margin:.7rem auto 0;height:auto;width:min(100%,56dvh);max-height:70dvh;stroke:none;stroke-width:1;fill:none}
+#survey svg.wall{width:min(100%,60rem);max-height:none}
 #survey [data-focus]{cursor:pointer}
 #survey g[data-focus]:is(:hover,:focus) rect{fill:#782737;stroke:#ffd184;stroke-width:4}
 #survey button,#landmarks button[aria-controls=survey]{padding:.5em .85em;border:1px solid #c69e62;color:#ffde98;background:#342631}

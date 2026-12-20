@@ -263,11 +263,10 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     // North is up on the avenue. Only rotate display bounds, never travel coordinates.
     const authored=northUp(area),levels=area.curtain?1:area.lift.stops.length
     const plan=!authored||area.survey?all:all.map(z=>({...z,u:z.v,v:-z.u-z.w,w:z.d,d:z.w,
-      cells:z.cells.map(c=>({u:c.v,v:-c.u-1}))}))
+      cells:z.cells.map(c=>({u:c.v,v:-c.u-1,log:c.log}))}))
     const here=local?currentRoom:-1,seen=n=>visited[id+':'+n]
-    const eligible=area.curtain?all.filter(z=>!area.curtain.ladders.some(g=>g.trigger.zone===z&&!g.open&&!seen(z.id))):all
-    const count=eligible.filter(r=>seen(r.id)).length
-    $('visited').textContent=txt('Explored ','已探索 ')+count+' / '+eligible.length+'　·　'+txt('Castle ','全城 ')+Object.keys(visited).length
+    const count=all.filter(r=>seen(r.id)).length
+    $('visited').textContent=txt('Explored ','已探索 ')+count+' / '+all.length+'　·　'+txt('Castle ','全城 ')+Object.keys(visited).length
     $('chartTitle').textContent=title(area.area)
     tab.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
     for(const el of [container,picker,places,floors,routes])el.replaceChildren()

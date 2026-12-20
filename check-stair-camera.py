@@ -167,9 +167,9 @@ def geometry_case(browser, name, area, room, bearing, mobile=False):
     else:
         approach = move(250, 'w')
         frames(60)
-        turn = move(120, 'ArrowLeft' if name == 'side' else 'ArrowRight', dt=math.pi/(120*1.58))
+        turn = move(120, 'ArrowRight', dt=math.pi/(120*1.58))
         if name == 'side':
-            assert math.dist([turn[43][8], turn[43][0], turn[43][9]], [15.2, 0, -300.89259]) < .01
+            assert math.dist([turn[43][8], turn[43][0], turn[43][9]], [15.2, 0, -437.69259]) < .01
             assert delta(turn, 5) < .56 and turn[43][5] > 4.25, 'off-flight orbit retracted at the side of the stair'
         elif name == 'flat':
             assert abs(turn[41][6]-1.10) < .005
@@ -183,8 +183,9 @@ def geometry_case(browser, name, area, room, bearing, mobile=False):
     print(f'{area:02}/{room}: {name} geometry passed')
 
 
-def west_rail(browser, left=False):
-    ctx, page, frames, face, errors = entry(browser, 1, 87, False, 900, 520)
+# The cellar now has the continuous eastward descent. The royal stairs turn at each landing.
+def vault_rail(browser, left=False):
+    ctx, page, frames, face, errors = entry(browser, 1, 439, False, 900, 520)
 
     def move(n, k, dt=1/60):
         page.keyboard.down(k)
@@ -202,9 +203,9 @@ def west_rail(browser, left=False):
     move(67, 'w')
     frames(54)
     move(92, 'a' if left else 'd')
-    z = -351.0246 if left else -348.1754
+    z = -449.8246 if left else -446.9754
     stop = frames(40)[-1]
-    assert math.dist([stop[8], stop[0], stop[9]], [-18.1671, 6.1512, z]) < .01 and stop[11]
+    assert math.dist([stop[8], stop[0], stop[9]], [27.3858, -7.2566, z]) < .01 and stop[11]
     in_frame()
     turn_step = math.pi*.72/(86*1.58)
     away = move(86, 'ArrowRight', turn_step)
@@ -216,7 +217,7 @@ def west_rail(browser, left=False):
     down += frames(54)
     page.keyboard.up('w')
     frames(50)
-    assert math.dist([down[123][8], down[123][0], down[123][9]], [-9.9233, 1.2315, z]) < .01 and down[123][11]
+    assert math.dist([down[123][8], down[123][0], down[123][9]], [35.6296, -12.1763, z]) < .01 and down[123][11]
     parts = [(away, .34 if left else .24), (turn, .24), (down, .24)]
     if not left:
         parts.append((move(150, 'a'), .24))
@@ -226,14 +227,14 @@ def west_rail(browser, left=False):
         assert max(abs(b[10]-a[10]) for a, b in zip(part, part[1:])) < .25, 'stair camera height snapped'
     assert not errors, errors
     ctx.close()
-    print(f"01/87: {'left' if left else 'right'} rail framing and continuous turn and descent passed")
+    print(f"01/439: {'left' if left else 'right'} rail framing and continuous turn and descent passed")
 
 
 if __name__ == '__main__':
     chrome = os.environ.get('CHROMIUM') or shutil.which('chromium')
     with sync_playwright() as pw, pw.chromium.launch(executable_path=chrome, args=[
             '--disable-gpu', '--disable-webgl', '--disable-software-rasterizer']) as browser:
-        check(browser, 1, 87, math.pi/2, False)
+        check(browser, 1, 87, -math.pi/2, False)
         check(browser, 2, 97, 0, True)
 
         geometry_case(browser, 'crop', 2, 97, 0)
@@ -242,5 +243,5 @@ if __name__ == '__main__':
         geometry_case(browser, 'flat', 3, 2, 0)
         geometry_case(browser, 'approach', 4, 7, math.pi, True)
 
-        west_rail(browser)
-        west_rail(browser, left=True)
+        vault_rail(browser)
+        vault_rail(browser, left=True)

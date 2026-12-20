@@ -350,7 +350,8 @@ function checkOutlines(area){
   const paths=[...svg.matchAll(/<path data-focus="(\d+)" [^>]* d="([^"]+)"/g)]
   assert.equal(paths.length,area.zones.size)
   for(const [,id,path] of paths){
-    const {cells,w,d}=area.zones.get(+id)
+    const zone=area.zones.get(+id),{w,d}=zone
+    const cells=zone.cells.filter(t=>!t.log||t.log.open)
     if(cells.length===w*d)continue
     const floor=new Set(cells.map(t=>t.u+' '+t.v))
     let perimeter=0
@@ -373,6 +374,8 @@ function checkOutlines(area){
 export function checkWall(newRun,walk){
   const sample=newRun(16,null)
   for(let id=0;id<13;id++)checkOutlines(sample.area(id))
+  sample.map.curtain.tree.open=true
+  checkOutlines(sample.map)
   for(const keep of [[3],[9,10,15,20,21,22,25,39,24,43,42,41,6,4],[58,60,61,62,77,76,79,80,73,65,66,41,6,5]])
     journey(newRun(782347,null),{keep},walk)
   journey(newRun(782347,null),'avenue',walk)

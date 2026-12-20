@@ -43,6 +43,17 @@ const first=new Set()
 for(let t=start;t;t=nominal.get(t).to)first.add(t)
 for(const t of [w.jump.from,w.jump.to,w.clock.trigger,...[84,840,37].map(id=>map.zones.get(id).bossTile)])assert(first.has(t))
 assert.equal(wallDirections(map,w.outer.back).get(start).steps+nominal.get(w.outer.back).steps,118)
+// Even granting all side doors, no post can be skipped on the way to
+// either exit or to the only spot from which the tree can be felled.
+for(const g of w.seals)g.open=g!==w.tree
+for(const id of [84,840,37]){
+  const post=map.zones.get(id).bossTile
+  const blocked={...map,arches:map.arches.filter(e=>e.cell!==post&&e.other!==post),
+    at(x,z,h){const t=map.at(x,z,h);return t===post?undefined:t}}
+  for(const goal of [throne,w.tree.trigger,w.sluice.trigger])
+    assert(!wallDirections(blocked,goal).has(start),'bypassed '+id+' to '+goal.id)
+}
+for(const g of w.seals)g.open=false
 for(const t of map.tiles.values())if(t.log){
   assert(!restoreCell(map,{x:t.x,y:t.h,z:t.z}))
   assert(!map.clear(t.x,t.z,.29,0,t.h))

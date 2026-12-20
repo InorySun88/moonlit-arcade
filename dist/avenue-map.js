@@ -11,6 +11,7 @@ const labels=[
 // Trace the outside of each room in grid coordinates. Shared edges cancel.
 // Separate loops keep courtyards, shafts and racks open to the floor below.
 export function roomPath({u,v,w,d,cells}){
+  if(cells.some(c=>c.log&&!c.log.open))cells=cells.filter(c=>!c.log)
   if(cells.length===w*d)return 'M'+u+' '+v+'h'+w+'v'+d+'h-'+w+'Z'
   const edges=new Map()
   for(const {u,v} of cells){
@@ -60,10 +61,10 @@ function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath,show=
 // A single world projection would shrink the main road to a few pixels:
 // the two mirror courts sit at the coordinates of their later districts.
 function wallSurvey(area,here,txt,road){
-  const tones=['#ddaa91','#ecc67a','#90cddd','#88dcd0']
+  const tones=['#a8bed9','#d6a6a4','#8cc9d6','#b9addd']
   const passages=area.arches.concat(area.curtain.seals.map(g=>({...g.edge,gate:g})))
   const groups=wallSections.map(([en,zh,id],i)=>{
-    const x=12+221*(i%4),y=12+258*Math.floor(i/4),w=213,h=250
+    const x=12+296*(i%4),y=12+239*Math.floor(i/4),w=288,h=231
     const tone=tones[Math.floor(i/4)],zones=Array.from(area.zones.values()).filter(z=>sectionOf(z)===i)
     const arches=passages.filter(e=>sectionOf(e.cell.zone)===i&&sectionOf(e.other.zone)===i)
     const u=Math.min(...zones.map(z=>z.u)),v=Math.min(...zones.map(z=>z.v))
@@ -71,19 +72,18 @@ function wallSurvey(area,here,txt,road){
     const size=Math.min((w-21)/width,(h-65)/depth)
     const left=x+w/2-(v-46+(width-1)/2)*size,bottom=y+h/2+18+(u+(depth-1)/2)*size
     const center=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
-    const color=z=>road.has(z.id)?'#ffcf68':z.type==='休息'?'#fff':z.type==='宝箱'?'#edb86c':z.type.includes('Boss')?'#f47377':i?tone:'#91b8cf'
+    const color=z=>z.bossTile?'#f47377':road.has(z.id)?'#ffcf68':z.type==='休息'?'#fff':z.type==='宝箱'?'#b7dea0':tone
     const active=zones.find(z=>z.id===here)
     return `<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})">
       <rect width="${w}" height="${h}" rx="7" stroke="${active?'#fff1ae':'#425777'}" stroke-width="${active?3:1.5}" fill="#101e33"/>
-      <text x="${w/2}" y="29" font-size="${txt(17,21)}" fill="${tone}">${txt(en,zh)} · ${zones.length}</text></g>
+      <text x="${w/2}" y="29" font-size="${txt(21,24)}" fill="${tone}">${txt(en,zh)} · ${zones.length}</text></g>
       ${footprints({zones,arches},left,bottom,size,color)}
       ${active?`<g transform="translate(${center(active).join(' ')})" pointer-events="none"><circle r="14" fill="#b21a43" stroke="#fff6bf" stroke-width="4"/><circle r="5" fill="#fff6bf"/></g>`:''}`
   })
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1110" text-anchor="middle">
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="wall" viewBox="0 0 1200 1008" text-anchor="middle">
     <rect width="900" height="1110" fill="#081323"/>
     ${groups.join('')}
-    <text x="450" y="1060" font-size="25" fill="#f5dbaa">${txt('North ↑    Gold road   ·   Red gate   ·   ● You','北 ↑　金线为主路　　红线为锁门　　● 当前位置')}</text>
-    <text x="450" y="1090" font-size="24" fill="#b8cfe4">${txt('Select a district for its rooms and paths','点选片区查看房间和通路')}</text>
+    <text x="600" y="994" font-size="24" fill="#f5dbaa">${txt('North ↑    Gold road   ·   Red bosses   ·   Green chests   ·   White shrines   ·   ● You','北 ↑　金色主路　　红色首领　　绿色宝箱　　白色圣像　　● 当前位置')}</text>
   </svg>`
 }
 
@@ -91,6 +91,7 @@ export function mainRoad(area){
   if(!area.curtain&&!area.avenuePlan)return
   const tree=wallDirections(area,area.curtain?.gate.trigger||area.zones.get(43).center,!area.curtain||area.curtain.clock.open)
   const road=new Set()
+  if(area.curtain&&!area.curtain.outer.open)road.add(area.curtain.outer.back.id)
   for(let t=area.zones.get(0).cells[0];t;t=tree.get(t)?.to)road.add(t.id)
   return road
 }

@@ -51,12 +51,13 @@ export function installCurtain(zones,walls,arches,block){
 }
 
 // The first campaign encounter and ability guardians retain their original
-// rewards. All other patrols are authored posts, independent of the player's RNG.
+// rewards. Ordinary sentries from the old map are now roaming encounters.
 export function postGuards(map,nodes,court){
   for(const zone of map.zones.values()){
     const {id,guard:cell}=zone,r=nodes[id]
     if(id===1){zone.guard=1;continue}
-    if(!cell||zone.type==='精英')continue
+    // Only these posts have an authored formation, wave or mechanism.
+    if(!cell||![4,8,107].includes(id))continue
     const monsters=[{id:court.patrolId(0,id,cell)}]
     if(id===4||id===107)monsters.push({id:court.patrolId(0,id,cell,1+id%7),escort:true})
     r.events.push({cell,monsters,name:zone.name+'守卫',id:'wall_guard_'+id,

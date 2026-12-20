@@ -191,9 +191,16 @@ const point=t=>({x:t.x,y:t.h,z:t.z})
 const ofType=type=>[...map.zones.values()].filter(z=>z.type===type)
 const battles=ofType('战斗')
 assert.equal(battles.length,16)
-for(const z of battles){
+// Keep all authored battle rooms, but only the throne-counterweight guard
+// should have a map post. Every other former position is ordinary roaming.
+const posts=[...map.zones.values()].flatMap(z=>{
   const post=run.patrol(10,z)
-  assert(post,'missing patrol '+z.id)
+  return post?[post]:[]
+})
+assert.equal(map.survey.plan.guard.room,3)
+assert.deepEqual(posts.map(p=>[p.id,p.cell]),[[3,8]])
+for(const post of posts){
+  const z=post.zone
   const lane=patrolLane(map,post)
   assert(lane?.length>3.5,'shortened patrol '+z.id)
   for(let i=0;i<=32;i++){

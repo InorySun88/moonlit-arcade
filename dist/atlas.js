@@ -270,7 +270,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       }
       locate('入口','Entrance','入口')
       const target=all.map(z=>trip.patrol(id,z)).find(Boolean)
-      const hunt=button(places,target?txt('Patrol','巡逻首领'):txt('Cleared','已清剿'),()=>select(target.zone,target))
+      const hunt=button(places,target?txt('Fixed guard','固定守卫'):txt('No fixed guard','无固定守卫'),()=>select(target.zone,target))
       hunt.disabled=!target
       locate('宝箱','Vault','宝箱')
       locate('休息','Rest','休息')
@@ -327,9 +327,10 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       if(authored&&z.level>area.lift.stops.length)b.dataset.band='above'
       if(z.level>area.area.baseFloors){
         const role=document.createElement('small')
-        role.textContent=txt(z.en.split(' ')[0],z.type)
+        const ordinary=z.type==='战斗'&&!trip.patrol(id,z)
+        role.textContent=ordinary?txt('Passage','通道'):txt(z.en.split(' ')[0],z.type)
         b.append(role)
-        b.dataset.role=z.type
+        b.dataset.role=ordinary?'通道':z.type
       }
       b.className=(seen(z.id)?'found ':'')+(current?'here':'')
       if(z.type==='主Boss')b.classList.add('throne')

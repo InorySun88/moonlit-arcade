@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {PI,V,sin,cos,fade} from './geometry.js'
 import {createFoe} from './foes.js'
-import {G,isLord,enemyId} from './rpg.js'
+import {isLord,enemyId} from './rpg.js'
 import {contact} from './magic.js'
 import {outerChestSpot} from './outer-chests.js'
 
@@ -91,7 +91,7 @@ export function fieldEvents(scene,trip,kit,tex){
       const isBoss=isLord(room)
       const loot=trip.prompt()==='开启宝箱'
       sentry=!isBoss&&!loot&&lookout(tile)
-      const id=isBoss?enemyId(room):sentry?G.court.patrolId(map.area.id,sentry.id,sentry.cell):null
+      const id=isBoss?enemyId(room):sentry?trip.sentryId(sentry):null
       if(lord&&lord.id!==id){
         lord.release();lord=null
       }

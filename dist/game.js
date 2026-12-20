@@ -524,6 +524,7 @@ async function boot(){
       heading+=pivot
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
+      return moved // includes braking after key/stick release; excludes blocked motion, rides and camera drift
     }
   }
   // Neither the boots nor the camera should follow the void beyond a raised bridge.
@@ -538,6 +539,7 @@ async function boot(){
   function draw(dt,elapsed=dt){
     time+=dt
     if(!duel.active){
+      let footDistance=0
       if(ride){
         const done=ride(elapsed,player,camera)
         walkSpeed=0
@@ -552,13 +554,13 @@ async function boot(){
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
       }else{
-        move(dt)
+        footDistance=move(dt)||0
         frameCamera(dt)
       }
       if(!ride){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
-          play.walk(player,yaw)
+          play.walk(player,yaw,!vista&&!paused()?footDistance:0)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
             const opened=trip.fieldContact(player,PI-heading,yaw,time,fieldStrike)
             if(opened?.ok)play.begin()

@@ -473,7 +473,8 @@ export function avenueFoundations({layout,m,kit,put,cube,drum,disc,cap}){
         if(id===122&&s<0&&j>=2)continue // burial stairs directly under the north edge
         const v=s*4.51
         beam(kit.counterfort,m.stone,u,-96,s*3.41,1.28,h+94.8,2.72,ash,masonry,s<0?PI:0)
-        pier(beam,u,spring-.5,v,.72,h-spring+.83)
+        // Narrow the two end capitals where they meet the bank's footpath.
+        pier(beam,u,spring-.5,v,j&&j<count?.72:.472,h-spring+.83)
         if(j&&j<count){
           pinnacle(beam,u,h+.16,v,1.32,6.35,x<0?coal:midnight)
           const face=elevation(x+cos(a)*u,z-sin(a)*u,a+(s<0?PI:0))

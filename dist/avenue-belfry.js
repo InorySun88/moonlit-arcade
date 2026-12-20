@@ -10,7 +10,7 @@ const glass=new T.Color(1.34,.604,.213),lamp=new T.Color(3.12,1.358,.327),blue=n
 
 // The two processions cross at the hour bell. Positive local Z is the front
 // of a façade, positive X its right edge, and Y is relative to its sill.
-export function belfry({layout,kit,m,put,cube,disc,cap,drum,lanterns}){
+export function belfry({layout,fitted,kit,m,put,cube,disc,cap,drum,lanterns}){
   const metal=m.bronze,edge=m.edge
   function front(x,y,z,r=0){
     const c=cos(r),s=sin(r)
@@ -247,9 +247,10 @@ export function belfry({layout,kit,m,put,cube,disc,cap,drum,lanterns}){
     west(kit.archivolt,metal,0,0,.257,3.132+s*.159,6.476,.321,gold)
   }
   const seals=[299,306,313,238]
-  for(const {cell,other,x,z,angle} of layout.walls){
+  for(const edge of layout.walls){
+    const {cell,other,x,z,angle}=edge
     const t=seals.includes(cell.id)?cell:other&&seals.includes(other.id)?other:null
-    if(!t)continue
+    if(!t||fitted?.(edge,t))continue
     const a=front(x,t.h,z,t===cell?angle:angle+PI)
     const n=(t.u+2*t.v+t.id)%4
     if(n===2)gear(a,0,3.96,.545,.932,32)
@@ -413,10 +414,15 @@ export function belfry({layout,kit,m,put,cube,disc,cap,drum,lanterns}){
     const i0=id===306||id===307?end:0,i1=id===309||id===310?end:0
     const a=front(q.x+i0-i1,q.y,z),w=q.w-i0*2-i1*2
     for(const s of sides){
-      a(cube,metal,0,.015,s*2.104,w,.018,.079,brass,76)
-      a(cube,metal,0,.017,s*2.418,w,.021,.043,gold,48)
+      // Stop at the rim of the eight-pointed bronze floor in the bell court.
+      const length=id===301?w*.3:w
+      for(const u of id===301?[-w*.35,w*.35]:[0]){
+        a(cube,metal,u,.015,s*2.104,length,.018,.079,brass,76)
+        a(cube,metal,u,.017,s*2.418,length,.021,.043,gold,48)
+      }
     }
     for(let i=0;i<Math.round(w/span);i++){
+      if(id===301&&i!==0&&i!==4)continue
       const u=(i+.5)*span-w*.5
       a(kit.sun,metal,u,.035,0,.958,.424,.212,gold,48,0,PI/2)
       if(i%2===0)a(band,metal,u,.031,0,1.291,1.291,.298,brass,59,0,-PI/2)
@@ -840,8 +846,9 @@ function foundry({layout,rooms,kit,m,cube,cap,disc,octagon,hip,needle,band,rim,l
       for(const s of sides)p(cube,metal,s*1.784,.017,0,.07,.024,7.39,brass,48)
     }
   }
-  for(const id of [91,93,96,99,101,103,233,235,237]){
-    const {x,z}=rooms.get(id),p=front(x,0,z)
+  // The adjoining courts have their own full-width inlays in marquetry.
+  {
+    const {x,z}=rooms.get(103),p=front(x,0,z)
     p(disc,trim,0,.031,0,3.52,3.52,1,night,94,0,-PI/2)
     for(const r of [3.371,2.984])p(band,metal,0,.043,0,r,r,.34,brass,91,0,-PI/2)
     for(let i=0;i<8;i++){

@@ -245,9 +245,6 @@ async function boot(){
     wake()
   }
   function cover(){
-    const area=trip.map.area
-    caption('coverIndex','Area '+area.number+' / 13')
-    caption('coverArea',txt(area.en,area.name))
     $('play').lastElementChild.textContent=trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
   }
   function title(){

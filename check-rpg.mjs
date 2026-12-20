@@ -95,7 +95,7 @@ const first=run=>{
 first(j)
 // First launch and a pre-collection save, including its separate rollback inventory.
 const mainCards=Object.values(catalog.cards).filter(G.arsenal.isLegal)
-assert.equal(mainCards.length,319)
+assert.equal(mainCards.length,321)
 function collection(state){
   for(const d of mainCards){
     if(d.id!=='link_reset')assert(state.souls.red[d.id]>=Math.max(3,d.copies||0),d.id)
@@ -106,7 +106,7 @@ function collection(state){
 collection(s)
 assert.deepEqual([...s.deck],G.arsenal.mixed.katana)
 assert.equal(s.souls.red.katana_basic,15)
-assert.equal(Object.keys(s.souls.red).length,318)
+assert.equal(Object.keys(s.souls.red).length,320)
 const legacy=JSON.parse(storage[slot])
 for(const prev of [legacy.state,legacy.state.checkpoint]){
   delete prev.arcadeCollection
@@ -469,12 +469,22 @@ for(const t of map.tiles.values()){
   }
   if(s.battle)resolve()
 }
-assert(won.length>20&&s.explorationAbilities.double_jump)
+assert(won.length>=4&&s.explorationAbilities.double_jump)
+// Walking the map also samples the random regional roster; jumping directly
+// to each event cell above deliberately does not add travel distance.
+const hunt=map.zones.get(14).cells.find(t=>t.cell===5)
+for(let n=0;n<90&&(n<50||!G.court.roster.every(id=>s.bestiary[id]?.kills>0));n++){
+  if(n%5===0){go(18);assert(j.interact().rest)}
+  j.enter(hunt,0)
+  for(let step=0;!s.battle&&step<24;step++)j.walkRisk({...hunt,y:hunt.h},0,7.6)
+  assert(s.battle?.encounterContext.roaming);resolve()
+}
 assert(G.court.roster.every(id=>s.bestiary[id]?.kills>0))
 assert(!s.demoComplete&&!s.relics.includes('月影钥匙'))
 assert(s.lv>1)
 go(18);assert(j.interact().rest)
 for(const id of [43,44,45,46]){
+  go(18);assert(j.interact().rest)
   go(id);assert(j.interact().ok)
   const expected=id===43?'lord_0':'secret_0_'+(id-44)
   assert.equal(s.battle.monsterId,expected)
@@ -681,7 +691,7 @@ import {solidKit,fade} from './dist/geometry.js'
 const vs=newRun(36,null)
 vs.begin()
 assert(vs.dispatch({type:'weaponDeck',cards:[...Array(15).fill('katana_basic'),...Array(3).fill('katana_combo'),'katana_leap','katana_swallow']}).ok)
-go(16,1,vs)
+go(8,1,vs) // fixed three-wave guard, not an obsolete ordinary post
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(46,1.62,.035,180)
 const hero=createYinling(mat,solidKit(JSON.parse(input('sculta.json'))))
 scene.add(hero.root)

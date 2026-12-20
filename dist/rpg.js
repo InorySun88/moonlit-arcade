@@ -1,4 +1,5 @@
 import './combos.js'
+import {riskBand,advanceRisk} from './encounter-risk.js'
 import {patrolLane,patrolPose,fieldInitiative} from './field-patrol.js'
 import {cellar,cellarViews} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
@@ -321,10 +322,25 @@ export function createJourney(world,entry,storage,seed){
     const cycle=G.cycleFor(s,enemyId(r))
     return cycle?.defeated?'重生还需 '+Math.max(0,Math.ceil((cycle.readyAt-Date.now())/1000))+' 秒':''
   }
-  // Only ordinary posts and ordinary generated fights opt in. Scripted
-  // formations, the prologue, ability guards and Boss doors keep their triggers.
+  // World receipts/ability guardians, elite rooms, positioned Avenue guards
+  // and escorts linked to a mechanism are fixed. Other combat rooms are not.
+  function fixedDefault(a,r){
+    if(r.defaultEvents===false)return false
+    return r.type==='精英'||r.type==='战斗'&&(
+      a.area.id===1&&r.id>=67&&r.endCell!=null||
+      a.vintage&&[4,14].includes(r.id)||a.chapel&&r.id===50||
+      a.survey?.plan?.guard?.room===r.id)
+  }
+  const scripted=e=>e.type==='encounter'||e.afterVictory
+  function fixedPending(r,p){
+    if(p?.kind!=='encounter')return false
+    if(p.worldEventId)return r.events.some(e=>e.id===p.worldEventId&&scripted(e))
+    return r.events.some(e=>e.afterVictory&&e.cell===p.position)||
+      fixedDefault(map,r)&&p.position===X.endCell(X.layout(r))
+  }
+  // Only physical fixed guards retain contact/strike initiative.
   function physical(r,p){
-    if(!p||p.kind!=='encounter'||isLord(r))return false
+    if(!fixedPending(r,p)||isLord(r))return false
     if(p.worldEventId)return p.worldEventId==='wall_guard_'+r.id
     return !(r.events||[]).some(e=>e.afterVictory&&e.cell===p.position)
   }
@@ -393,7 +409,14 @@ export function createJourney(world,entry,storage,seed){
     s.node=tile.id;s.visited[s.zone+':'+tile.id]=true
     s.safe=(r.type==='入口'||r.type==='休息')&&(!map.survey||tile===tile.zone.center)
     const p=record()
-    if(s.zone<=1||map.survey||map.ports.some(p=>p.cell===tile))p.rules.encounterChance=0
+    p.rules.encounterChance=0 // ordinary battles come from walking, not inspection
+    const legacy=p.events[tile.cell]
+    if(legacy?.status==='pending'&&legacy.kind==='encounter'&&!fixedPending(r,legacy)){
+      // Retire only an armed ordinary post, without awarding its loot.
+      // An old fight already in progress still finishes normally.
+      if(legacy.worldEventId?.startsWith('wall_guard_'))delete W.data(s).receipts[legacy.worldEventId]
+      p.events[tile.cell]={kind:'quiet',status:'done',position:tile.cell}
+    }
     if(!s.zone||map.survey)p.rules.treasureChance=0
     p.position=tile.cell;p.visited[tile.cell]=true
     p.furthest=Math.max(p.furthest,p.position)
@@ -403,7 +426,7 @@ export function createJourney(world,entry,storage,seed){
     const world=W.data(s)
     // Survey patrols start at the centre. The outer wall uses scripted
     // guard cells only, so its empty centres must not consume a random roll.
-    const fixed=['宝箱','事件','祭坛','精英'].includes(r.type)||map.survey&&r.type==='战斗'
+    const fixed=['宝箱','事件','祭坛','精英'].includes(r.type)||fixedDefault(map,r)
     const quiet=(!s.zone||map.survey)&&!r.events.some(e=>e.cell===tile.cell)&&!world.flowPending&&!world.victoryPending&&
       !W.presentation(s)&&!W.tutorial(s)&&(!p.events[tile.cell]||p.events[tile.cell].kind==='quiet')&&
       (!r.defaultEvents||tile.cell!==p.endCell||!fixed)
@@ -413,7 +436,7 @@ export function createJourney(world,entry,storage,seed){
       settle()
     }
     if(!quiet&&!X.pending(s,r)&&!W.unresolved(s,r,p)&&!W.presentation(s)){
-      requireOK(X.inspect(s,r,{automatic:true}))
+      requireOK(X.inspect(s,r,{automatic:true,roaming:!fixedDefault(map,r)}))
       settle()
     }
     save(pos,yaw,quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
@@ -460,21 +483,48 @@ export function createJourney(world,entry,storage,seed){
     if(location===next.at(pos.x,pos.z,pos.y??pos.h))location=null
     return enter(pos,yaw)
   }
-  // One patrol per combat post or new avenue elite, unless the room already
-  // rolled an encounter. Looking at the map must never consume a random roll.
+  // Read-only view for both the scene and atlas. No RNG, no event creation.
   function patrol(id,z){
-    const wardElite=id===1&&z.id>=67&&z.type==='精英'
-    const r=room(z.id,id),p=s.roomExploration?.rooms[id+':'+r.id]
-    const pending=Object.values(p?.events||{}).find(e=>e.status==='pending'&&physical(r,e))
-    if(pending)return z.cells.find(c=>c.cell===pending.position)
-    if(!id){
-      if(!z.guard||p?.events[z.guard]?.status==='done'||s.cleared['0:'+z.id])return
-      return z.cells.find(c=>c.cell===z.guard)
+    const r=room(z.id,id),record=s.roomExploration?.rooms[id+':'+r.id]
+    if(isLord(r))return
+    for(const e of r.events.filter(scripted)){
+      if(s.worldState?.receipts?.[e.id]?.status==='done'||e.afterVictory&&s.explorationAbilities?.[e.ability])continue
+      if(record?.events[e.cell]?.status==='done'&&record.events[e.cell].kind==='encounter')continue
+      const tile=z.cells.find(c=>c.cell===e.cell)
+      if(tile)return tile
     }
-    if(z.type!=='战斗'&&!wardElite)return
-    if(r.defaultEvents===false||Object.values(p?.events||{}).some(e=>e.kind==='encounter'))return
+    if(!fixedDefault(area(id),r))return
     const last=X.endCell(X.layout(r))
-    if(!p?.events[last])return z.cells.find(c=>c.cell===last)
+    if(!record?.events[last]||record.events[last].status==='pending')return z.cells.find(c=>c.cell===last)
+  }
+  function sentryId(tile){
+    const e=room(tile.id).events.find(e=>scripted(e)&&e.cell===tile.cell)
+    const id=e?.monsters?.[0]?.id
+    return id?G.court.encounter(s,{zone:s.zone,node:tile.id,monsters:[{id}],type:'战斗'}).monsters[0].id:
+      G.court.patrolId(s.zone,tile.id,tile.cell)
+  }
+  function fieldEligible(){
+    if(!ready||!location||location.tower||location.step||location.bridge||location.landing||
+      s.battle||receipt||s.gameOver||armed||W.actionLockReason(s))return false
+    const r=current()
+    return !isLord(r)&&!['入口','休息','宝箱','祭坛','事件'].includes(r.type)&&
+      !fixedDefault(map,r)&&!r.events.some(scripted)&&!map.ports.some(p=>p.cell===location)
+  }
+  function walkRisk(pos,yaw,metres){
+    if(!metres||!fieldEligible()||map.at(pos.x,pos.z,pos.y)!==location)return
+    const log=s.roomExploration,before=riskBand(log.fieldRisk)
+    if(advanceRisk(log,metres,()=>G.rng(s))){
+      const priorRng=s.rng,index=Math.floor(G.rng(s)*10)
+      const ctx={zone:s.zone,node:s.node,depth:current().depth,type:'战斗',roaming:true,waves:[],
+        encounterIndex:index,monsters:[{id:G.court.patrolId(s.zone,s.node,location.cell,index)}]}
+      const result=G.startBattle(s,ctx)
+      if(result.ok){
+        delete log.fieldRisk
+        save(pos,yaw)
+      }else s.rng=priorRng // a rejected opening must not reroll the opponent
+      return result
+    }
+    if(before!==riskBand(log.fieldRisk))return {ok:true}
   }
   // Each car can only be called for the first time from its upper dock.
   function raisedLift(){
@@ -621,7 +671,7 @@ export function createJourney(world,entry,storage,seed){
       save()
       return {ok:true,rest:true}
     }
-    const res=X.inspect(s,r)
+    const res=X.inspect(s,r,{roaming:!fixedDefault(map,r)})
     if(!res.ok)return res
     const loot=collect(prior,settle())
     if(X.pending(s,r)){
@@ -692,5 +742,6 @@ export function createJourney(world,entry,storage,seed){
   return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},
     get error(){return storageError},area,travel,travelReason,passage,patrol,barrage,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
+    get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get guardPost(){return armed},guardPose,fieldContact,current,room,record,begin,enter,save,prompt,bossReason,interact,dispatch,leave}
 }

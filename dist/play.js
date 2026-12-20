@@ -154,9 +154,11 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       299:'走子午桥或向南登观星台',
       301:'向北绕过报时禁卫，穿过钟鼓库'
     })[s.node]
-    const gear=equipment(s,'weapon')
+    const gear=equipment(s,'weapon'),risk=trip.risk
+    const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
-      hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'</span>','file')+
+      hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'<small class="fieldRisk" data-risk="'+risk+'">'+
+      translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
       '<div class="fieldControls"><div class="fieldMenu">'+button('attack',hintKey('X',translate('Attack','攻击')))+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
       '<div class="guide">'+html(trip.error||dest||way||'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
@@ -166,11 +168,13 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
     field.title=gear?gear.name+' · '+(trip.tower?trip.map.area.tower:r.name.split(' · ').at(-1)+' '+n):''
   }
-  function walk(player,yaw){
+  function walk(player,yaw,metres=0){
     const change=trip.enter(player,yaw)
-    if(!change)return
-    if(!change.ok)hint(change.reason)
-    if(change.items?.length)hint('获得 '+change.items.map(g=>g.name).join(' · '))
+    const risk=change?.ok===false?null:trip.walkRisk(player,yaw,metres)
+    if(risk&&!risk.ok)hint(risk.reason)
+    if(!change&&!risk)return
+    if(change&&!change.ok)hint(change.reason)
+    if(change?.items?.length)hint('获得 '+change.items.map(g=>g.name).join(' · '))
     if(s.battle||trip.receipt||s.gameOver)return begin()
     fieldUI()
   }

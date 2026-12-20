@@ -144,3 +144,79 @@ for(const opening of ['player','enemy'])for(const reload of [false,true]){
  assert.deepEqual(JSON.parse(mem[slot]).place,checkpoint)
  console.log('defeat after reload returns to checkpoint',checkpoint)
 }
+
+const {advanceRisk,riskBand}=await import('./dist/encounter-risk.js')
+const {span}=await import('./dist/area.js')
+for(const [roll,cells] of [[0,12],[.99999,21]]){
+  const log={}
+  assert(!advanceRisk(log,0,()=>{throw Error('idle RNG')}));assert(!log.fieldRisk)
+  const bands=new Set()
+  for(let n=1;n<=cells*10;n++){
+    const triggered=advanceRisk(log,span/10,()=>roll)
+    bands.add(riskBand(log.fieldRisk))
+    if(n<cells*10)assert(!triggered)
+  }
+  assert(advanceRisk(log,1e-10,()=>roll))
+  assert.equal(log.fieldRisk.target,span*cells)
+  assert.deepEqual([...bands],['low','rising','high'])
+}
+{
+  const {j,mem}=arrive(14)
+  const tile=map.zones.get(14).cells.find(c=>c.cell===5),player=pos(tile),yaw=-.71
+  j.enter(player,yaw)
+  assert.equal(j.risk,'low');assert(!j.patrol(0,tile.zone)&&!j.guardPost)
+  assert(!j.fieldContact(player,yaw,yaw,0,true))
+  const T=await import('./dist/vendor/three.js'),{solidKit}=await import('./dist/geometry.js')
+  const {fieldEvents}=await import('./dist/field.js'),scene=new T.Scene()
+  const actors=fieldEvents(scene,j,solidKit(JSON.parse(read('sculta.json'))),{brocade:new T.Texture()})
+  const initial=scene.children.length;actors.update('walk',0,player,yaw)
+  assert.equal(scene.children.length,initial,'former ordinary post did not mount a field actor')
+  assert(!actors.blocks(player.x,player.z,{x:player.x+1,z:player.z}))
+  const state=JSON.stringify(j.state)
+  for(let n=0;n<20;n++){j.enter(player,n);j.walkRisk(player,n,0);j.patrol(0,tile.zone)}
+  assert.equal(JSON.stringify(j.state),state,'standing, looking and reading markers are free')
+  // Real walk resolver over a legal segment, independent of the frame size.
+  function stride(run,p,n){
+    for(let i=0;i<n&&!run.state.battle;i++){
+      const x=p.x,z=p.z,dx=p.x>=tile.x+.8?-.125:p.x<=tile.x-.8?.125:((i>>4)%2?-.125:.125)
+      map.walk(p,dx,0);run.enter(p,yaw);run.walkRisk(p,yaw,Math.hypot(p.x-x,p.z-z))
+    }
+  }
+  stride(j,player,80)
+  j.save(player,yaw)
+  const before=JSON.stringify(j.state.roomExploration.fieldRisk),rest=map.zones.get(18).cells[0]
+  j.enter(pos(rest),0);assert.equal(j.risk,'safe');j.walkRisk(pos(rest),0,300)
+  assert.equal(JSON.stringify(j.state.roomExploration.fieldRisk),before)
+  j.travel(0,player,yaw);assert.equal(JSON.stringify(j.state.roomExploration.fieldRisk),before)
+  const run=make(mem),loc=run.begin();run.enter(loc,yaw)
+  assert.equal(JSON.stringify(run.state.roomExploration.fieldRisk),before)
+  const originalCleared={...run.state.cleared},flags=JSON.stringify(run.state.worldState.flags)
+  const checkpoint={...JSON.parse(mem[slot]).checkpoint}
+  stride(run,loc,2500)
+  const b=run.state.battle;assert(b?.encounterContext.roaming)
+  assert(!b.worldEventId&&!b.fieldInitiative&&!b.explorationPoint&&!b.waves.length)
+  assert(G.court.roster.includes(b.enemies[0].monsterId));assert(!run.state.roomExploration.fieldRisk)
+  const encounter={...loc,yaw};assert.deepEqual(run.place,encounter)
+  const reload=make(mem);assert.deepEqual(reload.begin(),encounter);const fight=reload.state.battle
+  reload.enter(encounter,0);reload.walkRisk(encounter,0,11);assert.equal(reload.state.battle,fight)
+  const lost=make({...mem});lost.begin();lost.state.hp=1
+  for(let i=0;lost.state.battle&&i<30;i++){
+    lost.state.battle.heat=100;assert(lost.dispatch({type:'endTurn'}).ok)
+  }
+  assert(lost.state.gameOver);assert.deepEqual(lost.leave(),checkpoint)
+  assert.deepEqual(settleVictory(reload),encounter)
+  assert.deepEqual({...reload.state.cleared},originalCleared);assert.equal(JSON.stringify(reload.state.worldState.flags),flags)
+  reload.enter(encounter,yaw);assert.equal(reload.risk,'low');assert(!reload.state.battle)
+  assert(reload.state.bestiary[fight.enemies[0].monsterId].kills>0)
+  const later=make(mem);later.begin();later.enter(encounter,yaw)
+  assert(!later.state.battle&&!later.state.roomExploration.fieldRisk)
+  // Old version: an ordinary armed post without a fight/reward must be retired cleanly.
+  later.enter(player,yaw)
+  later.record().events[5]={position:5,status:'pending',kind:'encounter',worldEventId:'wall_guard_14'}
+  later.state.worldState.receipts.wall_guard_14={status:'pending'}
+  later.save(player,yaw)
+  const legacy=make(mem);legacy.begin();legacy.enter(player,yaw)
+  assert(!legacy.state.battle&&!legacy.guardPost&&!legacy.state.worldState.receipts.wall_guard_14)
+  assert.equal(legacy.record().events[5].kind,'quiet')
+}
+console.log('Roaming: bounded risk and warning, movement only, invisible ordinary guards, travel, old saves, real win/loss and reload passed.')

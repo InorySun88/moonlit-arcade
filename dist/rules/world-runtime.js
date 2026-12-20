@@ -144,7 +144,7 @@ function reconcile(s){if(!world)return;if(s.battle)return;const current=world.zo
 function useItem(s,id){const lock=actionLockReason(s);if(lock)return no(lock);if(s.gameOver||s.battle)return no('此背包物品只在探索时使用');const d=items(s)[id],bag=data(s).inventory;if(!d||!(bag[id]>0))return no('未持有此物品');if(!d.consumable)return no('此物品用于地图条件，无需主动使用');if(d.effect==='heal'){if(s.hp>=s.maxhp)return no('生命已满');s.hp=Math.min(s.maxhp,s.hp+Math.round((d.amount||0)+s.maxhp*(d.ratio||0)));}else if(d.effect==='gold')s.gold+=d.amount;else if(d.effect==='material')s.materials+=d.amount;else return no('未实现的物品效果');bag[id]--;return ok();}
 const oldVictory=H.victory,oldStart=H.startBattle,oldLoad=H.loadCheckpoint,oldMigrate=H.migrate,oldDispatch=H.dispatch;
 H.startBattle=(s,ctx)=>{const lock=actionLockReason(s);if(lock)return no(lock);if(ctx.worldEventId){const r=data(s).receipts[ctx.worldEventId];if(r?.status!=='pending')return no('事件已结算或尚未触发');}const result=oldStart(s,ctx);if(result.ok&&s.battle){s.battle.itemData=copy(G.getContent().items||defaults);s.battle.worldEventId=ctx.worldEventId;}return result;};
-H.victory=s=>{const id=s.battle?.worldEventId,z=s.battle?.zone,n=s.battle?.node,r=oldVictory(s);if(r.ok&&r.victory){const d=data(s),event=id&&d.receipts[id];if(event?.status==='pending'){
+H.victory=s=>{const roaming=s.battle?.encounterContext?.roaming,id=s.battle?.worldEventId,z=s.battle?.zone,n=s.battle?.node,r=oldVictory(s);if(!roaming&&r.ok&&r.victory){const d=data(s),event=id&&d.receipts[id];if(event?.status==='pending'){
  if(event.victory?.zone===z&&event.victory.node===n)d.victoryPending=event.victory;
  delete event.victory;
  event.status='done';

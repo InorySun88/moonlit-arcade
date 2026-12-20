@@ -806,7 +806,9 @@ H.victory=s=>{const b=s.battle;if(!b)return no('没有进行中的战斗');resol
  for(const drop of cfg.drops||[])if((drop.kind!=='card'||canAcquireCardDrop(s,drop.id))&&(drop.kind!=='equipment'||E.canDrop(drop.id))&&rewardRoll(s,drop.kind==='card'?resourceDropChance(s,drop.id,drop.chance):drop.chance))G.world.grant(s,drop);
  for(const reward of cfg.victoryRewards||[])victoryCardReward(s,reward);
  }
- s.gold+=gold;s.cleared[b.zone+':'+b.node]=true;s.roomWins[b.zone+':'+b.node]=(s.roomWins[b.zone+':'+b.node]||0)+1;
+ s.gold+=gold;
+ // Roaming kills pay ordinary XP and loot without resolving a room objective.
+ if(!b.encounterContext?.roaming){s.cleared[b.zone+':'+b.node]=true;s.roomWins[b.zone+':'+b.node]=(s.roomWins[b.zone+':'+b.node]||0)+1;}
  if(b.roomKind==='boss'){s.bosses[b.zone+':'+b.node]=true;G.grantRegionMark(s,G.REGION_KEYS[b.zone]);if(b.zone===0){s.demoComplete=true;if(!s.relics.includes('月影钥匙'))s.relics.push('月影钥匙');s.grayUnlockedSlots=Math.max(s.grayUnlockedSlots,1);}}
  if(b.roomKind==='hidden'){s.grayUnlockedSlots=Math.max(s.grayUnlockedSlots,2);if(!s.relics.includes('深渊刻印'))s.relics.push('深渊刻印');}
  if(b.roomKind==='boss'&&b.zone===0&&defeated.some(e=>!e.part&&e.kind==='boss'&&e.monsterId==='lord_0'))s.permanent.charmUnlocked=true;

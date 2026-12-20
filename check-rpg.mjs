@@ -95,8 +95,23 @@ const first=run=>{
 first(j)
 // First launch and a pre-collection save, including its separate rollback inventory.
 const mainCards=Object.values(catalog.cards).filter(G.arsenal.isLegal)
+const legalIds=new Set(mainCards.map(d=>d.id))
 assert.equal(mainCards.length,321)
+assert.equal(legalIds.size,mainCards.length,'duplicate legal card ID')
+assert(legalIds.has('link_reset'))
+const addedArts=['arts_twilight_10','arts_swarm_11']
+for(const [id,name,art] of [
+  ['arts_twilight_6','曦轮','./art/card_arts_twilight_6.webp'], // renamed 急火令, same ID
+  [addedArts[0],'蓄阳','./art/card_sun_strike.svg'],
+  [addedArts[1],'映轮','./art/card_shadow_double.svg']
+]){
+  assert(legalIds.has(id),id)
+  assert.equal(catalog.cards[id].name,name)
+  assert.equal(face(catalog.cards[id]),art,id)
+}
 function collection(state){
+  assert.equal(Object.keys(state.souls.red).length,320)
+  assert(!Object.hasOwn(state.souls.red,'link_reset'),'reset is legal but not owned')
   for(const d of mainCards){
     if(d.id!=='link_reset')assert(state.souls.red[d.id]>=Math.max(3,d.copies||0),d.id)
     assert(fs.existsSync('dist/'+face(d)),d.id)
@@ -106,7 +121,19 @@ function collection(state){
 collection(s)
 assert.deepEqual([...s.deck],G.arsenal.mixed.katana)
 assert.equal(s.souls.red.katana_basic,15)
-assert.equal(Object.keys(s.souls.red).length,320)
+// A pre-expansion save already has its loadouts: grant the two new arts even
+// when the much older first-collection migration below is not needed.
+const previous=JSON.parse(storage[slot])
+for(const current of [previous.state,previous.state.checkpoint]){
+  for(const id of addedArts)delete current.souls.red[id]
+  current.souls.red.arts_twilight_6=7
+}
+const updated=newRun(99,{...storage,[slot]:JSON.stringify(previous)})
+for(const current of [updated.state,updated.state.checkpoint]){
+  collection(current)
+  for(const id of addedArts)assert.equal(current.souls.red[id],3,id)
+  assert.equal(current.souls.red.arts_twilight_6,7)
+}
 const legacy=JSON.parse(storage[slot])
 for(const prev of [legacy.state,legacy.state.checkpoint]){
   delete prev.arcadeCollection

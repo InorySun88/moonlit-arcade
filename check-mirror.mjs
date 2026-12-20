@@ -499,11 +499,12 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
   let echoes=0
   for(const viaCopy of [false,true])for(const id of pool){
     const d=cards[id],style=d.move?.school||(d.link.family==='katana'?'daggers':'katana')
-    const {s,b,use}=setup(1,d.move?.edict&&!viaCopy?100:75,2,viaCopy?'mirror':style)
-    if(d.move?.chilian||d.move?.fence)b.sun=40
+    const {s,b,use}=setup(1,75,2,viaCopy?'mirror':style)
+    if(d.move?.chilian||d.move?.sunStrike)b.sun=40
+    if(d.move?.fence)b.block=50
     if(d.move?.drop)b.moon=40
     if(d.move?.school==='swarm'){
-      b.sun=100
+      b.sun=100;b.sunTurn=b.turn
       b.lastHits={[b.enemies[0].instanceId]:2}
     }
     const actor=b.clones[0]
@@ -513,11 +514,9 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
       return b.hand.at(-1)
     }
     const uid=give(viaCopy?copy:id),path=viaCopy?[give(id)]:[]
-    const other=give(d.move?.offering||d.move?.edict?'arts_twilight_8':reflect)
-    if(viaCopy&&d.move?.edict)assert(G.mirror.selection(s,G.definition(s,uid),[...path,other]).reason)
-    else if(G.mirror.needs(d.move))path.push(other)
+    const other=give(d.move?.offering?'arts_twilight_8':reflect)
+    if(G.mirror.needs(d.move))path.push(other)
     const cast=use(uid,...path)
-    if(viaCopy&&d.move?.edict)assert(b.hand.includes(other))
     if(viaCopy)assert.equal(b.heat,100,id)
     verifyPiles(s)
     if(!b.clones.length||!b.mirrorLast)continue

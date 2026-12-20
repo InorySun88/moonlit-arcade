@@ -38,7 +38,7 @@ function definition(s,id){
 function actorHP(s){return s.battle?.summon?s.battle.summon.hp:s.hp;}
 function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=s.battle?.sparring?Math.max(1,hp):hp;}
 function actorMax(s){return s.battle?.summon?s.battle.summon.maxhp:s.maxhp;}
-function actorAtk(s){const b=s.battle;return b?.summon?.atk??Math.round(s.atk*(b?.morph?1.25:1)*(1+(b?.obsidian||0)/100));}
+function actorAtk(s){const b=s.battle;return b?.summon?.atk??Math.round(s.atk*(b?.morph?1.25:1)*(1+((b?.obsidian||0)+(G.combos?.sunAttack(b)||0))/100));}
 // A cost never counts as taking damage. Quote it before committing either resource.
 function lifePayment(s,amount,clone){
  const shield=Math.min((clone||s.battle).block,amount),hp=amount-shield;
@@ -439,7 +439,7 @@ function afterAction(s,ended=false){
  if(phases.length){
   if(!ended&&!b.pendingSummonTurn){
    if(!b.autoPhaseBoundary&&phases.every(e=>e.thresholdQueue[0].hp===.9)&&beginPhases(s,true))return yes();
-   trigger(s,'turn_end',{});clockStates(s,b,'player-turn');finishHand(s);
+   finishPlayerEffects(s,b);finishHand(s);
    if(actorHP(s)<=0)return afterAction(s,true);
    if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');
   }
@@ -499,6 +499,10 @@ H.playCard=(s,index,choice)=>{const reason=G.cardReason(s,index);if(reason)retur
   if(!d.link)G.log(s,d.name+(planned?.returns?' · 回手':planned?.vent?' · 排热发动':'')+(planned?' · 热量 '+b.heat+'% / '+b.heatCap+'% · 已排热 '+b.heatUsed+'%':'')+(ctx.damage?' · '+ctx.damage+'伤害':''));b.resolving=false;const result=afterAction(s);return {...result,damage:ctx.damage};
  }finally{b.resolving=false;}
 };
+function finishPlayerEffects(s,b){
+ // Resolve effects on the player's last action window before removing its temporary states.
+ trigger(s,'turn_end',{});clockStates(s,b,'player-turn');G.combos.endRound(b);
+}
 function clockStates(s,unit,clock){for(const st of [...statusList(unit)])if(st.clock===clock&&st.remaining>0){if(st.damage){if(unit===s.battle)receiveDamage(s,st.damage*(st.stacks||1),st.source,{skillId:st.id,bypassShield:!!st.bypassShield});else{const b=s.battle,old=b.enemyIndex,index=b.enemies.indexOf(unit);if(index>=0&&unit.hp>0){G.selectEnemy(s,index);G.damageEnemy(s,st.damage*(st.stacks||1),'status',{source:st.source,card:{id:st.id},dot:true});if(b.enemies[old]?.hp>0)G.selectEnemy(s,old);}}}st.remaining--;}
  unit.states=statusList(unit).filter(st=>st.remaining===undefined||st.remaining>0);
 }
@@ -690,7 +694,7 @@ H.endTurn=s=>{
  const b=s.battle;
  if(!b)return no('尚未开战');
  if(b.resolving)return no('正在结算');
- trigger(s,'turn_end',{});clockStates(s,b,'player-turn');
+ finishPlayerEffects(s,b);
  if(actorHP(s)<=0)return afterAction(s,true);
  finishHand(s);
  const selected=b.enemyIndex,extraTurn=b.extraTurns>0&&!b.isshin;
@@ -789,7 +793,7 @@ function settleBoss(s,b,e){const snapshot=b.monsterData[e.monsterId],cfg=snapsho
  if(cfg.trial){const trial=s.trials[cfg.trial.id]??={stage:0};if(trial.stage===cfg.trial.stage-1){trial.stage=cfg.trial.stage;const grow=s.bossGrowth[cfg.trial.bossCard]??={level:1,cap:3,evolution:0};grow.cap=Math.max(grow.cap,cfg.trial.unlockCap);grow.evolution=Math.max(grow.evolution||0,cfg.trial.stage);}}
 }
 H.victory=s=>{const b=s.battle;if(!b)return no('没有进行中的战斗');resolveDeaths(s);if(actorHP(s)<=0){if(b.summon){leaveSummon(s,'death');if(actorHP(s)<=0)return G.defeat(s);}else return G.defeat(s);}if(b.enemies.some(e=>e.hp>0))return yes();
- if(b.waves.length){delete b.shieldTurn;delete b.shieldCarry;trigger(s,'turn_end',{});clockStates(s,b,'player-turn');if(actorHP(s)<=0){if(b.summon)leaveSummon(s,'death');else return G.defeat(s);}if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');finishHand(s);delete b.pendingSummonTurn;const wave=b.waves.shift();b.wave++;b.enemies=wave.map(v=>makeEnemy(s,v));for(const e of b.enemies)markSeen(s,e);I.loadEnemy(s,0);b.turn++;turnStart(s);G.log(s,'第'+b.wave+'波立即开始；生命与牌区继承。');return yes({nextWave:true});}
+ if(b.waves.length){delete b.shieldTurn;delete b.shieldCarry;finishPlayerEffects(s,b);if(actorHP(s)<=0){if(b.summon)leaveSummon(s,'death');else return G.defeat(s);}if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');finishHand(s);delete b.pendingSummonTurn;const wave=b.waves.shift();b.wave++;b.enemies=wave.map(v=>makeEnemy(s,v));for(const e of b.enemies)markSeen(s,e);I.loadEnemy(s,0);b.turn++;turnStart(s);G.log(s,'第'+b.wave+'波立即开始；生命与牌区继承。');return yes({nextWave:true});}
  const rewardBefore=b.rewardStart||rewardSnapshot(s);if(b.summon)leaveSummon(s,'victory');const defeated=b.allDefeated.length?b.allDefeated:b.enemies,xp=defeated.reduce((sum,e)=>sum+monsterXP(s,e),0),masteryReward=awardKillMastery(s,defeated);let gold=0;
  for(const e of defeated){if(e.part)continue;const snapshot=b.monsterData[e.monsterId],cfg=snapshot?.demoStats||snapshot||{},record=s.bestiary[e.monsterId]??={seen:1,kills:0,misses:0};record.kills++;s.metrics.kills++;
  // Generated escorts count for the journal, with partial XP and no second loot roll.

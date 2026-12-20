@@ -23,7 +23,7 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       for(const id of disciplines[k].cards){
         const d=cards[id]
         assert.equal(cardRule(d).chain,'')
-        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,k==='swarm'?3:k==='sleight'?(d.move.power&&!d.move.drop||d.move.sleeve?3:0):k==='twilight'?d.move.power&&!d.move.chilian?3:0:k==='mirror'?d.move.call||d.move.shatter?3:0:d.move.use?0:3)
+        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,k==='swarm'?d.move.shadowDouble?0:3:k==='sleight'?(d.move.power&&!d.move.drop||d.move.sleeve?3:0):k==='twilight'?d.move.power&&!d.move.chilian?3:0:k==='mirror'?d.move.call||d.move.shatter?3:0:d.move.use?0:3)
       }
       continue
     }
@@ -185,8 +185,12 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   }
   assert.equal(images.size,160)
   const transferable=A.base.filter(id=>cards[id].link||cards[id].move)
-  assert.equal(transferable.length,251)
-  assert(transferable.every(id=>seen.has(id)))
+  assert.equal(transferable.length,253)
+  const directlyGranted=transferable.filter(id=>cards[id].move?.sunStrike||cards[id].move?.shadowDouble)
+  assert.equal(directlyGranted.length,2)
+  assert(directlyGranted.every(id=>base.state.souls.red[id]===3&&!sources[id]))
+  assert.equal(seen.size,251)
+  assert(transferable.filter(id=>!directlyGranted.includes(id)).every(id=>seen.has(id)))
   const patrol=battle('katana')
   for(const id of A.base)if(id.startsWith('monster_'))delete patrol.souls.red[id]
   win(patrol)

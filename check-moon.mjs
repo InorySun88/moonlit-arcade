@@ -11,7 +11,7 @@ export function checkMoon({G,battle,disciplines,verifyPiles,forecast,pendingChar
       for(const id of [...ids,...draw])if(!s.loadouts.daggers.includes(id))s.loadouts.daggers.push(id)
     }),b=s.battle
     s.hp=s.maxhp=2000;s.atk=100;s.crit=s.dodge=0
-    Object.assign(b,{heat,heatUsed,sun,moon})
+    Object.assign(b,{heat,heatUsed,sun,moon,sunTurn:sun===100?b.turn:null,moonTurn:moon===100?b.turn:null})
     b.draw.push(...b.hand.splice(0))
     const hand=ids.map(id=>A.seek(s,d=>d.origin===id))
     const next=draw.map(id=>A.seek(s,d=>d.origin===id))
@@ -178,9 +178,9 @@ export function checkMoon({G,battle,disciplines,verifyPiles,forecast,pendingChar
   {
     const {b,hand:[a,t],cast}=setup([sunEclipse,eclipse],80,0,75,40)
     cast(a)
-    assert.deepEqual(balance(b),[80,25,0,100])
+    assert.deepEqual(balance(b),[80,25,100,40])
     const {hits:[hit]}=cast(t)
-    assert.deepEqual([hit.slamDamage,...balance(b)],[5000,55,25,100,0])
+    assert.deepEqual([hit.slamDamage,...balance(b)],[5000,100,25,100,0])
   }
   {
     const {s,b,hand:[a,t],cast}=setup([eclipse,eclipse],25,0,100,100)

@@ -8,6 +8,9 @@ export const opponents=regions.filter(r=>catalog.monsters['lord_'+r.id]).map(({i
   ...[0,1,2].map(i=>'secret_'+id+'_'+i)
 ])
 
+// The curated butterfly demonstration sets up its two prerequisites each round.
+const seedButterfly=b=>Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
+
 // Run a single real opponent on a disposable copy. Never enter a campaign room.
 export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family]){
   let state,style,opening,reserve,customTrial=false,target='court_frost',mode='infinite',stage=0
@@ -44,7 +47,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     b.freePractice=free
     if(free&&style==='mirror')b.mirrorPractice=true
     if(free&&k==='daggers')b.sunPractice=true
-    if(free&&style==='swarm')b.sun=b.moon=100
+    if(free&&style==='swarm')seedButterfly(b)
     // The fixed hand stands in for one copy of every move. 盈袖 can draw the second copies.
     reserve=[]
     if(free&&style==='sleight'){
@@ -80,7 +83,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     const events=b.events.slice(from)
     if(b.turn!==turn){
       state.hp=state.maxhp
-      if(b.freePractice&&style==='swarm')b.sun=b.moon=100
+      if(b.freePractice&&style==='swarm')seedButterfly(b)
     }
     if(b.freePractice)restore(b.sunPractice&&turn===b.turn?b.discard.filter(id=>id!==played):[])
     return {ok:true,events}

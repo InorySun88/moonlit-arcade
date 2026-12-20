@@ -17,12 +17,17 @@ export function buildMirrors(parts){
   if(layout.curtain){
     const t=layout.curtain.gate.trigger
     put(plane,m.triumph,0,6.9,t.z-26,26.8,15,1,0xffffff,0,0,0,74)
-    put(plane,m.carpet,0,-.025,t.z-14,4,24,1,0xffffff,0,-PI/2)
+    put(plane,m.carpet,0,.012,t.z-14.9,3.92,22.2,1,0xfffffd,0,-PI/2)
+    put(k.spandrel,m.stone,0,0,t.z-24.3,10.85,12.29,.79,flint)
+    put(k.archivolt,m.edge,0,0,t.z-24.04,10.86,12.29,.92,bone)
+    put(k.giltRib,m.bronze,0,0,t.z-23.9,10.84,12.31,.38,gold)
     // The outer gate tunnel frames the vista from oblique wall walks too.
     put(cube,m.stone,0,13.1,t.z-17.5,30,1.8,20,flint)
     put(cube,m.stone,0,3,t.z-26.6,30,21,.9,blue)
     for(const s of [-1,1]){
-      put(cube,m.stone,s*8,-.079,t.z-14,12,.14,24,flint)
+      put(cube,m.stone,s*7,-.09,t.z-14,14,.16,24,flint)
+      put(cube,m.bronze,s*1.91,.019,t.z-14.9,.047,.013,22.2,gold)
+      put(k.garnet,m.glow,s*10.1,3.62,t.z-23.24,.31,1.41,.31,new T.Color(3.9,1.6,.42))
       put(cube,m.stone,s*13.5,6,t.z-17.5,2,14,19,flint)
       for(const z of [-12,-20])put(k.clusteredPier,m.edge,s*10.9,0,t.z+z,1.34,12.4,1.34,bone)
     }

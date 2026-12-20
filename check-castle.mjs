@@ -223,6 +223,10 @@ function explore(map,kit){
     checkViews(map,scene,castle)
     assert.equal(walkRooms(map),map.tiles.size-4)
     const {seals,devices}=map.avenuePlan
+    for(const {cell,other,stair} of map.arches)if(stair){
+      walk(map,point(cell),point(other))
+      walk(map,point(other),point(cell))
+    }
     for(const g of seals){
       const {trigger:a,back:b}=g
       assert(wallDirections(map,a).get(b).steps>1)
@@ -283,7 +287,7 @@ export function enterTower(j,id){
 function avenue(newRun,slot){
   const store=memory(),j=newRun(16,store),m=j.area(1)
   enterCity(j)
-  assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length,m.steps.length],[338,1483,385,70])
+  assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length,m.steps.length],[338,1483,387,72])
   const diagram=avenueSurvey(m,0,(en,zh)=>zh)
   assert.equal((diagram.match(/<path data-focus=/g)||[]).length,m.zones.size)
   const {seals,mirrors,ladders}=m.avenuePlan
@@ -536,7 +540,7 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,test.sentryId(p))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[2072,107573,2837,38,0])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[2072,107573,2839,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){

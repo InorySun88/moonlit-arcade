@@ -404,7 +404,7 @@ async function boot(){
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
-      if((map.keep||map.clock)&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
+      if((map.keep||map.clock||map.avenuePlan)&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
       // Look up from shoulder height without lowering the camera into the floor.
       elevation=portrait?pitch:min(upperPitch(),pitch+arrival*(mobile?.147:.12)+events.tilt(player,yaw,radius,camera.fov))
       let arm=(map.area.id<=1||map.survey)&&!portrait?min(pitch,.046):pitch

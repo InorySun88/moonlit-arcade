@@ -84,11 +84,16 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   for(const cell of tiles.values()){
     const {id,u,v,x,z,h}=cell
     for(let i=0;i<4;i++){
-      const [du,dv]=dirs[i],adjacent=atLevel(u+du,v+dv,h)
+      const [du,dv]=dirs[i]
+      let adjacent=atLevel(u+du,v+dv,h)
+      // A landing can be equidistant from the stage below and its fly
+      // gallery. Only the authored stair may meet the upper deck here.
+      if(region===1&&adjacent?.above&&abs(adjacent.above.h-h)<=rise+.01&&links.has(pair(id,adjacent.above.id)))
+        adjacent=adjacent.above
       // At the lip of an underpass two storeys can be equally near a
       // stair. The upper room needs its own wall, above the lower flight.
       const separate=region<=1&&(abs(h-adjacent?.h)>rise+.01||
-        region===1&&adjacent&&adjacent.h!==h&&atLevel(u,v,adjacent.h)!==cell)
+        region===1&&adjacent&&adjacent.h!==h&&atLevel(u,v,adjacent.h)!==cell&&!links.has(pair(id,adjacent.id)))
       const other=separate?undefined:adjacent
       if(other&&(other.id===id||i>=2))continue
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half

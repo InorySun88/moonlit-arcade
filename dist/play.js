@@ -113,7 +113,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       return
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'沿金线向北，穿过烛火祭坛':lord?trip.bossReason():''
-    const note=s.zone===1&&trip.record().rewardClaimed&&inscriptions[s.node]
+    const note=s.zone===1&&trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscriptions[s.node]
     const way=trip.map.keep?({
       0:'北进王座厅　·　西上扶壁，东下运柩道',
       1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',

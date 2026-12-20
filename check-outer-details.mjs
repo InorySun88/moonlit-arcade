@@ -182,11 +182,16 @@ for(const mode of ['all-cards','challenge']){
   walk(0,z+7.6)
   assert.equal(j.state.node,43)
   assert(actors.blocks(0,z+2.87,p),'living lord must still block the carpet')
-  walk(-2.34,z+5.37);walk(-2.34,z+.37);walk(0,z-1.97)
+  // Leave steering room on both sides of the gold inlay.
+  const x=-2.34+(mode==='challenge'?.32:-.32)
+  walk(x,z+5.37);walk(x,z+.37);walk(0,z-1.97)
   walk(gate.trigger.x,gate.trigger.z)
   assert.equal(j.state.node,56)
   assert(!j.state.bosses['0:43']&&!gate.open)
-  if(mode==='challenge')assert(!j.interact().ok&&!gate.open&&!j.passage())
+  if(mode==='challenge'){
+    assert.match(j.prompt(),/绯月/)
+    assert(!j.interact().ok&&!gate.open&&!j.passage())
+  }
   else assert(j.interact().ok&&gate.open&&j.passage()?.to===1)
 }
 delete globalThis.document

@@ -3,7 +3,7 @@ export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
 import {active as chapterOne,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
 import {riskBand,advanceRisk} from './encounter-risk.js'
-import {patrolLane,patrolPose,fieldInitiative} from './field-patrol.js'
+import {patrolLane,patrolPose,fieldInitiative,inGuardZone} from './field-patrol.js'
 import {cellar,cellarViews} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
 import {muster,volley} from './avenue-plan.js'
@@ -371,7 +371,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   function begin(){
     ready=true
-    location=null
+    location=armed=null;alertAt=null;closing=false
     save()
     return place
   }
@@ -406,16 +406,35 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(p.worldEventId)return p.worldEventId==='wall_guard_'+r.id
     return !(r.events||[]).some(e=>e.afterVictory&&e.cell===p.position)
   }
-  const lanes=new WeakMap()
-  function guardPose(post,t){
-    if(!lanes.has(post))lanes.set(post,patrolLane(map,post))
-    return patrolPose(map,post,lanes.get(post),t)
+  const stands=new WeakMap()
+  function guardPose(post){
+    if(!stands.has(post))stands.set(post,patrolPose(map,post,patrolLane(map,post)))
+    return stands.get(post)
   }
-  let armed=null
+  let armed=null,alertAt=null,closing=false
   function fieldContact(player,attackYaw,cameraYaw,t,strike=false){
-    if(!armed||armed!==location||!ready||s.battle||receipt||s.gameOver)return
-    const who=fieldInitiative(map,player,guardPose(armed,t),attackYaw,strike)
-    if(who)return fight(who,player,cameraYaw)
+    if(!armed||armed!==location||!ready||s.battle||receipt||s.gameOver||
+      map.at(player.x,player.z,player.y)!==armed)return
+    const guard=guardPose(armed),who=fieldInitiative(map,player,guard,attackYaw,strike)
+    if(who==='player')return fight(who,player,cameraYaw)
+    if(alertAt!==null&&t-alertAt<.18)return // show the model even on a close arrival
+    if(who==='enemy'&&alertAt!==null)return fight(who,player,cameraYaw)
+    // Give even a walking player time to close from a corner (5.4m) to
+    // real sword reach (1.65m). Waiting or skirting the post still engages.
+    if(alertAt!==null&&!closing&&t-alertAt<2.5)return
+    if(!inGuardZone(map,armed,player,guard))return
+    if(alertAt===null){alertAt=t;return {alert:true}}
+    return fight('enemy',player,cameraYaw)
+  }
+  function guardBoundary(x,z,from){
+    // Only the player's walking resolver calls this. Stop at the last legal
+    // point IN this post for one frame, never launch in the next room/deck.
+    if(alertAt===null||!armed||armed!==location)return false
+    if(closing)return true
+    if(map.at(x,z,from.y)===armed||
+      !inGuardZone(map,armed,from,guardPose(armed)))return false
+    closing=true
+    return true
   }
   function wakePost(r,p){
     if(!physical(r,p))return false
@@ -464,7 +483,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const tile=map.at(pos.x,pos.z,pos.y??pos.h)
     if(!ready||!tile||s.battle||receipt||s.gameOver||location===tile)return
     const sameRoom=location?.zone===tile.zone
-    location=tile;armed=null
+    location=tile;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id)
     s.node=tile.id;s.visited[s.zone+':'+tile.id]=true
@@ -845,5 +864,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get error(){return storageError},area,travel,travelReason,passage,patrol,barrage,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
-    get guardPost(){return armed},guardPose,fieldContact,current,room,record,unopened,begin,enter,save,prompt,bossReason,interact,dispatch,leave}
+    get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
+    get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,prompt,bossReason,interact,dispatch,leave}
 }

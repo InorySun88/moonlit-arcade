@@ -527,11 +527,13 @@ export function installAvenue(zones,arches,block){
 // The lower door and the high return have no shared state. Arriving through
 // a mirror is never an implicit unlock, even if the other side is in memory.
 export function connectTower(map,post){
-  const low=map.ports.find(p=>p.to===1).cell
+  const chapel=post.base!=null
+  const low=chapel?map.zones.get(post.low).cells.find(t=>t.cell===post.door):map.ports.find(p=>p.to===1).cell
   const high=map.zones.get(post.host).cells.find(t=>t.cell===post.cell)
   post.trigger=low
   post.returnCell=high
-  map.avenuePost=post
+  if(chapel)map.chapelPost=post
+  else map.avenuePost=post
   low.bolt=post
-  high.mirror={to:1,end:post.high,name:post.ladder.name+'上站',en:post.high.zone.en,yaw:post.side*Math.PI/2}
+  high.mirror={to:chapel?2:1,end:post.high,name:post.ladder.name+'上站',en:post.high.zone.en,yaw:(chapel?-post.side:post.side)*Math.PI/2}
 }

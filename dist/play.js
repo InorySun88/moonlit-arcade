@@ -25,6 +25,14 @@ const inscriptions={
   310:'「他们叫我停钟。我把那一分钟藏在钟腹里了。」'
 }
 
+const chapelNotes={
+  31:'断指下刻着三道短痕。有人往石指上缠了一截钟索。',
+  41:'白翼裂开，露出藏在胸口的木片。「唱名时，脚跟不要离地。」',
+  123:'「第三声一直没响。我的剑先回家了，替我把门撑住。」',
+  133:'「我从钟里拆下一分钟，给桥上那个走得慢的孩子。」'
+}
+const inscription=s=>(s.zone===1?inscriptions:s.zone===2?chapelNotes:null)?.[s.node]
+
 const $=id=>document.getElementById(id)
 const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
 const button=(action,label,css='',reason='')=>'<button data-act="'+html(action)+'" class="'+css+'"'+
@@ -54,7 +62,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const launchRects=new Map()
-  let launchRect
+  let launchRect,preparedHand=null
   if(matchMedia('(any-pointer:coarse)').matches)$('tipLine').textContent='点敌人锁定 · 轻触看牌 · 再点或上滑出牌'
   let auto=false,speed=1,autoTimer,hoverTimer,noticeTimer,selection=-1,queued=null,drag=null
   const tip=$('tipLine').textContent
@@ -114,7 +122,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       return
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'沿金线向北，穿过烛火祭坛':lord?trip.bossReason():''
-    const note=s.zone===1&&trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscriptions[s.node]
+    const note=trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscription(s)
     const [west,east]=trip.map.avenuePlan?.seals||[]
     const flank=west?.open&&east?.open?'两侧门已开':west?.open?'西出还甲门':east?.open?'东出止乐门':''
     const approach=flank&&'北穿盾阵　·　'+flank
@@ -124,13 +132,29 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       6:'绕井南返　·　北行寻找守陵道',
       2:'北穿守陵道　·　通往王族墓穴'
     })[s.node]:trip.map.chapel?({
-      0:'北上唱诗席　·　西绕回院，东下洗礼池',
-      2:'悬钟下有伏兵　·　西院钟索房能切断钟索',
-      7:'两翼登风琴背后，循书桥去藏书库',
-      51:'池东暗阶下穿井底，沿水道去祭衣间',
-      71:'向北穿缄口石门，上楼去钟索房',
-      54:'往南登阶，绕到唱诗席身后',
-      104:'向南俯瞰七道宽阶　·　东侧下行去高音廊'
+      1:'穿过铜门，沿金边地毯走到悬钟下',
+      0:'北上唱诗席　·　西绕雨院，东下洗礼池',
+      2:s.worldState?.receipts?.wing_2_50?.status==='done'?'悬钟下已经没人了　·　沿北阶登上唱诗席':trip.map.chapel.devices[0].open?'钟停了。守军只剩一人，北上唱诗席。':'悬钟下有两名守卫　·　西院可断钟索',
+      7:'北穿双排银管，登书桥去藏书库',
+      13:'风琴中间的金阶通往书桥，两侧回廊通往桥下',
+      16:'向东穿落锤廊，在卫所南侧沿钟索下行',
+      17:'南下可断钟索　·　西南弦梯通往玫瑰花窗',
+      44:'抬头看书桥。循桥底金线南返，便是风琴踏板。',
+      51:'北下暗阶到井底，沿水车西岸找上层出口',
+      71:'沿雨池西岸北行，穿过石门上送钟楼',
+      54:'北上烛台阶，在高处沿廊向南折回唱诗席',
+      55:'踏板回了两下。银绫用脚跟补上第三下。北上书桥。',
+      82:trip.map.chapel.devices[0].open?'断索垂在水里，东门已开。':'拉断钟索，东门直通司钟小门',
+      87:'西去沉蜡岸，沿暖灯上行　·　向东可绕回井口',
+      97:'向西回唱诗席　·　东上高音廊，去玫瑰花窗',
+      98:s.worldState?.receipts?.wing_2_52?.status==='done'?
+        '玫瑰窗下，一只手轻轻弯了弯指头。银绫也答了一次。「我在这儿。」　·　北去藏书库':
+        '北面是藏书库。回头望去，悬钟后亮着那扇玫瑰花窗。',
+      104:'向南俯瞰大道　·　沿两侧高廊可找到镜门',
+      33:'西端的镜门通往斜钟楼，悬梯须从主塔高处放下',
+      34:'东端的镜门通往汐刻楼，悬梯须从时计塔高处放下',
+      117:'北至主塔南扉　·　西登哨所，东侧可祈祷',
+      127:'北至时计塔南扉　·　西登哨所，东侧可祈祷'
     })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?cellarGuide(trip):trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s)):s.zone===1&&!trip.tower&&({
       0:trip.map.outerGate?.open?approach||'前方仪仗分两路　·　西营或东院':'南门正中有横闩，抽开可回外墙',
       56:approach||'盾阵拦路　·　西进军械厅，东入礼乐厅',
@@ -210,7 +234,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')
     else{
       const list=gains(res.loot||{})
-      const note=s.zone===1&&res.event?.kind==='inscription'&&inscriptions[s.node]
+      const note=res.event?.kind==='inscription'&&inscription(s)
       if(note)hint(note+'　'+list.join('　'),4700)
       else if(list.length)hint('获得 '+list.join('　'))
       else hint(res.event?.text?.slice(0,64)||'调查完成')
@@ -266,7 +290,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       (trip.style?chip(b.enemies[0],'<b>原身</b>'):'')+
       images.map((e,i)=>chip(e,'<b>倒影 '+(i+1)+'</b>　'+e.hp+' HP　余 '+e.turnsLeft+' 次'+airTag(e)+lotusTag(e))).join('')+'</div>')
   }
-  function status(){
+  function status(reuseHand=false){
     const b=s.battle
     if(!b)return
     const intent=G.intent(s)
@@ -311,7 +335,11 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     $('arenaTools').querySelector('.angleSwitch').title='切换战斗视角 (V)'
     $('arenaTools').querySelector('[data-act="settings"]').setAttribute('aria-label','设置 (Esc)')
     resources(b)
-    drawHand()
+    if(reuseHand){
+      // Keep the live recommendation and any touch/queue changes at the original update point.
+      comboGuide(b)
+      handMarks()
+    }else drawHand()
   }
   function heatMeter(b){
     const hot=b.heat>=50,cap=b.heatCap,free=available(b),range=Math.max(cap,b.heat)
@@ -398,6 +426,13 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     if(foe.shattered)line.classList.add('won')
     line.innerHTML='<b>'+html(b.morph?G.forms.byBoss[b.morph.owner].name:families[b.arm])+'</b><span>'+html(cue)+'</span><em>'+html(next?'建议 '+next.name:'结束回合')+'</em>'
     return best
+  }
+  function handMarks(){
+    for(const card of hand.children){
+      const i=+card.dataset.i
+      card.classList.toggle('peek',i===selection)
+      card.classList.toggle('queued',i===queued?.index)
+    }
   }
   function drawHand(){
     const b=s.battle
@@ -537,10 +572,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
         $('explain').hidden=true
         // Keep the live combo guide update; the hand itself only changes highlights.
         comboGuide(s.battle)
-        for(const card of hand.children){
-          card.classList.toggle('peek',false)
-          card.classList.toggle('queued',+card.dataset.i===queued?.index)
-        }
+        handMarks()
         return
       }
       if(action.type!=='selectEnemy')return
@@ -571,7 +603,10 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
     hud.classList.add('busy')
     hud.classList.toggle('linking',linking)
-    if(action.type==='play'&&s.battle&&!changed){
+    // Rules resolve synchronously. Cues animate the result but do not change the hand;
+    // retargets during a link window still redraw it. Consume this once at completion.
+    preparedHand=action.type==='play'&&!changed?s.battle:null
+    if(preparedHand){
       partyStatus(s.battle)
       resources(s.battle)
       drawHand()
@@ -855,6 +890,8 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     $('resolution').querySelector('button').focus({preventScroll:true})
   }
   function complete(){
+    const reuseHand=!!preparedHand&&preparedHand===s.battle
+    preparedHand=null
     recoveryBeat()
     hud.classList.remove('busy','linking','portraitCut','closing','entering')
     skill.innerHTML=''
@@ -868,7 +905,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       notice('击败 · 对手已重生')
       return
     }
-    status()
+    status(reuseHand)
     if(demo){
       const next=G.combos.hint(s)
       if(next>=0)return use(next)
@@ -898,6 +935,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function begin(){
     if(duel.active)return
+    preparedHand=null
     release()
     selection=-1
     $('comboGuide').hidden=true
@@ -929,6 +967,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
   function end(){
+    preparedHand=null
     cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
     if(trip.style){trip=campaign;s=trip.state;speed=oldSpeed;demo=false}
     full.className='circle'

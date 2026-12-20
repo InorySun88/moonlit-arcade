@@ -194,6 +194,7 @@ export function galleries({layout,put,kit:k,m,cube,drum,disc,plane,lanterns,hull
       if(!t||t.step)continue
       const a=e.angle+(e.cell===t?PI:0)
       const side=Math.round(8-a/q)%4
+      if((t.mirror||t.bolt)&&side===2)continue
       // Leave the avenue rose and all three sightlines through the shaft open.
       if(!t.id&&side===2&&Math.abs(t.i)<=2)continue
       if(t.j===6&&(t.id===22&&side===1||t.id===23&&side===3||t.id===71&&side===3))continue

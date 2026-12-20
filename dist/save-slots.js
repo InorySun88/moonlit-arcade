@@ -15,7 +15,7 @@ export function previousSave(storage,mode){
   if(![undefined,1,2].includes(data?.wallRevision)||![undefined,1].includes(data?.avenueRevision))return
   if([s,s?.checkpoint].every(at=>at?.storySaveVersion===10&&Array.isArray(at.items)&&
     (at.campaignMode==='challenge')===(mode==='challenge')&&at.roomExploration?.rooms&&
-    [undefined,2,3].includes(at.roomExploration.cellarRevision)))return data
+    [undefined,2,3].includes(at.roomExploration.cellarRevision)))return {data,raw}
 }
 export const hasLegacySave=(storage,mode)=>[3,2,1].some(v=>present(storage,keyFor(v,mode)))
 export function eraseSave(storage,mode){

@@ -245,7 +245,7 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
       }
     }
   }
-  if(approach)profile({put,cube,cap,disc,m,kit},keep,clockTower)
+  if(approach)towerProfiles({put,cube,cap,disc,m,kit},keep,clockTower)
   else{
     bastion(wx,wz,true)
     bastion(ex,ez,false)
@@ -709,7 +709,7 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
 // The high parapet sees the crowns obliquely. Keep separate tiers, the red
 // throne windows, dial hands and broken bridges. Interior stonework is only
 // needed by the upper districts, which still use the detailed version above.
-function profile({put,cube,cap,disc,m,kit:k},keep,clock){
+export function towerProfiles({put,cube,cap,disc,m,kit:k},keep,clock){
   const sides=[-1,1],iron=0x302f3a,slate=0x3d4350,lead=0x6d7183,quartz=0xe1dddb,bone=0xbeb7ad
   const stone=0x969299,plum=0x642c3c,brass=0xbf874d
   const ruby=new T.Color(2.31,.045,.056),sun=new T.Color(3.84,1.87,.47),ember=new T.Color(.96,.42,.12)

@@ -146,9 +146,11 @@ export function upperGalleries(world,entry,north,chapel){
   const choir=world.zones[2]
   choir.rooms=Array.from(chapel.zones.values(),({id,name,type,cells,center})=>{
     const r=choir.rooms[id]
-    return {...r,id,name,x:0,y:id*2,width:cells.length,height:1,type:r?.type??type,role:'hall',
-      cells:undefined,routes:[],terrain:{},internalPlatforms:[],nextCellId:cells.length+1,
-      events:(r?.events||[]).map((e,k)=>({...e,cell:center.cell+k})),defaultEvents:r?.defaultEvents??false}
+    // A retained stair room may now be a level aisle beside the central flight.
+    const flatAisle=r?.type==='楼梯'&&!cells.some(t=>t.step||t.links.some(e=>e.to.step))
+    return {...r,id,name,x:0,y:id*2,width:cells.length,height:1,type:flatAisle?'通道':r?.type??type,role:'hall',
+      cells:undefined,routes:[],terrain:{},internalPlatforms:[],nextCellId:cells.length+1,endCell:center.cell,
+      events:(r?.events||[]).map((e,k)=>({...e,cell:center.cell+k})),defaultEvents:r?.defaultEvents??['战斗','宝箱','精英','事件'].includes(type)}
   })
   // Keep the editor map intact. Narrow approach rooms offer cover between patrols.
   for(const {area,zones} of [north])world.zones.push({id:area.id,name:area.name,rooms:Array.from(zones.values(),({id,name,type,cells})=>({

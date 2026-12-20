@@ -50,7 +50,7 @@ function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath,show=
     if(bridge||!show(cell.zone)||!show(other.zone))continue
     const u=cell.u+.5-nz*.5,v=cell.v+.5+nx*.5
     const tone=gate&&!gate.open?'#e64d47':stair?'#ee955f':'#fff5da'
-    const level=area.survey?.plan||area.vintage?' data-deck="'+(cell.step?other:cell).zone.level+'"':''
+    const level=area.survey?.frame?' data-deck="'+(cell.step?other:cell).zone.level+'"':''
     doors.push(`<path${level} stroke="${tone}" d="M${u-.3*nx} ${v-.3*nz}l${.6*nx} ${.6*nz}"/>`)
   }
   return `<g transform="matrix(0 ${-size} ${size} 0 ${left-46.5*size} ${bottom+size/2})">
@@ -87,6 +87,47 @@ function wallSurvey(area,here,txt,road){
   </svg>`
 }
 
+// Keep the nave legible on a phone. Both distant mirror courts are
+// drawn as insets. Only the overview moves them, never the floor plan.
+function chapelSurvey(area,here,txt){
+  const aisle=new Set([1,0,49,2,50,7,13,32,55,57,98,20])
+  const tone=z=>aisle.has(z.id)?'#ffcb70':z.type.includes('Boss')?'#f18085':
+    z.shrine?'#fff8d2':z.b>=-2?'#57c9c9':z.b<=-19?'#b3a4e2':'#91b3ce'
+  const head=(id,x,y)=>`<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})">`
+  const room=area.zones.get(here)
+  function plan(box,x,y,s){
+    const drawn=footprints(area,x,y,s,tone,1,surveyPath,z=>z.outpost===box)
+    if(!room||room.outpost!==box)return drawn
+    return drawn+`<circle cx="${x+room.i*s}" cy="${y-(44+room.j)*s}" r="12" stroke="#fff5ba" stroke-width="4" fill="#971c34" pointer-events="none"/>`
+  }
+  const courts=area.chapel.mirrors.map(g=>{
+    const x=g.side<0?12:456
+    return head(g.base,x,12)+`
+      <rect width="432" height="195" rx="8" stroke="#547494" fill="#101e33"/>
+      <text x="286" y="58" font-size="${txt(26,36)}" fill="#f3d89c">${txt(g.en,g.name)}</text>
+      <text x="286" y="111" font-size="27" fill="#bae6f1">${txt('Bolt','南扉')} ${g.open?'✓':txt('locked','未开')}</text>
+      <text x="286" y="154" font-size="27" fill="#bae6f1">${txt('Ladder','悬梯')} ${g.ladder.open?'✓':txt('raised','收起')}</text></g>`+
+      plan(g,x+95-(g.x-1)*14,110+(44+g.j-4.5)*14,14)
+  }).join('')
+  const pins=[[24,122,397],[44,122,563],[71,122,744],[20,455,256],[66,778,364],[98,778,475],
+    [7,778,606],[87,778,758],[33,147,968],[0,450,968],[34,753,968]]
+  const markers=pins.map(([id,x,y])=>{
+    const z=area.zones.get(id),label=z.name,color=tone(z)
+    const u=455+10.5*z.i-x,v=1368-(44+z.j)*10.5-y
+    return head(id,x,y)+`
+      <path d="M0 0L${u} ${v}" stroke="#051324" stroke-width="6"/>
+      <path d="M0 0L${u} ${v}" stroke="${color}" stroke-width="2"/>
+      <circle cx="${u}" cy="${v}" r="7" stroke="#091327" stroke-width="2" fill="${color}"/>
+      <rect x="-106" y="-32" width="212" height="64" fill="#0b182b" fill-opacity=".94" stroke="${color}" rx="6"/>
+      <text y="11" font-size="33" fill="${color}">${label}</text></g>`
+  }).join('')
+  return `<svg class="chapel" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1090" text-anchor="middle">
+    <rect width="900" height="1090" fill="#081323"/>${courts}
+    ${plan(undefined,455,1368,10.5)}${markers}
+    <text x="450" y="1056" fill="#ffdd98" font-size="30">${txt('North ↑    Gold road   ·   Two mirror courts above','北 ↑　金色为主路　·　上方为两座镜楼')}</text>
+  </svg>`
+}
+
 export function mainRoad(area){
   if(!area.curtain&&!area.avenuePlan)return
   const tree=wallDirections(area,area.curtain?.gate.trigger||area.zones.get(43).center,!area.curtain||area.curtain.clock.open)
@@ -97,6 +138,7 @@ export function mainRoad(area){
 }
 
 export function avenueSurvey(area,here,txt,road=mainRoad(area)){
+  if(area.chapel)return chapelSurvey(area,here,txt)
   if(area.survey)return cellarDiagram(area,here,true)
   if(area.curtain)return wallSurvey(area,here,txt,road)
   const [left,bottom,size]=[450,641,12.6]
@@ -131,8 +173,7 @@ export function avenueSurvey(area,here,txt,road=mainRoad(area)){
 
 // Same north-up projection for the interactive detail and the whole cellar.
 export const cellarFrame={x:-545,z:-1110,w:1140,d:990}
-const chapelFrame={x:-441,z:-865,w:882,d:599}
-export const surveyFrame=area=>area.keep?{x:-950,z:-1910,w:960,d:890}:area.survey.frame||(area.chapel?chapelFrame:cellarFrame)
+export const surveyFrame=area=>area.keep?{x:-950,z:-1910,w:960,d:890}:area.survey.frame||cellarFrame
 // Cell footprints are fixed when a surveyed district is built. Only retain the
 // outline; gate colours, bridges, labels and the current room stay live.
 const surveyPaths=new WeakMap()
@@ -144,7 +185,7 @@ function surveyPath(z){
 export function cellarDiagram(area,here,overview=false){
   const {x,z,w,d}=surveyFrame(area)
   const bands=area.survey.bands
-  const color=bands&&!area.keep?b=>b<=bands[0]?'#e9c994':b<=bands[1]?'#b8c9ec':'#79d1db':area.keep?b=>b<0?'#e9c994':b===0?'#b8c9ec':'#79d1db':area.chapel?b=>b<=-13?'#e9c994':b<=-7?'#b8c9ec':'#79d1db':b=>b<=12?'#e9c994':b<=21?'#b8c9ec':'#79d1db'
+  const color=bands&&!area.keep?b=>b<=bands[0]?'#e9c994':b<=bands[1]?'#b8c9ec':'#79d1db':area.keep?b=>b<0?'#e9c994':b===0?'#b8c9ec':'#79d1db':b=>b<=12?'#e9c994':b<=21?'#b8c9ec':'#79d1db'
   const point=p=>p.x.toFixed(1)+' '+p.z.toFixed(1)
   const frame=overview?[x,z-210,w,d+420]:[x,z,w,d]
   let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+frame.join(' ')+'" text-anchor="middle">'
@@ -154,12 +195,12 @@ export function cellarDiagram(area,here,overview=false){
   svg+='<g pointer-events="none">'
   for(const s of area.steps){
     const end={x:s.x-s.dx*s.length,z:s.z-s.dz*s.length}
-    const decks=area.survey.plan||area.vintage?' data-deck="'+[1+Math.round(s.h/rise),1+Math.round(s.base/rise)].join(' ')+'"':''
+    const decks=area.survey.frame?' data-deck="'+[1+Math.round(s.h/rise),1+Math.round(s.base/rise)].join(' ')+'"':''
     svg+='<path'+decks+' d="'+line(s,end)+'" stroke="#aa4d38" stroke-width="5.4" stroke-dasharray="1.5 1.6"/>'
   }
   for(const e of area.arches){
     const closed=e.gate&&!e.gate.open
-    if((area.survey.plan||area.vintage)&&closed&&!e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#f54d50" stroke-width="5"/>'
+    if(area.survey.frame&&closed&&!e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#f54d50" stroke-width="5"/>'
     if(e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#ffe9ac" stroke-width="6" '+(closed?'stroke-dasharray="4 4"':'')+'/>'
     if(e.bridge&&closed)svg+='<rect data-deck="'+e.cell.zone.level+'" x="'+(e.x-3)+'" y="'+(e.z-3)+'" width="6" height="6" fill="#fe5a53" stroke="#121423"/>'
   }

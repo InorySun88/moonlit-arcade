@@ -8,10 +8,10 @@ export function votiveAt(zone){
 
 // The Keeper carries the last light in a broken moon. Model in frontal
 // coordinates, then turn the entire casting east at each shrine.
-function sculpture(m,far){
+function statue(m,far=false){
   const stone=[],wings=[],blue=[],gold=[],stars=[],fire=[]
   const gem=(x,y,z,w,h,d=w)=>new T.OctahedronGeometry().scale(w,h,d).translate(x,y,z)
-  const halo=(r,d,y,z)=>new T.TorusGeometry(r,d,far?3:6,far?22:64).translate(0,y,z)
+  const halo=(r,d,y,z)=>new T.TorusGeometry(r,d,far?3:6,far?24:64).translate(0,y,z)
   const tier=(r,b,h,y)=>new T.CylinderGeometry(r,b,h,12).translate(0,y,0)
   blue.push(tier(.82,.91,.14,.07),tier(.58,.69,.22,.28),tier(.59,.69,.08,.46))
   gold.push(tier(.77,.82,.04,.155),tier(.7,.59,.04,.406))
@@ -23,7 +23,7 @@ function sculpture(m,far){
 
   // Carve the flutes through the hem, gathering them at the girdle.
   stone.push(rings([[.47,.51,.4],[.56,.47,.38],[1,.34,.29],[1.35,.285,.221],[1.64,.188,.175],
-    [1.85,.262,.213],[2,.312,.163],[2.11,.104,.101],[2.25,.083,.09]],far?22:64,far?10:30,(a,y,w,d)=>{
+    [1.85,.262,.213],[2,.312,.163],[2.11,.104,.101],[2.25,.083,.09]],far?28:64,far?10:30,(a,y,w,d)=>{
     const fold=(.039*cos(13*a+y)+.012*sin(21*a-2*y))*(1-fade(y,.47,1.68))
     return [(w+fold)*sin(a),y,(d+fold)*cos(a)]
   }))
@@ -32,7 +32,7 @@ function sculpture(m,far){
     const h=1-v
     return [(u*2-1)*(.087+.063*h),.53+v*1.029+.108*Math.abs(u*2-1)*h,.223+.236*h**1.24-.02*(2*u-1)**2]
   }
-  blue.push(grid(12,16,stole))
+  blue.push(grid(far?4:12,far?6:16,stole))
   for(const u of [0,1])gold.push(tube(Array.from({length:12},(_,i)=>stole(u,i/11)),.009))
   for(let i=0;i<4;i++){
     const [x,y,z]=stole(.5,.126+i*.232)
@@ -44,9 +44,9 @@ function sculpture(m,far){
     const a=(2*u-1)*(2.26+.88*v**8),r=.314-.118*v+.039*cos(a*9)*(1-v)
     return [r*sin(a),1.79+.725*v-.117*cos(a)*(1-v),-.025-r*cos(a)]
   }
-  wings.push(grid(far?14:48,far?6:18,veil),ellipsoid(0,2.481,-.019,.195,.096,.201,far?9:24))
+  wings.push(grid(far?16:48,far?7:18,veil),ellipsoid(0,2.481,-.019,.195,.096,.201,far?8:24))
   stone.push(rings([[2.118,.014,.019,.146],[2.153,.072,.064,.11],[2.23,.125,.125,.062],
-    [2.35,.132,.133,.046],[2.44,.084,.091,.032],[2.475,.003,.003,.03]],far?10:32,far?7:18),
+    [2.35,.132,.133,.046],[2.44,.084,.091,.032],[2.475,.003,.003,.03]],far?12:32,far?7:18),
     ellipsoid(0,2.242,.182,.017,.039,.016,10))
   blue.push(tube([[-.029,2.184,.177],[0,2.18,.181],[.029,2.184,.177]],.003))
   gold.push(gem(0,2.373,.194,.034,.073),halo(.409,.019,2.314,-.23),halo(.529,.008,2.314,-.23))
@@ -66,7 +66,7 @@ function sculpture(m,far){
     // The mantle wraps the elbows. Its turned-up cuffs support the crescent.
     wings.push(rings([[1.06,.008,.008,.074,.4*s],[1.28,.077,.107,.09,.37*s],
       [1.62,.14,.199,.147,.319*s],[1.84,.117,.17,.05,.316*s],
-      [2,.096,.131,.018,.267*s],[2.064,.012,.01,.014,.232*s]],far?8:24,far?7:21))
+      [2,.096,.131,.018,.267*s],[2.064,.012,.01,.014,.232*s]],far?8:24,far?8:21))
     stone.push(cord([[.32,1.638,.139],[.283,1.63,.294],[.132,1.682,.486]],.075),
       ellipsoid(s*.091,1.68,.513,.094,.047,.069))
     gold.push(cord([[.233,1.644,.364],[.194,1.655,.416]],.087),
@@ -75,7 +75,7 @@ function sculpture(m,far){
       gem(s*.433,1.83,.091,.04,.088,.06))
     stars.push(gem(s*.465,1.83,.091,.027,.053,.036))
     if(!far)for(let i=0;i<4;i++)stone.push(cord([[.123,1.663,.502+i*.022],[.076,1.66,.531+i*.022],[.017,1.682,.528+i*.022]],.012))
-    gold.push(grid(far?5:12,far?10:24,(u,v)=>{
+    gold.push(grid(far?5:12,far?9:24,(u,v)=>{
       const a=u*tau,b=v*1.88,r=.058*(1-v*v)
       return [s*(.293+r*cos(a))*sin(b),2-(.293+r*cos(a))*cos(b),.533+r*sin(a)]
     },true,s<0))
@@ -90,7 +90,7 @@ function sculpture(m,far){
           -.116-.33*v+(.034*cos(a)+.029*cos(a)**9)*taper+.081*j+.054*k]
       }
       const layer=j?stone:wings
-      layer.push(grid(far?4:10,far?5:14,feather,true,s<0))
+      layer.push(grid(far?4:10,far?6:14,feather,true,s<0))
       if(!far&&j&&i%2===0)gold.push(tube(Array.from({length:9},(_,n)=>feather(0,.14+n*.1)),.008,5))
     }
     for(const [x,h] of [[.54,.32],[.66,.19],[.43,.14]]){
@@ -106,12 +106,16 @@ function sculpture(m,far){
     [join(fire),m.glow,new T.Color(6,2.5,.46)]
   ]
 }
-
-// Preserve the original portrait, hands and candlelight at prayer distance.
-// Distant worshippers share the same silhouette with coarser curved surfaces.
 export function buildVotives({layout,m,put,lanterns,proxies}){
-  const casts=sculpture(m,false)
-  if(layout.vintage)sculpture(m,true).forEach(([g],i)=>proxies.set(casts[i][0],g))
+  const casts=statue(m)
+  if(layout.chapel||layout.vintage){
+    // Same feather sweeps and profile at a distance. Prayer always uses the full casting.
+    const far=statue(m,true)
+    for(const [i,[g]] of casts.entries()){
+      g.userData.detailRange=14
+      proxies.set(g,far[i][0])
+    }
+  }
   for(const zone of layout.zones.values()){
     if(zone.type!=='休息'&&zone.type!=='入口')continue
     const {x,y,z}=votiveAt(zone)

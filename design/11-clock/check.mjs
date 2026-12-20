@@ -29,6 +29,7 @@ for(const [id,E,N,L,nx,nz] of ports){
   const p=map.ports.find(p=>p.room===id)
   assert.deepEqual([p.cell.v-46,p.cell.u-1,p.cell.level-1,p.nx,p.nz],[E,N,L,nx,nz])
 }
+if(!preview)await (await import(root+'district-painters.js')).readPainter(7)
 const castle=buildCastle(scene,map,solidKit(JSON.parse(file('sculta.json'))),lights)
 const center=i=>map.zones.get(i).center
 const all=[...map.tiles.values()],groups=new Map()

@@ -87,8 +87,14 @@ function makeGear(s,zone,slot,quality,weaponType,designId){
  if(slot==='boots'){stats.def=Math.round((1+tier*.5)*f);stats.dodge=.025+tier*.002;}
  if(slot==='accessory'){const kind=Math.floor(rng(s)*3);stats[kind===0?'card':kind===1?'summon':'luck']=kind===0?.035+tier*.005:kind===1?.08+tier*.01:.02+tier*.002;stats.maxhp=8+tier*5;}
  if(q==='rare'||q==='epic')stats.maxhp=(stats.maxhp||0)+10+tier*4;
- const type=slot==='weapon'?(weaponType||'刀'):null,pool=EquipmentDesigns.candidates(CONTENT,tier,slot,type||'刀');
- const template=designId?CONTENT.equipment[designId]:(pool.length>1?pool[Math.floor(rng(s)*pool.length)]:pool[0]);if(tier===0&&template){for(const k of Object.keys(stats))delete stats[k];for(const [k,v]of Object.entries(template.stats))stats[k]=['crit','block','dodge','card','summon','luck'].includes(k)?v:Math.round(v*f);}
+ const type=slot==='weapon'?(weaponType||'刀'):null;
+ let template=designId&&CONTENT.equipment[designId];
+ // A registered design is selected directly, including fixed rewards outside the drop pool.
+ if(!template||template.id!==designId){
+  const pool=EquipmentDesigns.candidates(CONTENT,tier,slot,type||'刀');
+  if(!designId)template=pool.length>1?pool[Math.floor(rng(s)*pool.length)]:pool[0];
+ }
+ if(tier===0&&template){for(const k of Object.keys(stats))delete stats[k];for(const [k,v]of Object.entries(template.stats))stats[k]=['crit','block','dodge','card','summon','luck'].includes(k)?v:Math.round(v*f);}
  if(template?.collection==='independent'){for(const k of Object.keys(stats))delete stats[k];for(const [k,v]of Object.entries(template.stats))stats[k]=['crit','block','dodge','card','summon','luck'].includes(k)?v:Math.round(v*f*(1+Math.max(0,tier-template.minTier)*.08));if(q==='rare'||q==='epic')stats.maxhp=(stats.maxhp||0)+10+tier*4;}
  const g={uid:'gear_'+s.nextItemId++,slot,quality:q,tier,levelRequired:Math.max(1,ZONE_LEVELS[tier]-3),upgrade:0,stats,name:['旧城','锈银','圣烛','秘典','绯舞','沉渊','风铃','时轮','白夜'][tier]+{weapon:'长刃',offhand:'圆盾',head:'冠饰',armor:'战衣',boots:'长靴',accessory:'护符'}[slot]};if(template){g.name=template.name;g.weaponType=template.weaponType;g.templateId=template.id;g.art=template.art;g.setId=template.setId;g.setName=template.setName;g.collection=template.collection;if(tier===0||template.collection==='independent')g.levelRequired=template.levelRequired;}
  if(g.weaponType&&g.weaponType!=='刀')g.levelRequired=EquipmentDesigns.weaponLevel(tier);

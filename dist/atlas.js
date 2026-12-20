@@ -96,8 +96,9 @@ export function minimap(trip){
           g.restore()
         }
       }
-      if(map.curtain||map.vintage){
-        for(const {origin,landing} of map.vintage?[...map.vintage.mirrors,map.vintage.home]:map.curtain.mirrors)for(const t of [origin,landing]){
+      if(map.curtain||map.chapel||map.vintage){
+        const mirrors=map.vintage?[...map.vintage.mirrors,map.vintage.home]:(map.curtain||map.chapel).mirrors
+        for(const {origin,landing,lock,high} of mirrors)for(const t of map.chapel?[origin,landing,lock,high]:[origin,landing]){
           if(t.zone.level!==level)continue
           const a=64+(t.x-cx)*density,b=64+(t.z-cz)*density
           g.strokeStyle=t.mirror?.gate?.open===false?'#ea9872':'#87f5ff';g.lineWidth=1.4
@@ -105,7 +106,7 @@ export function minimap(trip){
         }
         for(const z of map.zones.values()){
           if(z.level!==level||!z.caches&&z.type!=='入口'&&z.type!=='休息')continue
-          const t=z.caches?z.caches.find(trip.unopened):z.center||z.cells[0]
+          const t=z.caches?z.caches.find(trip.unopened):z.shrine||z.cells[0]
           if(!t)continue
           const a=64+(t.x-cx)*density,b=64+(t.z-cz)*density
           if(a<0||a>128||b<0||b>128)continue
@@ -324,9 +325,9 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         }
       }
     }
-    if((area.curtain||area.avenuePlan||area.vintage)&&local&&!preview()){
-      button(places,txt('Guide to main route','主线指路'),()=>pin('road'))
-      if(area.curtain||area.vintage)button(places,txt('Nearest statue','最近圣像'),()=>pin('rest'))
+    if(local&&!preview()){
+      if(area.curtain||area.avenuePlan||area.vintage)button(places,txt('Guide to main route','主线指路'),()=>pin('road'))
+      if(area.curtain||area.chapel||area.vintage)button(places,txt('Nearest statue','最近圣像'),()=>pin('rest'))
     }
     if(!id){
       for(const room of [0,84,18,5,38,750,85,840,491,495,37,92,26,33,43,56,490,39,509,501]){
@@ -339,16 +340,22 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       if(trip.state.relics.includes(foxHall.gateRelic))locate('','Peony Court',foxHall.name,area.zones.get(foxHall.id))
     }else{
       if(area.survey){
-        for(const id of area.survey.plan?.pins||(area.keep?[0,3,1,6,10,37,2]:area.chapel?[0,2,50,7,104,24,66,44,87]:[0,106,114,115,3,7,126,27,30,59,66,87])){
+        for(const id of area.survey.plan?.pins||(area.keep?[0,3,1,6,10,37,2]:area.chapel?[0,2,7,98,71,51,87,44,104,24,66]:[0,106,114,115,3,7,126,27,30,59,66,87])){
           const z=area.zones.get(id)
           button(places,z.name,()=>select(z))
         }
+        if(area.vintage)for(const g of area.vintage.ladders)
+          button(places,g.name+(g.open?' ✓':''),()=>select(g.foot.zone))
         if(area.vintage?.home.open)for(const t of [area.vintage.home.origin,area.vintage.home.landing])
           button(places,'回水镜 · '+t.zone.name,()=>select(t.zone,t,Math.PI))
         if(area.cellarRear)for(const t of [area.cellarRear.trigger,area.cellarRear.highCell])
           button(places,'北窖 · '+t.zone.name,()=>select(t.zone,t,Math.PI))
         for(const g of area.survey.devices)
           button(places,g.name+(g.open?' ✓':''),()=>select(g.trigger.zone,g.trigger,0))
+        if(area.chapel)for(const {origin,side,name,ladder} of area.chapel.mirrors){
+          button(places,name+'镜门',()=>select(origin.zone,origin,side*Math.PI/2))
+          button(places,ladder.name+(ladder.open?' ✓':''),()=>select(ladder.foot.zone,ladder.foot,Math.PI))
+        }
       }
       locate('入口','Entrance','入口')
       const target=all.map(z=>trip.patrol(id,z)).find(Boolean)
@@ -372,6 +379,11 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const {returnCell,trigger}=area.avenuePost
       button(places,txt('High return','七层归镜'),()=>select(returnCell.zone,returnCell,Math.PI))
       button(places,txt('South bolt','南扉门闩'),()=>select(trigger.zone,trigger,Math.PI))
+    }
+    if(area.chapelPost){
+      const {returnCell,trigger,open}=area.chapelPost
+      button(places,txt('Gallery return','花窗高廊归镜'),()=>select(returnCell.zone,returnCell,Math.PI))
+      button(places,txt('Chapel bolt','礼拜堂门闩')+(open?' ✓':''),()=>select(trigger.zone,trigger,Math.PI))
     }
     const routeHead=document.createElement('small')
     routeHead.textContent=txt('Gates','跨区门')
@@ -416,7 +428,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       b.onpointerleave=b.onblur=note
       if(area.survey){
         const {x,z:top,w,d}=surveyFrame(area)
-        if(area.survey.plan||area.vintage){
+        if(area.survey.frame){
           if(z.kind==='core'){
             b.querySelector('small')?.remove()
             b.style.width='24px'
@@ -429,12 +441,13 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         b.style.left=(z.x-x)*100/w+'%'
         b.style.top=(z.z-top)*100/d+'%'
         const icon=style=>mark({u:0,v:0,w:1,d:1},b,.9,.9,style)
-        const device=area.survey.devices.find(g=>g.id===z.id)
+        const device=area.survey.devices.find(g=>g.id===z.id)||
+          area.chapel?.ladders.find(g=>g.foot.zone===z||g.trigger.zone===z)
         if(device)icon('horn'+(device.open?' raised':''))
         if(z.caches?.some(trip.unopened))icon('cache')
-        if(area.vintage&&z.type==='休息')icon('votive')
-        if(area.vintage&&z.cells.some(t=>t.mirror||t.rear))icon('glass')
-        if(area.cellarRear&&(area.cellarRear.host===z.id||area.cellarRear.high===z.id))icon('glass')
+        if(z.shrine)icon('votive')
+        if(z.cells.some(t=>t.mirror||t.rear||t.returnMirror||t.bolt||t===area.chapelPost?.trigger))
+          mark({u:0,v:0,w:1,d:1},b,.1,.13,'glass')
         if(trip.patrol(id,z))icon('sentry')
         if(area.ports.some(p=>p.room===z.id))mark({u:0,v:0,w:1,d:1},b,.9,.1,'gate')
         continue
@@ -479,7 +492,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         // On compact floors (the two mirror towers in particular) door,
         // shrine and mirror centres can be just one bay apart. Keep the
         // 32px buttons distinct without enlarging the whole-district map.
-        let width=1910
+        let width=area.chapel&&level!=null?([8,24].includes(level)?4600:2400):1910
         if(area.vintage&&!overview){
           for(const z of rooms)for(const p of rooms)if(p.id<z.id)
             width=Math.max(width,36*surveyFrame(area).w/Math.max(Math.abs(p.x-z.x),Math.abs(p.z-z.z)))
@@ -490,7 +503,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
           b.classList.toggle('remote',remote)
           b.hidden=remote
         }
-        if(area.survey.plan||area.vintage)for(const path of container.querySelectorAll('[data-deck]'))
+        if(area.survey.frame)for(const path of container.querySelectorAll('[data-deck]'))
           path.style.display=level==null||path.dataset.deck.split(' ').includes(String(level))?'':'none'
         for(const path of container.querySelectorAll('path[data-focus]')){
           const remote=!matches(area.zones.get(+path.dataset.focus))

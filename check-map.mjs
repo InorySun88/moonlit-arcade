@@ -81,6 +81,7 @@ try{
       return [tabs.length,seen.sort((a,b)=>a-b)]
     })
     assert.deepEqual(cellar,[19,Array.from({length:143},(_,i)=>i)])
+    for(const name of ['沉星悬梯','鸣砂悬梯'])assert.equal(await $('#landmarks').getByText(name,{exact:true}).count(),1)
     await press($('#landmarks [aria-controls=survey]'))
     await press($('#survey g[data-focus="135"] text'))
     assert.equal(await $('#rooms .located').getAttribute('data-room'),'135')

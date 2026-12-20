@@ -269,7 +269,7 @@ for(const [id,relic] of Object.entries({
 }))Object.assign(sites[id],{type:'宝箱',vault:'relic_'+relic})
 sites[109].type='隐藏Boss'
 export const cellarLocks=[
-  [33,124,33,'拔开货栈门闩',1],[17,48,48,'放下断层吊桥',16],[87,5,87,'扳动分流舌',32]
+  [33,124,33,'拔开货栈门闩',0,1],[17,48,48,'放下断层吊桥',0,16],[87,5,87,'扳动分流舌',0,32]
 ]
 export const cellarGates=[
   {room:0,u:25,v:43,nx:0,nz:1,to:0,dest:527,back:[81,43],name:'酒窖南段',en:'South cellar'},

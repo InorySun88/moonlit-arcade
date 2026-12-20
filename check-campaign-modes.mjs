@@ -88,6 +88,10 @@ for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
     assert.equal(memory.get(key),before)
     if(variant==='live')oldKeys[key.replace('.v4','.v3')]=before
   }
+  memory.set(key,'null')
+  const invalidSlot=run(mode)
+  invalidSlot.begin()
+  assert(invalidSlot.blocked&&memory.get(key)==='null')
   memory.set(key,raw)
   // The live journey can cross the felled tree while its earlier checkpoint cannot.
   const journey=run(mode),tree=journey.map.curtain.tree
@@ -156,6 +160,13 @@ for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
     memory.set(source,JSON.stringify(sample))
     assert(run(mode).importing&&!memory.has(key))
   }
+  memory.set(source,old)
+  const earlier=run(mode)
+  const newer=JSON.parse(old)
+  newer.state.gold++
+  memory.set(source,JSON.stringify(newer))
+  earlier.begin()
+  assert(earlier.error&&!memory.has(key))
   memory.set(source,old)
   const stale=run(mode),j=run(mode)
   assert(j.saved&&j.importing&&!j.awakening&&!memory.has(key))

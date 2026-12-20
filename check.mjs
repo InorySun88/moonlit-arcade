@@ -35,6 +35,11 @@ const textures=[...portraitMaps,...worldMaps]
 // art archive, but court faces use faces/muses. Do not fetch it before play.
 assert.deepEqual(readdirSync('dist/textures').filter(s=>s.endsWith('.webp')).sort(),[...textures,'fox'].map(k=>k+'.webp').sort())
 assert.equal(new Set(textures.map(k=>k.split('-').pop())).size,textures.length)
+// Deck thumbnails may reuse these loaded paintings only while the packaged originals match.
+for(const [i,card] of ['bells_4','falcon_2','clock_6','lastlight_1'].entries()){
+  assert(worldMaps.includes('painting'+i))
+  assert(readFileSync('dist/textures/painting'+i+'.webp').equals(readFileSync('dist/art/card_arts_'+card+'.webp')),card)
+}
 const castle=buildCastle(scene,area,kit,lighting(scene,{}))
 assert(area.zones.size>=510)
 const visited=new Set(),queue=[area.zones.get(0).cells[0]]

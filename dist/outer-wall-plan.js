@@ -127,7 +127,8 @@ export function wallGuide(w,id){
   if(id===84||id===12)return w.seals[0].open?'向东穿门回歇所':'向东推开近门，回到巡礼者歇所'
   if(id===38)return w.seals[1].open?'东下酒窖　·　西返中庭':'门闩在酒窖一侧　·　西返中庭'
   if(id===w.seals[1].trigger.id)return '西推便门，可回到月弧中庭'
-  if(id===527||id===534)return w[id===527?'sluice':'postern'].name+'　·　回外墙请走南侧便门'
+  if(id===527)return '北通猩红酒窖　·　南返守窖人炉边'
+  if(id===534)return '暗门通往凯旋大道　·　南返守窖人炉边'
   return ({
     0:'沿金线向北　·　穿过祭坛，前往绯月王座',
     1:'北穿断柱长廊　·　西门藏有刀谱与护甲',

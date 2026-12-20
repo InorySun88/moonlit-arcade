@@ -850,7 +850,7 @@ async function boot(){
         if(pin?.map===map){
           const tower=port.end.zone.outpost
           const cache=pin.auto&&tower?.landing===port.end&&map.zones.get(tower.reward).caches.find(trip.unopened)
-          trail=cache?{map,target:cache}:pin
+          trail=cache?{map,target:cache,returnTo:tower.origin}:pin.returnTo===port.end?null:pin
         }
         return
       }

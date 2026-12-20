@@ -14,41 +14,36 @@ The Lv1 starter is **初太刀 ×14** (reliable five-form basic), **漩涡 ×3**
 | 2/2 藏兵侧室 | 迅雷 | 旅鸦软帽 |
 | 12/1 西翼藏室 | 归刃、一闪 | 麻绳缠腕 |
 | 13/1 墙龛密匣 | 照影、倒影 | 山径绑靴 |
-| 22/3 西翼露台 | 叠影、留影、残影 | 旧旅铜戒 |
-| 50/7 西塔三层厅 | 燕返、残心、点绯、落英 | 止水 |
-| 55/1 西侧瞭望台 | 接枝、护蕊、引蝶 | 雾隐 |
+| 22/3 王冠露台 | 叠影、留影、残影 | 旧旅铜戒 |
+| 50/7 止水军械库 | 燕返、残心、点绯、落英 | 止水 |
+| 55/1 雾隐烽台 | 接枝、护蕊、引蝶 | 雾隐 |
 
 **Before the boss:** static cache/starting coverage is **胧月 9/9**, **红莲 5/8**, **镜华 5/8**. Local weapon training adds 红莲·天华 and 镜华·千影, yielding **9/9, 6/8, 6/8** on every completionist seed. Shared weapon-change links are not school moves. 度影 itself changes weapons and is not an opening reward. 残心 is collectible but excluded from the trial decks because it borrows from another school. In Challenge only, 升月's airborne bonus draws from the equipped 胧月 moves, so it can't give an unseen finisher or silently generate 残心 in a pure build.
 
-Opening garb upgrades to the chest armor (DEF 5, HP 32); the late chest blades have base ATK 9 and 12. First-map roaming/ordinary bodyguards use 1× base HP rather than the All Cards 5×; attack and defense multipliers are .52 and .65. The lord remains Lv7, keeps the original threshold/shield/charged attack scripts, and uses 10× base HP, 1.5× attack and 2.4× speed in the Challenge encounter snapshot. In the measured runs: 3,780 HP / 36 ATK. Hidden room fights, should one be started before completion, use separate 2× HP / .85× attack scaling. Subsequent rooms, practice previews, and All Cards do not read these multipliers. No shared monster definition is modified.
+## Challenge balance at the new distance
 
-## What counts as a clear
+On the first map before the lord victory, ordinary bodyguards have 1× base HP, .52× attack and .65× defense. Hidden opponents use 2× HP and .85× attack. The Challenge lord uses 4× HP, .5× attack and 4.3× speed. This yields **Lv7, 1,512 HP, 12 ATK** with the existing thresholds, shields and charged attacks. The short route now arrives at Lv1. All Cards, practice and later districts retain their own stats.
 
-A **newly generated Challenge save**, Lv1, no retries/checkpoint loads. Walk between cell centers at the game's ordinary **1.69 m/s** (no sprint), with all **12,120** solid castle colliders and the production dynamic field blockers. Movement is sampled in steps of at most 1/30 second. The live encounter roll receives actual distance; patrol position and wind blades use simulated field time. The script faces an armed patrol and presses Attack at the production 0.32-second cooldown; the real reach/collision checks still apply. Take actual loot and camp, equip the best available legal gear via its normal stat score, and spend only earned materials/gold at rests. No map jumps, synthetic damage, preloaded kit, summon, manual battle action, stat/RNG write, or test-only assist. A clear requires a real victory receipt for room 43 and its boss flag. Stop at the first defeat; a guard against runaway execution never fired.
+## What was measured
 
-The clock below measures simulated field movement. Steering uses a fixed route without human hesitation or camera acceleration; battles, animations and menus are not timed. These are not estimates of a person's total play time.
+Each run starts with a fresh Lv1 Challenge save. The walker follows cell centers at 1.69 m/s through 5,264 colliders and live field blockers. It can use the actual tower mirrors. It uses no map jumps, restarts or checkpoint reloads. The clock counts movement only and excludes fights, menus and animations. Each fight uses the game’s Auto command. The same legal 20-card builder uses owned cards and favors 燕返、升月、迅雷、漩涡、胧步、一闪, filling with 初太刀. It equips earned gear and spends earned resources. A clear requires the victory receipt and boss flag for room 43.
 
-**Both cohorts press the shipped Auto control** (`dispatch({type:'auto'})`) each turn: its native potion threshold, targeting, heat, shields and finisher rules. The same fixed, owned-card-only 20-card loadout builder favors 燕返、升月、迅雷、漩涡、胧步、一闪 and fills with 初太刀; it keeps the actual starter until enough cards are earned. Trials verify all generated and played card IDs and the active weapon. All seven moves were observed. Optional schools are collected, never equipped/played by these cohorts.
+| Route to 绯月 | Steps | Walk | Clear | Level, attack, defense at the boss |
+|---|---:|---:|---:|---|
+| Follow the red carpet | 20 | 90 s | 13/32 | 1, 20, 7–10 |
+| Add 2/1 and 2/2 | 26 | 117 s | 23/32 | 1, 20, 9–12 |
+| Also take 13/1 and 12/1, open 84 → 18 | 30 | 135 s | 32/32 | 1, 20, 13–14 |
+| Collect all finite first-map rewards and train | 1,538–1,600 | 6,916–7,195 s | 24/24 | 5–6, 43–45, 27–29 |
 
-* **Normal:** use one of three routes in rotation. Each collects five of the seven designated caches; no farming laps or death retries. Route A: 2/1 → 2/2 → 12/1 → 13/1 → 50/7. B: 2/2 → 2/1 → 22/3 → 12/1 → 55/1. C: 2/1 → 2/2 → 13/1 → 50/7 → 55/1. Camp in visited sanctuaries and approach the throne via 33. Observed 39–41 rooms, 145–165 cell steps / 1,104–1,256 m, 6–9 roaming fights plus 1–2 non-roaming fights before the lord. Simulated walking: **10:53–12:23**.
-* **Completionist:** all seven caches plus every enabled physical chest and altar (26 distinct chest tiles; 11 altars), jump-ability guardian, operate both wings and the underground approach, acquire the two extra legal blade mastery lessons. Then walk additional local camp circuits until at least 12 more natural roaming encounters and **all 14 pre-boss gear designs** have been obtained (80-lap bound, not reached). Gold, soul materials, potions and randomized copies/quality/upgrade of the same gear are renewable, not new item identities. The survey also requires all 21 obtainable permanent school move types, the altar archive and double jump. No outside area, paid re-roll, post-lord item or fixed equipment grant from the test. Observed 343 rooms, 3,029–3,047 steps / 23.0–23.2 km, 149–156 roaming + 6 fixed encounters. Simulated walking: **3h47m03s–3h48m24s**.
+The three normal routes produced **68/96 wins (70.8%)**, inside the existing band above 60% and at most 80%. Each had two fixed fights including the lord and no roaming encounters. All 28 losses were to 绯月. These rates describe Auto on these seeds. They do not predict the success rate of a human player.
 
-## Held-out results
+The collection run visited 376 distinct rooms, opened 67 chests and 21 grilles, reached 22 altars, earned double jump and obtained 14 gear designs and 21 moves. It walked training loops for at least 12 additional roaming encounters. The clock includes these loops. This is separate from touring every room. An additional victory on seed 1005012 verified travel through both 56 and 534.
 
-| Cohort | Clear / fresh attempts | Route A / B / C | Actual pre-boss kits |
-|---|---:|---:|---|
-| Normal | **72/96 (75.0%)** | 22/32 · 30/32 · 20/32 | Lv2–3; ATK 27–31, DEF 12–15, 270–329 HP, four potions |
-| Completionist | **24/24 (100% sampled)** | 8/8 · 8/8 · 8/8 | Lv8; ATK 50, DEF 29–30, 483–525 HP, 24 potions |
+The validation seeds use 1400009 + 104729 × index, plus 700001 for the collection runs. Normal indices are 0–95, collection indices are 0–23. The route is index modulo three. The tuning base is 305011.
 
-All 24 ordinary failures were deaths to 绯月 at 0 HP, not route/gear failures or timeouts. The 100% line describes the tested trials, **not a mathematical guarantee**. One additional real completionist victory (tuning seed 1005012) used both front and underground passages into the Avenue and back; this witness is outside the reported cohorts.
+## Reproduction
 
-Seeds were fixed before validation and none were selected by outcome: tuning base **305011**, held-out base **1400009**; add `104729 × index`, plus `700001` only for completionists. Normal holdout indices 0–95, completionist 0–23, route `index % 3`. Early fighter/leveling calibration used the tuning group only. After review corrected the movement model, all 120 frozen validation seeds were rerun without difficulty changes. Every win/loss remained the same, but individual battle and kit details can differ from the pre-review run; the receipts below are from the corrected run. Each new campaign seeds the production RNG; no forced encounter/drop or synthetic demo battle is used.
-
-### Reproduce
-
-* `npm run chapter:checks` verifies original All Cards fingerprints (including all catalog data and 52 region/type contexts), per-mode persistence, unlock/loot coverage and every committed receipt. Wrong-slot rejection messages in the isolation test are intentional.
-* `npm run chapter:balance` reruns all 120 campaigns with actual movement and battles. Optionally `node check-chapter-balance.mjs run ./my-receipts.ndjson.gz`.
-* `node check-chapter-run.mjs completion tune 0 1 --witness` reproduces the actual two-passage post-win witness. `node check-chapter-run.mjs normal validation 17 1` reruns one particular attempt.
-* `design/qa/chapter-one-autoplay.ndjson.gz` contains **all 120** full JSON-line run receipts: seed, path, simulated walking clock, speed and solid collider count, earned card/gear history by type, templates and upgrades at the boss, generated/played/card and battle counts, enemy levels/HP/attack, outcome and failure room. `gzip -dc design/qa/chapter-one-autoplay.ndjson.gz` streams the rows.
-* With Playwright and Chromium installed, run `node check-campaign-modes.mjs --browser` (see file header). At 320×568: All Cards / Challenge, Chinese/English switch, keyboard mode selection, native title tap, fresh game, save, Continue, and scoped deletion. This exercises the real initial WebGL frame and real handlers, not an FPS benchmark.
-* Existing full-suite limitation: `npm test` can stop at the old Avenue auto-tour expectation in `check-castle.mjs:358` (expected win, observed loss). Reproduced on original main `43029f67` as well. It is separate from these 120 first-map trials; do not count a legacy waiver as the new balance test. The standalone existing combo matrix also reproduces its separate `lotus switch route` failure on both snapshots.
+- [All 120 receipts](qa/chapter-one-autoplay.ndjson.gz) contain the seeds, routes, movement, loadouts, battles and outcomes. `npm run chapter:checks` checks the map, saves, catalog, loot and these receipts. Intentional wrong-slot tests log a mode mismatch.
+- `node check-chapter-balance.mjs run ./my-receipts.ndjson.gz` regenerates all runs with the real campaign. `node check-chapter-run.mjs completion tune 0 1 --witness` reproduces both exits after winning.
+- The original All Cards [catalog, ownership, 52 formations and lord](qa/chapter-one-all-cards-main.json) remain the reference. Position-dependent [save snapshots](qa/chapter-one-outer-wall.json) track the new starting point and save envelope.
+- See [first-area acceptance](01-outer-wall/acceptance.md) for the browser and whole-castle checks.

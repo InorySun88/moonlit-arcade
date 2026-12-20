@@ -127,7 +127,7 @@ assert.equal(caches.filter(run.unopened).length,62)
 for(const t of caches.filter(run.unopened)){
   run.enter({x:t.x,y:t.h,z:t.z},0)
   assert.equal(run.prompt(),'开启宝箱',t.zone.name)
-  assert(run.interact().ok&&!run.unopened(t),t.zone.name)
+  assert(run.interact().loot.items.length&&!run.unopened(t),t.zone.name)
   assert(!run.interact().loot?.items?.length,t.zone.name+' repeated loot')
 }
 // Mirror travel uses the real host scene's doorway. Early visitors may

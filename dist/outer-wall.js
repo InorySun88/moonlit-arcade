@@ -46,7 +46,20 @@ function hardware({scene,kit,m,cube,layout,stage,put},g){
     for(let i=1;i<=25;i++)bands.push(bar(0,i*.35,1.18,.079,.13))
     put(cube,m.stone,x,low.h+travel/2,z-.73,7.6,travel,.8,slate)
     for(let i=0;i<6;i++)put(cube,m.trim,x,low.h+i*1.48,z-.285,7.56,.18,.12,ash)
-    put(kit.ratchet,m.bronze,x+1.27,g.trigger.h+1.02,z-.76,.8,.8,.67,gold)
+    const crest=x<0?kit.crownMark:kit.dialRim
+    const face=front(put,x,low.h,z)
+    for(const s of sides){
+      face(kit.clusteredPier,m.edge,s*2.91,0,-.18,.42,travel+.48,.44,ash)
+      face(kit.pinnacle,m.edge,s*2.91,travel+.48,-.18,.52,2.06,.56,silver)
+      face(kit.pennon,m.plain,s*1.79,5.44,-.13,.64,2.74,.19,x<0?wine:ink)
+      face(crest,m.bronze,s*1.79,6.64,.05,.42,.56,.08,gold)
+      for(const h of [.47,4.58,travel+.29])
+        face(cube,m.bronze,s*2.91,h,-.18,1,.18,.98,gold)
+    }
+    face(cube,m.trim,0,travel-.23,-.53,7.64,.39,.97,ash)
+    face(cube,m.bronze,0,travel-.49,-.33,7.64,.09,.58,gold)
+    face(cube,m.edge,1.27,travel+.51,-.99,.41,1.15,.43,slate)
+    face(kit.ratchet,m.bronze,1.27,travel+1.02,-.76,.8,.8,.67,gold)
     for(const side of sides){
       const a=x+side*1.78
       put(kit.ratchet,m.bronze,a,low.h+2.34,z,.61,.61,.31,gold)
@@ -209,6 +222,21 @@ function stonework(parts){
     }
     const wall=cell.id>=488,west=cell.x<0
     const p=front(put,x,h,z,r)
+    if(nz===-1&&layout.curtain.ladders.some(g=>g.trigger===cell)){
+      // The future gallery begins at this sealed threshold on the 7F deck.
+      p(cube,m.stone,0,3.41,-.15,7.62,6.86,.72,slate)
+      p(west?k.crownMark:k.dialRim,m.bronze,0,4.53,.55,.81,.92,.12,gold)
+      p(k.ogive,m.plain,0,0,.29,2.25,6.24,.08,ink)
+      p(k.archivolt,m.edge,0,0,.57,2.27,6.27,.42,silver)
+      p(k.giltRib,m.bronze,0,0,.61,2.13,6.24,.33,gold)
+      for(let i=-4;i<=4;i++)p(cube,m.bronze,i*.443,2.04,.4,.093,4.1,.088,gold)
+      for(const a of sides){
+        p(k.clusteredPier,m.edge,a*3,0,.38,.43,6.9,.42,ash)
+        p(k.pinnacle,m.edge,a*3,6.9,.38,.48,2.33,.53,ash)
+        p(k.garnet,m.glow,a*3,1.84,.91,.12,.67,.13,west?warm:cold)
+      }
+      continue
+    }
     p(cube,m.stone,0,.285,0,7.63,.57,.69,ash)
     p(cube,m.trim,0,.64,0,7.63,.17,.787,silver)
     p(cube,m.bronze,0,.75,0,7.6,.04,.62,gold)

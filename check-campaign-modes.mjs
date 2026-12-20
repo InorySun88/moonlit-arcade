@@ -84,7 +84,7 @@ if(process.argv.includes('--browser')){
   const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png'}
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://127.0.0.1')
-    const file=resolve(dist,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname))
+    const file=resolve(dist,'.'+decodeURIComponent(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname))
     if(!file.startsWith(dist+sep))return res.writeHead(404).end()
     const stream=fs.createReadStream(file)
     stream.once('error',()=>res.writeHead(404).end())
@@ -140,10 +140,17 @@ if(process.argv.includes('--browser')){
     assert.match(await play(),/Continue/)
     await page.locator('#configBtn').tap()
     await page.locator('#manageSave').tap()
-    await page.waitForURL('**/?mode=challenge&lang=en&save=manage')
+    await page.waitForURL('**/save/?mode=challenge&lang=en')
     assert.match(await page.locator('#saveTitle').innerText(),/^Challenge · Delete/)
+    const requests=await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname))
+    assert(!requests.some(path=>path.endsWith('/game.js')||path.includes('/vendor/three')||path.includes('/rules/')),'Save management must not load the game')
     await page.locator('#eraseSave').tap()
     assert.equal(await readSave(other),null)
+    assert.equal(await readSave(slot),original)
+    // Old bookmarks still select the same slot and language without erasing anything.
+    await page.goto(url+'/?mode=challenge&lang=en&save=manage',{waitUntil:'domcontentloaded'})
+    await page.waitForURL('**/save/?mode=challenge&lang=en')
+    assert.match(await page.locator('#saveTitle').innerText(),/^Challenge · No save/)
     assert.equal(await readSave(slot),original)
     await page.locator('#keepSave').tap()
     await page.waitForURL('**/?mode=challenge&lang=en');await ready()

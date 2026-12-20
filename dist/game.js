@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
+import {phoneRotation} from './phone-rotation.js'
 import {fieldEvents} from './field.js'
 import {G,createJourney,saveSlot,restoreCell} from './rpg.js'
 import {createDuel} from './duel.js'
@@ -69,6 +70,8 @@ async function boot(){
   const scene=new T.Scene()
   load.value=14
   const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),loadTextures([...worldMaps,...portraitMaps]),json('rules/world-map')])
+  // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
+  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   load.value=55
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
   const origin=buildMap(data),world={},layer=new T.Group()
@@ -161,7 +164,7 @@ async function boot(){
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
   let play
-  const paused=()=>musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
+  const paused=()=>phoneRotation.open||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
   const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
@@ -838,6 +841,10 @@ async function boot(){
       pointers.clear()
       lastPinch=0
     }
+    phoneRotation.addEventListener('rotationchange',()=>{
+      last=performance.now()
+      if(phoneRotation.open){release();fieldStrike=false}
+    })
     function open(d){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
       release()
@@ -1343,7 +1350,7 @@ async function boot(){
   $('portrait').onclick=closeup
   $('resume').onclick=()=>prefs.close()
   $('restart').onclick=()=>{prefs.close();title()}
-  const resize=()=>{pipeline3d.resize();draw(0)}
+  const resize=()=>{pipeline3d.resize();if(!phoneRotation.open)draw(0)}
   if(window.ResizeObserver)new ResizeObserver(resize).observe(graphics)
   else window.addEventListener('resize',resize)
   bindInput()

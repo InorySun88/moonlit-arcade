@@ -536,8 +536,16 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         rod(0,2.475,0,.041,2.014,gold,half)
         rod(0,2.475,0,.046,1.021,gold,0,half)
         part(gem,bronze,-.827,2.475,0,.409,.237,.111)
-        part(k.pinion,silver,.566,2.478,0,.433,.479,.173)
+        for(const s of sides){
+          part(k.pinion,s>0?silver:bronze,.566,2.478,0,.438,.511,.175,-s*1.062,0,s<0?PI:0)
+          part(k.rachis,gold,.566,2.478,.007,.438,.511,.175,-s*1.062,0,s<0?PI:0)
+          part(gem,gold,0,2.471,s*.483,.072,.078,.263)
+          part(k.volute,bronze,0,.682,.046,.749,.854,.134,0,0,s<0?PI:0)
+        }
+        for(const y of [1.28,1.702,2.449,2.797])rod(0,y,0,.141,.112,gold)
         part(k.sun,gold,0,3.326,0,.409,.413,.37)
+        rim(0,3.303,0,.486,bronze)
+        part(gem,red,0,3.321,.131,.111,.154,.087)
       }else{
         const tilt=.673
         rod(0,1.73,0,1.094,.167,slate,0,tilt)
@@ -670,6 +678,18 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         rod(0,.53,.512,.082,.066,iron,0,half)
         part(cap,iron,0,.397,.513,.068,.181,.052)
       }else for(const s of sides)roll(.802+s*.124,.786,.015,.111)
+      break
+    case 'rigging':
+      table(1.061,2.321)
+      for(const s of sides){
+        rod(s*.914,1.31,-.427,.079,2.53,ebony)
+        rim(s*.914,2.619,-.427,.191,bronze)
+        for(let i=0;i<9;i++)rim(.56*s,1.094+i*.064,.044,.41-i*.011,i%3?0xb88a52:0x9d6b3e,half)
+        part(k.ratchet,bronze,.909*s,2.632,-.398,.613,.613,.613)
+      }
+      rod(0,2.317,-.419,.091,2.213,oak,half)
+      part(tube([[-.59,1.49,.152],[-.883,2.432,-.276],[-.94,2.81,-.366],[0,2.017,-.287],[.923,2.817,-.379],[.581,1.511,-.317]],.033,6,34),0xb88a52,0,0,0,1)
+      part(k.garnet,bronze,0,1.696,-.287,.125,.35,.123)
       break
     case 'winch':
     case 'rope':
@@ -878,6 +898,40 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       part(gem,red,0,3.329,.143,.082,.163,.09)
       break
+    case 'needlework':
+      table(1.047)
+      stool(.626,.929)
+      for(let j=0;j<5;j++){
+        const x=.181*j-.564,z=.061+.033*j
+        rod(x,1.19,z,.092,.299,[red,blue,wax,bronze,0x623d75][j])
+        for(const y of [1.063,1.337])rod(x,y,z,.111,.037,ebony)
+        rod(x,1.365,z,.026,.119,gold)
+      }
+      for(const s of sides){
+        rod(.814*s,1.403,-.286,.046,.793,bronze)
+        part(gem,silver,.814*s,1.897,-.286,.062,.138,.062)
+        part(hoop,gold,-.766+s*.072,1.081,.318,.071,.092,.352,0,half)
+        part(cube,silver,-.742+s*.036,1.085,.088,.027,.024,.312,0,0,.449*s)
+      }
+      part(cloth,red,0,1.121,-.274,1.41,.621,.469)
+      for(let j=-4;j<=4;j++)star(j*.141,1.512,-.248,j?.051:.107)
+      rod(0,1.753,-.286,.051,1.806,oak,half)
+      candle(.906,1.047,.241,.42)
+      break
+    case 'dryer':
+      for(const s of sides){
+        for(const a of sides)rod(s*1.141,1.502,0,.064,3.069,ebony,0,.214*a)
+        box(1.141*s,.054,0,.222,.108,1.551,oak)
+        part(gem,gold,1.141*s,3.078,0,.097,.231,.089)
+        rod(0,2.473+.456*s,.071*s,.079,2.573,bronze,half)
+        const length=s>0?1.846:1.23
+        part(cloth,s>0?0x763142:0x203c64,.503*s,2.914-length,.159,1.012,length,1.177)
+        for(const y of [3.034-length,2.716])box(s*.503,y,.178,.992,.035,.036,gold)
+        for(const a of sides)box(s*.503+.432*a,2.932-length/2,.167,.023,length,.033,bronze)
+        part(s<0?k.pinion:k.leftPinion,silver,.569*s,3.197-length,.236,.224,length*.619,.153,.192*s)
+        for(let j=0;j<11;j++)rod(s*.503+(j-5)*.083,2.912-length,.147,.018,.164,gold,.128*sin(j))
+      }
+      break
     case 'loom':
     case 'hide':
       frame(2.227,2.834)
@@ -893,9 +947,28 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         spool(0,.527,.043,.139,1.967,half)
         box(0,1.424,.073,2.303,.083,.09,ebony,-.084)
         moon(0,1.194,.009,.349)
+        for(const s of sides){
+          for(let j=0;j<8;j++)part(gem,gold,s*.809,.668+j*.183,-.017,.064,.088,.046)
+          rod(s*1.122,.534,.066,.096,.497,bronze,0,half)
+          rim(1.132*s,.548,.334,.132)
+          box(.79*s,.292,0,.488,.142,.912,ebony)
+          part(k.pinion,wax,.471*s,.811,.031,.142,.474,.115,.554*s)
+        }
+        box(.581,1.463,.123,.629,.087,.074,bronze,-.113)
+        rod(.579,1.454,.153,.043,.385,wax,half-.113)
       }else{
-        part(cloth,0x9e6b44,0,.462,-.032,1.819,1.99,1.686)
-        for(const s of sides)for(let j=0;j<5;j++)box(s*.978,.653+j*.38,-.101,.297,.041,.054,bronze,s*.24)
+        // Rawhide pinched between stretched corners, with scalloped edges.
+        const edge=v=>.803+.124*cos(tau*v)+.092*sin(PI*5*v)
+        const hide=grid(16,22,(u,v)=>[(2*u-1)*edge(v),.461+v*2.092+(.088*cos(PI*5*u)-.065)*(1-2*v),.021*sin(PI*5*u+v)+.033*sin(PI*3*v)])
+        part(hide,0x9e6b44,0,0,-.032,1)
+        for(const s of sides){
+          for(let j=0;j<=6;j++){
+            const v=j/6,y=.517+v*1.957,x=.973*edge(v)*s
+            part(tube([[x,y,-.047],[s*1.134,y-.083,-.173],[x,y-.14,-.024]],.014,4,4),wax,0,0,0,1)
+            part(gem,bronze,x,y,.018,.041)
+          }
+          part(tube([[.021*s,.467,0],[.07*s,1.13,.029],[.064*s,1.657,.003],[.126*s,2.292,.032]],.017),0xb88855,0,0,0,1)
+        }
       }
       break
     case 'telescope':
@@ -1305,6 +1378,42 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       part(gem,gold,-.208,1.031,.494,.065)
       box(-.214,1.272,.363,.499,.046,.243,iron)
       break
+    case 'perch':{
+      for(const s of sides){
+        box(s*.82,.115,0,.269,.233,1.391,iron)
+        pole(s*.82,2.087,0,.096,oak)
+        box(s*.821,.831,0,.283,.101,.263,bronze)
+        box(s*.432,1.237,0,.093,1.11,.093,oak,s*.775)
+      }
+      rod(0,1.746,0,.104,2.352,ebony,half)
+      const bird=rings([[0,.059,.077,-.135],[.132,.201,.24,-.069],[.373,.241,.331,.009],
+        [.52,.191,.259,.103],[.627,.151,.169,.155],[.736,.19,.209,.182],[.859,.127,.159,.157],[.926,.008,.008,.145]],14,17)
+      for(const s of sides){
+        // The pair scans opposite ends of the walk. Rotate the whole cast
+        // around its feet so the bill and tail stay on the same axis.
+        const yaw=s<0?-.973:2.245,x=s*.443
+        function cast(g,c,u,h,z,w,d=w,l=w,rz=0,rx=0,ry=0){
+          part(g,c,x+u*cos(yaw)+z*sin(yaw),1.852+h,z*cos(yaw)-u*sin(yaw),w,d,l,rz,rx,yaw+ry)
+        }
+        cast(bird,0x253149,0,.135,0,1)
+        cast(k.ravenBill,0x916437,0,.847,.313,.187,.131,.186)
+        cast(k.ravenBill,0x4b3334,0,.883,.317,.168,.052,.14,PI)
+        for(let j=-1;j<=1;j++)cast(k.pinion,0x222e47,.055*j,.434,-.148,.041,.62,.111,-j*.139,-2.179)
+        for(const a of sides){
+          cast(drum,bronze,a*.097,.108,0,.033,.273,.033,0,-.236)
+          for(let j=-1;j<=1;j++)cast(k.ravenBill,bronze,a*.097+j*.036,-.041,.063,.036,.068,.072,0,0,j*.263)
+          cast(sphere,gold,a*.135,.913,.298,.042)
+          cast(gem,iron,a*.145,.917,.321,.03)
+          cast(gem,silver,a*.149,.923,.339,.01)
+          for(let j=0;j<5;j++){
+            const u=a*(.206+.016*sin(j*.811))
+            cast(k.escutcheon,j%2?0x303952:0x38466a,u,.134+.059*j,-.462+.067*j,.083,.491,.077,.043*a,.93,a*half)
+            cast(k.pinion,j%2?0x435473:0x253652,u,.182-.045*j,-.471+.051*j,.055,.494,.094,-a*.068,1.078)
+          }
+        }
+      }
+      break
+    }
     case 'cage':
       foot(1.437,.518)
       for(const y of [.569,2.025])rim(0,y,0,.642,bronze,half)
@@ -1314,6 +1423,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         if(i<6)part(arc,bronze,0,2.02,0,.687,.343,.613,0,0,a)
       }
       rod(0,1.089,0,.044,1.296,oak,half)
+      rod(0,.543,0,.642,.096,ebony)
+      for(const y of [.686,1.9])rim(0,y,0,.641,bronze,half)
+      box(0,1.283,.634,.447,.117,.095,bronze)
+      part(k.escutcheon,blue,0,1.049,.684,.146,.372,.051)
+      star(0,1.247,.677,.082)
+      for(const s of sides)rod(s*.176,1.285,.618,.046,1.442,bronze)
       rim(0,2.766,0,.121)
       break
     case 'nest':

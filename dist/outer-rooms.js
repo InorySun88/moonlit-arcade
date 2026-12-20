@@ -87,6 +87,7 @@ export function dressOuterWall(parts){
   const fitting=wallFittings(parts)
   const rooms=new Map(Object.keys(stations).map(id=>[+id,roomBays(id)]))
   dressReveals(parts,rooms,fitting)
+  const island={width:3.08,depth:3.08,limit:1.53}
   const hoop=new T.RingGeometry(.98,1.02,40)
   const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
     .scale(.105,j%2?.147:.332,.075).translate(0,1.734,0).rotateZ(PI*j/4)))
@@ -117,7 +118,7 @@ export function dressOuterWall(parts){
         const {meshes,size,light}=fitting(key)
         const pose=spacing[id]
         const {u,offset=2.122,width=items.length===1?2.7:items.length===2?1.31:1.225,
-          depth=1.201,limit=1.18}=pose?.[slot]??pose?.[key]??pose?.all??(shared?{width:3.08,depth:3.08,limit:1.53}:{})
+          depth=1.201,limit=1.18}=pose?.[slot]??(shared?island:pose?.[key]??pose?.all??{})
         const shift=Array.isArray(u)?u[i]:u??(i-(items.length-1)/2)*1.359
         const x=tile.x+(shared?3.8:shift*dz-offset*dx)
         const z=tile.z-(shared?3.8:shift*dx+offset*dz)
@@ -151,7 +152,7 @@ export function dressOuterWall(parts){
     const dist=t=>(t.x-cx)**2+(t.z-cz)**2
     const t=floor.reduce((a,b)=>dist(a)<dist(b)?a:b)
     const full=floor.length===zone.w*zone.d
-    if(id===28||id===131){
+    if(id===28||id===131||id===136){
       const q=front(put,cx,t.h,cz)
       q(parts.plane,m.carpet,0,.013,0,15.199,2.432,1,0xd98979,PI,-PI/2,0,41)
       for(const s of sides)for(const d of sides)q(parts.cube,m.bronze,4.34*d,.022,1.081*s,6.513,.006,.036,gold,0,0,0,38)

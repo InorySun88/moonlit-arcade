@@ -103,36 +103,36 @@ export const stations={
   131: 'runner spears0S seal3N armor1S', // 封蜡武库
   132: 'path ruin5N barricade1S torch2W ruin3E fallen5N fallen3E', // 松动的垛口
   133: 'gust hook1S chain5N pennant2E hook4N', // 弯钩阶
-  134: 'sun forge2E anvil6N bucket8N forge1S anvil3W', // 落雪兵炉
+  134: 'sun forge2E anvil6N bucket8N forge1S anvil3W bellows4C', // 落雪兵炉
   135: 'path anvil0S brazier5S chimney2S anvil1S', // 煤灰梁
   136: 'runner shield3N dummy0S spears1E', // 盾架仓
   137: 'path portcullis0W lantern5N spears2S portcullis1S', // 退岗侧门
-  138: 'feather fang11E spears12N beast2S fang15N spears17E beast4S fang6W spears3S beast5S fang14N', // 狼牙巷
-  139: 'feather ruin0S eagle20N feather21W ruin3S eagle12E feather24N ruin5S eagle4S feather2S ruin7N eagle13W feather8N', // 折翼庭
-  140: 'runner loom7N feather0S stool3E loom4W feather1S', // 缝羽侧廊
+  138: 'feather fang11E spears12N beast2S fang15N spears17E beast4S fang6W spears3S beast5S fang14N fang1C fang9C', // 狼牙巷
+  139: 'feather ruin0S eagle20N feather21W ruin3S eagle12E feather24N ruin5S eagle4S feather2S ruin7N eagle13W feather8N fallen0S fallen3S wing5C wing9C fallen16C ruin18C', // 折翼庭
+  140: 'runner loom7N feather0S stool3E loom4W feather1S needlework0C', // 缝羽侧廊
   141: 'path hide10W cask1E bench4W hide6W cask8W bench2W hide0S', // 兽皮坊
-  142: 'gust ruin3E flagstone4W brazier5E ruin0W', // 风化槛
+  142: 'gust ruin3E flagstone4W brazier5E ruin0W fallen3E fallen0W', // 风化槛
   143: 'moon tablet0S shield14E votive3S tablet11N shield1S votive2S tablet4S shield10W', // 旧誓碑
-  144: 'feather feather5N ruin3S standard0W feather6N ruin7N', // 断翼柱
-  145: 'runner hide0W loom21N pennant11W hide10E loom2S pennant15W hide7W loom18N pennant3S', // 羽毯晒庭
+  144: 'feather feather5N ruin3S standard0W feather6N ruin7N fallen3S fallen7N', // 断翼柱
+  145: 'runner hide0W loom21N pennant11W hide10E loom2S pennant15W hide7W loom18N pennant3S dryer3C needlework4C', // 羽毯晒庭
   146: 'gust pipe1E eagle6W vane3E pipe7E eagle0S', // 鸦哨口
-  147: 'gust vane1S pipe17N pennant9W vane8E pipe15W pennant2S vane3W pipe0W pennant5E vane6W', // 风洞桥
-  148: 'feather censer16N feather17W hearth1S censer20N feather4E hearth18N censer21N feather2S hearth0W censer11W', // 烟羽厅
-  149: 'feather rib6W cage5S hook9N rib2S cage11E hook0S rib3S', // 鸟骨廊
-  150: 'moon well3E crystal8W basin15E well0S crystal13N basin7E well1S crystal14N basin0W', // 薄冰井台
-  151: 'path crystal0S torch1S feather0N', // 凝霜阶
+  147: 'gust vane1S pipe17N pennant9W vane8E pipe15W pennant2S vane3W pipe0W pennant5E vane6W vane3C vane13C', // 风洞桥
+  148: 'feather censer16N feather17W hearth1S censer20N feather4E hearth18N censer21N feather2S hearth0W censer11W pew11C pew14C brazier1C', // 烟羽厅
+  149: 'feather rib6W cage5S hook9N rib2S cage11E hook0S rib3S cage0C cage4C', // 鸟骨廊
+  150: 'moon well3E crystal8W basin15E well0S crystal13N basin7E well1S crystal14N basin0W crystal1C', // 薄冰井台
+  151: 'path crystal0S torch1S feather0N torch1S', // 凝霜阶
   152: 'gust alcove9N pew0S vane4W alcove3E pew1E vane2W', // 背风夹巷
   153: 'path chart0W spears12W lantern7E chart4W spears8W lantern2W chart6W spears10W', // 换哨暗廊
   154: 'moon tablet1E hourglass0W torch1S', // 司夜碑
-  155: 'runner rope1S feather19N chain12W rope7E feather2S chain3S rope17N feather4W chain11E rope15E feather18N', // 索羽长厅
-  156: 'gust sphere2N vane17N pipe18N sphere21N vane5E pipe6W sphere23N vane19N pipe20N sphere8W vane1S pipe7E', // 捕风环庭
+  155: 'runner rope1S feather19N chain12W rope7E feather2S chain3S rope17N feather4W chain11E rope15E feather18N rigging0C', // 索羽长厅
+  156: 'gust sphere2N vane17N pipe18N sphere21N vane5E pipe6W sphere23N vane19N pipe20N sphere8W vane1S pipe7E vane10C vane12C', // 捕风环庭
   157: 'path tent0W telescope5N spears1S tent2S', // 哨房
   158: 'moon telescope0N lantern5S pennant2N telescope1N', // 雾眼桥
-  159: 'feather nest2S cage12N coffer15E nest0S cage3S coffer1S nest8W cage11E coffer13N', // 藏鸦巢
+  159: 'feather nest2S cage12N coffer15E nest0S cage3S coffer1S nest8W cage11E coffer13N perch1C perch8C', // 藏鸦巢
   160: 'runner window0N hide1N loom0S', // 披风窗
   161: 'gust organ0W pipe10W chain5E organ6W pipe2W chain4W organ8W', // 鸣管夹层
   162: 'path arrow0N vane2S lantern1N', // 单行飞檐
-  163: 'feather feather4S nest15N standard0S feather18N nest2S standard14E feather1S nest5W standard9E feather16N nest17N', // 雀羽前庭
+  163: 'feather feather4S nest15N standard0S feather18N nest2S standard14E feather1S nest5W standard9E feather16N nest17N perch0C perch3C', // 雀羽前庭
   164: 'path alcove2N pew0E bucket1W', // 避雨龛
   165: 'gust vane0W sphere19N organ12W vane3S sphere11E organ4W vane8W sphere16W organ1S vane2S sphere7E', // 试风室
   166: 'moon mirror0N shutter5S chain2N mirror1N', // 盲眼梁
@@ -515,6 +515,9 @@ export const stations={
 // In metres, relative to the centre of the paving bay. u follows the wall
 // from left to right as seen from the room. A pair may flank one wide arch.
 const flank={width:2.397,u:[-1.392,1.392]}
+const wide={width:4.362,depth:1.483,offset:2.033,limit:1.622}
+const work={width:3.126,depth:1.757,offset:1.895,limit:1.409}
+const monument={width:3.379,depth:2.183,offset:1.719,limit:1.596}
 const dial={width:3.46,depth:2.252,limit:1.357,offset:1.772}
 const pew={width:2.563,u:0,offset:2.593}
 const crown={width:2.827,depth:1.967,offset:1.808,limit:1.367}
@@ -590,4 +593,33 @@ export const spacing={
   131:{armor:{width:3.381,depth:1.883,offset:1.852,limit:1.527},seal:{width:3.824,depth:1.774,offset:1.896,limit:1.53}},
   132:{'5N':flank,'3E':flank},
   133:{hook:{width:3.493,depth:1.463,limit:1.397,offset:1.922}},
+  134:{anvil:work,forge:monument},
+  135:{anvil:work,chimney:work},
+  136:{shield:wide,dummy:work,spears:wide},
+  137:{portcullis:wide},
+  138:{fang:wide,spears:wide,beast:monument},
+  139:{eagle:monument,feather:work,'0S':flank,'3S':flank},
+  140:{loom:wide,feather:work},
+  141:{hide:wide,bench:work,cask:work},
+  142:{'3E':flank,'0W':flank,flagstone:monument},
+  143:{tablet:monument,votive:wide},
+  144:{'3S':flank,'7N':flank,feather:monument},
+  145:{loom:wide,hide:wide},
+  146:{pipe:wide,eagle:monument},
+  147:{pipe:wide,vane:work},
+  148:{hearth:monument,censer:work,feather:monument},
+  149:{rib:wide,cage:work,hook:wide},
+  150:{crystal:wide,well:work,basin:monument,'0W':{...monument,u:1.172},'0S':{...work,u:-.891}},
+  151:{'1S':flank,crystal:wide},
+  152:{alcove:wide,pew:wide},
+  153:{spears:wide,chart:work},
+  154:{tablet:{...monument,u:-1.112},hourglass:work,torch:{u:.792}},
+  155:{rope:work,feather:monument,chain:wide},
+  156:{sphere:monument,vane:work,pipe:wide},
+  157:{tent:wide,telescope:work},
+  158:{telescope:work},
+  159:{nest:monument,cage:monument},
+  160:{window:wide,loom:work,hide:wide},
+  161:{organ:wide,pipe:wide},
+  163:{nest:work,feather:monument},
 }

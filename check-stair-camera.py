@@ -25,22 +25,26 @@ probe = """  bindInput()
     return [player.y,Math.asin(camera.getWorldDirection(V()).y),pitch,
       V(player.x,player.y+1.68,player.z).project(camera).y,
       back.y-map.floor(back.x,back.z,false,player.y),
-      Math.hypot(back.x-player.x,back.z-player.z),yaw,currentRoom,player.x,player.z,back.y-player.y]
+      Math.hypot(back.x-player.x,back.z-player.z),yaw,currentRoom,player.x,player.z,back.y-player.y,
+      map.clear(back.x,back.z,.24,back.y-player.y,player.y)]
   })
   window.stairCrown=()=>{
     // Project the real posed hair/head, not just the character origin.
     hero.root.updateMatrixWorld(true)
     const p=V()
-    let count=0,top=-Infinity
+    let count=0,top=-Infinity,shoulder=-Infinity
     hero.root.traverse(m=>{
       if(!m.isSkinnedMesh||!m.visible)return
       const a=m.geometry.attributes.position
-      for(let i=0;i<a.count;i++)if(a.getY(i)>=168){
+      for(let i=0;i<a.count;i++){
+        const y=a.getY(i)
+        if(y<168&&(y<139||y>151))continue
         m.getVertexPosition(i,p).applyMatrix4(m.matrixWorld).project(camera)
-        top=Math.max(top,p.y);count++
+        if(y>=168){top=Math.max(top,p.y);count++}
+        else shoulder=Math.max(shoulder,p.y)
       }
     })
-    return [count,top]
+    return [count,top,shoulder]
   }"""
 assert game.count(renderer) == game.count(clock) == 1
 game = game.replace(renderer, cpu).replace(clock, probe)
@@ -145,7 +149,7 @@ def geometry_case(browser, name, area, room, bearing, mobile=False):
     if name == 'crop':
         move(82, 'w')
         feet = frames(32)[-1]
-        count, top = page.evaluate('stairCrown()')
+        count, top, _ = page.evaluate('stairCrown()')
         assert feet[7] == 99 and 10.19 < feet[0] < 10.22
         assert abs(feet[1]-feet[2]) < 1e-6
         assert count and top < .97, 'the 30° lens cuts off the character on the first flight'
@@ -179,6 +183,52 @@ def geometry_case(browser, name, area, room, bearing, mobile=False):
     print(f'{area:02}/{room}: {name} geometry passed')
 
 
+def west_rail(browser, left=False):
+    ctx, page, frames, face, errors = entry(browser, 1, 87, False, 900, 520)
+
+    def move(n, k, dt=1/60):
+        page.keyboard.down(k)
+        result = frames(n, dt)
+        page.keyboard.up(k)
+        return result
+
+    def in_frame():
+        count, crown, shoulders = page.evaluate('stairCrown()')
+        assert count and -1 < crown < 1 and -1 < shoulders < 1, 'stair rail lift hid the upper body'
+
+    face(math.pi/2)
+    frames(18)
+    page.keyboard.press('Shift')
+    move(67, 'w')
+    frames(54)
+    move(92, 'a' if left else 'd')
+    z = -351.0246 if left else -348.1754
+    stop = frames(40)[-1]
+    assert math.dist([stop[8], stop[0], stop[9]], [-18.1671, 6.1512, z]) < .01 and stop[11]
+    in_frame()
+    turn_step = math.pi*.72/(86*1.58)
+    away = move(86, 'ArrowRight', turn_step)
+    frames(30)
+    turn = move(86, 'ArrowLeft', turn_step)
+    page.keyboard.down('w')
+    down = frames(124)
+    in_frame()
+    down += frames(54)
+    page.keyboard.up('w')
+    frames(50)
+    assert math.dist([down[123][8], down[123][0], down[123][9]], [-9.9233, 1.2315, z]) < .01 and down[123][11]
+    parts = [(away, .34 if left else .24), (turn, .24), (down, .24)]
+    if not left:
+        parts.append((move(150, 'a'), .24))
+    for part, distance_limit in parts:
+        assert all(abs(f[1]-f[2]) < 1e-6 and f[4] > .23 and -1 < f[3] < 1 for f in part)
+        assert max(abs(b[5]-a[5]) for a, b in zip(part, part[1:])) < distance_limit, 'stair camera distance snapped'
+        assert max(abs(b[10]-a[10]) for a, b in zip(part, part[1:])) < .25, 'stair camera height snapped'
+    assert not errors, errors
+    ctx.close()
+    print(f"01/87: {'left' if left else 'right'} rail framing and continuous turn and descent passed")
+
+
 if __name__ == '__main__':
     chrome = os.environ.get('CHROMIUM') or shutil.which('chromium')
     with sync_playwright() as pw, pw.chromium.launch(executable_path=chrome, args=[
@@ -191,3 +241,6 @@ if __name__ == '__main__':
         geometry_case(browser, 'side', 1, 37, math.pi)
         geometry_case(browser, 'flat', 3, 2, 0)
         geometry_case(browser, 'approach', 4, 7, math.pi, True)
+
+        west_rail(browser)
+        west_rail(browser, left=True)

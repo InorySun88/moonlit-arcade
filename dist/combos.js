@@ -217,7 +217,7 @@ export function plan(s,d,i,choice){
   const p=planMove(view,d,skill,pick,i)
   if(m?.school==='mirror'||b.clones?.length)mirror.preview(s,d,p,skill)
   if(p.sync!=null)p.note='全体 '+p.hits+'轮 · 本体＋'+p.sync+'具分身 · 每名敌人'+p.hits*(1+p.sync)+'击'
-  if(skill.move?.shatter)p.note='全体 · 引爆'+p.hits+'具 · 基础'+p.hits*skill.move.power+'%'
+  if(skill.move?.shatter)p.note='全体 · 引爆'+p.hits+'具 · 基础'+p.hits*p.base+'%'
   if(p.echo)p.detail=[p.echo,p.detail].filter(Boolean).join(' · ')
   if(skill.move?.sleeve&&choice!=null){
     // Check the entire order, including nested draws, before touching the live piles or RNG.
@@ -306,7 +306,7 @@ function calculate(s,d,i,pick){
   if(vortex)p.draw=1
   const spent=m.spend?Math.floor(b.block*m.spend/100):0
   const base=(bond?.power||0)+(x?.power||0)+(form===5?70:vortex?20:p.sunPower||m.power)+(boosted&&m.plus||0)+
-    (p.seedPower||0)+(m.pluck||0)*thornCount(foe)+
+    (p.seedPower||0)+(m.perExtraMirror||0)*Math.max(0,(b.clones?.length||0)-1)+(m.pluck||0)*thornCount(foe)+
     (m.crush||0)*b.gems+(m.time||0)*b.sand+(m.spectrum||0)*Math.min(4,b.weapons.length+(bond?.spectrum||0))+
     (b.flags&&b.flag==='gold'?35:0)+Math.min(200,Math.round(b.lastBase*(m.echo||0)/100))+
     Math.min(300,Math.round(100*spent/Math.max(1,s.atk)))

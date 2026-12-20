@@ -65,7 +65,7 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
       assert.equal(copied.events.filter(e=>e.type==='card-start').length,1)
       const boom=use(shatter)
       assert.equal(boom.p.hits,3)
-      assert.match(boom.p.note,/900%/)
+      assert.match(boom.p.note,/1800%/)
       assert.equal(boom.hits.length,3)
       assert.equal(boom.events.filter(e=>e.type==='mirror-discard').length,0)
       assert.deepEqual([b.heatUsed,b.clones.length,countWater(s)],[50,0,0])
@@ -433,6 +433,27 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
       assert.equal(b.events.filter(e=>e.type==='evade').length,1)
       assert.deepEqual([s.hp,b.clones?.length||0,b.phantomEvades||0],[1000,+perfect,0])
     }
+    // One/zero on entry retain the old single-detonation damage. A repeated
+    // split can raise the number of strikes, not the already locked-in power.
+    for(const [before,perMirror] of [[1,300],[2,600],[3,900]]){
+      const {s,b,use}=setup(before,50)
+      const cast=use(shatter)
+      assert.equal(cast.p.base,perMirror)
+      assert.equal(cast.p.hits,before)
+      assert.equal(cast.total,sum(cast.hits))
+      assert.equal(b.clones.length,0)
+      verifyPiles(s)
+    }
+    {
+      const {s,b,use}=setup(1,100)
+      use(split)
+      assert.equal(b.clones.length,2)
+      const cast=use(shatter)
+      assert.equal(cast.p.base,600)
+      assert.equal(cast.p.hits,3)
+      assert.equal(b.clones.length,0)
+      verifyPiles(s)
+    }
     for(const [cap,rounds,base] of [[100,4,595],[200,10,1105],[500,30,2805]]){
       const {s,b,use}=setup(3,50,2)
       b.heatCap=cap;b.swaps=cap/100-1;b.sparring='infinite'
@@ -455,7 +476,7 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
         for(let i=0;i<hits.length;i+=4)for(const echo of hits.slice(i+1,i+4))assert.equal(echo.hp,hits[i].hp*.8)
         // 1% of 1000 attack at the existing +20% high-heat bonus is 12 actual damage.
         assert.equal(sum(hits)/12,base)
-        assert.equal((sum(hits)+sum(boom.hits.filter(on)))/12,base+900)
+        assert.equal((sum(hits)+sum(boom.hits.filter(on)))/12,base+2700)
       }
       verifyPiles(s)
     }

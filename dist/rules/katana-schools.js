@@ -80,7 +80,7 @@ export const moves={
     heavy(42,23,105,{all:true,seedPower:50,seedHeat:35,seedCap:30}),end('fixed',0,225,{ignition:30})
   ],
   mirror:[
-    aid(25,0,{split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true}),
+    aid(25,0,{split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true,perExtraMirror:300}),
     {heat:25,copy:true,call:true},aid(25,0,{retain:true,call:true}),{heat:20,reflect:true,call:true},
     aid(20,0,{phantom:true}),end('limit',0,100,{all:true,thousand:true,call:true})
   ],
@@ -276,7 +276,7 @@ function mirrorRule(m){
   if(m.phantom)return '获得1次完全闪避。以此效果成功闪避敌方攻击后，召唤1具「镜华分身」。'
   const common=(m.shatter?'① 场上没有「镜华分身」的场合，此卡不能发动。':'① 此卡发动时，若场上没有分身，召唤1个「镜华分身」。')+
     '\n② 「镜华分身」因复现次数用尽而消失时，若手牌中没有「镜花水月」，生成1张「镜花水月」并加入手牌。\n③ '
-  if(m.shatter)return common+'引爆场上所有「镜华分身」。每引爆1具分身，对全体敌人造成1次相当于本体攻击力'+m.power+'%的伤害。'
+  if(m.shatter)return common+'引爆场上所有「镜华分身」。每引爆1具分身，对全体敌人造成1次相当于本体攻击力'+m.power+'%的伤害。出牌前有1／2／3具分身时，每次伤害分别为'+[0,1,2].map(n=>m.power+n*m.perExtraMirror).join('／')+'%。'
   if(m.copy)return common+'将手牌中的另1张卡送入墓地，此效果变为那张卡的效果。'
   if(m.retain)return common+'换牌或换武时，此卡保留在手牌中。发动时，选择手牌中的另1张卡。只要该卡仍在手牌中，其卡名视为「留影」，并获得上述手牌维持效果。'
   if(m.reflect)return common+'选择1名敌人，在敌方场上生成其「倒影」，持续至玩家完成接下来的10次出手。「倒影」不能攻击或复现，受到的伤害为通常的300%。「倒影」被战斗破坏或消失时，将其累计所受伤害的15%返还给原身。'

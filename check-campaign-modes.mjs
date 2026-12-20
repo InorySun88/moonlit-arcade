@@ -54,6 +54,31 @@ assert.equal(restoredAll.state.campaignMode,undefined)
 assert.equal(restoredLimited.state.campaignMode,challenge)
 assert.equal(restoredLimited.state.checkpoint.campaignMode,challenge)
 
+// The same old doorway and the shrine behind it now stand on separate
+// floors. Migrate both positions once without transferring retired locks.
+for(const [key,mode,raw] of [[slot,all,old],[other,challenge,current]]){
+  const j=run(mode)
+  j.begin()
+  rest(j,18,.7)
+  j.enter(j.map.zones.get(84).cells[0],.2)
+  const v1=JSON.parse(memory.get(key))
+  v1.wallRevision=1
+  v1.place={x:-7.6,y:0,z:-266,yaw:.2}
+  v1.checkpoint={x:0,y:0,z:-266,yaw:.7}
+  for(const s of [v1.state,v1.state.checkpoint])s.roomExploration.outerWall=65536|131072|4096
+  const backup=key+'.backup',savedBackup=memory.get(backup)
+  memory.set(key,JSON.stringify(v1))
+  const moved=run(mode),p=moved.begin(),w=moved.map.curtain
+  assert(moved.saved&&!moved.error&&w.postern.open&&!w.outer.open&&!w.cooper.open)
+  assert.equal(moved.map.at(p.x,p.z,p.y),moved.map.zones.get(84).cells[0])
+  const {checkpoint,wallRevision}=JSON.parse(memory.get(key))
+  assert.equal(wallRevision,2)
+  assert.equal(moved.map.at(checkpoint.x,checkpoint.z,checkpoint.y),moved.map.zones.get(18).cells[0])
+  assert.deepEqual([p.yaw,checkpoint.yaw],[.2,.7])
+  memory.set(key,raw)
+  if(!savedBackup)memory.delete(backup)
+}
+
 // Both profiles may have been anywhere in the castle. Older files have
 // no wall revision, and both live and checkpoint coordinates are obsolete.
 for(const [key,mode,raw] of [[slot,all,old],[other,challenge,current]]){
@@ -78,7 +103,7 @@ for(const [key,mode,raw] of [[slot,all,old],[other,challenge,current]]){
   const now=JSON.parse(memory.get(key))
   assert.deepEqual(now.checkpoint,birth)
   assert.equal(now.receipt,null)
-  assert.equal(now.wallRevision,1)
+  assert.equal(now.wallRevision,2)
   assert.deepEqual(now.state.items,data.state.items)
   assert.deepEqual(now.state.souls,data.state.souls)
   for(const s of [now.state,now.state.checkpoint]){

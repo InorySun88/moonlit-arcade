@@ -33,9 +33,9 @@ function verify(rows){
         assert.equal(new Set(r.altars).size,22)
         assert.equal(r.shortcuts,21)
       }else{
-        assert.equal(r.steps,[20,26,30][r.route])
+        assert.equal(r.steps,[118,120,142][r.route])
         assert.equal(r.chests.length,[0,2,4][r.route])
-        assert.equal(r.shortcuts,Number(r.route===2))
+        assert.equal(r.shortcuts,r.route===2?3:1)
       }
     }
     const wins=a.filter(r=>r.win).length,pct=100*wins/n

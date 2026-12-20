@@ -38,17 +38,20 @@ assert.equal(new Set(textures.map(k=>k.split('-').pop())).size,textures.length)
 const castle=buildCastle(scene,area,kit,lighting(scene,{}))
 assert(area.zones.size>=510)
 const visited=new Set(),queue=[area.zones.get(0).cells[0]]
+for(const g of area.curtain.seals)g.open=true
+const edges=area.arches.concat(area.curtain.seals.map(g=>g.edge))
 let routes=0
 while(queue.length){
   const c=queue.pop()
   if(visited.has(c))continue
   visited.add(c)
   if(c.mirror)queue.push(c.mirror.end)
+  if(c.drop)queue.push(c.drop)
   assert(c.zone.en&&area.clear(c.x,c.z,.29,0,c.h),c.zone.name)
   for(const [dx,dz] of [[span,0],[-span,0],[0,span],[0,-span]]){
-    const next=area.at(c.x+dx,c.z+dz,c.h)
+    const door=edges.find(a=>a.cell===c&&a.nx*dx+a.nz*dz===span||a.other===c&&a.nx*dx+a.nz*dz===-span)
+    const next=door?(door.cell===c?door.other:door.cell):area.at(c.x+dx,c.z+dz,c.h)
     const p={x:c.x,z:c.z,y:c.h}
-    const door=area.arches.some(a=>a.cell===c&&a.other===next||a.cell===next&&a.other===c)
     const allowed=next&&(c.id===next.id||door)
     for(let i=0;i<100;i++){
       const y=p.y
@@ -63,7 +66,7 @@ while(queue.length){
   }
 }
 assert.equal(visited.size,area.tiles.size-area.curtain.ladders.length)
-assert.equal(routes,2*area.arches.length)
+assert.equal(routes,2*edges.length)
 assert.equal(area.walls.filter(w=>w.exit).length,0)
 assert(area.steps.length>=27&&area.steps.every(s=>s.large))
 // The first rendered slab already rises one step above the lower landing.
@@ -78,7 +81,7 @@ for(const map of [cellarFloor(),keep])for(const s of map.steps)for(let i=0;i<s.c
 }
 const start=area.zones.get(0).cells[0]
 assert.equal(area.lift.stops.length,0)
-assert.equal(start.h,0)
+assert.equal(start.h,-2*rise)
 castle.update(new T.Vector3(start.x,start.h+1,start.z))
 const batches=scene.children.filter(o=>o.isInstancedMesh&&o.name==='Castle masonry')
 const visible=batches.filter(o=>o.visible)

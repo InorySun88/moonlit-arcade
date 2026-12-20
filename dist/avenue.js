@@ -333,9 +333,22 @@ function eagle({put,kit:k,cube,cap,m,arch,drum,ring}){
 function march(parts,{underfoot}){
   const {m,kit:k,put,box,plane,drum,ring,disc,cube,lanterns,candles,roses}=parts
   const flat=(g,mat,x,y,z,w,d,c,r=0,far=121)=>put(g,underfoot(mat),x,y,z,w,d,g===k.star?.21:1,c,r,-PI/2,0,far)
-  // A pair of continuous gilded channels leads from the hinges to the stair.
+  // The bronze shields close the street below the chapel sightline.
+  for(let i=-5;i<=5;i++){
+    const face=front(put,1.94*i,0,-7.6*7.5)
+    face(k.escutcheon,m.bronze,0,.46,.38,.83,1.94,.18,gold)
+    face(k.escutcheon,m.edge,0,.58,.44,.74,1.75,.18,iron)
+    face(k.star,m.bronze,0,1.55,.56,.26,.47,.08,gold)
+  }
+  // Match the two wing banners at the first fork and the return gates.
   flat(plane,m.carpet,0,.007,-116.12,3.64,255,wine,0,285)
   for(const s of sides){
+    for(const u of [2,8]){
+      const z=7.6*(1-u)
+      flat(plane,m.carpet,s*6.6,.026,z,9.5,2.32,s<0?wine:blue)
+      for(const t of sides)flat(plane,m.bronze,s*6.6,.033,z+t*1.09,9.5,.095,gold)
+      for(let i=3;i<=10;i+=2)flat(k.star,m.glow,s*i,.041,z,.39,.21,s<0?fire:ice)
+    }
     for(const [x,w,c] of [[1.82,.16,gold],[1.98,.033,bone],[2.23,.085,brass]])
       flat(plane,m.bronze,x*s,.014,-116.12,w,255,c,0,283)
     for(let i=0;i<=32;i++){

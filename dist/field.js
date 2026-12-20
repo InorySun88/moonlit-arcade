@@ -96,9 +96,9 @@ export function fieldEvents(scene,trip,kit,tex){
     const room=trip.current()
     if(tile!==previous||trip.guardPost===tile&&sentry!==tile){
       previous=tile
-      const isBoss=isLord(room)
+      const isBoss=isLord(room)&&!trip.clearedBoss(tile)
       const loot=trip.prompt()==='开启宝箱'
-      sentry=!isBoss&&!loot&&lookout(tile)
+      sentry=!isLord(room)&&!loot&&lookout(tile)
       const id=isBoss?enemyId(room):sentry?trip.sentryId(sentry):null
       if(lord&&lord.id!==id){
         lord.release();lord=null
@@ -118,15 +118,15 @@ export function fieldEvents(scene,trip,kit,tex){
       }
       opened=false;hideAt=0;revision=-1
     }
-    if(revision!==trip.revision||lord&&t>=checkTime){
+    if(revision!==trip.revision||isLord(room)&&t>=checkTime){
       revision=trip.revision;checkTime=t+1
       chest=!lord&&trip.prompt()==='开启宝箱'
-      reason=lord&&!sentry?trip.bossReason():''
-      if(lord&&!sentry){
+      reason=isLord(room)?trip.bossReason():''
+      if(isLord(room)){
         const text=document.querySelector('#journey .guide')
-        if(reason&&text&&!trip.error)text.textContent=reason
+        if(text&&!trip.error&&(reason||text.textContent.startsWith('重生还需')))text.textContent=reason
         const challenge=document.querySelector('#journey [data-act="interact"]')
-        if(challenge)challenge.hidden=!!reason
+        if(challenge)challenge.hidden=!!reason||!trip.prompt()
       }
     }
     if(chest&&!opened){

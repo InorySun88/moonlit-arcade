@@ -51,7 +51,7 @@ for(const seed of [14,221,4027]){
   assert(!run.dispatch({type:'katanaPreset',family:'katana',key:'mixed'}).ok)
   assert(!run.dispatch({type:'katanaPreset',family:'katana',key:'lotus'}).ok)
   assert.match(run.travelReason(1,{x:0,y:0,z:0}),/绯月/)
-  assert.match(run.travelReason(9,{x:0,y:0,z:0}),/绯月/)
+  assert(run.travelReason(9,run.area(9).ports[0].cell),'不得跳过地下道')
   for(const p of run.map.ports){
     assert.match(W.rawTravelReason(s,'0:'+p.room,p.to+':'+p.dest),/绯月/)
     assert.match(W.travelReason(s,'0:'+p.room,p.to+':'+p.dest),/绯月/)
@@ -96,11 +96,18 @@ for(const seed of [14,221,4027]){
   assert(!run.interact().ok)
   assert(!gate.open)
   const wall=run.map.curtain
-  for(const g of [wall.postern,wall.sluice]){
-    assert(run.enter(g.trigger,0)?.ok)
-    assert.match(run.prompt(),/绯月/)
-    assert(!run.interact().ok&&!g.open&&!run.passage())
-  }
+  assert(run.enter(wall.postern.trigger,0)?.ok)
+  assert.match(run.prompt(),/绯月/)
+  assert(!run.interact().ok&&!wall.postern.open&&!run.passage())
+  assert(run.enter(wall.sluice.trigger,0)?.ok)
+  assert(run.interact().ok&&wall.sluice.open)
+  const tunnel=run.passage()
+  assert.equal(tunnel.to,9)
+  const back=run.area(tunnel.to).ports.find(p=>p.to===0)
+  assert(run.travel(tunnel.to,back.cell,0).ok)
+  assert(active(s)&&run.passage()===back)
+  assert(!run.travel(1,run.area(1).ports[0].cell,0).ok)
+  assert(run.travel(0,tunnel.cell,0).ok)
   for(const g of wall.seals){
     assert(run.enter(g.trigger,0)?.ok)
     assert(run.interact().ok&&g.open)

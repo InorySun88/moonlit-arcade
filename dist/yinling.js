@@ -942,6 +942,16 @@ export function createYinling(tex,kit){
   }
   // Hands and opposite boots move in pairs. The supporting pair stays on
   // the same .35 m rung as the root moves, also when climbing down.
+  function leap(air,bend){
+    hips.position.y-=18*bend
+    spine.rotation.x+=.32*bend+.16*air
+    for(const leg of limbs){
+      const {s,goal,pitch,yaw,arm}=leg
+      positionLeg(leg,goal.x,goal.z+25*s*air,goal.y+(24+10*s)*air,pitch+.35*air,yaw)
+      arm.rotation.z+=s*(.81*air+.24*bend)
+    }
+    liftHem()
+  }
   function climb(height,weight){
     const cycles=height/.7
     const step=q=>q-Math.floor(q)
@@ -1217,5 +1227,5 @@ export function createYinling(tex,kit){
     eyesOnly=on
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
-  return {root,pose,pray,climb,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
+  return {root,pose,pray,climb,leap,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
 }

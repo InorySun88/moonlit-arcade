@@ -6,6 +6,7 @@ import {wallFittings} from './outer-fittings.js'
 import {armsReserve} from './outer-arms.js'
 import {buildWineVault} from './outer-cellar.js'
 import {buildNave} from './outer-nave.js'
+import {buildApproach} from './outer-approach.js'
 import {buildVotives} from './votive.js'
 import {belfries} from './outer-belfries.js'
 import {plan as westWing,buildWing as buildWest} from './ward-west.js'
@@ -15,7 +16,7 @@ import {plan as clockWing,buildWing as buildClock} from './ward-clock.js'
 const sides=[-1,1],slate=0x47485e,ash=0x85899b,silver=0xceced1,iron=0x323340
 const gold=0xdca461,ink=0x15233c,wine=0x812438
 const warm=new T.Color(3.1,1.29,.36),cold=new T.Color(.42,1.4,1.91)
-const height=t=>t.h+([0,43].includes(t.id)?14.5:9.6)
+const height=t=>t.h+(t.id===43?14.5:t.h<0||t.id>=600&&t.id<990||t.id>=86&&t.id<=91?8.04:9.6)
 
 export function buildOuterWall(parts){
   const {layout}=parts
@@ -25,8 +26,8 @@ export function buildOuterWall(parts){
   buildClock(parts)
   armsReserve(parts)
   buildVotives(parts)
-  const actions=[outerGate(parts),buildNave(parts),buildWineVault(parts),...layout.curtain.devices
-    .filter(g=>g.foot||g.edge).map(g=>hardware(parts,g))].filter(Boolean)
+  const actions=[outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),...layout.curtain.devices
+    .filter(g=>g.foot||g.edge&&g!==layout.curtain.tree).map(g=>hardware(parts,g))].filter(Boolean)
   return (dt,pos)=>{for(const tick of actions)tick(dt,pos)}
 }
 
@@ -73,8 +74,8 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g){
       bands.push(kit.grilleSpike.clone().scale(.79,.82,.79).translate(i*.344,4.61,0))
     }
     for(const h of [.34,1.72,3.74,4.69])bands.push(bar(0,h,4.51,.17,.23))
-    const r=angle+(g.edge.cell===low?0:PI)
-    const p=front(put,x,low.h,z,r)
+    const mount=low===g.edge.cell||low===g.edge.other?g.edge:layout.arches.find(e=>!e.stair&&(e.cell===low||e.other===low))
+    const p=front(put,mount.x,low.h,mount.z,mount.angle+(mount.cell===low?0:PI))
     p(kit.escutcheon,m.bronze,2.92,.85,.84,.43,1.26,.21,gold)
     p(kit.eyelet,m.bronze,2.92,1.41,1.03,1.33,1.36,1.8,gold)
     p(kit.garnet,m.glow,2.92,1.66,1.12,.071,.24,.09,cold)
@@ -104,7 +105,7 @@ const decor={
   ...belfries.decor,...westWing.decor,...crownWing.decor,...clockWing.decor,
   4:['shield','armor','spears','tattered','brazier'],9:['votive','lantern'],12:['coffer','chart','shelf','candelabrum'],
   13:['reliquary','seal'],44:['seal','blackseal','wing'],45:['mirror','screen','shards'],
-  46:['portrait','torn','harp'],83:['throne','rose','bower','fan'],84:['perch','rubbing'],
+  46:['portrait','torn','harp'],83:['throne','rose','bower','fan'],84:['rubbing','perch'],
   85:['cask','bottles'],37:['cask','hook'],38:['bottles','lantern'],50:['armor','anvil','forge','salute'],
   490:['anvil','forge','brazier'],92:['regulator','hourglass','flywheel','sunclock'],
   39:['bell','bench','vane'],510:['sphere','sunclock','crystal']
@@ -119,7 +120,7 @@ function stonework(parts){
   const haunch=new T.ExtrudeGeometry(spandrel,{depth:.87,bevelEnabled:false,curveSegments:12}).translate(0,0,-.435)
   function dress(t,nx,nz,r){
     const choices=decor[t.id]
-    if(!choices||t.mirror||t.rear||t.steps||t.zone.type==='休息'&&t.zone.cells[0]===t)return
+    if(!choices||t.mirror||t.rear||t.steps||t.id===37&&nz===1||t.zone.type==='休息'&&t.zone.cells[0]===t)return
     const n=used.get(t.id)||0
     used.set(t.id,n+1)
     const key=choices[n%choices.length]
@@ -153,12 +154,14 @@ function stonework(parts){
     if(zone.grotto||!zone.inside)continue
     const {x,z}=zone.cells[0],top=height(zone.cells[0])
     const midX=(zone.v-46+(zone.d-1)/2)*7.6,midZ=(1-zone.u-(zone.w-1)/2)*7.6
-    if(zone.cells.length===zone.w*zone.d)
+    // Where two floors coincide, the cut slab above is already the ceiling.
+    if(zone.cells.length===zone.w*zone.d&&!zone.cells.some(t=>t.above))
       box(midX,top+.23,midZ,7.6*zone.d+.76,.46,7.6*zone.w+.76,m.stone,slate,0,104)
-    else for(const t of zone.cells)
+    else for(const t of zone.cells)if(!t.above)
       box(t.x,top+.23,t.z,8.36,.46,8.36,m.stone,slate,0,104)
     if(!decor[zone.id])continue
     for(const t of zone.cells){
+      if(t.above?.cut)continue
       for(const a of sides)box(t.x,top-.13,t.z,10.72,.26,.25,m.trim,ash,PI*.25*a,33)
       put(k.abacus,m.bronze,t.x,top-.49,t.z,.44,.43,.44,gold)
     }
@@ -181,7 +184,8 @@ function stonework(parts){
       if(!hall)put(k.pinnacle,m.edge,u,spring,v,.38,1.33,.38,silver,r)
     }
     if(!hall)return
-    const top=Math.max(cell.zone.inside?height(cell):h,other.zone.inside?height(other):h,spring+2.86)
+    const top=stair&&cell.above&&other.above?base+8.04:
+      Math.max(cell.zone.inside?height(cell):h,other.zone.inside?height(other):h,spring+2.86)
     put(haunch,m.stone,x,spring,z,1,1,1,ash,r,0,0,108)
     for(const a of sides)box(x+nz*a*3.047,(spring+y)*.5,z-nx*a*3.047,1.521,spring-y,.85,m.stone,ash,r)
     box(x,(spring+2.86+top)/2,z,7.62,top-spring-2.85,.86,m.stone,ash,r,118)
@@ -199,21 +203,23 @@ function stonework(parts){
       }
     }
   }
-  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto)portal(e)
+  for(const e of layout.arches)if(!e.cell.zone.grotto&&!e.other.zone.grotto&&e.cell.id!==38&&e.other.id!==38&&!e.stair?.rubble)portal(e)
   for(const e of layout.walls){
     const {x,z,cell,other,nx,nz,h,base,angle:r}=e
+    if(e.drop||cell.log||other?.log||!other&&(cell.id===5||cell.id===85&&nz===-1||cell.id===26&&nz===1))continue
     if(e.seal){portal(e);continue}
     if(cell.zone.grotto||other?.zone.grotto||e.port)continue
     const high=layout.curtain.ladders.some(g=>g.trigger===cell&&nz===1||g.foot===cell&&nz===-1)
     if(high)continue
     if(!other){
       // Short skirts above the wine cellar never pierce its ceiling.
-      const drop=cell.zone.span?3.44:Math.max(3.8,h+5)
+      const drop=cell.overpass?.5:cell.zone.span?3.44:3.8
       box(x,h-drop/2-.16,z,7.61,drop,.81,m.stone,slate,r,144)
       box(x,h-.28,z,7.64,.42,1.08,m.trim,ash,r,86)
     }
     if(cell.zone.inside||other?.zone.inside){
-      const top=Math.max(cell.zone.inside?height(cell):h,other?.zone.inside?height(other):h)
+      const top=other&&cell.above&&other.above?Math.min(height(cell),height(other)):
+        Math.max(cell.zone.inside?height(cell):h,other?.zone.inside?height(other):h)
       box(x,(base+top)/2,z,7.62,top-base,.78,m.stone,ash,r,130)
       for(const y of [base+.19,top-.26])box(x,y,z,7.62,.4,.94,m.trim,slate,r,69)
       dress(cell,nx,nz,r)

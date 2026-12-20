@@ -7,7 +7,7 @@ import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
 import {span} from './dist/area.js'
 import {avenueSurvey} from './dist/avenue-map.js'
-import {birth,wallOffset,wallDirections} from './dist/outer-wall-plan.js'
+import {birth,wallOffset,wallDirections,wallAim} from './dist/outer-wall-plan.js'
 import {procession,towerSite} from './dist/avenue-plan.js'
 import {lighting} from './dist/light.js'
 import {liftCar} from './dist/lift.js'
@@ -29,6 +29,7 @@ function walkRooms(map){
   const entrance=map.area.id===1?map.ports[0].cell:map.zones.get(0).cells[0]
   const reached=new Map([[entrance,0]]),queue=[entrance]
   for(const t of queue){
+    if(t.drop&&!reached.has(t.drop)){reached.set(t.drop,reached.get(t)+1);queue.push(t.drop)}
     if(t.mirror?.to===map.area.id&&!reached.has(t.mirror.end)){reached.set(t.mirror.end,reached.get(t)+1);queue.push(t.mirror.end)}
     if(map.survey){
       for(const {to} of t.links){
@@ -43,9 +44,10 @@ function walkRooms(map){
       if(dest&&!reached.has(dest)){reached.set(dest,reached.get(t)+1);queue.push(dest)}
     }
     for(const [dx,dz] of [[span,0],[-span,0],[0,span],[0,-span]]){
-      const dest=map.at(t.x+dx,t.z+dz,t.h)
+      const portal=map.curtain&&map.arches.find(e=>e.cell===t&&dx*e.nx+dz*e.nz===span||e.other===t&&dx*e.nx+dz*e.nz===-span)
+      const dest=portal?(portal.cell===t?portal.other:portal.cell):map.at(t.x+dx,t.z+dz,t.h)
       if(!dest)continue
-      if(dest.id!==t.id&&!map.arches.some(({cell:a,other:b,promenade,gate})=>{
+      if(dest.id!==t.id&&!map.curtain?.seals.some(g=>g.open&&(g.trigger===t&&g.back===dest||g.back===t&&g.trigger===dest))&&!map.arches.some(({cell:a,other:b,promenade,gate})=>{
         const matches=(u,v)=>u===v||promenade&&u.id===v.id
         return (!gate||gate.open)&&(matches(a,t)&&matches(b,dest)||matches(a,dest)&&matches(b,t))
       }))continue
@@ -57,7 +59,7 @@ function walkRooms(map){
     }
   }
   if(map.avenuePlan&&!map.avenuePlan.devices.some(g=>g.open)){
-    assert.deepEqual(map.ports.map(p=>[p.room,reached.get(p.cell)]),[[0,0],[43,42],[20,54],[1,48],[68,27],[94,undefined],[95,undefined]])
+    assert.deepEqual(map.ports.map(p=>[p.room,reached.get(p.cell)]),[[0,0],[43,50],[20,62],[1,48],[68,33],[94,undefined],[95,undefined]])
     assert.equal(new Set([...reached.keys()].map(t=>t.h)).size,17)
     assert.deepEqual([...map.tiles.values()].filter(t=>!reached.has(t)).map(t=>t.id).sort((a,b)=>a-b),[94,95,336,337])
   }
@@ -215,9 +217,32 @@ function explore(map,kit){
     }
     for(const g of locks)g.open=true
   }
+  // Steer as the HUD does. It turns on entering a tile, before its centre.
+  if(map.curtain||map.avenuePlan){
+    const w=map.curtain,gates=w?[w.royal,w.outer,w.tree]:map.avenuePlan.seals.slice(0,2)
+    if(w)w.clock.open=true
+    const boss=map.curtain?map.zones.get(43).cells[0]:map.zones.get(44).center
+    for(let mask=0;mask<1<<gates.length;mask++){
+      gates.forEach((gate,i)=>gate.open=!!(mask&(1<<i)))
+      const tree=wallDirections(map,boss),p=point(map.zones.get(0).cells[0])
+      let t=map.at(p.x,p.z,p.y)
+      if(w)assert.equal(tree.get(t).steps,[112,112,112,110,112,54,40,40][mask])
+      const limit=Math.ceil((tree.get(t).steps+1)*span/.11)
+      for(let i=0;t!==boss&&i<limit;i++){
+        const {to}=tree.get(t),aim=w?wallAim(p,t,to):to,dx=aim.x-p.x,dz=aim.z-p.z,k=.11/Math.hypot(dx,dz)
+        if(t.drop===to)Object.assign(p,point(to))
+        else map.walk(p,dx*k,dz*k)
+        t=map.at(p.x,p.z,p.y)
+      }
+      assert(t===boss,'Guide stuck at '+t.zone.name+'/'+t.cell)
+    }
+    for(const gate of gates)gate.open=false
+  }
   if(map.curtain){
     checkViews(map,scene,castle)
+    for(const g of map.curtain.seals)g.open=true
     assert.equal(walkRooms(map),map.tiles.size-map.curtain.ladders.length)
+    for(const g of map.curtain.seals)g.open=false
   }
   if(map.area.id===1){
     checkViews(map,scene,castle)
@@ -287,7 +312,7 @@ export function enterTower(j,id){
 function avenue(newRun,slot){
   const store=memory(),j=newRun(16,store),m=j.area(1)
   enterCity(j)
-  assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length,m.steps.length],[338,1483,387,72])
+  assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length,m.steps.length],[338,1483,388,72])
   const diagram=avenueSurvey(m,0,(en,zh)=>zh)
   assert.equal((diagram.match(/<path data-focus=/g)||[]).length,m.zones.size)
   const {seals,mirrors,ladders}=m.avenuePlan
@@ -302,16 +327,32 @@ function avenue(newRun,slot){
     return resumed
   }
   assert(!j.travel(1,point(cell(43)),0).ok)
-  const path=[]
-  walk(m,point(cell(0)),point(cell(43)),p=>{
-    const id=m.at(p.x,p.z,p.y).id
-    if(id!==path.at(-1))path.push(id)
-  })
-  assert.deepEqual(path,procession)
+  function follow(start,end){
+    const tree=wallDirections(m,end),path=[start.id]
+    for(let t=start;t!==end;){
+      const next=tree.get(t).to
+      walk(m,point(t),point(next))
+      if(next.id!==path.at(-1))path.push(next.id)
+      t=next
+    }
+    return path
+  }
+  assert.deepEqual(follow(cell(0),cell(43)),procession)
+  assert.equal(wallDirections(m,cell(44)).get(cell(0)).steps,25)
+  assert.deepEqual(follow(cell(0),seals[0].trigger),[0,56,4,14,54,10,11])
+  for(const [i,g] of seals.slice(0,2).entries()){
+    assert.equal(wallDirections(m,g.trigger).get(cell(0)).steps,[16,14][i])
+    assert.equal(wallDirections(m,cell(44)).get(g.trigger).steps,11)
+    g.open=true
+    assert.equal(wallDirections(m,cell(44)).get(cell(0)).steps,21)
+    assert.deepEqual(follow(cell(0),cell(44)),[0,56,48,52,g.a,34,2,5,58,44])
+    g.open=false
+  }
   enter(cell(68))
   assert(!j.passage()&&!j.travel(0,point(j.area(0).curtain.postern.trigger),0).ok)
   for(const g of seals){
-    assert(g.back.zone.shrine&&wallDirections(m,g.back).get(g.back.zone.shrine).steps<=2)
+    if(g.back.id===52)assert.equal(wallDirections(m,cell(34)).get(g.trigger).steps,4)
+    else assert(g.back.zone.shrine&&wallDirections(m,g.back).get(g.back.zone.shrine).steps<=2)
     enter(g.back)
     assert(!g.open&&!j.prompt().includes('门闩'))
     enter(g.trigger)
@@ -320,6 +361,12 @@ function avenue(newRun,slot){
     walk(m,point(g.back),point(g.trigger))
     assert.equal(wallDirections(m,g.back).get(g.trigger).steps,1)
     assert(reload().area(1).avenuePlan.seals.find(h=>h.bit===g.bit).open)
+  }
+  // Even with both shortcuts open, no lane crosses the parapet.
+  for(const t of m.zones.get(52).cells.slice(-3)){
+    const p=point(t)
+    m.walk(p,0,-span)
+    assert.equal(m.at(p.x,p.z,p.y),t)
   }
   for(const {origin,landing,lock,high,area:id,ladder:g} of mirrors){
     const rear=j.area(id),post=rear.avenuePost
@@ -540,7 +587,7 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,test.sentryId(p))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[2072,107573,2839,38,0])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[2072,107685,2828,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
@@ -636,7 +683,7 @@ function campaign(newRun,world,slot){
     count++;j.leave()
   }
   function go(id,t){
-    const first=j.map.area.id===id&&!s.visited[id+':'+t.id]
+    const first=j.map.area.id===id&&(!s.visited[id+':'+t.id]||t.zone.champion&&!j.clearedBoss(t))
     const result=first?j.enter(point(t),0):j.travel(id,point(t),0)
     assert(result.ok,id+"/"+t.id+" "+result.reason)
     if(s.battle)win()
@@ -672,6 +719,8 @@ function campaign(newRun,world,slot){
       go(0,w.gate.trigger)
       assert(j.enter(point(w.postern.trigger),0).ok)
       assert(j.interact().cut)
+      go(0,w.tree.trigger)
+      assert(j.interact().cut&&w.tree.open)
       for(const g of w.mirrors){
         go(0,g.origin)
         go(0,g.landing)
@@ -685,8 +734,8 @@ function campaign(newRun,world,slot){
     }
     if(id===1){
       go(0,j.area(0).curtain.gate.trigger)
-      // Walk the centre lane first, including the formation and the Rider.
-      for(const room of procession)for(const t of map.zones.get(room).cells)if(!t.x){
+      // Visit the formation and the east wing before the Rider.
+      for(const room of [0,56,48,52,...procession.slice(2)])for(const t of map.zones.get(room).cells)if(!t.x||t.zone.district){
         go(1,t)
         if(room===44&&!s.bosses['1:44']){
           assert(j.interact().ok)

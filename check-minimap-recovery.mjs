@@ -32,7 +32,7 @@ try{
     const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:dpr})
     await page.goto('http://127.0.0.1:'+server.address().port)
     const stats=await page.evaluate(async()=>{
-      const [{buildMap,span},{createJourney},{minimap},{wallDirections},{buildCastle},{lighting},{solidKit},T]=
+      const [{buildMap},{createJourney},{minimap},{wallDirections},{buildCastle},{lighting},{solidKit},T]=
         await Promise.all(['area','rpg','atlas','outer-wall-plan','castle','light','geometry','vendor/three'].map(n=>import('./'+n+'.js')))
       const json=async n=>(await fetch('./'+n+'.json')).json(),outer=buildMap(await json('area'))
       const trip=createJourney(await json('rules/world-map'),outer,null,782347),scene=new T.Scene()
@@ -43,8 +43,8 @@ try{
       let ground,blits=0,samples=0
       ctx.drawImage=function(source,...args){ground=source;blits++;return blit.call(this,source,...args)}
       outer.clear=(...args)=>{samples++;return clear(...args)}
-      const radar=minimap(trip),tile=outer.zones.get(3).cells[0],tree=wallDirections(outer,outer.zones.get(43).cells[0])
-      check(tile.zone.name==='断柱长廊'&&tree.get(tile).steps*span===114,'expected Fallen Colonnade, 114 m to Scarlet Throne')
+      const radar=minimap(trip),tile=outer.zones.get(3).cells[0],tree=wallDirections(outer,outer.curtain.outer.back)
+      check(tile.zone.name==='断柱长廊'&&tree.get(tile).steps===15,'expected Fallen Colonnade, 15 steps to the outer gate')
       const draw=(map,t,route=null,gate=0,yaw=0)=>{
         const p={x:t.x,z:t.z,y:t.h}
         radar(map,p,t.id,t.level??t.zone.level,p,Math.PI,yaw,route,gate)
@@ -70,7 +70,7 @@ try{
       // Walking real 1F west-wing bays after a reset used to leave parallel
       // golden road segments and distant gate marks on return to the colonnade.
       restore(ground)
-      for(let v=33;v<=41;v++)draw(outer,outer.at((v-46)*span,-36*span,0),tree)
+      for(const t of outer.zones.get(634).cells)draw(outer,t,tree)
       here()
       check(same(terrain,pixels(ground))&&same(good,pixels(canvas)),'west-wing trail leaked into the colonnade')
       restore(ground);here()
@@ -94,6 +94,13 @@ try{
       check(!same(below,above),'stacked floors must differ')
       restore(ground);draw(outer,low.above);check(same(above,pixels(canvas)),'wrong upper storey')
       draw(outer,low);check(same(below,pixels(canvas)),'wrong lower storey')
+      const post=outer.zones.get(84).bossTile
+      const hasColour=(r,g,b)=>pixels(canvas).includes((0xff000000|(b<<16)|(g<<8)|r)>>>0)
+      draw(outer,post)
+      check(hasColour(255,116,123),'first-time champion marker missing')
+      trip.state.worldState.receipts.wall_guard_84={status:'done'}
+      draw(outer,post,null,1)
+      check(hasColour(144,247,234)&&!hasColour(255,116,123),'replay marker missing')
       const cellar=trip.area(9),door=cellar.survey.devices.find(d=>d.edge&&!d.edge.bridge)
       draw(cellar,door.edge.cell);const closed=pixels(canvas)
       door.open=true;draw(cellar,door.edge.cell,null,1);const open=pixels(canvas)

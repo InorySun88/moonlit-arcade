@@ -120,6 +120,37 @@ function settleVictory(j){
  assert.equal(j.receipt?.outcome,'win')
  return j.leave() // The production depart passes this directly to reset(saved).
 }
+// A cleared post stays empty across a reload and a respawn. Only the
+// interaction on its marked tile can start another fight.
+{
+ const T=await import('./dist/vendor/three.js'),{solidKit}=await import('./dist/geometry.js')
+ const {fieldEvents}=await import('./dist/field.js'),kit=solidKit(JSON.parse(read('sculta.json')))
+ const texture=new T.Texture(),tex=new Proxy({},{get:()=>texture})
+ for(const id of [84,840,37]){
+  const {j,mem}=arrive(id),z=map.zones.get(id),p=z.bossTile
+  const other=z.cells.find(t=>t!==p)
+  j.enter(pos(p),0)
+  assert(map.bossSites.includes(p)&&!j.clearedBoss(p))
+  assert(j.guardPost===p&&j.guardBoundary(other.x,other.z,pos(p)))
+  assert(j.fieldContact(pos(p),0,0,1).ok)
+  const enemy=j.state.battle.enemies[0].monsterId
+  settleVictory(j)
+  const run=make(mem)
+  run.begin()
+  run.enter(pos(other),0)
+  assert(!run.prompt()&&!run.guardPost)
+  run.enter(pos(p),0)
+  assert(run.clearedBoss(p)&&!run.guardPost&&!run.state.battle)
+  assert(!run.fieldContact(pos(p),0,0,12,true))
+  const scene=new T.Scene(),actors=fieldEvents(scene,run,kit,tex)
+  actors.update('walk',3,pos(p),0)
+  assert(!scene.children.some(o=>o.visible))
+  assert.match(run.prompt(),/^再次挑战/)
+  assert(run.interact().ok)
+  assert.equal(run.state.battle.enemies[0].monsterId,enemy)
+  assert(!run.state.battle.fieldInitiative)
+ }
+}
 for(const opening of ['player','enemy'])for(const reload of [false,true]){
  const {mem,j,checkpoint,contact,engage}=approach(opening)
  assert(engage()?.ok);assert.equal(j.state.battle.fieldInitiative,opening)
@@ -189,8 +220,9 @@ for(const opening of ['player','enemy'])for(const reload of [false,true]){
  }
  // A full-speed runner could traverse a 7.6m tile before the warning
  // expires. Fight on the inside edge, not in the next tile or on its floor.
+ const shield=hall.zones.get(8).cells[0]
  for(const mode of ['all-cards','challenge'])for(const x of [-1.55,1.55]){
-  const j=createJourney(world,hall,newMemory(),221,mode),p={x,y:0,z:-262.02}
+  const j=createJourney(world,hall,newMemory(),221,mode),p={x:shield.x+x,y:shield.h,z:shield.z+3.98}
   j.begin();j.enter(p,0)
   let warned
   for(let i=1;i<=51&&!j.state.battle;i++){
@@ -203,13 +235,13 @@ for(const opening of ['player','enemy'])for(const reload of [false,true]){
   assert.equal(j.state.battle?.worldEventId,'wall_guard_8')
   assert.equal(j.state.battle.fieldInitiative,'enemy')
   assert.equal(hall.at(p.x,p.z,p.y).cell,1)
-  assert(p.z>=-269.8&&p.z<-269.55,'never cross into cell 2')
+  assert(p.z>=shield.z-3.8&&p.z<shield.z-3.55,'never cross into cell 2')
  }
  // Actual atlas travel (unlike a step across an alerted edge) cancels the
  // warning. It must not follow the player to another room or a new session.
  {
   const j=createJourney(world,hall,newMemory(),221),start=pos(hall.zones.get(3).cells[0])
-  const p={x:1.55,y:0,z:-262.5}
+  const p={x:shield.x+1.55,y:shield.h,z:shield.z+3.5}
   j.begin();j.enter(start,0);j.enter(p,0)
   assert(j.guardPost&&!j.guardAlerted,'arming alone is not a visible warning')
   assert(j.fieldContact(p,0,0,0,false)?.alert&&j.guardAlerted)
@@ -270,6 +302,11 @@ for(const [roll,cells] of [[0,12],[.99999,21]]){
   stride(j,player,80)
   j.save(player,yaw)
   const before=JSON.stringify(j.state.roomExploration.fieldRisk),rest=map.zones.get(18).cells[0]
+  for(const id of [439,447]){
+    const stair=pos(map.zones.get(id).cells[0])
+    j.enter(stair,0);assert.equal(j.risk,'safe');j.walkRisk(stair,0,300)
+    assert.equal(JSON.stringify(j.state.roomExploration.fieldRisk),before)
+  }
   j.enter(pos(rest),0);assert.equal(j.risk,'safe');j.walkRisk(pos(rest),0,300)
   assert.equal(JSON.stringify(j.state.roomExploration.fieldRisk),before)
   j.travel(0,player,yaw);assert.equal(JSON.stringify(j.state.roomExploration.fieldRisk),before)

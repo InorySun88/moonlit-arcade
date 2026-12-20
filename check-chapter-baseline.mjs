@@ -17,7 +17,12 @@ const m=new Map(),storage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}
 const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221)
 const grab=()=>{
   const saved=JSON.parse(storage.getItem(slot))
-  // 02 adds a revision marker. Verify the rest of each 01 save byte for byte.
+  // Check the district revisions separately. Everything else in these
+  // 01 saves must match the original byte for byte.
+  if(j.area(2).chapel?.mirrors){
+    assert.equal(saved.chapelRevision,1)
+    delete saved.chapelRevision
+  }
   if(j.map.avenue?.avenuePlan){
     assert.equal(saved.avenueRevision,1)
     delete saved.avenueRevision

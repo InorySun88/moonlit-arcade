@@ -36,7 +36,8 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
   let j=run(),s=j.state,events,gift,time=0,lastStrike=-Infinity,metres=0,guards=0
   const fights={fixed:0,roaming:0},distance={},doors=[],towers=[]
   const proofDir=!challenge&&!cutFirst&&process.env.CHAPEL_PROOF
-  const chests=[],claims=[]
+  const chests=[],claims=[],lords=[]
+  const sweep=process.argv.includes('--sweep')
   // Optional local captures start from these saves at the actual interaction.
   function snapshot(tag,yaw=0){
     if(!proofDir)return
@@ -235,7 +236,7 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
   if(j.map.chapel.mirrors)assert(prayer.prayer)
   else{
     assert.equal(j.prompt(),'休息并存档')
-    if(!previous.has(mode))previous.set(mode,memory.get(key))
+    if(!previous.has(mode))previous.set(mode,[memory.get(key)])
   }
   const saved=JSON.parse(memory.get(key))
   assert.deepEqual(saved.checkpoint,{...p,yaw:0})
@@ -348,6 +349,7 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       const later=j.area(g.area).chapelPost
       assert(j.travelReason(g.area,later.trigger))
       for(const delta of [4,9])collect(g.base+delta)
+      if(sweep)via([g.base+8])
       reach(zone(g.base+5).center)
       assert(camp().prayer)
       readNote(g.base+6)
@@ -381,6 +383,34 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       pass(upper)
     }
     for(const to of [6,7,4,3,2])pass(to)
+    if(sweep){
+      // Finish the remaining circuits only after recording comparable splits.
+      function trial(id,locked){
+        const paths=wallDirections(j.map,j.map.at(p.x,p.z,p.y))
+        const nearest=zone(id).cells.reduce((a,b)=>paths.get(a).metres<paths.get(b).metres?a:b)
+        reach(nearest)
+        assert.equal(s.node,id)
+        if(locked){
+          assert.match(j.bossReason(),locked)
+          assert(!j.interact().ok&&!s.battle)
+          return
+        }
+        assert.equal(j.bossReason(),'')
+        assert(j.interact().ok&&s.battle)
+        fight()
+        lords.push(id)
+      }
+      via([109,58,40])
+      trial(44)
+      assert(s.bosses['2:44'])
+      via([100,96,95,28,86,11,10,9,73,84,18,80,107,106,105,23])
+      trial(45,challenge?null:/月影钥匙/)
+      via([89])
+      trial(46,challenge?null:/深渊刻印/)
+      via([36,38,61])
+      trial(47,challenge?null:/深渊刻印/)
+      assert.deepEqual([...j.map.zones.keys()].filter(id=>!s.visited['2:'+id]),[])
+    }
     via([0])
     camp();j.save(p,0)
     j=run();s=j.state
@@ -401,13 +431,20 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
     for(const id of [31,41,123,133])assert(s.roomExploration.rooms['2:'+id].rewardClaimed)
     assert(j.map.chapel.devices.every(g=>g.open))
     assert.equal(s.roomExploration.chapel,1|4|32|128|256|512|1024)
+  }else if(sweep){
+    // Check a second pre-remodel slot with a shared checkpoint and a
+    // group of three adjacent scripted rewards, then save outside 04.
+    collect(4)
+    via([0]);camp()
+    collect(48)
   }
   via([1]);through(1)
+  if(sweep&&previous.get(mode)?.length===1)previous.get(mode).push(memory.get(key))
   assert.equal(!!s.bosses['0:43'],challenge)
   assert(fights.roaming>0&&!s.metrics.deaths)
   for(const k in distance)distance[k]=+distance[k].toFixed(2)
   console.log(JSON.stringify({mode,seed,feiyue:challenge?'locked then won':'bypassed',
-    cutFirst,guards,fights,doors,towers,rewardCells:chests.length,claims:claims.length,prayer:!!prayer.prayer,distance,metres:+metres.toFixed(2)}))
+    cutFirst,guards,fights,doors,towers,lords,chapelRooms:Object.keys(s.visited).filter(k=>k.startsWith('2:')).length,rewardCells:chests.length,claims:claims.length,prayer:!!prayer.prayer,distance,metres:+metres.toFixed(2)}))
 }
 campaign('all-cards',782347)
 const first=memory.get(saveSlot('all-cards'))
@@ -426,7 +463,7 @@ if(previous.size){
   const {createJourney:upgrade}=await import('./dist/rpg.js')
   const {buildMap:build}=await import('./dist/area.js')
   const {birth}=await import('./dist/outer-wall-plan.js')
-  for(const [mode,raw] of previous){
+  for(const [mode,slots] of previous)for(const raw of slots){
     const key=saveSlot(mode),old=JSON.parse(raw)
     memory.set(key,raw)
     const run=()=>upgrade(world,build(entry),storage,1,mode)
@@ -435,7 +472,8 @@ if(previous.size){
     assert.deepEqual(j.begin(),birth)
     j.enter(birth,birth.yaw)
     const saved=JSON.parse(memory.get(key))
-    assert.equal(memory.get(key+'.backup'),raw)
+    // Loading a later legacy slot must leave the first backup intact.
+    assert.equal(memory.get(key+'.backup'),slots[0])
     assert.equal(saved.chapelRevision,1)
     assert.deepEqual(saved.checkpoint,birth)
     for(const [a,b] of [[old.state,saved.state],[old.state.checkpoint,saved.state.checkpoint]]){
@@ -448,6 +486,16 @@ if(previous.size){
       for(const k in a.visited)assert.equal(b.visited[k],a.visited[k])
     }
     const area=j.area(2)
+    if(old.state.zone===1){
+      for(const state of [j.state,j.state.checkpoint]){
+        const row=state.roomExploration.rooms['2:4']
+        assert(row.rewardClaimed)
+        for(const e of j.room(4,2).events){
+          assert.equal(state.worldState.receipts[e.id].status,'done')
+          assert(row.visited[e.cell])
+        }
+      }
+    }
     assert(area.chapel.devices[0].open&&!j.patrol(2,area.zones.get(50)))
     for(const state of [j.state,j.state.checkpoint]){
       for(const [name,p] of Object.entries(state.roomExploration.rooms))if(name.startsWith('2:')){
@@ -460,6 +508,6 @@ if(previous.size){
     assert(j.enter(pos,pos.yaw).ok)
     j.save(pos,pos.yaw)
     assert.deepEqual(run().begin(),pos)
-    console.log(JSON.stringify({mode,upgraded:true,lv:old.state.lv,items:old.state.items.length,visited:Object.keys(old.state.visited).length}))
+    console.log(JSON.stringify({mode,upgraded:true,from:old.state.zone,lv:old.state.lv,items:old.state.items.length,visited:Object.keys(old.state.visited).length}))
   }
 }

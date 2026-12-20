@@ -1,26 +1,41 @@
-// From the repository root, use a local Playwright installation. No server
-// or production endpoints. Each output is written as soon as it is ready.
-import {readFileSync,writeFileSync} from 'node:fs'
-import {execFileSync} from 'node:child_process'
+// Local photography. Room sheets use an unsaved observer camera only.
+// Reward plates restore the exact approach saves from check-chapel-walk.mjs.
+import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
+import {slot} from '../../dist/save-slots.js'
 import {sites} from '../../dist/chapel-plan.js'
 
-const {chromium}=await import(process.env.PLAYWRIGHT||'playwright')
-const [mode='both',...rooms]=process.argv.slice(2)
-const dist=resolve(process.env.CHAPEL_DIST||'dist')
-const baseline='052556ffd2425b4c40a430ac89f4a8eb370caf4a'
+const {chromium}=await import(process.env.PLAYWRIGHT_CORE||'playwright')
+const [mode='rooms',...rooms]=process.argv.slice(2)
+const dist=resolve('dist'),out=new URL('current/',import.meta.url)
 const shots=JSON.parse(readFileSync(new URL('shots.json',import.meta.url)))
-const plans=shots.filter(([id])=>!rooms.length||rooms.includes(String(id)))
-assert(['both','before','after','cuts','rewards','tour'].includes(mode))
-assert(rooms.every(id=>plans.some(([n])=>String(n)===id)),'Unknown room')
+const selected=sites.filter(({id})=>!rooms.length||rooms.includes(String(id)))
+assert(['rooms','rewards'].includes(mode))
+assert(rooms.every(id=>selected.some(s=>String(s.id)===id)),'Unknown room')
+mkdirSync(out,{recursive:true})
 
 const survey=`
-  window.visit=()=>mount(trip.area(2))
+  window.visit=live=>{
+    if(live){enter();entrance=null}
+    else mount(trip.area(2))
+    if(map.area.id!==2)throw Error('Missing chapel')
+    draw(0)
+  }
   window.loaded=()=>['masters','bronze','glass','standards'].every(name=>layer.children.some(o=>o.material?.name===name&&o.material.uniforms?.pattern?.value?.image?.width>1))
-  window.take=([id,shot,x,y,z,a,b,c,fov=55])=>{
+  const sheet=document.createElement('canvas'),ctx=sheet.getContext('2d',{alpha:false})
+  const w=640,h=400
+  function paste(x,y,span=1){
+    ctx.imageSmoothingQuality='high'
+    ctx.drawImage(graphics,w*x,h*y,w*span,h*span)
+  }
+  const encode=()=>sheet.toDataURL('image/webp',.74).split(',')[1]
+  const clipped=[]
+  function take([id,shot,x,y,z,a,b,c,fov=55]){
+    tour=null
     const t=map.zones.get(id)
     view='free'; freeFov=fov
+    window.outlook=shot==='vista'
     window.over=window.section=null
     player.set(t.x,t.h,t.z)
     camera.position.set(t.x+x,t.h+y,t.z+z)
@@ -45,43 +60,57 @@ const survey=`
       yaw=0;pitch=-Math.PI/2
     }
     draw(0)
-    return graphics.toDataURL('image/jpeg',.826).split(',')[1]
+    // The mechanism renderer caches visibility until the next range change.
+    for(const object of clipped)object.visible=true
+    clipped.length=0
   }
-  // In free view the game deliberately hides quest rewards. Enter the city
-  // through its three devices, then use the normal travel and walk modes.
-  window.startRewards=()=>{
-    window.over=window.section=null
-    const {wind,cup,gate}=trip.map.curtain
-    trip.begin()
-    for(const g of [wind,cup,gate]){
-      if(!trip.enter(g.trigger,0).ok||!trip.interact().ok)throw Error(g.name)
+  window.record=shots=>{
+    const id=shots[0][0],zone=map.zones.get(id)
+    sheet.width=w*4;sheet.height=h*4
+    time=14
+    for(const p of shots){
+      const tag=p[1]
+      if(tag==='vista')continue
+      take(p)
+      if(tag==='hall')paste(0,0,2)
+      else if(tag==='overview')paste(2,0)
+      else if(tag==='detail')paste(3,0)
+      else if(tag==='top')paste(2,1)
+      else paste(['north','east','south','west'].indexOf(tag.split('-').pop()),tag.startsWith('cut-')?3:2)
     }
-    if(!trip.travel(1,trip.area(1).ports[0].cell,0).ok)throw Error('Avenue')
-    view='walk'
-    distance.value=1.35
+    window.over=window.section=window.outlook=null
+    const cell=map.ports.find(p=>p.room===id)?.cell||zone.center
+    const [rot,tilt]=map.survey.views[id]
+    tour={title:true}
+    reset({x:cell.x,y:cell.h,z:cell.z,yaw:rot},map)
+    setView('walk')
+    pitch=tilt
+    draw(0)
+    paste(3,1)
+    const plate=encode(),vista=shots.find(s=>s[1]==='vista')
+    if(!vista)return {plate}
+    sheet.width=w*2;sheet.height=h*2
+    take(vista)
+    paste(0,0,2)
+    return {plate,vista:encode()}
   }
-  window.reward=(id,phase)=>{
-    const t=map.zones.get(id).center
-    if(phase==='reward'){
-      const pos={x:t.x*.2+t.chapelStand.x*.8,y:t.h,z:t.z-.38}
-      const yaw=Math.atan2(t.chapelStand.x-pos.x,pos.z-t.chapelStand.z)-.497
-      if(map.at(pos.x,pos.z,t.h)!==t||!map.clear(pos.x,pos.z,.29,0,t.h))throw Error('Approach '+id)
-      if(!trip.travel(2,pos,yaw).ok||trip.prompt()!=='开启宝箱')throw Error('Reward '+id)
-      // A pre-renovation save on the stand must recover within the original
-      // cell. An unobstructed approach must retain its exact coordinates.
-      reset({...t.chapelStand,y:t.h,yaw})
-      if(player.x!==t.x||player.z!==t.z)throw Error('Blocked save '+id)
-      reset({...pos,yaw})
-      if(player.x!==pos.x||player.z!==pos.z)throw Error('Displaced save '+id)
-      pitch=-.09
-      for(let i=0;i<4;i++)draw(.04)
-    }else if(phase==='open'){
-      for(let n=0;n<2&&trip.prompt()==='开启宝箱';n++)if(!trip.interact().ok)throw Error('Claim '+id)
-      if(trip.prompt()==='开启宝箱')throw Error('Unclaimed '+id)
-      for(let i=0;i<13;i++)draw(.05)
-    }else for(let i=0;i<24;i++)draw(.065)
-    if(camera.projectionMatrix.elements[15]!==0)throw Error('Expected walk perspective')
-    return graphics.toDataURL('image/jpeg',.85).split(',')[1]
+  window.reward=id=>{
+    const t=map.zones.get(id).center,end=t.chapelStand
+    if(map.at(player.x,player.z,player.y)!==t||trip.prompt()!=='开启宝箱')throw Error('Approach '+id)
+    sheet.width=w*3;sheet.height=h
+    yaw=Math.atan2(end.x-player.x,player.z-end.z)-.29
+    heading=Math.PI-yaw
+    pitch=-.07
+    setDistance(2.3,false)
+    for(let i=0;i<4;i++)draw(.04)
+    paste(0,0)
+    for(let n=0;n<2&&trip.prompt()==='开启宝箱';n++)if(!trip.interact().ok)throw Error('Claim '+id)
+    if(trip.prompt()==='开启宝箱')throw Error('Unclaimed '+id)
+    for(let i=0;i<13;i++)draw(.05)
+    paste(1,0)
+    for(let i=0;i<24;i++)draw(.065)
+    paste(2,0)
+    return encode()
   }
   function animate(now){return;
 `
@@ -99,7 +128,7 @@ const update=`
   if(window.over)for(const object of layer.children){
     if(object.visible&&object.isInstancedMesh&&object.count===1&&object.name.startsWith('Outer Wall · ')){
       const e=object.instanceMatrix.array
-      if(!window.visible(e[12],e[14]))object.visible=false
+      if(!window.visible(e[12],e[14])){clipped.push(object);object.visible=false}
     }
   }
 `
@@ -110,8 +139,9 @@ function instrument(source,changes){
   }
   return source
 }
-async function capture(browser,before,tour=false){
-  const page=await browser.newPage({viewport:{width:1152,height:720}})
+async function capture(browser,save){
+  const page=await browser.newPage({viewport:{width:1600,height:1000},deviceScaleFactor:1})
+  if(save)await page.addInitScript(([k,v])=>localStorage.setItem(k,v),[slot,save])
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -122,80 +152,48 @@ async function capture(browser,before,tour=false){
     const path=resolve(dist,file)
     if(!path.startsWith(dist+'/'))return route.abort()
     const send=body=>route.fulfill({body,contentType:'text/javascript'})
-    if(tour)return route.fulfill({path})
-    if(before&&/^(castle|field|chapel[-a-z]*)[.]js$/.test(file)){
-      return send(execFileSync('git',['show',baseline+':dist/'+file]))
-    }
     if(file==='castle.js')return send(instrument(readFileSync(path,'utf8'),[
       ['if((cell.x-pos.x)**2+(cell.z-pos.z)**2>cell.r2)continue','if(!window.over&&((cell.x-pos.x)**2+(cell.z-pos.z)**2>cell.r2))continue'],
       ['if(d2>part.range2)continue','if(window.over?!window.visible(part.x,part.z):d2>part.range2)continue'],
-      ['part.far&&d2>part.lod2','!window.over&&part.far&&d2>part.lod2']
+      ['part.full.far&&d2>part.lod2','!window.over&&part.full.far&&d2>part.lod2']
     ]))
     if(file==='game.js')return send(instrument(readFileSync(path,'utf8'),[
-      ["const height=view==='free'?","const height=window.over||window.section?player.y:view==='free'?"],
+      ["const height=view==='free'?","const height=window.over||window.outlook||window.section?player.y:view==='free'?"],
       ['world.update(pos,dt,camera,height)',update],
       ['function animate(now){',survey]
     ]))
     await route.fulfill({path})
   })
-  // Unmodified game, including the player and HUD. Use the atlas buttons,
-  // normal landing camera and keyboard navigation in a fresh local session.
-  if(tour){
-    page.setDefaultTimeout(30000)
-    const ready=page.waitForResponse(res=>res.url().endsWith('chapel-standards.jpg'))
-    await page.goto('http://chapel.test/?map=04',{timeout:180000})
-    await page.locator('#survey button').first().click()
-    let initial=true
-    for(const id of new Set(plans.map(p=>p[0]))){
-      const {name,b}=sites[id]
-      if(!initial)await page.keyboard.press('m')
-      await page.locator('#floors [data-level="'+(1-b)+'"]').press('Enter')
-      await page.locator('#rooms button[data-room="'+id+'"]').press('Enter')
-      await page.locator('#chart').waitFor({state:'hidden'})
-      await page.waitForFunction(name=>document.getElementById('room').textContent.startsWith(name),name)
-      if(initial){await ready;initial=false}
-      await page.waitForTimeout(300)
-      const out=new URL('views/'+id+'-tour.jpg',import.meta.url)
-      const frame=await page.screenshot({type:'jpeg',quality:83})
-      assert.equal(errors.length,0,errors.join('\n'))
-      assert(frame.length>10000,'Empty tour frame '+id)
-      writeFileSync(out,frame)
-      console.log('tour',id,name)
-    }
-    return page.close()
-  }
   await page.goto('http://chapel.test/',{timeout:180000})
   await page.waitForFunction(()=>!!window.visit,null,{timeout:90000})
-  await page.evaluate(()=>window.visit())
-  if(!before)await page.waitForFunction(()=>window.loaded(),null,{timeout:30000})
-  function save(id,tag,data){
-    const out=new URL('views/'+id+'-'+tag+'.jpg',import.meta.url)
+  await page.evaluate(live=>window.visit(live),!!save)
+  await page.waitForFunction(()=>window.loaded(),null,{timeout:30000})
+  function write(tag,data){
     const frame=Buffer.from(data,'base64')
-    assert(frame.length>10000&&frame.readUInt16BE(0)===0xffd8,'Invalid frame '+out.href)
+    assert(frame.length>10000&&frame.toString('ascii',8,12)==='WEBP','Invalid frame '+tag)
     assert.equal(errors.length,0,errors.join('\n'))
-    writeFileSync(out,frame)
+    writeFileSync(new URL(tag+'.webp',out),frame)
   }
-  if(mode!=='rewards')for(const args of plans){
-    const [id,tag]=args
-    if(before&&tag!=='hall'||mode==='cuts'&&!tag.startsWith('cut-'))continue
-    save(id,before?'before':tag,await page.evaluate(a=>window.take(a),args))
-    if(tag==='cut-west'||before){
-      console.log(before?'before':'after',id)
-      if(id%6===5)await new Promise(done=>setTimeout(done,360))
-    }
-  }
-  if(!before&&mode!=='cuts'){
-    const targets=[4,14,48,53,59,65].filter(id=>plans.some(([n])=>n===id))
-    if(targets.length)await page.evaluate(()=>window.startRewards())
-    for(const id of targets)for(const phase of ['reward','open','looted']){
-      save(id,phase,await page.evaluate(([id,phase])=>window.reward(id,phase),[id,phase]))
-    }
+  if(save){
+    const id=JSON.parse(save).state.node
+    write(id+'-reward',await page.evaluate(id=>window.reward(id),id))
+    console.log('reward',id)
+  }else for(const {id} of selected){
+    const {plate,vista}=await page.evaluate(args=>window.record(args),shots.filter(p=>p[0]===id))
+    write(id,plate)
+    if(vista)write(id+'-vista',vista)
+    console.log('room',id)
   }
   await page.close()
 }
 const browser=await chromium.launch({args:['--use-angle=metal','--enable-gpu']})
 try{
-  if(mode==='before'||mode==='both')await capture(browser,true)
-  if(mode!=='before'&&mode!=='tour')await capture(browser,false)
-  if(mode==='both'||mode==='tour')await capture(browser,false,true)
+  if(mode==='rooms')await capture(browser)
+  else for(const {id} of selected){
+    const file=resolve(process.env.CHAPEL_PROOF||'.qa/proof','chest-'+id+'.json')
+    if(!existsSync(file))continue
+    const save=readFileSync(file,'utf8')
+    assert.equal(JSON.parse(save).state.node,id)
+    await capture(browser,save)
+  }
 }finally{await browser.close()}

@@ -1,10 +1,20 @@
 # 10　舞踏馆
 
-[全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [场景与装饰样稿](study.png) · [施工放线](construction.md) · [实机验收](acceptance.md)
+[全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [场景与装饰样稿](study.png) · [施工放线](construction.md) · [初版预览记录](acceptance.md)
+
+## 110 间房逐室对照
+
+[离线图册](index.html)可以按房名、陈设或编号查找。拖动分界线能在同一机位看精修前后，切换标签可看四向实景、游戏模型五视图、设计五视图及竖屏。右侧平面按实际格子绘制，可沿门位查看相邻房间。
+
+[逐室验收与性能](verification.md) · [六层实机截图](verification.md#从游戏入口直接参观) · [绘图指令](prompt.txt) · [自动检查](check.mjs) · [实机取景](render.mjs)
+
+| 终幕舞台 | 止舞绞盘 |
+|---|---|
+| [![王座、悬冠与两侧吊灯](comparison/40-after.webp)](index.html#40) | [![制动轮与卷筒](comparison/84-after.webp)](index.html#84) |
 
 从藏书库东门出来，两道尖拱把远处的蔷薇吊灯遮得只剩一角。走上镜面舞池，灯花在脚下合拢，双竖琴之间露出上楼的红毯。要找出这座舞台靠什么转动，得先离开舞池，去更衣间南边找一架向下的梯子。
 
-![镜池正面，双竖琴与倒垂的灯花](review/w4.jpg)
+![34F 横穿镜面舞池，正前方是旋舞台、天鹅竖琴和红毯梯](walk/-7.jpg)
 
 ## 同一座舞台有三个入口
 
@@ -20,8 +30,8 @@
 
 | 舞台上 | 舞台下 |
 |---|---|
-| ![旋舞台两侧的天鹅琴](review/w3.jpg) | ![配重与绞盘](review/w84.jpg) |
-| ![从假面前廊跨栏望向蔷薇](review/w51.jpg) | ![更衣间的立镜与舞衣](review/w44.jpg) |
+| ![旋舞台四向实景](tour/3.webp) | ![配重与绞盘](tour/84.webp) |
+| ![假面前廊的面具和两侧观演席](comparison/51-after.webp) | ![更衣间的立镜与舞衣](comparison/44-after.webp) |
 
 ## 最后一段向西折回
 
@@ -31,7 +41,7 @@
 
 | 残月露台 | 午夜露台 | 乐师外梯 |
 |---|---|---|
-| ![红窗与尖顶](review/67.jpg) | ![东塔盘心](review/73.jpg) | ![外梯上望](review/103.jpg) |
+| ![红窗与尖顶](mobile/67.webp) | ![东塔盘心](mobile/73.webp) | ![外梯上望](mobile/103.webp) |
 
 ## 空间参考
 

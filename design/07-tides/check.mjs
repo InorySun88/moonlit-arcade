@@ -340,6 +340,11 @@ if(!preview){
   const {enterCity}=await import('../../check-castle.mjs')
   const {patrolLane,patrolPose}=await load('field-patrol')
   const posts=[...zones.values()].map(z=>trip.patrol(5,z)).filter(Boolean)
+  // Ordinary fights moved off the floor after the 6270c50 survey.
+  const expectedPosts=trip.walkRisk
+    ?[1,10,20,30,40,56,60,63,66,68,72,86,98,101]
+    :[1,2,5,8,9,15,18,19,21,22,28,29,31,32,35,41,42,45,48,49,76,77,82,83,88,89,94,95,100]
+  assert.deepEqual(posts.map(t=>t.id).sort((a,b)=>a-b),expectedPosts)
   for(const t of posts){
     const lane=patrolLane(area,t)
     assert(lane?.length>1,t.zone.name)
@@ -357,7 +362,7 @@ if(!preview){
   enterCity(trip)
   const visit=t=>assert(trip.travel(5,t,area.survey.views[t.id][0]).ok,t.zone.name)
   const chests=[...zones.values()].filter(z=>z.type==='宝箱')
-  assert.deepEqual([posts.length,chests.length,devices.length],[29,16,7])
+  assert.deepEqual([chests.length,devices.length],[16,7])
   const caches=[]
   let claims=0
   for(const {id,name,center,cells} of chests){
@@ -441,5 +446,12 @@ if(!preview){
   assert(resumed.enter(post,0).fieldPost)
   assert(resumed.fieldContact(resumed.guardPose(post,0),0,0,0,true).ok)
   assert.equal(resumed.state.battle.enemies.length,1)
+  if(trip.walkRisk){
+    const {x,z,h:y}=center(2)
+    visit(center(2))
+    assert(!trip.state.battle)
+    for(let i=0;i<23&&!trip.state.battle;i++)trip.walkRisk({x,y,z},0,7.6)
+    assert(trip.state.battle?.encounterContext.roaming)
+  }
   console.log('Patrols / chest rooms / chest cells / claims / saved switches / round trips / same-cell recovery',posts.length,chests.length,caches.length,claims,devices.length,area.ports.length,true)
 }

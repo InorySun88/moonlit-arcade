@@ -973,4 +973,9 @@ export const spacing={
   509:{portcullis:wide,lock:wide,'13N':monument,'12W':work},
   510:{tablet:wide,beast:monument,crescent:monument},
   511:{telescope:monument,eagle:monument,nest:monument},
+  512:{arch:wide,chain:wide,cask:monument},
+  513:{banquet:wide,bottles:wide,chart:wide,'0S':{...work,u:-1.196},'0W':{...work,u:1.174},'15W':{...work,u:-1.16},'15N':{...work,u:1.173}},
+  514:{cask:monument,votive:wide,seal:wide,'14E':{...work,u:1.169},'14N':{...work,u:-1.15}},
+  515:{crystal:monument,'3N':{...work,u:-1.179},'3E':{...work,u:1.207}},
+  516:{seal:wide,bench:wide,votive:monument},
 }

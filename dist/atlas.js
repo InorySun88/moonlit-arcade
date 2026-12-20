@@ -207,7 +207,7 @@ function shape(b,z,authored){
     b.append(cell)
   }
 }
-export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin}){
+export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin},reveal){
   const nav=$('regions'),container=$('rooms'),picker=$('roomPicker'),places=$('landmarks'),floors=$('floors'),routes=$('routes')
   const visited=trip.state.visited,active=map.area.id
   const title=a=>txt(a.en,a.name)
@@ -452,8 +452,6 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       container.classList.toggle('filtered',!overview)
       if(area.survey){
         container.classList.remove('avenue')
-        const active=floors.querySelector('[aria-pressed=true]')
-        if(active)floors.scrollLeft=active.offsetLeft-floors.offsetLeft-floors.clientWidth/2
         container.style.aspectRatio=surveyFrame(area).w+'/'+surveyFrame(area).d
         container.style.minWidth=container.style.maxWidth='1910px'
         for(const b of container.querySelectorAll('button')){
@@ -496,6 +494,12 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       tower.textContent=(onDeck?'✦ ':'↕ ')+txt('Lift',area.area.tower+'升降梯')+' · '+deck+'F'
       if(onDeck)tower.setAttribute('aria-current','location')
       else tower.removeAttribute('aria-current')
+      // Reveal the finished map before measuring it, not the old map at open.
+      if(reveal){reveal();reveal=null}
+      if(area.survey){
+        const active=floors.querySelector('[aria-pressed=true]')
+        if(active)floors.scrollLeft=active.offsetLeft-floors.offsetLeft-floors.clientWidth/2
+      }
       const view=container.parentElement
       const current=container.querySelector(room==null?'.here:not(.remote)':'[data-room="'+room+'"]')
       const focus=current||container.querySelector('[data-floor="'+deck+'"]:not(.remote)')||container.querySelector('button:not(.remote)')

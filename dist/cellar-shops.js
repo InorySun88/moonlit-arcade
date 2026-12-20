@@ -1,5 +1,8 @@
 import {PI,V,sin,cos,join,tube,ellipsoid} from './geometry.js'
 import {front} from './outer-gate.js'
+import {inlays} from './cellar-inlay.js'
+import {walls} from './cellar-walls.js'
+import {elevations} from './cellar-elevations.js'
 import {trades} from './cellar-trades.js'
 
 // Focal wall, aisle finish, then the north, east, south and west elevations.
@@ -111,48 +114,93 @@ const rooms=[
 const compass='NESW',sides=[-1,1],gold=0xeeb866,brass=0xbd8246,iron=0x383343
 const oak=0x854427,dark=0x44241e,wine=0x8b172e,teal=0x246d76,stone=0x98909a
 const ice=0x9cdbea
-const coldRooms=new Set([9,21,27,44,51,53,58,59,63,66,69,70,71,72,73,75,76,77,78,79,80,82,85])
+const coldRooms=new Set([9,21,27,44,51,53,58,59,63,66,69,70,71,72,73,75,76,77,79,80,82,85])
 
-// Select a free bay on the correct side of each irregular footprint. An
-// interior partition has two faces, and a shared edge can belong to either.
+// A fitting always belongs to one walk cell. When the footprint narrows,
+// keep the complete left-to-right order on the remaining counter space.
+function group(f,available){
+  const row=walls[f.id][compass.indexOf(f.dir)]
+  const get=i=>available.find(a=>a.dir===f.dir&&a.t.i===f.t.i+f.dz*i&&a.t.j===f.t.j+f.dx*i)
+  const fit=(a,...keys)=>({t:a.t,w:a.w,keys,shift:a.pier?-1.23:0})
+  const [left,mid,right]=row
+  if(mid==='sluice')return [fit(f,'own')]
+  if(mid==='door'||mid==='aisle'||mid==='curtain'){
+    for(const s of sides){
+      const t=f.t.zone.cells.find(t=>t.i===f.t.i+f.dz*s&&t.j===f.t.j+f.dx*s&&!t.step)
+      const w=t?.sides.find(e=>e.door&&!e.stair&&!e.gate&&e.nx===(e.cell===t?-f.dx:f.dx)&&e.nz===(e.cell===t?-f.dz:f.dz))
+      const end=get(s*2)
+      if(!w||!end)continue
+      const door={w,t,keys:[mid]}
+      return s<0?[fit(end,left),door,fit(f,right)]:[fit(f,left),door,fit(end,right)]
+    }
+  }
+  const a=get(-1),b=get(1)
+  if(f.id===60&&f.dir==='N'&&get(-2)&&b)return [fit(get(-2),left),fit(f,mid),fit(b,right)]
+  // At the cup repair shop and the filter landing the centre is a live
+  // passage. Use both jambs and leave the actual opening clear.
+  if(!a&&!b&&(f.id===28&&f.dir==='E'||f.id===88&&f.dir==='N')){
+    if(get(2))return [fit(f,left,mid),fit(get(2),right)]
+    if(get(-2))return [fit(get(-2),left),fit(f,mid,right)]
+  }
+  const centre=fit(f,mid)
+  if(!a)centre.keys.unshift(left)
+  if(!b)centre.keys.push(right)
+  return [...(a?[fit(a,left)]:[]),centre,...(b?[fit(b,right)]:[])]
+}
+
 export function shopFaces(layout){
-  const faces=new Map(),walls=new Set(layout.walls)
+  const faces=new Map(),solid=new Set(layout.walls)
   const controls=new Set(layout.vintage.devices.map(g=>g.trigger))
   const {bridge}=layout.vintage
   for(const zone of layout.zones.values()){
     const {id}=zone,[focus,,...models]=rooms[id],candidates=[]
-    // Keep the arrival bay clear, including the camera arm behind the player.
     for(const t of zone.cells)if(t!==zone.center&&!t.step&&!controls.has(t))for(const w of t.sides){
-      if(!walls.has(w)||w.stair||w.port||w.open==='rack')continue
-      // The drawbridge pier and counterweight also occupy part of the
-      // neighbouring railing bay on both banks.
-      if(w.open==='rift'&&w.nz&&Math.abs(w.x-bridge.x)<bridge.width*1.5&&
+      if(!solid.has(w)||w.stair||w.port||w.open==='rack')continue
+      // Offset the rigging display to clear the lifting bridge's pivot.
+      const pier=id===17&&t.i===-7&&t.j===75&&w.nz
+      if(!pier&&w.open==='rift'&&w.nz&&Math.abs(w.x-bridge.x)<bridge.width*1.5&&
         (t.j===bridge.cell.j||t.j===bridge.other.j))continue
       const sign=w.cell===t?-1:1,dx=w.nx*sign,dz=w.nz*sign
       const dir=dx?(dx>0?'W':'E'):(dz>0?'N':'S')
       const back=t.links.some(({to})=>to.id===id&&!to.step&&to.i===t.i+dx&&to.j===t.j-dz)
       const along=Math.abs((t.i-zone.i)*dz+(t.j-zone.j)*dx)
       const dist=Math.hypot(t.i-zone.i,t.j-zone.j)
-      // The vintage register and the royal chair terminate the long aisles.
       const axial=dir===focus&&(id===39||id===42)
-      const score=dist+along*(axial?8:.6)+(w.open?9:0)+(back?0:6)
-      candidates.push({id,x:w.x,z:w.z,h:t.h,dir,dx,dz,score,w,t,back})
+      const kitchen=id===1&&(dir==='N'&&t.i===2&&t.j===10||dir==='E'&&t.i===5&&t.j===6)
+      // Leave the inside corner free for the shorter return wall.
+      if(id===93&&dir==='W'&&t.j===61)continue
+      const corner=dir==='E'&&(id===54&&t.j===55||id===60&&t.j===65)
+      const score=(kitchen||corner?-100:0)+dist+along*(axial?8:.6)+(w.open?9:0)+(back?0:6)
+      candidates.push({id,x:w.x,z:w.z,h:t.h,dir,dx,dz,score,w,t,back,pier})
     }
     const reserved=new Set()
-    candidates.sort((a,b)=>a.score-b.score)
-    for(const dir of focus+compass.replace(focus,'')){
+    // First give the hero piece its sightline, then allow the free walls to
+    // use the longest contiguous run left. Never consume the last available
+    // bay of a perpendicular side at a corner.
+    const dirs=focus+compass.replace(focus,'')
+    const fixed=[0,1,6,7,9,14,15,17,27,30,39,40,42,48,53,59,63,65,73,75,84,85,91,97,100].includes(id)
+    for(const dir of dirs){
       const model=models[compass.indexOf(dir)]
       if(model==='-')continue
       const matched=candidates.filter(q=>q.dir===dir&&!reserved.has(q.t))
-      // A pair of windlasses flank the south and north passage grilles.
+      const rest=dirs.slice(dirs.indexOf(dir)+1).split('').filter(c=>models[compass.indexOf(c)]!=='-')
+      const future=rest.map(c=>candidates.filter(q=>q.dir===c&&!reserved.has(q.t)))
+      const available=matched.filter(f=>future.every(set=>set.some(other=>f.t!==other.t)))
+      for(const f of available){
+        f.bays=group(f,available)
+        if(dir!==focus||!fixed){
+          f.score-=f.bays.length*8+(f.bays.some(a=>a.w.door)?12:0)
+        }
+      }
+      available.sort((a,b)=>a.score-b.score)
       const pair=dir===focus&&(id===0||id===15)
-      for(const [n,f] of matched.slice(0,pair?2:1).entries()){
-        reserved.add(f.t)
+      for(const [n,f] of available.slice(0,pair?2:1).entries()){
         if(!faces.has(f.w))faces.set(f.w,new Map())
-        // The mobile camera sits up to 6.8 m behind the arrival cell.
         const primary=dir===focus&&!n
-        const range=primary?Math.max(44,Math.ceil(Math.hypot(f.x-zone.x,f.z-zone.z)+7)):27
-        faces.get(f.w).set(f.t,{...f,primary,model,range})
+        const range=Math.max(primary?48:40,Math.ceil(Math.max(...f.bays.map(({w})=>Math.hypot(w.x-zone.x,w.z-zone.z)))+7))
+        Object.assign(f,{primary,model,range})
+        for(const a of f.bays)if(!a.w.door)reserved.add(a.t)
+        faces.get(f.w).set(f.t,f)
       }
     }
   }
@@ -161,8 +209,11 @@ export function shopFaces(layout){
 
 // The player walks along cell centres. Trace the longer unbroken aisle through
 // the arrival point, ending at the actual landings, not the bounding rectangle.
-function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},shaft){
-  const board=join(Array.from({length:16},(_,i)=>cube.clone().scale(4.2,.04,.46).translate(0,.014,(i-7.5)*.475)))
+function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},shaft,paving){
+  function tile(x,y,z,angle=0){
+    const emit=front(put,x,y,z,angle)
+    return (g,mat,u,v,...rest)=>emit(g,v<=.15?paving.underfoot(mat):mat,u,v,...rest)
+  }
   const cleats=join(Array.from({length:9},(_,i)=>cube.clone().scale(2.84,.02,.18).translate(0,.017,(i-4)*7.6/9)))
   const rib=tube([[0,0,0],[.821,-.178,0],[1.362,-.547,.151],[1.629,-1.331,.054],[1.342,-2.416,.212],[.887,-2.879,.383]],.091,6,17)
   for(const zone of layout.zones.values()){
@@ -181,17 +232,31 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
       return result
     }
     const across=strip('i'),along=strip('j')
-    const cross=across.length>along.length*1.22,aisle=cross?across:along
+    const cross=across.length>along.length*1.22&&id!==42&&id!==2,aisle=cross?across:along
     const trim=coldRooms.has(id)?ice:gold
     for(const t of aisle){
       const {x,z}=t,offset=cross?t.i-zone.i:t.j-zone.j
-      const p=front(put,x,h,z,cross?PI/2:0)
+      const p=tile(x,h,z,cross?PI/2:0)
       const protectedFloor=t===center&&(zone.type==='休息'||[27,30,59].includes(id))||layout.vintage.devices.some(g=>g.trigger===t)||t.sides.some(w=>w.port)
-      if(id===91)continue // The main cask road already has rails and drains.
+      if(id===91){
+        if(t===center)paving.floor(p,id,finish,true,false,false)
+        continue
+      }
+      paving.floor(p,id,finish,!offset,protectedFloor,coldRooms.has(id))
       if(finish==='deck'){
-        p(board,m.plain,0,0,0,1,1,1,offset%2?oak:0x643625)
-        for(const s of sides)p(cube,m.bronze,s*1.88,.041,0,.106,.021,7.6,brass)
+        if([72,85].includes(t.j)){
+          p(plane,m.carpet,0,.055,0,3.372,4.627,1,0xe99881,0,-PI/2)
+          for(const s of sides){
+            p(cube,m.bronze,1.577*s,.067,0,.041,.009,4.541,brass)
+            p(cube,m.bronze,0,.067,2.227*s,3.136,.009,.039,brass)
+            p(k.vineCrest,m.bronze,0,.073,s*.39,.746,1.112,.03,gold,0,-PI/2,s<0?0:PI)
+          }
+        }
       }else if(finish==='track'){
+        if(id===0)for(const s of sides){
+          p(plane,m.carpet,s*2.466,.016,0,1.616,7.6,1,0xce816c,0,-PI/2)
+          for(const u of [1.747,3.187])p(cube,m.bronze,s*u,.025,0,.028,.012,7.6,brass)
+        }
         if(protectedFloor)continue
         p(cleats,m.plain,0,0,0,1,1,1,dark)
         for(const s of sides){
@@ -204,14 +269,14 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
           p(cube,m.bronze,s*1.76,.056,0,.063,.016,7.6,teal)
         }
       }else{
-        const velvet=finish==='velvet',width=velvet?1.59:2.02
+        const velvet=finish==='velvet',width=velvet?2.89:2.317
         if(velvet&&!protectedFloor)p(plane,m.carpet,0,.015,0,width*2,7.6,1,0xf69b83,0,-PI/2)
         for(const s of sides){
-          if(finish==='edge')p(plane,m.carpet,s*2.29,.014,0,.78,7.6,1,0xc97669,0,-PI/2)
+          if(finish==='edge')p(plane,m.carpet,s*2.76,.014,0,1.44,7.6,1,0xc97669,0,-PI/2)
           for(const u of [width-.21,width-.13])p(cube,m.bronze,s*u,.024,0,.031,.009,7.6,trim)
           p(k.star,m.bronze,s*(width-.17),.033,0,.168,.27,.052,trim,0,-PI/2,0,38)
         }
-        if(!protectedFloor&&offset%3===0){
+        if(!protectedFloor&&offset&&offset%3===0){
           const crest=finish==='velvet'||finish==='moon'
           if(!crest){
             p(k.star,m.bronze,0,.034,0,.688,.994,.049,trim,0,-PI/2,0,39)
@@ -223,17 +288,13 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
             for(const s of sides)p(k.vineCrest,m.bronze,0,.033,s*1.05,.49,.98,.036,brass,0,-PI/2,s>0?PI:0,24)
           }
         }
-        if(finish==='ice'){
-          p(plane,m.edge,0,.014,0,3.45,7.6,1,ice,0,-PI/2)
-          for(let j=0;j<7;j++)p(cube,m.glow,.64*sin(j*4),.024,j-3,.032,.008,1.6,0x619da7,j%2?.78:-.82,0,0,32)
-        }
       }
       if(t.open)continue
       const station=Math.abs(offset)%3===0
       if(station&&id!==63){
         const textile=finish==='velvet'||id===1||id===2
-        const freezes=[44,70,75,76,77,78,79,80,81].includes(id)
-        const wineTrade=[5,8,10,18,20,22,28,39,41,46,50,96,99,100].includes(id)
+        const freezes=[44,70,75,76,77,79,80].includes(id)
+        const wineTrade=[5,8,10,18,20,22,28,39,41,46,50,78,81,96,99,100].includes(id)
         const copper=[12,13,19,21,25,38,52,56,57,58,60,61,62,64,66,69,71,72,87].includes(id)
         if(textile)chandelier(x,h+5.74,z,1.26)
         const beam=textile||freezes||wineTrade||copper||id===14||id===37||id===68
@@ -254,10 +315,10 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
               }
             }else if(copper){
               const u=s*2.652
-              p(drum,m.bronze,u,5.879,0,.268,2.081,.268,brass)
-              for(const y of [5.029,6.323])p(drum,m.bronze,u,y,0,.351,.112,.343,iron)
-              p(k.lampBell,m.bronze,u,4.471,0,1.817,1.621,1.817,brass,0,0,0,30)
-              p(disc,m.glow,u,4.462,0,.524,.524,1,coldRooms.has(id)?ice:0xffb958,0,PI/2,0,39)
+              p(drum,m.bronze,u,6.392,0,.217,1.125,.217,brass)
+              for(const y of [6.096,6.635])p(drum,m.bronze,u,y,0,.291,.108,.292,iron)
+              p(k.lampBell,m.bronze,u,5.539,0,1.431,1.483,1.431,brass,0,0,0,30)
+              p(disc,m.glow,u,5.536,0,.411,.411,1,coldRooms.has(id)?ice:0xffb958,0,PI/2,0,39)
             }else if(wineTrade){
               p(cube,m.plain,u,4.773,0,.987,.132,.59,oak)
               for(const v of sides)p(shaft,m.bronze,u+.446*v,5.831,0,.023,2.091,.023,brass,0,0,0,43)
@@ -268,7 +329,7 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
             }
           }
         }
-      }else if(Math.abs(offset)%3===1){
+      }else if(Math.abs(offset)%3===1&&!t.sides.some(e=>e.nx&&cross||e.nz&&!cross)){
         p(shaft,m.bronze,0,8.23,0,.033,4.88,.033,iron,0,0,0,54)
         p(k.lampBell,m.bronze,0,5.68,0,1.87,1.29,1.87,brass,0,0,0,34)
         p(disc,m.glow,0,5.665,0,.49,.49,1,coldRooms.has(id)?ice:0xffb363,0,PI/2,0,54)
@@ -304,6 +365,57 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
     }
   }
 
+  // Continuous runners under the two rows of long counting tables.
+  const tax=layout.zones.get(2)
+  for(const s of sides){
+    const p=tile(tax.x+(s-.5)*7.6,tax.h,tax.z+3.8)
+    p(plane,m.carpet,0,.013,0,5.128,21.982,1,0xe99788,0,-PI/2)
+    for(const v of sides){
+      for(const x of [2.176,2.411])p(cube,m.bronze,v*x,.024,0,.043,.012,21.381,brass)
+      p(cube,m.bronze,0,.024,v*10.697,4.879,.013,.047,brass)
+      p(k.vineCrest,m.bronze,0,.036,v*9.831,.478,.694,.03,gold,0,-PI/2,v<0?0:PI)
+    }
+  }
+  // The north serving line and the tied-back south door meet the original
+  // east-west carpet at the dining tables. Keep the rest seal uncovered.
+  for(const t of layout.zones.get(1).cells){
+    if(t.j<5||t.j>10)continue
+    if(t.j===8){
+      if(t.i===-7){
+        const p=tile(t.x,t.h,t.z,PI/2)
+        for(const s of sides){
+          p(k.vineCrest,m.bronze,0,.034,s*.59,.822,1.106,.031,gold,0,-PI/2,s<0?0:PI)
+          for(const u of sides){
+            p(k.volute,m.bronze,u*.571,.038,.498*s,.528,.639,.031,brass,0,-PI/2,.751*u*s+(s<0?PI:0))
+            p(k.star,m.bronze,u*1.516,.041,s*1.361,.137,.227,.031,gold,0,-PI/2)
+          }
+        }
+        p(k.crownMark,m.bronze,0,.043,.062,.414,.341,.03,gold,0,-PI/2,PI)
+      }
+      if(t.i!==1&&t.i!==2)continue
+      const p=tile(t.x,t.h,t.z),s=t.i===1?1:-1
+      p(plane,m.carpet,0,.02,s*3.265,3.53,1.07,1,0xfdb194,0,-PI/2)
+      for(const u of sides)p(cube,m.bronze,u*1.627,.032,s*3.265,.077,.016,1.07,gold)
+      continue
+    }
+    if(t.i!==(t.j<8?1:2))continue
+    const p=tile(t.x,t.h,t.z)
+    p(plane,m.carpet,0,.021,0,3.53,7.6,1,0xfdb194,0,-PI/2)
+    for(const s of sides){
+      for(const x of [1.566,1.666])p(cube,m.bronze,s*x,.029,0,.041,.007,7.601,gold)
+      for(let j=-4;j<=4;j++){
+        const z=j*.833
+        p(k.star,m.bronze,s*1.477,.036,z,.086,.157,.027,brass,0,-PI/2,.217*j,32)
+      }
+      p(k.vineCrest,m.bronze,0,.034,s*.833,.496,.757,.03,brass,0,-PI/2,s<0?0:PI)
+      for(const k2 of sides){
+        p(k.volute,m.bronze,.493*k2,.037,.51*s,.388,.553,.026,brass,0,-PI/2,.78*k2*s+(s<0?PI:0),37)
+        p(k.moonLeaf,m.bronze,.888*k2,.036,.842*s,.268,.527,.031,gold,0,-PI/2,k2*s*.984,37)
+      }
+    }
+    p(k.dialRim,m.bronze,0,.035,0,.497,.497,.061,brass,0,-PI/2)
+    p(k.star,m.bronze,0,.038,0,.374,.432,.034,gold,0,-PI/2)
+  }
   // The condenser's annular feed and the bridge gantries span the walking
   // line overhead. Their supports bear on the vault and the existing rails.
   const condenser=layout.zones.get(63)
@@ -319,6 +431,19 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
   for(const t of bridge.cells)if([72,85].includes(t.j)){
     const gate=front(put,t.x,t.h,t.z)
     gate(cube,m.plain,0,6.47,0,7.54,.48,.46,dark)
+    for(const a of [0,PI]){
+      const arch=front(put,t.x,t.h,t.z,a)
+      arch(k.pennon,m.cloth,0,4.753,.278,.981,1.809,.451,wine)
+      arch(k.moon,m.bronze,0,5.931,.457,.468,.468,.042,gold,0,0,.916,58)
+      arch(k.vineCrest,m.bronze,0,5.213,.477,.206,.298,.041,gold,0,0,0,49)
+      for(const s of sides){
+        arch(cube,m.bronze,1.972*s,6.48,.268,2.856,.083,.059,brass)
+        for(let j=0;j<4;j++)arch(k.moonLeaf,m.bronze,s*(1.22+j*.468),6.476,.337,.136,.189,.043,gold,0,0,s*.622,41)
+        arch(k.lampBell,m.bronze,2.356*s,4.794,.289,.939,.991,.927,brass)
+        arch(k.garnet,m.glow,2.356*s,4.57,.292,.132,.41,.127,0xffb96b)
+        arch(shaft,m.bronze,2.356*s,5.676,.303,.026,1.211,.026,brass)
+      }
+    }
     for(const s of sides){
       gate(cube,m.plain,s*3.67,3.61,0,.24,5.81,.29,oak)
       gate(cube,m.plain,s*2.98,5.62,0,.19,1.92,.22,oak,0,0,s*.78)
@@ -329,188 +454,17 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
 }
 
 
-// Keep the service runs on the perimeter. The two bays beside a principal
-// fitting follow that trade, with shorter runs on the longer side walls.
-function serviceBays({layout,put,kit:k,m,cube,drum,flame,lanterns},faces){
-  const main=new Map(),busy=new Set(layout.vintage.devices.map(g=>g.trigger))
-  for(const wall of faces.values())for(const f of wall.values()){
-    if(f.primary)main.set(f.id,f)
-    busy.add(f.t)
-  }
-  const caskHead=join(sides.map(s=>drum.clone().scale(.715,.871,.715).rotateX(PI/2).translate(s*.811,.884,0)))
-  const caskBand=join(sides.map(s=>drum.clone().scale(.746,.092,.746).rotateX(PI/2).translate(s*.811,.884,.36)))
-  const lamps=join(Array.from({length:7},(_,j)=>drum.clone().scale(.059,.34+.081*(j%3),.059).translate((j-3)*.33,.19+.041*(j%3),0)))
-  const bottles=join(Array.from({length:7},(_,j)=>[
-    drum.clone().scale(.117,.418,.117).translate((j-3)*.342,.217,0),
-    drum.clone().scale(.052,.216,.052).translate((j-3)*.342,.51,0)
-  ]).flat())
-  const iceStore=join(Array.from({length:4},(_,j)=>k.slab.clone().scale(.718,.471,.68).translate((j-1.5)*.739,.238,0)))
-  const oakEnds=join(Array.from({length:4},(_,j)=>cube.clone().scale(3.12-.122*(j%2),.19,.78).translate(0,.118+j*.205,0)))
-  const shelves=join([-.48,.49].map(y=>cube.clone().scale(3.257,.121,.857).translate(0,y,0)))
-  const bales=join(sides.map(s=>cube.clone().scale(.196,1.832,.861).translate(1.596*s,.98,0)))
-  const panel=join(Array.from({length:6},(_,j)=>cube.clone().scale(.513,1.668,.127).translate((j-2.5)*.521,.971,0)))
-  const tally=join(Array.from({length:7},(_,j)=>cube.clone().scale(.142,.163,.028).translate((j-3)*.342,.25,.118)))
-  const {devices}=layout.vintage
-  return (w,t)=>{
-    if(w.open||w.stair||w.port||busy.has(t)||t.step||t===t.zone.center||t.sides.some(e=>e.door||e.port))return
-    const {id,i,j,h}=t,f=main.get(id)
-    const sign=w.cell===t?-1:1,dx=w.nx*sign,dz=w.nz*sign
-    const along=(i-f.t.i)*dz+(j-f.t.j)*dx
-    const adjacent=dx===f.dx&&dz===f.dz&&Math.abs(along)===1&&(dx?w.x===f.x:w.z===f.z)
-    const n=Math.abs((dx?j:i)+3*id+dx+dz)
-    if(!adjacent&&(n%4||id===91||t.open))return
-    if(devices.some(g=>g.trigger.id===id&&Math.hypot(g.trigger.x-t.x,g.trigger.z-t.z)<8))return
-    busy.add(t)
-    const {x,z}=w,u=adjacent?-Math.sign(along)*.738:0
-    const p=front(put,x,h,z,Math.atan2(dx,dz))
-    const trim=coldRooms.has(id)?ice:gold
-    const flank=adjacent?f.model:rooms[id][dx?(dx<0?3:5):dz>0?2:4]
-    const candle=['wax','wick','cup','seal','blood','crown','keys','flute'].includes(flank)
-    const tools=['tools','timber','hoop','nails','screw','blades','saw','hoist','rope','crane','fan','bellows'].includes(flank)
-    const pipes=['tank','still','pipes','tide','wheel','siphon','coil','funnel','sieve','dragon','prism'].includes(flank)
-    const frozen=['frost','icefall','fish'].includes(flank)||tools&&coldRooms.has(id)
-    const cloth=flank==='robe'||flank==='seat'
-    const stock=flank==='cask'||flank==='smoke'||flank==='jars'||flank==='ribs'
-    const far=adjacent?Math.max(48,f.range):36
-    const part=(g,mat,a,b,c,tint,d=far)=>p(g,mat,u+a,b,c,1,1,1,tint,0,0,0,d)
-    const wood=(a,b,c,W,H,D,tint=oak)=>p(cube,m.plain,u+a,b,c,W,H,D,tint,0,0,0,far)
-    p(k.slab,m.edge,u,.094,.842,3.912,.193,1.056,stone,0,0,0,far)
-    if(stock){
-      for(const y of [.138,1.752]){
-        wood(0,y,.846,3.66,.18,.982,dark)
-        part(caskHead,m.plain,0,y,.85,oak)
-        part(caskBand,m.bronze,0,y,.85,brass)
-        for(const s of sides)p(k.crownMark,m.bronze,u+s*.811,y+.911,1.302,.24,.207,.04,gold,0,0,0,24)
-      }
-      part(bales,m.plain,0,.11,.819,dark)
-      part(bales,m.plain,0,1.713,.819,dark)
-      wood(0,3.392,.866,3.73,.165,1.016)
-    }else if(pipes){
-      for(let i=-2;i<=2;i++){
-        const h=3.02-.364*Math.abs(i)
-        p(drum,m.bronze,u+i*.569,.193+h/2,.826,.203,h,.217,i%2?brass:iron,0,0,0,far)
-        for(const y of [.397,h+.051])p(drum,m.bronze,u+i*.569,y,.826,.25,.142,.252,trim,0,0,0,26)
-      }
-      for(const y of [.693,1.411])wood(0,y,1.077,3.344,.157,.147,dark)
-    }else if(tools||frozen){
-      for(let i=0;i<(frozen?3:2);i++)part(frozen?iceStore:oakEnds,frozen?m.edge:m.plain,0,.202+(frozen?.489:.829)*i,.832,frozen?ice:i?oak:dark)
-      for(const s of sides)wood(s*1.112,.957,.828,.157,1.601,.842,iron)
-    }else{
-      part(bales,m.plain,0,.132,.807,dark)
-      part(panel,m.plain,0,.162,.539,dark)
-      part(shelves,m.plain,0,.719,.841,oak)
-      wood(0,2.058,.836,3.599,.169,.982)
-      if(cloth){
-        for(const i of [-1,0,1]){
-          p(k.pennon,m.cloth,u+i*.978,.36,1.016,.423,1.704,.671,wine,0,0,0,far)
-          p(k.star,m.bronze,u+i*.978,1.342,1.104,.122,.254,.121,trim,0,0,0,32)
-        }
-      }else for(const y of [.304,1.284]){
-        // Keep the stock visible for as long as the shelves at the end of an aisle.
-        part(candle?lamps:bottles,candle?m.plain:m.bronze,0,y,.929,candle?0xffedce:y<1?wine:0x317363)
-        if(!candle)part(tally,m.plain,0,y,.929,0xecd4ac,21)
-        else for(let j=-3;j<=3;j++)p(flame,m.glow,u+j*.33,y+.461+.081*((j+3)%3),.929,.033,.078,.036,0xffba56,0,0,0,24)
-      }
-    }
-    const height=stock||pipes?3.58:2.251
-    p(k.giltRib,m.bronze,u,.26,.541,2.139,5.797,.11,brass,0,0,0,far)
-    if(adjacent){
-      p(k.slit,m.glass,u,height,.364,.911,5.821-height,.035,ice,0,0,0,53)
-      p(k.tracery,m.edge,u,height,.408,.957,5.821-height,.064,stone,0,0,0,32)
-    }else{
-      p(k.pennon,m.cloth,u,height,.594,.544,5.584-height,.573,coldRooms.has(id)?teal:wine,0,0,0,far)
-      p(k.crownMark,m.bronze,u,4.643,.656,.272,.26,.062,trim,0,0,0,29)
-    }
-    const s=along<0?1:-1
-    wood(2.261*s,2.913,.731,.159,.166,.879)
-    p(k.lampBell,m.bronze,u+s*2.261,2.619,1.021,1.072,.821,1.062,brass,0,0,0,24)
-    p(flame,m.glow,u+s*2.261,2.385,1.021,.132,.309,.134,coldRooms.has(id)?0x7adcff:0xffc16f,0,0,0,42)
-    lanterns.push(V(x+dx*1.212+dz*(u+s*2.261),h+2.481,z+dz*1.212-dx*(u+s*2.261)))
-    layout.block(x+dx*.846+dz*u,z+dz*.846-dx*u,dx?.55:1.986,dx?1.986:.55,height).layer=h
-    return true
-  }
-}
-
-export function shops(parts){
-  const {layout,put,kit:k,m,cube,drum,lanterns}=parts
+export function shops(parts,furniture){
+  const {layout,put,drum,lanterns}=parts
   // The castle drops small pins at 19 m. Long stays and streams must
   // remain attached to their beams, buckets and spouts across the aisle.
   const shaft=drum.clone()
   const faces=shopFaces(layout),build=trades(parts,shaft)
-  const service=serviceBays(parts,faces)
-  aisles(parts,shaft)
+  const paving=inlays(furniture)
+  const fit=elevations(parts,faces,build,coldRooms,furniture,paving)
+  aisles(parts,shaft,paving)
   const landing=layout.zones.get(65).cells.find(t=>!t.step&&t.links.some(l=>l.to.id===65&&l.to.step))
   build({model:'guardian',primary:true},front(put,landing.x,landing.h,landing.z-3.8))
   lanterns.push(V(landing.x,landing.h+5.1,landing.z-1.31))
-  return (w,t)=>{
-    const f=faces.get(w)?.get(t)
-    if(!f)return service(w,t)
-    const {id,x,h,z,dx,dz,primary,model,range}=f
-    const r=Math.atan2(dx,dz),p=front(put,x,h,z,r)
-    const cold=coldRooms.has(id)
-    const trim=cold?ice:gold,cloth=cold?teal:wine
-    const ceremonial=['seal','cup','blood','robe','crown','flute','seat','scale','feast','rule'].includes(model)
-    const works=['crane','hoist','screw','smoke','blades','saw','timber','tools','nails','hoop','rope','cask','bellows'].includes(model)
-    const flags=ceremonial||primary&&[0,15,20,39,41,47,65,78,91,97,99,100].includes(id)
-    if(!w.open){
-      // A tall niche, with carved mouldings kept in front of the actual masonry.
-      if(flags)p(k.ogive,m.plain,0,.22,.334,3.14,7.6,.034,cold?0x284751:0x4c2130,0,0,0,Math.max(61,range))
-      p(k.archivolt,m.edge,0,.22,.53,3.11,7.53,.24,stone,0,0,0,Math.max(66,range))
-      p(k.giltRib,m.bronze,0,.22,.56,3.07,7.49,.09,brass,0,0,0,Math.max(54,range))
-      const glass=cold||['chart','scale','seat','still','feast','tide','wax','flute','wine','taps','cup','jaw'].includes(model)
-      if(glass){
-        for(const s of sides){
-          const u=1.63*s
-          p(k.slit,m.glass,u,3.17,.371,.7,3.59,.024,ice,0,0,0,Math.max(49,range))
-          p(k.tracery,m.edge,u,3.17,.405,.743,3.6,.04,stone,0,0,0,26)
-          p(k.archivolt,m.edge,u,3.17,.47,.76,3.61,.12,stone,0,0,0,Math.max(43,range))
-        }
-      }
-      if(flags){
-        p(k.moon,m.bronze,0,6.49,.433,.53,.53,.13,trim,0,0,.79,48)
-        p(k.star,m.bronze,.156,6.57,.476,.105,.19,.125,trim,0,0,0,35)
-        p(k.vineCrest,m.bronze,0,5.38,.42,.76,.69,.036,brass,0,0,0,33)
-      }
-      if(works){
-        p(cube,m.plain,0,5.193,.842,6.027,.249,.339,dark)
-        for(const s of sides){
-          p(cube,m.plain,s*2.331,4.579,.754,.211,1.771,.246,oak,0,0,s*.764)
-          p(cube,m.bronze,s*2.716,5.197,.842,.239,.297,.373,brass)
-        }
-      }else if(!flags){
-        p(k.slit,m.glass,0,4.739,.397,.666,2.481,.027,ice,0,0,0,48)
-        p(k.tracery,m.edge,0,4.739,.427,.671,2.503,.038,stone,0,0,0,32)
-        p(k.giltRib,m.bronze,0,4.739,.473,.69,2.477,.047,brass,0,0,0,33)
-      }
-      for(const s of sides){
-        const u=2.86*s
-        p(k.clusteredPier,m.edge,u,0,.52,.22,5.48,.23,stone,0,0,0,49)
-        for(const y of [.17,4.97,5.32])p(cube,m.bronze,u,y+.073,.52,.535,.141,.546,brass,0,0,0,33)
-        if(flags){
-          p(cube,m.bronze,u,5.3,.81,1.03,.078,.083,gold)
-          p(k.pennon,m.bronze,u,2.06,.787,.443,3.24,.43,brass,0,0,0,39)
-          p(k.pennon,m.cloth,u,2.18,.82,.387,3.12,.43,cloth,0,0,0,56)
-          p(k.star,m.bronze,u,3.47,.87,.129,.244,.17,trim,0,0,0,34)
-          p(k.crownMark,m.bronze,u,4.14,.856,.235,.28,.044,trim,0,0,0,31)
-        }
-      }
-      if(primary){
-        p(shaft,m.bronze,0,8.43,1.83,.037,4.34,.037,iron,0,0,0,Math.max(46,range))
-        p(k.lampBell,m.bronze,0,5.99,1.83,1.77,1.39,1.77,brass,0,0,0,Math.max(39,range))
-        p(k.garnet,m.glow,0,5.71,1.83,.26,.43,.23,0xffdb85,0,0,0,Math.max(46,range))
-      }
-    }
-    const height=build(f,p)
-    for(const s of sides){
-      const u=2.25*s,y=ceremonial?3.64:works?2.827:2.47
-      p(cube,m.bronze,u,y+.34,1.06,.106,.107,.79,brass,0,0,0,35)
-      p(k.lampBell,m.bronze,u,y+.14,1.39,.72,.72,.72,brass,0,0,0,38)
-      p(k.garnet,m.glow,u,y-.27,1.39,.149,.44,.15,cold?0x61e4fe:0xffb449,0,0,0,Math.max(44,range))
-      p(drum,m.bronze,u,y-.27,1.39,.213,.068,.213,brass,0,0,0,28)
-      for(const j of sides)p(drum,m.bronze,u+j*.165,y-.04,1.39,.021,.448,.021,iron,0,0,0,22)
-      if(primary||s===1)lanterns.push(V(x+dx*1.58+dz*u,h+y,z+dz*1.58-dx*u))
-    }
-    layout.block(x+dx*1.02,z+dz*1.02,dx?.81:2.52,dx?2.52:.81,height).layer=h
-    return true
-  }
+  return fit
 }

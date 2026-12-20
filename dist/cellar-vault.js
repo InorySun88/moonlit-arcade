@@ -1,10 +1,12 @@
 import {shops} from './cellar-shops.js'
+import {pierDress,lantern,pendant,stairHead,stairRail,stairBrace} from './cellar-arcade.js'
+import {stairRunner} from './cellar-inlay.js'
 import * as T from './vendor/three.js'
 import {PI,V,grid,join,random} from './geometry.js'
 
 const bay=7.6,half=3.8,sides=[-1,1]
 const brass=0xd09a54,iron=0x493d39,beam=0x5b3525,oak=0x855031,boot=0x514955
-const candle=new T.Color(5.1,1.82,.39),amber=new T.Color(1.49,.47,.11)
+const amber=new T.Color(1.49,.47,.11)
 const racks=[[-40,-39],[-36,-34],[-30,-28],[-25,-25]]
 const styles={
   old:{floor:0xc7b6a3,wall:0x958377,trim:0xc1aa91,metal:0xc98b45,wood:0x60311f},
@@ -28,7 +30,11 @@ function groins(){
     const k=u*u,a=bay*(k-.5),d=(v-.5)*.49
     return [a+d,profile(k)+Math.abs(d)*.58-.113,a-d]
   })
-  return {skin,rib}
+  const trim=grid(9,1,(u,v)=>{
+    const k=u*u,a=bay*(k-.5),d=(v-.5)*.087
+    return [a+d,profile(k)-.121,a-d]
+  })
+  return {skin,rib,trim}
 }
 
 // Splits follow the grain. The dark subfloor remains just below the seams
@@ -51,16 +57,80 @@ function duckboards(seed){
   return parts.map(join)
 }
 
-export function cellarVault(parts){
+// The ten moving lamp slots only cover the immediate foreground. Bake
+// diffuse spill into a small single-channel atlas when the hall is built.
+// Each tile owns both edges, so upstairs lights cannot leak down a shaft.
+function slate({layout,m,lanterns}){
+  const edge=12,columns=Math.ceil(Math.sqrt(layout.tiles.size)),size=edge*columns
+  const pixels=new Uint8Array(size*size),map=new T.DataTexture(pixels,size,size,T.RedFormat)
+  map.minFilter=map.magFilter=T.LinearFilter
+  const {defines,uniforms,vertexShader,fragmentShader,side}=m.floor
+  // Floor UVs are world-projected. Reuse the interpolator for the light map
+  // and store the texel origin in the integer part of each instance tint.
+  const material=new T.ShaderMaterial({
+    defines,side,uniforms:{...uniforms,spill:{value:map}},
+    vertexShader:vertexShader.replace('tint=instanceColor;','tint=fract(instanceColor);')
+      .replace('UV=uv;',`UV=(floor(instanceColor.rg)+.5+vec2(uv.x,1.-uv.y)*${edge-1}.)/${size}.;`),
+    fragmentShader:'uniform sampler2D spill;\n'+fragmentShader.replace('vec3 color=lit*albedo*ao+extra;',`
+      float amber=texture2D(spill,UV).r;
+      lit+=vec3(1.92,.86,.302)*amber;
+      extra+=vec3(.041,.014,.002)*amber*amber;
+      vec3 color=lit*albedo*ao+extra;
+    `)
+  })
+  material.addEventListener('dispose',()=>map.dispose())
+  const tiles=new Map(),key=(i,j)=>i+1024*j
+  let n=0
+  function tile(t,color){
+    const u=n%columns*edge,v=Math.floor(n/columns)*edge
+    n++
+    const k=key(Math.round(t.x/bay),Math.round(t.z/bay))
+    if(!tiles.has(k))tiles.set(k,[])
+    tiles.get(k).push({t,start:u+v*size})
+    const tint=new T.Color(color)
+    tint.r+=u;tint.g+=v
+    return tint
+  }
+  function bake(){
+    const step=bay/(edge-1)
+    for(const lamp of lanterns){
+      const x=Math.round(lamp.x/bay),z=Math.round(lamp.z/bay)
+      for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){
+        const near=tiles.get(key(i,j))
+        if(!near)continue
+        for(const {t,start} of near){
+          const height=lamp.y-t.h
+          if(height<.25||height>8.3)continue
+          const source=tiles.get(key(x,z))?.find(o=>o.t.h===t.h)
+          if(source&&source.t.id!==t.id)continue
+          const power=213/(.734+.051*height*height)
+          const a=t.x-half-lamp.x,b=t.z-half-lamp.z
+          for(let r=0;r<edge;r++)for(let c=0;c<edge;c++){
+            const d=1-((a+c*step)**2+(b+r*step)**2)/37
+            if(d<=0)continue
+            const p=start+r*size+c
+            pixels[p]=Math.min(255,pixels[p]+Math.round(d*d*d*power))
+          }
+        }
+      }
+    }
+    map.needsUpdate=true
+  }
+  return {material,tile,bake}
+}
+
+export function cellarVault(parts,furniture){
   const {layout,kit,m,put,box,plane,cube,arch,lanterns,flight}=parts
-  const shop=shops(parts)
-  const {skin,rib}=groins()
+  const floor=slate(parts)
+  const shop=shops(parts,furniture)
+  const cage=furniture.make('pier lantern',lantern),finery=furniture.make('shaft bands',pierDress)
+  const standard=furniture.make('pennant',pendant)
+  const {skin,rib,trim}=groins()
   const grille=join(Array.from({length:11},(_,i)=>new T.BoxGeometry(.058,.897,.071).translate(.64*(i-5),.558,0)))
   const bars=join([...Array.from({length:7},(_,i)=>new T.BoxGeometry(.041,1.89,.067).translate((i-3)*.26,.92,0)),
     ...sides.map(s=>new T.BoxGeometry(1.898,.083,.094).translate(0,.85+.51*s,0))])
   const downpipe=join([new T.CylinderGeometry(.155,.162,1,9).translate(0,.5,0),
     ...[.11,.42,.46,.84].map(v=>new T.CylinderGeometry(.212,.208,.017,10).translate(0,v,0))])
-  const lanternCage=join(sides.map(s=>new T.BoxGeometry(.035,.503,.041).translate(.149*s,0,0)))
   const sewer=join(Array.from({length:23},(_,i)=>new T.BoxGeometry(.431,.029,.082).translate(0,0,bay*(i-11)/23)))
   const bricks=join(sides.flatMap(s=>Array.from({length:8},(_,i)=>
     new T.BoxGeometry(.233,.045,.923).translate(.302*s,0,(i-3.5)*.95))))
@@ -83,10 +153,7 @@ export function cellarVault(parts){
   ])
   function lamp(x,y,z,yaw,hang=0){
     if(hang>0)box(x,y+.29+hang/2,z,.039,hang,.039,m.bronze,iron,yaw,43)
-    put(kit.lampBell,m.bronze,x,y+.239,z,.696,.848,.696,brass,yaw,0,0,32)
-    put(kit.lampBell,m.bronze,x,y-.239,z,.62,.639,.62,brass,yaw,PI,0,33)
-    put(kit.garnet,m.glow,x,y-.259,z,.147,.54,.159,candle,yaw,0,0,92)
-    put(lanternCage,m.bronze,x,y,z,1,1,1,iron,yaw,0,0,26)
+    put(cage,furniture.material,x,y,z,1,1,1,0xffffff,yaw,0,0,62)
     lanterns.push(V(x,y,z))
   }
   function rail({x,z,h,angle:r,cell}){
@@ -116,13 +183,11 @@ export function cellarVault(parts){
     box(px,h+H-.201,pz,1.14,.554,1.14,m.trim,style.trim,0,86)
     box(px,h+H-.59,pz,.936,.154,.936,m.bronze,style.metal,0,63)
     box(px,h+.937,pz,1.078,.136,1.078,m.bronze,style.metal,0,42)
+    put(finery,furniture.material,px,h,pz,1,H,1,style===styles.river?0xc0e6ff:0xffffff,0,0,0,33)
     if([1,2,4,7,11,19,26,29,31,33,39,42,44,45,46,47,54,64,65,66,77,84,86,96,99].includes(id)){
       const yaw=Math.atan2(t.zone.x-px,t.zone.z-pz)
       const a=px+.669*Math.sin(yaw),b=pz+.669*Math.cos(yaw)
-      const cloth=style===styles.river?0x297183:0x991839
-      box(a,h+6.717,b,2.102,.102,.121,m.bronze,brass,yaw,55)
-      put(kit.pennon,m.cloth,a,h+3.051,b,.913,3.694,1.089,cloth,yaw,0,0,54)
-      put(kit.crownMark,m.bronze,a+.078*Math.sin(yaw),h+5.36,b+.078*Math.cos(yaw),.452,.413,.131,brass,yaw,0,0,34)
+      put(standard,furniture.material,a,h+3.091,b,1.51,1.459,1,style===styles.river?0x78deff:0xffffff,yaw,0,0,46)
     }
     if(t.zone.kind==='old'||id===1||id===8){
       for(const r of [0,PI/2]){
@@ -139,6 +204,7 @@ export function cellarVault(parts){
     const r=i%2===0?(j%2===0?-PI/2:PI):(j%2===0?0:PI/2)
     put(skin,m.stone,x,h+H,z,1.001,R,1.001,style.wall,r,0,0,196)
     put(rib,m.edge,x,h+H,z,1,R,1,style.trim,r,0,0,86)
+    put(trim,m.bronze,x,h+H,z,1,R,1,style.metal,r,0,0,42)
     if(i%2===0&&j%2===0&&id!==91)pier(t)
     if(id===91&&j%2===0){
       box(x,h+15.649,z,7.614,.593,.61,m.plain,beam,0,149)
@@ -240,24 +306,21 @@ export function cellarVault(parts){
     if(wash(t)||t.b>=33)muck(t)
     else{
       box(x,h-.318,z,bay,.622,bay,m.stone,boot,0,221)
-      put(plane,m.floor,x,h,z,bay,bay,1,style.floor,0,-PI/2,0,207)
+      put(plane,floor.material,x,h,z,bay,bay,1,floor.tile(t,style.floor),0,-PI/2,0,207)
     }
     if(!t.open)ceiling(t)
     if(id===91){
       if(i===-32)cartway(x,h,z)
       if(i===-33||i===-31||i===-38||i===-26)drain(x,h,z,0)
     }
-    if(id===66&&j===60||id===1&&j===8)drain(x,h,z+2.419,PI/2)
+    if(id===66&&j===60)drain(x,h,z+2.419,PI/2)
     if(id===8&&i===1)drain(x+2.476,h,z,0)
     for(const {to:q} of t.links){
       if(q.step||q.id!==id||!q.open||t.open)continue
       lintel((x+q.x)*.5,h,(z+q.z)*.5,Math.atan2(q.x-x,q.z-z),cap(t)+.2)
     }
     // Rolling timbers let a barrel clear the rough caulking and drains.
-    if(id===1&&j===5||id===8&&i===-4){
-      const r=id===1?0:PI/2
-      for(const s of sides)box(x+s*Math.sin(r)*.558,h+.018,z+s*Math.cos(r)*.558,7.61,.061,.196,m.plain,oak,r,85)
-    }
+    if(id===8&&i===-4)for(const s of sides)box(x+s*.558,h+.018,z,7.61,.061,.196,m.plain,oak,PI/2,85)
   }
   // Four rack islands have no walk cells, but share the cellar's main vault.
   const store=layout.zones.get(91)
@@ -279,17 +342,69 @@ export function cellarVault(parts){
     }
   }
 
-  for(const s of layout.steps)flight(s)
+  // The top of the inclined backing must pass below the last edge of
+  // every horizontal tread. Its vertical thickness changes with the slope.
+  for(const s of layout.steps){
+    const {x,z,dx,dz,h,base,length,angle}=s
+    flight({...s,large:false})
+    const slope=Math.atan2(h-base,length),depth=.38/Math.cos(slope)
+    put(cube,m.stone,x-dx*length/2,(base+h-depth)/2-.029,z-dz*length/2,
+      bay+.13,.38,length/Math.cos(slope)+.05,0xa29c9a,angle,-slope,0,255)
+  }
+  const portal=furniture.make('stair arch',stairHead)
+  const truss=furniture.make('stair brace',stairBrace)
+  const carpet=furniture.underfoot(furniture.material)
   for(const t of layout.tiles.values()){
-    if(!t.step||t.open)continue
-    const {x,h,z,step:s}=t
-    const slope=Math.atan2(s.h-s.base,s.length)
-    put(cube,m.stone,x,h+9.63,z,7.75,.57,bay/Math.cos(slope)+.09,0x8c8380,s.angle,-slope,0,175)
-    for(const {to:q,gate} of t.links)if(!gate&&(!q.step||q.open))lintel((x+q.x)*.5,q.step?(t.h+q.h)/2:q.h,(z+q.z)*.5,s.angle,Math.max(cap(q),11)+.3)
+    if(!t.step)continue
+    const {x,h,z,step:s,zone:{kind}}=t
     const row=Math.round(((s.x-x)*s.dx+(s.z-z)*s.dz)/bay-.5)
+    if(!row){
+      const runner=furniture.make('stair runner '+kind,b=>stairRunner(b,kind))
+      const tread=s.length/s.count
+      for(let i=0;i<s.count;i+=7){
+        const d=s.length-(i+3.5)*tread
+        put(runner,carpet,s.x-d*s.dx,s.base+i*.16,s.z-d*s.dz,1,1,tread,0xffffff,s.angle,0,0,57)
+      }
+    }
+    const slope=Math.atan2(s.h-s.base,s.length)
+    const trim=kind==='river'?0x95daed:0xffffff
+    const pitch=(bay*s.count/s.length).toFixed(2)
+    const rail=furniture.make('stair rail '+pitch+(t.open?' open':''),b=>stairRail(b,slope,t.open))
+    put(rail,furniture.material,x,h,z,1,1,1,trim,s.angle,0,0,51)
+    if(t.open){
+      for(const w of t.sides){
+        if(w.door)continue
+        const {x:a,z:b,nx,nz,angle}=w
+        if(w.open){
+          // Keep the void clear above the rail and carry the lantern on a shoe.
+          if(row%2===0){
+            box(a-nx*.292,h+1.276,b-nz*.292,.312,.264,.303,m.bronze,brass,angle,54)
+            lamp(a-nx*.234,h+1.689,b-nz*.234,angle)
+          }
+        }else{
+          if(row%2===0)put(standard,furniture.material,a-nx*.347,h+2.64,b-nz*.347,1.52,1.261,1,trim,angle+PI,0,0,53)
+          else{
+            box(a-nx*.481,h+3.092,b-nz*.481,.243,.141,.608,m.bronze,brass,angle,52)
+            lamp(a-nx*.729,h+3.454,b-nz*.729,angle+PI)
+          }
+        }
+      }
+      continue
+    }
+    put(cube,m.stone,x,h+9.63,z,7.75,.57,bay/Math.cos(slope)+.09,0x8c8380,s.angle,-slope,0,175)
+    for(const {to:q,gate} of t.links)if(!gate&&(!q.step||q.open)){
+      const u=(x+q.x)*.5,v=(z+q.z)*.5
+      lintel(u,q.step?(t.h+q.h)/2:q.h,v,s.angle,Math.max(cap(q),11)+.3)
+      if(q.step||q.id===65&&t.id===65)continue // Keep the dragon's own stone lintel.
+      put(portal,furniture.material,u,q.h,v,1,1,1,trim,s.angle+(q.h<h?PI:0),0,0,56)
+      for(const side of sides)lanterns.push(V(u+side*s.dz*2.627,q.h+3.299,v-side*s.dx*2.627))
+    }
     if(row%2===0){
       box(x,h+7.09,z,7.618,.481,.417,m.plain,beam,s.angle,87)
       const side=row%4===0?1:-1
+      put(truss,furniture.material,x,h,z,1,1,1,trim,s.angle,0,0,53)
+      put(standard,furniture.material,x-side*s.dz*3.458+1.597*s.dx,h+3.411,z+side*s.dx*3.458+1.597*s.dz,
+        1.236,1.081,1,trim,s.angle+side*PI/2,0,0,36)
       lamp(x+side*s.dz*2.94,h+3.16,z-side*s.dx*2.94,s.angle,3.54)
     }
   }
@@ -340,4 +455,5 @@ export function cellarVault(parts){
       }
     }
   }
+  return floor.bake
 }

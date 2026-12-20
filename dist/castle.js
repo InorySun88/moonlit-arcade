@@ -51,7 +51,7 @@ const blue=0xb0c3da, pale=0xd5d7de,gray=0xa29c9a,iron=0x473b38,brass=0xad7944,eb
 const yaw=new T.Euler(0,0,0,'YXZ'),quat=new T.Quaternion(),normal=V()
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
-  const avenue=region<=1||!!layout.survey,interior=layout.chapel||layout.survey?.plan
+  const avenue=region<=1||!!layout.survey,interior=layout.chapel||layout.survey?.plan||layout.vintage
   const rand=random(747+region*101),{surfaces:m,U}=lights, batches=[],byGeometry=new Map(),palette=new Map(),lanterns=[],flames=[],beamSites=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rock=new T.DodecahedronGeometry(1,0),drum=new T.CylinderGeometry(1,1,1,10)
@@ -82,6 +82,9 @@ export function buildCastle(scene,layout,kit,lights){
     [vault,grid(4,4,(u,v)=>[(u-.5)*span,3.1*sqrt(1-min((u*2-1)**2,(v*2-1)**2)),(v-.5)*span])]])
   let arena=false,city=false
   const cells=new Map(),cellSize=13
+  // Test the cellar's dense runs of furniture against both the main
+  // and reflected frusta just beyond the nearest bay.
+  const nearParts=layout.vintage?9:interior?11:region?38:7
   const bounds=new T.Box3(),frustum=new T.Frustum(),viewMatrix=new T.Matrix4(),sphere=new T.Sphere()
   if(avenue){
     proxies.set(ring,new T.RingGeometry(.968,1.032,32))
@@ -338,6 +341,7 @@ export function buildCastle(scene,layout,kit,lights){
     avenueBackdrop(parts,0)
     city=false
   }else if(layout.vintage){
+    parts.proxies=proxies
     city=true
     skyline({...parts,layout:layout.avenue,underground:true})
     city=false
@@ -900,7 +904,7 @@ export function buildCastle(scene,layout,kit,lights){
       for(const part of cell.parts){
         const d2=(part.x-pos.x)**2+(part.z-pos.z)**2+.82*(part.y-pos.y)**2
         if(d2>part.range2)continue
-        if(view&&d2>(part.radius+(interior?11:region?38:7))**2){
+        if(view&&d2>(part.radius+nearParts)**2){
           sphere.center.set(part.x,part.y,part.z)
           sphere.radius=part.radius+3+sqrt(d2)*.05
           if(!visible(plane))continue

@@ -69,6 +69,15 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},
       leaf(drum,m.plain,0,.092,p,r*.91,.018,r*.91,claret)
       leaf(ring,m.glow,0,.104,p,r*.846,r*.846,.45,copper,0,0,PI/2)
       if(!j){
+        // The inlays fold down with the deck. Keep them below the jewel.
+        for(let k=0;k<32;k++){
+          const a=k*tau/32
+          leaf(cube,m.bronze,1.557*sin(a),.116,p+1.557*cos(a),.041,.025,k%4?.146:.286,brass,0,a)
+        }
+        for(const s of sides){
+          leaf(kit.vineCrest,m.bronze,0,.102,p+2.402*s,.741,1.714,.046,brass,0,s===1?PI:0,-PI/2)
+          for(const t of sides)leaf(kit.star,m.bronze,2.334*s,.104,p+1.358*t,.256,.471,.093,brass,0,0,-PI/2)
+        }
         leaf(kit.moon,m.glow,0,.118,p,1.325,1.325,.163,honey,0,0,PI/2)
         leaf(kit.garnet,m.glow,.469,.123,p-.643,.467,1.42,.04,wine,0,0,PI/2)
       }else leaf(kit.garnet,m.glow,0,.123,p-.6,.338,1.2,.04,wine,0,0,PI/2)
@@ -191,15 +200,20 @@ export function rift(parts){
     const low=tiles.filter(t=>t.open==='rift'||t.open==='well')
     for(const w of layout.walls){
       const {cell,x,z,h,angle,nx,nz,open}=w
+      if(!open||cell.step)continue
+      // The far side of a parapet may also line a descending flight.
+      // Keep the front at the same depth and recess only the backing.
+      const neighbour=layout.at(cell.x+nx*bay,cell.z+nz*bay,h)
+      const stair=neighbour?.step&&Math.abs(neighbour.h-h)<12
       if(open==='sky'){
         // The overhead oval can be larger than the viewing gallery.
         // Retain the stone vault below with a sill low enough to see out.
         const q=front(put,x,h,z,angle+PI)
         const H=cell.id===27&&nx>0?6.54:Math.max(8,-h-5)
-        q(cube,m.stone,0,H/2-1.1,-.48,bay+.04,H+2.2,.75,lead,0,0,0,157)
+        q(cube,m.stone,0,H/2-1.1,stair?-.18:-.48,bay+.04,H+2.2,stair?.15:.75,lead,0,0,0,157)
         q(cube,m.edge,0,H,-.42,bay+.09,.35,1.04,ash,0,0,0,126)
-        q(cube,m.plain,0,1.63,-.37,bay+.07,.21,.977,oak,0,0,0,93)
-        q(kit.clusteredPier,m.edge,-3.64,0,-.19,.36,H,.38,ash,0,0,0,101)
+        q(cube,m.plain,0,1.63,stair?-.07:-.37,bay+.07,.21,stair?.377:.977,oak,0,0,0,93)
+        q(kit.clusteredPier,m.edge,-3.64,0,stair?-.032:-.19,.36,H,stair?.222:.38,ash,0,0,0,101)
         // Keep the carved recess below the surveyed skyline and behind the
         // handrail, including the low east parapet facing the chapel.
         const rise=H-2.55,y=1.77+rise*.426,n=Math.abs(cell.i+cell.j)
@@ -237,7 +251,7 @@ export function rift(parts){
         }
         continue
       }
-      if((open!=='well'&&open!=='rift')||cell.step||cell.id===6)continue
+      if((open!=='well'&&open!=='rift')||cell.id===6)continue
       const q=front(put,x,h,z,angle)
       q(apron,m.plain,0,0,0,1,1,1,oak,0,0,0,132)
       q(cube,m.bronze,0,-.633,.202,bay,.148,.09,bronze,0,0,0,101)
@@ -252,8 +266,9 @@ export function rift(parts){
         }
       }
       if(open==='well'&&cell.b<30){
-        q(drum,m.bronze,0,-1.16,.41,.213,bay,.213,0xcf7643,0,0,PI/2,111)
-        for(const s of sides)q(drum,m.bronze,s*2.42,-1.16,.41,.28,.172,.28,gilt,0,0,PI/2,88)
+        const offset=stair?-.134:.41,level=stair?-1.349:-1.16
+        q(drum,m.bronze,0,level,offset,.213,bay,.213,0xcf7643,0,0,PI/2,111)
+        for(const s of sides)q(drum,m.bronze,s*2.42,level,offset,.28,.172,.28,gilt,0,0,PI/2,88)
       }
     }
   }

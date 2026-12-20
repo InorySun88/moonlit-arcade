@@ -101,21 +101,22 @@ const reloaded=fixture();reloaded.enter(1,2)
 assert(!reloaded.seen(reloaded.spot(2,3))&&reloaded.seen(reloaded.spot(2,1)))
 assert.deepEqual(reloaded.spot(2,1),spot(2,1),'anchor changed on reload')
 f.enter(1,3);assert(!group.visible,'adjacent room behind a solid wall, not its real doorway')
-f.enter(450,1);const upper=spot(92,2)
-assert(Math.hypot(upper.x-cell(450,1).x,upper.z-cell(450,1).z)<4)
-assert(Math.abs(upper.y-cell(450,1).h)>30&&!f.seen(upper),'stacked deck leak')
+const below=f.enter(12,5),upper=spot(22,3)
+assert(Math.hypot(upper.x-below.x,upper.z-below.z)<4)
+assert(upper.y-below.y>30&&!f.seen(upper),'stacked deck leak')
 f.enter(0,1);assert(!group.visible,'outside short field range')
 
-// 酒商便门 is physically a wall until its authored latch opens; exercise the
+// 泄雨闸 is physically a wall until its authored latch opens; exercise the
 // actual interaction on its trigger. No movement required for re-evaluation.
-const gate=map.curtain.seals.find(g=>g.trigger.id===449&&g.back.id===38)
+const gate=map.curtain.seals.find(g=>g.trigger.id===886&&g.back.id===897)
 assert(gate&&!gate.open)
-const near={x:20.55,y:0,z:-348.7},target=spot(38,1)
+const near=pos(gate.trigger),target=spot(897,2)
 assert.equal(map.at(near.x,near.z,near.y),gate.trigger)
 trip.enter(near,0);f.paint(near,10);assert(!f.seen(target))
 assert(trip.interact().ok&&gate.open);f.paint(near,10.1)
 assert(f.seen(target),'newly opened door should admit this chest through the real aperture')
-const side={...near,z:near.z+1}
+const side={...near,x:near.x+1.5}
+assert(map.clear(side.x,side.z,.43,0,side.y))
 assert.equal(map.at(side.x,side.z,side.y),gate.trigger)
 f.paint(side,10.3);assert(!f.seen(target),'peeking through the wall beside an open latch')
 

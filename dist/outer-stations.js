@@ -451,9 +451,9 @@ export const stations={
   479: 'runner banquet1S chart6N seal9E banquet2S chart5S', // 领酒台
   480: 'drop portcullis0E winch2W cask1E', // 猩红酒窖·配重闸
   481: 'path cask0W arrow9N lantern3S cask8N arrow1S lantern5N', // 引桶连廊
-  482: 'sun brazier1E chimney10W alcove3E brazier11N chimney2W', // 炭灰隧
+  482: 'sun brazier1E chimney10W alcove3E brazier11N chimney2W kindling6W', // 炭灰隧
   483: 'path rope0S rib10N hook2E rope6W rib3W hook9N', // 绳结柱
-  484: 'path chain1W ruin2W winch0W', // 断链间
+  484: 'path snapped1W ruin2W winch0W', // 断链间
   485: 'path barricade1W portcullis2E cask1E', // 滚木落闸
   486: 'moon coffer9E crystal0S seal7N coffer3S crystal5N seal2S', // 盐封匣
   487: 'gust beast1W feather1N horn1E', // 鸦舌台
@@ -942,4 +942,10 @@ export const spacing={
   478:{chart:wide,bottles:wide,arrow:wide},
   479:{chart:wide,banquet:monument,seal:wide},
   480:{cask:work,portcullis:wide,winch:wide},
+  481:{cask:monument,arrow:wide,lantern:wide},
+  482:{brazier:monument,chimney:work,alcove:wide,kindling:{...work,width:2.718,u:2.162}},
+  483:{'2E':{...work,u:-1.017},rope:wide,rib:wide,hook:wide},
+  484:{snapped:wide,ruin:work,winch:wide},
+  485:{barricade:wide,portcullis:wide,cask:monument},
+  486:{'9E':{...work,u:1.17},crystal:monument,coffer:monument,seal:wide},
 }

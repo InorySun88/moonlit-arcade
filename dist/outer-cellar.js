@@ -756,7 +756,7 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
   }
   for(const id of [439,440,441,442,443,444,445,446,447,448,461,462,463,465,486]){
     const bays=wallBays(id)
-    if(id!==486)ribs(id,id!==462&&id!==463)
+    ribs(id,id!==462&&id!==463)
     for(const [j,p] of bays.entries()){
       if(j%3)continue
       const k=id===447||id===444?1.287:.867
@@ -778,7 +778,7 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
     }
   }
   for(const id of [452,453,454,455,456,457,458,459,460,466,467,469,470,474,475,477,481,482,483,484,485]){
-    if(id<=477)ribs(id,false)
+    ribs(id,false)
     const bays=wallBays(id)
     for(const [j,p] of bays.entries()){
       if((j+id)%2)continue

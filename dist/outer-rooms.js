@@ -32,7 +32,7 @@ const surrounds={
   spring:['well','basin','font','gutter','spillway','funnel','pump','bucket','gargoyle','regulator'],
   trellis:['rose','bower','fan','loom','torn','portrait','frame'],
   gallery:['shelf','damp','chart','scroll','coffer','bench','tablet','hearth','rubbing','volute'],
-  rig:['winch','wheel','flywheel','chain','rope','rigging','anvil','bellows','forge','waxpot','kiln','hook','shutter','stained','lock','hatch','chimney','kindling']
+  rig:['winch','wheel','flywheel','chain','snapped','rope','rigging','anvil','bellows','forge','waxpot','kiln','hook','shutter','stained','lock','hatch','chimney','kindling']
 }
 function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
   const frames=new Map(),amber=new T.Color(2.68,1.027,.292)
@@ -51,7 +51,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       const key=rooms.get(t.id).bays.get(slot)?.[0]
       // In the wine shafts a higher adjoining landing can share one solid
       // wall all the way up to the lower room's ceiling.
-      const cellar=t.id>=452&&t.id<=479&&t.zone.grotto||t.id===471&&edge==='W'
+      const cellar=t.id>=452&&t.id<=486&&t.zone.grotto||t.id===471&&edge==='W'
       const low=t.h<h&&!(cellar&&t.h===base&&block.top>=8.93)
       const open=!low&&block.top<=1.2
       // The customs walk and rain galleries have continuous open arcades.
@@ -74,7 +74,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       // decoration against that rock instead of burying it behind the vein.
       const crag=[191,193,194,198].includes(t.id)
       const trim=frames.get(key)
-      const wineCellar=cellar&&t.id!==461&&t.id!==465
+      const wineCellar=cellar&&![461,465,486].includes(t.id)
       const vault=(cellar||t.id>=439&&t.id<=451)&&!open&&!low
       const frame=vault?(wineCellar?'winevault':'saltvault'):pressShaft?'vineyard':colonnade&&(!trim||trim==='gallery'||trim==='rig')?'loggia':trim
       if(!frame)continue
@@ -137,7 +137,7 @@ export function dressOuterWall(parts){
     422:3.181,423:2.323,425:1.801,427:2.634,428:3.227,430:2.786,431:3.429,432:3.606,434:3.961,
     436:2.346,437:1.287,439:1.587,440:2.447,442:2.619,444:3.119,446:3.021,447:2.439,448:3.277,
     452:3.468,453:2.792,455:3.052,456:1.894,457:2.619,459:2.139,
-    461:3.082,462:3.453,465:2.341,466:3.619,469:2.976,470:3.253,473:3.852}
+    461:3.082,462:3.453,465:2.341,466:3.619,469:2.976,470:3.253,473:3.852,482:2.052,486:2.414}
   const gusts={165:10.813,168:12.514,178:5.969,231:11.128,294:3.752,439:5.617}
   const hoop=new T.RingGeometry(.98,1.02,40)
   const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
@@ -311,6 +311,15 @@ export function dressOuterWall(parts){
         const silk=id===390||id===392||id===394||id===400||id===426||id===429||id===479
         if(motif==='runner')q(parts.plane,m.carpet,0,.016,0,silk?3.616:2.432,7.599,1,id===266?0xe79aff:0xd98979,0,-PI/2,0,41)
         for(const side of sides)q(parts.cube,m.bronze,side*(silk?1.711:1.081),.021,0,.034,.006,7.598,gold,0,0,0,32)
+        if(id===484){
+          // The snapped chain flanks the narrow culvert.
+          for(const s of sides)for(const j of sides){
+            q(parts.cube,m.bronze,s*1.061,.025,j*1.871,.047,.007,3.841,gold,s*j*.248,0,0,31)
+            q(hoop,m.bronze,s*1.534,.033,j*3.512,.251,.251,1,gold,0,-PI/2,0,34)
+            q(k.star,m.bronze,s*1.534,.042,j*3.512,.124,.206,.049,gold,0,-PI/2,0,31)
+          }
+          continue
+        }
         if(id===464){
           // Split the cart marks around the live drain and iron grating.
           for(const s of sides){
@@ -337,7 +346,7 @@ export function dressOuterWall(parts){
           }
         }else{
           q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
-          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352,362,363,374,415,420,424,433,435,438,441,443,445,449,451,454,458,460,463,467,468,471,472,474,475,476,477,478].includes(id)){
+          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352,362,363,374,415,420,424,433,435,438,441,443,445,449,451,454,458,460,463,467,468,471,472,474,475,476,477,478,481,483,485].includes(id)){
             for(const s of sides)for(const j of sides){
               q(parts.cube,m.bronze,j*.552,.024,s*.552,.037,.007,1.536,gold,-s*j*PI/4,0,0,31)
             }
@@ -365,7 +374,7 @@ export function dressOuterWall(parts){
           }
         }
       }
-      if(id===370||id===373||id===374||id===385||id===399||id===400||id===415||id===435||id===443){
+      if(id===370||id===373||id===374||id===385||id===399||id===400||id===415||id===435||id===443||id===483){
         const q=front(put,cx,t.h,cz)
         const span=id===374||id===400||id===415||id===435?10.144:6.431
         for(const z of id===370||id===399||id===415?[0]:[-3.8,3.8]){
@@ -516,7 +525,7 @@ export function dressOuterWall(parts){
           q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
         }
       }
-      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420,421,424,426,429,433,438,441,445,449,451,454,458,463,467,468,471,472,474,475,476,477,478].includes(id)){
+      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420,421,424,426,429,433,438,441,445,449,451,454,458,463,467,468,471,472,474,475,476,477,478,481,483,485].includes(id)){
         const q=front(put,cx,t.h,cz+(id===324?2.842:0))
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -540,7 +549,7 @@ export function dressOuterWall(parts){
       }
       // These chamfered courts have a complete central span.
       const centered=(zone.cells.length===zone.w*zone.d||[168,229,231,250,319,323,334,343,409,434,473].includes(id))&&radius>.661
-      const face=front(put,centered?cx:t.x,t.h+([328,350,357,359,367,386,393,434,473].includes(id)?.038:0),centered?cz:t.z)
+      const face=front(put,centered?cx:t.x,t.h+([328,350,357,359,367,386,393,434,473,482].includes(id)?.038:0),centered?cz:t.z)
       const r=centered?radius:.873
       const p=(g,mat,x,y,z,w,h,d,...args)=>face(g,mat,x*r,y,z*r,w*r,h*r,d,...args)
       p(hoop,m.bronze,0,.029,0,1.618,1.618,1,gold,0,-PI/2,0,37)
@@ -556,7 +565,7 @@ export function dressOuterWall(parts){
           if(reach<start+.352)continue
           const q=front(put,cx,t.h,cz,a)
           for(const s of sides){
-            if(!a&&(id===473||id===410&&s<0))continue // Leave the drain or clock face visible.
+            if(!a&&(id===473||id===482||id===410&&s<0))continue // Leave the drain or clock face visible.
             const z=s*(start+reach)*.5
             for(const k of sides)q(parts.cube,m.bronze,k*.077,.021,z,.026,.005,reach-start,0xc29255,0,0,0,29)
             q(k.star,m.bronze,0,.032,s*reach,.206,.574,.044,gold,0,-PI/2,0,36)
@@ -599,7 +608,7 @@ export function dressOuterWall(parts){
             for(const d of [8.282,14.619])face(k.star,m.bronze,s*d,.043,0,.702,.457,.053,gold,0,-PI/2,0,38)
           }
         }
-        if(id===339||id===343||id===347||id===384||id===434||id===446||id===448||id===462||id===473){
+        if(id===339||id===343||id===347||id===384||id===434||id===446||id===448||id===462||id===473||id===482){
           // Bronze studs mark the hours on the outer edge of the altar
           // shadow. Leave the old king's chalice in the middle of it.
           for(let j=0;j<24;j++){
@@ -788,7 +797,7 @@ export function dressOuterWall(parts){
           face(parts.cube,m.bronze,s*4.816,.026,j*7.6,9.632,.007,.052,gold,0,0,0,34)
           face(k.star,m.bronze,s*3.8,.038,j*7.6,.619,.791,.057,gold,0,-PI/2,0,34)
         }
-        if(id===389||id===418||id===465||id===470){
+        if(id===389||id===418||id===465||id===470||id===486){
           for(let j=0;j<16;j++){
             const a=j*PI/8,x=2.151*sin(a),z=2.151*cos(a)
             p(petals,m.bronze,x,.04,z,j%2?.118:.207,j%2?.118:.207,1,gold,a,-PI/2,0,46)

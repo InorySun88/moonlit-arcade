@@ -978,12 +978,24 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       break
     }
     case 'chain':
+    case 'snapped':
     case 'hook':
       frame(2.289,3.421)
-      if(key==='chain'){
+      if(key!=='hook'){
         for(const s of sides)for(let j=-8;j<=8;j++){
+          if(s<0&&key==='snapped')continue
           const x=j*.139,y=2.147+s*.372+.662*x*x
           part(link,j%3?bronze:gold,x,y,.125,.112,.062,.077,Math.atan(1.324*x),j%2*1.075)
+        }
+        if(key==='snapped')for(const s of sides){
+          // The broken lower run hangs from its original end pins.
+          const n=s<0?10:6
+          for(let j=0;j<n;j++){
+            part(link,j%2?bronze:gold,s*1.113,2.543-j*.178,.177,.077,.129,.089,0,0,j%2*1.179)
+          }
+          const gap=new T.TorusGeometry(1,.169,5,11,PI*1.614)
+          part(gap,bronze,s*1.113,2.528-n*.178,.177,.099,.121,.088,-.788)
+          for(let j=0;j<4;j++)part(link,bronze,s*(.417+.159*j),.012,.178+.057*sin(j),.117,.084,.076,0,half,j*.331)
         }
         for(const side of sides)for(const row of sides){
           const x=1.131*side,y=2.965+row*.372

@@ -53,7 +53,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const launchRects=new Map()
-  let launchRect
+  let launchRect,preparedHand=null
   if(matchMedia('(any-pointer:coarse)').matches)$('tipLine').textContent='点敌人锁定 · 轻触看牌 · 再点或上滑出牌'
   let auto=false,speed=1,autoTimer,hoverTimer,noticeTimer,selection=-1,queued=null,drag=null
   const tip=$('tipLine').textContent
@@ -273,7 +273,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       (trip.style?chip(b.enemies[0],'<b>原身</b>'):'')+
       images.map((e,i)=>chip(e,'<b>倒影 '+(i+1)+'</b>　'+e.hp+' HP　余 '+e.turnsLeft+' 次'+airTag(e)+lotusTag(e))).join('')+'</div>')
   }
-  function status(){
+  function status(reuseHand=false){
     const b=s.battle
     if(!b)return
     const intent=G.intent(s)
@@ -318,7 +318,11 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     $('arenaTools').querySelector('.angleSwitch').title='切换战斗视角 (V)'
     $('arenaTools').querySelector('[data-act="settings"]').setAttribute('aria-label','设置 (Esc)')
     resources(b)
-    drawHand()
+    if(reuseHand){
+      // Keep the live recommendation and any touch/queue changes at the original update point.
+      comboGuide(b)
+      handMarks()
+    }else drawHand()
   }
   function heatMeter(b){
     const hot=b.heat>=50,cap=b.heatCap,free=available(b),range=Math.max(cap,b.heat)
@@ -405,6 +409,13 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     if(foe.shattered)line.classList.add('won')
     line.innerHTML='<b>'+html(b.morph?G.forms.byBoss[b.morph.owner].name:families[b.arm])+'</b><span>'+html(cue)+'</span><em>'+html(next?'建议 '+next.name:'结束回合')+'</em>'
     return best
+  }
+  function handMarks(){
+    for(const card of hand.children){
+      const i=+card.dataset.i
+      card.classList.toggle('peek',i===selection)
+      card.classList.toggle('queued',i===queued?.index)
+    }
   }
   function drawHand(){
     const b=s.battle
@@ -544,10 +555,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
         $('explain').hidden=true
         // Keep the live combo guide update; the hand itself only changes highlights.
         comboGuide(s.battle)
-        for(const card of hand.children){
-          card.classList.toggle('peek',false)
-          card.classList.toggle('queued',+card.dataset.i===queued?.index)
-        }
+        handMarks()
         return
       }
       if(action.type!=='selectEnemy')return
@@ -578,7 +586,10 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
     hud.classList.add('busy')
     hud.classList.toggle('linking',linking)
-    if(action.type==='play'&&s.battle&&!changed){
+    // Rules resolve synchronously. Cues animate the result but do not change the hand;
+    // retargets during a link window still redraw it. Consume this once at completion.
+    preparedHand=action.type==='play'&&!changed?s.battle:null
+    if(preparedHand){
       partyStatus(s.battle)
       resources(s.battle)
       drawHand()
@@ -862,6 +873,8 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     $('resolution').querySelector('button').focus({preventScroll:true})
   }
   function complete(){
+    const reuseHand=!!preparedHand&&preparedHand===s.battle
+    preparedHand=null
     recoveryBeat()
     hud.classList.remove('busy','linking','portraitCut','closing','entering')
     skill.innerHTML=''
@@ -875,7 +888,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       notice('击败 · 对手已重生')
       return
     }
-    status()
+    status(reuseHand)
     if(demo){
       const next=G.combos.hint(s)
       if(next>=0)return use(next)
@@ -905,6 +918,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function begin(){
     if(duel.active)return
+    preparedHand=null
     release()
     selection=-1
     $('comboGuide').hidden=true
@@ -936,6 +950,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
   function end(){
+    preparedHand=null
     cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
     if(trip.style){trip=campaign;s=trip.state;speed=oldSpeed;demo=false}
     full.className='circle'

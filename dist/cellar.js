@@ -28,6 +28,7 @@ export function buildCellar(parts){
     put(disc,m.seal,t.x,t.h+.012,t.z,1.18,1.18,1,c,0,-PI/2)
   }
   for(const id of [27,30,59,131,139])seal(layout.zones.get(id).center,ice)
+  const portcullis=new Map(),handwheel=new Map()
   function grille({x,z,base:y,angle:r,port,stair},g){
     const p=(geo,mat,u,h,v,w,a,d,c)=>put(geo,mat,x+cos(r)*u+sin(r)*v,y+h,z+cos(r)*v-sin(r)*u,w,a,d,c,r,0,0,81)
     // The diverter gate spans the whole stair. Its jambs must follow
@@ -73,7 +74,7 @@ export function buildCellar(parts){
       }
     }
     if(!g)return
-    const bar=actor(g.name,x,y,z,r,g,93,1.38,(mat,t)=>mat.makeTranslation(0,5.34*fade(t,0,1),0))
+    const bar=actor(g.name,x,y,z,r,g,93,1.38,(mat,t)=>mat.makeTranslation(0,5.34*fade(t,0,1),0),stair?null:portcullis)
     for(let i=-6;i<=6;i++){
       const a=i*(stair?.521:.38),h=6.42-.29*Math.abs(i)
       bar(cube,m.bronze,a,h/2,0,.113,h,.17,iron)
@@ -101,7 +102,7 @@ export function buildCellar(parts){
     put(drum,m.bronze,x,h+.84,z,.36,1.5,.36,brass)
     put(drum,m.bronze,x,h+1.36,z,.79,.37,.79,iron,0,PI/2)
     lanterns.push(V(x,h+1.6,z+.57))
-    const wheel=actor(g.name,x,h+1.36,z+.29,0,g,58,1.27,(mat,t)=>mat.makeRotationZ(-PI*1.54*fade(t,0,1)))
+    const wheel=actor(g.name,x,h+1.36,z+.29,0,g,58,1.27,(mat,t)=>mat.makeRotationZ(-PI*1.54*fade(t,0,1)),handwheel)
     for(const r of [.71,.82])wheel(ring,m.bronze,0,0,0,r,r,2.47,gold)
     wheel(kit.garnet,m.glow,0,-.182,.09,.22,.42,.23,ruby)
     wheel(cube,m.bronze,.081,.209,-.817,.059,.694,.048,brass,40,0,0,-.37)

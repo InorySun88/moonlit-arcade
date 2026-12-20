@@ -24,10 +24,13 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},
   const n=Math.ceil(half/1.13),crossings=[0,11.28,17.04,half]
   const planks=[new T.Color(.281,.062,.028),new T.Color(.39,.103,.034)]
   const grain=new T.Color(.142,.026,.014),rand=random(541)
+  const deck=new Map(),rotate=(mat,t)=>mat.makeRotationX(-lift(t))
   for(const end of [0,1]){
     const yaw=angle+end*PI,x=run.x+end*length*run.dx,z=run.z+end*length*run.dz
     const q=front(put,x,h,z,yaw)
-    const leaf=actor('断层吊桥',x,h,z,yaw,gate,310,seconds,(mat,t)=>mat.makeRotationX(-lift(t)))
+    // The two leaves have the same ironwork but individually cut oak grain.
+    const leaf=actor('断层吊桥',x,h,z,yaw,gate,310,seconds,rotate,deck)
+    const cuts=actor('吊桥木纹',x,h,z,yaw,gate,310,seconds,rotate)
     for(let j=0;j<n;j++){
       const p=half*(j+.5)/n
       leaf(cube,m.plain,0,-.147,p,w,.294,half/n-.022,planks[j%2])
@@ -40,7 +43,7 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},
           const wave=.061*Math.exp(-d*d*132)*sin(line*6)+.016*sin(x*16+line*5)
           return [x,.003,line+wave+s*.021*sin(t*PI)]
         })
-        leaf(cut,m.plain,0,0,p,w,1,half/n*.81,grain)
+        cuts(cut,m.plain,0,0,p,w,1,half/n*.81,grain)
       }
       if(j%3===0)leaf(cube,m.bronze,0,-.49,p,w,.45,.32,coal)
     }

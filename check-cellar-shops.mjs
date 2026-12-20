@@ -265,6 +265,13 @@ assert.deepEqual([routes,stairs,doors],[18938,492,362])
 for(const g of devices)g.open=false
 console.log({rooms:layout.zones.size,images:images.size,faces:faces.length,devices:devices.length,routes,stairs,doors})
 
+// The two drawbridge leaves share ironwork but keep their own transforms and oak cuts.
+const leaves=scene.children.filter(o=>o.name==='Outer Wall · 断层吊桥')
+assert(leaves.length>0&&new Set(leaves.map(o=>o.geometry)).size*2===leaves.length)
+assert.equal(new Set(leaves.map(o=>o.instanceMatrix)).size,leaves.length)
+const grain=scene.children.filter(o=>o.name==='Outer Wall · 吊桥木纹')
+assert.equal(new Set(grain.map(o=>o.geometry)).size,2)
+
 // Diverting the lower spill leaves both upper flows running. Opening
 // the pressure valve stops all three. The stream bottoms stay at impact.
 const falls=scene.children.filter(o=>o.name==='Scarlet Cellar · overflow')

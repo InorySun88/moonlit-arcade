@@ -236,21 +236,22 @@ export function createDeckEditor(trip,refresh,train,rules){
       return true
     }
     function browse(reset=false,resort=false){
-      const kind=filter.value
+      // Compact cards open a dialog. Keep the original scroll timing for desktop hover previews.
+      const kind=filter.value,deferScroll=reset&&compact()
       const ids=deckLibrary(s,family,draft.list,{group,kind,query:search.value,sort:order.value})
       q('#librarySize').textContent=ids.length
       for(const btn of chips.children)btn.setAttribute('aria-pressed',btn.dataset.do==='filter '+group)
       if(!same(shown,ids)||!library.children.length){
         if(!resort||!reorderLibrary(ids)){
-          const top=library.scrollTop
+          const top=deferScroll?0:library.scrollTop
           library.innerHTML=ids.map((id,i)=>tile(id,'library',i)).join('')||
             '<div class="emptyDeck">没有符合条件的卡牌'+action('unfilter','清除筛选')+'</div>'
-          library.scrollTop=top
+          if(!deferScroll)library.scrollTop=top
         }
         shown=ids
       }
       if(reset){
-        library.scrollTop=0
+        if(!deferScroll)library.scrollTop=0
         inspect.classList.remove('pinned')
         if(ids.length&&!ids.includes(selected))preview(ids[0])
       }
@@ -265,6 +266,7 @@ export function createDeckEditor(trip,refresh,train,rules){
         el.classList.toggle('chosen',id===selected)
         el.querySelector('.included').textContent=n?'×'+n:''
       }
+      if(deferScroll)library.scrollTop=0
     }
     function paint(message='',edit,index){
       const list=draft.list,error=draft.error,n=list.length,equipped=A.equipped(s)

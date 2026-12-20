@@ -1,6 +1,7 @@
 // node check-cellar-journey.mjs [worktree] [challenge|all-cards]
 // Run against an independent checkout without touching its saves. WEBGL=1 also
 // replays the walk through the real browser controls (requires Playwright).
+// WEBGL=core stops at the same two exits as main, before the new side trips.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -25,7 +26,8 @@ const makeMount=new Function('buildCastle','atmosphere','liftCar','camera','body
   'let map,lift,customDistance=true;\n'+game.slice(start,end)+'\nreturn mount')
 const point=t=>({x:t.x,y:t.h,z:t.z})
 const round=n=>+n.toFixed(2)
-const replay=process.env.WEBGL==='1'?(await import('./check-cellar-webgl.mjs')).replay:null
+const commonOnly=process.env.WEBGL==='core'
+const replay=commonOnly||process.env.WEBGL==='1'?(await import('./check-cellar-webgl.mjs')).replay:null
 function journey(mode,posternOnly=false){
   const tape=replay?[]:null
   const challenge=mode==='challenge',seed=1609467
@@ -358,7 +360,7 @@ function journey(mode,posternOnly=false){
     through(534,1);through(68,0)
     assert(wall().postern.open&&!wall().sluice.open&&!wall().gate.open)
     const result={wins:{...wins},metres:round(metres),passages:passages.slice()}
-    if(north().home){
+    if(!commonOnly&&north().home){
       reach(wall().sluice.trigger);operate(wall().sluice);through(527,9)
       const {home,pressure,tide}=north()
       reach(home.origin)
@@ -416,7 +418,7 @@ function journey(mode,posternOnly=false){
   assert.equal(!!s.bosses['0:43'],challenge)
   const core={mode,seed,wins:{...wins},frames,rests,guardFights,metres:round(metres),horizontal:round(planar),legs,refusals,passages:passages.slice(),disposals:disposals.slice()}
   tape?.push(['core',s.zone,s.node])
-  if(north().home)core.extended=extras()
+  if(!commonOnly&&north().home)core.extended=extras()
   return finish(core)
 }
 for(const mode of process.argv[3]?[process.argv[3]]:['all-cards','challenge']){

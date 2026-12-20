@@ -1,5 +1,7 @@
 # 06　时计塔下层
 
+七层 39 冷月回廊的南扉从本区开，门外是 03 的量漏楼。27 西北望塔的归镜通往鸣砂梯顶，可从高处把梯子放回北窖。[北窖接线与存档](../03-scarlet-cellar/specs.md)
+
 [109 室五视图与实机对照](rooms/index.html) · [全城方位](../castle-atlas.html) · [初访动线](scheme.svg) · [五层平面](routes.svg) · [施工放线](construction.md) · [实机验收](acceptance.md) · [冒险交互实录](review/room-actions.webp) · [远景与触控复测](review/room-fixes.webp)
 
 在熔印门廊抽闩后，可从凯旋大道东墙经回音楼进塔。井上的铁笼悬着，笼底一枚金齿轮。再往里是一副裂开的铸钟阴模。站在井沿能看清烧红的内壁，走到钟腹下才看得到两片阴模共用的吊轴。西边高梁从裂口背后穿过。

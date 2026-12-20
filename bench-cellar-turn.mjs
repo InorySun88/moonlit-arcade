@@ -1,6 +1,7 @@
 // Optional Playwright + Chromium, as for bench-castle-build.mjs.
 // node bench-cellar-turn.mjs [worktree=.] [rooms=0,3,6,53,13,15] [frames=120]
 // PAIR_WITH=../main node bench-cellar-turn.mjs .   (10 interleaved pairs, no release pass)
+// Set PORTRAIT=1 for 390 × 844 on the same GPU.
 // Use "-" to test release across all 13 districts without timings.
 // EXPECT_MAIN_REFS=1 asserts the known retained objects on f72b41a only.
 // For a pixel comparison without timings on the new map:
@@ -139,7 +140,7 @@ async function openPage(root){
       .replace('crypto.getRandomValues(new Uint32Array(1))[0]||178','221'),
     'rpg.js':await inject('rpg.js','get map(){return map}', 'get map(){return map},benchArea(id){map=area(id);s.zone=id;location=null}')
   }
-  const viewport={width:960,height:540}
+  const viewport=process.env.PORTRAIT==='1'?{width:390,height:844}:{width:960,height:540}
   const page=await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'reduce'})
   page.on('pageerror',err=>errors.push(err.message))
   await page.route('**/*',route=>{
@@ -152,7 +153,7 @@ async function openPage(root){
   await page.waitForFunction(()=>window.bench||!document.querySelector('#retry').hidden,null,{timeout:120000})
   const settings=await page.evaluate(()=>window.bench.settings)
   console.log(JSON.stringify({root,chromium:browser.version(),...settings}))
-  assert(settings.width===960&&settings.height===540&&settings.quality==='1'&&settings.reflection&&settings.lens===48)
+  assert(settings.width===viewport.width&&settings.height===viewport.height&&settings.quality==='1'&&settings.reflection&&settings.lens===48)
   return page
 }
 async function measure(page,room,run={}){

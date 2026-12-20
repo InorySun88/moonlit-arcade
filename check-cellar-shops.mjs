@@ -97,7 +97,10 @@ for(const [id,[name,type]] of gallery.entries()){
     checkImage(path,w,h)
   }
 }
-for(const {id,name,cells,center} of layout.zones.values()){
+for(const {id,name,cells,center,vault,type} of layout.zones.values()){
+  const exits=layout.arches.filter(({cell,other})=>cell.id===id||other.id===id).length
+  if(!exits)assert(center.ladder?.trigger===center,'unreachable chamber '+name)
+  if(exits===1)assert(vault||type==='隐藏Boss'||center.rear,'empty dead end '+name)
   const bearings=layout.survey.views[id]
   assert(bearings?.length===2&&bearings.every(Number.isFinite),name)
   assert(layout.clear(center.x,center.z,.29,0,center.h),'blocked arrival '+name)

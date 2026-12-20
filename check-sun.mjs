@@ -98,6 +98,29 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,pract
     assert.equal(cast(s,id).hits.length,hits)
     assert.deepEqual(balance(b),[heat,used,0,100])
   }
+  assert.match(cards[obsidian].desc,/本次每新产生1个百分点过热/)
+  for(const [heat,cap,sun,after,gain] of [
+    [50,100,100,100,0], [75,100,100,125,25], [120,100,100,170,50],
+    [120,200,100,170,0], [190,200,100,240,40], [480,400,100,500,20],
+    [75,100,75,75,0]
+  ]){
+    const {s,b,hand:[stone]}=setup([obsidian],heat,0,sun)
+    b.heatCap=cap
+    const {p}=cast(s,stone)
+    assert.deepEqual([p.heat,p.attackGain||0,b.obsidian,G.actorAtk(s)],[after,gain,gain,100+gain])
+    if(sun===75)assert(G.combos.sunlit(b),'This card can charge 烈日 but cannot retroactively gain 曜石')
+    if(after===500&&sun===100)assert.match(G.combos.reason(s,cards[obsidian]),/500/)
+  }
+  {
+    const {s,b,hand:[first,second,third]}=setup([obsidian,obsidian,obsidian],75,0,100)
+    cast(s,first)
+    assert.equal(G.actorAtk(s),125)
+    cast(s,second)
+    assert.deepEqual([b.heat,b.obsidian,G.actorAtk(s)],[175,50,150],'A second 曜石 replaces +25% with +50%, not +75%')
+    b.heat=480
+    cast(s,third)
+    assert.deepEqual([b.heat,b.obsidian,G.actorAtk(s)],[500,20,120],'A weaker refreshed 曜石 replaces the previous value too')
+  }
   for(const h of [100,480]){
     const {s,b,hand:[stone,counter]}=setup([obsidian,blade],h,50,100,100)
     for(const e of b.enemies){
@@ -107,7 +130,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,pract
     }
     b.atb=1000;delete b.plannedIntent
     cast(s,stone)
-    const heat=h===100?150:500,atk=h===100?100:130
+    const heat=h===100?150:500,atk=h===100?150:120
     assert.deepEqual([...balance(b),G.actorAtk(s)],[heat,50,100,100,atk])
     if(heat===500)for(const id of [sea,eclipse,obsidian])assert.match(G.combos.reason(s,cards[id]),/500/)
     const {p,hits}=cast(s,counter)
@@ -192,7 +215,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,pract
     // Arming from lower heat is required; test that the orphaned full-slot gain never doubles the overflow.
     b.heat=25
     cast(s,a)
-    b.heat=475
+    b.heat=75
     cast(s,stone)
     assert.equal(b.obsidian,25)
     assert(!b.shadowDouble)
@@ -224,7 +247,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,pract
     cast(s,buff)
     assert.deepEqual([b.sun,G.actorAtk(s)],[0,170])
     // A +49 turn-only gain and +70 stored boost are additive.
-    Object.assign(b,{heat:499,sun:100,sunTurn:b.turn})
+    Object.assign(b,{heat:99,sun:100,sunTurn:b.turn})
     cast(s,stone)
     assert.equal(b.obsidian,49)
     assert.equal(G.actorAtk(s),219)

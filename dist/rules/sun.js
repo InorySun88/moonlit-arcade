@@ -235,7 +235,7 @@ export function planHeat(b,m,price,amount,pick,attack){
     p.note='烈日 · 5击必暴'
   }
   if(m.obsidian&&price.mode==='solar'){
-    p.attackGain=Math.max(0,b.heat+amount-500)
+    p.attackGain=Math.max(0,p.heat-b.heatCap)-Math.max(0,b.heat-b.heatCap)
     if(p.attackGain)p.detail='攻击力 +'+p.attackGain+'% 至回合结束'
   }
   if(m.fence){

@@ -522,7 +522,7 @@ function applyMove(s,d,ctx,p){
   if(!echo){
     b.lastUsed=!p.as&&p.price.mode==='vent'
     b.formIndex=p.form||0
-    if(p.attackGain&&!p.as)b.obsidian+=p.attackGain
+    if(p.attackGain&&!p.as)b.obsidian=p.attackGain
   }
   if(m.evade)b.evades=(b.evades||0)+m.evade
   if(m.cooling)b.coolingBuff=Math.max(m.cooling,b.coolingBuff)

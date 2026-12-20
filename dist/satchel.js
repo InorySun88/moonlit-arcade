@@ -126,6 +126,9 @@ export function createSatchel(trip,refresh,train){
     }).join('')
     const inventory=s.items.filter(g=>!filter||g.slot===filter)
     const list=inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':'Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
+    return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+action('smith '+G.arsenal.equipped(s),'武器锻造','accent')+'</div><div class="gearList scroll">'+(list||'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
+  }
+  function gearDetails(){
     const g=s.items.find(g=>g.uid===chosen)
     let info='<p>这里还没有装备。</p>'
     if(g){
@@ -148,7 +151,7 @@ export function createSatchel(trip,refresh,train){
         (lock?'<p>'+lock+'</p>':'')+
         (confirm===g.uid?'<p class="bad">分解后获得 '+5*(g.tier+1)+' G 和 '+gift+' 份魂晶，无法撤销。</p>'+action('salvage '+g.uid,'确认分解','danger')+action('cancel','取消'):'')
     }
-    return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+action('smith '+G.arsenal.equipped(s),'武器锻造','accent')+'</div><div class="gearList scroll">'+(list||'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+info+'</section></div>'
+    return info
   }
   function portrait(id,phase){
     const d=catalog.monsters[id]
@@ -277,8 +280,9 @@ export function createSatchel(trip,refresh,train){
     const sc=menu.querySelector('.scroll')
     if(sc)sc.scrollTop=y
   }
-  menu.onclick=e=>command(e.target.closest('button')?.dataset.do)
-  function command(code){
+  menu.onclick=e=>command(e.target.closest('button'))
+  function command(button){
+    const code=button?.dataset.do
     if(!code)return
     const [type,id,card]=code.split(' ')
     let edit=null,msg=''
@@ -289,7 +293,23 @@ export function createSatchel(trip,refresh,train){
     if(type==='page')page=id
     if(type==='slot'){filter=id;chosen=s.equipment[id]||s.items.find(g=>g.slot===id)?.uid}
     if(type==='all'){filter='';chosen??=s.items[0]?.uid}
-    if(type==='view')chosen=id
+    if(type==='view'){
+      // Inspecting changes only the selection and details, never the inventory.
+      chosen=id
+      const rack=button.parentElement,old=rack.querySelector('.picked'),y=rack.scrollTop
+      const restartTab=document.activeElement!==menu&&menu.contains(document.activeElement)
+      if(old!==button){
+        old?.classList.remove('picked')
+        button.className='picked '+button.className
+      }
+      menu.querySelector('.gearInfo').innerHTML=gearDetails()
+      menu.querySelector('#feedback').textContent=''
+      for(const panel of menu.querySelectorAll('.dress>section'))panel.scrollTo(0,0)
+      rack.scrollTo(0,y)
+      // The former dialog repaint cleared focus and restarted Tab at its first button.
+      if(restartTab){menu.focus({preventScroll:true});menu.blur()}
+      return
+    }
     if(type==='smith')smith=id
     if(type==='back')smith=null
     if(type==='forge')edit={type,id}

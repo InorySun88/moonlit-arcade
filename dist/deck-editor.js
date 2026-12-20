@@ -101,12 +101,32 @@ function badge(c){
   return m.use?'排'+m.use:'+'+m.heat
 }
 
+// These four card faces are byte-identical to paintings already loaded on entry.
+// Match the TextureLoader's request mode too: an ordinary <img> has a different cache key.
+const paintedFaces={
+  './art/card_arts_bells_4.webp':'./textures/painting0.webp',
+  './art/card_arts_falcon_2.webp':'./textures/painting1.webp',
+  './art/card_arts_clock_6.webp':'./textures/painting2.webp',
+  './art/card_arts_lastlight_1.webp':'./textures/painting3.webp'
+}
+function artSource(c){
+  const src=face(c),painting=paintedFaces[src]
+  return painting?'crossorigin="anonymous" data-card-art="'+src+'" src="'+painting+'"':'src="'+src+'"'
+}
+function retryCardArt({target:image}){
+  const src=image.dataset?.cardArt
+  if(!src)return
+  delete image.dataset.cardArt
+  image.removeAttribute('crossorigin')
+  image.src=src
+}
+
 function tile(id,area,index){
   const c=cards[id],remove=area==='main',sample=area==='sample'
   const label=remove?'移出':'加入',name=html(c.name)
   return '<div class="deckTile" data-id="'+id+'" data-area="'+area+'" data-index="'+index+'" style="'+tone(c)+'">'+
     '<button class="deckFace" data-do="inspect '+id+'" aria-label="查看'+name+'">'+
-    '<img loading="lazy" decoding="async" src="'+face(c)+'" alt="" draggable="false">'+
+    '<img loading="lazy" decoding="async" '+artSource(c)+' alt="" draggable="false">'+
     '<i class="price'+(usesHeat(c.move)?' vent':'')+'">'+html(badge(c))+'</i>'+
     (remove||sample?'':'<i class="included"></i>')+'<strong>'+name+'</strong></button>'+
     (sample?'':'<button class="step" data-do="'+(remove?'minus ':'plus ')+id+'" aria-label="'+label+name+'">'+(remove?'−':'+')+'</button>')+'</div>'
@@ -117,7 +137,7 @@ function details(s,d,id){
   const error=d.addReason(id),legacy=id.startsWith('monster_'),title=html(c.name)
   const skills=form?'<details class="origin"><summary>化身专属牌 · '+form.deck.length+' 张</summary><p>'+html(form.rule)+'</p>'+
     form.deck.map(k=>{const a=G.forms.skills[k];return '<p><b>'+html(a.name)+'</b>　'+html(cardRule(a).label)+'<br>'+html(description(a))+'</p>'}).join('')+'</details>':''
-  return '<div class="detailScroll scroll" style="'+tone(c)+'"><div class="deckArt"><img src="'+face(c)+'" alt="">'+
+  return '<div class="detailScroll scroll" style="'+tone(c)+'"><div class="deckArt"><img '+artSource(c)+' alt="">'+
     '<span>'+html(c.rarity)+'</span>'+action('unpin','取消固定','releaseCard')+'</div><div class="cardText"><div class="cardHeading">'+(crest(c)||html(c.school||role(c)))+
     '<small>'+html(role(c))+'</small></div><h3>'+title+'</h3>'+ruleLine(cardRule(c))+
     '<p class="skillText">'+html(description(c))+'</p>'+cardSource(id)+skills+'</div></div>'+
@@ -150,6 +170,7 @@ export function createDeckEditor(trip,refresh,train,rules){
   const s=trip.state, drafts=new Map()
   let family,previousWeapon
   return function mount(root){
+    root.addEventListener('error',retryCardArt,true)
     root.innerHTML=markup
     const q=sel=>root.querySelector(sel),button=type=>q('[data-do="'+type+'"]')
     const popup=q('#deckPopup'),inspect=q('#deckInspect'),main=q('#deckList'),library=q('#cardLibrary')

@@ -84,6 +84,7 @@ footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 const $=id=>document.getElementById(id)
 const picker=$('picker'),query=$('query')
 const fmt=n=>String(n).padStart(3,'0')
+const roomId=()=>location.hash.slice(1).replace(/^0+(?=\d)/,'')||'0'
 function filter(){
   const term=query.value.trim().toLowerCase()
   const options=rooms.filter(r=>[fmt(r.id),r.name,r.en,r.type].join(' ').toLowerCase().includes(term))
@@ -91,7 +92,7 @@ function filter(){
   picker.disabled=!options.length
   if(!options.length)picker.add(new Option('未找到房间',''))
   $('prev').disabled=$('next').disabled=options.length<2
-  const active=location.hash.slice(1)||'0'
+  const active=roomId()
   if(options.some(r=>String(r.id)===active))picker.value=active
   else if(options.length)location.hash=picker.value
   update()
@@ -121,7 +122,7 @@ for(const button of $('views').children)button.onclick=()=>{
   compare(rooms.find(r=>fmt(r.id)===$('number').textContent))
 }
 function update(){
-  const r=rooms.find(r=>String(r.id)===location.hash.slice(1))||rooms[0]
+  const r=rooms.find(r=>String(r.id)===roomId())||rooms[0]
   if(!picker.disabled)picker.value=r.id
   $('count').textContent=picker.disabled?'未找到房间，仍显示原图':(picker.selectedIndex+1)+' / '+picker.length+'　·　点图放大'
   if($('number').textContent===fmt(r.id))return
@@ -153,7 +154,7 @@ addEventListener('keydown',e=>{
   if(e.key==='ArrowRight')move(1)
 })
 addEventListener('hashchange',()=>{
-  if(!Array.from(picker.options).some(o=>o.value===location.hash.slice(1))){
+  if(!Array.from(picker.options).some(o=>o.value===roomId())){
     query.value=''
     filter()
   }else update()

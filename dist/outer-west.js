@@ -700,11 +700,14 @@ export function outerWest(parts){
     if(!t)continue
     const y=t.h,r=e.angle+(t===e.cell?0:PI),p=face(e.x,y,e.z,r)
     const gap=t.id===198?6.419:t.id===194?7.721:9.361
-    p(cube,m.edge,0,gap*.5,-.362,7.641,gap,.817,slate,228)
+    // A neighbouring vault owns the other face. Keep the stone skin
+    // inside the shared wall so it cannot project through its paintings.
+    const shared=!!e.other
+    p(cube,m.edge,0,gap*.5,shared?.123:-.362,7.641,gap,shared?.477:.817,slate,228)
     for(let j=0;j<3;j++){
       const u=(j-1)*2.439,a=.047+rand()*.143
-      p(split,m.edge,u,gap*.502,-.089,2.162,gap*(.597+rand()*.096),.795,stone,161,0,a*.101,rand()*.146-.073)
-      p(split,m.edge,u,gap-.332,-.111,2.427,2.237,.799,j%2?ash:slate,149,a*.159)
+      p(split,m.edge,u,gap*.502,shared?.339:-.089,2.162,gap*(.597+rand()*.096),shared?.503:.795,stone,161,0,a*.101,rand()*.146-.073)
+      p(split,m.edge,u,gap-.332,shared?.337:-.111,2.427,2.237,shared?.512:.799,j%2?ash:slate,149,a*.159)
       p(crystal,m.edge,u,gap-1.392,1.012,.442,1.116+rand()*1.021,.659,ash,86,0,.067,a)
       if(j===1&&rand()<.61){
         for(let k=-2;k<=2;k++){
@@ -719,7 +722,8 @@ export function outerWest(parts){
   for(const [x,z,w,h,depth] of [
     [-356,-48.6,16.689,10.073,13.89],[-354,-62.87,13.313,12.888,17.248],
     [-361,-72.24,11.392,9.57,12.138],[-369,-96.73,8.337,3.661,17.717],
-    [-364,-122.86,6.419,2.91,12.823],[-327.91,-97.47,9.164,2.144,8.717]
+    // Keep the low soffit on the cage side of the north candle racks in 192.
+    [-364,-122.86,6.419,2.91,12.823],[-327.91,-100.69,9.164,2.144,5.645]
   ]){
     place(split,m.edge,x,h,z,w,4.336,depth,slate,mid)
     for(let i=0;i<4;i++){

@@ -31,7 +31,9 @@ for(const {src,sizes} of manifest.icons){
 }
 const area=buildMap(data),kit=solidKit(parts),scene=new T.Scene()
 const textures=[...portraitMaps,...worldMaps]
-assert.deepEqual(readdirSync('dist/textures').filter(s=>s.endsWith('.webp')).sort(),textures.map(k=>k+'.webp').sort())
+// The original fox face study is preserved in artwork.json and in the shipped
+// art archive, but court faces use faces/muses. Do not fetch it before play.
+assert.deepEqual(readdirSync('dist/textures').filter(s=>s.endsWith('.webp')).sort(),[...textures,'fox'].map(k=>k+'.webp').sort())
 assert.equal(new Set(textures.map(k=>k.split('-').pop())).size,textures.length)
 const castle=buildCastle(scene,area,kit,lighting(scene,{}))
 assert.deepEqual([area.zones.size,area.tiles.size,area.arches.length],[510,5160,593])

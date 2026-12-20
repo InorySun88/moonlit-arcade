@@ -10,11 +10,12 @@ import {workshop} from './cellar-workshop.js'
 import {banquet} from './cellar-banquet.js'
 import {stores} from './cellar-stores.js'
 import {craft} from './cellar-craft.js'
-import {fittings} from './avenue-plan.js'
+import {fittings,towerSite} from './avenue-plan.js'
 import {avenueFoundations} from './avenue-foundations.js'
-import {skyline} from './avenue-skyline.js'
+import {skyline,towerProfiles} from './avenue-skyline.js'
 import {avenueMonuments} from './avenue-monuments.js'
 
+const flags=[1,4,7,10,16,18,24,28,31,33]
 const sides=[-1,1],iron=0x282a3d,slate=0x52566a,ash=0x939198,bone=0xe3dac9
 const jade=0x32635e,blue=0x234369,wine=0x872238,gold=0xeebb73,brass=0xb37c47
 const fire=new T.Color(4.6,1.61,.37),ice=new T.Color(.34,1.92,2.86),red=new T.Color(2.86,.07,.12)
@@ -365,7 +366,7 @@ function march(parts,{underfoot}){
         box(s*7.69+3.19*t,.08,z,.29,.16,7.6*n-.39,m.edge,bone)
       }
     }
-    for(const u of [1,4,7,10,16,18,24,28,31,33]){
+    for(const u of flags){
       const x=10.74*s,z=7.6*(1-u)+1.81
       const p=front(put,x,0,z,-s*.52)
       const c=s<0?0xff8876:0x8acfff
@@ -661,18 +662,29 @@ export function buildAvenue(parts){
 export function avenueBackdrop(parts){
   const {m,cube,plane,layout:{avenue:layout}}=parts
   function put(g,mat,x,y,z,w=1,h=w,d=w,c,r,rx,rz,range=39){
-    if(z< -315&&z> -863&&Math.abs(x)<407)return
     parts.put(g,mat,x,y,z,w,h,d,c,r,rx,rz,Math.max(453,range))
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c,r,far)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const distant={...parts,layout,put,box}
-  skyline({...distant,approach:true})
+  // The full nave already surrounds the observer. Build only the tower
+  // silhouettes, the Eagle and the two rows of colours that lead to it.
+  towerProfiles(distant,towerSite(layout,true),towerSite(layout,false))
   eagle(distant)
+  put(plane,m.carpet,0,.025,-116.12,3.64,255,1,wine,0,-PI/2)
+  for(const s of sides){
+    put(plane,m.bronze,1.82*s,.045,-116.12,.21,255,1,gold,0,-PI/2)
+    for(const u of flags){
+      const x=10.74*s,z=7.6*(1-u)+1.81
+      box(x,7.3,z,.16,14.6,.16,m.bronze,gold)
+      put(parts.kit.pennon,m.cloth,x,4.13,z,1.37,9.15,.63,s<0?0xff8876:0x8acfff,-s*.52)
+    }
+  }
   for(const a of layout.zones.values()){
     if(a.height<0||a.district>3)continue
     const x=a.cells[0].x+3.8*(a.d-1),z=a.cells[0].z-3.8*(a.w-1)
-    const top=a.height+(a.inside?roof(a):0)
-    box(x,top-1,z,a.d*7.6,2,a.w*7.6,m.stone,ash,0,422)
-    if(!a.inside)put(plane,m.floor,x,top,z,a.d*7.6,a.w*7.6,1,bone,0,-PI/2)
+    const top=a.height+(a.inside?roof(a):0),depth=a.inside?roof(a)+2:2
+    box(x,top-depth/2,z,a.d*7.6,depth,a.w*7.6,m.stone,ash,0,422)
+    if(a.inside)box(x,top+.19,z,a.d*7.6+.15,.29,a.w*7.6+.15,m.edge,tint(a))
+    else put(plane,m.floor,x,top+.01,z,a.d*7.6,a.w*7.6,1,bone,0,-PI/2)
   }
 }

@@ -173,7 +173,7 @@ export function elevations(parts,faces,build,coldRooms,kit,paving){
     [133,-79,129,'S','standard'],[134,-77,125,'E','goblets'],[134,-78,125,'W','register'],
     [136,44,87,'E','watercourse'],[136,43,88,'N','resonators'],[137,43,86,'W','bells'],
     [138,43,85,'S','score'],[140,40,86,'W','scales'],[141,42,85,'S','flutes'],
-    [142,36,87,'W','blanks'],[142,36,86,'W','bells']
+    [142,36,85,'W','blanks'],[142,36,84,'W','bells']
   ]
   for(const [id,i,j,dir,key] of bays){
     const t=layout.zones.get(id).cells.find(q=>q.i===i&&q.j===j)

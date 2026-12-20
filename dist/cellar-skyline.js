@@ -95,7 +95,21 @@ export function cellarSkyline({layout,kit:k,m,cube,disc,ring,cap,drum,arch,put})
         for(const d of sides)add(k.ogive,m.ruby,u+d*3.2,eave-51,v+14.8,2.49,42,1,ruby)
         block(u,eave-31,v+14.8,13,2,1,ash)
         for(const y of [spring,spring+47])add(k.flyer,m.stone,x+s*19,y,v,reach-19,base+48-y,13,ash,left?PI:0)
-        if(left)add(cube,m.edge,u+57,646.5,v,Math.hypot(94,69),9,10,ash,0,Math.atan2(69,94))
+        if(left){
+          // From the Cupbearer's balcony we see the corbel and the *bottom*
+          // of the flying stair, not its parapet as seen from the Avenue.
+          for(const [y,r] of [[base,15],[base-19,11],[base-42,7],[base-63,3.6]])
+            add(drum,m.bronze,u,y,v,r,2.3,r,0xe3a552)
+          add(k.garnet,m.glow,u,base-73,v,3.56,12,3.56,ruby)
+          const run=Math.hypot(94,69),pitch=Math.atan2(69,94)
+          add(cube,m.edge,u+57,646.5,v,run,9,10,ash,0,pitch)
+          for(const d of sides)add(cube,m.bronze,u+57,642,v+d*4.65,run,2,1.58,0xe3a552,0,pitch)
+          for(let n=0;n<5;n++){
+            const a=u+19.4+18.8*n,b=614.4+13.8*n
+            add(arch,m.edge,a,b-12,v,3.37,2.28,7.4,bone,0,pitch)
+            if(n)add(k.garnet,m.glow,a-6,b-19,v,1.82,8,1.82,ruby)
+          }
+        }
         else for(const y of [711,766])block(x+52,y,v,38,6,10,ash)
       }
     }else{

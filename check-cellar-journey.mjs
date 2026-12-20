@@ -79,11 +79,12 @@ function journey(mode,posternOnly=false){
     check(j.enter(p,0))
     pack()
   }
+  const blocksStep=(x,z,from)=>field.blocks(x,z,from)||j.guardBoundary?.(x,z,from)
   function walk(x,z,bump=false){
     const dx=x-p.x,dz=z-p.z,n=Math.ceil(Math.hypot(dx,dz)/(1.69/30)),dt=Math.hypot(dx,dz)/n/1.69
     for(let i=0;i<n;i++){
       const old={...p}
-      j.map.walk(p,dx/n,dz/n,.29,field.blocks)
+      j.map.walk(p,dx/n,dz/n,.29,blocksStep)
       const d=Math.hypot(p.x-old.x,p.z-old.z)
       if(bump&&d===0){
         assert(field.blocks(p.x+dx/n,p.z+dz/n,p),'carpet blocked by scenery')
@@ -100,9 +101,10 @@ function journey(mode,posternOnly=false){
         const e=j.guardPose(j.guardPost,time),strike=time-lastStrike>=.32
         if(strike)lastStrike=time
         const contact=j.fieldContact(p,e?Math.atan2(e.x-p.x,p.z-e.z):0,0,time,strike)
-        if(contact){check(contact);guardFights++}
+        if(contact?.alert)assert(j.guardAlerted&&!s.battle)
+        else if(contact){check(contact);guardFights++}
       }
-      j.barrage(p,dt)
+      j.barrage?.(p,dt)
       field.update(s.battle?'duel':'walk',time,p,0)
       if(s.battle)fight()
       if(arrived&&s.safe&&/祈祷|休息并存档/.test(j.prompt())){
@@ -124,7 +126,9 @@ function journey(mode,posternOnly=false){
     assert(way.has(a),'no route to '+t.zone.name)
     walk(a.x,a.z)
     while(a!==t){
+      const prev=a
       a=way.get(a).to
+      assert(prev.mirror?.end!==a&&(!a.ladder||prev.ladder!==a.ladder),'non-walking link to '+a.zone.name)
       walk(a.x,a.z)
       assert(here()===a,'wrong floor at '+a.zone.name)
     }
@@ -215,6 +219,8 @@ function journey(mode,posternOnly=false){
   function extras(){
     through(527,9)
     visit(101)
+    const lordProgress=()=>JSON.stringify([s.bosses,s.trials,s.bossCopies,s.relics.filter(k=>k!=='深渊刻印')])
+    const contracts=lordProgress()
     const boss=room(109),f=boss.focus,body={x:f.x+.43,z:f.z+.64}
     reach(boss.cells.find(t=>t.i===-3&&t.j===3))
     walk(p.x,body.z);walk(body.x,body.z,true)
@@ -222,6 +228,8 @@ function journey(mode,posternOnly=false){
     check(j.interact())
     assert.equal(s.battle.roomBossId,'secret_9_0')
     fight()
+    assert(s.bestiary.secret_9_0.kills&&s.relics.includes('深渊刻印')&&s.grayUnlockedSlots>=2)
+    assert.equal(lordProgress(),contracts)
     field.update('walk',time,p,0)
     assert(!field.blocks(body.x,body.z,p))
     walk(body.x,body.z)
@@ -256,10 +264,15 @@ function journey(mode,posternOnly=false){
     assert.equal(centres.size,j.map.zones.size-2)
     reload()
     for(const i of [0,1]){
-      reach(room(0).center);through(0,0)
-      reach(wall().postern.trigger);through(534,1)
-      const g=north().mirrors[i],port=j.map.ports.find(q=>q.to===g.area)
-      reach(port.cell);through(port.room,g.area)
+      const g=north().mirrors[i],{home,tide}=north()
+      reach(home.origin);mirror(home.landing)
+      reach(tide.trigger);through(15,5)
+      // The Avenue's two previews also lock from inside. Enter the rear
+      // towers via the actual waterway junction, west through the tombs.
+      for(const to of i?[11]:[12,10]){
+        const port=j.map.ports.find(q=>q.to===to)
+        reach(port.cell);through(port.room,to)
+      }
       reach(g.trigger);operate(g);mirror(g.lock);mirror(g.trigger)
       reach(g.highCell);mirror(g.ladder.trigger)
       assert(!g.ladder.open);operate(g.ladder)
@@ -275,6 +288,9 @@ function journey(mode,posternOnly=false){
     }
     assert.equal(centres.size,j.map.zones.size)
     assert(north().devices.every(g=>g.open))
+    assert.equal(lordProgress(),contracts)
+    assert(j.area(1).avenuePlan.mirrors.every(g=>!g.open&&!g.ladder.open))
+    assert([...wall().mirrors,...wall().ladders].every(g=>!g.open))
     reach(room(0).center);through(0,0)
     assert.equal(!!s.bosses['0:43'],challenge)
     return {centres:centres.size,vaults:vaults.size,wins,metres:round(metres),frames,rests,mountReleases:disposals.length}

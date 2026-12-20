@@ -80,7 +80,9 @@ for(const [id,[name,type]] of gallery.entries()){
   assert(gallery[id][11]&&gallery[id][12],name)
   assert.equal(gallery[id][12],columns[15],name)
   const {center,footprint,cells}=layout.zones.get(id)
-  if(id>=3&&prompt.includes(JSON.stringify(footprint))&&prompt.includes('through ['+center.i+','+center.j+']')){
+  // The archived five-view briefs still match the 84 untouched plans.
+  if(![0,1,2,4,5,7,8,11,12,13,14,15,17,22,48,95,99].includes(id)){
+    assert(prompt.includes(JSON.stringify(footprint))&&prompt.includes('through ['+center.i+','+center.j+']'),name)
     assert.equal(layout.zones.get(id).name,name)
     assert.equal(layout.zones.get(id).b,b)
   }
@@ -148,7 +150,7 @@ const installed=layout.blocks.filter(b=>b.fitting)
 const islands=layout.blocks.filter(b=>b.island!==undefined)
 const tea=layout.blocks.filter(b=>b.restTable)
 const fittings=[...cupboards,...installed,...islands,...tea]
-assert.deepEqual([cupboards.length,installed.length,islands.length,tea.length],[896,1157,1113,16])
+assert.deepEqual([cupboards.length,installed.length,islands.length,tea.length],[896,1158,1113,16])
 assert.equal(installed.reduce((n,b)=>n+b.fitting.split(' ').length,0),1228)
 assert.equal(new Set(installed.map(b=>layout.at(b.x,b.z,b.layer).id)).size,128)
 
@@ -197,7 +199,18 @@ for(const {w,t,h,dx,dz,model,primary,range,bays} of faces){
     approach(cell,x+dx*reach,z+dz*reach)
   }
 }
-assert.equal(baysSeen.size,1093)
+assert.equal(baysSeen.size,1094)
+// The new bays are fitted directly to their rooms, outside the legacy catalogue.
+const extra=installed.filter(b=>{
+  const t=layout.at(b.x,b.z,b.layer)
+  return t.id===0||t.id>=101
+})
+assert.equal(extra.length,60)
+for(const b of extra){
+  const t=layout.at(b.x,b.z,b.layer)
+  assert(!t.step&&!layout.clear(b.x,b.z,.29,0,t.h))
+  approach(t,b.x+Math.sign(t.x-b.x)*1.46,b.z+Math.sign(t.z-b.z)*1.46)
+}
 for(const a of fittings){
   assert([a.x,a.z,a.layer,a.rx,a.rz,a.top].every(Number.isFinite)&&a.top>0)
   for(const b of layout.blocks)if(b!==a&&a.layer===b.layer)
@@ -245,7 +258,7 @@ for(const a of layout.tiles.values())for(const {to:b} of a.links){
   if(a.id!==b.id)doors++
   routes++
 }
-assert.deepEqual([routes,stairs,doors],[18936,492,362])
+assert.deepEqual([routes,stairs,doors],[18938,492,362])
 for(const g of devices)g.open=false
 console.log({rooms:layout.zones.size,images:images.size,faces:faces.length,devices:devices.length,routes,stairs,doors})
 

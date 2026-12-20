@@ -212,8 +212,7 @@ export function createFoe(id,tex){
   }
 
   function lady(){
-    const outfit=wardrobe(secret?'briar':fox?'moonfox':doll?'china':witch?'bishop':elf?'kestrel':song||keeper?'bone':aspect,trial)
-    if(keeper)Object.assign(outfit,{tile:6,hair:'braids',fringe:4,outer:look[1],inside:look[2],color:look[3]})
+    const outfit=wardrobe(secret?'briar':fox?'moonfox':doll?'china':witch?'bishop':elf?'kestrel':song?'bone':aspect,trial)
     const landing=lord&&landingFor(outfit.key,trial)
     const lower=outfit.boots?torso:joint(torso)
     height=lord?1.91:1.76

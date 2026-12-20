@@ -10,7 +10,7 @@ import {createPlay} from './play.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
-import {createYinling,portraitMaps} from './yinling.js'
+import {createYinling,portraitMaps,reflectionBounds} from './yinling.js'
 import {framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
@@ -122,6 +122,18 @@ async function boot(){
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(scene,talk)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
+  // The renderer has updated bone matrices before building the mirror list.
+  let clipMirror
+  scene.onBeforeRender=(renderer,scene,view)=>{
+    if(view.layers.mask!==4||!hero.root.visible)return
+    if(map.vintage){
+      clipMirror??=reflectionBounds(hero.root)
+      clipMirror(view)
+    }else if(clipMirror){
+      clipMirror(null)
+      clipMirror=null
+    }
+  }
   const ambient=new T.HemisphereLight(0xd5e8ff,0xbb7d7a,.92)
   const key=new T.DirectionalLight(0xffe1d3,1.96)
   renderer.shadowMap.enabled=true
@@ -436,7 +448,7 @@ async function boot(){
       if(id===3&&t.j===34&&t.i<=-2&&t.i>=-5)
         return sight('Look up','仰望悬槽梁',V(t.x,t.h+1.77,t.z-3.4),map.zones.get(121).center)
       if(id===101&&t===t.zone.center)
-        return sight('Look beneath','俯看断桥',V(t.x+.12,t.h+1.94,t.z-4.34),map.zones.get(104).center)
+        return sight('Look beneath','俯看断桥',V(t.x+.03,t.h+1.87,t.z-8.9),map.zones.get(104).center)
     }
     if(map.vintage&&[27,30,59,131,139].includes(id)){
       const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410,131:232,139:410}[id]]
@@ -1165,7 +1177,7 @@ async function boot(){
       if(ride)return
       release()
       const start=player.clone(),up=to.h>start.y
-      const side=map.curtain?1:-1
+      const side=map.avenuePlan?-1:1
       const rail=to.z+side*(up?4.64:-2.96)
       heading=side===1?PI:0;portrait=false;entrance=null
       body.classList.add('riding')

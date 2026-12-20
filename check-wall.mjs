@@ -458,6 +458,15 @@ function checkCellar(newRun,walk){
     assert(m.at(t.x,t.z,t.h)===t)
     assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001)
   }
+  // A tower preview shares a sill, never a floor cell, with the rear
+  // districts. Check the lower smuggler's stair against the waterway too.
+  for(const id of [5,10,11]){
+    const other=j.area(id)
+    for(const t of m.tiles.values()){
+      const q=other.at(t.x,t.z,t.h)
+      if(q)assert(Math.abs(q.h-t.h)>=4.47,'Overlapping floors 03/'+t.id+' and '+id+'/'+q.id)
+    }
+  }
   const lip=m.zones.get(1).cells[0]
   assert(j.enter(point(lip),0).ok)
   assert(!j.travel(9,point(lip.zone.center),0).ok)

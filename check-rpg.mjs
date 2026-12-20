@@ -563,11 +563,12 @@ import {createFoe} from './dist/foes.js'
 import {wardrobe} from './dist/wardrobe.js'
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
 const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
-assert.equal(playable.size,127)
+assert.equal(playable.size,128)
+assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   const hashes=new Set()
-  for(const id of [...playable,'secret_9_0']){
+  for(const id of playable){
     const bytes=fs.readFileSync('dist/'+image(id))
     assert.equal(bytes.toString('ascii',8,12),'WEBP',id)
     const hash=createHash('sha256').update(bytes).digest('hex')
@@ -935,8 +936,8 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   assert(foe.position.y<.01,id+' still airborne')
   duel.close()
 }
-const drill=practice(field.state)
 for(const id of playable){
+  const drill=practice(field.state)
   drill.match(id,'repeat',2)
   const b=drill.state.battle,e=b.enemies[0]
   assert.equal(b.enemies.length,1)
@@ -962,6 +963,8 @@ for(const id of playable){
     assert(!unit.enemyBlock&&!unit.violet)
   }
 }
+// Keep the counter exercise independent of the number and order of rivals.
+const drill=practice(field.state)
 for(const mode of ['repeat','infinite']){
   drill.match('court_frost',mode,0)
   const b=drill.state.battle,e=b.enemies[0]

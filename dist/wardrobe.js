@@ -32,6 +32,7 @@ const looks={
   // Cathedral
   bishop:    [11,'ponytail',3,'gala','tiers','onyx','poise','regal'],
   shrine:    [4,'long',3,'shrine','slit','snow','fan','regal'],
+  keeper:    [6,'braids',4,'lace','cascade','onyx','stride','tall'],
   bone:      [5,'waves',3,'lace','cascade','onyx','stride','tall'],
   harpy:     [2,'ponytail',3,'feather','cascade','talon','soar','regal'],
   damask:    [10,'waves',3,'rose','tiers','greave','blade','regal'],

@@ -259,7 +259,7 @@ monsters[keeper]={
   ...monsters[peony],id:keeper,name:'失名的守杯人',zone:9,hp:254,atk:14,def:5,speed:103,
   art:cupArt,phases:{normal:{name:'守杯',art:cupArt}},
   randomSkills:[technique('cup_spill',['泼酒',.6,2]),technique('cup_sip',['饮尽',.78,1,'mend'])],
-  thresholds:phaseSkills('tide',[{name:'分杯',hits:2},{name:'逆流灌骨',hits:3},{name:'无名者的宴席',hits:5}]),
+  thresholds:phaseSkills('keeper',[{name:'分杯',hits:2},{name:'逆流灌骨',hits:3},{name:'无名者的宴席',hits:5}]),
   burstSkill:technique('cup_burst',['摔盏',.75,3,'bleed'])
 }
 G.MONSTERS[keeper]={...monsters[keeper],family:G.MONSTERS.lord_0.family}

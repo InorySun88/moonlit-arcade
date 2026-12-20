@@ -330,13 +330,13 @@ export const stations={
   358: 'drop votive7E seal0W basin9N votive2S seal11E basin1S votive10N', // 滴蜡亭
   359: 'drop gutter1S arch18N crystal11E gutter6W arch17E crystal12W gutter2S arch0W crystal3W gutter5E arch8E', // 溢水涵洞
   360: 'gust pipe7N forge0S wheel4W pipe3E forge6N', // 排气架
-  361: 'sun forge8W window3S bottles10N forge0S window4W bottles7E forge1S', // 杂色砖窑
+  361: 'sun forge8W window3S bottles10N kiln0S window4W bottles7E kiln1S', // 杂色砖窑
   362: 'path hide2E tent12N gutter11E hide3W tent8E gutter14E hide0S tent6W', // 雨披尾巷
   363: 'path barricade0S rope4N lantern2W', // 短板横桥
   364: 'drop bottles9N shelf0W cask5E bottles6W shelf1S cask2W', // 瓶廊
-  365: 'moon chalice4W urn11N votive2S chalice8W urn3E votive0S chalice9N', // 小杯台
+  365: 'moon chalice4W urn11N votive2S chalice8W urn3E votive0S chalice9N urn11N urn3E', // 小杯台
   366: 'runner lock6E cask23N seal7W lock18E cask0S seal15W lock25N cask2E seal10E lock22E cask24N seal0W', // 锁酒厅
-  367: 'drop bottles0S banquet5S bucket8N bottles3S banquet1S bucket4S bottles11E', // 分酒栈
+  367: 'drop bottles0S banquet5S bucket8N bottles3S banquet1S bucket4S bottles11E bucket8N', // 分酒栈
   368: 'drop pump5N pipe0W standard1S pump3E', // 猩红管座
   369: 'moon chalice3W tablet23N basin12W chalice2S tablet11E basin18W chalice17E tablet6W basin15W chalice1S tablet5E basin14E', // 酒盏壁
   370: 'path window3E shutter2W lantern2N', // 横穿小窗
@@ -821,4 +821,13 @@ export const spacing={
   357:{brazier:monument,bucket:work,lantern:wide},
   358:{votive:wide,seal:monument,basin:monument},
   359:{gutter:wide,arch:wide,crystal:wide},
+  360:{pipe:wide,forge:wide,wheel:wide},
+  361:{kiln:wide,forge:wide,bottles:wide,window:wide},
+  362:{tent:wide,gutter:wide,hide:wide},
+  363:{barricade:wide,rope:work,lantern:wide},
+  364:{bottles:wide,shelf:wide,cask:wide},
+  365:{chalice:monument,votive:wide,'11N':flank,'3E':flank},
+  366:{lock:wide,cask:wide,seal:monument,'0S':{...wide,u:-1.284},'0W':{...work,u:1.072}},
+  367:{bottles:wide,banquet:wide,'8N':flank,bucket:work},
+  368:{pump:monument,standard:wide,pipe:wide},
 }

@@ -276,6 +276,16 @@ function pressWing({kit,m,front,hall,pillar,vault,cube,drum,cap,hoop,disc,turret
       cage(p,0,height-2.868,v,1.132)
     }
   }
+  // Ribs spring from wall joints, above the barrel racks. In the lock
+  // hall they stop before the two clipped corners.
+  for(const [id,axis,half,spans] of [
+    [326,quarter,11.4,[-11.4,11.4]],[338,0,11.4,[-3.8,3.8]],[339,0,15.2,[-7.6,7.6]],
+    [348,0,11.4,[-11.4,11.4]],[353,0,11.4,[-3.8,3.8]],[361,quarter,11.4,[-7.6,0,7.6]],
+    [364,0,7.6,[-11.4,-3.8,3.8,11.4]],[366,0,15.2,[-15.2,-7.6,7.6,15.2]]
+  ]){
+    const p=hall(id,axis)
+    for(const v of spans)vault(p,0,5.19,v,half-.36,4.105,.65)
+  }
   // One line of trestles, with a cask still held over the painted
   // floor marks, is the first sight after descending from the weir.
   const stage=hall(321,-quarter)

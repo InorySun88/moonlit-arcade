@@ -3,6 +3,7 @@
 // node --expose-gc bench-district-release.mjs BASE_SHA [base|head] [6,7|4,7] [6] --gc
 // Run fresh processes in base/head/head/base order. --gc is only for live-heap
 // comparison at the same construction point; do not compare times in that mode.
+import './test-district-painters.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'

@@ -25,8 +25,8 @@ export function roomBays(id){
 const surrounds={
   watch:['spears','salute','armor','shield','arch','portcullis','barricade','tent','horn','arrow','pinnacle','dummy'],
   vespers:['shrine','alcove','organ','votive','pew','reliquary','chalice','censer','throne','crown','candelabrum','harp','bell','lantern','standard','tattered'],
-  rookery:['eagle','nest','perch','vane','feather','wing','pennant','pipe'],
-  ossuary:['fang','beast','corbel','hide','rib','cage','urn','ruin','fallen'],
+  rookery:['eagle','nest','perch','vane','feather','wing','pennant','signal','pipe'],
+  ossuary:['fang','talon','beast','corbel','hide','rib','buttress','cage','urn','ruin','fallen'],
   vineyard:['press','bottles','cask','banquet'],
   meridian:['sphere','crescent','telescope','sunclock','hourglass','seal','phase','mirror','crystal','rime'],
   spring:['well','basin','gutter','pump','bucket'],
@@ -45,7 +45,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       if(!t||t.steps||t.cut||t.bridgeGate||[0,1,2,3,7,8,26,97,98,99,109,110,221,409,414,480].includes(t.id))continue
       const side=t===cell?1:-1
       const edge=nx?(side*nx>0?'E':'W'):side*nz>0?'S':'N'
-      if(t.id===5&&edge==='W'||t.id===42&&edge==='E'||t.id===230&&edge==='N')continue
+      if(t.id===5&&edge==='W'||t.id===42&&edge==='E'||(t.id===230||t.id===239)&&edge==='N')continue
       const slot=t.zone.cells.indexOf(t)+edge
       const key=rooms.get(t.id).bays.get(slot)?.[0]
       const low=t.h<h
@@ -54,7 +54,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       // Fill only exposed parapets, never the gate to a neighbouring room.
       const colonnade=open&&!other&&(
         [164,167,170,173,176,178,188,189,195,197].includes(t.id)||
-        t.id>=202&&t.id<=236&&![210,221,229,233,234].includes(t.id)
+        t.id>=202&&t.id<=253&&![210,221,229,233,234,238,247,248].includes(t.id)
       )
       const arcade=colonnade||t.zone.canopy||[103,107,111,164,176,183,189].includes(t.id)
       // At these four bays rock fills the space above the rail. Set the
@@ -101,6 +101,8 @@ export function dressOuterWall(parts){
   const rooms=new Map(Object.keys(stations).map(id=>[+id,roomBays(id)]))
   dressReveals(parts,rooms,fitting)
   const island={width:3.08,depth:3.08,limit:1.53}
+  const medallions={83:1.507,237:3.871,250:4.289}
+  const gusts={165:10.813,168:12.514,178:5.969,231:11.128}
   const hoop=new T.RingGeometry(.98,1.02,40)
   const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
     .scale(.105,j%2?.147:.332,.075).translate(0,1.734,0).rotateZ(PI*j/4)))
@@ -228,7 +230,7 @@ export function dressOuterWall(parts){
           }
         }else{
           q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
-          if([164,167,170,173,176,185,186,189,191,200,206,224,227].includes(id)){
+          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246].includes(id)){
             for(const s of sides)for(const j of sides){
               q(parts.cube,m.bronze,j*.552,.024,s*.552,.037,.007,1.536,gold,-s*j*PI/4,0,0,31)
             }
@@ -263,7 +265,7 @@ export function dressOuterWall(parts){
           q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
         }
       }
-      if([206,209,211,219,228,236].includes(id)){
+      if([206,209,211,219,228,236,239,244,246,253].includes(id)){
         const q=front(put,cx,t.h,cz)
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -271,7 +273,7 @@ export function dressOuterWall(parts){
     }else{
       // A stair in a corner need not push the rose into another bay.
       // Size it to the closest edge of the actual stair run.
-      let radius=id===83?1.507:Math.min(2.226,.515+.437*Math.min(zone.w,zone.d))
+      let radius=medallions[id]??Math.min(2.226,.515+.437*Math.min(zone.w,zone.d))
       if(motif==='feather'&&![...bays.keys()].some(key=>key.endsWith('C'))){
         radius=Math.min(4.55,1.026*Math.min(zone.w,zone.d))
       }
@@ -285,8 +287,8 @@ export function dressOuterWall(parts){
           radius=Math.min(radius,(gap-.07)/2.096)
         }
       }
-      // Only the far corners are missing at the bellows gate.
-      const centered=(zone.cells.length===zone.w*zone.d||[168,229,231].includes(id))&&radius>.661
+      // These chamfered courts have a complete central span.
+      const centered=(zone.cells.length===zone.w*zone.d||[168,229,231,250].includes(id))&&radius>.661
       const face=front(put,centered?cx:t.x,t.h,centered?cz:t.z)
       const r=centered?radius:.873
       const p=(g,mat,x,y,z,w,h,d,...args)=>face(g,mat,x*r,y,z*r,w*r,h*r,d,...args)
@@ -321,7 +323,7 @@ export function dressOuterWall(parts){
         p(gale,m.bronze,0,.037,0,1,1,1,gold,0,-PI/2,0,29)
         p(gale,m.bronze,0,.043,0,.596,.596,1,silver,-.48,-PI/2,0,29)
         p(hoop,m.bronze,0,.047,0,.324,.324,1,gold,0,-PI/2,0,29)
-        if([201,204,205,208,213,217,222,226].includes(id)){
+        if([201,204,205,208,213,217,222,226,241,251].includes(id)){
           // The two arms of the wind rose follow the long axis. They end
           // inside the landings and stay below the stair openings.
           const w=Math.max(zone.d,zone.w)*3.8-5.799
@@ -331,9 +333,9 @@ export function dressOuterWall(parts){
             q(stream,m.bronze,.817,.035,.898,w*.808,4.391,1,gold,0,-PI/2,0,42)
             q(k.star,m.bronze,w+.474,.034,-.621,.32,.446,.054,silver,.67,-PI/2,0,39)
           }
-        }else if([165,168,172,174,175,178,199,215,231,234].includes(id)){
+        }else if([165,168,172,174,175,178,199,215,231,234,238,248].includes(id)){
           const n=id===168||id===178?2:4
-          const size=id===168?12.514:id===231?11.128:id===165?10.813:id===178?5.969:7.145
+          const size=gusts[id]??7.145
           for(let j=0;j<n;j++){
             const angle=2*PI*j/n+(n===2?.927:.217)
             face(swirl,m.bronze,0,.054,0,size,size,1,gold,angle,-PI/2,0,46)
@@ -348,7 +350,14 @@ export function dressOuterWall(parts){
         p(k.garnet,m.bronze,0,.036,1.137,.576,2.274,.024,wine,0,-PI/2,0,31)
         p(k.star,m.bronze,0,.061,0,.268,.457,.036,gold,0,-PI/2,0,27)
       }else{
-        p(k.moon,m.bronze,0,.036,0,.866,1.091,.113,silver,-.84,-PI/2,0,36)
+        p(k.moon,m.bronze,0,.036,0,.866,1.091,.113,id===250?gold:silver,-.84,-PI/2,0,36)
+        if(id===250){
+          face(k.star,m.bronze,.432,.053,-.442,.629,1.103,.087,silver,0,-PI/2,0,36)
+          for(let j=0;j<8;j++){
+            const a=j*PI/4
+            face(k.star,m.bronze,9.013*sin(a),.064,9.013*cos(a),.316,j%2?.618:1.073,.034,gold,a,-PI/2,0,42)
+          }
+        }
       }
     }
   }

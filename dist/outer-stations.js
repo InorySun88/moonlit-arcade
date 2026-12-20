@@ -206,23 +206,23 @@ export const stations={
   234: 'gust organ5E seal0S hourglass10N organ6W seal8E hourglass11E organ1S', // 失声阁
   235: 'moon bell2S chain5N shutter7E bell3S chain6N', // 无声梁
   236: 'path pipe15N ruin4S harp18N pipe0W ruin2S harp14E pipe16N ruin17N harp19N pipe3S ruin5W fallen4S fallen2S fallen17N fallen5W', // 断笛回转
-  237: 'moon crescent0W ruin11N lantern8W crescent2S ruin4W lantern7E crescent10N', // 月影断垣
-  238: 'gust beast2E horn14E pipe6W beast0S horn5E pipe11E beast13N horn1S', // 鸟喙侧喉
-  239: 'path fang1S bellows7E gutter4W fang2S', // 锯齿风道
-  240: 'feather wing10N pennant14N arrow2S wing12N pennant0W arrow11N wing13N pennant9E', // 雁行梁
+  237: 'moon crescent0W ruin11N lantern8W crescent2S ruin4W lantern7E crescent10N fallen4W fallen11N', // 月影断垣
+  238: 'gust corbel2E horn14E pipe6W corbel0S horn5E pipe11E corbel13N horn1S', // 鸟喙侧喉
+  239: 'path talon1S bellows7E gutter4W talon2S', // 锯齿风道
+  240: 'feather wing10N signal14N arrow2S wing12N signal0W arrow11N wing13N signal9E', // 雁行梁
   241: 'gust pipe6W bellows11N hook2S pipe4S bellows9N hook0S pipe1S', // 风管背道
   242: 'moon window3E lantern16N vane15E window0S lantern8W vane7E window11E lantern19E vane12W window17N lantern18N', // 雾孔露台
   243: 'star sphere0S arrow11N chain5E sphere6W arrow1S chain3W sphere8E', // 倒旋阶
-  244: 'path rib8N pinnacle7E torch10N rib2S pinnacle9N torch11N rib4W', // 斜插扶壁
+  244: 'path buttress8N pinnacle7E torch10N buttress2S pinnacle9N torch11N buttress4W', // 斜插扶壁
   245: 'moon bell8W seal3E chain19N bell1S seal11E chain16N bell12W seal7E chain15E bell17N seal18N', // 哑钟高台
   246: 'path window5E crystal0S arrow10N window6W crystal8E arrow11E window1S', // 漏光梯
   247: 'feather feather0S tablet19N wing3S feather16N tablet10W wing1S feather2S tablet4S wing14E feather17N tablet18N', // 石羽内廊
   248: 'gust shrine6N vane2E sphere8N shrine3W vane5E', // 风眼祭台
-  249: 'feather beast3W ruin14N horn2E beast9W ruin8E horn6W beast12W ruin1S', // 裂喙脊
-  250: 'moon brazier4E eagle19N lantern30E brazier0S eagle27N lantern11E brazier25E eagle5W lantern3S brazier1S eagle12W lantern28N', // 鸦灯炉
+  249: 'feather corbel3W ruin14N horn2E corbel9W ruin8E horn6W corbel12W ruin1S fallen14N fallen8E fallen1S', // 裂喙脊
+  250: 'moon brazier4E eagle19N lantern30E brazier0S eagle27N lantern11E brazier25E eagle5W lantern3S brazier1S eagle12W lantern28N kindling5S kettle5C pew12C kindling25N', // 鸦灯炉
   251: 'gust vane2S arrow10N rope3W vane8E arrow0W rope5E vane11N', // 返风梯
   252: 'star seal12N votive3E reliquary15N seal1S votive4W reliquary13N seal14N votive2S reliquary8W', // 蜡封亭
-  253: 'path rib4W spears7N hook1S rib2S spears5N', // 骨钉横梁
+  253: 'path buttress4W spears7N hook1S buttress2S spears5N', // 骨钉横梁
   254: 'star telescope3E pinnacle12N arrow15E telescope1S pinnacle7E arrow11E telescope8W pinnacle2S arrow13N', // 望门瓦道
   255: 'path shield1S ruin7N tablet2W shield5E ruin4W', // 旧西壁
   256: 'gust arrow4N wing1E brazier2W arrow3E', // 捷足回台
@@ -696,4 +696,22 @@ export const spacing={
   234:{organ:wide,seal:monument,hourglass:monument},
   235:{bell:wide,chain:wide,shutter:wide},
   236:{pipe:wide,harp:wide,ruin:flank,fallen:flank},
+  237:{crescent:monument,lantern:work,ruin:flank,fallen:flank},
+  238:{corbel:monument,horn:monument,pipe:wide},
+  239:{talon:{...monument,limit:1.866},bellows:wide,gutter:wide},
+  240:{wing:wide,signal:wide,arrow:work},
+  241:{pipe:wide,bellows:wide,hook:wide},
+  242:{window:wide,lantern:work,vane:monument},
+  243:{sphere:monument,chain:wide,arrow:work},
+  244:{buttress:{...wide,depth:1.947,offset:1.845},torch:work,pinnacle:work},
+  245:{bell:wide,chain:wide,seal:monument,'3E':{...monument,u:-1.117},'16N':{...wide,u:1.107},'19N':{...wide,u:-1.107}},
+  246:{window:wide,crystal:monument,arrow:work},
+  247:{feather:monument,tablet:monument,wing:wide},
+  248:{shrine:wide,vane:monument,sphere:monument},
+  249:{corbel:monument,horn:monument,ruin:flank,fallen:flank},
+  250:{eagle:monument,lantern:wide,brazier:{...monument,limit:1.942},kindling:work,
+    '5W':{...monument,u:.782},'5S':{...work,u:-1.17}},
+  251:{vane:monument,arrow:work,rope:wide},
+  252:{seal:monument,reliquary:wide,votive:wide},
+  253:{buttress:{...wide,depth:1.962,offset:1.863},spears:wide,hook:wide},
 }

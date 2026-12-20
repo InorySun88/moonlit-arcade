@@ -213,6 +213,25 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       moon(0,2.729,-.347,.308)
       break
+    case 'signal':
+      // Two halyards on separate staffs. Each taper follows the same wind
+      // as the neighbouring pennon, right down to the stitched gold edges.
+      for(const s of sides){
+        const x=.738*s-.591,h=3.387-s*.419
+        pole(x,h,0,.062)
+        part(k.plinth,iron,x,0,0,.31,.252,.343)
+        const point=(u,v)=>[u*1.403,-.644+.16*sin(u*5.45)+.766*(v-.5)*(1-u),.17*sin(9*u+s)*u]
+        part(grid(18,3,point),s>0?blue:red,x,h,0,1)
+        for(const side of [0,1]){
+          const edge=Array.from({length:14},(_,j)=>point(j/13,side))
+          part(tube(edge,.022,4,18),gold,x,h,0,1)
+          rod(x,h-.644+.377*(2*side-1),0,.097,.068,gold)
+        }
+        star(x+.298,h-.493,.055,.154)
+        part(gem,gold,x+1.403,h+point(1,0)[1],point(1,0)[2],.067,.118,.067)
+        part(tube([[x,h-.913,0],[x+.141,h-1.377,.074],[x+.088,1.067,.191],[x,.724,.059]],.018),bronze,0,0,0,1)
+      }
+      break
     case 'tattered':
     case 'standard':
     case 'pennant':
@@ -1598,9 +1617,28 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         rod(x,.778,0,.353,.038,s===1?frost:ebony)
       }
       break
+    case 'buttress':{
+      // Four rib ends rise from pinned sockets and bend into the bay.
+      const rib=rings([[0,.237,.259,-.442],[.338,.303,.286,-.442],[1.274,.261,.25,-.403],
+        [2.314,.181,.208,-.215],[3.064,.111,.149,.042],[3.53,.061,.083,.437],[3.794,.007,.012,.841]],10,18)
+      box(0,.141,-.387,3.623,.282,.856,slate)
+      box(0,.256,-.387,3.689,.053,.894,bronze)
+      for(let i=0;i<4;i++){
+        const x=-1.332+.888*i,h=1.128-.094*i
+        part(rib,i%2?0xbab1aa:0xddd0b3,x,.312,0,1,h,1)
+        rod(x,.497,-.437,.394,.443,iron)
+        for(const y of [.334,.592,.729])rod(x,y,-.437,.404,.071,bronze)
+        for(let j=-2;j<=2;j++)part(gem,gold,x+.391*sin(.591*j),.472,-.437+.391*cos(.591*j),.041,.074,.041)
+        part(k.escutcheon,bronze,x,.723,-.127,.161,.418,.084)
+        star(x,.941,-.093,.091)
+        for(const y of [1.26,1.363])rod(x,.302+y*h,-.397,.273,.058,gold)
+      }
+      break
+    }
+    case 'talon':
     case 'fang':
     case 'rib':
-      for(const s of sides){
+      for(const s of key==='talon'?[-1]:sides){
         const x=s*.879
         part(k.plinth,iron,x,0,0,.411,.381,.488)
         for(const y of [.081,.323])part(k.plinth,bronze,x,y,0,.421,.049,.503)
@@ -1632,7 +1670,13 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       recess(1.061,3.991)
       if(key==='window'){
         part(k.slit,0xc7d7fd,0,.197,-.202,.932,3.66,.026,0,0,0,m.glass)
-        part(k.tracery,silver,0,0,-.117,1.053,3.941,.113)
+        part(k.tracery,0x59637f,0,0,-.117,1.053,3.941,.113)
+        part(k.giltRib,gold,0,.355,-.057,.963,3.436,.063)
+        for(let j=-1;j<=1;j++){
+          const x=j*.569,h=j?1.636:2.117
+          part(k.giltRib,bronze,x,.341,-.059,.269,h,.058)
+          part(gem,silver,x,.44+h,-.036,.054,.123,.042)
+        }
         box(0,.179,0,2.484,.358,.812,slate)
         box(0,.351,0,2.544,.076,.874,bronze)
         for(const s of sides){

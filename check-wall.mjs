@@ -112,7 +112,7 @@ function journey(j,route,walk){
     const open=g=>{
       operate(g)
       reach(g.back)
-      reach(g.back.zone.shrine)
+      reach(g.back.zone.shrine||a.zones.get(34).shrine)
     }
     via(56,4,14,3,9,13,45,9,6,23,30,28,107)
     open(seals[2])
@@ -379,16 +379,16 @@ export function checkWall(newRun,walk){
   assert.equal((diagram.match(/<path data-focus=/g)||[]).length,m.zones.size)
   for(const [,id] of diagram.matchAll(/<g data-focus="(\d+)"/g))assert(m.zones.has(+id))
   for(const g of w.seals){
-    const near=g.edge.cell===g.trigger?g.edge.other:g.edge.cell
+    const near=g.back,far=g.edge.cell===near?g.edge.other:g.edge.cell
     const p=point(near)
-    m.walk(p,g.trigger.x-near.x,g.trigger.z-near.z)
+    m.walk(p,far.x-near.x,far.z-near.z)
     assert.equal(m.at(p.x,p.z,p.y),near)
-    assert(wallDirections(m,g.trigger).get(near).steps>=8,g.name)
+    assert(wallDirections(m,far).get(near).steps>=8,g.name)
     enter(g.trigger)
     assert(j.interact().cut&&g.open)
-    assert.equal(wallDirections(m,g.trigger).get(near).steps,1)
-    walk(m,point(g.trigger),point(near))
-    walk(m,point(near),point(g.trigger))
+    assert.equal(wallDirections(m,far).get(near).steps,1)
+    walk(m,point(far),point(near))
+    walk(m,point(near),point(far))
   }
   enter(cell(33))
   assert(j.interact().prayer)

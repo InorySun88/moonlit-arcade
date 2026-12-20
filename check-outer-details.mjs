@@ -30,8 +30,8 @@ function visibleMeshes(p,h){
   return meshes
 }
 const path=wallDirections(map,map.zones.get(0).cells[0])
-assert.equal(path.get(map.zones.get(43).cells[0]).steps,20)
-assert.equal(path.get(map.curtain.gate.trigger).steps,26)
+assert.equal(path.get(map.zones.get(43).cells[0]).steps,26)
+assert.equal(path.get(map.curtain.gate.trigger).steps,32)
 assert.deepEqual([...map.tiles.values()].filter(t=>!path.has(t)).map(t=>t.id).sort(),[502,508])
 assert.equal(map.lift.stops.length,0)
 // Every cul-de-sac must pay off, have a return latch or be an area exit.
@@ -178,7 +178,15 @@ for(const mode of ['all-cards','challenge']){
     }
     assert(Math.hypot(p.x-x,p.z-north)<.01,'blocked at '+[p.x,p.z])
   }
-  walk(0,hall.zones.get(33).cells[0].z)
+  const throne=hall.zones.get(43).cells[0],route=wallDirections(hall,throne)
+  const spawn=hall.at(p.x,p.z,p.y),grille=hall.curtain.seals[0]
+  for(let t=spawn;t!==hall.zones.get(33).cells[0];){
+    t=route.get(t).to
+    walk(t.x,t.z)
+    if(t===grille.trigger)assert(j.interact().cut)
+  }
+  assert(grille.open)
+  assert.equal(wallDirections(hall,throne).get(spawn).steps,22)
   assert.equal(j.state.node,33)
   walk(0,z+7.6)
   assert.equal(j.state.node,43)

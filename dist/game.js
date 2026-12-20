@@ -323,10 +323,11 @@ async function boot(){
     if(trail&&trail.map!==map)trail=null
     const t=map.at(player.x,player.z,player.y)
     const hint=arrivalHint // a route arrival must not replace an active guard warning
-    if(map.curtain&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
+    if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
       const throne=map.zones.get(43)
       const past=mode==='all-cards'&&(t===throne.cells[1]||t?.id===56)
-      const target=trip.state.bosses['0:43']||past?map.curtain.gate.trigger:throne.cells[0]
+      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:
+        trip.state.bosses['0:43']||past?map.curtain.gate.trigger:throne.cells[0]
       if(target!==trail?.target)trail={map,target,auto:true}
     }
     if(!trail||view!=='walk'||tour||duel.active||vista||ride){

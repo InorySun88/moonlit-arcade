@@ -1,4 +1,4 @@
-import {wallSections,sectionOf,road} from './outer-wall-plan.js'
+import {wallSections,sectionOf,wallDirections} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 // Coordinates in the margins only. Room footprints and leaders come from the live plan.
 const labels=[
@@ -59,21 +59,22 @@ function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath,show=
 
 // A single world projection would shrink the main road to a few pixels:
 // the two mirror courts sit at the coordinates of their later districts.
-function wallSurvey(area,here,txt){
+function wallSurvey(area,here,txt,road){
   const frames=[
     [267,277,366,724], [17,646,237,355], [17,277,237,355], [646,277,237,355],
     [646,646,237,355], [17,15,427,249], [456,15,427,249]
   ]
   const doors=[0,12,50,92,37,490,39],tones=['#f8cc7f','#d39e85','#b5bdd6','#e6b388','#af93d2','#74dacf','#e6b388']
+  const passages=area.arches.concat(area.curtain.seals.map(g=>({...g.edge,gate:g})))
   const groups=wallSections.map(([en,zh,id],i)=>{
     const [x,y,w,h]=frames[i],tone=tones[i],zones=Array.from(area.zones.values()).filter(z=>sectionOf(z)===i)
-    const arches=area.arches.filter(e=>sectionOf(e.cell.zone)===i&&sectionOf(e.other.zone)===i)
+    const arches=passages.filter(e=>sectionOf(e.cell.zone)===i&&sectionOf(e.other.zone)===i)
     const u=Math.min(...zones.map(z=>z.u)),v=Math.min(...zones.map(z=>z.v))
     const depth=Math.max(...zones.map(z=>z.u+z.w))-u,width=Math.max(...zones.map(z=>z.v+z.d))-v
     const size=Math.min((w-21)/width,(h-101)/depth)
     const left=x+w/2-(v-46+(width-1)/2)*size,bottom=y+h/2+6+(u+(depth-1)/2)*size
     const center=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
-    const color=z=>road.includes(z.id)?'#ffcf68':z.type==='休息'?'#fff':z.type==='宝箱'?'#edb86c':z.type.includes('Boss')?'#f47377':i?tone:'#91b8cf'
+    const color=z=>road.has(z.id)?'#ffcf68':z.type==='休息'?'#fff':z.type==='宝箱'?'#edb86c':z.type.includes('Boss')?'#f47377':i?tone:'#91b8cf'
     const source=area.zones.get(doors[i])
     const active=zones.find(z=>z.id===here)
     const pins=i?'':[[509,'西','W'],[501,'东','E'],[56,'门','Gate'],[43,'王','Lord'],[0,'始','Start']].map(([key,name,label])=>{
@@ -96,9 +97,17 @@ function wallSurvey(area,here,txt){
   </svg>`
 }
 
-export function avenueSurvey(area,here,txt){
+export function mainRoad(area){
+  if(!area.curtain&&!area.avenuePlan)return
+  const tree=wallDirections(area,area.curtain?.gate.trigger||area.zones.get(43).center)
+  const road=new Set()
+  for(let t=area.zones.get(0).cells[0];t;t=tree.get(t)?.to)road.add(t.id)
+  return road
+}
+
+export function avenueSurvey(area,here,txt,road=mainRoad(area)){
   if(area.survey)return cellarDiagram(area,here,true)
-  if(area.curtain)return wallSurvey(area,here,txt)
+  if(area.curtain)return wallSurvey(area,here,txt,road)
   const [left,bottom,size]=[450,641,12.6]
   const offset=z=>z.district===5?[231+62*13,975+149*13,13]:z.district===6?[669-50*13,975+116*13,13]:[left,bottom,size]
   const point=z=>{
@@ -120,7 +129,7 @@ export function avenueSurvey(area,here,txt){
     <rect x="1" y="1" width="898" height="1118" fill="#081323" stroke="#536074"/>
     <g stroke="#94c9dc" opacity=".1">${Array.from({length:14},(_,i)=>`<path d="M0 ${42+80*i}h900 M${50+80*i} 0v1120"/>`).join('')}</g>
     <path fill="#ffe3aa" d="M832 33l-19 65 19-19 19 19Z"/><text x="832" y="132" fill="#ffe3aa">N</text>
-    ${[0,5,6].map(d=>footprints(area,...offset({district:d}),z=>!z.district?'#edc277':color(z),1,surveyPath,z=>d?z.district===d:z.district<5)).join('')}
+    ${[0,5,6].map(d=>footprints(area,...offset({district:d}),z=>road.has(z.id)?'#edc277':color(z),1,surveyPath,z=>d?z.district===d:z.district<5)).join('')}
     ${markers}
     ${pos?`<g transform="translate(${x} ${y})" pointer-events="none"><circle r="19" fill="#7f1832" stroke="#fff6bf" stroke-width="4"/><circle r="7" fill="#fff6bf"/></g>`:''}
     <g font-size="29"><text x="127" y="1082" fill="#b29acc">◆ ${txt('Below','地下')}</text>

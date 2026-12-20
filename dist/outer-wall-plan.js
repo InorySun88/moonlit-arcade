@@ -24,7 +24,6 @@ export function wallLookout(zone){
 }
 export const crossed=1024
 export const birth={x:0,y:0,z:-29*7.6,yaw:0}
-export const road=[0,1,3,8,18,5,26,33,43,56]
 // The atlas shows one walkable plan at a time. Tower positions remain in
 // world space, including the two disconnected south doors.
 export const wallSections=[
@@ -45,7 +44,7 @@ export function installCurtain(zones,walls,block,shortcuts){
   // High landings belong to 01. No first-visit edge reaches them from below.
   const ladders=[[509,508,'主塔',16384],[501,502,'时计塔',32768]].map(([low,high,name,bit])=>
     ({name:name+'悬梯',bit,trigger:tile(high),foot:tile(low)}))
-  const seals=[[84,18,'归巢暗门',65536],[449,38,'酒商便门',131072],...shortcuts].map(([from,to,name,bit])=>{
+  const seals=[[18,8,'归巢暗门',65536],[449,38,'酒商便门',131072],...shortcuts].map(([from,to,name,bit])=>{
     const edge=walls.find(e=>e.cell.id===from&&e.other?.id===to||e.other?.id===from&&e.cell.id===to)
     if(!edge||edge.h!==edge.base)throw Error('Invalid shortcut '+name+' '+from+' → '+to)
     const {x,z,nx,nz,h}=edge
@@ -57,6 +56,8 @@ export function installCurtain(zones,walls,block,shortcuts){
     for(const sign of [-1,1])block(x+sign*nz*2.94,z+sign*nx*2.94,nx?.45:.86,nx?.86:.45,6).layer=h
     return seal
   })
+  // The chain in the west passage lifts the grille south of the votive.
+  seals[0].trigger=tile(84)
   const mirrors=towers.map(site=>{
     const {door,source,u,e,side}=site
     const origin=zones.get(source).cells.find(t=>t.u===u&&t.v===46+e)
@@ -90,6 +91,7 @@ export function operateWall(wall,g,inside=false){
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
     g===wall.postern?'运酒暗门已开，穿过鹰门桥下即可抵达大道。':
     g===wall.sluice?'水脉沉闸已升，前方是猩红酒窖。':
+    g===wall.seals[0]?'归巢暗门已升起。歇所南面可直通断柱长廊。':
     g.foot?g.name+'已放下，可沿梯往返。':
     g.name+'已开。穿门可回到'+g.back.zone.name+'。'
   return {ok:true,cut:true,event:{text}}
@@ -117,12 +119,15 @@ export function wallDirections(layout,destination){
   for(const g of ward?.ladders||[])if(g.open){
     link(g.foot,g.trigger);link(g.trigger,g.foot)
   }
+  const offsets=[[0,-7.6],[7.6,0],[0,7.6],[-7.6,0]],inward=offsets.slice().reverse()
   for(const [to,{steps}] of way){
     const visit=t=>{
       if(!way.has(t))way.set(t,{to,steps:steps+1})
     }
     for(const other of doors.get(to)||[])visit(other)
-    for(const [x,z] of [[0,-7.6],[7.6,0],[0,7.6],[-7.6,0]]){
+    // On equal paths, turn at the far end of the basins and pass the votive.
+    const court=layout.curtain&&(to.id===26||to.id===33)
+    for(const [x,z] of court?inward:offsets){
       const t=layout.at(to.x+x,to.z+z,to.h)
       if(t?.id===to.id)visit(t)
     }
@@ -138,7 +143,8 @@ export function wallGuide(w,id,locked){
     if(id===tower.door)return tower.open?'门闩已开　·　可抵达'+tower.bolt:'门闩在'+tower.bolt+'一侧　·　南返镜廊'
     return tower.open?'北门已通　·　镜门返回'+tower.returnName:'北门尚锁　·　镜门返回'+tower.returnName
   }
-  if(id===84||id===12)return w.seals[0].open?'向东穿门回歇所':'向东推开近门，回到巡礼者歇所'
+  const home=w.seals[0].open
+  if(id===84)return home?'东到歇所　·　南门已通':'拉动门环，升起歇所南门'
   if(id===38)return w.seals[1].open?'东下酒窖　·　西返中庭':'门闩在酒窖一侧　·　西返中庭'
   if(id===w.seals[1].trigger.id)return '西推便门，可回到月弧中庭'
   if(id===527)return '北通猩红酒窖　·　南返守窖人炉边'
@@ -147,14 +153,16 @@ export function wallGuide(w,id,locked){
     0:'沿金线向北　·　穿过祭坛，前往绯月王座',
     1:'北穿断柱长廊　·　西门藏有刀谱与护甲',
     2:'北进倒盾厅　·　沿西翼可绕回歇所',
-    3:'沿金线北行　·　前方可祈祷存档',
-    4:'北取刀谱　·　西门通往镜影秘仪',
-    18:'北过王卫门　·　东廊下酒窖',
+    3:home?'北穿归巢暗门，到圣像前祈祷':'穿过盾阵向西转　·　门环在西翼',
+    4:'向北穿过守夜祭坛　·　西门通往镜影秘仪',
+    9:'北进藏室，向东找归巢门环',
+    12:'向东穿过归巢暗廊，到巡礼者歇所',
+    18:home?'南侧圣像可存档　·　北过王卫门':'西廊有近道门环　·　南侧圣像可存档',
     5:'穿过王卫门，王座就在北面',
-    26:'北进领主前厅　·　西上城墙',
-    33:'北面是绯月王座　·　东上城墙',
+    26:'绕过月池，从东北拱门进领主前厅',
+    33:'西侧圣像可存档　·　北进绯月王座',
     43:locked?'击败绯月方可进城　·　东侧通别殿':'沿西侧金线绕行进城　·　东侧通别殿',
-    8:'穿过盾阵，前方可祈祷存档',
+    8:home?'北穿归巢暗门，前方可祈祷存档':'西进倒盾厅　·　绕到歇所拉开铁栅',
     56:w.gate.open?'北进凯旋大道':'在金色门环前推开双翼',
     37:'下行入窖　·　从酒商便门可回到中庭',
     22:'沿王旗向北　·　止水军械库',

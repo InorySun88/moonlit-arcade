@@ -73,8 +73,8 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g){
       bands.push(kit.grilleSpike.clone().scale(.79,.82,.79).translate(i*.344,4.61,0))
     }
     for(const h of [.34,1.72,3.74,4.69])bands.push(bar(0,h,4.51,.17,.23))
-    const r=angle+(g.edge.cell===low?0:PI)
-    const p=front(put,x,low.h,z,r)
+    const mount=g===layout.curtain?.seals[0]?layout.arches.find(e=>e.cell===low&&e.other.id===18):g.edge
+    const p=front(put,mount.x,low.h,mount.z,mount.angle+(mount.cell===low?0:PI))
     p(kit.escutcheon,m.bronze,2.92,.85,.84,.43,1.26,.21,gold)
     p(kit.eyelet,m.bronze,2.92,1.41,1.03,1.33,1.36,1.8,gold)
     p(kit.garnet,m.glow,2.92,1.66,1.12,.071,.24,.09,cold)
@@ -104,7 +104,7 @@ const decor={
   ...belfries.decor,...westWing.decor,...crownWing.decor,...clockWing.decor,
   4:['shield','armor','spears','tattered','brazier'],9:['votive','lantern'],12:['coffer','chart','shelf','candelabrum'],
   13:['reliquary','seal'],44:['seal','blackseal','wing'],45:['mirror','screen','shards'],
-  46:['portrait','torn','harp'],83:['throne','rose','bower','fan'],84:['perch','rubbing'],
+  46:['portrait','torn','harp'],83:['throne','rose','bower','fan'],84:['rubbing','perch'],
   85:['cask','bottles'],37:['cask','hook'],38:['bottles','lantern'],50:['armor','anvil','forge','salute'],
   490:['anvil','forge','brazier'],92:['regulator','hourglass','flywheel','sunclock'],
   39:['bell','bench','vane'],510:['sphere','sunclock','crystal']

@@ -79,8 +79,7 @@ export function buildNave(parts){
     block(x,z,(a*size.x*w+b*size.z*d)/2,(b*size.x*w+a*size.z*d)/2,size.y*h)
   }
 
-  // A continuous stone runner. The sword point always faces north, even
-  // when the pilgrim comes back to the aisle through a side door.
+  // The sword tips turn with the route, including the west return loop.
   const sword=new T.Shape()
   sword.moveTo(0,2.26)
   for(const [x,y] of [[.132,.99],[.104,-.62],[.643,-.37],[.445,-.72],[.071,-.88],
@@ -100,10 +99,26 @@ export function buildNave(parts){
     pattern.push(k.star.clone().scale(.17,.397,.02).translate(0,s*3.03,0))
   }
   const inlay=join(pattern)
-  for(let u=30;u<=51;u++){
-    put(plane,m.carpet,0,.014,Z(u),2.36,7.6,1,0xffb2b0,0,-quarter,0,64)
-    put(inlay,m.bronze,0,.022,Z(u),1,1,1,gold,0,-quarter,0,48)
-    put(k.star,m.glow,0,.026,Z(u)-1.56,.054,.39,.014,amber,0,-quarter)
+  function runner(e,u,r=0){
+    const x=e*7.6,z=Z(u)
+    put(plane,m.carpet,x,.014,z,2.36,7.6,1,0xffb2b0,r,-quarter,0,64)
+    put(inlay,m.bronze,x,.022,z,1,1,1,gold,r,-quarter,0,48)
+    put(k.star,m.glow,x-sin(r)*1.56,.026,z-cos(r)*1.56,.054,.39,.014,amber,r,-quarter)
+  }
+  for(let u=30;u<=51;u++)runner(0,u,u===37?quarter:u===47?-quarter:0)
+  runner(-1,37,quarter)
+  for(let u=37;u<40;u++)runner(-2,u)
+  runner(-2,40,-quarter)
+  runner(-1,40,-quarter)
+  runner(1,47)
+  runner(1,48,quarter)
+  // Link the sides of a turned panel to the runner in the next bay.
+  const hem=join(sides.map(s=>plane.clone().scale(.046,2.62,1).translate(s*.983,0,0)))
+  for(const [e,u,r] of [[0,37,0],[0,37,PI],[-2,37,-quarter],[-2,40,PI],[0,40,quarter],
+    [0,47,PI],[1,47,quarter],[1,48,PI],[0,48,-quarter]]){
+    const x=e*7.6-sin(r)*2.49,z=Z(u)-cos(r)*2.49
+    put(plane,m.carpet,x,.014,z,2.36,2.62,1,0xffb2b0,r,-quarter,0,64)
+    put(hem,m.bronze,x,.022,z,1,1,1,gold,r,-quarter,0,48)
   }
   const velvet=grid(32,12,(u,v)=>{
     const hem=.17*Math.abs(2*u-1)+.047*sin(14*u)
@@ -129,15 +144,15 @@ export function buildNave(parts){
   const rays=join(Array.from({length:24},(_,i)=>k.sunRay.clone()
     .scale(i%3?.21:.47,.52,.473).translate(.921,0,0).rotateZ(i*PI/12)))
   for(const u of [31,34,38,41,44,47,49,51]){
-    const z=Z(u+.5)+.82
-    rib(0,z,0,2.89,8.46)
-    put(disc,m.plain,0,6.83,z+.37,.959,.959,1,night)
-    put(rays,m.bronze,0,6.83,z+.384,1,1,1,gold)
-    put(ring,m.bronze,0,6.83,z+.413,.93,.93,1.9,gold)
-    put(k.moon,m.glow,0,6.83,z+.46,.743,.743,.51,red,0,0,.87)
-    put(k.star,m.bronze,0,6.946,z+.525,.328,.656,.3,gold)
+    const z=Z(u+.5)+.82,bay=u===47?7.6:0
+    rib(bay,z,0,2.89,8.46)
+    put(disc,m.plain,bay,6.83,z+.37,.959,.959,1,night)
+    put(rays,m.bronze,bay,6.83,z+.384,1,1,1,gold)
+    put(ring,m.bronze,bay,6.83,z+.413,.93,.93,1.9,gold)
+    put(k.moon,m.glow,bay,6.83,z+.46,.743,.743,.51,red,0,0,.87)
+    put(k.star,m.bronze,bay,6.946,z+.525,.328,.656,.3,gold)
     for(const s of sides){
-      const x=s*2.96
+      const x=bay+s*2.96
       put(k.plinth,m.edge,x,0,z,.457,.63,.463,stone)
       put(k.garnet,m.bronze,x,1.46,z+.303,.254,1.56,.217,brass)
       put(k.garnet,m.glow,x,1.65,z+.423,.138,1.23,.145,red)
@@ -211,6 +226,7 @@ export function buildNave(parts){
     const x=3.01*s
     pier(x,Z(36.5),4.59,.491)
     for(const u of [35,35.74,37.25,38]){
+      if(s<0&&u===37.25)continue // west crossing into the Hall of Shields
       const intact=(u===35&&s===1)||(u===38&&s===-1)
       if(intact){
         pier(x,Z(u),6.19)
@@ -278,10 +294,16 @@ export function buildNave(parts){
     rib(x,Z(45.15),4.12,1.94,3.72)
   }
 
+  // The rose marks the turn towards the red arch on the east.
+  rose(0,4.07,Z(47.5)+.68,0,2.74,true)
+  candles(0,0,Z(47.5)+1.02,9,.29,true)
+
   // Choir and portraits. Keep the whole northern row free for both doors.
-  for(const x of [7.6,15.2]){
+  for(const x of [0,15.2]){
     window(x,Z(47.5)-.673,PI,7.64,2.38,true)
     furnish('organ',x,Z(47.5)-1.63,PI,1.48,1.32,1.24)
+  }
+  for(const x of [7.6,15.2]){
     const z=Z(49.5)+.694
     put(k.slab,m.bronze,x,4.64,z,4.03,6.61,.18,brass)
     put(plane,m.artworks[x===7.6?1:3],x,4.64,z+.11,3.85,6.43,1,pearl)

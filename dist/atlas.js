@@ -1,8 +1,8 @@
 import {regions,foxHall,districtOrder} from './regions.js'
 import {sections} from './avenue-plan.js'
-import {avenueSurvey,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
+import {avenueSurvey,mainRoad,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
 import {span} from './area.js'
-import {road,wallSections,sectionOf} from './outer-wall-plan.js'
+import {wallSections,sectionOf} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 const $=id=>document.getElementById(id)
 function button(parent,label,action){
@@ -97,10 +97,6 @@ export function minimap(trip){
         }
       }
       if(map.curtain){
-        if(level===1){
-          g.fillStyle='#f5c573'
-          g.fillRect(63-cx*density,64+(-55*span-cz)*density,2,26*span*density)
-        }
         for(const {origin,landing} of map.curtain.mirrors)for(const t of [origin,landing]){
           if(t.zone.level!==level)continue
           const a=64+(t.x-cx)*density,b=64+(t.z-cz)*density
@@ -248,6 +244,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     survey.hidden=true
     survey.replaceChildren()
     const area=trip.area(id),all=Array.from(area.zones.values()),local=id===active
+    const road=mainRoad(area)
     // North is up on the avenue. Only rotate display bounds, never travel coordinates.
     const authored=northUp(area),levels=area.curtain?1:area.lift.stops.length
     const plan=!authored||area.survey?all:all.map(z=>({...z,u:z.v,v:-z.u-z.w,w:z.d,d:z.w,
@@ -294,7 +291,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     }
     if(authored){
       const open=button(places,txt('Area map','全区图'),()=>{
-        survey.innerHTML=avenueSurvey(area,here,txt)
+        survey.innerHTML=avenueSurvey(area,here,txt,road)
         const back=button(survey,txt('Back to detail','返回局部'),()=>{survey.hidden=true;filter(area.curtain?district(here):null);open.focus()})
         survey.prepend(back,preview()?txt(' Tap a room or landmark to show its floor.',' 点房间或地标定位楼层'):txt(' Tap a district to locate it.',' 点片区查看房间'))
         survey.hidden=false
@@ -313,12 +310,12 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         }
       }
     }
+    if((area.curtain||area.avenuePlan)&&local&&!preview()){
+      button(places,txt('Guide to main route','主线指路'),()=>pin('road'))
+      if(area.curtain)button(places,txt('Nearest statue','最近圣像'),()=>pin('rest'))
+    }
     if(!id){
-      if(local&&!preview()){
-        button(places,txt('Guide to main route','主线指路'),()=>pin('road'))
-        button(places,txt('Nearest statue','最近圣像'),()=>pin('rest'))
-      }
-      for(const room of [0,18,33,43,56,490,39,509,501,37,38]){
+      for(const room of [0,84,18,33,43,56,490,39,509,501,37,38]){
         const z=area.zones.get(room)
         const device=area.curtain.devices.find(g=>(g.foot||g.trigger).id===room)
         const mirror=area.curtain.mirrors.find(g=>g.source===room)
@@ -435,8 +432,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         if(z.type==='休息'||z.type==='入口')mark(drawn,b,z.cells[0].u+.45,z.cells[0].v+.25,'votive')
         for(const t of z.caches||[])if(trip.unopened(t))mark(drawn,b,t.u+.78,t.v+.23,'cache')
         for(const t of z.cells)if(t.mirror||t.rear)mark(drawn,b,t.u+.5,t.v+.72,'glass')
-        if(road.includes(z.id))b.classList.add('procession')
       }
+      if(road?.has(z.id))b.classList.add('procession')
       if(authored){
         const guard=trip.patrol(id,z)
         if(guard)mark(drawn,b,guard.u+.24,guard.v+.5,'sentry')

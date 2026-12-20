@@ -26,16 +26,16 @@ On the first map before the lord victory, ordinary bodyguards have 1× base HP, 
 
 ## What was measured
 
-Each run starts with a fresh Lv1 Challenge save. The walker follows cell centers at 1.69 m/s through 5,264 colliders and live field blockers. It can use the actual tower mirrors. It uses no map jumps, restarts or checkpoint reloads. The clock counts movement only and excludes fights, menus and animations. Each fight uses the game’s Auto command. The same legal 20-card builder uses owned cards and favors 燕返、升月、迅雷、漩涡、胧步、一闪, filling with 初太刀. It equips earned gear and spends earned resources. A clear requires the victory receipt and boss flag for room 43.
+Each run starts with a fresh Lv1 Challenge save. The walker follows cell centers at 1.69 m/s through 5,267 colliders and live field blockers. It can use the actual tower mirrors. It uses no map jumps, restarts or checkpoint reloads. The clock counts movement only and excludes fights, menus and animations. Each fight uses the game’s Auto command. The same legal 20-card builder uses owned cards and favors 燕返、升月、迅雷、漩涡、胧步、一闪, filling with 初太刀. It equips earned gear and spends earned resources. A clear requires the victory receipt and boss flag for room 43.
 
 | Route to 绯月 | Steps | Walk | Clear | Level, attack, defense at the boss |
 |---|---:|---:|---:|---|
-| Follow the red carpet | 20 | 90 s | 13/32 | 1, 20, 7–10 |
-| Add 2/1 and 2/2 | 26 | 117 s | 23/32 | 1, 20, 9–12 |
-| Also take 13/1 and 12/1, open 84 → 18 | 30 | 135 s | 32/32 | 1, 20, 13–14 |
-| Collect all finite first-map rewards and train | 1,538–1,600 | 6,916–7,195 s | 24/24 | 5–6, 43–45, 27–29 |
+| Turn west at Shield March and return through the west passage | 26 | 117 s | 13/32 | 1, 20, 7–10 |
+| Take the two Arms Reserve chests at 2/1 and 2/2 | 28 | 126 s | 15/32 | 1, 20, 9–11 |
+| Also take 13/1 and 12/1, lift the 8 ↔ 18 grille from 84 | 32 | 144 s | 32/32 | 1, 20, 13–14 |
+| Collect all finite first-map rewards and train | 1,534–1,596 | 6,898–7,177 s | 24/24 | 5–6, 43–45, 26–29 |
 
-The three normal routes produced **68/96 wins (70.8%)**, inside the existing band above 60% and at most 80%. Each had two fixed fights including the lord and no roaming encounters. All 28 losses were to 绯月. These rates describe Auto on these seeds. They do not predict the success rate of a human player.
+The three normal routes produced **60/96 wins (62.5%)**, inside the existing band above 60% and at most 80%. Each had one or two fixed patrol fights before the lord and no roaming encounters. All 36 losses were to 绯月. These rates describe Auto on these seeds. They do not predict the success rate of a human player.
 
 The collection run visited 376 distinct rooms, opened 67 chests and 21 grilles, reached 22 altars, earned double jump and obtained 14 gear designs and 21 moves. It walked training loops for at least 12 additional roaming encounters. The clock includes these loops. This is separate from touring every room. An additional victory on seed 1005012 verified travel through both 56 and 534.
 

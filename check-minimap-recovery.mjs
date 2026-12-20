@@ -44,7 +44,7 @@ try{
       ctx.drawImage=function(source,...args){ground=source;blits++;return blit.call(this,source,...args)}
       outer.clear=(...args)=>{samples++;return clear(...args)}
       const radar=minimap(trip),tile=outer.zones.get(3).cells[0],tree=wallDirections(outer,outer.zones.get(43).cells[0])
-      check(tile.zone.name==='断柱长廊'&&tree.get(tile).steps*span===114,'expected Fallen Colonnade, 114 m to Scarlet Throne')
+      check(tile.zone.name==='断柱长廊'&&tree.get(tile).steps===21,'expected Fallen Colonnade, 21 steps to Scarlet Throne')
       const draw=(map,t,route=null,gate=0,yaw=0)=>{
         const p={x:t.x,z:t.z,y:t.h}
         radar(map,p,t.id,t.level??t.zone.level,p,Math.PI,yaw,route,gate)

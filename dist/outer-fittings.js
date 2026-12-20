@@ -28,7 +28,9 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
       if(mat!==m.enamel)return
       g=proxies.get(g)??simple.get(g)??g
     }
-    const a=g.clone()
+    // Detailed enamel pieces only contribute buffers to the joined fitting.
+    // Copy them without constructing a default primitive and throwing its buffers away.
+    const a=!far&&mat===m.enamel?new T.BufferGeometry().copy(g):g.clone()
     a.scale(w,h,d).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))).translate(x,y,z)
     if(mat===m.enamel){
       const tint=new T.Color(color),arr=new Float32Array(a.attributes.position.count*3)

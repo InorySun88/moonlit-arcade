@@ -258,6 +258,26 @@ export function outerWest(parts){
     [-22.5,-17.5,1,9.826],[-12.5,-9.5,-1,8.735],[2.5,5.5,-1,10.863],
     [6.5,10.5,1,9.107],[15.5,18.5,1,8.42],[19.5,22.5,-1,9.53]
   ])screen(0,axis+s*3.741,deck,a*span,b*span,b-a,h)
+  // Alternate between the existing stone arcades and waist-high lamps.
+  // The four pennons on each face hang outside the bridge cornice.
+  for(const s of sides){
+    for(let i=0;i<4;i++){
+      const x=(i*2-37.5)*span
+      const p=face(x,deck,axis+s*4.496,s<0?PI:0)
+      p(drum,metal,0,-1.39,.057,.086,2.194,.086,bronze,112,0,0,PI/2)
+      p(kit.pennon,m.plain,0,-6.717,.107,.887,5.37,1.137,blood,171)
+      p(kit.escutcheon,metal,0,-4.492,.233,.416,2.499,.133,ink,113)
+      p(kit.moon,metal,0,-2.883,.338,.417,.417,.141,gold,84,0,0,-.621)
+    }
+    for(let j=0;j<4;j++){
+      const x=((s<0?-38.5:-33.5)+j)*span
+      const p=face(x,deck,axis+s*3.711)
+      p(kit.plinth,m.edge,0,1.112,0,.309,.25,.31,ash,68)
+      p(kit.lampBell,metal,0,1.89,0,.867,1.212,.867,bronze,64)
+      p(kit.garnet,m.glow,0,1.391,0,.176,.448,.176,lamp,71)
+      lanterns.push(V(x,deck+1.683,axis+s*3.297))
+    }
+  }
   for(const [id,h,c] of [[277,12.469,ink],[285,14.7,verdigris],[287,18.113,blood]])pavilion(id,h,c)
   for(const id of [277,285,287]){
     const [x,y,z]=centre(id),p=face(x,y,z)

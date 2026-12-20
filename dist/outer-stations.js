@@ -249,7 +249,7 @@ export const stations={
   277: 'feather feather8W lantern3E wing10N feather1S lantern9N wing11N feather2S', // 垂羽亭
   278: 'moon window0N phase8S lantern4N window2N phase6N', // 镂空廊
   279: 'eclipse crescent0S portcullis8N tablet2S crescent6W portcullis7N', // 负月门
-  280: 'path rib0N beast5N pinnacle2N rib1N', // 鹿角肋
+  280: 'path antler0N beast5N pinnacle2N antler1N', // 鹿角肋
   281: 'star telescope0W chart11N pennant8W telescope2S chart3E pennant1S telescope9N', // 瞰桥台
   282: 'feather arch1N wing2S lantern0N', // 西尖券
   283: 'moon phase0S arch8N standard2S phase6N arch1S', // 月下回廊
@@ -734,4 +734,15 @@ export const spacing={
   270:{coffer:wide,chart:wide,vane:monument},
   271:{crown:monument,wing:wide,chain:wide},
   272:{shutter:wide,mirror:work,votive:wide},
+  273:{chain:wide,shutter:wide,arrow:work},
+  274:{eagle:wide,wing:wide,vane:work},
+  275:{barricade:wide,pennant:wide,vane:monument},
+  276:{vane:work,sphere:work,horn:wide},
+  277:{wing:wide,feather:monument,lantern:wide},
+  278:{all:wide},
+  279:{crescent:wide,portcullis:wide,tablet:work},
+  280:{antler:wide,pinnacle:wide,beast:work},
+  281:{telescope:monument,pennant:wide,chart:wide},
+  282:{all:wide},
+  283:{all:{...wide,width:3.326,offset:1.647}},
 }

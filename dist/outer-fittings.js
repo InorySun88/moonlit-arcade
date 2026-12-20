@@ -1717,6 +1717,27 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       break
     }
+    case 'antler':{
+      // The fossil sweeps east. Separate antler tines branch from its
+      // outer curve instead of repeating the pointed ribs of the aviary.
+      const horn=rings([[0,.283,.27,0,0],[.49,.366,.313,0,.061],[1.33,.306,.241,0,.22],
+        [2.109,.218,.162,0,.536],[2.726,.145,.096,0,1.037],[3.147,.053,.04,0,1.552],[3.282,.001,.001,0,1.851]],12,24)
+      const tine=rings([[0,.111,.132,0,0],[.277,.103,.121,0,-.083],[.703,.051,.065,0,-.057],[1,.001,.001,0,.097]],9,12)
+      foot(1.581,.61,slate,-.631)
+      rod(-.631,.774,0,.46,.359,iron)
+      part(horn,wax,-.631,.849,0,1,1.14,1)
+      for(const h of [.641,.856,1.069,1.263])rod(-.638+.033*h,h,0,.442,.067,gold,-.083)
+      for(let j=0;j<3;j++){
+        const x=[-.593,-.306,.123][j],y=2.357+j*.652
+        part(tine,wax,x,y,-.047,1,1.243-j*.179,1,.376-j*.101)
+        for(const s of sides)part(gem,bronze,x+.187,y,s*(.225-.046*j),.047,.091,.042)
+      }
+      for(const s of sides){
+        part(tube([[-.613,1.36,.338*s],[-.413,2.266,.258*s],[-.089,3.219,.19*s],[.392,3.932,.094*s],[.947,4.406,.031*s]],.024),bronze,0,0,0,1)
+        star(-.619,.784,s*.429,.13)
+      }
+      break
+    }
     case 'talon':
     case 'fang':
     case 'rib':
@@ -1747,6 +1768,32 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       cask(0,1.656,.531)
       break
     case 'arch':
+      // An open lancet sits on a solid sill. The little cusps trace the
+      // springing of the arch without masking the moon or the skyline.
+      box(0,.071,0,2.533,.142,.823,slate)
+      box(0,.157,0,2.518,.062,.849,bronze)
+      for(let j=-4;j<=4;j++){
+        const x=j*.209
+        part(k.clusteredPier,slate,x,.173,0,.057,.581,.067)
+        rod(x,.693,0,.074,.092,bronze)
+      }
+      box(0,.789,0,2.413,.127,.414,slate)
+      box(0,.876,0,2.428,.047,.421,gold)
+      part(k.archivolt,slate,0,.184,.153,1.057,3.92,.306)
+      part(k.giltRib,gold,0,.177,.167,1.06,3.934,.026)
+      part(k.giltRib,bronze,0,.199,.08,.988,3.731,.174)
+      for(const s of sides){
+        const x=1.067*s
+        part(k.clusteredPier,slate,x,.179,0,.148,2.637,.148)
+        part(k.pinnacle,slate,x,2.816,0,.163,1.001,.169)
+        for(const h of [.325,.927,2.544,2.757])part(k.abacus,bronze,x,h,0,.176,.066,.18)
+        part(gem,gold,x,3.858,0,.069,.163,.073)
+        part(k.volute,bronze,x-s*.21,2.536,.087,.555,.621,.121,0,0,s>0?PI:0)
+        part(k.garnet,bronze,x-s*.21,2.781,0,.047,.477,.068)
+      }
+      rim(0,3.469,0,.279,bronze)
+      star(0,3.462,.057,.244)
+      break
     case 'window':
     case 'shutter':
       recess(1.061,3.991)
@@ -1779,11 +1826,34 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
           for(let i=0;i<3;i++)part(gem,gold,s*.846,.608+i*.237,.132,.044,.082,.039)
         }
       }else if(key==='shutter'){
-        for(let i=0;i<10;i++)part(cube,i%2?oak:ebony,0,.192+i*.268,-.034,2.094,.237,.127,0,.43)
-        for(const s of sides)box(s*.733,1.351,.108,.128,2.679,.093,iron)
-      }else{
-        part(k.tracery,slate,0,0,-.117,1.053,3.941,.113)
-        part(k.trefoil,gold,0,0,-.061,1.043,3.922,.073)
+        // Hinged shutters. Stagger the angle at the centre seam and put
+        // the hinge pins on the two outer stiles, clear of the louvres.
+        box(0,.086,0,2.422,.172,.679,slate)
+        box(0,.182,0,2.452,.044,.691,bronze)
+        for(const s of sides){
+          for(let j=0;j<10;j++){
+            const y=.327+.241*j
+            part(cube,j%3?oak:ebony,s*.511,y,-.018,.803,.219,.128,0,.48+.171*s)
+            box(s*.511,y+.105,.058,.803,.022,.027,bronze)
+          }
+          for(const x of [.062,.958]){
+            box(x*s,1.393,.031,.117,2.431,.172,ebony)
+            box(x*s,1.393,.123,.021,2.41,.019,bronze)
+          }
+          for(const y of [.39,2.379]){
+            rod(1.004*s,y,.157,.069,.336,bronze)
+            box(.774*s,y,.156,.513,.097,.059,iron)
+            for(let j=0;j<3;j++)part(gem,gold,(.541+j*.161)*s,y,.191,.031)
+          }
+          part(k.escutcheon,bronze,.18*s,1.286,.131,.107,.367,.072)
+          rim(.182*s,1.384,.225,.096)
+          part(gem,gold,.18*s,1.49,.198,.053)
+          part(k.volute,bronze,0,2.821,.034,.435,.433,.107,0,0,s<0?PI:0)
+        }
+        box(0,2.609,.012,2.109,.147,.268,oak)
+        box(0,2.682,.126,2.119,.022,.061,gold)
+        moon(0,3.123,.052,.314)
+        star(.118,3.215,.149,.141,silver)
       }
       break
     case 'kindling':{

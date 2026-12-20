@@ -119,7 +119,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       15:'逆潮闸由酒窖一侧开启',
       66:'西经排酸塔，上盲井去桥下水洞',
       87:'扳动分流舌，开西侧检修梯回短笛龛'
-    })[s.node]:trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node):s.zone===1&&!trip.tower&&({
+    })[s.node]:trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s)):s.zone===1&&!trip.tower&&({
       56:'前方两道盾阵　·　西上军械楼　东入兵舍',
       12:'红纹标出弩矢落点　·　横移换道',
       10:'穿军械楼登西弩台，或沿暗阶下到西闸后',

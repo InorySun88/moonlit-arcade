@@ -149,6 +149,48 @@ for(const t of caches.filter(run.unopened)){
   assert(run.interact().loot.items.length&&!run.unopened(t),t.zone.name)
   assert(!run.interact().loot?.items?.length,t.zone.name+' repeated loot')
 }
+// The room graph does not see the live boss. Start at birth and keep both
+// furniture and field collisions active all the way through the throne room.
+globalThis.document={querySelector:()=>null}
+for(const mode of ['all-cards','challenge']){
+  const hall=buildMap(JSON.parse(read('area.json'))),stage=new T.Scene()
+  const j=createJourney(JSON.parse(read('rules/world-map.json')),hall,null,782347,mode)
+  buildCastle(stage,hall,kit,lighting(stage,{}))
+  const texture=new T.Texture(),actors=fieldEvents(stage,j,kit,new Proxy({},{get:()=>texture}))
+  const p={...j.begin()},z=hall.zones.get(43).focus.z,gate=hall.curtain.gate
+  let time=0
+  function walk(x,north){
+    const dx=x-p.x,dz=north-p.z,n=Math.ceil(Math.hypot(dx,dz)*12)
+    for(let i=0;i<n;i++){
+      const a=p.x,b=p.z
+      hall.walk(p,dx/n,dz/n,.29,actors.blocks)
+      j.enter(p,0)
+      if(!j.state.battle)j.walkRisk(p,0,Math.hypot(p.x-a,p.z-b))
+      if(!j.state.battle)j.fieldContact(p,0,0,time,false)
+      actors.update(j.state.battle?'duel':'walk',time+=.05,p,0)
+      if(j.state.battle){
+        assert(!j.state.battle.roomBossId)
+        while(j.state.battle)assert(j.dispatch({type:'auto'}).ok)
+        assert.equal(j.receipt.outcome,'win')
+        j.leave();j.enter(p,0)
+      }
+    }
+    assert(Math.hypot(p.x-x,p.z-north)<.01,'blocked at '+[p.x,p.z])
+  }
+  walk(0,hall.zones.get(33).cells[0].z)
+  assert.equal(j.state.node,33)
+  walk(0,z+7.6)
+  assert.equal(j.state.node,43)
+  assert(actors.blocks(0,z+2.87,p),'living lord must still block the carpet')
+  walk(-2.34,z+5.37);walk(-2.34,z+.37);walk(0,z-1.97)
+  walk(gate.trigger.x,gate.trigger.z)
+  assert.equal(j.state.node,56)
+  assert(!j.state.bosses['0:43']&&!gate.open)
+  if(mode==='challenge')assert(!j.interact().ok&&!gate.open&&!j.passage())
+  else assert(j.interact().ok&&gate.open&&j.passage()?.to===1)
+}
+delete globalThis.document
+
 // Mirror travel uses the real host scene's doorway. Early visitors may
 // collect the cache and turn back, but only the host can release the bolt.
 const point=t=>({x:t.x,y:t.h,z:t.z})

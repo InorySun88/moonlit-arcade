@@ -293,19 +293,31 @@ export function buildNave(parts){
   window(18.34,Z(48),-quarter)
   window(-3.18,Z(48),quarter,7.64,2.25,true)
 
-  // The unbroken bell hangs over the scarlet throne. Its high clapper
-  // leaves the north exit visible even from the opposite end of the hall.
+  // The bell hangs high enough to see the north exit from the south arch.
   casting(parts,false)
+  const z=Z(51),seat=z+8.52
+  // Seat the court in the south-west bay. The west pier is engaged in
+  // the wall so the aisle clears the living lord and the north arch.
+  window(3.17,Z(50),-quarter,11.82,2.33,true)
+  window(-3.34,z,quarter,11.82,2.33,true)
+  pier(3,Z(50.5),7.13,.505)
+  pier(-3.4,Z(50.5),7.13,.235)
+  rib(-.2,Z(50.5),7.13,3.2,6.66)
+  furnish('candelabrum',2.62,Z(50.14),-quarter,1.14)
+  furnish('candelabrum',-3,z-1.28,quarter,.83,.97,.55)
   for(const s of sides){
-    window(3.17*s,Z(50),-s*quarter,11.82,2.33,true)
-    pier(s*3,Z(50.5),7.13,.505)
-    furnish('candelabrum',2.62*s,Z(50.14),-s*quarter,1.14)
-    hanging(-2.91,Z(51)+s*2.49,quarter,.1,1.29,12.71)
-    candles(-2.62,0,Z(51)+s*2.12,7,.354,true)
-    roses(-2.1,0,Z(51)+s*2.02,1.23,19)
+    hanging(-2.99,seat+s*2.27,quarter,.1,1.15,12.71)
+    candles(-2.71,0,seat+s*2.08,7,.29,true)
+    roses(-2.47,0,seat+s*1.87,.81,19)
   }
-  rib(0,Z(50.5),7.13,3,6.66)
-  furnish('throne',-2.59,Z(51),quarter,1.12,1.17,.88)
-  rose(-3.19,8.45,Z(51),quarter,2.72,true)
-  rose(3.19,9.97,Z(51),-quarter,2.66,true)
+  furnish('throne',-2.63,seat,quarter,.98,1.17,.84)
+  rose(-3.19,8.45,seat,quarter,2.58,true)
+  rose(3.19,9.97,z,-quarter,2.66,true)
+
+  // The side inlay leaves the carpet before the boss and rejoins it at the exit.
+  put(plane,m.bronze,-2.34,.02,z+2.87,.064,5,1,gold,0,-quarter)
+  for(const s of sides){
+    put(plane,m.bronze,-1.73,.02,z+2.87+s*3.11,.064,1.74,1,gold,s*PI/4,-quarter)
+    put(k.star,m.glow,-2.34,.024,z+2.87+s*2.5,.15,.28,.012,amber,0,-quarter)
+  }
 }

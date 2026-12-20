@@ -129,7 +129,7 @@ export function wallDirections(layout,destination){
   return way
 }
 
-export function wallGuide(w,id){
+export function wallGuide(w,id,locked){
   const ladder=w.ladders.find(g=>g.foot.id===id)
   if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
   const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)
@@ -152,7 +152,7 @@ export function wallGuide(w,id){
     5:'穿过王卫门，王座就在北面',
     26:'北进领主前厅　·　西上城墙',
     33:'北面是绯月王座　·　东上城墙',
-    43:'北行通往内城　·　东侧是绯月别殿',
+    43:locked?'击败绯月方可进城　·　东侧通别殿':'沿西侧金线绕行进城　·　东侧通别殿',
     8:'穿过盾阵，前方可祈祷存档',
     56:w.gate.open?'北进凯旋大道':'在金色门环前推开双翼',
     37:'下行入窖　·　从酒商便门可回到中庭',

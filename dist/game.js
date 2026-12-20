@@ -298,15 +298,17 @@ async function boot(){
   body.append(direction)
   function guide(){
     if(trail&&trail.map!==map)trail=null
+    const t=map.at(player.x,player.z,player.y)
     if(map.curtain&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
-      const target=trip.state.bosses['0:43']?map.curtain.gate.trigger:map.zones.get(43).cells[0]
+      const throne=map.zones.get(43)
+      const past=mode==='all-cards'&&(t===throne.cells[1]||t?.id===56)
+      const target=trip.state.bosses['0:43']||past?map.curtain.gate.trigger:throne.cells[0]
       if(target!==trail?.target)trail={map,target,auto:true}
     }
     if(!trail||view!=='walk'||tour||duel.active||vista||ride){
       direction.hidden=true
       return
     }
-    const t=map.at(player.x,player.z,player.y)
     const state=gates()
     if(state!==trail.state){
       trail.tree=wallDirections(map,trail.target)

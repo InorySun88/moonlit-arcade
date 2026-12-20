@@ -206,7 +206,7 @@ export function checkPhases(G,battle,play,cards,counters){
     assert(G.endTurn(s).ok&&!b.shieldCarry&&b.shieldTurn===b.turn)
     b.heat=48;b.heatUsed=20
     const dodge=cards[id].move.metric==='dodge'
-    if(dodge)b.moon=100
+    if(dodge){b.moon=100;b.moonTurn=b.turn}
     const hp=s.hp
     play(s,id)
     assert(!b.enemies[0].violet&&!b.enemies[0].shattered)

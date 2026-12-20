@@ -1,6 +1,6 @@
 import './incarnations.js'
 import './relics.js'
-import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow} from './katana-schools.js'
+import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble} from './katana-schools.js'
 
 const R=G.deckRules
 const own=(o,k)=>Object.hasOwn(o,k)
@@ -29,7 +29,8 @@ for(const k of keys){
     if(style==='twilight'){
       const [dawn,offering,eclipse,sea,,,,obsidian,chilian]=ids
       list.push(dawn,offering,eclipse,sea,obsidian,chilian)
-      presets[style]=[...ids,...ids,dawn,offering,...links]
+      const legacy=ids.filter(id=>id!==sunStrike)
+      presets[style]=[...legacy,...legacy,dawn,offering,...links]
       continue
     }
     if(style==='sleight'){
@@ -42,7 +43,7 @@ for(const k of keys){
       const [dawn,,,,fence,,,stone]=disciplines.twilight.cards
       const [tooth,,flood,surge]=disciplines.sleight.cards
       list.push(...[0,3,5,6,8,9].map(i=>ids[i]))
-      presets[style]=[...ids,dawn,dawn,dawn,stone,stone,tooth,tooth,fence,flood,surge,...links]
+      presets[style]=[...ids.filter(id=>id!==shadowDouble),dawn,dawn,dawn,stone,stone,tooth,tooth,fence,flood,surge,...links]
       continue
     }
     const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate&&!cards[id].move.finish)
@@ -184,10 +185,10 @@ function migrateShadows(s){
   const b=s.battle
   const dusk='arts_sleight_10',burial='arts_swarm_10'
   // The old all-butterfly preset cannot charge either gauge. Keep custom lists intact.
-  const old=disciplines.swarm.cards.filter(id=>id!==burial)
+  const old=disciplines.swarm.cards.filter(id=>id!==burial&&id!==shadowDouble)
   const preset=s.loadouts.daggers?.join()===[...old,...old,...old.slice(0,2),...switchSet('daggers')].join()
   if(preset)s.loadouts.daggers=presets.swarm.slice()
-  for(const id of [dusk,burial])s.souls.red[id]=Math.max(3,s.souls.red[id]||0)
+  for(const id of [dusk,burial,sunStrike,shadowDouble])s.souls.red[id]=Math.max(3,s.souls.red[id]||0)
   if(!b?.arm||b.sun!=null&&b.cardData[dusk]&&b.cardData[burial])return
   const oldSun=b.sun==null
   const oldMoon=!b.cardData[dusk],oldSwarm=!b.cardData[burial]
@@ -255,6 +256,19 @@ function migrate(s){
   migrateMirror(s)
   migrateLotus(s)
   migrateShadows(s)
+  if(b?.arm&&b.sunTurn===undefined){
+    // Legacy saves had permanent full-slot buffs. Honor them for the loaded turn only.
+    b.sunTurn=b.sun===100?b.turn:null
+    b.moonTurn=b.moon===100?b.turn:null
+    for(const d of Object.values(b.cardData)){
+      const current=cards[d.origin||d.id]
+      if(current&&shadow(current.move)&&!d.aspect)Object.assign(d,current,{
+        id:d.id,origin:d.origin,temporary:d.temporary,copied:d.copied,excludeAfterUse:d.excludeAfterUse
+      })
+    }
+    if(b.mirrorLast?.card.move?.edict)delete b.mirrorLast
+    for(const id of [sunStrike,shadowDouble])if(b.rewardStart?.counts)b.rewardStart.counts['red:'+id]=s.souls.red[id]
+  }
   unlock(s)
   for(const k of keys)if(legal(s,s.loadouts[k],k))s.loadouts[k]=mixed[k].slice()
   refresh(s)
@@ -411,9 +425,9 @@ function fill(s,opening=false,style){
   }
   if(style)ensure(d=>d.move?.school===style&&!d.move.finish&&(!shadow(d.move)||attack(d)))
   const mirrors=b.arm==='katana'&&b.clones?.length>0&&b.heat>=40
-  if(b.heat>=60||mirrors||b.arm==='daggers'&&(b.heat>b.heatUsed||b.sun===100||b.moon===100))ensure(finale)
+  if(b.heat>=60||mirrors||b.arm==='daggers'&&(b.heat>b.heatUsed||G.combos.sunlit(b)||G.combos.moonlit(b)))ensure(finale)
   if(b.arm==='daggers'&&!b.morph){
-    if(b.sun===100||b.moon===100)ensure(d=>d.move?.school==='swarm'&&attack(d))
+    if(G.combos.sunlit(b)||G.combos.moonlit(b))ensure(d=>d.move?.school==='swarm'&&attack(d))
     else if(b.sun===75)ensure(d=>d.move?.obsidian&&attack(d))
     else if(b.moon>=75)ensure(d=>(d.move?.dawn||d.move?.obsidian)&&attack(d))
   }
@@ -424,7 +438,7 @@ function fill(s,opening=false,style){
       ensure(starter)
       if(b.heat+25>=b.heatCap||!count(starter))ensure(d=>attack(d)&&!G.combos.plan(s,d).overheat)
     }
-    if(b.arm==='daggers'&&b.moon===100){
+    if(b.arm==='daggers'&&G.combos.moonlit(b)){
       // Cold at zero heat needs a transfer before ordinary heating can resume.
       if(!b.enemies[b.enemyIndex].airborne)ensure(d=>d.move?.lift&&!d.move.lunarEclipse&&!G.combos.reason(s,d))
       ensure(d=>d.move?.lunarEclipse)
@@ -433,7 +447,7 @@ function fill(s,opening=false,style){
         ensure(d=>d.move?.offering&&d.move.school==='twilight')
       }
     }
-    if(b.sun===100&&b.arm==='daggers')ensure(d=>d.move?.fence)
+    if(b.arm==='daggers'&&b.block>0&&b.sun<100)ensure(d=>d.move?.fence)
     ensure(attack)
     // A custom deck can omit 双曙 and open by repricing a vent with 祭晨.
     if(b.arm==='daggers'&&!b.morph&&!count(attack)){
@@ -445,14 +459,14 @@ function fill(s,opening=false,style){
       ensure(d=>d.move?.reflect||d.move?.split||d.move?.phantom)
     }
   }else{
-    if(b.heatUsed<b.heat||b.sun===100)ensure(d=>aid(d)&&!G.combos.reason(s,d))
+    if(b.heatUsed<b.heat||G.combos.sunlit(b))ensure(d=>aid(d)&&!G.combos.reason(s,d))
     if(b.arm==='daggers'&&!b.morph){
       if(b.heat>b.heatCap)ensure(d=>d.move?.metric==='over')
-      ensure(d=>(d.move?.edict||d.move?.fence)&&!G.combos.reason(s,d))
+      ensure(d=>d.move?.fence&&!G.combos.reason(s,d))
     }
   }
   if(b.morph&&b.heat<b.heatCap)ensure(d=>G.forms.follows(b,d.move)&&!G.combos.reason(s,d))
-  if(b.arm==='daggers'&&b.enemies[b.enemyIndex].violet&&(b.sun===100||b.moon===100))ensure(d=>d.move?.breaker&&attack(d))
+  if(b.arm==='daggers'&&b.enemies[b.enemyIndex].violet&&(G.combos.sunlit(b)||G.combos.moonlit(b)))ensure(d=>d.move?.breaker&&attack(d))
   const last=b.cadence?.at(-1)
   if(last&&!opening&&!b.morph&&b.hand.length<size){
     const follows=d=>d.move?.school===last.k&&(d.origin||d.id)!==last.name&&!d.move.counter&&!G.combos.reason(s,d)

@@ -84,8 +84,8 @@ function play(s,id){
 assert.equal(schools.length,24)
 assert.equal(keys.length,8)
 const all=schools.flatMap(key=>disciplines[key].cards)
-assert.equal(new Set(all).size,216)
-for(const key of schools)assert.equal(disciplines[key].cards.length,['lotus','mirror'].includes(key)?8:['sleight','swarm'].includes(key)?10:9)
+assert.equal(new Set(all).size,218)
+for(const key of schools)assert.equal(disciplines[key].cards.length,['lotus','mirror'].includes(key)?8:key==='swarm'?11:['sleight','twilight'].includes(key)?10:9)
 const finishes=all.filter(id=>cards[id].move.finish)
 assert.equal(finishes.length,24)
 for(const key of [...schools,...keys]){
@@ -98,9 +98,9 @@ for(const id of all){
   const d=cards[id],m=d.move,rule=cardRule(d)
   if(m.school==='swarm'){
     const i=disciplines.swarm.cards.indexOf(id)
-    const cost=['升温20%','升温24%','升温30%','升温32%','排热20%','升温20%','排热30%','排热20%','排热40%','清空满槽'][i]
+    const cost=['升温20%','升温24%','升温30%','升温32%','排热20%','升温20%','排热30%','排热20%','排热40%','清空满槽','无费用'][i]
     assert(rule.label.endsWith(cost),id)
-    assert.deepEqual([d.cost,d.gate,d.heat,m.heat],[0,0,m.heat,[20,24,30,32,0,20,0,0,0,0][i]])
+    assert.deepEqual([d.cost,d.gate,d.heat,m.heat],[0,0,m.heat,[20,24,30,32,0,20,0,0,0,0,0][i]])
     assert.equal(!!m.counter,i===2)
     assert.equal(!!m.finish,i===9)
     assert(!m.lift&&!m.slam&&!m.cooling)
@@ -117,9 +117,9 @@ for(const id of all){
   }
   if(m.school==='twilight'){
     const i=disciplines.twilight.cards.indexOf(id)
-    const cost=['升温25%','无费用','排热25%','每击排热20%至用尽','消耗全部日影','无费用','消耗全部热量和日影','排热25%','每击升温10%'][i]
+    const cost=['升温25%','无费用','排热25%','每击排热20%至用尽','消耗全部护盾','升温25%','消耗全部热量和日影','排热25%','每击升温10%','消耗全部日影'][i]
     assert(rule.label.endsWith(cost),id)
-    assert.deepEqual([d.cost,d.gate,d.heat,m.heat],[0,0,m.heat,[25,0,0,0,0,0,0,0,10][i]])
+    assert.deepEqual([d.cost,d.gate,d.heat,m.heat],[0,0,m.heat,[25,0,0,0,0,25,0,0,10,0][i]])
     assert.equal(!!m.finish,i===3)
     assert.equal(!!m.counter,i===6)
     continue
@@ -141,7 +141,7 @@ for(const id of all.filter(id=>cards[id].move.use)){
   if(school==='mirror')G.mirror.summon(s)
   if(cards[id].move.drop)b.moon=10
   if(school==='swarm'){
-    b.moon=100
+    {b.moon=100;b.moonTurn=b.turn}
     b.lastHits={[b.enemies[0].instanceId]:1}
   }
   b.heat=60;b.heatUsed=b.heat-(school==='swarm'?use/2:use)+1
@@ -536,7 +536,7 @@ for(const id of all.filter(k=>cards[k].move.counter)){
   b.atb=1000;delete b.plannedIntent
   Object.assign(b,{swaps:1,heat:164,heatCap:200,heatUsed:60,block:22,focus:42,coolingBuff:30})
   const dodge=d.move.metric==='dodge'
-  if(dodge)b.sun=100
+  if(dodge){b.sun=100;b.sunTurn=b.turn}
   const bonus=G.combos.plan(s,d,0).counterBonus
   const hp=s.hp
   play(s,id)
@@ -618,7 +618,7 @@ for(const key of schools){
     assert(!G.combos.reason(s,d))
   }
   if(key==='sleight'){assert(cards[disciplines[key].hero].move.drop);continue}
-  if(key==='swarm')b.sun=100
+  if(key==='swarm'){b.sun=100;b.sunTurn=b.turn}
   Object.assign(b,{heat:89,heatCap:200,heatUsed:35,swaps:1})
   const id=disciplines[key].hero,d=cards[id],m=d.move
   const p=G.combos.plan(s,d,index(s,id))
@@ -650,7 +650,7 @@ for(const key of schools){
 const {checkMirror}=await import('./check-mirror.mjs')
 checkMirror({G,battle,disciplines,verifyPiles})
 checkLotus({G,battle,disciplines,verifyPiles,forecast})
-checkSun({G,battle,disciplines,verifyPiles,forecast})
+checkSun({G,battle,disciplines,verifyPiles,forecast,player:base.state,practice:(await import('./dist/practice.js')).practice})
 checkMoon({G,battle,disciplines,verifyPiles,forecast,pendingCharge})
 const {checkSwarm}=await import('./check-swarm.mjs')
 checkSwarm({G,battle,disciplines,verifyPiles,forecast,index})
@@ -694,14 +694,14 @@ for(const key of [...schools,...keys]){
           return pool[Math.floor(G.rng(roll)*pool.length)]
         }
         let idx
-        if(!blind&&b.arm==='daggers'&&b.moon===100&&!(swap?after>=2:attacks>=opening)){
+        if(!blind&&b.arm==='daggers'&&G.combos.moonlit(b)&&!(swap?after>=2:attacks>=opening)){
           idx=choose(d=>d.move?.lunarEclipse&&b.enemies[b.enemyIndex].airborne)
           if(b.sun<100)idx??=choose(d=>d.move?.dawn)
           idx??=choose(d=>d.move?.lunarEclipse)
         }
-        if(!blind&&b.moon===100&&b.sun<100&&b.heat===b.heatUsed&&!options.some(j=>hand[j].move?.dawn))
+        if(!blind&&G.combos.moonlit(b)&&b.sun<100&&b.heat===b.heatUsed&&!options.some(j=>hand[j].move?.dawn))
           idx??=choose(d=>d.move?.offering&&d.move.school==='twilight')
-        if(swap&&!transfers&&b.sun===100)idx??=choose(d=>d.move?.fence)
+        if(swap&&!transfers&&G.combos.sunlit(b))idx??=choose(d=>d.move?.sunStrike)
         if(swap&&!transfers&&attacks>=2&&!b.heatUsed)idx??=choose(d=>d.move?.use&&!d.move.power&&!d.move.pass)
         if(swap&&!transfers&&attacks>=opening)idx??=choose(d=>d.link)
         const ready=swap?after>=2:attacks>=opening
@@ -713,7 +713,7 @@ for(const key of [...schools,...keys]){
         idx??=choose(d=>d.move?.use&&!d.move.power&&!d.move.pass)
         if(idx===undefined)break
         const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,used=b.heatUsed,cap=b.heatCap,scale=b.scale,hits=b.comboHits
-        const vent=G.combos.venting(b,d),sun=b.sun,moon=b.moon,changed=!!b.dawnFees[d.id]
+        const vent=G.combos.venting(b,d),sun=b.sun,moon=b.moon,bright=G.combos.sunlit(b),cold=G.combos.moonlit(b),doubling=b.shadowDouble,changed=!!b.dawnFees[d.id]
         route.push(d.origin)
         let choice
         if(d.move?.copy){
@@ -748,8 +748,8 @@ for(const key of [...schools,...keys]){
           else attacks++
         }else if(d.move?.finish==='lanterns'){
           const events=b.events.slice(n),order=events.find(e=>e.type==='lanterns').order
-          assert.equal(order.length,5*((sun===100)+(moon===100)))
-          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,sun===100?0:sun,moon===100?0:moon])
+          assert.equal(order.length,5*((bright)+(cold)))
+          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,bright?0:sun,cold?0:moon])
           finished=events.some(e=>e.type==='damage'&&order.includes(e.skillOrigin)&&e.final>0)
         }else if(d.move?.power){
           const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
@@ -760,22 +760,22 @@ for(const key of [...schools,...keys]){
           }else if(d.move.finish){
             if(b.turn!==round)assert(b.events.slice(n).some(e=>e.type==='boss-phase'),'only a boss transition may take the turn')
             else if(d.move.finish==='use'&&!changed){
-              const solar=sun===100||d.move.sea&&sun>=80
-              const reserved=sun===100?used:solar?Math.min(heat,used+20):heat
+              const solar=bright||d.move.sea&&sun+(doubling?40:20)>=100
+              const reserved=bright?used:solar?Math.min(heat,used+20):heat
               assert.deepEqual([b.heat,b.heatUsed],[solar?Math.max(500,heat):heat,reserved],d.name)
             }else if((vent||d.move.shatter)&&!changed){
               const cost=vent?d.move.heat:d.move.use
-              assert.deepEqual([b.heat,b.heatUsed],sun===100?[Math.min(500,heat+cost),used]:[heat,used+cost],d.name)
+              assert.deepEqual([b.heat,b.heatUsed],bright?[Math.min(500,heat+cost),used]:[heat,used+cost],d.name)
             }else if(d.move.ignition){
               const casts=b.events.slice(n).filter(e=>e.type==='skill-impact'&&e.skillId===d.id).length
-              assert.equal(b.heat,moon===100?Math.max(used,heat-100*casts):heat+100*casts)
+              assert.equal(b.heat,cold?Math.max(used,heat-100*casts):heat+100*casts)
               assert.equal(b.heatUsed,used)
             }else{
               const fixed=d.move.finish==='fixed'
-              const expected=moon===100?(fixed?Math.max(used,heat-100):used):fixed?Math.min(cap,heat+100):cap
+              const expected=cold?(fixed?Math.max(used,heat-100):used):fixed?Math.min(cap,heat+100):cap
               assert.deepEqual([b.heat,b.heatUsed],[expected,used],d.name)
             }
-            if(d.move.sea&&b.turn===round)assert.equal(b.sun,sun>=80?0:sun+20)
+            if(d.move.sea&&b.turn===round)assert.equal(b.sun,Math.min(100,sun+(doubling?40:20)))
             finished=landed
           }else if(landed){
             if(transfers)after++
@@ -798,7 +798,7 @@ for(const key of [...schools,...keys]){
       if(s.battle&&b.turn===round&&turn+1<rounds){
         // Convert remaining heat into buffs and faster cooling before passing.
         while(s.battle===b&&b.turn===round){
-          const i=definitions(s).findIndex((d,j)=>(d.move?.use&&!d.move.power&&!d.move.pass||d.move?.edict||b.heat>b.heatCap&&d.move?.metric==='over')&&!G.cardReason(s,j))
+          const i=definitions(s).findIndex((d,j)=>(d.move?.use&&!d.move.power&&!d.move.pass||b.heat>b.heatCap&&d.move?.metric==='over')&&!G.cardReason(s,j))
           if(i<0)break
           assert(G.playCard(s,i).ok)
         }

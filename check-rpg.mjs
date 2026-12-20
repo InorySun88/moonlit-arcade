@@ -802,7 +802,7 @@ duel=createCombat(guard)
 duel.begin({beat(){},hit(h){butterfly.push(h)},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
 duel.skip()
 assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.swarm.cards[2])),/烈日或寒月/)
-Object.assign(guard.state.battle,{sun:50,moon:100,heat:60})
+Object.assign(guard.state.battle,{sun:50,moon:100,moonTurn:guard.state.battle.turn,heat:60})
 guard.state.hp=50
 for(const id of [disciplines.swarm.cards[5],disciplines.swarm.cards[4]]){
   const play=act('play',choose(guard.state,id),guard)
@@ -1013,7 +1013,7 @@ for(const [style,d] of Object.entries(disciplines)){
     if(style==='twilight'){
       drill.choose(style)
       const m=catalog.cards[id].move
-      Object.assign(drill.state.battle,{heat:m.edict?150:50,sun:m.edict?0:m.sea?100:75})
+      Object.assign(drill.state.battle,{heat:50,sun:m.sea?100:75,sunTurn:m.sea?drill.state.battle.turn:null,block:m.fence?50:0})
     }
     const action={type:'play',index},result=drill.dispatch(action)
     assert(result.ok,id+' '+result.reason)
@@ -1033,21 +1033,21 @@ drill.choose('twilight')
 const sunHand=disciplines.twilight.cards
 for(const index of [0,0,7,3])assert(drill.dispatch({type:'play',index}).ok)
 const sunBattle=drill.state.battle
-assert.deepEqual([sunBattle.heat,sunBattle.heatUsed,sunBattle.sun],[500,25,0])
-assert(drill.dispatch({type:'play',index:5,choice:[sunHand[2]]}).ok)
-assert(sunBattle.heat===375&&!sunBattle.hand.includes(sunHand[2]))
+assert.deepEqual([sunBattle.heat,sunBattle.heatUsed,sunBattle.sun],[500,25,100])
+assert(G.combos.sunlit(sunBattle))
 assert(drill.dispatch({type:'endTurn'}).ok)
+assert(!G.combos.sunlit(sunBattle)&&sunBattle.sun===100)
 assert.deepEqual([...sunBattle.hand],[...sunHand])
 drill.choose('oboro')
 const grounded={type:'play',index:disciplines.oboro.cards.indexOf('katana_swallow')}
 duel.run(drill.dispatch(grounded).events,grounded);idle()
 duel.close()
 assert.equal(weapons.size,8)
-assert.equal(skills.size,216)
+assert.equal(skills.size,218)
 for(const id of skills)if(catalog.cards[id].move.finish)assert(portraits.has(id),id)
-assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,216)
+assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,218)
 assert.equal(JSON.stringify(field.state),savedBefore)
-console.log('All 216 skills and 24 finisher portraits rendered without changing the campaign.')
+console.log('All 218 skills and 24 finisher portraits rendered without changing the campaign.')
 
 import {checkCastle,enterCity} from './check-castle.mjs'
 checkCastle(newRun,world,slot,G)

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 
-export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
+export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,practice}){
   const A=G.arsenal,{cards}=G.getContent(),school=disciplines.twilight.cards
-  const [dawn,offering,eclipse,sea,fence,edict,blade,obsidian,chilian]=school
-  assert.deepEqual(Array.from(school,id=>cards[id].name),['双曙','祭晨','日蚀','日海','金篱','急火令','反刃','曜石','日影·赤练'])
+  const [dawn,offering,eclipse,sea,fence,sunwheel,blade,obsidian,chilian,sunStrike]=school
+  const double=disciplines.swarm.cards.at(-1),tooth=disciplines.sleight.cards[0]
+  assert.deepEqual(Array.from(school,id=>cards[id].name),['双曙','祭晨','裂昼','日海','金篱','曦轮','反刃','曜石','日影·赤练','蓄阳'])
   function setup(ids,heat=0,heatUsed=0,sun=0,moon=0){
-    const s=battle('twilight',71,2),b=s.battle
+    const s=battle('twilight',71,2,null,s=>{
+      for(const id of new Set(ids))while(s.loadouts.daggers.filter(c=>c===id).length<ids.filter(c=>c===id).length)s.loadouts.daggers.push(id)
+    }),b=s.battle
     s.hp=s.maxhp=1000;s.atk=100;s.crit=0
-    Object.assign(b,{heat,heatUsed,sun,moon})
+    Object.assign(b,{heat,heatUsed,sun,moon,sunTurn:sun===100?b.turn:null,moonTurn:moon===100?b.turn:null})
     b.draw.push(...b.hand.splice(0))
     const hand=ids.map(id=>A.seek(s,d=>d.origin===id))
     assert(hand.every(Boolean))
@@ -21,7 +24,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
     const p=G.combos.plan(s,d,i,choice)
     assert(!p.invalid,p.invalid)
     assert(forecast(b,d,p))
-    const result=G.playCard(s,i,choice)
+    const result=G.dispatch(s,{type:'play',index:i,choice})
     assert(result.ok,d.name+' '+result.reason)
     if(!d.link)assert.deepEqual(balance(b),balance(p),d.name)
     assert.equal(b.heatCap,p.heatCap)
@@ -45,14 +48,15 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
     assert.deepEqual(balance(b),[50,25,100,0])
     const {p}=cast(s,end)
     assert.deepEqual([p.base,p.hits,b.lastBase,b.strikes,b.heatCap],[220,23,1430,4,100])
-    assert.deepEqual(balance(b),[500,25,0,0])
+    assert.deepEqual(balance(b),[500,25,100,0])
+    assert(G.combos.sunlit(b))
     assert(b.enemies.every(e=>e.airborne))
-    assert.equal(G.combos.reason(s,cards[obsidian]),'')
+    assert.match(G.combos.reason(s,cards[obsidian]),/500/)
     verifyPiles(s)
   }
   for(const [h,u,n,base,hits,end,used,left] of [
-    [100,0,100,220,20,500,0,0],[40,20,80,90,24,500,40,0],
-    [500,491,80,90,1,500,500,0],[51,10,75,90,3,51,51,95]
+    [100,0,100,220,20,500,0,100],[40,20,80,90,24,500,40,100],
+    [500,491,80,90,1,500,500,100],[51,10,75,90,3,51,51,95]
   ]){
     const {s,b,hand:[id]}=setup([sea],h,u,n,100)
     const {p}=cast(s,id)
@@ -64,7 +68,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
     s.hp=200
     const {p}=cast(s,id)
     assert.deepEqual([p.base,b.enemies.filter(e=>e.airborne).length,s.hp,...balance(b)],n===75?
-      [150,2,600,50,45,0,100]:[100,1,200,50,45,99,40])
+      [150,2,200,50,45,100,40]:[100,1,200,50,45,99,40])
   }
   for(const h of [74,75]){
     const {s,b,hand:[stone,id]}=setup([obsidian,dawn],h,30,100,100)
@@ -112,10 +116,28 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
     assert(b.events.some(e=>e.type==='parry'))
     assert.deepEqual([...balance(b),b.turn,b.obsidian,G.actorAtk(s)],[0,0,0,100,2,0,100])
   }
-  for(const [n,u,h,shield] of [[100,0,50,400],[100,80,80,400],[74,0,150,200]]){
-    const {s,b,hand:[id]}=setup([fence],150,u,n,40)
+  for(const [n,shield,end,hp] of [[80,50,100,500],[100,50,100,700],[20,50,70,200],[80,1000,100,1000]]){
+    const {s,b,hand:[id]}=setup([fence],150,35,n,40)
+    s.hp=200
+    assert.match(G.cardReason(s,0),/护盾/)
+    b.physicalBlocks=2
+    b.block=shield
     cast(s,id)
-    assert.deepEqual([...balance(b),b.block],[h,u,0,40,shield])
+    assert.deepEqual([...balance(b),b.block,b.physicalBlocks,s.hp],[150,35,end,40,0,2,hp])
+    assert(G.combos.reason(s,cards[fence]))
+  }
+  {
+    const {s,b,hand:[id]}=setup([fence],0,0,100)
+    b.sunTurn=null;b.block=25;s.hp=200
+    cast(s,id)
+    assert.equal(s.hp,450)
+    assert(!G.combos.sunlit(b),'A pure heal cannot refresh an expired full gauge')
+  }
+  {
+    const {s,b,hand:[id]}=setup([fence],30,2,0,0)
+    s.atk=150;b.block=50
+    cast(s,id)
+    assert.deepEqual([...balance(b),b.block],[30,2,33,0,0])
   }
   {
     const {s,b,hand:[offer,first,second]}=setup([offering,obsidian,obsidian])
@@ -137,7 +159,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
     assert.deepEqual(balance(b),[h,u,n,m])
     const {p}=cast(s,id)
     assert(p.price.changed)
-    assert.deepEqual([p.hits,...balance(b)],[hits,end,u,n?0:20,m])
+    assert.deepEqual([p.hits,...balance(b)],[hits,end,u,n?100:20,m])
   }
   {
     const {s,b,hand:[offer,id]}=setup([offering,dawn])
@@ -146,14 +168,105 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
     assert.deepEqual(balance(b),[0,0,25,0])
     verifyPiles(s)
   }
-  for(const [sacrifice,h,u,end] of [[obsidian,150,60,60],[sea,500,25,400]]){
-    const {s,b,hand:[order,id,wrong]}=setup([edict,sacrifice,dawn],h,u)
-    b.sun=1;assert(G.cardReason(s,0))
-    b.sun=0;b.heat=99;assert(G.cardReason(s,0))
-    b.heat=h;assert(!G.playCard(s,0,[wrong]).ok)
-    cast(s,order,id)
-    assert(b.discard.includes(id)&&b.spent.includes(id))
-    assert.deepEqual(balance(b),[end,u,0,0])
+  for(const [sun,moon,heat,mode,count,crit,after] of [
+    [0,0,0,'heat',3,false,25],[75,0,0,'heat',3,false,100],[100,0,20,'heat',5,true,100],[100,100,40,'cool',5,true,100]
+  ]){
+    const {s,b,hand:[id]}=setup([sunwheel],heat,0,sun,moon)
+    const {p,hits}=cast(s,id)
+    assert.deepEqual([p.base,p.price.amount,p.price.mode,hits.length,hits.every(h=>h.critical),b.sun],[35,25,mode,count,crit,after])
+    assert.equal(b.heat,mode==='cool'?heat-25:heat+25)
+  }
+  for(const [id,key] of [[dawn,'sun'],[tooth,'moon']]){
+    const {s,b,hand:[a,z,starter]}=setup([double,double,id])
+    cast(s,a)
+    cast(s,z)
+    assert(b.shadowDouble)
+    const {p}=cast(s,starter)
+    assert(p.consumeDouble)
+    assert(!b.shadowDouble)
+    assert.equal(b[key],100)
+    assert(key==='sun'?G.combos.sunlit(b):G.combos.moonlit(b))
+  }
+  {
+    const {s,b,hand:[a,stone]}=setup([double,obsidian],475,0,100)
+    // Arming from lower heat is required; test that the orphaned full-slot gain never doubles the overflow.
+    b.heat=25
+    cast(s,a)
+    b.heat=475
+    cast(s,stone)
+    assert.equal(b.obsidian,25)
+    assert(!b.shadowDouble)
+  }
+  {
+    const {s,b,hand:[starter,second]}=setup([tooth,tooth],0,0,0,100)
+    b.moonTurn=null
+    const {p}=cast(s,starter)
+    assert.equal(p.price.mode,'heat')
+    assert(G.combos.moonlit(b))
+    assert.equal(cast(s,second).p.price.mode,'cool')
+  }
+  {
+    const {s,b,hand:[a,stone,buff]}=setup([double,obsidian,sunStrike],0,0,100)
+    cast(s,a)
+    b.heat=500
+    // The gain forecast at 500 would not authorize a blocked cast or consume the pending charge.
+    assert.match(G.cardReason(s,b.hand.indexOf(stone)),/500/)
+    assert(b.shadowDouble)
+    b.heat=50
+    cast(s,buff)
+    assert(b.shadowDouble)
+    assert.equal(b.sun,0)
+    assert(G.endTurn(s).ok)
+    assert(!b.shadowDouble)
+  }
+  {
+    const {s,b,hand:[buff,stone,buff2,wheel]}=setup([sunStrike,obsidian,sunStrike,sunwheel],30,0,70)
+    cast(s,buff)
+    assert.deepEqual([b.sun,G.actorAtk(s)],[0,170])
+    // A +49 turn-only gain and +70 stored boost are additive.
+    Object.assign(b,{heat:499,sun:100,sunTurn:b.turn})
+    cast(s,stone)
+    assert.equal(b.obsidian,49)
+    assert.equal(G.actorAtk(s),219)
+    assert(G.endTurn(s).ok)
+    assert.deepEqual([b.sun,G.combos.sunlit(b),b.obsidian,G.actorAtk(s)],[100,false,0,170])
+    assert(b.hand.includes(wheel)||A.seek(s,d=>d.id===wheel,{recover:true}))
+    assert.equal(cast(s,wheel).hits.length,3)
+    assert(G.combos.sunlit(b),'A native, positive charge relights an expired full gauge after paying its cost')
+    assert(G.endTurn(s).ok)
+    assert.equal(G.actorAtk(s),170)
+    assert(G.endTurn(s).ok)
+    assert.equal(G.actorAtk(s),100)
+    assert(b.hand.includes(buff2)||A.seek(s,d=>d.id===buff2,{recover:true}))
+    cast(s,buff2)
+    assert.deepEqual([b.sun,G.actorAtk(s)],[0,200])
+  }
+  {
+    const {s,b,hand:[stored,amp,starter,wheel]}=setup([sunStrike,double,dawn,sunwheel],0,0,100)
+    cast(s,stored)
+    assert(!G.combos.sunlit(b)&&!b.sun)
+    cast(s,amp)
+    cast(s,starter)
+    assert(G.combos.sunlit(b)&&b.sun===100)
+    assert.equal(cast(s,wheel).hits.length,5)
+  }
+  {
+    const {s,b,hand:[id]}=setup([chilian],10,0,7,100)
+    b.moonTurn=null
+    cast(s,id)
+    assert.equal(b.moon,100)
+    assert(!G.combos.moonlit(b),'Overflow from another gauge cannot relight a full expired gauge')
+  }
+  {
+    const {s,b,hand:[buff,next,wheel]}=setup([sunStrike,sunStrike,sunwheel],0,0,75,100)
+    cast(s,buff)
+    cast(s,wheel)
+    assert.equal(b.sun,25)
+    cast(s,next)
+    assert.equal(G.actorAtk(s),125,'Same-name buff replaces rather than stacks')
+    assert(G.endTurn(s).ok)
+    assert.equal(b.moon,100)
+    assert(!G.combos.moonlit(b))
   }
   for(const link of ['link_weapon_greatsword','link_style_forge']){
     const {s,b,hand:[id]}=setup([link],74,30,100,100)
@@ -180,15 +293,16 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
     assert.deepEqual(balance(b),[50,0,75,0])
   }
   {
-    const s=battle('twilight',2,1,null,s=>s.loadouts.daggers=s.loadouts.daggers.filter(id=>id!==dawn))
-    const b=s.battle,open=b.hand.findIndex(id=>G.definition(s,id).move?.offering)
-    assert(open>=0&&G.playCard(s,open).ok)
+    const s=battle('twilight',2,1,null,s=>s.loadouts.daggers=[...s.loadouts.daggers.filter(id=>id!==dawn&&id!==sunwheel),eclipse,sea])
+    const b=s.battle
+    const open=b.hand.find(id=>G.definition(s,id).move?.offering)||A.seek(s,d=>d.origin===offering)
+    assert(open&&G.playCard(s,b.hand.indexOf(open)).ok)
     assert(b.hand.some((id,i)=>G.definition(s,id).move?.power&&!G.cardReason(s,i)))
     verifyPiles(s)
   }
   {
     const s=battle('coil'),b=s.battle
-    b.moon=100
+    b.moon=100;b.moonTurn=b.turn
     b.draw.push(...b.hand.splice(0))
     for(const id of disciplines.coil.cards.slice(0,2))assert(A.seek(s,d=>d.origin===id))
     b.cadence=[{k:'coil',name:disciplines.coil.cards[1],n:1}]
@@ -198,7 +312,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
   }
   {
     const {s,b,hand:[id,offer,stone]}=setup([dawn,offering,obsidian],30,10)
-    delete b.sun;delete b.moon;delete b.dawnFees
+    delete b.sun;delete b.moon;delete b.sunTurn;delete b.moonTurn;delete b.dawnFees
     b.phase=-1;b.cadence=[{k:'twilight'}]
     b.cardData[id]={...b.cardData[id],name:'旧牌',move:{school:'twilight',phase:1}}
     const loaded=G.migrate(JSON.parse(JSON.stringify(s))),active=loaded.battle
@@ -213,5 +327,36 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast}){
     assert(!restored.battle.dawnFees[stone])
     verifyPiles(restored)
   }
-  console.log('日影 9 张，双槽转换、选牌、逐击预览、反击、分身、换武与读档通过')
+  {
+    const {s,b,hand:[id]}=setup([sunwheel],0,0,100,100)
+    delete b.sunTurn;delete b.moonTurn
+    b.cardData[id]={...b.cardData[id],name:'急火令',move:{school:'twilight',edict:true}}
+    const loaded=G.migrate(JSON.parse(JSON.stringify(s))),active=loaded.battle
+    assert(active.hand.includes(id))
+    assert(loaded.loadouts.daggers.includes(sunwheel))
+    assert.equal(G.definition(loaded,id).name,'曦轮')
+    assert(G.combos.sunlit(active)&&G.combos.moonlit(active))
+    assert(G.endTurn(loaded).ok)
+    const saved=G.migrate(JSON.parse(JSON.stringify(loaded)))
+    assert(!G.combos.sunlit(saved.battle)&&!G.combos.moonlit(saved.battle))
+    assert.deepEqual([saved.battle.sun,saved.battle.moon],[100,100])
+    verifyPiles(saved)
+  }
+  {
+    const saved=JSON.stringify(player),p=practice(player,'daggers')
+    p.choose('twilight')
+    for(const index of [0,0,7,3])assert(p.dispatch({type:'play',index}).ok)
+    const b=p.state.battle
+    assert.deepEqual([b.heat,b.sun,G.combos.sunlit(b)],[500,100,true])
+    assert(p.dispatch({type:'endTurn'}).ok)
+    assert.deepEqual([b.heat,b.sun,G.combos.sunlit(b)],[0,100,false])
+    p.choose('swarm')
+    assert(G.combos.sunlit(p.state.battle)&&G.combos.moonlit(p.state.battle))
+    assert(p.dispatch({type:'endTurn'}).ok)
+    assert(G.combos.sunlit(p.state.battle)&&G.combos.moonlit(p.state.battle),'fixed-hand demonstration restores its explicit setup')
+    p.deal(false)
+    assert.deepEqual([p.state.battle.sun,p.state.battle.moon],[0,0],'trial is not the seeded demonstration')
+    assert.equal(JSON.stringify(player),saved)
+  }
+  console.log('日影10张：裂昼、日海、金篱、曦轮、绯蝶映轮联动、蓄阳、双影到期及旧卡迁移通过')
 }

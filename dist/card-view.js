@@ -2,6 +2,7 @@ import {emblems,benefit} from './rules/resonance.js'
 import {sigils} from './sigils.js'
 import {G,catalog,actual} from './rpg.js'
 import {disciplines} from './combos.js'
+import {sunStrike,shadowDouble} from './rules/katana-schools.js'
 
 export const html=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export function illustration(id,phase='normal'){
@@ -14,7 +15,7 @@ export function face(c,form=1){
   if(c.mantle)return illustration(c.mantle)
   if(c.aspect)return face(catalog.cards[c.image])
   const id=actual(c)
-  if(c.move?.school==='mirror'||c.move?.school==='sleight'||c.move?.school==='swarm')return './'+c.art
+  if(c.move?.sunStrike||c.move?.school==='mirror'||c.move?.school==='sleight'||c.move?.school==='swarm')return './'+c.art
   if(id==='katana_basic'&&form>1)return illustration('card_'+id+'_'+form)
   if(id.startsWith('link_weapon_'))return illustration('card_'+id)
   if(id.startsWith('link_'))return './'+catalog.cards[id].art
@@ -47,6 +48,7 @@ export function cardTone(c){
   return school==='oboro'?0x65dcff:school==='lotus'?0xff708b:school==='mirror'?0xba94ff:emblems[school]?.[1]||G.forms.byBoss[c.mantle||c.aspect]?.tone||0xf0c378
 }
 export function cardSource(id){
+  if(id===sunStrike||id===shadowDouble)return '<p class="origin">收藏直接解锁</p>'
   const sources=G.relics.sources[id]
   return sources?'<details class="origin"><summary>熟练度来源</summary>'+sources.map(key=>{
     const t=catalog.equipment[key]

@@ -110,7 +110,7 @@ async function boot(){
   addEventListener('storage',e=>{if(e.storageArea===storage&&(e.key===null||e.key===saveKey)&&e.newValue===null)location.reload()})
   addEventListener('pageshow',e=>{if(e.persisted&&trip.saved&&!storage.getItem(saveKey))location.reload()})
   mount(origin)
-  let fieldStrike=false,swingAt=-Infinity
+  let fieldStrike=false,swingAt=-Infinity,fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
@@ -486,6 +486,7 @@ async function boot(){
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
+  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -524,7 +525,7 @@ async function boot(){
       p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,map.crown?1100:avenue?775:64)
     }else{
       const a=player.clone()
-      map.walk(player,velocity.x*dt,velocity.z*dt,.29,events.blocks)
+      map.walk(player,velocity.x*dt,velocity.z*dt,.29,blocksStep)
       const moved=Math.hypot(player.x-a.x,player.z-a.z)
       walkSpeed=dt?moved/dt:0
       intent=travel.length()
@@ -581,7 +582,8 @@ async function boot(){
         if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw,!vista&&!paused()?footDistance:0)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
-            const opened=trip.fieldContact(player,PI-heading,yaw,time,fieldStrike)
+            const opened=trip.fieldContact(player,PI-heading,yaw,fieldTime+=dt,fieldStrike)
+            if(opened?.alert)hint(txt('Guard alerted · Close in and strike first','守卫警戒 · 靠近挥击可抢先手'))
             if(opened?.ok)play.begin()
           }
           const hit=trip.barrage(player,dt)

@@ -64,7 +64,7 @@ export function fieldEvents(scene,trip,kit,tex){
     }
     placement.set(tile.x,tile.h,tile.z)
   }
-  // A living guard foreshadows its post; occupying the same tile is not contact.
+  // A living guard foreshadows its fixed post before the warning begins.
   // Keep only one nearby actor mounted. Adjacent rooms behind solid walls are excluded.
   function lookout(tile){
     if(trip.guardPost===tile)return tile
@@ -140,7 +140,7 @@ export function fieldEvents(scene,trip,kit,tex){
     gifts.visible=!!visible
     if(lord)lord.root.visible=!!visible
     if(!visible)return
-    const guard=sentry&&trip.guardPose(sentry,t)
+    const guard=sentry&&trip.guardPose(sentry)
     if(guard)placement.set(guard.x,guard.y,guard.z)
     gifts.position.copy(placement)
     shade.position.set(0,.017,0)
@@ -148,7 +148,7 @@ export function fieldEvents(scene,trip,kit,tex){
     box.visible=token.visible=!!(!lord)
     if(lord){
       lord.root.position.copy(placement)
-      if(lord.style?.flying)lord.root.position.y+=.161+.063*sin(2*t)
+      if(lord.style?.flying)lord.root.position.y+=.161+(guard?0:.063*sin(2*t))
       lord.root.rotation.y=guard?guard.yaw:Math.atan2(player.x-placement.x,player.z-placement.z)
       lord.pose(t)
       const scale=lord.lordScale||1

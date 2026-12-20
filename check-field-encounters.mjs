@@ -4,12 +4,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import {buildMap} from './dist/area.js'
-import {fieldInitiative,patrolLane,patrolPose} from './dist/field-patrol.js'
+import {fieldInitiative,patrolLane,patrolPose,inGuardZone} from './dist/field-patrol.js'
 const unitMap={at:()=>post,clear:()=>true,floor:()=>0},post={id:8,cell:1,x:0,z:0,h:0}
 const player={x:0,y:0,z:0},guard=z=>({x:0,y:0,z})
 const lane=patrolLane(unitMap,post),pose=t=>patrolPose(unitMap,post,lane,t)
-assert(Math.hypot(pose(0).x-pose(1).x,pose(0).z-pose(1).z)>.5)
-assert.deepEqual(pose(7),pose(7)) // revisiting an adjacent tile does not respawn a guard at its centre.
+assert.deepEqual(pose(0),pose(120)) // same feet and facing, independent of the field clock
 assert.equal(fieldInitiative(unitMap,player,guard(-2),0,true),undefined)
 assert.equal(fieldInitiative(unitMap,player,guard(-1.2),0,false),undefined)
 assert.equal(fieldInitiative(unitMap,player,guard(-1.2),0,true),'player')
@@ -21,6 +20,7 @@ for(const [method,closed] of [['at',null],['clear',false],['floor',-3]]){
  const map={...unitMap,[method]:(x,z,...args)=>Math.abs(z+.30)<.125?closed:unitMap[method](x,z,...args)}
  assert.equal(fieldInitiative(map,player,guard(-.55),0,true),undefined)
  assert.equal(fieldInitiative(map,player,guard(-.55),0,false),undefined)
+ assert(!inGuardZone(map,post,player,guard(-.55)))
 }
 const read=f=>fs.readFileSync('dist/'+f,'utf8'),box=vm.createContext({console,structuredClone})
 for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(src),box,{filename:src})
@@ -45,9 +45,11 @@ function arrive(id,mem=newMemory()){
  actors.update('walk',0,pos(p),0)
  const actor=scene.children.at(-1),g=j.guardPose(p,0)
  assert(actor.visible&&Math.hypot(actor.position.x-g.x,actor.position.z-g.z)<.001)
- actors.update('walk',1,pos(p),0)
- const moved=j.guardPose(p,1);assert(actor.visible&&Math.hypot(actor.position.x-g.x,actor.position.z-g.z)>.5)
- assert(Math.hypot(actor.position.x-moved.x,actor.position.z-moved.z)<.001)
+ const feet=actor.position.clone(),facing=actor.rotation.y
+ for(const time of [1,12,91]){
+  actors.update('walk',time,pos(p),0);assert(actor.visible&&actor.position.equals(feet)&&actor.rotation.y===facing)
+  assert.deepEqual(j.guardPose(p,time),g)
+ }
  actors.update('duel',1,pos(p),0);assert(!actor.visible)
 }
 const scripted=arrive(1)
@@ -59,13 +61,15 @@ for(const opening of ['player','enemy']){
  const {j,p,r,mem}=arrive(8);assert.equal(r.fieldPost,p);assert.equal(j.guardPost,p)
  assert(!j.state.battle&&!j.prompt());assert.equal(j.interact().ok,false)
  const g=j.guardPose(p,0)
- assert(!j.fieldContact({...g,x:g.x+2.2},0,0,0,true)&&!j.state.battle)
+ assert(j.fieldContact({...g,x:g.x+2.2},0,0,0,true)?.alert&&!j.state.battle)
  assert(!j.fieldContact({...g,z:g.z-1.15},0,0,0,true)&&!j.state.battle)
  // A save on the armed cell re-enters exploration, not combat.
  const resumed=make(mem);const place=resumed.begin();resumed.enter(place,0)
  assert(!resumed.state.battle&&resumed.guardPost?.cell===p.cell)
  const before=resumed.state.hp,a=opening==='player'
- assert(resumed.fieldContact({...g,z:g.z+(a?1.12:.2)},0,0,0,a)?.ok)
+ const contact={...g,z:g.z+(a?1.12:.2)}
+ if(!a)assert(resumed.fieldContact(contact,0,0,0,false)?.alert) // close spawn has a visible warning first
+ assert(resumed.fieldContact(contact,0,0,.2,a)?.ok)
  const s=resumed.state,b=s.battle,openingActions=b.events.filter(e=>e.type==='enemy-decision').length
  assert.equal(b.fieldInitiative,opening);assert.equal(b.turn,1);assert.equal(b.hand.length,5)
  assert.equal(b.events.filter(e=>e.type==='field-initiative').length,1)
@@ -81,7 +85,7 @@ for(const opening of ['player','enemy']){
  assert(resumed.dispatch({type:'play',index:i}).ok)
  assert.equal(b.events.filter(e=>e.type==='enemy-decision').length,openingActions)
 }
-console.log('Field patrols: geometry, contact vs active hit, wall/gap/layer, hit priority, real turn one, no replay, prologue and Boss passed.')
+console.log('Stationary field guards: geometry, contact vs active hit, wall/gap/layer, hit priority, real turn one, no replay, prologue and Boss passed.')
 
 // Reproduce walking 03 -> 08 from the review. Moving inside one cell must
 // not overwrite the entrance save until contact actually starts a battle.
@@ -99,7 +103,7 @@ function approach(opening){
  }
  forwardTo(map.zones.get(8).cells[0].z+3.745);assert.equal(j.state.node,8);assert(!j.state.battle&&j.guardPost)
  const entry={...j.place},before=mem[slot]
- assert(!j.fieldContact(player,0,-.62,0,true),'a swing out of range does not start combat')
+ assert(j.fieldContact(player,0,-.62,0,true)?.alert&&!j.state.battle,'warning, not a long-range hit')
  assert.equal(mem[slot],before,'a miss never saves over the current place or the checkpoint')
  const strike=opening==='player',attackYaw=strike?0:-.23,cameraYaw=strike?-.72:0
  forwardTo(map.zones.get(8).cells[0].z+(strike?1.16:.665))
@@ -144,6 +148,85 @@ for(const opening of ['player','enemy'])for(const reload of [false,true]){
  assert.deepEqual(JSON.parse(mem[slot]).place,checkpoint)
  console.log('defeat after reload returns to checkpoint',checkpoint)
 }
+
+// Walk through the actual doorways, including lateral approaches that never
+// touch the model, both save modes, waiting, and trying to cross the boundary.
+{
+ const T=await import('./dist/vendor/three.js'),{solidKit}=await import('./dist/geometry.js')
+ const {lighting}=await import('./dist/light.js'),{buildCastle}=await import('./dist/castle.js')
+ const hall=buildMap(JSON.parse(read('area.json'))),scene=new T.Scene()
+ buildCastle(scene,hall,solidKit(JSON.parse(read('sculta.json'))),lighting(scene,{}))
+ for(const mode of ['all-cards','challenge']){
+  for(const [id,dx,dz,edge] of [[8,0,-1,1.55],[8,0,1,-1.55],[4,0,1,2.7],[4,1,0,-1.6],[4,-1,0,-2.8]]){
+   const mem=newMemory(),j=createJourney(world,hall,mem,221,mode);j.begin()
+   const post=j.patrol(0,hall.zones.get(id)),g=j.guardPose(post)
+   const p={x:post.x-dx*4.15+dz*edge,y:post.h,z:post.z-dz*4.15-dx*edge},yaw=.34
+   assert(hall.clear(p.x,p.z,.29,0,p.y));j.enter(p,yaw)
+   assert(!j.guardPost&&!j.state.battle)
+   const step=d=>{hall.walk(p,d*dx,d*dz,.29,j.guardBoundary);j.enter(p,yaw)}
+   step(.65);assert.equal(j.guardPost,post)
+   assert(Math.hypot(p.x-g.x,p.z-g.z)>3)
+   assert(!j.fieldContact({...p,y:p.y+4.48},0,yaw,0,false),'wrong elevation')
+   assert(j.fieldContact(p,0,yaw,10,false)?.alert)
+   const aim=Math.atan2(g.x-p.x,p.z-g.z)
+   assert(!j.fieldContact(p,aim,yaw,11,true),'full zone is not full sword reach')
+   if(id===4){
+    step(-.65)
+    assert.equal(hall.at(p.x,p.z,p.y),post,'finish in the guarded cell, not behind it')
+   }
+   assert(j.fieldContact(p,aim,yaw,id===4?11.05:12.51,false)?.ok)
+   assert.equal(j.state.battle.fieldInitiative,'enemy')
+   assert.equal(j.state.battle.worldEventId,'wall_guard_'+id)
+   assert.deepEqual(j.place,{...p,yaw})
+   if(id===8&&dz===-1){
+    settleVictory(j);j.enter(p,yaw)
+    assert(!j.guardPost&&!j.patrol(0,post.zone)&&!j.fieldContact(p,aim,yaw,20,false))
+    const restored=createJourney(world,hall,mem,221,mode);restored.enter(restored.begin(),yaw)
+    assert(!restored.guardPost&&!restored.fieldContact(p,aim,yaw,40,false))
+   }
+  }
+ }
+ // A full-speed runner could traverse a 7.6m tile before the warning
+ // expires. Fight on the inside edge, not in the next tile or on its floor.
+ for(const mode of ['all-cards','challenge'])for(const x of [-1.55,1.55]){
+  const j=createJourney(world,hall,newMemory(),221,mode),p={x,y:0,z:-262.02}
+  j.begin();j.enter(p,0)
+  let warned
+  for(let i=1;i<=51&&!j.state.battle;i++){
+   const t=i*.05
+   hall.walk(p,0,-4.15*.05,.29,j.guardBoundary);j.enter(p,0)
+   const event=j.fieldContact(p,0,0,t,false)
+   if(event?.alert){assert.equal(warned,undefined);warned=t}
+   if(event?.ok)assert(t-warned<2,'edge cannot wait for the 2.5s timeout')
+  }
+  assert.equal(j.state.battle?.worldEventId,'wall_guard_8')
+  assert.equal(j.state.battle.fieldInitiative,'enemy')
+  assert.equal(hall.at(p.x,p.z,p.y).cell,1)
+  assert(p.z>=-269.8&&p.z<-269.55,'never cross into cell 2')
+ }
+ // Actual atlas travel (unlike a step across an alerted edge) cancels the
+ // warning. It must not follow the player to another room or a new session.
+ {
+  const j=createJourney(world,hall,newMemory(),221),start=pos(hall.zones.get(3).cells[0])
+  const p={x:1.55,y:0,z:-262.5}
+  j.begin();j.enter(start,0);j.enter(p,0)
+  assert(j.fieldContact(p,0,0,0,false)?.alert)
+  assert(j.travel(0,start,0)?.ok);assert(!j.guardPost&&!j.fieldContact(start,0,0,20,false))
+  j.enter(p,0);assert(j.fieldContact(p,0,0,21,false)?.alert)
+  j.begin();assert(!j.guardPost&&!j.guardBoundary(start.x,start.z,p))
+ }
+ // The wall between 03 and 04 is not an entry. The same x,z on a lower
+ // Chapel gallery does not see or arm the guard directly overhead.
+ const j=createJourney(world,hall,newMemory(),221);j.begin()
+ const post=j.patrol(0,hall.zones.get(4)),g=j.guardPose(post)
+ const outside={x:post.x,y:post.h,z:post.z+4.2}
+ assert(!inGuardZone(hall,post,outside,g))
+ const chapel=j.area(2),above=j.patrol(2,chapel.zones.get(7)),below=chapel.zones.get(46)
+ const lower=below.cells.find(t=>t.x===above.x&&t.z===above.z)
+ assert(lower&&lower.h<above.h)
+ assert(!inGuardZone(chapel,above,pos(lower),patrolPose(chapel,above,patrolLane(chapel,above))))
+}
+console.log('Fixed posts: left/right door edges, north/south and lateral entries, timeout/retreat, both modes, wrong floor and cleared reload passed.')
 
 const {advanceRisk,riskBand}=await import('./dist/encounter-risk.js')
 const {span}=await import('./dist/area.js')

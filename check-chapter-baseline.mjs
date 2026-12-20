@@ -1,0 +1,40 @@
+// All Cards parity fingerprint. Override root with an extracted original tree
+// to reproduce the checked-in expectations without importing both rule graphs.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import vm from 'node:vm'
+import {createHash} from 'node:crypto'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+const dir=resolve(process.argv[2]||'.','dist'),read=n=>fs.readFileSync(resolve(dir,n),'utf8')
+const hash=o=>createHash('sha256').update(typeof o==='string'?o:JSON.stringify(o)).digest('hex')
+const b=vm.createContext({console,structuredClone})
+for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(src),b,{filename:src})
+globalThis.SoulGame=b.SoulGame
+const {buildMap}=await import(pathToFileURL(resolve(dir,'area.js')))
+const {G,catalog,createJourney,slot}=await import(pathToFileURL(resolve(dir,'rpg.js')))
+const m=new Map(),storage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}
+const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221)
+const grab=()=>hash(storage.getItem(slot))
+j.begin()
+const snapshots={start:grab(),catalog:hash([catalog.cards,catalog.monsters,catalog.equipment,catalog.progression]),
+  owned:hash([j.state.souls,j.state.loadouts,j.state.items,j.state.weaponTypesOwned])}
+j.enter(j.map.zones.get(1).cells.find(c=>c.cell===1),0);assert(j.state.battle)
+snapshots.first=grab()
+while(j.state.battle)assert(j.dispatch({type:'auto'}).ok)
+assert.equal(j.receipt.outcome,'win');snapshots.loot=grab();j.leave();snapshots.receipt=grab()
+j.enter(j.map.zones.get(2).cells.find(c=>c.cell===1),0);snapshots.cache=grab()
+const s=j.state
+// Explicitly cover every region's encounter levels, lineup, stats, drops and
+// mastery table, independent of an incidental first-room victory seed.
+snapshots.formations=hash(Array.from({length:13},(_,zone)=>['战斗','精英','主Boss','隐藏Boss'].map(type=>
+  G.court.encounter(s,{zone,node:4,depth:2,fieldCell:1,type}))))
+j.enter(j.map.zones.get(43).cells[0],0);assert(j.interact().ok)
+const boss=j.state.battle
+snapshots.boss=hash({id:boss.roomBossId,level:boss.level,enemies:boss.enemies,monsters:boss.monsterData,waves:boss.waves})
+if(process.argv.includes('--print'))console.log(JSON.stringify(snapshots))
+else{
+  const expected=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-all-cards-main.json',import.meta.url),'utf8'))
+  assert.deepEqual(snapshots,expected)
+  console.log('All Cards fingerprints equal original main: complete catalogs, owned library, opening/training, drop receipts, 52 region/type contexts and the real first lord.')
+}

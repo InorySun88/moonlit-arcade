@@ -17,7 +17,7 @@ const box=vm.createContext({console,structuredClone})
 for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
   vm.runInContext(read(src),box,{filename:src})
 globalThis.SoulGame=box.SoulGame
-const {createJourney,restoreCell}=await import('./dist/rpg.js')
+const {createJourney,restoreCell,saveSlot}=await import('./dist/rpg.js')
 const {fieldEvents}=await import('./dist/field.js')
 const map=buildMap(JSON.parse(read('area.json')))
 // Compare the catalogue against the playable cells, including the
@@ -199,6 +199,42 @@ for(const {x,z,layer:y} of fittings){
   const safe={...p}
   restoreCell(map,p)
   assert.deepEqual(p,safe)
+}
+// A save used to stand where a new furnishing now covers the cell centre.
+// The closest reachable opening here is only six millimetres wide; a point
+// beyond the right-hand wall is clear too, but must never be used.
+{
+  const geom=buildMap(JSON.parse(read('area.json'))),world=JSON.parse(read('rules/world-map.json'))
+  const t=geom.zones.get(0).cells.find(c=>!c.cut&&!c.steps&&geom.at(c.x,c.z,c.h)===c&&geom.clear(c.x,c.z,1.55,0,c.h))
+  const memory=new Map(),storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
+  const modes=['all-cards','challenge'],saved={x:t.x+.02,y:t.h,z:t.z,yaw:-.623}
+  for(const mode of modes){
+    const j=createJourney(world,geom,storage,7724,mode)
+    j.begin();j.enter(saved,saved.yaw);j.save(saved,saved.yaw)
+    const key=saveSlot(mode);assert.deepEqual(JSON.parse(memory.get(key)).place,saved)
+    memory.set(key+'.backup',memory.get(key))
+  }
+  Object.assign(geom.block(t.x+.76,t.z,.035,3.8),{layer:t.h})
+  Object.assign(geom.block(t.x-1.236,t.z,.03,3.8),{layer:t.h})
+  Object.assign(geom.block(t.x,t.z,.62,.85),{layer:t.h,outerFitting:true})
+  geom.index()
+  assert(!geom.clear(t.x,t.z,.29,0,t.h)&&geom.clear(t.x+1.3,t.z,.29,0,t.h))
+  for(const mode of modes){
+    const key=saveSlot(mode),other=saveSlot(modes.find(m=>m!==mode))
+    const before=new Map(memory),j=createJourney(world,geom,storage,7725,mode)
+    assert(j.saved);assert.deepEqual(memory,before,'loading must not overwrite a save or backup')
+    assert.equal(j.state.campaignMode,mode==='challenge'?mode:undefined)
+    const pos=j.begin();assert.equal(pos.yaw,saved.yaw);assert.equal(pos.y,t.h);assert.equal(geom.at(pos.x,pos.z,pos.y),t)
+    assert(pos.x>t.x-.916&&pos.x<=t.x-.91&&Math.abs(pos.z-t.z)<.001,'nearest opening on original side')
+    assert(geom.clear(pos.x,pos.z,.29,0,pos.y))
+    const after={...pos},risk=JSON.stringify(j.state.roomExploration.fieldRisk)
+    for(let i=0;i<30;i++)j.walkRisk(pos,saved.yaw,0)
+    assert.equal(JSON.stringify(j.state.roomExploration.fieldRisk),risk)
+    for(let i=0;i<30;i++)geom.walk(after,.12,0)
+    assert(after.x<t.x-.90,'ordinary walking must not cross the barrier')
+    assert.deepEqual({...pos},JSON.parse(memory.get(key)).place)
+    for(const k of [key+'.backup',other,other+'.backup'])assert.equal(memory.get(k),before.get(k))
+  }
 }
 console.log('01:',rooms.length+1,'rooms including the arms reserve,',fittings.length,'additional solid fittings.')
 // Check actual placement for authored chests, not just the position calculator.

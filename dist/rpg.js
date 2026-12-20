@@ -1,11 +1,13 @@
 import './combos.js'
+import {active as chapterOne,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
 import {riskBand,advanceRisk} from './encounter-risk.js'
 import {patrolLane,patrolPose,fieldInitiative} from './field-patrol.js'
 import {cellar,cellarViews} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
 import {muster,volley} from './avenue-plan.js'
 import {swing} from './avenue-escapement.js'
-import {areaMap} from './area.js'
+import {areaMap,span} from './area.js'
+import {rise} from './tower.js'
 import {postGuards,operateWall,wallLock,crossed} from './outer-wall-plan.js'
 import {regions,upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
@@ -14,7 +16,7 @@ export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getCon
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
 export const slot='eclipse.moonlit.rpg.v3'
-const backup=slot+'.backup'
+export const saveSlot=mode=>mode==='challenge'?slot+'.challenge':slot
 // v2 initially numbered staircase segments 101–556. Each lands at the
 // nearest original chamber. Preserve the chamber's resolved or pending event.
 const cellarRevision=3
@@ -94,32 +96,74 @@ function saveProgress(state,live,patterns=[],lookup=new Map()){
   if(live)return {...state,roomExploration:{...log,cellarRevision,rooms}}
   return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,rooms,patterns,lookup)}
 }
-export const hasSave=storage=>storage.getItem(slot)!=null||storage.getItem(backup)!=null
-export function eraseSave(storage){
-  storage.removeItem(backup)
-  storage.removeItem(slot)
-  if(hasSave(storage))throw Error('存档仍在')
+export const hasSave=(storage,mode)=>{
+  const key=saveSlot(mode)
+  return storage.getItem(key)!=null||storage.getItem(key+'.backup')!=null
+}
+export function eraseSave(storage,mode){
+  const key=saveSlot(mode)
+  storage.removeItem(key+'.backup')
+  storage.removeItem(key)
+  if(hasSave(storage,mode))throw Error('存档仍在')
 }
 export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
 export const isLord=r=>r.type.includes('Boss')
 
-// Furniture and some gateposts enter the collision index when their
-// district is mounted, after the save and checkpoint have been read.
+// Only restoring an old save can start inside a new 01 furnishing. Find a
+// nearby point on the original side of walls, shut gates and other fittings.
+// Normal movement, map tours and rooms in other districts never use this scan.
+function fittingLanding(map,tile,p){
+  const {x,y,z}=p,r=.29,near=map.blocks.filter(b=>!b.gate?.open&&b.top>=0&&
+    (b.layer==null||Math.abs(y-b.layer)<=rise+.01)&&Math.abs(b.x-x)<=b.rx+2*span&&Math.abs(b.z-z)<=b.rz+2*span)
+  const hits=(b,a,c)=>Math.max(0,Math.abs(b.x-a)-b.rx)**2+Math.max(0,Math.abs(b.z-c)-b.rz)**2<r*r
+  const origin=near.filter(b=>hits(b,x,z))
+  if(!origin.length||origin.some(b=>!b.outerFitting))return null // original banister rule
+  const solid=near.filter(b=>!origin.includes(b))
+  function legal(a,c){
+    if(map.at(a,c,y)!==tile||!map.clear(a,c,r,0,y))return false
+    const n=Math.max(1,Math.ceil(Math.hypot(a-x,c-z)/.05))
+    for(let i=1;i<=n;i++){
+      const u=x+(a-x)*i/n,v=z+(c-z)*i/n
+      if(map.at(u,v,y)!==tile||Math.abs(map.floor(u,v,false,y)-y)>.16||
+        solid.some(b=>hits(b,u,v)))return false
+    }
+    return true
+  }
+  const points=[[tile.x,tile.z]]
+  for(const b of origin){
+    const d=r+.0001,px=Math.max(b.x-b.rx,Math.min(x,b.x+b.rx)),pz=Math.max(b.z-b.rz,Math.min(z,b.z+b.rz))
+    for(const sign of [-1,1])points.push([b.x+sign*(b.rx+d),pz],[px,b.z+sign*(b.rz+d)])
+    const len=Math.hypot(x-px,z-pz)
+    if(len)points.push([px+(x-px)*d/len,pz+(z-pz)*d/len])
+  }
+  const distance=([a,c])=>Math.hypot(a-x,c-z)
+  const best=points.sort((a,b)=>distance(a)-distance(b)).find(([a,c])=>legal(a,c))
+  // Single free faces are exact. Overlapping or wall-adjacent furnishings
+  // can leave a diagonal pocket; never jump over an intervening obstacle.
+  const limit=best?distance(best):span*Math.SQRT2
+  for(let d=.125;d<limit;d+=.125)for(let k=0;k<24;k++){
+    const angle=k*Math.PI/12,a=x+d*Math.cos(angle),c=z+d*Math.sin(angle)
+    if(legal(a,c))return [a,c]
+  }
+  return best||false
+}
 export function restoreCell(map,p){
   const tile=map.at(p.x,p.z,p.y)
   if(!tile)return
   if(!map.clear(p.x,p.z,map.curtain?.29:.278,0,p.y)){
     if(tile.tower)return
-    p.x=tile.x
-    p.z=tile.z
+    const near=map.curtain?fittingLanding(map,tile,p):null
+    if(near===false)return // no safe pocket; never jump across a barrier
+    ;[p.x,p.z]=near||[tile.x,tile.z]
   }
   p.y=map.floor(p.x,p.z,false,p.y)
   return tile
 }
 
-export function createJourney(world,entry,storage,seed){
+export function createJourney(world,entry,storage,seed,mode='all-cards'){
+  const key=saveSlot(mode),backup=key+'.backup'
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
   const zones=W.apply(world,w=>upperGalleries(w,entry,cellarMap,chapel)),maps=[]
   zones[0].name=regions[0].name
@@ -135,7 +179,7 @@ export function createJourney(world,entry,storage,seed){
       if(id&&r.type==='战斗'&&r.defaultEvents!==false)r.patrol=patrol++
     }
   }
-  let s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null
+  let s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null,foreignSave=false
   function area(id){
     if(!maps[id]){
       const a=maps[id]=areaMap(zones,id,entry,cellarMap,chapel)
@@ -184,7 +228,7 @@ export function createJourney(world,entry,storage,seed){
     return cards
   }
   function fresh(){
-    s=W.beginGame(G.newGame(seed))
+    s=W.beginGame(G.newGame(seed,mode))
     s.storySaveVersion=10
     requireOK(G.saveCheckpoint(s))
     requireOK(W.startEvents(s));settle()
@@ -218,11 +262,14 @@ export function createJourney(world,entry,storage,seed){
   }
   function read(){
     try{
-      const raw=storage?.getItem(slot)
+      const raw=storage?.getItem(key)
       if(!raw)return false
       const data=JSON.parse(raw)
       const state=data.state
       if(!Number.isInteger(state?.zone)||!state.checkpoint||!Array.isArray(state.items))throw Error('存档无效')
+      // A manually copied save must not be loaded or overwritten as the other mode.
+      foreignSave=(state.campaignMode==='challenge')!==(mode==='challenge')
+      if(foreignSave)throw Error('存档模式不匹配')
       const saved=state.checkpoint.roomExploration?.rooms
       for(const key in saved)if(saved[key]===0)saved[key]=structuredClone(state.roomExploration.rooms[key])
       // A saved roll may refer to a non-contiguous editor cell ID. Limit the
@@ -302,14 +349,15 @@ export function createJourney(world,entry,storage,seed){
     pendingSave=null
     lastSave=Date.now()
     try{
+      if(foreignSave){storageError='存档模式不匹配，未覆盖原档';return}
       if(!storage)throw Error()
       // Another tab may have deleted this journey just before pagehide.
-      if(already&&storage.getItem(slot)==null){ready=false;return}
+      if(already&&storage.getItem(key)==null){ready=false;return}
       if(storageError==='未能读取本地存档'){
-        const original=storage.getItem(slot)
+        const original=storage.getItem(key)
         if(original)storage.setItem(backup,original)
       }
-      storage.setItem(slot,JSON.stringify({state:saveProgress(s),place,checkpoint,receipt}))
+      storage.setItem(key,JSON.stringify({state:saveProgress(s),place,checkpoint,receipt}))
       already=true;storageError=''
     }catch{storageError='本机无法保存，关闭页面会丢失进度'}
   }
@@ -457,6 +505,7 @@ export function createJourney(world,entry,storage,seed){
   }
   function travelReason(id,pos){
     if(!zones[id])return '当前无法移动'
+    if(id!==0&&chapterOne(s))return chapterLocked
     const next=area(id),target=next.at(pos.x,pos.z,pos.y??pos.h)
     if(!target)return '落点不可达'
     if(target.bridgeGate&&!target.bridgeGate.open)return '吊桥尚未落下'
@@ -565,10 +614,15 @@ export function createJourney(world,entry,storage,seed){
     const tower=between(10,8)?8:between(11,7)?7:0
     if(tower&&!(s.roomExploration.towerLifts&1<<tower))return tower
   }
+  // Port levers may still be operated while the chapter is locked.
+  // The front gate also requires the original two service mechanisms.
+  const lockedExit=()=>chapterOne(s)&&map.ports.some(p=>p.to!==0&&p.cell===location)&&
+    ![wall.postern,wall.sluice].some(g=>g.trigger===location&&!g.open)&&
+    !(wall.gate.trigger===location&&!wall.gate.open&&!wallLock(wall))
   function passage(){
     if(!location||location.tower||s.battle||receipt||s.gameOver||X.pending(s,current())||W.presentation(s))return
     const p=map.ports.find(p=>p.room===s.node)
-    if(!p||raisedLift())return
+    if(!p||raisedLift()||p.to!==0&&chapterOne(s))return
     if(map.vintage||p.to===cellar){
       const door=(map.vintage?p.to:s.zone)===0?wall.sluice:north.vintage.tide
       return door.open&&location===p.cell?p:undefined
@@ -599,6 +653,7 @@ export function createJourney(world,entry,storage,seed){
     if(W.presentation(s)?.capacityBlocked)return '装备已满 · 请分解装备'
     if(X.pending(s,r))return armed?'':'迎战'
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
+    if(lockedExit())return '先击败外墙的绯月'
     const g=mechanism()
     if(g&&map.survey)return g.name
     if(g===wall.gate&&!map.curtain)return '抽掉内城大门横闩'
@@ -634,6 +689,7 @@ export function createJourney(world,entry,storage,seed){
     if(!prompt())return {ok:false,reason:'这里没有可调查的物品'}
     if(W.presentation(s)?.capacityBlocked)return {ok:false,reason:prompt()}
     if(isLord(r)||X.pending(s,r))return fight()
+    if(lockedExit())return {ok:false,reason:chapterLocked}
     const lift=raisedLift()
     if(lift){
       if(map.foundry||map.keep)return {ok:false,reason:'升降梯停在上层。先经礼拜堂和藏书库登塔。'}
@@ -702,9 +758,12 @@ export function createJourney(world,entry,storage,seed){
       save()
       return {ok:true,rest:true}
     }
+    const cell=record().position
     const res=X.inspect(s,r,{roaming:!fixedDefault(map,r)})
     if(!res.ok)return res
-    const loot=collect(prior,settle())
+    const cards=settle()
+    if(chapterChest(s,r,cell,res.event))cards.push(...settle())
+    const loot=collect(prior,cards)
     if(X.pending(s,r)){
       if(!wakePost(r,X.pending(s,r)))return fight()
       save();return {ok:true,fieldPost:location}

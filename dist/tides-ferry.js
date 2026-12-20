@@ -139,8 +139,21 @@ export function buildFerry(parts){
       }
     }
   }
+  // The field actor adds (+.43,+.64) to the encounter focus. Keep her out
+  // of the entry camera and leave the red carpet open even during a challenge.
+  const lake=layout.zones.get(52),seal=Z(60.5)
+  lake.focus={x:x+3.8-.43,z:seal-.64}
+  p(parts.disc,m.seal,3.8,.014,seal,1.71,1.71,1,pearl,65,0,-PI/2)
+  for(const r of [1.29,1.73])p(ring,m.bronze,3.8,.018,seal,r,r,.092,gold,65,0,-PI/2)
+  p(kit.crownMark,m.bronze,3.8,.024,seal+.47,.89,1.12,.039,gold,68,0,-PI/2)
+  for(let i=0;i<8;i++){
+    const a=i*PI/4
+    p(kit.star,m.bronze,3.8+1.49*sin(a),.021,seal+1.49*cos(a),.176,.23,.029,gold,53,a,-PI/2)
+  }
   // The throne hangs above a navigable passage. Only the four canopy posts touch the floor.
   const end=Z(62.5)
+  const tether=join(Array.from({length:18},(_,j)=>new T.TorusGeometry(.239,.052,5,10)
+    .scale(.94,1.97,1).rotateY(j%2?1.31:.11).translate(0,.757*j,0)))
   for(const s of sides){
     for(const a of [3.8,11.4]){
       p(kit.clusteredPier,m.edge,s*a,0,end,.92,26,.92,pearl)
@@ -148,6 +161,13 @@ export function buildFerry(parts){
       for(const h of [0,5,24])p(kit.abacus,m.bronze,s*a,h,end,1.29,.63,1.29,gold,172)
       p(kit.spire,m.bronze,s*a,25,end,3.24,6.6,3.24,gold)
       p(kit.garnet,m.glow,s*a,2,end+1,.36,2.3,.47,phosphor)
+    }
+    for(const side of sides){
+      const a=s*3.53,b=end+side*2.38
+      p(cube,m.bronze,a,19.38,end+side*1.37,.42,.62,2.94,gold)
+      p(tether,m.bronze,a,6.4,b,1,1,1,gold,93)
+      p(kit.abacus,m.bronze,a,6.37,b,.553,.29,.47,gold)
+      p(kit.garnet,m.glow,a,5.07,b,.29,1.06,.29,phosphor)
     }
     p(fold,m.plain,s*7.6,6,end-1,7.2,18,2,pall)
     p(kit.archivolt,m.bronze,s*7.6,16,end+1,3.75,10,2,gold)
@@ -160,6 +180,18 @@ export function buildFerry(parts){
     }
   }
   p(cube,m.bronze,0,5.8,end,8.4,1.32,5.8,gold)
+  p(cube,m.plain,0,5.77,end,8.46,.93,5.87,pall)
+  for(let j=-4;j<=4;j++){
+    const u=j*.857
+    p(kit.crownMark,m.bronze,u,5.71,end+2.964,.327,.44,.21,gold,83)
+    p(kit.garnet,m.glow,u,5.89,end+3.03,.067,.186,.12,j%2?violet:phosphor,86)
+  }
+  for(const h of [7.21,8.89])p(cube,m.bronze,0,h,end-1.14,5.44,.193,1.03,gold)
+  for(const s of sides){
+    p(kit.volute,m.bronze,s*1.86,8.09,end-.89,.72,.86,.41,gold,102,s===1?0:PI)
+    p(kit.pennon,m.plain,s*1.69,9.01,end-1.24,.81,4.46,.18,ink)
+    p(kit.moon,m.bronze,s*1.69,11.24,end-1.09,.39,.39,.24,gold)
+  }
   p(cube,m.plain,0,6.72,end,4.89,.75,4.75,pall)
   p(kit.ogive,m.plain,0,7,end-1.94,2.91,11,1,pall)
   p(kit.archivolt,m.bronze,0,7,end-1.31,2.91,11,1.61,gold)

@@ -2,13 +2,18 @@
 'use strict'
 const H=G._hooks,prior={...H},ok=()=>({ok:true}),no=reason=>({ok:false,reason})
 const def=(s,id)=>G.definition(s,id),origin=(s,id)=>def(s,id)?.origin||id
-H.newGame=seed=>{const s=prior.newGame(seed);G.arsenal.migrate(s);return s}
+H.newGame=(seed,mode)=>{
+  const s=prior.newGame(seed),a=G.arsenal
+  if(mode===a.chapter.mode)a.chapter.start(s,Object.keys(a.mixed))
+  else a.migrate(s)
+  return s
+}
 H.migrate=old=>{const s=prior.migrate(old);G.arsenal.migrate(s);G.court.migrate(s);return s}
 H.loadCheckpoint=s=>{
   const decks=s.loadouts,recipes=s.weaponDecks
   const result=prior.loadCheckpoint(s)
   if(result.ok){
-    if(decks)s.loadouts=decks
+    if(decks&&s.campaignMode!==G.arsenal.chapter.mode)s.loadouts=decks
     if(recipes)s.weaponDecks=recipes
     G.arsenal.migrate(s)
   }
@@ -16,13 +21,14 @@ H.loadCheckpoint=s=>{
 }
 H.victory=s=>{
   const result=prior.victory(s)
-  if(!s.battle){G.arsenal.unlock(s);G.arsenal.refresh(s)}
+  if(!s.battle){G.arsenal.chapter.win(s);G.arsenal.unlock(s);G.arsenal.refresh(s)}
   return result
 }
 H.recycle=s=>G.arsenal.recycle(s)
 H.gearSpace=s=>G.arsenal.regionGift(s)
 H.startBattle=(s,context)=>{
   if(s.battle)return no('已在战斗中')
+  if(G.chapterOne?.active(s)&&(context.zone??s.zone)!==0)return no('先击败外墙的绯月')
   const k=context.practiceFamily||G.arsenal.equipped(s)
   const error=G.arsenal.legal(s,s.loadouts?.[k],k)
   if(error)return no(error)
@@ -95,7 +101,9 @@ H.dispatch=(s,a)=>{
   const result=prior.dispatch(s,a)
   if(result.ok&&['equip','unequip','autoBuild','newCycle'].includes(a.type)){
     s.items=s.items.filter(g=>!g.loan||g.uid===s.equipment.weapon)
-    G.arsenal.refresh(s)
+    const a=G.arsenal
+    a.chapter.equipFamily(s,a.equipped(s))
+    a.refresh(s)
   }
   return result
 }

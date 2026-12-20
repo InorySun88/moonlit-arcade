@@ -23,7 +23,7 @@ import {wallOffset} from './outer-wall-plan.js'
 import {landmarks} from './landmarks.js'
 import {regions,foxHall} from './regions.js'
 import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube} from './geometry.js'
-export const worldMaps=['sigil','hide','brocade','fox','faces','muses','jacquard','wing','slate','wall','night','vesper','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
+export const worldMaps=['sigil','hide','brocade','faces','muses','jacquard','wing','slate','wall','night','vesper','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
 
 // One bay of the arcade. Each archivolt has a separate profile, radial joints and a pointed crown.
 function archivolt(radius,thick,depth,offset,stones=9){
@@ -821,17 +821,25 @@ export function buildCastle(scene,layout,kit,lights){
   // Reject whole bays first. Fill only the visible prefix of each shared instance buffer.
   const sectors=Array.from(cells.values())
   for(const group of batches){
-    const {g,mat,total}=group
-    const obj=group.obj=new T.InstancedMesh(g,mat,total)
+    const {g,mat}=group
+    const obj=group.obj=new T.InstancedMesh(g,mat,0)
     obj.name='Castle masonry'
-    obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    obj.setColorAt(0,new T.Color())
-    obj.instanceColor.setUsage(T.DynamicDrawUsage)
-    obj.count=0
     obj.frustumCulled=false
     if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat))obj.layers.enable(1)
     if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)
     scene.add(obj)
+  }
+  // Only the visible prefix is submitted. Keep all authoritative placements and
+  // their original order, but don't allocate a GPU slot for every distant LOD.
+  function grow(group){
+    const {obj,total}=group,n=Math.min(total,Math.max(32,obj.count*2))
+    // Three removes the old instance attributes, not the shared geometry/material.
+    obj.dispose()
+    for(const [key,width] of [['instanceMatrix',16],['instanceColor',3]]){
+      const attr=new T.InstancedBufferAttribute(new Float32Array(n*width),width)
+      if(obj.count)attr.array.set(obj[key].array)
+      obj[key]=attr.setUsage(T.DynamicDrawUsage)
+    }
   }
   const last=V(999,999,999),lastDirection=V(),direction=V()
   let lens=0,lastPlane=0
@@ -897,7 +905,9 @@ export function buildCastle(scene,layout,kit,lights){
           sphere.radius=part.radius+3+sqrt(d2)*.05
           if(!visible(plane))continue
         }
-        const {obj}=part.far&&d2>part.lod2?part.far:part.full
+        const group=part.far&&d2>part.lod2?part.far:part.full
+        const {obj}=group
+        if(obj.count===obj.instanceMatrix.count)grow(group)
         const dst=obj.instanceMatrix.array,start=obj.count*16
         for(let i=0;i<16;i++)dst[start+i]=part.matrixPage[part.matrixOffset+i]
         obj.setColorAt(obj.count++,part.tint)

@@ -144,6 +144,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
 // A bay can carry a single focal piece or a smaller group on a narrow landing.
 export function dressOuterWall(parts){
   const {layout,put,m,kit:k,lanterns}=parts
+  const firstFitting=layout.blocks.length
   armsReserve(parts)
   const fitting=wallFittings(parts)
   const rooms=new Map(Object.keys(stations).map(id=>[+id,roomBays(id)]))
@@ -918,4 +919,5 @@ export function dressOuterWall(parts){
       }
     }
   }
+  for(let i=firstFitting;i<layout.blocks.length;i++)layout.blocks[i].outerFitting=true
 }

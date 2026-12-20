@@ -85,7 +85,8 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function fieldUI(){
     if(!trip.active)return
-    const prompt=trip.prompt(),r=trip.current(),lord=isLord(r)
+    const tip=trip.prompt(),prompt=tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip
+    const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
     const first=s.zone===0&&!s.bestiary.mob_0_0&&!s.bestiary.court_ember&&s.node===0

@@ -399,6 +399,27 @@ async function boot(){
     vista=null
     play.fieldUI()
   }
+  // Intersect the shoulder-to-camera arm with the uphill plane. Carry it
+  // over short intermediate landings so each new flight doesn't pump the zoom.
+  function flightFraction(s,x,z,eye,backY){
+    const grade=(s.h-s.base)/s.length,up=(x*s.dx+z*s.dz)*grade
+    if(up<=0)return 1
+    const px=player.x-s.x,pz=player.z-s.z,along=px*s.dx+pz*s.dz
+    if(Math.abs(player.y-clamp(s.h+along*grade,s.base,s.h))>.3)return 1 // another deck
+    const across=px*s.dz-pz*s.dx,endAcross=across+x*s.dz-z*s.dx
+    const side=across*endAcross>0?min(Math.abs(across),Math.abs(endAcross)):0
+    const half=s.width/2
+    const fadeOut=max(fade(along,.55,span*.65),fade(side,half-.3,half+.3))
+    const room=eye-player.y-.30+grade*max(0,-s.length-along-.55)
+    const need=up+eye-backY
+    return need>room?lerp(room/need,1,fadeOut):1
+  }
+  function stairFraction(tile,x,z,eye,backY){
+    if(tile?.step)return flightFraction(tile.step,x,z,eye,backY)
+    let t=1
+    if(tile?.steps)for(const s of tile.steps)t=min(t,flightFraction(s,x,z,eye,backY))
+    return t
+  }
   function frameCamera(dt){
     const aspect=camera.aspect, mobile=aspect<=.91
     const bob=motion.checked?1:0
@@ -432,7 +453,11 @@ async function boot(){
       const grade=(dx,dz)=>(groundOffset(dx,dz,false)-groundOffset(-dx,-dz,false))/.5
       const cut=U.cutaway.value.set(grade(.25,0),.65,grade(0,.25))
       const ramp=-cut.dot(fwd)
-      if(ramp>0){
+      const here=!portrait&&map.at(player.x,player.z,player.y)
+      const dx=fwd.x*span/2,dz=fwd.z*span/2
+      const front=!portrait&&map.at(player.x+dx,player.z+dz,player.y),rear=!portrait&&map.at(player.x-dx,player.z-dz,player.y)
+      const stairs=here?.step||here?.steps||rear?.step||rear?.steps||front?.step||front?.steps
+      if(ramp>0&&!stairs){
         const adjustment=max(0,arm+Math.atan(ramp))*(1-fade(pitch,.15,.64))
         arm-=adjustment
         elevation-=adjustment
@@ -457,6 +482,12 @@ async function boot(){
       if(map.curtain&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)*(1-fade(radius*amount,3.55,6.7))
       camera.position.copy(pivot).addScaledVector(path,amount)
       camera.position.y-=liftView*(1-fade(radius*amount,3.55,5.4))
+      if(stairs){
+        const back=camera.position,eye=player.y+1.51+sway
+        const x=back.x-player.x,z=back.z-player.z
+        const t=min(stairFraction(here,x,z,eye,back.y),stairFraction(front,x,z,eye,back.y),stairFraction(rear,x,z,eye,back.y))
+        if(t<1)back.set(lerp(player.x,back.x,t),lerp(eye,back.y,t),lerp(player.z,back.z,t))
+      }
       // Both portrait modes can be zoomed. Ease out at full length or in profile.
       let gaze=clamp(wrap(PI-yaw-heading),-.38,.38)*.49,tilt=0
       if(portrait){

@@ -29,7 +29,7 @@ function groin(){
   return {skin,rib}
 }
 
-export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft}){
+export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft,beamSites}){
   const {skin,rib}=groin()
   const dye=kind=>({west:1,water:3,east:3,apse:0,bell:2,sacristy:5,court:1,gallery:4,roof:0})[kind]
   const shard=new T.OctahedronGeometry()
@@ -50,6 +50,8 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft}){
 
   function pier(t,H){
     const {i,j,x,z,h,id}=t
+    // The last nave pier already bears this corner of the wind chest.
+    if(id===60&&i===2&&j===38)return
     const adj=t.links.filter(e=>e.to.id===id&&!e.to.step)
     const east=adj.find(e=>e.to.i===i+1)
     if(!east||!adj.some(e=>e.to.j===j+1)||!east.to.links.some(e=>e.to.id===id&&e.to.j===j+1&&!e.to.step))return
@@ -94,12 +96,12 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft}){
     if(!s?.spring||t.step)continue
     // Under the wash apron there is a single high chamber with daylight
     // entering at the shaft. The bridge over the apse has no roof.
-    if([98,33,34].includes(t.id))continue
+    if([32,33,34,44,55,57,98].includes(t.id))continue
     let H=heights.get(t.id)??([87,22].includes(t.id)?21.16:s.spring+3.64)
     for(const q of col)if(q.h>t.h)H=Math.min(H,q.h-t.h-(q.step?3.98:1.25))
     heights.set(t.id,H)
   }
-  const ceiling=t=>t&&!t.step?heights.get(t.id)||0:0
+  const ceiling=t=>t?.id===44?19.24:t&&!t.step?heights.get(t.id)||0:0
   function corona(t,H){
     const p=craft.at(t.x+half,t.h,t.z-half)
     const y=Math.min(H-2.629,8.52)
@@ -218,7 +220,7 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft}){
       put(grate,m.bronze,x,h+.028,z,1,1,1,bronze,PI/2,0,0,43)
       for(const s of sides)box(x,h+.032,z+.485*s,bay,.041,.137,m.bronze,bronze,0,52)
     }
-    if(ceiling(t))vault(t)
+    if(ceiling(t)&&t.id!==44)vault(t)
     // The pilgrim's way runs along the axis, not along the paving joints.
     const {kind}=t.zone
     if((t.i===t.zone.i||t.j===t.zone.j)&&kind!=='water'&&kind!=='roof'&&kind!=='gallery'){
@@ -251,6 +253,8 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft}){
     const {cell:t,x,h,z,nx,nz}=e,p=face(e),style=ours(t)
     const cloister=t.zone.kind==='court',n=Math.abs(t.i+3*t.j)
     e.open='sky'
+    if(!e.other&&((t.mirror||t.returnMirror)&&nz===1||t.bolt&&nz===-1||
+        layout.chapel.ladders.some(g=>g.foot===t&&nz===1||g.trigger===t&&nz===-1)))return
     p(cube,m.edge,0,.089,0,7.61,.176,.297,lead,174)
     p(cube,m.edge,0,1.006,0,7.61,.163,.277,style.rib,156)
     p(fence,m.bronze,0,0,0,1,1,1,bronze,84)
@@ -316,7 +320,7 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft}){
           p(cube,m.edge,2.859*s,.934,1.491,.379,.199,3.156,style.rib,89,0,s>0?-.069:.192)
         }
       }
-      if((t.id===33||t.id===34)&&n%3===2||t.id===98&&n%2===1){
+      if((t.id===33||t.id===34)&&n%3===2){
         craft.window(jamb,t.id===33?1:2,0,1.419,.307,4.335,8.597)
       }
       if(n%3===1){
@@ -341,7 +345,7 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft}){
       if(t.id===87&&nz===-1&&t.j===15)p(plane,m.tide,0,-.79,3*bay,bay,bay*6,1,0x164874,152,0,-PI/2)
     }
     // The projecting ribs below the outdoor gallery return to its piers.
-    if(!cloister&&!facingWell(e)&&n%3===0&&!rows.has((t.j-nz)*256+t.i+nx)){
+    if(t.id!==98&&!cloister&&!facingWell(e)&&n%3===0&&!rows.has((t.j-nz)*256+t.i+nx)){
       p(kit.counterfort,m.stone,0,-28,.07,.891,27.86,2.48,style.stone,254)
       p(kit.flyer,m.edge,.29,-7.81,1.48,6.23,6.95,.58,style.rib,169,PI/2)
       p(kit.flyerCap,m.edge,.31,-7.81,1.48,6.23,6.95,.62,lead,118,PI/2)
@@ -431,6 +435,7 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft}){
 
   function passage(e){
     const {cell:t,other:q,nx,nz,h,x,z}=e,p=face(e)
+    if(!x&&[57,98].includes(t.id)&&[57,98].includes(q.id))return
     const {stone,rib}=ours(t)
     const H=Math.max(ceiling(t),ceiling(q))+.386
     if(e.stair){
@@ -483,8 +488,20 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft}){
   // Retaining masonry descends to the rock only on unoccupied columns.
   // Keep the full chasm between a bridge soffit and the walk beneath it.
   box(0,-9,-563,1100,12,780,m.stone,basalt,0,1100)
-  const court=layout.zones.get(71)
-  put(plane,m.tide,court.x+bay,court.h-1.146,court.z-6*bay,3.01*bay,9.01*bay,1,0x245581,0,-PI/2,0,176)
+  const pool=layout.chapel.basin
+  put(plane,m.tide,pool.x,pool.y,pool.z,4.05*bay,5.05*bay,1,0x245581,0,-PI/2,0,176)
+  for(const s of sides)for(const d of sides){
+    const x=pool.x+s*11.4,z=pool.z+d*15.2
+    put(kit.clusteredPier,m.edge,x,pool.y-1,z,.91,13.42,.91,lead,0,0,0,121)
+    put(kit.abacus,m.bronze,x,pool.y+11.86,z,1.3,.61,1.32,bronze)
+    put(kit.pinnacle,m.edge,x,pool.y+12.45,z,1.17,5.4,1.17,pewter)
+    put(kit.flyer,m.edge,x,pool.y+5.8,z,5.71,6.26,.81,pewter,s<0?PI:0)
+    for(let i=0;i<21;i++)put(kit.link,m.bronze,x-s*1.13,pool.y+.34+i*.56,z,.62,.78,.64,bronze,i%2*PI/2,0,0,51)
+    lamp(x-s*1.13,pool.y+2,z,true)
+    beamSites.push([x,pool.y,z,-s,-d])
+  }
+  const well=layout.zones.get(87)
+  for(const s of sides)beamSites.push([well.x+bay+s*9,well.h,well.z-6,s,-1])
   // Both lookouts have an engraved setting-out circle. The western
   // buttresses end at the break, while the eastern pair carry tall needles.
   const dial=new T.RingGeometry(.973,1,72)
@@ -527,8 +544,8 @@ export function buildWings({layout,kit,m,put,box,cube,plane,lanterns,craft}){
   for(const e of layout.walls)if(!e.port&&ours(e.cell)&&(!e.other||ours(e.other))){
     wall(e)
     const t=e.cell
-    const courtPool=t.i>=-21&&t.i<=-19&&t.j>=10&&t.j<=18
-    if(!e.other&&!t.step&&!shaft(t.i,t.j)&&!courtPool&&!rows.get(t.j*256+t.i).some(q=>q.h<t.h)){
+    const courtPool=t.i>=-17&&t.i<=-12&&t.j>=8&&t.j<=14
+    if(!e.other&&!t.step&&t.id!==98&&!shaft(t.i,t.j)&&!courtPool&&!rows.get(t.j*256+t.i).some(q=>q.h<t.h)){
       const height=t.h+3
       face(e)(cube,m.stone,0,-height/2,-.315,bay,height,.56,ours(t).stone,266)
     }

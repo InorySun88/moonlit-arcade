@@ -1759,7 +1759,7 @@ export function furnishRooms(parts,models){
     p(cube,metal,0,.83,0,2.114,.097,1.333,band)
     p(velvet,inlay,0,.888,0,2.061,.055,1.261,id===53?carpet:white)
     medallion(p,id===65?15:id===59?14:12,0,.554,.581,.236)
-    p.block(0,0,2.329,1.567,id===65?2.307:2.146)
+    return p.block(0,0,2.329,1.567,id===65?2.307:2.146)
     p.light(0,1.791,1.364)
   }
   function scriptorium(p){
@@ -2083,7 +2083,7 @@ export function furnishRooms(parts,models){
   const doors=layout.chapel.devices.map(g=>g.trigger)
   function room(id,banner,tile,walls,stations){
     const zone=layout.zones.get(id),{h,kind}=zone
-    const bays=new Set(zone.cells.filter(t=>!t.step&&!doors.includes(t)).map(t=>t.j*256+t.i))
+    const bays=new Set(zone.cells.filter(t=>!t.step&&!doors.includes(t)&&!t.mirror&&!t.bolt).map(t=>t.j*256+t.i))
     const corners=[],edges=[[],[],[],[]]
     const vista=id===24||id===66
     const occupied=layout.blocks.filter(o=>Math.abs(o.layer-h)<.1&&Math.hypot(o.x-zone.x,o.z-zone.z)<103)
@@ -2097,15 +2097,16 @@ export function furnishRooms(parts,models){
     for(const t of zone.cells){
       if(t.step||doors.includes(t))continue
       const u=t.i-zone.i+.5,v=t.j-zone.j+.5
-      if([0,1,256,257].every(n=>bays.has(t.j*256+t.i+n))&&!(vista&&v===.5)&&
+      const aisle=id===44&&Math.abs(u)<=1.5&&v<2.5||id===57&&Math.abs(t.i+.5)<1
+      if(!aisle&&[0,1,256,257].every(n=>bays.has(t.j*256+t.i+n))&&!(vista&&v===.5)&&
           !(id===104&&Math.abs(u)<2))corners.push({x:t.x+3.8,z:t.z-3.8,u,v})
       // A landing can be in the outermost row. Leave its wall bay free
       // of deep cabinets so the actor can turn below the camera.
       if(t===zone.center)continue
       for(const e of t.sides){
-        if(e.door||e.stair||e.port||e.gate||e.open&&(id===87||id===27))continue
+        if(e.door||e.stair||e.port||e.gate||t.bolt||t.mirror||e.open&&[27,71,87,98].includes(id))continue
         const r=e.angle+(e.cell===t?PI:0),side=(8-Math.round(r/q))%4
-        if(id===104&&Math.abs(t.i)<3)continue
+        if(id===104&&Math.abs(t.i)<3||id===98&&Math.abs(t.i)<2||id===44&&t.j<=43&&t.i< -2)continue
         if(id===20&&side===0&&Math.abs(t.i)<2)continue
         const x=e.x+2.063*sin(r),z=e.z+2.063*cos(r)
         const a=t.i-zone.i,b=t.j-zone.j
@@ -2117,7 +2118,7 @@ export function furnishRooms(parts,models){
 
     const p=at(zone.x,h,zone.z)
     if(id===98)bookBridge(p)
-    if(id===44)organLoft(p)
+    if(id===44)organLoft(p.offset(7.6,0,-22.8))
     if(id===44||id===45||id===47)ritualPaving(p,id===44)
     if(id===104){
       pavement(p,15,2.924)
@@ -2166,8 +2167,8 @@ export function furnishRooms(parts,models){
     }
     if(zone.type==='宝箱'){
       const sign=id===53?1:-1
-      const u=sign*2.492,v=-2.551
-      reliquary(p.offset(u,0,v),id)
+      const u=sign*2.492,v=-2.16
+      occupied.push(reliquary(p.offset(u,0,v),id))
       zone.center.chapelStand={x:zone.x+u,y:h+.916,z:zone.z+v}
     }
     function install(model,x,z,r,wall,stock){
@@ -2619,7 +2620,7 @@ export function furnishRooms(parts,models){
     [pedalboard,-2.5,-2.5],[stall,-.5,-3.5],[stall,-3.5,-4.5],[models.standard,-1.5,-5.5],
     [vigil,-.5,-6.5],[archive,-3.5,-6.5]])
   room(44,west,eclipse,[greatOrgan,scriptorium,lastWord,astrolabe],[
-    ...across(choirPost,choirPost,2.5),...across(angel,angel,8.5,1.5),...across(pipes,pipes,8.5,3.5),
+    [choirPost,-.5,5.5,0],[choirPost,2.5,5.5,0],...across(angel,angel,8.5,1.5),...across(pipes,pipes,8.5,3.5),
     ...across(lectern,lectern,7.5),...across(models.standard,models.standard,6.5,2.5),
     ...across(votiveTree,votiveTree,5.5),...across(stall,stall,4.5,3.5),
     ...across(vigil,vigil,3.5,2.5),...across(models.standard,models.standard,2.5,2.5),
@@ -2638,5 +2639,24 @@ export function furnishRooms(parts,models){
     [astrolabe,-4.5,3.5],[plans,2.5,-3.5],[candelabrum,-.5,5.5],
     [candelabrum,.5,5.5],[scriptorium,-1.5,-4.5]])
 
-
+  room(109,scribes,dial,[scriptorium,ledger,archive,scrolls],[[lectern,.5,-.5]])
+  room(110,ivoryHarp,rose,[whiteVeil,oils,chemise,linen],[[vigil,-.5,.5]])
+  // Keep both the foot of the ladder and the small upper landing free.
+  // The reward rests against the parapet, clear of the ladder on the south.
+  for(const id of [111,114])room(id,id===111?west:blue,dial,[],[])
+  for(const n of [117,127]){
+    const belfry=n===117,banner=belfry?blackBell:chalice
+    const crest=belfry?clappers:celestialClock,work=belfry?forge:astrolabe
+    const feature=belfry?hammer:clock,altar=belfry?shrine:wingedFont
+    room(n,banner,dial,[null,plans,null,crest],[[feature,-.5,1.5]])
+    room(n+1,banner,eclipse,[null,crest,null,guard],[[feature,.5,1.5],[models.standard,-.5,-1.5]])
+    room(n+2,banner,compass,[null,guard,null,plans],[[models.standard,.5,-1.5]])
+    room(n+3,banner,dial,[work,feature,plans,casework],[[crest,-.5,1.5],[ledger,.5,-1.5]])
+    room(n+4,banner,rose,[altar,scrolls,work,guard],[[models.standard,-.5,.5]])
+    room(n+5,ivoryHarp,rose,[altar,vigil,lectern,robe],[[candelabrum,.5,.5]])
+    room(n+6,banner,compass,[plans,work,ledger,feature],[[belfry?foundry:silverSpring,.5,-.5]])
+    room(n+7,banner,eclipse,[guard,telescope,null,crest],[[models.standard,.5,.5]])
+    room(n+8,banner,dial,[feature,models.standard,work,plans],[[guard,-.5,1.5]])
+    room(n+9,banner,rose,[crest,altar,ledger,casework],[[belfry?bell:sphere,.5,1.5]])
+  }
 }

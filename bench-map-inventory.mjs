@@ -1,5 +1,6 @@
 // node --expose-gc bench-map-inventory.mjs (run identically on both revisions).
 // Real district constructors and a portrait entry-side probe, not a GPU/FPS test.
+import './test-district-painters.mjs'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {createHash} from 'node:crypto'

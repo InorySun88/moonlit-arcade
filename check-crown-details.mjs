@@ -1,4 +1,5 @@
 // Run from the repository root. --survey refreshes the measured room atlas.
+import './test-district-painters.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'

@@ -1,3 +1,4 @@
+import './test-district-painters.mjs'
 import {districtOrder} from './dist/regions.js'
 import {checkWall,beginWalk} from './check-wall.mjs'
 import assert from 'node:assert/strict'
@@ -32,6 +33,11 @@ function walkRooms(map){
     if(t.drop&&!reached.has(t.drop)){reached.set(t.drop,reached.get(t)+1);queue.push(t.drop)}
     if(t.mirror?.to===map.area.id&&!reached.has(t.mirror.end)){reached.set(t.mirror.end,reached.get(t)+1);queue.push(t.mirror.end)}
     if(map.survey){
+      const link=t.transfer
+      if(link&&(!link.gate||link.gate.open)&&!reached.has(link.to)){
+        reached.set(link.to,reached.get(t)+1)
+        queue.push(link.to)
+      }
       for(const {to} of t.links){
         walk(map,point(t),point(to))
         if(!reached.has(to)){reached.set(to,reached.get(t)+1);queue.push(to)}
@@ -120,6 +126,14 @@ function checkViews(map,scene,castle){
         assert(Math.abs(new T.Vector3(other.x,other.focus,other.z).project(camera).x)>1.12)
       }
     }
+    if(map.chapel){
+      for(const [id,x,y,z,r] of [[1,0,76,-410.4,10],[7,9,93,-522.47,3],
+        [44,-19,83,-661.2,2],[98,0,85,-410.4,6],[98,0,100.27,-326,3]]){
+        const t=map.zones.get(id).center
+        const hit=first(new T.Vector3(t.x,t.h+1.68,t.z),x,y,z)
+        assert(hit.distanceTo(new T.Vector3(x,y,z))<r,'Chapel landmark '+id+' '+hit.toArray())
+      }
+    }
     for(const aspect of [360/800,1280/760]){
       const cam=new T.PerspectiveCamera(map.keep&&aspect<1?69:48,aspect,.12,1960)
       let peak=0,batches=0
@@ -190,7 +204,11 @@ function explore(map,kit){
   const castle=buildCastle(scene,map,kit,lights),lift=map.lift.stops.length&&liftCar(scene,map,kit)
   if(map.survey){
     checkViews(map,scene,castle)
-    assert.equal(wallDirections(map,map.ports[0].cell).size,map.tiles.size)
+    const paths=wallDirections(map,map.ports[0].cell)
+    const reserved=map.chapel?.mirrors.flatMap(g=>[g.high,g.ladder.trigger])||[]
+    assert.equal(paths.size,map.tiles.size-reserved.length)
+    for(const t of reserved)assert(!paths.has(t))
+    for(const g of map.chapel?.ladders||[])g.open=true
     const locks=map.survey.devices.filter(g=>g.edge)
     for(const {edge:{cell,other}} of locks){
       const p=point(cell)
@@ -202,8 +220,9 @@ function explore(map,kit){
       else assert(detour>150,map.area.name+' '+cell.id+' / '+other.id)
     }
     if(map.survey.plan)assert.equal(locks.length,7)
-    if(map.survey.plan)for(let mask=0;mask<128;mask++){
-      for(const g of locks)g.open=!!(mask&g.bit)
+    if(map.chapel)assert.deepEqual(locks.map(g=>g.bit),[1,4,32])
+    if(map.survey.plan||map.chapel)for(let mask=0;mask<1<<locks.length;mask++){
+      for(const [i,g] of locks.entries())g.open=!!(mask&1<<i)
       for(const {edge:e,open,gap} of locks){
         assert.equal(map.clear(e.x,e.z,.29,0,e.h),open)
         for(const [a,b] of [[e.cell,e.other],[e.other,e.cell]]){
@@ -581,7 +600,7 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,test.sentryId(p))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[2072,107685,2828,38,0])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[2100,105561,2891,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
@@ -756,7 +775,7 @@ function campaign(newRun,world,slot){
     }
     if(id!==9)for(const t of map.tiles.values()){
       if(t.zone.type.includes('Boss')||t.zone.outpost)continue
-      if(t.returnMirror||(map.curtain||map.avenuePlan)?.ladders.some(g=>g.trigger===t)){
+      if(t.returnMirror||(map.curtain||map.avenuePlan||map.chapel)?.ladders.some(g=>g.trigger===t)){
         assert(j.travelReason(id,point(t)))
         continue
       }

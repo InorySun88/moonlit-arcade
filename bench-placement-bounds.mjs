@@ -2,6 +2,7 @@
 // node --expose-gc bench-placement-bounds.mjs              # exact, all 13 regions
 // node --expose-gc bench-placement-bounds.mjs --time 10 11 7 # time just the recorded bounds calls
 // No browser, GPU or frame timing. Uses the shipping kit, rules and seeded campaign.
+import './test-district-painters.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'

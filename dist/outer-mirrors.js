@@ -8,7 +8,8 @@ import {moving,place} from './outer-east.js'
 // loaded district. The frame, shutters, light and foreground are solid.
 export function buildMirrors(parts){
   const {scene,layout,kit:k,put,m,cube,ring,plane,lanterns,stage}=parts
-  if(!layout.curtain&&!layout.rear&&!layout.avenuePlan&&!layout.avenuePost)return
+  const gallery=layout.chapel||layout.avenuePlan
+  if(!layout.curtain&&!layout.rear&&!gallery&&!layout.avenuePost&&!layout.chapelPost)return
   const locks=[],gold=0xe4ac6c,bone=0xd4cbbe,blue=0x283757,flint=0x575774
   const glass=grid(36,12,(u,v)=>{
     const a=u*tau,x=cos(a)*v,y=sin(a)*v
@@ -102,12 +103,12 @@ export function buildMirrors(parts){
     gate(g.landing,g.side*PI/2,g,false)
     gate(g.lock,0,g,true)
   }
-  if(layout.avenuePost){
-    const g=layout.avenuePost
+  for(const g of [layout.avenuePost,layout.chapelPost])if(g){
     gate(g.trigger,PI,g,true)
     gate(g.returnCell,PI,g,false)
-  }else if(layout.avenuePlan){
-    const {mirrors,seals,ladders}=layout.avenuePlan
+  }
+  if(gallery){
+    const {mirrors,seals=[],ladders}=gallery
     for(const g of mirrors){
       gate(g.origin,-g.side*PI/2,g,false)
       gate(g.landing,PI,g,false)

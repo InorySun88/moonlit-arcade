@@ -2,6 +2,7 @@
 // CPU structural test. For every actual placement, keep an independent Three
 // matrix until construction finishes, then check that no cache eviction changed
 // any of its 16 eventual GPU floats. This is not a browser timing benchmark.
+import './test-district-painters.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'

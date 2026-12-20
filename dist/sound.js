@@ -1,6 +1,6 @@
 // A low fifth, filtered air, a distant bell and boot heels on stone. No network audio.
 export function ambience(music){
-  let ctx,master,air,on=false,index=0
+  let ctx,master,air,wind,stream,on=false,index=0,flow=0
   function chime(hz,duration,volume,delay=0,output=master){
     const tone=ctx.createOscillator(), gain=ctx.createGain(),t=ctx.currentTime+delay
     tone.frequency.value=hz
@@ -32,7 +32,8 @@ export function ambience(music){
     air=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate)
     const d=air.getChannelData(0)
     for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
-    const wind=ctx.createBufferSource(),low=ctx.createBiquadFilter()
+    wind=ctx.createBufferSource()
+    const low=ctx.createBiquadFilter()
     wind.buffer=air;wind.loop=true;low.type='lowpass';low.frequency.value=320
     wind.connect(low).connect(bed);wind.start()
     setInterval(()=>{if(on&&ctx.state==='running'){
@@ -47,6 +48,18 @@ export function ambience(music){
       on=!on;master.gain.setTargetAtTime(on?.68:0,ctx.currentTime,.16)
       if(on)chime(440,5,.043)
       return on
+    },
+    water(level){
+      if(!on)level=0
+      if(flow===level||level&&Math.abs(flow-level)<.015)return
+      if(!stream){
+        const rush=ctx.createBiquadFilter()
+        rush.type='bandpass';rush.frequency.value=1260;rush.Q.value=.53
+        stream=ctx.createGain();stream.gain.value=0
+        wind.connect(rush).connect(stream).connect(master)
+      }
+      flow=level
+      stream.gain.setTargetAtTime(flow*.23,ctx.currentTime,.24)
     },
     effect(kind){
       if(!on)return

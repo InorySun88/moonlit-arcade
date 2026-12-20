@@ -21,6 +21,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,pract
     const b=s.battle,i=b.hand.indexOf(uid),d=G.definition(s,uid),from=b.events.length
     assert(i>=0,uid)
     assert.equal(G.cardReason(s,i),'',d.name)
+    const fullSea=d.move?.sea&&G.combos.sunlit(b)&&b.sunAttack?.percent===100&&b.sunAttack.until>=b.turn
     const p=G.combos.plan(s,d,i,choice)
     assert(!p.invalid,p.invalid)
     assert(forecast(b,d,p))
@@ -32,7 +33,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,pract
     if(d.move?.power){
       assert.equal(hits.length,p.hits*(p.targetMode==='all'?2:1),d.name)
       for(const h of hits){
-        const share=d.move.sea&&h.hit>1?.25:1
+        const share=d.move.sea&&!fullSea&&h.hit>1?.25:1
         assert(Math.abs(h.raw-G.actorAtk(s)*p.power/100*share)<1e-6,d.name)
       }
     }
@@ -62,6 +63,17 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,pract
     const {p}=cast(s,id)
     assert.deepEqual([p.base,p.hits,...balance(b)],[base,hits,end,used,left,100])
     if(n===80)assert.deepEqual(balance(p.channel.frames[1]),[h,used,100,100])
+  }
+  // Both conditions are payoffs for player setup, not for gauge gained by this card.
+  for(const [gauge,stored,expires,base,full] of [
+    [100,100,0,280,true],[100,99,1,220,false],
+    [100,100,-1,220,false],[80,100,1,90,false]
+  ]){
+    const {s,b,hand:[id]}=setup([sea],400,0,gauge)
+    b.sunAttack={percent:stored,until:b.turn+expires}
+    const {p}=cast(s,id)
+    assert.deepEqual([p.base,p.channel.full,b.heat,b.sun],[base,full,500,100])
+    assert.equal(b.lastBase,base*(1+(p.hits-1)*(full?1:.25)))
   }
   for(const n of [74,75]){
     const {s,b,hand:[id]}=setup([eclipse],50,20,n,40)

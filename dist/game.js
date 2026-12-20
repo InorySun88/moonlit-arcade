@@ -181,7 +181,8 @@ async function boot(){
       if(entry?.id===0)pitch=.11
       if([1,20,43,69,70,78,80,81].includes(entry?.id)&&cos(yaw)>.4)pitch=.22
       if(entry?.zone?.district===4)pitch=-.035
-      if([205,213].includes(entry?.id))pitch=-.21
+      if(entry?.id===205)pitch=0
+      if(entry?.id===213)pitch=-.21
       if([224,227,254,260].includes(entry?.id))pitch=.28
       if([86,87,92,93,270,302].includes(entry?.id))pitch=.19
     }

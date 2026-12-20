@@ -58,6 +58,21 @@ try{
     await press($('#regions').getByText('03',{exact:true}))
     await press($('#floors').getByText('B16',{exact:true}))
     await arrive(6,'悬梁桥')
+    await page.keyboard.press('m')
+    await press($('#regions').getByText('02',{exact:true}))
+    const sheets=$('#floors [data-level]')
+    assert.equal(await sheets.count(),14)
+    const seen=[]
+    for(const tab of await sheets.all()){
+      await press(tab)
+      assert.equal(await tab.getAttribute('aria-pressed'),'true')
+      seen.push(...await $('#rooms [data-room]:not(.remote)').evaluateAll(bs=>bs.map(b=>+b.dataset.room)))
+    }
+    assert.deepEqual(seen.sort((a,b)=>a-b),Array.from({length:338},(_,n)=>n))
+    await press($('#landmarks [aria-controls=survey]'))
+    await press($('#survey g[data-focus="46"] text'))
+    assert.equal(await $('#rooms .located').getAttribute('data-room'),'46')
+    await arrive(46,'秘仪 · 第三杯')
     await page.close()
   }
 }finally{await browser.close()}

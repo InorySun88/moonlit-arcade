@@ -125,7 +125,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(r.upper!=null&&r.type==='宝箱'){
         const t=G.relics.vault(id,vault++)
         r.vault=t.id
-        r.name=r.name.split('·')[0]+'·藏兵室「'+t.name+'」'
+        const site=id===1?r.name.split(' · ').at(-1):r.name.split('·')[0]
+        r.name=site+'·藏兵室「'+t.name+'」'
       }
       if(id&&r.type==='战斗'&&r.defaultEvents!==false)r.patrol=patrol++
     }

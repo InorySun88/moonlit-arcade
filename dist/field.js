@@ -126,7 +126,6 @@ export function fieldEvents(scene,trip,kit,tex){
         if(challenge)challenge.hidden=!!reason
       }
     }
-    // Cutting a battery cable can expose a previously rolled chest on this tile.
     if(chest&&!opened){
       findSpot(tile,player,yaw)
       opened=true

@@ -51,12 +51,14 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       // Keep the distant lit windows and the clock dial in the lookout frame.
       if((t.id===232||t.id===500)&&slot==='10N')continue
       if(t.id===521&&edge==='N')continue // Seven vintages already line this wall.
-      if(t.id===525&&slot==='7N'||t.id===527&&edge==='N'||t.id===529&&edge==='N')continue
+      // Leave the broken chalice, sluice, wreck, eagle and key hooks exposed.
+      if(t.id===525&&slot==='7N'||[527,529,531,533].includes(t.id)&&edge==='N')continue
+      if(t.id===534&&slot==='0W')continue
       const key=rooms.get(t.id).bays.get(slot)?.[0]
       // In the wine shafts a higher adjoining landing can share one solid
       // wall all the way up to the lower room's ceiling.
       const cellar=t.id>=452&&t.id<=486&&t.zone.grotto||t.id===471&&edge==='W'||
-        t.id>=512&&t.id<=530&&(t.zone.grotto||t.zone.inside)
+        t.id>=512&&t.id<=534&&(t.zone.grotto||t.zone.inside)
       const low=t.h<h&&!(cellar&&t.h===base&&block.top>=8.93)
       const open=!low&&block.top<=1.2
       // The customs walk and rain galleries have continuous open arcades.
@@ -158,7 +160,7 @@ export function dressOuterWall(parts){
     489:2.128,491:2.372,493:1.489,494:3.106,497:2.267,498:3.312,499:1.589,500:3.476,
     502:2.472,503:1.412,504:3.832,506:3.379,510:2.662,
     514:2.553,516:2.337,518:2.203,519:1.237,521:2.764,523:2.716,
-    524:2.619,525:3.316,526:2.808}
+    524:2.619,525:3.316,526:2.808,533:2.854}
   const gusts={165:10.813,168:12.514,178:5.969,231:11.128,294:3.752,439:5.617,487:2.629,489:4.341}
   const hoop=new T.RingGeometry(.98,1.02,40)
   const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
@@ -361,7 +363,7 @@ export function dressOuterWall(parts){
       for(const b of centered?zone.cells:floor){
         if((lateral?b.u:b.v)!==mid)continue
         const q=front(put,centered&&!lateral?cx:b.x,b.h+(id===392?.041:0),centered&&lateral?cz:b.z,lateral?PI/2:0)
-        const silk=id===390||id===392||id===394||id===400||id===426||id===429||id===479||id===492||id===508
+        const silk=id===390||id===392||id===394||id===400||id===426||id===429||id===479||id===492||id===508||id===531
         if(motif==='runner')q(parts.plane,m.carpet,0,.016,0,silk?3.616:2.432,7.599,1,id===266?0xe79aff:0xd98979,0,-PI/2,0,41)
         for(const side of sides)q(parts.cube,m.bronze,side*(silk?1.711:1.081),.021,0,.034,.006,7.598,gold,0,0,0,32)
         if(id===484){
@@ -399,7 +401,7 @@ export function dressOuterWall(parts){
           }
         }else{
           q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
-          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352,362,363,374,415,420,424,433,435,438,441,443,445,449,451,454,458,460,463,467,468,471,472,474,475,476,477,478,481,483,485,488,495,496,501,505,507,509,512,515,520,522,528,529,530].includes(id)){
+          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352,362,363,374,415,420,424,433,435,438,441,443,445,449,451,454,458,460,463,467,468,471,472,474,475,476,477,478,481,483,485,488,495,496,501,505,507,509,512,515,520,522,528,529,530,532].includes(id)){
             for(const s of sides)for(const j of sides){
               q(parts.cube,m.bronze,j*.552,.024,s*.552,.037,.007,1.536,gold,-s*j*PI/4,0,0,31)
             }
@@ -588,7 +590,7 @@ export function dressOuterWall(parts){
           q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
         }
       }
-      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420,421,424,426,429,433,438,441,445,449,451,454,458,463,467,468,471,472,474,475,476,477,478,481,483,485,488,492,496,501,505,507,509,515,520,522,528,529].includes(id)){
+      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420,421,424,426,429,433,438,441,445,449,451,454,458,463,467,468,471,472,474,475,476,477,478,481,483,485,488,492,496,501,505,507,509,515,520,522,528,529,532].includes(id)){
         const q=front(put,cx,t.h,cz+(id===324?2.842:0))
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -620,7 +622,7 @@ export function dressOuterWall(parts){
       p(compass,m.bronze,0,.033,0,1,1,.061,gold,0,-PI/2,0,31)
       // Scribed sight lines run up to the central emblem and stop just
       // short of the walls. Leave broken floors and stairs unbridged.
-      if((full||[252,254,295,298,302,369,375,377,378,380,383,384,386,388,389,393,395,396,398,401,402,404,406,413,416,417,418,427,428,430,431,432,434,436,439,440,442,444,446,447,448,452,453,455,456,457,459,462,465,466,469,470,473,490,491,497,498,504,506,514,516,518,519,521,523].includes(id))&&Math.min(zone.d,zone.w)>1){
+      if((full||[252,254,295,298,302,369,375,377,378,380,383,384,386,388,389,393,395,396,398,401,402,404,406,413,416,417,418,427,428,430,431,432,434,436,439,440,442,444,446,447,448,452,453,455,456,457,459,462,465,466,469,470,473,490,491,497,498,504,506,514,516,518,519,521,523,533].includes(id))&&Math.min(zone.d,zone.w)>1){
         for(const a of [0,PI/2]){
           const stair=a?id===389||id===406||id===427||id===436||id===440||id===456||id===457||id===465||id===497||id===521:id===298||id===302||id===418||id===431||id===436||id===447
           const reach=(a?zone.d:zone.w)*3.8-(stair?4.976:1.491)
@@ -882,7 +884,7 @@ export function dressOuterWall(parts){
             for(const x of [7.6,15.2])face(k.star,m.bronze,s*x,.038,0,.467,.866,.083,silver,0,-PI/2,0,34)
           }
         }
-        if(id===389||id===418||id===465||id===470||id===486||id===521||id===525){
+        if(id===389||id===418||id===465||id===470||id===486||id===521||id===525||id===533){
           for(let j=0;j<16;j++){
             const a=j*PI/8,x=2.151*sin(a),z=2.151*cos(a)
             p(petals,m.bronze,x,.04,z,j%2?.118:.207,j%2?.118:.207,1,gold,a,-PI/2,0,46)

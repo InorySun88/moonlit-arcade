@@ -992,4 +992,8 @@ export const spacing={
   528:{cask:monument,flywheel:work,arrow:wide},
   529:{'2W':{...work,width:2.262,u:[-1.428,1.007]},cask:monument},
   530:{well:monument,winch:wide,arrow:wide},
+  531:{'1S':flank,chart:wide},
+  532:{window:wide,arrow:wide,lantern:work},
+  533:{'0W':{...work,u:1.108},'0S':{...work,u:-1.201},coffer:monument,shelf:wide},
+  534:{portcullis:wide,eagle:monument,lock:wide},
 }

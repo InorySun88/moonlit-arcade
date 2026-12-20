@@ -47,12 +47,22 @@ export function minimap(){
       button.classList.toggle('turned',!!rotation)
       button.lastElementChild.textContent=floorLabel(level)
       g.clearRect(0,0,128,128)
-      for(let j=0;j<128;j++)for(let i=0;i<128;i++){
-        const u=cx+(i-63.5)/density,v=cz+(j-63.5)/density
-        const t=map.at(u,v,h)
-        if(floorAt(map,t,u,v,h)!==level||!map.clear(u,v,.29,0,h))continue
-        g.fillStyle=(t.tower?-2:t.id)===room?'#728fa2':'#425b71'
-        g.fillRect(i,j,1,1)
+      // Adjacent samples often have the same opaque colour. Draw each horizontal
+      // run once, keeping the exact collision, floor and room test for every pixel.
+      for(let j=0;j<128;j++){
+        const v=cz+(j-63.5)/density
+        let start=0,colour=null
+        for(let i=0;i<=128;i++){
+          let next=null
+          if(i<128){
+            const u=cx+(i-63.5)/density,t=map.at(u,v,h)
+            if(floorAt(map,t,u,v,h)===level&&map.clear(u,v,.29,0,h))
+              next=(t.tower?-2:t.id)===room?'#728fa2':'#425b71'
+          }
+          if(next===colour)continue
+          if(colour){g.fillStyle=colour;g.fillRect(start,j,i-start,1)}
+          start=i;colour=next
+        }
       }
       for(const s of map.area.id?map.steps:map.steps.concat(flights)){
         // Show the portions leading to the floors immediately above and below.

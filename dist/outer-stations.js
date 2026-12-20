@@ -390,21 +390,21 @@ export const stations={
   418: 'moon crystal2E basin9W arrow8E crystal0S basin5E arrow11E crystal6W', // 水银阶
   419: 'drop regulator1W', // 泄流柄
   420: 'path chalice1N cask1S arrow1E', // 旧酒杓梯
-  421: 'runner shield4W bottles3S spears6N shield1S bottles7E', // 守酿桥
+  421: 'runner shield4W bottles3S spears6N shield1S bottles7E cask5N cask2S', // 守酿桥
   422: 'drop hourglass3E basin16N candelabrum15E hourglass0W basin8W candelabrum11E hourglass19E basin1S candelabrum2S hourglass4W basin12W', // 滴漏小殿
   423: 'star crystal0S shrine3E urn1S', // 玉髓台
   424: 'path scroll0N chalice7N pennant3N scroll5N chalice1N', // 杯柄桥
-  425: 'drop basin0W chalice5N rose2W basin4W', // 血泉台
+  425: 'drop font0W chalice5N bower2W font4W', // 血泉台
   426: 'runner loom7E arrow16N standard0S loom19E arrow8W standard11E loom15E arrow2S standard1S loom4W arrow12W', // 绸缎背梯
-  427: 'lotus window0S rose8N stool6W window1S rose5E', // 花格座
-  428: 'lotus crown12N rose3E chalice15N crown1S rose4W chalice13N crown2S rose7E chalice8W', // 冠杯花台
+  427: 'lotus window0S bower8N stools6W window1S bower5E', // 花格座
+  428: 'lotus crown12N bower3E chalice15N crown1S bower4W chalice13N crown2S bower7E chalice8W', // 冠杯花台
   429: 'runner crown3W banquet14N arrow2E crown12W banquet8E arrow9W crown1S banquet5E', // 宴冠梯
   430: 'lotus loom9E pinnacle5N feather2S loom1S pinnacle3S feather6N', // 绣针脊
   431: 'star loom0S telescope17N pennant9W loom5E telescope11E pennant15N loom1S telescope2S pennant3W loom6W', // 绣楼西顶
-  432: 'lotus censer12N coffer3E rose15N censer1S coffer4W rose13N censer14N coffer2S rose8W', // 夜香匣
+  432: 'lotus censer12N coffer3E bower15N censer1S coffer4W bower13N censer14N coffer2S bower8W', // 夜香匣
   433: 'path rope0N standard8S pennant4N rope2N standard6N', // 金缕飞梁
   434: 'eclipse crescent3E crown19N loom18E crescent4W crown8E loom21E crescent1S crown13E loom14N crescent9W crown20N loom2S', // 月蚀华盖
-  435: 'path censer1S arrow11N rose6W censer5E arrow2S rose8E censer10N', // 远香梯
+  435: 'path censer1S arrow11N bower6W censer5E arrow2S bower8E censer10N', // 远香梯
   436: 'lotus chain6N mirror2S lantern0W chain8E mirror7N', // 珠帘下
   437: 'drop wheel1W pump2W lock1E', // 逆浆活门
   438: 'path crystal3E well4W arrow0S crystal5E', // 井下霜阶
@@ -882,4 +882,19 @@ export const spacing={
   418:{crystal:work,basin:wide,arrow:work},
   419:{regulator:{...wide,width:4.988,depth:1.802}},
   420:{chalice:{...work,u:-.911},cask:{...work,u:.911},arrow:{...work,width:2.914}},
+  421:{bottles:wide,spears:wide,shield:wide,cask:monument},
+  422:{basin:wide,hourglass:monument,candelabrum:wide},
+  423:{crystal:work,shrine:wide,urn:work},
+  424:{scroll:monument,chalice:monument,pennant:wide},
+  425:{font:wide,chalice:monument,bower:wide},
+  426:{loom:wide,standard:wide,arrow:work},
+  427:{window:wide,bower:wide,stools:work},
+  428:{crown:monument,bower:wide,chalice:monument},
+  429:{crown:monument,banquet:wide,arrow:work},
+  430:{loom:wide,pinnacle:work,feather:monument},
+  431:{loom:wide,telescope:monument,pennant:wide},
+  432:{censer:wide,coffer:monument,bower:wide},
+  433:{rope:wide,standard:wide,pennant:wide},
+  434:{crescent:monument,crown:monument,loom:wide},
+  435:{censer:wide,arrow:work,bower:wide},
 }

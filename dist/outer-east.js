@@ -248,9 +248,47 @@ function wineRamparts({kit,m,layout,cube,drum,disc,front,hall,pillar,vault,sign,
 
   // Taproom pillars carry the shallow vats at the first sluice. The
   // stair to the upper circuit stays open on the north-west side.
-  function cistern(p,u,v,k){
+  function cistern(p,u,v,k,id){
     p(kit.plinth,m.edge,u,0,v,1.322*k,.389*k,1.322*k,ash,139)
     p.foot(u,v,1.33*k,1.33*k,4.608*k)
+    if(id===422||id===425){
+      // Both reservoirs sit on the old tank footing. The clepsydra feeds
+      // its pointer from a high bowl. The altar spills over three lips.
+      const clock=id===422
+      const liquid=clock?frost:blood
+      p(kit.clusteredPier,m.edge,u,.33*k,v,.352*k,3.882*k,.352*k,ivory,91)
+      let lower=0
+      for(const [level,r] of clock?[[.38,1.078],[3.439,.756]]:[[.38,1.078],[1.936,.736],[3.239,.49]]){
+        const y=level*k,w=r*k
+        p(kit.basin,m.edge,u,y,v,w,.598*k,w,ivory,83)
+        p(disc,m.tide,u,y+.511*k,v,w*1.071,w*1.071,1,liquid,63,0,-quarter)
+        p(curb,metal,u,y+.554*k,v,w*1.189,w*1.189,1,gold,75,0,-quarter)
+        p(drum,metal,u,y+.221*k,v,w*.434,.067*k,w*.434,brass,64)
+        if(lower)for(let j=0;j<6;j++){
+          if(clock&&j%3)continue
+          const a=j*PI/3,x=u+1.278*w*cos(a),z=v+1.278*w*sin(a)
+          p(drum,metal,x,y+.48*k,z,.092*k,.133*k,.092*k,gold,64)
+          p(drum,m.tide,x,(y+lower)*.5+.482*k,z,.046*k,y-lower,.046*k,liquid,64)
+          p(kit.garnet,m.glow,x,lower+.499*k,z,.061*k,.122*k,.061*k,clock?frost:garnet,51)
+        }
+        lower=y
+      }
+      if(clock)for(const turn of [0,PI]){
+        const q=hall(id,turn),z=turn?-v:v
+        q(drum,m.edge,0,2.409*k,z+.243*k,.913*k,.168*k,.913*k,iron,74,0,quarter)
+        q(kit.dialRim,metal,0,2.409*k,z+.339*k,.943*k,.943*k,.416*k,gold,69)
+        q(kit.ratchet,m.turn,0,2.409*k,z+.407*k,1.326*k,1.326*k,.851*k,brass,67)
+        for(let j=0;j<12;j++){
+          const a=j*PI/6
+          q(cube,metal,.782*k*sin(a),(2.409+.782*cos(a))*k,z+.366*k,.049*k,(j%3?.103:.226)*k,.046*k,gold,47,0,0,-a)
+        }
+        q(cube,metal,.204*k,2.704*k,z+.464*k,.054*k,.838*k,.063*k,gold,57,0,0,-.607)
+        q(kit.star,m.glow,0,2.409*k,z+.51*k,.214*k,.319*k,.117*k,frost,56)
+      }
+      p(drum,metal,u,4.113*k,v,.433*k,.16*k,.433*k,gold,72)
+      p(kit.garnet,m.glow,u,4.171*k,v,.224*k,.431*k,.224*k,clock?frost:garnet,74)
+      return
+    }
     p(tank,metal,u,.33*k,v,1.13*k,2.738*k,1.13*k,wine,161)
     for(const h of [.593,.823,1.64,2.61,2.84])p(drum,metal,u,h*k,v,1.183*k,.087*k,1.183*k,brass,104)
     p(drum,m.edge,u,3.094*k,v,1.154*k,.227*k,1.154*k,ivory,131)
@@ -266,7 +304,7 @@ function wineRamparts({kit,m,layout,cube,drum,disc,front,hall,pillar,vault,sign,
   for(const [id,u,v,k] of [[319,3.8,-3.8,1.429],[319,-3.8,-3.8,1.429],[368,0,3.8,1.267],
     [371,3.8,0,1.346],[371,-3.8,0,1.346],[377,0,3.8,.954],[381,0,0,1.234],
     [387,-7.6,3.8,1.724],[387,7.6,3.8,1.724],[413,0,0,1.296],
-    [412,0,0,1.417],[425,0,3.8,1.508],[422,0,3.8,1.108]])cistern(hall(id),u,v,k)
+    [412,0,0,1.417],[425,0,3.8,1.508],[422,0,3.8,1.108]])cistern(hall(id),u,v,k,id)
   for(const [id,r] of [[320,quarter],[324,quarter],[363,0],[367,quarter],[378,quarter],[411,quarter],
     [421,quarter],[424,quarter],[430,quarter],[433,quarter]]){
     const q=layout.zones.get(id),p=hall(id,r)
@@ -276,9 +314,15 @@ function wineRamparts({kit,m,layout,cube,drum,disc,front,hall,pillar,vault,sign,
       for(let i=-d+7.6;i<d-1;i+=15.2){
         const u=s*(w-.435)
         p(kit.plinth,m.edge,u,0,i,.377,1.476,.395,slate,115)
-        if(i<0||id===424)cage(p,u,1.464,i,.773,id===433?frost:ember)
+        const portal=(id===424||id===433)&&(i<8-d||i+15.2>=d-1)
+        if(portal){
+          pillar(p,u,i,.382,3.036,1.467)
+          if(s>0)vault(p,0,4.487,i,u,4.164,.81)
+          steeple(p,u,4.485,i,.554,3.681,wine)
+          cage(p,u,2.108,i+.491,.68,id===433?frost:ember)
+        }else if(i<0||id===424)cage(p,u,1.464,i,.773,id===433?frost:ember)
         else steeple(p,u,1.478,i,.36,1.695,wine)
-        p.foot(u,i,.394,.417,3.184)
+        p.foot(u,i,.394,.417,portal?8.166:3.184)
         p(kit.counterfort,m.edge,s*(w-.124),-6.614,i,.471,6.614,1.733,ash,228,s*quarter)
         p(kit.abacus,metal,u,-1.131,i,.793,.436,.796,bronze,141)
       }
@@ -608,7 +652,7 @@ function crimsonCourt({kit,m,front,hall,cube,drum,disc,hoop,turret,curtain,gem,
         cage(p,u,2.937,.286,.849)
         p(cube,metal,u*.773,.019,0,.066,.032,spacing*2+.154,gold,82)
       }
-      if(id===405)for(const v of [-spacing,spacing])vault(p,0,4.566,v,width,4.251,.97)
+      if(id===405||id===427)for(const v of [-spacing,spacing])vault(p,0,4.566,v,width,4.251,.97)
     }
     // A standing loom, four full-height bobbins and skeins of unfinished
     // tapestry. The dyed cloth can be seen from both street levels.
@@ -645,6 +689,18 @@ function crimsonCourt({kit,m,front,hall,cube,drum,disc,hoop,turret,curtain,gem,
         garden(facet,m.plain,u+.452*sin(a),1.951,v+.452*cos(a),.431,1.216,.081,i%2?wine:red,71,a,.351)
         garden(gem,m.falling,u+1.23*sin(a),2.051,v+1.59*cos(a),.192,.152,.177,i%2?red:0xfdbaca,89,a)
       }
+    }
+    // Four garlands and suspended crowns follow the existing flower-court piers.
+    for(const a of [0,quarter,PI,-quarter]){
+      const q=hall(428,a)
+      q(cube,metal,0,11.968,-7.6,15.46,.163,.207,brass,103)
+      for(const s of sides){
+        q(swag,m.cloth,3.8*s,10.671,-7.6,7.606,1.261,.498,0xe2aab6,102)
+        silks(q,7.6*s,11.873,-6.867,1.354,5.97)
+      }
+      chain(q,0,12.042,-7.6,4.373)
+      coronet(q,0,7.587,-7.6,1.032)
+      pendant(q,0,7.565,-7.6,1.477)
     }
     const balcony=hall(434)
     for(const u of [-11.4,11.4])for(const v of [-11.4,11.4]){

@@ -249,9 +249,6 @@ async function boot(){
     wake()
   }
   function cover(){
-    const area=trip.map.area
-    caption('coverIndex','Area '+area.number+' / 13')
-    caption('coverArea',txt(area.en,area.name))
     $('play').lastElementChild.textContent=trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
   }
   function title(){
@@ -699,9 +696,9 @@ async function boot(){
       $('restart').hidden=view==='title'
       $('manageSave').hidden=view!=='title'
       caption('resume',view==='title'?txt('Done','完成'):txt('Resume','继续'))
+      if(d===chart)return drawMap()
       d.showModal()
       if(d===musicBox)music.refresh()
-      if(d===chart)drawMap()
     }
     const display=bindFullscreen(txt,release)
     play=createPlay({trip,duel,camera,attack:()=>{
@@ -1002,7 +999,7 @@ async function boot(){
     function drawMap(){
       direct.disabled=view!=='walk'||!!tour
       direct.checked=direct.disabled||(adventurePreview??!!map.area.id)
-      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin})
+      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin},()=>chart.showModal())
     }
     function switchLight(){
       light=!light

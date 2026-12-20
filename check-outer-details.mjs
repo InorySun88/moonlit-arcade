@@ -6,7 +6,7 @@ import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {lighting} from './dist/light.js'
-import {wallDirections} from './dist/outer-wall-plan.js'
+import {wallDirections,wallViews,wallOffset} from './dist/outer-wall-plan.js'
 import {outerChestSpot} from './dist/outer-chests.js'
 import {stations} from './dist/outer-stations.js'
 import {roomBays} from './dist/outer-rooms.js'
@@ -48,6 +48,18 @@ for(const h of [0,4.48,8.96,13.44]){
   guard(1.9,21.48,h,1,0,h>13)
   guard(9.06,21.48,h,-1,0,h===0)
 }
+// Use the in-game lookout and gallery landing. A clear walkable tile alone
+// does not guarantee that the clock or the lit windows are still in view.
+for(const [key,[,,x,y,z]] of Object.entries(wallViews)){
+  const id=Number(key),zone=map.zones.get(id)
+  const t=zone.cells.find(t=>id===494?t.u===60&&t.v===46:id===283?t.u===39&&t.v===46:
+    t.u===zone.u+Math.floor(zone.w/2)&&t.v===zone.v+Math.floor(zone.d/2))
+  const p=new T.Vector3(t.x,t.h+1.68,id===494?-451.2:t.z)
+  camera.position.copy(p);camera.lookAt(x,y,z-wallOffset);camera.updateMatrixWorld()
+  const ray=new T.Raycaster(p,camera.getWorldDirection(new T.Vector3()),.05,21)
+  assert.equal(ray.intersectObjects(visibleMeshes(p,t.h),false).length,0,'obstructed lookout '+id)
+}
+
 // The central pier, stool, workbench, suit and supplies have solid footprints.
 for(const [x,z] of [[-19,-11.4],[-22.48,-6.67],[-22.8,-5.42],[-25.22,-11.4],[-12.45,-11.4]]){
   assert(!map.clear(x,z,.29,0,0),'walk through arms reserve furniture')

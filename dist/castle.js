@@ -335,7 +335,17 @@ export function buildCastle(scene,layout,kit,lights){
     for(const lift of [.063,.982])put(cube,m.edge,(x+X)/2,(y+Y)/2+lift,(z+Z)/2,Math.hypot(length,dy)+.097,.131,.193,pale,r,0,slope,49)
     put(cube,m.bronze,(x+X)/2,(y+Y)/2+1.056,(z+Z)/2,Math.hypot(length,dy),.021,.134,brass,r,0,slope,32)
   }
-  function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large}){
+  function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large,rubble}){
+    if(rubble){
+      const slope=Math.atan2(h-base,length),run=Math.hypot(length,h-base)
+      put(cube,m.stone,x-length*.5,(h+base)*.5-.24,z,run+.1,.39,width+.28,gray,0,0,slope,99)
+      for(const s of [-1,1])for(let i=0;i<=10;i++){
+        const k=i*.1
+        put(rock,m.edge,x-length*k,h-(h-base)*k-.11,z+s*(width*.5+.44+.28*sin(i)),
+          .79,.56+.32*cos(i),.63,i%3?pale:gray,i,s*.16,slope,70)
+      }
+      return
+    }
     const tread=length/count
     const votive=region===1&&width>5&&z< -240&&x===0
     for(let i=0;i<count;i++){
@@ -374,7 +384,7 @@ export function buildCastle(scene,layout,kit,lights){
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
-  const parts={scene,layout,proxies,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
+  const parts={scene,layout,proxies,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
   const heart=layout.keep&&buildHeart(parts)
   const openViews=new Set()
   if(layout.keep){
@@ -408,7 +418,8 @@ export function buildCastle(scene,layout,kit,lights){
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
     ['宝箱','精英','休息'].includes(z.type)||[2,3,4,7].includes(region)&&z.type!=='楼梯'&&z.type!=='连接').map(z=>z.id))
   const wind=random(409)
-  if(!layout.survey)for(const {id,x,z,h,u,v,cut} of layout.tiles.values()){
+  if(!layout.survey)for(const {id,x,z,h,u,v,cut,log} of layout.tiles.values()){
+    if(log)continue
     if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.

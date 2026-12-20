@@ -2,15 +2,16 @@ import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,V,join,grid} from './geometry.js'
 import {front} from './outer-gate.js'
 import {wallFittings} from './outer-fittings.js'
+import {wallDirections} from './outer-wall-plan.js'
 
-const Z=u=>(1-u)*7.6, sides=[-1,1], quarter=PI/2
+const sides=[-1,1], quarter=PI/2
 const pearl=0xd1d7df,stone=0x909ab8,night=0x343147,gold=0xf6c276,brass=0xb28054
 const amber=new T.Color(3.8,1.44,.31),ice=new T.Color(.52,1.27,2.44),red=new T.Color(.96,.02,.055)
 const crimson=new T.Color(3.65,1.63,1.54)
 
 // The two castings share a mould. On the fallen bell the moulding and
 // the raised lips follow the same fracture all the way down to the skirt.
-function casting({put,kit:k,m,ring,drum},broken){
+function casting({put,kit:k,m,ring,drum},broken,Z){
   const rows=[ // height, radius, break angle, opening
     [0,2.34,.57,.104],[.11,2.45,.59,.093],[.22,2.43,.61,.094],[.37,2.23,.65,.091],
     [.6,2.06,.74,.083],[.87,1.91,.63,.075],[1.1,1.81,.74,.067],[1.25,1.76,.66,.065],
@@ -66,20 +67,8 @@ function casting({put,kit:k,m,ring,drum},broken){
 }
 
 export function buildNave(parts){
-  const {put,layout,kit:k,m,plane,cube,drum,ring,disc,candles,roses,lanterns}=parts
-  const fit=wallFittings(parts)
-  function block(x,z,w,d,h){
-    layout.block(x,z,w,d,h).layer=0
-  }
-  function furnish(key,x,z,r=0,w=1,h=w,d=w){
-    const {size,meshes,light}=fit(key)
-    for(const {g,mat,tint} of meshes)put(g,mat,x,0,z,w,h,d,tint,r)
-    if(light)lanterns.push(V(x+sin(r)*light.z*d,light.y*h,z+cos(r)*light.z*d))
-    const a=Math.abs(cos(r)),b=Math.abs(sin(r))
-    block(x,z,(a*size.x*w+b*size.z*d)/2,(b*size.x*w+a*size.z*d)/2,size.y*h)
-  }
-
-  // The sword tips turn with the route, including the west return loop.
+  const {put,layout,kit:k,m,plane}=parts
+  // The inlaid swords always tell the first journey, even on a late save.
   const sword=new T.Shape()
   sword.moveTo(0,2.26)
   for(const [x,y] of [[.132,.99],[.104,-.62],[.643,-.37],[.445,-.72],[.071,-.88],
@@ -99,27 +88,52 @@ export function buildNave(parts){
     pattern.push(k.star.clone().scale(.17,.397,.02).translate(0,s*3.03,0))
   }
   const inlay=join(pattern)
-  function runner(e,u,r=0){
-    const x=e*7.6,z=Z(u)
-    put(plane,m.carpet,x,.014,z,2.36,7.6,1,0xffb2b0,r,-quarter,0,64)
-    put(inlay,m.bronze,x,.022,z,1,1,1,gold,r,-quarter,0,48)
-    put(k.star,m.glow,x-sin(r)*1.56,.026,z-cos(r)*1.56,.054,.39,.014,amber,r,-quarter)
-  }
-  for(let u=30;u<=51;u++)runner(0,u,u===37?quarter:u===47?-quarter:0)
-  runner(-1,37,quarter)
-  for(let u=37;u<40;u++)runner(-2,u)
-  runner(-2,40,-quarter)
-  runner(-1,40,-quarter)
-  runner(1,47)
-  runner(1,48,quarter)
-  // Link the sides of a turned panel to the runner in the next bay.
   const hem=join(sides.map(s=>plane.clone().scale(.046,2.62,1).translate(s*.983,0,0)))
-  for(const [e,u,r] of [[0,37,0],[0,37,PI],[-2,37,-quarter],[-2,40,PI],[0,40,quarter],
-    [0,47,PI],[1,47,quarter],[1,48,PI],[0,48,-quarter]]){
-    const x=e*7.6-sin(r)*2.49,z=Z(u)-cos(r)*2.49
-    put(plane,m.carpet,x,.014,z,2.36,2.62,1,0xffb2b0,r,-quarter,0,64)
-    put(hem,m.bronze,x,.022,z,1,1,1,gold,r,-quarter,0,48)
+  function runner({x,z,h,steps},r,...joins){
+    if(steps)return
+    put(plane,m.carpet,x,h+.014,z,2.36,7.6,1,0xffb2b0,r,-quarter,0,64)
+    put(inlay,m.bronze,x,h+.022,z,1,1,1,gold,r,-quarter,0,48)
+    put(k.star,m.glow,x-sin(r)*1.56,h+.026,z-cos(r)*1.56,.054,.39,.014,amber,r,-quarter)
+    for(const a of joins){
+      const u=x-sin(a)*2.49,v=z-cos(a)*2.49
+      put(plane,m.carpet,u,h+.014,v,2.36,2.62,1,0xffb2b0,a,-quarter,0,64)
+      put(hem,m.bronze,u,h+.022,v,1,1,1,gold,a,-quarter,0,48)
+    }
   }
+  const route=wallDirections(layout,layout.zones.get(43).cells[1],false)
+  let prev
+  for(let t=layout.zones.get(0).cells[0];t;t=route.get(t).to){
+    const {to}=route.get(t),r=to?Math.atan2(t.x-to.x,t.z-to.z):0
+    const joins=prev&&to&&prev.x!==to.x&&prev.z!==to.z?[Math.atan2(t.x-prev.x,t.z-prev.z)]:[]
+    runner(t,r,...joins)
+    prev=t
+  }
+  decorate(parts,true)
+  decorate(parts,false)
+}
+
+function decorate(parts,lower){
+  const {layout,kit:k,m,plane,cube,drum,ring,disc}=parts
+  const anchor=layout.zones.get(lower?0:43).cells[0]
+  const {x:X,h:H}=anchor
+  const Z=u=>anchor.z+((lower?30:50)-u)*7.6
+  // The fallen bell now hangs under the barracks floor. Keep its footprint.
+  const scale=z=>!lower?1:z>Z(31.5)-1?.55:.82
+  const put=(g,mat,x,y,z,w,h,d,...rest)=>parts.put(g,mat,x+X,H+y*scale(z),z,w,h*scale(z),d,...rest)
+  const candles=(x,y,z,...a)=>parts.candles(x+X,H+y*scale(z),z,...a)
+  const roses=(x,y,z,...a)=>parts.roses(x+X,H+y*scale(z),z,...a)
+  const fit=wallFittings(parts)
+  function block(x,z,w,d,h){
+    layout.block(x+X,z,w,d,h*scale(z)).layer=H
+  }
+  function furnish(key,x,z,r=0,w=1,h=w,d=w){
+    const {size,meshes,light}=fit(key)
+    for(const {g,mat,tint} of meshes)put(g,mat,x,0,z,w,h,d,tint,r)
+    if(light)parts.lanterns.push(V(x+X+sin(r)*light.z*d,H+light.y*h*scale(z),z+cos(r)*light.z*d))
+    const a=Math.abs(cos(r)),b=Math.abs(sin(r))
+    block(x,z,(a*size.x*w+b*size.z*d)/2,(b*size.x*w+a*size.z*d)/2,size.y*h)
+  }
+
   const velvet=grid(32,12,(u,v)=>{
     const hem=.17*Math.abs(2*u-1)+.047*sin(14*u)
     return [u-.5+.05*sin(v*4)*(1-v),v+(1-v)*hem,.065*sin(26*u+v)+.025*sin(45*u-3*v)]
@@ -143,7 +157,7 @@ export function buildNave(parts){
   // its colour down to eye level when the lintel leaves the frame.
   const rays=join(Array.from({length:24},(_,i)=>k.sunRay.clone()
     .scale(i%3?.21:.47,.52,.473).translate(.921,0,0).rotateZ(i*PI/12)))
-  for(const u of [31,34,38,41,44,47,49,51]){
+  for(const u of lower?[31,34]:[47,49,51]){
     const z=Z(u+.5)+.82,bay=u===47?7.6:0
     rib(bay,z,0,2.89,8.46)
     put(disc,m.plain,bay,6.83,z+.37,.959,.959,1,night)
@@ -183,95 +197,63 @@ export function buildNave(parts){
     p(k.star,m.bronze,0,.057*w,.31,.123*w,.316*w,.432,gold)
   }
 
-  // Sunken bell chapel. A collapsed western bay leaves the altar off
-  // axis, and an uninterrupted view through the north door.
-  casting(parts,true)
-  block(-4.85,Z(30.61),2.31,2.27,4.49)
-  rose(-6.8,6.98,Z(31.5)+.66,0,3.04)
-  for(const u of [30,31]){
-    window(3.15,Z(u),-quarter,11.74,2.35)
-    window(-10.75,Z(u),quarter,10.15,2.46)
-  }
-  for(const x of [-10.48,2.98])pier(x,Z(30.5),6.61,.491)
-  rib(-3.75,Z(30.5),6.49,6.73,7.39)
-  for(const x of [-10.24,-3.89])hanging(x,Z(31.5)+1,0,.58,1.43,12.28)
-  hanging(-7.1,Z(29.5)-.78,PI,.92,3.77,11.53)
-  furnish('urn',-9.38,Z(30)-1.07)
-  furnish('candelabrum',2.66,Z(30.84),-quarter,1.09)
-  furnish('candelabrum',-9.67,Z(30.72),quarter,.82)
-  for(const [x,z] of [[-4.31,Z(30.25)],[-5.65,Z(30.26)],[2.68,Z(30.38)]]){
-    candles(x,0,z,6,.33,true)
-    roses(x,0,z,.86,11)
-  }
-  lanterns.push(V(-3.49,1.12,Z(30.26)))
-
-  // Candle altar. Leave the west recess open to the arms reserve.
-  for(const s of sides){
-    const r=-s*quarter
-    for(const u of [32,34]){
-      window(3.16*s,Z(u),r,7.49,2.28)
-      furnish('votive',2.71*s,Z(u),r,1.39,.78,.95)
+  if(lower){
+    // Sunken bell chapel. A collapsed western bay leaves the altar off
+    // axis, and an uninterrupted view through the north door.
+    casting({...parts,put},true,Z)
+    block(-4.85,Z(30.61),2.31,2.27,4.49)
+    rose(-6.8,6.98,Z(31.5)+.66,0,3.04)
+    for(const u of [30,31]){
+      window(3.15,Z(u),-quarter,11.74,2.35)
+      window(-10.75,Z(u),quarter,10.15,2.46)
     }
-    for(const u of [32.5,33.5])pier(3.01*s,Z(u),4.46)
-  }
-  for(const u of [32.5,33.5])rib(0,Z(u),4.46,3,4.9)
-  rose(3.17,5.13,Z(33),-quarter,2.52)
-  put(k.altar,m.edge,2.65,0,Z(33),.91,1.05,2.24,pearl)
-  block(2.65,Z(33),.71,1.75,1.3)
-  for(const j of [-1,0,1])candles(2.64,1.204,Z(33)+j*1.12,7,.455,true)
-
-  // A single transverse arch survives the collapse of the colonnade.
-  rib(0,Z(36.5),4.58,3.01,4.71)
-  for(const s of sides){
-    const x=3.01*s
-    pier(x,Z(36.5),4.59,.491)
-    for(const u of [35,35.74,37.25,38]){
-      if(s<0&&u===37.25)continue // west crossing into the Hall of Shields
-      const intact=(u===35&&s===1)||(u===38&&s===-1)
-      if(intact){
-        pier(x,Z(u),6.19)
-        put(k.pinnacle,m.edge,x,6.19,Z(u),.54,2.86,.54,pearl)
-      }else furnish('ruin',x,Z(u),-s*quarter,1.14,.77+.47*sin(u*11+s),.93)
-      candles(x-.48*s,0,Z(u)+1.56,3,.17)
+    for(const x of [-10.48,2.98])pier(x,Z(30.5),6.61,.491)
+    rib(-3.75,Z(30.5),6.49,6.73,7.39)
+    for(const x of [-10.24,-3.89])hanging(x,Z(31.5)+1,0,.58,1.43,12.28)
+    hanging(-7.1,Z(29.5)-.78,PI,.92,3.77,11.53)
+    furnish('urn',-9.38,Z(30)-1.07)
+    furnish('candelabrum',2.66,Z(30.84),-quarter,1.09)
+    furnish('candelabrum',-9.67,Z(30.72),quarter,.82)
+    for(const [x,z] of [[-4.31,Z(30.25)],[-5.65,Z(30.26)],[2.68,Z(30.38)]]){
+      candles(x,0,z,6,.33,true)
+      roses(x,0,z,.86,11)
     }
-    hanging(x,Z(36.5)+.63,0,2.85,1.26,3.42)
-  }
+    parts.lanterns.push(V(X-3.49,H+1.12,Z(30.26)))
 
-  // Leave the western bay at 40 clear for the concealed rookery door.
-  furnish('hearth',2.81,Z(40),-quarter,2.02,1.65,1.18)
-  rose(3.17,7.13,Z(40),-quarter,1.4,true)
-  window(3.16,Z(39),-quarter)
-  window(-3.16,Z(41),quarter)
-  furnish('pew',-2.65,Z(41),quarter,1.69,.77,1.13)
-  for(const s of sides){
-    furnish('candelabrum',s*2.74,Z(39.5),-s*quarter,.8)
-    hanging(s*2.93,Z(40.5),-s*quarter,.45,1.84,8.54)
-  }
-  parts.chandelier(0,5.31,Z(40),1.12)
+    // Candle altar. Leave the west recess open to the arms reserve.
+    for(const s of sides){
+      const r=-s*quarter
+      for(const u of [32,34]){
+        window(3.16*s,Z(u),r,7.49,2.28)
+        furnish('votive',2.71*s,Z(u),r,1.39,.78,.95)
+      }
+      for(const u of [32.5,33.5])pier(3.01*s,Z(u),4.46)
+    }
+    for(const u of [32.5,33.5])rib(0,Z(u),4.46,3,4.9)
+    rose(3.17,5.13,Z(33),-quarter,2.52)
+    put(k.altar,m.edge,2.65,0,Z(33),.91,1.05,2.24,pearl)
+    block(2.65,Z(33),.71,1.75,1.3)
+    for(const j of [-1,0,1])candles(2.64,1.204,Z(33)+j*1.12,7,.455,true)
 
-  // Guardhouse. The shield and crossed swords hang over the armoury,
-  // facing the pilgrim on entry from the south.
-  const shield=front(put,7.28,4.91,Z(44.5)+.77)
-  shield(k.escutcheon,m.bronze,0,-2.42,0,2.23,5.74,.23,gold)
-  shield(k.escutcheon,m.edge,0,-2.13,.093,2.07,5.32,.103,night)
-  shield(k.crownMark,m.bronze,0,1.55,.24,1.25,1.18,.169,gold)
-  for(const s of sides){
-    shield(blade,m.bronze,0,-.274,.27+s*.024,1.29,1.22,1,pearl,0,0,s*.663)
-    furnish('armor',7.28+1.92*s,Z(44.5)+1.73,0,1.23)
-    furnish('salute',10.27,Z(43)+s*6.84,-quarter,1.26,1.25,1)
-    candles(7.28+s*.643,0,Z(44.5)+1.75,5,.21,true)
+    // A single transverse arch survives the collapse of the colonnade.
+    rib(0,Z(36.5),4.58,3.01,4.71)
+    for(const s of sides){
+      const x=3.01*s
+      pier(x,Z(36.5),4.59,.491)
+      for(const u of [35,35.74,37.25,38]){
+        if(s<0&&u===37.25)continue // west crossing into the Hall of Shields
+        const intact=(u===35&&s===1)||(u===38&&s===-1)
+        if(intact){
+          pier(x,Z(u),6.19)
+          put(k.pinnacle,m.edge,x,6.19,Z(u),.54,2.86,.54,pearl)
+        }else furnish('ruin',x,Z(u),-s*quarter,1.14,.77+.47*sin(u*11+s),.93)
+        candles(x-.48*s,0,Z(u)+1.56,3,.17)
+      }
+      hanging(x,Z(36.5)+.63,0,2.85,1.26,3.42)
+    }
+
+    return
   }
-  for(const u of [42,43,44]){
-    hanging(-3.04,Z(u),quarter,.31,3.29,8.67)
-    furnish('armor',-2.68,Z(u),quarter,1.2)
-  }
-  for(const u of [42.5,43.5]){
-    for(const x of [-3.05,3.79,10.62])pier(x,Z(u),4.38)
-    for(const x of [.37,7.2])rib(x,Z(u),4.38,3.42,5)
-    furnish('candelabrum',3.81,Z(u)+1.32,0,.81)
-  }
-  window(10.74,Z(43),-quarter)
-  rose(7.6,4.87,Z(41.5)-.65,PI,2.94)
 
   // Moon basins frame the open court. The paired horns turn inward,
   // clear of the east and west crossing at the far end.
@@ -316,7 +298,7 @@ export function buildNave(parts){
   window(-3.18,Z(48),quarter,7.64,2.25,true)
 
   // The bell hangs high enough to see the north exit from the south arch.
-  casting(parts,false)
+  casting(parts,false,Z)
   const z=Z(51),seat=z+8.52
   // Seat the court in the south-west bay. The west pier is engaged in
   // the wall so the aisle clears the living lord and the north arch.

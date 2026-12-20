@@ -1,7 +1,7 @@
 import {saveSlot} from './save-slots.js'
 export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
-import {active as chapterOne,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
+import {active as chapterOne,blocksZone,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
 import {riskBand,advanceRisk} from './encounter-risk.js'
 import {patrolLane,patrolPose,fieldInitiative,inGuardZone} from './field-patrol.js'
 import {cellar,cellarViews} from './cellar-plan.js'
@@ -103,7 +103,7 @@ export const isLord=r=>r.type.includes('Boss')
 
 export function restoreCell(map,p){
   const tile=map.at(p.x,p.z,p.y)
-  if(!tile)return
+  if(!tile||tile.log&&!tile.log.open)return
   if(!map.clear(p.x,p.z,map.curtain?.29:.278,0,p.y)){
     if(tile.tower)return
     p.x=tile.x
@@ -266,6 +266,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     // are independent of the old trigger and are settled normally on load.
     if(state.worldState)delete state.worldState.flowPending
   }
+  function relocateWall(state,pos){
+    const log=state.roomExploration
+    // The two retired shortcuts used the same bits as the new gates.
+    if(log)log.outerWall&=~(wall.outer.bit|wall.cooper.bit)
+    if(state.zone!==0)return
+    const zone=entry.zones.get(state.node)
+    const n=log?.rooms?.['0:'+state.node]?.position
+    const t=zone.cells.find(c=>c.cell===n&&!c.log)||zone.cells[0]
+    Object.assign(pos,{x:t.x,y:t.h,z:t.z})
+    state.safe=zone.type==='休息'||zone.type==='入口'
+  }
   function read(){
     try{
       const raw=storage?.getItem(key)
@@ -284,6 +295,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         data.place={...birth}
         data.checkpoint={...birth}
         data.receipt=null
+      }else if(data.wallRevision===1){
+        legacy=raw
+        relocateWall(state,data.place)
+        relocateWall(state.checkpoint,data.checkpoint)
       }
       // A saved roll may refer to a non-contiguous editor cell ID. Limit the
       // decoded count to both copies of the castle, independent of those IDs.
@@ -374,7 +389,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(legacy&&!storage.getItem(backup)){
         try{storage.setItem(backup,legacy)}catch{}
       }
-      storage.setItem(key,JSON.stringify({wallRevision:1,avenueRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
+      storage.setItem(key,JSON.stringify({wallRevision:2,avenueRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
       legacy=null;already=true;storageError=''
     }catch{storageError='本机无法保存，关闭页面会丢失进度'}
   }
@@ -384,6 +399,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     save()
     return place
   }
+  function clearedBoss(tile,id=map.area.id){
+    const z=tile.zone
+    if(!z?.bossTile)return false
+    return z.champion?s.worldState?.receipts?.['wall_guard_'+z.id]?.status==='done':
+      !!s.cleared[id+':'+z.id]
+  }
   function bossReason(){
     const r=current()
     if(!isLord(r))return ''
@@ -391,7 +412,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const reason=W.legacyGate(s,s.zone,r,zones[s.zone].bossId)
     if(reason)return reason
     const cycle=G.cycleFor(s,enemyId(r))
-    return cycle?.defeated?'重生还需 '+Math.max(0,Math.ceil((cycle.readyAt-Date.now())/1000))+' 秒':''
+    return cycle?.defeated?'重生还需 '+Math.max(0,Math.ceil((cycle.readyAt-Date.now()-(s.serverClockOffset||0))/1000))+' 秒':''
   }
   // World receipts/ability guardians, elite rooms, positioned Avenue guards
   // and escorts linked to a mechanism are fixed. Other combat rooms are not.
@@ -426,6 +447,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       map.at(player.x,player.z,player.y)!==armed)return
     const guard=guardPose(armed),who=fieldInitiative(map,player,guard,attackYaw,strike)
     if(who==='player')return fight(who,player,cameraYaw)
+    if(closing&&armed.zone.champion)return fight('enemy',player,cameraYaw)
     if(alertAt!==null&&t-alertAt<.18)return // show the model even on a close arrival
     if(who==='enemy'&&alertAt!==null)return fight(who,player,cameraYaw)
     // Give even a walking player time to close from a corner (5.4m) to
@@ -438,7 +460,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function guardBoundary(x,z,from){
     // Only the player's walking resolver calls this. Stop at the last legal
     // point IN this post for one frame, never launch in the next room/deck.
-    if(alertAt===null||!armed||armed!==location)return false
+    if(!armed||armed!==location)return false
+    if(armed.zone.champion&&map.at(x,z,from.y)!==armed)return closing=true
+    if(alertAt===null)return false
     if(closing)return true
     if(map.at(x,z,from.y)===armed||
       !inGuardZone(map,armed,from,guardPose(armed)))return false
@@ -471,10 +495,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   function fight(initiative,position,cameraYaw){
     const r=current(),p=X.pending(s,r)
-    if(!p&&!isLord(r))return {ok:false,reason:'没有遭遇'}
+    const replay=!p&&location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location)
+    if(!p&&!isLord(r)&&!replay)return {ok:false,reason:'没有遭遇'}
     const reason=bossReason()
     if(reason)return {ok:false,reason}
-    const result=G.startBattle(s,postContext(map,location,p))
+    const ctx=postContext(map,location,p)
+    // Replays give ordinary battle loot without reopening the first-clear receipt.
+    if(replay)Object.assign(ctx,{type:'战斗',roaming:true,waves:[],monsters:[location.zone.champion]})
+    const result=G.startBattle(s,ctx)
     if(result.ok){
       armed=null;receipt=null
       if(initiative&&s.battle){
@@ -535,11 +563,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     return {ok:true,items:s.items.slice(start)}
   }
+  const chapterBlocks=id=>blocksZone(s,id)
   function travelReason(id,pos){
     if(!zones[id])return '当前无法移动'
-    if(id!==0&&chapterOne(s))return chapterLocked
+    if(chapterBlocks(id))return chapterLocked
     const next=area(id),target=next.at(pos.x,pos.z,pos.y??pos.h)
     if(!target)return '落点不可达'
+    if(target.log&&!target.log.open)return '先从占星工坊一侧放倒老树'
+    if(target.zone?.champion&&!clearedBoss(target)&&!s.roomExploration.rooms['0:'+target.id]?.visited[target.cell])
+      return '先步行挑战守关首领'
     const p=passage()
     if(p?.to===id&&(p.end?p.end===target:next.ports.some(q=>q.to===s.zone&&q.cell===target&&q.room===p.dest)))return ''
     // A tower preview is still an Avenue room. Neither that visit nor a
@@ -617,6 +649,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return pool
   }
   function fieldEligible(){
+    // Keep the narrow cellar flights clear while the player reads the fork.
+    if(location?.steps&&location.zone.grotto)return false
     if(!ready||!location||location.tower||location.step||location.bridge||location.landing||
       s.battle||receipt||s.gameOver||armed||W.actionLockReason(s))return false
     const r=current()
@@ -652,7 +686,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const tower=between(10,8)?8:between(11,7)?7:0
     if(tower&&!(s.roomExploration.towerLifts&1<<tower))return tower
   }
-  const lockedExit=()=>chapterOne(s)&&map.ports.some(p=>p.to!==0&&p.cell===location)
+  const lockedExit=()=>map.ports.some(p=>p.cell===location&&chapterBlocks(p.to))
   const atVotive=()=>s.safe&&!!location&&(map.avenuePlan?location===location.zone.shrine:map.curtain&&location===location.zone.cells[0])
   const atLadder=()=>(map.curtain||map.avenuePlan)?.ladders.find(g=>location===g.trigger||location===g.foot)
   function rearExit(){
@@ -671,7 +705,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(location.bolt&&!location.bolt.open)return
     const p=map.ports.find(p=>p.cell===location)
-    if(!p||raisedLift()||p.to!==0&&chapterOne(s))return
+    if(!p||raisedLift()||chapterBlocks(p.to))return
     if(map.vintage||p.to===cellar){
       const door=(map.vintage?p.to:s.zone)===0?wall.sluice:north.vintage.tide
       return door.open&&location===p.cell?p:undefined
@@ -695,7 +729,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(location?.tower||s.battle||receipt||s.gameOver)return ''
     if(W.presentation(s)?.capacityBlocked)return '装备已满 · 请分解装备'
     if(X.pending(s,r))return armed?'':'迎战'
+    if(location&&clearedBoss(location)){
+      if(location!==location.zone.bossTile)return ''
+      return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
+    }
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
+    if(location?.drop)return '跳下城墙 · 占星工坊天台（单向）'
     if(location?.rear&&!location.rear.open&&map.rear)return '抽开'+map.rear.bolt+'门闩'
     if(lockedExit())return '先击败外墙的绯月'
     const g=mechanism()
@@ -708,11 +747,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(ladder.open)return location===ladder.foot?'沿悬梯上行':'沿悬梯下行'
       return location===ladder.trigger?'放下'+ladder.name:'查看悬梯'
     }
-    if(s.safe)return map.curtain||map.avenuePlan?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
+    if(s.safe&&!g)return map.curtain||map.avenuePlan?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
       if(g===wall.postern)return '拉开运酒暗门'
+      if(g===wall.tree)return '砍倒老树 · 搭桥跨过地裂'
+      if(g===wall.outer||g===wall.royal||g===wall.clock)return '从内侧打开'+g.name
       if(g)return '解开'+g.name
     }
     if(g)return '抽开门闩 · '+g.name
@@ -738,7 +779,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const r=current()
     if(!prompt())return {ok:false,reason:'这里没有可调查的物品'}
     if(W.presentation(s)?.capacityBlocked)return {ok:false,reason:prompt()}
-    if(isLord(r)||X.pending(s,r))return fight()
+    if(isLord(r)||X.pending(s,r)||location?.zone?.champion&&clearedBoss(location))return fight()
+    if(location?.drop)return {ok:true,drop:location.drop}
     if(lockedExit())return {ok:false,reason:chapterLocked}
     const post=location?.bolt
     if(post&&!post.open){
@@ -857,7 +899,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return place
   }
   return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},
-    get error(){return storageError},area,travel,travelReason,passage,patrol,get map(){return map},get landing(){return location?.landing?location.level:0},
+    get error(){return storageError},area,travel,travelReason,passage,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},

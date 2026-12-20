@@ -48,7 +48,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,pray,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -212,6 +212,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       return pray(res.prayer,trip.error||res.event?.text||translate('Prayer answered · Checkpoint saved','祈祷完成 · 已记录归返地点'))
     }
     if(res.ladder)return climbLadder(res.ladder)
+    if(res.drop)return dropToRoof(res.drop)
     if(res.cut)effect('sheathe')
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')
     else{

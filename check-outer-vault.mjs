@@ -4,6 +4,7 @@ import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {vaultPlan} from './dist/outer-vault-plan.js'
+import {innerShift} from './dist/outer-belfries.js'
 import {lighting} from './dist/light.js'
 import area from './dist/area.json' with {type:'json'}
 import parts from './dist/sculta.json' with {type:'json'}
@@ -11,7 +12,7 @@ import parts from './dist/sculta.json' with {type:'json'}
 const layout=buildMap(area),{seals,sluice,postern}=layout.curtain
 for(const [door,id,u,east,level,nx,nz] of [[sluice,527,81,-3,-10,0,-1],[postern,534,78,1,-3,-1,0]]){
   const t=door.trigger
-  assert.deepEqual([t.id,t.u,t.v-46,t.zone.level-1],[id,u,east,level])
+  assert.deepEqual([t.id,t.u,t.v-46,t.zone.level-1],[id,u+innerShift,east,level])
   layout.walls.find(e=>e.cell===t&&e.nx===nx&&e.nz===nz&&!e.other).port={room:id}
 }
 const scene=new T.Scene()

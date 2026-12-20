@@ -7,7 +7,7 @@ import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
 import {span} from './dist/area.js'
 import {avenueSurvey} from './dist/avenue-map.js'
-import {birth,wallOffset,wallDirections} from './dist/outer-wall-plan.js'
+import {birth,wallOffset,wallDirections,wallAim} from './dist/outer-wall-plan.js'
 import {procession,towerSite} from './dist/avenue-plan.js'
 import {lighting} from './dist/light.js'
 import {liftCar} from './dist/lift.js'
@@ -29,6 +29,7 @@ function walkRooms(map){
   const entrance=map.area.id===1?map.ports[0].cell:map.zones.get(0).cells[0]
   const reached=new Map([[entrance,0]]),queue=[entrance]
   for(const t of queue){
+    if(t.drop&&!reached.has(t.drop)){reached.set(t.drop,reached.get(t)+1);queue.push(t.drop)}
     if(t.mirror?.to===map.area.id&&!reached.has(t.mirror.end)){reached.set(t.mirror.end,reached.get(t)+1);queue.push(t.mirror.end)}
     if(map.survey){
       for(const {to} of t.links){
@@ -43,9 +44,10 @@ function walkRooms(map){
       if(dest&&!reached.has(dest)){reached.set(dest,reached.get(t)+1);queue.push(dest)}
     }
     for(const [dx,dz] of [[span,0],[-span,0],[0,span],[0,-span]]){
-      const dest=map.at(t.x+dx,t.z+dz,t.h)
+      const portal=map.curtain&&map.arches.find(e=>e.cell===t&&dx*e.nx+dz*e.nz===span||e.other===t&&dx*e.nx+dz*e.nz===-span)
+      const dest=portal?(portal.cell===t?portal.other:portal.cell):map.at(t.x+dx,t.z+dz,t.h)
       if(!dest)continue
-      if(dest.id!==t.id&&!map.arches.some(({cell:a,other:b,promenade,gate})=>{
+      if(dest.id!==t.id&&!map.curtain?.seals.some(g=>g.open&&(g.trigger===t&&g.back===dest||g.back===t&&g.trigger===dest))&&!map.arches.some(({cell:a,other:b,promenade,gate})=>{
         const matches=(u,v)=>u===v||promenade&&u.id===v.id
         return (!gate||gate.open)&&(matches(a,t)&&matches(b,dest)||matches(a,dest)&&matches(b,t))
       }))continue
@@ -217,24 +219,30 @@ function explore(map,kit){
   }
   // Steer as the HUD does. It turns on entering a tile, before its centre.
   if(map.curtain||map.avenuePlan){
-    const gates=(map.curtain||map.avenuePlan).seals.slice(0,map.curtain?1:2)
+    const w=map.curtain,gates=w?[w.royal,w.outer,w.tree]:map.avenuePlan.seals.slice(0,2)
+    if(w)w.clock.open=true
     const boss=map.curtain?map.zones.get(43).cells[0]:map.zones.get(44).center
-    for(const gate of [null,...gates]){
-      if(gate)gate.open=true
+    for(let mask=0;mask<1<<gates.length;mask++){
+      gates.forEach((gate,i)=>gate.open=!!(mask&(1<<i)))
       const tree=wallDirections(map,boss),p=point(map.zones.get(0).cells[0])
       let t=map.at(p.x,p.z,p.y)
-      for(let i=0;t!==boss&&i<2200;i++){
-        const {to}=tree.get(t),dx=to.x-p.x,dz=to.z-p.z,k=.11/Math.hypot(dx,dz)
-        map.walk(p,dx*k,dz*k)
+      if(w)assert.equal(tree.get(t).steps,[112,112,112,110,112,54,40,40][mask])
+      const limit=Math.ceil((tree.get(t).steps+1)*span/.11)
+      for(let i=0;t!==boss&&i<limit;i++){
+        const {to}=tree.get(t),aim=w?wallAim(p,t,to):to,dx=aim.x-p.x,dz=aim.z-p.z,k=.11/Math.hypot(dx,dz)
+        if(t.drop===to)Object.assign(p,point(to))
+        else map.walk(p,dx*k,dz*k)
         t=map.at(p.x,p.z,p.y)
       }
       assert(t===boss,'Guide stuck at '+t.zone.name+'/'+t.cell)
-      if(gate)gate.open=false
     }
+    for(const gate of gates)gate.open=false
   }
   if(map.curtain){
     checkViews(map,scene,castle)
+    for(const g of map.curtain.seals)g.open=true
     assert.equal(walkRooms(map),map.tiles.size-map.curtain.ladders.length)
+    for(const g of map.curtain.seals)g.open=false
   }
   if(map.area.id===1){
     checkViews(map,scene,castle)
@@ -579,7 +587,7 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,test.sentryId(p))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[2072,107573,2841,38,0])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[2072,107685,2828,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){

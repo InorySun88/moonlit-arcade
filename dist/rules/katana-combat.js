@@ -28,7 +28,7 @@ H.recycle=s=>G.arsenal.recycle(s)
 H.gearSpace=s=>G.arsenal.regionGift(s)
 H.startBattle=(s,context)=>{
   if(s.battle)return no('已在战斗中')
-  if(G.chapterOne?.active(s)&&(context.zone??s.zone)!==0)return no('先击败外墙的绯月')
+  if(G.chapterOne?.blocksZone(s,context.zone??s.zone))return no('先击败外墙的绯月')
   const k=context.practiceFamily||G.arsenal.equipped(s)
   const error=G.arsenal.legal(s,s.loadouts?.[k],k)
   if(error)return no(error)

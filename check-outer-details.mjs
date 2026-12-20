@@ -6,6 +6,8 @@ import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {lighting} from './dist/light.js'
+import {wallBays} from './dist/outer-belfries.js'
+import {beginWalk} from './check-wall.mjs'
 import {enterTower} from './check-castle.mjs'
 import {wallDirections,wallLookout} from './dist/outer-wall-plan.js'
 import {outerChestSpot} from './dist/outer-chests.js'
@@ -29,27 +31,48 @@ function visibleMeshes(p,h){
   scene.traverseVisible(o=>{if(o.isInstancedMesh&&o.count){o.computeBoundingSphere();meshes.push(o)}})
   return meshes
 }
-const path=wallDirections(map,map.zones.get(0).cells[0])
-assert.equal(path.get(map.zones.get(43).cells[0]).steps,26)
-assert.equal(path.get(map.curtain.gate.trigger).steps,32)
-assert.deepEqual([...map.tiles.values()].filter(t=>!path.has(t)).map(t=>t.id).sort(),[502,508])
+const w=map.curtain,start=map.zones.get(0).cells[0],throne=map.zones.get(43).cells[0]
 assert.equal(map.lift.stops.length,0)
-// Every cul-de-sac must pay off, have a return latch or be an area exit.
-const w=map.curtain
+assert.equal(wallDirections(map,w.clock.trigger).get(start).steps,105)
+assert(!wallDirections(map,throne).has(start))
+assert(!wallDirections(map,w.jump.from).has(w.jump.to))
+assert(wallDirections(map,w.sluice.trigger).has(start))
+const nominal=wallDirections(map,throne,false)
+assert.equal(nominal.get(start).steps,112)
+const first=new Set()
+for(let t=start;t;t=nominal.get(t).to)first.add(t)
+for(const t of [w.jump.from,w.jump.to,w.clock.trigger,...[84,840,37].map(id=>map.zones.get(id).bossTile)])assert(first.has(t))
+assert.equal(wallDirections(map,w.outer.back).get(start).steps+nominal.get(w.outer.back).steps,118)
+for(const t of map.tiles.values())if(t.log){
+  assert(!restoreCell(map,{x:t.x,y:t.h,z:t.z}))
+  assert(!map.clear(t.x,t.z,.29,0,t.h))
+}
+w.royal.open=w.outer.open=true
+assert(!wallDirections(map,throne).has(start))
+w.clock.open=true
+assert.equal(wallDirections(map,throne).get(start).steps,110)
+w.tree.open=true
+assert.equal(wallDirections(map,throne).get(start).steps,40)
+const wallDirectionsToStart=wallDirections(map,start)
+assert.deepEqual([...map.tiles.values()].filter(t=>!wallDirectionsToStart.has(t)).map(t=>t.id).sort(),[502,508])
+w.royal.open=w.outer.open=w.clock.open=w.tree.open=false
+
+// Dead ends pay off, face a landmark, offer a drop or lead out of the area.
 assert.equal(map.zones.size,516)
-const ends=new Set([0,...map.ports.map(p=>p.room),...w.devices.map(d=>d.trigger.id),...w.seals.map(g=>g.back.id)])
+const ends=new Set([0,...map.ports.map(p=>p.room),...w.devices.map(d=>d.trigger.id),...w.seals.flatMap(g=>[g.edge.cell.id,g.edge.other.id])])
 for(const r of map.zones.values()){
-  if(ends.has(r.id)||['宝箱','隐藏Boss'].includes(r.type))continue
+  if(ends.has(r.id)||wallLookout(r)||['宝箱','隐藏Boss'].includes(r.type))continue
   const links=map.arches.filter(a=>a.cell.id===r.id||a.other.id===r.id)
   assert(links.length>=2,r.name+' has no reward or return')
 }
 for(const g of w.seals){
   g.open=true
   const directions=wallDirections(map,g.back)
-  assert([...directions].some(([t,e])=>e.steps<=4&&t.zone.cells[0]===t&&['入口','休息'].includes(t.zone.type)),g.name+' has no nearby shrine')
+  assert([...directions].some(([t,e])=>e.steps<=(g===w.tree?6:4)&&t.zone.cells[0]===t&&['入口','休息'].includes(t.zone.type)),g.name+' has no nearby shrine')
   g.open=false
 }
 
+w.royal.open=w.outer.open=w.clock.open=w.tree.open=true
 for(const t of map.tiles.values()){
   const goal={x:t.x,y:t.h,z:t.z,yaw:.67}
   assert(restoreCell(map,goal)===t,t.zone.name)
@@ -57,7 +80,6 @@ for(const t of map.tiles.values()){
 }
 // The unopened and fully unlocked maps must both offer a stable flat spot in
 // every accessible event cell; the approach stays in the original cell/layer.
-const start=map.zones.get(0).cells[0]
 function inspectSpots(){
   const cells=wallDirections(map,start)
   for(const tile of cells.keys()){
@@ -84,7 +106,7 @@ const up=new T.Vector3(0,1,0)
 for(const {cell,other,x,z,nx,nz} of map.arches){
   if(!cell.steps&&!other.steps)continue
   for(const k of [-2.8,-1.4,0,1.4,2.8]){
-    const u=x+k*nx,v=z+k*nz,h=map.floor(u,v,false,k<0?cell.h:other.h)
+    const u=x+k*nx,v=z+k*nz,h=map.floor(u,v,false,k===0?(cell.h+other.h)/2:k<0?cell.h:other.h)
     const p=new T.Vector3(u,h+.41,v)
     camera.position.copy(p);camera.lookAt(u,h+3,v);camera.updateMatrixWorld()
     const ray=new T.Raycaster(p,up,0,2.65)
@@ -114,7 +136,7 @@ for(const id of [0,518]){
 // Keep the whole axis through each open gateway passable, including ramps.
 for(const {cell,other,nx,nz,x,z} of map.arches){
   for(let k=-38;k<=38;k++){
-    const u=x+k*.1*nx,v=z+k*.1*nz,h=map.floor(u,v,false,k<0?cell.h:other.h)
+    const u=x+k*.1*nx,v=z+k*.1*nz,h=map.floor(u,v,false,k===0?(cell.h+other.h)/2:k<0?cell.h:other.h)
     assert(map.clear(u,v,.29,0,h),'blocked gateway '+cell.id+'–'+other.id+' at '+k)
   }
 }
@@ -158,7 +180,7 @@ for(const mode of ['all-cards','challenge']){
   const j=createJourney(JSON.parse(read('rules/world-map.json')),hall,null,782347,mode)
   buildCastle(stage,hall,kit,lighting(stage,{}))
   const texture=new T.Texture(),actors=fieldEvents(stage,j,kit,new Proxy({},{get:()=>texture}))
-  const p={...j.begin()},z=hall.zones.get(43).focus.z,gate=hall.curtain.gate
+  const p={...beginWalk(j)},z=hall.zones.get(43).focus.z,gate=hall.curtain.gate
   let time=0
   function walk(x,north){
     const dx=x-p.x,dz=north-p.z,n=Math.ceil(Math.hypot(dx,dz)*12)
@@ -167,7 +189,8 @@ for(const mode of ['all-cards','challenge']){
       hall.walk(p,dx/n,dz/n,.29,actors.blocks)
       j.enter(p,0)
       if(!j.state.battle)j.walkRisk(p,0,Math.hypot(p.x-a,p.z-b))
-      if(!j.state.battle)j.fieldContact(p,0,0,time,false)
+      const guard=j.guardPost&&j.guardPose(j.guardPost)
+      if(!j.state.battle)j.fieldContact(p,guard?Math.atan2(guard.x-p.x,p.z-guard.z):0,0,time,true)
       actors.update(j.state.battle?'duel':'walk',time+=.05,p,0)
       if(j.state.battle){
         assert(!j.state.battle.roomBossId)
@@ -178,15 +201,25 @@ for(const mode of ['all-cards','challenge']){
     }
     assert(Math.hypot(p.x-x,p.z-north)<.01,'blocked at '+[p.x,p.z])
   }
-  const throne=hall.zones.get(43).cells[0],route=wallDirections(hall,throne)
-  const spawn=hall.at(p.x,p.z,p.y),grille=hall.curtain.seals[0]
+  const throne=hall.zones.get(43).cells[0],route=wallDirections(hall,throne,false)
+  const spawn=hall.at(p.x,p.z,p.y),{jump,clock}=hall.curtain
+  const rooms=new Set([spawn.id])
   for(let t=spawn;t!==hall.zones.get(33).cells[0];){
-    t=route.get(t).to
-    walk(t.x,t.z)
-    if(t===grille.trigger)assert(j.interact().cut)
+    const next=route.get(t).to
+    if(t===jump.from){
+      assert.equal(j.interact().drop,next)
+      Object.assign(p,{x:next.x,y:next.h,z:next.z})
+      assert(j.enter(p,0).ok)
+    }else walk(next.x,next.z)
+    t=next
+    rooms.add(t.id)
+    if(t===clock.trigger)assert(j.interact().cut)
+    if(j.prompt().includes('祈祷'))assert(j.interact().rest)
   }
-  assert(grille.open)
-  assert.equal(wallDirections(hall,throne).get(spawn).steps,22)
+  assert(clock.open)
+  for(const id of [84,38,840,22,489,491,495,37,92,26])assert(rooms.has(id))
+  for(const id of [84,840,37])assert(j.clearedBoss(hall.zones.get(id).bossTile))
+  assert(!rooms.has(445)&&!rooms.has(5))
   assert.equal(j.state.node,33)
   walk(0,z+7.6)
   assert.equal(j.state.node,43)
@@ -222,7 +255,7 @@ for(const mode of ['challenge','all-cards']){
   for(const g of wall.mirrors){
     const host=j.area(g.area)
     assert(wallDirections(j.map,g.landing).has(j.map.zones.get(g.reward).caches.find(j.unopened)))
-    assert.equal(g.trigger.u+57,g.lock.u+1)
+    assert.equal(g.trigger.u+wallBays,g.lock.u+1)
     assert.equal(g.trigger.v,g.lock.v)
     assert.equal(g.trigger.h,g.lock.h)
     assert.equal(host.rear,g)

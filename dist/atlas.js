@@ -2,7 +2,7 @@ import {regions,foxHall,districtOrder} from './regions.js'
 import {sections} from './avenue-plan.js'
 import {avenueSurvey,mainRoad,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
 import {span} from './area.js'
-import {wallSections,sectionOf} from './outer-wall-plan.js'
+import {wallSections,sectionOf,wallFloor} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 const $=id=>document.getElementById(id)
 function button(parent,label,action){
@@ -13,7 +13,7 @@ function button(parent,label,action){
   return b
 }
 
-export const floorLabel=level=>level<1?'B'+(1-level):level+'F'
+export const floorLabel=(level,zone)=>zone&&wallFloor(zone)||(level<1?'B'+(1-level):level+'F')
 
 // A single stair cell in the cellar can span an entire storey.
 export function floorAt(map,tile,x,z,y){
@@ -37,7 +37,7 @@ export function minimap(trip){
   return (map,focus,room,level,player,heading,yaw,tree,gates)=>{
     const {x,z}=focus,cx=Math.round(x/span)*span,cz=Math.round(z/span)*span
     const gw=ground.width,gh=ground.height,width=canvas.width,height=canvas.height
-    const key=[map.area.id,room,level,cx,cz,gates,map.curtain&&trip.revision,gw,gh].join('/')
+    const key=[map.area.id,room,level,cx,cz,gates,trip.revision,gw,gh].join('/')
     const frame=[key,x,z,focus===player,heading,yaw,width,height].join('/')
     if(frame===previous&&tree===route)return
     previous=frame;route=tree
@@ -48,7 +48,7 @@ export function minimap(trip){
     if(cache!==key){
       cache=key
       button.classList.toggle('turned',!!rotation)
-      button.lastElementChild.textContent=floorLabel(level)
+      button.lastElementChild.textContent=floorLabel(level,map.curtain&&map.zones.get(room))
       g.setTransform(1,0,0,1,0,0)
       g.clearRect(0,0,gw,gh)
       g.setTransform(gw/128,0,0,gh/128,0,0)
@@ -171,6 +171,21 @@ export function minimap(trip){
       }
       ctx.lineWidth=5;ctx.strokeStyle='#112032';ctx.stroke()
       ctx.lineWidth=3;ctx.strokeStyle='#ffe094';ctx.stroke()
+    }
+    // An empty post stays discoverable even while the player covers its centre.
+    for(const t of map.bossSites||[]){
+      if(t.zone.level!==level)continue
+      const dx=(t.x-x)*scale,dz=(t.z-z)*scale
+      if(Math.hypot(dx,dz)>97)continue
+      const repeat=trip.clearedBoss(t,map.area.id)
+      ctx.save();ctx.translate(dx,dz);ctx.rotate(-rotation)
+      ctx.strokeStyle='#1f1021';ctx.lineWidth=5
+      ctx.beginPath();ctx.arc(0,0,12,0,2*pi);ctx.stroke()
+      ctx.strokeStyle=repeat?'#90f7ea':'#ff747b';ctx.lineWidth=2.6;ctx.stroke()
+      ctx.beginPath();ctx.moveTo(-6,-10);ctx.lineTo(-7,-18);ctx.lineTo(-3,-15)
+      ctx.lineTo(0,-20);ctx.lineTo(3,-15);ctx.lineTo(7,-18);ctx.lineTo(6,-10);ctx.closePath()
+      ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=2;ctx.strokeStyle='#1f1021';ctx.stroke();ctx.fill()
+      ctx.restore()
     }
     if(focus!==player){
       ctx.fillStyle='#9ceaff';ctx.beginPath();ctx.arc(0,0,4,0,2*pi);ctx.fill()
@@ -315,12 +330,12 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       if(area.curtain)button(places,txt('Nearest statue','最近圣像'),()=>pin('rest'))
     }
     if(!id){
-      for(const room of [0,84,18,33,43,56,490,39,509,501,37,38]){
+      for(const room of [0,84,18,5,38,750,85,840,491,495,37,92,26,33,43,56,490,39,509,501]){
         const z=area.zones.get(room)
         const device=area.curtain.devices.find(g=>(g.foot||g.trigger).id===room)
         const mirror=area.curtain.mirrors.find(g=>g.source===room)
         const mark=device?.open?' ✓':mirror?' ◈':''
-        locate('',z.en+mark,z.name+mark,z,mirror?.origin,mirror&&mirror.side*Math.PI/2)
+        locate('',z.en+mark,z.name+mark,z,mirror?.origin||z.bossTile||z.cells.find(t=>t.drop),mirror&&mirror.side*Math.PI/2)
       }
       if(trip.state.relics.includes(foxHall.gateRelic))locate('','Peony Court',foxHall.name,area.zones.get(foxHall.id))
     }else{
@@ -359,7 +374,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     routes.append(routeHead)
     for(const p of area.ports){
       const z=area.zones.get(p.room)
-      button(routes,floorLabel(z.level)+'　› '+title(p.name?p:regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
+      button(routes,floorLabel(z.level,area.curtain&&z)+'　› '+title(p.name?p:regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
     }
     const legend=preview()?'':area.keep?'金色高廊　银色王廷　青色深层　红线未通':area.chapel?'金色高廊　银色中殿　青色水渠　红线未通':area.survey?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  Gold road · White statues · Gold chests','北 ↑　金线 主路　白星 圣像　金匣 宝箱')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Guard •   Latch ◎   Stair ◆   Door ✦','北 ↑　红点 驻军　青环 门闩　◆ 楼梯　✦ 门'):''
     let caption=''
@@ -373,7 +388,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     }
     for(const [i,z] of all.entries()){
       const n=String(authored?z.id:i+1).padStart(2,'0'),current=here===z.id
-      const label=floorLabel(z.level)+' · '+n+' · '+title(z)
+      const label=floorLabel(z.level,area.curtain&&z)+' · '+n+' · '+title(z)
       const b=button(container,current?'✦':n,()=>select(z))
       b.setAttribute('aria-label',label)
       b.title=label
@@ -496,7 +511,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       else tower.removeAttribute('aria-current')
       // Reveal the finished map before measuring it, not the old map at open.
       if(reveal){reveal();reveal=null}
-      if(area.survey||area.avenuePlan){
+      if(area.survey||area.avenuePlan||area.curtain){
         const active=floors.querySelector('[aria-pressed=true]')
         if(active)floors.scrollLeft=active.offsetLeft-floors.offsetLeft-floors.clientWidth/2
       }

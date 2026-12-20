@@ -74,7 +74,12 @@ function journey(j,route,walk){
     step(here)
     while(here!==t){
       const next=way.get(here).to
-      if(here.mirror?.end===next)p=through(j)
+      if(here.drop===next){
+        assert.equal(j.interact().drop,next)
+        p=point(next)
+        assert(j.enter(p,0).ok)
+        assert(j.interact().rest)
+      }else if(here.mirror?.end===next)p=through(j)
       else if(Math.abs(here.h-next.h)>4.49){
         if(j.prompt()==='开启宝箱')assert(j.interact().ok)
         assert(j.interact().ladder===next)
@@ -90,6 +95,13 @@ function journey(j,route,walk){
     const r=j.interact()
     assert(r.ok&&g.open,r.reason||g.name)
   }
+  if(route==='west'){
+    operate(w.royal)
+    operate(w.outer)
+    reach(j.map.zones.get(18).cells[0])
+    assert(!wallDirections(j.map,j.map.zones.get(43).cells[0]).has(w.outer.trigger))
+  }
+  if(!['cellar','wax','north','river','posternKeep'].includes(route))operate(w.clock)
   if(route==='avenue'){
     // No map travel or health overrides. Visit the rites here, fight
     // them in order with their prerequisites in the campaign test.
@@ -314,10 +326,9 @@ function journey(j,route,walk){
       return
     }
   }else{
-    const west=route==='west'
-    operate(w.seals[west?0:1])
+    if(route==='west')operate(w.tree)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
-    reach(j.map.zones.get(west?18:33).cells[0])
+    reach(j.map.zones.get(33).cells[0])
     assert(!w.gate.open&&!j.passage())
     operate(w.gate)
     assert(!j.travel(1,point(a.ports[4].cell),0).ok)
@@ -383,7 +394,8 @@ export function checkWall(newRun,walk){
     const p=point(near)
     m.walk(p,far.x-near.x,far.z-near.z)
     assert.equal(m.at(p.x,p.z,p.y),near)
-    assert(wallDirections(m,far).get(near).steps>=8,g.name)
+    const detour=wallDirections(m,far).get(near)
+    assert(!detour||detour.steps>=7,g.name)
     enter(g.trigger)
     assert(j.interact().cut&&g.open)
     assert.equal(wallDirections(m,far).get(near).steps,1)

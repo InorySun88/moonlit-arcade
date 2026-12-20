@@ -78,7 +78,7 @@ for(const [key,mode,raw] of [[slot,all,old],[other,challenge,current]]){
   const now=JSON.parse(memory.get(key))
   assert.deepEqual(now.checkpoint,birth)
   assert.equal(now.receipt,null)
-  assert.equal(now.wallRevision,1)
+  assert.equal(now.wallRevision,2)
   assert.deepEqual(now.state.items,data.state.items)
   assert.deepEqual(now.state.souls,data.state.souls)
   for(const s of [now.state,now.state.checkpoint]){

@@ -1,5 +1,9 @@
 # 04　礼拜堂实机验收
 
+[当前 109 室五视图与实机对照](index.html#1) · [本轮验收数据](README.md#验收)
+
+以下保留原建筑初次验收时的机位和记录。
+
 [分层平面与三条走法](README.md) · [施工尺寸](construction.md) · [轴测与剖面](structure.svg) · [在线参观](https://eclipse.inoryworks.com/?map=04)
 
 ## 从铜门到书桥

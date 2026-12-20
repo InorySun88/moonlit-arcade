@@ -459,10 +459,10 @@ export const stations={
   487: 'gust beast1W feather1N horn1E', // 鸦舌台
   488: 'path arrow3N shield1S pennant1E', // 向城阶
   489: 'gust vane1S pennant3N gutter1E', // 受风檐
-  490: 'feather wing3E shield4N eagle1S wing6N shield0W', // 鸦尾垛
+  490: 'feather wing3E shield4N eagle1S wing6N shield0W standard5N', // 鸦尾垛
   491: 'star sphere1S arrow3N telescope1E', // 踏星阶
-  492: 'runner barricade8N armor3S standard10N barricade1S armor9N standard11N barricade7E', // 内城外垒
-  493: 'sun shield0N pinnacle2S lantern1N', // 铜脊栏
+  492: 'runner barricade8N armor3S standard10N barricade1S armor9N standard11N barricade7E spears2S', // 内城外垒
+  493: 'sun shield0N pinnacle2S lantern1N lantern1N lantern1N', // 铜脊栏
   494: 'eclipse telescope2E crescent6N flagstone8E telescope0S crescent1S', // 门顶望廊
   495: 'path shield0S standard6S spears3S shield1S', // 门顶雉堞
   496: 'path barricade8N vane3E chain10N barricade0S vane11N chain1S barricade2S', // 东向折垒
@@ -470,7 +470,7 @@ export const stations={
   498: 'star sphere2E shield6N brazier8E sphere3W shield1S', // 晨星垛
   499: 'sun fang0S wheel5S shield2S fang1S', // 齿缘墙道
   500: 'star bell10N telescope0S chain5E bell11N telescope3W chain1S bell2S', // 倚钟台
-  501: 'path portcullis5W shield4E lock2S portcullis8N shield0S lock1S', // 禁行塔前
+  501: 'path portcullis5W shield4E lock2S portcullis8N shield0S lock1S shield3S', // 禁行塔前
   502: 'drop gutter1E basin2N wheel3E', // 铜雨槽
   503: 'moon crystal0S shield5S flagstone2S crystal1S', // 覆雪女墙
   504: 'star telescope10N frame0S lantern2E telescope6W frame11N lantern1S telescope3W', // 窥城角
@@ -691,7 +691,7 @@ export const spacing={
   // Keep the view of the red window from the summit path between the spires.
   230:{pinnacle:work,phase:wide,chain:wide,'5N':{u:-2.048,limit:.932}},
   231:{'17N':flank,'2S':{...flank,u:[-.537,1.996]},'14N':flank,'3S':{...wide,u:-1.122},pipe:wide,vane:monument},
-  232:{nest:{...monument,limit:2.146},telescope:monument,eagle:monument},
+  232:{'10N':{...monument,u:-1.571},nest:{...monument,limit:2.146},telescope:monument,eagle:monument},
   233:{coffer:wide,wing:wide,reliquary:wide},
   234:{organ:wide,seal:monument,hourglass:monument},
   235:{bell:wide,chain:wide,shutter:wide},
@@ -948,4 +948,19 @@ export const spacing={
   484:{snapped:wide,ruin:work,winch:wide},
   485:{barricade:wide,portcullis:wide,cask:monument},
   486:{'9E':{...work,u:1.17},crystal:monument,coffer:monument,seal:wide},
+  487:{'1W':{...work,u:-1.143},feather:work,'1E':{...work,u:1.116}},
+  488:{arrow:wide,'1E':{...work,u:-1.18},'1S':{...work,u:1.173}},
+  489:{pennant:wide,'1S':{...work,u:1.214},'1E':{...work,u:-1.214}},
+  490:{wing:monument,shield:wide,eagle:monument,standard:work},
+  491:{arrow:wide,'1S':{...work,u:1.217},'1E':{...work,u:-1.187}},
+  492:{barricade:wide,armor:monument,standard:wide,spears:wide},
+  493:{shield:wide,pinnacle:monument,'1N':{...work,u:[-1.719,0,1.719],width:1.548}},
+  494:{telescope:monument,crescent:monument,flagstone:wide},
+  495:{shield:wide,standard:wide,spears:monument},
+  496:{barricade:wide,vane:monument,chain:wide},
+  497:{mirror:wide,crystal:monument,arrow:wide},
+  498:{sphere:monument,shield:wide,brazier:monument},
+  499:{fang:monument,wheel:monument,shield:wide},
+  500:{'10N':{...monument,u:-1.49},bell:monument,telescope:monument,chain:wide},
+  501:{portcullis:wide,lock:wide,'0S':wide},
 }

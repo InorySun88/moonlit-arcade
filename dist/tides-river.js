@@ -4,7 +4,7 @@ import {front} from './outer-gate.js'
 import {moving} from './outer-east.js'
 
 const sides=[-1,1],X=-26*7.6,Y=-29*4.48,Z=-177*7.6
-const ivory=new T.Color(1.55,1.17,.83),mint=new T.Color(.24,2.29,1.63)
+const ivory=new T.Color(.93,.601,.315),mint=new T.Color(.24,2.29,1.63)
 const silt=0x485368,brass=0xbf995d,silver=0xb2bfcd
 
 // Curved, tapered bone. The second radius lets a jaw flatten into a plate.
@@ -19,7 +19,7 @@ function bone(points,n=12){
   },true)
 }
 
-function whale(p,m){
+function whale(p,m,drum,kit){
   // Baleen whale facing south. The split rostrum and free lower jaws
   // frame the first crossing. A broad empty orbit separates the two roots.
   const head=[ellipsoid(0,20,35,6.8,4.2,6.1,14)]
@@ -39,6 +39,15 @@ function whale(p,m){
   }
   p(join(head),m.plain,0,.48,0,1,.824,1,ivory,0,0,0,211)
 
+  // Broad comb plates follow the underside of the split upper jaw.
+  const plates=join(sides.flatMap(s=>Array.from({length:28},(_,i)=>{
+    const t=i/27,x=5.94-4.25*t*t,z=43+22*t,h=17.61-7*t
+    return grid(8,4,(u,v)=>{
+      const w=1-.58*v*v
+      return [s*(x-.92*v)+.43*w*cos(u*tau),h-(4.71-3.45*t)*v,z-.67*v+.21*w*sin(u*tau)]
+    },true)
+  })))
+  p(plates,m.plain,0,.48,0,1,.824,1,0xc8a67e,0,0,0,133)
   const vertebra=join([
     new T.CylinderGeometry(1.68,1.68,2.86,9).rotateX(PI/2),
     bone([[0,1,0,.87],[0,2.6,-.81,.66],[0,4,-1.2,.21],[0,4.1,-1.2,.01]],5),
@@ -48,6 +57,16 @@ function whale(p,m){
   for(let i=0;i<34;i++){
     const t=i/33,k=1.12-.84*t**3
     p(vertebra,m.plain,...spine(t),k,k,1,ivory,-.18*t*t,.1-.48*t**4,0,211)
+  }
+  // The suspension bands hang clear of the boarding walk.
+  const band=new T.TorusGeometry(1,.089,6,18)
+  for(const i of [1,7,14,22,31]){
+    const t=i/33,[x,y,z]=spine(t),w=1.12-.84*t**3
+    p(band,m.bronze,x,y,z,1.76*w,1.79*w,2.76,brass,0,0,0,126)
+    p(drum,m.bronze,x,(y+25.6)/2,z,.16,25.6-y,.16,brass,0,0,0,128)
+    p(kit.abacus,m.bronze,x,y-1.84*w,z,.63,.23,.62,brass,0,0,0,129)
+    p(kit.garnet,m.glow,x,y-3.11*w,z,.52*w,1.36*w,.52*w,mint,0,0,0,123)
+    for(const s of sides)p(kit.moonLeaf,m.bronze,x+.29*s*w,y-2.84*w,z,.68*w,1.29*w,.63*w,brass,0,0,-s*.41,109)
   }
   // Ribs become shorter and rake backwards towards the last floating pair.
   const ribs=join(sides.map(s=>bone([
@@ -63,7 +82,7 @@ function whale(p,m){
 
 export function buildRiver({scene,stage,put,kit,m,plane,cube,drum}){
   const p=front(put,X,Y,Z),rand=random(117)
-  whale(p,m)
+  whale(p,m,drum,kit)
   const vault=grid(36,54,(u,v)=>[129.2*(u-.5),23.7+sin(PI*u)*sin(PI*v)*(.7+1.01*rand()),205.2*(v-.5)])
   p(vault,m.stone,0,0,0,1,1,1,silt,0,0,0,231)
   const arch=join(sides.map(s=>bone([[s*64,10,0,1.57],[s*59,15,0,1.42],

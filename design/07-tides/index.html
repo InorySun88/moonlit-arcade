@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地下水脉 · 月蚀迷城</title>
+<style>
+:root{
+  color-scheme:dark;
+  --night:#080f18;--ink:#0d1825;--panel:#0e1d2c;--gold:#e9ca88;--sand:#c6a468;
+  --mist:#aabccc;--ice:#8fe0d9;--paper:#fff4d9;--line:#2c4052;--serif:"Songti SC","Noto Serif CJK SC",STSong,serif;
+}
+*{box-sizing:border-box}
+html{scroll-padding:18px}
+body{margin:0;background:radial-gradient(ellipse at 90% 10%,#112538,#080f18 54%) fixed;color:var(--paper);font:15px/1.65 system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button,a,select,input[type=checkbox]{cursor:pointer;accent-color:var(--gold)}
+button{background:transparent;border:0;padding:0}
+a{color:inherit;text-underline-offset:.23em}
+button:hover,a:hover{color:#fff1be}
+:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+button:disabled{cursor:default;opacity:.4}
+.num,small{font-family:ui-monospace,"SFMono-Regular",monospace;font-variant-numeric:tabular-nums}
+.layout{max-width:1920px;margin:auto;display:grid;grid-template-columns:255px minmax(0,1fr)}
+aside{height:100dvh;position:sticky;top:0;display:flex;flex-direction:column;border-right:1px solid var(--line);background:#091321;z-index:2}
+.brand{display:flex;gap:15px;align-items:center;padding:24px 20px 23px;background:linear-gradient(135deg,#1b3545,#0d1725 87%);border-bottom:1px solid #716042}
+.brand svg{color:var(--gold);width:53px;height:53px;flex-shrink:0}
+.brand strong{font:600 23px/1.55 var(--serif);letter-spacing:.13em}
+.brand div div{color:var(--gold);font-size:11px;letter-spacing:.21em}
+.filters{padding:16px 15px 12px}
+input[type=search],select{width:100%;min-width:0;border:1px solid #304354;border-radius:4px;background:var(--ink);padding:7px 9px}
+input::placeholder{color:#a8b7c3}
+.filters div{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:9px 0 13px}
+.filters select{font-size:13px}
+#result{font-size:12px;letter-spacing:.08em;color:var(--mist)}
+#list{overflow:auto;flex:1;min-height:0;scrollbar-color:#3f5567 transparent;scrollbar-width:thin;padding-bottom:18px}
+#list a{display:flex;gap:13px;align-items:center;padding:9px 17px;text-decoration:none;font-size:14px;border-left:3px solid transparent}
+#list a:hover{background:var(--panel)}
+#list small{font-size:11px;color:var(--mist);margin-left:auto}
+.num{font-size:13px;color:var(--sand)}
+#list a[aria-current]{border-color:var(--gold);background:linear-gradient(90deg,#2a404a,#112233);color:#ffdda2}
+#list a[aria-current] .num{color:var(--gold)}
+aside footer{display:flex;justify-content:space-between;gap:4px;padding:13px 18px;border-top:1px solid var(--line);color:var(--mist);font-size:13px}
+#choose,#closeList{display:none}
+main{min-width:0;padding:clamp(18px,2.3vw,44px) clamp(18px,2.7vw,54px) 25px}
+nav,.row,.section,.caption{display:flex;align-items:center;justify-content:space-between;gap:12px}
+nav{align-items:flex-start}
+h1,h2,p{margin:0}
+h1{font:600 clamp(28px,3.3vw,49px)/1.33 var(--serif);letter-spacing:.07em}
+h1 .num{font-size:.52em;vertical-align:middle;margin-right:16px;letter-spacing:.04em}
+h1 em{font:normal .55em var(--serif);color:var(--gold);letter-spacing:.012em}
+#meta{color:var(--ice);font-size:13px;letter-spacing:.11em;margin:0 0 9px}
+#note{max-width:61em;color:#cedde4;font-size:16px;line-height:1.85;margin:13px 0 23px}
+.navButtons,.actions{display:flex;gap:8px;align-items:center}
+.navButtons{padding-top:8px}
+.btn,.jump{font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:7px 13px;background:#112130;border:1px solid #445663;border-radius:4px;text-decoration:none}
+.btn:hover,.jump:hover{background:#192f41;border-color:var(--gold)}
+.btn[aria-pressed=true]{color:#fff2c6;border-color:#af9055;background:#263039}
+.half,.faces,.pass{display:grid;gap:clamp(12px,1.35vw,22px);grid-template-columns:repeat(2,minmax(0,1fr))}
+figure{margin:0;min-width:0}
+.caption{height:42px;margin-bottom:6px;align-items:center}
+.title,.section h2{font:600 19px/1.5 var(--serif);letter-spacing:.08em;color:var(--gold)}
+.caption a,.caption span:not(.title),.key,.tiny{color:var(--mist);font-size:13px}
+.caption button{font-size:13px}
+.frame{width:100%;display:block;position:relative;isolation:isolate;overflow:hidden;aspect-ratio:5/3;border:1px solid #4c555a;background:#080f19;cursor:zoom-in}
+.frame:after{content:"";inset:5px;position:absolute;pointer-events:none;border:1px solid #bca57038}
+.frame:hover{border-color:var(--gold)}
+.frame img{display:block;width:100%;height:100%;object-fit:contain}
+.visible-shot{position:relative;display:block;overflow:hidden;width:100%;height:100%}
+.visible-shot img{position:absolute;display:block;max-width:none;width:300%;height:300%;object-fit:fill}
+.planLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.compare{display:flex;gap:0}
+.compare .btn{border-radius:0;padding:5px 10px;min-height:34px}
+.compare .btn:first-child{border-radius:4px 0 0 4px}
+.compare .btn:last-child{border-radius:0 4px 4px 0}
+.compare .btn+.btn{margin-left:-1px}
+.compare [aria-pressed=true]{position:relative;z-index:1}
+.section{margin:30px 0 15px;padding:16px 0 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.section h2{font-size:22px;white-space:nowrap}
+.section h2:before{content:"◆";font-size:11px;vertical-align:middle;color:var(--sand);margin-right:10px}
+.key{display:flex;gap:7px 14px;align-items:center;flex-wrap:wrap}
+.key span{white-space:nowrap}
+.key i{font-style:normal;margin-right:5px}
+.faces{gap:12px}
+.faces .frame{border-color:#35495a}
+.faces .frame:hover{border-color:var(--gold)}
+.tag{z-index:1;position:absolute;left:10px;top:10px;background:#071421e8;padding:4px 10px;color:#fff0cc;border-left:2px solid #c4a567;font-size:13px;letter-spacing:.05em;line-height:1.5}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.links .jump{color:#dde9ed;padding:5px 10px;font-size:13px}
+.jump mark{background:none;color:var(--ice)}
+.jump b{font-weight:400;color:var(--gold)}
+.jump em{font-style:normal;color:#9fc0d5;font-size:12px}
+.pass{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:9px}
+.pass.only{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.route+.route{margin-top:21px}
+.route h3{font-size:15px;margin:0;font-weight:500}
+.end{margin:36px 0 4px;color:var(--mist);border-top:1px solid var(--line);padding-top:18px;line-height:1.9;font-size:13px}
+.end a{color:var(--gold)}
+.end p+p{margin-top:9px}
+#mask{display:none}
+dialog{background:#08121f;padding:0;color:var(--paper);width:100vw;height:100dvh;max-width:none;max-height:none;border:none}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#04060a}
+dialog header{padding:12px 22px;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap;background:#0c1926}
+dialog .actions{gap:6px}
+dialog .btn{min-width:42px;height:42px}
+#viewport{overflow:auto;display:flex;flex:1;padding:10px;overscroll-behavior:contain}
+#detail{margin:auto;position:relative;flex-shrink:0}
+#detail>img{width:100%;height:100%;display:block}
+body:has(dialog[open]){overflow:hidden}
+@media(min-width:1600px){.layout{grid-template-columns:288px minmax(0,1fr)}}
+@media(max-width:1140px){.layout{grid-template-columns:224px minmax(0,1fr)}.brand{padding:20px 14px;gap:10px}.brand strong{font-size:21px}#list a{padding:9px 11px;gap:9px}.caption .tiny{display:none}}
+@media(max-width:970px){
+  .layout{display:block}
+  aside{position:fixed;left:0;width:min(340px,91vw);transform:translateX(-104%);visibility:hidden}
+  body.browsing{overflow:hidden}
+  .browsing aside{transform:none;visibility:visible}
+  .browsing #mask{display:block;position:fixed;inset:0;background:#020810ab;z-index:1}
+  #choose,#closeList{display:flex}
+  #closeList{margin-left:auto}
+  #choose{margin-bottom:18px}
+  .brand{padding:18px}
+  #list a{padding:11px 18px;font-size:16px}
+  .filters select,.filters input{font-size:16px}
+  .navButtons{padding:0}
+  .caption .tiny{display:inline}
+}
+@media(max-width:735px){
+  main{padding:16px}
+  .half,.pass,.pass.only{grid-template-columns:minmax(0,1fr);gap:16px}
+  .half.proof{gap:10px}
+  .faces{gap:8px}
+  .caption{height:auto;min-height:35px}
+  #meta{font-size:12px;letter-spacing:.02em;margin-bottom:6px}
+  #note{font-size:15px;margin:10px 0 16px}
+  h1{font-size:30px}
+  h1 .num{margin-right:10px}
+  .section{margin:24px 0 11px;gap:9px;padding-top:12px}
+  .navButtons{position:absolute;top:15px;right:16px}
+  .navButtons .btn{min-height:40px}
+  .section h2{font-size:20px}
+  .tag{font-size:12px;padding:2px 6px;left:5px;top:5px}
+  .caption .tiny{display:none}
+  dialog header{padding:8px 11px}
+  dialog .actions{width:100%;justify-content:space-between}
+  #detailTitle{font-size:14px}
+  .end{margin-top:24px}
+}
+@media(max-width:390px){.compare .btn{padding:4px 7px}.title{font-size:17px}.navButtons .btn{padding:6px 9px}.caption .actions{gap:5px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<button id="mask" aria-label="关闭目录" tabindex="-1"></button>
+<aside id="directory" aria-label="房间目录">
+  <div class="brand">
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+      <circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="24"/>
+      <path d="m32 2 3 6-3 6-3-6zM32 50l3 6-3 6-3-6zM2 32l6-3 6 3-6 3zM50 32l6-3 6 3-6 3z" fill="currentColor"/>
+      <path d="M38 16A15 15 0 1 0 47 35 14 14 0 0 1 38 16Z" fill="#d9b475" stroke="none"/>
+      <path d="m42 20 1 5 5 1-5 1-1 5-1-5-5-1 5-1z" stroke="none" fill="#99dad8"/>
+      <path d="M11 43q6-5 12 0t12 0t12 0t7-1M15 48q5-4 11 0t12 0t11 0" stroke="#80cbc7"/>
+    </svg>
+    <div><div>月蚀迷城 · 07</div><strong>地下水脉</strong></div>
+    <button class="btn" id="closeList" aria-label="关闭目录">✕</button>
+  </div>
+  <div class="filters">
+    <input type="search" id="search" placeholder="房号、房名或器物" aria-label="搜索房间">
+    <div>
+      <select id="level" aria-label="楼层"><option value="">全部楼层</option></select>
+      <select id="route" aria-label="路线"><option value="">全部房间</option><option value="1">正面路线</option><option value="2">西潜路线</option><option value="3">东登路线</option><option value="4">机关与外闸</option><option value="5">藏兵与宝箱</option></select>
+    </div>
+    <div class="row" style="display:flex;margin:0"><span id="result" aria-live="polite"></span><button id="all" class="tiny">清除筛选</button></div>
+  </div>
+  <div id="list"></div>
+  <footer><a href="routes.svg">全区平面</a><a href="structure.svg">剖面</a><a href="five-views.md">验收记录</a></footer>
+</aside>
+<main>
+  <button id="choose" class="btn" aria-controls="directory" aria-expanded="false">☰　房间目录</button>
+  <nav aria-label="切换房间">
+    <div><div id="meta"></div><h1 id="title"></h1></div>
+    <div class="navButtons"><button id="prev" class="btn" title="上一间（←）">‹ 上一间</button><button id="next" class="btn" title="下一间（→）">下一间 ›</button></div>
+  </nav>
+  <p id="note"></p>
+  <section class="half" aria-label="设计与实机对比">
+    <figure>
+      <figcaption class="caption"><span class="title">设计五视图</span><a id="original" target="_blank" rel="noopener">打开原图 ↗</a></figcaption>
+      <button class="frame" id="art" aria-label="放大设计图"></button>
+    </figure>
+    <figure>
+      <figcaption class="caption"><span class="title">实机入室</span>
+        <div class="actions"><div class="compare"><button class="btn" id="live" aria-pressed="true">本次</button><button class="btn" id="old" aria-pressed="false">改造前</button></div>
+        <button class="btn" id="phone">竖屏</button></div>
+      </figcaption>
+      <button class="frame" id="entry"></button>
+    </figure>
+  </section>
+  <div class="section">
+    <h2>房心四向与俯视</h2>
+    <label class="tiny"><input type="checkbox" id="overlay" checked> 在俯视图标注房界与门位</label>
+  </div>
+  <section class="half proof" aria-label="实机五向">
+    <div>
+      <button id="plan" class="frame" aria-label="放大实机俯视图"></button>
+      <div class="key" style="margin-top:10px">
+        <span><i style="color:#ffd479">◆</i>主陈设</span><span><i style="color:#a6eeeb">●</i>通路</span>
+        <span><i style="color:#f4a581">●</i>楼梯</span><span><i style="color:#df99f2">●</i>机关</span>
+        <span><i style="color:#ffe69e">●</i>跨区</span>
+        <span id="lootKey"><i style="color:#ff9794">■</i>宝箱触发格</span>
+      </div>
+    </div>
+    <div class="faces" id="faces"></div>
+  </section>
+  <div class="section"><h2>相邻房间</h2><span class="tiny" id="where"></span></div>
+  <div class="links" id="links"></div>
+  <section id="passages" hidden>
+    <div class="section"><h2>楼梯与闸门</h2><span class="tiny">通行视角</span></div>
+    <div id="routeShots"></div>
+  </section>
+  <section id="adventure" hidden>
+    <div class="section"><h2>冒险实测</h2><span id="condition" class="tiny"></span><a class="tiny" id="trials" href="review/views/trials.webp" target="_blank" rel="noopener">四场挑战的竖屏对照 ↗</a></div>
+    <div id="playShots" class="pass"></div>
+  </section>
+  <footer class="end">
+    <p>五视图由 ImageGen 绘制。游戏按实际房界、门位和高差建模，画稿中的小字与比例只作美术参考。改造前采用 6270c50 的场景和本次入室朝向。竖屏取自 390 × 844 的浏览器视窗。</p>
+    <p>四向在房心附近向外拍摄。俯视沿正北开顶，保留邻室和水面，楼梯另拍两端与中段。短廊与敞厅都以实机通路为准。<a id="sheet" target="_blank" rel="noopener">查看本室实机整图 ↗</a></p>
+  </footer>
+</main>
+</div>
+<dialog id="viewer" aria-labelledby="detailTitle">
+  <header class="row">
+    <strong id="detailTitle"></strong>
+    <div class="actions"><button id="back" class="btn" aria-label="上一张">‹</button><button id="forward" class="btn" aria-label="下一张">›</button>
+    <button class="btn" id="zoom">原尺寸</button><button class="btn" id="close" aria-label="关闭大图">关闭</button></div>
+  </header>
+  <div id="viewport"><div id="detail"></div></div>
+</dialog>
+<script src="catalogue.js"></script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const number=id=>String(id).padStart(2,'0')
+const part={wheel:'逆潮轮厅',sluice:'泵闸工区',silt:'淤滩',river:'鲸骨暗河',ferry:'渡船礼堂',drain:'排水闸区',canal:'高渠',funeral:'水葬道',vesper:'晚祷船坞'}
+const itineraries=[[],[0,1,4,13,62,63,107,52],[0,11,57,109,16,51,38,22,35,39,52],[0,12,75,50,81,82,93,99,52]]
+const directions=['北','东','南','西']
+const pageId=()=>/^#\d{1,3}$/.test(location.hash)&&catalogue[Number(location.hash.slice(1))]?Number(location.hash.slice(1)):0
+const mobile=matchMedia('(max-width:970px)')
+let current=pageId(),items=[],shots=[],scene='',active=0,originalSize=false
+for(const level of [...new Set(catalogue.map(r=>r.level))].sort((a,b)=>a-b))$('level').add(new Option('B'+level,level))
+function filter(){
+  const query=$('search').value.trim().toLowerCase(),level=+$('level').value,route=+$('route').value
+  const stops=itineraries[route]
+  const candidates=stops?.length?stops.map(id=>catalogue[id]):catalogue
+  return candidates.filter(r=>{
+    if(level&&r.level!==level||route===4&&!r.pins.length&&!r.controls.length||route===5&&r.type!=='宝箱')return false
+    if(!query)return true
+    if(/^\d+$/.test(query))return r.id===Number(query)
+    return [r.name,r.note,r.type,r.extra,part[r.kind],...r.walls,...r.controls.flat()].join(' ').toLowerCase().includes(query)
+  })
+}
+function directory(scroll=true){
+  items=filter()
+  const route=+$('route').value
+  $('list').innerHTML=items.map(r=>'<a href="#'+r.id+'"'+(r.id===current?' aria-current="page"':'')+'><span class="num">'+number(r.id)+'</span>'+r.name+'<small>B'+r.level+'</small></a>').join('')
+  $('result').textContent=items.length?(route>0&&route<=3?'沿途经停 ':'房间 ')+items.length+' / 117':'没有匹配的房间'
+  if(scroll){
+    const link=$('list').querySelector('[aria-current]')
+    if(link)$('list').scrollTop=link.offsetTop-$('list').offsetTop-($('list').clientHeight-link.clientHeight)/2
+  }
+  $('prev').disabled=$('next').disabled=!items.length||items.length===1&&items[0].id===current
+}
+function clearFilters(){
+  for(const key of ['search','level','route'])$(key).value=''
+  directory()
+}
+function change(dir){
+  if(!items.length)return
+  const index=items.findIndex(r=>r.id===current)
+  const i=index<0?(dir===1?0:items.length-1):(index+dir+items.length)%items.length
+  location.hash=items[i].id
+}
+function choose(show){
+  document.body.classList.toggle('browsing',show)
+  $('choose').setAttribute('aria-expanded',show)
+  document.querySelector('main').inert=show
+  if(show){directory();$('search').focus()}else if(mobile.matches)$('choose').focus({preventScroll:true})
+}
+$('choose').onclick=()=>choose(true)
+$('mask').onclick=$('closeList').onclick=()=>choose(false)
+$('list').onclick=e=>{if(e.target.closest('a'))choose(false)}
+mobile.onchange=()=>choose(false)
+$('prev').onclick=()=>change(-1)
+$('next').onclick=()=>change(1)
+$('all').onclick=clearFilters
+$('search').oninput=()=>directory(false)
+$('search').onkeydown=e=>{
+  if(e.key==='Enter'&&items.length){e.preventDefault();location.hash=items[0].id;choose(false)}
+}
+for(const key of ['level','route'])$(key).onchange=()=>{
+  directory()
+  if(items.length&&!items.some(r=>r.id===current))location.hash=items[0].id
+}
+// Coordinates match the orthographic cutaway. One coordinate unit is 7.6 m.
+function overlay(r){
+  const a=Math.min(...r.rects.map(v=>v[0])),b=Math.max(...r.rects.map(v=>v[2]))
+  const c=Math.min(...r.rects.map(v=>v[1])),d=Math.max(...r.rects.map(v=>v[3]))
+  const scale=456*7.6/Math.max((d-c)*7.6+10,((b-a)*7.6+10)*.6)
+  const X=i=>(380+(i-(a+b)/2)*scale).toFixed(2),Y=j=>(228-(j-(c+d)/2)*scale).toFixed(2)
+  const tiles=new Set()
+  for(const [l,s,f,n] of r.rects)for(let i=l;i<=f;i++)for(let j=s;j<=n;j++)tiles.add(i+','+j)
+  let lines=''
+  for(const key of tiles){
+    const [i,j]=key.split(',').map(Number)
+    for(const [u,v] of [[0,1],[1,0],[0,-1],[-1,0]])if(!tiles.has((i+u)+','+(j+v))){
+      lines+='M'+X(i+(u+v)/2)+' '+Y(j+(v-u)/2)+'L'+X(i+(u-v)/2)+' '+Y(j+(v+u)/2)
+    }
+  }
+  let marks='<path d="'+lines+'" stroke="#ffe2a3" stroke-width="1.55" fill="none" opacity=".94"/>'
+  const seen=new Set()
+  function dot(x,y,color,size){
+    marks+='<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="'+size+'" fill="'+color+'" stroke="#000d1a" stroke-width="1.5"/>'
+  }
+  for(const [x,y,side,target,type] of r.edges){
+    const key=x+','+y
+    if(seen.has(key))continue
+    seen.add(key)
+    dot(x,y,type==='上行'||type==='下行'?'#f4a581':type?'#df99f2':'#a6eeeb',type?6.4:5)
+  }
+  for(const [x,y] of r.controls)dot(x,y,'#df99f2',6.4)
+  for(const [x,y] of r.pins)dot(x,y,'#ffe69e',7.1)
+  for(const [x,y] of r.loot||[])marks+='<rect x="'+(X(x)-5.5)+'" y="'+(Y(y)-5.5)+'" width="11" height="11" rx="1" fill="#ff9794" stroke="#0a1926" stroke-width="1.5"/>'
+  const [u,v]=r.objects[0],[i,j]=r.center
+  marks+='<path transform="translate('+X(i+u/2)+' '+Y(j+v/2)+')" d="M0-9 7 0 0 9 -7 0Z" fill="#ffd479" stroke="#0a1926" stroke-width="1.5"/>'
+  return '<svg aria-hidden="true" class="planLayer" viewBox="0 0 760 456" preserveAspectRatio="none">'+marks+'</svg>'
+}
+const folder='review/views/'
+function picture(index){
+  const r=catalogue[current],s=shots[index]
+  if(index===0)return '<img src="'+current+'.webp" alt="'+r.name+'的俯视图和四面立面">'
+  const url=s.url||scene
+  const style=s.phone?'width:'+2280/390*100+'%;height:'+1368/844*100+'%;left:-'+1705/390*100+'%;top:-'+34/844*100+'%;':'left:'+(-100*(s.tile%3))+'%;top:'+(-100*Math.floor(s.tile/3))+'%'
+  const map=s.plan&&$('overlay').checked?overlay(r):''
+  return '<span class="visible-shot"><img draggable="false" style="'+style+'" alt="'+r.name+' · '+s.title+'" src="'+url+'">'+map+'</span>'
+}
+function tile(i){
+  return '<button class="frame" data-shot="'+i+'" aria-label="放大'+shots[i].title+'">'+picture(i)+'<span class="tag">'+shots[i].title+'</span></button>'
+}
+function entry(old=false){
+  $('live').setAttribute('aria-pressed',!old)
+  $('old').setAttribute('aria-pressed',old)
+  const i=old?2:1
+  $('entry').dataset.shot=i
+  $('entry').setAttribute('aria-label','放大'+shots[i].title)
+  $('entry').innerHTML=picture(i)
+}
+$('live').onclick=()=>entry(false)
+$('old').onclick=()=>entry(true)
+$('phone').onclick=()=>view(3)
+$('overlay').onchange=()=>{$('plan').innerHTML=picture(4)+'<span class="tag">俯视 · 北 ↑</span>'}
+function passages(r){
+  $('passages').hidden=!r.scenes.length
+  $('routeShots').innerHTML=r.scenes.map(([title,...indices])=>{
+    const content=indices.map(i=>{
+      const label=i<38?(i%2?'上端向下':'下端向上'):i<52?(i%2?'开启后回望':'关闭时'):i<55?'跨区门':i<74?'梯段中部':'扳杆'
+      shots.push({title:label,tile:i%9,url:folder+'route-'+Math.floor(i/9)+'.webp',group:title})
+      return tile(shots.length-1)
+    }).join('')
+    return '<div class="route"><h3>'+title+'</h3><div class="pass'+(indices.length===1?' only':'')+'">'+content+'</div></div>'
+  }).join('')
+}
+function adventure(r){
+  const frames=r.play||[]
+  $('adventure').hidden=!frames.length
+  $('trials').hidden=!r.type.includes('Boss')
+  $('condition').textContent=r.type==='隐藏Boss'?'独立测试存档已满足挑战条件':'独立测试存档'
+  $('playShots').classList.toggle('only',frames.length<3)
+  $('playShots').innerHTML=frames.map(([i,title])=>{
+    shots.push({title,tile:i%9,url:folder+'play-'+Math.floor(i/9)+'.webp',group:'冒险实测'})
+    return tile(shots.length-1)
+  }).join('')
+}
+function connections(r){
+  const out=[],seen=new Set()
+  for(const [x,y,side,target,mode] of r.edges.slice().sort((a,b)=>directions.indexOf(a[2])-directions.indexOf(b[2]))){
+    const key=side+target+mode
+    if(seen.has(key))continue
+    seen.add(key)
+    out.push('<a class="jump" href="#'+target+'"><mark>'+side+'</mark><span class="num">'+number(target)+'</span>'+catalogue[target].name+(mode?'<em>'+mode+'</em>':'')+'</a>')
+  }
+  for(const [x,y,side,name,gate] of r.pins)out.unshift('<span class="jump"><b>'+side+' · 跨区</b>'+name+' · '+gate+'</span>')
+  $('links').innerHTML=out.join('')
+  $('where').textContent=r.controls.length?'本室扳杆 · '+r.controls[0][2]:'朝向按房界上的通路标示'
+}
+function display(){
+  current=pageId()
+  if($('viewer').open)$('viewer').close()
+  if(!filter().some(r=>r.id===current))clearFilters()
+  const r=catalogue[current]
+  directory()
+  scene=folder+current+'.webp'
+  document.title=number(r.id)+' '+r.name+' · 地下水脉'
+  $('title').innerHTML='<span class="num">'+number(r.id)+'</span>'+r.name+(r.extra?'<em>'+r.extra+'</em>':'')
+  $('meta').textContent='B'+r.level+'　/　'+part[r.kind]+'　·　'+r.type+'　·　'+r.objects.length+' 处陈设'
+  $('note').textContent=r.note
+  $('lootKey').hidden=!r.loot
+  $('original').href=current+'.webp'
+  $('sheet').href=scene
+  shots=[{title:'设计五视图'},{title:'本次入室',tile:0},{title:'改造前',tile:1},{title:'竖屏入室',phone:true},{title:'俯视 · 北 ↑',tile:8,plan:true}]
+  directions.forEach((dir,i)=>shots.push({title:dir+'向 · '+r.walls[i],tile:[3,4,6,7][i]}))
+  $('art').innerHTML=picture(0)
+  $('art').dataset.shot=0
+  entry()
+  $('plan').dataset.shot=4
+  $('overlay').onchange()
+  $('faces').innerHTML=[5,6,7,8].map(tile).join('')
+  connections(r)
+  passages(r)
+  adventure(r)
+  window.scrollTo(0,0)
+}
+function sizeDetail(){
+  const s=shots[active],slot=$('detail'),box=$('viewport')
+  const img=slot.querySelector('img')
+  if(!img||!img.naturalWidth)return
+  const [w,h]=active===0?[img.naturalWidth,img.naturalHeight]:s.phone?[390,844]:[760,456]
+  const scale=originalSize?1:Math.min((box.clientWidth-20)/w,(box.clientHeight-20)/h)
+  slot.style.width=w*scale+'px'
+  slot.style.height=h*scale+'px'
+  $('zoom').textContent=originalSize?'适应窗口':'原尺寸'
+}
+function view(index){
+  active=(index+shots.length)%shots.length
+  originalSize=false
+  const shot=shots[active]
+  if(!$('viewer').open)$('viewer').showModal()
+  $('detailTitle').textContent=number(current)+'　'+catalogue[current].name+'　/　'+(shot.group?shot.group+' · ':'')+shot.title
+  $('detail').innerHTML=picture(active)
+  $('detail').querySelector('img').onload=sizeDetail
+  $('viewport').scrollTo(0,0)
+  sizeDetail()
+}
+$('close').onclick=()=>$('viewer').close()
+$('back').onclick=()=>view(active-1)
+$('forward').onclick=()=>view(active+1)
+$('zoom').onclick=()=>{originalSize=!originalSize;sizeDetail()}
+$('viewport').onclick=e=>{if(e.target===$('viewport'))$('viewer').close()}
+window.addEventListener('resize',()=>{if($('viewer').open)sizeDetail()})
+document.querySelector('main').addEventListener('click',e=>{
+  const b=e.target.closest('[data-shot]')
+  if(b)view(+b.dataset.shot)
+})
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.body.classList.contains('browsing'))choose(false)
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,select')||document.body.classList.contains('browsing'))return
+  const dir=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0
+  if(!dir)return
+  e.preventDefault()
+  if($('viewer').open)view(active+dir)
+  else change(dir)
+})
+window.addEventListener('hashchange',display)
+display()
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@ import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps} from './yinling.js'
 import {buildMap,span} from './area.js'
-import {towerSite} from './avenue-plan.js'
+import {avenueTours,towerSite} from './avenue-plan.js'
 import {wallOffset,wallViews,wallDirections} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 import {liftCar} from './lift.js'
@@ -197,11 +197,13 @@ async function boot(){
     pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
     if(map.area.id===1){
       if(entry?.id===0)pitch=.08
+      if(tour&&entry?.id===301)pitch=.26
       if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
     }
     heading=PI-yaw;shoulder=.384;boom=1
-    // Keep and archive furnishings are indexed during mount, after the save was validated.
-    if((map.keep||map.archive)&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
+    // These areas index furnishings during mount, after save validation.
+    if(entry&&!entry.step&&(map.keep||map.archive||map.area.id===1&&entry.zone)&&
+      !map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
       player.set(entry.x,entry.h,entry.z)
     else player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null
@@ -826,6 +828,10 @@ async function boot(){
           if(zone.id===239||zone.id===258)cell=zone.cells.find(c=>c.x===tower.x&&c.u===zone.u+1)
           else cell=zone.cells.find(c=>c.u===zone.u+Math.floor(zone.w/2)&&c.v===zone.v+Math.floor(zone.d/2))
           aim=Math.atan2(tower.x-cell.x,cell.z-tower.z)
+        }else if(chart.open&&preview()&&avenueTours[zone.id]){
+          const [index,bearing]=avenueTours[zone.id]
+          cell=zone.cells[index]
+          aim=bearing*PI/180
         }
       }
       cell??=zone.cells[0]

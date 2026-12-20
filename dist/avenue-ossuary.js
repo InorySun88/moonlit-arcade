@@ -12,7 +12,7 @@ const below=t=>t?.id>=193&&t.id<=220
 
 // The walls, vaults and door reveals are separate. The underside of a bay never
 // follows the next landing down: the stair still needs its full diagonal headroom.
-export function ossuary({layout,kit,put,m,box,cube,disc,ring,drum,cap,lanterns}){
+export function ossuary({layout,fitted,kit,put,m,box,cube,disc,ring,drum,cap,lanterns}){
   const metal=m.bronze,edge=m.edge
   const rooms=new Map()
   for(const room of layout.zones.values())if(below(room)){
@@ -116,9 +116,9 @@ export function ossuary({layout,kit,put,m,box,cube,disc,ring,drum,cap,lanterns})
       p(rib,edge,0,spring,a,width*.48,lift-.102,8.6,ash,55)
       p(thin,metal,0,spring,a,width*.462,lift-.196,8,brass,39)
       for(const s of sides){
-        const u=s*(width/2-.477)
-        p(kit.clusteredPier,edge,u,0,a,.392,spring,.394,stone,59)
-        for(const v of [.052,spring-.492])p(kit.abacus,metal,u,v,a,.504,.424,.504,brass,32)
+        const u=s*(width/2-.304)
+        p(kit.clusteredPier,edge,u,0,a,.339,spring,.338,stone,59)
+        for(const v of [.052,spring-.492])p(kit.abacus,metal,u,v,a,.363,.424,.361,brass,32)
       }
     }
     // Burial vaults use a dark inlaid pavement, with precise cutouts left to the stair mesh.
@@ -153,14 +153,14 @@ export function ossuary({layout,kit,put,m,box,cube,disc,ring,drum,cap,lanterns})
     }
   }
 
-  function tablet(p,x,y,w,h,ornament){
+  function tablet(p,x,y,w,h,ornament,far=28){
     p(kit.ogive,m.plain,x,y,.36,w,h,.116,coal,52)
-    p(kit.archivolt,edge,x,y,.469,w,h,.334,ash,32)
-    p(kit.giltRib,metal,x,y,.502,w,h,.178,brass,28)
+    p(kit.archivolt,edge,x,y,.469,w,h,.334,ash,Math.max(far,32))
+    p(kit.giltRib,metal,x,y,.502,w,h,.178,brass,far)
     p(kit.slab,edge,x,y,.42,2.37*w,.218,.708,stone,42)
     if(ornament){
-      p(kit.trefoil,m.glow,x,y,.405,w,h,.042,pale,28)
-      p(kit.tracery,metal,x,y,.466,w,h,.193,tarnish,31)
+      p(kit.trefoil,m.glow,x,y,.405,w,h,.042,pale,far)
+      p(kit.tracery,metal,x,y,.466,w,h,.193,tarnish,Math.max(far,31))
     }
   }
   function inscription(p,x,y,k,n){
@@ -169,19 +169,28 @@ export function ossuary({layout,kit,put,m,box,cube,disc,ring,drum,cap,lanterns})
     p(n%4?kit.sun:kit.crownMark,metal,x,y+.284*k,.558,.207*k,.238*k,.17,gold,31)
     for(let j=0;j<2+n%3;j++)p(cube,metal,x,y-(.03+.123*j)*k,.57,(.687-.076*((n+j*2)%5))*k,.026*k,.032,gold,25)
   }
-  function relief(q,e,p){
+  function relief(q,e,face,display){
+    // Carve the wall panels into the stone. Keep their front edges inside
+    // the 68 cm margin between the masonry axis and the nearest footfall.
+    const p=(g,mat,u,t,v,w,h,d,...args)=>face(g,mat,u,t,.301+(v-.301)*.49,w,h,d*.49,...args)
+    p.light=face.light
     const {id,h}=q,n=e.u+e.v
     const cold=id>=206&&id!==219&&id!==220||id===202||id===203
     for(const t of [.28,h-.75])p(cube,edge,0,t,.28,span,.437,.335,stone,54)
     p(cube,metal,0,.55,.463,span,.071,.057,brass,40)
+    if(display){
+      // Preserve the upper epitaphs, leaving the shelf course for real objects.
+      if(h>9)tablet(p,0,5.651,1.49,Math.min(4.16,h-6.76),true)
+      return
+    }
     if(id===193||id===217){
       for(const s of sides)lamp(p,s*1.73,1.13,.544,cold)
       return
     }
     if(id===219){
       for(const s of [-2,-1,0,1,2])for(let i=0;i<4;i++)inscription(p,s*1.29,1.68+i*1.744,1,n+i*7+s)
-      p(kit.slab,edge,0,.704,.591,6.68,.281,.882,stone)
-      candles(p,0,.854,.859,8)
+      p(kit.slab,edge,0,.704,.523,6.68,.281,.833,stone)
+      candles(p,0,.854,.786,8)
     }else if([197,206,218].includes(id)){
       if(id===206&&Math.abs(e.x-q.x)<6&&e.z<q.z-q.d*.25)return
       for(const s of [-1,0,1]){
@@ -195,7 +204,8 @@ export function ossuary({layout,kit,put,m,box,cube,disc,ring,drum,cap,lanterns})
         p(kit.slab,edge,a,3.36,.51,1.474,.154,.649,stone,29)
         p(kit.urn,metal,a,3.433,.5,1.28,1.24,1.15,brass,21)
       }
-      if(id===206)for(const t of [5.24,9.47])tablet(p,0,t,1.99,3.89,true)
+      // The high windows can be seen from across the entire 38 m ossuary.
+      if(id===206)for(const t of [5.24,9.47])tablet(p,0,t,1.99,3.89,true,51)
     }else if(id===196){
       tablet(p,0,.792,1.52,4.57,false)
       p(kit.slab,edge,0,1.132,.508,2.56,.359,.76,ash,40)
@@ -211,7 +221,65 @@ export function ossuary({layout,kit,put,m,box,cube,disc,ring,drum,cap,lanterns})
         p(cube,metal,s*2.07,2.59,.514,.087,4.4,.097,brass,34)
         p(kit.grilleSpike,metal,s*2.07,4.77,.51,1.74,1.93,1.74,gold)
       }
-    }else if([194,195,198,199,200,201,209,210,211,213,214,215,216].includes(id)&&n%3){
+    }else if(id===195){
+      tablet(p,0,.854,1.884,4.725,false)
+      for(let j=0;j<5;j++)p(kit.slab,edge,0,1.352+j*.758,.432,3.614,.716,.174,j%2?ash:stone,31)
+      p(cracks,m.plain,0,.996,.572,1.226,.716,1,coal,24)
+      for(const s of sides)p(cube,metal,s*1.326,2.711,.569,.119,3.816,.106,brass,31,0,0,s*.107)
+    }else if(id===200||id===201||id===209){
+      const sealed=id===201
+      tablet(p,0,.813,2.117,4.979,false)
+      if(id===209){
+        // Horizontal roller bearings align with the bier on the landing.
+        for(const s of sides)p(cube,metal,s*1.473,2.402,.442,.168,3.299,.221,tarnish,28)
+        for(let j=0;j<5;j++){
+          const y=1.234+j*.571
+          p(drum,metal,0,y,.513,.104,3.292,.108,brass,28,0,0,PI/2)
+          for(const s of sides)p(kit.star,metal,s*1.471,y,.678,.126,.142,.113,bone,23)
+        }
+      }else{
+        p(coffin,edge,0,1.174,.469,1.691,3.217,.195,sealed?basalt:ash,27)
+        for(const s of sides){
+          if(sealed){
+            for(const u of [.364,.997,1.576])p(cube,metal,s*u,2.741,.623,.108,4.185-u*.42,.113,tarnish,27)
+          }else chain(p,s*1.46,1.248,4.239,.447)
+          p(cube,metal,0,2.681,.711,.161,3.297,.084,brass,27,0,0,sealed?s*.994:s*.531)
+        }
+        p(disc,metal,0,2.68,.788,.43,.43,1,coal,25)
+        if(sealed)skull(p,0,2.442,.812,.532,23)
+        else p(kit.crownMark,metal,0,2.556,.816,.284,.292,.049,gold,23)
+      }
+    }else if(id===210||id===211||id===213||id===214){
+      tablet(p,0,.914,2.153,4.984,false)
+      if(id===214){
+        for(let j=-5;j<=5;j++){
+          const y=4.861-Math.abs(j)*.271
+          p(drum,metal,j*.343,(y+1.022)/2,.438,.102,y-1.022,.106,tarnish,31)
+          p(drum,metal,j*.343,y,.438,.143,.174,.146,brass,22)
+        }
+        for(let j=0;j<3;j++)p(cube,metal,0,1.351+j*.691,.589,3.927,.109,.164,brass,27)
+      }else if(id===211){
+        for(const s of sides){
+          const u=s*.867
+          p(kit.cheek,edge,u,1.789,.402,.518,.641,.331,ash,28)
+          p(kit.helm,edge,u,2.547,.46,.602,.668,.478,stone,26)
+          p(kit.visorSlit,metal,u,2.605,.486,.547,.628,.543,tarnish,28)
+          p(kit.crownMark,metal,u,3.161,.532,.571,.554,.092,brass,27)
+        }
+      }else{
+        const mirror=id===210
+        p(disc,mirror?m.glass:metal,0,2.74,.454,1.544,1.544,1,mirror?0x87acc1:tarnish,33)
+        p(kit.dialRim,metal,0,2.74,.492,1.579,1.579,.338,mirror?ash:brass,33)
+        if(mirror)p(kit.moon,metal,-.328,2.861,.533,.829,.887,.152,ash,26)
+        else{
+          for(const s of sides)p(cube,metal,0,2.74,.49,.127,3.191,.087,brass,29,0,0,s*PI/4)
+          for(let j=0;j<12;j++){
+            const a=j*PI/6
+            p(kit.star,metal,1.266*sin(a),2.74+1.266*cos(a),.546,.112,.146,.162,gold,24)
+          }
+        }
+      }
+    }else if([194,198,199,215,216].includes(id)&&n%3){
       tablet(p,0,.893,1.46,4.28,false)
       p(kit.escutcheon,metal,0,1.37,.45,.943,2.66,.19,tarnish,31)
       p(kit.escutcheon,m.plain,0,1.483,.49,.864,2.394,.087,coal,34)
@@ -249,8 +317,8 @@ export function ossuary({layout,kit,put,m,box,cube,disc,ring,drum,cap,lanterns})
     const a=rooms.get(e.cell.id),b=rooms.get(e.other?.id)
     const top=Math.max(a?.top??-Infinity,b?.top??-Infinity),bottom=e.base-.71
     box(e.x,(top+bottom)*.5,e.z,span+.026,top-bottom,.602,m.stone,0x55575b,e.angle,Math.max(a?.far||0,b?.far||0))
-    if(a)relief(a,e.cell,facing(e.x,a.y,e.z,e.angle))
-    if(b)relief(b,e.other,facing(e.x,b.y,e.z,e.angle+PI))
+    if(a)relief(a,e.cell,facing(e.x,a.y,e.z,e.angle),fitted?.(e,e.cell))
+    if(b)relief(b,e.other,facing(e.x,b.y,e.z,e.angle+PI),fitted?.(e,e.other))
   }
 
   for(const {x,z,cell,other,stair,angle:r,h,base} of layout.arches){
@@ -281,6 +349,25 @@ export function ossuary({layout,kit,put,m,box,cube,disc,ring,drum,cap,lanterns})
     }else{
       p(cube,metal,0,top-at-.117,.436,span,.263,.43,brass,51)
       p(cube,metal,0,top-at-.136,1.99,span,.147,.241,tarnish,39)
+    }
+    if(other.id===217||other.id===193){
+      // A low tympanum on the upper landing. Its spring line is above the arch
+      // of the down stair and the moulding stays inside the wellhead ceiling.
+      const east=other.id===217,t=y-at+1.098
+      for(const s of sides){
+        p(cube,metal,0,t+s*.79,-.343,span,.094,.137,brass)
+        p(cube,edge,s*1.843,t-.046,-.398,1.853,.758,.142,pine)
+        for(let j=0;j<3;j++){
+          const u=s*(1.338+j*.504)
+          p(kit.garnet,m.glow,u,t-.284,-.516,.187,.461,.069,east?blue:amber)
+          p(kit.garnet,metal,u,t-.209,-.55,.114,.324,.065,brass)
+        }
+      }
+      p(disc,edge,0,t,-.368,.876,.876,.158,coal,38,PI)
+      p(ring,metal,0,t,-.467,.913,.913,1.029,brass,38,PI)
+      p(ring,m.glow,0,t,-.468,.771,.771,.851,east?blue:ember,38,PI)
+      p(east?kit.moon:kit.sun,metal,0,t,-.515,.59,.59,.328,gold,38,PI)
+      for(const s of sides)lamp(p,s*2.796,t-.783,-.698,east,.958)
     }
     if(!stair)continue
     const {dx,dz,length}=stair,slope=Math.atan2(h-base,length)
@@ -331,7 +418,7 @@ export function ossuary({layout,kit,put,m,box,cube,disc,ring,drum,cap,lanterns})
     votive(kit.grilleSpike,metal,x,6.5,z,1.6,1.42,1.53,gold,39,a,PI)
   }
   const memorial=rooms.get(206),face=facing(memorial.x,memorial.y,memorial.z-memorial.d/2+.693)
-  face(kit.ogive,edge,0,.083,0,5.8,17.04,.552,pine,75)
+  face(kit.ogive,edge,0,.083,-.228,5.8,17.04,.552,pine,75)
   face(kit.archivolt,metal,0,.083,.151,5.8,17.04,.79,brass,75)
   for(const s of sides){
     layout.block(memorial.x+s*5.903,memorial.z-memorial.d/2+.833,.68,.58,10.3)
@@ -386,11 +473,12 @@ export function ossuary({layout,kit,put,m,box,cube,disc,ring,drum,cap,lanterns})
   face(kit.crownMark,metal,0,11.21,2.95,2.26,1.89,.63,gold,63)
   face(kit.sun,m.glow,0,11.64,3.081,.238,.454,.469,blue,52)
   for(const s of sides)face(femur,metal,0,4.421,1.35,3.67,3.73,3.22,brass,61,0,0,s*1.26)
-  face(kit.slab,edge,0,.655,.185,11.6,1.31,.712,ash,63)
-  face(kit.slab,metal,0,1.334,.226,11.9,.178,.794,brass,48)
+  const ledge=facing(memorial.x,memorial.y,memorial.z-memorial.d/2+.052)
+  ledge(kit.slab,edge,0,.655,.185,11.6,1.31,.451,ash,63)
+  ledge(kit.slab,metal,0,1.334,.226,11.9,.178,.72,brass,48)
   for(const i of [-2,-1,0,1,2]){
-    inscription(face,i*2.16,.647,.718,5+i)
-    candles(face,i*2.16,1.421,.313,6)
+    inscription(ledge,i*2.16,.647,.718,5+i)
+    candles(ledge,i*2.16,1.421,.447,6)
   }
   for(const i of [-1,0,1]){
     const p=facing(bells.x+i*5.94,bells.y,bells.z),k=i?1.94:3.06,t=i?5.29:6.01

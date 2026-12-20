@@ -650,6 +650,25 @@ function royalWard({layout,kit,m,cube,drum,disc,cap},{face,extent,block,pier,spi
     seat(kit.volute,metal,4.18*s,4.349,s>0?10.057:9.458,2.412,2.127,.599,brass,near,s<0?PI:0)
   }
 
+  // From Sword Point the western flank is seen square on. The high slit
+  // windows frame a blade on the same axis as the ridge, above the stairs.
+  const flank=face(-143.26,-743.425,-PI/2)
+  block(flank,0,13.111,.061,13.414,23.614,.159,stone,street,m.stone)
+  for(const y of [5.684,8.848,22.915,24.67]){
+    block(flank,0,y,.238,13.421,.487,.46,ash)
+    block(flank,0,y+.266,.299,13.454,.093,.484,gold,detail,metal)
+  }
+  for(const side of sides){
+    const u=side*4.706
+    pier(flank,u+side*1.269,.192,5.817,25,.466,ash,street)
+    bay(flank,u,11.158,.31,.766,9.576,side>0)
+    flank(kit.clusteredPier,m.edge,side*3.408,8.974,.319,.337,13.895,.344,silver,detail)
+  }
+  flank(kit.ogive,m.ruby,0,9.164,.264,3.296,13.087,.112,iron,street)
+  flank(kit.tracery,m.edge,0,9.164,.497,3.291,13.086,.297,ash,street)
+  flank(kit.archivolt,m.edge,0,9.164,.641,3.361,13.228,.278,silver,street)
+  flank(kit.giltRib,metal,0,9.164,.719,3.361,13.236,.104,brass,street)
+  blade(flank,0,12.268,.621,3.448,7.672,.349,silver)
   // Overlapping wings shelter the two bridgeheads. The eastern elevation
   // steps down towards the long views from the two sovereigns' balcony.
   wing(-170.51,-781.876,80.633,51.963,45.888,[0,PI/2])

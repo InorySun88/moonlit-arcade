@@ -32,10 +32,13 @@ function gateCrown(parts,p){
   stone(0,45.341,-3.29,28.58,23.416,8.62,slate,612)
   for(const y of [44.033,54.37,56.274])stone(0,y,-2.931,32.11,.736,9.636,ash,465,m.edge)
   for(const s of sides){
-    stone(s*17.39,7.517,-3.064,8.08,82.24,10.6,flint,576)
+    stone(s*17.39,7.517,-3.064,parts.inner?7.729:8.08,82.24,parts.inner?10.22:10.6,flint,576)
     for(const y of [.39,3.37,17.344,23.276,34.46,47.9]){
-      stone(s*17.551,y,-2.982,8.9,.616,11.508,ash,412,m.edge)
-      stone(s*17.551,y+.41,-2.982,9.268,.211,11.855,bone,339,m.edge)
+      // The north face backs onto East Barracks. The bottom string course
+      // must stop at the skirting, clear of the walkable floor on that side.
+      const foot=parts.inner&&y===.39
+      stone(s*17.551,y,-2.982,8.9,.616,foot?10.32:11.508,ash,412,m.edge)
+      stone(s*17.551,y+.41,-2.982,9.268,.211,foot?10.48:11.855,bone,339,m.edge)
     }
     gateNeedle(parts,p,s*17.551,48.38,-2.256,3.996,16.512)
   }
@@ -47,7 +50,8 @@ function gateFlank(parts,p,s,h){
   p(kit.plinth,m.stone,0,h,0,6.482,12.729,6.482,iron,0,0,0,584)
   gateNeedle(parts,p,0,h+12.19,0,7.779,s<0?31.08:26.41,iron,681)
   for(const y of [0,6.73,h*.491,h*.777,h,h+12.317]){
-    const a=y>h?6.94:9.352
+    // The first ledge of the west tower faces the raised drum rest.
+    const a=y>h?6.94:parts.inner&&s<0&&y===6.73?8.442:9.352
     p(kit.plinth,m.edge,0,y-.791,0,a,.921,a,ash,0,0,0,512)
     p(kit.plinth,m.edge,0,y-.927,0,a+.34,.312,a+.34,bone,0,0,0,471)
   }
@@ -1103,7 +1107,7 @@ export function innerGate({scene,layout,kit,m,put,cube,plane,disc,drum,cap,stage
   if(!entry)return ()=>{}
   const z=threshold+wallOffset,house=carriage(scene,0,0,z,PI),back=house.emit
   // Keep solid outer masonry visible even when the close-range latch is culled.
-  const gateParts={kit,m,cube,cap,drum}
+  const gateParts={kit,m,cube,cap,drum,inner:true}
   gateCrown(gateParts,front(put,0,0,z))
   for(const s of sides){
     const [x,d,h]=gateFlankSite(s)

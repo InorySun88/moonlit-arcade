@@ -1,33 +1,60 @@
 import * as T from './vendor/three.js'
 import {V,PI,sin,cos,clamp,fade,join} from './geometry.js'
 import {releaseTime,impactTime} from './avenue-plan.js'
+import {front} from './outer-gate.js'
 import {ballista} from './avenue-ballista.js'
 
 // Raising the wall-side end would hide the winding gear inside the masonry.
 // The pivot is fixed to the armoury. Its free end meets the island at grade.
-function drawbridge({scene,layout,put,m,cube,drum,box},g){
+function drawbridge({scene,layout,put,m,kit,lanterns,cube,drum,cap,box},g){
   const {x,z}=layout.tiles.get(g.u+','+g.v),s=g.side,hinge=x+3.8*s
+  const landing=hinge-7.6*s,rail=-s*3.585,hook=7.024,cable=3.653
+  const metal=m.bronze,gold=0xffcb73,brass=0xf1c579,enamel=s<0?0x175969:0x971f35
+  const beam=s<0?0x71efeb:0xff9737
   const pivot=new T.Object3D(),planks=[]
   pivot.position.set(hinge,0,z)
   const panel=(x,y,z,w,h,d,c)=>planks.push([new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z),new T.Color(c)])
-  for(let i=0;i<18;i++)panel(-s*(i+.5)*7.6/18,-.11,0,.408,.22,7.11,i%2?0x78472c:0x93603a)
+  for(let i=0;i<18;i++)panel(-s*(i+.5)*7.6/18,-.11,0,.408,.22,i===17?6.32:7.11,i%2?0x78472c:0x93603a)
   for(const edge of [-1,1]){
-    const a=z+edge*3.57
-    for(const x of [hinge,hinge-7.6*s]){
-      box(x,.7,a,.65,1.41,.55,m.edge,0xa49d85)
-      box(x,1.42,a,.72,.13,.66,m.bronze,0xd7ad70)
-    }
-    box(hinge,3.42,a,.42,6.84,.43,m.bronze,0x57565e)
+    // The last plank shoulders into the two landing stops. The handrail
+    // sweeps inside the winch stanchion and the hoist cable passes outside it.
+    const a=z+edge*3.928,b=z+edge*3.57
+    box(landing,.7,b,.65,1.41,.55,m.edge,0xa49d85)
+    box(landing,1.42,b,.72,.13,.66,metal,0xd7ad70)
+    box(hinge,.7,a,.65,1.41,.46,m.edge,0xa49d85)
+    box(hinge,1.42,a,.72,.13,.516,metal,0xd7ad70)
+    box(hinge,3.42,a,.42,6.84,.43,metal,0x57565e)
     for(const y of [.52,5.86,6.82]){
-      put(drum,m.bronze,hinge,y,a,.51,.49,.51,0xb9854a,0,PI/2)
-      put(drum,m.bronze,hinge,y,a,.25,.65,.25,0x363746,0,PI/2)
+      put(drum,metal,hinge,y,a,.51,.49,.51,0xb9854a,0,PI/2)
+      put(drum,metal,hinge,y,a,.25,.528,.25,0x363746,0,PI/2)
     }
+    put(drum,metal,hinge,7.06,a,.32,.48,.32,brass)
+    put(cap,m.glow,hinge,7.64,a,.215,.74,.215,beam)
+    for(const y of [1.92,4.81])put(cube,metal,hinge,y,a,.47,.18,.48,gold)
+    // Lamps stay on the island end piers, clear of the rotating handrails.
+    const post=front(put,landing,0,b,-s*PI/2)
+    post(cube,metal,0,1.518,0,.623,.082,.667,brass)
+    post(drum,metal,0,1.636,0,.297,.311,.297,gold)
+    post(kit.clusteredPier,m.edge,0,1.733,0,.227,1.828,.223,0x625563)
+    post(kit.abacus,metal,0,3.422,0,.346,.253,.33,brass)
+    post(drum,m.glow,0,3.942,0,.187,.729,.187,beam)
+    post(cap,metal,0,4.493,0,.386,.469,.386,gold)
+    post(kit.pinnacle,metal,0,4.682,0,.149,.851,.149,brass)
+    for(const hand of [-1,1]){
+      post(cube,metal,hand*.211,3.93,0,.051,.836,.065,brass,0,0,0,36)
+      post(kit.escutcheon,metal,0,1.934,hand*.265,.346,.993,.059,gold,hand>0?0:PI)
+      post(kit.escutcheon,m.edge,0,1.996,hand*.283,.297,.892,.047,enamel,hand>0?0:PI)
+      post(s<0?kit.star:kit.crownMark,metal,0,s<0?2.491:2.348,hand*.321,.209,.241,.099,gold,hand>0?0:PI)
+    }
+    lanterns.push(V(landing,3.96,b))
     for(const k of [.86,3.27]){
-      panel(-s*3.8,-.27,k*edge,7.58,.47,.24,0x3e4548)
-      panel(-s*3.8,.016,k*edge,7.58,.032,.14,0xc59856)
+      const mid=k>3?rail:-s*3.8,length=k>3?7.143:7.58
+      panel(mid,-.27,k*edge,length,.47,.24,0x3e4548)
+      panel(mid,.016,k*edge,length,.032,.14,0xc59856)
     }
-    panel(-s*3.8,.49,edge*3.53,7.56,.92,.14,0x37454b)
-    panel(-s*3.8,1,edge*3.53,7.58,.099,.22,0xc7aa75)
+    panel(rail,.49,edge*3.493,7.107,.92,.14,0x37454b)
+    panel(rail,1,edge*3.493,7.14,.099,.172,0xc7aa75)
+    panel(-s*hook,-.016,edge*3.574,.223,.182,.255,0xad7437)
   }
   for(const a of [0,1]){
     const c=a?0xbb8942:0x443e3a
@@ -36,7 +63,56 @@ function drawbridge({scene,layout,put,m,cube,drum,box},g){
       if(!a)for(let j=1;j<=6;j++)panel(-j*s,-.52,3.29*d,.18,.06,.18,0xf9c067)
     }
   }
+  // Both faces stay in leaf space as the drawbridge is paid out. The canal
+  // leaf carries a segmented mirror, the muster leaf a pair of rank chevrons.
+  const centre=-s*3.8
+  for(const side of [-1,1]){
+    // Slender gilt rails frame the wing tips and tie the underside to the cross braces.
+    panel(centre,-.388,side*2.434,7.54,.338,.556,0x382d35)
+    panel(centre,-.591,side*2.434,7.54,.074,.516,enamel)
+    panel(rail,.564,side*3.406,7.064,.62,.051,enamel)
+    for(const sign of [-1,1]){
+      panel(centre,-.611,side*2.434+sign*.223,7.54,.069,.047,brass)
+      panel(rail,.564+sign*.295,side*3.384,7.054,.057,.056,brass)
+    }
+    for(let j=-3;j<=3;j++)panel(rail+j*1.066,.564,side*3.359,.102,.398,.066,brass)
+  }
+  for(const face of [-1,1]){
+    const back=face<0,w=back?2.023:1.583
+    panel(centre,back?-.677:.022,0,w,back?.094:.042,w,enamel)
+    const insert=(x,z,length,width,r,c,y=back?-.741:.052)=>planks.push([
+      new T.Matrix4().makeRotationY(r).scale(V(length,back?.04:.022,width)).setPosition(centre+x,y,z),new T.Color(c)
+    ])
+    for(const d of [-1,1]){
+      insert(0,d*(w/2-.047),w,.073,0,brass)
+      insert(d*(w/2-.047),0,.073,w-.181,0,brass)
+      for(let j=-2;j<=2;j++)insert(j*1.474,2.434*d,.269,.269,PI/4,j===0?brass:0xc0944f,back?-.646:.013)
+      if(!back)continue
+      panel(centre,-.596,d*1.534,2.694,.161,1.203,0x372f39)
+      // Winged muster badge and the silver rays on the opposite bank.
+      for(let j=0;j<4;j++){
+        const a=PI/2-(s>0?.315+j*.138:-.571+j*.381)
+        const x=s>0?.413*j-.767:.971*cos(a)
+        const z=s>0?1.421+j*.062:1.537
+        insert(x,d*z,1.31,.233,d*a,enamel,-.693)
+        insert(x,d*z,1.331,.134,d*a,j%2===1?brass:s>0?0xc38139:0xd8e7eb,-.717)
+      }
+    }
+    if(s<0){
+      const k=back?1.348:1
+      for(let j=0;j<12;j++){
+        const t=j*PI/6
+        insert(k*.619*sin(t),k*.619*cos(t),k*.314,k*.072,-t,brass)
+        insert(k*.309*sin(t),k*.309*cos(t),k*.169,k*.323,-t,j%2?0x61bcbf:0x75a7ae)
+      }
+      insert(0,0,k*.21,k*.21,PI/4,0xf5e6bb)
+    }else{
+      for(const d of [-1,1])for(const u of back?[-.56,-.068,.424]:[-.38,.096])
+        insert(u,d*(back?.385:.298),back?.91:.716,back?.17:.119,d*.582,brass)
+    }
+  }
   const deck=new T.InstancedMesh(cube,m.bronze,planks.length)
+  deck.name='Drawbridge '+g.bridge
   planks.forEach(([,color],i)=>deck.setColorAt(i,color))
   const cables=new T.InstancedMesh(cube,m.bronze,2)
   for(let i=0;i<2;i++)cables.setColorAt(i,new T.Color(0x594526))
@@ -49,11 +125,11 @@ function drawbridge({scene,layout,put,m,cube,drum,box},g){
     pivot.updateMatrix()
     planks.forEach(([local],i)=>deck.setMatrixAt(i,link.matrix.multiplyMatrices(pivot.matrix,local)))
     deck.instanceMatrix.needsUpdate=true;deck.computeBoundingSphere()
-    const dx=-s*7.32*cos(pivot.rotation.z),dy=-s*7.32*sin(pivot.rotation.z)-6.79
+    const dx=-s*hook*cos(pivot.rotation.z),dy=-s*hook*sin(pivot.rotation.z)-6.79
     link.rotation.z=Math.atan2(dy,dx)
     link.scale.set(Math.hypot(dx,dy),.087,.087)
     for(let i=0;i<2;i++){
-      link.position.set(hinge+dx*.5,6.79+dy*.5,z+(i===0?-3.53:3.53))
+      link.position.set(hinge+dx*.5,6.79+dy*.5,z+(i===0?-cable:cable))
       link.updateMatrix();cables.setMatrixAt(i,link.matrix)
     }
     cables.instanceMatrix.needsUpdate=true;cables.computeBoundingSphere()

@@ -1,0 +1,136 @@
+// Node 24+, no browser or GPU. Test the same furnished map, journey and Three
+// scene as the walk view. No use of playtest saves, remote assets or real storage.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import vm from 'node:vm'
+import * as T from './dist/vendor/three.js'
+import {buildMap,span} from './dist/area.js'
+import {solidKit} from './dist/geometry.js'
+import {lighting} from './dist/light.js'
+import {buildCastle} from './dist/castle.js'
+import {outerChestSpot} from './dist/outer-chests.js'
+import {outerChestViews} from './dist/outer-chest-view.js'
+
+const read=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
+const context=vm.createContext({console,structuredClone})
+for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
+  vm.runInContext(read(src),context,{filename:src})
+globalThis.SoulGame=context.SoulGame
+globalThis.document={querySelector:()=>null}
+const {createJourney}=await import('./dist/rpg.js'),{fieldEvents}=await import('./dist/field.js')
+const world=JSON.parse(read('rules/world-map.json')),kit=solidKit(JSON.parse(read('sculta.json')))
+const memory={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
+const texture=new T.Texture(),tex=new Proxy({},{get:()=>texture}),pos=t=>({x:t.x,y:t.h,z:t.z})
+function fixture(){
+  const map=buildMap(JSON.parse(read('area.json'))),trip=createJourney(world,map,memory,221,'challenge')
+  const scenery=new T.Scene();buildCastle(scenery,map,kit,lighting(scenery,{}))
+  trip.begin()
+  const scene=new T.Scene(),events=fieldEvents(scene,trip,kit,tex)
+  const cell=(id,n)=>map.zones.get(id).cells.find(t=>t.cell===n)
+  const spot=(id,n)=>outerChestSpot(map,cell(id,n))
+  const paint=(p,t=1,yaw=0,view='walk')=>events.update(view,t,p,yaw)
+  const enter=(id,n,t=1)=>{const p=pos(cell(id,n));trip.enter(p,0);paint(p,t);return p}
+  const group=scene.getObjectByName('Outer wall closed caches')
+  function points(){
+    if(!group.visible)return []
+    const batch=group.children[0]
+    return Array.from({length:batch.count},(_,i)=>{
+      const m=new T.Matrix4();batch.getMatrixAt(i,m);return m
+    })
+  }
+  const seen=s=>points().some(m=>new T.Vector3().setFromMatrixPosition(m).distanceTo(new T.Vector3(s.x,s.y,s.z))<.0001)
+  return {map,trip,scene,cell,spot,paint,enter,group,points,seen}
+}
+const f=fixture(),{map,trip,cell,spot,scene,group}=f
+const chest=spot(2,3),a=f.enter(1,2)
+assert(Math.abs(Math.hypot(chest.x-a.x,chest.z-a.z)-10.224)<.015)
+assert(f.seen(chest),'should see the closed chest from the actual open 1→2 doorway')
+assert.equal(trip.prompt(),'');assert.equal(trip.interact().ok,false)
+const saved=JSON.stringify(trip.state),revision=trip.revision
+for(const yaw of [0,.8,Math.PI])f.paint(a,1,yaw)
+assert.equal(JSON.stringify(trip.state),saved);assert.equal(trip.revision,revision)
+assert.equal(group.children.length,3,'one closed batch per original solid material, regardless of cache count')
+const art=scene.children[0].children[0],materials=new Set()
+art.traverse(o=>{if(o.isMesh)materials.add(o.material)})
+assert.equal(materials.size,3)
+for(const m of group.children){
+  assert(m.isInstancedMesh&&m.count<=3&&m.frustumCulled)
+  assert(m.material.depthTest&&m.material.depthWrite&&!m.material.transparent&&materials.has(m.material))
+  assert(m.layers.test(art.children.find(c=>c.isMesh).layers));assert(m.layers.isEnabled(2))
+}
+assert(!group.getObjectByProperty('isLight',true))
+const bodyTransform=f.points().find(m=>Math.hypot(m.elements[12]-chest.x,m.elements[14]-chest.z)<.001)
+assert(bodyTransform)
+const oldMatrices=f.points().map(m=>m.elements),writes=group.children.map(m=>m.instanceMatrix.version)
+f.paint(a,3,Math.PI);assert.deepEqual(f.points().map(m=>m.elements),oldMatrices)
+assert.deepEqual(group.children.map(m=>m.instanceMatrix.version),writes,'still frames must not upload matrices')
+f.paint(a,4,0,'duel');assert(!group.visible);f.paint(a,5);assert(f.seen(chest))
+
+// Stand on a non-cache cell of a three-cache room. Then switch from scenery
+// to the real hinged chest at the *same* anchor, once and without double loot.
+f.enter(2,4);assert(f.seen(chest));assert.equal(trip.prompt(),'');assert.equal(trip.interact().ok,false)
+assert(f.points().length>=2,'distinct nearby closed caches should coexist')
+const p=f.enter(2,3,6),gift=scene.children[0]
+assert(!f.seen(chest));assert(trip.prompt()==='开启宝箱'&&gift.visible&&gift.children[0].visible)
+assert.deepEqual(gift.position.toArray(),[chest.x,chest.y,chest.z])
+assert.equal(gift.children[0].rotation.y,chest.yaw)
+// Every remote closed-body vertex and triangle is the corresponding near
+// component, under the same material and transform (float32 instance matrix).
+art.updateWorldMatrix(true,true)
+for(const batch of group.children){
+  const bg=batch.geometry,merged=bg.attributes.position
+  let v=0,ii=0
+  art.traverse(part=>{
+    if(!part.isMesh||part.material!==batch.material)return
+    const g=part.geometry,a=g.attributes.position,original=new T.Vector3(),remote=new T.Vector3()
+    for(let k=0;k<a.count;k++){
+      original.fromBufferAttribute(a,k).applyMatrix4(part.matrixWorld)
+      remote.fromBufferAttribute(merged,v+k).applyMatrix4(bodyTransform)
+      assert(original.distanceTo(remote)<.00004,'remote body moved relative to the playable chest')
+    }
+    for(let k=0,n=g.index?.count??a.count;k<n;k++)assert.equal(bg.index.getX(ii++),v+(g.index?g.index.getX(k):k))
+    v+=a.count
+  })
+  assert.equal(v,merged.count);assert.equal(ii,bg.index.count)
+}
+assert(trip.interact().ok);f.paint(p,6.1);f.paint(p,6.5)
+assert(gift.children[0].children[0].rotation.x<0,'the original opening animation survives')
+assert(!trip.interact().ok&&!trip.unopened(cell(2,3)));f.enter(1,2,8)
+assert(!f.seen(chest));assert(f.seen(spot(2,1)),'opening one cache must not consume its neighbour')
+const reloaded=fixture();reloaded.enter(1,2)
+assert(!reloaded.seen(reloaded.spot(2,3))&&reloaded.seen(reloaded.spot(2,1)))
+assert.deepEqual(reloaded.spot(2,1),spot(2,1),'anchor changed on reload')
+f.enter(1,3);assert(!group.visible,'adjacent room behind a solid wall, not its real doorway')
+f.enter(450,1);const upper=spot(92,2)
+assert(Math.hypot(upper.x-cell(450,1).x,upper.z-cell(450,1).z)<4)
+assert(Math.abs(upper.y-cell(450,1).h)>30&&!f.seen(upper),'stacked deck leak')
+f.enter(0,1);assert(!group.visible,'outside short field range')
+
+// 酒商便门 is physically a wall until its authored latch opens; exercise the
+// actual interaction on its trigger. No movement required for re-evaluation.
+const gate=map.curtain.seals.find(g=>g.trigger.id===449&&g.back.id===38)
+assert(gate&&!gate.open)
+const near={x:20.55,y:0,z:-348.7},target=spot(38,1)
+assert.equal(map.at(near.x,near.z,near.y),gate.trigger)
+trip.enter(near,0);f.paint(near,10);assert(!f.seen(target))
+assert(trip.interact().ok&&gate.open);f.paint(near,10.1)
+assert(f.seen(target),'newly opened door should admit this chest through the real aperture')
+const side={...near,z:near.z+1}
+assert.equal(map.at(side.x,side.z,side.y),gate.trigger)
+f.paint(side,10.3);assert(!f.seen(target),'peeking through the wall beside an open latch')
+
+if(process.argv.includes('--bench')){
+  // Incremental CPU cost of the new renderer only, not GPU, FPS or phone time.
+  const run=(name,p,move)=>{
+    const art=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial()),s=new T.Scene(),v=outerChestViews(s,art)
+    const tile=map.at(p.x,p.z,p.y);v.update(map,tile,p,trip)
+    const n=20000,cpu=process.threadCpuUsage(),start=process.hrtime.bigint()
+    for(let i=0;i<n;i++){p.x+=move*(i%2?1:-1);v.update(map,tile,p,trip)}
+    const d=process.threadCpuUsage(cpu)
+    console.log(JSON.stringify({case:name,updates:n,cpuUsPerUpdate:(d.user+d.system)/n,wallUsPerUpdate:Number(process.hrtime.bigint()-start)/1000/n}))
+  }
+  run('empty room, walking',pos(cell(0,1)),.5)
+  run('cache room, standing',pos(cell(2,4)),0)
+  run('cache room, every call moves beyond the .35 m cutoff',pos(cell(2,4)),.5)
+}
+console.log('01 chest sight: open doorway, solid walls/latch, stacked decks, alternate views, actual pickup and saved state OK')

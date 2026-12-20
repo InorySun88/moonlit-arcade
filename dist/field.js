@@ -4,6 +4,7 @@ import {createFoe} from './foes.js'
 import {isLord,enemyId} from './rpg.js'
 import {contact} from './magic.js'
 import {outerChestSpot} from './outer-chests.js'
+import {outerChestViews} from './outer-chest-view.js'
 
 export function fieldEvents(scene,trip,kit,tex){
   let map=trip.map
@@ -37,6 +38,7 @@ export function fieldEvents(scene,trip,kit,tex){
   part(token,new T.TorusGeometry(.134,.006,5,30),precious,0,0,0)
   const beam=new T.PointLight(0xffac42,1,3.67,1.6)
   gifts.add(beam)
+  const outer=outerChestViews(scene,box)
   let lord=null,sentry=null,previous=null,opened=false,hideAt=0,placement=V()
   let revision=-1,checkTime=0,reason='',chest=false
   const findSpot=(tile,player,yaw)=>{
@@ -85,11 +87,12 @@ export function fieldEvents(scene,trip,kit,tex){
     const active=view==='walk'
     const tile=map.at(player.x,player.z,player.y)
     if(!trip.active||!active||!tile||tile.tower){
-      gifts.visible=false
+      outer.hide();gifts.visible=false
       previous=null
       if(lord)lord.root.visible=false
       return
     }
+    outer.update(map,tile,player,trip)
     const room=trip.current()
     if(tile!==previous||trip.guardPost===tile&&sentry!==tile){
       previous=tile

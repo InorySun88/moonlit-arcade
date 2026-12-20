@@ -200,6 +200,41 @@ export function rift(parts){
         q(cube,m.edge,0,H,-.42,bay+.09,.35,1.04,ash,0,0,0,126)
         q(cube,m.plain,0,1.63,-.37,bay+.07,.21,.977,oak,0,0,0,93)
         q(kit.clusteredPier,m.edge,-3.64,0,-.19,.36,H,.38,ash,0,0,0,101)
+        // Keep the carved recess below the surveyed skyline and behind the
+        // handrail, including the low east parapet facing the chapel.
+        const rise=H-2.55,y=1.77+rise*.426,n=Math.abs(cell.i+cell.j)
+        const trim=cell.id===59?salt:gilt
+        q(kit.ogive,m.plain,0,1.77,-.046,3.12,rise,.05,n%3?coal:claret,0,0,0,77)
+        q(kit.archivolt,m.edge,0,1.77,.084,3.12,rise,.184,ash,0,0,0,77)
+        q(kit.giltRib,m.bronze,0,1.77,.127,3.09,rise,.063,trim,0,0,0,63)
+        if(n%3===0){
+          q(cube,m.bronze,0,y+rise*.31,.046,2.604,.104,.138,gilt,0,0,0,49)
+          q(kit.pennon,m.bronze,0,y-rise*.341,.049,1.221,rise*.651,.48,trim,0,0,0,47)
+          q(kit.pennon,m.cloth,0,y-rise*.32,.087,1.16,rise*.63,.48,0xda5242,0,0,0,54)
+          q(kit.moon,m.bronze,0,y+rise*.087,.104,.614,.614,.14,gilt,0,0,.81,49)
+          q(kit.vineCrest,m.bronze,0,y-rise*.158,.119,.822,.716,.098,trim,0,0,0,46)
+          for(const s of sides){
+            q(kit.garnet,m.glow,s*2.045,y,.054,.183,.761,.144,cell.id===59?ice:honey,0,0,0,57)
+            q(kit.dialRim,m.bronze,s*2.045,y,.088,.377,.879,.73,gilt,0,0,0,46)
+          }
+        }else if(cell.id===27){
+          for(const s of sides){
+            q(kit.slit,m.glass,s,2.17,.008,.875,rise*.67,.044,ice,0,0,0,66)
+            q(kit.tracery,m.edge,s,2.17,.084,.879,rise*.67,.087,ash,0,0,0,48)
+            q(kit.giltRib,m.bronze,s,2.17,.122,.906,rise*.67,.089,gilt,0,0,0,56)
+          }
+        }else if(cell.id===30){
+          for(const r of [1.56,1.94,2.173])q(kit.dialRim,m.bronze,0,y,.031,r,r,1.26,r===1.94?bronze:gilt,0,0,0,59)
+          for(const s of sides){
+            q(cube,m.plain,s*1.218,y,.039,.152,6.17,.161,oak,0,0,0,51)
+            for(const v of sides)q(cube,m.bronze,s*1.218,y+1.51*v,.123,.363,.243,.146,gilt,0,0,0,41)
+          }
+          q(kit.crownMark,m.bronze,0,y-.568,.018,.886,.967,.109,gilt,0,0,0,42)
+        }else{
+          q(kit.dialRim,m.bronze,0,y,.03,2.028,2.028,1.12,trim,0,0,0,61)
+          for(let j=-4;j<=4;j++)q(cube,m.bronze,0,y+j*.43,.007,2*Math.sqrt(4-(j*.43)**2),.149,.157,salt,0,.347,0,46)
+          q(kit.star,m.bronze,0,y,.116,.628,1.647,.119,gilt,0,0,.347,48)
+        }
         continue
       }
       if((open!=='well'&&open!=='rift')||cell.step||cell.id===6)continue

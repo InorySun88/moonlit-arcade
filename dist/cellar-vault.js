@@ -1,3 +1,4 @@
+import {shops} from './cellar-shops.js'
 import * as T from './vendor/three.js'
 import {PI,V,grid,join,random} from './geometry.js'
 
@@ -50,7 +51,9 @@ function duckboards(seed){
   return parts.map(join)
 }
 
-export function cellarVault({layout,kit,m,put,box,plane,cube,arch,lanterns,flight}){
+export function cellarVault(parts){
+  const {layout,kit,m,put,box,plane,cube,arch,lanterns,flight}=parts
+  const shop=shops(parts)
   const {skin,rib}=groins()
   const grille=join(Array.from({length:11},(_,i)=>new T.BoxGeometry(.058,.897,.071).translate(.64*(i-5),.558,0)))
   const bars=join([...Array.from({length:7},(_,i)=>new T.BoxGeometry(.041,1.89,.067).translate((i-3)*.26,.92,0)),
@@ -112,6 +115,15 @@ export function cellarVault({layout,kit,m,put,box,plane,cube,arch,lanterns,fligh
     put(frame,m.stone,px,h,pz,2,1.08,2,boot,0,0,0,64)
     box(px,h+H-.201,pz,1.14,.554,1.14,m.trim,style.trim,0,86)
     box(px,h+H-.59,pz,.936,.154,.936,m.bronze,style.metal,0,63)
+    box(px,h+.937,pz,1.078,.136,1.078,m.bronze,style.metal,0,42)
+    if([1,2,4,7,11,19,26,29,31,33,39,42,44,45,46,47,54,64,65,66,77,84,86,96,99].includes(id)){
+      const yaw=Math.atan2(t.zone.x-px,t.zone.z-pz)
+      const a=px+.669*Math.sin(yaw),b=pz+.669*Math.cos(yaw)
+      const cloth=style===styles.river?0x297183:0x991839
+      box(a,h+6.717,b,2.102,.102,.121,m.bronze,brass,yaw,55)
+      put(kit.pennon,m.cloth,a,h+3.051,b,.913,3.694,1.089,cloth,yaw,0,0,54)
+      put(kit.crownMark,m.bronze,a+.078*Math.sin(yaw),h+5.36,b+.078*Math.cos(yaw),.452,.413,.131,brass,yaw,0,0,34)
+    }
     if(t.zone.kind==='old'||id===1||id===8){
       for(const r of [0,PI/2]){
         put(brace,m.plain,px,h+H-.17,pz,1,1,1,oak,r,0,0,71)
@@ -284,7 +296,7 @@ export function cellarVault({layout,kit,m,put,box,plane,cube,arch,lanterns,fligh
   for(const w of layout.walls){
     const {cell:t,other,x,z,h,angle:r,nx,nz,open}=w
     if(w.port||open==='rack')continue
-    if(open){rail(w);continue}
+    if(open){rail(w);shop(w,t);continue}
     const style=styles[t.zone.kind],H=t.step?12.47:Math.max(cap(t),cap(other))+.33
     const low=t.step?3:.2
     box(x,h+(H-low)*.5,z,7.657,H+low,.596,m.stone,style.wall,r,209)
@@ -295,6 +307,7 @@ export function cellarVault({layout,kit,m,put,box,plane,cube,arch,lanterns,fligh
     for(const s of other?sides:[-1]){
       const dx=nx*s,dz=nz*s,ang=s>0?r:r+PI
       const owner=s<0?t:other
+      if(shop(w,owner))continue
       const work=owner.id===8||owner.id===1||owner.id===66
       if(!owner.open&&(n%3!==2||work))vent(x,h,z,ang,dx,dz,style,n)
       if(work&&(owner.id===66||Math.abs(owner.i-owner.zone.i)<3&&dz>0))service(x,h,z,ang,dx,dz,owner.id)

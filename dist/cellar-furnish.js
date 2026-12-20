@@ -36,7 +36,8 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
   }
   function install(zone,items){
     const bays=new Map(),corners=[]
-    for(const t of zone.cells)if(!t.step&&(!t.open||zone.type==='祭坛'&&t.open==='rift'))bays.set(t.i*1024+t.j,t)
+    const landing=[9,17,27,30,53,59,73,85].includes(zone.id)
+    for(const t of zone.cells)if(!t.step&&(!t.open||landing||zone.type==='祭坛'&&t.open==='rift'))bays.set(t.i*1024+t.j,t)
     for(const [key,t] of bays){
       const {i,j}=t
       if(!(i%2||j%2)||!bays.has(key+1)||!bays.has(key+1024)||!bays.has(key+1025))continue
@@ -45,6 +46,8 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
       // receiving carts and distillery.
       if((zone.id===1&&i===0&&j===7)||(zone.id===61&&i===38&&j===19))continue
       const di=i+.5-zone.i,dj=j+.5-zone.j
+      // Keep a clear view of the twin furnaces and the measuring tools.
+      if((landing||zone.id===24||zone.id===40)&&Math.abs(di)<1&&Math.abs(dj)<1)continue
       const yaw=Math.abs(di)>Math.abs(dj)?-Math.sign(di)*quarter:dj>0?0:PI
       corners.push({i,j,x:t.x+3.8,z:t.z-3.8,yaw})
     }
@@ -626,6 +629,49 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return [2.31,1.21,1.61]
   }
 
+  // Loose stone, the hoops awaiting inspection and the horizontal air
+  // intake stay below the three views across the city.
+  function remnants(p){
+    foot(p,2.12,1.061)
+    for(const s of sides){
+      const h=s<0?2.816:1.631,x=s*1.203
+      p(kit.clusteredPier,m.edge,x,.29,0,.373,h,.369,ash,61)
+      for(const y of [.316,h+.231])p(kit.abacus,metal,x,y,0,.446,.159,.434,bronze,31)
+      p(kit.slab,m.edge,x*.49,.524,.391,.894,.429,.636,s<0?slate:ash,43,0,0,s*.177)
+      p(kit.garnet,m.glow,.497*s,.718,.356,.181,.55,.196,glint,24)
+    }
+    p(kit.slit,m.glass,-1.216,1.619,0,.63,1.827,.084,ice,38,0,0,-.617)
+    p(kit.giltRib,metal,-1.217,1.647,.106,.682,1.864,.16,brass,42,0,0,-.617)
+    return [2.13,1.08,3.534]
+  }
+  function hoopStand(p){
+    foot(p,1.761,1.141,slate)
+    for(const s of sides){
+      p(cube,m.plain,s*1.458,1.369,0,.191,2.191,.519,oak)
+      p(cube,metal,s*1.461,1.189,0,.269,.134,1.681,brass)
+    }
+    for(let j=-1;j<=1;j++){
+      p(kit.dialRim,metal,0,1.661,.457*j,1.283,1.283,2.051,j?bronze:brass,40)
+      p(kit.dialRim,metal,0,1.662,.457*j,1.167,1.167,.91,iron,25)
+    }
+    p(cube,m.plain,0,.411,0,3.199,.249,1.696,ebony)
+    return [1.766,1.142,3.028]
+  }
+  function draft(p){
+    foot(p,1.99,1.989,slate)
+    p(drum,metal,0,.582,0,1.804,.578,1.804,iron,51)
+    p(drum,m.plain,0,.881,0,1.663,.072,1.663,ink,52)
+    p(kit.dialRim,metal,0,.929,0,1.748,1.748,1.61,brass,43,0,quarter)
+    p(kit.dialRim,m.glow,0,.928,0,1.442,1.442,.49,glint,31,0,quarter)
+    for(let j=0;j<9;j++){
+      const r=tau*j/9
+      p(kit.slab,metal,.916*sin(r),1.027,.916*cos(r),.476,.112,1.232,silver,37,r+.325,0,.191)
+    }
+    p(drum,metal,0,1.123,0,.38,.294,.38,brass)
+    p(kit.star,metal,0,1.282,0,.243,.321,.063,gold,24,0,-quarter)
+    return [1.99,1.991,1.3]
+  }
+
   // Deliberate material flow from the delivery dock through the weigh
   // station, the press and the cooper's yard to the bonded store.
   const work={
@@ -650,33 +696,47 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     95:[[-17,5,trolley,1,quarter],[-15,5,trolley,1,quarter],[-12,5,boards,.84],[-10,5,tun,.73]]
   }
   const stock={
-    0:[tun,cooper],1:[banquet,banquet,tun,tun,cooper,rack,cabinet],
-    2:[scaleBench,mantle,trolley,scaleBench],4:[mantle,mantle,mantle,mantle,wax,wax,chalice],
-    5:[banquet,mantle],8:[filter,boards,tun],10:[rack,banquet,banquet],11:[chalice,chalice],
-    12:[brazier,pipe,pipe,tun],13:[pipe,pipe,filter,filter,pipe,pipe],14:[winch,filter,winch,tun,boards,trolley],
-    15:[pipe,pipe,filter],16:[banquet],18:[wax,wax,wax,boards],19:[tun],
-
-    20:[wax,wax,wax,wax,press,wax,boards,wax],21:[press,press,wax,wax,wax],22:[wax,press,wax,press,wax,wax],
-    23:[press,tun,cooper,staving,boards],24:[tun,rack,tun,rack,staving,trolley,boards],25:[brazier,brazier,rack,rack,tun],26:[tun],
-    28:[banquet],29:[winch,rack,trolley,winch],31:[press,press,tun],32:[boards,cooper,boards,boards,trolley,staving],33:[rack,rack,tun,press],
-    34:[tun],35:[trolley,boards,cooper],36:[tun],37:[wax,mantle,wax],38:[brazier,cabinet,wax],
-    39:[rack,rack,cabinet,rack,rack,cabinet,press],40:[cabinet,mantle],41:[banquet,banquet,scaleBench,trolley,tun,banquet],
-    42:[chalice,chalice,banquet,cabinet,tun,tun],
-    43:[cabinet,cabinet],44:[cabinet,frost],45:[cabinet,press],46:[banquet,mantle,scaleBench,banquet],
-    47:[cabinet,cabinet],49:[mantle],
-
-    50:[filter,rack,filter],51:[tun,tun,filter,pipe,filter,chalice],52:[pipe,pipe],
-    54:[filter],55:[tun,filter,filter,boards,trolley,filter],56:[brazier,brazier,alembic,alembic,pipe],
-    57:[alembic,alembic,brazier,brazier,alembic,alembic,pipe,pipe],58:[pipe,pipe,filter,filter,pipe],60:[alembic],
-    61:[alembic,alembic,alembic,alembic,pipe,pipe,tun],62:[alembic,brazier],
-    63:[pipe,pipe,alembic,alembic],64:[pipe,pipe],65:[pipe,pipe,pipe,filter],66:[filter,filter,pipe,pipe,filter],
-    67:[filter,filter,pipe],68:[filter],69:[pipe,alembic],70:[frost,boards,frost],71:[pipe],
-    72:[pipe,pipe,pipe,pipe,filter,filter],75:[frost,winch,iceRack,frost],76:[frost],
-    77:[frost,frost,frost,iceRack,frost],78:[frost,pipe,cabinet,frost],79:[frost,frost,pipe,winch],
-    80:[frost,iceRack,frost,pipe],81:[tun,filter],82:[filter,pipe],83:[rack,tun,trolley,winch,boards],84:[filter],
-    86:[frost,frost,filter],87:[filter],88:[filter],89:[tun],90:[rack,tun],
-    91:[cooper,tun,trolley],92:[tun,rack],93:[brazier],
-    94:[tun,tun,rack,rack,winch,winch,trolley],95:[trolley],97:[chalice],98:[press,boards,cooper,staving],99:[tun,rack,tun],100:[pipe,cabinet,wax,cabinet]
+    0:[tun,cooper,winch,boards],1:[banquet,banquet,tun,tun,cooper,rack,cabinet,cabinet,banquet,banquet],
+    2:[scaleBench,mantle,trolley,scaleBench,boards,cabinet],3:[winch,boards,cooper],
+    4:[mantle,mantle,mantle,mantle,wax,wax,chalice,banquet,crest,banquet,crest],5:[banquet,mantle,wax,scaleBench],
+    7:[winch,boards,trolley],8:[filter,boards,tun,cooper,trolley],9:[filter,staving],10:[rack,banquet,banquet,cabinet,filter,trolley],
+    11:[chalice,chalice,mantle,wax,wax,banquet],12:[brazier,pipe,pipe,tun,winch,brazier,boards],
+    13:[pipe,pipe,filter,filter,pipe,pipe,alembic,winch,filter],14:[winch,filter,winch,tun,boards,trolley,staving,rack],
+    15:[pipe,pipe,filter,winch,boards],16:[banquet,scaleBench,wax],17:[boards],18:[wax,wax,wax,boards,mantle,banquet],19:[tun,rack,cooper],
+    20:[wax,wax,wax,wax,press,wax,boards,wax,mantle,press,trolley],21:[press,press,wax,wax,wax,brazier,iceRack],
+    22:[wax,press,wax,press,wax,wax,scaleBench,boards,banquet],23:[press,tun,cooper,staving,boards,brazier,press,boards],
+    24:[tun,rack,tun,rack,staving,trolley,boards,brazier,cooper],25:[brazier,brazier,rack,rack,tun,staving,boards,brazier],
+    26:[tun,pipe],27:[remnants,brazier,boards,remnants,wax,cabinet,brazier,scaleBench],28:[banquet,wax],29:[winch,rack,trolley,winch,boards,cooper],
+    30:[hoopStand,cooper,boards,staving,hoopStand,trolley,scaleBench,cooper],31:[press,press,tun,wax,banquet],
+    32:[boards,cooper,boards,boards,trolley,staving,staving,winch,hoopStand],33:[rack,rack,tun,press,staving,cooper],
+    34:[tun,boards,cooper],35:[trolley,boards,cooper,winch,staving],36:[tun,scaleBench],37:[wax,mantle,wax,chalice],
+    38:[brazier,cabinet,wax,press,scaleBench,boards],
+    39:[rack,rack,cabinet,rack,rack,cabinet,press,scaleBench,banquet,tun,trolley],40:[cabinet,mantle,scaleBench,banquet],
+    41:[banquet,banquet,scaleBench,trolley,tun,banquet,cabinet,cooper],
+    42:[chalice,chalice,banquet,cabinet,tun,tun,mantle,mantle,scaleBench],43:[cabinet,cabinet,press],
+    44:[cabinet,frost,iceRack,banquet],45:[cabinet,press,staving,cooper],
+    46:[banquet,mantle,scaleBench,banquet,chalice,banquet,wax],47:[cabinet,cabinet,banquet,mantle],48:[winch,trolley,cooper,boards],
+    49:[mantle,press],
+    50:[filter,rack,filter,cabinet,scaleBench],51:[tun,tun,filter,pipe,filter,chalice,rack,cooper],
+    52:[pipe,pipe,filter,alembic],53:[filter,cooper,boards,filter],54:[filter,trolley],55:[tun,filter,filter,boards,trolley,filter,scaleBench,boards],
+    56:[brazier,brazier,alembic,alembic,pipe,brazier,pipe],
+    57:[alembic,alembic,brazier,brazier,alembic,alembic,pipe,pipe,winch,filter,boards,alembic],
+    58:[pipe,pipe,filter,filter,pipe,winch,iceRack,alembic],
+    59:[draft,boards,draft,banquet,scaleBench,cooper,draft,trolley,staving],60:[alembic,filter,pipe],
+    61:[alembic,alembic,alembic,alembic,pipe,pipe,tun,cabinet,scaleBench],62:[alembic,brazier,alembic],
+    63:[pipe,pipe,alembic,alembic,filter,alembic],64:[pipe,pipe,winch],65:[pipe,pipe,pipe,filter,brazier],
+    66:[filter,filter,pipe,pipe,filter,cooper,trolley],67:[filter,filter,pipe,trolley,boards],68:[filter,brazier,boards],
+    69:[pipe,alembic,filter,winch],70:[frost,boards,frost,iceRack],71:[pipe,winch],
+    72:[pipe,pipe,pipe,pipe,filter,filter,alembic,filter,trolley],
+    73:[filter,staving,filter,cooper],74:[staving,filter,cooper],75:[frost,winch,iceRack,frost,boards,iceRack],76:[frost,boards],77:[frost,frost,frost,iceRack,frost,winch,trolley],
+    78:[frost,pipe,cabinet,frost,iceRack,scaleBench],79:[frost,frost,pipe,winch,iceRack,trolley],
+    80:[frost,iceRack,frost,pipe,trolley,winch],81:[tun,filter,rack,scaleBench],82:[filter,pipe,pipe,winch,filter],
+    83:[rack,tun,trolley,winch,boards,cooper,tun],84:[filter,winch],85:[filter,boards,filter,draft],86:[frost,frost,filter,iceRack,scaleBench],
+    87:[filter,pipe,filter],88:[filter,filter,trolley],89:[tun,press,boards],90:[rack,tun,staving,boards],
+    91:[cooper,tun,trolley,winch,scaleBench,trolley,cooper],92:[tun,rack,winch],93:[brazier,boards],
+    94:[tun,tun,rack,rack,winch,winch,trolley,cooper,boards],95:[trolley,winch,boards],96:[scaleBench,banquet],
+    97:[chalice,wax,mantle],98:[press,boards,cooper,staving,winch,cooper,trolley],99:[tun,rack,tun,cabinet,press],
+    100:[pipe,cabinet,wax,cabinet,press,scaleBench,banquet],
   }
   const special={'休息':brazier,'宝箱':coffer,'祭坛':chalice}
 

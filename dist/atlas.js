@@ -25,16 +25,20 @@ export function floorAt(map,tile,x,z,y){
 const northUp=area=>area.area.id<=1||!!area.survey
 
 export function minimap(trip){
-  const button=$('minimap'),ctx=button.firstElementChild.getContext('2d')
+  const button=$('minimap'),canvas=button.firstElementChild,ctx=canvas.getContext('2d')
   const ground=document.createElement('canvas'),g=ground.getContext('2d')
   ground.width=ground.height=512
-  g.scale(4,4)
   const pi=Math.PI
   let cache,previous,route
+  // A restored 2D canvas has a blank bitmap and default drawing state.
+  // The player may be stationary when either backing store returns.
+  ground.addEventListener('contextrestored',()=>{cache=previous=null})
+  canvas.addEventListener('contextrestored',()=>{previous=null})
   return (map,focus,room,level,player,heading,yaw,tree,gates)=>{
     const {x,z}=focus,cx=Math.round(x/span)*span,cz=Math.round(z/span)*span
-    const key=[map.area.id,room,level,cx,cz,gates,map.curtain&&trip.revision].join('/')
-    const frame=[key,x,z,focus===player,heading,yaw].join('/')
+    const gw=ground.width,gh=ground.height,width=canvas.width,height=canvas.height
+    const key=[map.area.id,room,level,cx,cz,gates,map.curtain&&trip.revision,gw,gh].join('/')
+    const frame=[key,x,z,focus===player,heading,yaw,width,height].join('/')
     if(frame===previous&&tree===route)return
     previous=frame;route=tree
     // Cover the wider cellar halls with the same number of ground samples.
@@ -45,7 +49,9 @@ export function minimap(trip){
       cache=key
       button.classList.toggle('turned',!!rotation)
       button.lastElementChild.textContent=floorLabel(level)
-      g.clearRect(0,0,128,128)
+      g.setTransform(1,0,0,1,0,0)
+      g.clearRect(0,0,gw,gh)
+      g.setTransform(gw/128,0,0,gh/128,0,0)
       // Adjacent samples often have the same opaque colour. Draw each horizontal
       // run once, keeping the exact collision, floor and room test for every pixel.
       for(let j=0;j<128;j++){
@@ -149,9 +155,10 @@ export function minimap(trip){
         if(tide&&!tide.open&&tide.trigger.h===h)barrier(map.walls.find(w=>w.port&&w.cell===tide.trigger),2.6,0)
       }
     }
-    ctx.setTransform(2,0,0,2,180,180)
+    ctx.setTransform(width/180,0,0,height/180,width/2,height/2)
     ctx.clearRect(-90,-90,180,180)
     ctx.rotate(rotation)
+    ctx.lineJoin='round'
     ctx.drawImage(ground,(cx-x)*scale-120,(cz-z)*scale-120,240,240)
     ctx.save();ctx.rotate(yaw)
     ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,60,-pi/2-.47,-pi/2+.47);ctx.closePath()
@@ -178,7 +185,7 @@ export function minimap(trip){
     }
     ctx.rotate(pi-heading)
     ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,8);ctx.lineTo(0,5);ctx.lineTo(-8,8);ctx.closePath()
-    ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle='#091423';ctx.stroke()
+    ctx.lineWidth=4;ctx.strokeStyle='#091423';ctx.stroke()
     ctx.fillStyle='#ffda74';ctx.fill()
   }
 }

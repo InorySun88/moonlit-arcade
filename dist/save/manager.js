@@ -1,4 +1,4 @@
-import {saveSlot,hasSave,hasLegacySave,eraseSave} from '../save-slots.js'
+import {saveSlot,hasSave,hasLegacySave,previousSave,eraseSave} from '../save-slots.js'
 
 const $=id=>document.getElementById(id)
 const caption=(id,s)=>$(id).textContent=s
@@ -27,6 +27,11 @@ function manageSave(){
   function refresh(deleted=false){
     try{
       if(!hasSave(localStorage,mode)){
+        if(previousSave(localStorage,mode)){
+          show(txt('Previous journey found','找到旧版进度'),
+            txt('Choose Continue on the title screen to copy your journey to the chapel. The original save will stay here.','返回标题页选择「继续冒险」，从沉钟葬堂接续原有进度。旧档原文会保留。'))
+          return
+        }
         if(hasLegacySave(localStorage,mode)){
           show(deleted?txt('Save deleted','存档已删除'):txt('Incompatible save','存档不兼容'),
             txt('Your old save is unchanged. Return to the title to start a new game.','旧版存档已保留，请返回标题页开始新游戏。'))

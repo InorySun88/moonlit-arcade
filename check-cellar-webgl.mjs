@@ -15,6 +15,7 @@ function drive(tape,index,extended){
   /* equip */
   direct.checked=false
   $('play').click()
+  if($('awakening').open)$('awakening').querySelector('.skip').click()
   motion.checked=true
   const counts={walk:0,metres:0,frames:0,wins:0,passes:0,ladders:0,rests:0,prayers:0,chests:0,denials:0}
   const shrines=new Set(),bumps=[]

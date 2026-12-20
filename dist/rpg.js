@@ -1,4 +1,4 @@
-import {saveSlot,hasLegacySave} from './save-slots.js'
+import {saveSlot,hasLegacySave,previousSave} from './save-slots.js'
 export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
 import {active as chapterOne,blocksZone,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
@@ -115,7 +115,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(id&&r.type==='战斗'&&r.defaultEvents!==false)r.patrol=patrol++
     }
   }
-  let incompatible=false,s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null,foreignSave=false
+  let legacy,importing=false,incompatible=false,s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null,foreignSave=false
   function area(id){
     if(!maps[id]){
       const a=maps[id]=areaMap(zones,id,entry,cellarMap,chapel)
@@ -266,16 +266,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function read(){
     try{
       const raw=storage?.getItem(key)
-      if(raw==null){
+      const data=raw!=null?JSON.parse(raw):storage&&previousSave(storage,mode)
+      if(!data){
         incompatible=!!storage&&hasLegacySave(storage,mode)
         return false
       }
-      const data=JSON.parse(raw)
       const state=data.state
       // Validate both copies before decoding rooms, restoring a fight or applying rules.
       const copies=[state,state?.checkpoint]
-      if(data.wallRevision!==wallRevision||data.avenueRevision!==1||
-        copies.some(s=>s?.storySaveVersion!==storyVersion||s.roomExploration?.cellarRevision!==cellarRevision)){
+      const move=raw==null||copies.every(s=>s?.roomExploration?.cellarRevision===3)
+      if(raw!=null&&(data.wallRevision!==wallRevision||data.avenueRevision!==1||
+        copies.some(s=>s?.storySaveVersion!==storyVersion||s.roomExploration?.cellarRevision!==(move?3:cellarRevision)))){
         incompatible=true
         return false
       }
@@ -285,6 +286,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(foreignSave)throw Error('存档模式不匹配')
       const saved=state.checkpoint.roomExploration?.rooms
       for(const key in saved)if(saved[key]===0)saved[key]=structuredClone(state.roomExploration.rooms[key])
+      if(move){
+        for(const at of copies){
+          returnToChapel(at,data.wallRevision,!data.avenueRevision)
+          at.storySaveVersion=storyVersion
+        }
+        data.place={...birth}
+        data.checkpoint={...birth}
+        data.receipt=null
+      }
       // A saved roll may refer to a non-contiguous editor cell ID. Limit the
       // decoded count to both copies of the castle, independent of those IDs.
       let remaining=2*zones.reduce((n,z)=>n+z.nodes.reduce((k,r)=>k+(r?.cells?.length||0),0),0)
@@ -317,7 +327,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         for(const n in p.events)if(p.events[n]===0)p.events[n]={kind:'quiet',status:'done',position:+n}
       }
       if(state.roomExploration)delete state.roomExploration.patterns
-      for(const at of [state,state.checkpoint])relocateCellar(at,north)
+      if(move)for(const at of copies)relocateCellar(at,north)
       function valid(p,at){
         if(!room(at.node,at.zone))return false
         const map=area(at.zone)
@@ -332,6 +342,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       W.reconcile(s)
       place=data.place;checkpoint=data.checkpoint;receipt=data.receipt
       if(!s.battle&&!s.gameOver&&!win(s))settle()
+      importing=raw==null
+      if(move)legacy=raw
       already=true
       return true
     }catch(e){
@@ -365,13 +377,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(foreignSave){storageError='存档模式不匹配，未覆盖原档';return}
       if(!storage)throw Error()
       // Another tab may have deleted this journey just before pagehide.
-      if(already&&storage.getItem(key)==null){ready=false;return}
+      if(importing){
+        if(storage.getItem(key)!=null||!previousSave(storage,mode)){ready=false;return}
+      }else if(already&&storage.getItem(key)==null){ready=false;return}
       if(storageError==='未能读取本地存档'){
         const original=storage.getItem(key)
         if(original)storage.setItem(backup,original)
       }
       storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
-      already=true;storageError=''
+      if(legacy&&!storage.getItem(backup)){
+        try{storage.setItem(backup,legacy)}catch{}
+      }
+      importing=false;legacy=null;already=true;storageError=''
     }catch{storageError='本机无法保存，关闭页面会丢失进度'}
   }
   function begin(){
@@ -917,7 +934,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     receipt=null;location=null;save()
     return place
   }
-  return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
+  return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},get importing(){return importing},get incompatible(){return incompatible},get awakening(){return awakening},
     get error(){return storageError},area,travel,travelReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,

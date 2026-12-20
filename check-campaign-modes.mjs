@@ -131,6 +131,40 @@ limited.save() // Stale open run may not recreate the deleted slot.
 assert(!hasSave(storage,challenge))
 assert(!run(challenge).saved)
 
+// Both copies must agree on the old story version. Import only on Continue,
+// keep the other mode intact, and do not reimport after an explicit deletion.
+for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
+  memory.clear()
+  const data=JSON.parse(raw),source=key.replace('.v4','.v3')
+  data.wallRevision=1
+  for(const s of [data.state,data.state.checkpoint]){
+    s.storySaveVersion=10
+    s.zone=9;s.node=556
+    s.visited['9:556']=true
+    s.roomExploration.cellarRevision=2
+    s.roomExploration.outerWall=65536|131072|4096
+  }
+  const old=JSON.stringify(data)
+  memory.set(source,old)
+  memory.set(source+'.backup','keep')
+  const j=run(mode)
+  assert(j.saved&&j.importing&&!j.awakening&&!memory.has(key))
+  assert.deepEqual(j.begin(),birth)
+  const now=JSON.parse(memory.get(key))
+  assert.deepEqual(now.checkpoint,birth)
+  for(const at of [now.state,now.state.checkpoint]){
+    assert(!at.visited['9:556'])
+    assert.deepEqual([at.storySaveVersion,at.roomExploration.cellarRevision,at.roomExploration.outerWall],[11,4,4096])
+  }
+  assert.deepEqual(now.state.items,data.state.items)
+  rest(j,18,.7)
+  assert.equal(run(mode).begin().yaw,.7)
+  eraseSave(storage,mode)
+  assert(!run(mode).saved)
+  assert.equal(memory.get(source),old)
+  assert.equal(memory.get(source+'.backup'),'keep')
+}
+
 // Starting over uses a separate generation. No legacy bytes, backups, settings
 // or saves belonging to the other mode may change.
 memory.clear()

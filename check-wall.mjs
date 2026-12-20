@@ -472,7 +472,34 @@ function checkCellar(newRun,walk){
   assert(!j.travel(9,point(lip.zone.center),0).ok)
   assert(j.enter(point(m.zones.get(1).center),0).ok&&j.interact().rest)
   const anchor={...j.place}
-  // Never relocate an obsolete live state or rollback stair into a different room.
+  // A complete pre-rebuild pair moves to the chapel once. No rewards or
+  // progress bits are consumed, and a subsequent save on a stair stays there.
+  {
+    const old=JSON.parse(data[slot])
+    for(const at of [old.state,old.state.checkpoint])at.roomExploration.cellarRevision=3
+    const raw=JSON.stringify(old),memory={...data,[slot]:raw}
+    const moved=newRun(16,memory)
+    assert(moved.saved&&!moved.awakening&&!moved.error)
+    assert.equal(memory[slot],raw)
+    assert.deepEqual(moved.begin(),birth)
+    const now=JSON.parse(memory[slot])
+    assert.deepEqual(now.checkpoint,birth)
+    for(const at of [now.state,now.state.checkpoint]){
+      assert.deepEqual([at.zone,at.node,at.roomExploration.cellarRevision],[0,0,4])
+      assert.equal(at.roomExploration.outerWall,old.state.roomExploration.outerWall)
+    }
+    for(const key of ['lv','gold','items','equipment','souls','bosses','relics','roomWins','cleared','visited'])
+      assert.deepEqual(now.state[key],old.state[key],key)
+    const sluice=moved.area(0).curtain.sluice
+    assert(sluice.open&&moved.enter(point(sluice.trigger),0).ok)
+    through(moved)
+    const stair=moved.map.zones.get(8).cells.find(t=>t.step)
+    assert(moved.enter(point(stair),0).ok)
+    const spot=newRun(16,memory).begin()
+    assert(Math.hypot(spot.x-stair.x,spot.y-stair.h,spot.z-stair.z)<1e-6)
+    assert.equal(memory[slot+'.backup'],raw)
+  }
+  // A mixed live/checkpoint pair cannot be migrated safely.
   for(const checkpointOnly of [false,true]){
     const old=JSON.parse(data[slot])
     const at=checkpointOnly?old.state.checkpoint:old.state

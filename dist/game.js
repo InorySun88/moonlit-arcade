@@ -113,13 +113,13 @@ async function boot(){
   const saveKey=saveSlot(mode)
   const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,mode)
   addEventListener('storage',e=>{
-    if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
+    if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||trip.importing||e.newValue===null)))location.reload()
   })
-  addEventListener('pageshow',e=>{if(e.persisted&&storage&&trip.saved!==(storage.getItem(saveKey)!=null))location.reload()})
+  addEventListener('pageshow',e=>{if(e.persisted&&storage&&(trip.saved&&!trip.importing)!==(storage.getItem(saveKey)!=null))location.reload()})
   mount(origin)
   let fieldStrike=false,swingAt=-Infinity,fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex)
-  const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(scene,talk)
+  const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
   // The renderer has updated bone matrices before building the mirror list.
@@ -281,7 +281,8 @@ async function boot(){
     $('play').lastElementChild.textContent=trip.incompatible?txt('New game','开始新游戏'):
       trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
     $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible)
-    caption('campaignModeDetail',trip.incompatible?
+    caption('campaignModeDetail',trip.importing?
+      txt('Continue at the chapel · previous save kept','从沉钟葬堂继续 · 旧档保留'):trip.incompatible?
       txt('Incompatible save. Please start a new game.','此存档与新版不兼容，请开始新游戏。'):
       mode==='challenge'?txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
         txt('Full card library · separate save','完整卡库 · 独立存档'))

@@ -156,7 +156,7 @@ async function boot(){
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
   let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
-  let boom=1
+  let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
@@ -186,7 +186,7 @@ async function boot(){
       if([224,227,254,260].includes(entry?.id))pitch=.28
       if([86,87,92,93,270,302].includes(entry?.id))pitch=.19
     }
-    heading=PI-yaw;shoulder=.384;boom=1
+    heading=PI-yaw;shoulder=.384;boom=stairBoom=1;stairLift=0
     // These areas index furnishings during mount, after save validation.
     if(entry&&!entry.step&&(map.keep||map.archive||map.skybridge||map.vintage||map.area.id===1&&entry.zone)&&
       !map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
@@ -399,7 +399,138 @@ async function boot(){
     vista=null
     play.fieldUI()
   }
+  const stairLead=1.38,stairClearance=.30
+  // Check the authored footprint at the player's level, not an entire stair tile.
+  function flightAt(s,margin){
+    const x=player.x-s.x,z=player.z-s.z,along=x*s.dx+z*s.dz
+    return along>=-s.length-margin&&along<=margin&&Math.abs(x*s.dz-z*s.dx)<=s.width/2+margin&&
+      Math.abs(player.y-lerp(s.h,s.base,clamp(-along/s.length)))<=.27
+  }
+  function atFlight(tile,margin){
+    return tile?.step&&flightAt(tile.step,margin)||tile?.steps?.some(s=>flightAt(s,margin))
+  }
+  // Ease in over the lip, retaining the shoulder shot across short landings.
+  function flightFraction(s,x,z,eye,backY){
+    if(!flightAt(s,stairLead))return 1
+    const grade=(s.h-s.base)/s.length,axis=x*s.dx+z*s.dz,up=axis*grade
+    const px=player.x-s.x,pz=player.z-s.z,along=px*s.dx+pz*s.dz
+    const across=px*s.dz-pz*s.dx,half=s.width/2,side=Math.abs(across)
+    const blend=(1-fade(along,-.64,stairLead))*(1-fade(side,half-.20,half+.23))
+    const room=eye-player.y-stairClearance+grade*max(0,-s.length-along-.30)
+    const need=up+eye-backY
+    let t=up>0&&need>room?lerp(1,room/need,blend):1
+    // As the arm turns out across a low side, stay on this side of the rail
+    // rather than letting it expand behind the wall and retract all at once.
+    const drift=x*s.dz-z*s.dx,sign=Math.sign(drift)
+    const edge=sign?(sign*half-across)/drift:1
+    const run=along+edge*axis
+    if(edge>0&&edge<1&&run<=0&&run>=-s.length&&half-side<.90&&flightAt(s,.28)){
+      const ex=player.x+x*edge+s.dz*sign*.16,ez=player.z+z*edge-s.dx*sign*.16
+      const drop=s.h+run*grade-cameraFloor(ex,ez,player.y)
+      const sideways=axis<0?fade(Math.abs(drift),-.65*axis,-1.4*axis):1
+      const reserve=sideways*(1-fade(half-side,.45,.90))*fade(drop,.22,.58)
+      t=min(t,lerp(1,edge,reserve))
+    }
+    return t
+  }
+  function stairFraction(tile,x,z,eye,backY){
+    if(tile?.step)return flightFraction(tile.step,x,z,eye,backY)
+    let t=1
+    if(tile?.steps)for(const s of tile.steps)t=min(t,flightFraction(s,x,z,eye,backY))
+    return t
+  }
+  // Anticipate the solid deck just outside a stair rail before the camera reaches it.
+  function ledgeHeight(s,x,z,shoulder,face){
+    if(!flightAt(s,.29))return -Infinity
+    const px=x-s.x,pz=z-s.z,along=px*s.dx+pz*s.dz,across=px*s.dz-pz*s.dx
+    const gap=s.width/2-Math.abs(across)
+    if(gap>.92||gap<-.08||along>0||along<-s.length)return -Infinity
+    const margin=(gap+.08)*Math.sign(across),tx=x+s.dz*margin,tz=z-s.dx*margin
+    if(!map.at(tx,tz,player.y))return -Infinity
+    const plane=lerp(s.h,s.base,-along/s.length)
+    const rise=max(0,map.floor(tx,tz,false,player.y)-plane)
+    const level=plane+stairClearance+rise*(1-fade(gap,.04,.92))
+    if(shoulder===undefined)return level
+    // Keep the shoulders in view until solid ground is immediately beside the lens.
+    return min(level,lerp(shoulder,face,1-fade(gap,.02,.20)))
+  }
+  function sideHeight(tile,x,z,shoulder,face){
+    if(tile?.step)return ledgeHeight(tile.step,x,z,shoulder,face)
+    let y=-Infinity
+    if(tile?.steps)for(const s of tile.steps)y=max(y,ledgeHeight(s,x,z,shoulder,face))
+    return y
+  }
+  function cameraFloor(x,z,y){
+    return map.at(x,z,y)?map.floor(x,z,false,y):-Infinity
+  }
+  function frameStair(dt,here,front,rear,onFlight,pivot,sway,elevation){
+    const back=camera.position,eye=player.y+1.69+sway
+    const x=back.x-player.x,z=back.z-player.z
+    let t=min(stairFraction(here,x,z,eye,back.y),stairFraction(front,x,z,eye,back.y),stairFraction(rear,x,z,eye,back.y))
+    const framing=onFlight||t<1
+    if(!framing&&stairBoom>=.999&&stairLift<=.001){stairBoom=1;stairLift=0;return}
+    const side=(cx,cz,h,a)=>max(sideHeight(here,cx,cz,h,a),sideHeight(front,cx,cz,h,a),sideHeight(rear,cx,cz,h,a))
+    if(framing){
+      // Leave enough room for the upper body as the arm clears a raised side deck.
+      const tx=player.x+x*t,tz=player.z+z*t
+      const rise=max(cameraFloor(tx,tz,player.y)+stairClearance,side(tx,tz))-lerp(eye,back.y,t)
+      t=min(1,t+.9*clamp(rise-.045)/max(.15,Math.hypot(x,z)))
+    }
+    // Settle the distance in both directions; fit() still enforces real obstacles immediately.
+    stairBoom=lerp(stairBoom,t,response(dt,t<stairBoom?12:6))
+    const depth=max(0,z*cos(yaw)-x*sin(yaw))
+    const screen=Math.tan(camera.fov*PI/360)
+    // Translate the boom, not the chosen angle. A nearby ledge may only
+    // lift the view within its lower screen edge, including at narrow FOV.
+    const lowerRay=p=>depth*Math.tan(min(1.50,Math.atan(p*screen)-elevation))
+    const shoulders=lowerRay(.90),face=lowerRay(.98)
+    const height=(u,h,ray)=>max(lerp(eye,back.y,u),player.y+h+sway+ray*u)
+    const clear=(x,y,z)=>map.clear(x,z,.24,y-player.y,player.y)&&!events.blocks(x,z,pivot)
+    const cutaway=!clear(back.x,back.y,back.z)
+    function fit(u){
+      const px=player.x+x*u,pz=player.z+z*u,baseY=lerp(eye,back.y,u)
+      const floor=cameraFloor(px,pz,player.y)+stairClearance
+      const crown=height(u,1.66,face),shoulder=height(u,1.40,shoulders)
+      // Predict a raised side deck at this candidate only; don't carry a lift
+      // computed for another, blocked position to the final camera.
+      const solid=max(0,floor-baseY)
+      const target=framing?max(solid,side(px,pz,shoulder,crown)-baseY):0
+      const lift=lerp(stairLift,target,response(dt,target>stairLift?20:6))
+      let y=min(crown,baseY+min(lift,stairLift+7.2*dt))
+      // A high floor is not permission to teleport above it. If it can't be
+      // cleared this frame, find a nearer legal position instead.
+      if(framing&&floor<=baseY+stairLift+12.6*max(dt,1/60))y=max(y,floor)
+      const above=cameraFloor(px,pz,y+.28)
+      const cap=above>floor?min(crown,above-stairClearance):crown
+      y=min(y,cap)
+      if(y<floor-1e-6)return false
+      if(!cutaway&&!clear(px,y,pz)){
+        // Clear low rails without crossing them or collapsing the boom.
+        let lo=y,hi=min(cap,y+.36)
+        const raisedCap=cameraFloor(px,pz,hi+.28)
+        if(raisedCap>floor)hi=min(hi,raisedCap-stairClearance)
+        if(hi<=lo||!clear(px,hi,pz))return false
+        for(let i=0;i<4;i++){
+          const mid=(hi+lo)*.5
+          if(clear(px,mid,pz))hi=mid;else lo=mid
+        }
+        y=hi
+      }
+      stairLift=max(0,y-baseY)
+      back.set(px,y,pz)
+      return true
+    }
+    if(!fit(stairBoom)){
+      // Find the closest valid radius without crossing the ordinary boom limit.
+      const width=Math.hypot(x,z),at=stairBoom*width
+      for(let delta=.08;delta<width;delta+=.08){
+        if(at-delta>.4&&fit((at-delta)/width)){stairBoom=(at-delta)/width;break}
+        if(at+delta<=width&&fit((at+delta)/width)){stairBoom=(at+delta)/width;break}
+      }
+    }
+  }
   function frameCamera(dt){
+    if(view!=='walk'||portrait||vista){stairBoom=1;stairLift=0}
     const aspect=camera.aspect, mobile=aspect<=.91
     const bob=motion.checked?1:0
     let elevation
@@ -432,7 +563,11 @@ async function boot(){
       const grade=(dx,dz)=>(groundOffset(dx,dz,false)-groundOffset(-dx,-dz,false))/.5
       const cut=U.cutaway.value.set(grade(.25,0),.65,grade(0,.25))
       const ramp=-cut.dot(fwd)
-      if(ramp>0){
+      const here=!portrait&&map.at(player.x,player.z,player.y)
+      const dx=fwd.x*stairLead,dz=fwd.z*stairLead
+      const front=!portrait&&map.at(player.x+dx,player.z+dz,player.y),rear=!portrait&&map.at(player.x-dx,player.z-dz,player.y)
+      const stairs=atFlight(here,.28)||atFlight(front,.28)||atFlight(rear,.28)
+      if(ramp>0&&!stairs){
         const adjustment=max(0,arm+Math.atan(ramp))*(1-fade(pitch,.15,.64))
         arm-=adjustment
         elevation-=adjustment
@@ -457,6 +592,7 @@ async function boot(){
       if(map.curtain&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)*(1-fade(radius*amount,3.55,6.7))
       camera.position.copy(pivot).addScaledVector(path,amount)
       camera.position.y-=liftView*(1-fade(radius*amount,3.55,5.4))
+      if(!portrait&&!vista)frameStair(dt,here,front,rear,stairs,pivot,sway,elevation)
       // Both portrait modes can be zoomed. Ease out at full length or in profile.
       let gaze=clamp(wrap(PI-yaw-heading),-.38,.38)*.49,tilt=0
       if(portrait){

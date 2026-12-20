@@ -2,6 +2,8 @@
 
 [全城平面与立体方位](../castle-atlas.html)　·　[分层轮廓图](proposal/plan.html)　·　[路线关系](scheme.svg)　·　[实装平面](routes.svg)　·　[路线纵剖](structure.svg)　·　[场景与构件](study.png)　·　[施工坐标](construction.md)　·　[实机验收](acceptance.md)
 
+**北窖 101 间**　[五视图与实机画廊](five-views/index.html)　·　[逐室清单](five-views/coverage.md)　·　[陈设、通行与性能验收](five-views/acceptance.md)
+
 ![井沿栈道望向井心](review/wide.webp)
 
 南边收货，西边制桶，井口压榨，东边洗桶排水，北边装船。货车能穿过百味厅，整排酒桶中间留了转运道。人从压榨房往下走，在井沿能看到倾泻的酒液，绕到漏斗底才能碰到分流舌。地图沿房间的可走边缘描线，厅内不画格线，四排桶架、深井和洗槽留白。

@@ -1,3 +1,7 @@
+import {fire as glow,wood,metal as alloy} from './cellar-workshop.js'
+import {islands,fittings as hardware} from './cellar-islands.js'
+import {dining} from './cellar-banquet.js'
+import {supplies} from './cellar-supplies.js'
 import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,V,tube,join} from './geometry.js'
 import {front} from './outer-gate.js'
@@ -9,7 +13,7 @@ const blood=0x911939,ice=0x91d7f4
 const flame=new T.Color(4.2,1.19,.17),garnet=new T.Color(1.35,.027,.058)
 const glint=new T.Color(.28,1.31,1.68),amber=new T.Color(2.35,.87,.12)
 
-export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
+export function furnish({layout,put,kit,m,cube,plane,drum,disc,flame:fire,lanterns},service){
   const metal=m.bronze
 
   // A work island may occupy a four-bay corner, never a bay centre or
@@ -31,20 +35,39 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     for(const [g,mat,a,b,c,sx,sy,sz,tint,range=48,r=0,rx=0,rz=0] of parts)
       emit(g,mat,k*a,k*b,k*c,k*sx,k*sy,k*sz,tint,r,rx,rz,range)
     for(const y of lights)lanterns.push(V(x,zone.h+y*k,z))
+    const job=tasks.get(zone.id)
+    let top=h
+    if(job?.base===model){
+      const g=service.make('load '+zone.id,b=>job.draw(b,zone.id))
+      if(!g.boundingBox)g.computeBoundingBox()
+      emit(g,service.material,0,0,0,k,k,k,0xffffff,0,0,0,23)
+      top=Math.max(h,g.boundingBox.max.y)
+    }
     const side=Math.abs(sin(yaw))>.5
-    layout.block(x,z,k*(side?d:w),k*(side?w:d),h*k).layer=zone.h
+    const b=layout.block(x,z,k*(side?d:w),k*(side?w:d),top*k)
+    b.layer=zone.h
+    b.island=zone.id
   }
   function install(zone,items){
     const bays=new Map(),corners=[]
-    for(const t of zone.cells)if(!t.step&&(!t.open||zone.type==='祭坛'&&t.open==='rift'))bays.set(t.i*1024+t.j,t)
+    const landing=[9,17,27,30,53,59,73,85].includes(zone.id)
+    for(const t of zone.cells)if(!t.step&&(!t.open||landing||zone.type==='祭坛'&&t.open==='rift'))bays.set(t.i*1024+t.j,t)
     for(const [key,t] of bays){
       const {i,j}=t
       if(!(i%2||j%2)||!bays.has(key+1)||!bays.has(key+1024)||!bays.has(key+1025))continue
-      if(i===zone.i&&j===zone.j&&layout.vintage.devices.some(g=>g.id===zone.id))continue
+      // The control wheel sits 2.1 m east and south of its trigger.
+      // Northing grows towards -Z, so its corner starts one row south.
+      if(layout.vintage.devices.some(g=>g!==layout.vintage.tide&&g.trigger.id===zone.id&&
+        i===g.trigger.i&&j===g.trigger.j-1))continue
       // Reserve the camera arm behind the arrival views of the
       // receiving carts and distillery.
-      if((zone.id===1&&i===0&&j===7)||(zone.id===61&&i===38&&j===19))continue
+      if(zone.id===1&&(i===1&&j===9||i===0&&[5,7].includes(j)||i===-7&&j===7||i===2&&[7,9].includes(j)))continue
+      if(zone.id===0&&i===-1&&j===0)continue
+      if(zone.id===11&&(i===8&&j===89||i===6&&j===91))continue
+      if(zone.id===61&&i===38&&j===19)continue
       const di=i+.5-zone.i,dj=j+.5-zone.j
+      // Keep a clear view of the twin furnaces and the measuring tools.
+      if((landing||zone.id===24||zone.id===40)&&Math.abs(di)<1&&Math.abs(dj)<1)continue
       const yaw=Math.abs(di)>Math.abs(dj)?-Math.sign(di)*quarter:dj>0?0:PI
       corners.push({i,j,x:t.x+3.8,z:t.z-3.8,yaw})
     }
@@ -70,6 +93,10 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
       take(index,model,scale)
     }
   }
+  function detail(p,key,range=27,x=0,y=0,k=1){
+    const mesh=service.make('fitting '+key,hardware[key])
+    p(mesh,service.material,x,y,0,k,k,k,0xffffff,range)
+  }
   function foot(p,w,d,tint=ash){
     p(kit.plinth,m.edge,0,0,0,w,.24,d,tint,87)
     p(kit.plinth,metal,0,.24,0,w*.95,.062,d*.95,brass)
@@ -78,18 +105,26 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     foot(p,1.41,1.41,slate)
     p(kit.altar,m.trim,0,.3,0,1.33,.81,1.33,ivory,70)
     p(kit.basin,metal,0,1.2,0,1.11,1.18,1.11,brass,74)
-    p(disc,m.glow,0,2.18,0,1.19,1.19,1,amber,83,0,-quarter)
+    const embers=service.make('hearth embers',({part,tongue,pin,sphere})=>{
+      pin(0,2.21,0,1.163,.124,0xbc320d,glow)
+      for(let j=0;j<19;j++){
+        const a=j*2.4,x=sin(a),z=cos(a),r=Math.sqrt(j/19)
+        const h=1.767-r+.306*sin(a*4.343)
+        sphere(x*r,2.298,z*r,.274,.237,.246,j%2?0x2b1921:0x62291a)
+        part(tongue,x*r*.773,2.343,z*r*.773,.297,h,.318,j%3?0xec4313:0xe58629,glow,.114*x,0,a)
+      }
+    })
+    p(embers,service.material,0,0,0,1,1,1,0xffffff,75)
     for(let j=0;j<12;j++){
       const a=j*tau/12,s=sin(a),c=cos(a)
       p(kit.grilleSpike,metal,s*1.18,2.86,c*1.18,1,1.58,1,gold,47,a,PI)
-      p(fire,m.flame,s*.82,2.61,c*.82,.32,.31+.08*cos(a*5),.32,flame,75)
     }
-    p(fire,m.flame,0,3.14,0,.74,.98,.74,flame,94)
     p.light(2.9)
     return [1.43,1.43,2.89]
   }
   const lid=new T.CylinderGeometry(1,1,1,14,1,false,0,PI).rotateZ(quarter)
   function coffer(p){
+    detail(p,'coffer')
     foot(p,1.81,1.21)
     p(kit.slab,m.plain,0,.91,0,3.22,1.22,1.93,ebony,64)
     p(lid,m.plain,0,1.52,0,3.26,.988,.988,blood,62)
@@ -103,8 +138,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     for(const s of sides)p(kit.link,metal,s*1.653,1.158,0,.542,.53,.71,gold,32,quarter)
     return [1.82,1.25,2.57]
   }
-  const barrel=new T.LatheGeometry([[-1.32,.882],[-.95,.931],[0,1],[.95,.931],[1.32,.882]]
-    .map(([z,r])=>new T.Vector2(r,z)),16).rotateX(quarter)
+  const barrel=service.make('fitting barrel',hardware.barrel)
   const hoops=join(sides.flatMap(s=>[[1.28,.916],[.66,.998]].map(([z,r])=>
     new T.CylinderGeometry(r,r,.157,16,1,true).rotateX(quarter).translate(0,0,z*s))))
   const staves=join(Array.from({length:16},(_,i)=>{
@@ -113,7 +147,8 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
   }))
   const tap=tube([[0,-.31,1.35],[0,-.31,1.61],[0,-.38,1.722],[0,-.51,1.722]],.064)
   function cask(p,x,y,k,open){
-    p(barrel,m.plain,x,y,0,k,k,k,oak,77)
+    detail(p,'cask',25,x,y,k)
+    p(barrel,service.material,x,y,0,k,k,k,0xffffff,77)
     p(staves,m.plain,x,y,0,k,k,k,ink,29)
     p(hoops,metal,x,y,0,k,k,k,iron,63)
     for(const s of sides){
@@ -137,6 +172,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     }
   }
   function tun(p){
+    detail(p,'cradle',22)
     foot(p,1.92,2.31,slate)
     for(const x of [-1.19,1.19])p(kit.slab,m.plain,x,.678,0,.561,1.21,3.98,ebony)
     cask(p,0,1.96,1.52,true)
@@ -144,6 +180,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return [1.93,2.81,3.5]
   }
   function rack(p){
+    detail(p,'rack',22)
     foot(p,2.523,1.62,ash)
     for(const x of [-2.32,0,2.32]){
       p(kit.slab,m.edge,x,2.586,0,.306,4.65,3,ash,72)
@@ -160,9 +197,8 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     }
     return [2.63,1.79,6.13]
   }
-  const bottle=new T.LatheGeometry([[.178,0],[.193,.041],[.193,.437],[.089,.613],[.088,.812]]
-    .map(([r,y])=>new T.Vector2(r,y)),7)
   function cabinet(p){
+    detail(p,'cellar',41)
     foot(p,2.44,1.25)
     for(const x of [-2.1,2.1]){
       p(kit.column,m.trim,x,.3,0,.65,1.17,.65,ivory,83)
@@ -176,16 +212,12 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     for(let row=0;row<3;row++){
       const y=.48+.96*row
       p(kit.slab,metal,0,y,.827,3.7,.132,.706,brass,59)
-      for(let j=-3;j<=3;j++){
-        const x=.51*j
-        p(bottle,m.plain,x,y+.065,.878,1,1,1,row===1?peacock:blood,37)
-        p(drum,metal,x,y+.846,.878,.112,.118,.112,gold,29)
-      }
     }
     p(kit.spire,metal,0,6.44,0,.528,.571,.528,gold)
     return [2.6,1.26,7.49]
   }
   function wax(p){
+    detail(p,'candleRack',30)
     foot(p,2.13,1.37)
     for(const y of [1.24,2.29,3.34]){
       const z=(2.29-y)*.714
@@ -203,6 +235,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
   }
   const coil=tube(Array.from({length:65},(_,i)=>[sin(i*PI/8),i/64,cos(i*PI/8)]),.052,6,96)
   function press(p,wine=false){
+    detail(p,'press')
     foot(p,2.284,1.97)
     p(kit.basin,metal,0,.309,0,1.39,1.76,1.39,bronze,71)
     p(disc,m.plain,0,wine?1.948:1.797,0,1.48,1.48,1,wine?blood:ivory,52,0,-quarter)
@@ -227,6 +260,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     [1.774,6.34,0],[2.147,5.87,0],[2.147,5.12,0]],.171,9,20)
   const outlet=tube([[1.361,1.34,.803],[1.361,1.19,.806],[1.361,.982,1.18],[1.361,.791,1.314]],.095)
   function alembic(p){
+    detail(p,'retort',30)
     foot(p,2.65,1.86,slate)
     p(kit.gunBase,m.trim,-.74,.289,0,1.34,1.45,1.34,ash,89)
     p(drum,m.glow,-.74,1.541,0,1.219,.265,1.219,amber,74)
@@ -253,6 +287,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
   const siphon=tube([[-1.764,.71,0],[-1.764,4.573,0],[-1.71,5.26,0],[-1.35,5.94,0],
     [0,6.657,0],[1.35,5.94,0],[1.71,5.26,0],[1.764,2.321,0]],.52,10,26)
   function pipe(p){
+    detail(p,'pipe')
     foot(p,2.684,1.39,slate)
     p(siphon,metal,0,0,0,1,1,1,peacock,81)
     p(kit.gunBase,metal,-1.764,.302,0,.82,1.33,.82,bronze,70)
@@ -271,6 +306,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
   }
   const screen=join(Array.from({length:14},(_,i)=>cube.clone().scale(.137,.119,2.82).translate((i-6.5)*.317,0,0)))
   function filter(p){
+    detail(p,'screen')
     foot(p,2.579,1.96,slate)
     p(cube,m.tide,0,.44,0,4.8,.248,3.613,glint,61)
     p(screen,metal,0,.628,0,1,1,1,iron,64)
@@ -286,6 +322,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     .map(([r,y])=>new T.Vector2(r,y)),5).toNonIndexed()
   crystal.computeVertexNormals()
   function frost(p){
+    detail(p,'floes')
     foot(p,2.219,1.98,0x7999ae)
     for(let j=0;j<12;j++){
       const a=j*2.4,r=.49*Math.sqrt(j),h=6.613-r*2.41+sin(11*a)*1.142,w=.623-r*.213
@@ -299,6 +336,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
   // processional cup its own instance group to keep the silhouette.
   const greatCup=kit.cup.clone()
   function chalice(p){
+    detail(p,'chalice',22)
     foot(p,1.82,1.82)
     p(kit.altar,m.trim,0,.301,0,1.834,1.256,1.834,ivory,68)
     p(greatCup,metal,0,1.739,0,6.59,5.98,6.59,gold,83)
@@ -310,6 +348,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return [1.91,1.82,5.83]
   }
   function banquet(p){
+    detail(p,'vintage')
     for(const x of [-1.634,1.634])p(kit.altar,m.edge,x,0,0,.95,.964,.95,slate)
     p(kit.slab,m.trim,0,1.149,0,4.968,.215,1.862,ivory,64)
     p(cube,m.plain,0,1.276,0,2.524,.038,1.89,blood)
@@ -327,6 +366,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return [2.49,.95,2.76]
   }
   function crest(p){
+    detail(p,'reverse',51)
     foot(p,3.73,1.28,slate)
     p(kit.altar,m.trim,0,.29,0,2.77,1.69,1.52,ivory)
     p(kit.ogive,m.plain,0,1.38,-.26,2.11,5.79,.46,blood,66)
@@ -355,7 +395,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     foot(p,2.23,1.14,iron)
     p(kit.slab,m.edge,0,.76,0,3.29,.95,1.71,slate)
     p(kit.slab,metal,0,1.24,0,3.41,.16,1.87,brass)
-    p(kit.pennon,m.cloth,0,.52,-.59,1.81,5.97,1.92,0xb51030,77)
+    detail(p,'harness',62)
     p(kit.crownMark,metal,0,4.93,-.51,1.01,.95,.18,gold)
     p(kit.cuirass,metal,0,1.32,.15,.41,.428,.292,ash)
     p(kit.breastplate,metal,0,2.19,.219,.394,.458,.333,brass)
@@ -398,6 +438,15 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
       }
       return join(pieces)
     })
+    const pier=service.make('fitting pier',hardware.pier)
+    const endPier=service.make('fitting end pier',b=>hardware.pier(b,true))
+    const beam=service.make('bonded beam',({box})=>{
+      for(let j=0;j<10;j++)box(0,0,(j-4.5)*7.536,.58,.55,7.536,j%2?oak:0x793a1c)
+      for(const s of sides)box(0,s*.204,0,.608,.046,75.36,brass,alloy)
+    })
+    const head=service.make('bonded cask',({part})=>{
+      for(const [i,g] of planks.entries())part(g,0,0,.031,1,1,1,[0xb5723a,0x93401c,0xad572b][i],wood)
+    })
     const rim=new T.TorusGeometry(2.476,.138,5,32)
     const wheel=new T.TorusGeometry(.456,.051,5,21)
     const stud=new T.CylinderGeometry(.056,.056,.078,6)
@@ -433,15 +482,14 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
       for(const y of [1.03,7.44,13.82]){
         p(cube,m.plain,0,y,0,2*w-.57,.49,75.36,ebony,0,0,0,159)
         for(const s of sides)
-          p(cube,m.plain,s*(w-.44),y,0,.58,.55,75.36,oak,0,0,0,110)
+          service.draw(p,beam,s*(w-.44),y,0,1,1,1,110)
       }
       for(let j=-5;j<=5;j++){
         const v=j*7.46
         for(const s of sides){
           const u=s*(w-.67)
-          p(cube,m.plain,u,7.39,v,.84,13.29,.64,oak,0,0,0,134)
-          for(const y of [1.06,6.91,7.94,13.74])
-            p(cube,metal,u,y,v,.971,.37,.746,iron,0,0,0,68)
+          // The two end frames have cross braces in the other plane.
+          service.draw(p,Math.abs(j)<5?pier:endPier,u,0,v,1,1,1,134,0xffffff,s*quarter)
         }
         if(j===5)break
         const station=v+3.73
@@ -449,14 +497,14 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
           for(const s of sides){
             const mid=single?0:s*(w*.5-.137),end=mid+s*length/2
             if(!single||s===1){
-              p(barrel,m.plain,mid,y,station,2.92,2.92,length/2.64,j%3===0?0x814327:oak,quarter,0,0,129)
+              p(barrel,service.material,mid,y,station,2.92,2.92,length/2.64,j%3===0?0xdeb5ad:0xffffff,quarter,0,0,129)
               p(hoops,metal,mid,y,station,2.931,2.931,length/2.64,iron,quarter,0,0,102)
               p(staves,m.plain,mid,y,station,2.94,2.94,length/2.64,ink,quarter,0,0,42)
               for(const r of sides)p(cube,m.plain,mid,y-2.42,station+r*1.71,length,1.19,.78,ebony,0,0,0,87)
             }
             const q=front(put,x+end,h+y,z+station,s*quarter)
             q(disc,m.plain,0,0,0,2.589,2.589,1,ink,0,0,0,134)
-            for(const [i,g] of planks.entries())q(g,m.plain,0,0,.031,1,1,1,[0xac6536,0x814127,0x955531][(i+j+6)%3],0,0,0,134)
+            service.draw(q,head,0,0,0,1,1,1,134,[0xffffff,0xd8c5ba,0xf5dac2][(j+6)%3])
             q(rim,metal,0,0,.094,1,1,1,brass,0,0,0,103)
             q(bolts,metal,0,0,.192,1,1,1,iron,0,0,0,42)
             for(const a of sides){
@@ -537,6 +585,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return [1.918,.962,3.24]
   }
   function iceRack(p){
+    detail(p,'coldStore',75)
     // The warmer part of the ice house holds cut blocks on raised slats,
     // separated by dry battens. Frost gathers on the drip edge above.
     for(const s of sides){
@@ -551,7 +600,6 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
       for(let row=0;row<2;row++){
         for(const s of sides){
           const x=s*.93
-          p(kit.slab,m.edge,x,y+.601+.952*row,0,1.768,.853,1.984,row?ice:0x7ca5bf,75)
           for(const j of sides)p(cube,m.plain,x+.534*j,y+1.074+.952*row,0,.113,.106,2.092,ebony)
         }
       }
@@ -563,6 +611,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return [2.39,1.39,5.56]
   }
   function winch(p){
+    detail(p,'tackle')
     foot(p,2.31,1.53,slate)
     for(const s of sides){
       p(cube,m.plain,s*2.011,3.487,0,.42,6.44,.62,ebony,77)
@@ -573,7 +622,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     }
     p(cube,m.plain,0,6.611,0,4.66,.414,.687,oak,78)
     p(drum,metal,0,3.536,0,1.011,2.81,1.011,iron,63,0,0,quarter)
-    p(barrel,m.plain,0,3.539,0,1.054,1.054,1.106,oak,74,quarter)
+    p(barrel,service.material,0,3.539,0,1.054,1.054,1.106,0xffffff,74,quarter)
     for(const s of sides){
       p(disc,m.plain,s*1.462,3.539,0,.932,.932,1,ebony,62,s*quarter)
       p(cube,m.plain,s*.765,2.488,0,.154,.147,2.22,oak)
@@ -582,6 +631,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return [2.34,1.54,6.84]
   }
   function trolley(p){
+    detail(p,'trolley',22)
     // Two iron-shod wheels with oak spokes, an axle, a foot and two
     // handles at waist height. Side rails keep the load on the bed.
     p(cube,m.plain,0,.795,-.857,1.56,.154,2.324,oak)
@@ -597,7 +647,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
       for(const v of [-1.836,.131])p(cube,metal,s*.816,1.01,v,.091,.61,.125,brass)
     }
     for(const u of [-1.39,-.372]){
-      p(barrel,m.plain,0,1.378,u,.49,.49,.54,oak,59,quarter)
+      p(barrel,service.material,0,1.378,u,.49,.49,.54,0xffffff,59,quarter)
       p(hoops,metal,0,1.378,u,.494,.494,.54,iron,54,quarter)
       p(staves,m.plain,0,1.378,u,.494,.494,.54,ebony,26,quarter)
       for(const s of sides){
@@ -610,11 +660,7 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return [1.11,2.44,1.87]
   }
   function boards(p){
-    for(const x of [-1.51,1.51])p(cube,m.plain,x,.118,0,.207,.236,2.4,ebony)
-    for(let j=0;j<6;j++){
-      for(let i=-2;i<=2;i++)p(cube,m.plain,.08*sin(i+j),.312+j*.158,.411*i,4.1+.31*cos(i-j),.148,.392,(i+j)%2?oak:0xbb8351)
-    }
-    for(const x of [-1.51,1.51])p(cube,metal,x,.706,0,.129,.964,2.09,iron)
+    detail(p,'planks',58)
     return [2.31,1.21,1.19]
   }
   function cooper(p){
@@ -626,63 +672,289 @@ export function furnish({layout,put,kit,m,cube,drum,disc,flame:fire,lanterns}){
     return [2.31,1.21,1.61]
   }
 
+  // Loose stone, the hoops awaiting inspection and the horizontal air
+  // intake stay below the three views across the city.
+  function remnants(p){
+    foot(p,2.12,1.061)
+    for(const s of sides){
+      const h=s<0?2.816:1.631,x=s*1.203
+      p(kit.clusteredPier,m.edge,x,.29,0,.373,h,.369,ash,61)
+      for(const y of [.316,h+.231])p(kit.abacus,metal,x,y,0,.446,.159,.434,bronze,31)
+      p(kit.slab,m.edge,x*.49,.524,.391,.894,.429,.636,s<0?slate:ash,43,0,0,s*.177)
+      p(kit.garnet,m.glow,.497*s,.718,.356,.181,.55,.196,glint,24)
+    }
+    p(kit.slit,m.glass,-1.216,1.619,0,.63,1.827,.084,ice,38,0,0,-.617)
+    p(kit.giltRib,metal,-1.217,1.647,.106,.682,1.864,.16,brass,42,0,0,-.617)
+    return [2.13,1.08,3.534]
+  }
+  function hoopStand(p){
+    foot(p,1.761,1.141,slate)
+    for(const s of sides){
+      p(cube,m.plain,s*1.458,1.369,0,.191,2.191,.519,oak)
+      p(cube,metal,s*1.461,1.189,0,.269,.134,1.681,brass)
+    }
+    for(let j=-1;j<=1;j++){
+      p(kit.dialRim,metal,0,1.661,.457*j,1.283,1.283,2.051,j?bronze:brass,40)
+      p(kit.dialRim,metal,0,1.662,.457*j,1.167,1.167,.91,iron,25)
+    }
+    p(cube,m.plain,0,.411,0,3.199,.249,1.696,ebony)
+    return [1.766,1.142,3.028]
+  }
+  function draft(p){
+    foot(p,1.99,1.989,slate)
+    p(drum,metal,0,.582,0,1.804,.578,1.804,iron,51)
+    p(drum,m.plain,0,.881,0,1.663,.072,1.663,ink,52)
+    p(kit.dialRim,metal,0,.929,0,1.748,1.748,1.61,brass,43,0,quarter)
+    p(kit.dialRim,m.glow,0,.928,0,1.442,1.442,.49,glint,31,0,quarter)
+    for(let j=0;j<9;j++){
+      const r=tau*j/9
+      p(kit.slab,metal,.916*sin(r),1.027,.916*cos(r),.476,.112,1.232,silver,37,r+.325,0,.191)
+    }
+    p(drum,metal,0,1.123,0,.38,.294,.38,brass)
+    p(kit.star,metal,0,1.282,0,.243,.321,.063,gold,24,0,-quarter)
+    return [1.99,1.991,1.3]
+  }
+
   // Deliberate material flow from the delivery dock through the weigh
   // station, the press and the cooper's yard to the bonded store.
+  function supper(p){
+    p(service.make('supper',dining.tea),service.material,0,0,0,1,1,1,0xffffff,32)
+    p.light(2.14)
+    return [2.47,2.47,2.281]
+  }
+  function sweets(p){
+    p(service.make('buffet',dining.buffet),service.material,0,0,0,1,1,1,0xffffff,43)
+    p.light(2.57)
+    return [1.94,1.94,4.81]
+  }
+  // Derive collision extents from the assembled stock, including the
+  // pulled-out chairs, tablecloths and the handles on the amphorae.
+  function item(name,model){
+    return p=>{
+      const g=service.make('island '+name,model)
+      g.computeBoundingBox()
+      const {min,max}=g.boundingBox
+      p(g,service.material,0,0,0,1,1,1,0xffffff,29)
+      return [Math.max(max.x,-min.x),Math.max(max.z,-min.z),max.y]
+    }
+  }
+  const {accounts,books,meal,tasting,samples,sewing,fittings,wicks,instruments,tools,salt,sand,
+    charcoal,grapes,ice:cutIce,stone,fish,corks,jars,timber,reels,bottles,screens,
+    corvid,iceWell,corkWell,blindWell,cooling,intake,siphon:siphonWell,former}=
+    Object.fromEntries(Object.entries(islands).map(([k,v])=>[k,item(k,v)]))
   const work={
     0:[[-1,2,trolley,1,PI],[2,1,boards,.95],[-3,2,tun,.71,quarter],[1,3,tun,.66]],
-    1:[[-1,8,trolley,1,0],[-2,9,winch,.86,quarter],[-1,6,trolley,1,PI],[1,6,trolley,1,0],[-3,6,boards,1],[3,6,tun,.74],
-       [-6,5,trolley,1,quarter],[-5,7,tun,.72],[-3,8,scaleBench,1],[2,9,banquet,.82],
-       [-4,9,winch,.91,quarter],[5,9,trolley,1,quarter],[6,9,boards,.87]],
-    2:[[-1,12,banquet,.81,quarter],[1,12,banquet,.81,-quarter],[-1,14,banquet,.81,quarter],[1,14,banquet,.81,-quarter]],
+    1:[[-1,8,sweets,1,0],[-2,9,supper,1,quarter],[-1,6,supper,1,PI],[1,6,trolley,1,0],[-3,6,meal,1],[3,6,supper,1],
+       [-6,5,trolley,1,quarter],[-5,7,tun,.72],[-3,8,tasting,1],[4,9,supper,1],
+       [-4,9,meal,.98,quarter],[5,9,trolley,1,quarter],[6,9,grapes,.87]],
+    2:[[-1,12,accounts,1,quarter],[1,12,accounts,1,-quarter],[-1,13,books,1,quarter],[1,13,books,1,-quarter],
+       [-1,14,accounts,1,quarter],[1,14,accounts,1,-quarter]],
     8:[[-4,23,winePress,1,PI],[-2,23,winePress,1,PI],[1,23,winePress,1,PI],[3,23,winePress,1,PI],
        [-4,25,tun,.78],[-2,25,trolley,.95,-quarter],[1,25,trolley,.95,quarter],[3,25,tun,.78],[5,25,winePress,.98,PI]],
+    30:[[-46,51,former,.96,0]],
+    37:[[-49,60,corvid,1,0]],
     35:[[-35,17,boards,1],[-35,19,staving,1],[-35,21,cooper,1],[-35,23,boards,1],
         [-31,18,trolley,1,PI],[-31,20,tun,.75],[-31,22,staving,1],[-31,24,tun,.75],[-33,23,press,.9]],
     42:[[-35,81,cabinet,.98,quarter],[-35,83,cabinet,.98,quarter],[-35,85,cabinet,.98,quarter],
         [-35,87,cabinet,.98,quarter],[-35,89,cabinet,.98,quarter],[-31,81,cabinet,.98,-quarter],
         [-31,83,cabinet,.98,-quarter],[-31,85,cabinet,.98,-quarter],[-31,87,cabinet,.98,-quarter],
-        [-31,89,cabinet,.98,-quarter],[-33,89,crest,.52,0]],
+        [-31,89,cabinet,.98,-quarter],[-33,89,crest,.52,0],[-33,87,accounts,1,quarter],[-33,84,tasting,1,quarter],[-33,82,accounts,1,quarter]],
+    58:[[47,9,cooling,.98,quarter],[47,7,cooling,.98,quarter]],
     66:[[25,61,filter,.98],[24,61,pipe,.94,quarter],[23,61,filter,.99],[23,59,filter,.97],[23,60,filter,.94]],
+    72:[[39,61,siphonWell,.99,quarter]],
+    73:[[13,75,intake,.94],[13,76,intake,.94],[13,77,intake,.94]],
+    75:[[50,33,iceWell,.99,0],[51,33,cutIce,.9],[51,32,brazier,.72]],
     77:[[39,33,iceRack,1,quarter],[39,35,frost,.92],[39,31,iceRack,.98,quarter],
         [41,31,trolley,.94,0],[41,29,iceRack,.97,quarter]],
+    84:[[17,70,blindWell,1,-quarter]],
+    89:[[33,18,corkWell,.98,0]],
     94:[[-33,72,winch,1,0],[-32,73,winch,.97,0],[-31,71,trolley,1,-quarter],[-35,73,tun,.78]],
     91:[[-37,29,trolley,1,0],[-32,29,trolley,1,-quarter],[-28,29,boards,.9],[-31,43,trolley,.92]],
     95:[[-17,5,trolley,1,quarter],[-15,5,trolley,1,quarter],[-12,5,boards,.84],[-10,5,tun,.73]]
   }
   const stock={
-    0:[tun,cooper],1:[banquet,banquet,tun,tun,cooper,rack,cabinet],
-    2:[scaleBench,mantle,trolley,scaleBench],4:[mantle,mantle,mantle,mantle,wax,wax,chalice],
-    5:[banquet,mantle],8:[filter,boards,tun],10:[rack,banquet,banquet],11:[chalice,chalice],
-    12:[brazier,pipe,pipe,tun],13:[pipe,pipe,filter,filter,pipe,pipe],14:[winch,filter,winch,tun,boards,trolley],
-    15:[pipe,pipe,filter],16:[banquet],18:[wax,wax,wax,boards],19:[tun],
-
-    20:[wax,wax,wax,wax,press,wax,boards,wax],21:[press,press,wax,wax,wax],22:[wax,press,wax,press,wax,wax],
-    23:[press,tun,cooper,staving,boards],24:[tun,rack,tun,rack,staving,trolley,boards],25:[brazier,brazier,rack,rack,tun],26:[tun],
-    28:[banquet],29:[winch,rack,trolley,winch],31:[press,press,tun],32:[boards,cooper,boards,boards,trolley,staving],33:[rack,rack,tun,press],
-    34:[tun],35:[trolley,boards,cooper],36:[tun],37:[wax,mantle,wax],38:[brazier,cabinet,wax],
-    39:[rack,rack,cabinet,rack,rack,cabinet,press],40:[cabinet,mantle],41:[banquet,banquet,scaleBench,trolley,tun,banquet],
-    42:[chalice,chalice,banquet,cabinet,tun,tun],
-    43:[cabinet,cabinet],44:[cabinet,frost],45:[cabinet,press],46:[banquet,mantle,scaleBench,banquet],
-    47:[cabinet,cabinet],49:[mantle],
-
-    50:[filter,rack,filter],51:[tun,tun,filter,pipe,filter,chalice],52:[pipe,pipe],
-    54:[filter],55:[tun,filter,filter,boards,trolley,filter],56:[brazier,brazier,alembic,alembic,pipe],
-    57:[alembic,alembic,brazier,brazier,alembic,alembic,pipe,pipe],58:[pipe,pipe,filter,filter,pipe],60:[alembic],
-    61:[alembic,alembic,alembic,alembic,pipe,pipe,tun],62:[alembic,brazier],
-    63:[pipe,pipe,alembic,alembic],64:[pipe,pipe],65:[pipe,pipe,pipe,filter],66:[filter,filter,pipe,pipe,filter],
-    67:[filter,filter,pipe],68:[filter],69:[pipe,alembic],70:[frost,boards,frost],71:[pipe],
-    72:[pipe,pipe,pipe,pipe,filter,filter],75:[frost,winch,iceRack,frost],76:[frost],
-    77:[frost,frost,frost,iceRack,frost],78:[frost,pipe,cabinet,frost],79:[frost,frost,pipe,winch],
-    80:[frost,iceRack,frost,pipe],81:[tun,filter],82:[filter,pipe],83:[rack,tun,trolley,winch,boards],84:[filter],
-    86:[frost,frost,filter],87:[filter],88:[filter],89:[tun],90:[rack,tun],
-    91:[cooper,tun,trolley],92:[tun,rack],93:[brazier],
-    94:[tun,tun,rack,rack,winch,winch,trolley],95:[trolley],97:[chalice],98:[press,boards,cooper,staving],99:[tun,rack,tun],100:[pipe,cabinet,wax,cabinet]
+    0:[tun,cooper,winch,boards,reels,bottles],
+    1:[banquet,banquet,tun,tun,bottles,rack,cabinet,cabinet,banquet,banquet,meal,tasting,supper,grapes,meal,bottles,supper,tasting,grapes],
+    2:[scaleBench,mantle,trolley,scaleBench,bottles,cabinet,books,accounts,tasting,books],
+    3:[winch,boards,cooper,reels],
+    4:[mantle,mantle,mantle,mantle,wax,wax,chalice,banquet,crest,banquet,crest,sewing,books,sewing,accounts,sewing,reels,meal,sewing],
+    5:[banquet,instruments,wax,scaleBench,books,instruments],
+    7:[winch,boards,trolley,books,reels,tools,meal],
+    8:[filter,grapes,tun,cooper,trolley,grapes,jars,grapes,bottles],
+    9:[filter,staving,jars,reels],
+    10:[rack,banquet,banquet,cabinet,filter,trolley,screens,tasting,bottles,screens,tasting],
+    11:[chalice,chalice,grapes,wax,wax,banquet,jars,tasting,grapes,samples,jars,bottles],
+    12:[brazier,pipe,pipe,tun,winch,brazier,boards,instruments,samples,fittings,timber,meal,charcoal],
+    13:[pipe,pipe,filter,filter,pipe,pipe,alembic,winch,filter,fittings,samples,tools,bottles,jars],
+    14:[winch,filter,winch,tun,boards,trolley,staving,rack,reels,books,tools,timber,reels],
+    15:[pipe,pipe,filter,winch,boards,fittings,tools,reels,books],
+    16:[banquet,scaleBench,wax,accounts,books,meal],
+    17:[reels],
+    18:[wax,wax,wax,boards,mantle,banquet,wicks,tools,wicks],
+    19:[tun,rack,cooper,jars,samples,jars],
+    20:[wax,wax,wax,wax,press,wax,boards,wax,mantle,press,trolley,wicks,tools,wicks,jars,bottles,wicks,books,wicks],
+    21:[press,press,wax,wax,wax,brazier,iceRack,cutIce,wicks,jars,tools],
+    22:[wax,press,wax,press,wax,wax,scaleBench,boards,banquet,wicks,sewing,jars,wicks,samples],
+    23:[press,tun,cooper,staving,boards,brazier,press,boards,timber,tools,jars,timber,samples],
+    24:[tun,rack,tun,rack,staving,trolley,boards,brazier,cooper,charcoal,tools,timber,cooper,charcoal,timber,staving],
+    25:[brazier,brazier,rack,rack,tun,staving,boards,brazier,timber,tools,charcoal,fittings,timber,cooper],
+    26:[tun,sewing,books,sewing],
+    27:[remnants,brazier,boards,remnants,wax,cabinet,brazier,scaleBench,books,tools,tasting,bottles],
+    28:[banquet,wax,tasting,tools],
+    29:[winch,rack,trolley,winch,boards,cooper,reels,tools,reels,fittings],
+    30:[hoopStand,cooper,boards,staving,hoopStand,trolley,scaleBench,cooper,reels,tools,fittings,boards],
+    31:[press,press,tun,wax,banquet,wicks,books,bottles],
+    32:[boards,cooper,boards,boards,trolley,staving,staving,winch,hoopStand,timber,tools,fittings,reels,tools,cooper,staving],
+    33:[rack,rack,tun,press,staving,cooper,tools,fittings,charcoal,tools,boards],
+    34:[tun,boards,cooper,timber,tools,jars],
+    35:[trolley,boards,cooper,winch,staving,tools,hoopStand,fittings,timber,tools,staving,cooper],
+    36:[tun,scaleBench,books,tools],
+    37:[wax,mantle,wax,chalice,jars,reels,tools,samples,books],
+    38:[brazier,cabinet,wax,press,scaleBench,boards,tools,charcoal,books,fittings,bottles,tools,samples],
+    39:[rack,rack,cabinet,rack,rack,cabinet,press,scaleBench,banquet,tun,trolley,accounts,bottles,tasting,books,corks,bottles,tasting,books],
+    40:[cabinet,mantle,scaleBench,banquet,books,tools,samples],
+    41:[banquet,banquet,scaleBench,trolley,tun,banquet,cabinet,cooper,tasting,bottles,accounts,tasting,corks,bottles],
+    42:[chalice,chalice,banquet,cabinet,tun,tun,mantle,mantle,scaleBench,tasting,supper,bottles,books,banquet,tasting,supper,bottles,accounts,meal],
+    43:[cabinet,cabinet,press,corks,books,bottles,wicks],
+    44:[cabinet,frost,iceRack,banquet,cutIce,bottles,tasting,cutIce],
+    45:[cabinet,press,staving,cooper,tools,fittings,books,corks],
+    46:[banquet,mantle,scaleBench,banquet,chalice,banquet,wax,tasting,bottles,meal,grapes,tasting],
+    47:[cabinet,cabinet,banquet,mantle,tasting,grapes,bottles,meal],
+    48:[winch,trolley,cooper,boards,reels,fittings,tools],
+    49:[tools,press,fittings,books],
+    50:[filter,rack,filter,cabinet,scaleBench,screens,samples,sand,meal,screens,jars],
+    51:[tun,tun,filter,pipe,filter,chalice,rack,cooper,jars,bottles,reels,jars,screens,jars,tools],
+    52:[pipe,pipe,filter,alembic,jars,fittings],
+    53:[filter,cooper,boards,filter,reels,fittings],
+    54:[filter,trolley,screens,sand,jars],
+    55:[tun,filter,filter,boards,trolley,filter,scaleBench,boards,salt,tools,jars,salt,screens,salt,books],
+    56:[brazier,brazier,alembic,alembic,pipe,brazier,pipe,charcoal,tools,samples,timber,fittings],
+    57:[alembic,alembic,brazier,brazier,alembic,alembic,pipe,pipe,winch,filter,boards,alembic,charcoal,jars,timber,samples,tools,fittings,charcoal,bottles],
+    58:[pipe,pipe,filter,filter,pipe,winch,iceRack,alembic,cutIce,samples,fittings,tools,jars,cutIce],
+    59:[draft,boards,draft,banquet,scaleBench,cooper,draft,trolley,staving,reels,fittings,books,tools,timber,reels],
+    60:[alembic,filter,pipe,samples,bottles],
+    61:[alembic,alembic,alembic,alembic,pipe,pipe,tun,cabinet,scaleBench,samples,jars,bottles,tools],
+    62:[alembic,brazier,alembic,jars,tasting,charcoal,samples,jars,bottles],
+    63:[pipe,pipe,alembic,alembic,filter,alembic,fittings,samples,bottles],
+    64:[pipe,pipe,winch,jars,reels],
+    65:[pipe,pipe,pipe,filter,brazier,reels,fittings,tools,books],
+    66:[filter,filter,pipe,pipe,filter,cooper,trolley,screens,sand,samples,screens,jars,screens,sand],
+    67:[filter,filter,pipe,trolley,boards,sand,screens,jars,sand],
+    68:[filter,brazier,boards,charcoal,samples,screens,jars,charcoal],
+    69:[pipe,alembic,filter,winch,samples,jars,tools,fittings],
+    70:[frost,boards,frost,iceRack,cutIce,reels,tools,cutIce],
+    71:[pipe,samples,bottles,fittings,tools],
+    72:[pipe,pipe,pipe,pipe,filter,filter,alembic,filter,trolley,fittings,samples,bottles,reels,tools,jars,samples],
+    73:[filter,staving,filter,cooper,jars,fittings,reels],
+    74:[staving,filter,cooper,jars,screens,samples],
+    75:[frost,winch,iceRack,frost,boards,iceRack,tools,reels,cutIce],
+    76:[frost,boards,cutIce,tools,reels,cutIce,samples],
+    77:[frost,frost,frost,iceRack,frost,winch,trolley,cutIce,tools,reels,cutIce,bottles,cutIce],
+    78:[frost,pipe,cabinet,frost,iceRack,scaleBench,books,bottles,corks,accounts,cutIce,wicks],
+    79:[frost,frost,pipe,winch,iceRack,trolley,cutIce,tools,books,reels,samples],
+    80:[frost,iceRack,frost,pipe,trolley,winch,cutIce,reels,tools,cutIce,samples],
+    81:[tun,filter,rack,scaleBench,salt,fish,jars,fish,salt],
+    82:[filter,pipe,pipe,winch,filter,instruments,meal,jars,instruments,reels],
+    83:[rack,tun,trolley,winch,boards,cooper,tun,reels,fittings,jars,reels,tools,cooper],
+    84:[filter,winch,reels,books],
+    85:[filter,boards,filter,draft,fittings,jars,reels],
+    86:[frost,frost,filter,iceRack,scaleBench,stone,samples,tools,stone],
+    87:[filter,pipe,filter,jars],
+    88:[filter,filter,trolley,screens,jars,sand],
+    89:[tun,press,corks,bottles,corks],
+    90:[rack,tun,staving,boards,timber,tools,reels,cooper,timber],
+    91:[cooper,tun,trolley,winch,scaleBench,trolley,cooper,accounts,bottles,corks,reels,bottles,tasting,trolley,tun,books,tasting,bottles],
+    92:[tun,rack,winch,jars,bottles,reels],
+    93:[brazier,charcoal,screens],
+    94:[tun,tun,rack,rack,winch,winch,trolley,cooper,boards,reels,tools,bottles,fittings,reels,timber,trolley,reels],
+    95:[trolley,winch,boards,reels,tools,bottles,cooper],
+    96:[scaleBench,tasting,samples],
+    97:[chalice,wax,samples,tasting],
+    98:[press,boards,cooper,staving,winch,cooper,trolley,timber,tools,fittings,tools,timber,reels],
+    99:[tun,rack,tun,cabinet,press,books,fittings,bottles,reels,corks],
+    100:[pipe,cabinet,wax,cabinet,press,scaleBench,banquet,bottles,corks,books,wicks,corks,bottles]
   }
+  // Keep the tools on their own table or pallet. Reuse the runners and
+  // collision footprint across shops, with a separate near mesh per trade.
+  const tasks=new Map()
+  function equip(base,draw,...rooms){
+    for(const id of rooms)tasks.set(id,{base,draw})
+  }
+  equip(winch,supplies.winch,0,48,64,83,94)
+  equip(boards,supplies.planks,3)
+  equip(reels,supplies.reels,15,17,53)
+  equip(sewing,supplies.sewing,4,22,26)
+  equip(fittings,supplies.fittings,29,33)
+  equip(staving,supplies.staves,24,35,98)
+  equip(timber,supplies.timber,25,34,90)
+  equip(screens,supplies.screens,10,50,66,88)
+  equip(filter,supplies.filter,9,87)
+  equip(pipe,supplies.pipe,13,63,65)
+  equip(jars,supplies.jars,19,51,62,74)
+  equip(charcoal,supplies.sacks,12,57,68,93)
+  equip(sand,supplies.sacks,54,67)
+  equip(salt,supplies.sacks,55)
+  equip(grapes,supplies.crates,11,46)
+  equip(cutIce,supplies.crates,76,80)
+  equip(corks,supplies.crates,41,99)
+  equip(fish,supplies.crates,81)
+  equip(stone,supplies.crates,86)
+  equip(scaleBench,supplies.survey,36,38,61)
+  equip(accounts,supplies.accounts,2,39)
+  equip(instruments,supplies.instruments,5,82)
+  equip(tools,supplies.tools,7,45)
+  equip(coffer,supplies.coffer,16,49)
+  equip(wicks,supplies.candles,18,78)
+  equip(samples,supplies.samples,23,69,71)
+  equip(tasting,supplies.tasting,28,96)
+  equip(press,supplies.press,31,43,100)
+  equip(alembic,supplies.alembic,52,60)
+  equip(draft,supplies.draft,59,85)
+  equip(chalice,supplies.chalice,47,92,97)
+  equip(iceRack,supplies.iceRack,21,70,79)
+  equip(frost,supplies.frost,44,77)
+  equip(remnants,supplies.fragments,27)
+  equip(hoopStand,supplies.hoopStand,32)
+  equip(winePress,supplies.pressGrapes,8)
+  equip(wax,supplies.offering,20)
+  equip(cabinet,supplies.ruler,40)
+  equip(tun,supplies.tap,91)
+  equip(trolley,supplies.haul,95)
+  equip(supper,supplies.feast,42)
   const special={'休息':brazier,'宝箱':coffer,'祭坛':chalice}
 
   for(const zone of layout.zones.values()){
     const items=stock[zone.id]||[]
-    install(zone,special[zone.type]?[special[zone.type],...items]:items)
+    install(zone,special[zone.type]&&zone.id!==75?[special[zone.type],...items]:items)
     if(zone.id===91)bondedStore(zone)
+  }
+
+  // One feathered contact patch per footprint grounds the furniture on
+  // reflective slate, including lamps and benches outside the shadow map.
+  const contact=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{limit:m.floor.uniforms.limit},
+    vertexShader:`
+      varying vec2 q;
+      varying float h;
+      void main(){
+        vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);
+        h=w.y;
+        q=position.xy*2.;
+        gl_Position=projectionMatrix*viewMatrix*w;
+      }`,
+    fragmentShader:`
+      uniform float limit;
+      varying vec2 q;
+      varying float h;
+      void main(){
+        if(h<limit) discard;
+        vec2 d=abs(q*q);
+        float mask=1.-smoothstep(.04,1.,dot(d,d));
+        gl_FragColor=vec4(.008,.004,.014,.65*mask);
+      }`
+  })
+  for(const b of layout.blocks){
+    if(b.island===undefined&&!b.stock&&!b.fitting&&!b.restTable)continue
+    put(plane,contact,b.x,b.layer+.032,b.z,2*b.rx+1.476,2*b.rz+1.476,1,0xffffff,0,-quarter,0,32)
   }
 }

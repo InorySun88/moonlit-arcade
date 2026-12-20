@@ -36,6 +36,33 @@ function ruby({uniforms,vertexShader}){
     }`})
 }
 
+// v is time of flight, not height. Streaks and surface ripples accelerate
+// down the parabolic sheets while the upper and lower rims stay fixed.
+function overflow({uniforms,vertexShader,fragmentShader,side}){
+  const vertex=vertexShader.replace('UV=uv;',`
+    UV=uv;
+    float t=uv.y-time*.54;
+    world.xyz+=N*(.127*sin(t*18.+uv.x*10.)+.068*sin(t*31.-position.x*3.))*sin(uv.y*3.14159);
+  `)
+  const fragment=fragmentShader.replace(/#ifdef TIDE[^]*?#endif/,`
+    vec2 st=vec2(UV.x*20.+P.x*.23-P.z*.28,UV.y-time*.54);
+    float current=noise2(st*vec2(.45,7.));
+    st.x+=current*.63;
+    float strand=noise2(st*vec2(1.2,11.));
+    float froth=noise2(st*vec2(4.,41.));
+    float thickness=.42*strand+.34*current+.24*froth;
+    float line=pow(strand,6.)*(.39+current);
+    float refl=pow(1.-abs(dot(n,v)),2.);
+    vec3 deep=vec3(.079,.001,.009),body=vec3(.913,.017,.052);
+    vec3 liquor=mix(deep,body,smoothstep(.19,.82,thickness));
+    float splash=smoothstep(.86,.99,UV.y)+.44*(1.-smoothstep(.0,.18,UV.y));
+    liquor+=vec3(.941,.203,.117)*(line+refl*.272+froth*froth*splash);
+    liquor+=vec3(1.,.813,.58)*pow(max(0.,strand),16.)*(.71+refl);
+    color=.084*color+liquor;
+  `)
+  return new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment,side})
+}
+
 export function decanter({scene,layout,kit,m,put,disc,stage}){
   const metal=m.bronze,glass=ruby(m.tide)
   // The walk now passes six bays from the axis. Size the flask around the
@@ -118,9 +145,9 @@ export function decanter({scene,layout,kit,m,put,disc,stage}){
 
   // Cantilevered stone lips. Each overflow sheet follows a ballistic arc from
   // its own lip to the next bowl, leaving sight lines to the pierced aprons.
-  const cascades=[]
+  const cascades=[],stream=overflow(m.tide)
   const fall=(geometry,start,duration)=>{
-    const mesh=new T.InstancedMesh(geometry,m.tide,1)
+    const mesh=new T.InstancedMesh(geometry,stream,1)
     mesh.name='Scarlet Cellar · overflow'
     mesh.layers.enable(2)
     mesh.setColorAt(0,wine)
@@ -129,7 +156,7 @@ export function decanter({scene,layout,kit,m,put,disc,stage}){
   }
   const jet=grid(18,15,(u,v)=>{
     const a=u*tau,r=.59+.38/(1+v*12)+.09*sin(4*a+v*13)
-    return [r*sin(a),-8.69-v*19.57,r*cos(a)]
+    return [r*sin(a),-8.69-v*19.57,r*cos(a),u,Math.sqrt(v)]
   },true)
   fall(jet,0,1.6)
   for(let j=0;j<3;j++){
@@ -146,9 +173,11 @@ export function decanter({scene,layout,kit,m,put,disc,stage}){
       f(kit.vineCrest,metal,0,y-h*.284,r*.955,r*PI/n*.81,3.21,.73,brass,0,PI+.51,0,118)
       f(bead,m.glow,0,y-1.58,r*1.008,.28,.49,.13,amber,0,0,0,126)
       if(j===2)continue
-      spills.push(grid(7,10,(u,v)=>{
-        const t=a+(u-.5)*(1.31-.33*v)*PI/n
-        const d=r-.9+v*4.91
+      spills.push(grid(10,13,(u,v)=>{
+        const edge=.83+.11*cos(9*v+i)+.046*sin(i*3.5+v*17)
+        const t=a+(u-.5)*(1.32-.525*v)*edge*PI/n+.018*sin(i+5*v)
+        const d=r-.9+v*(4.52+.356*cos(i*3.24)+.176*sin(u*21+i))+.164*sin(11*u+v*3)
+          -.34*(2*u-1)**4
         return [d*sin(t),y+.17-16.53*v*v-.11*sin(u*16+i),d*cos(t)]
       }))
     }

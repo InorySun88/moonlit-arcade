@@ -116,7 +116,17 @@ export function cooperage(parts){
   }
   function rack(p,x,v,n,k=1){
     for(const s of sides){
-      p(cube,m.edge,x+s*1.238*k,(n+.18)*k,v,.272*k,(2*n+.36)*k,2.151*k,walnut)
+      // The rack is open on both sides. Cross-braces expose the barrel
+      // hoops from the aisle, with a strap over the end of each beam.
+      const u=x+s*1.238*k
+      for(const j of sides){
+        p(cube,m.plain,u,(n+.18)*k,v+.933*j*k,.272*k,(2*n+.36)*k,.289*k,oak)
+        for(let a=0;a<n;a++){
+          p(cube,m.plain,u+s*j*.057*k,(a*2.088+1.282)*k,v,.095*k,.156*k,2.733*k,oak,68,0,j*.809)
+          p(cube,metal,u,(a*2.088+.241)*k,v+j*.917*k,.321*k,.164*k,.368*k,brass,52)
+        }
+      }
+      for(let a=0;a<n;a++)p(drum,metal,u+s*.121*k,(a*2.088+1.282)*k,v,.117*k,.086*k,.117*k,gold,51,0,0,quarter)
       p(kit.plinth,metal,x+s*1.236*k,0,v,.195*k,.266*k,1.109*k,brass,46)
     }
     for(let i=0;i<=n;i++){
@@ -266,6 +276,18 @@ function pressWing({kit,m,front,hall,pillar,vault,cube,drum,cap,hoop,disc,turret
       cage(p,0,height-2.868,v,1.132)
     }
   }
+  // Ribs spring from wall joints, above the barrel racks. In the lock
+  // hall they stop before the two clipped corners.
+  for(const [id,axis,half,spans] of [
+    [326,quarter,11.4,[-11.4,11.4]],[338,0,11.4,[-3.8,3.8]],[339,0,15.2,[-7.6,7.6]],
+    [348,0,11.4,[-11.4,11.4]],[353,0,11.4,[-3.8,3.8]],[361,quarter,11.4,[-7.6,0,7.6]],
+    [364,0,7.6,[-11.4,-3.8,3.8,11.4]],[366,0,15.2,[-15.2,-7.6,7.6,15.2]],
+    [370,0,7.6,[0]],[373,0,7.6,[-3.8,3.8]],[380,quarter,7.6,[-3.8,3.8]],
+    [383,0,11.4,[-11.4,-3.8,3.8,11.4]],[404,0,11.4,[-7.6,0,7.6]]
+  ]){
+    const p=hall(id,axis)
+    for(const v of spans)vault(p,0,5.19,v,half-.36,4.105,.65)
+  }
   // One line of trestles, with a cask still held over the painted
   // floor marks, is the first sight after descending from the weir.
   const stage=hall(321,-quarter)
@@ -396,8 +418,16 @@ function pressWing({kit,m,front,hall,pillar,vault,cube,drum,cap,hoop,disc,turret
       }
       p(cube,m.edge,0,6.415,v,id===333?8.84:14.86,.448,.368,oak,123)
       if(id===342||id===346){
-        p(hoop,metal,0,5.62,v,3.38,3.42,5.564,brass,156)
-        p(hoop,metal,0,5.62,v,3.106,3.134,5.691,bronze,133)
+        // Saddle the rings above the tie beam to clear the trailing camera.
+        p(hoop,metal,0,7.94,v,3.38,3.42,5.564,brass,156)
+        p(hoop,metal,0,7.94,v,3.106,3.134,5.691,bronze,133)
+        for(const s of sides){
+          p(cube,metal,s*2.856,6.415,v,1.012,.753,.547,iron,92)
+          for(const j of sides){
+            p(cube,metal,s*2.856+j*.336,6.415,v,.084,.812,.573,bronze,89)
+            p(drum,metal,s*2.856,6.415,v+j*.319,.149,.117,.149,gold,88,0,quarter)
+          }
+        }
       }else{
         chain(p,0,6.33,v,1.472)
         cage(p,0,3.481,v,.956)
@@ -593,6 +623,17 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
       pit(cube,m.edge,0,h,7.6*s,16.564,.745,1.039,oak,164)
       pit(cube,m.edge,7.6*s,h,0,.964,.738,16.368,oak,164)
     }
+    // The trigger and the moving counterweight keep the middle of the dial.
+    for(const j of sides){
+      pit(cube,metal,7.6*s,.027,6.114*j,.064,.011,12.228,brass,55)
+      pit(cube,metal,6.114*j,.029,7.6*s,12.228,.011,.064,brass,55)
+    }
+    for(const turn of [0,quarter]){
+      const q=hall(450,turn)
+      q(hoop,metal,0,.035,s*7.6,1.552,1.552,.674,brass,59,0,quarter)
+      q(kit.garnet,metal,0,.053,s*7.6+.936,.614,1.872,.096,gold,63,0,-quarter)
+      q(kit.garnet,metal,0,.086,s*7.6+.772,.452,1.598,.057,sealed,57,0,-quarter)
+    }
     vault(pit,0,11.756,s*7.6,7.6,11.713,1.064)
     const side=hall(450,quarter)
     vault(side,0,11.754,s*7.6,7.6,11.713,1.041)
@@ -681,27 +722,73 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
   for(const t of [.23,.988])hearth(cube,metal,0,t,2.527,4.751,.116,.207,bronze,77)
   // Walk down from the west through salt crystals. From the eastern vat
   // stairs, the same warm line is a copper pipe with inspection glasses.
+  function ribs(id,cold){
+    const room=layout.zones.get(id),turn=room.d>room.w
+    const p=hall(id,turn?quarter:0),n=turn?room.d:room.w,w=3.8*Math.min(room.d,room.w)-.516
+    for(let i=1;i<n;i++){
+      const z=(i-n*.5)*7.6
+      p(kit.archivolt,m.edge,0,5.533,z+.342,w,3.507,.684,cold?ash:brick,49)
+      for(const s of sides){
+        p(kit.giltRib,metal,0,5.531,z+s*.364,w,3.495,.063,brass,43)
+        p(kit.volute,m.edge,s*(w-.049),4.769,z+.336,1.166,1.667,.641,cold?salt:brass,42,s>0?PI:0)
+      }
+      p(kit.abacus,metal,0,8.43,z,.535,.366,.511,brass,49)
+      pendant(p,0,8.492,z,cold?.973:1.16)
+    }
+  }
+  for(const id of [464,478])ribs(id,false)
+  // The two ice troughs have their inlets at different heights. Carry
+  // their common feed around the northeast bend, above both rims.
+  const iceFeed=hall(465)
+  const siphon=tube([[1.851,2.666,-6.131],[1.851,3.814,-6.131],[2.023,4.22,-6.131],
+    [2.698,4.375,-6.131],[7.6,4.375,-6.131],[12.891,4.375,-6.131],
+    [13.511,4.375,-5.921],[13.531,4.375,-5.027],[13.531,4.17,-4.279],
+    [13.531,3.429,-4.279],[13.531,1.886,-4.279]],.156,10,48)
+  iceFeed(siphon,metal,0,0,0,1,1,1,bronze,57)
+  for(const x of [3.8,7.6,11.4]){
+    iceFeed(drum,metal,x,4.375,-6.131,.239,.198,.239,gold,55,0,0,quarter)
+    iceFeed(cube,metal,x,4.376,-6.583,.146,.129,1.036,brass,53)
+    iceFeed(gem,m.glow,x,4.17,-6.131,.165,.441,.162,ice,48)
+  }
+  for(const [x,y,z] of [[1.851,2.734,-6.131],[13.531,1.963,-4.279]]){
+    iceFeed(drum,metal,x,y,z,.212,.169,.212,brass,51)
+    iceFeed(drum,metal,x,y+.504,z,.193,.115,.193,gold,49)
+  }
   for(const id of [439,440,441,442,443,444,445,446,447,448,461,462,463,465,486]){
     const bays=wallBays(id)
+    ribs(id,id!==462&&id!==463)
     for(const [j,p] of bays.entries()){
       if(j%3)continue
       const k=id===447||id===444?1.287:.867
       for(let i=0;i<7;i++){
         const u=(i-3)*.46,h=(.937+.763*sin(i*6.07+id)+.119*i)*k
         p(crystal,i%3?m.edge:m.glow,u,h*.479,1.299,.28,h*.631,.294,i%3?salt:blue,54,0,.132,.088*(i-3))
-        p(crystal,m.edge,u,8.292,1.021,.211,h*.63,.241,ash,45,0,.034,-.139*i)
+        p(crystal,m.edge,u,8.922,1.021,.211,h*.93,.241,ash,45,0,.034,-.139*i)
       }
       p.foot(0,1.213,2.181,.661,3.346)
-      if(!j)p(kit.abacus,metal,0,1.741,1.181,.861,.314,.737,bronze,59)
+      p(kit.abacus,m.edge,0,0,1.221,2.101,.153,.618,slate,52)
+      if(!j){
+        for(const s of sides){
+          p(kit.clusteredPier,m.stone,s*.609,.139,1.118,.145,1.643,.145,salt,52)
+          p(drum,metal,s*.609,1.636,1.118,.217,.223,.217,brass,48)
+        }
+        p(kit.abacus,metal,0,1.741,1.144,.861,.314,.681,bronze,59)
+        cage(p,0,2.053,1.192,.781)
+      }
     }
   }
   for(const id of [452,453,454,455,456,457,458,459,460,466,467,469,470,474,475,477,481,482,483,484,485]){
+    ribs(id,false)
     const bays=wallBays(id)
     for(const [j,p] of bays.entries()){
       if((j+id)%2)continue
       p(drum,metal,0,4.27,1.018,.366,8.757,.366,bronze,68)
       for(const h of [.32,2.267,5.448,8.19])p(kit.ferrule,metal,0,h,1.018,.549,.245,.549,brass,42)
-      p(cube,m.stone,0,4.232,1.023,.896,1.479,.929,slate,81)
+      p(cube,m.edge,0,4.232,1.023,.896,1.479,.929,bronze,81)
+      for(const y of [3.557,4.89]){
+        p(cube,metal,0,y,1.041,1.062,.102,1.096,brass,54)
+        for(const s of sides)p(cube,metal,s*.375,y,1.583,.103,.123,.103,gold,39)
+      }
       p(kit.dialRim,metal,0,4.137,1.557,.433,.464,.796,gold,65)
       p(disc,m.glow,0,4.137,1.513,.406,.408,1,ruby,65)
       p(cube,metal,0,4.164,1.634,.055,.674,.041,bronze,43,0,0,(j%7-.39)*.431)
@@ -1101,10 +1188,14 @@ function waxWorks(parts){
   for(const id of [515,536]){
     const q=hall(id,quarter)
     for(const s of sides){
-      q(drum,metal,s*6.196,4.814,0,.217,id===515?13.628:21.597,.217,0x527980,87,0,quarter)
+      // The north pipe crosses a rising stair. Allow for the height
+      // of the last tread under the lamps, not only the cave floor.
+      const h=s>0?6.772:4.814
+      q(drum,metal,s*6.196,h,0,.217,id===515?13.628:21.597,.217,0x527980,87,0,quarter)
       for(const v of [-3.8,3.8]){
-        q(kit.ferrule,metal,s*6.196,4.823,v,.339,.439,.339,salt,57,0,quarter)
-        cage(q,s*6.196,3.364,v,.779,ice)
+        q(kit.ferrule,metal,s*6.196,h,v,.339,.439,.339,salt,57,0,quarter)
+        chain(q,s*6.196,h,v,.423,.653)
+        cage(q,s*6.196,h-1.45,v,.779,ice)
       }
     }
   }

@@ -15,6 +15,7 @@ import {decks,rise} from './tower.js'
 import {buildAvenue,avenueBackdrop} from './avenue.js'
 import {buildCellar} from './cellar.js'
 import {skyline} from './avenue-skyline.js'
+import {dressOuterWall} from './outer-rooms.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
@@ -99,7 +100,18 @@ export function buildCastle(scene,layout,kit,lights){
     proxies.set(kit.pinnacle,new T.ConeGeometry(.915,1,8).translate(0,.5,0))
     proxies.set(kit.abacus,new T.CylinderGeometry(1,.79,1,8).translate(0,.5,0))
     proxies.set(kit.cornerShaft,new T.CylinderGeometry(.93,.977,1,8).translate(0,.5,0))
-    if(layout.chapel){
+    if(!region){
+      // Preserve the three setbacks and the foot of the high spires at a distance.
+      proxies.set(kit.counterfort,join([
+        cube.clone().scale(2,.266,1).translate(0,.133,.5),
+        cube.clone().scale(1.666,.27,.864).translate(0,.401,.432),
+        cube.clone().scale(1.448,.237,.692).translate(0,.6545,.346),
+        cube.clone().scale(1.22,.227,.54).translate(0,.8865,.27)
+      ]))
+      proxies.set(kit.spire,join([new T.CylinderGeometry(.301,.38,.49,8).translate(0,.245,0),
+        new T.ConeGeometry(.255,1.33,8).translate(0,1.155,0)]))
+    }
+    if(layout.chapel||!region){
       proxies.set(kit.clusteredPier,proxies.get(kit.cornerShaft))
       // Distant drops along the bell and choir still need their glowing silhouette.
       proxies.set(kit.garnet,new T.OctahedronGeometry(1).scale(1,.5,.72).translate(0,.5,.04))
@@ -159,7 +171,8 @@ export function buildCastle(scene,layout,kit,lights){
     }
     cell.r2=max(cell.r2,(range+.71*cellSize)**2)
     const close=!region&&(g===kit.column||g===kit.rail)?10:17
-    const change=avenue&&proxy&&g!==arch&&g!==kit.column&&g!==kit.rail?max(interior?28:50,w*5,h*2):close
+    const facade=avenue&&proxy&&mat!==m.enamel&&g!==arch&&g!==kit.column&&g!==kit.rail
+    const change=facade?max(!region||interior?28:50,w*5,h*2):close
     const {min:lo,max:hi}=bounds
     const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-y,y-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
     if(!matrixPage||matrixOffset===matrixPage.length){
@@ -801,6 +814,9 @@ export function buildCastle(scene,layout,kit,lights){
     }
     roses(x,.005,-1.23,3.46,110)
   }
+  // Dress the reserve last so its candles do not shift the shared random sequence.
+  arena=false
+  if(!region)dressOuterWall({...parts,proxies})
   layout.index()
   // Reject whole bays first. Fill only the visible prefix of each shared instance buffer.
   const sectors=Array.from(cells.values())

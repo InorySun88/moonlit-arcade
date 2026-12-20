@@ -6,7 +6,8 @@ import {cellar,cellarViews} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
 import {muster,volley} from './avenue-plan.js'
 import {swing} from './avenue-escapement.js'
-import {areaMap} from './area.js'
+import {areaMap,span} from './area.js'
+import {rise} from './tower.js'
 import {postGuards,operateWall,wallLock,crossed} from './outer-wall-plan.js'
 import {regions,upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
@@ -109,6 +110,57 @@ export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
 export const isLord=r=>r.type.includes('Boss')
+
+// Only restoring an old save can start inside a new 01 furnishing. Find a
+// nearby point on the original side of walls, shut gates and other fittings.
+// Normal movement, map tours and rooms in other districts never use this scan.
+function fittingLanding(map,tile,p){
+  const {x,y,z}=p,r=.29,near=map.blocks.filter(b=>!b.gate?.open&&b.top>=0&&
+    (b.layer==null||Math.abs(y-b.layer)<=rise+.01)&&Math.abs(b.x-x)<=b.rx+2*span&&Math.abs(b.z-z)<=b.rz+2*span)
+  const hits=(b,a,c)=>Math.max(0,Math.abs(b.x-a)-b.rx)**2+Math.max(0,Math.abs(b.z-c)-b.rz)**2<r*r
+  const origin=near.filter(b=>hits(b,x,z))
+  if(!origin.length||origin.some(b=>!b.outerFitting))return null // original banister rule
+  const solid=near.filter(b=>!origin.includes(b))
+  function legal(a,c){
+    if(map.at(a,c,y)!==tile||!map.clear(a,c,r,0,y))return false
+    const n=Math.max(1,Math.ceil(Math.hypot(a-x,c-z)/.05))
+    for(let i=1;i<=n;i++){
+      const u=x+(a-x)*i/n,v=z+(c-z)*i/n
+      if(map.at(u,v,y)!==tile||Math.abs(map.floor(u,v,false,y)-y)>.16||
+        solid.some(b=>hits(b,u,v)))return false
+    }
+    return true
+  }
+  const points=[[tile.x,tile.z]]
+  for(const b of origin){
+    const d=r+.0001,px=Math.max(b.x-b.rx,Math.min(x,b.x+b.rx)),pz=Math.max(b.z-b.rz,Math.min(z,b.z+b.rz))
+    for(const sign of [-1,1])points.push([b.x+sign*(b.rx+d),pz],[px,b.z+sign*(b.rz+d)])
+    const len=Math.hypot(x-px,z-pz)
+    if(len)points.push([px+(x-px)*d/len,pz+(z-pz)*d/len])
+  }
+  const distance=([a,c])=>Math.hypot(a-x,c-z)
+  const best=points.sort((a,b)=>distance(a)-distance(b)).find(([a,c])=>legal(a,c))
+  // Single free faces are exact. Overlapping or wall-adjacent furnishings
+  // can leave a diagonal pocket; never jump over an intervening obstacle.
+  const limit=best?distance(best):span*Math.SQRT2
+  for(let d=.125;d<limit;d+=.125)for(let k=0;k<24;k++){
+    const angle=k*Math.PI/12,a=x+d*Math.cos(angle),c=z+d*Math.sin(angle)
+    if(legal(a,c))return [a,c]
+  }
+  return best||false
+}
+export function restoreCell(map,p){
+  const tile=map.at(p.x,p.z,p.y)
+  if(!tile)return
+  if(!map.clear(p.x,p.z,map.curtain?.29:.278,0,p.y)){
+    if(tile.tower)return
+    const near=map.curtain?fittingLanding(map,tile,p):null
+    if(near===false)return // no safe pocket; never jump across a barrier
+    ;[p.x,p.z]=near||[tile.x,tile.z]
+  }
+  p.y=map.floor(p.x,p.z,false,p.y)
+  return tile
+}
 
 export function createJourney(world,entry,storage,seed,mode='all-cards'){
   const key=saveSlot(mode),backup=key+'.backup'
@@ -259,15 +311,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         const map=area(at.zone)
         restoreGates(at)
         if(!p||![p.x,p.y,p.z,p.yaw].every(Number.isFinite))return false
-        const tile=map.at(p.x,p.z,p.y)
-        if(!tile)return false
-        // A new banister can occupy a previously valid point. Keep the same room and cell.
-        if(!map.clear(p.x,p.z,.278,0,p.y)){
-          if(tile.tower)return false
-          p.x=tile.x;p.z=tile.z
-        }
-        p.y=map.floor(p.x,p.z,false,p.y)
-        return true
+        return !!restoreCell(map,p)
       }
       if(!valid(data.checkpoint,state.checkpoint)||!valid(data.place,state))throw Error('存档地点无效')
       s=G.migrate(data.state)

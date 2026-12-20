@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {fieldEvents} from './field.js'
-import {G,createJourney,saveSlot,hasSave,eraseSave} from './rpg.js'
+import {G,createJourney,saveSlot,hasSave,eraseSave,restoreCell} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {ambience} from './sound.js'
@@ -188,6 +188,7 @@ async function boot(){
     mount(area)
     vista=null
     yaw=saved.yaw
+    if(map.curtain&&saved===trip.place)restoreCell(map,saved)
     const entry=map.at(saved.x,saved.z,saved.y)
     // An older chapel save may be inside a furnishing indexed during mount.
     if(map.chapel&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
@@ -1073,11 +1074,17 @@ async function boot(){
     pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))steer(e)}
     pad.onlostpointercapture=()=>{stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
     localize()
-    const district=new URLSearchParams(location.search).get('map')
+    const params=new URLSearchParams(location.search),district=params.get('map')
     if(district){
       open(chart)
       const tab=[...$('regions').children].find(b=>b.firstChild.textContent===district)
       tab?.click()
+      // Use the same unsaved title tour as the room picker.
+      const room=params.get('room')
+      if(tab&&/^\d+$/.test(room)){
+        const area=trip.area(+tab.dataset.region),zone=area.zones.get(+room)
+        if(zone)return jump(area,zone)
+      }
       $('landmarks').querySelector('[aria-controls=survey]')?.click()
     }
   }

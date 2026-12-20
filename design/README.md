@@ -1,6 +1,6 @@
 # 月蚀迷城 · 城堡 13 区布局
 
-**2026-12-19 已批准**　确定区域划分、相对方位、跨区通路和双塔近路的开启方式。房间数量、轮廓、楼层高度和建筑细节留待各区设计时调整。[当前可玩版本](../README.md)现有十一张可玩地图。
+**2026-12-19 已批准**　确定区域划分、相对方位、跨区通路和双塔近路的开启方式。房间数量、轮廓、楼层高度和建筑细节留待各区设计时调整。[当前可玩版本](../README.md)现有十三张可玩地图。
 
 [平面展开图与 3D 方位对照](castle-atlas.html) · 选中区域可在两图中对照位置。平面图按通路展开，3D 图的「地面」与「地下」采用相同比例、上北下南。全城视图将地下层下移，便于看清上下关系。
 
@@ -12,7 +12,7 @@
 
 ![三区局部地图实测](room-outlines.webp)
 
-[第一区外墙](01-outer-wall/README.md)有[逐室平面](01-outer-wall/routes.svg)、[立体剖面](01-outer-wall/structure.svg)、[酒窖绕行图](01-outer-wall/cellar.svg)和[实景与路线验收](01-outer-wall/acceptance.md)。交互图可切换「正门双锁」和「酒窖绕行」，另可选择双塔升降梯的开放进度。
+[第一区外墙](01-outer-wall/README.md)有[510 室五视图与游戏实景](01-outer-wall/rooms.html)、[逐室平面](01-outer-wall/routes.svg)、[立体剖面](01-outer-wall/structure.svg)、[酒窖绕行图](01-outer-wall/cellar.svg)和[实景与路线验收](01-outer-wall/acceptance.md)。交互图可切换「正门双锁」和「酒窖绕行」，另可选择双塔升降梯的开放进度。
 
 第二区另有[全区平面图](02-triumphal-avenue/routes.svg)、[主岛攻防图](02-triumphal-avenue/defence.svg)、[建筑剖面](02-triumphal-avenue/structure.svg)和[游戏内验收](02-triumphal-avenue/acceptance.md)。大道内部的吊桥、翼闸和王垒绞盘与双塔上下层的升降梯各自独立。
 

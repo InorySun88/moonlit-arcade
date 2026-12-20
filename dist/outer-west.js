@@ -222,7 +222,7 @@ export function outerWest(parts){
   function pavilion(id,h,c,r=.821){
     const [x,y,z]=centre(id),room=zone(id),a=room.d*3.8-.654,b=room.w*3.8-.654
     for(const s of sides){
-      const top=Math.min(h*.66,Math.max(a,b)*1.165)
+      const top=Math.min(h*.66,Math.max(a,b)*1.165,(h-3.75)/1.07)
       arch(face(x,y+h-1.07*top,z+b*s),a*.861,top,.45)
       arch(face(x+s*a,y+h-1.07*top,z,PI/2),b*.86,top,.45)
       for(const t of sides){
@@ -258,6 +258,26 @@ export function outerWest(parts){
     [-22.5,-17.5,1,9.826],[-12.5,-9.5,-1,8.735],[2.5,5.5,-1,10.863],
     [6.5,10.5,1,9.107],[15.5,18.5,1,8.42],[19.5,22.5,-1,9.53]
   ])screen(0,axis+s*3.741,deck,a*span,b*span,b-a,h)
+  // Alternate between the existing stone arcades and waist-high lamps.
+  // The four pennons on each face hang outside the bridge cornice.
+  for(const s of sides){
+    for(let i=0;i<4;i++){
+      const x=(i*2-37.5)*span
+      const p=face(x,deck,axis+s*4.496,s<0?PI:0)
+      p(drum,metal,0,-1.39,.057,.086,2.194,.086,bronze,112,0,0,PI/2)
+      p(kit.pennon,m.plain,0,-6.717,.107,.887,5.37,1.137,blood,171)
+      p(kit.escutcheon,metal,0,-4.492,.233,.416,2.499,.133,ink,113)
+      p(kit.moon,metal,0,-2.883,.338,.417,.417,.141,gold,84,0,0,-.621)
+    }
+    for(let j=0;j<4;j++){
+      const x=((s<0?-38.5:-33.5)+j)*span
+      const p=face(x,deck,axis+s*3.711)
+      p(kit.plinth,m.edge,0,1.112,0,.309,.25,.31,ash,68)
+      p(kit.lampBell,metal,0,1.89,0,.867,1.212,.867,bronze,64)
+      p(kit.garnet,m.glow,0,1.391,0,.176,.448,.176,lamp,71)
+      lanterns.push(V(x,deck+1.683,axis+s*3.297))
+    }
+  }
   for(const [id,h,c] of [[277,12.469,ink],[285,14.7,verdigris],[287,18.113,blood]])pavilion(id,h,c)
   for(const id of [277,285,287]){
     const [x,y,z]=centre(id),p=face(x,y,z)
@@ -700,11 +720,14 @@ export function outerWest(parts){
     if(!t)continue
     const y=t.h,r=e.angle+(t===e.cell?0:PI),p=face(e.x,y,e.z,r)
     const gap=t.id===198?6.419:t.id===194?7.721:9.361
-    p(cube,m.edge,0,gap*.5,-.362,7.641,gap,.817,slate,228)
+    // A neighbouring vault owns the other face. Keep the stone skin
+    // inside the shared wall so it cannot project through its paintings.
+    const shared=!!e.other
+    p(cube,m.edge,0,gap*.5,shared?.123:-.362,7.641,gap,shared?.477:.817,slate,228)
     for(let j=0;j<3;j++){
       const u=(j-1)*2.439,a=.047+rand()*.143
-      p(split,m.edge,u,gap*.502,-.089,2.162,gap*(.597+rand()*.096),.795,stone,161,0,a*.101,rand()*.146-.073)
-      p(split,m.edge,u,gap-.332,-.111,2.427,2.237,.799,j%2?ash:slate,149,a*.159)
+      p(split,m.edge,u,gap*.502,shared?.339:-.089,2.162,gap*(.597+rand()*.096),shared?.503:.795,stone,161,0,a*.101,rand()*.146-.073)
+      p(split,m.edge,u,gap-.332,shared?.337:-.111,2.427,2.237,shared?.512:.799,j%2?ash:slate,149,a*.159)
       p(crystal,m.edge,u,gap-1.392,1.012,.442,1.116+rand()*1.021,.659,ash,86,0,.067,a)
       if(j===1&&rand()<.61){
         for(let k=-2;k<=2;k++){
@@ -719,7 +742,8 @@ export function outerWest(parts){
   for(const [x,z,w,h,depth] of [
     [-356,-48.6,16.689,10.073,13.89],[-354,-62.87,13.313,12.888,17.248],
     [-361,-72.24,11.392,9.57,12.138],[-369,-96.73,8.337,3.661,17.717],
-    [-364,-122.86,6.419,2.91,12.823],[-327.91,-97.47,9.164,2.144,8.717]
+    // Keep the low soffit on the cage side of the north candle racks in 192.
+    [-364,-122.86,6.419,2.91,12.823],[-327.91,-100.69,9.164,2.144,5.645]
   ]){
     place(split,m.edge,x,h,z,w,4.336,depth,slate,mid)
     for(let i=0;i<4;i++){
@@ -1190,7 +1214,7 @@ export function outerWest(parts){
       q(cube,m.edge,0,2.119,-.292,11.914,.319,1.833,bone,129)
     }
     for(const s of sides){
-      cage(x+7.618*s,y+9.467,z,1.119,3.627,2.181,ice)
+      cage(x+7.618*s,y+9.467,z,1.119,3.627,1.357,ice)
       ring(face(x,y,z),0,.028,0,s<0?4.847:6.791,s<0?bronze:iron,-PI/2)
     }
   }
@@ -1567,6 +1591,22 @@ export function outerWest(parts){
       const p=face(-395.2+i*span,H(268),z)
       p(kit.slit,m.glass,0,1.051,0,3.132,8.363,.131,bone,141)
       p(kit.tracery,m.edge,0,1.051,-s*.26,3.132,8.376,.217,ash,127)
+      // The first two singing windows use the actual north glazing. Set
+      // the brass fillets on its tracery and leave the floor beneath open.
+      if(s<0&&i<2){
+        p(kit.giltRib,metal,0,1.051,.297,3.11,8.348,.056,gold,86)
+        // Match the three actual openings, leaving their glass uncovered.
+        for(const j of [-1,0,1]){
+          p(kit.dialRim,metal,j*.686,j?7.082:7.953,.273,.597,.444,.45,gold,67)
+        }
+        p(cube,m.edge,0,1.047,0,6.392,.326,.634,slate,103)
+        p(cube,metal,0,1.226,.251,6.396,.057,.164,bronze,67)
+        for(const j of [-1,0,1]){
+          const a=j*1.763
+          p(kit.giltRib,metal,a,1.226,.293,.753,j?3.769:4.969,.067,bronze,65)
+          p(kit.star,metal,a,j?5.027:6.227,.314,.163,.249,.17,gold,52)
+        }
+      }
       const x=-395.2+i*span
       layout.block(x,z,.1+3.132,.343,9.471).layer=H(268)
     }
@@ -1639,6 +1679,49 @@ export function outerWest(parts){
     }
     arch(face(57,deck+4.115,z),6.488,5.283,.512)
     drop(p,0,9.117,.131,4.843,ice,1.411)
+  }
+  // The ivory ribs rise from the bat gate's two existing piers. Keep
+  // the hanging ice drop and the full headroom of the stair approach.
+  const tusk=rings([[0,.307,.257,0,0],[.58,.373,.273,0,.091],[2.1,.261,.222,0,.77],
+    [3.495,.182,.181,0,2.492],[4.218,.078,.091,0,4.508],[4.437,.003,.003,0,5.621]],11,21)
+  for(const s of sides){
+    const p=face(57,deck,-323+s*10.873)
+    for(const t of sides)for(let j=-1;j<=1;j++){
+      const x=t*7.056,z=.906*j
+      p(tusk,m.edge,x,3.053,z,1-j*.083,1-j*.11,1,bone,114,t>0?PI:0)
+      p(kit.abacus,metal,x,3.041,z,.418,.468,.413,bronze,68)
+      p(kit.abacus,metal,x-t*.067,3.667,z,.391,.153,.394,gold,67)
+      if(j)for(const h of [2.977,3.438])p(cube,metal,t*7.281,h,z*.5,.456,.143,1.153,iron,72)
+    }
+  }
+  // A red double-pitched roof caps the four bays of the return bridge.
+  // Its posts spring from the rail ends, leaving both doorways open.
+  {
+    const [x,y,z]=centre(307),p=face(x,y,z)
+    const pitch=Math.atan2(3.367,4.024),length=Math.hypot(3.367,4.024)
+    p(cube,metal,0,10.846,0,30.79,.231,.339,bronze,123)
+    for(const s of sides){
+      p(cube,m.edge,0,9.122,s*2.018,30.6,.277,length,blood,198,0,s*pitch)
+      p(cube,m.edge,0,7.335,s*3.786,30.513,.406,.494,slate,145)
+      p(cube,metal,0,7.166,s*3.965,30.533,.099,.191,gold,84)
+      for(let i=-8;i<=8;i++){
+        const u=i*1.9
+        p(cube,metal,u,9.29,s*2.007,i%4?.074:.194,.111,length,bronze,103,0,s*pitch)
+        if(i%4)continue
+        p(kit.clusteredPier,m.edge,u,1.087,s*3.765,.243,6.252,.234,ash,107)
+        for(const h of [1.207,4.898,6.933])p(kit.abacus,metal,u,h,s*3.768,.313,.201,.313,gold,73)
+        point(p,u,7.46,s*3.753,.487,2.121,slate,129)
+        if(s>0)continue
+        const q=face(x+u,y,z,PI/2)
+        q(kit.archivolt,m.edge,0,3.142,.193,3.661,5.311,.381,stone,136)
+        q(kit.giltRib,metal,0,3.165,.218,3.656,5.339,.029,gold,98)
+        q(kit.giltRib,metal,0,3.165,-.188,3.656,5.339,.029,gold,98)
+        if(i%8===0){
+          drop(q,0,8.378,0,1.431,lamp,.837)
+          q(kit.moon,metal,0,9.233,.041,.669,.669,.614,gold,101,0,0,-.815)
+        }
+      }
+    }
   }
   // Two separate descents to the south lower court. The nearer one
   // carries a hand-bent iron windscreen while the other is canvas-covered.
@@ -1728,7 +1811,7 @@ export function outerWest(parts){
       p(drum,metal,0,10.173,10.728*s,.177,22.613,.177,brassTone,124,0,0,PI/2)
     }
     p(sail,m.plain,0,9.283,0,11.246,1.317,11.014,blood,206)
-    for(let i=-2;i<=2;i++)drop(p,i*3.801,8.019,0,3.628-.917*cos(i*1.81),lamp,.971)
+    for(let i=-2;i<=2;i++)drop(p,i*3.801,8.019,0,2.661-.917*cos(i*1.81),lamp,.971)
     p(drum,metal,0,8.034,0,.179,22.487,.179,bronze,151,0,0,PI/2)
   }
   screen(-133.379,-319.2,H(301),-10.943,10.943,3,8.463,PI/2)
@@ -1755,16 +1838,37 @@ export function outerWest(parts){
   drape(102.6,H(310),-360.651,0,29.479,6.884,blood)
   for(const s of sides){
     const x=79.8+s*6.714
-    conduit(x,H(311)+7.266,-342,0,37.163,3,.482)
-    for(let j=-2;j<=2;j++)drop(face(x,H(311),-342+j*span),0,7.423,0,3.28+.774*sin(j*1.731),s<0?ruby:ice,1.247)
+    // Keep the three pipes inside the shaft. The east stair climbs a
+    // full storey under this run, so skip the plummet over its centre.
+    const inlet=79.8+s*5.197
+    conduit(inlet,H(311)+8.492,-342,0,37.163,3,.482)
+    for(let j=-2;j<=2;j++){
+      if(s>0&&j===-1)continue
+      drop(face(inlet,H(311),-342+j*span),0,8.492,0,3.28+.774*sin(j*1.731),s<0?ruby:ice,1.247)
+    }
     conduit(x,H(312)+5.736,-311.6,0,21.747,2,.361)
     for(const t of sides)column(x,H(312),-311.6+10.547*t,.492,6.173)
   }
   arch(face(87.4,H(313)+5.166,-288.8),12.842,13.827,9.867,slate)
+  // Expose the ribs of the deep vault. The two rows of crystal plummets
+  // follow the red stone veins in the paving beneath the crossing.
+  const ledge=face(87.4,H(313),-288.8)
+  for(const z of [-8.73,-4.365,0,4.365,8.73]){
+    ledge(kit.archivolt,m.edge,0,4.949,z,12.684,13.686,.473,bone,131)
+    ledge(kit.giltRib,metal,0,4.864,z,12.576,13.597,.235,gold,113)
+    for(const s of sides){
+      ledge(cube,m.edge,s*13.527,5.117,z,2.379,.672,.854,ash,111)
+      ledge(cube,metal,s*13.451,4.864,z,2.379,.162,.858,bronze,101)
+      curl(ledge,s*13.72,4.709,z,s,1.113,1.29)
+      drop(ledge,s*6.728,18.336,z,z===0?10.318:8.191,ruby,1.264)
+    }
+  }
   for(const s of sides){
     const x=87.4+14.388*s
     for(const t of sides)column(x,H(313),-288.8+10.689*t,.821,17.184)
-    const p=face(87.4,H(313),-288.8)
+    const p=ledge
+    p(cube,m.edge,s*14.376,5.132,0,.851,.821,21.394,slate,128)
+    p(cube,metal,s*13.926,5.086,0,.074,.152,21.387,bronze,108)
     p(plane,m.ruby,s*6.728,.038,0,.766,20.367,1,0x8f5863,89,0,-PI/2)
     p(cube,metal,s*7.242,.037,0,.103,.036,20.369,bronze,72)
   }

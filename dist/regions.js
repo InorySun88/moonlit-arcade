@@ -59,6 +59,7 @@ export function roomLabel(region,r,toward){
   if(region===1)return [r.vault?r.name:avenueRooms[r.id][1],avenueRooms[r.id][8]]
   if(toward!=null)return [regions[toward].name+'门廊','Gate to '+regions[toward].en]
   if(r.type==='入口')return [regions[region].floors[0],'Entrance']
+  if(region===cellar&&r.type==='隐藏Boss')return [r.name,'The Cupbearer']
   if(r.gateRelic)return [r.name,'Peony Court']
   if(r.type==='隐藏Boss')return ['秘仪 · '+['封印','镜影','遗忘'][r.secretIndex],'Trial '+(r.secretIndex+1)]
   const i=kinds.indexOf(r.type)
@@ -152,6 +153,7 @@ export function upperGalleries(world,entry,north,chapel){
   // Keep the editor map intact. Narrow approach rooms offer cover between patrols.
   for(const {area,zones} of [north])world.zones.push({id:area.id,name:area.name,rooms:Array.from(zones.values(),({id,name,type,cells})=>({
     id,name,x:0,y:id*2,width:cells.length,height:1,type,role:'hall',routes:[],terrain:{},internalPlatforms:[],events:[],
+    ...(type==='隐藏Boss'?{secretIndex:0,legacyGate:false}:{}),
     defaultEvents:['战斗','宝箱','祭坛'].includes(type),nextCellId:cells.length+1
   }))})
   for(const [id,{plan,sizes}] of districts){

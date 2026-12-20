@@ -13,8 +13,8 @@ import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {rise} from './tower.js'
 import {buildAvenue,avenueBackdrop} from './avenue.js'
-import {buildCellar} from './cellar.js'
-import {skyline} from './avenue-skyline.js'
+import {buildCellar,cellarSight} from './cellar.js'
+import {cellarSkyline} from './cellar-skyline.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers,wallSkyline} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
@@ -100,7 +100,8 @@ export function buildCastle(scene,layout,kit,lights){
   const cells=new Map(),cellSize=13
   // Test the cellar's dense runs of furniture against both the main
   // and reflected frusta just beyond the nearest bay.
-  const nearParts=layout.vintage?9:interior?11:region?38:7
+  const nearParts=interior?11:region?38:7
+  const throughDoor=layout.vintage&&cellarSight(layout)
   const bounds=new T.Box3(),frustum=new T.Frustum(),viewMatrix=new T.Matrix4(),sphere=new T.Sphere()
   if(avenue){
     proxies.set(ring,new T.RingGeometry(.968,1.032,32))
@@ -109,13 +110,19 @@ export function buildCastle(scene,layout,kit,lights){
     // but drop their return faces once the carving is too far to read.
     const reliefs=[kit.regalLight,kit.tracery,kit.trefoil,kit.archivolt,kit.giltRib,kit.ogive,
       kit.slit,kit.sun,kit.star,kit.volute,kit.scrollFillet,kit.lancetHood,kit.escutcheon]
-    if(layout.clock){
+    if(layout.clock||layout.vintage){
       reliefs.push(kit.moon,kit.ratchet,kit.spandrel,kit.dialRim)
       // Preserve the split hem in silhouette beyond the nearest arcade.
       proxies.set(kit.pennon,grid(10,1,(u,v)=>{
         const x=u*2-1,t=Math.abs(x)
         return [x,v||Math.min(t*.39,.47-.4*t),0]
       }))
+    }
+    if(layout.vintage){
+      reliefs.push(kit.vineCrest)
+      proxies.set(kit.wineDrop,new T.LatheGeometry([[.02,0],[.767,.128],[1,.36],[.712,.597],[.154,.853],[.119,1]].map(p=>new T.Vector2(...p)),8))
+      proxies.set(kit.link,new T.TorusGeometry(.37,.11,4,10).scale(1,1.62,1))
+      proxies.set(kit.ferrule,new T.CylinderGeometry(1,1,1,8))
     }
     for(const g of reliefs){
       const {normal}=g.attributes,front=[]
@@ -140,7 +147,7 @@ export function buildCastle(scene,layout,kit,lights){
       proxies.set(kit.spire,join([new T.CylinderGeometry(.301,.38,.49,8).translate(0,.245,0),
         new T.ConeGeometry(.255,1.33,8).translate(0,1.155,0)]))
     }
-    if(layout.chapel||layout.clock||region<=1){
+    if(layout.chapel||layout.clock||layout.vintage||region<=1){
       proxies.set(kit.clusteredPier,proxies.get(kit.cornerShaft))
       // Distant drops along the bell and choir still need their glowing silhouette.
       proxies.set(kit.garnet,new T.OctahedronGeometry(1).scale(1,.5,.72).translate(0,.5,.04))
@@ -225,10 +232,10 @@ export function buildCastle(scene,layout,kit,lights){
     cell.r2=max(cell.r2,(range+.71*cellSize)**2)
     const close=!region&&(g===kit.column||g===kit.rail)?10:17
     const facade=avenue&&proxy&&mat!==m.enamel&&g!==arch&&g!==kit.column&&g!==kit.rail
-    const change=facade?max(!region||interior?28:50,w*5,h*2):close
+    const change=facade?max(layout.vintage?18:!region||interior?28:50,w*5,h*2):close
     const {min:lo,max:hi}=bounds
     const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-y,y-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
-    cell.parts.push({x,y,z,matrixPage:linear.page,matrixOffset:linear.offset,tint,radius,range2:range*range,lod2:change*change,full:batch(g,mat),far:proxy&&batch(proxy,mat)})
+    cell.parts.push({x,y,z,top:hi.y,matrixPage:linear.page,matrixOffset:linear.offset,tint,radius,range2:range*range,lod2:change*change,full:batch(g,mat),far:proxy&&batch(proxy,mat)})
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c=blue,r=0,far=39)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const stone=(x,y,z,w,h,d,c=pale,r=0,far=28)=>put(kit.slab,m.edge,x,y,z,w,h,d,c,r,0,0,far)
@@ -410,7 +417,7 @@ export function buildCastle(scene,layout,kit,lights){
     city=false
   }else if(layout.vintage){
     city=true
-    skyline({...parts,layout:layout.avenue,underground:true})
+    cellarSkyline(parts)
     city=false
   }else if(layout.curtain&&layout.avenue){
     city=true
@@ -787,6 +794,7 @@ export function buildCastle(scene,layout,kit,lights){
     obj.frustumCulled=false
     if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat))obj.layers.enable(1)
     if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)
+    group.passes=obj.layers.mask
     scene.add(obj)
   }
   // Only the visible prefix is submitted. Keep all authoritative placements and
@@ -802,7 +810,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
   }
   const last=V(999,999,999),lastDirection=V(),direction=V()
-  let lens=0,lastPlane=0
+  let lens=0,lastPlane=0,lastWet
   if(avenue)for(const cell of sectors)cell.ball=cell.bounds.getBoundingSphere(new T.Sphere())
   // A section fully inside the chapel masonry, including its underground
   // footing. Only drop a batch if both projections fit behind that section.
@@ -831,8 +839,8 @@ export function buildCastle(scene,layout,kit,lights){
       camera.getWorldDirection(direction)
       const field=camera.fov*camera.aspect
       if(last.distanceToSquared(pos)<.845&&lastDirection.distanceToSquared(direction)<.00081&&
-        Math.abs(lens-field)<.44&&abs(lastPlane-plane)<.8)return
-      lastDirection.copy(direction);lens=field;lastPlane=plane
+        Math.abs(lens-field)<.44&&abs(lastPlane-plane)<.8&&lastWet===U.wet.value)return
+      lastDirection.copy(direction);lens=field;lastPlane=plane;lastWet=U.wet.value
       frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     }else{
       lens=0
@@ -844,7 +852,12 @@ export function buildCastle(scene,layout,kit,lights){
     const hiddenSky=room&&(room.grotto||room.inside&&pos.y<plane+8&&!openViews.has(room))
     const underStreet=region===1&&!stage.value&&plane< -11
     const inStreet=region===1&&!stage.value&&plane>=0&&pos.z> -370
-    for(const {obj} of batches)obj.count=0
+    const split=layout.vintage&&view
+    const sight=split&&!stage.value&&throughDoor(pos,plane)
+    for(const group of batches){
+      group.obj.count=0
+      group.mask=split?0:group.passes
+    }
     for(const cell of sectors){
       if(avenue&&cell.arena!==!!stage.value)continue
       if(cell.city&&(hiddenSky||layout.vintage&&plane< -28))continue
@@ -869,12 +882,26 @@ export function buildCastle(scene,layout,kit,lights){
       for(const part of cell.parts){
         const d2=(part.x-pos.x)**2+(part.z-pos.z)**2+.82*(part.y-pos.y)**2
         if(d2>part.range2)continue
-        if(view&&d2>(part.radius+nearParts)**2){
+        const group=part.far&&d2>part.lod2?part.far:part.full
+        if(split){
+          // Keep the main and reflected prefixes shared, but only submit a
+          // batch to a pass that sees it. The mirror clips at the waterline.
+          sphere.center.set(part.x,part.y,part.z)
+          sphere.radius=part.radius+1.33+sqrt(d2)*.036
+          const inRoom=!sight||sight(part.x,part.z,sphere.radius)
+          let mask=inRoom&&frustum.intersectsSphere(sphere)?1:0
+          if(inRoom&&U.wet.value&&part.top>plane+.001&&(group.passes&4)){
+            sphere.center.y=2*plane-part.y
+            if(frustum.intersectsSphere(sphere))mask|=4
+          }
+          if(group.passes&2&&d2<(part.radius+26)**2)mask|=2
+          if(!mask)continue
+          group.mask|=mask
+        }else if(view&&d2>(part.radius+nearParts)**2){
           sphere.center.set(part.x,part.y,part.z)
           sphere.radius=part.radius+3+sqrt(d2)*.05
           if(!visible(plane))continue
         }
-        const group=part.far&&d2>part.lod2?part.far:part.full
         const {obj}=group
         if(obj.count===obj.instanceMatrix.count)grow(group)
         const dst=obj.instanceMatrix.array,start=obj.count*16
@@ -886,7 +913,8 @@ export function buildCastle(scene,layout,kit,lights){
         obj.setColorAt(obj.count++,part.tint)
       }
     }
-    for(const {obj} of batches){
+    for(const {obj,mask} of batches){
+      obj.layers.mask=mask
       obj.visible=obj.count>0
       if(!obj.visible)continue
       for(const a of [obj.instanceMatrix,obj.instanceColor]){

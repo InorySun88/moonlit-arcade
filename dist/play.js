@@ -1,5 +1,6 @@
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
 import {regions} from './regions.js'
+import {cellarGuide} from './cellar-plan.js'
 import {wallGuide} from './outer-wall-plan.js'
 import {clamp,fade,lerp} from './geometry.js'
 import {benefit} from './rules/resonance.js'
@@ -130,16 +131,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       71:'向北穿缄口石门，上楼去钟索房',
       54:'往南登阶，绕到唱诗席身后',
       104:'向南俯瞰七道宽阶　·　东侧下行去高音廊'
-    })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?({
-      0:'北进百味厅　·　西侧暗栓须从桶库开启',
-      1:'北下榨汁间，西去制桶场，东下暗河',
-      3:'西沿井壁去断桥哨，东下检修台',
-      7:'东过悬梁桥去放气室　·　吊桥要从对岸放下',
-      12:'北通逆潮闸，东经鲸骨码头去放气室',
-      15:'逆潮闸由酒窖一侧开启',
-      66:'西经排酸塔，上盲井去桥下水洞',
-      87:'扳动分流舌，开西侧检修梯回短笛龛'
-    })[s.node]:trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s)):s.zone===1&&!trip.tower&&({
+    })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?cellarGuide(trip):trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s)):s.zone===1&&!trip.tower&&({
       0:trip.map.outerGate?.open?approach||'前方仪仗分两路　·　西营或东院':'南门正中有横闩，抽开可回外墙',
       56:approach||'盾阵拦路　·　西进军械厅，东入礼乐厅',
       48:approach||'北面是断路　·　南回仪仗，从两翼绕行',

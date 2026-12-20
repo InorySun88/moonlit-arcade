@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {slot} from './dist/save-slots.js'
-import {wallDirections,crossed} from './dist/outer-wall-plan.js'
+import {cellarDirections} from './dist/cellar-floor.js'
+import {wallDirections,birth,crossed} from './dist/outer-wall-plan.js'
 import {avenueSurvey} from './dist/avenue-map.js'
 
 const point=t=>({x:t.x,y:t.h,z:t.z})
@@ -36,7 +37,7 @@ function journey(j,route,walk){
   const s=j.state,w=j.map.curtain,a=j.area(1)
   let p={...beginWalk(j)},steps=0,wins=0,randomWins=0
   const reach=t=>{
-    const m=j.map,way=wallDirections(m,t)
+    const m=j.map,way=m.vintage?cellarDirections(t,false):wallDirections(m,t)
     let here=m.at(p.x,p.z,p.y)
     assert(way.has(here),'No route to '+t.zone.name)
     const step=q=>{
@@ -301,11 +302,11 @@ function journey(j,route,walk){
       const via=(...ids)=>ids.forEach(id=>reach(north.zones.get(id).center))
       const release=id=>operate(north.vintage.devices.find(g=>g.id===id))
       if(route==='north'){
-        via(3,22,91,30,41)
+        via(1,22,91,30,41)
         release(33)
         via(7,17,6,11)
       }else{
-        via(1,83,51)
+        via(2,83,51)
         release(87)
         via(66,53,13)
       }

@@ -17,7 +17,33 @@ import './rules/corridor-bosses.js'
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-const storyVersion=11,wallRevision=2,cellarRevision=3
+const storyVersion=11,wallRevision=2
+// The old stair IDs overlap the new wing. Transfer chamber rewards and
+// outstanding rolls by room ID, never by a retired tile number.
+const cellarRevision=4
+function relocateCellar(state,north){
+  const log=state.roomExploration
+  if(!log||log.cellarRevision===cellarRevision)return
+  for(const records of [log.rooms,state.visited,state.cleared,state.roomWins])
+    for(const key in records)if(key.startsWith('9:')&&+key.slice(2)>=101)delete records[key]
+  for(const key in log.rooms){
+    if(!key.startsWith('9:'))continue
+    const z=north.zones.get(+key.slice(2))
+    if(!z)continue
+    const p=log.rooms[key],n=z.center.cell
+    // Keep surveyed cells in the intact chambers. A quiet roll at a
+    // newly furnished dead end must not consume its first treasure.
+    if(log.cellarRevision===3&&p.total===z.cells.length){
+      if(z.vault&&!p.rewardClaimed&&p.events[n]?.kind==='quiet')delete p.events[n]
+      continue
+    }
+    const e=Object.values(p.events).find(e=>e.kind!=='quiet')
+    p.events=e?{[n]:{...e,position:n}}:{}
+    p.visited={[n]:true}
+    p.position=p.furthest=p.endCell=n
+    if(p.last)p.last.position=n
+  }
+}
 // The room grid is rebuilt by exploration.record. Persist the rolls, including
 // empty cells, so revisiting a quiet spot can never turn it into a chest.
 function saveProgress(state,live,patterns=[],lookup=new Map()){
@@ -79,6 +105,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     let patrol=0,vault=0
     for(const r of zone.nodes)if(r){
       r.region=id
+      if(id===cellar&&cellarMap.zones.get(r.id).vault)r.vault=cellarMap.zones.get(r.id).vault
       if(r.upper!=null&&r.type==='宝箱'){
         const t=G.relics.vault(id,vault++)
         r.vault=t.id
@@ -102,6 +129,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
           a.rear=rear
           rear.trigger=t
           t.rear=rear
+        }
+        const gate=maps[cellar]?.vintage.mirrors.find(g=>g.area===id)
+        if(gate){
+          const at=(room,u,e)=>a.zones.get(room).cells.find(t=>t.u===u&&t.v===46+e)
+          a.cellarRear=gate
+          gate.trigger=at(gate.host,gate.u,gate.e)
+          gate.trigger.rear=gate
+          const high=gate.highCell=at(gate.high,gate.highU,gate.highE)
+          const top=gate.ladder.trigger
+          high.mirror={to:cellar,end:top,name:top.zone.name,en:'Cellar ladder',yaw:Math.PI,high:true}
+          top.mirror={to:id,end:high,name:high.zone.name,en:regions[id].en,yaw:0,high:true}
         }
         if(s)restoreSurvey(a,s)
       }
@@ -133,7 +171,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(r.defaultEvents)cells.push(X.endCell(X.layout(r)))
     z.caches=cells.map(n=>z.cells.find(t=>t.cell===n))
   }
+  for(const z of north.zones.values())if(z.type==='宝箱')z.caches=[z.center]
   function unopened(t){
+    if(t.zone===north.zones.get(t.id))return !s.roomExploration?.rooms[cellar+':'+t.id]?.rewardClaimed
     const p=s.roomExploration?.rooms['0:'+t.id]
     const e=room(t.id,0).events.find(e=>e.type==='chest'&&e.cell===t.cell)
     return e?s.worldState?.receipts?.[e.id]?.status!=='done':!p?.rewardClaimed
@@ -174,6 +214,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function restoreSurvey(a,state){
     const log=state.roomExploration,key=a.survey.key||(a.chapel?'chapel':'cellar')
     for(const g of a.survey.devices)g.open=!!(log?.[key]&g.bit)
+    if(a.vintage){
+      for(const g of [...a.vintage.mirrors,...a.vintage.ladders])g.open=!!(log?.cellar&g.bit)
+      a.vintage.home.open=!!state.visited?.['9:126']
+      a.vintage.crossing.open=!!(log?.outerWall&crossed)
+    }
     const lift=a.keep||a.crown?8:a.clock||a.foundry?7:0
     if(lift)a.survey.liftOpen=!!(log?.towerLifts&1<<lift)
   }
@@ -240,6 +285,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         for(const n in p.events)if(p.events[n]===0)p.events[n]={kind:'quiet',status:'done',position:+n}
       }
       if(state.roomExploration)delete state.roomExploration.patterns
+      for(const at of [state,state.checkpoint])relocateCellar(at,north)
       function valid(p,at){
         if(!room(at.node,at.zone))return false
         const map=area(at.zone)
@@ -399,7 +445,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(a.chapel&&node===50||guard?.room===node){
       monsters=[{id:post(0)}]
       if(!a.survey.devices[guard?.device??0].open)monsters.push({id:post(3),escort:true})
-    }else if(a.vintage){
+    }else if(a.vintage&&!isLord(r)){
       monsters=[{id:post(0)}]
       if(node===4&&!a.vintage.devices[0].open||node===14&&!a.vintage.pressure.open)
         monsters.push({id:post(3),escort:true})
@@ -438,6 +484,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(tile.tower){save(pos,yaw);return {ok:true}}
     const r=room(tile.id)
     s.node=tile.id;s.visited[s.zone+':'+tile.id]=true
+    if(map.vintage&&tile.id===126)map.vintage.home.open=true
     s.safe=map.avenuePlan?tile===tile.zone.shrine:(r.type==='入口'||r.type==='休息')&&(!map.survey||tile===tile.zone.center)
     const p=record()
     p.rules.encounterChance=0 // ordinary battles come from walking, not inspection
@@ -494,9 +541,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const from=map.zones.get(s.node)?.outpost,to=target.zone?.outpost
     if(from!==to&&(from||to))return '请走对应镜门，南扉只能从塔内开闩'
     if(to&&!s.visited[id+':'+target.id])return '初访塔楼请步行'
-    if(next.rear?.trigger===target&&!next.rear.open&&!s.visited[id+':'+target.id])return '先到塔内抽开门闩'
-    const ladder=(next.curtain||next.avenuePlan)?.ladders.find(g=>g.trigger===target||target.returnMirror?.ladder===g)
-    if(ladder&&!ladder.open)return '悬梯只能从后区七层的归镜放下'
+    if(target===target.rear?.trigger&&!target.rear.open){
+      const seen=target.rear.ladder?s.roomExploration.rooms[id+':'+target.id]?.visited[target.cell]:s.visited[id+':'+target.id]
+      if(!seen)return '先到塔内抽开门闩'
+    }
+    if(target.mirror?.high&&!s.roomExploration.rooms[id+':'+target.id]?.visited[target.cell])return '请从后区高处步行到归镜'
+    const ladder=(next.curtain||next.avenuePlan||next.vintage)?.ladders.find(g=>g.trigger===target||target.returnMirror?.ladder===g)
+    if(ladder&&!ladder.open)return next.vintage?'悬梯只能从后区高处的归镜放下':'悬梯只能从后区七层的归镜放下'
     if(target.bolt&&!target.bolt.open&&target===target.bolt.trigger&&!s.visited[id+':'+target.id])return '须从塔内打开南扉'
     if((id===1||id===10||id===11)&&!s.visited[id+':'+target.id])
       return id===1?'初访请沿路标步行':'请先从后区进入塔内'
@@ -517,7 +568,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const reason=travelReason(id,pos)
     if(reason)return {ok:false,reason}
     const next=area(id)
-    if(!s.zone&&id===1&&!passage()?.high)s.roomExploration.outerWall|=crossed
+    if(!s.zone&&id===1&&!passage()?.high){
+      s.roomExploration.outerWall|=crossed
+      north.vintage.crossing.open=true
+    }
     if(s.zone!==id){
       map=next
       s.zone=id;s.node=0;s.safe=false
@@ -570,7 +624,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       s.battle||receipt||s.gameOver||armed||W.actionLockReason(s))return false
     const r=current()
     return !isLord(r)&&!['入口','休息','宝箱','祭坛','事件'].includes(r.type)&&
-      !location.rear&&!location.mirror&&!location.bolt&&!location.returnMirror&&!fixedDefault(map,r)&&!r.events.some(scripted)&&!map.ports.some(p=>p.cell===location)
+      !location.rear&&!location.mirror&&!location.ladder&&!(map.vintage&&location.zone.outpost)&&!location.bolt&&!location.returnMirror&&!fixedDefault(map,r)&&!r.events.some(scripted)&&!map.ports.some(p=>p.cell===location)
   }
   function walkRisk(pos,yaw,metres){
     if(!metres||!fieldEligible()||map.at(pos.x,pos.z,pos.y)!==location)return
@@ -602,17 +656,21 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(tower&&!(s.roomExploration.towerLifts&1<<tower))return tower
   }
   const lockedExit=()=>map.ports.some(p=>p.cell===location&&chapterBlocks(p.to))
-  const atVotive=()=>s.safe&&!!location&&(map.avenuePlan?location===location.zone.shrine:map.curtain&&location===location.zone.cells[0])
-  const atLadder=()=>(map.curtain||map.avenuePlan)?.ladders.find(g=>location===g.trigger||location===g.foot)
+  const atVotive=()=>s.safe&&!!location&&(map.vintage||(map.avenuePlan?location===location.zone.shrine:map.curtain&&location===location.zone.cells[0]))
+  const atLadder=()=>location?.ladder||(map.curtain||map.avenuePlan)?.ladders.find(g=>location===g.trigger||location===g.foot)
   function rearExit(){
     const g=location?.rear
     if(!g?.open||chapterOne(s))return
-    if(location===g.trigger)return {to:0,end:g.lock,name:g.name,en:g.en,yaw:Math.PI}
-    return {to:g.area,end:area(g.area).rear.trigger,name:g.bolt,en:regions[g.area].en,yaw:0}
+    if(location===g.trigger)return {to:g.ladder?cellar:0,end:g.lock,name:g.name,en:g.en,yaw:Math.PI}
+    area(g.area)
+    return {to:g.area,end:g.trigger,name:g.bolt,en:regions[g.area].en,yaw:0}
   }
   function passage(){
     if(!location||location.tower||s.battle||receipt||s.gameOver||X.pending(s,current())||W.presentation(s))return
-    if(location.mirror||location.rear)return location.mirror||rearExit()
+    // A save on the high landing may precede construction of the rear map.
+    if(location===location.ladder?.trigger&&!location.mirror)area(location.ladder.area)
+    if(location.mirror)return location.mirror.gate?.open===false?undefined:location.mirror
+    if(location.rear)return rearExit()
     const post=location.returnMirror
     if(post){
       const a=area(post.area)
@@ -639,6 +697,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
     if(map.avenuePlan)return avenue.devices.find(g=>!g.open&&g.trigger===location)
   }
+  function tideReason(){
+    const need=[]
+    if(!north.vintage.pressure.open)need.push('到放气室泄压')
+    if(!north.vintage.crossing.open)need.push('踏入凯旋大道')
+    if(!wall.gate.open)need.push('打开内城大门')
+    return need.length?'还需'+need.join('、'):''
+  }
   function prompt(){
     const r=current(),p=record()
     if(location?.tower||s.battle||receipt||s.gameOver)return ''
@@ -650,7 +715,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(isLord(r))return '挑战 '+catalog.monsters[enemyId(r)].name
     if(location?.drop)return '跳下城墙 · 占星工坊天台（单向）'
-    if(location?.rear&&!location.rear.open&&map.rear)return '抽开'+map.rear.bolt+'门闩'
+    if(location?.rear&&!location.rear.open&&location===location.rear.trigger)return '抽开'+location.rear.bolt+'门闩'
     if(lockedExit())return '先击败外墙的绯月'
     const g=mechanism()
     if(g&&map.survey)return g.name
@@ -662,7 +727,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(ladder.open)return location===ladder.foot?'沿悬梯上行':'沿悬梯下行'
       return location===ladder.trigger?'放下'+ladder.name:'查看悬梯'
     }
-    if(s.safe&&!g)return map.curtain||map.avenuePlan?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
+    if(s.safe&&!g)return map.curtain||map.avenuePlan||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
@@ -702,11 +767,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(location!==post.trigger)return {ok:false,reason:'门闩在'+regions[post.area].name+'内侧。先从镜门返回大道。'}
       return unbolt(post,post.name+'南扉已开。穿门沿直路南行，镜门可回大道。')
     }
-    if(map.rear&&location===map.rear.trigger&&!map.rear.open){
-      map.rear.open=true
-      s.roomExploration.outerWall|=map.rear.bit
+    const rear=location?.rear
+    if(rear&&location===rear.trigger&&!rear.open){
+      rear.open=true
+      s.roomExploration[rear.ladder?'cellar':'outerWall']|=rear.bit
       save()
-      return {ok:true,cut:true,event:{text:'门闩落下。穿过镜廊，可传回外墙的'+map.rear.returnName+'。'}}
+      const back=rear.ladder?'北窖的'+rear.origin.zone.name:'外墙的'+rear.returnName
+      return {ok:true,cut:true,event:{text:'门闩落下。穿过镜廊，可传回'+back+'。'}}
     }
     const lift=raisedLift()
     if(lift){
@@ -720,6 +787,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const ladder=atLadder()
     if(ladder&&!ladder.open&&location===ladder.foot&&record().rewardClaimed)return {ok:false,reason:'悬梯收在上站，须从后区高处放下。'}
     if(ladder?.open&&(location===ladder.trigger||record().rewardClaimed))return {ok:true,ladder:location===ladder.foot?ladder.trigger:ladder.foot}
+    if(map.vintage&&ladder&&!ladder.open&&location===ladder.trigger){
+      ladder.open=true
+      s.roomExploration.cellar|=ladder.bit
+      save()
+      return {ok:true,cut:true,event:{text:ladder.name+'已放下，可沿梯往返北窖。'}}
+    }
     if(g&&map.survey?.plan){
       const {key,plan,devices}=map.survey
       g.open=true
@@ -735,14 +808,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(g&&map.vintage){
       const {tide,pressure}=map.vintage
-      if(g===tide){
-        if(!pressure.open)return {ok:false,reason:'先到南侧放气室泄压。'}
-        if(!wall.gate.open||!(s.roomExploration.outerWall&crossed))return {ok:false,reason:'先从鹰门桥下到大道南门，抽掉内城门闩。'}
-      }
+      if(g===tide&&tideReason())return {ok:false,reason:tideReason()+'。南侧蓝灯东边的回水镜可回折桥门。'}
       g.open=true
       s.roomExploration.cellar=(s.roomExploration.cellar||0)|g.bit
       save()
-      const text=g===tide?'潮门已开，可以往返地下水脉。':g===pressure?'醒酒器断流，鲸骨码头撤去一名护卫。北面可开逆潮闸。':
+      const text=g===tide?'潮门已开，可以往返地下水脉。':g===pressure?'醒酒器断流，码头撤去一名护卫。'+(tideReason()||'沿蓝灯向北升起逆潮闸。'):
         g.name+'，近路已通。'+(g===map.vintage.devices[0]?'守桥的副手离开了。':'')
       return {ok:true,cut:true,event:{text}}
     }
@@ -814,7 +884,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return place
   }
   return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
-    get error(){return storageError},area,travel,travelReason,passage,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
+    get error(){return storageError},area,travel,travelReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},

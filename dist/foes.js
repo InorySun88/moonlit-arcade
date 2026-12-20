@@ -19,7 +19,7 @@ const sides=[-1,1],clothRotation=new T.Quaternion()
 // Reuse an articulated silhouette for a related character. Hair, ornaments,
 // garments and the stage choreography remain specific to her portrait.
 const shapes={
-  kestrel:'harpy',tabby:'tiger',garnet:'oni',telson:'scorpion',bridle:'kelpie',lapis:'beetle',aegis:'gorgon',rook:'raven',
+  keeper:'bone',kestrel:'harpy',tabby:'tiger',garnet:'oni',telson:'scorpion',bridle:'kelpie',lapis:'beetle',aegis:'gorgon',rook:'raven',
   damask:'fencer',amnesty:'gorgon',chorister:'raven',vesper:'ash',chime:'volt',automata:'horologe',reliquary:'bishop',lunette:'moth',
   parchment:'dancer',herbarium:'rose',origami:'shrine',kaolin:'china',mycelia:'spore',cinder:'ash',folio:'weaver',palimpsest:'oracle',
   kagura:'fox',stella:'dancer',claret:'fencer',sirocco:'sand',nocturne:'dream',sakura:'cat',seamstress:'shears',brimstone:'butterfly',
@@ -64,8 +64,10 @@ export function createFoe(id,tex){
     map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
   }
   const root=new T.Group(), animations=[], batches=new Map(),rand=random(912)
-  const trial=id.startsWith('secret_')?+id.at(-1):-1
-  const design=castellans[trial<0?id:'secret_'+id.split('_')[1]+'_0']
+  const keeper=id==='secret_9_0'
+  const trial=!keeper&&id.startsWith('secret_')?+id.at(-1):-1
+  const design=keeper?{key:'keeper',slot:1,zone:9,colors:[0xff365b,0xa31235,0x310f27,0xffdaac]}:
+    castellans[trial<0?id:'secret_'+id.split('_')[1]+'_0']
   const aspect=design?.key||(id.startsWith('court_')?id.slice(6):''),look=design?.colors||courtColors[aspect]
   const traits=design?.motifs||[]
   const has=key=>traits.includes(key)
@@ -110,7 +112,7 @@ export function createFoe(id,tex){
   const gem=(group,m,x,y,z,r,h=1)=>add(group,m,new T.OctahedronGeometry(r).scale(1,h,.77).translate(x,y,z))
   const trail=(group,m,fn,r=.006,n=30)=>add(group,m,tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
   const beads=(group,m,fn,r=.005,n=24)=>{for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
-  const lordScale=id.startsWith('lord_')?3.5:peony?2.92:0
+  const lordScale=id.startsWith('lord_')?3.5:peony?2.92:keeper?2.56:0
   let height=1.53,shade=.52,lift=0,hand,style,face,stancePose,rosePose,downPose,fracture,post,drapePose
   function lantern(parent,x,y,z,r){
     const o=joint(parent,x,y,z)
@@ -210,7 +212,8 @@ export function createFoe(id,tex){
   }
 
   function lady(){
-    const outfit=wardrobe(secret?'briar':fox?'moonfox':doll?'china':witch?'bishop':elf?'kestrel':song?'bone':aspect,trial)
+    const outfit=wardrobe(secret?'briar':fox?'moonfox':doll?'china':witch?'bishop':elf?'kestrel':song||keeper?'bone':aspect,trial)
+    if(keeper)Object.assign(outfit,{tile:6,hair:'braids',fringe:4,outer:look[1],inside:look[2],color:look[3]})
     const landing=lord&&landingFor(outfit.key,trial)
     const lower=outfit.boots?torso:joint(torso)
     height=lord?1.91:1.76

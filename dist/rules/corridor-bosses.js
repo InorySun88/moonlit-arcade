@@ -253,6 +253,17 @@ monsters[peony]={
 }
 G.MONSTERS[peony]={...monsters[peony],family:G.MONSTERS.lord_0.family}
 pursuits[peony]=['香魂追月',18,.71]
+// The third cup below the broken bridge. No contract, card or lord key.
+const keeper='secret_9_0',cupArt='art/secret_9_0.webp'
+monsters[keeper]={
+  ...monsters[peony],id:keeper,name:'失名的守杯人',zone:9,hp:254,atk:14,def:5,speed:103,
+  art:cupArt,phases:{normal:{name:'守杯',art:cupArt}},
+  randomSkills:[technique('cup_spill',['泼酒',.6,2]),technique('cup_sip',['饮尽',.78,1,'mend'])],
+  thresholds:phaseSkills('tide',[{name:'分杯',hits:2},{name:'逆流灌骨',hits:3},{name:'无名者的宴席',hits:5}]),
+  burstSkill:technique('cup_burst',['摔盏',.75,3,'bleed'])
+}
+G.MONSTERS[keeper]={...monsters[keeper],family:G.MONSTERS.lord_0.family}
+pursuits[keeper]=['劝酒',14,.71]
 for(const [id,d] of Object.entries(monsters)){
   if(!d.bossRules)continue
   if(id==='lord_0'||/^secret_0_[012]$/.test(id)){

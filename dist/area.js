@@ -256,7 +256,7 @@ export function areaMap(compiled,id,entry,north,chapel){
       if(r.cells.length!==zone.cells.length)throw Error("Room size mismatch "+id+"/"+zone.id)
       r.endCell=zone.center.cell
       if(r.vault)zone.name=zone.en=r.name
-      if(r.type.includes('Boss'))zone.focus=zone.center
+      if(r.type.includes('Boss'))zone.focus??=zone.center
       continue
     }
     if(id===1)[zone.name,zone.en]=roomLabel(id,r)

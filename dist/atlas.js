@@ -96,16 +96,16 @@ export function minimap(trip){
           g.restore()
         }
       }
-      if(map.curtain){
-        for(const {origin,landing} of map.curtain.mirrors)for(const t of [origin,landing]){
+      if(map.curtain||map.vintage){
+        for(const {origin,landing} of map.vintage?[...map.vintage.mirrors,map.vintage.home]:map.curtain.mirrors)for(const t of [origin,landing]){
           if(t.zone.level!==level)continue
           const a=64+(t.x-cx)*density,b=64+(t.z-cz)*density
-          g.strokeStyle='#87f5ff';g.lineWidth=1.4
+          g.strokeStyle=t.mirror?.gate?.open===false?'#ea9872':'#87f5ff';g.lineWidth=1.4
           g.beginPath();g.moveTo(a,b-4);g.lineTo(a+3,b);g.lineTo(a,b+4);g.lineTo(a-3,b);g.closePath();g.stroke()
         }
         for(const z of map.zones.values()){
           if(z.level!==level||!z.caches&&z.type!=='入口'&&z.type!=='休息')continue
-          const t=z.caches?z.caches.find(trip.unopened):z.cells[0]
+          const t=z.caches?z.caches.find(trip.unopened):z.center||z.cells[0]
           if(!t)continue
           const a=64+(t.x-cx)*density,b=64+(t.z-cz)*density
           if(a<0||a>128||b<0||b>128)continue
@@ -324,9 +324,9 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         }
       }
     }
-    if((area.curtain||area.avenuePlan)&&local&&!preview()){
+    if((area.curtain||area.avenuePlan||area.vintage)&&local&&!preview()){
       button(places,txt('Guide to main route','主线指路'),()=>pin('road'))
-      if(area.curtain)button(places,txt('Nearest statue','最近圣像'),()=>pin('rest'))
+      if(area.curtain||area.vintage)button(places,txt('Nearest statue','最近圣像'),()=>pin('rest'))
     }
     if(!id){
       for(const room of [0,84,18,5,38,750,85,840,491,495,37,92,26,33,43,56,490,39,509,501]){
@@ -339,10 +339,14 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       if(trip.state.relics.includes(foxHall.gateRelic))locate('','Peony Court',foxHall.name,area.zones.get(foxHall.id))
     }else{
       if(area.survey){
-        for(const id of area.survey.plan?.pins||(area.keep?[0,3,1,6,10,37,2]:area.chapel?[0,2,50,7,104,24,66,44,87]:[3,27,30,59,66,87])){
+        for(const id of area.survey.plan?.pins||(area.keep?[0,3,1,6,10,37,2]:area.chapel?[0,2,50,7,104,24,66,44,87]:[0,106,114,115,3,7,126,27,30,59,66,87])){
           const z=area.zones.get(id)
           button(places,z.name,()=>select(z))
         }
+        if(area.vintage?.home.open)for(const t of [area.vintage.home.origin,area.vintage.home.landing])
+          button(places,'回水镜 · '+t.zone.name,()=>select(t.zone,t,Math.PI))
+        if(area.cellarRear)for(const t of [area.cellarRear.trigger,area.cellarRear.highCell])
+          button(places,'北窖 · '+t.zone.name,()=>select(t.zone,t,Math.PI))
         for(const g of area.survey.devices)
           button(places,g.name+(g.open?' ✓':''),()=>select(g.trigger.zone,g.trigger,0))
       }
@@ -353,7 +357,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       locate('宝箱','Vault','宝箱')
       locate('休息','Rest','休息')
       locate('主Boss','Lord','领主之间')
-      locate('隐藏Boss','Trials','秘仪')
+      if(area.vintage)locate('隐藏Boss','Lost cup','失名酒窟')
+      else locate('隐藏Boss','Trials','秘仪')
     }
     if(area.avenuePlan){
       for(const i of [58,78,45,46,47,86,87,92,93]){
@@ -426,6 +431,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         const icon=style=>mark({u:0,v:0,w:1,d:1},b,.9,.9,style)
         const device=area.survey.devices.find(g=>g.id===z.id)
         if(device)icon('horn'+(device.open?' raised':''))
+        if(z.caches?.some(trip.unopened))icon('cache')
+        if(area.cellarRear&&(area.cellarRear.host===z.id||area.cellarRear.high===z.id))icon('glass')
         if(trip.patrol(id,z))icon('sentry')
         if(area.ports.some(p=>p.room===z.id))mark({u:0,v:0,w:1,d:1},b,.9,.1,'gate')
         continue

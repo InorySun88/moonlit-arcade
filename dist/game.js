@@ -325,7 +325,9 @@ async function boot(){
   }
   let trail,showRoute=true
   const radar=minimap(trip)
-  const gates=()=>map.curtain?map.curtain.revision:trip.state.roomExploration?.[map.survey?.key?map.survey.key:map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
+  const gates=()=>map.curtain?map.curtain.revision:map.vintage?
+    (trip.state.roomExploration?.cellar||0)|(map.vintage.home.open?8192:0):
+    trip.state.roomExploration?.[map.survey?.key||(map.chapel?'chapel':'avenueGates')]||0
   const direction=document.createElement('button')
   direction.id='wallGuide'
   direction.hidden=true
@@ -358,6 +360,13 @@ async function boot(){
         !w.clock.open?w.clock.trigger:throne.cells[0]
       if(target!==trail?.target)trail={map,target,auto:true}
     }
+    if(map.vintage&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
+      const {pressure,tide,home,crossing}=map.vintage
+      const early=(!crossing.open||!map.avenue.outerGate.open)&&trip.state.roomExploration.rooms['9:15']?.visited[tide.trigger.cell]
+      const target=!t||t.zone.outpost||tide.open?null:!pressure.open?pressure.trigger:
+        early&&home.open?map.ports[0].cell:tide.trigger
+      if(target!==trail?.target)trail=target?{map,target,auto:true}:null
+    }
     if(!trail||view!=='walk'||tour||duel.active||vista||ride){
       if(!direction.hidden)direction.hidden=true
       return
@@ -375,9 +384,9 @@ async function boot(){
       return
     }
     const {to,steps}=path
-    if(t.drop===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
+    if(t.drop===to||t.mirror?.end===to||t.ladder&&t.ladder===to.ladder||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
       aimGuide(null)
-      const tag=t.drop?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
+      const tag=t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
       if(tag!==targetName.textContent)targetName.textContent=tag
       return
     }
@@ -414,9 +423,23 @@ async function boot(){
       const [name,en,x,focus,z]=wallViews[{24:232,66:410,104:494}[id]]
       return {label:txt(en,'眺望'+name),target:{x,focus,z,rose:id===104}}
     }
-    if(map.vintage&&[27,30,59].includes(id)){
+    if(map.vintage){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
-      const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410}[id]]
+      // Lean over the handrail. Both sights use the actual crossing, so a
+      // player can trace the worker's path to the far shore from either level.
+      const sight=(en,name,eye,a)=>({label:txt(en,name),target:{eye,x:a.x,z:a.z,focus:a.h+1.5,shaft:true}})
+      if(id===121&&[36,37,38,42,43,44].includes(t.j)){
+        const west=t.j<40
+        return sight('Look down','俯瞰井底',V(t.x+(west?-3.98:3.98),t.h+1.78,t.z-.81),
+          map.zones.get(west?97:9).center)
+      }
+      if(id===3&&t.j===34&&t.i<=-2&&t.i>=-5)
+        return sight('Look up','仰望悬槽梁',V(t.x,t.h+1.77,t.z-3.4),map.zones.get(121).center)
+      if(id===101&&t===t.zone.center)
+        return sight('Look beneath','俯看断桥',V(t.x+.12,t.h+1.94,t.z-4.34),map.zones.get(104).center)
+    }
+    if(map.vintage&&[27,30,59,131,139].includes(id)){
+      const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410,131:232,139:410}[id]]
       return {label:txt(en,'眺望'+name),target:{x,focus,z}}
     }
     if(!map.avenuePlan||![78,80,81].includes(id))return
@@ -586,7 +609,15 @@ async function boot(){
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
-      if((map.keep||map.clock||map.avenuePlan)&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
+      // Let the broken deck, both lamps and the suspended bottle share
+      // the arrival frame. Ease back to the selected lens on the first flight.
+      if(map.vintage&&!portrait){
+        const sill=map.ports[0].cell
+        const reveal=fade(Math.hypot(player.x-sill.x,player.z-sill.z,player.y-sill.h),29,5)*fade(dist,1.6,4.8)
+        camera.fov+=reveal*14
+        pivot.y+=reveal*1.28
+      }
+      if((map.keep||map.clock||map.avenuePlan||map.vintage)&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
       // Look up from shoulder height without lowering the camera into the floor.
       elevation=portrait?pitch:min(upperPitch(),pitch+arrival*(mobile?.147:.12)+events.tilt(player,yaw,radius,camera.fov))
       let arm=(map.area.id<=1||map.survey)&&!portrait?min(pitch,.046):pitch
@@ -645,7 +676,7 @@ async function boot(){
       if(vista.eye)camera.position.copy(vista.eye)
       if(vista.ledge)camera.position.set(0,player.y+1.68,-451.2)
       if(vista.rose)camera.position.set(0,player.y+1.68,-338.32)
-      camera.fov=vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
+      camera.fov=vista.shaft?(mobile?69:54):vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
       camera.lookAt(vista.x,vista.focus,vista.z)
     }
     if(entrance){
@@ -767,7 +798,7 @@ async function boot(){
     fieldStrike=false
     guide()
     if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
-    events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&map.curtain?'lookout':view,time,player,yaw)
+    events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw)
     const inChapel=map===origin&&view!=='title'&&!duel.active&&!ride&&!vista&&currentRoom===0
     guideNPC.update(inChapel,inChapel&&!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){
@@ -954,7 +985,7 @@ async function boot(){
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
         if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower){
-          if(map.curtain||map.avenuePlan){
+          if(map.curtain||map.avenuePlan||map.vintage){
             const tree=wallDirections(map,t)
             if(!tree.has(map.at(player.x,player.z,player.y))){
               if(chart.open)$('mapNote').textContent=reason
@@ -1189,8 +1220,12 @@ async function boot(){
         trail=null
       }else{
         const t=map.at(player.x,player.z,player.y)
-        const target=Array.from(wallDirections(map,t).keys()).find(c=>
-          c===c.zone.cells[0]&&['入口','休息'].includes(c.zone.type))
+        let target,nearest=Infinity
+        for(const [c,path] of wallDirections(map,t)){
+          if(c!==(c.zone.center||c.zone.cells[0])||!['入口','休息'].includes(c.zone.type))continue
+          const d=path.metres??path.steps*span
+          if(d<nearest){target=c;nearest=d}
+        }
         if(!target)return
         trail={map,target}
       }
@@ -1200,7 +1235,7 @@ async function boot(){
     }
     function drawMap(){
       direct.disabled=view!=='walk'||!!tour
-      direct.checked=direct.disabled||(adventurePreview??!!map.area.id)
+      direct.checked=direct.disabled||(adventurePreview??(!!map.area.id&&!map.vintage))
       atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin},()=>chart.showModal())
     }
     function switchLight(){

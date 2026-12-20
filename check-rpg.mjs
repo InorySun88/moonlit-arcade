@@ -81,7 +81,7 @@ if(fs.existsSync('../dist/soul-engine.js')){
 const required=Object.keys(catalog.cards).filter(id=>id.startsWith('katana_')).map(k=>catalog.cards[k].move?.school==='mirror'?catalog.cards[k].art.slice(4,-5):'card_'+k)
 assert.equal(catalog.revision,122)
 assert.equal(required.length,37)
-for(const k of [...required,...G.court.roster,...G.CORRIDOR_ENCOUNTERS.map(([id])=>id),'lord_0','secret_0_0'])assert(fs.existsSync('dist/art/'+k+'.webp'),k)
+for(const k of [...required,...G.court.roster,...G.CORRIDOR_ENCOUNTERS.map(([id])=>id),'lord_0','secret_0_0','secret_9_0'])assert(fs.existsSync('dist/art/'+k+'.webp'),k)
 for(const t of map.tiles.values())assert(t.cell&&j.room(t.id))
 assert.equal(new Set(Array.from(map.tiles.values(),t=>t.id+'/'+t.cell)).size,map.tiles.size)
 const first=run=>{
@@ -567,7 +567,7 @@ assert.equal(playable.size,127)
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   const hashes=new Set()
-  for(const id of playable){
+  for(const id of [...playable,'secret_9_0']){
     const bytes=fs.readFileSync('dist/'+image(id))
     assert.equal(bytes.toString('ascii',8,12),'WEBP',id)
     const hash=createHash('sha256').update(bytes).digest('hex')
@@ -578,12 +578,12 @@ for(const image of [likeness,id=>'./designs/'+id+'.webp']){
 import {castellans as designs} from './dist/rules/castellans.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
-assert.equal(regional.length,112)
+assert.equal(regional.length,113)
 for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2","secret_0_3"]){
  const m=createFoe(id,mat)
  const look=designs[id]?.key||(id.startsWith('court_')?id.slice(6):'')
  if(look)assert(Number.isInteger(wardrobe(look).tile),id)
- assert.equal(m.lordScale,/^lord_\d+$/.test(id)?3.5:id==='secret_0_3'?2.92:0,id)
+ assert.equal(m.lordScale,/^lord_\d+$/.test(id)?3.5:id==='secret_0_3'?2.92:id==='secret_9_0'?2.56:0,id)
  assert.equal(m.root.scale.y,1,'unscaled incarnation '+id)
  if(catalog.monsters[id]?.zone>0)assert(m.style?.key,id)
  m.pose(3)

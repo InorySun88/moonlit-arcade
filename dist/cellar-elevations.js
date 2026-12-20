@@ -151,6 +151,37 @@ export function elevations(parts,faces,build,coldRooms,kit,paving){
     install(f,bay)
     if(bay.w.door)framed.add(bay.t)
   }
+  // Read the main hall from its broken weighbridge to the tailrace.
+  // These are actual wall bays, with the same depth and collision as the shops.
+  const bays=[
+    [0,-3,0,'S','windlass'],[0,3,0,'S','hoops'],
+    [108,-2,2,'W','standard'],[109,-5,1,'W','libation'],[109,-5,2,'W','leftSalon'],
+    [109,-5,3,'W','goblets'],[109,-5,4,'W','libation'],[109,-3,2,'E','seals'],
+    [106,-2,16,'N','votives'],[106,2,16,'N','altar'],
+    [110,-1,18,'W','watercourse'],[110,1,18,'E','jars'],[110,-1,21,'W','basin'],[110,2,20,'N','tuns'],
+    [111,5,19,'E','strongbox'],[111,5,20,'E','goblets'],[111,5,21,'E','safe'],
+    [112,-5,2,'W','crates'],[112,-5,5,'W','rig'],[113,5,2,'E','register'],[113,5,5,'E','scales'],
+    [114,-5,9,'W','votives'],[115,5,9,'E','resonators'],
+    [120,-1,28,'W','racks'],[120,1,28,'E','flasks'],[120,-1,31,'W','trays'],[120,2,31,'E','funnels'],
+    [122,-1,49,'W','bells'],[122,1,49,'E','votives'],
+    [123,0,52,'E','harvest'],[123,-1,54,'W','grapes'],[123,0,56,'E','press'],[123,2,58,'E','sacks'],
+    [124,-12,69,'W','cot'],[124,-12,70,'W','pikes'],[124,-9,72,'E','tools'],
+    [125,13,89,'W','forge'],[125,17,89,'E','windlass'],[125,20,87,'E','coils'],[125,23,90,'E','valves'],
+    [126,-2,111,'S','wickBath'],[126,2,111,'S','resonators'],[126,3,112,'E','prisms'],
+    [128,-81,131,'W','bottles'],[128,-80,132,'N','oval'],[129,-80,130,'E','votives'],
+    [130,-80,129,'S','libation'],[132,-77,129,'E','rig'],[132,-77,130,'E','bolts'],
+    [133,-79,129,'S','standard'],[134,-77,125,'E','goblets'],[134,-78,125,'W','register'],
+    [136,44,87,'E','watercourse'],[136,43,88,'N','resonators'],[137,43,86,'W','bells'],
+    [138,43,85,'S','score'],[140,40,86,'W','scales'],[141,42,85,'S','flutes'],
+    [142,36,87,'W','blanks'],[142,36,86,'W','bells']
+  ]
+  for(const [id,i,j,dir,key] of bays){
+    const t=layout.zones.get(id).cells.find(q=>q.i===i&&q.j===j)
+    const [dx,dz]={E:[-1,0],W:[1,0],N:[0,1],S:[0,-1]}[dir]
+    const w=t.sides.find(e=>!e.open&&!e.door&&!e.port&&e.nx*dx+e.nz*dz===(t===e.cell?-1:1))
+    if(!w)throw Error('Missing cellar bay '+id+'/'+dir)
+    install({id,t,h:t.h,dx,dz,dir,range:36},{t,w,keys:[key]})
+  }
   // The sampling and screening galleries both continue between the
   // cabinets. A suspended arch marks the turn without inserting a gate.
   for(const id of [60,88]){
@@ -159,7 +190,7 @@ export function elevations(parts,faces,build,coldRooms,kit,paving){
   }
   for(const w of layout.walls)if(w.port)
     arcade(front(put,w.x,w.h,w.z,w.angle+PI),'sluice',51)
-  for(const w of layout.arches)if(!w.bridge&&!w.stair&&!w.gate){
+  for(const w of layout.arches)if(!w.bridge&&!w.stair&&!w.gate&&!w.span){
     for(const s of sides){
       const t=s<0?w.cell:w.other
       if(!t||framed.has(t))continue
@@ -187,7 +218,7 @@ export function elevations(parts,faces,build,coldRooms,kit,paving){
   // Keep door jambs and the first step on either side of a control bare.
   const {devices}=layout.vintage,busy=new Set(installed.keys())
   function service(w,t){
-    if(w.open||w.stair)return
+    if(w.open||w.stair||t.mirror||t.rear)return
     const {id,i,j,h}=t,{x,z}=w,cold=coldRooms.has(id)
     const yaw=w.angle+(w.cell===t?PI:0)
     const p=front(put,x,h,z,yaw)
@@ -204,7 +235,7 @@ export function elevations(parts,faces,build,coldRooms,kit,paving){
     const sign=w.cell===t?-1:1,dx=sign*w.nx,dz=sign*w.nz
     const dir=dx?(dx>0?3:1):(dz>0?0:2)
     const n=Math.abs((dx?j:i)+id*3+dir)
-    if(n%3===1||id===91&&n%3)return
+    if(!walls[id]||!id||n%3===1||id===91&&n%3)return
     const role=walls[id][dir][n%3]
     const supply=role==='own'||role==='leftSettle'||role==='rightSettle'?['trio','crates','ledger'][n%3]:
       role==='cellar'||role==='bottles'?'flasks':role==='racks'?'trio':role

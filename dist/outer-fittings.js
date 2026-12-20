@@ -8,7 +8,7 @@ const amber=new T.Color(5.9,2.23,.51),ice=new T.Color(.54,1.28,2.28),ruby=new T.
 
 // Bake the joinery once per design. Rivets and carved edges share the instanced
 // draw of the whole object, including where the same room repeats a fitting.
-export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
+export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
   const cache=new Map()
   const hoop=new T.TorusGeometry(1,.052,5,24),link=new T.TorusGeometry(1,.148,4,10)
   const sphere=new T.SphereGeometry(1,12,8),gem=new T.OctahedronGeometry(1)
@@ -20,8 +20,14 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
   const taper=new T.CylinderGeometry(.76,1,1,9)
   const cloth=grid(14,6,(u,v)=>[u-.5,v+.12*(1-v)*Math.abs(2*u-1),.036*sin(25*u+v)])
   const arc=tube([[-.91,0,0],[-.82,.93,0],[-.46,1.58,0],[0,1.81,0],[.46,1.58,0],[.82,.93,0],[.91,0,0]],.036)
-  let groups
+  let groups,far=false
+  const simple=new Map([[drum,new T.CylinderGeometry(1,1,1,6)],[sphere,new T.SphereGeometry(1,7,5)],
+    [hoop,new T.TorusGeometry(1,.052,3,14)],[link,new T.TorusGeometry(1,.148,3,8)]])
   function part(g,color,x,y,z,w,h=w,d=w,rz=0,rx=0,ry=0,mat=m.enamel){
+    if(far){
+      if(mat!==m.enamel)return
+      g=proxies.get(g)??simple.get(g)??g
+    }
     const a=g.clone()
     a.scale(w,h,d).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))).translate(x,y,z)
     if(mat===m.enamel){
@@ -2571,6 +2577,17 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }
       const size=bounds.getSize(V()),center=bounds.getCenter(V())
       for(const {g} of meshes)g.translate(-center.x,-bounds.min.y,-center.z)
+      // Reuse the same carving and anchor beyond 17 m. Only tessellation
+      // changes. The lights and collision footprint belong to the full model.
+      const solid=meshes.find(o=>o.mat===m.enamel)?.g
+      if(proxies&&solid?.index?.count>4200){
+        groups=new Map()
+        far=true
+        draw(key)
+        far=false
+        const low=join(groups.get(m.enamel).bits)
+        if(low.index?.count<solid.index.count*.89)proxies.set(solid,low.translate(-center.x,-bounds.min.y,-center.z))
+      }
       // A glint in a painted eye or a cold crystal should not cast firelight.
       const burner=meshes.find(group=>group.mat===m.glow&&group.tint===amber)
       const light=burner?.g.boundingBox.getCenter(V())

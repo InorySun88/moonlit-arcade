@@ -11,7 +11,7 @@ import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
 import {votiveAt} from './votive.js'
 import {birth,postGuards,operateWall,crossed} from './outer-wall-plan.js'
-import {regions,upperGalleries} from './regions.js'
+import {regions,upperGalleries,chapelStart} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
@@ -101,6 +101,39 @@ export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
 export const enemyId=r=>r.type==='主Boss'?'lord_'+r.region:'secret_'+r.region+'_'+r.secretIndex
 export const isLord=r=>r.type.includes('Boss')
 
+export const flowBlade='solo_katana_01'
+const makeFlowBlade=s=>G.makeGear(s,0,'weapon','common','刀',flowBlade)
+function retireStarter(s,receipt){
+  // A save mid-fight freezes the old altar reward separately from the live map.
+  const world=s.worldState,guard=world?.receipts?.encounter_early_flow_guard
+  if(guard)delete guard.victory
+  if(world?.victoryPending?.encounterId==='encounter_early_flow_guard')delete world.victoryPending
+  const old='corridor_weapon',rusty=g=>(g.templateId||g.id)===old
+  for(const result of [s.lastBattle,receipt])if(result?.masteryReward?.equipmentId===old)delete result.masteryReward
+  if(s.battle?.equipmentData)delete s.battle.equipmentData[old]
+  if(s.battle?.masteryWeapon&&rusty(s.battle.masteryWeapon))s.battle.masteryWeapon=structuredClone(catalog.equipment[flowBlade])
+  if(s.equipmentMastery)delete s.equipmentMastery[old]
+  if(world?.storyEquipment)delete world.storyEquipment[old]
+  const retired=s.items.filter(rusty)
+  if(!retired.length)return
+  // The old room log cached the raven's whole pickup, including its reward.
+  const events=s.roomExploration?.rooms?.['0:0']?.events
+  if(events?.[1]?.kind==='world-dialogue')delete events[1]
+  if(s.logs)s.logs=s.logs.filter(line=>!line.includes('生锈的刀'))
+  let sword=s.items.find(g=>g.templateId===flowBlade)
+  if(!sword){
+    const {uid}=retired[0]
+    sword={...makeFlowBlade({nextItemId:0}),uid}
+    s.items[s.items.indexOf(retired[0])]=sword
+  }
+  for(const g of retired){
+    sword.upgrade=Math.max(sword.upgrade||0,g.upgrade||0)
+    if(s.equipment.weapon===g.uid)s.equipment.weapon=sword.uid
+  }
+  s.items=s.items.filter(g=>!rusty(g))
+  if(world?.storyEquipment)world.storyEquipment[flowBlade]=sword.uid
+}
+
 export function restoreCell(map,p){
   const tile=map.at(p.x,p.z,p.y)
   if(!tile)return
@@ -116,7 +149,7 @@ export function restoreCell(map,p){
 export function createJourney(world,entry,storage,seed,mode='all-cards'){
   const key=saveSlot(mode),backup=key+'.backup'
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
-  const zones=W.apply(world,w=>upperGalleries(w,entry,cellarMap,chapel)),maps=[]
+  const zones=W.apply(chapelStart(world),w=>upperGalleries(w,entry,cellarMap,chapel)),maps=[]
   zones[0].name=regions[0].name
   for(const [id,zone] of zones.entries()){
     let patrol=0,vault=0
@@ -183,7 +216,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   function settle(){
     const cards=[]
-    // Resolve the original prologue and the equipment tutorial in the same order as the 2D game.
+    // Resolve room events and any unfinished presentations from older saves.
     for(let count=0;count<180;count++){
       const q=W.presentation(s),t=W.tutorial(s)
       if(s.cardRewards?.length&&(!q||W.rewardWait(s))){
@@ -207,17 +240,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return cards
   }
   function fresh(){
-    s=W.beginGame(G.newGame(seed,mode))
+    s=G.newGame(seed,mode)
     s.storySaveVersion=10
-    requireOK(G.saveCheckpoint(s))
-    requireOK(W.startEvents(s));settle()
-    for(const i of [6,2,1]){requireOK(X.moveCell(s,current(),i));settle()}
-    if(!s.equipment.weapon){
-      if(!s.items.some(g=>g.slot==='weapon')){requireOK(X.inspect(s,current()));settle()}
-      requireOK(G.dispatch(s,{type:'equip',uid:s.items.find(g=>g.slot==='weapon').uid}))
-    }
-    for(const i of [2,6,entry.zones.get(0).cells[0].cell]){requireOK(X.moveCell(s,current(),i));settle()}
-    requireOK(G.saveCheckpoint(s))
+    record()
     place=checkpoint={...birth}
     restoreGates(s)
     receipt=null
@@ -327,7 +352,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         return !!restoreCell(map,p)
       }
       if(!valid(data.checkpoint,state.checkpoint)||!valid(data.place,state))throw Error('存档地点无效')
-      s=G.migrate(data.state)
+      retireStarter(state,data.receipt)
+      retireStarter(state.checkpoint)
+      s=G.migrate(state)
       restoreGates(s)
       map=area(s.zone)
       W.reconcile(s)
@@ -343,7 +370,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return false
     }
   }
-  if(!read())fresh()
+  let awakening=!read()
+  if(awakening)fresh()
   let pendingSave,lastSave=0
   function save(pos,yaw,walking=false){
     if(!ready)return
@@ -379,6 +407,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }catch{storageError='本机无法保存，关闭页面会丢失进度'}
   }
   function begin(){
+    // Both story endings enter play here. Save the equipped blade in the first
+    // rollback point too, before any movement or encounter can occur.
+    if(awakening){
+      const sword=makeFlowBlade(s)
+      G.giveGear(s,sword)
+      settle()
+      requireOK(G.dispatch(s,{type:'equip',uid:sword.uid}))
+      W.data(s).flags.awakening_read=true
+      requireOK(G.saveCheckpoint(s))
+      awakening=false
+    }
     ready=true
     location=armed=null;alertAt=null;closing=false
     save()
@@ -856,7 +895,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     receipt=null;location=null;save()
     return place
   }
-  return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},
+  return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},get awakening(){return awakening},
     get error(){return storageError},area,travel,travelReason,passage,patrol,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,

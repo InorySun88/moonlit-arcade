@@ -160,7 +160,7 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const unlocked=structuredClone(base.state)
   Object.assign(unlocked,{zone:8,lv:80,safe:true,gold:10000,bosses:{'0:43':true},visited:Object.fromEntries(world.zones.map(z=>[z.id+':0',true]))})
   for(const [k,ids] of Object.entries(collection)){
-    assert.equal(new Set(ids).size,20)
+    assert.equal(new Set(ids).size,k==='katana'?19:20)
     for(const id of ids){
       const s=structuredClone(unlocked),t=equipment[id]
       const a={type:'forge',id},before=s.gold
@@ -183,7 +183,7 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       }
     }
   }
-  assert.equal(images.size,160)
+  assert.equal(images.size,159)
   const transferable=A.base.filter(id=>cards[id].link||cards[id].move)
   assert.equal(transferable.length,253)
   const directlyGranted=transferable.filter(id=>cards[id].move?.sunStrike||cards[id].move?.shadowDouble)
@@ -198,5 +198,5 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const full=structuredClone(unlocked)
   full.items.length=G.gearCapacity
   assert(!G.relics.forge(full,'relic_bow_1').ok&&full.gold===unlocked.gold)
-  console.log('Oboro, Lotus, Mirror, Sunshadow, Moonshadow and Scarlet Swarm rules, 18 school chains, 127 encounters, 160 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
+  console.log('Oboro, Lotus, Mirror, Sunshadow, Moonshadow and Scarlet Swarm rules, 18 school chains, 127 encounters, 159 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
 }

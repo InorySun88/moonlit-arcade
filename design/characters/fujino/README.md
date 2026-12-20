@@ -16,7 +16,7 @@
 
 藤乃擅长用狮誓流的金垒挡住重击，反击时震开整排敌人的盾。她以剑尖轻点地面为号，银绫从她披甲的右肩后切入，赶在敌人站稳前拔刀。
 
-两人在凯旋大道的收旗池相识。最初藤乃总把银绫护在身后。直到银绫折返接替她断后，她才慢慢习惯把自己的安危也交给同伴。
+藤乃在外墙城门外救起了昏迷的银绫，把她抱回沉钟葬堂。后来两人在凯旋大道的收旗池第一次并肩作战。最初藤乃总把银绫护在身后。直到银绫折返接替她断后，她才慢慢习惯把自己的安危也交给同伴。
 
 ## 造型基准
 
@@ -44,7 +44,13 @@
 - [Fujino.sculta](model/Fujino.sculta) 是剑身、护手、握柄、剑首、右臂甲片、护胫和靴跟的 17 件金属部件，单位为厘米。[金属件生成脚本](model/sculta.mjs) 通过 Sculta 严格检查后，将其装入[角色模型](model/fujino.mjs)。骨架、面部和手指沿用项目的[银绫](../../../dist/yinling.js)建模基础。
 - [构建脚本](model/build.mjs) 会检查金属件、网格、蒙皮和两套待机动作，按每秒 60 帧核对剑尖位置及护手方向，并用 Khronos glTF Validator 验证导出文件。重建命令为 `cd design/characters/fujino/model && npm install && npm run build`，使用 Node.js 22.12 及以上版本。macOS 下会用系统的 sips 压缩内嵌贴图，其他系统保留 PNG。
 
-当前交付为独立角色资产，游戏场景和战斗逻辑保持原样。
+### 游戏内的藤乃
+
+[葬堂实景](in-game/chapel.jpg)　·　[递交流泉](in-game/hand-over.jpg)　·　[手机横屏教学](in-game/deck.jpg)
+
+藤乃守在一区沉钟葬堂红毯右侧。序章以[醒来](../../../dist/art/awakening/rescue.webp)开场，穿插[雨中救援](../../../dist/art/awakening/carry.webp)的回忆。藤乃依次[伸手](../../../dist/art/awakening/welcome.webp)、[扶眼镜](../../../dist/art/awakening/guide.webp)、[递刀](../../../dist/art/awakening/give.webp)，教学时会[展开地图](../../../dist/art/awakening/map.webp)和[示范持牌](../../../dist/art/awakening/cards.webp)。银绫使用原作的无剑立绘。
+
+[场景模型构建脚本](model/field.mjs)复用持剑骨架与待机，将同材质的蒙皮网格合批，保留眼睑和剑的独立动作。在已安装模型依赖的 macOS 上，从 `model` 目录运行 `npm run field` 生成[场景模型](../../../dist/art/awakening/fujino.bin)。该文件包含 115,625 个三角面和 10 张贴图，进入序章或葬堂时按需读取。离线预览仍使用完整 GLB。
 
 ## 分件索引
 

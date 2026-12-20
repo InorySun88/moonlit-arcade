@@ -25,15 +25,16 @@ const names={
 }
 const gear=catalog.equipment
 const collection={},sources={}
-const firstLoot={corridor_weapon:'开场获得',solo_katana_01:'烛火祭坛首胜',corridor_stillwater_blade:'西塔三层厅宝箱',corridor_mist_blade:'西侧瞭望台宝箱'}
+delete gear.corridor_weapon
+const firstLoot={solo_katana_01:'沉钟葬堂 · 藤乃赠刀',corridor_stillwater_blade:'西塔三层厅宝箱',corridor_mist_blade:'西侧瞭望台宝箱'}
 const keepsakes={daggers:'缺月双生',greatsword:'石狮垂首',hammer:'鸣铁',spear:'青羽',bow:'归巢',whip:'响藤',special:'窥星镜'}
 const swordPerks={solo_katana_01:{card:.012},solo_katana_04:{crit:.015},solo_katana_05:{maxhp:16},solo_katana_06:{dodge:.018},corridor_stillwater_blade:{block:.025},corridor_mist_blade:{dodge:.025}}
 const tierAt=i=>Math.max(1,Math.floor(i/2))
 const marks=['crit','dodge','block','card','luck']
 for(const k of keys){
   const type=catalog.arsenal.groups[k]?.[0]||'刀'
-  const base=k==='katana'?'corridor_weapon':'weapon_'+k
-  const list=k==='katana'?[base,...Array.from({length:15},(_,i)=>'solo_katana_'+String(i+1).padStart(2,'0')),'corridor_stillwater_blade','corridor_mist_blade']:
+  const base='weapon_'+k
+  const list=k==='katana'?[...Array.from({length:15},(_,i)=>'solo_katana_'+String(i+1).padStart(2,'0')),'corridor_stillwater_blade','corridor_mist_blade']:
     names[k].map((name,i)=>{
       const id='relic_'+k+'_'+(i+1),tier=tierAt(i)
       const stat=marks[(keys.indexOf(k)+i)%marks.length]
@@ -46,15 +47,20 @@ for(const k of keys){
   list.push('thorn_weapon_'+k,'eclipse_weapon_'+k)
   collection[k]=list
   const styles=stylesOf(k)
-  for(const [i,id] of list.entries()){
+  for(const [slot,id] of list.entries()){
+    // Keep the original icons and mastery tracks after retiring katana slot zero.
+    const i=k==='katana'?slot+1:slot
     const t=gear[id],style=styles[i%3],index=Math.floor(i/3),deck=disciplines[style].cards.filter(id=>id!==sunStrike&&id!==shadowDouble)
     // The first three weapons cycle through the whole school, three lessons each.
     const pick=n=>deck[n%deck.length]
     const shifts=index<3?[0,1,2].map(n=>pick(index*3+n)):
       [pick(index+2),pick(index*2+1),index===3?'link_style_'+style:
         index===4?'link_weapon_'+k:index===5?i%3===0?'link_random_cold':'link_random_hot':'link_reset']
-    if(id===base&&k!=='katana')t.name=keepsakes[k]
-    if(firstLoot[id])t.price??=id===base?24:66
+    // Keep 漩涡 available. In Challenge its three starting copies turn this
+    // first mastery reward into the soul crystal for the first upgrade.
+    if(id==='solo_katana_01')shifts[0]='katana_combo'
+    if(id===base)t.name=keepsakes[k]
+    if(firstLoot[id])t.price??=66
     if(swordPerks[id])Object.assign(t.stats,swordPerks[id])
     t.family=k;t.icon=i
     t.mastery={key:id,shifts}

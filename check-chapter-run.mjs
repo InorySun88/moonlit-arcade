@@ -204,7 +204,7 @@ function campaign(seed,kind,route){
     // Exhaust finite physical item templates, not infinitely many gear UIDs,
     // quality rolls, coins or potion copies. Distinct restricted books and the
     // two extra legal pre-boss mastery skills are checked independently below.
-    const designs=['corridor_weapon','solo_katana_01','corridor_stillwater_blade','corridor_mist_blade',
+    const designs=['solo_katana_01','corridor_stillwater_blade','corridor_mist_blade',
       ...Object.keys(G.SLOT_NAMES).flatMap(slot=>box.EclipseEquipment.candidates(catalog,0,slot).map(g=>g.id))]
     const missing=()=>[...new Set(designs)].filter(k=>!gearSeen[k])
     const tourKills=battles.filter(b=>b.kind==='roaming').length

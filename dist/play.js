@@ -842,7 +842,6 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:'银绫的生命耗尽了。')+'</p>'+
       (won?'<div class="prizes" tabindex="0" aria-label="战利品">'+loot.map(v=>'<span>'+v+'</span>').join('')+'</div>'+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
-        (r.items?.some(g=>g.name==='流泉')?'<p>已装备「流泉」　熟练度可解锁「漩涡」</p>':'')+
         (r.masteryReward?'<p>武器熟练度　'+html(r.masteryReward.xp||r.masteryReward.amount||r.masteryReward.gained||'已提升')+'</p>':''):
         '<p>返回最近一次休息的存档。此后取得的物品和经验会一并回退。</p>')+
       button('continue',won?'继续探索':'读取存档','primary')

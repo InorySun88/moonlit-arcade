@@ -12,7 +12,7 @@ const read=file=>fs.readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 const box=vm.createContext({console,structuredClone})
 for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(src),box,{filename:src})
 globalThis.SoulGame=box.SoulGame
-const {createJourney,slot,saveSlot,hasSave,eraseSave}=await import('./dist/rpg.js')
+const {G,createJourney,slot,saveSlot,hasSave,eraseSave}=await import('./dist/rpg.js')
 const world=JSON.parse(read('rules/world-map.json')),data=JSON.parse(read('area.json'))
 const challenge='challenge',all='all-cards',other=saveSlot(challenge)
 assert.equal(saveSlot(all),slot)
@@ -20,6 +20,15 @@ assert.notEqual(other,slot)
 const memory=new Map()
 const storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}
 const run=(mode,seed=221)=>createJourney(world,buildMap(data),storage,seed,mode)
+const blade='solo_katana_01',rust='corridor_weapon'
+assert.equal(G.gearTemplate(0,'weapon').id,blade)
+assert(!G.getContent().equipment[rust])
+function equipped(s,weapon=blade){
+  for(const at of [s,s.checkpoint]){
+    assert.equal(at.items.filter(g=>g.templateId===blade).length,1)
+    assert.equal(at.items.find(g=>g.uid===at.equipment.weapon).templateId,at===s?weapon:blade)
+  }
+}
 function rest(j,id,yaw){
   const tile=j.map.zones.get(id).cells[0]
   j.enter({x:tile.x,y:tile.h,z:tile.z},yaw)
@@ -48,11 +57,41 @@ assert.equal(JSON.parse(old).checkpoint.yaw,.15)
 assert.equal(JSON.parse(current).checkpoint.yaw,.45)
 const restoredAll=run(all),restoredLimited=run(challenge)
 assert(restoredAll.saved&&restoredLimited.saved)
+assert(!restoredAll.awakening&&!restoredLimited.awakening)
+equipped(restoredAll.state)
+equipped(restoredLimited.state)
 assert.deepEqual(restoredAll.place,JSON.parse(old).place)
 assert.deepEqual(restoredLimited.place,JSON.parse(current).place)
 assert.equal(restoredAll.state.campaignMode,undefined)
 assert.equal(restoredLimited.state.campaignMode,challenge)
 assert.equal(restoredLimited.state.checkpoint.campaignMode,challenge)
+
+// An old first fight stored its own victory reward. The old rollback point
+// may only own the rusty blade, while the live save already has both.
+for(const [key,mode,raw] of [[slot,all,old],[other,challenge,current]]){
+  const save=JSON.parse(raw),s=save.state
+  for(const at of [s,s.checkpoint]){
+    const weapon=at.items.find(g=>g.uid===at.equipment.weapon)
+    if(at===s)at.items.push(G.makeGear(at,0,'weapon','common','刀',blade))
+    Object.assign(weapon,{id:rust,templateId:rust,name:'生锈的刀',upgrade:2})
+  }
+  if(mode===all){
+    const otherSword=G.makeGear(s,0,'weapon','common','刀','corridor_mist_blade')
+    s.items.push(otherSword)
+    s.equipment.weapon=otherSword.uid
+  }
+  s.worldState.receipts.encounter_early_flow_guard={victory:{equipmentId:blade}}
+  memory.set(key,JSON.stringify(save))
+  const migrated=run(mode)
+  assert(!migrated.awakening)
+  migrated.begin()
+  const now=JSON.parse(memory.get(key)).state
+  equipped(now,mode===all?'corridor_mist_blade':blade)
+  assert(!JSON.stringify(now).includes(rust))
+  assert(!now.worldState.receipts.encounter_early_flow_guard.victory)
+  assert.equal(now.items.find(g=>g.templateId===blade).upgrade,2)
+  memory.set(key,raw)
+}
 
 // Both profiles may have been anywhere in the castle. Older files have
 // no wall revision, and both live and checkpoint coordinates are obsolete.
@@ -136,7 +175,7 @@ if(process.argv.includes('--browser')){
   let browser
   try{
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']})
-    const page=await browser.newPage({viewport:{width:320,height:568},isMobile:true,hasTouch:true,reducedMotion:'reduce',deviceScaleFactor:1})
+    const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,reducedMotion:'reduce',deviceScaleFactor:1})
     page.setDefaultNavigationTimeout(150_000)
     // Keep the actual game boot, first rendered frame, and all UI/persistence
     // handlers. The headless software GPU need not continually draw the idle scene.
@@ -155,7 +194,12 @@ if(process.argv.includes('--browser')){
     assert.equal(await page.locator('#modeAll').getAttribute('aria-current'),'true')
     assert.match(await play(),/扮演银绫/)
     await page.locator('#play').tap()
+    const opening=page.locator('#awakening')
+    assert.equal(await opening.getAttribute('data-shot'),'rescue')
+    assert.equal(await readSave(slot),null)
+    await opening.locator('.skip').tap()
     await page.waitForFunction(k=>localStorage.getItem(k)!=null,slot)
+    equipped(JSON.parse(await readSave(slot)).state)
     assert.equal(await readSave(other),null)
     await page.reload({waitUntil:'domcontentloaded'});await ready()
     assert.match(await play(),/继续冒险/)
@@ -175,6 +219,21 @@ if(process.argv.includes('--browser')){
     assert.equal(await modeDetail(),'Start with Oboro · separate save')
     const original=await readSave(slot)
     await page.locator('#play').tap()
+    for(let i=0;i<13;i++){
+      assert.equal(await readSave(other),null)
+      if(i===5)assert.equal(await opening.getAttribute('data-shot'),'carry')
+      await opening.locator('.advance').tap()
+    }
+    assert.equal(await opening.getAttribute('data-shot'),'lesson')
+    equipped(JSON.parse(await readSave(other)).state)
+    const topics=opening.locator('.topics button')
+    assert.deepEqual(await topics.allTextContents(),['Gear','Explore','Map','Deck','Battle','Save'])
+    for(const topic of await topics.all()){
+      await topic.tap()
+      assert.equal(await topic.getAttribute('aria-pressed'),'true')
+    }
+    await opening.locator('.skip').tap()
+    assert(!await opening.isVisible())
     await page.waitForFunction(k=>localStorage.getItem(k)!=null,other)
     assert.equal(JSON.parse(await readSave(other)).state.campaignMode,'challenge')
     assert.equal(await readSave(slot),original)
@@ -200,7 +259,7 @@ if(process.argv.includes('--browser')){
     await page.locator('#modeAll').tap()
     await page.waitForURL('**/?lang=en');await ready()
     assert.match(await play(),/Continue/)
-    console.log('320×568 Chromium: both title paths, English and Chinese, keyboard mode selection, start and resume independently, scoped management and deletion.')
+    console.log('844×390 Chromium: skip and full opening, six lessons, both languages, independent saves and scoped deletion.')
   }finally{
     await browser?.close()
     await new Promise(ok=>server.close(ok))

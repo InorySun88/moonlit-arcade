@@ -6,7 +6,7 @@ const fixedRewardWeapons=new Set(['corridor_weapon','solo_katana_01']);
 const weaponLevel=tier=>1+tier*3;
 function canDrop(id){return !fixedRewardWeapons.has(id);}
 function setFor(tier=0){return sets.find(s=>tier>=s.minTier&&tier<=s.maxTier)||sets[0];}
-function templateId(tier,slot,type='刀'){const set=setFor(tier);if(set.id==='wanderer')return slot==='weapon'&&type!=='刀'?'weapon_'+weapons[type]:'corridor_'+slot;return set.id+'_'+(slot==='weapon'?'weapon_'+(weapons[type]||'katana'):slot);}
+function templateId(tier,slot,type='刀'){const set=setFor(tier);if(set.id==='wanderer')return slot!=='weapon'?'corridor_'+slot:type==='刀'?'solo_katana_01':'weapon_'+weapons[type];return set.id+'_'+(slot==='weapon'?'weapon_'+(weapons[type]||'katana'):slot);}
 function template(catalog,tier,slot,type='刀'){return catalog.equipment?.[templateId(tier,slot,type)]||catalog.equipment?.['corridor_'+slot];}
 function candidates(catalog,tier,slot,type='刀'){if(tier===0&&slot==='weapon'&&type!=='刀')return [];const base=template(catalog,tier,slot,type);return [...(base?[base]:[]),...Object.values(catalog.equipment||{}).filter(e=>e.collection==='independent'&&e.slot===slot&&(slot!=='weapon'||e.weaponType===type)&&e.minTier<=tier&&e.maxTier>=tier)].filter(e=>canDrop(e.id));}
 function appearance(catalog,g){const t=catalog.equipment?.[g.templateId]||template(catalog,g.tier||0,g.slot,g.weaponType||'刀');return {...g,art:g.art||t?.art||null,setId:g.setId||t?.setId,setName:g.setName||t?.setName};}

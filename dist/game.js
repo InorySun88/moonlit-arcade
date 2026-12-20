@@ -1,6 +1,8 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {fieldEvents} from './field.js'
+import {fujino} from './fujino.js'
+import {awakening} from './awakening.js'
 import {G,createJourney,saveSlot,restoreCell} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
@@ -112,6 +114,7 @@ async function boot(){
   mount(origin)
   let fieldStrike=false,swingAt=-Infinity,fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex)
+  const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(scene,talk)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
   const ambient=new T.HemisphereLight(0xd5e8ff,0xbb7d7a,.92)
@@ -160,8 +163,8 @@ async function boot(){
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
-  let play
-  const paused=()=>musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
+  let play,conversation
+  const paused=()=>story.open||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
   const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
@@ -196,6 +199,13 @@ async function boot(){
     currentRoom=-1;stamp()
   }
   function startWalk(){
+    if(trip.awakening){
+      guideNPC.prepare()
+      return conversation()
+    }
+    resumeWalk()
+  }
+  function resumeWalk(){
     const saved=trip.begin()
     if(map!==trip.map||player.distanceToSquared(V(saved.x,saved.y??player.y,saved.z))>.001)reset(saved)
     play.fieldUI()
@@ -266,12 +276,12 @@ async function boot(){
     cover()
   }
   function enter(){
-    if(motion.checked&&view==='title')entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
+    if(motion.checked&&view==='title'&&!trip.awakening)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
     yaw=0;pitch=.095;heading=PI-yaw;shoulder=.384
     portrait=false
     setView('walk',compactHUD())
     startWalk()
-    graphics.focus({preventScroll:true})
+    if(!paused())graphics.focus({preventScroll:true})
   }
   function free(){
     if(view==='free'){
@@ -495,7 +505,7 @@ async function boot(){
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
-  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
+  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -601,6 +611,8 @@ async function boot(){
     guide()
     if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
     events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&map.curtain?'lookout':view,time,player,yaw)
+    const inChapel=map===origin&&view!=='title'&&!duel.active&&!ride&&!vista&&currentRoom===0
+    guideNPC.update(inChapel,inChapel&&!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position
@@ -705,6 +717,9 @@ async function boot(){
       if(d===musicBox)music.refresh()
     }
     const display=bindFullscreen(txt,release)
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk,hint,effect:audio.effect})
+    talk.onclick=()=>{if(!talk.hidden&&!paused())conversation()}
+    story.onclose=()=>{wake();graphics.focus({preventScroll:true})}
     play=createPlay({trip,duel,camera,attack:()=>{
       if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
         fieldStrike=true;swingAt=time;audio.effect('sheathe')
@@ -720,6 +735,7 @@ async function boot(){
     }
     function localize(short){
       document.documentElement.lang=cn?'zh-CN':'en'
+      talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       caption('leaveTour',txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
       caption('language',txt('中文','EN'))
@@ -1060,6 +1076,7 @@ async function boot(){
       !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&!e.target.isContentEditable&&
       !e.target.closest?.('input,textarea,select,[role="textbox"]')
     window.addEventListener('keydown',e=>{
+      if(story.open)return
       // A Shift shortcut (e.g. fullscreen or reverse Tab) is not a pace tap.
       // Allow movement keys during the press so changing pace never interrupts a stride.
       if(view==='walk'&&e.shiftKey&&!isShift(e.code)&&!/^Key[WASD]$|^Arrow/.test(e.code)){
@@ -1078,6 +1095,7 @@ async function boot(){
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
       if(view==='walk'&&!tour&&play.key(e)){e.preventDefault();return}
+      if(e.code==='KeyT'&&!e.repeat&&!talk.hidden){talk.click();return}
       if(duel.active&&e.code!=='KeyK')return
       if(e.code==='Escape'){e.preventDefault();open(prefs);return}
       if(e.repeat)return
@@ -1088,6 +1106,7 @@ async function boot(){
         if(e.code==='KeyV'){free();return}
         if(['Enter','Space','KeyW','KeyS','KeyA','KeyD'].includes(e.code)){e.preventDefault();enter()}
         else return
+        if(paused())return
       }
       const command={KeyH:()=>body.classList.toggle('quiet'),KeyF:switchLight,KeyM:()=>open(chart),KeyP:closeup,KeyV:free,KeyK:still,KeyR:()=>{
         entrance=null;yaw=PI-heading;pitch=-.06;portrait=false;shoulder=.384

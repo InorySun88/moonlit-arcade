@@ -38,7 +38,8 @@ try{
       if(await page.locator('html').getAttribute('lang')!==lang) await page.locator('#language').click()
       assert.equal(await page.locator('html').getAttribute('lang'),lang)
       await page.locator('#play').click()
-      const room=lang==='en'?'Moon Gate':'月门前厅'
+      await page.locator('#awakening .skip').click()
+      const room=lang==='en'?'Chapel of the Fallen Bell':'沉钟葬堂'
       await page.waitForFunction(room=>document.querySelector('#room').textContent===room,room,{timeout:10_000})
       const positions=await page.evaluate(()=>{
         const $$=s=>document.querySelector(s),controls=$$('#journey .fieldMenu')
@@ -92,7 +93,7 @@ try{
   const {createJourney,slot:saved}=await import('./dist/rpg.js'),{buildMap}=await import('./dist/area.js')
   const m=buildMap(JSON.parse(await read('area.json'))),memory=new Map()
   const j=createJourney(JSON.parse(await read('rules/world-map.json')),m,{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)},221)
-  j.begin();const t=m.zones.get(14).cells.find(c=>c.cell===5),p={x:t.x,y:t.h,z:t.z}
+  j.begin();const t=m.zones.get(26).cells.find(c=>c.cell===5),p={x:t.x,y:t.h,z:t.z}
   j.enter(p,0);j.walkRisk(p,0,.1)
   const r=j.state.roomExploration.fieldRisk;j.walkRisk(p,0,r.target-r.distance-.28)
   j.save(p,0)

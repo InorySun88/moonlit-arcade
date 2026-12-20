@@ -545,7 +545,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     glow={}
     readyAt=0
     const name=equipment(s(),'weapon')?.name
-    weapon=name==='生锈的刀'?0xffbe71:name==='雾隐'?0xca90fe:name==='止水'?0x76b4ff:blue
+    weapon=name==='雾隐'?0xca90fe:name==='止水'?0x76b4ff:blue
     blade.apply(weapon)
     equip(trip.style)
     hero.root.visible=shadow.visible=fx.effects.visible=true

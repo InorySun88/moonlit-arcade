@@ -36,6 +36,7 @@ function probe(source){
   window.probeEntry=()=>{
     const start=performance.now()
     $('play').click()
+    document.querySelector('#awakening[open] .skip')?.click()
     const before=player.toArray()
     window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW'}))
     move(1/60)
@@ -116,7 +117,10 @@ try{
         })
         assert.notDeepEqual(result.before,result.after,'W must move at the first actual game movement tick')
         console.log(JSON.stringify({rev,run,cache,...result}))
-      }else await page.locator('#play').dispatchEvent('click')
+      }else {
+        await page.locator('#play').dispatchEvent('click')
+        await page.evaluate(()=>document.querySelector('#awakening[open] .skip')?.click())
+      }
     }
     if(mode==='cold-warm'){assert.deepEqual(errors,[]);await browser.close();browser=null;continue}
     for(const [region,room] of rooms){

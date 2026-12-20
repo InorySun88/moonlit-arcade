@@ -43,11 +43,11 @@ snapshots.boss=hash({id:boss.roomBossId,level:boss.level,enemies:boss.enemies,mo
 if(process.argv.includes('--print'))console.log(JSON.stringify(snapshots))
 else{
   const expected=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-all-cards-main.json',import.meta.url),'utf8'))
-  // Rebuilding 01 changes the save envelope, spawn and visited tiles.
-  // Combat data, owned library, 52 formations and lord must still match main.
+  // The chapel changes the spawn, starting inventory and weapon catalog.
+  // Keep the 52 formations and lord pinned to the original main fixtures.
   if(j.map.curtain.mirrors){
     const saves=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-outer-wall.json',import.meta.url),'utf8'))
-    for(const k of ['start','first','loot','receipt','cache'])expected[k]=saves[k]
+    for(const k of ['start','catalog','owned','first','loot','receipt','cache'])expected[k]=saves[k]
   }
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')

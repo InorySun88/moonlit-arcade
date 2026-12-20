@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="./battle.css">
 <link rel="stylesheet" href="./deck-editor.css">
 <link rel="stylesheet" href="./music-box.css">
+<link rel="stylesheet" href="./awakening.css">
 </head>
 <body data-view="title">
 <svg width="0" height="0" class="defs" aria-hidden="true"><defs>
@@ -154,6 +155,33 @@
   <div id="towerFloors"></div>
 </dialog>
 <div id="journey" lang="zh"></div>
+<button id="talkFujino" hidden><kbd>T</kbd><span>藤乃</span></button>
+<dialog id="awakening" aria-labelledby="sceneTitle">
+  <div class="storyArt" aria-hidden="true">
+    <img class="chapel" alt=""><img class="rescue" alt=""><img class="carry" alt="">
+    <img class="yinling" alt=""><img class="fujino" alt="">
+  </div>
+  <div class="sceneTop">
+    <div class="sceneName"><img alt="" src="./moon.svg"><div><small></small><span id="sceneTitle"></span></div></div>
+    <button class="skip"><span></span><svg><use href="#skipSong"/></svg></button>
+  </div>
+  <div class="lesson" hidden>
+    <div class="lessonArt" aria-hidden="true"></div>
+    <div class="lessonKeys"></div>
+    <div class="topics" role="group"></div>
+  </div>
+  <div class="storyBox">
+    <div class="storyText" aria-live="polite" aria-atomic="true">
+      <div class="who"><strong></strong><span></span></div>
+      <p></p>
+    </div>
+    <div class="storyActions">
+      <button class="prev"></button>
+      <span class="storyCount"></span>
+      <button class="advance" autofocus><span></span><i></i></button>
+    </div>
+  </div>
+</dialog>
 <dialog id="satchel" aria-label="装备与卡组" lang="zh"></dialog>
 <dialog id="mirrorChoice" aria-labelledby="mirrorTitle" lang="zh">
   <form method="dialog"><button class="circle close" aria-label="取消选择"><svg><use href="#close"/></svg></button></form>

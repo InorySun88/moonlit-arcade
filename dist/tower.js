@@ -36,8 +36,6 @@ export function deckHeight(x,z,y,tread=false){
 export function spire(area,span){
   const count=area.baseFloors,center=area.id?-Math.floor((count-1)/2)*area.pitch*span:-.95
   const stops=area.floors.map((name,i)=>({name,h:i*rise,level:i+1,x:center,z:21.34,exit:-i*area.pitch*span}))
-  // The street-level gangway runs beside the south gate's sliding leaves.
-  if(area.id===1)stops[0].exit=-span
   function height(x,z,y,tread=false){
     if(!area.id)return deckHeight(x,z,y,tread)
     if(z<11.3999||z>23.56||!Number.isFinite(y))return

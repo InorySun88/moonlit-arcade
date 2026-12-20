@@ -13,6 +13,7 @@ import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {decks,rise} from './tower.js'
 import {buildAvenue,avenueBackdrop} from './avenue.js'
+import {buildPassages} from './avenue-passages.js'
 import {buildCellar} from './cellar.js'
 import {skyline} from './avenue-skyline.js'
 import {dressOuterWall} from './outer-rooms.js'
@@ -23,7 +24,7 @@ import {wallOffset} from './outer-wall-plan.js'
 import {landmarks} from './landmarks.js'
 import {regions,foxHall} from './regions.js'
 import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube} from './geometry.js'
-export const worldMaps=['sigil','hide','brocade','faces','muses','jacquard','wing','slate','wall','night','vesper','glass','banner','carving','velvet','painting0','painting1','painting2','painting3']
+export const worldMaps=['sigil','hide','brocade','faces','muses','jacquard','wing','slate','wall','night','vesper','glass','banner','carving','velvet','painting0','painting1','painting2','painting3','westview','eastview']
 
 // One bay of the arcade. Each archivolt has a separate profile, radial joints and a pointed crown.
 function archivolt(radius,thick,depth,offset,stones=9){
@@ -51,7 +52,7 @@ const blue=0xb0c3da, pale=0xd5d7de,gray=0xa29c9a,iron=0x473b38,brass=0xad7944,eb
 const yaw=new T.Euler(0,0,0,'YXZ'),quat=new T.Quaternion(),normal=V()
 export function buildCastle(scene,layout,kit,lights){
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
-  const avenue=region<=1||!!layout.survey,interior=layout.chapel||layout.survey?.plan||layout.vintage
+  const avenue=region<=1||!!layout.survey,interior=region===1||layout.chapel||layout.survey?.plan||layout.vintage
   const rand=random(747+region*101),{surfaces:m,U}=lights, batches=[],byGeometry=new Map(),palette=new Map(),lanterns=[],flames=[],beamSites=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rock=new T.DodecahedronGeometry(1,0),drum=new T.CylinderGeometry(1,1,1,10)
@@ -115,7 +116,7 @@ export function buildCastle(scene,layout,kit,lights){
     const facets=layout.clock?6:8
     proxies.set(kit.abacus,new T.CylinderGeometry(1,.79,1,facets).translate(0,.5,0))
     proxies.set(kit.cornerShaft,new T.CylinderGeometry(.93,.977,1,facets).translate(0,.5,0))
-    if(!region){
+    if(region<=1){
       // Preserve the three setbacks and the foot of the high spires at a distance.
       proxies.set(kit.counterfort,join([
         cube.clone().scale(2,.266,1).translate(0,.133,.5),
@@ -126,7 +127,7 @@ export function buildCastle(scene,layout,kit,lights){
       proxies.set(kit.spire,join([new T.CylinderGeometry(.301,.38,.49,8).translate(0,.245,0),
         new T.ConeGeometry(.255,1.33,8).translate(0,1.155,0)]))
     }
-    if(layout.chapel||layout.clock||!region){
+    if(layout.chapel||layout.clock||region<=1){
       proxies.set(kit.clusteredPier,proxies.get(kit.cornerShaft))
       // Distant drops along the bell and choir still need their glowing silhouette.
       proxies.set(kit.garnet,new T.OctahedronGeometry(1).scale(1,.5,.72).translate(0,.5,.04))
@@ -362,7 +363,7 @@ export function buildCastle(scene,layout,kit,lights){
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
-  const parts={scene,layout,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
+  const parts={scene,layout,kit,m,put,box,flight,proxies,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
   const heart=layout.keep&&buildHeart(parts)
   if(layout.keep){
     buildShell(parts)
@@ -371,7 +372,6 @@ export function buildCastle(scene,layout,kit,lights){
     avenueBackdrop(parts,0)
     city=false
   }else if(layout.vintage){
-    parts.proxies=proxies
     city=true
     skyline({...parts,layout:layout.avenue,underground:true})
     city=false
@@ -382,6 +382,7 @@ export function buildCastle(scene,layout,kit,lights){
     city=false
   }
   const animateGate=region===1&&innerGate(parts)
+  const animatePassages=(layout.avenuePlan||layout.avenuePost)&&buildPassages(parts)
   const build={foundry:buildFoundry,tides:buildTides,crypt:buildCrypt,archive:buildArchive,ballroom:buildBallroom,clock:buildClock,skybridge:buildSkybridge,crown:buildCrown}[layout.survey?.key]
   const animateDistrict=build?build(parts):heart?finishSurvey(parts,heart):layout.chapel?buildChapel(parts):layout.vintage?buildCellar(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
   const art=region&&!avenue&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,roses,box,
@@ -389,8 +390,7 @@ export function buildCastle(scene,layout,kit,lights){
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||
     ['宝箱','精英','休息'].includes(z.type)||[2,3,4,7].includes(region)&&z.type!=='楼梯'&&z.type!=='连接').map(z=>z.id))
   const wind=random(409)
-  if(!layout.survey)for(const {id,x,z,h,u,v,cut,bridgeGate} of layout.tiles.values()){
-    if(bridgeGate)continue
+  if(!layout.survey)for(const {id,x,z,h,u,v,cut} of layout.tiles.values()){
     if(!cut)slab(x,h,z,span,span)
     else{
       // Three floor pieces leave the upper half of the stair uncovered.
@@ -690,7 +690,7 @@ export function buildCastle(scene,layout,kit,lights){
   for(const side of [-1,1])standard(5.48+side*2.84,roof+1.14,18.2,0,1.16,7.514)
   }
   // The lift stays outside the walkable balconies. A recessed apron leads to the cage.
-  if(!layout.survey)buildLift()
+  if(layout.lift.stops.length)buildLift()
   function buildLift(){
   const {x:cx,z:cz,stops}=layout.lift
   const crown=stops.at(-1).h+5.38,piers=new Map()
@@ -898,6 +898,7 @@ export function buildCastle(scene,layout,kit,lights){
   }
   function update(pos,dt=0,camera,plane=0){
     if(animateGate)animateGate(dt,pos,camera)
+    if(animatePassages)animatePassages(dt,pos)
     if(animateDistrict)animateDistrict(dt,pos)
     const view=avenue&&camera
     if(view){

@@ -305,6 +305,10 @@ void main(){
   #endif
   // Keep valley fog at street level instead of pulling it up to the player
   // when looking down from the ninety-metre redoubt.
+  #ifdef PORTAL
+    float rim=length((UV-.5)*vec2(4.44,2.));
+    color=albedo+vec3(.09,.2,.29)*pow(rim,4.)*(1.3+.64*sin(time*2.46-rim*28.));
+  #endif
   float datum=avenue?min(plane,0.):plane;
   float valley=1.-smoothstep(avenue?-26.:-6.,1.4,P.y-datum);
   float ground=1.-smoothstep(-.28,1.53,P.y-datum);
@@ -354,6 +358,7 @@ export function lighting(scene,tex){
     stone:make('ROCK',tex.wall),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
     flame:make('FLAME'),turn:make('BRASS TURN'),tide:make('TIDE'),floor:make('FLOOR',tex.slate),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
     glass:make('GLASS',tex.glass),ruby:make('GLASS RUBY',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),
+    westview:make('PORTAL',tex.westview),eastview:make('PORTAL',tex.eastview),
     artworks:[0,1,2,3].map(i=>make('PICTURE',tex['painting'+i]))
   }
   const sky=new T.Mesh(new T.SphereGeometry(144,64,24),new T.ShaderMaterial({

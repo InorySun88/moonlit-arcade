@@ -104,9 +104,15 @@ export function wallDirections(layout,destination){
     if(gate&&!gate.open)continue
     link(a,b);link(b,a)
   }
+  for(const {origin,landing} of layout.avenuePlan?.mirrors||[]){
+    link(origin,landing);link(landing,origin)
+  }
+  for(const g of layout.avenuePlan?.ladders||[])if(g.open){
+    link(g.foot,g.trigger);link(g.trigger,g.foot)
+  }
   for(const [to,{steps}] of way){
     const visit=t=>{
-      if(!way.has(t)&&(!t.flood||t.flood.open)&&(!t.bridgeGate||t.bridgeGate.open))way.set(t,{to,steps:steps+1})
+      if(!way.has(t)&&(!t.flood||t.flood.open))way.set(t,{to,steps:steps+1})
     }
     for(const other of doors.get(to)||[])visit(other)
     for(const [x,z] of [[0,-7.6],[7.6,0],[0,7.6],[-7.6,0]]){

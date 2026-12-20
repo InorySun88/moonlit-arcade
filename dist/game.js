@@ -1,3 +1,4 @@
+import {regions} from './regions.js'
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {fieldEvents} from './field.js'
@@ -9,7 +10,8 @@ import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps} from './yinling.js'
 import {buildMap,span} from './area.js'
-import {avenueTours,towerSite} from './avenue-plan.js'
+import {framePrayer,prayerLight} from './votive.js'
+import {towerSite} from './avenue-plan.js'
 import {wallOffset,wallViews,wallDirections} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 import {liftCar} from './lift.js'
@@ -83,8 +85,9 @@ async function boot(){
     map.blocks.length=map.baseBlocks
     Object.assign(world,buildCastle(layer,map,kit,lights))
     atmosphere(layer,map,world,U)
-    lift=!map.survey&&liftCar(layer,map,kit)
+    lift=map.lift.stops.length>0&&liftCar(layer,map,kit)
   }
+  const blessing=prayerLight(scene)
   const hero=createYinling(tex,kit)
   const player=V()
   let storage
@@ -162,9 +165,9 @@ async function boot(){
     const lookout=map.survey&&entry===entry?.zone.center&&map.survey.views[entry?.id]
     pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
     if(map.area.id===1){
-      if(entry?.id===0)pitch=.08
-      if(tour&&entry?.id===301)pitch=.26
-      if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
+      if(entry?.id===0)pitch=.11
+      if([1,20,43,69,70,78,80,81].includes(entry?.id)&&cos(yaw)>.4)pitch=.22
+      if(entry?.zone?.district===4)pitch=-.035
     }
     heading=PI-yaw;shoulder=.384;boom=1
     // These areas index furnishings during mount, after save validation.
@@ -195,9 +198,10 @@ async function boot(){
   }
   function locationText(){
     const short=(map.area.id<=1||map.survey)&&innerWidth<480
-    const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+map.area.number
-    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor))+(view==='free'?'':' · '+txt(map.area.en,map.area.name)))
     const here=map.zones.get(currentRoom)
+    const district=here?.outpost?regions[here.outpost.area]:map.area
+    const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
+    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(){
@@ -322,6 +326,10 @@ async function boot(){
       return
     }
     const {to,steps}=path
+    if(t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1){
+      targetName.textContent=t.mirror?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
+      return
+    }
     arrow.style.transform='rotate('+(Math.atan2(to.x-player.x,player.z-to.z)-yaw)+'rad)'
     const z=trail.next.zone
     // The lifting bridge has a route node on each bank, none in the middle.
@@ -359,11 +367,9 @@ async function boot(){
       const [name,en,x,focus,z]=wallViews[id]
       return {label:txt(en,'眺望'+name),target:{x,focus,z:z-wallOffset,ledge:id===494}}
     }
-    if(map.area.id!==1||![262,289,308].includes(id))return
-    const {u,v,w,d}=t.zone
-    if(t.u===u||t.v===v||t.u===u+w-1||t.v===v+d-1)return
-    if(vista&&(id!==262||!vista.west))return {label:txt('Look back','收回视线')}
-    const west=id!==308&&!vista
+    if(!map.avenuePlan||![78,80,81].includes(id))return
+    if(vista&&(id!==78||!vista.west))return {label:txt('Look back','收回视线'),looking:true}
+    const west=id!==81&&!vista
     return {label:west?txt('Throne','仰望王座'):txt('Clock','仰望钟盘'),west}
   }
   function leaveLookout(){
@@ -534,14 +540,18 @@ async function boot(){
       if(ride){
         const done=ride(elapsed,player,camera)
         walkSpeed=0
-        if(done){
-          const cliff=ride.cliff
+        if(done&&ride.prayer){
+          ride=null
+          body.classList.remove('riding')
+          frameCamera(dt)
+        }else if(done){
+          const {landing,up}=ride
           ride=null;body.classList.remove('riding')
           entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
           yaw=0;heading=PI;pitch=-.068;currentRoom=-1
-          if(cliff){
-            pitch=.085
-            hint(player.y>0?'天坠王垒　·　绞盘已接通':'斩首广场　·　绞盘已接通')
+          if(landing){
+            yaw=up?PI:0;heading=PI-yaw
+            hint(landing.zone.name)
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
       }else{
@@ -566,7 +576,7 @@ async function boot(){
     fieldStrike=false
     guide()
     if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
-    events.update(duel.active?'duel':tour?'tour':vista&&map.curtain?'lookout':view,time,player,yaw)
+    events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&map.curtain?'lookout':view,time,player,yaw)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position
@@ -595,6 +605,8 @@ async function boot(){
     const local=onFoot||view==='free'&&map===(tour?savedCam.area:trip.map)
     if(view==='free'&&!local)hero.root.visible=false
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
+    if(ride?.prayer)hero.pray(ride.t)
+    if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
     if(onFoot&&!vista&&time-swingAt<.28){
       const phase=(time-swingAt)/.28
       hero.combat(time,{family:G.arsenal.equipped(trip.state),cut:sin(PI*phase),swing:sin(PI*phase)})
@@ -624,7 +636,12 @@ async function boot(){
     const nearest=U.lamps.value.reduce((a,b)=>a.distanceToSquared(player)<b.distanceToSquared(player)?a:b)
     nearby.position.lerp(nearest,dt?response(dt,6.4):1)
     nearby.intensity=1.49*min(1,nearest.distanceToSquared(player)*.57)*(1+.08*sin(9.67*time))
-    const focus=view==='title'||(portrait&&view==='walk')?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
+    if(ride?.prayer){
+      nearby.position.copy(player).add(V(-.76,1,.29))
+      nearby.color.setHex(0x78daff)
+      nearby.intensity=.23+1.51*blessing(player,ride.t)
+    }
+    const focus=view==='title'||(portrait&&onFoot)?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
     pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked)
   }
   function animate(now){
@@ -668,7 +685,7 @@ async function boot(){
       if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
         fieldStrike=true;swingAt=time;audio.effect('sheathe')
       }
-    },release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    },release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,climbLadder,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -788,29 +805,23 @@ async function boot(){
           if(cell)aim=Math.atan2(view[2]-cell.x,cell.z+wallOffset-view[4])
         }
       }
-      if(!cell&&area.area.id===1){
-        if([34,38,69,70,78].includes(zone.id)){
-          cell=zone.cells.find(c=>c.x===0)
-          aim=0
-        }else if([239,258,262,289,308].includes(zone.id)){
-          const tower=towerSite(area,[258,262,289].includes(zone.id))
-          if(zone.id===239||zone.id===258)cell=zone.cells.find(c=>c.x===tower.x&&c.u===zone.u+1)
-          else cell=zone.cells.find(c=>c.u===zone.u+Math.floor(zone.w/2)&&c.v===zone.v+Math.floor(zone.d/2))
+      if(!cell&&area.avenuePlan){
+        cell=area.avenuePlan.seals.find(g=>g.a===zone.id)?.trigger||zone.cells.find(t=>t.mirror)||zone.center
+        if([80,81].includes(zone.id)){
+          const tower=towerSite(area,zone.id===80)
           aim=Math.atan2(tower.x-cell.x,cell.z-tower.z)
-        }else if(chart.open&&preview()&&avenueTours[zone.id]){
-          const [index,bearing]=avenueTours[zone.id]
-          cell=zone.cells[index]
-          aim=bearing*PI/180
-        }
+        }else if(zone.id===86||zone.id===87)aim=zone.id===86?-PI/2:PI/2
+        else if(zone.id===270||zone.id===302||zone.id===92||zone.id===93)aim=PI
+        else if(zone.shrine&&!entry)aim=-PI/2
+        else if(zone.district===0||zone.id===78)aim=0
       }
       cell??=zone.cells[0]
-      if(preview()&&(cell.bridgeGate&&!cell.bridgeGate.open||cell.flood&&!cell.flood.open)){
-        // A raised leaf or flooded trench has no floor. Face it from the bank.
+      if(preview()&&(cell.flood&&!cell.flood.open)){
+        // A flooded trench has no floor. Face it from the bank.
         const bank=area.arches.filter(a=>a.cell.id===zone.id||a.other.id===zone.id)
           .map(a=>a.cell.id===zone.id?a.other:a.cell).find(t=>t.id!==zone.id&&area.clear(t.x,t.z,.29,0,t.h))
         if(bank){aim=Math.atan2(cell.x-bank.x,bank.z-cell.z);cell=bank}
       }
-      if(cell.bridgeGate&&!cell.bridgeGate.open)return hint('先斩断'+cell.bridgeGate.name+'绞索')
       if(zone.type==='主Boss'&&zone.w>2&&cell===zone.cells[0])cell=zone.cells.at(-1-zone.d)
       const gate=area.arches.find(a=>a.cell===cell||a.other===cell)
       const target=zone.focus||zone.cells.at(-1)
@@ -833,6 +844,12 @@ async function boot(){
         play.fieldUI()
         return
       }
+      if(port.end){
+        const pin=trail,{x,z,h:y}=port.end
+        go(trip.area(port.to),{x,z,y},port.yaw,txt(port.en,port.name))
+        if(pin?.map===map)trail=pin
+        return
+      }
       const next=trip.area(port.to),end=next.ports.find(p=>p.room===port.dest&&p.to===map.area.id&&p.dest===port.room)
       const {x,z,h:y}=end.cell
       const south=port.room===534&&port.to===1
@@ -847,34 +864,60 @@ async function boot(){
       if(trip.landing)go(map,{x:stop.exit,y:stop.h,z:12.77},0,stop.name+' · '+stop.level+'F')
       else goLift(map,stop.level)
     }
-    function rideWinch(direction){
+    function pray(at,message){
       if(ride)return
-      const up=direction==='up'
-      const high=map.at(-129.2,-592.8),low=map.at(-121.6,-592.8)
-      const to=up?high:low,start=player.clone(),car=map.winch
-      release()
-      portrait=false
-      velocity.setScalar(0)
-      if(!motion.checked){
-        car.y=to.h
-        return go(map,{x:to.x,y:to.h,z:to.z},0,to.zone.name)
-      }
+      const start=player.clone(),facing=heading,animate=motion.checked
+      leaveLookout()
+      entrance=null
+      fieldStrike=false
+      swingAt=-Infinity
+      hero.root.visible=true
       body.classList.add('riding')
-      const pickup=up?low:high,initial=car.y
-      const recall=Math.abs(pickup.h-initial)>1?1.64:.48
-      const depart=recall+(up?0:1.12),arrival=depart+5.19
+      let age=0
+      // Use the lift input lock. Stage the shot at the cell centre without
+      // advancing exploration or writing the staged position to the save.
+      ride=(dt,p,cam)=>{
+        age+=Math.min(dt,.25)
+        if(age>=(animate?3.32:1.1)){
+          blessing(p,0)
+          p.copy(start)
+          heading=facing
+          release()
+          hint(message)
+          return true
+        }
+        const t=animate?age:1.77
+        if(ride.t<1.14&&t>=1.14)audio.effect('boon')
+        ride.t=t
+        p.set(at.x+2.1,at.y,at.z)
+        heading=facing+wrap(-PI/2-facing)*fade(t,0,.43)
+        framePrayer(cam,at,t)
+      }
+      ride.prayer=true
+      ride.t=0
+    }
+    function climbLadder(to){
+      if(ride)return
+      release()
+      const start=player.clone(),up=to.h>start.y
+      const rail=to.z+(up?-4.64:2.96)
+      heading=0;portrait=false;entrance=null
+      body.classList.add('riding')
       let t=0
       ride=(dt,p,cam)=>{
-        t+=dt
-        car.y=t<recall?lerp(initial,pickup.h,fade(t,0,recall)):lerp(pickup.h,to.h,fade(t,depart,arrival))
-        const board=fade(t,0,recall),cross=up?fade(t,arrival,arrival+1.12):1-fade(t,recall,depart)
-        p.set(lerp(start.x,lerp(low.x,high.x,cross),board),t<recall?pickup.h:car.y,lerp(start.z,low.z,board))
-        cam.position.set(p.x+.31,p.y+1.86,p.z+5.32)
-        cam.lookAt(p.x-.06,p.y+2.57,p.z-2)
+        t+=motion.checked?dt:6
+        const on=fade(t,0,.55),off=fade(t,4.95,5.5)
+        ride.grip=fade(t,.24,.55)*fade(t,5.26,4.95)
+        p.set(lerp(start.x,to.x,on),lerp(start.y,to.h,clamp((t-.55)/4.4)),lerp(lerp(start.z,rail,on),to.z,off))
+        cam.position.set(p.x-1.46,p.y+2.11,p.z-4.85)
+        cam.lookAt(p.x,p.y+1.36,p.z)
         cam.updateMatrixWorld()
-        return t>=arrival+(up?1.12:0)
+        return t>=5.5
       }
-      ride.cliff=true
+      hero.root.visible=true
+      ride.base=min(start.y,to.h)
+      ride.up=up
+      ride.landing=to
     }
     function pickFloor(){
       if(!trip.landing)return

@@ -900,6 +900,66 @@ export function createYinling(tex,kit){
   const handPoint=V(),otherWrist=new T.Quaternion(),otherShoulder=V()
   const upperArm=limbs[0].elbow.position.length()*.01,forearm=grip.position.length()*.01
   const close=upperArm-forearm+.001,reach=upperArm+forearm-.002
+  // Layer over the current stance. The left boot rolls onto its toe as
+  // the knee touches down, before the wrists close and the head bows.
+  function pray(t){
+    const sheath=fade(t,0,.28)*fade(t,.76,.34)
+    const kneel=fade(t,.23,1.13)*fade(t,3.2,2.35)
+    const clasp=fade(t,.45,1.22)*fade(t,2.96,2.23)
+    const bow=fade(t,1.05,1.58)*fade(t,2.49,2.02)
+    const breath=sin(t*4.6)*bow
+    hips.position.lerp(offset.set(0,50,-3),kneel)
+    hips.quaternion.slerp(aligned.identity(),kneel)
+    inverseHip.copy(hips.quaternion).invert()
+    spine.rotation.x+=.086*kneel+.149*bow+.012*breath
+    chest.rotation.x+=.056*bow
+    neck.rotation.x+=.163*bow
+    head.rotation.x+=.287*bow-.126*(kneel-bow)
+    hairRoot.rotation.x-=.61*bow
+    hairMid.rotation.x-=.14*bow
+    eyes.value.z=lerp(eyes.value.z,1,clasp)
+    for(const leg of limbs){
+      const {s,goal,pitch,yaw,tail,tip,lock}=leg,back=s>0
+      const step=fade(kneel,0,back?.89:.61)
+      positionLeg(leg,lerp(goal.x,s*10,step),lerp(goal.z,back?-46:32,step),
+        lerp(goal.y,0,step)+4*sin(step*PI),lerp(pitch,back?2.19:0,kneel),yaw*(1-step))
+      tail.rotation.x+=.47*kneel
+      tip.rotation.x+=.68*kneel
+      lock.rotation.x-=.32*bow
+      grasp[back?1:0][0]*=1-clasp
+      if(sheath){
+        wristAt.set(back?.18:.025,.01*hips.position.y+.087,back?.156:.211)
+        wrist.setFromEuler(rot.set(-.61,0,back?-.58:1.15,'YXZ'))
+        reachHand(leg,sheath)
+      }
+      wristAt.set(s*.024,.01*hips.position.y+.344-.063*bow+.005*breath,.28+.067*bow)
+      wrist.setFromEuler(rot.set(-2.91,0,-s*.053,'YXZ'))
+      reachHand(leg,clasp)
+    }
+    liftHem()
+  }
+  // Hands and opposite boots move in pairs. The supporting pair stays on
+  // the same .35 m rung as the root moves, also when climbing down.
+  function climb(height,weight){
+    const cycles=height/.7
+    const step=q=>q-Math.floor(q)
+    const reachAt=f=>.7*(fade(f,.55,1)-f)
+    hips.position.x+=3*sin(cycles*tau)*weight
+    spine.rotation.x+=.113*weight
+    head.rotation.x-=.34*weight
+    for(const leg of limbs){
+      const {s,goal,pitch,yaw}=leg
+      const hand=step(cycles+(s>0?.5:0)),foot=step(cycles+(s<0?.5:0))
+      const lift=max(0,35+100*reachAt(foot))
+      const swing=sin(PI*fade(foot,.55,1))
+      positionLeg(leg,lerp(goal.x,s*15,weight),lerp(goal.z,19-15*swing,weight),
+        lerp(goal.y,lift,weight),lerp(pitch,.08+.37*swing,weight),yaw*(1-weight))
+      wristAt.set(s*.245,min(1.75+reachAt(hand),9.52-height),.315-.1*sin(PI*fade(hand,.55,1)))
+      wrist.setFromEuler(rot.set(-1.99,0,-s*.18,'YXZ'))
+      reachHand(leg,weight)
+    }
+    liftHem()
+  }
   function gripPair(shaft,length,clearance,pitch,yaw,roll,weight){
     root.worldToLocal(limbs[0].arm.getWorldPosition(shoulder))
     root.worldToLocal(limbs[1].arm.getWorldPosition(otherShoulder))
@@ -1155,5 +1215,5 @@ export function createYinling(tex,kit){
     eyesOnly=on
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
-  return {root,pose,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
+  return {root,pose,pray,climb,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
 }

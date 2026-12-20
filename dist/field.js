@@ -83,7 +83,6 @@ export function fieldEvents(scene,trip,kit,tex){
   function update(view,t,player,yaw){
     map=trip.map
     const active=view==='walk'
-    for(const g of map.batteries)g.cleared=!!trip.state.worldState?.receipts?.[g.formation.id]
     const tile=map.at(player.x,player.z,player.y)
     if(!trip.active||!active||!tile||tile.tower){
       gifts.visible=false

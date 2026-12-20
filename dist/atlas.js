@@ -1,5 +1,5 @@
 import {regions,foxHall,districtOrder} from './regions.js'
-import {formations} from './avenue-plan.js'
+import {sections} from './avenue-plan.js'
 import {avenueSurvey,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
 import {span} from './area.js'
 import {rise,decks} from './tower.js'
@@ -181,6 +181,18 @@ function shape(b,z,authored){
     b.append(cell)
   }
 }
+// Only split a district when two walkable floors overlap in plan.
+const sheets=[...sections,['乐池上空','Fly gallery',180],['压榨房','Press',228],
+  ['停灵室','Ossuary',255],['剑冢','Sword pit',301],['监刑台','Beam',284],
+  ['钟腹','Clapper',316],['月相仪','Lunar walk',332]]
+function sheet(z){
+  const d=z.district
+  if(d===2&&z.level>=3)return 7
+  if(d===4&&z.level<=-4)return z.level<=-7?9:8
+  if(d===5&&z.level!==1)return z.level<1?10:11
+  if(d===6&&z.level!==1)return z.level<1?12:13
+  return d
+}
 export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview}){
   const nav=$('regions'),container=$('rooms'),picker=$('roomPicker'),places=$('landmarks'),floors=$('floors'),routes=$('routes')
   const visited=trip.state.visited,active=map.area.id
@@ -216,6 +228,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     container.classList.toggle('cellar',!!area.survey)
     function detail(room){
       survey.hidden=true
+      if(area.avenuePlan)return filter(sheet(area.zones.get(room)),room)
       let level=area.zones.get(room).level
       if(authored&&!area.survey){
         if(level<1)level=-1
@@ -287,24 +300,18 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       locate('主Boss','Lord','领主之间')
       locate('隐藏Boss','Trials','秘仪')
     }
-    for(const g of area.shortcuts){
-      const t=area.at(g.trigger.x,g.trigger.z,0)
-      const name=txt(g.trigger.room===118?'Postern':g.trigger.room===280?'Iron gate':g.side<0?'West horn':'East horn',g.name+'号角')
-      button(places,name+(g.open?' ✓':''),()=>select(t.zone,t,Math.atan2(g.x-t.x,t.z-g.z)))
+    if(area.avenuePlan){
+      for(const i of [58,78,45,46,47,86,87,92,93]){
+        const z=area.zones.get(i)
+        button(places,title(z),()=>select(z))
+      }
+      for(const g of area.avenuePlan.seals)
+        button(places,title(g)+(g.open?' ✓':''),()=>select(g.trigger.zone,g.trigger,Math.atan2(g.back.x-g.trigger.x,g.trigger.z-g.back.z)))
     }
-    for(const g of area.batteries){
-      const z=area.zones.get(g.room),t=z.cells.find(c=>c.cell===g.cell)
-      const label=txt(g.side<0?'West battery':'East battery',g.name+'台')
-      button(places,label+(g.open?' ✓':''),()=>select(z,t,Math.atan2(g.x-t.x,t.z-g.z)))
-    }
-    if(id===1){
-      const {escapement:brake,winch}=area
-      const t=area.zones.get(brake.room).cells.find(c=>c.u===brake.u&&c.v===brake.v)
-      // Face the stair-side edge so the player doesn't hide the lever.
-      const yaw=Math.atan2(brake.base.x-t.x,t.z-brake.base.z+brake.base.rz)
-      button(places,txt('Brake','停摆掣')+(brake.open?' ✓':''),()=>select(t.zone,t,yaw))
-      const top=area.at(-129.2,-592.8)
-      button(places,txt('Cliff winch','王垒绞盘')+(winch.open?' ✓':''),()=>select(top.zone,top,.36))
+    if(area.avenuePost){
+      const {returnCell,trigger}=area.avenuePost
+      button(places,txt('High return','七层归镜'),()=>select(returnCell.zone,returnCell,Math.PI))
+      button(places,txt('South bolt','南扉门闩'),()=>select(trigger.zone,trigger,Math.PI))
     }
     const routeHead=document.createElement('small')
     routeHead.textContent=txt('Gates','跨区门')
@@ -313,7 +320,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const z=area.zones.get(p.room)
       button(routes,floorLabel(z.level)+'　› '+title(p.name?p:regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
     }
-    const legend=preview()?'':area.keep?'金色高廊　银色王廷　青色深层　红线未通':area.chapel?'金色高廊　银色中殿　青色水渠　红线未通':area.survey?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  • guards  ◎ mechanisms  ◆ stairs','北 ↑　红点 守卫　青环 机关　◆ 楼梯')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Red · guards   Teal · horns   ▲ batteries   ◆ stairs','北 ↑　红色 驻军　青环 号角　▲ 弩台　◆ 楼梯　✦ 跨区门'):''
+    const legend=preview()?'':area.keep?'金色高廊　银色王廷　青色深层　红线未通':area.chapel?'金色高廊　银色中殿　青色水渠　红线未通':area.survey?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  • guards  ◎ mechanisms  ◆ stairs','北 ↑　红点 守卫　青环 机关　◆ 楼梯')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Guard •   Latch ◎   Stair ◆   Door ✦','北 ↑　红点 驻军　青环 门闩　◆ 楼梯　✦ 门'):''
     let caption=''
     const note=()=>{$('mapNote').textContent=caption||legend||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
     const mark=(z,b,x,y,style)=>{
@@ -334,8 +341,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       b.dataset.floor=z.level
       b.dataset.room=z.id
       if(authored&&z.level<1)b.dataset.band='below'
-      if(authored&&z.level>area.lift.stops.length)b.dataset.band='above'
-      if(z.level>area.area.baseFloors){
+      if(authored&&z.level>Math.max(1,area.lift.stops.length))b.dataset.band='above'
+      if(area.avenuePlan||z.level>area.area.baseFloors){
         const role=document.createElement('small')
         const ordinary=z.type==='战斗'&&!trip.patrol(id,z)
         role.textContent=ordinary?txt('Passage','通道'):txt(z.en.split(' ')[0],z.type)
@@ -372,22 +379,11 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       for(const a of area.arches)if(a.cell.id===z.id||a.other.id===z.id)
         mark(drawn,b,1.5-a.z/span,46.5+a.x/span,a.stair?'stairs':'')
       for(const p of area.ports)if(p.room===z.id)mark(drawn,b,p.cell.u+.81,p.cell.v+.2,'gate')
-      for(const g of area.shortcuts)if(g.trigger.room===z.id)
-        mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
-      for(const g of area.batteries){
-        if(g.bridge===z.id&&!g.open){
-          b.classList.add('raised-bridge')
-          b.title=txt('Raised drawbridge · ','吊桥升起 · ')+g.name
-        }
-        if(g.room===z.id){
-          const t=z.cells.find(c=>c.cell===g.cell)
-          mark(drawn,b,t.u+.76,t.v+.74,'battery'+(g.open?' cut':''))
-        }
-      }
-      if(id===1&&(z.id===107||z.id===192||z.id===143)){
-        const brake=z.id===107
-        const device=brake?area.escapement:area.winch
-        mark(drawn,b,brake?57.5:79.5,brake?62.5:z.id===192?29.5:30.5,'horn'+(device.open?' raised':''))
+      if(area.avenuePlan){
+        const {seals,ladders}=area.avenuePlan
+        for(const g of [...seals,...ladders])if(g.trigger.zone===z)
+          mark(drawn,b,g.trigger.u+.81,g.trigger.v+.19,'horn'+(g.open?' raised':''))
+        for(const t of z.cells)if(t.mirror||t.returnMirror)mark(drawn,b,t.u+.82,t.v+.78,'gate')
       }
       if(!id){
         for(const g of area.curtain.devices)if(g.trigger.zone===z)
@@ -399,15 +395,14 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         const guard=trip.patrol(id,z)
         if(guard)mark(drawn,b,guard.u+.24,guard.v+.5,'sentry')
       }
-      if(id===1)for(const f of formations)if(f.room===z.id&&!trip.state.worldState?.receipts?.[f.id])
-        mark(drawn,b,f.u+.18,46.5,'defence')
     }
     let overview=true,deck=local?currentFloor:1
     const tower=document.createElement('button')
     function filter(level,room){
       container.querySelector('.located')?.classList.remove('located')
+      if(area.avenuePlan&&level==null)level=sheet(area.zones.get(here)||area.zones.get(0))
       deck=level??(local?currentFloor:1)
-      const matches=z=>level==null||(area.survey?z.level===level:level===-1?z.level<1:level===99?z.level>area.lift.stops.length:z.level===level)
+      const matches=z=>area.avenuePlan?sheet(z)===level:level==null||(area.survey?z.level===level:level===-1?z.level<1:level===99?z.level>area.lift.stops.length:z.level===level)
       for(const b of floors.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(b.dataset.level===String(level)))
       const rooms=plan.filter(matches)
       overview=level==null
@@ -438,8 +433,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         const avenue=authored&&overview
         container.classList.toggle('avenue',avenue)
         container.style.aspectRatio=w*(avenue?1.05:1)+'/'+d
-        container.style.minWidth=w*(level?39:avenue?29:30)+'px'
-        container.style.maxWidth=w*(level?Math.max(48,Math.min(108,innerHeight*.38/d)):avenue?39:44)+'px'
+        container.style.minWidth=w*(area.avenuePlan?46:level?39:avenue?29:30)+'px'
+        container.style.maxWidth=w*(area.avenuePlan?68:level?Math.max(48,Math.min(108,innerHeight*.38/d)):avenue?39:44)+'px'
         for(const [i,z] of plan.entries()){
           const b=container.children[i]
           b.classList.toggle('remote',!matches(z))
@@ -447,7 +442,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
           b.style.gridRow=(z.v-v+1)+' / span '+z.d
         }
       }
-      const vault=level!=null&&rooms.find(z=>z.name.includes('藏兵室「'))
+      const vault=!area.avenuePlan&&level!=null&&rooms.find(z=>z.name.includes('藏兵室「'))
       caption=vault?txt('Vault · ',floorLabel(level)+'　')+vault.name+(trip.state.cleared[id+':'+vault.id]?txt(' · Opened',' · 已开启'):''):''
       if(preview())caption=overview
         ?txt('Tap a room or landmark to show its floor, then tap a room to teleport.','点房间或地标定位楼层，再点房间传送')
@@ -472,7 +467,12 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         current.scrollIntoView({block:'nearest',inline:'nearest'})
       }
     }
-    for(let i=0;i<=area.lift.stops.length;i++){
+    if(area.avenuePlan)for(const i of [0,1,2,7,3,4,8,9,5,10,11,6,12,13]){
+      const [zh,en,room]=sheets[i]
+      const b=button(floors,txt(en,zh),()=>filter(i,room))
+      b.dataset.level=i
+    }
+    else for(let i=0;i<=area.lift.stops.length;i++){
       const b=button(floors,i?i+'F':txt('All','全览'),()=>filter(i||null))
       b.dataset.level=i||"null"
       if(i)b.title=area.lift.stops[i-1].name
@@ -481,7 +481,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const b=button(floors,floorLabel(n),()=>filter(n))
       b.dataset.level=n
     }
-    else if(authored)for(const [n,label] of [[-1,txt('Below','地下')],[99,txt('Heights','高处')]]){
+    else if(authored&&!area.avenuePlan)for(const [n,label] of [[-1,txt('Below','地下')],[99,txt('Heights','高处')]]){
       const b=button(floors,label,()=>filter(n))
       b.dataset.level=n
     }

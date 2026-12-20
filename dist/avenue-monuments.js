@@ -1,12 +1,11 @@
 import * as T from './vendor/three.js'
-import {V,PI,sin,cos,fade} from './geometry.js'
+import {PI,sin,cos} from './geometry.js'
 
 const sides=[-1,1],gold=0xffc56b,brass=0xd99545,bronze=0xa56434,patina=0x498a80
 const steel=0x666462,gunmetal=0x383e49,basalt=0x766e68,black=0x201c22
-const amber=new T.Color(4.85,1.76,.29),signal=new T.Color(2.45,1.07,.21)
-const rise=3.45,duration=1.35
+const amber=new T.Color(4.85,1.76,.29)
 
-export function avenueMonuments({scene,layout,kit,m,put,cube,drum,ring,lanterns}){
+export function avenueMonuments({kit,m,put,drum}){
   const metal=m.bronze,stone=m.edge
   // A local +Z faces the observer. Local YXZ rotations match castle.put.
   function mount(x,z,yaw,range){
@@ -14,7 +13,7 @@ export function avenueMonuments({scene,layout,kit,m,put,cube,drum,ring,lanterns}
       put(g,mat,x+u*cos(yaw)+v*sin(yaw),y,z-u*sin(yaw)+v*cos(yaw),w,h,d,c,yaw+r,rx,rz,far)
   }
 
-  // One seal for the plinths, breastplates and both faces of the rising gate.
+  // One seal for the plinths and breastplates.
   // The fan folds over the two slopes of the breastplate.
   function seal(part,y,z,w,h,fold=0,face=1){
     for(const s of sides)for(let i=0;i<6;i++){
@@ -29,7 +28,7 @@ export function avenueMonuments({scene,layout,kit,m,put,cube,drum,ring,lanterns}
   }
 
   function guardian(side){
-    const x=17.86*side,z=-34.96,yaw=-side*1.015
+    const x=8.82*side,z=-91.2,yaw=-side*1.015
     const base=mount(x,z,0,122),body=mount(x,z,yaw,122)
     for(const [y,w,h,c] of [[-.11,4.5,.58,basalt],[.45,4.32,.15,brass],[.58,4.17,1.51,basalt],
       [2.08,4.24,.11,gold],[2.18,4.16,.35,basalt],[2.52,3.79,.36,basalt],[2.87,3.55,.066,brass],[2.93,3.51,.11,basalt]]){
@@ -101,175 +100,5 @@ export function avenueMonuments({scene,layout,kit,m,put,cube,drum,ring,lanterns}
     fan(drum,metal,0,8.008,.773,.234,.18,.234,gold,0,PI/2)
   }
 
-  function horn({horn:{x:px,z:pz},x,z}){
-    const part=mount(px,pz,Math.atan2(x-px,z-pz),42)
-    for(const [y,r,h,c] of [[0,.68,.176,basalt],[.166,.633,.044,gold],[.205,.574,.625,basalt],
-      [.813,.597,.077,bronze],[.883,.629,.105,basalt],[.977,.607,.026,brass],[.991,.554,.031,basalt]]){
-      part(kit.plinth,c===basalt?stone:metal,0,y,0,r,h,r,c)
-    }
-    for(const s of sides){
-      part(kit.sun,metal,.586*s,.534,0,.261,.272,.57,brass,PI/2)
-      part(kit.ferrule,metal,0,1.152,.383*s,.098,s===1?.27:.228,.088,bronze)
-      part(kit.plinth,metal,0,1.021,.383*s,.182,.055,.124,brass)
-    }
-    part(kit.eyelet,metal,0,.648,-.623,1,1,1,brass)
-    part(kit.slab,metal,0,.803,-.628,.078,.153,.104,gold)
-    // The return profile of the turned horn is visible right into the throat.
-    // Keep the bell lip inside the plinth's clearance, even when it points
-    // diagonally across the approach. Move the collars with the tapered bore.
-    const tilt=.144,pitch=PI/2-tilt,length=.894
-    const Y=t=>1.206+t*length*sin(tilt),Z=t=>(t-.854)*length*cos(tilt)
-    part(kit.trumpet,metal,0,Y(0),Z(0),1,length,1,0xe9a856,0,pitch)
-    part(kit.eyelet,metal,0,Y(1.739),Z(1.739),2.425,2.425,1.135,gold,0,-tilt)
-    for(const [t,r,w] of [[.16,.046,.036],[.291,.058,.039],[.442,.073,.055],[.66,.096,.129],
-      [1.063,.123,.061],[1.149,.136,.063],[1.247,.158,.074]]){
-      part(kit.ferrule,metal,0,Y(t),Z(t),r,w,r,t===.66?bronze:gold,0,pitch)
-    }
-    part(kit.eyelet,metal,0,Y(.66)+.233,Z(.66),1,1,1,gold,PI/2)
-    part(kit.ferrule,metal,0,Y(.66)+.104,Z(.66),.043,.092,.043,brass)
-    for(const s of sides){
-      const r=s*(PI/2+.49)
-      part(drum,metal,s*.251,Y(1.526),Z(1.526),.118,.031,.109,patina,r,PI/2)
-      part(kit.sun,metal,s*.272,Y(1.526),Z(1.526),.174,.182,.32,gold,r)
-      part(drum,metal,s*.295,Y(1.526),Z(1.526),.049,.038,.049,bronze,r,PI/2)
-    }
-    for(const r of [.926,1.122])part(ring,m.glow,0,.052,0,r,r,.561,signal,0,PI/2)
-    for(let j=0;j<8;j++){
-      const a=j*PI/4
-      part(kit.sun,m.glow,1.121*sin(a),.06,1.121*cos(a),.074,.233,.19,amber,a,-PI/2)
-    }
-    lanterns.push(V(px,1.871,pz))
-  }
-
-  // Static work uses the castle's distance batches. All moving brass of a
-  // given shape shares one buffer across the two independently driven gates.
-  const moving=new Map()
-  function attach(parent){
-    return (g,mat,x,y,z,w,h=w,d=w,c,yaw=0,rx=0,rz=0)=>{
-      const key=g.id+'/'+mat.id
-      if(!moving.has(key))moving.set(key,{g,mat,parts:[]})
-      const q=new T.Quaternion().setFromEuler(new T.Euler(rx,yaw,rz,'YXZ'))
-      const local=new T.Matrix4().compose(V(x,y,z),q,V(w,h,d))
-      moving.get(key).parts.push({parent,local,c})
-    }
-  }
-
-  function gate(entry){
-    const {x,z,side}=entry,yaw=-side*PI/2
-    const post=mount(x,z,yaw,106)
-    const root=new T.Group()
-    root.position.set(x,0,z)
-    root.rotation.y=yaw
-    const carriage=new T.Group()
-    root.add(carriage)
-    const lift=attach(carriage),drives=[]
-    for(const s of sides){
-      const u=s*3.3
-      // A stepped stone pier leaves 5.6 m clear between its inner faces.
-      for(const [y,w,d,h,c] of [[0,.5,.934,.34,basalt],[.325,.489,.89,.09,brass],[.398,.468,.851,1.018,basalt],
-        [1.401,.458,.805,.135,bronze],[1.516,.431,.748,2.265,basalt],[3.76,.448,.766,.136,brass],
-        [3.875,.416,.689,.83,basalt],[4.689,.426,.708,.123,brass],[4.798,.377,.583,2.291,gunmetal]]){
-        post(kit.plinth,c===basalt||c===gunmetal?stone:metal,u,y,0,w,h,d,c)
-      }
-      for(const face of sides){
-        post(kit.slab,metal,u,2.619,face*.743,.394,2.06,.113,bronze)
-        post(kit.slab,metal,u,2.601,face*.809,.247,1.948,.055,patina)
-        post(kit.sun,metal,u,2.563,face*.886,.235,.948,.526,gold)
-        post(kit.slab,metal,u,6.127,.586*face,.184,2.779,.108,brass)
-        post(kit.slab,metal,u+s*.29,6.103,.494*face,.091,2.655,.149,bronze)
-      }
-      post(kit.slab,metal,s*2.841,3.713,0,.078,7.236,.352,bronze)
-      for(const y of [.638,2.31,3.152,4.111,5.758,6.88]){
-        post(kit.slab,metal,s*2.911,y,0,.213,.173,.421,brass)
-      }
-
-      // Dual ratchets, a grooved spindle and two lines meet the gate ears.
-      const spindle=new T.Group(),line=new T.Group(),drive=new T.Group()
-      const wind=attach(spindle),rope=attach(line),wheel=attach(drive)
-      root.add(spindle,line,drive)
-      spindle.position.set(u,7.297,0)
-      wind(kit.windlass,metal,0,0,0,1,1,1.48,bronze)
-      drive.position.set(u,5.429,.732)
-      wheel(drum,metal,0,0,0,.349,.224,.349,bronze,0,PI/2)
-      wheel(drum,metal,0,0,.108,.289,.064,.289,gunmetal,0,PI/2)
-      for(let i=0;i<4;i++)wheel(cube,metal,0,0,.143,.549,.046,.056,brass,0,0,i*PI/4)
-      wheel(drum,metal,0,0,.167,.114,.127,.114,gold,0,PI/2)
-      for(const track of sides)post(cube,metal,u+.337*track,6.363,.788,.035,1.868,.03,brass)
-      for(const face of sides){
-        wind(kit.ratchet,metal,0,0,face*.696,1,1,1,brass)
-        wind(drum,metal,0,0,face*.764,.294,.045,.294,gunmetal,0,PI/2)
-        for(let i=0;i<3;i++)wind(cube,metal,0,0,face*.797,.514,.047,.049,brass,0,0,i*PI/3)
-        wind(drum,metal,0,0,face*.831,.123,.098,.123,gold,0,PI/2)
-        rope(drum,metal,0,0,.214*face,.042,1,.042,brass)
-      }
-      drives.push({s,spindle,line,drive})
-
-      lift(cube,metal,s*2.721,1.957,0,.169,3.131,.239,brass)
-      lift(kit.eyelet,metal,s*2.403,3.485,0,.716,.716,1.45,gold)
-      lift(drum,metal,s*2.403,3.532,0,.057,.504,.057,brass,0,PI/2)
-    }
-    for(let i=-5;i<=5;i++){
-      const u=i*.488
-      lift(cube,metal,u,1.764,0,.084,2.654,.096,brass)
-      lift(kit.grilleSpike,metal,u,.075,0,1,1,1,gold)
-      for(const y of [.52,1.369,2.223])lift(cube,metal,u,y,0,.146,.152,.182,gold)
-    }
-    for(const y of [.52,1.369,2.223])lift(cube,metal,0,y,0,5.377,.106,.124,bronze)
-    lift(kit.slab,metal,0,3.209,0,5.52,.552,.308,gunmetal)
-    for(const y of [2.935,3.5])lift(cube,metal,0,y,0,5.515,.098,.357,brass)
-    for(const face of sides)seal(lift,3.273,face*.196,2.31,.649,0,face)
-
-    let progress=entry.open?1:0
-    function pose(){
-      const distance=rise*fade(progress,0,1)
-      carriage.position.y=distance
-      for(const {s,spindle,line,drive} of drives){
-        spindle.rotation.z=-s*distance/.286
-        drive.rotation.z=spindle.rotation.z
-        const lower=3.527+distance,dy=spindle.position.y-lower,dx=.611*s
-        line.position.set(s*2.403+dx/2,lower+dy/2,0)
-        line.rotation.z=-Math.atan2(dx,dy)
-        line.scale.y=Math.hypot(dx,dy)
-      }
-      root.updateMatrixWorld(true)
-    }
-    pose()
-    return dt=>{
-      const target=entry.open?Math.min(1,progress+dt/duration):0
-      if(target===progress)return false
-      progress=target
-      pose()
-      return true
-    }
-  }
-
-  for(const s of sides)guardian(s)
-  const gates=layout.shortcuts.map(entry=>{
-    horn(entry)
-    return gate(entry)
-  })
-  for(const batch of moving.values()){
-    const {g,mat,parts}=batch
-    const obj=batch.obj=new T.InstancedMesh(g,mat,parts.length)
-    obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    obj.name='Avenue wing gates'
-    obj.layers.enable(1)
-    obj.layers.enable(2)
-    parts.forEach(({c},i)=>obj.setColorAt(i,new T.Color(c)))
-    scene.add(obj)
-  }
-  const world=new T.Matrix4()
-  function upload(){
-    for(const {obj,parts} of moving.values()){
-      parts.forEach(({parent,local},i)=>obj.setMatrixAt(i,world.multiplyMatrices(parent.matrixWorld,local)))
-      obj.instanceMatrix.needsUpdate=true
-      obj.computeBoundingSphere()
-    }
-  }
-  upload()
-  return (dt=0)=>{
-    let changed=false
-    for(const animate of gates)if(animate(dt))changed=true
-    if(changed)upload()
-  }
+  for(const side of sides)guardian(side)
 }

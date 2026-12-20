@@ -736,7 +736,7 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
       pendant(p,0,8.492,z,cold?.973:1.16)
     }
   }
-  ribs(464,false)
+  for(const id of [464,478])ribs(id,false)
   // The two ice troughs have their inlets at different heights. Carry
   // their common feed around the northeast bend, above both rims.
   const iceFeed=hall(465)
@@ -778,7 +778,7 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
     }
   }
   for(const id of [452,453,454,455,456,457,458,459,460,466,467,469,470,474,475,477,481,482,483,484,485]){
-    if(id<=470)ribs(id,false)
+    if(id<=477)ribs(id,false)
     const bays=wallBays(id)
     for(const [j,p] of bays.entries()){
       if((j+id)%2)continue

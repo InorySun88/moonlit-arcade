@@ -444,7 +444,7 @@ export const stations={
   472: 'path hook9N cask0W chain5E hook6W cask1S chain2W', // 北段悬架
   473: 'sun hearth5W chart14N seal3S hearth17N chart10W seal1S hearth4E chart0S seal16N hearth14E', // 报关壁炉
   474: 'path shutter1N coffer3S bottles2S', // 走私夹层
-  475: 'path arch0S ruin14N rib9W arch2E ruin1S rib3W arch12W', // 掏空拱脚
+  475: 'path arch0S ruin14N rib9W arch2E ruin1S rib3W arch12W fallen8E', // 掏空拱脚
   476: 'path well9N rib0S lantern7N well6N rib8N lantern5W', // 洞桥底
   477: 'path barricade1W cask1E bench1W', // 截木楔
   478: 'path chart1E bottles5E arrow2W chart3E', // 问酒阶
@@ -934,4 +934,12 @@ export const spacing={
   470:{seal:wide,coffer:monument,shelf:wide},
   471:{cask:monument,barricade:wide,arrow:wide},
   472:{cask:monument,hook:wide,chain:wide},
+  473:{hearth:monument,chart:wide,seal:wide,'14N':{...wide,u:-1.214},'14E':{...work,u:1.277}},
+  474:{shutter:wide,coffer:monument,bottles:wide},
+  475:{arch:wide,ruin:monument,rib:wide,fallen:{...work,width:2.705,u:2.188}},
+  476:{well:monument,rib:wide,lantern:work},
+  477:{'1W':{...work,width:2.409,u:[-1.327,1.294]},cask:monument},
+  478:{chart:wide,bottles:wide,arrow:wide},
+  479:{chart:wide,banquet:monument,seal:wide},
+  480:{cask:work,portcullis:wide,winch:wide},
 }

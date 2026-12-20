@@ -233,7 +233,7 @@ export function createDeckEditor(trip,refresh,train,rules){
         el.querySelector('.included').textContent=n?'×'+n:''
       }
     }
-    function paint(message=''){
+    function paint(message='',edit,index){
       const list=draft.list,error=draft.error,n=list.length,equipped=A.equipped(s)
       const offered=s.campaignMode===A.chapter.mode?keys.filter(k=>s.loadouts[k]?.length):keys
       slot.innerHTML=options(names(offered,k=>families[k]+(k===equipped?' · 起手':'')+(drafts.get(k)?.dirty?' *':'')))
@@ -257,11 +257,21 @@ export function createDeckEditor(trip,refresh,train,rules){
       const stats={起手:0,强攻:0,终结:0,辅助:0,换武:0}
       for(const id of list){const k=group(cards[id]);stats[k]=(stats[k]||0)+1}
       q('#deckStats').innerHTML=Object.entries(stats).map(([k,v])=>'<span>'+k+' <b>'+v+'</b></span>').join('')
-      const top=main.scrollTop
-      main.innerHTML=list.map((id,i)=>tile(id,'main',i)).join('')||
-        '<div class="emptyDeck">从卡库加入卡牌，或载入预设</div>'
-      for(const t of main.querySelectorAll('.deckTile'))t.draggable=true
-      main.scrollTop=top
+      // A one-card edit need not discard the other card faces, images or focus targets.
+      // Use the full render for bulk changes and transitions into/out of the empty state.
+      if(edit==='plus'&&n>1){
+        main.insertAdjacentHTML('beforeend',tile(list[n-1],'main',n-1))
+        main.lastElementChild.draggable=true
+      }else if(edit==='minus'&&n){
+        main.children[index].remove()
+        for(let i=index;i<n;i++)main.children[i].dataset.index=i
+      }else{
+        const top=main.scrollTop
+        main.innerHTML=list.map((id,i)=>tile(id,'main',i)).join('')||
+          '<div class="emptyDeck">从卡库加入卡牌，或载入预设</div>'
+        for(const t of main.querySelectorAll('.deckTile'))t.draggable=true
+        main.scrollTop=top
+      }
       browse()
       preview(selected,true)
       const hint=n<20?'还需加入 '+(20-n)+' 张才能保存':error||
@@ -312,7 +322,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       const inMain=main.contains(focus)
       const msg=type==='preset'?'预设已载入，保存后生效':type==='reset'?'已还原到上次保存':type==='undo'?'已撤销':type==='redo'?'已重做':
         id&&draft.list.length<30?(type==='plus'?'已加入':'已移出')+'「'+cards[id].name+'」 · 现有 '+count(draft.list,id)+' 张':''
-      paint(msg)
+      paint(msg,type,type==='minus'?(index??before.lastIndexOf(id)):undefined)
       if(type==='plus')main.scrollTop=main.scrollHeight
       if(inMain&&main.querySelector('.step'))main.children[Math.min(index??0,draft.list.length-1)].querySelector('.step').focus({preventScroll:true})
       else if(control&&!focus.isConnected)(popup.open?popup:root).querySelector('[data-do="'+control+'"]')?.focus({preventScroll:true})

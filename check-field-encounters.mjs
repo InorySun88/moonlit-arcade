@@ -2,7 +2,7 @@
 // screenshots, fixture attacks or invented damage numbers.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 import {fieldInitiative,patrolLane,patrolPose,inGuardZone} from './dist/field-patrol.js'
 const unitMap={at:()=>post,clear:()=>true,floor:()=>0},post={id:8,cell:1,x:0,z:0,h:0}
@@ -22,9 +22,8 @@ for(const [method,closed] of [['at',null],['clear',false],['floor',-3]]){
  assert.equal(fieldInitiative(map,player,guard(-.55),0,false),undefined)
  assert(!inGuardZone(map,post,player,guard(-.55)))
 }
-const read=f=>fs.readFileSync('dist/'+f,'utf8'),box=vm.createContext({console,structuredClone})
-for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
+const read=f=>fs.readFileSync('dist/'+f,'utf8')
+loadTestRules(read)
 const {createJourney,G,slot}=await import('./dist/rpg.js')
 const world=JSON.parse(read('rules/world-map.json')),map=buildMap(JSON.parse(read('area.json')))
 const make=store=>createJourney(world,map,store,221)

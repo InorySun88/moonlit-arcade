@@ -352,8 +352,8 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #rooms.cellar svg{display:block;width:100%;height:auto;stroke:none}
 #rooms.cellar svg,#chart:has(.cellar) #survey svg{stroke-linecap:butt}
 #rooms.cellar button{position:absolute;translate:-50% -50%;border-radius:2px;height:32px;width:32px;font:600 12px var(--body);padding:0}
-#chart:has(.cellar) :is(#landmarks,#floors){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:.25rem}
-#chart:has(.cellar) :is(#landmarks,#floors) button{flex:none;white-space:nowrap}
+#chart:has(.cellar,.procession) :is(#landmarks,#floors){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:.25rem}
+#chart:has(.cellar,.procession) :is(#landmarks,#floors) button{flex:none;white-space:nowrap}
 #chart:has(.cellar) .map-scroll{max-height:40dvh}
 #chart:has(.cellar) #survey svg{width:min(100%,56dvh)}
 #rooms.cellar button:not(.here,.found){background:#1b2b40e8;border-color:#94a8be}

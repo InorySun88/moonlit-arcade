@@ -17,11 +17,12 @@ for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)
 globalThis.SoulGame=box.SoulGame
 const {createJourney}=await import('./dist/rpg.js')
 const {fieldEvents}=await import('./dist/field.js')
-const {enterCity}=await import('./check-castle.mjs')
+const {enterCity,enterTower}=await import('./check-castle.mjs')
 const origin=buildMap(JSON.parse(read('area.json')))
 const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
 const run=createJourney(JSON.parse(read('rules/world-map.json')),origin,storage,16)
 enterCity(run)
+enterTower(run,10)
 const map=run.area(10)
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
 const castle=buildCastle(scene,map,kit,lighting(scene,{}))
@@ -212,14 +213,14 @@ for(const post of posts){
 for(const g of map.survey.devices){
   const {x,h,z}=g.edge
   assert(!map.clear(x,z,.29,0,h),'closed '+g.name)
-  assert(run.travel(10,point(g.trigger),0).ok)
+  assert(run.enter(point(g.trigger),0).ok)
   assert(run.interact().cut&&g.open,g.name)
   assert(map.clear(x,z,.29,0,h),'open '+g.name)
 }
 const chests=ofType('宝箱')
 assert.equal(chests.length,12)
 for(const {center:t} of chests){
-  assert(run.travel(10,point(t),0).ok)
+  assert(run.enter(point(t),0).ok)
   assert.equal(run.prompt(),'开启宝箱')
   for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
     const stage=new T.Scene(),field=fieldEvents(stage,run,kit,{brocade:new T.Texture()})
@@ -234,7 +235,7 @@ for(const {center:t} of chests){
 for(const [type,n,prompt] of [['祭坛',5,'触碰祭坛'],['休息',11,'休息并存档']]){
   assert.equal(ofType(type).length,n)
   for(const {center:t} of ofType(type)){
-    assert(run.travel(10,point(t),0).ok)
+    assert(run.enter(point(t),0).ok)
     assert.equal(run.prompt(),prompt,'event '+t.id)
     if(type==='休息')assert(run.interact().ok,'checkpoint '+t.id)
   }

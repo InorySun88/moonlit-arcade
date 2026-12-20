@@ -274,6 +274,8 @@ function eagle({put,kit:k,cube,cap,m,arch,drum,ring}){
     p(k.crownMark,m.bronze,0,15.13,.99,1.91,1.91,.21,gold,0,0,0,188)
     p(ring,m.bronze,0,35.45,1.02,4.92,4.92,2.42,gold,0,0,0,376)
     p(k.sun,m.glow,0,35.45,1.11,1.68,2.09,.27,fire,0,0,0,376)
+    p(k.crownMark,m.bronze,0,38.12,1.03,2.42,2.21,.42,gold,0,0,0,376)
+    p(k.garnet,m.glow,0,38.46,1.11,.26,1.32,.23,fire,0,0,0,376)
     for(const j of sides)for(let i=0;i<5;i++){
       p(j<0?k.leftPinion:k.pinion,m.bronze,j*1.41,34.4-i*.38,1.09-i*.15,1.12,11.9-i*.77,1.51,i%2?jade:gold,0,0,-j*(.89+i*.153),378)
     }

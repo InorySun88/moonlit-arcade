@@ -1,11 +1,11 @@
 import {rise} from './tower.js'
 // Coordinates in the margins only. Room footprints and leaders come from the live plan.
 const labels=[
-  [43,648,71,'礼拜堂','Chapel'],[67,221,118,'七圣阶','Votive stairs'],
-  [78,450,296,'鹰门桥','Eagle bridge'],[46,148,288,'第三杯','Third Cup'],
-  [47,752,218,'谢幕','Rite of Oblivion'],[45,145,728,'鸦旗','Rite of Banners'],
-  [44,452,732,'幽骑女王','Rider Queen'],[68,755,728,'酒窖暗门','Cellar'],
-  [270,169,903,'折剑楼','Sword Tower'],[302,725,903,'回音楼','Echo Tower']
+  [43,647,63,'礼拜堂','Chapel'],[67,260,65,'七圣阶','Votive stairs'],
+  [78,258,162,'鹰门桥','Eagle bridge'],[46,148,238,'第三杯','Third Cup'],
+  [47,713,213,'谢幕','Curtain Fall'],[45,145,712,'鸦旗','Raven Flag'],
+  [44,450,712,'幽骑女王','Rider Queen'],[68,755,712,'酒窖暗门','Cellar'],
+  [270,231,806,'折剑楼','Sword Tower'],[302,669,806,'回音楼','Echo Tower']
 ]
 const outer=[
   [509,144,73,'西封路塔','West tower'],[494,413,73,'门顶望廊','Wall crown'],[501,681,73,'东禁行塔','East tower'],
@@ -67,8 +67,8 @@ function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath,show=
 export function avenueSurvey(area,here,txt){
   if(area.survey)return cellarDiagram(area,here,true)
   const wall=area.curtain
-  const [left,bottom,size]=wall?[466,643,4.17]:[450,659,14]
-  const offset=z=>z.district===5?[241+62*9,988+149*9,9]:z.district===6?[655-50*9,988+116*9,9]:[left,bottom,size]
+  const [left,bottom,size]=wall?[466,643,4.17]:[450,641,12.6]
+  const offset=z=>z.district===5?[231+62*13,975+149*13,13]:z.district===6?[669-50*13,975+116*13,13]:[left,bottom,size]
   const point=z=>{
     const [a,b,d]=offset(z)
     return [a+d*(z.v-46+(z.d-1)/2),b-d*(z.u+(z.w-1)/2)]

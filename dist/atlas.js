@@ -226,6 +226,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     tab.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
     for(const el of [container,picker,places,floors,routes])el.replaceChildren()
     container.classList.toggle('cellar',!!area.survey)
+    container.classList.toggle('procession',!!area.avenuePlan)
     function detail(room){
       survey.hidden=true
       if(area.avenuePlan)return filter(sheet(area.zones.get(room)),room)
@@ -407,10 +408,12 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const rooms=plan.filter(matches)
       overview=level==null
       container.classList.toggle('filtered',!overview)
-      if(area.survey){
-        container.classList.remove('avenue')
+      if(area.survey||area.avenuePlan){
         const active=floors.querySelector('[aria-pressed=true]')
         if(active)floors.scrollLeft=active.offsetLeft-floors.offsetLeft-floors.clientWidth/2
+      }
+      if(area.survey){
+        container.classList.remove('avenue')
         container.style.aspectRatio=surveyFrame(area).w+'/'+surveyFrame(area).d
         container.style.minWidth=container.style.maxWidth='1910px'
         for(const b of container.querySelectorAll('button')){

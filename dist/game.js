@@ -759,7 +759,15 @@ async function boot(){
         const t=area.at(pos.x,pos.z,pos.y)
         if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower&&(!t.flood||t.flood.open)){
           const hoist=map.curtain?.hoist,locked=hoist&&t.id>=512&&!hoist.open
-          trail={map,target:t}
+          if(map.avenuePlan){
+            const tree=wallDirections(map,t)
+            if(!tree.has(map.at(player.x,player.z,player.y))){
+              if(chart.open)$('mapNote').textContent=reason
+              else hint(reason)
+              return
+            }
+            trail={map,target:t,next:t,tree,state:gates()}
+          }else trail={map,target:t}
           release()
           if(chart.open)chart.close()
           hint(locked?'酒窖铁闸紧闭　·　先去沉桶窟放下配重':'已标出步行方向　·　点箭头取消')

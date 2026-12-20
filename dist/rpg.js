@@ -533,7 +533,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(p?.to===id&&(p.end?p.end===target:next.ports.some(q=>q.to===s.zone&&q.cell===target&&q.room===p.dest)))return ''
     // A tower preview is still an Avenue room. Neither that visit nor a
     // lowered rope can stand in for reaching the Keep / Clock Tower proper.
-    const from=location?.zone?.outpost,to=target.zone?.outpost
+    const from=map.zones.get(s.node)?.outpost,to=target.zone?.outpost
     if(from!==to&&(from||to))return '请走对应镜门，南扉只能从塔内开闩'
     if(target.bolt&&!target.bolt.open&&target===target.bolt.trigger&&!s.visited[id+':'+target.id])return '须从塔内打开南扉'
     if(id===1&&avenue.ladders.some(g=>!g.open&&(g.trigger===target||target.returnMirror?.ladder===g)))
@@ -696,7 +696,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(ladder.open)return location===ladder.foot?'沿悬梯上行':'沿悬梯下行'
       return location===ladder.trigger?'放下'+ladder.name:'查看悬梯'
     }
-    if(s.safe)return map.avenuePlan?'向圣像祈祷 · 存档':'休息并存档'
+    if(s.safe)return map.avenuePlan?'祈祷 · 存档':'休息并存档'
     if(map.curtain){
       if(location===wall.cellar&&!wall.hoist.open)return '检查酒窖铁闸'
       if(g===wall.sluice)return wall.postern.open?'提起水脉沉闸':'查看水脉沉闸'
@@ -794,7 +794,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       requireOK(G.saveCheckpoint(s))
       checkpoint={...place}
       save()
-      return {ok:true,rest:true,prayer:map.avenuePlan?votiveAt(location.zone):null}
+      return {ok:true,rest:true,prayer:map.avenuePlan?votiveAt(map.zones.get(s.node)):null}
     }
     const cell=record().position
     const res=X.inspect(s,r,{roaming:!fixedDefault(map,r)})

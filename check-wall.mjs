@@ -7,6 +7,12 @@ const store=()=>({getItem(k){return this[k]},setItem(k,v){this[k]=v}})
 function through(j){
   const a=j.passage()
   assert(a,'No open passage in '+j.current().name)
+  if(a.end){
+    const prev=j.map.at(j.place.x,j.place.z,j.place.y)
+    assert(j.travel(a.to,point(a.end),a.yaw).ok)
+    assert(j.passage()?.end===prev,'Unpaired mirror at '+a.end.id)
+    return point(a.end)
+  }
   const b=j.area(a.to).ports.find(q=>q.to===j.state.zone&&q.room===a.dest&&q.dest===a.room)
   assert(j.travel(a.to,point(b.cell),b.yaw+Math.PI).ok)
   assert(j.passage()===b,'Return gate mismatch '+j.state.zone+' '+j.state.node+' '+j.state.battle?.name+' '+j.prompt())
@@ -48,7 +54,7 @@ function journey(j,route,walk){
             j.leave()
             j.enter(v,0)
           }
-          if(j.prompt()==='休息并存档'&&(s.checkpoint.zone!==s.zone||s.checkpoint.node!==s.node))
+          if(j.prompt().endsWith('存档')&&(s.checkpoint.zone!==s.zone||s.checkpoint.node!==s.node))
             assert(j.interact().rest)
         }
         j.barrage(v,.021)
@@ -57,8 +63,15 @@ function journey(j,route,walk){
     }
     step(here)
     while(here!==t){
-      here=way.get(here).to
-      step(here)
+      const next=way.get(here).to
+      if(here.mirror?.end===next)p=through(j)
+      else if(Math.abs(here.h-next.h)>4.49){
+        if(j.prompt()==='开启宝箱')assert(j.interact().ok)
+        assert(j.interact().ladder===next)
+        p=point(next)
+        assert(j.enter(p,0).ok)
+      }else step(next)
+      here=next
       steps++
     }
   }
@@ -84,7 +97,18 @@ function journey(j,route,walk){
         }
         assert.equal(s.roomExploration.keep,127)
       }
+      if((s.zone===10&&to===8||s.zone===11&&to===7)&&!j.map.avenuePost.ladder.open){
+        const post=j.map.avenuePost
+        reach(post.returnCell)
+        p=through(j)
+        operate(post.ladder)
+        reach(post.ladder.foot)
+        reach(post.high)
+        p=through(j)
+        assert(!post.open,'A ladder must not throw the tower bolt')
+      }
       reach(door(to))
+      if(to===1&&!j.passage())assert(j.interact().cut)
       if((s.zone===8&&to===10||s.zone===7&&to===11)&&!j.passage())assert(j.interact().cut)
       p=through(j)
       assert.equal(s.zone,to)
@@ -97,8 +121,16 @@ function journey(j,route,walk){
   if(route.keep){
     operate(w.wind);operate(w.cup);operate(w.gate)
     p=through(j)
-    reach(a.ports.find(g=>g.to===10).cell)
-    p=through(j)
+    // Approach the Keep from the crypt. Its lift stays raised while the
+    // lower south bolt and two routes around guard 3 are exercised.
+    for(const to of [2,3,4,7,11,5,12,10]){
+      reach(j.map.ports.find(g=>g.to===to).cell)
+      if(to===11)assert(j.interact().cut)
+      p=through(j)
+    }
+    for(const id of [41,66,65,73,80,79,76,77,62,61,60,58,0])reach(j.map.zones.get(id).center)
+    reach(j.map.ports[0].cell)
+    assert(!j.passage()&&j.interact().cut)
     const start=steps,m=j.map,guards=m.zones.get(3).center,before=wins
     for(const id of route.keep)reach(m.zones.get(id).center)
     reach(m.ports[1].cell)
@@ -161,9 +193,8 @@ function journey(j,route,walk){
       const keep=j.area(10)
       assert(!j.travel(10,point(keep.ports[1].cell),0).ok)
       reach(a.ports.find(d=>d.to===10).cell)
-      p=through(j)
-      assert(s.zone===10&&s.node===0&&!w.gate.open)
-      p=through(j)
+      assert(!j.passage()&&!j.interact().ok&&!w.gate.open)
+      assert(!j.travel(10,point(keep.ports[0].cell),0).ok)
       assert(s.zone===1&&s.node===20)
       reach(a.ports.find(d=>d.room===68).cell)
       through(j)

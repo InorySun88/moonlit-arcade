@@ -341,7 +341,7 @@ export const stations={
   369: 'moon chalice3W tablet23N basin12W chalice2S tablet11E basin18W chalice17E tablet6W basin15W chalice1S tablet5E basin14E', // 酒盏壁
   370: 'path window3E shutter2W lantern2N', // 横穿小窗
   371: 'drop well3S chalice16N chain0S well19E chalice10W chain4S well1S chalice9E chain17N well18N chalice0W', // 垂杯井台
-  372: 'drop bottles5N ruin0S alcove3N bottles4N', // 破瓶龛
+  372: 'drop bottles5N shards0S alcove3N bottles4N', // 破瓶龛
   373: 'path wheel4W winch1S lock0W wheel3E', // 扣环机房
   374: 'path pinnacle2E arrow3W standard8E pinnacle5E arrow1S', // 朱檐阶
   375: 'drop bucket2S gutter13N basin4W bucket11E gutter3S basin0S bucket7E gutter8W basin14N', // 雨水斗
@@ -830,4 +830,11 @@ export const spacing={
   366:{lock:wide,cask:wide,seal:monument,'0S':{...wide,u:-1.284},'0W':{...work,u:1.072}},
   367:{bottles:wide,banquet:wide,'8N':flank,bucket:work},
   368:{pump:monument,standard:wide,pipe:wide},
+  369:{chalice:monument,tablet:wide,basin:wide},
+  370:{window:wide,shutter:{...work,u:-.681},lantern:{...work,u:1.215}},
+  371:{well:monument,chalice:monument,chain:wide,'0W':{...work,u:1.249},'0S':{...wide,u:-1.37}},
+  372:{bottles:wide,shards:monument,alcove:wide},
+  373:{lock:wide,wheel:wide,winch:monument},
+  374:{standard:wide,arrow:work,pinnacle:monument},
+  375:{bucket:work,gutter:wide,basin:wide},
 }

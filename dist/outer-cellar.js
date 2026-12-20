@@ -281,7 +281,8 @@ function pressWing({kit,m,front,hall,pillar,vault,cube,drum,cap,hoop,disc,turret
   for(const [id,axis,half,spans] of [
     [326,quarter,11.4,[-11.4,11.4]],[338,0,11.4,[-3.8,3.8]],[339,0,15.2,[-7.6,7.6]],
     [348,0,11.4,[-11.4,11.4]],[353,0,11.4,[-3.8,3.8]],[361,quarter,11.4,[-7.6,0,7.6]],
-    [364,0,7.6,[-11.4,-3.8,3.8,11.4]],[366,0,15.2,[-15.2,-7.6,7.6,15.2]]
+    [364,0,7.6,[-11.4,-3.8,3.8,11.4]],[366,0,15.2,[-15.2,-7.6,7.6,15.2]],
+    [370,0,7.6,[0]],[373,0,7.6,[-3.8,3.8]]
   ]){
     const p=hall(id,axis)
     for(const v of spans)vault(p,0,5.19,v,half-.36,4.105,.65)
@@ -1129,10 +1130,14 @@ function waxWorks(parts){
   for(const id of [515,536]){
     const q=hall(id,quarter)
     for(const s of sides){
-      q(drum,metal,s*6.196,4.814,0,.217,id===515?13.628:21.597,.217,0x527980,87,0,quarter)
+      // The north pipe crosses a rising stair. Allow for the height
+      // of the last tread under the lamps, not only the cave floor.
+      const h=s>0?6.772:4.814
+      q(drum,metal,s*6.196,h,0,.217,id===515?13.628:21.597,.217,0x527980,87,0,quarter)
       for(const v of [-3.8,3.8]){
-        q(kit.ferrule,metal,s*6.196,4.823,v,.339,.439,.339,salt,57,0,quarter)
-        cage(q,s*6.196,3.364,v,.779,ice)
+        q(kit.ferrule,metal,s*6.196,h,v,.339,.439,.339,salt,57,0,quarter)
+        chain(q,s*6.196,h,v,.423,.653)
+        cage(q,s*6.196,h-1.45,v,.779,ice)
       }
     }
   }

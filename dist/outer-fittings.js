@@ -155,10 +155,13 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
   }
   function flasks(y,n){
     for(let j=0;j<n;j++){
-      const x=(j-(n-1)*.5)*.343,h=.379+.071*(j%3)
-      part(flask,[red,0x287577,0x713456][j%3],x,y,.052,.126,h,.126)
+      const x=(j-(n-1)*.5)*.343,h=.412+.073*((j+n)%3)
+      const glass=[red,0x731531,0xb92b3b][j%3]
+      part(flask,glass,x,y,.052,.126,h,.126)
+      if((j+n)%3===0)part(sphere,glass,x,y+h*.311,.052,.153,h*.291,.151)
       rod(x,y+h,.052,.056,.095,bronze)
-      rod(x,y+h*.36,.052,.128,.081,wax)
+      rod(x,y+h*.36,.052,.13,.063,gold)
+      part(gem,wax,x-.055,y+h*.487,.175,.017,.045,.022)
     }
   }
   function recess(w,h){
@@ -544,9 +547,10 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       rod(.522,.584,.449,.244,.102,bronze,-1.769)
       break
     }
+    case 'shards':
     case 'ruin':
     case 'fallen':{
-      const h=key==='ruin'?2.84:1.234
+      const h=key==='fallen'?1.234:2.84
       const stump=key==='fallen'?-.741:0
       foot(1.09,.367,slate,stump)
       part(k.clusteredPier,slate,stump,.367,-.062,.397,h-.367,.407)
@@ -573,6 +577,14 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       }else{
         part(k.clusteredPier,slate,-.69,.219,.476,.192,1.469,.194,-1.61)
         rod(.602,.212,.477,.215,.078,bronze,half)
+      }
+      if(key==='shards'){
+        // The neck rolled away from the broken heel of the bottle.
+        const heel=lathe([[0,0],[0,.19],[.053,.209],[.376,.209],[.376,.185],[.036,.185],[.036,0]])
+        part(heel,red,-.546,.209,.824,1,1,1,half)
+        rod(.824,.096,.833,.095,.386,red,half)
+        part(hoop,gold,.997,.096,.833,.099,.099,.099,0,0,half)
+        for(let i=0;i<8;i++)chip((i-3.5)*.139,.84+.081*cos(i*4),.117,.061,.081,i*1.7,i%3?red:silver)
       }
       break
     }
@@ -918,8 +930,14 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       for(let j=0;j<3;j++){
         const y=.246+j*.768
         box(0,y,0,2.297,.099,.824,oak)
-        if(key==='bottles')flasks(y+.049,6)
-        else for(let i=-4;i<=4;i++){
+        if(key==='bottles'){
+          flasks(y+.049,6-j)
+          box(0,y,.41,2.319,.034,.068,bronze)
+          for(const s of sides){
+            part(gem,gold,s*.952,y,.45,.053,.054,.059)
+            if(j===2)candle(s*.884,y+.049,.061,.318)
+          }
+        }else for(let i=-4;i<=4;i++){
           const h=.454+.118*cos(7*i+j),x=i*.216
           box(x,y+.048+h*.5,.046,.198,h,.501,[blue,ebony,red,oak][(i+4+j)%4])
           box(x,y+.12,.301,.19,.031,.016,gold)

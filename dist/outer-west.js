@@ -222,7 +222,7 @@ export function outerWest(parts){
   function pavilion(id,h,c,r=.821){
     const [x,y,z]=centre(id),room=zone(id),a=room.d*3.8-.654,b=room.w*3.8-.654
     for(const s of sides){
-      const top=Math.min(h*.66,Math.max(a,b)*1.165)
+      const top=Math.min(h*.66,Math.max(a,b)*1.165,(h-3.75)/1.07)
       arch(face(x,y+h-1.07*top,z+b*s),a*.861,top,.45)
       arch(face(x+s*a,y+h-1.07*top,z,PI/2),b*.86,top,.45)
       for(const t of sides){
@@ -1214,7 +1214,7 @@ export function outerWest(parts){
       q(cube,m.edge,0,2.119,-.292,11.914,.319,1.833,bone,129)
     }
     for(const s of sides){
-      cage(x+7.618*s,y+9.467,z,1.119,3.627,2.181,ice)
+      cage(x+7.618*s,y+9.467,z,1.119,3.627,1.357,ice)
       ring(face(x,y,z),0,.028,0,s<0?4.847:6.791,s<0?bronze:iron,-PI/2)
     }
   }
@@ -1811,7 +1811,7 @@ export function outerWest(parts){
       p(drum,metal,0,10.173,10.728*s,.177,22.613,.177,brassTone,124,0,0,PI/2)
     }
     p(sail,m.plain,0,9.283,0,11.246,1.317,11.014,blood,206)
-    for(let i=-2;i<=2;i++)drop(p,i*3.801,8.019,0,3.628-.917*cos(i*1.81),lamp,.971)
+    for(let i=-2;i<=2;i++)drop(p,i*3.801,8.019,0,2.661-.917*cos(i*1.81),lamp,.971)
     p(drum,metal,0,8.034,0,.179,22.487,.179,bronze,151,0,0,PI/2)
   }
   screen(-133.379,-319.2,H(301),-10.943,10.943,3,8.463,PI/2)
@@ -1838,8 +1838,14 @@ export function outerWest(parts){
   drape(102.6,H(310),-360.651,0,29.479,6.884,blood)
   for(const s of sides){
     const x=79.8+s*6.714
-    conduit(x,H(311)+7.266,-342,0,37.163,3,.482)
-    for(let j=-2;j<=2;j++)drop(face(x,H(311),-342+j*span),0,7.423,0,3.28+.774*sin(j*1.731),s<0?ruby:ice,1.247)
+    // Keep the three pipes inside the shaft. The east stair climbs a
+    // full storey under this run, so skip the plummet over its centre.
+    const inlet=79.8+s*5.197
+    conduit(inlet,H(311)+8.492,-342,0,37.163,3,.482)
+    for(let j=-2;j<=2;j++){
+      if(s>0&&j===-1)continue
+      drop(face(inlet,H(311),-342+j*span),0,8.492,0,3.28+.774*sin(j*1.731),s<0?ruby:ice,1.247)
+    }
     conduit(x,H(312)+5.736,-311.6,0,21.747,2,.361)
     for(const t of sides)column(x,H(312),-311.6+10.547*t,.492,6.173)
   }

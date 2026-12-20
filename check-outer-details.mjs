@@ -23,13 +23,17 @@ const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
 const castle=buildCastle(scene,map,kit,lighting(scene,{}))
 const camera=new T.PerspectiveCamera(55,1,.12,800)
+function visibleMeshes(p,h){
+  castle.update(p,.1,camera,h);scene.updateMatrixWorld(true)
+  const meshes=[]
+  scene.traverseVisible(o=>{if(o.isInstancedMesh&&o.count){o.computeBoundingSphere();meshes.push(o)}})
+  return meshes
+}
 function guard(x,z,h,dx,dz,expected){
   const p=new T.Vector3(x-1.1*dx,h+1.68,z-1.1*dz)
   assert(map.at(p.x,p.z,h)&&map.clear(p.x,p.z,.29,0,h),'blocked approach '+[p.x,p.z,h])
   camera.position.copy(p);camera.lookAt(x,h+.985,z);camera.updateMatrixWorld()
-  castle.update(p,.1,camera,h);scene.updateMatrixWorld(true)
-  const meshes=[]
-  scene.traverseVisible(o=>{if(o.isInstancedMesh&&o.count){o.computeBoundingSphere();meshes.push(o)}})
+  const meshes=visibleMeshes(p,h)
   const ray=new T.Raycaster(new T.Vector3(p.x,h+.985,p.z),new T.Vector3(dx,0,dz),.82,1.3)
   assert.equal(!!ray.intersectObjects(meshes,false).length,expected,'visible rail '+[x,z,h])
   const feet={x:p.x,z:p.z,y:h}
@@ -73,6 +77,19 @@ function inspectSpots(){
 assert.equal(inspectSpots(),4918)
 for(const gate of map.curtain.devices)gate.open=true
 assert.equal(inspectSpots(),5160)
+
+// An overhead pipe, pendant or arch can clip the follow camera without
+// touching a floor collider. Trace the actual meshes above the stair treads.
+const up=new T.Vector3(0,1,0)
+for(const {cell,other,x,z,nx,nz} of map.arches){
+  for(const k of [-2.8,-1.4,0,1.4,2.8]){
+    const u=x+k*nx,v=z+k*nz,h=map.floor(u,v,false,k<0?cell.h:other.h)
+    const p=new T.Vector3(u,h+.41,v)
+    camera.position.copy(p);camera.lookAt(u,h+3,v);camera.updateMatrixWorld()
+    const ray=new T.Raycaster(p,up,0,2.65)
+    assert.equal(ray.intersectObjects(visibleMeshes(p,h),false).length,0,'low headroom '+cell.id+'–'+other.id+' at '+k)
+  }
+}
 
 // Keep the whole axis through each open gateway passable, including ramps.
 for(const {cell,other,nx,nz,x,z} of map.arches){

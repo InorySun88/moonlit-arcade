@@ -128,7 +128,7 @@ try{
       if(!await page.locator('#chart').evaluate(el=>el.open))await page.keyboard.press('m')
       if(await page.locator('#regions [aria-pressed=true]').getAttribute('data-region')!==String(region))await page.locator('#regions [data-region="'+region+'"]').dispatchEvent('click')
       await page.locator('#roomPicker').selectOption(String(room),{force:true})
-      assert.equal(await page.locator('body').getAttribute('data-region'),String(region))
+      await page.waitForFunction(id=>document.body.dataset.region===String(id),region)
       await cdp.send('HeapProfiler.collectGarbage')
       const r=await page.evaluate(async()=>({...(await window.surveyFrame(true)),buildMs:window.surveyBuildMs}));const {pixels,matrices,...out}=r;console.log('pose',rev,region,room,JSON.stringify({...out,pixels:hash(pixels).slice(0,12),matrices:hash(matrices).slice(0,12)}))
       const fingerprint=JSON.stringify({pixels,matrices,active:r.active,pose:r.pose,triangles:r.triangles,calls:r.calls})

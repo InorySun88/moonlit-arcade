@@ -7,7 +7,8 @@
     "test": "node check-field-encounters.mjs && node check.mjs && node check-rpg.mjs && node check-combos.mjs",
     "combos": "node check-combos.mjs",
     "castle": "node check-rpg.mjs --tour",
-    "chapter:checks": "node check-chapter-baseline.mjs && node check-campaign-modes.mjs && node check-chapter-loot.mjs && node check-chapter-balance.mjs verify design/qa/chapter-one-autoplay.ndjson.gz",
+    "wall:checks": "node check-votive.mjs && node check-ward-west.mjs && node check-outer-vault.mjs && node check-outer-details.mjs",
+    "chapter:checks": "npm run wall:checks && node check-chapter-baseline.mjs && node check-campaign-modes.mjs && node check-chapter-loot.mjs && node check-chapter-balance.mjs verify design/qa/chapter-one-autoplay.ndjson.gz",
     "chapter:balance": "node check-chapter-balance.mjs run"
   },
   "devDependencies": {

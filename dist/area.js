@@ -5,12 +5,26 @@ import {abs,min,max,clamp,lerp} from './geometry.js'
 import {rise,spire} from './tower.js'
 import {avenuePlan,avenueGates,avenueShortcuts,avenueRoad,batteries,halls,landings as flightBays} from './avenue-plan.js'
 import {regions,roomLabel,floorOf} from './regions.js'
+import {vaultPlan} from './outer-vault-plan.js'
+import {belfries} from './outer-belfries.js'
+import {plan as west} from './ward-west.js'
+import {plan as crown} from './ward-crown.js'
+import {plan as clock} from './ward-clock.js'
 import {installCurtain} from './outer-wall-plan.js'
 
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
 export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[]}){
+  const additions=[belfries,west,crown,clock]
+  if(!region){
+    rooms=rooms.concat(vaultPlan.rooms,...additions.map(a=>a.rooms))
+    doors=doors.concat(vaultPlan.doors,...additions.map(a=>a.doors))
+    bays=bays.concat(vaultPlan.landings,...additions.map(a=>a.landings||[]))
+    guards={...guards,...vaultPlan.posts}
+    grottos=vaultPlan.rooms.map(r=>r[0])
+    inside=inside.concat(grottos,...additions.map(a=>a.halls))
+  }
   const area=regions[region],lift=spire(area,span),deckHeight=lift.height
   const engines=region===1?batteries():[]
   const shortcuts=region===1?avenueShortcuts.map(s=>({...s,open:false})):[]
@@ -52,6 +66,8 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       zone.cells.push(cell)
     }
   }
+  // Face the first votive across the nave, leaving the rear bell bay empty.
+  if(!region)zones.get(0).cells.unshift(zones.get(0).cells.splice(1,1)[0])
   // The tower belongs to Moon Gate. Never roll the encounter in the room underneath a bridge.
   const towers=lift.stops.map(({level})=>({tower:true,level}))
   const landings=towers.map(t=>({...t,landing:true})),thresholds=towers.map(t=>({...t,bridge:true}))
@@ -171,7 +187,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
         }
     }
   }
-  const curtain=!region?installCurtain(zones,walls,arches,block):null
+  const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts)):null
   index()
   function clear(x,z,r,eye=0,y){
     if(deckHeight(x,z,y)!==undefined){
@@ -271,7 +287,7 @@ export function areaMap(compiled,id,entry,north,chapel){
     if(!wall)throw Error('Missing castle gate '+id+'/'+port.room)
     wall.port=port
     if(map.curtain){
-      wall.block.top=port.room===8?40:8
+      wall.block.top=port.room===56?40:8
       if(port.room===534)Object.assign(port,{name:'鹰门桥下',en:'Eagle Underpass'})
     }
     if(id===10&&port.to===8)Object.assign(port,{name:'主塔上层',en:'Upper Keep'})

@@ -1,15 +1,14 @@
-// Both districts share the two towers which stop the patrol path. The wall
-// turns north here, carrying the masonry of the workshops out to the south.
+// The Avenue has the close-up fortifications. From 01 only the skyline needs to resolve.
 import * as T from './vendor/three.js'
-import {cos,sin,PI,V} from './geometry.js'
+import {cos,sin,PI} from './geometry.js'
+import {towerSite} from './avenue-plan.js'
 import {wallOffset} from './outer-wall-plan.js'
 const iron=0x302f3a,slate=0x3d4350,lead=0x6d7183,quartz=0xe1dddb,bone=0xbeb7ad
 const stone=0x969299,blue=0x28485b,plum=0x642c3c,brass=0xbf874d,gilt=0xe7ba6f
 const gold=new T.Color(2.21,1.1,.42),ice=new T.Color(.42,1.18,1.87)
 const sides=[-1,1],far=1160
 
-export function towers({layout,m,kit,put,box,cube,disc,ring,cap,arch,lanterns}){
-  const outside=layout.area.id===0
+export function towers({m,kit,put,box,cube,cap,arch}){
   const eight=new T.CylinderGeometry(1,1,1,8).rotateY(PI/8)
   const tent=new T.ConeGeometry(1,1,4).rotateY(PI/4)
   const stonework=(x,z,a=0)=>{
@@ -43,7 +42,7 @@ export function towers({layout,m,kit,put,box,cube,disc,ring,cap,arch,lanterns}){
   }
   // Open arches carry the wall above the lift and the Avenue's lower roofs.
   // At the gate the lintel is higher so the nave remains visible through it.
-  const offset=outside?0:wallOffset
+  const offset=wallOffset
   for(const [u,v,y,w] of [[0,-440.8,58.24,11.4],[-22.8,-440.8,58.24,11.4],
     [38,-440.8,58.24,26.6],[-87.4,-448.4,58.24,22.8],
     [133,-471.2,67.2,22.8],[-209,-440.8,70.56,22.8]]){
@@ -62,132 +61,9 @@ export function towers({layout,m,kit,put,box,cube,disc,ring,cap,arch,lanterns}){
       p(kit.sun,m.glow,0,y-1.93,1.096,.62,.81,.27,ice,323)
     }
   }
-  const walk=outside?layout.walls:layout.parapet||[]
-  if(!outside)for(const a of new Set(walk.map(e=>e.cell.zone))){
-    const x=(a.v-46+(a.d-1)/2)*7.6,z=(1-a.u-(a.w-1)/2)*7.6
-    box(x,a.height-1,z+offset,7.6*a.d,1.98,7.6*a.w,m.stone,lead,0,567)
-  }
-  for(const {cell:t,x,z,h,angle,nx,nz,other} of walk){
-    if(t.id<488||t.id>511||other||t.id===501&&nx===1||t.id===509&&nx===-1)continue
-    const p=stonework(x,z+offset,angle+PI)
-    const east=t.v>46,n=Math.abs(2*t.u+3*t.v+nx+2*nz)
-    const thin=t.zone.span||t.id===494
-    const bottom=thin?h-2.68:Math.abs(x)<104&&z< -418?26:-33
-    p(cube,m.stone,0,(h+bottom)*.5-.42,0,7.61,h-bottom,.87,stone,498)
-    for(const y of [.49,1.54,2.39]){
-      p(cube,m.edge,0,h-y,0,7.68,.296,1.29,y===1.54?slate:bone,339)
-    }
-    for(const a of sides){
-      p(kit.counterfort,m.stone,a*2.41,h-3.93,.34,.46,3.57,1.09,lead,256)
-      p(kit.abacus,m.edge,a*2.41,h-1.38,.71,.651,.97,.64,quartz,234)
-    }
-    if(!thin){
-      const tall=h-bottom>38
-      p(kit.counterfort,m.stone,3.12,bottom-.63,.65,.965,h-bottom,1.81,lead,463)
-      if(tall){
-        p(cube,m.trim,0,h-28,.21,7.65,.61,1.53,lead,394)
-        p(kit.slit,m.plain,-.53,h-25,.52,1.46,17.71,.23,iron,404)
-        p(kit.archivolt,m.edge,-.53,h-25,.78,1.47,17.71,.36,stone,264)
-        for(const s of sides)p(kit.slit,m.glow,-.53+s*.5,h-24.54,.67,.312,11,.14,n%4?gold:ice,316)
-      }else{
-        // On the Avenue side the Stairs of Honour rise under this corbel.
-        // Keep its upper seat fixed and the point above the walking surface.
-        const drop=!outside&&layout.at(x+nx,z+offset+nz)?.id===59?4.47:8.93
-        p(cap,m.edge,3.12,bottom+.465-drop/2,.91,1.76,drop,1.81,slate,381,0,PI)
-        p(kit.ogive,m.trim,-.77,h-24,.52,1.44,18,.16,iron,247)
-        p(kit.lancetHood,m.edge,-.77,h-14.6,.81,1.71,8.87,.41,east?bone:lead,245)
-        p(kit.star,m.glow,-.77,h-15,.69,.667,1.31,.31,n%2?gold:ice,238)
-      }
-    }
-    // The high sight lines are cut between the stone teeth. The middle
-    // embrasure at the overlook is deliberately low enough to see the road.
-    if([494,500,502,511].includes(t.id)&&nz<0)continue
-    if(n%3!==0||t.zone.span){
-      for(const s of sides){
-        const u=2.54*s
-        p(cube,m.stone,u,h+1.23,.09,1.64,1.1,.89,stone,161)
-        p(cube,m.edge,u,h+1.784,.09,1.73,.162,.99,bone,163)
-        p(cube,m.trim,u,h+1.39,-.371,.16,.64,.038,iron,74)
-      }
-    }else{
-      p(kit.cornerShaft,m.stone,0,h+.1,.39,.665,2.87,.59,lead,236)
-      p(kit.abacus,m.edge,0,h+2.72,.39,.749,.664,.745,bone,231)
-      p(kit.pinnacle,m.edge,0,h+3.38,.39,.81,east?3.1:4.8,.81,slate,224)
-      p(kit.escutcheon,m.bronze,0,h+1.53,-.183,.43,.83,.082,brass,84,PI)
-      p(kit.garnet,m.glow,0,h+1.78,-.231,.103,.442,.09,east?ice:gold,95)
-    }
-  }
-  function seal(p,y,west){
-    const tint=west?gold:ice
-    p(kit.ogive,m.plain,0,y+.21,.45,4.78,17.84,.24,0x171522,213)
-    p(kit.giltRib,m.bronze,0,y+.05,.53,5.24,19.07,.24,brass,196)
-    for(const s of sides){
-      for(let i=0;i<4;i++){
-        const u=s*(5.03+.378*i)
-        p(kit.cornerShaft,m.edge,u,y,.45,.173,9.58,.247,i%2?bone:lead,156)
-        p(kit.abacus,m.bronze,u,y+8.85,.45,.301,.556,.356,brass,157)
-      }
-      p(kit.pennon,m.cloth,s*9.37,y+1.16,.32,1.29,13.54,1.09,west?plum:blue,246)
-      p(kit.star,m.bronze,s*9.37,y+9.41,.52,.93,1.41,.115,gilt,165)
-      p(kit.lancetHood,m.edge,s*11.92,y+14.45,.44,3.25,8.11,.42,quartz,293)
-      for(const j of [0,1,2]){
-        const h=y+25.04+j*2.29
-        p(cube,m.edge,s*(7.15-j*1.33),h,.91,15.45-2.61*j,.421,2.18,stone,403)
-        p(kit.pinnacle,m.edge,s*(14.52-j*2.72),h+.19,1.44,.68,3.84,.69,bone,314)
-      }
-    }
-    p(kit.lancetHood,m.edge,0,y+16.87,.619,7.61,8.89,.721,bone,339)
-    p(kit.lancetHood,m.bronze,0,y+16.1,.679,7.31,8.44,.32,brass,229)
-    p(kit.crownMark,m.bronze,0,y+22.81,1.36,2.79,2.51,.44,brass,281)
-    for(const h of [y+.38,y+1.06,y+1.48]){
-      p(cube,m.edge,0,h,.434,9.48,.47,.46,slate,121)
-      p(cube,m.bronze,0,h+.22,.67,9.42,.072,.09,gilt,106)
-    }
-    if(west){
-      // A funerary shield carried by two ranks of swept stone feathers.
-      for(const s of sides)for(let i=0;i<7;i++){
-        const a=-s*(.32+.136*i),u=s*(.83+.071*i),b=y+6.71-.58*i
-        const d=7.18-.56*i
-        p(s<0?kit.leftPinion:kit.pinion,m.edge,u,b,.682,.66,d,.53,i%2?lead:bone,185,0,0,a)
-        p(s<0?kit.leftRachis:kit.rachis,m.bronze,u,b,.702,.66,d,.55,brass,133,0,0,a)
-      }
-      p(kit.escutcheon,m.bronze,0,y+3.28,1.12,2.06,6.84,.63,brass,199)
-      p(kit.escutcheon,m.edge,0,y+3.77,1.22,1.84,6.11,.31,plum,198)
-      p(kit.helm,m.bronze,0,y+7.16,1.37,.93,1.16,.61,brass,186)
-      p(kit.cheek,m.edge,0,y+5.59,1.37,.949,1.12,.63,bone,162)
-      p(kit.visorSlit,m.glow,0,y+7.03,1.45,.961,1.33,.67,gold,178)
-      p(kit.garnet,m.bronze,0,y+6.47,2.47,.169,1.916,.236,gilt,177)
-      for(const s of sides){
-        for(let i=0;i<3;i++){
-          const t=-s*(.153+.226*i),u=s*(.128+.253*i),b=y+8.07-.179*i
-          p(s<0?kit.leftPinion:kit.pinion,m.plain,u,b,1.576,.571,3.61-.43*i,.46,plum,203,0,0,t)
-          p(s<0?kit.leftRachis:kit.rachis,m.bronze,u,b,1.625,.571,3.61-.43*i,.47,gilt,206,0,0,t)
-        }
-        p(kit.thorn,m.bronze,s*3.21,y+10.97,s<0?.79:1.02,1.61,3.55,.218,brass,208,s<0?0:PI)
-      }
-      p(kit.moon,m.bronze,0,y+13.75,1.18,1.25,1.25,.61,gilt,212)
-      p(kit.star,m.glow,.426,y+13.94,1.23,.37,.61,.19,gold,188)
-    }else{
-      // The eastern seal is a fixed astrolabe. Its pole points towards the dial.
-      for(const r of [2.02,3.64,3.98]){
-        p(ring,m.bronze,0,y+7.34,.978,r,r,.57,brass,217)
-      }
-      for(let i=0;i<24;i++){
-        const a=i*PI/12
-        p(cube,m.bronze,3.57*sin(a),y+7.34+3.57*cos(a),1.036,.148,i%3?.481:1.146,.18,gilt,139,0,0,-a)
-        if(i%3===0)p(kit.star,m.glow,2.94*sin(a),y+7.34+2.94*cos(a),1.06,.148,.248,.089,tint,121,0,0,-a)
-      }
-      for(const s of sides){
-        p(ring,m.bronze,0,y+7.34,1.16,3.08,1.22,.55,gilt,168,0,0,s*.74)
-        p(kit.garnet,m.glow,0,y+6.57+4.92*s,.975,.35,1.68,.26,ice,147)
-      }
-      p(kit.moon,m.bronze,0,y+7.34,1.43,1.29,1.29,.96,gilt,198)
-      p(kit.star,m.glow,.47,y+7.85,1.58,.676,.71,.264,ice,216)
-    }
-  }
   for(const side of sides){
     const west=side<0,x=west?-262.2:216.6
-    const z=(west?-444.6:-459.8)+(outside?0:wallOffset)
+    const z=(west?-444.6:-459.8)+wallOffset
     const y=west?76.16:67.2,top=west?139:108,c=west?plum:blue
     const radius=west?23:18,length=radius*2
     const p=stonework(x,z,-side*PI/2)
@@ -195,35 +71,6 @@ export function towers({layout,m,kit,put,box,cube,disc,ring,cap,arch,lanterns}){
     for(const h of [y-26,y-.44,y+28,top-2,top]){
       p(cube,m.edge,0,h,-radius,length+1.8,.863,length+1.8,bone)
       p(cube,m.bronze,0,h+.53,-radius,length+1,.226,length+1,brass,345)
-    }
-    // The blind lower arch is continuous masonry at the player's feet.
-    if(outside){
-      p(kit.ogive,m.trim,0,y,-.008,6.71,24,.42,iron,247)
-      for(const [w,d,tint] of [[6.2,.211,slate],[5.72,.228,lead],[5.04,.244,iron]]){
-        p(kit.ogive,m.plain,0,y,d,w,w*3.68,.28,tint,263)
-        p(kit.archivolt,m.edge,0,y,d+.245,w,w*3.68,.34,bone,263)
-      }
-      p(kit.regalLight,m.stone,0,y,.427,4.91,18.14,.24,stone,214)
-      seal(p,y,west)
-      for(const i of [-2,-1,0,1,2]){
-        const b=y+32.16-Math.abs(i)*1.68
-        light(p,i*5.31,b,.16,1.81,top-b-4,west?gold:ice)
-        p(kit.pinnacle,m.edge,i*5.31,top,.416,1.128,7.18,.966,bone,449)
-      }
-      layout.block(x,z,1.01,10,2).layer=y
-      for(const s of sides){
-        const u=s*7.69
-        p(kit.clusteredPier,m.stone,u,y-2,.08,.82,30,.72,lead,394)
-        p(kit.abacus,m.edge,u,y+21.18,.31,1.06,1.31,1.06,quartz,344)
-        p(kit.pinnacle,m.bronze,u,y+22.47,.1,1.14,5.44,1.14,brass,319)
-        for(const f of [.89,1.52,3.3,19.64,20.42])p(eight,m.bronze,u,y+f,0,.944,.162,.94,brass,96)
-        p(kit.grilleSpike,m.bronze,4.02*s,y+.052,.55,1.41,4.25,1.41,brass,86)
-        p(kit.garnet,m.glow,4.02*s,y+2.16,.541,.148,.744,.17,west?gold:ice,143)
-        lanterns.push(V(x-side*.74,y+2.4,z+side*4.02*s))
-        light(p,12.02*s,y+2.09,.13,2.18,18.61,west?gold:ice)
-        if(west)light(p,5.02*s,y+34.74,.057,2.73,21.42)
-      }
-      for(const e of layout.walls)if(e.cell.id===(west?509:501)&&e.nx===side)e.block.top=top-y
     }
     for(const s of sides){
       const b=stonework(x+side*radius,z+radius*s,s===1?0:PI)
@@ -255,5 +102,120 @@ export function towers({layout,m,kit,put,box,cube,disc,ring,cap,arch,lanterns}){
       for(let k=-2;k<=2;k++)light(face,7.34*k,H-23,.05,2.04,17,i%2?ice:gold)
       for(const s of sides)needle(face,16*s,-.31,H+2.67,3.12,15.42,c)
     }
+  }
+}
+
+
+// Distant silhouettes share the district's instancing batches. No street
+// interiors, terrain, lights, collision or second district scene.
+export function wallSkyline({layout,put,cube,cap,disc,m,kit:k}){
+  const keep=towerSite(layout.avenue,true),clock=towerSite(layout.avenue,false)
+  const ruby=new T.Color(2.31,.045,.056),sun=new T.Color(3.84,1.87,.47),ember=new T.Color(.96,.42,.12)
+  const add=(g,mat,x,y,z,w,h,d,tint,r=0,roll=0)=>
+    put(g,mat,x,y,z-wallOffset,w,h,d,tint,r,0,roll,2460)
+  const block=(x,y,z,w,h,d,tint,mat=m.stone)=>add(cube,mat,x,y,z,w,h,d,tint)
+  function lancet(x,y,z,w,h,red=false){
+    add(k.ogive,red?m.ruby:m.glass,x,y,z,w,h,.4,red?ruby:bone)
+    add(k.archivolt,m.edge,x,y,z+.75,w*1.1,h*1.02,.65,quartz)
+  }
+  function spire(x,z,y,r,h,c){
+    block(x,y-r*1.6,z,r*1.7,r*3.3,r*1.7,lead)
+    block(x,y,z,r*2,r*.32,r*2,bone,m.edge)
+    add(cap,m.edge,x,y+h/2,z,r*1.2,h,r*1.2,c)
+    if(h>27){
+      block(x,y+h,z,r*.096,8,r*.096,brass,m.edge)
+      add(k.star,m.glow,x,y+h+2,z,1.56,3.97,.56,ember)
+    }
+  }
+  for(const tower of [keep,clock]){
+    const west=tower===keep,{x,z,focus,summit}=tower,roof=west?plum:0x296564
+    const tiers=west?[[0,138,53],[138,304,28],[304,484,25],[484,666,21],[666,806,37]]:
+      [[0,122,48],[122,276,24],[276,421,21],[421,482,20],[482,500,14]]
+    for(const [lo,hi,r] of tiers){
+      const y=(lo+hi)/2
+      block(x,y,z,2*r,hi-lo,2*r,slate)
+      block(x,hi-2,z,2*r+6,5,2*r+6,bone,m.edge)
+      for(const s of sides){
+        block(x+s*r,y,z+r,5,hi-lo,6,stone)
+        if(lo!==421&&lo!==666){
+          const h=(hi-lo)*.41
+          for(const v of [y+.036*h,y-1.1*h])
+            lancet(x+s*r*.47,v,z+r+1.7,Math.min(5,.23*r),h)
+        }
+        spire(x+s*r,z+r,hi+4,west?5:3.7,west?32:21,roof)
+      }
+    }
+    const top=tiers.at(-1)[1]
+    spire(x,z,top+(west?45:18),west?25:9,summit-top-(west?45:18),roof)
+    for(const s of sides)spire(x+s*(west?22:11),z,top+(west?50:11),west?8:5,west?64:26,roof)
+    if(west){
+      for(let i=-3;i<=3;i++){
+        const u=x+Math.sign(i)*(8+7.51*Math.abs(i)),w=i?3.21:10.4
+        const y=focus-(i?52:46.5),h=i?102-10.5*Math.abs(i):93
+        lancet(u,y,z+38,w,h,true)
+        add(i?k.tracery:k.regalLight,m.edge,u,y,z+40,w,h,.8,bone)
+      }
+      add(k.lancetHood,m.edge,x,795,z+39,30,54,3,quartz)
+      add(k.crownMark,m.glow,x,807,z+40,10,19,.88,ember)
+      for(const s of sides){
+        const u=x+s*67
+        block(u,609,z,21,208,23,lead)
+        block(x+s*42,677,z,71,14,21,stone)
+        for(const y of [576,627])add(cube,m.edge,x+s*42,y,z,78,9,13,stone,0,s*.71)
+        add(cap,m.edge,u,479,z,15,57,15,slate,0,PI)
+        spire(u,z,721,15,76,roof)
+        lancet(u,626,z+13,6,65)
+      }
+    }else{
+      // Use a solid rim and physical hands, facing south like the Avenue dial.
+      for(const [r,d,c] of [[18,21,sun],[15,22,iron],[2,25,sun]])add(disc,c===iron?m.plain:m.glow,x,focus,z+d,r,r,1,c)
+      for(let i=0;i<12;i++){
+        const a=i*PI/6
+        add(cube,m.glow,x+12*sin(a),focus+12*cos(a),z+23,1.25,3,1,sun,0,-a)
+      }
+      for(const [a,l] of [[-1.09,9],[.41,13]])add(cube,m.glow,x+l*.48*sin(a),focus+l*.48*cos(a),z+24,1.38,l,1,sun,0,-a)
+    }
+  }
+  // Chapel facade, rose and the crossing behind it.
+  const z=-326
+  block(0,66,z-55,44,144,110,slate)
+  block(0,112,z-81,40,224,40,lead)
+  spire(0,z-81,224,21,49,blue)
+  spire(0,z-19,140,25,48,blue)
+  for(const s of sides){
+    block(s*37,58,z-55,32,116,110,lead)
+    spire(s*37,z-18,154,15,55,blue)
+    lancet(s*37,121,z-4,6,29)
+    for(const a of sides)spire(s*37+a*10,z-9,157,3,19,slate)
+    for(let i=0;i<3;i++){
+      const x=s*(23+i*13)
+      spire(x,z-4,133-i*10,5,27,slate)
+      block(x,71,z,4,86,7,bone,m.edge)
+      lancet(x-s*6.5,52,z+1,3.74,51,i===1)
+      add(k.tracery,m.edge,x-s*6.5,52,z+2,3.74,51,.58,bone)
+    }
+  }
+  add(k.lancetHood,m.edge,0,134,z+2,22,35,3,quartz)
+  for(const [r,d,c] of [[20,1,bone],[18,2,iron],[6,4,quartz],[5,5,iron]])
+    add(disc,m.edge,0,100.27,z+d,r,r,1,c)
+  for(let i=0;i<16;i++){
+    const a=i*PI/8,x=6*sin(a),y=100.27+6*cos(a)
+    add(k.ogive,i%2?m.glass:m.ruby,x,y,z+3,2.1,11.3,.15,i%2?bone:ruby,0,-a)
+    add(k.archivolt,m.edge,x,y,z+3.42,2.2,11.4,.32,bone,0,-a)
+  }
+  add(k.star,m.glow,0,100.27,z+6,3.76,4.78,1,gold)
+  for(const s of sides){
+    block(s*16,73,z+4,3,65,3,stone,m.edge)
+    lancet(8*s,22,z+3,5,49)
+  }
+  // The gatehouse and two elevated spans establish depth while walking.
+  block(0,21,-152,42,42,22,lead)
+  for(let i=-1;i<=1;i++)lancet(i*8,19,-140,2.67,18)
+  block(0,42,-152,46,2,25,bone,m.edge)
+  for(const s of sides)spire(s*16,-152,43,6,9,0x296564)
+  for(const [{x,z},y,X,Z,n] of [[keep,397,-49,-1152,16],[clock,311,46,-1064,13]]){
+    const dx=X-x,dz=Z-z,len=Math.hypot(dx,dz)
+    add(cube,m.edge,x+dx/2,y,z+dz/2,len,5,9,stone,Math.atan2(-dz,dx))
+    for(let i=1;i<=n;i++)block(x+dx*i/n,y-6,z+dz*i/n,4,19,6,lead)
   }
 }

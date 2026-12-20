@@ -8,10 +8,12 @@ import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps} from './yinling.js'
+import {framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {avenueTours,towerSite} from './avenue-plan.js'
-import {wallOffset,wallViews,wallDirections} from './outer-wall-plan.js'
+import {birth,wallViews,wallDirections,wallLookout} from './outer-wall-plan.js'
 import {rise} from './tower.js'
+import {regions} from './regions.js'
 import {liftCar} from './lift.js'
 import {atlas,floorAt,floorLabel,minimap} from './atlas.js'
 import {buildCastle,worldMaps} from './castle.js'
@@ -83,9 +85,10 @@ async function boot(){
     map.blocks.length=map.baseBlocks
     Object.assign(world,buildCastle(layer,map,kit,lights))
     atmosphere(layer,map,world,U)
-    lift=!map.survey&&liftCar(layer,map,kit)
+    lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
   const hero=createYinling(tex,kit)
+  const blessing=prayerLight(scene)
   const player=V()
   let storage
   try{storage=window.localStorage}catch{}
@@ -195,9 +198,9 @@ async function boot(){
   }
   function locationText(){
     const short=(map.area.id<=1||map.survey)&&innerWidth<480
-    const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+map.area.number
-    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor))+(view==='free'?'':' · '+txt(map.area.en,map.area.name)))
-    const here=map.zones.get(currentRoom)
+    const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
+    const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
+    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(){
@@ -240,7 +243,7 @@ async function boot(){
     $('leaveTour').hidden=true
     if(duel.active)play.end()
     mount(origin)
-    player.set(-.3,0,1.88)
+    player.copy(birth)
     light=false
     $('fire').setAttribute('aria-pressed','false')
     portrait=false
@@ -282,48 +285,51 @@ async function boot(){
     shoulder=portrait?0:.384
     wake()
   }
-  let trail
-  const radar=minimap()
-  const gates=()=>trip.state.roomExploration?.[map.curtain?'outerWall':map.survey?.key?map.survey.key:map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
-  function aimWall(x,y,z){
-    if(view!=='walk')return
-    if(motion.checked)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
-    portrait=false
-    yaw=Math.atan2(x-player.x,player.z-z)
-    pitch=Math.atan2(y-player.y-1.42,Math.hypot(x-player.x,z-player.z)+distance.valueAsNumber)
-    heading=PI-yaw
-  }
+  let trail,showRoute=true
+  const radar=minimap(trip)
+  const gates=()=>map.curtain?map.curtain.revision:trip.state.roomExploration?.[map.survey?.key?map.survey.key:map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
   const direction=document.createElement('button')
   direction.id='wallGuide'
   direction.hidden=true
   const arrow=document.createElement('span'),targetName=document.createElement('span')
   arrow.textContent='↑'
   direction.append(arrow,targetName,' ×')
-  direction.onclick=()=>{trail=null;direction.hidden=true}
+  direction.onclick=()=>{showRoute=false;trail=null;direction.hidden=true}
   body.append(direction)
   function guide(){
     if(trail&&trail.map!==map)trail=null
-    if(!trail||view!=='walk'||duel.active||vista){
+    const t=map.at(player.x,player.z,player.y)
+    if(map.curtain&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
+      const throne=map.zones.get(43)
+      const past=mode==='all-cards'&&(t===throne.cells[1]||t?.id===56)
+      const target=trip.state.bosses['0:43']||past?map.curtain.gate.trigger:throne.cells[0]
+      if(target!==trail?.target)trail={map,target,auto:true}
+    }
+    if(!trail||view!=='walk'||tour||duel.active||vista||ride){
       direction.hidden=true
       return
     }
-    const t=map.at(player.x,player.z,player.y)
     const state=gates()
     if(state!==trail.state){
-      const hoist=map.curtain?.hoist
-      trail.next=hoist&&trail.target.id>=512&&!hoist.open?hoist.trigger:trail.target
-      trail.tree=wallDirections(map,trail.next)
+      trail.tree=wallDirections(map,trail.target)
       trail.state=state
     }
     const path=trail.tree.get(t)
     direction.hidden=!path?.to
     if(!path?.to){
-      if(path&&trail.next===trail.target){trail=null;hint(txt('Arrived','已到达')+' · '+txt(t.zone.en,t.zone.name))}
+      if(path&&!trail.auto){trail=null;hint(txt('Arrived','已到达')+' · '+txt(t.zone.en,t.zone.name))}
       return
     }
     const {to,steps}=path
+    if(t.mirror?.end===to){
+      arrow.style.transform='none'
+      arrow.textContent='◈'
+      targetName.textContent=txt('Use mirror','穿过镜门')
+      return
+    }
+    arrow.textContent='↑'
     arrow.style.transform='rotate('+(Math.atan2(to.x-player.x,player.z-to.z)-yaw)+'rad)'
-    const z=trail.next.zone
+    const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
     const tag=txt(z.en,z.name)+' · '+Math.round(metres)+' m'
@@ -334,6 +340,12 @@ async function boot(){
     if(view!=='walk')return
     const t=map.at(player.x,player.z,player.y)
     if(t?.id!==id)return
+    if(map.curtain){
+      if(vista)return {label:txt('Look back','收回视线'),looking:true}
+      const shot=wallLookout(t.zone)
+      if(shot)return {label:txt(shot.en,'眺望'+shot.name),target:shot.target}
+      return
+    }
     if(map.keep){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
       const gallery=id===0&&!t.j&&[1,2].includes(Math.abs(t.i))
@@ -352,12 +364,6 @@ async function boot(){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
       const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410}[id]]
       return {label:txt(en,'眺望'+name),target:{x,focus,z}}
-    }
-    if(map.curtain&&wallViews[id]){
-      if(id===494&&(t.u!==60||t.v!==46))return
-      if(vista)return {label:txt('Look back','收回视线'),looking:true}
-      const [name,en,x,focus,z]=wallViews[id]
-      return {label:txt(en,'眺望'+name),target:{x,focus,z:z-wallOffset,ledge:id===494}}
     }
     if(map.area.id!==1||![262,289,308].includes(id))return
     const {u,v,w,d}=t.zone
@@ -426,6 +432,7 @@ async function boot(){
       }
       boom=dt&&motion.checked?lerp(boom,amount,response(dt,amount<boom?19:7)):amount
       amount=max(boom,min(1,3.55/radius))
+      if(map.curtain&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)*(1-fade(radius*amount,3.55,6.7))
       camera.position.copy(pivot).addScaledVector(path,amount)
       camera.position.y-=liftView*(1-fade(radius*amount,3.55,5.4))
       // Both portrait modes can be zoomed. Ease out at full length or in profile.
@@ -447,6 +454,7 @@ async function boot(){
       camera.position.y+=1.68
       // The masonry sill is three metres beyond the centre of the tile.
       // Lean over that sill for a wider view of the street below.
+      if(vista.eye)camera.position.copy(vista.eye)
       if(vista.ledge)camera.position.set(0,player.y+1.68,-451.2)
       if(vista.rose)camera.position.set(0,player.y+1.68,-338.32)
       camera.fov=vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
@@ -534,12 +542,19 @@ async function boot(){
       if(ride){
         const done=ride(elapsed,player,camera)
         walkSpeed=0
-        if(done){
-          const cliff=ride.cliff
+        if(done&&ride.prayer){
+          ride=null
+          body.classList.remove('riding')
+          frameCamera(dt)
+        }else if(done){
+          const {cliff,landing,up}=ride
           ride=null;body.classList.remove('riding')
           entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
           yaw=0;heading=PI;pitch=-.068;currentRoom=-1
-          if(cliff){
+          if(landing){
+            yaw=up?0:PI;heading=PI-yaw
+            hint(landing.zone.name)
+          }else if(cliff){
             pitch=.085
             hint(player.y>0?'天坠王垒　·　绞盘已接通':'斩首广场　·　绞盘已接通')
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
@@ -566,7 +581,7 @@ async function boot(){
     fieldStrike=false
     guide()
     if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
-    events.update(duel.active?'duel':tour?'tour':vista&&map.curtain?'lookout':view,time,player,yaw)
+    events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&map.curtain?'lookout':view,time,player,yaw)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position
@@ -595,6 +610,8 @@ async function boot(){
     const local=onFoot||view==='free'&&map===(tour?savedCam.area:trip.map)
     if(view==='free'&&!local)hero.root.visible=false
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
+    if(ride?.prayer)hero.pray(ride.t)
+    if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
     if(onFoot&&!vista&&time-swingAt<.28){
       const phase=(time-swingAt)/.28
       hero.combat(time,{family:G.arsenal.equipped(trip.state),cut:sin(PI*phase),swing:sin(PI*phase)})
@@ -624,7 +641,12 @@ async function boot(){
     const nearest=U.lamps.value.reduce((a,b)=>a.distanceToSquared(player)<b.distanceToSquared(player)?a:b)
     nearby.position.lerp(nearest,dt?response(dt,6.4):1)
     nearby.intensity=1.49*min(1,nearest.distanceToSquared(player)*.57)*(1+.08*sin(9.67*time))
-    const focus=view==='title'||(portrait&&view==='walk')?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
+    if(ride?.prayer){
+      nearby.position.copy(player).add(V(-.76,1,.29))
+      nearby.color.setHex(0x78daff)
+      nearby.intensity=.23+1.51*blessing(player,ride.t)
+    }
+    const focus=view==='title'||(portrait&&onFoot)?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
     pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked)
   }
   function animate(now){
@@ -668,7 +690,7 @@ async function boot(){
       if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
         fieldStrike=true;swingAt=time;audio.effect('sheathe')
       }
-    },release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    },release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,rideWinch,climbLadder,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -737,12 +759,15 @@ async function boot(){
       const reason=visit?'':trip.travelReason(area.area.id,pos)
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
-        if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower&&(!t.flood||t.flood.open)){
-          const hoist=map.curtain?.hoist,locked=hoist&&t.id>=512&&!hoist.open
+        if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower){
+          if(map.curtain&&!wallDirections(map,t).has(map.at(player.x,player.z,player.y))){
+            $('mapNote').textContent=reason
+            return
+          }
           trail={map,target:t}
           release()
           if(chart.open)chart.close()
-          hint(locked?'酒窖铁闸紧闭　·　先去沉桶窟放下配重':'已标出步行方向　·　点箭头取消')
+          hint('已标出步行方向　·　点箭头取消')
         }else if(chart.open)$('mapNote').textContent=reason
         else hint(reason)
         return
@@ -776,17 +801,10 @@ async function boot(){
         aim=area.survey.views[zone.id]?.[0]??0
       }
       if(!cell&&area.curtain){
-        const view=wallViews[zone.id]
         cell=area.curtain.devices.find(g=>g.trigger.id===zone.id)?.trigger
-        if(zone.id===527)cell=area.curtain.sluice.trigger
-        if(zone.id===480)cell=area.curtain.cellar
-        if(zone.id===494)cell=zone.cells.find(t=>t.u===60&&t.v===46)
-        if(zone.id===283)cell=zone.cells.find(t=>t.u===39&&t.v===46)
         if(cell)aim=zone.id===534?-PI/2:0
-        else if(view){
-          cell=zone.cells.find(t=>t.u===zone.u+Math.floor(zone.w/2)&&t.v===zone.v+Math.floor(zone.d/2))
-          if(cell)aim=Math.atan2(view[2]-cell.x,cell.z+wallOffset-view[4])
-        }
+        else if(!preview()&&zone.caches)cell=zone.caches.find(trip.unopened)
+        else if(zone.type==='休息')aim=-PI/2
       }
       if(!cell&&area.area.id===1){
         if([34,38,69,70,78].includes(zone.id)){
@@ -804,8 +822,8 @@ async function boot(){
         }
       }
       cell??=zone.cells[0]
-      if(preview()&&(cell.bridgeGate&&!cell.bridgeGate.open||cell.flood&&!cell.flood.open)){
-        // A raised leaf or flooded trench has no floor. Face it from the bank.
+      if(preview()&&cell.bridgeGate&&!cell.bridgeGate.open){
+        // A raised bridge has no floor. Face it from the bank.
         const bank=area.arches.filter(a=>a.cell.id===zone.id||a.other.id===zone.id)
           .map(a=>a.cell.id===zone.id?a.other:a.cell).find(t=>t.id!==zone.id&&area.clear(t.x,t.z,.29,0,t.h))
         if(bank){aim=Math.atan2(cell.x-bank.x,bank.z-cell.z);cell=bank}
@@ -816,7 +834,7 @@ async function boot(){
       const target=zone.focus||zone.cells.at(-1)
       let facing=target!==cell?Math.atan2(target.x-cell.x,cell.z-target.z):
         gate?Math.atan2(gate.nx,-gate.nz)+(gate.cell===cell?0:PI):0
-      if(!area.area.id&&entry){cell={x:-.3,z:1.88,h:0};facing=0}
+      if(!area.area.id&&entry){cell=zone.cells[0];facing=0}
       if(area.area.id&&entry){cell=zone.cells.find(c=>c.x===0&&c.z===7.6)||cell;facing=0}
       const port=area.ports.find(p=>p.room===zone.id)
       if(port&&!entry)facing=port.yaw
@@ -833,6 +851,18 @@ async function boot(){
         play.fieldUI()
         return
       }
+      if(port.end){
+        const {x,z,h:y}=port.end
+        audio.effect('boon')
+        const pin=trail
+        go(trip.area(port.to),{x,z,y},port.yaw,txt(port.en,port.name))
+        if(pin?.map===map){
+          const tower=port.end.zone.outpost
+          const cache=pin.auto&&tower?.landing===port.end&&map.zones.get(tower.reward).caches.find(trip.unopened)
+          trail=cache?{map,target:cache,returnTo:tower.origin}:pin.returnTo===port.end?null:pin
+        }
+        return
+      }
       const next=trip.area(port.to),end=next.ports.find(p=>p.room===port.dest&&p.to===map.area.id&&p.dest===port.room)
       const {x,z,h:y}=end.cell
       const south=port.room===534&&port.to===1
@@ -846,6 +876,60 @@ async function boot(){
       const stop=trip.bridge
       if(trip.landing)go(map,{x:stop.exit,y:stop.h,z:12.77},0,stop.name+' · '+stop.level+'F')
       else goLift(map,stop.level)
+    }
+    function pray(at,message){
+      if(ride)return
+      const start=player.clone(),facing=heading,animate=motion.checked
+      leaveLookout()
+      entrance=null
+      fieldStrike=false
+      swingAt=-Infinity
+      hero.root.visible=true
+      body.classList.add('riding')
+      let age=0
+      // Use the lift input lock. Stage the shot at the cell centre without
+      // advancing exploration or writing the staged position to the save.
+      ride=(dt,p,cam)=>{
+        age+=Math.min(dt,.25)
+        if(age>=(animate?3.32:1.1)){
+          blessing(p,0)
+          p.copy(start)
+          heading=facing
+          release()
+          hint(message)
+          return true
+        }
+        const t=animate?age:1.77
+        if(ride.t<1.14&&t>=1.14)audio.effect('boon')
+        ride.t=t
+        p.set(at.x+2.1,at.y,at.z)
+        heading=facing+wrap(-PI/2-facing)*fade(t,0,.43)
+        framePrayer(cam,at,t)
+      }
+      ride.prayer=true
+      ride.t=0
+    }
+    function climbLadder(to){
+      if(ride)return
+      release()
+      const start=player.clone(),up=to.h>start.y
+      const rail=to.z+(up?4.64:-2.96)
+      heading=PI;portrait=false;entrance=null
+      body.classList.add('riding')
+      let t=0
+      ride=(dt,p,cam)=>{
+        t+=motion.checked?dt:6
+        const on=fade(t,0,.55),off=fade(t,4.95,5.5)
+        ride.grip=fade(t,.24,.55)*fade(t,5.26,4.95)
+        p.set(lerp(start.x,to.x,on),lerp(start.y,to.h,clamp((t-.55)/4.4)),lerp(lerp(start.z,rail,on),to.z,off))
+        cam.position.set(p.x+1.46,p.y+2.11,p.z+4.85)
+        cam.lookAt(p.x,p.y+1.36,p.z)
+        cam.updateMatrixWorld()
+        return t>=5.5
+      }
+      ride.base=min(start.y,to.h)
+      ride.up=up
+      ride.landing=to
     }
     function rideWinch(direction){
       if(ride)return
@@ -897,7 +981,7 @@ async function boot(){
       }
       open(liftMenu)
     }
-    let adventurePreview=true
+    let adventurePreview
     direct.onchange=()=>{
       adventurePreview=direct.checked
       const tab=$('regions').querySelector('[aria-pressed=true]')
@@ -905,10 +989,25 @@ async function boot(){
       tab.click()
       if(overview)$('landmarks').querySelector('[aria-controls=survey]')?.click()
     }
+    function pin(kind){
+      if(kind==='road'){
+        showRoute=true
+        trail=null
+      }else{
+        const t=map.at(player.x,player.z,player.y)
+        const target=Array.from(wallDirections(map,t).keys()).find(c=>
+          c===c.zone.cells[0]&&['入口','休息'].includes(c.zone.type))
+        if(!target)return
+        trail={map,target}
+      }
+      release()
+      chart.close()
+      hint(txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
+    }
     function drawMap(){
       direct.disabled=view!=='walk'||!!tour
-      direct.checked=direct.disabled||adventurePreview
-      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview})
+      direct.checked=direct.disabled||(adventurePreview??!!map.area.id)
+      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin})
     }
     function switchLight(){
       light=!light

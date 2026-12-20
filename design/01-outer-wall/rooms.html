@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>外墙 · 逐室五视图</title>
+<title>旧外墙 · 五视图档案</title>
 <style>
 :root{color-scheme:dark;--brass:#e4bd82;--line:#474046;--paper:#f7efdc;--ink:#aeb9ce}
 *{box-sizing:border-box}
@@ -44,7 +44,7 @@ footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 @media(max-width:920px){main{grid-template-columns:1fr}nav{width:100%;gap:.5rem}nav input{flex:1 1 100%;width:100%}nav select{flex:1;min-width:0;width:0}#en{display:block;margin-top:.65em}.row{margin-top:1em}button{padding:.5em .95em}#views button{flex:1;font-size:.89rem;padding:.5em .25em}footer,figcaption{font-size:14px}}
 </style>
 <header>
-<span>月蚀迷城　/　01 外墙　·　逐室五视图</span>
+<span>月蚀迷城　/　01 旧外墙　·　510 室美术档案</span>
 <nav aria-label="选择房间">
 <input type="search" id="query" placeholder="房号、名称或用途" aria-label="按房号、名称或用途查找">
 <button id="prev" aria-label="上一间">←</button>
@@ -57,7 +57,7 @@ footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 <p id="meta"></p>
 <a href="arms/index.html" id="arms" hidden>样板间五组对照</a>
 <a id="extra" hidden></a>
-<a href="" id="tour" hidden>在游戏中参观 ↗</a>
+<a href="routes.svg">当前 516 室地图 ↗</a>
 </div>
 <div id="views" role="group" aria-label="对照方式">
 <button data-kind="scene" aria-pressed="true">设计与实景</button>
@@ -144,8 +144,6 @@ function update(){
     $('extra').textContent=lookout?'查看眺望实景':'查看'+state+'后的实景'
     $('extra').href='review/'+(lookout?'look-':'open-')+r.id+'.webp'
   }
-  $('tour').hidden=location.protocol==='file:'
-  $('tour').href='../../dist/?map=01&room='+r.id
 }
 function move(step){
   if(picker.disabled)return

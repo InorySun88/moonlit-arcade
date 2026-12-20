@@ -32,7 +32,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,rideWinch,climbLadder,pray,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -85,7 +85,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function fieldUI(){
     if(!trip.active)return
-    const tip=trip.prompt(),prompt=tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip
+    const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip
     const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
@@ -96,7 +96,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       field.innerHTML=button('pass',hintKey('G',sight.label),'prompt passage lookout')
       return
     }
-    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
+    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'沿金线向北，穿过烛火祭坛':lord?trip.bossReason():''
     const way=trip.map.keep?({
       0:'北进王座厅　·　西上扶壁，东下运柩道',
       1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
@@ -119,7 +119,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       15:'逆潮闸由酒窖一侧开启',
       66:'西经排酸塔，上盲井去桥下水洞',
       87:'扳动分流舌，开西侧检修梯回短笛龛'
-    })[s.node]:trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node):s.zone===1&&!trip.tower&&({
+    })[s.node]:trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s)):s.zone===1&&!trip.tower&&({
       56:'前方两道盾阵　·　西上军械楼　东入兵舍',
       12:'红纹标出弩矢落点　·　横移换道',
       10:'穿军械楼登西弩台，或沿暗阶下到西闸后',
@@ -183,8 +183,12 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const res=trip.interact()
     if(!res.ok)return hint(res.reason)
     if(s.battle)return begin()
+    if(res.prayer){
+      fieldUI()
+      return pray(res.prayer,trip.error||res.event?.text||translate('Prayer answered · Checkpoint saved','祈祷完成 · 已记录归返地点'))
+    }
+    if(res.ladder)return climbLadder(res.ladder)
     if(res.winch)return rideWinch(res.winch)
-    if(res.aim)aimWall(...res.aim)
     if(res.cut)effect('sheathe')
     if(res.horn)effect(res.horn===1?'eastHorn':'westHorn')
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')

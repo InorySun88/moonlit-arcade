@@ -16,16 +16,27 @@ function verify(rows){
       assert.equal(r.seed,1400009+104729*i+(kind==='completion'?700001:0))
       assert.equal(r.route,i%3)
       assert.equal(r.walkSpeed,1.69)
-      assert(r.solidColliders>10000)
+      assert(r.solidColliders>5000&&r.solidColliders<7000)
       assert(Math.abs(r.walkSeconds-r.metres/r.walkSpeed)<2,'walking clock does not match the distance')
       assert.deepEqual(r.starter.deck,{katana_basic:14,katana_combo:3,katana_retreat:3})
       assert.equal(r.starter.level,1);assert(!r.final.stalled)
-      assert(r.roaming>0&&r.fixed>0&&r.final.room===43&&r.final.kind==='lord')
+      assert(r.fixed>0&&r.final.room===43&&r.final.kind==='lord')
       assert.equal(r.win,r.final.win)
       if(!r.win)assert.equal(r.final.endHP,0)
       assert(!Object.keys(r.used).some(k=>!Object.hasOwn(r.acquired,k)))
       assert(!Object.keys(r.generated).some(k=>!Object.hasOwn(r.acquired,k)))
-      if(kind==='completion'){assert.equal(r.gearSeen.length,14);assert.equal(Object.keys(r.acquired).length,21);assert(r.chests.length>=24);assert(r.altars.length>=3)}
+      if(kind==='completion'){
+        assert(r.roaming>0)
+        assert.equal(r.gearSeen.length,14)
+        assert.equal(Object.keys(r.acquired).length,21)
+        assert.equal(new Set(r.chests).size,67)
+        assert.equal(new Set(r.altars).size,22)
+        assert.equal(r.shortcuts,21)
+      }else{
+        assert.equal(r.steps,[20,26,30][r.route])
+        assert.equal(r.chests.length,[0,2,4][r.route])
+        assert.equal(r.shortcuts,Number(r.route===2))
+      }
     }
     const wins=a.filter(r=>r.win).length,pct=100*wins/n
     const range=k=>{const ns=a.map(r=>r[k]);return [Math.min(...ns),Math.max(...ns)]}

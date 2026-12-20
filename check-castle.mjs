@@ -1,5 +1,5 @@
 import {districtOrder} from './dist/regions.js'
-import {checkWall} from './check-wall.mjs'
+import {checkWall,beginWalk} from './check-wall.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -7,7 +7,7 @@ import * as T from './dist/vendor/three.js'
 import {buildCastle} from './dist/castle.js'
 import {span} from './dist/area.js'
 import {avenueSurvey} from './dist/avenue-map.js'
-import {wallOffset,wallViews,wallDirections} from './dist/outer-wall-plan.js'
+import {wallOffset,wallDirections} from './dist/outer-wall-plan.js'
 import {halls,impactTime,towerSite} from './dist/avenue-plan.js'
 import {lighting} from './dist/light.js'
 import {liftCar} from './dist/lift.js'
@@ -29,6 +29,7 @@ function walkRooms(map){
   const entrance=map.area.id===1?map.ports[0].cell:map.zones.get(0).cells[0]
   const reached=new Map([[entrance,0]]),queue=[entrance]
   for(const t of queue){
+    if(t.mirror&&!reached.has(t.mirror.end)){reached.set(t.mirror.end,reached.get(t)+1);queue.push(t.mirror.end)}
     if(map.survey){
       for(const {to} of t.links){
         walk(map,point(t),point(to))
@@ -44,7 +45,6 @@ function walkRooms(map){
       const matches=(a,b)=>a===b||broad&&a.id===b.id
       if(dest.id!==t.id&&!map.arches.some(({cell:a,other:b})=>
         matches(a,t)&&matches(b,dest)||matches(a,dest)&&matches(b,t)))continue
-      if(map.curtain&&!map.curtain.hoist.open&&dest.id===512)continue
       walk(map,point(t),point(dest))
       if(!reached.has(dest)){
         reached.set(dest,reached.get(t)+1)
@@ -159,25 +159,8 @@ function checkViews(map,scene,castle){
       assert.equal(back.cell.h,p.cell.h)
       assert(Math.cos(p.yaw-back.yaw)<-.9999)
     }
-    for(const [id,u,east] of [[232,30,-79],[303,49,-8],[511,66,-22],[410,49,44],[500,63,22],[283,39,0],[494,60,0]]){
-      const t=map.zones.get(id).cells.find(t=>t.u===u&&t.v===46+east)
-      const from=new T.Vector3(t.x,t.h+1.68,id===494?-451.2:t.z)
-      const [name,,x,y,z]=wallViews[id]
-      const face=new T.Vector3(x,y,z-wallOffset+(x<0?36.65:x?20.46:0))
-      const hit=first(from,face.x,face.y,face.z)
-      assert(hit.distanceTo(face)<(x?6:25),id+' blocked sightline to '+name)
-      if(x){
-        const opposite=towerSite(map.avenue,x>0)
-        const ndc=new T.Vector3(opposite.x,opposite.focus,opposite.z-wallOffset).project(camera)
-        assert(Math.abs(ndc.x)>1.12,id+' contains both tower faces')
-      }
-    }
     const threshold=new T.Vector3(0,1.68,map.curtain.gate.trigger.z)
-    const rose=()=>first(threshold,0,100.27,-324-wallOffset)
-    assert(rose().z> -425,'Gate is missing')
-    map.curtain.gate.open=true
-    assert(rose().z< -750,'Chapel rose hidden after unlocking the gate')
-    map.curtain.gate.open=false
+    assert(first(threshold,0,1.68,threshold.z-20).z>threshold.z-6,'Gate is missing')
     return
   }
   const gate=new T.Vector3(0,1.68,7.6),terrace=new T.Vector3(-7.6,19.6,-744.8)
@@ -199,7 +182,7 @@ function checkViews(map,scene,castle){
 }
 function explore(map,kit){
   const scene=new T.Scene(),lights=lighting(scene,{})
-  const castle=buildCastle(scene,map,kit,lights),lift=!map.survey&&liftCar(scene,map,kit)
+  const castle=buildCastle(scene,map,kit,lights),lift=map.lift.stops.length&&liftCar(scene,map,kit)
   if(map.survey){
     checkViews(map,scene,castle)
     assert.equal(wallDirections(map,map.ports[0].cell).size,map.tiles.size)
@@ -231,15 +214,14 @@ function explore(map,kit){
   }
   if(map.curtain){
     checkViews(map,scene,castle)
-    assert.equal(walkRooms(map),4918)
-    map.curtain.cup.open=map.curtain.hoist.open=true
+    assert.equal(walkRooms(map),map.tiles.size-map.curtain.ladders.length)
   }
   if(map.area.id===1){
     checkViews(map,scene,castle)
     assert.equal(walkRooms(map),map.tiles.size-2) // Only the two raised leaves are inaccessible.
     for(const g of map.batteries)g.open=true
   }
-  assert.equal(walkRooms(map),map.tiles.size,map.area.name)
+  if(!map.curtain)assert.equal(walkRooms(map),map.tiles.size,map.area.name)
   const {stops}=map.lift
   for(const s of stops){
     const player=new T.Vector3(s.x,s.h,s.z),camera=new T.PerspectiveCamera()
@@ -249,7 +231,6 @@ function explore(map,kit){
     assert(map.at(player.x,player.z,player.y).landing)
     assert.equal(player.y,to.h)
     castle.update(player)
-    if(!map.area.id)continue // The first tower's offset stair routes are exercised in check.mjs.
     const path=[point(s),{x:s.x,y:s.h,z:15.26},{x:s.exit,y:s.h,z:15.26},{x:s.exit,y:s.h,z:7.6}]
     for(let i=1;i<path.length;i++){
       walk(map,path[i-1],path[i])
@@ -276,11 +257,8 @@ function cut(j,id,cell){
 // injected stats, progress flags or room skips in the travel implementation.
 export function enterCity(j){
   j.begin()
-  const {wind,cup,gate}=j.map.curtain
-  for(const g of [wind,cup,gate]){
-    assert(j.enter(point(g.trigger),0).ok)
-    assert(j.interact().ok)
-  }
+  assert(j.enter(point(j.map.curtain.gate.trigger),0).ok)
+  assert(j.interact().ok)
   assert(j.travel(1,point(j.area(1).ports[0].cell),0).ok)
 }
 function avenue(newRun,slot){
@@ -288,7 +266,7 @@ function avenue(newRun,slot){
   enterCity(j)
   assert.deepEqual([m.zones.size,m.tiles.size,m.arches.length,m.steps.length],[315,2030,368,190])
   assert.deepEqual(Array.from(m.ports,p=>[p.room,p.to,p.dest,p.cell.u,p.cell.v-46,p.cell.h]),
-    [[0,0,8,0,0,0],[43,2,1,42,0,7*4.48],[20,10,0,157,-62,0],[1,11,0,124,50,0],[68,0,534,21,0,-3*4.48]])
+    [[0,0,56,0,0,0],[43,2,1,42,0,7*4.48],[20,10,0,157,-62,0],[1,11,0,124,50,0],[68,0,534,21,0,-3*4.48]])
   // The postern cannot be opened from the Avenue after a front-door arrival.
   assert(j.travel(1,point(m.ports.find(p=>p.room===68).cell),0).ok)
   assert(!j.passage()&&!j.interact().ok&&!m.postern.open)
@@ -341,6 +319,7 @@ function avenue(newRun,slot){
   ]){
     const run=newRun(782347,null),state=run.state,front=[],seen=new Set(),fought=new Set()
     let from=avenueCell(m,0,2),hits=0
+    beginWalk(run)
     enterCity(run)
     assert(run.travel(1,from,0).ok)
     for(const [v,u] of path){
@@ -527,7 +506,7 @@ export function checkCastle(newRun,world,slot,G){
   let doors=0,rooms=0,tiles=0,links=0,stops=0
   for(const z of districtOrder){
     const map=trip.area(z.id)
-    assert.equal(map.lift.stops.length,map.survey?0:z.id+4)
+    assert.equal(map.lift.stops.length,map.survey||map.curtain?0:z.id+4)
     assert.equal(map.tiles.size,[...map.zones.values()].reduce((sum,r)=>sum+r.cells.length,0))
     for(const s of map.lift.stops)assert([...map.zones.values()].some(r=>r.level===s.level))
     explore(map,kit)
@@ -571,7 +550,7 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,test.sentryId(p))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[2043,111676,2778,34,9])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[2049,108120,2820,34,5])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
@@ -640,6 +619,7 @@ function campaign(newRun,world,slot){
   const store=memory()
   store.setItem=function(k,v){this[k]=v;largest=Math.max(largest,v.length*2)}
   const j=newRun(782347,store),s=j.state,seen=new Set()
+  beginWalk(j)
   enterCity(j)
   function win(){
     const b=s.battle
@@ -666,7 +646,7 @@ function campaign(newRun,world,slot){
       assert(r.ok,r.reason)
       if(s.battle)win()
     }
-    if(j.prompt()==='休息并存档'&&s.checkpoint.node!==s.node)assert(j.interact().ok)
+    if(/祈祷|休息并存档/.test(j.prompt())&&s.checkpoint.node!==s.node)assert(j.interact().rest)
   }
   for(const {id} of [...world.zones,{id:10},{id:11},{id:12},{id:9}]){
     const map=j.area(id)
@@ -688,12 +668,29 @@ function campaign(newRun,world,slot){
       }
     }
     if(!id){
-      go(0,map.curtain.hoist.trigger)
-      assert(j.interact().ok)
-      j.enter(point(map.curtain.postern.trigger),0)
-      assert(j.interact().ok)
+      const w=map.curtain
+      go(0,w.gate.trigger)
+      assert(j.enter(point(w.postern.trigger),0).ok)
+      assert(j.interact().cut)
+      for(const g of w.mirrors){
+        go(0,g.origin)
+        go(0,g.landing)
+        for(const t of map.tiles.values())if(t.zone.outpost===g){
+          j.enter(point(t),0)
+          if(['开启宝箱','触碰祭坛'].includes(j.prompt()))assert(j.interact().ok)
+        }
+        j.enter(point(g.landing),0)
+        go(0,g.origin)
+      }
     }
-    if(id!==9)for(const t of map.tiles.values())if(!t.zone.type.includes('Boss'))go(id,t)
+    if(id!==9)for(const t of map.tiles.values()){
+      if(t.zone.type.includes('Boss')||t.zone.outpost)continue
+      if(map.curtain?.ladders.some(g=>g.trigger===t)){
+        assert(j.travelReason(id,point(t)))
+        continue
+      }
+      go(id,t)
+    }
     // Map hops cannot sample a roaming roster. Walk sampled distances in a
     // district gallery until the original ten enemy/droptable IDs are seen.
     const eligible=[...map.tiles.values()].find(t=>{
@@ -709,7 +706,11 @@ function campaign(newRun,world,slot){
       assert(s.battle?.encounterContext.roaming);win()
     }
     assert(pool.every(key=>seen.has(key)),'missing roaming enemy in '+id)
-    for(const room of map.zones.values())if(room.type.includes('Boss')){
+    // Optional wings are authored in geographic order. The trial sequence
+    // still follows its stage numbers, even when the hall is visible early.
+    const bosses=[...map.zones.values()].filter(r=>r.type.includes('Boss'))
+    if(!id)bosses.sort((a,b)=>a.id-b.id)
+    for(const room of bosses){
       go(id,room.cells[0])
       const r=j.interact()
       assert(r.ok,r.reason)

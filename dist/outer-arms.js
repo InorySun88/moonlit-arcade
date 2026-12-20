@@ -93,8 +93,8 @@ export function armsReserve({layout,put,kit:k,m,cube,plane,drum,ring,candles,cha
   }
 
   const round=new T.CylinderGeometry(1,1,1,32)
-  // East shield cradles and stacked stores.
-  for(const s of sides){
+  // The south-east bay now opens directly onto the Candle Altar.
+  for(const s of [-1]){
     const u=s*3.8
     windowBay(east,u,2.89)
     rack(east,u,3.94,2.58)

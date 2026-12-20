@@ -83,13 +83,13 @@ for(const opening of ['player','enemy']){
 }
 console.log('Field patrols: geometry, contact vs active hit, wall/gap/layer, hit priority, real turn one, no replay, prologue and Boss passed.')
 
-// Reproduce walking 110 -> 08 from the review. Moving inside one cell must
+// Reproduce walking 03 -> 08 from the review. Moving inside one cell must
 // not overwrite the entrance save until contact actually starts a battle.
 function approach(opening){
  const mem=newMemory(),j=make(mem)
  const checkpoint={...j.begin()},walkYaw=.41
- const player=pos(map.zones.get(110).cells.find(c=>c.x===0&&c.z< -390))
- j.enter(player,walkYaw);assert.equal(j.state.node,110)
+ const player=pos(map.zones.get(3).cells[0])
+ j.enter(player,walkYaw);assert.equal(j.state.node,3)
  const forwardTo=z=>{
   while(player.z>z+.00001){
    const prev=player.z
@@ -97,12 +97,12 @@ function approach(opening){
    assert(player.z<prev,'test route unexpectedly blocked')
   }
  }
- forwardTo(-399.055);assert.equal(j.state.node,8);assert(!j.state.battle&&j.guardPost)
+ forwardTo(map.zones.get(8).cells[0].z+3.745);assert.equal(j.state.node,8);assert(!j.state.battle&&j.guardPost)
  const entry={...j.place},before=mem[slot]
  assert(!j.fieldContact(player,0,-.62,0,true),'a swing out of range does not start combat')
  assert.equal(mem[slot],before,'a miss never saves over the current place or the checkpoint')
  const strike=opening==='player',attackYaw=strike?0:-.23,cameraYaw=strike?-.72:0
- forwardTo(strike?-401.640:-402.135)
+ forwardTo(map.zones.get(8).cells[0].z+(strike?1.16:.665))
  assert.equal(j.guardPost,map.at(player.x,player.z,player.y))
  assert.deepEqual(j.place,entry)
  const contact={...player,yaw:cameraYaw}
@@ -161,8 +161,8 @@ for(const [roll,cells] of [[0,12],[.99999,21]]){
   assert.deepEqual([...bands],['low','rising','high'])
 }
 {
-  const {j,mem}=arrive(14)
-  const tile=map.zones.get(14).cells.find(c=>c.cell===5),player=pos(tile),yaw=-.71
+  const {j,mem}=arrive(26)
+  const tile=map.zones.get(26).cells.find(c=>c.cell===5),player=pos(tile),yaw=-.71
   j.enter(player,yaw)
   assert.equal(j.risk,'low');assert(!j.patrol(0,tile.zone)&&!j.guardPost)
   assert(!j.fieldContact(player,yaw,yaw,0,true))
@@ -212,11 +212,11 @@ for(const [roll,cells] of [[0,12],[.99999,21]]){
   assert(!later.state.battle&&!later.state.roomExploration.fieldRisk)
   // Old version: an ordinary armed post without a fight/reward must be retired cleanly.
   later.enter(player,yaw)
-  later.record().events[5]={position:5,status:'pending',kind:'encounter',worldEventId:'wall_guard_14'}
-  later.state.worldState.receipts.wall_guard_14={status:'pending'}
+  later.record().events[5]={position:5,status:'pending',kind:'encounter',worldEventId:'wall_guard_26'}
+  later.state.worldState.receipts.wall_guard_26={status:'pending'}
   later.save(player,yaw)
   const legacy=make(mem);legacy.begin();legacy.enter(player,yaw)
-  assert(!legacy.state.battle&&!legacy.guardPost&&!legacy.state.worldState.receipts.wall_guard_14)
+  assert(!legacy.state.battle&&!legacy.guardPost&&!legacy.state.worldState.receipts.wall_guard_26)
   assert.equal(legacy.record().events[5].kind,'quiet')
 }
 console.log('Roaming: bounded risk and warning, movement only, invisible ordinary guards, travel, old saves, real win/loss and reload passed.')

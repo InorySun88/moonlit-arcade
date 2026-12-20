@@ -256,6 +256,10 @@ void main(){
       extra+=fres*vec3(.45,.285,.135);
     #endif
   }
+  // The cellar loses its blue skylight over the first two flights.
+  // Leave the local oil lamps, torches and brazier highlights intact.
+  lit*=mix(vec3(1.),vec3(.62,.43,.36),indoors);
+  silver*=1.-.9*indoors;
   lit+=silver*(.13+1.23*shadow)*cosine;
   extra+=silver*shine(n,moon,v,gloss)*shadow*spec*1.5;
   extra+=fres*spec*vec3(.096,.154,.224);
@@ -303,6 +307,13 @@ void main(){
   #ifdef LUMEN
     color=tint*(1.+.099*sin(time*9.+P.x*2.47+P.z*2.08));
   #endif
+  #ifdef VISTA
+    color=albedo;
+    #ifdef PORTAL
+      float rim=length((UV-.5)*vec2(4.44,2.));
+      color+=vec3(.09,.2,.29)*pow(rim,4.)*(1.3+.64*sin(time*2.46-rim*28.));
+    #endif
+  #endif
   // Keep valley fog at street level instead of pulling it up to the player
   // when looking down from the ninety-metre redoubt.
   float datum=avenue?min(plane,0.):plane;
@@ -330,9 +341,11 @@ void main(){
     fog*=avenue?mix(.51,.77,smoothstep(344.,804.,dist)):.51;
   #endif
   mist+=vec3(.041,.068,.107)*valley;
+  mist=mix(mist,vec3(.021,.016,.027),indoors);
+  fog+=indoors*.74*smoothstep(12.,56.,dist);
   color=mix(color,mist*haze,min(.96,fog));
   if(avenue){
-    float veil=vapour(cameraPosition,-v,dist,time)*mix(.86,.41,smoothstep(371.,425.,P.y));
+    float veil=(1.-indoors)*vapour(cameraPosition,-v,dist,time)*mix(.86,.41,smoothstep(371.,425.,P.y));
     color=mix(color,vec3(.233,.345,.616),veil);
   }
   gl_FragColor=vec4(color,1.);
@@ -341,6 +354,7 @@ void main(){
 export function lighting(scene,tex){
   const U={haze:{value:V(1,1,1)},district:{value:0},pixels:{value:1},time:{value:0},limit:{value:-200},torch:{value:0},torchDir:{value:V()},torchPos:{value:V()},lamps:{value:Array.from({length:10},()=>V(0,-80,0))},moon:{value:V(.67,.83,-.63).normalize()},hero:{value:V()},mirror:{value:null},depthMap:{value:null},mirrorMatrix:{value:new T.Matrix4()},lightMatrix:{value:new T.Matrix4()},wet:{value:1},plane:{value:0},shadowSize:{value:0}}
   U.cutaway={value:V()}
+  U.indoors={value:0}
   U.tapers={value:new Float32Array(10)}
   const make=(flags,map)=>{
     if(map){map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true}
@@ -354,13 +368,14 @@ export function lighting(scene,tex){
     stone:make('ROCK',tex.wall),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
     flame:make('FLAME'),turn:make('BRASS TURN'),tide:make('TIDE'),floor:make('FLOOR',tex.slate),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
     glass:make('GLASS',tex.glass),ruby:make('GLASS RUBY',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),
+    triumph:make('VISTA',tex.triumph),westview:make('VISTA PORTAL',tex.westview),eastview:make('VISTA PORTAL',tex.eastview),
     artworks:[0,1,2,3].map(i=>make('PICTURE',tex['painting'+i]))
   }
   const sky=new T.Mesh(new T.SphereGeometry(144,64,24),new T.ShaderMaterial({
-    uniforms:{time:U.time,haze:U.haze,district:U.district,vesper:{value:tex.vesper},image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
+    uniforms:{time:U.time,indoors:U.indoors,haze:U.haze,district:U.district,vesper:{value:tex.vesper},image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 ray;
     void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
-    fragmentShader:ridgeMist+`varying vec3 ray;uniform vec3 haze;uniform sampler2D image,vesper;uniform float stage,district,time;
+    fragmentShader:ridgeMist+`varying vec3 ray;uniform vec3 haze;uniform sampler2D image,vesper;uniform float stage,district,time,indoors;
     void main(){
       vec3 d=normalize(ray);
       float a=atan(d.x,-d.z)-(stage>.5?0.:.91);
@@ -385,7 +400,7 @@ export function lighting(scene,tex){
         night=mix(night,zenith*.54+vec3(.006,.014,.041),smoothstep(.696,1.28,alt));
         night=mix(vec3(.021,.043,.087),night,smoothstep(-.198,-.047,alt));
         night=mix(night,vec3(.233,.345,.616),vapour(cameraPosition,d,3100.,time)*.86);
-        gl_FragColor=vec4(night,1.);
+        gl_FragColor=vec4(mix(night,vec3(.008,.007,.014),indoors),1.);
         return;
       }
       float u=.5+a/1.468;

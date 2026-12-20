@@ -256,6 +256,11 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #rooms .defence{width:97%;height:3px;background:#ff7251;box-shadow:0 0 5px #c83424}
 #rooms .horn{width:11px;height:11px;border:2px solid #72ffd9;border-radius:50%;background:#1e4345}
 #rooms .horn.raised{background:#72ffd9}
+#rooms i.votive{width:13px;height:16px;background:#e0fffd;clip-path:polygon(50% 0,64% 35%,100% 50%,64% 65%,50% 100%,36% 65%,0 50%,36% 35%)}
+#rooms i.cache{width:11px;height:8px;border:2px solid #ffdf89;border-radius:3px 3px 0 0;background:#773829}
+#rooms button.procession:not(.here,.found){background:#624327;border-color:#ffd387}
+#rooms .procession:not(.here,.found)>svg{fill:#624327;stroke:#ffd387}
+#rooms i.glass{width:9px;height:14px;border:2px solid #a0fffb;border-radius:50%;background:#1c6473}
 #rooms button.irregular{border:0;background:transparent;pointer-events:none}
 #rooms .irregular>span{display:grid;place-items:center;position:absolute;pointer-events:auto;background:#28384b}
 #rooms .irregular.found>span{background:#524632}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d16">
+<title>管理存档 · Eclipse Labyrinth</title>
+<link rel="icon" href="../moon.svg">
+<link rel="stylesheet" href="../screen.css">
+</head>
+<body>
+<section hidden id="saveManager" lang="zh-CN" aria-labelledby="saveTitle">
+  <div>
+    <div class="zone"><img src="../moon.svg" width="38" height="38" alt="">Outer Wall<i></i><span lang="zh">外墙</span></div>
+    <h2 id="saveTitle">本机存档</h2>
+    <p id="saveStatus" role="status"></p>
+    <div class="buttons">
+      <a href="../" id="keepSave">返回标题</a>
+      <button id="eraseSave" class="primary" hidden>永久删除存档</button>
+    </div>
+  </div>
+</section>
+<script type="module" src="./manager.js"></script>
+</body></html>

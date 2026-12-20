@@ -1,3 +1,5 @@
+import {saveSlot} from './save-slots.js'
+export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
 import {active as chapterOne,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
 import {riskBand,advanceRisk} from './encounter-risk.js'
@@ -15,8 +17,6 @@ import './rules/corridor-bosses.js'
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-export const slot='eclipse.moonlit.rpg.v3'
-export const saveSlot=mode=>mode==='challenge'?slot+'.challenge':slot
 // v2 initially numbered staircase segments 101–556. Each lands at the
 // nearest original chamber. Preserve the chamber's resolved or pending event.
 const cellarRevision=3
@@ -95,16 +95,6 @@ function saveProgress(state,live,patterns=[],lookup=new Map()){
   }
   if(live)return {...state,roomExploration:{...log,cellarRevision,rooms}}
   return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,rooms,patterns,lookup)}
-}
-export const hasSave=(storage,mode)=>{
-  const key=saveSlot(mode)
-  return storage.getItem(key)!=null||storage.getItem(key+'.backup')!=null
-}
-export function eraseSave(storage,mode){
-  const key=saveSlot(mode)
-  storage.removeItem(key+'.backup')
-  storage.removeItem(key)
-  if(hasSave(storage,mode))throw Error('存档仍在')
 }
 export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])

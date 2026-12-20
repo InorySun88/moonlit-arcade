@@ -892,6 +892,21 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         star(0,1.096,-.241,.188)
       }else for(const s of sides)stool(.55*s,0)
       break
+    case 'damp':
+      draw('shelf')
+      // The damp archive's lowest ledgers have swollen spines. Lichen
+      // spills over the shelf front between the two brass corners.
+      for(let j=0;j<27;j++){
+        const x=(j-13)*.077,y=.237+.032*sin(j*.526),h=.041+.106*(1+cos(j*.821))*.5
+        part(sphere,j%2?0x498574:0x254943,x,y,.398,.086,h,.089)
+        if(j%4===2)part(k.escutcheon,0x68977c,x,y-.116,.429,.071,.179,.061,sin(j)*.748)
+      }
+      for(let j=-3;j<=3;j++){
+        const x=j*.214,y=.387+.027*cos(1.693*j)
+        part(sphere,0x597977,x,y,.303,.082,.164,.042)
+        part(gem,0x95b19c,x+.042,y+.081,.34,.041,.064,.023)
+      }
+      break
     case 'shelf':
     case 'bottles':
       frame(2.249,2.663,-.349)
@@ -1672,6 +1687,30 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         for(const y of [1.166,1.29,1.405])light(-.849,y,-.201,.038,.057,ice)
       }
       break
+    case 'mortar':{
+      // Deep stone cup, crushed berries and a brass-capped pestle.
+      const stone=lathe([[0,.583],[.112,.619],[.26,.479],[.692,.779],[.749,.84],[.87,.85],
+        [.898,.721],[.721,.689],[.336,.289],[.304,0]])
+      part(k.plinth,iron,0,0,0,.971,.173,.934)
+      part(k.plinth,slate,0,.173,0,.862,.633,.862)
+      part(k.plinth,bronze,0,.804,0,.946,.094,.946)
+      part(stone,slate,0,.898,0,1)
+      for(const [y,r] of [[1.013,.614],[1.623,.81]])rim(0,y,0,r,bronze,half)
+      for(let j=0;j<13;j++){
+        const a=j*2.4
+        part(sphere,j%3?0x671334:red,-.095+.271*sin(a),1.433+.053*cos(7*a),.318*cos(a),.122,.117,.108)
+      }
+      for(const s of sides){
+        rim(s*.872,1.463,0,.226)
+        box(s*.772,1.574,0,.291,.111,.109,bronze)
+        part(k.escutcheon,red,0,.29,s*.867,.317,.432,.082,0,0,s<0?PI:0)
+        part(gem,gold,0,.54,s*.924,.091,.176,.074)
+      }
+      part(sphere,iron,.198,1.489,-.162,.192,.253,.173,-.563)
+      rod(.524,2.014,-.162,.092,1.286,ebony,-.563)
+      for(const t of [-.426,.451,.529])rod(.524+t*.534,2.014+t*.846,-.162,.142,.066,bronze,-.563)
+      break
+    }
     case 'anvil':
       foot(1.326,.651,oak)
       part(k.plinth,iron,0,.647,0,.536,.141,.269)

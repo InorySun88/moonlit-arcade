@@ -316,13 +316,13 @@ export const stations={
   344: 'path rope9N winch2E tent11N rope3W winch10N tent1S rope5E', // 栓绳楼
   345: 'drop tent4W gutter3S hook10N tent8W gutter1S hook7E tent2S', // 油布斜檐
   346: 'path press9E rib5N chain2S press7N rib5W chain9N', // 压梁
-  347: 'sun basin0S anvil24N bucket4S basin20W anvil2S bucket10W basin22N anvil3S bucket9E basin15W anvil19E bucket21N', // 石臼台
-  348: 'drop beast14N chalice0S basin5E beast9W chalice1S basin11E beast12W chalice6W', // 吞液室
+  347: 'sun basin0S anvil24N bucket4S basin20W anvil2S bucket10W basin22N anvil3S bucket9E basin15W anvil19E bucket21N mortar10C mortar16C', // 石臼台
+  348: 'drop gargoyle14N chalice0S basin5E gargoyle9W chalice1S basin11E gargoyle12W chalice6W', // 吞液室
   349: 'path wheel4W pump7N chain1S wheel2S pump5N', // 螺钉廊
   350: 'drop cask3E gutter21N bucket4W cask15E gutter23E bucket12W cask1S gutter7E bucket19E cask2S gutter8W bucket16W', // 洗桶沟
-  351: 'path bench4S ruin12N anvil1S bench17E ruin14N anvil2S bench0W ruin13N anvil15N bench17N', // 裂板工坊
+  351: 'path bench4S fallen12N anvil1S bench17E fallen14N anvil2S bench0W ruin13N anvil15N bench17N', // 裂板工坊
   352: 'path anvil0N rib2N barricade1N', // 交钉梁
-  353: 'moon shelf9W cask2E crystal0S shelf14E cask8E crystal12W shelf6W cask1S', // 霉斑暗室
+  353: 'moon damp9W cask2E crystal0S damp14E cask8E crystal12W damp6W cask1S', // 霉斑暗室
   354: 'drop coffer5E wheel0S bottles3W coffer4N', // 银箍匣
   355: 'path cask1S shelf15N shutter3S cask13N shelf4W shutter11E cask0W shelf14N shutter15E', // 架桶背道
   356: 'path winch23N chain4S cask3E winch25N chain14W cask27N winch26N chain0S cask8E winch18E chain19W cask2S', // 垫木高架
@@ -806,4 +806,19 @@ export const spacing={
   342:{wheel:wide,portcullis:wide,chain:wide},
   343:{votive:wide,standard:wide,rose:wide},
   344:{rope:work,winch:work,tent:wide},
+  345:{tent:wide,gutter:wide,hook:wide},
+  346:{press:monument,rib:work,chain:wide,'5N':{...work,u:1.181},'9N':{...wide,u:-1.22},'9E':{...monument,u:1.153}},
+  347:{anvil:work,basin:monument,bucket:work},
+  348:{gargoyle:monument,chalice:monument,basin:monument,'0S':{}},
+  349:{wheel:wide,pump:wide,chain:wide},
+  350:{cask:wide,gutter:wide,bucket:work},
+  351:{bench:wide,fallen:wide,ruin:monument,anvil:work,'17E':{...wide,u:1.287},'17N':{...wide,u:-1.214}},
+  352:{anvil:monument,rib:work,barricade:wide},
+  353:{damp:wide,cask:wide,crystal:wide},
+  354:{coffer:work,wheel:wide,bottles:wide},
+  355:{cask:wide,shelf:wide,shutter:wide,'15N':{...wide,u:-1.381},'15E':{...wide,u:1.236}},
+  356:{winch:work,cask:wide,chain:wide},
+  357:{brazier:monument,bucket:work,lantern:wide},
+  358:{votive:wide,seal:monument,basin:monument},
+  359:{gutter:wide,arch:wide,crystal:wide},
 }

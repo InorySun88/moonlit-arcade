@@ -406,8 +406,16 @@ function pressWing({kit,m,front,hall,pillar,vault,cube,drum,cap,hoop,disc,turret
       }
       p(cube,m.edge,0,6.415,v,id===333?8.84:14.86,.448,.368,oak,123)
       if(id===342||id===346){
-        p(hoop,metal,0,5.62,v,3.38,3.42,5.564,brass,156)
-        p(hoop,metal,0,5.62,v,3.106,3.134,5.691,bronze,133)
+        // Saddle the rings above the tie beam to clear the trailing camera.
+        p(hoop,metal,0,7.94,v,3.38,3.42,5.564,brass,156)
+        p(hoop,metal,0,7.94,v,3.106,3.134,5.691,bronze,133)
+        for(const s of sides){
+          p(cube,metal,s*2.856,6.415,v,1.012,.753,.547,iron,92)
+          for(const j of sides){
+            p(cube,metal,s*2.856+j*.336,6.415,v,.084,.812,.573,bronze,89)
+            p(drum,metal,s*2.856,6.415,v+j*.319,.149,.117,.149,gold,88,0,quarter)
+          }
+        }
       }else{
         chain(p,0,6.33,v,1.472)
         cage(p,0,3.481,v,.956)

@@ -29,9 +29,9 @@ const surrounds={
   ossuary:['fang','talon','beast','corbel','hide','rib','antler','buttress','cage','urn','ruin','fallen'],
   vineyard:['press','bottles','cask','banquet'],
   meridian:['sphere','crescent','telescope','sunclock','hourglass','seal','phase','mirror','crystal','rime'],
-  spring:['well','basin','gutter','pump','bucket'],
+  spring:['well','basin','gutter','pump','bucket','gargoyle'],
   trellis:['rose','fan','loom','portrait','frame'],
-  gallery:['shelf','chart','scroll','coffer','bench','tablet','hearth','rubbing','volute'],
+  gallery:['shelf','damp','chart','scroll','coffer','bench','tablet','hearth','rubbing','volute'],
   rig:['winch','wheel','chain','rope','rigging','anvil','bellows','forge','waxpot','kiln','hook','shutter','lock','chimney','kindling']
 }
 function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
@@ -56,7 +56,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
       const colonnade=open&&!other&&(
         pressShaft||
         [164,167,170,173,176,178,188,189,195,197,273,274,275,279,281,282,285,287].includes(t.id)||
-        t.id>=291&&t.id<=305||t.id>=308&&t.id<=328||t.id>=330&&t.id<=344||
+        t.id>=291&&t.id<=305||t.id>=308&&t.id<=328||t.id>=330&&t.id<=359||
         t.id===306&&edge==='E'||
         // The moon crossing already has a staggered screen on each side.
         t.id===278&&(edge==='N'?bay>=3:bay<4)||
@@ -270,7 +270,7 @@ export function dressOuterWall(parts){
           }
         }else{
           q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
-          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344].includes(id)){
+          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352].includes(id)){
             for(const s of sides)for(const j of sides){
               q(parts.cube,m.bronze,j*.552,.024,s*.552,.037,.007,1.536,gold,-s*j*PI/4,0,0,31)
             }
@@ -289,7 +289,20 @@ export function dressOuterWall(parts){
           }
         }
       }
-      if(id===321||id===327){
+      if(id===355){
+        const q=front(put,cx,t.h,cz)
+        for(const s of sides){
+          for(const r of [7.418,7.719]){
+            q(parts.cube,m.bronze,s*r,.023,0,.04,.007,26.131,gold,0,0,0,39)
+            q(parts.cube,m.bronze,0,.023,s*r,26.131,.007,.04,gold,0,0,0,39)
+          }
+          for(const j of sides){
+            q(hoop,m.bronze,s*7.6,.033,j*7.6,.866,.866,1,gold,0,-PI/2,0,37)
+            q(k.star,m.bronze,s*7.6,.038,j*7.6,.661,.74,.048,gold,0,-PI/2,0,36)
+          }
+        }
+      }
+      if(id===321||id===327||id===356){
         // The brass cart tracks bend on a pair of return loops. Keep
         // them inside the level floor even where the corners are cut away.
         const q=front(put,cx,t.h,cz)
@@ -399,7 +412,7 @@ export function dressOuterWall(parts){
           q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
         }
       }
-      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344].includes(id)){
+      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356].includes(id)){
         const q=front(put,cx,t.h,cz+(id===324?2.842:0))
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -423,7 +436,7 @@ export function dressOuterWall(parts){
       }
       // These chamfered courts have a complete central span.
       const centered=(zone.cells.length===zone.w*zone.d||[168,229,231,250,319,323,334,343].includes(id))&&radius>.661
-      const face=front(put,centered?cx:t.x,t.h+(id===328?.038:0),centered?cz:t.z)
+      const face=front(put,centered?cx:t.x,t.h+([328,350,357,359].includes(id)?.038:0),centered?cz:t.z)
       const r=centered?radius:.873
       const p=(g,mat,x,y,z,w,h,d,...args)=>face(g,mat,x*r,y,z*r,w*r,h*r,d,...args)
       p(hoop,m.bronze,0,.029,0,1.618,1.618,1,gold,0,-PI/2,0,37)
@@ -465,7 +478,14 @@ export function dressOuterWall(parts){
         p(rose,m.bronze,0,.038,0,1,1,.6,gold,0,-PI/2,0,32)
         p(k.star,m.bronze,0,.056,0,.719,.719,.046,silver,0,-PI/2,0,27)
       }else if(motif==='sun'||motif==='eclipse'){
-        if(id===339||id===343){
+        if(id===357){
+          for(const s of sides){
+            face(parts.cube,m.bronze,s*9.414,.023,0,13.959,.007,.043,gold,0,0,0,40)
+            face(k.moon,m.bronze,s*5.781,.041,0,.861,.947,.067,gold,s<0?PI:0,-PI/2,0,37)
+            for(const d of [8.282,14.619])face(k.star,m.bronze,s*d,.043,0,.702,.457,.053,gold,0,-PI/2,0,38)
+          }
+        }
+        if(id===339||id===343||id===347){
           // Bronze studs mark the hours on the outer edge of the altar
           // shadow. Leave the old king's chalice in the middle of it.
           for(let j=0;j<24;j++){
@@ -523,13 +543,13 @@ export function dressOuterWall(parts){
         p(petals,m.bronze,0,.037,0,.761,.761,1,wine,PI/8,-PI/2,0,31)
         p(k.sun,m.bronze,0,.044,0,.349,.349,.051,gold,0,-PI/2,0,31)
       }else if(motif==='drop'){
-        if(id===315||id===319||id===320||id===326||id===336||id===337||id===341){
+        if([315,319,320,326,336,337,341,354,358,359].includes(id)){
           for(const s of sides){
             for(const j of sides)p(parts.cube,m.bronze,s*1.227,.024,j*1.227,3.449,.007,.048,gold,s*j*PI/4,0,0,37)
             p(k.star,m.bronze,s*2.453,.037,0,.44,.226,.06,gold,0,-PI/2,0,34)
           }
         }
-        if(id===328){
+        if(id===328||id===350||id===359){
           for(const s of sides)for(let j=1;j<=3;j++){
             const z=4.051*s*j,d=1.308-.243*j
             face(tear,m.bronze,0,.037,z,d,d*1.38,1,gold,0,-PI/2,0,40)

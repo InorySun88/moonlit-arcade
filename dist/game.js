@@ -119,6 +119,7 @@ async function boot(){
   const audio=ambience($('bgm'))
   const musicBox=$('musicBox'),music=bindMusicBox(txt,storage)
   const held=new Set()
+  const isShift=code=>code==='ShiftLeft'||code==='ShiftRight'
   const motion=$('motion'),reflection=$('reflection'),quality=$('quality')
   const distance=$('cameraDistance'),distanceKey='eclipse.moonlit.camera.distance'
   function setDistance(value,save=true){
@@ -137,7 +138,7 @@ async function boot(){
   if(!customDistance)setDistance(5.4,false)
   motion.checked=!reduced
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
-  let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,portrait=false
+  let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
   let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
   let boom=1
   const stick={x:0,z:0}
@@ -208,9 +209,12 @@ async function boot(){
     $('minimap').hidden=id===-1
     if(currentRoom!==id||currentFloor!==floor){currentRoom=id;currentFloor=floor;locationText();wake()}
   }
+  function syncSprint(){ $('run').setAttribute('aria-pressed',String(view==='free'?touchSprint:sprint)) }
   function setView(mode){
     if(mode!=='walk'){entrance=null;leaveLookout()}
     view=mode
+    if(mode==='title')sprint=touchSprint
+    syncSprint()
     body.dataset.view=tour&&mode==='walk'?'tour':mode
     body.classList.remove('quiet','faded')
     clearTimeout(toastTimer)
@@ -468,7 +472,7 @@ async function boot(){
     const turnKey=active('ArrowRight')-active('ArrowLeft')
     yaw+=turnKey*dt*1.58
     pitch=clamp(pitch+(active('ArrowUp')-active('ArrowDown'))*dt*1.1,-1.384,upperPitch())
-    const run=held.has('ShiftLeft')||held.has('ShiftRight')||sprint
+    const run=view==='walk'?sprint:touchSprint||held.has('ShiftLeft')||held.has('ShiftRight')
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
     if(v||h||turnKey||active('ArrowUp')||active('ArrowDown')){
       entrance=null
@@ -631,9 +635,9 @@ async function boot(){
     requestAnimationFrame(animate)
   }
   function controls(){
-    const keys=view==='title'?[['W A S D','Move','移动'],['mouse','Look','环视'],['Shift','Run','奔跑'],['Esc','Settings','设置']]:
+    const keys=view==='title'?[['W A S D','Move','移动'],['mouse','Look','环视'],['Shift','Toggle run','切换走跑'],['Esc','Settings','设置']]:
       view==='free'?[['W A S D','Fly','飞行'],['Q E','Height','升降'],['V','Yinling','返回银绫'],['H','Hide UI','隐藏界面']]:
-      [['W A S D','Walk','行走'],['Shift','Run','奔跑'],['V','Free camera','自由镜头'],['P','Portrait','人物视角'],['H','Hide UI','隐藏界面']]
+      [['W A S D','Walk','行走'],['Shift','Toggle run','切换走跑'],['V','Free camera','自由镜头'],['P','Portrait','人物视角'],['H','Hide UI','隐藏界面']]
     $('hints').innerHTML=touch?'<span>'+txt('Drag to look · Pinch to zoom','拖动环视 · 双指缩放')+'</span>':keys.map(([code,en,zh])=>'<span>'+(code==='mouse'?'<svg><use href="#mouse"/></svg>':code.split(' ').map(k=>'<kbd>'+k+'</kbd>').join(''))+txt(en,zh)+'</span>').join('')
   }
   function bindInput(){
@@ -699,7 +703,7 @@ async function boot(){
       const legend=txt('Open map (M) · Gold arrow shows facing, blue fan shows view, red marks barriers','打开地图 (M) · 金箭头指示角色朝向，蓝扇面指示镜头方向，红色表示封锁')
       $('minimap').title=legend
       $('minimap').setAttribute('aria-label',legend)
-      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap once in the overview to show the floor, then tap a room to tour without saving. Untick map teleport for directions. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. Click a room in the overview to show its floor, then click a room to tour without saving. Untick it for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
+      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap once in the overview to show the floor, then tap a room to tour without saving. Untick map teleport for directions. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Tap Shift to switch between walking and running. Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. Click a room in the overview to show its floor, then click a room to tour without saving. Untick it for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','轻按 Shift 切换行走和奔跑。拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
       $('help').prepend(legend+txt('. Teal arrows lead up, orange arrows lead down. The double arrow marks a lift. ','。青色向上，橙色向下，双箭头标记升降梯。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
@@ -941,7 +945,8 @@ async function boot(){
     $('still').onclick=still
     $('language').onclick=()=>{cn=!cn;localize()}
     $('fire').onclick=switchLight
-    $('run').onclick=()=>{sprint=!sprint;$('run').setAttribute('aria-pressed',String(sprint))}
+    // The touch button has always selected one pace for walking and flying.
+    $('run').onclick=()=>{sprint=touchSprint=!(view==='free'?touchSprint:sprint);syncSprint()}
     for(const id of ['up','down']){
       const code=id==='up'?'KeyE':'KeyQ'
       $(id).onpointerdown=e=>{$(id).setPointerCapture(e.pointerId);held.add(code)}
@@ -956,7 +961,15 @@ async function boot(){
       key.shadow.intensity=reflection.disabled?0:.66
       draw(0)
     }
+    const paceTapAllowed=e=>view==='walk'&&!ride&&!duel.active&&!paused()&&!document.hidden&&
+      !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&!e.target.isContentEditable&&
+      !e.target.closest?.('input,textarea,select,[role="textbox"]')
     window.addEventListener('keydown',e=>{
+      // A Shift shortcut (e.g. fullscreen or reverse Tab) is not a pace tap.
+      // Allow movement keys during the press so changing pace never interrupts a stride.
+      if(view==='walk'&&e.shiftKey&&!isShift(e.code)&&!/^Key[WASD]$|^Arrow/.test(e.code)){
+        held.delete('ShiftLeft');held.delete('ShiftRight')
+      }
       if(e.ctrlKey||e.metaKey||e.altKey||ride)return
       if(e.code==='KeyU'){
         e.preventDefault()
@@ -991,9 +1004,13 @@ async function boot(){
       }}
       if(command[e.code]){command[e.code]();e.preventDefault();return}
       if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()
+      if(view==='walk'&&isShift(e.code)&&!paceTapAllowed(e))return
       held.add(e.code)
     })
-    window.addEventListener('keyup',e=>held.delete(e.code))
+    window.addEventListener('keyup',e=>{
+      // A matching down/up completes one tap; blur, dialogs and view changes clear held.
+      if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
+    })
     window.addEventListener('blur',release)
     document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);last=performance.now()})
     const arena=$('battle')

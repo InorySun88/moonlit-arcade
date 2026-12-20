@@ -242,6 +242,37 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,pract
     assert.deepEqual([b.sun,G.actorAtk(s)],[0,200])
   }
   {
+    const {s,b,hand:[stored,amp]}=setup([sunStrike,double],0,0,70)
+    cast(s,stored)
+    const [firstTurn,originalEnemyAction]=[b.turn,G.katana.enemyAction]
+    const observed=[]
+    G.katana.enemyAction=(state,act)=>{
+      if(state===s)observed.push([b.turn,b.sun,b.moon,G.combos.sunlit(b),G.combos.moonlit(b),b.shadowDouble,G.actorAtk(s),b.block])
+      return originalEnemyAction(state,act)
+    }
+    try{
+      for(let i=0;i<3;i++){
+        b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn
+        if(!i)cast(s,amp);else b.shadowDouble=true
+        assert(G.combos.sunlit(b)&&G.combos.moonlit(b)&&b.shadowDouble)
+        assert.equal(G.actorAtk(s),170)
+        b.block=0
+        if(i===2){
+          // The last player-owned turn_end effect must still benefit from 蓄阳.
+          s.souls.gray.gray_blood=1;s.graySlots=['gray_blood']
+          b.cardData.gray_blood={id:'gray_blood',kind:'gray',triggers:[{on:'turn_end',effects:[{op:'shield',ratio:1}]}]}
+        }
+        const at=observed.length
+        b.heat=25;b.atb=b.enemies[b.enemyIndex].atb=1000
+        assert(G.dispatch(s,{type:'endTurn'}).ok)
+        assert(observed.length>at,'An actual enemy action must have occurred before the next turn')
+        assert.deepEqual(observed[at],[firstTurn+i,100,100,false,false,false,i===2?100:170,i===2?170:0])
+        assert.equal(b.turn,firstTurn+i+1)
+        assert.equal(G.actorAtk(s),i===2?100:170)
+      }
+    }finally{G.katana.enemyAction=originalEnemyAction}
+  }
+  {
     const {s,b,hand:[stored,amp,starter,wheel]}=setup([sunStrike,double,dawn,sunwheel],0,0,100)
     cast(s,stored)
     assert(!G.combos.sunlit(b)&&!b.sun)

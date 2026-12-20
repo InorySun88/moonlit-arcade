@@ -1020,8 +1020,8 @@ async function boot(){
     const preview=()=>view==='free'||!!tour||view==='title'||direct.checked
     function go(area,pos,facing,name){
       const visit=chart.open&&preview()
-      const walking=chart.open&&!visit&&(map.chapel||area.chapel)
-      const reason=visit?'':trip.travelReason(area.area.id,pos)||(walking?'礼拜堂请沿路标步行或从相连的门通过':'')
+      const walking=chart.open&&(map.chapel||area.chapel?'礼拜堂':map.vintage||area.vintage?'北窖':'')
+      const reason=visit?'':trip.travelReason(area.area.id,pos)||(walking?walking+'请沿路标步行或从相连的门通过':'')
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
         if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower){

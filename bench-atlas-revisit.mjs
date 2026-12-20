@@ -218,6 +218,33 @@ try{
       check(!walk.tour&&$('leaveTour').hidden&&walk.player.x===saved[2]&&walk.player.z===saved[3],'exit tour restores walking position')
       return frames
     }
+    // Stage only the two map interactions. The live boss and the walk use check-cellar-journey.
+    window.cellarWalk=mode=>{
+      const {trip,live}=makeGame('head',mode,true)
+      if(mode==='challenge')trip.state.bosses['0:43']=true
+      const gate=trip.map.curtain.sluice
+      live.stage(gate.trigger)
+      if(!trip.interact().ok||!gate.open)throw Error('Cellar gate')
+      live.pass()
+      const area=trip.map,entry=trip.passage().cell,rest=area.zones.get(106).center
+      live.stage(rest)
+      launch.click()
+      if($('direct').checked)throw Error('Cellar should default to walk')
+      // Even a previously visited cell is a waypoint when map teleport is off.
+      $('routes').querySelector('button').click()
+      const {player,trail}=live.read()
+      if($('chart').open||player.x!==rest.x||player.z!==rest.z||trip.state.node!==106||
+        trail?.target!==entry||!trail.tree.get(rest)?.to)throw Error('Visited cellar room must give directions')
+      live.stage(entry)
+      launch.click()
+      $('regions').querySelector('[data-region="0"]').click()
+      const back=trip.area(0).ports.findIndex(p=>p.to===9)
+      $('routes').querySelectorAll('button')[back].click()
+      if(!$('chart').open||trip.map!==area||!$('mapNote').textContent.includes('北窖'))throw Error('Map used an open cellar gate')
+      $('chart').close()
+      live.pass()
+      if(trip.state.zone!==0||trip.state.node!==527)throw Error('Could not walk back through 527')
+    }
     window.openTouch=(version,id)=>{setup(version,id);open();locate(0);open()}
     window.chosen=()=>choice
     window.sample=(version,id)=>{
@@ -239,7 +266,8 @@ try{
     const actual=await page.evaluate(([mode,en])=>[window.realChapel('base',mode,en),window.realChapel('head',mode,en)],[mode,en])
     assert.deepEqual(actual[0],actual[1],'production handler / Chapel route parity '+[mode,en])
   }
-  console.log('Chapel and cellar: 20 individual flag flips and reversals; four real-handler cases (two modes × two locales)')
+  for(const mode of ['all-cards','challenge'])await page.evaluate(mode=>window.cellarWalk(mode),mode)
+  console.log('Chapel and cellar: 20 flag flips and reversals, four Chapel routes and both cellar walk modes')
   let steps=0
   for(const id of await page.evaluate(()=>window.ids))steps+=await page.evaluate(id=>window.check(id),id)
   for(const id of [0,2]){

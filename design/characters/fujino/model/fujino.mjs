@@ -261,10 +261,10 @@ function assemble(){
 }
 const sword=new T.Group()
 sword.name='Lionheart'
-export function build(){
+export function build({writeMetal=true}={}){
   portrait();spectacles();coiffure();wisteria();body();choker();arms();sleeveLeft();vambrace();legs();dress();obi()
   greatsword()
-  saveSculta()
+  if(writeMetal)saveSculta()
   assemble()
   scene.updateMatrixWorld(true)
   return {scene,paint,bones,baseline:triangles,animations:motion()}

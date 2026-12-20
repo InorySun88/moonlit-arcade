@@ -443,29 +443,23 @@ function avenue(newRun,slot){
     run.leave()
     assert(run.enter(point(column(lane===6?4:lane+1)),0).ok&&!run.state.battle)
   }
-  // Simulate an old live slot with an obsolete tower position and gate mask.
+  // An old tower layout must not load, grant progress or rewrite either slot.
   enter(m.zones.get(67).shrine)
   const rest=j.interact()
   assert(rest.rest&&rest.prayer)
-  const raw=JSON.parse(store[slot])
+  const current=store[slot],raw=JSON.parse(current)
   delete raw.avenueRevision
   raw.place.x=9999
   raw.state.lv=24
-  raw.state.gold=1177
-  raw.state.cleared['1:63']=true
-  raw.state.cleared['1:301']=true
   store[slot]=JSON.stringify(raw)
-  const before=store[slot],migrated=reload()
-  assert.equal(store[slot+'.backup'],before)
-  assert.deepEqual(migrated.place,birth)
-  assert.deepEqual([migrated.state.zone,migrated.state.node,migrated.state.lv,migrated.state.gold],[0,0,24,1177])
-  assert.deepEqual(JSON.parse(JSON.stringify(migrated.state.items)),raw.state.items)
-  assert(migrated.state.cleared['1:63']&&!migrated.state.cleared['1:301'])
-  assert(!migrated.state.roomExploration.avenueGates)
-  assert(JSON.parse(store[slot]).avenueRevision)
-  const newPlace=point(migrated.map.curtain.gate.trigger)
-  migrated.enter(newPlace,.4)
-  assert.deepEqual(reload().place,{...newPlace,yaw:.4})
+  const before=store[slot],backup=store[slot+'.backup'],blocked=newRun(82,store)
+  assert(blocked.incompatible&&!blocked.saved)
+  assert.deepEqual(blocked.place,birth)
+  assert.equal(blocked.state.lv,1)
+  assert.equal(store[slot],before)
+  assert.equal(store[slot+'.backup'],backup)
+  store[slot]=current
+  assert.deepEqual(reload().place,JSON.parse(current).place)
 }
 function checkpoint(newRun){
   const store=memory(),j=newRun(16,store)

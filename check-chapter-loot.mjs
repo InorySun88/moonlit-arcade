@@ -32,7 +32,10 @@ for(const seed of [14,221,4027]){
   const memory=store(),run=newRun(seed,memory),s=run.state
   assert(active(s))
   assert.equal(s.lv,1)
-  assert.equal(gear(s).templateId,'corridor_weapon')
+  assert(run.awakening&&!gear(s))
+  run.begin()
+  assert.equal(gear(s).templateId,'solo_katana_01')
+  assert.equal(gear(s.checkpoint).templateId,'solo_katana_01')
   assert.deepEqual(s.souls.red,starting)
   assert.deepEqual(s.deck,starter)
   assert(s.deck.every(id=>catalog.cards[id].tier==='基础'&&catalog.cards[id].schoolId==='oboro'))
@@ -66,7 +69,6 @@ for(const seed of [14,221,4027]){
     assert(G.arsenal.legal(s,[...s.deck.slice(1),d.id],'katana'),d.id)
   }
 
-  run.begin()
   const reachable=wallDirections(run.map,where(run)),receipts=[]
   for(const [key,cache] of Object.entries(caches)){
     const [room,explicit]=key.split(':').map(Number)

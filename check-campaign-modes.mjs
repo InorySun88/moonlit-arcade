@@ -12,7 +12,7 @@ const read=file=>fs.readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 const box=vm.createContext({console,structuredClone})
 for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(src),box,{filename:src})
 globalThis.SoulGame=box.SoulGame
-const {createJourney,slot,saveSlot,hasSave,eraseSave}=await import('./dist/rpg.js')
+const {G,createJourney,slot,saveSlot,hasSave,eraseSave}=await import('./dist/rpg.js')
 const world=JSON.parse(read('rules/world-map.json')),data=JSON.parse(read('area.json'))
 const challenge='challenge',all='all-cards',other=saveSlot(challenge)
 assert.equal(saveSlot(all),slot)
@@ -20,109 +20,100 @@ assert.notEqual(other,slot)
 const memory=new Map()
 const storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}
 const run=(mode,seed=221)=>createJourney(world,buildMap(data),storage,seed,mode)
+const blade='solo_katana_01',rust='corridor_weapon'
+assert.equal(G.gearTemplate(0,'weapon').id,blade)
+assert(!G.getContent().equipment[rust])
+function equipped(s){
+  for(const at of [s,s.checkpoint]){
+    assert.equal(at.items.filter(g=>g.templateId===blade).length,1)
+    assert.equal(at.items.find(g=>g.uid===at.equipment.weapon).templateId,blade)
+  }
+}
 function rest(j,id,yaw){
   const tile=j.map.zones.get(id).cells[0]
   j.enter({x:tile.x,y:tile.h,z:tile.z},yaw)
   assert.match(j.prompt(),/祈祷/)
   assert(j.interact().rest)
 }
-const legacy=run()
-legacy.begin();rest(legacy,0,.15)
-const old=memory.get(slot)
-assert.equal(JSON.parse(old).state.campaignMode,undefined)
-storage.setItem(slot+'.backup',old)
+const fresh=run()
+assert(!fresh.incompatible&&!fresh.saved)
+fresh.begin();rest(fresh,0,.15)
+const allSave=memory.get(slot)
+assert.equal(JSON.parse(allSave).state.campaignMode,undefined)
+storage.setItem(slot+'.backup',allSave)
 const limited=run(challenge,421)
-assert(!limited.saved)
+assert(!limited.saved&&!limited.incompatible)
 assert.equal(limited.state.campaignMode,challenge)
 limited.begin()
-assert.equal(memory.get(slot),old)
+assert.equal(memory.get(slot),allSave)
 const first=memory.get(other)
 assert(first)
 rest(limited,0,.45)
-assert.equal(memory.get(slot),old)
+assert.equal(memory.get(slot),allSave)
 const current=memory.get(other)
 assert.notEqual(first,current)
-assert.equal(JSON.parse(old).state.checkpoint.node,0)
+assert.equal(JSON.parse(allSave).state.checkpoint.node,0)
 assert.equal(JSON.parse(current).state.checkpoint.node,0)
-assert.equal(JSON.parse(old).checkpoint.yaw,.15)
+assert.equal(JSON.parse(allSave).checkpoint.yaw,.15)
 assert.equal(JSON.parse(current).checkpoint.yaw,.45)
 const restoredAll=run(all),restoredLimited=run(challenge)
 assert(restoredAll.saved&&restoredLimited.saved)
-assert.deepEqual(restoredAll.place,JSON.parse(old).place)
+assert(!restoredAll.awakening&&!restoredLimited.awakening&&!restoredAll.incompatible&&!restoredLimited.incompatible)
+equipped(restoredAll.state)
+equipped(restoredLimited.state)
+assert.deepEqual(restoredAll.place,JSON.parse(allSave).place)
 assert.deepEqual(restoredLimited.place,JSON.parse(current).place)
 assert.equal(restoredAll.state.campaignMode,undefined)
 assert.equal(restoredLimited.state.campaignMode,challenge)
 assert.equal(restoredLimited.state.checkpoint.campaignMode,challenge)
 
-// The same old doorway and the shrine behind it now stand on separate
-// floors. Migrate both positions once without transferring retired locks.
-for(const [key,mode,raw] of [[slot,all,old],[other,challenge,current]]){
-  const j=run(mode)
-  j.begin()
-  rest(j,18,.7)
-  j.enter(j.map.zones.get(84).cells[0],.2)
-  const v1=JSON.parse(memory.get(key))
-  v1.wallRevision=1
-  v1.place={x:-7.6,y:0,z:-266,yaw:.2}
-  v1.checkpoint={x:0,y:0,z:-266,yaw:.7}
-  for(const s of [v1.state,v1.state.checkpoint])s.roomExploration.outerWall=65536|131072|4096
-  const backup=key+'.backup',savedBackup=memory.get(backup)
-  memory.set(key,JSON.stringify(v1))
-  const moved=run(mode),p=moved.begin(),w=moved.map.curtain
-  assert(moved.saved&&!moved.error&&w.postern.open&&!w.outer.open&&!w.cooper.open)
-  assert.equal(moved.map.at(p.x,p.z,p.y),moved.map.zones.get(84).cells[0])
-  const {checkpoint,wallRevision}=JSON.parse(memory.get(key))
-  assert.equal(wallRevision,2)
-  assert.equal(moved.map.at(checkpoint.x,checkpoint.z,checkpoint.y),moved.map.zones.get(18).cells[0])
-  assert.deepEqual([p.yaw,checkpoint.yaw],[.2,.7])
-  memory.set(key,raw)
-  if(!savedBackup)memory.delete(backup)
-}
-
-// Both profiles may have been anywhere in the castle. Older files have
-// no wall revision, and both live and checkpoint coordinates are obsolete.
-for(const [key,mode,raw] of [[slot,all,old],[other,challenge,current]]){
-  const data=JSON.parse(raw)
-  delete data.wallRevision
-  data.place={x:0,y:134.4,z:19,yaw:1}
-  data.checkpoint={x:100,y:-30,z:20,yaw:1}
-  data.receipt={outcome:'lose'}
-  for(const s of [data.state,data.state.checkpoint]){
-    Object.assign(s,{zone:1,node:34,safe:false,battle:{zone:1},gameOver:true,hp:0})
-    s.visited['0:304']=s.visited['1:34']=true
-    s.roomExploration.outerWall=4|1024|16
-    s.worldState.flowPending={zone:1,node:34}
+// Neither an old live state nor just an old checkpoint may enter the decoder.
+const oldKeys={}
+for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
+  assert.equal(JSON.parse(raw).wallRevision,2)
+  for(const variant of ['live','checkpoint','wall']){
+    const data=JSON.parse(raw)
+    const at=variant==='checkpoint'?data.state.checkpoint:data.state
+    if(variant==='wall')data.wallRevision=1
+    else at.storySaveVersion=10
+    at.lv=37
+    at.worldState.flags.awakening_read=true
+    const before=JSON.stringify(data)
+    memory.set(key,before)
+    const blocked=run(mode)
+    assert(blocked.incompatible&&!blocked.saved&&blocked.awakening&&!blocked.active)
+    assert.equal(blocked.state.lv,1)
+    assert.deepEqual(blocked.place,birth)
+    blocked.save()
+    assert.equal(memory.get(key),before)
+    if(variant==='live')oldKeys[key.replace('.v4','.v3')]=before
   }
-  const prior=JSON.stringify(data),backup=key+'.backup',savedBackup=memory.get(backup)
-  memory.set(key,prior)
-  const journey=run(mode)
-  assert(journey.saved&&!journey.error)
-  assert.equal(memory.get(key),prior)
-  assert.deepEqual(journey.begin(),birth)
-  assert.equal(memory.get(backup),savedBackup??prior)
-  const now=JSON.parse(memory.get(key))
-  assert.deepEqual(now.checkpoint,birth)
-  assert.equal(now.receipt,null)
-  assert.equal(now.wallRevision,2)
-  assert.deepEqual(now.state.items,data.state.items)
-  assert.deepEqual(now.state.souls,data.state.souls)
-  for(const s of [now.state,now.state.checkpoint]){
-    assert.equal(s.zone,0)
-    assert.equal(s.node,0)
-    assert(s.hp>0&&!s.gameOver&&!s.battle&&s.safe)
-    assert(!s.visited['0:304']&&s.visited['1:34'])
-    assert.equal(s.roomExploration.outerWall,4|1024)
-    assert(!s.worldState.flowPending)
-  }
-  rest(journey,33,.65)
-  assert.equal(run(mode).state.node,33,'new saves must not migrate again')
   memory.set(key,raw)
-  if(!savedBackup)memory.delete(backup)
+  // The live journey can cross the felled tree while its earlier checkpoint cannot.
+  const journey=run(mode),tree=journey.map.curtain.tree
+  const point=t=>({x:t.x,y:t.h,z:t.z})
+  journey.begin()
+  journey.enter(point(tree.trigger),0)
+  assert(journey.interact().cut)
+  const log=journey.map.zones.get(85).cells.find(t=>t.log)
+  journey.enter(point(log),.2)
+  journey.save(point(log),.2)
+  const resumed=run(mode)
+  assert(resumed.saved&&resumed.map.curtain.tree.open)
+  assert.deepEqual(resumed.place,{...point(log),yaw:.2})
+  const unsafe=JSON.parse(memory.get(key))
+  unsafe.state.checkpoint.node=log.id
+  unsafe.checkpoint=unsafe.place
+  const invalid=JSON.stringify(unsafe)
+  memory.set(key,invalid)
+  assert(!run(mode).saved)
+  assert.equal(memory.get(key),invalid)
+  memory.set(key,raw)
 }
 
 // Refuse a manually misplaced valid payload rather than claiming it as the
 // other profile. The original payload remains where it was before the load.
-for(const [key,payload,mode] of [[other,old,challenge],[slot,current,all]]){
+for(const [key,payload,mode] of [[other,allSave,challenge],[slot,current,all]]){
   const proper=memory.get(key)
   storage.setItem(key,payload)
   const crossed=run(mode)
@@ -134,12 +125,37 @@ for(const [key,payload,mode] of [[other,old,challenge],[slot,current,all]]){
 storage.setItem(other+'.backup',current)
 eraseSave(storage,challenge)
 assert(!hasSave(storage,challenge)&&hasSave(storage,all))
-assert.equal(memory.get(slot),old)
-assert.equal(memory.get(slot+'.backup'),old)
+assert.equal(memory.get(slot),allSave)
+assert.equal(memory.get(slot+'.backup'),allSave)
 limited.save() // Stale open run may not recreate the deleted slot.
 assert(!hasSave(storage,challenge))
 assert(!run(challenge).saved)
-console.log('Campaign saves: legacy slot, independent profile/backup/checkpoint, wrong-slot isolation, deletion and stale tab passed.')
+
+// Starting over uses a separate generation. No legacy bytes, backups, settings
+// or saves belonging to the other mode may change.
+memory.clear()
+const v3='eclipse.moonlit.rpg.v3'
+assert.notEqual(slot,v3)
+memory.set(v3+'.backup','backup only')
+assert(run(all).incompatible&&!run(challenge).incompatible)
+Object.assign(oldKeys,{[v3+'.backup']:'backup only',[v3+'.challenge.backup']:'challenge backup','eclipse.moonlit.camera.distance':'2.1'})
+for(const [k,v] of Object.entries(oldKeys))memory.set(k,v)
+for(const mode of [all,challenge]){
+  const j=run(mode),before=new Map(memory)
+  assert(j.incompatible&&!j.saved&&!j.active&&j.awakening)
+  j.save()
+  assert.deepEqual(memory,before)
+  j.begin()
+  j.begin()
+  equipped(j.state)
+  rest(j,0,.33)
+  const resumed=run(mode)
+  assert(resumed.saved&&!resumed.incompatible&&!resumed.awakening)
+  assert.equal(resumed.place.yaw,.33)
+  equipped(resumed.state)
+  for(const [key,value] of before)assert.equal(memory.get(key),value)
+}
+console.log('Campaign saves: incompatible live or checkpoint, explicit fresh game, independent profiles, backups and stale tabs passed.')
 
 if(process.argv.includes('--browser')){
   const {default:http}=await import('node:http')
@@ -161,7 +177,7 @@ if(process.argv.includes('--browser')){
   let browser
   try{
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']})
-    const page=await browser.newPage({viewport:{width:320,height:568},isMobile:true,hasTouch:true,reducedMotion:'reduce',deviceScaleFactor:1})
+    const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,reducedMotion:'reduce',deviceScaleFactor:1})
     page.setDefaultNavigationTimeout(150_000)
     // Keep the actual game boot, first rendered frame, and all UI/persistence
     // handlers. The headless software GPU need not continually draw the idle scene.
@@ -179,11 +195,28 @@ if(process.argv.includes('--browser')){
     await page.goto(url+'/',{waitUntil:'domcontentloaded'});await ready()
     assert.equal(await page.locator('#modeAll').getAttribute('aria-current'),'true')
     assert.match(await play(),/扮演银绫/)
+    assert.equal(await modeDetail(),'完整卡库 · 独立存档')
+    await page.evaluate(values=>{
+      for(const [k,v] of Object.entries(values))localStorage.setItem(k,v)
+    },oldKeys)
+    await page.reload({waitUntil:'domcontentloaded'});await ready()
+    const warning='此存档与新版不兼容，请开始新游戏。'
+    assert.match(await play(),/开始新游戏/)
+    assert.equal(await modeDetail(),warning)
+    const opening=page.locator('#awakening')
+    for(const key of ['w','v','v'])await page.keyboard.press(key)
+    assert(!await opening.isVisible())
+    assert.equal(await readSave(slot),null)
     await page.locator('#play').tap()
+    assert.equal(await opening.getAttribute('data-shot'),'rescue')
+    assert.equal(await readSave(slot),null)
+    await opening.locator('.skip').tap()
     await page.waitForFunction(k=>localStorage.getItem(k)!=null,slot)
+    equipped(JSON.parse(await readSave(slot)).state)
     assert.equal(await readSave(other),null)
     await page.reload({waitUntil:'domcontentloaded'});await ready()
     assert.match(await play(),/继续冒险/)
+    assert.equal(await modeDetail(),'完整卡库 · 独立存档')
     await page.locator('#language').tap()
     // Real native link hit-testing and keyboard activation on the same title.
     const select=page.locator('#modeChallenge')
@@ -192,19 +225,35 @@ if(process.argv.includes('--browser')){
     await select.press('Enter')
     await page.waitForURL('**/?mode=challenge&lang=en');await ready()
     assert.equal(await select.getAttribute('aria-current'),'true')
-    assert.match(await play(),/Enter as Yinling/)
-    assert.equal(await modeDetail(),'Start with Oboro · separate save')
+    assert.match(await play(),/New game/)
+    assert.equal(await modeDetail(),'Incompatible save. Please start a new game.')
     await page.locator('#language').tap()
-    assert.equal(await modeDetail(),'胧月流起步 · 独立存档')
+    assert.equal(await modeDetail(),warning)
     await page.locator('#language').tap()
-    assert.equal(await modeDetail(),'Start with Oboro · separate save')
     const original=await readSave(slot)
     await page.locator('#play').tap()
+    for(let i=0;i<13;i++){
+      assert.equal(await readSave(other),null)
+      if(i===5)assert.equal(await opening.getAttribute('data-shot'),'carry')
+      await opening.locator('.advance').tap()
+    }
+    assert.equal(await opening.getAttribute('data-shot'),'lesson')
+    equipped(JSON.parse(await readSave(other)).state)
+    const topics=opening.locator('.topics button')
+    assert.deepEqual(await topics.allTextContents(),['Gear','Explore','Map','Deck','Battle','Save'])
+    for(const topic of await topics.all()){
+      await topic.tap()
+      assert.equal(await topic.getAttribute('aria-pressed'),'true')
+    }
+    await opening.locator('.skip').tap()
+    assert(!await opening.isVisible())
     await page.waitForFunction(k=>localStorage.getItem(k)!=null,other)
+    equipped(JSON.parse(await readSave(other)).state)
     assert.equal(JSON.parse(await readSave(other)).state.campaignMode,'challenge')
     assert.equal(await readSave(slot),original)
     await page.reload({waitUntil:'domcontentloaded'});await ready()
     assert.match(await play(),/Continue/)
+    assert.equal(await modeDetail(),'Start with Oboro · separate save')
     await page.locator('#configBtn').tap()
     await page.locator('#manageSave').tap()
     await page.waitForURL('**/save/?mode=challenge&lang=en')
@@ -217,15 +266,26 @@ if(process.argv.includes('--browser')){
     // Old bookmarks still select the same slot and language without erasing anything.
     await page.goto(url+'/?mode=challenge&lang=en&save=manage',{waitUntil:'domcontentloaded'})
     await page.waitForURL('**/save/?mode=challenge&lang=en')
-    assert.match(await page.locator('#saveTitle').innerText(),/^Challenge · No save/)
+    assert.match(await page.locator('#saveTitle').innerText(),/^Challenge · Incompatible save/)
+    assert(await page.locator('#eraseSave').isHidden())
     assert.equal(await readSave(slot),original)
     await page.locator('#keepSave').tap()
     await page.waitForURL('**/?mode=challenge&lang=en');await ready()
-    assert.match(await play(),/Enter as Yinling/)
+    assert.match(await play(),/New game/)
+    await page.locator('#play').tap()
+    await page.keyboard.press('Escape')
+    assert(!await opening.isVisible())
+    equipped(JSON.parse(await readSave(other)).state)
+    await page.reload({waitUntil:'domcontentloaded'});await ready()
+    assert.match(await play(),/Continue/)
+    const challengeSave=await readSave(other)
     await page.locator('#modeAll').tap()
     await page.waitForURL('**/?lang=en');await ready()
     assert.match(await play(),/Continue/)
-    console.log('320×568 Chromium: both title paths, English and Chinese, keyboard mode selection, start and resume independently, scoped management and deletion.')
+    assert.equal(await readSave(slot),original)
+    assert.equal(await readSave(other),challengeSave)
+    for(const [k,v] of Object.entries(oldKeys))assert(await readSave(k)===v,k+' changed')
+    console.log('844×390 Chromium: incompatible saves preserved, both profiles, accept, skip, Esc, six lessons and scoped deletion.')
   }finally{
     await browser?.close()
     await new Promise(ok=>server.close(ok))

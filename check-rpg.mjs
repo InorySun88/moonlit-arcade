@@ -54,6 +54,7 @@ const scripts=[...input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"
 assert.equal(scripts.length,13)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
 const forks={
+  'rules/equipment-designs.js':'5b63f79988f7d4d67c0e22653288b5596b323d4452409230a36d0bdb212a9e4d',
   'rules/world-runtime.js':'75da664f5df125ff26375cce233d3797623b0ba7f9345141f4a09175ea72b93f',
   'rules/room-exploration.js':'1247531cccca84453e0a59bec65045405a711f786a3aa7a47dd1995897c3eec9',
   'rules/world-rules.js':'5dee514defaea379adba5728615194b979602532d40a8b9ad804b47723f5ebfd',
@@ -176,7 +177,8 @@ assert(s.battle.heat>0&&s.battle.hp<186*5)
 assert.equal(newRun().state.battle.hp,s.battle.hp)
 assert.equal(newRun().state.battle.roomBossId,null)
 for(let i=0;s.battle&&i<18;i++)assert(act('auto').ok)
-assert(j.receipt.xp>0&&j.receipt.gold>0&&j.receipt.items[0].name)
+assert(j.receipt.xp>0&&j.receipt.gold>0&&j.receipt.items.every(g=>g.name&&g.templateId!=='solo_katana_01'))
+assert.equal(s.items.filter(g=>g.templateId==='solo_katana_01').length,1)
 assert.equal(newRun().receipt.monster,'焰心火妖')
 assert(!s.relics.includes('月影钥匙')&&!s.bossCopies.boss_lord_0)
 j.leave()

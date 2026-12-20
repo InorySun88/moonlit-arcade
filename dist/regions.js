@@ -71,11 +71,24 @@ export function roomLabel(region,r,toward){
 export const foxHall={id:83,name:'绯月别殿',x:0,y:38,width:2,height:1,type:'隐藏Boss',
   upper:3,secretIndex:3,legacyGate:false,gateRelic:'月影钥匙'}
 
+// The shared 2D map still contains the raven's handle puzzle and retired starter.
+// Exclude it before validating equipment references, without changing the source map.
+export function chapelStart(world){
+  const [wall,...rest]=world.zones,rooms=wall.rooms.slice()
+  rooms[0]={...rooms[0],events:[]}
+  return {...world,zones:[{...wall,rooms},...rest]}
+}
 // Keep campaign IDs and rewards. The physical plan owns all passageways
 // beyond the avenue, including any seam between two separate scenes.
 export function upperGalleries(world,entry,north,chapel){
   world.zones[0].name=regions[0].name
   const outer=world.zones[0].rooms
+  // Keep the altar's once-only encounter, without the old choice or second sword.
+  const guard=outer[1].events.find(e=>e.id==='encounter_early_flow_guard')
+  delete guard.condition
+  delete guard.onVictory
+  guard.trigger='cell_enter'
+  outer[1].events=[guard]
   // Preserve numbered story and gear events, including their sparse cell IDs.
   // Rebuild physical links instead of inheriting the old stair tower's routes.
   for(const r of outer)if(!entry.zones.has(r.id))r.deleted=true

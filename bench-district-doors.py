@@ -127,7 +127,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),Server) as srv,sync_playwright() as pw:
  def frame(dt=1/30):return p.evaluate('d=>qa.frame(d)',dt)
  def snap():return p.evaluate('qa.fingerprint()')
  def key(d,k):p.evaluate('([d,k])=>qa.key(d,k)',[d,k])
- load();assert p.evaluate('localStorage.getItem("eclipse.moonlit.rpg.v3")') is None
+ load();assert p.evaluate('Object.keys(localStorage).some(k=>k.startsWith("eclipse.moonlit.rpg.v"))') is False
  click('play');at=status()['p'];key('keydown','KeyW');r=frame();key('keyup','KeyW');assert r['area']==0 and r['view']=='walk' and not r['tour'] and r['p']!=at
  line({'fresh':r,'coldFreshNavigationToFrame':p.evaluate('performance.now()'),'version':b.version})
  start,dest={'sky':(6,7),'ball':(4,7)}[scene]

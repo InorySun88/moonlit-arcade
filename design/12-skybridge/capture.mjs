@@ -196,7 +196,7 @@ async function capture(mode,bench){
     assert(url.startsWith('data:image/webp;base64,'))
     fs.writeFileSync(folder(mode+'/'+id+'.webp'),Buffer.from(url.split(',')[1],'base64'))
   }
-  if(mode==='tour'||bench)assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('eclipse.moonlit.rpg.v3')).length),0)
+  if(mode==='tour'||bench)assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('eclipse.moonlit.rpg.v')).length),0)
   await page.close()
   if(bench){
     times.sort((a,b)=>a-b)

@@ -1,12 +1,12 @@
 # 闯关档：外墙的胧月流 / Outer Wall, Oboro
 
-**全卡档 / All Cards** is the original game, including the original untagged save key, backup, library, enemies, mastery, loot and checkpoints. **闯关档 / Challenge** is a separate save. Continue and delete act only on the selected mode. An untagged legacy game is never auto-converted or stripped. The two-mode choice is on the actual title page, not a debug URL.
+**全卡档 / All Cards** and **闯关档 / Challenge** have separate v4 saves. Each mode starts with Fujino at the Chapel of the Fallen Bell. If only an older save or backup exists, the title explains the incompatibility and offers New game. Older data stays in place. Continue and delete apply only to the selected v4 slot. Resuming skips the opening.
 
 ## What the player earns
 
 The episode ends with **绯月, lord_0 in room 43**. Before that victory, both entrances to the Avenue are locked. The sluice at 527 opens a two-way passage to the Scarlet Cellar (03). Entering the cellar keeps all first-chapter weapon restrictions active. Only 太刀 can be equipped. Direct links, random links, the level-five reset, mirror's swap techniques, temporary grants, purchases, forge, presets, loans and weapon mastery all obey the same boundary. The post-clear campaign keeps what was earned; it doesn't import All Cards. Finding a new weapon family gives a usable initial deck for that family.
 
-The Lv1 starter is **初太刀 ×14** (reliable five-form basic), **漩涡 ×3** (simple multi-hit attack), **胧步 ×3** (cooling/dodge/draw). All three have the catalog's 基础 tier. This is exactly the native 20-card minimum; no finisher, counter, transfer or mastery card is pre-granted. The rusty story katana and starting clothing remain.
+The Lv1 starter is **初太刀 ×14** (reliable five-form basic), **漩涡 ×3** (simple multi-hit attack), **胧步 ×3** (cooling/dodge/draw). All three have the catalog's 基础 tier. This is exactly the native 20-card minimum; no finisher, counter, transfer or mastery card is pre-granted. Fujino gives Yinling 流泉 at the end of the story, including when skipped. Yinling equips it before the first checkpoint. The Candle Altar encounter no longer awards a second sword. The first mastery lesson is 漩涡. Challenge starts with three copies, so this reward yields a soul crystal for the first upgrade.
 
 | Physical room/cell | Permanent moves, three copies of each | Gear |
 |---|---|---|
@@ -45,5 +45,5 @@ The validation seeds use 1400009 + 104729 × index, plus 700001 for the collecti
 
 - [All 120 receipts](qa/chapter-one-autoplay.ndjson.gz) contain the seeds, routes, movement, loadouts, battles and outcomes. `npm run chapter:checks` checks the map, saves, catalog, loot and these receipts. Intentional wrong-slot tests log a mode mismatch.
 - `node check-chapter-balance.mjs run ./my-receipts.ndjson.gz` regenerates all runs with the real campaign. `node check-chapter-run.mjs completion tune 0 1 --witness` reproduces both exits after winning.
-- The original All Cards [catalog, ownership, 52 formations and lord](qa/chapter-one-all-cards-main.json) remain the reference. Position-dependent [save snapshots](qa/chapter-one-outer-wall.json) track the new starting point and save envelope.
+- The [original All Cards reference](qa/chapter-one-all-cards-main.json) still covers all 52 formations and the lord. The [outer wall reference](qa/chapter-one-outer-wall.json) covers the chapel opening, inventory, catalog and five save snapshots.
 - See [first-area acceptance](01-outer-wall/acceptance.md) for the browser and whole-castle checks.

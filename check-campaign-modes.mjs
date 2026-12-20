@@ -17,9 +17,9 @@ const world=JSON.parse(read('rules/world-map.json')),data=JSON.parse(read('area.
 const challenge='challenge',all='all-cards',other=saveSlot(challenge)
 assert.equal(saveSlot(all),slot)
 assert.notEqual(other,slot)
-const memory=new Map()
-const storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}
-const run=(mode,seed=221)=>createJourney(world,buildMap(data),storage,seed,mode)
+const memory=new Map(),writes=[]
+const storage={getItem:k=>memory.get(k)??null,setItem(k,v){writes.push(k);memory.set(k,v)},removeItem(k){writes.push(k);memory.delete(k)}}
+const run=(mode,seed=221,store=storage)=>createJourney(world,buildMap(data),store,seed,mode)
 const blade='solo_katana_01',rust='corridor_weapon'
 assert.equal(G.gearTemplate(0,'weapon').id,blade)
 assert(!G.getContent().equipment[rust])
@@ -86,12 +86,18 @@ for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
     assert.deepEqual(blocked.place,birth)
     blocked.save()
     assert.equal(memory.get(key),before)
-    if(variant==='live')oldKeys[key.replace('.v4','.v3')]=before
+    if(variant==='live'){
+      data.state.checkpoint.storySaveVersion=10
+      for(const state of [data.state,data.state.checkpoint])state.roomExploration.cellarRevision=3
+      delete data.chapelRevision
+      oldKeys[key.replace('.v4','.v3')]=JSON.stringify(data)
+      for(const v of ['v1','v2'])oldKeys[key.replace('v4',v)]='untouched '+v
+    }
   }
   memory.set(key,'null')
   const invalidSlot=run(mode)
   invalidSlot.begin()
-  assert(invalidSlot.blocked&&memory.get(key)==='null')
+  assert(invalidSlot.incompatible&&!invalidSlot.blocked&&memory.get(key)==='null')
   memory.set(key,raw)
   // The live journey can cross the felled tree while its earlier checkpoint cannot.
   const journey=run(mode),tree=journey.map.curtain.tree
@@ -135,56 +141,110 @@ limited.save() // Stale open run may not recreate the deleted slot.
 assert(!hasSave(storage,challenge))
 assert(!run(challenge).saved)
 
-// Both copies must agree on the old story version. Import only on Continue,
-// keep the other mode intact, and do not reimport after an explicit deletion.
-for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
+// Revision 3 was stamped on every pre-rebuild v4, even a player who never
+// saw the cellar. Keep a real non-spawn position and a different checkpoint.
+const samples={}
+for(const [key,mode,alternate] of [[slot,all,other],[other,challenge,slot]]){
   memory.clear()
-  const data=JSON.parse(raw),source=key.replace('.v4','.v3')
-  data.wallRevision=1
-  for(const s of [data.state,data.state.checkpoint]){
-    s.storySaveVersion=10
-    s.zone=9;s.node=556
-    s.visited['9:556']=true
-    s.roomExploration.cellarRevision=2
-    s.roomExploration.outerWall=65536|131072|4096
-  }
-  const old=JSON.stringify(data)
-  memory.set(source+'.backup','keep')
-  for(const revision of [undefined,3]){
-    const sample=JSON.parse(old)
-    for(const at of [sample.state,sample.state.checkpoint]){
-      at.roomExploration.cellarRevision=revision
-      at.node=8
-      delete at.visited['9:556']
-    }
-    memory.set(source,JSON.stringify(sample))
-    assert(run(mode).importing&&!memory.has(key))
-  }
-  memory.set(source,old)
-  const earlier=run(mode)
-  const newer=JSON.parse(old)
-  newer.state.gold++
-  memory.set(source,JSON.stringify(newer))
-  earlier.begin()
-  assert(earlier.error&&!memory.has(key))
-  memory.set(source,old)
-  const stale=run(mode),j=run(mode)
-  assert(j.saved&&j.importing&&!j.awakening&&!memory.has(key))
-  assert.deepEqual(j.begin(),birth)
+  const j=run(mode)
+  j.begin();rest(j,18,.7)
+  const tile=j.map.zones.get(33).cells[0]
+  j.enter(tile,-.35)
+  const old=JSON.parse(memory.get(key))
+  assert.equal(old.state.checkpoint.node,18)
+  assert.equal(old.state.node,33)
+  assert.notEqual(old.place.z,birth.z)
+  for(const s of [old.state,old.state.checkpoint])s.roomExploration.cellarRevision=3
+  const raw=JSON.stringify(old),backup=key+'.backup'
+  // A queued write from an empty tile must not leak into the free camera.
+  j.save();j.save(tile,.8,true)
+  j.suspend()
+  writes.length=0
+  await new Promise(resolve=>setTimeout(resolve,550))
+  assert.deepEqual(writes,[])
+  memory.delete(key)
+  memory.set(backup,raw)
+  const only=run(mode)
+  assert(only.incompatible&&!only.saved&&!only.replacing)
+  only.begin();only.save()
+  assert.deepEqual(writes,[])
+  memory.set(alternate,'other mode')
+  memory.set(backup,'previous backup')
+  memory.set(key,raw)
+  writes.length=0
+  const resumed=run(mode)
+  assert(resumed.saved&&!resumed.incompatible&&!resumed.awakening)
+  assert.deepEqual(writes,[])
+  assert.deepEqual(resumed.begin(),old.place)
+  assert.deepEqual(writes,[key])
   const now=JSON.parse(memory.get(key))
-  assert.deepEqual(now.checkpoint,birth)
-  for(const at of [now.state,now.state.checkpoint]){
-    assert(!at.visited['9:556'])
-    assert.deepEqual([at.storySaveVersion,at.roomExploration.cellarRevision,at.roomExploration.outerWall],[11,4,4096])
+  assert.deepEqual(now.checkpoint,old.checkpoint)
+  for(const [s,t] of [[old.state,now.state],[old.state.checkpoint,now.state.checkpoint]]){
+    assert.equal(t.roomExploration.cellarRevision,4)
+    for(const k of ['zone','node','lv','items','equipment','visited','bosses','relics','roomWins'])
+      assert.deepEqual(t[k],s[k])
   }
-  assert.deepEqual(now.state.items,data.state.items)
-  rest(j,18,.7)
-  stale.begin() // An earlier title preview cannot overwrite the newly imported save.
-  assert.equal(run(mode).begin().yaw,.7)
-  eraseSave(storage,mode)
-  assert(!run(mode).saved)
-  assert.equal(memory.get(source),old)
-  assert.equal(memory.get(source+'.backup'),'keep')
+  assert.deepEqual(run(mode).place,old.place)
+  const sample=samples[mode]={valid:raw}
+  for(const [variant,change] of Object.entries({
+    cellar:s=>s.state.zone=9,oldRoom:s=>s.state.roomExploration.rooms['9:12']={},
+    oldGate:s=>s.state.checkpoint.roomExploration.cellar=1,oldCheckpoint:s=>s.state.checkpoint.zone=9,
+    history:s=>s.state.visited['9:0']=true,mixed:s=>s.state.checkpoint.roomExploration.cellarRevision=4,
+    missing:s=>delete s.state.roomExploration.cellarRevision,unknown:s=>s.state.roomExploration.cellarRevision=5,
+    room:s=>s.state.node=18,wrongFloor:s=>s.place.y+=4.48,invalid:s=>s.place.x=1e9,
+    yaw:s=>s.place.yaw=null,checkpoint:s=>s.checkpoint.z=1e9,checkpointFloor:s=>s.checkpoint.y+=.2,
+    absent:s=>delete s.checkpoint,unsafe:s=>s.state.checkpoint.safe=false
+  })){
+    const copy=JSON.parse(raw)
+    change(copy)
+    const content=JSON.stringify(copy)
+    if(['history','checkpoint','invalid'].includes(variant))sample[variant]=content
+    memory.set(key,content)
+    writes.length=0
+    const refused=run(mode)
+    assert(refused.incompatible&&refused.replacing&&refused.awakening&&!refused.blocked&&!refused.saved,variant)
+    refused.begin();refused.save()
+    assert(!refused.active)
+    assert.deepEqual(writes,[])
+    assert.equal(memory.get(key),content)
+  }
+  // A late collider found after the real renderer mounts either district
+  // must also refuse the pair before any write.
+  for(const pose of [old.place,old.checkpoint]){
+    memory.set(key,raw)
+    const covered=run(mode)
+    assert(covered.saved)
+    assert(!covered.checkArrival(map=>{
+      map.block(pose.x,pose.z,.3,.3).layer=pose.y
+      map.index()
+    }))
+    covered.begin();covered.save()
+    assert(covered.incompatible&&!covered.saved&&!covered.active)
+    assert.deepEqual(writes,[])
+  }
+  for(const value of [raw,sample.history]){
+    memory.set(key,value)
+    const denied=run(mode,221,{...storage,setItem(k){writes.push(k);throw Error('quota')}})
+    writes.length=0
+    denied.begin({newGame:denied.awakening});denied.save()
+    assert(denied.error&&!denied.active)
+    assert.deepEqual(writes,[key])
+    assert.equal(memory.get(key),value)
+  }
+  writes.length=0
+  const stale=run(mode)
+  memory.set(key,raw)
+  stale.begin({newGame:true})
+  assert(stale.error&&!stale.active)
+  assert.deepEqual(writes,[])
+  assert.equal(memory.get(key),raw)
+  memory.set(key,sample.history)
+  const manual=run(mode)
+  manual.begin({newGame:true})
+  assert.deepEqual(writes,[key])
+  assert.deepEqual(JSON.parse(memory.get(key)).checkpoint,birth)
+  assert.equal(memory.get(backup),'previous backup')
+  assert.equal(memory.get(alternate),'other mode')
 }
 
 // Starting over uses a separate generation. No legacy bytes, backups, settings
@@ -199,9 +259,11 @@ for(const [k,v] of Object.entries(oldKeys))memory.set(k,v)
 for(const mode of [all,challenge]){
   const j=run(mode),before=new Map(memory)
   assert(j.incompatible&&!j.saved&&!j.active&&j.awakening)
-  j.save()
+  writes.length=0
+  j.begin();j.save()
+  assert.deepEqual(writes,[])
   assert.deepEqual(memory,before)
-  j.begin()
+  j.begin({newGame:true})
   j.begin()
   equipped(j.state)
   rest(j,0,.33)
@@ -211,7 +273,7 @@ for(const mode of [all,challenge]){
   equipped(resumed.state)
   for(const [key,value] of before)assert.equal(memory.get(key),value)
 }
-console.log('Campaign saves: chapel migration, incompatible pairs, fresh game, independent profiles, backups and stale tabs passed.')
+console.log('Campaign saves: in-place v4, refused pairs, manual restart, independent profiles, backups, quota and stale tabs passed.')
 
 if(process.argv.includes('--browser')){
   const {default:http}=await import('node:http')
@@ -232,23 +294,71 @@ if(process.argv.includes('--browser')){
   await new Promise((ok,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',ok)})
   let browser
   try{
-    browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']})
+    browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle='+(process.platform==='darwin'?'metal':'swiftshader'),'--disable-dev-shm-usage']})
     const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,reducedMotion:'reduce',deviceScaleFactor:1})
     page.setDefaultNavigationTimeout(150_000)
+    const errors=[]
+    page.on('pageerror',err=>errors.push(err.message))
+    await page.addInitScript(()=>{
+      window.writes=[]
+      for(const method of ['setItem','removeItem','clear']){
+        const original=Storage.prototype[method]
+        Storage.prototype[method]=function(...args){
+          if(this===localStorage){
+            writes.push([method,args[0]])
+            if(method==='setItem'&&window.deny===args[0])throw new DOMException('Quota','QuotaExceededError')
+          }
+          return original.apply(this,args)
+        }
+      }
+    })
     // Keep the actual game boot, first rendered frame, and all UI/persistence
     // handlers. The headless software GPU need not continually draw the idle scene.
     await page.route('**/game.js',async route=>{
       const response=await route.fetch(),source=await response.text()
       const finalScheduler='  bindInput()\n  requestAnimationFrame(animate)'
       assert(source.includes(finalScheduler))
-      await route.fulfill({response,body:source.replace(finalScheduler,'  bindInput()')})
+      await route.fulfill({response,body:source.replace(finalScheduler,`  bindInput()
+        window.starts=0
+        const begin=trip.begin
+        trip.begin=(...args)=>{starts++;return begin(...args)}
+        window.pose=()=>({x:player.x,y:player.y,z:player.z,yaw})`)})
     })
     const url='http://127.0.0.1:'+server.address().port
     const ready=async()=>page.waitForFunction(()=>document.body.classList.contains('ready'),null,{timeout:120_000})
     const play=()=>page.locator('#play').innerText()
     const modeDetail=()=>page.locator('#campaignModeDetail').innerText()
     const readSave=k=>page.evaluate(k=>localStorage.getItem(k),k)
-    await page.goto(url+'/',{waitUntil:'domcontentloaded'});await ready()
+    const opening=page.locator('#awakening')
+    const view=()=>page.locator('body').getAttribute('data-view')
+    const title=async mode=>{
+      await page.goto(url+(mode===challenge?'/?mode=challenge':'/'),{waitUntil:'domcontentloaded'})
+      await ready()
+      assert.equal(await view(),'title')
+    }
+    const freeRoundTrip=async()=>{
+      const walking=await view()==='walk'
+      const before=await page.evaluate(()=>{writes.length=0;return [starts,{...localStorage}]})
+      if(walking)await page.keyboard.press('v')
+      else await page.locator('#fly').tap()
+      assert.equal(await view(),'free')
+      assert.match(await page.locator('#switch').getAttribute('aria-label'),/返回标题|Back to title/)
+      for(const key of ['w','Space','t'])await page.keyboard.press(key)
+      await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide')))
+      await page.locator('#switch').tap()
+      assert.equal(await view(),'title')
+      for(const key of ['v','p']){
+        await page.keyboard.press('v')
+        assert.equal(await view(),'free')
+        await page.keyboard.press(key)
+        assert.equal(await view(),'title')
+      }
+      assert(!await opening.isVisible())
+      assert.deepEqual(await page.evaluate(()=>writes),[])
+      assert.deepEqual(await page.evaluate(()=>[starts,{...localStorage}]),before)
+      assert.deepEqual(errors,[])
+    }
+    await title(all)
     assert.equal(await page.locator('#modeAll').getAttribute('aria-current'),'true')
     assert.match(await play(),/扮演银绫/)
     assert.equal(await modeDetail(),'完整卡库 · 独立存档')
@@ -259,8 +369,8 @@ if(process.argv.includes('--browser')){
     const warning='此存档与新版不兼容，请开始新游戏。'
     assert.match(await play(),/开始新游戏/)
     assert.equal(await modeDetail(),warning)
-    const opening=page.locator('#awakening')
-    for(const key of ['w','v','v'])await page.keyboard.press(key)
+    await page.keyboard.press('w')
+    await freeRoundTrip()
     assert(!await opening.isVisible())
     assert.equal(await readSave(slot),null)
     await page.locator('#play').tap()
@@ -283,6 +393,7 @@ if(process.argv.includes('--browser')){
     assert.equal(await select.getAttribute('aria-current'),'true')
     assert.match(await play(),/New game/)
     assert.equal(await modeDetail(),'Incompatible save. Please start a new game.')
+    await freeRoundTrip()
     await page.locator('#language').tap()
     assert.equal(await modeDetail(),warning)
     await page.locator('#language').tap()
@@ -341,7 +452,67 @@ if(process.argv.includes('--browser')){
     assert.equal(await readSave(slot),original)
     assert.equal(await readSave(other),challengeSave)
     for(const [k,v] of Object.entries(oldKeys))assert(await readSave(k)===v,k+' changed')
-    console.log('844×390 Chromium: incompatible saves preserved, both profiles, accept, skip, Esc, six lessons and scoped deletion.')
+    for(const [mode,key,alternate] of [[all,slot,other],[challenge,other,slot]]){
+      const setSave=async raw=>{
+        await page.evaluate(({key,alternate,raw})=>{
+          delete window.deny
+          localStorage.clear()
+          localStorage.setItem(alternate,'other mode')
+          if(raw){
+            localStorage.setItem(key,raw)
+            localStorage.setItem(key+'.backup','prior backup')
+          }
+        },{key,alternate,raw})
+        await title(mode)
+        assert.equal(await page.evaluate(()=>starts),0)
+        assert.deepEqual(await page.evaluate(()=>writes),[])
+        await freeRoundTrip()
+        assert.equal(await readSave(key),raw)
+      }
+      await setSave(null)
+      assert.match(await play(),/扮演银绫/)
+      const sample=samples[mode]
+      await setSave(sample.valid)
+      assert.match(await play(),/继续冒险/)
+      await page.locator('#play').tap()
+      assert.equal(await view(),'walk')
+      assert.deepEqual(await page.evaluate(()=>pose()),JSON.parse(sample.valid).place)
+      assert.deepEqual(JSON.parse(await readSave(key)).checkpoint,JSON.parse(sample.valid).checkpoint)
+      await freeRoundTrip()
+      assert.equal(await page.evaluate(()=>starts),1)
+      for(const id of ['history','invalid','checkpoint']){
+        await setSave(sample[id])
+        assert.match(await play(),/开始新游戏/)
+        assert.match(await modeDetail(),/存档不兼容.*开始新游戏.*覆盖/)
+        await page.keyboard.press('w')
+        assert.equal(await view(),'title')
+        if(id==='history')continue
+        await page.locator('#play').tap()
+        assert(await opening.isVisible())
+        assert.equal(await readSave(key),sample[id])
+        assert.deepEqual(await page.evaluate(()=>writes),[])
+        if(id==='invalid')await page.evaluate(k=>window.deny=k,key)
+        if(mode===challenge&&id==='invalid'){
+          for(let i=0;i<13;i++)await opening.locator('.advance').tap()
+        }else await opening.locator('.skip').tap()
+        assert(!await opening.isVisible())
+        if(id==='invalid'){
+          assert.equal(await view(),'title')
+          assert.match(await modeDetail(),/无法保存.*原档已保留/)
+          assert.equal(await readSave(key),sample[id])
+          assert.deepEqual(await page.evaluate(()=>writes),[['setItem',key]])
+          await freeRoundTrip()
+        }else{
+          assert.equal(await view(),'walk')
+          assert.deepEqual(JSON.parse(await readSave(key)).checkpoint,birth)
+          await freeRoundTrip()
+        }
+        assert.equal(await readSave(key+'.backup'),'prior backup')
+        assert.equal(await readSave(alternate),'other mode')
+      }
+      console.log(mode,'Chromium 844×390: manual handover, in-place Continue, refusal, quota and read-only free camera passed.')
+    }
+    assert.deepEqual(errors,[])
   }finally{
     await browser?.close()
     await new Promise(ok=>server.close(ok))

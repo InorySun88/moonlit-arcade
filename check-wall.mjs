@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {slot} from './dist/save-slots.js'
 import {cellarDirections} from './dist/cellar-floor.js'
-import {wallDirections,wallOffset,birth,crossed} from './dist/outer-wall-plan.js'
+import {wallDirections,wallOffset,crossed} from './dist/outer-wall-plan.js'
 import {avenueSurvey} from './dist/avenue-map.js'
 
 const point=t=>({x:t.x,y:t.h,z:t.z})
@@ -477,46 +477,24 @@ function checkCellar(newRun,walk){
   assert(!j.travel(9,point(lip.zone.center),0).ok)
   assert(j.enter(point(m.zones.get(1).center),0).ok&&j.interact().rest)
   const anchor={...j.place}
-  // A complete pre-rebuild pair moves to the chapel once. No rewards or
-  // progress bits are consumed, and a subsequent save on a stair stays there.
+  // The old grid cannot reuse even an unchanged room number. Neither a
+  // delayed flush nor an accidental Continue may write to either entry.
   {
     const old=JSON.parse(data[slot])
     for(const at of [old.state,old.state.checkpoint])at.roomExploration.cellarRevision=3
-    const raw=JSON.stringify(old),memory={...data,[slot]:raw}
-    const moved=newRun(16,memory)
-    assert(moved.saved&&!moved.awakening&&!moved.error)
-    assert.equal(memory[slot],raw)
-    assert.deepEqual(moved.begin(),birth)
-    const now=JSON.parse(memory[slot])
-    assert.deepEqual(now.checkpoint,birth)
-    for(const at of [now.state,now.state.checkpoint]){
-      assert.deepEqual([at.zone,at.node,at.roomExploration.cellarRevision],[0,0,4])
-      assert.equal(at.roomExploration.outerWall,old.state.roomExploration.outerWall)
-    }
-    for(const key of ['lv','gold','items','equipment','souls','bosses','relics','roomWins','cleared','visited'])
-      assert.deepEqual(now.state[key],old.state[key],key)
-    const sluice=moved.area(0).curtain.sluice
-    assert(sluice.open&&moved.enter(point(sluice.trigger),0).ok)
-    through(moved)
-    const stair=moved.map.zones.get(8).cells.find(t=>t.step)
-    assert(moved.enter(point(stair),0).ok)
-    const spot=newRun(16,memory).begin()
-    assert(Math.hypot(spot.x-stair.x,spot.y-stair.h,spot.z-stair.z)<1e-6)
-    assert.equal(memory[slot+'.backup'],raw)
-    // Storage may have room to replace the active entry but not to duplicate it.
+    const raw=JSON.stringify(old),writes=[]
     for(const backup of [null,'previous backup']){
-      const limited={...data,[slot]:raw,[slot+'.backup']:backup,setItem(k,v){
-        if(k===slot+'.backup')throw Error('Storage full')
-        this[k]=v
-      }}
-      const imported=newRun(16,limited)
-      assert.deepEqual(imported.begin(),birth)
-      assert(!imported.error)
-      assert.equal(JSON.parse(limited[slot]).state.roomExploration.cellarRevision,4)
-      assert.equal(limited[slot+'.backup'],backup)
+      const memory={...data,[slot]:raw,[slot+'.backup']:backup,setItem(k){writes.push(k)}}
+      const refused=newRun(16,memory)
+      assert(refused.incompatible&&!refused.saved&&refused.awakening&&!refused.blocked)
+      refused.begin();refused.save()
+      assert(!refused.active)
+      assert.deepEqual(writes,[])
+      assert.equal(memory[slot],raw)
+      assert.equal(memory[slot+'.backup'],backup)
     }
   }
-  // A mixed live/checkpoint pair cannot be migrated safely.
+  // A mixed live/checkpoint pair cannot be resumed safely.
   for(const checkpointOnly of [false,true]){
     const old=JSON.parse(data[slot])
     const at=checkpointOnly?old.state.checkpoint:old.state

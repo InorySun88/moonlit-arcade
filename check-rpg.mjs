@@ -33,7 +33,7 @@ const retired=['v1','v1.backup','v2','v2.backup'].map(k=>'eclipse.moonlit.rpg.'+
 for(const key of retired)other[key]='untouched '+key
 const active=newRun(783,other)
 assert(!active.saved&&!hasSave(other))
-active.begin()
+active.begin({newGame:true})
 other[slot+'.backup']=other[slot]
 assert(newRun(1,other).saved&&other[slot+'.backup']===other[slot])
 assert(hasSave(other))

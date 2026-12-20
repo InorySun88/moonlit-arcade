@@ -106,7 +106,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
   }
   function takeBlade(){
     resumeWalk()
-    effect('sheathe')
+    if(!trip.blocked)effect('sheathe')
   }
   function leave(){
     if(!dialog.open)return
@@ -118,6 +118,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
     if(index+1<(teaching?guide:story).length)return draw(index+1)
     if(teaching)return leave()
     takeBlade()
+    if(trip.blocked)return dialog.close()
     teaching=true
     draw(0)
   }

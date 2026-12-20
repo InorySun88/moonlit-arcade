@@ -1,6 +1,6 @@
 # 闯关档：外墙的胧月流 / Outer Wall, Oboro
 
-**全卡档 / All Cards** and **闯关档 / Challenge** have separate v4 saves. New games start with Fujino at the Chapel of the Fallen Bell. Continue skips the opening. The first resume of a pre-rebuild v4 save returns the player and checkpoint to the chapel. If the selected slot has no active v4 save, Continue can copy a [compatible v3 journey](03-scarlet-cellar/specs.md#首次继续旧档) to v4. The original stays intact. Other legacy formats and backups alone prompt New game. Deleting a v4 save prevents the previous journey from reappearing.
+**全卡档 / All Cards** and **闯关档 / Challenge** have separate v4 saves. An [unaffected v4](03-scarlet-cellar/specs.md#首次继续旧档) resumes at its saved position when both the player and the KO checkpoint are valid. A save that depends on the old cellar or fails either check prompts a manual New game. The title screen and free camera never write to the slot. Leaving the free camera returns to the title. Taking the blade from Fujino or skipping the opening writes the new v4 for that mode. Versions 1–3 and existing backups remain untouched.
 
 ## What the player earns
 

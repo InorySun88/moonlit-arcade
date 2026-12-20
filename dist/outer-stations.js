@@ -347,11 +347,11 @@ export const stations={
   375: 'drop bucket2S gutter13N basin4W bucket11E gutter3S basin0S bucket7E gutter8W basin14N', // 雨水斗
   376: 'path standard7N arrow1S chalice2W standard5E arrow4W', // 绯色背阶
   377: 'drop bottles4W chalice19N bench16W bottles7E chalice1S bench8W bottles12W chalice2S bench11E bottles15E chalice17N', // 滗酒座
-  378: 'drop rib5E chalice6W chain1S rib8E chalice7N', // 倾杯扶臂
+  378: 'drop buttress5E chalice6W chain1S buttress8E chalice7N', // 倾杯扶臂
   379: 'runner chalice1S window21N bottles9W chalice17E window8E bottles15W chalice23N window2S bottles3W chalice18W window0W bottles5E', // 半满杯廊
-  380: 'lotus rose3N coffer2S bottles4N rose5N', // 葡萄藤密匣
+  380: 'lotus bower3N coffer2S bottles4N bower5N', // 葡萄藤密匣
   381: 'drop banquet0W chalice23N cask16W banquet3E chalice11E cask4W banquet20W chalice12W cask1S banquet2S chalice15E cask19E', // 酒杓下厅
-  382: 'moon well5E shutter0S bucket3N well1S', // 盲井口
+  382: 'moon well5E shutter0S bucket3N well1S bucket3N', // 盲井口
   383: 'drop pump1S wheel12W cask11E pump6W wheel5E cask13N pump2E wheel14N', // 堵浆室
   384: 'sun wheel10N fang4E press13N wheel1S fang11N press12N wheel14N fang5W', // 铜牙庭
   385: 'path hourglass0W arrow5N tablet2W hourglass1E', // 刻度阶
@@ -837,4 +837,17 @@ export const spacing={
   373:{lock:wide,wheel:wide,winch:monument},
   374:{standard:wide,arrow:work,pinnacle:monument},
   375:{bucket:work,gutter:wide,basin:wide},
+  376:{standard:wide,arrow:work,chalice:monument},
+  377:{bottles:wide,chalice:monument,bench:wide},
+  378:{buttress:{...monument,width:4.477},chain:wide,chalice:monument},
+  379:{window:wide,bottles:wide,chalice:monument},
+  380:{bower:wide,bottles:wide,coffer:work},
+  381:{banquet:wide,cask:wide,chalice:monument},
+  382:{well:monument,shutter:wide,'3N':flank},
+  383:{wheel:wide,pump:monument,cask:wide,'2E':{...work,u:-.846}},
+  384:{wheel:wide,press:wide,fang:monument},
+  385:{hourglass:monument,tablet:wide,arrow:work},
+  386:{wheel:wide,gutter:wide,basin:wide,'5W':{...work,u:-.962},'5N':{...wide,u:1.133}},
+  387:{press:wide,standard:wide,chain:wide},
+  388:{arch:wide,bottles:wide,pennant:wide},
 }

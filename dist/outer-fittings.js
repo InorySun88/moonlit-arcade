@@ -400,6 +400,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       part(k.crest,red,0,2.906,0,.263,.301,.288,0,0,half)
       moon(0,2.166,.399,.126)
       break
+    case 'rubbing':
     case 'command':
     case 'chart':
     case 'bench':
@@ -424,8 +425,30 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
           rim(i*.66,1.091,.187,.216,gold,half)
           for(const s of sides)part(gem,gold,i*.66+s*.263,1.044,.364,.023,.017,.035)
         }
-      }else if(key==='bench'){
-        part(gem,silver,-.252,1.047,.017,.736,.049,.091)
+      }else if(key==='bench'||key==='rubbing'){
+        if(key==='rubbing'){
+          // Waxed paper held against a tilted copy of the inscription.
+          for(const s of sides){
+            box(.704*s,1.526,-.429,.087,1.052,.109,oak)
+            part(gem,gold,.704*s,2.071,-.429,.068,.121,.062)
+          }
+          box(0,1.563,-.423,1.349,.932,.087,iron)
+          box(0,1.563,-.368,1.248,.818,.027,wax)
+          box(0,1.983,-.347,1.514,.058,.063,bronze)
+          for(let j=0;j<4;j++)for(let i=-3;i<=3;i++){
+            const x=i*.147,y=1.799-j*.145
+            box(x,y,-.346,.023,.106,.014,ebony)
+            box(x+.029,y+.011,-.346,.019,.081,.014,ebony,(i+j)%2?.871:-.871)
+          }
+          roll(-.958,1,.169,.072)
+          roll(-.787,1,.171,.078)
+          rod(-.308,1.062,.346,.137,.099,slate)
+          rod(-.308,1.114,.346,.109,.013,iron)
+          rod(-.273,1.299,.349,.018,.43,ebony,-.243)
+          rod(-.221,1.508,.349,.026,.043,gold,-.243)
+        }
+        const tip=key==='rubbing'?-.647:-.988
+        part(gem,silver,(tip+.485)/2,1.047,.017,(.485-tip)/2,.049,.091)
         rod(.641,1.061,.017,.051,.464,ebony,half)
         box(.436,1.087,.017,.083,.106,.474,gold)
         rod(.749,1.091,.299,.049,.622,oak,1.279)
@@ -633,6 +656,25 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         }
       }
       break
+    case 'volute':{
+      foot(1.678,.474)
+      part(k.clusteredPier,slate,0,.432,0,.388,1.469,.413)
+      for(const y of [.503,.691,1.632,1.818]){
+        rod(0,y,0,.446,.091,bronze)
+        rod(0,y+.056,0,.439,.021,gold)
+      }
+      part(k.abacus,slate,0,1.853,0,.574,.153,.553)
+      const coil=[]
+      for(let i=0;i<=41;i++){
+        const a=-half+i*.272,r=.982-i*.02
+        coil.push([r*cos(a),2.969+r*sin(a),0])
+      }
+      part(tube(coil,.153,8,62),bronze,0,0,0,1)
+      for(const s of sides)part(tube(coil,.046,5,60),gold,0,0,s*.134,1)
+      part(gem,red,0,2.965,0,.181,.191,.224)
+      for(const s of sides)part(k.volute,bronze,s*.083,1.914,0,.719,.482,.183,0,0,s<0?PI:0)
+      break
+    }
     case 'scroll':
     case 'crescent':
     case 'phase':
@@ -917,6 +959,41 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         for(const s of sides)part(gem,gold,s*.946,y,.084,.064)
       }
       break
+    case 'kiln':{
+      // Splayed brick cheeks, an iron grate and a tapering smoke hood.
+      box(0,.138,0,2.911,.276,1.243,slate)
+      box(0,.298,0,2.94,.068,1.267,iron)
+      box(0,.891,-.472,2.633,1.273,.153,iron)
+      for(const s of sides){
+        for(let i=0;i<6;i++){
+          const x=s*(1.142-i*.024)
+          box(x,.427+i*.189,0,.458+.044*i,.184,1.114,i%2?0x835950:0x684c50)
+          box(x,.513+i*.189,.552,.464+.043*i,.017,.034,iron)
+        }
+        rod(.947*s,.914,.568,.041,1.103,bronze)
+        rod(.947*s,1.377,.568,.082,.124,gold)
+        rim(.947*s,1.526,.568,.101,bronze)
+        rod(.313*s,.437,.073,.131,1.047,ebony,half-.23*s)
+        flames(.378*s,.537,.086)
+      }
+      for(let j=-4;j<=4;j++){
+        const x=j*.193
+        rod(x,.635,.579,.032,.647,iron)
+        part(gem,bronze,x,.973,.579,.059,.107,.055)
+        light(x,.539,.341,.097,.227+.098*cos(3*j))
+      }
+      box(0,.763,.589,1.841,.063,.07,iron)
+      const hood=new T.CylinderGeometry(.579,1,1,4,1,false,Math.PI/4)
+      part(hood,slate,0,2.088,0,1.992,1.244,.907)
+      box(0,1.504,0,2.848,.153,1.292,bronze)
+      box(0,2.739,0,1.768,.142,.842,iron)
+      box(0,2.833,0,1.793,.059,.865,gold)
+      box(0,3.081,0,1.419,.471,.681,slate)
+      for(let j=-5;j<=5;j++)part(gem,gold,j*.237,1.506,.659,.047)
+      for(const s of sides)part(k.moon,gold,.559*s,2.089,.524,.242,.251,.253,s*half,-.211)
+      part(k.ratchet,bronze,0,2.072,.569,.544,.544,.349,0,-.211)
+      break
+    }
     case 'hearth':
     case 'forge':
       firebox(3.42)
@@ -1615,7 +1692,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         rim(x,.126,0,.331,iron,half)
         part(arc,iron,x,.759,0,.419,.263,.612)
         rod(x,.778,0,.353,.038,s===1?frost:ebony)
+        for(let i=-2;i<=2;i++){
+          const angle=i*.56
+          part(cube,ebony,x+.35*sin(angle),.397,.35*cos(angle),.018,.716,.022,0,.127,angle)
+        }
       }
+      spool(0,.172,.439,.157,.262)
       break
     case 'buttress':{
       // Four rib ends rise from pinned sockets and bend into the bay.
@@ -1731,8 +1813,13 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       foot(1.653,.598)
       for(let j=0;j<9;j++){
         const w=1.33-.066*j
-        box(0,.74+j*.29,0,w,.277,.704,j%2?slate:iron)
-        box(j%2?.149:-.149,.74+j*.29,.355,.028,.279,.028,iron)
+        const y=.74+j*.29
+        box(0,y,0,w,.296,.691,iron)
+        for(const s of sides){
+          const offset=j%2?.104:-.104
+          const width=w*.5+s*offset
+          box(s*(w-width)*.5,y,0,width-.016,.269,.709,(j+s)%3?0x784541:0x955944)
+        }
       }
       for(const y of [1.024,2.477,3.253])box(0,y,0,1.535-.189*y,.122,.825,bronze)
       rod(0,3.47,0,.296,.426,iron)
@@ -1744,6 +1831,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       part(k.garnet,gold,0,4.225,0,.092,.321,.096)
       box(0,1.542,.382,.683,.792,.071,ebony)
       for(let j=-2;j<=2;j++)box(j*.139,1.544,.429,.029,.787,.041,bronze)
+      for(let j=-1;j<=1;j++)light(j*.139+.067,1.432,.411,.031,.162+.073*cos(j*3),ruby)
       for(const s of sides)box(0,1.54+s*.407,.41,.824,.077,.082,bronze)
       break
     case 'pump':

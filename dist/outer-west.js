@@ -1571,6 +1571,22 @@ export function outerWest(parts){
       const p=face(-395.2+i*span,H(268),z)
       p(kit.slit,m.glass,0,1.051,0,3.132,8.363,.131,bone,141)
       p(kit.tracery,m.edge,0,1.051,-s*.26,3.132,8.376,.217,ash,127)
+      // The first two singing windows use the actual north glazing. Set
+      // the brass fillets on its tracery and leave the floor beneath open.
+      if(s<0&&i<2){
+        p(kit.giltRib,metal,0,1.051,.297,3.11,8.348,.056,gold,86)
+        // Match the three actual openings, leaving their glass uncovered.
+        for(const j of [-1,0,1]){
+          p(kit.dialRim,metal,j*.686,j?7.082:7.953,.273,.597,.444,.45,gold,67)
+        }
+        p(cube,m.edge,0,1.047,0,6.392,.326,.634,slate,103)
+        p(cube,metal,0,1.226,.251,6.396,.057,.164,bronze,67)
+        for(const j of [-1,0,1]){
+          const a=j*1.763
+          p(kit.giltRib,metal,a,1.226,.293,.753,j?3.769:4.969,.067,bronze,65)
+          p(kit.star,metal,a,j?5.027:6.227,.314,.163,.249,.17,gold,52)
+        }
+      }
       const x=-395.2+i*span
       layout.block(x,z,.1+3.132,.343,9.471).layer=H(268)
     }

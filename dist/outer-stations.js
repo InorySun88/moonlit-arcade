@@ -224,20 +224,20 @@ export const stations={
   252: 'star seal12N votive3E reliquary15N seal1S votive4W reliquary13N seal14N votive2S reliquary8W', // 蜡封亭
   253: 'path buttress4W spears7N hook1S buttress2S spears5N', // 骨钉横梁
   254: 'star telescope3E pinnacle12N arrow15E telescope1S pinnacle7E arrow11E telescope8W pinnacle2S arrow13N', // 望门瓦道
-  255: 'path shield1S ruin7N tablet2W shield5E ruin4W', // 旧西壁
+  255: 'path shield1S ruin7N tablet2W shield5E ruin4W fallen7N fallen4W', // 旧西壁
   256: 'gust arrow4N wing1E brazier2W arrow3E', // 捷足回台
-  257: 'runner tablet0W bench4W scroll3E tablet2W', // 拓印室
-  258: 'path alcove5E lantern0S rib4N alcove1S', // 低檐洞
-  259: 'sun forge1S shutter1N bucket1S', // 煤窑背门
+  257: 'runner tablet0W rubbing4W volute3E tablet2W', // 拓印室
+  258: 'path alcove5E lantern0S buttress4N alcove1S', // 低檐洞
+  259: 'sun kiln1S shutter1N bucket1S', // 煤窑背门
   260: 'path chimney22N chain2E brazier9W chimney14E chain3W brazier8E chimney15W chain23N brazier1S chimney5E chain6W brazier11E', // 悬烟筒
-  261: 'moon harp0W pew15N standard3S harp12N pew1S standard2S harp14N pew0S', // 弦歌上廊
-  262: 'feather rib7E wing4N feather1S rib2S wing5N', // 鸟骨飞梁
+  261: 'moon harp0W pew15N standard3S harp12N pew1S standard2S harp14N pew0S pew15N pew1S pew0S', // 弦歌上廊
+  262: 'feather buttress7E wing4N feather1S buttress2S wing5N', // 鸟骨飞梁
   263: 'gust window1S vane15N cage12W window3S vane2S cage11E window13N vane14N cage8W', // 风栖窗
   264: 'path crystal4N pinnacle0S gutter5N crystal1S', // 雪下檐
-  265: 'gust pipe3W pennant11N rope2S pipe6W pennant5E rope1S pipe8E', // 风洞栈道
+  265: 'gust pipe3W signal11N rope2S pipe6W signal5E rope1S pipe8E', // 风洞栈道
   266: 'runner feather9E throne0S harp16N feather19E throne2S harp10W feather14E throne3S harp5W feather17N throne18N', // 紫羽厅
   267: 'star sphere1S vane6N shield8E sphere2S vane3W', // 回旋壁
-  268: 'moon window4N organ3S harp6N window5N organ7N', // 唱窗
+  268: 'moon organ3S harp6N organ7N', // 唱窗
   269: 'feather feather0W armor8N lock2S feather3W armor5E', // 铁羽卫所
   270: 'gust vane2E coffer12N chart11E vane3W coffer5E chart8E vane1S coffer6W', // 风眼暗室
   271: 'feather crown1S wing6N chain8E crown3W wing5E', // 倒悬羽冠
@@ -714,4 +714,24 @@ export const spacing={
   251:{vane:monument,arrow:work,rope:wide},
   252:{seal:monument,reliquary:wide,votive:wide},
   253:{buttress:{...wide,depth:1.962,offset:1.863},spears:wide,hook:wide},
+  254:{telescope:monument,pinnacle:work,arrow:work},
+  255:{shield:wide,tablet:monument,ruin:flank,fallen:flank},
+  256:{wing:wide,arrow:work,brazier:monument},
+  257:{tablet:monument,rubbing:wide,volute:monument},
+  258:{buttress:{...wide,depth:1.964,offset:1.871},alcove:wide,lantern:wide},
+  259:{'1S':{width:3.393,depth:1.641,offset:2.032,limit:1.346,u:[-1.469,1.783]},shutter:wide},
+  260:{chimney:monument,chain:wide,brazier:monument,'2E':{...work,u:.988}},
+  261:{harp:wide,standard:wide,pew:flank,'0W':{...wide,u:1.082},'0S':{width:2.043,u:[-2.366,-.075]},
+    '15N':{...flank,u:[-1.918,.636]}},
+  262:{buttress:{...wide,depth:1.952,offset:1.852},wing:wide,feather:monument},
+  263:{window:wide,vane:monument,cage:monument,'3S':{...wide,u:1.108}},
+  264:{gutter:wide,pinnacle:work,crystal:monument},
+  265:{pipe:wide,signal:wide,rope:work},
+  266:{feather:monument,harp:wide,throne:wide},
+  267:{sphere:monument,vane:monument,shield:wide},
+  268:{organ:wide,harp:wide},
+  269:{feather:monument,armor:monument,lock:work},
+  270:{coffer:wide,chart:wide,vane:monument},
+  271:{crown:monument,wing:wide,chain:wide},
+  272:{shutter:wide,mirror:work,votive:wide},
 }

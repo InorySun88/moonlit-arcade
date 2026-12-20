@@ -745,4 +745,11 @@ export const spacing={
   281:{telescope:monument,pennant:wide,chart:wide},
   282:{all:wide},
   283:{all:{...wide,width:3.326,offset:1.647}},
+  284:{shield:wide,chain:wide,sphere:work},
+  285:{hook:wide,crescent:wide,vane:work},
+  286:{basin:monument,rope:work,chain:wide},
+  287:{banquet:wide,bottles:wide,crystal:monument},
+  288:{crystal:monument,pinnacle:wide,arrow:work},
+  289:{feather:monument,vane:work,shield:wide},
+  290:{fang:wide,eagle:wide,shield:wide},
 }

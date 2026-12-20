@@ -11,7 +11,7 @@ import {createYinling,portraitMaps} from './yinling.js'
 import {framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {avenueTours,towerSite} from './avenue-plan.js'
-import {birth,wallViews,wallDirections} from './outer-wall-plan.js'
+import {birth,wallViews,wallDirections,wallLookout} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 import {regions} from './regions.js'
 import {liftCar} from './lift.js'
@@ -338,6 +338,12 @@ async function boot(){
     if(view!=='walk')return
     const t=map.at(player.x,player.z,player.y)
     if(t?.id!==id)return
+    if(map.curtain){
+      if(vista)return {label:txt('Look back','收回视线'),looking:true}
+      const shot=wallLookout(t.zone)
+      if(shot)return {label:txt(shot.en,'眺望'+shot.name),target:shot.target}
+      return
+    }
     if(map.keep){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
       const gallery=id===0&&!t.j&&[1,2].includes(Math.abs(t.i))
@@ -446,6 +452,7 @@ async function boot(){
       camera.position.y+=1.68
       // The masonry sill is three metres beyond the centre of the tile.
       // Lean over that sill for a wider view of the street below.
+      if(vista.eye)camera.position.copy(vista.eye)
       if(vista.ledge)camera.position.set(0,player.y+1.68,-451.2)
       if(vista.rose)camera.position.set(0,player.y+1.68,-338.32)
       camera.fov=vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)

@@ -6,7 +6,7 @@ import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {lighting} from './dist/light.js'
-import {wallDirections} from './dist/outer-wall-plan.js'
+import {wallDirections,wallLookout} from './dist/outer-wall-plan.js'
 import {outerChestSpot} from './dist/outer-chests.js'
 
 const read=name=>fs.readFileSync('dist/'+name,'utf8')
@@ -21,7 +21,7 @@ const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
 const lights=lighting(scene,{})
 const castle=buildCastle(scene,map,kit,lights)
-const camera=new T.PerspectiveCamera(55,1,.12,800)
+const camera=new T.PerspectiveCamera(55,1,.12,2620)
 function visibleMeshes(p,h){
   castle.update(p,.1,camera,h);scene.updateMatrixWorld(true)
   const meshes=[]
@@ -89,6 +89,25 @@ for(const {cell,other,x,z,nx,nz} of map.arches){
     const ray=new T.Raycaster(p,up,0,2.65)
     assert.equal(ray.intersectObjects(visibleMeshes(p,h),false).length,0,'low headroom '+cell.id+'–'+other.id+' at '+k)
   }
+}
+
+// Each view must hit its landmark, not a nearer merlon or a missing skyline.
+for(const id of [488,491,493,494]){
+  const zone=map.zones.get(id)
+  const {x,focus,z,eye}=wallLookout(zone).target
+  camera.position.copy(eye);camera.lookAt(x,focus,z);camera.updateMatrixWorld()
+  const aim=new T.Vector3(x,focus,z).sub(camera.position),distance=aim.length()
+  const ray=new T.Raycaster(camera.position,aim.normalize())
+  const hit=ray.intersectObjects(visibleMeshes(camera.position,zone.cells[0].h),false)[0]
+  assert(hit&&Math.abs(hit.distance-distance)<60,'obstructed lookout '+id)
+}
+
+// Turning north inside the nave or vault must not submit the distant towers.
+for(const id of [0,518]){
+  const {x,h,z}=map.zones.get(id).cells[0]
+  camera.position.set(x,h+1.68,z);camera.lookAt(x,h+30,z-100);camera.updateMatrixWorld()
+  for(const o of visibleMeshes(camera.position,h))for(let i=0;i<o.count;i++)
+    assert(o.instanceMatrix.array[16*i+13]<200,'outdoor spire submitted indoors '+id)
 }
 
 // Keep the whole axis through each open gateway passable, including ramps.

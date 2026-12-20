@@ -16,7 +16,7 @@ import {buildAvenue,avenueBackdrop} from './avenue.js'
 import {buildCellar} from './cellar.js'
 import {skyline} from './avenue-skyline.js'
 import {buildOuterWall} from './outer-wall.js'
-import {towers} from './outer-crown.js'
+import {towers,wallSkyline} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
 import {buildMirrors} from './outer-mirrors.js'
 import {landmarks} from './landmarks.js'
@@ -342,6 +342,7 @@ export function buildCastle(scene,layout,kit,lights){
   const stage=lights.sky.material.uniforms.stage
   const parts={scene,layout,proxies,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
   const heart=layout.keep&&buildHeart(parts)
+  const openViews=new Set()
   if(layout.keep){
     buildShell(parts)
   }else if(layout.chapel){
@@ -351,6 +352,15 @@ export function buildCastle(scene,layout,kit,lights){
   }else if(layout.vintage){
     city=true
     skyline({...parts,layout:layout.avenue,underground:true})
+    city=false
+  }else if(layout.curtain&&layout.avenue){
+    city=true
+    wallSkyline(parts)
+    // The follow camera can still be under an arch as the player steps outside.
+    for(const {cell,other} of layout.arches){
+      if(!cell.zone.inside)openViews.add(other.zone)
+      if(!other.zone.inside)openViews.add(cell.zone)
+    }
     city=false
   }else if(region===1){
     towers(parts)
@@ -769,12 +779,16 @@ export function buildCastle(scene,layout,kit,lights){
       if(last.distanceToSquared(pos)<.845)return
     }
     last.copy(pos)
-    const cellar=!region&&plane< -8&&layout.at(pos.x,pos.z,plane)?.zone?.grotto
+    const room=!region&&layout.at(pos.x,pos.z,plane)?.zone
+    const cellar=plane< -8&&room?.grotto
+    const hiddenSky=room&&(room.grotto||room.inside&&pos.y<plane+8&&!openViews.has(room))
     for(const {obj} of batches)obj.count=0
     for(const cell of sectors){
       if(avenue&&cell.arena!==!!stage.value)continue
-      if(layout.vintage&&cell.city&&plane< -28)continue
-      if(cellar&&(cell.city||cell.bounds.min.y>plane+24))continue
+      if(cell.city&&(hiddenSky||layout.vintage&&plane< -28))continue
+      if(cellar&&cell.bounds.min.y>plane+24)continue
+      // Solid stone separates the upper curtain from the buried vaults.
+      if(!region&&plane>=8.96&&cell.bounds.max.y< -2)continue
       if((cell.x-pos.x)**2+(cell.z-pos.z)**2>cell.r2)continue
       // Small movements reuse this prefix. Keep a padded frustum, nearby
       // shadow casters and the reflected view below the current floor.

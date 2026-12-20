@@ -9,6 +9,19 @@ export const wallViews={
   494:['凯旋大道','Avenue',0,39,-148],
   410:['时计塔','Clock',380,452,-979.2],
 }
+const lookouts={488:283,491:410,493:283,494:232}
+// Fixed embrasures keep the near merlons clear from either end of a walk.
+export function wallLookout(zone){
+  const site=lookouts[zone.id]
+  if(!site)return
+  const [name,en,x,focus,z]=wallViews[site],t=zone.cells[0]
+  const eye={x:t.x,y:t.h+1.68,z:t.z}
+  if(site===283){
+    eye.x-=Math.sign(t.x)*3
+    eye.y+=.9
+  }
+  return {name,en,target:{x,focus,z:z-wallOffset,eye}}
+}
 export const crossed=1024
 export const birth={x:0,y:0,z:-29*7.6,yaw:0}
 export const road=[0,1,3,8,18,5,26,33,43,56]

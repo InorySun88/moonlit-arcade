@@ -370,6 +370,18 @@ function avenue(newRun,slot){
   }
   assert.equal(j.state.roomExploration.avenueGates,1023)
   assert([...ladders,...mirrors].every(g=>g.open))
+  // The centre stripe must play both opening cues. The eleven side
+  // inscriptions are readable, and pay only once even after resuming.
+  for(const [id,n] of [[56,3],[48,4]]){
+    enter(m.zones.get(id).cells[n-1])
+    assert.equal(j.state.worldState.receipts['wing_1_'+id].status,'done')
+  }
+  for(const id of [30,40,116,135,157,172,216,244,258,278,310]){
+    enter(cell(id))
+    const note=j.interact()
+    assert(note.event?.kind==='inscription'&&note.loot.gold>0&&j.record().rewardClaimed)
+    assert(!reload().interact().ok)
+  }
   for(const lane of [4,5,6]){
     const run=newRun(782347,null)
     enterCity(run)

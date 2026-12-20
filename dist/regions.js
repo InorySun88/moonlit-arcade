@@ -171,6 +171,8 @@ export function upperGalleries(world,entry,north,chapel){
       e.name=e.name.replace(/^[^ ]+/,name)
       if(avenueLines[id])e.lines.forEach((line,i)=>line.text=avenueLines[id][i])
       if(e.type==='encounter')e.trigger='cell_enter'
+      if(id===56)e.cell=3
+      if(id===48)e.cell=4
       if(id===53)e.cell=2
     }
     // All three ranks of the shield line resolve the same encounter receipt.

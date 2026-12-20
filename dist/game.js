@@ -188,11 +188,11 @@ async function boot(){
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
   }
   const active=k=>held.has(k)?1:0
-  function hint(text){
+  function hint(text,duration=1900){
     caption('toast',text)
     $('toast').classList.add('show')
     clearTimeout(toastTimer)
-    toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1900)
+    toastTimer=setTimeout(()=>$('toast').classList.remove('show'),duration)
   }
   function wake(){
     body.classList.remove('faded')

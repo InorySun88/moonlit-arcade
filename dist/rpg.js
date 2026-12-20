@@ -155,6 +155,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   const wall=map.curtain,avenue=map.avenue.avenuePlan
   const north=area(cellar)
   area(2)
+  // Share just the north-facing profile of the rebuilt outer curtain.
+  const rim=new Map()
+  for(const t of map.tiles.values()){
+    if(t.h<8||t.u<47||t.zone.outpost||Math.abs(t.v-46)<7)continue
+    if(!rim.has(t.v)||rim.get(t.v).u<t.u)rim.set(t.v,t)
+  }
+  map.avenue.rampart=rim
   map.avenue.outerGate=wall.gate
   map.avenue.postern=wall.postern
   postGuards(map,zones[0].nodes,G.court)

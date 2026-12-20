@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {PI,tau,sin,cos,V,grid} from './geometry.js'
+import {PI,tau,sin,cos,V,grid,tube,rings} from './geometry.js'
 import {front} from './outer-gate.js'
 import {wallFittings} from './outer-fittings.js'
 import {buildVotives} from './votive.js'
@@ -164,6 +164,7 @@ function precinct(parts,service){
           if(!lit)flame(q,2.73,1.77,t.h<0?fire:ice)
         }
       }
+      if((zone.type==='隐藏Boss'||zone.id===172)&&nz*sign===-1)continue
       if(!(fittings[t.id]||stock[t.id])||t.mirror||t.bolt||t.returnMirror||t.steps||t===zone.shrine)continue
       if(!bays.has(t.id))bays.set(t.id,[])
       bays.get(t.id).push({x,z,r,t,nx:-nx*sign,nz:-nz*sign})
@@ -198,7 +199,12 @@ function precinct(parts,service){
         put(k.spire,m.bronze,x,y+h+H+11.4,z,1.21,2.61,1.21,gold,0,0,0,207)
       }
     }
-    if(y>=0&&!cells.some(t=>t.cut)){
+    if(y>0&&a.district<4&&(id<78||id===79||id>95&&id<=178||id===182)){
+      // The lower flight occupies one storey. Masonry fills the void below
+      // it, except at the organ loft and where the street passes under 5F.
+      const top=y-(cells.some(t=>t.cut)?4.85:.37)
+      if(top>0)box(x,(top-4.7)/2,z,7.6*d-.07,top+4.7,7.6*w-.07,m.stone,slate,0,208)
+    }else if(y>=0&&!cells.some(t=>t.cut)){
       box(x,y-1.45,z,7.6*d-.06,2.1,7.6*w-.06,m.stone,slate,0,167)
     }
     if(a.shrine){
@@ -280,11 +286,31 @@ function eagle({put,kit:k,cube,cap,m,arch,drum,ring}){
       p(j<0?k.leftPinion:k.pinion,m.bronze,j*1.41,34.4-i*.38,1.09-i*.15,1.12,11.9-i*.77,1.51,i%2?jade:gold,0,0,-j*(.89+i*.153),378)
     }
   }
-  for(const s of sides)for(const u of [9,13,17]){
-    const x=s*53.2,z=7.6*(1-u)
-    put(k.pinnacle,m.edge,x,14.84,z,2.71,5.33,2.72,slate,0,0,PI,195)
-    put(drum,m.edge,x,14.11,z,3.52,.55,3.52,bone,0,0,0,186)
-    put(cap,m.bronze,x,9.71,z,.65,1.43,.69,brass,0,PI,0,188)
+  // The two parapets rest on paired arcades above the armoury and theatre.
+  for(const s of sides){
+    for(const face of sides){
+      const p=front(put,53.2*s,0,-102.6,PI/2*face)
+      const side=3.27
+      p(cube,m.edge,0,15.4,side,106.4,.57,1.28,bone,0,0,0,207)
+      p(cube,m.bronze,0,15.75,side,106.4,.17,1.35,gold,0,0,0,164)
+      for(let i=0;i<8;i++){
+        const u=15.2*i-53.2,foot=-face*u>=(s<0?36:22)?8:-5
+        p(k.clusteredPier,m.stone,u,foot,side,1.09,15.36-foot,1.09,ash,0,0,0,197)
+        p(k.abacus,m.edge,u,10.24,side,1.28,.67,1.28,bone,0,0,0,190)
+        if(i===7)continue
+        p(arch,m.edge,u+7.6,10.64,side,2.06,1.21,1.41,bone,0,0,0,193)
+        p(k.spandrel,m.stone,u+7.6,10.55,side+.38,6.61,4.73,.81,slate,0,0,0,186)
+        p(k.escutcheon,m.bronze,u+7.6,14.02,side+.56,.47,.99,.17,gold)
+      }
+    }
+    // Carry both upper landings down to the roof of the hall below.
+    put(cube,m.stone,s*57,16.29,-45.6,14.67,16.16,6.95,slate,0,0,0,188)
+    for(const y of [9.2,16.88,24.41])put(cube,m.edge,s*57,y,-45.6,15.39,.68,7.79,ash,0,0,0,214)
+    for(const dx of [-5.01,0,5.01]){
+      const p=front(put,s*57+dx,0,-49.17,PI)
+      p(k.ogive,m.glass,0,17.48,.16,1.51,6.18,.13,bone)
+      p(k.tracery,m.edge,0,17.48,.37,1.53,6.18,.18,bone)
+    }
   }
 }
 
@@ -328,6 +354,22 @@ function march(parts,{underfoot}){
       p(k.garnet,m.glow,0,1.49,0,.28,1.51,.28,s<0?fire:ice)
       lanterns.push(V(x,2.19,z))
     }
+    // The seven landings follow the windows of the chapel. Their low
+    // relief stays outside the crossing from the tread to the prayer bay.
+    for(let i=0;i<7;i++){
+      const x=s*7.6,h=i*4.48,z=-7.6*(32.5+i)
+      const p=front(put,x,h,z)
+      p(k.ogive,i%2?m.glass:m.ruby,0,.32,.39,1.36,3.72,.09,bone)
+      p(k.archivolt,m.edge,0,.31,.43,1.37,3.75,.33,ash)
+      p(k.giltRib,m.bronze,0,.33,.55,1.41,3.88,.11,gold)
+      p(k.sun,m.bronze,0,1.99,.61,.76,.76,.18,gold)
+      p(k.star,m.glow,0,2.02,.68,.19,.54,.112,i%2?ice:fire)
+      for(const v of sides){
+        p(k.vineCrest,m.bronze,2.34*v,1.06,.36,.53,1.92,.097,brass,0,0,-v*.51)
+        candles(x+v*1.46,h,z+.96,4,.2,true)
+      }
+      roses(x,h+.013,z+1.27,.72,12)
+    }
     for(const i of [0,2,4,6]){
       const x=s*10.53,h=(i+1)*4.48,z=-7.6*(33+i)
       put(k.pinnacle,m.edge,x,h+1,z,1.27,8,1.27,bone,0,0,0,176)
@@ -361,6 +403,128 @@ function march(parts,{underfoot}){
     p(drum,m.glow,0,1.54,.04,.33,1.09,.47,fire)
   }
   avenueMonuments(parts)
+}
+
+// The same funeral is staged in three ways. Every display hugs the rear
+// wall. Leave the centre and both side entries clear for a circling camera.
+function rites({layout,put,box,m,kit:k,cube,plane,drum,disc,ring,candles,roses,lanterns},{underfoot}){
+  const velvet=grid(48,8,(u,v)=>{
+    const d=sin(PI*u),fold=.15*cos(16*PI*u)
+    return [2*u-1,v-.27*d*(1-v),fold-.36*d,2*u,v]
+  })
+  const fringe=tube(Array.from({length:41},(_,i)=>{
+    const u=i/40
+    return V(2*u-1,-.27*sin(PI*u),.15*cos(16*PI*u)-.36*sin(PI*u)+.01)
+  }),.016,5,54)
+  const chalice=rings([[0,.9],[.067,.89],[.19,.21],[.4,.18],[.45,.27],[.54,.21],[.61,.39],[.81,.92],[1,1]],24,22)
+  for(const id of [45,46,47,172]){
+    const room=layout.zones.get(id),{x,h:y}=room.center
+    const z=room.cells.at(-1).z-3.8,p=front(put,x,y,z)
+    const vault=id===46,stage=id===47||id===172
+    const H=11.88,colour=id===47?0x663780:0xac1736
+    const mid=z+room.w*3.8
+    // A carpet and an inlaid disc mark the challenge point.
+    if(id!==172){
+      put(plane,underfoot(m.carpet),x,y+.017,mid,5.17,21.1,1,colour,0,-PI/2,0,42)
+      put(disc,underfoot(m.seal),x,y+.034,mid,4.15,4.15,1,bone,0,-PI/2,0,46)
+      for(const r of [4.16,4.51])put(ring,m.bronze,x,y+.05,mid,r,r,.81,gold,0,PI/2)
+      for(const side of sides){
+        p(cube,m.bronze,side*2.52,.025,11.4,.08,.025,21.2,gold)
+        for(const i of [3,6,16.8,19.8])candles(x+side*3.07,y,z+i,6,.38,true)
+      }
+    }
+    if(vault){
+      for(const i of [-1,0,1]){
+        const a=6.7*i,W=i?1:1.41,h=i?2.75:3.69
+        p(drum,m.stone,a,.68,1.73,1.31,1.36,1.29,iron)
+        for(const t of [.16,1.21,1.39])p(drum,m.bronze,a,t,1.73,1.32,.14,1.28,brass)
+        p(chalice,m.bronze,a,1.45,1.73,W,h,W,brass)
+        for(const [level,width] of [[1,1.03],[.94,1],[.44,.3],[.07,.88]]){
+          p(drum,m.bronze,a,1.45+level*h,1.73,width*W,.106,width*W,gold)
+        }
+        p(disc,m.glow,a,1.513+h,1.73,.91*W,.91*W,1,i?fire:red,0,-PI/2)
+        p(k.wineDrop,m.glow,a,1.72+h,1.72,.23,.84,.23,i?fire:red)
+        for(let j=-2;j<=2;j++){
+          const q=j*PI/6
+          p(k.garnet,m.glow,a+.93*W*sin(q),1.45+h*.81,1.73+.93*W*cos(q),.104,.42,.126,i?fire:red,q)
+        }
+        p(k.garnet,m.glow,a,.38,3.03,.122,.64,.1,i?fire:red)
+        p(ring,m.bronze,a,2.36+h*.36,.96,2.22,2.36,2.3,gold)
+        for(const side of sides){
+          p(k.pennon,m.cloth,a+side*2.31,1.33,1.21,.72,4.84,.33,wine)
+          candles(x+a+side*1.72,y,z+2.56,8,.26,true)
+        }
+        layout.block(x+a,z+1.66,1.38,1.43,5.58).layer=y
+      }
+      continue
+    }
+    p(cube,m.bronze,0,H-1.09,2.42,22.4,.21,.21,gold)
+    for(const side of sides){
+      p(k.clusteredPier,m.edge,side*10.69,0,2.25,.58,H-1,.61,ash)
+      p(k.abacus,m.bronze,side*10.69,H-1.26,2.25,.81,.43,.81,gold)
+      p(drum,m.bronze,side*.82,H-2.38,1.41,.051,2.31,.052,brass)
+    }
+    for(const sign of sides){
+      for(const b of [2.7,8.1]){
+        const a=b*sign
+        p(velvet,m.plain,a,H-3.26,2.32,2.75,2.12,1.25,colour)
+        p(fringe,m.bronze,a,H-3.26,2.32,2.75,2.12,1.26,gold)
+        p(k.garnet,m.bronze,a+sign*2.66,H-4.66,2.33,.131,1.47,.132,gold)
+      }
+      for(const a of [4.36,9.58]){
+        p(k.pennon,m.plain,a*sign,.97,1.36,1.03,H-2.12,1.2,colour)
+        p(stage?k.moon:k.crownMark,m.bronze,a*sign,5.6,1.47,.69,1.17,.18,gold)
+        p(k.star,m.glow,a*sign,4.38,1.52,.084,.47,.04,stage?ice:fire)
+        if(id!==172)candles(x+a*sign,y,z+2.67,10,.37,true)
+      }
+      if(stage){
+        // Two ranks of open pipes, each with a speaking mouth and lip.
+        const a=sign*6.92
+        p(cube,m.edge,a,.57,1.48,4,1.14,2.11,iron)
+        p(cube,m.bronze,a,1.2,1.48,4.12,.17,2.16,brass)
+        for(let i=-4;i<=4;i++){
+          const h=6.5-.76*Math.abs(i),u=a+i*.39
+          p(drum,m.bronze,u,1.28+h/2,1.67,.18,h,.18,i%2?bone:gold)
+          p(cube,m.plain,u,2+i*.1,1.849,.23,.3,.04,iron)
+          for(const t of [1.86+i*.1,h+1.21])p(drum,m.bronze,u,t,1.67,.21,.1,.21,brass)
+        }
+        layout.block(x+a,z+1.48,2.08,1.16,7.56).layer=y
+        for(const j of [0,1,2,3])
+          p(k.star,m.glow,sign*(1.42+.58*j),6.08+.81*sin(j*2),1.88,.095,.29,.18,ice)
+      }
+      if(id===45){
+        for(let i=0;i<6;i++){
+          const offset=sign*(1.09+.193*i)
+          const roll=-sign*(.76+.124*i)
+          p(sign<0?k.leftPinion:k.pinion,m.bronze,offset,5.32-i*.36,1.62-.098*i,.84,6.72-.34*i,1.83,i%2?iron:0x485269,0,0,roll)
+          p(sign<0?k.leftRachis:k.rachis,m.bronze,offset,5.32-i*.36,1.67-.098*i,.84,6.72-.34*i,1.83,brass,0,0,roll)
+        }
+        p(k.garnet,m.glow,sign*.57,5.26,2.87,.26,.32,.19,red,0,0,-sign*.32)
+      }
+    }
+    if(id===45){
+      p(ring,m.bronze,0,5.73,1.47,3.01,3.01,2.9,gold)
+      p(k.escutcheon,m.bronze,0,2.42,1.87,1.87,4.45,.45,brass)
+      p(k.escutcheon,m.bronze,0,2.69,2.02,1.69,4.09,.45,iron)
+      p(k.helm,m.bronze,0,5.33,1.95,1.05,1.48,.61,iron)
+      for(const height of [1.29,2.31,3.26])p(k.garnet,m.glow,0,height,2.53,.19,.67,.14,red)
+      p(k.ravenBill,m.bronze,0,4.68,2.83,.76,.67,1.16,gold,0,.62)
+      p(k.crownMark,m.bronze,0,6.35,2.53,1.36,1.36,.32,gold)
+      for(const a of [-1,0,1])p(k.garnet,m.glow,a*.77,6.86,2.6,.099,.45,.053,fire)
+    }else{
+      p(ring,m.bronze,0,6.21,1.42,1.94,1.94,2.13,gold)
+      p(k.moon,m.glow,0,6.21,1.54,1.23,1.23,.27,ice)
+      if(id===47)for(const a of [-.6,.6])roses(x+a,y,z+2.76,1.88,27)
+    }
+    lanterns.push(V(x,y+4.29,z+3.9))
+  }
+  // The orchestra pit passes under the timber gallery. End the piers on the
+  // two sides of the walkway, leaving the whole audience stair free.
+  for(const x of [125.4,163.4])for(const z of [-125.4,-133]){
+    put(k.clusteredPier,m.stone,x,-8.96,z,.72,16.26,.75,ash)
+    put(k.abacus,m.bronze,x,5.97,z,.94,.67,.94,gold)
+  }
+  for(const z of [-125.4,-133])box(144.4,6.13,z,39.61,.86,.84,m.edge,iron,0,148)
 }
 
 function libations({layout,m,kit:k,cube,put,box,drum,disc,arch,ring,lanterns},{underfoot}){
@@ -444,6 +608,7 @@ export function buildAvenue(parts){
   const service=workshop(parts)
   precinct(parts,service)
   march(parts,service)
+  rites(parts,service)
   libations(parts,service)
   buildVotives(parts)
 }

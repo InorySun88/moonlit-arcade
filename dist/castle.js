@@ -337,12 +337,25 @@ export function buildCastle(scene,layout,kit,lights){
   }
   function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large}){
     const tread=length/count
+    const votive=region===1&&width>5&&z< -240&&x===0
     for(let i=0;i<count;i++){
       const inset=length-(i+.5)*tread
       // In the cellar each tread bears on solid masonry down to the lower floor.
-      const skirt=!region&&base<0?.16*i:0
+      const skirt=(!region&&base<0||region===1&&large)?.16*i:0
       stone(x-inset*dx,base+.16*i+.071-skirt*.5,z-inset*dz,width+.126,.176+skirt,tread+.018,pale,r,avenue&&width>5?302:skirt?99:46)
       gold(cube,x-(inset+tread*.5)*dx,base+.16*i+.127,z-(inset+tread*.5)*dz,width,.019,.018,r,0xb49869,23)
+      if(votive){
+        const u=z+inset,y=base+i*.16
+        box(0,y+.087,u,3.64,.177,tread+.031,m.carpet,0x9c2134,0,112)
+        for(const side of [-1,1]){
+          box(side*1.78,y+.09,u,.094,.187,tread+.042,m.bronze,0xf2c785,0,89)
+          if(i%5===1)candle(side*2.45,y+.16,u,1.48,i%10===1)
+        }
+      }
+    }
+    if(votive){
+      box(0,h+.006,z-.52,3.64,.014,1.05,m.carpet,0x9c2134,0,110)
+      for(const s of [-1,1])box(s*1.78,h+.02,z-.52,.094,.014,1.05,m.bronze,0xf2c785,0,95)
     }
     if(large){
       const slope=Math.atan2(h-base,length)

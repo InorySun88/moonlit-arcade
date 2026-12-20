@@ -16,8 +16,7 @@ export function buildMirrors(parts){
   })
   if(layout.curtain){
     const t=layout.curtain.gate.trigger
-    const road=grid(1,1,(u,v)=>[u-.5,v-.5,0,.26+.48*u,.15+v*.85])
-    put(road,m.triumph,0,6.25,t.z-26,26.8,15,1,0xffffff,0,0,0,74)
+    put(plane,m.triumph,0,6.9,t.z-26,26.8,15,1,0xffffff,0,0,0,74)
     put(plane,m.carpet,0,-.025,t.z-14,4,24,1,0xffffff,0,-PI/2)
     // The outer gate tunnel frames the vista from oblique wall walks too.
     put(cube,m.stone,0,13.1,t.z-17.5,30,1.8,20,flint)
@@ -30,7 +29,7 @@ export function buildMirrors(parts){
   }
   // Across the 7F seam only the opposite landing and its ladder head show.
   // The two brakes have separate saves and are operated on their own side.
-  for(const {cell:t,nz,high} of layout.ports)if(high){
+  for(const {cell:t,nz,high} of layout.ports||[])if(high){
     const p=front(put,t.x,t.h,t.z+3.8*nz,nz>0?PI:0)
     p(cube,m.stone,0,-1.26,-3.8,7.6,2.51,7.62,flint)
     p(plane,m.floor,0,0,-3.8,7.6,7.6,1,bone,0,-PI/2)

@@ -8,7 +8,7 @@ const stone=0x969299,blue=0x28485b,plum=0x642c3c,brass=0xbf874d,gilt=0xe7ba6f
 const gold=new T.Color(2.21,1.1,.42),ice=new T.Color(.42,1.18,1.87)
 const sides=[-1,1],far=1160
 
-export function towers({m,kit,put,box,cube,cap,arch}){
+export function towers({layout,m,kit,put,box,cube,cap,arch}){
   const eight=new T.CylinderGeometry(1,1,1,8).rotateY(PI/8)
   const tent=new T.ConeGeometry(1,1,4).rotateY(PI/4)
   const stonework=(x,z,a=0)=>{
@@ -40,25 +40,43 @@ export function towers({m,kit,put,box,cube,cap,arch}){
     }
     p(kit.spire,m.bronze,x,h+height-.5,z,r*.37,r*.55,r*.37,gilt,716)
   }
-  // Open arches carry the wall above the lift and the Avenue's lower roofs.
-  // At the gate the lintel is higher so the nave remains visible through it.
-  const offset=wallOffset
-  for(const [u,v,y,w] of [[0,-440.8,58.24,11.4],[-22.8,-440.8,58.24,11.4],
-    [38,-440.8,58.24,26.6],[-87.4,-448.4,58.24,22.8],
-    [133,-471.2,67.2,22.8],[-209,-440.8,70.56,22.8]]){
-    const rise=u?Math.min(w*.81,17):12
+  // 01's north cornice follows its real cuts and roof heights. Above the
+  // shared approaches, the masonry stops at the roofs of 02's workshops.
+  for(const t of layout.rampart.values()){
+    const {x}=t,west=x<0,top=t.h+(t.zone.inside?9.6:1.28)
+    if(Math.abs(x)<54)continue
+    const z=t.z+wallOffset-3.8,depth=31-z,base=8.34
+    const face=stonework(x,z,PI)
+    box(x,(top+base)/2,z+depth/2,7.6,top-base,depth,m.stone,lead,0,305)
+    box(x,1.81,24,7.6,19,14,m.stone,stone,0,295)
+    box(x,top,z+depth/2,7.72,.64,depth+1,m.edge,quartz,0,314)
+    face(cube,m.bronze,0,top-.52,.09,7.63,.16,.66,brass,209)
+    face(kit.clusteredPier,m.stone,3.38,base-.13,.09,.54,top-base,.63,quartz,217)
+    if(t.v%4===0){
+      face(kit.pinnacle,m.edge,3.38,top,0,.88,5.38,.88,slate,241)
+      face(kit.pennon,m.cloth,0,top-10.8,.32,1.48,9.91,.41,west?0xe6454a:0x5198d5,174)
+      face(west?kit.crownMark:kit.dialRim,m.bronze,0,top-6.7,.41,.88,1.29,.09,gilt,149)
+    }else{
+      face(kit.ogive,west?m.ruby:m.glass,0,top-12.5,.16,1.9,10.56,.12,quartz,204)
+      face(kit.tracery,m.edge,0,top-12.5,.27,1.92,10.64,.25,bone,116)
+      face(kit.archivolt,m.edge,0,top-12.5,.35,2,10.86,.3,quartz,192)
+    }
+    // Corners lie midway between the two landing centre lines.
+    if(z< -16)face(kit.clusteredPier,m.stone,3.8,-4,-.12,.59,12.67,.66,lead,151)
+  }
+  for(const s of sides){
+    const z=s<0?11.4:-15.2
+    box(s*53.2,13,-5.75,7.55,9.84,56.9,m.stone,slate,0,198)
     for(const side of sides){
-      const p=stonework(u,v+side*(u?3.8:11.4)+offset,side<0?PI:0)
-      p(kit.spandrel,m.stone,0,y-1.07*rise,0,w,rise,4.26,lead,604)
-      p(arch,m.edge,0,y-rise-1.86,.15,w/3.34,rise/4.2,2.64,bone,440)
-      for(const s of sides){
-        const x=s*(w+.12)
-        p(kit.clusteredPier,m.stone,x,27,.16,1.15,y-27,1.46,lead,502)
-        p(kit.abacus,m.edge,x,y-rise-3.21,.34,1.28,1.61,1.38,quartz,372)
-        if(u)p(cap,m.edge,x,23,.16,1.69,8.14,1.71,slate,353,0,PI)
-      }
-      p(kit.escutcheon,m.bronze,0,y-3.13,.92,1.15,2.37,.34,brass,311)
-      p(kit.sun,m.glow,0,y-1.93,1.096,.62,.81,.27,ice,323)
+      box(s*53.2+side*3.5,18.44,-5.75,.61,1.09,57.2,m.edge,bone,0,201)
+      for(let i=0;i<11;i++)box(s*53.2+side*3.5,19.21,-31.18+i*5.06,.78,.68,2.33,m.edge,stone,0,184)
+    }
+    const p=stonework(s*53.2,z-7.6,PI)
+    p(cube,m.stone,-3.8*s,22.7,-7.6,15.2,9.61,15.2,slate,247)
+    p(cube,m.edge,-3.8*s,27.51,-7.6,15.76,.64,15.64,bone,240)
+    for(const a of [0,-s*7.6]){
+      p(kit.ogive,s<0?m.ruby:m.glass,a,18.47,.09,1.81,7.91,.12,bone,173)
+      p(kit.regalLight,m.edge,a,18.47,.22,1.85,7.95,.18,bone,157)
     }
   }
   for(const side of sides){
@@ -208,11 +226,23 @@ export function wallSkyline({layout,put,cube,cap,disc,m,kit:k}){
     block(s*16,73,z+4,3,65,3,stone,m.edge)
     lancet(8*s,22,z+3,5,49)
   }
-  // The gatehouse and two elevated spans establish depth while walking.
-  block(0,21,-152,42,42,22,lead)
-  for(let i=-1;i<=1;i++)lancet(i*8,19,-140,2.67,18)
-  block(0,42,-152,46,2,25,bone,m.edge)
-  for(const s of sides)spire(s*16,-152,43,6,9,0x296564)
+  // Through the two new high doors, show the actual inner walks, Eagle
+  // arch and the crest over the street. Their meshes need no interior.
+  block(0,16.91,-152,113.9,2,7.6,lead)
+  block(0,17.74,-152,114,.42,7.92,bone,m.edge)
+  for(const side of sides){
+    for(const x of [8.54,22.8,38,53.2])block(x*side,7.82,-152,2.3,16.2,6.74,stone)
+    block(side*53.2,13.23,-98.8,7.61,9.38,91.2,slate)
+    block(side*53.2,17.89,-98.8,8,.37,91.2,bone,m.edge)
+    block(side*53.2,22.69,-117.8,7.63,9.59,15.2,lead)
+    block(side*53.2,27.41,-117.8,8,.36,15.59,bone,m.edge)
+    block(side*53.2,17.43,-45.6,7.6,18.87,7.6,slate)
+    block(side*8.5,23.88,-152,1.81,11.81,7,lead)
+    spire(side*8.5,-148.24,28.94,1.53,9.82,slate)
+    for(let i=0;i<4;i++)add(side<0?k.leftPinion:k.pinion,m.bronze,side*1.41,34.4-i*.38,-147.2,1.14,11.9-i*.77,1.36,gilt,0,-side*(.89+i*.153))
+  }
+  add(k.crownMark,m.bronze,0,38.12,-147.16,2.42,2.21,.42,gilt)
+  add(k.sun,m.glow,0,35.45,-147.12,1.68,2.09,.27,sun)
   for(const [{x,z},y,X,Z,n] of [[keep,397,-49,-1152,16],[clock,311,46,-1064,13]]){
     const dx=X-x,dz=Z-z,len=Math.hypot(dx,dz)
     add(cube,m.edge,x+dx/2,y,z+dz/2,len,5,9,stone,Math.atan2(-dz,dx))

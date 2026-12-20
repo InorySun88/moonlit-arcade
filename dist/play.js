@@ -8,6 +8,22 @@ import {practice,opponents} from './practice.js'
 import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
 
+// The quartermaster, the orchestra and the cellar each kept a different
+// account of the homecoming. Reuse the inscription's claim on revisits.
+const inscriptions={
+  30:'「铠甲点齐了。要我签收的人，却一个也没回来。」',
+  40:'末行涂掉了“万岁”，底下还看得出“安息”。',
+  116:'「若见白马独归，别卸鞍。它还要去桥下接人。」',
+  135:'碑上最快的一匹马，终点刻在起点的背面。',
+  157:'「每副笑脸两个铜子。认出亲人的，面具白送。」',
+  172:'幕布背面缝满了名字。金线的断口，恰好接上军旗。',
+  216:'「桥上叩两下，我便在井下应一声。今夜还要应几次？」',
+  244:'「一杯敬女王，一杯敬生者。第三杯不加水，倒进井里。」',
+  258:'灵旗上绣着最后一道军令。「听见第三声，就回家。」',
+  278:'「剑折了还能接。来领剑的人，总不能拿铁打吧。」',
+  310:'「他们叫我停钟。我把那一分钟藏在钟腹里了。」'
+}
+
 const $=id=>document.getElementById(id)
 const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
 const button=(action,label,css='',reason='')=>'<button data-act="'+html(action)+'" class="'+css+'"'+
@@ -97,6 +113,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       return
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'沿金线向北，穿过烛火祭坛':lord?trip.bossReason():''
+    const note=s.zone===1&&trip.record().rewardClaimed&&inscriptions[s.node]
     const way=trip.map.keep?({
       0:'北进王座厅　·　西上扶壁，东下运柩道',
       1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
@@ -138,6 +155,10 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       78:'西面是王冠，东面是星钟　·　桥两头向南有镜门',
       86:'镜门只通折剑楼　·　主塔南扉须从塔内开启',
       87:'镜门只通回音楼　·　时计塔南扉须从塔内开启',
+      92:'断剑悬梯通往外墙　·　从主塔高处折回可放梯',
+      93:'星钟悬梯通往外墙　·　从时计塔高处折回可放梯',
+      94:'北面放梯下西墙　·　南穿拱门回外墙',
+      95:'北面放梯下东墙　·　南穿拱门回外墙',
       106:'向北穿过卸鞍坪，沿东侧石阶可上西墙',
       166:'向西上东墙　·　向东下乐池',
       186:'东去乐师的秘仪，西开便门回马桩',
@@ -153,7 +174,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'<small class="fieldRisk" data-risk="'+risk+'">'+
       translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
       '<div class="fieldControls"><div class="fieldMenu">'+button('attack',hintKey('X',translate('Attack','攻击')))+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
-      '<div class="guide">'+html(trip.error||dest||way||'')+'</div></div>'+
+      '<div class="guide">'+html(trip.error||dest||note||way||'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
       (sight?button('pass',hintKey('G',sight.label),'prompt passage'+(prompt?' second':'')):'')+
@@ -184,7 +205,9 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')
     else{
       const list=gains(res.loot||{})
-      if(list.length)hint('获得 '+list.join('　'))
+      const note=s.zone===1&&res.event?.kind==='inscription'&&inscriptions[s.node]
+      if(note)hint(note+'　'+list.join('　'),4700)
+      else if(list.length)hint('获得 '+list.join('　'))
       else hint(res.event?.text?.slice(0,64)||'调查完成')
     }
     fieldUI()

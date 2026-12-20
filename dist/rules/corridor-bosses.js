@@ -198,7 +198,7 @@ const summonStrikes=[
 function technique(id,[name,power,hits=1,effect]){
   return {id,enabled:true,...move(name,power,hits,effects[effect])}
 }
-function appoint(id,design,trial=-1){
+function appoint(id,design,cards,trial=-1){
   const {name,zone,slot,hp,atk,def,speed,opening,skill,charge,burst,pursuit}=design
   const fieldBoss=id.startsWith('mob_')
   if(!monsters[id]){
@@ -223,7 +223,7 @@ function appoint(id,design,trial=-1){
   Object.assign(G.MONSTERS[id],d,{demoStats:{...d}})
   pursuits[id]=pursuit
   if(!prior)return
-  for(const [key,c] of Object.entries(book.cards)){
+  for(const [key,c] of cards){
     if(!key.includes('_'+id)||!c.name?.includes(prior))continue
     c.name=c.name.replaceAll(prior,title)
     if(c.description)c.description=c.description.replaceAll(prior,title)
@@ -231,9 +231,13 @@ function appoint(id,design,trial=-1){
     if(G.RED[key])Object.assign(G.RED[key],c)
   }
 }
-for(const [id,d] of Object.entries(castellans)){
-  if(d.slot!==10)appoint(id,d)
-  else for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,i)
+{
+  // Appointments rename existing cards but never add or replace card entries.
+  const cards=Object.entries(book.cards)
+  for(const [id,d] of Object.entries(castellans)){
+    if(d.slot!==10)appoint(id,d,cards)
+    else for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,cards,i)
+  }
 }
 // An independent side fight. Keep the lord's contract and the rose trials exclusive.
 const peony='secret_0_3',portrait='art/'+peony+'.webp'

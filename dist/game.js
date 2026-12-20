@@ -83,6 +83,8 @@ async function boot(){
     camera.updateProjectionMatrix()
     map.baseBlocks??=map.blocks.length
     map.blocks.length=map.baseBlocks
+    // Release the detached district's placement graph before the next build.
+    world.update=()=>{}
     Object.assign(world,buildCastle(layer,map,kit,lights))
     atmosphere(layer,map,world,U)
     lift=map.lift.stops.length&&liftCar(layer,map,kit)

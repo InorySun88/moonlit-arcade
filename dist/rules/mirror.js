@@ -91,6 +91,7 @@ function grant(s){
   const b=s.battle
   if(b.hand.some(id=>G.definition(s,id).name===cards[water].name))return
   G.effect(s,{op:'generate',id:water,mirrorReward:true})
+  if(G.chapterOne?.active(s)&&!b.hand.some(id=>original(G.definition(s,id))===water))return
   trim(s)
   note(b,'card-granted',{id:water,text:'获得「镜花水月」'})
 }

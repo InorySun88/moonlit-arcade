@@ -156,4 +156,25 @@ all.enter(tile(all,2,1),0)
 const original=all.interact()
 assert.deepEqual({...original.loot.items[0].stats},{def:3,maxhp:20})
 assert.equal(original.loot.cards.filter(c=>c.source?.type==='chapter_one_chest').length,0)
+
+// A real Mirror card from the Chapter cache can create a clone. Reduce only
+// this unit fixture's clone countdown to exercise the next played-card expiry.
+for(const mode of ['challenge','all-cards']){
+  const run=newRun(19,store(),mode),s=run.state,mirror='katana_mirror_reflect',water='link_mirror_water'
+  run.begin()
+  run.enter(tile(run,13,1),0)
+  assert(run.interact().ok)
+  assert(s.souls.red[mirror]>0)
+  assert(run.dispatch({type:'weaponDeck',family:'katana',cards:[mirror,...starter.slice(1)]}).ok)
+  assert(G.startBattle(s,{zone:0,node:43,type:'主Boss'}).ok)
+  const b=s.battle,uid=origin=>b.hand.find(id=>G.katana.origin(s,id)===origin)||G.arsenal.seek(s,d=>d.origin===origin)
+  assert(G.playCard(s,b.hand.indexOf(uid(mirror))).ok)
+  assert.equal(b.clones.length,1)
+  b.clones[0].left=1
+  assert(G.playCard(s,b.hand.indexOf(uid('katana_basic'))).ok)
+  assert(b.events.some(e=>e.type==='mirror-lost'&&e.reason==='expired'))
+  const granted=b.events.filter(e=>e.type==='card-granted'&&e.id===water)
+  assert.equal(b.hand.some(id=>G.katana.origin(s,id)===water),mode==='all-cards')
+  assert.equal(granted.length,mode==='all-cards'?1:0)
+}
 console.log('Fixed Chapter 1 coverage independent of seeds: Oboro 9/9, Crimson Lotus 5/8, Mirror 5/8; all slots; save recovery; no pre-clear swaps.')

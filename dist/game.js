@@ -173,6 +173,9 @@ async function boot(){
     vista=null
     yaw=saved.yaw
     const entry=map.at(saved.x,saved.z,saved.y)
+    // An older chapel save may be inside a furnishing indexed during mount.
+    if(map.chapel&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
+      saved={...saved,x:entry.x,y:entry.h,z:entry.z}
     const lookout=map.survey&&entry===entry?.zone.center&&map.survey.views[entry?.id]
     pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
     if(map.area.id===1){

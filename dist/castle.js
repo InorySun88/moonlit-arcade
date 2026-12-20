@@ -99,6 +99,11 @@ export function buildCastle(scene,layout,kit,lights){
     proxies.set(kit.pinnacle,new T.ConeGeometry(.915,1,8).translate(0,.5,0))
     proxies.set(kit.abacus,new T.CylinderGeometry(1,.79,1,8).translate(0,.5,0))
     proxies.set(kit.cornerShaft,new T.CylinderGeometry(.93,.977,1,8).translate(0,.5,0))
+    if(layout.chapel){
+      proxies.set(kit.clusteredPier,proxies.get(kit.cornerShaft))
+      // Distant drops along the bell and choir still need their glowing silhouette.
+      proxies.set(kit.garnet,new T.OctahedronGeometry(1).scale(1,.5,.72).translate(0,.5,.04))
+    }
   }
   // Keep the original first-use draw order without building a string key for every placement.
   function batch(g,mat){
@@ -144,6 +149,13 @@ export function buildCastle(scene,layout,kit,lights){
     if(avenue&&range>390){
       const {min:a,max:b}=bounds
       range=min(range,max(390,max(b.x-a.x,b.y-a.y,b.z-a.z)*477))
+    }
+    // From the chapel keep the near gate and skyline. Trim only distant
+    // avenue fittings before either the cell or the instance stores its range.
+    if(layout.chapel&&city&&range>150){
+      const {min:lo,max:hi}=bounds
+      const radius=sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-y,y-lo.y)**2+max(hi.z-z,z-lo.z)**2)
+      range=min(range,max(150,144*radius))
     }
     cell.r2=max(cell.r2,(range+.71*cellSize)**2)
     const close=!region&&(g===kit.column||g===kit.rail)?10:17
@@ -304,7 +316,7 @@ export function buildCastle(scene,layout,kit,lights){
   U.haze.value.set(...[[.93,1.055,1.16],[1.04,1.04,.98],[1.016,1.296,1.47],[1.59,.816,1.358],
     [2.137,.793,.929],[.383,1.414,1.194],[.897,1.463,.834],[1.81,1.053,.72],[2.518,.419,.68],[.96,1.07,1.22],[.88,1.29,1.38],[1.28,1.04,.91],[.75,1.22,1.19]][region])
   const stage=lights.sky.material.uniforms.stage
-  const parts={scene,layout,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame}
+  const parts={scene,layout,kit,m,put,box,flight,cube,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames}
   const heart=layout.keep&&buildHeart(parts)
   if(layout.keep){
     buildShell(parts)

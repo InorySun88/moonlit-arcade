@@ -339,12 +339,16 @@ if(process.argv.includes('--browser')){
     const freeRoundTrip=async()=>{
       const walking=await view()==='walk'
       const before=await page.evaluate(()=>{writes.length=0;return [starts,{...localStorage}]})
-      if(walking)await page.keyboard.press('v')
-      else await page.locator('#fly').tap()
+      await page.locator(walking?'#switch':'#fly').tap()
       assert.equal(await view(),'free')
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'game')
       assert.match(await page.locator('#switch').getAttribute('aria-label'),/返回标题|Back to title/)
       for(const key of ['w','Space','t'])await page.keyboard.press(key)
-      await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide')))
+      assert.equal(await view(),'free')
+      await page.evaluate(()=>{
+        document.dispatchEvent(new Event('visibilitychange'))
+        dispatchEvent(new PageTransitionEvent('pagehide'))
+      })
       await page.locator('#switch').tap()
       assert.equal(await view(),'title')
       for(const key of ['v','p']){

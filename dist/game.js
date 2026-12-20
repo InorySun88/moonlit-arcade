@@ -332,6 +332,8 @@ async function boot(){
     $('leaveTour').hidden=true
     freeFov=+$('lens').value
     setView('free')
+    // Space raises the camera even before the launch button loses focus.
+    graphics.focus({preventScroll:true})
   }
   function closeup(){
     if(view==='free')return title()

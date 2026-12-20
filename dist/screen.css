@@ -20,10 +20,7 @@ progress::-webkit-progress-bar{background:#363644}
 progress::-webkit-progress-value{background:var(--gold);transition:width .5s}
 #loading button{font:500 1.1rem var(--display);border:1px solid var(--rule);padding:.65rem 1.7rem}
 .ready #loading{visibility:hidden;opacity:0;pointer-events:none}
-/* Skip the logo's infinite glow only after the loading screen has faded out. */
-@supports (content-visibility:hidden) and (transition-behavior:allow-discrete){
-  .ready #loading{content-visibility:hidden;transition-property:opacity,visibility,content-visibility;transition-behavior:normal,normal,allow-discrete}
-}
+.ready #loading.settled{content-visibility:hidden}
 @keyframes breath{from{opacity:.54}to{opacity:1;filter:drop-shadow(0 0 13px #fbbc6577)}}
 button,select,input{cursor:pointer;font:inherit;color:inherit}
 button{background:none;border:none;padding:0;-webkit-tap-highlight-color:transparent}

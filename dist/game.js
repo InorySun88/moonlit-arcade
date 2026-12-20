@@ -42,12 +42,23 @@ function campaignURL(mode,manage=false){
   const query=q.size?'?'+q:''
   return manage?'./save/'+query:query||'./'
 }
+// Stop the invisible glow without relying on discrete CSS transition support.
+const loading=$('loading')
+function settleLoading(e){
+  if(e&&(e.target!==loading||e.pseudoElement||e.propertyName!=='opacity'&&e.propertyName!=='visibility'))return
+  if(!body.classList.contains('ready')||loading.classList.contains('settled'))return
+  const style=getComputedStyle(loading)
+  if(style.opacity==='0'&&style.visibility==='hidden')loading.classList.add('settled')
+}
+loading.addEventListener('transitionend',settleLoading)
+loading.addEventListener('transitioncancel',settleLoading)
 function fail(error){
   console.error(error)
   caption('loadLabel',error.message?.includes('WebGL')?'WebGL 2 is unavailable. Enable hardware acceleration in this browser.':'The moon gate could not open. Please reload.')
   load.hidden=true;$('retry').hidden=false
   $('retry').onclick=()=>location.reload()
   body.classList.remove('ready')
+  loading.classList.remove('settled')
 }
 // Existing bookmarks still resolve to the mode-scoped management page.
 if(params.get('save')==='manage')location.replace(campaignURL(mode,true))
@@ -1175,6 +1186,7 @@ async function boot(){
   draw(0)
   load.value=100
   body.classList.add('ready')
+  settleLoading() // Covers a disabled or absent fade.
   $('play').onclick=enter
   $('fly').onclick=$('switch').onclick=free
   $('portrait').onclick=closeup

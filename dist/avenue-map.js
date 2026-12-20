@@ -52,9 +52,9 @@ export function roomPath({u,v,w,d,cells}){
 }
 
 // North is +u and east is +v. Project the same outline into each survey.
-function footprints(area,left,bottom,size,color,opacity=1){
+function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath){
   const rooms=[...area.zones.values()].sort((a,b)=>a.level-b.level)
-  const map=rooms.map(z=>`<path data-focus="${z.id}" fill="${color(z)}" d="${roomPath(z)}"/>`).join('')
+  const map=rooms.map(z=>`<path data-focus="${z.id}" fill="${color(z)}" d="${pathFor(z)}"/>`).join('')
   const doors=[]
   for(const {cell,other,nx,nz,gate,stair,bridge} of area.arches){
     if(bridge)continue
@@ -140,6 +140,14 @@ export function avenueSurvey(area,here,txt){
 export const cellarFrame={x:-545,z:-1110,w:1140,d:990}
 const chapelFrame={x:-441,z:-865,w:882,d:599}
 export const surveyFrame=area=>area.keep?{x:-950,z:-1910,w:960,d:890}:area.survey.frame||(area.chapel?chapelFrame:cellarFrame)
+// Cell footprints are fixed when a surveyed district is built. Only retain the
+// outline; gate colours, bridges, labels and the current room stay live.
+const surveyPaths=new WeakMap()
+function surveyPath(z){
+  let path=surveyPaths.get(z)
+  if(path===undefined){path=roomPath(z);surveyPaths.set(z,path)}
+  return path
+}
 export function cellarDiagram(area,here,overview=false){
   const {x,z,w,d}=surveyFrame(area)
   const bands=area.survey.bands
@@ -148,7 +156,7 @@ export function cellarDiagram(area,here,overview=false){
   const frame=overview?[x,z-210,w,d+420]:[x,z,w,d]
   let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+frame.join(' ')+'" text-anchor="middle">'
   svg+='<rect x="'+x+'" y="'+frame[1]+'" width="'+w+'" height="'+frame[3]+'" fill="#081320"/>'
-  svg+=footprints(area,0,7.6,7.6,z=>color(z.b),overview?.96:.76)
+  svg+=footprints(area,0,7.6,7.6,z=>color(z.b),overview?.96:.76,surveyPath)
   const line=(a,b)=>'M'+point(a)+'L'+point(b)
   svg+='<g pointer-events="none">'
   for(const s of area.steps){

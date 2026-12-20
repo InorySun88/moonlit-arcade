@@ -29,7 +29,7 @@ const surrounds={
   ossuary:['fang','talon','beast','corbel','hide','rib','antler','buttress','cage','urn','ruin','fallen','shards'],
   vineyard:['press','bottles','cask','banquet'],
   meridian:['sphere','crescent','telescope','sunclock','hourglass','seal','phase','mirror','crystal','rime'],
-  spring:['well','basin','gutter','pump','bucket','gargoyle'],
+  spring:['well','basin','font','gutter','pump','bucket','gargoyle','regulator'],
   trellis:['rose','bower','fan','loom','torn','portrait','frame'],
   gallery:['shelf','damp','chart','scroll','coffer','bench','tablet','hearth','rubbing','volute'],
   rig:['winch','wheel','chain','rope','rigging','anvil','bellows','forge','waxpot','kiln','hook','shutter','lock','chimney','kindling']
@@ -57,7 +57,7 @@ function dressReveals({layout,put,kit:k,m,cube,lanterns},rooms,fitting){
         pressShaft||
         [164,167,170,173,176,178,188,189,195,197,273,274,275,279,281,282,285,287].includes(t.id)||
         t.id>=291&&t.id<=305||t.id>=308&&t.id<=328||t.id>=330&&t.id<=387||
-        t.id>=389&&t.id<=404||
+        t.id>=389&&t.id<=420||
         t.id===306&&edge==='E'||
         // The moon crossing already has a staggered screen on each side.
         t.id===278&&(edge==='N'?bay>=3:bay<4)||
@@ -113,7 +113,8 @@ export function dressOuterWall(parts){
   const medallions={83:1.507,237:3.871,250:4.289,252:3.132,254:3.526,261:3.951,267:3.238,
     268:2.165,305:3.064,315:2.417,319:1.934,325:3.178,330:3.316,334:3.821,339:3.779,341:3.382,343:3.927,
     361:3.239,365:2.848,369:2.568,371:2.799,375:3.131,377:2.958,380:2.414,381:3.695,382:2.493,384:3.259,
-    389:3.475,391:2.424,393:3.369,395:3.421,396:3.721,398:3.051,401:2.38,402:2.613,404:3.179}
+    389:3.475,391:2.424,393:3.369,395:3.421,396:3.721,398:3.051,401:2.38,402:2.613,404:3.179,
+    406:3.907,408:4.012,409:2.84,410:2.978,412:4.273,413:3.166,416:2.332,417:2.117,418:3.441}
   const gusts={165:10.813,168:12.514,178:5.969,231:11.128,294:3.752}
   const hoop=new T.RingGeometry(.98,1.02,40)
   const compass=join(Array.from({length:8},(_,j)=>k.star.clone()
@@ -207,7 +208,7 @@ export function dressOuterWall(parts){
       }
     }
     // Leave the wind warnings, water level, gateway and lift diagrams uncovered.
-    if([0,1,7,8,26,33,97,98,99,109,110,125,221,283,409,414,450,480,527,534].includes(id))continue
+    if([0,1,7,8,26,33,97,98,99,109,110,125,221,283,414,450,480,527,534].includes(id))continue
     const floor=zone.cells.filter(t=>!t.steps&&!t.cut&&!t.bridgeGate)
     if(!floor.length)continue
     // The violet aisle runs between the thrones and the central feather.
@@ -303,13 +304,22 @@ export function dressOuterWall(parts){
           }
         }else{
           q(k.star,m.bronze,0,.028,0,.158,.321,.093,gold,0,-PI/2,0,26)
-          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352,362,363,374].includes(id)){
+          if([164,167,170,173,176,185,186,189,191,200,206,224,227,246,314,332,333,335,340,342,344,346,349,352,362,363,374,415,420].includes(id)){
             for(const s of sides)for(const j of sides){
               q(parts.cube,m.bronze,j*.552,.024,s*.552,.037,.007,1.536,gold,-s*j*PI/4,0,0,31)
             }
             q(hoop,m.bronze,0,.028,0,.414,.414,1,gold,0,-PI/2,0,28)
           }
         }
+      }
+      if(id===405||id===411){
+        const q=front(put,cx,t.h,cz)
+        for(const s of sides){
+          q(k.star,m.bronze,s*7.6,.032,0,.619,.414,.062,gold,0,-PI/2,0,33)
+          q(parts.cube,m.bronze,s*(id===405?9.25:13),.025,0,id===405?18.5:26,.008,.046,gold,0,0,0,41)
+          for(const j of sides)q(parts.cube,m.bronze,s*1.618,.028,j*.547,3.401,.006,.069,gold,-j*s*.325,0,0,35)
+        }
+        q(k.star,m.bronze,0,.036,0,2.034,1.193,.087,gold,0,-PI/2,0,39)
       }
       if(id===335||id===362){
         const q=front(put,cx,t.h,cz)
@@ -322,10 +332,10 @@ export function dressOuterWall(parts){
           }
         }
       }
-      if(id===370||id===373||id===374||id===385||id===399||id===400){
+      if(id===370||id===373||id===374||id===385||id===399||id===400||id===415){
         const q=front(put,cx,t.h,cz)
-        const span=id===374||id===400?10.144:6.431
-        for(const z of id===370||id===399?[0]:[-3.8,3.8]){
+        const span=id===374||id===400||id===415?10.144:6.431
+        for(const z of id===370||id===399||id===415?[0]:[-3.8,3.8]){
           for(const s of sides)for(const j of sides){
             q(parts.cube,m.bronze,s*(span+1.046)*.5,.026,z+j*1.081,span-1.046,.007,.036,gold,0,0,0,32)
             q(k.star,m.bronze,s*1.081,.032,z+j*1.081,.268,.424,.068,gold,0,-PI/2,0,30)
@@ -473,7 +483,7 @@ export function dressOuterWall(parts){
           q(k.star,m.bronze,0,.045,s*7.598,.331,.776,.036,gold,0,-PI/2,0,34)
         }
       }
-      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397].includes(id)){
+      if([206,209,211,219,228,236,239,244,246,253,255,258,264,273,288,293,300,301,307,316,321,322,324,327,333,342,344,346,349,351,355,356,387,397,407,420].includes(id)){
         const q=front(put,cx,t.h,cz+(id===324?2.842:0))
         for(const r of [1.716,1.822])q(hoop,m.bronze,0,.036,0,r,r,1,gold,0,-PI/2,0,31)
         q(k.moon,m.bronze,0,.043,0,1.102,1.212,.093,gold,-.73,-PI/2,0,31)
@@ -496,7 +506,7 @@ export function dressOuterWall(parts){
         }
       }
       // These chamfered courts have a complete central span.
-      const centered=(zone.cells.length===zone.w*zone.d||[168,229,231,250,319,323,334,343].includes(id))&&radius>.661
+      const centered=(zone.cells.length===zone.w*zone.d||[168,229,231,250,319,323,334,343,409].includes(id))&&radius>.661
       const face=front(put,centered?cx:t.x,t.h+([328,350,357,359,367,386,393].includes(id)?.038:0),centered?cz:t.z)
       const r=centered?radius:.873
       const p=(g,mat,x,y,z,w,h,d,...args)=>face(g,mat,x*r,y,z*r,w*r,h*r,d,...args)
@@ -505,13 +515,14 @@ export function dressOuterWall(parts){
       p(compass,m.bronze,0,.033,0,1,1,.061,gold,0,-PI/2,0,31)
       // Scribed sight lines run up to the central emblem and stop just
       // short of the walls. Leave broken floors and stairs unbridged.
-      if((full||[252,254,295,298,302,369,375,377,378,380,383,384,386,388,389,393,395,396,398,401,402,404].includes(id))&&Math.min(zone.d,zone.w)>1){
+      if((full||[252,254,295,298,302,369,375,377,378,380,383,384,386,388,389,393,395,396,398,401,402,404,406,413,416,417,418].includes(id))&&Math.min(zone.d,zone.w)>1){
         for(const a of [0,PI/2]){
-          const stair=a?id===389:id===298||id===302
+          const stair=a?id===389||id===406:id===298||id===302||id===418
           const reach=(a?zone.d:zone.w)*3.8-(stair?4.976:1.491)
           const start=1.781*r
           const q=front(put,cx,t.h,cz,a)
           for(const s of sides){
+            if(id===410&&!a&&s<0)continue // The sightline meets the existing brass clock dial.
             const z=s*(start+reach)*.5
             for(const k of sides)q(parts.cube,m.bronze,k*.077,.021,z,.026,.005,reach-start,0xc29255,0,0,0,29)
             q(k.star,m.bronze,0,.032,s*reach,.206,.574,.044,gold,0,-PI/2,0,36)
@@ -601,9 +612,9 @@ export function dressOuterWall(parts){
           }
         }
       }else if(motif==='lotus'){
-        if(id===393||id===396)for(const s of sides){
+        if(id===393||id===396||id===408)for(const s of sides){
           const x=7.6*s
-          face(parts.cube,m.bronze,0,.022,x,id===393?37.68:25.119,.006,.036,gold,0,0,0,41)
+          face(parts.cube,m.bronze,0,.022,x,id===393?37.68:id===408?34.827:25.119,.006,.036,gold,0,0,0,41)
           face(parts.cube,m.bronze,x,.023,0,.038,.006,id===393?18.802:24.892,gold,0,0,0,41)
           for(const j of sides)face(k.star,m.bronze,x,.036,j*7.6,.876,.952,.091,gold,0,-PI/2,0,43)
         }
@@ -622,13 +633,29 @@ export function dressOuterWall(parts){
         p(petals,m.bronze,0,.037,0,.761,.761,1,wine,PI/8,-PI/2,0,31)
         p(k.sun,m.bronze,0,.044,0,.349,.349,.051,gold,0,-PI/2,0,31)
       }else if(motif==='drop'){
-        if([315,319,320,326,336,337,341,354,358,359,367,368,372,375,377,378,381,386,401].includes(id)){
+        if([315,319,320,326,336,337,341,354,358,359,367,368,372,375,377,378,381,386,401,406,409,412].includes(id)){
           for(const s of sides){
             for(const j of sides)p(parts.cube,m.bronze,s*1.227,.024,j*1.227,3.449,.007,.048,gold,s*j*PI/4,0,0,37)
             p(k.star,m.bronze,s*2.453,.037,0,.44,.226,.06,gold,0,-PI/2,0,34)
           }
         }
-        if(id===371||id===375){
+        if(id===419)for(const s of sides){
+          face(parts.cube,m.bronze,0,.023,s*3.264,.058,.007,2.721,gold,0,0,0,29)
+          face(k.star,m.bronze,0,.038,s*3.481,.284,.599,.041,gold,0,-PI/2,0,29)
+        }
+        if(id===417){
+          for(const s of sides){
+            face(parts.cube,m.plain,s*3.8,.016,0,.233,.006,19.074,wine,0,0,0,39)
+            face(parts.cube,m.plain,0,.017,s*3.8,16.852,.006,.233,wine,0,0,0,39)
+            for(const j of sides){
+              face(parts.cube,m.bronze,s*3.8+j*.118,.022,0,.043,.006,19.074,gold,0,0,0,39)
+              face(parts.cube,m.bronze,0,.023,s*3.8+j*.118,16.852,.006,.043,gold,0,0,0,39)
+              face(hoop,m.bronze,s*3.8,.032,j*3.8,.653,.653,1,gold,0,-PI/2,0,38)
+              face(k.star,m.bronze,s*3.8,.041,j*3.8,.688,.721,.071,gold,0,-PI/2,0,39)
+            }
+          }
+        }
+        if(id===371||id===375||id===413){
           for(const s of sides)for(const j of sides){
             face(parts.cube,m.bronze,s*6.178,.023,j*6.178,.039,.008,12.356,gold,0,0,0,39)
             face(parts.cube,m.bronze,s*6.178,.024,j*6.178,12.356,.008,.039,gold,0,0,0,39)
@@ -636,13 +663,23 @@ export function dressOuterWall(parts){
             face(k.star,m.bronze,s*6.178,.038,j*6.178,.761,.917,.077,gold,0,-PI/2,0,39)
           }
         }
+        // Keep the sluice grate, chain bearings and crank lane clear.
+        if(id===409)for(const s of sides){
+          for(const j of sides){
+            face(parts.cube,m.bronze,13.424*s,.023,j*7.6,21.453,.006,.044,gold,0,0,0,39)
+            for(const x of [7.6,15.2,22.8]){
+              face(k.star,m.bronze,x*s,.034,j*7.6,.528,.896,.077,gold,0,-PI/2,0,39)
+            }
+          }
+          for(const x of [7.6,15.2])face(parts.cube,m.bronze,s*x,.022,0,.044,.006,32.276,gold,0,0,0,41)
+        }
         if(id===403)for(const s of sides){
           face(parts.cube,m.bronze,s*6.61,.024,0,9.528,.007,.044,gold,0,0,0,38)
           face(hoop,m.bronze,s*7.6,.029,0,1.207,1.207,1,gold,0,-PI/2,0,37)
           face(tear,m.bronze,s*7.6,.036,0,.677,.791,1,gold,0,-PI/2,0,37)
           face(tear,m.plain,s*7.6,.041,0,.558,.676,1,0x315773,0,-PI/2,0,37)
         }
-        if(id===381){
+        if(id===381||id===412){
           // The vat occupies the centre of the lower hall.
           for(const s of sides){
             face(parts.cube,m.bronze,0,.024,12.73*s,.039,.008,11.863,gold,0,0,0,46)
@@ -692,7 +729,7 @@ export function dressOuterWall(parts){
         p(k.star,m.bronze,0,.073,.246,.268,.457,.036,gold,0,-PI/2,0,32)
       }else{
         p(k.moon,m.bronze,0,.036,0,.866,1.091,.113,id===250||id===330||id===365?gold:silver,-.84,-PI/2,0,36)
-        if(id===389){
+        if(id===389||id===418){
           for(let j=0;j<16;j++){
             const a=j*PI/8,x=2.151*sin(a),z=2.151*cos(a)
             p(petals,m.bronze,x,.04,z,j%2?.118:.207,j%2?.118:.207,1,gold,a,-PI/2,0,46)

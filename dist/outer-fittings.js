@@ -1431,9 +1431,11 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
     }
     case 'well':
     case 'basin':
+    case 'font':{
       foot(1.842,.358)
       part(k.basin,slate,0,.296,0,.913,.727,.496)
-      part(drum,frost,0,.886,0,.939,.051,.469)
+      const stream=key==='font'?red:frost,spark=key==='font'?ruby:ice
+      part(drum,stream,0,.886,0,.939,.051,.469)
       if(key==='well'){
         // Eight stones around a hollow rim, rope drum, bail and pail.
         for(let j=0;j<8;j++){
@@ -1457,7 +1459,7 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
           part(gem,gold,x,.911,z,.072,.109,.072)
           if(j%3)continue
           part(k.escutcheon,bronze,.932*x,.686,.957*z,.161,.209,.076,0,0,a)
-          part(gem,blue,x*.985,.844,z*.989,.052,.096,.054)
+          part(gem,key==='font'?red:blue,x*.985,.844,z*.989,.052,.096,.054)
         }
         rod(0,1.478,-.416,.114,1.583,bronze)
         for(const s of sides){
@@ -1466,11 +1468,12 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         }
         rod(0,2.196,-.203,.102,.538,gold,0,half)
         part(k.ravenBill,bronze,0,2.173,.011,.182,.258,.149)
-        for(const s of sides)part(gem,ice,.128*s,2.221,-.084,.033,.055,.044,0,0,0,m.glow)
-        rod(0,1.523,.047,.033,1.257,frost)
-        for(let j=0;j<4;j++)light(0,1.077+j*.243,.037,.063,.119,ice)
+        for(const s of sides)part(gem,spark,.128*s,2.221,-.084,.033,.055,.044,0,0,0,m.glow)
+        rod(0,1.523,.047,.033,1.257,stream)
+        for(let j=0;j<4;j++)light(0,1.077+j*.243,.037,.063,.119,spark)
       }
       break
+    }
     case 'crown':
       foot(1.747,1.656)
       for(const s of sides){
@@ -2200,6 +2203,32 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         part(k.cellarEar,iron,s*.155,2.389,0,.176,.316,.144,-s*.267)
         light(s*.088,2.364,.229,.041,.04,ruby)
       }
+      break
+    case 'regulator':
+      // The drain lever, lock and wheel share a single west-wall bay.
+      frame(2.938,3.015,-.275)
+      for(const s of sides){
+        rod(1.334*s,1.382,-.021,.139,2.668,bronze)
+        for(const y of [.269,1.808,2.637])rod(s*1.334,y,-.021,.18,.107,gold)
+        part(k.volute,bronze,s*.998,1.804,-.246,.732,.883,.235,0,0,s>0?PI:0)
+        chain(.851*s,1.196,.256,.887)
+      }
+      part(k.ratchet,bronze,0,1.927,-.056,2.435,2.435,1.561)
+      rim(0,1.927,.059,1.098)
+      for(let j=0;j<6;j++)box(0,1.927,.101,.078,2.132,.114,iron,PI*j/6)
+      rod(0,1.927,.097,.197,.632,gold,0,half)
+      box(.301,2.13,.371,.122,.839,.156,bronze,-.984)
+      rod(.616,2.334,.517,.115,.431,oak,0,half)
+      box(0,.413,.076,1.784,.817,.823,ebony)
+      for(const s of sides){
+        box(s*.691,.423,.076,.119,.854,.861,bronze)
+        box(0,.433+s*.323,.489,1.833,.071,.099,bronze)
+        part(gem,gold,s*.691,.429,.533,.069)
+      }
+      part(arc,gold,0,.713,.404,.275,.257,.892)
+      part(k.escutcheon,bronze,0,.421,.539,.363,.446,.062)
+      rod(0,.518,.601,.078,.056,iron,0,half)
+      box(0,.417,.621,.091,.189,.027,iron)
       break
     case 'wheel':
       frame(2.336,2.421)

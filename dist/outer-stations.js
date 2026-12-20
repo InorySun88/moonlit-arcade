@@ -377,18 +377,18 @@ export const stations={
   405: 'path standard0N wing4S chain2N', // 悬宫西梁
   406: 'drop chalice3E wheel16N banquet15E chalice4W wheel1S banquet7E chalice18N wheel2S banquet17N chalice12W wheel3S', // 翻杯亭
   407: 'path crystal0S chalice7N arrow2S crystal1S chalice4W', // 琥珀阶
-  408: 'lotus chalice16N basin4E rose0S chalice19N basin2S rose10W chalice17N basin18N rose1S chalice3S basin5W', // 杯沿庭
-  409: 'drop chalice13W crown12E chain29N chalice3S crown27W chain26N chalice20W crown5S chain31N chalice2S crown4S chain19E', // 悬杯楼
+  408: 'lotus chalice16N basin4E bower0S chalice19N basin2S bower10W chalice17N basin18N bower1S chalice3S basin5W', // 杯沿庭
+  409: 'drop chalice13W crown12E chain28N chain30N chalice3S crown27W chain26N chalice20W crown5S chain31N chalice2S crown4S chain19E', // 悬杯楼
   410: 'star telescope3E bell16N lantern15E telescope0W bell7E lantern11E telescope19E bell1S lantern2S telescope4W bell12W', // 望钟露台
   411: 'path gutter0S arrow6S bucket3S gutter1S', // 空槽梁
   412: 'drop basin20N cask3E ruin23N basin0W cask12W ruin15E basin21N cask22N ruin2S basin7E cask16W ruin19E', // 旧酒池
   413: 'drop gutter0W basin15N pennant3E gutter13N basin4W pennant1S gutter7E basin11E pennant14N', // 退潮坪
   414: 'drop gutter0N pump6S wheel3N gutter1N', // 沉血槽
   415: 'path pipe1S ruin9N bucket8E pipe3W ruin2S bucket6W pipe10N', // 断管台
-  416: 'drop basin6N arrow1S gutter8N basin7N arrow3W', // 沥血阶
+  416: 'drop font6N arrow1S gutter8N font7N arrow3W', // 沥血阶
   417: 'drop wheel3W pump8N gutter1S wheel6W pump5E', // 盘浆窝
   418: 'moon crystal2E basin9W arrow8E crystal0S basin5E arrow11E crystal6W', // 水银阶
-  419: 'drop pump1W lock1W wheel1W', // 泄流柄
+  419: 'drop regulator1W', // 泄流柄
   420: 'path chalice1N cask1S arrow1E', // 旧酒杓梯
   421: 'runner shield4W bottles3S spears6N shield1S bottles7E', // 守酿桥
   422: 'drop hourglass3E basin16N candelabrum15E hourglass0W basin8W candelabrum11E hourglass19E basin1S candelabrum2S hourglass4W basin12W', // 滴漏小殿
@@ -866,4 +866,20 @@ export const spacing={
   402:{loom:wide,wheel:{...wide,u:-1.234},stool:{...work,u:1.013}},
   403:{window:wide,basin:wide,gutter:wide},
   404:{bower:wide,loom:wide,lantern:wide},
+  405:{standard:wide,wing:monument,chain:wide},
+  406:{chalice:monument,banquet:wide,wheel:wide,'3E':{...work,u:-1.223},'3S':{...wide,u:1.374}},
+  407:{crystal:work,chalice:monument,arrow:work},
+  408:{chalice:monument,basin:wide,bower:wide},
+  409:{chalice:monument,crown:work,chain:wide},
+  410:{telescope:monument,bell:wide,lantern:work},
+  411:{gutter:wide,arrow:work,bucket:work},
+  412:{basin:wide,cask:monument,ruin:monument},
+  413:{gutter:wide,basin:wide,pennant:wide},
+  414:{gutter:wide,pump:work,wheel:wide},
+  415:{pipe:wide,ruin:monument,bucket:work},
+  416:{font:wide,arrow:work,gutter:wide},
+  417:{wheel:wide,gutter:wide,pump:monument},
+  418:{crystal:work,basin:wide,arrow:work},
+  419:{regulator:{...wide,width:4.988,depth:1.802}},
+  420:{chalice:{...work,u:-.911},cask:{...work,u:.911},arrow:{...work,width:2.914}},
 }

@@ -346,7 +346,7 @@ function wineRamparts({kit,m,layout,cube,drum,disc,front,hall,pillar,vault,sign,
 // The private gallery is entered off axis. Its carved wings sit
 // across the approach; the broken seat is in the west recess of room 43.
 function crimsonCourt({kit,m,front,hall,cube,drum,disc,hoop,turret,curtain,gem,
-  pillar,steeple,cage,chain,pendant,lancet}){
+  pillar,steeple,cage,chain,pendant,lancet,vault}){
   const metal=m.bronze,rose=new T.Color(1.021,.037,.097),ruby=new T.Color(2.43,.28,.341)
   const facet=grid(2,9,(u,v)=>[(u-.5)*sin(v*PI)**.734,v,.33*sin(PI*v)*sin(PI*u)])
   const circlet=new T.RingGeometry(.971,1,64)
@@ -608,8 +608,7 @@ function crimsonCourt({kit,m,front,hall,cube,drum,disc,hoop,turret,curtain,gem,
         cage(p,u,2.937,.286,.849)
         p(cube,metal,u*.773,.019,0,.066,.032,spacing*2+.154,gold,82)
       }
-      // The silk bridges have their own patterned runners.
-      if(id===405)p(cube,m.carpet,0,.014,0,1.631,.024,2*spacing,red,82)
+      if(id===405)for(const v of [-spacing,spacing])vault(p,0,4.566,v,width,4.251,.97)
     }
     // A standing loom, four full-height bobbins and skeins of unfinished
     // tapestry. The dyed cloth can be seen from both street levels.
@@ -627,6 +626,8 @@ function crimsonCourt({kit,m,front,hall,cube,drum,disc,hoop,turret,curtain,gem,
         p.foot(x,z,1.166,1.162,8.191)
       }
       if(!width)continue
+      // The crosswalk over the dye house bears on the tops of the looms.
+      if(id===400)for(const s of sides)vault(hall(id,quarter),0,4.653,s*width,depth,3.467,.768)
       for(const s of sides){
         p(cube,m.edge,s*width,5.501,0,.348,.492,depth*2+.831,bronze,133)
         p(cube,m.edge,0,5.522,s*depth,width*2+.723,.503,.432,bronze,133)
@@ -749,6 +750,16 @@ function sluice({scene,layout,kit,m,hall,cube,drum,sign,cage,pillar,vault,chain,
     p(kit.abacus,m.edge,s*4.62,-1.011,v,1.271,.964,1.271,ivory,196)
     p(kit.flyer,m.edge,s*4.62,-7.762,v+.53,2.976,7.747,1.088,ash,234,s===1?PI:0)
   }
+  // Once the grilles drop, the inlaid ruby points along the dry channel.
+  for(const s of sides){
+    for(const j of sides){
+      p(cube,metal,s*.511,.028,j*2.877,.058,.008,5.837,gold,61,-s*j*.176)
+      p(kit.star,metal,s*.969,.036,j*.177,.26,.413,.049,gold,66,0,-quarter)
+    }
+    p(cube,metal,0,.028,s*15.964,.041,.008,20.741,gold,65)
+    for(const d of [7.6,15.2,22.8])p(kit.star,metal,0,.04,s*d,.301,.883,.042,gold,65,0,-quarter)
+  }
+  p(kit.garnet,metal,0,.048,0,.951,2.88,.096,wine,58,0,-quarter)
   const water=moving(scene,cube,m.tide,blood,'blood race')
   const falls=moving(scene,join(sides.map(s=>drum.clone().scale(.401,1,.401).translate(s*11.4,0,-s*2.952))),
     m.tide,blood,'drains')

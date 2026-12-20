@@ -658,7 +658,24 @@ const {checkExpansion}=await import('./check-expansion.mjs')
 checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule})
 checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter))
 // Leave room for the planned swap or finisher. 焚苑 can overheat from 42%.
-// Filling the moon before a transfer can also make the next weapon's heat gate unreachable.
+// Cold can starve the next weapon's heat gate. Among otherwise safe attacks,
+// avoid carrying Solar into the swap: it can turn the next weapon's vent into 500% heat.
+function preferUnlit(s,hand,choices){
+  const unlit=choices.filter(j=>!G.combos.sunlit(G.combos.plan(s,hand[j],j)))
+  return unlit.length?unlit:choices
+}
+{
+  const s=battle('daggers'),b=s.battle
+  Object.assign(b,{heat:50,sun:90,moon:25})
+  b.draw.push(...b.hand.splice(0))
+  const [drop,moon,day]=['arts_sleight_9','arts_sleight_1','arts_twilight_3'].map(id=>index(s,id))
+  const hand=definitions(s)
+  assert([drop,moon,day].every(i=>!G.cardReason(s,i)))
+  assert.deepEqual(preferUnlit(s,hand,[drop,moon,day]),[moon])
+  assert.deepEqual(preferUnlit(s,hand,[drop,day]),[drop,day])
+  b.sun=100;b.sunTurn=null // Full but expired: only a native Sun charge relights it.
+  assert.deepEqual(preferUnlit(s,hand,[moon,day]),[moon])
+}
 const tally=[],rounds=mode==='endurance'?3:1
 const start=Date.now()
 for(const key of [...schools,...keys]){
@@ -689,8 +706,9 @@ for(const key of [...schools,...keys]){
             const p=G.combos.plan(s,hand[j],j)
             return !p.overheat&&!(p.moon===100&&b.moon<100&&(switching||p.heat===p.heatUsed&&!p.sun))
           })
-          const warm=!blind&&!safe.length&&swap&&!transfers&&b.arm==='daggers'?choices.filter(j=>!G.combos.plan(s,hand[j],j).overheat):[]
-          const pool=safe.length?safe:warm.length?warm:choices
+          const switchDaggers=!blind&&swap&&!transfers&&b.arm==='daggers'
+          const warm=switchDaggers&&!safe.length?choices.filter(j=>!G.combos.plan(s,hand[j],j).overheat):[]
+          const pool=switchDaggers&&safe.length>1?preferUnlit(s,hand,safe):safe.length?safe:warm.length?warm:choices
           return pool[Math.floor(G.rng(roll)*pool.length)]
         }
         let idx

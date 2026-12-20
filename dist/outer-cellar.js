@@ -623,6 +623,17 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
       pit(cube,m.edge,0,h,7.6*s,16.564,.745,1.039,oak,164)
       pit(cube,m.edge,7.6*s,h,0,.964,.738,16.368,oak,164)
     }
+    // The trigger and the moving counterweight keep the middle of the dial.
+    for(const j of sides){
+      pit(cube,metal,7.6*s,.027,6.114*j,.064,.011,12.228,brass,55)
+      pit(cube,metal,6.114*j,.029,7.6*s,12.228,.011,.064,brass,55)
+    }
+    for(const turn of [0,quarter]){
+      const q=hall(450,turn)
+      q(hoop,metal,0,.035,s*7.6,1.552,1.552,.674,brass,59,0,quarter)
+      q(kit.garnet,metal,0,.053,s*7.6+.936,.614,1.872,.096,gold,63,0,-quarter)
+      q(kit.garnet,metal,0,.086,s*7.6+.772,.452,1.598,.057,sealed,57,0,-quarter)
+    }
     vault(pit,0,11.756,s*7.6,7.6,11.713,1.064)
     const side=hall(450,quarter)
     vault(side,0,11.754,s*7.6,7.6,11.713,1.041)
@@ -713,16 +724,39 @@ function wineRoad({kit,m,hall,front,actor,swirl,turret,cube,drum,disc,hoop,pilla
   // stairs, the same warm line is a copper pipe with inspection glasses.
   for(const id of [439,440,441,442,443,444,445,446,447,448,461,462,463,465,486]){
     const bays=wallBays(id)
+    // Ribs spring from the rock piers along the short span of the salt rooms.
+    if(id<=448){
+      const room=layout.zones.get(id),turn=room.d>room.w
+      const p=hall(id,turn?quarter:0),n=turn?room.d:room.w,w=3.8*Math.min(room.d,room.w)-.516
+      for(let i=1;i<n;i++){
+        const z=(i-n*.5)*7.6
+        p(kit.archivolt,m.edge,0,5.533,z+.342,w,3.507,.684,ash,49)
+        for(const s of sides){
+          p(kit.giltRib,metal,0,5.531,z+s*.364,w,3.495,.063,brass,43)
+          p(kit.volute,m.edge,s*(w-.049),4.769,z+.336,1.166,1.667,.641,salt,42,s>0?PI:0)
+        }
+        p(kit.abacus,metal,0,8.43,z,.535,.366,.511,brass,49)
+        pendant(p,0,8.492,z,.973)
+      }
+    }
     for(const [j,p] of bays.entries()){
       if(j%3)continue
       const k=id===447||id===444?1.287:.867
       for(let i=0;i<7;i++){
         const u=(i-3)*.46,h=(.937+.763*sin(i*6.07+id)+.119*i)*k
         p(crystal,i%3?m.edge:m.glow,u,h*.479,1.299,.28,h*.631,.294,i%3?salt:blue,54,0,.132,.088*(i-3))
-        p(crystal,m.edge,u,8.292,1.021,.211,h*.63,.241,ash,45,0,.034,-.139*i)
+        p(crystal,m.edge,u,8.922,1.021,.211,h*.93,.241,ash,45,0,.034,-.139*i)
       }
       p.foot(0,1.213,2.181,.661,3.346)
-      if(!j)p(kit.abacus,metal,0,1.741,1.181,.861,.314,.737,bronze,59)
+      p(kit.abacus,m.edge,0,0,1.221,2.101,.153,.618,slate,52)
+      if(!j){
+        for(const s of sides){
+          p(kit.clusteredPier,m.stone,s*.609,.139,1.118,.145,1.643,.145,salt,52)
+          p(drum,metal,s*.609,1.636,1.118,.217,.223,.217,brass,48)
+        }
+        p(kit.abacus,metal,0,1.741,1.144,.861,.314,.681,bronze,59)
+        cage(p,0,2.053,1.192,.781)
+      }
     }
   }
   for(const id of [452,453,454,455,456,457,458,459,460,466,467,469,470,474,475,477,481,482,483,484,485]){

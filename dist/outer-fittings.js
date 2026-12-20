@@ -2204,6 +2204,24 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
         light(s*.088,2.364,.229,.041,.04,ruby)
       }
       break
+    case 'hatch':
+      // Two iron straps pin the square lock over the seam of the hatch.
+      foot(2.282,.284)
+      for(let i=-3;i<=3;i++)box(i*.301,1.131,-.114,.29,1.75,.46,i%2?oak:ebony)
+      for(const s of sides){
+        box(0,1.153+s*.687,-.027,2.287,.141,.541,iron)
+        box(s*1.092,1.17,-.119,.142,1.894,.587,bronze)
+        for(const j of sides){
+          part(gem,gold,s*.871,1.153+j*.687,.266,.071)
+          rod(1.14*s,1.17+j*.701,-.016,.128,.337,iron)
+        }
+      }
+      part(arc,gold,0,1.369,.293,.352,.356,2.359)
+      box(0,1.011,.299,1.059,.845,.309,bronze)
+      box(0,1.011,.466,.899,.679,.057,gold)
+      rod(0,1.088,.507,.107,.064,iron,0,half)
+      part(taper,iron,0,.943,.516,.085,.268,.036)
+      break
     case 'regulator':
       // The drain lever, lock and wheel share a single west-wall bay.
       frame(2.938,3.015,-.275)
@@ -2267,6 +2285,40 @@ export function wallFittings({kit:k,m,cube,drum,cap,plane,disc}){
       break
     // Wall shoulders straddle the window or cliff view. The iron and timber
     // work sits on the existing wall sill, clear of its adjacent door jambs.
+    case 'saltvault':{
+      // Stone ribs and caged lights stand in the depth of the rock face.
+      // Keep the lower opening free for crystals, pumps and shelving.
+      const stone=0x838399
+      for(const s of sides){
+        const x=2.629*s
+        part(k.clusteredPier,stone,x,0,0,.339,4.884,.279)
+        for(const j of sides)rod(x+j*.173,2.419,.237,.062,4.428,slate)
+        box(x,.873,0,.528,.962,.427,slate)
+        for(const y of [.993,1.294,3.992])box(x,y,.121,.616,.129,.451,bronze)
+        for(const y of [.03,.436,4.41,4.673]){
+          part(k.abacus,y===.436||y===4.41?bronze:slate,x,y,0,.381,.221,.374)
+          box(x,y+.192,.363,.751,.047,.041,gold)
+        }
+        part(k.volute,slate,x-s*.423,3.982,.074,.778,.963,.263,0,0,s<0?PI:0)
+        box(x,2.487,.366,.574,.177,.549,bronze)
+        part(k.lampBell,bronze,x,3.226,.479,1.081,1.244,.926)
+        light(x,2.885,.498,.179,.346)
+        for(const d of sides)rod(x+d*.189,2.927,.599,.026,.767,iron)
+        part(k.garnet,silver,x,1.683,.301,.09,.572,.066)
+      }
+      part(k.archivolt,slate,0,4.746,-.024,2.773,3.773,.423)
+      part(k.archivolt,stone,0,4.746,.048,2.633,3.453,.333)
+      part(k.archivolt,slate,0,4.743,.039,2.439,3.192,.335)
+      for(let j=-4;j<=4;j++){
+        const a=j*.299
+        part(gem,bronze,2.579*sin(a),4.745+3.28*cos(a),.11,.123,.168,.083,-a)
+      }
+      part(k.giltRib,bronze,0,4.746,.116,2.608,3.398,.084)
+      part(k.giltRib,gold,0,4.735,.076,2.429,3.136,.071)
+      part(k.escutcheon,bronze,0,7.602,.093,.39,.756,.138)
+      star(0,7.824,.229,.229)
+      break
+    }
     case 'loggia':
     case 'watch':
     case 'vespers':

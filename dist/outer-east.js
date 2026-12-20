@@ -650,6 +650,13 @@ function crimsonCourt({kit,m,front,hall,cube,drum,disc,hoop,turret,curtain,gem,
         p(cube,metal,u,h-2.166,0,.092,.169,spacing*2+.186,brass,136)
         chain(p,u,h,.286,h-4.118)
         cage(p,u,2.937,.286,.849)
+        if(id===436)for(let i=-6;i<=6;i++){
+          if(!i)continue
+          const z=.514*i,len=1.061+.743*cos(i*1.184)
+          p(drum,metal,u,h-2.169-len*.5,z,.014,len,.014,gold,42)
+          for(let j=0;j<4;j++)p(gem,metal,u,h-2.223-len*j/4,z,.148,.101,.148,j%2?ivory:brass,37)
+          p(kit.garnet,metal,u,h-2.614-len,z,.102,.453,.084,i%3?ivory:wine,41)
+        }
         p(cube,metal,u*.773,.019,0,.066,.032,spacing*2+.154,gold,82)
       }
       if(id===405||id===427)for(const v of [-spacing,spacing])vault(p,0,4.566,v,width,4.251,.97)

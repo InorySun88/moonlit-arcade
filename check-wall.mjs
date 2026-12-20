@@ -498,6 +498,18 @@ function checkCellar(newRun,walk){
     const spot=newRun(16,memory).begin()
     assert(Math.hypot(spot.x-stair.x,spot.y-stair.h,spot.z-stair.z)<1e-6)
     assert.equal(memory[slot+'.backup'],raw)
+    // Storage may have room to replace the active entry but not to duplicate it.
+    for(const backup of [null,'previous backup']){
+      const limited={...data,[slot]:raw,[slot+'.backup']:backup,setItem(k,v){
+        if(k===slot+'.backup')throw Error('Storage full')
+        this[k]=v
+      }}
+      const imported=newRun(16,limited)
+      assert.deepEqual(imported.begin(),birth)
+      assert(!imported.error)
+      assert.equal(JSON.parse(limited[slot]).state.roomExploration.cellarRevision,4)
+      assert.equal(limited[slot+'.backup'],backup)
+    }
   }
   // A mixed live/checkpoint pair cannot be migrated safely.
   for(const checkpointOnly of [false,true]){

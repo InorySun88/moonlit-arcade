@@ -74,6 +74,7 @@ kbd:last-of-type{margin-right:.31rem}
 .place small,dialog small{display:block;font:500 .83rem var(--display);color:var(--gold);letter-spacing:.16em}
 #room{font:500 1.6rem Cormorant,'Songti SC',serif;line-height:1.2}
 #toast{position:absolute;top:16%;left:50%;transform:translate(-50%,-10px);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;background:#090d13bd;border:1px solid var(--rule);backdrop-filter:blur(9px);padding:.62rem 1.21rem;font-size:.96rem;color:#fff6e9}
+body[data-region="9"] #toast{text-wrap:balance}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 body:not([data-view=title]) :is(.brand,#title,#language),[data-view=title] :is(#quick,.place,.inside),#touch{display:none}
 body:not([data-view=title]) #cover{opacity:0}

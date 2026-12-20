@@ -197,7 +197,8 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function interact(){
     const res=trip.interact()
-    if(!res.ok)return hint(res.reason)
+    // On short screens the gate's missing seals and return route only appear here.
+    if(!res.ok)return hint(res.reason,trip.map.vintage?.tide.id===s.node?4700:undefined)
     if(s.battle)return begin()
     if(res.prayer){
       fieldUI()

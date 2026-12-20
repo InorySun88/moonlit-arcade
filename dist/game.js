@@ -172,7 +172,8 @@ async function boot(){
     mount(area)
     vista=null
     yaw=saved.yaw
-    const entry=saved===trip.place?restoreCell(map,saved):map.at(saved.x,saved.z,saved.y)
+    if(map.curtain&&saved===trip.place)restoreCell(map,saved)
+    const entry=map.at(saved.x,saved.z,saved.y)
     const lookout=map.survey&&entry===entry?.zone.center&&map.survey.views[entry?.id]
     pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
     if(map.area.id===1){

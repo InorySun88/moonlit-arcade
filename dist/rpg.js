@@ -109,7 +109,7 @@ export const isLord=r=>r.type.includes('Boss')
 export function restoreCell(map,p){
   const tile=map.at(p.x,p.z,p.y)
   if(!tile)return
-  if(!map.clear(p.x,p.z,tile.tower?.278:.29,0,p.y)){
+  if(!map.clear(p.x,p.z,map.curtain?.29:.278,0,p.y)){
     if(tile.tower)return
     p.x=tile.x
     p.z=tile.z

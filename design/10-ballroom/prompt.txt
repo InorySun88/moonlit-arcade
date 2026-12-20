@@ -1,0 +1,55 @@
+舞踏馆　/　ImageGen 五视图
+
+每间房单独生成一张横向设计板。下面保留共用构图指令和后段房间的陈设提示，供再次设计时参考。原始绘图过程有分批调整，另有针对个别房间的重试。各室名称、地块和出入口可在 atlas.js 按 id 查阅。shape 的四个值按西、南、东、北排列，含边界。doors 的前四个值为所在格和朝向向量，随后是目标房间和通行方式。跨区口另列为藏书库西门和通往时计塔上层的北门。
+
+Original gothic fantasy Moonlit Castle Masquerade ballroom district room {id} {name} ({kind}). Beautiful precise full colour architectural model sheet landscape, midnight ground fine gold rule dividers. EXACTLY five matching orthographic views: left third large top-down PLAN north up roof removed, right two by two equal full straight-on wall elevations NORTH EAST SOUTH WEST with those tiny serif labels only. Detailed painterly 3D miniature. Silver gothic masonry, gilt walnut, ruby velvet, warm candles and cool moonlight.
+
+按房名设计时使用
+Design distinctive monumental sculptural furnishings specific to the Chinese room name, coordinated display clusters, lit gems, inlaid floor medallions, leave wide aisles.
+
+指定主陈设时使用
+Principal furnishings in all five views: {motif}. Additional lit gems, inlaid floor medallions, leave wide aisles.
+
+No people. {ceiling} Plan union of inclusive tile rectangles [west,south,east,north], each tile 7.6m, north increases: {shape} passages [x,y,side,destination] {doors}.
+
+露台对应 Open terrace low railings no ceiling.
+镜厅的连续分区对应 Open section of shared mirror hall.
+其余空间以 Ribbed vaults. 为基调。
+005 的花器与烛架采用 Rose garden chapel with flower arrangements, gold vases and candle stands 的表述。
+
+076 至 109 的主陈设提示
+
+076 裁绒坊　velvet tailoring tables strewn with shears, measuring ribbons, spools, pleated skirts displayed in pairs and rolls of thick ruby velvet
+077 刺绣廊　embroidery hoops around a moon rosette, bobbin racks, folding silk fans, court gowns
+078 红绸染院　indigo and rose dye vats on low ebony plinths, winches with dripping taut red fabric, rolled cloth racks, brass taps
+079 天鹅布景库　giant white swan stage flats on wheeled timber stands, gilt feathers, red framed painted scenery, pulleys
+080 逆光画室　framed backlit painted screens on trestles, tilted artist easels, gold mirror, palette and brushes with paint pots
+081 金箔吊杆　hanging gold leaf battens with ribbons and heavy cable tackle, brass winches and storage rolls
+082 碎镜通廊　fractured blue silver mosaic mirrors with starburst seams, gleaming floor slivers, gold wall clocks, warm candle stands
+083 琴台底座　organ pipes and cello stands on a stepped resonant plinth, broad toothed gold gears and spindle shafts, clockwork dials
+084 止舞绞盘　enormous drum winch, thick coiled ropes, gold toothed brake dials, red levers, pendulum weights
+085 提线暗道　marionette crossbars on brass strings between backstage beams, rope reels and pulley stands, painted theatrical masks
+086 回声暗室　paired coiled brass echo horns mounted opposite each other, silver string instruments, dark ribbed acoustical baffles
+087 铸轴窑　brick kilns with molten amber under arches and cast brass axle blanks on racks, geared machinery
+088 松香地窖　amber rosin crystals in chalice bowls on a workbench, wax seals and shelves, storage kegs, low amber candlelight
+089 松木机座　pine A frame gantries with large crank wheels on a wooden base, silver axles and benches and crates
+090 飞索横梁　diagonal wooden braces and high flying pulley gantries, gold cable coils, brass brake dials
+091 引线长井　deep rigging shaft framed by heavy rope drums, guide pulleys and hanging gold weights, lamps
+092 红砂漏斗　a pair of vast red sand hourglasses on golden spindle frames, red crystals and scales, toothed dial
+093 黑檀琴匣　open ebony cello cases lined in red velvet, matching cello pair, lacquered cabinets and strings
+094 羽管琴台　rich double manual harpsichord with raised triangular painted lid, music stands and gilded carved legs
+095 浮扇栈桥　gilded folding fan balustrades stand at intervals, mother of pearl fan sculpture, moon mirror, slender walkway
+096 席后传菜廊　silver platter and covered cloche buffet tables, wine vessels and cups, kitchen service shelves, rose bouquets
+097 织花伞亭　huge embroidered parasols of red silk on slim golden posts, ribbon tassels, floral urns, court dress mannequins
+098 断簧长台　reed pipe organ with irregular broken pipes, flared brass horns and music stands
+099 玻璃连廊　frosted blue tall mirrors and diamond cut glass screens, brass framing with crystal drops and star lanterns
+100 碎星琴座　broken star gilded lyre with radiating shards above a score table, strings and star dial
+101 换弦亭　silver string reels and bench tools on a repair table, cello and sheet music stands, brass tuning keys
+102 南月台　open moon viewing dais with crescent sculpture, observation dial, star benches, moonlit rose planters
+103 乐师外梯　rising stone stairs facing musicians' horn platforms, openwork score stands, lanterns, dark city beyond
+104 听风台　freestanding golden wind vane and fluted horns on a raised platform, silver fans and weather dial
+105 北风琴架　thin L shaped one and two bay walkway, huge wind organ with staggered blue pipes behind the railing, coiled horns
+106 悬弦廊　taut silver strings stretched between gilt tuning posts as a wind harp, cello stands, sliding grille at gate
+107 露天谱台　illuminated open music books on stepped stands, gold scrolling staff lines, matching benches and horn
+108 弓背桥头　giant curved string bows and taut strings attached beneath the balustrade, brass horns and winged lanterns
+109 天鹅尾台　monumental white swan tail feathers forming a fan over the railing, golden horns, rose bouquets and cellos

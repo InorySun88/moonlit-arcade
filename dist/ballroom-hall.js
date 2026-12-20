@@ -8,11 +8,17 @@ const gilt=0xffc980,bronze=0x986138,velvet=0xc82754,damson=0x760f30
 const rose=new T.Color(4.5,.18,.72),heart=new T.Color(6.1,1.49,2.39),ice=new T.Color(.34,.78,1.67)
 
 function parquet({layout,m,box,put,plane,kit,cube},x,y,z){
-  for(const tile of layout.tiles.values()){
-    if(tile.step||tile.zone.kind!=='mirror')continue
-    const {x:a,z:b,j}=tile
-    box(a,y-.435,b,bay,.86,bay,m.stone,ink,0,268)
-    put(plane,m.floor,a,y,b,bay,bay,1,j>=4&&j<=12?0x94aace:0xb8beda,0,-quarter,0,268)
+  // Floor texture coordinates are world-space. Keep one slab per room
+  // and split the silver finish only where the two side aisles meet the pool.
+  for(const zone of layout.zones.values())if(zone.kind==='mirror'){
+    for(const [i,j,I,J] of zone.footprint){
+      const a=zone.x+((i+I)/2-zone.i)*bay,w=(I-i+1)*bay
+      box(a,y-.435,zone.z-((j+J)/2-zone.j)*bay,w,.86,(J-j+1)*bay,m.stone,ink,0,268)
+      for(const [lo,hi] of [[j,Math.min(J,3)],[Math.max(j,4),Math.min(J,12)],[Math.max(13,j),J]]){
+        if(lo>hi)continue
+        put(plane,m.floor,a,y,zone.z-((lo+hi)/2-zone.j)*bay,w,(hi-lo+1)*bay,1,lo>=4&&hi<=12?0x94aace:0xb8beda,0,-quarter,0,268)
+      }
+    }
   }
   // The silver threads skirt the turntable. Its mobile inlay sits inside r=16.
   for(const s of sides){

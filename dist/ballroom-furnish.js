@@ -1,3 +1,4 @@
+import {tableaux} from './ballroom-tableaux.js'
 import {Color} from './vendor/three.js'
 import {PI,tau,sin,cos,grid,join,rings,tube,V} from './geometry.js'
 import {front} from './outer-gate.js'
@@ -7,7 +8,8 @@ const ebony=0x402032,mahogany=0x813e39,velvet=0xaa1140,ink=0x171526
 const rose=new Color(3.26,.224,.75),ice=new Color(.45,1.1,2.27)
 const sides=[-1,1],q=PI/2
 
-export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
+export function furnish(parts){
+  const {layout,put,kit,m,cube,drum,disc,plane,ring,roses,lanterns,flame}=parts
   const gold=m.bronze,wood=m.plain
   const arm=tube([[0,0,0],[.6,.52,0],[1.12,.4,0],[1.44,.68,0],[1.41,1.13,0]],.067,5)
   // The same cut-crystal drops hang from the dressing tables and the royal box.
@@ -27,7 +29,6 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
       pendant(p,x*.8,3.23,z*.8,.92)
     }
     p.light(4.75)
-    return [.85,.85,6.62]
   }
   function table(p){
     for(const s of sides)for(const t of sides){
@@ -56,7 +57,6 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
       p(kit.garnet,m.glow,.103*sin(a),1.972,.103*cos(a),.145,.74,.194,rose,a,.65)
     }
     p.light(2.43)
-    return [1.95,.98,2.71]
   }
   function mirror(p){
     table(p)
@@ -77,7 +77,6 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
     p(kit.crownMark,gold,0,4.514,-.139,.46,.688,.134,brass)
     pendant(p,0,4.52,-.01,.7)
     p.light(2.1)
-    return [1.93,.97,5.53]
   }
   // One open eye cut out of each half. Both halves meet over the nose.
   const domino=join(sides.map(s=>grid(28,5,(u,v)=>{
@@ -97,7 +96,6 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
     p(kit.crownMark,gold,0,3.674,.352,.496,.972,.312,brass)
     p(kit.garnet,m.glow,0,3.123,.477,.168,.612,.31,rose)
     p.light(3.42)
-    return [1.54,.9,6.59]
   }
   // Pleats narrow towards a corseted waist, then widen to the shoulders.
   const dress=rings([[0,.945,.75],[.31,.86,.656],[1.43,.354,.279],[1.79,.24,.23],[2.19,.416,.31],[2.39,.486,.25],[2.46,.154,.13]],28,15,
@@ -113,13 +111,19 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
       p(kit.dialRim,gold,s,.646,0,.986,.811,.72,brass,0,q)
       for(const t of sides)p(kit.garnet,m.glow,s+.393*t,3.433,0,.107,.136,.189,rose)
     }
-    return [2,1.11,3.76]
   }
   const curtain=grid(18,8,(u,v)=>[(u-.5)*(1.48-.876*sin(v*PI)),v,.135*cos(u*PI*11)+.174*sin(v*PI)])
   function scenery(p,id){
     p(kit.plinth,wood,0,0,0,2.2,.247,.781,ebony)
     p(cube,wood,0,2.792,-.23,4.11,5.11,.201,ebony)
-    p(plane,m.artworks[id%4],0,2.762,-.117,3.56,4.86,1,pearl)
+    p(plane,m.artworks[(id+p.panel)%4],0,2.762,-.117,3.56,4.86,1,pearl)
+    if(!p.wall){
+      p(plane,m.artworks[(id+p.panel+2)%4],0,2.762,-.342,3.56,4.86,1,pearl,PI)
+      for(const s of sides){
+        p(cube,gold,s*1.803,2.762,-.356,.081,4.95,.062,gilt)
+        p(cube,gold,0,2.762+s*2.44,-.356,3.662,.08,.062,brass)
+      }
+    }
     for(const s of sides){
       p(kit.clusteredPier,gold,s*1.971,.232,0,.17,5.32,.217,brass)
       p(curtain,m.cloth,s*1.61,.02,.29,.85,5.37,1,pearl)
@@ -128,7 +132,6 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
     p(kit.plinth,gold,0,5.33,0,2.28,.254,.61,brass)
     p(kit.crownMark,gold,0,5.51,0,1.21,1.42,.143,gilt)
     pendant(p,0,5.467,.76)
-    return [2.29,.79,6.93]
   }
   function bench(p){
     for(const s of sides){
@@ -139,7 +142,6 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
     p(kit.plinth,wood,0,.455,0,1.54,.221,.658,velvet)
     p(kit.plinth,wood,0,.454,-.581,1.625,1.02,.112,ebony)
     p(kit.plinth,gold,0,1.456,-.581,1.633,.069,.123,brass)
-    return [1.8,.79,1.53]
   }
   function throne(p){
     p(kit.plinth,gold,0,0,0,2.137,.214,1.83,brass)
@@ -156,10 +158,11 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
       p(kit.garnet,m.glow,s*1.501,1.929,1.176,.153,.566,.227,rose)
       p(s<0?kit.leftPinion:kit.pinion,gold,s*.221,6.773,-1.193,1.392,2.736,.864,gilt)
     }
+    p(kit.giltRib,gold,0,.62,-1.47,1.57,6.45,.12,brass,PI)
+    p(kit.crownMark,gold,0,3.19,-1.48,1.03,1.55,.167,gilt,PI)
     p(kit.crownMark,gold,0,6.542,-.432,.954,1.445,.238,brass)
     pendant(p,0,6.128,-.281,1.63)
     p.light(4.63)
-    return [2.14,1.83,9.51]
   }
   function score(p){
     p(kit.plinth,wood,0,0,0,.68,.157,.61,ebony)
@@ -175,14 +178,13 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
       }
     }
     p(kit.star,gold,0,2.393,-.145,.25,.28,.36,gilt)
-    return [1,.61,2.68]
   }
-  function organ(p){
+  function organ(p,id){
     table(p)
     p(kit.plinth,wood,0,1.156,-.412,1.897,.682,.51,ebony)
     for(let j=-5;j<=5;j++){
-      const x=j*.321,h=2.52+2.18*(1+cos(.946*j))*.5
-      p(drum,gold,x,1.836+h/2,-.476,.146,h,.146,silver)
+      const x=j*.321,h=id===98&&Math.abs(j)%3===1?1.23+.11*j:2.52+2.18*(1+cos(.946*j))*.5
+      p(drum,gold,x,1.836+h/2,-.476,.146,h,.146,id===105?0x779fd8:silver)
       p(drum,gold,x,1.836+h,-.476,.161,.114,.161,brass)
       p(cube,wood,x,2.37,-.339,.161,.194,.061,ink)
       p(cube,gold,x,2.252,-.325,.187,.044,.07,brass)
@@ -198,7 +200,6 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
       pendant(p,s*1.836,4.943,-.11)
     }
     p.light(5.01)
-    return [2.047,.97,7.83]
   }
   const coil=tube([[0,.98,0],[.39,.72,0],[.68,.91,0],[.745,2.57,0],[.335,2.81,0],[0,2.48,0],[0,1.194,0],[.286,1,0],[.419,1.384,0],[.418,3.68,0]],.102,6,24)
   function horn(p){
@@ -210,11 +211,13 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
       for(const y of [1.825,3.623])p(cube,gold,s*.658,y,0,1.388,.097,.217,gilt)
     }
     p(kit.garnet,m.glow,0,4.663,0,.221,1.27,.246,ice)
-    return [1.79,1,6.45]
   }
   const cello=rings([[0,.08],[.12,.558],[.679,.7],[1,.502],[1.32,.272],[1.628,.484],[2.083,.493],[2.307,.151]],16,15)
-  function strings(p){
-    p(kit.plinth,wood,0,0,0,1.927,.216,.8,ebony)
+  function strings(p,id,inCase=false){
+    if(inCase){
+      const emit=p
+      p=(g,m,u,v,z,...rest)=>emit(g,m,u,v+.354,z+.142,...rest)
+    }else p(kit.plinth,wood,0,0,0,1.927,.216,.8,ebony)
     for(const s of sides){
       const x=s*.924
       p(drum,gold,x,.476,0,.046,.58,.046,brass)
@@ -228,7 +231,6 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
         p(cube,gold,x+.174*t,4.021+.155*t,.191,.187,.072,.11,brass)
       }
     }
-    return [1.93,.8,4.75]
   }
   // The two drums share a brake shaft. The hauling cables return over a high roller.
   function winch(p){
@@ -248,7 +250,6 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
     }
     for(let k=-5;k<=5;k++)p(drum,wood,.18*k,2.143,0,.794,.137,.794,pearl,0,0,q)
     p.light(5.264)
-    return [2.26,1.68,8.13]
   }
   function spindle(p){
     p(kit.plinth,wood,0,0,0,2.217,.366,2.217,iron)
@@ -262,11 +263,10 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
       p(cube,m.glow,.835*sin(a),3.114,.835*cos(a),.142,4.316,.116,ice,a)
     }
     p.light(3.13)
-    return [2.22,2.22,9.19]
   }
   // The pendant hangs over a clear bay. Only the rosette reaches the ceiling.
-  function chandelier(zone,height){
-    const t=zone.cells.find(t=>!t.step&&t.i===zone.i&&t.j===zone.j+2)
+  function chandelier(zone,height,bay=0){
+    const t=zone.cells.find(t=>!t.step&&t.i===zone.i+bay&&t.j===zone.j+2)
     if(!t)return
     const y=Math.max(8.25,height*.49),emit=front(put,t.x,t.h+y,t.z)
     const p=(g,mat,u,v,k,w,h,d,c,r,rx,rz)=>emit(g,mat,u,v,k,w,h,d,c,r,rx,rz,53)
@@ -282,69 +282,300 @@ export function furnish({layout,put,kit,m,cube,drum,disc,plane,roses,lanterns}){
     pendant(p,0,-1.7,0,3.55)
     lanterns.push(V(t.x,t.h+y-2,t.z))
   }
-  const stalls=[bench,bench,lamp,lamp,bench,bench]
-  const recital=[organ,strings,strings,score,score,bench,bench]
-  const supper=[banquet,banquet,banquet,banquet,lamp,lamp,bench,bench]
-  const equipment={
-    0:[mirror,mirror,costume,costume],2:[banquet,bench,mirror],5:[lamp,lamp,scenery],6:[costume,mirror,mirror,costume],
-    8:[mask,bench,bench],9:[winch,scenery],10:[costume,lamp],11:[scenery,scenery,winch],12:[lamp,lamp,winch],
-    13:[mask,winch,scenery,costume],14:[winch,spindle,spindle],15:[strings,lamp,lamp],16:[winch,bench],
-    17:[spindle,winch,winch],19:[lamp,lamp],20:[horn,score],21:recital,22:[banquet,strings,bench],
-    23:[strings,organ,bench,score],24:[strings,strings,bench,spindle],25:[organ,lamp,lamp],
-    26:[score,score,bench,bench],27:[horn,horn,organ,score],28:[organ,score,strings],
-    29:[scenery,horn,horn,bench,bench,lamp,lamp],30:[lamp,scenery],31:[score,bench,banquet],
-    32:[mirror,costume,bench],33:stalls,34:supper,35:[scenery,lamp,lamp],36:[costume,costume,scenery],
-    37:[mask,mask,bench,bench,lamp,lamp],38:[organ,bench],40:[throne,organ,organ,lamp,lamp,scenery,scenery],
-    41:[mask,scenery,costume,costume],42:[mirror,mirror,mirror,mirror],43:[score,organ,lamp,lamp],
-    44:[mirror,costume,mirror],45:[winch,spindle],46:[banquet,bench,bench,banquet],
-    47:[strings,bench],48:[score,bench,bench,bench,bench,strings],49:[lamp,bench,banquet],
-    50:[mask,mirror,lamp],51:[bench,bench,lamp],52:[mask,bench],53:[lamp,mask],54:[mask,costume,mirror],
-    55:[lamp,bench],56:stalls,57:[banquet,bench,bench],58:[lamp,bench],59:[mirror,lamp],
-    60:[scenery,costume],61:[lamp,lamp],62:stalls,63:[scenery,lamp],64:[scenery,winch],
-    65:[banquet,lamp,lamp],66:[strings,score],67:[bench],68:[lamp,lamp],69:[scenery,lamp,lamp],
-    70:[mask,score],71:[strings,lamp],72:[mask,bench],73:[bench],76:[costume,costume,bench],
-    77:[costume,mirror,bench],78:[costume,costume,winch],79:[scenery,scenery,scenery,winch],
-    80:[scenery,scenery,mirror],81:[winch,winch],82:[mirror,mirror],83:[spindle,strings],
-    84:[winch,winch,spindle],85:[winch,lamp],86:[horn,strings],87:[spindle,spindle,winch],88:[bench,winch],
-    89:[spindle,winch],90:[winch,winch],91:[spindle,lamp],92:[spindle,spindle],93:[strings,bench],94:recital,
-    95:[lamp],96:[banquet,banquet],97:[costume,scenery],98:[horn,organ,bench],99:[mirror,lamp],
-    100:recital,101:[strings,bench,score],102:[bench],103:[bench],104:[bench],105:[organ,organ],
-    106:[strings],107:[score,score,bench],108:[horn],109:[horn,horn,bench]
-  }
-  const wings=[[-.5,1.5],[.5,1.5],[-2.5,-1.5],[2.5,-1.5],[-1.5,.5],[1.5,.5],[-.5,-2.5],[.5,-2.5]]
-  const rows=[[-.5,1.5],[.5,1.5],[-2.5,1.5],[2.5,1.5],[-.5,-1.5],[.5,-1.5],[-2.5,-1.5],[2.5,-1.5]]
-  const dais=[[.5,3.5],[-2.5,3.5],[2.5,3.5],[-1.5,1.5],[1.5,1.5],[-3.5,-1.5],[3.5,-1.5]]
-  for(const [id,ceiling] of [[2,17],[21,18],[29,21],[33,21],[34,21],[40,20],[46,13]])chandelier(layout.zones.get(id),ceiling)
-  // Four contiguous bays are required for a piece. Their common corner is
-  // 3.8 m from every path centreline. Seat the audience facing the stage.
-  for(const [id,zone] of layout.zones){
-    if(!equipment[id])continue
-    const trigger=layout.survey.devices.find(g=>g.id===id)?.trigger
-    const bays=new Set(zone.cells.filter(t=>!t.step&&t!==trigger).map(t=>t.i+256*t.j))
-    const sites=[]
-    for(const t of zone.cells){
-      if(![0,1,256,257].every(d=>bays.has(t.i+256*t.j+d)))continue
-      const a=t.i+.5-zone.i,b=t.j+.5-zone.j
-      if(Math.abs(a)+Math.abs(b)<=1)continue
-      sites.push({a,b,x:t.x+3.8,z:t.z-3.8})
+  const models={mask,mirror,scenery,costume,bench,strings,lamp,horn,throne,score,winch,spindle,organ,banquet,
+    ...tableaux(parts,{table,pendant,curtain,dress,strings})}
+  // A support must stay visible as long as the object carried by it. The
+  // shared small drum is culled at 19 m, so use a six-sided rod for shafts.
+  const shaft=rings([[-.5,1],[.5,1]],6,1)
+  const amber=new Color(4.8,2.12,.54)
+  const trim=grid(56,1,(u,v)=>[(1-.016*v)*sin(tau*u),(1-.016*v)*cos(tau*u),0])
+  const petal=grid(8,3,(u,v)=>{
+    const r=.19+v*(.73+.073*sin(u*PI)),a=(u-.5)*.69
+    return [r*sin(a),r*cos(a),0]
+  })
+  // The inlay follows the room's emblem. Keep its surface below the follow
+  // camera's 20 mm sill and just above the runner's twin strips of brass.
+  const cup=grid(1,10,(u,v)=>[(u-.5)*1.82*(.224+.776*v**.56),v*1.32-.57,0])
+  const spear=grid(2,2,(u,v)=>[(2*u-1)*sin(v*PI),v,0])
+  // Fit the border between the carpet and the nearest display. At edge
+  // landings only the roundel itself fits. The well and bridge have their own inlay.
+  function border(zone,inlay,tone,edging){
+    const {id,motif}=zone
+    if([18,28,39,51,53,56,68,74,75,84,91,95,96,105,106].includes(id))return
+    const R=[5,32,61,72,82,83].includes(id)?6.66:8.84
+    const L=R-3.79
+    const goldwork=(g,a,f,w,d,u=0,c=edging)=>inlay(g,gold,.0146,w,d,c,a,f,u)
+    const band=(g,a,f,w,d,u=0,c=tone)=>inlay(g,wood,.0082,w,d,c,a,f,u)
+    for(const r of [R-.41,R])goldwork(trim,0,0,r,r)
+    if(motif==='wheel'||motif==='clock'||motif==='drop'){
+      const n=motif==='wheel'?24:12
+      for(let i=0;i<n;i++){
+        const a=i*tau/n
+        const long=i%(n/4)===0
+        band(plane,a,R-.276,motif==='wheel'?.91:.424,long?1.89:1.071)
+        goldwork(plane,a,R-.808,long?.238:.113,long?2.32:1.17)
+        if(n===12)goldwork(spear,a,-3.62,.39,L-1.11,0,i%2?brass:silver)
+      }
+      if(id===73||id===92)for(const a of [.76,-1.462])goldwork(spear,a,-3.32,.285,a>0?2.38:4.17)
+    }else if(motif==='score'||motif==='string'||motif==='pipe'||motif==='lyre'){
+      if(motif==='pipe'||id===94){
+        // Ivory keys around the pedal compass. Broken reeds leave silent keys.
+        for(let i=0;i<35;i++){
+          const a=i*tau/35
+          if(id===98&&i%5===2)continue
+          band(plane,a,R-1.42,1.02,1.934,0,pearl)
+          if(![2,6].includes(i%7))inlay(plane,wood,.0128,.368,1.06,ink,a+PI/35,R-1.876)
+        }
+      }else{
+        for(let n=0;n<5;n++)for(const s of sides){
+          const f=s*(4.77+n*.69),d=2*Math.sqrt((R-.5)**2-f*f)
+          goldwork(plane,id===24?q:0,f,d,.095)
+          if((n+s)%3===0)goldwork(disc,id===24?q:0,f,.55,.36,s*d*.264)
+        }
+        for(const s of sides)goldwork(kit.star,id===24?q:0,0,.79,1.17,s*5.88)
+      }
+    }else if(['orbit','moon','star','mirror'].includes(motif)){
+      const n=motif==='star'?8:4
+      for(let j=0;j<n;j++){
+        const a=j*PI/n
+        goldwork(trim,a,0,R-.569,motif==='mirror'?4.113:2.13)
+        for(const s of sides)goldwork(spear,a+(s<0?PI:0),-3.39,.49,L-.255,0,j%2?brass:edging)
+      }
+    }else if(motif==='rose'||motif==='fan'||motif==='wing'){
+      const n=motif==='rose'?12:8
+      for(let j=0;j<n;j++){
+        const a=j*tau/n
+        band(petal,a,-2.813,1.794,L+1,0,j%2?0x711331:tone)
+        goldwork(spear,a,-3.66,.134,L-.538)
+        goldwork(kit.star,a+PI/n,R-1.272,.342,.646)
+      }
+    }else{
+      for(let j=0;j<8;j++){
+        const a=j*PI/4
+        band(spear,a,-3.697,1.68,L-.375)
+        goldwork(spear,a,-3.927,.893,L-1.313,0,j%2?brass:edging)
+        goldwork(kit.star,a+PI/8,R-1.149,.356,.522)
+      }
     }
-    for(const [n,model] of equipment[id].entries()){
-      if(!sites.length)break
-      const seats=equipment[id]===stalls||id===34
-      const [dx,dj]=(id===40?dais:seats?rows:wings)[n]
-      const distance=t=>Math.hypot(t.a-dx,t.b-dj)
-      const site=sites.reduce((best,t)=>distance(t)<distance(best)?t:best)
-      sites.splice(sites.indexOf(site),1)
-      const {x,z,a,b}=site
-      const yaw=model===bench&&seats?(id===56?PI:0):
-        Math.abs(a)>Math.abs(b)?-Math.sign(a)*q:b>0?0:PI
-      const emit=front(put,x,zone.h,z,yaw)
-      const p=(g,mat,u,v,k,w,h,d,c,r,rx,rz)=>
-        emit(g,mat,u,v,k,w,h,d,c,r,rx,rz,Math.max(w,h,d)<.48?23:model===throne?82:46)
-      p.light=h=>lanterns.push(V(x,zone.h+h,z))
-      const [w,d,h]=model(p,id)
-      Object.assign(layout.block(x,z,w,d,h),{layer:zone.h,angle:yaw})
-      if(model===throne||model===banquet||model===mirror)roses(x,zone.h,z,3.07,14)
+  }
+  function parquet(zone){
+    const {x,h,z,id,kind,motif}=zone
+    if(id===3)return // The turntable already has a moving marquetry floor.
+    const r=[39,74,75,105].includes(id)?2.65:3.46
+    const night=kind==='sky'||[67,73,75,102,4,7,99].includes(id)
+    const tone=night?0x395482:kind==='rig'?0x414d66:kind==='music'?0x553a82:
+      kind==='back'?0x61376b:kind==='crown'?0x432754:kind==='silk'?0xb21f47:0x972d50
+    const edging=night?silver:gilt
+    const inlay=(g,mat,y,w,d,c,a=0,f=0,u=0)=>
+      put(g,mat,x+f*sin(a)+u*cos(a),h+y,z+f*cos(a)-u*sin(a),w,d,.001,c,a,-q,0,42)
+    const fillet=(shape,w,d,a=0,f=0,u=0,c=edging)=>inlay(shape,gold,.0188,w,d,c,a,f,u)
+    const line=(w,d,a,f,u,c)=>fillet(plane,w,d,a,f,u,c)
+    const clock=motif==='clock',rose=motif==='rose',sky=motif==='orbit'||motif==='star'
+    const points=clock||sky?12:motif==='wing'?6:8
+    if(id===74||id===75){
+      // Align the paired compasses with the arch rhythm, clear of bench rugs.
+      for(let i=-7;i<=8;i+=3)if(i!==zone.i){
+        const u=(i-zone.i)*7.6
+        inlay(disc,wood,.007,2.38,2.38,night?0x273958:0x64203c,0,0,u)
+        for(const r of [1.91,2.354])fillet(trim,r,r,0,0,u)
+        for(let j=0;j<4;j++){
+          const a=j*PI/4
+          inlay(kit.star,gold,.009+j*.002,.592,j%2?1.84:2.195,j%2?brass:edging,a,u*sin(a),u*cos(a))
+        }
+        fillet(disc,.53,.53,0,0,u,gilt)
+        inlay(disc,wood,.0196,.379,.379,velvet,0,0,u)
+      }
+    }
+    if(id===42||id===43){
+      // The north/south medallions trace the mirrors, lost hours and fallen petals.
+      for(const s of sides){
+        const f=s*22.8
+        for(const d of sides){
+          inlay(plane,wood,.0038,1.52,19.14,tone,0,s*18.74,d*7.6)
+          for(const x of sides)inlay(plane,gold,.0081,.093,19.19,brass,0,s*18.74,d*7.6+x*.753)
+        }
+        inlay(disc,wood,.006,5.65,5.65,id===42?0x384579:0x561d3f,0,f)
+        for(const r of [4.39,5.37,5.66])fillet(trim,r,r,0,f)
+        for(let i=0;i<12;i++){
+          const a=i*PI/6
+          fillet(kit.star,.226,.623,a,4.85+f*cos(a),-f*sin(a))
+          if(id===43&&s>0)inlay(petal,wood,.011+i*.0005,2.24,3.88,i%2?pearl:0xe687aa,a,f*cos(a),-f*sin(a))
+        }
+        if(id===42){
+          for(const t of sides)fillet(trim,3.7,1.45,t*.637,f*cos(.637),-t*f*sin(.637))
+          fillet(kit.star,.965,2.791,0,f,0,silver)
+        }else if(s<0){
+          for(const t of sides){
+            line(4.892,.223,0,f+t*2.83,0)
+            line(.154,6.94,t*.617,f*cos(.617),-t*f*sin(.617))
+            line(.119,5.64,0,f,t*2.27)
+          }
+        }else fillet(disc,.81,.81,0,f)
+      }
+    }
+    if(id>=40&&id<=43){
+      // The metalwork extends past the combat circle to the four corner seats.
+      const radius=id===40?14.58:11.26
+      const n=id===41?6:id===42?12:8
+      for(const r of [radius-.55,radius])inlay(trim,gold,.0066,r,r,brass)
+      for(let j=0;j<n;j++){
+        const a=j*tau/n
+        inlay(petal,wood,.0044,id===40?4.82:3.4,radius-3,j%2?tone:0x572341,a,-2.89)
+        inlay(trim,gold,.0073,1.761,radius*.29,edging,a,-radius*.662)
+        inlay(kit.star,gold,.0077,.39,1.064,j%2?brass:edging,a,radius-.264)
+        if(id===41)inlay(plane,gold,.0071,radius*1.73,.09,gilt,a,-radius*.5)
+      }
+    }
+    border(zone,inlay,tone,edging)
+    inlay(disc,wood,.016,r,r,rose?0x81223e:tone)
+    for(const d of [.418,.883,.987])fillet(trim,r*d,r*d)
+    for(let j=0;j<points;j++){
+      const a=tau*j/points,b=a+PI/points
+      if(rose)inlay(petal,wood,.017,r*.907,r*.88,j%2?0xbf2d55:0xe65064,a)
+      else if(motif==='wing'||motif==='fan'){
+        inlay(petal,wood,.017,r*.562,r*.86,j%2?0xa13962:tone,a)
+        fillet(kit.moonLeaf,.39,.914,b,r*.79,-.23)
+      }
+      if(clock)line(.097,j%3?.441:1.12,a,r*.702,0)
+      else fillet(kit.star,j%2?.119:.238,j%2?.385:.768,a,r*.663)
+      fillet(kit.star,.097,.128,b,r*.935)
+    }
+    if(clock||motif==='wheel'){
+      fillet(kit.ratchet,2.77,2.77)
+      for(const a of [id*PI/6,-.58])line(.082,1.66,a,.797,0,pearl)
+    }else if(motif==='mask'){
+      fillet(domino,.78,.79)
+      fillet(kit.crownMark,.38,.46,0,-.26)
+    }else if(motif==='rose'||motif==='crown'){
+      fillet(kit.crownMark,1.053,1.47,0,.73)
+    }else if(motif==='cup'){
+      fillet(cup,1,1)
+      fillet(trim,.344,.333,0,-.18,.899)
+      line(1.761,.095,0,.788,0)
+    }else if(motif==='book'){
+      for(const s of sides){
+        line(.813,1.42,s*.123,0,s*.517)
+        for(let j=-2;j<=2;j++)inlay(plane,wood,.0196,.567,.041,ink,s*.123,j*.229,s*.517)
+      }
+    }else if(motif==='mirror'||motif==='orbit'){
+      for(const s of sides)fillet(trim,1.256,.578,s*(sky?.572:0),sky?0:s*.36)
+      fillet(kit.star,.366,.835)
+    }else if(motif==='wing'||motif==='fan'){
+      for(const s of sides)fillet(s>0?kit.pinion:kit.leftPinion,.883,1.468,s*.26,.638,s*.193)
+      fillet(kit.moon,.425,.42,0,.417)
+    }else if(motif==='drop'||motif==='diamond'){
+      for(const s of sides){
+        line(.096,1.49,q*.5,0,s*.728)
+        line(.096,1.49,-q*.5,0,s*.728)
+      }
+      fillet(kit.star,.398,.777)
+    }else if(motif==='lyre'||motif==='pipe'||motif==='string'){
+      for(let j=-3;j<=3;j++)line(j%3?.087:.138,1.848-.248*Math.abs(j),0,0,j*.269)
+      if(motif!=='pipe')for(const s of sides)line(1.841,.089,0,s*.628,0)
+    }else if(motif==='score'){
+      for(const s of sides){
+        fillet(disc,.336,.202,.29,.64,s*.588-.238)
+        line(.092,1.212,.29,.066,s*.588)
+      }
+      line(1.27,.189,.29,-.477,0)
+    }else if(motif==='star')for(const s of [0,1])fillet(kit.star,s?.41:1.124,s?.41:1.124,s*.785)
+    else fillet(kit.moon,1.117,1.117,.799)
+  }
+  const drape=grid(12,5,(u,v)=>[(u-.5)*(.69+2.84*(v-.35)**2),v,.141*cos(u*PI*8)+v*.09])
+  const cords=join(sides.map(s=>tube([[0,0,0],[s*.61,-.67,.14],[s*1.63,-1.21,.427],[s*2.86,-.071,.467]],.047,5,11)))
+  function alcove(p,zone,item){
+    const {id,kind}=zone
+    const rig=kind==='rig',sky=kind==='sky'||[67,73,102].includes(id)
+    const c=id===75?0x223970:rig?0x42638d:kind==='music'?0x563b8a:kind==='loge'?0x8e1643:velvet
+    const h=id===74?7.28:id===75?6.44:Math.min(8.58,Math.max(5.5,item.top+.73))
+    if(!sky){
+      p(cube,gold,0,h,-.517,5.927,.142,.764,brass)
+      if(rig){
+        p(kit.ratchet,gold,0,h-.211,-.718,1.81,1.81,1.533,brass)
+        p(cube,wood,0,h-.578,-.774,5.81,.146,.173,mahogany)
+      }else{
+        if(id===74){
+          p(kit.ogive,wood,0,.41,-.684,2.251,6.71,.08,0x431532)
+          p(kit.giltRib,gold,0,.39,-.49,2.274,6.74,.087,gilt)
+          for(const s of sides){
+            p(curtain,wood,s*1.922,.36,-.49,1.07,6.88,.91,velvet)
+            p(kit.binding,gold,s*1.922,3.49,-.392,.544,.224,.247,gilt)
+          }
+        }
+        p(cords,gold,0,h,-.627,1,1,1,gilt)
+        p(kit.crownMark,gold,0,h-.274,-.141,.459,.68,.163,gilt)
+      }
+    }
+    for(const s of sides){
+      const u=s*2.587
+      if(!sky){
+        if(rig){
+          p(cube,wood,u,3,-.715,.188,6,.213,mahogany)
+          for(const b of [.51,3.244,5.7])p(cube,gold,u,b,-.714,.261,.146,.253,gilt)
+        }else if(id!==74){
+          p(drape,wood,u,.36,-.677,.796,h-.369,1,c)
+          p(kit.binding,gold,u,h*.36,-.566,.369,.186,.291,gilt)
+          p(kit.garnet,m.glow,u,h*.36-.117,-.254,.108,.326,.151,rose)
+        }
+      }
+      p(kit.abacus,gold,u,0,0,.283,.224,.282,brass)
+      if(id===75){
+        // The north fan replaces both candle cups with flower urns.
+        p(kit.clusteredPier,gold,u,.19,0,.131,3.054,.131,brass)
+        p(kit.abacus,gold,u,3.148,0,.374,.116,.374,gilt)
+        p(kit.garnet,m.glow,u,2.587,.082,.179,.613,.148,ice)
+        continue
+      }
+      p(kit.clusteredPier,gold,u,.19,0,.098,2.103,.098,brass)
+      p(kit.lampBell,gold,u,2.189,0,.876,.966,.877,gilt)
+      if(!sky&&!rig)p(kit.star,m.glow,u,2.191,.242,.156,.249,.079,amber)
+      if(sky||rig)p(kit.garnet,m.glow,u,2.417,0,.174,.717,.164,sky?ice:amber)
+      else for(const j of [-1,0,1]){
+        const t=2.96-.19*Math.abs(j)
+        p(drum,wood,u+j*.179,(2.442+t)/2,0,.059,t-2.442,.062,pearl)
+        p(flame,m.flame,u+j*.179,t+.109,0,.058,.131,.062,amber)
+      }
+    }
+    p.light(2.89)
+  }
+  for(const [id,ceiling,bay] of [[2,17],[21,18],[29,21],[33,21],[34,21],[40,20,-1],[40,20,2],[46,13]])chandelier(layout.zones.get(id),ceiling,bay)
+  for(const zone of layout.zones.values()){
+    parquet(zone)
+    for(const item of zone.furniture){
+      const {model,x,z,angle,wall}=item,y=zone.h
+      const emit=front(put,x,y,z,angle)
+      const reach=model==='throne'||zone.kind==='sky'?82:wall?60:48
+      const p=(g,mat,u,v,b,w,h,d,c,r,rx,rz)=>{
+        const rod=g===drum&&w<.16&&h>.24
+        const range=Math.max(w,h,d)<.24&&model!=='gantry'?25:reach
+        emit(rod?shaft:g,mat,u,v,b,w,h,d,c,r,rx,rz,range)
+      }
+      p.wall=wall
+      p.east=x>=zone.x
+      p.panel=(p.east?1:0)+(z>zone.z?2:0)
+      let light=0
+      p.light=h=>{light=h}
+      if(wall)alcove(p,zone,item)
+      else{
+        const rig=zone.kind==='rig',sky=zone.kind==='sky'||[67,73,102].includes(zone.id)
+        const tint=rig?0x263956:sky?0x314372:zone.kind==='music'?0x3c315a:0x722342
+        if(['rack','organ','keyboard','cloche','banquet','gantry','workbench','cabinet','winch','kiln'].includes(model)){
+          const a=2.55,b=Math.max(1.412,item.rz+.42)
+          p(plane,wood,0,.016,0,a*2,b*2,1,tint,0,-q)
+          for(const s of sides){
+            p(plane,gold,0,.018,s*(b-.13),a*2-.131,.087,1,gilt,0,-q)
+            p(plane,gold,s*(a-.13),.018,0,.087,b*2-.131,1,brass,0,-q)
+          }
+        }else{
+          const r=model==='score'||model==='votive'||model==='lamp'?1.52:2.78
+          const d=Math.max(.82*r,item.rz+.238)
+          p(disc,wood,0,.016,0,r,d,1,tint,0,-q)
+          p(trim,gold,0,.018,0,r-.09,d-.09,1,sky?silver:gilt,0,-q)
+        }
+      }
+      models[model](p,zone.id)
+      if(light)lanterns.push(V(x+sin(angle)*.83,y+light,z+cos(angle)*.83))
+      if(model==='throne'||model==='banquet'||model==='mirror')roses(x,y,z,3.07,14)
     }
   }
 }

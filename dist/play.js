@@ -1057,6 +1057,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
   }
   hand.onpointercancel=hand.onlostpointercapture=e=>{if(drag?.pointer===e.pointerId)cancelDrag()}
+  $('phoneRotation').addEventListener('rotationchange',cancelDrag)
   window.addEventListener('blur',cancelDrag)
   window.addEventListener('resize',cancelDrag)
   hud.onclick=e=>{

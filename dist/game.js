@@ -55,7 +55,13 @@ async function boot(){
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
   load.value=14
-  const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),loadTextures([...worldMaps,...portraitMaps]),json('rules/world-map')])
+  const inputs=Promise.all([json('area'),json('sculta'),json('rules/world-map')])
+  const tex={}, images=loadTextures([...worldMaps,...portraitMaps],tex)
+  // Observe image failures immediately, even while the JSON or geometry is still pending.
+  await Promise.all([images,prepareScene(renderer,camera,scene,inputs,tex,images)])
+}
+async function prepareScene(renderer,camera,scene,inputs,tex,images){
+  const [data,parts,source]=await inputs
   load.value=55
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
   const origin=buildMap(data),world={},layer=new T.Group()
@@ -94,6 +100,9 @@ async function boot(){
   addEventListener('storage',e=>{if(e.storageArea===storage&&(e.key===null||e.key===saveKey)&&e.newValue===null)location.reload()})
   addEventListener('pageshow',e=>{if(e.persisted&&trip.saved&&!storage.getItem(saveKey))location.reload()})
   mount(origin)
+  // Building meshes only needs texture handles. Keep the first scene draw and
+  // play controls behind the original all-images-loaded barrier.
+  await images
   let fieldStrike=false,swingAt=-Infinity
   const events=fieldEvents(scene,trip,kit,tex)
   scene.add(hero.root)

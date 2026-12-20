@@ -112,13 +112,15 @@ export function join(group){
   g.setIndex(new Index(indices.buffer,1))
   return g
 }
-export async function loadTextures(files){
-  const loader=new T.TextureLoader()
-  const entries=await Promise.all(files.map(async file=>{
-    const map=await loader.loadAsync('./textures/'+file+'.webp')
+export async function loadTextures(files,maps={}){
+  const loader=new T.ImageLoader()
+  await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+    const map=new T.Texture()
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4
-    return [file.split('-').pop(),map]
-  }))
-  return Object.fromEntries(entries)
+    maps[file.split('-').pop()]=map
+    // Materials and mesh names can refer to the real image immediately.
+    map.image=loader.load('./textures/'+file+'.webp',()=>{map.needsUpdate=true;resolve()},undefined,reject)
+  })))
+  return maps
 }

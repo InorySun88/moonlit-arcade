@@ -80,11 +80,12 @@ export function bronzeDoor({layout,craft,kit:k,m,cube,drum}){
       for(const x of [1.557,2.173,2.789,3.405])screen(k.star,metal,u+x*s,10.31,.615,.155,.199,.051,gold)
     }
   }
-  p(cube,m.stone,0,6,0,7.63,12.1,.64,stone,0,0,0,158)
-  window(p,0,0,4.57,.36,6,9.19)
-  p(k.ogive,m.plain,0,3.96,.53,2.72,4.01,.16,ink,0,0,0,116)
-  for(const [a,d,w,H] of [[3.94,.87,2.99,4.46],[3.98,.94,2.76,4.1],[4.06,1,2.55,3.7]]){
-    p(k.archivolt,m.edge,0,a,d,w,H,d-.31,stone,0,0,0,115)
+  // The two faces meet at the real avenue sill. The player can see down
+  // the steps through the parted leaves. Only G crosses the scene seam.
+  p(cube,m.stone,0,10.06,0,7.63,4.31,.64,stone,0,0,0,158)
+  p(k.spandrel,m.stone,0,0,.12,3.18,7.91,.63,stone,0,0,0,129)
+  for(const [a,d,w,H] of [[3.94,.48,2.99,4.46],[3.98,.59,2.76,4.1],[4.06,.68,2.55,3.7]]){
+    p(k.archivolt,m.edge,0,a,d,w,H,d-.17,stone,0,0,0,115)
     p(k.giltRib,metal,0,a,d+.03,w,H,.14,gold,0,0,0,83)
   }
   p(k.ogive,metal,0,4.12,.97,2.5,3.61,.18,bronze,0,0,0,88)
@@ -99,7 +100,7 @@ export function bronzeDoor({layout,craft,kit:k,m,cube,drum}){
   p.light(0,5.81,2.13)
   p(cube,metal,0,4.41,.94,4.85,.154,.41,gold)
   p(cube,m.edge,0,.059,.68,5,.118,1.06,ash)
-  p.block(0,.46,4.72,.92,4.53)
+  p(cube,m.carpet,0,.012,-3.82,3.21,.014,7.69,white)
   for(const s of sides){
     // Separate bronze leaves, convex at the figures and recessed between the frames.
     const leaf=grid(16,28,(u,v)=>{
@@ -107,20 +108,36 @@ export function bronzeDoor({layout,craft,kit:k,m,cube,drum}){
       const fold=sin(14*u+v*4)*.01
       return [u-.5,v,body*(.11+fold),(u+(s>0?1:0))/2,v]
     })
-    p(cube,metal,s*1.17,2.22,.546,2.31,4.31,.374,bronze,0,0,0,132)
-    p(leaf,relief,s*1.17,.103,.746,2.29,4.26,1,white,0,0,0,76)
-    for(const u of [.044,2.3]){
-      p(cube,metal,u*s,2.22,.785,.065,4.29,.104,gold)
-      for(let j=0;j<10;j++)p(drop,metal,u*s,.23+j*.438,.855,.045,.055,.044,brass)
+    const door=p.offset(2.46*s,0,.37,-1.322*s)
+    door(cube,metal,-s*1.18,2.22,0,2.36,4.31,.346,bronze,0,0,0,118)
+    door(leaf,relief,-s*1.18,.098,.179,2.28,4.259,1,white,0,0,0,83)
+    for(const u of [.041,2.319]){
+      door(cube,metal,-u*s,2.22,.212,.063,4.27,.116,gold)
+      for(let i=0;i<10;i++)door(drop,metal,-u*s,.23+i*.438,.27,.043,.058,.05,brass)
     }
-    for(const y of [.148,.916,4.31])p(cube,metal,s*1.17,y,.81,2.27,.048,.085,brass)
+    for(const y of [.148,.916,4.31])door(cube,metal,-s*1.18,y,.213,2.27,.064,.09,brass)
     for(const y of [.59,2.38,3.94]){
-      p(drum,metal,s*2.342,y,.84,.093,.28,.093,brass)
-      p(cube,metal,s*2.116,y,.83,.52,.062,.071,brass)
-      p(drop,metal,s*1.92,y,.85,.135,.089,.051,gold)
+      door(drum,metal,0,y,.24,.093,.28,.093,brass)
+      door(cube,metal,-s*.222,y,.239,.52,.062,.071,brass)
+      door(drop,metal,-s*.416,y,.277,.135,.089,.051,gold)
     }
-    p(drop,metal,s*.321,1.85,.92,.126,.16,.15,gold)
-    p(wire,metal,s*.321,1.717,1.044,.153,.18,.63,gold)
+    door(drop,metal,-s*2.01,1.85,.283,.126,.16,.15,gold)
+    door(wire,metal,-s*2.01,1.717,.402,.153,.18,.63,gold)
+    // The winged jambs open onto the nave. Echo the gold inlay up the
+    // sides of the two bronze runners at the height of a human hand.
+    const frame=p.offset(s*2.85,0,6.28,-s*q)
+    frame(cube,metal,0,3.601,0,1.91,7.202,.314,bronze,0,0,0,102)
+    frame(leaf,relief,0,.259,.184,1.79,6.583,.795,white,0,0,0,52)
+    for(const t of sides){
+      frame(k.cornerShaft,metal,t*.933,0,.178,.145,7.46,.166,brass)
+      frame(cube,m.glow,t*.81,3.518,.269,.027,6.716,.047,hot)
+      frame(k.abacus,metal,t*.933,.66,.181,.21,.185,.211,gold)
+    }
+    frame.block(0,.116,2.1,.591,7.3)
+    p(s>0?k.pinion:k.leftPinion,metal,2.641*s,3.82,5.994,1.32,4.59,.82,brass,0,0,-s*.306)
+    p(s>0?k.rachis:k.leftRachis,metal,2.641*s,3.82,5.876,1.32,4.59,.82,gold,0,0,-s*.306)
+    p(cube,m.glow,s*1.654,.047,7.219,.054,.019,9.058,hot)
+    p.light(s*2.57,1.73,5.71)
     for(const [u,d,w] of [[2.56,.85,.226],[2.94,.67,.335],[3.42,.42,.47]]){
       p(k.clusteredPier,m.edge,s*u,0,d,w,4.37,w,ash)
       for(const y of [.05,.31,3.94,4.22])p(k.abacus,metal,u*s,y,d,w*1.27,.178,w*1.27,y===.31?gold:brass)
@@ -363,7 +380,7 @@ export function naveFittings({layout,craft,kit:k,m,cube,drum},models){
   for(const s of sides){
     const r=-s*q
     for(const j of [.5,1.5])fit(s*1.5,j,r,confessional)
-    fit(s*.5,1.5,r,lectern)
+    fit(s*.7,1.5,r,lectern)
     fit(s*3.5,.5,PI,angel)
     fit(s*3.5,1.5,0,vigil)
     fit(s*4.5,.5,r,archive)
@@ -422,7 +439,7 @@ export function naveFittings({layout,craft,kit:k,m,cube,drum},models){
       fit(s*5.5,j,r,j===6.5?archive:j===8.5?lectern:vigil)
     }
     // In the crossing the two lamps stand over the arms of the transept.
-    const arm=site(s*8,11.5,r)
+    const arm=site(s*7.5,11.5,r)
     for(const d of sides){
       arm(k.clusteredPier,m.edge,14.706*d,0,0,.419,15.151,.451,ash,0,0,0,92)
       arm(k.abacus,metal,14.706*d,11.508,0,.596,.612,.609,gold)
@@ -530,7 +547,7 @@ export function naveFittings({layout,craft,kit:k,m,cube,drum},models){
     [3.5,25.5,0,stall],[4.5,25.5,0,stall],[5.5,25.5,0,archive],[3.5,23.5,q,lectern],[5.5,23.5,-q,scrolls]
   ])fit(i,j,r,model,dye)
   endChapel(site(-9.5,11,q),0,3,angel)
-  endChapel(site(7,13.5),0,1,psalter)
+  endChapel(site(6.85,13.5),0,1,psalter)
   endChapel(site(9.5,11,-q),1,2,archive)
   endChapel(site(-6.5,25,q),1,0,atlas)
   endChapel(site(6.5,24,-q),0,2,lectern)

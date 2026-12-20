@@ -181,7 +181,7 @@ async function capture(browser,pass){
     if(file==='castle.js'&&mode!=='perf')return js(patch(path,source??readFileSync(path,'utf8'),[
       ['if((cell.x-pos.x)**2+(cell.z-pos.z)**2>cell.r2)continue','if(!window.over&&(cell.x-pos.x)**2+(cell.z-pos.z)**2>cell.r2)continue'],
       ['if(d2>part.range2)continue','if(window.over?!window.visible(part.x,part.z,part.y):window.section?!window.inside(part.x,part.y,part.z):d2>part.range2)continue'],
-      ['part.far&&d2>part.lod2','!window.over&&part.far&&d2>part.lod2']
+      ['part.full.far&&d2>part.lod2','!window.over&&part.full.far&&d2>part.lod2']
     ]))
     if(file==='game.js')return js("import {stations} from './clock-details.js'\n"+patch(path,source??readFileSync(path,'utf8'),[
       ["const height=view==='free'?","const height=window.over||window.section?player.y:view==='free'?"],

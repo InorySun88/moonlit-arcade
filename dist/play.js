@@ -24,6 +24,14 @@ const inscriptions={
   310:'「他们叫我停钟。我把那一分钟藏在钟腹里了。」'
 }
 
+const chapelNotes={
+  31:'断指下刻着三道短痕。有人往石指上缠了一截钟索。',
+  41:'白翼裂开，露出藏在胸口的木片。「唱名时，脚跟不要离地。」',
+  123:'「第三声一直没响。我的剑先回家了，替我把门撑住。」',
+  133:'「我从钟里拆下一分钟，给桥上那个走得慢的孩子。」'
+}
+const inscription=s=>(s.zone===1?inscriptions:s.zone===2?chapelNotes:null)?.[s.node]
+
 const $=id=>document.getElementById(id)
 const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
 const button=(action,label,css='',reason='')=>'<button data-act="'+html(action)+'" class="'+css+'"'+
@@ -113,20 +121,36 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       return
     }
     const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'沿金线向北，穿过烛火祭坛':lord?trip.bossReason():''
-    const note=s.zone===1&&trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscriptions[s.node]
+    const note=trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscription(s)
     const way=trip.map.keep?({
       0:'北进王座厅　·　西上扶壁，东下运柩道',
       1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
       6:'绕井南返　·　北行寻找守陵道',
       2:'北穿守陵道　·　通往王族墓穴'
     })[s.node]:trip.map.chapel?({
-      0:'北上唱诗席　·　西绕回院，东下洗礼池',
-      2:'悬钟下有伏兵　·　西院钟索房能切断钟索',
-      7:'两翼登风琴背后，循书桥去藏书库',
-      51:'池东暗阶下穿井底，沿水道去祭衣间',
-      71:'向北穿缄口石门，上楼去钟索房',
-      54:'往南登阶，绕到唱诗席身后',
-      104:'向南俯瞰七道宽阶　·　东侧下行去高音廊'
+      1:'穿过铜门，沿金边地毯走到悬钟下',
+      0:'北上唱诗席　·　西绕雨院，东下洗礼池',
+      2:s.worldState?.receipts?.wing_2_50?.status==='done'?'悬钟下已经没人了　·　沿北阶登上唱诗席':trip.map.chapel.devices[0].open?'钟停了。守军只剩一人，北上唱诗席。':'悬钟下有两名守卫　·　西院可断钟索',
+      7:'北穿双排银管，登书桥去藏书库',
+      13:'风琴中间的金阶通往书桥，两侧回廊通往桥下',
+      16:'向东穿落锤廊，在卫所南侧沿钟索下行',
+      17:'南下可断钟索　·　西南弦梯通往玫瑰花窗',
+      44:'抬头看书桥。循桥底金线南返，便是风琴踏板。',
+      51:'北下暗阶到井底，沿水车西岸找上层出口',
+      71:'沿雨池西岸北行，穿过石门上送钟楼',
+      54:'北上烛台阶，在高处沿廊向南折回唱诗席',
+      55:'踏板回了两下。银绫用脚跟补上第三下。北上书桥。',
+      82:trip.map.chapel.devices[0].open?'断索垂在水里，东门已开。':'拉断钟索，东门直通司钟小门',
+      87:'西去沉蜡岸，沿暖灯上行　·　向东可绕回井口',
+      97:'向西回唱诗席　·　东上高音廊，去玫瑰花窗',
+      98:s.worldState?.receipts?.wing_2_52?.status==='done'?
+        '玫瑰窗下，一只手轻轻弯了弯指头。银绫也答了一次。「我在这儿。」　·　北去藏书库':
+        '北面是藏书库。回头望去，悬钟后亮着那扇玫瑰花窗。',
+      104:'向南俯瞰大道　·　沿两侧高廊可找到镜门',
+      33:'西端的镜门通往斜钟楼，悬梯须从主塔高处放下',
+      34:'东端的镜门通往汐刻楼，悬梯须从时计塔高处放下',
+      117:'北至主塔南扉　·　西登哨所，东侧可祈祷',
+      127:'北至时计塔南扉　·　西登哨所，东侧可祈祷'
     })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?({
       0:'北进百味厅　·　西侧暗栓须从桶库开启',
       1:'北下榨汁间，西去制桶场，东下暗河',
@@ -205,7 +229,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')
     else{
       const list=gains(res.loot||{})
-      const note=s.zone===1&&res.event?.kind==='inscription'&&inscriptions[s.node]
+      const note=res.event?.kind==='inscription'&&inscription(s)
       if(note)hint(note+'　'+list.join('　'),4700)
       else if(list.length)hint('获得 '+list.join('　'))
       else hint(res.event?.text?.slice(0,64)||'调查完成')

@@ -3,13 +3,19 @@
 <title>03　猩红酒窖 · 143 间交互平面</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#081320;color:#eff1ed;font:15px/1.5 system-ui,sans-serif;text-align:center}
+nav{display:flex;justify-content:center;align-items:stretch;flex-wrap:wrap;gap:5px}
 header{background:#0e1d2d;position:sticky;top:0;z-index:1;padding:12px;border-bottom:1px solid #435368}
 button,a{font:inherit;border:1px solid #496277;border-radius:4px;background:#142537;color:inherit;padding:.3em .65em;cursor:pointer;display:inline-block;text-decoration:none}
 button[aria-pressed=true]{background:#e9c994;color:#081320}
-output{display:block;color:#ffd994;margin-top:.55em}
-body{height:100dvh;display:flex;flex-direction:column} main{overflow:auto;flex:1;min-height:0}svg{width:min(100%,1140px);display:block;margin:auto}
+output{display:block;text-wrap:balance;color:#ffd994;margin-top:.55em}
+body{height:100dvh;display:flex;flex-direction:column} main{overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column}svg{flex:none;width:min(100%,1140px);display:block;margin:auto}
 main.zoom svg{width:2050px}path[data-focus]{cursor:pointer}path[data-focus]:is(:hover,:focus,.pick){stroke:#fc9e70;stroke-width:.34;fill:#a1453f;fill-opacity:1;outline:none}
 main .ghost{opacity:.07;pointer-events:none}select{font:inherit;max-width:min(90vw,14em);color:inherit;border:1px solid #496277;background:#142537;padding:.3em}
+@media(max-width:500px){
+ header{padding:8px}nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+ button,a,select{min-height:38px;padding:4px 0;font-size:14px}
+ select{min-width:0;max-width:none;grid-column:span 4}
+}
 </style>
 <header><nav aria-label="分层查看">
 <button data-level="all" aria-pressed="true">总图</button>
@@ -40,7 +46,7 @@ function pick(z,focus=false){
  if(focus)z.scrollIntoView({block:'center',inline:'center'})
 }
 for(const z of rooms){
- picker.add(new Option(z.getAttribute('aria-label'),z.dataset.focus))
+ picker.add(new Option(z.getAttribute('aria-label').split(' · ')[0],z.dataset.focus))
  z.onclick=z.onfocus=()=>pick(z)
 }
 for(const button of bands)button.onclick=()=>{
@@ -64,8 +70,11 @@ picker.onchange=()=>{
  pick(z,true)
 }
 zoom.onclick=()=>{
- zoom.setAttribute('aria-pressed',main.classList.toggle('zoom'))
- main.querySelector('.pick')?.scrollIntoView({block:'center',inline:'center'})
+ const expanded=main.classList.toggle('zoom')
+ zoom.setAttribute('aria-pressed',expanded)
+ zoom.textContent=expanded?'缩小':'放大'
+ const target=main.querySelector('.pick')||main.querySelector('svg')
+ target.scrollIntoView({block:'center',inline:'center'})
 }
 
 </script></html>

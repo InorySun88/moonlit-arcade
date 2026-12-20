@@ -145,9 +145,19 @@ for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
     s.roomExploration.outerWall=65536|131072|4096
   }
   const old=JSON.stringify(data)
-  memory.set(source,old)
   memory.set(source+'.backup','keep')
-  const j=run(mode)
+  for(const revision of [undefined,3]){
+    const sample=JSON.parse(old)
+    for(const at of [sample.state,sample.state.checkpoint]){
+      at.roomExploration.cellarRevision=revision
+      at.node=8
+      delete at.visited['9:556']
+    }
+    memory.set(source,JSON.stringify(sample))
+    assert(run(mode).importing&&!memory.has(key))
+  }
+  memory.set(source,old)
+  const stale=run(mode),j=run(mode)
   assert(j.saved&&j.importing&&!j.awakening&&!memory.has(key))
   assert.deepEqual(j.begin(),birth)
   const now=JSON.parse(memory.get(key))
@@ -158,6 +168,7 @@ for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
   }
   assert.deepEqual(now.state.items,data.state.items)
   rest(j,18,.7)
+  stale.begin() // An earlier title preview cannot overwrite the newly imported save.
   assert.equal(run(mode).begin().yaw,.7)
   eraseSave(storage,mode)
   assert(!run(mode).saved)
@@ -189,7 +200,7 @@ for(const mode of [all,challenge]){
   equipped(resumed.state)
   for(const [key,value] of before)assert.equal(memory.get(key),value)
 }
-console.log('Campaign saves: incompatible live or checkpoint, explicit fresh game, independent profiles, backups and stale tabs passed.')
+console.log('Campaign saves: chapel migration, incompatible pairs, fresh game, independent profiles, backups and stale tabs passed.')
 
 if(process.argv.includes('--browser')){
   const {default:http}=await import('node:http')

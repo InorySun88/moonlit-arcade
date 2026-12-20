@@ -3,7 +3,7 @@
 // replays the walk through the real browser controls (requires Playwright).
 // WEBGL=core stops at the same two exits as main, before the new side trips.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import vm from 'node:vm'
@@ -13,6 +13,10 @@ const read=f=>readFileSync(new URL(f,dist),'utf8'),json=f=>JSON.parse(read(f)),l
 const box=vm.createContext({console,structuredClone})
 for(const [,file] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(file),box,{filename:file})
 globalThis.SoulGame=box.SoulGame
+// The synchronous test scene uses the builders from the selected checkout.
+// Older baselines imported them directly. Browser walks always use real doors.
+const painters=new URL('../test-district-painters.mjs',dist)
+if(existsSync(painters))await import(painters)
 const T=await load('vendor/three'),{G,createJourney}=await load('rpg'),{fieldEvents}=await load('field')
 const {cellarDirections}=await load('cellar-floor')
 const {buildMap,span}=await load('area'),{wallDirections,birth,crossed}=await load('outer-wall-plan')

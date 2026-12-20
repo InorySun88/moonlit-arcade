@@ -84,6 +84,7 @@ function probe(){
   }
   window.bench={
     compare,checked,
+    prepare(id){return typeof readPainter==='function'?readPainter(id):null},
     settings:{gpu:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,
       quality:quality.value,reflection:reflection.checked,lens:+$('lens').value},
     turn(room,n){
@@ -160,6 +161,7 @@ async function openPage(root){
   await page.goto('http://localhost/')
   await page.waitForFunction(()=>window.bench||!document.querySelector('#retry').hidden,null,{timeout:120000})
   await page.waitForFunction(()=>window.bench.guide())
+  if(targets.length)await page.evaluate(()=>window.bench.prepare(9))
   const settings=await page.evaluate(()=>window.bench.settings)
   console.log(JSON.stringify({root,chromium:browser.version(),...settings}))
   assert(settings.width===viewport.width&&settings.height===viewport.height&&settings.quality==='1'&&settings.reflection&&settings.lens===48)
@@ -219,7 +221,10 @@ async function single(){
     const circuit=targets.length?[1,9,10,9,11,9,5,0]:[1,2,3,4,7,6,8,10,12,5,11,9,0]
     const expected=process.env.EXPECT_MAIN_REFS==='1'?{'01':1,'07':523,'11':10,'12':7}:{}
     for(let cycle=1;cycle<=2;cycle++)for(const id of circuit){
-      const row=await page.evaluate(id=>window.bench.switchTo(id),id)
+      const row=await page.evaluate(async id=>{
+        await window.bench.prepare(id)
+        return window.bench.switchTo(id)
+      },id)
       if(!id)row.memory=await settleHome()
       row.guide=await page.evaluate(()=>window.bench.guide())
       assert.equal(row.guide,!id||process.env.EXPECT_MAIN_REFS==='1','Fujino is district-specific')

@@ -17,7 +17,7 @@ function drive(tape,index,extended){
   $('play').click()
   if($('awakening').open)$('awakening').querySelector('.skip').click()
   motion.checked=true
-  const counts={walk:0,metres:0,frames:0,wins:0,passes:0,ladders:0,rests:0,prayers:0,chests:0,denials:0}
+  const counts={walk:0,metres:0,frames:0,wins:0,passes:0,coldReads:0,ladders:0,rests:0,prayers:0,chests:0,denials:0}
   const shrines=new Set(),bumps=[]
   let sub=0,block=0
   const here=()=>map.at(player.x,player.z,player.y)
@@ -58,7 +58,7 @@ function drive(tape,index,extended){
   tick()
   window.walkStart=snap()
   // Yield between short batches to let Chromium present frames and process page changes.
-  window.runWalk=()=>{
+  window.runWalk=async()=>{
     let reload=false
     const last=counts.frames
     while(index<tape.length&&counts.frames-last<145){
@@ -130,6 +130,12 @@ function drive(tape,index,extended){
         const p=j.passage()
         ok(p?.to===a&&(p.end?.id??p.dest)===b,'Invalid transition')
         click('pass')
+        // Let the door finish its pending module request before the next input.
+        if(typeof regionLoading!=='undefined'&&regionLoading.active){
+          await readPainter(a)
+          ok(!regionLoading.active,'Pending district')
+          counts.coldReads++
+        }
         flush()
         ok(s.zone===a&&s.node===b,'Transition failed')
         counts.passes++

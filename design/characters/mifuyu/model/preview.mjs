@@ -11,6 +11,9 @@ const camera={
   front:[910,1480,0,89.2,195,0,5,0,0,0xefebf0,0],
   side:[910,1480,-90,89.2,195,0,0,0,4.5,0xefebf0,0],
   back:[910,1480,180,89.2,195,0,5,0,0,0xefebf0,0],
+  profileRight:[960,1440,-90,132,78,0,0,-1,0,0xefebf0,0],
+  profileFront:[960,1440,0,132,78,0,0,-1,0,0xefebf0,0],
+  profileLeft:[960,1440,90,132,78,0,0,-1,0,0xefebf0,0],
   head:[940,850,-12,148.8,47.8,0,0,0,0,0xefebf0,0],
   temple:[940,850,-62,149,48,3,-1,0,-2,0xefebf0,0],
   plait:[940,850,163,135.8,73,3,0,0,-5,0xefebf0,0],
@@ -82,8 +85,15 @@ async function checkViewer(browser,phone){
   await press('#bare')
   assert.equal(await state('#bare'),'true')
   await shot('bare')
+  for(const [i,side] of [[5,'right'],[6,'left']]){
+    const id='nav button:nth-child('+i+')'
+    await press(id)
+    assert.equal(await state(id),'true')
+    assert.equal(await state('#bare'),'true')
+    await shot(side)
+  }
   await press('#armed')
-  for(let i=1;i<=6;i++)await press('nav button:nth-child('+i+')')
+  for(let i=1;i<=8;i++)await press('nav button:nth-child('+i+')')
   await press('nav button:first-child')
   const cx=width/2,cy=height*.41
   const hash=()=>page.locator('canvas').screenshot({type:'jpeg',quality:64}).then(b=>b.toString('base64').slice(-30000))
@@ -158,6 +168,7 @@ async function proofs(){
       .composite([...tiles,{input:Buffer.from(overlay)}]).jpeg({quality:94,chromaSubsampling:'4:4:4'}).toFile('../review/'+file+'.jpg')
   }
   await board('turnaround','持弓三视图',3,'front side back','正面 右侧面 背面',910,1480)
+  await board('profile','空手肩背与胸廓',3,'profileRight profileFront profileLeft','本人右侧 正面 本人左侧',960,1440)
   await board('details','头肩与握持',3,'head temple plait glove mid grip',
     '浅茶瞳与刘海 月梳与碧坠 低辫与背带 右手辨羽 双羽腰扣 左手握弓',940,850)
   await board('feather','闭眼辨羽',3,'sense grey extract turn nock full ease return end',

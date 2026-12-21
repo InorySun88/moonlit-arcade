@@ -17,7 +17,7 @@ h1{font-size:clamp(32px,min(4vw,7vh),62px);margin:.02em 0;font-weight:500;letter
 small{font:12px Georgia,serif;letter-spacing:.27em;color:#79604c}
 em{display:flex;align-items:center;gap:12px;font-size:15px;font-style:normal;letter-spacing:.22em}
 em:before{content:'';display:inline-block;width:25px;height:1px;background:var(--accent)}
-nav{top:48%;transform:translateY(-40%);gap:4px}
+nav{top:48%;transform:translateY(-35%);gap:4px}
 aside{right:var(--side);top:5vh;align-items:end;flex-direction:column;gap:15px}
 div{display:flex;gap:2px}
 button{min-height:40px;padding:8px 16px;white-space:nowrap;border:1px solid transparent;font:inherit;letter-spacing:.08em;color:inherit;background:var(--paper);cursor:pointer;border-radius:3px}
@@ -44,13 +44,13 @@ output{min-width:80px;font-size:12px}
 @media(max-width:560px){
 :root{--bottom:116px;--side:12px}
 header,aside{top:12px}nav{display:flex;flex-direction:row;gap:3px;bottom:67px;right:var(--side);justify-content:center}
-footer{height:60px}button{padding:6px 8px}nav button{padding:5px 1.3vw}#moment{width:4.25em;letter-spacing:0}
+footer{height:60px}button{padding:6px 8px}nav button{padding:5px .6vw}#moment{width:4.25em;letter-spacing:0}
 }
 </style>
 <canvas aria-label="美冬三维模型，拖动旋转，滚轮或双指缩放，右键或双指平移" tabindex="0"></canvas>
 <header><small>月蚀迷城</small><h1>美冬</h1><small>MIFUYU</small><em>弓　栖雪</em></header>
 <nav aria-label="取景">
-<button>正面</button><button>侧面</button><button>背面</button><button>头肩</button><button>握弓</button><button>辨羽</button>
+<button>正面</button><button>侧面</button><button>背面</button><button>头肩</button><button>右脸</button><button>左脸</button><button>握弓</button><button>辨羽</button>
 </nav>
 <aside>
 <div role="group" aria-label="装备"><button id="armed">持弓</button><button id="bare">空手</button></div>

@@ -95,15 +95,15 @@ async function start(){
   }
   function preset(i){
     view=i
-    if(i>=4&&!armed)switchTo(true,0)
+    if(i>=6&&!armed)switchTo(true,0)
     const full=clip?[108,229,12]:armed?[90,193,4]:[84,181,0]
-    const angles=[[0,...full],[-90,...full],[180,...full],[-14,149.2,49,0],[31,0,38,0],[ -34,0,37,0]]
+    const angles=[[0,...full],[-90,...full],[180,...full],[0,149.2,48,0],[-90,150,45,0],[90,150,45,0],[31,0,38,0],[-34,0,37,0]]
     ;[yaw,cy,size,cx]=angles[i]
-    tilt=i>=4?6:0
-    cz=i===1?5:0
-    follow=i===4?find('Qixue'):i===5?find('GreyArrow'):null
-    offset.set(0,i===5?-.046:0,0)
-    size=Math.max(size,(i<3?(clip?163:117):i===3?43:34)*canvas.height/canvas.width)
+    tilt=i>=6?6:0
+    cz=i===1?5:i===4||i===5?-.5:0
+    follow=i===6?find('Qixue'):i===7?find('GreyArrow'):null
+    offset.set(0,i===7?-.046:0,0)
+    size=Math.max(size,(i<3?(clip?163:117):i<6?43:34)*canvas.height/canvas.width)
     nav.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
     draw()
   }
@@ -114,7 +114,7 @@ async function start(){
   }
   nav.forEach((b,i)=>b.onclick=()=>preset(i))
   el('armed').onclick=()=>{switchTo(true,clip,time);preset(view)}
-  el('bare').onclick=()=>{switchTo(false,0);preset(view>=4?0:view)}
+  el('bare').onclick=()=>{switchTo(false,0);preset(view>=6?0:view)}
   el('feather').onclick=()=>{play=true;switchTo(true,1);preset(0)}
   el('idle').onclick=()=>{play=true;switchTo(armed,0);preset(0)}
   if(location.protocol==='http:'||location.protocol==='https:'){

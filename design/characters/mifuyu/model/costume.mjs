@@ -10,24 +10,34 @@ const hide=mat('Cordovan',0x4a343b,.41,.15,null,true)
 const edge=(k,f,r,m,at,n=32)=>line(k,series(n,f),r,m,at,6,n)
 const rows=[
  [83,7.6,5.87,0],[89,13.3,9.49,-1.32],[95,15.23,10.53,-1.13],[102,13.66,9.61,-.29],
- [109,10.91,8.47,0],[114,10.38,8.05,.13],[119,11.56,8.58,.31],[123,13.18,9.48,.18],
- [127,14.02,9.82,-.01],[131,14.4,9.42,-.23],[135,14.81,8.92,-.59],[138.61,15.5,7.69,-.95],
- [140.43,14.42,6.25,-1.06],[141.31,11.02,5.49,-.91],[142.31,6.85,4.89,-.65],[143.57,4.7,4.52,-.56],
- [146.74,3.91,4.21,-.63],[149.33,3.88,4.16,-.93],[153.16,4.91,5.53,-1.49],[155,4.48,5.3,-1.95]]
+ // V02: the shoulder blade sits close to the arm. Keep the front of the
+ // ribs under the lacquer while bringing the back in above the obi.
+ [109,10.91,8.13,.34],[114,10.38,7.33,1.15],[119,11.56,7.29,1.98],[123,13.18,7.21,2.31],
+ [127,14.02,7.24,2.08],[131,14.4,7.15,1.83],[135,14.15,6.74,1.49],[138.61,14.54,6.15,.57],
+ // V02: keep the nape upright under the skull, flaring only at the shoulder.
+ [140.43,13.17,5.35,-.01],[141.31,10.64,4.71,.36],[142.31,6.46,4.16,1.05],[143.57,4.08,3.81,1.41],
+ [145.8,3.08,3.56,1.44],[147.4,2.95,3.47,.46],[149.59,3.08,3.69,-1.07],[152.4,4.13,4.19,-1.37],[155,4.48,5.3,-1.95]]
 function form(a,y,d=0,wrap=0){
   const [w,h,z]=sample(rows,y),s=sin(a),c=cos(a),x=w*s,u=abs(x)
-  const bust=5.08*exp(-sq((u-6.54)/6.42)-sq((y-129.31)/6.14))
-  const bridge=2.35*exp(-sq(u/4.66)-sq((y-128.82)/5.41))
-  const clavicle=.31*exp(-sq((y-139.07-.155*u)/.57))*fade(u,.38,3)*fade(u,11.31,7.3)
+  // The diagonal wrap compresses the right side. The lacquer keeps its own curve.
+  const bust=(4.98-.81*fade(-x,0,3.9))*exp(-sq((u-6.54)/6.42)-sq((y-129.31)/6.14))
+  const bridge=1.68*exp(-sq(u/4.66)-sq((y-128.82)/5.41))
+  const clavicle=.46*exp(-sq((y-139.67-.12*u+1.03*exp(-sq(u/1.7)))/.51))*fade(u,.23,1.65)*fade(u,10,6.1)
+  const tendon=.32*exp(-sq((u-1.02-.256*(y-140))/.48))*fade(y,138.9,141)*fade(y,147.7,144.8)
   const shoulder=.65*exp(-sq((u-7)/3.85)-sq((y-135.28)/4.63))
-  const f=c>0?c**.8*(bust+bridge*wrap+clavicle):c*shoulder
-  return [(w+d)*s,y,z+(h+d)*c+f]
+  const throat=.44*exp(-sq((y-147)/2.65)-sq(x/1.9))
+  const f=c>0?c**.8*(bust+bridge*wrap+clavicle+tendon+throat):c*shoulder
+  const slope=1.07*fade(u,3.6,7.1)*fade(y,138.61,142.36)
+  return [(w+d)*s,y,z-slope+(h+d)*c+f]
 }
 function body(){
   const g=rings(rows.slice(4),112,108,(a,y)=>form(a,y,-.65*fade(y,114,109)))
   shade(g,(x,y,z)=>{
-    const front=fade(z,4,8),c=.08*fade(y,140,128)+.28*fade(y,147,152)+.06*fade(abs(x),11.44,15)
-     +front*(.14*exp(-sq((y-138.4-.15*abs(x))/.57))*fade(abs(x),1,3)*fade(abs(x),10.35,7.62)
+    const u=abs(x),front=fade(z,1,5.6)
+    const c=.09*fade(y,140,128)+.265*fade(y,143.3,149.5)+.06*fade(u,11.44,15)
+     +front*(.18*exp(-sq((y-139.14-.12*u+1.03*exp(-sq(u/1.7)))/.43))*fade(u,.35,2)*fade(u,9.85,6.8)
+     +.26*exp(-sq((u-.48-.32*(y-139))/.51)-sq((y-142.12)/3.13))
+     +.21*exp(-sq(x/1.07)-sq((y-139.27)/.77))
      +.176*exp(-sq(x/(.48+.045*sq(y-131)))-sq((y-130)/4.87)))+.075*fade(z,-1,-7)
     return [1-c*.58,1-c*1.47,1-c*1.26]
   })
@@ -57,15 +67,15 @@ function wrap(){
   add(k,grid(114,6,(u,v)=>band((u-.5)*tau,v),true),leather,torso)
   for(const v of [.033,.967])trim(k,a=>band(a,v),.054,steel,torso,110)
   const strap=(u,v)=>{
-    const [x,y,z]=sample([[0,10.73,128.54,-7.29],[.25,9.96,137.2,-8.16],[.36,9.68,140.62,-6.05],[.49,9.37,142.34,-.72],[.62,9.42,140.53,4.38],[.8,9.77,137.21,7.18],[1,10.14,134.1,10.21]],v)
-    return [x+(u-.5)*1.28,y,z-(u-.5)*.61*fade(v,.5,.94)]
+    const [x,y,z]=sample([[0,10.73,128.54,-3.5],[.25,9.96,137.2,-4.85],[.36,9.68,140.62,-4.91],[.49,9.37,141.85,-.72],[.62,9.42,140.53,4.38],[.8,9.77,137.21,7.18],[1,10.14,134.1,10.21]],v)
+    return [x+(u-.5)*1.28,y,z+(u-.5)*(.69*fade(v,.47,.17)-.61*fade(v,.5,.94))]
   }
   add(k,grid(6,36,strap),leather,torso)
   for(const u of [.04,.96])e(v=>strap(u,v),.048,steel)
   // Sheet follows measured chest sections. A metal lip is rolled along each edge.
   const plate=(u,v,d=0)=>{
     const a=lerp(-.19+.176*v,1.689-.04*v,u),y=lerp(124.92-2.13*sin(u*PI)+4.41*u*u,130.49+5.83*sin(u*PI)**.92-.11*u,v)
-    const p=form(a,y,.91+.295*sin(PI*v)+d,.78)
+    const p=form(a,y,.91+(.295+.24*sin(PI*u))*sin(PI*v)+d,.78)
     return [...p,.64+.162*u,.58-.163*v]
   }
   add('Kyudo',armour('kyudo',plate,57,28,lacquer,.192),lacquer,torso)
@@ -91,7 +101,7 @@ function wrap(){
     const lacing=t=>gusset(.135*side*(1-2*t),118.66+i*2.51+2.44*t,.214+sin(PI*t)*.29)
     e(lacing,.096,cord);bead(k,lacing(0),.186,steel,torso)
   }
-  drape('Sash',raised=>{
+  drape('Sash',(raised,reach)=>{
     const k='Sash',e=(fn,r,m)=>edge(k,fn,r,m,torso,82)
     function sash(u,v,d=0){
       const front=v<=.5,t=front?v*2:(1-v)*2
@@ -99,27 +109,32 @@ function wrap(){
       const anchor=h=>{
         const a=lerp(-1.87+.46*fade(h,.23,.81),.924-1.23*h,u)
         const y=115.23+23.67*h-1.37*(1-u)*h
-        const r=.95+d+.55*fold+.39*fade(h,.1,.55)*fade(h,.97,.59)+.16*cos(12*u+2*h)
+        const relief=.55*fold+.39*fade(h,.1,.55)*fade(h,.97,.59)+.16*cos(12*u+2*h)
+        const r=.95+d+(front?relief:.35*relief)
         const p=form(front?a:PI-a,y,r,.95)
         p[0]-=2.1*fade(h,.57,.95)*(1-u)
-        p[2]+=(front?1:-1)*2.75*fade(h,.41,.95)*(1-u)
+        p[2]+=(front?2.75:-.76)*fade(h,.41,.95)*(1-u)
         return p
       }
       const p=anchor(t)
       // The bearing edge arcs over the shoulder cap, including deltoid thickness.
       if(t>.52){
         const blend=fade(t,.52,.8),a=(1-t)*PI*1.704,rib=sin(PI*u)
-        const outer=raised?lerp(front?-10.42:-12.68,-12.91,fade(t,.76,.998)):-16.99-.73*(1-cos(a))+(front?0:1.82*fade(t,.993,.71))
+        const outer=raised?lerp(front?-10.42:-12.68,-12.91,fade(t,.76,.998)):-15.9-.73*(1-cos(a))+(front?0:1.82*fade(t,.993,.71))
         const x=lerp(outer,-5.81-.96*(1-cos(a)),u)
-        const y=142.38+.5*u+.15*rib-7.58*(1-cos(a))
-        const z=-.51+(front?1:-1)*((6.41+1.75*u+1.44*rib+d)*sin(a)+1.98*fade(t,.88,.59))
+        const y=141.05+1.83*u+.33*rib+.22*sin(18*u+.31)*fade(u,.76,0)-7.58*(1-cos(a))
+        // The posterior deltoid pushes the armhole back when reaching for the quiver.
+        const ease=reach?1.38:raised?.68:-1.19*fade(t,.894,.79)
+        const back=6+.54*u+.19*rib+ease*fade(u,.71,.06)
+        const z=-.51+(front?(5.23+2.93*u+1.69*rib+d)*sin(a)+1.98*fade(t,.88,.59)
+          :-(back+d)*sin(a)-.45*fade(t,.92,.61))
         p[0]=lerp(p[0],x,blend)
         p[1]=lerp(p[1],y+d,blend)
         p[2]=lerp(p[2],z,blend)
       }
       if(raised)p[0]+=(front?4.84:3.06)*fade(t,.48,.67)*fade(t,.81,.53)*(1-u)
       if(p[1]<141.27){
-        const [w]=sample(rows,p[1]),r=1.42+d+.22*fold,a=Math.asin(clamp(p[0]/(w+r),-1,1))
+        const [w]=sample(rows,p[1]),r=d+(front?1.42+.22*fold:1.03+.13*fold),a=Math.asin(clamp(p[0]/(w+r),-1,1))
         const z=form(front?a:PI-a,p[1],r,.93)[2]
         const blend=fade(p[1],141.27,138.8)*fade(abs(p[0])-w,1.87,1.19)
         p[2]=lerp(p[2],front?Math.max(p[2],z):Math.min(p[2],z),blend)

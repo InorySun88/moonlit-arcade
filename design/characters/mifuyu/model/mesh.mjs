@@ -27,7 +27,7 @@ bone('pelvis',null,0,94);bone('spine',j.pelvis,0,110)
 bone('ribs',j.spine,0,126);bone('neck',j.ribs,0,143,-.45);bone('head',j.neck,0,149,0)
 bone('nape',j.head,0,147,-9.7);bone('braid',j.nape,0,131,-12.8)
 bone('braidEnd',j.braid,0,112,-13.1);bone('tuft',j.braidEnd,0,100,-14.5)
-bone('jade',j.head,-9.5,156.4,2.2)
+bone('jade',j.head,-10.942,157.858,-3.985)
 export const limbs=sides.map(s=>{
   const k=side(s)+'_', limb={s}
   function part(key,parent,...p){return limb[key]=bone(k+key,parent,...p)}
@@ -39,14 +39,14 @@ export const limbs=sides.map(s=>{
   part('foot',limb.shin,9.8*s,9.3,-.84)
   part('hem',limb.shin,11.8*s,33,0)
   part('flap',j.pelvis,13*s,109,-1)
-  part('lock',j.head,7.35*s,156,3.85)
+  part('lock',j.head,7.21*s,156,1.51)
   return limb
 })
 scene.updateMatrixWorld(true)
 const skeleton=new T.Skeleton(bones)
 export const torso=y=>y>144?[j.neck,j.head,fade(y,145,151)]:y>135?[j.ribs,j.neck,fade(y,138,145)]:
   y>119?[j.spine,j.ribs,fade(y,119,131)]:[j.pelvis,j.spine,fade(y,98,113)]
-export const armRig=({hand,elbow,arm})=>y=>y>132?[arm,j.ribs,.70*fade(y,136,142)]:
+export const armRig=({hand,elbow,arm})=>y=>y>132?[arm,j.ribs,.72*fade(y,135.5,142)]:
   y>102?[elbow,arm,fade(y,108,118)]:[hand,elbow,fade(y,89,95)]
 export const legRig=({foot,shin,thigh})=>y=>y>80?[thigh,j.pelvis,fade(y,83,98)]:y>22?[shin,thigh,fade(y,45,57)]:[foot,shin,fade(y,8,15)]
 export function mat(name,color,roughness=.55,metalness=0,map=null,vertexColors=false){
@@ -116,10 +116,13 @@ export const trim=(k,fn,r,m,joint,n=48)=>line(k,ring(n,fn),r,m,joint,6,n,true)
 export const bead=(k,p,r,m,joint,h=r,d=r,n=12)=>add(k,ellipsoid(...p.slice(0,3),r,h,d,n),m,joint)
 // Give the embroidery and the edge binding the same fold as the silk below.
 export function drape(section,build){
-  build(false);build(true)
+  build(false,false);build(true,false);build(false,true)
   for(const {name,parts} of groups.values())if(name.startsWith(section+'_')){
-    const targets=parts.splice(parts.length/2)
-    parts.forEach((g,i)=>morph(g,targets[i],'Tension'))
+    const n=parts.length/3,targets=parts.splice(n)
+    parts.forEach((g,i)=>{
+      morph(g,targets[i],'Tension')
+      morph(g,targets[i+n],'ReachBack')
+    })
   }
 }
 export function assemble(){

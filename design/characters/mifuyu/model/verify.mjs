@@ -220,3 +220,37 @@ assert(limits.get('Frame rotation').value<4)
 for(const side of ['left','right'])assert(limits.get(side+' wrist bend').value<53)
 for(const name of ['nose','Face','Locks','braid','Kosode','Sash','Kyudo','YugakeGuard'])assert(limits.get('String to '+name).value>2,name)
 for(const [name,{value}] of limits)if(/ to /.test(name))assert(value>1.5,name+' too close')
+
+// V02, relaxed at t=0. Compare garment sections with the projected shoulder,
+// excluding arms, hair and gear. Measurements use the exported, skinned mesh.
+function checkProfile(){
+  mixer.clipAction(animations[0]).play()
+  sample(0)
+  const p=V(),neck=[],chest=[]
+  let top=-Infinity,sole=Infinity,chin=Infinity,seam=-Infinity
+  for(const o of scene.children){
+    const part=o.name.split('_')[0]
+    if(!o.isSkinnedMesh||!['Boots','Crown','Locks','Face','Neckline','Kosode','Sash','Kyudo'].includes(part))continue
+    if(part==='Sash')o.morphTargetInfluences.fill(0)
+    for(let i=0;i<o.geometry.attributes.position.count;i++){
+      const {x,y,z}=o.getVertexPosition(i,p).applyMatrix4(o.matrixWorld).multiplyScalar(100)
+      if(part==='Crown'||part==='Locks')top=Math.max(top,y)
+      else if(part==='Boots')sole=Math.min(sole,y)
+      else if(part==='Face')chin=Math.min(chin,y)
+      else{
+        if(part==='Sash'&&x< -5)seam=Math.max(seam,y)
+        if(part==='Neckline'&&y>140)neck.push({y,z})
+        if(Math.abs(y-126.25)<.4)chest.push(z)
+      }
+    }
+  }
+  const nape=h=>Math.min(...neck.filter(p=>Math.abs(p.y-seam-h)<.22).map(p=>p.z))
+  const height=top-sole,depth=Math.max(...chest)-Math.min(...chest)
+  const back=cm(nodes.right_arm).z-Math.min(...chest)
+  console.log('V02 profile (cm)',{height,head:top-chin,gap:chin-seam,depth,back})
+  assert(Math.abs(height/(top-chin)-7.6)<.25,'head proportion')
+  assert(Math.abs(chin-seam-3.9)<.55,'chin to shoulder')
+  assert(Math.abs(nape(5)-nape(0)-.8)<.46&&Math.abs(nape(5)-nape(2.5))<.36,'nape')
+  assert(Math.abs(depth/height-.13)<.007&&Math.abs(back-6.4)<.8,'dressed chest profile')
+}
+checkProfile()

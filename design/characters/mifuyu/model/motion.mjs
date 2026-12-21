@@ -51,7 +51,9 @@ export function rig(root){
     const miss=solve(ref[k+'arm'],ref[k+'elbow'],ref[k+'hand'],wrist(p,q,hold),pole,q)
     if(s<0){
       const direction=ref.right_elbow.position.clone().normalize().applyQuaternion(ref.right_arm.quaternion)
-      shape('Tension',Math.max(fade(direction.z,-.35,.67),fade(direction.y,-.5,.04)))
+      const raised=Math.max(fade(direction.z,-.35,.67),fade(direction.y,-.5,.04))
+      shape('Tension',raised)
+      shape('ReachBack',fade(direction.z,-.08,-.59)*(1-raised))
     }
     return miss
   }
@@ -100,7 +102,12 @@ function reach(phase,p,q,pick,ready,anchor){
 // The low tie rolls around the nape so the plait trails down her back
 // while her face turns towards the bow. Also used by the live combat rig.
 export function settleBraid(b,turnBody){
-  b.nape.position.set(0,-.02,-.097).applyAxisAngle(Y,-.68*turnBody)
+  // From the upright V02 profile she tucks her chin back as the string comes up.
+  b.head.position.set(0,.0515,.0375-.0275*turnBody)
+  // Set the tie close to the nape. Leave the plait free above the shoulder blades.
+  const gather=1-turnBody
+  b.nape.position.set(0,-.02+.011*gather,-.097+.014*gather).applyAxisAngle(Y,-.68*turnBody)
+  b.braid.position.set(0,-.16-.011*gather,-.031-.014*gather)
   const headInRibs=b.neck.quaternion.clone().multiply(b.head.quaternion)
   b.nape.quaternion.slerp(headInRibs.invert().multiply(Q(.279,.265,.421)),turnBody)
   b.braid.quaternion.slerp(Q(-.272,-.22,-.349),turnBody)
@@ -178,7 +185,7 @@ export function bake(root){
     const channel=(name,Track,data)=>targets.push({id:o.uuid+'.'+name,Track,data})
     if(o.isBone||/^(Qixue|GreyArrow|(Upper|Lower)(Tip|String))$/.test(o.name)){
       channel('quaternion',T.QuaternionKeyframeTrack,()=>o.quaternion.toArray())
-      if(o===r.ref.pelvis||o===r.ref.nape||!o.isBone&&o!==r.ref.Qixue)channel('position',T.VectorKeyframeTrack,()=>o.position.toArray())
+      if(o===r.ref.pelvis||o===r.ref.head||o===r.ref.nape||o===r.ref.braid||!o.isBone&&o!==r.ref.Qixue)channel('position',T.VectorKeyframeTrack,()=>o.position.toArray())
       if(o.name.endsWith('String'))channel('scale',T.VectorKeyframeTrack,()=>o.scale.toArray())
     }
     if(o.morphTargetInfluences)channel('morphTargetInfluences',T.NumberKeyframeTrack,()=>o.morphTargetInfluences)

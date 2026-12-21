@@ -4,7 +4,8 @@ const loaders={
   2:()=>import('./chapel.js').then(m=>({build:m.buildChapel})),
   3:()=>import('./archive.js'),4:()=>import('./ballroom.js'),5:()=>import('./tides.js'),
   6:()=>import('./skybridge.js'),7:()=>import('./clock.js'),8:()=>import('./crown.js'),
-  9:()=>import('./cellar.js').then(m=>({build:m.buildCellar})),
+  9:()=>Promise.all([import('./cellar.js'),import('./cellar-skyline.js')])
+    .then(([cellar,view])=>({build:cellar.buildCellar,sight:cellar.cellarSight,skyline:view.cellarSkyline})),
   10:()=>Promise.all([import('./keep-heart.js'),import('./keep-shell.js'),import('./chapel.js')])
     .then(([heart,shell,chapel])=>({heart:heart.buildHeart,shell:shell.buildShell,finish:chapel.finishSurvey})),
   11:()=>import('./foundry.js'),12:()=>import('./crypt.js')

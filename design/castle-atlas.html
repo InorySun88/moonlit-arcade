@@ -2186,7 +2186,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;h3&gt;月蚀迷城 &lt;span class=&quot;ea-secondary text-small&quot;&gt;　13 区&lt;/span&gt;&lt;/h3&gt;
     &lt;div class=&quot;ea-modes&quot; id=&quot;ea-entrances&quot; role=&quot;group&quot; aria-label=&quot;选择入城路线&quot;&gt;
       &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;true&quot;&gt;巡礼主路&lt;/button&gt;
-      &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;false&quot;&gt;酒窖绕行&lt;/button&gt;
+      &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;false&quot;&gt;南窖暗门&lt;/button&gt;
     &lt;/div&gt;
     &lt;div class=&quot;ea-modes&quot; id=&quot;ea-phases&quot; role=&quot;group&quot; aria-label=&quot;双塔近路开放进度&quot;&gt;
       &lt;button type=&quot;button&quot; class=&quot;btn&quot; aria-pressed=&quot;true&quot;&gt;初访&lt;/button&gt;
@@ -2240,7 +2240,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   const unit=a=&gt;{const l=hypot(...a)||1;return a.map(x=&gt;x/l)},clip=(x,a,b)=&gt;max(a,min(x,b))
   const names=[&#x27;全城总览&#x27;,&#x27;外墙&#x27;,&#x27;凯旋大道&#x27;,&#x27;猩红酒窖&#x27;,&#x27;礼拜堂&#x27;,&#x27;主塔下层&#x27;,&#x27;时计塔下层&#x27;,&#x27;地下水脉&#x27;,&#x27;王族墓穴&#x27;,&#x27;藏书库&#x27;,&#x27;舞踏馆&#x27;,&#x27;时计塔上层&#x27;,&#x27;浮庭长桥&#x27;,&#x27;主塔上层&#x27;]
   const short=[&#x27;总览&#x27;,&#x27;外墙&#x27;,&#x27;大道&#x27;,&#x27;酒窖&#x27;,&#x27;礼拜堂&#x27;,&#x27;主塔下&#x27;,&#x27;钟塔下&#x27;,&#x27;水脉&#x27;,&#x27;墓穴&#x27;,&#x27;书库&#x27;,&#x27;舞踏馆&#x27;,&#x27;钟塔上&#x27;,&#x27;浮庭桥&#x27;,&#x27;主塔上&#x27;]
-  const note=[&#x27;&#x27;,&#x27;中轴直通王座与正门，两面内城墙各有一座镜塔和一架高处悬梯。&#x27;,&#x27;金线直通礼拜堂。鹰门桥下接酒窖。两墙的镜楼可先访，南扉从塔内开，悬梯从七层放下。&#x27;,&#x27;放配重，开运酒暗门后可提沉闸。进城开门并泄压后，北窖逆潮闸通水脉。&#x27;,&#x27;顺悬钟与银管上唱诗席，过后殿书桥到藏书库。西院可断索，东井绕上高席。两侧高廊可先访镜楼。&#x27;,&#x27;西北塔基。守陵道向下通往王族墓穴。&#x27;,&#x27;东侧塔基。排水闸与水脉东端相通。&#x27;,&#x27;酒窖北面。西通王族墓穴，东接时计塔底的排水闸。&#x27;,&#x27;主塔地基下。守陵道把西侧地下通路接回地面。&#x27;,&#x27;礼拜堂后上方。穿过高书架之间的夹层，抵达舞踏馆。&#x27;,&#x27;内城东翼。沿乐师楼的外梯绕进时计塔上层。&#x27;,&#x27;时计塔尖高 556 米。钟盘后方的西门通往浮庭长桥。&#x27;,&#x27;西高东低，折返石阶衔接两处断口。桥心的浮游庭院向北退入双塔之间。&#x27;,&#x27;城主之间的冠窗高 744 米，主塔尖高 1,008 米。&#x27;]
+  const note=[&#x27;&#x27;,&#x27;中轴直通王座与正门，两面内城墙各有一座镜塔和一架高处悬梯。&#x27;,&#x27;金线直通礼拜堂。68 的暗门接外墙南窖 534。两墙的镜楼可先访，南扉从塔内开，悬梯从七层放下。&#x27;,&#x27;527 通北窖，534 通大道，独立开闩。泄压、到过大道且内城门已开，才可在北窖提起逆潮闸。&#x27;,&#x27;顺悬钟与银管上唱诗席，过后殿书桥到藏书库。西院可断索，东井绕上高席。两侧高廊可先访镜楼。&#x27;,&#x27;西北塔基。守陵道向下通往王族墓穴。&#x27;,&#x27;东侧塔基。排水闸与水脉东端相通。&#x27;,&#x27;从北窖来须先到过大道并打开内城大门，在放气室泄压后提闸。西通王族墓穴，东接时计塔底。&#x27;,&#x27;主塔地基下。守陵道把西侧地下通路接回地面。&#x27;,&#x27;礼拜堂后上方。穿过高书架之间的夹层，抵达舞踏馆。&#x27;,&#x27;内城东翼。沿乐师楼的外梯绕进时计塔上层。&#x27;,&#x27;时计塔尖高 556 米。钟盘后方的西门通往浮庭长桥。&#x27;,&#x27;西高东低，折返石阶衔接两处断口。桥心的浮游庭院向北退入双塔之间。&#x27;,&#x27;城主之间的冠窗高 744 米，主塔尖高 1,008 米。&#x27;]
   const presets=[[-.16,.44],[0,PI/2],[0,PI/2]]
   const atGrade=[1,2,4,5,6],below=[3,7,8]
   const entrances=[...host.querySelectorAll(&#x27;#ea-entrances button&#x27;)]
@@ -2264,7 +2264,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   ]
   // Openings at grid edges connect exactly two regions. The last two are the lifts.
   const gates=[
-    [1,2,27.5,26],[1,3,27.5,29],[2,3,33.5,24,0,30],[2,4,27.5,22],[2,5,13,22.5],[2,6,43,22.5],
+    [1,2,27.5,26],[1,3,27.5,29],[2,1,33.5,24,0,28],[2,4,27.5,22],[2,5,13,22.5],[2,6,43,22.5],
     [3,7,34,33.5],[7,6,49.5,28],[7,8,15,38.5],[8,5,4.5,28],
     [4,9,27.5,17],[9,10,31,13.5],[10,11,42,11.5],[11,12,42,5.5],[12,13,14,5.5],
     [6,11,49.5,13,1,17],[5,13,7.5,12,2,17]
@@ -2324,13 +2324,16 @@ html&gt;body{padding:0}&lt;/style&gt;
   const entry=key(27,28)
   let path=[]
   function itinerary(){
-    const active=junctions.filter(j=&gt;j.s&lt;=phase&amp;&amp;!(entryMode&amp;&amp;j.a===1&amp;&amp;j.b===2))
+    const active=junctions.filter(j=&gt;j.s&lt;=phase&amp;&amp;!(j.a===2&amp;&amp;(j.b===5&amp;&amp;phase&lt;2||j.b===6&amp;&amp;phase&lt;1)))
     route=trace(1,chosen||13,i=&gt;active.filter(j=&gt;j.a===i||j.b===i).map(j=&gt;j.a===i?j.b:j.a))
+    // The north sluice requires an avenue visit and the city gate open, even via 534.
+    if(route[1]===3&amp;&amp;route[2]===7)route.splice(1,0,2,1)
     let p=entry
     path=[]
     for(let i=0;i&lt;route.length;i++){
       const from=route[i],to=route[i+1]
-      const gate=active.find(j=&gt;j.a===from&amp;&amp;j.b===to||j.b===from&amp;&amp;j.a===to)
+      const gate=entryMode&amp;&amp;from===1&amp;&amp;to===2?active.find(j=&gt;j.a===2&amp;&amp;j.b===1):
+        active.find(j=&gt;j.a===from&amp;&amp;j.b===to||j.b===from&amp;&amp;j.a===to)
       let dst=centre(from)
       if(gate)dst=tile[gate.k].area===from?gate.k:gate.l
       path.push(...trace(p,dst,k=&gt;adj.get(k)))
@@ -2432,7 +2435,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     g.lineCap=&#x27;butt&#x27;
     for(const {x,y,Y,s} of junctions){
       if(!s&amp;&amp;y!==Y){
-        line(g,[[tx(x),ty(y)],[tx(x),ty(Y)]],rgb(region[3]),max(cell*.46,3))
+        line(g,[[tx(x),ty(y)],[tx(x),ty(Y)]],rgb(region[1]),max(cell*.46,3))
         line(g,[[tx(x),ty(y)],[tx(x),ty(Y)]],rgb(ink),1.4,[2,2])
       }else if(s){
         for(const a of [-1,1])line(g,[[tx(x+a*.36),ty(y)],[tx(x+a*.36),ty(Y)]],
@@ -2898,11 +2901,11 @@ html&gt;body{padding:0}&lt;/style&gt;
     const lift=chosen===5||chosen===13?2:chosen===6||chosen===11?1:0
     if(lift)detail+=phase&lt;lift?&#x27; 升降梯需从上层开启。&#x27;:&#x27; 升降梯已通。&#x27;
     if(!chosen&amp;&amp;view===1)detail=&#x27;内城大门平接大道。高墙东西两端的塔楼封路，后墙连入内城。&#x27;
-    if(!chosen&amp;&amp;view===2)detail=&#x27;东北暗门上通大道。北窖经醒酒井、放气室和逆潮闸通水脉。&#x27;
-    const opening=entryMode?&#x27;从巡礼者歇所下酒窖，走鹰门桥下返回大道。&#x27;:&#x27;沿金线北行，过绯月王座后推开内城大门。&#x27;
+    if(!chosen&amp;&amp;view===2)detail=&#x27;北窖沿悬杯下到放气室和逆潮闸，两侧镜廊可先访塔楼。&#x27;
+    const opening=entryMode?&#x27;从外墙南窖 534 开暗门到大道 68，可从大道南门回开内城大门。&#x27;:&#x27;沿金线北行，过绯月王座后推开内城大门。&#x27;
     $(&#x27;#ea-detail&#x27;).textContent=chosen?detail:opening+detail
     $(&#x27;#ea-route&#x27;).textContent=chosen===1?opening:
-      !chosen&amp;&amp;view===2?&#x27;酒窖南段　外墙 → 猩红酒窖 → 鹰门桥下 → 大道南门&#x27;:
+      !chosen&amp;&amp;view===2?&#x27;一区 534 → 大道 68　·　一区 527 → 北窖 00&#x27;:
       (chosen?&#x27;从城门出发　&#x27;:&#x27;前往王座　&#x27;)+route.map(i=&gt;names[i]).join(&#x27; → &#x27;)
     drawFlat();render()
   }

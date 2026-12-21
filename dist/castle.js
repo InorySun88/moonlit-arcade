@@ -3,7 +3,6 @@ import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {rise} from './tower.js'
 import {buildAvenue,avenueBackdrop} from './avenue.js'
-import {skyline} from './avenue-skyline.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers,wallSkyline} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
@@ -98,13 +97,19 @@ export function buildCastle(scene,layout,kit,lights){
     // but drop their return faces once the carving is too far to read.
     const reliefs=[kit.regalLight,kit.tracery,kit.trefoil,kit.archivolt,kit.giltRib,kit.ogive,
       kit.slit,kit.sun,kit.star,kit.volute,kit.scrollFillet,kit.lancetHood,kit.escutcheon]
-    if(layout.chapel||layout.clock)reliefs.push(kit.moon,kit.ratchet,kit.spandrel,kit.dialRim)
-    if(layout.clock){
+    if(layout.chapel||layout.clock||layout.vintage)reliefs.push(kit.moon,kit.ratchet,kit.spandrel,kit.dialRim)
+    if(layout.clock||layout.vintage){
       // Preserve the split hem in silhouette beyond the nearest arcade.
       proxies.set(kit.pennon,grid(10,1,(u,v)=>{
         const x=u*2-1,t=Math.abs(x)
         return [x,v||Math.min(t*.39,.47-.4*t),0]
       }))
+    }
+    if(layout.vintage){
+      reliefs.push(kit.vineCrest)
+      proxies.set(kit.wineDrop,new T.LatheGeometry([[.02,0],[.767,.128],[1,.36],[.712,.597],[.154,.853],[.119,1]].map(p=>new T.Vector2(...p)),8))
+      proxies.set(kit.link,new T.TorusGeometry(.37,.11,4,10).scale(1,1.62,1))
+      proxies.set(kit.ferrule,new T.CylinderGeometry(1,1,1,8))
     }
     for(const g of reliefs){
       const {normal}=g.attributes,front=[]
@@ -129,7 +134,7 @@ export function buildCastle(scene,layout,kit,lights){
       proxies.set(kit.spire,join([new T.CylinderGeometry(.301,.38,.49,8).translate(0,.245,0),
         new T.ConeGeometry(.255,1.33,8).translate(0,1.155,0)]))
     }
-    if(layout.chapel||layout.clock||region<=1){
+    if(layout.chapel||layout.clock||layout.vintage||region<=1){
       proxies.set(kit.clusteredPier,proxies.get(kit.cornerShaft))
       // Distant drops along the bell and choir still need their glowing silhouette.
       proxies.set(kit.garnet,new T.OctahedronGeometry(1).scale(1,.5,.72).translate(0,.5,.04))
@@ -217,14 +222,14 @@ export function buildCastle(scene,layout,kit,lights){
     const facade=avenue&&proxy&&mat!==m.enamel&&g!==arch&&g!==kit.column&&g!==kit.rail
     // Keep large silhouettes intact. A small fitting can use its relief
     // front sooner than a whole window can.
-    const detail=layout.chapel?min(28,14+2*max(w,h,d)):!region||interior?28:50
+    const detail=layout.vintage?18:layout.chapel?min(28,14+2*max(w,h,d)):!region||interior?28:50
     const change=facade?g.userData.detailRange??max(detail,w*5,h*2):close
     const {min:lo,max:hi}=bounds
     // A hanging lamp and a pier may use the same transform but have
     // different origins. Share local bounds only with the same geometry.
-    if(layout.chapel&&linear.shape!==g){
+    if((layout.chapel||layout.vintage)&&linear.shape!==g){
       linear.shape=g
-      linear.clip={dy:(lo.y+hi.y)/2-y,top:hi.y-y,rx:max(hi.x-x,x-lo.x),rz:max(hi.z-z,z-lo.z)}
+      linear.clip={dy:layout.vintage?0:(lo.y+hi.y)/2-y,top:hi.y-y,rx:max(hi.x-x,x-lo.x),rz:max(hi.z-z,z-lo.z)}
     }
     const clip=linear.clip,cy=clip?y+clip.dy:y
     const full=batch(g,mat)
@@ -403,6 +408,7 @@ export function buildCastle(scene,layout,kit,lights){
   const stage=lights.sky.material.uniforms.stage
   const parts={scene,layout,proxies,kit,m,put,box,flight,cube,rock,plane,drum,disc,ring,arch,cap,lanterns,stage,candles,roses,chandelier,flame,flames,beamSites}
   const paint=districtPainter(region),heart=layout.keep&&paint.heart(parts)
+  const throughDoor=layout.vintage&&paint.sight(layout)
   const openViews=new Set()
   if(layout.keep){
     paint.shell(parts)
@@ -412,7 +418,7 @@ export function buildCastle(scene,layout,kit,lights){
     city=false
   }else if(layout.vintage){
     city=true
-    skyline({...parts,layout:layout.avenue,underground:true})
+    paint.skyline(parts)
     city=false
   }else if(layout.curtain&&layout.avenue){
     city=true
@@ -785,6 +791,9 @@ export function buildCastle(scene,layout,kit,lights){
     const {g,mat}=group
     const obj=group.obj=new T.InstancedMesh(g,mat,0)
     obj.name='Castle masonry'
+    // All masonry uses world-space instance matrices. The batch transform
+    // stays at identity across the depth, reflection and colour passes.
+    obj.matrixAutoUpdate=obj.matrixWorldAutoUpdate=false
     obj.frustumCulled=false
     if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat))obj.layers.enable(1)
     if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)
@@ -804,7 +813,7 @@ export function buildCastle(scene,layout,kit,lights){
     }
   }
   const last=V(999,999,999),lastDirection=V(),direction=V()
-  let lens=0,lastPlane=0
+  let lens=0,lastPlane=0,lastWet
   if(avenue)for(const cell of sectors)cell.ball=cell.bounds.getBoundingSphere(new T.Sphere())
   // A section fully inside the chapel masonry, including its underground
   // footing. Only drop a batch if both projections fit behind that section.
@@ -836,8 +845,8 @@ export function buildCastle(scene,layout,kit,lights){
       camera.getWorldDirection(direction)
       const field=camera.fov*camera.aspect
       if(last.distanceToSquared(pos)<.845&&lastDirection.distanceToSquared(direction)<.00081&&
-        Math.abs(lens-field)<.44&&abs(lastPlane-plane)<.8)return
-      lastDirection.copy(direction);lens=field;lastPlane=plane
+        Math.abs(lens-field)<.44&&abs(lastPlane-plane)<.8&&lastWet===U.wet.value)return
+      lastDirection.copy(direction);lens=field;lastPlane=plane;lastWet=U.wet.value
       frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     }else{
       lens=0
@@ -856,9 +865,11 @@ export function buildCastle(scene,layout,kit,lights){
     const inApse=layout.chapel&&!stage.value&&abs(pos.x)<40&&pos.z< -600&&pos.z> -752&&pos.y>57&&plane>=57
     // The uninterrupted three-tile strip includes both abutments, j=38..56.
     const onBridge=inApse&&plane>=85&&pos.y>=85.12&&abs(pos.x)<10&&abs(pos.z+684)<70
-    for(const {obj} of batches){
+    const split=layout.vintage&&view
+    const sight=split&&!stage.value&&throughDoor(pos,plane)
+    for(const {obj,layers} of batches){
       obj.count=0
-      if(layout.chapel)obj.layers.mask=0
+      if(layout.chapel||layout.vintage)obj.layers.mask=layout.chapel||split?0:layers
     }
     for(const cell of sectors){
       if(avenue&&cell.arena!==!!stage.value)continue
@@ -898,7 +909,21 @@ export function buildCastle(scene,layout,kit,lights){
         }
         const group=part.full.far&&d2>part.lod2?part.full.far:part.full
         const {obj}=group
-        if(view&&d2>(part.radius+nearParts)**2){
+        if(split){
+          // Keep the main and reflected prefixes shared, but only submit a
+          // batch to a pass that sees it. The mirror clips at the waterline.
+          sphere.center.set(part.x,part.y,part.z)
+          sphere.radius=part.radius+1.33+sqrt(d2)*.036
+          const inRoom=!sight||sight(part.x,part.z,sphere.radius)
+          let mask=inRoom&&frustum.intersectsSphere(sphere)?1:0
+          if(inRoom&&U.wet.value&&top>plane+.001&&(group.layers&4)){
+            sphere.center.y=2*plane-part.y
+            if(frustum.intersectsSphere(sphere))mask|=4
+          }
+          if(group.layers&2&&d2<(part.radius+26)**2)mask|=2
+          if(!mask)continue
+          obj.layers.mask|=mask
+        }else if(view&&d2>(part.radius+nearParts)**2){
           sphere.center.set(part.x,cy,part.z)
           sphere.radius=part.radius+(layout.chapel?1.25+sqrt(d2)*.043:3+sqrt(d2)*.05)
           if(layout.chapel){

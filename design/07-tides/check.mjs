@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import {routes,guard,ports} from '../../dist/tides-plan.js'
 const preview=process.argv.includes('--preview')
+if(!preview)await import('../../test-district-painters.mjs')
 const root=preview?'.qa/preview/':'dist/'
 const read=f=>fs.readFileSync(root+f,'utf8')
 const load=f=>import('../../'+root+f+'.js')
@@ -357,7 +358,8 @@ if(!preview){
   enterCity(fresh)
   const guardPost=fresh.area(5).zones.get(guard.room).center
   assert(fresh.travel(5,guardPost,0).fieldPost)
-  assert(fresh.fieldContact(fresh.guardPose(guardPost,0),0,0,0,true).ok)
+  assert(fresh.fieldContact(fresh.guardPose(guardPost,0),0,0)?.alert)
+  assert(fresh.fieldContact(fresh.guardPose(guardPost,0),0,.2).ok)
   assert.equal(fresh.state.battle.enemies.length,2)
   enterCity(trip)
   const visit=t=>assert(trip.travel(5,t,area.survey.views[t.id][0]).ok,t.zone.name)
@@ -404,13 +406,11 @@ if(!preview){
     const dest=trip.area(p.to),back=dest.ports.find(q=>q.to===5&&q.room===p.dest)
     if(p.room===0){
       assert(!trip.passage())
-      // The tide gate must be raised from the cellar, after depressurising.
-      const {hoist,postern,sluice}=trip.area(0).curtain
-      assert(trip.travel(0,hoist.trigger,0).ok&&trip.interact().ok&&hoist.open)
-      for(const g of [postern,sluice]){
-        assert(trip.enter(g.trigger,0).ok,g.name)
-        assert(trip.interact().ok&&g.open,g.name)
-      }
+      // enterCity used the main gate. Access via 527 never needs the 534 bolt.
+      const {gate,postern,sluice}=trip.area(0).curtain
+      assert(gate.open&&dest.vintage.crossing.open&&!postern.open&&!sluice.open)
+      assert(trip.travel(0,sluice.trigger,0).ok)
+      assert(trip.interact().ok&&sluice.open&&!postern.open)
       assert.equal(trip.passage().to,p.to)
       assert(trip.travel(p.to,dest.ports.find(q=>q.to===0).cell,0).ok)
       const {pressure,tide}=dest.vintage
@@ -444,7 +444,8 @@ if(!preview){
   }
   const post=map.zones.get(guard.room).center
   assert(resumed.enter(post,0).fieldPost)
-  assert(resumed.fieldContact(resumed.guardPose(post,0),0,0,0,true).ok)
+  assert(resumed.fieldContact(resumed.guardPose(post,0),0,0)?.alert)
+  assert(resumed.fieldContact(resumed.guardPose(post,0),0,.2).ok)
   assert.equal(resumed.state.battle.enemies.length,1)
   if(trip.walkRisk){
     const {x,z,h:y}=center(2)

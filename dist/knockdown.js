@@ -44,6 +44,7 @@ const landings={
   // 礼拜堂
   bishop:    pose('knees', 1,27, -9, -7,'oath','post',-15,-.13,-.02),
   shrine:    pose('fold', -1,39, 26, -8,'bow','flag',13,-.07,-.03),
+  keeper:    pose('vow',   1,46,-25, 11,'heart','trail',-18,.038,.072),
   bone:      pose('vow',   1,53,-32, 14,'throat','trail',-14,.058,.08),
   harpy:     pose('pounce',-1,76, 17, -6,'claw','claw',8,.075,.065),
   damask:    pose('skid',  1,47,-28, 11,'brim','drag',11,.041,-.03),

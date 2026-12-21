@@ -11,7 +11,7 @@ import {height,suites} from './dist/crown-suites.js'
 import {buildCastle} from './dist/castle.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
-import {patrolLane,patrolPose,fieldInitiative} from './dist/field-patrol.js'
+import {patrolLane,patrolPose,touchingGuard} from './dist/field-patrol.js'
 import {regions} from './dist/regions.js'
 
 const read=name=>fs.readFileSync('dist/'+name,'utf8')
@@ -95,7 +95,7 @@ for(const t of posts){
   for(let k=0;k<33;k++){
     const p=patrolPose(map,t,lane,k/4)
     assert(map.at(p.x,p.z,p.y)===t&&map.clear(p.x,p.z,.32,0,p.y),'patrol '+t.id)
-    assert.equal(fieldInitiative(map,p,p,0,true),'player')
+    assert(touchingGuard(map,p,p))
   }
 }
 for(const withdrawn of [false,true]){
@@ -108,7 +108,8 @@ for(const withdrawn of [false,true]){
   }
   const post=trial.patrol(zone,m.zones.get(2))
   assert(trial.travel(zone,point(post),0).fieldPost)
-  assert(trial.fieldContact(trial.guardPose(post,0),0,0,0,true)?.ok)
+  assert(trial.fieldContact(trial.guardPose(post,0),0,0)?.alert)
+  assert(trial.fieldContact(trial.guardPose(post,0),0,.2)?.ok)
   assert.equal(trial.state.battle.enemies.length,withdrawn?1:2)
 }
 for(const g of gates){

@@ -1,12 +1,11 @@
 import {G, catalog, cards, disciplines} from './rules/katana-schools.js'
-import {cellar} from './cellar-plan.js'
 
 // Chapter 1 is the Outer Wall, ending at the main lord's battle, not the
 // optional Peony Court. Never infer completion from floor travel or level.
 export const mode='challenge',boss='0:43'
 export const active=s=>s?.campaignMode===mode&&!s.chapterOneCleared&&!s.bosses?.[boss]
-export const blocksZone=(s,id)=>active(s)&&id!==0&&id!==cellar
-export const locked='先击败外墙的绯月，才能更换武器或进入内城。'
+export const blocksZone=(s,id)=>active(s)&&id!==0
+export const locked='先击败外墙的绯月，才能更换武器、进入北窖或内城。'
 export const unavailable='闯关档需要先获得对应卡牌。'
 export const starter=[
   ...Array(14).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat')
@@ -83,7 +82,11 @@ function equipFamily(s,k){
   if(!styles.length)return
   // Include the first school's non-finishers, expanding to a second only
   // when necessary to reach the existing 20-card floor and copy limits.
-  const ids=styles.flatMap(style=>style.cards.filter(id=>!cards[id].move.finish)).slice(0,7)
+  // A newly earned dagger must teach both builders, one release, and the always-playable support.
+  // Existing owned decks return above unchanged. Do not grant the All Cards collection here.
+  const ids=k==='daggers'?[disciplines.twilight.cards[0],disciplines.sleight.cards[0],disciplines.swarm.cards.at(-1),
+    disciplines.twilight.cards[5],disciplines.sleight.cards[1],disciplines.swarm.cards[0],disciplines.twilight.cards[2]]:
+    styles.flatMap(style=>style.cards.filter(id=>!cards[id].move.finish)).slice(0,7)
   const deck=Array.from({length:20},(_,i)=>ids[i%ids.length])
   for(const id of new Set(deck)){
     const amount=deck.filter(k=>k===id).length-(s.souls.red[id]||0)

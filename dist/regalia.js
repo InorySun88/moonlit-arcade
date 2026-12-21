@@ -645,6 +645,33 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
       add(polearm,ivory,grid(14,24,paddle))
       for(const u of [0,.5,1])trail(polearm,metal,t=>paddle(u,t),.0032,31)
       trail(polearm,velvet,t=>[.021*sin(19*t),-.71+1.4*t,.021*cos(19*t)],.0065,49)
+    }else if(is('keeper')){
+      // The last goblet echoes the chained vessel above her chamber.
+      const cup=joint(polearm,0,.75,0)
+      add(cup,gold,rings([[0,.034],[.04,.094],[.065,.095],[.115,.146],[.246,.169],[.293,.186]]))
+      add(cup,velvet,rings([[.06,.094],[.119,.149],[.246,.172],[.28,.185]]))
+      for(const [y,r] of [[.052,.096],[.127,.15],[.239,.174],[.287,.187]])loop(cup,gold,0,y,0,r,.007,PI/2)
+      ball(cup,crimson,0,.274,0,.18,.007,.18)
+      for(const r of [.036,.081,.145])loop(cup,iris,0,.281,0,r,.002,PI/2)
+      const drop=joint(cup,0,.337,0)
+      gem(drop,iris,0,0,0,.028,1.74)
+      animations.push(t=>{drop.position.y=.355+.019*sin(t*2.7)})
+      for(let i=0;i<12;i++){
+        const a=i*tau/12
+        gem(cup,gold,.162*sin(a),.18,.162*cos(a),.017,4.5)
+        gem(cup,iris,.18*sin(a),.246,.18*cos(a),.013,1.47)
+        const x=11.7*sin(a),z=11.7*cos(a)-2
+        gem(head,i%2?gold:ivory,x,175,z,1.14,i%2?3.91:2.33)
+        gem(head,iris,x*1.065,175,z*1.065,.58,2.07)
+      }
+      loop(head,gold,0,174,-2,11.7,.66,PI/2)
+      for(const s of sides){
+        horn(cup,gold,[s*.142,.124,0,.014],[s*.238,.19,0,.017],[s*.239,.266,0,.014],[s*.188,.248,0,.011])
+        gem(cup,iris,s*.227,.121,0,.016,2.71)
+        flower(head,10.3*s,165,3,2.96,cloth)
+        trail(head,gold,t=>[s*(11+2*t),165-9*t,4],.13,10)
+        gem(head,iris,13*s,155,4,.83,2.76)
+      }
     }else if(is('bone')){
       const lily=joint(polearm,0,.958,0)
       arc(lily,metal,0,0,0,.19,PI*.481,PI*1.67,.013)

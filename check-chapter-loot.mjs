@@ -2,15 +2,12 @@
 // runs (including roaming encounters and Lord victory) are in check-chapter-run.mjs.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
 
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
-const box=vm.createContext({console,structuredClone})
-for(const [,src] of input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
-  vm.runInContext(input(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
+loadTestRules(input)
 const {createJourney,G,W,X,catalog}=await import('./dist/rpg.js')
 const {active,boss,caches,starter,switchCard}=await import('./dist/chapter-one.js')
 const {disciplines}=await import('./dist/rules/katana-schools.js')
@@ -102,14 +99,10 @@ for(const seed of [14,221,4027]){
   assert.match(run.prompt(),/绯月/)
   assert(!run.interact().ok&&!wall.postern.open&&!run.passage())
   assert(run.enter(wall.sluice.trigger,0)?.ok)
-  assert(run.interact().ok&&wall.sluice.open)
-  const tunnel=run.passage()
-  assert.equal(tunnel.to,9)
-  const back=run.area(tunnel.to).ports.find(p=>p.to===0)
-  assert(run.travel(tunnel.to,back.cell,0).ok)
-  assert(active(s)&&run.passage()===back)
+  assert.match(run.prompt(),/绯月/)
+  assert(!run.interact().ok&&!wall.sluice.open&&!run.passage())
+  assert(!run.travel(9,run.area(9).ports[0].cell,0).ok)
   assert(!run.travel(1,run.area(1).ports[0].cell,0).ok)
-  assert(run.travel(0,tunnel.cell,0).ok)
   for(const g of wall.seals){
     assert(run.enter(g.trigger,0)?.ok)
     assert(run.interact().ok&&g.open)

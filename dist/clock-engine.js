@@ -4,8 +4,6 @@ import {moving,place} from './outer-east.js'
 
 const gold=0xffc172,brass=0xbd7839,iron=0x38283a,amber=new T.Color(4.7,1.52,.21)
 const shaft=-1037.4,face=-958.14,axis=380,sides=[-1,1]
-const hoop=new T.TorusGeometry(1,.016,5,64)
-const point=new T.OctahedronGeometry()
 
 // Components in a rotor share both a pivot and a rigid transform.
 export function rotor(scene,name,x,y,z,yaw,range,angle){
@@ -23,7 +21,7 @@ export function rotor(scene,name,x,y,z,yaw,range,angle){
   return turn
 }
 
-function pendulum({scene,kit,m,put,cube,drum}){
+function pendulum({scene,kit,m,put,cube,drum,point},hoop){
   const swing=rotor(scene,'日蚀摆锤',axis,305,shaft,0,205,(_,a)=>a)
   const link=new T.TorusGeometry(1,.18,5,12)
   const chain=[kit.dialRim.clone().scale(7.6,7.6,12)]
@@ -71,7 +69,7 @@ function pendulum({scene,kit,m,put,cube,drum}){
 }
 
 // Read the numerals from outside. The gallery sees the actual reverse.
-function dial({scene,put,cube,m,kit,drum}){
+function dial({scene,put,cube,m,kit,drum,point},hoop){
   function band(radius,z,tint,width){
     put(hoop,m.bronze,axis,452,face+z,radius,radius,width,tint,0,0,0,240)
   }
@@ -158,7 +156,8 @@ function crown({put,m,kit,cube,cap}){
 }
 
 export function buildEngine(parts){
-  const turns=[...pendulum(parts),...dial(parts)]
+  const hoop=new T.TorusGeometry(1,.016,5,64)
+  const turns=[...pendulum(parts,hoop),...dial(parts,hoop)]
   crown(parts)
   let phase=0,amplitude=parts.layout.survey.devices[0].open?0:1
   function update(dt,pos){

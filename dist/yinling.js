@@ -1229,3 +1229,35 @@ export function createYinling(tex,kit){
   }
   return {root,pose,pray,climb,leap,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
 }
+
+// Batch in bind space once. Each skinned vertex is a convex combination
+// of its bones' transformed points, so their union box contains every pose.
+// Morphing hands stay in the pass. Never clip the main model or its shadow.
+export function reflectionBounds(root){
+  const parts=[],point=V(),matrix=new T.Matrix4(),frustum=new T.Frustum()
+  const bounds=new T.Box3(),part=new T.Box3()
+  root.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh||mesh.morphTargetInfluences)return
+    const {position,skinIndex,skinWeight}=mesh.geometry.attributes,boxes=[]
+    const {bones,boneInverses}=mesh.skeleton
+    for(let i=0;i<position.count;i++){
+      point.fromBufferAttribute(position,i)
+      for(let j=i*4;j<i*4+4;j++)if(skinWeight.array[j]){
+        const k=skinIndex.array[j]
+        boxes[k]??=new T.Box3()
+        boxes[k].expandByPoint(point)
+      }
+    }
+    const joints=boxes.map((box,i)=>({bone:bones[i],box:box.applyMatrix4(boneInverses[i])})).filter(Boolean)
+    parts.push({mesh,joints})
+  })
+  return camera=>{
+    if(camera)frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const {mesh,joints} of parts){
+      bounds.makeEmpty()
+      if(camera)for(const {bone,box} of joints)bounds.union(part.copy(box).applyMatrix4(bone.matrixWorld))
+      if(!camera||frustum.intersectsBox(bounds.expandByScalar(.02)))mesh.layers.enable(2)
+      else mesh.layers.disable(2)
+    }
+  }
+}

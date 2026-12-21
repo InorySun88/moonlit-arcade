@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {routes,guard,ports,east,north,stairs as flights} from '../../dist/clock-plan.js'
 import {commissions,stations} from '../../dist/clock-details.js'
 const preview=!fs.existsSync('dist/districts.js')
+if(!preview)await import('../../test-district-painters.mjs')
 const root=preview?'../../.qa/preview/':'../../dist/'
 const {buildMap}=await import(root+'area.js')
 const {solidKit,random}=await import(root+'geometry.js')
@@ -334,7 +335,8 @@ if(!preview){
   assert.equal(restored.travel(7,post,0).fieldPost,post)
   assert(!restored.state.battle)
   const actor=restored.guardPose(post,0)
-  assert(actor&&restored.fieldContact(actor,0,0,0,true)?.ok)
+  assert(actor&&restored.fieldContact(actor,0,0)?.alert)
+  assert(restored.fieldContact(actor,0,.2)?.ok)
   assert.equal(restored.state.battle.enemies.length,1)
   console.log('Treasure, switches, both ways through three ports, save restoration and contact combat passed')
   const index=new URL('survey.js',import.meta.url)

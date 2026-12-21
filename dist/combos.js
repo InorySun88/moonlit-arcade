@@ -5,6 +5,16 @@ import {ignition,venting,planLotus,castLotus,finishLotus} from './rules/lotus.js
 import {mirror} from './rules/mirror.js'
 import {fee,planHeat,finishTypes,sunlit,moonlit,sunAttack,hasShadowGauges,gaugeLock} from './rules/sun.js'
 export {disciplines,keys,families,category,finishTypes,shadow}
+// A source check, not a hand/deck flag: borrowed cards, copies wielded by
+// other weapons, summons and incarnations receive no greatsword privileges.
+const swordBody=b=>b?.arm==='greatsword'&&!b.morph&&!b.summon
+const trueCharge=(b,m)=>swordBody(b)&&m?.school==='lastlight'
+const trueChargeLimit=(b,m)=>trueCharge(b,m)?2*b.heatCap:0
+const trueChargeLock=(b,price,limit)=>limit&&b.heat>=limit&&price?.mode==='heat'?
+  '真蓄已满（'+limit+'%），无法继续升温':''
+const swordAttack=(b,ctx)=>swordBody(b)&&!ctx.dot&&!ctx.shadow&&!ctx.borrowed&&!ctx.clone&&
+  (ctx.weaponHit||ctx.counter)&&ctx.card?.family==='greatsword'&&ctx.card.move?.school
+const armorPierce=b=>Math.floor(Math.max(0,b.heat)/10)
 const original=d=>d.origin||d.id
 const enemy=b=>b.enemies[b.enemyIndex]
 const floating=e=>e.hp>0&&e.airborne
@@ -24,9 +34,14 @@ export function pendingCharge(s,heat=s.battle.heat){
 export const useBonus=(m,used)=>Math.min(10,Math.floor(used/10))*(m.finish?8:m.gate||m.drain?4:0)
 const has=(s,key)=>s.graySlots.includes(key)&&s.souls.gray[key]>0
 const note=(b,type,text,data={})=>b.events.push({turn:b.turn,type,text,...data})
-export const overheated=b=>!!(b?.arm&&!b.summon&&(!b.freePractice||b.mirrorPractice||b.sunPractice)&&b.heat>=b.heatCap)
+export const overheated=b=>!!(b?.arm&&!b.summon&&(!b.freePractice||b.mirrorPractice||b.sunPractice||swordBody(b))&&b.heat>=b.heatCap)
 export const heatLock='过热中，可排热、降温、使用无热量费用的双刀辅助或绯蝶、支付生命发动红莲或结束回合'
 export const usesHeat=m=>!!m?.use||m?.finish==='use'
+const practiceSkipsGates=b=>b.freePractice&&!swordBody(b)
+export function practiceGateHint(b){
+  if(!b.freePractice||b.mirrorPractice||b.sunPractice)return ''
+  return practiceSkipsGates(b)?'自由试招，忽略起手门槛':'自由试招，仍需满足牌面热量门槛'
+}
 export function coolingRate(s){
   const b=s.battle
   const speed=b.playerSpeed*(b.states||[]).reduce((f,x)=>f*(x.speedFactor||1),1)/100
@@ -62,12 +77,14 @@ export function cardRule(d,p){
   const loss=m.counter?'保热、保增益，重启连段':m.finish?'削盾×3 · 衰减'+m.loss+'%':m.power?
     '衰减 '+m.open+'%起手 / '+m.loss+'%接段':m.cooling?'保热 · 加速散热':m.heat?'':'保热'
   return {label:d.school+' · '+role+' · '+required+price,
-    text:[gain,fin?.step&&!m.thousand?'后续每击25%':'',loss].filter(Boolean).join(' · '),chain:accent(d)}
+    text:[gain,fin?.step&&!m.thousand?(m.trueRelease?'满蓄每击全额，否则后续每击25%':'后续每击25%'):'',loss].filter(Boolean).join(' · '),chain:accent(d)}
 }
 export function forecast(b,d,p){
   if(p.invalid&&!p.choosing)return p.invalid
   const lock=gaugeLock(b,d.move)||swarmLock(b,d.move)
   if(lock)return lock
+  const full=trueChargeLock(b,p.price,p.chargeLimit)
+  if(full)return full
   if(d.move?.copy&&p.as)return '照影 · '+p.as.copiedName+'　热量 '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'%'
   if(d.mantle)return '化身 · 热量 '+b.heat+'% → 0% · 补正回满'
   if(shadow(d.move)||converted(p)){
@@ -90,13 +107,13 @@ export function forecast(b,d,p){
   if(usesHeat(d.move)||p.vent){
     const free=available(b),cost=p.vent?d.move.heat:d.move.use||1
     return payment+(p.channel?p.hits+'击　':'')+'热量 '+b.heat+'% 不变　可用 '+free+'%'+(free<cost?'':' → '+(b.heat-p.heatUsed)+'%')+
-      (p.heatCap!==b.heatCap?'　上限 '+p.heatCap+'%':'')
+      (p.heatCap!==b.heatCap?'　上限 '+p.heatCap+'%':'')+(p.chargeFocus?'　'+p.note:'')
   }
   const heat=payment+(p.channel?p.hits+(d.move.thousand?'轮　':'击　'):'')+'热量 '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'%'
-  return heat+(p.returns?'　'+(p.overheat?'过热 · ':'')+'回手排热'+d.move.heat+'%':p.overheat?'　过热 · 仍可排热':'　补正 '+b.scale+'% → '+p.scale+'%')
+  return heat+(p.chargeLimit?'（真蓄极限 '+p.chargeLimit+'%）':'')+(p.returns?'　'+(p.overheat?'过热 · ':'')+'回手排热'+d.move.heat+'%':p.overheat?'　过热 · 仍可排热':'　补正 '+b.scale+'% → '+p.scale+'%')
 }
 export function guide(){
-  return '每回合初始上限100%，换武每次增加100%，最高500%。焚苑的额外上限另计。50%热量起攻击伤害+20%。过热和终结都不自动交回合。过热时仍可排热、降温或发动无热量费用的双刀牌，红莲攻击可支付生命值发动。'
+  return '每回合初始上限100%，换武每次增加100%，最高500%。焚苑的额外上限另计。50%热量起攻击伤害+20%。过热和终结都不自动交回合。过热时仍可排热、降温或发动无热量费用的双刀牌，红莲攻击可支付生命值发动。真蓄升温牌可继续蓄至本回合名义上限的两倍。'
 }
 function clearChain(b){
   Object.assign(b,{cadence:[],comboHits:0,strikes:0,localStrikes:0,scale:100,played:{},chainCard:null,formIndex:0,
@@ -163,7 +180,9 @@ function reason(s,d){
   const why=gaugeLock(b,m)||swarmLock(b,m)||mirror.reason(s,d)
   if(why)return why
   const vent=venting(b,d),pay=payment(s,d),price=m&&fee(b,d)
-  if(overheated(b)&&!price?.reserve&&price?.mode!=='cool'&&m?.school!=='lotus'&&m?.school!=='swarm'&&m?.metric!=='over')return heatLock
+  const charge=trueChargeLimit(b,m),full=trueChargeLock(b,price,charge)
+  if(full)return full
+  if(overheated(b)&&!charge&&!price?.reserve&&price?.mode!=='cool'&&m?.school!=='lotus'&&m?.school!=='swarm'&&m?.metric!=='over')return heatLock
   if(d.link){
     if(d.link.family===b.arm)return '不能换入当前武器'
     if(d.link.reset&&b.resetUsed)return '轮回换武每场只能使用一次'
@@ -173,7 +192,7 @@ function reason(s,d){
   }
   if(d.family!==b.arm&&!mirror.held(b,d.id))return '当前武器不匹配'
   if(pay&&!pay.ok)return '无法足额支付'+pay.amount+'点生命值'
-  if(b.freePractice&&!vent&&!m.mend&&m.school!=='mirror'&&!shadow(m))return ''
+  if(practiceSkipsGates(b)&&!vent&&!m.mend&&m.school!=='mirror'&&!shadow(m))return ''
   if(!vent&&b.heat<d.gate)return '需'+d.gate+'%热量，差'+(d.gate-b.heat)+'%'
   if(price.mode==='vent'){
     if(m.finish==='use')return available(b)>0?'':'热量已用尽'
@@ -272,11 +291,19 @@ function calculate(s,d,i,pick){
   const raw=warmth>0&&discount&&has(s,'gray_blood')?Math.max(1,warmth-3):warmth
   const breath=raw>0&&discount&&has(s,'gray_breath')&&((b.cardsPlayed||0)+1)%3===0&&G.effectiveTypes(s,d).includes('刀')?Math.min(raw-1,s.souls.gray.gray_breath>=6?10:5):0
   const amount=form>1?Math.max(3,raw-breath):raw-breath
-  const p=planHeat(b,m,price,amount,pick,m.fence?G.actorAtk(s):0)
+  const charge=pick?.borrowed||copied?0:trueChargeLimit(b,m)
+  const p=planHeat(b,m,price,amount,pick,m.fence?G.actorAtk(s):0,charge||b.heatCap)
+  if(charge)p.chargeLimit=charge
+  const release=charge&&m.trueRelease&&b.heat===charge&&price.mode==='vent'
+  if(release)p.channel.full=true
+  if(charge&&m.chargeFocus){
+    p.chargeFocus=Math.max(0,Math.min(100,Math.floor(100*(b.heat-b.heatCap)/b.heatCap)))
+    if(p.chargeFocus)p.note='蓄力下击 +'+p.chargeFocus+'%'
+  }
   const {channel,heat,heatUsed,heatCap}=p
-  const overheat=!!((!b.freePractice||b.mirrorPractice||b.sunPractice)&&b.heat<heatCap&&heat>=heatCap)
+  const overheat=!!((!b.freePractice||b.mirrorPractice||b.sunPractice||swordBody(b))&&b.heat<heatCap&&heat>=heatCap)
   const mix=chemistry(b.tint,m.tint)
-  const bond=copied?null:resonance(b,d),targetMode=bond?.sweep||m.eclipse&&p.sunPower?'all':d.targetMode
+  const bond=copied?null:resonance(b,d),targetMode=release||bond?.sweep||m.eclipse&&p.sunPower?'all':d.targetMode
   Object.assign(p,{delta:price.mode==='heat'&&!channel?amount:heat-b.heat,overheat,mix,scale:Math.min(100,b.scale+(bond?.restore||0)),
     note:p.note||mix,breath,bond,targetMode,vent,payment:payment(s,d),reduction:warmth-amount})
   if(d.schoolId==='oboro'&&!m.pursuit)p.pursuits=b.hand.filter(uid=>G.definition(s,uid).move?.pursuit)
@@ -316,7 +343,7 @@ function calculate(s,d,i,pick){
   if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*rate
   const target=m.scatter?'随机':targetMode!=='all'?'单体':m.school==='lotus'&&b.enemies.length>1?'全体 · 当前目标':'全体'
   const marks=m.markBonus?foe.oboroMarks||0:0,perMark=(m.markBonus||0)/100
-  const defense=(1+(foe.exposed||0)/100)*(foe.shattered?1+G.court.vulnerability/100:1)
+  const defense=(1+(foe.exposed||0)/100)*(1+((foe.shattered?G.court.vulnerability:0)+(foe.zenithVulnerability||0))/100)
   const preview=Math.round((power*(1+marks*perMark)+(p.ignition||0))*defense)
   let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(bond?.crit||x?.crit||boosted&&m.crit?' · 必暴击':'')
   if(m.ramp){
@@ -613,8 +640,11 @@ function applyMove(s,d,ctx,p){
   if(m.sand)b.sand=Math.min(3,b.sand+m.sand)
   if(m.star)b.star=m.star
   if(m.flag){b.flags=2;b.flag=m.flag}
-  if(!m.power&&(m.lift||p.bond?.air))foe.airborne=true
-  if(m.focus)b.focus=Math.max(b.focus,m.focus)
+  if(!m.power&&(m.lift||p.bond?.air)){
+    foe.airborne=true
+    if(!echo&&!ctx.borrowed&&swordBody(b)&&m.school==='zenith')G.katana.launchZenith(foe)
+  }
+  if(m.focus||p.chargeFocus)b.focus=Math.max(b.focus,m.focus||p.chargeFocus)
   if(m.shield)shield(m.shield)
   if(m.heal)effect({op:'heal',ratio:m.heal/100})
   if(m.tint){
@@ -650,11 +680,11 @@ function applyMove(s,d,ctx,p){
   if(m.finish)note(b,'technique-finish',p.as?'照影 · '+d.copiedName:m.shatter||m.thousand||p.lanterns?p.note:m.sea?'全体浮空 · '+p.hits+'击':p.vent?'排热终结 · 排热'+m.heat+'%':finishTypes[m.finish].name+' · '+(p.channel||p.casts?p.hits+'击':'升温100%'),{id:original(d),step:b.strikes,channel:p.channel})
   if(p.overheat){
     note(b,'overheat','过热 · 仍可排热',{heat:b.heat,limit:b.heatCap})
-    G.log(s,'热量达到'+b.heat+'% · '+heatLock)
+    G.log(s,'热量达到'+b.heat+'% · '+(swordBody(b)?'过热，真蓄仍可升温至'+(2*b.heatCap)+'%':heatLock))
   }
   if(p.returns&&m.school==='lotus')note(b,'lotus-return','回手 · 排热'+m.heat+'%',{instanceId:d.id,amount:m.heat})
   note(b,'school-combo',p.note,{source:original(d),boosted:!!p.boosted,heat:b.heat,scale:b.scale,
-    sleeve:!!ctx.fromSleeve,
+    sleeve:!!ctx.fromSleeve,...(trueCharge(b,m)&&!p.as&&!ctx.borrowed&&b.heat>b.heatCap?{chargeLimit:2*b.heatCap}:{}),
     bond:r?(r.n===2?'极意 · ':'连携 · ')+r.name:p.aspect?.link,rank:r?.n,channel:m.chilian||p.channel?.powers?p.channel:undefined})
 }
 // Snapshot the hand before the main card. Retrieve extras before discarding any pursuit.
@@ -816,4 +846,4 @@ function count(b){
     b.tint?({gold:'金剂',red:'赤剂',blue:'蓝剂'})[b.tint]:'',b.flags?(b.flag==='blue'?'蓝旗 ':'金旗 ')+b.flags:'',
     b.star!=null?b.star?'星光 '+b.star:'星光就绪':'',b.hunt===foe.instanceId?'追踪':''].filter(Boolean).join(' · ')
 }
-export const combos=G.combos={startRound,endRound,clearChain,reason,plan,resolve,after,hint,count,resonance,overheated,heatLock,coolingRate,ignition,venting,sunlit,moonlit,sunAttack,hasShadowGauges}
+export const combos=G.combos={swordBody,swordAttack,armorPierce,startRound,endRound,clearChain,reason,plan,resolve,after,hint,count,resonance,overheated,heatLock,coolingRate,ignition,venting,sunlit,moonlit,sunAttack,hasShadowGauges}

@@ -29,8 +29,28 @@ export const birth={x:-4*7.6,y:-8.96,z:-38*7.6,yaw:0}
 // The scene and the atlas follow the same visit, including checkpoint restores.
 export const fujinoPost=(map,state)=>(state.visited['0:5']||state.worldState?.flags?.fujino_companion)?map.curtain.outer.back:map.zones.get(0).cells[0]
 
+// A player can unbar the Avenue's front gate from the inside and still be
+// cut off from it on the Outer Wall. Prefer the ordinary entrance only when
+// it is reachable. The compass checks every frame; rebuild on gate changes.
+const frontWalks=new WeakMap()
+function avenueEntrance(map,state,tile){
+  const w=map.curtain
+  if(!w.gate.open)return w.postern.open?w.postern.trigger:null
+  if(!w.postern.open)return w.gate.trigger
+  let front=frontWalks.get(map)
+  if(!front||front.revision!==w.revision){
+    front={revision:w.revision,route:wallDirections(map,w.gate.trigger)}
+    frontWalks.set(map,front)
+  }
+  return front.route.has(tile||fujinoPost(map,state))?w.gate.trigger:w.postern.trigger
+}
+
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited
+  if(state.roomExploration.outerWall&crossed){
+    const entrance=avenueEntrance(map,state,tile)
+    if(entrance)return entrance
+  }
   const past=state.campaignMode!=='challenge'&&(tile===throne.cells[1]||tile?.id===56)
   if(state.bosses['0:43']||past)return w.gate.trigger
   if(!seen['0:38']){

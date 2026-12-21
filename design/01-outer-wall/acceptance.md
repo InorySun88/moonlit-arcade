@@ -18,6 +18,12 @@
 
 ## 实景与门禁
 
+本次军营改造在 Chromium 里分别用全卡和闯关档走到王家工坊。首访时[重藏在墙边自语](review/barracks-listen.jpg)，扳动[绞盘](review/barracks-winch.jpg)后可以从演武厅返回门房。闯关档在升闸后、外门对话中、[弩箭命中前](review/barracks-aim.jpg)和[破墙后](review/barracks-hit.jpg)各刷新一次。未说完的对话可重来，命中前墙仍封死，命中后可以直接过墙。
+
+用旧版在绞盘基座、两根门柱和四处门槛两侧共存了 11 个位置。加载新版场景后都能移动，已开门槛上的两处保留原位。另测旧地梯首战前、战斗中、胜利结算中和结算后的四份存档。原战斗跨版本打赢后，正门只提供自选复战。
+
+### 此前的城墙验收
+
 ![军营地下的沉钟葬堂](review/ward-birth.jpg)
 
 在 Chromium 横屏实景里，从[外城门](review/ward-outer-gate.jpg)回到[军营北墙](review/ward-west-turn.jpg)，操作王家工坊正门和外城门横闩。[门楼东端](review/ward-battlements.jpg)跳落后到达 495，沿占星工坊楼梯到[窖口](review/ward-star-cellar.jpg)。从里侧开 92 正门，在 26/4 砍树后能走到[裂谷中间](review/ward-court-east.jpg)。

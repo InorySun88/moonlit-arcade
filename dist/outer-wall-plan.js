@@ -96,12 +96,20 @@ export function installCurtain(zones,walls,block,shortcuts,arches){
     return seal
   })
   const [outer,royal,clock,tree,cooper]=seals
+  // These new ground-floor obstacles also matter when loading a pre-winch save
+  // before the scene and its furniture are mounted.
+  const barracksBlocks=[]
+  function fixture(x,z,rx,rz,top){
+    const b=block(x,z,rx,rz,top)
+    b.layer=0
+    barracksBlocks.push(b)
+    return b
+  }
   // One drum hoists the return grille, the west shutter and the barracks exit.
   // Keep their real apertures for navigation, collision, line of sight and radar.
   function barricade(g,a,b){
     const e=arches.find(e=>e.cell.id===a&&e.other.id===b||e.cell.id===b&&e.other.id===a)
-    const slab=block(e.x,e.z,e.nx?.23:2.26,e.nx?2.26:.23,5.45)
-    slab.layer=e.h
+    const slab=fixture(e.x,e.z,e.nx?.23:2.26,e.nx?2.26:.23,5.45)
     slab.gate=e.gate=g
     return e
   }
@@ -109,6 +117,9 @@ export function installCurtain(zones,walls,block,shortcuts,arches){
   winch.edge=barricade(winch,642,648)
   winch.west=barricade(winch,638,643)
   winch.exit=barricade(winch,18,5)
+  winch.base=fixture(winch.trigger.x-2.56,winch.trigger.z+2.12,.85,.77,2.66)
+  const post=winch.exit.other
+  winch.piers=[-3.22,3.22].map(dz=>[-3.19,3.19].map(dx=>fixture(post.x+dx,post.z+dz,.55,.55,5.55)))
   const breach={key:'breach',name:'旧军邮站裂墙',en:'Cracked wall'}
   breach.edge=barricade(breach,637,38)
   breach.trigger=breach.edge.cell
@@ -132,7 +143,7 @@ export function installCurtain(zones,walls,block,shortcuts,arches){
   })
   const devices=[gate,postern,sluice,...seals,...ladders,winch,breach]
   for(const g of devices)g.open=false
-  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,jump,seals,ladders,mirrors,devices,revision:0}
+  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,barracksBlocks,jump,seals,ladders,mirrors,devices,revision:0}
 }
 
 export function postGuards(map,nodes,court){

@@ -10,7 +10,7 @@ import {patrolLane,patrolPose,touchingGuard,inGuardZone} from './field-patrol.js
 import {cellar} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
 import {connectTower} from './avenue-plan.js'
-import {areaMap,span} from './area.js'
+import {areaMap,span,overlapsBlock} from './area.js'
 import {rise} from './tower.js'
 import {votiveAt} from './votive.js'
 import {collectSeals,offerSeal} from './friendships.js'
@@ -268,28 +268,30 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const mask=state.roomExploration?.avenueGates||0
     for(const g of avenue.devices)g.open=!!(mask&g.bit)
   }
-  // The stair guard moved to the gatehouse. Keep the original kill and never
-  // wall in a player who already crossed the old, permanently open breach.
+  // The old stair fight may also finish after a save has been upgraded.
+  function moveGuardVictory(at){
+    const receipts=at.worldState?.receipts
+    if(receipts?.wall_guard_84?.status==='done')receipts.wall_guard_5??=receipts.wall_guard_84
+  }
+  // Never wall in a player who already crossed the old, permanently open breach.
   function oldBarracks(at,pos){
-    const log=at.roomExploration,visited=at.visited,receipts=at.worldState?.receipts
-    if(receipts?.wall_guard_84?.status==='done')receipts.wall_guard_5=receipts.wall_guard_84
+    const log=at.roomExploration,visited=at.visited
+    moveGuardVictory(at)
     const through=visited['0:38']||visited['0:754']||at.zone!==0
     if(through||visited['0:5']){
       const doors=log.wallDoors??={}
       doors.barracks=true
       if(through)doors.breach=log.gateTalk=true
     }
-    // Old saves can stand exactly in a newly barred door. Move only these
-    // poses to the centre of their own tile, on the same side of the grille.
-    if(at.zone||through)return
-    if(!pos||![pos.x,pos.y,pos.z].every(Number.isFinite))return
+    // Only move poses inside the new masonry, spindle or closed grilles.
+    // Keep the same tile, floor and side of the door.
+    if(at.zone||pos?.y!==0||!Number.isFinite(pos.x)||!Number.isFinite(pos.z))return
     const t=entry.at(pos.x,pos.z,pos.y)
     if(!t||t.id!==at.node||t.h!==pos.y)return
-    for(const e of [wall.winch.edge,wall.winch.exit,wall.winch.west,wall.breach.edge]){
-      if(log.wallDoors?.[e.gate.key]||e.cell!==t&&e.other!==t)continue
-      if(Math.abs(pos.x-e.x)<(e.nx?.53:2.55)&&Math.abs(pos.z-e.z)<(e.nx?2.55:.53)){
-        pos.x=t.x;pos.z=t.z
-      }
+    for(const b of wall.barracksBlocks){
+      if(b.gate&&log.wallDoors?.[b.gate.key]||!overlapsBlock(b,pos.x,pos.z,.29))continue
+      pos.x=t.x;pos.z=t.z
+      break
     }
   }
   function safeSpot(target,tile,r){
@@ -1091,6 +1093,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       delete s.lastBattle.aftermath
       requireOK(W.resumeStories(s))
       receipt={...s.lastBattle,...collect(prev,settle())}
+      if(battle.worldEventId==='wall_guard_84')moveGuardVictory(s)
       if(battle.worldEventId===openingEnemy&&!W.data(s).flags.fujino_companion)
         receipt.altarPromise=true
     }else if(s.gameOver)receipt={...s.lastBattle,outcome:'lose'}

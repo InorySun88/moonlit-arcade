@@ -312,6 +312,14 @@ for(const mode of [all,challenge]){
   assert(j.enter(breach.trigger,0).mutter)
   assert.equal(wallTarget(map,state),winch.trigger)
   j.enter(winch.trigger,0)
+  // This corner of the landing was walkable before the winch was installed.
+  const corner=JSON.parse(memory.get(saveSlot(mode)))
+  corner.wallRevision=2
+  corner.place.x-=2.56
+  corner.place.z+=2.12
+  const shifted=run(mode,221,{getItem:()=>JSON.stringify(corner)})
+  assert(shifted.saved&&!shifted.map.curtain.winch.open)
+  assert.deepEqual([shifted.place.x,shifted.place.z],[winch.trigger.x,winch.trigger.z])
   assert(j.interact().cut&&winch.open)
   assert.equal(wallTarget(map,state),guard)
   j.enter(gate,0)

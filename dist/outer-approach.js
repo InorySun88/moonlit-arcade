@@ -127,19 +127,17 @@ function barracks({scene,layout,stage,put,box,cube,drum,rock,kit:k,m}){
   // pillars the roof ends and the short stretch of open road begins.
   const post=winch.exit.other
   box(post.x,5.95,post.z,7.68,.68,7.61,m.stone,slate)
-  for(const s of sides){
-    const z=post.z+s*3.22
+  for(const row of winch.piers){
+    const z=row[0].z
     box(post.x,5.48,z,7.65,.34,1.12,m.trim,limestone)
-    for(const x of [post.x-3.19,post.x+3.19]){
+    for(const {x} of row){
       put(k.clusteredPier,m.edge,x,0,z,.44,5.42,.44,limestone)
       for(const y of [.21,5.19])box(x,y,z,1.11,.42,1.11,m.bronze,gold)
-      layout.block(x,z,.55,.55,5.55).layer=0
     }
     put(k.pennon,m.cloth,post.x+3.8,1.94,z,.98,3.49,.14,red,PI/2)
   }
   // Brass spindle on the right jamb when approaching from the beacon walk.
-  const at=winch.trigger,ax=at.x-2.56,az=at.z+2.12
-  layout.block(ax,az,.85,.77,2.66).layer=0
+  const {x:ax,z:az}=winch.base
   box(ax,.68,az,1.53,1.36,1.21,m.stone,slate)
   box(ax,.13,az,1.71,.26,1.41,m.trim,limestone)
   for(const s of sides)box(ax+s*.63,.78,az-.62,.073,1.14,.09,m.bronze,gold)

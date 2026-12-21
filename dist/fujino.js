@@ -2,13 +2,11 @@ import * as T from './vendor/three.js'
 import {V,clamp} from './geometry.js'
 import {contact} from './magic.js'
 
-export function fujino(layer,button){
-  const stand=new T.Group(),mark=V()
+// Mesh resources belong to the district. Each rig owns its skeleton and textures.
+export function resident(layer,id,ready,remove){
+  const stand=new T.Group(),p=stand.position
   stand.visible=false
-  const p=stand.position
-  let loading,mixer,head,swordArm,turn=0,site,backswing=0,sweep=0
-  // The district layer frees the geometry and materials. Its only rigged
-  // resident also owns a bone texture and its portrait maps.
+  let loading
   stand.addEventListener('removed',()=>{
     loading.abort()
     const owned=new Set()
@@ -19,9 +17,8 @@ export function fujino(layer,button){
     for(const r of owned)r.dispose()
     stand.clear()
     stand.visible=false
-    button.hidden=true
-    loading=mixer=head=swordArm=site=null;backswing=sweep=0
-    turn=0
+    loading=null
+    remove()
   })
   async function prepare(){
     if(loading)return
@@ -29,7 +26,7 @@ export function fujino(layer,button){
     const {signal}=loading
     layer.add(stand)
     try{
-      const r=await fetch('./art/awakening/fujino.bin',{signal})
+      const r=await fetch('./art/awakening/'+id+'.bin',{signal})
       if(!r.ok)throw Error(r.status)
       const json=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
       const model=await new T.ObjectLoader().parseAsync(json)
@@ -39,18 +36,36 @@ export function fujino(layer,button){
         o.layers.enable(2)
         o.frustumCulled=false
       })
-      head=model.getObjectByName('head');swordArm=model.getObjectByName('right arm')
-      mixer=new T.AnimationMixer(model)
-      mixer.clipAction(model.animations[0]).play()
+      ready(model,new T.AnimationMixer(model))
       const shadow=contact()
       shadow.scale.set(1.9,1.21,1)
       shadow.position.y=.016
       stand.add(model,shadow)
     }catch(error){
       // A failed download never takes away the talk button or blocks the path.
-      if(!signal.aborted)console.warn('藤乃模型载入失败',error)
+      if(!signal.aborted)console.warn(id+' 模型载入失败',error)
     }
   }
+  function blocks(x,z,from){
+    if(!stand.visible)return false
+    const d=(x-p.x)**2+(z-p.z)**2
+    return d<.55**2&&d<(from.x-p.x)**2+(from.z-p.z)**2
+  }
+  return {stand,prepare,blocks}
+}
+
+export function fujino(layer,button){
+  const mark=V()
+  let mixer,head,swordArm,turn=0,site,backswing=0,sweep=0
+  const {stand,prepare,blocks}=resident(layer,'fujino',(model,rig)=>{
+    head=model.getObjectByName('head');swordArm=model.getObjectByName('right arm')
+    mixer=rig
+    mixer.clipAction(model.animations[0]).play()
+  },()=>{
+    button.hidden=true
+    mixer=head=swordArm=site=null;backswing=sweep=turn=0
+  })
+  const p=stand.position
   function update(post,near,player,camera,dt){
     if(swordArm){swordArm.rotation.x-=backswing;swordArm.rotation.z-=sweep;backswing=sweep=0}
     stand.visible=!!post&&!!mixer
@@ -60,9 +75,9 @@ export function fujino(layer,button){
     }
     if(post!==site){
       site=post
-      const gate=post.id===5
-      p.set(post.x+(gate?1.65:1.39),post.h,post.z-(gate?1.35:2.55))
-      stand.rotation.y=gate?-.76:-.50
+      const gate=post.id===5,wall=post.id===637
+      p.set(post.x+(wall?2.32:gate?1.65:1.39),post.h,post.z-(wall?1.52:gate?1.35:2.55))
+      stand.rotation.y=wall?-1.36:gate?-.76:-.50
     }
     prepare()
     const x=player.x-p.x,z=player.z-p.z
@@ -95,11 +110,6 @@ export function fujino(layer,button){
     stand.rotation.y=Math.atan2(target.x-p.x,target.z-p.z)
     backswing=-.34-.77*slice;sweep=.16+Math.sin((t-impact)*8)*slice*.63
     swordArm.rotation.x+=backswing;swordArm.rotation.z+=sweep
-  }
-  function blocks(x,z,from){
-    if(!stand.visible)return false
-    const d=(x-p.x)**2+(z-p.z)**2
-    return d<.55**2&&d<(from.x-p.x)**2+(from.z-p.z)**2
   }
   return {prepare,update,blocks,assist}
 }

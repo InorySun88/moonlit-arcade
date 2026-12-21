@@ -20,23 +20,25 @@ const height=t=>t.h+(t.id===43?14.5:t.h<0||t.id>=600&&t.id<990||t.id>=86&&t.id<=
 
 export function buildOuterWall(parts){
   const {layout}=parts
+  const {winch,breach}=layout.curtain
   stonework(parts)
   buildWest(parts)
   buildCrown(parts)
   buildClock(parts)
   armsReserve(parts)
   buildVotives(parts)
-  const actions=[outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),...layout.curtain.devices
-    .filter(g=>g.foot||g.edge&&g!==layout.curtain.tree).map(g=>hardware(parts,g))].filter(Boolean)
+  const actions=[outerGate(parts),buildApproach(parts),buildNave(parts),buildWineVault(parts),
+    hardware(parts,winch,winch.exit),hardware(parts,winch,winch.west),...layout.curtain.devices
+    .filter(g=>g.foot||g.edge&&g!==layout.curtain.tree&&g!==breach).map(g=>hardware(parts,g))].filter(Boolean)
   return (dt,pos)=>{for(const tick of actions)tick(dt,pos)}
 }
 
 // Both ends of a ladder are solid rooms. The brake is on the upper landing.
 // Moving the instances never changes the static wall collision on either lip.
-export function hardware({scene,kit,m,cube,layout,stage,put},g){
+export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
   const ladder=g.foot,low=ladder||g.trigger,travel=ladder?g.trigger.h-low.h:5.8
   const side=ladder&&g.trigger.z>low.z?1:-1
-  const {x,z,angle}=ladder?{x:low.x,z:low.z+side*3.36,angle:side===1?PI:0}:g.edge
+  const {x,z,angle}=ladder?{x:low.x,z:low.z+side*3.36,angle:side===1?PI:0}:edge
   const bar=(x,y,w,h,d)=>cube.clone().scale(w,h,d).translate(x,y,0)
   const rods=[],bands=[]
   if(ladder){
@@ -74,11 +76,13 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g){
       bands.push(kit.grilleSpike.clone().scale(.79,.82,.79).translate(i*.344,4.61,0))
     }
     for(const h of [.34,1.72,3.74,4.69])bands.push(bar(0,h,4.51,.17,.23))
-    const mount=low===g.edge.cell||low===g.edge.other?g.edge:layout.arches.find(e=>!e.stair&&(e.cell===low||e.other===low))
-    const p=front(put,mount.x,low.h,mount.z,mount.angle+(mount.cell===low?0:PI))
-    p(kit.escutcheon,m.bronze,2.92,.85,.84,.43,1.26,.21,gold)
-    p(kit.eyelet,m.bronze,2.92,1.41,1.03,1.33,1.36,1.8,gold)
-    p(kit.garnet,m.glow,2.92,1.66,1.12,.071,.24,.09,cold)
+    if(g!==layout.curtain?.winch){
+      const mount=low===edge.cell||low===edge.other?edge:layout.arches.find(e=>!e.stair&&(e.cell===low||e.other===low))
+      const p=front(put,mount.x,low.h,mount.z,mount.angle+(mount.cell===low?0:PI))
+      p(kit.escutcheon,m.bronze,2.92,.85,.84,.43,1.26,.21,gold)
+      p(kit.eyelet,m.bronze,2.92,1.41,1.03,1.33,1.36,1.8,gold)
+      p(kit.garnet,m.glow,2.92,1.66,1.12,.071,.24,.09,cold)
+    }
   }
   const base=moving(scene,join(rods),m.bronze,iron,g.name)
   const trim=moving(scene,join(bands),m.bronze,gold,g.name)

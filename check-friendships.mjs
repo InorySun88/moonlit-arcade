@@ -23,7 +23,7 @@ function source(j,index){
 }
 const collect=(j,index)=>{
   const t=source(j,index),s=j.state,count=status(s,'fujino').held
-  assert(wallDirections(j.map,j.map.at(j.place.x,j.place.z,j.place.y)).has(t))
+  assert(wallDirections(j.map,j.map.at(j.place.x,j.place.z,j.place.y),false).has(t))
   visit(j,t)
   assert.equal(status(s,'fujino').held,count)
   assert.equal(j.prompt(),'开启宝箱')

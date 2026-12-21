@@ -339,6 +339,11 @@ function journey(mode,posternOnly=false){
     assert.equal(j.prompt(),'开启宝箱')
     check(interact());pack()
   }
+  if(wall().winch){
+    reach(wall().winch.trigger);operate(wall().winch)
+    reach(wall().outer.back);assert(interact().talk==='gate'&&j.finishBarracks('gate'))
+    reach(wall().breach.trigger);assert(interact().talk==='breach'&&j.finishBarracks('breach'))
+  }
   for(const gate of [wall().royal,wall().outer,wall().clock]){
     reach(gate.trigger);operate(gate)
   }
@@ -370,6 +375,15 @@ function journey(mode,posternOnly=false){
     assert(s.bosses['0:43'])
   }
   walk(x-2.34,z+.37);walk(x-2.34,z+5.37);walk(x,z+span)
+  if(challenge&&!posternOnly&&!commonOnly&&j.offer){
+    // The cellar's greatsword vault requires the two seals from the barracks.
+    reach(wall().tree.trigger);operate(wall().tree)
+    reach(wall().outer.back)
+    for(const rank of [0,1]){
+      check(j.offer('fujino',rank))
+      tape?.push(['offer',s.zone,s.node,rank])
+    }
+  }
   // Separate fresh start for the opposite latch order. Neither run rewinds a save.
   if(posternOnly){
     reach(wall().postern.trigger);operate(wall().postern)

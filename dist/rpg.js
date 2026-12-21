@@ -21,7 +21,7 @@ import './rules/corridor-bosses.js'
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-const storyVersion=11,wallRevision=2,cellarRevision=4
+const storyVersion=11,wallRevision=3,cellarRevision=4
 // All pre-rebuild v4 files carry the old grid revision, even before the first
 // visit. Only saves with no dependency on the retired grid can reuse it.
 function usesOldCellar(s){
@@ -268,6 +268,30 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const mask=state.roomExploration?.avenueGates||0
     for(const g of avenue.devices)g.open=!!(mask&g.bit)
   }
+  // The stair guard moved to the gatehouse. Keep the original kill and never
+  // wall in a player who already crossed the old, permanently open breach.
+  function oldBarracks(at,pos){
+    const log=at.roomExploration,visited=at.visited,receipts=at.worldState?.receipts
+    if(receipts?.wall_guard_84?.status==='done')receipts.wall_guard_5=receipts.wall_guard_84
+    const through=visited['0:38']||visited['0:754']||at.zone!==0
+    if(through||visited['0:5']){
+      const doors=log.wallDoors??={}
+      doors.barracks=true
+      if(through)doors.breach=log.gateTalk=true
+    }
+    // Old saves can stand exactly in a newly barred door. Move only these
+    // poses to the centre of their own tile, on the same side of the grille.
+    if(at.zone||through)return
+    if(!pos||![pos.x,pos.y,pos.z].every(Number.isFinite))return
+    const t=entry.at(pos.x,pos.z,pos.y)
+    if(!t||t.id!==at.node||t.h!==pos.y)return
+    for(const e of [wall.winch.edge,wall.winch.exit,wall.winch.west,wall.breach.edge]){
+      if(log.wallDoors?.[e.gate.key]||e.cell!==t&&e.other!==t)continue
+      if(Math.abs(pos.x-e.x)<(e.nx?.53:2.55)&&Math.abs(pos.z-e.z)<(e.nx?2.55:.53)){
+        pos.x=t.x;pos.z=t.z
+      }
+    }
+  }
   function safeSpot(target,tile,r){
     return target.avenuePlan?tile===tile.zone.shrine:
       (r.type==='入口'||r.type==='休息')&&(!target.survey||tile===tile.zone.center)
@@ -309,7 +333,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       // All Cards omits campaignMode, including on older story versions.
       foreignSave=copies.some(at=>at&&typeof at==='object'&&(at.campaignMode==='challenge')!==(mode==='challenge'))
       if(foreignSave)throw Error('存档模式不匹配')
-      if(data?.wallRevision!==wallRevision||data.avenueRevision!==1||
+      if(![2,wallRevision].includes(data?.wallRevision)||data.avenueRevision!==1||
         ![3,cellarRevision].includes(grid)||copies.some(at=>at?.storySaveVersion!==storyVersion||
           at.roomExploration?.cellarRevision!==grid||!at.roomExploration.rooms||!Array.isArray(at.items))||
         grid===3&&copies.some(usesOldCellar)){
@@ -317,6 +341,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         return false
       }
       if(data.chapelRevision!==undefined&&data.chapelRevision!==1)throw Error('礼拜堂版本不匹配')
+      if(data.wallRevision===2){
+        oldBarracks(state,data.place)
+        oldBarracks(state.checkpoint,data.checkpoint)
+      }
       if(!valid(data.checkpoint,state.checkpoint,true)||!valid(data.place,state))throw Error('存档地点无效')
       const saved=state.checkpoint.roomExploration?.rooms
       for(const key in saved)if(saved[key]===0)saved[key]=structuredClone(state.roomExploration.rooms[key])
@@ -654,6 +682,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       p.events[tile.cell]={kind:'quiet',status:'done',position:tile.cell}
     }
     if(s.zone<=1||map.survey)p.rules.treasureChance=0
+    const mutter=tile===wall.breach.trigger&&!wall.breach.open&&!p.visited[tile.cell]&&!s.roomExploration.gateTalk
     p.position=tile.cell;p.visited[tile.cell]=true
     p.furthest=Math.max(p.furthest,p.position)
     p.worldVisit=++W.data(s).visit
@@ -681,7 +710,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(!wakePost(r,pending))return fight()
       return {ok:true,fieldPost:tile,items:s.items.slice(start)}
     }
-    return {ok:true,items:s.items.slice(start)}
+    return {ok:true,items:s.items.slice(start),mutter}
   }
   const chapterBlocks=id=>blocksZone(s,id)
   function travelReason(id,pos){
@@ -776,8 +805,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return pool
   }
   function fieldEligible(){
-    // Keep the narrow cellar flights clear while the player reads the fork.
-    if(location?.steps&&location.zone.grotto)return false
+    // Leave the narrow steps and the winch clear. The mandatory encounter
+    // is at the barracks exit, never on the old halfway landing.
+    if(location?.steps&&location.zone.grotto||map===entry&&
+        (location?.id===84||location?.id===636||location?.id===642))return false
     if(!ready||!location||location.tower||location.step||location.bridge||location.landing||
       s.battle||receipt||s.gameOver||armed||W.actionLockReason(s))return false
     const r=current()
@@ -862,7 +893,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(ladder&&!ladder.open&&ladder.trigger===location)return ladder
     }
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
-    if(map.curtain)return wall.devices.find(g=>!g.open&&g.trigger===location)
+    if(map.curtain)return wall.devices.find(g=>!g.open&&g!==wall.breach&&g.trigger===location)
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
     if(map.avenuePlan)return avenue.devices.find(g=>!g.open&&g.trigger===location)
   }
@@ -873,13 +904,31 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(!wall.gate.open)need.push('打开内城大门')
     return need.length?'还需'+need.join('、'):''
   }
+  function barracksTalk(){
+    if(!ready||map!==entry||blocked||receipt||s.battle||s.gameOver||wall.breach.open)return
+    if(location===wall.breach.trigger)return s.roomExploration.gateTalk?'breach':'listen'
+    if(location===wall.outer.back&&wall.winch.open&&!s.roomExploration.gateTalk&&clearedBoss(location))return 'gate'
+  }
+  function finishBarracks(scene){
+    if((scene!=='gate'&&scene!=='breach')||scene!==barracksTalk())return false
+    if(scene==='gate')s.roomExploration.gateTalk=true
+    else{
+      operateWall(wall,wall.breach)
+      ;(s.roomExploration.wallDoors??={})[wall.breach.key]=true
+    }
+    save()
+    return true
+  }
   function prompt(){
     const r=current(),p=record()
     if(location?.tower||s.battle||receipt||s.gameOver)return ''
     if(W.presentation(s)?.capacityBlocked)return '装备已满 · 请分解装备'
     const pending=X.pending(s,r)
     if(pending)return armed||lessonPost()&&pending.worldEventId===openingEnemy?'':'迎战'
-    if(location&&clearedBoss(location)){
+    const talk=barracksTalk()
+    if(talk==='gate')return '与藤乃交谈 · 外城门'
+    if(talk)return talk==='breach'?'告诉重藏城门的事':'听重藏自言自语'
+    if(location&&clearedBoss(location)&&(!location.zone.champion||location===location.zone.bossTile)){
       if(location!==location.zone.bossTile)return ''
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
     }
@@ -899,6 +948,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
+      if(g===wall.winch)return '扳动绞盘 · 升起军营铁栅'
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
       if(g===wall.postern)return '拉开运酒暗门'
@@ -930,7 +980,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const r=current()
     if(!prompt())return {ok:false,reason:'这里没有可调查的物品'}
     if(W.presentation(s)?.capacityBlocked)return {ok:false,reason:prompt()}
-    if(isLord(r)||X.pending(s,r)||location?.zone?.champion&&clearedBoss(location))return fight()
+    const talk=barracksTalk()
+    if(talk)return {ok:true,talk}
+    if(isLord(r)||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
     if(location?.drop)return {ok:true,drop:location.drop}
     if(lockedExit())return {ok:false,reason:chapterLocked}
     const post=location?.bolt
@@ -990,6 +1042,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return {ok:true,cut:true,event:{text}}
     }
     if(g&&(map.curtain||g===wall.gate)){
+      if(g===wall.winch&&!s.roomExploration.rooms['0:637']?.visited[wall.breach.trigger.cell])
+        return {ok:false,reason:'先去旧军邮站，听听裂墙边的声音。'}
       const result=operateWall(wall,g,!map.curtain)
       if(result.ok){
         if(g.bit)s.roomExploration.outerWall|=g.bit
@@ -1124,7 +1178,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonPage,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
-    get waitingPrayer(){return waitingPrayer()},altarPage,
+    get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
     get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
 }

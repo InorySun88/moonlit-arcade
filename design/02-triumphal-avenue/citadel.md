@@ -73,6 +73,6 @@
 
 ## 存档兼容
 
-全卡和闯关分用 v4 槽。新档带有 `wallRevision = 2`、`avenueRevision = 1`、`chapelRevision = 1` 和 `cellarRevision = 4`。按[北窖续玩规则](../03-scarlet-cellar/specs.md#首次继续旧档)，未受影响且角色位置与归返点均有效的 v4 原地继续，保留两处朝向、机关与战斗状态。旧北窖进度无法核实时提示手动开始新游戏。v1–v3 不导入。
+全卡和闯关分用 v4 槽。新档带有 `wallRevision = 3`、`avenueRevision = 1`、`chapelRevision = 1` 和 `cellarRevision = 4`。按[北窖续玩规则](../03-scarlet-cellar/specs.md#首次继续旧档)，未受影响且角色位置与归返点均有效的 v4 原地继续，保留两处朝向、机关与战斗状态。旧北窖进度无法核实时提示手动开始新游戏。v1–v3 不导入。
 
 缺少礼拜堂修订标记时另按[四区规格](../04-chapel/construction.md#v4-续玩与旧档保护)校验房间事件。标题页参观、自由镜头和拒绝续玩均不写档。

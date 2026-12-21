@@ -170,6 +170,14 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       assert(j.interact().loot.items.length)
       equip()
     }
+  }
+  const {winch,breach,outer}=j.map.curtain
+  if(winch){
+    reach(winch.trigger);assert(j.interact().cut&&winch.open)
+    reach(outer.back);assert(j.interact().talk==='gate'&&j.finishBarracks('gate'))
+    reach(breach.trigger);assert(j.interact().talk==='breach'&&j.finishBarracks('breach'))
+  }
+  if(challenge){
     for(const seal of [j.map.curtain.royal,j.map.curtain.outer]){
       reach(seal.trigger);assert(j.interact().cut&&seal.open)
     }
@@ -191,7 +199,13 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
     assert(j.interact().ok&&s.battle.roomBossId==='lord_0')
     fight()
     assert(s.bosses['0:43']&&s.chapterOneCleared&&!events.blocks(0,z+2.87,p))
-    walk(gate.trigger)
+    if(j.offer){
+      // Bring the seals from 2/1 and 12/1 to Fujino before opening the greatsword vault.
+      reach(j.map.curtain.tree.trigger);assert(j.interact().cut)
+      reach(outer.back)
+      assert(j.offer('fujino',0).ok&&j.offer('fujino',1).ok)
+      reach(gate.trigger)
+    }else walk(gate.trigger)
   }
   assert(j.interact().ok&&gate.open)
   distance.wall=metres
@@ -518,7 +532,7 @@ if(previous.size){
       assert(j.saved&&!j.error&&!j.awakening&&!j.incompatible&&!j.active,tag)
       assert.equal(memory.get(key),raw,'changed at title')
       const pos=j.begin(),saved=JSON.parse(memory.get(key))
-      assert.equal(saved.wallRevision,2)
+      assert.equal(saved.wallRevision,3)
       assert.equal(saved.chapelRevision,1)
       assert.equal(memory.get(backup),tag==='ordinary'?undefined:raw)
       for(const [a,b,from,to] of [[old.state,saved.state,old.place,pos],

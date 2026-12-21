@@ -31,23 +31,52 @@ function visibleMeshes(p,h){
 }
 const w=map.curtain,start=map.zones.get(0).cells[0],throne=map.zones.get(43).cells[0]
 assert.equal(map.lift.stops.length,0)
+function without(post){
+  return {...map,arches:map.arches.filter(e=>e.cell!==post&&e.other!==post),
+    at(x,z,h){const t=map.at(x,z,h);return t===post?undefined:t}}
+}
+const {breach,winch}=w,guard=map.zones.get(5).bossTile
+const bricks=scene.getObjectByName('Outer Wall · 裂墙')
+const eye=t=>new T.Vector3(t.x,t.h+1.65,t.z)
+castle.update(eye(start),.05,camera,start.h)
+castle.update(eye(breach.trigger),.05,camera,0)
+const centre=new T.Vector3()
+bricks.computeBoundingBox()
+bricks.boundingBox.getCenter(centre)
+assert(bricks.visible&&Math.abs(centre.z-breach.edge.z)<.05&&Math.abs(centre.x-breach.edge.x)<.05&&centre.y>2.6)
+assert.equal(wallDirections(map,breach.trigger).get(start).steps,26)
+assert.equal(wallDirections(map,winch.trigger).get(start).steps,33)
+assert(!wallDirections(without(breach.trigger),winch.trigger).has(start))
+assert(!wallDirections(map,w.outer.back).has(start))
+const clear=e=>map.clear(e.x,e.z,.29,0,e.h)
+const grilles=[winch.edge,winch.exit,winch.west]
+assert(!grilles.some(clear)&&!clear(breach.edge))
+winch.open=true
+assert(grilles.every(clear)&&!clear(breach.edge))
+assert(!wallDirections(without(guard),w.outer.back).has(start))
+assert.equal(wallDirections(map,w.outer.back).get(winch.trigger).steps,13)
+assert.equal(wallDirections(map,breach.trigger).get(w.outer.back).steps,12)
+for(const t of [breach.edge.other,w.clock.trigger,w.sluice.trigger,throne])assert(!wallDirections(map,t).has(start))
+breach.open=true
+assert(clear(breach.edge))
+castle.update(eye(breach.trigger),.05,camera,0)
+assert(bricks.visible&&!scene.getObjectByName('Outer Wall · 裂缝').visible)
+for(let n=0;n<32;n++)castle.update(eye(breach.trigger),.05,camera,0)
+assert(!bricks.visible)
 assert.equal(wallDirections(map,w.clock.trigger).get(start).steps,105)
 assert(!wallDirections(map,throne).has(start))
 assert(!wallDirections(map,w.jump.from).has(w.jump.to))
 assert(wallDirections(map,w.sluice.trigger).has(start))
 const nominal=wallDirections(map,throne,false)
 assert.equal(nominal.get(start).steps,112)
+assert.equal(nominal.get(breach.trigger).steps+58,144)
 const first=new Set()
 for(let t=start;t;t=nominal.get(t).to)first.add(t)
-for(const t of [w.jump.from,w.jump.to,w.clock.trigger,...[84,840,37].map(id=>map.zones.get(id).bossTile)])assert(first.has(t))
-assert.equal(wallDirections(map,w.outer.back).get(start).steps+nominal.get(w.outer.back).steps,118)
-// Even granting all side doors, no post can be skipped on the way to
-// either exit or to the only spot from which the tree can be felled.
+for(const t of [breach.trigger,w.jump.from,w.jump.to,w.clock.trigger,...[840,37].map(id=>map.zones.get(id).bossTile)])assert(first.has(t))
+// The other two guards remain compulsory even with every side door open.
 for(const g of w.seals)g.open=g!==w.tree
-for(const id of [84,840,37]){
-  const post=map.zones.get(id).bossTile
-  const blocked={...map,arches:map.arches.filter(e=>e.cell!==post&&e.other!==post),
-    at(x,z,h){const t=map.at(x,z,h);return t===post?undefined:t}}
+for(const id of [840,37]){
+  const blocked=without(map.zones.get(id).bossTile)
   for(const goal of [throne,w.tree.trigger,w.sluice.trigger])
     assert(!wallDirections(blocked,goal).has(start),'bypassed '+id+' to '+goal.id)
 }
@@ -190,13 +219,13 @@ for(const mode of ['all-cards','challenge']){
   buildCastle(stage,hall,kit,lighting(stage,{}))
   const texture=new T.Texture(),actors=fieldEvents(stage,j,kit,new Proxy({},{get:()=>texture}))
   const p={...beginWalk(j)},z=hall.zones.get(43).focus.z,gate=hall.curtain.gate
-  let time=0
+  let time=0,heard=0
   function walk(x,north){
     const dx=x-p.x,dz=north-p.z,n=Math.ceil(Math.hypot(dx,dz)*12)
     for(let i=0;i<n;i++){
       const a=p.x,b=p.z
       hall.walk(p,dx/n,dz/n,.29,actors.blocks)
-      j.enter(p,0)
+      if(j.enter(p,0)?.mutter)heard++
       if(!j.state.battle)j.walkRisk(p,0,Math.hypot(p.x-a,p.z-b))
       if(!j.state.battle)j.fieldContact(p,0,time)
       actors.update(j.state.battle?'duel':'walk',time+=.05,p,0)
@@ -209,25 +238,44 @@ for(const mode of ['all-cards','challenge']){
     }
     assert(Math.hypot(p.x-x,p.z-north)<.01,'blocked at '+[p.x,p.z])
   }
-  const throne=hall.zones.get(43).cells[0],route=wallDirections(hall,throne,false)
-  const spawn=hall.at(p.x,p.z,p.y),{jump,clock}=hall.curtain
-  const rooms=new Set([spawn.id])
-  for(let t=spawn;t!==hall.zones.get(33).cells[0];){
-    const next=route.get(t).to
-    if(t===jump.from){
-      assert.equal(j.interact().drop,next)
-      Object.assign(p,{x:next.x,y:next.h,z:next.z})
-      assert(j.enter(p,0).ok)
-    }else walk(next.x,next.z)
-    t=next
-    rooms.add(t.id)
-    if(t===clock.trigger)assert(j.interact().cut)
-    if(j.prompt().includes('祈祷'))assert(j.interact().rest)
+  const {jump,clock,winch,breach,outer}=hall.curtain
+  let t=hall.at(p.x,p.z,p.y)
+  const rooms=new Set([t.id])
+  function reach(goal){
+    const route=wallDirections(hall,goal)
+    while(t!==goal){
+      const next=route.get(t).to
+      if(t===jump.from){
+        assert.equal(j.interact().drop,next)
+        Object.assign(p,{x:next.x,y:next.h,z:next.z})
+        assert(j.enter(p,0).ok)
+      }else walk(next.x,next.z)
+      t=next
+      rooms.add(t.id)
+      if(j.prompt().includes('祈祷'))assert(j.interact().rest)
+    }
   }
+  reach(breach.trigger)
+  assert.equal(heard,1)
+  assert.equal(j.interact().talk,'listen')
+  assert(!j.finishBarracks('breach'))
+  reach(winch.trigger)
+  assert(j.interact().cut&&winch.open)
+  reach(outer.back)
+  assert(j.clearedBoss(hall.zones.get(5).bossTile))
+  assert.equal(j.interact().talk,'gate')
+  assert(!j.finishBarracks('breach')&&j.finishBarracks('gate'))
+  reach(breach.trigger)
+  assert.equal(heard,1)
+  assert.equal(j.interact().talk,'breach')
+  assert(!breach.open&&j.finishBarracks('breach')&&!j.finishBarracks('breach'))
+  reach(clock.trigger)
+  assert(j.interact().cut)
+  reach(hall.zones.get(33).cells[0])
   assert(clock.open)
-  for(const id of [84,38,840,22,489,491,495,37,92,26])assert(rooms.has(id))
-  for(const id of [84,840,37])assert(j.clearedBoss(hall.zones.get(id).bossTile))
-  assert(!rooms.has(445)&&!rooms.has(5))
+  for(const id of [84,637,642,648,5,38,840,22,489,491,495,37,92,26])assert(rooms.has(id))
+  for(const id of [5,840,37])assert(j.clearedBoss(hall.zones.get(id).bossTile))
+  assert(!rooms.has(445))
   assert.equal(j.state.node,33)
   walk(0,z+7.6)
   assert.equal(j.state.node,43)

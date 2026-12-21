@@ -179,7 +179,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
         }
     }
   }
-  const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts)):null
+  const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches):null
   index()
   function clear(x,z,r,eye=0,y){
     if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36))return false

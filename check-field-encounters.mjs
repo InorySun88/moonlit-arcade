@@ -114,7 +114,7 @@ function settleVictory(j){
  const T=await import('./dist/vendor/three.js'),{solidKit}=await import('./dist/geometry.js')
  const {fieldEvents}=await import('./dist/field.js'),kit=solidKit(JSON.parse(read('sculta.json')))
  const texture=new T.Texture(),tex=new Proxy({},{get:()=>texture})
- for(const id of [84,840,37]){
+ for(const id of [5,840,37]){
   const {j,mem}=arrive(id),z=map.zones.get(id),p=z.bossTile
   const other=z.cells.find(t=>t!==p)
   j.enter(pos(p),0)

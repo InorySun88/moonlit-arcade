@@ -25,6 +25,10 @@ const grab=stage=>{
   const saved=JSON.parse(storage.getItem(slot))
   // Check the district revisions separately. Everything else in these
   // 01 saves must match the original byte for byte.
+  if(j.map.curtain.winch){
+    assert.equal(saved.wallRevision,3)
+    saved.wallRevision=2
+  }
   if(j.area(2).chapel?.mirrors){
     assert.equal(saved.chapelRevision,1)
     delete saved.chapelRevision

@@ -64,7 +64,7 @@
 
 ## 首次继续旧档
 
-全卡使用 `eclipse.moonlit.rpg.v4`，闯关使用同名加 `.challenge` 的键。当前格式为顶层 `wallRevision = 2`、`avenueRevision = 1`、`chapelRevision = 1`，人物与检查点均为 `storySaveVersion = 11`、`roomExploration.cellarRevision = 4`。两个模式分别检查。
+全卡使用 `eclipse.moonlit.rpg.v4`，闯关使用同名加 `.challenge` 的键。当前格式为顶层 `wallRevision = 3`、`avenueRevision = 1`、`chapelRevision = 1`，人物与检查点均为 `storySaveVersion = 11`、`roomExploration.cellarRevision = 4`。两个模式分别检查。
 
 | 来源 | 标题与续玩 | 对原档的处理 |
 |---|---|---|

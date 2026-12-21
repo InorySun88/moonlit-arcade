@@ -76,7 +76,7 @@ const oldKeys={[v3]:legacyAll,[v3+'.challenge']:legacyChallenge}
 // Neither an old live state nor just an old checkpoint may enter the decoder.
 for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
   for(const v of ['v1','v2'])oldKeys[key.replace('v4',v)]='untouched '+v
-  assert.equal(JSON.parse(raw).wallRevision,2)
+  assert.equal(JSON.parse(raw).wallRevision,3)
   for(const variant of ['live','checkpoint','wall']){
     const data=JSON.parse(raw)
     const at=variant==='checkpoint'?data.state.checkpoint:data.state
@@ -305,16 +305,64 @@ for(const mode of [all,challenge]){
 
   const {map,state}=j,gate=map.curtain.outer.back,chapel=map.zones.get(0).cells[0]
   assert.equal(fujinoPost(map,state),chapel)
-  assert.equal(wallTarget(map,state),gate)
+  const {winch,breach}=map.curtain,guard=map.zones.get(5).bossTile
+  assert.equal(wallTarget(map,state),breach.trigger)
+  j.enter(winch.trigger,0)
+  assert(!j.interact().ok&&!winch.open)
+  assert(j.enter(breach.trigger,0).mutter)
+  assert.equal(wallTarget(map,state),winch.trigger)
+  j.enter(winch.trigger,0)
+  assert(j.interact().cut&&winch.open)
+  assert.equal(wallTarget(map,state),guard)
+  j.enter(gate,0)
+  assert(!j.finishBarracks('gate'))
+  j.enter(guard,0)
+  const p=j.guardPose(guard)
+  assert(j.fieldContact(p,0,1).alert&&j.fieldContact(p,0,5).ok)
+  while(state.battle)assert(j.dispatch({type:'auto'}).ok)
+  assert.equal(j.receipt.outcome,'win')
+  j.leave()
   j.enter(gate,0)
   assert.equal(fujinoPost(map,state),gate)
-  assert.equal(wallTarget(map,state).id,38)
-  j.enter(chapel,0)
+  assert.equal(j.interact().talk,'gate')
+  assert.equal(wallTarget(map,state),gate)
+  j.enter(breach.trigger,0)
+  assert.equal(j.interact().talk,'listen')
+  assert(!j.finishBarracks('breach'))
+  j.enter(gate,0)
+  assert(j.finishBarracks('gate'))
+  assert.equal(wallTarget(map,state),breach.trigger)
+  assert(!j.enter(breach.trigger,0).mutter)
   const returned=run(mode)
   assert.equal(fujinoPost(returned.map,returned.state),returned.map.curtain.outer.back)
   assert.equal(fujinoPost(map,state.checkpoint),chapel)
-  j.enter(map.zones.get(38).cells[0],0)
-  assert.equal(wallTarget(map,state),map.curtain.jump.to)
+  returned.enter(returned.begin(),0)
+  assert.equal(returned.interact().talk,'breach')
+  assert(!returned.map.curtain.breach.open)
+  assert(returned.finishBarracks('breach'))
+  const opened=run(mode)
+  opened.enter(opened.begin(),0)
+  const w=opened.map.curtain
+  assert(w.winch.open&&w.breach.open&&!opened.barracksTalk)
+  assert.equal(wallTarget(opened.map,opened.state),w.jump.to)
+  opened.enter(w.breach.edge.other,0)
+
+  // A pre-barracks save past the opening keeps both the route and the kill.
+  // Its earlier checkpoint still predates the visit to the gate.
+  const key=saveSlot(mode),old=JSON.parse(memory.get(key))
+  old.wallRevision=2
+  const log=old.state.roomExploration,receipts=old.state.worldState.receipts
+  delete log.wallDoors;delete log.gateTalk
+  receipts.wall_guard_84=receipts.wall_guard_5;delete receipts.wall_guard_5
+  const raw=JSON.stringify(old)
+  memory.set(key,raw)
+  const legacy=run(mode),prior=legacy.map.curtain
+  assert(legacy.saved&&prior.winch.open&&prior.breach.open)
+  assert(legacy.clearedBoss(legacy.map.zones.get(5).bossTile))
+  assert(!legacy.state.checkpoint.roomExploration.gateTalk)
+  assert.equal(memory.get(key),raw)
+  legacy.begin()
+  assert.equal(JSON.parse(memory.get(key)).wallRevision,3)
 }
 console.log('Campaign saves: in-place v4, refused pairs, misplaced v3/v4, manual restart, backups, quota and stale tabs passed.')
 

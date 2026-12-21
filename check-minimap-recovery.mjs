@@ -43,8 +43,8 @@ try{
       let ground,blits=0,samples=0
       ctx.drawImage=function(source,...args){ground=source;blits++;return blit.call(this,source,...args)}
       outer.clear=(...args)=>{samples++;return clear(...args)}
-      const radar=minimap(trip),tile=outer.zones.get(3).cells[0],tree=wallDirections(outer,outer.curtain.outer.back)
-      check(tile.zone.name==='断柱长廊'&&tree.get(tile).steps===15,'expected Fallen Colonnade, 15 steps to the outer gate')
+      const radar=minimap(trip),tile=outer.zones.get(3).cells[0],tree=wallDirections(outer,outer.curtain.breach.trigger)
+      check(tile.zone.name==='断柱长廊'&&tree.get(tile).steps===21,'expected Fallen Colonnade, 21 steps to the cracked wall')
       const draw=(map,t,route=null,gate=0,yaw=0)=>{
         const p={x:t.x,z:t.z,y:t.h}
         radar(map,p,t.id,t.level??t.zone.level,p,Math.PI,yaw,route,gate)
@@ -94,11 +94,11 @@ try{
       check(!same(below,above),'stacked floors must differ')
       restore(ground);draw(outer,low.above);check(same(above,pixels(canvas)),'wrong upper storey')
       draw(outer,low);check(same(below,pixels(canvas)),'wrong lower storey')
-      const post=outer.zones.get(84).bossTile
+      const post=outer.zones.get(5).bossTile
       const hasColour=(r,g,b)=>pixels(canvas).includes((0xff000000|(b<<16)|(g<<8)|r)>>>0)
       draw(outer,post)
       check(hasColour(255,116,123),'first-time champion marker missing')
-      trip.state.worldState.receipts.wall_guard_84={status:'done'}
+      trip.state.worldState.receipts.wall_guard_5={status:'done'}
       draw(outer,post,null,1)
       check(hasColour(144,247,234)&&!hasColour(255,116,123),'replay marker missing')
       const cellar=trip.area(9),door=cellar.survey.devices.find(d=>d.edge&&!d.edge.bridge)

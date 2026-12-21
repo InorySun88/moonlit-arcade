@@ -117,7 +117,99 @@ export function buildApproach(parts){
       .61,.39,.52,limestone,i,.21,.12)
     put(k.pennon,m.cloth,x+.08,top-3.8,z+sign*2.98,.7,3.72,.25,red,PI/2)
   }
-  return oldTree(parts,tree)
+  const oak=oldTree(parts,tree),wallHit=barracks(parts)
+  return (dt,pos)=>{oak(dt,pos);wallHit(dt,pos)}
+}
+
+function barracks({scene,layout,stage,put,box,cube,drum,rock,kit:k,m}){
+  const {winch,breach}=layout.curtain
+  // The guardian stands under the last bay of the barracks. Beyond the
+  // pillars the roof ends and the short stretch of open road begins.
+  const post=winch.exit.other
+  box(post.x,5.95,post.z,7.68,.68,7.61,m.stone,slate)
+  for(const s of sides){
+    const z=post.z+s*3.22
+    box(post.x,5.48,z,7.65,.34,1.12,m.trim,limestone)
+    for(const x of [post.x-3.19,post.x+3.19]){
+      put(k.clusteredPier,m.edge,x,0,z,.44,5.42,.44,limestone)
+      for(const y of [.21,5.19])box(x,y,z,1.11,.42,1.11,m.bronze,gold)
+      layout.block(x,z,.55,.55,5.55).layer=0
+    }
+    put(k.pennon,m.cloth,post.x+3.8,1.94,z,.98,3.49,.14,red,PI/2)
+  }
+  // Brass spindle on the right jamb when approaching from the beacon walk.
+  const at=winch.trigger,ax=at.x-2.56,az=at.z+2.12
+  layout.block(ax,az,.85,.77,2.66).layer=0
+  box(ax,.68,az,1.53,1.36,1.21,m.stone,slate)
+  box(ax,.13,az,1.71,.26,1.41,m.trim,limestone)
+  for(const s of sides)box(ax+s*.63,.78,az-.62,.073,1.14,.09,m.bronze,gold)
+  put(k.crownMark,m.bronze,ax,.82,az-.63,.78,.72,.098,gold,PI)
+  box(ax,1.36,az,1.62,.15,1.32,m.bronze,gold)
+  put(drum,m.bronze,ax,1.86,az,.45,1.04,.45,0x6e4732,0,PI/2)
+  put(k.ratchet,m.bronze,ax,1.86,az-.54,1.48,1.48,1.21,gold)
+  put(drum,m.bronze,ax,1.86,az-.63,.31,.11,.31,0x672f25,0,PI/2)
+  for(const s of sides)box(ax+s*.32,3.78,az,.058,4.15,.06,m.bronze,gold)
+  const handle=moving(scene,join([cube.clone().scale(.115,1.21,.13).translate(0,.49,0),
+    drum.clone().scale(.114,.62,.114).rotateX(PI/2).translate(0,1.06,.22)]),m.bronze,gold,'军营绞盘')
+  const jewel=moving(scene,k.garnet,m.glow,new T.Color(4,1.63,.33),'绞盘手柄')
+  // A sealed masonry panel fills the existing ragged stone frame, all the
+  // way to the ground. The bolt sends the courses inward in staggered rows.
+  const {x,z}=breach.edge,rnd=random(637),stones=[]
+  for(let row=0;row<8;row++){
+    const n=row%2?5:6
+    for(let i=0;i<n;i++){
+      const u=6.2*((i+.5)/n-.5),v=.35+row*.69
+      stones.push({u,v,w:6.2/n,depth:rnd()*.049,kick:2.5+rnd()*3.1,spin:rnd()*5-2.5,delay:.057*Math.hypot(u,v-1.25)})
+    }
+  }
+  const bricks=moving(scene,cube,m.stone,slate,'裂墙',stones.length)
+  stones.forEach((s,i)=>bricks.setColorAt(i,new T.Color(0x9994a0).multiplyScalar(.64+rnd()*.55)))
+  const rifts=[[[.75,5.6],[.15,4.85],[.43,4.32],[-.21,3.5],[.04,2.82],[-.4,2.45],[.12,1.4],[-.61,.89],[-.48,0]],
+    [[-.21,3.5],[-1.1,3.31],[-1.52,2.69],[-2.87,2.35]],[[.04,2.82],[.89,2.5],[1.21,2.73],[2.84,1.86]],
+    [[.12,1.4],[.69,1.63],[1.38,.92],[2.63,.75]],[[-1.1,3.31],[-1.5,4.1],[-2.66,4.61]]]
+  const cracks=moving(scene,join(rifts.map((line,i)=>tube(line.flatMap(([a,b],j)=>{
+    if(!j)return [[a,b,0]]
+    const [u,v]=line[j-1]
+    return [[(u+a)/2+(rnd()-.5)*.22,(v+b)/2+(rnd()-.5)*.18,0],[a,b,0]]
+  }),i?.025:.051,5))),m.plain,0x160f19,'裂缝')
+  const chips=moving(scene,rock,m.edge,limestone,'碎石',39)
+  const splinters=Array.from({length:chips.count},()=>[rnd()*12-6,1+rnd()*6,rnd()*5,rnd()*.14+.035])
+  const matrix=new T.Matrix4(),scale=new T.Vector3()
+  place(cracks,matrix.makeTranslation(x,0,z+.417))
+  let elapsed=breach.open?2:-1,lever=+winch.open
+  return (dt,pos)=>{
+    const near=!stage.value&&Math.hypot(pos.x-x,pos.y,pos.z-z)<78
+    handle.visible=near;jewel.visible=near&&!winch.open
+    if(near){
+      lever=dt?clamp(lever+(winch.open?1:-1)*dt*2.6):+winch.open
+      place(handle,matrix.makeRotationZ(-.47+lever*2.57).setPosition(ax,1.86,az-.71))
+      if(jewel.visible)place(jewel,matrix.makeScale(.18,.32,.18).setPosition(ax+.48,2.8,az-1.28))
+    }
+    cracks.visible=near&&!breach.open
+    const next=!breach.open?0:near&&dt?Math.min(2,elapsed+dt):2
+    bricks.visible=near&&next<1.48
+    chips.visible=bricks.visible&&next>0
+    // Initialise the closed panel even when the first frame is in the chapel.
+    if(next<1.48&&next!==elapsed){
+      stones.forEach(({u,v,w,depth,kick,spin,delay},i)=>{
+        const a=Math.max(0,next-delay)
+        matrix.makeRotationX(spin*a).scale(scale.set(w+.003,.697,.73))
+          .setPosition(x+u*(1+a*.9),v+kick*.46*a-8*a*a,z+depth-kick*a)
+        bricks.setMatrixAt(i,matrix)
+      })
+      bricks.instanceMatrix.needsUpdate=true
+      bricks.computeBoundingSphere()
+      if(chips.visible){
+        splinters.forEach(([dx,dy,dz,r],i)=>{
+          matrix.makeRotationZ(dx*next*3).scale(scale.set(r,r*.69,r*1.22))
+          chips.setMatrixAt(i,matrix.setPosition(x+dx*next,1.32+(dy-10*next)*next,z+.4-dz*next))
+        })
+        chips.instanceMatrix.needsUpdate=true
+        chips.computeBoundingSphere()
+      }
+    }
+    elapsed=next
+  }
 }
 
 function oldTree({scene,layout,stage,rock,m},tree){

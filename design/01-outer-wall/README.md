@@ -2,6 +2,8 @@
 
 [逐室地图](routes.svg)　·　[城墙接线、机关与存档](construction.md)　·　[实机验收](acceptance.md)　·　[闯关档与掉落](../chapter-one-campaign.md)　·　[全城方位](../castle-atlas.html)
 
+本版需在全卡档和闯关档分别开始新游戏。旧档和备份保留原样。[查看标题提示、战败回档与重藏冷加载实测](acceptance.md#双模式存档与战败回档)
+
 ## 从军营西翼绕回正门
 
 [![军营、双工坊、门楼和两岸的走法](main-road.svg)](main-road.svg)

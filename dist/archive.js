@@ -19,6 +19,33 @@ const finishes={
   well:[0xd0c4e3,0x542d73,30.56,0xd7c6f3],sky:[0x96afce,0x2e4763,0,silver],
   score:[0xe4aa89,0x89234f,16,0xeac194],ban:[0xbc899c,0x591b45,23,0xc08aab]
 }
+// A borrowed navigation index must group exactly the tile references supplied
+// to this mount, in the same column and layer order. Edited or synthetic maps
+// fall back to the original grouping; no index is cached by the renderer.
+export function archiveColumns({tiles,archiveGrid:g}){
+  // Very sparse/large authoring fixtures should use the ordinary Map instead.
+  if(g?.columns instanceof Map&&tiles.size===g.count&&g.count<=65535&&g.span>0&&g.span<=g.count*8){
+    const used=new Uint16Array(g.span),order=g.columns.keys()
+    let match=true,remaining=tiles.size
+    for(const t of tiles.values()){
+      const k=t.j*256+t.i,n=used[k-g.first]++,col=g.columns.get(k)
+      if(!(n<col?.length)||col[n]!==t){match=false;break}
+      if(n===0){
+        if(order.next().value!==k||!Array.isArray(col)){match=false;break}
+        remaining-=col.length
+      }
+    }
+    // Matching every slot is not enough if the index has trailing layers or keys.
+    if(match&&remaining===0&&order.next().done)return g.columns
+  }
+  const columns=new Map()
+  for(const t of tiles.values()){
+    const key=t.j*256+t.i
+    if(!columns.has(key))columns.set(key,[])
+    columns.get(key).push(t)
+  }
+  return columns
+}
 function shell(parts){
   const {layout,kit,m,cube,box,plane,put,lanterns,ring,drum,candles}=parts
   const panel=bookPanels(parts),gem=new T.OctahedronGeometry()
@@ -27,12 +54,7 @@ function shell(parts){
     const t=u*u
     return [(t-.5)*bay+(v-.5)*.29,Math.sqrt(t*(1.52-.52*t))-.057*Math.sin(PI*v),(t-.5)*bay-(v-.5)*.29]
   })
-  const columns=new Map()
-  for(const t of layout.tiles.values()){
-    const key=t.j*256+t.i
-    if(!columns.has(key))columns.set(key,[])
-    columns.get(key).push(t)
-  }
+  const columns=archiveColumns(layout)
   const heights=new Map()
   for(const col of columns.values())for(const t of col){
     if(t.step)continue

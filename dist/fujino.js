@@ -1,12 +1,14 @@
 import * as T from './vendor/three.js'
-import {V,clamp} from './geometry.js'
+import {V,PI,clamp,fade,sin} from './geometry.js'
 import {contact} from './magic.js'
+import {arcAt,footwork,gesture} from './strikes.js'
+import {weaponArms} from './yinling.js'
 
 export function fujino(layer,button){
   const stand=new T.Group(),mark=V()
   stand.visible=false
   const p=stand.position
-  let loading,mixer,head,swordArm,turn=0,site,backswing=0,sweep=0
+  let loading,mixer,head,turn=0,site,fighter
   // The district layer frees the geometry and materials. Its only rigged
   // resident also owns a bone texture and its portrait maps.
   stand.addEventListener('removed',()=>{
@@ -20,7 +22,7 @@ export function fujino(layer,button){
     stand.clear()
     stand.visible=false
     button.hidden=true
-    loading=mixer=head=swordArm=site=null;backswing=sweep=0
+    loading=mixer=head=site=fighter=null
     turn=0
   })
   async function prepare(){
@@ -39,7 +41,7 @@ export function fujino(layer,button){
         o.layers.enable(2)
         o.frustumCulled=false
       })
-      head=model.getObjectByName('head');swordArm=model.getObjectByName('right arm')
+      head=model.getObjectByName('head')
       mixer=new T.AnimationMixer(model)
       mixer.clipAction(model.animations[0]).play()
       const shadow=contact()
@@ -52,13 +54,13 @@ export function fujino(layer,button){
     }
   }
   function update(post,near,player,camera,dt){
-    if(swordArm){swordArm.rotation.x-=backswing;swordArm.rotation.z-=sweep;backswing=sweep=0}
     stand.visible=!!post&&!!mixer
     if(!post){
       if(!button.hidden)button.hidden=true
       return
     }
     if(post!==site){
+      fighter?.restore();fighter=null
       site=post
       const gate=post.id===5
       p.set(post.x+(gate?1.65:1.39),post.h,post.z-(gate?1.35:2.55))
@@ -82,24 +84,75 @@ export function fujino(layer,button){
       button.style.setProperty('--y',(1-mark.y)*50+'%')
     }
   }
-  // Reuse her actual rig and the Lionheart greatsword already in her hand.
-  // On a direct Continue the illustrated card beat works while the rig loads.
-  function assist(target,t,hits,dt){
-    prepare()
-    if(!mixer||!swordArm)return
+  function assist(hero,target,height,clip,t,clock){
     site=null;button.hidden=true;stand.visible=true
-    head.rotation.y-=turn;turn=0;mixer.update(dt)
-    const impact=hits.find(h=>h.at>=t-.12)?.at??.34
-    const slice=Math.max(0,1-Math.abs(t-impact)/.25)
-    p.set(target.x-1.34+.31*slice,target.y,target.z+.94-.21*slice)
-    stand.rotation.y=Math.atan2(target.x-p.x,target.z-p.z)
-    backswing=-.34-.77*slice;sweep=.16+Math.sin((t-impact)*8)*slice*.63
-    swordArm.rotation.x+=backswing;swordArm.rotation.z+=sweep
+    if(!fighter){
+      head.rotation.y-=turn;turn=0
+      fighter=lionheart(stand,hero)
+    }
+    mixer.setTime(clock) // Keep her blink, tassels and sleeve moving under the combat pose.
+    fighter.pose(target,height,clip,t,clock)
   }
   function blocks(x,z,from){
     if(!stand.visible)return false
     const d=(x-p.x)**2+(z-p.z)**2
     return d<.55**2&&d<(from.x-p.x)**2+(from.z-p.z)**2
   }
-  return {prepare,update,blocks,assist}
+  return {prepare,update,blocks,assist,get ready(){return !!mixer}}
+}
+
+// Sample Yinling's pose before the duel poses her own body, just like a mirror
+// attacker. Keep Fujino's bone lengths, her armour and her real wrist attachment.
+function lionheart(stand,hero){
+  const [model,shadow]=stand.children,find=name=>model.getObjectByName(name)
+  const hips=find('pelvis'),sourceHips=hero.root.getObjectByName('pelvis'),sword=find('Lionheart'),joints=[]
+  model.traverse(b=>{
+    if(!b.isBone)return
+    const source=hero.root.getObjectByName(b.name)
+    if(source)joints.push({b,source,idle:b.quaternion.clone(),arm:/ (arm|elbow|hand)$/.test(b.name)})
+  })
+  const arms=['right','left'].map((side,i)=>({s:i?1:-1,arm:find(side+' arm'),elbow:find(side+' elbow'),hand:find(side+' hand')}))
+  const {weaponHands}=weaponArms(stand,hips,arms,1,1.235)
+  const rest=hips.position.clone(),grip=sword.position.clone(),down=sword.quaternion.clone()
+  // The field sword points down its local -Y, the combat grip points along +Z.
+  const raised=new T.Quaternion().setFromAxisAngle(V(1,0,0),-PI/2)
+  const planted=sword.getWorldQuaternion(new T.Quaternion()).premultiply(stand.quaternion.clone().invert())
+  const wrist=new T.Quaternion(),aim=new T.Quaternion()
+  const toWrist=()=>arms[0].hand.getWorldQuaternion(wrist).invert().multiply(stand.quaternion)
+  function restore(){
+    for(const {b,idle} of joints)b.quaternion.copy(idle)
+    hips.position.copy(rest);sword.position.copy(grip);sword.quaternion.copy(down)
+    shadow.position.y=.016
+  }
+  function pose(target,height,c,t,clock){
+    const attack=c.kind==='assist'&&c.hits.length
+    const arc=attack?arcAt(c,t):null,g=arc&&gesture(c,t)
+    const feet=arc&&footwork(c,t,g),lift=feet?.lift||0,wind=feet?.wind||0
+    const ready=c.drawSword?fade(t,.06,.82):c.kind==='vanish'?1-fade(t,.04,c.span):1
+    const stance=fade(ready,0,1)
+    const cast=c.kind==='assist'&&!attack&&!c.drawSword?sin(PI*clamp(t/c.span))**2:0
+    const drive=arc?feet.forward*Math.max(arc.weight,feet.sink):0
+    const follow=arc?fade(t,c.last-.021,c.last+.11)*(1-fade(t,c.last+.148,c.span)):0
+    if(g)Object.assign(g,{x:arc.x,y:arc.y,reach:arc.reach,aim:clamp((height-1.125-lift)*.9,-.89,1.08)})
+    const distance=1.93+.23*wind-.31*drive+.46*(1-ready)
+    stand.position.set(target.x-distance,target.y+lift,target.z+.4)
+    stand.rotation.y=Math.atan2(distance,-.4)
+    shadow.position.y=.016-lift
+    hero.combat(clock,{family:'greatsword',motionPose:g,arc,feet,wind,follow,cast,
+      swing:arc?.reach||0,hop:feet?.air||0,charge:.26+.74*drive})
+    for(const {b,source,idle,arm} of joints)if(!arm)b.quaternion.slerpQuaternions(idle,source.quaternion,stance)
+    hips.position.copy(sourceHips.position).multiplyScalar(.01).lerp(rest,1-stance)
+    weaponHands('greatsword',g,cast+.5*sin(PI*ready),0,0,0,false)
+    sword.quaternion.copy(raised)
+    if(ready<1){
+      // Lift the point in character space while the hands change grip.
+      aim.copy(toWrist()).invert().multiply(raised)
+      aim.slerp(planted,1-ready)
+      for(const {b,idle,arm} of joints)if(arm)b.quaternion.slerp(idle,1-stance)
+      sword.quaternion.multiplyQuaternions(toWrist(),aim)
+    }
+    // Slide the gauntlet towards the guard to leave room for the second hand.
+    sword.position.z=grip.z-.056*fade(ready,.32,1)
+  }
+  return {pose,restore}
 }

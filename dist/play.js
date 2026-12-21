@@ -918,6 +918,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const l=s.openingLesson
     toggleAuto(false);queued=null;demo=false;cancelDrag()
     if(!l.introduced&&l.phase==='assist'){
+      status()
       coach.portrait({title:translate('The greatsword','大剑出鞘'),pose:'guide',
         line:translate('Watch my sword. I’ll open with Lion Oath, then follow through while the enemy is off balance.','看我的大剑。先用狮誓起手，等它站不稳，再把后面的招式接上。'),
         nextLabel:translate('Watch Fujino','看藤乃示范'),advance:()=>{

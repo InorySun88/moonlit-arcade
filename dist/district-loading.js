@@ -21,21 +21,21 @@ export function districtLoading(loading,txt){
   cancel.onclick=close
   host.oncancel=e=>{e.preventDefault();close()}
   addEventListener('pagehide',close)
-  function wait(promise,resume){
+  function wait(promise,resume,labelText){
     if(active)return
     const token=active={}
     host.append(loading);loading.append(cancel)
-    label.textContent=txt('Loading area…','正在读取区域…')
+    label.textContent=labelText||txt('Loading area…','正在读取区域…')
     cancel.textContent=txt('Cancel','取消')
     progress.hidden=false;progress.removeAttribute('value')
     retry.hidden=true
     host.showModal();cancel.focus({preventScroll:true})
-    promise.then(()=>{
+    promise.then(value=>{
       if(active!==token)return
-      close();resume()
+      close();resume(value)
     },()=>{
       if(active!==token)return
-      label.textContent=txt('Could not load this area. Your current location is unchanged.','区域读取失败，你仍在原地。')
+      label.textContent=labelText?txt('Could not load the demo.','演示加载失败，请重试。'):txt('Could not load this area. Your current location is unchanged.','区域读取失败，你仍在原地。')
       progress.hidden=true;retry.hidden=false;retry.textContent=txt('Reload','重新加载')
       // Browsers may remember a failed module and its dependencies until reload.
       retry.onclick=()=>location.reload()

@@ -14,7 +14,7 @@ opponents[9]=['secret_9_0']
 const seedButterfly=b=>Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
 
 // Run a single real opponent on a disposable copy. Never enter a campaign room.
-export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family]){
+export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family],actor=null){
   let state,style,opening,reserve,customTrial=false,target='court_frost',mode='infinite',stage=0
   function start(free,custom=false){
     const copy=structuredClone(player),k=disciplines[style].family
@@ -29,6 +29,9 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     copy.hp=copy.maxhp
     if(!G.arsenal.legal(copy,draft,family))copy.loadouts[family]=draft.slice()
     if(!custom)copy.loadouts[k]=G.arsenal.presets[style].slice()
+    // A guest demonstrates one weapon. Keep real cards and costs, omit switch cards
+    // from the dealt hand. Free practice already has the school's fixed hand.
+    if(actor&&!free)copy.loadouts[k]=copy.loadouts[k].filter(id=>!catalog.cards[id].link)
     copy.rng=state?.rng??player.rng
     const res=G.startBattle(copy,{practiceFamily:custom?family:k,zone:catalog.monsters[target].zone,
       type:'战斗',node:1,encounterIndex:0,waves:[],monsters:[{id:target,kind:'boss'}]})
@@ -72,11 +75,14 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   }
   function restore(discard=[]){
     const b=state.battle
-    b.hand=[...disciplines[style].cards.filter(id=>!discard.includes(id)),...b.hand.filter(id=>G.definition(state,id).link?.water)]
+    const cards=disciplines[style].cards
+    // 金篱 needs a shield. Offer 月门 after the ten fixed keys, at its normal heat cost.
+    const hand=actor&&style==='twilight'?[...cards,'arts_sleight_2']:cards
+    b.hand=[...hand.filter(id=>!discard.includes(id)),...b.hand.filter(id=>G.definition(state,id).link?.water)]
     b.draw=reserve.slice();b.discard=discard;b.spent=discard.slice();b.events=[]
   }
   function choose(key){
-    if(!Object.hasOwn(disciplines,key))return
+    if(!Object.hasOwn(disciplines,key)||actor&&disciplines[key].family!==family)return
     style=key
     start(true)
   }
@@ -101,7 +107,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   }
   const preset=G.arsenal.preset(player,family,draft)
   choose(disciplines[preset]?preset:Object.keys(disciplines).find(k=>disciplines[k].family===family))
-  return {get state(){return state},dispatch,choose,match,deal(custom=customTrial){start(false,custom)},get style(){return style},
+  return {actor,get state(){return state},dispatch,choose,match,deal(custom=customTrial){start(false,custom)},get style(){return style},
     get trial(){return !state.battle.freePractice},get opening(){return opening},get startPhase(){return stage},
     current:()=>({type:target.startsWith('lord_')?'主Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
 }

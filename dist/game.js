@@ -326,11 +326,16 @@ async function boot(){
       mode==='challenge'?txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
         txt('Full card library · separate save','完整卡库 · 独立存档'))
   }
+  function leaveTour(){
+    tour?.actor?.hide()
+    caption('leaveTour',txt('End tour','结束参观'))
+    tour=null
+    $('leaveTour').hidden=$('demoFight').hidden=$('demoFlourish').hidden=true
+  }
   function title(){
     persist()
-    tour=null
-    $('leaveTour').hidden=true
     if(duel.active)play.end()
+    leaveTour()
     mount(origin)
     player.copy(birth)
     light=false
@@ -357,18 +362,17 @@ async function boot(){
     trip.suspend()
     if(view==='title')heading=hero.root.rotation.y
     freeArea=map
-    tour=null
-    $('leaveTour').hidden=true
+    leaveTour()
     freeFov=+$('lens').value
     setView('free')
     // Space raises the camera even before the launch button loses focus.
     graphics.focus({preventScroll:true})
   }
-  function closeup(){
+  function closeup(figure=false){
     if(view==='free')return title()
     leaveLookout()
     entrance=null
-    portrait=portrait==='close'?'figure':portrait==='figure'?false:'close'
+    portrait=figure||portrait==='close'?'figure':portrait==='figure'?false:'close'
     yaw=portrait?-heading-(portrait==='close'?.19:.027):PI-heading
     portraitDistance=portrait==='close'?.864:3.28
     pitch=portrait?-.021:-.068
@@ -666,6 +670,7 @@ async function boot(){
       const offset=shoulder*min(1,aspect*.59)*min(1,dist/1.33)
       const liftView=(map.area.id<=1||map.survey)&&!portrait?.32*fade(dist,.68,1.57):0
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
+      if(tour?.actor&&portrait)pivot.y-=.092
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
       // Let the broken deck, both lamps and the suspended bottle share
@@ -916,7 +921,7 @@ async function boot(){
         player.z> -800?.42*fade(31.36-player.y,0,22.4):0)
     }
     audio.water(water)
-    const barracks=map===origin&&view!=='title'&&!duel.active&&!vista
+    const barracks=!tour?.actor&&map===origin&&view!=='title'&&!duel.active&&!vista
     gunner.update(barracks,player,dt,volley)
     const post=staged&&trip.state.roomExploration.gateTalk?map.curtain.breach.trigger:
       barracks&&!ride?fujinoPost(map,trip.state):null
@@ -949,6 +954,7 @@ async function boot(){
     const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
+    tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
     if(ride?.drop)hero.leap(ride.air,ride.bend)
@@ -1092,7 +1098,10 @@ async function boot(){
       document.documentElement.lang=cn?'zh-CN':'en'
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
-      caption('leaveTour',txt('End tour','结束参观'))
+      $('akariDemo').lastElementChild.textContent=txt('Akari demo','朱里演示')
+      caption('demoFight',txt('Daggers · E','双刀演武 · E'))
+      caption('demoFlourish',txt('Butterfly','刀镡合蝶'))
+      caption('leaveTour',tour?.actor?txt('Exit demo','退出演示'):txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
       caption('language',txt('中文','EN'))
       cover()
@@ -1128,14 +1137,38 @@ async function boot(){
       music.sync()
       controls();locationText(short)
     }
+    // A demo uses the unsaved title tour, even if a campaign is mid-battle.
+    let akari
+    $('akariDemo').onclick=()=>{
+      release()
+      akari||=import('./akari.js').then(m=>m.loadAkari(hero)).catch(e=>{akari=null;throw e})
+      regionLoading.wait(akari,actor=>{
+        tour={title:true,actor}
+        actor.show()
+        reset(birth,origin)
+        $('leaveTour').hidden=$('demoFight').hidden=$('demoFlourish').hidden=false
+        caption('leaveTour',txt('Exit demo','退出演示'))
+        setView('walk')
+        closeup(true)
+        graphics.focus({preventScroll:true})
+      },txt('Loading Akari…','正在载入朱里…'))
+    }
+    $('demoFight').onclick=()=>{
+      if(tour?.actor&&!duel.active&&!paused())play.demonstrate(tour.actor)
+    }
+    $('demoFlourish').onclick=()=>{
+      release()
+      closeup(true)
+      tour.actor.flourish()
+      graphics.focus({preventScroll:true})
+    }
     // Touring moves the avatar and camera only. Keep the campaign and its
     // checkpoint on the original map even when touring from the title.
     $('leaveTour').onclick=()=>{
       release()
       if(tour.title)return title()
       const back=tour
-      tour=null
-      $('leaveTour').hidden=true
+      leaveTour()
       reset(back)
       pitch=back.pitch;heading=back.heading
       setView('walk')
@@ -1424,7 +1457,7 @@ async function boot(){
       graphics.toBlob(blob=>{
         if(!blob)return hint(txt('Photo unavailable','未能保存照片'))
         const a=document.createElement('a')
-        a.download='Yinling-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png'
+        a.download=(tour?.actor?'Akari-':'Yinling-')+new Date().toISOString().replace(/[:.]/g,'-')+'.png'
         a.href=URL.createObjectURL(blob)
         a.click()
         setTimeout(()=>URL.revokeObjectURL(a.href),3000)
@@ -1481,7 +1514,11 @@ async function boot(){
       }
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
-      if(view==='walk'&&!tour&&play.key(e)){e.preventDefault();return}
+      if(tour?.actor&&!duel.active&&e.code==='KeyE'){
+        if(!e.repeat)$('demoFight').click()
+        e.preventDefault();return
+      }
+      if(view==='walk'&&(!tour||duel.active)&&play.key(e)){e.preventDefault();return}
       if(e.code==='KeyT'&&!e.repeat&&!talk.hidden){talk.click();return}
       if(duel.active&&e.code!=='KeyK')return
       if(e.code==='Escape'){e.preventDefault();open(prefs);return}
@@ -1580,7 +1617,7 @@ async function boot(){
   settleLoading() // Covers a disabled or absent fade.
   $('play').onclick=enter
   $('fly').onclick=$('switch').onclick=free
-  $('portrait').onclick=closeup
+  $('portrait').onclick=()=>closeup()
   $('resume').onclick=()=>prefs.close()
   $('restart').onclick=()=>{prefs.close();title()}
   // Even a zero-time frame enters the spawn tile and saves after the handover.

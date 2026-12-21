@@ -56,6 +56,15 @@ export function corset(a,v){
   return [S*w,y,depth,(360+S*r)/720,1-ty/720]
 }
 
+// The two blades alternate on the actual hit clock, including paired cuts.
+export function daggerBeat(g,i,release=.226){
+  const paired=g?.single&&(g.move==='cross'||g.ultimate)
+  const offset=i&&!paired?g?.offBeat:g?.beat
+  const lead=offset==null?0:fade(offset,-.176,-.069)*(1-fade(offset,.092,release))*(g.weight||0)
+  const swing=offset==null?0:sin(clamp(offset/.087,-1,1)*PI*.5)
+  return {lead,cut:swing*lead,reach:lead*(1-swing*swing),paired}
+}
+
 // Both swordswomen use the same two-handed grip. Bone offsets are in
 // centimetres on Yinling and metres on Fujino's baked field skeleton.
 export function weaponArms(root,hips,limbs,unit,swordLength=1.445){
@@ -63,13 +72,14 @@ export function weaponArms(root,hips,limbs,unit,swordLength=1.445){
   // Two links to the wrist. Targets are local to the character, including during a turn.
   const shoulder=V(),axis=V(),pole=V(),offset=V(),elbowAt=V(),wristAt=V()
   const before=new T.Quaternion(),aligned=new T.Quaternion(),wrist=new T.Quaternion()
-  function reachHand({s,arm,elbow,hand},weight){
+  function reachHand({s,arm,elbow,hand},weight,elbowPole){
     root.worldToLocal(arm.getWorldPosition(shoulder))
     axis.subVectors(wristAt,shoulder)
     const a=upperArm,b=forearm
     const d=clamp(axis.length(),close,reach)
     axis.normalize()
-    pole.set(s*.77,-.91,-.746)
+    if(elbowPole)pole.copy(elbowPole)
+    else pole.set(s*.77,-.91,-.746)
     pole.addScaledVector(axis,-pole.dot(axis)).normalize()
     const bend=(d*d+a*a-b*b)/(2*d)
     elbowAt.copy(axis).multiplyScalar(bend).addScaledVector(pole,sqrt(max(0,a*a-bend*bend)))
@@ -120,10 +130,7 @@ export function weaponArms(root,hips,limbs,unit,swordLength=1.445){
     }
     if(family==='daggers'){
       for(const i of [0,1]){
-        const side=i?1:-1,both=g?.single&&(g.move==='cross'||g.ultimate)
-        const t=i&&!both?g?.offBeat:g?.beat
-        const lead=t==null?0:fade(t,-.176,-.069)*(1-fade(t,.092,.226))*w
-        const cut=t==null?0:sin(clamp(t/.087,-1,1)*PI*.5)*lead
+        const side=i?1:-1,{lead,cut}=daggerBeat(g,i)
         const height=i?-.418:.493
         set(i,side*(.335+.229*w-.577*cut-.525*lead),y0+.025+lift+height*cut+.191*w-.083*i+.16*aim,
           .268+.513*lead-.469*(w-lead)-.238*abs(cut),.32-.314*w+height*cut*2.51+aim,
@@ -669,7 +676,12 @@ export function createYinling(tex,kit){
     return max(11*cos(pitch)-1.7*sin(pitch),10.73*cos(pitch)+19.12*sin(pitch),10.61*cos(pitch)+21.73*sin(pitch),9.93*cos(pitch)+23.5*sin(pitch))
   }
   const toeRoll=pitch=>(pitch<0?-1.7:21.73)*(1-cos(pitch))+10.61*sin(pitch)
+  // Share the final footprints, including tread height and the braking step.
+  // A second skeleton has different boot dimensions and solves its own knees.
+  const footprints=both.map(()=>({}))
   function positionLeg({s,thigh,shin,foot},x,z,lift,pitch,yaw){
+    const mark=footprints[s<0?0:1]
+    mark.x=x;mark.z=z;mark.lift=lift;mark.pitch=pitch;mark.yaw=yaw
     ankle.set(x-hips.position.x,sole(pitch)+lift-hips.position.y,z-hips.position.z).applyQuaternion(inverseHip)
     hip.copy(base[thigh.i]).sub(base[hips.i])
     ankle.sub(hip)
@@ -1236,7 +1248,8 @@ export function createYinling(tex,kit){
     eyesOnly=on
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
-  return {root,pose,pray,climb,leap,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
+  return {root,rig,footprints,pose,pray,climb,leap,combat,get blink(){return eyes.value.z},
+    get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
 }
 
 // Batch in bind space once. Each skinned vertex is a convex combination

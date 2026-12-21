@@ -1,17 +1,12 @@
 import * as T from './vendor/three.js'
 import {V,clamp} from './geometry.js'
-import {birth} from './outer-wall-plan.js'
 import {contact} from './magic.js'
 
 export function fujino(layer,button){
   const stand=new T.Group(),mark=V()
-  stand.position.copy(birth)
-  stand.position.x+=1.39
-  stand.position.z-=2.55
-  stand.rotation.y=-.50
   stand.visible=false
   const p=stand.position
-  let loading,mixer,head,turn=0
+  let loading,mixer,head,turn=0,site
   // The district layer frees the geometry and materials. Its only rigged
   // resident also owns a bone texture and its portrait maps.
   stand.addEventListener('removed',()=>{
@@ -25,7 +20,7 @@ export function fujino(layer,button){
     stand.clear()
     stand.visible=false
     button.hidden=true
-    loading=mixer=head=null
+    loading=mixer=head=site=null
     turn=0
   })
   async function prepare(){
@@ -52,15 +47,21 @@ export function fujino(layer,button){
       shadow.position.y=.016
       stand.add(model,shadow)
     }catch(error){
-      // A failed download never takes away the lesson button or blocks the path.
+      // A failed download never takes away the talk button or blocks the path.
       if(!signal.aborted)console.warn('藤乃模型载入失败',error)
     }
   }
-  function update(visible,near,player,camera,dt){
-    stand.visible=visible&&!!mixer
-    if(!visible){
+  function update(post,near,player,camera,dt){
+    stand.visible=!!post&&!!mixer
+    if(!post){
       if(!button.hidden)button.hidden=true
       return
+    }
+    if(post!==site){
+      site=post
+      const gate=post.id===5
+      p.set(post.x+(gate?1.65:1.39),post.h,post.z-(gate?1.35:2.55))
+      stand.rotation.y=gate?-.76:-.50
     }
     prepare()
     const x=player.x-p.x,z=player.z-p.z

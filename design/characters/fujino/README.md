@@ -50,7 +50,9 @@
 
 藤乃守在一区沉钟葬堂红毯右侧。序章以[醒来](../../../dist/art/awakening/rescue.webp)开场，穿插[雨中救援](../../../dist/art/awakening/carry.webp)的回忆。藤乃依次[伸手](../../../dist/art/awakening/welcome.webp)、[扶眼镜](../../../dist/art/awakening/guide.webp)、[递刀](../../../dist/art/awakening/give.webp)，教学时会[展开地图](../../../dist/art/awakening/map.webp)和[示范持牌](../../../dist/art/awakening/cards.webp)。银绫使用原作的无剑立绘。
 
-[场景模型构建脚本](model/field.mjs)复用持剑骨架与待机，将同材质的蒙皮网格合批，保留眼睑和剑的独立动作。在已安装模型依赖的 macOS 上，从 `model` 目录运行 `npm run field` 生成[场景模型](../../../dist/art/awakening/fujino.bin)。该文件包含 115,625 个三角面和 10 张贴图，进入序章或葬堂时按需读取。离线预览仍使用完整 GLB。
+序章之后，银绫可以找藤乃[闲聊或重听新手引导](in-game/choices.jpg)。银绫抵达[外城门前](in-game/gate.jpg)后，藤乃改在门边等她。这里正是两人初遇的地方。藤乃会[摊开地图指路](in-game/breach.jpg)，告诉银绫怎样从旧军邮站的破洞进城。等银绫穿过破洞再来问，藤乃就会讲下一段路。
+
+[场景模型构建脚本](model/field.mjs)复用持剑骨架与待机，将同材质的蒙皮网格合批，保留眼睑和剑的独立动作。在已安装模型依赖的 macOS 上，从 `model` 目录运行 `npm run field` 生成[场景模型](../../../dist/art/awakening/fujino.bin)。该文件包含 115,625 个三角面和 10 张贴图，进入序章或遇见藤乃时按需读取。葬堂和外城门共用同一个模型实例。离线预览仍使用完整 GLB。
 
 ## 分件索引
 

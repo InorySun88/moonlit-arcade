@@ -2,7 +2,7 @@ import {regions,foxHall,districtOrder} from './regions.js'
 import {sections} from './avenue-plan.js'
 import {avenueSurvey,mainRoad,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
 import {span} from './area.js'
-import {wallSections,sectionOf,wallFloor} from './outer-wall-plan.js'
+import {wallSections,sectionOf,wallFloor,fujinoPost} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 const $=id=>document.getElementById(id)
 function button(parent,label,action){
@@ -343,12 +343,14 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       if(area.curtain||area.chapel||area.vintage)button(places,txt('Nearest statue','最近圣像'),()=>pin('rest'))
     }
     if(!id){
+      const post=fujinoPost(area,trip.state)
       for(const room of [0,84,18,5,38,750,85,840,491,495,37,92,26,33,43,56,490,39,509,501]){
         const z=area.zones.get(room)
         const device=area.curtain.devices.find(g=>(g.foot||g.trigger).id===room)
         const mirror=area.curtain.mirrors.find(g=>g.source===room)
         const mark=device?.open?' ✓':mirror?' ◈':''
-        locate('',z.en+mark,z.name+mark,z,mirror?.origin||z.bossTile||z.cells.find(t=>t.drop),mirror&&mirror.side*Math.PI/2)
+        if(room===post.id)locate('',z.en+mark+' · Fujino',z.name+mark+' · 藤乃',z,post,0)
+        else locate('',z.en+mark,z.name+mark,z,mirror?.origin||z.bossTile||z.cells.find(t=>t.drop),mirror&&mirror.side*Math.PI/2)
       }
       if(trip.state.relics.includes(foxHall.gateRelic))locate('','Peony Court',foxHall.name,area.zones.get(foxHall.id))
     }else{

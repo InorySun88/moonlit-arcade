@@ -229,7 +229,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     if(s.battle)return begin()
     if(res.prayer){
       fieldUI()
-      return pray(res.prayer,trip.error||res.event?.text||translate('Prayer answered · Checkpoint saved','祈祷完成 · 已记录归返地点'))
+      const message=res.event?.text||translate('Prayer answered · Checkpoint saved','祈祷完成 · 已记录归返地点'),earned=[]
+      if(res.blessing?.crystals)earned.push(translate('Soul Crystals +','魂晶 +')+res.blessing.crystals)
+      if(res.blessing?.archive)earned.push(translate('Archive Seal unlocked','获得「归卷之印」'))
+      return pray(res.prayer,trip.error||[message,...earned].join(' · '),trip.error||earned.join(' · '))
     }
     if(res.ladder)return climbLadder(res.ladder)
     if(res.drop)return dropToRoof(res.drop)

@@ -44,9 +44,8 @@ function reward(s,room,p,event){const key=roomKey(s,room),tier=G.areaTier(s.zone
   }
   p.rewardClaimed=true;s.cleared[key]=true;
  }
- if(event.kind==='inscription'&&!p.rewardClaimed){event.gold=15+tier*8;s.gold+=event.gold;p.rewardClaimed=true;s.cleared[key]=true;}
- if(event.kind==='altar'&&!p.rewardClaimed){s.materials+=2;G.roomEvent(s,room);p.rewardClaimed=true;s.cleared[key]=true;}}
-const ROOM_INVESTIGATIONS=Object.freeze({'宝箱':'room-treasure','事件':'inscription','祭坛':'altar'});
+ if(event.kind==='inscription'&&!p.rewardClaimed){event.gold=15+tier*8;s.gold+=event.gold;p.rewardClaimed=true;s.cleared[key]=true;}}
+const ROOM_INVESTIGATIONS=Object.freeze({'宝箱':'room-treasure','事件':'inscription'});
 function roomInvestigation(room,p){
  if(room.defaultEvents===false||p.rewardClaimed||p.position!==endCell(p))return null;
  return ROOM_INVESTIGATIONS[room.type]||null;
@@ -82,7 +81,7 @@ function inspect(s,room,{automatic=false,roaming=false}={}){
   const elite=room.type==='精英',patrol=!roaming&&s.zone>0&&room.type==='战斗';
   const guardsAbility=elite&&(room.events||[]).some(e=>e.type==='learn_ability'&&e.afterVictory&&e.cell===p.position&&!s.explorationAbilities?.[e.ability]);
   if(guardsAbility||(elite||patrol)&&final&&!Object.values(p.events).some(e=>e.kind==='encounter'))kind='encounter';
-  else if(!safe&&!boss){const roll=G.rng(s);kind=roll<p.rules.encounterChance?'encounter':roll<p.rules.encounterChance+p.rules.treasureChance?'treasure':'quiet';}
+  else if(!safe&&!boss&&!(room.type==='祭坛'&&final)){const roll=G.rng(s);kind=roll<p.rules.encounterChance?'encounter':roll<p.rules.encounterChance+p.rules.treasureChance?'treasure':'quiet';}
  }
  const chest=kind==='treasure'||kind==='room-treasure';
  if(chest&&automatic){
@@ -94,8 +93,8 @@ function inspect(s,room,{automatic=false,roaming=false}={}){
  if(kind==='room-treasure'&&G.friendships?.typeAllowed(s,G.getContent().equipment[room.vault]?.weaponType)===false)return no(G.friendships.lockText);
  const event=p.events[p.position]={kind,status:kind==='encounter'?'pending':'done',position:p.position};
  reward(s,room,p,event);p.last={...event};
- if(chest||kind==='inscription'||kind==='altar')G.world?.presentGenerated(s,event);
- G.log(s,kind==='encounter'?'前方出现敌影。':chest?'发现宝箱，获得 '+event.gold+' G。':kind==='inscription'?'调查铭文，获得 '+event.gold+' G。':kind==='altar'?'祭坛留下2份魂晶。':'向房间深处前进。');
+ if(chest||kind==='inscription')G.world?.presentGenerated(s,event);
+ G.log(s,kind==='encounter'?'前方出现敌影。':chest?'发现宝箱，获得 '+event.gold+' G。':kind==='inscription'?'调查铭文，获得 '+event.gold+' G。':'向房间深处前进。');
  return yes({event,position:p.position});
 }
 function moveReason(s,room,from,to){return G.world?.movementReason(s)||shape.movementReason(s,room,from,to)||G.world?.stepSafetyReason(s,room,from,to)||'';}

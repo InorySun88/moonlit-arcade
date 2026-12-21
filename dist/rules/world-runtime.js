@@ -51,7 +51,7 @@ function resumeVictory(s){
  return shown;
 }
 function present(s,e,last,flow,claim,origin=s){const d=data(s);d.presentations??=[];d.presentationSeq=(d.presentationSeq||0)+1;const scene={receiptId:'scene_'+d.presentationSeq,eventId:e.id,hideNarrator:e.type==='chest',title:e.name||({dialogue:'剧情事件',chest:'发现宝箱',item:'获得物品',heal:'恢复生命'}[e.type]||'调查结果'),lines:copy(e.type==='dialogue'?e.lines:[{speaker:'',text:last.text}]),cast:copy(e.cast||[]),background:e.background||null,zone:origin.zone,node:origin.node,completeFlag:e.completeFlag||null,index:0};if(e.type==='dialogue'){Object.assign(scene,{cell:e.cell,nextEvent:copy(e.nextEvent||null),choices:copy(e.choices||[]),effectScope:e.once?e.id:e.id+':visit'+(d.receipts[e.id]?.visit||0),flow:copy(flow||flowSnapshot(s,e))});if(claim)scene.victoryEquipmentClaim=claim;}d.presentations.push(scene);if(d.presentations[0]===scene)applyLineEffects(s,scene,0);return scene;}
-function presentGenerated(s,event){const text=event.kind==='inscription'?'调查铭文，获得 '+event.gold+' G。':event.kind==='altar'?'祭坛留下2份魂晶。':event.kind==='room-treasure'?'获得 '+event.gold+' G、治疗药剂、魂晶与装备。':'发现宝箱，获得 '+event.gold+' G。';present(s,{id:'generated_'+s.zone+'_'+s.node+'_'+event.position,type:['treasure','room-treasure'].includes(event.kind)?'chest':'system',name:event.kind==='inscription'?'调查铭文':event.kind==='altar'?'祭坛回响':'发现宝箱'},{text});}
+function presentGenerated(s,event){if(!['inscription','treasure','room-treasure'].includes(event.kind))return;const text=event.kind==='inscription'?'调查铭文，获得 '+event.gold+' G。':event.kind==='room-treasure'?'获得 '+event.gold+' G、治疗药剂、魂晶与装备。':'发现宝箱，获得 '+event.gold+' G。';present(s,{id:'generated_'+s.zone+'_'+s.node+'_'+event.position,type:['treasure','room-treasure'].includes(event.kind)?'chest':'system',name:event.kind==='inscription'?'调查铭文':'发现宝箱'},{text});}
 // Reading an automatic entrance scene resolves its otherwise empty stop, not other authored content.
 function settleStartCell(s){const d=s.worldState,room=compiledWorld?.[0]?.nodes[0],p=s.roomExploration?.rooms?.['0:0'];if(!d||d.cycle!==(s.ngPlus||1)||!room||room.type!=='入口'||!p)return;for(const e of room.events||[]){if(e.trigger!=='game_start'||d.receipts[e.id]?.status!=='done'||(e.completeFlag&&!d.flags[e.completeFlag])||d.presentations?.some(v=>v.eventId===e.id)||p.events[e.cell]||!p.visited?.[e.cell])continue;if(candidates(s,room,{...p,position:e.cell}).length)continue;p.events[e.cell]={kind:'quiet',status:'done',position:e.cell,completedBy:e.id};}}
 function transaction(s,run,backup=copy(s)){try{return run();}catch(e){for(const k of Object.keys(s))delete s[k];Object.assign(s,backup);return no('剧情执行失败，已恢复：'+e.message);}}
@@ -164,7 +164,24 @@ H.victory=s=>{const roaming=s.battle?.encounterContext?.roaming,id=s.battle?.wor
  // A saved encounter can finish in a room that became a camp in revision 42.
  if(room?.type==='休息'&&s.zone===z&&s.node===n)s.safe=true;
  if(room&&p)for(const e of candidates(s,room,p).filter(e=>e.type==='learn_ability'&&e.afterVictory)){learnAbility(s,e.ability);data(s).receipts[e.id]={status:'done',visit:p.worldVisit||0,type:e.type};}}return r;};
-H.loadCheckpoint=s=>{const r=oldLoad(s);if(r.ok){data(s);reconcile(s);resumeStories(s);}return r;};H.migrate=source=>{const s=oldMigrate(source);data(s);s.explorationAbilities=copy(source.explorationAbilities||{});s.explorationForm=source.explorationForm||'human';if(source.worldState)s.worldState=copy(source.worldState);if(s.checkpoint&&source.checkpoint){s.checkpoint.explorationAbilities=copy(source.checkpoint.explorationAbilities||{});s.checkpoint.explorationForm=source.checkpoint.explorationForm||'human';if(source.checkpoint.worldState)s.checkpoint.worldState=copy(source.checkpoint.worldState);}return s;};
+// Old generated scene IDs did not encode their kind. Match its exact receipt, not
+// an authored chest/story in the same room. Never undo loot, flags or visited cells.
+function retireAltar(s){
+ const scenes=s.worldState?.presentations;
+ if(scenes?.length){
+  const keep=scenes.filter(q=>!(q.title==='祭坛回响'&&/^generated_\d+_\d+_\d+$/.test(q.eventId)&&q.lines?.length===1&&q.lines[0].text==='祭坛留下2份魂晶。'));
+  if(keep.length!==scenes.length){
+   s.worldState.presentations=keep;
+   if(keep[0]&&keep[0]!==scenes[0])applyLineEffects(s,keep[0],keep[0].index||0);
+  }
+ }
+ for(const p of Object.values(s.roomExploration?.rooms||{})){
+  const end=p.endCell??p.total;
+  if(p.events?.[end]?.kind==='altar')p.events[end]={kind:'quiet',status:'done',position:end};
+  if(p.last?.kind==='altar')p.last={kind:'quiet',status:'done',position:p.last.position??p.position};
+ }
+}
+H.loadCheckpoint=s=>{const r=oldLoad(s);if(r.ok){data(s);retireAltar(s);reconcile(s);resumeStories(s);}return r;};H.migrate=source=>{const s=oldMigrate(source);data(s);s.explorationAbilities=copy(source.explorationAbilities||{});s.explorationForm=source.explorationForm||'human';if(source.worldState)s.worldState=copy(source.worldState);if(s.checkpoint&&source.checkpoint){s.checkpoint.explorationAbilities=copy(source.checkpoint.explorationAbilities||{});s.checkpoint.explorationForm=source.checkpoint.explorationForm||'human';if(source.checkpoint.worldState)s.checkpoint.worldState=copy(source.checkpoint.worldState);retireAltar(s.checkpoint);}retireAltar(s);return s;};
 H.dispatch=(s,a)=>{const scene=presentation(s),t=tutorial(s);if(a.type==='loadCheckpoint')return oldDispatch(s,a);if(scene?.capacityBlocked&&a.type==='salvage'){const result=oldDispatch(s,a);if(result.ok)transaction(s,()=>{applyLineEffects(s,presentation(s),presentation(s).index);return ok();});return result;}if(scene||data(s).flowPending)return no(actionLockReason(s));if(t&&(a.type!=='equip'||a.uid!==t.uid||t.step!=='equip'))return no(actionLockReason(s));const result=a.type==='useItem'?useItem(s,a.id):oldDispatch(s,a);if(result.ok&&t&&s.equipment.weapon===t.uid){if(t.kind==='resonance'){t.step='mastery';t.index=0;}else{t.status='done';data(s).flags.equipment_tutorial_complete=true;G.log(s,'已完成装备教学。');}}return result;};
 // Supplemental chapters use the same frozen presentation and choice receipts,
  // with no gameplay effects or nested authored event graph.

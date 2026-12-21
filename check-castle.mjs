@@ -705,7 +705,7 @@ function campaign(newRun,world,slot){
     assert(result.ok,id+"/"+t.id+" "+result.reason)
     if(s.battle)win()
     if(j.map.avenuePlan?.seals.some(g=>g.trigger===t&&!g.open))assert(j.interact().cut)
-    if(['开启宝箱','调查','触碰祭坛'].includes(j.prompt())){
+    if(['开启宝箱','调查'].includes(j.prompt())){
       const r=j.interact()
       assert(r.ok,r.reason)
       if(s.battle)win()
@@ -728,7 +728,7 @@ function campaign(newRun,world,slot){
       for(const t of map.tiles.values()){
         j.enter(point(t),0)
         if(s.battle)win()
-        if(['开启宝箱','触碰祭坛','向圣像祈祷 · 存档'].includes(j.prompt())&&s.checkpoint.node!==t.id)assert(j.interact().ok)
+        if(['开启宝箱','向圣像祈祷 · 存档'].includes(j.prompt())&&s.checkpoint.node!==t.id)assert(j.interact().ok)
       }
       const outpost=map.zones.get(s.node).outpost
       if(outpost){
@@ -748,7 +748,7 @@ function campaign(newRun,world,slot){
         go(0,g.landing)
         for(const t of map.tiles.values())if(t.zone.outpost===g){
           j.enter(point(t),0)
-          if(['开启宝箱','触碰祭坛'].includes(j.prompt()))assert(j.interact().ok)
+          if(['开启宝箱'].includes(j.prompt()))assert(j.interact().ok)
         }
         j.enter(point(g.landing),0)
         go(0,g.origin)

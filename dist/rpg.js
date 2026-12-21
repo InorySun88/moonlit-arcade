@@ -662,7 +662,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const world=W.data(s)
     // Survey patrols start at the centre. The outer wall uses scripted
     // guard cells only, so its empty centres must not consume a random roll.
-    const fixed=['宝箱','事件','祭坛','精英'].includes(r.type)||fixedDefault(map,r)
+    const fixed=['宝箱','事件','精英'].includes(r.type)||fixedDefault(map,r)
     const quiet=(s.zone<=1||map.survey)&&!r.events.some(e=>e.cell===tile.cell)&&!world.flowPending&&!world.victoryPending&&
       !W.presentation(s)&&!W.tutorial(s)&&(!p.events[tile.cell]||p.events[tile.cell].kind==='quiet')&&
       (!r.defaultEvents||tile.cell!==p.endCell||!fixed)
@@ -815,6 +815,26 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   const lockedExit=()=>map.ports.some(p=>p.cell===location&&chapterBlocks(p.to))
   const atVotive=()=>s.safe&&!!location&&(map.avenuePlan||map.chapel||map.vintage?location===location.zone.shrine:map.curtain&&location===location.zone.cells[0])
+  // Only the real statue interaction calls this. The first recorded site is
+  // the crystal receipt; both it and the old three-site counter survive NG+.
+  function blessStatue(){
+    const sites=s.permanent.prayerShrines??=[],site=s.zone+':'+s.node
+    if(sites.includes(site))return
+    const crystals=sites.length?0:2
+    sites.push(site)
+    if(crystals){s.materials+=crystals;G.log(s,'首次圣像祈祷：魂晶 +'+crystals)}
+    // Keep earlier altar credit and any cards/slots already earned.
+    s.questProgress.altars=(s.questProgress.altars||0)+1
+    let archive=false
+    if(s.questProgress.altars===3){
+      s.grayUnlockedSlots=Math.max(s.grayUnlockedSlots,3)
+      const i=s.cardRewards.length
+      archive=G.grantGray(s,'gray_archive').awarded
+      // This prayer announces its own new card; leave other queued rewards alone.
+      if(archive&&s.cardRewards[i]?.id==='gray_archive')s.cardRewards.splice(i,1)
+    }
+    return {crystals,archive}
+  }
   const atLadder=()=>(map.curtain||map.avenuePlan||map.chapel||map.vintage)?.ladders.find(g=>location===g.trigger||location===g.foot)
   function rearExit(){
     const g=location?.rear
@@ -909,7 +929,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(g)return '抽开门闩 · '+g.name
     if(!X.investigable(s,r,p))return ''
     if((r.events||[]).some(e=>e.cell===p.position&&e.type==='chest')||p.events[p.position]?.status==='unopened')return '开启宝箱'
-    return r.type==='祭坛'?'触碰祭坛':'调查'
+    return '调查'
   }
   const before=()=>({n:s.items.length,gold:s.gold,materials:s.materials,relics:s.relics.length,
     fragments:{...s.fragments},inv:{...W.data(s).inventory},hp:s.hp})
@@ -1002,12 +1022,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const prior=before()
     if(s.safe){
       requireOK(G.rest(s))
-      if(waitingPrayer()&&map===entry&&atVotive()&&location===entry.zones.get(0).cells[0])
+      const prayer=atVotive()?votiveAt(location.zone):null,blessing=prayer?blessStatue():null
+      if(waitingPrayer()&&map===entry&&prayer&&location===entry.zones.get(0).cells[0])
         s.altarPromise={page:prayerPage+1} // save the continuation with the actual heal and location
       requireOK(G.saveCheckpoint(s))
       checkpoint={...place}
       save()
-      return {ok:true,rest:true,prayer:atVotive()?votiveAt(location.zone):null}
+      return {ok:true,rest:true,prayer,blessing}
     }
     const cell=record().position
     const res=X.inspect(s,r,{roaming:!fixedDefault(map,r)})

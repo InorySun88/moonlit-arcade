@@ -1027,8 +1027,12 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     if(type==='speed'){speed=speed===1?2:speed===2?3:speed===3&&trip.style?.5:1;$('arenaTools').querySelector('button').textContent='× '+speed;return}
     if(type==='auto'&&!trip.style)return toggleAuto(!auto)
     if(type==='cancel'){
+      // An idle touch preview only changed the peek mark and explanation, not the cards.
+      const peekOnly=selection>=0&&!drag&&!queued&&!demo&&duel.active&&!duel.locked&&s.battle
       cancelDrag()
-      queued=null;demo=false;selection=-1;drawHand();$('explain').hidden=true;return
+      queued=null;demo=false;selection=-1
+      if(peekOnly){comboGuide(s.battle);handMarks()}else drawHand()
+      $('explain').hidden=true;return
     }
     if(type==='target')return act({type:'selectEnemy',index:+value})
     if(trip.style){

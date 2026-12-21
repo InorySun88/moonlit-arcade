@@ -324,7 +324,7 @@ export function build(){
   assemble()
   scene.updateMatrixWorld(true)
   const animations=motion()
-  return {scene,paint,bones,animations,prop,arrow,limb,holdPoint,handles,gripDepth,bowSize,drawTime}
+  return {scene,paint,bones,animations,prop,arrow,limb,holdPoint,handles,gripDepth,bowSize,drawTime,settleTime,palmSeat,cradleFrame}
 }
 
 // Soft goods. Offsets run normal to the garment, with an actual turn at each visible edge.
@@ -701,13 +701,29 @@ function cuff(s,elbow){
 // All digits share poses with the nails. In the hand frame +Z runs along the
 // cylindrical grip towards the thumb. The sling grip is flatter and wider.
 const holdPoint=s=>V(-s*3.76,-7.53,-.14)
+// The rear carry handle is only for drawing the weapon. When firing, his right
+// arm wraps over the stock. Keep these coordinates in the assembled bow's frame.
+const palmSeat=V(-4.17,-22.81,9.88)
+function cradleFrame(turn=0){
+  const a=.499+.504*turn,b=.437-.444*turn
+  return basis(V(-sin(b)*cos(a),-sin(b)*sin(a),-cos(b)),
+    V(-cos(b)*cos(a),-cos(b)*sin(a),sin(b)),V(-sin(a),cos(a),0))
+}
 function handSurface({s,hand},pose){
   const {x:wx,y:wy,z:wz}=base.get(hand),grip=pose===1,sling=pose===2
   const palm=[[ -9.82, .35,3.16,-.18,.32],[-9.03,1.33,4.42,.05,.12],[-7.8,1.99,4.86,0,.03],
     [-5.44,2.39,4.72,-.09,.18],[-3.38,2.68,4.23,.13,.12],[-.64,2.81,3.65,.05,.07],[1.25,3.02,3.68,-.21,.11],[3.78,3.28,4.01,-.99,.53],[5.33,2.71,3.69,-1.37,.71]]
+  const cradle=pose===4,fromStock=cradleFrame().invert()
+  const fingerPoint=(x,y,z,r)=>{
+    const p=V(x,y,z).sub(palmSeat).applyQuaternion(fromStock)
+    return [p.x,-p.y,p.z,r]
+  }
   const fingers=[],body=[rings(palm,32,24,(a,h,w,d,z,x)=>{
     const k=fade(h,-2,-8),t=cos(a)
-    return [wx-s*(x+.51*k*(pose?0:.35))+w*sin(a),wy+h+.83*fade(t,-.31,-1)*k,wz+z+d*t,
+    // Raised knuckles on the back of the hand flatten into the curled fingers.
+    const knuckle=cradle?fade(-sin(a),.05,.53)*fade(h,-4.7,-8.7):0
+    const back=knuckle*(.34+.69*sq(t)+.23*t-.15*cos(2.82*(z+d*t)))
+    return [wx-s*(x+.51*k*(pose?0:.35))+w*sin(a)-back,wy+h+.83*fade(t,-.31,-1)*k-.42*knuckle,wz+z+d*t,
       .458+.241*clamp((1.93-h)/11.76)+.009*t,.501+.152*t-.019*k]
   })],nails=[]
   function digit(points,index,r,thumb=false){
@@ -724,10 +740,10 @@ function handSurface({s,hand},pose){
     const center=s<0?8:0
     nails.push(grid(8,7,(u,v)=>{
       const a=(u-.5)*3.12*(1-.34*sq(2*v-1))
-      const t=17.78+4.87*v-.17*a*a
+      const t=(cradle&&!thumb?19.12+3.31*v:17.78+4.87*v)-.17*a*a
       const p=interpolate(center+a,t)
       const normal=p.clone().sub(interpolate(center+8+a,t)).normalize()
-      return p.addScaledVector(normal,.033).toArray()
+      return p.addScaledVector(normal,cradle?.053:.033).toArray()
     }))
   }
   for(let i=0;i<4;i++){
@@ -737,6 +753,17 @@ function handSurface({s,hand},pose){
       [[0,7,z,1.14],[.28,h+.51,z,1.21],[1.72,9.64,z,1.03],[3.71,10.34,z,1.04],[5.64,9.44,z,.91],[6.4,8.4,z,.93],[6.51,8.2-1.2*k,z,.76],[6.28,8.1-1.78*k,z,.017]]:
       sling?[[0,7,z,1.14],[.32,h+.43,z,1.19],[.71,10.12,z,1.12],[1.93,11.6,z,.99],[3.43,11.34,z,.972],[4.16,10.37,z,.85],[4.31,9.69,z,.71],[4.33,9.25,z,.009]]:
       [[0,7,z,1.14],[.22,h+.53,z,1.22],[.63,h+2.2*k,z*1.04,1.08],[1.21,h+4.17*k,z*1.1,1.05],[1.91,h+5.57*k,z*1.13,.9],[2.71,h+6.77*k,z*1.128,.954],[3.41,h+7.65*k,z*1.113,.68],[3.89,h+8.06*k,z*1.11,.008]]
+    if(cradle){
+      const off=z*1.064,depth=[2.31,1.25,1.78,2.74][i]
+      const pad=[8.69,8.83,8.69,8.46][i]
+      p.splice(1,7,fingerPoint(2.24-.396*z,-19.58+z,6.58,1.085),
+        fingerPoint(3.49-.329*z,-19.32+off,6.65,.99),
+        fingerPoint(5.36-.241*z,-19.19+off,6.44,1.026),
+        fingerPoint(7.21-.13*z,-19.07+off,6.05+.029*z,.906),
+        fingerPoint(8.41,-18.99+off,4.68+.033*z,.875),
+        fingerPoint(pad,-19.12+off,depth+.89,.838),
+        fingerPoint(pad-.16,-19.34+off,depth,.013))
+    }
     digit(p,i,r)
   }
   const thumb=pose===3?[[.49,1.92,1.6,1.63],[1.23,2.25,2.71,1.68],[2.56,2.56,3.68,1.22],[3.93,2.86,3.97,1.09],[5.27,3.16,3.83,1.06],[6.45,3.51,3.52,.83],[7.16,3.66,3.27,.01]]:
@@ -745,6 +772,9 @@ function handSurface({s,hand},pose){
     [[.51,1.92,1.6,1.63],[1.19,3.03,2.81,1.73],[2.24,4.51,4.19,1.38],[3.02,6.26,4.94,1.12],[3.48,7.75,5.01,1.02],[3.92,8.96,4.82,.79],[4.07,9.58,4.51,.014]]
   if(sling)thumb.splice(1,6,[1.46,2.72,2.78,1.64],[1.26,4.46,4.12,1.33],[.82,6.23,5.14,1.11],
     [.3,7.66,5.36,1.04],[-.32,8.77,5.02,.83],[-.52,9.43,4.77,.012])
+  if(cradle)thumb.splice(1,6,[.68,2.84,2.71,1.69],fingerPoint(-5.85,-16.17,6.89,1.38),
+    fingerPoint(-7.34,-15.04,6.26,1.18),fingerPoint(-8.11,-14.25,5.22,1.03),
+    fingerPoint(-8.61,-13.66,4.17,.91),fingerPoint(-8.5,-13.51,3.35,.017))
   digit(thumb,0,1.26,true)
   const handGeo=tint(join(body),(x,y,z)=>{
     const k=clamp(.91+.06*(x-wx)*s-.16*fade(y,84,78)-.19*fade(y,93,96))
@@ -759,7 +789,7 @@ function handSurface({s,hand},pose){
     const p=g.attributes.position,c=base.get(hand).clone().add(holdPoint(s))
     for(let i=0;i<p.count;i++){
       const u=p.getX(i)-c.x,v=p.getY(i)-c.y,d=Math.hypot(u,v)
-      if(d<1.72)p.setXY(i,c.x+1.72*u/d,c.y+1.72*v/d)
+      if(d<1.747)p.setXY(i,c.x+1.747*u/d,c.y+1.747*v/d)
     }
     g.computeVertexNormals()
   }
@@ -769,12 +799,12 @@ function hands(){
   section='Hands'
   for(const l of limb){
     const free=handSurface(l,0),poses=[handSurface(l,1),handSurface(l,3)]
-    if(l===R)poses.push(handSurface(l,2))
+    if(l===R)poses.push(handSurface(l,2),handSurface(l,4))
     for(const [i,m] of [handMat,nail,tawny].entries()){
       const g=free[i]
       for(const key of ['position','normal'])g.morphAttributes[key]=poses.map((pose,j)=>{
         const a=pose[i].attributes[key]
-        a.name=(['Grip','Spread','Sling'][j])+(l===R?'_R':'_L')
+        a.name=(['Grip','Spread','Sling','Cradle'][j])+(l===R?'_R':'_L')
         return a
       })
       add(g,m,i===0?armRig(l):l.hand)
@@ -935,7 +965,7 @@ function mantle(){
   const train=(u,v,o=0)=>{
     const a=lerp(-1.27,3.46,u)
     const h=57.63+6.51*cos(a*1.91)+8.96*(1-u)+4.73*cos(12*u)
-    const seam=f(.462+.379*u,.107,-1.28)
+    const seam=f(.569+.236*u,.226,-1.28)
     const y=lerp(h,seam[1],v)
     const wrap=fade(y,76,133),back=fade(y,119,70)
     const curl=1.83*sin(19.8*u+2.31*v)+1.51*sin(27.12*u-3.13*v)+1.02*sin(10.2*u-2.61*v)
@@ -946,7 +976,7 @@ function mantle(){
     const pinch=fade(v,.72,1)
     return [lerp(x,seam[0],pinch),y,lerp(z,seam[2],pinch),u,v,...shade(q)]
   }
-  const trainRig=y=>y>=124?[trainTop,cape,fade(y,136,140)]:[capeEnd,trainTop,fade(y,86,114)]
+  const trainRig=y=>y>=124?[trainTop,cape,fade(y,134,139.5)]:[capeEnd,trainTop,fade(y,86,114)]
   shell(train,69,86,teal,rust,trainRig,.71)
   for(const v of [0,.024])line(span(72,u=>train(u,v,.08)),v?.14:.35,trim,trainRig)
   for(const u of [0,1]){
@@ -1283,11 +1313,35 @@ function propFrame(dir){
 function gripped(i,p,q,brace){
   const a=V(0,1,0).applyQuaternion(q)
   const below=V(0,0,-1).applyQuaternion(q)
-  const wrist=yz(below,a).multiply(rot(0,0,i===0?.851-.291*brace:1.556-.246*brace))
+  const wrist=yz(below,a).multiply(rot(0,0,i?.907+.326*brace:.858))
   const target=socket(i).applyQuaternion(q).add(p).sub(holdPoint(limb[i].s).applyQuaternion(wrist))
   const axis=target.clone().sub(position(limb[i].arm)).normalize()
-  const pole=V(limb[i].s,-1,-.5).applyAxisAngle(axis,i?.121:.458-.066*brace)
+  const pole=V(limb[i].s,-1,-.5).applyAxisAngle(axis,i?.172+.211*brace:.559)
   return [target,wrist,pole]
+}
+// Once the left hand has taken the front grip, release the rear grip and
+// roll the right palm over the spine. The butt sits inside the elbow.
+const drawTime=2.6,settleTime=3.31
+function cradle(p,q,time){
+  const pole=V(-1,-.33,.254)
+  const w=q.clone().multiply(cradleFrame(fade(time,2.765,2.909)*fade(time,3.215,3.04)))
+  if(time>=settleTime)return [palmSeat.clone().applyQuaternion(q).add(p),w,pole]
+  const draw=gripped(0,p,q,0)
+  const arc=[
+    [drawTime,-8.17,-34.45,-14.52],
+    [2.768,-15.78,-34.81,-17.21],
+    [2.93,-25.2,-32,-7.2],
+    [3.073,-24.6,-28,11.89],
+    [3.17,-12.6,-24,15.1],
+    [3.23,-4.17,-22.81,13.21],
+    [3.271,-4.14,-22.81,10.51],
+    [settleTime,...palmSeat.toArray()]]
+  const offset=V(...sample(arc,time))
+  const wrist=draw[1].clone().slerp(w,fade(time,2.759,2.988))
+  const release=draw[0].clone().add(V(-3.13,7.99,0).applyQuaternion(wrist))
+  const lift=offset.applyQuaternion(q).add(p)
+  const target=draw[0].lerp(release,fade(time,2.655,2.767)).lerp(lift,fade(time,2.74,2.818))
+  return [target,wrist,draw[2].lerp(pole,fade(time,2.7,3.128))]
 }
 function carrying(){
   const q=orientation(ribs)
@@ -1307,29 +1361,40 @@ function motion(){
     const fire=mode===3,hold=mode>=2,carry=mode===0
     const take=during?fade(clock,1.5,drawTime):+hold,slung=during?1-fade(clock,.36,.78):+carry
     const roll=during?fade(clock,.26,1.01)*fade(clock,1.96,1.32):0
-    const brace=fire?fade(t,.32,1.38)*fade(t,3.88,2.55):0
+    const open=fire?fade(clock,drawTime,2.684):+hold
+    const shift=fire?fade(clock,2.73,settleTime):+hold
+    const brace=fire?fade(t,.68,1.52)*fade(t,3.88,2.55):0
     const recoil=fire?fade(t,1.64,1.75)*fade(t,2.29,1.75):0
     const lift=fire?fade(t,1.65,1.84)*fade(t,2.61,1.87):0
     const listen=hold?0:fade(t,1.38,2.41)*fade(t,4.32,3.03)
     for(const b of bones)b.quaternion.identity()
     hips.position.set(0,1.01,0)
-    spine.rotation.set(.009*wave+.034*brace-.036*recoil,lerp(.013*sway,-.121,take)+.109*roll,.003+.018*slung)
-    ribs.rotation.set(-.021*wave+.061*brace-.147*recoil,-.124*take+.086*brace-.064*slung+.16*roll,.017*sway)
+    spine.rotation.set(.009*wave+.051*brace-.044*recoil,lerp(.013*sway,-.121,take)+.109*roll,.003+.018*slung-.069*brace+.082*recoil)
+    ribs.rotation.set(-.021*wave+.041*brace-.091*recoil,-.124*take+.086*brace-.064*slung+.16*roll,.017*sway)
     neck.rotation.set(-.021*wave+.047*brace,.27*take+.054*slung+.013*(1-take-slung),.046*listen)
-    head.rotation.set(lerp(.02+.021*wave-.045*listen,.076-.114*brace+.085*recoil,take),
-      lerp(.061*slung+.027*sway+.285*listen,.812+.082*brace,take)-.42*roll,(.014+.147*slung)+.013*wave+.192*listen-.07*brace)
+    head.rotation.set(lerp(.02+.021*wave-.045*listen,.104-.132*brace+.049*recoil,take),
+      lerp(.061*slung+.027*sway+.285*listen,.963-.098*brace,take)-.42*roll,(.014+.147*slung)+.013*wave+.192*listen-.07*brace)
     cape.rotation.set(.021*wave,.042*take+.012*step,-.082*slung+.021*sway)
     const raise=during?fade(clock,.34,.68)*fade(clock,1.26,1):0
     const sweepBack=during?fade(clock,.87,1.19)*fade(clock,2.19,1.68):0
-    cape.rotation.z-=.49*raise+.245*sweepBack
-    cape.rotation.x+=.2*sweepBack
-    cape.position.set(-.17-.047*raise-.027*sweepBack,.12+.043*raise+.012*sweepBack,-.1-.024*sweepBack)
+    // Lead the elbow with the short shoulder panel, then let its edge settle.
+    const swing=fire?.89*fade(clock,1.534,1.755)*fade(clock,2.47,1.971):0
+    const elbowLift=.68*slung+swing+(fire?fade(clock,2.55,3.023):+hold)
+    const flare=fire?fade(clock,2.571,2.986)*fade(clock,3.405,3.065):0
+    cape.scale.z=1+.396*elbowLift-.011*flare
+    cape.rotation.y-=.086*elbowLift
+    cape.rotation.z-=.49*raise+.245*sweepBack+.059*elbowLift+.327*flare+.119*recoil
+    cape.rotation.x+=.2*sweepBack-.355*elbowLift-.33*flare
+    cape.position.set(-.17-.047*raise-.027*sweepBack-.012*take-.029*elbowLift-.021*flare,
+      .12+.043*raise+.012*sweepBack+.041*elbowLift+.044*flare,
+      -.1-.024*sweepBack-.033*take+.09*elbowLift-.032*flare-.022*recoil)
     // The lining gathers under his arm. Weight the hem separately to retain its width.
-    const tuck=during?fade(clock,.47,.838)*fade(clock,1.985,1.613):0
-    trainTop.position.set(lerp(-.22,-.205,tuck),.05+.016*sweepBack,lerp(-.12,-.053,tuck))
-    trainTop.scale.set(lerp(1,.37,tuck),1,lerp(1,.28,tuck))
-    trainTop.rotation.set(.025*wave+.091*sweepBack,.018*step,-.073*raise+.088*sweepBack)
-    capeEnd.position.set(-.31+.042*tuck,-.27+.035*tuck,-.17-.057*tuck)
+    const tuck=during?fade(clock,.309,.746)*fade(clock,1.985,1.613):0
+    trainTop.position.set(lerp(-.22,-.142,tuck),.05+.016*sweepBack,
+      lerp(-.12,-.011,tuck)-.127*take-.119*open*fade(shift,.62,.11)+.063*fade(shift,.41,.89))
+    trainTop.scale.set(lerp(1,.19,tuck),1,lerp(1,.148,tuck))
+    trainTop.rotation.set(.025*wave+.091*sweepBack,.018*step,-.073*raise+.088*sweepBack-.268*tuck)
+    capeEnd.position.set(-.31+.026*tuck,-.27+.035*tuck,-.17-.057*tuck-.065*take+.046*shift)
     capeEnd.rotation.set(.042*step-.068*sweepBack,.046*wave,.014*step-.059*lift-.105*sweepBack)
     knot.rotation.set(.023*sway-.11*lift,.022*step,.05*wave)
     curl.rotation.set(.036*wave+.086*lift,.027*step,.049*sway)
@@ -1345,15 +1410,20 @@ function motion(){
     arrow.scale.setScalar(fire&&t>1.75?0:1)
     cord.position.y=fire&&t>1.64?.012*exp(-9*(t-1.64))*sin(97*(t-1.64)):0
     let [p,q]=mountWeapon()
-    let gripL=+hold,gripR=+hold
+    const wrap=fire?fade(clock,2.865,3.035):+hold
+    let gripL=+hold,gripR=+hold-open
     if(hold){
-      const az=.426+.086*brace
-      const dir=unit(cos(az),-.197+.175*brace+.069*lift+.009*wave,sin(az))
-      q=propFrame(dir).multiply(rot(0,.019-.063*brace,0))
-      p=V(5.25+1.3*brace+.33*sway,140.37+14.51*brace+.48*wave+2.31*lift,43.96+.31*brace).addScaledVector(dir,-5.1*recoil)
+      // The rail stays at belt height. Cant the bow out so the limbs clear his stance.
+      const az=.492+.042*brace
+      const dir=unit(cos(az),.136-.105*brace+.089*lift+.008*wave,sin(az))
+      q=propFrame(dir).multiply(rot(0,1.118-.169*shift-.08*brace,0))
+      p=V(-9.23+8.31*shift+1.6*brace+.27*sway,114.74+1.09*brace+.44*wave+1.26*lift,44.8-6.5*shift+1.26*brace).addScaledVector(dir,-4.14*recoil)
       if(during){
         ;[p,q,gripL,gripR]=drawFromBack(clock,p,q)
-      }else for(const [i,l] of limb.entries())reach(l,...gripped(i,p,q,brace))
+      }else{
+        reach(L,...gripped(1,p,q,brace))
+        reach(R,...cradle(p,q,fire?clock:settleTime))
+      }
     }else if(carry){
       const [r,l]=carrying()
       reach(R,...r);reach(L,...l)
@@ -1366,9 +1436,10 @@ function motion(){
     }
     prop.position.copy(p).multiplyScalar(.01);prop.quaternion.copy(q)
     stance(hold,mode===2?drawTime:clock,brace,recoil,lift)
-    const blink=fade(t,.81,.883)*fade(t,1.041,.926)
-    const values={Blink_R:max(blink,brace),Blink_L:blink,Grip_L:gripL,Grip_R:gripR,Sling_R:slung,
-      Spread_R:during?(1-gripR)*fade(clock,.87,1.07):0,
+    const blink=max(fade(t,.81,.883)*fade(t,1.041,.926),.19*brace)
+    const values={Blink_R:blink,Blink_L:blink,Cradle_R:wrap,
+      Grip_L:gripL,Grip_R:gripR,Sling_R:slung,
+      Spread_R:during?(1-gripR)*fade(clock,.87,1.07):open-wrap,
       Spread_L:during?(1-gripL)*(fade(clock,.33,.56)*fade(clock,1.67,1.38)+fade(clock,2.07,2.31)):0}
     for(const m of morphs)for(const [key,index] of Object.entries(m.morphTargetDictionary)){
       assert(key in values,key)
@@ -1384,8 +1455,7 @@ function motion(){
     const record=(obj,key,Type=T.VectorKeyframeTrack)=>tracks.push({obj,key,Type,data:[]})
     for(const b of [...bones,prop])record(b,'quaternion',T.QuaternionKeyframeTrack)
     for(const b of [hips,cape,trainTop,capeEnd,sling,prop,arrow,cord])record(b,'position')
-    record(trainTop,'scale')
-    for(const b of [prop,arrow])record(b,'scale')
+    for(const b of [cape,trainTop,prop,arrow])record(b,'scale')
     for(const m of morphs)record(m,'morphTargetInfluences',T.NumberKeyframeTrack)
     for(const t of times){
       pose(mode,t)
@@ -1394,7 +1464,7 @@ function motion(){
         data.push(...(Array.isArray(attr)?attr:attr.toArray()))
       }
     }
-    return new T.AnimationClip(name,duration,tracks.map(({obj,key,Type,data})=>new Type(obj.uuid+'.'+key,times,data,key==='scale'&&obj!==trainTop?T.InterpolateDiscrete:undefined).optimize()))
+    return new T.AnimationClip(name,duration,tracks.map(({obj,key,Type,data})=>new Type(obj.uuid+'.'+key,times,data,key==='scale'&&(obj===prop||obj===arrow)?T.InterpolateDiscrete:undefined).optimize()))
   })
   lastTwist.clear()
   pose(0,0)
@@ -1403,7 +1473,6 @@ function motion(){
 
 // Out of the back saddle. Drive the arc by the rear grip, so the long stock
 // clears the side before the bow swings down and across the chest.
-const drawTime=2.6
 function transition(a,b,t){
   return [a[0].clone().lerp(b[0],t),a[1].clone().slerp(b[1],t),a[2].clone().lerp(b[2],t)]
 }
@@ -1411,6 +1480,7 @@ function drawFromBack(t,endP,endQ){
   const [r,l]=carrying()
   let [p,q]=mountWeapon()
   const end=socket(0).applyQuaternion(endQ).add(endP)
+  const finalAxis=V(0,1,0).applyQuaternion(endQ),finalBed=V(0,0,1).applyQuaternion(endQ)
   const keys=[
     [.72,9.5,111,-24, -.65,.76,0, 0,0,-1, -.64],
     [.93,3,117,-29, -.65,.76,.03, -.05,0,-1, -.64],
@@ -1418,10 +1488,10 @@ function drawFromBack(t,endP,endQ){
     [1.39,-24,131,-38, -.48,.88,.07, -.11,0,-1, -.57],
     [1.57,-39,128,-36, -.27,.96,.16, -.41,0,-.93, -.49],
     [1.79,-56,124,-20, .01,.96,.32, -.89,0,-.47, -.41],
-    [1.96,-59,128,6, .16,.84,.51, -1,.19,.01, .017],
-    [2.12,-51,132,26, .41,.69,.59, -.85,.52,.08, .52],
-    [2.32,-37,137,34, .81,.27,.55, -.37,.95,.02, .793],
-    [2.53,...end.toArray(),.89,-.19,.4,.16,.98,.1,.85]]
+    [1.96,-59,124,6, .16,.84,.51, -1,.19,.01, .017],
+    [2.12,-52,120,23, .44,.57,.64, -.81,.23,.51, .32],
+    [2.32,-41,114,26, .79,.26,.54, -.56,.367,.86, .73],
+    [2.53,...end.toArray(),...finalAxis.toArray(),...finalBed.toArray(),.858]]
   const [x,y,z,a,b,c,d,e,f,twist]=sample(keys,t)
   let rear=socket(0).applyQuaternion(q).add(p)
   const slide=fade(t,.718,.958),settle=fade(t,2.3,2.57)
@@ -1441,6 +1511,9 @@ function drawFromBack(t,endP,endQ){
   }
   // Left hand passes the rear handle to the right, then catches the forward one.
   const guide=grip(1,1.72,-10.63*fade(t,0.965,1.218),V(.98,-.24,-.88))
+  // Follow the brass end cap as the left palm slides past it.
+  const rim=(.144+.213*fade(t,1.211,1.15))*fade(t,1.076,1.11)*fade(t,1.32,1.28)
+  guide[0].addScaledVector(sideIn,rim)
   const frontHand=gripped(1,endP,endQ,0)
   const leftBack=[V(39.6,108.8,-14),xy(unit(.73,0,-.68),unit(.06,.987,-.02)),V(1,-.41,-.23)]
   const leftSide=[V(44.7,106,4.7),xy(unit(1,0,0),unit(.06,.97,.22)),V(1,-.38,-.24)]
@@ -1453,6 +1526,7 @@ function drawFromBack(t,endP,endQ){
     left=transition(guide,leftBack,fade(t,1.28,1.71))
     left=transition(left,leftSide,fade(t,1.645,1.899))
     left=transition(left,frontHand,fade(t,1.851,2.44))
+    left[0].z+=8.9*fade(t,1.88,2.149)*fade(t,2.378,2.166)
     left=transition(left,gripped(1,p,q,0),fade(t,2.337,2.558))
   }
   const rightSide=[V(-46,108,8),xy(unit(.956,0,-.29),unit(-.16,.99,-.17)),V(-1,-.33,-.04)]
@@ -1460,7 +1534,7 @@ function drawFromBack(t,endP,endQ){
   let right=transition(r,rightSide,fade(t,.39,.81))
   right=transition(right,around,fade(t,.754,1.041))
   const bend=sample([[1,-.83,-.66,.4],[1.31,-.53,-.8,.4],[1.56,-.48,-.69,.61],
-    [1.74,.06,-.64,.79],[1.89,.39,-.71,.53],[1.97,.43,-.76,.13],[2.08,.34,-.84,-.22],
+    [1.74,.06,-.64,.79],[1.89,.286,-.71,.53],[1.97,.148,-.76,.13],[2.08,.199,-.84,-.22],
     [2.24,.043,-.94,-.37],[2.44,-.27,-.77,-.49]],t)
   const load=grip(-1,twist,0,V(...bend))
   load[0].addScaledVector(V(-1,0,0).applyQuaternion(load[1]),7.3*fade(t,1.293,1.152))
@@ -1468,7 +1542,11 @@ function drawFromBack(t,endP,endQ){
   right[0].addScaledVector(lift,1-fade(t,.94,1.2))
   right[2].z-=.53*fade(t,.91,1.105)*fade(t,1.56,1.29)
   right[0].z+=8.5*fade(t,.96,1.11)*fade(t,1.236,1.14)
-  right=transition(right,gripped(0,p,q,0),fade(t,2.08,2.56))
+  if(t>2.08){
+    right=transition(right,gripped(0,p,q,0),fade(t,2.08,2.56))
+    // Pivot the palm around the handle while he rolls the bow down to his hip.
+    right[0]=rear.clone().sub(holdPoint(R.s).applyQuaternion(right[1]))
+  }
   reach(R,...right);reach(L,...left)
   return [p,q,fade(t,.702,.789)*fade(t,1.031,.905)+fade(t,2.411,2.558),fade(t,1.249,1.354)]
 }
@@ -1478,12 +1556,12 @@ function drawFromBack(t,endP,endQ){
 function stance(holding,t,brace,recoil,kick){
   const step=holding?(t>=drawTime?1:fade(t,1.45,2.13)):0
   const shift=holding?fade(t,.33,1.34)*fade(t,2.31,1.66):0
-  const delta=V(-3.09*shift+1.41*step+1.72*brace-2.41*recoil,-1.9*step-1.18*shift-1.51*brace-.54*kick,-.47*shift+.62*brace-1.5*recoil)
+  const delta=V(-3.09*shift+1.9*step+3.84*brace-4.45*recoil,-3.55*step-1.18*shift-3.89*brace-.76*kick,-.47*shift+2.24*brace-2.06*recoil)
   hips.position.addScaledVector(delta,.01);prop.position.addScaledVector(delta,.01)
   loop.rotation.x-=.197*step+.113*brace+.05*shift
   for(const {s,thigh,shin,foot} of limb){
     const aimFoot=base.get(foot).clone()
-    if(s>0)aimFoot.add(V(8.34*step,2.96*sin(PI*step),4.61*step))
+    if(s>0)aimFoot.add(V(13.36*step,5.22*sin(PI*step),9.68*step))
     const a=position(thigh),axis=aimFoot.clone().sub(a),h=axis.length()
     const A=shin.position.length()*100,B=foot.position.length()*100
     assert(h<=A+B+.0001,'stride')

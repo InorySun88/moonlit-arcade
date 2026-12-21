@@ -47,6 +47,7 @@ async function start(){
   stage.add(floor)
   const mixer=new T.AnimationMixer(model),actions=animations.map(clip=>mixer.clipAction(clip))
   const gun=model.getObjectByName('Ballista'),actor=model.children.filter(o=>o.isSkinnedMesh)
+  const hand=model.getObjectByName('right_hand')
   const nav=[...document.querySelectorAll('nav button')],poses=[...document.querySelectorAll('.poses button')]
   const seek=el('seek'),play=el('play'),spin=el('spin'),time=el('time')
   const still=location.hash==='#still'
@@ -66,12 +67,24 @@ async function start(){
     const a=T.MathUtils.smoothstep(sec,.62,1.56)*(1-T.MathUtils.smoothstep(sec,1.95,2.77))
     const b=T.MathUtils.smoothstep(sec,1.81,2.57)
     const frames=[
-      [107,233,-10,-8,166],[95,204,0,0,106],[94,210,9,17,227],
-      [107+25*a-13*b,233+52*a-23*b,-10-23*a+19*b,-8+25*b,179+47*a+48*b]]
+      [107,233,-10,-8,166],[95,204,0,0,106],[93,209,3,33,216],
+      [107+25*a-14*b,233+52*a-24*b,-10-23*a+13*b,-8+41*b,179+47*a+37*b]]
+    // Keep the centre of the palm in frame as it leaves the strap and rolls over the stock.
     const aim=mode===2||mode===3&&sec>2.19
+    let grip=mode===1?[100,54,-37,2,41]:[130,50,-5,20,56]
+    if(view===4&&mode>=2){
+      const p=hand.localToWorld(new T.Vector3(0,-.07,0)).multiplyScalar(100)
+      const swing=mode===3?1-T.MathUtils.smoothstep(sec,2.06,2.86):0
+      grip=[p.y+4,53+22*swing,p.x,p.z,67+24*swing]
+      if(track&&mode===3&&!turn){
+        const side=T.MathUtils.smoothstep(sec,.4,1.18)*(1-T.MathUtils.smoothstep(sec,2.53,3.34))
+        const back=T.MathUtils.smoothstep(sec,1.24,1.85)
+        yaw=-21-side*(67+65*back)
+        tilt=10-side*(29-15*back)
+      }
+    }
     const detail=[
-      [165,58,0,1,46],
-      aim?[134,57,-22,28,64]:mode===1?[100,54,-37,2,41]:[130,50,-5,20,56],
+      aim?[159,60,6,5,49]:[165,58,0,1,46],grip,
       [99,47,16,16,42]]
     let width
     ;[cy,size,cx,cz,width]=solo?[0,221,0,0,144]:view<3?frames[mode]:detail[view-3]
@@ -88,7 +101,7 @@ async function start(){
     if(solo){gun.position.set(0,0,0);gun.quaternion.identity();gun.scale.setScalar(1)}
     seek.value=sec
     time.value=sec.toFixed(2)+' / '+Number(seek.max).toFixed(2)
-    if(track&&mode===3&&!solo&&view<3)fit()
+    if(track&&mode===3&&!solo&&(view<3||view===4))fit()
   }
   function pause(value){
     playing=!value&&!solo
@@ -96,6 +109,7 @@ async function start(){
     play.setAttribute('aria-pressed',playing)
   }
   function rotation(value){
+    if(value&&view===4)track=false
     turn=value
     spin.setAttribute('aria-pressed',turn)
   }
@@ -122,7 +136,7 @@ async function start(){
     document.body.toggleAttribute('data-detail',i>2)
     nav.slice(0,6).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
     yaw=[0,-90,180,-12,mode===1?-72:-21,14][i]
-    tilt=i<3?0:4
+    tilt=i<3?0:i===4&&mode>=2?10:4
     fit();draw()
   }
   function select(next){
@@ -160,6 +174,7 @@ async function start(){
   canvas.onpointermove=e=>{
     const p=pts.get(e.pointerId)
     if(!p)return
+    if(view===4)track=false
     const dx=e.x-p.x,dy=e.y-p.y,L=pts.size===2?dist():0
     pts.set(e.pointerId,e)
     if(L)zoom(L/Math.max(dist(),1))

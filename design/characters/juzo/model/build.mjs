@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import {build} from './juzo.mjs'
 import {AnimationMixer,Vector3,LoopOnce,Matrix4} from '../../../../dist/vendor/three.js'
 process.chdir(import.meta.dirname)
-const {scene,paint,bones,animations,prop,arrow,limb,holdPoint,handles,gripDepth,bowSize,drawTime}=build()
+const {scene,paint,bones,animations,prop,arrow,limb,holdPoint,handles,gripDepth,bowSize,drawTime,settleTime,palmSeat,cradleFrame}=build()
 let triangles=0,vertices=0,draws=0,skinned=0
 scene.traverse(m=>{
   m.pivot=null // Three r169 scene nodes predate r187 pivot support.
@@ -44,7 +44,10 @@ const sole=scene.getObjectByName('Boots_Worn_sole')
 const hands=scene.children.filter(m=>m.isSkinnedMesh&&m.name.startsWith('Hands_')&&m.morphTargetDictionary)
 const cloth=scene.getObjectByName('Mantle_Peacock_twill')
 assert.equal(hands.length,6)
-let frames=0,drift=0,contact=0,handoff=0,minFloor=Infinity
+const fingers=scene.getObjectByName('Hands_Forearm_Grip_R')
+const onPalm=new Vector3(0,-.08,0)
+const onStock=onPalm.clone().applyQuaternion(cradleFrame()).addScaledVector(palmSeat,.01)
+let frames=0,drift=0,contact=0,wrapGap=0,handoff=0,minFloor=Infinity
 for(const clip of animations){
   const action=mixer.clipAction(clip).setLoop(LoopOnce).play()
   action.clampWhenFinished=true
@@ -56,12 +59,18 @@ for(const clip of animations){
     for(let i=0;i<sole.geometry.attributes.position.count;i++){
       minFloor=Math.min(minFloor,sole.getVertexPosition(i,point).y)
     }
+    const low=clip.name==='Ready'||volley&&t>=drawTime
+    const wrapped=clip.name==='Ready'||volley&&t>=settleTime
+    if(low){
+      assert(Math.abs(prop.position.y-bones[0].position.y-.125)<.06,'rail above or below belt at '+t)
+      assert(point.set(0,0,1).applyQuaternion(prop.quaternion).z>.54,'bow cant at '+t)
+    }
     for(const [i,{hand}] of limb.entries()){
       if(previous[i])assert(hand.quaternion.angleTo(previous[i])<.31,clip.name+' wrist discontinuity at '+t)
       previous[i]=hand.quaternion.clone()
-      if(clip.name==='Ready'||volley&&t>=drawTime){
-        const center=hand.localToWorld(holdPoint(limb[i].s).multiplyScalar(.01))
-        const grip=prop.localToWorld(point.set(0,handles[i],gripDepth).multiply(bowSize).multiplyScalar(.01))
+      if(i?low:wrapped){
+        const center=hand.localToWorld(i?holdPoint(limb[i].s).multiplyScalar(.01):onPalm.clone())
+        const grip=prop.localToWorld(i?point.set(0,handles[i],gripDepth).multiply(bowSize).multiplyScalar(.01):onStock.clone())
         drift=Math.max(drift,center.distanceTo(grip)*100)
       }
     }
@@ -75,22 +84,36 @@ for(const clip of animations){
     }
     if(volley&&t>drawTime+1.78)assert.equal(arrow.scale.y,0)
     if(volley&&t>drawTime+1.68&&t<drawTime+1.73)assert(arrow.position.y>1&&arrow.scale.y===1)
-    // Approximate the two grips by core cylinders and the handle mounts by
-    // inset boxes. Check all digit vertices and a sample of the moving mantle.
+    // Sample both handles, the raised end caps, rivets and bracket cores against
+    // all hand vertices and a sample of the moving mantle.
     inv.copy(prop.matrixWorld).invert()
-    let rearGap=Infinity
+    let rearGap=Infinity,thumb=Infinity,pads=Infinity
     for(const m of [...hands,cloth])for(let i=0;i<m.geometry.attributes.position.count;i+=m===cloth?9:1){
       m.getVertexPosition(i,point).applyMatrix4(inv).multiplyScalar(100).divide(bowSize)
       const {x,y,z}=point
+      // The thumb closes over one brass rim and the fingers curl around the
+      // opposite bevel. Check the animated skin, including the approach.
+      if(low&&m===fingers&&y>-40&&y<-11){
+        const w=7.30+.06*(-11-y)/41,d=Math.abs(x)
+        const wood=Math.max(d-w,Math.abs(z)-4.61,(d+Math.abs(z)-w-4.61+1.35)*Math.SQRT1_2)
+        const rim=Math.hypot(d-w+1.09,z-4.61)-.29
+        assert(Math.min(wood,rim)>-.02,'finger inside stock at '+t)
+        if(x<-5)thumb=Math.min(thumb,rim)
+        if(x>7&&z<3.5)pads=Math.min(pads,wood)
+      }
       if(Math.abs(x)>2.1||z>-4)continue
       for(const grip of handles){
         const h=Math.abs(y-grip)
-        const barrel=Math.min(1.63-Math.hypot(x,z-gripDepth),6.84-h)
+        const radial=Math.hypot(x,z-gripDepth)
+        const barrel=Math.min(1.63-radial,6.84-h)
+        const cap=Math.min(1.84-radial,.78-Math.abs(h-7.13))
+        const rivet=.73*(.39-Math.hypot(x,h-7.08,(z-gripDepth+1.78)/.73))
         const bracket=Math.min(1.47-Math.abs(x),1.37-Math.abs(h-7.62),4.38-Math.abs(z+9.1))
-        contact=Math.max(contact,barrel,bracket)
-        if(m!==cloth&&grip===handles[0])rearGap=Math.min(rearGap,-barrel,-bracket)
+        contact=Math.max(contact,barrel,bracket,cap,rivet)
+        if(m!==cloth&&grip===handles[0])rearGap=Math.min(rearGap,-barrel,-bracket,-cap,-rivet)
       }
     }
+    if(wrapped)wrapGap=Math.max(wrapGap,thumb,pads)
     // The left palm slides down the rear handle until the right takes the load.
     if(volley&&t>=.7&&t<=drawTime)handoff=Math.max(handoff,rearGap)
   }
@@ -98,9 +121,10 @@ for(const clip of animations){
 }
 assert(minFloor>=-1e-5&&minFloor<.001,'boot contact '+minFloor)
 assert(drift<.065,'two-handed grip drift '+drift)
+assert(wrapGap<.15,'loose right-hand cradle '+wrapGap)
 assert(handoff<.2,'lost contact during handoff '+handoff)
 assert(contact<.02,'contact beyond soft tissue tolerance '+contact)
-console.log('60 Hz:',frames,'samples, max two-hand drift', (drift*10).toFixed(3),'mm, grip core overlap',(contact*10).toFixed(2),'mm, rear grip gap',(handoff*10).toFixed(2),'mm.')
+console.log('60 Hz:',frames,'samples, max two-hand drift', (drift*10).toFixed(3),'mm, grip overlap',(contact*10).toFixed(2),'mm, right hand gap',(wrapGap*10).toFixed(2),'mm, rear grip gap',(handoff*10).toFixed(2),'mm.')
 scene.updateMatrixWorld(true)
 const stats={textures:new Set(paint.values()).size,triangles,vertices,skinned,joints:bones.length,draws,animations:animations.map(a=>a.name)}
 console.log(stats)

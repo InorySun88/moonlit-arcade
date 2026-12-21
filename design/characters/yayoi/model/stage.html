@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>弥生 · 逆砂 | 月蚀迷城</title>
+<style>
+:root{color-scheme:light;--ink:#30283f;--gold:#895734;--line:#b2a4a966;--ivory:#fffcf7eb}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 48% 37%,#fffdf9 0,#f3eff1 44%,#dcd7e1 100%);color:var(--ink);font:16px "Songti SC","Noto Serif CJK SC",serif}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}canvas:focus{outline:none}
+header,nav,aside,footer,#loading{position:absolute}
+header{left:4.5%;top:6%;pointer-events:none}
+small{font:12px Georgia,serif;letter-spacing:.21em;color:var(--gold)}
+h1{font-size:clamp(42px,5vw,82px);font-weight:500;margin:12px 0 4px;letter-spacing:.145em;line-height:1.17}
+em{font-size:16px;font-style:normal;letter-spacing:.2em;display:flex;align-items:center;gap:.6em}
+em:before{content:"";width:22px;height:1px;background:var(--gold)}
+nav,aside,footer,.pair{display:flex;gap:7px}
+nav{left:4.5%;top:55%;transform:translateY(-50%);flex-direction:column;gap:5px}
+button{color:inherit;background:var(--ivory);border:1px solid transparent;border-radius:2px;min-height:42px;padding:9px 16px;font:inherit;letter-spacing:.087em;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:hover:not([aria-pressed=true]){background:white;border-color:var(--gold)}button[aria-pressed=true]{background:var(--ink);color:#fff7ee}
+:focus-visible{outline:2px solid #a86834;outline-offset:2px}
+aside{right:4.5%;top:6%;flex-direction:column;align-items:stretch}
+.pair{border:1px solid var(--line);gap:0}
+.pair button{flex:1;white-space:nowrap}
+#demo{align-self:end;color:var(--gold);text-decoration:underline;text-underline-offset:4px;font-size:14px;padding:6px;background:#fffcf7ba}
+footer{bottom:4.7%;right:4.5%;flex-direction:column;width:248px}
+footer .tools{display:flex;gap:4px}
+.tools button{flex:1;font-size:15px;white-space:nowrap;padding:7px 12px}
+#timeline{width:100%;height:28px;margin:0;accent-color:#694556;cursor:pointer}
+.status{display:flex;justify-content:space-between;align-items:center}
+#time{font:13px Georgia,serif;color:var(--gold);font-variant-numeric:tabular-nums}
+#help{position:absolute;left:4.5%;bottom:5.3%;color:#6d5b69;font:13px system-ui,sans-serif;letter-spacing:.1em;pointer-events:none}
+#loading{top:45%;width:100%;text-align:center;pointer-events:none}
+@media(max-height:690px),(max-width:930px){
+header{top:4%;left:3%}small{font-size:10px;letter-spacing:.12em}h1{font-size:34px;margin:3px 0}em{font-size:12px}
+button,.tools button{min-height:37px;font-size:14px;padding:5px 9px}
+aside{top:4%;right:max(3%,env(safe-area-inset-right));gap:4px}
+footer{right:max(3%,env(safe-area-inset-right));bottom:max(4%,env(safe-area-inset-bottom));width:179px}
+nav{left:max(3%,env(safe-area-inset-left));top:auto;bottom:max(4%,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,1fr);transform:none}
+#help{display:none}.tools button{padding:5px 8px}#timeline{height:20px}
+}
+@media(max-aspect-ratio:4/5){
+header{top:2.5%}aside{top:2.5%}
+nav{grid-template-columns:repeat(4,1fr);left:5%;right:5%;bottom:calc(96px + env(safe-area-inset-bottom))}
+footer{left:5%;width:90%;bottom:calc(8px + env(safe-area-inset-bottom));gap:3px}
+#timeline{height:16px}
+}
+</style>
+<canvas aria-label="可拖动的弥生三维模型" tabindex="0"></canvas>
+<header><small>月蚀迷城　/　Y A Y O I</small><h1>弥生</h1><em>秘械星盘匠</em></header>
+<nav aria-label="镜头">
+<button>全身</button><button>侧面</button><button>背面</button><button>头肩</button><button>握持</button><button>星盘</button><button>裙摆</button><button>短靴</button>
+</nav>
+<aside>
+<div class="pair"><button id="armed">持杖</button><button id="bare">空手</button></div>
+<div class="pair"><button id="idle">待机</button><button id="tune">拨环校星</button></div>
+<a id="demo" hidden href="../demo.html">进入月弧中庭演武 ↗</a>
+</aside>
+<footer>
+<div class="status"><small id="label">逆砂</small><output id="time"></output></div>
+<input type="range" id="timeline" min="0" max="6.4" step="0.001" value="0" aria-label="动作时间">
+<div class="tools"><button id="play">播放</button><button id="slow" aria-pressed="false">半速</button><button id="spin" aria-pressed="false">旋转</button></div>
+</footer>
+<span id="help">拖动旋转　·　滚轮或双指缩放　·　右键平移</span>
+<div id="loading" role="status">正在载入弥生</div>
+<script id="data" type="application/octet-stream">GLB_DATA</script>
+<script>/* STUDIO */</script>
+</html>

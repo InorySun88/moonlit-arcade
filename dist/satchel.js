@@ -68,10 +68,11 @@ const row=(id,c,n='',right='',plan)=>{
   return '<div class="indexCard'+(mark?' schoolCard':'')+'" style="--tone:#'+tone.toString(16).padStart(6,'0')+'">'+
     '<img loading="lazy" decoding="async" src="'+face(c)+'" alt=""><div>'+mark+'<strong>'+html(c.heldName?'留影 · '+c.heldName:c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p>'+ruleLine(cardRule(c,plan))+origin+'</div>'+right+'</div>'
 }
-export const styleOptions=Object.entries(families).map(([family,name])=>{
+export const styleOptionsFor=only=>Object.entries(families).filter(([k])=>!only||k===only).map(([family,name])=>{
   const options=Object.entries(disciplines).filter(([,d])=>(d.family||'katana')===family)
   return '<optgroup label="'+name+'">'+options.map(([key,d])=>'<option value="'+key+'">'+name+' · '+html(d.name)+'</option>').join('')+'</optgroup>'
 }).join('')
+export const styleOptions=styleOptionsFor()
 const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的三个流派、换往其他武器的牌和至多一张对应的首领魂卡。卡库中的 × 数字表示已编入的张数。</p>'+
   '<p>点 ＋ 加入，点 − 移出。电脑上还可双击或在两栏间拖动，单击卡面固定详情。搜索支持用空格组合多个关键词。</p>'+
   '<p>各武器的草稿独立保留到本次游戏结束。试抽和演武场的「我的牌组」都使用草稿。保存牌组后，修改才会写入存档。</p>'+

@@ -8,7 +8,7 @@ import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {practice,opponents} from './practice.js'
 import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo,practiceGateHint} from './combos.js'
-import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
+import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
 
 // The quartermaster, the orchestra and the cellar each kept a different
 // account of the homecoming. Reuse the inscription's claim on revisits.
@@ -68,12 +68,14 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
   if(matchMedia('(any-pointer:coarse)').matches)$('tipLine').textContent='点敌人锁定 · 轻触看牌 · 再点或上滑出牌'
   let auto=false,speed=1,autoTimer,hoverTimer,noticeTimer,selection=-1,queued=null,drag=null
   const tip=$('tipLine').textContent
-  const open=createSatchel(trip,fieldUI,(family,draft)=>{
-    trip=practice(campaign.state,family,draft)
+  const open=createSatchel(trip,fieldUI,train)
+  function train(family,draft,actor){
+    const player=actor?G.newGame(crypto.getRandomValues(new Uint32Array(1))[0]||178,'all-cards'):campaign.state
+    trip=practice(player,family,draft,actor)
     s=trip.state
     oldSpeed=speed;speed=1
     begin()
-  })
+  }
   const picker=$('sparring'),match=$('match'),district=$('district')
   district.innerHTML=regions.filter(r=>opponents[r.id]?.length).map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')
   function rivals(){
@@ -292,8 +294,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const party=G.actorHP(s),total=G.actorMax(s)
     const detail=b.summon?'':G.combos.count(b),soul=G.forms.pending(s)
     const waiting=soul?'<div class="soulGate">'+html(G.forms.byBoss[soul.mantle].name+' · '+(G.forms.reason(b,soul)||'变身就绪'))+'</div>':''
-    const spirit=b.morph?.owner||b.summon?.id.slice(5),portrait=spirit?facePic(catalog.monsters[spirit]?.bossRules?likeness(spirit):illustration(spirit)):playerPic
-    $('duelist').innerHTML=portrait+'<div><div class="row"><strong>'+html(catalog.monsters[spirit]?.name||'银绫')+'</strong><em>Lv. '+(b.summon?s.bossGrowth[b.summon.id]?.level||1:s.lv)+'</em>'+tag('护盾',b.block)+'</div>'+
+    const spirit=b.morph?.owner||b.summon?.id.slice(5),portrait=spirit?facePic(catalog.monsters[spirit]?.bossRules?likeness(spirit):illustration(spirit)):trip.actor?facePic(trip.actor.portrait):playerPic
+    $('duelist').innerHTML=portrait+'<div><div class="row"><strong>'+html(catalog.monsters[spirit]?.name||trip.actor?.name||'银绫')+'</strong><em>Lv. '+(b.summon?s.bossGrowth[b.summon.id]?.level||1:s.lv)+'</em>'+tag('护盾',b.block)+'</div>'+
       hp('player',party,total)+'<div class="metas">'+(b.morph?'化身 · 攻击 +25% · 暴击 +10%':spirit?'召唤 · 剩余 '+b.summon.remaining+' 回合':html(families[b.arm])+(b.swaps?tag('换武',b.swaps):''))+effects(b)+'</div>'+
       waiting+(detail?'<div class="schoolTokens">'+html(detail)+'</div>':'')+
       (b.clones||[]).map((c,i)=>'<div class="mirrorAlly"><b>分身 '+(i+1)+'</b><span>'+c.hp+' / '+c.maxhp+(c.block?'　盾 '+c.block:'')+'</span><em>余 '+c.left+' 次</em></div>').join('')+'</div>'
@@ -376,7 +378,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const end=$('turnEnd'),box=$('resources'),heat=heatMeter(b)
     if(b.freePractice){
       end.classList.remove('lethal','threat')
-      box.innerHTML='<select aria-label="演武流派" id="stylePick">'+styleOptions+'</select>'+heat
+      box.innerHTML='<select aria-label="演武流派" id="stylePick">'+(trip.actor?styleOptionsFor(trip.actor.family):styleOptions)+'</select>'+heat
       $('stylePick').value=trip.style
       $('stylePick').onchange=e=>{
         if(duel.locked){e.target.value=trip.style;return}
@@ -389,7 +391,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
         chain()
         status()
       }
-      $('remedies').innerHTML=button('deal','流派试战','tryArt')+button('custom','我的牌组','tryArt')+button('watch','连招演示','tryArt')
+      $('remedies').innerHTML=button('deal','流派试战','tryArt')+(trip.actor?'':button('custom','我的牌组','tryArt'))+button('watch','连招演示','tryArt')
       const foe=b.enemies[0],shield=b.shieldTurn===b.turn
       const label=!shield&&foe.stage?.form?'对手出招':'结束回合'
       const detail=shield?(foe.violet?'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:b.mirrorPractice||b.sunPractice?'对手出招 · 散热':'散热 · 恢复生命'
@@ -738,7 +740,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
     const tagline=c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
       warning:'转 阶 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
-      intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':'银 绫'
+      intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
     }[c.kind])
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     if(c.kind==='warning'){
@@ -1085,7 +1087,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
   function command(code){
     if(!code||teaching())return
     const [type,value]=code.split(' ')
-    if(type==='exitPractice'&&trip.style){end();fieldUI();open('deck');return}
+    if(type==='exitPractice'&&trip.style){
+      const guest=trip.actor
+      end()
+      if(!guest){fieldUI();open('deck')}
+      return
+    }
     if(type==='opponents'&&trip.style)return opponentsMenu()
     if(type==='settings')return preferences()
     if(type==='sound')return sound().then(voice)
@@ -1228,5 +1235,5 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     else if(k==='KeyK'||k==='Tab')return false
     return true
   }
-  return {end,begin,fieldUI,walk,key,get speed(){return speed}}
+  return {end,begin,fieldUI,walk,key,demonstrate:actor=>train(actor.family,undefined,actor),get speed(){return speed}}
 }

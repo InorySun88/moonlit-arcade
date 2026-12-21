@@ -74,7 +74,7 @@ function mirrorBeats(c){
 }
 // Keep event order and per-hit damage. The engine may replace the battle on the last hit.
 const riseSpan=(form,seconds=1)=>form==='dying'?1.27*seconds+.37:.91*seconds
-export function cues(events,action,lord,actors){
+export function cues(events,action,lord,actors,guest){
   const clips=[]
   function add(kind,name,source,id,target){
     const c={kind,name,source,id,target,hits:[],falls:[],gains:[]}
@@ -91,6 +91,8 @@ export function cues(events,action,lord,actors){
       const d=catalog.cards[effect]||G.forms.skills[effect]
       c.id=effect
       choreography(c,d,catalog.arsenal.styles)
+      // 万灯 borrows attacks, never the other weapon or its grip.
+      if(guest&&c.family!==guest.family)guest.borrow(c)
       c.id=e.id
       if(e.effectId)c.label='复制 · '+d.name
       c.aspect=d?.aspect||d?.mantle
@@ -387,7 +389,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       }
       landing.copy(start);return
     }
-    const reach=({daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398})[c.family]
+    const reach=trip.actor?.reach||({daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398})[c.family]
     const radius=(victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0)+(reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
     landing.set(mark.x+side*radius,0,mark.z+Math.sqrt(1-side*side)*radius)
     if(c.form===5&&c.near)landing.copy(start)
@@ -507,7 +509,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function run(events,action){
     if(locked)return
-    queue=cues(events,action,lord,actors)
+    queue=cues(events,action,lord,actors,trip.actor)
     // A later stagger can also end during an enemy turn without a phase change.
     for(const e of s().battle?.enemies||[]){
       const a=actors.get(e.instanceId)
@@ -612,6 +614,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function close(){
     active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
+    trip.actor?.sheathe()
     trip=campaign
     hero.firstPerson(false)
     hero.root.visible=true
@@ -730,7 +733,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const reach=feet?.brace||0
     const load=(thrust?.84:clip.pierce?.48:drawCut?.414:clip.heavy?.237:clip.near?.107:.177)*wind+
       .38*dodge+(feet?.slip||0)-(clip.pierce?.149:clip.heavy?.077:.043)*reach
-    const sidestep=feet?.side||0
+    const sidestep=(feet?.side||0)*(trip.actor?.sideStep??1)
     model.position.copy(anchor)
     model.position.x+=sin(facing)*load-(finish||retained?.154*pivot:0)+cos(facing)*sidestep
     model.position.z+=cos(facing)*load-sin(facing)*sidestep
@@ -939,7 +942,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const pose={family:blade.family,motionPose,ward,wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath,feet:spring||stanceCast||retained||gather?{...feet,spring,pivot}:feet,thrust,ready,hold}
     if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
     hero.combat(clock,pose)
-    blade.pose(clock,drive,fall,sheath,pivot,motionPose,contactPoint)
+    if(trip.actor)trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
+    else blade.pose(clock,drive,fall,sheath,pivot,motionPose,contactPoint)
     if(clones.size&&clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
     // Follow the head of a descending blow to the floor, after the body hit.
     if(clip.slam&&(blade.end.y<.41||age>clip.slam.at+.117)){
@@ -1035,6 +1039,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       target.set(home-.84+.13*narrow,1.79+.48*narrow+.38*entry,0)
       if(distance)pos.sub(target).multiplyScalar(1+.055*(distance.valueAsNumber-1.62)).add(target)
       camera.fov=61+max(0,1/r-1)*8+3*entry
+    }else if(trip.actor&&count===1&&!lord){
+      // Stay inside the ring of columns. Keep the draw and the two knife hands in profile.
+      const approach=drift*clamp((basePoint.z-anchor.z)/2.8)
+      pos.set(home+3.25,1.4+.41*approach,-.23+1.36*approach)
+      target.set(home-.12,.86+.36*model.position.y,.37-1.44*approach)
+      camera.fov=Math.atan(max(.485-.058*approach+.054*model.position.y,.724/r))*360/PI
+      if(distance)camera.fov+=3*(distance.valueAsNumber-1.62)
     }else{
       // Apply the follow preference with a smaller range so both sides stay in the frame.
       const high=strike&&(clip.vault||clip.dive||clip.heavy||motionPose?.raised||clip.arcs.some(([,y])=>Math.abs(y)>1))
@@ -1085,7 +1096,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }else if(cutIn){
       const who=morph||contract?echo.root:source?.root||model
       if(isMe&&!contract&&!morph){
-        hero.head.getWorldPosition(focus)
+        ;(trip.actor?.head||hero.head).getWorldPosition(focus)
         focus.y+=.068
         dir.set(.75+q*.141,.142,.801-q*.119).normalize()
       }else if(who===source?.root&&source.lordScale){

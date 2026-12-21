@@ -53,6 +53,10 @@ h1{font:500 clamp(4.5rem,min(8.55vw,14.3vh),10.8rem)/.925 var(--display);letter-
 #campaignModes a{padding:.48rem .8rem;color:#e9dbc4;text-decoration:none;font-size:.88rem;line-height:1.1}
 #campaignModes a[aria-current=true]{background:#5b342e;color:#ffe7bb;box-shadow:inset 0 0 0 1px #cba57588}
 #campaignModes a:hover,#campaignModes a:focus-visible{color:#fff6de;outline:1px solid var(--gold)}
+#akariDemo{display:inline-flex;vertical-align:middle;align-items:center;gap:.4em;margin-left:.6rem;pointer-events:auto;background:linear-gradient(110deg,#56192bd9,#27121de6);border:1px solid #d7a57493;color:#ffdeb3;padding:.45rem .8rem;font-size:.88rem;letter-spacing:.05em}
+#akariDemo svg{width:1.2rem;height:1.2rem;color:#f0c080}
+#akariDemo:hover,#tourTools button:hover{border-color:var(--gold);color:#fff9eb}
+#campaignModes{vertical-align:middle}
 #campaignModeDetail{margin:.42rem 0 .78rem;font-size:.76rem;color:#f0e0c4;text-shadow:0 2px 5px #000}
 .actions{gap:clamp(24px,2.1vw,40px);margin-left:.24rem;pointer-events:auto}
 .primary,#fly,#restart{font:500 clamp(.89rem,1.09vw,1.07rem) var(--display);letter-spacing:.089em;white-space:nowrap}
@@ -387,8 +391,15 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #mapMode{display:flex;align-items:center;gap:.55rem;width:fit-content;color:#f6d59c;margin:0 0 .75rem;font-size:.88rem;cursor:pointer}
 #direct{width:1.1rem;height:1.1rem;margin:0;accent-color:#ae3c51}
 #direct:disabled{display:none}
-#leaveTour{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem;z-index:3}
-body.quiet #leaveTour,body[data-view=tour] :is(#up,#down){display:none}
+#tourTools{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);display:flex;gap:.4rem;z-index:3}
+#tourTools button{padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem}
+#tourTools #demoFight{background:linear-gradient(115deg,#75182d,#421621);border-color:#d8a772;color:#fff2d5}
+body:is(.quiet,.fighting,:not([data-view=tour])) #tourTools,body[data-view=tour] :is(#up,#down){display:none}
+@media (max-height:540px),(max-width:580px){
+  #tourTools{top:calc(3rem + max(4dvh,env(safe-area-inset-top)));gap:.25rem}
+  #tourTools button{font-size:.77rem;min-height:34px;padding:.52em .75em}
+  #akariDemo{margin-left:.27rem;padding:.45rem .5rem}
+}
 
 /* Native modal sits above the current game/menu without replacing it. */
 #phoneRotation{inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:max(1.5rem,env(safe-area-inset-top)) max(1.5rem,var(--cutout)) max(1.5rem,var(--home));background:#0b1320;text-align:center;touch-action:manipulation;overflow:auto}

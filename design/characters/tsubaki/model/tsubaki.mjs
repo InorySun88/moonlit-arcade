@@ -35,7 +35,7 @@ function returnKeys(){
   return times
 }
 
-function motions(joints){
+function motions(joints,field){
   const driven=[...bones,...joints],lids=[],cup=[]
   scene.traverse(m=>{
     if(m.morphTargetDictionary?.Blink!==undefined)lids.push(m)
@@ -73,19 +73,20 @@ function motions(joints){
       move?fade(t,.259,.54)*fade(t,6.64,5.82)*(.32+.68*fade(t,4.18,3.82)):0)))
     return new T.AnimationClip(move?'Return':'Idle',duration,tracks)
   }
-  const clips=[clip(false),clip(true)]
+  const clips=[clip(false)]
+  if(!field)clips.push(clip(true))
   bend(joints,pose(),0)
   return clips
 }
-export function build(){
+export function build({field=false}={}){
   portrait()
   costume()
   hands()
   handle()
   assemble()
-  saveSculta()
-  const joints=strandRig()
-  const animations=motions(joints)
+  if(!field)saveSculta()
+  const joints=strandRig(field)
+  const animations=motions(joints,field)
   scene.updateMatrixWorld(true)
   return {scene,bones,paint,animations}
 }

@@ -68,7 +68,8 @@ const row=(id,c,n='',right='',plan)=>{
   return '<div class="indexCard'+(mark?' schoolCard':'')+'" style="--tone:#'+tone.toString(16).padStart(6,'0')+'">'+
     '<img loading="lazy" decoding="async" src="'+face(c)+'" alt=""><div>'+mark+'<strong>'+html(c.heldName?'留影 · '+c.heldName:c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p>'+ruleLine(cardRule(c,plan))+origin+'</div>'+right+'</div>'
 }
-export const styleOptions=Object.entries(families).map(([family,name])=>{
+export const styleOptions=only=>Object.entries(families).map(([family,name])=>{
+  if(only&&only!==family)return ''
   const options=Object.entries(disciplines).filter(([,d])=>(d.family||'katana')===family)
   return '<optgroup label="'+name+'">'+options.map(([key,d])=>'<option value="'+key+'">'+name+' · '+html(d.name)+'</option>').join('')+'</optgroup>'
 }).join('')

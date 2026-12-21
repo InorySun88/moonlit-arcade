@@ -249,7 +249,7 @@ function readyToDefer(node){
 }
 export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide}){
   let trip=campaign
-  const blade=regalia(hero.grip,hero.offhand,scene),fx=magic(scene,blade),shadow=contact()
+  const blade=hero.weapon??regalia(hero.grip,hero.offhand,scene),fx=magic(scene,blade),shadow=contact()
   const party=mirrorParty(scene,hero,blade),clones=new Set()
   scene.add(shadow);shadow.visible=false
   const selector=new T.Group()
@@ -388,7 +388,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       landing.copy(start);return
     }
     const reach=({daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398})[c.family]
-    const radius=(victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0)+(reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
+    const radius=(victim.lordScale?(victim.sealed?1.81:.94):lord?.154:0)+(hero.weapon?.reach||reach||(c.form===4||c.form===5?1.29:c.form===2?1.54:c.form===3?1.748:1.607))
     landing.set(mark.x+side*radius,0,mark.z+Math.sqrt(1-side*side)*radius)
     if(c.form===5&&c.near)landing.copy(start)
   }
@@ -595,6 +595,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     equip(trip.style)
     hero.root.visible=shadow.visible=fx.effects.visible=true
     basePoint.copy(heroPoint);basePoint.x+=home
+    if(hero.weapon)basePoint.z+=Math.max(0,hero.weapon.reach-3)
     if(trip.current().type==='主Boss')basePoint.x-=1.41
     hero.root.position.copy(basePoint);anchor.copy(basePoint)
     retreat=stance=0;poise=null
@@ -1013,6 +1014,15 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       pos.set(home-1,1.44,4.12+2.12*high)
       target.set(home-1,1.3+.57*high,foe.home.z+.2)
       camera.fov=Math.atan(max(.389,.5/r))*360/PI
+    }else if(hero.guest&&!pov&&count===1&&!giant){
+      // Frame the two actors side-on, leaving the lower quarter clear for the hand.
+      const high=max(model.position.y,highestLift*.6),windup=arc?flourish(age,0,firstAt*.41,firstAt*.84,firstAt+.12):0
+      const spread=drift?windup*(spin?.171:.067)+.099*high:.237
+      const across=drift?.63+(spin?.48:.085)*windup:1.11
+      target.lerpVectors(model.position,foe.home,.49-(spin?.124*windup:0))
+      target.y=.79+.58*high+.16*windup
+      pos.copy(target).add(V(5.21,1.03,1.27))
+      camera.fov=Math.atan(max(.361+spread,across/r))*360/PI
     }else if(pov){
       const fov=Math.atan(min(base,1.29))*360/PI
       const shift=enemy?(heading?.x-home||0)*lunge:dx*min(1,charge*3.2)
@@ -1033,8 +1043,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const entry=drift*intro
       pos.set(home+3.18-1.76*narrow-.39*entry,.971-.31*entry,6.96+1.26*narrow-.71*entry)
       target.set(home-.84+.13*narrow,1.79+.48*narrow+.38*entry,0)
-      if(distance)pos.sub(target).multiplyScalar(1+.055*(distance.valueAsNumber-1.62)).add(target)
       camera.fov=61+max(0,1/r-1)*8+3*entry
+      if(hero.guest){
+        // Frame the returning whip independently of the field zoom.
+        pos.sub(target).multiplyScalar(1.11).add(target)
+        camera.fov=max(camera.fov,Math.atan(1.08/r)*360/PI)
+      }else if(distance)pos.sub(target).multiplyScalar(1+.055*(distance.valueAsNumber-1.62)).add(target)
     }else{
       // Apply the follow preference with a smaller range so both sides stay in the frame.
       const high=strike&&(clip.vault||clip.dive||clip.heavy||motionPose?.raised||clip.arcs.some(([,y])=>Math.abs(y)>1))

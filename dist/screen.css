@@ -53,6 +53,8 @@ h1{font:500 clamp(4.5rem,min(8.55vw,14.3vh),10.8rem)/.925 var(--display);letter-
 #campaignModes a{padding:.48rem .8rem;color:#e9dbc4;text-decoration:none;font-size:.88rem;line-height:1.1}
 #campaignModes a[aria-current=true]{background:#5b342e;color:#ffe7bb;box-shadow:inset 0 0 0 1px #cba57588}
 #campaignModes a:hover,#campaignModes a:focus-visible{color:#fff6de;outline:1px solid var(--gold)}
+#guestDemo{display:inline-block;pointer-events:auto;margin-left:.65rem;padding:.62rem .8rem;font-size:.88rem;line-height:1.1;color:#ffeada;border:1px solid #e9b39a9e;background:#481d2cdc;text-decoration:none}
+#guestDemo:hover,#guestDemo:focus-visible,#guestPractice:hover{color:white;outline:1px solid var(--gold)}
 #campaignModeDetail{margin:.42rem 0 .78rem;font-size:.76rem;color:#f0e0c4;text-shadow:0 2px 5px #000}
 .actions{gap:clamp(24px,2.1vw,40px);margin-left:.24rem;pointer-events:auto}
 .primary,#fly,#restart{font:500 clamp(.89rem,1.09vw,1.07rem) var(--display);letter-spacing:.089em;white-space:nowrap}
@@ -387,8 +389,10 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #mapMode{display:flex;align-items:center;gap:.55rem;width:fit-content;color:#f6d59c;margin:0 0 .75rem;font-size:.88rem;cursor:pointer}
 #direct{width:1.1rem;height:1.1rem;margin:0;accent-color:#ae3c51}
 #direct:disabled{display:none}
-#leaveTour{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem;z-index:3}
-body.quiet #leaveTour,body[data-view=tour] :is(#up,#down){display:none}
+#tourActions{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);z-index:3;display:flex;gap:.45rem}
+#tourActions button{padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem}
+#tourActions #guestPractice{background:#571d30ed;color:#fff0da}
+body:is(.quiet,.fighting,:not([data-view=tour])) #tourActions,body[data-view=tour] :is(#up,#down){display:none}
 
 /* Native modal sits above the current game/menu without replacing it. */
 #phoneRotation{inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:max(1.5rem,env(safe-area-inset-top)) max(1.5rem,var(--cutout)) max(1.5rem,var(--home));background:#0b1320;text-align:center;touch-action:manipulation;overflow:auto}

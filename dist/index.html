@@ -77,6 +77,7 @@
     <a id="modeAll" href="./" aria-current="true">全卡档</a>
     <a id="modeChallenge" href="?mode=challenge">闯关档</a>
   </nav>
+  <a id="guestDemo" href="?demo=tsubaki">椿 · 长鞭试演</a>
   <p id="campaignModeDetail" role="status"></p>
   <div class="actions">
     <button id="play" class="primary" aria-describedby="campaignModeDetail"><span class="gem"></span><span>Enter as Yinling</span></button>
@@ -96,7 +97,10 @@
   <button class="circle" id="portrait" aria-label="Portrait / Full figure / Follow (P)"><svg><use href="#eye"/></svg></button>
   <button class="circle" id="fire" aria-label="Lantern (F)" aria-pressed="false"><svg><use href="#lamp"/></svg></button>
 </div>
-<button id="leaveTour" hidden>结束参观</button>
+<div id="tourActions">
+  <button id="guestPractice" hidden>返棘 · 试招</button>
+  <button id="leaveTour" hidden>结束参观</button>
+</div>
 <div id="toast" role="status"></div>
 <div id="screenNotice" role="status" hidden><span></span> <a href="./" target="_blank" rel="noopener" hidden></a></div>
 <audio id="bgm" preload="none"></audio>

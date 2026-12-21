@@ -117,7 +117,7 @@ export function stations(points){
 export const radius=s=>1.083-.593*s-.362*fade(s,.947,1)
 export const tipStart=.954
 const cord=material('Eight_plait',0xffffff,.418,.054,null,true)
-export function strandRig(){
+export function strandRig(field=false){
   const base=new T.Bone()
   base.name='KaeritogeCurve'
   scene.add(base)
@@ -134,7 +134,7 @@ export function strandRig(){
   // Four spirals each way. At every crossing the two plaits take opposite
   // radial offsets. The last 17 cm narrow into a separate ivory fall.
   for(const side of [-1,1]){
-    for(let j=0;j<4;j++)strips.push(grid(6,860,(u,v)=>{
+    for(let j=0;j<4;j++)strips.push(grid(field?3:6,field?3*count:860,(u,v)=>{
       const s=tipStart*v,spin=lashLength*s*(.193+.052*s)
       const a=(j+side*spin+(u-.5)*.965)*PI*.5
       const crossing=cos(tau*spin)*side,k=sin(PI*u)**.62
@@ -143,7 +143,7 @@ export function strandRig(){
       return [r*sin(a),s*lashLength,r*cos(a),u,v,c*.332,c*.028,c*.059]
     },false,false))
   }
-  strips.push(grid(18,420,(u,s)=>{
+  strips.push(grid(field?12:18,field?2*count:420,(u,s)=>{
     const r=radius(s)*lerp(.869,1,fade(s,.946,tipStart)),ivory=fade(s,.951,.956)
     return [r*sin(tau*u),s*lashLength,r*cos(tau*u),u,s,lerp(.083,1,ivory),lerp(.007,.813,ivory),lerp(.019,.64,ivory)]
   },true))

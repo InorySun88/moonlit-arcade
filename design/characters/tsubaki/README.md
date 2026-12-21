@@ -8,6 +8,22 @@
 
 ![椿持鞭正面、右侧面、背面，取自三维模型](review/turnaround.jpg)
 
+## 游戏内试演
+
+标题页的「椿 · 长鞭试演」可直接进入，也支持地址参数 `?demo=tsubaki`。全卡档和闯关档共用这个独立场地。试演不读取或写入冒险存档，不触发开场剧情、任务和随机遇敌。退出后回到原模式的标题页。
+
+| 操作 | 键鼠 | 触屏 |
+| --- | --- | --- |
+| 移动和切换走跑 | WASD、Shift | 左侧摇杆、疾跑键 |
+| 查看人物 | P 切换特写、全身与跟随 | 眼睛按钮 |
+| 进入演武场 | E 或「返棘 · 试招」 | 「返棘 · 试招」 |
+| 切换流派与出招 | 左下选流派，数字 1–9 出招 | 左下选流派，点牌查看，再点或上滑出招 |
+| 返回场地 | 「退出演武」 | 「退出演武」 |
+
+默认使用回环流，另有荆棘流和惊雷流，每流派九招。动作跟随游戏原有的技能和命中时机，椿用右手引出鞭身，左掌放圈、避让、接回余长。换敌和重置试招只作用于当前演武。
+
+[走跑与落脚](review/field.jpg)　·　[三流派动作](review/whip-schools.jpg)　·　[沉沙接潮汐](review/coil-chain.jpg)　·　[手机横屏触控](review/guest-mobile.jpg)
+
 ## 造型与握持
 
 [胸廓、锁骨与交襟近景](review/bodice.jpg)　·　[获批原画](tsubaki-front.png)　·　[交领绒衣结构](studies/c01-bodice.png)
@@ -32,7 +48,7 @@
 
 [空手三视图](review/unarmed.jpg)　·　[松指与落脚](review/hands.jpg)　·　[发髻、闭眼、皮扣与靴底](review/details.jpg)　·　[桌面](review/desktop.png)　·　[手机横屏](review/mobile-landscape.png)
 
-[模型源码、依赖与验收记录](model/README.md)包含可重建的 [Sculta 硬件](model/Tsubaki.sculta)、带双蒙皮和两段动画的 [Tsubaki.glb](model/Tsubaki.glb) 及离线查看器的构建方式。全套资产独立于游戏运行目录。回环流只作为收放节奏和造型参考。
+[模型源码、依赖与验收记录](model/README.md)包含可重建的 [Sculta 硬件](model/Tsubaki.sculta)、带双蒙皮和两段动画的 [Tsubaki.glb](model/Tsubaki.glb)、离线查看器与游戏试演用的精简模型。走跑和试招动作由游戏实时驱动，离线版仍预览待机和「一圈归掌」。
 
 ## 设定图
 

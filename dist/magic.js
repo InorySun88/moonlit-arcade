@@ -518,7 +518,7 @@ export function magic(scene,blade){
     const scale=(twin?1.84:blade.family==='hammer'?2.19:blade.family==='whip'?1.06:1.43)*(g?.eyeView?.795:g?.ultimate?1.17:1)
     if(g?.eyeView)bladeOn*=.72
     trail(ribbon,path,blade,dt,(!twin||paired||Math.abs(g.beat)<.125)?bladeOn:0,color,scale)
-    trail(leftRibbon,leftPath,blade.second,dt,twin&&(paired||Math.abs(g.offBeat)<.124)?bladeOn:0,0xffcf8c,scale)
+    if(blade.second)trail(leftRibbon,leftPath,blade.second,dt,twin&&(paired||Math.abs(g.offBeat)<.124)?bladeOn:0,0xffcf8c,scale)
   }
   function trail(ribbon,path,blade,dt,bladeOn,color,scale){
     // Resample the two moving edges so hit-stop frames don't replace the whole arc.

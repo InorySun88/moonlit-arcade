@@ -38,6 +38,7 @@ const json=async name=>{
   return res.json()
 }
 const params=new URLSearchParams(location.search)
+const demo=params.get('demo')==='tsubaki'
 const mode=params.get('mode')==='challenge'?'challenge':'all-cards'
 let cn=params.get('lang')!=='en'
 const txt=(en,zh)=>cn?zh:en
@@ -128,13 +129,14 @@ async function boot(){
     atmosphere(layer,map,world,U)
     lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
-  const hero=createYinling(tex,kit)
+  const hero=demo?await import('./tsubaki.js').then(m=>m.tsubaki()):createYinling(tex,kit)
   const blessing=prayerLight(scene)
   const player=V()
   let storage
-  try{storage=window.localStorage}catch{}
+  // The guest tour has no campaign storage, even when opened from a challenge title.
+  if(!demo)try{storage=window.localStorage}catch{}
   const saveKey=saveSlot(mode)
-  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,mode)
+  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,demo?'all-cards':mode)
   addEventListener('storage',e=>{
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })
@@ -280,7 +282,7 @@ async function boot(){
   function locationText(short=compactHUD()){
     const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
     const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
-    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
+    caption('modeLabel',demo?txt('Tsubaki · No save','椿 · 试演不存档'):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(short){
@@ -324,6 +326,7 @@ async function boot(){
         txt('Full card library · separate save','完整卡库 · 独立存档'))
   }
   function title(){
+    if(demo)return location.replace(campaignURL(mode))
     persist()
     tour=null
     $('leaveTour').hidden=true
@@ -888,7 +891,7 @@ async function boot(){
         player.z> -800?.42*fade(31.36-player.y,0,22.4):0)
     }
     audio.water(water)
-    const post=map===origin&&view!=='title'&&!duel.active&&!ride&&!vista?fujinoPost(map,trip.state):null
+    const post=!demo&&map===origin&&view!=='title'&&!duel.active&&!ride&&!vista?fujinoPost(map,trip.state):null
     guideNPC.update(post?.id===currentRoom?post:null,!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
@@ -1012,7 +1015,8 @@ async function boot(){
     conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar})
     talk.onclick=()=>{if(view==='walk'&&!tour&&!talk.hidden&&!paused())conversation()}
     story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    play=createPlay({trip,duel,camera,guest:hero.guest,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    if(demo)$('guestPractice').onclick=()=>play.spar(hero.guest.family)
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -1025,7 +1029,12 @@ async function boot(){
       document.documentElement.lang=cn?'zh-CN':'en'
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
-      caption('leaveTour',txt('End tour','结束参观'))
+      const link=new URL(campaignURL(mode),location.href)
+      link.searchParams.set('demo','tsubaki')
+      $('guestDemo').href=link.href
+      caption('guestDemo',txt('Tsubaki · Whip demo','椿 · 长鞭试演'))
+      caption('guestPractice',txt('Whip practice','返棘 · 试招')+(touch?'':' (E)'))
+      caption('leaveTour',demo?txt('End demo','退出试演'):txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
       caption('language',txt('中文','EN'))
       cover()
@@ -1414,7 +1423,8 @@ async function boot(){
       }
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
-      if(view==='walk'&&!tour&&play.key(e)){e.preventDefault();return}
+      if(view==='walk'&&(!tour||duel.active)&&play.key(e)){e.preventDefault();return}
+      if(demo&&tour&&!duel.active&&!e.repeat&&e.code==='KeyE'){$('guestPractice').click();return}
       if(e.code==='KeyT'&&!e.repeat&&!talk.hidden){talk.click();return}
       if(duel.active&&e.code!=='KeyK')return
       if(e.code==='Escape'){e.preventDefault();open(prefs);return}
@@ -1506,7 +1516,15 @@ async function boot(){
       $('landmarks').querySelector('[aria-controls=survey]')?.click()
     }
   }
-  title()
+  if(demo){
+    tour={title:true}
+    $('leaveTour').hidden=$('guestPractice').hidden=false
+    player.copy(birth)
+    heading=PI;yaw=-PI;pitch=-.025
+    portrait='figure';portraitDistance=3.57;shoulder=0
+    setDistance(3.6,false)
+    setView('walk')
+  }else title()
   draw(0)
   load.value=100
   body.classList.add('ready')

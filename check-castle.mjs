@@ -243,7 +243,7 @@ function explore(map,kit){
   // Steer as the HUD does. It turns on entering a tile, before its centre.
   if(map.curtain||map.avenuePlan){
     const w=map.curtain,gates=w?[w.royal,w.outer,w.tree]:map.avenuePlan.seals.slice(0,2)
-    if(w)w.clock.open=true
+    if(w)w.winch.open=w.breach.open=w.clock.open=true
     const boss=map.curtain?map.zones.get(43).cells[0]:map.zones.get(44).center
     for(let mask=0;mask<1<<gates.length;mask++){
       gates.forEach((gate,i)=>gate.open=!!(mask&(1<<i)))
@@ -266,6 +266,7 @@ function explore(map,kit){
     for(const g of map.curtain.seals)g.open=true
     assert.equal(walkRooms(map),map.tiles.size-map.curtain.ladders.length)
     for(const g of map.curtain.seals)g.open=false
+    map.curtain.winch.open=map.curtain.breach.open=false
   }
   if(map.area.id===1){
     checkViews(map,scene,castle)

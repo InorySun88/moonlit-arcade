@@ -33,10 +33,14 @@ function drive(tape,index,extended){
     counts.wins++
     pack()
   }
+  function dialogue(){
+    for(let i=0;story.open&&i<4&&['post','gate'].includes(story.dataset.shot);i++)story.querySelector('.advance').click()
+  }
   function tick(){
     ok(!sprint&&!direct.checked&&!chart.open&&!tour&&view==='walk'&&!paused(),'Invalid walk')
     const a=player.clone()
     draw(1/16)
+    dialogue()
     counts.frames++
     if(s.battle||duel.active)fight()
     ok(!j.error,j.error)
@@ -111,10 +115,13 @@ function drive(tape,index,extended){
         index++
         reload=true
         break
+      }else if(cmd==='offer'){
+        ok(j.offer('fujino',a).ok,'Missing seal')
       }else if(cmd==='interact'){
         const before=s.items.length
         if(a||j.prompt()){
           click('interact')
+          dialogue()
           if(b!=null)ok(ride?.landing?.id===b,'Wrong ladder')
           flush()
           if(b!=null){ok(s.node===b,'Wrong landing');counts.ladders++}

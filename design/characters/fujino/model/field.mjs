@@ -1,4 +1,4 @@
-// Bake the armed idle for the field using the same rig, materials and Sculta parts as the viewer.
+// No arguments bakes Fujino. Pass the Juzo model directory to bake his three field clips.
 // The game already ships Three's ObjectLoader. Only this offline build needs the mesh simplifier.
 import fs from 'node:fs'
 import os from 'node:os'
@@ -6,21 +6,31 @@ import path from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {gzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
-import {MeshoptSimplifier as reduce} from 'three/addons/libs/meshopt_simplifier.module.js'
+import {createRequire} from 'node:module'
 import * as T from '../../../../dist/vendor/three.js'
 import {join} from '../../../../dist/geometry.js'
-import {build} from './fujino.mjs'
 
-process.chdir(import.meta.dirname)
+const juzo=!!process.argv[2],id=juzo?'juzo':'fujino'
+const dir=juzo?path.resolve(process.argv[2]):import.meta.dirname
+const model=path.join(dir,id+'.mjs')
+const {build}=await import(model)
+const {MeshoptSimplifier:reduce}=await import(createRequire(model).resolve('three/addons/libs/meshopt_simplifier.module.js'))
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),id+'-field-'))
+process.chdir(juzo?temp:dir)
 await reduce.ready
 const {scene,animations,paint}=build({writeMetal:false})
-scene.animations=[animations[0].optimize()]
+scene.animations=juzo?[animations[0],animations[3],animations[1]]:[animations[0].optimize()]
+if(juzo){
+  assert.deepEqual(scene.animations.map(a=>a.name),['Carry','Volley','Unarmed'])
+  fs.unlinkSync('Juzo.sculta')
+  process.chdir(dir)
+}
 const batches=new Map()
 let triangles=0,draws=0
 scene.traverse(mesh=>{
   if(!mesh.isMesh)return
   const g=mesh.geometry,{position,normal}=g.attributes
-  const fraction=mesh.name.startsWith('Portrait')?.38:mesh.isSkinnedMesh?.135:.17
+  const fraction=mesh.name.startsWith('Portrait')?.38:juzo?(mesh.isSkinnedMesh?.108:.144):mesh.isSkinnedMesh?.135:.17
   const target=Math.min(g.index.count,3*Math.max(24,Math.round(g.index.count*fraction/3)))
   const [indices]=reduce.simplifyWithAttributes(g.index.array,position.array,3,normal.array,3,
     [.006,.006,.006],null,target,.012,['Permissive'])
@@ -74,15 +84,16 @@ for(const geo of json.geometries){
   }
   for(const a of morphAttributes?.position||[])a.array=a.array.map(x=>Math.round(x*10000)/10000)
 }
-const temp=fs.mkdtempSync(path.join(os.tmpdir(),'fujino-field-'))
 for(const [name,map] of images){
-  const input=(['hair','face','brocade'].includes(name)?'':'../studies/')+name+'.png'
+  const study=juzo?/^[ac]\d\d-/.test(name):!['hair','face','brocade'].includes(name)
+  const input=(study?'../studies/':'')+name+'.png'
   const jpg=path.join(temp,name+'.jpg')
-  execFileSync('/usr/bin/sips',['-Z',name==='face'?'896':'512','-s','format','jpeg','-s','formatOptions','86',input,'--out',jpg])
+  const size=name==='face'?'896':!juzo?'512':['materials','textiles','walnut'].includes(name)?'640':'384'
+  execFileSync('/usr/bin/sips',['-Z',size,'-s','format','jpeg','-s','formatOptions','86',input,'--out',jpg])
   json.images.find(i=>i.uuid===map.source.uuid).url='data:image/jpeg;base64,'+fs.readFileSync(jpg,'base64')
   fs.unlinkSync(jpg)
 }
 fs.rmdirSync(temp)
 const bytes=gzipSync(JSON.stringify(json),{level:9})
-fs.writeFileSync('../../../../dist/art/awakening/fujino.bin',bytes)
+fs.writeFileSync(path.resolve(import.meta.dirname,'../../../../dist/art/awakening',id+'.bin'),bytes)
 console.log({triangles,draws,textures:images.size,bytes:bytes.length})

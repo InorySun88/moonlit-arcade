@@ -4,6 +4,10 @@ import {readFileSync} from 'node:fs'
 import {buildMap} from './dist/area.js'
 import {crossed,fujinoPost,wallDirections,wallTarget} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
+import {beginWalk} from './check-wall.mjs'
+import {altarPages,altarPageIndex} from './dist/altar-story.js'
+import {Group} from './dist/vendor/three.js'
+import {juzo} from './dist/juzo.js'
 
 const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
@@ -11,6 +15,64 @@ const {createJourney,saveSlot}=await import('./dist/rpg.js')
 const {fujinoAdvice}=await import('./dist/awakening.js')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
 const en=(en,zh)=>en,zh=(en,zh)=>zh,point=t=>({x:t.x,y:t.h,z:t.z})
+// Build a real post-breach save: walk the live edges and let the campaign
+// award the guard receipt, finish Fujino's dialogue and open the wall on impact.
+function approachWinePostern(j){
+  const {map,state:s}=j,w=map.curtain,p={...beginWalk(j)}
+  let time=0
+  j.enter(p,0)
+  function reach(goal){
+    const way=wallDirections(map,goal)
+    let at=map.at(p.x,p.z,p.y)
+    assert(way.has(at),'no open route from '+at.id+' to '+goal.id)
+    while(at!==goal){
+      const next=way.get(at).to
+      if(at.drop===next){
+        assert.equal(j.interact().drop,next);Object.assign(p,point(next));assert(j.enter(p,0).ok)
+      }else{
+        // Stop at the actual collision/guard boundary; a fixed encounter can
+        // hold the player here until contact resolves. Never jump to the next tile.
+        for(let frame=0;Math.hypot(next.x-p.x,next.z-p.z)>.01;frame++){
+          assert(frame<300,'blocked walking from '+at.id+' to '+next.id)
+          const x=p.x,z=p.z,dx=next.x-x,dz=next.z-z,f=Math.min(1,.12/Math.hypot(dx,dz))
+          map.walk(p,dx*f,dz*f,.29,j.guardBoundary);j.enter(p,0)
+          if(!s.battle)j.walkRisk(p,0,Math.hypot(p.x-x,p.z-z))
+          if(!s.battle)j.fieldContact(p,0,time)
+          time+=.05
+          if(s.battle){
+            for(let turn=0;s.battle&&turn<180;turn++)assert(j.dispatch({type:'auto'}).ok)
+            assert.equal(j.receipt?.outcome,'win','encounter in '+s.node);j.leave();j.enter(p,0)
+          }
+        }
+      }
+      at=map.at(p.x,p.z,p.y);assert.equal(at,next)
+    }
+  }
+  function story(){
+    for(let n=0;s.altarPromise&&!j.waitingPrayer;n++){
+      assert(n<altarPages.length);assert(j.altarPage(altarPages[altarPageIndex(s.altarPromise.page)].step,1))
+    }
+  }
+  reach(map.zones.get(1).cells.find(t=>t.cell===1));story();assert(j.waitingPrayer)
+  reach(map.zones.get(0).cells[0]);assert.equal(j.interact().blessing?.crystals,2);story()
+  assert(s.worldState.flags.fujino_companion)
+  reach(w.breach.trigger);assert.equal(j.interact().talk,'listen')
+  reach(w.winch.trigger);assert(j.interact().cut&&w.winch.open)
+  reach(w.outer.back);assert(j.clearedBoss(map.zones.get(5).bossTile))
+  assert.equal(j.interact().talk,'gate');assert(j.finishBarracks('gate'))
+  const risk=structuredClone(s.roomExploration.fieldRisk)
+  reach(w.breach.trigger);assert.deepEqual(s.roomExploration.fieldRisk,risk,'safe return to Juzo')
+  assert.equal(j.interact().talk,'breach')
+  const cues=[],shot=juzo(new Group(),w.breach).volley(j,cue=>cues.push(cue),true)
+  for(let tick=1;tick<=661;tick++){
+    const ended=shot(.01)
+    if(tick===431)assert(!w.breach.open,'the wall is solid before impact')
+    if(tick===434)assert(w.breach.open,'impact opened the wall')
+    if(tick===661)assert(ended,'the cutscene ended before the walk continues')
+  }
+  assert.deepEqual(cues,['release','critical'])
+  reach(w.breach.edge.other);reach(w.jump.to);reach(w.postern.trigger)
+}
 function checkRoute(mode){
   const saved=new Map(),key=saveSlot(mode),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
   const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
@@ -22,7 +84,7 @@ function checkRoute(mode){
   j.begin()
   // A pristine chapel Continue also exercises the other NPC location in the browser.
   const chapel=saved.get(key)
-  visit(gate);visit(map.zones.get(38).cells[0]);visit(w.jump.to);visit(w.postern.trigger)
+  approachWinePostern(j)
   if(mode==='challenge'){
     assert(!j.interact().ok&&!w.postern.open&&!j.passage())
     assert.match(j.travelReason(1,point(entry.cell)),/绯月/)

@@ -44,11 +44,11 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 .storyArt .fujino{height:min(102dvh,74vw);left:53%;top:4%}
 :is([data-shot=rescue],[data-shot=carry]) :is(.yinling,.fujino),:is([data-shot=lesson],[data-shot=choices]) .yinling{opacity:0}
 [data-speaker=fujino] .yinling,[data-speaker=yinling] .fujino{filter:brightness(.71) saturate(.75);scale:.98}
-/* The actual shrine stays in the 3D canvas behind the dialogue. */
-#awakening[data-shot=votive],#awakening[data-shot=votive]::backdrop{background:transparent}
-[data-shot=votive] .storyArt{display:none}
-body:has(#awakening[open][data-shot=votive]) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,footer){visibility:hidden}
-[data-shot=votive] .storyBox::before{background:linear-gradient(transparent,#080c1bf0 25%,#070d1b 85%)}
+/* Keep the shrine and the Field Post in the live 3D scene. */
+#awakening:is([data-shot=votive],[data-shot=post]),#awakening:is([data-shot=votive],[data-shot=post])::backdrop{background:transparent}
+:is([data-shot=votive],[data-shot=post]) .storyArt{display:none}
+body:has(#awakening[open]:is([data-shot=votive],[data-shot=post])) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,footer){visibility:hidden}
+:is([data-shot=votive],[data-shot=post]) .storyBox::before{background:linear-gradient(transparent,#080c1bf0 25%,#070d1b 85%)}
 [data-shot=join] .storyArt .fujino{animation:companion-join 1.35s ease-in-out both}
 @keyframes companion-join{0%{left:53%;opacity:1}70%{left:23%;opacity:1}100%{left:21%;opacity:0}}
 @media(prefers-reduced-motion:reduce){[data-shot=join] .storyArt .fujino{animation:none;opacity:0}}

@@ -66,12 +66,14 @@ for(const seed of [14,221,4027]){
     assert(G.arsenal.legal(s,[...s.deck.slice(1),d.id],'katana'),d.id)
   }
 
-  const reachable=wallDirections(run.map,where(run)),receipts=[]
+  const start=where(run)
+  assert(!wallDirections(run.map,start).has(run.map.curtain.breach.edge.other))
+  const reachable=wallDirections(run.map,start,false),receipts=[]
   for(const [key,cache] of Object.entries(caches)){
     const [room,explicit]=key.split(':').map(Number)
     const cell=explicit||X.endCell(X.layout(run.room(room)))
     const at=tile(run,room,cell)
-    assert(reachable.has(at),'unreachable before opening gates: '+key)
+    assert(reachable.has(at),'unreachable without optional shortcuts: '+key)
     assert(!run.enter(at,0)?.items?.length,'entry gave chest loot: '+key)
     assert.equal(run.prompt(),'开启宝箱')
     const result=run.interact()

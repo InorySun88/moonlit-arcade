@@ -239,7 +239,7 @@ assert(!s.battle)
     assert.equal(legacy.coolingBuff,0)
   }
 }
-// An active v4 save used physical cards and temporarily held two cards in a queue.
+// Exercise physical cards held in the action queue of a current save.
 {
   const memory={getItem:storage.getItem,setItem:storage.setItem}
   const run=newRun(36,memory)
@@ -281,7 +281,8 @@ assert(kit.dispatch({type:'equip',uid:offhand.uid}).ok)
 assert(!kit.dispatch({type:'salvage',uid:offhand.uid}).ok)
 assert(kit.dispatch({type:'unequip',slot:'offhand'}).ok)
 assert(kit.dispatch({type:'salvage',uid:offhand.uid}).ok)
-go(1,3,kit);assert.equal(kit.interact().loot.materials,2)
+go(0,5,kit);assert.equal(kit.interact().blessing.crystals,2)
+go(1,3,kit);assert(!kit.interact().ok)
 assert(!kit.dispatch({type:'upgrade',uid:'gear_1'}).ok)
 go(0,5,kit)
 assert(kit.dispatch({type:'upgrade',uid:'gear_1'}).ok)

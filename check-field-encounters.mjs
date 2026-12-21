@@ -114,7 +114,7 @@ function settleVictory(j){
  const T=await import('./dist/vendor/three.js'),{solidKit}=await import('./dist/geometry.js')
  const {fieldEvents}=await import('./dist/field.js'),kit=solidKit(JSON.parse(read('sculta.json')))
  const texture=new T.Texture(),tex=new Proxy({},{get:()=>texture})
- for(const id of [84,840,37]){
+ for(const id of [5,840,37]){
   const {j,mem}=arrive(id),z=map.zones.get(id),p=z.bossTile
   const other=z.cells.find(t=>t!==p)
   j.enter(pos(p),0)
@@ -128,6 +128,15 @@ function settleVictory(j){
   assert(j.guardPost===p&&j.guardBoundary(other.x,other.z,pos(p)))
   assert(j.fieldContact(pos(p),0,1).ok)
   const enemy=j.state.battle.enemies[0].monsterId
+  if(id===5){
+   const old=newMemory(),save=JSON.parse(mem[slot])
+   save.state.checkpoint.storySaveVersion=11
+   old[slot]=JSON.stringify(save)
+   const rejected=make(old)
+   rejected.begin()
+   assert(rejected.incompatible&&!rejected.active&&!rejected.state.battle)
+   assert.equal(old[slot],JSON.stringify(save))
+  }
   settleVictory(j)
   const run=make(mem)
   run.begin()

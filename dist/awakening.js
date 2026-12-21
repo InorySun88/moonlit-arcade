@@ -47,12 +47,15 @@ export function fujinoAdvice(t,trip){
       t('On the Avenue, take the west camp or east court around the shield wall. Both lead north to the Rider’s court.',
         '凯旋大道的盾墙挡住了正路。走西营或东院都能绕到后头，再往北就是幽骑凯旋庭。')]
   }
-  if(target===w.outer.back)return [t('Enter the city','进城'),
-    t('Let’s get you inside the city. Follow the carpet north past the Candle Altar. Climb the Barracks Ascent, then turn east at the lodge. I’ll meet you at the outer gate.',
-      '咱们先想办法进城。沿红毯往北，过烛火祭坛，顺着军营地梯上去。从军营门房往东走，我在外城门等你。')]
-  if(target.id===38)return [t('Find the breach','寻找城墙破洞'),
-    t('The bar’s on the other side. Go west, deep into the barracks. See the forge light in the north wall of the Field Post? Slip through that breach into the Royal Workshop.',
-      '门闩在里头。想进城，得往西折回军营深处，找到旧军邮站。北墙上有个透着炉火的破洞，从那儿钻进去，就是王家工坊。')]
+  if(target===w.breach.trigger)return state.roomExploration.gateTalk?
+    [t('Back to Juzo','回去找重藏'),t('Back west through the barracks. Let’s ask Juzo what’s behind that wall at the Field Post.',
+      '往西穿过军营，回旧军邮站。咱们去问问重藏，那面裂墙后头究竟是什么。')]:
+    [t('Enter the city','进城'),t('Climb the Barracks Ascent. The way to the outer gate is barred. Try the west wing, by the Field Post.',
+      '想进城，先顺着红毯走，沿军营地梯上去。通往外城门的大路落了闸，去西边的旧军邮站看看吧。')]
+  if(target===w.winch.trigger)return [t('Raise the grilles','升起军营铁栅'),
+    t('Follow the braziers west, then south to the winch at the Drum Steps.','沿火盆往西走，再折向南。擂鼓阶的绞盘能升起铁栅。')]
+  if(target===w.winch.exit.other||target===w.outer.back)return [t('Meet at the outer gate','去外城门见藤乃'),
+    t('Go east to the lodge. Get past the guard and meet me at the outer gate.','往东回军营门房。过了守门的那家伙，我在外城门等你。')]
   if(target===w.jump.to)return [t('Cross the wall','登上外城墙'),
     t('Climb to the Royal Workshop roof. Take the rubble slope east onto the wall. At the gap, jump down to the astrologers’ roof.',
       '从王家工坊上天台，沿东边的碎石坡登上城墙。一直往东走，到断口再跳，底下就是占星工坊的天台。')]
@@ -113,7 +116,7 @@ function lessons(t,touch,first,challenge){
   ]
 }
 
-export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar}){
+export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks}){
   const q=s=>dialog.querySelector(s),next=q('.advance'),back=q('.prev'),skip=q('.skip'),topics=q('.topics')
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
   let story,guide,first,screen,index,post,card
@@ -124,13 +127,13 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     card={advance,previous}
     screen='portrait'
     dialog.dataset.shot=shot;dialog.dataset.speaker=voice
-    picture('.chapel','chapel');picture('.fujino',pose)
+    picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)
     if(chapter)picture('.yinling','yinling')
-    q('.sceneName small').textContent=chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
+    q('.sceneName small').textContent=shot==='post'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
-    q('.who strong').textContent=voice==='prayer'?txt('Hint','提示'):voice==='join'?txt('Party','队伍'):txt(altarVoices[voice][1],altarVoices[voice][0])
+    q('.who strong').textContent=voice==='juzo'?txt('Juzo','重藏'):voice==='prayer'?txt('Hint','提示'):voice==='join'?txt('Party','队伍'):txt(altarVoices[voice][1],altarVoices[voice][0])
     q('.who span').textContent=notice
     q('.storyText p').textContent=line
     q('.storyCount').textContent=count
@@ -139,6 +142,38 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     next.querySelector('span').textContent=nextLabel||txt('Next','继续')
     if(!dialog.open)dialog.showModal()
     next.focus({preventScroll:true})
+  }
+  function barracks(scene){
+    const pages={
+      listen:[
+        ['juzo','……一、二、三。嘿，里头的铁锤一落，这块砖就往外蹦。王家工坊还没停炉哪。','…One, two, three. Hah! Every time that hammer falls, this brick jumps. Still firing the forge in the Royal Workshop, then.'],
+        ['juzo','又是哪个小子把正门的闸放下来了……唉，得顺着西边那排火盆，绕去擂鼓阶摇绞盘喽。','Which rascal dropped the grilles this time… Back round past the braziers to the west, all the way to the winch at the Drum Steps.']
+      ],
+      gate:[
+        ['fujino','银绫，搭把手。一起推……不成，门闩从里头落下来了。','Yinling, give me a hand. Push… No good. They’ve barred it from inside.'],
+        ['yinling','军营里有个大叔，贴着墙数锤声。他说墙那边是王家工坊。','There was a man in the barracks counting hammer blows through the wall. He said the Royal Workshop was on the other side.'],
+        ['fujino','贴着墙自言自语的？那准是重藏。走，回旧军邮站找他。','Talking to himself with his ear to the wall? That’ll be Juzo. Come on, back to the Field Post.']
+      ],
+      breach:[
+        ['yinling','大叔，外城门从里面闩住了。你知道怎么进工坊吗？','Sir, the outer gate is barred. Do you know a way into the workshop?'],
+        ['juzo','进工坊？这儿就有道门。当年还是我带人砌上的。','The workshop? There’s a door right here. I led the detail that bricked it up.'],
+        ['fujino','重藏，等一下！你把弩炮卸下来干什——','Juzo, wait! What are you doing with that—']
+      ],
+      after:[
+        ['fujino','……你倒是先说一声啊！','…A little warning next time!'],
+        ['juzo','啊？哦，忘了。进吧，脚底下当心。','Eh? Oh. Forgot. In you go. Mind the rubble.']
+      ]
+    }[scene]
+    const gate=scene==='gate'
+    function page(i){
+      const [voice,zh,en]=pages[i],last=i===pages.length-1
+      dialog.toggleAttribute('data-wide',scene!=='listen'||i>0)
+      portrait({voice,chapter:true,shot:gate?'gate':'post',title:gate?txt('Outer Gate','外城门'):txt('Field Post','旧军邮站'),
+        line:txt(en,zh),count:number(i+1)+'  /  '+number(pages.length),previous:i?()=>page(i-1):null,
+        nextLabel:last&&scene!=='breach'?txt('Set out','出发'):null,
+        advance:()=>{if(!last)return page(i+1);closePortrait();endBarracks(scene)}})
+    }
+    page(0)
   }
   function altar(notice=''){
     const c=trip.state.altarPromise
@@ -310,5 +345,5 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       picture('.fujino','welcome')
     }
   }
-  return Object.assign(open,{portrait,closePortrait,altar})
+  return Object.assign(open,{portrait,closePortrait,altar,barracks})
 }

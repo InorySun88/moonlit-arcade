@@ -57,13 +57,13 @@ try{
     const original=JSON.parse(input)
     if(invalid)original.state.checkpoint.node=777
     const raw=invalid?JSON.stringify(original):input
-    await page.addInitScript(([k,v])=>{
+    const sourceKey=legacy?'eclipse.moonlit.rpg.v4':slot
+    await page.addInitScript(([k,v,other])=>{
       if(!localStorage.getItem(k)){
         localStorage.setItem(k,v)
-        localStorage.setItem(k.replace('.v4','.v3'),'retired')
-        localStorage.setItem(k+'.challenge','separate')
+        localStorage.setItem(other,'separate')
       }
-    },[slot,raw])
+    },[sourceKey,raw,slot+'.challenge'])
     const key=async name=>page.keyboard.press(name)
     async function hold(keys,n){
       for(const k of keys)await page.keyboard.down(k)
@@ -84,25 +84,26 @@ try{
     await page.goto('http://chapel.local/index.html',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.step,null,{timeout:60000})
     const readSave=key=>page.evaluate(k=>localStorage.getItem(k),key)
-    assert.equal(await readSave(slot),raw)
-    if(legacy)await page.locator('#loading').waitFor({state:'hidden'})
-    if(invalid||['v4-rain','v4-rope','v4-checkpoint'].includes(tag)){
+    assert.equal(await readSave(sourceKey),raw)
+    if(legacy){
+      await page.locator('#loading').waitFor({state:'hidden'})
       assert.match(await page.locator('#play').innerText(),/开始新游戏/)
-      assert.match(await page.locator('#campaignModeDetail').innerText(),/不兼容.*覆盖/)
+      assert.match(await page.locator('#campaignModeDetail').innerText(),/不兼容.*保留/)
       for(const k of ['w','v','v'])await key(k)
       assert.equal((await advance()).view,'title')
-      assert.equal(await readSave(slot),raw)
+      assert.equal(await readSave(sourceKey),raw)
       await page.screenshot({path:dir+'/'+tag+'.jpg',type:'jpeg',quality:89})
       await page.reload({waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>window.step)
-      assert.equal(await readSave(slot),raw)
+      assert.equal(await readSave(sourceKey),raw)
+      assert.equal(await readSave(slot),null)
       assert.equal(await readSave(slot+'.backup'),null)
+      assert.equal(await readSave(slot+'.challenge'),'separate')
       assert.deepEqual(errors,[])
       await page.close()
       console.log(tag,'kept intact')
       continue
     }
-    if(legacy)assert.match(await page.locator('#play').innerText(),/继续冒险/)
     await page.locator('#play').click()
     await ready()
     const s=await snap(tag,17)
@@ -118,27 +119,7 @@ try{
     }
     assert.equal(s.area,original.state.zone)
     assert.equal(s.node,original.state.node)
-    if(legacy){
-      const first=JSON.parse(await readSave(slot))
-      assert.equal(first.chapelRevision,1)
-      assert.equal(first.wallRevision,2)
-      assert.equal(first.state.checkpoint.node,original.state.checkpoint.node)
-      assert.equal(first.state.lv,original.state.lv)
-      assert.equal(s.battle,tag==='v4-battle')
-      assert.deepEqual(first.place,original.place)
-      assert.deepEqual(first.checkpoint,original.checkpoint)
-      await page.reload({waitUntil:'domcontentloaded'})
-      await page.waitForFunction(()=>window.step)
-      assert.match(await page.locator('#play').innerText(),/继续冒险/)
-      await page.locator('#play').click()
-      await ready()
-      const next=await advance(10)
-      assert.deepEqual(next.point,s.point)
-      assert.equal(next.battle,s.battle)
-      assert.equal(await readSave(slot+'.backup'),tag==='v4-ordinary'?null:raw)
-      assert.equal(await readSave(slot+'.challenge'),'separate')
-      assert.equal(await readSave(slot.replace('.v4','.v3')),'retired')
-    }else if(tag==='prayer'){
+    if(tag==='prayer'){
       assert.match(s.prompt,/祈祷/)
       if(device)await page.locator('button.prompt[data-act=interact]').tap()
       else await key('e')

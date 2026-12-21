@@ -21,55 +21,7 @@ import './rules/corridor-bosses.js'
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-const storyVersion=11,wallRevision=2,cellarRevision=4
-// All pre-rebuild v4 files carry the old grid revision, even before the first
-// visit. Only saves with no dependency on the retired grid can reuse it.
-function usesOldCellar(s){
-  return s.zone===cellar||s.roomExploration.cellar||
-    [s.roomExploration.rooms,s.visited,s.cleared,s.roomWins,s.bosses].some(records=>
-      records&&Object.keys(records).some(key=>key.startsWith(cellar+':')))
-}
-// The 109 rooms keep their identities. Authored events sit on the
-// median cell and its immediate neighbours, even in the old layout.
-// Offset the records together so an opened cache cannot respawn.
-function alignChoir(state,place,chapel){
-  const {rooms}=state.roomExploration
-  for(const key in rooms){
-    if(!key.startsWith('2:'))continue
-    const z=chapel.zones.get(+key.slice(2)),p=rooms[key]
-    if(!z||!Number.isInteger(p.total)||!Number.isInteger(p.position))throw Error('礼拜堂房间记录无效 '+key)
-    const n=z.center.cell,total=z.cells.length
-    const shift=n-(p.endCell??Math.floor(p.total/2)+1)
-    const visited={},events={}
-    for(const id in p.visited){
-      const at=+id+shift
-      if(at>0&&at<=total)visited[at]=true
-    }
-    for(const [id,e] of Object.entries(p.events)){
-      const at=+id+shift
-      if(at>0&&at<=total)events[at]={...e,position:at}
-      else if(e.kind!=='quiet')throw Error('礼拜堂事件没有对应格 '+key+'/'+id)
-    }
-    let position=p.position+shift
-    if(key===state.zone+':'+state.node){
-      if(!place||![place.x,place.y,place.z,place.yaw].every(Number.isFinite))throw Error('礼拜堂位置无效')
-      // A valid coordinate can now belong to a different room or floor.
-      // Keep the exact pose only if it still identifies the same interaction.
-      const at=chapel.at(place.x,place.z,place.y),event=events[position]
-      const pinned=position===n||event&&event.kind!=='quiet'
-      if(at?.zone!==z||pinned&&at.cell!==position)throw Error('礼拜堂交互格已变更')
-      position=at.cell
-      const fight=state.battle?.explorationPoint
-      if(fight?.key===key)fight.position=position
-      const flow=state.worldState?.flowPending
-      if(flow?.zone===2&&flow.node===z.id)flow.cell=position
-    }
-    if(position<1||position>total)position=n
-    visited[position]=true
-    Object.assign(p,{events,visited,position,endCell:n,columns:total,total,
-      furthest:Math.max(position,Math.min(total,p.furthest+shift)),last:events[position]||{kind:'arrival',position}})
-  }
-}
+const storyVersion=12,wallRevision=3,cellarRevision=4
 // The room grid is rebuilt by exploration.record. Persist the rolls, including
 // empty cells, so revisiting a quiet spot can never turn it into a chest.
 function saveProgress(state,live,patterns=[],lookup=new Map()){
@@ -139,7 +91,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
   }
   let original,incompatible=false,s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null,foreignSave=false
-  let chapelBackup,blocked=false
+  let blocked=false
   function area(id){
     if(!maps[id]){
       const a=maps[id]=areaMap(zones,id,entry,cellarMap,chapel)
@@ -290,7 +242,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       already=false
       incompatible=awakening=true
       map=area(0)
-      chapelBackup=null
       fresh()
       return false
     }
@@ -305,26 +256,25 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       }
       const data=JSON.parse(original),state=data?.state
       // Neither the live position nor the rollback point may need a fallback.
-      const copies=[state,state?.checkpoint],grid=state?.roomExploration?.cellarRevision
+      const copies=[state,state?.checkpoint]
       // All Cards omits campaignMode, including on older story versions.
-      foreignSave=copies.some(at=>at&&typeof at==='object'&&(at.campaignMode==='challenge')!==(mode==='challenge'))
+      const expectedMode=mode==='challenge'?'challenge':undefined
+      foreignSave=copies.some(at=>at&&typeof at==='object'&&at.campaignMode!==expectedMode)
       if(foreignSave)throw Error('存档模式不匹配')
-      if(data?.wallRevision!==wallRevision||data.avenueRevision!==1||
-        ![3,cellarRevision].includes(grid)||copies.some(at=>at?.storySaveVersion!==storyVersion||
-          at.roomExploration?.cellarRevision!==grid||!at.roomExploration.rooms||!Array.isArray(at.items))||
-        grid===3&&copies.some(usesOldCellar)){
+      // Require this generation and the handover on both snapshots before
+      // indexing rooms, restoring gates or decoding a battle.
+      if(data?.wallRevision!==wallRevision||data.avenueRevision!==1||data.chapelRevision!==1||
+        copies.some(at=>at?.storySaveVersion!==storyVersion||at.worldState?.flags?.awakening_read!==true||
+          at.roomExploration?.cellarRevision!==cellarRevision||!at.roomExploration.rooms||!Array.isArray(at.items))){
         incompatible=true
         return false
       }
-      if(data.chapelRevision!==undefined&&data.chapelRevision!==1)throw Error('礼拜堂版本不匹配')
       if(!valid(data.checkpoint,state.checkpoint,true)||!valid(data.place,state))throw Error('存档地点无效')
       const saved=state.checkpoint.roomExploration?.rooms
       for(const key in saved)if(saved[key]===0)saved[key]=structuredClone(state.roomExploration.rooms[key])
       // A saved roll may refer to a non-contiguous editor cell ID. Limit the
       // decoded count to both copies of the castle, independent of those IDs.
       let remaining=2*zones.reduce((n,z)=>n+z.nodes.reduce((k,r)=>k+(r?.cells?.length||0),0),0)
-      // Count both pre-remodel copies before decoding their quiet runs.
-      if(!data.chapelRevision)remaining+=2*Math.max(0,6663-chapel.tiles.size)
       for(const at of [state,state.checkpoint])for(const p of Object.values(at.roomExploration?.rooms||{})){
         if(p.pattern!=null){
           Object.assign(p,state.roomExploration.patterns[p.pattern])
@@ -354,11 +304,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         for(const n in p.events)if(p.events[n]===0)p.events[n]={kind:'quiet',status:'done',position:+n}
       }
       if(state.roomExploration)delete state.roomExploration.patterns
-      if(!data.chapelRevision&&copies.some(at=>at.zone===2||Object.keys(at.roomExploration.rooms).some(k=>k.startsWith('2:')))){
-        alignChoir(state,data.place,chapel)
-        alignChoir(state.checkpoint,data.checkpoint,chapel)
-        chapelBackup=original
-      }
       s=G.migrate(state)
       restoreGates(s)
       map=area(s.zone)
@@ -370,7 +315,6 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }catch(e){
       map=area(0)
       restoreGates({})
-      chapelBackup=null
       if(original!=null&&!foreignSave){
         incompatible=true
         return false
@@ -394,7 +338,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function afterErase(legacy){
     suspend()
     map=area(0);location=armed=null;alertAt=null;closing=false
-    original=null;chapelBackup=null;storageError=''
+    original=null;storageError=''
     already=blocked=foreignSave=false;incompatible=legacy;awakening=true
     fresh();revision++
   }
@@ -426,9 +370,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         return
       }
       if(already&&raw===null)return suspend()
-      if(chapelBackup&&storage.getItem(backup)==null)storage.setItem(backup,chapelBackup)
       storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
-      original=chapelBackup=undefined
+      original=undefined
       already=true;storageError=''
     }catch{
       storageError='本机无法保存，关闭页面会丢失进度'
@@ -654,6 +597,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       p.events[tile.cell]={kind:'quiet',status:'done',position:tile.cell}
     }
     if(s.zone<=1||map.survey)p.rules.treasureChance=0
+    const mutter=tile===wall.breach.trigger&&!wall.breach.open&&!p.visited[tile.cell]&&!s.roomExploration.gateTalk
     p.position=tile.cell;p.visited[tile.cell]=true
     p.furthest=Math.max(p.furthest,p.position)
     p.worldVisit=++W.data(s).visit
@@ -681,7 +625,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(!wakePost(r,pending))return fight()
       return {ok:true,fieldPost:tile,items:s.items.slice(start)}
     }
-    return {ok:true,items:s.items.slice(start)}
+    return {ok:true,items:s.items.slice(start),mutter}
   }
   const chapterBlocks=id=>blocksZone(s,id)
   function travelReason(id,pos){
@@ -776,10 +720,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return pool
   }
   function fieldEligible(){
-    // Keep the narrow cellar flights clear while the player reads the fork.
-    if(location?.steps&&location.zone.grotto)return false
     if(!ready||!location||location.tower||location.step||location.bridge||location.landing||
       s.battle||receipt||s.gameOver||armed||W.actionLockReason(s))return false
+    // Keep the steps and winch clear. The hall stays in play until Fujino
+    // sends the player back to Juzo, then resumes after the breach.
+    if(location.steps&&location.zone.grotto||map===entry&&
+        (location.id===84||location.id===636||location.id===642||
+          location.id===635&&s.roomExploration.gateTalk&&!wall.breach.open))return false
     const r=current()
     return !isLord(r)&&!['入口','休息','宝箱','祭坛','事件'].includes(r.type)&&
       !location.rear&&!location.mirror&&!location.ladder&&!(map.vintage&&location.zone.outpost)&&!location.bolt&&!location.returnMirror&&!fixedDefault(map,r)&&!r.events.some(scripted)&&!map.ports.some(p=>p.cell===location)
@@ -882,7 +829,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(ladder&&!ladder.open&&ladder.trigger===location)return ladder
     }
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
-    if(map.curtain)return wall.devices.find(g=>!g.open&&g.trigger===location)
+    if(map.curtain)return wall.devices.find(g=>!g.open&&g!==wall.breach&&g.trigger===location)
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
     if(map.avenuePlan)return avenue.devices.find(g=>!g.open&&g.trigger===location)
   }
@@ -893,13 +840,31 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(!wall.gate.open)need.push('打开内城大门')
     return need.length?'还需'+need.join('、'):''
   }
+  function barracksTalk(){
+    if(!ready||map!==entry||blocked||receipt||s.battle||s.gameOver||wall.breach.open)return
+    if(location===wall.breach.trigger)return s.roomExploration.gateTalk?'breach':'listen'
+    if(location===wall.outer.back&&wall.winch.open&&!s.roomExploration.gateTalk&&clearedBoss(location))return 'gate'
+  }
+  function finishBarracks(scene){
+    if((scene!=='gate'&&scene!=='breach')||scene!==barracksTalk())return false
+    if(scene==='gate')s.roomExploration.gateTalk=true
+    else{
+      operateWall(wall,wall.breach)
+      ;(s.roomExploration.wallDoors??={})[wall.breach.key]=true
+    }
+    save()
+    return true
+  }
   function prompt(){
     const r=current(),p=record()
     if(location?.tower||s.battle||receipt||s.gameOver)return ''
     if(W.presentation(s)?.capacityBlocked)return '装备已满 · 请分解装备'
     const pending=X.pending(s,r)
     if(pending)return armed||lessonPost()&&pending.worldEventId===openingEnemy?'':'迎战'
-    if(location&&clearedBoss(location)){
+    const talk=barracksTalk()
+    if(talk==='gate')return '与藤乃交谈 · 外城门'
+    if(talk)return talk==='breach'?'告诉重藏城门的事':'听重藏自言自语'
+    if(location&&clearedBoss(location)&&(!location.zone.champion||location===location.zone.bossTile)){
       if(location!==location.zone.bossTile)return ''
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
     }
@@ -919,6 +884,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
+      if(g===wall.winch)return '扳动绞盘 · 升起军营铁栅'
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
       if(g===wall.postern)return '拉开运酒暗门'
@@ -950,7 +916,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const r=current()
     if(!prompt())return {ok:false,reason:'这里没有可调查的物品'}
     if(W.presentation(s)?.capacityBlocked)return {ok:false,reason:prompt()}
-    if(isLord(r)||X.pending(s,r)||location?.zone?.champion&&clearedBoss(location))return fight()
+    const talk=barracksTalk()
+    if(talk)return {ok:true,talk}
+    if(isLord(r)||X.pending(s,r)||location?.zone?.champion&&location===location.zone.bossTile&&clearedBoss(location))return fight()
     if(location?.drop)return {ok:true,drop:location.drop}
     if(lockedExit())return {ok:false,reason:chapterLocked}
     const post=location?.bolt
@@ -1010,6 +978,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return {ok:true,cut:true,event:{text}}
     }
     if(g&&(map.curtain||g===wall.gate)){
+      if(g===wall.winch&&!s.roomExploration.rooms['0:637']?.visited[wall.breach.trigger.cell])
+        return {ok:false,reason:'先去旧军邮站，听听裂墙边的声音。'}
       const result=operateWall(wall,g,!map.curtain)
       if(result.ok){
         if(g.bit)s.roomExploration.outerWall|=g.bit
@@ -1100,12 +1070,28 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     else return
     save()
   }
+  function resumeCheckpoint(){
+    map=area(s.zone)
+    restoreGates(s)
+    place={...checkpoint}
+    receipt=location=armed=null;alertAt=null;closing=false
+    settle()
+  }
   function dispatch(a){
+    if(!ready||blocked)return {ok:false,reason:'请先进入游戏'}
     const b=s.battle,n=b?.events?.length||0,prev=before()
     const lesson=b?.worldEventId===openingEnemy&&s.openingLesson
     if(lesson&&lesson.phase!=='player')return {ok:false,reason:'请先听完藤乃的指引。'}
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
+    // Rules restore the character. Keep the 3D position and door state in
+    // sync before the first autosave, even if the next action is a reload.
+    if(a.type==='newCycle'||a.type==='loadCheckpoint'){
+      if(a.type==='newCycle')checkpoint={...birth}
+      resumeCheckpoint()
+      save()
+      return {ok:true,events:[]}
+    }
     const events=(b?.events||[]).slice(n)
     if(b&&s.battle===b){
       if(a.type==='selectEnemy')b.focusId=b.enemies[b.enemyIndex].instanceId
@@ -1129,13 +1115,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return {ok:true,events}
   }
   function leave(){
-    if(['lastHit','farewell'].includes(s.openingLesson?.phase))return place
+    if(!ready||blocked||['lastHit','farewell'].includes(s.openingLesson?.phase))return place
     if(s.gameOver){
       requireOK(G.loadCheckpoint(s))
-      restoreGates(s)
-      map=area(s.zone)
-      settle()
-      place={...checkpoint}
+      resumeCheckpoint()
     }
     if(receipt?.altarPromise&&receipt.outcome==='win')s.altarPromise={page:0}
     receipt=null;location=null;save()
@@ -1146,7 +1129,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonPage,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
-    get waitingPrayer(){return waitingPrayer()},altarPage,
+    get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
     get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
 }

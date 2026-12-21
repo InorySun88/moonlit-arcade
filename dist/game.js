@@ -4,6 +4,7 @@ import {phone,phoneRotation} from './phone-rotation.js'
 import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
+import {juzo} from './juzo.js'
 import {awakening} from './awakening.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
@@ -151,6 +152,8 @@ async function boot(){
   let fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex),foeLabel=$('openingFoe'),foePoint=V()
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
+  const gunner=juzo(layer,origin.curtain.breach)
+  const atPost=()=>story.open&&story.dataset.shot==='post'
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
   // The renderer has updated bone matrices before building the mirror list.
@@ -319,7 +322,7 @@ async function boot(){
     caption('campaignModeDetail',trip.blocked?txt('Could not safely resume. Original save preserved.',trip.error):
       trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
       trip.incompatible?
-      txt('Incompatible save. Please start a new game.','此存档与新版不兼容，请开始新游戏。'):
+      txt('Old save kept. Cannot continue. Choose New game.','旧档不兼容，已保留。请选择「开始新游戏」。'):
       mode==='challenge'?txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
         txt('Full card library · separate save','完整卡库 · 独立存档'))
   }
@@ -339,6 +342,9 @@ async function boot(){
   function enter(){
     if(trip.blocked)return
     if(!trip.checkArrival(mount))return title()
+    if(trip.replacing&&!window.confirm(txt(
+      'Replace this mode’s unreadable save when you take the blade or skip the opening? Backups and older saves are kept.',
+      '接刀或跳过开场时将覆盖本模式无法继续的存档。旧版存档和备份会保留。确认开始新游戏？')))return
     if(motion.checked&&view==='title'&&!trip.awakening)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
     yaw=0;pitch=.095;heading=PI-yaw;shoulder=.384
     portrait=false
@@ -444,7 +450,11 @@ async function boot(){
     const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
-    const tag=txt(z.en,z.name)+' · '+Math.round(metres)+' m'
+    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk?txt('Juzo','重藏'):
+      trail.target===map.curtain?.winch.exit.other?txt('Barracks Gate','军营正门'):
+      trail.target===map.curtain?.winch.trigger?txt('Winch','军营绞盘'):
+      trail.target===map.curtain?.outer.back&&trail.auto?txt('Fujino','藤乃'):txt(z.en,z.name)
+    const tag=goal+' · '+Math.round(metres)+' m'
     if(tag!==targetName.textContent)targetName.textContent=tag
   }
   function viewFromRampart(){
@@ -742,7 +752,7 @@ async function boot(){
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
-  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
+  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||gunner.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -830,7 +840,13 @@ async function boot(){
       if(ride){
         const done=ride(elapsed,player,camera)
         walkSpeed=0
-        if(done&&ride.prayer){
+        if(done&&ride.volley){
+          caption('ballistaCue','')
+          ride=null;body.classList.remove('riding')
+          yaw=0;heading=PI;pitch=-.068
+          play.fieldUI()
+          if(map.curtain.breach.open)conversation.barracks('after')
+        }else if(done&&ride.prayer){
           const {message,notice}=ride.prayer
           ride=null
           body.classList.remove('riding')
@@ -849,11 +865,11 @@ async function boot(){
             hint(landing.zone.name)
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
-      }else{
+      }else if(!atPost()){
         footDistance=move(dt)||0
         frameCamera(dt)
       }
-      if(!ride){
+      if(!ride&&!atPost()){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw,!vista&&!paused()?footDistance:0)
@@ -870,8 +886,20 @@ async function boot(){
       }
       hero.root.position.copy(player)
     }
+    const volley=ride?.volley?ride:null,staged=volley||atPost()
+    if(staged){
+      walkSpeed=0
+      if(volley?.offscreen){
+        const line=volley.t<2?txt('Juzo winds the ballista','重藏拉紧弩弦'):
+          !volley.flight?txt('Juzo takes aim at the crack','重藏瞄准墙缝'):
+          !map.curtain.breach.open?txt('Bolt away!','弩炮发射！'):txt('The north wall gives way','北墙崩塌')
+        if($('ballistaCue').textContent!==line)caption('ballistaCue',line)
+      }
+      gunner.frame(camera,volley,story.hasAttribute('data-wide'))
+      hero.root.visible=false
+    }
     guide()
-    if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
+    if(view!=='walk'||ride||staged||vista||duel.active)U.cutaway.value.y=0
     const firstFoe=events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw)
     if(firstFoe){
       foePoint.copy(firstFoe.root.position);foePoint.y+=firstFoe.height+.18;foePoint.project(camera)
@@ -888,8 +916,11 @@ async function boot(){
         player.z> -800?.42*fade(31.36-player.y,0,22.4):0)
     }
     audio.water(water)
-    const post=map===origin&&view!=='title'&&!duel.active&&!ride&&!vista?fujinoPost(map,trip.state):null
-    guideNPC.update(post?.id===currentRoom?post:null,!tour&&view==='walk'&&!portrait,player,camera,dt)
+    const barracks=map===origin&&view!=='title'&&!duel.active&&!vista
+    gunner.update(barracks,player,dt,volley)
+    const post=staged&&trip.state.roomExploration.gateTalk?map.curtain.breach.trigger:
+      barracks&&!ride?fujinoPost(map,trip.state):null
+    guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position
@@ -913,7 +944,7 @@ async function boot(){
     }
     nearby.color.setHex(0xffad63)
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
-    const onFoot=view==='walk'&&!ride
+    const onFoot=view==='walk'&&!ride&&!staged
     const tilt=onFoot?nod:view==='title'?.018:0
     const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
@@ -946,7 +977,11 @@ async function boot(){
     const nearest=U.lamps.value.reduce((a,b)=>a.distanceToSquared(player)<b.distanceToSquared(player)?a:b)
     nearby.position.lerp(nearest,dt?response(dt,6.4):1)
     nearby.intensity=1.49*min(1,nearest.distanceToSquared(player)*.57)*(1+.08*sin(9.67*time))
-    if(ride?.prayer){
+    if(staged){
+      const {x,z}=map.curtain.breach.trigger
+      nearby.position.set(x+.2,2.21,z-1.59)
+      nearby.intensity=3.5+(volley?.motion?35*fade(volley.t,4.29,4.32)*fade(volley.t,4.68,4.32):0)
+    }else if(ride?.prayer){
       nearby.position.copy(player).add(V(-.76,1,.29))
       nearby.color.setHex(0x78daff)
       nearby.intensity=.23+1.51*blessing(player,ride.t)
@@ -958,7 +993,7 @@ async function boot(){
     if(!running)return
     const elapsed=Math.max(0,(now-last)*.001)
     last=now
-    if(!document.hidden&&!paused())draw(Math.min(elapsed,.07),elapsed)
+    if(!document.hidden&&(!paused()||atPost()&&!phoneRotation.open))draw(Math.min(elapsed,.07),elapsed)
     else if(!document.hidden&&!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null)lookAtAltar()
     requestAnimationFrame(animate)
   }
@@ -1009,8 +1044,22 @@ async function boot(){
       pitch=-.068;portrait=false;entrance=null
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar})
-    talk.onclick=()=>{if(view==='walk'&&!tour&&!talk.hidden&&!paused())conversation()}
+    function endBarracks(scene){
+      if(scene==='gate')trip.finishBarracks('gate')
+      if(scene==='breach'&&trip.barracksTalk==='breach'){
+        leaveLookout()
+        portrait=false;entrance=null
+        body.classList.add('riding')
+        ride=gunner.volley(trip,audio.effect,motion.checked)
+      }
+      play.fieldUI()
+    }
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks})
+    talk.onclick=()=>{
+      if(view!=='walk'||tour||talk.hidden||paused())return
+      if(trip.barracksTalk==='gate')conversation.barracks('gate')
+      else conversation()
+    }
     story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
     play=createPlay({trip,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){

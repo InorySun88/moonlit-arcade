@@ -37,7 +37,7 @@ function verify(rows){
         else assert.equal(new Set(r.altars).size,22)
         assert.equal(r.shortcuts,21)
       }else{
-        assert.equal(r.steps,[118,120,142][r.route])
+        assert.equal(r.steps,[144,146,168][r.route])
         assert.equal(r.chests.length,[0,2,4][r.route])
         assert.equal(r.shortcuts,r.route===2?3:1)
       }

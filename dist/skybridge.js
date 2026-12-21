@@ -2,6 +2,7 @@ import {decorate} from './skybridge-craft.js'
 import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,V,grid,tube,rings,join,fade} from './geometry.js'
 import {moving,place} from './outer-east.js'
+import {calyxTile,petalOutline,dewProfile} from './skybridge-calyx.js'
 import {front} from './outer-gate.js'
 import {mechanisms} from './outer-cellar.js'
 import {skyline} from './avenue-skyline.js'
@@ -24,7 +25,7 @@ function valley(parts){
     parts.put(g,mat,x,y,z,w,h,d,c,r,rx,rz,far)
   }
   const box=(x,y,z,w,h,d,mat,c,r,far)=>put(parts.cube,mat,x,y,z,w,h,d,c,r,0,0,far)
-  skyline({...parts,layout:parts.layout.avenue,put,box})
+  skyline({...parts,layout:parts.layout.avenue,put,box,gardenCalyx:false})
 }
 
 // Carry the playable doorway up into the recessed west face of the clock
@@ -63,14 +64,11 @@ function westFace({layout,put,m,kit,cube,cap,lanterns}){
 // The openwork cup is fixed to a suspended spindle. Three independent
 // gimbals turn around the same drop of dew above the crossing.
 function calyx({layout,scene,put,kit,m,ring,cap,drum,stage}){
-  const {x,h,z}=layout.zones.get(22).cells.find(t=>t.i===0&&t.j===28)
+  const {room,i,j}=calyxTile
+  const {x,h,z}=layout.zones.get(room).cells.find(t=>t.i===i&&t.j===j)
   const y=h+10
-  const outline=(u,t)=>{
-    const w=sin(PI*t)**.69,k=2*u-1
-    return [k*(.07+4.9*w),9*t*t+1.35*w*k*k,2.6+11*sin(t*1.93)-w*k*k*1.83]
-  }
-  const leaf=join([false,true].map(reverse=>grid(8,17,outline,false,reverse)))
-  const veins=join([0,.5,1].map(u=>tube(Array.from({length:17},(_,i)=>outline(u,i/16)),.155)))
+  const leaf=join([false,true].map(reverse=>grid(8,17,petalOutline,false,reverse)))
+  const veins=join([0,.5,1].map(u=>tube(Array.from({length:17},(_,i)=>petalOutline(u,i/16)),.155)))
   for(let j=0;j<6;j++){
     const r=(j+.5)*tau/6
     for(const k of [1,.69]){
@@ -87,7 +85,7 @@ function calyx({layout,scene,put,kit,m,ring,cap,drum,stage}){
   }
   put(cap,m.bronze,x,y-3.45,z,2.5,4,2.5,gold,0,PI,0,279)
   put(kit.garnet,m.glow,x,y-6.21,z,.53,1.61,.53,mint,0,0,0,115)
-  const dew=rings([[-4,.05],[-2.4,2.3],[-.8,2.45],[1.72,1.32],[6,.04]])
+  const dew=rings(dewProfile)
   put(dew,m.glow,x,y+14,z,1,1,1,mint,0,0,0,590)
   for(const r of [5,5.27,10.6,11.12,14.5])put(ring,m.bronze,x,h+.045,z,r,r,.23,gold,0,-PI/2,0,105)
   for(let i=0;i<12;i++){

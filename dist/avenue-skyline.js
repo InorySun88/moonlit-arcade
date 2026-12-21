@@ -1,9 +1,11 @@
 import * as T from './vendor/three.js'
+import {chapelStonework} from './chapel-lantern.js'
+import {distantCalyx} from './skybridge-calyx.js'
 import {towerSite} from './avenue-plan.js'
 import {PI,tau,sin,cos,random} from './geometry.js'
 
 // The whole approach, including the two tower gates, shares one world scale.
-export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch,underground,approach=false},fromWall=false){
+export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch,underground,approach=false,gardenCalyx=true},fromWall=false){
   const pale=0xdbceaf,limestone=0xb1a694,slate=0x57535a,ink=0x30303a
   const gold=0xe3a552,green=0x2f665e,claret=0x823445,sides=[-1,1]
   const warm=new T.Color(2.37,1.28,.5),amber=new T.Color(.767,.439,.237)
@@ -14,21 +16,7 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
   const far=1960
   const block=(x,y,z,w,h,d,c=limestone,r=0,mat=m.stone)=>box(x,y,z,w,h,d,mat,c,r,far)
   const solid=(g,mat,x,y,z,w,h,d,c,r=0,rz=0)=>put(g,mat,x,y,z,w,h,d,c,r,0,rz,far)
-  function finial(x,y,z,s){
-    solid(cap,m.bronze,x,y+s,z,.31*s,2*s,.31*s,gold)
-    solid(kit.star,m.glow,x,y+1.61*s,z,.13*s,.38*s,.13*s,warm)
-  }
-  function turret(x,z,h,w,spire,tint=slate,base=-25){
-    const r=w*.57
-    solid(octagon,m.stone,x,(h+base)/2,z,r,h-base,r,limestone)
-    for(const a of [h-.26,h-2.38])solid(octagon,m.edge,x,a,z,r*1.12,.38,r*1.12,pale)
-    solid(cap,m.edge,x,h+spire/2,z,r*1.25,spire,r*1.25,tint,PI/8)
-    for(let i=0;i<4;i++){
-      const a=i*PI/2
-      solid(plane,m.glow,x+sin(a)*r*.93,h-1.37,z+cos(a)*r*.93,.135*w,1.31,1,amber,a)
-    }
-    finial(x,h+spire,z,.25+w*.081)
-  }
+  const {finial,turret,chapel,window,lantern}=chapelStonework({put,kit,m,cube,cap,plane},octagon)
   function lancet(x,y,z,w,h,r=0){
     const facet=(g,mat,u,v,b,d,e,c,p)=>solid(g,mat,x+sin(r)*p+cos(r)*u,y+v,z+cos(r)*p-sin(r)*u,b,d,e,c,r)
     facet(cube,m.edge,0,h*.38,w,.76*h,.2,ink,0)
@@ -254,18 +242,6 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
   // The chapel is a full precinct. The crossing rises behind the west
   // front, so the roofline hides both tower shafts from the entry.
   const z=-326,landing=31.36
-  function chapel(g,mat,x,y,v,w,h,d,c,r=0){
-    put(g,mat,x,y,v,w,h,d,c,r,0,0,760)
-  }
-  function window(x,y,v,w,h,r=0){
-    const layer=(g,mat,d,u,c)=>chapel(g,mat,x+sin(r)*d,y,v+cos(r)*d,w,h,u,c,r)
-    layer(kit.ogive,m.plain,.07,.48,ink)
-    layer(kit.ogive,m.glass,.29,.17,pale)
-    layer(kit.trefoil,m.glow,.39,.08,amber)
-    layer(kit.tracery,m.edge,.74,.52,limestone)
-    layer(kit.archivolt,m.edge,.88,.95,pale)
-    layer(kit.giltRib,m.bronze,1.03,.39,gold)
-  }
   function buttress(x,v,y,h,r){
     const n=Math.ceil(h/22.4)
     for(let i=0;i<n;i++){
@@ -356,25 +332,7 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
   for(const y of [32.4,74.66,126.12,137.94])block(0,y,z+.45,42.4,.98,1.48,pale,0,m.edge)
   for(let j=-5;j<=5;j++)window(3.02*j,127.42,z+.16,1.16,39.7-5.16*Math.abs(j))
   for(const j of [-2,-1,0,1,2])window(j*3.3,57.2,z+.28,1.27,16.13)
-  // The lantern is seen from the city long before the portal is visible.
-  for(const [y,h,r] of [[88,64,34],[152,54,30],[206,18,24]]){
-    const v=z-81
-    solid(octagon,m.stone,0,y+h/2,v,r,h,r,blue)
-    for(const k of [y+1,y+h-1])solid(octagon,m.edge,0,k,v,r+1.47,1.7,r+1.47,pale)
-    for(let j=0;j<8;j++){
-      const a=tau*j/8
-      window(.921*r*sin(a),y+2.12,v+.921*r*cos(a),r*.307,h*.852,a)
-      turret(r*sin(a+PI/8),v+r*cos(a+PI/8),y+h+3.1,4.02,19.91,slate,y)
-    }
-  }
-  solid(cap,m.edge,0,240,z-81,24.47,36.44,24.47,blue,PI/8)
-  for(let i=0;i<8;i++){
-    const a=tau*(i+.5)/8
-    // Ridge seams converge on the central pinnacle.
-    put(cube,m.edge,12.5*sin(a),240,z-81+12.5*cos(a),.85,44.7,.96,limestone,a,-.588,0,812)
-  }
-  chapel(kit.pinnacle,m.edge,0,251,z-81,3.11,18.64,3.11,blue)
-  finial(0,268,z-81,2.7)
+  lantern()
   chapel(kit.pinnacle,m.edge,0,173.41,z,1.96,14.53,1.96,slate)
   finial(0,187,z,1.46)
   // Stained glass rosette. Separate the two wheels of petal lights from
@@ -529,6 +487,7 @@ export function skyline({layout,m,kit,put,box,cube,drum,disc,ring,cap,plane,arch
     for(let k=0;k<3;k++)solid(cap,m.edge,x,356+h*(.34+k*.161),z,2.28-k*.39,h*.67,2.28-k*.39,0x26554b)
     finial(14.8*cos(a),354,-1180+14.8*sin(a),1.47)
   }
+  if(gardenCalyx)distantCalyx(put,m)
   // The raised gate leaves a view of the outer wall through the yard.
   for(const s of sides){
     block(s*50.6,2,35,92.8,24,8,slate)

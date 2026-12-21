@@ -1,0 +1,117 @@
+// Optional real game + Chromium test: CHROMIUM_PATH=/path/to/chromium
+// node check-fujino-guidance.mjs --browser (requires Playwright)
+import assert from 'node:assert/strict'
+import {createReadStream} from 'node:fs'
+import {createServer} from 'node:http'
+import {createRequire} from 'node:module'
+import {resolve,extname,sep} from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+export async function checkBrowser(cases){
+  const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('./dist',import.meta.url))
+  const mime={'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'}
+  const server=createServer((req,res)=>{
+    const f=resolve(root,'.'+new URL(req.url,'http://localhost').pathname.replace(/\/$/,'/index.html'))
+    if(!f.startsWith(root+sep))return res.writeHead(403).end()
+    const data=createReadStream(f);data.on('error',()=>res.writeHead(404).end())
+    data.once('open',()=>{res.setHeader('Content-Type',mime[extname(f)]||'application/octet-stream');data.pipe(res)})
+  })
+  await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+  const url='http://127.0.0.1:'+server.address().port
+  let browser
+  try{
+    browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,
+      args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle='+(process.platform==='darwin'?'metal':'swiftshader'),'--disable-dev-shm-usage']})
+    for(const [i,{mode,key,gate,chapel}] of cases.entries()){
+      const ctx=await browser.newContext({viewport:{width:844,height:450},deviceScaleFactor:.5,reducedMotion:'reduce'})
+      try{
+        const p=await ctx.newPage(),errors=[],other=cases[1-i].key
+        p.setDefaultTimeout(45000);p.on('pageerror',e=>errors.push(e.message))
+        // Hold just the next game animation callback, not browser painting,
+        // pointer hit-testing, map selection, player state or input handlers.
+        await p.addInitScript(()=>{
+          const raf=window.requestAnimationFrame.bind(window)
+          window.framesDrawn=0;window.holdGameFrame=false
+          window.requestAnimationFrame=f=>f.name!=='animate'?raf(f):raf(function frame(t){
+            if(window.holdGameFrame)return raf(frame)
+            window.framesDrawn++;f(t)
+          })
+        })
+        await p.goto(url+'/moon.svg')
+        await p.evaluate(([key,raw,other])=>{
+          localStorage.setItem(key,raw);localStorage.setItem(key+'.backup','prior backup')
+          localStorage.setItem(other,'other mode');localStorage.setItem(other+'.backup','other mode backup')
+        },[key,i===0?gate:chapel,other])
+        const readSave=()=>p.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[key,key+'.backup',other,other+'.backup'])
+        await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+        await p.waitForSelector('body.ready',{timeout:150000})
+        assert.match(await p.locator('#play').innerText(),/Continue|继续冒险/)
+        await p.locator('#play').click()
+        const talk=p.locator('#talkFujino'),story=p.locator('#awakening'),chart=p.locator('#chart')
+        const dialogOpen=()=>story.evaluate(e=>e.open)
+        await talk.evaluate(e=>{
+          if(typeof e.onclick!=='function')throw new Error('Expected the bound Fujino button')
+          window.fujinoClicks=[]
+          // Observe after the existing handler, without substituting for it.
+          e.addEventListener('click',ev=>{
+            if(ev.isTrusted)window.fujinoClicks.push({
+              target:ev.target.closest('button')?.id,view:document.body.dataset.view,
+              detail:ev.detail,opened:document.querySelector('#awakening').open,
+            })
+          })
+        })
+        const clicks=()=>p.evaluate(()=>window.fujinoClicks)
+        const clickTalk=async()=>{
+          const point=await p.waitForFunction(()=>{
+            const e=document.querySelector('#talkFujino'),b=e.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2
+            if(!e.hidden&&b.width&&e.contains(document.elementFromPoint(x,y)))return {x,y}
+          },null,{polling:100})
+          try{const {x,y}=await point.jsonValue();await p.mouse.click(x,y)}
+          finally{await point.dispose()}
+        }
+        await clickTalk()
+        assert.deepEqual(await clicks(),[{target:'talkFujino',view:'walk',detail:1,opened:true}],
+          'control: a trusted click on the real button opens dialogue while walking')
+        assert(await story.locator('.talkChoices').isVisible());await story.locator('.chat').click()
+        if(!i)assert.match(await story.locator('.storyText p').innerText(),/系缰中庭.*南/)
+        await story.locator('.advance').click()
+        await p.keyboard.press('t');assert(await story.locator('.talkChoices').isVisible());await story.locator('.skip').click()
+        await p.keyboard.press('m');await p.locator('#direct').uncheck()
+        await chart.getByRole('button',{name:'主线指路',exact:true}).click()
+        if(!i)await p.waitForFunction(()=>document.querySelector('#wallGuide').textContent.includes('运酒暗门'))
+        await p.keyboard.press('m');await p.locator('#direct').check()
+        const land=p.locator('#landmarks button').filter({hasText:i?/外墙城门|外城门/:/沉钟葬堂/}).first()
+        const frames=await p.evaluate(()=>{holdGameFrame=true;return framesDrawn}),before=await readSave()
+        assert.equal(await talk.getAttribute('hidden'),null)
+        const stale=await talk.boundingBox();assert(stale,'button still laid out before travel')
+        await land.click();if(await chart.isVisible())await land.click()
+        assert.equal(await p.locator('body').getAttribute('data-view'),'tour')
+        assert.match(await p.locator('#room').textContent(),i?/外墙城门|外城门/:/沉钟葬堂/)
+        assert.equal(await talk.getAttribute('hidden'),null,'old button still has the pre-tour frame state')
+        await p.keyboard.press('t')
+        assert.equal(await dialogOpen(),false,'T cannot start dialogue before the first tour frame')
+        const count=(await clicks()).length
+        assert.equal(await talk.evaluate(e=>getComputedStyle(e).display),'none')
+        await p.mouse.click(stale.x+stale.width/2,stale.y+stale.height/2)
+        assert.equal((await clicks()).length,count,'the normal CSS keeps the button from receiving clicks')
+        assert.equal(await dialogOpen(),false)
+        // Remove just the synchronous CSS shield. Keep the old button, the
+        // paused game frame and the real tour and input handlers untouched.
+        const reveal=await p.addStyleTag({content:'body[data-view=tour] #talkFujino:not([hidden]){display:block!important}'})
+        try{
+          await clickTalk()
+          assert.deepEqual((await clicks()).slice(count),[{target:'talkFujino',view:'tour',detail:1,opened:false}],
+            'trusted click must reach the stale button, and the tour handler must reject it')
+          assert.equal(await dialogOpen(),false)
+        }finally{await reveal.evaluate(style=>style.remove())}
+        assert.equal(await talk.evaluate(e=>getComputedStyle(e).display),'none','normal CSS restored')
+        assert.equal(await p.evaluate(()=>framesDrawn),frames)
+        assert.equal(await p.locator('body').getAttribute('data-view'),'tour');assert.deepEqual(await readSave(),before)
+        await p.locator('#leaveTour').click();assert.equal(await p.locator('body').getAttribute('data-view'),'walk')
+        assert.deepEqual(await readSave(),before);await p.evaluate(()=>{holdGameFrame=false})
+        await p.keyboard.press('t');assert(await story.locator('.talkChoices').isVisible());assert.deepEqual(errors,[])
+        console.log(mode+': native T and pointer at Fujino, map destination, pre-draw tour inputs and unaltered save passed.')
+      }finally{await ctx.close()}
+    }
+  }finally{await browser?.close();await new Promise(ok=>server.close(ok))}
+}

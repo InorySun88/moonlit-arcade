@@ -4,14 +4,12 @@
 // node check-campaign-modes.mjs --browser
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import {birth} from './dist/outer-wall-plan.js'
 import {buildMap} from './dist/area.js'
 
 const read=file=>fs.readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
-const box=vm.createContext({console,structuredClone})
-for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
+loadTestRules(read)
 const {G,createJourney,slot,saveSlot,hasSave,eraseSave}=await import('./dist/rpg.js')
 const world=JSON.parse(read('rules/world-map.json')),data=JSON.parse(read('area.json'))
 const challenge='challenge',all='all-cards',other=saveSlot(challenge)

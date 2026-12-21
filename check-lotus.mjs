@@ -33,29 +33,33 @@ export function checkLotus({G,battle,disciplines,verifyPiles,forecast}){
     }
     return {p,hits}
   }
-  // The returned card keeps its seed effect when 烈日 converts its cost.
+  // The earned shadow statuses can travel, but cannot rewrite a Katana fee.
   {
     const {s,b,hand:[uid],foe}=setup(['spark'],[0],100)
-    {b.sun=100;b.sunTurn=b.turn}
+    b.sunTurn=b.turn
     assert(cast(s,uid).p.returns)
     assert.deepEqual([s.hp,b.heat,foe.lotusSeeds],[870,113,2])
     assert.equal(cast(s,uid).p.heal,100)
-    assert.deepEqual([s.hp,b.heat,b.heatUsed,foe.lotusSeeds],[970,126,0,0])
+    assert.deepEqual([s.hp,b.heat,b.heatUsed,foe.lotusSeeds],[970,113,13,0])
   }
   {
     const {s,b,hand:[uid]}=setup(['rain'],[4],465)
-    {b.sun=100;b.sunTurn=b.turn}
+    b.sunTurn=b.turn
     assert(cast(s,uid).p.returns)
-    assert.equal(cast(s,uid).hits.length,2)
-    assert.deepEqual([b.heat,b.heatUsed],[500,0])
+    assert.equal(cast(s,uid).hits.length,6)
+    assert.deepEqual([b.heat,b.heatUsed],[480,90])
   }
   for(const h of [0,125]){
     const {s,b,hand:[uid]}=setup(['crown'],[0],h)
-    {b.moon=100;b.moonTurn=b.turn}
+    b.moonTurn=b.turn
+    if(h){
+      assert.match(G.cardReason(s,b.hand.indexOf(uid)),/支付/)
+      b.block=1000
+    }
     const {p,hits}=cast(s,uid)
-    assert.deepEqual([s.hp,b.heat,b.heatUsed,hits.length],[1000,0,0,h?2:1])
-    assert(!p.payment&&!p.returns)
-    if(h)assert.equal(p.coldPower,225)
+    assert.deepEqual([s.hp,b.heat,b.heatUsed,hits.length],[1000,h+100,0,1])
+    assert.equal(p.price.mode,'heat')
+    assert.equal(!!p.payment,!!h)
   }
   // Same-name cards return independently. Reclaiming an already used UID cannot restart it.
   {

@@ -61,6 +61,9 @@ else{
   // reward catalog. Keep the original inventory and 52 formations pinned.
   if(!catalog.cards.green_common)Object.assign(expected,JSON.parse(fs.readFileSync(
     new URL('./design/qa/chapter-one-skill-retirement.json',import.meta.url),'utf8')))
+  // Only the revised weapon card descriptions and their first-battle snapshot changed.
+  if(G.combos.hasShadowGauges)Object.assign(expected,JSON.parse(fs.readFileSync(
+    new URL('./design/qa/active-weapon-gauges.json',import.meta.url),'utf8')))
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

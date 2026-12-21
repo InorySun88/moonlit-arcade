@@ -53,7 +53,7 @@ function reason(s,d){
   if(m.reflect&&b.enemies[b.enemyIndex].reflectionOf)return '请选择敌人原身'
   if(m.offering)return selection(s,d).reason||''
   if(needs(m)&&!b.hand.some(id=>id!==d.id))return '需要另1张手牌'
-  if(m.thousand&&!G.combos.moonlit(b)&&b.heat>=b.heatCap)return '已达到热量上限'
+  if(m.thousand&&b.heat>=b.heatCap)return '已达到热量上限'
   return ''
 }
 

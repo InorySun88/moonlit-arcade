@@ -118,7 +118,10 @@ function onDamage(s,e,ctx,event){
   const b=s.battle
   b.comboHits++
   if(!ctx.shadow&&b.lastHits)b.lastHits[e.instanceId]=(b.lastHits[e.instanceId]||0)+1
-  if(ctx.lift&&!event.slam)e.airborne=event.launch=true
+  if(ctx.lift&&!event.slam){
+    e.airborne=event.launch=true
+    if(b.hp>0&&G.combos.swordAttack(b,ctx)==='zenith')event.zenithVulnerability=launchZenith(e)
+  }
   if(e.airborne)event.airborne=true
   if(e.oboroMarks)event.oboroMarks=e.oboroMarks
   b.maxCombo=Math.max(b.maxCombo||0,b.comboHits)
@@ -176,6 +179,7 @@ function enemyAttack(s,source,hit,element){
   G.log(s,st.hits?d.name+' · 闪避反击'+st.hits+'击，抢回合':d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
   return true
 }
-G.katana={origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,physical}
+function launchZenith(e){return e.zenithVulnerability=(e.zenithVulnerability||0)+10}
+G.katana={launchZenith,origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,physical}
 return G
 })

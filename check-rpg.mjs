@@ -1045,6 +1045,12 @@ for(const [style,d] of Object.entries(disciplines)){
       assert.match(G.cardReason(drill.state,index),/无法足额支付/)
       assert(drill.dispatch({type:'endTurn'}).ok)
     }
+    // Isolate each greatsword animation, as for the other schools with real
+    // heat rules in practice. Actual eligibility is covered by check-greatsword.
+    if(['oath','zenith','lastlight'].includes(style)){
+      drill.choose(style)
+      drill.state.battle.heat=style==='lastlight'&&catalog.cards[id].move.trueRelease?200:75
+    }
     if(style==='mirror'){
       drill.choose(style)
       const b=drill.state.battle

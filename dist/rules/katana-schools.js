@@ -109,17 +109,17 @@ export const moves={
     end('fixed',70,460,{spend:100})
   ],
   zenith:[
-    hit(16,87,{lift:2}),hit(18,58,{hits:2,when:'air',plus:28}),
+    hit(16,87,{lift:2}),hit(18,58,{hits:2,lift:1,launchHit:1,when:'air',plus:28}),
     aid(15,28,{focus:32,draw:1}),aid(20,123,{lift:2}),hit(14,76,{draw:1,when:'air',plus:47}),
-    hit(18,110,{when:'hot',plus:63}),heavy(28,22,177,{lift:3,when:'air',plus:52}),
+    hit(18,110,{when:'air',plus:63}),heavy(28,22,177,{lift:3,when:'air',plus:52}),
     heavy(45,23,61,{hits:3,all:true,when:'air',plus:22}),end('limit',68,520,{when:'air',plus:240,slam:true})
   ],
   lastlight:[
-    hit(14,95,{when:'cold',plus:28}),hit(18,105,{when:'red',plus:118}),
-    hit(12,72,{draw:1,when:'cold',plus:30}),aid(20,110,{heal:3}),
-    hit(17,55,{hits:2,when:'hot',plus:26}),heavy(30,22,131,{all:true,when:'red',plus:92}),
-    curse(25,48),heavy(48,24,200,{all:true,when:'red',plus:118}),
-    end('use',70,540,{when:'max',plus:315,heal:7})
+    hit(35,95,{when:'cold',plus:28}),hit(18,105,{when:'over',plus:118}),
+    hit(32,72,{draw:1,when:'cold',plus:30}),aid(20,110,{heal:3,chargeFocus:true}),
+    hit(17,55,{hits:2,when:'over',plus:26}),heavy(30,22,131,{all:true,when:'over',plus:92}),
+    curse(25,48),heavy(48,24,200,{all:true,when:'over',plus:118}),
+    end('use',70,540,{when:'over',plus:315,heal:7,trueRelease:true})
   ],
   forge:[
     hit(16,99,{when:'used',plus:62}),heavy(26,23,152,{when:'hot',plus:61}),
@@ -231,6 +231,7 @@ export const triggers={
   edge:['手牌边缘',(b,i)=>!i||i===b.hand.length-1],mid:['手牌内侧',(b,i)=>i>0&&i<b.hand.length-1],
   guard:['持盾',b=>b.block>0],cold:['热量低于50%',b=>b.heat<50],hot:['热量≥50%',b=>b.heat>=50],
   red:['热量≥75%',b=>b.heat>=75],max:['距过热≤20%',b=>b.heatCap-b.heat<=20],
+  over:['发动前已过热',b=>b.heat>=b.heatCap],
   used:['上招排热',b=>b.lastUsed],beat:['每第3攻',b=>(b.strikes+1)%3===0],
   gems:['已有晶石',b=>b.gems>0],entry:['换武后首攻',b=>b.entry],
   relay:['转火或单敌连击',b=>b.strikes&&(b.lastTarget!==b.enemies[b.enemyIndex].instanceId||b.enemies.filter(e=>e.hp>0).length===1)],
@@ -324,6 +325,12 @@ function swarmRule(m){
   if(m.retrieve)return common+'单体40%×2。烈日从墓地随机取回1张月影牌，寒月随机取回1张日影牌。'
   return common+'单体20%×8。每击前目标生命不高于30%时，该击伤害翻倍。击杀时停止攻击，此卡回手。'
 }
+export const swordRule='每段命中时，每满10%热量忽略目标1%实际防御（最低减至零）。'
+export const swordRules={
+  oath:'本招实际扣除的敌方生命合计的5%返还为自身护盾（四舍五入）；防反同样生效。',
+  zenith:'每个挑空段令该目标易伤+10%，可再次上挑，持续至本回合结束。普通空中追击不叠层。',
+  lastlight:'过热仍可打出真蓄牌，蓄热极限为本回合名义上限的两倍；满蓄后仍可排热，不能继续升温。'
+}
 export function ruleText(m){
   if(m.school==='oboro')return oboroRule(m)
   if(m.school==='lotus')return lotusRule(m)
@@ -339,7 +346,7 @@ export function ruleText(m){
     parts.push('交回合'+(m.metric==='shield'?'格挡，保盾':'必闪')+'，反击全体'+m.counter+'%，增伤='+measure+'（上限200%）。抢回合后整段+'+m.boost+'%')
   }
   if(m.cooling)parts.push('本轮散热+'+m.cooling+'%（取最高）')
-  if(m.lift)parts.push('挑空，连击不断则保持浮空')
+  if(m.lift)parts.push(m.launchHit?'仅第'+m.launchHit+'击挑空':m.school==='zenith'?'挑空，至回合结束或砸落':'挑空，连击不断则保持浮空')
   if(m.slam)parts.push('收招时将浮空目标砸落')
   if(m.focus)parts.push('蓄力下击+'+m.focus+'%（取最高，反击保留）')
   if(m.mark)parts.push('破绽，下击增伤'+m.mark+'%')
@@ -361,7 +368,10 @@ export function ruleText(m){
   if(m.time)parts.push('消耗时砂，每枚每击+'+m.time+'%攻击力')
   if(m.tint)parts.push('调入'+colorNames[m.tint]+'剂。赤蓝盾100%，蓝金抽2，赤金蓄力45%，同色盾60%')
   if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
-  return parts.join(' · ')
+  if(!swordRules[m.school])return parts.join(' · ')
+  if(m.chargeFocus)parts.push('过热时蓄力下击：超出名义上限的比例转为增伤，最高+100%，不叠加')
+  if(m.trueRelease)parts.push('出牌前已达真蓄极限且以排热发动时，改为全体，后续每击不再减至四分之一')
+  return '① '+swordRule+'\n② '+swordRules[m.school]+'\n③ '+parts.join(' · ')
 }
 export const shadow=m=>m?.school==='twilight'||m?.school==='sleight'||m?.school==='swarm'
 export const category=m=>shadow(m)?(m.finish?'终结技':m.counter?'反击':m.breaker?'破盾技':m.drain?'强攻':m.retrieve?'回收技':m.chilian||m.drop||m.scatter||m.chase||m.burial?'连击':m.tide?'全体攻击':m.lift?'浮空技':m.power||m.sleeve?'普攻':'辅助'):

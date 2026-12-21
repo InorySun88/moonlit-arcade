@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
+import {checkGreatsword} from './check-greatsword.mjs'
 import {checkPhases} from './check-phases.mjs'
 import {checkLotus} from './check-lotus.mjs'
 import {checkSun} from './check-sun.mjs'
@@ -63,7 +64,7 @@ function verifyPiles(s){
   if(b.heat>b.heatCap)assert(b.events.some(e=>{
     if(e.type!=='school-combo'||e.turn!==b.turn)return false
     const m=cards[e.source]?.move
-    return m?.school==='lotus'&&e.heat===b.heat||(e.solar||e.sleeve||m?.tide||m?.drop)&&e.heat>=b.heat&&e.heat<=500
+    return m?.school==='lastlight'&&e.chargeLimit===2*b.heatCap&&b.heat<=e.heat&&e.heat<=e.chargeLimit||m?.school==='lotus'&&e.heat===b.heat||(e.solar||e.sleeve||m?.tide||m?.drop)&&e.heat>=b.heat&&e.heat<=500
   }))
   const initial=b.events.findLast(e=>e.type==='counter-turn'&&e.turn===b.turn)?.heatCap||100+(b.moonCap||0)
   assert.equal(b.heatCap,Math.min(500,initial+100*(b.swaps-(b.passSwaps||0)))+b.lotusCap)
@@ -535,13 +536,14 @@ for(const id of all.filter(k=>cards[k].move.counter)){
   Object.assign(b,{swaps:1,heat:164,heatCap:200,heatUsed:60,block:22,focus:42,coolingBuff:30})
   const dodge=d.move.metric==='dodge'
   if(dodge){b.sun=100;b.sunTurn=b.turn}
-  const bonus=G.combos.plan(s,d,0).counterBonus
+  const bonus=G.combos.plan(s,d,0).counterBonus,wardBefore=b.block+Math.round(G.actorAtk(s)*(d.move.shield||0)/100)
   const hp=s.hp
   play(s,id)
   assert.equal(s.hp,hp)
   const blade=['over','moon'].includes(d.move.metric)
   assert.deepEqual([b.heat,b.heatCap,b.heatUsed,b.focus,b.coolingBuff],blade?[0,200,0,42,30]:[dodge?194:164,200,60,42,30])
-  assert.equal(bonus,({katana_isshin:164,arts_oath_6:b.block*2,arts_twilight_7:0,arts_sleight_5:0,arts_swarm_3:0})[id])
+  assert.equal(bonus,({katana_isshin:164,arts_oath_6:wardBefore*2,arts_twilight_7:0,arts_sleight_5:0,arts_swarm_3:0})[id])
+  if(id==='arts_oath_6')assert.equal(b.block,wardBefore+Math.round(b.events.filter(e=>e.type==='damage'&&e.source==='player').reduce((sum,e)=>sum+e.hp,0)*.05))
   assert(!b.events.some(e=>e.type==='cooling'))
   assert.equal(b.turn,2)
   assert.equal(b.riposte,d.move.boost)
@@ -646,6 +648,7 @@ for(const key of schools){
   assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
 }
 const {checkMirror}=await import('./check-mirror.mjs')
+checkGreatsword({G,battle,disciplines,index})
 checkMirror({G,battle,disciplines,verifyPiles})
 checkLotus({G,battle,disciplines,verifyPiles,forecast})
 checkSun({G,battle,disciplines,verifyPiles,forecast,player:base.state,practice:(await import('./dist/practice.js')).practice})
@@ -778,7 +781,7 @@ for(const key of [...schools,...keys]){
             else if(d.move.finish==='use'&&!changed){
               const solar=bright||d.move.sea&&sun+(doubling?40:20)>=100
               const reserved=bright?used:solar?Math.min(heat,used+20):heat
-              assert.deepEqual([b.heat,b.heatUsed],[solar?Math.max(500,heat):heat,reserved],d.name)
+              assert.deepEqual([b.heat,b.heatUsed],[solar?Math.max(d.move.school==='lastlight'?2*cap:500,heat):heat,reserved],d.name)
             }else if((vent||d.move.shatter)&&!changed){
               const cost=vent?d.move.heat:d.move.use
               assert.deepEqual([b.heat,b.heatUsed],bright?[Math.min(500,heat+cost),used]:[heat,used+cost],d.name)

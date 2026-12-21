@@ -62,14 +62,14 @@ export function sunChoice(s,source,left,discard,choices,automatic){
   return {source,discard:[...discard,id],amount:price.amount}
 }
 
-function pay(state,mode,amount,cap){
+function pay(state,mode,amount,cap,solarCap=500){
   if(mode==='vent')state.heatUsed=Math.min(state.heat,state.heatUsed+amount)
-  if(mode==='solar'||mode==='heat')state.heat=Math.min(Math.max(state.heat,mode==='solar'?500:cap),state.heat+amount)
+  if(mode==='solar'||mode==='heat')state.heat=Math.min(Math.max(state.heat,mode==='solar'?solarCap:cap),state.heat+amount)
   if(mode==='cool')state.heat=Math.max(state.heatUsed,state.heat-amount)
 }
 
 // The preview, combat loop and HUD all consume the same per-hit balances.
-function sequence(b,m,price,amount,state){
+function sequence(b,m,price,amount,state,cap,solarCap){
   const frame=()=>({heat:state.heat,heatUsed:state.heatUsed,...gauges(state)})
   const frames=[frame()]
   if(m.chilian){
@@ -85,9 +85,9 @@ function sequence(b,m,price,amount,state){
     }
   }else{
     let mode=price.mode
-    const room=()=>mode==='solar'?500-state.heat:mode==='heat'?b.heatCap-state.heat:state.heat-state.heatUsed
+    const room=()=>mode==='solar'?solarCap-state.heat:mode==='heat'?cap-state.heat:state.heat-state.heatUsed
     // 日海 can fill the sun on hit one, after paying that hit's original cost.
-    pay(state,mode,amount,b.heatCap)
+    pay(state,mode,amount,cap,solarCap)
     if(m.sea){
       chargeGauge(state,'sun',price.amount)
       if(sunlit(state)&&mode==='vent')mode='solar'
@@ -95,7 +95,7 @@ function sequence(b,m,price,amount,state){
     frames.push(frame())
     const remaining=Math.ceil(room()/amount)
     for(let i=0;i<remaining;i++){
-      pay(state,mode,amount,b.heatCap)
+      pay(state,mode,amount,cap,solarCap)
       frames.push(frame())
     }
   }
@@ -192,14 +192,14 @@ function planMoon(b,m,p,amount,pick){
   return p
 }
 
-export function planHeat(b,m,price,amount,pick,attack){
+export function planHeat(b,m,price,amount,pick,attack,cap=b.heatCap,solarCap=500){
   const doubleKey=b.shadowDouble?(m.school==='twilight'?'sun':m.school==='sleight'?'moon':null):null
   const p={turn:b.turn,heat:b.heat,heatUsed:b.heatUsed,heatCap:b.heatCap,...gauges(b),price,doubleKey}
   if(m.school==='sleight')return planMoon(b,m,p,amount,pick)
   if(m.finish==='use'||m.finish==='limit'||m.chilian){
-    p.channel=sequence(b,m,price,amount,p)
+    p.channel=sequence(b,m,price,amount,p,cap,solarCap)
     Object.assign(p,p.channel.frames.at(-1))
-  }else pay(p,price.mode,amount,b.heatCap)
+  }else pay(p,price.mode,amount,cap,solarCap)
   if(m.school==='swarm'){
     if(m.shadowDouble){
       p.armDouble=true

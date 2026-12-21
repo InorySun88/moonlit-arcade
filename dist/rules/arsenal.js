@@ -223,10 +223,25 @@ function migrateShadows(s){
     return d.move&&!G.combos.reason(s,d)
   }))fill(s)
 }
+// Saves snapshot complete physical card faces; do not rebuild their hands,
+// retained cards, copy overrides, or equipped deck when changing a school's rules.
+function migrateGreatsword(b){
+  if(!b?.cardData?.arts_lastlight_9||b.cardData.arts_lastlight_9.move?.trueRelease)return
+  for(const d of [...Object.values(b.cardData),b.isshin?.card,b.mirrorLast?.card]){
+    if(!d||d.aspect)continue
+    const current=cards[d.origin||d.id]
+    if(current?.family==='greatsword'&&current.move){
+      for(const key of ['move','school','desc','heat','gate','mult','targetSide'])d[key]=current[key]
+    }else if(current?.link?.style==='lastlight'){
+      d.name=current.name;d.desc=current.desc
+    }
+  }
+}
 function migrate(s){
   if(!s)return
   const red=s.souls.red
   G.forms.restore(s)
+  migrateGreatsword(s.battle)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
   if(s.campaignMode===chapter.mode){
     chapter.win(s)

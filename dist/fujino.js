@@ -6,7 +6,7 @@ export function fujino(layer,button){
   const stand=new T.Group(),mark=V()
   stand.visible=false
   const p=stand.position
-  let loading,mixer,head,turn=0,site
+  let loading,mixer,head,swordArm,turn=0,site,backswing=0,sweep=0
   // The district layer frees the geometry and materials. Its only rigged
   // resident also owns a bone texture and its portrait maps.
   stand.addEventListener('removed',()=>{
@@ -20,7 +20,7 @@ export function fujino(layer,button){
     stand.clear()
     stand.visible=false
     button.hidden=true
-    loading=mixer=head=site=null
+    loading=mixer=head=swordArm=site=null;backswing=sweep=0
     turn=0
   })
   async function prepare(){
@@ -39,7 +39,7 @@ export function fujino(layer,button){
         o.layers.enable(2)
         o.frustumCulled=false
       })
-      head=model.getObjectByName('head')
+      head=model.getObjectByName('head');swordArm=model.getObjectByName('right arm')
       mixer=new T.AnimationMixer(model)
       mixer.clipAction(model.animations[0]).play()
       const shadow=contact()
@@ -52,6 +52,7 @@ export function fujino(layer,button){
     }
   }
   function update(post,near,player,camera,dt){
+    if(swordArm){swordArm.rotation.x-=backswing;swordArm.rotation.z-=sweep;backswing=sweep=0}
     stand.visible=!!post&&!!mixer
     if(!post){
       if(!button.hidden)button.hidden=true
@@ -81,10 +82,24 @@ export function fujino(layer,button){
       button.style.setProperty('--y',(1-mark.y)*50+'%')
     }
   }
+  // Reuse her actual rig and the Lionheart greatsword already in her hand.
+  // On a direct Continue the illustrated card beat works while the rig loads.
+  function assist(target,t,hits,dt){
+    prepare()
+    if(!mixer||!swordArm)return
+    site=null;button.hidden=true;stand.visible=true
+    head.rotation.y-=turn;turn=0;mixer.update(dt)
+    const impact=hits.find(h=>h.at>=t-.12)?.at??.34
+    const slice=Math.max(0,1-Math.abs(t-impact)/.25)
+    p.set(target.x-1.34+.31*slice,target.y,target.z+.94-.21*slice)
+    stand.rotation.y=Math.atan2(target.x-p.x,target.z-p.z)
+    backswing=-.34-.77*slice;sweep=.16+Math.sin((t-impact)*8)*slice*.63
+    swordArm.rotation.x+=backswing;swordArm.rotation.z+=sweep
+  }
   function blocks(x,z,from){
     if(!stand.visible)return false
     const d=(x-p.x)**2+(z-p.z)**2
     return d<.55**2&&d<(from.x-p.x)**2+(from.z-p.z)**2
   }
-  return {prepare,update,blocks}
+  return {prepare,update,blocks,assist}
 }

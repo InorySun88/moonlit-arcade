@@ -455,7 +455,7 @@ function beginPhases(s,continueTurn=false){
  return true;
 }
 function startReturnedTurn(s){const b=s.battle;if(!b.pendingSummonTurn)return false;const why=b.pendingSummonTurn;delete b.pendingSummonTurn;b.turn++;b.challengeStats.turns++;turnStart(s);record(s,'summon-return-turn',{why,energy:b.energy,restoredBodyATB:b.playerATB});return true;}
-function afterAction(s,ended=false){
+function afterAction(s,ended=false,guestWindow=false){
  const b=s.battle;
  if(!b)return yes();
  G.mirror.settle(s);
@@ -469,7 +469,7 @@ function afterAction(s,ended=false){
  const phases=b.shieldTurn!==b.turn?b.enemies.filter(e=>e.hp>0&&e.thresholdQueue?.length):[];
  if(phases.length){
   if(!ended&&!b.pendingSummonTurn){
-   if(!b.autoPhaseBoundary&&phases.every(e=>e.thresholdQueue[0].hp===.9)&&beginPhases(s,true))return yes();
+   if((guestWindow||!b.autoPhaseBoundary&&phases.every(e=>e.thresholdQueue[0].hp===.9))&&beginPhases(s,true))return yes();
    finishPlayerEffects(s,b);finishHand(s);
    if(actorHP(s)<=0)return afterAction(s,true);
    if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');
@@ -504,11 +504,15 @@ function finishCard(s,ctx,cost,returnIndex){
  if(d.move||d.link)record(s,'card-played',{id:d.origin||id,instanceId:id,cost,combo:b.comboHits||0,
   variant:ctx.pursuit?d.name+'追击':d.name,pursuit:ctx.pursuit});
 }
-H.playCard=(s,index,choice)=>{const reason=G.cardReason(s,index);if(reason)return no(reason);const b=s.battle,id=b.hand[index],d=definition(s,id),previous=b.previousCard;const cost=G.cardCost(s,id);
+H.playCard=(s,index,choice)=>resolveCard(s,index,choice);
+// A guest owns its hand, heat and costs. Only the campaign owns enemy deaths,
+// phases and rewards. The resolution itself is the ordinary card pipeline.
+function resolveCard(s,index,choice,settle=afterAction,source='player'){const reason=G.cardReason(s,index);if(reason)return no(reason);const b=s.battle,id=b.hand[index],d=definition(s,id),previous=b.previousCard;const cost=G.cardCost(s,id);
  const planned=d.move||d.link?G.combos.plan(s,d,index,choice):null;
  if(planned?.invalid)return no(planned.invalid);
- b.hand.splice(index,1);b.energy-=cost;b.resolving=true;b.resolvingCard=id;const ctx={card:d,source:'player',damage:0};
+ b.hand.splice(index,1);b.energy-=cost;b.resolving=true;b.resolvingCard=id;const ctx={card:d,source,damage:0};
  startCard(s,d,planned,cost);
+ if(source!=='player')b.events.at(-1).source=source;
  try{
   if(planned)G.combos.resolve(s,d,ctx,planned);
   else {
@@ -527,9 +531,9 @@ H.playCard=(s,index,choice)=>{const reason=G.cardReason(s,index);if(reason)retur
   }
   finishCard(s,ctx,cost,planned?.returns?index:null);
   if(planned){G.combos.after(s,d,planned,ctx);G.mirror.finish(s,ctx);}
-  if(!d.link)G.log(s,d.name+(planned?.returns?' · 回手':planned?.vent?' · 排热发动':'')+(planned?' · 热量 '+b.heat+'% / '+b.heatCap+'% · 已排热 '+b.heatUsed+'%':'')+(ctx.damage?' · '+ctx.damage+'伤害':''));b.resolving=false;const result=afterAction(s);return {...result,damage:ctx.damage};
+  if(!d.link)G.log(s,d.name+(planned?.returns?' · 回手':planned?.vent?' · 排热发动':'')+(planned?' · 热量 '+b.heat+'% / '+b.heatCap+'% · 已排热 '+b.heatUsed+'%':'')+(ctx.damage?' · '+ctx.damage+'伤害':''));b.resolving=false;const result=settle(s);return {...result,damage:ctx.damage};
  }finally{b.resolving=false;}
-};
+}
 function finishPlayerEffects(s,b){
  // Resolve effects on the player's last action window before removing its temporary states.
  trigger(s,'turn_end',{});clockStates(s,b,'player-turn');G.combos.endRound(b);
@@ -867,7 +871,10 @@ H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no
  s.gold-=item.price;
  G.giveGear(s,G.makeGear(s,s.zone,'weapon','common',item.weaponType,item.id));
  return yes();}if(a.type==='equip'){const result=base.dispatch(s,a);if(result.ok){const gear=s.items.find(i=>i.uid===a.uid);if(gear?.weaponType&&!gear.loan)unlockWeapon(s,gear.weaponType);}return result;}if(a.type==='unlockWeapon')return unlockWeapon(s,a.id);return base.dispatch(s,a);};
-Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,fieldOpening,enemyAttackStat,chargeThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
+// Guests can trigger the same phase, shield and reward checks as normal cards,
+// but the owner's hand and turn must not restart in the middle of a demonstration.
+const settleGuestCard=s=>afterAction(s,false,true);
+Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,chargeThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
 if(typeof module==='object'&&module.exports)require('./katana-combat.js')(G);else globalThis.installKatanaCombat(G);
 G.applyContent(G.getContent());
 if(typeof module==='object'&&module.exports)require('./room-exploration.js')(G);else if(globalThis.installRoomExploration)globalThis.installRoomExploration(G);

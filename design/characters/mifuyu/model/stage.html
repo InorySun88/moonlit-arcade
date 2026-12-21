@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>美冬 · 栖雪　|　月蚀迷城</title>
+<style>
+*{box-sizing:border-box}
+:root{--pine:#214c48;--accent:#906940;--paper:#fffdfaaf;--bottom:91px;--side:max(4vw,env(safe-area-inset-left))}
+body{margin:0;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 51% 42%,#fffbfa 11%,#ede9ef 53%,#cec7d7);color:#213936;font:15px "Songti SC","Noto Serif SC",serif}
+canvas{display:block;touch-action:none;cursor:grab;width:100vw;height:calc(100dvh - var(--bottom))}
+canvas:active{cursor:grabbing}
+header,nav,aside,footer{position:absolute;display:flex;gap:6px}
+header,nav{left:var(--side);flex-direction:column}
+header{top:5vh;pointer-events:none}
+header,aside,footer{text-shadow:0 0 4px #fff,0 0 14px #fff}
+h1{font-size:clamp(32px,min(4vw,7vh),62px);margin:.02em 0;font-weight:500;letter-spacing:.15em}
+small{font:12px Georgia,serif;letter-spacing:.27em;color:#79604c}
+em{display:flex;align-items:center;gap:12px;font-size:15px;font-style:normal;letter-spacing:.22em}
+em:before{content:'';display:inline-block;width:25px;height:1px;background:var(--accent)}
+nav{top:48%;transform:translateY(-40%);gap:4px}
+aside{right:var(--side);top:5vh;align-items:end;flex-direction:column;gap:15px}
+div{display:flex;gap:2px}
+button{min-height:40px;padding:8px 16px;white-space:nowrap;border:1px solid transparent;font:inherit;letter-spacing:.08em;color:inherit;background:var(--paper);cursor:pointer;border-radius:3px}
+button:hover{border-color:#927b68;background:#fffaf5}
+button[aria-pressed=true],#play{background:var(--pine);color:#fff4e2}
+:focus-visible{outline:2px solid #a1744c;outline-offset:2px}
+#spin{border-color:#79604c44;background:transparent}
+#spin[aria-pressed=true]{background:#776254}
+footer{bottom:0;left:var(--side);right:var(--side);height:var(--bottom);display:grid;align-content:center;grid-template-columns:auto auto 1fr auto;align-items:center;gap:5px 14px}
+footer small{grid-column:1/-1;font:12px system-ui,sans-serif;letter-spacing:.115em;color:#605864}
+#moment{width:5em;letter-spacing:.15em}
+output{font:14px Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.055em;min-width:92px;text-align:right}
+input{accent-color:var(--pine);cursor:pointer;width:100%;margin:0}
+#msg{position:absolute;inset:47% 0 auto;text-align:center;letter-spacing:.2em}
+@media(max-height:680px),(max-width:780px){
+:root{--bottom:max(54px,calc(43px + env(safe-area-inset-bottom)));--side:max(2vw,env(safe-area-inset-left))}
+body{font-size:13px}
+aside{top:4vh;gap:9px}header{top:4vh;gap:2px}h1{font-size:25px}small{font-size:9px;letter-spacing:.13em}em{font-size:12px}
+nav{top:auto;bottom:calc(var(--bottom) + 3vh);display:grid;grid-template-columns:1fr 1fr;transform:none}
+button{min-height:36px;padding:6px 12px;letter-spacing:.04em}
+footer{gap:9px;padding-bottom:env(safe-area-inset-bottom)}footer small{display:none}
+output{min-width:80px;font-size:12px}
+}
+@media(max-width:560px){
+:root{--bottom:116px;--side:12px}
+header,aside{top:12px}nav{display:flex;flex-direction:row;gap:3px;bottom:67px;right:var(--side);justify-content:center}
+footer{height:60px}button{padding:6px 8px}nav button{padding:5px 1.3vw}#moment{width:4.25em;letter-spacing:0}
+}
+</style>
+<canvas aria-label="美冬三维模型，拖动旋转，滚轮或双指缩放，右键或双指平移" tabindex="0"></canvas>
+<header><small>月蚀迷城</small><h1>美冬</h1><small>MIFUYU</small><em>弓　栖雪</em></header>
+<nav aria-label="取景">
+<button>正面</button><button>侧面</button><button>背面</button><button>头肩</button><button>握弓</button><button>辨羽</button>
+</nav>
+<aside>
+<div role="group" aria-label="装备"><button id="armed">持弓</button><button id="bare">空手</button></div>
+<div role="group" aria-label="动作"><button id="idle">待机</button><button id="feather">闭眼辨羽</button></div>
+<button id="spin">自动旋转</button>
+<button id="field" hidden>城堡试弓</button>
+</aside>
+<footer>
+<button id="play">播放</button><span id="moment">待机</span>
+<input id="seek" type="range" min="0" max="7" step="0.01" value="0" aria-label="动作时间">
+<output id="clock" for="seek">0.0 / 7.0 s</output>
+<small>拖动旋转　·　滚轮缩放　·　右键平移　·　双击复位</small>
+</footer>
+<div id="msg" role="status">正在载入美冬</div>
+<script id="data" type="application/octet-stream">GLB_DATA</script>
+<script>/* THREE LICENSE */
+/* STUDIO */
+</script>
+</html>

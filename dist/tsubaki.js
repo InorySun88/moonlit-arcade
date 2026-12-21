@@ -13,7 +13,7 @@ const Q=()=>new T.Quaternion(),up=V(0,1,0)
 // Heel peg, ball and toe in the boot's own frame. Undo the splay in the bind pose.
 function landing({x,z,lift,pitch,yaw},s,goal,boot,fighting){
   const height=Math.max(.13*cos(pitch)-.0377*sin(pitch),.13*cos(pitch)+.15*sin(pitch),.128*cos(pitch)+.201*sin(pitch))
-  goal.set(x*(fighting?.88:1)+s*.012,height+lift,z*(fighting?.9:1))
+  goal.set(x*.01*(fighting?.88:1)+s*.012,height+lift*.01,z*.01*(fighting?.9:1))
   boot.setFromEuler(new T.Euler(pitch,yaw,0,'YXZ')).multiply(Q().setFromAxisAngle(up,s<0?.25:-.307))
 }
 

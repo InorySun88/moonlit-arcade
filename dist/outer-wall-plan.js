@@ -29,14 +29,33 @@ export const birth={x:-4*7.6,y:-8.96,z:-38*7.6,yaw:0}
 // The scene and the atlas follow the same visit, including checkpoint restores.
 export const fujinoPost=(map,state)=>(state.visited['0:5']||state.worldState?.flags?.fujino_companion)?map.curtain.outer.back:map.zones.get(0).cells[0]
 
+// A player can unbar the Avenue's front gate from the inside and still be
+// cut off from it on the Outer Wall. Prefer the ordinary entrance only when
+// it is reachable. The compass checks every frame; rebuild on gate changes.
+const frontWalks=new WeakMap()
+function avenueEntrance(map,state,tile){
+  const w=map.curtain
+  if(!w.gate.open)return w.postern.open?w.postern.trigger:null
+  if(!w.postern.open)return w.gate.trigger
+  let front=frontWalks.get(map)
+  if(!front||front.revision!==w.revision){
+    front={revision:w.revision,route:wallDirections(map,w.gate.trigger)}
+    frontWalks.set(map,front)
+  }
+  return front.route.has(tile||fujinoPost(map,state))?w.gate.trigger:w.postern.trigger
+}
+
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited
+  if(state.roomExploration.outerWall&crossed){
+    const entrance=avenueEntrance(map,state,tile)
+    if(entrance)return entrance
+  }
   const past=state.campaignMode!=='challenge'&&(tile===throne.cells[1]||tile?.id===56)
   if(state.bosses['0:43']||past)return w.gate.trigger
-  if(!seen['0:38']){
-    if(!state.roomExploration.rooms['0:5']?.visited[w.outer.back.cell])return w.outer.back
-    return map.zones.get(38).cells[0]
-  }
+  if(!w.winch.open)return state.roomExploration.rooms['0:637']?.visited[w.breach.trigger.cell]?w.winch.trigger:w.breach.trigger
+  if(!w.breach.open&&state.worldState?.receipts?.wall_guard_5?.status!=='done')return w.winch.exit.other
+  if(!w.breach.open)return state.roomExploration.gateTalk?w.breach.trigger:w.outer.back
   if(w.clock.open)return throne.cells[0]
   return seen['0:495']?w.clock.trigger:w.jump.to
 }
@@ -75,7 +94,7 @@ export function wallAim(p,t,to){
   return Math.abs(t.x===to.x?p.x-t.x:p.z-t.z)>.65?t:to
 }
 
-export function installCurtain(zones,walls,block,shortcuts){
+export function installCurtain(zones,walls,block,shortcuts,arches){
   const tile=id=>zones.get(id).cells[0]
   const gate={bit:4,trigger:zones.get(56).cells.at(-1),name:'内城大门',en:'Inner gate'}
   const postern={bit:4096,trigger:tile(534),name:'运酒暗门'}
@@ -97,6 +116,29 @@ export function installCurtain(zones,walls,block,shortcuts){
     return seal
   })
   const [outer,royal,clock,tree,cooper]=seals
+  function fixture(x,z,rx,rz,top){
+    const b=block(x,z,rx,rz,top)
+    b.layer=0
+    return b
+  }
+  // One drum hoists the return grille, the west shutter and the barracks exit.
+  // Keep their real apertures for navigation, collision, line of sight and radar.
+  function barricade(g,a,b){
+    const e=arches.find(e=>e.cell.id===a&&e.other.id===b||e.cell.id===b&&e.other.id===a)
+    const slab=fixture(e.x,e.z,e.nx?.23:2.26,e.nx?2.26:.23,5.45)
+    slab.gate=e.gate=g
+    return e
+  }
+  const winch={key:'barracks',name:'军营绞盘',en:'Barracks winch',trigger:tile(642)}
+  winch.edge=barricade(winch,642,648)
+  winch.west=barricade(winch,638,643)
+  winch.exit=barricade(winch,18,5)
+  winch.base=fixture(winch.trigger.x-2.56,winch.trigger.z+2.12,.85,.77,2.66)
+  const post=winch.exit.other
+  winch.piers=[-3.22,3.22].map(dz=>[-3.19,3.19].map(dx=>fixture(post.x+dx,post.z+dz,.55,.55,5.55)))
+  const breach={key:'breach',name:'旧军邮站裂墙',en:'Cracked wall'}
+  breach.edge=barricade(breach,637,38)
+  breach.trigger=breach.edge.cell
   const gap=zones.get(85).cells.filter(t=>t.u>58)
   for(const t of gap)t.log=tree
   const jump={from:zones.get(491).cells.at(-1),to:tile(495)}
@@ -115,13 +157,13 @@ export function installCurtain(zones,walls,block,shortcuts){
     lock.rear=mirror
     return mirror
   })
-  const devices=[gate,postern,sluice,...seals,...ladders]
+  const devices=[gate,postern,sluice,...seals,...ladders,winch,breach]
   for(const g of devices)g.open=false
-  return {gate,postern,sluice,outer,royal,clock,tree,cooper,jump,seals,ladders,mirrors,devices,revision:0}
+  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,jump,seals,ladders,mirrors,devices,revision:0}
 }
 
 export function postGuards(map,nodes,court){
-  for(const [id,n,champion] of [[4],[8],[84,2,'court_bull'],[840,1,'court_gear'],[37,2,'court_moth']]){
+  for(const [id,n,champion] of [[4],[8],[5,2,'court_bull'],[840,1,'court_gear'],[37,2,'court_moth']]){
     const z=map.zones.get(id),cell=n??z.guard
     const monsters=champion?[{id:champion,rewardKind:'elite'}]:[{id:court.patrolId(0,id,cell)}]
     if(champion){
@@ -130,7 +172,7 @@ export function postGuards(map,nodes,court){
       map.bossSites.push(z.bossTile)
     }
     if(id===4)monsters.push({id:court.patrolId(0,id,cell,5),escort:true})
-    nodes[id].events.push({cell,monsters,name:z.name+'守卫',id:'wall_guard_'+id,
+    nodes[id].events.unshift({cell,monsters,name:z.name+'守卫',id:'wall_guard_'+id,
       type:'encounter',trigger:'cell_enter',once:true,chance:1})
   }
 }
@@ -145,6 +187,8 @@ export function operateWall(wall,g,inside=false){
     g===wall.royal?'王家工坊正门已开。往东南走，可以从里侧打开外城门。':
     g===wall.clock?'占星工坊正门已开。西侧的老树向裂谷倾斜。':
     g===wall.tree?'老树横倒在地裂上，可以沿树干往返外城门和内城门了。':
+    g===wall.winch?'三道铁栅一同升起。穿过面前的折枪演武厅，向东回军营门房。':
+    g===wall.breach?'重藏轰开了北墙。穿过缺口就是王家工坊。':
     g.foot?g.name+'已放下，可沿梯往返。':
     g.name+'已开。穿门可回到'+g.back.zone.name+'。'
   return {ok:true,cut:true,event:{text}}
@@ -162,7 +206,9 @@ export function wallDirections(layout,destination,shortcuts=true){
   }
   const seals=layout.curtain?.seals||[]
   for(const {cell:a,other:b,gate} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
-    if(gate&&!gate.open)continue
+    // The fixed carpet traces the completed main road. Live routes always
+    // honour the shutters and the wall, including when inspecting a landmark.
+    if(gate&&!gate.open&&(shortcuts||!layout.curtain))continue
     link(a,b);link(b,a)
   }
   const ward=layout.curtain||layout.avenuePlan
@@ -190,7 +236,7 @@ export function wallDirections(layout,destination,shortcuts=true){
   return way
 }
 
-export function wallGuide(w,id,locked){
+export function wallGuide(w,id,locked,gateTalk){
   const ladder=w.ladders.find(g=>g.foot.id===id)
   if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
   const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)
@@ -198,7 +244,13 @@ export function wallGuide(w,id,locked){
     if(id===tower.door)return tower.open?'门闩已开　·　可抵达'+tower.bolt:'门闩在'+tower.bolt+'一侧　·　南返镜廊'
     return tower.open?'北门已通　·　镜门返回'+tower.returnName:'北门尚锁　·　镜门返回'+tower.returnName
   }
-  if(id===5)return w.outer.open?'外城门已开　·　北进裂谷前院':'外城门紧闭　·　问问门边的藤乃'
+  if(id===5)return w.outer.open?'外城门已开　·　北进裂谷前院':gateTalk?'西返旧军邮站，找重藏':'外城门紧闭　·　问问门边的藤乃'
+  if(id===18)return !w.winch.open?'正门落闸　·　南端西转，沿营房去旧军邮站':!gateTalk||w.outer.open?'门房南侧可存档　·　向东穿过正门':'向西穿过营房，回旧军邮站'
+  if(id===637)return w.breach.open?'穿过北墙缺口进入王家工坊':gateTalk?'回到裂墙下，和重藏说话':w.winch.open?'东回军营门房，穿过正门':'北墙开裂　·　向西穿过点烽游廊'
+  if(id===638&&!w.winch.open)return '沿火盆向南，转入擂鼓阶'
+  if(id===642)return w.winch.open?'南穿折枪演武厅，向东回军营门房':'南侧铁栅边有升闸绞盘'
+  if(id===648&&w.winch.open)return '东进剪徽厅，回军营门房'
+  if(id===635)return w.breach.open?'北穿退旗窄梯，通往王家工坊':!w.winch.open||gateTalk?'北穿退旗窄梯，前往旧军邮站':'向东穿过缺席者小堂'
   if(id===85)return w.tree.open?'沿倒树向北穿过地裂':'北面地表塌陷　·　返回王家工坊上楼'
   if(id===26)return w.tree.open?'南沿倒树回前院　·　东北进前厅':'老树伸向南岸　·　东北进领主前厅'
   if(id===92)return w.clock.open?'西出正门，前往月弧中庭':'在门内卸下横闩　·　北侧通运桶暗门'
@@ -213,8 +265,6 @@ export function wallGuide(w,id,locked){
     9:'北进藏室，东上军营地梯',
     12:'北侧阶梯通往军营门房',
     84:'向东上到地面　·　门房南侧可存档',
-    18:'东出军营　·　西穿营房，沿墙根向北',
-    637:'北侧墙体破损，另一边透出炉火',
     38:'穿过墙洞，进入王家工坊一楼',
     754:'向东可到工坊正门　·　往北寻找上层楼梯',
     765:'向东登楼　·　灯室可存档',

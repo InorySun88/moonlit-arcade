@@ -73,6 +73,7 @@ export async function browserCheck(cases){
         // live control and send real pointer input rather than waiting for two
         // identical animation frames or dispatching a synthetic DOM click.
         console.log(mode,'→',q)
+        if(q==='#resume')await p.locator(q).scrollIntoViewIfNeeded()
         const point=await p.waitForFunction(q=>{
           const e=document.querySelector(q);if(!e||e.disabled||e.hidden)return
           const b=e.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2

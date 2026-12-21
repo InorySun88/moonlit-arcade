@@ -53,8 +53,10 @@ h1{font:500 clamp(4.5rem,min(8.55vw,14.3vh),10.8rem)/.925 var(--display);letter-
 #campaignModes a{padding:.48rem .8rem;color:#e9dbc4;text-decoration:none;font-size:.88rem;line-height:1.1}
 #campaignModes a[aria-current=true]{background:#5b342e;color:#ffe7bb;box-shadow:inset 0 0 0 1px #cba57588}
 #campaignModes a:hover,#campaignModes a:focus-visible{color:#fff6de;outline:1px solid var(--gold)}
-#guestDemo{display:inline-block;pointer-events:auto;margin-left:.65rem;padding:.62rem .8rem;font-size:.88rem;line-height:1.1;color:#ffeada;border:1px solid #e9b39a9e;background:#481d2cdc;text-decoration:none}
-#guestDemo:hover,#guestDemo:focus-visible,#guestPractice:hover{color:white;outline:1px solid var(--gold)}
+#akariDemo,#guestDemo{display:inline-flex;text-decoration:none;vertical-align:middle;align-items:center;gap:.4em;margin-left:.6rem;pointer-events:auto;background:linear-gradient(110deg,#56192bd9,#27121de6);border:1px solid #d7a57493;color:#ffdeb3;padding:.45rem .8rem;font-size:.88rem;letter-spacing:.05em}
+#akariDemo svg{width:1.2rem;height:1.2rem;color:#f0c080}
+#akariDemo:hover,#guestDemo:hover,#tourTools button:hover{border-color:var(--gold);color:#fff9eb}
+#campaignModes{vertical-align:middle}
 #campaignModeDetail{margin:.42rem 0 .78rem;font-size:.76rem;color:#f0e0c4;text-shadow:0 2px 5px #000}
 .actions{gap:clamp(24px,2.1vw,40px);margin-left:.24rem;pointer-events:auto}
 .primary,#fly,#restart{font:500 clamp(.89rem,1.09vw,1.07rem) var(--display);letter-spacing:.089em;white-space:nowrap}
@@ -78,6 +80,8 @@ kbd:last-of-type{margin-right:.31rem}
 #toast{position:absolute;top:16%;left:50%;transform:translate(-50%,-10px);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;background:#090d13bd;border:1px solid var(--rule);backdrop-filter:blur(9px);padding:.62rem 1.21rem;font-size:.96rem;color:#fff6e9}
 body[data-region="9"] #toast{text-wrap:balance}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#ballistaCue:empty{display:none}
+#ballistaCue{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);z-index:5;padding:.62rem 1.5rem;background:linear-gradient(90deg,transparent,#0c0916ed 12% 88%,transparent);border-block:1px solid #ddac5e85;color:#ffe0a4;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
 body:not([data-view=title]) :is(.brand,#title,#language),[data-view=title] :is(#quick,.place,.inside),#touch{display:none}
 body:not([data-view=title]) #cover{opacity:0}
 body:not([data-view=title]) .keys{padding:.53rem .85rem;border-radius:5px;background:#070b1280;backdrop-filter:blur(6px);gap:1.12rem}
@@ -389,10 +393,15 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #mapMode{display:flex;align-items:center;gap:.55rem;width:fit-content;color:#f6d59c;margin:0 0 .75rem;font-size:.88rem;cursor:pointer}
 #direct{width:1.1rem;height:1.1rem;margin:0;accent-color:#ae3c51}
 #direct:disabled{display:none}
-#tourActions{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);z-index:3;display:flex;gap:.45rem}
-#tourActions button{padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem}
-#tourActions #guestPractice{background:#571d30ed;color:#fff0da}
-body:is(.quiet,.fighting,:not([data-view=tour])) #tourActions,body[data-view=tour] :is(#up,#down){display:none}
+#tourTools{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);display:flex;gap:.4rem;z-index:3}
+#tourTools button{padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem}
+#tourTools :is(#demoFight,#guestPractice){background:linear-gradient(115deg,#75182d,#421621);border-color:#d8a772;color:#fff2d5}
+body:is(.quiet,.fighting,:not([data-view=tour])) #tourTools,body[data-view=tour] :is(#up,#down){display:none}
+@media (max-height:540px),(max-width:580px){
+  #tourTools{top:calc(3rem + max(4dvh,env(safe-area-inset-top)));gap:.25rem}
+  #tourTools button{font-size:.77rem;min-height:34px;padding:.52em .75em}
+  #akariDemo,#guestDemo{margin-left:.27rem;padding:.45rem .5rem}
+}
 
 /* Native modal sits above the current game/menu without replacing it. */
 #phoneRotation{inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:max(1.5rem,env(safe-area-inset-top)) max(1.5rem,var(--cutout)) max(1.5rem,var(--home));background:#0b1320;text-align:center;touch-action:manipulation;overflow:auto}

@@ -3,7 +3,7 @@ import {V,clamp,lerp,fade} from './geometry.js'
 import {createYinling,weaponArms} from './yinling.js'
 
 // One pose clock for the player and guests. Keep the target's bind lengths,
-// face and attachments. Footprints are measured at ground level, in metres.
+// face and attachments. The driver's ground contacts use centimetres.
 export function guestMotion(model,sole){
   const driver=createYinling(),{root,footprints}=driver
   const bones={}

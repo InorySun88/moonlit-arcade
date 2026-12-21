@@ -97,6 +97,11 @@ function journey(j,route,walk){
     const r=j.interact()
     assert(r.ok&&g.open,r.reason||g.name)
   }
+  operate(w.winch)
+  reach(w.outer.back)
+  assert(j.interact().talk==='gate'&&j.finishBarracks('gate'))
+  reach(w.breach.trigger)
+  assert(j.interact().talk==='breach'&&j.finishBarracks('breach'))
   if(route==='west'){
     operate(w.royal)
     operate(w.outer)

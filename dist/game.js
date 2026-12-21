@@ -4,6 +4,7 @@ import {phone,phoneRotation} from './phone-rotation.js'
 import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
+import {juzo} from './juzo.js'
 import {awakening} from './awakening.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
@@ -153,6 +154,8 @@ async function boot(){
   let fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex),foeLabel=$('openingFoe'),foePoint=V()
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
+  const gunner=juzo(layer,origin.curtain.breach)
+  const atPost=()=>story.open&&story.dataset.shot==='post'
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
   // The renderer has updated bone matrices before building the mirror list.
@@ -208,7 +211,7 @@ async function boot(){
   motion.checked=!reduced
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
-  let last=performance.now(),running=true,freeArea,toastTimer,quietTimer,sound=false
+  let last=performance.now(),running=true,settingsWatch,freeArea,toastTimer,quietTimer,sound=false
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
@@ -321,16 +324,21 @@ async function boot(){
     caption('campaignModeDetail',trip.blocked?txt('Could not safely resume. Original save preserved.',trip.error):
       trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
       trip.incompatible?
-      txt('Incompatible save. Please start a new game.','此存档与新版不兼容，请开始新游戏。'):
+      txt('Old save kept. Cannot continue. Choose New game.','旧档不兼容，已保留。请选择「开始新游戏」。'):
       mode==='challenge'?txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
         txt('Full card library · separate save','完整卡库 · 独立存档'))
+  }
+  function leaveTour(){
+    tour?.actor?.hide()
+    caption('leaveTour',txt('End tour','结束参观'))
+    tour=null
+    $('leaveTour').hidden=$('guestPractice').hidden=$('demoFight').hidden=$('demoFlourish').hidden=true
   }
   function title(){
     if(demo)return location.replace(campaignURL(mode))
     persist()
-    tour=null
-    $('leaveTour').hidden=true
     if(duel.active)play.end()
+    leaveTour()
     mount(origin)
     player.copy(birth)
     light=false
@@ -342,6 +350,9 @@ async function boot(){
   function enter(){
     if(trip.blocked)return
     if(!trip.checkArrival(mount))return title()
+    if(trip.replacing&&!window.confirm(txt(
+      'Replace this mode’s unreadable save when you take the blade or skip the opening? Backups and older saves are kept.',
+      '接刀或跳过开场时将覆盖本模式无法继续的存档。旧版存档和备份会保留。确认开始新游戏？')))return
     if(motion.checked&&view==='title'&&!trip.awakening)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
     yaw=0;pitch=.095;heading=PI-yaw;shoulder=.384
     portrait=false
@@ -354,18 +365,17 @@ async function boot(){
     trip.suspend()
     if(view==='title')heading=hero.root.rotation.y
     freeArea=map
-    tour=null
-    $('leaveTour').hidden=true
+    leaveTour()
     freeFov=+$('lens').value
     setView('free')
     // Space raises the camera even before the launch button loses focus.
     graphics.focus({preventScroll:true})
   }
-  function closeup(){
+  function closeup(figure=false){
     if(view==='free')return title()
     leaveLookout()
     entrance=null
-    portrait=portrait==='close'?'figure':portrait==='figure'?false:'close'
+    portrait=figure||portrait==='close'?'figure':portrait==='figure'?false:'close'
     yaw=portrait?-heading-(portrait==='close'?.19:.027):PI-heading
     portraitDistance=portrait==='close'?.864:3.28
     pitch=portrait?-.021:-.068
@@ -447,7 +457,11 @@ async function boot(){
     const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
-    const tag=txt(z.en,z.name)+' · '+Math.round(metres)+' m'
+    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk?txt('Juzo','重藏'):
+      trail.target===map.curtain?.winch.exit.other?txt('Barracks Gate','军营正门'):
+      trail.target===map.curtain?.winch.trigger?txt('Winch','军营绞盘'):
+      trail.target===map.curtain?.outer.back&&trail.auto?txt('Fujino','藤乃'):txt(z.en,z.name)
+    const tag=goal+' · '+Math.round(metres)+' m'
     if(tag!==targetName.textContent)targetName.textContent=tag
   }
   function viewFromRampart(){
@@ -659,6 +673,7 @@ async function boot(){
       const offset=shoulder*min(1,aspect*.59)*min(1,dist/1.33)
       const liftView=(map.area.id<=1||map.survey)&&!portrait?.32*fade(dist,.68,1.57):0
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
+      if(tour?.actor&&portrait)pivot.y-=.092
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
       // Let the broken deck, both lamps and the suspended bottle share
@@ -745,7 +760,7 @@ async function boot(){
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
-  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
+  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||gunner.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -833,7 +848,13 @@ async function boot(){
       if(ride){
         const done=ride(elapsed,player,camera)
         walkSpeed=0
-        if(done&&ride.prayer){
+        if(done&&ride.volley){
+          caption('ballistaCue','')
+          ride=null;body.classList.remove('riding')
+          yaw=0;heading=PI;pitch=-.068
+          play.fieldUI()
+          if(map.curtain.breach.open)conversation.barracks('after')
+        }else if(done&&ride.prayer){
           const {message,notice}=ride.prayer
           ride=null
           body.classList.remove('riding')
@@ -852,11 +873,11 @@ async function boot(){
             hint(landing.zone.name)
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
-      }else{
+      }else if(!atPost()){
         footDistance=move(dt)||0
         frameCamera(dt)
       }
-      if(!ride){
+      if(!ride&&!atPost()){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw,!vista&&!paused()?footDistance:0)
@@ -873,8 +894,20 @@ async function boot(){
       }
       hero.root.position.copy(player)
     }
+    const volley=ride?.volley?ride:null,staged=volley||atPost()
+    if(staged){
+      walkSpeed=0
+      if(volley?.offscreen){
+        const line=volley.t<2?txt('Juzo winds the ballista','重藏拉紧弩弦'):
+          !volley.flight?txt('Juzo takes aim at the crack','重藏瞄准墙缝'):
+          !map.curtain.breach.open?txt('Bolt away!','弩炮发射！'):txt('The north wall gives way','北墙崩塌')
+        if($('ballistaCue').textContent!==line)caption('ballistaCue',line)
+      }
+      gunner.frame(camera,volley,story.hasAttribute('data-wide'))
+      hero.root.visible=false
+    }
     guide()
-    if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
+    if(view!=='walk'||ride||staged||vista||duel.active)U.cutaway.value.y=0
     const firstFoe=events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw)
     if(firstFoe){
       foePoint.copy(firstFoe.root.position);foePoint.y+=firstFoe.height+.18;foePoint.project(camera)
@@ -891,8 +924,11 @@ async function boot(){
         player.z> -800?.42*fade(31.36-player.y,0,22.4):0)
     }
     audio.water(water)
-    const post=!demo&&map===origin&&view!=='title'&&!duel.active&&!ride&&!vista?fujinoPost(map,trip.state):null
-    guideNPC.update(post?.id===currentRoom?post:null,!tour&&view==='walk'&&!portrait,player,camera,dt)
+    const barracks=!demo&&!tour?.actor&&map===origin&&view!=='title'&&!duel.active&&!vista
+    gunner.update(barracks,player,dt,volley)
+    const post=staged&&trip.state.roomExploration.gateTalk?map.curtain.breach.trigger:
+      barracks&&!ride?fujinoPost(map,trip.state):null
+    guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position
@@ -916,11 +952,12 @@ async function boot(){
     }
     nearby.color.setHex(0xffad63)
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
-    const onFoot=view==='walk'&&!ride
+    const onFoot=view==='walk'&&!ride&&!staged
     const tilt=onFoot?nod:view==='title'?.018:0
     const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
+    tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
     if(ride?.drop)hero.leap(ride.air,ride.bend)
@@ -949,7 +986,11 @@ async function boot(){
     const nearest=U.lamps.value.reduce((a,b)=>a.distanceToSquared(player)<b.distanceToSquared(player)?a:b)
     nearby.position.lerp(nearest,dt?response(dt,6.4):1)
     nearby.intensity=1.49*min(1,nearest.distanceToSquared(player)*.57)*(1+.08*sin(9.67*time))
-    if(ride?.prayer){
+    if(staged){
+      const {x,z}=map.curtain.breach.trigger
+      nearby.position.set(x+.2,2.21,z-1.59)
+      nearby.intensity=3.5+(volley?.motion?35*fade(volley.t,4.29,4.32)*fade(volley.t,4.68,4.32):0)
+    }else if(ride?.prayer){
       nearby.position.copy(player).add(V(-.76,1,.29))
       nearby.color.setHex(0x78daff)
       nearby.intensity=.23+1.51*blessing(player,ride.t)
@@ -961,9 +1002,27 @@ async function boot(){
     if(!running)return
     const elapsed=Math.max(0,(now-last)*.001)
     last=now
-    if(!document.hidden&&!paused())draw(Math.min(elapsed,.07),elapsed)
+    if(!document.hidden&&(!paused()||atPost()&&!phoneRotation.open))draw(Math.min(elapsed,.07),elapsed)
     else if(!document.hidden&&!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null)lookAtAltar()
+    else if(soleTitleSettings())return parkTitleSettings()
     requestAnimationFrame(animate)
+  }
+  function soleTitleSettings(){
+    return view==='title'&&prefs.open&&!musicBox.open&&!covered()&&!document.querySelector('dialog[open]:not(#preferences)')
+  }
+  function parkTitleSettings(){
+    // This already-queued frame drew nothing. Inputs and resize can still draw
+    // synchronously; keep the normal loop for every other modal and view.
+    const watch=settingsWatch=new MutationObserver(()=>{
+      if(soleTitleSettings())return
+      watch.disconnect()
+      settingsWatch=null
+      last=performance.now()
+      requestAnimationFrame(animate)
+    })
+    // Observe only real panel/view transitions, not changes inside the game UI.
+    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open']})
+    watch.observe(body,{attributeFilter:['data-view']})
   }
   function controls(){
     $('portrait').hidden=view==='free'
@@ -988,7 +1047,7 @@ async function boot(){
       lastPinch=0
     }
     phoneRotation.addEventListener('rotationchange',()=>{
-      last=performance.now()
+      if(!settingsWatch)last=performance.now()
       if(phoneRotation.open){regionLoading.close();release()}
     })
     function open(d){
@@ -1012,8 +1071,22 @@ async function boot(){
       pitch=-.068;portrait=false;entrance=null
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar})
-    talk.onclick=()=>{if(view==='walk'&&!tour&&!talk.hidden&&!paused())conversation()}
+    function endBarracks(scene){
+      if(scene==='gate')trip.finishBarracks('gate')
+      if(scene==='breach'&&trip.barracksTalk==='breach'){
+        leaveLookout()
+        portrait=false;entrance=null
+        body.classList.add('riding')
+        ride=gunner.volley(trip,audio.effect,motion.checked)
+      }
+      play.fieldUI()
+    }
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks})
+    talk.onclick=()=>{
+      if(view!=='walk'||tour||talk.hidden||paused())return
+      if(trip.barracksTalk==='gate')conversation.barracks('gate')
+      else conversation()
+    }
     story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
     play=createPlay({trip,duel,camera,guest:hero.guest,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     if(demo)$('guestPractice').onclick=()=>play.spar(hero.guest.family)
@@ -1029,12 +1102,15 @@ async function boot(){
       document.documentElement.lang=cn?'zh-CN':'en'
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
+      $('akariDemo').lastElementChild.textContent=txt('Akari demo','朱里演示')
+      caption('demoFight',txt('Daggers · E','双刀演武 · E'))
+      caption('demoFlourish',txt('Butterfly','刀镡合蝶'))
       const link=new URL(campaignURL(mode),location.href)
       link.searchParams.set('demo','tsubaki')
       $('guestDemo').href=link.href
       caption('guestDemo',txt('Tsubaki · Whip demo','椿 · 长鞭试演'))
       caption('guestPractice',txt('Whip practice','返棘 · 试招')+(touch?'':' (E)'))
-      caption('leaveTour',demo?txt('End demo','退出试演'):txt('End tour','结束参观'))
+      caption('leaveTour',demo?txt('End demo','退出试演'):tour?.actor?txt('Exit demo','退出演示'):txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
       caption('language',txt('中文','EN'))
       cover()
@@ -1070,14 +1146,38 @@ async function boot(){
       music.sync()
       controls();locationText(short)
     }
+    // A demo uses the unsaved title tour, even if a campaign is mid-battle.
+    let akari
+    $('akariDemo').onclick=()=>{
+      release()
+      akari||=import('./akari.js').then(m=>m.loadAkari(hero)).catch(e=>{akari=null;throw e})
+      regionLoading.wait(akari,actor=>{
+        tour={title:true,actor}
+        actor.show()
+        reset(birth,origin)
+        $('leaveTour').hidden=$('demoFight').hidden=$('demoFlourish').hidden=false
+        caption('leaveTour',txt('Exit demo','退出演示'))
+        setView('walk')
+        closeup(true)
+        graphics.focus({preventScroll:true})
+      },txt('Loading Akari…','正在载入朱里…'))
+    }
+    $('demoFight').onclick=()=>{
+      if(tour?.actor&&!duel.active&&!paused())play.demonstrate(tour.actor)
+    }
+    $('demoFlourish').onclick=()=>{
+      release()
+      closeup(true)
+      tour.actor.flourish()
+      graphics.focus({preventScroll:true})
+    }
     // Touring moves the avatar and camera only. Keep the campaign and its
     // checkpoint on the original map even when touring from the title.
     $('leaveTour').onclick=()=>{
       release()
       if(tour.title)return title()
       const back=tour
-      tour=null
-      $('leaveTour').hidden=true
+      leaveTour()
       reset(back)
       pitch=back.pitch;heading=back.heading
       setView('walk')
@@ -1366,7 +1466,7 @@ async function boot(){
       graphics.toBlob(blob=>{
         if(!blob)return hint(txt('Photo unavailable','未能保存照片'))
         const a=document.createElement('a')
-        a.download='Yinling-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png'
+        a.download=(tour?.actor?'Akari-':'Yinling-')+new Date().toISOString().replace(/[:.]/g,'-')+'.png'
         a.href=URL.createObjectURL(blob)
         a.click()
         setTimeout(()=>URL.revokeObjectURL(a.href),3000)
@@ -1423,8 +1523,11 @@ async function boot(){
       }
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
+      if(tour&&(demo||tour.actor)&&!duel.active&&e.code==='KeyE'){
+        if(!e.repeat)$(demo?'guestPractice':'demoFight').click()
+        e.preventDefault();return
+      }
       if(view==='walk'&&(!tour||duel.active)&&play.key(e)){e.preventDefault();return}
-      if(demo&&tour&&!duel.active&&!e.repeat&&e.code==='KeyE'){$('guestPractice').click();return}
       if(e.code==='KeyT'&&!e.repeat&&!talk.hidden){talk.click();return}
       if(duel.active&&e.code!=='KeyK')return
       if(e.code==='Escape'){e.preventDefault();open(prefs);return}
@@ -1458,7 +1561,7 @@ async function boot(){
       if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
     })
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!settingsWatch)last=performance.now()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
       if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return
@@ -1531,7 +1634,7 @@ async function boot(){
   settleLoading() // Covers a disabled or absent fade.
   $('play').onclick=enter
   $('fly').onclick=$('switch').onclick=free
-  $('portrait').onclick=closeup
+  $('portrait').onclick=()=>closeup()
   $('resume').onclick=()=>prefs.close()
   $('restart').onclick=()=>{prefs.close();title()}
   // Even a zero-time frame enters the spawn tile and saves after the handover.

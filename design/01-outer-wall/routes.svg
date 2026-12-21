@@ -1,16 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="2220" viewBox="0 0 1800 2220" role="img" aria-labelledby="t d"><title id="t">城堡外墙全图 · 首访经过 56 间，全区 516 间</title><desc id="d">上北下南。四层王家工坊、城墙跳点、四层占星工坊和三处中首领均从游戏数据投影。虚线是地下道和捷径。各分图比例不同。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="2220" viewBox="0 0 1800 2220" role="img" aria-labelledby="t d"><title id="t">城堡外墙全图 · 首访经过 59 间，全区 516 间</title><desc id="d">上北下南。四层王家工坊、城墙跳点、四层占星工坊和三处中首领均从游戏数据投影。虚线是地下道和捷径。各分图比例不同。</desc>
 <style>text{font-family:PingFang SC,Microsoft YaHei,Noto Sans CJK SC,system-ui,sans-serif}a:hover path,a:focus path{fill:#fff4e6;stroke:#ea6951}</style>
 <rect width="1800" height="2220" fill="#0c1723"/><g stroke-linecap="round" stroke-linejoin="round">
 <text x="52" y="73" fill="#faf1dc" text-anchor="start" font-size="46" font-weight="675">01    城堡外墙全图</text>
-<text x="54" y="119" fill="#adc2d1" text-anchor="start" font-size="23" font-weight="500">北 ↑     每个色块一间房，分层独立缩放。主线按先看闭门的走法标记。</text>
+<text x="54" y="119" fill="#adc2d1" text-anchor="start" font-size="23" font-weight="500">北 ↑     每个色块一间房，分层独立缩放。主线按首遇重藏、绕行开闸、折返破墙的走法标记。</text>
 <text x="1000" y="55" fill="#adc2d1" text-anchor="start" font-size="22" font-weight="500">房间</text>
 <text x="1000" y="108" fill="#faf1dc" text-anchor="start" font-size="37" font-weight="650">516 间</text>
 <text x="1190" y="55" fill="#adc2d1" text-anchor="start" font-size="22" font-weight="500">地格</text>
 <text x="1190" y="108" fill="#faf1dc" text-anchor="start" font-size="37" font-weight="650">1,716 格</text>
 <text x="1400" y="55" fill="#adc2d1" text-anchor="start" font-size="22" font-weight="500">主线经过</text>
-<text x="1400" y="108" fill="#ffca70" text-anchor="start" font-size="37" font-weight="650">56 间</text>
+<text x="1400" y="108" fill="#ffca70" text-anchor="start" font-size="37" font-weight="650">59 间</text>
 <text x="1593" y="55" fill="#adc2d1" text-anchor="start" font-size="22" font-weight="500">首趟</text>
-<text x="1593" y="108" fill="#ffca70" text-anchor="start" font-size="37" font-weight="650">118 格</text>
+<text x="1593" y="108" fill="#ffca70" text-anchor="start" font-size="37" font-weight="650">144 格</text>
 <path d="M52 143H1748" fill="none" stroke="#476176" stroke-width="2" stroke-dasharray="none"/>
 <path d="M56 181h53" fill="none" stroke="#ffca70" stroke-width="5" stroke-dasharray="none"/>
 <text x="126" y="190" fill="#faf1dc" text-anchor="start" font-size="24" font-weight="500">首访主线</text>
@@ -27,7 +27,7 @@
 <rect x="48" y="220" width="510" height="574" rx="12" fill="#122437" stroke="#2d435a" stroke-width="2"/>
 <text x="68" y="256" fill="#ffca70" text-anchor="start" font-size="25" font-weight="650">军营地下</text>
 <text x="541" y="256" fill="#adc2d1" text-anchor="end" font-size="22" font-weight="500">92 间</text>
-<text x="303" y="780" fill="#adc2d1" text-anchor="middle" font-size="19" font-weight="500">地梯口 · 玄角牛魔女</text>
+<text x="303" y="780" fill="#adc2d1" text-anchor="middle" font-size="19" font-weight="500">沉钟葬堂 → 军营地梯</text>
 <g transform="matrix(0 -22.47619 22.47619 0 -472.43 1401.81)" fill-rule="evenodd" stroke="#0c1723" stroke-width=".11">
 <a href="../../dist/?map=01&amp;room=0"><title>0 · 沉钟葬堂　入口　4 格　主线　通往 1</title><path data-focus="0" d="M39 41h2v2h-2Z" fill="#b38749"/></a>
 <a href="../../dist/?map=01&amp;room=1"><title>1 · 烛火祭坛　祭坛　3 格　主线　通往 0、3、2</title><path data-focus="1" d="M41 42h3v1h-3Z" fill="#b38749"/></a>
@@ -126,12 +126,11 @@
 <path d="M482.81 514L482.81 491.52L482.81 469.05L482.81 446.57L482.81 424.1L482.81 401.62L482.81 379.14L482.81 356.67L460.33 356.67L437.86 356.67L437.86 334.19L437.86 311.71L437.86 289.24L460.33 289.24L482.81 289.24L505.29 289.24" fill="none" stroke="#0c1723" stroke-width="6.27047619047619" stroke-dasharray="none"/>
 <path d="M482.81 514L482.81 491.52L482.81 469.05L482.81 446.57L482.81 424.1L482.81 401.62L482.81 379.14L482.81 356.67L460.33 356.67L437.86 356.67L437.86 334.19L437.86 311.71L437.86 289.24L460.33 289.24L482.81 289.24L505.29 289.24" fill="none" stroke="#ffca70" stroke-width="4.27047619047619" stroke-dasharray="none"/>
 <circle cx="482.81" cy="514" fill="#faf1dc" r="4.72" stroke="#0c1723" stroke-width="2"/>
-<circle cx="482.81" cy="289.24" fill="#ff7777" r="7.866666666666665" stroke="#0c1723" stroke-width="2"/>
 </g>
 <rect x="574" y="220" width="510" height="574" rx="12" fill="#122437" stroke="#2d435a" stroke-width="2"/>
 <text x="594" y="256" fill="#ffca70" text-anchor="start" font-size="25" font-weight="650">军营地面</text>
 <text x="1067" y="256" fill="#adc2d1" text-anchor="end" font-size="22" font-weight="500">66 间</text>
-<text x="829" y="780" fill="#adc2d1" text-anchor="middle" font-size="19" font-weight="500">先看紧闭外城门，再回军营找破洞</text>
+<text x="829" y="780" fill="#adc2d1" text-anchor="middle" font-size="19" font-weight="500">裂墙 → 绞盘 → 牛魔女 → 藤乃 → 破墙</text>
 <g transform="matrix(0 -23.6 23.6 0 -56 1481.6)" fill-rule="evenodd" stroke="#0c1723" stroke-width=".11">
 <a href="../../dist/?map=01&amp;room=18"><title>18 · 军营门房　休息　3 格　主线　通往 5、84、634</title><path data-focus="18" d="M47 44h3v1h-3Z" fill="#b38749"/></a>
 <a href="../../dist/?map=01&amp;room=5"><title>5 · 外城门前　精英　6 格　主线　通往 18　外城门 85→5</title><path data-focus="5" d="M47 45h3v2h-3Z" fill="#b38749"/></a>
@@ -174,17 +173,17 @@
 <a href="../../dist/?map=01&amp;room=635"><title>635 · 剪徽厅　通道　4 格　主线　通往 636、634、648、652</title><path data-focus="635" d="M46 40L47 40L47 39L47 38L48 38L48 39L48 40L48 41L47 41L46 41Z" fill="#b38749"/></a>
 <a href="../../dist/?map=01&amp;room=636"><title>636 · 退旗窄梯　楼梯　2 格　主线　通往 637、635</title><path data-focus="636" d="M48 40h2v1h-2Z" fill="#b38749"/></a>
 <a href="../../dist/?map=01&amp;room=637"><title>637 · 旧军邮站　休息　3 格　主线　通往 636、38、638</title><path data-focus="637" d="M49 37h1v3h-1Z" fill="#b38749"/></a>
-<a href="../../dist/?map=01&amp;room=638"><title>638 · 点烽游廊　通道　4 格　通往 642、637、643</title><path data-focus="638" d="M48 35L49 35L49 34L50 34L50 35L50 36L50 37L49 37L49 36L48 36Z" fill="#6a7193"/></a>
+<a href="../../dist/?map=01&amp;room=638"><title>638 · 点烽游廊　通道　4 格　主线　通往 642、637、643</title><path data-focus="638" d="M48 35L49 35L49 34L50 34L50 35L50 36L50 37L49 37L49 36L48 36Z" fill="#b38749"/></a>
 <a href="../../dist/?map=01&amp;room=639"><title>639 · 百夫长的欠饷　宝箱　2 格　通往 643</title><path data-focus="639" d="M49 32h1v2h-1Z" fill="#6a7193"/></a>
 <a href="../../dist/?map=01&amp;room=640"><title>640 · 狼烟楼　战斗　3 格　通往 644、647</title><path data-focus="640" d="M49 29h1v3h-1Z" fill="#6a7193"/></a>
 <a href="../../dist/?map=01&amp;room=641"><title>641 · 死信间　宝箱　2 格　通往 642</title><path data-focus="641" d="M48 38h1v2h-1Z" fill="#6a7193"/></a>
-<a href="../../dist/?map=01&amp;room=642"><title>642 · 擂鼓阶　楼梯　3 格　通往 638、641、648</title><path data-focus="642" d="M47 37L48 37L48 36L49 36L49 37L49 38L48 38L47 38Z" fill="#6a7193"/></a>
+<a href="../../dist/?map=01&amp;room=642"><title>642 · 擂鼓阶　楼梯　3 格　主线　通往 638、641、648</title><path data-focus="642" d="M47 37L48 37L48 36L49 36L49 37L49 38L48 38L47 38Z" fill="#b38749"/></a>
 <a href="../../dist/?map=01&amp;room=643"><title>643 · 传令桥　通道　3 格　通往 638、639、647</title><path data-focus="643" d="M48 32h1v3h-1Z" fill="#6a7193"/></a>
 <a href="../../dist/?map=01&amp;room=644"><title>644 · 黑箭弩台　战斗　2 格　通往 640、647、645</title><path data-focus="644" d="M48 29h1v2h-1Z" fill="#6a7193"/></a>
 <a href="../../dist/?map=01&amp;room=645"><title>645 · 追猎阶　楼梯　2 格　通往 644、651</title><path data-focus="645" d="M47 28h2v1h-2Z" fill="#6a7193"/></a>
 <a href="../../dist/?map=01&amp;room=646"><title>646 · 空甲点兵场　精英　7 格　通往 649、654、650</title><path data-focus="646" d="M46 33L47 33L47 32L48 32L48 33L48 34L48 35L48 36L47 36L46 36L46 35L46 34Z" fill="#6a7193"/></a>
 <a href="../../dist/?map=01&amp;room=647"><title>647 · 放弦坡　楼梯　2 格　通往 650、644、640、643</title><path data-focus="647" d="M47 31h2v1h-2Z" fill="#6a7193"/></a>
-<a href="../../dist/?map=01&amp;room=648"><title>648 · 折枪演武厅　通道　3 格　通往 642、635、649、653</title><path data-focus="648" d="M46 37h1v3h-1Z" fill="#6a7193"/></a>
+<a href="../../dist/?map=01&amp;room=648"><title>648 · 折枪演武厅　通道　3 格　主线　通往 642、635、649、653</title><path data-focus="648" d="M46 37h1v3h-1Z" fill="#b38749"/></a>
 <a href="../../dist/?map=01&amp;room=649"><title>649 · 磨刀巷　战斗　3 格　通往 646、648</title><path data-focus="649" d="M45 36h3v1h-3Z" fill="#6a7193"/></a>
 <a href="../../dist/?map=01&amp;room=650"><title>650 · 拒马工棚　通道　5 格　通往 647、646、655</title><path data-focus="650" d="M45 32L46 32L46 31L46 30L47 30L48 30L48 31L47 31L47 32L47 33L46 33L45 33Z" fill="#6a7193"/></a>
 <a href="../../dist/?map=01&amp;room=651"><title>651 · 军犬训场　通道　5 格　通往 645、660</title><path data-focus="651" d="M45 28L46 28L47 28L47 29L48 29L48 30L47 30L46 30L45 30L45 29Z" fill="#6a7193"/></a>
@@ -201,10 +200,15 @@
 <a href="../../dist/?map=01&amp;room=662"><title>662 · 酸面包窖　通道　2 格　通往 657、602</title><path data-focus="662" d="M43 36h1v2h-1Z" fill="#6a7193"/></a>
 </g><g pointer-events="none">
 <path d="M1006 332.52v8.96M888 308.92v8.96M911.6 474.12v8.96M888 544.92v8.96M895.32 514h8.96M935.2 544.92v8.96M871.72 561.2h8.96M895.32 561.2h8.96M918.92 584.8h8.96M942.52 584.8h8.96M888 639.32v8.96M911.6 615.72v8.96M871.72 584.8h8.96M918.92 632h8.96M918.92 679.2h8.96M871.72 702.8h8.96M848.12 726.4h8.96M895.32 443.2h8.96M918.92 443.2h8.96M942.52 419.6h8.96M918.92 372.4h8.96M982.4 356.12v8.96M895.32 348.8h8.96M911.6 356.12v8.96M848.12 301.6h8.96M793.6 332.52v8.96M817.2 308.92v8.96M840.8 332.52v8.96M753.72 325.2h8.96M793.6 379.72v8.96M824.52 372.4h8.96M848.12 372.4h8.96M817.2 379.72v8.96M895.32 396h8.96M918.92 396h8.96M864.4 426.92v8.96M824.52 396h8.96M888 403.32v8.96M753.72 396h8.96M911.6 426.92v8.96M824.52 419.6h8.96M753.72 419.6h8.96M793.6 426.92v8.96M871.72 443.2h8.96M800.92 443.2h8.96M753.72 466.8h8.96M793.6 474.12v8.96M800.92 466.8h8.96M840.8 474.12v8.96M706.52 325.2h8.96M675.6 356.12v8.96M659.32 325.2h8.96M675.6 332.52v8.96M682.92 325.2h8.96M699.2 332.52v8.96M628.4 332.52v8.96M706.52 372.4h8.96M612.12 372.4h8.96M730.12 419.6h8.96M682.92 396h8.96M612.12 419.6h8.96M659.32 419.6h8.96M699.2 426.92v8.96M730.12 490.4h8.96M800.92 514h8.96M800.92 490.4h8.96M824.52 514h8.96M753.72 514h8.96M753.72 537.6h8.96M730.12 537.6h8.96M824.52 561.2h8.96M770 568.52v8.96M817.2 568.52v8.96M824.52 584.8h8.96M753.72 584.8h8.96M848.12 632h8.96M824.52 608.4h8.96M840.8 615.72v8.96M730.12 632h8.96M753.72 632h8.96M777.32 632h8.96M753.72 655.6h8.96M840.8 710.12v8.96M840.8 686.52v8.96M848.12 679.2h8.96M730.12 702.8h8.96M730.12 679.2h8.96M793.6 686.52v8.96" fill="none" stroke="#d7eafa" stroke-width="2.2184" stroke-dasharray="none"/>
-<path d="M942.52 490.4h8.96" fill="none" stroke="#fa967d" stroke-width="3.7760000000000002" stroke-dasharray="none"/>
-<path d="M994.2 313.4L994.2 337L1017.8 337L1041.4 337L1041.4 313.4L1017.8 313.4L1017.8 337L994.2 337L994.2 360.6L970.6 360.6L947 360.6L923.4 360.6L899.8 360.6L899.8 337L899.8 313.4L876.2 313.4L852.6 313.4L852.6 289.8" fill="none" stroke="#0c1723" stroke-width="6.484" stroke-dasharray="none"/>
-<path d="M994.2 313.4L994.2 337L1017.8 337L1041.4 337L1041.4 313.4L1017.8 313.4L1017.8 337L994.2 337L994.2 360.6L970.6 360.6L947 360.6L923.4 360.6L899.8 360.6L899.8 337L899.8 313.4L876.2 313.4L852.6 313.4L852.6 289.8" fill="none" stroke="#ffca70" stroke-width="4.484" stroke-dasharray="none"/>
+<path d="M942.52 490.4h8.96M848.12 301.6h8.96M824.52 372.4h8.96M1006 332.52v8.96M753.72 325.2h8.96" fill="none" stroke="#fa967d" stroke-width="3.7760000000000002" stroke-dasharray="none"/>
+<path d="M994.2 313.4L994.2 337L994.2 360.6L970.6 360.6L947 360.6L923.4 360.6L899.8 360.6L899.8 337L899.8 313.4L876.2 313.4L852.6 313.4L829 313.4L805.4 313.4L781.8 313.4L781.8 337L805.4 337L829 337L829 360.6L829 384.2L852.6 384.2L852.6 360.6L876.2 360.6L899.8 360.6L923.4 360.6L947 360.6L970.6 360.6L994.2 360.6L994.2 337L1017.8 337L1041.4 337L1041.4 313.4L1017.8 313.4L1017.8 337L994.2 337L994.2 360.6L970.6 360.6L947 360.6L923.4 360.6L899.8 360.6L899.8 337L899.8 313.4L876.2 313.4L852.6 313.4L852.6 289.8" fill="none" stroke="#0c1723" stroke-width="6.484" stroke-dasharray="none"/>
+<path d="M994.2 313.4L994.2 337L994.2 360.6L970.6 360.6L947 360.6L923.4 360.6L899.8 360.6L899.8 337L899.8 313.4L876.2 313.4L852.6 313.4L829 313.4L805.4 313.4L781.8 313.4L781.8 337L805.4 337L829 337L829 360.6L829 384.2L852.6 384.2L852.6 360.6L876.2 360.6L899.8 360.6L923.4 360.6L947 360.6L970.6 360.6L994.2 360.6L994.2 337L1017.8 337L1041.4 337L1041.4 313.4L1017.8 313.4L1017.8 337L994.2 337L994.2 360.6L970.6 360.6L947 360.6L923.4 360.6L899.8 360.6L899.8 337L899.8 313.4L876.2 313.4L852.6 313.4L852.6 289.8" fill="none" stroke="#ffca70" stroke-width="4.484" stroke-dasharray="none"/>
+<path d="M1041.4 313.4L1017.8 313.4L1017.8 337L994.2 337L994.2 360.6L970.6 360.6L947 360.6L923.4 360.6L899.8 360.6L899.8 337L899.8 313.4L876.2 313.4L852.6 313.4L852.6 289.8" fill="none" stroke="#0c1723" stroke-width="5.0680000000000005" stroke-dasharray="none"/>
+<path d="M1041.4 313.4L1017.8 313.4L1017.8 337L994.2 337L994.2 360.6L970.6 360.6L947 360.6L923.4 360.6L899.8 360.6L899.8 337L899.8 313.4L876.2 313.4L852.6 313.4L852.6 289.8" fill="none" stroke="#7bcdea" stroke-width="3.0680000000000005" stroke-dasharray="3 4"/>
+<circle cx="829" cy="360.6" fill="#faf1dc" r="4.956" stroke="#0c1723" stroke-width="2"/>
+<circle cx="852.6" cy="313.4" fill="#faf1dc" r="4.956" stroke="#0c1723" stroke-width="2"/>
 <circle cx="1041.4" cy="313.4" fill="#faf1dc" r="4.956" stroke="#0c1723" stroke-width="2"/>
+<circle cx="1017.8" cy="337" fill="#ff7777" r="8.26" stroke="#0c1723" stroke-width="2"/>
 </g>
 <rect x="1100" y="220" width="312" height="574" rx="12" fill="#122437" stroke="#2d435a" stroke-width="2"/>
 <text x="1120" y="256" fill="#63efc2" text-anchor="start" font-size="25" font-weight="650">两门与地裂</text>
@@ -283,7 +287,7 @@
 <rect x="48" y="810" width="414" height="375" rx="12" fill="#122437" stroke="#2d435a" stroke-width="2"/>
 <text x="68" y="846" fill="#ffca70" text-anchor="start" font-size="25" font-weight="650">王家工坊 1F</text>
 <text x="445" y="846" fill="#adc2d1" text-anchor="end" font-size="22" font-weight="500">31 间</text>
-<text x="255" y="1171" fill="#adc2d1" text-anchor="middle" font-size="19" font-weight="500">破洞进楼 · 正门可开</text>
+<text x="255" y="1171" fill="#adc2d1" text-anchor="middle" font-size="19" font-weight="500">弩炮破墙进楼 · 正门可开</text>
 <g transform="matrix(0 -30.66667 30.66667 0 -879.67 2691.17)" fill-rule="evenodd" stroke="#0c1723" stroke-width=".11">
 <a href="../../dist/?map=01&amp;room=86"><title>86 · 西梯·断刃　楼梯　2 格　主线　通往 765、799</title><path data-focus="86" d="M55 42h2v1h-2Z" fill="#b38749"/></a>
 <a href="../../dist/?map=01&amp;room=750"><title>750 · 交剑口　通道　2 格　主线　通往 763、751　王家工坊正门 750→85</title><path data-focus="750" d="M53 40h1v2h-1Z" fill="#b38749"/></a>

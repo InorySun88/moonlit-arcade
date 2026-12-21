@@ -60,6 +60,7 @@ function cross(a,b){
   layout.walk(pos,b.x-a.x,b.z-a.z,.35)
   assert(Math.hypot(pos.x-b.x,pos.z-b.z,pos.y-layout.floor(b.x,b.z,false,b.h))<.001,pair(a.id,b.id))
 }
+layout.curtain.winch.open=layout.curtain.breach.open=true
 for(const [a,next] of links)for(const b of next)cross(a,b)
 function distances(t){
   const d=new Map([[t,0]])

@@ -198,7 +198,7 @@ assert(!s.battle)
   assert.equal(b.turn,1)
   cast('katana_sheathe')
   cast('link_style_oath')
-  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',200,20,0])
+  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',300,0,0])
   const record=b=>[b.arm,b.strikes,b.comboHits,b.enemies[0].airborne,b.scale,b.heat,b.heatCap,b.heatUsed,b.turn,...b.entered,...b.hand]
   assert(b.enemies[0].airborne&&b.comboHits>=4)
   const snapshot=record(b)
@@ -1043,8 +1043,19 @@ for(const [style,d] of Object.entries(disciplines)){
   if(style==='lotus')assert.match(G.cardReason(drill.state,d.cards.indexOf('katana_lotus_veil')),/需排热15%/)
   for(const [index,id] of d.cards.entries()){
     assert(fs.existsSync('dist/'+face(G.definition(drill.state,id))),id)
+    if(style==='oboro'&&drill.state.battle.bladeGauge===100&&/需排热/.test(G.cardReason(drill.state,index))){
+      // Fund the real vent instead of asking an unfunded full gauge to open.
+      assert(drill.dispatch({type:'play',index:d.cards.indexOf('katana_basic')}).ok)
+      assert.equal(G.cardReason(drill.state,index),'')
+    }
+    if(style==='lotus'&&/需排热/.test(G.cardReason(drill.state,index))){
+      // This is the all-animations harness; give the named support its actual fee.
+      const b=drill.state.battle,m=G.definition(drill.state,id).move
+      b.heat=Math.min(b.heatCap,b.heatUsed+(m.use||m.heat))
+      assert.equal(G.cardReason(drill.state,index),'')
+    }
     if(id==='katana_lotus_crown'){
-      assert.match(G.cardReason(drill.state,index),/无法足额支付/)
+      assert(!/支付.*生命/.test(G.cardReason(drill.state,index)),'overheat is no longer an HP substitute')
       assert(drill.dispatch({type:'endTurn'}).ok)
     }
     // Isolate each greatsword animation, as for the other schools with real

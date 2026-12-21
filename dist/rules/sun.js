@@ -92,7 +92,7 @@ function shadowPlan(b,m,p,amount,pick,attack){
     p.heat=p.heatUsed=0
     setGauge(p,key,0)
     if(day){p.hits=bright?2:1;p.forceCrit=bright}
-    else p.heatCap=Math.min(500,b.heatCap-(b.lotusCap||0)-(b.moonCap||0)+p.moonCap)
+    else p.heatCap=Math.min(500,b.heatCap-(b.lotusCap||0)-(b.bladeCap||0)-(b.moonCap||0)+p.moonCap)
   }
   if(m.lunarEclipse&&b.enemies[b.enemyIndex].airborne){
     const total=p.sun+p.moon

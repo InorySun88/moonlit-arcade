@@ -348,11 +348,12 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const gauge=(name,buff,n,active)=>'<span role="meter" aria-label="'+name+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+n+
       '" style="--value:'+n+'%">'+(active?buff:name)+' '+n+'</span>'
     const shadows=G.combos.hasShadowGauges(b)?'<div class="shadowGauges">'+gauge('日影','日炎',b.sun,b.sun===100&&G.combos.sunlit(b))+gauge('月影','月华',b.moon,b.moon===100&&G.combos.moonlit(b))+'</div>':''
+    const blade=b.arm==='katana'&&!b.summon&&!b.morph?'<div class="shadowGauges bladeGauge"><span role="meter" aria-label="气刃槽" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+(b.bladeGauge||0)+'" style="--value:'+(b.bladeGauge||0)+'%">'+G.combos.spirit.readout(b)+'</span></div>':''
     return '<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+range+'" aria-valuenow="'+b.heat+'" '+
       'aria-valuetext="'+b.heat+'%，上限'+cap+'%'+(charge?'，真蓄极限'+(2*cap)+'%':'')+'，已排热'+b.heatUsed+'%，可用'+free+'%">'+
       '<div><span>'+(b.heat>=cap&&limit?'过热':hot?'高热<em> +20%</em>':'热量')+'</span><b>'+b.heat+'%<small> / '+cap+'%</small></b></div>'+
       '<i style="--step:'+10000/range+'%;--hot:'+5000/range+'%"><span style="width:'+100*b.heatUsed/range+'%"></span><span style="width:'+100*free/range+'%"></span></i>'+
-      '<div class="heatSplit"><span>已排热 '+b.heatUsed+'%</span><span>可用 '+free+'%</span></div>'+(charge?'<small>破防 '+G.combos.armorPierce(b)+'% · 真蓄极限 '+(2*cap)+'%</small>':'')+shadows+'</div>'
+      '<div class="heatSplit"><span>已排热 '+b.heatUsed+'%</span><span>可用 '+free+'%</span></div>'+(charge?'<small>破防 '+G.combos.armorPierce(b)+'% · 真蓄极限 '+(2*cap)+'%</small>':'')+blade+shadows+'</div>'
   }
   function resources(b){
     const end=$('turnEnd'),box=$('resources'),heat=heatMeter(b)
@@ -413,7 +414,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const cue=next?.mantle?'化身就绪 · 清空热量':
       p?.lanterns?p.note:
       p?.price?.mode==='cool'?'热量 '+b.heat+'% → '+p.heat+'%':
-      p?.vent?'回手 · 排热 '+(p.heatUsed-b.heatUsed)+'%':
+      p?.blade?.open?'开刃 · '+G.combos.spirit.ranks[p.blade.rank]:
+      p?.vent?'排热 '+(p.heatUsed-b.heatUsed)+'%':
       p?.payment?'支付 '+p.payment.amount+' 点生命值':
       foe.violet?'本回合破盾 · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':
       overheated(b)?'过热 · 可用 '+available(b)+'%':p?.overheat?p.returns?'过热后回手':'此招将过热':
@@ -476,7 +478,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
       const risk=p?.overheat&&!why
       const combo=!why&&p?.bond
       const flow=!why&&p?.aspect?.link
-      const mark=p?.vent?'回手':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
+      const mark=!why&&p?.blade?.open?'开刃':p?.vent?'排热':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
       tag.classList.toggle('ruleCue',!!rule)
       tag.textContent=cue

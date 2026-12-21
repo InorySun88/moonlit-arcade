@@ -1,3 +1,4 @@
+import {commonRule,schoolRule} from './katana-spirit.js'
 // The moves of each style follow the practice room in order.
 // Power is percent of attack per hit. Heat is added on attack. A gate checks total heat, use reserves available heat.
 export const G=globalThis.SoulGame,catalog=G.getContent(),cards=catalog.cards
@@ -81,8 +82,8 @@ export const moves={
     heavy(42,23,105,{all:true,seedPower:50,seedHeat:35,seedCap:30}),end('fixed',0,225,{ignition:30})
   ],
   mirror:[
-    aid(25,0,{split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true,perExtraMirror:300}),
-    {heat:25,copy:true,call:true},aid(25,0,{retain:true,call:true}),{heat:20,reflect:true,call:true},
+    hit(0,115,{use:25,hits:2,split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true,perExtraMirror:300}),
+    {heat:25,copy:true,call:true},aid(25,0,{retain:true,call:true}),hit(20,140,{reflect:true,call:true}),
     aid(20,0,{phantom:true}),end('limit',0,100,{all:true,thousand:true,call:true})
   ],
   twilight:[
@@ -250,7 +251,7 @@ function oboroRule(m){
   if(m.evade)return '获得1次闪避，并抽1张牌。'
   if(m.seek)return '从卡组或墓地中将1张「一闪」加入手牌。'
   if(m.otherSchool)return '随机将1张非胧月系的太刀卡加入手牌。'
-  const common='① 每击命中浮空敌人，施加1层胧标记，层数无上限。\n② 目标每有1层胧标记，此卡对其增伤'+m.markBonus+'%。\n③ '
+  const common=''
   if(m.forms)return common+'单体78%。连续使用时升温逐次减半，最低3%。第5次改为70%×3，第6次重新起算。'
   if(m.vortex)return common+'单体50%×2。目标浮空时改为20%×5，并抽1张牌。'
   if(m.lift)return common+'单体80%，使目标浮空。命中前已浮空时，额外随机获得1张胧月系卡牌。'
@@ -261,7 +262,7 @@ function oboroRule(m){
 export const seedLimit=5
 function lotusRule(m){
   if(m.mend)return '恢复自身攻击力'+m.mend+'%的生命值。溢出治疗每满最大生命值的'+m.overflow+'%，给全体敌人各1枚「红莲种子」，每名敌人最多'+seedLimit+'枚。'
-  const common='① 过热时，可支付最大生命值的'+m.heat+'%发动。无法足额支付时不能发动。\n② 以①发动后，此卡回手，升温改为等量排热。每张牌每回合限1次。\n③ '
+  const common='目标至少3枚种子且可付清时，本招等量排热；余热不足时仍升温，过热则不能升温。'
   const strike=(m.all?'全体':'单体')+m.power+'%'+(m.lift?'，使目标浮空':'')+'。'
   const seeds='升温时，给'+(m.all?'每名命中的敌人':'目标')+m.seeds+'枚「红莲种子」，最多'+seedLimit+'枚。'
   const consume='排热时，消耗目标全部种子，每枚'
@@ -271,19 +272,18 @@ function lotusRule(m){
   if(m.seedStrike)return common+'升温时，单体'+m.power+'%，目标每有1枚「红莲种子」追加1次相同伤害，保留种子。排热时，吸收目标全部种子，单体'+m.power+'%，每枚追加'+m.seedStrike+'%攻击力，合为1击。'
   if(m.seedShield)return common+strike+seeds+consume+'获得相当于自身攻击力'+m.seedShield+'%的护盾。'
   if(m.seedHeat)return common+strike+'升温时，全场每枚「红莲种子」使此击对每名敌人追加'+m.seedPower+'%攻击力，并额外升温'+m.seedHeat+'%，保留种子。排热时，消耗全场全部种子，每枚使本回合热量上限提高'+m.seedCap+'个百分点。'
-  return common+'每次'+strike+'升温后若未过热，给全体敌人各1枚「红莲种子」（每人最多'+seedLimit+'枚），再发动1次。若本次进入过热，直接适用②。排热时，攻击后将各敌人的全部种子等量转为「红莲」。本回合每次红莲系命中时触发引燃，每层追加'+m.ignition+'%攻击力的伤害。'
+  return common+'每次'+strike+'升温后若未过热，给全体敌人各1枚「红莲种子」（每人最多'+seedLimit+'枚），再发动1次。过热即停止。排热时，攻击后将各敌人的全部种子等量转为「红莲」。本回合每次红莲系命中时触发引燃，每层追加'+m.ignition+'%攻击力的伤害。'
 }
 function mirrorRule(m){
-  if(m.split)return '使场上的1个「镜华分身」分裂出1个新的「镜华分身」。'
-  if(m.pass)return '献祭1具「镜华分身」，随机切换至另一种武器。'
-  if(m.phantom)return '获得1次完全闪避。以此效果成功闪避敌方攻击后，召唤1具「镜华分身」。'
-  const common=(m.shatter?'① 场上没有「镜华分身」的场合，此卡不能发动。':'① 此卡发动时，若场上没有分身，召唤1个「镜华分身」。')+
-    '\n② 「镜华分身」因复现次数用尽而消失时，若手牌中没有「镜花水月」，生成1张「镜花水月」并加入手牌。\n③ '
-  if(m.shatter)return common+'引爆场上所有「镜华分身」。每引爆1具分身，对全体敌人造成1次相当于本体攻击力'+m.power+'%的伤害。出牌前有1／2／3具分身时，每次伤害分别为'+[0,1,2].map(n=>m.power+n*m.perExtraMirror).join('／')+'%。'
+  if(m.split)return '使场上的1个「术镜」分裂出1具术镜，并对目标攻击115%×2。'
+  if(m.pass)return '献祭1具「术镜」，随机切换至另一种武器。'
+  if(m.phantom)return '获得1次完全闪避。以此效果成功闪避敌方攻击后，召唤1具「术镜」。'
+  const common=m.call?'持太刀且场上没有术镜时，结出1具术镜。':''
+  if(m.shatter)return common+'引爆场上所有「术镜」；没有术镜则不造成伤害。每引爆1具术镜，对全体敌人造成1次相当于本体攻击力'+m.power+'%的伤害。出牌前有1／2／3具分身时，每次伤害分别为'+[0,1,2].map(n=>m.power+n*m.perExtraMirror).join('／')+'%。'
   if(m.copy)return common+'将手牌中的另1张卡送入墓地，此效果变为那张卡的效果。'
   if(m.retain)return common+'换牌或换武时，此卡保留在手牌中。发动时，选择手牌中的另1张卡。只要该卡仍在手牌中，其卡名视为「留影」，并获得上述手牌维持效果。'
-  if(m.reflect)return common+'选择1名敌人，在敌方场上生成其「倒影」，持续至玩家完成接下来的10次出手。「倒影」不能攻击或复现，受到的伤害为通常的300%。「倒影」被战斗破坏或消失时，将其累计所受伤害的15%返还给原身。'
-  return common+'每轮对全体敌人造成1次伤害，首轮为本体攻击力的'+m.power+'%，之后每轮为25%。所有「镜华分身」同步复现本体的每一击。'
+  if(m.reflect)return common+'对目标斩击140%，在敌方场上生成其「倒影」，持续至玩家完成接下来的10次出手。「倒影」不能攻击或复现，受到的伤害为通常的300%。「倒影」被战斗破坏或消失时，将其累计所受伤害的15%返还给原身。'
+  return common+'每轮对全体敌人造成1次伤害，首轮为本体攻击力的'+m.power+'%，之后每轮为25%。所有「术镜」同步复现本体的每一击。'
 }
 function sunRule(m){
   const rule='升温'+m.heat+'%，获得'+m.heat+'点日影。充能后若有日炎，本牌攻击段数翻倍。'
@@ -298,7 +298,7 @@ function sunRule(m){
   if(m.sunwheel)return rule+'单体35%×3。日炎下六击必暴。'
   return rule+'单体120%。按本牌实际升温获得等量本回合攻击力加成（最多50%，同名替换）。'
 }
-const slamRule='砸落额外造成目标最大生命值25%（首领5%）的伤害，引爆其全部胧标记，每层使砸落伤害提高10%。'
+const slamRule='砸落额外造成目标最大生命值25%（首领5%）的伤害。'
 function moonRule(m){
   const rule='排热'+m.use+'%，获得'+m.use+'点月影。出牌前有月华则改为等量降温，止于已排热量。'
   if(m.offering)return rule+'将手中另一张日影或月影牌送墓，额外获得25点月影。'
@@ -334,9 +334,7 @@ export const swordRules={
   lastlight:'过热仍可打出真蓄牌，蓄热极限为本回合名义上限的两倍；满蓄后仍可排热，不能继续升温。'
 }
 export function ruleText(m){
-  if(m.school==='oboro')return oboroRule(m)
-  if(m.school==='lotus')return lotusRule(m)
-  if(m.school==='mirror')return mirrorRule(m)
+  if(schoolRule[m.school])return '① '+commonRule+'\n② '+schoolRule[m.school]+'\n③ '+({oboro:oboroRule,lotus:lotusRule,mirror:mirrorRule})[m.school](m)
   if(m.school==='twilight')return sunRule(m)
   if(m.school==='sleight')return moonRule(m)
   if(m.school==='swarm')return swarmRule(m)
@@ -388,9 +386,7 @@ for(const [k,school] of Object.entries(disciplines)){
   school.family||='katana'
   for(const [i,id] of school.cards.entries()){
     const d=cards[id],m=list[i]
-    if(k==='oboro'){
-      if(m.power||m.counter)m.markBonus=2
-    }else if(k==='lotus'){
+    if(k==='lotus'){
       for(const field of ['marks','draw','baseShield','perMark','markLimit','spreadAt','needTotal','needMarks','spread'])delete d[field]
     }else if(k==='twilight'){
       d.name=sunNames[i]
@@ -398,7 +394,7 @@ for(const [k,school] of Object.entries(disciplines)){
       d.name=moonNames[i]
     }else if(k==='swarm'){
       d.name=swarmNames[i]
-    }else if(k!=='mirror'&&m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
+    }else if(k!=='mirror'&&k!=='oboro'&&m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
     if(id==='katana_combo')d.name='漩涡'
     if(id==='katana_retreat')d.name='胧步'
     m.school=k

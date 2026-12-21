@@ -1,7 +1,8 @@
 import {G,cards,disciplines,seedLimit} from './katana-schools.js'
 
 export const ignition=cards[disciplines.lotus.hero].move.ignition
-export const venting=(b,d)=>b.lotusReturns?.[d.id]==='vent'
+export const venting=(b,d)=>!!(d?.move?.school==='lotus'&&d.move.power&&(b?.enemies?.[b.enemyIndex]?.lotusSeeds||0)>=3&&
+  (b.bladeVent||b.heat-b.heatUsed>=d.move.heat||b.heat>=b.heatCap))
 const seeds=e=>e.lotusSeeds||0
 const sow=(e,n)=>Math.min(seedLimit,seeds(e)+n)
 
@@ -21,7 +22,7 @@ export function planLotus(s,d,p,clone){
   }
   if(p.vent){
     if(m.rain){
-      p.casts=p.as?1+total:Math.min(1+total,solar?Math.max(0,Math.ceil((500-b.heat)/m.heat)):Math.floor(free/m.heat))
+      p.casts=p.openingBlade?1:p.as?1+total:Math.min(1+total,solar?Math.max(0,Math.ceil((500-b.heat)/m.heat)):Math.floor(free/m.heat))
       if(!p.as){
         if(solar)p.heat=Math.min(500,b.heat+p.casts*m.heat)
         else p.heatUsed=b.heatUsed+p.casts*m.heat
@@ -75,7 +76,7 @@ export function planLotus(s,d,p,clone){
     if(cold)p.delta=-Math.min(free,m.ignition||m.seedHeat?p.delta:m.heat)
     p.heat=b.heat+p.delta
     p.overheat=b.heat<b.heatCap&&p.heat>=b.heatCap
-    p.returns=!!(p.payment?.ok||m.ignition&&p.overheat)&&!b.lotusReturns?.[d.id]
+    p.returns=false
   }
   if(foe.lotusLayers)p.ignition=foe.lotusLayers*ignition
   if(m.all&&b.enemies.some(e=>e.hp>0&&e.lotusLayers)){
@@ -98,7 +99,7 @@ export function castLotus(s,m,p,strike){
       G.selectEnemy(s,next)
     }
     const hot=b.heat>=50
-    if(!p.as&&!p.choice?.borrowed){
+    if(!p.as&&!p.choice?.borrowed&&!p.openingBlade){
       if(p.vent){
         if(p.price.mode==='solar')b.heat=Math.min(500,b.heat+m.heat)
         else{
@@ -127,9 +128,6 @@ export function finishLotus(s,d,p,foe,landed,ctx){
   const b=s.battle,m=d.move
   if(p.repeat&&p.vent&&m.rain)for(const e of b.enemies)e.lotusSeeds=0
   if(p.repeat&&p.vent&&m.seedStrike)foe.lotusSeeds=0
-  if(!p.repeat&&!p.as&&(p.returns||p.vent)){
-    b.lotusReturns[d.id]=p.returns?'vent':'spent'
-  }
   if(m.mend||p.sow){
     for(const e of b.enemies)if(e.hp>0&&(m.mend||m.ignition||landed.has(e.instanceId)))e.lotusSeeds=sow(e,p.sow)
   }

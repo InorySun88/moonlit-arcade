@@ -743,6 +743,8 @@
 .heatGauge .shadowGauges{margin-top:.58em;gap:.65em}
 .heatGauge .shadowGauges span{flex:1;padding-bottom:.35em;color:#ffcf67;text-align:center;font:600 .9em/1.2 var(--body);background:linear-gradient(to right,currentColor var(--value),#ffffff30 var(--value)) bottom/100% 3px no-repeat}
 .heatGauge .shadowGauges span+span{color:#a5deff}
+.heatGauge .bladeGauge span{color:#d5d9ff}
+.heatGauge .bladeGauge [aria-valuenow="100"]{color:#ffe392}
 .shadowGauges [aria-valuenow="100"]{text-shadow:0 0 .5em currentColor}
 #comboGuide.risk{--lit:#ff9679}
 #hand .overheats{--link:#ff9776;--ink:#74171c}

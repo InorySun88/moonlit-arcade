@@ -250,13 +250,31 @@ function migrateDaggerCycle(b){
   b.dawnFees={}
   b.daggerCycle=2
 }
+// Saved battles snapshot card faces, including physical UIDs in frozen piles.
+function migrateBlade(b){
+  if(!b?.arm)return
+  // Imported saves may have a stale inactive bar, but never discard a same-
+  // weapon save's progress or the shared heat limit already earned this turn.
+  if(b.arm!=='katana')clearBladeGauge(b)
+  if(b.bladeVersion===1)return
+  Object.assign(b,{bladeVersion:1,bladeRank:0,bladeGauge:0,bladeCap:0})
+  delete b.mirrorLast
+  for(const foe of b.enemies)delete foe.oboroMarks
+  for(const d of [...Object.values(b.cardData||{}),b.isshin?.card]){
+    if(!d||d.aspect)continue
+    const current=cards[d.origin||d.id]
+    if(current?.family==='katana'&&current.move)
+      for(const field of ['move','desc','school','heat','gate','mult','targetMode','targetSide'])d[field]=current[field]
+  }
+}
 function migrate(s){
   if(!s)return
   const red=s.souls.red
   // Old saves could bank shadows under other weapons. Never reset an active weapon on load.
-  if(s.battle?.arm&&s.battle.sun!=null&&!hasShadowGauges(s.battle))clearWeaponGauge(s.battle)
+  if(s.battle?.arm&&s.battle.sun!=null&&!hasShadowGauges(s.battle))clearShadowGauge(s.battle)
   G.forms.restore(s)
   migrateGreatsword(s.battle)
+  migrateBlade(s.battle)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
   if(s.campaignMode===chapter.mode){
     migrateDaggerCycle(s.battle)
@@ -434,12 +452,14 @@ function seek(s,match,{recover,excluded}={}){
   }
 }
 const ceiling=s=>s.graySlots.includes('gray_archive')?8:7
-const starter=d=>shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle||d.move?.copy||d.move?.reflect)
+const starter=d=>shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle&&!(d.family==='katana'&&d.move.use)||d.move?.copy||d.move?.reflect)
 function fill(s,opening=false,style){
   const b=s.battle
   if(!b||b.summon||b.freePractice)return
   const size=opening&&!b.swaps?Math.max(5,s.handSize):5,max=ceiling(s)
-  const attack=d=>shadow(d.move)?d.move.power&&!d.move.finish&&!G.combos.reason(s,d):starter(d)&&!G.combos.venting(b,d)
+  // A seeded Lotus attack is still an attack when its vent can be paid.
+  // Otherwise a pure native deck can be left with four transfers and no opener.
+  const attack=d=>shadow(d.move)?d.move.power&&!d.move.finish&&!G.combos.reason(s,d):starter(d)&&(!G.combos.venting(b,d)||b.arm==='katana'&&!G.combos.reason(s,d))
   const change=d=>d.link&&targets(b,d.link).length
   const aid=d=>d.move?.use>0&&!d.mantle
   const finale=d=>(d.move?.finish||d.move?.drop)&&!G.combos.reason(s,d)
@@ -484,6 +504,12 @@ function fill(s,opening=false,style){
   if(b.heat<b.heatCap){
     if(mirrors||b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
     ensure(attack)
+    // A copy, four switches and a counter are not a playable attack chain.
+    // Draw its payload from the existing pile; do not invent a card.
+    if(b.arm==='katana'&&!b.morph&&count(d=>d.move?.copy)){
+      const payload=d=>d.move?.power&&!d.move.finish&&!d.move.copy&&!G.combos.reason(s,d)
+      if(!count(payload))ensure(payload)
+    }
     // A hand of 照影 and weapon transfers needs an effect that can keep this weapon.
     if(count(d=>d.move?.copy)&&!count(d=>d.move&&!d.move.copy&&!d.move.pass)){
       ensure(d=>d.move?.reflect||d.move?.split||d.move?.phantom)
@@ -508,9 +534,14 @@ function fill(s,opening=false,style){
 }
 // A real family change discards its native meter, never card tokens, earned buffs or shared heat.
 // Keep new native meters here; the parked piles contain physical cards, not saved weapon gauges.
-function clearWeaponGauge(b){
+function clearShadowGauge(b){
   b.sun=b.moon=0
   b.shadowDouble=false
+}
+function clearBladeGauge(b){b.bladeRank=b.bladeGauge=0}
+function clearWeaponGauge(b){
+  clearShadowGauge(b)
+  clearBladeGauge(b)
 }
 function swap(s,d,p){
   const b=s.battle,link=d.link,options=targets(b,link)

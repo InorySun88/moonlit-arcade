@@ -178,6 +178,7 @@ if(group==='edges'){
 for(const mode of ['all-cards','challenge']){
   if(group!=='assist-'+mode)continue
   const mem=memory(),j=make(mem,mode),b=approach(j)
+  const {cues}=await import('./dist/duel.js')
   assert.equal(b.enemies[0].hp,mode==='challenge'?186:930)
   const hand=[...b.hand]
   for(const a of [{type:'play',index:0},{type:'auto'},{type:'endTurn'},{type:'potion'}])assert(!j.dispatch(a).ok)
@@ -205,6 +206,15 @@ for(const mode of ['all-cards','challenge']){
     assert.equal(move.step,i+1)
     const open=move.events.find(e=>e.type==='card-start')
     assert.equal(open.source,'fujino');assert.equal(open.id,move.id)
+    const [swing,...rest]=cues(move.events,{type:'assist'})
+    assert.equal(swing.kind,'assist');assert(rest.every(c=>c.ally))
+    assert.equal(swing.hits.length,move.hits)
+    if(move.hits){
+      const events=move.events.map(e=>e.source==='fujino'?{...e,source:'player'}:e)
+      const player=cues(events,{type:'play'}).find(c=>c.kind==='strike')
+      assert.equal(swing.family,'greatsword');assert.equal(swing.move,player.move)
+      assert.deepEqual(swing.hits.map(h=>h.at),player.hits.map(h=>h.at))
+    }else assert.equal(swing.drawSword,i===0)
     assert(move.events.filter(e=>e.type==='damage').every(e=>e.source==='fujino'&&e.target===identity))
     assert.equal(move.damage,move.events.filter(e=>e.type==='damage').reduce((n,e)=>n+e.hp,0))
     assert.equal(move.hp,move.before-move.damage);if(move.shield)seenShield=true

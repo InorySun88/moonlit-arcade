@@ -159,7 +159,7 @@ export function checkMoon({G,battle,disciplines,verifyPiles,forecast,pendingChar
       assert.deepEqual([b.heatCap,b.moonCap],[500,0])
     }
     assert(G.endTurn(s).ok)
-    assert.deepEqual([...balance(b),b.heatCap],[0,0,100,0,100])
+    assert.deepEqual([...balance(b),b.heatCap],[0,0,moon===70?0:100,0,100])
   }
   {
     const {s,b}=setup([],25,10,40,70)

@@ -315,7 +315,8 @@ if(!preview){
     }else if(j.guardPost){
       const actor=j.guardPose(j.guardPost,0)
       assert(a.clear(actor.x,actor.z,.29,0,t.h),t.zone.name+' patrol')
-      assert(j.fieldContact(actor,0,0,0,true).ok)
+      assert(j.fieldContact(actor,0,0)?.alert)
+      assert(j.fieldContact(actor,0,.2).ok)
     }
     if(!j.state.battle)return j.interact()
   }

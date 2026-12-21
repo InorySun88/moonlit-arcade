@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {slot} from './dist/save-slots.js'
-import {wallDirections,crossed} from './dist/outer-wall-plan.js'
+import {cellarDirections} from './dist/cellar-floor.js'
+import {wallDirections,wallOffset,crossed} from './dist/outer-wall-plan.js'
 import {avenueSurvey} from './dist/avenue-map.js'
 
 const point=t=>({x:t.x,y:t.h,z:t.z})
@@ -36,7 +37,7 @@ function journey(j,route,walk){
   const s=j.state,w=j.map.curtain,a=j.area(1)
   let p={...beginWalk(j)},steps=0,wins=0,randomWins=0
   const reach=t=>{
-    const m=j.map,way=wallDirections(m,t)
+    const m=j.map,way=m.vintage?cellarDirections(t,false):wallDirections(m,t)
     let here=m.at(p.x,p.z,p.y)
     assert(way.has(here),'No route to '+t.zone.name)
     const step=q=>{
@@ -301,11 +302,11 @@ function journey(j,route,walk){
       const via=(...ids)=>ids.forEach(id=>reach(north.zones.get(id).center))
       const release=id=>operate(north.vintage.devices.find(g=>g.id===id))
       if(route==='north'){
-        via(3,22,91,30,41)
+        via(1,22,91,30,41)
         release(33)
         via(7,17,6,11)
       }else{
-        via(1,83,51)
+        via(2,83,51)
         release(87)
         via(66,53,13)
       }
@@ -457,12 +458,43 @@ function checkCellar(newRun,walk){
     assert(m.at(t.x,t.z,t.h)===t)
     assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001)
   }
+  // A tower preview shares a sill, never a floor cell, with the rear
+  // districts. Check the lower smuggler's stair against the waterway too.
+  for(let id=0;id<13;id++){
+    const other=j.area(id)
+    for(const t of other.tiles.values()){
+      const roles=['bolt','rear','mirror','returnMirror'].filter(key=>t[key])
+      assert(roles.length<=1,'Conflicting doors '+id+'/'+t.id+' '+roles)
+    }
+    if(other===m)continue
+    for(const t of m.tiles.values()){
+      const q=other.at(t.x,id?t.z:t.z-wallOffset,t.h)
+      if(q)assert(Math.abs(q.h-t.h)>=4.47,'Overlapping floors 03/'+t.id+' and '+id+'/'+q.id)
+    }
+  }
   const lip=m.zones.get(1).cells[0]
   assert(j.enter(point(lip),0).ok)
   assert(!j.travel(9,point(lip.zone.center),0).ok)
   assert(j.enter(point(m.zones.get(1).center),0).ok&&j.interact().rest)
   const anchor={...j.place}
-  // Never relocate an obsolete live state or rollback stair into a different room.
+  // The old grid cannot reuse even an unchanged room number. Neither a
+  // delayed flush nor an accidental Continue may write to either entry.
+  {
+    const old=JSON.parse(data[slot])
+    for(const at of [old.state,old.state.checkpoint])at.roomExploration.cellarRevision=3
+    const raw=JSON.stringify(old),writes=[]
+    for(const backup of [null,'previous backup']){
+      const memory={...data,[slot]:raw,[slot+'.backup']:backup,setItem(k){writes.push(k)}}
+      const refused=newRun(16,memory)
+      assert(refused.incompatible&&!refused.saved&&refused.awakening&&!refused.blocked)
+      refused.begin();refused.save()
+      assert(!refused.active)
+      assert.deepEqual(writes,[])
+      assert.equal(memory[slot],raw)
+      assert.equal(memory[slot+'.backup'],backup)
+    }
+  }
+  // A mixed live/checkpoint pair cannot be resumed safely.
   for(const checkpointOnly of [false,true]){
     const old=JSON.parse(data[slot])
     const at=checkpointOnly?old.state.checkpoint:old.state
@@ -490,6 +522,26 @@ function checkCellar(newRun,walk){
   operate(pressure)
   assert(j.enter(point(tide.trigger),0).ok)
   assert(!j.interact().ok&&!j.passage())
+  // Opening both southern latches and the city gate still leaves a
+  // distinct visit requirement. Even with all three seals lit, coming
+  // down the clock lift to the back of the gate must not lift it.
+  const reverse=newRun(16,{...data})
+  reverse.begin()
+  const approach=t=>assert(reverse.enter(point(t),0)?.ok,'Gate '+reverse.state.zone+'/'+t.id)
+  approach(reverse.map.ports[0].cell)
+  through(reverse)
+  approach(reverse.map.curtain.gate.trigger)
+  assert(reverse.interact().cut)
+  assert.equal(reverse.tideReason(),'还需踏入凯旋大道')
+  through(reverse)
+  assert.equal(reverse.tideReason(),'')
+  for(const id of [2,3,4,7,11,5]){
+    approach(reverse.map.ports.find(p=>p.to===id).cell)
+    if(id===11)assert(reverse.interact().cut)
+    through(reverse)
+  }
+  approach(reverse.map.ports.find(p=>p.to===9).cell)
+  assert(!reverse.passage()&&!reverse.interact().cut&&!reverse.area(9).vintage.tide.open)
   const guard=(run,id,count)=>{
     const t=run.patrol(9,run.map.zones.get(id))
     assert(run.enter(point(t),0).ok)

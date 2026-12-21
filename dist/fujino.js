@@ -1,26 +1,39 @@
 import * as T from './vendor/three.js'
 import {V,clamp} from './geometry.js'
-import {birth} from './outer-wall-plan.js'
 import {contact} from './magic.js'
 
-export function fujino(scene,button){
+export function fujino(layer,button){
   const stand=new T.Group(),mark=V()
-  stand.position.copy(birth)
-  stand.position.x+=1.39
-  stand.position.z-=2.55
-  stand.rotation.y=-.50
   stand.visible=false
-  scene.add(stand)
   const p=stand.position
-  let loading=false,mixer,head,turn=0
+  let loading,mixer,head,turn=0,site
+  // The district layer frees the geometry and materials. Its only rigged
+  // resident also owns a bone texture and its portrait maps.
+  stand.addEventListener('removed',()=>{
+    loading.abort()
+    const owned=new Set()
+    stand.traverse(o=>{
+      if(o.skeleton)owned.add(o.skeleton)
+      if(o.material)for(const v of Object.values(o.material))if(v?.isTexture)owned.add(v)
+    })
+    for(const r of owned)r.dispose()
+    stand.clear()
+    stand.visible=false
+    button.hidden=true
+    loading=mixer=head=site=null
+    turn=0
+  })
   async function prepare(){
     if(loading)return
-    loading=true
+    loading=new AbortController()
+    const {signal}=loading
+    layer.add(stand)
     try{
-      const r=await fetch('./art/awakening/fujino.bin')
+      const r=await fetch('./art/awakening/fujino.bin',{signal})
       if(!r.ok)throw Error(r.status)
       const json=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
       const model=await new T.ObjectLoader().parseAsync(json)
+      if(signal.aborted)return
       model.traverse(o=>{
         if(!o.isMesh)return
         o.layers.enable(2)
@@ -34,15 +47,21 @@ export function fujino(scene,button){
       shadow.position.y=.016
       stand.add(model,shadow)
     }catch(error){
-      // A failed download never takes away the lesson button or blocks the path.
-      console.warn('藤乃模型载入失败',error)
+      // A failed download never takes away the talk button or blocks the path.
+      if(!signal.aborted)console.warn('藤乃模型载入失败',error)
     }
   }
-  function update(visible,near,player,camera,dt){
-    stand.visible=visible&&!!mixer
-    if(!visible){
+  function update(post,near,player,camera,dt){
+    stand.visible=!!post&&!!mixer
+    if(!post){
       if(!button.hidden)button.hidden=true
       return
+    }
+    if(post!==site){
+      site=post
+      const gate=post.id===5
+      p.set(post.x+(gate?1.65:1.39),post.h,post.z-(gate?1.35:2.55))
+      stand.rotation.y=gate?-.76:-.50
     }
     prepare()
     const x=player.x-p.x,z=player.z-p.z

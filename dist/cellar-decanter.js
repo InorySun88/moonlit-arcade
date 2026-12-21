@@ -2,11 +2,15 @@ import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,grid,join,tube,fade} from './geometry.js'
 import {front} from './outer-gate.js'
 
-const X=-22.8,Z=-486.4,ivory=0xe5d6c4,ash=0xaca6aa,iron=0x332735
+// The breaking bay stands 31 m above the spill trough. The pipe feeds
+// the bell in the second well under the new crossing.
+const well={x:-22.8,y:-90,z:-486.4}
+const vessel={x:well.x+10.3,y:-45.2,z:-252.32}
+const ivory=0xe5d6c4,ash=0xaca6aa,iron=0x332735
 const gold=0xffca78,brass=0xc38543,bronze=0x874b33
 const scarlet=new T.Color(2.44,.037,.048),amber=new T.Color(1.73,.54,.091)
 const wine=new T.Color(1.57,.023,.092)
-const scale=.64,spout=-3.87,level=90-spout-(28.6-spout)*scale
+const scale=.64,spout=-3.87,level=-vessel.y-spout-(28.6-spout)*scale
 
 // A dark meniscus, suspended lees and long moving highlights on the curved panes.
 // Reuse world-space positions and the mirror plane from the castle surface pass.
@@ -65,9 +69,8 @@ export function overflow({uniforms,vertexShader,fragmentShader,side}){
 
 export function decanter({scene,layout,kit,m,put,disc,stage}){
   const metal=m.bronze,glass=ruby(m.tide)
-  // The walk now passes six bays from the axis. Size the flask around the
-  // outlet so the spill lips, roof bearings and lower maintenance deck stay put.
-  const world=a=>front(put,X,-90,Z,a)
+  const world=a=>front(put,vessel.x,vessel.y,vessel.z,a)
+  const lower=a=>front(put,well.x,well.y,well.z,a)
   const face=a=>{
     const place=world(a)
     return (g,m,x,y,z,w,h,d,...rest)=>place(g,m,x*scale,spout+(y-spout)*scale,z*scale,
@@ -75,8 +78,8 @@ export function decanter({scene,layout,kit,m,put,disc,stage}){
   }
   const p=world(0),flask=face(0),band=new T.CylinderGeometry(1,1,1,48)
   const bead=new T.OctahedronGeometry()
-  function collar(y,r,h,tint){
-    p(band,metal,0,y,0,r,h,r,tint,0,0,0,186)
+  function collar(y,r,h,tint,draw=p){
+    draw(band,metal,0,y,0,r,h,r,tint,0,0,0,186)
   }
   flask(kit.carafe,glass,0,0,0,1,1,1,0xffffff,0,0,0,188)
   for(const [y,r,h,c] of [[-3.87,1.39,.48,gold],[-3.41,1.6,.51,bronze],[-2.14,1.41,2.21,brass],
@@ -87,13 +90,13 @@ export function decanter({scene,layout,kit,m,put,disc,stage}){
     [42.38,5.96,.56,gold]])
     flask(band,metal,0,y,0,r,h,r,c,0,0,0,172)
   const neck=spout+(42-spout)*scale
-  collar((56+neck)/2,2.43,56-neck,iron)
-  for(let y=neck+.9;y<54;y+=5.35){
+  collar((36+neck)/2,2.43,36-neck,iron)
+  for(let y=neck+.9;y<34;y+=4.26){
     collar(y,2.71,.56,brass)
     collar(y+.36,2.59,.15,gold)
   }
-  collar(54.45,5.91,1.77,brass)
-  collar(55.81,8.91,1.33,gold)
+  collar(34.45,5.91,1.77,brass)
+  collar(35.81,8.91,1.33,gold)
   p(kit.wineDrop,glass,0,-9.22,0,2.21,5.32,2.21,0xffffff,0,0,0,177)
   const strap=tube([[0,26,14],[0,30.28,12.39],[0,34.51,7.02],[0,38.6,5.08]],.18,5,11)
   for(let i=0;i<24;i++){
@@ -138,38 +141,62 @@ export function decanter({scene,layout,kit,m,put,disc,stage}){
     f(kit.escutcheon,metal,0,17.4,17.77,1.61,4.55,.41,gold,0,0,0,141)
     f(kit.garnet,m.glow,0,18.12,17.84,.67,3.15,.52,scarlet,0,0,0,145)
     f(link,metal,0,29.77,12.41,1.53,1.87,1.91,gold,0,0,0,169)
-    for(let k=0;k<26;k++)f(k%2?link:returnLink,metal,0,31.53+k*2.16,12.41+k*.715,.88,1.43,.88,brass,
+    for(let k=0;k<14;k++)f(k%2?link:returnLink,metal,0,31.53+k*2.16,12.41+k*.715,.88,1.43,.88,brass,
       0,.32,0,170)
-    world(i*PI/2+PI/9)(kit.abacus,metal,0,53.38,19.37,2.44,2.91,2.44,bronze,0,0,0,163)
+    world(i*PI/2+PI/9)(kit.abacus,metal,0,33.38,14.31,2.44,2.91,2.44,bronze,0,0,0,163)
   }
 
   // Cantilevered stone lips. Each overflow sheet follows a ballistic arc from
   // its own lip to the next bowl, leaving sight lines to the pierced aprons.
   const cascades=[],stream=overflow(m.tide)
-  const fall=(geometry,start,duration)=>{
+  const fall=(geometry,start,duration,axis=well)=>{
     const mesh=new T.InstancedMesh(geometry,stream,1)
     mesh.name='Scarlet Cellar · overflow'
     mesh.layers.enable(2)
     mesh.setColorAt(0,wine)
     scene.add(mesh)
-    cascades.push({mesh,start,duration})
+    cascades.push({mesh,start,duration,axis})
   }
   const jet=grid(18,15,(u,v)=>{
     const a=u*tau,r=.59+.38/(1+v*12)+.09*sin(4*a+v*13)
     return [r*sin(a),-8.69-v*19.57,r*cos(a),u,Math.sqrt(v)]
   },true)
+  const veil=jet.clone().scale(1,1.53,1).translate(0,8.69*.53,0)
+  fall(veil,0,1.6,vessel)
+  p(kit.winePan,m.edge,0,-38.2,0,10.4,13,10.4,ash,0,0,0,164)
+  p(disc,m.tide,0,-38.36,0,10.08,10.08,1,wine,0,-PI/2,0,155)
+  for(const [y,r,h,c] of [[-38.7,10.45,.54,gold],[-42.2,9.8,.44,bronze],[-52.2,4.6,8,iron]])collar(y,r,h,c)
+
+  // A bronze bell receives the feed under the bridge. Its scalloped lip
+  // frames the stream when seen from the lower ring, one flight below.
+  const bell=lower(0)
+  const flare=grid(48,12,(u,v)=>{
+    const a=u*tau,r=3+v*v*8.6+.39*cos(12*a)
+    return [r*sin(a),16.7-18*v+.46*v*v*cos(12*a),r*cos(a)]
+  },true)
+  bell(flare,metal,0,0,0,1,1,1,bronze,0,0,0,166)
+  bell(band,m.plain,0,6.6,0,2.78,22,2.78,iron,0,0,0,174)
+  for(const [y,r,h,c] of [[16.9,3.42,1.69,brass],[13.5,3.82,.34,gold],[6.9,6.07,.55,brass],
+    [.3,10.73,.64,gold],[-1.64,11.91,.82,brass],[-4.3,3.16,.62,gold]])collar(y,r,h,c,bell)
+  for(let i=0;i<12;i++){
+    const q=lower(i*PI/6)
+    q(kit.garnet,m.glow,0,-3.72,11.35,.61,2.59,.57,i%3?amber:scarlet,0,0,0,129)
+    q(kit.vineCrest,metal,0,.43,10.67,1.94,5.1,.51,gold,0,-.74,0,119)
+    q(kit.pinnacle,metal,0,-2.01,11.31,.88,4.61,.89,brass,0,PI,0,151)
+  }
+  bell(kit.wineDrop,m.glow,0,-9.22,0,2.21,5.32,2.21,scarlet,0,0,0,148)
   fall(jet,0,1.6)
   for(let j=0;j<3;j++){
     const r=12+j*10.5,y=-28-j*16,h=j===2?9:14.28
-    p(kit.winePan,m.edge,0,y,0,r,h,r,ash,0,0,0,181)
-    p(disc,m.tide,0,y-.17,0,r*.953,r*.953,1,wine,0,-PI/2,0,188)
-    collar(y-.44,r*1.004,.46,brass)
-    collar(y-h*.183,r*.974,.366,gold)
-    collar(y-h*.312,r*.949,.51,bronze)
-    if(j!==2)collar(y-14,r*.413,5,iron)
+    bell(kit.winePan,m.edge,0,y,0,r,h,r,ash,0,0,0,181)
+    bell(disc,m.tide,0,y-.17,0,r*.953,r*.953,1,wine,0,-PI/2,0,188)
+    collar(y-.44,r*1.004,.46,brass,bell)
+    collar(y-h*.183,r*.974,.366,gold,bell)
+    collar(y-h*.312,r*.949,.51,bronze,bell)
+    if(j!==2)collar(y-14,r*.413,5,iron,bell)
     const n=12+8*j,spills=[]
     for(let i=0;i<n;i++){
-      const a=(i+.21*j)*tau/n,f=world(a+PI/n)
+      const a=(i+.21*j)*tau/n,f=lower(a+PI/n)
       f(kit.vineCrest,metal,0,y-h*.284,r*.955,r*PI/n*.81,3.21,.73,brass,0,PI+.51,0,118)
       f(bead,m.glow,0,y-1.58,r*1.008,.28,.49,.13,amber,0,0,0,126)
       if(j===2)continue
@@ -187,19 +214,19 @@ export function decanter({scene,layout,kit,m,put,disc,stage}){
   const bypass=layout.vintage.devices.find(g=>g.trigger.id===87)
   let elapsed=valve.open?6:0,diverted=bypass.open?2:0
   function update(dt,pos){
-    const near=!stage.value&&(!pos||Math.hypot(pos.x-X,pos.z-Z)<174)
+    const near=!stage.value
     elapsed=valve.open?(dt&&near?Math.min(6,elapsed+dt):6):0
     // The tongue at the bottom diverts only the lowest curtain.
     diverted=bypass.open?(near?Math.min(2,diverted+dt):2):0
-    for(const {mesh,start,duration} of cascades){
+    for(const {mesh,start,duration,axis} of cascades){
       const t=fade(Math.max(elapsed-start,mesh===cascades.at(-1).mesh?diverted:0),0,duration)
-      mesh.visible=near&&t<1
+      mesh.visible=near&&t<1&&(!pos||Math.hypot(pos.x-axis.x,pos.z-axis.z)<174)
       if(!mesh.visible||mesh.userData.phase===t)continue
       mesh.userData.phase=t
       // Keep the lower end fixed at impact as the last of the stream falls.
       if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
       const low=mesh.geometry.boundingBox.min.y
-      mesh.setMatrixAt(0,matrix.makeScale(1,1-t*t,1).setPosition(X,-90+low*t*t,Z))
+      mesh.setMatrixAt(0,matrix.makeScale(1,1-t*t,1).setPosition(axis.x,axis.y+low*t*t,axis.z))
       mesh.instanceMatrix.needsUpdate=true
       mesh.computeBoundingSphere()
     }

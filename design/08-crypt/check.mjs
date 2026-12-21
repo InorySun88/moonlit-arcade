@@ -308,7 +308,8 @@ for(const {id,type,name,center} of a.zones.values()){
      assert(post&&patrolLane(a,post)?.length>3.5,name+' patrol')
      assert.equal(visit.fieldPost.id,id)
      const guard=run.guardPose(visit.fieldPost,0)
-     assert(run.fieldContact(guard,0,0,0,true)?.ok,name)
+     assert(run.fieldContact(guard,0,0)?.alert)
+     assert(run.fieldContact(guard,0,.2)?.ok,name)
      assert.equal(run.state.battle.enemies.length,2)
    }else{
      // Walk inside the furnished room, counting actual travel, not key presses.

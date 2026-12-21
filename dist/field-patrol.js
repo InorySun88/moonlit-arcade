@@ -1,6 +1,6 @@
 // World metres. Keep the clear strip reserved by the room designs, but station
-// the field model in its middle. Placement and field initiative never roll RNG.
-const body=.68, reach=1.65, stride=1.8
+// the contact point in its middle. Placement and proximity never roll RNG.
+const body=.68, stride=1.8
 function floorAt(map,post,x,z,r){
   if(map.at(x,z,post.h)!==post||!map.clear(x,z,r,0,post.h))return
   const y=map.floor(x,z,false,post.h)
@@ -38,7 +38,7 @@ export function patrolPose(map,post,lane){
 }
 
 // A guard watches its authored walkable cell, not a disc around the model.
-// Inspect the live map at eye level for sight, at ground level for a strike.
+// Inspect the live map at eye level for sight, at ground level for contact.
 // This keeps doors/walls, gaps, stacked galleries and real stair treads distinct.
 function clearLine(map,player,guard,eye,post){
   const dx=guard.x-player.x,dz=guard.z-player.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.12))
@@ -56,10 +56,7 @@ export function inGuardZone(map,post,player,guard){
     !map.clear(player.x,player.z,.29,0,player.y))return false
   return clearLine(map,player,guard,1.3,post)
 }
-export function fieldInitiative(map,player,guard,yaw,strike){
-  if(!guard)return
-  const dx=guard.x-player.x,dz=guard.z-player.z,d=Math.hypot(dx,dz)
-  if(d>(strike?reach:body)||Math.abs(guard.y-player.y)>.5||!clearLine(map,player,guard,0))return
-  if(strike&&(d<.01||(dx*Math.sin(yaw)-dz*Math.cos(yaw))/d>=.5))return 'player'
-  if(d<=body)return 'enemy'
+export function touchingGuard(map,player,guard){
+  if(!guard)return false
+  return Math.hypot(guard.x-player.x,guard.z-player.z)<=body&&Math.abs(guard.y-player.y)<=.5&&clearLine(map,player,guard,0)
 }

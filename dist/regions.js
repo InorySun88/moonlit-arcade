@@ -59,6 +59,7 @@ export function roomLabel(region,r,toward){
   if(region===1)return [r.vault?r.name:avenueRooms[r.id][1],avenueRooms[r.id][8]]
   if(toward!=null)return [regions[toward].name+'门廊','Gate to '+regions[toward].en]
   if(r.type==='入口')return [regions[region].floors[0],'Entrance']
+  if(region===cellar&&r.type==='隐藏Boss')return [r.name,'The Cupbearer']
   if(r.gateRelic)return [r.name,'Peony Court']
   if(r.type==='隐藏Boss')return ['秘仪 · '+['封印','镜影','遗忘'][r.secretIndex],'Trial '+(r.secretIndex+1)]
   const i=kinds.indexOf(r.type)
@@ -154,6 +155,7 @@ export function upperGalleries(world,entry,north,chapel){
   // Keep the editor map intact. Narrow approach rooms offer cover between patrols.
   for(const {area,zones} of [north])world.zones.push({id:area.id,name:area.name,rooms:Array.from(zones.values(),({id,name,type,cells})=>({
     id,name,x:0,y:id*2,width:cells.length,height:1,type,role:'hall',routes:[],terrain:{},internalPlatforms:[],events:[],
+    ...(type==='隐藏Boss'?{secretIndex:0,legacyGate:false}:{}),
     defaultEvents:['战斗','宝箱','祭坛'].includes(type),nextCellId:cells.length+1
   }))})
   for(const [id,{plan,sizes}] of districts){
@@ -201,4 +203,13 @@ export function upperGalleries(world,entry,north,chapel){
       cells,events,routes:[],terrain:{},internalPlatforms:[],nextCellId:cells.length+1,
       defaultEvents:!events.length&&['战斗','精英','宝箱','祭坛','事件'].includes(type)}
   })
+  // Match the Avenue's fixed wings: entering the authored cell starts the
+  // encounter, with its existing roster and neutral opening. Leave optional
+  // investigations, story chains and conditional encounters as authored.
+  for(const {id,rooms} of world.zones.slice(2))for(const r of rooms){
+    if(r.type!=='战斗')continue
+    const e=r.events.find(e=>e.id===`wing_${id}_${r.id}`&&e.type==='encounter')
+    if(e?.once&&e.chance===1&&!e.trigger&&!e.condition&&!e.afterVictory&&!e.onVictory&&!e.nextEvent)
+      e.trigger='cell_enter'
+  }
 }

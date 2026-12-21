@@ -2,15 +2,16 @@
 // to reproduce the checked-in expectations without importing both rule graphs.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 const dir=resolve(process.argv.slice(2).find(v=>v!=='--print')||'.','dist'),read=n=>fs.readFileSync(resolve(dir,n),'utf8')
-const hash=o=>createHash('sha256').update(typeof o==='string'?o:JSON.stringify(o)).digest('hex')
-const b=vm.createContext({console,structuredClone})
-for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(src),b,{filename:src})
-globalThis.SoulGame=b.SoulGame
+// Compare the original catalogue even when the complete monster dictionary
+// is embedded in a fight. The only other change to 01 saves is the 03 revision.
+const original=(key,v)=>key==='secret_9_0'?undefined:key==='cellarRevision'&&v===4?3:v
+const hash=o=>createHash('sha256').update(JSON.stringify(o,original)).digest('hex')
+loadTestRules(read)
 const {buildMap}=await import(pathToFileURL(resolve(dir,'area.js')))
 const {G,catalog,createJourney,slot}=await import(pathToFileURL(resolve(dir,'rpg.js')))
 const m=new Map(),storage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}
@@ -27,6 +28,8 @@ const grab=()=>{
     assert.equal(saved.avenueRevision,1)
     delete saved.avenueRevision
   }
+  if(catalog.monsters.secret_9_0)for(const s of [saved.state,saved.state.checkpoint])
+    assert.equal(s.roomExploration.cellarRevision,4)
   return hash(saved)
 }
 j.begin()
@@ -54,6 +57,13 @@ else{
     const saves=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-outer-wall.json',import.meta.url),'utf8'))
     for(const k of ['start','catalog','owned','first','loot','receipt','cache'])expected[k]=saves[k]
   }
+  // The retired configuration changes save fields and the first lord's frozen
+  // reward catalog. Keep the original inventory and 52 formations pinned.
+  if(!catalog.cards.green_common)Object.assign(expected,JSON.parse(fs.readFileSync(
+    new URL('./design/qa/chapter-one-skill-retirement.json',import.meta.url),'utf8')))
+  // Only the revised weapon card descriptions and their first-battle snapshot changed.
+  if(G.combos.hasShadowGauges)Object.assign(expected,JSON.parse(fs.readFileSync(
+    new URL('./design/qa/active-weapon-gauges.json',import.meta.url),'utf8')))
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

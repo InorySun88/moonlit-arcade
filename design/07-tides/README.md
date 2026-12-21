@@ -1,5 +1,7 @@
 # 07　地下水脉
 
+南门 00 的第 5 格接北窖 15 的第 20 格。须从酒窖侧泄压、进过大道并打开内城大门，再在酒窖侧提闸。水脉一侧不能首开。[北窖接线与存档](../03-scarlet-cellar/specs.md)
+
 **[117 间逐室图册](index.html) · [本轮实机验收](five-views.md)**
 
 [全城方位](../castle-atlas.html) · [首访与门禁](scheme.svg) · [逐室平面](routes.svg) · [剖面](structure.svg) · [场景与构件](study.png) · [施工坐标](construction.md) · [早期预览记录](acceptance.md)

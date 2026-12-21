@@ -35,7 +35,7 @@ function campaign(seed,kind,route){
   const scene=new T.Scene(),kitRenderer=solidKit(parts)
   buildCastle(scene,j.map,kitRenderer,lighting(scene,{}))
   const events=fieldEvents(scene,j,kitRenderer,tex),solidColliders=j.map.blocks.length
-  let p={...j.begin()},time=0,lastStrike=-Infinity,metres=0,steps=0,done=false,stopped=false,bossKit=null,restUntil=-1,training=false
+  let p={...j.begin()},time=0,metres=0,steps=0,done=false,stopped=false,bossKit=null,restUntil=-1,training=false
   const generated={},used={},acquired={},gearUsed={},gearSeen={},chests=[],altars=[],battles=[],visits=new Set()
   const kit=()=>({level:s.lv,hp:s.hp,maxhp:s.maxhp,potions:s.potions,atk:s.atk,def:s.def,deck:counted(s.loadouts.katana),
     gear:Object.fromEntries(Object.entries(s.equipment).map(([k,u])=>{const g=s.items.find(g=>g.uid===u);return [k,g?[g.templateId||g.name,g.quality,g.upgrade]:null]}))})
@@ -114,12 +114,7 @@ function campaign(seed,kind,route){
       const d=Math.hypot(p.x-ox,p.z-oz);metres+=d;time+=dt
       const arrived=j.enter(p,0);assert(arrived?.ok!==false,arrived?.reason)
       if(!s.battle){const r=j.walkRisk(p,0,d);assert(r?.ok!==false,r?.reason)}
-      if(!s.battle&&j.guardPost){const e=j.guardPose(j.guardPost,time)
-        if(e){
-          const strike=time-lastStrike>=.32
-          if(strike)lastStrike=time
-          j.fieldContact(p,Math.atan2(e.x-p.x,p.z-e.z),0,time,strike)
-        }}
+      if(!s.battle&&j.guardPost)j.fieldContact(p,0,time)
       events.update(s.battle?'duel':'walk',time,p,0)
       if(s.battle)fight()
       if(stopped)return

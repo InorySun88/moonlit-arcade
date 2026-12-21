@@ -40,7 +40,7 @@ cards[sunStrike]={...cards.arts_twilight_9,id:sunStrike,art:'art/card_sun_strike
 sunlight.cards.push(sunStrike)
 const sunNames=['双曙','祭晨','裂昼','日海','金篱','曦轮','反刃','曜石','日影·赤练','蓄阳']
 Object.assign(sunlight,{name:'日影流',en:'Sunshadow',tag:'烈日与寒月',
-  rule:'双槽跨回合保留。充至满槽，或对已满但到期的槽再次主动充能，可获得本回合的烈日／寒月；分别把排热改为升温、升温改为降温。离开满槽或回合结束立即失效。',
+  rule:'双刀在手时跨回合保留双槽，换武即清零。满槽奖励烈日／寒月仅对相应双刀招式生效。换武可带走已获得的效果，至本回合结束；换回也不恢复槽值。',
   example:'0073',turns:[[0,0,7,3].map(i=>sunlight.cards[i])],tip:'双曙两次，曜石攒满日影，日海升温至500%。'})
 const moonlight=disciplines.sleight
 const moonNames=['月牙','月门','破闸','月涌','反弦','闻潮','盈袖','月蚀','祭暮','月影·一滴']
@@ -288,7 +288,7 @@ function sunRule(m){
   if(m.sunStrike)return '消耗全部日影。每消耗1点，攻击力提高1%，持续至第三个玩家回合结束（计本回合）。同名再次发动替换数值并刷新时长，可与其他攻击力加成相加。'
   if(m.counter)return '格挡下一次攻击，反击全体100%。发动前热量每超出上限1个百分点，反击倍率增加1个百分点。发动前拥有「烈日」时必定暴击。'
   if(m.chilian)return '持续攻击同一目标，直到日影槽清空。每击60%，将最多10点日影转为等量月影。每溢出1点月影，额外降温1个百分点，优先降低已排热量，再降低可用热量。'
-  const common='① 发动时，每有1%卡面升温或排热费用，获得1点日影。\n② 日影充至满槽，或对到期的满槽再次补日影时，获得本回合的「烈日」，排热费用改为等量升温，可越过热量上限，最高500%。离开满槽或回合结束时失去「烈日」。\n③ '
+  const common='① 发动时，每有1%卡面升温或排热费用，获得1点日影。\n② 日影充至满槽，或对到期的满槽再次补日影时，获得本回合的「烈日」，排热费用改为等量升温，可越过热量上限，最高500%。主动耗去满槽或本回合结束时失效；换武仅清槽，已有烈日仍作用于双刀招式。\n③ '
   if(m.dawn)return common+'单体100%。若①生效前日影槽为空，追加一次100%攻击，并额外获得25点日影。'
   if(m.eclipse)return common+'单体100%并使其浮空。结算时拥有「烈日」则改为全体150%并使其浮空。'
   if(m.sea)return common+'首击全体90%并使其浮空。首击前拥有「烈日」时，首击改为220%。后续每击为首击的四分之一。出牌前已有「烈日」和满额「蓄阳」（攻击力+100%）时，改为每击全体280%。'
@@ -300,7 +300,7 @@ function moonRule(m){
   if(m.offering)return '选择手中1张双刀牌。升温费用改为等量排热，仅限本回合下次发动。若为排热费用，将该牌送入墓地并获得25点月影。'
   if(m.counter)return '清空热量、已排热量和月影，保留日影。每消耗1点月影，下回合热量上限提高1个百分点，最多提高100个百分点。格挡下一次攻击，反击全体100%并抢回合。'
   if(m.drop)return '月影大于0时，连续攻击同一目标直至月影耗尽。每击60%，将最多10点月影转为等量日影。本击每溢出1点日影，本击伤害提高10%。后续排热不足时差额计入过热，最高500%。'
-  const common='① 发动时，每有1%卡面升温或排热费用，获得1点月影。\n② 月影充至满槽，或对到期的满槽再次补月影时，获得本回合的「寒月」，升温费用改为等量降温，最低降至已排热量。离开满槽或回合结束时失去「寒月」。\n③ '
+  const common='① 发动时，每有1%卡面升温或排热费用，获得1点月影。\n② 月影充至满槽，或对到期的满槽再次补月影时，获得本回合的「寒月」，升温费用改为等量降温，最低降至已排热量。主动耗去满槽或本回合结束时失效；换武仅清槽，已有寒月仍作用于双刀招式。\n③ '
   if(m.crescent)return common+'单体90%。若①生效前月影槽为空，追加一次90%攻击，并额外获得25点月影。'
   if(m.moonGate)return common+'单体90%，获得相当于攻击力50%的护盾。拥有「寒月」时改为获得1次格挡，免疫下一次物理攻击。'
   if(m.flood)return common+'单体105%。拥有「寒月」时，连续攻击同一目标，每击排热20%，直至可用热量耗尽。后续每击26.25%，不足20%也打完最后一击。'
@@ -401,7 +401,7 @@ function transfer(id,name,link,art){
   const base=cards[id]||cards.link_weapon_special
   const family=link.family,search=link.style?'，优先抽'+disciplines[link.style].name:''
   const desc=(link.reset?'换武后重置次数并随机换武，每场一次':family?'换入'+families[family]+search:'随机换入其他武器')+
-    '。保留热量、增益与连段。每种每回合限换入1次，起手不计。'
+    '。换武清空原武器槽，保留热量、已获得的增益与连段。每种每回合限换入1次，起手不计。'
   register({...base,id,name,link,art:art||base.art,rarity:link.reset?'UR':link.keep?'SR':'R',copies:link.reset?1:3,
     copyLimit:link.reset?1:3,school:'换武',desc,cost:0,minCost:0,mult:0,baseFx:{},designIntent:desc,
     weaponTypes:[],tags:['switch']})

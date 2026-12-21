@@ -871,28 +871,10 @@
 }
 
 /* The armory and the held weapon use the same illustrations and mastery list. */
-#satchel .smith{gap:.47em;margin-bottom:1em}
-#satchel .smith button{padding:.4em .8em}
-.forge{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(26em,100%),1fr));gap:.65em;align-content:start}
-.forge article{display:grid;grid-template-columns:4.8em minmax(0,1fr) auto;align-items:center;gap:1em;padding:1.1em;background:linear-gradient(112deg,#2324348a,#1114237a);border:1px solid #ad997045}
-.forge .slotSymbol{width:100%;height:auto;aspect-ratio:1;border:0;background:none}
-.forge strong{font:600 1.12em var(--serif);color:var(--gold)}
-.forge small{color:#bec2d6}
-#satchel .forge p{margin:.24em 0}
-.forge aside{display:grid;gap:.42em;text-align:center}
-.forge aside small{max-width:9em}
-.forge .accent[disabled]{background:none!important;opacity:.62}
 .lessons{display:flex;align-items:center;flex-wrap:wrap;gap:.35em;color:#b1acc9;font-size:.84em}
 .lessons i{color:#9d8260;font-style:normal}
 .lessons .learned{color:#87e7cb}
 .lessons .next{color:#f8d596}
-@media(max-width:600px){
-  .forge article{grid-template-columns:3.1em minmax(0,1fr);padding:.74em;gap:.57em}
-  .forge aside{grid-column:2;display:flex;align-items:center;text-align:left}
-  .forge aside small{max-width:none}
-  #satchel .smith{gap:.27em}
-  #satchel .smith button{padding:.38em .55em}
-}
 
 
 .crest{display:inline-flex;align-items:center;gap:.42em;color:var(--tone);font:600 .88em/1.2 var(--serif);vertical-align:middle;white-space:nowrap}

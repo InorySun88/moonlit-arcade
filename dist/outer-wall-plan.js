@@ -25,6 +25,22 @@ export function wallLookout(zone){
 }
 export const crossed=1024
 export const birth={x:-4*7.6,y:-8.96,z:-38*7.6,yaw:0}
+
+// The scene and the atlas follow the same visit, including checkpoint restores.
+export const fujinoPost=(map,state)=>state.visited['0:5']?map.curtain.outer.back:map.zones.get(0).cells[0]
+
+export function wallTarget(map,state,tile){
+  const w=map.curtain,throne=map.zones.get(43),seen=state.visited
+  const past=state.campaignMode!=='challenge'&&(tile===throne.cells[1]||tile?.id===56)
+  if(state.bosses['0:43']||past)return w.gate.trigger
+  if(!seen['0:38']){
+    if(!state.roomExploration.rooms['0:5']?.visited[w.outer.back.cell])return w.outer.back
+    return map.zones.get(38).cells[0]
+  }
+  if(w.clock.open)return throne.cells[0]
+  return seen['0:495']?w.clock.trigger:w.jump.to
+}
+
 // The atlas shows one walkable plan at a time. Tower positions remain in
 // world space, including the two disconnected south doors.
 export const wallSections=[
@@ -182,7 +198,7 @@ export function wallGuide(w,id,locked){
     if(id===tower.door)return tower.open?'门闩已开　·　可抵达'+tower.bolt:'门闩在'+tower.bolt+'一侧　·　南返镜廊'
     return tower.open?'北门已通　·　镜门返回'+tower.returnName:'北门尚锁　·　镜门返回'+tower.returnName
   }
-  if(id===5)return w.outer.open?'外城门已开　·　北进裂谷前院':'外城门紧闭　·　横闩在另一侧'
+  if(id===5)return w.outer.open?'外城门已开　·　北进裂谷前院':'外城门紧闭　·　问问门边的藤乃'
   if(id===85)return w.tree.open?'沿倒树向北穿过地裂':'北面地表塌陷　·　返回王家工坊上楼'
   if(id===26)return w.tree.open?'南沿倒树回前院　·　东北进前厅':'老树伸向南岸　·　东北进领主前厅'
   if(id===92)return w.clock.open?'西出正门，前往月弧中庭':'在门内卸下横闩　·　北侧通运桶暗门'
@@ -220,7 +236,7 @@ export function wallGuide(w,id,locked){
     446:'沿坡向西，回到占星工坊正门',
     449:'南面运桶侧门直通占星工坊',
     520:'西行去猩红酒窖　·　东行去运酒暗门',
-    527:'北通猩红酒窖　·　南返守窖人炉边',
+    527:locked?'先击败绯月，再来提闸进入北窖':'北通猩红酒窖　·　南返守窖人炉边',
     534:'暗门通往凯旋大道　·　南返守窖人炉边'
   })[id]
 }

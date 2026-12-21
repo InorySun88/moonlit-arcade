@@ -4,7 +4,7 @@
 // into a single or double bay at a corner, stair or open rim.
 export const walls=[
   ['barrels door rig','windlass own racks','own sluice own','rig own cellar'], // 0 沉闸背面
-  ['cellar roseTuns cellar','cellar cakes cordial','leftSettle curtain rightSettle','pans hearth hams'], // 1 百味厅
+  ['cellar roseTuns cellar','cellar cakes cordial','leftSettle royalFire rightSettle','pans hearth hams'], // 1 百味厅
   ['barrels own barrels','bank trio cellar','books door bottles','own vats ledger'], // 2 酒税长桌
   ['barrels own rig','planks own bottles','tools crest cellar','chart own lumber'], // 3 井沿栈道
   ['cellar standard cellar','own vestments ledger','bracedTun oval bracedTun','bolts own vestments'], // 4 红衣廊

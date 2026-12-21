@@ -8,7 +8,7 @@ import {trades} from './cellar-trades.js'
 // Focal wall, aisle finish, then the north, east, south and west elevations.
 // A dash leaves the through span open at either end of the suspended bridge.
 const rooms=[
-  'S track cask tools hoist chart',       // 0 沉闸背面
+  null,                                  // 0 折桥门
   'E velvet wine feast seat fire',        // 1 百味厅
   'N brass scale cask wine still',        // 2 酒税长桌
   'E brass tide hoist wine rope',         // 3 井沿栈道
@@ -109,7 +109,7 @@ const rooms=[
   'W moon wine blades tools saw',         // 98 锯齿厅
   'N moon seal cask wine keys',           // 99 血窖暗门
   'W edge wine screw cask taps',          // 100 封瓶廊
-].map(row=>row.split(' '))
+].map(row=>row?.split(' '))
 
 const compass='NESW',sides=[-1,1],gold=0xeeb866,brass=0xbd8246,iron=0x383343
 const oak=0x854427,dark=0x44241e,wine=0x8b172e,teal=0x246d76,stone=0x98909a
@@ -153,11 +153,12 @@ export function shopFaces(layout){
   const controls=new Set(layout.vintage.devices.map(g=>g.trigger))
   const {bridge}=layout.vintage
   for(const zone of layout.zones.values()){
+    if(!rooms[zone.id])continue
     const {id}=zone,[focus,,...models]=rooms[id],candidates=[]
     for(const t of zone.cells)if(t!==zone.center&&!t.step&&!controls.has(t))for(const w of t.sides){
       if(!solid.has(w)||w.stair||w.port||w.open==='rack')continue
       // Offset the rigging display to clear the lifting bridge's pivot.
-      const pier=id===17&&t.i===-7&&t.j===75&&w.nz
+      const pier=id===17&&t.i===-1&&t.j===75&&w.nz
       if(!pier&&w.open==='rift'&&w.nz&&Math.abs(w.x-bridge.x)<bridge.width*1.5&&
         (t.j===bridge.cell.j||t.j===bridge.other.j))continue
       const sign=w.cell===t?-1:1,dx=w.nx*sign,dz=w.nz*sign
@@ -166,7 +167,7 @@ export function shopFaces(layout){
       const along=Math.abs((t.i-zone.i)*dz+(t.j-zone.j)*dx)
       const dist=Math.hypot(t.i-zone.i,t.j-zone.j)
       const axial=dir===focus&&(id===39||id===42)
-      const kitchen=id===1&&(dir==='N'&&t.i===2&&t.j===10||dir==='E'&&t.i===5&&t.j===6)
+      const kitchen=id===1&&(dir==='N'&&t.i===-13&&t.j===0||dir==='E'&&t.i===-10&&t.j===-4)
       // Leave the inside corner free for the shorter return wall.
       if(id===93&&dir==='W'&&t.j===61)continue
       const corner=dir==='E'&&(id===54&&t.j===55||id===60&&t.j===65)
@@ -193,7 +194,7 @@ export function shopFaces(layout){
         }
       }
       available.sort((a,b)=>a.score-b.score)
-      const pair=dir===focus&&(id===0||id===15)
+      const pair=dir===focus&&id===15
       for(const [n,f] of available.slice(0,pair?2:1).entries()){
         if(!faces.has(f.w))faces.set(f.w,new Map())
         const primary=dir===focus&&!n
@@ -217,7 +218,18 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
   const cleats=join(Array.from({length:9},(_,i)=>cube.clone().scale(2.84,.02,.18).translate(0,.017,(i-4)*7.6/9)))
   const rib=tube([[0,0,0],[.821,-.178,0],[1.362,-.547,.151],[1.629,-1.331,.054],[1.342,-2.416,.212],[.887,-2.879,.383]],.091,6,17)
   for(const zone of layout.zones.values()){
-    const {id,center,h}=zone,[,finish]=rooms[id]
+    const {id,center,h}=zone
+    if(!rooms[id]){
+      for(const t of zone.cells){
+        if(t.step||t.mirror||t.rear||t.ladder||t.sides.some(w=>w.port))continue
+        const deck=id===101||id===121
+        if(!deck&&t!==center&&!t.open)continue
+        const medal=t===center&&(zone.type==='休息'||zone.type==='宝箱'||id===109||id>=127)
+        paving.floor(tile(t.x,h,t.z),id,deck?'deck':'brass',medal,zone.type==='休息',id===126||id>=135)
+      }
+      continue
+    }
+    const [,finish]=rooms[id]
     function strip(axis){
       const result=[center]
       for(const s of sides){
@@ -253,10 +265,6 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
           }
         }
       }else if(finish==='track'){
-        if(id===0)for(const s of sides){
-          p(plane,m.carpet,s*2.466,.016,0,1.616,7.6,1,0xce816c,0,-PI/2)
-          for(const u of [1.747,3.187])p(cube,m.bronze,s*u,.025,0,.028,.012,7.6,brass)
-        }
         if(protectedFloor)continue
         p(cleats,m.plain,0,0,0,1,1,1,dark)
         for(const s of sides){
@@ -379,9 +387,10 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
   // The north serving line and the tied-back south door meet the original
   // east-west carpet at the dining tables. Keep the rest seal uncovered.
   for(const t of layout.zones.get(1).cells){
-    if(t.j<5||t.j>10)continue
-    if(t.j===8){
-      if(t.i===-7){
+    const i=t.i+15,row=t.j+10
+    if(row<5||row>10)continue
+    if(row===8){
+      if(i===-7){
         const p=tile(t.x,t.h,t.z,PI/2)
         for(const s of sides){
           p(k.vineCrest,m.bronze,0,.034,s*.59,.822,1.106,.031,gold,0,-PI/2,s<0?0:PI)
@@ -392,13 +401,13 @@ function aisles({layout,put,kit:k,m,cube,plane,drum,disc,chandelier,flame,cap},s
         }
         p(k.crownMark,m.bronze,0,.043,.062,.414,.341,.03,gold,0,-PI/2,PI)
       }
-      if(t.i!==1&&t.i!==2)continue
-      const p=tile(t.x,t.h,t.z),s=t.i===1?1:-1
+      if(i!==1&&i!==2)continue
+      const p=tile(t.x,t.h,t.z),s=i===1?1:-1
       p(plane,m.carpet,0,.02,s*3.265,3.53,1.07,1,0xfdb194,0,-PI/2)
       for(const u of sides)p(cube,m.bronze,u*1.627,.032,s*3.265,.077,.016,1.07,gold)
       continue
     }
-    if(t.i!==(t.j<8?1:2))continue
+    if(i!==(row<8?1:2))continue
     const p=tile(t.x,t.h,t.z)
     p(plane,m.carpet,0,.021,0,3.53,7.6,1,0xfdb194,0,-PI/2)
     for(const s of sides){

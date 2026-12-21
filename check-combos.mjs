@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import {checkPhases} from './check-phases.mjs'
 import {checkLotus} from './check-lotus.mjs'
 import {checkSun} from './check-sun.mjs'
 import {checkMoon} from './check-moon.mjs'
 import {buildMap} from './dist/area.js'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
-const box=vm.createContext({console,structuredClone})
-for(const [,src] of input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(input(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
+loadTestRules(input)
 const {G,createJourney}=await import('./dist/rpg.js')
 const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
@@ -359,7 +357,7 @@ for(const [limit,start,ends] of [[100,87,false],[100,88,true],[100,99,true],[200
       assert.match(G.combos.reason(s,cards[id]),/过热/)
     s.hp-=40
     assert(!G.potion(s).ok)
-    for(const type of ['potion','summon','bossCard','steal','charm'])assert.match(G.dispatch(s,{type}).reason,/过热/)
+    for(const type of ['potion','summon','bossCard','steal'])assert.match(G.dispatch(s,{type}).reason,/过热/)
     play(s,'katana_retreat')
     assert.deepEqual([b.heat,b.heatUsed,b.turn],[limit,45,1])
     assert.equal(coolingRate(s),72.5)
@@ -766,8 +764,8 @@ for(const key of [...schools,...keys]){
           else attacks++
         }else if(d.move?.finish==='lanterns'){
           const events=b.events.slice(n),order=events.find(e=>e.type==='lanterns').order
-          assert.equal(order.length,5*((bright)+(cold)))
-          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,bright?0:sun,cold?0:moon])
+          assert.equal(order.length,5*(Number(bright&&sun===100)+Number(cold&&moon===100)))
+          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,bright&&sun===100?0:sun,cold&&moon===100?0:moon])
           finished=events.some(e=>e.type==='damage'&&order.includes(e.skillOrigin)&&e.final>0)
         }else if(d.move?.power){
           const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
@@ -778,19 +776,19 @@ for(const key of [...schools,...keys]){
           }else if(d.move.finish){
             if(b.turn!==round)assert(b.events.slice(n).some(e=>e.type==='boss-phase'),'only a boss transition may take the turn')
             else if(d.move.finish==='use'&&!changed){
-              const solar=bright||d.move.sea&&sun+(doubling?40:20)>=100
-              const reserved=bright?used:solar?Math.min(heat,used+20):heat
+              const solar=d.family==='daggers'&&bright||d.move.sea&&sun+(doubling?40:20)>=100
+              const reserved=d.family==='daggers'&&bright?used:solar?Math.min(heat,used+20):heat
               assert.deepEqual([b.heat,b.heatUsed],[solar?Math.max(500,heat):heat,reserved],d.name)
             }else if((vent||d.move.shatter)&&!changed){
               const cost=vent?d.move.heat:d.move.use
-              assert.deepEqual([b.heat,b.heatUsed],bright?[Math.min(500,heat+cost),used]:[heat,used+cost],d.name)
+              assert.deepEqual([b.heat,b.heatUsed],d.family==='daggers'&&bright?[Math.min(500,heat+cost),used]:[heat,used+cost],d.name)
             }else if(d.move.ignition){
               const casts=b.events.slice(n).filter(e=>e.type==='skill-impact'&&e.skillId===d.id).length
-              assert.equal(b.heat,cold?Math.max(used,heat-100*casts):heat+100*casts)
+              assert.equal(b.heat,heat+100*casts)
               assert.equal(b.heatUsed,used)
             }else{
               const fixed=d.move.finish==='fixed'
-              const expected=cold?(fixed?Math.max(used,heat-100):used):fixed?Math.min(cap,heat+100):cap
+              const expected=d.family==='daggers'&&cold?(fixed?Math.max(used,heat-100):used):fixed?Math.min(cap,heat+100):cap
               assert.deepEqual([b.heat,b.heatUsed],[expected,used],d.name)
             }
             if(d.move.sea&&b.turn===round)assert.equal(b.sun,Math.min(100,sun+(doubling?40:20)))

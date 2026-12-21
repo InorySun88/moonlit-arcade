@@ -1,4 +1,4 @@
-import {enamel,spindle} from './clock-details.js'
+import {enamel} from './clock-details.js'
 import * as T from './vendor/three.js'
 import {PI,V,grid,join,cos,sin} from './geometry.js'
 
@@ -19,7 +19,7 @@ const finish={
 }
 const style=t=>finish[t.zone.kind]||finish.works
 const pit=(i,j)=>Math.abs(i)<=2&&j>=10&&j<=15
-export function buildMasonry({layout,kit,m,put,box,cube,plane,lanterns,chandelier,drum},baysByRoom){
+export function buildMasonry({layout,kit,m,put,box,cube,plane,lanterns,chandelier,drum,spindle},baysByRoom){
   const {tiles,walls,arches}=layout
   const prism=new T.OctahedronGeometry()
   const bars=join(Array.from({length:13},(_,n)=>new T.BoxGeometry(.068,.92,.074).translate((n-6)*.55,.56,0)))

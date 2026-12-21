@@ -39,6 +39,7 @@ const cast={
   // 礼拜堂
   bishop:    part('vow',1.58,-1,'prayer','edict','sink','spire','seal','hymn','silence','requiem',5.27,'salute'),
   shrine:    part('veil',1.25,1,'edict','veil','bow','prayer','pluck','seal','snare','barrier',4.81,'clutch'),
+  keeper:    part('surge',1.27,-1,'spire','tide','twist','prayer','sweep','wave','hymn','requiem',4.07,'pillar'),
   bone:      part('reap',1.14,-1,'sickle','sickleHigh','twist','fold','reap','hook','crescent','requiem',3.55,'pillar'),
   harpy:     part('soar',.76,1,'talon','wing','flinch','curl','claw','gust','dive','storm',2.58,'wing'),
   damask:    part('salute',1.08,1,'edge','brim','bow','draw','thrust','arc','riposte','roses',3.99,'steel'),

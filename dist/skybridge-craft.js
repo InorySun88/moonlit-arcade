@@ -2,7 +2,6 @@ import {Color,OctahedronGeometry,RingGeometry} from './vendor/three.js'
 import {PI,tau,V,grid,tube,rings,join,sin,cos} from './geometry.js'
 import {front} from './outer-gate.js'
 import {sculptures} from './skybridge-sculpture.js'
-import {flower,raceme,rosette} from './skybridge-gardens.js'
 
 // Piece, one-based exploration cell and compass bearing of the wall behind it.
 // Lowercase marks a freestanding piece on the NE corner shared by four bays.
@@ -147,7 +146,7 @@ function enamel(id){
 }
 
 export function decorate(parts){
-  const {layout,put,kit:k,m,cube,disc,drum,cap,candles,plane,ring}=parts
+  const {layout,put,kit:k,m,cube,disc,drum,cap,candles,plane,ring,flower,raceme,rosette}=parts
   const metal=m.bronze
   const petal=grid(4,6,(u,v)=>[(2*u-1)*.34*sin(PI*v),v,.32*v*v+.13*sin(PI*u)])
   const bow=tube(Array.from({length:13},(_,i)=>[sin(i*PI/12)*.62,i/5,0]),.054)
@@ -584,7 +583,7 @@ export function decorate(parts){
 
 // Low fittings flank the routes. Tall pieces occupy the same four-bay
 // crossings as the existing garden beds and never sit on an arrival square.
-function fittings({layout,put,m,kit:k,lanterns,cube,drum,cap},pieces,{crystal,inlay,blade,vial,leafArch}){
+function fittings({layout,put,m,kit:k,lanterns,cube,drum,cap,flower,raceme,rosette},pieces,{crystal,inlay,blade,vial,leafArch}){
   const metal=m.bronze
   const cape=grid(8,6,(u,v)=>[(u-.5)*(1-.24*v),v-.15*(1-v)*Math.abs(2*u-1),.094*sin(u*15+v*2)+.29*(1-v)**2])
   const branch=join(Array.from({length:6},(_,i)=>rosette.clone().scale(.69,.68,.59).rotateY(i).translate((i-2.5)*.59,0,.16*sin(i*4))))
@@ -766,7 +765,7 @@ function fittings({layout,put,m,kit:k,lanterns,cube,drum,cap},pieces,{crystal,in
 
 // Use the actual bay grid for the stone borders. Split runs at holes in the
 // ring gardens and at stairs, so no piece bridges a void or a flight.
-function gardensAndGalleries({layout,heights,m,put,kit:k,plane,cube,lanterns},crystal,inlay,lobe,pieces){
+function gardensAndGalleries({layout,heights,m,put,kit:k,plane,cube,lanterns,flower,raceme,rosette},crystal,inlay,lobe,pieces){
   const stone=0x8794a5,leaf=0x397951
   const beam=(w,h,d,x,y,z)=>cube.clone().scale(w,h,d).translate(x,y,z)
   // Thin horizontal strips lie under the brass processional stripe. A second

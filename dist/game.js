@@ -4,17 +4,17 @@ import {phoneRotation} from './phone-rotation.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
 import {awakening} from './awakening.js'
-import {G,createJourney,saveSlot,restoreCell} from './rpg.js'
+import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
-import {createYinling,portraitMaps} from './yinling.js'
+import {createYinling,portraitMaps,reflectionBounds} from './yinling.js'
 import {framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
-import {birth,wallViews,wallDirections,wallLookout,wallAim} from './outer-wall-plan.js'
+import {birth,wallViews,wallDirections,wallLookout,wallAim,wallTarget,fujinoPost} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 import {regions} from './regions.js'
 import {liftCar} from './lift.js'
@@ -73,7 +73,26 @@ async function boot(){
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
   load.value=14
-  const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),loadTextures([...worldMaps,...portraitMaps]),json('rules/world-map')])
+  const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),
+    loadTextures([...worldMaps.filter(name=>name!=='wing'),...portraitMaps]),json('rules/world-map')])
+  // The title and scenery do not use this sheet. Keep one live texture for
+  // guards, bosses and battles; a slow image must not block the combat UI.
+  let wing
+  function warmWing(){
+    if(!wing){
+      wing=new T.Texture(tex.hide.image)
+      wing.colorSpace=T.SRGBColorSpace
+      wing.anisotropy=4
+      wing.wrapS=wing.wrapT=T.RepeatWrapping
+      wing.needsUpdate=true
+      loadTextures(['wing']).then(({wing:ready})=>{
+        wing.image=ready.image
+        wing.needsUpdate=true
+      }).catch(()=>console.warn('Enemy wing texture unavailable; using the hide texture.'))
+    }
+    return wing
+  }
+  Object.defineProperty(tex,'wing',{get:warmWing})
   // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   load.value=55
@@ -127,11 +146,23 @@ async function boot(){
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   const regionLoading=districtLoading(loading,txt)
   mount(origin)
-  let fieldStrike=false,swingAt=-Infinity,fieldTime=0
+  let fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex)
-  const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(scene,talk)
+  const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
+  // The renderer has updated bone matrices before building the mirror list.
+  let clipMirror
+  scene.onBeforeRender=(renderer,scene,view)=>{
+    if(view.layers.mask!==4||!hero.root.visible)return
+    if(map.vintage){
+      clipMirror??=reflectionBounds(hero.root)
+      clipMirror(view)
+    }else if(clipMirror){
+      clipMirror(null)
+      clipMirror=null
+    }
+  }
   const ambient=new T.HemisphereLight(0xd5e8ff,0xbb7d7a,.92)
   const key=new T.DirectionalLight(0xffe1d3,1.96)
   renderer.shadowMap.enabled=true
@@ -173,7 +204,7 @@ async function boot(){
   motion.checked=!reduced
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
-  let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
+  let last=performance.now(),running=true,freeArea,toastTimer,quietTimer,sound=false
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
@@ -189,10 +220,9 @@ async function boot(){
     mount(area)
     vista=null
     yaw=saved.yaw
-    if(map.curtain&&saved===trip.place)restoreCell(map,saved)
     const entry=map.at(saved.x,saved.z,saved.y)
-    // Old saves can be inside a furnishing indexed during mount.
-    if((map.chapel||map.clock)&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
+    // Only a tour or jump may choose a nearby landing. Saves must be exact.
+    if(saved!==trip.place&&(map.chapel||map.clock)&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
       saved={...saved,x:entry.x,y:entry.h,z:entry.z}
     const lookout=map.survey&&entry===entry?.zone.center&&map.survey.views[entry?.id]
     pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
@@ -207,8 +237,8 @@ async function boot(){
       if([86,87,92,93,270,302].includes(entry?.id))pitch=.19
     }
     heading=PI-yaw;shoulder=.384;boom=stairBoom=1;stairLift=0
-    // These areas index furnishings during mount, after save validation.
-    if(entry&&!entry.step&&(map.keep||map.archive||map.skybridge||map.vintage||map.area.id===1&&entry.zone)&&
+    if(saved===trip.place)player.copy(saved)
+    else if(entry&&!entry.step&&(map.keep||map.archive||map.skybridge||map.vintage||map.area.id===1&&entry.zone)&&
       !map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
       player.set(entry.x,entry.h,entry.z)
     else player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
@@ -222,9 +252,10 @@ async function boot(){
     }
     resumeWalk()
   }
-  function resumeWalk(){
-    const saved=trip.begin()
-    if(map!==trip.map||player.distanceToSquared(V(saved.x,saved.y??player.y,saved.z))>.001)reset(saved)
+  function resumeWalk(newGame=false){
+    const saved=trip.begin({newGame})
+    if(!trip.active)return title()
+    if(map!==trip.map||yaw!==saved.yaw||!player.equals(saved))reset(saved)
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
   }
@@ -282,7 +313,7 @@ async function boot(){
       trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
     $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible||trip.blocked)
     caption('campaignModeDetail',trip.blocked?txt('Could not safely resume. Original save preserved.',trip.error):
-      trip.relocated?txt('Chapel rebuilt. Resume in the same room at a safe spot.','礼拜堂已改建，续玩时将在原房间的安全位置恢复。'):
+      trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
       trip.incompatible?
       txt('Incompatible save. Please start a new game.','此存档与新版不兼容，请开始新游戏。'):
       mode==='challenge'?txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
@@ -303,6 +334,7 @@ async function boot(){
   }
   function enter(){
     if(trip.blocked)return
+    if(!trip.checkArrival(mount))return title()
     if(motion.checked&&view==='title'&&!trip.awakening)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
     yaw=0;pitch=.095;heading=PI-yaw;shoulder=.384
     portrait=false
@@ -311,24 +343,19 @@ async function boot(){
     if(!paused())graphics.focus({preventScroll:true})
   }
   function free(){
-    if(view==='free'){
-      if(savedCam.title&&(trip.incompatible||trip.blocked))return title()
-      mount(tour?savedCam.area:trip.map)
-      ;({yaw,pitch,shoulder,portrait,heading}=savedCam)
-      setView('walk')
-      if(!tour&&(savedCam.title||!trip.active||trip.state.battle||trip.receipt))startWalk()
-    }else{
-      persist()
-      if(view==='title'){
-        heading=hero.root.rotation.y
-        savedCam={title:true,yaw:0,pitch:.095,shoulder:.384,portrait:false,heading:PI}
-      }else savedCam={yaw,pitch,shoulder,portrait,heading,area:map}
-      freeFov=+ $('lens').value
-      setView('free')
-    }
+    if(view==='free')return title()
+    trip.suspend()
+    if(view==='title')heading=hero.root.rotation.y
+    freeArea=map
+    tour=null
+    $('leaveTour').hidden=true
+    freeFov=+$('lens').value
+    setView('free')
+    // Space raises the camera even before the launch button loses focus.
+    graphics.focus({preventScroll:true})
   }
   function closeup(){
-    if(view==='free')free()
+    if(view==='free')return title()
     leaveLookout()
     entrance=null
     portrait=portrait==='close'?'figure':portrait==='figure'?false:'close'
@@ -340,7 +367,9 @@ async function boot(){
   }
   let trail,showRoute=true
   const radar=minimap(trip)
-  const gates=()=>map.curtain?map.curtain.revision:trip.state.roomExploration?.[map.survey?.key?map.survey.key:map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
+  const gates=()=>map.curtain?map.curtain.revision:map.vintage?
+    (trip.state.roomExploration?.cellar||0)|(map.vintage.home.open?8192:0):
+    trip.state.roomExploration?.[map.survey?.key||(map.chapel?'chapel':'avenueGates')]||0
   const direction=document.createElement('button')
   direction.id='wallGuide'
   direction.hidden=true
@@ -362,16 +391,15 @@ async function boot(){
     const t=map.at(player.x,player.z,player.y)
     const hint=arrivalHint // a route arrival must not replace an active guard warning
     if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
-      const throne=map.zones.get(43)
-      const past=mode==='all-cards'&&(t===throne.cells[1]||t?.id===56)
-      const w=map.curtain,seen=trip.state.visited
-      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:
-        trip.state.bosses['0:43']||past?w.gate.trigger:
-        !seen['0:38']&&!trip.state.roomExploration.rooms['0:5']?.visited[w.outer.back.cell]?w.outer.back:
-        !seen['0:38']?map.zones.get(38).cells[0]:
-        !seen['0:495']&&!w.clock.open?w.jump.to:
-        !w.clock.open?w.clock.trigger:throne.cells[0]
+      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:wallTarget(map,trip.state,t)
       if(target!==trail?.target)trail={map,target,auto:true}
+    }
+    if(map.vintage&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
+      const {pressure,tide,home,crossing}=map.vintage
+      const early=(!crossing.open||!map.avenue.outerGate.open)&&trip.state.roomExploration.rooms['9:15']?.visited[tide.trigger.cell]
+      const target=!t||t.zone.outpost||tide.open?null:!pressure.open?pressure.trigger:
+        early&&home.open?map.ports[0].cell:tide.trigger
+      if(target!==trail?.target)trail=target?{map,target,auto:true}:null
     }
     if(!trail||view!=='walk'||tour||duel.active||vista||ride){
       if(!direction.hidden)direction.hidden=true
@@ -392,7 +420,7 @@ async function boot(){
     const {to,steps}=path
     if(t.drop===to||t.transfer?.to===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
       aimGuide(null)
-      const tag=t.drop?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
+      const tag=t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
       if(tag!==targetName.textContent)targetName.textContent=tag
       return
     }
@@ -429,9 +457,23 @@ async function boot(){
       const [name,en,x,focus,z]=wallViews[{24:232,66:410,104:494}[id]]
       return {label:txt(en,'眺望'+name),target:{x,focus,z,rose:id===104}}
     }
-    if(map.vintage&&[27,30,59].includes(id)){
+    if(map.vintage){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
-      const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410}[id]]
+      // Lean over the handrail. Both sights use the actual crossing, so a
+      // player can trace the worker's path to the far shore from either level.
+      const sight=(en,name,eye,a)=>({label:txt(en,name),target:{eye,x:a.x,z:a.z,focus:a.h+1.5,shaft:true}})
+      if(id===121&&[36,37,38,42,43,44].includes(t.j)){
+        const west=t.j<40
+        return sight('Look down','俯瞰井底',V(t.x+(west?-3.98:3.98),t.h+1.78,t.z-.81),
+          map.zones.get(west?97:9).center)
+      }
+      if(id===3&&t.j===34&&t.i<=-2&&t.i>=-5)
+        return sight('Look up','仰望悬槽梁',V(t.x,t.h+1.77,t.z-3.4),map.zones.get(121).center)
+      if(id===101&&t===t.zone.center)
+        return sight('Look beneath','俯看断桥',V(t.x+4.4,t.h+1.8,t.z-2.8),map.zones.get(104).center)
+    }
+    if(map.vintage&&[27,30,59,131,139].includes(id)){
+      const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410,131:232,139:410}[id]]
       return {label:txt(en,'眺望'+name),target:{x,focus,z}}
     }
     if(!map.avenuePlan||![78,80,81].includes(id))return
@@ -601,7 +643,15 @@ async function boot(){
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
-      if((map.keep||map.clock||map.avenuePlan||map.chapel)&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
+      // Let the broken deck, both lamps and the suspended bottle share
+      // the arrival frame. Ease back to the selected lens on the first flight.
+      if(map.vintage&&!portrait){
+        const sill=map.ports[0].cell
+        const reveal=fade(Math.hypot(player.x-sill.x,player.z-sill.z,player.y-sill.h),29,5)*fade(dist,1.6,4.8)
+        camera.fov+=reveal*14
+        pivot.y+=reveal*1.28
+      }
+      if((map.keep||map.clock||map.avenuePlan||map.chapel||map.vintage)&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
       // Look up from shoulder height without lowering the camera into the floor.
       elevation=portrait?pitch:min(upperPitch(),pitch+arrival*(mobile?.147:.12)+events.tilt(player,yaw,radius,camera.fov))
       let arm=(map.area.id<=1||map.survey)&&!portrait?min(pitch,.046):pitch
@@ -661,7 +711,7 @@ async function boot(){
       if(vista.ledge)camera.position.set(0,player.y+1.68,-451.2)
       // Look between the two lower petals. At the parapet the ribs hide the avenue.
       if(vista.rose)camera.position.set(0,player.y+1.68,-330.5)
-      camera.fov=vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
+      camera.fov=vista.shaft?(mobile?69:54):vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
       camera.lookAt(vista.x,vista.focus,vista.z)
     }
     if(entrance){
@@ -772,8 +822,11 @@ async function boot(){
         if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw,!vista&&!paused()?footDistance:0)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
-            const opened=trip.fieldContact(player,PI-heading,yaw,fieldTime+=dt,fieldStrike)
-            if(opened?.alert)hint(txt('Guard alerted · Close in and strike first','守卫警戒 · 靠近挥击可抢先手'))
+            const opened=trip.fieldContact(player,yaw,fieldTime+=dt)
+            if(opened?.alert){
+              warmWing()
+              hint(txt('Encounter ahead','即将遭遇战斗'))
+            }
             if(opened?.ok)play.begin()
           }
         }
@@ -781,10 +834,9 @@ async function boot(){
       }
       hero.root.position.copy(player)
     }
-    fieldStrike=false
     guide()
     if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
-    events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&map.curtain?'lookout':view,time,player,yaw)
+    events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw)
     let water=0
     if(map.chapel&&view==='walk'&&!duel.active){
       const pool=map.chapel.basin,well=map.zones.get(87)
@@ -793,8 +845,8 @@ async function boot(){
         player.z> -800?.42*fade(31.36-player.y,0,22.4):0)
     }
     audio.water(water)
-    const inChapel=map===origin&&view!=='title'&&!duel.active&&!ride&&!vista&&currentRoom===0
-    guideNPC.update(inChapel,inChapel&&!tour&&view==='walk'&&!portrait,player,camera,dt)
+    const post=map===origin&&view!=='title'&&!duel.active&&!ride&&!vista?fujinoPost(map,trip.state):null
+    guideNPC.update(post?.id===currentRoom?post:null,!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position
@@ -820,16 +872,12 @@ async function boot(){
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
     const onFoot=view==='walk'&&!ride
     const tilt=onFoot?nod:view==='title'?.018:0
-    const local=onFoot||view==='free'&&map===(tour?savedCam.area:trip.map)
+    const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
     if(ride?.drop)hero.leap(ride.air,ride.bend)
-    if(onFoot&&!vista&&time-swingAt<.28){
-      const phase=(time-swingAt)/.28
-      hero.combat(time,{family:G.arsenal.equipped(trip.state),cut:sin(PI*phase),swing:sin(PI*phase)})
-    }
     if((onFoot&&!vista||view==='free')&&currentRoom!==-1){
       radar(map,onFoot?player:camera.position,currentRoom,currentFloor,local?player:null,
         hero.root.rotation.y,-camera.rotation.y,direction.hidden?null:trail.tree,gates())
@@ -871,8 +919,12 @@ async function boot(){
     requestAnimationFrame(animate)
   }
   function controls(){
+    $('portrait').hidden=view==='free'
+    const toggle=$('switch')
+    toggle.title=view==='free'?txt('Back to title (V)','返回标题 (V)'):txt('Free camera (V)','自由镜头 (V)')
+    toggle.setAttribute('aria-label',toggle.title)
     const keys=view==='title'?[['W A S D','Move','移动'],['mouse','Look','环视'],['Shift','Toggle run','切换走跑'],['Esc','Settings','设置']]:
-      view==='free'?[['W A S D','Fly','飞行'],['Q E','Height','升降'],['V','Yinling','返回银绫'],['H','Hide UI','隐藏界面']]:
+      view==='free'?[['W A S D','Fly','飞行'],['Q E','Height','升降'],['V','Title','返回标题'],['H','Hide UI','隐藏界面']]:
       [['W A S D','Walk','行走'],['Shift','Toggle run','切换走跑'],['V','Free camera','自由镜头'],['P','Portrait','人物视角'],['H','Hide UI','隐藏界面']]
     $('hints').innerHTML=touch?'<span>'+txt('Drag to look · Pinch to zoom','拖动环视 · 双指缩放')+'</span>':keys.map(([code,en,zh])=>'<span>'+(code==='mouse'?'<svg><use href="#mouse"/></svg>':code.split(' ').map(k=>'<kbd>'+k+'</kbd>').join(''))+txt(en,zh)+'</span>').join('')
   }
@@ -890,7 +942,7 @@ async function boot(){
     }
     phoneRotation.addEventListener('rotationchange',()=>{
       last=performance.now()
-      if(phoneRotation.open){regionLoading.close();release();fieldStrike=false}
+      if(phoneRotation.open){regionLoading.close();release()}
     })
     function open(d){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
@@ -904,14 +956,10 @@ async function boot(){
       if(d===musicBox)music.refresh()
     }
     const display=bindFullscreen(txt,release)
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk,hint,effect:audio.effect})
-    talk.onclick=()=>{if(!talk.hidden&&!paused())conversation()}
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:()=>resumeWalk(true),hint,effect:audio.effect})
+    talk.onclick=()=>{if(view==='walk'&&!tour&&!talk.hidden&&!paused())conversation()}
     story.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,attack:()=>{
-      if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
-        fieldStrike=true;swingAt=time;audio.effect('sheathe')
-      }
-    },release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    play=createPlay({trip,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -944,12 +992,12 @@ async function boot(){
       const legend=txt('Open map (M) · Gold arrow shows facing, blue fan shows view, red marks barriers','打开地图 (M) · 金箭头指示角色朝向，蓝扇面指示镜头方向，红色表示封锁')
       $('minimap').title=legend
       $('minimap').setAttribute('aria-label',legend)
-      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap once in the overview to show the floor, then tap a room to tour without saving. Untick map teleport for directions. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Tap Shift to switch between walking and running. Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. Click a room in the overview to show its floor, then click a room to tour without saving. Untick it for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','轻按 Shift 切换行走和奔跑。拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
+      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap once in the overview to show the floor, then tap a room to tour without saving. Untick map teleport for directions. The eye button cycles through close-up, full figure and follow views. Tap the orbit button for the free camera and again to return to the title. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。点轨道图标进入自由镜头，用 ＋ 和 − 调整高度，再点轨道图标返回标题。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Tap Shift to switch between walking and running. Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V opens the free camera. Press V again to return to the title. P cycles through close-up, full figure and follow views. M opens the map. Click a room in the overview to show its floor, then click a room to tour without saving. Untick it for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','轻按 Shift 切换行走和奔跑。拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 进入自由镜头，再按 V 返回标题。P 切换特写、全身与跟随视角，M 地图，全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
       $('help').prepend(legend+txt('. Teal arrows lead up, orange arrows lead down. The double arrow marks a lift. ','。青色向上，橙色向下，双箭头标记升降梯。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
-      for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',musicBtn:'音乐盒 (U)',sound:'音效 (O)',configBtn:'设置 (Esc)',switch:'切换自由镜头 (V)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
+      for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',musicBtn:'音乐盒 (U)',sound:'音效 (O)',configBtn:'设置 (Esc)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
         const b=$(id)
         b.dataset.en??=b.getAttribute('aria-label')
         b.title=txt(b.dataset.en,zh)
@@ -975,12 +1023,12 @@ async function boot(){
     const preview=()=>view==='free'||!!tour||view==='title'||direct.checked
     function go(area,pos,facing,name){
       const visit=chart.open&&preview()
-      const walking=chart.open&&!visit&&(map.chapel||area.chapel)
-      const reason=visit?'':trip.travelReason(area.area.id,pos)||(walking?'礼拜堂请沿路标步行或从相连的门通过':'')
+      const walking=chart.open&&(map.chapel||area.chapel?'礼拜堂':map.vintage||area.vintage?'北窖':'')
+      const reason=visit?'':trip.travelReason(area.area.id,pos)||(walking?walking+'请沿路标步行或从相连的门通过':'')
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
         if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower){
-          if(map.curtain||map.avenuePlan||map.chapel){
+          if(map.curtain||map.avenuePlan||map.chapel||map.vintage){
             const tree=wallDirections(map,t)
             if(!tree.has(map.at(player.x,player.z,player.y))){
               if(chart.open)$('mapNote').textContent=reason
@@ -1115,8 +1163,6 @@ async function boot(){
       const start=player.clone(),facing=heading,animate=motion.checked
       leaveLookout()
       entrance=null
-      fieldStrike=false
-      swingAt=-Infinity
       hero.root.visible=true
       body.classList.add('riding')
       let age=0
@@ -1169,7 +1215,7 @@ async function boot(){
       if(ride)return
       release()
       const start=player.clone(),up=to.h>start.y
-      const side=map.curtain?1:-1
+      const side=map.curtain||map.vintage?1:-1
       const rail=to.z+side*(up?4.64:-2.96)
       heading=side===1?PI:0;portrait=false;entrance=null
       body.classList.add('riding')
@@ -1239,7 +1285,7 @@ async function boot(){
     }
     function drawMap(){
       direct.disabled=view!=='walk'||!!tour
-      direct.checked=direct.disabled||(adventurePreview??(!!map.area.id&&!map.chapel))
+      direct.checked=direct.disabled||(adventurePreview??(!!map.area.id&&!map.chapel&&!map.vintage))
       atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin},()=>chart.showModal())
     }
     function switchLight(){

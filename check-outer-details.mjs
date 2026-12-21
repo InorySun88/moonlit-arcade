@@ -1,7 +1,7 @@
 import './test-district-painters.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
@@ -14,10 +14,7 @@ import {wallDirections,wallLookout} from './dist/outer-wall-plan.js'
 import {outerChestSpot} from './dist/outer-chests.js'
 
 const read=name=>fs.readFileSync('dist/'+name,'utf8')
-const box=vm.createContext({console,structuredClone})
-for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
-  vm.runInContext(read(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
+loadTestRules(read)
 const {createJourney,restoreCell}=await import('./dist/rpg.js')
 const {fieldEvents}=await import('./dist/field.js')
 const map=buildMap(JSON.parse(read('area.json')))
@@ -201,8 +198,7 @@ for(const mode of ['all-cards','challenge']){
       hall.walk(p,dx/n,dz/n,.29,actors.blocks)
       j.enter(p,0)
       if(!j.state.battle)j.walkRisk(p,0,Math.hypot(p.x-a,p.z-b))
-      const guard=j.guardPost&&j.guardPose(j.guardPost)
-      if(!j.state.battle)j.fieldContact(p,guard?Math.atan2(guard.x-p.x,p.z-guard.z):0,0,time,true)
+      if(!j.state.battle)j.fieldContact(p,0,time)
       actors.update(j.state.battle?'duel':'walk',time+=.05,p,0)
       if(j.state.battle){
         assert(!j.state.battle.roomBossId)

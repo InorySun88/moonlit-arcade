@@ -1,13 +1,29 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {loadTestRules} from '../../../../load-test-rules.mjs'
+import {buildMap} from '../../../../dist/area.js'
 
 process.chdir(import.meta.dirname)
+// Use two different, loadable journeys per mode, never a player's browser profile.
+const read=file=>fs.readFileSync('../../../../dist/'+file,'utf8')
+loadTestRules(read)
+const {createJourney,saveSlot}=await import('../../../../dist/rpg.js')
+const map=buildMap(JSON.parse(read('area.json'))),world=JSON.parse(read('rules/world-map.json'))
+const saves=['all-cards','challenge'].flatMap(mode=>['','.backup'].map((suffix,i)=>{
+  const state=new Map(),key=saveSlot(mode)
+  const storage={getItem:k=>state.get(k),setItem:(k,v)=>state.set(k,v)}
+  createJourney(world,map,storage,701+i,mode).begin({newGame:true})
+  assert(createJourney(world,map,storage,0,mode).saved)
+  return {name:key+suffix,value:state.get(key)}
+}))
+assert.equal(new Set(saves.map(s=>s.value)).size,4)
 const browser=await chromium.launch({headless:true,args:['--use-angle=metal','--enable-gpu']})
 const errors=[]
 const phone=process.argv.includes('phone')
 const origin=process.env.MIFUYU_ORIGIN||'http://127.0.0.1:8629'
-const page=await browser.newPage({viewport:phone?{width:844,height:390}:{width:1280,height:780},hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?1.5:1})
+const storageState={cookies:[],origins:[{origin:new URL(origin).origin,localStorage:saves}]}
+const page=await browser.newPage({storageState,viewport:phone?{width:844,height:390}:{width:1280,height:780},hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?1.5:1})
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack?.slice(0,600))})
 page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,460))}})
 page.on('response',r=>{if(!r.ok())errors.push('HTTP '+r.status()+' '+r.url())})
@@ -15,20 +31,35 @@ fs.mkdirSync('.qa',{recursive:true})
 const shot=name=>page.screenshot({path:'.qa/'+(phone?'phone-':'play-')+name+'.jpg',quality:93})
 const click=id=>phone?page.locator(id).tap():page.locator(id).click()
 const ready=()=>page.waitForFunction(()=>!document.getElementById('sequence')?.disabled&&document.getElementById('cards').childElementCount===9)
-const saves=['eclipse.moonlit.rpg.v4','eclipse.moonlit.rpg.v4.challenge'].flatMap(k=>[k,k+'.backup'])
-await page.addInitScript(saves=>{
-  window.access=[]
-  for(const name of saves)localStorage.setItem(name,JSON.stringify({marker:name}))
-  for(const name of ['getItem','setItem','removeItem','clear']){
+// The log lives in Node across every navigation. CDP also sees property writes
+// such as localStorage[key] = value that bypass the Storage methods.
+const access=[],session=await page.context().newCDPSession(page)
+await session.send('DOMStorage.enable')
+for(const event of ['ItemAdded','ItemUpdated','ItemRemoved','ItemsCleared']){
+  session.on('DOMStorage.domStorage'+event,e=>access.push([page.url(),event,e.key]))
+}
+await page.exposeFunction('recordAccess',(...args)=>{access.push(args)})
+await page.addInitScript(()=>{
+  for(const name of ['getItem','setItem','removeItem','clear','key']){
     const original=Storage.prototype[name]
-    Storage.prototype[name]=function(...args){window.access.push([name,args[0]]);return original.apply(this,args)}
+    Storage.prototype[name]=function(...args){
+      window.recordAccess(location.pathname,name,args[0])
+      return original.apply(this,args)
+    }
   }
-},saves)
+  if(location.pathname.endsWith('/demo.html'))history.replaceState(null,'','#test')
+})
+async function intact(){
+  const now=await page.evaluate(()=>({...localStorage}))
+  for(const {name,value} of saves)assert(now[name]===value,name+' changed')
+  assert.deepEqual(Object.keys(now).sort(),saves.map(s=>s.name).sort())
+}
+const untouched=()=>assert.deepEqual(access,[],'unexpected storage access')
 const release=()=>page.evaluate(()=>review.paused=false)
 async function travel(){
   const start=await page.evaluate(()=>review.player.toArray())
   if(phone){
-    const session=await page.context().newCDPSession(page),pad=await page.locator('#pad').boundingBox()
+    const pad=await page.locator('#pad').boundingBox()
     const x=pad.x+pad.width/2,y=pad.y+pad.height/2
     for(const run of [false,true]){
       if(run)await click('#run')
@@ -44,13 +75,26 @@ async function travel(){
     await page.waitForFunction(()=>review.speed>1.56&&review.speed<1.71)
     await page.waitForFunction(z=>review.player.z<z-.92,start[2])
     await shot('walk')
-    await page.keyboard.down('Shift')
-    await page.waitForFunction(()=>review.speed>4.04)
-    await page.waitForFunction(z=>review.player.z<z-3.22,start[2])
+    const running=async on=>assert.equal(await page.locator('#run').getAttribute('aria-pressed'),String(on))
+    await page.keyboard.press('Shift')
+    await running(true)
+    await page.waitForFunction(z=>Math.abs(review.speed-4.15)<.003&&review.player.z<z-3.22,start[2])
+    const sprint=await page.evaluate(()=>review.speed)
+    await page.keyboard.press('Shift')
+    await running(false)
+    await page.waitForFunction(()=>Math.abs(review.speed-1.69)<.003)
+    console.log('W + two Shift taps after release (m/s)',sprint.toFixed(2),(await page.evaluate(()=>review.speed)).toFixed(2))
+    await page.keyboard.down('ShiftRight')
+    await page.keyboard.down('ShiftRight') // key repeat
+    await running(false)
+    await page.keyboard.up('ShiftRight')
+    await running(true)
+    await click('#run');await running(false)
+    await click('#run');await running(true)
     await page.keyboard.up('w');await page.keyboard.down('d')
     await page.waitForFunction(x=>review.player.x>x+.65&&review.speed>3.86,start[0])
     await shot('run')
-    await page.keyboard.up('d');await page.keyboard.up('Shift')
+    await page.keyboard.up('d')
     await page.keyboard.down('ArrowRight')
     await page.waitForFunction(()=>Math.abs(review.camera.quaternion.y)>.54)
     await page.keyboard.up('ArrowRight')
@@ -62,10 +106,10 @@ async function travel(){
 }
 try{
   const base=origin+'/design/characters/mifuyu/'
-  await page.addInitScript(()=>{
-    if(location.pathname.endsWith('/demo.html'))history.replaceState(null,'','#test')
-  })
-  await page.goto(base+'model/viewer.html',{waitUntil:'load'})
+  const viewer=base+'model/viewer.html'
+  await page.goto(viewer,{waitUntil:'load'})
+  await page.locator('#field').waitFor()
+  await intact()
   await click('#field')
   await page.waitForURL(base+'demo.html#test')
   assert.equal(await page.locator('#viewer').evaluate(a=>a.href),base+'model/viewer.html')
@@ -149,12 +193,29 @@ try{
   }
   await click('#arena');await shot('return')
   assert.deepEqual(await page.evaluate(()=>review.player.toArray()),position)
-  assert.deepEqual(await page.evaluate(()=>window.access),[])
-  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage))),Object.fromEntries(saves.map(k=>[k,JSON.stringify({marker:k})])))
+  await intact()
+  await click('#viewer')
+  await page.waitForURL(viewer)
+  await page.locator('#field').waitFor()
+  await intact()
+  untouched()
   assert.deepEqual(errors,[])
-  console.log(phone?'Touch':'Desktop',count,'skills, three chains, reset, return, no storage access')
+  console.log(phone?'Touch':'Desktop',count,'skills, three chains, return to viewer, 4 saves byte-identical, no storage access')
+  // Negative control after the real run: restore the exact bytes before leaving.
+  // Snapshot-only checks would miss this. The viewer's write must survive navigation.
+  await page.evaluate(({name,value})=>{
+    localStorage.setItem(name,'deliberate test write')
+    localStorage[name]=value
+  },saves[1])
+  await click('#field')
+  await page.waitForURL(base+'demo.html#test')
+  await intact()
+  assert.throws(untouched,/unexpected storage access/)
+  assert(access.some(([path,op,key])=>path.endsWith('/viewer.html')&&op==='setItem'&&key===saves[1].name))
+  assert.equal(access.filter(([,op])=>op==='ItemUpdated').length,2)
+  console.log('Negative control detected viewer write and restoration after navigation')
 }catch(e){
-  console.error('Status',await page.locator('#status').textContent())
+  console.error('Status',page.url(),await page.locator('#status').allTextContents())
   await shot('failure')
   throw e
 }finally{await browser.close()}

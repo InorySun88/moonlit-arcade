@@ -144,13 +144,19 @@ async function start(){
   $('home').onclick=home
   $('run').onclick=()=>$('run').setAttribute('aria-pressed',String(run=!run))
   addEventListener('keydown',e=>{
-    if(e.metaKey||e.ctrlKey||e.altKey)return
+    if(e.shiftKey&&!/^Shift(Left|Right)$|^Key[WASD]$|^Arrow/.test(e.code)){
+      held.delete('ShiftLeft');held.delete('ShiftRight')
+    }
+    if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return
     if(e.code==='Escape'&&duel.active)train(null)
     if(duel.active){
-      if(!e.repeat&&/^Digit[1-9]$/.test(e.code))$('cards').children[+e.code[5]-1].click()
+      if(/^Digit[1-9]$/.test(e.code))$('cards').children[+e.code[5]-1].click()
     }else held.add(e.code)
   })
-  addEventListener('keyup',e=>held.delete(e.code))
+  addEventListener('keyup',e=>{
+    if(held.delete(e.code)&&(e.code==='ShiftLeft'||e.code==='ShiftRight')&&
+      !duel.active&&!document.hidden&&!e.metaKey&&!e.ctrlKey&&!e.altKey)$('run').click()
+  })
   addEventListener('blur',stop)
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);canvas.focus()}
   canvas.onpointermove=e=>{
@@ -178,9 +184,8 @@ async function start(){
     yaw+=(keyDown('ArrowRight')-keyDown('ArrowLeft'))*dt*1.86
     pitch=clamp(pitch+(keyDown('ArrowUp')-keyDown('ArrowDown'))*dt,-.31,.83)
     const forward=V(sin(yaw),0,-cos(yaw)),right=V(cos(yaw),0,sin(yaw))
-    const sprint=run||held.has('ShiftLeft')||held.has('ShiftRight')
     const v=keyDown('KeyW')-keyDown('KeyS')-stick.z,h=keyDown('KeyD')-keyDown('KeyA')+stick.x
-    const travel=forward.clone().multiplyScalar(v).addScaledVector(right,h).clampLength(0,1).multiplyScalar(sprint?4.15:1.69)
+    const travel=forward.clone().multiplyScalar(v).addScaledVector(right,h).clampLength(0,1).multiplyScalar(run?4.15:1.69)
     const delta=travel.lengthSq()?wrap(Math.atan2(travel.x,travel.z)-heading):0
     travel.multiplyScalar(1-.81*fade(Math.abs(delta),.73,2.58))
     velocity.lerp(travel,1-Math.exp(-13*dt))

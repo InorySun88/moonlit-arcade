@@ -164,11 +164,13 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
     for(const id of ids){
       const s=structuredClone(unlocked),t=equipment[id]
       const a={type:'forge',id},before=s.gold
-      assert(G.dispatch(s,a).ok,id)
-      const g=s.items.at(-1)
+      assert(!G.dispatch(s,a).ok,id)
+      // Use the existing gear-award path, not the removed crafting action.
+      const g=G.makeGear(s,t.minTier,'weapon','common',t.weaponType,id)
+      G.giveGear(s,g)
       images.add(relicArt(k,t.icon))
       assert.equal(g.templateId,id)
-      assert.equal(s.gold,before-t.price)
+      assert.equal(s.gold,before)
       assert(G.dispatch(s,{type:'equip',uid:g.uid}).ok)
       assert(G.startBattle(s,{zone:0,node:44,type:'隐藏Boss',secretIndex:0}).ok)
       assert.equal(s.battle.arm,k)
@@ -196,7 +198,7 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   win(patrol)
   assert(!Object.keys(patrol.souls.red).some(id=>/^(soul_lord|monster)_/.test(id)))
   const full=structuredClone(unlocked)
-  full.items.length=G.gearCapacity
-  assert(!G.relics.forge(full,'relic_bow_1').ok&&full.gold===unlocked.gold)
+  while(full.items.length<G.gearCapacity)full.items.push({...full.items[0],uid:'capacity_'+full.items.length})
+  assert(!G.dispatch(full,{type:'forge',id:'relic_bow_1'}).ok&&full.gold===unlocked.gold)
   console.log('Oboro, Lotus, Mirror, Sunshadow, Moonshadow and Scarlet Swarm rules, 18 school chains, 127 encounters, 159 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
 }

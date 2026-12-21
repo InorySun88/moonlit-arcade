@@ -883,7 +883,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const r=trip.receipt
     if(!r)return
     const won=r.outcome==='win',loot=gains(r),jump=r.levelAfter>r.levelBefore
-    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?'胜利':'战败')+
+    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):'战败')+
       '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:'银绫的生命耗尽了。')+'</p>'+
       (won?'<div class="prizes" tabindex="0" aria-label="战利品">'+loot.map(v=>'<span>'+v+'</span>').join('')+'</div>'+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
@@ -929,8 +929,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     hud.classList.add('allyTurn');panel.hidden=false
     panel.innerHTML='<img class="allyFace" src="./art/awakening/welcome.webp" alt=""><img class="allyCard" alt=""><div><small></small><b></b><span></span></div>'
     panel.querySelector('.allyCard').src=face(card)
-    panel.querySelector('small').textContent=translate('FUJINO · GREATSWORD','藤乃 · 大剑连招')+'   '+String(move.step).padStart(2,'0')
-    panel.querySelector('b').textContent=card.name
+    panel.querySelector('small').textContent=translate('Fujino','藤乃')
+    panel.querySelector('b').textContent=String(move.step).padStart(2,'0')+' · '+card.name
     panel.querySelector('span').textContent=translate('Heat ','热量 ')+move.heat+'%'+
       (move.shield?' · '+translate('Shield −','削盾 ')+move.shield:'')+(move.damage?' · '+translate('HP −','伤害 ')+move.damage:'')
     // A Continue at the final impact has a receipt but no longer a living

@@ -4,6 +4,7 @@
 // node check-campaign-modes.mjs --browser
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import {birth,fujinoPost,wallTarget} from './dist/outer-wall-plan.js'
 import {buildMap} from './dist/area.js'
@@ -65,9 +66,16 @@ assert.equal(restoredAll.state.campaignMode,undefined)
 assert.equal(restoredLimited.state.campaignMode,challenge)
 assert.equal(restoredLimited.state.checkpoint.campaignMode,challenge)
 
+// Raw v3 strings from #68 (4d3e8f7) check-campaign-modes.mjs after the
+// first prayers, seeds 221 and 421. Keep both snapshots and their bytes intact.
+const v3='eclipse.moonlit.rpg.v3'
+const fixture=new URL('./design/qa/campaign-v3.ndjson.gz',import.meta.url)
+const [legacyAll,legacyChallenge]=gunzipSync(fs.readFileSync(fixture)).toString().split('\n')
+const oldKeys={[v3]:legacyAll,[v3+'.challenge']:legacyChallenge}
+
 // Neither an old live state nor just an old checkpoint may enter the decoder.
-const oldKeys={}
 for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
+  for(const v of ['v1','v2'])oldKeys[key.replace('v4',v)]='untouched '+v
   assert.equal(JSON.parse(raw).wallRevision,2)
   for(const variant of ['live','checkpoint','wall']){
     const data=JSON.parse(raw)
@@ -84,14 +92,18 @@ for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
     assert.deepEqual(blocked.place,birth)
     blocked.save()
     assert.equal(memory.get(key),before)
-    if(variant==='live'){
-      data.state.checkpoint.storySaveVersion=10
-      for(const state of [data.state,data.state.checkpoint])state.roomExploration.cellarRevision=3
-      delete data.chapelRevision
-      oldKeys[key.replace('.v4','.v3')]=JSON.stringify(data)
-      for(const v of ['v1','v2'])oldKeys[key.replace('v4',v)]='untouched '+v
-    }
   }
+  // The same mode's v3 in a v4 slot still allows an explicit restart.
+  const legacy=oldKeys[key.replace('.v4','.v3')]
+  const {state}=JSON.parse(legacy)
+  assert.deepEqual([state.storySaveVersion,state.checkpoint.storySaveVersion],[10,10])
+  memory.set(key,legacy)
+  const restart=run(mode)
+  assert(restart.replacing&&!restart.blocked)
+  restart.begin()
+  assert.equal(memory.get(key),legacy)
+  restart.begin({newGame:true})
+  assert(restart.active&&restart.saved)
   memory.set(key,'null')
   const invalidSlot=run(mode)
   invalidSlot.begin()
@@ -119,16 +131,22 @@ for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
   memory.set(key,raw)
 }
 
-// Refuse a manually misplaced valid payload rather than claiming it as the
-// other profile. The original payload remains where it was before the load.
-for(const [key,payload,mode] of [[other,allSave,challenge],[slot,current,all]]){
+// An unsupported story must not offer to replace the other mode's save.
+for(const [key,mode,valid,legacy] of [[other,challenge,allSave,legacyAll],[slot,all,current,legacyChallenge]]){
   const proper=memory.get(key)
-  storage.setItem(key,payload)
-  const crossed=run(mode)
-  assert(!crossed.saved)
-  crossed.begin()
-  assert.equal(memory.get(key),payload)
-  storage.setItem(key,proper)
+  for(const raw of [valid,legacy]){
+    memory.set(key,raw)
+    const before=new Map(memory)
+    writes.length=0
+    const crossed=run(mode)
+    assert(crossed.blocked&&!crossed.saved&&!crossed.replacing)
+    crossed.begin()
+    crossed.begin({newGame:true})
+    crossed.save()
+    assert.deepEqual(writes,[])
+    assert.deepEqual(memory,before)
+  }
+  memory.set(key,proper)
 }
 storage.setItem(other+'.backup',current)
 eraseSave(storage,challenge)
@@ -248,7 +266,6 @@ for(const [key,mode,alternate] of [[slot,all,other],[other,challenge,slot]]){
 // Starting over uses a separate generation. No legacy bytes, backups, settings
 // or saves belonging to the other mode may change.
 memory.clear()
-const v3='eclipse.moonlit.rpg.v3'
 assert.notEqual(slot,v3)
 memory.set(v3+'.backup','backup only')
 assert(run(all).incompatible&&!run(challenge).incompatible)
@@ -284,7 +301,7 @@ for(const mode of [all,challenge]){
   j.enter(map.zones.get(38).cells[0],0)
   assert.equal(wallTarget(map,state),map.curtain.jump.to)
 }
-console.log('Campaign saves: in-place v4, refused pairs, manual restart, independent profiles, backups, quota and stale tabs passed.')
+console.log('Campaign saves: in-place v4, refused pairs, misplaced v3/v4, manual restart, backups, quota and stale tabs passed.')
 
 if(process.argv.includes('--browser')){
   const {default:http}=await import('node:http')
@@ -468,16 +485,17 @@ if(process.argv.includes('--browser')){
     assert.equal(await readSave(other),challengeSave)
     for(const [k,v] of Object.entries(oldKeys))assert(await readSave(k)===v,k+' changed')
     for(const [mode,key,alternate] of [[all,slot,other],[challenge,other,slot]]){
+      const alternateSave=mode===challenge?allSave:current
       const setSave=async raw=>{
-        await page.evaluate(({key,alternate,raw})=>{
+        await page.evaluate(({key,alternate,alternateSave,raw})=>{
           delete window.deny
           localStorage.clear()
-          localStorage.setItem(alternate,'other mode')
+          localStorage.setItem(alternate,alternateSave)
           if(raw){
             localStorage.setItem(key,raw)
             localStorage.setItem(key+'.backup','prior backup')
           }
-        },{key,alternate,raw})
+        },{key,alternate,alternateSave,raw})
         await title(mode)
         assert.equal(await page.evaluate(()=>starts),0)
         assert.deepEqual(await page.evaluate(()=>writes),[])
@@ -486,6 +504,16 @@ if(process.argv.includes('--browser')){
       }
       await setSave(null)
       assert.match(await play(),/扮演银绫/)
+      const misplaced=mode===challenge?legacyAll:legacyChallenge
+      await setSave(misplaced)
+      assert(await page.locator('#play').isDisabled())
+      assert.match(await modeDetail(),/存档模式不匹配，未覆盖原档/)
+      await page.keyboard.press('Enter')
+      assert.equal(await view(),'title')
+      assert.deepEqual(await page.evaluate(()=>[starts,writes]),[0,[]])
+      assert.equal(await readSave(key),misplaced)
+      assert.equal(await readSave(alternate),alternateSave)
+      assert.equal(await readSave(key+'.backup'),'prior backup')
       const sample=samples[mode]
       await setSave(sample.valid)
       assert.match(await play(),/继续冒险/)
@@ -523,9 +551,9 @@ if(process.argv.includes('--browser')){
           await freeRoundTrip()
         }
         assert.equal(await readSave(key+'.backup'),'prior backup')
-        assert.equal(await readSave(alternate),'other mode')
+        assert.equal(await readSave(alternate),alternateSave)
       }
-      console.log(mode,'Chromium 844×390: manual handover, in-place Continue, refusal, quota and read-only free camera passed.')
+      console.log(mode,'Chromium 844×390: protected misplaced v3, manual handover, in-place Continue, refusal, quota and read-only free camera passed.')
     }
     assert.deepEqual(errors,[])
   }finally{

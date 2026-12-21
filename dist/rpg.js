@@ -298,8 +298,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       const data=JSON.parse(original),state=data?.state
       // Neither the live position nor the rollback point may need a fallback.
       const copies=[state,state?.checkpoint],grid=state?.roomExploration?.cellarRevision
-      // A manually copied save must not be loaded or overwritten as the other mode.
-      foreignSave=copies.some(at=>at?.storySaveVersion===storyVersion&&(at.campaignMode==='challenge')!==(mode==='challenge'))
+      // All Cards omits campaignMode, including on older story versions.
+      foreignSave=copies.some(at=>at&&typeof at==='object'&&(at.campaignMode==='challenge')!==(mode==='challenge'))
       if(foreignSave)throw Error('存档模式不匹配')
       if(data?.wallRevision!==wallRevision||data.avenueRevision!==1||
         ![3,cellarRevision].includes(grid)||copies.some(at=>at?.storySaveVersion!==storyVersion||

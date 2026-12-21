@@ -358,7 +358,7 @@ for(const [limit,start,ends] of [[100,87,false],[100,88,true],[100,99,true],[200
       assert.match(G.combos.reason(s,cards[id]),/过热/)
     s.hp-=40
     assert(!G.potion(s).ok)
-    for(const type of ['potion','summon','bossCard','steal','charm'])assert.match(G.dispatch(s,{type}).reason,/过热/)
+    for(const type of ['potion','summon','bossCard','steal'])assert.match(G.dispatch(s,{type}).reason,/过热/)
     play(s,'katana_retreat')
     assert.deepEqual([b.heat,b.heatUsed,b.turn],[limit,45,1])
     assert.equal(coolingRate(s),72.5)

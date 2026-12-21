@@ -338,17 +338,18 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,pract
     const {s,b,hand:[id]}=setup([link],74,30,100,100)
     cast(s,id)
     const used=cards[link].link.keep?30:0
-    assert.deepEqual([...balance(b),b.heatCap],[74,used,100,100,200])
+    assert.deepEqual([...balance(b),b.heatCap],[74,used,0,0,200])
     const aid=b.hand.find(k=>G.definition(s,k).move?.use)
     const amount=G.definition(s,aid).move.use
     cast(s,aid)
-    assert.deepEqual(balance(b),[74+amount,used,100,100])
+    assert.deepEqual(balance(b),[74,used+amount,0,0])
     const attack=b.hand.find(k=>A.starter(G.definition(s,k)))
     cast(s,attack)
-    assert.deepEqual(balance(b),[Math.max(used,74+amount-G.definition(s,attack).move.heat),used,100,100])
-    assert.equal(b.sun+b.moon,200)
+    assert.deepEqual(balance(b),[74+G.definition(s,attack).move.heat,used+amount,0,0])
+    assert(G.combos.sunlit(b)&&G.combos.moonlit(b))
     assert(G.endTurn(s).ok)
-    assert.deepEqual(balance(b),[0,0,100,100])
+    assert.deepEqual(balance(b),[0,0,0,0])
+    assert(!G.combos.sunlit(b)&&!G.combos.moonlit(b))
     verifyPiles(s)
   }
   {
@@ -374,7 +375,7 @@ export function checkSun({G,battle,disciplines,verifyPiles,forecast,player,pract
     b.cadence=[{k:'coil',name:disciplines.coil.cards[1],n:1}]
     for(const id of b.hand)b.played[G.katana.origin(s,id)]=true
     assert.equal(G.cardReason(s,0),'')
-    assert.notEqual(G.combos.hint(s,true),0,'Auto must not loop on free 回环 returns')
+    assert.equal(G.combos.plan(s,G.definition(s,b.hand[0])).price.mode,'heat','寒月 cannot make another weapon’s 回环 free')
   }
   {
     const {s,b,hand:[id,offer,stone]}=setup([dawn,offering,obsidian],30,10)

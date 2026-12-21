@@ -1,4 +1,4 @@
-import {G} from './katana-schools.js'
+import {G,shadow} from './katana-schools.js'
 import {venting} from './lotus.js'
 
 export const finishTypes={
@@ -9,16 +9,33 @@ export const finishTypes={
   use:{name:'连续排热',cost:'每击排热20%至用尽',badge:'排尽',step:20}
 }
 
-export const sunlit=b=>b?.sun===100&&b.sunTurn===b.turn
-export const moonlit=b=>b?.moon===100&&b.moonTurn===b.turn
+// The balances belong to the equipped weapon; the turn stamps belong to the player.
+export const hasShadowGauges=b=>b?.arm==='daggers'
+export const sunlit=b=>b?.sunTurn!=null&&b.sunTurn===b.turn
+export const moonlit=b=>b?.moonTurn!=null&&b.moonTurn===b.turn
+const payable=(b,key)=>hasShadowGauges(b)&&b[key]===100&&b[key+'Turn']===b.turn
+export function gaugeLock(b,m){
+  if(!m)return ''
+  const equipped=hasShadowGauges(b)
+  // Counters can use existing heat instead of a slot. A copy fee is not an entry resource.
+  if(m.metric==='over'&&!b.heat&&(!equipped||!b.sun))return '需要热量或日影'
+  if(m.metric==='moon'&&!b.heat&&(!equipped||!b.moon))return '需要热量或月影'
+  if(!equipped&&(m.fence||m.shadowDouble))return '需要装备双刀的武器槽'
+  if((m.sunStrike||m.chilian)&&(!equipped||!b.sun))return '日影槽为空'
+  if(m.drop&&(!equipped||!b.moon))return '月影槽为空'
+  if(m.finish==='lanterns'&&!payable(b,'sun')&&!payable(b,'moon'))return '需要烈日或寒月及对应的满槽'
+  return ''
+}
 export const sunAttack=b=>b?.sunAttack?.until>=b?.turn?b.sunAttack.percent:0
 const gauges=b=>({sun:b.sun,moon:b.moon,sunTurn:b.sunTurn,moonTurn:b.moonTurn})
 function setGauge(p,key,value){
+  if(!hasShadowGauges(p))return
   if(p[key]<100&&value>=100)p[key+'Turn']=p.turn
-  else if(value<100)p[key+'Turn']=null
+  else if(p[key]===100&&value<100)p[key+'Turn']=null
   p[key]=Math.min(100,value)
 }
 function chargeGauge(p,key,amount,bonus=true){
+  if(!hasShadowGauges(p))return
   const doubled=bonus&&p.doubleKey===key&&amount>0
   if(doubled)p.consumeDouble=true
   // After expiry, an actual native charge action can relight a stored full gauge.
@@ -33,7 +50,8 @@ export function fee(b,d){
   const used=venting(b,d)?m.heat:m.finish==='use'?finishTypes.use.step:m.obsidian&&sunlit(b)?50:m.use
   const amount=(used||finishTypes[m.finish]?.step||m.heat)/(m.school==='swarm'&&moonlit(b)?2:1)
   const change=b.dawnFees?.[d.id],changed=!!change,reserve=changed?change==='vent':!!used
-  const mode=!amount?'none':reserve?sunlit(b)?'solar':'vent':moonlit(b)?'cool':'heat'
+  const native=shadow(m)
+  const mode=!amount?'none':reserve?native&&sunlit(b)?'solar':'vent':native&&moonlit(b)?'cool':'heat'
   return {amount,mode,reserve,changed}
 }
 
@@ -73,7 +91,7 @@ function sequence(b,m,price,amount,state){
   const frame=()=>({heat:state.heat,heatUsed:state.heatUsed,...gauges(state)})
   const frames=[frame()]
   if(m.chilian){
-    for(let left=b.sun;left>0;left-=10){
+    for(let left=state.sun;left>0;left-=10){
       const mode=price.reserve?sunlit(state)?'solar':'vent':moonlit(state)?'cool':'heat'
       pay(state,mode,mode==='heat'?amount:price.amount,b.heatCap)
       const take=Math.min(10,left),overflow=Math.max(0,state.moon+take-100)
@@ -121,7 +139,7 @@ function planMoon(b,m,p,amount,pick){
   }
   if(m.counter){
     if(!price.sleeve){
-      p.moonCap=b.moon
+      p.moonCap=p.moon
       p.heat=p.heatUsed=0
       setGauge(p,'moon',0)
       p.heatCap=Math.min(500,b.heatCap-(b.lotusCap||0)-(b.moonCap||0)+p.moonCap)
@@ -134,7 +152,7 @@ function planMoon(b,m,p,amount,pick){
     p.note='送墓并抽取等量牌 · 自选发动顺序'
     return p
   }
-  if(m.crescent&&!b.moon){
+  if(m.crescent&&hasShadowGauges(b)&&!b.moon){
     charge(25)
     p.sunHits=2
   }
@@ -171,7 +189,7 @@ function planMoon(b,m,p,amount,pick){
     }
   }else if(m.surge){
     hit(m.power)
-    while(p.moon<100&&p.heatUsed>=20){
+    while(hasShadowGauges(b)&&p.moon<100&&p.heatUsed>=20){
       p.heatUsed-=20
       charge(10)
       hit(40)
@@ -194,7 +212,8 @@ function planMoon(b,m,p,amount,pick){
 
 export function planHeat(b,m,price,amount,pick,attack){
   const doubleKey=b.shadowDouble?(m.school==='twilight'?'sun':m.school==='sleight'?'moon':null):null
-  const p={turn:b.turn,heat:b.heat,heatUsed:b.heatUsed,heatCap:b.heatCap,...gauges(b),price,doubleKey}
+  const p={arm:b.arm,turn:b.turn,heat:b.heat,heatUsed:b.heatUsed,heatCap:b.heatCap,...gauges(b),price,doubleKey}
+  if(!hasShadowGauges(b))p.sun=p.moon=0
   if(m.school==='sleight')return planMoon(b,m,p,amount,pick)
   if(m.finish==='use'||m.finish==='limit'||m.chilian){
     p.channel=sequence(b,m,price,amount,p)
@@ -202,15 +221,15 @@ export function planHeat(b,m,price,amount,pick,attack){
   }else pay(p,price.mode,amount,b.heatCap)
   if(m.school==='swarm'){
     if(m.shadowDouble){
-      p.armDouble=true
+      p.armDouble=hasShadowGauges(b)
       p.note='本回合下一张充能的日影／月影牌：新增槽值翻倍'
       return p
     }
     const sun=sunlit(b),moon=moonlit(b)
     if(m.finish){
       p.lanterns=[]
-      if(sun){setGauge(p,'sun',0);p.lanterns.push('hot')}
-      if(moon){setGauge(p,'moon',0);p.lanterns.push('cold')}
+      if(payable(b,'sun')){setGauge(p,'sun',0);p.lanterns.push('hot')}
+      if(payable(b,'moon')){setGauge(p,'moon',0);p.lanterns.push('cold')}
       p.note=p.lanterns.map(side=>side==='hot'?'热切5张':'冷切5张').join(' · ')
     }else{
       const hits=m.chase?b.lastHits?.[b.enemies[b.enemyIndex].instanceId]||0:m.hits||1
@@ -223,7 +242,7 @@ export function planHeat(b,m,price,amount,pick,attack){
   }
   if(m.school!=='twilight'||pick?.fizzle)return p
   if(m.dawn||m.eclipse||m.obsidian||m.sunwheel)chargeGauge(p,'sun',price.amount)
-  if(m.dawn&&!b.sun){
+  if(m.dawn&&hasShadowGauges(b)&&!b.sun){
     chargeGauge(p,'sun',25)
     p.sunHits=2
   }
@@ -243,7 +262,7 @@ export function planHeat(b,m,price,amount,pick,attack){
     p.attackGain=Math.max(0,p.heat-b.heatCap)-Math.max(0,b.heat-b.heatCap)
     if(p.attackGain)p.detail='攻击力 +'+p.attackGain+'% 至回合结束'
   }
-  if(m.fence){
+  if(m.fence&&hasShadowGauges(b)){
     p.shieldSpend=b.block
     const points=Math.floor(b.block*100/Math.max(1,attack))
     const added=Math.max(0,Math.min(points,100-b.sun))
@@ -253,7 +272,7 @@ export function planHeat(b,m,price,amount,pick,attack){
       (p.healPercent?' · 恢复'+p.healPercent+'%最大生命值':'')
   }
   if(m.sunStrike){
-    p.storeAttack=b.sun
+    p.storeAttack=p.sun
     setGauge(p,'sun',0)
     p.note='耗尽日影 · 攻击力 +'+p.storeAttack+'%（3回合）'
   }

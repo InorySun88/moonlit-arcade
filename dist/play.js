@@ -346,7 +346,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const level=b.heat>=cap-12&&limit?'over':hot?'hot':''
     const gauge=(name,buff,n,active)=>'<span role="meter" aria-label="'+name+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+n+
       '" style="--value:'+n+'%">'+(active?buff:name)+' '+n+'</span>'
-    const shadows=b.arm==='daggers'||b.sun||b.moon?'<div class="shadowGauges">'+gauge('日影','烈日',b.sun,G.combos.sunlit(b))+gauge('月影','寒月',b.moon,G.combos.moonlit(b))+'</div>':''
+    const shadows=G.combos.hasShadowGauges(b)?'<div class="shadowGauges">'+gauge('日影','烈日',b.sun,b.sun===100&&G.combos.sunlit(b))+gauge('月影','寒月',b.moon,b.moon===100&&G.combos.moonlit(b))+'</div>':''
     return '<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+range+'" aria-valuenow="'+b.heat+'" '+
       'aria-valuetext="'+b.heat+'%，上限'+cap+'%，已排热'+b.heatUsed+'%，可用'+free+'%">'+
       '<div><span>'+(b.heat>=cap&&limit?'过热':hot?'高热<em> +20%</em>':'热量')+'</span><b>'+b.heat+'%<small> / '+cap+'%</small></b></div>'+

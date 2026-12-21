@@ -3,7 +3,7 @@ import {arsenal} from './rules/arsenal.js'
 import {resonance,accent} from './rules/resonance.js'
 import {ignition,venting,planLotus,castLotus,finishLotus} from './rules/lotus.js'
 import {mirror} from './rules/mirror.js'
-import {fee,planHeat,finishTypes,sunlit,moonlit,sunAttack} from './rules/sun.js'
+import {fee,planHeat,finishTypes,sunlit,moonlit,sunAttack,hasShadowGauges,gaugeLock} from './rules/sun.js'
 export {disciplines,keys,families,category,finishTypes,shadow}
 const original=d=>d.origin||d.id
 const enemy=b=>b.enemies[b.enemyIndex]
@@ -70,7 +70,7 @@ export function cardRule(d,p){
 }
 export function forecast(b,d,p){
   if(p.invalid&&!p.choosing)return p.invalid
-  const lock=swarmLock(b,d.move)
+  const lock=gaugeLock(b,d.move)||swarmLock(b,d.move)
   if(lock)return lock
   if(d.move?.copy&&p.as)return '照影 · '+p.as.copiedName+'　热量 '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'%'
   if(d.mantle)return '化身 · 热量 '+b.heat+'% → 0% · 补正回满'
@@ -108,6 +108,8 @@ function clearChain(b){
 }
 function endRound(b){
   b.sunTurn=b.moonTurn=null
+  // A declared counter keeps its buffs through the reaction, not the next player turn.
+  if(!b.isshin)b.obsidian=0
   b.shadowDouble=false
   if(b.sunAttack?.until<=b.turn)delete b.sunAttack
 }
@@ -145,7 +147,7 @@ function startRound(s,opening=false){
 }
 function payment(s,d){
   const b=s.battle,m=d.move
-  const percent=m?.blood?4:m?.school==='lotus'&&m.power&&b.heat>=b.heatCap&&!moonlit(b)&&!venting(b,d)?m.heat:0
+  const percent=m?.blood?4:m?.school==='lotus'&&m.power&&b.heat>=b.heatCap&&!venting(b,d)?m.heat:0
   return percent?{...G.lifePayment(s,Math.ceil(G.actorMax(s)*percent/100)),percent}:null
 }
 function swarmLock(b,m){
@@ -163,11 +165,7 @@ function reason(s,d){
   if(!d||!d.move&&!d.link)return '这张牌不在当前武器牌组中'
   const m=d.move
   if(m?.fence&&!b.block)return '没有可转换的护盾'
-  if((m?.sunStrike||m?.chilian)&&!b.sun)return '日影槽为空'
-  if(m?.metric==='over'&&!b.sun&&!b.heat)return '需要热量或日影'
-  if(m?.metric==='moon'&&!b.moon&&!b.heat)return '需要热量或月影'
-  if(m?.drop&&!b.moon)return '月影槽为空'
-  const why=swarmLock(b,m)||mirror.reason(s,d)
+  const why=gaugeLock(b,m)||swarmLock(b,m)||mirror.reason(s,d)
   if(why)return why
   const vent=venting(b,d),pay=payment(s,d),price=m&&fee(b,d)
   if(price?.mode==='solar'&&b.heat>=500&&!m.tide)return '热量已达500%，无法以烈日升温'
@@ -248,7 +246,7 @@ function planMove(s,d,skill,pick,i){
     const link=skill.link
     p.fizzle=pick.fizzle||link&&(!arsenal.targets(b,link).length||link.water&&b.waterTurn===b.turn)||
       skill.move?.pass&&!arsenal.targets(b,{}).length||skill.move?.reflect&&!!enemy(b).reflectionOf||skill.mantle&&b.soulSpent||
-      skill.move?.chilian&&!b.sun||skill.move?.drop&&!b.moon||!!swarmLock(b,skill.move)
+      !!gaugeLock(b,skill.move)||!!swarmLock(b,skill.move)
     p.price=fee(b,d)
     p.delta=p.price.mode==='cool'?-m.heat:m.heat
     p.heat=p.delta<0?Math.max(b.heatUsed,b.heat+p.delta):Math.min(b.heatCap,b.heat+p.delta)
@@ -444,7 +442,7 @@ function sleeve(s,parent,batch){
         pick=mirror.selection(s,d,[uid])
       }
     }
-    const fizzle=!!(pick.reason||m.drop&&!b.moon||m.power&&!enemy(b).hp)
+    const fizzle=!!(pick.reason||gaugeLock(b,m)||m.power&&!enemy(b).hp)
     const p=planMove(s,d,d,{...pick,source:d,sleeve:true,fizzle})
     p.batch=batch
     const ctx={card:d,source:'player',damage:0,fromSleeve:true}
@@ -462,8 +460,10 @@ function sleeve(s,parent,batch){
     parent.damage+=ctx.damage
     b.chainCard=id
   }
-  b.moon=0
-  b.moonTurn=null
+  if(hasShadowGauges(b)){
+    if(b.moon===100)b.moonTurn=null
+    b.moon=0
+  }
   b.resolvingCard=parent.card.id
   note(b,'sleeve-end','盈袖 · 清空月影',{order})
 }
@@ -754,8 +754,6 @@ function hint(s,auto=false){
     if(reason(s,d))continue
     const m=d.move
     if(d.mantle)return i
-    // At the cooling floor two 回环 attacks can retrieve each other forever in a practice demo.
-    if(moonlit(b)&&b.played[original(d)]&&resonance(b,d)?.returnCard)continue
     if(m?.blood&&s.hp<=s.maxhp*.2)continue
     if(m?.school==='lotus'){
       const pay=payment(s,d)
@@ -820,4 +818,4 @@ function count(b){
     b.tint?({gold:'金剂',red:'赤剂',blue:'蓝剂'})[b.tint]:'',b.flags?(b.flag==='blue'?'蓝旗 ':'金旗 ')+b.flags:'',
     b.star!=null?b.star?'星光 '+b.star:'星光就绪':'',b.hunt===foe.instanceId?'追踪':''].filter(Boolean).join(' · ')
 }
-export const combos=G.combos={startRound,endRound,clearChain,reason,plan,resolve,after,hint,count,resonance,overheated,heatLock,coolingRate,ignition,venting,sunlit,moonlit,sunAttack}
+export const combos=G.combos={startRound,endRound,clearChain,reason,plan,resolve,after,hint,count,resonance,overheated,heatLock,coolingRate,ignition,venting,sunlit,moonlit,sunAttack,hasShadowGauges}

@@ -1,5 +1,6 @@
 import './incarnations.js'
 import './relics.js'
+import {hasShadowGauges} from './sun.js'
 import * as chapter from '../chapter-one.js'
 import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble} from './katana-schools.js'
 
@@ -226,6 +227,8 @@ function migrateShadows(s){
 function migrate(s){
   if(!s)return
   const red=s.souls.red
+  // Old saves could bank shadows under other weapons. Never reset an active weapon on load.
+  if(s.battle?.arm&&s.battle.sun!=null&&!hasShadowGauges(s.battle))clearWeaponGauge(s.battle)
   G.forms.restore(s)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
   if(s.campaignMode===chapter.mode){
@@ -490,11 +493,17 @@ function fill(s,opening=false,style){
   if(missing>0)G.effect(s,{op:'draw',amount:missing})
   if(b.hand.length>max)G.mirror.trim(s)
 }
+// A real family change discards its native meter, never card tokens, earned buffs or shared heat.
+// Keep new native meters here; the parked piles contain physical cards, not saved weapon gauges.
+function clearWeaponGauge(b){
+  b.sun=b.moon=0
+  b.shadowDouble=false
+}
 function swap(s,d,p){
   const b=s.battle,link=d.link,options=targets(b,link)
   if(b.chapterOne)return {ok:false,reason:chapter.locked}
+  if(!options.length)return {ok:false,reason:'没有可换入的武器'}
   const from=b.arm,to=link.family||options[Math.floor(G.rng(s)*options.length)]
-  if(!to)throw Error('没有可换入的武器')
   if(link.reset){b.entered=[];b.resetUsed=true}
   const carry=G.mirror.moveHand(b,from)
   if(b.freePractice){
@@ -512,6 +521,7 @@ function swap(s,d,p){
   const fresh=!b.piles[to]
   Object.assign(b,b.piles[to]||newPile(s,to))
   delete b.piles[to]
+  clearWeaponGauge(b)
   b.arm=to;b.entered.push(to);b.swaps++;b.localStrikes=0;b.entry=true
   b.weapons=[...new Set([...b.weapons,to])]
   if(link.pass)b.passSwaps=(b.passSwaps||0)+1

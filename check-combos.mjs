@@ -764,8 +764,8 @@ for(const key of [...schools,...keys]){
           else attacks++
         }else if(d.move?.finish==='lanterns'){
           const events=b.events.slice(n),order=events.find(e=>e.type==='lanterns').order
-          assert.equal(order.length,5*((bright)+(cold)))
-          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,bright?0:sun,cold?0:moon])
+          assert.equal(order.length,5*(Number(bright&&sun===100)+Number(cold&&moon===100)))
+          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,bright&&sun===100?0:sun,cold&&moon===100?0:moon])
           finished=events.some(e=>e.type==='damage'&&order.includes(e.skillOrigin)&&e.final>0)
         }else if(d.move?.power){
           const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
@@ -776,19 +776,19 @@ for(const key of [...schools,...keys]){
           }else if(d.move.finish){
             if(b.turn!==round)assert(b.events.slice(n).some(e=>e.type==='boss-phase'),'only a boss transition may take the turn')
             else if(d.move.finish==='use'&&!changed){
-              const solar=bright||d.move.sea&&sun+(doubling?40:20)>=100
-              const reserved=bright?used:solar?Math.min(heat,used+20):heat
+              const solar=d.family==='daggers'&&bright||d.move.sea&&sun+(doubling?40:20)>=100
+              const reserved=d.family==='daggers'&&bright?used:solar?Math.min(heat,used+20):heat
               assert.deepEqual([b.heat,b.heatUsed],[solar?Math.max(500,heat):heat,reserved],d.name)
             }else if((vent||d.move.shatter)&&!changed){
               const cost=vent?d.move.heat:d.move.use
-              assert.deepEqual([b.heat,b.heatUsed],bright?[Math.min(500,heat+cost),used]:[heat,used+cost],d.name)
+              assert.deepEqual([b.heat,b.heatUsed],d.family==='daggers'&&bright?[Math.min(500,heat+cost),used]:[heat,used+cost],d.name)
             }else if(d.move.ignition){
               const casts=b.events.slice(n).filter(e=>e.type==='skill-impact'&&e.skillId===d.id).length
-              assert.equal(b.heat,cold?Math.max(used,heat-100*casts):heat+100*casts)
+              assert.equal(b.heat,heat+100*casts)
               assert.equal(b.heatUsed,used)
             }else{
               const fixed=d.move.finish==='fixed'
-              const expected=cold?(fixed?Math.max(used,heat-100):used):fixed?Math.min(cap,heat+100):cap
+              const expected=d.family==='daggers'&&cold?(fixed?Math.max(used,heat-100):used):fixed?Math.min(cap,heat+100):cap
               assert.deepEqual([b.heat,b.heatUsed],[expected,used],d.name)
             }
             if(d.move.sea&&b.turn===round)assert.equal(b.sun,Math.min(100,sun+(doubling?40:20)))

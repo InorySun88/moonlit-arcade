@@ -2,6 +2,8 @@ import {catalog,flowBlade} from './rpg.js'
 import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget} from './outer-wall-plan.js'
 
+import {showFriendship} from './friendship-dialog.js'
+
 const art='./art/awakening/'
 const icon=id=>'<svg><use href="#'+id+'"/></svg>'
 const number=n=>String(n).padStart(2,'0')
@@ -196,6 +198,8 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
   dialog.oncancel=e=>{e.preventDefault();if(first||screen==='choices')leave();else menu()}
   chat.onclick=()=>{draw(0,'chat');back.focus()}
   tutorial.onclick=()=>{draw(0,'lesson');next.focus()}
+  const oath=q('.friendship')
+  oath.onclick=()=>showFriendship(trip,'fujino',txt)
   skip.onclick=leave
   back.onclick=previous
   next.onclick=advance
@@ -206,7 +210,8 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
     if(screen==='choices'&&e.code.startsWith('Arrow')){
       e.preventDefault()
       e.stopPropagation()
-      if(!e.repeat)(e.code==='ArrowDown'||e.code==='ArrowRight'?tutorial:chat).focus()
+      const options=[chat,tutorial,oath],step=e.code==='ArrowDown'||e.code==='ArrowRight'?1:-1
+      if(!e.repeat)options[(options.indexOf(document.activeElement)+step+options.length)%options.length].focus()
       return
     }
     if(e.code==='ArrowRight'||e.code==='ArrowLeft'){
@@ -222,6 +227,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
     story=first?dialogue(txt):[]
     chat.querySelector('span').textContent=txt('Chat','闲聊')
     tutorial.querySelector('span').textContent=txt('Tutorial','新手引导')
+    oath.querySelector('span').textContent=txt('Lion oath','狮纹之誓 · 好感')
     skip.querySelector('use').setAttribute('href',first?'#skipSong':'#close')
     guide=lessons(txt,touch,first,trip.state.campaignMode==='challenge')
     topics.setAttribute('aria-label',txt('Tutorial topics','教程章节'))

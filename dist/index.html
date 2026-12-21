@@ -178,6 +178,7 @@
   <div class="talkChoices" hidden>
     <button class="chat"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a9 8 0 0 1-12 7.5L4 21l1-5A9 8 0 1 1 21 11Z M8 9h8m-8 4h5"/></svg><span></span></button>
     <button class="tutorial"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span></span></button>
+    <button class="friendship"><svg aria-hidden="true"><use href="#lamp"/></svg><span>狮纹之誓 · 好感</span></button>
   </div>
   <div class="lesson" hidden>
     <div class="lessonArt" aria-hidden="true"></div>
@@ -195,6 +196,13 @@
       <button class="advance" autofocus><span></span><i></i></button>
     </div>
   </div>
+</dialog>
+<dialog id="friendship" aria-labelledby="friendshipTitle">
+  <header><small class="bondRank"></small><h2 id="friendshipTitle"></h2></header>
+  <ol class="bondList"></ol>
+  <p class="bondHand"></p><p class="bondClue"></p><p class="bondNote"></p>
+  <p role="status"></p>
+  <footer><button class="bondBack"></button><button class="bondOffer"></button></footer>
 </dialog>
 <dialog id="satchel" aria-label="装备与卡组" lang="zh"></dialog>
 <dialog id="mirrorChoice" aria-labelledby="mirrorTitle" lang="zh">

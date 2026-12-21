@@ -70,7 +70,7 @@ function weaponPool(s){
  // Earlier journeys can already own the cards without ever finding the equipment.
  const prior=data.route.filter((type,i)=>i&&!owned.includes(type)&&s.souls.red[data.bases[EquipmentDesigns.weapons[type]]]&&
   Object.keys(s.visited).some(k=>k.startsWith(i+':')&&s.visited[k]));
- return owned.concat(prior);
+ return owned.concat(prior).filter(type=>!hooks.friendshipLock?.(s,type));
 }
 function makeGear(s,zone,slot,quality,weaponType,designId){
  zone=areaTier(zone);
@@ -179,7 +179,7 @@ function bakeBattle(s,d,cardOverrides){
 }
 
 function awardXP(s,amount){s.xp+=amount;let levels=0;while(s.lv<99&&s.xp>=xpThreshold(s.lv+1)){s.lv++;levels++;}if(levels){syncStats(s);log(s,`★ 升至 Lv.${s.lv}。`);}return levels;}
-function giveGear(s,g){if(!g||s.zone===0&&g.weaponType&&g.weaponType!=='刀'||hooks.chapterGearAllowed?.(s,g)===false)return;g=hooks.chapterGear?.(s,g)??g;if(s.items.length>=gearCapacity){s.materials+=2;log(s,'装备仓库已满，掉落转为2份魂晶。');return;}s.items.push(g);s.metrics.gear++;
+function giveGear(s,g){if(!g||s.zone===0&&g.weaponType&&g.weaponType!=='刀'&&!hooks.friendshipHomeGift?.(s,g)||hooks.chapterGearAllowed?.(s,g)===false)return;g=hooks.chapterGear?.(s,g)??g;if(s.items.length>=gearCapacity){s.materials+=2;log(s,'装备仓库已满，掉落转为2份魂晶。');return;}s.items.push(g);s.metrics.gear++;
  // Only a successfully stored instance produces a durable display receipt.
  s.cardRewards??=[];s.nextCardRewardId??=1;
  s.cardRewards.push({receiptId:s.nextCardRewardId++,id:g.uid,kind:'equipment',name:g.name,amount:1,quality:g.quality,slot:g.slot,art:g.art||null,gear:JSON.parse(JSON.stringify(g)),gearStats:gearStats(g)});
@@ -232,7 +232,7 @@ function base_endTurn(s){const b=s.battle;if(!b)return fail('尚未开战');b.di
 function rest(s){if(s.battle)return fail('战斗中不能休息');if(!s.safe)return fail('需在入口或休息室休息');syncStats(s);s.hp=s.maxhp;log(s,'营地休息，生命恢复。');return ok();}
 function base_setDeck(s,id,delta){if(s.battle)return fail('战斗中不可修改牌组');const d=RED[id];if(!d)return fail('未知战斗卡');if(![-1,1].includes(delta))return fail('无效数量');const count=s.deck.filter(c=>c===id).length;const sameName=s.deck.filter(c=>RED[c]?.name===d.name).length;if(delta>0){if(s.deck.length>=30)return fail('普通牌组最多30张');if(sameName>=Rules.deckCopyLimit(d))return fail('同名卡跨稀有度合计最多'+Rules.deckCopyLimit(d)+'张');if(count>=(s.souls.red[id]||0))return fail('拥有副本不足');s.deck.push(id);}else{if(s.deck.length<=20)return fail('牌组至少保留20张');const i=s.deck.indexOf(id);if(i<0)return fail('牌组中没有这张牌');s.deck.splice(i,1);}return ok();}
 function toggleSoul(s,id){if(s.battle)return fail('战斗中不可调整魂槽');const d=SOULS[id];if(!d||!s.souls[d.type][id])return fail('尚未获得');const slots=d.type==='blue'?s.blueSlots:d.type==='yellow'?s.yellowSlots:null;if(!slots)return fail('该魂不使用此槽位');const i=slots.indexOf(id);if(i>=0)slots.splice(i,1);else{if(slots.length>=(d.type==='blue'?2:3))return fail('魂槽已满，请先卸下其他魂');slots.push(id);}syncStats(s);return ok();}
-function equip(s,uid){if(s.battle)return fail('战斗中不可更换装备');const g=s.items.find(g=>g.uid===uid);if(!g)return fail('装备不存在');if(hooks.chapterGearAllowed?.(s,g)===false)return fail('外墙仅限太刀');if(s.lv<g.levelRequired)return fail('等级不足');s.equipment[g.slot]=uid;syncStats(s);return ok();}
+function equip(s,uid){if(s.battle)return fail('战斗中不可更换装备');const g=s.items.find(g=>g.uid===uid);if(!g)return fail('装备不存在');if(hooks.chapterGearAllowed?.(s,g)===false)return fail(hooks.friendshipLock?.(s,g.weaponType)||'外墙仅限太刀');if(s.lv<g.levelRequired)return fail('等级不足');s.equipment[g.slot]=uid;syncStats(s);return ok();}
 function unequip(s,slot){if(s.battle)return fail('战斗中不可更换装备');if(!SLOT_NAMES[slot])return fail('未知装备位置');if(slot==='weapon'&&hooks.chapterGearAllowed?.(s,{slot})===false)return fail('外墙必须装备太刀');delete s.equipment[slot];syncStats(s);return ok();}
 function upgrade(s,uid){if(s.battle||!s.safe)return fail('需在入口或休息室强化');const g=s.items.find(g=>g.uid===uid);if(!g)return fail('装备不存在');if(g.upgrade>=5)return fail('强化已达+5');const gold=30*(g.tier+1)*(g.upgrade+1),materials=1+Math.floor(g.upgrade/2);if(s.gold<gold||s.materials<materials)return fail(`需要${gold} G与${materials}份魂晶`);s.gold-=gold;s.materials-=materials;g.upgrade++;syncStats(s);log(s,`${g.name}强化至+${g.upgrade}。`);return ok();}
 function salvage(s,uid){if(s.battle)return fail('战斗中不可分解');if(Object.values(s.equipment).includes(uid))return fail('请先卸下或更换正在穿戴的装备');const i=s.items.findIndex(g=>g.uid===uid);if(i<0)return fail('装备不存在');const g=s.items.splice(i,1)[0];const gain={common:1,uncommon:2,rare:3,epic:5}[g.quality];s.materials+=gain;s.gold+=5*(g.tier+1);log(s,`分解${g.name}，获得${gain}份魂晶。`);if(s.items.length===gearCapacity-1)hooks.gearSpace?.(s);return ok();}

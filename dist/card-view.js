@@ -1,4 +1,5 @@
 import {emblems,benefit} from './rules/resonance.js'
+import {lessonSource} from './friendships.js'
 import {sigils} from './sigils.js'
 import {G,catalog,actual} from './rpg.js'
 import {disciplines} from './combos.js'
@@ -50,8 +51,9 @@ export function cardTone(c){
 export function cardSource(id){
   if(id===sunStrike||id===shadowDouble)return '<p class="origin">收藏直接解锁</p>'
   const sources=G.relics.sources[id]
-  return sources?'<details class="origin"><summary>熟练度来源</summary>'+sources.map(key=>{
+  const lesson=lessonSource(id),oath=lesson?'<p class="origin">誓约传授：'+html(lesson)+'</p>':''
+  return oath+(sources?'<details class="origin"><summary>熟练度来源</summary>'+sources.map(key=>{
     const t=catalog.equipment[key]
     return html(t.name)+' · '+(t.mastery.shifts.indexOf(id)+1)+'阶'
-  }).join('<br>')+'</details>':''
+  }).join('<br>')+'</details>':'')
 }

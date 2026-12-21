@@ -10,7 +10,8 @@ import {connectTower} from './avenue-plan.js'
 import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
 import {votiveAt} from './votive.js'
-import {birth,postGuards,operateWall,crossed} from './outer-wall-plan.js'
+import {collectSeals,offerSeal} from './friendships.js'
+import {birth,postGuards,operateWall,crossed,fujinoPost} from './outer-wall-plan.js'
 import {regions,upperGalleries,chapelStart} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
@@ -935,12 +936,21 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const cards=settle()
     if(chapterChest(s,r,cell,res.event))cards.push(...settle())
     const loot=collect(prior,cards)
+    const seals=collectSeals(s)
+    if(seals.length)loot.seals=seals
     if(X.pending(s,r)){
       if(!wakePost(r,X.pending(s,r)))return fight()
       save();return {ok:true,fieldPost:location}
     }
     save()
     return {ok:true,loot,event:res.event}
+  }
+  function offer(npc,expectedRank){
+    if(npc!=='fujino'||!ready||blocked||awakening||receipt||s.battle||s.gameOver||s.zone!==0||
+      s.node!==fujinoPost(map,s).id||W.presentation(s)||X.pending(s,current()))return {ok:false,reason:'away'}
+    const res=offerSeal(s,npc,expectedRank)
+    if(res.ok){settle();save()}
+    return res
   }
   function dispatch(a){
     const b=s.battle,n=b?.events?.length||0,prev=before()
@@ -983,5 +993,5 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
-    get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,checkArrival,prompt,bossReason,interact,dispatch,leave}
+    get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
 }

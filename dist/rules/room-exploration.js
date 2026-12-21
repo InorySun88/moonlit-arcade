@@ -90,6 +90,8 @@ function inspect(s,room,{automatic=false,roaming=false}={}){
   p.events[p.position]??={kind,status:'unopened',position:p.position};
   return yes({position:p.position});
  }
+ // Do not consume a fixed greatsword vault (or its other rewards) before the oath.
+ if(kind==='room-treasure'&&G.friendships?.typeAllowed(s,G.getContent().equipment[room.vault]?.weaponType)===false)return no(G.friendships.lockText);
  const event=p.events[p.position]={kind,status:kind==='encounter'?'pending':'done',position:p.position};
  reward(s,room,p,event);p.last={...event};
  if(chest||kind==='inscription'||kind==='altar')G.world?.presentGenerated(s,event);

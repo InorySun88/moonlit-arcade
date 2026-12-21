@@ -131,3 +131,17 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 @media(prefers-reduced-motion:reduce){
   .storyArt img{transition:none}
 }
+
+#friendship{position:fixed;inset:0 auto 0 max(4vw,env(safe-area-inset-left) + 10px);width:min(44rem,62vw);max-height:94dvh;
+  overflow:auto;overscroll-behavior:contain;padding:clamp(14px,3dvh,26px);margin:auto 0;border:1px solid #c7a66f;
+  background:linear-gradient(135deg,#26263c,#11192a 62%);color:#fff3db;font:400 clamp(13px,1.9dvh,18px)/1.45 var(--body)}
+#friendship::backdrop{background:#0709176b}
+#friendship h2{margin:0;font:500 clamp(19px,3.8dvh,32px) var(--display)}
+#friendship small,.bondHand,#friendship [aria-current]{color:#fbd99d}
+#friendship ol{padding:0;margin:.65em 0;list-style:none;border-block:1px solid #c7a66f76}
+#friendship li{padding:.25em 0}#friendship p{margin:.4em 0}
+#friendship .bondNote{color:#cfcbca}#friendship [role=status]{color:#ffe0a3}
+#friendship footer{position:sticky;bottom:0;background:#161d2f;display:flex;justify-content:space-between;gap:6px}
+#friendship button{padding:.35em .85em;min-height:42px;border:1px solid #a68e70;color:inherit}
+#friendship button:disabled{opacity:.5}
+@media(max-width:580px){#friendship{inset:0;width:93vw;margin:auto}}

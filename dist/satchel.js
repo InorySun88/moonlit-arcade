@@ -49,8 +49,9 @@ function masteryLine(m){
 const title=g=>html(g.name)+(g.upgrade?' +'+g.upgrade:'')
 const counts=ids=>{const m=new Map();for(const i of ids)m.set(i,(m.get(i)||0)+1);return m}
 const label=(n,i)=>n>0?n+' × '+html(i):''
+import {covenants,status as bondStatus} from './friendships.js'
 export function gains(r){
-  const lines=[]
+  const lines=(r.seals||[]).map(npc=>html(covenants[npc].token[1]+' × 1 · 交给'+covenants[npc].npc[1]))
   if(r.xp)lines.push('经验 +'+r.xp)
   if(r.gold)lines.push(r.gold+' G')
   if(r.materials)lines.push('魂晶 × '+r.materials)
@@ -207,7 +208,11 @@ export function createSatchel(trip,refresh,train){
       const c=catalog.items?.[id]||{}
       return '<p>'+html(c.name||id)+' × '+n+'　'+html(c.description||'')+' '+(c.consumable?action('useItem '+id,'使用'):'')+'</p>'
     }).join('')
-    const items='<h3>随身物品</h3><p>回复药 × '+s.potions+'　'+action('potion','使用','',s.hp>=s.maxhp?'生命已满':!s.potions?'没有回复药':'')+'</p>'+contents
+    const seals=Object.entries(covenants).map(([npc,def])=>{
+      const {held,rank}=bondStatus(s,npc)
+      return held||rank?'<p>'+html(def.token[1])+' × '+held+'　'+html(def.npc[1])+' · 好感 '+rank+'/'+def.ranks.length+'</p>':''
+    }).join('')
+    const items='<h3>随身物品</h3><p>回复药 × '+s.potions+'　'+action('potion','使用','',s.hp>=s.maxhp?'生命已满':!s.potions?'没有回复药':'')+'</p>'+seals+contents
     const resources=[...s.relics,...Object.entries(s.fragments).map(([k,n])=>catalog.monsters[k]?.name+'碎片 × '+n)]
     const bonus=[]
     for(const [k,v] of Object.entries(s.souls))if(k!=='red')for(const [id,n] of Object.entries(v))if(n>0&&catalog.cards[id]){

@@ -1070,6 +1070,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     else return
     save()
   }
+  function resumeCheckpoint(){
+    map=area(s.zone)
+    restoreGates(s)
+    place={...checkpoint}
+    receipt=location=armed=null;alertAt=null;closing=false
+    settle()
+  }
   function dispatch(a){
     if(!ready||blocked)return {ok:false,reason:'请先进入游戏'}
     const b=s.battle,n=b?.events?.length||0,prev=before()
@@ -1077,6 +1084,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(lesson&&lesson.phase!=='player')return {ok:false,reason:'请先听完藤乃的指引。'}
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
+    // Rules restore the character. Keep the 3D position and door state in
+    // sync before the first autosave, even if the next action is a reload.
+    if(a.type==='newCycle'||a.type==='loadCheckpoint'){
+      if(a.type==='newCycle')checkpoint={...birth}
+      resumeCheckpoint()
+      save()
+      return {ok:true,events:[]}
+    }
     const events=(b?.events||[]).slice(n)
     if(b&&s.battle===b){
       if(a.type==='selectEnemy')b.focusId=b.enemies[b.enemyIndex].instanceId
@@ -1103,10 +1118,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(!ready||blocked||['lastHit','farewell'].includes(s.openingLesson?.phase))return place
     if(s.gameOver){
       requireOK(G.loadCheckpoint(s))
-      restoreGates(s)
-      map=area(s.zone)
-      settle()
-      place={...checkpoint}
+      resumeCheckpoint()
     }
     if(receipt?.altarPromise&&receipt.outcome==='win')s.altarPromise={page:0}
     receipt=null;location=null;save()

@@ -83,9 +83,15 @@ if(group==='all-cards'||group==='challenge'){
   assert(battle.ok&&s.battle);G.defeat(s);assert(s.gameOver);j.leave();assert(!s.gameOver)
   assert.equal(s.node,18);assert.equal(crystal(s),after);assert.equal(pray(t(18)).crystals,0)
   // Isolated NG+ eligibility boundary: no replay of the full endgame is needed.
-  s.demoComplete=true;assert(G.newCycle(s).ok);assert.equal(s.ngPlus,2)
+  s.demoComplete=true;assert(j.dispatch({type:'newCycle'}).ok);assert.equal(s.ngPlus,2)
+  revive()
+  assert.equal(s.node,0);assert.equal(s.checkpoint.node,0)
   assert.deepEqual(sites(s),['0:0','0:664','0:18'])
   assert.equal(pray(t(0)).crystals,0);assert.equal(s.souls.gray.gray_archive,1);assert.equal(crystal(s),after)
+  enter(t(18))
+  assert(j.dispatch({type:'loadCheckpoint'}).ok);revive()
+  assert.equal(s.node,0)
+  assert.equal(s.ngPlus,2);assert.equal(pray(t(0)).crystals,0);assert.equal(crystal(s),after)
   assert.equal(saved.get(other),'other mode must not change')
   console.log(mode+': walked to 沉钟葬堂 / 橡木岗亭 / 军营门房; +2/0/0; card on third only, no crystal from combat, ordinary rest, reload, defeat or NG+.')
 }

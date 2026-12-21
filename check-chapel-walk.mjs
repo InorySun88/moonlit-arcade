@@ -22,6 +22,8 @@ const T=await load('vendor/three')
 const {createJourney,G,saveSlot}=await load('rpg'),{buildMap}=await load('area')
 const {solidKit}=await load('geometry'),{lighting}=await load('light'),{buildCastle}=await load('castle')
 const {fieldEvents}=await load('field'),{wallDirections}=await load('outer-wall-plan')
+const bladeRank=existsSync(new URL('friendships.js',dist))?
+  1+(await load('friendships')).covenants.fujino.ranks.findIndex(r=>r.family==='greatsword'):0
 const world=JSON.parse(read('rules/world-map.json')),entry=JSON.parse(read('area.json'))
 const kit=solidKit(JSON.parse(read('sculta.json')))
 // Only the two HUD text lookups and textures are stubs.
@@ -181,6 +183,11 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
     for(const seal of [j.map.curtain.royal,j.map.curtain.outer]){
       reach(seal.trigger);assert(j.interact().cut&&seal.open)
     }
+    if(bladeRank===5)for(const [id,n] of [[50,7],[55,1]]){
+      reach(zone(id).cells.find(t=>t.cell===n))
+      assert(j.interact().loot.seals.includes('fujino'))
+      equip()
+    }
   }
   const {clock}=j.map.curtain
   reach(clock.trigger);assert(j.interact().cut&&clock.open)
@@ -200,10 +207,10 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
     fight()
     assert(s.bosses['0:43']&&s.chapterOneCleared&&!events.blocks(0,z+2.87,p))
     if(j.offer){
-      // Bring the seals from 2/1 and 12/1 to Fujino before opening the greatsword vault.
+      // Bring the earned seals to Fujino before opening the greatsword vault.
       reach(j.map.curtain.tree.trigger);assert(j.interact().cut)
       reach(outer.back)
-      assert(j.offer('fujino',0).ok&&j.offer('fujino',1).ok)
+      for(let rank=0;rank<bladeRank;rank++)assert(j.offer('fujino',rank).ok)
       reach(gate.trigger)
     }else walk(gate.trigger)
   }

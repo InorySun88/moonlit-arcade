@@ -19,6 +19,8 @@ const painters=new URL('../test-district-painters.mjs',dist)
 if(existsSync(painters))await import(painters)
 const T=await load('vendor/three'),{G,createJourney}=await load('rpg'),{fieldEvents}=await load('field')
 const {cellarDirections}=await load('cellar-floor')
+const bladeRank=existsSync(new URL('friendships.js',dist))?
+  1+(await load('friendships')).covenants.fujino.ranks.findIndex(r=>r.family==='greatsword'):0
 const {buildMap,span}=await load('area'),{wallDirections,birth,crossed}=await load('outer-wall-plan')
 const {buildCastle}=await load('castle'),{solidKit}=await load('geometry'),{lighting,atmosphere}=await load('light'),{liftCar}=await load('lift')
 // Only the HUD and texture pixels are omitted. Use the game's own mount, as in bench-district-release.
@@ -344,9 +346,14 @@ function journey(mode,posternOnly=false){
     reach(wall().outer.back);assert(interact().talk==='gate'&&j.finishBarracks('gate'))
     reach(wall().breach.trigger);assert(interact().talk==='breach'&&j.finishBarracks('breach'))
   }
-  for(const gate of [wall().royal,wall().outer,wall().clock]){
+  for(const gate of [wall().royal,wall().outer]){
     reach(gate.trigger);operate(gate)
   }
+  if(challenge&&!posternOnly&&!commonOnly&&bladeRank===5)for(const [id,cell] of [[50,7],[55,1]]){
+    reach(room(id).cells.find(t=>t.cell===cell))
+    assert(check(interact()).loot.seals.includes('fujino'));pack()
+  }
+  reach(wall().clock.trigger);operate(wall().clock)
   // Try both cellar exits before the first clear on the alternate run.
   if(posternOnly&&challenge)for(const g of [wall().sluice,wall().postern]){
     reach(g.trigger)
@@ -376,10 +383,10 @@ function journey(mode,posternOnly=false){
   }
   walk(x-2.34,z+.37);walk(x-2.34,z+5.37);walk(x,z+span)
   if(challenge&&!posternOnly&&!commonOnly&&j.offer){
-    // The cellar's greatsword vault requires the two seals from the barracks.
+    // Hand in the wall chests' seals before the cellar's greatsword vault.
     reach(wall().tree.trigger);operate(wall().tree)
     reach(wall().outer.back)
-    for(const rank of [0,1]){
+    for(let rank=0;rank<bladeRank;rank++){
       check(j.offer('fujino',rank))
       tape?.push(['offer',s.zone,s.node,rank])
     }

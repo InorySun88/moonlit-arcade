@@ -35,12 +35,12 @@ function unlock(j){
   s.zone=0
   if(challenge){
     const visit=t=>j.enter({x:t.x,y:t.h,z:t.z},0)
-    for(const room of [2,12]){
-      visit(j.map.zones.get(room).cells.find(t=>t.cell===1))
+    for(const [room,cell] of [[2,1],[2,2],[12,1],[50,7],[55,1]]){
+      visit(j.map.zones.get(room).cells.find(t=>t.cell===cell))
       assert.deepEqual(ok(j.interact()).loot.seals,['fujino'])
     }
-    visit(fujinoPost(j.map,s));ok(j.offer('fujino',0));ok(j.offer('fujino',1))
-    const blade=s.items.find(g=>g.templateId==='relic_greatsword_1')
+    visit(fujinoPost(j.map,s));for(let rank=0;rank<5;rank++)ok(j.offer('fujino',rank))
+    const blade=s.items.find(g=>g.templateId==='weapon_greatsword')
     assert(blade);ok(G.dispatch(s,{type:'equip',uid:blade.uid}))
   }
 }

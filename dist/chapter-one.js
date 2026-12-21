@@ -1,6 +1,6 @@
 import {G, catalog, cards, disciplines} from './rules/katana-schools.js'
 
-import {cardAllowed as oathCard,familyAllowed,typeAllowed} from './friendships.js'
+import {cardAllowed as oathCard,familyAllowed,typeAllowed,gearAllowed,covenants} from './friendships.js'
 
 // Chapter 1 is the Outer Wall, ending at the main lord's battle, not the
 // optional Peony Court. Never infer completion from floor travel or level.
@@ -14,7 +14,7 @@ export const starter=[
 ]
 export const switchCard=d=>!!(d?.link||d?.move?.pass||d?.tags?.includes('switch'))
 export const cardAllowed=(s,d)=>(!active(s)||!switchCard(d))&&oathCard(s,d)
-export const weaponAllowed=(s,g)=>g.slot!=='weapon'||(!active(s)||g.weaponType==='刀')&&typeAllowed(s,g.weaponType)
+export const weaponAllowed=(s,g)=>g.slot!=='weapon'||(!active(s)||g.weaponType==='刀')&&typeAllowed(s,g.weaponType)&&gearAllowed(s,g)
 
 // The first five are existing fixed chest event IDs/cells. The last two
 // are existing standard room chests. Packs are awarded on successful opening,
@@ -79,7 +79,7 @@ function win(s){
 }
 // Later weapons retain the native model of an immediately usable starting deck,
 // but only upon receiving that weapon family. No global All Cards import.
-function equipFamily(s,k){
+function equipFamily(s,k,recipe){
   if(s.campaignMode!==mode||active(s)||!familyAllowed(s,k)||k==='katana'||s.loadouts[k]?.length)return
   const styles=Object.values(disciplines).filter(d=>d.family===k)
   if(!styles.length)return
@@ -90,7 +90,9 @@ function equipFamily(s,k){
   const ids=k==='daggers'?[disciplines.twilight.cards[0],disciplines.sleight.cards[0],disciplines.swarm.cards.at(-1),
     disciplines.twilight.cards[5],disciplines.sleight.cards[1],disciplines.swarm.cards[0],disciplines.twilight.cards[2]]:
     styles.flatMap(style=>style.cards.filter(id=>!cards[id].move.finish)).slice(0,7)
-  const deck=Array.from({length:20},(_,i)=>ids[i%ids.length])
+  // An NPC teaches their own configured introduction. Other equipment uses
+  // the original campaign recipe; an existing custom deck is never replaced.
+  const deck=recipe?recipe.slice():Array.from({length:20},(_,i)=>ids[i%ids.length])
   for(const id of new Set(deck)){
     const amount=deck.filter(k=>k===id).length-(s.souls.red[id]||0)
     if(amount>0)G.grantCard(s,id,amount,{type:'chapter_weapon',label:styles[0].name})
@@ -101,8 +103,10 @@ function equipFamily(s,k){
     if(!s.souls.red[id])G.grantCard(s,id,1,source)
 }
 function awardFamily(s,g){
-  if(g?.weaponType&&g.weaponType!=='刀'&&!g.loan)
-    equipFamily(s,Object.keys(catalog.arsenal.groups).find(k=>catalog.arsenal.groups[k][0]===g.weaponType))
+  if(!g?.weaponType||g.weaponType==='刀'||g.loan)return
+  const k=Object.keys(catalog.arsenal.groups).find(k=>catalog.arsenal.groups[k][0]===g.weaponType)
+  const gift=covenants[g.covenantGift]?.starter
+  equipFamily(s,k,gift?.weapon===g.templateId?gift.deck:undefined)
 }
 G.chapterOne={active,blocksZone,cardAllowed,weaponAllowed,improveGear,fixedTreasure,equipFamily,awardFamily}
 Object.assign(G._hooks,{chapterCardAllowed:cardAllowed,chapterGearAllowed:weaponAllowed,chapterGear:improveGear})

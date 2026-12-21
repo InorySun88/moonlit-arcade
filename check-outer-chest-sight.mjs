@@ -2,7 +2,7 @@
 // scene as the walk view. No use of playtest saves, remote assets or real storage.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {buildMap,span} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
@@ -12,10 +12,7 @@ import {outerChestSpot} from './dist/outer-chests.js'
 import {outerChestViews} from './dist/outer-chest-view.js'
 
 const read=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
-const context=vm.createContext({console,structuredClone})
-for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
-  vm.runInContext(read(src),context,{filename:src})
-globalThis.SoulGame=context.SoulGame
+loadTestRules(read)
 globalThis.document={querySelector:()=>null}
 const {createJourney}=await import('./dist/rpg.js'),{fieldEvents}=await import('./dist/field.js')
 const world=JSON.parse(read('rules/world-map.json')),kit=solidKit(JSON.parse(read('sculta.json')))

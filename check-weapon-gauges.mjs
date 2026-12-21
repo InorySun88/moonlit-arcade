@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
+import {fujinoPost} from './dist/outer-wall-plan.js'
 const text=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(text)
 const {G,catalog,createJourney,saveSlot}=await import('./dist/rpg.js')
@@ -22,14 +23,26 @@ const castId=(s,id,choice)=>ok(cast(s,give(s,id),choice))
 const plan=(s,uid)=>G.combos.plan(s,G.definition(s,uid),s.battle.hand.indexOf(uid))
 const store=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}}
 const journey=(mode,storage)=>createJourney(world,map,storage,221,mode)
-function unlock(s){
-  // Chapter fixture after the real Outer Wall lord marker. Award each later family via the gear path.
+function unlock(j){
+  const s=j.state,challenge=s.campaignMode==='challenge'
+  // Post-lord fixture; award later families through their usual gear path,
+  // except Challenge Greatsword, earned in person from Fujino.
   s.lv=99;s.bosses['0:43']=true;A.chapter.win(s);s.zone=1
-  for(const f of families.filter(f=>f!=='katana')){
+  for(const f of families.filter(f=>f!=='katana'&&(!challenge||f!=='greatsword'))){
     const type=catalog.arsenal.groups[f][0], gear=G.makeGear(s,1,'weapon','common',type,G.gearTemplate(1,'weapon',type).id)
     G.giveGear(s,gear);ok(G.dispatch(s,{type:'equip',uid:gear.uid}))
   }
   s.zone=0
+  if(challenge){
+    const visit=t=>j.enter({x:t.x,y:t.h,z:t.z},0)
+    for(const room of [2,12]){
+      visit(j.map.zones.get(room).cells.find(t=>t.cell===1))
+      assert.deepEqual(ok(j.interact()).loot.seals,['fujino'])
+    }
+    visit(fujinoPost(j.map,s));ok(j.offer('fujino',0));ok(j.offer('fujino',1))
+    const blade=s.items.find(g=>g.templateId==='relic_greatsword_1')
+    assert(blade);ok(G.dispatch(s,{type:'equip',uid:blade.uid}))
+  }
 }
 function start(s,f){
   ok(G.dispatch(s,{type:'armWeapon',family:f}))
@@ -48,7 +61,7 @@ for(const mode of modes){
     assert(!A.swap(locked,{link:{family:'daggers'}},{}).ok)
     assert.equal(locked.rng,rng);assert.equal(b.arm,'katana')
   }
-  unlock(j.state)
+  unlock(j)
   const base=clone(j.state)
   for(const from of families)for(const to of families){
     if(from===to)continue
@@ -93,7 +106,7 @@ for(const mode of modes){
 // Katana plugs into the same actual swap without treating its earned
 // round cap as a meter. Save an active, naturally earned rank in both modes.
 for(const mode of modes){
-  const storage=store(),j=journey(mode,storage);j.begin();unlock(j.state)
+  const storage=store(),j=journey(mode,storage);j.begin();unlock(j)
   const s=j.state,b=start(s,'katana')
   for(let n=0;n<6&&b.bladeGauge<100;n++)castId(s,'katana_basic')
   assert.equal(b.bladeGauge,100)
@@ -124,7 +137,7 @@ for(const mode of modes){
   assert.equal(restored.state.battle.bladeCap,0)
 }
 console.log('Katana gauge: same-family refusal and battle save, genuine hot swaps, inactive legacy load, and earned cap expiry in both modes passed.')
-const seed=journey('all-cards',store());seed.begin();unlock(seed.state)
+const seed=journey('all-cards',store());seed.begin();unlock(seed)
 function battle(f='daggers'){const s=clone(seed.state);start(s,f);return s}
 for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_reset','link_mirror_water','katana_mirror_pass']){
   const s=battle(),b=s.battle

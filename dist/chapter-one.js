@@ -1,5 +1,7 @@
 import {G, catalog, cards, disciplines} from './rules/katana-schools.js'
 
+import {cardAllowed as oathCard,familyAllowed,typeAllowed} from './friendships.js'
+
 // Chapter 1 is the Outer Wall, ending at the main lord's battle, not the
 // optional Peony Court. Never infer completion from floor travel or level.
 export const mode='challenge',boss='0:43'
@@ -11,8 +13,8 @@ export const starter=[
   ...Array(14).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat')
 ]
 export const switchCard=d=>!!(d?.link||d?.move?.pass||d?.tags?.includes('switch'))
-const cardAllowed=(s,d)=>!active(s)||!switchCard(d)
-export const weaponAllowed=(s,g)=>!active(s)||g.slot!=='weapon'||g.weaponType==='刀'
+export const cardAllowed=(s,d)=>(!active(s)||!switchCard(d))&&oathCard(s,d)
+export const weaponAllowed=(s,g)=>g.slot!=='weapon'||(!active(s)||g.weaponType==='刀')&&typeAllowed(s,g.weaponType)
 
 // The first five are existing fixed chest event IDs/cells. The last two
 // are existing standard room chests. Packs are awarded on successful opening,
@@ -64,6 +66,7 @@ function fixedTreasure(s,room){
 }
 function start(s,keys){
   s.campaignMode=mode
+  s.friendships={}
   s.souls.red={}
   for(const id of starter)s.souls.red[id]=(s.souls.red[id]||0)+1
   s.loadouts=Object.fromEntries(keys.map(k=>[k,k==='katana'?starter.slice():[]]))
@@ -77,7 +80,7 @@ function win(s){
 // Later weapons retain the native model of an immediately usable starting deck,
 // but only upon receiving that weapon family. No global All Cards import.
 function equipFamily(s,k){
-  if(s.campaignMode!==mode||active(s)||k==='katana'||s.loadouts[k]?.length)return
+  if(s.campaignMode!==mode||active(s)||!familyAllowed(s,k)||k==='katana'||s.loadouts[k]?.length)return
   const styles=Object.values(disciplines).filter(d=>d.family===k)
   if(!styles.length)return
   // Include the first school's non-finishers, expanding to a second only

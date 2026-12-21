@@ -175,7 +175,8 @@ function swarmLock(b,m){
 function reason(s,d){
   const b=s.battle
   if(!b)return '尚未开战'
-  if(G.chapterOne.cardAllowed(s,d)===false)return '外墙尚未解锁换武'
+  if(d?.move&&!G.friendships.familyAllowed(s,d.family))return G.friendships.lockText
+  if(G.chapterOne.cardAllowed(s,d)===false)return G.friendships.cardLock(s,d)||'外墙尚未解锁换武'
   if(d?.mantle)return G.forms.reason(b,d)
   if(b.morph&&d?.aspect!==b.morph.owner||!b.morph&&d?.aspect)return '仅化身时可用'
   if(!d||!d.move&&!d.link)return '这张牌不在当前武器牌组中'

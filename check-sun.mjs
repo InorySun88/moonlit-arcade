@@ -55,14 +55,32 @@ export function checkSun(ctx){
     assert(G.playCard(q.s,find(names['映轮'])).ok);assert(G.combos.sunlit(q.b)&&G.combos.moonlit(q.b))
     assert(G.playCard(q.s,find('link_random_hot')).ok);assert.notEqual(q.b.arm,'daggers');assert.deepEqual([q.b.sun,q.b.moon,q.b.sunTurn,q.b.moonTurn,q.b.shadowDouble],[0,0,q.b.turn,q.b.turn,false])
   }
+  function challengeDuel(){
+    const A=G.arsenal,s=G.newGame(71,A.chapter.mode),type=G.getContent().arsenal.groups.daggers[0]
+    s.bosses[A.chapter.boss]=true;A.chapter.win(s);s.zone=1
+    const gear=G.makeGear(s,1,'weapon','common',type,G.gearTemplate(1,'weapon',type).id)
+    s.lv=gear.levelRequired;G.giveGear(s,gear);assert(A.arm(s,'daggers').ok)
+    // Keep an ordinary, owned 20-card Challenge deck. The sandbox preset's
+    // Greatsword switch is not a legal card in this unlicensed save.
+    const wing=names['翼展']
+    assert(G.grantCard(s,wing).ok)
+    const deck=[...s.loadouts.daggers.slice(0,-2),wing,'link_weapon_katana']
+    assert(G.dispatch(s,{type:'weaponDeck',family:'daggers',cards:deck}).ok)
+    A.unlock(s)
+    assert(G.startBattle(s,{zone:0,node:16,type:'战斗',monsters:['court_bull','court_drake']}).ok)
+    const b=s.battle
+    Object.assign(b,{sun:75,moon:75})
+    b.draw.push(...b.hand.splice(0))
+    const hand=[names['双曙'],wing].map(id=>A.seek(s,d=>d.origin===id));assert(hand.every(Boolean))
+    return {s,hand}
+  }
   // A mid-battle pre-unification save: keep physical IDs, card order, selected deck and possessions.
   for(const mode of ['all-cards','challenge']){
-    const q=arena(['双曙','翼展'],{sun:75,moon:75}),snap=JSON.parse(JSON.stringify(q.s)),b=snap.battle
+    const q=mode==='challenge'?challengeDuel():arena(['双曙','翼展'],{sun:75,moon:75}),snap=JSON.parse(JSON.stringify(q.s)),b=snap.battle
     snap.campaignMode=mode;delete b.daggerCycle
     const [c]=q.hand;b.cardData[c].move={school:'twilight',use:35,heat:0};b.dawnFees[c]='vent'
     b.wingGuard={card:{...b.cardData[q.hand[1]],move:{school:'swarm',metric:'dodge',counter:40}},mult:.4,hits:6,forceCrit:true}
     const hand=[...b.hand],deck=[...snap.loadouts.daggers],owned=JSON.stringify(snap.souls.red)
-    if(mode==='challenge')snap.bosses['0:43']=true
     assert.equal(G.arsenal.legal(snap,deck,'daggers'),'')
     const raw=JSON.stringify(snap),live=G.migrate(JSON.parse(raw)),again=G.migrate(JSON.parse(JSON.stringify(live)))
     assert.equal(JSON.stringify(snap),raw);assert.deepEqual([...live.battle.hand],hand);assert.deepEqual([...live.loadouts.daggers],deck)

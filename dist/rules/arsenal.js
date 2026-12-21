@@ -4,6 +4,8 @@ import {hasShadowGauges} from './sun.js'
 import * as chapter from '../chapter-one.js'
 import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble} from './katana-schools.js'
 
+import {familyAllowed,restoreFriendships,typeAllowed} from '../friendships.js'
+
 const R=G.deckRules
 const own=(o,k)=>Object.hasOwn(o,k)
 const keyFor=type=>keys.find(k=>catalog.arsenal.groups[k]?.[0]===type)||'katana'
@@ -67,10 +69,12 @@ catalog.arsenal.examples.reflections.cards=catalog.arsenal.examples.reflections.
 export function legal(s,list,k=equipped(s)){
   if(!own(families,k))return '未知武器。'
   if(chapter.active(s)&&k!=='katana')return chapter.locked
+  if(!familyAllowed(s,k))return G.friendships.lockText
   if(!Array.isArray(list)||list.length<20||list.length>30)return '每套武器牌组需要20至30张。'
   for(const id of list){
     if(typeof id!=='string'||!own(cards,id))return '无法识别的卡牌。'
     if(chapter.active(s)&&chapter.switchCard(cards[id]))return chapter.locked
+    if(!chapter.cardAllowed(s,cards[id]))return G.friendships.cardLock(s,cards[id])||chapter.locked
     if(!fits(id,k))return cards[id].link?'不能切换到当前武器。':cards[id].mantle?'限定'+families[cards[id].family]:'仅限同系招式、换武和限定魂卡。'
   }
   if(list.filter(id=>cards[id].mantle).length>1)return '每套牌组限一张首领魂卡。'
@@ -269,6 +273,7 @@ function migrateBlade(b){
 }
 function migrate(s){
   if(!s)return
+  restoreFriendships(s)
   const red=s.souls.red
   // Old saves could bank shadows under other weapons. Never reset an active weapon on load.
   if(s.battle?.arm&&s.battle.sun!=null&&!hasShadowGauges(s.battle))clearShadowGauge(s.battle)
@@ -350,6 +355,7 @@ function edit(s,a){
 function arm(s,k){
   if(!own(families,k)||s.battle||s.gameOver)return {ok:false,reason:'当前不能更换起手武器。'}
   if(chapter.active(s)&&k!=='katana')return {ok:false,reason:chapter.locked}
+  if(!familyAllowed(s,k))return {ok:false,reason:G.friendships.lockText}
   let gear=s.items.filter(g=>g.slot==='weapon'&&!g.loan&&keyFor(g.weaponType)===k&&g.levelRequired<=s.lv)
     .sort((a,b)=>G.gearStats(b).atk-G.gearStats(a).atk)[0]
   if(!gear){
@@ -365,7 +371,7 @@ function arm(s,k){
 }
 function regionGift(s){
   const type=catalog.arsenal.route[s.zone]
-  if(type&&s.zone&&!s.battle&&!s.gameOver&&s.items.length<G.gearCapacity&&!s.weaponTypesOwned.includes(type))
+  if(type&&s.zone&&typeAllowed(s,type)&&!s.battle&&!s.gameOver&&s.items.length<G.gearCapacity&&!s.weaponTypesOwned.includes(type))
     G.giveGear(s,G.makeGear(s,s.zone,'weapon','common',type,G.gearTemplate(s.zone,'weapon',type).id))
 }
 const zones=['hand','draw','discard','excluded']
@@ -382,7 +388,7 @@ function newPile(s,k,list=s.loadouts[k]){
 function setup(s,k=equipped(s)){
   const b=s.battle
   if(chapter.active(s))b.chapterOne=true
-  else if(s.campaignMode===chapter.mode)b.unlockedArms=keys.filter(key=>s.loadouts[key]?.length)
+  else if(s.campaignMode===chapter.mode)b.unlockedArms=keys.filter(key=>s.loadouts[key]?.length&&familyAllowed(s,key))
   b.arm=k;b.piles={};b.heat=0;b.spent=[];b.cardAcquisition={};b.entered=[];b.nextTemporary||=0
   for(const zone of ['hand','draw'])b[zone]=b[zone].map(id=>physical(b,id))
   G.combos.startRound(s,true)
@@ -421,8 +427,10 @@ function targets(b,link){
 function borrow(s,side){
   const directed=new Set(s.loadouts.daggers.map(id=>cards[id].link)
     .filter(link=>link?.family&&!!link.keep===(side==='hot')).map(link=>link.family))
-  const attack=id=>cards[id].move?.power&&!cards[id].mantle
-  const choices=keys.filter(k=>k!=='daggers'&&(!directed.size||directed.has(k)))
+  const attack=id=>cards[id].move?.power&&!cards[id].mantle&&chapter.cardAllowed(s,cards[id])
+  const eligible=keys.filter(k=>k!=='daggers'&&familyAllowed(s,k))
+  const matched=eligible.filter(k=>directed.has(k))
+  const choices=matched.length?matched:eligible
   const armed=choices.filter(k=>s.loadouts[k].some(attack))
   // All-support custom decks are legal. Keep the selected weapon and use its mixed preset.
   const pool=armed.length?armed:choices

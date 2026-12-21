@@ -1,18 +1,13 @@
 import * as T from './vendor/three.js'
 import {V,clamp} from './geometry.js'
-import {birth} from './outer-wall-plan.js'
 import {contact} from './magic.js'
 
 export function fujino(scene,button){
   const stand=new T.Group(),mark=V()
-  stand.position.copy(birth)
-  stand.position.x+=1.39
-  stand.position.z-=2.55
-  stand.rotation.y=-.50
   stand.visible=false
   scene.add(stand)
   const p=stand.position
-  let loading=false,mixer,head,turn=0
+  let loading=false,mixer,head,turn=0,site
   async function prepare(){
     if(loading)return
     loading=true
@@ -34,15 +29,21 @@ export function fujino(scene,button){
       shadow.position.y=.016
       stand.add(model,shadow)
     }catch(error){
-      // A failed download never takes away the lesson button or blocks the path.
+      // A failed download never takes away the talk button or blocks the path.
       console.warn('藤乃模型载入失败',error)
     }
   }
-  function update(visible,near,player,camera,dt){
-    stand.visible=visible&&!!mixer
-    if(!visible){
+  function update(post,near,player,camera,dt){
+    stand.visible=!!post&&!!mixer
+    if(!post){
       if(!button.hidden)button.hidden=true
       return
+    }
+    if(post!==site){
+      site=post
+      const gate=post.id===5
+      p.set(post.x+(gate?1.65:1.39),post.h,post.z-(gate?1.35:2.55))
+      stand.rotation.y=gate?-.76:-.50
     }
     prepare()
     const x=player.x-p.x,z=player.z-p.z

@@ -37,7 +37,7 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 .storyArt .yinling,.storyArt .fujino{width:auto;transition:opacity .28s,filter .25s,scale .25s;transform-origin:center bottom}
 .storyArt .yinling{height:min(106dvh,84vw);right:56%;top:13%}
 .storyArt .fujino{height:min(102dvh,74vw);left:53%;top:4%}
-:is([data-shot=rescue],[data-shot=carry]) :is(.yinling,.fujino),[data-shot=lesson] .yinling{opacity:0}
+:is([data-shot=rescue],[data-shot=carry]) :is(.yinling,.fujino),:is([data-shot=lesson],[data-shot=choices]) .yinling{opacity:0}
 [data-speaker=fujino] .yinling,[data-speaker=yinling] .fujino{filter:brightness(.71) saturate(.75);scale:.98}
 .storyArt::after{content:"";inset:0;background:linear-gradient(180deg,#040715aa,transparent 19%,transparent 55%,#07091770 71%,#070b19f5 92%,#050712),radial-gradient(ellipse at 50% 43%,transparent 48%,#05071362)}
 .sceneTop,.sceneName,.sceneTop .skip,.who,.storyActions,.storyActions button,.lessonKeys{display:flex;align-items:center}
@@ -69,8 +69,21 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 .storyCount{position:absolute;left:50%;translate:-50% 0;font:500 13px Cinzel,serif;letter-spacing:.16em}
 .storyActions .advance{font-size:18px;color:#ffe1aa;padding:0 10px 0 16px}
 .advance i{display:inline-block;outline:1px solid #d4b787;outline-offset:3px;animation:breath 1.3s alternate infinite}
-[data-shot=lesson] .fujino{height:min(101dvh,76vw);left:56%;top:3%}
-[data-shot=lesson] .chapel{filter:brightness(.4) blur(3px)}
+:is([data-shot=lesson],[data-shot=choices]) .fujino{height:min(101dvh,76vw);left:56%;top:3%}
+:is([data-shot=lesson],[data-shot=choices]) .chapel{filter:brightness(.4) blur(3px)}
+.talkChoices{
+  align-self:center;justify-self:start;display:grid;gap:2.3dvh;
+  margin-left:max(10vw,(100vw - 1000px)/2);width:min(36vw,420px)
+}
+.talkChoices button{
+  display:flex;align-items:center;gap:.85em;padding:0 min(3vw,1.35em);height:clamp(46px,8.6dvh,76px);
+  font:500 clamp(17px,min(3.2dvh,2.1vw),25px) var(--display);letter-spacing:.12em;
+  background:linear-gradient(105deg,#1c2844eb,#0c1325f5);color:#fff1d2;border:1px solid #d6b57796;
+  box-shadow:0 4px 18px #04071980,inset 0 0 0 3px #0b1123,inset 0 0 0 4px #be975c45
+}
+.talkChoices button:is(:focus,:hover){background:linear-gradient(105deg,#593347,#211d32);border-color:#ffda98}
+.talkChoices svg{color:var(--gold);width:1.32em;height:1.32em}
+.talkChoices button::after{content:"";width:.38em;height:.38em;border:solid var(--gold);border-width:1px 1px 0 0;rotate:45deg;margin-left:auto}
 .lesson{width:min(44vw,590px);margin:0 0 0 max(7vw,(100vw - 1150px)/2);padding-bottom:3.5dvh;
   display:grid;grid-template-rows:minmax(0,1fr) auto auto;gap:1.6dvh;text-align:center;min-height:0;align-items:center}
 .lessonArt{display:grid;place-items:center;height:100%;min-height:0;container-type:size}

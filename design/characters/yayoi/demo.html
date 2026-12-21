@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<base href="../../../dist/">
+<title>弥生 · 月弧中庭演武 | 月蚀迷城</title>
+<style>
+@font-face{font-family:Cinzel;src:url(vendor/cinzel.woff2)}
+:root{color-scheme:dark;--ink:#141024;--gold:#ebcc99;--line:#ecd2a55c;--tint:#c0abff}
+*{box-sizing:border-box;user-select:none}
+body{margin:0;overflow:hidden;background:var(--ink);color:#faf4eb;font:16px "Songti SC","Noto Serif CJK SC",serif;touch-action:none}
+canvas,.shade{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.shade{pointer-events:none;background:linear-gradient(#100b22ad,transparent 22%,transparent 66%,#09071cc9 91%,#09071cf5)}
+button,a{font:inherit;color:inherit;letter-spacing:.06em;cursor:pointer;border:1px solid var(--line);border-radius:2px;background:#151123c7;padding:9px 14px;text-decoration:none;touch-action:manipulation}
+button:hover,a:hover,button:focus-visible,a:focus-visible{color:var(--gold);border-color:var(--gold);outline-offset:3px}
+button[aria-pressed=true]{color:var(--ink);background:var(--gold)}
+button:disabled{opacity:.55}
+header,aside,footer,#note,#stick,#score{position:absolute}
+header{left:max(4%,env(safe-area-inset-left));top:4.3%;pointer-events:none;text-shadow:0 2px 6px #120a25}
+small,kbd,#score{color:var(--gold);font:12px Cinzel,serif;letter-spacing:.15em}
+h1{font-size:39px;font-weight:500;letter-spacing:.17em;margin:5px 0}
+h1 span{font-size:17px;color:var(--gold);letter-spacing:.18em;vertical-align:middle}
+aside{top:4.3%;right:max(4%,env(safe-area-inset-right));display:flex;gap:6px;font-size:14px}
+footer{left:50%;bottom:max(3.9%,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92%,1140px)}
+#top,nav{display:flex;align-items:center}
+#top{justify-content:space-between;gap:8px}
+nav{gap:4px}
+nav button{padding:8px 20px;border:1px solid transparent;border-bottom:1px solid #e9d39f6b;white-space:nowrap}
+nav button[aria-pressed=true]{color:var(--tint);border-color:var(--tint);background:linear-gradient(0deg,color-mix(in srgb,var(--tint) 24%,#0b0819),#130d22ce)}
+#hand{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:10px}
+#hand button{height:75px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;white-space:nowrap;padding:5px 2px;background:linear-gradient(#251e38d1,#161127ee);font-size:clamp(13px,1.45vw,18px)}
+#hand button:last-child{border-color:var(--tint)}
+#hand button.active{border-color:#fff;background:var(--tint);color:var(--ink)}
+#hand button.active kbd{color:var(--ink)}
+#keys,#rule{font:13px system-ui,sans-serif;color:#eae2e1;letter-spacing:.055em}
+#keys{margin-top:11px;color:#d4cbd5}
+#note{top:13%;left:50%;transform:translateX(-50%);text-shadow:0 1px 6px #000,0 1px 9px #040118;font-size:clamp(18px,2vw,29px);letter-spacing:.11em;text-align:center;pointer-events:none}
+#score{font-size:27px;transform:translate(-50%,-50%);text-shadow:1px 1px 5px #210d0c;font-weight:600;pointer-events:none;white-space:nowrap}
+#stick{display:none;touch-action:none;border:1px solid #e5c79391;border-radius:50%;background:#18152867;left:max(4%,env(safe-area-inset-left));bottom:9%;width:min(24vh,114px);aspect-ratio:1}
+#stick b{position:absolute;inset:30%;border-radius:50%;background:#ebcc998c;box-shadow:0 0 0 6px #ffffff13}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(#292039,#0e0919);color:var(--gold);font-size:19px;letter-spacing:.16em}
+@media(pointer:coarse),(max-height:580px),(max-width:870px){
+header,aside{top:max(3%,env(safe-area-inset-top))}
+header{left:max(2.5%,env(safe-area-inset-left))}h1{font-size:23px;margin:0}h1 span,aside{font-size:12px}small{font-size:10px}
+aside{right:max(2.5%,env(safe-area-inset-right));gap:3px}
+button,a,nav button{padding:7px 9px}
+#rule,#keys{display:none}
+#stick{display:block}
+footer{transform:none;left:max(20%,calc(26vh + 5%));right:max(2.5%,env(safe-area-inset-right));width:auto;bottom:max(3.4%,env(safe-area-inset-bottom))}
+#hand{gap:3px;margin-top:4px}#hand button{font-size:clamp(11px,1.86vw,15px);height:44px;white-space:normal;line-height:1.13;letter-spacing:0}
+#hand kbd{display:none}
+nav{font-size:13px}nav button{padding:6px 12px}
+#note{top:16%}#score{font-size:18px}
+}
+@media(max-aspect-ratio:1/1){
+header{top:2%}aside{top:12%;left:4%;right:auto}#note{top:21%}
+#stick{left:3%;bottom:11%;width:21vw}
+footer{left:27%}#hand{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+<canvas aria-label="月弧中庭，拖动可环视，滚轮或双指可缩放"></canvas>
+<div class="shade"></div>
+<header><small id="location">月蚀迷城　/　演武</small><h1>弥生 <span>秘械 · 逆砂</span></h1></header>
+<aside><button id="reset">归位</button><button id="slow" aria-pressed="false">半速</button><button id="pause">暂停</button><a href="../design/characters/yayoi/model/viewer.html">转台</a></aside>
+<div id="stick" aria-label="推动行走，推到边缘奔跑"><b></b></div>
+<div id="note" role="status"></div><div id="score"></div>
+<footer>
+<div id="top"><nav aria-label="秘械流派"></nav><span id="rule"></span></div>
+<div id="hand" aria-label="可用技能"></div>
+<div id="keys">WASD 移动　·　Shift 奔跑　·　拖动环视　·　滚轮缩放　·　1 – 9 施放　·　空格暂停　 /　仅演武，不读写存档</div>
+</footer>
+<div id="loading" role="status">正在进入月弧中庭</div>
+<script src="./rules/katana-ids.js"></script>
+<script src="./rules/demo-content.js"></script>
+<script src="./rules/skill-effects.js"></script>
+<script src="./rules/unit-targets.js"></script>
+<script src="./rules/combat-rules.js"></script>
+<script src="./rules/equipment-designs.js"></script>
+<script src="./rules/soul-engine.js"></script>
+<script src="./rules/katana-combat.js"></script>
+<script src="./rules/room-exploration.js"></script>
+<script src="./rules/world-rules.js"></script>
+<script src="./rules/item-defaults.js"></script>
+<script src="./rules/complete-combat.js"></script>
+<script src="./rules/world-runtime.js"></script>
+<script>
+if(location.protocol==='file:'){
+  document.getElementById('loading').textContent='演武需要从仓库根目录提供本地 HTTP 服务。断网查看模型请双击 model/viewer.html。'
+}
+</script>
+<script type="module" src="../design/characters/yayoi/demo.js"></script></html>

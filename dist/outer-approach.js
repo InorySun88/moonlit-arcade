@@ -171,6 +171,11 @@ function barracks({scene,layout,stage,put,box,cube,drum,rock,kit:k,m}){
     return [[(u+a)/2+(rnd()-.5)*.22,(v+b)/2+(rnd()-.5)*.18,0],[a,b,0]]
   }),i?.025:.051,5))),m.plain,0x160f19,'裂缝')
   const chips=moving(scene,rock,m.edge,limestone,'碎石',39)
+  // Aiming mark and quarrel belong to the wall, so an unavailable actor
+  // download cannot leave an empty cutscene or stop the opener.
+  const sight=moving(scene,tube([[0,.34,0],[.24,0,0],[0,-.34,0],[-.24,0,0],[0,.34,0]],.017,5),m.glow,new T.Color(4,1.68,.29),'弩炮瞄点')
+  const bolt=moving(scene,join([tube([[-1.12,.05,1.08],[-.09,0,.09]],.028,6),
+    new T.ConeGeometry(.102,.34,6).rotateX(-PI/2).rotateY(-.8)]),m.glow,new T.Color(6,2.65,.48),'弩炮曳光')
   const splinters=Array.from({length:chips.count},()=>[rnd()*12-6,1+rnd()*6,rnd()*5,rnd()*.14+.035])
   const matrix=new T.Matrix4(),scale=new T.Vector3()
   place(cracks,matrix.makeTranslation(x,0,z+.417))
@@ -184,6 +189,15 @@ function barracks({scene,layout,stage,put,box,cube,drum,rock,kit:k,m}){
       if(jewel.visible)place(jewel,matrix.makeScale(.18,.32,.18).setPosition(ax+.48,2.8,az-1.28))
     }
     cracks.visible=near&&!breach.open
+    const aim=breach.aim
+    sight.visible=cracks.visible&&!!aim
+    bolt.visible=sight.visible&&aim.flight>0
+    if(sight.visible){
+      const spread=1+1.6*clamp(1-aim.t/3.7)
+      place(sight,matrix.makeScale(spread,spread,1).setPosition(x+.12,1.4,z+.46))
+      const remaining=1-aim.flight
+      if(bolt.visible)place(bolt,matrix.makeTranslation(x+.12-3.1*remaining,1.4+.14*remaining,z+.47+3*remaining))
+    }
     const next=!breach.open?0:near&&dt?Math.min(2,elapsed+dt):2
     bricks.visible=near&&next<1.48
     chips.visible=bricks.visible&&next>0

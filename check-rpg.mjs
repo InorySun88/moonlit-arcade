@@ -239,7 +239,7 @@ assert(!s.battle)
     assert.equal(legacy.coolingBuff,0)
   }
 }
-// An active v4 save used physical cards and temporarily held two cards in a queue.
+// Exercise physical cards held in the action queue of a current save.
 {
   const memory={getItem:storage.getItem,setItem:storage.setItem}
   const run=newRun(36,memory)

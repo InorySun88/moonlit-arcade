@@ -12,6 +12,7 @@ import {beginWalk} from './check-wall.mjs'
 import {enterTower} from './check-castle.mjs'
 import {wallDirections,wallLookout} from './dist/outer-wall-plan.js'
 import {outerChestSpot} from './dist/outer-chests.js'
+import {juzo} from './dist/juzo.js'
 
 const read=name=>fs.readFileSync('dist/'+name,'utf8')
 loadTestRules(read)
@@ -57,7 +58,31 @@ assert(!wallDirections(without(guard),w.outer.back).has(start))
 assert.equal(wallDirections(map,w.outer.back).get(winch.trigger).steps,13)
 assert.equal(wallDirections(map,breach.trigger).get(w.outer.back).steps,12)
 for(const t of [breach.edge.other,w.clock.trigger,w.sluice.trigger,throne])assert(!wallDirections(map,t).has(start))
-breach.open=true
+// Keep the actor request pending for the whole shot. The real wall must show
+// an aim mark and a moving bolt before a single impact drops the collision.
+{
+  const layer=new T.Group(),actor=juzo(layer,breach),p=eye(breach.trigger),fetch=globalThis.fetch
+  globalThis.fetch=(_,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))
+  try{actor.update(true,p,.05)}finally{globalThis.fetch=fetch}
+  const stand=layer.children[0],effects=[]
+  assert(!stand.visible&&!actor.blocks(stand.position.x,stand.position.z,p))
+  const shot=actor.volley({finishBarracks(name){
+    assert.equal(name,'breach')
+    assert(!breach.open)
+    return breach.open=true
+  }},effect=>effects.push(effect),false)
+  const sight=scene.getObjectByName('Outer Wall · 弩炮瞄点'),bolt=scene.getObjectByName('Outer Wall · 弩炮曳光')
+  assert(shot.offscreen)
+  for(let i=0;i<34;i++)shot(.12)
+  actor.frame(camera,shot,true)
+  castle.update(camera.position,.05,camera,0)
+  assert(sight.visible&&bolt.visible&&bricks.visible&&!clear(breach.edge))
+  assert.deepEqual(effects,['release'])
+  shot(.12);shot(.12);shot(.12)
+  assert.deepEqual(effects,['release','critical'])
+  assert(!breach.aim)
+  layer.clear()
+}
 assert(clear(breach.edge))
 castle.update(eye(breach.trigger),.05,camera,0)
 assert(bricks.visible&&!scene.getObjectByName('Outer Wall · 裂缝').visible)

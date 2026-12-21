@@ -322,7 +322,7 @@ async function boot(){
     caption('campaignModeDetail',trip.blocked?txt('Could not safely resume. Original save preserved.',trip.error):
       trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
       trip.incompatible?
-      txt('Incompatible save. Please start a new game.','此存档与新版不兼容，请开始新游戏。'):
+      txt('Old save kept. Cannot continue. Choose New game.','旧档不兼容，已保留。请选择「开始新游戏」。'):
       mode==='challenge'?txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
         txt('Full card library · separate save','完整卡库 · 独立存档'))
   }
@@ -342,6 +342,9 @@ async function boot(){
   function enter(){
     if(trip.blocked)return
     if(!trip.checkArrival(mount))return title()
+    if(trip.replacing&&!window.confirm(txt(
+      'Replace this mode’s unreadable save when you take the blade or skip the opening? Backups and older saves are kept.',
+      '接刀或跳过开场时将覆盖本模式无法继续的存档。旧版存档和备份会保留。确认开始新游戏？')))return
     if(motion.checked&&view==='title'&&!trip.awakening)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
     yaw=0;pitch=.095;heading=PI-yaw;shoulder=.384
     portrait=false
@@ -838,6 +841,7 @@ async function boot(){
         const done=ride(elapsed,player,camera)
         walkSpeed=0
         if(done&&ride.volley){
+          caption('ballistaCue','')
           ride=null;body.classList.remove('riding')
           yaw=0;heading=PI;pitch=-.068
           play.fieldUI()
@@ -885,6 +889,12 @@ async function boot(){
     const volley=ride?.volley?ride:null,staged=volley||atPost()
     if(staged){
       walkSpeed=0
+      if(volley?.offscreen){
+        const line=volley.t<2?txt('Juzo winds the ballista','重藏拉紧弩弦'):
+          !volley.flight?txt('Juzo takes aim at the crack','重藏瞄准墙缝'):
+          !map.curtain.breach.open?txt('Bolt away!','弩炮发射！'):txt('The north wall gives way','北墙崩塌')
+        if($('ballistaCue').textContent!==line)caption('ballistaCue',line)
+      }
       gunner.frame(camera,volley,story.hasAttribute('data-wide'))
       hero.root.visible=false
     }

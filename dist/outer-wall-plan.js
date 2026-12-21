@@ -96,13 +96,9 @@ export function installCurtain(zones,walls,block,shortcuts,arches){
     return seal
   })
   const [outer,royal,clock,tree,cooper]=seals
-  // These new ground-floor obstacles also matter when loading a pre-winch save
-  // before the scene and its furniture are mounted.
-  const barracksBlocks=[]
   function fixture(x,z,rx,rz,top){
     const b=block(x,z,rx,rz,top)
     b.layer=0
-    barracksBlocks.push(b)
     return b
   }
   // One drum hoists the return grille, the west shutter and the barracks exit.
@@ -143,7 +139,7 @@ export function installCurtain(zones,walls,block,shortcuts,arches){
   })
   const devices=[gate,postern,sluice,...seals,...ladders,winch,breach]
   for(const g of devices)g.open=false
-  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,barracksBlocks,jump,seals,ladders,mirrors,devices,revision:0}
+  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,jump,seals,ladders,mirrors,devices,revision:0}
 }
 
 export function postGuards(map,nodes,court){

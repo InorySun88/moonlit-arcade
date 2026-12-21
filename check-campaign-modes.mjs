@@ -15,7 +15,8 @@ const {G,createJourney,slot,saveSlot,hasSave,eraseSave}=await import('./dist/rpg
 const world=JSON.parse(read('rules/world-map.json')),data=JSON.parse(read('area.json'))
 const challenge='challenge',all='all-cards',other=saveSlot(challenge)
 assert.equal(saveSlot(all),slot)
-assert.notEqual(other,slot)
+assert.equal(slot,'eclipse.moonlit.rpg.v5')
+assert.equal(other,slot+'.challenge')
 const memory=new Map(),writes=[]
 const storage={getItem:k=>memory.get(k)??null,setItem(k,v){writes.push(k);memory.set(k,v)},removeItem(k){writes.push(k);memory.delete(k)}}
 const run=(mode,seed=221,store=storage)=>createJourney(world,buildMap(data),store,seed,mode)
@@ -71,30 +72,55 @@ assert.equal(restoredLimited.state.checkpoint.campaignMode,challenge)
 const v3='eclipse.moonlit.rpg.v3'
 const fixture=new URL('./design/qa/campaign-v3.ndjson.gz',import.meta.url)
 const [legacyAll,legacyChallenge]=gunzipSync(fs.readFileSync(fixture)).toString().split('\n')
-const oldKeys={[v3]:legacyAll,[v3+'.challenge']:legacyChallenge}
+// Actual 290ff122 saves, already on the new map. Each mode has a post-breach
+// live save and a mid-guard backup, both with a gatehouse checkpoint.
+const v4='eclipse.moonlit.rpg.v4'
+const prior=gunzipSync(fs.readFileSync(new URL('./design/qa/campaign-v4.ndjson.gz',import.meta.url))).toString().trimEnd().split('\n')
+const oldKeys={[v3]:legacyAll,[v3+'.challenge']:legacyChallenge,
+  [v4]:prior[0],[v4+'.backup']:prior[1],[v4+'.challenge']:prior[2],[v4+'.challenge.backup']:prior[3]}
+for(const [mode,key,legacy] of [[all,slot,v4],[challenge,other,v4+'.challenge']]){
+  for(const oldKey of [legacy,legacy+'.backup']){
+    const bytes=oldKeys[oldKey]
+    const data=JSON.parse(bytes)
+    assert.equal(data.wallRevision,3)
+    assert.equal(data.state.checkpoint.node,18)
+    assert.equal(!!data.state.battle,oldKey.endsWith('.backup'))
+    for(const storeKey of [oldKey,key]){
+      const before=new Map([[storeKey,bytes]])
+      const rejected=run(mode,221,{getItem:k=>before.get(k),setItem:()=>assert.fail('legacy write')})
+      assert(rejected.incompatible&&!rejected.active&&!rejected.saved&&rejected.awakening)
+      assert(!rejected.state.battle&&!rejected.map.curtain.winch.open&&!rejected.map.curtain.breach.open)
+      rejected.begin();rejected.save();rejected.leave()
+      assert(!rejected.dispatch({type:'loadCheckpoint'}).ok)
+      assert(!rejected.active&&rejected.state.node===0)
+    }
+  }
+}
 
 // Neither an old live state nor just an old checkpoint may enter the decoder.
 for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
-  for(const v of ['v1','v2'])oldKeys[key.replace('v4',v)]='untouched '+v
+  for(const v of ['v1','v2'])oldKeys[key.replace('v5',v)]='untouched '+v
   assert.equal(JSON.parse(raw).wallRevision,3)
-  for(const variant of ['live','checkpoint','wall']){
+  for(const variant of ['live','checkpoint','wall','chapel','avenue','handover']){
     const data=JSON.parse(raw)
     const at=variant==='checkpoint'?data.state.checkpoint:data.state
-    if(variant==='wall')data.wallRevision=1
-    else at.storySaveVersion=10
+    if(variant==='wall')data.wallRevision=2
+    else if(variant==='chapel')delete data.chapelRevision
+    else if(variant==='avenue')delete data.avenueRevision
+    else if(variant==='handover')delete at.worldState.flags.awakening_read
+    else at.storySaveVersion=11
     at.lv=37
-    at.worldState.flags.awakening_read=true
     const before=JSON.stringify(data)
     memory.set(key,before)
     const blocked=run(mode)
-    assert(blocked.incompatible&&!blocked.saved&&blocked.awakening&&!blocked.active)
+    assert(blocked.incompatible&&!blocked.saved&&blocked.awakening&&!blocked.active,variant)
     assert.equal(blocked.state.lv,1)
     assert.deepEqual(blocked.place,birth)
     blocked.save()
     assert.equal(memory.get(key),before)
   }
-  // The same mode's v3 in a v4 slot still allows an explicit restart.
-  const legacy=oldKeys[key.replace('.v4','.v3')]
+  // The same mode's v3 in a v5 slot still allows an explicit restart.
+  const legacy=oldKeys[key.replace('.v5','.v3')]
   const {state}=JSON.parse(legacy)
   assert.deepEqual([state.storySaveVersion,state.checkpoint.storySaveVersion],[10,10])
   memory.set(key,legacy)
@@ -134,7 +160,9 @@ for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
 // An unsupported story must not offer to replace the other mode's save.
 for(const [key,mode,valid,legacy] of [[other,challenge,allSave,legacyAll],[slot,all,current,legacyChallenge]]){
   const proper=memory.get(key)
-  for(const raw of [valid,legacy]){
+  const unknown=JSON.parse(proper)
+  unknown.state.checkpoint.campaignMode='unsupported'
+  for(const raw of [valid,legacy,JSON.stringify(unknown)]){
     memory.set(key,raw)
     const before=new Map(memory)
     writes.length=0
@@ -172,8 +200,7 @@ for(const legacy of [false,true]){
   assert.deepEqual(memory,untouched)
 }
 
-// Revision 3 was stamped on every pre-rebuild v4, even a player who never
-// saw the cellar. Keep a real non-spawn position and a different checkpoint.
+// Only a current pair may resume. Exercise a live pose distinct from its checkpoint.
 const samples={}
 for(const [key,mode,alternate] of [[slot,all,other],[other,challenge,slot]]){
   memory.clear()
@@ -185,7 +212,7 @@ for(const [key,mode,alternate] of [[slot,all,other],[other,challenge,slot]]){
   assert.equal(old.state.checkpoint.node,18)
   assert.equal(old.state.node,33)
   assert.notEqual(old.place.z,birth.z)
-  for(const s of [old.state,old.state.checkpoint])s.roomExploration.cellarRevision=3
+  for(const s of [old.state,old.state.checkpoint])assert.equal(s.storySaveVersion,12)
   const raw=JSON.stringify(old),backup=key+'.backup'
   // A queued write from an empty tile must not leak into the free camera.
   j.save();j.save(tile,.8,true)
@@ -218,9 +245,10 @@ for(const [key,mode,alternate] of [[slot,all,other],[other,challenge,slot]]){
   assert.deepEqual(run(mode).place,old.place)
   const sample=samples[mode]={valid:raw}
   for(const [variant,change] of Object.entries({
-    cellar:s=>s.state.zone=9,oldRoom:s=>s.state.roomExploration.rooms['9:12']={},
-    oldGate:s=>s.state.checkpoint.roomExploration.cellar=1,oldCheckpoint:s=>s.state.checkpoint.zone=9,
-    history:s=>s.state.visited['9:0']=true,mixed:s=>s.state.checkpoint.roomExploration.cellarRevision=4,
+    cellar:s=>s.state.roomExploration.cellarRevision=3,mixed:s=>s.state.checkpoint.roomExploration.cellarRevision=3,
+    history:s=>s.state.checkpoint.storySaveVersion=11,oldStory:s=>s.state.storySaveVersion=11,
+    oldPair:s=>{for(const a of [s.state,s.state.checkpoint])a.roomExploration.cellarRevision=3},
+    noBlade:s=>delete s.state.checkpoint.worldState.flags.awakening_read,
     missing:s=>delete s.state.roomExploration.cellarRevision,unknown:s=>s.state.roomExploration.cellarRevision=5,
     room:s=>s.state.node=18,wrongFloor:s=>s.place.y+=4.48,invalid:s=>s.place.x=1e9,
     yaw:s=>s.place.yaw=null,checkpoint:s=>s.checkpoint.z=1e9,checkpointFloor:s=>s.checkpoint.y+=.2,
@@ -278,6 +306,34 @@ for(const [key,mode,alternate] of [[slot,all,other],[other,challenge,slot]]){
   assert.equal(memory.get(alternate),'other mode')
 }
 
+// Reload in combat, lose by passing turns, then reload the defeat receipt.
+// Use a copy so the same battle can also be played through to victory.
+function loseGuard(mode,cleared){
+  const key=saveSlot(mode)
+  let raw=memory.get(key)
+  const store={getItem:k=>k===key?raw:null,setItem(k,v){assert.equal(k,key);raw=v}}
+  const load=()=>{const j=run(mode,221,store);assert(j.saved);j.begin();return j}
+  const battle=load(),target=JSON.parse(raw).checkpoint
+  assert.equal(battle.state.battle.enemies[0].monsterId,'court_bull')
+  for(let turn=0;turn<100&&battle.state.battle;turn++){
+    // As in check-rpg, passing at zero heat gives the enemy no time to act.
+    battle.state.battle.heat=100
+    assert(battle.dispatch({type:'endTurn'}).ok)
+  }
+  assert(battle.state.gameOver)
+  const lost=load()
+  assert.equal(lost.receipt.outcome,'lose')
+  assert.deepEqual(lost.leave(),target)
+  const back=load(),w=back.map.curtain
+  assert.deepEqual(back.place,target)
+  assert.equal(back.state.node,cleared?637:18)
+  assert(!back.state.gameOver&&!back.state.battle&&w.winch.open)
+  assert.equal(w.breach.open,cleared)
+  assert.equal(!!back.state.roomExploration.gateTalk,cleared)
+  assert.equal(back.clearedBoss(back.map.zones.get(5).bossTile),cleared)
+  assert.equal(back.state.permanent.prayerShrines.filter(id=>id==='0:0').length,1)
+}
+
 // Starting over uses a separate generation. No legacy bytes, backups, settings
 // or saves belonging to the other mode may change.
 memory.clear()
@@ -312,21 +368,15 @@ for(const mode of [all,challenge]){
   assert(j.enter(breach.trigger,0).mutter)
   assert.equal(wallTarget(map,state),winch.trigger)
   j.enter(winch.trigger,0)
-  // This corner of the landing was walkable before the winch was installed.
-  const corner=JSON.parse(memory.get(saveSlot(mode)))
-  corner.wallRevision=2
-  corner.place.x-=2.56
-  corner.place.z+=2.12
-  const shifted=run(mode,221,{getItem:()=>JSON.stringify(corner)})
-  assert(shifted.saved&&!shifted.map.curtain.winch.open)
-  assert.deepEqual([shifted.place.x,shifted.place.z],[winch.trigger.x,winch.trigger.z])
   assert(j.interact().cut&&winch.open)
   assert.equal(wallTarget(map,state),guard)
+  rest(j,18,.75)
   j.enter(gate,0)
   assert(!j.finishBarracks('gate'))
   j.enter(guard,0)
   const p=j.guardPose(guard)
   assert(j.fieldContact(p,0,1).alert&&j.fieldContact(p,0,5).ok)
+  loseGuard(mode,false)
   while(state.battle)assert(j.dispatch({type:'auto'}).ok)
   assert.equal(j.receipt.outcome,'win')
   j.leave()
@@ -355,24 +405,15 @@ for(const mode of [all,challenge]){
   assert.equal(wallTarget(opened.map,opened.state),w.jump.to)
   opened.enter(w.breach.edge.other,0)
 
-  // A pre-barracks save past the opening keeps both the route and the kill.
-  // Its earlier checkpoint still predates the visit to the gate.
-  const key=saveSlot(mode),old=JSON.parse(memory.get(key))
-  old.wallRevision=2
-  const log=old.state.roomExploration,receipts=old.state.worldState.receipts
-  delete log.wallDoors;delete log.gateTalk
-  receipts.wall_guard_84=receipts.wall_guard_5;delete receipts.wall_guard_5
-  const raw=JSON.stringify(old)
-  memory.set(key,raw)
-  const legacy=run(mode),prior=legacy.map.curtain
-  assert(legacy.saved&&prior.winch.open&&prior.breach.open)
-  assert(legacy.clearedBoss(legacy.map.zones.get(5).bossTile))
-  assert(!legacy.state.checkpoint.roomExploration.gateTalk)
-  assert.equal(memory.get(key),raw)
-  legacy.begin()
-  assert.equal(JSON.parse(memory.get(key)).wallRevision,3)
+  assert.equal(JSON.parse(memory.get(saveSlot(mode))).state.node,w.breach.edge.other.id)
+  rest(opened,637,-.42)
+  opened.enter(opened.map.zones.get(5).bossTile,0)
+  assert(opened.interact().ok)
+  loseGuard(mode,true)
+  console.log(mode,'v5 · winch → guard defeat → 18, victory → gate → breach → rematch defeat → 637, checkpoint doors and first prayer retained')
+  for(const [k,v] of Object.entries(oldKeys))assert.equal(memory.get(k),v)
 }
-console.log('Campaign saves: in-place v4, refused pairs, misplaced v3/v4, manual restart, backups, quota and stale tabs passed.')
+console.log('Campaign saves: v5 only, refused old pairs, untouched v1–v4 slots, manual restart, backups, quota and stale tabs passed.')
 
 if(process.argv.includes('--browser')){
   const {default:http}=await import('node:http')
@@ -428,6 +469,10 @@ if(process.argv.includes('--browser')){
     const play=()=>page.locator('#play').innerText()
     const modeDetail=()=>page.locator('#campaignModeDetail').innerText()
     const readSave=k=>page.evaluate(k=>localStorage.getItem(k),k)
+    const capture=async name=>{
+      if(process.env.BARRACKS_CAPTURES)await page.screenshot({
+        path:resolve(process.env.BARRACKS_CAPTURES,name+'.jpg'),quality:91,animations:'disabled'})
+    }
     const opening=page.locator('#awakening')
     const view=()=>page.locator('body').getAttribute('data-view')
     const title=async mode=>{
@@ -469,9 +514,10 @@ if(process.argv.includes('--browser')){
       for(const [k,v] of Object.entries(values))localStorage.setItem(k,v)
     },oldKeys)
     await page.reload({waitUntil:'domcontentloaded'});await ready()
-    const warning='此存档与新版不兼容，请开始新游戏。'
+    const warning='旧档不兼容，已保留。请选择「开始新游戏」。'
     assert.match(await play(),/开始新游戏/)
     assert.equal(await modeDetail(),warning)
+    await capture('all-cards-old')
     await page.keyboard.press('w')
     await freeRoundTrip()
     assert(!await opening.isVisible())
@@ -510,6 +556,7 @@ if(process.argv.includes('--browser')){
     await page.reload({waitUntil:'domcontentloaded'});await ready()
     assert.match(await play(),/继续冒险/)
     assert.equal(await modeDetail(),'完整卡库 · 独立存档')
+    await capture('all-cards-continue')
     await page.locator('#language').tap()
     // Real native link hit-testing and keyboard activation on the same title.
     const select=page.locator('#modeChallenge')
@@ -519,10 +566,11 @@ if(process.argv.includes('--browser')){
     await page.waitForURL('**/?mode=challenge&lang=en');await ready()
     assert.equal(await select.getAttribute('aria-current'),'true')
     assert.match(await play(),/New game/)
-    assert.equal(await modeDetail(),'Incompatible save. Please start a new game.')
+    assert.equal(await modeDetail(),'Old save kept. Cannot continue. Choose New game.')
     await freeRoundTrip()
     await page.locator('#language').tap()
     assert.equal(await modeDetail(),warning)
+    await capture('challenge-old')
     await page.locator('#language').tap()
     const original=await readSave(slot)
     await page.locator('#play').tap()
@@ -553,6 +601,10 @@ if(process.argv.includes('--browser')){
     await page.reload({waitUntil:'domcontentloaded'});await ready()
     assert.match(await play(),/Continue/)
     assert.equal(await modeDetail(),'Start with Oboro · separate save')
+    await page.locator('#language').tap()
+    assert.match(await play(),/继续冒险/)
+    await capture('challenge-continue')
+    await page.locator('#language').tap()
     await page.locator('#configBtn').tap()
     await page.locator('#manageSave').tap()
     await page.waitForURL('**/save/?mode=challenge&lang=en')
@@ -629,7 +681,16 @@ if(process.argv.includes('--browser')){
         assert.match(await modeDetail(),/存档不兼容.*开始新游戏.*覆盖/)
         await page.keyboard.press('w')
         assert.equal(await view(),'title')
-        if(id==='history')continue
+        if(id==='history'){
+          page.once('dialog',dialog=>dialog.dismiss())
+          await page.locator('#play').tap()
+          assert.equal(await view(),'title')
+          assert(!await opening.isVisible())
+          assert.equal(await readSave(key),sample[id])
+          assert.deepEqual(await page.evaluate(()=>writes),[])
+          continue
+        }
+        page.once('dialog',dialog=>dialog.accept())
         await page.locator('#play').tap()
         assert(await opening.isVisible())
         assert.equal(await readSave(key),sample[id])
@@ -654,7 +715,7 @@ if(process.argv.includes('--browser')){
         assert.equal(await readSave(key+'.backup'),'prior backup')
         assert.equal(await readSave(alternate),alternateSave)
       }
-      console.log(mode,'Chromium 844×390: protected misplaced v3, manual handover, in-place Continue, refusal, quota and read-only free camera passed.')
+      console.log(mode,'Chromium 844×390: legacy notice, v5 handover, Continue, cancelled replacement, quota and read-only free camera passed.')
     }
     assert.deepEqual(errors,[])
   }finally{

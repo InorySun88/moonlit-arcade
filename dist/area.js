@@ -15,10 +15,6 @@ import {installCurtain} from './outer-wall-plan.js'
 // East on the source map points down -Z. The two L-shaped tower landings use explicit cells.
 export const span=7.6, half=span/2
 const pair=(a,b)=>min(a,b)*2048+max(a,b)
-export function overlapsBlock(b,x,z,r){
-  const dx=max(0,abs(x-b.x)-b.rx),dz=max(0,abs(z-b.z)-b.rz)
-  return dx*dx+dz*dz<r*r
-}
 export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies=[],grottos=[],posts:guards={},landings:bays=[]}){
   const additions=[belfries,west,crown,clock]
   if(!region){
@@ -196,7 +192,8 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     }
     for(const b of bins.get(key(Math.floor(x/span),Math.floor(z/span)))||[]){
       if(eye>b.top||b.gate?.open||b.layer!=null&&abs((y??0)-b.layer)>rise+.01)continue
-      if(overlapsBlock(b,x,z,r))return false
+      const dx=max(0,abs(x-b.x)-b.rx),dz=max(0,abs(z-b.z)-b.rz)
+      if(dx*dx+dz*dz<r*r)return false
     }
     return true
   }

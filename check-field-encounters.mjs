@@ -129,15 +129,13 @@ function settleVictory(j){
   assert(j.fieldContact(pos(p),0,1).ok)
   const enemy=j.state.battle.enemies[0].monsterId
   if(id===5){
-   // A victory can land after the update while the battle still uses the old post ID.
-   const old=newMemory(),save=JSON.parse(mem[slot].replaceAll('wall_guard_5','wall_guard_84'))
-   save.wallRevision=2
+   const old=newMemory(),save=JSON.parse(mem[slot])
+   save.state.checkpoint.storySaveVersion=11
    old[slot]=JSON.stringify(save)
-   const resumed=make(old)
-   resumed.begin()
-   assert.equal(resumed.state.battle.worldEventId,'wall_guard_84')
-   settleVictory(resumed)
-   assert(resumed.clearedBoss(p))
+   const rejected=make(old)
+   rejected.begin()
+   assert(rejected.incompatible&&!rejected.active&&!rejected.state.battle)
+   assert.equal(old[slot],JSON.stringify(save))
   }
   settleVictory(j)
   const run=make(mem)

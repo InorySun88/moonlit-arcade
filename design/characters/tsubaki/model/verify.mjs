@@ -19,6 +19,24 @@ const right=find('RightHand'),joints=Array.from({length:count+1},(_,i)=>find('La
 const pos=joints.map(V),r=pos.map((_,i)=>radius(i/count)*1.046)
 const lookup=new Map(),subjects=[]
 scene.updateMatrixWorld(true)
+// Probe the imported bind surfaces, independent of the viewer lighting.
+// A single convex rib cage or a flat wrap would erase both paired profiles.
+function front(name){
+  const {geometry,material}=find(name),surface=new T.Mesh(geometry,material)
+  const probe=new T.Raycaster(V(),new T.Vector3(0,0,-1))
+  return (x,y)=>{
+    probe.ray.origin.set(x/100,y/100,.35)
+    const [hit]=probe.intersectObject(surface,false)
+    assert(hit&&hit.point.z>0,name+' front at '+[x,y])
+    return 100*hit.point.z
+  }
+}
+const bodyFront=front('Figure_Complexion'),bodice=front('Wrap_Bodice'),lining=front('Wrap_Lining')
+for(const s of [-1,1]){
+  assert(bodyFront(s*3,145)-bodyFront(0,145)>2,'upper chest contour')
+  assert(bodice(s*6,139)-bodice(0,139)>1,'draped front contour')
+  assert(lining(s*10.95,149.3)>bodyFront(s*10.95,149.3),'collar clearance')
+}
 scene.traverse(m=>{
   if(!m.isSkinnedMesh||m.name.startsWith('Kaeritoge_'))return
   const p=Array.from({length:m.geometry.attributes.position.count},V)

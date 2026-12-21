@@ -2,7 +2,8 @@ import {sin,cos,abs,max,exp,PI,tau,lerp,fade,sample,grid,rings} from '../../../.
 import {material,part,line,trim,bead,sweep,series,circle,sq,sides,skin,leather,velvet,lining,wine,dark,gold,brass,edge,
   hips,head,neck,knot,limbs,train,torso,legSkin,armSkin} from './rig.mjs'
 import {cast,lathe,loft} from './sculta.mjs'
-const wrap=material('Bodice',0xfff3f6,.605,.012,'c01-bodice',true),
+const complexion=material('Complexion',0xffffff,skin.roughness,0,null,true),
+  wrap=material('Bodice',0xfff3f6,.605,.012,'c01-bodice',true),
   robe=material('Sleeve',0xf9eef5,.624,.028,'c02-sleeves',true),
   collar=material('Gold_vines',0xfff8fa,.55,.065,'c01-bodice'),
   cuff=material('Cuff',0xfff7f4,.58,.045,'c02-sleeves'),
@@ -17,60 +18,91 @@ const gauss=(x,a,w)=>exp(-sq((x-a)/w))
 const trunk=[
  [89,11.42,8,-8],[94,16.16,9.45,-12.31],[99,17.1,10.62,-13.56],[105,16.24,11.22,-12.32],
  [112,13.69,10.27,-10.52],[118,11.32,9.36,-8.17],[124,10.03,9.1,-7.34],[130,11.46,10.41,-7.69],
- [133,12.78,11.62,-8.34],[135,13.82,14.81,-8.99],[138,14.74,16.78,-9.54],[141.32,15.25,16.3,-9.74],
- [144,15.21,13.83,-9.44],[147,15.88,10.44,-8.24],[149.26,15.83,8.62,-7.51],
+ [133,12.78,10.63,-8.34],[135,13.82,10.64,-8.99],[138,14.74,10.48,-9.54],[141.32,15.25,10.34,-9.74],
+ [144,15.21,10.17,-9.44],[147,15.88,9.52,-8.24],[149.26,15.83,8.62,-7.51],
  [150.01,14.42,7.84,-7.41],[151.22,10.86,6.38,-7.38],[152.5,6.82,4.85,-6.74],
  [154.41,4.79,3.42,-6.25],[157.49,4.26,3.03,-5.92],[161.31,4.43,3.2,-5.78],[163.74,3.8,3.97,-5.29]]
+// Projection above the ribs. The wrap spans the sternum under tension while
+// the two sides of the figure turn in toward it independently.
+const projection=[[130,0],[131.9,.21],[133,1.61],[135,5.35],[137.8,7.79],[139.86,8.52],
+ [141.73,8.4],[144,7.08],[146.5,4.38],[148.6,1.1],[150.25,0],[151,0]]
+const clavicle=x=>149.78+.16*x+.35*gauss(x,3.8,2.1)
 function trunkPoint(a,y,cloth=false,r=0){
   const u=sin(a),c=cos(a),fa=fade(y,147.4,155.5)
   let [w,f,b]=sample(trunk,y)
   if(cloth){
     w=lerp(w,16.29-2.12*fa+.37*gauss(y,154.46,.63),fade(y,145.96,149.63))
-    f=lerp(f,4.36,fa);b=lerp(b,-12.1,fa)
+    // Keep the front lining clear of the clavicles before the collar rolls back.
+    f=lerp(f,4.36,fade(y,150.35,155.5));b=lerp(b,-12.1,fa)
   }
-  const center=.5*(f+b),bust=gauss(y,139.5,5.47)
+  const center=.5*(f+b),[bust]=sample(projection,y)
   const x=(w+r)*u
-  let z=center+(.5*(f-b)+r)*soft(c,c<0?.94:.93-.22*bust)
+  let z=center+(.5*(f-b)+r)*soft(c,c<0?.94:.93-.022*bust)
   if(c>0){
-    z+=bust*(1.89*gauss(abs(x),7.64,4.94)-(cloth?1.06:2.36)*gauss(x,0,1.76))*fade(c,.1,.47)
-    z+=.12*gauss(abs(x),2.05,.87)*fade(y,149,155)*fade(y,162,157)
-    z+=.17*gauss(y,149.54+.107*abs(x),.39)*fade(abs(x),.76,3.15)
+    const q=abs(u)*15.25,widen=fade(y,141.77,149.24)
+    const hollow=cloth?.25*gauss(q,0,3.63):
+      .362*gauss(q,0,.59+2.47*widen)+.363*gauss(q,0,3.68+1.2*widen)
+    z+=bust*(1-hollow)*(1-.57*fade(abs(u),.54,1))*fade(c,0,.39)
+    const k=abs(x),dy=y-clavicle(k)
+    z+=.19*gauss(k,1.68+.31*(y-150),.83)*fade(y,149,154)*fade(y,158,155)
+    z+=(.37*gauss(dy,0,.46)-.15*gauss(dy,1.13,.8))*fade(k,.45,2.24)*fade(k,12,9)
+    z-=.26*gauss(k,0,1.23)*gauss(y,150.24,.85)
   }else{
     z+=.32*gauss(x,0,1.48)*fade(y,131,148)
     z-=.39*gauss(abs(x),7.13,2.61)*gauss(y,142,5.4)
   }
   return [x,y,z]
 }
-const neckTop=a=>cos(a)>0?140.17+14.69*(1-(1-abs(sin(a)))**1.175):138.29+16.57*abs(sin(a))**2.46
+const crossY=139.74
+function neckTop(a){
+  const x=abs(sin(a))
+  if(cos(a)<0)return 138.29+16.57*x**2.46
+  return lerp(crossY,154.86,1-(1-x)**1.175)+.47*sin(x*tau)*gauss(x,.32,.34)
+}
 function folds(a,y){
   const left=sin(a),t=y-130
   const seam=gauss(t-4.36*left,4.02,1.07)+gauss(t-5.01*left,7.08,1.28)
-  return .41+.32*seam+.17*sin(a*11-t*.83)*gauss(t,2.75,4.6)+.09*sin(22*a+.46*t)
+  const tension=1-.79*gauss(y,140,4.36)*fade(cos(a),.3,.81)
+  return .41+tension*(.32*seam+.17*sin(a*11-t*.83)*gauss(t,2.75,4.6)+.09*sin(22*a+.46*t))
 }
 function blouse(a,y,r=0){return trunkPoint(a,y,true,r+folds(a,y))}
 function body(){
   const bind=y=>y<155?torso(y):[neck,head,fade(y,156.2,161)]
-  part('Figure',rings(trunk,80,103,(a,y)=>{
+  // Concentrate samples where the neckline exposes fast changes of curvature.
+  const height=[[0,89],[.33,131],[.52,140],[.82,152],[1,163.74]]
+  part('Figure',grid(128,151,(u,v)=>{
+    const theta=(u-.5)*tau,a=theta-.82*sin(theta)*gauss(theta,0,.39)
+    const [y]=sample(height,v)
     const p=trunkPoint(a,y)
-    const t=1-.32*fade(y,153,159)*fade(cos(a),-.1,.88)-.086*gauss(y,149.08+abs(p[0])*.105,.57)
-      -.109*gauss(p[0],0,1.08)*gauss(y,140,4.4)*max(0,cos(a))
-    return [...p,0,0,t,t**1.39,t**1.3]
-  }),skin,bind)
+    const x=abs(p[0]),dy=y-clavicle(x),front=fade(cos(a),.13,.82)
+    const split=fade(y,141.3,148.5)
+    const crease=gauss(x,0,.15+.55*split)*fade(y,145.1,141.1)
+    const shade=gauss(x,0,.85+2.27*split)*fade(y,147.84,141.98)
+    const hollow=gauss(dy,.82,.52)*fade(x,.3,2.11)+gauss(x,0,1.11)*gauss(y,150.34,.65)
+    const seam=gauss(y,neckTop(a),1.29)*fade(y,138,140)
+    const curve=gauss(y,144.32+1.37*x-.16*x*x,1.13)*gauss(x,2.36,3.65)
+    const occlusion=(.275*crease+.344*shade+.285*hollow+.218*seam+.214*curve)*front*fade(y,135,140)
+    const glow=front*(gauss(x,3.44,2.79)*gauss(y,143.31+.37*x,2.59)+.45*gauss(dy,0,.39)*fade(x,.6,2.3))
+    const t=(1-.32*fade(y,153,159)*fade(cos(a),-.1,.88))*(1-occlusion)
+    return [...p,0,0,t,t**1.48*(skin.color.g+.227*glow),t**1.28*(skin.color.b+.246*glow)]
+  },true),complexion,bind)
   // A single turned edge around the open back. The upper lip flares away
   // from the nape. Its lining stays visible even from an elevated camera.
+  const liningOffset=-.26
   for(const inner of [0,1]){
     part('Wrap',grid(120,43,(u,v)=>{
       const a=(u-.5)*tau,y=lerp(inner?neckTop(a)-3.42:126,neckTop(a),v)
-      const p=blouse(a,y,inner?-.37:.03)
-      const t=.846+.131*sin(16*a+y*.86)*fade(y,145,130)
+      const p=blouse(a,y,inner?liningOffset:.03)
+      const sheen=gauss(abs(p[0]),7.6,5.1)*gauss(y,140.41,5.1)*max(0,cos(a))
+      const t=lerp(.846+.131*sin(16*a+y*.86)*fade(y,145,130),1,sheen)
       if(inner)return [...p,u*2,1-v,t,t,t]
-      const x=lerp(514,291,abs(sin(a)))+49*fade(y,140,130)
-      return px(p,1254-x,lerp(1012,559,fade(y,129,153)),t)
+      const q=abs(sin(a)),x=lerp(741,1061,q)-85*fade(y,139,130)
+      return px(p,x,lerp(1012,529,fade(y,128,151))-58*gauss(q,.64,.31),t)
     },true,!!inner),inner?lining:wrap,torso)
   }
   part('Wrap',grid(120,3,(u,v)=>{
     const a=(u-.5)*tau
-    return blouse(a,neckTop(a),lerp(-.37,.03,v))
+    return blouse(a,neckTop(a),lerp(liningOffset,.03,v))
   },true),lining,torso)
   trim('Edge',a=>blouse(a,neckTop(a),.012),.116,gold,torso,137)
   // Painted embroidery follows the folded band, not the entire torso.
@@ -92,7 +124,7 @@ function body(){
   trim('Edge',a=>hem(a/PI,1),.088,wine,torso,152)
   const overlap=(u,v)=>{
     const a=.144-.765*u
-    const y=(a>0?neckTop(a):140.17+17.39*a)-v*3.71
+    const y=(a>0?neckTop(a):crossY+18.92*a)-v*3.71
     return blouse(a,y,.45+.124*sin(PI*v))
   }
   part('Lapels',grid(46,9,(u,v)=>stitch(overlap(u,v),.43*u,v)),collar,torso)

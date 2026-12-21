@@ -47,10 +47,18 @@ const saved=JSON.stringify(trip.state),revision=trip.revision
 for(const yaw of [0,.8,Math.PI])f.paint(a,1,yaw)
 assert.equal(JSON.stringify(trip.state),saved);assert.equal(trip.revision,revision)
 assert.equal(group.children.length,3,'one closed batch per original solid material, regardless of cache count')
-const art=scene.children[0].children[0],materials=new Set()
-art.traverse(o=>{if(o.isMesh)materials.add(o.material)})
+const art=scene.children[0].children[0],materials=new Set(),shapeUses=new Map()
+art.traverse(o=>{
+  if(!o.isMesh)return
+  materials.add(o.material)
+  shapeUses.set(o.geometry,(shapeUses.get(o.geometry)||0)+1)
+})
+// Rim pair, four lid bands, four upright straps and eight studs share their
+// local shapes, not their mesh transforms, draw order or culling.
+assert.deepEqual([...shapeUses.values()].filter(n=>n>1).sort((a,b)=>a-b),[2,4,4,8])
 assert.equal(materials.size,3)
 for(const m of group.children){
+  assert(!shapeUses.has(m.geometry),'remote batches own their transformed geometry')
   assert(m.isInstancedMesh&&m.count<=3&&m.frustumCulled)
   assert(m.material.depthTest&&m.material.depthWrite&&!m.material.transparent&&materials.has(m.material))
   assert(m.layers.test(art.children.find(c=>c.isMesh).layers));assert(m.layers.isEnabled(2))
@@ -95,6 +103,7 @@ assert(gift.children[0].children[0].rotation.x<0,'the original opening animation
 assert(!trip.interact().ok&&!trip.unopened(cell(2,3)));f.enter(1,2,8)
 assert(!f.seen(chest));assert(f.seen(spot(2,1)),'opening one cache must not consume its neighbour')
 const reloaded=fixture();reloaded.enter(1,2)
+reloaded.scene.children[0].children[0].traverse(o=>{if(o.isMesh)assert(!shapeUses.has(o.geometry),'new field owns its own chest shapes')})
 assert(!reloaded.seen(reloaded.spot(2,3))&&reloaded.seen(reloaded.spot(2,1)))
 assert.deepEqual(reloaded.spot(2,1),spot(2,1),'anchor changed on reload')
 f.enter(1,3);assert(!group.visible,'adjacent room behind a solid wall, not its real doorway')

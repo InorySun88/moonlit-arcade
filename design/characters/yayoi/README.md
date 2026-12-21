@@ -42,10 +42,12 @@
 
 | 操作 | 桌面 | 触屏 |
 | --- | --- | --- |
-| 走跑 | WASD 移动，按住 Shift 奔跑 | 左下摇杆轻推行走，推到外圈奔跑 |
+| 走跑 | WASD 移动，轻按左或右 Shift 切换走跑，也可点击「奔跑」 | 左下摇杆轻推行走，推到外圈奔跑，回推内圈恢复行走 |
 | 镜头 | 拖动环视，滚轮缩放 | 单指环视，双指缩放 |
 | 施放 | 选择流派，按 1 – 9 或点击技能 | 点流派，再点技能 |
 | 复看 | 空格暂停或继续，可选半速、归位 | 点击暂停、半速或归位 |
+
+松开 Shift 时切换一次，再轻按一次切回。可先选步速再移动，也可按住 WASD 中的任意方向边走边切换。「奔跑」按钮与键盘共用同一开关，点亮时使用 WASD 即可奔跑。触控摇杆按推幅独立决定步速。
 
 [![月弧中庭实机画面，行走、奔跑、横屏触控和三流派施放](model/yayoi-demo.jpg)](model/yayoi-demo.jpg)
 
@@ -75,6 +77,8 @@ cd design/characters/yayoi/model && npm install --no-package-lock && npm run bui
 ```
 
 ### 验证记录
+
+[走跑输入回归](check-input.mjs)使用 Playwright 和 Chromium，直接读取仓库文件。具备这两项依赖时，在仓库根目录运行 `node design/characters/yayoi/check-input.mjs`，可检查移动中切换、先切换再移动、左右 Shift、重复键、按钮同步、快捷键、失焦、暂停和横屏摇杆。
 
 - 连续两次重建的 Sculta、GLB、离线转台和演武模型逐字节一致。Sculta 严格检查通过 33 件。Khronos glTF Validator 为 0 错误、0 警告，3 条 `IMAGE_NPOT_DIMENSIONS` 信息对应原始贴图尺寸。
 - 读回导出的 GLB，起始姿势总高 151.91 cm。按每秒 30 帧检查两段动画的鞋底和杖尾顶点，靴底最低点距离地面不足 0.001 mm，杖尾最低点高于地面约 0.15 mm。转台内嵌的模型与独立 GLB 逐字节一致。

@@ -121,14 +121,32 @@ async function start(){
   el('pause').onclick=()=>pause(!paused)
   el('reset').onclick=reset
   el('slow').onclick=()=>el('slow').setAttribute('aria-pressed',half=!half)
+  let sprint=false
+  const isShift=code=>code==='ShiftLeft'||code==='ShiftRight'
+  const paceTapAllowed=e=>!e.repeat&&!paused&&!clip&&!document.hidden&&!e.defaultPrevented&&
+    !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&!e.target.isContentEditable&&
+    !e.target.closest?.('input,textarea,select,[role="textbox"]')
+  function toggleSprint(){
+    sprint=!sprint
+    el('run').setAttribute('aria-pressed',sprint)
+  }
+  el('run').onclick=toggleSprint
   addEventListener('blur',clear)
+  document.addEventListener('visibilitychange',clear)
   addEventListener('keydown',e=>{
+    // Like the main walk view, only a matching Shift press and release counts.
+    if(e.shiftKey&&!isShift(e.code)&&!/^Key[WASD]$|^Arrow/.test(e.code)){
+      keys.delete('ShiftLeft');keys.delete('ShiftRight')
+    }
     if(e.metaKey||e.altKey||e.ctrlKey)return
     if(e.code==='Space'){e.preventDefault();if(!e.repeat)pause(!paused);return}
+    if(isShift(e.code)&&!paceTapAllowed(e))return
     keys.add(e.code)
     if(!e.repeat&&/^Digit[1-9]$/.test(e.code))play(Number(e.code.slice(5))-1)
   })
-  addEventListener('keyup',e=>keys.delete(e.code))
+  addEventListener('keyup',e=>{
+    if(keys.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e))toggleSprint()
+  })
   function steer(e){
     const b=stick.getBoundingClientRect()
     pad.set(2*(e.clientX-b.left)/b.width-1,2*(e.clientY-b.top)/b.height-1).clampLength(0,1)
@@ -165,7 +183,8 @@ async function start(){
     time+=dt
     const dx=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+pad.x
     const dz=Number(keys.has('KeyS'))-Number(keys.has('KeyW'))+pad.y
-    const run=keys.has('ShiftLeft')||keys.has('ShiftRight')||pad.length()>.75
+    const reach=pad.length()
+    const run=reach>0?reach>.75:sprint
     const v=clip?0:(run?3.49:1.39)*clamp(Math.hypot(dx,dz)*1.73)
     const angle=yaw+Math.atan2(dx,dz)
     before.copy(pos)

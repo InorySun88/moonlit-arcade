@@ -68,5 +68,12 @@ export function checkMoon(ctx){
     assert.deepEqual(events.filter(e=>e.type==='sleeve-end').map(e=>[...e.order]),[[gate,tide],prefix])
     assert.equal(q.b.moon,0)
   }
+  {
+    // 已开刃的通用上限仍在本回合生效，不能算进反弦的下回合上限。
+    const q=arena(['反弦'],{heat:60,moon:40}),d=G.definition(q.s,q.hand[0])
+    const next=G.combos.plan(q.s,d,0).heatCap
+    q.b.bladeCap=100;q.b.heatCap+=100
+    assert.equal(G.combos.plan(q.s,d,0).heatCap,next)
+  }
   console.log('月影：十张收费方向、预报价与入场强化、护盾、蓄力砸落、逐段转槽、盈袖可支付性通过')
 }

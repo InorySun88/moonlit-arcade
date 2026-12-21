@@ -27,7 +27,15 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
           assert.match(d.desc,k==='twilight'?/升温.*日影/:k==='sleight'?/排热.*月影/:d.move.shadowDouble?/自由辅助/:/日炎和月华同时生效/)
           continue
         }
-        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,k==='mirror'?d.move.call||d.move.shatter?3:0:d.move.use?0:3)
+        if(['oboro','lotus','mirror'].includes(k)){
+          // Every native card must print both actual rules, not just three decorative bullets.
+          const lines=d.desc.split('\n')
+          assert.deepEqual(lines.map(l=>l[0]),['①','②','③'],id)
+          assert(lines[0].includes(G.combos.spirit.commonRule),id+' common card text')
+          assert(lines[1].includes(G.combos.spirit.schoolRule[k]),id+' school card text')
+          assert(lines[2].length>5,id+' technique text')
+          continue
+        }
       }
       continue
     }
@@ -65,8 +73,9 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   assert(!bridge.battle.events.findLast(e=>e.type==='school-combo').rank)
   verifyPiles(bridge)
   const healed=battle('lotus',121),hb=healed.battle
-  hb.heat=100
+  hb.heat=60;hb.enemies[0].lotusSeeds=1;healed.hp-=25
   play(healed,'katana_lotus_spark')
+  assert.equal(hb.enemies[0].lotusSeeds,3,'the second physical card now uses its seed-funded vent and heal')
   const from=hb.events.length
   play(healed,'katana_lotus_spark')
   const strike=cues(hb.events.slice(from),{type:'play'},false).find(c=>c.kind==='strike')

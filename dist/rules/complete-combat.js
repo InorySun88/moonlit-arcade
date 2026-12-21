@@ -317,10 +317,6 @@ function crossings(e,cfg,oldHp,hp){
  }
 }
 H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=0)return 0;const e=enemy(s),d=monster(s,e);const fixed=ctx.fixed!=null;const evade=!fixed&&e.states.find(st=>st.id==='evasion'&&st.remaining>0);if(evade&&!ctx.guaranteedHit&&!ctx.card?.guaranteedHit&&G.rng(s)<evade.chance){record(s,'evade',{target:e.instanceId,templateId:e.monsterId});trigger(s,'enemy_evade',{enemy:e});return 0;}
- if((ctx.weaponHit||ctx.counter)&&ctx.card?.move?.markBonus){
-  raw*=1+(e.oboroMarks||0)*ctx.card.move.markBonus/100;
-  if(e.airborne)e.oboroMarks=(e.oboroMarks||0)+1;
- }
  // Ignition belongs to this landed hit. It cannot roll a second evade or advance the combo.
  if(!fixed&&ctx.weaponHit&&ctx.card?.move?.school==='lotus'&&e.lotusLayers){
   ctx.ignition=actorAtk(s)*e.lotusLayers*G.combos.ignition/100;
@@ -330,7 +326,7 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  const cfg=d.demoStats||d;
  const affinity=element===d.weakness?1.22:element===d.resist?(b.kind==='boss'||b.kind==='hidden'?.92:.82):1;
  const crit=!fixed&&(ctx.forceCrit||G.rng(s)<s.crit+(b.morph?.10:0));
- const hits=ctx.card?.move?.school==='swarm'?ctx.hits||1:ctx.weaponHit&&(ctx.card?.move?.markBonus?ctx.hits:ctx.card?.move?.hits)||1;
+ const hits=ctx.card?.move?.school==='swarm'?ctx.hits||1:ctx.weaponHit&&(ctx.card?.move?.school==='oboro'?ctx.hits:ctx.card?.move?.hits)||1;
  // Native armor after airborne/phase changes. Sample after this hit pays heat;
  // the nominal cap, available heat, poise and both guard pools are independent.
  const school=!fixed&&G.combos?.swordAttack?.(b,ctx);

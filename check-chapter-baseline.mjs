@@ -76,6 +76,13 @@ else{
     const sword=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-greatsword.json',import.meta.url),'utf8'))
     for(const k of ['catalog','first','loot','receipt','cache','boss'])expected[k]=sword[k]
   }
+  // Katana changes the catalog and results of the opening fight, not the
+  // starting profile, the encounter formations, or the full first-lord snapshot.
+  if(G.combos.spirit&&j.map.curtain.mirrors){
+    const spirit=JSON.parse(fs.readFileSync(new URL('./design/qa/katana-spirit-all-cards.json',import.meta.url),'utf8'))
+    assert.deepEqual(Object.keys(spirit),['catalog','first','loot','receipt','cache'])
+    Object.assign(expected,spirit)
+  }
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

@@ -90,6 +90,40 @@ for(const mode of modes){
   const restored=journey(mode,storage);assert(restored.saved&&!restored.blocked)
   assert.deepEqual([...meters(restored.state.battle),...buffs(restored.state.battle)],[0,0,false,false,false])
 }
+// Katana plugs into the same actual swap without treating its earned
+// round cap as a meter. Save an active, naturally earned rank in both modes.
+for(const mode of modes){
+  const storage=store(),j=journey(mode,storage);j.begin();unlock(j.state)
+  const s=j.state,b=start(s,'katana')
+  for(let n=0;n<6&&b.bladeGauge<100;n++)castId(s,'katana_basic')
+  assert.equal(b.bladeGauge,100)
+  castId(s,'katana_retreat')
+  castId(s,'katana_basic')
+  const snapshot=x=>[x.arm,x.bladeRank,x.bladeGauge,x.bladeCap,x.heat,x.heatUsed,x.heatCap]
+  const active=snapshot(b)
+  assert.deepEqual(active.slice(0,4),['katana',1,25,100])
+  const before=JSON.stringify(b)
+  assert(!A.swap(s,{link:{family:'katana'}},{}).ok)
+  assert.equal(JSON.stringify(b),before)
+  const uid=give(s,'link_style_oath')
+  j.save()
+  const loaded=journey(mode,storage);assert(loaded.saved&&!loaded.blocked);loaded.begin()
+  assert.deepEqual(snapshot(loaded.state.battle),active)
+  ok(cast(loaded.state,uid))
+  assert.deepEqual(snapshot(loaded.state.battle),['greatsword',0,0,100,active[4],active[5],active[6]+100])
+  loaded.save()
+  const key=saveSlot(mode),old=JSON.parse(storage.getItem(key))
+  old.state.battle.bladeRank=3;old.state.battle.bladeGauge=100
+  storage.setItem(key,JSON.stringify(old))
+  const restored=journey(mode,storage);assert(restored.saved&&!restored.blocked)
+  assert.deepEqual(snapshot(restored.state.battle),snapshot(loaded.state.battle))
+  restored.begin()
+  castId(restored.state,'link_weapon_katana')
+  assert.deepEqual(snapshot(restored.state.battle).slice(0,4),['katana',0,0,100])
+  ok(G.endTurn(restored.state))
+  assert.equal(restored.state.battle.bladeCap,0)
+}
+console.log('Katana gauge: same-family refusal and battle save, genuine hot swaps, inactive legacy load, and earned cap expiry in both modes passed.')
 const seed=journey('all-cards',store());seed.begin();unlock(seed.state)
 function battle(f='daggers'){const s=clone(seed.state);start(s,f);return s}
 for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_reset','link_mirror_water','katana_mirror_pass']){

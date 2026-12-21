@@ -115,6 +115,7 @@ function onDamage(s,e,ctx,event){
   e.damagedOnTurn=s.battle.turn
   if(!ctx.weaponHit&&!ctx.counter)return
   const b=s.battle
+  G.combos.spirit.gain(b,e,ctx,event)
   b.comboHits++
   if(!ctx.shadow&&b.lastHits)b.lastHits[e.instanceId]=(b.lastHits[e.instanceId]||0)+1
   if(ctx.lift&&!event.slam){
@@ -172,8 +173,7 @@ function enemyAttack(s,source,hit,element){
     artId:st.sheathed?'katana_sheathe_isshin':id,targetSide:'enemy',targetMode,targets:d.move.all?b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId):[source],forced:true,turn:b.turn})
   b.comboHits=0
   b.lastHits={}
-  const record=b.mirrorLast?.card.id===d.id?b.mirrorLast:null
-  G.effect(s,{op:'damage',targetMode,mult:st.mult,hits:st.hits},{source:'player',card:d,counter:true,guaranteedHit:true,forceCrit:st.forceCrit,record})
+  G.effect(s,{op:'damage',targetMode,mult:st.mult,hits:st.hits},{source:'player',card:d,counter:true,guaranteedHit:true,forceCrit:st.forceCrit,blade:st.blade,syncIds:st.syncIds,record:st.syncIds?.length?{}:null})
   b.counterReady={boost:st.boost,hits:b.comboHits,id:d.id,style:d.schoolId||d.move.school,power:d.move.counter,target:source}
   G.log(s,st.hits?d.name+' · 闪避反击'+st.hits+'击，抢回合':d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
   return true

@@ -209,7 +209,7 @@ async function boot(){
   motion.checked=!reduced
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
-  let last=performance.now(),running=true,freeArea,toastTimer,quietTimer,sound=false
+  let last=performance.now(),running=true,settingsWatch,freeArea,toastTimer,quietTimer,sound=false
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
@@ -995,7 +995,25 @@ async function boot(){
     last=now
     if(!document.hidden&&(!paused()||atPost()&&!phoneRotation.open))draw(Math.min(elapsed,.07),elapsed)
     else if(!document.hidden&&!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null)lookAtAltar()
+    else if(soleTitleSettings())return parkTitleSettings()
     requestAnimationFrame(animate)
+  }
+  function soleTitleSettings(){
+    return view==='title'&&prefs.open&&!musicBox.open&&!covered()&&!document.querySelector('dialog[open]:not(#preferences)')
+  }
+  function parkTitleSettings(){
+    // This already-queued frame drew nothing. Inputs and resize can still draw
+    // synchronously; keep the normal loop for every other modal and view.
+    const watch=settingsWatch=new MutationObserver(()=>{
+      if(soleTitleSettings())return
+      watch.disconnect()
+      settingsWatch=null
+      last=performance.now()
+      requestAnimationFrame(animate)
+    })
+    // Observe only real panel/view transitions, not changes inside the game UI.
+    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open']})
+    watch.observe(body,{attributeFilter:['data-view']})
   }
   function controls(){
     $('portrait').hidden=view==='free'
@@ -1020,7 +1038,7 @@ async function boot(){
       lastPinch=0
     }
     phoneRotation.addEventListener('rotationchange',()=>{
-      last=performance.now()
+      if(!settingsWatch)last=performance.now()
       if(phoneRotation.open){regionLoading.close();release()}
     })
     function open(d){
@@ -1497,7 +1515,7 @@ async function boot(){
       if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
     })
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!settingsWatch)last=performance.now()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
       if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return

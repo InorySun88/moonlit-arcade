@@ -60,7 +60,7 @@ export function corset(a,v){
 export function daggerBeat(g,i,release=.226){
   const paired=g?.single&&(g.move==='cross'||g.ultimate)
   const offset=i&&!paired?g?.offBeat:g?.beat
-  const lead=offset==null?0:fade(offset,-.176,-.069)*(1-fade(offset,.092,release))*g.weight
+  const lead=offset==null?0:fade(offset,-.176,-.069)*(1-fade(offset,.092,release))*(g.weight||0)
   const swing=offset==null?0:sin(clamp(offset/.087,-1,1)*PI*.5)
   return {lead,cut:swing*lead,reach:lead*(1-swing*swing),paired}
 }

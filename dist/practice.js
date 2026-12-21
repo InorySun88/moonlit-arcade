@@ -75,7 +75,10 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   }
   function restore(discard=[]){
     const b=state.battle
-    b.hand=[...disciplines[style].cards.filter(id=>!discard.includes(id)),...b.hand.filter(id=>G.definition(state,id).link?.water)]
+    const cards=disciplines[style].cards
+    // 金篱 needs a shield. Offer 月门 after the ten fixed keys, at its normal heat cost.
+    const hand=actor&&style==='twilight'?[...cards,'arts_sleight_2']:cards
+    b.hand=[...hand.filter(id=>!discard.includes(id)),...b.hand.filter(id=>G.definition(state,id).link?.water)]
     b.draw=reserve.slice();b.discard=discard;b.spent=discard.slice();b.events=[]
   }
   function choose(key){

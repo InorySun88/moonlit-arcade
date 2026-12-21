@@ -1062,6 +1062,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
   }
   function practiceTip(){
     if(trip.trial)return '热量试战　·　空格结束回合'
+    if(trip.actor&&trip.style==='twilight')return '双曙升温 · 点月门获得护盾 · 金篱将护盾转为日影'
     if(trip.style==='twilight')return '1–9、0 固定手牌　·　回合结束双槽保留，日炎／月华到期'
     if(trip.style==='sleight')return '1–9、0 固定手牌　·　演示每回合起始热量75%，先排热蓄月；试战从零开始'
     if(trip.style==='swarm')return '1–9、0 或点击手牌　·　演示每回合重置为日炎＋月华；试战不会自动刷新'

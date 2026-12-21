@@ -54,7 +54,13 @@ const stock={
 // the very edges used by collision, including the flights below street level.
 function precinct(parts,service){
   const {layout,m,kit:k,box,put,cube,cap,drum,disc,ring,arch,lanterns,candles}=parts
-  const build=wallFittings(parts),bays=new Map(),vaultWall=arcades(service)
+  const build=wallFittings(parts),bays=new Map()
+  // The receiving rooms use only part of the cellar's arcade set. Resolve each
+  // model in the shared workshop when placing its first bay, still during build.
+  const vaultWall=arcades({
+    make:(name,build)=>()=>service.make(name,build),
+    draw:(p,model,...placement)=>service.draw(p,model(),...placement)
+  })
   const brocade=new Set([29,46,63,64,206,218,239,240,249,251,255,258,259,261])
   const column=(p,x,y,z,r,h)=>{
     p(k.clusteredPier,m.edge,x,y,z,r,h,r,ash,0,0,0,58)

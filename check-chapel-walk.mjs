@@ -36,7 +36,7 @@ const previous=new Map(),memory=new Map(),storage={getItem:k=>memory.get(k)??nul
 function campaign(mode,seed,cutFirst=mode==='challenge'){
   const challenge=mode==='challenge',key=saveSlot(mode)
   const run=()=>createJourney(world,buildMap(entry),storage,seed,mode)
-  let j=run(),s=j.state,events,gift,time=0,lastStrike=-Infinity,metres=0,guards=0
+  let j=run(),s=j.state,events,gift,time=0,metres=0,guards=0
   const fights={fixed:0,roaming:0},distance={},doors=[],towers=[]
   const proofDir=!challenge&&!cutFirst&&process.env.CHAPEL_PROOF
   const chests=[],claims=[],lords=[]
@@ -122,13 +122,9 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       const arrival=j.enter(p,0),risk=j.walkRisk(p,0,moved)
       assert(arrival?.ok!==false,arrival?.reason)
       assert(risk?.ok!==false,risk?.reason)
-      // On the old layout the guard's cell can have a manual inspection first.
-      if(arrival&&s.zone===2&&s.node===50&&j.prompt()==='调查')assert(j.interact().ok)
-      if(j.guardPost){
-        const guard=j.guardPose(j.guardPost),strike=time-lastStrike>=.32
-        if(strike)lastStrike=time
-        j.fieldContact(p,Math.atan2(guard.x-p.x,p.z-guard.z),0,time,strike)
-      }
+      // When comparing a historical checkout, its old scripted guard still uses investigation.
+      if(baseline&&arrival&&s.zone===2&&s.node===50&&j.prompt()==='调查')assert(j.interact().ok)
+      if(j.guardPost)j.fieldContact(p,0,time)
       events.update(s.battle?'duel':'walk',time,p,0)
       if(s.battle)fight()
       if(arrival&&s.safe&&/祈祷|休息并存档/.test(j.prompt()))camp()
@@ -458,6 +454,7 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
     for(const id of [31,41,123,133])assert(s.roomExploration.rooms['2:'+id].rewardClaimed)
     assert(j.map.chapel.devices.every(g=>g.open))
     assert.equal(s.roomExploration.chapel,1|4|32|128|256|512|1024)
+    assert(j.area(9).vintage.mirrors.every(g=>!g.open&&!g.ladder.open))
   }else if(sweep){
     // Check a second pre-remodel slot with a shared checkpoint and a
     // group of three adjacent scripted rewards, then save outside 04.
@@ -508,6 +505,16 @@ if(previous.size){
       assert.equal(old.wallRevision,2)
       assert.equal(old.chapelRevision,undefined)
       const j=run()
+      // These old floors no longer exist, including one checkpoint whose
+      // live location is intact. Do not move either pose or create a backup.
+      if(['rain','rope','checkpoint'].includes(tag)){
+        assert(j.incompatible&&!j.saved&&j.awakening&&!j.blocked,tag)
+        j.begin();j.save()
+        assert(!j.active&&!memory.has(backup))
+        assert.equal(memory.get(key),raw)
+        console.log(JSON.stringify({mode,refused:tag}))
+        continue
+      }
       assert(j.saved&&!j.error&&!j.awakening&&!j.incompatible&&!j.active,tag)
       assert.equal(memory.get(key),raw,'changed at title')
       const pos=j.begin(),saved=JSON.parse(memory.get(key))
@@ -521,11 +528,10 @@ if(previous.size){
           assert.deepEqual(b[k],a[k],mode+' '+tag+' '+k)
         assert.deepEqual(b.worldState.receipts,a.worldState.receipts)
         assert.equal(b.roomExploration.chapel,a.roomExploration.chapel)
-        assert.equal(from.yaw,to.yaw)
+        assert.equal(b.roomExploration.cellarRevision,4)
+        assert.deepEqual(to,from)
         const m=j.area(b.zone),t=m.at(to.x,to.z,to.y)
         assert(t?.id===b.node&&m.clear(to.x,to.z,.29,0,to.y),tag+' '+b.node)
-        if(b.zone!==2)assert.deepEqual(to,from)
-        else if([71,82,54].includes(b.node))assert.equal(t,t.zone.center)
       }
       if(tag==='battle'){
         assert.deepEqual(saved.state.battle,old.state.battle)
@@ -542,29 +548,35 @@ if(previous.size){
         }
       }
       const restored=run()
-      assert(restored.saved&&!restored.error&&!restored.relocated)
+      assert(restored.saved&&!restored.error)
       assert.deepEqual(restored.begin(),pos)
-      if(tag==='checkpoint'){
-        assert(live.loadCheckpoint(restored.state).ok)
-        const cp=restored.state
-        assert.deepEqual([cp.zone,cp.node],[2,54])
-        assert.equal(cp.roomExploration.rooms['2:54'].position,restored.area(2).zones.get(54).shrine.cell)
-      }
       assert.deepEqual(new Map([...memory].filter(([k])=>k!==key&&k!==backup)),preserved)
       console.log(JSON.stringify({mode,continued:tag,zone:saved.state.zone,node:saved.state.node,
-        moved:j.relocated,from:old.place,to:pos,checkpointNode:saved.state.checkpoint.node,
+        from:old.place,to:pos,checkpointNode:saved.state.checkpoint.node,
         previousCheckpoint:old.checkpoint,checkpoint:saved.checkpoint}))
     }
     // A full store, an intervening save in a second tab or an existing
     // backup must not let the first write destroy the only original.
-    const raw=slots.get('rain'),newer=slots.get('rope')
+    const raw=slots.get('prayer'),newer=slots.get('archive')
     memory.set(key,raw);memory.delete(backup)
     const full=run({...storage,setItem(k,v){
       if(k===backup)throw Error('quota')
       storage.setItem(k,v)
     }})
     full.begin()
-    assert(full.error&&memory.get(key)===raw&&!memory.has(backup))
+    assert(full.error&&!full.active&&memory.get(key)===raw&&!memory.has(backup))
+    const writes=[]
+    const denied=run({...storage,setItem(k,v){
+      writes.push(k)
+      if(k===key)throw Error('quota')
+      storage.setItem(k,v)
+    }})
+    denied.begin();denied.save()
+    assert(denied.error&&!denied.active)
+    assert.deepEqual(writes,[backup,key])
+    assert.equal(memory.get(key),raw)
+    assert.equal(memory.get(backup),raw)
+    memory.delete(backup)
     const stale=run()
     memory.set(key,newer)
     stale.begin()
@@ -578,10 +590,10 @@ if(previous.size){
     // An unknown room or future map revision must never replace the slot,
     // even if a caller tries to start or flush while recovery is blocked.
     for(const change of [v=>v.state.node=777,v=>v.chapelRevision=9]){
-      const data=JSON.parse(slots.get('rain'))
+      const data=JSON.parse(raw)
       change(data);memory.set(key,JSON.stringify(data))
       const before=new Map(memory),j=run()
-      assert(j.blocked&&!j.saved&&j.error)
+      assert(j.incompatible&&!j.saved&&!j.blocked)
       j.begin();j.save()
       assert(!j.active)
       assert.deepEqual(memory,before)

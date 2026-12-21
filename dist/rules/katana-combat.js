@@ -96,7 +96,6 @@ H.dispatch=(s,a)=>{
   if(G.combos.overheated(s.battle)&&!['play','endTurn','selectEnemy','auto','loadCheckpoint'].includes(a.type))return no(G.combos.heatLock)
   if(a.type==='weaponDeck'||a.type==='katanaPreset')return G.arsenal.edit(s,a)
   if(a.type==='armWeapon')return G.arsenal.arm(s,a.family)
-  if(a.type==='forge')return G.relics.forge(s,a.id)
   if(['salvage','upgrade'].includes(a.type)&&s.items.find(g=>g.uid===a.uid)?.loan)return no('演武武器为借用装备')
   const result=prior.dispatch(s,a)
   if(result.ok&&['equip','unequip','autoBuild','newCycle'].includes(a.type)){

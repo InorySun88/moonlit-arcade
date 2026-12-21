@@ -1,12 +1,11 @@
 import {G, catalog, cards, disciplines} from './rules/katana-schools.js'
-import {cellar} from './cellar-plan.js'
 
 // Chapter 1 is the Outer Wall, ending at the main lord's battle, not the
 // optional Peony Court. Never infer completion from floor travel or level.
 export const mode='challenge',boss='0:43'
 export const active=s=>s?.campaignMode===mode&&!s.chapterOneCleared&&!s.bosses?.[boss]
-export const blocksZone=(s,id)=>active(s)&&id!==0&&id!==cellar
-export const locked='先击败外墙的绯月，才能更换武器或进入内城。'
+export const blocksZone=(s,id)=>active(s)&&id!==0
+export const locked='先击败外墙的绯月，才能更换武器、进入北窖或内城。'
 export const unavailable='闯关档需要先获得对应卡牌。'
 export const starter=[
   ...Array(14).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat')

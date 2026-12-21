@@ -198,8 +198,7 @@ for(const mode of ['all-cards','challenge']){
       hall.walk(p,dx/n,dz/n,.29,actors.blocks)
       j.enter(p,0)
       if(!j.state.battle)j.walkRisk(p,0,Math.hypot(p.x-a,p.z-b))
-      const guard=j.guardPost&&j.guardPose(j.guardPost)
-      if(!j.state.battle)j.fieldContact(p,guard?Math.atan2(guard.x-p.x,p.z-guard.z):0,0,time,true)
+      if(!j.state.battle)j.fieldContact(p,0,time)
       actors.update(j.state.battle?'duel':'walk',time+=.05,p,0)
       if(j.state.battle){
         assert(!j.state.battle.roomBossId)

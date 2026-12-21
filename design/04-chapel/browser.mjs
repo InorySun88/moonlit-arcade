@@ -53,7 +53,7 @@ try{
     })
     const legacy=tag.startsWith('v4-'),invalid=tag==='v4-invalid'
     const folder=legacy?process.env.CHAPEL_V4_PROOF:process.env.CHAPEL_PROOF||'.qa/proof'
-    const input=await readFile(path.join(folder,(invalid?'v4-rope':tag)+'.json'),'utf8')
+    const input=await readFile(path.join(folder,(invalid?'v4-ordinary':tag)+'.json'),'utf8')
     const original=JSON.parse(input)
     if(invalid)original.state.checkpoint.node=777
     const raw=invalid?JSON.stringify(original):input
@@ -86,10 +86,12 @@ try{
     const readSave=key=>page.evaluate(k=>localStorage.getItem(k),key)
     assert.equal(await readSave(slot),raw)
     if(legacy)await page.locator('#loading').waitFor({state:'hidden'})
-    if(invalid){
-      assert(await page.locator('#play').isDisabled())
-      assert.match(await page.locator('#campaignModeDetail').innerText(),/原档已保留/)
-      await key('w')
+    if(invalid||['v4-rain','v4-rope','v4-checkpoint'].includes(tag)){
+      assert.match(await page.locator('#play').innerText(),/开始新游戏/)
+      assert.match(await page.locator('#campaignModeDetail').innerText(),/不兼容.*覆盖/)
+      for(const k of ['w','v','v'])await key(k)
+      assert.equal((await advance()).view,'title')
+      assert.equal(await readSave(slot),raw)
       await page.screenshot({path:dir+'/'+tag+'.jpg',type:'jpeg',quality:89})
       await page.reload({waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>window.step)
@@ -100,12 +102,7 @@ try{
       console.log(tag,'kept intact')
       continue
     }
-    if(legacy){
-      const detail=await page.locator('#campaignModeDetail').innerText()
-      assert.equal(detail.includes('原房间'),['v4-rain','v4-rope','v4-checkpoint'].includes(tag))
-      assert.match(await page.locator('#play').innerText(),/继续冒险/)
-      if(tag==='v4-rope')await page.screenshot({path:dir+'/v4-notice-phone.jpg',type:'jpeg',quality:89})
-    }
+    if(legacy)assert.match(await page.locator('#play').innerText(),/继续冒险/)
     await page.locator('#play').click()
     await ready()
     const s=await snap(tag,17)
@@ -128,11 +125,11 @@ try{
       assert.equal(first.state.checkpoint.node,original.state.checkpoint.node)
       assert.equal(first.state.lv,original.state.lv)
       assert.equal(s.battle,tag==='v4-battle')
-      if(tag==='v4-rope')assert.match(s.prompt,/切断钟索/)
-      if(tag==='v4-checkpoint')assert(Math.abs(first.checkpoint.z+501.6)<.001)
+      assert.deepEqual(first.place,original.place)
+      assert.deepEqual(first.checkpoint,original.checkpoint)
       await page.reload({waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>window.step)
-      assert(!(await page.locator('#campaignModeDetail').innerText()).includes('原房间'))
+      assert.match(await page.locator('#play').innerText(),/继续冒险/)
       await page.locator('#play').click()
       await ready()
       const next=await advance(10)

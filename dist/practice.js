@@ -7,6 +7,8 @@ export const opponents=regions.filter(r=>catalog.monsters['lord_'+r.id]).map(({i
   'lord_'+id,...(id?Array.from({length:10},(_,i)=>'mob_'+id+'_'+i):['secret_0_3',...G.court.roster]),
   ...[0,1,2].map(i=>'secret_'+id+'_'+i)
 ])
+// The cellar has a single optional opponent and no lord or trials.
+opponents[9]=['secret_9_0']
 
 // The curated butterfly demonstration sets up its two prerequisites each round.
 const seedButterfly=b=>Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})

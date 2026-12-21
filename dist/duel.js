@@ -193,7 +193,7 @@ export function cues(events,action,lord,actors){
     }else if(e.type==='enemy-decision')c=null
   }
   if(!clips.length){
-    const name={potion:'回复药',charm:'魅惑',steal:'盗取',dismissSummon:'解除召唤',bossCard:'契约召唤'}[action.type]
+    const name={potion:'回复药',steal:'盗取',dismissSummon:'解除召唤',bossCard:'契约召唤'}[action.type]
     if(name)add('strike',name,'player',action.type,'player')
     else if(action.type==='endTurn'||action.type==='auto')add('turn','回合交替')
   }

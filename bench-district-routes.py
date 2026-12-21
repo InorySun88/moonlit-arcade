@@ -35,9 +35,9 @@ def hooked(source):
     const guard=j.patrol(0,j.map.zones.get(8)),pos={x:guard.x,y:guard.h,z:guard.z}
     j.enter(pos,0);const g=j.guardPose(guard,0),win=result==='win'
     if(!win)j.state.hp=1
-    const contact={...g,y:g.y??guard.h,z:g.z+(win?1.12:.2)}
-    if(!win)j.fieldContact(contact,0,0,0,false)
-    j.fieldContact(contact,0,0,.2,win)
+    const contact={...g,y:g.y??guard.h,z:g.z+.2}
+    j.fieldContact(contact,0,0)
+    j.fieldContact(contact,0,.2)
     for(let i=0;j.state.battle&&i<60;i++)j.dispatch({type:'auto'})
     if(j.receipt?.outcome!==result)throw Error('Could not create real test receipt: '+result)
     raw=JSON.parse(dataStore.get(key))
@@ -117,7 +117,11 @@ with sync_playwright() as pw:
     p.goto(addr,wait_until='domcontentloaded');ready(p);assert p.evaluate('()=>localStorage.getItem('+json.dumps(key)+')')==val
     p.locator('#play').dispatch_event('click');p.wait_for_function("document.body.dataset.region==='2'")
     assert not p.locator('#awakening').evaluate('d=>d.open')
-    print('valid saved chapel resumes in area',p.evaluate('()=>document.body.dataset.region'),flush=True)
+    # The animation loop is disabled here. Enter the restored tile before
+    # taking the snapshot so rotation cannot trigger its first autosave.
+    resumed=p.evaluate('()=>readFrames()')
+    assert (resumed['id'],resumed['room'])==(2,0)
+    print('valid saved chapel resumes in area',resumed['id'],flush=True)
     # With the existing save selected, a cancelled or failed late load must not change slots.
     prev=p.evaluate('()=>JSON.stringify(localStorage)')
     # Hold a real HTTP module; Escape cancels only the overlay. Finishing the

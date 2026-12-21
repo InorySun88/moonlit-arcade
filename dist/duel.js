@@ -84,11 +84,8 @@ export function cues(events,action,lord,actors){
   if(action.type==='potion')c=add('strike','回复药','player','potion','player')
   for(const e of events){
     if(e.type==='card-start'){
-      if(e.source==='fujino'){
-        c=add('assist',e.name,'fujino',e.id,e.targets?.[0]);c.artId=e.id
-        c.tint=skillTint(e.id);continue
-      }
-      c=add('strike',e.name,'player',e.id,e.targets?.[0])
+      const ally=e.source==='fujino'
+      c=add(ally?'assist':'strike',e.name,ally?'fujino':'player',e.id,e.targets?.[0])
       const effect=e.effectId||e.id
       if(effect==='katana_basic')c.form=e.form||1
       const d=catalog.cards[effect]||G.forms.skills[effect]
@@ -205,8 +202,8 @@ export function cues(events,action,lord,actors){
   for(const clip of clips){
     const {id,kind,hits,source,falls,name}=clip
     if(kind==='assist'){
-      clip.impact=.34;clip.hits=hits.map((h,i)=>({...h,at:.34+i*.115}))
-      clip.last=clip.hits.at(-1)?.at||clip.impact;clip.span=Math.max(.92,clip.last+.32)
+      if(hits.length)score(clip)
+      else{clip.drawSword=!!catalog.cards[id]?.link;clip.span=.92}
       out.push(clip);if(falls.length)out.push({kind:'vanish',falls,span:.72});continue
     }
     if(kind==='cooling'||kind==='rise'){out.push(clip);continue}
@@ -237,6 +234,8 @@ export function cues(events,action,lord,actors){
     out.push(clip)
     if(falls.length)out.push({kind:'vanish',falls,span:1.27})
   }
+  // Keep the guest in her guard through a phase change, stagger or death.
+  if(action.type==='assist')for(const clip of out)clip.ally=true
   return out
 }
 function readyToDefer(node){
@@ -603,6 +602,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     fx.clear();placeEnemies()
     const b=s().battle
     const lead=b?.enemies[b.enemyIndex]
+    if(b&&s().openingLesson)guide?.prepare()
     fieldBoss=!trip.style&&!!catalog.monsters[lead?.monsterId]?.fieldBoss
     queue=outcome?[]:[{kind:'intro',name:b.name,span:1.097,source:lord||fieldBoss?lead.instanceId:null,
       phase:lord||fieldBoss?G.bossArtPhase(s(),lead):null,tint:actors.get(lead?.instanceId)?.energy}]
@@ -640,7 +640,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     // At normal speed show the exact contact pose even on a slow frame.
     // Time already spent after contact counts towards hit stop.
     const impacts=clip.impacts||clip.hits
-    const contactAt=clip.kind==='strike'&&!clip.magic||clip.kind==='enemy'?impacts[clip.cursor]?.at:0
+    const contactAt=clip.kind==='strike'&&!clip.magic||clip.kind==='assist'||clip.kind==='enemy'?impacts[clip.cursor]?.at:0
     const overrun=speed<=1&&contactAt>age?max(0,age+delta-contactAt):0
     if(overrun)delta=contactAt-age
     clock+=delta;age+=delta
@@ -657,8 +657,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(!locked&&s().battle)selected=s().battle.enemyIndex
     const targetId=clip.hits?.[0]?.target||clip.target
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
+    const ally=clip.ally&&foe&&guide?.ready
     const source=actors.get(clip.source)
-    if(k==='assist'&&foe)guide?.assist(foe.home,age,clip.hits,dt)
     const firstAt=clip.impact||.41,lastAt=clip.last||.42
     const strike=attack&&!magic,spin=strike&&clip.spin
     const thrust=clip.form===4,finish=clip.form===5
@@ -717,7 +717,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(solo&&a.root.visible){a.hiddenForCut=true;a.root.visible=a.shadow.visible=false}
       if(!solo&&a.hiddenForCut){a.hiddenForCut=false;a.root.visible=a.shadow.visible=!a.gone}
     }
-    const wide=shoulder||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
+    const wide=shoulder||ally||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
     const pov=!ending&&!cutIn&&!wide&&!landingCut&&!riseCut
     hero.firstPerson(pov)
     if(motionPose)motionPose.eyeView=pov
@@ -736,8 +736,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     model.rotation.y=lerp(PI+facing+(pov?0:.194*(1-charge)),.438,finish||retained?pivot:0)+(feet?.turn||0)
     if(cutIn&&isMe)model.rotation.y=.905
     if(ending)model.rotation.y=.604-.166*retained
-    model.visible=(!summon||!!contract)&&!landingCut&&!riseCut
-    shadow.visible=!landingCut&&!riseCut
+    model.visible=(!summon||!!contract)&&!landingCut&&!riseCut&&!ally
+    shadow.visible=!landingCut&&!riseCut&&!ally
     if(echo){
       echo.root.visible=(!!contract||!!summon&&!pov)&&!landingCut&&!riseCut
       if(contract){
@@ -810,7 +810,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       a.hoverY=lerp(a.hoverY||0,lift,1-Math.exp(-delta*(a.airborne?12:19)))
       a.root.position.y+=a.hoverY
       highestLift=max(highestLift,a.hoverY)
-      const angle=Math.atan2(dx,dz)
+      const angle=ally&&a===foe?-.94:Math.atan2(dx,dz)
       a.root.rotation.y=a.lordScale?lerp(.374*angle+.23,angle,rush):angle-.132*intro+(lord?-.087:0)
       if(m)a.root.rotation.y+=m.turn
       a.shadow.position.copy(a.root.position);a.shadow.position.y=.009
@@ -824,6 +824,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       contactPoint.x+=sin(angle)*surface;contactPoint.z+=cos(angle)*surface
       contactPoint.y+=close?1.32+model.position.y:foe.height*giant*.618
     }else contactPoint.y+=(foe?.height||1.84)*(foe?.root.scale.x||1)*.618
+    if(ally)guide.assist(hero,foe.home,contactPoint.y,clip,age,clock)
     let pending
     if(clip.gains?.length&&age>=firstAt&&!clip.applied){
       clip.applied=true
@@ -834,7 +835,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         source.sealed=false;source.releaseAt=clock
         if(source.kneel)source.riseAt=clock
       }
-      if(arc){
+      if(arc||k==='assist'){
         const next=impacts[clip.cursor]
         if(next&&age>=next.at-(clip.travel||.119)&&clip.swish!==next.step){
           clip.swish=next.step;audio.effect(clip.ranged?'release':clip.heavy?'sweep':'swish')
@@ -1003,7 +1004,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const width=count>2?2.34:count>1?1.97:lord?1.21:1.09
     const base=Math.max(.454,width/(3.52*r))
     let depth=0
-    if(pov){
+    if(ally){
+      // A side view keeps both hands clear of Yinling in either camera mode.
+      const jump=clip.dive?flourish(age,0,firstAt*.35,firstAt*.72,firstAt+.08):0
+      const high=drift?max(jump,highestLift*.6):1
+      pos.set(home-1,1.44,4.12+2.12*high)
+      target.set(home-1,1.3+.57*high,foe.home.z+.2)
+      camera.fov=Math.atan(max(.389,.5/r))*360/PI
+    }else if(pov){
       const fov=Math.atan(min(base,1.29))*360/PI
       const shift=enemy?(heading?.x-home||0)*lunge:dx*min(1,charge*3.2)
       pos.copy(model.position)
@@ -1050,7 +1058,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(distance)pos.sub(target).multiplyScalar(1+.085*(distance.valueAsNumber-1.62)).add(target)
       camera.fov=Math.atan(max(.377+frame*.058,across/r))*360/PI
     }
-    target.y+=pov?(actor?.hoverY||0)*.87:highestLift*.52
+    if(!ally)target.y+=pov?(actor?.hoverY||0)*.87:highestLift*.52
     if(detail){
       const macro=age>=closing.detail
       focus.lerpVectors(blade.start,blade.joint,.5)

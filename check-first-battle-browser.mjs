@@ -55,11 +55,20 @@ try{
     p.on('crash',()=>console.error(mode,'renderer crashed'));p.setDefaultTimeout(120000);p.on('pageerror',e=>errors.push(e.message))
   }
   await newPage()
-  // Observe the actual existing skinned model and sword, not a DOM stand-in.
-  await context.route('**/fujino.js',async route=>{
-    const res=await route.fetch(),js=await res.text(),line='swordArm.rotation.x+=backswing;swordArm.rotation.z+=sweep'
+  // Inspect the rendered joints after the duel has posed both characters.
+  await context.route('**/duel.js',async route=>{
+    const res=await route.fetch(),js=await res.text(),line='camera.updateProjectionMatrix();camera.updateMatrixWorld()'
     assert(js.includes(line))
-    await route.fulfill({response:res,body:js.replace(line,line+";window.sawFujinoSpar=stand.visible&&!!stand.getObjectByName('Lionheart')")})
+    await route.fulfill({response:res,body:js.replace(line,line+`
+    if(clip.kind==='assist'){
+      const guest=scene.getObjectByName('Fujino'),blade=guest?.getObjectByName('Lionheart')
+      if(guest?.parent.visible&&blade){
+        const tip=blade.localToWorld(V(0,-1.29,0)),grip=blade.getWorldPosition(V())
+        const palm=guest.getObjectByName('left hand').localToWorld(V(-.0167,-.0652,.0147))
+        ;(window.fujinoFrames??=[]).push({id:clip.id,hit:clip.cursor,rise:tip.y-grip.y,
+          height:guest.getObjectByName('pelvis').position.y,gap:palm.distanceTo(blade.localToWorld(V(0,.08,0)))})
+      }
+    }`)})
   })
   const click=async css=>touch?p.locator(css).tap():p.locator(css).click()
   const at=async css=>p.locator(css).waitFor({state:'visible',timeout:180000})
@@ -127,7 +136,13 @@ try{
   if(!chapterOnly){
   await at('#awakening[open]');assert.equal((await raw()).state.openingLesson.phase,'assist')
   await click('#awakening .advance');await at('#allyTurn')
-  await p.waitForFunction(()=>window.sawFujinoSpar&&Number(document.querySelector('#allyTurn small')?.textContent.slice(-2))>=2,null,{timeout:120000})
+  assert.equal(await p.locator('#turn b').textContent(),'02')
+  await p.waitForFunction(()=>window.fujinoFrames?.some(f=>f.id==='arts_oath_3'&&f.hit),null,{timeout:120000})
+  const frames=await p.evaluate(()=>window.fujinoFrames)
+  const draw=frames.filter(f=>f.id==='link_style_oath'),cut=frames.filter(f=>f.id==='arts_oath_3')
+  assert(draw[0]?.rise< -1.2&&draw.some(f=>Math.abs(f.rise)<.5)&&draw.at(-1).rise>.65,'point down → level → raised guard')
+  assert(cut.every(f=>f.gap<.013),'off hand stays on Lionheart')
+  assert(Math.max(...cut.map(f=>f.height))-Math.min(...cut.map(f=>f.height))>.15,'step into the rising cut')
   await p.locator('#allyTurn .allyCard').evaluate(el=>el.decode());await capture('combo')
   if(resume){await reopen();await at('#allyTurn')}
   await at('#awakening[open]');assert.match(await p.locator('#awakening .storyText p').innerText(),/covers the basics|基本操作就到这里/)

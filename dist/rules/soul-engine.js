@@ -91,7 +91,8 @@ function makeGear(s,zone,slot,quality,weaponType,designId){
  let template=designId&&CONTENT.equipment[designId];
  // A registered design is selected directly, including fixed rewards outside the drop pool.
  if(!template||template.id!==designId){
-  const pool=EquipmentDesigns.candidates(CONTENT,tier,slot,type||'刀');
+  let pool=EquipmentDesigns.candidates(CONTENT,tier,slot,type||'刀');
+  if(slot==='weapon'&&s.campaignMode==='challenge'&&hooks.friendshipDrop)pool=pool.filter(t=>hooks.friendshipDrop(s,t));
   if(!designId)template=pool.length>1?pool[Math.floor(rng(s)*pool.length)]:pool[0];
  }
  if(tier===0&&template){for(const k of Object.keys(stats))delete stats[k];for(const [k,v]of Object.entries(template.stats))stats[k]=['crit','block','dodge','card','summon','luck'].includes(k)?v:Math.round(v*f);}

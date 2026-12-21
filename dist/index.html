@@ -200,11 +200,14 @@
   </div>
 </dialog>
 <dialog id="friendship" aria-labelledby="friendshipTitle">
-  <header><small class="bondRank"></small><h2 id="friendshipTitle"></h2></header>
-  <ol class="bondList"></ol>
-  <p class="bondHand"></p><p class="bondClue"></p><p class="bondNote"></p>
+  <div class="bondHead"><h2 id="friendshipTitle"></h2><small class="bondRank"></small></div>
+  <p class="bondHand"></p>
+  <div class="bondBody" role="region" aria-labelledby="friendshipTitle" tabindex="0">
+    <p class="bondClue"></p><p class="bondNote"></p>
+    <ol class="bondList"></ol>
+  </div>
   <p role="status"></p>
-  <footer><button class="bondBack"></button><button class="bondOffer"></button></footer>
+  <div class="bondActions"><button class="bondBack"></button><button class="bondNext" hidden></button><button class="bondOffer"></button></div>
 </dialog>
 <dialog id="satchel" aria-label="装备与卡组" lang="zh"></dialog>
 <dialog id="mirrorChoice" aria-labelledby="mirrorTitle" lang="zh">

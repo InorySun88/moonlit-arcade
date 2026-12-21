@@ -13,8 +13,8 @@ import {connectTower} from './avenue-plan.js'
 import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
 import {votiveAt} from './votive.js'
-import {collectSeals,offerSeal} from './friendships.js'
-import {birth,postGuards,operateWall,crossed,fujinoPost} from './outer-wall-plan.js'
+import {covenants,collectSeals,offerSeal} from './friendships.js'
+import {birth,postGuards,operateWall,crossed} from './outer-wall-plan.js'
 import {regions,upperGalleries,chapelStart} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
@@ -1046,8 +1046,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return {ok:true,loot,event:res.event}
   }
   function offer(npc,expectedRank){
-    if(npc!=='fujino'||!ready||blocked||awakening||receipt||s.battle||s.gameOver||s.zone!==0||
-      s.node!==fujinoPost(map,s).id||W.presentation(s)||X.pending(s,current()))return {ok:false,reason:'away'}
+    if(!ready||blocked||awakening||receipt||s.battle||s.gameOver||!covenants[npc]?.at(map,s)||
+      W.presentation(s)||X.pending(s,current()))return {ok:false,reason:'away'}
+    collectSeals(s,npc)
     const res=offerSeal(s,npc,expectedRank)
     if(res.ok){settle();save()}
     return res

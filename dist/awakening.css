@@ -147,17 +147,24 @@ body:has(#awakening[open][data-shot=votive]) :is(#top,#journey,#minimap,#wallGui
   .storyArt img{transition:none}
 }
 
-#friendship{position:fixed;inset:0 auto 0 max(4vw,env(safe-area-inset-left) + 10px);width:min(44rem,62vw);max-height:94dvh;
-  overflow:auto;overscroll-behavior:contain;padding:clamp(14px,3dvh,26px);margin:auto 0;border:1px solid #c7a66f;
+#friendship{position:fixed;inset:0 auto 0 max(4vw,env(safe-area-inset-left) + 10px);width:min(44rem,62vw);
+  max-height:min(94dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px));overflow:hidden;overscroll-behavior:contain;padding:clamp(14px,3dvh,26px);margin:auto 0;border:1px solid #c7a66f;
   background:linear-gradient(135deg,#26263c,#11192a 62%);color:#fff3db;font:400 clamp(13px,1.9dvh,18px)/1.45 var(--body)}
+/* The castle HUD owns page header/footer positioning and fade rules. Keep
+   the oath heading and actions in dialog flow; only the reward list scrolls. */
+#friendship[open]{display:flex;flex-direction:column}
+#friendship .bondHead{display:grid;gap:.15em;flex:none}
+#friendship .bondBody{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#friendship .bondBody:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 #friendship::backdrop{background:#0709176b}
 #friendship h2{margin:0;font:500 clamp(19px,3.8dvh,32px) var(--display)}
 #friendship small,.bondHand,#friendship [aria-current]{color:#fbd99d}
 #friendship ol{padding:0;margin:.65em 0;list-style:none;border-block:1px solid #c7a66f76}
 #friendship li{padding:.25em 0}#friendship p{margin:.4em 0}
 #friendship .bondNote{color:#cfcbca}#friendship [role=status]{color:#ffe0a3}
-#friendship footer{position:sticky;bottom:0;background:#161d2f;display:flex;justify-content:space-between;gap:6px}
-#friendship button{padding:.35em .85em;min-height:42px;border:1px solid #a68e70;color:inherit}
+#friendship .bondActions{display:flex;flex:none;flex-wrap:wrap;justify-content:space-between;gap:6px;padding-top:5px}
+#friendship [role=status]{flex:none}#friendship [role=status]:empty{display:none}
+#friendship button{padding:.35em .85em;min-height:44px;border:1px solid #a68e70;color:inherit}
 #friendship button:disabled{opacity:.5}
 @media(max-width:580px){#friendship{inset:0;width:93vw;margin:auto}}
 

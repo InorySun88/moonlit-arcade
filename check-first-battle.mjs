@@ -115,6 +115,7 @@ if(group==='edges'){
   j.enter(player,0)
   const actor=field.update('walk',.1,player,0),post=j.lessonPost
   assert.equal(actor.id,'court_ember');assert(actor.root.visible&&actor.root.children.length)
+  assert(!Object.hasOwn(tex,'wing'),'the Ember field actor must not request an unused texture')
   const stand=j.guardPose(post)
   assert(Math.abs(stand.x-post.x)>1&&j.map.clear(stand.x,stand.z,.4,0,stand.y))
   assert.deepEqual(actor.root.position.toArray().filter((_,i)=>i!==1),[stand.x,stand.z])

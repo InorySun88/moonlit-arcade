@@ -414,6 +414,16 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       dot.style.left=(100*(x-z.u)/z.w)+'%';dot.style.top=(100*(y-z.v)/z.d)+'%'
       b.append(dot)
     }
+    // Group links in map order; a link within the same room draws only one marker.
+    let roomArches
+    if(!area.survey){
+      roomArches=new Map()
+      for(const z of all)roomArches.set(z.id,[])
+      for(const a of area.arches){
+        roomArches.get(a.cell.id)?.push(a)
+        if(a.other.id!==a.cell.id)roomArches.get(a.other.id)?.push(a)
+      }
+    }
     for(const [i,z] of all.entries()){
       const n=String(authored?z.id:i+1).padStart(2,'0'),current=here===z.id
       const label=floorLabel(z.level,area.curtain&&z)+' · '+n+' · '+title(z)
@@ -464,7 +474,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         continue
       }
       shape(b,drawn,authored)
-      for(const a of area.arches)if(a.cell.id===z.id||a.other.id===z.id)
+      for(const a of roomArches.get(z.id))
         mark(drawn,b,1.5-a.z/span,46.5+a.x/span,a.stair?'stairs':'')
       for(const p of area.ports)if(p.room===z.id)mark(drawn,b,p.cell.u+.81,p.cell.v+.2,'gate')
       if(area.avenuePlan){

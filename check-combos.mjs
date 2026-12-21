@@ -3,12 +3,12 @@ import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {checkPhases} from './check-phases.mjs'
 import {checkLotus} from './check-lotus.mjs'
-import {checkSun} from './check-sun.mjs'
+import {checkSun,checkShadowSwitch} from './check-sun.mjs'
 import {checkMoon} from './check-moon.mjs'
 import {buildMap} from './dist/area.js'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
 loadTestRules(input)
-const {G,createJourney}=await import('./dist/rpg.js')
+const {G,createJourney,slot}=await import('./dist/rpg.js')
 const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 // Keep scripted hands stable (in particular, whether 迅雷 is held).
@@ -94,33 +94,10 @@ for(const key of [...schools,...keys]){
 }
 for(const id of all){
   const d=cards[id],m=d.move,rule=cardRule(d)
-  if(m.school==='swarm'){
-    const i=disciplines.swarm.cards.indexOf(id)
-    const cost=['升温20%','升温24%','升温30%','升温32%','排热20%','升温20%','排热30%','排热20%','排热40%','清空满槽','无费用'][i]
-    assert(rule.label.endsWith(cost),id)
-    assert.deepEqual([d.cost,d.gate,d.heat,m.heat],[0,0,m.heat,[20,24,30,32,0,20,0,0,0,0,0][i]])
-    assert.equal(!!m.counter,i===2)
-    assert.equal(!!m.finish,i===9)
-    assert(!m.lift&&!m.slam&&!m.cooling)
-    continue
-  }
-  if(m.school==='sleight'){
-    const i=disciplines.sleight.cards.indexOf(id)
-    const cost=['升温25%','升温25%','排热20%','升温20%','消耗全部热量和月影','排热15%','升温15%','升温25%','无费用','每击排热10%'][i]
-    assert(rule.label.endsWith(cost),id)
-    assert.deepEqual([d.cost,d.gate,d.heat,m.heat],[0,0,m.heat,[25,25,0,20,0,0,15,25,0,0][i]])
-    assert(!m.finish)
-    assert.equal(!!m.counter,i===4)
-    continue
-  }
-  if(m.school==='twilight'){
-    const i=disciplines.twilight.cards.indexOf(id)
-    const cost=['升温25%','无费用','排热25%','每击排热20%至用尽','消耗全部护盾','升温25%','消耗全部热量和日影','排热25%','每击升温10%','消耗全部日影'][i]
-    assert(rule.label.endsWith(cost),id)
-    assert.deepEqual([d.cost,d.gate,d.heat,m.heat],[0,0,m.heat,[25,0,0,0,0,25,0,0,10,0][i]])
-    assert.equal(!!m.finish,i===3)
-    assert.equal(!!m.counter,i===6)
-    continue
+  if(['twilight','sleight','swarm'].includes(m.school)){
+    assert.deepEqual([d.cost,d.gate,d.heat],[0,0,m.heat]);assert.equal(!!m.use,m.school==='sleight')
+    const cost=m.spendBoth?'结算后日影−'+m.spendBoth[0]+'／月影−'+m.spendBoth[1]:m.shadowDouble?'无费用':m.use?'排热'+m.use+'%':'升温'+m.heat+'%'
+    assert(rule.label.endsWith(cost),id);continue
   }
   assert(d.heat===m.heat&&(m.copy||m.reflect||m.power&&(!m.finish||m.finish==='fixed')?d.heat>0:d.heat===0),id)
   assert.equal(d.cost,0)
@@ -133,7 +110,7 @@ for(const id of all){
   if(m.counter)assert(d.desc.includes('抢回合'),id)
 }
 // Utility reserves the available heat without lowering total heat or hiding attack gates.
-for(const id of all.filter(id=>cards[id].move.use)){
+for(const id of all.filter(id=>cards[id].move.use&&!['sleight'].includes(cards[id].move.school))){
   const {school,use}=cards[id].move,s=battle(school),b=s.battle
   const i=index(s,id)
   if(school==='mirror')G.mirror.summon(s)
@@ -534,13 +511,13 @@ for(const id of all.filter(k=>cards[k].move.counter)){
   b.atb=1000;delete b.plannedIntent
   Object.assign(b,{swaps:1,heat:164,heatCap:200,heatUsed:60,block:22,focus:42,coolingBuff:30})
   const dodge=d.move.metric==='dodge'
-  if(dodge){b.sun=100;b.sunTurn=b.turn}
+  if(dodge){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
   const bonus=G.combos.plan(s,d,0).counterBonus
   const hp=s.hp
   play(s,id)
   assert.equal(s.hp,hp)
   const blade=['over','moon'].includes(d.move.metric)
-  assert.deepEqual([b.heat,b.heatCap,b.heatUsed,b.focus,b.coolingBuff],blade?[0,200,0,42,30]:[dodge?194:164,200,60,42,30])
+  assert.deepEqual([b.heat,b.heatCap,b.heatUsed,b.focus,b.coolingBuff],blade?[0,d.move.metric==='moon'?210:200,0,42,30]:[164,200,60,42,30])
   assert.equal(bonus,({katana_isshin:164,arts_oath_6:b.block*2,arts_twilight_7:0,arts_sleight_5:0,arts_swarm_3:0})[id])
   assert(!b.events.some(e=>e.type==='cooling'))
   assert.equal(b.turn,2)
@@ -616,7 +593,7 @@ for(const key of schools){
     assert(!G.combos.reason(s,d))
   }
   if(key==='sleight'){assert(cards[disciplines[key].hero].move.drop);continue}
-  if(key==='swarm'){b.sun=100;b.sunTurn=b.turn}
+  if(key==='swarm'){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
   Object.assign(b,{heat:89,heatCap:200,heatUsed:35,swaps:1})
   const id=disciplines[key].hero,d=cards[id],m=d.move
   const p=G.combos.plan(s,d,index(s,id))
@@ -626,12 +603,13 @@ for(const key of schools){
   const strikes=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id&&e.source==='player'&&!e.shadow)
   if(key==='swarm'){
     assert.deepEqual([strikes.length,b.sun,b.moon,b.heat,b.heatUsed],[0,0,0,89,35])
-    assert.equal(b.events.find(e=>e.type==='lanterns').order.length,5)
+    assert.equal(b.events.find(e=>e.type==='lanterns').order.length,10)
     assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
     continue
   }
   assert.equal(strikes.length,p.hits)
-  if(m.ignition)assert.deepEqual([b.heat,b.heatUsed,p.hits],[289,35,2])
+  if(m.sea)assert.deepEqual([b.heat,b.heatUsed,p.hits],[109,35,5])
+  else if(m.ignition)assert.deepEqual([b.heat,b.heatUsed,p.hits],[289,35,2])
   else if(m.finish==='fixed')assert.deepEqual([b.heat,b.heatUsed],[189,35])
   else{
     assert.deepEqual([b.heat,b.heatUsed,p.hits],m.finish==='limit'?[200,35,8]:[89,89,3])
@@ -649,6 +627,7 @@ const {checkMirror}=await import('./check-mirror.mjs')
 checkMirror({G,battle,disciplines,verifyPiles})
 checkLotus({G,battle,disciplines,verifyPiles,forecast})
 checkSun({G,battle,disciplines,verifyPiles,forecast,player:base.state,practice:(await import('./dist/practice.js')).practice})
+checkShadowSwitch({G,slot,verifyPiles,fresh:(store,seed)=>createJourney(world,buildMap(JSON.parse(input('area.json'))),store,seed,'all-cards')})
 checkMoon({G,battle,disciplines,verifyPiles,forecast,pendingCharge})
 const {checkSwarm}=await import('./check-swarm.mjs')
 checkSwarm({G,battle,disciplines,verifyPiles,forecast,index})
@@ -656,24 +635,9 @@ const {checkExpansion}=await import('./check-expansion.mjs')
 checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule})
 checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter))
 // Leave room for the planned swap or finisher. 焚苑 can overheat from 42%.
-// Cold can starve the next weapon's heat gate. Among otherwise safe attacks,
-// avoid carrying Solar into the swap: it can turn the next weapon's vent into 500% heat.
-function preferUnlit(s,hand,choices){
-  const unlit=choices.filter(j=>!G.combos.sunlit(G.combos.plan(s,hand[j],j)))
-  return unlit.length?unlit:choices
-}
-{
-  const s=battle('daggers'),b=s.battle
-  Object.assign(b,{heat:50,sun:90,moon:25})
-  b.draw.push(...b.hand.splice(0))
-  const [drop,moon,day]=['arts_sleight_9','arts_sleight_1','arts_twilight_3'].map(id=>index(s,id))
-  const hand=definitions(s)
-  assert([drop,moon,day].every(i=>!G.cardReason(s,i)))
-  assert.deepEqual(preferUnlit(s,hand,[drop,moon,day]),[moon])
-  assert.deepEqual(preferUnlit(s,hand,[drop,day]),[drop,day])
-  b.sun=100;b.sunTurn=null // Full but expired: only a native Sun charge relights it.
-  assert.deepEqual(preferUnlit(s,hand,[moon,day]),[moon])
-}
+// Keep the original route policy for other weapons. Only dagger counters and the queued sleeve
+// are active decisions, not end-of-round filler to cast merely because they have a vent cost.
+const utility=d=>d.move?.use&&!d.move.power&&!d.move.pass&&(!['twilight','sleight'].includes(d.move.school)||!d.move.counter&&!d.move.sleeve)
 const tally=[],rounds=mode==='endurance'?3:1
 const start=Date.now()
 for(const key of [...schools,...keys]){
@@ -706,30 +670,31 @@ for(const key of [...schools,...keys]){
           })
           const switchDaggers=!blind&&swap&&!transfers&&b.arm==='daggers'
           const warm=switchDaggers&&!safe.length?choices.filter(j=>!G.combos.plan(s,hand[j],j).overheat):[]
-          const pool=switchDaggers&&safe.length>1?preferUnlit(s,hand,safe):safe.length?safe:warm.length?warm:choices
+          const pool=safe.length?safe:warm.length?warm:choices
           return pool[Math.floor(G.rng(roll)*pool.length)]
         }
         let idx
-        if(!blind&&b.arm==='daggers'&&G.combos.moonlit(b)&&!(swap?after>=2:attacks>=opening)){
-          idx=choose(d=>d.move?.lunarEclipse&&b.enemies[b.enemyIndex].airborne)
-          if(b.sun<100)idx??=choose(d=>d.move?.dawn)
-          idx??=choose(d=>d.move?.lunarEclipse)
-        }
-        if(!blind&&G.combos.moonlit(b)&&b.sun<100&&b.heat===b.heatUsed&&!options.some(j=>hand[j].move?.dawn))
-          idx??=choose(d=>d.move?.offering&&d.move.school==='twilight')
-        if(swap&&!transfers&&G.combos.sunlit(b))idx??=choose(d=>d.move?.sunStrike)
-        if(swap&&!transfers&&attacks>=2&&!b.heatUsed)idx??=choose(d=>d.move?.use&&!d.move.power&&!d.move.pass)
-        if(swap&&!transfers&&attacks>=opening)idx??=choose(d=>d.link)
         const ready=swap?after>=2:attacks>=opening
+        if(b.arm!=='daggers'&&swap&&!transfers&&attacks>=2&&!b.heatUsed)idx=choose(utility)
+        if(swap&&!transfers&&attacks>=opening)idx??=choose(d=>d.link)
         if(ready)idx??=choose(d=>d.move?.finish||d.move?.drop)
+        if(!blind&&b.arm==='daggers'&&idx===undefined){
+          const build=!swap||transfers,bright=G.combos.sunlit(b),cold=G.combos.moonlit(b)
+          if(build&&(!bright||!cold)&&!b.shadowDouble)idx=choose(d=>d.move?.shadowDouble)
+          if(build&&!cold)idx??=choose(d=>d.move?.crescent||d.move?.surge)
+          if(!bright)idx??=choose(d=>d.move?.dawn||d.move?.obsidian)
+          if(build&&(!bright||!cold))idx??=choose(d=>d.move?.shadowDouble)
+          if(build&&!cold)idx??=choose(d=>d.move?.school==='sleight'&&d.move.power&&!d.move.lunarEclipse&&!d.move.drop)
+        }
+        if(b.arm==='daggers'&&swap&&!transfers&&attacks>=2&&!b.heatUsed)idx??=choose(utility)
         idx??=choose(d=>d.move?.power&&!d.move.finish&&(!d.move.drop||swap&&!transfers))
         idx??=choose(d=>d.move?.drop)
         idx??=choose(d=>d.move?.reflect)
         idx??=choose(d=>d.move?.copy)
-        idx??=choose(d=>d.move?.use&&!d.move.power&&!d.move.pass)
+        idx??=choose(utility)
         if(idx===undefined)break
         const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,used=b.heatUsed,cap=b.heatCap,scale=b.scale,hits=b.comboHits
-        const vent=G.combos.venting(b,d),sun=b.sun,moon=b.moon,bright=G.combos.sunlit(b),cold=G.combos.moonlit(b),doubling=b.shadowDouble,changed=!!b.dawnFees[d.id]
+        const vent=G.combos.venting(b,d),sun=b.sun,moon=b.moon,bright=G.combos.sunlit(b),cold=G.combos.moonlit(b),doubling=b.shadowDouble
         route.push(d.origin)
         let choice
         if(d.move?.copy){
@@ -748,6 +713,8 @@ for(const key of [...schools,...keys]){
         if(d.link){
           transfers++
           assert.notEqual(b.arm,prev)
+          assert.deepEqual([b.sun,b.moon,b.shadowDouble],[0,0,false],d.name)
+          if(b.turn===round)assert.deepEqual([G.combos.sunlit(b),G.combos.moonlit(b)],[bright,cold],d.name)
           const replays=b.events.slice(n).filter(e=>e.type==='mirror-repeat').length
           if(b.turn!==round){
             assert(replays>0&&b.events.slice(n).some(e=>e.type==='boss-phase'))
@@ -764,8 +731,8 @@ for(const key of [...schools,...keys]){
           else attacks++
         }else if(d.move?.finish==='lanterns'){
           const events=b.events.slice(n),order=events.find(e=>e.type==='lanterns').order
-          assert.equal(order.length,5*(Number(bright&&sun===100)+Number(cold&&moon===100)))
-          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,bright&&sun===100?0:sun,cold&&moon===100?0:moon])
+          assert(bright&&cold);assert.equal(order.length,10)
+          if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,0,0])
           finished=events.some(e=>e.type==='damage'&&order.includes(e.skillOrigin)&&e.final>0)
         }else if(d.move?.power){
           const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
@@ -775,20 +742,17 @@ for(const key of [...schools,...keys]){
             finished=landed
           }else if(d.move.finish){
             if(b.turn!==round)assert(b.events.slice(n).some(e=>e.type==='boss-phase'),'only a boss transition may take the turn')
-            else if(d.move.finish==='use'&&!changed){
-              const solar=d.family==='daggers'&&bright||d.move.sea&&sun+(doubling?40:20)>=100
-              const reserved=d.family==='daggers'&&bright?used:solar?Math.min(heat,used+20):heat
-              assert.deepEqual([b.heat,b.heatUsed],[solar?Math.max(500,heat):heat,reserved],d.name)
-            }else if((vent||d.move.shatter)&&!changed){
+            else if(d.move.sea){assert.deepEqual([b.heat,b.heatUsed],[Math.min(cap,heat+20),used],d.name)}
+            else if(d.move.finish==='use'){
+              assert.deepEqual([b.heat,b.heatUsed],[heat,heat],d.name)
+            }else if(vent||d.move.shatter){
               const cost=vent?d.move.heat:d.move.use
-              assert.deepEqual([b.heat,b.heatUsed],d.family==='daggers'&&bright?[Math.min(500,heat+cost),used]:[heat,used+cost],d.name)
+              assert.deepEqual([b.heat,b.heatUsed],[heat,used+cost],d.name)
             }else if(d.move.ignition){
               const casts=b.events.slice(n).filter(e=>e.type==='skill-impact'&&e.skillId===d.id).length
-              assert.equal(b.heat,heat+100*casts)
-              assert.equal(b.heatUsed,used)
+              assert.deepEqual([b.heat,b.heatUsed],[heat+100*casts,used])
             }else{
-              const fixed=d.move.finish==='fixed'
-              const expected=d.family==='daggers'&&cold?(fixed?Math.max(used,heat-100):used):fixed?Math.min(cap,heat+100):cap
+              const expected=d.move.finish==='fixed'?Math.min(cap,heat+100):cap
               assert.deepEqual([b.heat,b.heatUsed],[expected,used],d.name)
             }
             if(d.move.sea&&b.turn===round)assert.equal(b.sun,Math.min(100,sun+(doubling?40:20)))
@@ -814,7 +778,7 @@ for(const key of [...schools,...keys]){
       if(s.battle&&b.turn===round&&turn+1<rounds){
         // Convert remaining heat into buffs and faster cooling before passing.
         while(s.battle===b&&b.turn===round){
-          const i=definitions(s).findIndex((d,j)=>(d.move?.use&&!d.move.power&&!d.move.pass||b.heat>b.heatCap&&d.move?.metric==='over')&&!G.cardReason(s,j))
+          const i=definitions(s).findIndex((d,j)=>(utility(d)||b.heat>b.heatCap&&d.move?.metric==='over')&&!G.cardReason(s,j))
           if(i<0)break
           assert(G.playCard(s,i).ok)
         }

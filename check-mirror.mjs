@@ -91,7 +91,7 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
       const prompt=G.combos.plan(s,G.definition(s,a),0,[chosen]).prompt
       assert.deepEqual([...prompt.options],[other])
       const result=use(a,chosen,other)
-      assert.deepEqual([b.heat,b.moon,result.hits.length],[40,0,1])
+      assert.deepEqual([b.heat,b.moon,result.hits.length],[25,0,1])
       for(const uid of [a,chosen,other])assert.equal(b.discard.filter(id=>id===uid).length,1)
       verifyPiles(s)
     }
@@ -525,7 +525,7 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
     if(d.move?.fence)b.block=50
     if(d.move?.drop)b.moon=40
     if(d.move?.school==='swarm'){
-      b.sun=100;b.sunTurn=b.turn
+      b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn
       b.lastHits={[b.enemies[0].instanceId]:2}
     }
     const actor=b.clones[0]

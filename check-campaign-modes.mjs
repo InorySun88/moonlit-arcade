@@ -156,6 +156,21 @@ assert.equal(memory.get(slot+'.backup'),allSave)
 limited.save() // Stale open run may not recreate the deleted slot.
 assert(!hasSave(storage,challenge))
 assert(!run(challenge).saved)
+// A mounted phone title resets in place only after a confirmed deletion. The
+// HUD retains its state reference, and neither a stale timer nor the reset writes.
+const boundState=restoredLimited.state,untouched=new Map(memory)
+for(const legacy of [false,true]){
+  writes.length=0
+  restoredLimited.afterErase(legacy)
+  assert.equal(restoredLimited.state,boundState)
+  assert.equal(restoredLimited.incompatible,legacy)
+  assert(restoredLimited.awakening&&!restoredLimited.active&&!restoredLimited.saved&&!restoredLimited.blocked)
+  assert.equal(restoredLimited.state.campaignMode,challenge)
+  assert.deepEqual(restoredLimited.place,birth)
+  restoredLimited.save()
+  assert.deepEqual(writes,[])
+  assert.deepEqual(memory,untouched)
+}
 
 // Revision 3 was stamped on every pre-rebuild v4, even a player who never
 // saw the cellar. Keep a real non-spawn position and a different checkpoint.

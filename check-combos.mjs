@@ -541,7 +541,12 @@ for(const id of all.filter(k=>cards[k].move.counter)){
   const data=b.monsterData[b.monsterId]
   ;(data.demoStats||data).randomSkills=[{id:'guard',name:'格挡',power:0,effects:[{op:'shield',amount:1}]}]
   delete b.plannedIntent;delete b.enemies[0].plannedIntent
+  const from=b.events.length
   play(s,'katana_isshin')
+  const events=b.events.slice(from),foe=b.enemies[0].instanceId
+  assert(events.some(e=>e.type==='enemy-support'&&e.skillId==='guard'&&e.actor===foe&&e.target===foe))
+  assert(!events.some(e=>e.type==='evade'&&e.target==='player'))
+  assert(!events.some(e=>e.type==='card-start'&&e.id==='katana_isshin'&&e.forced))
   assert(!b.isshin&&!b.riposte&&!b.comboHits)
   assert.equal(b.turn,2)
 }

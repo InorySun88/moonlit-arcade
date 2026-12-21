@@ -1,6 +1,6 @@
 import {saveSlot,hasLegacySave} from './save-slots.js'
 import {openingEnemy,briefing} from './first-battle.js'
-import {altarScript,prayerPage} from './altar-story.js'
+import {altarPages,altarPageIndex,prayerPage} from './altar-story.js'
 import {fujinoCard} from './fujino-assist.js'
 export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
@@ -13,8 +13,8 @@ import {connectTower} from './avenue-plan.js'
 import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
 import {votiveAt} from './votive.js'
-import {collectSeals,offerSeal} from './friendships.js'
-import {birth,postGuards,operateWall,crossed,fujinoPost} from './outer-wall-plan.js'
+import {covenants,collectSeals,offerSeal} from './friendships.js'
+import {birth,postGuards,operateWall,crossed} from './outer-wall-plan.js'
 import {regions,upperGalleries,chapelStart} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
@@ -389,6 +389,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     pendingSave=null
     ready=false
   }
+  // The phone title stays mounted while a confirmed deletion is displayed.
+  // Reuse the HUD's state reference, disarm pending saves, and never write here.
+  function afterErase(legacy){
+    suspend()
+    map=area(0);location=armed=null;alertAt=null;closing=false
+    original=null;chapelBackup=null;storageError=''
+    already=blocked=foreignSave=false;incompatible=legacy;awakening=true
+    fresh();revision++
+  }
   function save(pos,yaw,walking=false){
     if(!ready)return
     revision++
@@ -460,11 +469,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   // never opens the chapter on Continue. Its dialogue cannot grant combat loot.
   const waitingPrayer=()=>s.altarPromise?.page===prayerPage&&s.altarPromise.walk===true
   function altarPage(from,step){
-    const c=s.altarPromise,to=from+step
-    if(!ready||blocked||s.gameOver||s.battle||receipt||!c||c.page!==from||waitingPrayer()||
-      !Number.isInteger(from)||(step!==1&&step!==-1)||to<0||to===prayerPage&&from>prayerPage)return false
+    const c=s.altarPromise,i=c?altarPageIndex(c.page):-1
+    if(!ready||blocked||s.gameOver||s.battle||receipt||waitingPrayer()||
+      i<0||altarPages[i].step!==from||(step!==1&&step!==-1)||step<0&&(i===0||from===prayerPage+1))return false
     if(from===prayerPage&&step===1)c.walk=true // only a real chapel prayer can advance this page
-    else if(to===altarScript.length){
+    else if(i+step===altarPages.length){
       W.data(s).flags.fujino_companion=true
       delete s.altarPromise
       // The shrine already saved the completed fight. Do not replay the join
@@ -473,7 +482,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         W.data(s.checkpoint).flags.fujino_companion=true
         delete s.checkpoint.altarPromise
       }
-    }else c.page=to
+    }else c.page=altarPages[i+step].step
     save();return true
   }
   function skipOpeningLesson(){
@@ -653,7 +662,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const world=W.data(s)
     // Survey patrols start at the centre. The outer wall uses scripted
     // guard cells only, so its empty centres must not consume a random roll.
-    const fixed=['宝箱','事件','祭坛','精英'].includes(r.type)||fixedDefault(map,r)
+    const fixed=['宝箱','事件','精英'].includes(r.type)||fixedDefault(map,r)
     const quiet=(s.zone<=1||map.survey)&&!r.events.some(e=>e.cell===tile.cell)&&!world.flowPending&&!world.victoryPending&&
       !W.presentation(s)&&!W.tutorial(s)&&(!p.events[tile.cell]||p.events[tile.cell].kind==='quiet')&&
       (!r.defaultEvents||tile.cell!==p.endCell||!fixed)
@@ -806,6 +815,26 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   const lockedExit=()=>map.ports.some(p=>p.cell===location&&chapterBlocks(p.to))
   const atVotive=()=>s.safe&&!!location&&(map.avenuePlan||map.chapel||map.vintage?location===location.zone.shrine:map.curtain&&location===location.zone.cells[0])
+  // Only the real statue interaction calls this. The first recorded site is
+  // the crystal receipt; both it and the old three-site counter survive NG+.
+  function blessStatue(){
+    const sites=s.permanent.prayerShrines??=[],site=s.zone+':'+s.node
+    if(sites.includes(site))return
+    const crystals=sites.length?0:2
+    sites.push(site)
+    if(crystals){s.materials+=crystals;G.log(s,'首次圣像祈祷：魂晶 +'+crystals)}
+    // Keep earlier altar credit and any cards/slots already earned.
+    s.questProgress.altars=(s.questProgress.altars||0)+1
+    let archive=false
+    if(s.questProgress.altars===3){
+      s.grayUnlockedSlots=Math.max(s.grayUnlockedSlots,3)
+      const i=s.cardRewards.length
+      archive=G.grantGray(s,'gray_archive').awarded
+      // This prayer announces its own new card; leave other queued rewards alone.
+      if(archive&&s.cardRewards[i]?.id==='gray_archive')s.cardRewards.splice(i,1)
+    }
+    return {crystals,archive}
+  }
   const atLadder=()=>(map.curtain||map.avenuePlan||map.chapel||map.vintage)?.ladders.find(g=>location===g.trigger||location===g.foot)
   function rearExit(){
     const g=location?.rear
@@ -900,7 +929,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(g)return '抽开门闩 · '+g.name
     if(!X.investigable(s,r,p))return ''
     if((r.events||[]).some(e=>e.cell===p.position&&e.type==='chest')||p.events[p.position]?.status==='unopened')return '开启宝箱'
-    return r.type==='祭坛'?'触碰祭坛':'调查'
+    return '调查'
   }
   const before=()=>({n:s.items.length,gold:s.gold,materials:s.materials,relics:s.relics.length,
     fragments:{...s.fragments},inv:{...W.data(s).inventory},hp:s.hp})
@@ -993,12 +1022,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const prior=before()
     if(s.safe){
       requireOK(G.rest(s))
-      if(waitingPrayer()&&map===entry&&atVotive()&&location===entry.zones.get(0).cells[0])
+      const prayer=atVotive()?votiveAt(location.zone):null,blessing=prayer?blessStatue():null
+      if(waitingPrayer()&&map===entry&&prayer&&location===entry.zones.get(0).cells[0])
         s.altarPromise={page:prayerPage+1} // save the continuation with the actual heal and location
       requireOK(G.saveCheckpoint(s))
       checkpoint={...place}
       save()
-      return {ok:true,rest:true,prayer:atVotive()?votiveAt(location.zone):null}
+      return {ok:true,rest:true,prayer,blessing}
     }
     const cell=record().position
     const res=X.inspect(s,r,{roaming:!fixedDefault(map,r)})
@@ -1016,8 +1046,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return {ok:true,loot,event:res.event}
   }
   function offer(npc,expectedRank){
-    if(npc!=='fujino'||!ready||blocked||awakening||receipt||s.battle||s.gameOver||s.zone!==0||
-      s.node!==fujinoPost(map,s).id||W.presentation(s)||X.pending(s,current()))return {ok:false,reason:'away'}
+    if(!ready||blocked||awakening||receipt||s.battle||s.gameOver||!covenants[npc]?.at(map,s)||
+      W.presentation(s)||X.pending(s,current()))return {ok:false,reason:'away'}
+    collectSeals(s,npc)
     const res=offerSeal(s,npc,expectedRank)
     if(res.ok){settle();save()}
     return res
@@ -1117,5 +1148,5 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonPage,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get waitingPrayer(){return waitingPrayer()},altarPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
-    get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
+    get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
 }

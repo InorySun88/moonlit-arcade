@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
-import {phoneRotation} from './phone-rotation.js'
+import {phone,phoneRotation} from './phone-rotation.js'
+import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
 import {awakening} from './awakening.js'
@@ -211,7 +212,8 @@ async function boot(){
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC})
   let play,conversation
-  const covered=()=>regionLoading.active||phoneRotation.open||story.open
+  const titleSave=$('titleSave')
+  const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
@@ -404,7 +406,7 @@ async function boot(){
     const t=map.at(player.x,player.z,player.y)
     const hint=arrivalHint // a route arrival must not replace an active guard warning
     if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
-      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:wallTarget(map,trip.state,t)
+      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:trip.lessonPost||wallTarget(map,trip.state,t)
       if(target!==trail?.target)trail={map,target,auto:true}
     }
     if(map.vintage&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
@@ -803,11 +805,20 @@ async function boot(){
     const a=hero.root.rotation.y
     return 100*groundOffset((x*cos(a)+z*sin(a))*.01,(z*cos(a)-x*sin(a))*.01,tread)
   }
-  function lookAtAltar(){
-    // The modal suspends normal frames. Render the real statue from its
-    // prayer camera without moving the player, entering a tile, or saving.
+  let altarTurn=null
+  function lookAtAltar(start=false){
+    // Pan the real chapel camera, not the player. The settled shot is still
+    // redrawn on resize, but the dialogue doesn't keep the world ticking.
+    const now=performance.now()
+    if(start)altarTurn=motion.checked&&!reduced?now:null
     const at=votiveAt(origin.zones.get(0))
     framePrayer(camera,at,0)
+    if(altarTurn!==null){
+      const t=fade(now-altarTurn,0,650)
+      camera.rotateY(-.56*(1-t))
+      camera.updateMatrixWorld()
+      if(t===1)altarTurn=null
+    }
     world.update(camera.position,0,camera,at.y)
     pipeline3d.render(time,at.y,0,2**Number($('ev').value),reflection.checked)
   }
@@ -820,10 +831,12 @@ async function boot(){
         const done=ride(elapsed,player,camera)
         walkSpeed=0
         if(done&&ride.prayer){
+          const {message,notice}=ride.prayer
           ride=null
           body.classList.remove('riding')
           frameCamera(dt)
-          conversation.altar()
+          conversation.altar(notice)
+          if(!story.open)hint(message) // a modal would cover the field toast
         }else if(done){
           const {landing,up,drop}=ride
           ride=null;body.classList.remove('riding')
@@ -946,6 +959,7 @@ async function boot(){
     const elapsed=Math.max(0,(now-last)*.001)
     last=now
     if(!document.hidden&&!paused())draw(Math.min(elapsed,.07),elapsed)
+    else if(!document.hidden&&!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null)lookAtAltar()
     requestAnimationFrame(animate)
   }
   function controls(){
@@ -985,6 +999,7 @@ async function boot(){
       d.showModal()
       if(d===musicBox)music.refresh()
     }
+    if(phone)bindTitleSave($('manageSave'),prefs,titleSave,legacy=>{trip.afterErase(legacy);cover()})
     const display=bindFullscreen(txt,release)
     const altarTile=()=>origin.zones.get(0).cells[0]
     function guideToAltar(){
@@ -1197,7 +1212,7 @@ async function boot(){
       if(trip.landing)go(map,{x:stop.exit,y:stop.h,z:12.77},0,stop.name+' · '+stop.level+'F')
       else goLift(map,stop.level)
     }
-    function pray(at,message){
+    function pray(at,message,notice){
       if(ride)return
       const start=player.clone(),facing=heading,animate=motion.checked
       leaveLookout()
@@ -1214,7 +1229,6 @@ async function boot(){
           p.copy(start)
           heading=facing
           release()
-          hint(message)
           return true
         }
         const t=animate?age:1.77
@@ -1224,7 +1238,7 @@ async function boot(){
         heading=facing+wrap(-PI/2-facing)*fade(t,0,.43)
         framePrayer(cam,at,t)
       }
-      ride.prayer=true
+      ride.prayer={message,notice}
       ride.t=0
     }
     function dropToRoof(to){

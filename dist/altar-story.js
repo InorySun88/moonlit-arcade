@@ -1,10 +1,11 @@
-// One ordered script for portrait dialogue, the real shrine cue and the book transcript.
+// Stable script positions are also saved on disk. Column four is for the game only:
+// false executes a cue without a page; a text pair shows just the player-facing part.
 export const altarTitle=["第一章：圣像前的约定","Chapter One: A Promise at the Statue"]
 export const altarScript=[
-  ["scene","战斗结束。","The battle is over."],
+  ["scene","战斗结束。","The battle is over.",false],
   ["fujino","好险，好险……","That was close…"],
   ["fujino","刚才伤着没有？要不要先歇一会儿？","Did you get hurt? Want to rest a little?"],
-  ["camera","镜头转向沉钟葬堂里的白翼圣像。","The view turns to the white-winged statue in the Chapel of the Fallen Bell."],
+  ["camera","镜头转向沉钟葬堂里的白翼圣像。","The view turns to the white-winged statue in the Chapel of the Fallen Bell.",false],
   ["fujino","看，那就是圣像。走近些，向它祈祷，就能恢复体力了。","See that statue? If you go up to it and pray, you’ll get your strength back."],
   ["fujino","要是在冒险中倒下了，等你回过神来，就会发现自己又站在上次祈祷的圣像前。","If you fall on your travels, you’ll come to at the last statue where you prayed."],
   ["fujino","很神奇吧！","Quite something, isn’t it?"],
@@ -25,8 +26,13 @@ export const altarScript=[
   ["fujino","那你接下来打算怎么办？","So, what do you want to do now?"],
   ["yinling","我要去城门看看。总觉得……城里有什么在召唤我。","I want to see the gate. I feel like… something in the city is calling me."],
   ["fujino","……也好。我陪你去吧，说不定城门这会儿又开了呢！","…All right. I’ll go with you. Who knows? The gate might be open again by now!"],
-  ["join","藤乃加入队伍。她走向银绫，两人的身影重合，藤乃渐渐隐去。","Fujino joins the party. She walks into Yinling’s silhouette and fades from view."]
+  ["join","藤乃加入队伍。她走向银绫，两人的身影重合，藤乃渐渐隐去。","Fujino joins the party. She walks into Yinling’s silhouette and fades from view.",["藤乃加入队伍。","Fujino joins the party."]]
 ]
 export const altarVoices={"scene":["系统行动","Scene"],"fujino":["藤乃","Fujino"],"yinling":["银绫","Yinling"],"camera":["系统行动","Scene"],"prayer":["系统行动","Scene"],"join":["系统行动","Scene"]}
+export const altarPages=altarScript.flatMap(([voice,zh,en,caption],step)=>
+  caption===false?[]:[{step,voice,line:caption||[zh,en]}])
+// Old saves can sit directly on a cue. Project forward without rewriting the save.
+export const altarPageIndex=step=>altarPages.findIndex(page=>page.step>=step)
+export const statueCue=altarScript.findIndex(([who])=>who==='camera')
 export const prayerPage=altarScript.findIndex(([who])=>who==='prayer')
 export const altarManuscript=()=>altarScript.map(([who,line])=>altarVoices[who][0]+'：'+line).join('\n')

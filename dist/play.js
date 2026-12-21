@@ -229,7 +229,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     if(s.battle)return begin()
     if(res.prayer){
       fieldUI()
-      return pray(res.prayer,trip.error||res.event?.text||translate('Prayer answered · Checkpoint saved','祈祷完成 · 已记录归返地点'))
+      const message=res.event?.text||translate('Prayer answered · Checkpoint saved','祈祷完成 · 已记录归返地点'),earned=[]
+      if(res.blessing?.crystals)earned.push(translate('Soul Crystals +','魂晶 +')+res.blessing.crystals)
+      if(res.blessing?.archive)earned.push(translate('Archive Seal unlocked','获得「归卷之印」'))
+      return pray(res.prayer,trip.error||[message,...earned].join(' · '),trip.error||earned.join(' · '))
     }
     if(res.ladder)return climbLadder(res.ladder)
     if(res.drop)return dropToRoof(res.drop)
@@ -883,7 +886,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const r=trip.receipt
     if(!r)return
     const won=r.outcome==='win',loot=gains(r),jump=r.levelAfter>r.levelBefore
-    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?'胜利':'战败')+
+    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):'战败')+
       '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:'银绫的生命耗尽了。')+'</p>'+
       (won?'<div class="prizes" tabindex="0" aria-label="战利品">'+loot.map(v=>'<span>'+v+'</span>').join('')+'</div>'+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
@@ -915,6 +918,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const l=s.openingLesson
     toggleAuto(false);queued=null;demo=false;cancelDrag()
     if(!l.introduced&&l.phase==='assist'){
+      status()
       coach.portrait({title:translate('The greatsword','大剑出鞘'),pose:'guide',
         line:translate('Watch my sword. I’ll open with Lion Oath, then follow through while the enemy is off balance.','看我的大剑。先用狮誓起手，等它站不稳，再把后面的招式接上。'),
         nextLabel:translate('Watch Fujino','看藤乃示范'),advance:()=>{
@@ -929,8 +933,8 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     hud.classList.add('allyTurn');panel.hidden=false
     panel.innerHTML='<img class="allyFace" src="./art/awakening/welcome.webp" alt=""><img class="allyCard" alt=""><div><small></small><b></b><span></span></div>'
     panel.querySelector('.allyCard').src=face(card)
-    panel.querySelector('small').textContent=translate('FUJINO · GREATSWORD','藤乃 · 大剑连招')+'   '+String(move.step).padStart(2,'0')
-    panel.querySelector('b').textContent=card.name
+    panel.querySelector('small').textContent=translate('Fujino','藤乃')
+    panel.querySelector('b').textContent=String(move.step).padStart(2,'0')+' · '+card.name
     panel.querySelector('span').textContent=translate('Heat ','热量 ')+move.heat+'%'+
       (move.shield?' · '+translate('Shield −','削盾 ')+move.shield:'')+(move.damage?' · '+translate('HP −','伤害 ')+move.damage:'')
     // A Continue at the final impact has a receipt but no longer a living

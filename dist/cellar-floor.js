@@ -172,6 +172,10 @@ export function cellarFloor(area){
   if(custom)survey.bands=chapel?[-13,-7]:[floors[Math.floor((floors.length-1)/3)],floors[Math.floor(2*floors.length/3)]]
   const map={zones,tiles,steps,arches,walls,blocks,survey,[keyName||(chapel?'chapel':'vintage')]:survey,
     area,lift:area&&spire(area,bay),shortcuts:[],posts:new Map(),batteries:[],bounds,...navigation(stack,survey.bridge,blocks,east,north)}
+  // The archive also groups its masonry by these navigation columns. Keep the
+  // bounds of the packed (i,j) keys, not a second snapshot of the tiles.
+  if(keyName==='archive')map.archiveGrid={columns:stacks,count:tiles.size,
+    first:key(v-46-east,u-1-north),span:key(V-v,U-u)+1}
   // Saved positions are checked before the first mesh is mounted.
   if(chapel)chapelPlan.installGalleries(map)
   plan?.installFixtures?.(map,X,Z)

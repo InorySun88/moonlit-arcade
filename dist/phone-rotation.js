@@ -2,7 +2,7 @@
 // Require a handset signal, not window dimensions, before installing any input guards.
 export const phoneRotation=document.getElementById('phoneRotation')
 const ua=navigator.userAgent
-const phone=!/iPad|Tablet/i.test(ua)&&(/\b(iPhone|iPod|Windows Phone)\b/i.test(ua)||
+export const phone=!/iPad|Tablet/i.test(ua)&&(/\b(iPhone|iPod|Windows Phone)\b/i.test(ua)||
   (/\bAndroid\b/i.test(ua)?/\bMobile\b/i.test(ua):
    !/Macintosh|Windows NT|X11|CrOS/i.test(ua)&&navigator.userAgentData?.mobile===true))
 if(phone){
@@ -37,8 +37,8 @@ if(phone){
       box.lang=en?'en':'zh-CN'
       document.getElementById('rotationTitle').textContent=en?'Rotate to landscape':'请横屏游玩'
       document.getElementById('rotationHelp').textContent=en?
-        'Turn your phone sideways to continue. If the screen stays upright, enable auto-rotate in your device settings.':
-        '将手机转为横屏即可继续。如果画面不转，请开启系统的自动旋转。'
+        'Turn your phone sideways to continue. Already sideways? Check auto-rotate, or widen the game window if you are in split screen.':
+        '请横放手机继续。若已经横放，请检查系统自动旋转；如在分屏或窄窗口中，请将游戏窗口横向展开。'
       button.textContent=en?'Try landscape mode':'尝试切换横屏'
       button.hidden=typeof screen.orientation?.lock!=='function'
       status.textContent=''

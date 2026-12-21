@@ -5,7 +5,7 @@
   "scripts": {
     "model": "node model.mjs",
     "friendship:checks": "node check-friendships.mjs",
-    "test": "node check-friendships.mjs && node check-weapon-gauges.mjs && node check-retired-gameplay.mjs && node check-field-encounters.mjs && node check-first-battle.mjs && node check.mjs && node check-rpg.mjs && node check-combos.mjs",
+    "test": "node check-statue-prayer.mjs && node check-friendships.mjs && node check-weapon-gauges.mjs && node check-retired-gameplay.mjs && node check-field-encounters.mjs && node check-first-battle.mjs && node check.mjs && node check-rpg.mjs && node check-combos.mjs",
     "combos": "node check-combos.mjs",
     "castle": "node check-rpg.mjs --tour",
     "wall:checks": "node check-votive.mjs && node check-ward-west.mjs && node check-outer-vault.mjs && node check-outer-details.mjs && node check-outer-chest-sight.mjs",

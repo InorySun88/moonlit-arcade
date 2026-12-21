@@ -202,11 +202,14 @@ try{
   assert.equal(await p.locator('#resolution h2').innerText(),touch?'胜利':'Victory')
   await capture('victory')
   await click('#resolution [data-act=continue]');await at('#awakening[open]')
-  const checkPage=async i=>{
+  const checkPage=async (i,earned=false)=>{
     const [who,zh,en]=altarScript[i]
     assert.equal(await p.locator('#sceneTitle').innerText(),altarTitle[touch?0:1])
     const name=who==='prayer'?(touch?'提示':'Hint'):who==='join'?(touch?'队伍':'Party'):altarVoices[who][touch?0:1]
-    assert.equal((await p.locator('#awakening .who').innerText()).trim(),name)
+    assert.equal((await p.locator('#awakening .who strong').innerText()).trim(),name)
+    const notice=p.locator('#awakening .who span')
+    assert.equal(await notice.innerText(),earned?(touch?'魂晶 +2':'Soul Crystals +2'):'')
+    if(earned)assert(await notice.isVisible())
     assert.equal(await p.locator('#awakening .storyText p').innerText(),who==='join'?(touch?'藤乃加入队伍。':'Fujino joins the party.'):touch?zh:en)
     assert.equal(await p.locator('#awakening .storyCount').textContent(),String(altarPages.findIndex(p=>p.step===i)+1).padStart(2,'0')+'  /  23')
     const saved=(await raw()).state.altarPromise.page
@@ -277,17 +280,24 @@ try{
     await p.waitForFunction(()=>document.querySelector('#wallGuide').hidden&&document.querySelector('#wallGuide').disabled)
   }
   assert.deepEqual(await shrineGuide(),{hidden:true,locked:true})
+  const beforePrayer=(await raw()).state
   if(touch)await prayerPrompt().tap();else await p.keyboard.press('e')
   await at('#awakening[open]');const prayer=await raw()
+  assert.equal(prayer.state.materials,beforePrayer.materials+2);assert.equal(prayer.state.gold,beforePrayer.gold)
+  assert.deepEqual(prayer.state.permanent.prayerShrines,['0:0']);assert.equal(prayer.state.checkpoint.materials,prayer.state.materials)
   assert.equal(prayer.state.hp,prayer.state.maxhp);assert.equal(prayer.state.checkpoint.node,0)
   assert.equal(prayer.state.checkpoint.altarPromise.page,prayerPage+1)
   for(let i=prayerPage+1;i<altarScript.length;i++){
     if(resume&&i===prayerPage+3){await reopen();await at('#awakening[open]')}
-    await checkPage(i)
+    await checkPage(i,i===prayerPage+1)
     if(i===prayerPage+1){
       assert(await p.locator('#awakening .prev').isDisabled())
-      await p.keyboard.press('e');await checkPage(i)
+      await p.keyboard.press('e');await checkPage(i,true)
       assert.deepEqual((await raw()).state.checkpoint,prayer.state.checkpoint)
+    }
+    if(i===prayerPage+2){
+      await click('#awakening .prev');await checkPage(prayerPage+1) // earned once, not a line of the script
+      await click('#awakening .advance');await checkPage(i)
     }
     if(i===altarScript.length-1){
       assert.equal(await p.locator('#awakening').getAttribute('data-shot'),'join')

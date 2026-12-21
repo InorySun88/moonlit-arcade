@@ -1,12 +1,14 @@
 // All Cards parity fingerprint. Override root with an extracted original tree
 // to reproduce the checked-in expectations without importing both rule graphs.
+// --print keeps the diagnostic fingerprints with the on-disk altar fields included.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-const dir=resolve(process.argv.slice(2).find(v=>v!=='--print')||'.','dist'),read=n=>fs.readFileSync(resolve(dir,n),'utf8')
+const print=process.argv.includes('--print'),root=process.argv.slice(2).find(v=>v!=='--print')
+const dir=resolve(root||'.','dist'),read=n=>fs.readFileSync(resolve(dir,n),'utf8')
 // Compare the original catalogue even when the complete monster dictionary
 // is embedded in a fight. The only other change to 01 saves is the 03 revision.
 const original=(key,v)=>key==='secret_9_0'?undefined:key==='cellarRevision'&&v===4?3:v
@@ -16,7 +18,10 @@ const {buildMap}=await import(pathToFileURL(resolve(dir,'area.js')))
 const {G,catalog,createJourney,slot}=await import(pathToFileURL(resolve(dir,'rpg.js')))
 const m=new Map(),storage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}
 const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221)
-const grab=()=>{
+// Current builds must enroll the first victory. An explicitly supplied archive
+// from before the altar story still compares its unmodified save fingerprints.
+const expectAltar=!root||fs.existsSync(resolve(dir,'altar-story.js'))
+const grab=stage=>{
   const saved=JSON.parse(storage.getItem(slot))
   // Check the district revisions separately. Everything else in these
   // 01 saves must match the original byte for byte.
@@ -30,16 +35,35 @@ const grab=()=>{
   }
   if(catalog.monsters.secret_9_0)for(const s of [saved.state,saved.state.checkpoint])
     assert.equal(s.roomExploration.cellarRevision,4)
-  return hash(saved)
+  if(print||!expectAltar)return hash(saved)
+  const {receipt,state}=saved
+  const victory=stage==='loot',afterLeave=stage==='receipt'||stage==='cache'
+  if(stage==='first')assert.equal(state.battle.worldEventId,'encounter_early_flow_guard')
+  assert(!Object.hasOwn(state.checkpoint,'altarPromise'),stage+': checkpoint must not enroll yet')
+  if(victory){
+    assert.equal(receipt?.outcome,'win')
+    assert.equal(receipt.altarPromise,true,'first victory must enroll the receipt')
+  }else assert.equal(receipt,null,stage+': no pending receipt')
+  if(afterLeave)assert.deepEqual(state.altarPromise,{page:0},stage+': expected first altar page')
+  else assert(!Object.hasOwn(state,'altarPromise'),stage+': story must not start before leave')
+
+  // Only the asserted marker is new relative to the golden save at each boundary.
+  // Keep every other byte, including the receipt's actual drops and the cache state.
+  if(!victory&&!afterLeave)return hash(saved)
+  const comparison=structuredClone(saved)
+  if(victory)delete comparison.receipt.altarPromise
+  else delete comparison.state.altarPromise
+  return hash(comparison)
 }
 j.begin()
-const snapshots={start:grab(),catalog:hash([catalog.cards,catalog.monsters,catalog.equipment,catalog.progression]),
+const snapshots={start:grab('start'),catalog:hash([catalog.cards,catalog.monsters,catalog.equipment,catalog.progression]),
   owned:hash([j.state.souls,j.state.loadouts,j.state.items,j.state.weaponTypesOwned])}
 j.enter(j.map.zones.get(1).cells.find(c=>c.cell===1),0);assert(j.state.battle)
-snapshots.first=grab()
+snapshots.first=grab('first')
 while(j.state.battle)assert(j.dispatch({type:'auto'}).ok)
-assert.equal(j.receipt.outcome,'win');snapshots.loot=grab();j.leave();snapshots.receipt=grab()
-j.enter(j.map.zones.get(2).cells.find(c=>c.cell===1),0);snapshots.cache=grab()
+assert.equal(j.receipt.outcome,'win');snapshots.loot=grab('loot')
+j.leave();snapshots.receipt=grab('receipt')
+j.enter(j.map.zones.get(2).cells.find(c=>c.cell===1),0);snapshots.cache=grab('cache')
 const s=j.state
 // Explicitly cover every region's encounter levels, lineup, stats, drops and
 // mastery table, independent of an incidental first-room victory seed.
@@ -48,7 +72,7 @@ snapshots.formations=hash(Array.from({length:13},(_,zone)=>['战斗','精英','�
 j.enter(j.map.zones.get(43).cells[0],0);assert(j.interact().ok)
 const boss=j.state.battle
 snapshots.boss=hash({id:boss.roomBossId,level:boss.level,enemies:boss.enemies,monsters:boss.monsterData,waves:boss.waves})
-if(process.argv.includes('--print'))console.log(JSON.stringify(snapshots))
+if(print)console.log(JSON.stringify(snapshots))
 else{
   const expected=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-all-cards-main.json',import.meta.url),'utf8'))
   // The chapel changes the spawn, starting inventory and weapon catalog.

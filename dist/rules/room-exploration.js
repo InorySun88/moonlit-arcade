@@ -9,7 +9,13 @@ let settings={...DEFAULTS};
 function configure(next){const c={...settings,...next};if(!Number.isFinite(c.encounterChance)||!Number.isFinite(c.treasureChance)||c.encounterChance<0||c.treasureChance<0||c.encounterChance+c.treasureChance>1||!Number.isInteger(c.cellSize)||c.cellSize<1||!Number.isFinite(c.treasureGold)||!Number.isFinite(c.treasureGoldPerZone)||c.treasureGold<0||c.treasureGoldPerZone<0)throw Error('无效的探索试玩配置');settings=c;return {...c};}
 function store(s){if(s.roomExploration?.version!==1||s.roomExploration.cycle!==(s.ngPlus||1))s.roomExploration={version:1,cycle:s.ngPlus||1,rooms:{}};return s.roomExploration;}
 function layout(room,rules=settings){if(room.cells||room.terrain||room.routes||(room.type==='入口'&&(room.height??room.th/2)>1)){const cells=copy(shape.cells(room)),ground=Math.max(...cells.map(c=>c.y)),order=(room.type==='入口'?[...cells].sort((a,b)=>b.y-a.y||((ground-a.y)%2?b.x-a.x:a.x-b.x)):shape.ordered(room)).map(c=>c.id);return {columns:room.width??room.tw/2,rows:room.height??room.th/2,total:cells.length,cells,cellOrder:order,endCell:room.endCell??order.at(-1),...(room.type==='入口'?{spawnCell:order[0]}:{}),shaped:true};}const columns=Math.max(1,Math.ceil((room.tw??room.width*rules.cellSize)/rules.cellSize)),rows=Math.max(1,Math.ceil((room.th??room.height*rules.cellSize)/rules.cellSize));return {columns,rows,total:columns*rows};}
-function syncGeometry(p,room){const grid=layout(room),signature=grid.shaped?JSON.stringify([grid.cells,grid.endCell,grid.spawnCell]):grid.columns+':'+grid.rows;if(p.geometrySignature===signature)return p;const old=coordinates(p,p.position),known=p.cells?.find(c=>c.id===p.position);for(const k of ['cells','cellOrder','endCell','spawnCell','shaped'])delete p[k];Object.assign(p,grid);const ids=grid.cellOrder||Array.from({length:grid.total},(_,i)=>i+1);if(!ids.includes(p.position)){const target=known||{x:old.column,y:old.row};p.position=grid.shaped?[...grid.cells].sort((a,b)=>Math.abs(a.x-target.x)+Math.abs(a.y-target.y)-Math.abs(b.x-target.x)-Math.abs(b.y-target.y)||a.id-b.id)[0].id:Math.max(1,Math.min(grid.total,p.position||1));p.last={kind:'arrival'};}p.furthest=Math.max(p.furthest||1,p.position);p.geometrySignature=signature;return p;}
+function syncGeometry(p,room){
+ // An explicit end cell outside the entrance needs no derived order or spawn
+ // to check its signature. Compare cell values so in-place edits still repair.
+ const direct=Array.isArray(room.cells)&&room.type!=='入口'&&room.endCell!=null?JSON.stringify([room.cells,room.endCell,null]):null;
+ if(direct!==null&&direct===p.geometrySignature)return p;
+ const grid=layout(room),signature=direct??(grid.shaped?JSON.stringify([grid.cells,grid.endCell,grid.spawnCell]):grid.columns+':'+grid.rows);
+ if(p.geometrySignature===signature)return p;const old=coordinates(p,p.position),known=p.cells?.find(c=>c.id===p.position);for(const k of ['cells','cellOrder','endCell','spawnCell','shaped'])delete p[k];Object.assign(p,grid);const ids=grid.cellOrder||Array.from({length:grid.total},(_,i)=>i+1);if(!ids.includes(p.position)){const target=known||{x:old.column,y:old.row};p.position=grid.shaped?[...grid.cells].sort((a,b)=>Math.abs(a.x-target.x)+Math.abs(a.y-target.y)-Math.abs(b.x-target.x)-Math.abs(b.y-target.y)||a.id-b.id)[0].id:Math.max(1,Math.min(grid.total,p.position||1));p.last={kind:'arrival'};}p.furthest=Math.max(p.furthest||1,p.position);p.geometrySignature=signature;return p;}
 function firstCell(p){return p.spawnCell??(p.cells?.some(c=>c.id===1)?1:p.cellOrder?.[0]??1);}
 function endCell(p){return p.endCell??p.total;}
 function roomKey(s,room){return s.zone+':'+room.id;}
@@ -32,15 +38,14 @@ function reward(s,room,p,event){const key=roomKey(s,room),tier=G.areaTier(s.zone
   event.gold=30+tier*25;s.gold+=event.gold;s.potions++;s.materials++;
   const weapon=G.getContent().equipment[room.vault];
   if(weapon)G.giveGear(s,G.makeGear(s,s.zone,'weapon','rare',weapon.weaponType,weapon.id));
-  else{
+  else if(!G.chapterOne?.fixedTreasure(s,room)){
    const slots=Object.keys(G.SLOT_NAMES).filter(slot=>equipment.candidates(G.getContent(),tier,slot).length);
    if(slots.length)G.giveGear(s,G.makeGear(s,s.zone,slots[Math.floor(G.rng(s)*slots.length)]));
   }
   p.rewardClaimed=true;s.cleared[key]=true;
  }
- if(event.kind==='inscription'&&!p.rewardClaimed){event.gold=15+tier*8;s.gold+=event.gold;p.rewardClaimed=true;s.cleared[key]=true;}
- if(event.kind==='altar'&&!p.rewardClaimed){s.materials+=2;G.roomEvent(s,room);p.rewardClaimed=true;s.cleared[key]=true;}}
-const ROOM_INVESTIGATIONS=Object.freeze({'宝箱':'room-treasure','事件':'inscription','祭坛':'altar'});
+ if(event.kind==='inscription'&&!p.rewardClaimed){event.gold=15+tier*8;s.gold+=event.gold;p.rewardClaimed=true;s.cleared[key]=true;}}
+const ROOM_INVESTIGATIONS=Object.freeze({'宝箱':'room-treasure','事件':'inscription'});
 function roomInvestigation(room,p){
  if(room.defaultEvents===false||p.rewardClaimed||p.position!==endCell(p))return null;
  return ROOM_INVESTIGATIONS[room.type]||null;
@@ -57,7 +62,7 @@ function hasUnopenedChest(s,room,zone){
  if(Object.values(p?.events||{}).some(e=>e.status==='unopened'))return true;
  return room.type==='宝箱'&&!s.cleared?.[key]&&!p?.rewardClaimed&&!p?.events[endCell(p||layout(room))];
 }
-function inspect(s,room,{automatic=false}={}){
+function inspect(s,room,{automatic=false,roaming=false}={}){
  if(G.world?.presentation(s))return no('请先阅读当前事件');
  if(s.battle||s.gameOver)return no('当前不能调查');
  const p=record(s,room);
@@ -73,10 +78,10 @@ function inspect(s,room,{automatic=false}={}){
  const safe=room.type==='入口'||room.type==='休息',boss=room.type==='主Boss'||room.type==='隐藏Boss',final=p.position===endCell(p);
  let kind=fixed||(existing?.status==='unopened'?existing.kind:'quiet');
  if(!existing&&!fixed){
-  const elite=room.type==='精英',patrol=s.zone>0&&room.type==='战斗';
+  const elite=room.type==='精英',patrol=!roaming&&s.zone>0&&room.type==='战斗';
   const guardsAbility=elite&&(room.events||[]).some(e=>e.type==='learn_ability'&&e.afterVictory&&e.cell===p.position&&!s.explorationAbilities?.[e.ability]);
   if(guardsAbility||(elite||patrol)&&final&&!Object.values(p.events).some(e=>e.kind==='encounter'))kind='encounter';
-  else if(!safe&&!boss){const roll=G.rng(s);kind=roll<p.rules.encounterChance?'encounter':roll<p.rules.encounterChance+p.rules.treasureChance?'treasure':'quiet';}
+  else if(!safe&&!boss&&!(room.type==='祭坛'&&final)){const roll=G.rng(s);kind=roll<p.rules.encounterChance?'encounter':roll<p.rules.encounterChance+p.rules.treasureChance?'treasure':'quiet';}
  }
  const chest=kind==='treasure'||kind==='room-treasure';
  if(chest&&automatic){
@@ -84,10 +89,12 @@ function inspect(s,room,{automatic=false}={}){
   p.events[p.position]??={kind,status:'unopened',position:p.position};
   return yes({position:p.position});
  }
+ // Do not consume a fixed greatsword vault (or its other rewards) before the oath.
+ if(kind==='room-treasure'&&G.friendships?.typeAllowed(s,G.getContent().equipment[room.vault]?.weaponType)===false)return no(G.friendships.lockText);
  const event=p.events[p.position]={kind,status:kind==='encounter'?'pending':'done',position:p.position};
  reward(s,room,p,event);p.last={...event};
- if(chest||kind==='inscription'||kind==='altar')G.world?.presentGenerated(s,event);
- G.log(s,kind==='encounter'?'前方出现敌影。':chest?'发现宝箱，获得 '+event.gold+' G。':kind==='inscription'?'调查铭文，获得 '+event.gold+' G。':kind==='altar'?'祭坛留下2份魂晶。':'向房间深处前进。');
+ if(chest||kind==='inscription')G.world?.presentGenerated(s,event);
+ G.log(s,kind==='encounter'?'前方出现敌影。':chest?'发现宝箱，获得 '+event.gold+' G。':kind==='inscription'?'调查铭文，获得 '+event.gold+' G。':'向房间深处前进。');
  return yes({event,position:p.position});
 }
 function moveReason(s,room,from,to){return G.world?.movementReason(s)||shape.movementReason(s,room,from,to)||G.world?.stepSafetyReason(s,room,from,to)||'';}

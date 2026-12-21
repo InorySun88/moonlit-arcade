@@ -1,5 +1,5 @@
 import {districts} from './districts.js'
-import {cellarViews} from './cellar-plan.js'
+import {cellar,cellarViews,cellarTowers,cellarLocks} from './cellar-plan.js'
 import * as chapelPlan from './chapel-plan.js'
 import {sites as cellarSites,stairs as cellarStairs} from './cellar-plan.js'
 import {rise,spire} from './tower.js'
@@ -10,14 +10,11 @@ const bay=7.6,half=bay/2
 const key=(i,j)=>j*256+i
 const faces=[[0,1],[1,0],[0,-1],[-1,0]]
 function voidAt(i,j){
+  if(i>=-5&&i<=5&&j>=0&&j<=16)return 'flask'
   if(i>=-7&&i<=7&&j>=33&&j<=47)return 'well'
   if(i>=-12&&i<=18&&j>=72&&j<=86)return 'rift'
   return ''
 }
-const cellarLocks=[
-  [33,7,33,'降下货栈梯'],[95,1,95,'抽开运桶暗栓'],[67,54,67,'揭开滤网'],
-  [45,33,45,'放下吊桶'],[17,48,48,'放下断层吊桥'],[87,5,87,'扳动分流舌'],[77,70,77,'凿开冰封']
-]
 export function cellarFloor(area){
   const {plan,key:keyName}=districts.get(area?.id)||{}
   const chapel=area?.id===2&&!plan,custom=plan||chapel
@@ -25,7 +22,7 @@ export function cellarFloor(area){
   const east=plan?.east??(chapel?0:-3),north=plan?.north??(chapel?43:24)
   const X=i=>(i+east)*bay,Z=j=>-(north+j)*bay
   const zones=new Map(),tiles=new Map(),stacks=new Map(),steps=[],walls=[],arches=[],blocks=[]
-  const devices=locks.map(([, ,id,name,gap],i)=>({id,name,gap,bit:1<<i,open:false}))
+  const devices=locks.map(([, ,id,name,gap,bit],i)=>({id,name,gap,bit:bit??1<<i,open:false}))
   const pressure={id:13,name:'开启泄压阀',bit:128,open:false}
   const tide={id:15,name:'升起逆潮闸',bit:256,open:false}
   if(!custom)devices.push(pressure,tide)
@@ -33,7 +30,7 @@ export function cellarFloor(area){
   function tile(zone,i,j,b,step){
     const column=stack(i,j)
     if(column.some(t=>t.id===zone.id&&t.b===b))return
-    const {id}=zone,open=custom?false:[27,30,59].includes(id)?'sky':voidAt(i,j)
+    const {id}=zone,open=custom?false:[27,30,59].includes(id)?'sky':id===131||id===139?'balcony':voidAt(i,j)
     const t={zone,id,i,j,b,x:X(i),z:Z(j),u:north+1+j,v:46+east+i,h:-b*rise,level:1-round(b),links:[],sides:[],step,open}
     column.push(t)
     stacks.set(key(i,j),column)
@@ -85,7 +82,7 @@ export function cellarFloor(area){
     const dir=nx*s.dx+nz*s.dz
     return dir?t.h+dir*half*(s.h-s.base)/s.length:NaN
   }
-  const head=!custom&&stack(-6,75)[0],tail=!custom&&stack(-6,82)[0]
+  const head=!custom&&stack(0,75)[0],tail=!custom&&stack(0,82)[0]
   const contacts=new Map()
   for(const t of tiles.values())for(const [nx,nz] of faces){
     const i=t.i+nx,j=t.j-nz
@@ -93,7 +90,7 @@ export function cellarFloor(area){
     const other=stack(i,j).find(q=>abs(sill(t,nx,nz)-sill(q,-nx,-nz))<.001)
     if(!other){
       const w=side(t,null,nx,nz)
-      w.open=t.open==='sky'||t.open&&voidAt(i,j)===t.open?t.open:''
+      w.open=t.open==='sky'||t.open==='balcony'||t.open&&voidAt(i,j)===t.open?t.open:''
       if(!custom&&t.id===91&&i>=-40&&i<=-25&&j>=32&&j<=41)w.open='rack'
       walls.push(w)
     }else if(nx===1||nz===1){
@@ -105,14 +102,20 @@ export function cellarFloor(area){
       }
     }
   }
-  // One door through a shared wall. Prefer a stair landing when present.
+  const shrine=t=>t.zone.type==='休息'&&t.zone.center===t
+  // Prefer stair landings and the short approach to a new votive.
   for(const [pair,edges] of contacts){
-    if(plan?.sealed?.has(pair)){walls.push(...edges);continue}
-    const door=edges.find(e=>e.stair)||edges[Math.floor(edges.length/2)]
+    if((plan||chapel&&chapelPlan)?.sealed?.has(pair)){walls.push(...edges);continue}
+    const aligned=!custom&&edges.find(({cell:a,other:b,nz})=>nz&&(a.i===0||a.id>=127&&a.i===a.zone.i&&b.i===b.zone.i))
+    const door=edges.find(e=>e.stair)||(chapel&&edges.find(e=>shrine(e.cell)||shrine(e.other)))||aligned||edges[Math.floor(edges.length/2)]
     const {cell:a,other:b}=door
     const gate=devices[locks.findIndex(([i,j])=>a.id===i&&b.id===j||a.id===j&&b.id===i)]
-    if(gate)gate.edge=door
+    if(gate){
+      gate.edge=door
+      if(!plan)gate.trigger=a.id===gate.id?a:b
+    }
     Object.assign(door,{door:true,gate})
+    if(!custom&&a.open==='flask'&&b.open==='flask'&&!a.step&&!b.step&&a.id!==109&&b.id!==109)door.span=true
     arches.push(door)
     link(a,b,gate)
     for(const e of edges)if(e!==door)walls.push(e)
@@ -122,35 +125,70 @@ export function cellarFloor(area){
     survey.views=(plan||chapelPlan).views
     if(plan)Object.assign(survey,{plan,key:keyName,liftOpen:false})
   }else{
-    const a=head.zone,b=tail.zone,gate=devices[4]
+    const a=head.zone,b=tail.zone,gate=devices.find(g=>g.id===tail.id)
     const bridge={a,b,x:head.x,z:head.z-half,angle:PI,dx:0,dz:-1,width:bay,length:head.z-tail.z-bay,bridge:true,gate,
       cell:head,other:tail,nx:0,nz:-1,h:a.h,base:a.h,door:true}
     arches.push(bridge)
     gate.edge=bridge
     link(head,tail,gate)
-    Object.assign(survey,{views:cellarViews,pressure,tide,bridge})
-  }
-  let bounds={u:15,v:-27,w:136,d:160}
-  if(plan){
-    let u=Infinity,v=Infinity,U=-Infinity,V=-Infinity
-    for(const t of tiles.values()){
-      u=min(u,t.u);v=min(v,t.v);U=max(U,t.u);V=max(V,t.v)
+    // A mirror joins interaction points, never two walkable floor edges.
+    // Keep the high station isolated until a player returns from the far side.
+    const centre=id=>zones.get(id).center
+    zones.get(109).focus=stack(-4,3)[0]
+    const ladders=[],mirrors=[]
+    for(const [i,site] of cellarTowers.entries()){
+      const {base,name,en}=site
+      const foot=centre(116+i),trigger=centre(118+i)
+      const ladder={area:site.area,name:i?'鸣砂悬梯':'沉星悬梯',bit:512<<i,foot,trigger,open:false}
+      ladders.push(ladder)
+      const origin=centre(114+i),landing=centre(base+3),lock=centre(base)
+      const mirror={...site,origin,landing,lock,ladder,open:false}
+      mirrors.push(mirror)
+      for(let n=base;n<base+8;n++)zones.get(n).outpost=mirror
+      origin.mirror={to:cellar,end:landing,name,en,yaw:0}
+      landing.mirror={to:cellar,end:origin,name:origin.zone.name,en:'Cellar balcony',yaw:Math.PI}
+      origin.transfer={to:landing,length:0}
+      landing.transfer={to:origin,length:0}
+      foot.transfer={to:trigger,length:trigger.h-foot.h,gate:ladder}
+      trigger.transfer={to:foot,length:trigger.h-foot.h,gate:ladder}
+      lock.rear=mirror
+      foot.ladder=trigger.ladder=ladder
     }
-    bounds={u,v,w:U-u+1,d:V-v+1}
-    const w=max(795,(V-v+1)*bay+65),d=max(380,(U-u+1)*bay+65)
-    survey.frame={x:((v+V)/2-46)*bay-w/2,z:(1-(u+U)/2)*bay-d/2,w,d}
-    const floors=[...new Set(sites.map(r=>r.b))].sort((a,b)=>a-b)
-    survey.bands=[floors[Math.floor((floors.length-1)/3)],floors[Math.floor(2*floors.length/3)]]
+    const home={origin:stack(1,0)[0],landing:stack(1,111)[0],open:false}
+    for(const [t,end] of [[home.origin,home.landing],[home.landing,home.origin]]){
+      t.mirror={to:cellar,end,name:'回水镜 · '+end.zone.name,en:'Tide mirror',yaw:0,gate:home}
+      t.transfer={to:end,length:0,gate:home}
+    }
+    Object.assign(survey,{views:cellarViews,pressure,tide,bridge,ladders,mirrors,home,crossing:{open:false}})
   }
-  return {zones,tiles,steps,arches,walls,blocks,survey,[keyName||(chapel?'chapel':'vintage')]:survey,
+  let u=Infinity,v=Infinity,U=-Infinity,V=-Infinity
+  for(const t of tiles.values()){
+    u=min(u,t.u);v=min(v,t.v);U=max(U,t.u);V=max(V,t.v)
+  }
+  const bounds={u,v,w:U-u+1,d:V-v+1}
+  const w=max(795,(V-v+1)*bay+65),d=max(380,(U-u+1)*bay+65)
+  survey.frame={x:((v+V)/2-46)*bay-w/2,z:(1-(u+U)/2)*bay-d/2,w,d}
+  const floors=[...new Set(sites.map(r=>r.b))].sort((a,b)=>a-b)
+  if(custom)survey.bands=chapel?[-13,-7]:[floors[Math.floor((floors.length-1)/3)],floors[Math.floor(2*floors.length/3)]]
+  const map={zones,tiles,steps,arches,walls,blocks,survey,[keyName||(chapel?'chapel':'vintage')]:survey,
     area,lift:area&&spire(area,bay),shortcuts:[],posts:new Map(),batteries:[],bounds,...navigation(stack,survey.bridge,blocks,east,north)}
+  // The archive also groups its masonry by these navigation columns. Keep the
+  // bounds of the packed (i,j) keys, not a second snapshot of the tiles.
+  if(keyName==='archive')map.archiveGrid={columns:stacks,count:tiles.size,
+    first:key(v-46-east,u-1-north),span:key(V-v,U-u)+1}
+  // Saved positions are checked before the first mesh is mounted.
+  if(chapel)chapelPlan.installGalleries(map)
+  plan?.installFixtures?.(map,X,Z)
+  return map
 }
 
 function navigation(stack,bridge,blocks,east,north){
   function at(x,z,y=0){
     const i=round(x/bay-east),j=round(-z/bay-north)
-    if(bridge&&i===bridge.cell.i&&j>bridge.cell.j&&j<bridge.other.j&&bridge.gate.open&&abs(y-bridge.h)<3)
+    if(bridge&&i===bridge.cell.i&&j>bridge.cell.j&&j<bridge.other.j&&abs(y-bridge.h)<3){
+      if(!bridge.gate.open)return
       return z>bridge.z-bridge.length/2?bridge.cell:bridge.other
+    }
     let best
     for(const t of stack(i,j))if(!best||abs(t.h-y)<abs(best.h-y))best=t
     return best
@@ -182,6 +220,8 @@ function navigation(stack,bridge,blocks,east,north){
   function clear(x,z,r,eye=0,y){
     const t=at(x,z,y)
     if(!t)return false
+    if(bridge&&!bridge.gate.open&&abs(t.h-bridge.h)<.01&&abs(x-bridge.x)<half+r&&
+      z<bridge.z+r&&z>bridge.z-bridge.length-r)return false
     for(const b of obstacles.get(Math.floor(x/24)*2048+Math.floor(z/24))||[]){
       if(eye>b.top||abs((y??t.h)-b.layer)>3)continue
       const a=b.angle||0,u=x-b.x,v=z-b.z
@@ -195,7 +235,7 @@ function navigation(stack,bridge,blocks,east,north){
       if(along>r+.24)continue
       if(!e.door){
         if(eye<(e.open&&e.open!=='rack'?1.18:12))return false
-      }else if(e.gate&&!e.gate.open||!e.stair&&abs(u*e.nz-v*e.nx)>2.5-r)return false
+      }else if(e.gate&&!e.gate.open||!e.stair&&!e.span&&abs(u*e.nz-v*e.nx)>2.5-r)return false
     }
     return true
   }
@@ -217,18 +257,50 @@ function navigation(stack,bridge,blocks,east,north){
 
 // Dijkstra over the measured runs. The two endpoints of the lifting bridge
 // are neighbours even though they are a full span apart.
-export function cellarDirections(destination){
-  const way=new Map([[destination,{steps:0,metres:0}]]),queue=[destination]
-  while(queue.length){
-    const to=queue.pop(),{steps,metres}=way.get(to)
-    for(const link of to.links){
-      if(link.gate&&!link.gate.open)continue
-      const d=metres+link.length,t=link.to
-      if(way.has(t)&&way.get(t).metres<=d)continue
-      way.set(t,{steps:steps+1,metres:d,to})
-      queue.push(t)
+export function cellarDirections(destination,transfers=true){
+  return surveyRoutes(destination,false,transfers)
+}
+
+// The chapel picker needs only the current tile, its arrow, and the visible
+// line at first. Keep the frontier so a missed turn can continue the same walk.
+export function chapelWalk(destination){
+  return surveyRoutes(destination,true,true)
+}
+function surveyRoutes(destination,partial,transfers){
+  const way=new Map([[destination,{steps:0,metres:0}]]),queue=[{tile:destination,metres:0}]
+  function extend(until){
+    while(queue.length){
+      const {tile:to,metres}=queue.pop(),path=way.get(to)
+      if(metres!==path.metres)continue // a shorter path superseded this entry
+      for(const link of transfers&&to.transfer?[...to.links,to.transfer]:to.links){
+        if(link.gate&&!link.gate.open)continue
+        const d=metres+link.length,t=link.to
+        if(way.has(t)&&way.get(t).metres<=d)continue
+        way.set(t,{steps:path.steps+1,metres:d,to})
+        // Pop the nearest tile; among equal distances the newest still wins,
+        // just as it did with stable descending sort followed by pop().
+        let lo=0,hi=queue.length
+        while(lo<hi){
+          const mid=(lo+hi)>>>1
+          if(queue[mid].metres>=d)lo=mid+1
+          else hi=mid
+        }
+        queue.splice(lo,0,{tile:t,metres:d})
+      }
+      if(to===until)break
     }
-    queue.sort((a,b)=>way.get(b).metres-way.get(a).metres)
+    return way
   }
-  return way
+  if(!partial)return extend()
+  return {
+    get(t){
+      const p=way.get(t)
+      // No unprocessed route can beat a known distance <= the frontier min.
+      // Equal candidates never replace the first predecessor, even at a mirror.
+      if(!t||!queue.length||p&&p.metres<=queue[queue.length-1].metres)return p
+      return extend(t).get(t)
+    },
+    has(t){return this.get(t)!==undefined},
+    [Symbol.iterator](){return extend()[Symbol.iterator]()}
+  }
 }

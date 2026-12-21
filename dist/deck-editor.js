@@ -22,7 +22,8 @@ export function deckDraft(s,family){
   function addReason(id){
     const c=cards[id],list=history[cursor]
     if(!A.fits(id,family))return c?.mantle?families[c.family]+'限定':'不可编入'
-    if(!s.souls.red[id])return c.mantle?'首胜'+G.forms.byBoss[c.mantle].lord+'解锁':'Lv.5 解锁'
+    if(G.chapterOne.cardAllowed(s,c)===false)return A.chapter.locked
+    if(!s.souls.red[id])return s.campaignMode===A.chapter.mode?A.chapter.unavailable:c.mantle?'首胜'+G.forms.byBoss[c.mantle].lord+'解锁':'Lv.5 解锁'
     if(c.mantle&&list.some(k=>cards[k].mantle))return '只可编入 1 张魂卡'
     if(list.length>=30)return '牌组已满，先移出 1 张'
     if(count(list,id)>=limit(s,id))return '已达 '+limit(s,id)+' 张上限'
@@ -76,6 +77,7 @@ export function deckLibrary(s,family,draft,{group='all',kind='all',query='',sort
     kind==='soul'?[...G.forms.souls]:[...A.deckKeys(family),...catalog.arsenal.links,...G.forms.souls.filter(owned)]
       .filter(id=>A.fits(id,family)&&matches(cards[id],group,draft)&&matches(cards[id],kind,draft))
   const list=ids.filter(id=>{
+    if(!G.chapterOne.cardAllowed(s,cards[id]))return false
     if(!words.length)return true
     const c=cards[id],rule=cardRule(c)
     const text=fold([c.name,c.school,c.rarity,role(c),c.move?.finish?'终结技':'',families[c.link?.family||c.family],description(c),
@@ -99,12 +101,32 @@ function badge(c){
   return m.use?'排'+m.use:'+'+m.heat
 }
 
+// These four card faces are byte-identical to paintings already loaded on entry.
+// Match the TextureLoader's request mode too: an ordinary <img> has a different cache key.
+const paintedFaces={
+  './art/card_arts_bells_4.webp':'./textures/painting0.webp',
+  './art/card_arts_falcon_2.webp':'./textures/painting1.webp',
+  './art/card_arts_clock_6.webp':'./textures/painting2.webp',
+  './art/card_arts_lastlight_1.webp':'./textures/painting3.webp'
+}
+function artSource(c){
+  const src=face(c),painting=paintedFaces[src]
+  return painting?'crossorigin="anonymous" data-card-art="'+src+'" src="'+painting+'"':'src="'+src+'"'
+}
+function retryCardArt({target:image}){
+  const src=image.dataset?.cardArt
+  if(!src)return
+  delete image.dataset.cardArt
+  image.removeAttribute('crossorigin')
+  image.src=src
+}
+
 function tile(id,area,index){
   const c=cards[id],remove=area==='main',sample=area==='sample'
   const label=remove?'移出':'加入',name=html(c.name)
   return '<div class="deckTile" data-id="'+id+'" data-area="'+area+'" data-index="'+index+'" style="'+tone(c)+'">'+
     '<button class="deckFace" data-do="inspect '+id+'" aria-label="查看'+name+'">'+
-    '<img loading="lazy" decoding="async" src="'+face(c)+'" alt="" draggable="false">'+
+    '<img loading="lazy" decoding="async" '+artSource(c)+' alt="" draggable="false">'+
     '<i class="price'+(usesHeat(c.move)?' vent':'')+'">'+html(badge(c))+'</i>'+
     (remove||sample?'':'<i class="included"></i>')+'<strong>'+name+'</strong></button>'+
     (sample?'':'<button class="step" data-do="'+(remove?'minus ':'plus ')+id+'" aria-label="'+label+name+'">'+(remove?'−':'+')+'</button>')+'</div>'
@@ -115,7 +137,7 @@ function details(s,d,id){
   const error=d.addReason(id),legacy=id.startsWith('monster_'),title=html(c.name)
   const skills=form?'<details class="origin"><summary>化身专属牌 · '+form.deck.length+' 张</summary><p>'+html(form.rule)+'</p>'+
     form.deck.map(k=>{const a=G.forms.skills[k];return '<p><b>'+html(a.name)+'</b>　'+html(cardRule(a).label)+'<br>'+html(description(a))+'</p>'}).join('')+'</details>':''
-  return '<div class="detailScroll scroll" style="'+tone(c)+'"><div class="deckArt"><img src="'+face(c)+'" alt="">'+
+  return '<div class="detailScroll scroll" style="'+tone(c)+'"><div class="deckArt"><img '+artSource(c)+' alt="">'+
     '<span>'+html(c.rarity)+'</span>'+action('unpin','取消固定','releaseCard')+'</div><div class="cardText"><div class="cardHeading">'+(crest(c)||html(c.school||role(c)))+
     '<small>'+html(role(c))+'</small></div><h3>'+title+'</h3>'+ruleLine(cardRule(c))+
     '<p class="skillText">'+html(description(c))+'</p>'+cardSource(id)+skills+'</div></div>'+
@@ -148,6 +170,7 @@ export function createDeckEditor(trip,refresh,train,rules){
   const s=trip.state, drafts=new Map()
   let family,previousWeapon
   return function mount(root){
+    root.addEventListener('error',retryCardArt,true)
     root.innerHTML=markup
     const q=sel=>root.querySelector(sel),button=type=>q('[data-do="'+type+'"]')
     const popup=q('#deckPopup'),inspect=q('#deckInspect'),main=q('#deckList'),library=q('#cardLibrary')
@@ -202,20 +225,33 @@ export function createDeckEditor(trip,refresh,train,rules){
       if(y)panel.querySelector('.detailScroll').scrollTop=y
       for(const [cls,text] of [['.removeCopy','移出'],['.addCopy','加入']])panel.querySelector(cls)?.setAttribute('aria-label',text+cards[id].name)
     }
-    function browse(reset=false){
-      const kind=filter.value
+    function reorderLibrary(ids){
+      if(!ids.length||ids.length!==shown.length)return false
+      const byId=new Map([...library.children].map(el=>[el.dataset.id,el]))
+      const next=ids.map(id=>byId.get(id))
+      if(next.includes(undefined)||new Set(next).size!==ids.length)return false
+      // Move the same faces in physical (and keyboard) order; no offscreen cache.
+      next.forEach((el,i)=>{el.dataset.index=i})
+      library.replaceChildren(...next)
+      return true
+    }
+    function browse(reset=false,resort=false){
+      // Compact cards open a dialog. Keep the original scroll timing for desktop hover previews.
+      const kind=filter.value,deferScroll=reset&&compact()
       const ids=deckLibrary(s,family,draft.list,{group,kind,query:search.value,sort:order.value})
       q('#librarySize').textContent=ids.length
       for(const btn of chips.children)btn.setAttribute('aria-pressed',btn.dataset.do==='filter '+group)
       if(!same(shown,ids)||!library.children.length){
-        const top=library.scrollTop
-        library.innerHTML=ids.map((id,i)=>tile(id,'library',i)).join('')||
-          '<div class="emptyDeck">没有符合条件的卡牌'+action('unfilter','清除筛选')+'</div>'
+        if(!resort||!reorderLibrary(ids)){
+          const top=deferScroll?0:library.scrollTop
+          library.innerHTML=ids.map((id,i)=>tile(id,'library',i)).join('')||
+            '<div class="emptyDeck">没有符合条件的卡牌'+action('unfilter','清除筛选')+'</div>'
+          if(!deferScroll)library.scrollTop=top
+        }
         shown=ids
-        library.scrollTop=top
       }
       if(reset){
-        library.scrollTop=0
+        if(!deferScroll)library.scrollTop=0
         inspect.classList.remove('pinned')
         if(ids.length&&!ids.includes(selected))preview(ids[0])
       }
@@ -230,10 +266,12 @@ export function createDeckEditor(trip,refresh,train,rules){
         el.classList.toggle('chosen',id===selected)
         el.querySelector('.included').textContent=n?'×'+n:''
       }
+      if(deferScroll)library.scrollTop=0
     }
-    function paint(message=''){
+    function paint(message='',edit,index){
       const list=draft.list,error=draft.error,n=list.length,equipped=A.equipped(s)
-      slot.innerHTML=options(names(keys,k=>families[k]+(k===equipped?' · 起手':'')+(drafts.get(k)?.dirty?' *':'')))
+      const offered=s.campaignMode===A.chapter.mode?keys.filter(k=>s.loadouts[k]?.length):keys
+      slot.innerHTML=options(names(offered,k=>families[k]+(k===equipped?' · 起手':'')+(drafts.get(k)?.dirty?' *':'')))
       slot.value=family
       preset.value=A.preset(s,family,list)
       button('arm').hidden=equipped===family
@@ -243,8 +281,9 @@ export function createDeckEditor(trip,refresh,train,rules){
       available('clear',!n?'牌组已空':'')
       available('undo',draft.canUndo?'':'暂无操作')
       available('redo',draft.canRedo?'':'暂无操作')
-      available('practice',error)
-      available('drawTest',error)
+      const training=G.chapterOne.active(s)?'闯关档的演武场在击败绯月后开放':error
+      available('practice',training)
+      available('drawTest',training)
       q('#deckCount').innerHTML=n+'<small> / 30</small>'
       q('#deckCount').classList.toggle('bad',!!error)
       q('#deckState').textContent=draft.dirty?'未保存':'已保存'
@@ -253,11 +292,21 @@ export function createDeckEditor(trip,refresh,train,rules){
       const stats={起手:0,强攻:0,终结:0,辅助:0,换武:0}
       for(const id of list){const k=group(cards[id]);stats[k]=(stats[k]||0)+1}
       q('#deckStats').innerHTML=Object.entries(stats).map(([k,v])=>'<span>'+k+' <b>'+v+'</b></span>').join('')
-      const top=main.scrollTop
-      main.innerHTML=list.map((id,i)=>tile(id,'main',i)).join('')||
-        '<div class="emptyDeck">从卡库加入卡牌，或载入预设</div>'
-      for(const t of main.querySelectorAll('.deckTile'))t.draggable=true
-      main.scrollTop=top
+      // A one-card edit need not discard the other card faces, images or focus targets.
+      // Use the full render for bulk changes and transitions into/out of the empty state.
+      if(edit==='plus'&&n>1){
+        main.insertAdjacentHTML('beforeend',tile(list[n-1],'main',n-1))
+        main.lastElementChild.draggable=true
+      }else if(edit==='minus'&&n){
+        main.children[index].remove()
+        for(let i=index;i<n;i++)main.children[i].dataset.index=i
+      }else{
+        const top=main.scrollTop
+        main.innerHTML=list.map((id,i)=>tile(id,'main',i)).join('')||
+          '<div class="emptyDeck">从卡库加入卡牌，或载入预设</div>'
+        for(const t of main.querySelectorAll('.deckTile'))t.draggable=true
+        main.scrollTop=top
+      }
       browse()
       preview(selected,true)
       const hint=n<20?'还需加入 '+(20-n)+' 张才能保存':error||
@@ -308,7 +357,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       const inMain=main.contains(focus)
       const msg=type==='preset'?'预设已载入，保存后生效':type==='reset'?'已还原到上次保存':type==='undo'?'已撤销':type==='redo'?'已重做':
         id&&draft.list.length<30?(type==='plus'?'已加入':'已移出')+'「'+cards[id].name+'」 · 现有 '+count(draft.list,id)+' 张':''
-      paint(msg)
+      paint(msg,type,type==='minus'?(index??before.lastIndexOf(id)):undefined)
       if(type==='plus')main.scrollTop=main.scrollHeight
       if(inMain&&main.querySelector('.step'))main.children[Math.min(index??0,draft.list.length-1)].querySelector('.step').focus({preventScroll:true})
       else if(control&&!focus.isConnected)(popup.open?popup:root).querySelector('[data-do="'+control+'"]')?.focus({preventScroll:true})
@@ -330,7 +379,8 @@ export function createDeckEditor(trip,refresh,train,rules){
     }
     slot.onchange=()=>load(slot.value)
     preset.onchange=()=>change('preset',preset.value)
-    search.oninput=order.onchange=()=>browse(true)
+    search.oninput=()=>browse(true)
+    order.onchange=()=>browse(true,true)
     filter.onchange=()=>{
       if(['soul','monster'].includes(filter.value))group='all'
       browse(true)

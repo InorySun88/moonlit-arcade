@@ -23,7 +23,19 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       for(const id of disciplines[k].cards){
         const d=cards[id]
         assert.equal(cardRule(d).chain,'')
-        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,k==='swarm'?3:k==='sleight'?(d.move.power&&!d.move.drop||d.move.sleeve?3:0):k==='twilight'?d.move.power&&!d.move.chilian?3:0:k==='mirror'?d.move.call||d.move.shatter?3:0:d.move.use?0:3)
+        if(['twilight','sleight','swarm'].includes(k)){
+          assert.match(d.desc,k==='twilight'?/升温.*日影/:k==='sleight'?/排热.*月影/:d.move.shadowDouble?/自由辅助/:/日炎和月华同时生效/)
+          continue
+        }
+        if(['oboro','lotus','mirror'].includes(k)){
+          // Every native card must print both actual rules, not just three decorative bullets.
+          const lines=d.desc.split('\n')
+          assert.deepEqual(lines.map(l=>l[0]),['①','②','③'],id)
+          assert(lines[0].includes(G.combos.spirit.commonRule),id+' common card text')
+          assert(lines[1].includes(G.combos.spirit.schoolRule[k]),id+' school card text')
+          assert(lines[2].length>5,id+' technique text')
+          continue
+        }
       }
       continue
     }
@@ -61,8 +73,9 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   assert(!bridge.battle.events.findLast(e=>e.type==='school-combo').rank)
   verifyPiles(bridge)
   const healed=battle('lotus',121),hb=healed.battle
-  hb.heat=100
+  hb.heat=60;hb.enemies[0].lotusSeeds=1;healed.hp-=25
   play(healed,'katana_lotus_spark')
+  assert.equal(hb.enemies[0].lotusSeeds,3,'the second physical card now uses its seed-funded vent and heal')
   const from=hb.events.length
   play(healed,'katana_lotus_spark')
   const strike=cues(hb.events.slice(from),{type:'play'},false).find(c=>c.kind==='strike')
@@ -160,15 +173,17 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   const unlocked=structuredClone(base.state)
   Object.assign(unlocked,{zone:8,lv:80,safe:true,gold:10000,bosses:{'0:43':true},visited:Object.fromEntries(world.zones.map(z=>[z.id+':0',true]))})
   for(const [k,ids] of Object.entries(collection)){
-    assert.equal(new Set(ids).size,20)
+    assert.equal(new Set(ids).size,k==='katana'?19:20)
     for(const id of ids){
       const s=structuredClone(unlocked),t=equipment[id]
       const a={type:'forge',id},before=s.gold
-      assert(G.dispatch(s,a).ok,id)
-      const g=s.items.at(-1)
+      assert(!G.dispatch(s,a).ok,id)
+      // Use the existing gear-award path, not the removed crafting action.
+      const g=G.makeGear(s,t.minTier,'weapon','common',t.weaponType,id)
+      G.giveGear(s,g)
       images.add(relicArt(k,t.icon))
       assert.equal(g.templateId,id)
-      assert.equal(s.gold,before-t.price)
+      assert.equal(s.gold,before)
       assert(G.dispatch(s,{type:'equip',uid:g.uid}).ok)
       assert(G.startBattle(s,{zone:0,node:44,type:'隐藏Boss',secretIndex:0}).ok)
       assert.equal(s.battle.arm,k)
@@ -183,16 +198,20 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       }
     }
   }
-  assert.equal(images.size,160)
+  assert.equal(images.size,159)
   const transferable=A.base.filter(id=>cards[id].link||cards[id].move)
-  assert.equal(transferable.length,251)
-  assert(transferable.every(id=>seen.has(id)))
+  assert.equal(transferable.length,253)
+  const directlyGranted=transferable.filter(id=>cards[id].move?.sunStrike||cards[id].move?.shadowDouble)
+  assert.equal(directlyGranted.length,2)
+  assert(directlyGranted.every(id=>base.state.souls.red[id]===3&&!sources[id]))
+  assert.equal(seen.size,251)
+  assert(transferable.filter(id=>!directlyGranted.includes(id)).every(id=>seen.has(id)))
   const patrol=battle('katana')
   for(const id of A.base)if(id.startsWith('monster_'))delete patrol.souls.red[id]
   win(patrol)
   assert(!Object.keys(patrol.souls.red).some(id=>/^(soul_lord|monster)_/.test(id)))
   const full=structuredClone(unlocked)
-  full.items.length=G.gearCapacity
-  assert(!G.relics.forge(full,'relic_bow_1').ok&&full.gold===unlocked.gold)
-  console.log('Oboro, Lotus, Mirror, Sunshadow, Moonshadow and Scarlet Swarm rules, 18 school chains, 127 encounters, 160 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
+  while(full.items.length<G.gearCapacity)full.items.push({...full.items[0],uid:'capacity_'+full.items.length})
+  assert(!G.dispatch(full,{type:'forge',id:'relic_bow_1'}).ok&&full.gold===unlocked.gold)
+  console.log('Oboro, Lotus, Mirror, Sunshadow, Moonshadow and Scarlet Swarm rules, 18 school chains, 127 encounters, 159 weapons, 251 mastery rewards, 9 transformations and 180 exclusive skills passed.')
 }

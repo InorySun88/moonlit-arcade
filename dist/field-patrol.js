@@ -1,6 +1,6 @@
-// World metres. A post lives inside its authored cell; its path is a visible
-// patrol, not the trigger volume for the entire tile. No campaign RNG is used.
-const body=.68, reach=1.65, stride=1.8
+// World metres. Keep the clear strip reserved by the room designs, but station
+// the contact point in its middle. Placement and proximity never roll RNG.
+const body=.68, stride=1.8
 function floorAt(map,post,x,z,r){
   if(map.at(x,z,post.h)!==post||!map.clear(x,z,r,0,post.h))return
   const y=map.floor(x,z,false,post.h)
@@ -19,35 +19,44 @@ export function patrolLane(map,post){
         return d
       }
       const a=end(-1),b=end(1),length=a+b
-      if(!best||length>best.length)best={x:x-a*dx,z:z-a*dz,dx,dz,length,phase}
+      if(!best||length>best.length)best={x:x-a*dx,z:z-a*dz,dx,dz,length}
       if(length>=stride*2-.02)return best
     }
   }
   // Dense scenery can block the middle of a post. Try every remaining
-  // walkable half-metre patch instead of resurrecting a tile-wide trigger.
+  // walkable half-metre patch for a safe stationary position.
   if(!best)for(let ox=-3.25;ox<=3.25;ox+=.5)for(let oz=-3.25;oz<=3.25;oz+=.5){
     const x=post.x+ox,z=post.z+oz
-    if(floorAt(map,post,x,z,.32)!=null)return {x,z,dx:1,dz:0,length:0,phase}
+    if(floorAt(map,post,x,z,.32)!=null)return {x,z,dx:1,dz:0,length:0}
   }
   return best
 }
-export function patrolPose(map,post,lane,time){
+export function patrolPose(map,post,lane){
   if(!lane)return
-  const {x,z,dx,dz,length,phase}=lane
-  const u=(time*.92+phase*.47)%(2*length||1),forward=u<length
-  const d=length?(forward?u:2*length-u):0,px=x+dx*d,pz=z+dz*d
-  return {x:px,y:map.floor(px,pz,false,post.h),z:pz,yaw:Math.atan2(forward?dx:-dx,forward?dz:-dz)}
+  const {dx,dz,length}=lane,x=lane.x+dx*length/2,z=lane.z+dz*length/2
+  return {x,y:map.floor(x,z,false,post.h),z,yaw:Math.atan2(dx,dz)}
 }
-export function fieldInitiative(map,player,guard,yaw,strike){
-  if(!guard)return
-  const dx=guard.x-player.x,dz=guard.z-player.z,d=Math.hypot(dx,dz)
-  if(d>(strike?reach:body)||Math.abs(guard.y-player.y)>.5)return
-  // Same height at both ends isn't enough: a wall or a gap can lie between.
-  const n=Math.max(1,Math.ceil(d/.12))
+
+// A guard watches its authored walkable cell, not a disc around the model.
+// Inspect the live map at eye level for sight, at ground level for contact.
+// This keeps doors/walls, gaps, stacked galleries and real stair treads distinct.
+function clearLine(map,player,guard,eye,post){
+  const dx=guard.x-player.x,dz=guard.z-player.z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.12))
   for(let i=0;i<=n;i++){
     const f=i/n,x=player.x+dx*f,z=player.z+dz*f,y=player.y+(guard.y-player.y)*f
-    if(!map.at(x,z,y)||!map.clear(x,z,.1,0,y)||Math.abs(map.floor(x,z,false,y)-y)>.35)return
+    const tile=map.at(x,z,y)
+    if(!tile||post&&tile!==post||!map.clear(x,z,.1,eye,y)||
+      Math.abs(map.floor(x,z,false,y)-y)>(eye||.35))return false
   }
-  if(strike&&(d<.01||(dx*Math.sin(yaw)-dz*Math.cos(yaw))/d>=.5))return 'player'
-  if(d<=body)return 'enemy'
+  return true
+}
+export function inGuardZone(map,post,player,guard){
+  if(!guard||map.at(player.x,player.z,player.y)!==post||
+    Math.abs(map.floor(player.x,player.z,false,player.y)-player.y)>.35||
+    !map.clear(player.x,player.z,.29,0,player.y))return false
+  return clearLine(map,player,guard,1.3,post)
+}
+export function touchingGuard(map,player,guard){
+  if(!guard)return false
+  return Math.hypot(guard.x-player.x,guard.z-player.z)<=body&&Math.abs(guard.y-player.y)<=.5&&clearLine(map,player,guard,0)
 }

@@ -1,4 +1,4 @@
-import {G,catalog,keys,disciplines,stylesOf} from './katana-schools.js'
+import {G,catalog,keys,disciplines,stylesOf,sunStrike,shadowDouble} from './katana-schools.js'
 
 const names={
  "daggers": [
@@ -25,15 +25,16 @@ const names={
 }
 const gear=catalog.equipment
 const collection={},sources={}
-const firstLoot={corridor_weapon:'开场获得',solo_katana_01:'烛火祭坛首胜',corridor_stillwater_blade:'西塔三层厅宝箱',corridor_mist_blade:'西侧瞭望台宝箱'}
+delete gear.corridor_weapon
+const firstLoot={solo_katana_01:'沉钟葬堂 · 藤乃赠刀',corridor_stillwater_blade:'西塔三层厅宝箱',corridor_mist_blade:'西侧瞭望台宝箱'}
 const keepsakes={daggers:'缺月双生',greatsword:'石狮垂首',hammer:'鸣铁',spear:'青羽',bow:'归巢',whip:'响藤',special:'窥星镜'}
 const swordPerks={solo_katana_01:{card:.012},solo_katana_04:{crit:.015},solo_katana_05:{maxhp:16},solo_katana_06:{dodge:.018},corridor_stillwater_blade:{block:.025},corridor_mist_blade:{dodge:.025}}
 const tierAt=i=>Math.max(1,Math.floor(i/2))
 const marks=['crit','dodge','block','card','luck']
 for(const k of keys){
   const type=catalog.arsenal.groups[k]?.[0]||'刀'
-  const base=k==='katana'?'corridor_weapon':'weapon_'+k
-  const list=k==='katana'?[base,...Array.from({length:15},(_,i)=>'solo_katana_'+String(i+1).padStart(2,'0')),'corridor_stillwater_blade','corridor_mist_blade']:
+  const base='weapon_'+k
+  const list=k==='katana'?[...Array.from({length:15},(_,i)=>'solo_katana_'+String(i+1).padStart(2,'0')),'corridor_stillwater_blade','corridor_mist_blade']:
     names[k].map((name,i)=>{
       const id='relic_'+k+'_'+(i+1),tier=tierAt(i)
       const stat=marks[(keys.indexOf(k)+i)%marks.length]
@@ -46,15 +47,20 @@ for(const k of keys){
   list.push('thorn_weapon_'+k,'eclipse_weapon_'+k)
   collection[k]=list
   const styles=stylesOf(k)
-  for(const [i,id] of list.entries()){
-    const t=gear[id],style=styles[i%3],index=Math.floor(i/3),deck=disciplines[style].cards
+  for(const [slot,id] of list.entries()){
+    // Keep the original icons and mastery tracks after retiring katana slot zero.
+    const i=k==='katana'?slot+1:slot
+    const t=gear[id],style=styles[i%3],index=Math.floor(i/3),deck=disciplines[style].cards.filter(id=>id!==sunStrike&&id!==shadowDouble)
     // The first three weapons cycle through the whole school, three lessons each.
     const pick=n=>deck[n%deck.length]
     const shifts=index<3?[0,1,2].map(n=>pick(index*3+n)):
       [pick(index+2),pick(index*2+1),index===3?'link_style_'+style:
         index===4?'link_weapon_'+k:index===5?i%3===0?'link_random_cold':'link_random_hot':'link_reset']
-    if(id===base&&k!=='katana')t.name=keepsakes[k]
-    if(firstLoot[id])t.price??=id===base?24:66
+    // Keep 漩涡 available. In Challenge its three starting copies turn this
+    // first mastery reward into the soul crystal for the first upgrade.
+    if(id==='solo_katana_01')shifts[0]='katana_combo'
+    if(id===base)t.name=keepsakes[k]
+    if(firstLoot[id])t.price??=66
     if(swordPerks[id])Object.assign(t.stats,swordPerks[id])
     t.family=k;t.icon=i
     t.mastery={key:id,shifts}
@@ -63,33 +69,9 @@ for(const k of keys){
 }
 catalog.progression.acquisition.masteryThresholds=[12,25,45]
 
-function requirement(s,id){
-  const t=gear[id]
-  if(!t||t.icon==null)return '图样不存在'
-  if(s.battle||s.gameOver||!s.safe)return '在入口或篝火锻造'
-  if(firstLoot[id]&&!Object.keys(s.bosses).some(k=>k.startsWith('0:')&&s.bosses[k]))return firstLoot[id]+' · 绯月首胜后可重铸'
-  if(!s.zone&&t.weaponType!=='刀')return '前往第二区及以后锻造'
-  const familyZone=catalog.arsenal.route.indexOf(t.weaponType)
-  if(!s.weaponTypesOwned.includes(t.weaponType)&&!visited(s,familyZone))return '先探索第'+(familyZone+1)+'区'
-  if(!visited(s,t.minTier))return '先探索第'+(t.minTier+1)+'区'
-  if(s.items.length>=G.gearCapacity)return '装备已满'
-  if(s.gold<t.price)return '金币不足'
-  return ''
-}
-const visited=(s,z)=>z===0||Object.keys(s.visited).some(key=>key.startsWith(z+':')&&s.visited[key])
-function forge(s,id){
-  const reason=requirement(s,id)
-  if(reason)return {ok:false,reason}
-  const t=gear[id],tier=t.minTier
-  const g=G.makeGear(s,tier,'weapon','common',t.weaponType,t.id)
-  if(!g)return {ok:false,reason:'图样不可用'}
-  s.gold-=t.price
-  G.giveGear(s,g)
-  return {ok:true}
-}
 function vault(zone,index){
   if(zone===8)return gear[index===8?'solo_katana_15':'eclipse_weapon_'+keys[index]]
   const k=keys.find(k=>catalog.arsenal.groups[k]?.[0]===catalog.arsenal.route[zone])
   return gear[collection[k][zone*2+1-index]]
 }
-G.relics={collection,sources,forge,requirement,vault}
+G.relics={collection,sources,vault}

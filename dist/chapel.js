@@ -1,16 +1,73 @@
 import * as T from './vendor/three.js'
-import {PI,sin,cos,fade,V} from './geometry.js'
+import {PI,sin,cos,fade,V,join} from './geometry.js'
 import {moving,place} from './outer-east.js'
 import {mechanisms} from './outer-cellar.js'
+import {buildVotives} from './votive.js'
+import {chapelCraft} from './chapel-craft.js'
+import {bronzeDoor,libraryDoor} from './chapel-porch.js'
 import {buildNave} from './chapel-nave.js'
 import {buildWings} from './chapel-wings.js'
 import {furnishHalls} from './chapel-furnish.js'
 
 export function buildChapel(parts){
+  parts.craft=chapelCraft(parts)
   const bell=buildNave(parts)
   buildWings(parts)
+  bronzeDoor(parts)
+  libraryDoor(parts)
+  buildVotives(parts)
   furnishHalls(parts)
-  return finishSurvey(parts,bell)
+  const wheel=wellWheel(parts)
+  return finishSurvey(parts,(dt,pos)=>{bell(dt,pos);wheel(dt,pos)})
+}
+
+// The wheel turns in the existing opening between the font and the
+// overflow gallery. Its bearings, axle and feed trough remain fixed.
+function wellWheel({scene,layout,craft,stage,m,cube,drum,kit}){
+  const well=layout.zones.get(87)
+  const x=well.x+7.6,z=well.z-10.96,h=well.h
+  const p=craft.at(x,h,z)
+  const brass=0xd9a156,lead=0x4f4c59
+  const wood=[],iron=[]
+  for(let i=0;i<24;i++){
+    const a=i*PI/12
+    wood.push(new T.BoxGeometry(.262,1.039,1.953).translate(4.917,0,0).rotateZ(a))
+    for(const s of [-1,1]){
+      wood.push(new T.BoxGeometry(.467,1.329,.227).translate(4.852,0,s*.906).rotateZ(a))
+      iron.push(new T.BoxGeometry(.197,1.38,.095).translate(5.027,0,s*1.029).rotateZ(a))
+      if(i%3===0){
+        wood.push(new T.BoxGeometry(4.899,.379,.19).translate(2.517,0,s*.723).rotateZ(a))
+        iron.push(new T.OctahedronGeometry(.18).translate(4.81,0,s*1.027).rotateZ(a))
+      }
+    }
+  }
+  const spokes=moving(scene,join(wood),m.bronze,0x558075,'Overflow paddles')
+  const bands=moving(scene,join(iron),m.bronze,brass,'Overflow rims')
+  for(const s of [-1,1]){
+    p(kit.clusteredPier,m.edge,s*5.988,-1.11,0,.522,9.159,.557,lead)
+    for(const y of [.161,4.274,7.612])p(kit.abacus,m.bronze,s*5.988,y,0,.762,.379,.774,brass)
+    p(kit.pinnacle,m.edge,s*5.988,7.892,0,.691,2.767,.709,lead)
+    p(cube,m.bronze,3.151*s,2.013,1.427,.282,8.019,.436,brass,0,0,s*.879)
+    p(kit.ratchet,m.bronze,0,4.688,1.64*s,4.212,4.212,3.054,brass)
+    craft.standard(p,7.386*s,.456,1.013,6.826,3,2.029)
+    p(cube,m.bronze,s*7.386,3.382,.796,.152,8.097,.15,brass)
+    p(cube,m.bronze,s*6.74,7.281,.8,1.472,.143,.154,brass)
+  }
+  p(drum,m.bronze,0,4.688,0,.651,4.157,.651,lead,0,PI/2)
+  craft.medallion(p,13,0,4.688,2.132,.763)
+  p(cube,m.edge,-5.898,8.286,0,3.907,.412,2.067,lead)
+  p(cube,m.tide,-4.029,7.656,0,.541,1.633,1.338,0x34758c)
+  p.light(0,4.9,3.386)
+  const matrix=new T.Matrix4()
+  let angle=0
+  return (dt,pos)=>{
+    angle=(angle+dt*.284)%(2*PI)
+    spokes.visible=bands.visible=!stage.value&&Math.hypot(pos.x-x,pos.z-z)<77
+    if(!spokes.visible)return
+    matrix.makeRotationZ(angle).setPosition(x,h+4.688,z)
+    place(spokes,matrix)
+    place(bands,matrix)
+  }
 }
 
 export function finishSurvey(parts,animate){
@@ -19,6 +76,8 @@ export function finishSurvey(parts,animate){
   for(const s of layout.steps)flight(s)
   const gold=0xe3ac65,iron=0x424456,blue=layout.keep?new T.Color(.075,2.97,2.18):new T.Color(.24,1.7,2.8),ruby=new T.Color(2.3,.08,.17)
   function sigil({x,h,z},color){
+    // Keep the original interaction cue above the new inset floor discs.
+    if(layout.chapel)h+=.063
     for(const r of [1.48,1.58])put(ring,m.glow,x,h+.035,z,r,r,.63,color,0,-PI/2)
     put(kit.star,m.bronze,x,h+.027,z,1.35,1.35,.086,gold,0,-PI/2)
   }
@@ -26,6 +85,10 @@ export function finishSurvey(parts,animate){
     if(['休息','入口','祭坛','宝箱'].includes(z.type))sigil(z.center,z.type==='祭坛'?ruby:gold)
   }
   for(const e of [...layout.walls,...layout.arches]){
+    if(layout.chapel&&e.port){
+      sigil(e.cell,blue)
+      continue
+    }
     if(!e.gate&&!e.port||layout.keep&&e.port?.room===1)continue
     const {x,z,h,angle:r,gate}=e
     const p=(g,mat,u,y,v,w,a,d,c)=>put(g,mat,x+cos(r)*u+sin(r)*v,h+y,z+cos(r)*v-sin(r)*u,w,a,d,c,r,0,0,105)
@@ -72,6 +135,14 @@ export function finishSurvey(parts,animate){
     put(kit.clusteredPier,m.bronze,a,y+.3,b,.5,1.26,.5,gold)
     put(kit.sun,m.bronze,a,y+1.41,b+.4,.73,.72,.29,gold)
     lanterns.push(V(a,y+2,b+.74))
+    if(layout.chapel&&gate.trigger.id===82){
+      const rope=actor('钟索',a,y+1.7,b+.66,0,gate,68,.72,
+        (mat,t)=>mat.makeTranslation(0,10.6*fade(t,0,1),0))
+      rope(cube,m.bronze,0,5.63,0,.143,11.26,.143,0x962739)
+      for(let i=0;i<4;i++)rope(kit.link,m.bronze,0,.36+i*.56,0,.69,.81,.69,gold,68,i%2*PI/2)
+      rope(kit.garnet,m.glow,0,0,0,.226,.49,.224,ruby)
+      continue
+    }
     const lever=actor(gate.name,a,y+1.45,b+.66,0,gate,66,.75,(mat,t)=>mat.makeRotationZ(1.62*fade(t,0,1)-.81))
     lever(cube,m.bronze,0,.52,0,.15,1.15,.15,gold)
     lever(kit.garnet,m.glow,0,1,0,.22,.65,.24,blue)

@@ -1,10 +1,21 @@
 # 13　主塔上层
 
-[全城位置](../castle-atlas.html) · [初案](scheme.svg) · [施工尺寸](construction.md) · [实机验收](acceptance.md)
+[121 间逐房图册](index.html) · [五视图与全区验收](details.md) · [全城位置](../castle-atlas.html) · [初案](scheme.svg) · [施工尺寸](construction.md) · [初版单区记录](acceptance.md)
+
+图册可直接在浏览器打开。按房号、名称、类型或陈设查找，方向键切房。拖动全景查看改造前后，点平面上的门进入相邻房间。
 
 浮庭长桥的西端在王宫东墙收住。进门向西，七扇折屏悬在朝见阶前。向北几步能看见升降井，先放下铁笼，才有一条回到塔基的近路。向南走，卸剑间的侧门通往撤令暗室。收回血令时，屏风的两翼退向侧廊，中间一扇升高，守卫少一人。
 
-[![城主之间，向南看王座和七扇红窗](review/w42.jpg)](review/42.jpg)
+[![城主之间的悬天仪、仪仗与七扇红窗](actual/42.webp)](index.html#42)
+
+| 房间 | 五视图 | 同机位对照 | 现场细节 |
+|---|---|---|---|
+| [7 撤令暗室](index.html#7) | [血蜡废令台](7.webp) | [之前](before/7.webp) · [之后](actual/7.webp) | [扳杆](actual/7T.webp) · [开闸](actual/7O.webp) · [守卫战](actual/2B.webp) |
+| [42 城主之间](index.html#42) | [七窗王座](42.webp) | [之前](before/42.webp) · [之后](actual/42.webp) | [向北看悬天仪](actual/42N.webp) · [向南看御座](actual/42S.webp) |
+| [61 金线绣房](index.html#61) | [织机与丝辊](61.webp) | [之前](before/61.webp) · [之后](actual/61.webp) | [织架](actual/61N.webp) · [宝箱](actual/61C.webp) |
+| [85 夜宴厅](index.html#85) | [宴席](85.webp) | [之前](before/85.webp) · [之后](actual/85.webp) | [玩家视角](actual/85V.webp) · [宴桌两侧](actual/85E.webp) |
+| [105 女王寝宫](index.html#105) | [寝床](105.webp) | [之前](before/105.webp) · [之后](actual/105.webp) | [床幔](actual/105N.webp) · [寝宫宝箱](actual/105C.webp) |
+| [119 望桥南廊](index.html#119) | [东栏](119.webp) | [之前](before/119.webp) · [之后](actual/119.webp) | [远眺钟塔和浮庭长桥](actual/119E.webp) |
 
 ## 登塔
 

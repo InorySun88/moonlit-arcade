@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d16">
+<title>管理存档 · Eclipse Saga</title>
+<link rel="icon" href="../moon.svg">
+<link rel="stylesheet" href="../screen.css">
+</head>
+<body data-page="save">
+<dialog id="phoneRotation" aria-labelledby="rotationTitle" aria-describedby="rotationHelp">
+  <svg viewBox="0 0 64 48" width="64" height="48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <rect x="13" y="20" width="40" height="22" rx="4"/><path d="M47 28v6M15 13a19 19 0 0 1 32 1m-7-1 8 2 2-8"/>
+  </svg>
+  <h2 id="rotationTitle">请横屏游玩</h2>
+  <p id="rotationHelp">将手机转为横屏即可继续。如果画面不转，请开启系统的自动旋转。</p>
+  <button id="rotatePhone" type="button" hidden>尝试切换横屏</button>
+  <p id="rotationStatus" role="status"></p>
+</dialog>
+<script type="module" async src="../phone-rotation.js"></script>
+<section hidden id="saveManager" lang="zh-CN" aria-labelledby="saveTitle">
+</section>
+<script type="module" src="./manager.js"></script>
+</body></html>

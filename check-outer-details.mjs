@@ -1,53 +1,98 @@
+import './test-district-painters.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {lighting} from './dist/light.js'
-import {wallDirections} from './dist/outer-wall-plan.js'
+import {wallBays} from './dist/outer-belfries.js'
+import {beginWalk} from './check-wall.mjs'
+import {enterTower} from './check-castle.mjs'
+import {wallDirections,wallLookout} from './dist/outer-wall-plan.js'
 import {outerChestSpot} from './dist/outer-chests.js'
 
 const read=name=>fs.readFileSync('dist/'+name,'utf8')
-const box=vm.createContext({console,structuredClone})
-for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
-  vm.runInContext(read(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
-const {createJourney}=await import('./dist/rpg.js')
+loadTestRules(read)
+const {createJourney,restoreCell}=await import('./dist/rpg.js')
 const {fieldEvents}=await import('./dist/field.js')
 const map=buildMap(JSON.parse(read('area.json')))
 const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347)
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
-const castle=buildCastle(scene,map,kit,lighting(scene,{}))
-const camera=new T.PerspectiveCamera(55,1,.12,800)
-function guard(x,z,h,dx,dz,expected){
-  const p=new T.Vector3(x-1.1*dx,h+1.68,z-1.1*dz)
-  assert(map.at(p.x,p.z,h)&&map.clear(p.x,p.z,.29,0,h),'illegal probe position')
-  camera.position.copy(p);camera.lookAt(x,h+.985,z);camera.updateMatrixWorld()
+const lights=lighting(scene,{})
+const castle=buildCastle(scene,map,kit,lights)
+const camera=new T.PerspectiveCamera(55,1,.12,2620)
+function visibleMeshes(p,h){
   castle.update(p,.1,camera,h);scene.updateMatrixWorld(true)
   const meshes=[]
   scene.traverseVisible(o=>{if(o.isInstancedMesh&&o.count){o.computeBoundingSphere();meshes.push(o)}})
-  const ray=new T.Raycaster(new T.Vector3(p.x,h+.985,p.z),new T.Vector3(dx,0,dz),.82,1.3)
-  assert.equal(!!ray.intersectObjects(meshes,false).length,expected,'visible rail '+[x,z,h])
-  const feet={x:p.x,z:p.z,y:h}
-  map.walk(feet,2.3*dx,2.3*dz)
-  assert.equal((feet.x-x)*dx+(feet.z-z)*dz<0,expected,'walk across '+[x,z,h])
+  return meshes
 }
-for(const e of map.walls.filter(e=>e.exit)){
-  for(const a of [-2.75,0,2.75])guard(e.x+e.nz*a,e.z-e.nx*a,e.h,e.nx,e.nz,a!==0)
+const w=map.curtain,start=map.zones.get(0).cells[0],throne=map.zones.get(43).cells[0]
+assert.equal(map.lift.stops.length,0)
+assert.equal(wallDirections(map,w.clock.trigger).get(start).steps,105)
+assert(!wallDirections(map,throne).has(start))
+assert(!wallDirections(map,w.jump.from).has(w.jump.to))
+assert(wallDirections(map,w.sluice.trigger).has(start))
+const nominal=wallDirections(map,throne,false)
+assert.equal(nominal.get(start).steps,112)
+const first=new Set()
+for(let t=start;t;t=nominal.get(t).to)first.add(t)
+for(const t of [w.jump.from,w.jump.to,w.clock.trigger,...[84,840,37].map(id=>map.zones.get(id).bossTile)])assert(first.has(t))
+assert.equal(wallDirections(map,w.outer.back).get(start).steps+nominal.get(w.outer.back).steps,118)
+// Even granting all side doors, no post can be skipped on the way to
+// either exit or to the only spot from which the tree can be felled.
+for(const g of w.seals)g.open=g!==w.tree
+for(const id of [84,840,37]){
+  const post=map.zones.get(id).bossTile
+  const blocked={...map,arches:map.arches.filter(e=>e.cell!==post&&e.other!==post),
+    at(x,z,h){const t=map.at(x,z,h);return t===post?undefined:t}}
+  for(const goal of [throne,w.tree.trigger,w.sluice.trigger])
+    assert(!wallDirections(blocked,goal).has(start),'bypassed '+id+' to '+goal.id)
 }
-for(const h of [0,4.48,8.96,13.44]){
-  guard(1.9,12.43,h,1,0,true);guard(9.06,12.43,h,-1,0,true)
-  guard(1.9,21.48,h,1,0,h>13)
-  guard(9.06,21.48,h,-1,0,h===0)
+for(const g of w.seals)g.open=false
+for(const t of map.tiles.values())if(t.log){
+  assert(!restoreCell(map,{x:t.x,y:t.h,z:t.z}))
+  assert(!map.clear(t.x,t.z,.29,0,t.h))
+}
+w.royal.open=w.outer.open=true
+assert(!wallDirections(map,throne).has(start))
+w.clock.open=true
+assert.equal(wallDirections(map,throne).get(start).steps,110)
+w.tree.open=true
+assert.equal(wallDirections(map,throne).get(start).steps,40)
+const wallDirectionsToStart=wallDirections(map,start)
+assert.deepEqual([...map.tiles.values()].filter(t=>!wallDirectionsToStart.has(t)).map(t=>t.id).sort(),[502,508])
+w.royal.open=w.outer.open=w.clock.open=w.tree.open=false
+
+// Dead ends pay off, face a landmark, offer a drop or lead out of the area.
+assert.equal(map.zones.size,516)
+const ends=new Set([0,...map.ports.map(p=>p.room),...w.devices.map(d=>d.trigger.id),...w.seals.flatMap(g=>[g.edge.cell.id,g.edge.other.id])])
+for(const r of map.zones.values()){
+  if(ends.has(r.id)||wallLookout(r)||['宝箱','隐藏Boss'].includes(r.type))continue
+  const links=map.arches.filter(a=>a.cell.id===r.id||a.other.id===r.id)
+  assert(links.length>=2,r.name+' has no reward or return')
+}
+for(const g of w.seals){
+  g.open=true
+  const directions=wallDirections(map,g.back)
+  assert([...directions].some(([t,e])=>e.steps<=(g===w.tree?6:4)&&t.zone.cells[0]===t&&['入口','休息'].includes(t.zone.type)),g.name+' has no nearby shrine')
+  g.open=false
+}
+
+w.royal.open=w.outer.open=w.clock.open=w.tree.open=true
+for(const t of map.tiles.values()){
+  const goal={x:t.x,y:t.h,z:t.z,yaw:.67}
+  assert(restoreCell(map,goal)===t,t.zone.name)
+  assert.equal(goal.yaw,.67)
 }
 // The unopened and fully unlocked maps must both offer a stable flat spot in
 // every accessible event cell; the approach stays in the original cell/layer.
-const start=map.zones.get(0).cells[0]
 function inspectSpots(){
   const cells=wallDirections(map,start)
   for(const tile of cells.keys()){
+    if(tile.zone.type!=='宝箱')continue
     const s=outerChestSpot(map,tile),label=tile.id+'/'+tile.cell
     assert(s,label+' has no reachable chest pocket')
     assert.deepEqual(s,outerChestSpot(map,tile),label+' moved')
@@ -60,9 +105,54 @@ function inspectSpots(){
   }
   return cells.size
 }
-assert.equal(inspectSpots(),4918)
+assert.equal(inspectSpots(),map.tiles.size-2)
 for(const gate of map.curtain.devices)gate.open=true
-assert.equal(inspectSpots(),5160)
+assert.equal(inspectSpots(),map.tiles.size)
+
+// An overhead pipe, pendant or arch can clip the follow camera without
+// touching a floor collider. Trace the actual meshes above the stair treads.
+const up=new T.Vector3(0,1,0)
+for(const {cell,other,x,z,nx,nz} of map.arches){
+  if(!cell.steps&&!other.steps)continue
+  for(const k of [-2.8,-1.4,0,1.4,2.8]){
+    const u=x+k*nx,v=z+k*nz,h=map.floor(u,v,false,k===0?(cell.h+other.h)/2:k<0?cell.h:other.h)
+    const p=new T.Vector3(u,h+.41,v)
+    camera.position.copy(p);camera.lookAt(u,h+3,v);camera.updateMatrixWorld()
+    const ray=new T.Raycaster(p,up,0,2.65)
+    assert.equal(ray.intersectObjects(visibleMeshes(p,h),false).length,0,'low headroom '+cell.id+'–'+other.id+' at '+k)
+  }
+}
+
+// Each view must hit its landmark, not a nearer merlon or a missing skyline.
+for(const id of [488,491,493,494]){
+  const zone=map.zones.get(id)
+  const {x,focus,z,eye}=wallLookout(zone).target
+  camera.position.copy(eye);camera.lookAt(x,focus,z);camera.updateMatrixWorld()
+  const aim=new T.Vector3(x,focus,z).sub(camera.position),distance=aim.length()
+  const ray=new T.Raycaster(camera.position,aim.normalize())
+  const hit=ray.intersectObjects(visibleMeshes(camera.position,zone.cells[0].h),false)[0]
+  assert(hit&&Math.abs(hit.distance-distance)<60,'obstructed lookout '+id)
+}
+
+// Turning north inside the nave or vault must not submit the distant towers.
+for(const id of [0,518]){
+  const {x,h,z}=map.zones.get(id).cells[0]
+  camera.position.set(x,h+1.68,z);camera.lookAt(x,h+30,z-100);camera.updateMatrixWorld()
+  for(const o of visibleMeshes(camera.position,h))for(let i=0;i<o.count;i++)
+    assert(o.instanceMatrix.array[16*i+13]<200,'outdoor spire submitted indoors '+id)
+}
+
+// Keep the whole axis through each open gateway passable, including ramps.
+for(const {cell,other,nx,nz,x,z} of map.arches){
+  for(let k=-38;k<=38;k++){
+    const u=x+k*.1*nx,v=z+k*.1*nz,h=map.floor(u,v,false,k===0?(cell.h+other.h)/2:k<0?cell.h:other.h)
+    assert(map.clear(u,v,.29,0,h),'blocked gateway '+cell.id+'–'+other.id+' at '+k)
+  }
+}
+for(const z of map.zones.values())for(const c of z.cells){
+  if(!c.cut&&!c.steps)assert(map.clear(c.x,c.z,.29,0,c.h),'blocked centre '+c.id+'/'+c.cell)
+}
+
 // Check actual placement for authored chests, not just the position calculator.
 run.begin()
 for(const [id,cell,item] of [[2,1,'苔原猎装'],[2,2,'旅鸦软帽'],[12,1,'麻绳缠腕'],[50,7,'止水'],[55,1,'雾隐']]){
@@ -81,4 +171,131 @@ for(const [id,cell,item] of [[2,1,'苔原猎装'],[2,2,'旅鸦软帽'],[12,1,'�
   assert.equal(run.interact().loot.items[0].name,item)
   assert(!run.interact().ok,'double reward')
 }
-console.log('01: four bridge mouths and four tower levels raycast + walked; 4,918 / 5,160 chest cells; five authored rewards once each.')
+const caches=[...map.zones.values()].flatMap(z=>z.caches||[])
+assert.equal(caches.length,67)
+assert.equal(new Set(caches).size,67)
+assert.equal(caches.filter(run.unopened).length,62)
+for(const t of caches.filter(run.unopened)){
+  run.enter({x:t.x,y:t.h,z:t.z},0)
+  assert.equal(run.prompt(),'开启宝箱',t.zone.name)
+  assert(run.interact().loot.items.length&&!run.unopened(t),t.zone.name)
+  assert(!run.interact().loot?.items?.length,t.zone.name+' repeated loot')
+}
+// The room graph does not see the live boss. Start at birth and keep both
+// furniture and field collisions active all the way through the throne room.
+globalThis.document={querySelector:()=>null}
+for(const mode of ['all-cards','challenge']){
+  const hall=buildMap(JSON.parse(read('area.json'))),stage=new T.Scene()
+  const j=createJourney(JSON.parse(read('rules/world-map.json')),hall,null,782347,mode)
+  buildCastle(stage,hall,kit,lighting(stage,{}))
+  const texture=new T.Texture(),actors=fieldEvents(stage,j,kit,new Proxy({},{get:()=>texture}))
+  const p={...beginWalk(j)},z=hall.zones.get(43).focus.z,gate=hall.curtain.gate
+  let time=0
+  function walk(x,north){
+    const dx=x-p.x,dz=north-p.z,n=Math.ceil(Math.hypot(dx,dz)*12)
+    for(let i=0;i<n;i++){
+      const a=p.x,b=p.z
+      hall.walk(p,dx/n,dz/n,.29,actors.blocks)
+      j.enter(p,0)
+      if(!j.state.battle)j.walkRisk(p,0,Math.hypot(p.x-a,p.z-b))
+      if(!j.state.battle)j.fieldContact(p,0,time)
+      actors.update(j.state.battle?'duel':'walk',time+=.05,p,0)
+      if(j.state.battle){
+        assert(!j.state.battle.roomBossId)
+        while(j.state.battle)assert(j.dispatch({type:'auto'}).ok)
+        assert.equal(j.receipt.outcome,'win')
+        j.leave();j.enter(p,0)
+      }
+    }
+    assert(Math.hypot(p.x-x,p.z-north)<.01,'blocked at '+[p.x,p.z])
+  }
+  const throne=hall.zones.get(43).cells[0],route=wallDirections(hall,throne,false)
+  const spawn=hall.at(p.x,p.z,p.y),{jump,clock}=hall.curtain
+  const rooms=new Set([spawn.id])
+  for(let t=spawn;t!==hall.zones.get(33).cells[0];){
+    const next=route.get(t).to
+    if(t===jump.from){
+      assert.equal(j.interact().drop,next)
+      Object.assign(p,{x:next.x,y:next.h,z:next.z})
+      assert(j.enter(p,0).ok)
+    }else walk(next.x,next.z)
+    t=next
+    rooms.add(t.id)
+    if(t===clock.trigger)assert(j.interact().cut)
+    if(j.prompt().includes('祈祷'))assert(j.interact().rest)
+  }
+  assert(clock.open)
+  for(const id of [84,38,840,22,489,491,495,37,92,26])assert(rooms.has(id))
+  for(const id of [84,840,37])assert(j.clearedBoss(hall.zones.get(id).bossTile))
+  assert(!rooms.has(445)&&!rooms.has(5))
+  assert.equal(j.state.node,33)
+  walk(0,z+7.6)
+  assert.equal(j.state.node,43)
+  assert(actors.blocks(0,z+2.87,p),'living lord must still block the carpet')
+  // Leave steering room on both sides of the gold inlay.
+  const x=-2.34+(mode==='challenge'?.32:-.32)
+  walk(x,z+5.37);walk(x,z+.37);walk(0,z-1.97)
+  walk(gate.trigger.x,gate.trigger.z)
+  assert.equal(j.state.node,56)
+  assert(!j.state.bosses['0:43']&&!gate.open)
+  if(mode==='challenge'){
+    assert.match(j.prompt(),/绯月/)
+    assert(!j.interact().ok&&!gate.open&&!j.passage())
+  }
+  else assert(j.interact().ok&&gate.open&&j.passage()?.to===1)
+}
+delete globalThis.document
+
+// Mirror travel uses the real host scene's doorway. Early visitors may
+// collect the cache and turn back, but only the host can release the bolt.
+const point=t=>({x:t.x,y:t.h,z:t.z})
+for(const mode of ['challenge','all-cards']){
+  const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
+  const open=()=>createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221,mode)
+  const j=open(),wall=j.map.curtain
+  j.begin()
+  const enter=t=>assert(j.enter(point(t),0)?.ok,t.zone.name)
+  function through(t){
+    const p=j.passage()
+    assert(p?.end===t,t.zone.name+' missing passage')
+    assert(j.travel(p.to,point(t),p.yaw).ok)
+  }
+  for(const g of wall.mirrors){
+    const host=j.area(g.area)
+    assert(wallDirections(j.map,g.landing).has(j.map.zones.get(g.reward).caches.find(j.unopened)))
+    assert.equal(g.trigger.u+wallBays,g.lock.u+1)
+    assert.equal(g.trigger.v,g.lock.v)
+    assert.equal(g.trigger.h,g.lock.h)
+    assert.equal(host.rear,g)
+    assert(j.travelReason(0,point(g.landing)))
+    enter(g.origin);through(g.landing)
+    assert(j.travelReason(0,point(wall.gate.trigger)))
+    enter(g.lock)
+    assert(j.interact().loot.items.length)
+    assert(!j.passage()&&!j.interact().ok&&!g.open)
+    assert(!j.travel(g.area,point(g.trigger),0).ok)
+    const early=open()
+    early.enter(early.begin(),0)
+    assert(!early.passage()&&!early.interact().ok)
+    enter(g.landing);through(g.origin)
+  }
+  if(mode==='challenge')continue
+  enter(wall.gate.trigger);assert(j.interact().ok)
+  assert(j.travel(1,point(j.area(1).ports[0].cell),0).ok)
+  for(const g of wall.mirrors){
+    const host=j.area(g.area),t=g.trigger
+    assert(!j.travel(g.area,point(t),0).ok)
+    enterTower(j,g.area)
+    const stage=new T.Scene()
+    buildCastle(stage,host,kit,lighting(stage,{}))
+    assert(host.clear(t.x,t.z,.29,0,t.h))
+    enter(t)
+    assert(!j.passage()&&j.interact().cut&&g.open)
+    through(g.lock);through(t);through(g.lock)
+    enter(g.landing);through(g.origin)
+    assert(!j.travel(0,point(g.lock),0).ok,'map must not skip the mirror')
+  }
+  const restored=open()
+  assert(restored.saved&&restored.map.curtain.mirrors.every(g=>g.open))
+}
+console.log('01 verified',map.zones.size,'rooms,',map.tiles.size,'cells,',map.steps.length,'stairs and five named rewards.')

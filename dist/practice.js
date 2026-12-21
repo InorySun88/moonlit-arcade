@@ -7,6 +7,11 @@ export const opponents=regions.filter(r=>catalog.monsters['lord_'+r.id]).map(({i
   'lord_'+id,...(id?Array.from({length:10},(_,i)=>'mob_'+id+'_'+i):['secret_0_3',...G.court.roster]),
   ...[0,1,2].map(i=>'secret_'+id+'_'+i)
 ])
+// The cellar has a single optional opponent and no lord or trials.
+opponents[9]=['secret_9_0']
+
+// The curated butterfly demonstration sets up its two prerequisites each round.
+const seedButterfly=b=>Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
 
 // Run a single real opponent on a disposable copy. Never enter a campaign room.
 export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family]){
@@ -14,6 +19,13 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   function start(free,custom=false){
     const copy=structuredClone(player),k=disciplines[style].family
     customTrial=custom
+    if(G.chapterOne.active(copy))throw Error('闯关档的演武场在击败绯月后开放')
+    if(copy.campaignMode===G.arsenal.chapter.mode){
+      // The unlocked training room is a disposable all-card demonstration.
+      // It never changes campaign inventory or save data.
+      delete copy.campaignMode;delete copy.loadouts;delete copy.checkpoint
+      G.arsenal.migrate(copy)
+    }
     copy.hp=copy.maxhp
     if(!G.arsenal.legal(copy,draft,family))copy.loadouts[family]=draft.slice()
     if(!custom)copy.loadouts[k]=G.arsenal.presets[style].slice()
@@ -44,7 +56,8 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     b.freePractice=free
     if(free&&style==='mirror')b.mirrorPractice=true
     if(free&&k==='daggers')b.sunPractice=true
-    if(free&&style==='swarm')b.sun=b.moon=100
+    if(free&&style==='swarm')seedButterfly(b)
+    if(free&&style==='sleight')b.heat=75
     // The fixed hand stands in for one copy of every move. 盈袖 can draw the second copies.
     reserve=[]
     if(free&&style==='sleight'){
@@ -80,7 +93,8 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     const events=b.events.slice(from)
     if(b.turn!==turn){
       state.hp=state.maxhp
-      if(b.freePractice&&style==='swarm')b.sun=b.moon=100
+      if(b.freePractice&&style==='swarm')seedButterfly(b)
+      if(b.freePractice&&style==='sleight')b.heat=75
     }
     if(b.freePractice)restore(b.sunPractice&&turn===b.turn?b.discard.filter(id=>id!==played):[])
     return {ok:true,events}

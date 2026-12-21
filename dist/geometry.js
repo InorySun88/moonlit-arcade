@@ -84,7 +84,7 @@ export function solidKit(parts){
 // Pack surfaces by material for one draw per material, including the skin weights.
 export function join(group){
   if(group.length===1)return group[0]
-  const g=new T.BufferGeometry(),indices=[]
+  const g=new T.BufferGeometry()
   const count=group.reduce((n,s)=>n+s.attributes.position.count,0)
   for(const [key,a] of Object.entries(group[0].attributes)){
     const data=new a.array.constructor(count*a.itemSize)
@@ -96,14 +96,20 @@ export function join(group){
     }
     g.setAttribute(key,new T.BufferAttribute(data,a.itemSize))
   }
-  let start=0
+  const length=group.reduce((n,s)=>n+(s.index?.count??s.attributes.position.count),0)
+  let indices=count>65535?new Uint32Array(length):new Uint16Array(length)
+  let start=0,offset=0
   for(const part of group){
     const idx=part.index,n=part.attributes.position.count
-    if(idx)for(let i=0;i<idx.count;i++)indices.push(start+idx.array[i])
-    else for(let i=0;i<n;i++)indices.push(start+i)
+    if(idx)for(let i=0;i<idx.count;i++)indices[offset++]=start+idx.array[i]
+    else for(let i=0;i<n;i++)indices[offset++]=start+i
     start+=n
   }
-  g.setIndex(indices)
+  // Three reserves 65535 for primitive restart. Unreferenced trailing
+  // vertices do not force a wider index buffer.
+  if(count>65535&&indices.findLast(i=>i>=65535)===undefined)indices=new Uint16Array(indices)
+  const Index=indices instanceof Uint16Array?T.Uint16BufferAttribute:T.Uint32BufferAttribute
+  g.setIndex(new Index(indices.buffer,1))
   return g
 }
 export async function loadTextures(files){

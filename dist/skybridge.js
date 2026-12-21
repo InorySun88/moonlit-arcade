@@ -1,12 +1,13 @@
+import {decorate} from './skybridge-craft.js'
 import * as T from './vendor/three.js'
 import {PI,tau,sin,cos,V,grid,tube,rings,join,fade} from './geometry.js'
-import {calyxPetal as outline,dewProfile,calyxTile} from './skybridge-calyx.js'
 import {moving,place} from './outer-east.js'
+import {calyxTile,petalOutline,dewProfile} from './skybridge-calyx.js'
 import {front} from './outer-gate.js'
 import {mechanisms} from './outer-cellar.js'
 import {skyline} from './avenue-skyline.js'
 import {buildMasonry} from './skybridge-masonry.js'
-import {plantGardens} from './skybridge-gardens.js'
+import {plantGardens,gardenShapes} from './skybridge-gardens.js'
 import {furnishBridge} from './skybridge-furnish.js'
 
 const gold=0xf5c780,teal=0x237273,slate=0x36415b,pearl=0xdce0dd
@@ -18,19 +19,56 @@ const sides=[-1,1]
 function valley(parts){
   const put=(g,mat,x,y,z,w,h,d,c,r,rx,rz,far)=>{
     if(z< -935&&y>273&&y<417&&x> -446&&x<359)return
+    // At 70F the west face of the distant clock tower otherwise cuts
+    // through the playable portal at x=361. Recess this one tier and its trim.
+    if(x>=359&&x<=402&&z< -935&&z> -1010&&y>276&&y<356)x+=3.8
     parts.put(g,mat,x,y,z,w,h,d,c,r,rx,rz,far)
   }
   const box=(x,y,z,w,h,d,mat,c,r,far)=>put(parts.cube,mat,x,y,z,w,h,d,c,r,0,0,far)
-  skyline({...parts,layout:parts.layout.avenue,put,box})
+  skyline({...parts,layout:parts.layout.avenue,put,box,gardenCalyx:false})
+}
+
+// Carry the playable doorway up into the recessed west face of the clock
+// tower. The actual clock at 452 m and the connecting route stay exposed.
+function westFace({layout,put,m,kit,cube,cap,lanterns}){
+  const {x,h,z}=layout.ports[0].cell
+  const p=front(put,x+5.58,h,z,-PI/2)
+  for(const u of [4.5,-4.5,-13.5,-22.5,-31.5]){
+    p(kit.clusteredPier,m.edge,u,-26,.29,.71,68,.79,0x8296a6,0,0,0,247)
+    for(const v of [-.77,11.43,35.52,41.17])p(cube,m.bronze,u,v,.27,1.83,.47,1.54,gold,0,0,0,193)
+    p(cap,m.edge,u,43,.37,.92,3.68,.86,slate,0,0,0,207)
+  }
+  for(const u of [0,-9,-18,-27]){
+    for(const bottom of [1.25,15.7]){
+      if(!u&&bottom<2)continue
+      const height=bottom<2?10.7:18.61
+      p(kit.ogive,m.glass,u,bottom,.13,3.34,height,.14,pearl,0,0,0,235)
+      p(kit.archivolt,m.edge,u,bottom,.54,3.31,height,.56,0x94a3b7,0,0,0,173)
+      p(kit.regalLight,m.bronze,u,bottom,.25,3.22,height,.09,gold,0,0,0,136)
+      p(kit.star,m.glow,u,bottom+.63*height,.29,.47,1.06,.13,ice,0,0,0,141)
+    }
+  }
+  for(const s of sides){
+    p(kit.garnet,m.glow,s*4.49,4.33,1.11,.33,1.49,.19,mint)
+    lanterns.push(V(x+3.39,h+4.18,z+s*4.49))
+  }
+  const door=front(put,x+3.37,h,z,-PI/2)
+  for(let i=0;i<12;i++){
+    const a=i*PI/6
+    door(kit.star,m.bronze,1.27*sin(a),2.9+1.27*cos(a),.02,.078,.19,.09,gold,0,0,-a)
+  }
+  for(const a of [-.86,1.24])door(cube,m.bronze,.56*sin(a),2.9+.56*cos(a),.07,.084,1.28,.1,gold,0,0,-a)
+  door(kit.garnet,m.glow,0,2.9,.11,.163,.23,.15,mint)
 }
 
 // The openwork cup is fixed to a suspended spindle. Three independent
 // gimbals turn around the same drop of dew above the crossing.
 function calyx({layout,scene,put,kit,m,ring,cap,drum,stage}){
-  const {x,h,z}=layout.zones.get(calyxTile.room).cells.find(t=>t.i===calyxTile.i&&t.j===calyxTile.j)
+  const {room,i,j}=calyxTile
+  const {x,h,z}=layout.zones.get(room).cells.find(t=>t.i===i&&t.j===j)
   const y=h+10
-  const leaf=join([false,true].map(reverse=>grid(8,17,outline,false,reverse)))
-  const veins=join([0,.5,1].map(u=>tube(Array.from({length:17},(_,i)=>outline(u,i/16)),.155)))
+  const leaf=join([false,true].map(reverse=>grid(8,17,petalOutline,false,reverse)))
+  const veins=join([0,.5,1].map(u=>tube(Array.from({length:17},(_,i)=>petalOutline(u,i/16)),.155)))
   for(let j=0;j<6;j++){
     const r=(j+.5)*tau/6
     for(const k of [1,.69]){
@@ -73,14 +111,31 @@ function calyx({layout,scene,put,kit,m,ring,cap,drum,stage}){
 }
 
 export function buildDistrict(parts){
+  parts={...parts,...gardenShapes()}
   const {scene,layout,kit,m,cube,ring,put,stage,lanterns,flight,cap}=parts
   const {actor,finish}=mechanisms({scene,moving,place})
   valley(parts)
-  buildMasonry(parts)
+  westFace(parts)
+  const heights=buildMasonry(parts)
   const spin=calyx(parts)
   const wind=furnishBridge(parts)
   plantGardens(parts)
-  for(const s of layout.steps)flight(s)
+  for(const s of layout.steps){
+    flight(s)
+    // From the garden below, each long flight reads as a supported bridge.
+    const {x,z,h,dx,dz,base,length,width}=s
+    const yaw=Math.atan2(-dz,dx),tilt=Math.atan2(h-base,length)
+    const p=front(put,x-dx*length/2,(base+h)/2-.41,z-dz*length/2,yaw)
+    for(const side of sides){
+      p(cube,m.edge,0,0,side*width*.46,Math.hypot(length,h-base),.43,.36,pearl,0,0,tilt,145)
+      p(cube,m.bronze,0,-.21,side*width*.46,Math.hypot(length,h-base),.089,.39,gold,0,0,tilt,95)
+    }
+    for(let j=-5;j<=5;j++){
+      const u=j/11
+      p(cube,m.bronze,length*u,(h-base)*u-.14,0,.215,.17,width*.91,gold,0,0,tilt,92)
+      p(kit.star,m.glow,length*u,(h-base)*u-.29,0,.29,.63,.17,mint,0,PI/2,0,70)
+    }
+  }
   function mark({x,h,z},color){
     put(ring,m.glow,x,h+.05,z,1.47,1.47,.53,color,0,-PI/2)
     put(kit.star,m.bronze,x,h+.04,z,1.38,1.38,.075,gold,0,-PI/2)
@@ -128,6 +183,7 @@ export function buildDistrict(parts){
     lever(cube,m.bronze,0,.52,0,.14,1.28,.15,gold)
     lever(kit.garnet,m.glow,0,1,0,.21,.63,.21,mint)
   }
+  decorate({...parts,heights})
   const move=finish()
   return (dt,pos)=>{move(dt,pos,stage.value);spin(dt,pos);wind(dt,pos)}
 }

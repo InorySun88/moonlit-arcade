@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 export function checkPhases(G,battle,play,cards,counters){
   const bosses=Object.values(G.getContent().monsters).filter(d=>d.bossRules)
-  assert.equal(bosses.length,127)
+  assert.equal(bosses.length,128)
   assert.equal(new Set(bosses.map(d=>JSON.stringify(d.thresholds.map(t=>t.buff)))).size,bosses.length)
   const hit=(s,n,ctx={})=>G.damageEnemy(s,n,'neutral',{guaranteedHit:true,...ctx})
   const fight=(id='lord_0',key='oboro')=>battle(key,398,1,{type:'战斗',monsters:[{id}]})
@@ -106,6 +106,19 @@ export function checkPhases(G,battle,play,cards,counters){
     assert.equal(b.events.filter(x=>x.type==='boss-phase').length,3)
     assert.equal(b.events.filter(x=>x.type==='damage'&&x.source==='player').length,9)
   }
+  {
+    const s=fight(),b=s.battle
+    const turn=b.turn
+    Object.assign(b,{sun:100,moon:100,sunTurn:turn,moonTurn:turn,shadowDouble:true,sunAttack:{percent:70,until:turn}})
+    const active=()=>[G.combos.sunlit(b),G.combos.moonlit(b),b.shadowDouble,G.combos.sunAttack(b)]
+    cross(s,.9)
+    assert.deepEqual(active(),[true,true,true,70],'The first purple shield is not a player turn boundary')
+    assert(G.dispatch(s,{type:'endTurn'}).ok)
+    assert.equal(b.turn,turn+1)
+    assert.deepEqual(active(),[false,false,false,0])
+    assert.deepEqual([b.sun,b.moon],[100,100])
+    assert.equal(b.shieldTurn,b.turn,'The normal full shield window still opens after ending the triggering hand')
+  }
   // Lethal follow-up damage cannot create a recovery for a dead opponent.
   for(const line of [.4,.1]){
     const s=fight(),b=s.battle,e=b.enemies[0]
@@ -206,12 +219,12 @@ export function checkPhases(G,battle,play,cards,counters){
     assert(G.endTurn(s).ok&&!b.shieldCarry&&b.shieldTurn===b.turn)
     b.heat=48;b.heatUsed=20
     const dodge=cards[id].move.metric==='dodge'
-    if(dodge)b.moon=100
+    if(dodge){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
     const hp=s.hp
     play(s,id)
     assert(!b.enemies[0].violet&&!b.enemies[0].shattered)
     assert.equal(s.hp,hp)
-    assert.equal(b.heat,['over','moon'].includes(cards[id].move.metric)?0:dodge?33:48)
+    assert.equal(b.heat,['over','moon'].includes(cards[id].move.metric)?0:48)
     assert.equal(b.riposte,cards[id].move.boost)
   }
   console.log('All '+bosses.length*3+' boss phases, shield deadlines, counters, overflow, vulnerability and lethal hits passed.')

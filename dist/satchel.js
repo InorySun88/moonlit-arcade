@@ -4,8 +4,8 @@ import {createDeckEditor} from './deck-editor.js'
 import {relicArt} from './relic-art.js'
 import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
-import {families,keys,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate} from './combos.js'
-const bossRole=id=>id==='secret_0_3'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
+import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate} from './combos.js'
+const bossRole=id=>id==='secret_0_3'||id==='secret_9_0'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
 export const likeness=id=>'./portraits/'+encodeURIComponent(id)+'.webp'
 export function showDesign(id){
   const dialog=document.getElementById('concept'),name=catalog.monsters[id].name
@@ -49,8 +49,9 @@ function masteryLine(m){
 const title=g=>html(g.name)+(g.upgrade?' +'+g.upgrade:'')
 const counts=ids=>{const m=new Map();for(const i of ids)m.set(i,(m.get(i)||0)+1);return m}
 const label=(n,i)=>n>0?n+' × '+html(i):''
+import {covenants,status as bondStatus} from './friendships.js'
 export function gains(r){
-  const lines=[]
+  const lines=(r.seals||[]).map(npc=>html(covenants[npc].token[1]+' × 1 · 交给'+covenants[npc].npc[1]))
   if(r.xp)lines.push('经验 +'+r.xp)
   if(r.gold)lines.push(r.gold+' G')
   if(r.materials)lines.push('魂晶 × '+r.materials)
@@ -75,19 +76,16 @@ const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的
   '<p>点 ＋ 加入，点 − 移出。电脑上还可双击或在两栏间拖动，单击卡面固定详情。搜索支持用空格组合多个关键词。</p>'+
   '<p>各武器的草稿独立保留到本次游戏结束。试抽和演武场的「我的牌组」都使用草稿。保存牌组后，修改才会写入存档。</p>'+
   '<h3>连击与浮空</h3><p>回合内等待不会中断连击或重置伤害补正。敌人被挑空后持续浮空至回合结束。浮空期间防御减半，落地立即恢复。燕返末刀、月蚀和天坠·启明可提前砸落浮空目标，保留连击，额外造成目标最大生命值25%（首领5%）的伤害。</p>'+
-  '<p>胧月流每击命中浮空敌人叠1层胧标记，每层使胧月招式增伤2%。砸落会引爆该目标的全部标记，每层使砸落伤害提高10%。自然落地保留标记。手中有迅雷时，使用其他胧月牌可触发追击。</p>'+
-  '<h3>红莲流</h3><p>每名敌人最多持有5枚红莲种子。过热后支付生命值发动攻击，结算后回手并改为等量排热。每张牌每回合可回手1次。天华使自己过热也会回手。</p>'+
-  '<p>天华排热后，种子转为等量红莲。本回合红莲系每次命中触发引燃，每层追加'+G.combos.ignition+'%攻击力的伤害。</p>'+
-  '<h3>镜华流</h3><p>最多3具分身，各自拥有登场时本体的生命值，承受3倍伤害。出牌时，已有的分身复现上一张牌，造成原实际伤害的80%。分身自行支付生命值，无需升温或排热。</p>'+
-  '<p>每具分身复现10次后自然消失，手牌中没有「镜花水月」时获得1张。度影直接换武，保留热量上限和已排热量。千影同步出手，碎月引爆己方分身。</p>'+
-  '<h3>日影与月影</h3><p>日影、月影各100点，满槽分别获得「烈日」「寒月」，两者可共存。消耗至不满时失去对应增益。换武和回合交替均保留双槽，新的战斗从零开始。</p>'+
-  '<p>烈日将排热费用改为升温，可越过上限，最多升至500%。闻潮在500%时仍可使用。寒月将升温改为降温，最低降至已排热量。祭晨和祭暮先改费，再按新费用转换一次。</p>'+
-  '<p>双曙起手打两次，再用曜石攒满日影。日海可连续攻击至500%，收招后用急火令降温，或用反刃格挡。日蚀与赤练可将日影转为月影。</p>'+
-  '<p>月牙 → 破闸 → 月涌，从零攒满月影。闻潮浮空后用月蚀砸落，每溢出1点日影，月蚀威力提高10个百分点。一滴逐击转槽，每击按本击日影溢出计算，每点使该击伤害提高10%。</p>'+
-  '<p>盈袖将其他月影牌一起送墓，抽完牌再按点选顺序发动送墓的牌，每张升温15%。遇到另一张盈袖，先为新一批牌选序并结算。每层结束各清空一次月影。</p>'+
+  '<h3>太刀 · 气刃</h3><p>'+G.combos.spirit.commonRule+' 换武时清空气刃及刃阶，已取得的热量上限保留到回合结束。</p>'+
+  '<p>胧月：'+G.combos.spirit.schoolRule.oboro+' 多段不多算；实际打出的迅雷等追击牌按游戏出牌记录计数。</p>'+
+  '<h3>红莲流</h3><p>'+G.combos.spirit.schoolRule.lotus+' 每个敌人最多5枚种子。以至少3枚种子的敌人为目标且余热足够，红莲攻击改为等量排热并激活种子效果；未过热且余热不足时仍可升温。</p>'+
+  '<h3>镜华流</h3><p>'+G.combos.spirit.schoolRule.mirror+' 术镜是不同的持续召唤物：残影、照影等可结镜，千影使其同步出手，碎月引爆它们。术镜和已获得的残影闪避可随换武保留，按原寿命和次数消耗。术镜不复现普通出牌；没有术镜时，碎月无伤、千影仅本体出手。</p>'+
+  '<h3>大剑三流</h3><p>每段命中按当前热量破防：每满10%热量忽略1%实际防御。狮誓按该招实际扣血的5%回盾；天坠每次挑空叠10%易伤，至本回合结束；真蓄可在过热时用本流派的牌继续升温至名义上限的两倍，再用涅槃排热释放；不借用双刀的日炎增段或月华降温。</p>'+
+  '<h3>日影与月影</h3><p>日影牌升温、月影牌排热，每1%卡面费用充1点对应槽，满值100。确定费用后充能，再判定首次命中：当牌日影充满即进入日炎，日影攻击段数翻倍，费用与辅助效果不翻倍。</p>'+
+  '<p>出牌前已有月华，月影牌的排热改为等量降温。排热锁定可用热量，降温则降低总热量，最低降至已排热量；双刀在手时两者都充月影。同武器跨回合保留槽值，回合结束效果到期；再次主动充能可重启。真实换武只清槽和映轮待翻倍，日炎、月华到原回合结束。留影只携实体牌，不给外武器加槽。</p>'+
   '<h3>支付生命值</h3><p>先用护盾抵扣，差额从生命值中扣除。支付后须保留至少1点生命，无法足额支付时不发动，也不扣除任何资源。</p>'+
-  '<h3>绯蝶流</h3><p>拥有烈日或寒月才能发动。烈日让攻击段数翻倍，寒月让费用减半，两者可叠加。翼展在攻击后翻倍双槽点数。逐影按本回合上一张攻击牌对所选目标的实际命中次数出招，段数不限。</p>'+
-  '<p>万灯清空已满的槽，保留未满的槽。烈日借热切武器5张攻击牌，寒月借冷切武器5张，两者兼有时共10张。优先从定向换武牌指向的牌组中随机选一套，无定向时随机选其他武器。攻击牌不足5张时重抽，候选牌组全无攻击牌时使用对应武器的混搭预设。借招无视发动条件，不另付费，也不消耗原牌。</p>'+
+  '<h3>绯蝶与自由辅助</h3><p>日炎和月华同时生效、且当前双刀两槽足够付费，才能释放绯蝶。技能没有热量费用，结算后按卡面各扣槽点，主动耗去满槽会失去对应状态。翼展扫全体，破茧对付紫盾，万灯耗尽双槽借用两组攻击牌。</p>'+
+  '<p>映轮是只在双刀在手时可用的自由辅助：即使零槽或过热也能给双槽各充25点，并使下一张日影或月影牌的同系自然充能翻倍。它不攻击，不重复放大存量、转槽或辅助牌自身。</p>'+
   '<h3>同流连携</h3><p>其余流派同流异名可隔一张，第二招连携，第三招起进入极意。斜杠前后分别是两档数值。换武不断连，同招重出从头计。补牌时优先找同流后续。</p>'+
   '<h3>热量</h3><p>'+html(guide())+'</p>'+
   '<p>可用热量等于当前热量减去已排热量。排热不降低当前热量，每排热1%加快散热1%。强攻和终结按已排热量增伤。热切保留已排热量，冷切重置已排热量。两者保留连段、补正和增益。</p>'+
@@ -102,30 +100,19 @@ const stats=g=>Object.entries(G.gearStats(g)).filter(([,n])=>n).map(([k,n])=>sta
 export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
-  let smith,tab='gear',chosen,filter='',confirm='',page='draw'
+  let tab='gear',chosen,filter='',confirm='',page='draw'
   const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{menu.close();train(family,draft)},rules)
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'
-  function forge(){
-    const ids=G.relics.collection[smith],owned=new Set(s.items.filter(g=>!g.loan).map(g=>g.templateId))
-    const types=keys.map(k=>action('smith '+k,families[k],smith===k?'picked':'')).join('')
-    const list=ids.map(id=>{
-      const t=catalog.equipment[id],why=G.relics.requirement(s,id)
-      const g=G.makeGear({nextItemId:0},t.minTier,'weapon','common',t.weaponType,t.id)
-      const m=G.equipmentMasteryInfo(s,g)
-      const label=action('forge '+id,'锻造 '+t.price+' G','accent',why)
-      return '<article>'+gem('weapon',g)+'<div><strong>'+html(g.name)+'</strong> <small>Lv.'+g.levelRequired+(owned.has(id)?'　持有':'')+'</small><p>'+
-        stats(g)+'</p><div class="lessons">'+masteryLine(m)+'</div></div><aside>'+label+'<small>'+html(why)+'</small></aside></article>'
-    }).join('')
-    return '<div class="strip smith">'+action('back','‹ 装备')+types+'</div><div class="scroll forge">'+list+'</div>'
-  }
-  function gear(){
-    if(smith)return forge()
+    function gear(){
     const slots=Object.entries(G.SLOT_NAMES).map(([key,name])=>{
       const g=equipment(s,key)
       return action('slot '+key,gem(key,g)+'<span>'+name+'<b>'+(g?title(g):'未穿戴')+'</b></span>',filter===key?'picked':'')
     }).join('')
     const inventory=s.items.filter(g=>!filter||g.slot===filter)
     const list=inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':'Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
+    return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+'</div><div class="gearList scroll">'+(list||'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
+  }
+  function gearDetails(){
     const g=s.items.find(g=>g.uid===chosen)
     let info='<p>这里还没有装备。</p>'
     if(g){
@@ -137,7 +124,7 @@ export function createSatchel(trip,refresh,train){
       const m=G.equipmentMasteryInfo(s,g)
       const cost=30*(g.tier+1)*(g.upgrade+1)+' G · '+(1+Math.floor(g.upgrade/2))+' 魂晶'
       const gift={common:1,uncommon:2,rare:3,epic:5}[g.quality]
-      const lock=g.loan?'借用的演武武器在换装后归还。':s.safe?'':'在月门前厅或篝火处可强化'
+      const lock=g.loan?'借用的演武武器在换装后归还。':s.safe?'':'在圣像或休息处可强化'
       const extra=m?'<div class="lessons">'+masteryLine(m)+'</div><p>'+(m.claimed?'熟练已满':'熟练 '+m.xp+' / '+m.xpRequired+'　满卡转魂晶')+'</p><meter min="0" max="'+m.xpRequired+'" value="'+m.xp+'"></meter>':''
       info='<div class="iconPanel">'+gem(g.slot,g)+'</div><small>'+html(qualities[g.quality]||g.quality)+' · '+html(G.SLOT_NAMES[g.slot])+'　Lv. '+g.levelRequired+'</small><h3>'+title(g)+'</h3>'+
         '<p>'+stats(g)+'</p><p>'+html(g.setName||g.weaponType||'独立装备')+'</p>'+extra+
@@ -148,7 +135,7 @@ export function createSatchel(trip,refresh,train){
         (lock?'<p>'+lock+'</p>':'')+
         (confirm===g.uid?'<p class="bad">分解后获得 '+5*(g.tier+1)+' G 和 '+gift+' 份魂晶，无法撤销。</p>'+action('salvage '+g.uid,'确认分解','danger')+action('cancel','取消'):'')
     }
-    return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+action('smith '+G.arsenal.equipped(s),'武器锻造','accent')+'</div><div class="gearList scroll">'+(list||'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+info+'</section></div>'
+    return info
   }
   function portrait(id,phase){
     const d=catalog.monsters[id]
@@ -221,7 +208,11 @@ export function createSatchel(trip,refresh,train){
       const c=catalog.items?.[id]||{}
       return '<p>'+html(c.name||id)+' × '+n+'　'+html(c.description||'')+' '+(c.consumable?action('useItem '+id,'使用'):'')+'</p>'
     }).join('')
-    const items='<h3>随身物品</h3><p>回复药 × '+s.potions+'　'+action('potion','使用','',s.hp>=s.maxhp?'生命已满':!s.potions?'没有回复药':'')+'</p>'+contents
+    const seals=Object.entries(covenants).map(([npc,def])=>{
+      const {held,rank}=bondStatus(s,npc)
+      return held||rank?'<p>'+html(def.token[1])+' × '+held+'　'+html(def.npc[1])+' · 好感 '+rank+'/'+def.ranks.length+'</p>':''
+    }).join('')
+    const items='<h3>随身物品</h3><p>回复药 × '+s.potions+'　'+action('potion','使用','',s.hp>=s.maxhp?'生命已满':!s.potions?'没有回复药':'')+'</p>'+seals+contents
     const resources=[...s.relics,...Object.entries(s.fragments).map(([k,n])=>catalog.monsters[k]?.name+'碎片 × '+n)]
     const bonus=[]
     for(const [k,v] of Object.entries(s.souls))if(k!=='red')for(const [id,n] of Object.entries(v))if(n>0&&catalog.cards[id]){
@@ -244,7 +235,7 @@ export function createSatchel(trip,refresh,train){
       if(!m?.shop?.length)return ''
       return '<h3>'+html(m.name)+'　碎片 '+n+'</h3><div class="strip">'+m.shop.map(item=>action('exchange '+boss+' '+item.id,html(item.name)+' × '+item.amount+'　·　'+item.cost+' 碎片')).join('')+'</div>'
     }).join('')
-    const skills=Object.entries(s.skillGrowth).filter(([id])=>s.permanent[id+'Unlocked']).map(([id,p])=>action('upgradeSkill '+id,(id==='charm'?'魅惑':'偷盗')+' Lv. '+p.level+' · 强化')).join('')
+    const skills=s.permanent.stealUnlocked?action('upgradeSkill steal','偷盗 Lv. '+s.skillGrowth.steal.level+' · 强化'):''
     return '<div class="scroll locker">'+items+'<p>'+html(resources.join(' · '))+'</p><h3>额外牌组 '+s.extraDeck.length+' / 10</h3>'+(bosses||'<p>击败领主后，可在这里编入获得的契约。</p>')+'<div class="strip">'+skills+'</div>'+exchange+bonus.join('')+'</div>'
   }
   function journal(){
@@ -277,22 +268,36 @@ export function createSatchel(trip,refresh,train){
     const sc=menu.querySelector('.scroll')
     if(sc)sc.scrollTop=y
   }
-  menu.onclick=e=>command(e.target.closest('button')?.dataset.do)
-  function command(code){
+  menu.onclick=e=>command(e.target.closest('button'))
+  function command(button){
+    const code=button?.dataset.do
     if(!code)return
     const [type,id,card]=code.split(' ')
     let edit=null,msg=''
     confirm=''
     if(type==='close')return menu.close()
     if(type==='portrait')return portrait(id,card)
-    if(type==='tab'){smith=null;tab=id}
+    if(type==='tab')tab=id
     if(type==='page')page=id
     if(type==='slot'){filter=id;chosen=s.equipment[id]||s.items.find(g=>g.slot===id)?.uid}
     if(type==='all'){filter='';chosen??=s.items[0]?.uid}
-    if(type==='view')chosen=id
-    if(type==='smith')smith=id
-    if(type==='back')smith=null
-    if(type==='forge')edit={type,id}
+    if(type==='view'){
+      // Inspecting changes only the selection and details, never the inventory.
+      chosen=id
+      const rack=button.parentElement,old=rack.querySelector('.picked'),y=rack.scrollTop
+      const restartTab=document.activeElement!==menu&&menu.contains(document.activeElement)
+      if(old!==button){
+        old?.classList.remove('picked')
+        button.className='picked '+button.className
+      }
+      menu.querySelector('.gearInfo').innerHTML=gearDetails()
+      menu.querySelector('#feedback').textContent=''
+      for(const panel of menu.querySelectorAll('.dress>section'))panel.scrollTo(0,0)
+      rack.scrollTo(0,y)
+      // The former dialog repaint cleared focus and restarted Tab at its first button.
+      if(restartTab){menu.focus({preventScroll:true});menu.blur()}
+      return
+    }
     if(type==='break')confirm=id
     if(['extra','less'].includes(type))edit={type:'extraDeck',id,delta:type==='extra'?1:-1}
     if(['summonMore','summonLess'].includes(type))edit={type:'summonDeck',bossId:id,id:card,delta:type==='summonMore'?1:-1}
@@ -303,17 +308,15 @@ export function createSatchel(trip,refresh,train){
       const result=trip.dispatch(edit)
       msg=result.ok?'已更新':result.reason
       if(result.ok){
-        if(type==='forge'){filter='weapon';chosen=s.items.at(-1).uid;msg='获得 '+s.items.at(-1).name;smith=null}
         if(type==='salvage')chosen=s.items.find(g=>!filter||g.slot===filter)?.uid
         refresh()
       }
     }
     render(msg)
-    if(type==='smith')menu.querySelector('.scroll').scrollTop=0
   }
   return function open(name='gear'){
     if(menu.open)return
-    smith=null;tab=name;page=name;filter='';confirm=''
+    tab=name;page=name;filter='';confirm=''
     chosen=s.equipment.weapon||s.items[0]?.uid
     menu.replaceChildren();render()
     menu.showModal()

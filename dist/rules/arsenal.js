@@ -1,6 +1,10 @@
 import './incarnations.js'
 import './relics.js'
-import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow} from './katana-schools.js'
+import {hasShadowGauges} from './sun.js'
+import * as chapter from '../chapter-one.js'
+import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble} from './katana-schools.js'
+
+import {familyAllowed,restoreFriendships,typeAllowed} from '../friendships.js'
 
 const R=G.deckRules
 const own=(o,k)=>Object.hasOwn(o,k)
@@ -29,20 +33,21 @@ for(const k of keys){
     if(style==='twilight'){
       const [dawn,offering,eclipse,sea,,,,obsidian,chilian]=ids
       list.push(dawn,offering,eclipse,sea,obsidian,chilian)
-      presets[style]=[...ids,...ids,dawn,offering,...links]
+      const legacy=ids.filter(id=>id!==sunStrike)
+      presets[style]=[...legacy,...legacy,dawn,offering,...links]
       continue
     }
     if(style==='sleight'){
       const [crescent,,flood,surge,,tide,,eclipse,,drop]=ids
       list.push(crescent,flood,surge,tide,eclipse,drop)
-      presets[style]=[...ids,...ids,...links]
+      presets[style]=[...ids,...ids.slice(0,3),ids.at(-1),...Array(3).fill(disciplines.twilight.cards[0]),...Array(3).fill(shadowDouble),...links]
       continue
     }
     if(style==='swarm'){
-      const [dawn,,,,fence,,,stone]=disciplines.twilight.cards
+      const [dawn,,,,,,,stone]=disciplines.twilight.cards
       const [tooth,,flood,surge]=disciplines.sleight.cards
       list.push(...[0,3,5,6,8,9].map(i=>ids[i]))
-      presets[style]=[...ids,dawn,dawn,dawn,stone,stone,tooth,tooth,fence,flood,surge,...links]
+      presets[style]=[...ids,dawn,dawn,stone,tooth,tooth,flood,surge,shadowDouble,shadowDouble,...links]
       continue
     }
     const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate&&!cards[id].move.finish)
@@ -63,9 +68,13 @@ catalog.katanaPresets.mirror=presets.mirror
 catalog.arsenal.examples.reflections.cards=catalog.arsenal.examples.reflections.cards.map(id=>mirrorReplacement[id]||id)
 export function legal(s,list,k=equipped(s)){
   if(!own(families,k))return '未知武器。'
+  if(chapter.active(s)&&k!=='katana')return chapter.locked
+  if(!familyAllowed(s,k))return G.friendships.lockText
   if(!Array.isArray(list)||list.length<20||list.length>30)return '每套武器牌组需要20至30张。'
   for(const id of list){
     if(typeof id!=='string'||!own(cards,id))return '无法识别的卡牌。'
+    if(chapter.active(s)&&chapter.switchCard(cards[id]))return chapter.locked
+    if(!chapter.cardAllowed(s,cards[id]))return G.friendships.cardLock(s,cards[id])||chapter.locked
     if(!fits(id,k))return cards[id].link?'不能切换到当前武器。':cards[id].mantle?'限定'+families[cards[id].family]:'仅限同系招式、换武和限定魂卡。'
   }
   if(list.filter(id=>cards[id].mantle).length>1)return '每套牌组限一张首领魂卡。'
@@ -95,7 +104,7 @@ function firstDeck(s,k,old){
 }
 function unlock(s){
   const red=s.souls.red
-  if(s.lv>=5&&!red[resetId]){
+  if(!chapter.active(s)&&s.lv>=5&&!red[resetId]){
     red[resetId]=1
     G.log(s,'Lv.5 · 解锁「轮回换武」，可编入任意武器牌组。')
   }
@@ -184,10 +193,10 @@ function migrateShadows(s){
   const b=s.battle
   const dusk='arts_sleight_10',burial='arts_swarm_10'
   // The old all-butterfly preset cannot charge either gauge. Keep custom lists intact.
-  const old=disciplines.swarm.cards.filter(id=>id!==burial)
+  const old=disciplines.swarm.cards.filter(id=>id!==burial&&id!==shadowDouble)
   const preset=s.loadouts.daggers?.join()===[...old,...old,...old.slice(0,2),...switchSet('daggers')].join()
   if(preset)s.loadouts.daggers=presets.swarm.slice()
-  for(const id of [dusk,burial])s.souls.red[id]=Math.max(3,s.souls.red[id]||0)
+  for(const id of [dusk,burial,sunStrike,shadowDouble])s.souls.red[id]=Math.max(3,s.souls.red[id]||0)
   if(!b?.arm||b.sun!=null&&b.cardData[dusk]&&b.cardData[burial])return
   const oldSun=b.sun==null
   const oldMoon=!b.cardData[dusk],oldSwarm=!b.cardData[burial]
@@ -219,11 +228,67 @@ function migrateShadows(s){
     return d.move&&!G.combos.reason(s,d)
   }))fill(s)
 }
+// Saves snapshot complete physical card faces; do not rebuild their hands,
+// retained cards, copy overrides, or equipped deck when changing a school's rules.
+function migrateGreatsword(b){
+  if(!b?.cardData?.arts_lastlight_9||b.cardData.arts_lastlight_9.move?.trueRelease)return
+  for(const d of [...Object.values(b.cardData),b.isshin?.card,b.mirrorLast?.card]){
+    if(!d||d.aspect)continue
+    const current=cards[d.origin||d.id]
+    if(current?.family==='greatsword'&&current.move){
+      for(const key of ['move','school','desc','heat','gate','mult','targetSide'])d[key]=current[key]
+    }else if(current?.link?.style==='lastlight'){
+      d.name=current.name;d.desc=current.desc
+    }
+  }
+}
+// Existing physical IDs, piles, deck choices, old ownership and in-flight card instances survive.
+function migrateDaggerCycle(b){
+  if(!b?.arm||b.daggerCycle===2)return
+  for(const d of Object.values(b.cardData)){
+    const current=cards[d.origin||d.id]
+    if(!d.aspect&&current&&shadow(current.move))Object.assign(d,current,{id:d.id,origin:d.origin})
+  }
+  // Queued counters and recorded mirror damage were already paid. Keep their
+  // snapshots as-is rather than cancelling the stance or pricing a past action again.
+  b.dawnFees={}
+  b.daggerCycle=2
+}
+// Saved battles snapshot card faces, including physical UIDs in frozen piles.
+function migrateBlade(b){
+  if(!b?.arm)return
+  // Imported saves may have a stale inactive bar, but never discard a same-
+  // weapon save's progress or the shared heat limit already earned this turn.
+  if(b.arm!=='katana')clearBladeGauge(b)
+  if(b.bladeVersion===1)return
+  Object.assign(b,{bladeVersion:1,bladeRank:0,bladeGauge:0,bladeCap:0})
+  delete b.mirrorLast
+  for(const foe of b.enemies)delete foe.oboroMarks
+  for(const d of [...Object.values(b.cardData||{}),b.isshin?.card]){
+    if(!d||d.aspect)continue
+    const current=cards[d.origin||d.id]
+    if(current?.family==='katana'&&current.move)
+      for(const field of ['move','desc','school','heat','gate','mult','targetMode','targetSide'])d[field]=current[field]
+  }
+}
 function migrate(s){
   if(!s)return
+  restoreFriendships(s)
   const red=s.souls.red
+  // Old saves could bank shadows under other weapons. Never reset an active weapon on load.
+  if(s.battle?.arm&&s.battle.sun!=null&&!hasShadowGauges(s.battle))clearShadowGauge(s.battle)
   G.forms.restore(s)
+  migrateGreatsword(s.battle)
+  migrateBlade(s.battle)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
+  if(s.campaignMode===chapter.mode){
+    migrateDaggerCycle(s.battle)
+    chapter.win(s)
+    unlock(s)
+    refresh(s)
+    if(s.checkpoint)migrate(s.checkpoint)
+    return
+  }
   if(!s.loadouts){
     for(const id of base)if(id!==resetId)red[id]=Math.max(red[id]||0,cards[id].copies||0,3)
     const old=(s.deck||[]).map(id=>mirrorReplacement[id]||id)
@@ -255,6 +320,20 @@ function migrate(s){
   migrateMirror(s)
   migrateLotus(s)
   migrateShadows(s)
+  if(b?.arm&&b.sunTurn===undefined){
+    // Legacy saves had permanent full-slot buffs. Honor them for the loaded turn only.
+    b.sunTurn=b.sun===100?b.turn:null
+    b.moonTurn=b.moon===100?b.turn:null
+    for(const d of Object.values(b.cardData)){
+      const current=cards[d.origin||d.id]
+      if(current&&shadow(current.move)&&!d.aspect)Object.assign(d,current,{
+        id:d.id,origin:d.origin,temporary:d.temporary,copied:d.copied,excludeAfterUse:d.excludeAfterUse
+      })
+    }
+    if(b.mirrorLast?.card.move?.edict)delete b.mirrorLast
+    for(const id of [sunStrike,shadowDouble])if(b.rewardStart?.counts)b.rewardStart.counts['red:'+id]=s.souls.red[id]
+  }
+  migrateDaggerCycle(b)
   unlock(s)
   for(const k of keys)if(legal(s,s.loadouts[k],k))s.loadouts[k]=mixed[k].slice()
   refresh(s)
@@ -275,9 +354,12 @@ function edit(s,a){
 // It cannot be sold or upgraded and is returned when normal equipment replaces it.
 function arm(s,k){
   if(!own(families,k)||s.battle||s.gameOver)return {ok:false,reason:'当前不能更换起手武器。'}
+  if(chapter.active(s)&&k!=='katana')return {ok:false,reason:chapter.locked}
+  if(!familyAllowed(s,k))return {ok:false,reason:G.friendships.lockText}
   let gear=s.items.filter(g=>g.slot==='weapon'&&!g.loan&&keyFor(g.weaponType)===k&&g.levelRequired<=s.lv)
     .sort((a,b)=>G.gearStats(b).atk-G.gearStats(a).atk)[0]
   if(!gear){
+    if(chapter.active(s)||s.campaignMode===chapter.mode&&!s.loadouts[k]?.length)return {ok:false,reason:'先取得对应武器。'}
     const loan=s.items.find(g=>g.loan)
     if(!loan&&s.items.length>=G.gearCapacity)return {ok:false,reason:'仓库已满。'}
     gear={uid:'armory_'+k,id:'armory_'+k,slot:'weapon',loan:true,quality:'common',levelRequired:1,tier:0,upgrade:0,
@@ -289,7 +371,7 @@ function arm(s,k){
 }
 function regionGift(s){
   const type=catalog.arsenal.route[s.zone]
-  if(type&&s.zone&&!s.battle&&!s.gameOver&&s.items.length<G.gearCapacity&&!s.weaponTypesOwned.includes(type))
+  if(type&&s.zone&&typeAllowed(s,type)&&!s.battle&&!s.gameOver&&s.items.length<G.gearCapacity&&!s.weaponTypesOwned.includes(type))
     G.giveGear(s,G.makeGear(s,s.zone,'weapon','common',type,G.gearTemplate(s.zone,'weapon',type).id))
 }
 const zones=['hand','draw','discard','excluded']
@@ -305,6 +387,8 @@ function newPile(s,k,list=s.loadouts[k]){
 }
 function setup(s,k=equipped(s)){
   const b=s.battle
+  if(chapter.active(s))b.chapterOne=true
+  else if(s.campaignMode===chapter.mode)b.unlockedArms=keys.filter(key=>s.loadouts[key]?.length&&familyAllowed(s,key))
   b.arm=k;b.piles={};b.heat=0;b.spent=[];b.cardAcquisition={};b.entered=[];b.nextTemporary||=0
   for(const zone of ['hand','draw'])b[zone]=b[zone].map(id=>physical(b,id))
   G.combos.startRound(s,true)
@@ -336,15 +420,17 @@ function convertBattle(s){
   if(!b.summon)fill(s,true)
 }
 function targets(b,link){
-  if(link.reset&&(b.resetUsed||!b.entered.length))return []
-  return keys.filter(k=>k!==b.arm&&(!link.family||link.family===k)&&(link.reset||!b.entered.includes(k)))
+  if(b.chapterOne||link.reset&&(b.resetUsed||!b.entered.length))return []
+  return (b.unlockedArms||keys).filter(k=>k!==b.arm&&(!link.family||link.family===k)&&(link.reset||!b.entered.includes(k)))
 }
 // Borrow from the configured decks, without moving their physical cards or changing weapons.
 function borrow(s,side){
   const directed=new Set(s.loadouts.daggers.map(id=>cards[id].link)
     .filter(link=>link?.family&&!!link.keep===(side==='hot')).map(link=>link.family))
-  const attack=id=>cards[id].move?.power&&!cards[id].mantle
-  const choices=keys.filter(k=>k!=='daggers'&&(!directed.size||directed.has(k)))
+  const attack=id=>cards[id].move?.power&&!cards[id].mantle&&chapter.cardAllowed(s,cards[id])
+  const eligible=keys.filter(k=>k!=='daggers'&&familyAllowed(s,k))
+  const matched=eligible.filter(k=>directed.has(k))
+  const choices=matched.length?matched:eligible
   const armed=choices.filter(k=>s.loadouts[k].some(attack))
   // All-support custom decks are legal. Keep the selected weapon and use its mixed preset.
   const pool=armed.length?armed:choices
@@ -374,12 +460,14 @@ function seek(s,match,{recover,excluded}={}){
   }
 }
 const ceiling=s=>s.graySlots.includes('gray_archive')?8:7
-const starter=d=>shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle||d.move?.copy||d.move?.reflect)
+const starter=d=>shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle&&!(d.family==='katana'&&d.move.use)||d.move?.copy||d.move?.reflect)
 function fill(s,opening=false,style){
   const b=s.battle
   if(!b||b.summon||b.freePractice)return
   const size=opening&&!b.swaps?Math.max(5,s.handSize):5,max=ceiling(s)
-  const attack=d=>shadow(d.move)?d.move.power&&!d.move.finish&&!G.combos.reason(s,d):starter(d)&&!G.combos.venting(b,d)
+  // A seeded Lotus attack is still an attack when its vent can be paid.
+  // Otherwise a pure native deck can be left with four transfers and no opener.
+  const attack=d=>shadow(d.move)?d.move.power&&!d.move.finish&&!G.combos.reason(s,d):starter(d)&&(!G.combos.venting(b,d)||b.arm==='katana'&&!G.combos.reason(s,d))
   const change=d=>d.link&&targets(b,d.link).length
   const aid=d=>d.move?.use>0&&!d.mantle
   const finale=d=>(d.move?.finish||d.move?.drop)&&!G.combos.reason(s,d)
@@ -411,48 +499,38 @@ function fill(s,opening=false,style){
   }
   if(style)ensure(d=>d.move?.school===style&&!d.move.finish&&(!shadow(d.move)||attack(d)))
   const mirrors=b.arm==='katana'&&b.clones?.length>0&&b.heat>=40
-  if(b.heat>=60||mirrors||b.arm==='daggers'&&(b.heat>b.heatUsed||b.sun===100||b.moon===100))ensure(finale)
+  if(b.heat>=60||mirrors||b.arm==='daggers'&&(b.heat>b.heatUsed||G.combos.sunlit(b)||G.combos.moonlit(b)))ensure(finale)
   if(b.arm==='daggers'&&!b.morph){
-    if(b.sun===100||b.moon===100)ensure(d=>d.move?.school==='swarm'&&attack(d))
-    else if(b.sun===75)ensure(d=>d.move?.obsidian&&attack(d))
-    else if(b.moon>=75)ensure(d=>(d.move?.dawn||d.move?.obsidian)&&attack(d))
+    if(G.combos.sunlit(b)&&G.combos.moonlit(b))ensure(d=>d.move?.spendBoth&&attack(d))
+    else{
+      if(!count(attack))ensure(d=>d.move?.shadowDouble)
+      if(!G.combos.sunlit(b)&&b.heat<b.heatCap)ensure(d=>d.move?.school==='twilight'&&attack(d))
+      if(!G.combos.moonlit(b)&&b.heat>b.heatUsed)ensure(d=>d.move?.school==='sleight'&&attack(d))
+    }
+    if(b.block>0&&b.sun<100)ensure(d=>d.move?.fence&&!G.combos.reason(s,d))
   }
   if(b.heat<b.heatCap){
     if(mirrors||b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
-    // Once both starters are spent, 一滴 or 赤练 alone can overheat before a transfer.
-    if(b.arm==='daggers'&&b.localStrikes<3&&!b.morph){
-      ensure(starter)
-      if(b.heat+25>=b.heatCap||!count(starter))ensure(d=>attack(d)&&!G.combos.plan(s,d).overheat)
-    }
-    if(b.arm==='daggers'&&b.moon===100){
-      // Cold at zero heat needs a transfer before ordinary heating can resume.
-      if(!b.enemies[b.enemyIndex].airborne)ensure(d=>d.move?.lift&&!d.move.lunarEclipse&&!G.combos.reason(s,d))
-      ensure(d=>d.move?.lunarEclipse)
-      if(b.sun<100&&b.heat===b.heatUsed){
-        ensure(d=>d.move?.chilian)
-        ensure(d=>d.move?.offering&&d.move.school==='twilight')
-      }
-    }
-    if(b.sun===100&&b.arm==='daggers')ensure(d=>d.move?.fence)
     ensure(attack)
-    // A custom deck can omit 双曙 and open by repricing a vent with 祭晨.
-    if(b.arm==='daggers'&&!b.morph&&!count(attack)){
-      ensure(d=>d.move?.use||d.move?.finish==='use')
-      ensure(d=>d.move?.offering&&!G.combos.reason(s,d))
+    // A copy, four switches and a counter are not a playable attack chain.
+    // Draw its payload from the existing pile; do not invent a card.
+    if(b.arm==='katana'&&!b.morph&&count(d=>d.move?.copy)){
+      const payload=d=>d.move?.power&&!d.move.finish&&!d.move.copy&&!G.combos.reason(s,d)
+      if(!count(payload))ensure(payload)
     }
     // A hand of 照影 and weapon transfers needs an effect that can keep this weapon.
     if(count(d=>d.move?.copy)&&!count(d=>d.move&&!d.move.copy&&!d.move.pass)){
       ensure(d=>d.move?.reflect||d.move?.split||d.move?.phantom)
     }
   }else{
-    if(b.heatUsed<b.heat||b.sun===100)ensure(d=>aid(d)&&!G.combos.reason(s,d))
+    if(b.heatUsed<b.heat||G.combos.sunlit(b))ensure(d=>aid(d)&&!G.combos.reason(s,d))
     if(b.arm==='daggers'&&!b.morph){
       if(b.heat>b.heatCap)ensure(d=>d.move?.metric==='over')
-      ensure(d=>(d.move?.edict||d.move?.fence)&&!G.combos.reason(s,d))
+      ensure(d=>d.move?.fence&&!G.combos.reason(s,d))
     }
   }
   if(b.morph&&b.heat<b.heatCap)ensure(d=>G.forms.follows(b,d.move)&&!G.combos.reason(s,d))
-  if(b.arm==='daggers'&&b.enemies[b.enemyIndex].violet&&(b.sun===100||b.moon===100))ensure(d=>d.move?.breaker&&attack(d))
+  if(b.arm==='daggers'&&b.enemies[b.enemyIndex].violet&&(G.combos.sunlit(b)&&G.combos.moonlit(b)))ensure(d=>d.move?.breaker&&attack(d))
   const last=b.cadence?.at(-1)
   if(last&&!opening&&!b.morph&&b.hand.length<size){
     const follows=d=>d.move?.school===last.k&&(d.origin||d.id)!==last.name&&!d.move.counter&&!G.combos.reason(s,d)
@@ -462,10 +540,22 @@ function fill(s,opening=false,style){
   if(missing>0)G.effect(s,{op:'draw',amount:missing})
   if(b.hand.length>max)G.mirror.trim(s)
 }
+// A real family change discards its native meter, never card tokens, earned buffs or shared heat.
+// Keep new native meters here; the parked piles contain physical cards, not saved weapon gauges.
+function clearShadowGauge(b){
+  b.sun=b.moon=0
+  b.shadowDouble=false
+}
+function clearBladeGauge(b){b.bladeRank=b.bladeGauge=0}
+function clearWeaponGauge(b){
+  clearShadowGauge(b)
+  clearBladeGauge(b)
+}
 function swap(s,d,p){
   const b=s.battle,link=d.link,options=targets(b,link)
+  if(b.chapterOne)return {ok:false,reason:chapter.locked}
+  if(!options.length)return {ok:false,reason:'没有可换入的武器'}
   const from=b.arm,to=link.family||options[Math.floor(G.rng(s)*options.length)]
-  if(!to)throw Error('没有可换入的武器')
   if(link.reset){b.entered=[];b.resetUsed=true}
   const carry=G.mirror.moveHand(b,from)
   if(b.freePractice){
@@ -483,6 +573,7 @@ function swap(s,d,p){
   const fresh=!b.piles[to]
   Object.assign(b,b.piles[to]||newPile(s,to))
   delete b.piles[to]
+  clearWeaponGauge(b)
   b.arm=to;b.entered.push(to);b.swaps++;b.localStrikes=0;b.entry=true
   b.weapons=[...new Set([...b.weapons,to])]
   if(link.pass)b.passSwaps=(b.passSwaps||0)+1
@@ -497,5 +588,5 @@ function swap(s,d,p){
   b.events.push({type:'weapon-swap',turn:b.turn,from,to,text,heat:b.heat,heatCap:b.heatCap,heatUsed:b.heatUsed,combo:b.comboHits,scale:b.scale,reset:!!link.reset,pass:!!link.pass,hot:!!link.keep})
   G.log(s,text)
 }
-export const arsenal=G.arsenal={equipped,refresh,arm,unlock,regionGift,fits,legal,preset,migrate,edit,presets,mixed,
+export const arsenal=G.arsenal={equipped,refresh,arm,unlock,regionGift,chapter,fits,legal,preset,migrate,edit,presets,mixed,
   setup,swap,targets,borrow,seek,fill,ceiling,recycle,base,deckKeys,starter,isLegal:d=>!!d&&base.includes(d.id)}

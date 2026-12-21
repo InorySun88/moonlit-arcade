@@ -126,6 +126,25 @@ export function buildWater({layout,scene,stage,kit,m,put,disc,drum,cube,lanterns
   }
   gate(kit.dialRim,metal,0,12.73,.29,1.79,1.79,2.73,patina)
   gate(kit.sun,metal,0,12.73,.56,1.34,1.85,1.08,gold)
+  // Return arch over the twin falls. Its pendant faces the arrival from
+  // the waterways, well above the traversable middle of the aisle.
+  gate(cube,metal,0,14.28,7.6,7.68,.59,.66,patina)
+  gate(kit.giltRib,metal,0,10.53,7.44,3.8,4.47,.279,gold,PI)
+  for(const s of sides){
+    gate(cube,metal,2.52*s,13.39,7.48,3.24,.196,.244,gold,0,0,-s*.63)
+    gate(kit.pennon,m.plain,2.57*s,7.74,7.59,.571,6.61,.581,0x143652,PI)
+    gate(kit.star,metal,2.57*s,10.58,7.46,.36,.67,.31,gold,PI)
+    gate(drum,metal,s*1.02,12.79,7.57,.086,3.03,.086,copper)
+    gate(kit.dialRim,metal,s*1.02,11.29,7.56,.24,.29,1.81,gold)
+    gate(kit.garnet,m.glow,s*1.02,10.31,7.55,.171,.82,.18,ice)
+  }
+  gate(drum,metal,0,12.31,7.6,.176,4.09,.176,patina)
+  gate(drum,metal,0,9.27,7.6,1.78,.36,1.78,iron,0,q)
+  gate(kit.dialRim,metal,0,9.27,7.37,1.78,1.78,2.41,gold)
+  gate(kit.dialRim,m.glow,0,9.27,7.36,1.53,1.53,1.17,aqua)
+  gate(kit.moon,metal,0,9.27,7.36,1.16,1.16,1.32,gold,PI)
+  gate(kit.star,m.glow,-.491,9.32,7.34,.384,.514,.46,ice,PI)
+  gate(kit.garnet,m.glow,0,6.29,7.6,.322,1.41,.333,aqua)
 
   const mask=at(83,0,-19)
   mask(kit.dialRim,metal,0,11.31,-3.31,7.54,7.54,7.25,gold)
@@ -134,15 +153,38 @@ export function buildWater({layout,scene,stage,kit,m,put,disc,drum,cube,lanterns
   mask(kit.cheek,metal,0,7.03,0,3.8,3.6,2.7,silver)
   mask(kit.ravenBill,metal,0,7.32,3.28,2.34,3.6,1.79,gold)
   mask(kit.crownMark,metal,0,13.26,4.12,3.65,5.69,.55,gold)
+  mask(kit.crownMark,metal,0,13.48,4.21,3.37,5.02,.55,patina)
+  mask(drum,metal,0,15.41,4.19,1.19,.52,1.19,iron,0,q)
+  mask(kit.dialRim,metal,0,15.41,4.33,1.21,1.21,2.61,gold)
+  mask(kit.moon,metal,0,15.41,4.52,.81,.89,1.25,silver)
+  mask(kit.star,m.glow,.46,15.51,4.57,.27,.46,.56,aqua)
+  for(let i=-9;i<=9;i++){
+    const a=i*PI/12
+    mask(cube,metal,7.48*sin(a),11.31+7.48*cos(a),-3.21,.14,i%3?.87:2.09,.25,gold,0,0,-a)
+  }
   for(const s of sides){
     pillar(at(83,3.8*s,-19,1.42,1.42,13),13)
     pool(at(83,3.8*s,-11.4,2.34,2.34,1.5),2.34)
     mask(kit.pinion,metal,4.59*s,11.9,.43,6.74,5.47,3.3,patina,s<0?PI:0)
     mask(drum,metal,3.8*s,12.06,4.14,.48,6.92,.48,gold,0,q)
     mask(drum,m.tide,3.8*s,6.73,7.6,.31,10.87,.31,aqua)
+    mask(kit.lampBell,metal,3.8*s,11.56,7.6,2.77,3.61,2.77,patina)
+    mask(kit.dialRim,metal,3.8*s,11.57,7.6,1.01,1,2.21,gold,0,q)
+    for(const v of [5.18,6.09,6.89])mask(kit.ferrule,metal,s*3.8,12.06,v,.63,.13,.63,copper,0,q)
+    // The blindfold is sewn to the lip of each tear spout.
+    for(let j=0;j<4;j++){
+      mask(kit.star,metal,s*(.94+.78*j),12.2,4.726,.197,.31,.98,gold)
+      mask(kit.dialRim,metal,s*(2.11+.33*j),11.16-.63*j,4.32,.279,.51,1.46,gold,0,0,s*.42)
+    }
+    mask(kit.wineDrop,metal,3.2*s,7.87,4.33,.42,1.06,.41,copper)
+    mask(kit.garnet,m.glow,3.2*s,8.01,4.62,.224,.61,.221,aqua)
+    for(let j=0;j<3;j++)
+      mask(s>0?kit.pinion:kit.leftPinion,metal,s*4,10.84-.76*j,1.94,4.59,5.19-.57*j,1.62,j===1?gold:copper,0,0,-s*.31)
   }
   mask(cube,metal,0,12.21,4.52,9.1,1,.39,iron)
-  mask(kit.sun,metal,0,12.21,4.81,2.42,1.39,1.92,gold)
+  for(const y of [11.69,12.73])mask(cube,metal,0,y,4.6,9.2,.117,.31,gold)
+  mask(kit.sun,metal,0,12.21,4.81,1.64,1.39,1.92,gold)
+  mask(kit.garnet,m.glow,0,11.69,5.03,.38,1.09,.45,aqua)
 
   // Bucket wheel, viewed along its shaft. The feed joins the upper lip
   // on the right and the cascade falls into a return basin below.
@@ -167,11 +209,28 @@ export function buildWater({layout,scene,stage,kit,m,put,disc,drum,cube,lanterns
   axle(drum,m.tide,11.4,2.75,0,.68,2.88,.68,ice)
   const runner=moving(scene,join(paddles),metal,gold,'水轮叶片')
   const tomb=at(108,0,-19)
-  tomb(kit.lampBell,metal,0,6.43,0,19.5,26.8,19.5,patina)
+  // The player walks below this bell. Return the inner bronze wall to
+  // the sound bow, leaving an open mouth and a visible suspended striker.
+  const greatBell=new T.LatheGeometry([[6.47,0],[6.86,.13],[6.86,.79],[6.64,1.02],
+    [5.59,2.17],[4.36,4.64],[3.02,6.19],[2.74,7.13],[2.53,7.52],[1.34,8.27],
+    [.33,8.61],[.33,7.82],[1.79,7.34],[2.79,5.9],[3.9,4.47],[5.05,2.04],[6.47,0]
+  ].map(([r,y])=>new T.Vector2(r,y)),48)
+  tomb(greatBell,metal,0,6.43,0,1,1,1,patina,0,0,0,109)
   tomb(drum,metal,0,13,0,.56,16,.56,copper)
   tomb(kit.garnet,m.glow,0,3.67,0,.89,3.71,.89,aqua)
-  for(const [y,r] of [[6.56,6.85],[7.4,6.8],[8.6,5.59],[13.56,2.74]])
+  for(const [y,r] of [[6.56,6.85],[7.4,6.8],[8.6,5.59],[10.95,4.51],[13.56,2.74],[14.09,2.46]])
     tomb(kit.dialRim,metal,0,y,0,r,r,3.09,gold,0,q)
+  for(const y of [5.84,6.3,7.18,13.51,15.33])
+    tomb(kit.ferrule,metal,0,y,0,.92,.271,.92,gold)
+  for(let j=0;j<16;j++){
+    const a=j*PI/8,u=sin(a),v=cos(a)
+    tomb(kit.star,metal,6.861*u,6.92,6.861*v,.45,.319,.84,gold,a)
+    tomb(j%2?kit.sun:kit.moon,metal,5.09*u,9.72,5.09*v,.68,.75,.82,gold,a,-.456)
+    tomb(kit.garnet,m.glow,6.41*u,6.14,6.41*v,.154,.33,.164,aqua,a)
+    if(j%4)continue
+    tomb(kit.dialRim,metal,1.31*u,14.64,1.31*v,.58,.69,2.84,gold,a)
+    for(let i=0;i<4;i++)tomb(kit.link,metal,1.31*u,15.39+i*.55,1.31*v,.56,.5,.59,copper,a+i*q)
+  }
   for(const s of sides){
     pillar(at(108,s*11.4,-19,1.42,1.42,18),18)
     tomb(cube,metal,s*5.74,17.41,0,11.56,1.09,1.47,patina)

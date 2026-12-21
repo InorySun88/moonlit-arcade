@@ -42,6 +42,9 @@ void main(){
   vec4 world=instanceMatrix*vec4(pos,1.);
   N=normalize(m*(dir/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
   tint=instanceColor;
+  #ifdef USE_COLOR
+    tint*=color;
+  #endif
   UV=uv;
   #ifdef DRAPE
     world.xyz+=N*(sin(world.y*3.8+world.x*.8+time*1.77)*.067+.073*sin(world.x*2.7+time*1.09))*pow(1.-uv.y,1.2);
@@ -75,6 +78,7 @@ varying vec2 UV;
 uniform sampler2D pattern,mirror,depthMap;
 uniform mat4 mirrorMatrix,lightMatrix;
 uniform vec3 moon,lamps[10],torchPos,torchDir,hero,haze;
+uniform float tapers[10];
 uniform vec3 cutaway;
 uniform float district;
 uniform float time,torch,limit,wet,plane,shadowSize,indoors;
@@ -192,11 +196,30 @@ void main(){
     extra=albedo*.22;
     spec=.11;
   #endif
-  #ifdef CARPET
+  #if defined(CARPET) && defined(TEXTURED)
     spec=.029;
-    if(district<0.)albedo=tint*(.34+1.47*texture2D(pattern,coord).r);
+    if(district==1.)albedo=tint*(.86+2.09*tex.r);
+    else if(district<0.)albedo=tint*(.34+1.47*tex.r);
     else albedo*=1.31;
     ao*=1.-.79*exp(-dot(P.xz-hero.xz,P.xz-hero.xz)*5.3);
+  #endif
+  #ifdef JOINERY
+    vec2 surface=abs(n.y)>.7?P.xz:vec2(P.x+P.z,P.y);
+    if(UV.x<-.5){
+      float knot=noise2(surface*vec2(1.2,3.3));
+      albedo*=.84+.31*noise2(vec2(surface.x,27.*surface.y+3.*knot));
+      spec=.055;
+    }else if(UV.x>.8){
+      albedo*=.69+.33*noise2(surface*12.);
+      spec=.63;
+      gloss=72.;
+    }else if(UV.x>.2){
+      albedo*=1.08+.14*noise2(surface*42.);
+      spec=.043;
+    }else{
+      albedo*=.74+.43*noise2(surface*16.);
+      spec=.12;
+    }
   #endif
   #ifdef BRASS
     gloss=78.;
@@ -234,6 +257,10 @@ void main(){
       extra+=fres*vec3(.45,.285,.135);
     #endif
   }
+  // The cellar loses its blue skylight over the first two flights.
+  // Leave the local oil lamps, torches and brazier highlights intact.
+  lit*=mix(vec3(1.),vec3(.62,.43,.36),indoors);
+  silver*=1.-.9*indoors;
   lit+=silver*(.13+1.23*shadow)*cosine;
   extra+=silver*shine(n,moon,v,gloss)*shadow*spec*1.5;
   extra+=fres*spec*vec3(.096,.154,.224);
@@ -242,7 +269,7 @@ void main(){
     float falloff=dot(gap,gap);
     if(falloff>39.)continue;
     vec3 l=normalize(gap);
-    vec3 flux=(district<0.?vec3(.19,1.08,.89):vec3(1.,.365,.119))*(1.-smoothstep(6.,39.,falloff))*(2.39+.101*sin(time*8.34+lamps[i].z))/(.27+falloff);
+    vec3 flux=(district<0.&&tapers[i]<.5?vec3(.19,1.08,.89):vec3(1.,.365,.119))*(1.-smoothstep(6.,39.,falloff))*(2.39+.101*sin(time*8.34+lamps[i].z))/(.27+falloff);
     lit+=flux*(.12+max(0.,dot(n,l)));
     extra+=spec*flux*shine(n,l,v,gloss)*1.49;
   }
@@ -281,6 +308,13 @@ void main(){
   #ifdef LUMEN
     color=tint*(1.+.099*sin(time*9.+P.x*2.47+P.z*2.08));
   #endif
+  #ifdef VISTA
+    color=albedo;
+    #ifdef PORTAL
+      float rim=length((UV-.5)*vec2(4.44,2.));
+      color+=vec3(.09,.2,.29)*pow(rim,4.)*(1.3+.64*sin(time*2.46-rim*28.));
+    #endif
+  #endif
   // Keep valley fog at street level instead of pulling it up to the player
   // when looking down from the ninety-metre redoubt.
   float datum=avenue?min(plane,0.):plane;
@@ -308,9 +342,11 @@ void main(){
     fog*=avenue?mix(.51,.77,smoothstep(344.,804.,dist)):.51;
   #endif
   mist+=vec3(.041,.068,.107)*valley;
+  mist=mix(mist,vec3(.021,.016,.027),indoors);
+  fog+=indoors*.74*smoothstep(12.,56.,dist);
   color=mix(color,mist*haze,min(.96,fog));
   if(avenue){
-    float veil=vapour(cameraPosition,-v,dist,time)*mix(.86,.41,smoothstep(371.,425.,P.y));
+    float veil=(1.-indoors)*vapour(cameraPosition,-v,dist,time)*mix(.86,.41,smoothstep(371.,425.,P.y));
     color=mix(color,vec3(.233,.345,.616),veil);
   }
   gl_FragColor=vec4(color,1.);
@@ -319,6 +355,8 @@ void main(){
 export function lighting(scene,tex){
   const U={haze:{value:V(1,1,1)},district:{value:0},pixels:{value:1},time:{value:0},limit:{value:-200},torch:{value:0},torchDir:{value:V()},torchPos:{value:V()},lamps:{value:Array.from({length:10},()=>V(0,-80,0))},moon:{value:V(.67,.83,-.63).normalize()},hero:{value:V()},mirror:{value:null},depthMap:{value:null},mirrorMatrix:{value:new T.Matrix4()},lightMatrix:{value:new T.Matrix4()},wet:{value:1},plane:{value:0},shadowSize:{value:0}}
   U.cutaway={value:V()}
+  U.indoors={value:0}
+  U.tapers={value:new Float32Array(10)}
   const make=(flags,map)=>{
     if(map){map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true}
     const defines={}
@@ -327,16 +365,18 @@ export function lighting(scene,tex){
     return new T.ShaderMaterial({defines,uniforms:{...U,pattern:{value:map||null}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
   }
   const surfaces={
+    enamel:Object.assign(make('JOINERY'),{vertexColors:true}),
     stone:make('ROCK',tex.wall),edge:make('MARBLE',tex.slate),trim:make('ORNAMENT',tex.carving),
     flame:make('FLAME'),turn:make('BRASS TURN'),tide:make('TIDE'),floor:make('FLOOR',tex.slate),seal:make('FLOOR SEAL',tex.sigil),bronze:make('BRASS'),plain:make('PAINT'),glow:make('LUMEN'),falling:make('PETAL'),
     glass:make('GLASS',tex.glass),ruby:make('GLASS RUBY',tex.glass),cloth:make('DRAPE',tex.banner),carpet:make('CARPET',tex.velvet),
+    triumph:make('VISTA',tex.triumph),westview:make('VISTA PORTAL',tex.westview),eastview:make('VISTA PORTAL',tex.eastview),
     artworks:[0,1,2,3].map(i=>make('PICTURE',tex['painting'+i]))
   }
   const sky=new T.Mesh(new T.SphereGeometry(144,64,24),new T.ShaderMaterial({
-    uniforms:{time:U.time,haze:U.haze,district:U.district,vesper:{value:tex.vesper},image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
+    uniforms:{time:U.time,indoors:U.indoors,haze:U.haze,district:U.district,vesper:{value:tex.vesper},image:{value:tex.night},stage:{value:0}},side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 ray;
     void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
-    fragmentShader:ridgeMist+`varying vec3 ray;uniform vec3 haze;uniform sampler2D image,vesper;uniform float stage,district,time;
+    fragmentShader:ridgeMist+`varying vec3 ray;uniform vec3 haze;uniform sampler2D image,vesper;uniform float stage,district,time,indoors;
     void main(){
       vec3 d=normalize(ray);
       float a=atan(d.x,-d.z)-(stage>.5?0.:.91);
@@ -361,7 +401,7 @@ export function lighting(scene,tex){
         night=mix(night,zenith*.54+vec3(.006,.014,.041),smoothstep(.696,1.28,alt));
         night=mix(vec3(.021,.043,.087),night,smoothstep(-.198,-.047,alt));
         night=mix(night,vec3(.233,.345,.616),vapour(cameraPosition,d,3100.,time)*.86);
-        gl_FragColor=vec4(night,1.);
+        gl_FragColor=vec4(mix(night,vec3(.008,.007,.014),indoors),1.);
         return;
       }
       float u=.5+a/1.468;
@@ -452,6 +492,37 @@ export function atmosphere(scene,map,world,U){
   }
   for(const x of world.stages)for(let i=0;i<245;i++)dust.push([x+12*rand()-6,.16+4.3*rand(),rand()*10-6,.01+rand()*.04])
   lights(dust,false)
+  if(map.chapel){
+    // One draw for the uncovered pool. Drop heads and tails share a phase
+    // so the wrap never produces a streak the full height of the court.
+    const drops=[],ends=[],rain=new T.BufferGeometry()
+    for(let i=0;i<1024;i++){
+      const x=(rand()-.5)*29.8,y=rand()*23,z=(rand()-.5)*37.4
+      drops.push(x,y,z,x,y,z)
+      ends.push(0,.23+rand()*.58)
+    }
+    rain.setAttribute('position',new T.Float32BufferAttribute(drops,3))
+    rain.setAttribute('tail',new T.Float32BufferAttribute(ends,1))
+    const lines=new T.LineSegments(rain,material(`
+      uniform float time,limit;
+      attribute float tail;
+      varying float strength;
+      void main(){
+        vec3 p=position;
+        p.y=mod(p.y-14.*time,23.)+tail;
+        p.x-=tail*.14;
+        vec4 world=modelMatrix*vec4(p,1.);
+        strength=step(limit,world.y)*(1.-smoothstep(12.,54.,distance(cameraPosition,world.xyz)));
+        strength*=(1.-smoothstep(20.,23.,p.y))*(1.-tail);
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,`
+      varying float strength;
+      void main(){gl_FragColor=vec4(vec3(.079,.143,.23)*strength,1.);}
+    `))
+    lines.position.copy(map.chapel.basin)
+    lines.layers.enable(2)
+    scene.add(lines)
+  }
   // A camera-facing cross section follows each slanted shaft into the nave.
   const g=new T.BufferGeometry(),p=[],coords=[],indices=[],axes=[]
   for(const [x,y,z,dx,dz] of world.beamSites){
@@ -498,12 +569,15 @@ export function atmosphere(scene,map,world,U){
 // Render the mirrored scene only for the landing under the camera. The last pass
 // grades in linear space, with a depth-aware circle of confusion for portraits.
 export function pipeline(renderer,scene,camera,lights){
+  // Sun, wet floor and colour all use the same pose and district transforms.
+  scene.matrixWorldAutoUpdate=false
   const {U,sky}=lights,halfFloat=renderer.extensions.has('EXT_color_buffer_float')
   const colorType=halfFloat?T.HalfFloatType:T.UnsignedByteType
   const color=new T.WebGLRenderTarget(1,1,{type:colorType,depthTexture:new T.DepthTexture(1,1)})
   const mirror=new T.WebGLRenderTarget(1,1,{type:colorType})
   const sun=new T.OrthographicCamera(-13,13,13,-13,.1,74), reflected=new T.PerspectiveCamera()
-  const shadow=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)})
+  // The world shadow pass only samples depth; keep its unused color attachment single-channel.
+  const shadow=new T.WebGLRenderTarget(1,1,{format:T.RedFormat,depthTexture:new T.DepthTexture(1,1)})
   const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
   const quad=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const settings={rift:{value:new T.Vector4()},transition:{value:0},exposure:{value:1},focus:{value:0},pixel:{value:new T.Vector2()},image:{value:color.texture},depths:{value:color.depthTexture},time:U.time,grain:{value:1}}
@@ -638,6 +712,7 @@ export function pipeline(renderer,scene,camera,lights){
       renderer.render(quad,eye)
       return
     }
+    scene.updateMatrixWorld()
     U.time.value=t;U.plane.value=plane
     U.wet.value=reflections&&quality!==0?1:0
     settings.clipPlanes.value.set(camera.near,camera.far)

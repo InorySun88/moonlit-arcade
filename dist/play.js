@@ -1,12 +1,38 @@
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
+import {briefing,farewell} from './first-battle.js'
 import {regions} from './regions.js'
+import {cellarGuide} from './cellar-plan.js'
 import {wallGuide} from './outer-wall-plan.js'
 import {clamp,fade,lerp} from './geometry.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {practice,opponents} from './practice.js'
-import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo} from './combos.js'
+import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
+
+// The quartermaster, the orchestra and the cellar each kept a different
+// account of the homecoming. Reuse the inscription's claim on revisits.
+const inscriptions={
+  30:'「铠甲点齐了。要我签收的人，却一个也没回来。」',
+  40:'末行涂掉了“万岁”，底下还看得出“安息”。',
+  116:'「若见白马独归，别卸鞍。它还要去桥下接人。」',
+  135:'碑上最快的一匹马，终点刻在起点的背面。',
+  157:'「每副笑脸两个铜子。认出亲人的，面具白送。」',
+  172:'幕布背面缝满了名字。金线的断口，恰好接上军旗。',
+  216:'「桥上叩两下，我便在井下应一声。今夜还要应几次？」',
+  244:'「一杯敬女王，一杯敬生者。第三杯不加水，倒进井里。」',
+  258:'灵旗上绣着最后一道军令。「听见第三声，就回家。」',
+  278:'「剑折了还能接。来领剑的人，总不能拿铁打吧。」',
+  310:'「他们叫我停钟。我把那一分钟藏在钟腹里了。」'
+}
+
+const chapelNotes={
+  31:'断指下刻着三道短痕。有人往石指上缠了一截钟索。',
+  41:'白翼裂开，露出藏在胸口的木片。「唱名时，脚跟不要离地。」',
+  123:'「第三声一直没响。我的剑先回家了，替我把门撑住。」',
+  133:'「我从钟里拆下一分钟，给桥上那个走得慢的孩子。」'
+}
+const inscription=s=>(s.zone===1?inscriptions:s.zone===2?chapelNotes:null)?.[s.node]
 
 const $=id=>document.getElementById(id)
 const symbol=key=>'<svg aria-hidden="true"><use href="#'+key+'"/></svg>'
@@ -27,17 +53,18 @@ const tag=(id,n)=>n?'<span class="tag">'+html(id)+' '+html(n)+'</span>':''
 const airStatus=u=>(u.airborne?' 浮空':'')+(u.oboroMarks?' 胧 ×'+u.oboroMarks:'')
 const airTag=u=>'<span class="airTag" data-air="'+html(u.instanceId)+'">'+airStatus(u)+'</span>'
 const lotusTag=u=>u.lotusSeeds||u.lotusLayers?'<span class="lotusTag">'+(u.lotusSeeds?'种子 ×'+u.lotusSeeds:'')+(u.lotusLayers?' 红莲 ×'+u.lotusLayers:'')+'</span>':''
+const zenithTag=u=>tag('天坠易伤',u.zenithVulnerability?'+'+u.zenithVulnerability+'%':'')
 const stateNames={charge:'攻击蓄力',counter:'反击架势',lotusSeeds:'红莲种子',lotusLayers:'红莲',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
 const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.name||stateNames[st.id]||st.id,st.remaining)).join('')
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const launchRects=new Map()
-  let launchRect
+  let launchRect,preparedHand=null,playingBeat=null
   if(matchMedia('(any-pointer:coarse)').matches)$('tipLine').textContent='点敌人锁定 · 轻触看牌 · 再点或上滑出牌'
   let auto=false,speed=1,autoTimer,hoverTimer,noticeTimer,selection=-1,queued=null,drag=null
   const tip=$('tipLine').textContent
@@ -83,9 +110,18 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     $('numbers').replaceChildren()
     begin()
   }
-  function fieldUI(){
+  // Touch may not set :active until after a short hold. A walk refresh must
+  // still replace the pressed button, just as it did before this fast path.
+  const fieldPresses=new Set()
+  field.addEventListener('pointerdown',e=>fieldPresses.add(e.pointerId),true)
+  for(const event of ['pointerup','pointercancel']){
+    window.addEventListener(event,e=>fieldPresses.delete(e.pointerId),true)
+  }
+  window.addEventListener('blur',()=>fieldPresses.clear())
+  function fieldUI(fromWalk=false){
     if(!trip.active)return
-    const prompt=trip.prompt(),r=trip.current(),lord=isLord(r)
+    const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip
+    const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
     const first=s.zone===0&&!s.bestiary.mob_0_0&&!s.bestiary.court_ember&&s.node===0
@@ -95,104 +131,136 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       field.innerHTML=button('pass',hintKey('G',sight.label),'prompt passage lookout')
       return
     }
-    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'前往烛火祭坛':lord?trip.bossReason():''
+    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'沿金线向北，穿过烛火祭坛':lord?trip.bossReason():''
+    const note=trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscription(s)
+    const [west,east]=trip.map.avenuePlan?.seals||[]
+    const flank=west?.open&&east?.open?'两侧门已开':west?.open?'西出还甲门':east?.open?'东出止乐门':''
+    const approach=flank&&'北穿盾阵　·　'+flank
     const way=trip.map.keep?({
       0:'北进王座厅　·　西上扶壁，东下运柩道',
       1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
       6:'绕井南返　·　北行寻找守陵道',
       2:'北穿守陵道　·　通往王族墓穴'
     })[s.node]:trip.map.chapel?({
-      0:'北上唱诗席　·　西绕回院，东下洗礼池',
-      2:'悬钟下有伏兵　·　西院钟索房能切断钟索',
-      7:'两翼登风琴背后，循书桥去藏书库',
-      51:'池东暗阶下穿井底，沿水道去祭衣间',
-      71:'向北穿缄口石门，上楼去钟索房',
-      54:'往南登阶，绕到唱诗席身后',
-      104:'向南俯瞰七道宽阶　·　东侧下行去高音廊'
-    })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?({
-      0:'北进百味厅　·　西侧暗栓须从桶库开启',
-      1:'北下榨汁间，西去制桶场，东下暗河',
-      3:'西沿井壁去断桥哨，东下检修台',
-      7:'东过悬梁桥去放气室　·　吊桥要从对岸放下',
-      12:'北通逆潮闸，东经鲸骨码头去放气室',
-      15:'逆潮闸由酒窖一侧开启',
-      66:'西经排酸塔，上盲井去桥下水洞',
-      87:'扳动分流舌，开西侧检修梯回短笛龛'
-    })[s.node]:trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node):s.zone===1&&!trip.tower&&({
-      56:'前方两道盾阵　·　西上军械楼　东入兵舍',
-      12:'红纹标出弩矢落点　·　横移换道',
-      10:'穿军械楼登西弩台，或沿暗阶下到西闸后',
-      14:'西弩台在北面　·　卸甲暗阶通往闸后',
-      3:'北上鸣金阶，向东转到弩台斩断绞索',
-      4:'穿过熄炬台和战车库，可从东闸后登屋脊',
-      57:'沿北侧连廊可绕回广场背后的歇台',
-      50:'北上鸣金阶，沿屋脊抵达礼拜堂',
-      52:'向北去礼拜堂　·　两侧鸣号可开翼闸',
-      38:'下穿鹰门去礼拜堂　·　鹰门屋脊通向东西两翼',
-      0:trip.map.outerGate?.open?'南门通往外墙　·　西侧是升降桥':'走到南门正中，抽掉内闩',
-      68:trip.map.postern?.open?'向南上阶，沿大道返回内城大门':'东壁暗门由酒窖一侧开启',
-      70:'中央七阶通往礼拜堂　·　西侧井口下探墓道',
-      73:trip.map.shortcuts[2]?.open?'外堡闸开启　·　通往倒悬兵营':'从北面的倒枪堡绕到外堡闸背面',
-      118:'东南侧号角可开通返回旗道的近路',
-      78:'东下钟街　·　西去王垒　·　两侧石阶通内庭',
-      84:'向西过百矛桥　·　向下穿墓道到裂钟环庭',
-      96:'走地面躲摆锤　·　东侧发条阶通往保险掣',
-      98:'沿栏杆避让　·　等摆锤掠过再走',
-      107:'机廊北端的保险掣可以锁住两台摆锤',
-      125:'桥上有铁狮　·　向西攀崖可穿过守关上方',
-      129:'向北上王垒　·　过狮鹫脊顶可抄到铁狮背后',
-      143:trip.map.winch?.open?'西北角绞盘直上天坠王垒':'绞盘在高处锁住了　·　沿西崖上行可解锁',
-      172:'东侧绞盘下抵斩首广场　·　北侧栈道去王座',
-      192:'到东侧靠崖的控制盘旁乘坐绞盘',
-      204:'向东穿过无名者墓场可从井口返回钟街',
-      262:sight?'城主之间在西北　·　钟楼在东北':'站上中央罗盘，可分别眺望两座塔',
-      289:sight?'':'走到观礼台中央，仰望城主之间',
-      308:sight?'':'走到观星台中央，仰望大钟',
-      276:'西进卫所　·　北上迎风阶绕过铁王闸',
-      279:trip.map.shortcuts[3]?.open?'铁王闸开启　·　直通冠冕牢':'朝南绕过重甲厅　·　闸后号角开近道',
-      280:'北侧号角可开铁王闸',
-      299:'走子午桥或向南登观星台',
-      301:'向北绕过报时禁卫，穿过钟鼓库'
+      1:'穿过铜门，沿金边地毯走到悬钟下',
+      0:'北上唱诗席　·　西绕雨院，东下洗礼池',
+      2:s.worldState?.receipts?.wing_2_50?.status==='done'?'悬钟下已经没人了　·　沿北阶登上唱诗席':trip.map.chapel.devices[0].open?'钟停了。守军只剩一人，北上唱诗席。':'悬钟下有两名守卫　·　西院可断钟索',
+      7:'北穿双排银管，登书桥去藏书库',
+      13:'风琴中间的金阶通往书桥，两侧回廊通往桥下',
+      16:'向东穿落锤廊，在卫所南侧沿钟索下行',
+      17:'南下可断钟索　·　西南弦梯通往玫瑰花窗',
+      44:'抬头看书桥。循桥底金线南返，便是风琴踏板。',
+      51:'北下暗阶到井底，沿水车西岸找上层出口',
+      71:'沿雨池西岸北行，穿过石门上送钟楼',
+      54:'北上烛台阶，在高处沿廊向南折回唱诗席',
+      55:'踏板回了两下。银绫用脚跟补上第三下。北上书桥。',
+      82:trip.map.chapel.devices[0].open?'断索垂在水里，东门已开。':'拉断钟索，东门直通司钟小门',
+      87:'西去沉蜡岸，沿暖灯上行　·　向东可绕回井口',
+      97:'向西回唱诗席　·　东上高音廊，去玫瑰花窗',
+      98:s.worldState?.receipts?.wing_2_52?.status==='done'?
+        '玫瑰窗下，一只手轻轻弯了弯指头。银绫也答了一次。「我在这儿。」　·　北去藏书库':
+        '北面是藏书库。回头望去，悬钟后亮着那扇玫瑰花窗。',
+      104:'向南俯瞰大道　·　沿两侧高廊可找到镜门',
+      33:'西端的镜门通往斜钟楼，悬梯须从主塔高处放下',
+      34:'东端的镜门通往汐刻楼，悬梯须从时计塔高处放下',
+      117:'北至主塔南扉　·　西登哨所，东侧可祈祷',
+      127:'北至时计塔南扉　·　西登哨所，东侧可祈祷'
+    })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?cellarGuide(trip):trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s)):s.zone===1&&!trip.tower&&({
+      0:trip.map.outerGate?.open?approach||'前方仪仗分两路　·　西营或东院':'南门正中有横闩，抽开可回外墙',
+      56:approach||'盾阵拦路　·　西进军械厅，东入礼乐厅',
+      48:approach||'北面是断路　·　南回仪仗，从两翼绕行',
+      52:flank?flank+'　·　绕到合军歇所':'门闩在外侧　·　南回仪仗，从两翼绕行',
+      3:'三副空甲各留下一件遗物　·　北侧有圣像',
+      9:'西面鸦旗低垂　·　旗后藏着试炼',
+      14:'沿裁旗所穿过针廊，可从内侧开还甲门',
+      54:'东进穿针廊，北到还甲门',
+      10:'向北到还甲门　·　抽开门闩可回盾阵',
+      11:'东侧门闩通盾阵　·　东北去合军歇所',
+      17:'东进礼乐厅，绕到军饷房',
+      18:'西入军饷房　·　穿过号手长房绕开盾阵',
+      51:'向北穿过号手长房',
+      49:'北到止乐门　·　抽开门闩可回盾阵',
+      21:'西侧门闩通盾阵　·　西北去合军歇所',
+      34:'断桥向北　·　西侧运酒廊通往地下',
+      58:'再往前一步，就是女王的凯旋庭',
+      38:'抬头是鹰门桥　·　脚下是运酒暗门',
+      53:'洗尘泉恢复生命　·　北面中庭可存档',
+      70:'北上白蔷薇圣阶　·　东西马桩通往城墙',
+      67:'沿七级圣阶北行，进入礼拜堂',
+      68:trip.map.postern?.open?'东回酒窖　·　北上中庭，西下悬杯井':'东壁暗门须从酒窖一侧开启',
+      29:'东面是鹰门暗门，往西沿井下探',
+      78:'西面是王冠，东面是星钟　·　桥两头向南有镜门',
+      86:'镜门只通折剑楼　·　主塔南扉须从塔内开启',
+      87:'镜门只通回音楼　·　时计塔南扉须从塔内开启',
+      92:'断剑悬梯通往外墙　·　从主塔高处折回可放梯',
+      93:'星钟悬梯通往外墙　·　从时计塔高处折回可放梯',
+      94:'北面放梯下西墙　·　南穿拱门回外墙',
+      95:'北面放梯下东墙　·　南穿拱门回外墙',
+      106:'向北穿过卸鞍坪，沿东侧石阶可上西墙',
+      166:'向西上东墙　·　向东下乐池',
+      186:'东去乐师的秘仪，西开便门回马桩',
+      214:'北面由灌装台下楼，穿过压榨机房可绕回桶库',
+      245:'东下抬棺房，去找第三只杯子',
+      255:'西侧骨门后传来敲击声',
+      271:'北至主塔南扉，西边刀匠的炉火还没熄',
+      303:'北至时计塔南扉　·　两座工坊由钟腹相连'
     })[s.node]
-    const gear=equipment(s,'weapon')
-    field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
-      hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'</span>','file')+
-      '<div class="fieldControls"><div class="fieldMenu">'+button('attack',hintKey('X',translate('Attack','攻击')))+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
-      '<div class="guide">'+html(trip.error||dest||way||'')+'</div></div>'+
+    const openingGuide=trip.waitingPrayer?translate('Return along the carpet to the white-winged statue and choose Pray · Save.','沿红毯返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
+    const gear=equipment(s,'weapon'),risk=trip.risk
+    const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
+    const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
+      hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'<small class="fieldRisk" data-risk="'+risk+'">'+
+      translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
+      '<div class="fieldControls"><div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
+      '<div class="guide">'+html(trip.error||openingGuide||dest||note||way||'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
       (sight?button('pass',hintKey('G',sight.label),'prompt passage'+(prompt?' second':'')):'')+
       (gate?button('pass',hintKey(prompt?'G':'E','前往'+gate.name),'prompt passage'+(prompt?' second':'')):'')+
       (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
+    // Compare the live markup, not a cache: the boss ticker and other
+    // scene/UI updates may have changed this subtree since the last walk.
+    if(fromWalk!==true||lord||fieldPresses.size||field.matches(':focus-within, :active')||
+      field.querySelector('.prompt')||field.innerHTML!==markup)field.innerHTML=markup
     field.title=gear?gear.name+' · '+(trip.tower?trip.map.area.tower:r.name.split(' · ').at(-1)+' '+n):''
   }
-  function walk(player,yaw){
+  function walk(player,yaw,metres=0){
     const change=trip.enter(player,yaw)
-    if(!change)return
-    if(!change.ok)hint(change.reason)
-    if(change.items?.length)hint('获得 '+change.items.map(g=>g.name).join(' · '))
+    const risk=change?.ok===false?null:trip.walkRisk(player,yaw,metres)
+    if(risk&&!risk.ok)hint(risk.reason)
+    if(!change&&!risk)return
+    if(change&&!change.ok)hint(change.reason)
+    if(change?.items?.length)hint('获得 '+change.items.map(g=>g.name).join(' · '))
     if(s.battle||trip.receipt||s.gameOver)return begin()
-    fieldUI()
+    fieldUI(true)
   }
   function interact(){
     const res=trip.interact()
-    if(!res.ok)return hint(res.reason)
+    // On short screens the gate's missing seals and return route only appear here.
+    if(!res.ok)return hint(res.reason,trip.map.vintage?.tide.id===s.node?4700:undefined)
     if(s.battle)return begin()
-    if(res.winch)return rideWinch(res.winch)
-    if(res.aim)aimWall(...res.aim)
+    if(res.prayer){
+      fieldUI()
+      const message=res.event?.text||translate('Prayer answered · Checkpoint saved','祈祷完成 · 已记录归返地点'),earned=[]
+      if(res.blessing?.crystals)earned.push(translate('Soul Crystals +','魂晶 +')+res.blessing.crystals)
+      if(res.blessing?.archive)earned.push(translate('Archive Seal unlocked','获得「归卷之印」'))
+      return pray(res.prayer,trip.error||[message,...earned].join(' · '),trip.error||earned.join(' · '))
+    }
+    if(res.ladder)return climbLadder(res.ladder)
+    if(res.drop)return dropToRoof(res.drop)
     if(res.cut)effect('sheathe')
-    if(res.horn)effect(res.horn===1?'eastHorn':'westHorn')
     if(res.rest)hint('已休息 · 生命恢复，记录了归返地点')
     else{
       const list=gains(res.loot||{})
-      if(list.length)hint('获得 '+list.join('　'))
+      const note=res.event?.kind==='inscription'&&inscription(s)
+      if(note)hint(note+'　'+list.join('　'),4700)
+      else if(list.length)hint('获得 '+list.join('　'))
       else hint(res.event?.text?.slice(0,64)||'调查完成')
     }
     fieldUI()
   }
   function fieldAction(name){
     if(duel.active)return
-    if(name==='attack')return attack()
     release()
     if(name==='gear'||name==='deck')open(name)
     if(name==='lift'||name==='interact'&&trip.landing)return pickFloor()
@@ -239,7 +307,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       (trip.style?chip(b.enemies[0],'<b>原身</b>'):'')+
       images.map((e,i)=>chip(e,'<b>倒影 '+(i+1)+'</b>　'+e.hp+' HP　余 '+e.turnsLeft+' 次'+airTag(e)+lotusTag(e))).join('')+'</div>')
   }
-  function status(){
+  function status(reuseHand=false){
     const b=s.battle
     if(!b)return
     const intent=G.intent(s)
@@ -251,7 +319,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
         (endless?'<span class="hp"><span>伤害 <b data-tally>'+b.damageDealt+'</b></span>'+bar(1,1)+'</span>':
           hp(u.instanceId,u.hp,u.maxhp,catalog.monsters[u.monsterId].thresholds))+
         (u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+
-        '<em class="'+(u.stage?.form||'')+'">'+mode+(u.shattered?' · 虚弱':u.stage?.form?' · '+u.stage.title:u.stage?' · '+Math.round(u.stage.hp*100)+'%':'')+'</em>'+airTag(u)+lotusTag(u),'practiceFoe')
+        '<em class="'+(u.stage?.form||'')+'">'+mode+(u.shattered?' · 虚弱':u.stage?.form?' · '+u.stage.title:u.stage?' · '+Math.round(u.stage.hp*100)+'%':'')+'</em>'+airTag(u)+lotusTag(u)+zenithTag(u),'practiceFoe')
       $('order').hidden=true
     }else{
       $('turn').innerHTML='<span>TURN</span><b>'+('0'+b.turn).slice(-2)+'</b>'+(b.wave>1||b.waves?.length?'<em>第 '+b.wave+' 波</em>':'')
@@ -264,7 +332,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
         const stage=u.stage?'<span class="foeStance '+(u.stage.form||'')+'" title="'+html(u.stage.bonus)+'">'+html(u.stage.title)+
           (u.shattered?'<em>虚弱 · 易伤 +'+G.court.vulnerability+'%</em>':u.violet?'<em>本回合破盾</em>':'')+'</span>':''
         const telegraph=u.violet?'蓄力 · '+u.stage.name:selected?(phase?phase+' · ':'')+(intent?.name||'行动'):''
-        const tags=airTag(u)+lotusTag(u)+tag('护盾',u.enemyBlock)+tag('破绽',u.exposed?u.exposed+'%':'')+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
+        const tags=airTag(u)+lotusTag(u)+zenithTag(u)+tag('护盾',u.enemyBlock)+tag('破绽',u.exposed?u.exposed+'%':'')+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
         return button('target '+i,'<div><div class="row"><em>'+(d?.fieldBoss?'<b class="bossLabel">BOSS</b> ':'')+'Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
           hp(u.instanceId,u.hp,u.maxhp,marks)+(u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+stage+
           '<div class="metas">'+(telegraph?'<span class="intent">◇ '+html(telegraph)+'</span>':'')+tags+'</div></div>'+
@@ -284,20 +352,25 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     $('arenaTools').querySelector('.angleSwitch').title='切换战斗视角 (V)'
     $('arenaTools').querySelector('[data-act="settings"]').setAttribute('aria-label','设置 (Esc)')
     resources(b)
-    drawHand()
+    if(reuseHand){
+      // Keep the live recommendation and any touch/queue changes at the original update point.
+      comboGuide(b)
+      handMarks()
+    }else drawHand()
   }
   function heatMeter(b){
-    const hot=b.heat>=50,cap=b.heatCap,free=available(b),range=Math.max(cap,b.heat)
-    const limit=!b.freePractice||trip.style==='lotus'||b.mirrorPractice||b.sunPractice
+    const hot=b.heat>=50,cap=b.heatCap,free=available(b),charge=G.combos.swordBody(b),range=Math.max(charge?2*cap:cap,b.heat)
+    const limit=!b.freePractice||trip.style==='lotus'||b.mirrorPractice||b.sunPractice||G.combos.swordBody(b)
     const level=b.heat>=cap-12&&limit?'over':hot?'hot':''
-    const gauge=(name,buff,n)=>'<span role="meter" aria-label="'+name+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+n+
-      '" style="--value:'+n+'%">'+(n===100?buff:name)+' '+n+'</span>'
-    const shadows=b.arm==='daggers'||b.sun||b.moon?'<div class="shadowGauges">'+gauge('日影','烈日',b.sun)+gauge('月影','寒月',b.moon)+'</div>':''
+    const gauge=(name,buff,n,active)=>'<span role="meter" aria-label="'+name+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+n+
+      '" style="--value:'+n+'%">'+(active?buff:name)+' '+n+'</span>'
+    const shadows=G.combos.hasShadowGauges(b)?'<div class="shadowGauges">'+gauge('日影','日炎',b.sun,b.sun===100&&G.combos.sunlit(b))+gauge('月影','月华',b.moon,b.moon===100&&G.combos.moonlit(b))+'</div>':''
+    const blade=b.arm==='katana'&&!b.summon&&!b.morph?'<div class="shadowGauges bladeGauge"><span role="meter" aria-label="气刃槽" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+(b.bladeGauge||0)+'" style="--value:'+(b.bladeGauge||0)+'%">'+G.combos.spirit.readout(b)+'</span></div>':''
     return '<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+range+'" aria-valuenow="'+b.heat+'" '+
-      'aria-valuetext="'+b.heat+'%，上限'+cap+'%，已排热'+b.heatUsed+'%，可用'+free+'%">'+
+      'aria-valuetext="'+b.heat+'%，上限'+cap+'%'+(charge?'，真蓄极限'+(2*cap)+'%':'')+'，已排热'+b.heatUsed+'%，可用'+free+'%">'+
       '<div><span>'+(b.heat>=cap&&limit?'过热':hot?'高热<em> +20%</em>':'热量')+'</span><b>'+b.heat+'%<small> / '+cap+'%</small></b></div>'+
       '<i style="--step:'+10000/range+'%;--hot:'+5000/range+'%"><span style="width:'+100*b.heatUsed/range+'%"></span><span style="width:'+100*free/range+'%"></span></i>'+
-      '<div class="heatSplit"><span>已排热 '+b.heatUsed+'%</span><span>可用 '+free+'%</span></div>'+shadows+'</div>'
+      '<div class="heatSplit"><span>已排热 '+b.heatUsed+'%</span><span>可用 '+free+'%</span></div>'+(charge?'<small>破防 '+G.combos.armorPierce(b)+'% · 真蓄极限 '+(2*cap)+'%</small>':'')+blade+shadows+'</div>'
   }
   function resources(b){
     const end=$('turnEnd'),box=$('resources'),heat=heatMeter(b)
@@ -342,11 +415,12 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const potionWhy=overheated(b)?heatLock:b.potionUsed?'本回合已用药':s.potions<=0?'没有回复药':s.hp>=s.maxhp?'生命已满':''
     $('remedies').innerHTML=button('potion','回复药 <b>× '+s.potions+'</b>','',potionWhy)+
       button('draw','牌库 '+b.draw.length+'<span> · 墓地 '+b.discard.length+'</span>')+button('details','战况')+
-      ['charm','steal'].filter(id=>!G.skillReason(s,id)?.includes('解锁')).map(id=>button(id,id==='charm'?'魅惑':'偷盗','',G.skillReason(s,id))).join('')+
+      (s.permanent.stealUnlocked?button('steal','偷盗','',G.skillReason(s,'steal')):'')+
       [...new Set(s.extraDeck)].map(id=>button('bossCard '+id,html(G.definition(s,id)?.name),'',G.extraReason(s,id))).join('')+
       (b.summon?button('dismissSummon','解除召唤','',G.dismissReason(s)):'')
   }
-  const canLink=()=>!duel.locked||hud.classList.contains('linking')
+  const teaching=()=>trip===campaign&&['briefing','assist','lastHit','farewell'].includes(s.openingLesson?.phase)
+  const canLink=()=>!teaching()&&(!duel.locked||hud.classList.contains('linking'))
   function comboGuide(b){
     const line=$('comboGuide')
     line.hidden=!!(b.freePractice||b.summon)
@@ -357,8 +431,9 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const foe=b.enemies[b.enemyIndex]
     const cue=next?.mantle?'化身就绪 · 清空热量':
       p?.lanterns?p.note:
-      p?.price?.mode==='solar'||p?.price?.mode==='cool'||p?.price?.changed?'热量 '+b.heat+'% → '+p.heat+'%':
-      p?.vent?'回手 · 排热 '+(p.heatUsed-b.heatUsed)+'%':
+      p?.price?.mode==='cool'?'热量 '+b.heat+'% → '+p.heat+'%':
+      p?.blade?.open?'开刃 · '+G.combos.spirit.ranks[p.blade.rank]:
+      p?.vent?'排热 '+(p.heatUsed-b.heatUsed)+'%':
       p?.payment?'支付 '+p.payment.amount+' 点生命值':
       foe.violet?'本回合破盾 · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':
       overheated(b)?'过热 · 可用 '+available(b)+'%':p?.overheat?p.returns?'过热后回手':'此招将过热':
@@ -371,6 +446,13 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     if(foe.shattered)line.classList.add('won')
     line.innerHTML='<b>'+html(b.morph?G.forms.byBoss[b.morph.owner].name:families[b.arm])+'</b><span>'+html(cue)+'</span><em>'+html(next?'建议 '+next.name:'结束回合')+'</em>'
     return best
+  }
+  function handMarks(){
+    for(const card of hand.children){
+      const i=+card.dataset.i
+      card.classList.toggle('peek',i===selection)
+      card.classList.toggle('queued',i===queued?.index)
+    }
   }
   function drawHand(){
     const b=s.battle
@@ -414,7 +496,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       const risk=p?.overheat&&!why
       const combo=!why&&p?.bond
       const flow=!why&&p?.aspect?.link
-      const mark=p?.price?.changed?p.price.reserve?'祭暮':'祭晨':p?.vent?'回手':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
+      const mark=!why&&p?.blade?.open?'开刃':p?.vent?'排热':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
       tag.classList.toggle('ruleCue',!!rule)
       tag.textContent=cue
@@ -477,7 +559,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const p=handPlan(s,c,i),rule=cardRule(c,p)
     const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id)
     const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
-      b.freePractice&&!b.mirrorPractice&&!b.sunPractice?'自由试招，忽略起手门槛':''].filter(Boolean)
+      practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
     box.classList.toggle('lotusRule',c.move?.school==='lotus'||shadow(c.move))
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
@@ -500,7 +582,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     if(text)noticeTimer=setTimeout(()=>message.hidden=true,2380)
   }
   function act(action,releaseRect){
-    if(!s.battle)return
+    if(!s.battle||teaching())return
     if(duel.locked){
       if(!canLink())return
       if(action.type==='play'){
@@ -508,7 +590,9 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
         queued=queued?.index===action.index?null:action
         selection=-1
         $('explain').hidden=true
-        drawHand()
+        // Keep the live combo guide update; the hand itself only changes highlights.
+        comboGuide(s.battle)
+        handMarks()
         return
       }
       if(action.type!=='selectEnemy')return
@@ -539,7 +623,10 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
     hud.classList.add('busy')
     hud.classList.toggle('linking',linking)
-    if(action.type==='play'&&s.battle&&!changed){
+    // Rules resolve synchronously. Cues animate the result but do not change the hand;
+    // retargets during a link window still redraw it. Consume this once at completion.
+    preparedHand=action.type==='play'&&!changed?s.battle:null
+    if(preparedHand){
       partyStatus(s.battle)
       resources(s.battle)
       drawHand()
@@ -562,22 +649,22 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
     clearTimeout(hoverTimer)
     $('explain').hidden=true
-    const {offering,edict,school}=pick.source.move
+    const {offering,school}=pick.source.move
     const dusk=offering&&school==='sleight'||pick.target
     const names=(ids,separator)=>ids.map(id=>handName(G.definition(s,id))).join(separator)
-    $('mirrorTitle').textContent=dusk?'祭暮 · 选择双刀牌':sleeve?'盈袖 · 选择第'+(pick.order.length+1)+'张发动的牌':offering?'祭晨 · 选择双刀牌':edict?'急火令 · 选择排热牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
-    const tip=dusk?'升温改为等量排热。排热牌送墓，获得25点月影。':sleeve?'按顺序点选送墓的牌。每张升温15%，选完依次发动。':offering?'排热牌本回合下次发动改为升温。升温牌送入墓地，获得25点日影。':edict?'将所选牌送入墓地，每1%排热费用降低5个百分点可用热量。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
+    $('mirrorTitle').textContent=dusk?'祭暮 · 选择双刀牌':sleeve?'盈袖 · 选择第'+(pick.order.length+1)+'张发动的牌':offering?'祭晨 · 选择双刀牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
+    const tip=dusk?'所选日影或月影牌送墓，额外获得25点月影。':sleeve?'按顺序点选送墓的牌。选完按各牌自己的费用依次发动。':offering?'所选日影或月影牌送墓，额外获得25点日影。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
     dialog.querySelector('p').textContent=sleeve?[tip,'热量 '+pick.heat+'%　日影 '+pick.sun+'　月影 '+pick.moon,
       '抽到　'+(names(pick.drawn,'、')||'无可抽取的牌'),pick.order.length?'顺序　'+names(pick.order,' → '):''].filter(Boolean).join('\n'):tip
     const options=$('mirrorOptions')
     options.innerHTML=pick.options.map((id,n)=>{
       const other=G.definition(s,id),p=!sleeve&&G.combos.plan(s,c,i,[...path,id])
-      const preview=sleeve?pick.target?pick.prices[n].reserve?'送墓 · 月影 +25':'下次改为排热'+pick.prices[n].amount+'%':
+      const preview=sleeve?pick.target?'送墓 · 月影 +25':
         other.move.counter?'格挡反击全体100%，连锁结束后交回合。':
         other.move.drop?'每击60% · 转槽至月影耗尽，本击每溢出1点日影增伤10%。':
         other.move.sleeve?'将新手牌中的月影牌送墓，抽等量牌，另选发动顺序。':
         description(other).split('③ ').at(-1).split('。').slice(0,2).join('。'):
-        p.choosing?'继续选择手牌':p.invalid|| (offering||edict||pick.copy?p.note||category(other.move):cardRule(other)?.label)
+        p.choosing?'继续选择手牌':p.invalid|| (offering||pick.copy?p.note||category(other.move):cardRule(other)?.label)
       const pos=sleeve?pick.target?pick.hand.indexOf(id)+1:n+1:s.battle.hand.indexOf(id)+1
       return '<button data-choice="'+n+'" title="'+html(description(other))+'"><img alt="" src="'+face(other,nextForm(s.battle))+'"><span><b>'+pos+' · '+html(handName(other))+
         '</b><small>'+html(preview)+'</small></span></button>'
@@ -811,11 +898,10 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const r=trip.receipt
     if(!r)return
     const won=r.outcome==='win',loot=gains(r),jump=r.levelAfter>r.levelBefore
-    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?'胜利':'战败')+
+    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):'战败')+
       '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:'银绫的生命耗尽了。')+'</p>'+
       (won?'<div class="prizes" tabindex="0" aria-label="战利品">'+loot.map(v=>'<span>'+v+'</span>').join('')+'</div>'+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
-        (r.items?.some(g=>g.name==='流泉')?'<p>已装备「流泉」　熟练度可解锁「漩涡」</p>':'')+
         (r.masteryReward?'<p>武器熟练度　'+html(r.masteryReward.xp||r.masteryReward.amount||r.masteryReward.gained||'已提升')+'</p>':''):
         '<p>返回最近一次休息的存档。此后取得的物品和经验会一并回退。</p>')+
       button('continue',won?'继续探索':'读取存档','primary')
@@ -823,21 +909,80 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     $('resolution').hidden=false
     $('resolution').querySelector('button').focus({preventScroll:true})
   }
+  function showBriefing(){
+    const i=s.openingLesson.page
+    const [en,zh,pose,english,chinese]=briefing[i]
+    const go=n=>{
+      trip.lessonPage(n)
+      if(s.openingLesson.phase==='briefing')showBriefing()
+      else{coach.closePortrait();hud.inert=false;if(!duel.locked)status()}
+    }
+    // All Cards permits equipping a different weapon in the chapel. Teach
+    // the actual hand without re-equipping Flowing Spring or changing its deck.
+    const other=i===2&&s.battle.arm!=='katana'&&s.battle.hand.map(id=>G.definition(s,id)).find(c=>c?.move)
+    const line=other?translate('Inspect '+other.name+' to see its school, cost and current effect. Deck → Rules explains each weapon.',
+      '你现在用的是'+families[s.battle.arm]+'。展开「'+other.name+'」能看流派、费用和当前效果。想查武器细节就看「牌组 → 规则」。'):translate(english,chinese)
+    coach.portrait({title:translate(en,zh),line,pose,
+      count:(i+1)+'  /  '+briefing.length,previous:i?()=>go(i-1):null,advance:()=>go(i+1),
+      nextLabel:i===briefing.length-1?translate('My turn','我来试试'):null})
+  }
+  function runAssist(){
+    const l=s.openingLesson
+    toggleAuto(false);queued=null;demo=false;cancelDrag()
+    if(!l.introduced&&l.phase==='assist'){
+      status()
+      coach.portrait({title:translate('The greatsword','大剑出鞘'),pose:'guide',
+        line:translate('Watch my sword. I’ll open with Lion Oath, then follow through while the enemy is off balance.','看我的大剑。先用狮誓起手，等它站不稳，再把后面的招式接上。'),
+        nextLabel:translate('Watch Fujino','看藤乃示范'),advance:()=>{
+          trip.introduceAssist();coach.closePortrait();runAssist()
+        }})
+      return
+    }
+    const resuming=!!l.pending,move=l.pending||trip.assistBeat(l.step)
+    if(!move)return
+    playingBeat=move.step
+    const card=catalog.cards[move.id],panel=$('allyTurn')
+    hud.classList.add('allyTurn');panel.hidden=false
+    panel.innerHTML='<img class="allyFace" src="./art/awakening/welcome.webp" alt=""><img class="allyCard" alt=""><div><small></small><b></b><span></span></div>'
+    panel.querySelector('.allyCard').src=face(card)
+    panel.querySelector('small').textContent=translate('Fujino','藤乃')
+    panel.querySelector('b').textContent=String(move.step).padStart(2,'0')+' · '+card.name
+    panel.querySelector('span').textContent=translate('Heat ','热量 ')+move.heat+'%'+
+      (move.shield?' · '+translate('Shield −','削盾 ')+move.shield:'')+(move.damage?' · '+translate('HP −','伤害 ')+move.damage:'')
+    // A Continue at the final impact has a receipt but no longer a living
+    // stage actor. Present the saved finishing card without hitting a phantom.
+    duel.run(resuming&&trip.receipt?move.events.filter(e=>e.type==='card-start'):move.events,{type:'assist'})
+  }
   function complete(){
+    if(playingBeat!==null){trip.finishBeat(playingBeat);playingBeat=null}
+    const reuseHand=!!preparedHand&&preparedHand===s.battle
+    preparedHand=null
     recoveryBeat()
     hud.classList.remove('busy','linking','portraitCut','closing','entering')
     skill.innerHTML=''
     skill.className=''
     cast.hidden=true
     chain()
-    if(trip.receipt){auto=false;clearTimeout(autoTimer);result();return}
+    hud.inert=!!teaching()
+    if(s.openingLesson?.phase==='briefing'&&trip===campaign){showBriefing();return}
+    if(trip===campaign&&['assist','lastHit'].includes(s.openingLesson?.phase)){runAssist();return}
+    $('allyTurn').hidden=true;hud.classList.remove('allyTurn')
+    if(trip.receipt){
+      toggleAuto(false)
+      if(trip===campaign&&s.openingLesson?.phase==='farewell'){
+        coach.portrait({...farewell(translate),nextLabel:translate('Continue','继续'),advance:()=>{
+          trip.finishOpeningLesson();coach.closePortrait();hud.inert=false;result()
+        }})
+      }else result()
+      return
+    }
     if(!s.battle)return
     if(trip.style&&!s.battle.hp){
       rehearsal(!trip.trial,false)
       notice('击败 · 对手已重生')
       return
     }
-    status()
+    status(reuseHand)
     if(demo){
       const next=G.combos.hint(s)
       if(next>=0)return use(next)
@@ -867,6 +1012,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function begin(){
     if(duel.active)return
+    preparedHand=null
     release()
     selection=-1
     $('comboGuide').hidden=true
@@ -878,10 +1024,10 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     $('resolution').hidden=$('explain').hidden=message.hidden=true
     document.body.classList.remove('quiet','faded')
     document.body.classList.add('fighting')
-    hud.hidden=false
+    hud.hidden=false;hud.inert=!!teaching()
     if(s.battle){
       if(s.battle.fieldInitiative&&s.battle.turn===1)hint(s.battle.fieldInitiative==='player'?'先制成功 · 玩家先攻':'遭遇突袭 · 敌人先攻')
-      status()
+      if(s.openingLesson?.phase!=='briefing')status()
       // Warm only this encounter's phase art and the alternate cards hidden behind combos.
       const warm=src=>{const img=new Image();img.fetchPriority='low';img.src=src}
       if(s.deck.includes('katana_basic')){
@@ -896,8 +1042,10 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       }
     }
     duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,insert:on=>hud.classList.toggle('insert',on)},trip)
+    if(trip===campaign&&s.openingLesson?.phase==='briefing')showBriefing()
   }
   function end(){
+    preparedHand=null;playingBeat=null;hud.inert=false;$('allyTurn').hidden=true
     cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
     if(trip.style){trip=campaign;s=trip.state;speed=oldSpeed;demo=false}
     full.className='circle'
@@ -906,14 +1054,15 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     $('numbers').replaceChildren()
   }
   function depart(){
-    if(!trip.receipt||duel.locked)return
+    if(!trip.receipt||duel.locked||teaching())return
     const saved=trip.leave()
-    end();reset(saved);fieldUI()
+    end();reset(saved);fieldUI();coach.altar()
   }
   function practiceTip(){
     if(trip.trial)return '热量试战　·　空格结束回合'
-    if(trip.style==='sleight')return '1–9、0 固定手牌　·　盈袖抽牌后点选发动顺序'
-    if(trip.style==='swarm')return '1–9、0 固定手牌　·　每回合双槽全满，归蝶取牌请用流派试战'
+    if(trip.style==='twilight')return '1–9、0 固定手牌　·　回合结束双槽保留，日炎／月华到期'
+    if(trip.style==='sleight')return '1–9、0 固定手牌　·　演示每回合起始热量75%，先排热蓄月；试战从零开始'
+    if(trip.style==='swarm')return '1–9、0 或点击手牌　·　演示每回合重置为日炎＋月华；试战不会自动刷新'
     return '1–'+s.battle.hand.length+' 固定手牌　·　抽牌与取牌请用流派试战'
   }
   function rehearsal(free,watch,custom){
@@ -934,7 +1083,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
   }
   function command(code){
-    if(!code)return
+    if(!code||teaching())return
     const [type,value]=code.split(' ')
     if(type==='exitPractice'&&trip.style){end();fieldUI();open('deck');return}
     if(type==='opponents'&&trip.style)return opponentsMenu()
@@ -949,8 +1098,12 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     if(type==='speed'){speed=speed===1?2:speed===2?3:speed===3&&trip.style?.5:1;$('arenaTools').querySelector('button').textContent='× '+speed;return}
     if(type==='auto'&&!trip.style)return toggleAuto(!auto)
     if(type==='cancel'){
+      // An idle touch preview only changed the peek mark and explanation, not the cards.
+      const peekOnly=selection>=0&&!drag&&!queued&&!demo&&duel.active&&!duel.locked&&s.battle
       cancelDrag()
-      queued=null;demo=false;selection=-1;drawHand();$('explain').hidden=true;return
+      queued=null;demo=false;selection=-1
+      if(peekOnly){comboGuide(s.battle);handMarks()}else drawHand()
+      $('explain').hidden=true;return
     }
     if(type==='target')return act({type:'selectEnemy',index:+value})
     if(trip.style){
@@ -1029,6 +1182,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     }
   }
   hand.onpointercancel=hand.onlostpointercapture=e=>{if(drag?.pointer===e.pointerId)cancelDrag()}
+  $('phoneRotation').addEventListener('rotationchange',cancelDrag)
   window.addEventListener('blur',cancelDrag)
   window.addEventListener('resize',cancelDrag)
   hud.onclick=e=>{
@@ -1046,10 +1200,11 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const k=e.code
     if(!duel.active){
       if(e.repeat)return false
-      const name={KeyX:'attack',KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
+      const name={KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
       if(name)fieldAction(name)
       return !!name
     }
+    if(teaching())return true
     if(e.target.tagName==='SELECT')return false
     if(e.repeat)return true
     if(k==='Escape'){if(drag||queued||demo||selection>=0)command('cancel');else if(trip.style)command('exitPractice');else preferences()}

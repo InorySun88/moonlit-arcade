@@ -75,12 +75,32 @@ function encounter(s,c){
   if(c.type==='主Boss'||c.type==='隐藏Boss')return {...c,areaLevel:level}
   const node=c.node??s.node,index=Math.max(0,c.encounterIndex??node)
   const elite=c.type==='精英',key=zone+':'+node,waves=c.waves??book.encounters?.[key]?.waves??[]
-  const cell=s.roomExploration?.rooms[key]?.position||1
+  const cell=c.fieldCell??s.roomExploration?.rooms[key]?.position??1
   const list=c.monsters?.length?c.monsters:[{id:patrolId(zone,node,cell)}]
   if(!c.monsters?.length&&!c.worldEventId&&!waves.length&&(elite||index%3!==0)){
     list.push({id:patrolId(zone,node,cell,1+node%(zone?9:7)),escort:true})
   }
   return {...c,areaLevel:level,monsters:formation(list,index,elite,level),waves:waves.map((wave,n)=>formation(wave,index+n+1,false,level))}
+}
+// The outer wall in Challenge is a first expedition, not the All Cards sandbox.
+// Scale the *encounter snapshot*, never the shared catalogue. All later summons,
+// waves and parts in this fight read the same saved definitions after a reload.
+function prepareChapterFoes(s,b,ctx){
+  if(b.zone!==0||ctx.practiceFamily||!G.chapterOne?.active(s))return
+  const isLord=b.roomBossId==='lord_0',hidden=b.roomKind==='hidden'
+  for(const data of Object.values(b.monsterData)){
+    const d=data.demoStats
+    if(!d?.bossRules)continue
+    // No phase is removed: the same threshold scripts, shields and specials fire.
+    d.hpFactor=isLord?4:hidden?2:1
+    d.atk=Math.max(1,Math.round(d.atk*(isLord?.62:hidden?.85:.52)))
+    d.def=Math.max(1,Math.round(d.def*(isLord?1:.65)))
+  }
+  // The original first target is already baked; later targets use makeEnemy.
+  const e=b.enemies[0],d=b.monsterData[e.monsterId]?.demoStats
+  if(d)Object.assign(e,G._internals.monsterStats(d,e.level,e.kind))
+  if(isLord)e.speed=Math.round(e.speed*4.3)
+  G._internals.loadEnemy(s,0)
 }
 function areaLevel(s,z){
   return Math.min(G.ZONE_LEVELS[G.areaTier(z)],s.lv)
@@ -178,13 +198,13 @@ const summonStrikes=[
 function technique(id,[name,power,hits=1,effect]){
   return {id,enabled:true,...move(name,power,hits,effects[effect])}
 }
-function appoint(id,design,trial=-1){
+function appoint(id,design,cards,trial=-1){
   const {name,zone,slot,hp,atk,def,speed,opening,skill,charge,burst,pursuit}=design
   const fieldBoss=id.startsWith('mob_')
   if(!monsters[id]){
     const template=monsters['mob_'+zone+'_'+slot%3]
     const {kind,weakness,resist,pattern,drops,victoryRewards}=template
-    monsters[id]={id,zone,kind,weakness,resist,pattern,drops,victoryRewards,stealRewards:[{id:'green_common',amount:1}]}
+    monsters[id]={id,zone,kind,weakness,resist,pattern,drops,victoryRewards,stealRewards:[]}
     G.MONSTERS[id]={family:G.MONSTERS[template.id].family}
   }
   const d=monsters[id],prior=d.name
@@ -203,7 +223,7 @@ function appoint(id,design,trial=-1){
   Object.assign(G.MONSTERS[id],d,{demoStats:{...d}})
   pursuits[id]=pursuit
   if(!prior)return
-  for(const [key,c] of Object.entries(book.cards)){
+  for(const [key,c] of cards){
     if(!key.includes('_'+id)||!c.name?.includes(prior))continue
     c.name=c.name.replaceAll(prior,title)
     if(c.description)c.description=c.description.replaceAll(prior,title)
@@ -211,9 +231,13 @@ function appoint(id,design,trial=-1){
     if(G.RED[key])Object.assign(G.RED[key],c)
   }
 }
-for(const [id,d] of Object.entries(castellans)){
-  if(d.slot!==10)appoint(id,d)
-  else for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,i)
+{
+  // Appointments rename existing cards but never add or replace card entries.
+  const cards=Object.entries(book.cards)
+  for(const [id,d] of Object.entries(castellans)){
+    if(d.slot!==10)appoint(id,d,cards)
+    else for(let i=0;i<3;i++)appoint('secret_'+d.zone+'_'+i,d,cards,i)
+  }
 }
 // An independent side fight. Keep the lord's contract and the rose trials exclusive.
 const peony='secret_0_3',portrait='art/'+peony+'.webp'
@@ -229,6 +253,17 @@ monsters[peony]={
 }
 G.MONSTERS[peony]={...monsters[peony],family:G.MONSTERS.lord_0.family}
 pursuits[peony]=['香魂追月',18,.71]
+// The third cup below the broken bridge. No contract, card or lord key.
+const keeper='secret_9_0',cupArt='art/secret_9_0.webp'
+monsters[keeper]={
+  ...monsters[peony],id:keeper,name:'失名的守杯人',zone:9,hp:254,atk:14,def:5,speed:103,
+  art:cupArt,phases:{normal:{name:'守杯',art:cupArt}},
+  randomSkills:[technique('cup_spill',['泼酒',.6,2]),technique('cup_sip',['饮尽',.78,1,'mend'])],
+  thresholds:phaseSkills('keeper',[{name:'分杯',hits:2},{name:'逆流灌骨',hits:3},{name:'无名者的宴席',hits:5}]),
+  burstSkill:technique('cup_burst',['摔盏',.75,3,'bleed'])
+}
+G.MONSTERS[keeper]={...monsters[keeper],family:G.MONSTERS.lord_0.family}
+pursuits[keeper]=['劝酒',14,.71]
 for(const [id,d] of Object.entries(monsters)){
   if(!d.bossRules)continue
   if(id==='lord_0'||/^secret_0_[012]$/.test(id)){
@@ -249,4 +284,4 @@ function pursuit(e,turn){
   const buff=e.stage?.buff
   return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:power*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
 }
-G.court={charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,shieldRule}
+G.court={prepareChapterFoes,charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,shieldRule}

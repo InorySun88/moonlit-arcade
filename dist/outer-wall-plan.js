@@ -1,97 +1,159 @@
 import {cellarDirections} from './cellar-floor.js'
+import {towers,wallBays} from './outer-belfries.js'
 
 // +Z points out of the castle. Cell 56 sits one bay south of the Avenue's first cell.
-export const wallOffset=57*7.6
+export const wallOffset=wallBays*7.6
 export const wallViews={
   232:['西北主塔','High Keep',-471.2,744,-1238],
   283:['礼拜堂','Chapel',0,154,-347],
-  303:['城主之间','Throne',-471.2,744,-1238],
-  410:['时计塔','Clock',380,452,-979.2],
   494:['凯旋大道','Avenue',0,39,-148],
-  500:['钟楼','Clock',380,452,-979.2],
-  511:['王座','Throne',-471.2,744,-1238]
+  410:['时计塔','Clock',380,452,-979.2],
 }
-// Each shutter can only be unlatched from its service side.
-const panels=[
-  [117,118,'壁画','Fresco'],[19,18,'折扇','Screen'],[167,165,'风袋','Bellows'],
-  [234,487,'哑管','Mute pipe'],[269,245,'铁羽','Iron quill'],[383,437,'逆浆阀','Valve'],[485,464,'滚木楔','Chock']
-]
-export function installCurtain(zones,walls,arches,block){
-  const tile=(id,east,u)=>zones.get(id).cells.find(t=>t.u===u&&t.v===46+east)
-  const wind={bit:1,trigger:tile(221,-67,44),name:'五喙风喉',en:'Wind pipes',phase:0}
-  const cup={bit:2,trigger:tile(409,44,43),name:'悬杯楼',en:'Chalice'}
-  const gate={bit:4,trigger:tile(8,0,56),name:'内城大门',en:'Inner gate'}
-  const cellar=tile(480,0,56)
-  const hoist={bit:2048,trigger:tile(450,0,26),name:'沉桶配重',en:'Counterweight'}
-  const postern={bit:4096,trigger:tile(534,1,78),name:'运酒暗门',en:'Eagle postern'}
-  const sill=arches.find(e=>e.cell===cellar&&e.other?.id===512)
-  sill.gate=hoist
-  Object.assign(block(sill.x,sill.z,3.8,.32,7),{gate:hoist,layer:sill.h})
-  const seals=panels.map(([a,b,name,en],i)=>{
-    const edge=walls.find(e=>e.cell.id===a&&e.other?.id===b||e.cell.id===b&&e.other?.id===a)
-    const trigger=edge.cell.id===a?edge.cell:edge.other
-    const seal={bit:8<<i,name,en,trigger,edge}
-    edge.seal=seal
-    edge.block.gate=seal
-    edge.block.top=6
-    for(const sign of [-1,1]){
-      const {x,z,h,nx,nz}=edge
-      block(x+sign*nz*2.94,z+sign*nx*2.94,nx?.45:.86,nx?.86:.45,6).layer=h
-    }
-    return seal
-  })
-  for(const t of zones.get(414).cells){
-    t.flood=cup
-    Object.assign(block(t.x,t.z,3.8,3.8,2.4),{gate:cup,layer:t.h})
+const lookouts={488:283,491:410,493:283,494:232}
+// Fixed embrasures keep the near merlons clear from either end of a walk.
+export function wallLookout(zone){
+  const site=lookouts[zone.id]
+  if(!site)return
+  const [name,en,x,focus,z]=wallViews[site],t=zone.id===493?zone.cells.at(-1):zone.cells[0]
+  const eye={x:t.x,y:t.h+1.68,z:t.z}
+  if(site===283){
+    eye.x-=Math.sign(t.x)*3
+    eye.y+=.9
+    if(zone.id===493)eye.y+=3.1
   }
-  const sluice={trigger:tile(527,-3,81),open:false,bit:8192,name:'水脉沉闸'}
-  const devices=[wind,cup,gate,hoist,postern,...seals]
-  for(const g of devices)g.open=false
-  return {wind,cup,gate,sluice,cellar,hoist,postern,seals,devices}
+  return {name,en,target:{x,focus,z:z-wallOffset,eye}}
+}
+export const crossed=1024
+export const birth={x:-4*7.6,y:-8.96,z:-38*7.6,yaw:0}
+
+// The scene and the atlas follow the same visit, including checkpoint restores.
+export const fujinoPost=(map,state)=>(state.visited['0:5']||state.worldState?.flags?.fujino_companion)?map.curtain.outer.back:map.zones.get(0).cells[0]
+
+export function wallTarget(map,state,tile){
+  const w=map.curtain,throne=map.zones.get(43),seen=state.visited
+  const past=state.campaignMode!=='challenge'&&(tile===throne.cells[1]||tile?.id===56)
+  if(state.bosses['0:43']||past)return w.gate.trigger
+  if(!seen['0:38']){
+    if(!state.roomExploration.rooms['0:5']?.visited[w.outer.back.cell])return w.outer.back
+    return map.zones.get(38).cells[0]
+  }
+  if(w.clock.open)return throne.cells[0]
+  return seen['0:495']?w.clock.trigger:w.jump.to
 }
 
-// The first campaign encounter and ability guardians retain their original
-// rewards. All other patrols are authored posts, independent of the player's RNG.
+// The atlas shows one walkable plan at a time. Tower positions remain in
+// world space, including the two disconnected south doors.
+export const wallSections=[
+  ['Barracks B1','军营地下',0],['Barracks 1F','军营地面',18],
+  ['The rift','两门与地裂',85],['Battlements','外城墙与天台',491],
+  ...['王家工坊','占星工坊'].flatMap((zh,i)=>[1,2,3,4].map(f=>
+    [(i?'Observatory ':'Royal Works ')+f+'F',zh+' '+f+'F',750+120*i+30*(f-1)])),
+  ['Wine Vault','地下酒窖',442],['Inner walls','内城两翼',488],
+  ['Gale Watch','守风楼',1001],['Afterbeat','余摆楼',1041]
+]
+export function sectionOf(z){
+  const id=z.id
+  if(z.outpost)return z.outpost.area===10?14:15
+  if(z.grotto)return 12
+  if(id>=750)return 4+Math.floor((id-750)/30)
+  if(id>=600)return id<663?1:0
+  if(id>=86&&id<=91)return id<89?4+id-86:8+id-89
+  if([5,18,38].includes(id))return 1
+  if([22,489,491,493,495].includes(id))return 3
+  if([37,92].includes(id))return 8
+  return z.height<0?0:z.height>0?13:2
+}
+export function wallFloor(z){
+  const i=sectionOf(z)
+  if(!i)return 'B1'
+  if(i===3)return 'RF'
+  if(i>=4&&i<=11)return (i%4+1)+'F'
+}
+
+// Finish the turn before pointing across a narrow stair rail or a door jamb.
+export function wallAim(p,t,to){
+  return Math.abs(t.x===to.x?p.x-t.x:p.z-t.z)>.65?t:to
+}
+
+export function installCurtain(zones,walls,block,shortcuts){
+  const tile=id=>zones.get(id).cells[0]
+  const gate={bit:4,trigger:zones.get(56).cells.at(-1),name:'内城大门',en:'Inner gate'}
+  const postern={bit:4096,trigger:tile(534),name:'运酒暗门'}
+  const sluice={bit:8192,trigger:zones.get(527).cells.at(-1),name:'水脉沉闸'}
+  // High landings belong to 01. No first-visit edge reaches them from below.
+  const ladders=[[509,508,'主塔',16384],[501,502,'时计塔',32768]].map(([low,high,name,bit])=>
+    ({name:name+'悬梯',bit,trigger:tile(high),foot:tile(low)}))
+  const seals=[[85,5,'外城门',65536],[750,85,'王家工坊正门'],[92,26,'占星工坊正门'],
+    [26,85,'裂谷老树'],[449,92,'运桶侧门',131072],...shortcuts].map(([from,to,name,bit])=>{
+    const edge=walls.find(e=>e.cell.id===from&&e.other?.id===to||e.other?.id===from&&e.cell.id===to)
+    if(!edge||edge.h!==edge.base)throw Error('Invalid shortcut '+name+' '+from+' → '+to)
+    const {x,z,nx,nz,h}=edge
+    const trigger=edge.cell.id===from?edge.cell:edge.other
+    const back=edge.cell===trigger?edge.other:edge.cell
+    const seal={name,bit,key:from+'-'+to,trigger,back,edge}
+    edge.seal=edge.block.gate=seal
+    edge.block.top=6
+    if(from!==26)for(const sign of [-1,1])block(x+sign*nz*2.94,z+sign*nx*2.94,nx?.45:.86,nx?.86:.45,6).layer=h
+    return seal
+  })
+  const [outer,royal,clock,tree,cooper]=seals
+  const gap=zones.get(85).cells.filter(t=>t.u>58)
+  for(const t of gap)t.log=tree
+  const jump={from:zones.get(491).cells.at(-1),to:tile(495)}
+  jump.from.drop=jump.to
+  jump.edge=walls.find(e=>e.cell===jump.from&&e.other===jump.to)
+  jump.edge.drop=true
+  const mirrors=towers.map(site=>{
+    const {door,source,u,e,side}=site
+    const origin=zones.get(source).cells.find(t=>t.u===u&&t.v===46+e)
+    const landing=zones.get(door+1).cells.find(t=>t.u===site.north+wallBays-3&&t.v===46+site.east-side)
+    const lock=tile(door)
+    const mirror={...site,origin,landing,lock,open:false}
+    for(let i=0;i<24;i++)zones.get(door+i).outpost=mirror
+    origin.mirror={to:0,end:landing,name:site.name,en:site.en,yaw:0}
+    landing.mirror={to:0,end:origin,name:'外墙 · '+site.returnName,en:origin.zone.en,yaw:side>0?-Math.PI/2:Math.PI/2}
+    lock.rear=mirror
+    return mirror
+  })
+  const devices=[gate,postern,sluice,...seals,...ladders]
+  for(const g of devices)g.open=false
+  return {gate,postern,sluice,outer,royal,clock,tree,cooper,jump,seals,ladders,mirrors,devices,revision:0}
+}
+
 export function postGuards(map,nodes,court){
-  for(const zone of map.zones.values()){
-    const {id,guard:cell}=zone,r=nodes[id]
-    if(id===1){zone.guard=1;continue}
-    if(!cell||zone.type==='精英')continue
-    const monsters=[{id:court.patrolId(0,id,cell)}]
-    if(id===4||id===107)monsters.push({id:court.patrolId(0,id,cell,1+id%7),escort:true})
-    r.events.push({cell,monsters,name:zone.name+'守卫',id:'wall_guard_'+id,
+  for(const [id,n,champion] of [[4],[8],[84,2,'court_bull'],[840,1,'court_gear'],[37,2,'court_moth']]){
+    const z=map.zones.get(id),cell=n??z.guard
+    const monsters=champion?[{id:champion,rewardKind:'elite'}]:[{id:court.patrolId(0,id,cell)}]
+    if(champion){
+      z.champion=monsters[0]
+      z.bossTile=z.cells.find(t=>t.cell===cell)
+      map.bossSites.push(z.bossTile)
+    }
+    if(id===4)monsters.push({id:court.patrolId(0,id,cell,5),escort:true})
+    nodes[id].events.push({cell,monsters,name:z.name+'守卫',id:'wall_guard_'+id,
       type:'encounter',trigger:'cell_enter',once:true,chance:1})
   }
 }
-export const crossed=1024
-export function wallLock({wind,cup}){
-  if(!wind.open&&!cup.open)return '西墙合上风喉，东楼倒转血爵'
-  if(!wind.open)return '还需到西墙合上五喙风喉'
-  if(!cup.open)return '还需到东楼倒转血爵'
-  return ''
-}
+
 export function operateWall(wall,g,inside=false){
-  if(g===wall.gate&&!inside&&wallLock(wall))return {ok:false,reason:wallLock(wall)+'。也可从沉桶窟绕行酒窖。'}
   g.open=true
-  const west=g===wall.wind,east=g===wall.cup
-  const aim=west?[-509.2,79.6,-357.8]:east?[334.4,43.4,-334.4]:g===wall.hoist?[3.8,-49.36,-193.8]:
-    g===wall.postern?[0,-11,-585.2]:g===wall.gate?inside?[0,3,13]:[0,5,-436]:null
-  let text
-  if(west)text='五喙闭合，桥面停风。'
-  else if(east)text='血爵倾空，沉血槽可以穿行。咽门撤去一名守卫。'
-  else if(g===wall.gate)text=inside?'横闩已抽开。内城大门已从内侧打开，可返回外墙。':'双翼分开。门后就是凯旋大道。'
-  else if(g===wall.hoist)text='配重落井，北边的闸门升起。往酒窖走，可以绕进内城。'
-  else if(g===wall.sluice)text='沉闸升起，前往北窖。朝北穿过醒酒器下方，到放气室泄压。'
-  else if(g===wall.postern)text='暗门已开。穿过鹰门桥下，沿大道向南，可以抽掉城门内闩。'
-  else text=g.name+'已移开，近路可以双向通行。'
-  if((west||east)&&!wall.gate.open)text+=wallLock(wall)||'回内城大门，推开双翼。'
-  return {ok:true,cut:true,aim,event:{text}}
+  wall.revision++
+  const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
+    g===wall.postern?'运酒暗门已开，穿过鹰门桥下即可抵达大道。':
+    g===wall.sluice?'水脉沉闸已升，前方是猩红酒窖。':
+    g===wall.outer?'门闩升起。军营和裂谷前院之间可以直接往返了。':
+    g===wall.royal?'王家工坊正门已开。往东南走，可以从里侧打开外城门。':
+    g===wall.clock?'占星工坊正门已开。西侧的老树向裂谷倾斜。':
+    g===wall.tree?'老树横倒在地裂上，可以沿树干往返外城门和内城门了。':
+    g.foot?g.name+'已放下，可沿梯往返。':
+    g.name+'已开。穿门可回到'+g.back.zone.name+'。'
+  return {ok:true,cut:true,event:{text}}
 }
 
 // Build a reverse walk once when a landmark is pinned, not on every frame.
 // The destination tree includes stairs, drained paths and unlatched screens
 // only. A missed turn simply reads the next edge from the adjoining tile.
-export function wallDirections(layout,destination){
+export function wallDirections(layout,destination,shortcuts=true){
   if(layout.survey)return cellarDirections(destination)
   const doors=new Map(),way=new Map([[destination,{steps:0}]])
   function link(a,b){
@@ -99,42 +161,82 @@ export function wallDirections(layout,destination){
     doors.get(a).push(b)
   }
   const seals=layout.curtain?.seals||[]
-  for(const {cell:a,other:b,gate} of [...layout.arches,...seals.filter(s=>s.open).map(s=>s.edge)]){
+  for(const {cell:a,other:b,gate} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
     if(gate&&!gate.open)continue
     link(a,b);link(b,a)
   }
+  const ward=layout.curtain||layout.avenuePlan
+  // The tree is built backwards. Only the west parapet can lead to the roof.
+  if(ward?.jump)link(ward.jump.to,ward.jump.from)
+  for(const {origin,landing} of ward?.mirrors||[]){
+    link(origin,landing);link(landing,origin)
+  }
+  for(const g of ward?.ladders||[])if(shortcuts&&g.open){
+    link(g.foot,g.trigger);link(g.trigger,g.foot)
+  }
+  const offsets=[[0,-7.6],[7.6,0],[0,7.6],[-7.6,0]],inward=offsets.slice().reverse()
   for(const [to,{steps}] of way){
     const visit=t=>{
-      if(!way.has(t)&&(!t.flood||t.flood.open)&&(!t.bridgeGate||t.bridgeGate.open))way.set(t,{to,steps:steps+1})
+      if(!way.has(t))way.set(t,{to,steps:steps+1})
     }
     for(const other of doors.get(to)||[])visit(other)
-    for(const [x,z] of [[0,-7.6],[7.6,0],[0,7.6],[-7.6,0]]){
+    // On equal paths, turn at the far end of the basins and pass the votive.
+    const court=layout.curtain&&(to.id===26||to.id===33)
+    for(const [x,z] of court?inward:offsets){
       const t=layout.at(to.x+x,to.z+z,to.h)
-      if(t?.id===to.id)visit(t)
+      if(t?.id===to.id&&(!t.log||shortcuts&&t.log.open))visit(t)
     }
   }
   return way
 }
 
-export function wallGuide(w,id){
-  const near=w.seals.find(s=>s.trigger.id===id&&!s.open)
-  if(near)return near.name+'背面有一道近门'
-  if([7,97].includes(id))return w.wind.open?'风喉已合　·　前方是半月息亭':'地面泛红时，躲进桥侧背风龛'
-  if([3,26].includes(id)&&!w.wind.open&&!w.cup.open&&!w.gate.open)return '正门解双锁　·　地下走沉桶窟'
-  if([8,108,109,110].includes(id))return w.gate.open?'穿门向北　·　凯旋大道':wallLock(w)||'双锁已解　·　到门前推开双翼'
-  if([3,26,91,92,93,100].includes(id))return w.gate.open?'内城大门已开':wallLock(w)||'向北回到内城大门'
-  if([187,322,438,460].includes(id))return '下行至沉桶窟，可从酒窖绕进内城'
-  if([218,219,220,221].includes(id))return w.wind.open?'南侧可折返，东行下到鸦灯炉':'风管前的绞柄能止住桥上风刃'
-  if([408,409,419].includes(id))return w.cup.open?'西南下行，沉血槽已露出石路':'登上杯座，转动金柄退去血潮'
-  if([371,413].includes(id))return w.cup.open?'沉血槽已通':'血槽挡路　·　去东北悬杯楼找转轴'
-  if(id===107)return w.cup.open?'咽门守卫撤去一人':'悬杯楼还在为咽门守卫输血'
-  if(id===283)return '南望可见来路　·　西侧岔口通往城墙'
-  if(id===303)return '沿北侧石阶登上内城外沿'
-  if(id===494)return '走到北侧垛口，俯看凯旋大道'
-  if(id===501||id===509)return '塔楼封路　·　墙体向内城延伸'
-  if(id===42)return '花园的残阶断在崖边'
-  if([450,464,473,478,479,480].includes(id))return w.hoist.open?'铁闸已升　·　北进猩红酒窖':'沉桶窟的配重牵着北面铁闸'
-  if([512,513].includes(id))return '西穿蜡坊，东绕血池，两路通往火室'
-  if([518,524,525,527].includes(id))return w.sluice.open?'北闸通往猩红酒窖深处':w.postern.open?'北引水廊尽头可提起沉闸':'先向火室东北上行，开运酒暗门'
-  if([531,532,533,534].includes(id))return '向西出暗门　·　沿大道南返可开城门'
+export function wallGuide(w,id,locked){
+  const ladder=w.ladders.find(g=>g.foot.id===id)
+  if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
+  const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)
+  if(tower){
+    if(id===tower.door)return tower.open?'门闩已开　·　可抵达'+tower.bolt:'门闩在'+tower.bolt+'一侧　·　南返镜廊'
+    return tower.open?'北门已通　·　镜门返回'+tower.returnName:'北门尚锁　·　镜门返回'+tower.returnName
+  }
+  if(id===5)return w.outer.open?'外城门已开　·　北进裂谷前院':'外城门紧闭　·　问问门边的藤乃'
+  if(id===85)return w.tree.open?'沿倒树向北穿过地裂':'北面地表塌陷　·　返回王家工坊上楼'
+  if(id===26)return w.tree.open?'南沿倒树回前院　·　东北进前厅':'老树伸向南岸　·　东北进领主前厅'
+  if(id===92)return w.clock.open?'西出正门，前往月弧中庭':'在门内卸下横闩　·　北侧通运桶暗门'
+  if(id===750)return w.royal.open?'东出正门，可从前院打开外城门':'东侧门闩通往裂谷前院'
+  if(id===43)return locked?'击败绯月方可进城　·　东侧通别殿':'北行进城　·　东侧通别殿'
+  if(id===56)return w.gate.open?'北进凯旋大道':'在金色门环前推开双翼'
+  return ({
+    0:'沿金线向北　·　穿过烛火祭坛',
+    1:'北穿断柱长廊　·　西门藏有刀谱与护甲',
+    3:'穿过盾阵向西转，前往军营地梯',
+    4:'向北穿过守夜祭坛　·　西门通往镜影秘仪',
+    9:'北进藏室，东上军营地梯',
+    12:'北侧阶梯通往军营门房',
+    84:'向东上到地面　·　门房南侧可存档',
+    18:'东出军营　·　西穿营房，沿墙根向北',
+    637:'北侧墙体破损，另一边透出炉火',
+    38:'穿过墙洞，进入王家工坊一楼',
+    754:'向东可到工坊正门　·　往北寻找上层楼梯',
+    765:'向东登楼　·　灯室可存档',
+    840:'向南上天台，寻找坍塌石坡',
+    22:'沿东侧碎石坡登上外城墙',
+    489:'向东越过城门楼',
+    491:'向东走到断口　·　下方是占星工坊天台',
+    495:'北进占星工坊　·　东侧可登外城东垛',
+    968:'向西下楼，穿过占星工坊',
+    894:'西侧窖口通往地下酒窖和工坊正门',
+    37:'北下酒窖去猩红酒窖　·　向西转北去工坊正门',
+    33:'西侧圣像可存档　·　北进绯月王座',
+    50:'向北沿西墙去烽台　·　南返王家工坊',
+    490:'北取雾隐　·　东侧镜门通往守风楼',
+    39:'西侧镜门通往余摆楼　·　北面是悬梯',
+    442:'沿池东侧向北，穿过封蜡廊',
+    443:'向北进双盏厅，南返占星工坊',
+    445:'向西可开工坊侧门　·　北下压榨坊，通猩红酒窖',
+    446:'沿坡向西，回到占星工坊正门',
+    449:'南面运桶侧门直通占星工坊',
+    520:'西行去猩红酒窖　·　东行去运酒暗门',
+    527:locked?'先击败绯月，再来提闸进入北窖':'北通猩红酒窖　·　南返守窖人炉边',
+    534:'暗门通往凯旋大道　·　南返守窖人炉边'
+  })[id]
 }

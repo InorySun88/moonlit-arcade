@@ -92,13 +92,14 @@ export function mirrorParty(scene,hero,blade){
     const body=hero.root,spread=cast.size===3?1.42:1.18
     let i=0
     for(const [id,actor] of cast){
-      const obj=actor.root,side=[-1,1,0][i++]
-      const move=sync||echo?.clones.includes(id),advance=move?sync?pose.feet?.forward||0:feet?.forward||0:0
-      obj.position.set(home+(side?side*spread:.57),(sync?body.position.y:move?lift:0)+.025*sin(t*2+i),
-        (side?1.26:.94)-(pov?.52:0)-advance*.94)
-      obj.rotation.set(0,sync?body.rotation.y:PI+side*.32+(move&&feet?.turn||0),0)
+      const slot=i++,row=Math.floor(slot/3),obj=actor.root,side=[-1,1,0][slot%3]
+      const synced=sync?.includes(id)
+      const move=synced||echo?.clones.includes(id),advance=move?synced?pose.feet?.forward||0:feet?.forward||0:0
+      obj.position.set(home+(side?side*(spread+row*.42):row?-.57:.57),(synced?body.position.y:move?lift:0)+.025*sin(t*2+i),
+        (side?1.26:.94)+row*.83-(pov?.52:0)-advance*.94)
+      obj.rotation.set(0,synced?body.rotation.y:PI+side*.32+(move&&feet?.turn||0),0)
       obj.scale.setScalar(.78)
-      if(!echo||move)actor.pose()
+      if(move||!echo&&!sync)actor.pose()
     }
     if(arm!==original)blade.equip(original,clip.tint||0xba94ff)
   }

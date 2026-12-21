@@ -1,0 +1,14 @@
+[
+  {"round":1,"mode":"before","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":1080,"height":648,"mountMs":95.2,"rooms":110,"worst":68,"median":3.11875,"p95":3.58125,"max":3.75},
+  {"round":2,"mode":"before","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":1080,"height":648,"mountMs":81.8,"rooms":110,"worst":94,"median":2.53125,"p95":2.775,"max":2.88125},
+  {"round":3,"mode":"before","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":1080,"height":648,"mountMs":90,"rooms":110,"worst":0,"median":2.6,"p95":2.93125,"max":3.01875},
+  {"round":1,"mode":"after","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":1080,"height":648,"mountMs":137.7,"rooms":110,"worst":19,"median":2.80625,"p95":3.20625,"max":3.4375},
+  {"round":2,"mode":"after","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":1080,"height":648,"mountMs":139.7,"rooms":110,"worst":58,"median":2.80625,"p95":3.2,"max":3.40625},
+  {"round":3,"mode":"after","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":1080,"height":648,"mountMs":142.3,"rooms":110,"worst":57,"median":2.9375,"p95":3.30625,"max":3.48125},
+  {"round":1,"mode":"before","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":390,"height":844,"mountMs":81,"rooms":110,"worst":0,"median":1.9625,"p95":2.09375,"max":2.31875},
+  {"round":2,"mode":"before","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":390,"height":844,"mountMs":86.5,"rooms":110,"worst":1,"median":2.0125,"p95":2.21875,"max":2.53125},
+  {"round":3,"mode":"before","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":390,"height":844,"mountMs":86.9,"rooms":110,"worst":1,"median":2.275,"p95":2.50625,"max":2.85625},
+  {"round":1,"mode":"after","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":390,"height":844,"mountMs":134,"rooms":110,"worst":59,"median":2.11875,"p95":2.4,"max":2.59375},
+  {"round":2,"mode":"after","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":390,"height":844,"mountMs":150.1,"rooms":110,"worst":57,"median":2.41875,"p95":2.7375,"max":2.85625},
+  {"round":3,"mode":"after","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)","width":390,"height":844,"mountMs":140.6,"rooms":110,"worst":19,"median":2.5,"p95":2.7375,"max":3.05625}
+]

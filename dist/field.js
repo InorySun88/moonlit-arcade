@@ -1,9 +1,10 @@
 import * as T from './vendor/three.js'
 import {PI,V,sin,cos,fade} from './geometry.js'
 import {createFoe} from './foes.js'
-import {G,isLord,enemyId} from './rpg.js'
+import {isLord,enemyId} from './rpg.js'
 import {contact} from './magic.js'
 import {outerChestSpot} from './outer-chests.js'
+import {outerChestViews} from './outer-chest-view.js'
 
 export function fieldEvents(scene,trip,kit,tex){
   let map=trip.map
@@ -22,14 +23,17 @@ export function fieldEvents(scene,trip,kit,tex){
   const block=(node,m,x,y,z,w,h,d)=>part(node,new T.BoxGeometry(w,h,d),m,x,y,z)
   block(box,wood,0,.221,0,.982,.427,.561)
   block(box,warm,0,.447,0,.941,.021,.559)
-  for(const y of [.052,.39])block(box,precious,0,y,0,1.01,.056,.584)
+  // These shapes belong to this prop; each fitting keeps its own mesh and transform.
+  const rim=new T.BoxGeometry(1.01,.056,.584)
+  for(const y of [.052,.39])part(box,rim,precious,0,y,0)
   cover.position.set(0,.444,-.282)
-  const lid=(x,width,r,m)=>part(cover,new T.CylinderGeometry(r,r,width,20,1,false,-PI*.5,PI).rotateZ(PI/2).rotateX(-PI/2),m,x,0,.282)
-  lid(0,.981,.282,wood)
+  const arch=(width,r)=>new T.CylinderGeometry(r,r,width,20,1,false,-PI*.5,PI).rotateZ(PI/2).rotateX(-PI/2)
+  part(cover,arch(.981,.282),wood,0,0,.282)
+  const band=arch(.058,.294),strap=new T.BoxGeometry(.058,.371,.585),stud=new T.SphereGeometry(.014,8,6)
   for(const s of [-1,1])for(const d of [.276,.462]){
-    lid(d*s,.058,.294,precious)
-    block(box,precious,d*s,.207,0,.058,.371,.585)
-    for(const y of [.109,.332])part(box,new T.SphereGeometry(.014,8,6),warm,d*s,y,.294)
+    part(cover,band,precious,d*s,0,.282)
+    part(box,strap,precious,d*s,.207,0)
+    for(const y of [.109,.332])part(box,stud,warm,d*s,y,.294)
   }
   block(box,precious,0,.35,.304,.147,.197,.061)
   part(box,new T.OctahedronGeometry(.058),warm,0,.357,.342)
@@ -37,9 +41,16 @@ export function fieldEvents(scene,trip,kit,tex){
   part(token,new T.TorusGeometry(.134,.006,5,30),precious,0,0,0)
   const beam=new T.PointLight(0xffac42,1,3.67,1.6)
   gifts.add(beam)
-  let lord=null,sentry=null,previous=null,opened=false,hideAt=0,placement=V()
+  const outer=outerChestViews(scene,box)
+  let lord=null,champion=null,shownLesson=null,previous=null,opened=false,hideAt=0,placement=V()
   let revision=-1,checkTime=0,reason='',chest=false
   const findSpot=(tile,player,yaw)=>{
+    const stand=tile.chapelStand||tile.clockStand
+    if(stand){
+      placement.copy(stand)
+      box.rotation.y=stand.yaw||0
+      return
+    }
     if(map.area.id===0){
       const spot=outerChestSpot(map,tile)
       if(spot){
@@ -58,40 +69,43 @@ export function fieldEvents(scene,trip,kit,tex){
     }
     placement.set(tile.x,tile.h,tile.z)
   }
-  // A living guard foreshadows its post; occupying the same tile is not contact.
-  // Keep only one nearby actor mounted. Adjacent rooms behind solid walls are excluded.
-  function lookout(tile){
-    if(trip.guardPost===tile)return tile
-    const zones=new Set([tile.zone])
-    for(const edge of map.arches){
-      if(edge.cell===tile)zones.add(edge.other.zone)
-      if(edge.other===tile)zones.add(edge.cell.zone)
-    }
-    for(const zone of zones){
-      const p=trip.patrol(map.area.id,zone)
-      if(!p||Math.hypot(p.x-tile.x,p.z-tile.z)>16)continue
-      if(!map.clear((p.x+tile.x)*.5,(p.z+tile.z)*.5,.2,1.29,tile.h))continue
-      return p
+  // Ordinary posts remain invisible. The opted-in Candle Altar lesson below
+  // is a single authored exception, not a marker for patrols in general.
+  function nearbyChampion(tile){
+    if(trip.guardPost===tile&&tile.zone.champion)return tile
+    for(const post of map.bossSites||[]){
+      if(!post.zone.champion||Math.hypot(post.x-tile.x,post.z-tile.z)>16||trip.clearedBoss(post))continue
+      if(post.zone!==tile.zone&&!map.arches.some(e=>e.cell===tile&&e.other.zone===post.zone||
+        e.other===tile&&e.cell.zone===post.zone))continue
+      if(map.clear((post.x+tile.x)*.5,(post.z+tile.z)*.5,.2,1.29,tile.h))return post
     }
   }
+  // The arena owns a different actor. Release the consumed field-only model
+  // before creating it; an opt-out also releases, but a map tour only hides it.
+  function retireLesson(){
+    if(!shownLesson||trip.lessonPost)return
+    lord?.release();lord=shownLesson=previous=null;gifts.visible=false
+  }
   function update(view,t,player,yaw){
+    retireLesson()
     map=trip.map
     const active=view==='walk'
-    for(const g of map.batteries)g.cleared=!!trip.state.worldState?.receipts?.[g.formation.id]
     const tile=map.at(player.x,player.z,player.y)
     if(!trip.active||!active||!tile||tile.tower){
-      gifts.visible=false
+      outer.hide();gifts.visible=false
       previous=null
       if(lord)lord.root.visible=false
       return
     }
+    outer.update(map,tile,player,trip)
     const room=trip.current()
-    if(tile!==previous||trip.guardPost===tile&&sentry!==tile){
-      previous=tile
-      const isBoss=isLord(room)
+    const post=trip.lessonPost,lesson=post&&(tile.id===0||tile===post)?post:null
+    if(tile!==previous||lesson!==shownLesson||tile.zone.champion&&trip.guardPost===tile&&champion!==tile){
+      previous=tile;shownLesson=lesson
+      const isBoss=isLord(room)&&!trip.clearedBoss(tile)
       const loot=trip.prompt()==='开启宝箱'
-      sentry=!isBoss&&!loot&&lookout(tile)
-      const id=isBoss?enemyId(room):sentry?G.court.patrolId(map.area.id,sentry.id,sentry.cell):null
+      champion=!isLord(room)&&!loot&&nearbyChampion(tile)
+      const id=isBoss?enemyId(room):lesson?trip.sentryId(lesson):champion?champion.zone.champion.id:null
       if(lord&&lord.id!==id){
         lord.release();lord=null
       }
@@ -105,23 +119,22 @@ export function fieldEvents(scene,trip,kit,tex){
         const f=tile.zone.focus
         if(lord.lordScale)placement.set(f.x+.43,tile.h,f.z+(map.area.id ? .64:2.87))
         else placement.set(f.x+(map.area.id ? .33 : 1.28),tile.h,f.z+(map.area.id ? -1.62 : 2.68))
-      }else if(sentry){
-        placement.set(sentry.x,sentry.h,sentry.z)
+      }else if(champion){
+        placement.set(champion.x,champion.h,champion.z)
       }
       opened=false;hideAt=0;revision=-1
     }
-    if(revision!==trip.revision||lord&&t>=checkTime){
+    if(revision!==trip.revision||isLord(room)&&t>=checkTime){
       revision=trip.revision;checkTime=t+1
       chest=!lord&&trip.prompt()==='开启宝箱'
-      reason=lord&&!sentry?trip.bossReason():''
-      if(lord&&!sentry){
+      reason=isLord(room)?trip.bossReason():''
+      if(isLord(room)){
         const text=document.querySelector('#journey .guide')
-        if(text&&!trip.error)text.textContent=reason
+        if(text&&!trip.error&&(reason||text.textContent.startsWith('重生还需')))text.textContent=reason
         const challenge=document.querySelector('#journey [data-act="interact"]')
-        if(challenge)challenge.hidden=!!reason
+        if(challenge)challenge.hidden=!!reason||!trip.prompt()
       }
     }
-    // Cutting a battery cable can expose a previously rolled chest on this tile.
     if(chest&&!opened){
       findSpot(tile,player,yaw)
       opened=true
@@ -134,7 +147,7 @@ export function fieldEvents(scene,trip,kit,tex){
     gifts.visible=!!visible
     if(lord)lord.root.visible=!!visible
     if(!visible)return
-    const guard=sentry&&trip.guardPose(sentry,t)
+    const guard=lesson?trip.guardPose(lesson):champion&&trip.guardPose(champion)
     if(guard)placement.set(guard.x,guard.y,guard.z)
     gifts.position.copy(placement)
     shade.position.set(0,.017,0)
@@ -142,7 +155,7 @@ export function fieldEvents(scene,trip,kit,tex){
     box.visible=token.visible=!!(!lord)
     if(lord){
       lord.root.position.copy(placement)
-      if(lord.style?.flying)lord.root.position.y+=.161+.063*sin(2*t)
+      if(lord.style?.flying)lord.root.position.y+=.161+(guard?0:.063*sin(2*t))
       lord.root.rotation.y=guard?guard.yaw:Math.atan2(player.x-placement.x,player.z-placement.z)
       lord.pose(t)
       const scale=lord.lordScale||1
@@ -158,6 +171,7 @@ export function fieldEvents(scene,trip,kit,tex){
       beam.intensity=.39+.085*sin(t*2.14)+1.17*sin(opening*PI)
       box.scale.setScalar(hideAt?1-fade(t-hideAt,1.51,1.91):1)
     }
+    if(lesson)return lord
   }
   // Allow old saves inside a new footprint to move outward. The footprint vanishes on defeat.
   const giant=()=>lord?.lordScale&&lord.root.visible&&map===trip.map
@@ -174,5 +188,5 @@ export function fieldEvents(scene,trip,kit,tex){
     return fade(facing,.58,.94)*Math.max(0,.068+gaze-fov*PI/720)
   }
   gifts.visible=false
-  return {update,blocks,tilt}
+  return {update,retireLesson,blocks,tilt}
 }

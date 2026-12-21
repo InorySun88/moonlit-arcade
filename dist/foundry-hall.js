@@ -8,6 +8,9 @@ const sides=[-1,1],q=PI/2,bay=7.6,X=i=>380+i*bay,Z=j=>-942.4-j*bay
 const iron=0x393143,bronze=0xa46035,gold=0xf5ba69,ash=0x747b97,silver=0xc3d1e3,coal=0x424861
 const fire=new T.Color(4.8,.92,.085),ember=new T.Color(1.21,.19,.022),ice=new T.Color(.42,1.31,2.54)
 const hall=t=>t?.zone.kind==='hall'&&!t.step
+// A sightline through the open doors can span 39 bays. Include half a
+// floor strip (up to 7.5 bays) because distances use the instance centre.
+export const shellRange=366
 
 // The two dies have separate cheek plates. Looking up between them exposes
 // the cast inner skin and the lifting beams above the crown.
@@ -156,17 +159,48 @@ function envelope({layout,kit,put,m,box,cube,plane}){
     // Room 34 crosses over the last two bays of the hall.
     const bridge=nx&&Math.abs(t.i)===6&&t.j>=15
     const top=bridge?26.88:62
-    p(cube,m.stone,0,(bottom+top)/2,0,7.61,top-bottom,.72,ash,0,0,0,192)
-    if(bridge)p(cube,m.stone,0,50.44,0,7.61,23.12,.72,ash,0,0,0,192)
+    p(cube,m.stone,0,(bottom+top)/2,0,7.61,top-bottom,.72,ash,0,0,0,shellRange)
+    if(bridge)p(cube,m.stone,0,50.44,0,7.61,23.12,.72,ash,0,0,0,shellRange)
     p(cube,m.edge,0,12.49,.17,bay,.89,1.24,silver,0,0,0,156)
     p(cube,m.bronze,0,12.12,.72,bay,.22,.21,bronze,0,0,0,154)
     if(!bottom){
       p(kit.ogive,m.bronze,0,.34,.41,2.64,10.93,.14,iron)
       p(kit.archivolt,m.edge,0,.34,.69,2.69,10.93,.28,silver)
       p(kit.giltRib,m.bronze,0,.34,.79,2.7,10.93,.12,gold)
-      p(kit.trefoil,m.glow,0,.34,.55,2.7,10.93,.11,ember)
-      p(kit.crownMark,m.bronze,0,2.4,.57,1.97,4.19,.17,gold)
+      const panel=Math.abs(t.i+3*t.j)%4
+      if(panel===0){
+        p(kit.trefoil,m.glow,0,.34,.55,2.7,10.93,.11,ember)
+        p(kit.crownMark,m.bronze,0,2.4,.57,1.97,4.19,.17,gold)
+      }else if(panel===2){
+        p(kit.pennon,m.plain,0,1.45,.48,1.86,6.9,.49,0x87172b)
+        p(cube,m.bronze,0,8.41,.47,4.24,.13,.13,gold)
+        p(kit.sun,m.bronze,0,5.48,.56,1.21,1.75,.48,gold)
+      }else{
+        p(kit.ogive,panel===3?m.ruby:m.glass,0,.44,.46,2.38,10.21,.041,silver)
+        p(kit.tracery,m.bronze,0,.44,.568,2.39,10.23,.088,bronze)
+        p(kit.trefoil,m.glow,0,.44,.51,2.38,10.22,.045,panel===3?ember:ice)
+      }
     }
+    // The reverse of the bell chamber is visible at eye level on the upper
+    // walks. Leave both of the shoulder-bridge mouths open all the way up.
+    const back=front(put,x,0,z,r+PI)
+    const foot=bridge?39.15:28.16,span=54.62-foot
+    const bayNo=Math.abs(t.i*5+t.j*7)
+    back(cube,m.edge,0,foot-.14,.317,bay,.445,.532,coal,0,0,0,279)
+    back(kit.ogive,bayNo%4===0?m.ruby:m.glass,0,foot,.42,2.64,span,.07,silver,0,0,0,277)
+    back(kit.tracery,m.bronze,0,foot,.49,2.65,span,.14,bronze,0,0,0,209)
+    back(kit.archivolt,m.edge,0,foot,.633,2.76,span,.29,silver,0,0,0,276)
+    back(kit.giltRib,m.bronze,0,foot,.68,2.77,span,.118,gold,0,0,0,219)
+    back(kit.clusteredPier,m.edge,3.46,foot,.46,.371,62.15-foot,.391,silver,0,0,0,269)
+    back(cube,m.edge,0,56.36,.66,bay,.69,1.26,silver,0,0,0,302)
+    back(cube,m.bronze,0,55.92,.68,bay,.21,1.28,bronze,0,0,0,283)
+    if(bayNo%3===0){
+      back(kit.pennon,m.plain,0,foot+2.76,.524,1.42,span-7,.52,0x711c36,0,0,0,182)
+      back(kit.crownMark,m.bronze,0,foot+span*.52,.593,1.06,2.49,.38,gold,0,0,0,181)
+    }
+    back(kit.escutcheon,m.bronze,0,56.19,.51,1.21,4.98,.33,bronze,0,0,0,265)
+    back(kit.star,m.glow,0,59.27,.59,.39,1.23,.13,bayNo%2?ice:ember,0,0,0,219)
+    if(bayNo%2===0)back(kit.pinnacle,m.edge,3.46,61.76,.27,1.27,8.49,1.33,silver,0,0,0,302)
     if(bridge)continue
     const y=14.3,h=28.1
     p(kit.ogive,m.glass,0,y,.45,2.93,h,.18,silver,0,0,0,188)
@@ -176,7 +210,7 @@ function envelope({layout,kit,put,m,box,cube,plane}){
     p(kit.clusteredPier,m.edge,3.78,0,.18,.54,45,.54,silver,0,0,0,170)
   }
   // Top of the internal stair opening where the step and floor share an id.
-  box(380,34.5,Z(16.5),bay,55,.72,m.stone,ash,0,190)
+  box(380,34.5,Z(16.5),bay,55,.72,m.stone,ash,0,shellRange)
   put(kit.archivolt,m.edge,380,0,Z(16.5)+.91,3.52,7.36,1.32,silver,0,0,0,144)
   put(kit.giltRib,m.bronze,380,0,Z(16.5)+.98,3.55,7.36,.18,gold,0,0,0,134)
   put(kit.ratchet,m.bronze,380,9.27,Z(16.5)+.67,4.23,4.23,3.15,gold,0,0,0,129)
@@ -226,7 +260,7 @@ function floor({layout,kit,m,box,put,plane,ring,disc,drum,cube,lanterns,flame}){
     if(!hall(t))continue
     const {x,z,i,j}=t
     box(x,-.46,z,bay,.9,bay,m.stone,coal,0,185)
-    put(plane,m.floor,x,0,z,bay,bay,1,Math.abs(i)<3?0x9cadc5:0x8491a7,0,-q,0,185)
+    put(plane,m.floor,x,0,z,bay,bay,1,Math.abs(i)<3?0x9cadc5:0x8491a7,0,-q,0,shellRange)
     if(!i&&(j<=5||j>13)||Math.abs(i)===4){
       for(const d of sides){
         box(x+d*1.72,.007,z,.36,.022,bay,m.bronze,iron,0,107)

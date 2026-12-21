@@ -1,0 +1,126 @@
+月蚀迷城 · 08 王族墓穴
+ImageGen 五视图绘制说明
+
+每间房单独出一张原画，按编号存为 views/0.webp 至 views/111.webp。下文汇总通用画面要求和逐室题材，保留原稿的英文提示关键词。不同批次的用词和画幅有调整。
+
+High detail landscape gothic fantasy game environment modeling sheet, Moon Eclipse Royal Catacombs. Exactly five orthographic views of one original room. Left half one large roofless strict overhead plan, north up. Right half four straight-on interior wall elevations arranged 2 by 2 north, east, south, west. Small gold serif labels, antique brass borders on a midnight blue ground. No people or perspective.
+
+Finely textured painterly 3D render, cold blue grey Gothic groin vaults, fluted piers, obsidian stepped plinths, glowing mint crystals, pairs of amber votives, gilded crown heraldry, gold edged processional carpet with a star medallion, ornate arched wall shrines and richly crafted funerary objects consistent across projections. Use realistic object scale, clusters of related objects and clear walkable lanes. Wine red runners in the funerary halls, dark teal or blue-green waterways and midnight blue at the quay.
+
+Interpret the room title and focal objects in each entry. Plan footprint is a union of inclusive rectangles [west,south,east,north]. Each cell measures 7.6 metres. Use the actual entrances and stair landings. Adjacent crown or ferry spaces are broadly open. Do not seal the open quay. Follow the listed wall subjects when there is a solid wall.
+
+坐标数据取自 dist/crypt-plan.js。游戏内的精确房形、门、闸、敞廊和楼梯见 views/survey.js 中的 footprint、doors、open、stairs。各面的文字为造型方向。实景保留真实门位与敞开的边界，墙龛位置以 shrines 和 shelves 为准。最后采用的器物和摆位见 objects。图册对原画和实景分栏展示。
+
+编号与房名  |  主题或主器物  |  北 / 东 / 南 / 西
+000 守陵道南门  |  processional spears and crown  |  crown / spear / spear / urn
+001 水脉东门  |  water gates and oars  |  oar / fish / lamp / seal
+002 七代王陵  |  seven royal sarcophagi  |  tomb / crown / book / tomb
+003 执戟前庭  |  halberd guards  |  spear / shield / spear / shield
+004 王后左列  |  queen memorials  |  urn / crown / lamp / book
+005 王子右列  |  prince shields  |  spear / crown / shield / lamp
+006 倒悬王椁  |  inverted suspended royal coffin  |  chain / crown / chain / tomb
+007 桩腹阶  |  chains and stairs  |  chain / gear / spear / gear
+008 执幡廊  |  drape,drape,beacon  |  banner / book / banner / lamp
+009 殉葬回廊  |  niche,hearse,niche,tomb,tomb  |  tomb / lamp / urn / tomb
+010 陪剑龛  |  trophies,niche,trophies  |  spear / shield / spear / urn
+011 净骨甬道  |  tomb,beacon,tomb  |  urn / fish / lamp / urn
+012 覆面人墓  |  effigy,tomb,drape  |  shield / tomb / shield / banner
+013 青瓷祭坑  |  niche,niche,scales  |  urn / urn / fish / lamp
+014 赐酒台  |  regalia,scrolls,niche  |  urn / crown / book / urn
+015 断刃殿  |  trophies,effigy,trophies,beacon  |  spear / tomb / spear / chain
+016 帛画墓室  |  drape,tomb,drape  |  banner / book / tomb / banner
+017 银甲列室  |  effigy,effigy,effigy,trophies  |  shield / spear / shield / spear
+018 锁骨门  |  niche,trophies  |  chain / spear / seal / chain
+019 殉马长坑  |  charger,charger,hearse,charger,hearse  |  shield / oar / spear / tomb
+020 西龛断索台  |  windlass,scales,windlass  |  chain / gear / chain / shield
+021 绞盘前室  |  windlass,hearse  |  gear / chain / lamp / gear
+022 铁链铸床  |  press,ingots,windlass  |  gear / spear / chain / gear
+023 冷却庭  |  paddle,aqueduct,ingots  |  fish / gear / urn / fish
+024 铅锭库  |  ingots,ingots,scales,ingots,hearse  |  seal / gear / chain / seal
+025 镀金砧  |  press,regalia  |  crown / gear / spear / lamp
+026 王印模房  |  regalia,press,scrolls  |  seal / crown / book / gear
+027 押运窄桥  |  hearse,beacon  |  spear / banner / shield / gear
+028 送灯东门  |  beacon,beacon  |  lamp / banner / lamp / fish
+029 放灯池  |  aqueduct,beacon,beacon,paddle  |  fish / lamp / fish / urn
+030 东井上沿  |  windlass,beacon  |  chain / fish / gear / lamp
+031 量水台  |  scales,paddle,scrolls  |  seal / fish / book / gear
+032 倒影窗  |  drape,beacon  |  lamp / banner / fish / banner
+033 灯芯地窖  |  beacon,scales,niche  |  lamp / urn / lamp / gear
+034 断桥遗石  |  quarry,windlass,ingots  |  tomb / chain / gear / lamp
+035 西北凿光室  |  quarry,beacon  |  lamp / crown / book / lamp
+036 钉冠密室  |  regalia,trophies,press  |  crown / spear / gear / seal
+037 安魂歌席  |  lyre,pipes,drape,lyre  |  pipes / book / pipes / banner
+038 风箱壁道  |  windlass,pipes,pipes  |  gear / pipes / gear / chain
+039 骨笛长室  |  pipes,pipes,lyre,pipes  |  pipes / urn / pipes / pipes
+040 葬仪看台  |  drape,scrolls,beacon,beacon  |  banner / book / lamp / banner
+041 三重拱桥  |  effigy,effigy  |  shield / crown / spear / banner
+042 丧冠祭坛  |  regalia,drape,beacon,beacon,effigy  |  crown / banner / lamp / crown
+043 唱名房  |  scrolls,lyre,niche  |  book / pipes / book / urn
+044 封嗓堂  |  pipes,drape,pipes,kettle,lyre  |  pipes / chain / seal / pipes
+045 落灰阁  |  niche,beacon,tomb  |  urn / tomb / lamp / book
+046 金页夹室  |  scrolls,drape,scrolls  |  book / seal / banner / book
+047 回声拱脚  |  lyre,beacon,pipes  |  pipes / lamp / gear / pipes
+048 祭鼓坪  |  kettle,kettle,kettle,beacon  |  seal / pipes / seal / banner
+049 折阶龛  |  niche,beacon,drape  |  lamp / book / urn / banner
+050 铆钉井  |  pin,windlass,ingots  |  gear / chain / gear / seal
+051 主塔地桩  |  pin,pin,pin,pin,effigy,effigy  |  chain / shield / seal / gear
+052 铁箍地道  |  paddle,windlass  |  gear / shield / chain / gear
+053 王骨涵洞  |  tomb,niche,tomb  |  tomb / urn / fish / tomb
+054 十字桩座  |  pin,pin,windlass,beacon  |  seal / chain / spear / gear
+055 西承台  |  windlass,pin,scrolls  |  gear / banner / book / chain
+056 灌铅室  |  furnace,ingots,press  |  urn / gear / seal / lamp
+057 熄炉间  |  furnace,ingots,furnace  |  gear / lamp / gear / urn
+058 托梁堂  |  pin,pin,windlass,scales  |  chain / gear / shield / chain
+059 暗梁斜廊  |  hearse,beacon  |  lamp / chain / banner / gear
+060 引钎工场  |  press,windlass,ingots  |  spear / gear / chain / spear
+061 地钉库  |  pin,ingots,ingots  |  spear / seal / gear / spear
+062 陪葬车场  |  hearse,charger,hearse,hearse,charger  |  shield / tomb / gear / banner
+063 断辕坡  |  hearse,paddle  |  gear / spear / shield / tomb
+064 缚舟门  |  anchor release mechanism, huge hanging mooring chains with a rusted anchor between paired capstans  |  chain / oar / gear / chain
+065 玄武渠  |  tortoise-shell brass sluice over a narrow jade channel, two cast bronze fish spouts  |  fish / shield / fish / lamp
+066 滴水堂  |  gothic dripping cistern with four stepped brass bowls under hanging crystal droplets  |  fish / urn / lamp / fish
+067 殓衣槽  |  pairs of long pale funeral shrouds suspended over blue black stone washing troughs  |  banner / urn / fish / banner
+068 东井中层  |  open light well with suspended giant luminous pendant seen through an arcade, brass water gauges  |  lamp / chain / fish / seal
+069 卷索踏板  |  treadle crank, wheel rim and spools wrapped with oxblood ropes  |  chain / gear / oar / gear
+070 逆流阶口  |  rising stair landing next to a terraced cascade of glowing blue water  |  fish / lamp / oar / fish
+071 浸油瓮  |  deep blue and amber oil amphorae on shelves and one huge stoppered urn in chains  |  urn / lamp / seal / urn
+072 石闸背面  |  complicated rear of a sluice gate, bronze gear wheels, hanging iron counterweights  |  gear / fish / chain / shield
+073 哭泉暗沟  |  carved weeping face on a fountain, falling tears, water runnels flanked with mossy slabs  |  fish / tomb / urn / fish
+074 东渡阶口  |  two golden banks of upright oars, steep staircase and hanging boat lanterns  |  oar / lamp / fish / oar
+075 舟楫库  |  inverted boat ribs, horizontal polished oars and boat on a wooden trestle  |  oar / gear / oar / chain
+076 招魂幡台  |  tall forked soul summoning standards, vermilion and ivory ribbon tails around a floating lamp  |  banner / lamp / banner / urn
+077 锚链岸  |  heavy anchor chain along a stone quay with bollards and double-headed gilded anchor  |  chain / gear / oar / lamp
+078 冥河渡口  |  vast black river open to south and a majestic golden roofed funeral barge with high recurved ends in front of an arcaded wall, quay with glowing beacons  |  oar / crown / lamp / fish
+079 送灵栈桥  |  lantern-lit stone pier by a still black underground river, piles of flat oars and coiled golden mooring cables  |  lamp / oar / banner / oar
+080 崩桩深坑  |  cracked and fallen gold-banded stone tower supports and sealed lead crates in a collapsed pit  |  chain / tomb / gear / spear
+081 残碑河床  |  broken archaic upright stelae in a dry riverbed with carved gold reliefs on dark slabs  |  book / tomb / seal / tomb
+082 枯骨洪沟  |  ossuary caskets and a dry flood channel with shelves of crossed pale bone relics  |  tomb / fish / tomb / urn
+083 回砂池  |  waterwheel and stepped settling pools with a spiral sand sieve  |  fish / gear / fish / seal
+084 磨骨碾  |  large twin millstones, thick crank and a bronze wheel for grinding bone ash  |  gear / urn / gear / tomb
+085 空椁地穴  |  open empty basalt sarcophagi with angled displaced lids, ivory cloth and chains  |  tomb / lamp / crown / tomb
+086 杖头龛  |  sun tipped ceremonial scepters in paired alcoves with faceted emerald tops  |  crown / spear / seal / urn
+087 碎玉泉  |  broken jade fountain with angular glowing green fragments and falling water  |  fish / seal / lamp / fish
+088 陶灯窟  |  hundreds of grouped terra-cotta oil lamps on stepped clay shelves, amber light  |  lamp / urn / lamp / urn
+089 埋灯场  |  cluster of leaning unlit burial lantern poles rooted in silt and rubble  |  lamp / tomb / urn / lamp
+090 墓志孤岛  |  isolated epitaph stela on concentric black platforms with candles and two open scrolls  |  book / seal / tomb / book
+091 铜篆碑林  |  forest of aged lapis tablets with gold inlaid seal script and individual brass caps  |  seal / tomb / book / seal
+092 御玺底座  |  imposing square imperial seal pedestal with a raised knob, two ranks of seals  |  seal / crown / gear / book
+093 银泥沼床  |  pewter settling vats and wheel, silver sediment in stone channels  |  fish / gear / seal / fish
+094 沉棺最下层  |  half sunken chained coffins on tomb rafts, central walkable battle promenade  |  tomb / chain / tomb / crown
+095 伏河桥  |  arched subterranean bridge with side channels running past low carved railings  |  lamp / fish / shield / oar
+096 井底西台  |  western maintenance gantry, bronze windlass and coiled rope next to the deep well  |  gear / lamp / chain / fish
+097 井底北岸  |  stone shore of the well fringed by long upright oars, worn stone tablets and a gauge  |  oar / tomb / fish / book
+098 沉灯井底  |  monumental floating mint teardrop crystal in a bottomless well shaft over a battered wreck  |  lamp / fish / lamp / oar
+099 铜鱼泄口  |  three gilded fish mouths with blue water streaming down into copper spillways  |  fish / gear / fish / chain
+100 流骨沙洲  |  bone-coloured sandbars and exposed wreck timbers, a hidden brass chest  |  urn / fish / tomb / oar
+101 翻舟石滩  |  several long capsized blue skiffs on slate rocks, upturned keel, wood ribs  |  oar / shield / chain / oar
+102 破橹厅  |  broken oar gallery, splintered paddles in crossed pairs over a stripped boat rib cage  |  oar / spear / gear / oar
+103 暗渡灯塔  |  four clustered beacon towers with amber glass set into black and gold openwork cages  |  lamp / oar / lamp / banner
+104 拖舟暗道  |  long tow path with a harness, mooring rings, bright oxblood towropes and capstans  |  chain / oar / lamp / chain
+105 绞缆船坞  |  shipyard winch framed by a suspended dock chain, broad-hull black boat, brass ratchet wheel  |  gear / oar / chain / gear
+106 地底宝冠库  |  royal crowns with red stones on graduated plinths and empty suits of ceremonial armor, flanking a casket  |  crown / shield / seal / crown
+107 石衣密道  |  secret processional passage of stone cloaks and heavy hanging grey velvet with hidden passages  |  banner / tomb / book / urn
+108 王名禁室  |  forbidden royal genealogy archive of narrow bronze name plaques, pinned open scrolls, crossed sealing chains  |  book / seal / chain / book
+109 掩面王座  |  masked throne with giant ridged blank face under a crown between silver guardian statues  |  crown / shield / banner / crown
+110 黑水下廊  |  long narrow blackwater corridor with gold edged central drain and antique aqueducts  |  fish / lamp / tomb / fish
+111 空王墓  |  empty royal grave with an enormous open and empty black stone coffin under a floating hollow crown, solitary glowing altar and symmetrical silent stone guardians  |  tomb / crown / lamp / tomb

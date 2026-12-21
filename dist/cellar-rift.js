@@ -18,17 +18,19 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},
   const {actor,finish}=mechanisms({scene,moving,place})
   const {angle,width:w,length,gate}=run
   const h=run.a.h,half=length*.5,reach=half*.83,top=Math.min(23,half*.83)
-  // The trigger is on the north winch landing, one and a half bays
-  // from the pivot. The leaves seat before a sprint can reach the bridge.
-  const seconds=1.56
+  // The handle now stands on the pivot bay, one half-bay before the span.
+  const seconds=.51
   const lift=t=>1.29*(1-fade(t,0,1))
   const n=Math.ceil(half/1.13),crossings=[0,11.28,17.04,half]
   const planks=[new T.Color(.281,.062,.028),new T.Color(.39,.103,.034)]
   const grain=new T.Color(.142,.026,.014),rand=random(541)
+  const deck=new Map(),rotate=(mat,t)=>mat.makeRotationX(-lift(t))
   for(const end of [0,1]){
     const yaw=angle+end*PI,x=run.x+end*length*run.dx,z=run.z+end*length*run.dz
     const q=front(put,x,h,z,yaw)
-    const leaf=actor('断层吊桥',x,h,z,yaw,gate,310,seconds,(mat,t)=>mat.makeRotationX(-lift(t)))
+    // The two leaves have the same ironwork but individually cut oak grain.
+    const leaf=actor('断层吊桥',x,h,z,yaw,gate,310,seconds,rotate,deck)
+    const cuts=actor('吊桥木纹',x,h,z,yaw,gate,310,seconds,rotate)
     for(let j=0;j<n;j++){
       const p=half*(j+.5)/n
       leaf(cube,m.plain,0,-.147,p,w,.294,half/n-.022,planks[j%2])
@@ -41,7 +43,7 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},
           const wave=.061*Math.exp(-d*d*132)*sin(line*6)+.016*sin(x*16+line*5)
           return [x,.003,line+wave+s*.021*sin(t*PI)]
         })
-        leaf(cut,m.plain,0,0,p,w,1,half/n*.81,grain)
+        cuts(cut,m.plain,0,0,p,w,1,half/n*.81,grain)
       }
       if(j%3===0)leaf(cube,m.bronze,0,-.49,p,w,.45,.32,coal)
     }
@@ -69,6 +71,15 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},
       leaf(drum,m.plain,0,.092,p,r*.91,.018,r*.91,claret)
       leaf(ring,m.glow,0,.104,p,r*.846,r*.846,.45,copper,0,0,PI/2)
       if(!j){
+        // The inlays fold down with the deck. Keep them below the jewel.
+        for(let k=0;k<32;k++){
+          const a=k*tau/32
+          leaf(cube,m.bronze,1.557*sin(a),.116,p+1.557*cos(a),.041,.025,k%4?.146:.286,brass,0,a)
+        }
+        for(const s of sides){
+          leaf(kit.vineCrest,m.bronze,0,.102,p+2.402*s,.741,1.714,.046,brass,0,s===1?PI:0,-PI/2)
+          for(const t of sides)leaf(kit.star,m.bronze,2.334*s,.104,p+1.358*t,.256,.471,.093,brass,0,0,-PI/2)
+        }
         leaf(kit.moon,m.glow,0,.118,p,1.325,1.325,.163,honey,0,0,PI/2)
         leaf(kit.garnet,m.glow,.469,.123,p-.643,.467,1.42,.04,wine,0,0,PI/2)
       }else leaf(kit.garnet,m.glow,0,.123,p-.6,.338,1.2,.04,wine,0,0,PI/2)
@@ -116,7 +127,7 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},
   return (dt,pos)=>animate(dt,pos,stage.value)
 }
 
-export function rift(parts){
+export function rift(parts,service){
   const {layout,kit,m,put,box,cube,plane,arch,ring,disc,drum}=parts
   const tiles=[...layout.tiles.values()]
   // Continuous bedrock behind the broken masonry. Only the three surveyed
@@ -188,27 +199,76 @@ export function rift(parts){
     ])
     const frame=join(sides.map(s=>cube.clone().scale(.31,4.1,.36)
       .rotateZ(-s*.7).translate(s*1.31,-2.81,-.38)))
-    const low=tiles.filter(t=>t.open==='rift'||t.open==='well')
+    const low=tiles.filter(t=>t.open&&t.open!=='sky')
     for(const w of layout.walls){
       const {cell,x,z,h,angle,nx,nz,open}=w
+      if(!open||cell.step)continue
+      // The far side of a parapet may also line a descending flight.
+      // Keep the front at the same depth and recess only the backing.
+      const neighbour=layout.at(cell.x+nx*bay,cell.z+nz*bay,h)
+      const stair=neighbour?.step&&Math.abs(neighbour.h-h)<12
+      if(open==='balcony'){
+        const p=front(put,x,h,z,angle)
+        p(cube,m.stone,0,-16,0,bay+.04,32,.82,lead)
+        p(cube,m.edge,0,-.43,0,bay+.12,.86,1.27,chalk)
+        p(cube,m.bronze,0,.97,0,bay+.08,.19,.41,gilt)
+        p(kit.clusteredPier,m.edge,-3.61,-33,0,.72,34,.68,ash)
+        p(kit.pinnacle,m.edge,-3.61,1,0,.64,2.87,.7,chalk)
+        continue
+      }
       if(open==='sky'){
         // The overhead oval can be larger than the viewing gallery.
         // Retain the stone vault below with a sill low enough to see out.
         const q=front(put,x,h,z,angle+PI)
         const H=cell.id===27&&nx>0?6.54:Math.max(8,-h-5)
-        q(cube,m.stone,0,H/2-1.1,-.48,bay+.04,H+2.2,.75,lead,0,0,0,157)
+        q(cube,m.stone,0,H/2-1.1,stair?-.18:-.48,bay+.04,H+2.2,stair?.15:.75,lead,0,0,0,157)
         q(cube,m.edge,0,H,-.42,bay+.09,.35,1.04,ash,0,0,0,126)
-        q(cube,m.plain,0,1.63,-.37,bay+.07,.21,.977,oak,0,0,0,93)
-        q(kit.clusteredPier,m.edge,-3.64,0,-.19,.36,H,.38,ash,0,0,0,101)
+        q(cube,m.plain,0,1.63,stair?-.07:-.37,bay+.07,.21,stair?.377:.977,oak,0,0,0,93)
+        q(kit.clusteredPier,m.edge,-3.64,0,stair?-.032:-.19,.36,H,stair?.222:.38,ash,0,0,0,101)
+        // Keep the carved recess below the surveyed skyline and behind the
+        // handrail, including the low east parapet facing the chapel.
+        const rise=H-2.55,y=1.77+rise*.426,n=Math.abs(cell.i+cell.j)
+        const trim=cell.id===59?salt:gilt
+        q(kit.ogive,m.plain,0,1.77,-.046,3.12,rise,.05,n%3?coal:claret,0,0,0,77)
+        q(kit.archivolt,m.edge,0,1.77,.084,3.12,rise,.184,ash,0,0,0,77)
+        q(kit.giltRib,m.bronze,0,1.77,.127,3.09,rise,.063,trim,0,0,0,63)
+        if(n%3===0){
+          q(cube,m.bronze,0,y+rise*.31,.046,2.604,.104,.138,gilt,0,0,0,49)
+          q(kit.pennon,m.bronze,0,y-rise*.341,.049,1.221,rise*.651,.48,trim,0,0,0,47)
+          q(kit.pennon,m.cloth,0,y-rise*.32,.087,1.16,rise*.63,.48,0xda5242,0,0,0,54)
+          q(kit.moon,m.bronze,0,y+rise*.087,.104,.614,.614,.14,gilt,0,0,.81,49)
+          q(kit.vineCrest,m.bronze,0,y-rise*.158,.119,.822,.716,.098,trim,0,0,0,46)
+          for(const s of sides){
+            q(kit.garnet,m.glow,s*2.045,y,.054,.183,.761,.144,cell.id===59?ice:honey,0,0,0,57)
+            q(kit.dialRim,m.bronze,s*2.045,y,.088,.377,.879,.73,gilt,0,0,0,46)
+          }
+        }else if(cell.id===27){
+          for(const s of sides){
+            q(kit.slit,m.glass,s,2.17,.008,.875,rise*.67,.044,ice,0,0,0,66)
+            q(kit.tracery,m.edge,s,2.17,.084,.879,rise*.67,.087,ash,0,0,0,48)
+            q(kit.giltRib,m.bronze,s,2.17,.122,.906,rise*.67,.089,gilt,0,0,0,56)
+          }
+        }else if(cell.id===30){
+          for(const r of [1.56,1.94,2.173])q(kit.dialRim,m.bronze,0,y,.031,r,r,1.26,r===1.94?bronze:gilt,0,0,0,59)
+          for(const s of sides){
+            q(cube,m.plain,s*1.218,y,.039,.152,6.17,.161,oak,0,0,0,51)
+            for(const v of sides)q(cube,m.bronze,s*1.218,y+1.51*v,.123,.363,.243,.146,gilt,0,0,0,41)
+          }
+          q(kit.crownMark,m.bronze,0,y-.568,.018,.886,.967,.109,gilt,0,0,0,42)
+        }else{
+          q(kit.dialRim,m.bronze,0,y,.03,2.028,2.028,1.12,trim,0,0,0,61)
+          for(let j=-4;j<=4;j++)q(cube,m.bronze,0,y+j*.43,.007,2*Math.sqrt(4-(j*.43)**2),.149,.157,salt,0,.347,0,46)
+          q(kit.star,m.bronze,0,y,.116,.628,1.647,.119,gilt,0,0,.347,48)
+        }
         continue
       }
-      if((open!=='well'&&open!=='rift')||cell.step||cell.id===6)continue
+      if(!['flask','well','rift'].includes(open)||cell.id===6)continue
       const q=front(put,x,h,z,angle)
       q(apron,m.plain,0,0,0,1,1,1,oak,0,0,0,132)
       q(cube,m.bronze,0,-.633,.202,bay,.148,.09,bronze,0,0,0,101)
-      const bed=open==='well'?-156:-137
+      const bed=open==='well'?-156:open==='flask'?-102:-137
       const below=low.some(t=>t.h<h-1&&Math.abs(t.x-x)<4.3&&Math.abs(t.z-z)<4.3)
-      if(!below&&(cell.i+nz+cell.j+nx)%2===0){
+      if(!below&&cell.id!==121&&cell.id!==101&&(cell.i+nz+cell.j+nx)%2===0){
         const H=h-bed-.72
         q(cube,m.stone,0,-H*.5-.72,-.38,1.15,H,1.1,ash,0,0,0,187)
         if(H>8){
@@ -217,14 +277,143 @@ export function rift(parts){
         }
       }
       if(open==='well'&&cell.b<30){
-        q(drum,m.bronze,0,-1.16,.41,.213,bay,.213,0xcf7643,0,0,PI/2,111)
-        for(const s of sides)q(drum,m.bronze,s*2.42,-1.16,.41,.28,.172,.28,gilt,0,0,PI/2,88)
+        const offset=stair?-.134:.41,level=stair?-1.349:-1.16
+        q(drum,m.bronze,0,level,offset,.213,bay,.213,0xcf7643,0,0,PI/2,111)
+        for(const s of sides)q(drum,m.bronze,s*2.42,level,offset,.28,.172,.28,gilt,0,0,PI/2,88)
       }
+    }
+  }
+
+  // The ceiling is cut back around the suspension chains. Below it, the
+  // rock flares into buttresses behind the two long runs of pointed arches.
+  const rock=new T.DodecahedronGeometry(1)
+  function bedrock(left,right,south,north,top){
+    const rand=random(952+south)
+    for(let i=left;i<=right;i++)for(let j=south;j<=north;j+=2){
+      const edge=Math.min(i-left,right-i,(j-south)*.6,(north-j)*.6)
+      const h=2+8*rand()+Math.max(0,2-edge)*3.6
+      const shade=[0x444253,0x5b5463,0x686271,0x545465][Math.floor(4*rand())]
+      put(rock,m.stone,X(i)+3*rand(),top,Z(j),6+rand()*7,h,9+rand()*6,shade,rand(),.14,.26,204)
+      if(rand()<.28)put(rock,m.edge,X(i),top-3,Z(j),1.1+rand()*2,h*1.17,1.83,shade,rand(),.08,.17,143)
+    }
+  }
+  function brokenSpan(){
+    envelope(-5,5,0,16,-101.6,-9.6,false)
+    bedrock(-5,5,0,16,-9.6)
+    const rand=random(382),h=layout.zones.get(101).h
+    // Two fragments of the same bridge. The projecting joists stop short
+    // of the falling liquor and leave the transverse walk underneath clear.
+    for(const end of [0,1]){
+      const y=end?layout.zones.get(106).h:h
+      const p=front(put,X(-1),y,Z(end?14.5:4.5),end?0:PI)
+      if(!end){
+        // The rail broke with the centre span. Keep the collision at the
+        // last full board, before the torn ends and the dangling guard chain.
+        for(const s of sides){
+          p(cube,m.plain,s*2.77,.82,.09,1.92,.19,.22,oak,0,0,.24*s)
+          p(cube,m.bronze,s*1.87,.291,.09,.086,.59,.11,gilt)
+          p(cube,m.bronze,s*2.44,.365,.09,.074,.73,.11,gilt)
+          for(let k=0;k<9;k++)p(kit.link,m.bronze,s*(1.86-.16*Math.sin(.16*k)),.58-k*.24,.18+.04*k,.41,.48,.47,bronze,k%2*PI/2,0,0,47)
+        }
+      }
+      for(let i=-4;i<=4;i++){
+        const length=.47+rand()*(end?3.51:2.34)
+        p(cube,m.plain,i*.84,-.19,length/2-.04,.79,.29,length,i%2?oak:0x815448,0,.14*rand(),0,116)
+        p(rock,m.edge,i*.83,-.72,.084,.74,.91,.56+rand(),ash,i,.43,.8,154)
+      }
+      for(const s of sides){
+        p(cube,m.plain,s*2.96,-1.01,-2.48,.8,.82,13,tar,0,0,0,144)
+        p(cube,m.bronze,s*2.96,-1.01,1.04,.87,.91,.26,gilt)
+        p(cube,m.plain,s*2.96,-3.15,.16,.49,7.12,.53,oak,0,-.86,0,145)
+        p(kit.pinnacle,m.edge,s*3.52,.14,-.16,.76,2.84,.82,ash)
+        p(kit.garnet,m.glow,s*3.51,2.41,-.136,.26,1.4,.26,wine)
+      }
+    }
+    for(const s of sides){
+      const x=X(3.93*s)
+      // The first arch straddles the entrance passage and the boss chamber.
+      // Keep the feet in the rock or over water, clear at BOTH elevations.
+      const piers=[-.8,4.8,8.53,12.27,16]
+      for(const [index,j] of piers.entries()){
+        const p=front(put,x,-101.6,Z(j),-s*PI/2)
+        p(kit.clusteredPier,m.edge,0,0,0,1.82,64,1.72,0xb8b3a6,0,0,0,197)
+        for(const y of [13,29,42,55,63])p(kit.abacus,m.bronze,0,y,0,2.02,.79,1.94,bronze,0,0,0,176)
+        p(kit.pinnacle,m.edge,0,64,0,1.96,17.77,1.94,lead,0,0,0,182)
+        for(const y of [21,52]){
+          p(kit.pennon,m.cloth,0,y,1.89,2.14,9.32,.74,0xa22036,0,0,0,145)
+          p(kit.wineDrop,m.bronze,0,y+4.3,2.17,.81,3.22,.41,gilt,0,0,0,139)
+          p(kit.garnet,m.glow,0,y+8.22,2.37,.35,1.7,.38,honey,0,0,0,164)
+        }
+        if(index===piers.length-1)continue
+        const reach=(piers[index+1]-j)*bay/2
+        for(const y of [31,63]){
+          p(arch,m.edge,-s*reach,y,0,(reach-.48)/3.32,3.07,3.43,chalk,0,0,0,193)
+          p(kit.giltRib,m.bronze,-s*reach,y,1.56,reach-.48,13.28,.36,gilt,0,0,0,171)
+          p(kit.escutcheon,m.bronze,-s*reach,y+10.31,1.49,1.25,3.2,.53,bronze,0,0,0,164)
+          p(kit.wineDrop,m.glow,-s*reach,y+10.73,1.81,.49,2.14,.53,wine,0,0,0,155)
+        }
+      }
+    }
+    // Scars in the northern rock face catch the light around the vessel.
+    for(const s of sides)for(let i=0;i<8;i++){
+      const x=X(s*(1.72+i*.41))
+      put(rock,m.stone,x,-31-rand()*5,Z(16),5+rand()*4,18+rand()*12,5.3,lead,s*.28*i,.085,s*.11,172)
+    }
+    // The pressure water falls outside the deck and runs north under the floor.
+    for(const s of sides){
+      const p=front(put,X(s<0?-4:3.55),-73,Z(14.75),0)
+      p(cube,m.stone,0,23,-4.27,7.36,57,7.74,lead,0,0,0,179)
+      p(kit.ogive,m.plain,0,0,0,3.38,50,.82,0x121129,0,0,0,177)
+      p(kit.archivolt,m.edge,0,0,.77,3.38,51,1.25,ash,0,0,0,171)
+      p(kit.giltRib,m.bronze,0,.09,.98,3.31,51,1.35,gilt,0,0,0,164)
+      p(plane,m.tide,0,9,1.4,5.22,75,1,0x26a9ce,0,0,0,153)
+      for(const u of [-2.6,2.6])p(cube,m.glow,u,9,1.46,.073,75,.11,ice,0,0,0,143)
+      for(const y of [46.34,46.83])p(cube,m.bronze,0,y,1.41,6.84,.43,2.36,bronze,0,0,0,148)
     }
   }
 
   function cistern(){
     envelope(-7,7,33,47,-155.6,-34,true)
+    bedrock(-7,7,33,47,-34)
+    // The spillway sits 22.4 m over the tasting ring. Spring the ribs
+    // from the ends, clear of the walkable lower rim and the bell mouth.
+    for(const s of sides){
+      const q=front(put,X(.5*s),layout.zones.get(121).h,Z(40),PI/2)
+      q(cube,m.plain,0,-1,0,114,1.86,1.1,tar,0,0,0,196)
+      q(cube,m.bronze,0,-1.84,0,114,.27,1.31,brass,0,0,0,192)
+      for(let n=-2;n<=2;n++){
+        q(arch,m.edge,22.8*n,-11.17,0,3.46,2.27,1.78,chalk,0,0,0,192)
+        q(kit.garnet,m.glow,n*22.8,-3.76,0,.37,2.21,.38,honey,0,0,0,158)
+      }
+      for(let j=-2.5;j<=2.5;j++){
+        q(cube,m.stone,j*22.8,-6.43,0,1.45,10.7,1.77,ash,0,0,0,192)
+        q(kit.abacus,m.bronze,j*22.8,-11.19,0,1.41,.83,1.47,brass,0,0,0,163)
+        q(kit.pinnacle,m.edge,j*22.8,-10.86,0,1.02,4.25,.98,ash,0,PI,0,171)
+      }
+    }
+    // Three yokes carry the upper trough. The bridge remains open between
+    // them and the suspended bell can be seen from the lower ring.
+    for(const j of [34,40,46]){
+      const p=front(put,wellX,layout.zones.get(121).h,Z(j))
+      for(const s of sides){
+        const x=4.32*s
+        p(kit.clusteredPier,m.edge,x,-1,0,.79,9.32,.73,chalk,0,0,0,135)
+        for(const v of [-1,1,7.96])p(kit.abacus,m.bronze,x,v,0,.97,.47,.88,bronze,0,0,0,109)
+        p(kit.pinnacle,m.edge,x,8.4,0,.91,4.12,.88,chalk)
+        p(cube,m.bronze,x,24,0,.15,30,.15,gilt,0,0,0,146)
+        p(kit.pennon,m.cloth,x+1.55*s,-1.26,0,1.24,9.38,.63,claret,0,0,0,110)
+        p(cube,m.bronze,x+1.1*s,8.26,0,3.9,.12,.14,gilt,0,0,0,121)
+        for(const f of sides){
+          p(kit.lampBell,m.bronze,x,3.68,f*.93,1.56,1.48,1.56,gilt)
+          p(kit.garnet,m.glow,x,2.52,f*.95,.48,1.2,.47,wine)
+        }
+        parts.lanterns.push(V(wellX+x,layout.zones.get(121).h+2.85,Z(j)))
+      }
+      p(arch,m.edge,0,8.21,0,1.32,1.16,2.03,chalk,0,0,0,152)
+      p(arch,m.bronze,0,8.21,0,1.21,1.03,1.23,gilt,0,0,0,152)
+      p(ring,m.bronze,0,10.28,0,1.26,1.26,2.5,gilt)
+      p(kit.wineDrop,m.glow,0,8.03,0,.63,2.76,.56,honey)
+    }
     put(disc,m.seal,wellX,-34.06,wellZ,41,41,1,claret,0,PI/2,0,168)
     for(const width of [17,25,40])put(ring,m.bronze,wellX,-34.47,wellZ,width,width,24,gilt,0,PI/2,0,168)
     for(let i=0;i<16;i++){
@@ -496,6 +685,72 @@ export function rift(parts){
     }
   }
 
+  // A shallow spill channel turns at real corridor junctions. The folds
+  // of the runners continue the same colour on the stairs.
+  function runnels(){
+    const {uniforms,vertexShader,fragmentShader,side}=service.underfoot(m.tide)
+    const water=new T.ShaderMaterial({uniforms,vertexShader,side,
+      fragmentShader:fragmentShader.replace(/#ifdef TIDE[^]*?#endif/,`
+        float bank=abs(UV.x-.5);
+        float run=UV.y-time*.28;
+        vec2 p=vec2(UV.x*6.,run*9.);
+        float wake=noise2(p+noise2(p*.56+time*.14));
+        float flecks=noise2(p*vec2(1.83,3.7)+wake);
+        float crest=pow(max(0.,cos(6.283*(run*2.+bank*.36)+wake*.7)),5.);
+        color=.08*color+tint*(.014+.084*wake+(.07+.85*flecks)*crest+.67*pow(flecks,7.));
+        color+=vec3(.012,.056,.071)*(.42+wake);
+        color+=tint*.26*smoothstep(.42,.48,bank);
+      `)})
+    // Every length is measured in half-bays. At each bend the next piece
+    // points down the new channel, including the turn onto the eastern span.
+    function course(level,c,...path){
+      for(let k=1;k<path.length;k++){
+        const [i,j]=path[k-1],[a,b]=path[k],length=Math.hypot(a-i,b-j)
+        const di=(a-i)/length,dj=(b-j)/length,r=Math.atan2(-di,dj)
+        for(let n=0;n<length;n++){
+          const d=Math.min(1,length-n),t=n+d/2,x=X(i+di*t),z=Z(j+dj*t)
+          const y=level+.077+(di?.004:0)
+          put(plane,water,x,y,z,.4,bay*d,1,c,r,-PI/2,0,72)
+          for(const side of sides)box(x+dj*.23*side,y-.009,z+di*.23*side,.061,.04,bay*d,m.bronze,bronze,r,79)
+        }
+      }
+    }
+    const h=id=>layout.zones.get(id).h
+    const goldWater=new T.Color(1.13,.39,.066),blueWater=new T.Color(.059,.91,1.97)
+    course(h(0),goldWater,[0,.2],[0,1])
+    for(const s of sides)course(h(0),goldWater,[0,1],[2*s,1],[2*s,1.5])
+    course(h(102),goldWater,[-2,4.5],[-2,6],[-3,6],[-3,6.5])
+    course(h(104),goldWater,[2,4.5],[2,7.5])
+    course(h(106),goldWater,[-3,9.5],[-3,14],[-2,14],[-2,15],[0,15])
+    course(h(106),goldWater,[2,10.5],[2,14],[1,14],[1,15],[0,15])
+    course(h(106),goldWater,[0,15],[0,71],[7,71],[7,88],[0,88],[0,92.8])
+    course(h(13),blueWater,[0,93.2],[0,103.5])
+    course(h(15),blueWater,[0,110.5],[0,114.8])
+    for(const [i,j,id] of [[-2,1.4,0],[2,1.4,0],[-3,6.4,102],[2,7.4,104],[0,15.44,106],[0,32,120],
+      [0,50,122],[0,62,4],[7,71.5,7],[7,85.5,6],[1.5,88,11],[0,91,13],[0,95,13],[0,103.5,14],[0,111,126],[0,114.5,15]]){
+      const y=h(id),p=front(put,X(i),y,Z(j),j===88?PI/2:0),tint=j>93?blueWater:honey
+      const pit=layout.at(X(i),Z(j),y)?.open
+      for(const s of sides){
+        const x=2.71*s
+        p(cube,m.bronze,x,5.08,0,.045,2.91,.045,bronze)
+        p(kit.lampBell,m.bronze,x,3.68,0,1.13,1.08,1.13,gilt)
+        p(kit.garnet,m.glow,x,2.66,0,.244,1,.245,tint)
+        p(ring,m.bronze,x,3.18,0,.43,.68,1.46,gilt)
+        parts.lanterns.push(V(X(i)+(j===88?0:x),y+3.01,Z(j)+(j===88?-x:0)))
+      }
+      p(cube,m.plain,0,6.49,0,7.73,.28,.28,oak)
+      for(const s of sides){
+        const u=3.57*s
+        if(pit){
+          p(cube,m.bronze,u,3.21,0,.146,6.68,.146,bronze)
+          layout.block(X(i)+(j===88?0:u),Z(j)+(j===88?-u:0),.073,.073,6.55).layer=y
+        }else p(cube,m.bronze,u*.71,8.88,0,.072,4.89,.072,bronze)
+      }
+    }
+  }
+
+  runnels()
+  brokenSpan()
   cistern()
   for(const id of [27,30,59])shaft(layout.zones.get(id))
   put(new T.ShapeGeometry(roof),m.stone,0,-5.5,0,1,1,1,coal,0,-PI/2,0,1850)
@@ -505,6 +760,7 @@ export function rift(parts){
   }
   box(60,-196,-648,1280,2,1144,m.stone,coal,0,1800)
   envelope(-12,18,72,86,-131.37,-38,false)
+  bedrock(-12,18,72,86,-38)
   shores()
   washHouse()
   hangingSpans()

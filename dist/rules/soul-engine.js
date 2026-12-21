@@ -58,7 +58,7 @@ function fail(reason){return {ok:false,reason};}
 function ok(extra={}){return {ok:true,...extra};}
 function xpStep(l){return Math.round(45+18*l+6*l*l);}
 function xpThreshold(l){let sum=0;for(let n=1;n<l;n++)sum+=xpStep(n);return sum;}
-function addSoul(s,id,amount=1){if(!Number.isInteger(amount)||amount<1)return fail('无效魂数量');if(REGION_MARKS[id])return grantRegionMark(s,id);const d=SOULS[id];if(!d)return fail('未知的魂');const book=s.souls[d.type],old=book[id]||0;const cap=d.max??99;book[id]=Math.min(cap,old+amount);const overflow=Math.max(0,old+amount-cap);if(overflow&&d.type!=='gray'){s.materials+=overflow;log(s,`${d.name}溢出${overflow}份，转为魂晶。`);}if(old<cap)log(s,`✦ 获得${{red:'红',blue:'蓝',yellow:'黄',gray:'灰'}[d.type]}魂「${d.name}」×${Math.min(amount,cap-old)}`);if(old<cap)hooks.cardAcquired?.(s,d,Math.min(amount,cap-old),old,d.type==='gray'?book[id]:undefined);syncStats(s);return ok();}
+function addSoul(s,id,amount=1){if(!Number.isInteger(amount)||amount<1)return fail('无效魂数量');if(REGION_MARKS[id])return grantRegionMark(s,id);const d=SOULS[id];if(!d)return fail('未知的魂');if(hooks.chapterCardAllowed?.(s,d)===false)return fail('外墙尚未解锁换武');const book=s.souls[d.type],old=book[id]||0;const cap=d.max??99;book[id]=Math.min(cap,old+amount);const overflow=Math.max(0,old+amount-cap);if(overflow&&d.type!=='gray'){s.materials+=overflow;log(s,`${d.name}溢出${overflow}份，转为魂晶。`);}if(old<cap)log(s,`✦ 获得${{red:'红',blue:'蓝',yellow:'黄',gray:'灰'}[d.type]}魂「${d.name}」×${Math.min(amount,cap-old)}`);if(old<cap)hooks.cardAcquired?.(s,d,Math.min(amount,cap-old),old,d.type==='gray'?book[id]:undefined);syncStats(s);return ok();}
 // Keep campaign IDs. Only enemy and loot tiers are shared between districts.
 function areaTier(zone){return zone===12?5:zone===11||zone===10?2:zone===9?1:zone;}
 function gearTemplate(zone,slot,type='刀'){return EquipmentDesigns.template(CONTENT,areaTier(zone),slot,type);}
@@ -70,7 +70,7 @@ function weaponPool(s){
  // Earlier journeys can already own the cards without ever finding the equipment.
  const prior=data.route.filter((type,i)=>i&&!owned.includes(type)&&s.souls.red[data.bases[EquipmentDesigns.weapons[type]]]&&
   Object.keys(s.visited).some(k=>k.startsWith(i+':')&&s.visited[k]));
- return owned.concat(prior);
+ return owned.concat(prior).filter(type=>!hooks.friendshipLock?.(s,type));
 }
 function makeGear(s,zone,slot,quality,weaponType,designId){
  zone=areaTier(zone);
@@ -87,8 +87,15 @@ function makeGear(s,zone,slot,quality,weaponType,designId){
  if(slot==='boots'){stats.def=Math.round((1+tier*.5)*f);stats.dodge=.025+tier*.002;}
  if(slot==='accessory'){const kind=Math.floor(rng(s)*3);stats[kind===0?'card':kind===1?'summon':'luck']=kind===0?.035+tier*.005:kind===1?.08+tier*.01:.02+tier*.002;stats.maxhp=8+tier*5;}
  if(q==='rare'||q==='epic')stats.maxhp=(stats.maxhp||0)+10+tier*4;
- const type=slot==='weapon'?(weaponType||'刀'):null,pool=EquipmentDesigns.candidates(CONTENT,tier,slot,type||'刀');
- const template=designId?CONTENT.equipment[designId]:(pool.length>1?pool[Math.floor(rng(s)*pool.length)]:pool[0]);if(tier===0&&template){for(const k of Object.keys(stats))delete stats[k];for(const [k,v]of Object.entries(template.stats))stats[k]=['crit','block','dodge','card','summon','luck'].includes(k)?v:Math.round(v*f);}
+ const type=slot==='weapon'?(weaponType||'刀'):null;
+ let template=designId&&CONTENT.equipment[designId];
+ // A registered design is selected directly, including fixed rewards outside the drop pool.
+ if(!template||template.id!==designId){
+  let pool=EquipmentDesigns.candidates(CONTENT,tier,slot,type||'刀');
+  if(slot==='weapon'&&s.campaignMode==='challenge'&&hooks.friendshipDrop)pool=pool.filter(t=>hooks.friendshipDrop(s,t));
+  if(!designId)template=pool.length>1?pool[Math.floor(rng(s)*pool.length)]:pool[0];
+ }
+ if(tier===0&&template){for(const k of Object.keys(stats))delete stats[k];for(const [k,v]of Object.entries(template.stats))stats[k]=['crit','block','dodge','card','summon','luck'].includes(k)?v:Math.round(v*f);}
  if(template?.collection==='independent'){for(const k of Object.keys(stats))delete stats[k];for(const [k,v]of Object.entries(template.stats))stats[k]=['crit','block','dodge','card','summon','luck'].includes(k)?v:Math.round(v*f*(1+Math.max(0,tier-template.minTier)*.08));if(q==='rare'||q==='epic')stats.maxhp=(stats.maxhp||0)+10+tier*4;}
  const g={uid:'gear_'+s.nextItemId++,slot,quality:q,tier,levelRequired:Math.max(1,ZONE_LEVELS[tier]-3),upgrade:0,stats,name:['旧城','锈银','圣烛','秘典','绯舞','沉渊','风铃','时轮','白夜'][tier]+{weapon:'长刃',offhand:'圆盾',head:'冠饰',armor:'战衣',boots:'长靴',accessory:'护符'}[slot]};if(template){g.name=template.name;g.weaponType=template.weaponType;g.templateId=template.id;g.art=template.art;g.setId=template.setId;g.setName=template.setName;g.collection=template.collection;if(tier===0||template.collection==='independent')g.levelRequired=template.levelRequired;}
  if(g.weaponType&&g.weaponType!=='刀')g.levelRequired=EquipmentDesigns.weaponLevel(tier);
@@ -142,11 +149,11 @@ function finishBossAction(s){const b=ensureBossState(s);if(!b||b.bossMode!=='dow
 function base_intent(s){const b=s.battle;if(!b)return null;ensureBossState(s);saveEnemy(s);const d=b.monsterData?.[b.monsterId]||(b.monsterData?.[b.monsterId]||MONSTERS[b.monsterId]),phase=bossPhase(s),count=b.actionCount||0;const key=count+':'+phase+':'+b.armorBroken;if(b.plannedIntent?.key===key)return b.plannedIntent;
  const pattern=phase==='burst'?['charge','heavy','sweep']:phase==='down'?['down']:d.pattern,type=pattern[count%pattern.length];const phaseAttack=(b.armorBroken&&d.bossRules?d.bossRules.brokenAttack:1)*(phase==='burst'?d.bossRules.burstAttack:1);
  const skill=d.demoStats?.skills?.[type];const value={key,type,name:{attack:'普通攻击',charge:'蓄力',heavy:'重击',sweep:'连续横扫',guard:'防御姿态',down:'倒地 · 跳过行动'}[type],mult:skill?.power??(type==='heavy'?1.85:type==='sweep'?1.3:type==='charge'||type==='guard'||type==='down'?0:1),range:skill?.range||'unit',targetCell:b.playerCell??1,phase,phaseAttack,enrage:0};b.plannedIntent=value;return value;}
-function base_startBattle(s,context){if(s.gameOver)return fail('请先读取存档');if(s.battle)return fail('已在战斗中');const errors=Rules.validateDeck(s.deck,s.souls.red,RED,{max:s.deckMax||30});if(errors.length)return fail(errors.join('；'));const z=context.zone??s.zone,tier=areaTier(z);
+function base_startBattle(s,context,cardOverrides){if(s.gameOver)return fail('请先读取存档');if(s.battle)return fail('已在战斗中');const errors=Rules.validateDeck(s.deck,s.souls.red,RED,{max:s.deckMax||30});if(errors.length)return fail(errors.join('；'));const z=context.zone??s.zone,tier=areaTier(z);
  // Store the actual district for credit and checkpoints. Only content scales by tier.
  if(!Number.isInteger(z)||!ZONE_LEVELS[tier])return fail('战斗区域无效');
  syncStats(s);const kind=context.type==='主Boss'?'boss':context.type==='隐藏Boss'?'hidden':context.type==='精英'?'elite':'normal';const index=Math.max(0,Math.floor(context.encounterIndex??context.node??0));const id=context.monsters?.[0]?.id||(kind==='boss'?'lord_'+z:kind==='hidden'?`secret_${z}_${context.secretIndex??0}`:z===0?CORRIDOR_ENCOUNTERS[index%CORRIDOR_ENCOUNTERS.length][0]:`mob_${tier}_${(context.node||0)%3}`);const d=MONSTERS[id],family=d.family;const level=(context.areaLevel??ZONE_LEVELS[tier])+(kind==='boss'?6:kind==='hidden'?9:kind==='elite'?4:Math.floor((context.depth||0)*3));const hp=Math.round((90+16*level+.20*level*level)*(kind==='boss'?BALANCE.bossHP:kind==='hidden'?BALANCE.hiddenHP:kind==='elite'?BALANCE.eliteHP:BALANCE.normalHP));
- s.battle={monsterId:id,name:d.name,kind,type:context.type||'战斗',zone:z,node:context.node??s.node,level,hp,maxhp:hp,atk:Math.round((14+3*level)*(kind==='boss'?BALANCE.bossDamage:kind==='hidden'?BALANCE.hiddenDamage:kind==='elite'?1.18:1)*BALANCE.enemyDamage),def:Math.round(2+level*.42+(family===2?level*.15:0)),turn:1,energy:s.energyMax,block:0,hand:[],draw:shuffle(s,s.deck),discard:[],familiar:null,summoned:[],bleed:0,slow:0,enemyBlock:0,potionUsed:false,turns:0,damageDealt:0,damageTaken:0,potionsUsed:0};s.safe=false;bakeBattle(s,d);draw(s,5);const entry=s.bestiary[id]??={seen:0,kills:0,misses:0};entry.seen++;if(d.bossRules){ensureBossState(s);entry.phasesSeen??=['normal'];intent(s);saveEnemy(s);}log(s,`⚔ 遭遇${d.name} Lv.${level}，${s.battle.maxhp} HP。`);return ok({enemy:s.battle});}
+ s.battle={monsterId:id,name:d.name,kind,type:context.type||'战斗',zone:z,node:context.node??s.node,level,hp,maxhp:hp,atk:Math.round((14+3*level)*(kind==='boss'?BALANCE.bossDamage:kind==='hidden'?BALANCE.hiddenDamage:kind==='elite'?1.18:1)*BALANCE.enemyDamage),def:Math.round(2+level*.42+(family===2?level*.15:0)),turn:1,energy:s.energyMax,block:0,hand:[],draw:shuffle(s,s.deck),discard:[],familiar:null,summoned:[],bleed:0,slow:0,enemyBlock:0,potionUsed:false,turns:0,damageDealt:0,damageTaken:0,potionsUsed:0};s.safe=false;bakeBattle(s,d,cardOverrides);draw(s,5);const entry=s.bestiary[id]??={seen:0,kills:0,misses:0};entry.seen++;if(d.bossRules){ensureBossState(s);entry.phasesSeen??=['normal'];intent(s);saveEnemy(s);}log(s,`⚔ 遭遇${d.name} Lv.${level}，${s.battle.maxhp} HP。`);return ok({enemy:s.battle});}
 
 const ENEMY_FIELDS=['monsterId','name','kind','level','hp','maxhp','atk','def','bleed','slow','enemyBlock','bossMechanicVersion','armorBroken','bossMode','rage','burstRemaining','downRemaining','modeStartTurn','burstCount','breakCount','downActions','plannedIntent','actionCount'];
 function saveEnemy(s){const b=s.battle;if(!b?.enemies)return;const e=b.enemies[b.enemyIndex];for(const k of ENEMY_FIELDS){if(b[k]===undefined)delete e[k];else e[k]=b[k];}}
@@ -162,17 +169,18 @@ function monsterStats(data,level,kind){
  const hp=Math.round(data.hp*scale*(elite?.hp??1))*(data.hpFactor||1);
  return {hp,maxhp:hp,atk:Math.round(data.atk*scale*(elite?.atk??1)),def:Math.round(data.def*scale*(elite?.def??1))};
 }
-function bakeBattle(s,d){
+function bakeBattle(s,d,cardOverrides){
  const b=s.battle,m=d.demoStats;
  if(m)Object.assign(b,monsterStats(m,b.level,b.kind));
- b.cardData=JSON.parse(JSON.stringify(RED));b.monsterData=JSON.parse(JSON.stringify(MONSTERS));b.catalogRevision=CONTENT.revision;b.enemyIndex=0;b.playerCell=1;b.playerATB=0;b.playerSpeed=CONTENT.settings.playerSpeed;b.previousCard=null;b.nextDiscount=null;
+ // Keep a private battle snapshot, but copy overridden definitions only once.
+ b.cardData=JSON.parse(JSON.stringify(cardOverrides?{...RED,...cardOverrides}:RED));b.monsterData=JSON.parse(JSON.stringify(MONSTERS));b.catalogRevision=CONTENT.revision;b.enemyIndex=0;b.playerCell=1;b.playerATB=0;b.playerSpeed=CONTENT.settings.playerSpeed;b.previousCard=null;b.nextDiscount=null;
  b.enemyInitialATB=CONTENT.settings.enemyInitialATB??0;
  const base={};for(const k of ENEMY_FIELDS)if(b[k]!==undefined)base[k]=b[k];
  base.speed=m?.speed??85;base.atb=b.enemyInitialATB;base.actionCount=0;b.enemies=[base];
 }
 
 function awardXP(s,amount){s.xp+=amount;let levels=0;while(s.lv<99&&s.xp>=xpThreshold(s.lv+1)){s.lv++;levels++;}if(levels){syncStats(s);log(s,`★ 升至 Lv.${s.lv}。`);}return levels;}
-function giveGear(s,g){if(!g||s.zone===0&&g.weaponType&&g.weaponType!=='刀')return;if(s.items.length>=gearCapacity){s.materials+=2;log(s,'装备仓库已满，掉落转为2份魂晶。');return;}s.items.push(g);s.metrics.gear++;
+function giveGear(s,g){if(!g||s.zone===0&&g.weaponType&&g.weaponType!=='刀'&&!hooks.friendshipHomeGift?.(s,g)||hooks.chapterGearAllowed?.(s,g)===false)return;g=hooks.chapterGear?.(s,g)??g;if(s.items.length>=gearCapacity){s.materials+=2;log(s,'装备仓库已满，掉落转为2份魂晶。');return;}s.items.push(g);s.metrics.gear++;
  // Only a successfully stored instance produces a durable display receipt.
  s.cardRewards??=[];s.nextCardRewardId??=1;
  s.cardRewards.push({receiptId:s.nextCardRewardId++,id:g.uid,kind:'equipment',name:g.name,amount:1,quality:g.quality,slot:g.slot,art:g.art||null,gear:JSON.parse(JSON.stringify(g)),gearStats:gearStats(g)});
@@ -225,13 +233,13 @@ function base_endTurn(s){const b=s.battle;if(!b)return fail('尚未开战');b.di
 function rest(s){if(s.battle)return fail('战斗中不能休息');if(!s.safe)return fail('需在入口或休息室休息');syncStats(s);s.hp=s.maxhp;log(s,'营地休息，生命恢复。');return ok();}
 function base_setDeck(s,id,delta){if(s.battle)return fail('战斗中不可修改牌组');const d=RED[id];if(!d)return fail('未知战斗卡');if(![-1,1].includes(delta))return fail('无效数量');const count=s.deck.filter(c=>c===id).length;const sameName=s.deck.filter(c=>RED[c]?.name===d.name).length;if(delta>0){if(s.deck.length>=30)return fail('普通牌组最多30张');if(sameName>=Rules.deckCopyLimit(d))return fail('同名卡跨稀有度合计最多'+Rules.deckCopyLimit(d)+'张');if(count>=(s.souls.red[id]||0))return fail('拥有副本不足');s.deck.push(id);}else{if(s.deck.length<=20)return fail('牌组至少保留20张');const i=s.deck.indexOf(id);if(i<0)return fail('牌组中没有这张牌');s.deck.splice(i,1);}return ok();}
 function toggleSoul(s,id){if(s.battle)return fail('战斗中不可调整魂槽');const d=SOULS[id];if(!d||!s.souls[d.type][id])return fail('尚未获得');const slots=d.type==='blue'?s.blueSlots:d.type==='yellow'?s.yellowSlots:null;if(!slots)return fail('该魂不使用此槽位');const i=slots.indexOf(id);if(i>=0)slots.splice(i,1);else{if(slots.length>=(d.type==='blue'?2:3))return fail('魂槽已满，请先卸下其他魂');slots.push(id);}syncStats(s);return ok();}
-function equip(s,uid){if(s.battle)return fail('战斗中不可更换装备');const g=s.items.find(g=>g.uid===uid);if(!g)return fail('装备不存在');if(s.lv<g.levelRequired)return fail('等级不足');s.equipment[g.slot]=uid;syncStats(s);return ok();}
-function unequip(s,slot){if(s.battle)return fail('战斗中不可更换装备');if(!SLOT_NAMES[slot])return fail('未知装备位置');delete s.equipment[slot];syncStats(s);return ok();}
+function equip(s,uid){if(s.battle)return fail('战斗中不可更换装备');const g=s.items.find(g=>g.uid===uid);if(!g)return fail('装备不存在');if(hooks.chapterGearAllowed?.(s,g)===false)return fail(hooks.friendshipLock?.(s,g.weaponType)||'外墙仅限太刀');if(s.lv<g.levelRequired)return fail('等级不足');s.equipment[g.slot]=uid;syncStats(s);return ok();}
+function unequip(s,slot){if(s.battle)return fail('战斗中不可更换装备');if(!SLOT_NAMES[slot])return fail('未知装备位置');if(slot==='weapon'&&hooks.chapterGearAllowed?.(s,{slot})===false)return fail('外墙必须装备太刀');delete s.equipment[slot];syncStats(s);return ok();}
 function upgrade(s,uid){if(s.battle||!s.safe)return fail('需在入口或休息室强化');const g=s.items.find(g=>g.uid===uid);if(!g)return fail('装备不存在');if(g.upgrade>=5)return fail('强化已达+5');const gold=30*(g.tier+1)*(g.upgrade+1),materials=1+Math.floor(g.upgrade/2);if(s.gold<gold||s.materials<materials)return fail(`需要${gold} G与${materials}份魂晶`);s.gold-=gold;s.materials-=materials;g.upgrade++;syncStats(s);log(s,`${g.name}强化至+${g.upgrade}。`);return ok();}
 function salvage(s,uid){if(s.battle)return fail('战斗中不可分解');if(Object.values(s.equipment).includes(uid))return fail('请先卸下或更换正在穿戴的装备');const i=s.items.findIndex(g=>g.uid===uid);if(i<0)return fail('装备不存在');const g=s.items.splice(i,1)[0];const gain={common:1,uncommon:2,rare:3,epic:5}[g.quality];s.materials+=gain;s.gold+=5*(g.tier+1);log(s,`分解${g.name}，获得${gain}份魂晶。`);if(s.items.length===gearCapacity-1)hooks.gearSpace?.(s);return ok();}
 function shopAvailable(s){return Number.isInteger(s.zone)&&s.zone>0;}
 function buy(s,what,zone=s.zone){zone=areaTier(zone);if(!shopAvailable(s))return fail('月下回廊没有商店');if(s.battle||!s.safe)return fail('需在入口或休息室购买');if(what==='potion'){const price=(CONTENT.items?.healing_potion?.price??16)+zone*5;if(s.gold<price)return fail('金币不足');s.gold-=price;s.potions++;return ok();}if(!SLOT_NAMES[what])return fail('未知商品');const price=(what==='weapon'||what==='armor'?55:40)*(zone+1);if(s.gold<price)return fail('金币不足');s.gold-=price;giveGear(s,makeGear(s,zone,what,'common',undefined,gearTemplate(zone,what).id));return ok();}
-function autoBuild(s){if(s.battle)return fail('战斗中不可调整构筑');if(!Rules.validateDeck(CONTENT.starterDeck,s.souls.red,RED,{max:s.deckMax||30}).length)s.deck=[...CONTENT.starterDeck];for(const slot of Object.keys(SLOT_NAMES)){const choices=s.items.filter(g=>g.slot===slot&&g.levelRequired<=s.lv).sort((a,b)=>gearScore(b)-gearScore(a));if(choices.length)s.equipment[slot]=choices[0].uid;}syncStats(s);return ok();}
+function autoBuild(s){if(s.battle)return fail('战斗中不可调整构筑');if(!Rules.validateDeck(CONTENT.starterDeck,s.souls.red,RED,{max:s.deckMax||30}).length)s.deck=[...CONTENT.starterDeck];for(const slot of Object.keys(SLOT_NAMES)){const choices=s.items.filter(g=>g.slot===slot&&g.levelRequired<=s.lv&&hooks.chapterGearAllowed?.(s,g)!==false).sort((a,b)=>gearScore(b)-gearScore(a));if(choices.length)s.equipment[slot]=choices[0].uid;}syncStats(s);return ok();}
 function gearScore(g){return Object.entries(g.stats).reduce((n,[k,v])=>n+v*({atk:4,def:3,maxhp:.12,crit:120,dodge:150,block:100,card:140,summon:60,luck:40}[k]||1)*(1+g.upgrade*.08),0);}
 function base_autoTurn(s,policy='smart'){if(!s.battle)return fail('尚未开战');const b=s.battle,turn=b.turn;if(policy==='smart'&&s.hp<s.maxhp*.38&&s.potions)potion(s);
  while(s.battle&&s.battle.turn===turn){const options=s.battle.hand.map((id,index)=>({id,index,d:card(s,id)})).filter(c=>!cardReason(s,c.index));if(!options.length)break;const score=c=>{const base=(c.d.effect==='counter'&&b.previousCard==='guard'?1.45:c.d.effect==='finisher'&&card(s,b.previousCard)?.tags?.includes('attack')?2:c.d.mult)+(c.d.effect==='draw'?.65:0)+(c.d.effect==='search_wind'&&b.draw.includes('wind')?.6:0)+(c.d.effect==='katana_guard'&&b.hand.includes('counter')?.8:0);return base/Math.max(.25,cardCost(s,c.id));};options.sort((a,c)=>score(c)-score(a));if(score(options[0])<=0)break;playCard(s,options[0].index);}

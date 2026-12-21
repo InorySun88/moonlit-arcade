@@ -2,13 +2,18 @@
 'use strict'
 const H=G._hooks,prior={...H},ok=()=>({ok:true}),no=reason=>({ok:false,reason})
 const def=(s,id)=>G.definition(s,id),origin=(s,id)=>def(s,id)?.origin||id
-H.newGame=seed=>{const s=prior.newGame(seed);G.arsenal.migrate(s);return s}
+H.newGame=(seed,mode)=>{
+  const s=prior.newGame(seed),a=G.arsenal
+  if(mode===a.chapter.mode)a.chapter.start(s,Object.keys(a.mixed))
+  else a.migrate(s)
+  return s
+}
 H.migrate=old=>{const s=prior.migrate(old);G.arsenal.migrate(s);G.court.migrate(s);return s}
 H.loadCheckpoint=s=>{
   const decks=s.loadouts,recipes=s.weaponDecks
   const result=prior.loadCheckpoint(s)
   if(result.ok){
-    if(decks)s.loadouts=decks
+    if(decks&&s.campaignMode!==G.arsenal.chapter.mode)s.loadouts=decks
     if(recipes)s.weaponDecks=recipes
     G.arsenal.migrate(s)
   }
@@ -16,13 +21,14 @@ H.loadCheckpoint=s=>{
 }
 H.victory=s=>{
   const result=prior.victory(s)
-  if(!s.battle){G.arsenal.unlock(s);G.arsenal.refresh(s)}
+  if(!s.battle){G.arsenal.chapter.win(s);G.arsenal.unlock(s);G.arsenal.refresh(s)}
   return result
 }
 H.recycle=s=>G.arsenal.recycle(s)
 H.gearSpace=s=>G.arsenal.regionGift(s)
 H.startBattle=(s,context)=>{
   if(s.battle)return no('已在战斗中')
+  if(G.chapterOne?.blocksZone(s,context.zone??s.zone))return no('先击败外墙的绯月')
   const k=context.practiceFamily||G.arsenal.equipped(s)
   const error=G.arsenal.legal(s,s.loadouts?.[k],k)
   if(error)return no(error)
@@ -69,7 +75,7 @@ function runAutoTurn(s){
     const i=G.combos.hint(s,true)
     const move=i>=0&&def(s,b.hand[i]).move
     // Auto protects the recovery window after a finisher. Manual chains stay unrestricted.
-    if(i<0||finishing&&!move?.use&&!move?.edict&&!move?.fence&&move?.metric!=='over'&&!G.combos.venting(b,def(s,b.hand[i]))&&target<0&&b.shieldTurn!==turn)return G.endTurn(s)
+    if(i<0||finishing&&!move?.use&&!move?.fence&&move?.metric!=='over'&&!G.combos.venting(b,def(s,b.hand[i]))&&target<0&&b.shieldTurn!==turn)return G.endTurn(s)
     if(finishing&&target<0&&b.enemies.some(e=>e.hp>0&&e.thresholdQueue.length))return G.endTurn(s)
     if(move?.finish)finishing=true
     const result=G.playCard(s,i)
@@ -90,12 +96,13 @@ H.dispatch=(s,a)=>{
   if(G.combos.overheated(s.battle)&&!['play','endTurn','selectEnemy','auto','loadCheckpoint'].includes(a.type))return no(G.combos.heatLock)
   if(a.type==='weaponDeck'||a.type==='katanaPreset')return G.arsenal.edit(s,a)
   if(a.type==='armWeapon')return G.arsenal.arm(s,a.family)
-  if(a.type==='forge')return G.relics.forge(s,a.id)
   if(['salvage','upgrade'].includes(a.type)&&s.items.find(g=>g.uid===a.uid)?.loan)return no('演武武器为借用装备')
   const result=prior.dispatch(s,a)
   if(result.ok&&['equip','unequip','autoBuild','newCycle'].includes(a.type)){
     s.items=s.items.filter(g=>!g.loan||g.uid===s.equipment.weapon)
-    G.arsenal.refresh(s)
+    const a=G.arsenal
+    a.chapter.equipFamily(s,a.equipped(s))
+    a.refresh(s)
   }
   return result
 }
@@ -108,9 +115,13 @@ function onDamage(s,e,ctx,event){
   e.damagedOnTurn=s.battle.turn
   if(!ctx.weaponHit&&!ctx.counter)return
   const b=s.battle
+  G.combos.spirit.gain(b,e,ctx,event)
   b.comboHits++
   if(!ctx.shadow&&b.lastHits)b.lastHits[e.instanceId]=(b.lastHits[e.instanceId]||0)+1
-  if(ctx.lift&&!event.slam)e.airborne=event.launch=true
+  if(ctx.lift&&!event.slam){
+    e.airborne=event.launch=true
+    if(b.hp>0&&G.combos.swordAttack(b,ctx)==='zenith')event.zenithVulnerability=launchZenith(e)
+  }
   if(e.airborne)event.airborne=true
   if(e.oboroMarks)event.oboroMarks=e.oboroMarks
   b.maxCombo=Math.max(b.maxCombo||0,b.comboHits)
@@ -162,12 +173,12 @@ function enemyAttack(s,source,hit,element){
     artId:st.sheathed?'katana_sheathe_isshin':id,targetSide:'enemy',targetMode,targets:d.move.all?b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId):[source],forced:true,turn:b.turn})
   b.comboHits=0
   b.lastHits={}
-  const record=b.mirrorLast?.card.id===d.id?b.mirrorLast:null
-  G.effect(s,{op:'damage',targetMode,mult:st.mult,hits:st.hits},{source:'player',card:d,counter:true,guaranteedHit:true,forceCrit:st.forceCrit,record})
+  G.effect(s,{op:'damage',targetMode,mult:st.mult,hits:st.hits},{source:'player',card:d,counter:true,guaranteedHit:true,forceCrit:st.forceCrit,blade:st.blade,syncIds:st.syncIds,record:st.syncIds?.length?{}:null})
   b.counterReady={boost:st.boost,hits:b.comboHits,id:d.id,style:d.schoolId||d.move.school,power:d.move.counter,target:source}
   G.log(s,st.hits?d.name+' · 闪避反击'+st.hits+'击，抢回合':d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
   return true
 }
-G.katana={origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,physical}
+function launchZenith(e){return e.zenithVulnerability=(e.zenithVulnerability||0)+10}
+G.katana={launchZenith,origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,physical}
 return G
 })

@@ -1,5 +1,5 @@
 import {Color,Matrix4} from './vendor/three.js'
-import {PI,tau,sin,cos,V,grid,join} from './geometry.js'
+import {PI,tau,sin,cos,V,grid,join,tube} from './geometry.js'
 import {front} from './outer-gate.js'
 import {moving,place} from './outer-east.js'
 
@@ -8,7 +8,7 @@ const velvet=0x5e2859,ebony=0x382032,slate=0x50637f
 const mint=new Color(.39,2.31,1.71),ice=new Color(.73,1.48,2.73)
 const sides=[-1,1],q=PI/2
 
-export function furnishBridge({scene,stage,layout,put,kit,m,cube,drum,cap,lanterns}){
+export function furnishBridge({scene,stage,layout,put,kit,m,cube,drum,cap,lanterns,flower,rosette,raceme}){
   const metal=m.bronze
   const silk=grid(16,8,(u,v)=>[(u-.5)*(1-.25*v),v-.16*Math.abs(2*u-1)*(1-v),
     (.08+.08*(1-v))*sin(u*19+v*3)+.32*(1-v)**2])
@@ -135,6 +135,40 @@ export function furnishBridge({scene,stage,layout,put,kit,m,cube,drum,cap,lanter
       }
       p(kit.thorn,metal,s*1.12,1.71,1.36,.62,1.32,.17,gold,s<0?PI:0)
     }
+    // A pair of living briars starts inside the dais and winds over both
+    // faces of the silver wings. Leave the cushion and the centre aisle clear.
+    const branch=[[1.88,.64,-.07],[1.66,2.48,-.42],[2.49,4.64,-.36],[3.36,5.98,-.58],
+      [2.87,7.49,-.63],[1.53,8.64,-.32],[.79,9.47,-.13],[0,10.3,-.66]]
+    for(const s of sides){
+      const u=s*1.86
+      p(drum,metal,u,1.17,1.46,.19,.97,.19,brass)
+      for(const y of [.82,1.44])p(drum,metal,u,y,1.46,.37,.16,.37,gold)
+      p(kit.basin,m.edge,u,1.46,1.46,.51,.49,.51,silver)
+      p(drum,m.tide,u,1.88,1.46,.49,.054,.49,patina)
+      p(kit.garnet,m.glow,u,1.87,1.46,.116,.5,.13,mint)
+      for(const back of [false,true]){
+        const path=branch.map(([x,y,z])=>[s*x,y,back?-2.38-z*.37:z])
+        p(tube(path,.19,7,29),metal,0,0,0,1,1,1,0x82543c)
+        const curl=path.map(([x,y,z],i)=>[x+.26*sin(3*i),y,z+.24*cos(i*2)])
+        p(tube(curl,.097,5,32),metal,0,0,0,1,1,1,gold)
+        for(const [j,[x,y,z]] of path.entries()){
+          if(!j||j===path.length-1)continue
+          const scale=[0,.37,.51,.84,.55,.67,.4][j],f=back?-1:1
+          const a=back?PI:0
+          p(rosette,m.plain,x,y,z+.15*f,scale*1.39,scale*.62,scale*1.32,0x317561,a,1.18,s*j)
+          p(flower,m.plain,x,y,z+.53*f,scale*1.05,scale*.78,scale*1.09,j%2?0xd68fde:0xffd9e1,a,1.36,j)
+          p(kit.garnet,m.glow,x,y-.08,z+f*(.46+scale*.48),.11,.24,.12,ice)
+          p(kit.thorn,metal,x,y,z,.67,.94,.19,gold,a,0,s*1.14)
+          if(j===3||j===5)p(raceme,m.plain,x+.39*s,y,z,.76,.81,1,0xe898b5,j)
+        }
+      }
+      for(let i=0;i<5;i++){
+        const t=i*.63
+        p(kit.garnet,m.glow,u+.21*cos(t),.75,.16+.53*sin(t),.081,.33,.082,mint)
+      }
+    }
+    p(kit.crownMark,metal,0,9.4,-.28,1.62,1.75,.25,gold)
+    for(const u of [-1.25,0,1.25])p(kit.garnet,m.glow,u,11.05,-.18,.129,.48,.16,mint)
     return [2.43,2.14,13.6]
   }
   function rack(p){

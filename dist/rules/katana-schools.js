@@ -1,3 +1,4 @@
+import {commonRule,schoolRule} from './katana-spirit.js'
 // The moves of each style follow the practice room in order.
 // Power is percent of attack per hit. Heat is added on attack. A gate checks total heat, use reserves available heat.
 export const G=globalThis.SoulGame,catalog=G.getContent(),cards=catalog.cards
@@ -33,26 +34,32 @@ export const disciplines={
 export const families={katana:'太刀',...Object.fromEntries(Object.entries(catalog.arsenal.groups).map(([k,[n]])=>[k,k==='special'?'秘械':n]))}
 export const keys=Object.keys(families)
 export const stylesOf=f=>Object.keys(disciplines).filter(k=>(disciplines[k].family||'katana')===f)
-// Keep the nine dagger IDs in place for artwork, mastery and saved decks.
+// Keep existing dagger IDs in place for artwork, mastery and saved decks.
 const sunlight=disciplines.twilight
-const sunNames=['双曙','祭晨','日蚀','日海','金篱','急火令','反刃','曜石','日影·赤练']
-Object.assign(sunlight,{name:'日影流',en:'Sunshadow',tag:'烈日与寒月',
-  rule:'双槽跨回合保留。日影满槽时获得烈日，排热改为升温。月影满槽时获得寒月，升温改为降温。',
-  example:'0073',turns:[[0,0,7,3].map(i=>sunlight.cards[i])],tip:'双曙两次，曜石攒满日影，日海升温至500%。'})
+export const sunStrike='arts_twilight_10',shadowDouble='arts_swarm_11'
+cards[sunStrike]={...cards.arts_twilight_9,id:sunStrike,art:'art/card_sun_strike.svg',rarity:'R'}
+sunlight.cards.push(sunStrike)
+const sunNames=['双曙','祭晨','裂昼','日海','金篱','曦轮','反刃','曜石','日影·赤练','蓄阳']
+Object.assign(sunlight,{name:'日影流',en:'Sunshadow',tag:'升温与连击',
+  rule:'每1%卡面升温获得1点日影，上限100。日炎下，日影牌的攻击段数翻倍；不重复支付费用或触发辅助效果。双刀在手时双槽跨回合保留；换武清槽但保留本回合已获得的效果。主动耗去满槽或回合结束时对应效果消失。',
+  example:'005',turns:[[0,0,5].map(i=>sunlight.cards[i])],tip:'双曙起手额外充能；曦轮充满日影时，三连击当场变为六连击。'})
 const moonlight=disciplines.sleight
 const moonNames=['月牙','月门','破闸','月涌','反弦','闻潮','盈袖','月蚀','祭暮','月影·一滴']
 // Keep the old rare card and its portrait in the last slot. 祭暮 uses the retired moon illustration.
 const dusk='arts_sleight_10'
 cards[dusk]={...cards.arts_sleight_1,id:dusk,rarity:'R',art:'art/card_katana_mirror_moon.webp'}
 moonlight.cards.splice(8,0,dusk)
-Object.assign(moonlight,{name:'月影流',en:'Moonshadow',tag:'寒月与砸落',rule:sunlight.rule,
-  example:'023',turns:[[0,2,3].map(i=>moonlight.cards[i])],tip:'月牙起手，破闸排热，月涌转化已排热量攒满月影。闻潮浮空后用月蚀砸落。'})
+Object.assign(moonlight,{name:'月影流',en:'Moonshadow',tag:'排热与降温',
+  rule:'每1%卡面排热获得1点月影，上限100。出牌前已有月华时，排热改为等量降温，最低降至已排热量。月华改变费用，不改变充能方向。',
+  example:'23',turns:[[2,3].map(i=>moonlight.cards[i])],tip:'先用日影牌升温，或用映轮充双槽。排热蓄月，月华下用破闸降温。'})
 const swarm=disciplines.swarm,burial='arts_swarm_10'
-const swarmNames=['绯翅','蝶阵','薄翼','破茧','天际','翼展','逐影','归蝶','蝶葬','绯蝶·万灯']
+const swarmNames=['绯翅','蝶阵','薄翼','破茧','天际','翼展','逐影','归蝶','蝶葬','绯蝶·万灯','映轮']
 cards[burial]={...cards.arts_swarm_8,id:burial,art:'art/card_katana_kagenui.webp'}
 swarm.cards.splice(8,0,burial)
-Object.assign(swarm,{tag:'双影连击',rule:'需烈日或寒月。烈日使连击段数翻倍，寒月使费用减半。两者可叠加。万灯消耗满槽，借用其他武器的攻击牌。',
-  example:'068',turns:[[0,6,8].map(i=>swarm.cards[i])],tip:'用日影或月影攒满一槽。烈日下绯翅连中4击，逐影接8击，蝶葬再攻16次。'})
+cards[shadowDouble]={...cards.arts_swarm_1,id:shadowDouble,art:'art/card_shadow_double.svg',rarity:'R'}
+swarm.cards.push(shadowDouble)
+Object.assign(swarm,{tag:'双状态释放',rule:'绯蝶招式须两种效果同时生效、双刀双槽均付得起；没有热量费用，打完按卡面扣除双槽。映轮是双刀的自由辅助牌，不是绯蝶招式。',
+  example:'0',turns:[[swarm.cards[0]]],tip:'双满时用翼展横扫，或用破茧击破紫盾。释放后用日、月牌和映轮补回双槽。'})
 
 // Start loss affects the entire follow-up. The mid-chain loss applies once per attack card.
 const hit=(heat,power,extra)=>({heat,power,open:heat<=14?0:heat<=18?5:12,loss:heat<=15?4:heat<=20?6:8,...extra})
@@ -75,26 +82,27 @@ export const moves={
     heavy(42,23,105,{all:true,seedPower:50,seedHeat:35,seedCap:30}),end('fixed',0,225,{ignition:30})
   ],
   mirror:[
-    aid(25,0,{split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true}),
-    {heat:25,copy:true,call:true},aid(25,0,{retain:true,call:true}),{heat:20,reflect:true,call:true},
+    hit(0,115,{use:25,hits:2,split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true,perExtraMirror:300}),
+    {heat:25,copy:true,call:true},aid(25,0,{retain:true,call:true}),hit(20,140,{reflect:true,call:true}),
     aid(20,0,{phantom:true}),end('limit',0,100,{all:true,thousand:true,call:true})
   ],
   twilight:[
-    hit(25,100,{dawn:true}),aid(0,0,{offering:true}),hit(0,100,{use:25,lift:true,eclipse:true}),
-    end('use',0,90,{all:true,lift:true,sea:true}),aid(0,0,{fence:true}),aid(0,0,{edict:true}),
-    riposte(100,0,'over'),hit(0,120,{use:25,obsidian:true}),hit(10,60,{chilian:true})
+    hit(25,100,{dawn:true}),{heat:10,offering:true},hit(25,100,{lift:true,eclipse:true}),
+    hit(20,90,{finish:'sunSea',hits:5,all:true,lift:true,sea:true}),{heat:10,fence:true},hit(25,35,{sunwheel:true,hits:3}),
+    riposte(100,0,'over',{heat:10}),hit(25,120,{obsidian:true}),hit(10,60,{chilian:true}),{heat:10,sunStrike:true}
   ],
   swarm:[
-    hit(20,50,{hits:2,ramp:10}),hit(24,40,{hits:4,scatter:true}),
-    riposte(40,0,'dodge',{heat:30,all:false,hits:3}),hit(32,40,{hits:4,breaker:true}),
-    hit(0,130,{use:20,drain:.2}),hit(20,55,{wings:true,hits:2}),
-    hit(0,30,{use:30,chase:true}),hit(0,40,{use:20,hits:2,retrieve:true}),
-    hit(0,20,{use:40,hits:8,burial:true}),{heat:0,finish:'lanterns'}
+    hit(0,125,{spendBoth:[15,15],hits:4,ramp:25}),hit(0,140,{spendBoth:[25,35],hits:8,scatter:true}),
+    riposte(115,0,'dodge',{spendBoth:[20,30],all:false,hits:6}),hit(0,130,{spendBoth:[35,25],hits:6,breaker:true}),
+    hit(0,335,{spendBoth:[35,20],hits:2,drain:.2}),hit(0,240,{spendBoth:[40,40],hits:5,all:true,wings:true}),
+    hit(0,115,{spendBoth:[20,20],chase:true}),hit(0,115,{spendBoth:[25,25],hits:4,retrieve:true}),
+    hit(0,145,{spendBoth:[60,60],hits:10,burial:true}),{heat:0,finish:'lanterns',spendBoth:[100,100]},
+    {heat:0,shadowDouble:true}
   ],
   sleight:[
-    hit(25,90,{crescent:true}),hit(25,90,{moonGate:true}),hit(0,105,{use:20,flood:true}),
-    hit(20,80,{surge:true}),riposte(100,0,'moon'),hit(0,65,{use:15,all:true,lift:true,tide:true}),
-    {heat:15,sleeve:true},hit(25,100,{lift:true,lunarEclipse:true}),aid(0,0,{offering:true}),
+    hit(0,90,{use:25,crescent:true}),hit(0,90,{use:25,moonGate:true}),hit(0,105,{use:20,flood:true}),
+    hit(0,80,{use:20,surge:true}),riposte(100,0,'moon',{use:10}),hit(0,65,{use:15,all:true,lift:true,tide:true}),
+    {heat:0,use:15,sleeve:true},hit(0,100,{use:25,lift:true,lunarEclipse:true}),aid(10,0,{offering:true}),
     hit(0,60,{use:10,drop:true})
   ],
   oath:[
@@ -104,17 +112,17 @@ export const moves={
     end('fixed',70,460,{spend:100})
   ],
   zenith:[
-    hit(16,87,{lift:2}),hit(18,58,{hits:2,when:'air',plus:28}),
+    hit(16,87,{lift:2}),hit(18,58,{hits:2,lift:1,launchHit:1,when:'air',plus:28}),
     aid(15,28,{focus:32,draw:1}),aid(20,123,{lift:2}),hit(14,76,{draw:1,when:'air',plus:47}),
-    hit(18,110,{when:'hot',plus:63}),heavy(28,22,177,{lift:3,when:'air',plus:52}),
+    hit(18,110,{when:'air',plus:63}),heavy(28,22,177,{lift:3,when:'air',plus:52}),
     heavy(45,23,61,{hits:3,all:true,when:'air',plus:22}),end('limit',68,520,{when:'air',plus:240,slam:true})
   ],
   lastlight:[
-    hit(14,95,{when:'cold',plus:28}),hit(18,105,{when:'red',plus:118}),
-    hit(12,72,{draw:1,when:'cold',plus:30}),aid(20,110,{heal:3}),
-    hit(17,55,{hits:2,when:'hot',plus:26}),heavy(30,22,131,{all:true,when:'red',plus:92}),
-    curse(25,48),heavy(48,24,200,{all:true,when:'red',plus:118}),
-    end('use',70,540,{when:'max',plus:315,heal:7})
+    hit(35,95,{when:'cold',plus:28}),hit(18,105,{when:'over',plus:118}),
+    hit(32,72,{draw:1,when:'cold',plus:30}),aid(20,110,{heal:3,chargeFocus:true}),
+    hit(17,55,{hits:2,when:'over',plus:26}),heavy(30,22,131,{all:true,when:'over',plus:92}),
+    curse(25,48),heavy(48,24,200,{all:true,when:'over',plus:118}),
+    end('use',70,540,{when:'over',plus:315,heal:7,trueRelease:true})
   ],
   forge:[
     hit(16,99,{when:'used',plus:62}),heavy(26,23,152,{when:'hot',plus:61}),
@@ -226,6 +234,7 @@ export const triggers={
   edge:['手牌边缘',(b,i)=>!i||i===b.hand.length-1],mid:['手牌内侧',(b,i)=>i>0&&i<b.hand.length-1],
   guard:['持盾',b=>b.block>0],cold:['热量低于50%',b=>b.heat<50],hot:['热量≥50%',b=>b.heat>=50],
   red:['热量≥75%',b=>b.heat>=75],max:['距过热≤20%',b=>b.heatCap-b.heat<=20],
+  over:['发动前已过热',b=>b.heat>=b.heatCap],
   used:['上招排热',b=>b.lastUsed],beat:['每第3攻',b=>(b.strikes+1)%3===0],
   gems:['已有晶石',b=>b.gems>0],entry:['换武后首攻',b=>b.entry],
   relay:['转火或单敌连击',b=>b.strikes&&(b.lastTarget!==b.enemies[b.enemyIndex].instanceId||b.enemies.filter(e=>e.hp>0).length===1)],
@@ -242,7 +251,7 @@ function oboroRule(m){
   if(m.evade)return '获得1次闪避，并抽1张牌。'
   if(m.seek)return '从卡组或墓地中将1张「一闪」加入手牌。'
   if(m.otherSchool)return '随机将1张非胧月系的太刀卡加入手牌。'
-  const common='① 每击命中浮空敌人，施加1层胧标记，层数无上限。\n② 目标每有1层胧标记，此卡对其增伤'+m.markBonus+'%。\n③ '
+  const common=''
   if(m.forms)return common+'单体78%。连续使用时升温逐次减半，最低3%。第5次改为70%×3，第6次重新起算。'
   if(m.vortex)return common+'单体50%×2。目标浮空时改为20%×5，并抽1张牌。'
   if(m.lift)return common+'单体80%，使目标浮空。命中前已浮空时，额外随机获得1张胧月系卡牌。'
@@ -253,7 +262,7 @@ function oboroRule(m){
 export const seedLimit=5
 function lotusRule(m){
   if(m.mend)return '恢复自身攻击力'+m.mend+'%的生命值。溢出治疗每满最大生命值的'+m.overflow+'%，给全体敌人各1枚「红莲种子」，每名敌人最多'+seedLimit+'枚。'
-  const common='① 过热时，可支付最大生命值的'+m.heat+'%发动。无法足额支付时不能发动。\n② 以①发动后，此卡回手，升温改为等量排热。每张牌每回合限1次。\n③ '
+  const common='目标至少3枚种子且可付清时，本招等量排热；余热不足时仍升温，过热则不能升温。'
   const strike=(m.all?'全体':'单体')+m.power+'%'+(m.lift?'，使目标浮空':'')+'。'
   const seeds='升温时，给'+(m.all?'每名命中的敌人':'目标')+m.seeds+'枚「红莲种子」，最多'+seedLimit+'枚。'
   const consume='排热时，消耗目标全部种子，每枚'
@@ -263,64 +272,69 @@ function lotusRule(m){
   if(m.seedStrike)return common+'升温时，单体'+m.power+'%，目标每有1枚「红莲种子」追加1次相同伤害，保留种子。排热时，吸收目标全部种子，单体'+m.power+'%，每枚追加'+m.seedStrike+'%攻击力，合为1击。'
   if(m.seedShield)return common+strike+seeds+consume+'获得相当于自身攻击力'+m.seedShield+'%的护盾。'
   if(m.seedHeat)return common+strike+'升温时，全场每枚「红莲种子」使此击对每名敌人追加'+m.seedPower+'%攻击力，并额外升温'+m.seedHeat+'%，保留种子。排热时，消耗全场全部种子，每枚使本回合热量上限提高'+m.seedCap+'个百分点。'
-  return common+'每次'+strike+'升温后若未过热，给全体敌人各1枚「红莲种子」（每人最多'+seedLimit+'枚），再发动1次。若本次进入过热，直接适用②。排热时，攻击后将各敌人的全部种子等量转为「红莲」。本回合每次红莲系命中时触发引燃，每层追加'+m.ignition+'%攻击力的伤害。'
+  return common+'每次'+strike+'升温后若未过热，给全体敌人各1枚「红莲种子」（每人最多'+seedLimit+'枚），再发动1次。过热即停止。排热时，攻击后将各敌人的全部种子等量转为「红莲」。本回合每次红莲系命中时触发引燃，每层追加'+m.ignition+'%攻击力的伤害。'
 }
 function mirrorRule(m){
-  if(m.split)return '使场上的1个「镜华分身」分裂出1个新的「镜华分身」。'
-  if(m.pass)return '献祭1具「镜华分身」，随机切换至另一种武器。'
-  if(m.phantom)return '获得1次完全闪避。以此效果成功闪避敌方攻击后，召唤1具「镜华分身」。'
-  const common=(m.shatter?'① 场上没有「镜华分身」的场合，此卡不能发动。':'① 此卡发动时，若场上没有分身，召唤1个「镜华分身」。')+
-    '\n② 「镜华分身」因复现次数用尽而消失时，若手牌中没有「镜花水月」，生成1张「镜花水月」并加入手牌。\n③ '
-  if(m.shatter)return common+'引爆场上所有「镜华分身」。每引爆1具分身，对全体敌人造成1次相当于本体攻击力'+m.power+'%的伤害。'
+  if(m.split)return '使场上的1个「术镜」分裂出1具术镜，并对目标攻击115%×2。'
+  if(m.pass)return '献祭1具「术镜」，随机切换至另一种武器。'
+  if(m.phantom)return '获得1次完全闪避。以此效果成功闪避敌方攻击后，召唤1具「术镜」。'
+  const common=m.call?'持太刀且场上没有术镜时，结出1具术镜。':''
+  if(m.shatter)return common+'引爆场上所有「术镜」；没有术镜则不造成伤害。每引爆1具术镜，对全体敌人造成1次相当于本体攻击力'+m.power+'%的伤害。出牌前有1／2／3具分身时，每次伤害分别为'+[0,1,2].map(n=>m.power+n*m.perExtraMirror).join('／')+'%。'
   if(m.copy)return common+'将手牌中的另1张卡送入墓地，此效果变为那张卡的效果。'
   if(m.retain)return common+'换牌或换武时，此卡保留在手牌中。发动时，选择手牌中的另1张卡。只要该卡仍在手牌中，其卡名视为「留影」，并获得上述手牌维持效果。'
-  if(m.reflect)return common+'选择1名敌人，在敌方场上生成其「倒影」，持续至玩家完成接下来的10次出手。「倒影」不能攻击或复现，受到的伤害为通常的300%。「倒影」被战斗破坏或消失时，将其累计所受伤害的15%返还给原身。'
-  return common+'每轮对全体敌人造成1次伤害，首轮为本体攻击力的'+m.power+'%，之后每轮为25%。所有「镜华分身」同步复现本体的每一击。'
+  if(m.reflect)return common+'对目标斩击140%，在敌方场上生成其「倒影」，持续至玩家完成接下来的10次出手。「倒影」不能攻击或复现，受到的伤害为通常的300%。「倒影」被战斗破坏或消失时，将其累计所受伤害的15%返还给原身。'
+  return common+'每轮对全体敌人造成1次伤害，首轮为本体攻击力的'+m.power+'%，之后每轮为25%。所有「术镜」同步复现本体的每一击。'
 }
 function sunRule(m){
-  if(m.offering)return '选择手中1张双刀牌。排热费用改为等量升温，仅限本回合下次发动。若为升温费用，将该牌送入墓地并获得25点日影。'
-  if(m.fence)return '每消耗满25点日影，获得相当于攻击力100%的护盾。发动前拥有「烈日」时，额外降温100个百分点。'
-  if(m.edict)return '过热且日影槽为空时，将手中1张排热牌送入墓地。该牌每有1%排热费用，降低5个百分点的可用热量，最低降至0。'
-  if(m.counter)return '格挡下一次攻击，反击全体100%。发动前热量每超出上限1个百分点，反击倍率增加1个百分点。发动前拥有「烈日」时必定暴击。'
-  if(m.chilian)return '持续攻击同一目标，直到日影槽清空。每击60%，将最多10点日影转为等量月影。每溢出1点月影，额外降温1个百分点，优先降低已排热量，再降低可用热量。'
-  const common='① 发动时，每有1%卡面升温或排热费用，获得1点日影。\n② 日影槽满时获得「烈日」，排热费用改为等量升温，可越过热量上限，最高500%。日影槽不满时失去「烈日」。\n③ '
-  if(m.dawn)return common+'单体100%。若①生效前日影槽为空，追加一次100%攻击，并额外获得25点日影。'
-  if(m.eclipse)return common+'单体100%并使其浮空。拥有「烈日」时，改为全体150%并使其浮空，将全部日影转为等量月影。每溢出1点月影，恢复1%最大生命值。'
-  if(m.sea)return common+'首击全体90%并使其浮空。首击前拥有「烈日」时，首击改为220%。后续每击为首击的四分之一。连击结束时若拥有「烈日」，清空日影。'
-  return common+'单体120%。拥有「烈日」时，排热费用改为50%。本次每溢出1点热量，攻击力提高1%，持续至本回合结束。'
+  const rule='升温'+m.heat+'%，获得'+m.heat+'点日影。充能后若有日炎，本牌攻击段数翻倍。'
+  if(m.offering)return rule+'将手中另一张日影或月影牌送墓，额外获得25点日影。'
+  if(m.fence)return rule+'消耗全部护盾。每相当于攻击力1%的护盾换1点日影，溢出每点回复1%最大生命。'
+  if(m.sunStrike)return rule+'消耗全部日影，转为等量攻击力加成（最多100%），持续3个玩家回合；不叠加。'
+  if(m.counter)return rule+'清空热量、已排热量和日影。格挡下一击，反击全体100%；出牌前每超出热量上限1%，反击倍率增加1%。日炎快照下必暴击。'
+  if(m.chilian)return rule+'每10点日影（尾数也算）攻击60%，将该段最多10点日影转入月影。月影溢出每点降温1%，先释放已排热。加倍段不重复转槽。'
+  if(m.dawn)return rule+'单体100%。双刀在手且出牌前日影为空时，追加1次攻击并额外获得25点日影。'
+  if(m.eclipse)return rule+'单体100%并浮空。日炎下改为全体150%并浮空。'
+  if(m.sea)return rule+'全体连续5击并浮空。首击90%，其后每击为首击的四分之一。日炎时首击220%；日炎且蓄阳达到100%时每击全额280%。'
+  if(m.sunwheel)return rule+'单体35%×3。日炎下六击必暴。'
+  return rule+'单体120%。按本牌实际升温获得等量本回合攻击力加成（最多50%，同名替换）。'
 }
-const slamRule='砸落额外造成目标最大生命值25%（首领5%）的伤害，引爆其全部胧标记，每层使砸落伤害提高10%。'
+const slamRule='砸落额外造成目标最大生命值25%（首领5%）的伤害。'
 function moonRule(m){
-  if(m.offering)return '选择手中1张双刀牌。升温费用改为等量排热，仅限本回合下次发动。若为排热费用，将该牌送入墓地并获得25点月影。'
-  if(m.counter)return '清空热量、已排热量和月影，保留日影。每消耗1点月影，下回合热量上限提高1个百分点，最多提高100个百分点。格挡下一次攻击，反击全体100%并抢回合。'
-  if(m.drop)return '月影大于0时，连续攻击同一目标直至月影耗尽。每击60%，将最多10点月影转为等量日影。本击每溢出1点日影，本击伤害提高10%。后续排热不足时差额计入过热，最高500%。'
-  const common='① 发动时，每有1%卡面升温或排热费用，获得1点月影。\n② 月影槽满时获得「寒月」，升温费用改为等量降温，最低降至已排热量。月影槽不满时失去「寒月」。\n③ '
-  if(m.crescent)return common+'单体90%。若①生效前月影槽为空，追加一次90%攻击，并额外获得25点月影。'
-  if(m.moonGate)return common+'单体90%，获得相当于攻击力50%的护盾。拥有「寒月」时改为获得1次格挡，免疫下一次物理攻击。'
-  if(m.flood)return common+'单体105%。拥有「寒月」时，连续攻击同一目标，每击排热20%，直至可用热量耗尽。后续每击26.25%，不足20%也打完最后一击。'
-  if(m.surge)return common+'单体80%。每消耗20个百分点已排热量，追加一次40%攻击并获得10点月影，当前热量不变。月影满槽或已排热量不足20%时停止。'
-  if(m.tide)return common+'全体65%并浮空。拥有「寒月」时追加5次全体25%攻击，每击排热5%。排热不足时差额计入过热。热量达到500%仍可攻击，热量不再增加。'
-  if(m.sleeve)return common+'手中全部月影牌送墓并抽等量牌。自选顺序发动本次送墓的牌，每张固定升温15%。过热或无热量也继续，无法生效时仍付费。全部结算后清空月影。'
-  return common+'单体100%并浮空。若目标已浮空，改为将全部月影转为日影，蓄力砸落。每溢出1点日影，本击威力提高10个百分点。'+slamRule
+  const rule='排热'+m.use+'%，获得'+m.use+'点月影。出牌前有月华则改为等量降温，止于已排热量。'
+  if(m.offering)return rule+'将手中另一张日影或月影牌送墓，额外获得25点月影。'
+  if(m.counter)return rule+'清空热量、已排热量和月影。每消耗1点月影，下回合热量上限提高1%。格挡下一击，反击全体100%并抢回合。'
+  if(m.drop)return rule+'每10点月影（尾数也算）攻击60%，将该段最多10点月影转为日影。每溢出1点日影，本段伤害提高10%。'
+  if(m.crescent)return rule+'单体90%。双刀在手且出牌前月影为空时，追加1次攻击并额外获得25点月影。'
+  if(m.moonGate)return rule+'单体90%，获得攻击力50%的护盾。当牌充能后有月华，护盾改为100%。'
+  if(m.flood)return rule+'单体105%。充能后有月华，再按每20%剩余可用热量追加1击26.25%并等量降温，尾数也算。'
+  if(m.surge)return rule+'单体80%；充能后每满10点月影追加1击40%。'
+  if(m.tide)return rule+'全体65%并浮空。充能后有月华追加5次全体25%，每次降温5%，到达已排热量仍可攻击。'
+  if(m.sleeve)return rule+'其余月影牌送墓，抽等量牌后自选顺序。每张按自己的排热或降温费用重判，无法支付或条件不符则跳过。连锁结束清空月影。'
+  return rule+'单体100%并浮空。若已浮空，将全部月影转为日影并砸落；每溢出1点日影，倍率提高10个百分点。'+slamRule
 }
 function swarmRule(m){
-  const need='① 需拥有「烈日」或「寒月」。\n'
-  if(m.finish)return need+'② 烈日耗尽日影，从热切武器牌组随机取5张攻击牌。寒月耗尽月影，从冷切武器牌组随机取5张攻击牌。双满共10张。\n③ 无视发动条件和费用，依次发动。'
-  const common=need+'② 烈日使攻击段数翻倍，寒月使费用减半。可叠加。\n③ '
-  if(m.ramp)return common+'单体2击，首击50%。每连续命中1次，下击威力增加10个百分点，未命中重置。'
-  if(m.scatter)return common+'随机攻击4次，每击40%。若目标与本卡上一击不同，该击必暴。'
-  if(m.counter)return common+'闪避下一次攻击，对攻击者反击3次，每击40%且必暴。反击后立即抢回合。'
-  if(m.breaker)return common+'单体40%×4，对紫盾造成3倍伤害。若本卡击破紫盾，剩余各击必暴。'
-  if(m.drain)return common+'单体130%。寒月下每击吸取生命伤害的'+m.drain*100+'%，烈日下每击必暴。'
-  if(m.wings)return common+'单体55%×2。攻击结束后，日影和月影点数各自翻倍，最多各100点。'
-  if(m.chase)return common+'本回合上一张攻击牌对当前目标每命中1次，就攻击该目标1次，每击30%。至少需命中1次。'
-  if(m.retrieve)return common+'单体40%×2。烈日从墓地随机取回1张月影牌，寒月随机取回1张日影牌。'
-  return common+'单体20%×8。每击前目标生命不高于30%时，该击伤害翻倍。击杀时停止攻击，此卡回手。'
+  if(m.shadowDouble)return '双刀自由辅助：无需热量、日炎或月华，双槽各充25点；本回合下一张日影或月影牌的同系自然充能翻倍，不翻存量或转槽。不叠加。'
+  const rule='需日炎和月华同时生效，双槽足额。没有热量费用；结算后消耗日影'+m.spendBoth[0]+'、月影'+m.spendBoth[1]+'。'
+  if(m.finish)return rule+'从热切和冷切武器牌组各随机借5张攻击牌，依次免费发动。'
+  if(m.counter)return rule+'闪避下一击，反击攻击者'+m.counter+'%×'+m.hits+'，必暴击，成功后抢回合。'
+  const atk=(m.all?'全体':m.scatter?'随机':'单体')+m.power+'%'+(m.hits?'×'+m.hits:'')+'。'
+  if(m.chase)return rule+atk+'按上一张攻击牌对同一目标的实际命中数出招，最多12击，不会自行倍增。'
+  if(m.ramp)return rule+atk+'每次连中，下击威力增加'+m.ramp+'个百分点；未命中重置。'
+  if(m.scatter)return rule+atk+'换目标的那击必暴。'
+  if(m.breaker)return rule+atk+'对紫盾伤害三倍，本牌破盾后剩余各击必暴。'
+  if(m.drain)return rule+atk+'必暴击，每击吸取实际生命伤害的20%。'
+  if(m.retrieve)return rule+atk+'从墓地随机取回1张月影牌和1张日影牌。'
+  if(m.burial)return rule+atk+'目标生命不高于30%时该击伤害翻倍，击杀回手。'
+  return rule+atk
+}
+export const swordRule='每段命中时，每满10%热量忽略目标1%实际防御（最低减至零）。'
+export const swordRules={
+  oath:'本招实际扣除的敌方生命合计的5%返还为自身护盾（四舍五入）；防反同样生效。',
+  zenith:'每个挑空段令该目标易伤+10%，可再次上挑，持续至本回合结束。普通空中追击不叠层。',
+  lastlight:'过热仍可打出真蓄牌，蓄热极限为本回合名义上限的两倍；满蓄后仍可排热，不能继续升温。'
 }
 export function ruleText(m){
-  if(m.school==='oboro')return oboroRule(m)
-  if(m.school==='lotus')return lotusRule(m)
-  if(m.school==='mirror')return mirrorRule(m)
+  if(schoolRule[m.school])return '① '+commonRule+'\n② '+schoolRule[m.school]+'\n③ '+({oboro:oboroRule,lotus:lotusRule,mirror:mirrorRule})[m.school](m)
   if(m.school==='twilight')return sunRule(m)
   if(m.school==='sleight')return moonRule(m)
   if(m.school==='swarm')return swarmRule(m)
@@ -332,7 +346,7 @@ export function ruleText(m){
     parts.push('交回合'+(m.metric==='shield'?'格挡，保盾':'必闪')+'，反击全体'+m.counter+'%，增伤='+measure+'（上限200%）。抢回合后整段+'+m.boost+'%')
   }
   if(m.cooling)parts.push('本轮散热+'+m.cooling+'%（取最高）')
-  if(m.lift)parts.push('挑空，连击不断则保持浮空')
+  if(m.lift)parts.push(m.launchHit?'仅第'+m.launchHit+'击挑空':m.school==='zenith'?'挑空，至回合结束或砸落':'挑空，连击不断则保持浮空')
   if(m.slam)parts.push('收招时将浮空目标砸落')
   if(m.focus)parts.push('蓄力下击+'+m.focus+'%（取最高，反击保留）')
   if(m.mark)parts.push('破绽，下击增伤'+m.mark+'%')
@@ -354,7 +368,10 @@ export function ruleText(m){
   if(m.time)parts.push('消耗时砂，每枚每击+'+m.time+'%攻击力')
   if(m.tint)parts.push('调入'+colorNames[m.tint]+'剂。赤蓝盾100%，蓝金抽2，赤金蓄力45%，同色盾60%')
   if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
-  return parts.join(' · ')
+  if(!swordRules[m.school])return parts.join(' · ')
+  if(m.chargeFocus)parts.push('过热时蓄力下击：超出名义上限的比例转为增伤，最高+100%，不叠加')
+  if(m.trueRelease)parts.push('出牌前已达真蓄极限且以排热发动时，改为全体，后续每击不再减至四分之一')
+  return '① '+swordRule+'\n② '+swordRules[m.school]+'\n③ '+parts.join(' · ')
 }
 export const shadow=m=>m?.school==='twilight'||m?.school==='sleight'||m?.school==='swarm'
 export const category=m=>shadow(m)?(m.finish?'终结技':m.counter?'反击':m.breaker?'破盾技':m.drain?'强攻':m.retrieve?'回收技':m.chilian||m.drop||m.scatter||m.chase||m.burial?'连击':m.tide?'全体攻击':m.lift?'浮空技':m.power||m.sleeve?'普攻':'辅助'):
@@ -369,9 +386,7 @@ for(const [k,school] of Object.entries(disciplines)){
   school.family||='katana'
   for(const [i,id] of school.cards.entries()){
     const d=cards[id],m=list[i]
-    if(k==='oboro'){
-      if(m.power||m.counter)m.markBonus=2
-    }else if(k==='lotus'){
+    if(k==='lotus'){
       for(const field of ['marks','draw','baseShield','perMark','markLimit','spreadAt','needTotal','needMarks','spread'])delete d[field]
     }else if(k==='twilight'){
       d.name=sunNames[i]
@@ -379,7 +394,7 @@ for(const [k,school] of Object.entries(disciplines)){
       d.name=moonNames[i]
     }else if(k==='swarm'){
       d.name=swarmNames[i]
-    }else if(k!=='mirror'&&m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
+    }else if(k!=='mirror'&&k!=='oboro'&&m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
     if(id==='katana_combo')d.name='漩涡'
     if(id==='katana_retreat')d.name='胧步'
     m.school=k
@@ -394,7 +409,7 @@ function transfer(id,name,link,art){
   const base=cards[id]||cards.link_weapon_special
   const family=link.family,search=link.style?'，优先抽'+disciplines[link.style].name:''
   const desc=(link.reset?'换武后重置次数并随机换武，每场一次':family?'换入'+families[family]+search:'随机换入其他武器')+
-    '。保留热量、增益与连段。每种每回合限换入1次，起手不计。'
+    '。换武清空原武器槽，保留热量、已获得的增益与连段。每种每回合限换入1次，起手不计。'
   register({...base,id,name,link,art:art||base.art,rarity:link.reset?'UR':link.keep?'SR':'R',copies:link.reset?1:3,
     copyLimit:link.reset?1:3,school:'换武',desc,cost:0,minCost:0,mult:0,baseFx:{},designIntent:desc,
     weaponTypes:[],tags:['switch']})

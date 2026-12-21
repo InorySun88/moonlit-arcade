@@ -1,34 +1,17 @@
+import {wallSections,sectionOf,wallDirections} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 // Coordinates in the margins only. Room footprints and leaders come from the live plan.
 const labels=[
-  [20,277,65,'主塔下层','Lower Keep'],
-  [289,493,131,'王座观礼台','Throne balcony'],
-  [280,177,282,'铁王壁垒','Iron gate'],
-  [1,670,210,'时计塔下层','Clock gate'],
-  [308,766,498,'报时观星台','Observatory'],
-  [262,505,315,'两王眺台','Lookout'],
-  [172,131,501,'天坠王垒','Starfall'],
-  [192,137,601,'王垒绞盘','Winch'],
-  [233,646,582,'覆雪兵坪','Snow court'],
-  [206,222,695,'无名者墓场','Ossuary'],
-  [107,719,708,'停摆机廊','Brake'],
-  [43,663,795,'礼拜堂','Chapel'],
-  [125,169,795,'折剑瓮城','Sword court'],
-  [78,666,885,'鹰门顶','Eagle gate'],
-  [118,153,926,'外堡闸后','Postern'],
-  [0,668,989,'南门','South gate']
-]
-const outer=[
-  [509,144,73,'西封路塔','West tower'],[494,413,73,'门顶望廊','Wall crown'],[501,681,73,'东禁行塔','East tower'],
-  [221,144,162,'五喙风喉','Wind pipes'],[8,423,162,'内城大门','Inner gate'],[409,743,162,'悬杯楼','Chalice'],
-  [232,144,251,'无月高巢','Dark nest'],[283,420,251,'月下回廊','Moon gallery'],[43,747,251,'绯月王座','Throne'],
-  [191,144,686,'风蚀岩廊','Wind cave'],[100,423,686,'半月息亭','Hearth'],[414,742,686,'沉血槽','Blood sluice'],
-  [139,144,778,'折翼庭','Wing court'],[0,423,778,'月门前厅','Moon gate'],[329,742,778,'压榨厅','Winepress'],
-  [450,153,883,'沉桶配重','Hoist'],[513,423,883,'猩红酒窖','Cellar'],[534,741,883,'运酒暗门','Postern']
+  [43,647,63,'礼拜堂','Chapel'],[67,260,65,'七圣阶','Votive stairs'],
+  [78,258,162,'鹰门桥','Eagle bridge'],[46,148,238,'第三杯','Third Cup'],
+  [47,713,213,'谢幕','Curtain Fall'],[45,145,712,'鸦旗','Raven Flag'],
+  [44,450,712,'幽骑女王','Rider Queen'],[68,755,712,'酒窖暗门','Cellar'],
+  [270,231,806,'折剑楼','Sword Tower'],[302,669,806,'回音楼','Echo Tower']
 ]
 // Trace the outside of each room in grid coordinates. Shared edges cancel.
 // Separate loops keep courtyards, shafts and racks open to the floor below.
 export function roomPath({u,v,w,d,cells}){
+  if(cells.some(c=>c.log&&!c.log.open))cells=cells.filter(c=>!c.log)
   if(cells.length===w*d)return 'M'+u+' '+v+'h'+w+'v'+d+'h-'+w+'Z'
   const edges=new Map()
   for(const {u,v} of cells){
@@ -59,15 +42,15 @@ export function roomPath({u,v,w,d,cells}){
 }
 
 // North is +u and east is +v. Project the same outline into each survey.
-function footprints(area,left,bottom,size,color,opacity=1){
-  const rooms=[...area.zones.values()].sort((a,b)=>a.level-b.level)
-  const map=rooms.map(z=>`<path data-focus="${z.id}" fill="${color(z)}" d="${roomPath(z)}"/>`).join('')
+function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath,show=()=>true){
+  const rooms=[...area.zones.values()].filter(show).sort((a,b)=>a.level-b.level)
+  const map=rooms.map(z=>`<path data-focus="${z.id}" fill="${color(z)}" d="${pathFor(z)}"/>`).join('')
   const doors=[]
   for(const {cell,other,nx,nz,gate,stair,bridge} of area.arches){
-    if(bridge)continue
+    if(bridge||!show(cell.zone)||!show(other.zone))continue
     const u=cell.u+.5-nz*.5,v=cell.v+.5+nx*.5
     const tone=gate&&!gate.open?'#e64d47':stair?'#ee955f':'#fff5da'
-    const level=area.survey?.plan?' data-deck="'+(cell.step?other:cell).zone.level+'"':''
+    const level=area.survey?.frame?' data-deck="'+(cell.step?other:cell).zone.level+'"':''
     doors.push(`<path${level} stroke="${tone}" d="M${u-.3*nx} ${v-.3*nz}l${.6*nx} ${.6*nz}"/>`)
   }
   return `<g transform="matrix(0 ${-size} ${size} 0 ${left-46.5*size} ${bottom+size/2})">
@@ -75,72 +58,160 @@ function footprints(area,left,bottom,size,color,opacity=1){
     <g pointer-events="none" stroke-width=".34">${doors.join('')}</g></g>`
 }
 
-export function avenueSurvey(area,here,txt){
+// A single world projection would shrink the main road to a few pixels:
+// the two mirror courts sit at the coordinates of their later districts.
+function wallSurvey(area,here,txt,road){
+  const tones=['#a8bed9','#d6a6a4','#8cc9d6','#b9addd']
+  const passages=area.arches.concat(area.curtain.seals.map(g=>({...g.edge,gate:g})))
+  const groups=wallSections.map(([en,zh,id],i)=>{
+    const x=12+296*(i%4),y=12+239*Math.floor(i/4),w=288,h=231
+    const tone=tones[Math.floor(i/4)],zones=Array.from(area.zones.values()).filter(z=>sectionOf(z)===i)
+    const arches=passages.filter(e=>sectionOf(e.cell.zone)===i&&sectionOf(e.other.zone)===i)
+    const u=Math.min(...zones.map(z=>z.u)),v=Math.min(...zones.map(z=>z.v))
+    const depth=Math.max(...zones.map(z=>z.u+z.w))-u,width=Math.max(...zones.map(z=>z.v+z.d))-v
+    const size=Math.min((w-21)/width,(h-65)/depth)
+    const left=x+w/2-(v-46+(width-1)/2)*size,bottom=y+h/2+18+(u+(depth-1)/2)*size
+    const center=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
+    const color=z=>z.bossTile?'#f47377':road.has(z.id)?'#ffcf68':z.type==='休息'?'#fff':z.type==='宝箱'?'#b7dea0':tone
+    const active=zones.find(z=>z.id===here)
+    return `<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})">
+      <rect width="${w}" height="${h}" rx="7" stroke="${active?'#fff1ae':'#425777'}" stroke-width="${active?3:1.5}" fill="#101e33"/>
+      <text x="${w/2}" y="29" font-size="${txt(21,24)}" fill="${tone}">${txt(en,zh)} · ${zones.length}</text></g>
+      ${footprints({zones,arches},left,bottom,size,color)}
+      ${active?`<g transform="translate(${center(active).join(' ')})" pointer-events="none"><circle r="14" fill="#b21a43" stroke="#fff6bf" stroke-width="4"/><circle r="5" fill="#fff6bf"/></g>`:''}`
+  })
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="wall" viewBox="0 0 1200 1008" text-anchor="middle">
+    <rect width="900" height="1110" fill="#081323"/>
+    ${groups.join('')}
+    <text x="600" y="994" font-size="24" fill="#f5dbaa">${txt('North ↑    Gold road   ·   Red bosses   ·   Green chests   ·   White shrines   ·   ● You','北 ↑　金色主路　　红色首领　　绿色宝箱　　白色圣像　　● 当前位置')}</text>
+  </svg>`
+}
+
+// Keep the nave legible on a phone. Both distant mirror courts are
+// drawn as insets. Only the overview moves them, never the floor plan.
+function chapelSurvey(area,here,txt){
+  const aisle=new Set([1,0,49,2,50,7,13,32,55,57,98,20])
+  const tone=z=>aisle.has(z.id)?'#ffcb70':z.type.includes('Boss')?'#f18085':
+    z.shrine?'#fff8d2':z.b>=-2?'#57c9c9':z.b<=-19?'#b3a4e2':'#91b3ce'
+  const head=(id,x,y)=>`<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})">`
+  const room=area.zones.get(here)
+  function plan(box,x,y,s){
+    const drawn=footprints(area,x,y,s,tone,1,surveyPath,z=>z.outpost===box)
+    if(!room||room.outpost!==box)return drawn
+    return drawn+`<circle cx="${x+room.i*s}" cy="${y-(44+room.j)*s}" r="12" stroke="#fff5ba" stroke-width="4" fill="#971c34" pointer-events="none"/>`
+  }
+  const courts=area.chapel.mirrors.map(g=>{
+    const x=g.side<0?12:456
+    return head(g.base,x,12)+`
+      <rect width="432" height="195" rx="8" stroke="#547494" fill="#101e33"/>
+      <text x="286" y="58" font-size="${txt(26,36)}" fill="#f3d89c">${txt(g.en,g.name)}</text>
+      <text x="286" y="111" font-size="27" fill="#bae6f1">${txt('Bolt','南扉')} ${g.open?'✓':txt('locked','未开')}</text>
+      <text x="286" y="154" font-size="27" fill="#bae6f1">${txt('Ladder','悬梯')} ${g.ladder.open?'✓':txt('raised','收起')}</text></g>`+
+      plan(g,x+95-(g.x-1)*14,110+(44+g.j-4.5)*14,14)
+  }).join('')
+  const pins=[[24,122,397],[44,122,563],[71,122,744],[20,455,256],[66,778,364],[98,778,475],
+    [7,778,606],[87,778,758],[33,147,968],[0,450,968],[34,753,968]]
+  const markers=pins.map(([id,x,y])=>{
+    const z=area.zones.get(id),label=z.name,color=tone(z)
+    const u=455+10.5*z.i-x,v=1368-(44+z.j)*10.5-y
+    return head(id,x,y)+`
+      <path d="M0 0L${u} ${v}" stroke="#051324" stroke-width="6"/>
+      <path d="M0 0L${u} ${v}" stroke="${color}" stroke-width="2"/>
+      <circle cx="${u}" cy="${v}" r="7" stroke="#091327" stroke-width="2" fill="${color}"/>
+      <rect x="-106" y="-32" width="212" height="64" fill="#0b182b" fill-opacity=".94" stroke="${color}" rx="6"/>
+      <text y="11" font-size="33" fill="${color}">${label}</text></g>`
+  }).join('')
+  return `<svg class="chapel" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1090" text-anchor="middle">
+    <rect width="900" height="1090" fill="#081323"/>${courts}
+    ${plan(undefined,455,1368,10.5)}${markers}
+    <text x="450" y="1056" fill="#ffdd98" font-size="30">${txt('North ↑    Gold road   ·   Two mirror courts above','北 ↑　金色为主路　·　上方为两座镜楼')}</text>
+  </svg>`
+}
+
+export function mainRoad(area){
+  if(!area.curtain&&!area.avenuePlan)return
+  const tree=wallDirections(area,area.curtain?.gate.trigger||area.zones.get(43).center,!area.curtain||area.curtain.clock.open)
+  const road=new Set()
+  if(area.curtain&&!area.curtain.outer.open)road.add(area.curtain.outer.back.id)
+  for(let t=area.zones.get(0).cells[0];t;t=tree.get(t)?.to)road.add(t.id)
+  return road
+}
+
+export function avenueSurvey(area,here,txt,road=mainRoad(area)){
+  if(area.chapel)return chapelSurvey(area,here,txt)
   if(area.survey)return cellarDiagram(area,here,true)
-  const wall=area.curtain
-  const [left,bottom,size]=wall?[466,643,4.17]:[452,1010,6]
-  const point=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
+  if(area.curtain)return wallSurvey(area,here,txt,road)
+  const [left,bottom,size]=[450,641,12.6]
+  const offset=z=>z.district===5?[231+62*13,975+149*13,13]:z.district===6?[669-50*13,975+116*13,13]:[left,bottom,size]
+  const point=z=>{
+    const [a,b,d]=offset(z)
+    return [a+d*(z.v-46+(z.d-1)/2),b-d*(z.u+(z.w-1)/2)]
+  }
   const gate=id=>area.ports.some(p=>p.room===id)
   const color=z=>z.level<1?'#b29acc':z.level>5?'#ef8791':z.level>1?'#7ad8dc':'#98aec5'
-  const markers=(wall?outer:labels).map(([id,x,y,zh,en])=>{
-    const [a,b]=point(area.zones.get(id)),tone=wall?.devices.some(g=>g.trigger.id===id&&g.open)?'#7ee6d2':gate(id)||wall&&[221,409,450,513].includes(id)?'#ffdb9b':'#c6deed'
+  const markers=labels.map(([id,x,y,zh,en])=>{
+    const [a,b]=point(area.zones.get(id)),tone=gate(id)?'#ffdb9b':'#c6deed'
     return `<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})" fill="${tone}">
       <path d="M0 0L${a-x} ${b-y}" stroke="${tone}" stroke-width="2"/>
       <path transform="translate(${a-x} ${b-y})" d="M0 -9L7 0 0 9 -7 0Z" stroke="#071221" stroke-width="2"/>
       <rect x="-121" y="-33" width="242" height="66" fill="#101d2f" stroke="${tone}" stroke-opacity=".52" rx="5"/>
       <text y="10">${txt(en,zh)}</text></g>`
   }).join('')
-  const mark=g=>g.open?'◆ ':'◇ '
   const pos=area.zones.get(here),[x,y]=pos?point(pos):[]
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1120" font-size="32" text-anchor="middle">
     <rect x="1" y="1" width="898" height="1118" fill="#081323" stroke="#536074"/>
     <g stroke="#94c9dc" opacity=".1">${Array.from({length:14},(_,i)=>`<path d="M0 ${42+80*i}h900 M${50+80*i} 0v1120"/>`).join('')}</g>
     <path fill="#ffe3aa" d="M832 33l-19 65 19-19 19 19Z"/><text x="832" y="132" fill="#ffe3aa">N</text>
-    ${footprints(area,left,bottom,size,color)}
+    ${[0,5,6].map(d=>footprints(area,...offset({district:d}),z=>road.has(z.id)?'#edc277':color(z),1,surveyPath,z=>d?z.district===d:z.district<5)).join('')}
     ${markers}
     ${pos?`<g transform="translate(${x} ${y})" pointer-events="none"><circle r="19" fill="#7f1832" stroke="#fff6bf" stroke-width="4"/><circle r="7" fill="#fff6bf"/></g>`:''}
-    ${wall?`<g font-size="30" fill="#f9d699">
-      <text x="450" y="965">${mark(wall.wind)+txt('West pipes','西墙风喉')}　+　${mark(wall.cup)+txt('Chalice','东楼血爵')}　→　${mark(wall.gate)+txt('Inner gate','内城大门')}</text>
-      <text x="450" y="1018" fill="#7ee6d2">${mark(wall.hoist)+txt('Hoist','沉桶配重')}　→　${mark(wall.postern)+txt('Postern','运酒暗门')}　→　${txt('Unbar inside','从内侧开门')}</text></g>`:''}
     <g font-size="29"><text x="127" y="1082" fill="#b29acc">◆ ${txt('Below','地下')}</text>
     <text x="337" y="1082" fill="#98aec5">◆ 1F</text><text x="543" y="1082" fill="#7ad8dc">◆ 2–5F</text>
-    <text x="755" y="1082" fill="#ef8791">◆ 6–${wall?26:21}F</text></g>
+    <text x="755" y="1082" fill="#ef8791">◆ 6–8F</text></g>
   </svg>`
 }
 
 // Same north-up projection for the interactive detail and the whole cellar.
 export const cellarFrame={x:-545,z:-1110,w:1140,d:990}
-const chapelFrame={x:-441,z:-865,w:882,d:599}
-export const surveyFrame=area=>area.keep?{x:-950,z:-1910,w:960,d:890}:area.survey.frame||(area.chapel?chapelFrame:cellarFrame)
+export const surveyFrame=area=>area.keep?{x:-950,z:-1910,w:960,d:890}:area.survey.frame||cellarFrame
+// Cell footprints are fixed when a surveyed district is built. Only retain the
+// outline; gate colours, bridges, labels and the current room stay live.
+const surveyPaths=new WeakMap()
+function surveyPath(z){
+  let path=surveyPaths.get(z)
+  if(path===undefined){path=roomPath(z);surveyPaths.set(z,path)}
+  return path
+}
 export function cellarDiagram(area,here,overview=false){
   const {x,z,w,d}=surveyFrame(area)
   const bands=area.survey.bands
-  const color=bands&&!area.keep?b=>b<=bands[0]?'#e9c994':b<=bands[1]?'#b8c9ec':'#79d1db':area.keep?b=>b<0?'#e9c994':b===0?'#b8c9ec':'#79d1db':area.chapel?b=>b<=-13?'#e9c994':b<=-7?'#b8c9ec':'#79d1db':b=>b<=12?'#e9c994':b<=21?'#b8c9ec':'#79d1db'
+  const color=bands&&!area.keep?b=>b<=bands[0]?'#e9c994':b<=bands[1]?'#b8c9ec':'#79d1db':area.keep?b=>b<0?'#e9c994':b===0?'#b8c9ec':'#79d1db':b=>b<=12?'#e9c994':b<=21?'#b8c9ec':'#79d1db'
   const point=p=>p.x.toFixed(1)+' '+p.z.toFixed(1)
   const frame=overview?[x,z-210,w,d+420]:[x,z,w,d]
   let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+frame.join(' ')+'" text-anchor="middle">'
   svg+='<rect x="'+x+'" y="'+frame[1]+'" width="'+w+'" height="'+frame[3]+'" fill="#081320"/>'
-  svg+=footprints(area,0,7.6,7.6,z=>color(z.b),overview?.96:.76)
+  svg+=footprints(area,0,7.6,7.6,z=>color(z.b),overview?.96:.76,surveyPath)
   const line=(a,b)=>'M'+point(a)+'L'+point(b)
   svg+='<g pointer-events="none">'
   for(const s of area.steps){
     const end={x:s.x-s.dx*s.length,z:s.z-s.dz*s.length}
-    const decks=area.survey.plan?' data-deck="'+[1+Math.round(s.h/rise),1+Math.round(s.base/rise)].join(' ')+'"':''
+    const decks=area.survey.frame?' data-deck="'+[1+Math.round(s.h/rise),1+Math.round(s.base/rise)].join(' ')+'"':''
     svg+='<path'+decks+' d="'+line(s,end)+'" stroke="#aa4d38" stroke-width="5.4" stroke-dasharray="1.5 1.6"/>'
   }
   for(const e of area.arches){
     const closed=e.gate&&!e.gate.open
-    if(area.survey.plan&&closed)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#f54d50" stroke-width="5"/>'
-    if(e.bridge)svg+='<path d="'+line(e.cell,e.other)+'" stroke="#ffe9ac" stroke-width="6" '+(closed?'stroke-dasharray="4 4"':'')+'/>'
-    if(e.bridge&&closed)svg+='<rect x="'+(e.x-3)+'" y="'+(e.z-3)+'" width="6" height="6" fill="#fe5a53" stroke="#121423"/>'
+    if(area.survey.frame&&closed&&!e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#f54d50" stroke-width="5"/>'
+    if(e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#ffe9ac" stroke-width="6" '+(closed?'stroke-dasharray="4 4"':'')+'/>'
+    if(e.bridge&&closed)svg+='<rect data-deck="'+e.cell.zone.level+'" x="'+(e.x-3)+'" y="'+(e.z-3)+'" width="6" height="6" fill="#fe5a53" stroke="#121423"/>'
+  }
+  if(area.vintage)for(const g of [...area.vintage.mirrors,area.vintage.home]){
+    for(const t of [g.origin,g.landing])svg+='<path data-deck="'+t.zone.level+'" d="M'+point(t)+'m0 -6l5 6-5 6-5-6Z" fill="'+(t.mirror?.gate?.open===false?'#ea9872':'#86fcff')+'" stroke="#111927" stroke-width="2"/>'
+    if(g.ladder)svg+='<path data-deck="'+g.ladder.foot.zone.level+' '+g.ladder.trigger.zone.level+'" d="'+line(g.ladder.foot,g.ladder.trigger)+'" stroke="'+(g.ladder.open?'#ffe9ac':'#fe5a53')+'" stroke-width="5" stroke-dasharray="2 1"/>'
   }
   svg+='</g>'
   if(overview){
-    const labels=area.survey.plan?.pins?.map((id,i)=>[id,x+w*(i%3+.5)/3,i<3?z-95:z+d+95])||(area.keep?[[36,-795,-2010],[2,-470,-2010],[38,-145,-2010],[10,-795,-920],[0,-470,-920],[1,-145,-920]]:area.chapel?[[24,-297,-963],[20,0,-963],[66,297,-963],[71,-297,-191],[0,0,-191],[87,297,-191]]:[[42,-390,-1250],[15,25,-1250],[13,440,-1250],
-      [30,-397,-1146],[7,-115,-1146],[48,165,-1146],[53,448,-1146],
-      [66,445,-710],
-      [91,-397,-103],[3,-115,-103],[87,165,-103],[77,448,-103],
-      [27,-390,-5],[0,25,-5],[59,440,-5]])
+    const labels=area.survey.plan?.pins?.map((id,i)=>[id,x+w*(i%3+.5)/3,i<3?z-95:z+d+95])||(area.keep?[[36,-795,-2010],[2,-470,-2010],[38,-145,-2010],[10,-795,-920],[0,-470,-920],[1,-145,-920]]:area.chapel?[[24,-297,-963],[20,0,-963],[66,297,-963],[71,-297,-191],[0,0,-191],[87,297,-191]]:[127,42,15,13,135,91,114,0,115,59]
+      .map((id,i)=>[id,x+w*(i%5+.5)/5,i<5?z-98:z+d+68]))
     for(const [id,u,v] of labels){
       const t=area.zones.get(id)
       svg+='<path d="M'+u+' '+v+'L'+point(t)+'" stroke="'+color(t.b)+'" stroke-opacity=".5" stroke-width="1.8" pointer-events="none"/>'
@@ -154,9 +225,9 @@ export function cellarDiagram(area,here,overview=false){
     const t=area.zones.get(here)
     if(t)svg+='<circle cx="'+t.x+'" cy="'+t.z+'" r="15" stroke="#fff5ba" stroke-width="5" fill="#971c34" pointer-events="none"/>'
     if(area.survey.plan||area.chapel)return svg+'</svg>'
-    svg+='<path fill="#f7dfb4" d="M545 -1084l-17 58 17-16 17 16Z"/><text x="545" y="-992" fill="#f7dfb4" font-size="30">N</text>'
-    for(const [x,b,name] of [[-390,4,'B3–12'],[25,16,'B13–21'],[440,24,'B22–34']])
-      svg+='<text x="'+x+'" y="74" fill="'+color(b)+'" font-size="39">◆ '+name+'</text>'
+    svg+='<g transform="translate('+(x+w-32)+' '+(z+18)+')" fill="#f7dfb4"><path d="M0 0l-15 52 15-15 15 15Z"/><text y="87" font-size="30">N</text></g>'
+    for(const [i,b,name] of [[0,4,'高廊／塔楼'],[1,16,'B13–21'],[2,24,'B22–34']])
+      svg+='<text x="'+(x+w*(i+.5)/3)+'" y="'+(z+d+166)+'" fill="'+color(b)+'" font-size="36">◆ '+name+'</text>'
   }
   return svg+'</svg>'
 }

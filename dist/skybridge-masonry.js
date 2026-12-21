@@ -233,8 +233,10 @@ export function buildMasonry({layout,kit,m,put,box,cube,plane,cap,drum,lanterns}
     const w=3.17,rise=(H-2)*.87
     // The sill and the arch carry the roof while keeping a clear view outside.
     p(web,m.stone,0,1,0,w,rise,.618,slate,315)
-    for(const s of sides)p(cube,m.stone,s*3.482,.48*rise/2+1,0,.632,.48*rise,.618,slate,315)
+    // The web starts at the spring line and stops at ±w. Carry the outer
+    // jambs all the way up, including where detailed arch trim has culled.
     const y=1+rise*1.066
+    for(const s of sides)p(cube,m.stone,s*3.482,(y+1)/2,0,.636,y-1,.624,slate,315)
     p(cube,m.stone,0,(H+y)/2,0,bay,H-y,.625,slate,315)
     p(cube,m.edge,0,.552,0,bay,1.11,.632,pale,315)
     p(cube,m.edge,0,H-.58,0,bay,.42,1.012,pale,159)
@@ -259,7 +261,7 @@ export function buildMasonry({layout,kit,m,put,box,cube,plane,cap,drum,lanterns}
       const pane=H*.702
       if(H>7)for(const s of sides){
         const r=s===1?0:PI
-        p(kit.ogive,q&&n%3!==0?m.edge:m.glass,0,1.65,.322*s,2.31,pane,.04,q?patina:pale,76,r)
+        p(kit.ogive,q&&n%3!==0?m.trim:m.glass,0,1.65,.322*s,2.31,pane,.04,q?0x8db3b9:pale,76,r)
         p(kit.archivolt,m.edge,0,1.65,.455*s,2.31,pane,.142,pale,48,r)
         p(kit.regalLight,m.bronze,0,1.65,.389*s,2.31,pane,.056,gilt,51,r)
         p(gem,m.glow,0,1.65+pane*.51,.4*s,.39,.83,.06,mint,38,r)
@@ -355,4 +357,5 @@ export function buildMasonry({layout,kit,m,put,box,cube,plane,cap,drum,lanterns}
         steeple(a.cell.x,a.h-.55,a.cell.z,3.08,36+abs(a.cell.i)%6*6)
     }
   }
+  return heights
 }

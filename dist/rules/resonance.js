@@ -2,7 +2,7 @@
 // A repeated move starts over. Transfers preserve the most recent skills.
 export const emblems={
   oath:     ['誓垒',0xffbc51,'结算加盾45/90%，防反计入新盾',n=>({ward:45*n})],
-  zenith:   ['坠星',0x69dcff,'空袭每击+24/48%，否则挑空',(n,b,m,e)=>e.airborne&&m.power?{power:n*24}:{air:!m.slam}],
+  zenith:   ['坠星',0x69dcff,'空袭每击+24/48%，否则挑空',(n,b,m,e)=>e.airborne?(m.power?{power:n*24}:{}):{air:!m.slam}],
   lastlight:['余晖',0xff6157,'热量≥50%回血3/6%，低热加盾40/80%',(n,b)=>b.heat>=50?{heal:n*3}:{ward:n*40}],
   forge:    ['熔穿',0xff8043,'施加20/40%破绽',n=>({expose:20*n})],
   bells:    ['和鸣',0xffdc75,'每第3攻必暴，极意每攻必暴。其余下击蓄力20%',(n,b,m)=>m.power&&(n===2||(b.strikes+1)%3===0)?{crit:true}:{focus:20}],

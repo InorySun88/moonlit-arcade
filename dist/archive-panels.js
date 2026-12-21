@@ -7,21 +7,27 @@ const gold=0xe7aa5c,oak=0x65383a,walnut=0x39202b,violet=new T.Color(1.43,.39,3.7
 // At a distance only the mipmapped imprint remains, including the gaps.
 function bindings(surface){
   const rand=random(309),pages=[],width=480,height=640
-  const data=new Uint8Array(width*height*4)
+  const data=new Uint8Array(width*height*4),spineLight=[]
   const hides=[0xa55a41,0x706795,0x436578,0x932e47,0x835243,0xbc7a49,0x625676,0xa0886d]
   for(let row=0;row<10;row++)for(let start=0;start<width;){
     const end=Math.min(width,start+10+Math.floor(rand()*16),(1+Math.floor(start/240))*240)
     const w=end-start-1,h=34+Math.floor(23*rand()),y=row*64+4
     if(w>4){
       const dye=hides[Math.floor(rand()*hides.length)],label=rand()<.47
-      for(let b=0;b<h;b++)for(let a=0;a<w;a++){
+      const red=dye>>16&255,green=dye>>8&255,blue=dye&255
+      // Curvature repeats down the spine; keep grain draws in pixel order.
+      for(let a=0;a<w;a++)spineLight[a]=.6+.54*sin(PI*(a+.5)/w)
+      for(let b=0;b<h;b++){
         const band=b===4||b===h-5||label&&(b===h-9||b===h-21)
-        const title=label&&Math.abs(a-w/2)<w*.29&&[12,14,17].includes(h-b)
-        const color=band||title?0xffdb8a:dye
-        const shade=(.6+.54*sin(PI*(a+.5)/w)+.08*rand())*(b<2?.6:1)
-        const i=((y+b)*width+start+a)*4
-        for(let j=0;j<3;j++)data[i+j]=Math.min(255,(color>>(16-j*8)&255)*shade)
-        data[i+3]=255
+        const title=label&&(b===h-12||b===h-14||b===h-17),edge=b<2?.6:1
+        for(let a=0,i=((y+b)*width+start)*4;a<w;a++,i+=4){
+          const goldInk=band||title&&Math.abs(a-w/2)<w*.29
+          const shade=(spineLight[a]+.08*rand())*edge
+          data[i]=Math.min(255,(goldInk?0xff:red)*shade)
+          data[i+1]=Math.min(255,(goldInk?0xdb:green)*shade)
+          data[i+2]=Math.min(255,(goldInk?0x8a:blue)*shade)
+          data[i+3]=255
+        }
       }
       const depth=.09+rand()*.133
       const book=new T.BoxGeometry(w/80,h/80,depth).translate((start+w/2)/80-3,(y+h/2)/80,depth/2)

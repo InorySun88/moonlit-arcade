@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>时计塔下层 · 109 室图录</title>
+<style>
+:root{color-scheme:dark;--gold:#f3c780;--jade:#8edfd3;--line:#41444e;--ink:#0b111e}
+*{box-sizing:border-box}
+body{max-width:1472px;margin:auto;background:var(--ink);padding:0 clamp(14px,3vw,48px);font:16px/1.66 system-ui,sans-serif;color:#f5edde}
+header,nav,figcaption{display:flex;align-items:center;justify-content:space-between;gap:.7rem}
+header{padding:23px 0 16px;color:var(--gold);letter-spacing:.12em;border-bottom:1px solid var(--line)}
+nav{position:sticky;top:0;background:var(--ink);z-index:1;padding:11px 0;border-bottom:1px solid var(--line)}
+#count{font-variant-numeric:tabular-nums;color:var(--jade);letter-spacing:.08em}
+select,button{background:#152036;color:inherit;border:1px solid #70604d;padding:7px 15px;font:inherit;min-height:44px;cursor:pointer;border-radius:3px}
+button:hover,select:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+select{min-width:0;flex:1;max-width:355px;margin-right:auto}
+a{color:var(--jade);text-underline-offset:4px}
+h1,h2,strong{font-family:Songti SC,STSong,serif;font-weight:500;margin:0}
+h1{font-size:clamp(30px,3.3vw,52px);line-height:1.25;margin:0 0 6px}
+h2{font-size:clamp(22px,2.2vw,28px);margin:30px 0 12px;border-bottom:1px solid var(--line);padding-bottom:7px}
+#title small{font:normal .52em system-ui;color:var(--gold);vertical-align:middle;margin-left:14px}
+section{display:grid;gap:clamp(14px,2vw,32px);grid-template-columns:1fr 1fr}
+.intro{grid-template-columns:1.86fr 1fr;margin-top:20px;align-items:center}
+figure,article{margin:0;min-width:0}
+figcaption{font-size:16px;margin-bottom:8px;color:var(--gold)}
+figcaption span,small,footer{font-size:14px;color:#afbecf}
+figure a{display:block}
+img{display:block;width:100%;border:1px solid #6e543c}
+figure a:hover img{border-color:var(--gold)}
+p{margin:8px 0;color:#b8c5d9}
+strong{font-size:21px;color:var(--gold)}
+#meta{font-size:15px;color:var(--jade)}
+#device{color:#ff9d86}
+#plan{width:100%;height:clamp(170px,18vw,255px);display:block;margin:12px 0}
+#items{font-size:15px;color:#cbdaeb}
+#sides{margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:15px;color:#cbdaeb}
+#sides b{color:var(--gold);font-weight:normal;margin-right:.6em}
+#doors{display:flex;gap:3px 15px;flex-wrap:wrap;margin:8px 0}
+#doors span{color:#ffa08b}
+#doors a{white-space:nowrap}
+#doors a:hover{color:var(--gold)}
+.measured{grid-template-columns:1fr 1.475fr}
+.play{grid-template-columns:3.62fr 1fr}
+footer{margin:24px 0 35px;border-top:1px solid var(--line);padding-top:18px}
+@media(max-width:940px){
+ .intro{grid-template-columns:1fr}
+ article{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6px 22px}
+ #plan{height:260px}
+}
+@media(max-width:680px){
+ body{font-size:15px}
+ header{font-size:14px;letter-spacing:.04em;padding:12px 0}
+ nav{gap:5px}
+ nav label{display:none}
+ select,button{font-size:14px;padding:6px}
+ section,.play,.measured,article{display:block}
+ article,figure+figure{margin-top:17px}
+ h2{margin-top:19px}
+ #plan{height:220px}
+ .play figure:last-child{max-width:390px;margin-inline:auto}
+ figcaption span{font-size:13px}
+}
+</style>
+<header><span>月蚀迷城　／　06　时计塔下层</span><span id="count"></span></header>
+<nav aria-label="选择房间">
+  <label for="room">房间</label>
+  <select id="room" aria-label="房号及名称"></select>
+  <button id="prev">上一间</button><button id="next">下一间</button>
+</nav>
+<main>
+<section class="intro">
+  <figure>
+    <figcaption>五视图原稿<span>俯视与北、东、南、西立面</span></figcaption>
+    <a><img id="sheet" alt="五视图原稿"></a>
+  </figure>
+  <article>
+    <div>
+      <h1 id="title" aria-live="polite"></h1>
+      <div id="meta"></div>
+      <svg id="plan" role="img" aria-label="实机格网，北向上"></svg>
+      <small>北向上，每格 7.6 米。白圈标出参观落点，斜纹标出楼梯。金框标出主件，白线指向陈设正面。青线为通路，红线为机关门或跨区口。</small>
+    </div>
+    <div>
+      <p><strong id="focus"></strong></p>
+      <p id="device"></p>
+      <small>相邻房间与跨区口</small>
+      <div id="doors" aria-label="相邻房间"></div>
+    </div>
+  </article>
+</section>
+<h2>同机位对照</h2>
+<section>
+  <figure><figcaption>原场景<span>6270c50</span></figcaption><a><img id="before" alt="改造前"></a></figure>
+  <figure><figcaption>实装后<span>相同位置与视角</span></figcaption><a><img id="after" alt="改造后"></a></figure>
+</section>
+<h2>实机俯视与四向取景</h2>
+<section class="measured">
+  <figure><figcaption>主层水平剖切<span>北向上</span></figcaption><a><img id="top" alt="主层正交俯视"></a><p id="items"></p></figure>
+  <figure><figcaption>四向实景<span>上排　北、东　　下排　南、西</span></figcaption><a><img id="walls" alt="左上北、右上东、左下南、右下西"></a><div id="sides" aria-label="各侧沿墙陈设"></div></figure>
+</section>
+<p>按实景格网定位门道和陈设。俯视切去拱顶与高处结构，楼梯位置见格网。四向取景的眼高为 1.68 米，部分机位移开立柱或抬头看向高处。</p>
+<h2>游戏内参观</h2>
+<section class="play">
+  <figure><figcaption>横屏<span>1256 × 750</span></figcaption><a><img id="tour" alt="游戏参观横屏"></a></figure>
+  <figure><figcaption>竖屏<span>390 × 844</span></figcaption><a><img id="phone" alt="游戏参观竖屏"></a></figure>
+</section>
+<footer>
+  <p>点击图片可查看原尺寸。原稿由 ImageGen 逐室绘制，图中的文字与尺度可能有偏差。游戏采用实际门位和地坪标高。固定机位使用游戏的 WebGL 场景，隐藏角色和界面。横竖屏截图来自本地 Chromium 中的全区图参观模式。</p>
+  <a href="prompts.txt">逐室提示词</a>　<a href="../routes.svg">分层路线</a>　<a href="../review/room-walk.webp">实机行走</a>　<a href="../review/room-actions.webp">冒险交互</a>　<a href="../review/room-fixes.webp">远景与触控复测</a>
+</footer>
+</main>
+<script src="survey.js"></script>
+<script>
+const el=id=>document.getElementById(id)
+const names={帷:'铸坊挂旗',柜:'铸样柜',稿:'校样图板',钟:'三联钟架',灯:'悬灯龛',星:'月相仪',针:'校时针盘',轮:'传动齿座',阀:'手轮阀',衡:'双盘秤',索:'卷索机',帆:'双旗座',钳:'锤钳架',尺:'刻度尺架',管:'铜管排',炉:'熔铜坩埚',砂:'砂槽',陶:'陶胎架',锭:'铅铜锭架'}
+const ports=['凯旋大道','时计塔上层 · 悬笼','地下水脉']
+const num=i=>String(i).padStart(2,'0')
+for(const r of rooms)el('room').add(new Option(num(r.id)+'　'+r.name,r.id))
+function draw({id,footprint,steps,links,center,fixtures,sizes,items}){
+ const tiles=footprint.concat(steps.map(t=>[...t,...t]))
+ const x=Math.min(...tiles.map(t=>t[0])),y=Math.min(...tiles.map(t=>t[1]))
+ const u=Math.max(...tiles.map(t=>t[2])),v=Math.max(...tiles.map(t=>t[3]))
+ el('plan').setAttribute('viewBox',[x-.68,-v-.68,u-x+1.36,v-y+1.36].join(' '))
+ let svg='<defs><pattern id="stairs" width=".25" height=".25" patternUnits="userSpaceOnUse"><path d="M0 .25L.25 0" stroke="#94a5bb" stroke-width=".09"/></pattern></defs>'
+ for(const [i,j,a,b] of tiles)for(let c=i;c<=a;c++)for(let d=j;d<=b;d++)
+  svg+='<rect x="'+(c-.48)+'" y="'+(-d-.48)+'" width=".96" height=".96" fill="'+(steps.some(t=>t[0]===c&&t[1]===d)?'url(#stairs)':'#293950')+'"/>'
+ for(const [i,j,a,b,to,g] of links){
+  const title=to<0?ports[id]:rooms[to].name+(g?' · '+g:'')
+  svg+='<path transform="translate('+(i+a*.5)+' '+(-j-b*.5)+')" d="M'+(-b*.39)+' '+(-a*.39)+'l'+b*.78+' '+a*.78+'" stroke="'+(g?'#ff937d':'#6df2da')+'" stroke-width=".17"><title>'+title+'</title></path>'
+ }
+ svg+='<circle cx="'+center[0]+'" cy="'+(-center[1])+'" r=".19" fill="none" stroke="white" stroke-width=".064"><title>参观落点</title></circle>'
+ fixtures.forEach(([i,j,a],n)=>{
+  const [w,d]=sizes[n].map(v=>v/7.6)
+  svg+='<g transform="translate('+i+' '+(-j)+') rotate('+(-90*a)+')"><title>'+(names[items[n]]||items[n])+'</title>'
+  if(n===0)svg+='<rect x="-.42" y="-.42" width=".84" height=".84" fill="none" stroke="#ffd064" stroke-width=".06"/>'
+  svg+='<rect x="'+(-w)+'" y="'+(-d)+'" width="'+(2*w)+'" height="'+(2*d)+'" fill="'+(n?'#d39a5e':'#ffe589')+'"/><path d="M0 '+d+'v.2" stroke="white" stroke-width=".063"/></g>'
+ })
+ el('plan').innerHTML=svg
+}
+function show(){
+ const r=rooms[Number(location.hash.slice(1))]||rooms[0]
+ const {id,name,items,links}=r
+ document.title=num(id)+' '+name+' · 时计塔下层'
+ el('room').value=id
+ el('count').textContent=(id+1)+' / '+rooms.length
+ el('title').innerHTML=name+'<small>'+r.type+'</small>'
+ const level=Math.round(r.h/4.48)
+ el('meta').textContent=(level<0?'B'+(-level):(level+1)+'F')+'　·　标高 '+r.h+' 米　·　新增陈设 '+items.length+' 组'
+ el('focus').textContent=items[0]
+ const sides=[[],[],[],[]]
+ const count=new Map()
+ r.fixtures.forEach(([x,y,a],i)=>{
+   const key=items[i]
+   if(Number.isInteger(x)!==Number.isInteger(y)){
+     const side=(4-a)%4
+     sides[side].push({at:[x,-y,-x,y][side],label:names[key]||key})
+   }else count.set(key,(count.get(key)||0)+1)
+ })
+ el('items').textContent='落地陈设　'+[...count].map(([key,n])=>(names[key]||key)+(n>1?' ×'+n:'')).join('　')
+ el('sides').innerHTML=sides.map((side,i)=>'<div><b>'+'北东南西'[i]+'</b>'+(side.sort((a,b)=>a.at-b.at).map(s=>s.label).join(' · ')||'无沿墙台架')+'</div>').join('')
+ el('device').textContent=r.device?'机关　'+r.device:''
+ el('doors').innerHTML=[...new Set(links.map(l=>l[4]))].map(i=>i<0?'<span>跨区 · '+ports[id]+'</span>':'<a href="#'+i+'">'+num(i)+' '+rooms[i].name+'</a>').join('')
+ for(const photo of document.images)photo.src=photo.parentElement.href=(photo.id==='sheet'?'':photo.id)+id+'.webp'
+ draw(r)
+}
+el('room').onchange=e=>location.hash=e.target.value
+for(const [key,d] of [['prev',-1],['next',1]])
+ el(key).onclick=()=>location.hash=(+el('room').value+d+rooms.length)%rooms.length
+onhashchange=show
+show()
+</script>
+</html>

@@ -1,9 +1,12 @@
 import {Color} from './vendor/three.js'
-import {PI,tau,sin,cos,tube,fade} from './geometry.js'
+import {PI,tau,sin,cos,tube,fade,V,join} from './geometry.js'
 import {front} from './outer-gate.js'
+import {commissions,enamel} from './clock-details.js'
+import {instrument} from './clock-instruments.js'
 import {rotor} from './clock-engine.js'
 
 const sides=[-1,1],q=PI/2,gold=0xffd58c,brass=0xcf8540,iron=0x3f3746,oak=0x652e2a
+const amethyst=new Color(1.57,.81,3.59)
 const silver=0xcbd7e7,wine=0xa0213e,azure=new Color(.22,1.1,2.2),amber=new Color(3.7,1.43,.22)
 
 // Each reversal releases one tooth. Both amber pallets sit on the same fork.
@@ -41,20 +44,67 @@ function escapement({scene,m,kit,cube,put,drum},x,y,z){
     p(kit.clusteredPier,m.bronze,3.8*s,0,-.86,.43,10.05,.4,iron)
     for(const h of [0,3.74,8.53,9.91])p(kit.abacus,m.bronze,3.8*s,h,-.86,.61,.37,.61,brass)
     p(kit.pinnacle,m.bronze,3.8*s,10.25,-.86,.42,1.76,.42,gold)
+    const u=3.8*s
+    p(kit.plinth,m.edge,u,.02,-.38,1.02,.31,1.19,iron)
+    p(kit.plinth,m.bronze,u,.33,-.38,.961,.108,1.14,gold)
+    p(kit.clusteredPier,m.edge,u,.44,.19,.619,1.326,.61,iron)
+    p(kit.basin,m.bronze,u,1.716,.186,.671,.529,.624,brass)
+    p(kit.garnet,m.glow,u,2.098,.213,.223,1.67,.258,amethyst)
+    for(const d of sides)p(kit.garnet,m.glow,u+d*.278,2.13,.23,.154,1.104,.165,azure,0,0,-d*.29)
   }
   return [wheel,fork]
 }
 
-export function furnishClock(parts){
-  const {layout,put,m,kit,drum,cube,stage,disc}=parts
+// Coordinates in half bays. Positions snap to clear junctions so no foot
+// crosses a door approach, even in the angled passages and on narrow stairs.
+const settings={
+  pair:[[-3,3],[3,3],[-5,1],[5,1],[-5,-5],[5,-5],[-5,7],[5,7]],
+  opposed:[[-1,3],[1,-3],[-5,1],[5,1],[-5,-5],[5,-5],[-1,7],[1,-7],[-7,5]],
+  aisle:[[-1,3],[-3,1],[3,1],[-3,-3],[3,-3],[-3,5],[3,5],[-5,-7],[5,-7]],
+  altar:[[-1,3],[-3,3],[3,3],[-5,1],[5,1],[-5,-5],[5,-5],[1,-5],[-3,-9],[3,-9]],
+  workroom:[[-1,3],[3,3],[-5,1],[5,-1],[-5,-5],[5,-5],[-5,7],[5,7]]
+}
+
+export function furnishClock(parts,baysByRoom){
+  const {layout,put,m,kit,drum,cube,stage,disc,spindle,link}=parts
   const metal=m.bronze
   function base(p,w,d){
     p(kit.plinth,m.edge,0,0,0,w,.25,d,iron)
     p(kit.plinth,metal,0,.25,0,w*.96,.07,d*.96,brass)
   }
   function throne(p){
-    base(p,2.14,1.87)
-    p(kit.plinth,m.plain,0,.31,0,1.63,1.18,1.39,oak)
+    // Recess the seat into a full-height reverse clock with two narrow flights of votives.
+    base(p,2.56,2.53)
+    for(const [i,r] of [2.48,2.25,2.07].entries()){
+      p(kit.plinth,m.edge,0,.32+i*.182,-.045,r,.142,r,iron)
+      p(kit.plinth,metal,0,.462+i*.182,-.045,r,.04,r,gold)
+    }
+    p(disc,m.plain,0,9.68,-1.96,4.87,4.87,1,0x1c1227)
+    for(const r of [5.16,4.83,3.92,2.91])p(parts.ring,metal,0,9.68,-1.77,r,r,1.84,gold)
+    for(let j=0;j<60;j++){
+      const a=j*PI/30,x=4.38*sin(a),y=9.68+4.38*cos(a)
+      p(j%5?cube:kit.star,metal,x,y,-1.67,j%5?.06:.247,j%5?.47:.53,.125,gold,0,0,-a)
+    }
+    p(kit.moon,metal,0,9.81,-1.62,2.43,2.43,1.44,gold,0,0,.58)
+    // Reuse the reverse-turn brass shader. Its angular speed comes from
+    // the first scale component, so each rigid hand gets its own period.
+    const hand=join([cube.clone().scale(.038,.921,.025).translate(0,.326,0),
+      kit.grilleSpike.clone().scale(.61,.36,.43).translate(0,.766,0)])
+    p(hand,m.turn,0,9.68,-1.49,4.43,4.43,2.1,gold,0,0,-.81)
+    p(hand.clone().scale(.53,.53,1),m.turn,0,9.68,-1.32,6.27,6.27,1.7,silver,0,0,.85)
+    p(spindle,metal,0,9.68,-1.45,.284,1.12,.284,brass,0,q)
+    p(kit.star,m.glow,.72,10.44,-1.44,.46,.78,.26,amber)
+    for(const s of sides){
+      p(kit.clusteredPier,metal,2.02*s,.25,-2.01,.27,15.46,.28,brass)
+      p(kit.pinnacle,metal,2.02*s,15.71,-2.01,.41,2.14,.36,gold)
+      for(const h of [3.8,6.57,12.65,15.56])p(kit.abacus,metal,2.02*s,h,-2.01,.34,.31,.34,gold)
+      for(let j=0;j<5;j++){
+        const x=s*(1.32+j*.208),y=.906-j*.076
+        p(spindle,metal,x,y+.18,1.82,.091,.44,.091,gold)
+        p(kit.garnet,m.glow,x,y+.39,1.82,.073,.36,.089,amber)
+      }
+    }
+    p(kit.plinth,m.plain,0,.86,0,1.63,.63,1.39,oak)
     p(kit.plinth,m.plain,0,1.49,0,1.46,.33,1.34,wine)
     p(kit.ogive,m.plain,0,1.74,-1.08,1.61,6.71,.31,wine)
     p(kit.tracery,metal,0,1.78,-.992,1.59,6.63,.12,brass)
@@ -65,35 +115,46 @@ export function furnishClock(parts){
       p(kit.pinnacle,metal,s*1.62,7.47,-1.28,.34,2.38,.34,gold)
       p(kit.plinth,metal,s*1.52,.32,0,.23,2.18,1.49,brass)
       p(kit.helm,metal,s*1.52,2.46,1.12,.26,.41,.31,gold)
-      for(let i=0;i<4;i++)p(s>0?kit.pinion:kit.leftPinion,metal,1.59*s,3.41-i*.35,-1.34,1.54+i*.45,5.78-i*.83,.86,i%2?gold:brass)
+      for(let i=0;i<6;i++){
+        const a=-s*(.247+i*.197),H=5.74-i*.487
+        p(s>0?kit.pinion:kit.leftPinion,metal,1.47*s,3.87-i*.192,-1.26+i*.088,.528,H,.31,i%2?gold:brass,0,0,a)
+        p(s>0?kit.rachis:kit.leftRachis,metal,1.47*s,3.87-i*.192,-1.132+i*.088,.55,H,.193,silver,0,0,a)
+      }
     }
-    return [2.14,1.87,9.86]
+    return [2.56,2.54,17.86]
   }
   function weight(p){
     base(p,1.58,1.58)
     p(kit.garnet,metal,0,.46,0,1.42,4.57,1.88,iron)
     p(kit.pinnacle,metal,0,3.41,0,1.51,2.64,1.51,brass)
-    for(const h of [2.36,3.49])p(drum,metal,0,h,0,1.55,.19,1.55,gold)
+    for(const h of [2.36,3.49])p(spindle,metal,0,h,0,1.55,.19,1.55,gold)
     for(let i=0;i<8;i++){
       const a=i*PI/4
       p(kit.giltRib,metal,1.37*sin(a),2.44,1.37*cos(a),.563,1.62,.14,gold,a)
       p(kit.garnet,m.glow,1.53*sin(a),2.06,1.53*cos(a),.094,.72,.14,amber,a)
-      p(kit.link,metal,0,6.03+.83*i,0,.61,.78,.77,brass,i*q)
+      if(i<5)p(link,metal,0,6.03+.73*i,0,.61,.78,.77,brass,i*q)
     }
-    return [1.59,1.59,12.45]
+    for(const s of sides)p(kit.clusteredPier,metal,1.61*s,.32,0,.163,8.86,.174,iron)
+    p(cube,metal,0,9.08,0,3.61,.28,.45,brass)
+    return [1.82,1.65,9.57]
   }
-  function needle(p){
+  function needle(p,tip=false){
     base(p,1.7,1.24)
     p(kit.abacus,metal,0,.32,0,1.19,.97,.73,iron)
     p(kit.dialRim,metal,0,2.58,0,1.42,1.42,4.71,gold)
+    if(tip){
+      p(kit.bladeTip,metal,1.54,-2.08,.23,5.42,9.73,.51,gold,0,0,.29)
+      p(drum,metal,0,2.7,.19,.127,2.66,.127,brass)
+      for(const s of sides)p(kit.giltRib,metal,0,1.25,.43,1.74,3.15,.21,brass,s>0?0:PI)
+      return [1.74,1.28,7.7]
+    }
     p(kit.brokenBlade,metal,0,3.67,.21,4.74,9.66,.42,brass,0,0,-.52)
-    p(kit.bladeTip,metal,.51,3.84,.46,4.74,9.66,.42,gold,0,0,-.64)
     for(const s of sides){
       p(kit.volute,metal,s*1.21,2.96,.28,1.24,1.53,.38,gold,s>0?0:PI)
       p(kit.thorn,metal,s*.45,3.91,.33,1.23,3.89,.28,gold,s>0?0:PI,0,-s*.52)
     }
     for(let i=0;i<6;i++)p(kit.star,m.glow,.51+i*.42,4.57+i*.74,.33,.16,.37,.22,amber,0,0,-.52)
-    return [1.7,1.24,4]
+    return [1.7,1.24,9.33]
   }
   function workbench(p){
     base(p,1.93,1.04)
@@ -102,10 +163,10 @@ export function furnishClock(parts){
     for(let i=-1;i<=1;i++){
       const r=i===0?1.23:.82
       p(kit.ratchet,metal,i*1.04,1.52,i*.25,r,r,.72,i===0?brass:silver,0,-q)
-      p(drum,metal,i*1.04,1.59,i*.25,.074,.32,.074,gold)
+      p(spindle,metal,i*1.04,1.59,i*.25,.074,.32,.074,gold)
     }
     p(kit.windlass,metal,1.41,1.83,-.51,.87,.87,.71,brass)
-    p(drum,metal,1.41,2.02,-.53,.058,1.27,.058,iron,0,0,.29)
+    p(spindle,metal,1.41,2.02,-.53,.058,1.27,.058,iron,0,0,.29)
     return [1.93,1.04,2.68]
   }
   function drip(p){
@@ -169,11 +230,11 @@ export function furnishClock(parts){
   }
   function cage(p){
     base(p,1.42,1.42)
-    for(const h of [.32,3.69])p(drum,metal,0,h,0,1.37,.18,1.37,brass)
+    for(const h of [.32,3.69])p(spindle,metal,0,h,0,1.37,.18,1.37,brass)
     p(kit.pinnacle,metal,0,3.76,0,1.38,2.26,1.38,brass)
     for(let i=0;i<16;i++){
       const a=i*tau/16
-      p(drum,metal,1.28*sin(a),2,1.28*cos(a),.047,3.38,.047,gold)
+      p(spindle,metal,1.28*sin(a),2,1.28*cos(a),.047,3.38,.047,gold)
     }
     p(kit.garnet,m.glow,0,1.34,0,.286,.98,.33,amber)
     for(const s of sides)p(s>0?kit.pinion:kit.leftPinion,metal,0,1.54,0,.76,1.38,.73,gold)
@@ -182,7 +243,7 @@ export function furnishClock(parts){
   function orrery(p){
     base(p,1.46,1.46)
     p(kit.altar,m.edge,0,.32,0,1.67,1.35,1.67,silver)
-    p(drum,metal,0,3.71,0,.06,4.1,.06,gold)
+    p(spindle,metal,0,3.71,0,.06,4.1,.06,gold)
     for(let i=0;i<3;i++)p(kit.dialRim,metal,0,3.87,0,1.92-i*.28,1.92-i*.28,1.13,i===1?silver:brass,.85*i,.66*i)
     p(kit.garnet,m.glow,0,3.21,0,.37,1.32,.56,azure)
     p(kit.sun,metal,0,5.81,0,.33,.47,.71,gold)
@@ -193,17 +254,19 @@ export function furnishClock(parts){
     for(const s of sides){
       p(kit.clusteredPier,m.edge,0,.31,s*.85,.29,1.98,.27,iron)
       p(kit.ratchet,metal,0,2.43,s*.48,4.82,4.82,2.47,brass)
-      p(kit.dialRim,metal,0,2.43,s*.62,1.6,1.6,1.76,gold)
+      p(kit.dialRim,metal,0,2.43,s*.69,1.61,1.61,1.76,gold)
+      p(disc,m.plain,0,2.43,s*.739,1.44,1.44,1,iron,s>0?0:PI)
+      for(let i=0;i<4;i++)p(cube,metal,0,2.43,s*.772,.139,3.096,.123,brass,0,0,i*PI/4)
       p(kit.sun,metal,0,2.43,s*1.31,.41,.41,.96,gold,s>0?0:PI)
     }
-    p(drum,metal,0,2.43,0,.35,2.61,.35,iron,0,q)
+    p(spindle,metal,0,2.43,0,.35,2.61,.35,iron,0,q)
     return [2.06,1.39,4.52]
   }
 
   function vane(p){
     base(p,1.06,1.06)
     p(kit.clusteredPier,metal,0,.32,0,.16,7.82,.16,iron)
-    for(const h of [.33,1.03,4.94,6.41,7.99])p(drum,metal,0,h,0,.29,.19,.29,gold)
+    for(const h of [.33,1.03,4.94,6.41,7.99])p(spindle,metal,0,h,0,.29,.19,.29,gold)
     p(kit.pinnacle,metal,0,8.1,0,.38,1.64,.38,brass)
     p(cube,metal,0,7.23,.06,4.14,.1,.15,brass)
     p(kit.grilleSpike,metal,2.02,7.23,.06,2.14,2.09,2.14,gold,0,0,-q)
@@ -222,10 +285,10 @@ export function furnishClock(parts){
       p(kit.ratchet,metal,s*1.67,1.86,0,3.1,3.1,2.19,brass,q)
       p(kit.sun,metal,s*1.86,1.86,0,.42,.42,.91,gold,s*q)
     }
-    p(drum,metal,0,1.86,0,.61,3.74,.61,iron,0,0,q)
-    for(let i=-4;i<=4;i++)p(drum,metal,i*.193,1.86,0,.74,.18,.74,brass,0,0,q)
-    for(let i=0;i<6;i++)p(kit.link,metal,.71,1.86-.251*i,.75,.18,.23,.27,gold,i*q)
-    return [2.07,1.34,3.19]
+    p(spindle,metal,0,1.86,0,.61,3.74,.61,iron,0,0,q)
+    for(let i=-4;i<=4;i++)p(spindle,metal,i*.193,1.86,0,.74,.18,.74,brass,0,0,q)
+    for(let i=0;i<6;i++)p(link,metal,.71,1.86-.251*i,.75,.18,.23,.27,gold,i*q)
+    return [2.1,1.34,3.19]
   }
   function lamp(p){
     base(p,.87,.87)
@@ -242,65 +305,152 @@ export function furnishClock(parts){
     p(kit.ratchet,metal,0,2.73,.28,1.45,1.45,2.38,gold)
     const a=1.04
     for(const [u,r,h,c] of [[0,.23,4.21,iron],[-1.04,.35,2.16,brass],[-1.96,.47,.37,gold],[.44,.32,.18,brass],[1.96,.32,.31,gold]])
-      p(drum,metal,u*sin(a),2.87+u*cos(a),0,r,h,r,c,0,0,-a)
+      p(spindle,metal,u*sin(a),2.87+u*cos(a),0,r,h,r,c,0,0,-a)
     p(disc,m.glow,-2.16*sin(a),2.87-2.16*cos(a),0,.36,.36,1,azure,-q,q-a)
     return [2.21,1.12,4.25]
   }
 
   const clocks=p=>cabinet(p,true)
-  const items={
-    6:[chime,workbench],8:[orrery,drip],9:[gear,cabinet,workbench],15:[cot,cot,cabinet],21:[chime,chime,gear],
-    28:[orrery,clocks],32:[cage,cage],33:[chime,workbench],35:[chime],39:[cage,cabinet],41:[drip,cot],
-    44:[throne,chime,chime,gear,gear],45:[gear,orrery],46:[orrery,orrery],47:[cage,orrery],
-    49:[gear,gear,gear],50:[gear,workbench],51:[cage,cage,cage],52:[weight,gear,weight],53:[cot,cabinet,clocks],
-    55:[drip,drip],56:[cabinet,cabinet],57:[clocks,clocks,cot],59:[workbench,clocks,workbench],60:[cot,cot],
-    68:[gear,gear],73:[chime,orrery,chime],90:[drip],93:[clocks,workbench,orrery],97:[needle],
-    100:[needle,gear,gear],101:[gear],103:[gear],104:[gear,cage],105:[],106:[orrery,clocks]
-  }
+  const stock={winch,gear,vane,bench:workbench,clocks,orrery,lens,chime,
+    locker:cabinet,chest:cabinet,tip:p=>needle(p,true),drip,cage,lamp,weight,needle,throne,cot}
   const hall=layout.zones.get(68)
   const turns=escapement(parts,hall.x,hall.h,hall.z-19)
-  for(const s of sides)layout.block(hall.x+s*3.8,hall.z-19.86,.62,.62,12).layer=hall.h
+  for(const s of sides)layout.block(hall.x+s*3.8,hall.z-19.38,1.03,1.2,12).layer=hall.h
+  // Existing piers and scenic arches have priority over the new furniture.
+  const occupied=new Set(layout.blocks.map(b=>[b.layer,b.x.toFixed(2),b.z.toFixed(2)].join()))
+  const triggers=new Set(layout.survey.devices.map(g=>g.trigger))
   for(const zone of layout.zones.values()){
-    const {kind,id,name,type}=zone
-    if(kind==='dial'||kind==='nave'||id===37||id===0)continue
-    const models=items[id]||(/藏兵|卫所|储柜/.test(name)||type==='宝箱'?[cabinet,gear]:
-      kind==='water'?[drip,workbench]:/星|天文/.test(name)||type==='祭坛'?[orrery,workbench]:
-      /轮|轴|链|簧|齿|卷/.test(name)?[gear,workbench]:type==='休息'?[cot,cage]:
-      kind==='works'?[workbench,cabinet]:kind==='crown'?[chime,cage]:[id%2?orrery:chime])
-    const outdoors=kind==='loft'||kind==='roof'
-    if(zone.cells.length>=50){
-      const group=/星|天文|观台|铜镜|昼夜|露台/.test(name)?[lens,lamp,vane,orrery]:
-        /轮|簧|链|轴|卷|吊|针/.test(name)?[winch,lamp,gear,winch]:
-        outdoors?[vane,lamp,lens,vane]:kind==='water'?[winch,lamp,drip]:
-        kind==='crown'?[lamp,lamp,cage]:[lamp,winch,workbench]
-      models.push(...group.slice(0,zone.cells.length>=130?4:zone.cells.length>=90?3:2))
-    }
-    const bays=new Set(zone.cells.filter(t=>!t.step&&t!==zone.center).map(t=>t.i+t.j*256))
+    const {id}=zone,[side,...models]=commissions[id][1].split(' ')
+    if(!models.length)continue
+    const bays=new Set(zone.cells.filter(t=>!t.step&&t!==zone.center&&!triggers.has(t))
+      .map(t=>t.i+t.j*256))
     const corners=[]
     for(const t of zone.cells){
       const k=t.i+256*t.j
-      if(t.step||!(t.i%2||t.j%2)||![0,1,256,257].every(d=>bays.has(k+d)))continue
-      const a=t.i+.5-zone.i,b=t.j+.5-zone.j
-      if(id===68&&Math.abs(a)<2&&b>0||id===105&&a<0||Math.abs(a)===.5&&b<0)continue
-      corners.push({a,b,x:t.x+3.8,z:t.z-3.8})
+      if(t.step||![0,1,256,257].every(d=>bays.has(k+d)))continue
+      const a=t.i+.5-zone.i,b=t.j+.5-zone.j,x=t.x+3.8,z=t.z-3.8
+      if(occupied.has([zone.h,x.toFixed(2),z.toFixed(2)].join()))continue
+      if(id===68&&Math.abs(a)<2&&b>0||id===48&&b<0)continue
+      if(Math.abs(a)===.5&&b<0&&id!==0&&id!==58&&id!==85)continue
+      corners.push({a,b,x,z})
     }
-    const used=[]
-    for(const model of models){
-      if(!corners.length)break
-      const score=({a,b})=>used.length?
-        model===lamp&&used.at(-1).model!==lamp?
-          -Math.hypot(a-used.at(-1).a,b-used.at(-1).b):
-          Math.min(5,...used.map(t=>Math.hypot(t.a-a,t.b-b)))-Math.hypot(a,b)*.14:
-        -Math.hypot(a+.13,b-2.5)
-      const site=corners.reduce((best,t)=>score(t)>score(best)?t:best)
+    // Group related apparatus into pairs and work rows. Keep a clear aisle
+    // from the entrance through the middle of each setting.
+    const yaw='NESW'.indexOf(side)*q,used=[]
+    const pattern=commissions[id][2]
+    const accessories=models.findIndex(n=>['crates','spares','ledger','shield','urns','blankets','prism','brazier'].includes(n))
+    const targets=(settings[pattern]||settings.workroom).slice()
+    if(id===5||id===1)targets.splice(0,4,[-3,5],[-3,-5],[-5,9],[-5,-9])
+    if(id===44)targets[0]=[-1,5]
+    if(id===87)targets.splice(0,4,[-3,1],[3,1],[1,5],[-1,-5])
+    if(id===99)targets.splice(0,2,[-3,1],[3,1])
+    // West telescope and ledger face the sky below the line of sight to the red window.
+    if(id===105)targets.splice(0,8,[-1,3],[-5,-1],[3,3],[-3,5],[1,5],[-5,-3],[1,11],[-1,-7])
+    const walls=baysByRoom.get(id).map(({e})=>e)
+    // On deep side branches add a second working group. Leave the outer
+    // edge of the observatory and the pendulum shaft open.
+    const wing=commissions[id][3]?.split(' ')||[]
+    for(const [i,name] of [...models,...wing].entries()){
+      const extra=i>=models.length
+      const near=!extra&&accessories>=0&&i>=accessories
+      const [u,v]=near?[i===accessories?-3:3,pattern==='pair'||pattern==='altar'?1:3]:targets[i]||[0,0]
+      const A=(u*cos(yaw)+v*sin(yaw))*.5,B=(v*cos(yaw)-u*sin(yaw))*.5
+      function score({a,b,x,z}){
+        const spacing=Math.min(6,...used.map(t=>Math.hypot(t.a-a,t.b-b)))
+        if(extra)return -Math.min(spacing,Math.hypot(a,b)-.93,...walls.map(e=>Math.hypot(e.x-x,e.z-z)/7.6))
+        return Math.hypot(a-A,b-B)-Math.min(2.5,spacing)*.17
+      }
+      const site=corners.reduce((best,t)=>score(t)<score(best)?t:best)
+      if(!site)throw Error('No clock station in '+zone.name)
       corners.splice(corners.indexOf(site),1)
-      used.push({...site,model})
+      used.push(site)
       const {x,z,a,b}=site
-      const angle=Math.abs(a)>Math.abs(b)?-Math.sign(a)*q:b>0?0:PI
+      let angle=Math.abs(a)>Math.abs(b)?-Math.sign(a)*q:b>0?0:PI
+      if(i===0||pattern==='pair'&&i===1)angle=-yaw
+      if(pattern==='opposed'&&i===1)angle=PI-yaw
+      if(id===87&&i<2||id===5||id===1||id===11||id===9&&i===0)angle=-Math.sign(a)*q
+      if(id===85)angle=b>0?0:PI
+      if(id===105&&name==='scope')angle=PI
+      if(id===99&&i<2)angle=-Math.sign(a)*q
       const emit=front(put,x,zone.h,z,angle)
-      const [w,d,h]=model((g,m,u,v,k,W,H,D,c,r,rx,rz)=>emit(g,m,u,v,k,W,H,D,c,r,rx,rz,
-        Math.max(W,H,D)<.68?24:model===needle||model===throne?84:47))
-      Object.assign(layout.block(x,z,w,d,h),{angle,layer:zone.h})
+      const model=stock[name]
+      const p=(g,m,u,v,k,W,H,D,c,r,rx,rz)=>emit(g,m,u,v,k,W,H,D,c,r,rx,rz,
+        extra?32:near?34:model===needle||model===throne?84:Math.max(W,H,D)<.38?32:i<2?54:40)
+      let [w,d,h]=model?model(p):instrument(parts,p,name,id)
+      const focus=i===0||i===1&&['pair','opposed'].includes(pattern)
+      if(focus&&name!=='throne'&&name!=='weight'){
+        // Give each principal apparatus its own rear support and back-light.
+        // The crown and the free-standing masses already have tall frames.
+        const canopy=zone.kind==='water'?7.12:zone.kind==='crown'?11.43:zone.kind==='nave'?12.58:8.97
+        const color=enamel(zone),back=-Math.min(2.25,Math.max(d,1.38))-.09
+        const foot=Math.min(2.33,Math.max(w-.07,1.98))
+        const panel=/卫|藏兵|祭台|冠|寝|营|卧|储柜|更衣|授时|钟室|验音|飞梭|哨|灯龛/.test(zone.name)
+        const arc=panel||['roof','loft','well','crown','nave'].includes(zone.kind)
+        const crest=zone.kind==='crown'?kit.crownMark:zone.kind==='roof'?kit.moon:kit.star
+        const raised=canopy*.64
+        for(const s of sides){
+          p(kit.clusteredPier,m.edge,s*foot,0,back,.188,raised,.18,iron)
+          for(const y of [.28,1.04,raised-.26])p(kit.abacus,metal,s*foot,y,back,.234,.19,.241,brass)
+          if(arc)p(kit.pinnacle,metal,s*foot,raised,back,.254,1.78,.21,gold)
+        }
+        if(arc){
+          if(panel)p(kit.ogive,m.plain,0,.12,back-.03,foot,canopy-.08,.155,color)
+          p(kit.archivolt,m.edge,0,.09,back+.062,foot,canopy-.07,.26,silver)
+          p(kit.giltRib,metal,0,.11,back+.12,foot,canopy-.06,.09,gold)
+          p(crest,metal,0,canopy*.849,back+.19,.47,.628,.19,gold)
+          if(panel)for(const s of sides)p(kit.giltRib,metal,s*foot*.49,.12,back+.074,foot*.46,canopy*.767,.108,brass)
+        }else{
+          p(cube,metal,0,raised,back,2*foot+.49,.198,.331,iron)
+          const r=canopy*.181
+          p(disc,m.plain,0,raised,back+.21,r,r,1,color)
+          p(kit.dialRim,metal,0,raised,back+.23,r,r,.946,gold)
+          p(kit.sun,metal,0,raised,back+.37,r*.77,r*.77,.214,brass)
+        }
+        w=Math.max(w,foot+.24);d=Math.max(d,.24-back);h=Math.max(h,arc?canopy*1.044:raised+1.73)
+      }
+      if(near&&(name==='prism'||name==='brazier'))parts.lanterns.push(V(x,zone.h+2.82,z))
+      if(!near){
+        if(i===0&&pattern==='altar'){
+          const L=(zone.x-x)*sin(angle)+(zone.z-z)*cos(angle)
+          const lateral=(zone.x-x)*cos(angle)-(zone.z-z)*sin(angle)
+          // Run a carpet from the stair of the dais to the central inlay.
+          // The strips and studs sit below the face of the compass.
+          if(L>9&&Math.abs(lateral)<4){
+            const start=Math.min(3.3,d+.72),span=L-start
+            const w=id===44?2.19:1.52
+            p(parts.plane,m.carpet,0,.018,start+span/2,w*2,span,1,enamel(zone),0,-q)
+            for(const s of sides)for(const inset of [.066,.213])
+              p(cube,metal,s*(w-inset),.025,start+span/2,inset<.1?.081:.032,.006,span,gold)
+            for(let v=start+1.51;v<L;v+=3.8)p(kit.star,metal,0,.03,v,.52,.83,.012,gold,0,-q)
+          }
+        }
+        // Brass-edged service pads, separate from the broad inter-room carpet.
+        const u=extra?3.27:Math.min(3.3,w+.67),v=extra?3.27:Math.min(3.3,d+.72)
+        p(parts.plane,focus||extra?m.carpet:m.edge,0,.009,0,2*u,2*v,1,focus||extra?enamel(zone):0x495271,0,-q)
+        if(extra){
+          p(parts.ring,metal,0,.012,0,3.01,3.01,.026,gold,0,-q)
+          for(const a of [0,q,PI,-q])p(kit.star,metal,2.67*sin(a),.016,2.67*cos(a),.24,.33,.022,gold,a,-q)
+        }
+        for(const s of sides){
+          p(cube,metal,0,.011,s*(v-.14),2*u-.24,.004,.067,gold)
+          p(cube,metal,s*(u-.14),.011,0,.067,.004,2*v-.24,gold)
+          if(focus)p(kit.star,metal,s*(u-.46),.014,v-.46,.26,.26,.036,gold,0,-q)
+        }
+      }
+      Object.assign(layout.block(x,z,w,d,h),{angle,layer:zone.h,fixture:name,extra})
+      if(focus){
+        for(const s of sides){
+          const u=s*(w-.337),v=d-.271
+          emit(spindle,metal,u,.662,v,.123,1.315,.123,brass,0,0,0,42)
+          const hue=zone.kind==='crown'||[45,47,71,83].includes(id)?amethyst:
+            zone.kind==='water'||zone.kind==='roof'||zone.kind==='loft'||/卫|藏兵/.test(zone.name)?azure:amber
+          emit(spindle,metal,u,.134,v,.232,.196,.232,iron,0,0,0,34)
+          emit(kit.lampBell,metal,u,1.32,v,.71,.69,.71,gold,0,PI,0,42)
+          emit(kit.garnet,m.glow,u,1.25,v,.132,.969,.162,hue,0,0,0,47)
+          for(const n of sides)emit(kit.garnet,m.glow,u+n*.089,1.26,v+.074,.088,.566,.099,hue,0,0,-n*.376,32)
+          parts.lanterns.push(V(x+cos(angle)*u+sin(angle)*v,zone.h+1.84,z+cos(angle)*v-sin(angle)*u))
+        }
+      }
     }
   }
   let time=0

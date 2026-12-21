@@ -1,20 +1,29 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
+import {phone,phoneRotation} from './phone-rotation.js'
+import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
-import {G,createJourney,slot,hasSave,eraseSave} from './rpg.js'
+import {fujino} from './fujino.js'
+import {awakening} from './awakening.js'
+import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
-import {createYinling,portraitMaps} from './yinling.js'
+import {createYinling,portraitMaps,reflectionBounds} from './yinling.js'
+import {votiveAt,framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
-import {wallOffset,wallViews,wallDirections} from './outer-wall-plan.js'
+import {birth,wallViews,wallDirections,wallLookout,wallAim,wallTarget,fujinoPost} from './outer-wall-plan.js'
+import {chapelWalk} from './cellar-floor.js'
 import {rise} from './tower.js'
+import {regions} from './regions.js'
 import {liftCar} from './lift.js'
 import {atlas,floorAt,floorLabel,minimap} from './atlas.js'
 import {buildCastle,worldMaps} from './castle.js'
+import {readPainter} from './district-painters.js'
+import {districtLoading} from './district-loading.js'
 import {lighting,pipeline,atmosphere} from './light.js'
 
 const $=id=>document.getElementById(id), body=document.body
@@ -28,54 +37,66 @@ const json=async name=>{
   if(!res.ok)throw Error('Missing '+name)
   return res.json()
 }
-let cn=true
+const params=new URLSearchParams(location.search)
+const mode=params.get('mode')==='challenge'?'challenge':'all-cards'
+let cn=params.get('lang')!=='en'
 const txt=(en,zh)=>cn?zh:en
+const modeName=mode=>mode==='challenge'?txt('Challenge','闯关档'):txt('All Cards','全卡档')
+function campaignURL(mode,manage=false){
+  const q=new URLSearchParams()
+  if(mode==='challenge')q.set('mode',mode)
+  if(!cn)q.set('lang','en')
+  const query=q.size?'?'+q:''
+  return manage?'./save/'+query:query||'./'
+}
+// Stop the invisible glow without relying on discrete CSS transition support.
+const loading=$('loading')
+function settleLoading(e){
+  if(e&&(e.target!==loading||e.pseudoElement||e.propertyName!=='opacity'&&e.propertyName!=='visibility'))return
+  if(!body.classList.contains('ready')||loading.classList.contains('settled'))return
+  const style=getComputedStyle(loading)
+  if(style.opacity==='0'&&style.visibility==='hidden')loading.classList.add('settled')
+}
+loading.addEventListener('transitionend',settleLoading)
+loading.addEventListener('transitioncancel',settleLoading)
 function fail(error){
   console.error(error)
   caption('loadLabel',error.message?.includes('WebGL')?'WebGL 2 is unavailable. Enable hardware acceleration in this browser.':'The moon gate could not open. Please reload.')
   load.hidden=true;$('retry').hidden=false
   $('retry').onclick=()=>location.reload()
   body.classList.remove('ready')
+  loading.classList.remove('settled')
 }
-function manageSave(){
-  const panel=$('saveManager'),remove=$('eraseSave'),back=$('keepSave')
-  document.documentElement.lang='zh-CN'
-  document.title='管理存档 · 外墙'
-  body.replaceChildren(panel)
-  panel.hidden=false
-  function show(title,detail,canDelete=false){
-    caption('saveTitle',title)
-    caption('saveStatus',detail)
-    back.textContent=canDelete?'取消':'返回标题'
-    remove.hidden=!canDelete
-    back.focus()
-  }
-  function refresh(deleted=false){
-    try{
-      if(!hasSave(localStorage)){
-        show(deleted?'存档已删除':'此浏览器没有存档',deleted?'银绫的进度和备份已清除。下次冒险将从月门前厅开始。':'如果你在其他浏览器或设备上玩过，请在那里打开本页。')
-        return
-      }
-      show('删除本机存档？','将永久删除此浏览器内银绫的等级、装备、牌组、探索进度、归返点和存档备份，无法恢复。其他设备不受影响。',true)
-    }catch{show('无法读取存档','请允许此站点访问本地存储后重试。')}
-  }
-  remove.onclick=()=>{
-    try{eraseSave(localStorage)}
-    catch{show('未能完成删除','请重新打开本页检查存档。');return}
-    refresh(true)
-  }
-  addEventListener('pageshow',()=>refresh())
-  addEventListener('storage',e=>{if(e.key===slot)refresh()})
-  refresh()
-}
-if(new URLSearchParams(location.search).get('save')==='manage')manageSave()
+// Existing bookmarks still resolve to the mode-scoped management page.
+if(params.get('save')==='manage')location.replace(campaignURL(mode,true))
 else boot().catch(fail)
 async function boot(){
   const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,preserveDrawingBuffer:true})
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
   load.value=14
-  const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),loadTextures([...worldMaps,...portraitMaps]),json('rules/world-map')])
+  const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),
+    loadTextures([...worldMaps.filter(name=>name!=='wing'),...portraitMaps]),json('rules/world-map')])
+  // The title and scenery do not use this sheet. Keep one live texture for
+  // guards, bosses and battles; a slow image must not block the combat UI.
+  let wing
+  function warmWing(){
+    if(!wing){
+      wing=new T.Texture(tex.hide.image)
+      wing.colorSpace=T.SRGBColorSpace
+      wing.anisotropy=4
+      wing.wrapS=wing.wrapT=T.RepeatWrapping
+      wing.needsUpdate=true
+      loadTextures(['wing']).then(({wing:ready})=>{
+        wing.image=ready.image
+        wing.needsUpdate=true
+      }).catch(()=>console.warn('Enemy wing texture unavailable; using the hide texture.'))
+    }
+    return wing
+  }
+  Object.defineProperty(tex,'wing',{get:warmWing})
+  // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
+  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   load.value=55
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
   const origin=buildMap(data),world={},layer=new T.Group()
@@ -101,22 +122,49 @@ async function boot(){
     camera.updateProjectionMatrix()
     map.baseBlocks??=map.blocks.length
     map.blocks.length=map.baseBlocks
+    // Release the detached district's placement graph before the next build.
+    world.update=()=>{}
     Object.assign(world,buildCastle(layer,map,kit,lights))
     atmosphere(layer,map,world,U)
-    lift=!map.survey&&liftCar(layer,map,kit)
+    lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
   const hero=createYinling(tex,kit)
+  const blessing=prayerLight(scene)
   const player=V()
   let storage
   try{storage=window.localStorage}catch{}
-  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178)
-  addEventListener('storage',e=>{if(e.storageArea===storage&&e.key===slot&&e.newValue===null)location.reload()})
-  addEventListener('pageshow',e=>{if(e.persisted&&trip.saved&&!storage.getItem(slot))location.reload()})
+  const saveKey=saveSlot(mode)
+  const trip=createJourney(source,origin,storage,crypto.getRandomValues(new Uint32Array(1))[0]||178,mode)
+  addEventListener('storage',e=>{
+    if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
+  })
+  addEventListener('pageshow',e=>{if(e.persisted&&storage&&trip.saved!==(storage.getItem(saveKey)!=null))location.reload()})
+  // A saved location or its KO checkpoint can be in another district. A
+  // fresh/incompatible slot has no remote dependency. Prime an explicit tour
+  // link here too, using the public atlas number rather than the engine ID.
+  const initial=[trip.map.area.id,trip.state?.checkpoint?.zone]
+  if(/^\d+$/.test(params.get('room')||''))initial.push(regions.find(r=>r.number===params.get('map'))?.id)
+  await Promise.all(initial.map(readPainter))
+  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
+  const regionLoading=districtLoading(loading,txt)
   mount(origin)
-  let fieldStrike=false,swingAt=-Infinity
-  const events=fieldEvents(scene,trip,kit,tex)
+  let fieldTime=0
+  const events=fieldEvents(scene,trip,kit,tex),foeLabel=$('openingFoe'),foePoint=V()
+  const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
+  // The renderer has updated bone matrices before building the mirror list.
+  let clipMirror
+  scene.onBeforeRender=(renderer,scene,view)=>{
+    if(view.layers.mask!==4||!hero.root.visible)return
+    if(map.vintage){
+      clipMirror??=reflectionBounds(hero.root)
+      clipMirror(view)
+    }else if(clipMirror){
+      clipMirror(null)
+      clipMirror=null
+    }
+  }
   const ambient=new T.HemisphereLight(0xd5e8ff,0xbb7d7a,.92)
   const key=new T.DirectionalLight(0xffe1d3,1.96)
   renderer.shadowMap.enabled=true
@@ -138,6 +186,7 @@ async function boot(){
   const audio=ambience($('bgm'))
   const musicBox=$('musicBox'),music=bindMusicBox(txt,storage)
   const held=new Set()
+  const isShift=code=>code==='ShiftLeft'||code==='ShiftRight'
   const motion=$('motion'),reflection=$('reflection'),quality=$('quality')
   const distance=$('cameraDistance'),distanceKey='eclipse.moonlit.camera.distance'
   function setDistance(value,save=true){
@@ -156,14 +205,16 @@ async function boot(){
   if(!customDistance)setDistance(5.4,false)
   motion.checked=!reduced
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
-  let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,portrait=false
-  let last=performance.now(),running=true,savedCam,toastTimer,quietTimer,sound=false
-  let boom=1
+  let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
+  let last=performance.now(),running=true,freeArea,toastTimer,quietTimer,sound=false
+  let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
-  let play
-  const paused=()=>musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC})
+  let play,conversation
+  const titleSave=$('titleSave')
+  const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
+  const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
   const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
@@ -173,54 +224,80 @@ async function boot(){
     vista=null
     yaw=saved.yaw
     const entry=map.at(saved.x,saved.z,saved.y)
+    // Only a tour or jump may choose a nearby landing. Saves must be exact.
+    if(saved!==trip.place&&(map.chapel||map.clock)&&entry&&!entry.step&&!map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
+      saved={...saved,x:entry.x,y:entry.h,z:entry.z}
     const lookout=map.survey&&entry===entry?.zone.center&&map.survey.views[entry?.id]
     pitch=map.survey?(lookout&&cos(yaw-lookout[0])>.94?lookout[1]:.025):map.curtain?(entry?.zone?.grotto?.015:.095):map.area.id===1?.038:-.068
+    if(map.chapel&&entry?.id===1&&cos(yaw)>.4)pitch=.22
     if(map.area.id===1){
-      if(entry?.id===0)pitch=.08
-      if([1,20,43,69,70,78,239,258,262,289,308].includes(entry?.id)&&cos(yaw)>.4)pitch=.23
+      if(entry?.id===0)pitch=.11
+      if([1,20,43,69,70,78,80,81].includes(entry?.id)&&cos(yaw)>.4)pitch=.22
+      if(entry?.zone?.district===4)pitch=-.035
+      if(entry?.id===205)pitch=0
+      if(entry?.id===213)pitch=-.21
+      if([224,227,254,260].includes(entry?.id))pitch=.28
+      if([86,87,92,93,270,302].includes(entry?.id))pitch=.19
     }
-    heading=PI-yaw;shoulder=.384;boom=1
-    player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
+    heading=PI-yaw;shoulder=.384;boom=stairBoom=1;stairLift=0
+    if(saved===trip.place)player.copy(saved)
+    else if(entry&&!entry.step&&(map.keep||map.archive||map.skybridge||map.vintage||map.area.id===1&&entry.zone)&&
+      !map.clear(saved.x,saved.z,.29,0,saved.y)&&map.clear(entry.x,entry.z,.29,0,entry.h))
+      player.set(entry.x,entry.h,entry.z)
+    else player.set(saved.x,map.floor(saved.x,saved.z,false,saved.y),saved.z)
     velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null
     currentRoom=-1;stamp()
   }
   function startWalk(){
-    const saved=trip.begin()
-    if(map!==trip.map||player.distanceToSquared(V(saved.x,saved.y??player.y,saved.z))>.001)reset(saved)
+    if(trip.awakening){
+      guideNPC.prepare()
+      return conversation()
+    }
+    resumeWalk()
+  }
+  function resumeWalk(newGame=false,teach=false){
+    const saved=trip.begin({newGame,teach})
+    if(!trip.active)return title()
+    if(map!==trip.map||yaw!==saved.yaw||!player.equals(saved))reset(saved)
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
+    else conversation.altar()
   }
   const active=k=>held.has(k)?1:0
-  function hint(text){
+  function hint(text,duration=1900){
     caption('toast',text)
     $('toast').classList.add('show')
     clearTimeout(toastTimer)
-    toastTimer=setTimeout(()=>$('toast').classList.remove('show'),1900)
+    toastTimer=setTimeout(()=>$('toast').classList.remove('show'),duration)
   }
+  const arrivalHint=text=>{if(!trip.guardAlerted)hint(text)}
   function wake(){
     body.classList.remove('faded')
     clearTimeout(quietTimer)
     quietTimer=setTimeout(()=>body.classList.add('faded'),5500)
   }
-  function locationText(){
-    const short=(map.area.id<=1||map.survey)&&innerWidth<480
-    const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+map.area.number
-    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor))+(view==='free'?'':' · '+txt(map.area.en,map.area.name)))
-    const here=map.zones.get(currentRoom)
+  const compactHUD=()=>(map.area.id<=1||map.survey)&&innerWidth<480
+  function locationText(short=compactHUD()){
+    const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
+    const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
+    caption('modeLabel',area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
-  function stamp(){
+  function stamp(short){
     const focus=view==='free'?camera.position:player
     const height=focus.y-(view==='free'?1.47:0)
     const tile=map.at(focus.x,focus.z,height)
     const id=tile?.tower?-2:tile?.id??-1
     const floor=floorAt(map,tile,focus.x,focus.z,height)??1
     $('minimap').hidden=id===-1
-    if(currentRoom!==id||currentFloor!==floor){currentRoom=id;currentFloor=floor;locationText();wake()}
+    if(currentRoom!==id||currentFloor!==floor){currentRoom=id;currentFloor=floor;locationText(short);wake()}
   }
-  function setView(mode){
+  function syncSprint(){ $('run').setAttribute('aria-pressed',String(view==='free'?touchSprint:sprint)) }
+  function setView(mode,short){
     if(mode!=='walk'){entrance=null;leaveLookout()}
     view=mode
+    if(mode==='title')sprint=touchSprint
+    syncSprint()
     body.dataset.view=tour&&mode==='walk'?'tour':mode
     body.classList.remove('quiet','faded')
     clearTimeout(toastTimer)
@@ -229,16 +306,22 @@ async function boot(){
     velocity.set(0,0,0)
     stick.x=stick.z=0
     turn=walkSpeed=intent=0
-    stamp()
-    locationText()
+    stamp(short)
+    locationText(short)
     controls()
     wake()
   }
   function cover(){
-    const area=trip.map.area
-    caption('coverIndex','Area '+area.number+' / 13')
-    caption('coverArea',txt(area.en,area.name))
-    $('play').lastElementChild.textContent=trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
+    $('play').disabled=trip.blocked
+    $('play').lastElementChild.textContent=trip.blocked?txt('Save protected','已保护存档'):trip.incompatible?txt('New game','开始新游戏'):
+      trip.saved?txt('Continue','继续冒险'):txt('Enter as Yinling','扮演银绫')
+    $('campaignModeDetail').classList.toggle('incompatible',trip.incompatible||trip.blocked)
+    caption('campaignModeDetail',trip.blocked?txt('Could not safely resume. Original save preserved.',trip.error):
+      trip.replacing?txt('Incompatible save. In a new game, taking the blade or skipping replaces it.','存档不兼容。开始新游戏后，接刀或跳过开场将覆盖此档。'):
+      trip.incompatible?
+      txt('Incompatible save. Please start a new game.','此存档与新版不兼容，请开始新游戏。'):
+      mode==='challenge'?txt('Start with Oboro · separate save','胧月流起步 · 独立存档'):
+        txt('Full card library · separate save','完整卡库 · 独立存档'))
   }
   function title(){
     persist()
@@ -246,7 +329,7 @@ async function boot(){
     $('leaveTour').hidden=true
     if(duel.active)play.end()
     mount(origin)
-    player.set(-.3,0,1.88)
+    player.copy(birth)
     light=false
     $('fire').setAttribute('aria-pressed','false')
     portrait=false
@@ -254,31 +337,29 @@ async function boot(){
     cover()
   }
   function enter(){
-    if(motion.checked&&view==='title')entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
+    if(trip.blocked)return
+    if(!trip.checkArrival(mount))return title()
+    if(motion.checked&&view==='title'&&!trip.awakening)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
     yaw=0;pitch=.095;heading=PI-yaw;shoulder=.384
     portrait=false
-    setView('walk')
+    setView('walk',compactHUD())
     startWalk()
-    graphics.focus({preventScroll:true})
+    if(!paused())graphics.focus({preventScroll:true})
   }
   function free(){
-    if(view==='free'){
-      mount(tour?savedCam.area:trip.map)
-      ;({yaw,pitch,shoulder,portrait,heading}=savedCam)
-      setView('walk')
-      if(!tour&&(savedCam.title||!trip.active||trip.state.battle||trip.receipt))startWalk()
-    }else{
-      persist()
-      if(view==='title'){
-        heading=hero.root.rotation.y
-        savedCam={title:true,yaw:0,pitch:.095,shoulder:.384,portrait:false,heading:PI}
-      }else savedCam={yaw,pitch,shoulder,portrait,heading,area:map}
-      freeFov=+ $('lens').value
-      setView('free')
-    }
+    if(view==='free')return title()
+    trip.suspend()
+    if(view==='title')heading=hero.root.rotation.y
+    freeArea=map
+    tour=null
+    $('leaveTour').hidden=true
+    freeFov=+$('lens').value
+    setView('free')
+    // Space raises the camera even before the launch button loses focus.
+    graphics.focus({preventScroll:true})
   }
   function closeup(){
-    if(view==='free')free()
+    if(view==='free')return title()
     leaveLookout()
     entrance=null
     portrait=portrait==='close'?'figure':portrait==='figure'?false:'close'
@@ -288,48 +369,79 @@ async function boot(){
     shoulder=portrait?0:.384
     wake()
   }
-  let trail
-  const radar=minimap()
-  const gates=()=>trip.state.roomExploration?.[map.curtain?'outerWall':map.survey?.key?map.survey.key:map.chapel?'chapel':map.vintage?'cellar':'avenueGates']||0
-  function aimWall(x,y,z){
-    if(view!=='walk')return
-    if(motion.checked)entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
-    portrait=false
-    yaw=Math.atan2(x-player.x,player.z-z)
-    pitch=Math.atan2(y-player.y-1.42,Math.hypot(x-player.x,z-player.z)+distance.valueAsNumber)
-    heading=PI-yaw
-  }
+  let trail,showRoute=true
+  const radar=minimap(trip)
+  const gates=()=>map.curtain?map.curtain.revision:map.vintage?
+    (trip.state.roomExploration?.cellar||0)|(map.vintage.home.open?8192:0):
+    trip.state.roomExploration?.[map.survey?.key||(map.chapel?'chapel':'avenueGates')]||0
   const direction=document.createElement('button')
   direction.id='wallGuide'
   direction.hidden=true
   const arrow=document.createElement('span'),targetName=document.createElement('span')
   arrow.textContent='↑'
   direction.append(arrow,targetName,' ×')
-  direction.onclick=()=>{trail=null;direction.hidden=true}
+  direction.onclick=()=>{showRoute=false;trail=null;direction.hidden=true}
   body.append(direction)
+  let guideBearing
+  function aimGuide(bearing){
+    if(bearing===guideBearing)return
+    if(bearing===null)arrow.textContent='◈'
+    else if(guideBearing===null)arrow.textContent='↑'
+    arrow.style.transform=bearing===null?'none':'rotate('+bearing+'rad)'
+    guideBearing=bearing
+  }
   function guide(){
     if(trail&&trail.map!==map)trail=null
-    if(!trail||view!=='walk'||duel.active||vista){
-      direction.hidden=true
-      return
+    // Arriving is not praying: hold this goal on the shrine tile and restore
+    // its arrow if the player steps away, even across a saved Continue.
+    const praying=map===origin&&view==='walk'&&!tour&&!!trip.waitingPrayer
+    if(praying){
+      const target=origin.zones.get(0).cells[0]
+      if(!trail?.prayer)trail={map,target,prayer:true}
+    }else if(trail?.prayer)trail=null
+    if(direction.disabled!==praying){
+      direction.disabled=praying
+      direction.lastChild.nodeValue=praying?'':' ×'
     }
     const t=map.at(player.x,player.z,player.y)
+    const hint=arrivalHint // a route arrival must not replace an active guard warning
+    if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
+      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:trip.lessonPost||wallTarget(map,trip.state,t)
+      if(target!==trail?.target)trail={map,target,auto:true}
+    }
+    if(map.vintage&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
+      const {pressure,tide,home,crossing}=map.vintage
+      const early=(!crossing.open||!map.avenue.outerGate.open)&&trip.state.roomExploration.rooms['9:15']?.visited[tide.trigger.cell]
+      const target=!t||t.zone.outpost||tide.open?null:!pressure.open?pressure.trigger:
+        early&&home.open?map.ports[0].cell:tide.trigger
+      if(target!==trail?.target)trail=target?{map,target,auto:true}:null
+    }
+    if(!trail||view!=='walk'||tour||duel.active||vista||ride){
+      if(!direction.hidden)direction.hidden=true
+      return
+    }
     const state=gates()
     if(state!==trail.state){
-      const hoist=map.curtain?.hoist
-      trail.next=hoist&&trail.target.id>=512&&!hoist.open?hoist.trigger:trail.target
-      trail.tree=wallDirections(map,trail.next)
+      trail.tree=wallDirections(map,trail.target)
       trail.state=state
     }
     const path=trail.tree.get(t)
-    direction.hidden=!path?.to
-    if(!path?.to){
-      if(path&&trail.next===trail.target){trail=null;hint(txt('Arrived','已到达')+' · '+txt(t.zone.en,t.zone.name))}
+    const hidden=!path?.to
+    if(direction.hidden!==hidden)direction.hidden=hidden
+    if(hidden){
+      if(path&&!trail.auto&&!trail.prayer){trail=null;hint(txt('Arrived','已到达')+' · '+txt(t.zone.en,t.zone.name))}
       return
     }
     const {to,steps}=path
-    arrow.style.transform='rotate('+(Math.atan2(to.x-player.x,player.z-to.z)-yaw)+'rad)'
-    const z=trail.next.zone
+    if(t.drop===to||t.transfer?.to===to||t.mirror?.end===to||Math.abs(t.h-to.h)>rise+.1&&!map.survey){
+      aimGuide(null)
+      const tag=t.drop===to?txt('Drop to the roof','跳到占星工坊天台'):t.mirror?.end===to?txt('Use mirror','穿过镜门'):txt('Use ladder','使用悬梯')
+      if(tag!==targetName.textContent)targetName.textContent=tag
+      return
+    }
+    const aim=map.curtain?wallAim(player,t,to):to
+    aimGuide(Math.atan2(aim.x-player.x,player.z-aim.z)-yaw)
+    const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
     const tag=txt(z.en,z.name)+' · '+Math.round(metres)+' m'
@@ -340,6 +452,12 @@ async function boot(){
     if(view!=='walk')return
     const t=map.at(player.x,player.z,player.y)
     if(t?.id!==id)return
+    if(map.curtain){
+      if(vista)return {label:txt('Look back','收回视线'),looking:true}
+      const shot=wallLookout(t.zone)
+      if(shot)return {label:txt(shot.en,'眺望'+shot.name),target:shot.target}
+      return
+    }
     if(map.keep){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
       const gallery=id===0&&!t.j&&[1,2].includes(Math.abs(t.i))
@@ -354,22 +472,28 @@ async function boot(){
       const [name,en,x,focus,z]=wallViews[{24:232,66:410,104:494}[id]]
       return {label:txt(en,'眺望'+name),target:{x,focus,z,rose:id===104}}
     }
-    if(map.vintage&&[27,30,59].includes(id)){
+    if(map.vintage){
       if(vista)return {label:txt('Look back','收回视线'),looking:true}
-      const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410}[id]]
+      // Lean over the handrail. Both sights use the actual crossing, so a
+      // player can trace the worker's path to the far shore from either level.
+      const sight=(en,name,eye,a)=>({label:txt(en,name),target:{eye,x:a.x,z:a.z,focus:a.h+1.5,shaft:true}})
+      if(id===121&&[36,37,38,42,43,44].includes(t.j)){
+        const west=t.j<40
+        return sight('Look down','俯瞰井底',V(t.x+(west?-3.98:3.98),t.h+1.78,t.z-.81),
+          map.zones.get(west?97:9).center)
+      }
+      if(id===3&&t.j===34&&t.i<=-2&&t.i>=-5)
+        return sight('Look up','仰望悬槽梁',V(t.x,t.h+1.77,t.z-3.4),map.zones.get(121).center)
+      if(id===101&&t===t.zone.center)
+        return sight('Look beneath','俯看断桥',V(t.x+4.4,t.h+1.8,t.z-2.8),map.zones.get(104).center)
+    }
+    if(map.vintage&&[27,30,59,131,139].includes(id)){
+      const [name,en,x,focus,z]=wallViews[{27:283,30:232,59:410,131:232,139:410}[id]]
       return {label:txt(en,'眺望'+name),target:{x,focus,z}}
     }
-    if(map.curtain&&wallViews[id]){
-      if(id===494&&(t.u!==60||t.v!==46))return
-      if(vista)return {label:txt('Look back','收回视线'),looking:true}
-      const [name,en,x,focus,z]=wallViews[id]
-      return {label:txt(en,'眺望'+name),target:{x,focus,z:z-wallOffset,ledge:id===494}}
-    }
-    if(map.area.id!==1||![262,289,308].includes(id))return
-    const {u,v,w,d}=t.zone
-    if(t.u===u||t.v===v||t.u===u+w-1||t.v===v+d-1)return
-    if(vista&&(id!==262||!vista.west))return {label:txt('Look back','收回视线')}
-    const west=id!==308&&!vista
+    if(!map.avenuePlan||![78,80,81].includes(id))return
+    if(vista&&(id!==78||!vista.west))return {label:txt('Look back','收回视线'),looking:true}
+    const west=id!==81&&!vista
     return {label:west?txt('Throne','仰望王座'):txt('Clock','仰望钟盘'),west}
   }
   function leaveLookout(){
@@ -377,7 +501,138 @@ async function boot(){
     vista=null
     play.fieldUI()
   }
+  const stairLead=1.38,stairClearance=.30
+  // Check the authored footprint at the player's level, not an entire stair tile.
+  function flightAt(s,margin){
+    const x=player.x-s.x,z=player.z-s.z,along=x*s.dx+z*s.dz
+    return along>=-s.length-margin&&along<=margin&&Math.abs(x*s.dz-z*s.dx)<=s.width/2+margin&&
+      Math.abs(player.y-lerp(s.h,s.base,clamp(-along/s.length)))<=.27
+  }
+  function atFlight(tile,margin){
+    return tile?.step&&flightAt(tile.step,margin)||tile?.steps?.some(s=>flightAt(s,margin))
+  }
+  // Ease in over the lip, retaining the shoulder shot across short landings.
+  function flightFraction(s,x,z,eye,backY){
+    if(!flightAt(s,stairLead))return 1
+    const grade=(s.h-s.base)/s.length,axis=x*s.dx+z*s.dz,up=axis*grade
+    const px=player.x-s.x,pz=player.z-s.z,along=px*s.dx+pz*s.dz
+    const across=px*s.dz-pz*s.dx,half=s.width/2,side=Math.abs(across)
+    const blend=(1-fade(along,-.64,stairLead))*(1-fade(side,half-.20,half+.23))
+    const room=eye-player.y-stairClearance+grade*max(0,-s.length-along-.30)
+    const need=up+eye-backY
+    let t=up>0&&need>room?lerp(1,room/need,blend):1
+    // As the arm turns out across a low side, stay on this side of the rail
+    // rather than letting it expand behind the wall and retract all at once.
+    const drift=x*s.dz-z*s.dx,sign=Math.sign(drift)
+    const edge=sign?(sign*half-across)/drift:1
+    const run=along+edge*axis
+    if(edge>0&&edge<1&&run<=0&&run>=-s.length&&half-side<.90&&flightAt(s,.28)){
+      const ex=player.x+x*edge+s.dz*sign*.16,ez=player.z+z*edge-s.dx*sign*.16
+      const drop=s.h+run*grade-cameraFloor(ex,ez,player.y)
+      const sideways=axis<0?fade(Math.abs(drift),-.65*axis,-1.4*axis):1
+      const reserve=sideways*(1-fade(half-side,.45,.90))*fade(drop,.22,.58)
+      t=min(t,lerp(1,edge,reserve))
+    }
+    return t
+  }
+  function stairFraction(tile,x,z,eye,backY){
+    if(tile?.step)return flightFraction(tile.step,x,z,eye,backY)
+    let t=1
+    if(tile?.steps)for(const s of tile.steps)t=min(t,flightFraction(s,x,z,eye,backY))
+    return t
+  }
+  // Anticipate the solid deck just outside a stair rail before the camera reaches it.
+  function ledgeHeight(s,x,z,shoulder,face){
+    if(!flightAt(s,.29))return -Infinity
+    const px=x-s.x,pz=z-s.z,along=px*s.dx+pz*s.dz,across=px*s.dz-pz*s.dx
+    const gap=s.width/2-Math.abs(across)
+    if(gap>.92||gap<-.08||along>0||along<-s.length)return -Infinity
+    const margin=(gap+.08)*Math.sign(across),tx=x+s.dz*margin,tz=z-s.dx*margin
+    if(!map.at(tx,tz,player.y))return -Infinity
+    const plane=lerp(s.h,s.base,-along/s.length)
+    const rise=max(0,map.floor(tx,tz,false,player.y)-plane)
+    const level=plane+stairClearance+rise*(1-fade(gap,.04,.92))
+    if(shoulder===undefined)return level
+    // Keep the shoulders in view until solid ground is immediately beside the lens.
+    return min(level,lerp(shoulder,face,1-fade(gap,.02,.20)))
+  }
+  function sideHeight(tile,x,z,shoulder,face){
+    if(tile?.step)return ledgeHeight(tile.step,x,z,shoulder,face)
+    let y=-Infinity
+    if(tile?.steps)for(const s of tile.steps)y=max(y,ledgeHeight(s,x,z,shoulder,face))
+    return y
+  }
+  function cameraFloor(x,z,y){
+    return map.at(x,z,y)?map.floor(x,z,false,y):-Infinity
+  }
+  function frameStair(dt,here,front,rear,onFlight,pivot,sway,elevation){
+    const back=camera.position,eye=player.y+1.69+sway
+    const x=back.x-player.x,z=back.z-player.z
+    let t=min(stairFraction(here,x,z,eye,back.y),stairFraction(front,x,z,eye,back.y),stairFraction(rear,x,z,eye,back.y))
+    const framing=onFlight||t<1
+    if(!framing&&stairBoom>=.999&&stairLift<=.001){stairBoom=1;stairLift=0;return}
+    const side=(cx,cz,h,a)=>max(sideHeight(here,cx,cz,h,a),sideHeight(front,cx,cz,h,a),sideHeight(rear,cx,cz,h,a))
+    if(framing){
+      // Leave enough room for the upper body as the arm clears a raised side deck.
+      const tx=player.x+x*t,tz=player.z+z*t
+      const rise=max(cameraFloor(tx,tz,player.y)+stairClearance,side(tx,tz))-lerp(eye,back.y,t)
+      t=min(1,t+.9*clamp(rise-.045)/max(.15,Math.hypot(x,z)))
+    }
+    // Settle the distance in both directions; fit() still enforces real obstacles immediately.
+    stairBoom=lerp(stairBoom,t,response(dt,t<stairBoom?12:6))
+    const depth=max(0,z*cos(yaw)-x*sin(yaw))
+    const screen=Math.tan(camera.fov*PI/360)
+    // Translate the boom, not the chosen angle. A nearby ledge may only
+    // lift the view within its lower screen edge, including at narrow FOV.
+    const lowerRay=p=>depth*Math.tan(min(1.50,Math.atan(p*screen)-elevation))
+    const shoulders=lowerRay(.90),face=lowerRay(.98)
+    const height=(u,h,ray)=>max(lerp(eye,back.y,u),player.y+h+sway+ray*u)
+    const clear=(x,y,z)=>map.clear(x,z,.24,y-player.y,player.y)&&!events.blocks(x,z,pivot)
+    const cutaway=!clear(back.x,back.y,back.z)
+    function fit(u){
+      const px=player.x+x*u,pz=player.z+z*u,baseY=lerp(eye,back.y,u)
+      const floor=cameraFloor(px,pz,player.y)+stairClearance
+      const crown=height(u,1.66,face),shoulder=height(u,1.40,shoulders)
+      // Predict a raised side deck at this candidate only; don't carry a lift
+      // computed for another, blocked position to the final camera.
+      const solid=max(0,floor-baseY)
+      const target=framing?max(solid,side(px,pz,shoulder,crown)-baseY):0
+      const lift=lerp(stairLift,target,response(dt,target>stairLift?20:6))
+      let y=min(crown,baseY+min(lift,stairLift+7.2*dt))
+      // A high floor is not permission to teleport above it. If it can't be
+      // cleared this frame, find a nearer legal position instead.
+      if(framing&&floor<=baseY+stairLift+12.6*max(dt,1/60))y=max(y,floor)
+      const above=cameraFloor(px,pz,y+.28)
+      const cap=above>floor?min(crown,above-stairClearance):crown
+      y=min(y,cap)
+      if(y<floor-1e-6)return false
+      if(!cutaway&&!clear(px,y,pz)){
+        // Clear low rails without crossing them or collapsing the boom.
+        let lo=y,hi=min(cap,y+.36)
+        const raisedCap=cameraFloor(px,pz,hi+.28)
+        if(raisedCap>floor)hi=min(hi,raisedCap-stairClearance)
+        if(hi<=lo||!clear(px,hi,pz))return false
+        for(let i=0;i<4;i++){
+          const mid=(hi+lo)*.5
+          if(clear(px,mid,pz))hi=mid;else lo=mid
+        }
+        y=hi
+      }
+      stairLift=max(0,y-baseY)
+      back.set(px,y,pz)
+      return true
+    }
+    if(!fit(stairBoom)){
+      // Find the closest valid radius without crossing the ordinary boom limit.
+      const width=Math.hypot(x,z),at=stairBoom*width
+      for(let delta=.08;delta<width;delta+=.08){
+        if(at-delta>.4&&fit((at-delta)/width)){stairBoom=(at-delta)/width;break}
+        if(at+delta<=width&&fit((at+delta)/width)){stairBoom=(at+delta)/width;break}
+      }
+    }
+  }
   function frameCamera(dt){
+    if(view!=='walk'||portrait||vista){stairBoom=1;stairLift=0}
     const aspect=camera.aspect, mobile=aspect<=.91
     const bob=motion.checked?1:0
     let elevation
@@ -403,14 +658,26 @@ async function boot(){
       const pivot=V(player.x,player.y+baseline+sway+liftView,player.z)
       const arrival=map.area.id===1&&!portrait?fade(player.z,-39,5)*fade(cos(yaw),.64,.96)*fade(dist,1.24,3.7):0
       camera.fov=portrait?36:+$('lens').value+arrival*(mobile?2:1)
-      if(map.keep&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
+      // Let the broken deck, both lamps and the suspended bottle share
+      // the arrival frame. Ease back to the selected lens on the first flight.
+      if(map.vintage&&!portrait){
+        const sill=map.ports[0].cell
+        const reveal=fade(Math.hypot(player.x-sill.x,player.z-sill.z,player.y-sill.h),29,5)*fade(dist,1.6,4.8)
+        camera.fov+=reveal*14
+        pivot.y+=reveal*1.28
+      }
+      if((map.keep||map.clock||map.avenuePlan||map.chapel||map.vintage)&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)
       // Look up from shoulder height without lowering the camera into the floor.
       elevation=portrait?pitch:min(upperPitch(),pitch+arrival*(mobile?.147:.12)+events.tilt(player,yaw,radius,camera.fov))
       let arm=(map.area.id<=1||map.survey)&&!portrait?min(pitch,.046):pitch
       const grade=(dx,dz)=>(groundOffset(dx,dz,false)-groundOffset(-dx,-dz,false))/.5
       const cut=U.cutaway.value.set(grade(.25,0),.65,grade(0,.25))
       const ramp=-cut.dot(fwd)
-      if(ramp>0){
+      const here=!portrait&&map.at(player.x,player.z,player.y)
+      const dx=fwd.x*stairLead,dz=fwd.z*stairLead
+      const front=!portrait&&map.at(player.x+dx,player.z+dz,player.y),rear=!portrait&&map.at(player.x-dx,player.z-dz,player.y)
+      const stairs=atFlight(here,.28)||atFlight(front,.28)||atFlight(rear,.28)
+      if(ramp>0&&!stairs){
         const adjustment=max(0,arm+Math.atan(ramp))*(1-fade(pitch,.15,.64))
         arm-=adjustment
         elevation-=adjustment
@@ -432,8 +699,10 @@ async function boot(){
       }
       boom=dt&&motion.checked?lerp(boom,amount,response(dt,amount<boom?19:7)):amount
       amount=max(boom,min(1,3.55/radius))
+      if(map.curtain&&!portrait&&aspect<1)camera.fov+=min(21,(1-aspect)*40)*(1-fade(radius*amount,3.55,6.7))
       camera.position.copy(pivot).addScaledVector(path,amount)
       camera.position.y-=liftView*(1-fade(radius*amount,3.55,5.4))
+      if(!portrait&&!vista)frameStair(dt,here,front,rear,stairs,pivot,sway,elevation)
       // Both portrait modes can be zoomed. Ease out at full length or in profile.
       let gaze=clamp(wrap(PI-yaw-heading),-.38,.38)*.49,tilt=0
       if(portrait){
@@ -453,9 +722,11 @@ async function boot(){
       camera.position.y+=1.68
       // The masonry sill is three metres beyond the centre of the tile.
       // Lean over that sill for a wider view of the street below.
+      if(vista.eye)camera.position.copy(vista.eye)
       if(vista.ledge)camera.position.set(0,player.y+1.68,-451.2)
-      if(vista.rose)camera.position.set(0,player.y+1.68,-338.32)
-      camera.fov=vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
+      // Look between the two lower petals. At the parapet the ribs hide the avenue.
+      if(vista.rose)camera.position.set(0,player.y+1.68,-330.5)
+      camera.fov=vista.shaft?(mobile?69:54):vista.ledge?(mobile?48:42):min(camera.fov,mobile?32:26)
       camera.lookAt(vista.x,vista.focus,vista.z)
     }
     if(entrance){
@@ -471,6 +742,7 @@ async function boot(){
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
+  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -478,7 +750,7 @@ async function boot(){
     const turnKey=active('ArrowRight')-active('ArrowLeft')
     yaw+=turnKey*dt*1.58
     pitch=clamp(pitch+(active('ArrowUp')-active('ArrowDown'))*dt*1.1,-1.384,upperPitch())
-    const run=held.has('ShiftLeft')||held.has('ShiftRight')||sprint
+    const run=view==='walk'?sprint:touchSprint||held.has('ShiftLeft')||held.has('ShiftRight')
     const v=active('KeyW')-active('KeyS')-stick.z, h=active('KeyD')-active('KeyA')+stick.x
     if(v||h||turnKey||active('ArrowUp')||active('ArrowDown')){
       entrance=null
@@ -509,7 +781,7 @@ async function boot(){
       p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,map.crown?1100:avenue?775:64)
     }else{
       const a=player.clone()
-      map.walk(player,velocity.x*dt,velocity.z*dt,.29,events.blocks)
+      map.walk(player,velocity.x*dt,velocity.z*dt,.29,blocksStep)
       const moved=Math.hypot(player.x-a.x,player.z-a.z)
       walkSpeed=dt?moved/dt:0
       intent=travel.length()
@@ -521,6 +793,7 @@ async function boot(){
       heading+=pivot
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
+      return moved // includes braking after key/stick release; excludes blocked motion, rides and camera drift
     }
   }
   // Neither the boots nor the camera should follow the void beyond a raised bridge.
@@ -532,45 +805,91 @@ async function boot(){
     const a=hero.root.rotation.y
     return 100*groundOffset((x*cos(a)+z*sin(a))*.01,(z*cos(a)-x*sin(a))*.01,tread)
   }
+  let altarTurn=null
+  function lookAtAltar(start=false){
+    // Pan the real chapel camera, not the player. The settled shot is still
+    // redrawn on resize, but the dialogue doesn't keep the world ticking.
+    const now=performance.now()
+    if(start)altarTurn=motion.checked&&!reduced?now:null
+    const at=votiveAt(origin.zones.get(0))
+    framePrayer(camera,at,0)
+    if(altarTurn!==null){
+      const t=fade(now-altarTurn,0,650)
+      camera.rotateY(-.56*(1-t))
+      camera.updateMatrixWorld()
+      if(t===1)altarTurn=null
+    }
+    world.update(camera.position,0,camera,at.y)
+    pipeline3d.render(time,at.y,0,2**Number($('ev').value),reflection.checked)
+  }
   function draw(dt,elapsed=dt){
+    if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
     if(!duel.active){
+      let footDistance=0
       if(ride){
         const done=ride(elapsed,player,camera)
         walkSpeed=0
-        if(done){
-          const cliff=ride.cliff
+        if(done&&ride.prayer){
+          const {message,notice}=ride.prayer
+          ride=null
+          body.classList.remove('riding')
+          frameCamera(dt)
+          conversation.altar(notice)
+          if(!story.open)hint(message) // a modal would cover the field toast
+        }else if(done){
+          const {landing,up,drop}=ride
           ride=null;body.classList.remove('riding')
           entrance={clock:0,position:camera.position.clone(),rotation:camera.quaternion.clone(),heading,fov:camera.fov}
           yaw=0;heading=PI;pitch=-.068;currentRoom=-1
-          if(cliff){
-            pitch=.085
-            hint(player.y>0?'天坠王垒　·　绞盘已接通':'斩首广场　·　绞盘已接通')
+          if(drop)hint(drop.zone.name)
+          else if(landing){
+            yaw=map.chapel?Math.sign(landing.x)*(up?1:-1)*PI/2:up===!!map.avenuePlan?PI:0
+            heading=PI-yaw
+            hint(landing.zone.name)
           }else hint(map.area.tower+' · '+(1+Math.round(player.y/rise))+'F')
         }
       }else{
-        move(dt)
+        footDistance=move(dt)||0
         frameCamera(dt)
       }
       if(!ride){
         stamp()
         if(view==='walk'&&!tour&&trip.active){
-          play.walk(player,yaw)
+          play.walk(player,yaw,!vista&&!paused()?footDistance:0)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
-            const opened=trip.fieldContact(player,PI-heading,yaw,time,fieldStrike)
-            if(opened?.ok)play.begin()
+            const opened=trip.fieldContact(player,yaw,fieldTime+=dt)
+            if(opened?.alert){
+              warmWing()
+              hint(txt('Encounter ahead','即将遭遇战斗'))
+            }
+            if(opened?.ok){events.retireLesson();play.begin()}
           }
-          const hit=trip.barrage(player,dt)
-          if(hit){play.fieldUI();audio.effect('sheathe');hint(hit)}
         }
         if(view==='walk'&&!tour&&trip.landing)lift.dock(player.y)
       }
       hero.root.position.copy(player)
     }
-    fieldStrike=false
     guide()
     if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
-    events.update(duel.active?'duel':tour?'tour':vista&&map.curtain?'lookout':view,time,player,yaw)
+    const firstFoe=events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw)
+    if(firstFoe){
+      foePoint.copy(firstFoe.root.position);foePoint.y+=firstFoe.height+.18;foePoint.project(camera)
+      foeLabel.hidden=Math.abs(foePoint.z)>1||Math.abs(foePoint.x)>.92||Math.abs(foePoint.y)>.82
+      if(!foeLabel.hidden){
+        foeLabel.style.left=(foePoint.x+1)*50+'%';foeLabel.style.top=(1-foePoint.y)*50+'%'
+      }
+    }else if(!foeLabel.hidden)foeLabel.hidden=true
+    let water=0
+    if(map.chapel&&view==='walk'&&!duel.active){
+      const pool=map.chapel.basin,well=map.zones.get(87)
+      const near=(x,y,z)=>1-fade(Math.hypot(player.x-x,player.y-y,player.z-z),14,52)
+      water=max(near(pool.x,pool.y,pool.z),near(well.x+7.6,well.h+6,well.z-11),
+        player.z> -800?.42*fade(31.36-player.y,0,22.4):0)
+    }
+    audio.water(water)
+    const post=map===origin&&view!=='title'&&!duel.active&&!ride&&!vista?fujinoPost(map,trip.state):null
+    guideNPC.update(post?.id===currentRoom?post:null,!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position
@@ -596,13 +915,12 @@ async function boot(){
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
     const onFoot=view==='walk'&&!ride
     const tilt=onFoot?nod:view==='title'?.018:0
-    const local=onFoot||view==='free'&&map===(tour?savedCam.area:trip.map)
+    const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
-    if(onFoot&&!vista&&time-swingAt<.28){
-      const phase=(time-swingAt)/.28
-      hero.combat(time,{family:G.arsenal.equipped(trip.state),cut:sin(PI*phase),swing:sin(PI*phase)})
-    }
+    if(ride?.prayer)hero.pray(ride.t)
+    if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
+    if(ride?.drop)hero.leap(ride.air,ride.bend)
     if((onFoot&&!vista||view==='free')&&currentRoom!==-1){
       radar(map,onFoot?player:camera.position,currentRoom,currentFloor,local?player:null,
         hero.root.rotation.y,-camera.rotation.y,direction.hidden?null:trail.tree,gates())
@@ -628,7 +946,12 @@ async function boot(){
     const nearest=U.lamps.value.reduce((a,b)=>a.distanceToSquared(player)<b.distanceToSquared(player)?a:b)
     nearby.position.lerp(nearest,dt?response(dt,6.4):1)
     nearby.intensity=1.49*min(1,nearest.distanceToSquared(player)*.57)*(1+.08*sin(9.67*time))
-    const focus=view==='title'||(portrait&&view==='walk')?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
+    if(ride?.prayer){
+      nearby.position.copy(player).add(V(-.76,1,.29))
+      nearby.color.setHex(0x78daff)
+      nearby.intensity=.23+1.51*blessing(player,ride.t)
+    }
+    const focus=view==='title'||(portrait&&onFoot)?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
     pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked)
   }
   function animate(now){
@@ -636,12 +959,17 @@ async function boot(){
     const elapsed=Math.max(0,(now-last)*.001)
     last=now
     if(!document.hidden&&!paused())draw(Math.min(elapsed,.07),elapsed)
+    else if(!document.hidden&&!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null)lookAtAltar()
     requestAnimationFrame(animate)
   }
   function controls(){
-    const keys=view==='title'?[['W A S D','Move','移动'],['mouse','Look','环视'],['Shift','Run','奔跑'],['Esc','Settings','设置']]:
-      view==='free'?[['W A S D','Fly','飞行'],['Q E','Height','升降'],['V','Yinling','返回银绫'],['H','Hide UI','隐藏界面']]:
-      [['W A S D','Walk','行走'],['Shift','Run','奔跑'],['V','Free camera','自由镜头'],['P','Portrait','人物视角'],['H','Hide UI','隐藏界面']]
+    $('portrait').hidden=view==='free'
+    const toggle=$('switch')
+    toggle.title=view==='free'?txt('Back to title (V)','返回标题 (V)'):txt('Free camera (V)','自由镜头 (V)')
+    toggle.setAttribute('aria-label',toggle.title)
+    const keys=view==='title'?[['W A S D','Move','移动'],['mouse','Look','环视'],['Shift','Toggle run','切换走跑'],['Esc','Settings','设置']]:
+      view==='free'?[['W A S D','Fly','飞行'],['Q E','Height','升降'],['V','Title','返回标题'],['H','Hide UI','隐藏界面']]:
+      [['W A S D','Walk','行走'],['Shift','Toggle run','切换走跑'],['V','Free camera','自由镜头'],['P','Portrait','人物视角'],['H','Hide UI','隐藏界面']]
     $('hints').innerHTML=touch?'<span>'+txt('Drag to look · Pinch to zoom','拖动环视 · 双指缩放')+'</span>':keys.map(([code,en,zh])=>'<span>'+(code==='mouse'?'<svg><use href="#mouse"/></svg>':code.split(' ').map(k=>'<kbd>'+k+'</kbd>').join(''))+txt(en,zh)+'</span>').join('')
   }
   function bindInput(){
@@ -656,6 +984,10 @@ async function boot(){
       pointers.clear()
       lastPinch=0
     }
+    phoneRotation.addEventListener('rotationchange',()=>{
+      last=performance.now()
+      if(phoneRotation.open){regionLoading.close();release()}
+    })
     function open(d){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
       release()
@@ -663,16 +995,24 @@ async function boot(){
       $('restart').hidden=view==='title'
       $('manageSave').hidden=view!=='title'
       caption('resume',view==='title'?txt('Done','完成'):txt('Resume','继续'))
+      if(d===chart)return drawMap()
       d.showModal()
       if(d===musicBox)music.refresh()
-      if(d===chart)drawMap()
     }
+    if(phone)bindTitleSave($('manageSave'),prefs,titleSave,legacy=>{trip.afterErase(legacy);cover()})
     const display=bindFullscreen(txt,release)
-    play=createPlay({trip,duel,camera,attack:()=>{
-      if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
-        fieldStrike=true;swingAt=time;audio.effect('sheathe')
-      }
-    },release,reset,hint,pass,aimWall,viewFromRampart,pickFloor,crossBridge,rideWinch,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    const altarTile=()=>origin.zones.get(0).cells[0]
+    function guideToAltar(){
+      const target=altarTile()
+      trail={map:origin,target,prayer:true}
+      if(map.at(player.x,player.z,player.y)!==target)yaw=Math.atan2(target.x-player.x,player.z-target.z)
+      pitch=-.068;portrait=false;entrance=null
+      play.fieldUI()
+    }
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar})
+    talk.onclick=()=>{if(view==='walk'&&!tour&&!talk.hidden&&!paused())conversation()}
+    story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
+    play=createPlay({trip,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -681,8 +1021,10 @@ async function boot(){
         if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
       })
     }
-    function localize(){
+    function localize(short){
       document.documentElement.lang=cn?'zh-CN':'en'
+      talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
+      foeLabel.textContent=txt('Ember Spirit','焰心火妖')
       caption('leaveTour',txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
       caption('language',txt('中文','EN'))
@@ -691,17 +1033,25 @@ async function boot(){
       $('fly').lastElementChild.textContent=txt('Free camera','自由镜头')
       caption('settingsTitle',txt('Camera & light','镜头与光影'))
       caption('restart',txt('Title screen','返回标题'))
-      caption('manageSave',txt('Manage save','管理存档'))
+      caption('manageSave',txt('Manage save','管理存档')+' · '+modeName(mode))
+      $('manageSave').href=campaignURL(mode,true)
+      $('campaignModes').setAttribute('aria-label',txt('Campaign mode','冒险模式'))
+      for(const [id,value] of [['modeAll','all-cards'],['modeChallenge','challenge']]){
+        caption(id,modeName(value))
+        $(id).href=campaignURL(value)
+        if(mode===value)$(id).setAttribute('aria-current','true')
+        else $(id).removeAttribute('aria-current')
+      }
       caption('chartTitle',txt('Outer Wall','外墙'))
       const legend=txt('Open map (M) · Gold arrow shows facing, blue fan shows view, red marks barriers','打开地图 (M) · 金箭头指示角色朝向，蓝扇面指示镜头方向，红色表示封锁')
       $('minimap').title=legend
       $('minimap').setAttribute('aria-label',legend)
-      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap a room to tour without saving. Untick map teleport for directions. The eye button cycles through close-up, full figure and follow views. The orbit button releases the camera. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。地图默认点房间传送参观，不影响存档。取消勾选后按冒险进度指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。轨道图标切换自由镜头，用 ＋ 和 − 调整高度。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V switches cameras. P cycles through close-up, full figure and follow views. M opens the map. Map teleport starts a tour without saving. Untick it for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 切换镜头，P 切换特写、全身与跟随视角，M 地图，默认点图传送参观，不影响存档。取消勾选后按冒险进度指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
+      caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap once in the overview to show the floor, then tap a room to tour without saving. Untick map teleport for directions. The eye button cycles through close-up, full figure and follow views. Tap the orbit button for the free camera and again to return to the title. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。点轨道图标进入自由镜头，用 ＋ 和 − 调整高度，再点轨道图标返回标题。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Tap Shift to switch between walking and running. Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V opens the free camera. Press V again to return to the title. P cycles through close-up, full figure and follow views. M opens the map. Click a room in the overview to show its floor, then click a room to tour without saving. Untick it for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','轻按 Shift 切换行走和奔跑。拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 进入自由镜头，再按 V 返回标题。P 切换特写、全身与跟随视角，M 地图，全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
       $('help').prepend(legend+txt('. Teal arrows lead up, orange arrows lead down. The double arrow marks a lift. ','。青色向上，橙色向下，双箭头标记升降梯。'))
       const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
-      for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',musicBtn:'音乐盒 (U)',sound:'音效 (O)',configBtn:'设置 (Esc)',switch:'切换自由镜头 (V)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
+      for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',musicBtn:'音乐盒 (U)',sound:'音效 (O)',configBtn:'设置 (Esc)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
         const b=$(id)
         b.dataset.en??=b.getAttribute('aria-label')
         b.title=txt(b.dataset.en,zh)
@@ -709,7 +1059,7 @@ async function boot(){
       }
       display.sync()
       music.sync()
-      controls();locationText()
+      controls();locationText(short)
     }
     // Touring moves the avatar and camera only. Keep the campaign and its
     // checkpoint on the original map even when touring from the title.
@@ -727,17 +1077,34 @@ async function boot(){
     const preview=()=>view==='free'||!!tour||view==='title'||direct.checked
     function go(area,pos,facing,name){
       const visit=chart.open&&preview()
-      const reason=visit?'':trip.travelReason(area.area.id,pos)
+      const walking=chart.open&&(map.chapel||area.chapel?'礼拜堂':map.vintage||area.vintage?'北窖':'')
+      const reason=visit?'':trip.travelReason(area.area.id,pos)||(walking?walking+'请沿路标步行或从相连的门通过':'')
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
-        if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower&&(!t.flood||t.flood.open)){
-          const hoist=map.curtain?.hoist,locked=hoist&&t.id>=512&&!hoist.open
-          trail={map,target:t}
+        if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower){
+          if(map.curtain||map.avenuePlan||map.chapel||map.vintage){
+            const tree=map.chapel?chapelWalk(t):wallDirections(map,t)
+            if(!tree.has(map.at(player.x,player.z,player.y))){
+              if(chart.open)$('mapNote').textContent=reason
+              else hint(reason)
+              return
+            }
+            trail={map,target:t,tree,state:gates()}
+          }else trail={map,target:t}
           release()
           if(chart.open)chart.close()
-          hint(locked?'酒窖铁闸紧闭　·　先去沉桶窟放下配重':'已标出步行方向　·　点箭头取消')
+          hint('已标出步行方向　·　点箭头取消')
         }else if(chart.open)$('mapNote').textContent=reason
         else hint(reason)
+        return
+      }
+      if(regionLoading.active)return
+      const read=readPainter(area.area.id)
+      if(read){
+        release()
+        // A cancelled trip must allow choosing the same room again.
+        if(chart.open)$('roomPicker').value=''
+        regionLoading.wait(read,()=>go(area,pos,facing,name))
         return
       }
       trail=null
@@ -769,43 +1136,40 @@ async function boot(){
         aim=area.survey.views[zone.id]?.[0]??0
       }
       if(!cell&&area.curtain){
-        const view=wallViews[zone.id]
         cell=area.curtain.devices.find(g=>g.trigger.id===zone.id)?.trigger
-        if(zone.id===527)cell=area.curtain.sluice.trigger
-        if(zone.id===480)cell=area.curtain.cellar
-        if(zone.id===494)cell=zone.cells.find(t=>t.u===60&&t.v===46)
-        if(zone.id===283)cell=zone.cells.find(t=>t.u===39&&t.v===46)
         if(cell)aim=zone.id===534?-PI/2:0
-        else if(view){
-          cell=zone.cells.find(t=>t.u===zone.u+Math.floor(zone.w/2)&&t.v===zone.v+Math.floor(zone.d/2))
-          if(cell)aim=Math.atan2(view[2]-cell.x,cell.z+wallOffset-view[4])
-        }
+        else if(!preview()&&zone.caches)cell=zone.caches.find(trip.unopened)
+        else if(zone.type==='休息')aim=-PI/2
       }
-      if(!cell&&area.area.id===1){
-        if([34,38,69,70,78].includes(zone.id)){
-          cell=zone.cells.find(c=>c.x===0)
-          aim=0
-        }else if([239,258,262,289,308].includes(zone.id)){
-          const tower=towerSite(area,[258,262,289].includes(zone.id))
-          if(zone.id===239||zone.id===258)cell=zone.cells.find(c=>c.x===tower.x&&c.u===zone.u+1)
-          else cell=zone.cells.find(c=>c.u===zone.u+Math.floor(zone.w/2)&&c.v===zone.v+Math.floor(zone.d/2))
+      if(!cell&&area.avenuePlan){
+        const latch=area.avenuePlan.seals.find(g=>g.a===zone.id)
+        const rise=zone.type==='楼梯'&&zone.cells.find(t=>t.steps?.some(s=>s.base===t.h))
+        cell=latch?.trigger||zone.cells.find(t=>t.mirror)||zone.shrine||rise||zone.center
+        if(latch)aim=Math.atan2(latch.back.x-cell.x,cell.z-latch.back.z)
+        else if(rise){
+          const step=rise.steps.find(s=>s.base===rise.h)
+          aim=Math.atan2(step.dx,-step.dz)
+        }else if([80,81].includes(zone.id)){
+          const tower=towerSite(area,zone.id===80)
           aim=Math.atan2(tower.x-cell.x,cell.z-tower.z)
+        }else if(zone.id===86||zone.id===87)aim=zone.id===86?-PI/2:PI/2
+        else if(zone.id===270||zone.id===302||zone.id===92||zone.id===93)aim=PI
+        else if(zone.shrine&&!entry)aim=-PI/2
+        else if([205,224,260].includes(zone.id))aim=-PI/2
+        else if([213,227,254].includes(zone.id))aim=PI/2
+        else if(zone.district===0||[45,46,47,78,172].includes(zone.id))aim=0
+        else if(chart.open&&preview()&&!area.ports.some(p=>p.room===zone.id)){
+          mount(area)
+          if(zone.fittingYaw!=null)aim=zone.fittingYaw-.26
         }
       }
       cell??=zone.cells[0]
-      if(preview()&&(cell.bridgeGate&&!cell.bridgeGate.open||cell.flood&&!cell.flood.open)){
-        // A raised leaf or flooded trench has no floor. Face it from the bank.
-        const bank=area.arches.filter(a=>a.cell.id===zone.id||a.other.id===zone.id)
-          .map(a=>a.cell.id===zone.id?a.other:a.cell).find(t=>t.id!==zone.id&&area.clear(t.x,t.z,.29,0,t.h))
-        if(bank){aim=Math.atan2(cell.x-bank.x,bank.z-cell.z);cell=bank}
-      }
-      if(cell.bridgeGate&&!cell.bridgeGate.open)return hint('先斩断'+cell.bridgeGate.name+'绞索')
       if(zone.type==='主Boss'&&zone.w>2&&cell===zone.cells[0])cell=zone.cells.at(-1-zone.d)
       const gate=area.arches.find(a=>a.cell===cell||a.other===cell)
       const target=zone.focus||zone.cells.at(-1)
       let facing=target!==cell?Math.atan2(target.x-cell.x,cell.z-target.z):
         gate?Math.atan2(gate.nx,-gate.nz)+(gate.cell===cell?0:PI):0
-      if(!area.area.id&&entry){cell={x:-.3,z:1.88,h:0};facing=0}
+      if(!area.area.id&&entry){cell=zone.cells[0];facing=0}
       if(area.area.id&&entry){cell=zone.cells.find(c=>c.x===0&&c.z===7.6)||cell;facing=0}
       const port=area.ports.find(p=>p.room===zone.id)
       if(port&&!entry)facing=port.yaw
@@ -822,6 +1186,18 @@ async function boot(){
         play.fieldUI()
         return
       }
+      if(port.end){
+        const {x,z,h:y}=port.end
+        audio.effect('boon')
+        const pin=trail
+        go(trip.area(port.to),{x,z,y},port.yaw,txt(port.en,port.name))
+        if(pin?.map===map){
+          const tower=port.end.zone.outpost
+          const cache=pin.auto&&map.curtain&&tower?.landing===port.end&&map.zones.get(tower.reward).caches.find(trip.unopened)
+          trail=cache?{map,target:cache,returnTo:tower.origin}:pin.returnTo===port.end?null:pin
+        }
+        return
+      }
       const next=trip.area(port.to),end=next.ports.find(p=>p.room===port.dest&&p.to===map.area.id&&p.dest===port.room)
       const {x,z,h:y}=end.cell
       const south=port.room===534&&port.to===1
@@ -836,34 +1212,81 @@ async function boot(){
       if(trip.landing)go(map,{x:stop.exit,y:stop.h,z:12.77},0,stop.name+' · '+stop.level+'F')
       else goLift(map,stop.level)
     }
-    function rideWinch(direction){
+    function pray(at,message,notice){
       if(ride)return
-      const up=direction==='up'
-      const high=map.at(-129.2,-592.8),low=map.at(-121.6,-592.8)
-      const to=up?high:low,start=player.clone(),car=map.winch
-      release()
-      portrait=false
-      velocity.setScalar(0)
-      if(!motion.checked){
-        car.y=to.h
-        return go(map,{x:to.x,y:to.h,z:to.z},0,to.zone.name)
-      }
+      const start=player.clone(),facing=heading,animate=motion.checked
+      leaveLookout()
+      entrance=null
+      hero.root.visible=true
       body.classList.add('riding')
-      const pickup=up?low:high,initial=car.y
-      const recall=Math.abs(pickup.h-initial)>1?1.64:.48
-      const depart=recall+(up?0:1.12),arrival=depart+5.19
+      let age=0
+      // Use the lift input lock. Stage the shot at the cell centre without
+      // advancing exploration or writing the staged position to the save.
+      ride=(dt,p,cam)=>{
+        age+=Math.min(dt,.25)
+        if(age>=(animate?3.32:1.1)){
+          blessing(p,0)
+          p.copy(start)
+          heading=facing
+          release()
+          return true
+        }
+        const t=animate?age:1.77
+        if(ride.t<1.14&&t>=1.14)audio.effect('boon')
+        ride.t=t
+        p.set(at.x+2.1,at.y,at.z)
+        heading=facing+wrap(-PI/2-facing)*fade(t,0,.43)
+        framePrayer(cam,at,t)
+      }
+      ride.prayer={message,notice}
+      ride.t=0
+    }
+    function dropToRoof(to){
+      if(ride)return
+      release()
+      leaveLookout()
+      const start=player.clone(),lip=map.curtain.jump.edge.x-.7
+      heading=PI/2;portrait=false;entrance=null
+      hero.root.visible=true
+      body.classList.add('riding')
       let t=0
       ride=(dt,p,cam)=>{
-        t+=dt
-        car.y=t<recall?lerp(initial,pickup.h,fade(t,0,recall)):lerp(pickup.h,to.h,fade(t,depart,arrival))
-        const board=fade(t,0,recall),cross=up?fade(t,arrival,arrival+1.12):1-fade(t,recall,depart)
-        p.set(lerp(start.x,lerp(low.x,high.x,cross),board),t<recall?pickup.h:car.y,lerp(start.z,low.z,board))
-        cam.position.set(p.x+.31,p.y+1.86,p.z+5.32)
-        cam.lookAt(p.x-.06,p.y+2.57,p.z-2)
+        t+=motion.checked?dt:2
+        const run=fade(t,0,.44),air=clamp((t-.44)/1.33)
+        ride.air=sin(air*PI)
+        ride.bend=sin(PI*run)+sin(PI*fade(t,1.74,2))
+        p.set(lerp(lerp(start.x,lip,run),to.x,air),
+          lerp(start.y,to.h,air)+8.68*air*(1-air),lerp(start.z,to.z,run))
+        cam.position.set(p.x-2.8,p.y+3.1,p.z+5.3)
+        cam.lookAt(p.x+.65,p.y+.87,p.z)
         cam.updateMatrixWorld()
-        return t>=arrival+(up?1.12:0)
+        return t>=2
       }
-      ride.cliff=true
+      ride.drop=to
+    }
+    function climbLadder(to){
+      if(ride)return
+      release()
+      const start=player.clone(),up=to.h>start.y
+      const side=map.curtain||map.vintage?1:-1
+      const rail=to.z+side*(up?4.64:-2.96)
+      heading=side===1?PI:0;portrait=false;entrance=null
+      body.classList.add('riding')
+      let t=0
+      ride=(dt,p,cam)=>{
+        t+=motion.checked?dt:6
+        const on=fade(t,0,.55),off=fade(t,4.95,5.5)
+        ride.grip=fade(t,.24,.55)*fade(t,5.26,4.95)
+        p.set(lerp(start.x,to.x,on),lerp(start.y,to.h,clamp((t-.55)/4.4)),lerp(lerp(start.z,rail,on),to.z,off))
+        cam.position.set(p.x+side*1.46,p.y+2.11,p.z+side*4.85)
+        cam.lookAt(p.x,p.y+1.36,p.z)
+        cam.updateMatrixWorld()
+        return t>=5.5
+      }
+      hero.root.visible=true
+      ride.base=min(start.y,to.h)
+      ride.up=up
+      ride.landing=to
     }
     function pickFloor(){
       if(!trip.landing)return
@@ -886,7 +1309,7 @@ async function boot(){
       }
       open(liftMenu)
     }
-    let adventurePreview=true
+    let adventurePreview
     direct.onchange=()=>{
       adventurePreview=direct.checked
       const tab=$('regions').querySelector('[aria-pressed=true]')
@@ -894,10 +1317,29 @@ async function boot(){
       tab.click()
       if(overview)$('landmarks').querySelector('[aria-controls=survey]')?.click()
     }
+    function pin(kind){
+      if(kind==='road'){
+        showRoute=true
+        trail=null
+      }else{
+        const t=map.at(player.x,player.z,player.y)
+        let target,best=Infinity
+        for(const [c,route] of wallDirections(map,t)){
+          if(c!==(c.zone.shrine||c.zone.cells[0])||!['入口','休息'].includes(c.zone.type))continue
+          const d=route.metres??route.steps
+          if(d<best){target=c;best=d}
+        }
+        if(!target)return
+        trail={map,target}
+      }
+      release()
+      chart.close()
+      hint(txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
+    }
     function drawMap(){
       direct.disabled=view!=='walk'||!!tour
-      direct.checked=direct.disabled||adventurePreview
-      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview})
+      direct.checked=direct.disabled||(adventurePreview??(!!map.area.id&&!map.chapel&&!map.vintage))
+      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin},()=>chart.showModal())
     }
     function switchLight(){
       light=!light
@@ -932,9 +1374,10 @@ async function boot(){
     $('atlas').onclick=$('minimap').onclick=()=>open(chart)
     $('sound').onclick=audioToggle
     $('still').onclick=still
-    $('language').onclick=()=>{cn=!cn;localize()}
+    $('language').onclick=()=>{cn=!cn;localize(compactHUD())}
     $('fire').onclick=switchLight
-    $('run').onclick=()=>{sprint=!sprint;$('run').setAttribute('aria-pressed',String(sprint))}
+    // The touch button has always selected one pace for walking and flying.
+    $('run').onclick=()=>{sprint=touchSprint=!(view==='free'?touchSprint:sprint);syncSprint()}
     for(const id of ['up','down']){
       const code=id==='up'?'KeyE':'KeyQ'
       $(id).onpointerdown=e=>{$(id).setPointerCapture(e.pointerId);held.add(code)}
@@ -949,7 +1392,16 @@ async function boot(){
       key.shadow.intensity=reflection.disabled?0:.66
       draw(0)
     }
+    const paceTapAllowed=e=>view==='walk'&&!ride&&!duel.active&&!paused()&&!document.hidden&&
+      !e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&!e.target.isContentEditable&&
+      !e.target.closest?.('input,textarea,select,[role="textbox"]')
     window.addEventListener('keydown',e=>{
+      if(covered())return
+      // A Shift shortcut (e.g. fullscreen or reverse Tab) is not a pace tap.
+      // Allow movement keys during the press so changing pace never interrupts a stride.
+      if(view==='walk'&&e.shiftKey&&!isShift(e.code)&&!/^Key[WASD]$|^Arrow/.test(e.code)){
+        held.delete('ShiftLeft');held.delete('ShiftRight')
+      }
       if(e.ctrlKey||e.metaKey||e.altKey||ride)return
       if(e.code==='KeyU'){
         e.preventDefault()
@@ -963,16 +1415,20 @@ async function boot(){
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
       if(view==='walk'&&!tour&&play.key(e)){e.preventDefault();return}
+      if(e.code==='KeyT'&&!e.repeat&&!talk.hidden){talk.click();return}
       if(duel.active&&e.code!=='KeyK')return
       if(e.code==='Escape'){e.preventDefault();open(prefs);return}
       if(e.repeat)return
       if(e.code==='KeyO'){audioToggle();return}
-      if((e.code==='Enter'||e.code==='Space')&&e.target.tagName==='BUTTON')return
+      if((e.code==='Enter'||e.code==='Space')&&e.target.closest?.('button,a,input,select,textarea'))return
       if(view==='title'){
         if(e.code==='KeyM'){open(chart);return}
         if(e.code==='KeyV'){free();return}
-        if(['Enter','Space','KeyW','KeyS','KeyA','KeyD'].includes(e.code)){e.preventDefault();enter()}
-        else return
+        if(!['Enter','Space','KeyW','KeyS','KeyA','KeyD'].includes(e.code))return
+        e.preventDefault()
+        if(trip.incompatible||trip.blocked)return $('play').focus({preventScroll:true})
+        enter()
+        if(paused())return
       }
       const command={KeyH:()=>body.classList.toggle('quiet'),KeyF:switchLight,KeyM:()=>open(chart),KeyP:closeup,KeyV:free,KeyK:still,KeyR:()=>{
         entrance=null;yaw=PI-heading;pitch=-.06;portrait=false;shoulder=.384
@@ -984,9 +1440,13 @@ async function boot(){
       }}
       if(command[e.code]){command[e.code]();e.preventDefault();return}
       if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()
+      if(view==='walk'&&isShift(e.code)&&!paceTapAllowed(e))return
       held.add(e.code)
     })
-    window.addEventListener('keyup',e=>held.delete(e.code))
+    window.addEventListener('keyup',e=>{
+      // A matching down/up completes one tap; blur, dialogs and view changes clear held.
+      if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
+    })
     window.addEventListener('blur',release)
     document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);last=performance.now()})
     const arena=$('battle')
@@ -1032,11 +1492,17 @@ async function boot(){
     pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))steer(e)}
     pad.onlostpointercapture=()=>{stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
     localize()
-    const district=new URLSearchParams(location.search).get('map')
+    const params=new URLSearchParams(location.search),district=params.get('map')
     if(district){
       open(chart)
       const tab=[...$('regions').children].find(b=>b.firstChild.textContent===district)
       tab?.click()
+      // Use the same unsaved title tour as the room picker.
+      const room=params.get('room')
+      if(tab&&/^\d+$/.test(room)){
+        const area=trip.area(+tab.dataset.region),zone=area.zones.get(+room)
+        if(zone)return jump(area,zone)
+      }
       $('landmarks').querySelector('[aria-controls=survey]')?.click()
     }
   }
@@ -1044,12 +1510,18 @@ async function boot(){
   draw(0)
   load.value=100
   body.classList.add('ready')
+  settleLoading() // Covers a disabled or absent fade.
   $('play').onclick=enter
   $('fly').onclick=$('switch').onclick=free
   $('portrait').onclick=closeup
   $('resume').onclick=()=>prefs.close()
   $('restart').onclick=()=>{prefs.close();title()}
-  const resize=()=>{pipeline3d.resize();draw(0)}
+  // Even a zero-time frame enters the spawn tile and saves after the handover.
+  const resize=()=>{
+    pipeline3d.resize()
+    if(story.open&&story.dataset.shot==='votive')lookAtAltar() // resizing clears the otherwise paused canvas
+    else if(!covered())draw(0)
+  }
   if(window.ResizeObserver)new ResizeObserver(resize).observe(graphics)
   else window.addEventListener('resize',resize)
   bindInput()

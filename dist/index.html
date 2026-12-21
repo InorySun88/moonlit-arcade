@@ -4,22 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080d16">
-<title>外墙 · Outer Wall | Eclipse Labyrinth</title>
-<meta name="description" content="Explore 1,691 rooms across eleven castle districts. Chain techniques from eight weapon decks and transform into fallen lords in Eclipse Labyrinth.">
+<title>Eclipse Saga</title>
+<meta name="description" content="Explore 1,691 rooms across eleven castle districts. Chain techniques from eight weapon decks and transform into fallen lords in Eclipse Saga.">
 <link rel="icon" href="./moon.svg">
 <link rel="manifest" href="./game.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="./moon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="月蚀迷城">
+<meta name="apple-mobile-web-app-title" content="Eclipse Saga">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="vendor/cinzel.woff2">
 <link rel="stylesheet" href="./screen.css">
 <link rel="stylesheet" href="./battle.css">
 <link rel="stylesheet" href="./deck-editor.css">
 <link rel="stylesheet" href="./music-box.css">
+<link rel="stylesheet" href="./awakening.css">
 </head>
 <body data-view="title">
+<dialog id="phoneRotation" aria-labelledby="rotationTitle" aria-describedby="rotationHelp">
+  <svg viewBox="0 0 64 48" width="64" height="48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <rect x="13" y="20" width="40" height="22" rx="4"/><path d="M47 28v6M15 13a19 19 0 0 1 32 1m-7-1 8 2 2-8"/>
+  </svg>
+  <h2 id="rotationTitle">请横屏游玩</h2>
+  <p id="rotationHelp">将手机转为横屏即可继续。如果画面不转，请开启系统的自动旋转。</p>
+  <button id="rotatePhone" type="button" hidden>尝试切换横屏</button>
+  <p id="rotationStatus" role="status"></p>
+</dialog>
+<script type="module" async src="./phone-rotation.js"></script>
 <svg width="0" height="0" class="defs" aria-hidden="true"><defs>
 <symbol id="pack" viewBox="0 0 24 24"><path d="M3 7h18v13H3z M8 7V4h8v3 M3 11l9 3 9-3M11 13h2v3h-2z"/></symbol>
 <symbol id="audio-off" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m-5 0 5-5"/></symbol>
@@ -43,11 +54,11 @@
 <symbol id="lamp" viewBox="0 0 24 24"><path d="M7 8h10l1 11H6L7 8ZM5 22h14M5 8l7-5 7 5M12 1v2m0 8 1.6 3-1.6 3-1.6-3z"/></symbol>
 <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
 </defs></svg>
-<canvas id="game" aria-label="Outer Wall, real-time 3D exploration" tabindex="0"></canvas>
+<canvas id="game" aria-label="Eclipse Saga, real-time 3D exploration" tabindex="0"></canvas>
 <div id="cover" aria-hidden="true"></div>
 <div id="loading" role="status"><img src="moon.svg" alt=""><p id="loadLabel">Opening the moon gate</p><progress id="load" max="100" value="4"></progress><button id="retry" hidden>Reload</button></div>
 <header id="top">
-  <div class="brand"><img src="moon.svg" alt=""><span>Eclipse Labyrinth</span></div>
+  <div class="brand"><img src="moon.svg" alt=""><span>Eclipse Saga</span></div>
   <div class="place"><img src="moon.svg" alt=""><div><small id="modeLabel"></small><span id="room"></span></div></div>
   <nav aria-label="View controls">
     <button id="atlas" class="circle" aria-label="Area map (M)"><svg><use href="#carto"/></svg></button>
@@ -60,11 +71,15 @@
 </header>
 <button id="minimap" aria-haspopup="dialog" aria-controls="chart"><canvas width="360" height="360" aria-hidden="true"></canvas><b></b></button>
 <main id="title">
-  <div class="zone"><span id="coverIndex">Area 01 / 13</span><i></i><span id="coverArea">外墙</span></div>
-  <h1>Outer<br>Wall</h1>
+  <h1 lang="en">Eclipse <br>Saga</h1>
   <p id="subtitle">银绫 · 卡牌冒险</p>
+  <nav id="campaignModes" aria-label="冒险模式">
+    <a id="modeAll" href="./" aria-current="true">全卡档</a>
+    <a id="modeChallenge" href="?mode=challenge">闯关档</a>
+  </nav>
+  <p id="campaignModeDetail" role="status"></p>
   <div class="actions">
-    <button id="play" class="primary"><span class="gem"></span><span>Enter as Yinling</span></button>
+    <button id="play" class="primary" aria-describedby="campaignModeDetail"><span class="gem"></span><span>Enter as Yinling</span></button>
     <button id="fly"><svg><use href="#orbit"/></svg><span>Free camera</span></button>
   </div>
 </main>
@@ -116,9 +131,10 @@
     <div id="musicList"></div>
   </div>
 </dialog>
+<dialog id="titleSave" aria-labelledby="saveTitle"><section id="saveManager" hidden></section></dialog>
 <dialog id="preferences" aria-labelledby="settingsTitle">
   <form method="dialog"><button class="circle close" aria-label="Close"><svg><use href="#close"/></svg></button></form>
-  <small>Eclipse Labyrinth</small><h2 id="settingsTitle">Camera & light</h2>
+  <small>Eclipse Saga</small><h2 id="settingsTitle">Camera & light</h2>
   <button id="displayToggle" class="setting" aria-pressed="false"><svg aria-hidden="true"><use href="#expand"/></svg><span>Full screen</span></button>
   <button id="musicSetting" class="setting" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#note"/></svg><span>Music Box</span></button>
   <div class="setting"><label for="quality">Quality</label><select id="quality"><option value="0">Performance</option><option value="1" selected>Balanced</option><option value="2">Cinematic</option></select></div>
@@ -128,20 +144,9 @@
   <div class="setting"><label for="reflection">Wet reflections</label><input type="checkbox" id="reflection" checked></div>
   <div class="setting"><label for="motion">Camera sway</label><input type="checkbox" id="motion" checked></div>
   <div id="help"></div>
-  <a id="manageSave" href="?save=manage" hidden>管理存档</a>
+  <a id="manageSave" href="./save/" hidden>管理存档</a>
   <div class="buttons"><button id="resume" class="primary">Resume</button><button id="restart">Title screen</button></div>
 </dialog>
-<section hidden id="saveManager" lang="zh-CN" aria-labelledby="saveTitle">
-  <div>
-    <div class="zone"><img src="moon.svg" width="38" height="38" alt="">Outer Wall<i></i><span lang="zh">外墙</span></div>
-    <h2 id="saveTitle">本机存档</h2>
-    <p id="saveStatus" role="status"></p>
-    <div class="buttons">
-      <a href="./" id="keepSave">返回标题</a>
-      <button id="eraseSave" class="primary" hidden>永久删除存档</button>
-    </div>
-  </div>
-</section>
 <dialog id="chart" aria-labelledby="chartTitle">
   <form method="dialog"><button class="circle close" aria-label="Close"><svg><use href="#close"/></svg></button></form>
   <small id="visited"></small><h2 id="chartTitle">Outer Wall</h2>
@@ -161,6 +166,49 @@
   <div id="towerFloors"></div>
 </dialog>
 <div id="journey" lang="zh"></div>
+<span id="openingFoe" aria-hidden="true" hidden></span>
+<button id="talkFujino" hidden><kbd>T</kbd><span>藤乃</span></button>
+<dialog id="awakening" aria-labelledby="sceneTitle">
+  <div class="storyArt" aria-hidden="true">
+    <img class="chapel" alt=""><img class="rescue" alt=""><img class="carry" alt="">
+    <img class="yinling" alt=""><img class="fujino" alt="">
+  </div>
+  <div class="sceneTop">
+    <div class="sceneName"><img alt="" src="./moon.svg"><div><small></small><span id="sceneTitle"></span></div></div>
+    <button class="skip"><span></span><svg><use href="#skipSong"/></svg></button>
+  </div>
+  <div class="talkChoices" hidden>
+    <button class="chat"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11a9 8 0 0 1-12 7.5L4 21l1-5A9 8 0 1 1 21 11Z M8 9h8m-8 4h5"/></svg><span></span></button>
+    <button class="tutorial"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span></span></button>
+    <button class="friendship"><svg aria-hidden="true"><use href="#lamp"/></svg><span>狮纹之誓 · 好感</span></button>
+  </div>
+  <div class="lesson" hidden>
+    <div class="lessonArt" aria-hidden="true"></div>
+    <div class="lessonKeys"></div>
+    <div class="topics" role="group"></div>
+  </div>
+  <div class="storyBox">
+    <div class="storyText" aria-live="polite" aria-atomic="true">
+      <div class="who"><strong></strong><span></span></div>
+      <p></p>
+    </div>
+    <div class="storyActions">
+      <button class="prev"></button>
+      <span class="storyCount"></span>
+      <button class="advance" autofocus><span></span><i></i></button>
+    </div>
+  </div>
+</dialog>
+<dialog id="friendship" aria-labelledby="friendshipTitle">
+  <div class="bondHead"><h2 id="friendshipTitle"></h2><small class="bondRank"></small></div>
+  <p class="bondHand"></p>
+  <div class="bondBody" role="region" aria-labelledby="friendshipTitle" tabindex="0">
+    <p class="bondClue"></p><p class="bondNote"></p>
+    <ol class="bondList"></ol>
+  </div>
+  <p role="status"></p>
+  <div class="bondActions"><button class="bondBack"></button><button class="bondNext" hidden></button><button class="bondOffer"></button></div>
+</dialog>
 <dialog id="satchel" aria-label="装备与卡组" lang="zh"></dialog>
 <dialog id="mirrorChoice" aria-labelledby="mirrorTitle" lang="zh">
   <form method="dialog"><button class="circle close" aria-label="取消选择"><svg><use href="#close"/></svg></button></form>
@@ -203,6 +251,7 @@
   </form>
   <div tabindex="0"><img alt="" draggable="false"></div>
 </dialog>
+<aside id="allyTurn" hidden role="status" aria-live="polite"></aside>
 <div id="battle" hidden lang="zh">
   <div class="curtain"></div>
   <div id="party">

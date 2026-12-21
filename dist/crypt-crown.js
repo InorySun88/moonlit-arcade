@@ -34,6 +34,14 @@ function regalia({scene,m,kit,put,layout,stage}){
     face(kit.garnet,m.glow,0,25.4,4.32,.67,2.65,.66,ice)
     face(kit.wineDrop,m.glow,0,19.63,4.29,1.19,5.57,1.41,mint)
     face(kit.star,m.bronze,0,21.43,5.91,.71,1.32,.65,gold)
+    // Seven dynastic studs on each face stay above the moving crown.
+    for(let i=-3;i<=3;i++){
+      const y=13.26+Math.abs(i)*1.328,u=i*1.128
+      face(kit.dialRim,m.bronze,u,y,3.729,.491,.491,1.69,gold)
+      face(kit.star,m.bronze,u,y,3.827,.431,.451,.392,pearl)
+      face(shard,m.glow,u,y,3.941,.136,.229,.144,ice)
+    }
+    face(kit.moon,m.bronze,0,29.86,4.009,1.18,1.153,1.73,gold,-.76)
     for(const t of sides){
       for(let k=0;k<4;k++){
         face(t>0?kit.pinion:kit.leftPinion,m.bronze,t*(1.4+.55*k),20.9+k*1.24,4.05-k*.13,
@@ -124,7 +132,7 @@ function crossing({put,box,kit,m,layout}){
   }
 }
 
-function procession({put,box,kit,m,layout,ring,disc}){
+function procession({put,box,kit,m,layout,ring,disc,lanterns}){
   const jewel=new T.CylinderGeometry(.24,.25,1.09,6)
   const lampCage=join(Array.from({length:6},(_,i)=>new T.BoxGeometry(.035,1.26,.042).translate(0,0,.28).rotateY(i*tau/6)))
   const lid=new T.CylinderGeometry(.8,1,.49,4).rotateY(PI/4).scale(1.29,1,2.84)
@@ -153,6 +161,7 @@ function procession({put,box,kit,m,layout,ring,disc}){
       put(kit.clusteredPier,m.bronze,a,H+.41,z,.23,1.41,.23,brass,0,0,0,102)
       put(kit.lampBell,m.bronze,a,H+2.1,z,1.46,1.33,1.46,gold,0,PI,0,102)
       put(jewel,m.glow,a,H+2.59,z,1,1,1,mint,0,0,0,101)
+      lanterns.push(V(a-s*.54,H+2.52,z))
       put(lampCage,m.bronze,a,H+2.59,z,1,1,1,gold,0,0,0,58)
       put(kit.lampBell,m.bronze,a,H+3.17,z,1.28,1.36,1.28,gold,0,0,0,102)
       put(kit.grilleSpike,m.bronze,a,H+3.4,z,.93,.91,.93,gold,0,0,0,64)

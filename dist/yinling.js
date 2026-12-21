@@ -56,6 +56,114 @@ export function corset(a,v){
   return [S*w,y,depth,(360+S*r)/720,1-ty/720]
 }
 
+// Both swordswomen use the same two-handed grip. Bone offsets are in
+// centimetres on Yinling and metres on Fujino's baked field skeleton.
+export function weaponArms(root,hips,limbs,unit,swordLength=1.445){
+  const hip=V(),rot=new T.Euler()
+  // Two links to the wrist. Targets are local to the character, including during a turn.
+  const shoulder=V(),axis=V(),pole=V(),offset=V(),elbowAt=V(),wristAt=V()
+  const before=new T.Quaternion(),aligned=new T.Quaternion(),wrist=new T.Quaternion()
+  function reachHand({s,arm,elbow,hand},weight){
+    root.worldToLocal(arm.getWorldPosition(shoulder))
+    axis.subVectors(wristAt,shoulder)
+    const a=upperArm,b=forearm
+    const d=clamp(axis.length(),close,reach)
+    axis.normalize()
+    pole.set(s*.77,-.91,-.746)
+    pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+    const bend=(d*d+a*a-b*b)/(2*d)
+    elbowAt.copy(axis).multiplyScalar(bend).addScaledVector(pole,sqrt(max(0,a*a-bend*bend)))
+    arm.parent.getWorldQuaternion(aligned).invert().multiply(root.quaternion)
+    before.setFromUnitVectors(offset.copy(elbow.position).normalize(),hip.copy(elbowAt).normalize().applyQuaternion(aligned))
+    arm.quaternion.slerp(before,weight)
+    aligned.premultiply(before.invert())
+    axis.multiplyScalar(d).sub(elbowAt).normalize().applyQuaternion(aligned)
+    before.setFromUnitVectors(offset.copy(hand.position).normalize(),axis)
+    elbow.quaternion.slerp(before,weight)
+    hand.quaternion.slerp(aligned.premultiply(before.invert()).multiply(wrist),weight)
+  }
+  const handPoint=V(),otherWrist=new T.Quaternion(),otherShoulder=V()
+  const upperArm=limbs[0].elbow.position.length()*unit,forearm=limbs[0].hand.position.length()*unit
+  const close=upperArm-forearm+.001,reach=upperArm+forearm-.002
+  function gripPair(shaft,length,clearance,pitch,yaw,roll,weight){
+    root.worldToLocal(limbs[0].arm.getWorldPosition(shoulder))
+    root.worldToLocal(limbs[1].arm.getWorldPosition(otherShoulder))
+    // Fit the handle within both arms' reach. Each wrist has its own grip
+    // offset. Keep the tip above the floor even in the deepest crouch.
+    for(let i=0;i<5;i++){
+      const room=root.position.y+wristAt.y-clearance-.067
+      pitch=max(pitch,-Math.asin(clamp(room/length,-1,1)))
+      wrist.setFromEuler(rot.set(-pitch,yaw,roll,'YXZ'))
+      otherWrist.setFromEuler(rot.set(-pitch,yaw,roll+2.91,'YXZ'))
+      handPoint.set(.0167,-.0652,.0147+shaft).applyQuaternion(wrist)
+        .sub(offset.set(-.0167,-.0652,.0147).applyQuaternion(otherWrist))
+      wristAt.add(handPoint).sub(otherShoulder).clampLength(close,reach).add(otherShoulder).sub(handPoint)
+      wristAt.sub(shoulder).clampLength(close,reach).add(shoulder)
+      const d=offset.copy(wristAt).add(handPoint).distanceTo(otherShoulder)
+      if(d>=close&&d<=reach&&wristAt.y>=room+clearance+.066-root.position.y)break
+    }
+    reachHand(limbs[0],weight)
+    wristAt.add(handPoint)
+    wrist.copy(otherWrist)
+    reachHand(limbs[1],weight)
+  }
+  // Work in model space so the second hand and eye line survive a turning root.
+  function weaponHands(family,g,cast,guard,win,fall,eyeView){
+    const w=g?.weight||0,x=(g?.x||0)*w,y=(g?.y||0)*w,r=(g?.reach||0)*w
+    const aim=(g?.aim||0)*r,y0=hips.position.y*unit+.32
+    const blend=(1-fall)*(1-.62*win)
+    const lift=cast*.23+guard*.14
+    const set=(i,X,Y,Z,pitch,yaw,roll)=>{
+      wristAt.set(X,Y,Z)
+      wrist.setFromEuler(rot.set(-pitch,yaw,roll,'YXZ'))
+      reachHand(limbs[i],blend)
+    }
+    if(family==='daggers'){
+      for(const i of [0,1]){
+        const side=i?1:-1,both=g?.single&&(g.move==='cross'||g.ultimate)
+        const t=i&&!both?g?.offBeat:g?.beat
+        const lead=t==null?0:fade(t,-.176,-.069)*(1-fade(t,.092,.226))*w
+        const cut=t==null?0:sin(clamp(t/.087,-1,1)*PI*.5)*lead
+        const height=i?-.418:.493
+        set(i,side*(.335+.229*w-.577*cut-.525*lead),y0+.025+lift+height*cut+.191*w-.083*i+.16*aim,
+          .268+.513*lead-.469*(w-lead)-.238*abs(cut),.32-.314*w+height*cut*2.51+aim,
+          side*(.74-.856*lead-1.884*cut),side*(-.36+.973*cut))
+      }
+    }else if(family==='bow'){
+      const pull=g?.pull||0,kick=g?.recoil||0,raise=g?.raised?.53:0
+      const up=raise*pull+.12*lift
+      const bank=(g?.move==='fan'?.858:g?.move==='flurry'?(g.step%2?.47:-.41):0)*w
+      const draw=max(pull,kick*.93)
+      set(1,.206-.241*draw+(eyeView?.216:0),y0-.118+.279*w+up*.53+lift+.153*kick,.32+.464*draw-.125*kick,
+        up+.22*aim+.234*kick,.119*(1-w)-.183*kick,-.384+.298*pull+.657*kick+bank*draw)
+      set(0,-.199+.107*pull-.319*kick,y0-.126+.339*w+.041*pull+lift,.234+.14*w-(eyeView?.173:.498)*pull-.635*kick,
+        .18+.24*pull,.29-.283*pull,.85+pull*.54)
+    }else if(family==='special'){
+      const pull=g?.pull||0,kick=g?.recoil||0,orbit=g?.raised||g?.move==='wheel'
+      const liftOrb=orbit?.49*pull:0
+      set(0,-.307+(orbit?.17:-.372)*pull+.237*kick,y0+.289*pull+.171*kick+lift+liftOrb,.303+.619*kick-.357*pull,
+        .799+.694*pull-.837*kick+lift,-.33-.718*pull+.426*kick,.264+1.997*pull-1.179*kick)
+      set(1,.31+.314*kick-.251*pull,y0+.255*pull-.103*kick+lift+liftOrb*.64,.189+.354*pull-.49*kick,.21+lift,-.446,-.593-1.146*pull)
+    }else if(family==='whip'){
+      set(0,-.216-.694*x+.188*r,y0+.162+.544*y+lift,.292+.593*r-.213*abs(x),
+        .033+1.14*y+.278*aim,-.34*(1-w)-2.026*x,.58-1.059*x)
+    }else{
+      const spear=family==='spear',hammer=family==='hammer',wind=g?.wind||0
+      const jab=spear&&(g?.move==='pierce'||g?.move==='flurry')
+      const lead=eyeView?.14:.064
+      const shaft=spear?.284:hammer?-.194:-.139
+      const hold=spear?.41:hammer?.91:.722
+      const height=y0+lift+(spear?.014:.119)+y*(hammer?.467:.419)+.118*aim
+      const yaw=(spear?.79:.342)*(1-w)-(spear?1.97:1.72)*x+(jab?.469*wind+.037:.063)
+      const pitch=hold*(1-w)+(y<0?.786:hammer?1.79:1.58)*y+.734*aim+.09*guard
+      wristAt.set(-.086-(spear?.109:0)-.413*x-(jab?.159*wind:0)+.086*r,height,
+        .256+lead+(spear?.141:.391)*r-(jab?.382*wind:0)-.153*max(0,y))
+      gripPair(shaft,spear?1.625:hammer?.835:swordLength,hammer?.311:.028,pitch,yaw,.316-.752*x,blend)
+    }
+  }
+  return {wrist,wristAt,reachHand,weaponHands}
+}
+
 export function createYinling(tex,kit){
   const root=new T.Group(), rig=new T.Group(),groups=new Map(),bones=[],base=[]
   const arms=new Map(),body=[]
@@ -875,106 +983,79 @@ export function createYinling(tex,kit){
     return step&&speed>.23||catchStep
   }
   pose(0,1,0)
-  // Two links to the wrist. Targets are local to the character, including during a turn.
-  const shoulder=V(),axis=V(),pole=V(),offset=V(),elbowAt=V(),wristAt=V()
-  const before=new T.Quaternion(),aligned=new T.Quaternion(),wrist=new T.Quaternion()
-  function reachHand({s,arm,elbow,hand},weight){
-    root.worldToLocal(arm.getWorldPosition(shoulder))
-    axis.subVectors(wristAt,shoulder)
-    const a=upperArm,b=forearm
-    const d=clamp(axis.length(),close,reach)
-    axis.normalize()
-    pole.set(s*.77,-.91,-.746)
-    pole.addScaledVector(axis,-pole.dot(axis)).normalize()
-    const bend=(d*d+a*a-b*b)/(2*d)
-    elbowAt.copy(axis).multiplyScalar(bend).addScaledVector(pole,sqrt(max(0,a*a-bend*bend)))
-    arm.parent.getWorldQuaternion(aligned).invert().multiply(root.quaternion)
-    before.setFromUnitVectors(offset.copy(elbow.position).normalize(),hip.copy(elbowAt).normalize().applyQuaternion(aligned))
-    arm.quaternion.slerp(before,weight)
-    aligned.premultiply(before.invert())
-    axis.multiplyScalar(d).sub(elbowAt).normalize().applyQuaternion(aligned)
-    before.setFromUnitVectors(offset.copy(hand.position).normalize(),axis)
-    elbow.quaternion.slerp(before,weight)
-    hand.quaternion.slerp(aligned.premultiply(before.invert()).multiply(wrist),weight)
-  }
-  const handPoint=V(),otherWrist=new T.Quaternion(),otherShoulder=V()
-  const upperArm=limbs[0].elbow.position.length()*.01,forearm=grip.position.length()*.01
-  const close=upperArm-forearm+.001,reach=upperArm+forearm-.002
-  function gripPair(shaft,length,clearance,pitch,yaw,roll,weight){
-    root.worldToLocal(limbs[0].arm.getWorldPosition(shoulder))
-    root.worldToLocal(limbs[1].arm.getWorldPosition(otherShoulder))
-    // Fit the handle within both arms' reach. Each wrist has its own grip
-    // offset. Keep the tip above the floor even in the deepest crouch.
-    for(let i=0;i<5;i++){
-      const room=root.position.y+wristAt.y-clearance-.067
-      pitch=max(pitch,-Math.asin(clamp(room/length,-1,1)))
-      wrist.setFromEuler(rot.set(-pitch,yaw,roll,'YXZ'))
-      otherWrist.setFromEuler(rot.set(-pitch,yaw,roll+2.91,'YXZ'))
-      handPoint.set(.0167,-.0652,.0147+shaft).applyQuaternion(wrist)
-        .sub(offset.set(-.0167,-.0652,.0147).applyQuaternion(otherWrist))
-      wristAt.add(handPoint).sub(otherShoulder).clampLength(close,reach).add(otherShoulder).sub(handPoint)
-      wristAt.sub(shoulder).clampLength(close,reach).add(shoulder)
-      const d=offset.copy(wristAt).add(handPoint).distanceTo(otherShoulder)
-      if(d>=close&&d<=reach&&wristAt.y>=room+clearance+.066-root.position.y)break
-    }
-    reachHand(limbs[0],weight)
-    wristAt.add(handPoint)
-    wrist.copy(otherWrist)
-    reachHand(limbs[1],weight)
-  }
-  // Work in model space so the second hand and eye line survive a turning root.
-  function weaponHands(family,g,cast,guard,win,fall,eyeView){
-    const w=g?.weight||0,x=(g?.x||0)*w,y=(g?.y||0)*w,r=(g?.reach||0)*w
-    const aim=(g?.aim||0)*r,y0=hips.position.y*.01+.32
-    const blend=(1-fall)*(1-.62*win)
-    const lift=cast*.23+guard*.14
-    const set=(i,X,Y,Z,pitch,yaw,roll)=>{
-      wristAt.set(X,Y,Z)
-      wrist.setFromEuler(rot.set(-pitch,yaw,roll,'YXZ'))
-      reachHand(limbs[i],blend)
-    }
-    if(family==='daggers'){
-      for(const i of [0,1]){
-        const side=i?1:-1,both=g?.single&&(g.move==='cross'||g.ultimate)
-        const t=i&&!both?g?.offBeat:g?.beat
-        const lead=t==null?0:fade(t,-.176,-.069)*(1-fade(t,.092,.226))*w
-        const cut=t==null?0:sin(clamp(t/.087,-1,1)*PI*.5)*lead
-        const height=i?-.418:.493
-        set(i,side*(.335+.229*w-.577*cut-.525*lead),y0+.025+lift+height*cut+.191*w-.083*i+.16*aim,
-          .268+.513*lead-.469*(w-lead)-.238*abs(cut),.32-.314*w+height*cut*2.51+aim,
-          side*(.74-.856*lead-1.884*cut),side*(-.36+.973*cut))
+  const offset=V(),aligned=new T.Quaternion()
+  const {wrist,wristAt,reachHand,weaponHands}=weaponArms(root,hips,limbs,.01)
+  // Layer over the current stance. The left boot rolls onto its toe as
+  // the knee touches down, before the wrists close and the head bows.
+  function pray(t){
+    const sheath=fade(t,0,.28)*fade(t,.76,.34)
+    const kneel=fade(t,.23,1.13)*fade(t,3.2,2.35)
+    const clasp=fade(t,.45,1.22)*fade(t,2.96,2.23)
+    const bow=fade(t,1.05,1.58)*fade(t,2.49,2.02)
+    // Raise her gaze to the crescent before releasing the clasp.
+    const lift=fade(t,1.96,2.38)*fade(t,2.99,2.48)
+    const breath=sin(t*4.6)*bow
+    hips.position.lerp(offset.set(0,50,-3),kneel)
+    hips.quaternion.slerp(aligned.identity(),kneel)
+    inverseHip.copy(hips.quaternion).invert()
+    spine.rotation.x+=.086*kneel+.149*bow+.012*breath
+    chest.rotation.x+=.056*bow
+    neck.rotation.x+=.163*bow
+    head.rotation.x+=.287*bow-.126*(kneel-bow)-.125*lift
+    hairRoot.rotation.x-=.61*bow
+    hairMid.rotation.x-=.14*bow
+    eyes.value.z=lerp(eyes.value.z,1,clasp*(1-lift))
+    for(const leg of limbs){
+      const {s,goal,pitch,yaw,tail,tip,lock}=leg,back=s>0
+      const step=fade(kneel,0,back?.89:.61)
+      positionLeg(leg,lerp(goal.x,s*10,step),lerp(goal.z,back?-46:32,step),
+        lerp(goal.y,0,step)+4*sin(step*PI),lerp(pitch,back?2.19:0,kneel),yaw*(1-step))
+      tail.rotation.x+=.47*kneel
+      tip.rotation.x+=.68*kneel
+      lock.rotation.x-=.32*bow
+      grasp[back?1:0][0]*=1-clasp
+      if(sheath){
+        wristAt.set(back?.18:.025,.01*hips.position.y+.087,back?.156:.211)
+        wrist.setFromEuler(rot.set(-.61,0,back?-.58:1.15,'YXZ'))
+        reachHand(leg,sheath)
       }
-    }else if(family==='bow'){
-      const pull=g?.pull||0,kick=g?.recoil||0,raise=g?.raised?.53:0
-      const up=raise*pull+.12*lift
-      const bank=(g?.move==='fan'?.858:g?.move==='flurry'?(g.step%2?.47:-.41):0)*w
-      const draw=max(pull,kick*.93)
-      set(1,.206-.241*draw+(eyeView?.216:0),y0-.118+.279*w+up*.53+lift+.153*kick,.32+.464*draw-.125*kick,
-        up+.22*aim+.234*kick,.119*(1-w)-.183*kick,-.384+.298*pull+.657*kick+bank*draw)
-      set(0,-.199+.107*pull-.319*kick,y0-.126+.339*w+.041*pull+lift,.234+.14*w-(eyeView?.173:.498)*pull-.635*kick,
-        .18+.24*pull,.29-.283*pull,.85+pull*.54)
-    }else if(family==='special'){
-      const pull=g?.pull||0,kick=g?.recoil||0,orbit=g?.raised||g?.move==='wheel'
-      const liftOrb=orbit?.49*pull:0
-      set(0,-.307+(orbit?.17:-.372)*pull+.237*kick,y0+.289*pull+.171*kick+lift+liftOrb,.303+.619*kick-.357*pull,
-        .799+.694*pull-.837*kick+lift,-.33-.718*pull+.426*kick,.264+1.997*pull-1.179*kick)
-      set(1,.31+.314*kick-.251*pull,y0+.255*pull-.103*kick+lift+liftOrb*.64,.189+.354*pull-.49*kick,.21+lift,-.446,-.593-1.146*pull)
-    }else if(family==='whip'){
-      set(0,-.216-.694*x+.188*r,y0+.162+.544*y+lift,.292+.593*r-.213*abs(x),
-        .033+1.14*y+.278*aim,-.34*(1-w)-2.026*x,.58-1.059*x)
-    }else{
-      const spear=family==='spear',hammer=family==='hammer',wind=g?.wind||0
-      const jab=spear&&(g?.move==='pierce'||g?.move==='flurry')
-      const lead=eyeView?.14:.064
-      const shaft=spear?.284:hammer?-.194:-.139
-      const hold=spear?.41:hammer?.91:.722
-      const height=y0+lift+(spear?.014:.119)+y*(hammer?.467:.419)+.118*aim
-      const yaw=(spear?.79:.342)*(1-w)-(spear?1.97:1.72)*x+(jab?.469*wind+.037:.063)
-      const pitch=hold*(1-w)+(y<0?.786:hammer?1.79:1.58)*y+.734*aim+.09*guard
-      wristAt.set(-.086-(spear?.109:0)-.413*x-(jab?.159*wind:0)+.086*r,height,
-        .256+lead+(spear?.141:.391)*r-(jab?.382*wind:0)-.153*max(0,y))
-      gripPair(shaft,spear?1.625:hammer?.835:1.445,hammer?.311:.028,pitch,yaw,.316-.752*x,blend)
+      wristAt.set(s*.024,.01*hips.position.y+.344-.063*bow+.005*breath+.037*lift,.28+.067*bow+.039*lift)
+      wrist.setFromEuler(rot.set(-2.91,0,-s*.053,'YXZ'))
+      reachHand(leg,clasp)
     }
+    liftHem()
+  }
+  // Hands and opposite boots move in pairs. The supporting pair stays on
+  // the same .35 m rung as the root moves, also when climbing down.
+  function leap(air,bend){
+    hips.position.y-=18*bend
+    spine.rotation.x+=.32*bend+.16*air
+    for(const leg of limbs){
+      const {s,goal,pitch,yaw,arm}=leg
+      positionLeg(leg,goal.x,goal.z+25*s*air,goal.y+(24+10*s)*air,pitch+.35*air,yaw)
+      arm.rotation.z+=s*(.81*air+.24*bend)
+    }
+    liftHem()
+  }
+  function climb(height,weight){
+    const cycles=height/.7
+    const step=q=>q-Math.floor(q)
+    const reachAt=f=>.7*(fade(f,.55,1)-f)
+    hips.position.x+=3*sin(cycles*tau)*weight
+    spine.rotation.x+=.113*weight
+    head.rotation.x-=.34*weight
+    for(const leg of limbs){
+      const {s,goal,pitch,yaw}=leg
+      const hand=step(cycles+(s>0?.5:0)),foot=step(cycles+(s<0?.5:0))
+      const lift=max(0,35+100*reachAt(foot))
+      const swing=sin(PI*fade(foot,.55,1))
+      positionLeg(leg,lerp(goal.x,s*15,weight),lerp(goal.z,19-15*swing,weight),
+        lerp(goal.y,lift,weight),lerp(pitch,.08+.37*swing,weight),yaw*(1-weight))
+      wristAt.set(s*.245,min(1.75+reachAt(hand),9.52-height),.315-.1*sin(PI*fade(hand,.55,1)))
+      wrist.setFromEuler(rot.set(-1.99,0,-s*.18,'YXZ'))
+      reachHand(leg,weight)
+    }
+    liftHem()
   }
   function combat(t,{family='katana',motionPose:g=null,ward=false,wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0,eyeView=false,narrow=0,multi=false,arc=null,sheath=null,feet=null,thrust=false,ready=null,hold=0}){
     const idle=sin(t*2.72),flow=sin(t*1.57),air=wind+follow*.66+hop+.42*dodge
@@ -1155,5 +1236,37 @@ export function createYinling(tex,kit){
     eyesOnly=on
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
-  return {root,pose,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
+  return {root,pose,pray,climb,leap,combat,get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
+}
+
+// Batch in bind space once. Each skinned vertex is a convex combination
+// of its bones' transformed points, so their union box contains every pose.
+// Morphing hands stay in the pass. Never clip the main model or its shadow.
+export function reflectionBounds(root){
+  const parts=[],point=V(),matrix=new T.Matrix4(),frustum=new T.Frustum()
+  const bounds=new T.Box3(),part=new T.Box3()
+  root.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh||mesh.morphTargetInfluences)return
+    const {position,skinIndex,skinWeight}=mesh.geometry.attributes,boxes=[]
+    const {bones,boneInverses}=mesh.skeleton
+    for(let i=0;i<position.count;i++){
+      point.fromBufferAttribute(position,i)
+      for(let j=i*4;j<i*4+4;j++)if(skinWeight.array[j]){
+        const k=skinIndex.array[j]
+        boxes[k]??=new T.Box3()
+        boxes[k].expandByPoint(point)
+      }
+    }
+    const joints=boxes.map((box,i)=>({bone:bones[i],box:box.applyMatrix4(boneInverses[i])})).filter(Boolean)
+    parts.push({mesh,joints})
+  })
+  return camera=>{
+    if(camera)frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const {mesh,joints} of parts){
+      bounds.makeEmpty()
+      if(camera)for(const {bone,box} of joints)bounds.union(part.copy(box).applyMatrix4(bone.matrixWorld))
+      if(!camera||frustum.intersectsBox(bounds.expandByScalar(.02)))mesh.layers.enable(2)
+      else mesh.layers.disable(2)
+    }
+  }
 }

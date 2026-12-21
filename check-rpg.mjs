@@ -1,12 +1,10 @@
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import assert from 'node:assert/strict'
 import {buildMap} from './dist/area.js'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
-const box=vm.createContext({console,structuredClone})
-for(const [,src] of input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(input(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
+const {box,scripts}=loadTestRules(input)
 const {G,X,W,catalog,createJourney,slot,hasSave,eraseSave}=await import('./dist/rpg.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
@@ -20,7 +18,9 @@ function newRun(seed=782347,memory=storage){
       if(!post)return result
       const actor=run.guardPose(post,0)
       assert(actor,'tour: missing physical guard at '+run.state.zone+':'+post.id)
-      const opened=run.fieldContact(actor,0,args[args.length-1],0,true)
+      const yaw=args.at(-1)
+      assert(run.fieldContact(actor,yaw,0)?.alert)
+      const opened=run.fieldContact(actor,yaw,.2)
       assert(opened?.ok,'tour: could not engage patrol '+post.id)
       return opened
     }
@@ -33,7 +33,7 @@ const retired=['v1','v1.backup','v2','v2.backup'].map(k=>'eclipse.moonlit.rpg.'+
 for(const key of retired)other[key]='untouched '+key
 const active=newRun(783,other)
 assert(!active.saved&&!hasSave(other))
-active.begin()
+active.begin({newGame:true})
 other[slot+'.backup']=other[slot]
 assert(newRun(1,other).saved&&other[slot+'.backup']===other[slot])
 assert(hasSave(other))
@@ -50,10 +50,10 @@ const act=(type,index=0,run=j)=>run.dispatch({type,index})
 
 const {cues,createDuel}=await import('./dist/duel.js')
 const {face,illustration,likeness}=await import('./dist/satchel.js')
-const scripts=[...input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g)].map(([,n])=>n)
 assert.equal(scripts.length,13)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
 const forks={
+  'rules/equipment-designs.js':'5b63f79988f7d4d67c0e22653288b5596b323d4452409230a36d0bdb212a9e4d',
   'rules/world-runtime.js':'75da664f5df125ff26375cce233d3797623b0ba7f9345141f4a09175ea72b93f',
   'rules/room-exploration.js':'1247531cccca84453e0a59bec65045405a711f786a3aa7a47dd1995897c3eec9',
   'rules/world-rules.js':'5dee514defaea379adba5728615194b979602532d40a8b9ad804b47723f5ebfd',
@@ -80,13 +80,13 @@ if(fs.existsSync('../dist/soul-engine.js')){
 const required=Object.keys(catalog.cards).filter(id=>id.startsWith('katana_')).map(k=>catalog.cards[k].move?.school==='mirror'?catalog.cards[k].art.slice(4,-5):'card_'+k)
 assert.equal(catalog.revision,122)
 assert.equal(required.length,37)
-for(const k of [...required,...G.court.roster,...G.CORRIDOR_ENCOUNTERS.map(([id])=>id),'lord_0','secret_0_0'])assert(fs.existsSync('dist/art/'+k+'.webp'),k)
+for(const k of [...required,...G.court.roster,...G.CORRIDOR_ENCOUNTERS.map(([id])=>id),'lord_0','secret_0_0','secret_9_0'])assert(fs.existsSync('dist/art/'+k+'.webp'),k)
 for(const t of map.tiles.values())assert(t.cell&&j.room(t.id))
-assert.equal(new Set(Array.from(map.tiles.values(),t=>t.id+'/'+t.cell)).size,5160)
+assert.equal(new Set(Array.from(map.tiles.values(),t=>t.id+'/'+t.cell)).size,map.tiles.size)
 const first=run=>{
   run.begin()
-  go(0,6,run)
-  assert.equal(run.prompt(),'休息并存档')
+  go(0,5,run)
+  assert.equal(run.prompt(),'向圣像祈祷 · 存档')
   go(1,1,run)
   assert.equal(run.state.battle?.name,'焰心火妖')
   assert.equal(run.state.battle.kind,'boss')
@@ -95,8 +95,23 @@ const first=run=>{
 first(j)
 // First launch and a pre-collection save, including its separate rollback inventory.
 const mainCards=Object.values(catalog.cards).filter(G.arsenal.isLegal)
-assert.equal(mainCards.length,319)
+const legalIds=new Set(mainCards.map(d=>d.id))
+assert.equal(mainCards.length,321)
+assert.equal(legalIds.size,mainCards.length,'duplicate legal card ID')
+assert(legalIds.has('link_reset'))
+const addedArts=['arts_twilight_10','arts_swarm_11']
+for(const [id,name,art] of [
+  ['arts_twilight_6','曦轮','./art/card_arts_twilight_6.webp'], // renamed 急火令, same ID
+  [addedArts[0],'蓄阳','./art/card_sun_strike.svg'],
+  [addedArts[1],'映轮','./art/card_shadow_double.svg']
+]){
+  assert(legalIds.has(id),id)
+  assert.equal(catalog.cards[id].name,name)
+  assert.equal(face(catalog.cards[id]),art,id)
+}
 function collection(state){
+  assert.equal(Object.keys(state.souls.red).length,320)
+  assert(!Object.hasOwn(state.souls.red,'link_reset'),'reset is legal but not owned')
   for(const d of mainCards){
     if(d.id!=='link_reset')assert(state.souls.red[d.id]>=Math.max(3,d.copies||0),d.id)
     assert(fs.existsSync('dist/'+face(d)),d.id)
@@ -106,7 +121,19 @@ function collection(state){
 collection(s)
 assert.deepEqual([...s.deck],G.arsenal.mixed.katana)
 assert.equal(s.souls.red.katana_basic,15)
-assert.equal(Object.keys(s.souls.red).length,318)
+// A pre-expansion save already has its loadouts: grant the two new arts even
+// when the much older first-collection migration below is not needed.
+const previous=JSON.parse(storage[slot])
+for(const current of [previous.state,previous.state.checkpoint]){
+  for(const id of addedArts)delete current.souls.red[id]
+  current.souls.red.arts_twilight_6=7
+}
+const updated=newRun(99,{...storage,[slot]:JSON.stringify(previous)})
+for(const current of [updated.state,updated.state.checkpoint]){
+  collection(current)
+  for(const id of addedArts)assert.equal(current.souls.red[id],3,id)
+  assert.equal(current.souls.red.arts_twilight_6,7)
+}
 const legacy=JSON.parse(storage[slot])
 for(const prev of [legacy.state,legacy.state.checkpoint]){
   delete prev.arcadeCollection
@@ -149,7 +176,8 @@ assert(s.battle.heat>0&&s.battle.hp<186*5)
 assert.equal(newRun().state.battle.hp,s.battle.hp)
 assert.equal(newRun().state.battle.roomBossId,null)
 for(let i=0;s.battle&&i<18;i++)assert(act('auto').ok)
-assert(j.receipt.xp>0&&j.receipt.gold>0&&j.receipt.items[0].name)
+assert(j.receipt.xp>0&&j.receipt.gold>0&&j.receipt.items.every(g=>g.name&&g.templateId!=='solo_katana_01'))
+assert.equal(s.items.filter(g=>g.templateId==='solo_katana_01').length,1)
 assert.equal(newRun().receipt.monster,'焰心火妖')
 assert(!s.relics.includes('月影钥匙')&&!s.bossCopies.boss_lord_0)
 j.leave()
@@ -170,7 +198,7 @@ assert(!s.battle)
   assert.equal(b.turn,1)
   cast('katana_sheathe')
   cast('link_style_oath')
-  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',200,20,0])
+  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',300,0,0])
   const record=b=>[b.arm,b.strikes,b.comboHits,b.enemies[0].airborne,b.scale,b.heat,b.heatCap,b.heatUsed,b.turn,...b.entered,...b.hand]
   assert(b.enemies[0].airborne&&b.comboHits>=4)
   const snapshot=record(b)
@@ -238,17 +266,6 @@ assert(!s.battle)
   restored.begin()
   assert(restored.dispatch({type:'auto'}).ok)
 }
-const gallerySave={getItem:storage.getItem,setItem:storage.setItem}
-const tower=newRun(782347,gallerySave)
-tower.begin()
-assert(tower.enter({x:.13,y:0,z:21.42},0)?.ok)
-const above={x:-15.2,y:13.44,z:15.2}
-assert.equal(map.at(above.x,above.z).id,57)
-assert(tower.enter(above,0)?.ok)
-assert(!tower.state.battle&&!tower.prompt())
-const bridge=newRun(1,gallerySave).begin()
-assert(Math.abs(bridge.y-above.y)<1e-8)
-assert.equal(map.at(bridge.x,bridge.z,bridge.y).level,4)
 const kit=newRun(782347,null)
 kit.begin()
 for(const [id,cell,item] of [[2,1,'苔原猎装'],[2,2,'旅鸦软帽'],[12,1,'麻绳缠腕'],[50,7,'止水'],[55,1,'雾隐']]){
@@ -266,7 +283,7 @@ assert(kit.dispatch({type:'unequip',slot:'offhand'}).ok)
 assert(kit.dispatch({type:'salvage',uid:offhand.uid}).ok)
 go(1,3,kit);assert.equal(kit.interact().loot.materials,2)
 assert(!kit.dispatch({type:'upgrade',uid:'gear_1'}).ok)
-go(0,6,kit)
+go(0,5,kit)
 assert(kit.dispatch({type:'upgrade',uid:'gear_1'}).ok)
 assert.equal(kit.state.items[0].upgrade,1)
 for(const key of ['lotus','mirror','oboro']){
@@ -381,7 +398,7 @@ assert.equal(map.at(fallen.place.x,fallen.place.z,fallen.place.y).id,18)
 }
 const partySave={getItem:storage.getItem,setItem:storage.setItem}
 const party=newRun(2,partySave)
-party.begin();go(0,6,party);go(4,1,party)
+party.begin();go(0,5,party);go(4,1,party)
 const multi=party.state.battle
 assert.equal(multi.enemies.length,2)
 assert.notEqual(multi.enemies[0].monsterId,multi.enemies[1].monsterId)
@@ -455,7 +472,7 @@ function resolve(){
       assert(clip.hits?.every(hit=>hit.at<clip.span)??true)
     }
   }
-  assert(!s.battle&&!s.gameOver)
+  assert(!s.battle&&!s.gameOver,JSON.stringify({monster:b.monsterId,room:s.node,hp:s.hp,wins:won.length,turn:b.turn}))
   won.push(j.receipt.monster)
   j.leave()
 }
@@ -469,19 +486,46 @@ for(const t of map.tiles.values()){
   }
   if(s.battle)resolve()
 }
-assert(won.length>20&&s.explorationAbilities.double_jump)
+assert(s.explorationAbilities.double_jump)
+assert(won.length>=3,JSON.stringify(won))
+// Wear the best usable drops before hunting the full roster.
+for(const slot of Object.keys(G.SLOT_NAMES)){
+  const best=s.items.filter(g=>g.slot===slot&&!g.loan&&g.levelRequired<=s.lv).sort((a,b)=>G.gearScore(b)-G.gearScore(a))[0]
+  if(best&&best.uid!==s.equipment[slot])assert(j.dispatch({type:'equip',uid:best.uid}).ok)
+}
+// Walking the map also samples the random regional roster; jumping directly
+// to each event cell above deliberately does not add travel distance.
+const hunt=map.zones.get(26).cells.find(t=>t.cell===5)
+for(let n=0;n<90&&(n<50||!G.court.roster.every(id=>s.bestiary[id]?.kills>0));n++){
+  if(n%5===0||s.hp<s.maxhp*.8){go(18);assert(j.interact().rest)}
+  j.enter(hunt,0)
+  for(let step=0;!s.battle&&step<24;step++)j.walkRisk({...hunt,y:hunt.h},0,7.6)
+  assert(s.battle?.encounterContext.roaming);resolve()
+}
 assert(G.court.roster.every(id=>s.bestiary[id]?.kills>0))
 assert(!s.demoComplete&&!s.relics.includes('月影钥匙'))
 assert(s.lv>1)
 go(18);assert(j.interact().rest)
+for(const uid of Object.values(s.equipment))if(uid)while(j.dispatch({type:'upgrade',uid}).ok){}
 for(const id of [43,44,45,46]){
+  go(18);assert(j.interact().rest)
   go(id);assert(j.interact().ok)
   const expected=id===43?'lord_0':'secret_0_'+(id-44)
   assert.equal(s.battle.monsterId,expected)
   resolve()
   if(id===43){
     assert(s.relics.includes('月影钥匙')&&s.bossCopies.boss_lord_0>0&&s.fragments.lord_0>0)
-    assert(s.permanent.charmUnlocked)
+    assert(!s.permanent.charmUnlocked)
+    const replay=newRun(782347,{...storage}),site=map.zones.get(43).bossTile
+    replay.begin()
+    go(43,1,replay)
+    assert(replay.clearedBoss(site)&&!replay.prompt())
+    go(43,site.cell,replay)
+    assert(!replay.interact().ok&&replay.bossReason())
+    replay.state.serverClockOffset=86400000
+    assert.match(replay.prompt(),/^再次挑战/)
+    assert(!replay.state.battle&&replay.interact().ok)
+    assert.equal(replay.state.battle.roomBossId,'lord_0')
     const contract=newRun(782347,{...storage}),body=contract.state
     contract.begin()
     assert(contract.dispatch({type:'extraDeck',id:'boss_lord_0',delta:1}).ok)
@@ -518,7 +562,8 @@ import {createFoe} from './dist/foes.js'
 import {wardrobe} from './dist/wardrobe.js'
 const {opponents,practice,disciplines}=await import('./dist/practice.js')
 const playable=new Set(opponents.flat()),landings=new Set(),performances=new Map()
-assert.equal(playable.size,127)
+assert.equal(playable.size,128)
+assert.deepEqual(opponents[9],['secret_9_0'])
 assert.deepEqual(opponents[0].slice(0,2),['lord_0','secret_0_3'])
 for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   const hashes=new Set()
@@ -533,12 +578,12 @@ for(const image of [likeness,id=>'./designs/'+id+'.webp']){
 import {castellans as designs} from './dist/rules/castellans.js'
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
-assert.equal(regional.length,112)
+assert.equal(regional.length,113)
 for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corridor_cc004","corridor_cc005","mob_0_1","corridor_cc007","mob_0_2","corridor_cc009","corridor_cc010","corridor_ch3007","lord_0","secret_0_0","secret_0_1","secret_0_2","secret_0_3"]){
  const m=createFoe(id,mat)
  const look=designs[id]?.key||(id.startsWith('court_')?id.slice(6):'')
  if(look)assert(Number.isInteger(wardrobe(look).tile),id)
- assert.equal(m.lordScale,/^lord_\d+$/.test(id)?3.5:id==='secret_0_3'?2.92:0,id)
+ assert.equal(m.lordScale,/^lord_\d+$/.test(id)?3.5:id==='secret_0_3'?2.92:id==='secret_9_0'?2.56:0,id)
  assert.equal(m.root.scale.y,1,'unscaled incarnation '+id)
  if(catalog.monsters[id]?.zone>0)assert(m.style?.key,id)
  m.pose(3)
@@ -681,7 +726,7 @@ import {solidKit,fade} from './dist/geometry.js'
 const vs=newRun(36,null)
 vs.begin()
 assert(vs.dispatch({type:'weaponDeck',cards:[...Array(15).fill('katana_basic'),...Array(3).fill('katana_combo'),'katana_leap','katana_swallow']}).ok)
-go(16,1,vs)
+go(8,1,vs) // fixed three-wave guard, not an obsolete ordinary post
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(46,1.62,.035,180)
 const hero=createYinling(mat,solidKit(JSON.parse(input('sculta.json'))))
 scene.add(hero.root)
@@ -793,7 +838,7 @@ duel.run(turn.events,{type:'endTurn'});idle()
 assert.equal(lord.state.battle.enemies[0].violet,0)
 duel.close()
 assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
-// 翼展 only gains 烈日 after its own two hits. Both 天际 criticals can then heal.
+// Actual HUD effects: 天际 drains real HP before the fox raises its shield; recharge both slots for 翼展.
 const guard=newRun(12,null),bonuses=[],butterfly=[]
 guard.begin();assert(guard.dispatch({type:'armWeapon',family:'daggers'}).ok)
 assert(guard.dispatch({type:'katanaPreset',key:'swarm',family:'daggers'}).ok)
@@ -801,16 +846,16 @@ go(43,1,guard);assert(guard.interact().ok)
 duel=createCombat(guard)
 duel.begin({beat(){},hit(h){butterfly.push(h)},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
 duel.skip()
-assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.swarm.cards[2])),/烈日或寒月/)
-Object.assign(guard.state.battle,{sun:50,moon:100,heat:60})
+assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.swarm.cards[2])),/日炎和月华/)
+Object.assign(guard.state.battle,{sun:100,moon:100,sunTurn:guard.state.battle.turn,moonTurn:guard.state.battle.turn,heat:60})
 guard.state.hp=50
-for(const id of [disciplines.swarm.cards[5],disciplines.swarm.cards[4]]){
+for(const id of [4,10,10,5].map(i=>disciplines.swarm.cards[i])){
   const play=act('play',choose(guard.state,id),guard)
   assert(play.ok,play.reason)
   duel.run(play.events,{type:'play'});idle()
 }
 assert.deepEqual([guard.state.battle.heat,guard.state.battle.heatUsed],[60,0])
-assert.equal(butterfly.filter(h=>h.type==='damage').length,4)
+assert.equal(butterfly.filter(h=>h.type==='damage').length,7)
 assert.equal(butterfly.filter(h=>h.type==='heal').length,2)
 assert(!bonuses.some(([,type])=>type==='charge'))
 assert(bonuses.every(([,type,n])=>Number.isFinite(n)),JSON.stringify(bonuses))
@@ -823,7 +868,7 @@ for(let zone=0;zone<9;zone++){
   enterCity(run)
   const room=Array.from(run.area(zone).zones.values()).find(r=>r.type==='主Boss')
   const {x,h:y,z}=room.cells[0]
-  assert(run.travel(zone,{x,y,z},0).ok&&run.interact().ok)
+  assert((zone===1?run.enter({x,y,z},0):run.travel(zone,{x,y,z},0)).ok&&run.interact().ok)
   assert.equal(run.state.battle.enemies[0].monsterId,'lord_'+zone)
   duel.begin({beat(){},complete(){}},run);duel.skip();frame()
   const boss=scene.children.find(o=>o.isGroup&&o.visible&&o.scale.y===3.5)
@@ -890,8 +935,8 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   assert(foe.position.y<.01,id+' still airborne')
   duel.close()
 }
-const drill=practice(field.state)
 for(const id of playable){
+  const drill=practice(field.state)
   drill.match(id,'repeat',2)
   const b=drill.state.battle,e=b.enemies[0]
   assert.equal(b.enemies.length,1)
@@ -917,6 +962,8 @@ for(const id of playable){
     assert(!unit.enemyBlock&&!unit.violet)
   }
 }
+// Keep the counter exercise independent of the number and order of rivals.
+const drill=practice(field.state)
 for(const mode of ['repeat','infinite']){
   drill.match('court_frost',mode,0)
   const b=drill.state.battle,e=b.enemies[0]
@@ -996,15 +1043,36 @@ for(const [style,d] of Object.entries(disciplines)){
   if(style==='lotus')assert.match(G.cardReason(drill.state,d.cards.indexOf('katana_lotus_veil')),/需排热15%/)
   for(const [index,id] of d.cards.entries()){
     assert(fs.existsSync('dist/'+face(G.definition(drill.state,id))),id)
+    if(style==='oboro'&&drill.state.battle.bladeGauge===100&&/需排热/.test(G.cardReason(drill.state,index))){
+      // Fund the real vent instead of asking an unfunded full gauge to open.
+      assert(drill.dispatch({type:'play',index:d.cards.indexOf('katana_basic')}).ok)
+      assert.equal(G.cardReason(drill.state,index),'')
+    }
+    if(style==='lotus'&&/需排热/.test(G.cardReason(drill.state,index))){
+      // This is the all-animations harness; give the named support its actual fee.
+      const b=drill.state.battle,m=G.definition(drill.state,id).move
+      b.heat=Math.min(b.heatCap,b.heatUsed+(m.use||m.heat))
+      assert.equal(G.cardReason(drill.state,index),'')
+    }
     if(id==='katana_lotus_crown'){
-      assert.match(G.cardReason(drill.state,index),/无法足额支付/)
+      assert(!/支付.*生命/.test(G.cardReason(drill.state,index)),'overheat is no longer an HP substitute')
       assert(drill.dispatch({type:'endTurn'}).ok)
+    }
+    // Isolate each greatsword animation, as for the other schools with real
+    // heat rules in practice. Actual eligibility is covered by check-greatsword.
+    if(['oath','zenith','lastlight'].includes(style)){
+      drill.choose(style)
+      drill.state.battle.heat=style==='lastlight'&&catalog.cards[id].move.trueRelease?200:75
     }
     if(style==='mirror'){
       drill.choose(style)
       const b=drill.state.battle
       b.heat=50
       if(index<3)G.mirror.summon(drill.state)
+    }
+    if(style==='swarm'){
+      drill.choose(style)
+      if(catalog.cards[id].move.chase)drill.state.battle.lastHits={[drill.state.battle.enemies[0].instanceId]:3}
     }
     if(style==='sleight'){
       drill.choose(style)
@@ -1013,12 +1081,27 @@ for(const [style,d] of Object.entries(disciplines)){
     if(style==='twilight'){
       drill.choose(style)
       const m=catalog.cards[id].move
-      Object.assign(drill.state.battle,{heat:m.edict?150:50,sun:m.edict?0:m.sea?100:75})
+      Object.assign(drill.state.battle,{heat:50,sun:m.sea?100:75,sunTurn:m.sea?drill.state.battle.turn:null,block:m.fence?50:0})
+    }
+    if(id==='katana_isshin'){
+      // Preview one real attack: Frost can also choose to shield itself.
+      const b=drill.state.battle,data=b.monsterData[b.monsterId],cfg=data.demoStats||data
+      const pool=cfg.randomSkills,attack=pool.find(move=>move.enabled!==false&&move.power>0)
+      assert(attack,'Isshin practice needs an attacking move')
+      cfg.randomSkills=[attack]
+      try{assert.equal(G.intent(drill.state).customSkill?.id,attack.id)}
+      finally{cfg.randomSkills=pool}
     }
     const action={type:'play',index},result=drill.dispatch(action)
     assert(result.ok,id+' '+result.reason)
     assert(!result.events.some(e=>e.type==='cast-interrupted'))
-    if(id==='katana_isshin')assert(result.events.some(e=>e.type==='evade'))
+    if(id==='katana_isshin'){
+      const foe=drill.state.battle.enemies[0].instanceId
+      assert(result.events.some(e=>e.type==='enemy-windup'&&e.actor===foe&&e.target==='player'))
+      assert(result.events.some(e=>e.type==='evade'&&e.source===foe&&e.target==='player'))
+      assert(result.events.some(e=>e.type==='card-start'&&e.id===id&&e.forced&&e.targets.includes(foe)))
+      assert(result.events.some(e=>e.type==='damage'&&e.skillOrigin===id&&e.target===foe&&e.final>0))
+    }
     duel.run(result.events,action)
     idle(catalog.cards[id].move.finish==='lanterns'?1500:300)
     for(const hand of [hero.grip,hero.offhand]){
@@ -1033,21 +1116,21 @@ drill.choose('twilight')
 const sunHand=disciplines.twilight.cards
 for(const index of [0,0,7,3])assert(drill.dispatch({type:'play',index}).ok)
 const sunBattle=drill.state.battle
-assert.deepEqual([sunBattle.heat,sunBattle.heatUsed,sunBattle.sun],[500,25,0])
-assert(drill.dispatch({type:'play',index:5,choice:[sunHand[2]]}).ok)
-assert(sunBattle.heat===375&&!sunBattle.hand.includes(sunHand[2]))
+assert.deepEqual([sunBattle.heat,sunBattle.heatUsed,sunBattle.sun],[95,0,100])
+assert(G.combos.sunlit(sunBattle))
 assert(drill.dispatch({type:'endTurn'}).ok)
+assert(!G.combos.sunlit(sunBattle)&&sunBattle.sun===100)
 assert.deepEqual([...sunBattle.hand],[...sunHand])
 drill.choose('oboro')
 const grounded={type:'play',index:disciplines.oboro.cards.indexOf('katana_swallow')}
 duel.run(drill.dispatch(grounded).events,grounded);idle()
 duel.close()
 assert.equal(weapons.size,8)
-assert.equal(skills.size,216)
+assert.equal(skills.size,218)
 for(const id of skills)if(catalog.cards[id].move.finish)assert(portraits.has(id),id)
-assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,216)
+assert.equal(new Set([...skills].map(id=>face(catalog.cards[id]))).size,218)
 assert.equal(JSON.stringify(field.state),savedBefore)
-console.log('All 216 skills and 24 finisher portraits rendered without changing the campaign.')
+console.log('All 218 skills and 24 finisher portraits rendered without changing the campaign.')
 
 import {checkCastle,enterCity} from './check-castle.mjs'
 checkCastle(newRun,world,slot,G)

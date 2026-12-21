@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import {wallDirections,crossed} from './dist/outer-wall-plan.js'
+import {slot} from './dist/save-slots.js'
+import {cellarDirections} from './dist/cellar-floor.js'
+import {wallDirections,wallOffset,crossed} from './dist/outer-wall-plan.js'
 import {avenueSurvey} from './dist/avenue-map.js'
 
 const point=t=>({x:t.x,y:t.h,z:t.z})
@@ -7,44 +9,86 @@ const store=()=>({getItem(k){return this[k]},setItem(k,v){this[k]=v}})
 function through(j){
   const a=j.passage()
   assert(a,'No open passage in '+j.current().name)
+  if(a.end){
+    const prev=j.map.at(j.place.x,j.place.z,j.place.y)
+    assert(j.travel(a.to,point(a.end),a.yaw).ok)
+    assert(j.passage()?.end===prev,'Unpaired mirror at '+a.end.id)
+    return point(a.end)
+  }
   const b=j.area(a.to).ports.find(q=>q.to===j.state.zone&&q.room===a.dest&&q.dest===a.room)
   assert(j.travel(a.to,point(b.cell),b.yaw+Math.PI).ok)
   assert(j.passage()===b,'Return gate mismatch '+j.state.zone+' '+j.state.node+' '+j.state.battle?.name+' '+j.prompt())
   return point(b.cell)
 }
 
+// Use the legal 14/3/3 starter deck for the long walking tests. The full
+// collection's mixed weapon preset can die at an Avenue guard before we
+// reach the route under test. Keep all guards and their actual stats.
+export function beginWalk(j){
+  const p=j.begin()
+  const cards=[...Array(14).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat')]
+  assert(j.dispatch({type:'weaponDeck',family:'katana',cards}).ok)
+  return p
+}
+
 // Walk the same cell tree as the in-game compass, including the first
 // encounter, stairs, damage pulses and optional rests. No map jumps.
 function journey(j,route,walk){
   const s=j.state,w=j.map.curtain,a=j.area(1)
-  let p={...j.begin()},steps=0,wins=0
+  let p={...beginWalk(j)},steps=0,wins=0,randomWins=0
   const reach=t=>{
-    const m=j.map,way=wallDirections(m,t)
+    const m=j.map,way=m.vintage?cellarDirections(t,false):wallDirections(m,t)
     let here=m.at(p.x,p.z,p.y)
     assert(way.has(here),'No route to '+t.zone.name)
     const step=q=>{
+      let x=p.x,z=p.z
       walk(m,p,point(q),v=>{
-        const change=j.enter(v,0)
+        const entry=j.enter(v,0),risk=j.walkRisk(v,0,Math.hypot(v.x-x,v.z-z)),change=entry||risk
+        x=v.x;z=v.z
         if(change){
           assert(change.ok,change.reason)
           if(s.battle){
-            for(let turn=0;s.battle&&turn<105;turn++)assert(j.dispatch({type:'auto'}).ok)
+            const fixed=!s.battle.encounterContext?.roaming
+            // The route suite checks actual positioning, trigger priority, rewards,
+            // gates and return paths, not the survival rate of an auto deck over
+            // 2,000 steps. Stage only incidental random fights at the final hit. Fixed
+            // encounters keep full health in this route test. Real-health
+            // random/fixed victories and checkpoint defeats run in check-field-encounters.
+            for(let turn=0;s.battle&&turn<105;turn++){
+              if(!fixed&&route!=='avenue'){
+                for(const e of s.battle.enemies)if(e.hp>0)e.hp=1
+                s.battle.hp=1
+              }
+              assert(j.dispatch({type:'auto'}).ok)
+            }
             assert.equal(j.receipt?.outcome,'win',j.current().name)
-            wins++
+            if(fixed)wins++
+            else randomWins++
             j.leave()
             j.enter(v,0)
           }
-          if(j.prompt()==='休息并存档'&&(s.checkpoint.zone!==s.zone||s.checkpoint.node!==s.node))
+          if(/祈祷|休息并存档/.test(j.prompt())&&(s.checkpoint.zone!==s.zone||s.checkpoint.node!==s.node))
             assert(j.interact().rest)
         }
-        j.barrage(v,.021)
       })
       p=point(q)
     }
     step(here)
     while(here!==t){
-      here=way.get(here).to
-      step(here)
+      const next=way.get(here).to
+      if(here.drop===next){
+        assert.equal(j.interact().drop,next)
+        p=point(next)
+        assert(j.enter(p,0).ok)
+        assert(j.interact().rest)
+      }else if(here.mirror?.end===next)p=through(j)
+      else if(Math.abs(here.h-next.h)>4.49){
+        if(j.prompt()==='开启宝箱')assert(j.interact().ok)
+        assert(j.interact().ladder===next)
+        p=point(next)
+        assert(j.enter(p,0).ok)
+      }else step(next)
+      here=next
       steps++
     }
   }
@@ -53,8 +97,71 @@ function journey(j,route,walk){
     const r=j.interact()
     assert(r.ok&&g.open,r.reason||g.name)
   }
+  if(route==='west'){
+    operate(w.royal)
+    operate(w.outer)
+    reach(j.map.zones.get(18).cells[0])
+    assert(!wallDirections(j.map,j.map.zones.get(43).cells[0]).has(w.outer.trigger))
+  }
+  if(!['cellar','wax','north','river','posternKeep'].includes(route))operate(w.clock)
+  if(route==='avenue'){
+    // No map travel or health overrides. Visit the rites here, fight
+    // them in order with their prerequisites in the campaign test.
+    operate(w.gate)
+    p=through(j)
+    const {seals,mirrors}=a.avenuePlan
+    const vaults={63:'残垣星图',129:'断桥水镜',301:'夜栖隼',333:'初星'}
+    const via=(...ids)=>{
+      for(const id of ids){
+        const z=a.zones.get(id)
+        reach(z.shrine||z.center)
+        assert.equal(s.node,id)
+        if(['开启宝箱','调查'].includes(j.prompt())){
+          const r=j.interact()
+          assert(r.ok,r.reason)
+          if(vaults[id])assert.equal(r.loot.items[0].name,vaults[id])
+        }
+      }
+    }
+    const open=g=>{
+      operate(g)
+      reach(g.back)
+      reach(g.back.zone.shrine||a.zones.get(34).shrine)
+    }
+    via(56,4,14,3,9,13,45,9,6,23,30,28,107)
+    open(seals[2])
+    via(118,121,129,135,137)
+    open(seals[3])
+    via(70,61,80)
+    for(const [i,g] of mirrors.entries()){
+      reach(g.origin)
+      p=through(j)
+      via(...(i?[303,310,323,327,328,329,332,333,335]:[271,278,298,301]))
+      reach(g.lock)
+      assert(!j.passage()&&!j.interact().ok)
+      reach(g.landing)
+      p=through(j)
+      reach(g.ladder.foot)
+      assert(j.interact().ok&&!j.interact().ok&&!g.ladder.open)
+    }
+    via(78,82,106,108,28,11)
+    open(seals[0])
+    via(32,200,203,214,216,223,244,245,255,258,46,63,255,208,29,68,70)
+    via(62,60,81,83,39,172,177,180,181,182,183,186,47)
+    open(seals[4])
+    via(191,194,195,196)
+    open(seals[5])
+    via(70,62,186,39,27,40,19,17,51)
+    open(seals[1])
+    via(58,44,70,67,43)
+    assert.equal(s.roomExploration.avenueGates,63)
+    p=through(j)
+    assert.equal(s.zone,2)
+    console.log('Avenue circuit',steps,'steps, full health opponents',wins,'fixed and',randomWins,'roaming')
+    return
+  }
   if(route==='pilgrim'){
-    operate(w.wind);operate(w.cup);operate(w.gate)
+    operate(w.gate)
     p=through(j)
     const door=to=>j.map.ports.find(d=>d.to===to).cell
     for(const to of [2,3,4,7,11,7,6,8,10,8,10,12,5,11,1]){
@@ -70,7 +177,18 @@ function journey(j,route,walk){
         }
         assert.equal(s.roomExploration.keep,127)
       }
+      if((s.zone===10&&to===8||s.zone===11&&to===7)&&!j.map.avenuePost.ladder.open){
+        const post=j.map.avenuePost
+        reach(post.returnCell)
+        p=through(j)
+        operate(post.ladder)
+        reach(post.ladder.foot)
+        reach(post.high)
+        p=through(j)
+        assert(!post.open,'A ladder must not throw the tower bolt')
+      }
       reach(door(to))
+      if(to===1&&!j.passage())assert(j.interact().cut)
       if((s.zone===8&&to===10||s.zone===7&&to===11)&&!j.passage())assert(j.interact().cut)
       p=through(j)
       assert.equal(s.zone,to)
@@ -81,10 +199,18 @@ function journey(j,route,walk){
     return
   }
   if(route.keep){
-    operate(w.wind);operate(w.cup);operate(w.gate)
+    operate(w.gate)
     p=through(j)
-    reach(a.ports.find(g=>g.to===10).cell)
-    p=through(j)
+    // Approach the Keep from the crypt. Its lift stays raised while the
+    // lower south bolt and two routes around guard 3 are exercised.
+    for(const to of [2,3,4,7,11,5,12,10]){
+      reach(j.map.ports.find(g=>g.to===to).cell)
+      if(to===11)assert(j.interact().cut)
+      p=through(j)
+    }
+    for(const id of [41,66,65,73,80,79,76,77,62,61,60,58,0])reach(j.map.zones.get(id).center)
+    reach(j.map.ports[0].cell)
+    assert(!j.passage()&&j.interact().cut)
     const start=steps,m=j.map,guards=m.zones.get(3).center,before=wins
     for(const id of route.keep)reach(m.zones.get(id).center)
     reach(m.ports[1].cell)
@@ -106,7 +232,7 @@ function journey(j,route,walk){
     return
   }
   if(Array.isArray(route)){
-    operate(w.wind);operate(w.cup);operate(w.gate)
+    operate(w.gate)
     p=through(j)
     reach(a.ports[1].cell)
     p=through(j)
@@ -134,12 +260,12 @@ function journey(j,route,walk){
   if(['cellar','wax','north','river','posternKeep'].includes(route)){
     const north=j.area(9)
     assert(!j.travel(9,point(north.ports[0].cell),0).ok)
-    operate(w.hoist)
-    if(route==='wax'||['north','river'].includes(route))reach(j.map.zones.get(516).cells[3])
+    if(route==='wax'||['north','river'].includes(route))reach(j.map.zones.get(456).cells[3])
     operate(w.postern)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
     p=through(j)
     assert.equal(s.node,68)
+    assert.equal(j.passage().name,'酒窖南段')
     assert(!j.travel(0,point(w.gate.trigger),0).ok)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
     if(route==='posternKeep'){
@@ -147,9 +273,8 @@ function journey(j,route,walk){
       const keep=j.area(10)
       assert(!j.travel(10,point(keep.ports[1].cell),0).ok)
       reach(a.ports.find(d=>d.to===10).cell)
-      p=through(j)
-      assert(s.zone===10&&s.node===0&&!w.gate.open)
-      p=through(j)
+      assert(!j.passage()&&!j.interact().ok&&!w.gate.open)
+      assert(!j.travel(10,point(keep.ports[0].cell),0).ok)
       assert(s.zone===1&&s.node===20)
       reach(a.ports.find(d=>d.room===68).cell)
       through(j)
@@ -162,7 +287,7 @@ function journey(j,route,walk){
     reach(a.ports[0].cell)
     assert(!j.passage()&&j.prompt().includes('横闩'))
     assert(j.interact().ok&&w.gate.open)
-    assert(!w.wind.open&&!w.cup.open,'Inside bolt changed the outside machinery')
+    assert(w.ladders.every(g=>!g.open),'Inside bolt changed the ladders')
     if(['north','river'].includes(route)){
       assert(!j.travel(9,point(north.ports[0].cell),0).ok)
       reach(a.ports[4].cell)
@@ -177,11 +302,11 @@ function journey(j,route,walk){
       const via=(...ids)=>ids.forEach(id=>reach(north.zones.get(id).center))
       const release=id=>operate(north.vintage.devices.find(g=>g.id===id))
       if(route==='north'){
-        via(3,22,91,30,41)
+        via(1,22,91,30,41)
         release(33)
         via(7,17,6,11)
       }else{
-        via(1,83,51)
+        via(2,83,51)
         release(87)
         via(66,53,13)
       }
@@ -203,10 +328,9 @@ function journey(j,route,walk){
       return
     }
   }else{
-    const west=route==='west'
-    operate(west?w.wind:w.cup)
+    if(route==='west')operate(w.tree)
     assert(!j.travel(1,point(a.ports[0].cell),0).ok)
-    operate(west?w.cup:w.wind)
+    reach(j.map.zones.get(33).cells[0])
     assert(!w.gate.open&&!j.passage())
     operate(w.gate)
     assert(!j.travel(1,point(a.ports[4].cell),0).ok)
@@ -217,7 +341,7 @@ function journey(j,route,walk){
   assert(s.roomExploration.outerWall&crossed)
   through(j)
   assert.equal(s.zone,0)
-  assert.equal(s.node,8)
+  assert.equal(s.node,56)
   assert(j.passage()?.to===1)
   console.log('Outer Wall',route,steps,'steps',wins,'victories, gate open both ways')
 }
@@ -228,7 +352,8 @@ function checkOutlines(area){
   const paths=[...svg.matchAll(/<path data-focus="(\d+)" [^>]* d="([^"]+)"/g)]
   assert.equal(paths.length,area.zones.size)
   for(const [,id,path] of paths){
-    const {cells,w,d}=area.zones.get(+id)
+    const zone=area.zones.get(+id),{w,d}=zone
+    const cells=zone.cells.filter(t=>!t.log||t.log.open)
     if(cells.length===w*d)continue
     const floor=new Set(cells.map(t=>t.u+' '+t.v))
     let perimeter=0
@@ -251,8 +376,11 @@ function checkOutlines(area){
 export function checkWall(newRun,walk){
   const sample=newRun(16,null)
   for(let id=0;id<13;id++)checkOutlines(sample.area(id))
+  sample.map.curtain.tree.open=true
+  checkOutlines(sample.map)
   for(const keep of [[3],[9,10,15,20,21,22,25,39,24,43,42,41,6,4],[58,60,61,62,77,76,79,80,73,65,66,41,6,5]])
     journey(newRun(782347,null),{keep},walk)
+  journey(newRun(782347,null),'avenue',walk)
   journey(newRun(782347,null),'pilgrim',walk)
   checkCellar(newRun,walk)
   for(const way of [[0,2,50,7,55,98],[48,71,15,16,82,83,30,56,59,99],[51,87,88,52,54,97,7,55]])
@@ -262,85 +390,47 @@ export function checkWall(newRun,walk){
   j.begin()
   const cell=id=>m.zones.get(id).cells[0]
   const enter=t=>assert(j.enter(point(t),0)?.ok,'Enter '+t.id)
-  assert.deepEqual(Array.from(m.ports,p=>[p.room,p.dest,p.cell.id]),[[8,0,8],[534,68,534],[527,0,527]])
+  assert.deepEqual(Array.from(m.ports,p=>[p.room,p.dest,p.cell.id]),[[56,0,56],[534,68,534],[508,94,508],[502,95,502],[527,0,527]])
   const diagram=avenueSurvey(m,0,(en,zh)=>zh)
   assert.equal((diagram.match(/<path data-focus=/g)||[]).length,m.zones.size)
   for(const [,id] of diagram.matchAll(/<g data-focus="(\d+)"/g))assert(m.zones.has(+id))
-  assert(!j.enter(point(cell(512)),0).ok)
-  assert(!j.enter(point(cell(414)),0).ok)
-  const lip=point(w.cellar)
-  m.walk(lip,0,-7.6)
-  assert(m.at(lip.x,lip.z,lip.y)===w.cellar)
-  enter(w.gate.trigger)
-  assert(!j.passage()&&!j.interact().ok)
-  enter(cell(7))
-  const hp=j.state.hp
-  assert(!j.barrage(point(cell(7)),4.21)&&j.barrage(point(cell(7)),1.8))
-  assert.equal(j.state.hp,hp-Math.ceil(j.state.maxhp*.1))
-  assert(!j.barrage(point(cell(98)),6))
-  enter(w.wind.trigger)
-  assert(j.interact().ok&&!j.barrage(point(cell(7)),6))
-  enter(w.gate.trigger)
-  assert(!j.interact().ok&&!j.passage())
   for(const g of w.seals){
-    const e=g.edge,back=g.trigger===e.cell?e.other:e.cell
-    assert(!m.clear(e.x,e.z,.29,0,e.h))
-    enter(back)
-    assert(!j.prompt().startsWith('解开'))
+    const near=g.back,far=g.edge.cell===near?g.edge.other:g.edge.cell
+    const p=point(near)
+    m.walk(p,far.x-near.x,far.z-near.z)
+    assert.equal(m.at(p.x,p.z,p.y),near)
+    const detour=wallDirections(m,far).get(near)
+    assert(!detour||detour.steps>=7,g.name)
     enter(g.trigger)
-    assert(j.interact().cut&&g.open&&m.clear(e.x,e.z,.29,0,e.h))
-    walk(m,point(g.trigger),point(back))
-    walk(m,point(back),point(g.trigger))
+    assert(j.interact().cut&&g.open)
+    assert.equal(wallDirections(m,far).get(near).steps,1)
+    walk(m,point(far),point(near))
+    walk(m,point(near),point(far))
   }
-  enter(cell(100))
-  assert(j.interact().rest)
-  const anchor={...j.place}
-  const checkpoint=JSON.stringify(j.record().events)
-  enter(w.cup.trigger)
-  assert(j.interact().cut&&m.zones.get(414).cells.every(t=>m.clear(t.x,t.z,.29,0,t.h)))
-  enter(w.gate.trigger)
-  assert(j.interact().cut)
-  enter(w.hoist.trigger)
-  assert(j.interact().cut)
-  enter(m.zones.get(527).cells.find(t=>t.u===81))
-  assert.equal(j.prompt(),'查看水脉沉闸')
-  assert(!j.interact().ok&&!j.passage()&&j.state.zone===0)
-  enter(w.postern.trigger)
-  assert(j.interact().cut)
-  through(j)
+  enter(cell(33))
+  assert(j.interact().prayer)
+  for(const g of w.ladders){
+    enter(g.foot)
+    assert.equal(j.prompt(),'开启宝箱')
+    assert(j.interact().loot.items.length)
+    assert(!j.interact().ok&&!g.open)
+    assert(j.travelReason(0,point(g.trigger)))
+    assert(!wallDirections(m,g.foot).has(g.trigger))
+    // Arrival from a future district, simulated on the upper control.
+    enter(g.trigger)
+    assert(j.interact().cut&&g.open)
+    assert.equal(j.interact().ladder,g.foot)
+    enter(g.foot)
+    assert.equal(j.interact().ladder,g.trigger)
+    assert.equal(wallDirections(m,g.foot).get(g.trigger).steps,1)
+  }
   const resumed=newRun(16,storage)
-  resumed.begin()
-  assert(resumed.area(0).curtain.devices.every(g=>g.open))
-  assert.equal(resumed.state.node,68)
-  assert(resumed.travel(0,point(cell(43)),0).ok)
-  assert(resumed.interact().ok)
-  resumed.state.hp=1
-  for(let i=0;resumed.state.battle&&i<16;i++){
-    resumed.state.battle.heat=100
-    assert(resumed.dispatch({type:'endTurn'}).ok)
-  }
-  assert(resumed.state.gameOver)
-  const retry=newRun(16,storage)
-  retry.begin()
-  assert.deepEqual(retry.leave(),anchor)
-  assert.equal(JSON.stringify(retry.record().events),checkpoint)
-  assert.equal(retry.record().cells.length,retry.map.zones.get(100).cells.length)
-  const r=retry.map.curtain
-  assert(r.wind.open&&r.seals.every(g=>g.open))
-  assert(!r.gate.open&&!r.cup.open&&!r.hoist.open&&!r.postern.open)
-  assert(!retry.travel(1,point(retry.area(1).ports[0].cell),0).ok)
-  for(const drained of [false,true]){
-    const run=newRun(16,null),cup=run.map.curtain.cup,guard=run.map.zones.get(107)
-    run.begin()
-    if(drained){
-      assert(run.enter(point(cup.trigger),0).ok&&run.interact().ok)
-    }
-    assert(run.enter(point(guard.cells.find(t=>t.cell===guard.guard)),0).ok)
-    assert.equal(run.state.battle.enemies.length,drained?1:2)
-  }
+  resumed.enter(resumed.begin(),0)
+  assert(resumed.map.curtain.ladders.every(g=>g.open))
+  assert(resumed.map.curtain.seals.every(g=>g.open))
+  assert.equal(resumed.interact().ladder.id,502)
 }
 
-// Arrive before visiting the avenue. Venting cannot replace the inside bolt.
 function checkCellar(newRun,walk){
   const data=store(),j=newRun(16,data),w=j.map.curtain
   j.begin()
@@ -354,7 +444,7 @@ function checkCellar(newRun,walk){
     }
     assert(j.interact().cut&&g.open,g.name)
   }
-  for(const g of [w.hoist,w.postern,w.sluice])operate(g)
+  for(const g of [w.postern,w.sluice])operate(g)
   through(j)
   const m=j.map,{devices,pressure,tide}=m.vintage
   const diagram=avenueSurvey(m,0,(en,zh)=>zh)
@@ -368,29 +458,58 @@ function checkCellar(newRun,walk){
     assert(m.at(t.x,t.z,t.h)===t)
     assert(Math.abs(m.floor(t.x,t.z,false,t.h)-t.h)<.001)
   }
+  // A tower preview shares a sill, never a floor cell, with the rear
+  // districts. Check the lower smuggler's stair against the waterway too.
+  for(let id=0;id<13;id++){
+    const other=j.area(id)
+    for(const t of other.tiles.values()){
+      const roles=['bolt','rear','mirror','returnMirror'].filter(key=>t[key])
+      assert(roles.length<=1,'Conflicting doors '+id+'/'+t.id+' '+roles)
+    }
+    if(other===m)continue
+    for(const t of m.tiles.values()){
+      const q=other.at(t.x,id?t.z:t.z-wallOffset,t.h)
+      if(q)assert(Math.abs(q.h-t.h)>=4.47,'Overlapping floors 03/'+t.id+' and '+id+'/'+q.id)
+    }
+  }
   const lip=m.zones.get(1).cells[0]
   assert(j.enter(point(lip),0).ok)
   assert(!j.travel(9,point(lip.zone.center),0).ok)
   assert(j.enter(point(m.zones.get(1).center),0).ok&&j.interact().rest)
   const anchor={...j.place}
-  // A v2 character can be standing on a retired stair with a different
-  // checkpoint. Move both once, and leave new mid-flight saves alone.
-  const key='eclipse.moonlit.rpg.v3',old=JSON.parse(data[key])
-  for(const at of [old.state,old.state.checkpoint])at.roomExploration.cellarRevision=2
-  old.place.x=old.place.z=0
-  const fromHall=newRun(16,{...data,[key]:JSON.stringify(old)})
-  assert(!fromHall.error&&fromHall.begin().z===m.zones.get(1).center.z)
-  for(const at of [old.state,old.state.checkpoint])delete at.roomExploration.cellarRevision
-  old.state.node=556
-  old.state.visited['9:556']=true
-  old.state.roomExploration.rooms['9:556']=structuredClone(old.state.roomExploration.rooms['9:1'])
-  const memory={...data,[key]:JSON.stringify(old)}
-  const moved=newRun(16,memory)
-  assert(!moved.error&&moved.state.node===79&&!moved.state.visited['9:556'])
-  assert.equal(moved.begin().x,m.zones.get(79).x)
-  assert.equal(moved.state.checkpoint.node,1)
+  // The old grid cannot reuse even an unchanged room number. Neither a
+  // delayed flush nor an accidental Continue may write to either entry.
+  {
+    const old=JSON.parse(data[slot])
+    for(const at of [old.state,old.state.checkpoint])at.roomExploration.cellarRevision=3
+    const raw=JSON.stringify(old),writes=[]
+    for(const backup of [null,'previous backup']){
+      const memory={...data,[slot]:raw,[slot+'.backup']:backup,setItem(k){writes.push(k)}}
+      const refused=newRun(16,memory)
+      assert(refused.incompatible&&!refused.saved&&refused.awakening&&!refused.blocked)
+      refused.begin();refused.save()
+      assert(!refused.active)
+      assert.deepEqual(writes,[])
+      assert.equal(memory[slot],raw)
+      assert.equal(memory[slot+'.backup'],backup)
+    }
+  }
+  // A mixed live/checkpoint pair cannot be resumed safely.
+  for(const checkpointOnly of [false,true]){
+    const old=JSON.parse(data[slot])
+    const at=checkpointOnly?old.state.checkpoint:old.state
+    at.roomExploration.cellarRevision=2
+    at.node=556
+    const raw=JSON.stringify(old),memory={...data,[slot]:raw}
+    const blocked=newRun(16,memory)
+    assert(blocked.incompatible&&!blocked.saved)
+    assert.equal(memory[slot],raw)
+  }
+  const memory={...data},saved=newRun(16,memory)
+  assert(saved.saved)
+  assert.deepEqual(saved.begin(),anchor)
   const stair=m.zones.get(8).cells.find(t=>t.step)
-  assert(moved.enter(point(stair),0).ok)
+  assert(saved.enter(point(stair),0).ok)
   const resumed=newRun(16,memory).begin()
   assert(Math.hypot(resumed.x-stair.x,resumed.y-stair.h,resumed.z-stair.z)<1e-6)
   for(const g of devices.filter(g=>g.edge)){
@@ -403,6 +522,26 @@ function checkCellar(newRun,walk){
   operate(pressure)
   assert(j.enter(point(tide.trigger),0).ok)
   assert(!j.interact().ok&&!j.passage())
+  // Opening both southern latches and the city gate still leaves a
+  // distinct visit requirement. Even with all three seals lit, coming
+  // down the clock lift to the back of the gate must not lift it.
+  const reverse=newRun(16,{...data})
+  reverse.begin()
+  const approach=t=>assert(reverse.enter(point(t),0)?.ok,'Gate '+reverse.state.zone+'/'+t.id)
+  approach(reverse.map.ports[0].cell)
+  through(reverse)
+  approach(reverse.map.curtain.gate.trigger)
+  assert(reverse.interact().cut)
+  assert.equal(reverse.tideReason(),'还需踏入凯旋大道')
+  through(reverse)
+  assert.equal(reverse.tideReason(),'')
+  for(const id of [2,3,4,7,11,5]){
+    approach(reverse.map.ports.find(p=>p.to===id).cell)
+    if(id===11)assert(reverse.interact().cut)
+    through(reverse)
+  }
+  approach(reverse.map.ports.find(p=>p.to===9).cell)
+  assert(!reverse.passage()&&!reverse.interact().cut&&!reverse.area(9).vintage.tide.open)
   const guard=(run,id,count)=>{
     const t=run.patrol(9,run.map.zones.get(id))
     assert(run.enter(point(t),0).ok)

@@ -20,6 +20,10 @@ progress::-webkit-progress-bar{background:#363644}
 progress::-webkit-progress-value{background:var(--gold);transition:width .5s}
 #loading button{font:500 1.1rem var(--display);border:1px solid var(--rule);padding:.65rem 1.7rem}
 .ready #loading{visibility:hidden;opacity:0;pointer-events:none}
+.ready #loading.settled{content-visibility:hidden}
+dialog.district-loading{inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;border:0;padding:0;margin:0;background:transparent}
+.ready .district-loading #loading{visibility:visible;opacity:1;pointer-events:auto;content-visibility:visible;transition:none}
+.district-loading #loading button+button{margin-top:.7rem}
 @keyframes breath{from{opacity:.54}to{opacity:1;filter:drop-shadow(0 0 13px #fbbc6577)}}
 button,select,input{cursor:pointer;font:inherit;color:inherit}
 button{background:none;border:none;padding:0;-webkit-tap-highlight-color:transparent}
@@ -45,6 +49,11 @@ nav,#quick{gap:.72rem}
 .zone i::after{content:"";position:absolute;width:5px;height:5px;right:-2px;top:-2px;transform:rotate(45deg);background:#ddc098}
 .zone [lang=zh]{font-family:'Songti SC',serif;letter-spacing:.32em;font-size:1.03em}
 h1{font:500 clamp(4.5rem,min(8.55vw,14.3vh),10.8rem)/.925 var(--display);letter-spacing:-.046em;margin:.26em 0 .43em -.034em;color:var(--ivory);filter:drop-shadow(0 4px 22px #06071285);background:linear-gradient(172deg,#fffcf6 16%,#f7ead5 58%,#d2b993);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#campaignModes{display:inline-flex;gap:.2rem;padding:.2rem;background:#090d16d9;border:1px solid #d4b08266;pointer-events:auto}
+#campaignModes a{padding:.48rem .8rem;color:#e9dbc4;text-decoration:none;font-size:.88rem;line-height:1.1}
+#campaignModes a[aria-current=true]{background:#5b342e;color:#ffe7bb;box-shadow:inset 0 0 0 1px #cba57588}
+#campaignModes a:hover,#campaignModes a:focus-visible{color:#fff6de;outline:1px solid var(--gold)}
+#campaignModeDetail{margin:.42rem 0 .78rem;font-size:.76rem;color:#f0e0c4;text-shadow:0 2px 5px #000}
 .actions{gap:clamp(24px,2.1vw,40px);margin-left:.24rem;pointer-events:auto}
 .primary,#fly,#restart{font:500 clamp(.89rem,1.09vw,1.07rem) var(--display);letter-spacing:.089em;white-space:nowrap}
 .primary{position:relative;height:3.55rem;display:inline-flex;align-items:center;justify-content:center;gap:1rem;padding:0 1.8rem;border:1px solid #c6a376;box-shadow:0 5px 30px #10060a61,inset 0 0 16px #e78b630f;background:linear-gradient(114deg,#4e0d20,#74172b 55%,#521021);color:#fff3d5;transition:filter .2s,transform .2s}
@@ -65,6 +74,7 @@ kbd:last-of-type{margin-right:.31rem}
 .place small,dialog small{display:block;font:500 .83rem var(--display);color:var(--gold);letter-spacing:.16em}
 #room{font:500 1.6rem Cormorant,'Songti SC',serif;line-height:1.2}
 #toast{position:absolute;top:16%;left:50%;transform:translate(-50%,-10px);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;background:#090d13bd;border:1px solid var(--rule);backdrop-filter:blur(9px);padding:.62rem 1.21rem;font-size:.96rem;color:#fff6e9}
+body[data-region="9"] #toast{text-wrap:balance}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 body:not([data-view=title]) :is(.brand,#title,#language),[data-view=title] :is(#quick,.place,.inside),#touch{display:none}
 body:not([data-view=title]) #cover{opacity:0}
@@ -97,6 +107,7 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 .buttons{margin-top:1.63rem;gap:2rem}
 .buttons .primary{height:3rem;min-width:8rem}
 #manageSave,#keepSave{color:var(--gold);text-underline-offset:.36em;padding-block:.72rem}
+#titleSave{inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0}
 #saveManager{height:100%;display:grid;place-items:center;overflow:auto;box-sizing:border-box;padding:1rem;background:linear-gradient(#02061461,#060c18c9),url(textures/night.webp) center/cover}
 #saveManager>div{width:min(31rem,100%);padding:clamp(1.15rem,5vw,2.4rem);border:1px solid var(--rule);background:linear-gradient(130deg,#142034f7,#080c14fa);box-shadow:0 18px 76px #01040caa}
 #saveManager .zone{gap:.72rem;margin:0;font-size:.85rem;letter-spacing:.13em}
@@ -104,6 +115,13 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #saveManager h2{margin:1.7rem 0 .9rem;font-size:clamp(1.5rem,6vw,2rem);letter-spacing:.05em}
 #saveStatus{line-height:1.85;color:#e0ded7;margin:0}
 #saveManager .buttons{justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
+  #saveManager{padding:max(.5rem,env(safe-area-inset-top)) max(1rem,var(--cutout)) max(.5rem,var(--home))}
+  #saveManager>div{width:min(38rem,100%);padding:.8rem 1.3rem}
+  #saveManager h2{margin:.65rem 0 .45rem;font-size:1.45rem}
+  #saveStatus{line-height:1.45}
+  #saveManager .buttons{margin-top:.75rem}
+}
 #saveManager a:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
 #chart{width:min(66rem,95%);max-height:95dvh}
 #roomPicker{position:absolute;top:2.1rem;right:5.5rem;max-width:42%}
@@ -131,6 +149,7 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #rooms button{position:relative;background:#273445;border:1px solid #435164;display:flex;align-items:center;justify-content:center;min-width:0;font:.87rem Cormorant,var(--body)}
 #rooms .found{background:#524632;border-color:#bd9d67}
 #rooms .here{z-index:2;background:#8d2537;border-color:#efce94}
+#rooms button.located{z-index:3;outline:3px solid var(--gold);outline-offset:2px}
 #rooms button:hover,#rooms button:focus{z-index:3;background:#965035;outline:1px solid var(--gold)}
 #rooms i{position:absolute;height:4px;width:5px;background:#d5b582;z-index:1}
 #mapNote{margin-top:1rem;color:#f2dec1;text-align:center;min-height:1.6em}
@@ -221,6 +240,7 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #survey:not([hidden])~*{display:none}
 #survey{text-align:center;color:#c6deed;font-size:.87rem}
 #survey svg{display:block;margin:.7rem auto 0;height:auto;width:min(100%,56dvh);max-height:70dvh;stroke:none;stroke-width:1;fill:none}
+#survey svg.wall{width:min(100%,60rem);max-height:none}
 #survey [data-focus]{cursor:pointer}
 #survey g[data-focus]:is(:hover,:focus) rect{fill:#782737;stroke:#ffd184;stroke-width:4}
 #survey button,#landmarks button[aria-controls=survey]{padding:.5em .85em;border:1px solid #c69e62;color:#ffde98;background:#342631}
@@ -250,15 +270,20 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #rooms .defence{width:97%;height:3px;background:#ff7251;box-shadow:0 0 5px #c83424}
 #rooms .horn{width:11px;height:11px;border:2px solid #72ffd9;border-radius:50%;background:#1e4345}
 #rooms .horn.raised{background:#72ffd9}
+#rooms i.votive{width:13px;height:16px;background:#e0fffd;clip-path:polygon(50% 0,64% 35%,100% 50%,64% 65%,50% 100%,36% 65%,0 50%,36% 35%)}
+#rooms i.cache{width:11px;height:8px;border:2px solid #ffdf89;border-radius:3px 3px 0 0;background:#773829}
+#rooms button.procession:not(.here,.found){background:#624327;border-color:#ffd387}
+#rooms .procession:not(.here,.found)>svg{fill:#624327;stroke:#ffd387}
+#rooms i.glass{width:9px;height:14px;border:2px solid #a0fffb;border-radius:50%;background:#1c6473}
 #rooms button.irregular{border:0;background:transparent;pointer-events:none}
 #rooms .irregular>span{display:grid;place-items:center;position:absolute;pointer-events:auto;background:#28384b}
 #rooms .irregular.found>span{background:#524632}
 #rooms .irregular.here>span{background:#8d2537}
-#rooms .irregular:is(:hover,:focus)>span{background:#965035}
+#rooms .irregular:is(:hover,:focus,.located)>span{background:#965035}
 #rooms.avenue button.irregular[data-floor]{background:none}
 #rooms .irregular>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:#28384b;stroke:#53647b}
 #rooms .irregular>svg path{pointer-events:visiblePainted}
-#rooms button.irregular>svg+span{background:none;pointer-events:none;translate:-50% -50%}
+#rooms button.irregular>svg+span{background:none;pointer-events:auto;translate:-50% -50%}
 #rooms.avenue [data-floor="2"]>svg{fill:#1c4750}
 #rooms.avenue [data-floor="3"]>svg{fill:#2c4c45}
 #rooms.avenue [data-floor="4"]>svg{fill:#4a4344}
@@ -268,7 +293,7 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #rooms button.found>svg{fill:#524632;stroke:#bd9d67}
 #rooms button.here>svg{fill:#8d2537;stroke:#efce94}
 #rooms button.irregular:is(:hover,:focus){background:none;outline:none}
-#rooms button.irregular:is(:hover,:focus)>svg{fill:#965035;stroke:var(--gold)}
+#rooms button.irregular:is(:hover,:focus,.located)>svg{fill:#965035;stroke:var(--gold)}
 #mapNote{font-size:.88rem;margin-top:.65rem}
 #routes{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.5rem}
 #routes button{font-size:.85rem;color:var(--gold);padding:.46em .86em}
@@ -346,11 +371,16 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #rooms.cellar svg{display:block;width:100%;height:auto;stroke:none}
 #rooms.cellar svg,#chart:has(.cellar) #survey svg{stroke-linecap:butt}
 #rooms.cellar button{position:absolute;translate:-50% -50%;border-radius:2px;height:32px;width:32px;font:600 12px var(--body);padding:0}
-#rooms.cellar button.remote{display:flex;opacity:.26}
-#chart:has(.cellar) :is(#landmarks,#floors){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:.25rem}
-#chart:has(.cellar) :is(#landmarks,#floors) button{flex:none;white-space:nowrap}
+#chart:has(.cellar,.procession) :is(#landmarks,#floors){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:.25rem}
+#chart:has(.cellar,.procession) :is(#landmarks,#floors) button{flex:none;white-space:nowrap}
 #chart:has(.cellar) .map-scroll{max-height:40dvh}
 #chart:has(.cellar) #survey svg{width:min(100%,56dvh)}
+@media(max-height:525px) and (orientation:landscape){
+  #chart[open]:has(#survey:not([hidden]) svg.chapel){width:min(96%,22rem + 86dvh);height:94dvh;display:flex;flex-direction:column;justify-content:safe center;padding:1rem min(54vw,3.8rem + 72dvh) 1rem min(4vw,2rem)}
+  #chart:has(svg.chapel) #survey{text-align:left}
+  #chart:has(svg.chapel) #survey button{display:block;margin:.8rem 0}
+  #chart:has(.cellar) #survey svg.chapel{position:absolute;right:3.4rem;top:50%;translate:0 -50%;width:min(55% - 3.4rem,72dvh);max-height:88dvh;margin:0}
+}
 #rooms.cellar button:not(.here,.found){background:#1b2b40e8;border-color:#94a8be}
 #rooms.cellar button:not(.here,.found):is(:focus,:hover){background:#803d3d}
 
@@ -359,3 +389,13 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #direct:disabled{display:none}
 #leaveTour{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem;z-index:3}
 body.quiet #leaveTour,body[data-view=tour] :is(#up,#down){display:none}
+
+/* Native modal sits above the current game/menu without replacing it. */
+#phoneRotation{inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:max(1.5rem,env(safe-area-inset-top)) max(1.5rem,var(--cutout)) max(1.5rem,var(--home));background:#0b1320;text-align:center;touch-action:manipulation;overflow:auto}
+#phoneRotation[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center}
+#phoneRotation::backdrop{background:#0b1320;backdrop-filter:none}
+#phoneRotation svg{flex:none;color:var(--gold)}
+#phoneRotation h2{margin:.8rem 0 .45rem;font:600 1.55rem var(--body)}
+#phoneRotation p{max-width:25em;margin:.35rem 0;line-height:1.55;color:var(--ivory)}
+#rotatePhone{margin-top:.8rem;padding:.65rem 1.1rem;border:1px solid var(--rule);border-radius:.35rem;color:var(--gold)}
+#rotationStatus:empty{display:none}

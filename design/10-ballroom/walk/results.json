@@ -1,0 +1,152 @@
+{
+  "stats": {
+    "frames": 11067,
+    "medianMs": 16.7,
+    "p95Ms": 16.7,
+    "p99Ms": 16.8,
+    "maximumMs": 16.8,
+    "over33ms": 0
+  },
+  "samples": [
+    {
+      "back": false,
+      "room": 39,
+      "i": -20,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": false,
+      "room": 0,
+      "i": -16,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": false,
+      "room": 1,
+      "i": -12,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": false,
+      "room": 4,
+      "i": -7,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": false,
+      "room": 3,
+      "i": 0,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": false,
+      "room": 7,
+      "i": 7,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": false,
+      "room": "stairs",
+      "i": 13,
+      "j": 8,
+      "altitude": 156.826
+    },
+    {
+      "back": false,
+      "room": 19,
+      "i": 20,
+      "j": 8,
+      "altitude": 174.72
+    },
+    {
+      "back": false,
+      "room": "stairs",
+      "i": 26,
+      "j": 8,
+      "altitude": 183.686
+    },
+    {
+      "back": false,
+      "room": 29,
+      "i": 31,
+      "j": 8,
+      "altitude": 201.6
+    },
+    {
+      "back": true,
+      "room": 29,
+      "i": 31,
+      "j": 8,
+      "altitude": 201.6
+    },
+    {
+      "back": true,
+      "room": "stairs",
+      "i": 26,
+      "j": 8,
+      "altitude": 188.136
+    },
+    {
+      "back": true,
+      "room": 19,
+      "i": 20,
+      "j": 8,
+      "altitude": 174.72
+    },
+    {
+      "back": true,
+      "room": "stairs",
+      "i": 13,
+      "j": 8,
+      "altitude": 161.276
+    },
+    {
+      "back": true,
+      "room": 7,
+      "i": 7,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": true,
+      "room": 3,
+      "i": 0,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": true,
+      "room": 4,
+      "i": -7,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": true,
+      "room": 1,
+      "i": -12,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": true,
+      "room": 0,
+      "i": -16,
+      "j": 8,
+      "altitude": 147.84
+    },
+    {
+      "back": true,
+      "room": 39,
+      "i": -20,
+      "j": 8,
+      "altitude": 147.84
+    }
+  ]
+}

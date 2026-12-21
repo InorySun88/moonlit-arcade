@@ -1,19 +1,21 @@
 import * as T from './vendor/three.js'
 import {PI,V,grid,join,cos,sin} from './geometry.js'
 import {rise} from './tower.js'
+import {orders,dyes,channels,pools} from './crypt-offerings.js'
 import {east,north} from './crypt-plan.js'
 
 const bay=7.6,half=3.8,signs=[-1,1]
 const iron=0x38374a,gold=0xe7b571,pearl=0xd4dded,green=new T.Color(.21,2.66,1.58)
+const flame=new T.Color(4.82,1.55,.27),ice=new T.Color(.24,1.59,2.53)
 const style={
   crown:{height:48,wall:0x74778a,floor:0x969fb0},
   ferry:{height:28,wall:0x626477,floor:0x869eac},
-  burial:{height:14,wall:0x85849a,floor:0xa5a7bc},
-  hoist:{height:19,wall:0x797483,floor:0x9b9099},
+  burial:{height:14,wall:0xa295ab,floor:0xc3b8c7},
+  hoist:{height:19,wall:0xb3937c,floor:0xb7aeae},
   choir:{height:23,wall:0x9295a8,floor:0xbec5ce},
   well:{height:17,wall:0x657d90,floor:0x9eb4be},
-  root:{height:26,wall:0x636479,floor:0x8a899e},
-  silt:{height:12,wall:0x526579,floor:0x73909b}
+  root:{height:26,wall:0x94848c,floor:0xb0a1a3},
+  silt:{height:12,wall:0x829a9f,floor:0x98b1bb}
 }
 
 // One quarter bay. The stone shell and the projecting ribs share an impost.
@@ -28,10 +30,18 @@ function groin(){
   return {shell,ribs:join([rib,cross,cross.clone().rotateY(-PI/2).scale(-1,1,1)])}
 }
 
-export function buildVault({layout,kit,m,cube,plane,drum,put,box,lanterns}){
+export function buildVault({layout,kit,m,cube,plane,drum,ring,put,box,lanterns}){
   const {shell,ribs}=groin()
   const tear=new T.OctahedronGeometry()
+  const inlay=join([0,1,2,3].flatMap(i=>[
+    plane.clone().scale(5.298,.062,1).rotateZ(-PI/4).translate(1.9,1.9,0).rotateZ(i*PI/2),
+    plane.clone().scale(.349,.342,1).rotateZ(PI/4).translate(3.619,0,0).rotateZ(i*PI/2)
+  ]))
   const grate=join(Array.from({length:13},(_,j)=>new T.BoxGeometry(.055,1,.068).translate((j-6)*.56,.5,0)))
+  const shoal=grid(34,2,(u,v)=>{
+    const a=2*PI*u,r=v*(.855+.083*cos(3*a)+.079*sin(7*a)+.054*cos(11*a))
+    return [r*cos(a),0,r*sin(a)]
+  },true)
   const stacks=new Map(),heights=new Map()
   const key=t=>t.i+256*t.j
   for(const t of layout.tiles.values()){
@@ -50,8 +60,8 @@ export function buildVault({layout,kit,m,cube,plane,drum,put,box,lanterns}){
     return (g,mat,u,y,v,w,H,d,color,range=65,rot=0)=>
       put(g,mat,x+u*c+v*a,h+y,z-u*a+v*c,w,H,d,color,r+rot,0,0,range)
   }
-  function lamp(x,y,z,r){
-    put(tear,m.glow,x,y,z,.249,.575,.249,green,r,0,0,89)
+  function lamp(x,y,z,r,tint=green){
+    put(tear,m.glow,x,y,z,.249,.575,.249,tint,r,0,0,89)
     put(kit.lampBell,m.bronze,x,y+.299,z,.91,1.19,.91,gold,r,0,0,29)
     put(kit.lampBell,m.bronze,x,y-.319,z,.91,.89,.91,gold,r,PI,0,29)
     for(const s of signs)box(x+s*.26*cos(r),y,z-s*.26*sin(r),.046,.79,.059,m.bronze,gold,r,38)
@@ -69,12 +79,23 @@ export function buildVault({layout,kit,m,cube,plane,drum,put,box,lanterns}){
       put(drum,m.bronze,a,h+y+.693,b,w+.02,.122,w+.02,gold,0,0,0,55)
     }
     if(root){
-      put(kit.clusteredPier,m.stone,a,h,b,1.55,5.68,1.55,iron,0,0,0,113)
+      put(kit.clusteredPier,m.edge,a,h,b,1.55,5.68,1.55,0xa292a3,0,0,0,113)
+      for(const y of [1.161,4.869])put(drum,m.bronze,a,h+y,b,1.579,.112,1.579,gold,0,0,0,62)
+      for(const s of signs){
+        put(kit.giltRib,m.bronze,a+s*1.558,h+1.223,b,.529,3.619,.233,gold,s*PI/2,0,0,53)
+        put(kit.star,m.bronze,a+s*1.597,h+3.052,b,.346,.781,.171,gold,s*PI/2,0,0,53)
+      }
       put(kit.abacus,m.bronze,a,h+5.31,b,w,.44,w,gold,PI/8,0,0,74)
     }
     const side=(t.i+t.j)%4?1:-1
     box(a,h+2.38,b+side*w,.16,.14,.8,m.bronze,gold,0,46)
-    lamp(a,h+2.98,b+side*(w+.19),0)
+    lamp(a,h+2.98,b+side*(w+.19),0,side<0?green:flame)
+    if(side>0){
+      lanterns.push(V(a,h+2.83,b+side*(w+.61)))
+      put(kit.pennon,m.plain,a,h+3.82,b+w*.83,.68,3.629,.464,dyes[t.zone.kind],0,0,0,68)
+      put(kit.star,m.bronze,a,h+5.72,b+w*.87,.368,.687,.44,gold,0,0,0,54)
+      box(a,h+7.43,b+w*.84,1.553,.119,.148,m.bronze,gold,0,52)
+    }
   }
   // The well shifts one bay east and two south between the vault and
   // street level. Horizontal courses stay level along the sloping walls.
@@ -108,9 +129,54 @@ export function buildVault({layout,kit,m,cube,plane,drum,put,box,lanterns}){
       }
     }
   }
+  // Each suspension starts on a clear aisle tile, never over a display.
+  // Chains finish inside the local groin, even under an overlapping stair.
+  function pendant(t,H){
+    const {x,h,z,zone:{kind}}=t
+    const y=h+Math.min(H*.49,kind==='choir'?8.2:6.64)
+    const stem=H+h-y
+    const art=orders[t.id][t.i===t.zone.i?t.j>t.zone.j?0:2:t.i>t.zone.i?1:3]
+    const wheel=['book','banner','pipes','urn','lamp'].includes(art),works=['gear','chain','spear','oar'].includes(art)
+    const tint=wheel||works?flame:kind==='well'?ice:green
+    put(drum,m.bronze,x,y+stem*.5,z,.173,stem,.173,gold,0,0,0,81)
+    if(wheel){
+      for(const r of [1.37,1.7])put(ring,m.bronze,x,y,z,r,r,2.21,gold,0,PI/2,0,75)
+      for(let i=0;i<8;i++){
+        const a=i*PI/4,u=x+1.53*sin(a),v=z+1.53*cos(a)
+        put(drum,m.plain,u,y+.26,v,.098,.612,.098,pearl,0,0,0,47)
+        put(tear,m.glow,u,y+.71,v,.119,.265,.119,flame,0,0,0,77)
+        if(i%2)continue
+        box(u,y,v,.14,.139,.674,m.bronze,gold,a,61)
+        put(cube,m.bronze,x+.747*sin(a),y+1.12,z+.747*cos(a),.09,2.764,.079,gold,a,-.597,0,63)
+      }
+    }else if(works){
+      put(kit.ratchet,m.bronze,x,y+.98,z,3.144,3.144,3.255,gold,t.i%2?0:PI/2,0,0,43)
+      for(const s of signs)box(x,y+.98,z+s*.244,2.711,.151,.106,m.bronze,gold,0,51)
+    }else{
+      put(ring,m.bronze,x,y-.26,z,1.157,1.38,1.02,gold,t.i%2?0:PI/2,0,0,69)
+      put(kit.pinnacle,m.bronze,x,y+.51,z,.422,1.42,.426,gold,0,0,0,65)
+      const r=t.i%2?0:PI/2
+      for(const s of signs)put(kit.star,m.bronze,x+cos(r)*s*1.11,y-.26,z-sin(r)*s*1.11,.212,.397,.32,gold,r,0,0,42)
+    }
+    put(kit.lampBell,m.bronze,x,y+.056,z,2.104,2.119,2.16,gold,0,0,0,62)
+    put(kit.garnet,m.glow,x,y-1.296,z,.411,1.437,.481,tint,0,0,0,74)
+    lanterns.push(V(x,y-1.28,z))
+  }
   function pavement(t){
     const {x,h,z,i,j,zone}=t,{kind}=zone,{floor,wall}=style[kind]
+    const near=Math.max(Math.abs(i-zone.i),Math.abs(j-zone.j))
+    const tidal=[80,81,82,89,93,100,101].includes(t.id)
     put(plane,m.floor,x,h,z,bay,bay,1,floor,0,-PI/2,0,kind==='ferry'?244:kind==='crown'?214:146)
+    if(tidal&&sin(1.13*i+j*2.133)>.49){
+      // Drift follows the current across tile boundaries but stays inside
+      // the chamber at banks, flight landings and the rims of the well.
+      const bank=[1,-1,256,-256,257,-257,255,-255].some(d=>!stacks.get(key(t)+d)?.some(c=>c.id===t.id&&!c.step))
+      const length=bank?3.34:t.id===100?9.6:6.97
+      put(shoal,m.floor,x,h+.002,z,length,1,length*(.48+.113*sin(i*9)),t.id===100?0xffdbac:0xafa798,.52+.282*cos(j+i),0,0,77)
+    }
+    const basin=pools[t.id]?.some(([a,b,w,d])=>Math.abs(zone.i+a-i)*bay<w+half&&Math.abs(zone.j+b-j)*bay<d+half)
+    if(!tidal&&!basin&&i!==zone.i&&j!==zone.j&&(near<4||i%2===j%2))
+      put(inlay,m.bronze,x,h+.005,z,1,1,1,0x957657,0,-PI/2,0,53)
     if(kind==='crown'||kind==='ferry')return
     if(t.id===35&&i>=-46&&i<=-44&&j>=25&&j<=27)return
     const H=top(t),lift=Math.min(.287*H,6.7),spring=H-lift
@@ -123,8 +189,11 @@ export function buildVault({layout,kit,m,cube,plane,drum,put,box,lanterns}){
       put(kit.star,m.bronze,x+half,h+H-.48,z-half,.722,.722,.93,gold,0,PI/2,0,42)
       put(tear,m.glow,x+half,h+H-.53,z-half,.113,.349,.113,green,0,0,0,65)
     }
+    if(![30,35,68,98].includes(t.id)&&H>10.5&&(
+      i===zone.i&&Math.abs(j-zone.j)===2||j===zone.j&&Math.abs(i-zone.i)===3
+    ))pendant(t,H)
     // Recessed drain covers run down the centre of the wet galleries.
-    if((kind==='well'||kind==='silt')&&i===zone.i){
+    if(channels.has(t.id)&&i===zone.i){
       put(plane,m.tide,x,h+.009,z,.82,bay,1,0x126779,0,-PI/2,0,76)
       put(grate,m.bronze,x+.46,h+.035,z,1,.92,1,iron,PI/2,-PI/2,0,44)
       for(const s of signs)box(x+s*.46,h+.032,z,.1,.061,bay,m.bronze,gold,0,62)
@@ -133,13 +202,16 @@ export function buildVault({layout,kit,m,cube,plane,drum,put,box,lanterns}){
       for(const s of signs)box(x+(dir?1.73*s:0),h+.012,z+(dir?0:1.73*s),.064,.021,bay,m.bronze,gold,dir?0:PI/2,64)
     }
   }
-  function wallFace(e,t,s){
+  function wallFace(e,t,s,fitted){
     const p=face(e,s),H=top(t),{kind}=t.zone
-    const n=Math.abs(3*t.i+7*t.j+11*t.id)
-    const crown=kind==='crown',royal=crown||kind==='choir',wet=kind==='well'||kind==='silt'
-    const lit=royal||(!e.other&&n%3===0),wide=royal||kind==='root'
+    const n=Math.abs(5*t.i+7*t.j+11*t.id)
+    const dir=e.z<t.z?0:e.x>t.x?1:e.z>t.z?2:3
+    const motif=orders[t.id][dir]
+    const crown=kind==='crown',choir=kind==='choir',wet=kind==='well'||kind==='silt'
+    const lit=crown||choir&&fitted||(!e.other||choir)&&n%3===0,wide=crown||choir||kind==='root'
     const y=H*(crown?.29:.145),rise=.69*H,w=wide?2.46:1.72
-    p(cube,m.edge,0,.59,.324,7.61,1.19,.229,iron,90)
+    p(cube,m.plain,0,.59,.324,7.61,1.19,.229,iron,90)
+    p(cube,m.bronze,0,.217,.449,7.61,.066,.067,gold,57)
     p(cube,m.trim,0,1.18,.417,7.61,.189,.221,pearl,82)
     p(cube,m.edge,0,H*.764,.342,7.61,.514,.45,pearl,110)
     p(kit.clusteredPier,m.edge,-3.41,0,.305,.364,H*.77,.374,pearl,96)
@@ -149,22 +221,68 @@ export function buildVault({layout,kit,m,cube,plane,drum,put,box,lanterns}){
     p(kit.archivolt,m.edge,0,y,.533,w,rise,.27,pearl,range)
     p(kit.giltRib,m.bronze,0,y,.569,w,rise,.05,gold,crown?121:34)
     p(cube,m.edge,0,y-.07,.415,w*2.32,.169,.447,pearl,range)
-    if(royal||lit)p(kit.regalLight,m.edge,0,y,.412,w,rise,.093,iron,crown?158:37)
-    else if(wet){
-      for(const a of [-.84,0,.84])p(cube,m.bronze,a,y+.29*rise,.417,.074,.58*rise,.098,gold,44)
-    }else{
-      p(kit.escutcheon,m.edge,0,y+.21*rise,.444,1.05,2.41,.153,pearl,51)
-      p(kit.crownMark,m.bronze,0,y+.21*rise+.91,.49,.624,.85,.079,gold,46)
+    if(lit)p(kit.regalLight,m.edge,0,y,.412,w,rise,.093,iron,crown?158:48)
+    else if(choir&&!fitted&&n%3===2){
+      // The high choir has ranks of stopped pipes between the rose windows.
+      // All seven feet rest on the same wind chest above the wall sill.
+      p(cube,m.edge,0,y+.39,.593,4.62,.82,.579,iron,75)
+      for(const v of [.08,.79,2.19])p(cube,m.bronze,0,y+v,.849,4.69,.134,.132,gold,71)
+      for(let i=-3;i<=3;i++){
+        const h=rise*(.763-.104*Math.abs(i)),a=i*.614
+        p(drum,m.plain,a,y+.78+h*.5,.57,.237,h,.24,pearl,77)
+        p(drum,m.bronze,a,y+.729+h,.57,.266,.218,.269,gold,61)
+        p(cube,m.plain,a,y+1.766,.794,.278,.238,.057,iron,42)
+      }
+      p(kit.crownMark,m.bronze,0,y+.11,.913,.769,.543,.112,gold,58)
     }
-    if(crown){
+    else if(!fitted&&n%3===1){
+      const emblem=motif==='seal'||motif==='gear'?kit.sun:motif==='lamp'||motif==='urn'?kit.moon:kit.star
+      const len=Math.min(choir?11.27:7.37,rise*.67),width=choir?1.78:1.24
+      p(kit.pennon,m.bronze,0,y+.56,.411,width,len,.479,gold,74)
+      p(kit.pennon,m.plain,0,y+.78,.462,width-.077,len-.22,.339,choir&&n%2?0x87294e:dyes[kind],74)
+      p(emblem,m.bronze,0,y+len*.64,.53,width*.515,width*.619,.51,gold,68)
+      p(cube,m.bronze,0,y+len+.566,.518,width*2+.332,.113,.172,gold,52)
+      for(const d of signs)p(kit.garnet,m.glow,d*(width+.109),y+len+.47,.516,.091,.266,.12,flame,46)
+      if(choir){
+        p(kit.dialRim,m.bronze,0,y+len*.64,.551,1.312,1.312,1.19,gold,68)
+        p(kit.crownMark,m.bronze,0,y+len*.79,.566,.917,.848,.068,gold,75)
+        for(const d of signs)p(kit.star,m.bronze,d*.718,y+len*.36,.573,.273,.497,.316,gold,54)
+      }
+    }else if(wet&&!fitted){
+      for(let i=-2;i<=2;i++){
+        const H=rise*(.764-.084*Math.abs(i))
+        p(cube,m.bronze,.613*i,y+.5*H,.445,.079,H,.143,gold,56)
+        p(kit.grilleSpike,m.bronze,.613*i,y+H,.445,1.124,.946,1.14,gold,48)
+      }
+      p(cube,m.bronze,0,y+.257*rise,.498,3.404,.128,.152,gold,51)
+      p(kit.escutcheon,m.plain,0,y+.257*rise-1.11,.573,.847,1.932,.045,dyes[kind],48)
+      p(motif==='fish'||motif==='oar'?kit.moon:kit.star,m.bronze,0,y+.257*rise,.617,.549,.557,.438,gold,49)
+    }else if(!fitted){
+      p(kit.escutcheon,m.bronze,0,y+.21*rise,.444,1.05,2.41,.085,gold,59)
+      p(kit.escutcheon,m.plain,0,y+.21*rise+.13,.486,.959,2.169,.054,dyes[kind],59)
+      p(kit.crownMark,m.bronze,0,y+.21*rise+.91,.533,.624,.85,.079,gold,55)
+      p(kit.garnet,m.glow,0,y+.21*rise+.422,.569,.118,.432,.094,green,51)
+    }
+    if(crown&&!fitted){
       p(kit.ogive,m.plain,0,1.48,.348,2.77,11,.06,iron,121)
       p(kit.archivolt,m.edge,0,1.48,.561,2.77,11,.282,pearl,121)
-      p(kit.pennon,m.plain,0,2.51,.623,1.63,7,.94,0x6c223e,132)
-      p(kit.crownMark,m.bronze,0,5.7,.751,1.04,1.43,.11,gold,118)
+      p(kit.giltRib,m.bronze,0,1.48,.593,2.79,11,.12,gold,101)
+      p(kit.pennon,m.bronze,0,2.28,.617,1.72,7.29,.94,gold,132)
+      p(kit.pennon,m.plain,0,2.51,.679,1.63,7,.94,n%2?0x952440:0x243a65,132)
+      p(cube,m.bronze,0,9.52,.714,3.94,.14,.18,gold,108)
+      if(n%2)p(kit.crownMark,m.bronze,0,5.7,.787,1.04,1.43,.11,gold,118)
+      else p(kit.moon,m.bronze,0,6.17,.781,.928,.939,.67,gold,109)
+      for(const d of signs)p(kit.star,m.bronze,d*.731,4.66,.799,.211,.344,.46,gold,76)
+    }
+    if(n%4===1&&!crown&&!fitted){
+      for(const d of signs){
+        p(kit.urn,m.bronze,d*2.647,1.269,.554,1.207,1.384,1.162,gold,32)
+        p(tear,m.glow,d*2.647,2.286,.554,.159,.394,.166,flame,55)
+      }
     }
     if(n%3===0||crown){
       p(cube,m.bronze,-3.41,2.14,.655,.17,.159,.684,gold,55)
-      lamp(e.x+s*(.923*e.nx-3.41*e.nz),e.h+2.749,e.z+s*(.923*e.nz+3.41*e.nx),e.angle)
+      lamp(e.x+s*(.923*e.nx-3.41*e.nz),e.h+2.749,e.z+s*(.923*e.nz+3.41*e.nx),e.angle,n%2?green:flame)
     }
   }
 
@@ -246,8 +364,6 @@ export function buildVault({layout,kit,m,cube,plane,drum,put,box,lanterns}){
     const H=Math.max(top(t),top(q))+.36
     const p=face(e)
     p(cube,m.stone,0,H/2-.094,0,7.612,H+.188,.57,style[t.zone.kind].wall,H>27||t.id===64||q?.id===64?285:151)
-    wallFace(e,t,-1)
-    if(q)wallFace(e,q,1)
   }
 
   function portal(e){
@@ -305,4 +421,14 @@ export function buildVault({layout,kit,m,cube,plane,drum,put,box,lanterns}){
   for(const e of layout.arches)portal(e)
   cistern()
   lightwell()
+  // Wait until the real posts, levers, furniture and both faces of every
+  // cabinet have been located. A fitted bay needs no overlapping wall urns.
+  return fitted=>{
+    for(const e of layout.walls){
+      if(e.port||e.open||e.cell.step)continue
+      const occupied=fitted.get(e)
+      wallFace(e,e.cell,-1,occupied?.has(e.cell))
+      if(e.other)wallFace(e,e.other,1,occupied?.has(e.other))
+    }
+  }
 }

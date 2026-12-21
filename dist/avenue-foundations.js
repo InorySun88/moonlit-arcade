@@ -351,7 +351,9 @@ export function avenueFoundations({layout,m,kit,put,cube,drum,disc,cap}){
           pier(p,b,-10,v+.612,1.166,h+14.34,skyline)
           pinnacle(p,b,h+4.16,v+.612,1.94,j!==1?12.43:18.47,coal,skyline)
           const reach=(west?26.3:25.94)-v
-          p(kit.counterfort,m.stone,b,0,v+reach*.5,1.54,h*.577,reach*.58,ash,skyline)
+          // Carry the east buttresses on the roof of the clock workshops.
+          const foot=west||s<0?0:10
+          p(kit.counterfort,m.stone,b,foot,v+reach*.5,1.54,h*.577-foot,reach*.58,ash,skyline)
           p(kit.flyer,m.stone,b+.794,h*.497,v+reach,reach,h*.369,1.588,stone,masonry,PI/2)
           p(kit.flyerCap,edge,b+.861,h*.497,v+reach,reach,h*.369,1.722,ivory,masonry,PI/2)
         }
@@ -458,142 +460,6 @@ export function avenueFoundations({layout,m,kit,put,cube,drum,disc,cap}){
         if(i%2===1)block(face,u,47.662,.852,.273,.721,.204,brass,detail,metal)
       }
     }
-  }
-
-  // At the crossings the floor mesh is only a deck. These open vaults
-  // transfer its load to the two banks, with no wall closing the gorge.
-  function viaduct(id,x,z,a,h,length,count,rise){
-    const beam=elevation(x,z,a),pitch=length/count,r=pitch/2.4
-    const spring=h-1.77-rise*1.07
-    for(let j=0;j<=count;j++){
-      const u=j*pitch-length*.5
-      block(beam,u,(spring-96)*.5,0,pitch*.19,spring+96.7,7.45,basalt)
-      block(beam,u,spring,0,pitch*.214,1.19,8.15,stone)
-      for(const s of sides){
-        if(id===122&&s<0&&j>=2)continue // burial stairs directly under the north edge
-        const v=s*4.51
-        beam(kit.counterfort,m.stone,u,-96,s*3.41,1.28,h+94.8,2.72,ash,masonry,s<0?PI:0)
-        pier(beam,u,spring-.5,v,.72,h-spring+.83)
-        if(j&&j<count){
-          pinnacle(beam,u,h+.16,v,1.32,6.35,x<0?coal:midnight)
-          const face=elevation(x+cos(a)*u,z-sin(a)*u,a+(s<0?PI:0))
-          standard(face,x<0,0,h-13.27,5.58,1.53,12.62)
-        }
-      }
-      if(j===count)break
-      beam(kit.spandrel,m.stone,u+pitch*.5,spring,3.74,r,rise,7.48,ash,masonry)
-      for(const s of sides){
-        const side=s<0?PI:0
-        beam(kit.archivolt,edge,u+pitch*.5,spring,s*4.1,r,rise,.88,ivory,masonry,side)
-        beam(kit.giltRib,metal,u+pitch*.5,spring,s*4.23,r*.99,rise,.46,brass,detail,side)
-      }
-    }
-    for(const s of sides){
-      block(beam,0,h-1.12,s*3.58,length,.76,.87,stone)
-      block(beam,0,h-.83,s*3.86,length,.18,.38,ivory,detail,edge)
-      if(h===0||h===17.92)block(beam,0,h+.013,s*2.38,length,.017,.117,brass,close,metal)
-    }
-  }
-  for(const [id,count,rise] of [[76,1,17],[122,3,22],[127,2,28],[137,2,32],[142,2,19],[150,1,36],[152,1,48],[263,2,31],[268,1,37]]){
-    const {cells,w,d,height}=layout.zones.get(id),[t]=cells
-    const x=t.x+(d-1)*3.8,z=t.z-(w-1)*3.8
-    const cut=cells.some(c=>c.cut)
-    viaduct(id,x,z,w>d?PI/2:0,height-(cut?4.14:0),7.6*Math.max(w,d),count,rise)
-    if(cut)for(const c of cells)if(!c.cut)block(elevation(c.x,c.z),0,height-2.48,0,7.54,4.24,7.54,basalt)
-  }
-
-  // Hundred Spears. From the broken bailey, the spearheads trace the
-  // return to Eagle Gate even when the floor is hidden by the parapet.
-  const spears=elevation(-64.6,-212.8)
-  for(const s of sides)for(let i=-12;i<=12;i++){
-    const u=2.36*i,v=s*3.93
-    for(const k of sides){
-      const t=u+.42*k,h=3.44+(i%3===0?.93:0)+(k===1?.41:0)
-      spears(cube,edge,t,h*.5-.25,v,.127,h+.51,.127,iron,detail,PI/4)
-      spears(cap,metal,t,h+.74,v,.213,1.54,.213,ivory,detail)
-      spears(cap,metal,t,h-.21,v,.193,.39,.193,brass,detail,0,PI)
-      spears(cube,metal,t,h,v,.46,.135,.22,brass,detail)
-      if(k===1&&i%3===0)spears(kit.pennon,m.plain,t,h-2.33,v,.61,2.15,1,crimson,detail,-s*PI/2)
-    }
-  }
-
-  // The arms of the scales straddle the narrow crossing. Players never
-  // pass through the weights. Each pan carries the seal of its bank.
-  for(const s of sides){
-    const z=-524.4+s*7.42,p=elevation(0,z,s<0?PI:0)
-    block(p,0,-32,0,4.66,128,4.27,basalt,skyline)
-    for(const y of [-28,-4,3,17,30.86]){
-      block(p,0,y,0,5.19,1.32,4.86,stone,masonry,edge)
-      block(p,0,y+.77,0,5.52,.22,5.28,brass,detail,metal)
-    }
-    for(const side of sides){
-      pier(p,side*1.74,-36,1.87,.7,67.4)
-      pier(p,side*1.74,-36,-1.87,.7,67.4)
-      pinnacle(p,side*1.74,31.6,0,1.32,9.18,coal)
-      const u=side*18.4,west=side*s<0
-      const hang=west?3.7:7.1
-      const joint=23.2+side*s*1.7
-      for(const d of sides){
-        p(drum,metal,u+d*1.67,(joint+hang+4)*.5,0,.171,joint-hang-4,.171,brass,detail)
-        for(let y=hang+5;y<joint-1;y+=2.41)p(drum,metal,u+d*1.67,y,0,.287,.346,.287,gold,detail)
-        p(drum,metal,u+d*1.67,joint,0,.46,1.11,.46,gold,detail,0,PI/2)
-        p(cube,metal,u+d*2.13,hang+3,0,.118,2.47,.181,gold,detail,0,0,d*.42)
-      }
-      p(drum,metal,u,hang+1.71,0,2.94,.41,2.94,brass,detail)
-      p(cap,metal,u,hang+.81,0,2.79,1.63,2.79,iron,detail,0,PI)
-      p(drum,metal,u,hang+3.46,0,1.63,3.31,1.63,iron,detail)
-      for(const d of sides){
-        const a=elevation(u*s,z,d<0?PI:0)
-        badge(a,west,0,hang+3.66,1.58,1.88)
-      }
-      p(cap,metal,u,hang+5.74,0,1.82,1.46,1.82,brass,detail,PI/8)
-    }
-    for(const y of [22.61,23.87])p(cube,metal,0,y,0,43,.52,1.72,brass,masonry,0,0,s*.092)
-    for(let i=-12;i<=12;i++)p(cube,metal,i*1.63,23.23+i*.15*s,0,.26,1.87,1.15,iron,detail,0,0,(i%2?.8:-.8)+s*.092)
-    pinnacle(p,0,31.8,0,2.58,19.5,midnight)
-  }
-  for(const side of sides){
-    const p=elevation(0,-524.4,side*PI/2)
-    p(kit.spandrel,m.stone,0,6.11,1.73,6.21,12.34,3.46,ash,masonry)
-    p(kit.archivolt,edge,0,6.11,2.25,6.21,12.34,.81,ivory,masonry)
-    p(kit.giltRib,metal,0,6.11,2.35,6.17,12.34,.71,gold,detail)
-    for(const k of sides){
-      pier(p,k*6.32,-23,1.98,.691,29.11)
-      window(p,k<0,k*7.36,7.36,2.43,1.17,7.72)
-      standard(p,side>0,k*7.56,16.3,2.68,1.11,10.22)
-    }
-    badge(p,side<0,0,20.91,1.75,2.29)
-  }
-
-  // The two rays are surveyed on the actual tower axes. Their tips mark
-  // separate viewing directions from the centre of the upper terrace.
-  const terrace=layout.zones.get(262)
-  const {x:cx,z:cz,h}=terrace.cells[12]
-  const floor=elevation(cx,cz)
-  floor(disc,edge,0,h+.012,0,11.7,11.7,1,midnight,detail,0,-PI/2)
-  const band=new T.RingGeometry(.973,1,64)
-  for(const radius of [11.56,10.31,5.22,2.31])floor(band,metal,0,h+.039,0,radius,radius,1,brass,close,0,-PI/2)
-  for(let i=0;i<48;i++){
-    const a=i*tau/48
-    floor(cube,metal,10.29*sin(a),h+.051,10.29*cos(a),.136,.036,i%3?.76:2.26,gold,close,a)
-  }
-  for(const west of [true,false]){
-    const site=towerSite(layout,west)
-    const p=elevation(cx,cz,Math.atan2(site.x-cx,site.z-cz))
-    block(p,0,h+.057,9.4,.436,.028,14.64,west?crimson:copper,close,edge)
-    for(const d of sides){
-      p(cube,metal,d*.82,h+.073,15.1,.24,.023,4.01,gold,close,-d*.43)
-      block(p,d*.29,h+.062,8.75,.081,.029,13.52,gold,close,metal)
-    }
-    const x=cx+(west?-15.2:15.2)
-    const f=elevation(x,cz+20.84,PI)
-    block(f,0,h-38,0,5.63,80.18,3.83,ash)
-    for(const u of sides){
-      pier(f,u*1.91,h-21,1.19,.64,31.46)
-      pinnacle(f,u*1.91,h+10.36,1.19,.91,5.61,coal)
-    }
-    block(f,0,h+10.33,1.19,5.91,.71,1.66,ivory,detail,edge)
-    standard(f,west,0,h+.77,1.47,1.62,9.25)
   }
 
   for(const west of [true,false]){

@@ -1,5 +1,5 @@
 import {G,cards,water} from './katana-schools.js'
-import {sunChoice} from './sun.js'
+import {sunChoice,gaugeLock} from './sun.js'
 
 const limit=3,duration=10
 const note=(b,type,data)=>b.events.push({type,turn:b.turn,...data})
@@ -7,7 +7,7 @@ const original=d=>d.origin||d.id
 const living=(b,id)=>b.enemies.find(e=>e.instanceId===id&&e.hp>0)
 const copies=b=>b.clones||[]
 const held=(b,id)=>!!(b.kept?.[id]||(b.cardData[id]||cards[id])?.move?.retain)
-const needs=m=>m?.copy||m?.retain||m?.offering||m?.edict
+const needs=m=>m?.copy||m?.retain||m?.offering
 
 // Choices are physical cards. Copying another 照影 or a 留影 can require another choice.
 function selection(s,d,path=[],automatic=false){
@@ -15,7 +15,10 @@ function selection(s,d,path=[],automatic=false){
   let source=d,retain
   const choices=Array.isArray(path)?path:[path]
   while(needs(source.move)){
-    if(source.move.offering||source.move.edict)return sunChoice(s,source,left,discard,choices,automatic)
+    if(source.move.offering){
+      if(discard.length&&gaugeLock(b,source.move))return {source,discard,fizzle:true}
+      return sunChoice(s,source,left,discard,choices,automatic)
+    }
     if(!left.length)break
     const copy=source.move.copy
     let id=choices[discard.length]
@@ -47,13 +50,13 @@ function reason(s,d){
   const b=s.battle,m=d.move,n=copies(b).length
   if(d.link?.water&&b.waterTurn===b.turn)return '「镜花水月」每回合只能发动1次'
   if(!m)return ''
-  if((m.split||m.shatter||m.pass)&&!n)return '场上没有「镜华分身」'
-  if(m.split&&n>=limit)return '镜华分身已达3具'
+  if((m.split||m.shatter||m.pass)&&!n)return '场上没有「术镜」'
+  if(m.split&&n>=limit)return '术镜已达3具'
   if(m.pass&&!G.arsenal.targets(b,{}).length)return '本回合没有可换入的武器'
   if(m.reflect&&b.enemies[b.enemyIndex].reflectionOf)return '请选择敌人原身'
-  if(m.offering||m.edict)return selection(s,d).reason||''
+  if(m.offering)return selection(s,d).reason||''
   if(needs(m)&&!b.hand.some(id=>id!==d.id))return '需要另1张手牌'
-  if(m.thousand&&b.moon!==100&&b.heat>=b.heatCap)return '已达到热量上限'
+  if(m.thousand&&b.heat>=b.heatCap)return '已达到热量上限'
   return ''
 }
 
@@ -91,6 +94,7 @@ function grant(s){
   const b=s.battle
   if(b.hand.some(id=>G.definition(s,id).name===cards[water].name))return
   G.effect(s,{op:'generate',id:water,mirrorReward:true})
+  if(G.chapterOne?.active(s)&&!b.hand.some(id=>original(G.definition(s,id))===water))return
   trim(s)
   note(b,'card-granted',{id:water,text:'获得「镜花水月」'})
 }
@@ -120,7 +124,6 @@ function hurt(b,amount,source){
     if(!clone.hp)remove(b,clone,'defeated')
   }
 }
-const fee=(clone,record)=>Math.ceil(clone.maxhp*record.lifePercent/100)
 const repeatDamage=h=>Math.round(h.final*.8)
 const sacrifice=roster=>roster.reduce((a,c)=>a.left<=c.left?a:c)
 function reflect(s,target){
@@ -156,34 +159,30 @@ function settle(s){
   G.loadEnemy(s,b.enemies.indexOf(next))
 }
 
-function participants(s,prior,spent,sync){
-  return copies(s.battle).filter(c=>c!==spent&&(sync||prior&&G.lifePayment(s,fee(c,prior),c).ok))
+// A retained card can use an existing technique mirror, but carrying it
+// does not let another weapon summon one. Preview and execution
+// use the same rules for the physical card, the copied face and 万灯's borrow.
+function projectedRoster(s,d,m,p,borrowed=false){
+  const b=s.battle
+  let n=copies(b).length
+  const call=!!(d.move?.call&&b.arm==='katana'&&!b.summon&&!borrowed&&s.hp>0&&!n)
+  if(call)n++
+  const pass=!!(m?.pass&&!p.fizzle&&n)
+  if(pass)n--
+  const split=!!(m?.split&&n&&n<limit)
+  // Only 万灯 may explicitly borrow a single Shatter attack with no mirror.
+  return {call,pass,split,n,detonations:n||Number(!!borrowed)}
 }
 function preview(s,d,p,effect){
-  const b=s.battle,m=effect.move,last=b.mirrorLast
-  let n=copies(b).length
-  if(d.move?.call&&!n)n=1
-  const spent=m?.pass&&!p.fizzle&&copies(b).length?sacrifice(copies(b)):null
-  if(m?.pass&&!p.fizzle)n=Math.max(0,n-1)
-  const prior=m?.thousand?null:last
-  const active=participants(s,prior,spent,m?.thousand)
-  const ready=active.length
-  if(prior?.card.move?.split&&ready)n=Math.min(limit,n+ready)
-  if(m?.split&&n)n=Math.min(limit,n+1)
-  const expired=m?.shatter?0:active.filter(c=>c.left===1).length
-  p.clones=n-expired
-  if(expired)p.detail=[p.detail,expired+'具分身本次到期'].filter(Boolean).join(' · ')
-  if(prior&&ready&&n){
-    const dmg=prior.hits.reduce((sum,h)=>sum+(living(b,h.target)?repeatDamage(h):0),0)
-    p.echo='复现「'+prior.card.name+'」×'+ready+(dmg?' · 每具'+dmg+'伤害':'')
-    if(prior.bond?.restore)p.scale=Math.min(100,p.scale+prior.bond.restore*ready)
-  }
-  if(m?.shatter)p.hits=n
-  if(m?.thousand)p.sync=n
+  const b=s.battle,m=effect.move
+  const roster=projectedRoster(s,d,m,p,p.choice?.borrowed)
+  p.clones=roster.n+Number(roster.split)
+  if(m?.shatter)p.hits=roster.detonations
+  if(m?.thousand)p.sync=roster.n+(p.blade?.images||0)
   if(p.fizzle)return
   if(m?.reflect)p.note='倒影 · 生命 '+b.enemies[b.enemyIndex].hp+' · 10次出手'
   if(m?.split)p.note='分身 '+copies(b).length+' → '+p.clones+' 具'
-  if(m?.pass)p.note='献祭1具 · 随机换武 · 保留热量上限'
+  if(m?.pass)p.note=roster.pass?'献祭1具 · 随机换武 · 保留热量上限':'没有可献祭的术镜 · 不换武'
   if(m?.phantom)p.note='完全闪避 +1 · 成功后召唤分身'
   if(m?.retain)p.note='选择1张手牌，换武时保留'
   if(m?.copy)p.note='选择1张手牌送入墓地'
@@ -198,21 +197,12 @@ function fixedHit(s,clone,card,h){
     hit:h.hit,hits:h.hits,fixed,lift:h.lift,slam:h.slam})
 }
 function hit(s,ctx,event){
-  const h={target:event.target,hit:event.hit,hits:ctx.hits,final:event.final,lift:ctx.lift,slam:ctx.slam}
-  if(ctx.card.move?.thousand){
-    let damage=0
-    for(const c of copies(s.battle))damage+=fixedHit(s,c,ctx.card,h)
-    return damage
-  }
-  ctx.record.hits.push(h)
-  return 0
+  const h={target:event.target,hit:event.hit,hits:ctx.hits,final:event.final}
+  let damage=0
+  for(const id of ctx.syncIds||[])damage+=fixedHit(s,{id},ctx.card,h)
+  return damage
 }
-function damage(s,ctx){
-  const b=s.battle,saved=b.enemies[b.enemyIndex]
-  for(const h of ctx.echo.hits)ctx.damage+=fixedHit(s,ctx.clone,ctx.card,h)
-  if(saved.hp>0)G.selectEnemy(s,b.enemies.indexOf(saved))
-}
-function begin(s,d,ctx,p,replay){
+function begin(s,d,ctx,p){
   const b=s.battle,card=p.as||d,m=card.move
   if(b.kept)delete b.kept[d.id]
   for(const id of p.choice?.discard||[]){
@@ -222,64 +212,43 @@ function begin(s,d,ctx,p,replay){
     delete b.dawnFees[id]
     note(b,d.move?.copy?'mirror-discard':'sun-discard',{target:id,name:G.definition(s,id).name})
   }
-  if(p.choice?.change)b.dawnFees[p.choice.change]=p.choice.direction
   if(!copies(b).length&&!b.phantomEvades&&d.move?.school!=='mirror'&&!b.enemies.some(e=>e.reflectionOf))return
-  // Only the roster at the start of the card can replay the previous action.
-  const existing=[...copies(b)]
+  const existing=[...copies(b)],roster=projectedRoster(s,d,m,p,ctx.borrowed)
   ctx.reflections=b.enemies.filter(e=>e.reflectionOf)
-  if(d.move?.call&&!copies(b).length)summon(s)
-  if(m?.pass&&!p.fizzle&&copies(b).length){
+  if(roster.call)summon(s)
+  if(roster.pass){
     remove(b,sacrifice(copies(b)),'sacrifice')
     p.passed=true
   }
-  if(m?.thousand){
-    ctx.sync=[...copies(b)]
-    note(b,'mirror-sync',{clones:ctx.sync.map(c=>c.id),card:original(card)})
-  }else if(b.mirrorLast&&copies(b).length){
-    const last=b.mirrorLast,saved=b.enemies[b.enemyIndex]
-    for(const clone of existing){
-      if(!copies(b).includes(clone))continue
-      if(last.lifePercent&&!G.effect(s,{op:'life_cost',amount:fee(clone,last)},{clone}))continue
-      note(b,'mirror-repeat',{clone:clone.id,card:last.art,name:last.card.name,target:last.target,form:last.form})
-      const target=living(b,last.target)
-      if(target)G.selectEnemy(s,b.enemies.indexOf(target))
-      const echo={source:'player',card:last.card,clone,shadow:clone.id,echo:last,damage:0}
-      replay(s,last,echo)
-      ctx.damage+=echo.damage
-      clone.left--
-    }
-    const target=saved.hp>0?saved:b.enemies.find(e=>e.hp>0)
-    if(target)G.selectEnemy(s,b.enemies.indexOf(target))
+  // 气刃镜像 only exist for this move. 千影 can also mobilize its persistent 术镜.
+  ctx.skillImages=Array.from({length:p.blade?.images||0},(_,i)=>'blade_image_'+i)
+  ctx.sync=m?.thousand?[...copies(b)]:[]
+  // Real technique mirrors and evades are already-earned effects, not gauges.
+  // A physical card ages them even after swapping, but a virtual borrow does not.
+  ctx.ageMirrors=ctx.borrowed?[]:(m?.thousand?ctx.sync:existing)
+  ctx.syncIds=[...ctx.sync.map(c=>c.id),...ctx.skillImages]
+  if(ctx.syncIds.length){
+    note(b,'mirror-sync',{clones:ctx.syncIds,card:original(card)})
+    if(m?.power||m?.counter)ctx.record={}
   }
   if(m?.shatter){
-    // 万灯 can cast without a clone. Count the single borrowed strike in the next combo.
-    p.hits=copies(b).length||(ctx.borrowed?1:0)
+    p.hits=roster.detonations
     for(const c of [...copies(b)])remove(b,c,'detonate')
   }
-  if(m?.split&&copies(b).length)summon(s)
+  if(roster.split)summon(s)
   if(m?.reflect&&!p.fizzle)reflect(s,b.enemies[b.enemyIndex].instanceId)
   if(m?.phantom)b.phantomEvades=(b.phantomEvades||0)+1
   if(p.choice?.retain)(b.kept??={})[p.choice.retain]=true
-  ctx.record={card,art:p.copyId||original(d),target:b.enemies[b.enemyIndex].instanceId,
-    lifePercent:p.payment?.percent||0,hits:[],vent:p.vent,form:p.form,retain:p.choice?.retain,bond:p.bond,
-    mix:p.mix}
-}
-function repeatUtility(s,last){
-  const b=s.battle,m=last.card.move
-  if(m?.split)summon(s)
-  if(m?.reflect)reflect(s,last.target)
-  if(m?.phantom)b.phantomEvades=(b.phantomEvades||0)+1
-  if(last.retain&&b.hand.includes(last.retain))(b.kept??={})[last.retain]=true
 }
 function finish(s,ctx){
-  const b=s.battle,r=ctx.record
-  if(!r)return
-  for(const c of ctx.sync||[])c.left--
+  if(ctx.mirrorsSettled)return
+  ctx.mirrorsSettled=true
+  const b=s.battle
+  for(const id of ctx.skillImages||[])note(b,'mirror-lost',{clone:id,reason:'resolved'})
+  for(const c of ctx.ageMirrors||[])if(copies(b).includes(c))c.left--
   for(const c of [...copies(b)])if(!c.left)remove(b,c,'expired')
-  for(const e of ctx.reflections)e.turnsLeft--
+  for(const e of ctx.reflections||[])e.turnsLeft--
   if(b.mirrorReward){delete b.mirrorReward;grant(s)}
-  const m=r.card.move
-  b.mirrorLast=(copies(b).length||b.phantomEvades)&&!m?.pass&&!m?.thousand&&!r.card.mantle?r:null
 }
-export const mirror=G.mirror={selection,needs,reason,held,put,moveHand,enterHand,trim,summon,hurt,settle,preview,participants,
-  begin,hit,damage,repeatDamage,repeatUtility,finish}
+export const mirror=G.mirror={selection,needs,reason,held,put,moveHand,enterHand,trim,summon,hurt,settle,preview,
+  begin,hit,finish}

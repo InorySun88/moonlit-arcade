@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>旧外墙 · 五视图档案</title>
+<style>
+:root{color-scheme:dark;--brass:#e4bd82;--line:#474046;--paper:#f7efdc;--ink:#aeb9ce}
+*{box-sizing:border-box}
+html{background:#090f1c;color:var(--paper);font:16px/1.65 system-ui,sans-serif}
+body{max-width:1920px;margin:0 auto;padding:clamp(16px,3.2vw,58px)}
+header,nav,.row{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:20px;justify-content:space-between}
+header>span,small,summary{color:var(--brass);letter-spacing:.1em}
+button,input,select{font:inherit;color:var(--paper);background:#111b2b;border:1px solid #555b68;padding:.5em .8em;border-radius:3px;min-height:44px}
+select{min-width:14em}input{width:12em}
+button,select,summary{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:enabled:hover,a:hover{color:#fff;border-color:var(--brass)}
+a{color:var(--brass);text-decoration-thickness:1px;text-underline-offset:.35em}
+:focus-visible{outline:2px solid var(--brass);outline-offset:4px}
+h1{font:normal clamp(28px,3.1vw,52px)/1.3 "Songti SC",serif;letter-spacing:.1em;margin:.65em 0 .15em}
+#number{font:inherit;font-size:.72em;color:var(--brass)}
+#en{font:normal 1.03rem Georgia,serif;color:var(--ink);letter-spacing:.05em}
+#meta,footer,figcaption,p{color:var(--ink);font-size:.94rem}
+#meta{margin:0 auto 0 0}
+.row{gap:.45em 1.4em}
+#views{display:flex;gap:4px;margin-top:1.1rem;flex-wrap:wrap}
+#views button{border-color:transparent;color:var(--ink);font-size:.95rem}
+#views [aria-pressed=true]{border-color:#a87d47;color:var(--brass);background:#2c2523}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,2vw,40px);margin:22px 0}
+figure{margin:0}
+figure>a{display:block}
+img{width:100%;display:block;background:#060c16}
+.plate{display:grid;align-content:center;min-height:1px;aspect-ratio:3/2;outline:1px solid #68553f;outline-offset:4px;background:#060c16}
+.plate img{aspect-ratio:3/2;object-fit:contain}
+#pilot{grid-template-columns:1fr 1.5fr;align-items:center;gap:6px}
+#pilot img{aspect-ratio:auto}
+figcaption{display:flex;justify-content:space-between;gap:.6em;margin:.96em 0 0}
+figcaption strong{font-weight:500;color:var(--paper)}
+details{margin:1em 0;border-block:1px solid var(--line);padding:1em 0}
+details p{max-width:95ch;font:15px/1.75 ui-monospace,monospace;overflow-wrap:anywhere}
+footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:920px){main{grid-template-columns:1fr}nav{width:100%;gap:.5rem}nav input{flex:1 1 100%;width:100%}nav select{flex:1;min-width:0;width:0}#en{display:block;margin-top:.65em}.row{margin-top:1em}button{padding:.5em .95em}#views button{flex:1;font-size:.89rem;padding:.5em .25em}footer,figcaption{font-size:14px}}
+</style>
+<header>
+<span>月蚀迷城　/　01 旧外墙　·　510 室美术档案</span>
+<nav aria-label="选择房间">
+<input type="search" id="query" placeholder="房号、名称或用途" aria-label="按房号、名称或用途查找">
+<button id="prev" aria-label="上一间">←</button>
+<select id="picker" aria-label="选择房间"></select>
+<button id="next" aria-label="下一间">→</button>
+</nav>
+</header>
+<h1 aria-live="polite"><span id="number"></span> <span id="name"></span> <span id="en" lang="en"></span></h1>
+<div class="row">
+<p id="meta"></p>
+<a href="arms/index.html" id="arms" hidden>样板间五组对照</a>
+<a id="extra" hidden></a>
+<a href="routes.svg">当前 516 室地图 ↗</a>
+</div>
+<div id="views" role="group" aria-label="对照方式">
+<button data-kind="scene" aria-pressed="true">设计与实景</button>
+<button data-kind="model" aria-pressed="false">五视图对照</button>
+<button data-kind="change" aria-pressed="false">改造前后</button>
+</div>
+<main>
+<figure>
+<a id="reference" class="plate"><img id="sheet" alt=""></a>
+<div class="plate" id="pilot" hidden><a href="arms/plan.png"><img src="arms/plan.png" alt="藏兵侧室平面图" loading="lazy"></a><a href="arms/walls.png"><img src="arms/walls.png" alt="藏兵侧室四立面" loading="lazy"></a></div>
+<figcaption><strong id="left"></strong><span id="leftNote"></span></figcaption>
+</figure>
+<figure>
+<a id="photo" class="plate"><img id="scene" alt=""></a>
+<figcaption><strong id="right"></strong><span id="rightNote"></span></figcaption>
+</figure>
+</main>
+<footer>
+<span>设计稿用于确定陈设和材质。门、台阶与高低差以可行走的地图为准。</span>
+<span id="count" aria-live="polite"></span>
+</footer>
+<details><summary>查看 ImageGen 提示词</summary><p id="prompt" lang="en"></p><a id="original" hidden href="arms/prompt.txt">藏兵侧室平面与四立面提示词</a></details>
+<script src="rooms-data.js"></script>
+<script>
+const $=id=>document.getElementById(id)
+const picker=$('picker'),query=$('query')
+const fmt=n=>String(n).padStart(3,'0')
+const roomId=()=>location.hash.slice(1).replace(/^0+(?=\d)/,'')||'0'
+function filter(){
+  const term=query.value.trim().toLowerCase()
+  const options=rooms.filter(r=>[fmt(r.id),r.name,r.en,r.type].join(' ').toLowerCase().includes(term))
+  picker.replaceChildren(...options.map(r=>new Option(fmt(r.id)+'　'+r.name,r.id)))
+  picker.disabled=!options.length
+  if(!options.length)picker.add(new Option('未找到房间',''))
+  $('prev').disabled=$('next').disabled=options.length<2
+  const active=roomId()
+  if(options.some(r=>String(r.id)===active))picker.value=active
+  else if(options.length)location.hash=picker.value
+  update()
+}
+let kind='scene'
+function compare(r){
+  const before=kind==='change',model=kind==='model'
+  const file=fmt(r.id)+'.webp'
+  const directions='俯视　·　北　东　南　西'
+  const pilot=r.id===2&&!before
+  $('reference').hidden=pilot
+  $('pilot').hidden=!pilot
+  $('left').textContent=before?'原房间':'五视图设计稿'
+  $('leftNote').textContent=before?'改造前实景':directions
+  $('right').textContent=model?'模型正交剖视':before?'改造后实景':'游戏模型'
+  $('rightNote').textContent=model?directions:before?'同一机位':'实机取景　·　隐藏界面与角色'
+  if(!pilot){
+    $('sheet').alt=r.name+$('left').textContent
+    $('sheet').src=$('reference').href=(before?'before/':'rooms/')+file
+  }
+  $('scene').alt=r.name+$('right').textContent
+  $('scene').src=$('photo').href=(model?'model/':'views/')+file
+}
+for(const button of $('views').children)button.onclick=()=>{
+  kind=button.dataset.kind
+  for(const b of $('views').children)b.setAttribute('aria-pressed',String(b===button))
+  compare(rooms.find(r=>fmt(r.id)===$('number').textContent))
+}
+function update(){
+  const r=rooms.find(r=>String(r.id)===roomId())||rooms[0]
+  if(!picker.disabled)picker.value=r.id
+  $('count').textContent=picker.disabled?'未找到房间，仍显示原图':(picker.selectedIndex+1)+' / '+picker.length+'　·　点图放大'
+  if($('number').textContent===fmt(r.id))return
+  document.title=r.name+' · 01 外墙'
+  $('number').textContent=fmt(r.id)
+  $('name').textContent=r.name
+  $('en').textContent=r.en
+  $('meta').textContent=[r.type,'标高 '+Number(r.height.toFixed(2))+' m',r.w+' × '+r.d+' 跨',r.shape.split('X').length-1+' 格'].join('　·　')
+  const pilot=r.id===2
+  $('arms').hidden=$('original').hidden=!pilot
+  $('prompt').hidden=pilot
+  if(!pilot)$('prompt').textContent=sheetPrompt(r,r.design)
+  compare(r)
+  const lookout=[232,283,303,410,494,500,511].includes(r.id)
+  const state={409:'血爵倒转',414:'沉血槽排空',450:'配重落下',480:'配重闸升起',527:'水闸升起',534:'暗门开启'}[r.id]
+  $('extra').hidden=!lookout&&!state
+  if(lookout||state){
+    $('extra').textContent=lookout?'查看眺望实景':'查看'+state+'后的实景'
+    $('extra').href='review/'+(lookout?'look-':'open-')+r.id+'.webp'
+  }
+}
+function move(step){
+  if(picker.disabled)return
+  picker.selectedIndex=(picker.selectedIndex+picker.length+step)%picker.length
+  location.hash=picker.value
+}
+query.oninput=filter
+picker.onchange=()=>location.hash=picker.value
+$('prev').onclick=()=>move(-1)
+$('next').onclick=()=>move(1)
+addEventListener('keydown',e=>{
+  if(e.target===query||e.target===picker||e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.key==='ArrowLeft')move(-1)
+  if(e.key==='ArrowRight')move(1)
+})
+addEventListener('hashchange',()=>{
+  if(!Array.from(picker.options).some(o=>o.value===roomId())){
+    query.value=''
+    filter()
+  }else update()
+})
+filter()
+</script>
+</html>

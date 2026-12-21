@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
-import {phoneRotation} from './phone-rotation.js'
+import {phone,phoneRotation} from './phone-rotation.js'
+import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
 import {awakening} from './awakening.js'
@@ -211,7 +212,8 @@ async function boot(){
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC})
   let play,conversation
-  const covered=()=>regionLoading.active||phoneRotation.open||story.open
+  const titleSave=$('titleSave')
+  const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
@@ -995,6 +997,7 @@ async function boot(){
       d.showModal()
       if(d===musicBox)music.refresh()
     }
+    if(phone)bindTitleSave($('manageSave'),prefs,titleSave,legacy=>{trip.afterErase(legacy);cover()})
     const display=bindFullscreen(txt,release)
     const altarTile=()=>origin.zones.get(0).cells[0]
     function guideToAltar(){

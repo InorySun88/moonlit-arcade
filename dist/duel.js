@@ -316,7 +316,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     a.root.position.copy(a.home)
     a.root.scale.setScalar(min(.68,1.24/a.height))
     a.shadow.scale.set(1.38,1.06,1)
-    a.root.visible=a.shadow.visible=true
+    a.root.visible=a.shadow.visible=!a.hiddenForCut
     return a
   }
   function placeEnemies(){
@@ -654,7 +654,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const endQ=k==='end'?fade(q,.01,.974):1
     const win=ending==='win'?endQ:0,fall=ending==='lose'?endQ:0
     const intro=k==='intro'?1-fade(q,.18,1):0
-    if(!locked&&s().battle)selected=s().battle.enemyIndex
+    // The guest switches off a selected mirror even on her untargeted opener.
+    if((!locked||clip.ally)&&s().battle)selected=s().battle.enemyIndex
     const targetId=clip.hits?.[0]?.target||clip.target
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
     const ally=clip.ally&&foe&&guide?.ready
@@ -707,15 +708,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const drift=motion.checked?1:0,model=hero.root,r=camera.aspect
     const narrow=1-fade(r,.48,1.31),mobile=r<.94
     const rising=k==='rise'&&source
-    const riseCut=rising&&motion.checked
-    const landingCut=clip.rupture&&motion.checked&&source
+    const riseCut=rising&&motion.checked&&!ally
+    const landingCut=clip.rupture&&motion.checked&&!ally&&source
     const cutIn=portrait&&motion.checked
     const detail=finish&&motion.checked&&age>=closing.turn&&age<closing.wide
     if(finish&&!!clip.detail!==detail){clip.detail=detail;ui.insert?.(detail)}
     const solo=detail||cutIn&&isMe
     for(const a of actors.values()){
-      if(solo&&a.root.visible){a.hiddenForCut=true;a.root.visible=a.shadow.visible=false}
-      if(!solo&&a.hiddenForCut){a.hiddenForCut=false;a.root.visible=a.shadow.visible=!a.gone}
+      const hide=solo||ally&&a.image
+      if(hide&&a.root.visible){a.hiddenForCut=true;a.root.visible=a.shadow.visible=false}
+      if(!hide&&a.hiddenForCut){a.hiddenForCut=false;a.root.visible=a.shadow.visible=!a.gone}
     }
     const wide=shoulder||ally||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
     const pov=!ending&&!cutIn&&!wide&&!landingCut&&!riseCut
@@ -739,7 +741,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     model.visible=(!summon||!!contract)&&!landingCut&&!riseCut&&!ally
     shadow.visible=!landingCut&&!riseCut&&!ally
     if(echo){
-      echo.root.visible=(!!contract||!!summon&&!pov)&&!landingCut&&!riseCut
+      echo.root.visible=(!!contract||!!summon&&!pov)&&!landingCut&&!riseCut&&!ally
       if(contract){
         echo.root.position.set(home-1.08,.08,.43)
         echo.root.rotation.y=portrait?.67:2.29

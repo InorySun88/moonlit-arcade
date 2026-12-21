@@ -12,6 +12,7 @@ import {altarTitle,altarScript,altarVoices,altarPages,prayerPage} from './dist/a
 const {chromium}=createRequire(import.meta.url)('playwright')
 const touch=process.argv.includes('--touch'),resume=process.argv.includes('--resume'),fromTurn2=process.argv.includes('--from-turn-2')
 const chapterOnly=process.argv.includes('--chapter-only')
+const secondWard=fromTurn2&&!touch&&!chapterOnly
 const mode=touch?'challenge':'all-cards',slot=saveSlot(mode),root=fileURLToPath(new URL('./dist/',import.meta.url)).replace(/\/$/,'')
 const mime={'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png'}
 const server=createServer((req,res)=>{
@@ -33,14 +34,19 @@ try{
     // renderer-constrained device. Do not fabricate a battle or modify HP.
     const read=f=>fs.readFileSync(resolve(root,f),'utf8')
     const {loadTestRules}=await import('./load-test-rules.mjs');loadTestRules(read)
-    const {createJourney}=await import('./dist/rpg.js'),{buildMap}=await import('./dist/area.js')
+    const {createJourney,G}=await import('./dist/rpg.js'),{buildMap}=await import('./dist/area.js')
     const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}
-    const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221,mode)
+    const j=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,secondWard?6:221,mode)
     const pos={...j.begin({newGame:true,teach:true})};j.enter(pos,0)
     for(let i=0;i<320&&!j.state.battle;i++){
       j.map.walk(pos,0,-.055,.29,(x,z,from)=>j.guardBoundary(x,z,from));j.enter(pos,0);j.fieldContact(pos,0,i*.02)
     }
     assert(j.state.battle);for(let i=1;i<=4;i++)j.lessonPage(i)
+    // Break the first ward so the second one opens during the guest's combo.
+    if(secondWard)for(const id of ['mirror_thousand','mirror_shatter','lotus_rain','basic','mirror_reflect','lotus_crown']){
+      const index=j.state.battle.hand.findIndex(uid=>G.definition(j.state,uid).origin==='katana_'+id)
+      assert(index>=0&&j.dispatch({type:'play',index}).ok,id)
+    }
     assert(j.dispatch({type:'endTurn'}).ok);assert.equal(j.state.openingLesson.phase,'assist')
     if(chapterOnly){
       j.introduceAssist()
@@ -60,12 +66,14 @@ try{
     const res=await route.fetch(),js=await res.text(),line='camera.updateProjectionMatrix();camera.updateMatrixWorld()'
     assert(js.includes(line))
     await route.fulfill({response:res,body:js.replace(line,line+`
-    if(clip.kind==='assist'){
+    if(clip.ally){
       const guest=scene.getObjectByName('Fujino'),blade=guest?.getObjectByName('Lionheart')
       if(guest?.parent.visible&&blade){
         const tip=blade.localToWorld(V(0,-1.29,0)),grip=blade.getWorldPosition(V())
         const palm=guest.getObjectByName('left hand').localToWorld(V(-.0167,-.0652,.0147))
-        ;(window.fujinoFrames??=[]).push({id:clip.id,hit:clip.cursor,rise:tip.y-grip.y,
+        const rise=tip.y-grip.y
+        tip.project(camera)
+        ;(window.fujinoFrames??=[]).push({id:clip.id,hit:clip.cursor,rise,edge:Math.max(Math.abs(tip.x),Math.abs(tip.y)),
           height:guest.getObjectByName('pelvis').position.y,gap:palm.distanceTo(blade.localToWorld(V(0,.08,0)))})
       }
     }`)})
@@ -179,6 +187,9 @@ try{
   await p.locator('#allyTurn .allyCard').evaluate(el=>el.decode());await capture('combo')
   if(resume){await reopen();await at('#allyTurn')}
   await at('#awakening[open]');assert.match(await p.locator('#awakening .storyText p').innerText(),/covers the basics|基本操作就到这里/)
+  const followThrough=await p.evaluate(()=>window.fujinoFrames)
+  assert(followThrough.every(f=>f.edge<1),'blade stays in frame through phase changes and recovery')
+  if(secondWard)assert(followThrough.some(f=>f.id==='phase_2'))
   const victory=await raw();assert.equal(victory.state.openingLesson.phase,'farewell');assert.equal(victory.state.metrics.kills,1)
   assert(!await p.locator('#resolution').isVisible());await capture('farewell')
   await click('#awakening .advance');await at('#resolution');assert(!(await raw()).state.openingLesson)

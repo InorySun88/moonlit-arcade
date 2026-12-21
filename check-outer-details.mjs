@@ -1,7 +1,7 @@
 import './test-district-painters.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
@@ -14,10 +14,7 @@ import {wallDirections,wallLookout} from './dist/outer-wall-plan.js'
 import {outerChestSpot} from './dist/outer-chests.js'
 
 const read=name=>fs.readFileSync('dist/'+name,'utf8')
-const box=vm.createContext({console,structuredClone})
-for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
-  vm.runInContext(read(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
+loadTestRules(read)
 const {createJourney,restoreCell}=await import('./dist/rpg.js')
 const {fieldEvents}=await import('./dist/field.js')
 const map=buildMap(JSON.parse(read('area.json')))

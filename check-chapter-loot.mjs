@@ -2,15 +2,12 @@
 // runs (including roaming encounters and Lord victory) are in check-chapter-run.mjs.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 import {wallDirections} from './dist/outer-wall-plan.js'
 
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
-const box=vm.createContext({console,structuredClone})
-for(const [,src] of input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
-  vm.runInContext(input(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
+loadTestRules(input)
 const {createJourney,G,W,X,catalog}=await import('./dist/rpg.js')
 const {active,boss,caches,starter,switchCard}=await import('./dist/chapter-one.js')
 const {disciplines}=await import('./dist/rules/katana-schools.js')

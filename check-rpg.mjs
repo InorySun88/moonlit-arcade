@@ -1,12 +1,10 @@
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import assert from 'node:assert/strict'
 import {buildMap} from './dist/area.js'
 const input=file=>fs.readFileSync('dist/'+file,'utf8')
-const box=vm.createContext({console,structuredClone})
-for(const [,src] of input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(input(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
+const {box,scripts}=loadTestRules(input)
 const {G,X,W,catalog,createJourney,slot,hasSave,eraseSave}=await import('./dist/rpg.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
@@ -50,7 +48,6 @@ const act=(type,index=0,run=j)=>run.dispatch({type,index})
 
 const {cues,createDuel}=await import('./dist/duel.js')
 const {face,illustration,likeness}=await import('./dist/satchel.js')
-const scripts=[...input('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g)].map(([,n])=>n)
 assert.equal(scripts.length,13)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
 const forks={

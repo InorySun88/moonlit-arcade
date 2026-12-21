@@ -224,6 +224,20 @@ function migrateShadows(s){
     return d.move&&!G.combos.reason(s,d)
   }))fill(s)
 }
+// Saves snapshot complete physical card faces; do not rebuild their hands,
+// retained cards, copy overrides, or equipped deck when changing a school's rules.
+function migrateGreatsword(b){
+  if(!b?.cardData?.arts_lastlight_9||b.cardData.arts_lastlight_9.move?.trueRelease)return
+  for(const d of [...Object.values(b.cardData),b.isshin?.card,b.mirrorLast?.card]){
+    if(!d||d.aspect)continue
+    const current=cards[d.origin||d.id]
+    if(current?.family==='greatsword'&&current.move){
+      for(const key of ['move','school','desc','heat','gate','mult','targetSide'])d[key]=current[key]
+    }else if(current?.link?.style==='lastlight'){
+      d.name=current.name;d.desc=current.desc
+    }
+  }
+}
 // Existing physical IDs, piles, deck choices, old ownership and in-flight card instances survive.
 function migrateDaggerCycle(b){
   if(!b?.arm||b.daggerCycle===2)return
@@ -242,6 +256,7 @@ function migrate(s){
   // Old saves could bank shadows under other weapons. Never reset an active weapon on load.
   if(s.battle?.arm&&s.battle.sun!=null&&!hasShadowGauges(s.battle))clearWeaponGauge(s.battle)
   G.forms.restore(s)
+  migrateGreatsword(s.battle)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
   if(s.campaignMode===chapter.mode){
     migrateDaggerCycle(s.battle)

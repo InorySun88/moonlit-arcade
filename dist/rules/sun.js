@@ -124,7 +124,7 @@ function shadowPlan(b,m,p,amount,pick,attack){
   else if(m.power&&bright)p.sunHits=2*(p.sunHits||m.hits||1)
   return p
 }
-export function planHeat(b,m,price,amount,pick,attack){
+export function planHeat(b,m,price,amount,pick,attack,heatLimit=b.heatCap){
   const p={arm:b.arm,turn:b.turn,heat:b.heat,heatUsed:b.heatUsed,heatCap:b.heatCap,...gauges(b),price}
   if(!hasShadowGauges(b))p.sun=p.moon=0
   if(shadow(m)&&gaugeLock(b,m))return p
@@ -144,10 +144,10 @@ export function planHeat(b,m,price,amount,pick,attack){
   }
   if(m.finish==='limit'||m.finish==='use'){
     const frames=[frame(p)]
-    const room=price.mode==='heat'?b.heatCap-p.heat:p.heat-p.heatUsed
+    const room=price.mode==='heat'?heatLimit-p.heat:p.heat-p.heatUsed
     const hits=Math.max(1,Math.ceil(room/amount))
-    for(let i=0;i<hits;i++){pay(p,price.mode,amount,b.heatCap);frames.push(frame(p))}
+    for(let i=0;i<hits;i++){pay(p,price.mode,amount,heatLimit);frames.push(frame(p))}
     p.channel={frames,full:false}
-  }else pay(p,price.mode,amount,b.heatCap)
+  }else pay(p,price.mode,amount,heatLimit)
   return p
 }

@@ -70,6 +70,12 @@ else{
     const blades=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-dual-blades.json',import.meta.url),'utf8'))
     for(const k of ['catalog','first','loot','receipt','cache'])expected[k]=blades[k]
   }
+  // Greatsword card faces change the first fight's embedded definitions.
+  // Its earlier seeded victory also advances the loot and later boss-intent rolls.
+  if(catalog.cards.arts_lastlight_9?.move?.trueRelease){
+    const sword=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-greatsword.json',import.meta.url),'utf8'))
+    for(const k of ['catalog','first','loot','receipt','cache','boss'])expected[k]=sword[k]
+  }
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

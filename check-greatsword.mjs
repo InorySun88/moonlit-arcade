@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 
 // Focused mechanics fixtures. Natural decks/rooms/stats are checked separately
 // in check-greatsword-level1.mjs; these cases deliberately isolate boundaries.
-export function checkGreatsword({G,battle,disciplines,index}){
+export async function checkGreatsword({G,battle,disciplines,index,player,journey}){
+  const {cardRule,forecast,practiceGateHint}=await import('./dist/combos.js')
+  const {practice}=await import('./dist/practice.js')
   const book=G.getContent().cards
   function cast(s,id){
     const b=s.battle,i=index(s,id),d=G.definition(s,b.hand[i]),from=b.events.length
@@ -108,6 +110,76 @@ export function checkGreatsword({G,battle,disciplines,index}){
     b.sun=0
     assert.equal(G.combos.reason(s,d),'')
   }
+  const finish=disciplines.lastlight.hero,link='link_style_lastlight'
+  const [dawn,,,sea]=disciplines.twilight.cards
+  function solarPreview(s,i,limit,hits){
+    const b=s.battle,d=G.definition(s,b.hand[i]),p=G.combos.plan(s,d,i)
+    const text=forecast(b,d,p)
+    assert.equal(G.cardReason(s,i),'')
+    assert.deepEqual([p.price.mode,p.price.amount,p.heat,p.hits],['solar',20,limit,hits])
+    assert(cardRule(d,p).label.includes('每击升温20%至'+limit+'%'))
+    assert(text.includes(hits+'击')&&text.includes('热量 '+b.heat+'% → '+limit+'%')&&text.includes('真蓄极限 '+limit+'%'),text)
+    return p
+  }
+  {
+    // A shuffled legal deck, real weapon transfer and the actual throne.
+    const j=journey(),s=j.state,ok=r=>assert(r.ok,r.reason)
+    j.begin();ok(j.dispatch({type:'armWeapon',family:'daggers'}))
+    const deck=[...disciplines.twilight.cards.slice(0,9).flatMap(id=>[id,id]),dawn,link]
+    ok(j.dispatch({type:'weaponDeck',family:'daggers',cards:deck}))
+    ok(j.dispatch({type:'katanaPreset',family:'greatsword',key:'lastlight'}))
+    const throne=j.map.zones.get(43)
+    ok(j.enter(throne.bossTile||throne.cells[0],0));ok(j.interact())
+    const b=s.battle,held=id=>b.hand.findIndex(uid=>G.definition(s,uid).origin===id)
+    assert.equal(b.roomBossId,'lord_0')
+    for(const id of [dawn,dawn,dawn,link])ok(j.dispatch({type:'play',index:held(id)}))
+    assert.deepEqual([b.heat,b.heatCap,b.sun,b.arm],[75,200,100,'greatsword'])
+    const i=held(finish)
+    solarPreview(s,i,400,17)
+    ok(j.dispatch({type:'play',index:i}))
+    assert.equal(b.heat,400)
+    assert.equal(b.events.filter(e=>e.type==='damage'&&e.skillOrigin===finish).length,17)
+  }
+  {
+    const s=battle('lastlight'),b=s.battle,i=index(s,finish),d=G.definition(s,b.hand[i])
+    Object.assign(b,{heat:520,heatCap:300,sun:100,sunTurn:b.turn})
+    solarPreview(s,i,600,4)
+    const atLimit=structuredClone(s);atLimit.battle.heat=600
+    const lock=G.cardReason(atLimit,i)
+    assert.match(lock,/真蓄已满.*600%/)
+    assert.equal(forecast(atLimit.battle,d,G.combos.plan(atLimit,d,i)),lock)
+    assert.equal(G.playCard(atLimit,i).reason,lock)
+    atLimit.battle.sun=0
+    assert.equal(G.cardReason(atLimit,i),'','A full stack can still be vented without 烈日')
+    assert.equal(cast(s,finish).hits.length,4)
+    assert.equal(b.heat,600)
+  }
+  {
+    const s=battle('twilight'),b=s.battle,i=index(s,sea),d=G.definition(s,b.hand[i])
+    Object.assign(b,{heat:480,heatCap:300,sun:100,sunTurn:b.turn})
+    const p=G.combos.plan(s,d,i)
+    assert.match(cardRule(d,p).label,/至500%/)
+    assert.match(forecast(b,d,p),/480% → 500%/)
+    b.heat=520
+    assert.match(G.cardReason(s,i),/500%/)
+    assert.equal(forecast(b,d,G.combos.plan(s,d,i)),'热量已达500%')
+  }
+  {
+    const trial=practice(player)
+    for(const [school,gate] of [['oath',70],['zenith',68],['lastlight',70]]){
+      trial.choose(school)
+      const {state:s}=trial,b=s.battle,i=b.hand.indexOf(disciplines[school].hero)
+      assert.equal(b.heat,0)
+      assert.match(practiceGateHint(b),/仍需满足牌面热量门槛/)
+      assert.equal(G.cardReason(s,i),'需'+gate+'%热量，差'+gate+'%')
+      assert.equal(trial.dispatch({type:'play',index:i}).ok,false)
+      b.heat=gate
+      assert.equal(G.cardReason(s,i),'')
+    }
+    trial.choose('forge')
+    assert.match(practiceGateHint(trial.state.battle),/忽略起手门槛/)
+    assert.equal(G.cardReason(trial.state,trial.state.battle.hand.indexOf(disciplines.forge.cards[1])),'')
+  }
   {
     const s=battle('lastlight'),b=s.battle
     const uid=b.hand.find(id=>b.cardData[id].origin.startsWith('arts_lastlight'))
@@ -120,5 +192,5 @@ export function checkGreatsword({G,battle,disciplines,index}){
     assert.equal(b.cardData.link_style_lastlight.name,'热切·真蓄')
     assert.equal(b.cardData.arts_lastlight_9.move.trueRelease,true)
   }
-  console.log('Greatsword: actual armor, damage-to-ward, launch segments, scoped true charge/solar caps, save IDs and physical hands passed.')
+  console.log('Greatsword: actual armor, damage-to-ward, launch segments, true charge/solar previews, practice gates, save IDs and physical hands passed.')
 }

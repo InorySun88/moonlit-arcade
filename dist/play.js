@@ -6,7 +6,7 @@ import {clamp,fade,lerp} from './geometry.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
 import {practice,opponents} from './practice.js'
-import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo} from './combos.js'
+import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions} from './satchel.js'
 
 // The quartermaster, the orchestra and the cellar each kept a different
@@ -540,7 +540,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const p=handPlan(s,c,i),rule=cardRule(c,p)
     const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id)
     const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
-      b.freePractice&&!b.mirrorPractice&&!b.sunPractice?'自由试招，忽略起手门槛':''].filter(Boolean)
+      practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
     box.classList.toggle('lotusRule',c.move?.school==='lotus'||shadow(c.move))
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))

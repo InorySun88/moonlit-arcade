@@ -648,7 +648,7 @@ for(const key of schools){
   assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
 }
 const {checkMirror}=await import('./check-mirror.mjs')
-checkGreatsword({G,battle,disciplines,index})
+await checkGreatsword({G,battle,disciplines,index,player:base.state,journey:()=>createJourney(world,map,null,1,'all-cards')})
 checkMirror({G,battle,disciplines,verifyPiles})
 checkLotus({G,battle,disciplines,verifyPiles,forecast})
 checkSun({G,battle,disciplines,verifyPiles,forecast,player:base.state,practice:(await import('./dist/practice.js')).practice})

@@ -9,6 +9,9 @@ export {disciplines,keys,families,category,finishTypes,shadow}
 // other weapons, summons and incarnations receive no greatsword privileges.
 const swordBody=b=>b?.arm==='greatsword'&&!b.morph&&!b.summon
 const trueCharge=(b,m)=>swordBody(b)&&m?.school==='lastlight'
+const trueChargeLimit=(b,m)=>trueCharge(b,m)?2*b.heatCap:0
+const trueChargeLock=(b,price,limit)=>limit&&b.heat>=limit&&(price?.mode==='heat'||price?.mode==='solar')?
+  '真蓄已满（'+limit+'%），无法继续升温':''
 const swordAttack=(b,ctx)=>swordBody(b)&&!ctx.dot&&!ctx.shadow&&!ctx.borrowed&&!ctx.clone&&
   (ctx.weaponHit||ctx.counter)&&ctx.card?.family==='greatsword'&&ctx.card.move?.school
 const armorPierce=b=>Math.floor(Math.max(0,b.heat)/10)
@@ -34,13 +37,18 @@ const note=(b,type,text,data={})=>b.events.push({turn:b.turn,type,text,...data})
 export const overheated=b=>!!(b?.arm&&!b.summon&&(!b.freePractice||b.mirrorPractice||b.sunPractice||swordBody(b))&&b.heat>=b.heatCap)
 export const heatLock='过热中，可排热、降温、以烈日升温、支付生命发动红莲或结束回合'
 export const usesHeat=m=>!!m?.use||m?.finish==='use'
+const practiceSkipsGates=b=>b.freePractice&&!swordBody(b)
+export function practiceGateHint(b){
+  if(!b.freePractice||b.mirrorPractice||b.sunPractice)return ''
+  return practiceSkipsGates(b)?'自由试招，忽略起手门槛':'自由试招，仍需满足牌面热量门槛'
+}
 export function coolingRate(s){
   const b=s.battle
   const speed=b.playerSpeed*(b.states||[]).reduce((f,x)=>f*(x.speedFactor||1),1)/100
   return Math.max(1,Math.round(5*speed*(100+b.heatUsed+b.coolingBuff+(has(s,'gray_swift')?15:0)))/10)
 }
 const converted=p=>p?.price&&(p.price.changed||p.price.mode==='solar'||p.price.mode==='cool')
-function costView(m,price){
+function costView(m,price,solarLimit=500){
   if(m.finish==='lanterns')return [finishTypes.lanterns.cost,finishTypes.lanterns.badge]
   if(m.fence)return ['消耗全部护盾','耗盾']
   if(m.sunStrike)return ['消耗全部日影','清日']
@@ -50,7 +58,7 @@ function costView(m,price){
   const {mode,amount}=price
   const name=mode==='vent'?'排热':mode==='cool'?'降温':'升温'
   const step=m.chilian||m.drop||m.finish==='use'||m.finish==='limit'
-  const until=step&&!m.chilian&&!m.drop?mode==='solar'?'至500%':mode==='heat'?'至上限':mode==='cool'?'至已排热量':'至用尽':''
+  const until=step&&!m.chilian&&!m.drop?mode==='solar'?'至'+solarLimit+'%':mode==='heat'?'至上限':mode==='cool'?'至已排热量':'至用尽':''
   return [(step?'每击':'')+name+amount+'%'+until,(mode==='vent'?'排':mode==='cool'?'降':'+')+amount]
 }
 export function cardRule(d,p){
@@ -60,7 +68,7 @@ export function cardRule(d,p){
   if(!m)return
   if(shadow(m)||converted(p)&&!p.as){
     const price=p?.price||fee({},d)
-    const [cost,badge]=costView(m,price)
+    const [cost,badge]=costView(m,price,p?.chargeLimit)
     const source=[price.changed?price.reserve?'祭暮':'祭晨':'',price.mode==='solar'?'烈日':price.mode==='cool'?'寒月':''].filter(Boolean)
     const label=[d.school,category(m),m.gate?'需'+m.gate+'%热量':'',...source,cost].filter(Boolean).join(' · ')
     return {label,badge,text:'',chain:accent(d)}
@@ -79,16 +87,19 @@ export function forecast(b,d,p){
   if(p.invalid&&!p.choosing)return p.invalid
   const lock=swarmLock(b,d.move)
   if(lock)return lock
+  const full=trueChargeLock(b,p.price,p.chargeLimit)
+  if(full)return full
   if(d.move?.copy&&p.as)return '照影 · '+p.as.copiedName+'　热量 '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'%'
   if(d.mantle)return '化身 · 热量 '+b.heat+'% → 0% · 补正回满'
   if(shadow(d.move)||converted(p)){
     if(p.choosing)return '选择1张手牌查看效果'
     const price=p.price
     if(price?.mode==='vent'&&available(b)<(d.move.finish==='use'?1:price.amount))return '可用热量不足'
-    if(price?.mode==='solar'&&b.heat>=500&&!d.move.tide)return '热量已达500%'
+    if(price?.mode==='solar'&&!p.chargeLimit&&b.heat>=500&&!d.move.tide)return '热量已达500%'
     if(d.move.sleeve)return '抽牌后自选顺序　连锁结束清空月影'
     if(d.move.fence||d.move.sunStrike||d.move.shadowDouble)return p.note
     return [p.hits>1?p.hits+'击':'',p.forceCrit?'必暴击':'',p.moonCap?'上限 '+b.heatCap+'% → '+p.heatCap+'%':'',p.heat!==b.heat?'热量 '+b.heat+'% → '+p.heat+'%':'',
+      p.chargeLimit&&price?.mode==='solar'?'真蓄极限 '+p.chargeLimit+'%':'',
       p.heatUsed!==b.heatUsed?'已排热 '+b.heatUsed+'% → '+p.heatUsed+'%':'',
       p.sun!==b.sun?'日影 '+b.sun+' → '+p.sun:'',p.moon!==b.moon?'月影 '+b.moon+' → '+p.moon:'',
       p.consumeDouble?'新增槽值翻倍':'',p.overheat?'过热':''].filter(Boolean).join('　')||p.note||'热量不变'
@@ -104,7 +115,7 @@ export function forecast(b,d,p){
       (p.heatCap!==b.heatCap?'　上限 '+p.heatCap+'%':'')+(p.chargeFocus?'　'+p.note:'')
   }
   const heat=payment+(p.channel?p.hits+(d.move.thousand?'轮　':'击　'):'')+'热量 '+b.heat+'% → '+p.heat+'% / '+p.heatCap+'%'
-  return heat+(trueCharge(b,d.move)?'（真蓄极限 '+(2*b.heatCap)+'%）':'')+(p.returns?'　'+(p.overheat?'过热 · ':'')+'回手排热'+d.move.heat+'%':p.overheat?'　过热 · 仍可排热':'　补正 '+b.scale+'% → '+p.scale+'%')
+  return heat+(p.chargeLimit?'（真蓄极限 '+p.chargeLimit+'%）':'')+(p.returns?'　'+(p.overheat?'过热 · ':'')+'回手排热'+d.move.heat+'%':p.overheat?'　过热 · 仍可排热':'　补正 '+b.scale+'% → '+p.scale+'%')
 }
 export function guide(){
   return '每回合初始上限100%，换武每次增加100%，最高500%。焚苑的额外上限另计。50%热量起攻击伤害+20%。过热和终结都不自动交回合。过热时仍可排热、降温或以烈日升温，红莲攻击可支付生命值发动；真蓄可以继续升温，最多至本回合名义上限的两倍。'
@@ -177,8 +188,8 @@ function reason(s,d){
   const why=swarmLock(b,m)||mirror.reason(s,d)
   if(why)return why
   const vent=venting(b,d),pay=payment(s,d),price=m&&fee(b,d)
-  const charge=trueCharge(b,m)
-  if(charge&&b.heat>=2*b.heatCap&&(price.mode==='heat'||price.mode==='solar'))return '真蓄已满，无法继续升温'
+  const charge=trueChargeLimit(b,m),full=trueChargeLock(b,price,charge)
+  if(full)return full
   if(!charge&&price?.mode==='solar'&&b.heat>=500&&!m.tide)return '热量已达500%，无法以烈日升温'
   if(overheated(b)&&!charge&&!price?.reserve&&price?.mode!=='cool'&&m?.school!=='lotus'&&m?.finish!=='lanterns'&&!m?.fence&&m?.metric!=='over'&&m?.metric!=='moon')return heatLock
   if(d.link){
@@ -190,7 +201,7 @@ function reason(s,d){
   }
   if(d.family!==b.arm&&!mirror.held(b,d.id))return '当前武器不匹配'
   if(pay&&!pay.ok)return '无法足额支付'+pay.amount+'点生命值'
-  if(b.freePractice&&!swordBody(b)&&!vent&&!m.mend&&m.school!=='mirror'&&!shadow(m))return ''
+  if(practiceSkipsGates(b)&&!vent&&!m.mend&&m.school!=='mirror'&&!shadow(m))return ''
   if(!vent&&b.heat<d.gate)return '需'+d.gate+'%热量，差'+(d.gate-b.heat)+'%'
   if(price.mode==='vent'){
     if(m.finish==='use')return available(b)>0?'':'热量已用尽'
@@ -288,9 +299,10 @@ function calculate(s,d,i,pick){
   const raw=warmth>0&&discount&&has(s,'gray_blood')?Math.max(1,warmth-3):warmth
   const breath=raw>0&&discount&&has(s,'gray_breath')&&((b.cardsPlayed||0)+1)%3===0&&G.effectiveTypes(s,d).includes('刀')?Math.min(raw-1,s.souls.gray.gray_breath>=6?10:5):0
   const amount=form>1?Math.max(3,raw-breath):raw-breath
-  const charge=trueCharge(b,m)&&!pick?.borrowed&&!copied
-  const p=planHeat(b,m,price,amount,pick,m.fence?G.actorAtk(s):0,charge?b.heatCap*2:b.heatCap,charge?b.heatCap*2:500)
-  const release=charge&&m.trueRelease&&b.heat===2*b.heatCap&&price.mode==='vent'
+  const charge=pick?.borrowed||copied?0:trueChargeLimit(b,m)
+  const p=planHeat(b,m,price,amount,pick,m.fence?G.actorAtk(s):0,charge||b.heatCap,charge||500)
+  if(charge)p.chargeLimit=charge
+  const release=charge&&m.trueRelease&&b.heat===charge&&price.mode==='vent'
   if(release)p.channel.full=true
   if(charge&&m.chargeFocus){
     p.chargeFocus=Math.max(0,Math.min(100,Math.floor(100*(b.heat-b.heatCap)/b.heatCap)))

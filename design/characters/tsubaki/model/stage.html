@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>椿 · 返棘　|　月蚀迷城</title>
+<style>
+:root{--ink:#351e30;--red:#77263f;--line:#92677550;--paper:#fffaf6ca;--x:max(4vw,env(safe-area-inset-left));color:var(--ink);font:16px "Songti SC","Noto Serif SC",serif}
+*{box-sizing:border-box}
+body{overflow:hidden;margin:0;height:100dvh;background:radial-gradient(ellipse at 48% 39%,#fff8f3 0%,#eee5e8 56%,#d9cfd9)}
+canvas,#frame{position:absolute}
+canvas{inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+canvas:active{cursor:grabbing}
+#frame{inset:1.6vh 18vw calc(7vh + 60px);pointer-events:none}
+header,nav,.tools,footer,.player,#msg{position:absolute}
+header,nav,footer{left:var(--x)}
+header,footer{pointer-events:none}
+header,.tools{top:5vh}
+header{display:grid;gap:1.5vh;justify-items:start}
+h1{font-size:clamp(44px,min(5.7vw,9vh),84px);line-height:1;font-weight:500;margin:0 -.025em;color:#43152c}
+small{font:12px Georgia,serif;letter-spacing:.27em;color:var(--red)}
+header span{letter-spacing:.24em;font-size:16px}
+header span:before{content:"";display:inline-block;width:26px;height:1px;background:#b78049;vertical-align:middle;margin-right:.67em}
+button{min-height:40px;min-width:44px;border:1px solid transparent;background:transparent;font:inherit;font-size:15px;letter-spacing:.095em;cursor:pointer;color:inherit;padding:8px 15px;border-radius:3px;white-space:nowrap}
+button:hover{border-color:var(--line);background:#fff9f4}
+button:focus-visible,input:focus-visible{outline:2px solid #a75528;outline-offset:2px}
+button[aria-pressed=true]{background:var(--red);color:#fff4dc}
+nav{display:grid;top:51%;transform:translateY(-42%);gap:5px}
+nav button{letter-spacing:.28em;text-indent:.28em;padding:8px 24px;background:#fffaf48e}
+.tools,.group,.player{display:flex;align-items:center;gap:3px}
+.tools{right:max(4vw,env(safe-area-inset-right));gap:10px}
+.group,#spin,.player{padding:3px;border:1px solid var(--line);background:var(--paper);box-shadow:0 3px 18px #55203608;border-radius:6px}
+#spin{min-height:48px;padding:6px 12px}
+#spin[aria-pressed=true]{background:#522035}
+.player{bottom:max(3.8vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);gap:6px;padding:6px;max-width:96vw}
+.player button{font-size:14px}
+#play{font-family:system-ui,sans-serif;font-size:16px;letter-spacing:-.07em;color:var(--red);border-left-color:var(--line)}
+input{margin:0 8px;accent-color:var(--red);width:clamp(90px,17vw,315px);height:32px;cursor:pointer;touch-action:none}
+output,#speed{font:13px Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#744355}
+output{width:7.7em;text-align:center;font-family:ui-monospace,monospace}
+#speed{padding:6px 10px;text-align:center;min-width:60px}
+footer{bottom:5.6vh;color:#7a5966;font:12px system-ui,sans-serif;letter-spacing:.08em;line-height:1.7}
+#msg{inset:45% 15%;text-align:center;letter-spacing:.14em}
+@media(max-width:1100px){footer{display:none}#frame{left:16vw;right:16vw}}
+@media(max-height:670px),(max-width:760px){
+  :root{--x:max(2vw,env(safe-area-inset-left))}
+  header{gap:5px;top:3vh}
+  header span,header small:last-of-type{display:none}
+  small{font-size:10px;letter-spacing:.2em}
+  h1{font-size:32px}
+  #frame{inset:1vh 14vw calc(53px + env(safe-area-inset-bottom))}
+  .tools{right:max(2vw,env(safe-area-inset-right));top:3vh;flex-direction:column;gap:5px}
+  .tools .group{flex-direction:column;width:100%}
+  .tools button,#spin,nav button,.player button{padding:5px 9px;font-size:13px;min-height:34px}
+  #spin{width:100%}
+  nav{top:52%;transform:translateY(-43%);gap:2px}
+  nav button{letter-spacing:.12em;text-indent:.12em;min-height:min(37px,9.4vh)}
+  .player{bottom:max(6px,env(safe-area-inset-bottom));padding:3px;gap:2px}
+  #play{font-size:14px}#speed{min-width:51px}
+  output{font-size:12px}
+}
+@media(max-height:400px) and (orientation:landscape){
+  header{gap:1px;top:2vh}h1{font-size:26px}
+  nav{top:50%;transform:translateY(-45%)}
+}
+@media(orientation:portrait) and (max-width:850px){
+  header{left:5vw}.tools{right:5vw;flex-direction:row}.tools .group{flex-direction:row}
+  #frame{inset:11vh 1vw calc(110px + env(safe-area-inset-bottom))}
+  nav{left:0;right:0;top:auto;bottom:calc(59px + env(safe-area-inset-bottom));transform:none;display:flex;justify-content:center}
+  nav button{padding:5px 1.4vw;letter-spacing:0;text-indent:0;min-height:36px;min-width:0}
+  output{display:none}input{min-width:40px;width:22vw;margin:0 3px}
+  .player{width:94vw;justify-content:space-between;bottom:calc(10px + env(safe-area-inset-bottom))}
+}
+</style>
+<canvas aria-label="椿的三维模型。拖动旋转，双指缩放，双击复位" tabindex="0"></canvas>
+<div id="frame"></div>
+<header><small>月蚀迷城</small><h1>椿</h1><small>TSUBAKI</small><span>返棘</span></header>
+<nav aria-label="镜头"><button>全身</button><button>侧面</button><button>背面</button><button>头肩</button><button>握柄</button><button>托圈</button><button>长靴</button></nav>
+<div class="tools">
+  <div class="group" role="group" aria-label="持握"><button id="armed">持鞭</button><button id="bare">空手</button></div>
+  <button id="spin" aria-pressed="false">旋转</button>
+</div>
+<div class="player" role="group" aria-label="动作预览">
+  <button id="idle">待机</button><button id="return" title="持鞭播放一圈归掌">一圈归掌</button>
+  <button id="play" aria-label="播放">▶</button>
+  <input id="time" type="range" min="0" max="5" value="0" step=".001" aria-label="动作进度">
+  <output id="clock" for="time">0.00 / 5.00</output>
+  <button id="speed" aria-label="切换播放速度">1×</button>
+</div>
+<footer>拖动旋转　滚轮缩放<br>右键平移　双击复位</footer>
+<div id="msg" role="status">正在载入椿与返棘</div>
+<script id="data" type="application/octet-stream">GLB_DATA</script>
+<script>/* THREE LICENSE */
+/* STUDIO */
+</script>
+</html>

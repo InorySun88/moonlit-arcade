@@ -171,37 +171,9 @@ export function weaponArms(root,hips,limbs,unit,swordLength=1.445){
   return {wrist,wristAt,reachHand,weaponHands}
 }
 
-export function createYinling(tex,kit){
-  const root=new T.Group(), rig=new T.Group(),groups=new Map(),bones=[],base=[]
-  const arms=new Map(),body=[]
-  let batch=groups,eyesOnly=false
-  const eyes={value:V()},expression={value:V()},rand=random(520),both=[-1,1]
-  root.add(rig)
-  function bone(name,parent,x,y,z=0){
-    const b=new T.Bone()
-    b.name=name
-    b.i=bones.length
-    base.push(V(x,y,z))
-    bones.push(b)
-    b.position.copy(base[b.i])
-    if(parent)b.position.sub(base[parent.i])
-    ;(parent||rig).add(b)
-    return b
-  }
-  const hips=bone('pelvis',null,0,99), spine=bone('spine',hips,0,116),
-    chest=bone('ribs',spine,0,133),neck=bone('neck',chest,0,150),head=bone('head',neck,0,156)
-  const limbs=both.map(s=>{
-    const side=s<0?'right':'left'
-    const thigh=bone(side+' thigh',hips,s*7.97,96,-.7),shin=bone(side+' shin',thigh,s*8.12,54,1.4)
-    const foot=bone(side+' foot',shin,s*8.25,11,-1)
-    const arm=bone(side+' arm',chest,s*12.78,146.64),elbow=bone(side+' elbow',arm,s*16.47,118,-2.14)
-    const hand=bone(side+' hand',elbow,s*19.51,95.3,1.81)
-    const lock=bone(side+' sidelock',chest,s*8.51,146,7)
-    const tail=bone(side+' tail',hips,s*13.81,109,-4.18),tip=bone(side+' tip',tail,s*20.81,77,-7)
-    return {arm,elbow,hand,thigh,shin,foot,tail,tip,lock,s,plant:V(),planted:false,goal:V(),last:V(),from:V(),lift:0}
-  })
-  const grip=limbs[0].hand,apron=bone('front pleat',hips,0,102,5.3)
-  const hairRoot=bone('nape',head,0,160.57,-8),hairMid=bone('hair',hairRoot,0,145,-13),hairTip=bone('ends',hairMid,0,124,-16)
+function dressYinling(tex,kit,{rig,bones,both,hips,spine,chest,neck,head,limbs,apron,hairRoot,hairMid,hairTip,ribbons,curls,eyes,expression,body,grasp}){
+  const groups=new Map(),arms=new Map(),rand=random(520)
+  let batch=groups
   function add(g,m,joint){
     const p=g.attributes.position,ids=new Uint16Array(p.count*4),weights=new Float32Array(p.count*4)
     for(let i=0;i<p.count;i++){
@@ -235,14 +207,12 @@ export function createYinling(tex,kit){
   }
   const torso=y=>y>143?[chest,neck,fade(y,145,152)]:y>124?[spine,chest,fade(y,126,140)]:[hips,spine,fade(y,106,121)]
   const front=(y,x)=>[limbs[x<0?0:1].lock,head,fade(y,142,158)]
-  const ribbons=both.map(s=>bone((s<0?'right':'left')+' ribbon',head,4+s*.6,162.1,-13.33))
-  const curls=both.map(s=>bone((s<0?'right':'left')+' curls',hairMid,13*s,131,-15))
   const hair=(y,x)=>y>154?[hairRoot,head,fade(y,154,162)]:y>135?[hairMid,hairRoot,fade(y,136,154)]:
     [hairTip,hairMid,fade(y,106,135),curls[x<0?0:1],fade(abs(x),4,14)]
   const standard=(color,roughness=.58,metalness=0,other={})=>new T.MeshStandardMaterial({color,roughness,metalness,...other})
   const print=(map,roughness=.55,metalness=0,c=0xffffff,opts={})=>standard(c,roughness,metalness,{map,side:T.DoubleSide,...opts})
   const skin=standard(0xfaddd7,.78),gold=standard(0xf6c384,.275,.69),ruby=standard(0xb60928,.17,.34,{emissive:0x41030d})
-  const digits=both.map(()=>standard(0xfaddd7,.62,0,{vertexColors:true})),grasp=[]
+  const digits=both.map(()=>standard(0xfaddd7,.62,0,{vertexColors:true}))
   const leather=standard(0x251f25,.4,.14), silk=standard(0x670d1c,.67,.07,{side:T.DoubleSide})
   const lace=print(tex.collar,.66,.035,0xfff9ff,{emissive:0x68565e}),dark=standard(0x0d0a12,.61),tights=standard(0x432c29,.57,.09)
   tights.onBeforeCompile=shader=>{
@@ -370,11 +340,6 @@ export function createYinling(tex,kit){
   function skirtRig(y,x,z){
     const low=fade(y,105,87),side=fade(abs(x),.19,8.66)
     return [hips,limbs[x<0?0:1].thigh,low*.694*side,apron,low*(1-side)*fade(z,0,9)]
-  }
-  function liftHem(){
-    const lift=clamp(-min(limbs[0].thigh.rotation.x,limbs[1].thigh.rotation.x)-.09)
-    apron.rotation.x=-.62*lift
-    apron.position.z=5.3+1.44*lift
   }
   const folds=[[86,19.92,16.35],[91,18.74,15.39],[97,17.31,13.39],[103,16.31,12.1],
     [108,14.93,10.87],[111,13.49,9.46],[114,11.67,8.56],[118,9.93,7.61],[122,7.9,6.97]]
@@ -640,6 +605,48 @@ export function createYinling(tex,kit){
     rig.add(mesh)
     mesh.bind(skeleton,new T.Matrix4())
   }
+}
+
+// A guest uses these same joints and solvers without building a second visible character.
+export function createYinling(tex,kit){
+  const root=new T.Group(), rig=new T.Group(),bones=[],base=[]
+  const body=[],grasp=[[],[]]
+  let eyesOnly=false
+  const eyes={value:V()},expression={value:V()},both=[-1,1]
+  root.add(rig)
+  function bone(name,parent,x,y,z=0){
+    const b=new T.Bone()
+    b.name=name
+    b.i=bones.length
+    base.push(V(x,y,z))
+    bones.push(b)
+    b.position.copy(base[b.i])
+    if(parent)b.position.sub(base[parent.i])
+    ;(parent||rig).add(b)
+    return b
+  }
+  const hips=bone('pelvis',null,0,99), spine=bone('spine',hips,0,116),
+    chest=bone('ribs',spine,0,133),neck=bone('neck',chest,0,150),head=bone('head',neck,0,156)
+  const limbs=both.map(s=>{
+    const side=s<0?'right':'left'
+    const thigh=bone(side+' thigh',hips,s*7.97,96,-.7),shin=bone(side+' shin',thigh,s*8.12,54,1.4)
+    const foot=bone(side+' foot',shin,s*8.25,11,-1)
+    const arm=bone(side+' arm',chest,s*12.78,146.64),elbow=bone(side+' elbow',arm,s*16.47,118,-2.14)
+    const hand=bone(side+' hand',elbow,s*19.51,95.3,1.81)
+    const lock=bone(side+' sidelock',chest,s*8.51,146,7)
+    const tail=bone(side+' tail',hips,s*13.81,109,-4.18),tip=bone(side+' tip',tail,s*20.81,77,-7)
+    return {arm,elbow,hand,thigh,shin,foot,tail,tip,lock,s,plant:V(),planted:false,goal:V(),last:V(),from:V(),lift:0}
+  })
+  const grip=limbs[0].hand,apron=bone('front pleat',hips,0,102,5.3)
+  const hairRoot=bone('nape',head,0,160.57,-8),hairMid=bone('hair',hairRoot,0,145,-13),hairTip=bone('ends',hairMid,0,124,-16)
+  const ribbons=both.map(s=>bone((s<0?'right':'left')+' ribbon',head,4+s*.6,162.1,-13.33))
+  const curls=both.map(s=>bone((s<0?'right':'left')+' curls',hairMid,13*s,131,-15))
+  function liftHem(){
+    const lift=clamp(-min(limbs[0].thigh.rotation.x,limbs[1].thigh.rotation.x)-.09)
+    apron.rotation.x=-.62*lift
+    apron.position.z=5.3+1.44*lift
+  }
+  if(tex)dressYinling(tex,kit,{rig,bones,both,hips,spine,chest,neck,head,limbs,apron,hairRoot,hairMid,hairTip,ribbons,curls,eyes,expression,body,grasp})
   rig.scale.setScalar(.01)
   // Displacement, clearance and ankle angle during the free part of the step.
   // Foot travel is measured from the last footprint, independent of frame rate.

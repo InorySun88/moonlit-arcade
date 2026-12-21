@@ -41,6 +41,9 @@ export function fujinoAdvice(t,trip){
       t('The Rider is down. Head north along the Avenue of Triumph to the Chapel Doors.',
         '幽骑已经倒下了。沿凯旋大道往北走，尽头那扇门通往礼拜堂。')]
     return [t('The Rider’s Triumph','前往幽骑凯旋庭'),
+      target===w.postern.trigger?
+      t('Go back through the wine postern beneath Eagle Gate. Climb the freight stairs to Bridle Court, then head south past Washing Spring and through Eagle Passage to the Rider’s court.',
+        '从鹰门桥下的运酒暗门回到大道，沿货阶上到系缰中庭。再往南，过洗尘泉、穿过鹰门长荫，就是幽骑凯旋庭。'):
       t('On the Avenue, take the west camp or east court around the shield wall. Both lead north to the Rider’s court.',
         '凯旋大道的盾墙挡住了正路。走西营或东院都能绕到后头，再往北就是幽骑凯旋庭。')]
   }

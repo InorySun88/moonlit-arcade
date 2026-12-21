@@ -59,7 +59,10 @@ function sweep(points,n=10,steps=points.length*4,depth=1,repeat=1){
   },true)
 }
 export function createFoe(id,tex){
-  for(const map of [tex.hide,tex.wing,tex.brocade,tex.pearl]){
+  for(const key of ['hide','wing','brocade','pearl']){
+    // Ember uses pearl; reading the lazy wing texture would start an unused download.
+    if(key==='wing'&&id==='court_ember')continue
+    const map=tex[key]
     if(map.wrapT===T.RepeatWrapping&&map.wrapS===T.RepeatWrapping)continue
     map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true
   }

@@ -39,7 +39,7 @@ export function fieldEvents(scene,trip,kit,tex){
   const beam=new T.PointLight(0xffac42,1,3.67,1.6)
   gifts.add(beam)
   const outer=outerChestViews(scene,box)
-  let lord=null,champion=null,previous=null,opened=false,hideAt=0,placement=V()
+  let lord=null,champion=null,shownLesson=null,previous=null,opened=false,hideAt=0,placement=V()
   let revision=-1,checkTime=0,reason='',chest=false
   const findSpot=(tile,player,yaw)=>{
     const stand=tile.chapelStand||tile.clockStand
@@ -66,8 +66,8 @@ export function fieldEvents(scene,trip,kit,tex){
     }
     placement.set(tile.x,tile.h,tile.z)
   }
-  // Only authored field bosses have an exploration actor. Ordinary posts
-  // remain journey triggers, including in the cell immediately ahead.
+  // Ordinary posts remain invisible. The opted-in Candle Altar lesson below
+  // is a single authored exception, not a marker for patrols in general.
   function nearbyChampion(tile){
     if(trip.guardPost===tile&&tile.zone.champion)return tile
     for(const post of map.bossSites||[]){
@@ -77,7 +77,14 @@ export function fieldEvents(scene,trip,kit,tex){
       if(map.clear((post.x+tile.x)*.5,(post.z+tile.z)*.5,.2,1.29,tile.h))return post
     }
   }
+  // The arena owns a different actor. Release the consumed field-only model
+  // before creating it; an opt-out also releases, but a map tour only hides it.
+  function retireLesson(){
+    if(!shownLesson||trip.lessonPost)return
+    lord?.release();lord=shownLesson=previous=null;gifts.visible=false
+  }
   function update(view,t,player,yaw){
+    retireLesson()
     map=trip.map
     const active=view==='walk'
     const tile=map.at(player.x,player.z,player.y)
@@ -89,12 +96,13 @@ export function fieldEvents(scene,trip,kit,tex){
     }
     outer.update(map,tile,player,trip)
     const room=trip.current()
-    if(tile!==previous||tile.zone.champion&&trip.guardPost===tile&&champion!==tile){
-      previous=tile
+    const post=trip.lessonPost,lesson=post&&(tile.id===0||tile===post)?post:null
+    if(tile!==previous||lesson!==shownLesson||tile.zone.champion&&trip.guardPost===tile&&champion!==tile){
+      previous=tile;shownLesson=lesson
       const isBoss=isLord(room)&&!trip.clearedBoss(tile)
       const loot=trip.prompt()==='开启宝箱'
       champion=!isLord(room)&&!loot&&nearbyChampion(tile)
-      const id=isBoss?enemyId(room):champion?champion.zone.champion.id:null
+      const id=isBoss?enemyId(room):lesson?trip.sentryId(lesson):champion?champion.zone.champion.id:null
       if(lord&&lord.id!==id){
         lord.release();lord=null
       }
@@ -136,7 +144,7 @@ export function fieldEvents(scene,trip,kit,tex){
     gifts.visible=!!visible
     if(lord)lord.root.visible=!!visible
     if(!visible)return
-    const guard=champion&&trip.guardPose(champion)
+    const guard=lesson?trip.guardPose(lesson):champion&&trip.guardPose(champion)
     if(guard)placement.set(guard.x,guard.y,guard.z)
     gifts.position.copy(placement)
     shade.position.set(0,.017,0)
@@ -160,6 +168,7 @@ export function fieldEvents(scene,trip,kit,tex){
       beam.intensity=.39+.085*sin(t*2.14)+1.17*sin(opening*PI)
       box.scale.setScalar(hideAt?1-fade(t-hideAt,1.51,1.91):1)
     }
+    if(lesson)return lord
   }
   // Allow old saves inside a new footprint to move outward. The footprint vanishes on defeat.
   const giant=()=>lord?.lordScale&&lord.root.visible&&map===trip.map
@@ -176,5 +185,5 @@ export function fieldEvents(scene,trip,kit,tex){
     return fade(facing,.58,.94)*Math.max(0,.068+gaze-fov*PI/720)
   }
   gifts.visible=false
-  return {update,blocks,tilt}
+  return {update,retireLesson,blocks,tilt}
 }

@@ -148,7 +148,7 @@ async function boot(){
   const regionLoading=districtLoading(loading,txt)
   mount(origin)
   let fieldTime=0
-  const events=fieldEvents(scene,trip,kit,tex)
+  const events=fieldEvents(scene,trip,kit,tex),foeLabel=$('openingFoe'),foePoint=V()
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
@@ -209,7 +209,7 @@ async function boot(){
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance})
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC})
   let play,conversation
   const covered=()=>regionLoading.active||phoneRotation.open||story.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
@@ -253,8 +253,8 @@ async function boot(){
     }
     resumeWalk()
   }
-  function resumeWalk(newGame=false){
-    const saved=trip.begin({newGame})
+  function resumeWalk(newGame=false,teach=false){
+    const saved=trip.begin({newGame,teach})
     if(!trip.active)return title()
     if(map!==trip.map||yaw!==saved.yaw||!player.equals(saved))reset(saved)
     play.fieldUI()
@@ -828,7 +828,7 @@ async function boot(){
               warmWing()
               hint(txt('Encounter ahead','即将遭遇战斗'))
             }
-            if(opened?.ok)play.begin()
+            if(opened?.ok){events.retireLesson();play.begin()}
           }
         }
         if(view==='walk'&&!tour&&trip.landing)lift.dock(player.y)
@@ -837,7 +837,14 @@ async function boot(){
     }
     guide()
     if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
-    events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw)
+    const firstFoe=events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw)
+    if(firstFoe){
+      foePoint.copy(firstFoe.root.position);foePoint.y+=firstFoe.height+.18;foePoint.project(camera)
+      foeLabel.hidden=Math.abs(foePoint.z)>1||Math.abs(foePoint.x)>.92||Math.abs(foePoint.y)>.82
+      if(!foeLabel.hidden){
+        foeLabel.style.left=(foePoint.x+1)*50+'%';foeLabel.style.top=(1-foePoint.y)*50+'%'
+      }
+    }else if(!foeLabel.hidden)foeLabel.hidden=true
     let water=0
     if(map.chapel&&view==='walk'&&!duel.active){
       const pool=map.chapel.basin,well=map.zones.get(87)
@@ -957,10 +964,10 @@ async function boot(){
       if(d===musicBox)music.refresh()
     }
     const display=bindFullscreen(txt,release)
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:()=>resumeWalk(true),hint,effect:audio.effect})
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect})
     talk.onclick=()=>{if(view==='walk'&&!tour&&!talk.hidden&&!paused())conversation()}
-    story.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
+    play=createPlay({trip,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -972,6 +979,7 @@ async function boot(){
     function localize(short){
       document.documentElement.lang=cn?'zh-CN':'en'
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
+      foeLabel.textContent=txt('Ember Spirit','焰心火妖')
       caption('leaveTour',txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
       caption('language',txt('中文','EN'))

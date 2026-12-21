@@ -1,4 +1,9 @@
 #campaignModeDetail.incompatible{color:#ffdb9f;font-weight:600;font-size:clamp(13px,1.1vw,18px);text-shadow:0 1px 3px #000,0 0 8px #030511}
+#openingFoe:not([hidden]){position:fixed;z-index:2;translate:-50% -100%;padding:3px 9px 4px;
+  color:#ffe1ac;background:#25131dec;border:1px solid #b88154;border-radius:2px;
+  font:500 clamp(11px,1.2vw,16px) var(--body);white-space:nowrap;pointer-events:none}
+#openingFoe::after{content:"";position:absolute;top:100%;left:50%;translate:-50%;border:4px solid transparent;border-top-color:#f4be77}
+body.fighting #openingFoe{display:none}
 #talkFujino{
   --margin:calc(94px + var(--cutout));left:clamp(var(--margin),var(--x),100% - var(--margin));top:var(--y);
   position:fixed;z-index:2;translate:-50% -100%;padding:8px 13px;min-height:40px;white-space:nowrap;
@@ -39,6 +44,8 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 .storyArt .fujino{height:min(102dvh,74vw);left:53%;top:4%}
 :is([data-shot=rescue],[data-shot=carry]) :is(.yinling,.fujino),:is([data-shot=lesson],[data-shot=choices]) .yinling{opacity:0}
 [data-speaker=fujino] .yinling,[data-speaker=yinling] .fujino{filter:brightness(.71) saturate(.75);scale:.98}
+[data-shot=coach] .storyArt .yinling{opacity:0}
+[data-shot=coach] .storyArt .fujino{left:39%;top:2%;height:min(106dvh,86vw)}
 .storyArt::after{content:"";inset:0;background:linear-gradient(180deg,#040715aa,transparent 19%,transparent 55%,#07091770 71%,#070b19f5 92%,#050712),radial-gradient(ellipse at 50% 43%,transparent 48%,#05071362)}
 .sceneTop,.sceneName,.sceneTop .skip,.who,.storyActions,.storyActions button,.lessonKeys{display:flex;align-items:center}
 .sceneTop,.storyActions{justify-content:space-between}
@@ -145,3 +152,13 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 #friendship button{padding:.35em .85em;min-height:42px;border:1px solid #a68e70;color:inherit}
 #friendship button:disabled{opacity:.5}
 @media(max-width:580px){#friendship{inset:0;width:93vw;margin:auto}}
+
+/* The actual wielder remains visible during the real battle, including with
+   motion effects disabled. This strip is never mounted outside her lesson. */
+#allyTurn:not([hidden]){position:fixed;z-index:8;inset:auto auto max(3vh,env(safe-area-inset-bottom)) max(3vw,env(safe-area-inset-left));display:flex;gap:.65rem;align-items:center;padding:.45rem .95rem .45rem .45rem;max-width:min(88vw,28rem);border:1px solid #c49263;border-left:3px solid #e1be79;background:linear-gradient(100deg,#33202ef5,#1b1324ee);color:#fff1d2;box-shadow:0 4px 22px #08040caf;pointer-events:none}
+#allyTurn img{width:clamp(35px,8dvh,72px);height:clamp(46px,12dvh,96px);object-fit:cover;border:1px solid #ae854f}
+#allyTurn .allyFace{object-position:50% 12%;background:#594353}
+#allyTurn div{display:grid;gap:.12rem;line-height:1.2}
+#allyTurn small,#allyTurn span{font:500 clamp(10px,1.9dvh,14px) var(--body);color:#ead5ae}
+#allyTurn b{font:600 clamp(16px,3.5dvh,27px) var(--display)}
+#battle.allyTurn :is(#hand,#leftDock,#tipLine,#skip,#comboGuide,#turnEnd,#arenaTools,#skill.assist){visibility:hidden}

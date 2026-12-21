@@ -105,7 +105,33 @@ function lessons(t,touch,first,challenge){
 export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}){
   const q=s=>dialog.querySelector(s),next=q('.advance'),back=q('.prev'),skip=q('.skip'),topics=q('.topics')
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
-  let story,guide,first,screen,index,post
+  let story,guide,first,screen,index,post,card
+  // The warning, combat briefing and farewell all speak through the same
+  // illustrated dialogue surface. No portrait is requested until it is shown.
+  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous}){
+    release()
+    card={advance,previous}
+    screen='portrait'
+    dialog.dataset.shot='coach';dialog.dataset.speaker='fujino'
+    picture('.chapel','chapel');picture('.fujino',pose)
+    q('.sceneName small').textContent=txt('FIRST ENCOUNTER','初阵')
+    q('#sceneTitle').textContent=title
+    choices.hidden=q('.lesson').hidden=skip.hidden=true
+    q('.storyActions').hidden=false
+    q('.who strong').textContent=txt('Fujino','藤乃')
+    q('.who span').textContent=txt('Lion Oath','狮誓流大剑使')
+    q('.storyText p').textContent=line
+    q('.storyCount').textContent=count
+    back.disabled=!previous
+    back.textContent=txt('Back','上一页')
+    next.querySelector('span').textContent=nextLabel||txt('Next','继续')
+    if(!dialog.open)dialog.showModal()
+    next.focus({preventScroll:true})
+  }
+  function closePortrait(){
+    if(screen==='portrait'&&dialog.open)dialog.close()
+    card=null
+  }
   const picture=(selector,id)=>{
     const el=q(selector)
     if(el.dataset.pose===id)return
@@ -113,6 +139,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
     el.src=art+id+'.webp'
   }
   function draw(i,section=screen,received=false){
+    skip.hidden=false
     screen=section
     index=i
     const teaching=screen==='lesson',choosing=screen==='choices',chatting=screen==='chat'
@@ -160,16 +187,17 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
     back.textContent=!first&&!i?txt('Choices','返回选项'):txt('Back','上一页')
     skip.querySelector('span').textContent=!first?txt('Leave','结束交谈'):teaching?txt('Skip tutorial','跳过教程'):txt('Skip opening','跳过开场')
     next.querySelector('span').textContent=chatting?txt('Got it','记住了'):!last?txt('Next','继续'):
-      !teaching?txt('Take the blade','接过流泉'):first?txt('Set out','出发'):txt('Choices','返回选项')
+      !teaching?txt('Take the blade','接过流泉'):first?txt('Next','继续'):txt('Choices','返回选项')
   }
-  function takeBlade(){
-    resumeWalk()
+  function takeBlade(teach=false){
+    resumeWalk(teach)
     if(!trip.active)return false
     effect('sheathe')
     return true
   }
   function leave(){
-    if(!dialog.open)return
+    if(!dialog.open||screen==='portrait')return
+    if(first&&screen==='lesson')trip.skipOpeningLesson()
     const received=screen==='opening'&&takeBlade()
     dialog.close()
     // The normal handover shows its receipt on the first Gear page. A skip
@@ -183,19 +211,25 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
     focus.focus()
   }
   function previous(){
+    if(screen==='portrait')return card?.previous?.()
     if(index)draw(index-1)
     else if(!first)menu()
   }
   function advance(){
+    if(screen==='portrait')return card?.advance()
     if(screen==='choices')return
     if(screen==='chat')return leave()
     if(index+1<(screen==='lesson'?guide:story).length)return draw(index+1)
     if(!first)return menu()
-    if(screen==='lesson')return leave()
-    if(!takeBlade())return dialog.close()
+    if(screen==='lesson')return portrait({
+      title:txt('Candle Altar','烛火祭坛'),pose:'guide',
+      line:txt('There’s an enemy ahead. Walk up the carpet and meet it.','前面有个敌人。沿着红毯走过去，咱们会会它。'),
+      nextLabel:txt('Set out','出发'),advance:closePortrait
+    })
+    if(!takeBlade(true))return dialog.close()
     draw(0,'lesson',true)
   }
-  dialog.oncancel=e=>{e.preventDefault();if(first||screen==='choices')leave();else menu()}
+  dialog.oncancel=e=>{e.preventDefault();if(screen==='portrait')return;if(first||screen==='choices')leave();else menu()}
   chat.onclick=()=>{draw(0,'chat');back.focus()}
   tutorial.onclick=()=>{draw(0,'lesson');next.focus()}
   const oath=q('.friendship')
@@ -220,7 +254,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
       if(!e.repeat)(e.code==='ArrowRight'?advance():previous())
     }
   }
-  return ()=>{
+  function open(){
     release()
     first=trip.awakening
     post=fujinoPost(trip.map,trip.state)
@@ -246,4 +280,5 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
       picture('.fujino','welcome')
     }
   }
+  return Object.assign(open,{portrait,closePortrait})
 }

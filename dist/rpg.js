@@ -1,4 +1,6 @@
 import {saveSlot,hasLegacySave} from './save-slots.js'
+import {openingEnemy,briefing} from './first-battle.js'
+import {fujinoCard} from './fujino-assist.js'
 export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
 import {active as chapterOne,blocksZone,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
@@ -196,6 +198,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     z.caches=cells.map(n=>z.cells.find(t=>t.cell===n))
   }
   for(const z of north.zones.values())if(z.type==='宝箱')z.caches=[z.center]
+  const openingEvent=room(1,0).events.find(e=>e.id===openingEnemy)
+  const openingTile=entry.zones.get(1).cells.find(t=>t.cell===openingEvent.cell)
+  const lessonPost=()=>ready&&map===entry&&s.openingLesson?.phase==='approach'&&
+    s.worldState?.receipts?.[openingEnemy]?.status!=='done'?openingTile:null
   function unopened(t){
     if(t.zone===north.zones.get(t.id))return !s.roomExploration?.rooms[cellar+':'+t.id]?.rewardClaimed
     const p=s.roomExploration?.rooms['0:'+t.id]
@@ -423,7 +429,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       }
     }
   }
-  function begin({newGame=false}={}){
+  function begin({newGame=false,teach=false}={}){
     // An accidental Continue/flush cannot start over a rejected save. Only an
     // explicit start that has reached the prologue handover may do that.
     if(blocked||incompatible&&!newGame)return place
@@ -434,6 +440,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       G.giveGear(s,sword)
       settle()
       requireOK(G.dispatch(s,{type:'equip',uid:sword.uid}))
+      if(teach)s.openingLesson={phase:'approach'} // New handovers only; never enroll an existing save.
       W.data(s).flags.awakening_read=true
       requireOK(G.saveCheckpoint(s))
       awakening=false
@@ -443,6 +450,26 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     location=armed=null;alertAt=null;closing=false
     save()
     return place
+  }
+  function forgetLesson(){
+    delete s.openingLesson
+    if(s.checkpoint)delete s.checkpoint.openingLesson
+  }
+  function skipOpeningLesson(){
+    if(s.openingLesson?.phase!=='approach')return
+    forgetLesson();save()
+  }
+  function finishOpeningLesson(){
+    if(s.openingLesson?.phase!=='farewell'||receipt?.outcome!=='win')return
+    forgetLesson();save()
+  }
+  function lessonPage(page){
+    if(s.openingLesson?.phase!=='briefing'||s.battle?.worldEventId!==openingEnemy)return
+    if(!Number.isInteger(page)||Math.abs(page-s.openingLesson.page)!==1)return
+    if(page===briefing.length)s.openingLesson={phase:'player'}
+    else if(page>=0&&page<briefing.length)s.openingLesson.page=page
+    else return
+    save()
   }
   function clearedBoss(tile,id=map.area.id){
     const z=tile.zone
@@ -478,12 +505,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   // Contact posts arm a zone; story events and Lord challenges keep their own entry.
   function physical(r,p){
     if(!fixedPending(r,p)||isLord(r))return false
-    if(p.worldEventId)return p.worldEventId==='wall_guard_'+r.id
+    if(p.worldEventId)return p.worldEventId==='wall_guard_'+r.id||p.worldEventId===openingEnemy&&location===lessonPost()
     return !(r.events||[]).some(e=>e.afterVictory&&e.cell===p.position)
   }
   const stands=new WeakMap()
   function guardPose(post){
-    if(!stands.has(post))stands.set(post,patrolPose(map,post,patrolLane(map,post)))
+    if(!stands.has(post)){
+      const pose=patrolPose(map,post,patrolLane(map,post))
+      // Stand beside the carpet, not directly behind Yinling's silhouette.
+      if(pose&&post===openingTile&&map.clear(post.x+1.5,post.z,.45,0,post.h))
+        Object.assign(pose,{x:post.x+1.5,yaw:-.18})
+      stands.set(post,pose)
+    }
     return stands.get(post)
   }
   let armed=null,alertAt=null,closing=false
@@ -491,6 +524,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(!armed||armed!==location||!ready||s.battle||receipt||s.gameOver||
       map.at(player.x,player.z,player.y)!==armed)return
     const guard=guardPose(armed)
+    // This visible creature never lunges on a timer or grants field initiative.
+    if(armed===lessonPost())return guard&&Math.hypot(guard.x-player.x,guard.z-player.z)<=2.2&&
+      inGuardZone(map,armed,player,guard)?fight(null,player,cameraYaw):undefined
     if(closing&&armed.zone.champion)return fight('enemy',player,cameraYaw)
     if(alertAt!==null&&t-alertAt<.18)return // let even a close arrival see the warning
     if(alertAt!==null&&touchingGuard(map,player,guard))return fight('enemy',player,cameraYaw)
@@ -504,6 +540,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     // Only the player's walking resolver calls this. Stop at the last legal
     // point IN this post for one frame, never launch in the next room/deck.
     if(!armed||armed!==location)return false
+    if(armed===lessonPost()){
+      const to=map.at(x,z,from.y)
+      return to&&to!==armed&&to.id!==0 // allow retreat to Fujino, not past the lesson
+    }
     if(armed.zone.champion&&map.at(x,z,from.y)!==armed)return closing=true
     if(alertAt===null)return false
     if(closing)return true
@@ -547,6 +587,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(replay)Object.assign(ctx,{type:'战斗',roaming:true,waves:[],monsters:[location.zone.champion]})
     const result=G.startBattle(s,ctx)
     if(result.ok){
+      if(p?.worldEventId===openingEnemy&&location===lessonPost()&&s.battle)
+        s.openingLesson={phase:'briefing',page:0}
       armed=null;receipt=null
       if(initiative&&s.battle){
         G.fieldOpening(s,initiative)
@@ -801,7 +843,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const r=current(),p=record()
     if(location?.tower||s.battle||receipt||s.gameOver)return ''
     if(W.presentation(s)?.capacityBlocked)return '装备已满 · 请分解装备'
-    if(X.pending(s,r))return armed?'':'迎战'
+    const pending=X.pending(s,r)
+    if(pending)return armed||lessonPost()&&pending.worldEventId===openingEnemy?'':'迎战'
     if(location&&clearedBoss(location)){
       if(location!==location.zone.bossTile)return ''
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name
@@ -952,8 +995,55 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(res.ok){settle();save()}
     return res
   }
+  function settleBattle(prev){
+    if(win(s)){
+      s.lastBattle.pendingConfirmation=false
+      delete s.lastBattle.aftermath
+      requireOK(W.resumeStories(s))
+      receipt={...s.lastBattle,...collect(prev,settle())}
+    }else if(s.gameOver)receipt={...s.lastBattle,outcome:'lose'}
+  }
+  function introduceAssist(){
+    const l=s.openingLesson
+    if(l?.phase!=='assist'||s.battle?.worldEventId!==openingEnemy||l.introduced)return
+    l.introduced=true;save()
+  }
+  function assistBeat(step){
+    const l=s.openingLesson,b=s.battle
+    if(l?.phase!=='assist'||!l.introduced||step!==l.step||l.pending||b?.worldEventId!==openingEnemy)return
+    // T1 can create and select hostile mirror images. Her only real opponent
+    // is still the authored spirit; an NPC move does not consume a player image.
+    const foe=b.enemies.find(e=>!e.reflectionOf)
+    if(foe?.monsterId!=='court_ember'||foe.hp<=0||b.enemies.some(e=>e!==foe&&e.reflectionOf!==foe.instanceId))return
+    if(b.enemies[b.enemyIndex]!==foe)G.selectEnemy(s,b.enemies.indexOf(foe))
+    const prev=before(),n=b.events.length,move=fujinoCard(G,s,foe,l)
+    // Persist the move and its presentation atomically. Reloading displays it,
+    // never pays for it, deals its damage, or settles the altar a second time.
+    const events=b.events.slice(n).filter(e=>e.type==='card-start'||e.type==='damage'&&e.source==='fujino'||
+      ['enemy-death','boss-phase','shield-break','down'].includes(e.type))
+    const pending={...move,events}
+    if(!s.battle){
+      settleBattle(prev)
+      if(receipt?.outcome==='win'){
+        forgetLesson()
+        s.openingLesson={phase:'lastHit',pending}
+      }else delete s.openingLesson
+    }else Object.assign(l,{step:move.step,pending})
+    save()
+    return pending
+  }
+  function finishBeat(step){
+    const l=s.openingLesson
+    if(!l?.pending||l.pending.step!==step)return
+    if(l.phase==='lastHit'&&receipt?.outcome==='win')s.openingLesson={phase:'farewell'}
+    else if(l.phase==='assist')delete l.pending
+    else return
+    save()
+  }
   function dispatch(a){
     const b=s.battle,n=b?.events?.length||0,prev=before()
+    const lesson=b?.worldEventId===openingEnemy&&s.openingLesson
+    if(lesson&&lesson.phase!=='player')return {ok:false,reason:'请先听完藤乃的指引。'}
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     const events=(b?.events||[]).slice(n)
@@ -965,19 +1055,21 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         else if(i!==b.enemyIndex)G.selectEnemy(s,i)
       }
     }
+    if(lesson&&lesson.phase==='player'&&s.battle===b&&b.turn===2)
+      s.openingLesson={phase:'assist',step:0}
     if(b&&!s.battle){
-      if(win(s)){
-        s.lastBattle.pendingConfirmation=false
-        delete s.lastBattle.aftermath
-        requireOK(W.resumeStories(s))
-        receipt={...s.lastBattle,...collect(prev,settle())}
-      }else if(s.gameOver)receipt={...s.lastBattle,outcome:'lose'}
+      if(lesson){
+        if(s.gameOver)delete s.openingLesson // normal defeat restores the handover checkpoint
+        else forgetLesson()
+      }
+      settleBattle(prev)
     }else if(!b&&(s.cardRewards?.length||a.type==='salvage'))settle()
     if(b&&a.type==='potion'&&s.hp>prev.hp)events.push({type:'heal',target:'player',amount:s.hp-prev.hp,source:'player'})
     save()
     return {ok:true,events}
   }
   function leave(){
+    if(['lastHit','farewell'].includes(s.openingLesson?.phase))return place
     if(s.gameOver){
       requireOK(G.loadCheckpoint(s))
       restoreGates(s)
@@ -992,6 +1084,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
+    get lessonPost(){return lessonPost()},skipOpeningLesson,lessonPage,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
     get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
 }

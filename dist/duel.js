@@ -84,6 +84,10 @@ export function cues(events,action,lord,actors){
   if(action.type==='potion')c=add('strike','回复药','player','potion','player')
   for(const e of events){
     if(e.type==='card-start'){
+      if(e.source==='fujino'){
+        c=add('assist',e.name,'fujino',e.id,e.targets?.[0]);c.artId=e.id
+        c.tint=skillTint(e.id);continue
+      }
       c=add('strike',e.name,'player',e.id,e.targets?.[0])
       const effect=e.effectId||e.id
       if(effect==='katana_basic')c.form=e.form||1
@@ -200,6 +204,11 @@ export function cues(events,action,lord,actors){
   const out=[]
   for(const clip of clips){
     const {id,kind,hits,source,falls,name}=clip
+    if(kind==='assist'){
+      clip.impact=.34;clip.hits=hits.map((h,i)=>({...h,at:.34+i*.115}))
+      clip.last=clip.hits.at(-1)?.at||clip.impact;clip.span=Math.max(.92,clip.last+.32)
+      out.push(clip);if(falls.length)out.push({kind:'vanish',falls,span:.72});continue
+    }
     if(kind==='cooling'||kind==='rise'){out.push(clip);continue}
     if(kind==='warning'||kind==='break'){
       if(kind==='break'&&out.at(-1)?.falls?.includes(source))continue
@@ -239,7 +248,7 @@ function readyToDefer(node){
   for(const child of node.children)if(!readyToDefer(child))return false
   return true
 }
-export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance}){
+export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide}){
   let trip=campaign
   const blade=regalia(hero.grip,hero.offhand,scene),fx=magic(scene,blade),shadow=contact()
   const party=mirrorParty(scene,hero,blade),clones=new Set()
@@ -518,7 +527,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         c?.gains.push({key,id,n:gain})
       }
     }
-    if(trip.receipt)queue.push({kind:'end',outcome:trip.receipt.outcome,span:trip.receipt.outcome==='lose'?1.56:1.07})
+    if(trip.receipt&&action.type!=='assist')queue.push({kind:'end',outcome:trip.receipt.outcome,span:trip.receipt.outcome==='lose'?1.56:1.07})
     if(!queue.length){placeEnemies();ui.complete();return}
     locked=true;first()
   }
@@ -649,6 +658,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const targetId=clip.hits?.[0]?.target||clip.target
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
     const source=actors.get(clip.source)
+    if(k==='assist'&&foe)guide?.assist(foe.home,age,clip.hits,dt)
     const firstAt=clip.impact||.41,lastAt=clip.last||.42
     const strike=attack&&!magic,spin=strike&&clip.spin
     const thrust=clip.form===4,finish=clip.form===5

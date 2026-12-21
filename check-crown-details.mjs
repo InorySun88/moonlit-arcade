@@ -171,12 +171,14 @@ for(const {id,center:t} of byType('宝箱')){
   }
   assert(!run.interact().ok,'repeated reward '+id)
 }
-for(const [type,count,prompt] of [['祭坛',7,'触碰祭坛'],['休息',9,'休息并存档']]){
+for(const [type,count,prompt] of [['祭坛',7,''],['休息',9,'休息并存档']]){
   assert.equal(byType(type).length,count)
   for(const {id,center:t} of byType(type)){
     assert(run.travel(zone,point(t),0).ok)
     assert.equal(run.prompt(),prompt,'event '+id)
-    assert(run.interact().ok,'interact '+id)
+    const materials=run.state.materials,prayers=run.state.permanent.prayerShrines?.length||0
+    assert.equal(run.interact().ok,type==='休息','interact '+id)
+    assert.equal(run.state.materials,materials);assert.equal(run.state.permanent.prayerShrines?.length||0,prayers)
   }
 }
 const restored=journey(storage)

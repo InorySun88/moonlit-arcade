@@ -36,7 +36,7 @@ function campaign(seed,kind,route){
   buildCastle(scene,j.map,kitRenderer,lighting(scene,{}))
   const events=fieldEvents(scene,j,kitRenderer,tex),solidColliders=j.map.blocks.length
   let p={...j.begin()},time=0,metres=0,steps=0,done=false,stopped=false,bossKit=null,restUntil=-1,training=false
-  const generated={},used={},acquired={},gearUsed={},gearSeen={},chests=[],altars=[],battles=[],visits=new Set()
+  const generated={},used={},acquired={},gearUsed={},gearSeen={},chests=[],battles=[],visits=new Set()
   const kit=()=>({level:s.lv,hp:s.hp,maxhp:s.maxhp,potions:s.potions,atk:s.atk,def:s.def,deck:counted(s.loadouts.katana),
     gear:Object.fromEntries(Object.entries(s.equipment).map(([k,u])=>{const g=s.items.find(g=>g.uid===u);return [k,g?[g.templateId||g.name,g.quality,g.upgrade]:null]}))})
   const starter=kit()
@@ -182,7 +182,7 @@ function campaign(seed,kind,route){
     const targets=new Set(w.seals.filter(g=>!g.open).map(g=>g.trigger))
     for(const [id,z] of j.map.zones){
       const r=j.room(id)
-      if(!['宝箱','祭坛'].includes(r.type)||r.defaultEvents===false)continue
+      if(r.type!=='宝箱'||r.defaultEvents===false)continue
       const end=G.exploration.endCell(G.exploration.layout(r)),t=z.cells.find(c=>c.cell===end)
       assert(t,'missing reward tile '+id+'/'+end)
       if(!s.roomExploration.rooms['0:'+id]?.rewardClaimed)targets.add(t)
@@ -198,16 +198,15 @@ function campaign(seed,kind,route){
         assert(j.interact().cut&&gate.open,gate.name)
         continue
       }
-      const {id,cell:end}=t,r=j.room(id)
+      const {id,cell:end}=t
       if(!j.record().rewardClaimed){
         const action=j.prompt()
-        assert(['开启宝箱','调查','触碰祭坛'].includes(action),'unresolved fixed event '+id+'/'+end+': '+action)
+        assert(['开启宝箱','调查'].includes(action),'unresolved fixed event '+id+'/'+end+': '+action)
         const out=j.interact();assert(out.ok,out.reason);pack()
       }
       assert(j.record().rewardClaimed,'missed room reward '+id)
       const key=[id,end].join('/')
-      if(r.type==='祭坛')altars.push(key)
-      else if(!chests.includes(key))chests.push(key)
+      if(!chests.includes(key))chests.push(key)
     }
     // Bound further training: walk from a local camp and back. No battle spawn,
     // HP reset, time skip or gear/currency grant. Natural safe-room rests only.
@@ -224,7 +223,7 @@ function campaign(seed,kind,route){
     if(!stopped){
       assert.equal(missing().join(),'', 'incomplete distinct gear')
       assert.equal(Object.keys(s.chapterOneCaches).length,7)
-      assert(s.souls.gray?.gray_archive,'missing altar archive')
+      assert(s.permanent.prayerShrines?.length>=3&&s.souls.gray?.gray_archive,'missing statue prayer archive')
       assert(s.explorationAbilities?.double_jump,'missing first-map ability')
       for(const id of ['katana_lotus_crown','katana_mirror_thousand'])assert(s.souls.red[id],id)
     }
@@ -235,7 +234,7 @@ function campaign(seed,kind,route){
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
   const result={seed,kind,route:route%3,win:done,steps,metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
-    shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,altars,acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,
+    shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,shrines:s.permanent.prayerShrines||[],acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,
     roaming:battles.filter(b=>b.kind==='roaming').length,fixed:battles.filter(b=>b.kind==='fixed').length,
     final:battles.at(-1),fail:done?null:battles.at(-1),battles:[...battles]}
   if(done&&process.argv.includes('--witness')){

@@ -843,10 +843,12 @@ async function boot(){
           play.fieldUI()
           if(map.curtain.breach.open)conversation.barracks('after')
         }else if(done&&ride.prayer){
+          const {message,notice}=ride.prayer
           ride=null
           body.classList.remove('riding')
           frameCamera(dt)
-          conversation.altar()
+          conversation.altar(notice)
+          if(!story.open)hint(message) // a modal would cover the field toast
         }else if(done){
           const {landing,up,drop}=ride
           ride=null;body.classList.remove('riding')
@@ -1249,7 +1251,7 @@ async function boot(){
       if(trip.landing)go(map,{x:stop.exit,y:stop.h,z:12.77},0,stop.name+' · '+stop.level+'F')
       else goLift(map,stop.level)
     }
-    function pray(at,message){
+    function pray(at,message,notice){
       if(ride)return
       const start=player.clone(),facing=heading,animate=motion.checked
       leaveLookout()
@@ -1266,7 +1268,6 @@ async function boot(){
           p.copy(start)
           heading=facing
           release()
-          hint(message)
           return true
         }
         const t=animate?age:1.77
@@ -1276,7 +1277,7 @@ async function boot(){
         heading=facing+wrap(-PI/2-facing)*fade(t,0,.43)
         framePrayer(cam,at,t)
       }
-      ride.prayer=true
+      ride.prayer={message,notice}
       ride.t=0
     }
     function dropToRoof(to){

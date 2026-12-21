@@ -121,7 +121,7 @@ function journey(j,route,walk){
         const z=a.zones.get(id)
         reach(z.shrine||z.center)
         assert.equal(s.node,id)
-        if(['开启宝箱','调查','触碰祭坛'].includes(j.prompt())){
+        if(['开启宝箱','调查'].includes(j.prompt())){
           const r=j.interact()
           assert(r.ok,r.reason)
           if(vaults[id])assert.equal(r.loot.items[0].name,vaults[id])

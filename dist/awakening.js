@@ -119,7 +119,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   let story,guide,first,screen,index,post,card
   // The warning, combat briefing and farewell all speak through the same
   // illustrated dialogue surface. No portrait is requested until it is shown.
-  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach'}){
+  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice=''}){
     release()
     card={advance,previous}
     screen='portrait'
@@ -131,7 +131,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
     q('.who strong').textContent=voice==='juzo'?txt('Juzo','重藏'):voice==='prayer'?txt('Hint','提示'):voice==='join'?txt('Party','队伍'):txt(altarVoices[voice][1],altarVoices[voice][0])
-    q('.who span').textContent=''
+    q('.who span').textContent=notice
     q('.storyText p').textContent=line
     q('.storyCount').textContent=count
     back.disabled=!previous
@@ -172,7 +172,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     }
     page(0)
   }
-  function altar(){
+  function altar(notice=''){
     const c=trip.state.altarPromise
     if(!c||trip.receipt||trip.state.battle||trip.state.gameOver||!trip.active)return
     if(trip.waitingPrayer){guideToAltar();return}
@@ -184,7 +184,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!trip.state.altarPromise||trip.waitingPrayer)closePortrait()
       altar()
     }
-    portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,
+    portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,notice,
       pose:voice==='join'?'welcome':i<prayerPage?'guide':'welcome',shot:shrine?'votive':voice==='join'?'join':'pair',
       count:number(n+1)+'  /  '+number(altarPages.length),previous:n&&i!==prayerPage+1?()=>move(-1):null,advance:()=>move(1),
       nextLabel:i===prayerPage?txt('Go to the statue','前往圣像'):voice==='join'?txt('Set out','一同出发'):null})

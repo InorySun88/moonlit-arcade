@@ -338,7 +338,8 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       for(let i=0;i<2&&j.prompt()==='开启宝箱';i++){
         const r=j.interact()
         assert(r.ok,r.reason)
-        claims.push(id)
+        // Pre-statue checkouts also exposed the old altar under the 3/9 chest.
+        if(r.event?.kind!=='altar')claims.push(id)
       }
       events.update('walk',time+=.2,p,0)
       events.update('walk',time+=2,p,0)
@@ -458,7 +459,8 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       assert(g.open&&g.ladder.open&&j.area(g.area).chapelPost.open)
       assert(s.visited['2:'+g.lock.id])
     }
-    assert.deepEqual([chests.length,claims.length,chests.filter(t=>t.chapelStand).length],[18,21,14])
+    assert.deepEqual([chests.length,claims.length,chests.filter(t=>t.chapelStand).length],[18,20,14])
+    assert.equal(claims.filter(id=>id===3).length,1)
     for(const t of chests){
       const record=s.roomExploration.rooms['2:'+t.id]
       for(const e of j.room(t.id,2).events)if(e.cell===t.cell&&e.type==='chest')

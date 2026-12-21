@@ -233,12 +233,14 @@ for(const {center:t} of chests){
   assert(run.interact().ok)
   assert(!run.interact().ok,'double reward '+t.id)
 }
-for(const [type,n,prompt] of [['祭坛',5,'触碰祭坛'],['休息',11,'休息并存档']]){
+for(const [type,n,prompt] of [['祭坛',5,''],['休息',11,'休息并存档']]){
   assert.equal(ofType(type).length,n)
   for(const {center:t} of ofType(type)){
     assert(run.enter(point(t),0).ok)
     assert.equal(run.prompt(),prompt,'event '+t.id)
-    if(type==='休息')assert(run.interact().ok,'checkpoint '+t.id)
+    const materials=run.state.materials,prayers=run.state.permanent.prayerShrines?.length||0
+    assert.equal(run.interact().ok,type==='休息','interact '+t.id)
+    assert.equal(run.state.materials,materials);assert.equal(run.state.permanent.prayerShrines?.length||0,prayers)
   }
 }
 const restored=createJourney(JSON.parse(read('rules/world-map.json')),origin,storage,16)

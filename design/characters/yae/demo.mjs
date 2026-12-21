@@ -15,7 +15,7 @@ import {performer} from './rehearsal.mjs'
 const el=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 const text=(id,s)=>el(id).textContent=s
 const touch=matchMedia('(any-pointer: coarse)').matches
-const hint=touch?'摇杆移动　·　拖动转向　·　连续点招可连击':'WASD 移动　·　Shift 奔跑　·　拖动旋转　·　滚轮缩放　·　1 – 9 连续出招'
+const hint=touch?'摇杆移动　·　拖动转向　·　连续点招可连击':'WASD 移动　·　轻按 Shift 切换走跑　·　拖动旋转　·　滚轮缩放　·　1 – 9 连续出招'
 const angle=a=>Math.atan2(sin(a),cos(a))
 const direction=a=>V(sin(a),0,cos(a))
 async function get(path){
@@ -78,9 +78,13 @@ async function boot(){
     for(const btn of cards)btn.classList.remove('active')
     text('cut','');text('queue','');text('detail',hint)
   }
+  function setRunning(value){
+    running=value
+    el('move').setAttribute('aria-pressed',value)
+  }
   function home(){
     clear();pause(false)
-    strain=0;running=false;el('move').setAttribute('aria-pressed',false)
+    strain=0;setRunning(false)
     room.choose(room.style)
     theta=.21;clearPitch=pitch=.174;zoom=touch?4.72:4.47;heading=1.28
     player.set(origin.x-.94,origin.h,origin.z)
@@ -89,7 +93,7 @@ async function boot(){
   }
   el('home').onclick=home
   el('pause').onclick=()=>pause(!paused)
-  el('move').onclick=()=>el('move').setAttribute('aria-pressed',running=!running)
+  el('move').onclick=()=>setRunning(!running)
 
   function choose(style){
     clear()
@@ -139,13 +143,24 @@ async function boot(){
   }
   choose(stylesOf('hammer').includes('bells')?'bells':room.style)
   home()
+  // Match walk mode in dist/game.js. Only a paired Shift tap changes pace.
+  const isShift=code=>code==='ShiftLeft'||code==='ShiftRight'
+  const paceTapAllowed=e=>!paused&&!clip&&!document.hidden&&!e.defaultPrevented&&
+    !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&!e.target.isContentEditable&&
+    !e.target.closest?.('input,textarea,select,[role="textbox"]')
   addEventListener('keydown',e=>{
+    if(e.shiftKey&&!isShift(e.code)&&!/^Key[WASD]$|^Arrow/.test(e.code)){
+      keys.delete('ShiftLeft');keys.delete('ShiftRight')
+    }
     if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return
+    if(isShift(e.code)&&!paceTapAllowed(e))return
     if(/^Digit[1-9]$/.test(e.code))enqueue(+e.code.at(-1)-1)
     if(e.code==='Escape')pause(!paused)
     keys.add(e.code)
   })
-  addEventListener('keyup',e=>keys.delete(e.code))
+  addEventListener('keyup',e=>{
+    if(keys.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e))setRunning(!running)
+  })
   addEventListener('blur',stop)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)})
   const pad=el('stick')
@@ -172,8 +187,7 @@ async function boot(){
     const input=(a,b)=>+keys.has(a)-keys.has(b)
     const wish=V(stick.x+input('KeyD','KeyA'),0,stick.y+input('KeyS','KeyW'))
     wish.clampLength(0,1).applyAxisAngle(V(0,1,0),theta)
-    const run=running||keys.has('ShiftLeft')||keys.has('ShiftRight')
-    velocity.lerp(wish.multiplyScalar(run?4.15:1.69),1-Math.exp(-dt*13))
+    velocity.lerp(wish.multiplyScalar(running?4.15:1.69),1-Math.exp(-dt*13))
     const prev=player.clone()
     map.walk(player,velocity.x*dt,velocity.z*dt,.35)
     const speed=prev.distanceTo(player)/dt

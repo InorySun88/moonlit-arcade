@@ -173,7 +173,7 @@ try{
   assert((await raw()).state.altarPromise.walk);const firstZ=(await raw()).place.z
   if(resume){await reopen();assert(!await p.locator('#awakening').isVisible());assert((await raw()).state.altarPromise.walk)}
   console.log(mode,'chapter’s first eight pages read; walking to the statue from',firstZ)
-  const prompt=p.locator('#journey [data-act=interact]').filter({hasText:/Pray|祈祷/})
+  const prayerPrompt=()=>p.locator('#journey [data-act=interact]').filter({hasText:/Pray|祈祷/})
   let stop
   if(touch){
     const session=await context.newCDPSession(p),r=await p.locator('#stick').boundingBox(),pt={x:r.x+r.width/2,y:r.y+r.height/2}
@@ -181,13 +181,13 @@ try{
     await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...pt,y:pt.y-42}]})
     stop=async()=>{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}).catch(()=>{});await session.detach().catch(()=>{})}
   }else{await p.keyboard.down('w');stop=()=>p.keyboard.up('w')}
-  try{await prompt.waitFor({state:'visible',timeout:120000})}finally{await stop()}
+  try{await prayerPrompt().waitFor({state:'visible',timeout:120000})}finally{await stop()}
   assert((await raw()).place.z>firstZ+3)
   console.log(mode,'real field prayer is available at',(await raw()).place.z)
   const shrineGuide=()=>p.locator('#wallGuide').evaluate(e=>({hidden:e.hidden,locked:e.disabled}))
   await p.waitForFunction(()=>document.querySelector('#wallGuide').hidden&&document.querySelector('#wallGuide').disabled)
   if(resume){
-    await reopen();await prompt.waitFor({state:'visible'})
+    await reopen();await prayerPrompt().waitFor({state:'visible'})
     await p.waitForFunction(()=>document.querySelector('#wallGuide').hidden&&document.querySelector('#wallGuide').disabled)
     // Leave the physical shrine tile, then return. The normal gate target must
     // not replace the chapter objective until the player actually prays.
@@ -195,11 +195,11 @@ try{
     try{await p.waitForFunction(()=>{const d=document.querySelector('#wallGuide');return !d.hidden&&d.disabled&&/沉钟葬堂|Fallen Bell/.test(d.textContent)})}
     finally{await p.keyboard.up('s')}
     await p.keyboard.down('w')
-    try{await prompt.waitFor({state:'visible'})}finally{await p.keyboard.up('w')}
+    try{await prayerPrompt().waitFor({state:'visible'})}finally{await p.keyboard.up('w')}
     await p.waitForFunction(()=>document.querySelector('#wallGuide').hidden&&document.querySelector('#wallGuide').disabled)
   }
   assert.deepEqual(await shrineGuide(),{hidden:true,locked:true})
-  if(touch)await prompt.tap();else await p.keyboard.press('e')
+  if(touch)await prayerPrompt().tap();else await p.keyboard.press('e')
   await at('#awakening[open]');const prayer=await raw()
   assert.equal(prayer.state.hp,prayer.state.maxhp);assert.equal(prayer.state.checkpoint.node,0)
   assert.equal(prayer.state.checkpoint.altarPromise.page,prayerPage+1)

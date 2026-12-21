@@ -1,7 +1,7 @@
 // Optional real Chromium regression: install playwright and Chromium as for check-field-menu.mjs.
 // Default: handset matrix + complete CPU-renderer input regression. --devices and
 // --cpu run those separately. --game draws the entry/guard/battle in actual WebGL;
-// use CHROMIUM_PATH if needed. All mobile profiles here are Chromium emulations.
+// --saves stops after the title/manager regression. Use CHROMIUM_PATH if needed. All mobile profiles here are Chromium emulations.
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {createReadStream} from 'node:fs'
@@ -24,7 +24,7 @@ await new Promise((ok,no)=>server.once('error',no).listen(0,'127.0.0.1',ok))
 const url='http://127.0.0.1:'+server.address().port
 const upright={width:360,height:640},sideways={width:640,height:360}
 const args=process.argv.slice(2),cpu=!args.includes('--game'),withGame=!args.includes('--devices')
-const withDevices=!args.includes('--game')&&!args.includes('--cpu')
+const withDevices=!args.includes('--game')&&!args.includes('--cpu')&&!args.includes('--saves')
 let browser
 const waitGate=(page,on)=>page.waitForFunction(on=>document.querySelector('#phoneRotation').matches(':modal')===on,on)
 const loadGate=page=>page.evaluate(async()=>{await import('./phone-rotation.js')})
@@ -71,11 +71,21 @@ try{
           await page.keyboard.press('Enter')
           await page.waitForURL('**/?mode=challenge')
         }
+        // Direct/bookmarked removal stays lightweight, mode-scoped, and guarded.
+        await page.setViewportSize(upright)
+        await page.goto(url+'/save/?mode=challenge&lang=en')
+        await page.locator('#saveTitle').waitFor({state:'attached'})
+        await page.evaluate(async()=>{await import('../phone-rotation.js')})
+        assert.equal(await page.locator('#phoneRotation').evaluate(e=>e.matches(':modal')),expected)
+        if(name==='iPhone')assert(await page.locator('#rotatePhone').isHidden())
+        assert.match(await page.locator('#saveTitle').innerText(),/^Challenge · No save/)
+        const requests=await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname))
+        assert(!requests.some(p=>p.endsWith('/game.js')||p.includes('/vendor/three')||p.includes('/rules/')))
         console.log(name,'passed')
       }finally{await page.close()}
     }
   }
-  if(withGame){
+  if(withGame)await (async()=>{
     const page=await browser.newPage({...devices['Pixel 7'],viewport:upright,deviceScaleFactor:.4,reducedMotion:'reduce'})
     page.setDefaultTimeout(cpu?12_000:65_000)
     await page.addInitScript(()=>{
@@ -87,7 +97,8 @@ try{
       window.testDocumentId=performance.timeOrigin
     })
     // Probe the actual scene, controls, battle and update clock. On --cpu replace
-    // only the WebGL draw target (as in check-stair-camera.py), not frame scheduling.
+    // only the WebGL draw target. --saves keeps the first frame and normal UI
+    // handlers but need not render an idle castle throughout a fullscreen test.
     await page.route('**/game.js',async r=>{
       const response=await r.fetch(),entry='  bindInput()\n  requestAnimationFrame(animate)'
       let source=await response.text()
@@ -103,7 +114,7 @@ try{
   let fieldSwings=0
   hero.combat=function(...args){if(!duel.active)fieldSwings++;return combat.apply(this,args)}
   window.rotationSnapshot=()=>({time,fieldTime,fieldSwings,view,yaw,held:[...held],stick:[stick.x,stick.z],position:player.toArray(),fighting:duel.active,locked:duel.locked,turn:trip.state.battle?.turn,hp:trip.state.hp,guard:trip.guardAlerted,cards:trip.state.battle?.hand,events:trip.state.battle?.events?.length})
-`+entry)})
+`+(args.includes('--saves')?'  bindInput()':entry))})
     })
     const errors=[];page.on('pageerror',e=>errors.push(String(e)))
     let wingRequests=0
@@ -140,6 +151,50 @@ try{
       assert.equal(await readSave(),null)
       await turn(false)
       await page.waitForFunction(()=>!!window.rotationSnapshot,null,{timeout:120_000})
+      // Handset links must not release the title's native fullscreen/orientation.
+      // Seed after boot; these sentinel save bytes are for this disposable context only.
+      const other=saveSlot('challenge')
+      await page.evaluate(([slot,other])=>{
+        for(const k of [slot,slot+'.backup',other,other+'.backup'])localStorage.setItem(k,'test '+k)
+      },[key,other])
+      const manage=async()=>{
+        await page.locator('#configBtn').tap()
+        await page.locator('#manageSave').tap()
+        await page.locator('#saveTitle').waitFor()
+        assert.equal(await currentId(),id)
+        assert(await page.evaluate(()=>!!document.fullscreenElement))
+        assert.equal(await page.evaluate(()=>document.activeElement.id),'keepSave')
+      }
+      const back=async()=>{
+        await page.locator('#keepSave').tap()
+        await page.waitForFunction(()=>!document.querySelector('#titleSave').open)
+      }
+      await page.locator('#full').tap()
+      await manage();await turn(true)
+      assert(await page.locator('#eraseSave').evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        return !!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#phoneRotation')
+      }),'a portrait viewport must not expose Delete')
+      await turn(false);await back()
+      assert.equal(await readSave(),'test '+key)
+      await manage();await page.locator('#eraseSave').tap()
+      assert(await page.locator('#eraseSave').isHidden())
+      assert.equal(await readSave(),null)
+      await back()
+      assert.match(await page.locator('#play').innerText(),/扮演银绫/)
+      await page.evaluate(([slot,other])=>{
+        if(localStorage.getItem(slot+'.backup')!==null)throw Error('selected backup survived')
+        for(const k of [other,other+'.backup']){
+          if(localStorage.getItem(k)!=='test '+k)throw Error('other slot changed')
+          localStorage.removeItem(k)
+        }
+      },[key,other])
+      assert.equal(await currentId(),id)
+      assert(await page.evaluate(()=>!!document.fullscreenElement))
+      await page.locator('#full').tap()
+      assert.deepEqual(errors,[])
+      console.log('Phone title, native fullscreen, rotation guard, cancellation and mode-scoped deletion passed.')
+      if(args.includes('--saves'))return
       await performanceQuality();await page.locator('#play').tap()
       const opening=page.locator('#awakening')
       const rotatePage=async control=>{
@@ -348,5 +403,5 @@ try{
         dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),state:window.rotationSnapshot?.()})).catch(()=>null))
       throw error
     }finally{await page.close()}
-  }
+  })()
 }finally{await browser?.close();await new Promise(ok=>server.close(ok))}

@@ -389,6 +389,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     pendingSave=null
     ready=false
   }
+  // The phone title stays mounted while a confirmed deletion is displayed.
+  // Reuse the HUD's state reference, disarm pending saves, and never write here.
+  function afterErase(legacy){
+    suspend()
+    map=area(0);location=armed=null;alertAt=null;closing=false
+    original=null;chapelBackup=null;storageError=''
+    already=blocked=foreignSave=false;incompatible=legacy;awakening=true
+    fresh();revision++
+  }
   function save(pos,yaw,walking=false){
     if(!ready)return
     revision++
@@ -1117,5 +1126,5 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonPage,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get waitingPrayer(){return waitingPrayer()},altarPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
-    get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
+    get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
 }

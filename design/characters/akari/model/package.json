@@ -1,0 +1,20 @@
+{
+  "name": "akari-model",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22.12"},
+  "scripts": {
+    "build": "node build.mjs",
+    "sheet": "node sheet.mjs",
+    "render": "node render.mjs",
+    "test": "node test-viewer.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright": "1.63.0",
+    "sculta-3d": "0.4.7",
+    "sharp": "0.34.5",
+    "three": "0.187.0"
+  }
+}

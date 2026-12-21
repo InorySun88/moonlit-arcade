@@ -1,5 +1,5 @@
 // Optional real-renderer regression (requires Playwright + Chromium):
-// CHROMIUM_EXECUTABLE=/path/to/chromium node check-first-battle-browser.mjs [--touch] [--resume] [--from-turn-2]
+// CHROMIUM_EXECUTABLE=/path/to/chromium node check-first-battle-browser.mjs [--touch] [--resume] [--from-turn-2 | --chapter-only]
 // Optional FIRST_BATTLE_CAPTURES=/existing/directory. No player pose, cards or damage are injected.
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
@@ -8,8 +8,10 @@ import {fileURLToPath} from 'node:url'
 import fs from 'node:fs'
 import {createRequire} from 'node:module'
 import {saveSlot} from './dist/save-slots.js'
+import {altarTitle,altarScript,altarVoices,prayerPage} from './dist/altar-story.js'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const touch=process.argv.includes('--touch'),resume=process.argv.includes('--resume'),fromTurn2=process.argv.includes('--from-turn-2')
+const chapterOnly=process.argv.includes('--chapter-only')
 const mode=touch?'challenge':'all-cards',slot=saveSlot(mode),root=fileURLToPath(new URL('./dist/',import.meta.url)).replace(/\/$/,'')
 const mime={'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png'}
 const server=createServer((req,res)=>{
@@ -26,7 +28,7 @@ const browser=await chromium.launch({executablePath,headless:true,env:{...proces
 try{
   const context=await browser.newContext({viewport:{width:touch?740:850,height:touch?350:478},deviceScaleFactor:.55,reducedMotion:'reduce',
     hasTouch:touch,isMobile:touch,...(touch?{userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36'}:{})})
-  if(fromTurn2){
+  if(fromTurn2||chapterOnly){
     // Use an ordinary saved Continue to exercise just the arena on a
     // renderer-constrained device. Do not fabricate a battle or modify HP.
     const read=f=>fs.readFileSync(resolve(root,f),'utf8')
@@ -40,12 +42,21 @@ try{
     }
     assert(j.state.battle);for(let i=1;i<=4;i++)j.lessonPage(i)
     assert(j.dispatch({type:'endTurn'}).ok);assert.equal(j.state.openingLesson.phase,'assist')
-    await context.addInitScript(([key,value])=>{if(!localStorage.getItem(key))localStorage.setItem(key,value)},[slot,store.get(slot)])
+    if(chapterOnly){
+      j.introduceAssist()
+      while(j.state.battle){const m=j.assistBeat(j.state.openingLesson.step);assert(m);j.finishBeat(m.step)}
+      j.finishOpeningLesson();assert(j.receipt.altarPromise)
+    }
+    await context.addInitScript(([key,value])=>{if(location.protocol==='http:'&&!localStorage.getItem(key))localStorage.setItem(key,value)},[slot,store.get(slot)])
   }
-  const p=await context.newPage(),errors=[]
-  p.setDefaultTimeout(120000);p.on('pageerror',e=>errors.push(e.message))
+  let p;const errors=[]
+  async function newPage(){
+    p=await context.newPage()
+    p.on('crash',()=>console.error(mode,'renderer crashed'));p.setDefaultTimeout(120000);p.on('pageerror',e=>errors.push(e.message))
+  }
+  await newPage()
   // Observe the actual existing skinned model and sword, not a DOM stand-in.
-  await p.route('**/fujino.js',async route=>{
+  await context.route('**/fujino.js',async route=>{
     const res=await route.fetch(),js=await res.text(),line='swordArm.rotation.x+=backswing;swordArm.rotation.z+=sweep'
     assert(js.includes(line))
     await route.fulfill({response:res,body:js.replace(line,line+";window.sawFujinoSpar=stand.visible&&!!stand.getObjectByName('Lionheart')")})
@@ -55,9 +66,9 @@ try{
   const raw=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),slot)
   const capture=async k=>{if(process.env.FIRST_BATTLE_CAPTURES)await p.screenshot({path:resolve(process.env.FIRST_BATTLE_CAPTURES,k+'-'+mode+'.png')})}
   const boot=async()=>{await p.goto(url,{waitUntil:'domcontentloaded'});await at('body.ready #play')}
-  const reopen=async()=>{await p.goto('about:blank');await boot();await click('#play')}
+  const reopen=async()=>{await p.close();await newPage();await boot();await click('#play')}
   await boot();await click('#configBtn');await p.locator('#quality').selectOption('0');await click('#resume');await click('#play')
-  if(!fromTurn2){
+  if(!fromTurn2&&!chapterOnly){
     for(let i=1;i<=13;i++){
       assert.equal((await p.locator('#awakening .storyCount').textContent()).trim(),String(i).padStart(2,'0')+'  /  13')
       await click('#awakening .advance')
@@ -113,6 +124,7 @@ try{
     console.log(mode,'walked',start.place.z-save.place.z,'metres; portrait blocked input, unrestricted turn used a real hand card')
     await click('#turnEnd')
   }
+  if(!chapterOnly){
   await at('#awakening[open]');assert.equal((await raw()).state.openingLesson.phase,'assist')
   await click('#awakening .advance');await at('#allyTurn')
   await p.waitForFunction(()=>window.sawFujinoSpar&&Number(document.querySelector('#allyTurn small')?.textContent.slice(-2))>=2,null,{timeout:120000})
@@ -123,5 +135,81 @@ try{
   assert(!await p.locator('#resolution').isVisible());await capture('farewell')
   await click('#awakening .advance');await at('#resolution');assert(!(await raw()).state.openingLesson)
   if(resume){await reopen();await at('#resolution');assert(!await p.locator('#awakening').isVisible())}
-  assert.deepEqual(errors,[]);console.log(mode,'observed Fujino’s rig, real card art, hits, portrait, then one normal victory')
+  console.log(mode,'observed Fujino’s rig, real card art, hits, portrait, then one normal victory')
+  }
+  await at('#resolution')
+  const prize=await raw(),balance=x=>JSON.stringify([x.state.metrics.kills,x.state.gold,x.state.xp,x.state.items,x.state.loadouts,x.state.souls])
+  assert(prize.receipt.altarPromise)
+  await click('#resolution [data-act=continue]');await at('#awakening[open]')
+  const checkPage=async i=>{
+    const [who,zh,en]=altarScript[i]
+    assert.equal(await p.locator('#sceneTitle').innerText(),altarTitle[touch?0:1])
+    assert.equal(await p.locator('#awakening .who strong').innerText(),altarVoices[who][touch?0:1])
+    assert.equal(await p.locator('#awakening .storyText p').innerText(),touch?zh:en)
+    assert.equal((await raw()).state.altarPromise.page,i)
+    const box=await p.locator('#awakening .advance').boundingBox(),viewport=p.viewportSize()
+    assert(box.y>=0&&box.y+box.height<=viewport.height+1)
+  }
+  for(let i=0;i<=prayerPage;i++){
+    await checkPage(i)
+    if(altarScript[i][0]==='camera'){
+      assert.equal(await p.locator('#awakening').getAttribute('data-shot'),'votive')
+      await capture('statue')
+      if(touch){
+        await p.setViewportSize({width:350,height:740});await at('#phoneRotation[open]')
+        await p.setViewportSize({width:740,height:350});await p.locator('#phoneRotation').waitFor({state:'hidden'})
+        await p.waitForFunction(()=>{
+          const c=document.createElement('canvas');c.width=32;c.height=16
+          const ctx=c.getContext('2d');ctx.drawImage(document.querySelector('#game'),0,0,32,16)
+          const pix=ctx.getImageData(0,0,32,16).data,colors=new Set()
+          for(let k=0;k<pix.length;k+=4)colors.add((pix[k]<<16)|(pix[k+1]<<8)|pix[k+2])
+          return colors.size>20
+        })
+        await checkPage(i);await capture('statue-restored')
+      }
+    }
+    await click('#awakening .advance')
+  }
+  assert((await raw()).state.altarPromise.walk);const firstZ=(await raw()).place.z
+  if(resume){await reopen();assert(!await p.locator('#awakening').isVisible());assert((await raw()).state.altarPromise.walk)}
+  console.log(mode,'chapter’s first eight pages read; walking to the statue from',firstZ)
+  const prompt=p.locator('#journey [data-act=interact]').filter({hasText:/Pray|祈祷/})
+  let stop
+  if(touch){
+    const session=await context.newCDPSession(p),r=await p.locator('#stick').boundingBox(),pt={x:r.x+r.width/2,y:r.y+r.height/2}
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pt]})
+    await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...pt,y:pt.y-42}]})
+    stop=async()=>{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]}).catch(()=>{});await session.detach().catch(()=>{})}
+  }else{await p.keyboard.down('w');stop=()=>p.keyboard.up('w')}
+  try{await prompt.waitFor({state:'visible',timeout:120000})}finally{await stop()}
+  assert((await raw()).place.z>firstZ+3)
+  console.log(mode,'real field prayer is available at',(await raw()).place.z)
+  const shrineGuide=()=>p.locator('#wallGuide').evaluate(e=>({hidden:e.hidden,locked:e.disabled}))
+  await p.waitForFunction(()=>document.querySelector('#wallGuide').hidden&&document.querySelector('#wallGuide').disabled)
+  if(resume){
+    await reopen();await prompt.waitFor({state:'visible'})
+    await p.waitForFunction(()=>document.querySelector('#wallGuide').hidden&&document.querySelector('#wallGuide').disabled)
+    // Leave the physical shrine tile, then return. The normal gate target must
+    // not replace the chapter objective until the player actually prays.
+    await p.keyboard.down('s')
+    try{await p.waitForFunction(()=>{const d=document.querySelector('#wallGuide');return !d.hidden&&d.disabled&&/沉钟葬堂|Fallen Bell/.test(d.textContent)})}
+    finally{await p.keyboard.up('s')}
+    await p.keyboard.down('w')
+    try{await prompt.waitFor({state:'visible'})}finally{await p.keyboard.up('w')}
+    await p.waitForFunction(()=>document.querySelector('#wallGuide').hidden&&document.querySelector('#wallGuide').disabled)
+  }
+  assert.deepEqual(await shrineGuide(),{hidden:true,locked:true})
+  if(touch)await prompt.tap();else await p.keyboard.press('e')
+  await at('#awakening[open]');const prayer=await raw()
+  assert.equal(prayer.state.hp,prayer.state.maxhp);assert.equal(prayer.state.checkpoint.node,0)
+  assert.equal(prayer.state.checkpoint.altarPromise.page,prayerPage+1)
+  for(let i=prayerPage+1;i<altarScript.length;i++){
+    if(resume&&i===prayerPage+3){await reopen();await at('#awakening[open]')}
+    await checkPage(i);await click('#awakening .advance')
+  }
+  assert(!await p.locator('#awakening').isVisible());const joined=await raw()
+  assert(joined.state.worldState.flags.fujino_companion);assert(!joined.state.altarPromise)
+  await p.waitForFunction(()=>!document.querySelector('#wallGuide').disabled)
+  assert.equal(balance(joined),balance(prize));assert.deepEqual(errors,[])
+  console.log(mode,'read all '+altarScript.length+' exact lines; walked to the real statue, prayed and joined with unchanged one-fight loot.')
 }finally{await browser.close();await new Promise(ok=>server.close(ok))}

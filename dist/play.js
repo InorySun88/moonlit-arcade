@@ -197,7 +197,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
       271:'北至主塔南扉，西边刀匠的炉火还没熄',
       303:'北至时计塔南扉　·　两座工坊由钟腹相连'
     })[s.node]
-    const openingGuide=trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
+    const openingGuide=trip.waitingPrayer?translate('Return along the carpet to the white-winged statue and choose Pray · Save.','沿红毯返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
     const gear=equipment(s,'weapon'),risk=trip.risk
     const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
@@ -1040,7 +1040,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
   function depart(){
     if(!trip.receipt||duel.locked||teaching())return
     const saved=trip.leave()
-    end();reset(saved);fieldUI()
+    end();reset(saved);fieldUI();coach.altar()
   }
   function practiceTip(){
     if(trip.trial)return '热量试战　·　空格结束回合'

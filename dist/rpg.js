@@ -1,5 +1,6 @@
 import {saveSlot,hasLegacySave} from './save-slots.js'
 import {openingEnemy,briefing} from './first-battle.js'
+import {altarScript,prayerPage} from './altar-story.js'
 import {fujinoCard} from './fujino-assist.js'
 export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
@@ -455,6 +456,26 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     delete s.openingLesson
     if(s.checkpoint)delete s.checkpoint.openingLesson
   }
+  // The receipt carries enrollment. A pre-update cleared altar or old victory
+  // never opens the chapter on Continue. Its dialogue cannot grant combat loot.
+  const waitingPrayer=()=>s.altarPromise?.page===prayerPage&&s.altarPromise.walk===true
+  function altarPage(from,step){
+    const c=s.altarPromise,to=from+step
+    if(!ready||blocked||s.gameOver||s.battle||receipt||!c||c.page!==from||waitingPrayer()||
+      !Number.isInteger(from)||(step!==1&&step!==-1)||to<0||to===prayerPage&&from>prayerPage)return false
+    if(from===prayerPage&&step===1)c.walk=true // only a real chapel prayer can advance this page
+    else if(to===altarScript.length){
+      W.data(s).flags.fujino_companion=true
+      delete s.altarPromise
+      // The shrine already saved the completed fight. Do not replay the join
+      // if defeated before the next checkpoint; do not copy any other progress.
+      if(s.checkpoint?.altarPromise?.page===prayerPage+1){
+        W.data(s.checkpoint).flags.fujino_companion=true
+        delete s.checkpoint.altarPromise
+      }
+    }else c.page=to
+    save();return true
+  }
   function skipOpeningLesson(){
     if(s.openingLesson?.phase!=='approach')return
     forgetLesson();save()
@@ -539,6 +560,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function guardBoundary(x,z,from){
     // Only the player's walking resolver calls this. Stop at the last legal
     // point IN this post for one frame, never launch in the next room/deck.
+    if(waitingPrayer()&&map===entry){
+      const to=map.at(x,z,from.y)
+      if(to&&to.id!==0&&to.id!==1)return true // return along the carpet before heading into town
+    }
     if(!armed||armed!==location)return false
     if(armed===lessonPost()){
       const to=map.at(x,z,from.y)
@@ -968,6 +993,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const prior=before()
     if(s.safe){
       requireOK(G.rest(s))
+      if(waitingPrayer()&&map===entry&&atVotive()&&location===entry.zones.get(0).cells[0])
+        s.altarPromise={page:prayerPage+1} // save the continuation with the actual heal and location
       requireOK(G.saveCheckpoint(s))
       checkpoint={...place}
       save()
@@ -995,12 +1022,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(res.ok){settle();save()}
     return res
   }
-  function settleBattle(prev){
+  function settleBattle(prev,battle){
     if(win(s)){
       s.lastBattle.pendingConfirmation=false
       delete s.lastBattle.aftermath
       requireOK(W.resumeStories(s))
       receipt={...s.lastBattle,...collect(prev,settle())}
+      if(battle.worldEventId===openingEnemy&&!W.data(s).flags.fujino_companion)
+        receipt.altarPromise=true
     }else if(s.gameOver)receipt={...s.lastBattle,outcome:'lose'}
   }
   function introduceAssist(){
@@ -1023,7 +1052,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       ['enemy-death','boss-phase','shield-break','down'].includes(e.type))
     const pending={...move,events}
     if(!s.battle){
-      settleBattle(prev)
+      settleBattle(prev,b)
       if(receipt?.outcome==='win'){
         forgetLesson()
         s.openingLesson={phase:'lastHit',pending}
@@ -1062,7 +1091,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         if(s.gameOver)delete s.openingLesson // normal defeat restores the handover checkpoint
         else forgetLesson()
       }
-      settleBattle(prev)
+      settleBattle(prev,b)
     }else if(!b&&(s.cardRewards?.length||a.type==='salvage'))settle()
     if(b&&a.type==='potion'&&s.hp>prev.hp)events.push({type:'heal',target:'player',amount:s.hp-prev.hp,source:'player'})
     save()
@@ -1077,6 +1106,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       settle()
       place={...checkpoint}
     }
+    if(receipt?.altarPromise&&receipt.outcome==='win')s.altarPromise={page:0}
     receipt=null;location=null;save()
     return place
   }
@@ -1085,6 +1115,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonPage,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
+    get waitingPrayer(){return waitingPrayer()},altarPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
     get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
 }

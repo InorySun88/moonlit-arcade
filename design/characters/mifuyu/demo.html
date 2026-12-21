@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>美冬 · 试弓　|　月蚀迷城</title>
+<base href="../../../dist/">
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+html{--teal:#aeebde;--gold:#ffe5b6;--glass:#0b1625df;--gap:max(16px,env(safe-area-inset-left));background:#091422;color:#fff7e9}
+body{margin:0;overflow:hidden;font:15px "Songti SC","Noto Serif CJK SC",serif}
+canvas{display:block;width:100%;height:100dvh;touch-action:none}
+header,footer,article,aside,#status,#pad{position:absolute}
+header,footer,aside{display:flex;align-items:center;gap:7px}
+header{left:var(--gap);top:20px;text-shadow:1px 1px 4px #000;pointer-events:none}
+header b{font-size:30px;letter-spacing:.19em;font-weight:500}
+small{font-size:12px;color:var(--gold);letter-spacing:.12em}
+header div{display:grid;border-left:1px solid #e9c59499;padding-left:14px;gap:4px}
+aside{top:19px;right:var(--gap)}
+a{text-decoration:none}button,a{border:1px solid #ecd5a859;border-radius:4px;cursor:pointer;min-height:43px;padding:8px 16px;background:var(--glass);color:#fff7e9;font:inherit;letter-spacing:.08em}
+button:hover,button:focus-visible,a:hover,a:focus-visible{border-color:var(--gold);outline-offset:2px}
+button[aria-pressed=true],#arena:not([aria-pressed=true]){background:#21524eef;border-color:var(--teal);color:#edfffb}
+button:disabled{opacity:.66;cursor:wait}
+footer{bottom:24px;right:var(--gap);color:#ebe4dc;text-shadow:1px 1px 3px #000}
+kbd{font:13px Georgia;color:var(--gold);letter-spacing:.16em}
+#pad{display:none;touch-action:none;bottom:33px;left:calc(25px + var(--gap));width:104px;height:104px;border-radius:50%;border:1px solid #fff0c18a;background:#15222c87;place-items:center}
+#pad i{width:49px;height:49px;border-radius:50%;border:1px solid #c4ebe8bd;background:#448480a1}
+article{bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(1120px,96vw)}
+article[aria-busy=true]{visibility:hidden}#styles,#cards{display:flex;gap:5px;align-items:center;justify-content:center}#styles{margin-bottom:7px}
+#cards button{display:grid;place-items:center;gap:5px;flex:1;padding:12px 3px;background:linear-gradient(#233948e8,#081321f5);min-width:0}
+#cards button[aria-pressed=true]{background:#1d524e}#cards button kbd{font-size:15px}
+#cards button:last-child{color:var(--gold);border-color:#ddb37999}
+#status{left:50%;top:9%;transform:translateX(-50%);max-width:47%;text-shadow:0 1px 7px #000,0 1px 2px #000;font-size:21px;letter-spacing:.13em;text-align:center;pointer-events:none}
+#status small{display:block;padding-top:6px}
+#load{position:fixed;inset:0;display:grid;place-content:center;background:radial-gradient(ellipse,#214140,#081321 75%);color:var(--gold);text-align:center;letter-spacing:.27em}
+@media(pointer:coarse){#pad:not([hidden]){display:grid}footer span{display:none}}
+@media(max-height:550px),(max-width:940px){
+body{font-size:13px}header{top:10px}header b{font-size:22px}aside{top:9px;gap:4px}button,a{padding:6px 10px;min-height:36px}
+footer{bottom:16px}#cards button{padding:7px 1px;letter-spacing:0;gap:2px}#cards button kbd{font-size:11px}#styles{margin-bottom:3px}article{bottom:7px}
+#status{font-size:16px;top:6%;max-width:33%}#styles,#cards{gap:3px}small{font-size:11px}
+}
+@media(max-width:620px){
+header div{display:none}#status{top:15%;max-width:85%}#cards{display:grid;grid-template-columns:repeat(3,1fr)}#cards button{display:block}#cards kbd{margin-right:6px}#styles{flex-wrap:wrap}#styles button{padding:6px}article{bottom:12px}
+}
+</style>
+<canvas tabindex="0" aria-label="美冬试弓场，WASD 移动，轻按 Shift 切换走跑，拖动调整镜头"></canvas>
+<header><b>美冬</b><div><small>栖雪　·　试弓</small><span id="place"></span></div></header>
+<aside><a id="viewer" href="../design/characters/mifuyu/model/viewer.html">查看模型</a><button id="home">回到起点</button><button id="arena" aria-pressed="false">进入演武场</button></aside>
+<div id="status" role="status"></div>
+<div id="pad" aria-label="移动摇杆"><i></i></div>
+<footer><span><kbd>WASD</kbd> 移动　 轻按 <kbd>Shift</kbd> 切换走跑　 拖动或方向键转向　 滚轮缩放　</span><button id="run" aria-pressed="false">奔跑</button></footer>
+<article hidden>
+<div id="styles" role="group" aria-label="弓术流派"></div>
+<div id="cards" role="group" aria-label="试用技能"></div>
+</article>
+<div id="load" role="status">正在载入美冬与城堡</div>
+<script>if(location.protocol==='file:')document.getElementById('load').textContent='试弓需从仓库根目录的本地 HTTP 服务打开。离线看模型请双击 model/viewer.html。'</script>
+<script src="./rules/katana-ids.js"></script>
+<script src="./rules/demo-content.js"></script>
+<script src="./rules/skill-effects.js"></script>
+<script src="./rules/unit-targets.js"></script>
+<script src="./rules/combat-rules.js"></script>
+<script src="./rules/equipment-designs.js"></script>
+<script src="./rules/soul-engine.js"></script>
+<script src="./rules/katana-combat.js"></script>
+<script src="./rules/room-exploration.js"></script>
+<script src="./rules/world-rules.js"></script>
+<script src="./rules/item-defaults.js"></script>
+<script src="./rules/complete-combat.js"></script>
+<script src="./rules/world-runtime.js"></script>
+<script type="module" src="../design/characters/mifuyu/demo.js"></script>
+</html>

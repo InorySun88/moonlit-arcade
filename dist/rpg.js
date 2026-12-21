@@ -3,7 +3,7 @@ export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
 import {active as chapterOne,blocksZone,locked as chapterLocked,claim as chapterChest} from './chapter-one.js'
 import {riskBand,advanceRisk} from './encounter-risk.js'
-import {patrolLane,patrolPose,fieldInitiative,inGuardZone} from './field-patrol.js'
+import {patrolLane,patrolPose,touchingGuard,inGuardZone} from './field-patrol.js'
 import {cellar} from './cellar-plan.js'
 import {cellarFloor} from './cellar-floor.js'
 import {connectTower} from './avenue-plan.js'
@@ -474,7 +474,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return r.events.some(e=>e.afterVictory&&e.cell===p.position)||
       fixedDefault(map,r)&&p.position===X.endCell(X.layout(r))
   }
-  // Only physical fixed guards retain contact/strike initiative.
+  // Contact posts arm a zone; story events and Lord challenges keep their own entry.
   function physical(r,p){
     if(!fixedPending(r,p)||isLord(r))return false
     if(p.worldEventId)return p.worldEventId==='wall_guard_'+r.id
@@ -486,16 +486,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return stands.get(post)
   }
   let armed=null,alertAt=null,closing=false
-  function fieldContact(player,attackYaw,cameraYaw,t,strike=false){
+  function fieldContact(player,cameraYaw,t){
     if(!armed||armed!==location||!ready||s.battle||receipt||s.gameOver||
       map.at(player.x,player.z,player.y)!==armed)return
-    const guard=guardPose(armed),who=fieldInitiative(map,player,guard,attackYaw,strike)
-    if(who==='player')return fight(who,player,cameraYaw)
+    const guard=guardPose(armed)
     if(closing&&armed.zone.champion)return fight('enemy',player,cameraYaw)
-    if(alertAt!==null&&t-alertAt<.18)return // show the model even on a close arrival
-    if(who==='enemy'&&alertAt!==null)return fight(who,player,cameraYaw)
-    // Give even a walking player time to close from a corner (5.4m) to
-    // real sword reach (1.65m). Waiting or skirting the post still engages.
+    if(alertAt!==null&&t-alertAt<.18)return // let even a close arrival see the warning
+    if(alertAt!==null&&touchingGuard(map,player,guard))return fight('enemy',player,cameraYaw)
+    // Waiting in the zone or trying to cross its edge still starts the fight.
     if(alertAt!==null&&!closing&&t-alertAt<2.5)return
     if(!inGuardZone(map,armed,player,guard))return
     if(alertAt===null){alertAt=t;return {alert:true}}

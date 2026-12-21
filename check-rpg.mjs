@@ -18,7 +18,9 @@ function newRun(seed=782347,memory=storage){
       if(!post)return result
       const actor=run.guardPose(post,0)
       assert(actor,'tour: missing physical guard at '+run.state.zone+':'+post.id)
-      const opened=run.fieldContact(actor,0,args[args.length-1],0,true)
+      const yaw=args.at(-1)
+      assert(run.fieldContact(actor,yaw,0)?.alert)
+      const opened=run.fieldContact(actor,yaw,.2)
       assert(opened?.ok,'tour: could not engage patrol '+post.id)
       return opened
     }
@@ -836,7 +838,7 @@ duel.run(turn.events,{type:'endTurn'});idle()
 assert.equal(lord.state.battle.enemies[0].violet,0)
 duel.close()
 assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
-// 翼展 only gains 烈日 after its own two hits. Both 天际 criticals can then heal.
+// Actual HUD effects: 天际 drains real HP before the fox raises its shield; recharge both slots for 翼展.
 const guard=newRun(12,null),bonuses=[],butterfly=[]
 guard.begin();assert(guard.dispatch({type:'armWeapon',family:'daggers'}).ok)
 assert(guard.dispatch({type:'katanaPreset',key:'swarm',family:'daggers'}).ok)
@@ -844,16 +846,16 @@ go(43,1,guard);assert(guard.interact().ok)
 duel=createCombat(guard)
 duel.begin({beat(){},hit(h){butterfly.push(h)},complete(){},boost:(who,id,n)=>bonuses.push([who,id,n])})
 duel.skip()
-assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.swarm.cards[2])),/烈日或寒月/)
-Object.assign(guard.state.battle,{sun:50,moon:100,moonTurn:guard.state.battle.turn,heat:60})
+assert.match(G.cardReason(guard.state,choose(guard.state,disciplines.swarm.cards[2])),/日炎和月华/)
+Object.assign(guard.state.battle,{sun:100,moon:100,sunTurn:guard.state.battle.turn,moonTurn:guard.state.battle.turn,heat:60})
 guard.state.hp=50
-for(const id of [disciplines.swarm.cards[5],disciplines.swarm.cards[4]]){
+for(const id of [4,10,10,5].map(i=>disciplines.swarm.cards[i])){
   const play=act('play',choose(guard.state,id),guard)
   assert(play.ok,play.reason)
   duel.run(play.events,{type:'play'});idle()
 }
 assert.deepEqual([guard.state.battle.heat,guard.state.battle.heatUsed],[60,0])
-assert.equal(butterfly.filter(h=>h.type==='damage').length,4)
+assert.equal(butterfly.filter(h=>h.type==='damage').length,7)
 assert.equal(butterfly.filter(h=>h.type==='heal').length,2)
 assert(!bonuses.some(([,type])=>type==='charge'))
 assert(bonuses.every(([,type,n])=>Number.isFinite(n)),JSON.stringify(bonuses))
@@ -1057,6 +1059,10 @@ for(const [style,d] of Object.entries(disciplines)){
       b.heat=50
       if(index<3)G.mirror.summon(drill.state)
     }
+    if(style==='swarm'){
+      drill.choose(style)
+      if(catalog.cards[id].move.chase)drill.state.battle.lastHits={[drill.state.battle.enemies[0].instanceId]:3}
+    }
     if(style==='sleight'){
       drill.choose(style)
       Object.assign(drill.state.battle,{heat:50,moon:85})
@@ -1084,7 +1090,7 @@ drill.choose('twilight')
 const sunHand=disciplines.twilight.cards
 for(const index of [0,0,7,3])assert(drill.dispatch({type:'play',index}).ok)
 const sunBattle=drill.state.battle
-assert.deepEqual([sunBattle.heat,sunBattle.heatUsed,sunBattle.sun],[500,25,100])
+assert.deepEqual([sunBattle.heat,sunBattle.heatUsed,sunBattle.sun],[95,0,100])
 assert(G.combos.sunlit(sunBattle))
 assert(drill.dispatch({type:'endTurn'}).ok)
 assert(!G.combos.sunlit(sunBattle)&&sunBattle.sun===100)

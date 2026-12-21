@@ -58,7 +58,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -201,7 +201,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'<small class="fieldRisk" data-risk="'+risk+'">'+
       translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
-      '<div class="fieldControls"><div class="fieldMenu">'+button('attack',hintKey('X',translate('Attack','攻击')))+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
+      '<div class="fieldControls"><div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
       '<div class="guide">'+html(trip.error||dest||note||way||'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
@@ -244,7 +244,6 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function fieldAction(name){
     if(duel.active)return
-    if(name==='attack')return attack()
     release()
     if(name==='gear'||name==='deck')open(name)
     if(name==='lift'||name==='interact'&&trip.landing)return pickFloor()
@@ -348,7 +347,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const level=b.heat>=cap-12&&limit?'over':hot?'hot':''
     const gauge=(name,buff,n,active)=>'<span role="meter" aria-label="'+name+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+n+
       '" style="--value:'+n+'%">'+(active?buff:name)+' '+n+'</span>'
-    const shadows=b.arm==='daggers'||b.sun||b.moon?'<div class="shadowGauges">'+gauge('日影','烈日',b.sun,G.combos.sunlit(b))+gauge('月影','寒月',b.moon,G.combos.moonlit(b))+'</div>':''
+    const shadows=G.combos.hasShadowGauges(b)?'<div class="shadowGauges">'+gauge('日影','日炎',b.sun,b.sun===100&&G.combos.sunlit(b))+gauge('月影','月华',b.moon,b.moon===100&&G.combos.moonlit(b))+'</div>':''
     return '<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+range+'" aria-valuenow="'+b.heat+'" '+
       'aria-valuetext="'+b.heat+'%，上限'+cap+'%'+(charge?'，真蓄极限'+(2*cap)+'%':'')+'，已排热'+b.heatUsed+'%，可用'+free+'%">'+
       '<div><span>'+(b.heat>=cap&&limit?'过热':hot?'高热<em> +20%</em>':'热量')+'</span><b>'+b.heat+'%<small> / '+cap+'%</small></b></div>'+
@@ -413,7 +412,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const foe=b.enemies[b.enemyIndex]
     const cue=next?.mantle?'化身就绪 · 清空热量':
       p?.lanterns?p.note:
-      p?.price?.mode==='solar'||p?.price?.mode==='cool'||p?.price?.changed?'热量 '+b.heat+'% → '+p.heat+'%':
+      p?.price?.mode==='cool'?'热量 '+b.heat+'% → '+p.heat+'%':
       p?.vent?'回手 · 排热 '+(p.heatUsed-b.heatUsed)+'%':
       p?.payment?'支付 '+p.payment.amount+' 点生命值':
       foe.violet?'本回合破盾 · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':
@@ -477,7 +476,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
       const risk=p?.overheat&&!why
       const combo=!why&&p?.bond
       const flow=!why&&p?.aspect?.link
-      const mark=p?.price?.changed?p.price.reserve?'祭暮':'祭晨':p?.vent?'回手':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
+      const mark=p?.vent?'回手':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
       tag.classList.toggle('ruleCue',!!rule)
       tag.textContent=cue
@@ -634,13 +633,13 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const dusk=offering&&school==='sleight'||pick.target
     const names=(ids,separator)=>ids.map(id=>handName(G.definition(s,id))).join(separator)
     $('mirrorTitle').textContent=dusk?'祭暮 · 选择双刀牌':sleeve?'盈袖 · 选择第'+(pick.order.length+1)+'张发动的牌':offering?'祭晨 · 选择双刀牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
-    const tip=dusk?'升温改为等量排热。排热牌送墓，获得25点月影。':sleeve?'按顺序点选送墓的牌。每张升温15%，选完依次发动。':offering?'排热牌本回合下次发动改为升温。升温牌送入墓地，获得25点日影。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
+    const tip=dusk?'所选日影或月影牌送墓，额外获得25点月影。':sleeve?'按顺序点选送墓的牌。选完按各牌自己的费用依次发动。':offering?'所选日影或月影牌送墓，额外获得25点日影。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
     dialog.querySelector('p').textContent=sleeve?[tip,'热量 '+pick.heat+'%　日影 '+pick.sun+'　月影 '+pick.moon,
       '抽到　'+(names(pick.drawn,'、')||'无可抽取的牌'),pick.order.length?'顺序　'+names(pick.order,' → '):''].filter(Boolean).join('\n'):tip
     const options=$('mirrorOptions')
     options.innerHTML=pick.options.map((id,n)=>{
       const other=G.definition(s,id),p=!sleeve&&G.combos.plan(s,c,i,[...path,id])
-      const preview=sleeve?pick.target?pick.prices[n].reserve?'送墓 · 月影 +25':'下次改为排热'+pick.prices[n].amount+'%':
+      const preview=sleeve?pick.target?'送墓 · 月影 +25':
         other.move.counter?'格挡反击全体100%，连锁结束后交回合。':
         other.move.drop?'每击60% · 转槽至月影耗尽，本击每溢出1点日影增伤10%。':
         other.move.sleeve?'将新手牌中的月影牌送墓，抽等量牌，另选发动顺序。':
@@ -983,9 +982,9 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function practiceTip(){
     if(trip.trial)return '热量试战　·　空格结束回合'
-    if(trip.style==='twilight')return '1–9、0 固定手牌　·　回合结束双槽保留，烈日／寒月到期'
-    if(trip.style==='sleight')return '1–9、0 固定手牌　·　盈袖抽牌后点选发动顺序'
-    if(trip.style==='swarm')return '1–9、0 或点击手牌　·　演示每回合重置为烈日＋寒月；试战不会自动刷新'
+    if(trip.style==='twilight')return '1–9、0 固定手牌　·　回合结束双槽保留，日炎／月华到期'
+    if(trip.style==='sleight')return '1–9、0 固定手牌　·　演示每回合起始热量75%，先排热蓄月；试战从零开始'
+    if(trip.style==='swarm')return '1–9、0 或点击手牌　·　演示每回合重置为日炎＋月华；试战不会自动刷新'
     return '1–'+s.battle.hand.length+' 固定手牌　·　抽牌与取牌请用流派试战'
   }
   function rehearsal(free,watch,custom){
@@ -1123,7 +1122,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const k=e.code
     if(!duel.active){
       if(e.repeat)return false
-      const name={KeyX:'attack',KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
+      const name={KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
       if(name)fieldAction(name)
       return !!name
     }

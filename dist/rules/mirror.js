@@ -1,5 +1,5 @@
 import {G,cards,water} from './katana-schools.js'
-import {sunChoice} from './sun.js'
+import {sunChoice,gaugeLock} from './sun.js'
 
 const limit=3,duration=10
 const note=(b,type,data)=>b.events.push({type,turn:b.turn,...data})
@@ -15,7 +15,10 @@ function selection(s,d,path=[],automatic=false){
   let source=d,retain
   const choices=Array.isArray(path)?path:[path]
   while(needs(source.move)){
-    if(source.move.offering)return sunChoice(s,source,left,discard,choices,automatic)
+    if(source.move.offering){
+      if(discard.length&&gaugeLock(b,source.move))return {source,discard,fizzle:true}
+      return sunChoice(s,source,left,discard,choices,automatic)
+    }
     if(!left.length)break
     const copy=source.move.copy
     let id=choices[discard.length]
@@ -53,7 +56,7 @@ function reason(s,d){
   if(m.reflect&&b.enemies[b.enemyIndex].reflectionOf)return '请选择敌人原身'
   if(m.offering)return selection(s,d).reason||''
   if(needs(m)&&!b.hand.some(id=>id!==d.id))return '需要另1张手牌'
-  if(m.thousand&&!G.combos.moonlit(b)&&b.heat>=b.heatCap)return '已达到热量上限'
+  if(m.thousand&&b.heat>=b.heatCap)return '已达到热量上限'
   return ''
 }
 
@@ -223,7 +226,6 @@ function begin(s,d,ctx,p,replay){
     delete b.dawnFees[id]
     note(b,d.move?.copy?'mirror-discard':'sun-discard',{target:id,name:G.definition(s,id).name})
   }
-  if(p.choice?.change)b.dawnFees[p.choice.change]=p.choice.direction
   if(!copies(b).length&&!b.phantomEvades&&d.move?.school!=='mirror'&&!b.enemies.some(e=>e.reflectionOf))return
   // Only the roster at the start of the card can replay the previous action.
   const existing=[...copies(b)]

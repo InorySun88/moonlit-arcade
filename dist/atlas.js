@@ -373,9 +373,6 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         }
       }
       locate('入口','Entrance','入口')
-      const target=all.map(z=>trip.patrol(id,z)).find(Boolean)
-      const hunt=button(places,target?txt('Fixed guard','固定守卫'):txt('No fixed guard','无固定守卫'),()=>select(target.zone,target))
-      hunt.disabled=!target
       locate('宝箱','Vault','宝箱')
       locate('休息','Rest','休息')
       locate('主Boss','Lord','领主之间')
@@ -407,7 +404,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       const z=area.zones.get(p.room)
       button(routes,floorLabel(z.level,area.curtain&&z)+'　› '+title(p.name?p:regions[p.to]),()=>jump(area,z,p.cell)).title=txt('Go to gate','前往门厅')
     }
-    const legend=preview()?'':area.keep?'金色高廊　银色王廷　青色深层　红线未通':area.chapel?'金色高廊　银色中殿　青色水渠　红线未通':area.survey?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  Gold road · White statues · Gold chests','北 ↑　金线 主路　白星 圣像　金匣 宝箱')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Guard •   Latch ◎   Stair ◆   Door ✦','北 ↑　红点 驻军　青环 门闩　◆ 楼梯　✦ 门'):''
+    const legend=preview()?'':area.keep?'金色高廊　银色王廷　青色深层　红线未通':area.chapel?'金色高廊　银色中殿　青色水渠　红线未通':area.survey?'金色浅层　银色中层　青色深层　虚线未通　·　点房间指路':!id?txt('North ↑  Gold road · White statues · Gold chests','北 ↑　金线 主路　白星 圣像　金匣 宝箱')+(trip.travelReason(1,trip.area(1).ports[0].cell)?txt('  · Pin unseen rooms to navigate','　·　点未到访房间指路'):''):id===1?txt('North ↑   Latch ◎   Stair ◆   Door ✦','北 ↑　青环 门闩　◆ 楼梯　✦ 门'):''
     let caption=''
     const note=()=>{$('mapNote').textContent=caption||legend||txt('Tap a room to travel. Gold marks explored rooms, blue marks stairs.','点房间前往　金色已到访　◆ 楼梯　✦ 跨区门')}
     const mark=(z,b,x,y,style)=>{
@@ -431,7 +428,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       if(authored&&z.level>levels)b.dataset.band='above'
       if(area.avenuePlan||!area.curtain&&z.level>area.area.baseFloors){
         const role=document.createElement('small')
-        const ordinary=z.type==='战斗'&&!trip.patrol(id,z)
+        const ordinary=z.type==='战斗'||z.type==='精英'
         role.textContent=ordinary?txt('Passage','通道'):txt(z.en.split(' ')[0],z.type)
         b.append(role)
         b.dataset.role=ordinary?'通道':z.type
@@ -463,7 +460,6 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         if(z.shrine)icon('votive')
         if(z.cells.some(t=>t.mirror||t.rear||t.returnMirror||t.bolt||t===area.chapelPost?.trigger))
           mark({u:0,v:0,w:1,d:1},b,.1,.13,'glass')
-        if(trip.patrol(id,z))icon('sentry')
         if(area.ports.some(p=>p.room===z.id))mark({u:0,v:0,w:1,d:1},b,.9,.1,'gate')
         continue
       }
@@ -485,10 +481,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         for(const t of z.cells)if(t.mirror||t.rear)mark(drawn,b,t.u+.5,t.v+.72,'glass')
       }
       if(road?.has(z.id))b.classList.add('procession')
-      if(authored){
-        const guard=trip.patrol(id,z)
-        if(guard)mark(drawn,b,guard.u+.24,guard.v+.5,'sentry')
-      }
+      if(z.champion&&!trip.clearedBoss(z.bossTile,id))mark(drawn,b,z.bossTile.u+.24,z.bossTile.v+.5,'sentry')
     }
     let overview=true,deck=local?currentFloor:1
     const tower=document.createElement('button')

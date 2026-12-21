@@ -358,7 +358,8 @@ if(!preview){
   enterCity(fresh)
   const guardPost=fresh.area(5).zones.get(guard.room).center
   assert(fresh.travel(5,guardPost,0).fieldPost)
-  assert(fresh.fieldContact(fresh.guardPose(guardPost,0),0,0,0,true).ok)
+  assert(fresh.fieldContact(fresh.guardPose(guardPost,0),0,0)?.alert)
+  assert(fresh.fieldContact(fresh.guardPose(guardPost,0),0,.2).ok)
   assert.equal(fresh.state.battle.enemies.length,2)
   enterCity(trip)
   const visit=t=>assert(trip.travel(5,t,area.survey.views[t.id][0]).ok,t.zone.name)
@@ -443,7 +444,8 @@ if(!preview){
   }
   const post=map.zones.get(guard.room).center
   assert(resumed.enter(post,0).fieldPost)
-  assert(resumed.fieldContact(resumed.guardPose(post,0),0,0,0,true).ok)
+  assert(resumed.fieldContact(resumed.guardPose(post,0),0,0)?.alert)
+  assert(resumed.fieldContact(resumed.guardPose(post,0),0,.2).ok)
   assert.equal(resumed.state.battle.enemies.length,1)
   if(trip.walkRisk){
     const {x,z,h:y}=center(2)

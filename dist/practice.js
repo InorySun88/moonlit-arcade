@@ -57,6 +57,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     if(free&&style==='mirror')b.mirrorPractice=true
     if(free&&k==='daggers')b.sunPractice=true
     if(free&&style==='swarm')seedButterfly(b)
+    if(free&&style==='sleight')b.heat=75
     // The fixed hand stands in for one copy of every move. 盈袖 can draw the second copies.
     reserve=[]
     if(free&&style==='sleight'){
@@ -93,6 +94,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     if(b.turn!==turn){
       state.hp=state.maxhp
       if(b.freePractice&&style==='swarm')seedButterfly(b)
+      if(b.freePractice&&style==='sleight')b.heat=75
     }
     if(b.freePractice)restore(b.sunPractice&&turn===b.turn?b.discard.filter(id=>id!==played):[])
     return {ok:true,events}

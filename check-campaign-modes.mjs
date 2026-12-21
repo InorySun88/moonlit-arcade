@@ -407,8 +407,32 @@ if(process.argv.includes('--browser')){
     assert.equal(await readSave(slot),null)
     await page.locator('#play').tap()
     assert.equal(await opening.getAttribute('data-shot'),'rescue')
-    assert.equal(await readSave(slot),null)
+    const manuscript=[
+      '银绫：……',
+      '藤乃：慢一点。先看着我……听得见我说话吗？',
+      '银绫：嗯……',
+      '银绫：嘶……头好疼。这里是哪里？',
+      '藤乃：这里是军营地下的沉钟葬堂。来，扶着我的手。',
+      '藤乃：手还是这么凉……往烛火这边坐一点吧。',
+      '藤乃：我从外面回来时，发现你晕倒在城门外。雨下得那么大，你浑身都湿透了，我就把你抱到这儿来了。',
+      '银绫：谢谢…… 那是？',
+      '藤乃：哦那是我的剑。我叫藤乃，还没告诉我你的名字呢？',
+      '银绫：谢谢你，藤乃。我叫银绫。',
+      '藤乃：你怎么会昏倒在那里？ 算了，这也不是我该担心的。',
+      '藤乃：看样子你是要进城的吧。喏，你的刀，我帮你捡回来了。',
+      '银绫：……谢谢你。'
+    ]
+    for(const [i,line] of manuscript.entries()){
+      const speaker=await opening.locator('.who strong').innerText()
+      assert.equal(speaker+'：'+await opening.locator('.storyText p').innerText(),line)
+      assert.equal(await opening.getAttribute('data-speaker'),speaker==='银绫'?'yinling':'fujino')
+      assert.equal(await opening.locator('[role=status]').count(),0)
+      assert.equal(await readSave(slot),null)
+      if(i+1<manuscript.length)await opening.locator('.advance').tap()
+    }
     await opening.locator('.skip').tap()
+    assert.equal(await page.locator('#toast').innerText(),'（获得并装备流泉）')
+    assert.equal(await page.evaluate(()=>starts),1)
     await page.waitForFunction(k=>localStorage.getItem(k)!=null,slot)
     equipped(JSON.parse(await readSave(slot)).state)
     assert.equal(await readSave(other),null)
@@ -433,21 +457,26 @@ if(process.argv.includes('--browser')){
     await page.locator('#play').tap()
     for(let i=0;i<13;i++){
       assert.equal(await readSave(other),null)
-      if(i===5)assert.equal(await opening.getAttribute('data-shot'),'carry')
+      if(i===6)assert.equal(await opening.getAttribute('data-shot'),'carry')
       await opening.locator('.advance').tap()
     }
     assert.equal(await opening.getAttribute('data-shot'),'lesson')
+    assert.equal(await opening.locator('.lessonArt').getAttribute('aria-hidden'),'false')
+    assert.equal(await opening.locator('.blade [role=status]').innerText(),'(Flowing Spring obtained and equipped)')
+    assert.equal(await page.evaluate(()=>starts),1)
     equipped(JSON.parse(await readSave(other)).state)
     const topics=opening.locator('.topics button')
     assert.deepEqual(await topics.allTextContents(),['Gear','Explore','Map','Deck','Battle','Save'])
     for(const topic of await topics.all()){
       await topic.tap()
+      assert.equal(await opening.locator('[role=status]').count(),0)
       assert.equal(await topic.getAttribute('aria-pressed'),'true')
     }
     await opening.locator('.skip').tap()
     assert(!await opening.isVisible())
     await page.waitForFunction(k=>localStorage.getItem(k)!=null,other)
     equipped(JSON.parse(await readSave(other)).state)
+    assert.equal(await page.evaluate(()=>starts),1)
     assert.equal(JSON.parse(await readSave(other)).state.campaignMode,'challenge')
     assert.equal(await readSave(slot),original)
     await page.reload({waitUntil:'domcontentloaded'});await ready()
@@ -541,6 +570,7 @@ if(process.argv.includes('--browser')){
         assert(!await opening.isVisible())
         if(id==='invalid'){
           assert.equal(await view(),'title')
+          assert(!/获得并装备/.test(await page.locator('#toast').textContent()))
           assert.match(await modeDetail(),/无法保存.*原档已保留/)
           assert.equal(await readSave(key),sample[id])
           assert.deepEqual(await page.evaluate(()=>writes),[['setItem',key]])

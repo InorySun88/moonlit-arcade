@@ -203,4 +203,13 @@ export function upperGalleries(world,entry,north,chapel){
       cells,events,routes:[],terrain:{},internalPlatforms:[],nextCellId:cells.length+1,
       defaultEvents:!events.length&&['战斗','精英','宝箱','祭坛','事件'].includes(type)}
   })
+  // Match the Avenue's fixed wings: entering the authored cell starts the
+  // encounter, with its existing roster and neutral opening. Leave optional
+  // investigations, story chains and conditional encounters as authored.
+  for(const {id,rooms} of world.zones.slice(2))for(const r of rooms){
+    if(r.type!=='战斗')continue
+    const e=r.events.find(e=>e.id===`wing_${id}_${r.id}`&&e.type==='encounter')
+    if(e?.once&&e.chance===1&&!e.trigger&&!e.condition&&!e.afterVictory&&!e.onVictory&&!e.nextEvent)
+      e.trigger='cell_enter'
+  }
 }

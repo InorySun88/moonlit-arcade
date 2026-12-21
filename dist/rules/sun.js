@@ -1,273 +1,153 @@
-import {G} from './katana-schools.js'
+import {G,shadow} from './katana-schools.js'
 import {venting} from './lotus.js'
 
 export const finishTypes={
-  lanterns:{name:'绯蝶·万灯',cost:'清空满槽',badge:'清槽'},
+  lanterns:{name:'绯蝶·万灯',cost:'零热量，结算后双槽各−100',badge:'双满'},
+  sunSea:{name:'日海',cost:'升温20%',badge:'+20'},
   fixed:{name:'升温终结',cost:'升温100%',badge:'+100'},
   shatter:{name:'终结技',cost:'排热50%',badge:'排50'},
   limit:{name:'连续升温',cost:'每击升温15%至上限',badge:'满热',step:15},
   use:{name:'连续排热',cost:'每击排热20%至用尽',badge:'排尽',step:20}
 }
-
-export const sunlit=b=>b?.sun===100&&b.sunTurn===b.turn
-export const moonlit=b=>b?.moon===100&&b.moonTurn===b.turn
+// A meter belongs to the current weapon; earned turn stamps belong to the character.
+export const hasShadowGauges=b=>b?.arm==='daggers'
+export const sunlit=b=>b?.sunTurn!=null&&b.sunTurn===b.turn
+export const moonlit=b=>b?.moonTurn!=null&&b.moonTurn===b.turn
+export function gaugeLock(b,m){
+  if(!m)return ''
+  const equipped=hasShadowGauges(b)
+  // Existing heat can arm a counter. Its own casting fee cannot satisfy entry.
+  if(m.metric==='over'&&!b.heat&&(!equipped||!b.sun))return '需要热量或日影'
+  if(m.metric==='moon'&&!b.heat&&(!equipped||!b.moon))return '需要热量或月影'
+  if(!equipped&&(m.fence||m.shadowDouble||m.offering))return '需要装备双刀的武器槽'
+  if((m.sunStrike||m.chilian)&&(!equipped||!b.sun))return '日影槽为空'
+  if(m.drop&&(!equipped||!b.moon))return '月影槽为空'
+  if(m.spendBoth){
+    if(!sunlit(b)||!moonlit(b))return '需要日炎和月华同时生效'
+    const [day,moon]=m.spendBoth
+    if(!equipped||!Number.isFinite(b.sun)||!Number.isFinite(b.moon)||b.sun<day||b.moon<moon)return '双槽点数不足：需日影'+day+'、月影'+moon
+  }
+  return ''
+}
 export const sunAttack=b=>b?.sunAttack?.until>=b?.turn?b.sunAttack.percent:0
 const gauges=b=>({sun:b.sun,moon:b.moon,sunTurn:b.sunTurn,moonTurn:b.moonTurn})
-function setGauge(p,key,value){
-  if(p[key]<100&&value>=100)p[key+'Turn']=p.turn
-  else if(value<100)p[key+'Turn']=null
-  p[key]=Math.min(100,value)
+function setGauge(p,key,value,charge=false){
+  if(!hasShadowGauges(p))return
+  const next=Math.max(0,Math.min(100,value)),previous=p[key]
+  // A native spend off a full bar still ends its effect. A carried stamp
+  // does not expire just because an already-empty bar gains partial charge.
+  if(previous===100&&next<100)p[key+'Turn']=null
+  else if(next===100&&(previous<100||charge))p[key+'Turn']=p.turn
+  p[key]=next
 }
-function chargeGauge(p,key,amount,bonus=true){
-  const doubled=bonus&&p.doubleKey===key&&amount>0
-  if(doubled)p.consumeDouble=true
-  // After expiry, an actual native charge action can relight a stored full gauge.
-  // Cross-gauge transfers and a no-gain support cannot refresh it at 100.
-  if(bonus&&amount>0&&p[key]===100)p[key+'Turn']=p.turn
-  setGauge(p,key,p[key]+amount*(doubled?2:1))
-}
-
-// 祭晨 / 祭暮 change one physical card's direction before either full gauge applies.
+// Printed direction does not change when 月华 cools. Neither buff affects another weapon.
 export function fee(b,d){
-  const m=d.move
-  const used=venting(b,d)?m.heat:m.finish==='use'?finishTypes.use.step:m.obsidian&&sunlit(b)?50:m.use
-  const amount=(used||finishTypes[m.finish]?.step||m.heat)/(m.school==='swarm'&&moonlit(b)?2:1)
-  const change=b.dawnFees?.[d.id],changed=!!change,reserve=changed?change==='vent':!!used
-  const mode=!amount?'none':reserve?sunlit(b)?'solar':'vent':moonlit(b)?'cool':'heat'
-  return {amount,mode,reserve,changed}
+  const m=d.move,used=venting(b,d)?m.heat:m.finish==='use'?finishTypes.use.step:m.use
+  const amount=used||finishTypes[m.finish]?.step||m.heat||0
+  const mode=!amount?'none':used?m.school==='sleight'&&moonlit(b)?'cool':'vent':'heat'
+  return {amount,mode,reserve:!!used}
 }
-
 export function sunChoice(s,source,left,discard,choices,automatic){
-  const b=s.battle,dusk=source.move.school==='sleight'
+  const options=left.filter(id=>['twilight','sleight'].includes(G.definition(s,id).move?.school))
   const n=discard.length
-  // A copied support can fail after 照影 discards it. Never pay a second card for a failed effect.
-  const fail=reason=>n&&(automatic||choices.length===n)?{source,discard,fizzle:true}:{reason}
-  const options=left.filter(id=>{
-    const other=G.definition(s,id)
-    if(!other.move||other.mantle)return false
-    const price=fee(b,other)
-    return other.family==='daggers'&&price.amount>0
-  })
-  if(!options.length)return fail('需要1张升温或排热的双刀牌')
-  let id=choices[n]
-  if(id==null&&automatic){
-    const cold=!dusk&&moonlit(b)&&b.heat===b.heatUsed&&b.sun<100
-    if(cold)id=options.find(k=>G.definition(s,k).move.chilian)
-    id??=options.find(k=>fee(b,G.definition(s,k)).reserve===(cold?false:!dusk))||options[0]
-  }
+  if(!options.length)return n&&(automatic||choices.length===n)?{source,discard,fizzle:true}:{reason:'需要另一张日影或月影手牌'}
+  const id=choices[n]??(automatic?options[0]:null)
   if(id==null)return {options,source,discard}
   if(!options.includes(id)||!automatic&&choices.length!==n+1)return {reason:'请选择符合条件的手牌'}
-  const price=fee(b,G.definition(s,id))
-  if(price.reserve!==dusk)return {source,discard,change:id,direction:dusk?'vent':'heat',amount:price.amount}
-  return {source,discard:[...discard,id],amount:price.amount}
+  return {source,discard:[...discard,id]}
 }
-
-function pay(state,mode,amount,cap,solarCap=500){
-  if(mode==='vent')state.heatUsed=Math.min(state.heat,state.heatUsed+amount)
-  if(mode==='solar'||mode==='heat')state.heat=Math.min(Math.max(state.heat,mode==='solar'?solarCap:cap),state.heat+amount)
-  if(mode==='cool')state.heat=Math.max(state.heatUsed,state.heat-amount)
+function pay(p,mode,n,cap){
+  if(mode==='heat')p.heat=Math.min(Math.max(p.heat,cap),p.heat+n)
+  else if(mode==='vent')p.heatUsed=Math.min(p.heat,p.heatUsed+n)
+  else if(mode==='cool')p.heat=Math.max(p.heatUsed,p.heat-n)
 }
-
-// The preview, combat loop and HUD all consume the same per-hit balances.
-function sequence(b,m,price,amount,state,cap,solarCap){
-  const frame=()=>({heat:state.heat,heatUsed:state.heatUsed,...gauges(state)})
-  const frames=[frame()]
-  if(m.chilian){
-    for(let left=b.sun;left>0;left-=10){
-      const mode=price.reserve?sunlit(state)?'solar':'vent':moonlit(state)?'cool':'heat'
-      pay(state,mode,mode==='heat'?amount:price.amount,b.heatCap)
-      const take=Math.min(10,left),overflow=Math.max(0,state.moon+take-100)
-      setGauge(state,'sun',state.sun-take)
-      chargeGauge(state,'moon',take,false)
-      state.heatUsed=Math.max(0,state.heatUsed-overflow)
-      state.heat=Math.max(0,state.heat-overflow)
-      frames.push(frame())
-    }
-  }else{
-    let mode=price.mode
-    const room=()=>mode==='solar'?solarCap-state.heat:mode==='heat'?cap-state.heat:state.heat-state.heatUsed
-    // 日海 can fill the sun on hit one, after paying that hit's original cost.
-    pay(state,mode,amount,cap,solarCap)
-    if(m.sea){
-      chargeGauge(state,'sun',price.amount)
-      if(sunlit(state)&&mode==='vent')mode='solar'
-    }
-    frames.push(frame())
-    const remaining=Math.ceil(room()/amount)
-    for(let i=0;i<remaining;i++){
-      pay(state,mode,amount,cap,solarCap)
-      frames.push(frame())
-    }
+const frame=p=>({heat:p.heat,heatUsed:p.heatUsed,...gauges(p)})
+function shadowPlan(b,m,p,amount,pick,attack){
+  const day=m.school==='twilight',key=day?'sun':'moon'
+  const charge=n=>{
+    if(!hasShadowGauges(p)||!(n>0))return
+    if(b.shadowDouble)p.consumeDouble=true
+    setGauge(p,key,p[key]+n*(b.shadowDouble?2:1),true)
   }
-  return {frames,full:!!m.chilian}
-}
-
-function planMoon(b,m,p,amount,pick){
-  const {price}=p
-  const frame=()=>({heat:p.heat,heatUsed:p.heatUsed,...gauges(p)})
-  const frames=[frame()],powers=[]
-  const hit=power=>{frames.push(frame());powers.push(power)}
-  const cap=price.sleeve?500:b.heatCap
-  const charge=n=>chargeGauge(p,'moon',n)
-  if(!m.drop||price.sleeve)pay(p,price.mode,amount,cap)
+  pay(p,p.price.mode,amount,b.heatCap)
   if(pick?.fizzle)return p
-  if(m.offering){
-    if(pick?.change)p.note='本回合下次发动改为排热'+pick.amount+'%'
-    else if(pick){
-      charge(25)
-      p.note='送入墓地 · 月影 '+b.moon+' → '+p.moon
-    }
-    return p
+  charge(p.price.amount)
+  if((m.dawn||m.crescent)&&hasShadowGauges(b)&&!b[key]){charge(25);p.sunHits=2}
+  const bright=day&&sunlit(p),cold=!day&&moonlit(p)
+  if(m.offering&&pick){charge(25);p.note='送墓 · '+(day?'日影':'月影')+' '+b[key]+' → '+p[key]}
+  if(m.moonGate){p.ward=cold?100:50;p.detail='护盾 +'+p.ward+'%'}
+  if(m.fence){
+    p.shieldSpend=b.block
+    const n=Math.floor(b.block*100/Math.max(1,attack))
+    p.healPercent=Math.max(0,p.sun+n-100)
+    setGauge(p,'sun',p.sun+n,n>0)
+    p.note='消耗护盾 '+p.shieldSpend+' · 日影 '+p.sun+' · 回复'+p.healPercent+'%生命'
   }
+  if(m.sunStrike){p.storeAttack=p.sun;setGauge(p,'sun',0);p.note='耗尽日影 · 攻击力 +'+p.storeAttack+'%（3回合）'}
+  if(m.obsidian){p.attackGain=Math.min(50,Math.max(0,p.heat-b.heat));p.detail='攻击力 +'+p.attackGain+'% 至回合结束'}
+  if(m.eclipse&&bright)p.sunPower=150
+  if(m.sunwheel&&bright)p.forceCrit=true
   if(m.counter){
-    if(!price.sleeve){
-      p.moonCap=b.moon
-      p.heat=p.heatUsed=0
-      setGauge(p,'moon',0)
-      p.heatCap=Math.min(500,b.heatCap-(b.lotusCap||0)-(b.moonCap||0)+p.moonCap)
-    }
-    return p
-  }
-  if(!m.drop)charge(price.amount)
-  const cold=moonlit(p)
-  if(m.sleeve){
-    p.note='送墓并抽取等量牌 · 自选发动顺序'
-    return p
-  }
-  if(m.crescent&&!b.moon){
-    charge(25)
-    p.sunHits=2
-  }
-  if(m.moonGate){
-    if(cold)p.physicalBlock=1
-    else p.ward=50
-    p.detail=cold?'格挡物理攻击 ×1':'护盾 +50%'
+    if(!day)p.moonCap=p.moon
+    p.heat=p.heatUsed=0
+    setGauge(p,key,0)
+    if(day){p.hits=bright?2:1;p.forceCrit=bright}
+    else p.heatCap=Math.min(500,b.heatCap-(b.lotusCap||0)-(b.moonCap||0)+p.moonCap)
   }
   if(m.lunarEclipse&&b.enemies[b.enemyIndex].airborne){
     const total=p.sun+p.moon
     p.sunPower=m.power+10*Math.max(0,total-100)
-    setGauge(p,'sun',total)
-    setGauge(p,'moon',0)
-    p.slam=true
+    setGauge(p,'sun',total);setGauge(p,'moon',0);p.slam=true
   }
-  // A deficit becomes heat after the sequence. It cannot fund another hit in that sequence.
-  let free=p.heat-p.heatUsed
-  function vent(n){
-    const used=sunlit(p)?0:Math.min(n,free)
-    free-=used
-    p.heatUsed+=used
-    pay(p,'solar',n-used)
-  }
-  if(m.drop){
-    while(p.moon>0){
-      if(!price.sleeve){
-        if(price.reserve)vent(price.amount)
-        else pay(p,moonlit(p)?'cool':'heat',price.amount,cap)
-      }
-      const take=Math.min(10,p.moon),total=p.sun+take
-      setGauge(p,'moon',p.moon-take)
-      setGauge(p,'sun',total)
-      hit(m.power*(10+Math.max(0,total-100))/10)
+  const powers=[],frames=[frame(p)]
+  // A doubled attack repeats only damage at the settled frame, not the transfer/fee/trigger.
+  const hit=n=>{for(let i=0;i<(bright?2:1);i++){powers.push(n);frames.push(frame(p))}}
+  if(m.chilian||m.drop){
+    const other=day?'moon':'sun'
+    while(p[key]>0){
+      const take=Math.min(10,p[key]),sum=p[other]+take,excess=Math.max(0,sum-100)
+      setGauge(p,key,p[key]-take);setGauge(p,other,sum)
+      if(m.chilian){p.heatUsed=Math.max(0,p.heatUsed-excess);p.heat=Math.max(0,p.heat-excess)}
+      hit(m.power*(m.drop?1+excess/10:1))
     }
+  }else if(m.sea){
+    const bank=bright&&sunAttack(b)===100,first=bank?280:bright?220:m.power
+    for(let i=0;i<m.hits;i++)hit(!i||bank?first:first/4)
   }else if(m.surge){
-    hit(m.power)
-    while(p.moon<100&&p.heatUsed>=20){
-      p.heatUsed-=20
-      charge(10)
-      hit(40)
-    }
+    hit(m.power);for(let i=0;i<Math.floor(p.moon/10);i++)hit(40)
   }else if(m.tide&&cold){
-    hit(m.power)
-    for(let i=0;i<5;i++){vent(5);hit(25)}
+    hit(m.power);for(let i=0;i<5;i++){pay(p,'cool',5);hit(25)}
   }else if(m.flood&&cold){
-    hit(m.power)
-    const mode=price.sleeve?sunlit(p)?'solar':'vent':price.mode
-    const room=mode==='solar'?500-p.heat:mode==='heat'?cap-p.heat:free
-    for(let left=room;left>0;left-=m.use){
-      pay(p,mode,m.use,cap)
-      hit(m.power/4)
-    }
+    hit(m.power);while(p.heat>p.heatUsed){pay(p,'cool',m.use);hit(m.power/4)}
   }
-  if(powers.length)p.channel={frames,powers,full:true}
+  if(powers.length){p.channel={frames,powers,full:true};p.hits=powers.length}
+  else if(m.power&&bright)p.sunHits=2*(p.sunHits||m.hits||1)
   return p
 }
-
-export function planHeat(b,m,price,amount,pick,attack,cap=b.heatCap,solarCap=500){
-  const doubleKey=b.shadowDouble?(m.school==='twilight'?'sun':m.school==='sleight'?'moon':null):null
-  const p={turn:b.turn,heat:b.heat,heatUsed:b.heatUsed,heatCap:b.heatCap,...gauges(b),price,doubleKey}
-  if(m.school==='sleight')return planMoon(b,m,p,amount,pick)
-  if(m.finish==='use'||m.finish==='limit'||m.chilian){
-    p.channel=sequence(b,m,price,amount,p,cap,solarCap)
-    Object.assign(p,p.channel.frames.at(-1))
-  }else pay(p,price.mode,amount,cap,solarCap)
+export function planHeat(b,m,price,amount,pick,attack,heatLimit=b.heatCap){
+  const p={arm:b.arm,turn:b.turn,heat:b.heat,heatUsed:b.heatUsed,heatCap:b.heatCap,...gauges(b),price}
+  if(!hasShadowGauges(b))p.sun=p.moon=0
+  if(shadow(m)&&gaugeLock(b,m))return p
+  if(m.school==='twilight'||m.school==='sleight')return shadowPlan(b,m,p,amount,pick,attack)
   if(m.school==='swarm'){
     if(m.shadowDouble){
-      p.armDouble=true
-      p.note='本回合下一张充能的日影／月影牌：新增槽值翻倍'
-      return p
-    }
-    const sun=sunlit(b),moon=moonlit(b)
-    if(m.finish){
-      p.lanterns=[]
-      if(sun){setGauge(p,'sun',0);p.lanterns.push('hot')}
-      if(moon){setGauge(p,'moon',0);p.lanterns.push('cold')}
-      p.note=p.lanterns.map(side=>side==='hot'?'热切5张':'冷切5张').join(' · ')
+      for(const k of ['sun','moon'])setGauge(p,k,p[k]+25,true)
+      p.armDouble=true;p.note='双槽各充25；本回合下张同系自然充能翻倍'
     }else{
-      const hits=m.chase?b.lastHits?.[b.enemies[b.enemyIndex].instanceId]||0:m.hits||1
-      p.hits=hits*(sun?2:1)
-      if(m.wings){setGauge(p,'sun',b.sun*2);setGauge(p,'moon',b.moon*2)}
-      if(m.drain&&moon)p.lifesteal=m.drain
-      if(m.counter||m.drain&&sun)p.forceCrit=true
+      p.hits=m.chase?Math.min(12,b.lastHits?.[b.enemies[b.enemyIndex].instanceId]||0):m.hits||1
+      if(m.drain)p.lifesteal=m.drain
+      p.forceCrit=!!(m.drain||m.counter)
+      if(m.finish){p.lanterns=['hot','cold'];p.note='热切5张 · 冷切5张'}
+      setGauge(p,'sun',p.sun-m.spendBoth[0]);setGauge(p,'moon',p.moon-m.spendBoth[1])
     }
     return p
   }
-  if(m.school!=='twilight'||pick?.fizzle)return p
-  if(m.dawn||m.eclipse||m.obsidian||m.sunwheel)chargeGauge(p,'sun',price.amount)
-  if(m.dawn&&!b.sun){
-    chargeGauge(p,'sun',25)
-    p.sunHits=2
-  }
-  if(m.eclipse&&sunlit(p))p.sunPower=150
-  if(m.school==='twilight'&&m.sea&&sunlit(b)){
-    // The only affected card is 日海. Lighting the sun on hit one is too late.
-    const fullSunBank=sunAttack(b)===100
-    p.sunPower=fullSunBank?280:220
-    p.channel.full=fullSunBank
-  }
-  if(m.sunwheel&&sunlit(b)){
-    p.sunHits=5
-    p.forceCrit=true
-    p.note='烈日 · 5击必暴'
-  }
-  if(m.obsidian&&price.mode==='solar'){
-    p.attackGain=Math.max(0,p.heat-b.heatCap)-Math.max(0,b.heat-b.heatCap)
-    if(p.attackGain)p.detail='攻击力 +'+p.attackGain+'% 至回合结束'
-  }
-  if(m.fence){
-    p.shieldSpend=b.block
-    const points=Math.floor(b.block*100/Math.max(1,attack))
-    const added=Math.max(0,Math.min(points,100-b.sun))
-    if(added)chargeGauge(p,'sun',added)
-    p.healPercent=points-added
-    p.note='护盾 −'+p.shieldSpend+' · 日影 '+b.sun+' → '+p.sun+
-      (p.healPercent?' · 恢复'+p.healPercent+'%最大生命值':'')
-  }
-  if(m.sunStrike){
-    p.storeAttack=b.sun
-    setGauge(p,'sun',0)
-    p.note='耗尽日影 · 攻击力 +'+p.storeAttack+'%（3回合）'
-  }
-  if(m.counter){
-    p.heat=p.heatUsed=0
-    setGauge(p,'sun',0)
-    p.forceCrit=sunlit(b)
-  }
-  if(m.offering&&pick){
-    if(pick.change)p.note='本回合下次发动改为升温'+pick.amount+'%'
-    else{
-      chargeGauge(p,'sun',25)
-      p.note='送入墓地 · 日影 '+b.sun+' → '+p.sun
-    }
-  }
+  if(m.finish==='limit'||m.finish==='use'){
+    const frames=[frame(p)]
+    const room=price.mode==='heat'?heatLimit-p.heat:p.heat-p.heatUsed
+    const hits=Math.max(1,Math.ceil(room/amount))
+    for(let i=0;i<hits;i++){pay(p,price.mode,amount,heatLimit);frames.push(frame(p))}
+    p.channel={frames,full:false}
+  }else pay(p,price.mode,amount,heatLimit)
   return p
 }

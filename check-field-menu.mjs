@@ -43,14 +43,14 @@ try{
       await page.waitForFunction(room=>document.querySelector('#room').textContent===room,room,{timeout:10_000})
       const positions=await page.evaluate(()=>{
         const $$=s=>document.querySelector(s),controls=$$('#journey .fieldMenu')
-        const [attack,equipment,deck,gold]=controls.children,map=$$('#minimap'),guide=$$('#journey .guide')
+        const [equipment,deck,gold]=controls.children,map=$$('#minimap'),guide=$$('#journey .guide')
         const rect=el=>el.getBoundingClientRect()
         const point=el=>{const r=rect(el);return {x:r.x+r.width/2,y:r.y+r.height/2}}
         const overlap=(a,b)=>{
           a=rect(a);b=rect(b)
           return Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top))
         }
-        const rows=[attack,equipment,deck,gold].map(point)
+        const rows=[equipment,deck,gold].map(point)
         const deckCenter=point(deck),mapCenter=point(map)
         const deckHit=document.elementFromPoint(deckCenter.x,deckCenter.y)?.closest('button')===deck
         const mapHit=document.elementFromPoint(mapCenter.x,mapCenter.y)?.closest('button')===map
@@ -59,19 +59,20 @@ try{
         const guideBelow=rect(guide).top>=Math.max(rect(deck).bottom,rect(gold).bottom)
         guide.textContent=text
         return {rows,deckCenter,mapCenter,deckHit,mapHit,guideBelow,deckText:deck.textContent,goldText:gold.textContent,goldVisible:gold.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&rect(gold).width>0,
-          overlaps:[attack,equipment,deck,gold].map(el=>overlap(el,map))}
+          overlaps:[equipment,deck,gold].map(el=>overlap(el,map))}
       })
+      assert.equal(await page.locator('#journey [data-act=attack]').count(),0)
       const label=`${width}×${height} ${lang}`
       const risk=page.locator('#journey .fieldRisk')
       assert.equal(await risk.innerText(),lang==='en'?'Roaming: None':'随机遇敌：无')
       assert(await risk.isVisible())
       assert.match(positions.deckText,lang==='en'?/Deck/:/牌组/)
-      assert.deepEqual(positions.overlaps,[0,0,0,0],label+' overlaps minimap')
+      assert.deepEqual(positions.overlaps,[0,0,0],label+' overlaps minimap')
       assert(positions.deckHit&&positions.mapHit,label+' controls do not own their hit targets')
       assert(positions.goldVisible&&/^\d+ G$/.test(positions.goldText),label+' gold not visible')
-      const [a,e,d,g]=positions.rows
-      if(mobile)assert(Math.abs(a.y-e.y)<2&&Math.abs(d.y-g.y)<2&&d.y>a.y&&positions.guideBelow,label+' portrait rows/guide')
-      else assert([e,d,g].every(p=>Math.abs(p.y-a.y)<2),label+' desktop menu is no longer inline')
+      const [e,d,g]=positions.rows
+      if(mobile)assert(Math.abs(e.y-d.y)<2&&g.y>e.y&&positions.guideBelow,label+' portrait rows/guide')
+      else assert([d,g].every(p=>Math.abs(p.y-e.y)<2),label+' desktop menu is no longer inline')
       await tap(positions.deckCenter.x,positions.deckCenter.y)
       await page.waitForFunction(()=>document.querySelector('#satchel').open,null,{timeout:5000})
       assert(!await page.locator('#chart').evaluate(el=>el.open))
@@ -146,7 +147,7 @@ try{
   const battle=await page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)).state.battle,saved)
   assert(battle?.encounterContext.roaming&&!battle.worldEventId&&!battle.fieldInitiative)
   await page.close()
-  console.log('Actual game entry: loaded high risk, idle/turn/attack/chart were free; W triggered a neutral roaming battle.')
+  console.log('Actual game entry: loaded high risk, idle/turn/unused X/chart were free; W triggered a neutral roaming battle.')
 }finally{
   await browser?.close()
   await new Promise(ok=>server.close(ok))

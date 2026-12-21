@@ -1,5 +1,6 @@
 import './incarnations.js'
 import './relics.js'
+import {hasShadowGauges} from './sun.js'
 import * as chapter from '../chapter-one.js'
 import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble} from './katana-schools.js'
 
@@ -37,14 +38,14 @@ for(const k of keys){
     if(style==='sleight'){
       const [crescent,,flood,surge,,tide,,eclipse,,drop]=ids
       list.push(crescent,flood,surge,tide,eclipse,drop)
-      presets[style]=[...ids,...ids,...links]
+      presets[style]=[...ids,...ids.slice(0,3),ids.at(-1),...Array(3).fill(disciplines.twilight.cards[0]),...Array(3).fill(shadowDouble),...links]
       continue
     }
     if(style==='swarm'){
-      const [dawn,,,,fence,,,stone]=disciplines.twilight.cards
+      const [dawn,,,,,,,stone]=disciplines.twilight.cards
       const [tooth,,flood,surge]=disciplines.sleight.cards
       list.push(...[0,3,5,6,8,9].map(i=>ids[i]))
-      presets[style]=[...ids.filter(id=>id!==shadowDouble),dawn,dawn,dawn,stone,stone,tooth,tooth,fence,flood,surge,...links]
+      presets[style]=[...ids,dawn,dawn,stone,tooth,tooth,flood,surge,shadowDouble,shadowDouble,...links]
       continue
     }
     const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate&&!cards[id].move.finish)
@@ -237,13 +238,28 @@ function migrateGreatsword(b){
     }
   }
 }
+// Existing physical IDs, piles, deck choices, old ownership and in-flight card instances survive.
+function migrateDaggerCycle(b){
+  if(!b?.arm||b.daggerCycle===2)return
+  for(const d of Object.values(b.cardData)){
+    const current=cards[d.origin||d.id]
+    if(!d.aspect&&current&&shadow(current.move))Object.assign(d,current,{id:d.id,origin:d.origin})
+  }
+  // Queued counters and recorded mirror damage were already paid. Keep their
+  // snapshots as-is rather than cancelling the stance or pricing a past action again.
+  b.dawnFees={}
+  b.daggerCycle=2
+}
 function migrate(s){
   if(!s)return
   const red=s.souls.red
+  // Old saves could bank shadows under other weapons. Never reset an active weapon on load.
+  if(s.battle?.arm&&s.battle.sun!=null&&!hasShadowGauges(s.battle))clearWeaponGauge(s.battle)
   G.forms.restore(s)
   migrateGreatsword(s.battle)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
   if(s.campaignMode===chapter.mode){
+    migrateDaggerCycle(s.battle)
     chapter.win(s)
     unlock(s)
     refresh(s)
@@ -294,6 +310,7 @@ function migrate(s){
     if(b.mirrorLast?.card.move?.edict)delete b.mirrorLast
     for(const id of [sunStrike,shadowDouble])if(b.rewardStart?.counts)b.rewardStart.counts['red:'+id]=s.souls.red[id]
   }
+  migrateDaggerCycle(b)
   unlock(s)
   for(const k of keys)if(legal(s,s.loadouts[k],k))s.loadouts[k]=mixed[k].slice()
   refresh(s)
@@ -456,33 +473,17 @@ function fill(s,opening=false,style){
   const mirrors=b.arm==='katana'&&b.clones?.length>0&&b.heat>=40
   if(b.heat>=60||mirrors||b.arm==='daggers'&&(b.heat>b.heatUsed||G.combos.sunlit(b)||G.combos.moonlit(b)))ensure(finale)
   if(b.arm==='daggers'&&!b.morph){
-    if(G.combos.sunlit(b)||G.combos.moonlit(b))ensure(d=>d.move?.school==='swarm'&&attack(d))
-    else if(b.sun===75)ensure(d=>d.move?.obsidian&&attack(d))
-    else if(b.moon>=75)ensure(d=>(d.move?.dawn||d.move?.obsidian)&&attack(d))
+    if(G.combos.sunlit(b)&&G.combos.moonlit(b))ensure(d=>d.move?.spendBoth&&attack(d))
+    else{
+      if(!count(attack))ensure(d=>d.move?.shadowDouble)
+      if(!G.combos.sunlit(b)&&b.heat<b.heatCap)ensure(d=>d.move?.school==='twilight'&&attack(d))
+      if(!G.combos.moonlit(b)&&b.heat>b.heatUsed)ensure(d=>d.move?.school==='sleight'&&attack(d))
+    }
+    if(b.block>0&&b.sun<100)ensure(d=>d.move?.fence&&!G.combos.reason(s,d))
   }
   if(b.heat<b.heatCap){
     if(mirrors||b.localStrikes>=3||b.heatCap-b.heat<=24)ensure(change)
-    // Once both starters are spent, 一滴 or 赤练 alone can overheat before a transfer.
-    if(b.arm==='daggers'&&b.localStrikes<3&&!b.morph){
-      ensure(starter)
-      if(b.heat+25>=b.heatCap||!count(starter))ensure(d=>attack(d)&&!G.combos.plan(s,d).overheat)
-    }
-    if(b.arm==='daggers'&&G.combos.moonlit(b)){
-      // Cold at zero heat needs a transfer before ordinary heating can resume.
-      if(!b.enemies[b.enemyIndex].airborne)ensure(d=>d.move?.lift&&!d.move.lunarEclipse&&!G.combos.reason(s,d))
-      ensure(d=>d.move?.lunarEclipse)
-      if(b.sun<100&&b.heat===b.heatUsed){
-        ensure(d=>d.move?.chilian)
-        ensure(d=>d.move?.offering&&d.move.school==='twilight')
-      }
-    }
-    if(b.arm==='daggers'&&b.block>0&&b.sun<100)ensure(d=>d.move?.fence)
     ensure(attack)
-    // A custom deck can omit 双曙 and open by repricing a vent with 祭晨.
-    if(b.arm==='daggers'&&!b.morph&&!count(attack)){
-      ensure(d=>d.move?.use||d.move?.finish==='use')
-      ensure(d=>d.move?.offering&&!G.combos.reason(s,d))
-    }
     // A hand of 照影 and weapon transfers needs an effect that can keep this weapon.
     if(count(d=>d.move?.copy)&&!count(d=>d.move&&!d.move.copy&&!d.move.pass)){
       ensure(d=>d.move?.reflect||d.move?.split||d.move?.phantom)
@@ -495,7 +496,7 @@ function fill(s,opening=false,style){
     }
   }
   if(b.morph&&b.heat<b.heatCap)ensure(d=>G.forms.follows(b,d.move)&&!G.combos.reason(s,d))
-  if(b.arm==='daggers'&&b.enemies[b.enemyIndex].violet&&(G.combos.sunlit(b)||G.combos.moonlit(b)))ensure(d=>d.move?.breaker&&attack(d))
+  if(b.arm==='daggers'&&b.enemies[b.enemyIndex].violet&&(G.combos.sunlit(b)&&G.combos.moonlit(b)))ensure(d=>d.move?.breaker&&attack(d))
   const last=b.cadence?.at(-1)
   if(last&&!opening&&!b.morph&&b.hand.length<size){
     const follows=d=>d.move?.school===last.k&&(d.origin||d.id)!==last.name&&!d.move.counter&&!G.combos.reason(s,d)
@@ -505,11 +506,17 @@ function fill(s,opening=false,style){
   if(missing>0)G.effect(s,{op:'draw',amount:missing})
   if(b.hand.length>max)G.mirror.trim(s)
 }
+// A real family change discards its native meter, never card tokens, earned buffs or shared heat.
+// Keep new native meters here; the parked piles contain physical cards, not saved weapon gauges.
+function clearWeaponGauge(b){
+  b.sun=b.moon=0
+  b.shadowDouble=false
+}
 function swap(s,d,p){
   const b=s.battle,link=d.link,options=targets(b,link)
   if(b.chapterOne)return {ok:false,reason:chapter.locked}
+  if(!options.length)return {ok:false,reason:'没有可换入的武器'}
   const from=b.arm,to=link.family||options[Math.floor(G.rng(s)*options.length)]
-  if(!to)throw Error('没有可换入的武器')
   if(link.reset){b.entered=[];b.resetUsed=true}
   const carry=G.mirror.moveHand(b,from)
   if(b.freePractice){
@@ -527,6 +534,7 @@ function swap(s,d,p){
   const fresh=!b.piles[to]
   Object.assign(b,b.piles[to]||newPile(s,to))
   delete b.piles[to]
+  clearWeaponGauge(b)
   b.arm=to;b.entered.push(to);b.swaps++;b.localStrikes=0;b.entry=true
   b.weapons=[...new Set([...b.weapons,to])]
   if(link.pass)b.passSwaps=(b.passSwaps||0)+1

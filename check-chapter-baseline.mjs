@@ -61,6 +61,21 @@ else{
   // reward catalog. Keep the original inventory and 52 formations pinned.
   if(!catalog.cards.green_common)Object.assign(expected,JSON.parse(fs.readFileSync(
     new URL('./design/qa/chapter-one-skill-retirement.json',import.meta.url),'utf8')))
+  // Only the revised weapon card descriptions and their first-battle snapshot changed.
+  if(G.combos.hasShadowGauges)Object.assign(expected,JSON.parse(fs.readFileSync(
+    new URL('./design/qa/active-weapon-gauges.json',import.meta.url),'utf8')))
+  // The dual-blade rework changes the card catalogue, frozen card definitions
+  // and heat help, not existing save progression, formations or boss behaviour.
+  if(catalog.cards.arts_swarm_1?.move?.spendBoth){
+    const blades=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-dual-blades.json',import.meta.url),'utf8'))
+    for(const k of ['catalog','first','loot','receipt','cache'])expected[k]=blades[k]
+  }
+  // Greatsword card faces change the first fight's embedded definitions.
+  // Its earlier seeded victory also advances the loot and later boss-intent rolls.
+  if(catalog.cards.arts_lastlight_9?.move?.trueRelease){
+    const sword=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-greatsword.json',import.meta.url),'utf8'))
+    for(const k of ['catalog','first','loot','receipt','cache','boss'])expected[k]=sword[k]
+  }
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

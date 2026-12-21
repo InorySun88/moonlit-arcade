@@ -99,10 +99,15 @@ try{
           getDrawingBufferSize(v){return v.set(graphics.width,graphics.height)},setRenderTarget(){},render(){}})`)
       }
       assert.equal(source.split(entry).length,2)
-      await r.fulfill({response,body:source.replace(entry,`  window.rotationSnapshot=()=>({time,fieldTime,view,yaw,held:[...held],stick:[stick.x,stick.z],position:player.toArray(),fighting:duel.active,locked:duel.locked,turn:trip.state.battle?.turn,hp:trip.state.hp,guard:trip.guardAlerted,cards:trip.state.battle?.hand,events:trip.state.battle?.events?.length})
+      await r.fulfill({response,body:source.replace(entry,`  const combat=hero.combat
+  let fieldSwings=0
+  hero.combat=function(...args){if(!duel.active)fieldSwings++;return combat.apply(this,args)}
+  window.rotationSnapshot=()=>({time,fieldTime,fieldSwings,view,yaw,held:[...held],stick:[stick.x,stick.z],position:player.toArray(),fighting:duel.active,locked:duel.locked,turn:trip.state.battle?.turn,hp:trip.state.hp,guard:trip.guardAlerted,cards:trip.state.battle?.hand,events:trip.state.battle?.events?.length})
 `+entry)})
     })
     const errors=[];page.on('pageerror',e=>errors.push(String(e)))
+    let wingRequests=0
+    page.on('request',r=>{if(new URL(r.url()).pathname==='/textures/wing.webp')wingRequests++})
     const snapshot=()=>page.evaluate(()=>window.rotationSnapshot())
     const key=saveSlot('all-cards')
     const readSave=()=>page.evaluate(k=>localStorage.getItem(k),key)
@@ -259,8 +264,8 @@ try{
         const map=buildMap(await data('area.json')),memory=new Map()
         const j=createJourney(await data('rules/world-map.json'),map,{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)},221)
         j.begin()
-        const post=j.patrol(0,map.zones.get(8)),g=j.guardPose(post),at={x:g.x,y:g.y,z:g.z+1.12}
-        if(map.at(at.x,at.z,at.y)!==post)throw Error('guard fixture moved')
+        const post=j.patrol(0,map.zones.get(8)),at={x:post.x,y:post.h,z:post.z+4.15}
+        if(map.at(at.x,at.z,at.y)?.id!==3)throw Error('guard approach fixture moved')
         j.enter(at,0);j.save(at,0)
         return memory.get(key)
       },key)
@@ -269,20 +274,31 @@ try{
       await page.goto(url+'/?lang=en',{waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>!!window.rotationSnapshot,null,{timeout:120_000})
       await performanceQuality();await page.locator('#play').tap()
-      await page.waitForFunction(()=>window.rotationSnapshot().guard)
+      assert.equal(wingRequests,0,'no foe sheet is requested on the title or before the post')
+      assert.equal(await page.locator('#journey [data-act=attack]').count(),0)
+      await press('x')
+      const approachPad=await page.locator('#stick').boundingBox()
+      assert(approachPad)
+      const forward={x:approachPad.x+approachPad.width/2,y:approachPad.y+approachPad.height/2-23,id:3}
+      await sendTouch('touchStart',[forward])
+      try{await page.waitForFunction(()=>window.rotationSnapshot().guard)}finally{await sendTouch('touchEnd',[])}
       await turn(true)
       const guard=await snapshot()
-      assert(guard.guard&&!guard.fighting)
+      assert(guard.guard&&!guard.fighting&&guard.fieldSwings===0)
       await page.waitForTimeout(2750) // the live guard normally engages at 2.5s
       assert.deepEqual(await snapshot(),guard)
       await turn(false)
       await page.waitForFunction(t=>window.rotationSnapshot().fieldTime>t,guard.fieldTime)
-      // A real player strike, not 36+ expensive software-rendered frames waiting
-      // for the enemy timeout. The above wait still covers its full grace period.
-      await press('x')
-      await page.waitForFunction(()=>window.rotationSnapshot().fighting)
+      await press('x');assert(!(await snapshot()).fighting)
+      await sendTouch('touchStart',[forward])
+      try{await page.waitForFunction(()=>window.rotationSnapshot().fighting)}finally{await sendTouch('touchEnd',[])}
       await page.waitForFunction(()=>!window.rotationSnapshot().locked)
-      console.log('Room 08 guard frozen throughout portrait; field clock and a fresh strike resumed normally.')
+      const entry=JSON.parse(await readSave())
+      assert.equal(entry.state.battle.worldEventId,'wall_guard_8')
+      assert.equal(entry.state.battle.fieldInitiative,'enemy')
+      assert.equal((await snapshot()).fieldSwings,0,'the retired X key never swings in the field')
+      assert.equal(wingRequests,1,'the live encounter warms the original foe sheet once')
+      console.log('Room 08: thumbstick approach, X inert, portrait pauses contact, encounter and playable hand on resume.')
       assert((await snapshot()).cards?.length,'playable battle hand must be present')
       if(cpu){
         const target=await page.evaluate(()=>{
@@ -301,6 +317,8 @@ try{
         await turn(false)
         await sendTouch('touchEnd',[])
         assert.deepEqual((await snapshot()).cards,preDrag.cards,'an interrupted swipe must not play a card')
+        const speed=page.locator('#arenaTools [data-act=speed]')
+        await speed.tap();await speed.tap()
         const auto=page.locator('#arenaTools [data-act=auto]')
         await auto.tap()
         assert(await auto.evaluate(b=>b.classList.contains('on')))
@@ -315,6 +333,14 @@ try{
         await turn(false)
         await page.waitForFunction(t=>window.rotationSnapshot().time>t,battle.time)
         console.log('Interrupted native touch drag cancelled; auto-battle and hand/turn shortcuts cannot act in portrait.')
+        const result=page.locator('#resolution h2')
+        await result.waitFor({timeout:120_000})
+        const expected=(await result.innerText())==='胜利'?entry.place:entry.checkpoint
+        await page.locator('#resolution [data-act=continue]').tap()
+        await page.waitForFunction(()=>!window.rotationSnapshot().fighting)
+        assert.deepEqual((await snapshot()).position,[expected.x,expected.y,expected.z])
+        assert.deepEqual(JSON.parse(await readSave()).place,expected)
+        console.log('Real combat receipt returned to the recorded field or checkpoint position.')
       }
       assert.deepEqual(errors,[])
     }catch(error){

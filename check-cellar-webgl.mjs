@@ -71,7 +71,6 @@ function drive(tape,index,extended){
         yaw+=clamp(wrap(headingTo-yaw),-.15,.15)
         stick.x=Math.sin(headingTo-yaw)*power
         stick.z=-Math.cos(headingTo-yaw)*power
-        if(j.guardPost&&!s.battle&&time-swingAt>=.32)click('attack')
         const ds=tick()
         counts.metres+=ds
         counts.walk++

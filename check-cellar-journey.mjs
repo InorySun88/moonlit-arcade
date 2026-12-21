@@ -43,7 +43,7 @@ function journey(mode,posternOnly=false){
   const mount=makeMount(buildCastle,atmosphere,liftCar,new T.PerspectiveCamera(),{dataset:{}},layer,kit,lights,lights.U,shared,{})
   const passages=[],legs=[],refusals=[],disposals=[],wins={fixed:0,roaming:0,lord:0}
   let j=open(),s=j.state,p={...j.begin()},field=fieldEvents(actors,j,kit,tex)
-  let time=0,lastStrike=-1,metres=0,planar=0,frames=0,rests=0,guardFights=0
+  let time=0,metres=0,planar=0,frames=0,rests=0,guardFights=0
   const centres=new Set(),vaults=new Set()
   const wall=()=>j.area(0).curtain,north=()=>j.area(9).vintage,here=()=>j.map.at(p.x,p.z,p.y)
   const check=r=>{assert(r?.ok,r?.reason);return r}
@@ -108,9 +108,7 @@ function journey(mode,posternOnly=false){
         if(risk)check(risk)
       }
       if(j.guardPost&&!s.battle){
-        const e=j.guardPose(j.guardPost,time),strike=time-lastStrike>=.32
-        if(strike)lastStrike=time
-        const contact=j.fieldContact(p,e?Math.atan2(e.x-p.x,p.z-e.z):0,0,time,strike)
+        const contact=j.fieldContact(p,0,time)
         if(contact?.alert)assert(j.guardAlerted&&!s.battle)
         else if(contact){check(contact);guardFights++}
       }

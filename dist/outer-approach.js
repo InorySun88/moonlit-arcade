@@ -2,7 +2,7 @@ import * as T from './vendor/three.js'
 import {PI,sin,cos,random,grid,tube,join,clamp} from './geometry.js'
 import {moving,place} from './outer-east.js'
 import {front} from './outer-gate.js'
-import {needles} from './skybridge-gardens.js'
+import {pineNeedles} from './skybridge-gardens.js'
 
 const slate=0x515568,limestone=0xa4a6ad,gold=0xe7b86d,red=0x9d2632
 const sides=[-1,1]
@@ -10,6 +10,7 @@ const sides=[-1,1]
 export function buildApproach(parts){
   const {layout,box,put,m,kit:k,cube,rock,drum,plane}=parts
   const {outer,jump,tree}=layout.curtain
+  const needles=pineNeedles()
   const rand=random(43),wall=outer.trigger.z,top=jump.from.h
   // The old throne line is now a continuous curtain. Leave two openings
   // at grade and lower the coping beneath the terraces on either side.

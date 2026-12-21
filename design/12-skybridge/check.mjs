@@ -4,6 +4,7 @@ import vm from 'node:vm'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const preview=process.argv.includes('--preview')
+if(!preview)await import('../../test-district-painters.mjs')
 const root=preview?'.qa/preview/':'dist/'
 const read=name=>fs.readFileSync(root+name,'utf8')
 const load=name=>import('../../'+root+name+'.js')

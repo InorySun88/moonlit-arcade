@@ -54,15 +54,15 @@ export function furnish({layout,put,kit,m,cube,plane,drum,disc,flame:fire,lanter
     for(const t of zone.cells)if(!t.step&&(!t.open||landing||zone.type==='祭坛'&&t.open==='rift'))bays.set(t.i*1024+t.j,t)
     for(const [key,t] of bays){
       const {i,j}=t
-      if(!(i%2||j%2)||!bays.has(key+1)||!bays.has(key+1024)||!bays.has(key+1025))continue
+      if(!((i+(zone.id===1))%2||(j+(zone.id===2))%2)||!bays.has(key+1)||!bays.has(key+1024)||!bays.has(key+1025))continue
       // The control wheel sits 2.1 m east and south of its trigger.
       // Northing grows towards -Z, so its corner starts one row south.
       if(layout.vintage.devices.some(g=>g!==layout.vintage.tide&&g.trigger.id===zone.id&&
         i===g.trigger.i&&j===g.trigger.j-1))continue
       // Reserve the camera arm behind the arrival views of the
       // receiving carts and distillery.
-      if(zone.id===1&&(i===1&&j===9||i===0&&[5,7].includes(j)||i===-7&&j===7||i===2&&[7,9].includes(j)))continue
-      if(zone.id===0&&i===-1&&j===0)continue
+      if(zone.id===1&&(i===-14&&j===-1||i===-15&&[-5,-3].includes(j)||i===-22&&j===-3||i===-13&&[-3,-1].includes(j)))continue
+      if(zone.type==='休息'&&i===zone.i-1&&j===zone.j)continue
       if(zone.id===11&&(i===8&&j===89||i===6&&j===91))continue
       if(zone.id===61&&i===38&&j===19)continue
       const di=i+.5-zone.i,dj=j+.5-zone.j
@@ -743,12 +743,11 @@ export function furnish({layout,put,kit,m,cube,plane,drum,disc,flame:fire,lanter
     corvid,iceWell,corkWell,blindWell,cooling,intake,siphon:siphonWell,former}=
     Object.fromEntries(Object.entries(islands).map(([k,v])=>[k,item(k,v)]))
   const work={
-    0:[[-1,2,trolley,1,PI],[2,1,boards,.95],[-3,2,tun,.71,quarter],[1,3,tun,.66]],
-    1:[[-1,8,sweets,1,0],[-2,9,supper,1,quarter],[-1,6,supper,1,PI],[1,6,trolley,1,0],[-3,6,meal,1],[3,6,supper,1],
-       [-6,5,trolley,1,quarter],[-5,7,tun,.72],[-3,8,tasting,1],[4,9,supper,1],
-       [-4,9,meal,.98,quarter],[5,9,trolley,1,quarter],[6,9,grapes,.87]],
-    2:[[-1,12,accounts,1,quarter],[1,12,accounts,1,-quarter],[-1,13,books,1,quarter],[1,13,books,1,-quarter],
-       [-1,14,accounts,1,quarter],[1,14,accounts,1,-quarter]],
+    1:[[-16,-2,sweets,1,0],[-17,-1,supper,1,quarter],[-16,-4,supper,1,PI],[-14,-4,trolley,1,0],[-18,-4,meal,1],[-12,-4,supper,1],
+       [-21,-5,trolley,1,quarter],[-20,-3,tun,.72],[-18,-2,tasting,1],[-11,-1,supper,1],
+       [-19,-1,meal,.98,quarter],[-10,-1,trolley,1,quarter],[-9,-1,grapes,.87]],
+    2:[[9,1,accounts,1,quarter],[11,1,accounts,1,-quarter],[9,2,books,1,quarter],[11,2,books,1,-quarter],
+       [9,3,accounts,1,quarter],[11,3,accounts,1,-quarter]],
     8:[[-4,23,winePress,1,PI],[-2,23,winePress,1,PI],[1,23,winePress,1,PI],[3,23,winePress,1,PI],
        [-4,25,tun,.78],[-2,25,trolley,.95,-quarter],[1,25,trolley,.95,quarter],[3,25,tun,.78],[5,25,winePress,.98,PI]],
     30:[[-46,51,former,.96,0]],
@@ -773,6 +772,9 @@ export function furnish({layout,put,kit,m,cube,plane,drum,disc,flame:fire,lanter
     95:[[-17,5,trolley,1,quarter],[-15,5,trolley,1,quarter],[-12,5,boards,.84],[-10,5,tun,.73]]
   }
   const stock={
+    110:[tasting,tools],120:[instruments,chalice],123:[grapes,trolley,grapes],
+    124:[bottles],125:[pipe,filter,filter,alembic,winch,filter,fittings,samples,tools,bottles,jars],
+    128:[supper],131:[chalice],132:[reels],136:[instruments],140:[pipe],
     0:[tun,cooper,winch,boards,reels,bottles],
     1:[banquet,banquet,tun,tun,bottles,rack,cabinet,cabinet,banquet,banquet,meal,tasting,supper,grapes,meal,bottles,supper,tasting,grapes],
     2:[scaleBench,mantle,trolley,scaleBench,bottles,cabinet,books,accounts,tasting,books],

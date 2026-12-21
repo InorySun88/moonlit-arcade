@@ -393,9 +393,17 @@ export function buildDistrict(parts){
   const seal=layout.zones.get(53),falls=layout.zones.get(55)
   seal.focus={x:seal.x-3.06,z:seal.z+1.18}
   falls.focus={x:falls.x-1.26,z:falls.z-2.12}
+  if(!layout.survey.walk)installWalk(layout)
+  const operate=finish()
+  return (dt,pos)=>{operate(dt,pos,stage.value);wheel(dt,pos);river(dt,pos);ferry(dt,pos)}
+}
+
+// The map outlives its scene. A closure in buildDistrict would retain the
+// retired meshes, geometry and materials even after they were disposed.
+function installWalk(layout){
   // Saved positions are checked before the castle builds its collision index.
   // Apply the same-cell fallback once more after mounting the new furniture.
-  const walk=layout.survey.walk??=layout.walk
+  const walk=layout.survey.walk=layout.walk
   layout.walk=(pos,dx,dz,r=.29,blocked)=>{
     if(!layout.clear(pos.x,pos.z,r,0,pos.y)){
       const t=layout.at(pos.x,pos.z,pos.y)
@@ -412,8 +420,6 @@ export function buildDistrict(parts){
     }
     return walk(pos,dx,dz,r,blocked)
   }
-  const operate=finish()
-  return (dt,pos)=>{operate(dt,pos,stage.value);wheel(dt,pos);river(dt,pos);ferry(dt,pos)}
 }
 
 // Keep the ducts above the floor exhibits and both tower shafts open.

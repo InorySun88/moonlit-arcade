@@ -1,11 +1,19 @@
 import {Color,RingGeometry,OctahedronGeometry,CylinderGeometry,TorusGeometry} from './vendor/three.js'
-import {V,PI,sin,cos} from './geometry.js'
+import {V,PI,sin,cos,tube} from './geometry.js'
 import {front} from './outer-gate.js'
 
 // Fine metal stock needs to remain with the fittings it suspends at 20–40 m.
 // The general purpose castle drum drops sub-16 cm cylinders beyond 19 m.
-export const spindle=new CylinderGeometry(1,1,1,7)
-export const link=new TorusGeometry(.37,.1,4,12).scale(1,1.6,1)
+export function clockShapes(){
+  return {
+    spindle:new CylinderGeometry(1,1,1,7),
+    link:new TorusGeometry(.37,.1,4,12).scale(1,1.6,1),
+    point:new OctahedronGeometry(),
+    rim:new RingGeometry(.956,1,48),
+    hoop:new TorusGeometry(1,.029,5,32),
+    plume:tube([[0,0,0],[.038,.27,-.19],[.09,.39,-.58],[.128,.24,-.87],[.141,-.044,-1.03]],.088,6,9)
+  }
+}
 
 // Wall bays in N/E/S/W order, then the main aisle's heading and its freestanding pieces.
 // A + suffix adds an emblem over the cabinet.
@@ -156,12 +164,10 @@ export function stations(layout,zone){
   return chosen
 }
 
-const fillet=new RingGeometry(.983,1,72),point=new OctahedronGeometry()
 const gold=0xffcc77,brass=0xc27837,walnut=0x632b22,silver=0xc9d8ea,iron=0x302939
 const ruby=new Color(4,.13,.26),ice=new Color(.34,1.65,3.8),lavender=new Color(1.51,.94,3.45),fire=new Color(4.5,1.55,.27),pair=[-1,1],q=PI/2
 const hours=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI']
-export const rim=new RingGeometry(.956,1,48)
-export function dialFace(p,m,cube,disc,id,x,y,z,r,color,light,reverse=false,blank=false){
+export function dialFace({m,cube,disc,rim,point},p,id,x,y,z,r,color,light,reverse=false,blank=false){
   // Light enamel needs dark ink on the small calibration and cabinet dials.
   const bar=(u,v,w,a,b,d,c,angle)=>p(cube,m.bronze,u,v,w,a,b,d,color===silver?iron:c,0,0,angle)
   p(disc,m.plain,x,y,z,r,r,1,color)
@@ -200,7 +206,9 @@ export function enamel({id,kind}){
   return ({water:0x154065,works:0x58354c,nave:0x891331,crown:0x512050,roof:0x292352,loft:0x273663})[kind]??0x192449
 }
 
-export function clockDetails({layout,put,kit:k,cube,drum,disc,ring,plane,m,lanterns,candles},baysByRoom){
+export function clockDetails(parts,baysByRoom){
+  const {layout,put,kit:k,cube,drum,disc,ring,plane,m,lanterns,candles,spindle,link,rim,point}=parts
+  const fillet=new RingGeometry(.983,1,72)
   const metal=m.bronze
   for(const zone of layout.zones.values()){
     const {id,kind,center:{x,z,h}}=zone
@@ -393,7 +401,7 @@ export function clockDetails({layout,put,kit:k,cube,drum,disc,ring,plane,m,lante
         'drums','barrels','flywheel','train','brake','condenser','flask','drop','reeds'].includes(model)
       const tall=['banner','spear','wing','crown','chain','pipe','fork','pendulum','reeds','drop','carillon'].includes(model)
       const top=tall?5.38:4.46
-      const face=(x,y,z,r)=>dialFace(p,m,cube,disc,id,x,y,z,r,id===109?0x0b0c19:0x162347,light,
+      const face=(x,y,z,r)=>dialFace(parts,p,id,x,y,z,r,id===109?0x0b0c19:0x162347,light,
         [16,44,67,70,110].includes(id),id===109)
       function eclipse(u,y,v,r){
         p(disc,m.glow,u,y,v,r,r,1,id===43?lavender:fire)

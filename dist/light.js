@@ -569,6 +569,8 @@ export function atmosphere(scene,map,world,U){
 // Render the mirrored scene only for the landing under the camera. The last pass
 // grades in linear space, with a depth-aware circle of confusion for portraits.
 export function pipeline(renderer,scene,camera,lights){
+  // Sun, wet floor and colour all use the same pose and district transforms.
+  scene.matrixWorldAutoUpdate=false
   const {U,sky}=lights,halfFloat=renderer.extensions.has('EXT_color_buffer_float')
   const colorType=halfFloat?T.HalfFloatType:T.UnsignedByteType
   const color=new T.WebGLRenderTarget(1,1,{type:colorType,depthTexture:new T.DepthTexture(1,1)})
@@ -709,6 +711,7 @@ export function pipeline(renderer,scene,camera,lights){
       renderer.render(quad,eye)
       return
     }
+    scene.updateMatrixWorld()
     U.time.value=t;U.plane.value=plane
     U.wet.value=reflections&&quality!==0?1:0
     settings.clipPlanes.value.set(camera.near,camera.far)

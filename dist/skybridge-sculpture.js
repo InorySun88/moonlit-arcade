@@ -1,13 +1,12 @@
 import {PI,sin,cos,tau,grid,tube,rings,join,ellipsoid,V} from './geometry.js'
 import {front} from './outer-gate.js'
-import {flower,raceme,rosette,needles} from './skybridge-gardens.js'
 
 // Landmarks have a round footprint on the open crossings. Wall versions sit on
 // half-depth brackets, clear of the parapet and the centre of the walkable bay.
 const gold=0xf1bd68,silver=0xe7efff,ink=0x253149,brass=0xaf653a,oak=0x734332
 const jade=0x348665,pine=0x1d573d,plum=0xd496d9,ivory=0xfff2ce
 const sides=[-1,1],q=PI/2
-export function sculptures({kit:k,m,drum,cube,cap,ring,put,lanterns,candles},
+export function sculptures({kit:k,m,drum,cube,cap,ring,put,lanterns,candles,flower,raceme,rosette,needles},
     {crystal,hex,petal,blade,leafArch,inlay,bow,dew,amber}){
   const metal=m.bronze
   const sphere=ellipsoid(0,0,0,1,1,1,12)

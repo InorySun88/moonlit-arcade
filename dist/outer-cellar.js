@@ -9,8 +9,11 @@ import {innerShift} from './outer-belfries.js'
 // finish so the individual rivets, chain links and stamps never need updating.
 export function mechanisms({scene,moving,place}){
   const actors=[]
-  function actor(name,x,y,z,yaw,control,range,seconds,motion){
-    const buckets=new Map(),matrix=new T.Matrix4(),local=new T.Matrix4()
+  // Only identical assemblies in one mounted scene share a pattern.
+  // Each actor keeps its own control, visibility and transformation.
+  function actor(name,x,y,z,yaw,control,range,seconds,motion,pattern){
+    const buckets=pattern||new Map(),copy=buckets.size>0
+    const matrix=new T.Matrix4(),local=new T.Matrix4()
     const emit=(geometry,material,u,t,v,w,h,d,tint,range,turn=0,rx=0,rz=0)=>{
       let bucket=buckets.get(tint)
       if(!bucket)buckets.set(tint,bucket=new Map())
@@ -19,9 +22,12 @@ export function mechanisms({scene,moving,place}){
     }
     actors.push(()=>{
       const meshes=[]
-      for(const [tint,bucket] of buckets)for(const [material,components] of bucket)
-        meshes.push(moving(scene,join(components),material,tint,name))
-      buckets.clear()
+      for(const [tint,bucket] of buckets)for(const [material,parts] of bucket){
+        const g=copy?parts:join(parts)
+        if(pattern&&!copy)bucket.set(material,g)
+        meshes.push(moving(scene,g,material,tint,name))
+      }
+      if(!pattern)buckets.clear()
       let time,shown
       return (dt,pos,stage)=>{
         const visible=!stage&&(!pos||(pos.x-x)**2+(pos.y-y)**2+(pos.z-z)**2<range*range)
@@ -37,7 +43,7 @@ export function mechanisms({scene,moving,place}){
         for(const mesh of meshes)place(mesh,matrix)
       }
     })
-    return emit
+    return copy?()=>{}:emit
   }
   function finish(){
     const actions=actors.map(bake=>bake())

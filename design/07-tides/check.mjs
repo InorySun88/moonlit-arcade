@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import {routes,guard,ports} from '../../dist/tides-plan.js'
 const preview=process.argv.includes('--preview')
+if(!preview)await import('../../test-district-painters.mjs')
 const root=preview?'.qa/preview/':'dist/'
 const read=f=>fs.readFileSync(root+f,'utf8')
 const load=f=>import('../../'+root+f+'.js')
@@ -404,13 +405,11 @@ if(!preview){
     const dest=trip.area(p.to),back=dest.ports.find(q=>q.to===5&&q.room===p.dest)
     if(p.room===0){
       assert(!trip.passage())
-      // The tide gate must be raised from the cellar, after depressurising.
-      const {hoist,postern,sluice}=trip.area(0).curtain
-      assert(trip.travel(0,hoist.trigger,0).ok&&trip.interact().ok&&hoist.open)
-      for(const g of [postern,sluice]){
-        assert(trip.enter(g.trigger,0).ok,g.name)
-        assert(trip.interact().ok&&g.open,g.name)
-      }
+      // enterCity used the main gate. Access via 527 never needs the 534 bolt.
+      const {gate,postern,sluice}=trip.area(0).curtain
+      assert(gate.open&&dest.vintage.crossing.open&&!postern.open&&!sluice.open)
+      assert(trip.travel(0,sluice.trigger,0).ok)
+      assert(trip.interact().ok&&sluice.open&&!postern.open)
       assert.equal(trip.passage().to,p.to)
       assert(trip.travel(p.to,dest.ports.find(q=>q.to===0).cell,0).ok)
       const {pressure,tide}=dest.vintage

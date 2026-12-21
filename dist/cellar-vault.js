@@ -34,7 +34,8 @@ function groins(){
     const k=u*u,a=bay*(k-.5),d=(v-.5)*.087
     return [a+d,profile(k)-.121,a-d]
   })
-  return {skin,rib,trim}
+  const shell=grid(3,3,(u,v)=>[bay*(u-.5),profile(Math.max(u,v)),bay*(v-.5)])
+  return {skin,rib,trim,shell}
 }
 
 // Splits follow the grain. The dark subfloor remains just below the seams
@@ -125,7 +126,8 @@ export function cellarVault(parts,furniture){
   const shop=shops(parts,furniture)
   const cage=furniture.make('pier lantern',lantern),finery=furniture.make('shaft bands',pierDress)
   const standard=furniture.make('pennant',pendant)
-  const {skin,rib,trim}=groins()
+  const {skin,rib,trim,shell}=groins()
+  parts.proxies.set(skin,shell)
   const grille=join(Array.from({length:11},(_,i)=>new T.BoxGeometry(.058,.897,.071).translate(.64*(i-5),.558,0)))
   const bars=join([...Array.from({length:7},(_,i)=>new T.BoxGeometry(.041,1.89,.067).translate((i-3)*.26,.92,0)),
     ...sides.map(s=>new T.BoxGeometry(1.898,.083,.094).translate(0,.85+.51*s,0))])
@@ -200,7 +202,9 @@ export function cellarVault(parts,furniture){
     lamp(px,h+2.519,pz+side*.776,0)
   }
   function ceiling(t){
-    const {id,x,h,z,i,j}=t,style=styles[t.zone.kind],H=spring(id),R=rise(id)
+    const {id,x,h,z}=t,style=styles[t.zone.kind],H=spring(id),R=rise(id)
+    // The two relocated halls retain the vault pattern over their tables.
+    const i=t.i+(id===1),j=t.j+(id===2)
     const r=i%2===0?(j%2===0?-PI/2:PI):(j%2===0?0:PI/2)
     put(skin,m.stone,x,h+H,z,1.001,R,1.001,style.wall,r,0,0,196)
     put(rib,m.edge,x,h+H,z,1,R,1,style.trim,r,0,0,86)
@@ -356,7 +360,7 @@ export function cellarVault(parts,furniture){
   const carpet=furniture.underfoot(furniture.material)
   for(const t of layout.tiles.values()){
     if(!t.step)continue
-    const {x,h,z,step:s,zone:{kind}}=t
+    const {x,h,z,step:s}=t,kind=t.id===14?'river':t.zone.kind
     const row=Math.round(((s.x-x)*s.dx+(s.z-z)*s.dz)/bay-.5)
     if(!row){
       const runner=furniture.make('stair runner '+kind,b=>stairRunner(b,kind))
@@ -410,8 +414,12 @@ export function cellarVault(parts,furniture){
   }
   for(const w of layout.walls){
     const {cell:t,other,x,z,h,angle:r,nx,nz,open}=w
-    if(w.port||open==='rack')continue
-    if(open){rail(w);shop(w,t);continue}
+    if(w.port||open==='rack'||t.ladder&&nz===(t===t.ladder.foot?-1:1))continue
+    if(open){
+      if(!(t.id===101&&nz===-1))rail(w)
+      shop(w,t)
+      continue
+    }
     const style=styles[t.zone.kind],H=t.step?12.47:Math.max(cap(t),cap(other))+.33
     const low=t.step?3:.2
     box(x,h+(H-low)*.5,z,7.657,H+low,.596,m.stone,style.wall,r,209)
@@ -422,7 +430,7 @@ export function cellarVault(parts,furniture){
     for(const s of other?sides:[-1]){
       const dx=nx*s,dz=nz*s,ang=s>0?r:r+PI
       const owner=s<0?t:other
-      if(shop(w,owner))continue
+      if(owner.mirror||owner.rear||owner.ladder||shop(w,owner))continue
       const work=owner.id===8||owner.id===1||owner.id===66
       if(!owner.open&&(n%3!==2||work))vent(x,h,z,ang,dx,dz,style,n)
       if(work&&(owner.id===66||Math.abs(owner.i-owner.zone.i)<3&&dz>0))service(x,h,z,ang,dx,dz,owner.id)
@@ -437,7 +445,7 @@ export function cellarVault(parts,furniture){
     }
   }
   for(const e of layout.arches){
-    if(e.gate||e.bridge||e.stair)continue
+    if(e.gate||e.bridge||e.stair||e.span)continue
     const {x,z,h,cell,other,angle:r}=e,style=styles[cell.zone.kind]
     const top=cell.open&&other.open?7.76:Math.max(cap(cell),cap(other))+.36
     lintel(x,h,z,r,top,7.112)

@@ -1,18 +1,16 @@
-import {Color,OctahedronGeometry,TorusGeometry} from './vendor/three.js'
-import {spindle,link,enamel,dialFace,rim} from './clock-details.js'
-import {PI,sin,cos,tau,tube} from './geometry.js'
+import {Color} from './vendor/three.js'
+import {enamel,dialFace} from './clock-details.js'
+import {PI,sin,cos,tau} from './geometry.js'
 
 const q=PI/2,sides=[-1,1]
 const iron=0x322d3f,gold=0xffcc78,brass=0xb47238,copper=0xd8653d,silver=0xd6deed
 const walnut=0x622b23,oak=0x934830,navy=0x121d42,wine=0x9a1435,teal=0x18636a
 const ice=new Color(.38,1.57,3.95),fire=new Color(4.5,1.34,.25),rose=new Color(4,.16,.33)
-const hoop=new TorusGeometry(1,.029,5,32)
-const facet=new OctahedronGeometry()
-const plume=tube([[0,0,0],[.038,.27,-.19],[.09,.39,-.58],[.128,.24,-.87],[.141,-.044,-1.03]],.088,6,9)
 
 // All measurements are relative to the centre of one unoccupied four-bay junction.
 // Keep the contact patch inside the 2.6 m shoulders beside each walking line.
-export function instrument({layout,kit:k,m,cube,disc,drum,cap,flame},p,name,id){
+export function instrument(parts,p,name,id){
+  const {layout,kit:k,m,cube,disc,drum,cap,flame,spindle,link,rim,hoop,plume,point:facet}=parts
   const metal=m.bronze
   const silk=enamel(layout.zones.get(id))
   const glow=layout.zones.get(id).kind==='water'||id>=79&&id<=85||id===46?ice:fire
@@ -56,7 +54,7 @@ export function instrument({layout,kit:k,m,cube,disc,drum,cap,flame},p,name,id){
     p(drum,m.plain,x,y+.12+h*.5,z,.072,h,.072,0xf7e0b1)
     p(flame,m.glow,x,y+h+.23,z,.061,.18,.061,fire)
   }
-  const face=(x,y,z,r,color=silk,reverse=false,blank=false)=>dialFace(p,m,cube,disc,id,x,y,z,r,color,glow,reverse,blank)
+  const face=(x,y,z,r,color=silk,reverse=false,blank=false)=>dialFace(parts,p,id,x,y,z,r,color,glow,reverse,blank)
   function chain(x,y,z,end){
     shaft(x,(y+end)/2,z,.036,end-y,iron)
     const n=Math.ceil((end-y)/.32)

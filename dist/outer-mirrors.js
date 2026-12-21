@@ -9,7 +9,7 @@ import {moving,place} from './outer-east.js'
 export function buildMirrors(parts){
   const {scene,layout,kit:k,put,m,cube,ring,plane,lanterns,stage}=parts
   const gallery=layout.chapel||layout.avenuePlan
-  if(!layout.curtain&&!layout.rear&&!gallery&&!layout.avenuePost&&!layout.chapelPost)return
+  if(!layout.curtain&&!layout.rear&&!gallery&&!layout.avenuePost&&!layout.chapelPost&&!layout.vintage&&!layout.cellarRear)return
   const locks=[],gold=0xe4ac6c,bone=0xd4cbbe,blue=0x283757,flint=0x575774
   const glass=grid(36,12,(u,v)=>{
     const a=u*tau,x=cos(a)*v,y=sin(a)*v
@@ -59,8 +59,8 @@ export function buildMirrors(parts){
     const x=t.x-3.14*sin(yaw),z=t.z-3.14*cos(yaw)
     const p=front(put,x,t.h,z,yaw)
     const keep=g.area===10
-    const light=keep?new T.Color(.49,2.92,2.23):new T.Color(4.12,1.36,.31)
-    const image=keep?m.westview:m.eastview
+    const light=!g.area?new T.Color(.24,2.14,3.6):keep?new T.Color(.49,2.92,2.23):new T.Color(4.12,1.36,.31)
+    const image=g.area?(keep?m.westview:m.eastview):m.tide
     p(cube,m.edge,0,.11,0,4.76,.22,1.19,flint)
     p(cube,m.bronze,0,.24,0,4.8,.048,1.21,gold)
     p(k.ogive,m.stone,0,.27,-.24,2.42,6.81,.36,blue)
@@ -87,7 +87,7 @@ export function buildMirrors(parts){
     for(let i=-4;i<=4;i++)grid.push(cube.clone().scale(.105,4.88,.14).translate(.39*i,2.48,.36))
     for(const h of [.35,1.5,3.48,4.72])grid.push(cube.clone().scale(3.54,.14,.22).translate(0,h,.36))
     grid.push(k.escutcheon.clone().scale(.64,1.65,.2).translate(0,1.74,.53))
-    const bars=moving(scene,join(grid),m.bronze,gold,'门闩 · '+(g.bolt||g.name))
+    const bars=moving(scene,join(grid),m.bronze,gold,'门闩 · '+(g.bolt||g.name||'回水镜'))
     const matrix=new T.Matrix4().makeRotationY(yaw)
     let y
     locks.push((dt,pos)=>{
@@ -98,6 +98,22 @@ export function buildMirrors(parts){
     })
   }
   if(layout.rear)gate(layout.rear.trigger,PI,layout.rear,true)
+  if(layout.cellarRear){
+    const g=layout.cellarRear
+    gate(g.trigger,PI,g,true)
+    gate(g.highCell,PI,g,false)
+  }
+  if(layout.vintage){
+    const {home,mirrors}=layout.vintage
+    gate(home.origin,PI,home,true)
+    gate(home.landing,PI,home,false)
+    for(const g of mirrors){
+      gate(g.origin,g.side*PI/2,g,false)
+      gate(g.landing,PI,g,false)
+      gate(g.lock,0,g,true)
+      gate(g.ladder.trigger,0,g,false)
+    }
+  }
   if(layout.curtain)for(const g of layout.curtain.mirrors){
     gate(g.origin,-g.side*PI/2,g,false)
     gate(g.landing,g.side*PI/2,g,false)

@@ -22,6 +22,8 @@ const T=await load('vendor/three')
 const {createJourney,G,saveSlot}=await load('rpg'),{buildMap}=await load('area')
 const {solidKit}=await load('geometry'),{lighting}=await load('light'),{buildCastle}=await load('castle')
 const {fieldEvents}=await load('field'),{wallDirections}=await load('outer-wall-plan')
+const bladeRank=existsSync(new URL('friendships.js',dist))?
+  1+(await load('friendships')).covenants.fujino.ranks.findIndex(r=>r.family==='greatsword'):0
 const world=JSON.parse(read('rules/world-map.json')),entry=JSON.parse(read('area.json'))
 const kit=solidKit(JSON.parse(read('sculta.json')))
 // Only the two HUD text lookups and textures are stubs.
@@ -170,8 +172,21 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       assert(j.interact().loot.items.length)
       equip()
     }
+  }
+  const {winch,breach,outer}=j.map.curtain
+  if(winch){
+    reach(winch.trigger);assert(j.interact().cut&&winch.open)
+    reach(outer.back);assert(j.interact().talk==='gate'&&j.finishBarracks('gate'))
+    reach(breach.trigger);assert(j.interact().talk==='breach'&&j.finishBarracks('breach'))
+  }
+  if(challenge){
     for(const seal of [j.map.curtain.royal,j.map.curtain.outer]){
       reach(seal.trigger);assert(j.interact().cut&&seal.open)
+    }
+    if(bladeRank===5)for(const [id,n] of [[50,7],[55,1]]){
+      reach(zone(id).cells.find(t=>t.cell===n))
+      assert(j.interact().loot.seals.includes('fujino'))
+      equip()
     }
   }
   const {clock}=j.map.curtain
@@ -191,7 +206,13 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
     assert(j.interact().ok&&s.battle.roomBossId==='lord_0')
     fight()
     assert(s.bosses['0:43']&&s.chapterOneCleared&&!events.blocks(0,z+2.87,p))
-    walk(gate.trigger)
+    if(j.offer){
+      // Bring the earned seals to Fujino before opening the greatsword vault.
+      reach(j.map.curtain.tree.trigger);assert(j.interact().cut)
+      reach(outer.back)
+      for(let rank=0;rank<bladeRank;rank++)assert(j.offer('fujino',rank).ok)
+      reach(gate.trigger)
+    }else walk(gate.trigger)
   }
   assert(j.interact().ok&&gate.open)
   distance.wall=metres
@@ -324,7 +345,8 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       for(let i=0;i<2&&j.prompt()==='开启宝箱';i++){
         const r=j.interact()
         assert(r.ok,r.reason)
-        claims.push(id)
+        // Pre-statue checkouts also exposed the old altar under the 3/9 chest.
+        if(r.event?.kind!=='altar')claims.push(id)
       }
       events.update('walk',time+=.2,p,0)
       events.update('walk',time+=2,p,0)
@@ -444,7 +466,8 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       assert(g.open&&g.ladder.open&&j.area(g.area).chapelPost.open)
       assert(s.visited['2:'+g.lock.id])
     }
-    assert.deepEqual([chests.length,claims.length,chests.filter(t=>t.chapelStand).length],[18,21,14])
+    assert.deepEqual([chests.length,claims.length,chests.filter(t=>t.chapelStand).length],[18,20,14])
+    assert.equal(claims.filter(id=>id===3).length,1)
     for(const t of chests){
       const record=s.roomExploration.rooms['2:'+t.id]
       for(const e of j.room(t.id,2).events)if(e.cell===t.cell&&e.type==='chest')
@@ -482,121 +505,21 @@ if(process.argv.includes('--reverse')){
   campaign('challenge',1923654,false)
 }
 
-// Read native main v4 files, including an active guard fight and a
-// checkpoint whose old floor has gone. Never use a map jump to make a save.
+// A historical checkout can supply real v4 positions, fights and checkpoints.
+// The current title may detect those keys, but must never resume or rewrite them.
 if(previous.size){
   loadRules(new URL('./dist/',import.meta.url))
-  const {createJourney:upgrade,G:live}=await import('./dist/rpg.js')
+  const {createJourney:live,saveSlot:currentSlot}=await import('./dist/rpg.js')
   const {buildMap:build}=await import('./dist/area.js')
   for(const [mode,slots] of previous){
-    const key=saveSlot(mode),backup=key+'.backup'
-    const other=saveSlot(mode==='challenge'?'all-cards':'challenge')
-    const run=(store=storage)=>upgrade(world,build(entry),store,1,mode)
-    const legacy=key.replace('.v4','.v3')
-    memory.set(legacy,slots.get('ordinary'))
-    memory.set(legacy+'.backup','legacy backup')
-    memory.set('eclipse.moonlit.camera.distance','2.5')
-    const preserved=new Map([...memory].filter(([k])=>k!==key&&k!==backup))
-    assert(preserved.has(other))
+    const key=saveSlot(mode)
+    assert.notEqual(key,currentSlot(mode))
     for(const [tag,raw] of slots){
-      memory.delete(backup)
-      memory.set(key,raw)
-      const old=JSON.parse(raw)
-      assert.equal(old.wallRevision,2)
-      assert.equal(old.chapelRevision,undefined)
-      const j=run()
-      // These old floors no longer exist, including one checkpoint whose
-      // live location is intact. Do not move either pose or create a backup.
-      if(['rain','rope','checkpoint'].includes(tag)){
-        assert(j.incompatible&&!j.saved&&j.awakening&&!j.blocked,tag)
-        j.begin();j.save()
-        assert(!j.active&&!memory.has(backup))
-        assert.equal(memory.get(key),raw)
-        console.log(JSON.stringify({mode,refused:tag}))
-        continue
-      }
-      assert(j.saved&&!j.error&&!j.awakening&&!j.incompatible&&!j.active,tag)
-      assert.equal(memory.get(key),raw,'changed at title')
-      const pos=j.begin(),saved=JSON.parse(memory.get(key))
-      assert.equal(saved.wallRevision,2)
-      assert.equal(saved.chapelRevision,1)
-      assert.equal(memory.get(backup),tag==='ordinary'?undefined:raw)
-      for(const [a,b,from,to] of [[old.state,saved.state,old.place,pos],
-        [old.state.checkpoint,saved.state.checkpoint,old.checkpoint,saved.checkpoint]]){
-        for(const k of ['zone','node','storySaveVersion','campaignMode','lv','xp','gold','hp','items','loadouts',
-          'relics','equipment','souls','bosses','cleared','roomWins','bestiary','materials','fragments','visited'])
-          assert.deepEqual(b[k],a[k],mode+' '+tag+' '+k)
-        assert.deepEqual(b.worldState.receipts,a.worldState.receipts)
-        assert.equal(b.roomExploration.chapel,a.roomExploration.chapel)
-        assert.equal(b.roomExploration.cellarRevision,4)
-        assert.deepEqual(to,from)
-        const m=j.area(b.zone),t=m.at(to.x,to.z,to.y)
-        assert(t?.id===b.node&&m.clear(to.x,to.z,.29,0,to.y),tag+' '+b.node)
-      }
-      if(tag==='battle'){
-        assert.deepEqual(saved.state.battle,old.state.battle)
-        assert.equal(saved.state.battle.explorationPoint.position,j.area(2).zones.get(50).center.cell)
-      }
-      if(tag==='loot'){
-        for(const state of [j.state,j.state.checkpoint]){
-          const row=state.roomExploration.rooms['2:4']
-          assert(row.rewardClaimed&&!live.exploration.hasUnopenedChest(state,j.room(4,2),2))
-          for(const e of j.room(4,2).events){
-            assert.equal(state.worldState.receipts[e.id].status,'done')
-            assert(row.visited[e.cell])
-          }
-        }
-      }
-      const restored=run()
-      assert(restored.saved&&!restored.error)
-      assert.deepEqual(restored.begin(),pos)
-      assert.deepEqual(new Map([...memory].filter(([k])=>k!==key&&k!==backup)),preserved)
-      console.log(JSON.stringify({mode,continued:tag,zone:saved.state.zone,node:saved.state.node,
-        from:old.place,to:pos,checkpointNode:saved.state.checkpoint.node,
-        previousCheckpoint:old.checkpoint,checkpoint:saved.checkpoint}))
-    }
-    // A full store, an intervening save in a second tab or an existing
-    // backup must not let the first write destroy the only original.
-    const raw=slots.get('prayer'),newer=slots.get('archive')
-    memory.set(key,raw);memory.delete(backup)
-    const full=run({...storage,setItem(k,v){
-      if(k===backup)throw Error('quota')
-      storage.setItem(k,v)
-    }})
-    full.begin()
-    assert(full.error&&!full.active&&memory.get(key)===raw&&!memory.has(backup))
-    const writes=[]
-    const denied=run({...storage,setItem(k,v){
-      writes.push(k)
-      if(k===key)throw Error('quota')
-      storage.setItem(k,v)
-    }})
-    denied.begin();denied.save()
-    assert(denied.error&&!denied.active)
-    assert.deepEqual(writes,[backup,key])
-    assert.equal(memory.get(key),raw)
-    assert.equal(memory.get(backup),raw)
-    memory.delete(backup)
-    const stale=run()
-    memory.set(key,newer)
-    stale.begin()
-    assert(stale.error&&memory.get(key)===newer&&!memory.has(backup))
-    memory.set(backup,raw)
-    const resumed=run()
-    resumed.begin()
-    assert(!resumed.error&&memory.get(backup)===raw)
-    assert.equal(JSON.parse(memory.get(key)).chapelRevision,1)
-    assert.deepEqual(new Map([...memory].filter(([k])=>k!==key&&k!==backup)),preserved)
-    // An unknown room or future map revision must never replace the slot,
-    // even if a caller tries to start or flush while recovery is blocked.
-    for(const change of [v=>v.state.node=777,v=>v.chapelRevision=9]){
-      const data=JSON.parse(raw)
-      change(data);memory.set(key,JSON.stringify(data))
-      const before=new Map(memory),j=run()
-      assert(j.incompatible&&!j.saved&&!j.blocked)
+      const disk=new Map([[key,raw],[key+'.backup',raw]])
+      const j=live(world,build(entry),{getItem:k=>disk.get(k)??null,setItem:()=>assert.fail(tag)},1,mode)
+      assert(j.incompatible&&!j.saved&&j.awakening,tag)
       j.begin();j.save()
-      assert(!j.active)
-      assert.deepEqual(memory,before)
+      assert(!j.active,tag)
     }
   }
 }

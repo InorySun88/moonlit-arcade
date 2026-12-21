@@ -1,6 +1,6 @@
 # 闯关档：外墙的胧月流 / Outer Wall, Oboro
 
-**全卡档 / All Cards** and **闯关档 / Challenge** have separate v4 saves. An [unaffected v4](03-scarlet-cellar/specs.md#首次继续旧档) resumes at its saved position when both the player and the KO checkpoint are valid. A save that depends on the old cellar or fails either check prompts a manual New game. The title screen and free camera never write to the slot. Leaving the free camera returns to the title. Taking the blade from Fujino or skipping the opening writes the new v4 for that mode. Versions 1–3 and existing backups remain untouched.
+**全卡档 / All Cards** and **闯关档 / Challenge** use separate v5 slots. Both require a new game after the barracks rebuild. The title offers New Game for v1–v4 and leaves every older slot and backup intact. Taking the blade or skipping the opening writes the first checkpoint. Replacing an incompatible v5 save requires confirmation. Continue checks the mode, story version, handover, location and rollback point before restoring progress. [Both modes were tested through the gate fight and checkpoint reload](01-outer-wall/acceptance.md#双模式存档与战败回档).
 
 ## What the player earns
 
@@ -26,18 +26,18 @@ On the first map before the lord victory, ordinary bodyguards have 1× base HP, 
 
 ## What was measured
 
-Each run starts with a fresh Lv1 Challenge save. The walker follows cell centers at 1.69 m/s through 5,492 colliders and live field blockers. It can use the actual tower mirrors. It uses no map jumps, restarts or checkpoint reloads. The clock counts movement only and excludes fights, menus and animations. Each fight uses the game’s Auto command. The same legal 20-card builder uses owned cards and favors 燕返、升月、迅雷、漩涡、胧步、一闪, filling with 初太刀. It equips earned gear and spends earned resources. A clear requires the victory receipt and boss flag for room 43.
+Each run starts with a fresh Lv1 Challenge save. The walker follows cell centers at 1.69 m/s through 5,501 colliders and live field blockers. It earns two crystals on the first statue prayer. The 12 steps back to Juzo after the gate conversation do not advance roaming encounters. It can use the actual tower mirrors. It uses no map jumps, restarts or checkpoint reloads. The clock counts movement only and excludes fights, menus and animations. Each fight uses the game’s Auto command. The same legal 20-card builder uses owned cards and favors 燕返、升月、迅雷、漩涡、胧步、一闪, filling with 初太刀. It equips earned gear and spends earned resources. A clear requires the victory receipt and boss flag for room 43.
 
 | Route to 绯月 | Steps | Walk | Clear | Level, attack, defense at the boss |
 |---|---:|---:|---:|---|
-| Visit the locked gate, cross the battlements and descend the observatory | 118 | 526 s | 23/32 | 2–3, 22–25, 8–14 |
-| Also take both Arms Reserve chests at 2/1 and 2/2 | 120 | 535 s | 17/32 | 2, 22, 10–14 |
-| Add 13/1 and 12/1, open the Royal Works door and outer gate | 142 | 634 s | 31/32 | 2–3, 23–26, 13–14 |
-| Collect all finite first-map rewards and train | 1,966 | 8,837 s | 24/24 | 6, 45, 27–29 |
+| Raise the grilles, meet Fujino, return to Juzo and cross the battlements | 144 | 643 s | 32/32 | 2–3, 23–26, 9–15 |
+| Also take both Arms Reserve chests at 2/1 and 2/2 | 146 | 652 s | 11/32 | 2, 22–23, 10–16 |
+| Add 13/1 and 12/1, open the Royal Works door and outer gate | 168 | 751 s | 32/32 | 2–3, 22–25, 14–17 |
+| Collect all finite first-map rewards and train | 1,900 | 8,540 s | 24/24 | 6, 45, 26–29 |
 
-The three normal routes produced **71/96 wins (73.96%)**, inside the existing band above 60% and at most 80%. Each encountered four or five fixed fights including the three champions, plus three to six roaming fights. All 25 losses were to 绯月. The clock excludes the scripted drop. These rates measure Auto on these seeds and do not predict a human player's success rate.
+The three normal routes produced **75/96 wins (78.13%)**, inside the existing band above 60% and at most 80%. Each encountered four or five fixed fights including the three champions, plus three to six roaming fights. All 21 losses were to 绯月. The clock excludes dialogue, the ballista sequence and the scripted drop. These rates measure Auto on these seeds and do not predict a human player's success rate.
 
-The collection run visited 394 distinct rooms, opened 67 chests and 21 shortcuts, reached 22 altars, earned double jump and obtained 14 gear designs and 21 moves. It walked training loops for at least 12 additional roaming encounters. The clock includes those loops. An additional victory on seed 1005012 verified travel through both 56 and 534.
+The collection run visited 371 distinct rooms, opened 67 chests and 21 shortcuts, prayed at 25 distinct statues, earned double jump and obtained 13 gear designs and 21 moves. It walked training loops for at least 12 additional roaming encounters. The clock includes those loops. An additional victory on seed 1005012 verified travel through both 56 and 534.
 
 The validation seeds use 1400009 + 104729 × index, plus 700001 for the collection runs. Normal indices are 0–95, collection indices are 0–23. The route is index modulo three. The tuning base is 305011.
 

@@ -80,6 +80,8 @@ kbd:last-of-type{margin-right:.31rem}
 #toast{position:absolute;top:16%;left:50%;transform:translate(-50%,-10px);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;background:#090d13bd;border:1px solid var(--rule);backdrop-filter:blur(9px);padding:.62rem 1.21rem;font-size:.96rem;color:#fff6e9}
 body[data-region="9"] #toast{text-wrap:balance}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#ballistaCue:empty{display:none}
+#ballistaCue{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);z-index:5;padding:.62rem 1.5rem;background:linear-gradient(90deg,transparent,#0c0916ed 12% 88%,transparent);border-block:1px solid #ddac5e85;color:#ffe0a4;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
 body:not([data-view=title]) :is(.brand,#title,#language),[data-view=title] :is(#quick,.place,.inside),#touch{display:none}
 body:not([data-view=title]) #cover{opacity:0}
 body:not([data-view=title]) .keys{padding:.53rem .85rem;border-radius:5px;background:#070b1280;backdrop-filter:blur(6px);gap:1.12rem}

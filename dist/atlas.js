@@ -344,12 +344,15 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     }
     if(!id){
       const post=fujinoPost(area,trip.state)
-      for(const room of [0,84,18,5,38,750,85,840,491,495,37,92,26,33,43,56,490,39,509,501]){
+      for(const room of [0,84,18,637,642,5,38,750,85,840,491,495,37,92,26,33,43,56,490,39,509,501]){
         const z=area.zones.get(room)
         const device=area.curtain.devices.find(g=>(g.foot||g.trigger).id===room)
         const mirror=area.curtain.mirrors.find(g=>g.source===room)
         const mark=device?.open?' ✓':mirror?' ◈':''
-        if(room===post.id)locate('',z.en+mark+' · Fujino',z.name+mark+' · 藤乃',z,post,0)
+        if(device===area.curtain.breach)locate('',z.en+mark+' · Juzo',z.name+mark+' · 重藏',z,device.trigger,0)
+        else if(device===area.curtain.winch)locate('',z.en+mark+' · Winch',z.name+mark+' · 绞盘',z,device.trigger,Math.PI)
+        else if(room===38&&!area.curtain.breach.open)continue
+        else if(room===post.id)locate('',z.en+mark+' · Fujino',z.name+mark+' · 藤乃',z,post,0)
         else locate('',z.en+mark,z.name+mark,z,mirror?.origin||z.bossTile||z.cells.find(t=>t.drop),mirror&&mirror.side*Math.PI/2)
       }
       if(trip.state.relics.includes(foxHall.gateRelic))locate('','Peony Court',foxHall.name,area.zones.get(foxHall.id))

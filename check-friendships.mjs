@@ -26,7 +26,7 @@ function source(j,index){
 }
 const collect=(j,index)=>{
   const t=source(j,index),s=j.state,count=status(s,'fujino').held
-  assert(wallDirections(j.map,j.map.at(j.place.x,j.place.z,j.place.y)).has(t))
+  assert(wallDirections(j.map,j.map.at(j.place.x,j.place.z,j.place.y),false).has(t))
   visit(j,t)
   assert.equal(status(s,'fujino').held,count)
   assert.equal(j.prompt(),'开启宝箱')
@@ -89,8 +89,14 @@ for(const {mode,key,raw} of legacy){
   const db=storage(),prior=JSON.parse(raw).state,limited=mode==='challenge'
   assert.equal(prior.friendships.fujino.rank,1);assert(!prior.friendships.fujino.version);assert(prior.souls.red.arts_oath_8)
   db.setItem(key,raw)
+  const j=create(mode,db)
+  assert(j.incompatible&&!j.saved)
+  j.begin();j.save()
+  assert(!j.active);assert.equal(db.getItem(key),raw);assert.equal(db.getItem(saveSlot(mode)),null)
+  // Test the original card rules in isolation. The journey cannot import v4.
+  const s=structuredClone(prior)
   for(let round=0;round<2;round++){
-    const j=create(mode,db);assert(j.saved&&!j.incompatible);j.begin();const s=j.state
+    G.arsenal.migrate(s)
     assert.equal(protectedProgress(s),protectedProgress(prior))
     assert.equal(status(s,'fujino').rank,1)
     assert(G.chapterOne.cardAllowed(s,catalog.cards.arts_oath_8))
@@ -101,15 +107,14 @@ for(const {mode,key,raw} of legacy){
     const test=structuredClone(s);assert.equal(!!G.arsenal.arm(test,'greatsword').ok,!limited)
     if(limited){
       assert(!s.weaponTypesOwned.includes('大剑')&&!s.items.some(g=>g.weaponType==='大剑')&&!s.loadouts.greatsword.length)
-      assert(!j.dispatch({type:'weaponDeck',family:'greatsword',cards:G.arsenal.mixed.greatsword}).ok)
+      assert(!G.dispatch(test,{type:'weaponDeck',family:'greatsword',cards:G.arsenal.mixed.greatsword}).ok)
       assert(G.startBattle(test,{zone:0,node:1,type:'战斗',monsters:['court_ember']}).ok)
       assert.equal(G.arsenal.targets(test.battle,{family:'greatsword'}).length,0)
       assert.equal(G.combos.reason(test,catalog.cards.arts_oath_8),G.friendships.lockText)
     }
-    j.save()
   }
 }
-console.log('Untouched V1 rank-one saves: actual deck-library visibility, family lock, original inventory and two Continues passed.')
+console.log('Retired rank-one slots protected. Isolated lesson, deck-library, family lock and inventory checks passed.')
 const browser=process.argv.includes('--browser'),cases=[]
 
 const reload=(mode,db)=>{const j=create(mode,db);assert(j.saved&&!j.incompatible);j.begin();return j}
@@ -338,7 +343,11 @@ if(browser){
     starter:{weapon:'weapon_spear',gift:['Test starter','测试基础'],deck},
     signature:{weapon:'relic_spear_1',gift:['Test signature','测试专属']},
     rewards:Object.fromEntries(Array.from({length:20},(_,i)=>[i+1,{kind:'supply',resource:'gold',amount:1}]))}
-  const db=storage(),old=legacy.find(v=>v.mode==='challenge'&&v.stage===1);db.setItem(old.key,old.raw)
+  const db=storage(),first=create('challenge',db)
+  first.begin()
+  for(let i=0;i<5;i++)collect(first,i)
+  meet(first);assert(first.offer('fujino',0).ok)
+  beatScarlet(first);first.save()
   let j=reload('challenge',db),s=j.state
   const common=JSON.stringify(s.friendships.fujino),wallet=s.gold
   assert(!j.offer(npc,0).ok);assert(!j.offer('unregistered',0).ok)

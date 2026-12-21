@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
 import {V,grid,tube,join,tau,PI,cos,sin} from './geometry.js'
+import {chapelStonework,lanternZ} from './chapel-lantern.js'
 import {front} from './outer-gate.js'
 import {moving,place} from './outer-east.js'
 
@@ -131,9 +132,11 @@ function highVault({kit,put,m,box,layout,cube,plane}){
   }),.019,5,24)
   for(const [index,j] of arches.entries()){
     const z=Z(j),span=(arches[index+1]-j)*bay
+    // Only the real crossing has to support the distant lantern after the other bays fade.
+    const crossing=Math.abs(z-lanternZ)<25
     put(rib,m.edge,0,112,z,1,1,1,pearl,0,0,0,257)
     if(span){
-      put(web,m.stone,0,112,z-span/2,1,1,span/2,ash,0,0,0,257)
+      put(web,m.stone,0,112,z-span/2,1,1,span/2,ash,0,0,0,crossing?1100:257)
       for(const s of sides){
         const len=Math.hypot(19,span/2)
         put(diagonal,m.edge,0,112,z-span/2,len,1,len,pearl,s*Math.atan2(span/2,19),0,0,235)
@@ -144,7 +147,7 @@ function highVault({kit,put,m,box,layout,cube,plane}){
       const x=s*19,r=-s*quarter
       const foot=j>=32.5?85.12:j>=19.5?choir:street
       // No pier crosses the south window walk or the choir stair.
-      put(kit.clusteredPier,m.edge,x,foot,z,1.73,112-foot,1.73,pearl,r,0,0,246)
+      put(kit.clusteredPier,m.edge,x,foot,z,1.73,112-foot,1.73,pearl,r,0,0,crossing?1100:246)
       for(const y of [foot,46,56,74,110]){
         if(y<foot)continue
         put(kit.abacus,m.edge,x,y,z,2.2,1.74,2.2,ash,r,0,0,185)
@@ -187,7 +190,7 @@ function highVault({kit,put,m,box,layout,cube,plane}){
         q(kit.trefoil,m.glow,0,21,.24,4.73,16.2,.06,candle)
         continue
       }
-      layer(cube,m.stone,106,-1.49,span,60,1.28,slate)
+      layer(cube,m.stone,106,-1.49,span,60,1.28,slate,crossing?1100:257)
       const count=span>17?2:1
       for(let k=0;k<count;k++){
         const p=(g,mat,offset,d,c)=>put(g,mat,x-s*offset,78.6,depth+(k-(count-1)/2)*span/count,
@@ -207,7 +210,7 @@ function highVault({kit,put,m,box,layout,cube,plane}){
         q(kit.pinnacle,m.edge,-span*.5/count,52.6,.26,1.36,10,1.36,ash,0,0,0,194)
       }
       // A low gallery roof, below the south rose walk.
-      if(j<26.5)box(s*34.13,75.52,depth,30.61,1.31,span+.12,m.stone,ash,0,249)
+      if(j<26.5)box(s*34.13,75.52,depth,30.61,1.31,span+.12,m.stone,ash,0,crossing?1100:249)
     }
   }
 }
@@ -641,6 +644,13 @@ export function buildNave(parts){
       put(kit.garnet,m.glow,x,72.95+k*8.96,z+.26,.36,1.6,.37,candle,0,0,0,123)
     }
   }
+  // The inner bell and the crossing vault stay hollow. The open seat begins at
+  // the vault crown (134 m), reaches the 152 m course, and bears on the side walls.
+  const seat=new T.CylinderGeometry(30,18.8,18.4,8,1,true).rotateY(PI/8)
+  put(seat,m.stone,0,143,lanternZ,1,1,1,slate,0,0,0,1100)
+  for(const side of sides)
+    put(cube,m.edge,side*10,140,lanternZ,Math.hypot(20,10),.92,40,slate,0,0,-side*Math.atan2(10,20),1100)
+  chapelStonework(parts).lantern(true)
   highVault(parts)
   roseWindow(parts)
   screen(parts)

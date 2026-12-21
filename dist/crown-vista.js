@@ -45,6 +45,8 @@ export function buildVista(parts){
     if(x< -540||x>732||y< -8&&Math.max(w,d)<30)return
     // The foot of the survey is visible from the top parapet. Extend it beyond the far plane.
     if(y<0&&w>1600&&d>1600)return parts.put(g,valley,x,y,z,6000,h,6000,c,r,rx,rz,1960)
+    // This landmark is already a reduced mesh with world-sized vertices (unit instance scale).
+    if(g.userData.calyxPart)return parts.put(g,mat===m.glow?mat:distantStone,x,y,z,w,h,d,c,r,rx,rz,1960)
     const size=Math.max(w,h,d)
     // Keep the eastern eaves and their masonry together. At this scale
     // omitting the footing leaves turrets suspended above the mist.

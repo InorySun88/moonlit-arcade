@@ -1,5 +1,5 @@
 // node bench-room-crossing.mjs BASE_REF [pairs=2]. CPU per adjacent-cell crossing,
-// not a rendered frame. Uses the shipped walk, journey, field readbacks and v4 save.
+// not a rendered frame. Uses the shipped walk, journey, field readbacks and v5 save.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
@@ -15,7 +15,7 @@ if(!variant){
   const results={base:[],head:[]}
   for(let i=0;i<+pairs;i++)for(const v of i%2?['head','base']:['base','head']){
     const res=JSON.parse(execFileSync(process.execPath,[self,ref,pairs,v],{cwd:root,encoding:'utf8'}))
-    if(results.base.length)assert.deepEqual(res.trace,results.base[0].trace,'movement, doors, edited grids, or v4 save/reload changed')
+    if(results.base.length)assert.deepEqual(res.trace,results.base[0].trace,'movement, doors, edited grids, or v5 save/reload changed')
     results[v].push(res)
   }
   for(const [i,[label]] of results.base[0].times.entries()){
@@ -23,7 +23,7 @@ if(!variant){
     console.log(label,'bare walk+enter',get('base',1),'->',get('head',1),'us;',
       'walk+field queries',get('base',2),'->',get('head',2),'us')
   }
-  console.log('identical v4 envelope, loaded state, paths and edited grids:',results.base[0].trace)
+  console.log('identical v5 envelope, loaded state, paths and edited grids:',results.base[0].trace)
 }else{
   assert(['base','head'].includes(variant))
   Date.now=()=>1760000000000 // deterministic checkpoint clock; explicitly flush the coalesced save below
@@ -100,7 +100,7 @@ if(!variant){
     track([p,j.state.zone,j.state.node,j.record().position,mem[slot]])
   }
   const saved=JSON.parse(mem[slot]),resumed=make()
-  assert.equal(slot,'eclipse.moonlit.rpg.v4');assert(resumed.saved&&!resumed.incompatible&&!resumed.awakening)
+  assert.equal(slot,'eclipse.moonlit.rpg.v5');assert(resumed.saved&&!resumed.incompatible&&!resumed.awakening)
   assert.deepEqual(resumed.place,saved.place);assert.equal(resumed.state.node,saved.state.node)
   assert.equal(resumed.area(resumed.state.zone).at(saved.place.x,saved.place.z,saved.place.y).cell,resumed.record().position)
   track([j.state,resumed.state,resumed.place]);console.log(JSON.stringify({times,trace:trace.digest('hex')}))

@@ -1,0 +1,137 @@
+// node check-fujino-guidance.mjs [--browser]
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {buildMap} from './dist/area.js'
+import {crossed,fujinoPost,wallDirections,wallTarget} from './dist/outer-wall-plan.js'
+import {loadTestRules} from './load-test-rules.mjs'
+import {beginWalk} from './check-wall.mjs'
+import {altarPages,altarPageIndex} from './dist/altar-story.js'
+import {Group} from './dist/vendor/three.js'
+import {juzo} from './dist/juzo.js'
+
+const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
+loadTestRules(read)
+const {createJourney,saveSlot}=await import('./dist/rpg.js')
+const {fujinoAdvice}=await import('./dist/awakening.js')
+const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
+const en=(en,zh)=>en,zh=(en,zh)=>zh,point=t=>({x:t.x,y:t.h,z:t.z})
+// Build a real post-breach save: walk the live edges and let the campaign
+// award the guard receipt, finish Fujino's dialogue and open the wall on impact.
+function approachWinePostern(j){
+  const {map,state:s}=j,w=map.curtain,p={...beginWalk(j)}
+  let time=0
+  j.enter(p,0)
+  function reach(goal){
+    const way=wallDirections(map,goal)
+    let at=map.at(p.x,p.z,p.y)
+    assert(way.has(at),'no open route from '+at.id+' to '+goal.id)
+    while(at!==goal){
+      const next=way.get(at).to
+      if(at.drop===next){
+        assert.equal(j.interact().drop,next);Object.assign(p,point(next));assert(j.enter(p,0).ok)
+      }else{
+        // Stop at the actual collision/guard boundary; a fixed encounter can
+        // hold the player here until contact resolves. Never jump to the next tile.
+        for(let frame=0;Math.hypot(next.x-p.x,next.z-p.z)>.01;frame++){
+          assert(frame<300,'blocked walking from '+at.id+' to '+next.id)
+          const x=p.x,z=p.z,dx=next.x-x,dz=next.z-z,f=Math.min(1,.12/Math.hypot(dx,dz))
+          map.walk(p,dx*f,dz*f,.29,j.guardBoundary);j.enter(p,0)
+          if(!s.battle)j.walkRisk(p,0,Math.hypot(p.x-x,p.z-z))
+          if(!s.battle)j.fieldContact(p,0,time)
+          time+=.05
+          if(s.battle){
+            for(let turn=0;s.battle&&turn<180;turn++)assert(j.dispatch({type:'auto'}).ok)
+            assert.equal(j.receipt?.outcome,'win','encounter in '+s.node);j.leave();j.enter(p,0)
+          }
+        }
+      }
+      at=map.at(p.x,p.z,p.y);assert.equal(at,next)
+    }
+  }
+  function story(){
+    for(let n=0;s.altarPromise&&!j.waitingPrayer;n++){
+      assert(n<altarPages.length);assert(j.altarPage(altarPages[altarPageIndex(s.altarPromise.page)].step,1))
+    }
+  }
+  reach(map.zones.get(1).cells.find(t=>t.cell===1));story();assert(j.waitingPrayer)
+  reach(map.zones.get(0).cells[0]);assert.equal(j.interact().blessing?.crystals,2);story()
+  assert(s.worldState.flags.fujino_companion)
+  reach(w.breach.trigger);assert.equal(j.interact().talk,'listen')
+  reach(w.winch.trigger);assert(j.interact().cut&&w.winch.open)
+  reach(w.outer.back);assert(j.clearedBoss(map.zones.get(5).bossTile))
+  assert.equal(j.interact().talk,'gate');assert(j.finishBarracks('gate'))
+  const risk=structuredClone(s.roomExploration.fieldRisk)
+  reach(w.breach.trigger);assert.deepEqual(s.roomExploration.fieldRisk,risk,'safe return to Juzo')
+  assert.equal(j.interact().talk,'breach')
+  const cues=[],shot=juzo(new Group(),w.breach).volley(j,cue=>cues.push(cue),true)
+  for(let tick=1;tick<=661;tick++){
+    const ended=shot(.01)
+    if(tick===431)assert(!w.breach.open,'the wall is solid before impact')
+    if(tick===434)assert(w.breach.open,'impact opened the wall')
+    if(tick===661)assert(ended,'the cutscene ended before the walk continues')
+  }
+  assert.deepEqual(cues,['release','critical'])
+  reach(w.breach.edge.other);reach(w.jump.to);reach(w.postern.trigger)
+}
+function checkRoute(mode){
+  const saved=new Map(),key=saveSlot(mode),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
+  const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
+  const j=load(),{map,state:s}=j,w=map.curtain,gate=w.outer.back,a=j.area(1),entry=a.ports.find(p=>p.room===68)
+  const visit=t=>assert(j.enter(point(t),0)?.ok)
+  const back=()=>assert(j.travel(0,point(gate),0).ok)
+  const cross=(port,to)=>{assert(j.passage()===port,'outbound passage');assert(j.travel(port.to,point(to.cell),to.yaw+Math.PI).ok);assert(j.passage()===to,'matching return passage')}
+  const sign=(trip,reCN,reEN)=>{assert.match(fujinoAdvice(zh,trip)[1],reCN);assert.match(fujinoAdvice(en,trip)[1],reEN)}
+  j.begin()
+  // A pristine chapel Continue also exercises the other NPC location in the browser.
+  const chapel=saved.get(key)
+  approachWinePostern(j)
+  if(mode==='challenge'){
+    assert(!j.interact().ok&&!w.postern.open&&!j.passage())
+    assert.match(j.travelReason(1,point(entry.cell)),/绯月/)
+    // Stage the final hit only. The real victory/receipt must unlock the passage;
+    // never inject a chapter-clear flag to make the route possible.
+    visit(map.zones.get(43).bossTile);assert(j.interact().ok&&s.battle)
+    for(const e of s.battle.enemies)e.hp=1
+    s.battle.hp=1
+    for(let i=0;s.battle&&i<24;i++)assert(j.dispatch({type:'auto'}).ok)
+    assert.equal(j.receipt?.outcome,'win');j.leave();assert(s.chapterOneCleared)
+    visit(w.postern.trigger)
+  }
+  assert(j.interact().ok&&w.postern.open)
+  const door=map.ports.find(p=>p.cell===w.postern.trigger)
+  cross(door,entry)
+  assert.equal(s.node,68);assert(s.roomExploration.outerWall&crossed)
+  // Under the bridge, the freight stairs reach Bridle Court; its southern
+  // exit leads through Washing Spring and Eagle Passage without a shield gate.
+  const bridle=a.zones.get(70).center,rider=a.zones.get(44).center
+  assert(wallDirections(a,bridle).has(entry.cell))
+  const path=wallDirections(a,rider),rooms=[]
+  for(let t=bridle;t;t=path.get(t)?.to)if(rooms.at(-1)!==t.id)rooms.push(t.id)
+  assert.deepEqual(rooms,[70,53,38,44]);assert(bridle.z<rider.z)
+  cross(entry,door);assert.equal(s.node,534)
+  back();assert(fujinoPost(map,s)===gate,'Fujino at the visited outer gate');assert(!w.gate.open&&!w.clock.open&&!s.bosses['1:44'])
+  function secret(trip){
+    const {map:m,state}=trip,at=fujinoPost(m,state),goal=m.curtain.postern.trigger
+    assert.equal(at.id,5);assert(wallTarget(m,state,at)===goal,'compass should lead back to the open wine postern');assert(wallDirections(m,goal).has(at))
+    sign(trip,/运酒暗门.*系缰中庭.*南/,/postern.*Bridle Court.*south/i)
+  }
+  const raw=saved.get(key);secret(j);assert.equal(saved.get(key),raw)
+  const resumed=load();assert(resumed.saved);resumed.begin();secret(resumed)
+  // Unbarring the front gate from the Avenue does not unlock the astrologers'
+  // front door. It is usable from its own landing, not from Fujino's post.
+  visit(w.postern.trigger);cross(door,entry)
+  const front=a.ports.find(p=>p.room===0&&p.to===0);visit(front.cell);assert(j.interact().ok&&w.gate.open)
+  cross(front,map.ports.find(p=>p.cell===w.gate.trigger))
+  assert(wallTarget(map,s,w.gate.trigger)===w.gate.trigger,'front entrance is usable from its landing');back();secret(j)
+  visit(w.clock.trigger);assert(j.interact().ok&&w.clock.open);back()
+  assert(wallDirections(map,w.gate.trigger).has(gate));assert(wallTarget(map,s,gate)===w.gate.trigger,'front entrance is now reachable from Fujino')
+  sign(j,/西营或东院.*往北/,/west camp or east court.*north/i)
+  const before=saved.get(key)
+  // Advice after the Rider's defeat still points to the chapel, not back to the boss.
+  sign({...j,state:{...s,bosses:{...s.bosses,'1:44':true}}},/礼拜堂/,/Chapel Doors/i)
+  assert.equal(saved.get(key),before)
+  return {mode,key,gate:raw,chapel}
+}
+const cases=['all-cards','challenge'].map(checkRoute)
+console.log('Fujino: both modes, paired wine postern, south to the Rider, reachable front gate, Continue and chapter lock passed.')
+if(process.argv.includes('--browser'))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases)

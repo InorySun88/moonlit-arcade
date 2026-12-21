@@ -25,6 +25,15 @@ const grab=stage=>{
   const saved=JSON.parse(storage.getItem(slot))
   // Check the district revisions separately. Everything else in these
   // 01 saves must match the original byte for byte.
+  if(j.map.curtain.winch){
+    assert.equal(saved.wallRevision,3)
+    saved.wallRevision=2
+  }
+  if(slot==='eclipse.moonlit.rpg.v5')for(const at of [saved.state,saved.state.checkpoint]){
+    assert.equal(at.storySaveVersion,12)
+    assert.equal(at.worldState.flags.awakening_read,true)
+    at.storySaveVersion=11
+  }
   if(j.area(2).chapel?.mirrors){
     assert.equal(saved.chapelRevision,1)
     delete saved.chapelRevision

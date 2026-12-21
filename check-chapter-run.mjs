@@ -160,8 +160,12 @@ function campaign(seed,kind,route){
     reach(g.trigger)
     if(!stopped)assert(j.interact().cut&&g.open,g.name)
   }
+  unlock(w.winch)
   if(!stopped)reach(w.outer.back)
+  if(!stopped)assert(j.interact().talk==='gate'&&j.finishBarracks('gate'))
   if(kind==='completion'&&!stopped)reach(tile(5,7))
+  if(!stopped)reach(w.breach.trigger)
+  if(!stopped)assert(j.interact().talk==='breach'&&j.finishBarracks('breach'))
   if(indexes.includes(2)){
     unlock(w.royal)
     unlock(w.outer)

@@ -102,16 +102,18 @@ export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
   let tab='gear',chosen,filter='',confirm='',page='draw'
+  let allRows
+  const forgetRows=()=>{allRows=null}
   const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{menu.close();train(family,draft)},rules)
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'
-    function gear(){
+  function gear(rows){
     const slots=Object.entries(G.SLOT_NAMES).map(([key,name])=>{
       const g=equipment(s,key)
       return action('slot '+key,gem(key,g)+'<span>'+name+'<b>'+(g?title(g):'未穿戴')+'</b></span>',filter===key?'picked':'')
     }).join('')
-    const inventory=s.items.filter(g=>!filter||g.slot===filter)
-    const list=inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':'Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
-    return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+'</div><div class="gearList scroll">'+(list||'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
+    const inventory=rows||s.items.filter(g=>!filter||g.slot===filter)
+    const list=rows?'':inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':'Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
+    return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+'</div><div class="gearList scroll">'+(inventory.length?list:'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
   }
   function gearDetails(){
     const g=s.items.find(g=>g.uid===chosen)
@@ -256,17 +258,42 @@ export function createSatchel(trip,refresh,train){
       '<p>巡逻首领 '+all.filter(d=>d.fieldBoss&&s.bestiary[d.id]?.kills).length+' / '+all.filter(d=>d.fieldBoss).length+'　领主 '+Object.keys(s.bosses).length+' / 9　魂卡 '+G.forms.souls.filter(id=>s.souls.red[id]).length+' / 9</p>'+
       entries+'<details><summary>旅途日志</summary><ol>'+history+'</ol></details></div>'
   }
-  function render(message=''){
+  function filterGear(slot){
+    // An open field menu pauses the game. Only share rows across read-only
+    // filter/view commands; edits, tab changes, and reopening render afresh.
+    if(!filter&&!allRows){
+      allRows=new Map(Array.from(menu.querySelectorAll('.gearList button'),b=>[b.dataset.do.slice(5),b]))
+      menu.addEventListener('close',forgetRows,{once:true})
+    }
+    filter=slot
+    if(slot)chosen=s.equipment[slot]||s.items.find(g=>g.slot===slot)?.uid
+    else chosen??=s.items[0]?.uid
+    if(!allRows||allRows.size!==s.items.length)return render()
+    const rows=[]
+    for(const g of s.items){
+      if(filter&&g.slot!==filter)continue
+      const b=allRows.get(g.uid)
+      if(!b)return render()
+      const cls=(g.uid===chosen?'picked ':'')+(g.quality??'')
+      if(b.className!==cls)b.className=cls
+      rows.push(b)
+    }
+    render('',rows)
+  }
+  function render(message='',rows){
+    if(!rows)forgetRows()
     const list={gear:'装备',deck:'牌组',bag:'道具与契约',journal:'记录'}
     const editing=tab==='deck'&&!s.battle
     menu.classList.toggle('editing',editing)
-    const y=menu.querySelector('.scroll')?.scrollTop||0
+    const old=menu.querySelector('.scroll'),y=old?.scrollTop||0
+    if(rows)old.replaceChildren() // detached rows must not retain the outgoing dialog subtree
     const tabs=s.battle?'':Object.entries(list).map(([k,v])=>action('tab '+k,v,k===tab?'picked':'')).join('')
     menu.innerHTML='<div class="strip tabs"><span>'+(s.battle?'牌库':'银绫')+'</span>'+tabs+action('close','关闭 ×','exit')+'</div>'+
-      (editing?'<div id="deckEditor"></div>':(s.battle?reserve():wallet()+(tab==='bag'?locker():tab==='journal'?journal():gear()))+'<div role="status" id="feedback"></div>')
+      (editing?'<div id="deckEditor"></div>':(s.battle?reserve():wallet()+(tab==='bag'?locker():tab==='journal'?journal():gear(rows)))+'<div role="status" id="feedback"></div>')
     if(editing)return editDeck(menu.querySelector('#deckEditor'))
     menu.querySelector('#feedback').textContent=message
     const sc=menu.querySelector('.scroll')
+    if(rows?.length)sc.append(...rows)
     if(sc)sc.scrollTop=y
   }
   menu.onclick=e=>command(e.target.closest('button'))
@@ -280,8 +307,7 @@ export function createSatchel(trip,refresh,train){
     if(type==='portrait')return portrait(id,card)
     if(type==='tab')tab=id
     if(type==='page')page=id
-    if(type==='slot'){filter=id;chosen=s.equipment[id]||s.items.find(g=>g.slot===id)?.uid}
-    if(type==='all'){filter='';chosen??=s.items[0]?.uid}
+    if(type==='slot'||type==='all')return filterGear(type==='slot'?id:'')
     if(type==='view'){
       // Inspecting changes only the selection and details, never the inventory.
       chosen=id

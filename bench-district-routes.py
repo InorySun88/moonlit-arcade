@@ -104,7 +104,7 @@ with sync_playwright() as pw:
     print(which,reg,room,row['pixels'][:12],row['visible'],row['room'],flush=True);rows.append(row)
    report[which]=rows
    p.locator('#leaveTour').dispatch_event('click');p.locator('#play').dispatch_event('click');p.locator('#awakening[open] .skip').dispatch_event('click')
-   assert p.evaluate("()=>Object.keys(localStorage).some(k=>k.includes('rpg.v4'))")
+   assert p.evaluate("()=>Object.keys(localStorage).some(k=>k.startsWith('eclipse.moonlit.rpg.v'))")
    a,b=p.evaluate('()=>probeMove()');assert a!=b,(a,b)
    if which=='head':
     # Derive a valid destination from live geometry; retain the true birth checkpoint in 01.
@@ -195,12 +195,12 @@ with sync_playwright() as pw:
    assert not events,events
    p.evaluate('()=>releaseGPU()');ctx.close()
   # The old slot must still show the existing title guard; no migration/write.
-  ctx=setupctx(browser);seedslot(ctx,'eclipse.moonlit.rpg.v3','old-slot-sentinel')
+  ctx=setupctx(browser);seedslot(ctx,'eclipse.moonlit.rpg.v4','old-slot-sentinel')
   p=ctx.new_page();p.goto(base+'/head/',wait_until='domcontentloaded');ready(p)
   assert '不兼容' in p.locator('#campaignModeDetail').text_content()
   assert p.locator('#play span').last.text_content()=='开始新游戏'
-  assert p.evaluate("()=>localStorage.getItem('eclipse.moonlit.rpg.v3')==='old-slot-sentinel' && localStorage.getItem('eclipse.moonlit.rpg.v4')===null")
-  print('legacy save notice retained; old slot untouched and no v4 written',flush=True)
+  assert p.evaluate("()=>localStorage.getItem('eclipse.moonlit.rpg.v4')==='old-slot-sentinel' && localStorage.getItem('eclipse.moonlit.rpg.v5')===null")
+  print('legacy save notice retained; old slot untouched and no v5 written',flush=True)
   p.evaluate('()=>releaseGPU()');ctx.close()
   assert not {n for n in asset_errors if n.endswith(('.js','.json','.webp','.jpg','.bin','.woff2'))},asset_errors
   assert report['base']==report['head'],json.dumps([(i,a,b) for i,(a,b) in enumerate(zip(report['base'],report['head'])) if a!=b])[:800]

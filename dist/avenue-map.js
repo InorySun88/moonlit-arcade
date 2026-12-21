@@ -132,7 +132,13 @@ export function mainRoad(area){
   if(!area.curtain&&!area.avenuePlan)return
   const tree=wallDirections(area,area.curtain?.gate.trigger||area.zones.get(43).center,!area.curtain||area.curtain.clock.open)
   const road=new Set()
-  if(area.curtain&&!area.curtain.outer.open)road.add(area.curtain.outer.back.id)
+  if(area.curtain&&!area.curtain.breach.open){
+    const {breach,winch,outer}=area.curtain
+    for(const [from,to] of [[breach.trigger,winch.trigger],[winch.trigger,outer.back]]){
+      const leg=wallDirections(area,to,false)
+      for(let t=from;t;t=leg.get(t)?.to)road.add(t.id)
+    }
+  }
   for(let t=area.zones.get(0).cells[0];t;t=tree.get(t)?.to)road.add(t.id)
   return road
 }

@@ -404,7 +404,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const potionWhy=overheated(b)?heatLock:b.potionUsed?'本回合已用药':s.potions<=0?'没有回复药':s.hp>=s.maxhp?'生命已满':''
     $('remedies').innerHTML=button('potion','回复药 <b>× '+s.potions+'</b>','',potionWhy)+
       button('draw','牌库 '+b.draw.length+'<span> · 墓地 '+b.discard.length+'</span>')+button('details','战况')+
-      ['charm','steal'].filter(id=>!G.skillReason(s,id)?.includes('解锁')).map(id=>button(id,id==='charm'?'魅惑':'偷盗','',G.skillReason(s,id))).join('')+
+      (s.permanent.stealUnlocked?button('steal','偷盗','',G.skillReason(s,'steal')):'')+
       [...new Set(s.extraDeck)].map(id=>button('bossCard '+id,html(G.definition(s,id)?.name),'',G.extraReason(s,id))).join('')+
       (b.summon?button('dismissSummon','解除召唤','',G.dismissReason(s)):'')
   }

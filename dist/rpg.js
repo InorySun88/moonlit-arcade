@@ -325,7 +325,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       restoreGates(s)
       map=area(s.zone)
       W.reconcile(s)
-      place=data.place;checkpoint=data.checkpoint;receipt=data.receipt
+      place=data.place;checkpoint=data.checkpoint;receipt=G.cleanRewardReceipt(data.receipt)
       if(!s.battle&&!s.gameOver&&!win(s))settle()
       already=true
       return true

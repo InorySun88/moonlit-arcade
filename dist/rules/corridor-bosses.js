@@ -204,7 +204,7 @@ function appoint(id,design,cards,trial=-1){
   if(!monsters[id]){
     const template=monsters['mob_'+zone+'_'+slot%3]
     const {kind,weakness,resist,pattern,drops,victoryRewards}=template
-    monsters[id]={id,zone,kind,weakness,resist,pattern,drops,victoryRewards,stealRewards:[{id:'green_common',amount:1}]}
+    monsters[id]={id,zone,kind,weakness,resist,pattern,drops,victoryRewards,stealRewards:[]}
     G.MONSTERS[id]={family:G.MONSTERS[template.id].family}
   }
   const d=monsters[id],prior=d.name

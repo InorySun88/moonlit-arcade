@@ -69,34 +69,9 @@ for(const k of keys){
 }
 catalog.progression.acquisition.masteryThresholds=[12,25,45]
 
-function requirement(s,id){
-  const t=gear[id]
-  if(!t||t.icon==null)return '图样不存在'
-  if(G.chapterOne?.weaponAllowed(s,t)===false)return '外墙仅限太刀'
-  if(s.battle||s.gameOver||!s.safe)return '在入口或篝火锻造'
-  if(firstLoot[id]&&!Object.keys(s.bosses).some(k=>k.startsWith('0:')&&s.bosses[k]))return firstLoot[id]+' · 绯月首胜后可重铸'
-  if(!s.zone&&t.weaponType!=='刀')return '前往第二区及以后锻造'
-  const familyZone=catalog.arsenal.route.indexOf(t.weaponType)
-  if(!s.weaponTypesOwned.includes(t.weaponType)&&!visited(s,familyZone))return '先探索第'+(familyZone+1)+'区'
-  if(!visited(s,t.minTier))return '先探索第'+(t.minTier+1)+'区'
-  if(s.items.length>=G.gearCapacity)return '装备已满'
-  if(s.gold<t.price)return '金币不足'
-  return ''
-}
-const visited=(s,z)=>z===0||Object.keys(s.visited).some(key=>key.startsWith(z+':')&&s.visited[key])
-function forge(s,id){
-  const reason=requirement(s,id)
-  if(reason)return {ok:false,reason}
-  const t=gear[id],tier=t.minTier
-  const g=G.makeGear(s,tier,'weapon','common',t.weaponType,t.id)
-  if(!g)return {ok:false,reason:'图样不可用'}
-  s.gold-=t.price
-  G.giveGear(s,g)
-  return {ok:true}
-}
 function vault(zone,index){
   if(zone===8)return gear[index===8?'solo_katana_15':'eclipse_weapon_'+keys[index]]
   const k=keys.find(k=>catalog.arsenal.groups[k]?.[0]===catalog.arsenal.route[zone])
   return gear[collection[k][zone*2+1-index]]
 }
-G.relics={collection,sources,forge,requirement,vault}
+G.relics={collection,sources,vault}

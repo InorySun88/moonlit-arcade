@@ -4,7 +4,7 @@ import {createDeckEditor} from './deck-editor.js'
 import {relicArt} from './relic-art.js'
 import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
-import {families,keys,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate} from './combos.js'
+import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate} from './combos.js'
 const bossRole=id=>id==='secret_0_3'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
 export const likeness=id=>'./portraits/'+encodeURIComponent(id)+'.webp'
 export function showDesign(id){
@@ -102,31 +102,17 @@ const stats=g=>Object.entries(G.gearStats(g)).filter(([,n])=>n).map(([k,n])=>sta
 export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
-  let smith,tab='gear',chosen,filter='',confirm='',page='draw'
+  let tab='gear',chosen,filter='',confirm='',page='draw'
   const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{menu.close();train(family,draft)},rules)
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'
-  function forge(){
-    const ids=G.relics.collection[smith],owned=new Set(s.items.filter(g=>!g.loan).map(g=>g.templateId))
-    const types=keys.map(k=>action('smith '+k,families[k],smith===k?'picked':'')).join('')
-    const list=ids.map(id=>{
-      const t=catalog.equipment[id],why=G.relics.requirement(s,id)
-      const g=G.makeGear({nextItemId:0},t.minTier,'weapon','common',t.weaponType,t.id)
-      const m=G.equipmentMasteryInfo(s,g)
-      const label=action('forge '+id,'锻造 '+t.price+' G','accent',why)
-      return '<article>'+gem('weapon',g)+'<div><strong>'+html(g.name)+'</strong> <small>Lv.'+g.levelRequired+(owned.has(id)?'　持有':'')+'</small><p>'+
-        stats(g)+'</p><div class="lessons">'+masteryLine(m)+'</div></div><aside>'+label+'<small>'+html(why)+'</small></aside></article>'
-    }).join('')
-    return '<div class="strip smith">'+action('back','‹ 装备')+types+'</div><div class="scroll forge">'+list+'</div>'
-  }
-  function gear(){
-    if(smith)return forge()
+    function gear(){
     const slots=Object.entries(G.SLOT_NAMES).map(([key,name])=>{
       const g=equipment(s,key)
       return action('slot '+key,gem(key,g)+'<span>'+name+'<b>'+(g?title(g):'未穿戴')+'</b></span>',filter===key?'picked':'')
     }).join('')
     const inventory=s.items.filter(g=>!filter||g.slot===filter)
     const list=inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':'Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
-    return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+action('smith '+G.arsenal.equipped(s),'武器锻造','accent')+'</div><div class="gearList scroll">'+(list||'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
+    return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+'</div><div class="gearList scroll">'+(list||'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
   }
   function gearDetails(){
     const g=s.items.find(g=>g.uid===chosen)
@@ -247,7 +233,7 @@ export function createSatchel(trip,refresh,train){
       if(!m?.shop?.length)return ''
       return '<h3>'+html(m.name)+'　碎片 '+n+'</h3><div class="strip">'+m.shop.map(item=>action('exchange '+boss+' '+item.id,html(item.name)+' × '+item.amount+'　·　'+item.cost+' 碎片')).join('')+'</div>'
     }).join('')
-    const skills=Object.entries(s.skillGrowth).filter(([id])=>s.permanent[id+'Unlocked']).map(([id,p])=>action('upgradeSkill '+id,(id==='charm'?'魅惑':'偷盗')+' Lv. '+p.level+' · 强化')).join('')
+    const skills=s.permanent.stealUnlocked?action('upgradeSkill steal','偷盗 Lv. '+s.skillGrowth.steal.level+' · 强化'):''
     return '<div class="scroll locker">'+items+'<p>'+html(resources.join(' · '))+'</p><h3>额外牌组 '+s.extraDeck.length+' / 10</h3>'+(bosses||'<p>击败领主后，可在这里编入获得的契约。</p>')+'<div class="strip">'+skills+'</div>'+exchange+bonus.join('')+'</div>'
   }
   function journal(){
@@ -289,7 +275,7 @@ export function createSatchel(trip,refresh,train){
     confirm=''
     if(type==='close')return menu.close()
     if(type==='portrait')return portrait(id,card)
-    if(type==='tab'){smith=null;tab=id}
+    if(type==='tab')tab=id
     if(type==='page')page=id
     if(type==='slot'){filter=id;chosen=s.equipment[id]||s.items.find(g=>g.slot===id)?.uid}
     if(type==='all'){filter='';chosen??=s.items[0]?.uid}
@@ -310,9 +296,6 @@ export function createSatchel(trip,refresh,train){
       if(restartTab){menu.focus({preventScroll:true});menu.blur()}
       return
     }
-    if(type==='smith')smith=id
-    if(type==='back')smith=null
-    if(type==='forge')edit={type,id}
     if(type==='break')confirm=id
     if(['extra','less'].includes(type))edit={type:'extraDeck',id,delta:type==='extra'?1:-1}
     if(['summonMore','summonLess'].includes(type))edit={type:'summonDeck',bossId:id,id:card,delta:type==='summonMore'?1:-1}
@@ -323,17 +306,15 @@ export function createSatchel(trip,refresh,train){
       const result=trip.dispatch(edit)
       msg=result.ok?'已更新':result.reason
       if(result.ok){
-        if(type==='forge'){filter='weapon';chosen=s.items.at(-1).uid;msg='获得 '+s.items.at(-1).name;smith=null}
         if(type==='salvage')chosen=s.items.find(g=>!filter||g.slot===filter)?.uid
         refresh()
       }
     }
     render(msg)
-    if(type==='smith')menu.querySelector('.scroll').scrollTop=0
   }
   return function open(name='gear'){
     if(menu.open)return
-    smith=null;tab=name;page=name;filter='';confirm=''
+    tab=name;page=name;filter='';confirm=''
     chosen=s.equipment.weapon||s.items[0]?.uid
     menu.replaceChildren();render()
     menu.showModal()

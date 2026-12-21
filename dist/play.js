@@ -110,7 +110,15 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     $('numbers').replaceChildren()
     begin()
   }
-  function fieldUI(){
+  // Touch may not set :active until after a short hold. A walk refresh must
+  // still replace the pressed button, just as it did before this fast path.
+  const fieldPresses=new Set()
+  field.addEventListener('pointerdown',e=>fieldPresses.add(e.pointerId),true)
+  for(const event of ['pointerup','pointercancel']){
+    window.addEventListener(event,e=>fieldPresses.delete(e.pointerId),true)
+  }
+  window.addEventListener('blur',()=>fieldPresses.clear())
+  function fieldUI(fromWalk=false){
     if(!trip.active)return
     const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip
     const r=trip.current(),lord=isLord(r)
@@ -200,7 +208,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     const openingGuide=trip.waitingPrayer?translate('Return along the carpet to the white-winged statue and choose Pray · Save.','沿红毯返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
     const gear=equipment(s,'weapon'),risk=trip.risk
     const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
-    field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
+    const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'<small class="fieldRisk" data-risk="'+risk+'">'+
       translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
       '<div class="fieldControls"><div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
@@ -210,6 +218,10 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
       (sight?button('pass',hintKey('G',sight.label),'prompt passage'+(prompt?' second':'')):'')+
       (gate?button('pass',hintKey(prompt?'G':'E','前往'+gate.name),'prompt passage'+(prompt?' second':'')):'')+
       (prompt?button('interact',hintKey('E',prompt)+(lord?' <em>Lv. '+(G.court.areaLevel(s,s.zone)+(r.type==='主Boss'?6:9))+'</em>':''),'prompt'+(lord?' boss':'')):'')
+    // Compare the live markup, not a cache: the boss ticker and other
+    // scene/UI updates may have changed this subtree since the last walk.
+    if(fromWalk!==true||lord||fieldPresses.size||field.matches(':focus-within, :active')||
+      field.querySelector('.prompt')||field.innerHTML!==markup)field.innerHTML=markup
     field.title=gear?gear.name+' · '+(trip.tower?trip.map.area.tower:r.name.split(' · ').at(-1)+' '+n):''
   }
   function walk(player,yaw,metres=0){
@@ -220,7 +232,7 @@ export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,vi
     if(change&&!change.ok)hint(change.reason)
     if(change?.items?.length)hint('获得 '+change.items.map(g=>g.name).join(' · '))
     if(s.battle||trip.receipt||s.gameOver)return begin()
-    fieldUI()
+    fieldUI(true)
   }
   function interact(){
     const res=trip.interact()

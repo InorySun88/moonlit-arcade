@@ -27,7 +27,7 @@ export const crossed=1024
 export const birth={x:-4*7.6,y:-8.96,z:-38*7.6,yaw:0}
 
 // The scene and the atlas follow the same visit, including checkpoint restores.
-export const fujinoPost=(map,state)=>state.visited['0:5']?map.curtain.outer.back:map.zones.get(0).cells[0]
+export const fujinoPost=(map,state)=>(state.visited['0:5']||state.worldState?.flags?.fujino_companion)?map.curtain.outer.back:map.zones.get(0).cells[0]
 
 export function wallTarget(map,state,tile){
   const w=map.curtain,throne=map.zones.get(43),seen=state.visited

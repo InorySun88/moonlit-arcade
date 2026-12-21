@@ -11,7 +11,7 @@ import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps,reflectionBounds} from './yinling.js'
-import {framePrayer,prayerLight} from './votive.js'
+import {votiveAt,framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
 import {birth,wallViews,wallDirections,wallLookout,wallAim,wallTarget,fujinoPost} from './outer-wall-plan.js'
@@ -259,6 +259,7 @@ async function boot(){
     if(map!==trip.map||yaw!==saved.yaw||!player.equals(saved))reset(saved)
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
+    else conversation.altar()
   }
   const active=k=>held.has(k)?1:0
   function hint(text,duration=1900){
@@ -389,6 +390,17 @@ async function boot(){
   }
   function guide(){
     if(trail&&trail.map!==map)trail=null
+    // Arriving is not praying: hold this goal on the shrine tile and restore
+    // its arrow if the player steps away, even across a saved Continue.
+    const praying=map===origin&&view==='walk'&&!tour&&!!trip.waitingPrayer
+    if(praying){
+      const target=origin.zones.get(0).cells[0]
+      if(!trail?.prayer)trail={map,target,prayer:true}
+    }else if(trail?.prayer)trail=null
+    if(direction.disabled!==praying){
+      direction.disabled=praying
+      direction.lastChild.nodeValue=praying?'':' ×'
+    }
     const t=map.at(player.x,player.z,player.y)
     const hint=arrivalHint // a route arrival must not replace an active guard warning
     if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
@@ -415,7 +427,7 @@ async function boot(){
     const hidden=!path?.to
     if(direction.hidden!==hidden)direction.hidden=hidden
     if(hidden){
-      if(path&&!trail.auto){trail=null;hint(txt('Arrived','已到达')+' · '+txt(t.zone.en,t.zone.name))}
+      if(path&&!trail.auto&&!trail.prayer){trail=null;hint(txt('Arrived','已到达')+' · '+txt(t.zone.en,t.zone.name))}
       return
     }
     const {to,steps}=path
@@ -791,7 +803,16 @@ async function boot(){
     const a=hero.root.rotation.y
     return 100*groundOffset((x*cos(a)+z*sin(a))*.01,(z*cos(a)-x*sin(a))*.01,tread)
   }
+  function lookAtAltar(){
+    // The modal suspends normal frames. Render the real statue from its
+    // prayer camera without moving the player, entering a tile, or saving.
+    const at=votiveAt(origin.zones.get(0))
+    framePrayer(camera,at,0)
+    world.update(camera.position,0,camera,at.y)
+    pipeline3d.render(time,at.y,0,2**Number($('ev').value),reflection.checked)
+  }
   function draw(dt,elapsed=dt){
+    if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
     if(!duel.active){
       let footDistance=0
@@ -802,6 +823,7 @@ async function boot(){
           ride=null
           body.classList.remove('riding')
           frameCamera(dt)
+          conversation.altar()
         }else if(done){
           const {landing,up,drop}=ride
           ride=null;body.classList.remove('riding')
@@ -964,7 +986,15 @@ async function boot(){
       if(d===musicBox)music.refresh()
     }
     const display=bindFullscreen(txt,release)
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect})
+    const altarTile=()=>origin.zones.get(0).cells[0]
+    function guideToAltar(){
+      const target=altarTile()
+      trail={map:origin,target,prayer:true}
+      if(map.at(player.x,player.z,player.y)!==target)yaw=Math.atan2(target.x-player.x,player.z-target.z)
+      pitch=-.068;portrait=false;entrance=null
+      play.fieldUI()
+    }
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar})
     talk.onclick=()=>{if(view==='walk'&&!tour&&!talk.hidden&&!paused())conversation()}
     story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
     play=createPlay({trip,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
@@ -1473,7 +1503,11 @@ async function boot(){
   $('resume').onclick=()=>prefs.close()
   $('restart').onclick=()=>{prefs.close();title()}
   // Even a zero-time frame enters the spawn tile and saves after the handover.
-  const resize=()=>{pipeline3d.resize();if(!covered())draw(0)}
+  const resize=()=>{
+    pipeline3d.resize()
+    if(story.open&&story.dataset.shot==='votive')lookAtAltar() // resizing clears the otherwise paused canvas
+    else if(!covered())draw(0)
+  }
   if(window.ResizeObserver)new ResizeObserver(resize).observe(graphics)
   else window.addEventListener('resize',resize)
   bindInput()

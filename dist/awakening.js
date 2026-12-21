@@ -3,6 +3,7 @@ import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget} from './outer-wall-plan.js'
 
 import {showFriendship} from './friendship-dialog.js'
+import {altarTitle,altarScript,altarVoices,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
 const icon=id=>'<svg><use href="#'+id+'"/></svg>'
@@ -102,24 +103,25 @@ function lessons(t,touch,first,challenge){
   ]
 }
 
-export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}){
+export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar}){
   const q=s=>dialog.querySelector(s),next=q('.advance'),back=q('.prev'),skip=q('.skip'),topics=q('.topics')
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
   let story,guide,first,screen,index,post,card
   // The warning, combat briefing and farewell all speak through the same
   // illustrated dialogue surface. No portrait is requested until it is shown.
-  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous}){
+  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach'}){
     release()
     card={advance,previous}
     screen='portrait'
-    dialog.dataset.shot='coach';dialog.dataset.speaker='fujino'
+    dialog.dataset.shot=shot;dialog.dataset.speaker=voice
     picture('.chapel','chapel');picture('.fujino',pose)
-    q('.sceneName small').textContent=txt('FIRST ENCOUNTER','初阵')
+    if(chapter)picture('.yinling','yinling')
+    q('.sceneName small').textContent=chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
-    q('.who strong').textContent=txt('Fujino','藤乃')
-    q('.who span').textContent=txt('Lion Oath','狮誓流大剑使')
+    q('.who strong').textContent=txt(altarVoices[voice][1],altarVoices[voice][0])
+    q('.who span').textContent=voice==='fujino'?txt('Lion Oath','狮誓流大剑使'):''
     q('.storyText p').textContent=line
     q('.storyCount').textContent=count
     back.disabled=!previous
@@ -127,6 +129,24 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
     next.querySelector('span').textContent=nextLabel||txt('Next','继续')
     if(!dialog.open)dialog.showModal()
     next.focus({preventScroll:true})
+  }
+  function altar(){
+    const c=trip.state.altarPromise
+    if(!c||trip.receipt||trip.state.battle||trip.state.gameOver||!trip.active)return
+    if(trip.waitingPrayer){guideToAltar();return}
+    const i=c.page,[voice,zh,en]=altarScript[i]
+    const alreadyFramed=dialog.open&&dialog.dataset.shot==='votive'
+    const shrine=i>=altarScript.findIndex(([who])=>who==='camera')&&i<=prayerPage
+    const move=step=>{
+      if(!trip.altarPage(i,step))return
+      if(!trip.state.altarPromise||trip.waitingPrayer)closePortrait()
+      altar()
+    }
+    portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,
+      pose:voice==='join'?'welcome':i<prayerPage?'guide':'welcome',shot:shrine?'votive':voice==='join'?'join':'pair',
+      count:number(i+1)+'  /  '+number(altarScript.length),previous:i&&i!==prayerPage+1?()=>move(-1):null,advance:()=>move(1),
+      nextLabel:i===prayerPage?txt('Go to the statue','前往圣像'):voice==='join'?txt('Set out','一同出发'):null})
+    if(shrine&&!alreadyFramed)lookAtAltar()
   }
   function closePortrait(){
     if(screen==='portrait'&&dialog.open)dialog.close()
@@ -280,5 +300,5 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
       picture('.fujino','welcome')
     }
   }
-  return Object.assign(open,{portrait,closePortrait})
+  return Object.assign(open,{portrait,closePortrait,altar})
 }

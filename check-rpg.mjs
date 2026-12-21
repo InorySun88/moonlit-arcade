@@ -1083,10 +1083,25 @@ for(const [style,d] of Object.entries(disciplines)){
       const m=catalog.cards[id].move
       Object.assign(drill.state.battle,{heat:50,sun:m.sea?100:75,sunTurn:m.sea?drill.state.battle.turn:null,block:m.fence?50:0})
     }
+    if(id==='katana_isshin'){
+      // Preview one real attack: Frost can also choose to shield itself.
+      const b=drill.state.battle,data=b.monsterData[b.monsterId],cfg=data.demoStats||data
+      const pool=cfg.randomSkills,attack=pool.find(move=>move.enabled!==false&&move.power>0)
+      assert(attack,'Isshin practice needs an attacking move')
+      cfg.randomSkills=[attack]
+      try{assert.equal(G.intent(drill.state).customSkill?.id,attack.id)}
+      finally{cfg.randomSkills=pool}
+    }
     const action={type:'play',index},result=drill.dispatch(action)
     assert(result.ok,id+' '+result.reason)
     assert(!result.events.some(e=>e.type==='cast-interrupted'))
-    if(id==='katana_isshin')assert(result.events.some(e=>e.type==='evade'))
+    if(id==='katana_isshin'){
+      const foe=drill.state.battle.enemies[0].instanceId
+      assert(result.events.some(e=>e.type==='enemy-windup'&&e.actor===foe&&e.target==='player'))
+      assert(result.events.some(e=>e.type==='evade'&&e.source===foe&&e.target==='player'))
+      assert(result.events.some(e=>e.type==='card-start'&&e.id===id&&e.forced&&e.targets.includes(foe)))
+      assert(result.events.some(e=>e.type==='damage'&&e.skillOrigin===id&&e.target===foe&&e.final>0))
+    }
     duel.run(result.events,action)
     idle(catalog.cards[id].move.finish==='lanterns'?1500:300)
     for(const hand of [hero.grip,hero.offhand]){

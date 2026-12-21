@@ -57,7 +57,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -200,7 +200,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     field.innerHTML=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'<small class="fieldRisk" data-risk="'+risk+'">'+
       translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
-      '<div class="fieldControls"><div class="fieldMenu">'+button('attack',hintKey('X',translate('Attack','攻击')))+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
+      '<div class="fieldControls"><div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
       '<div class="guide">'+html(trip.error||dest||note||way||'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
@@ -243,7 +243,6 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
   }
   function fieldAction(name){
     if(duel.active)return
-    if(name==='attack')return attack()
     release()
     if(name==='gear'||name==='deck')open(name)
     if(name==='lift'||name==='interact'&&trip.landing)return pickFloor()
@@ -1122,7 +1121,7 @@ export function createPlay({trip:campaign,duel,camera,attack,release,reset,hint,
     const k=e.code
     if(!duel.active){
       if(e.repeat)return false
-      const name={KeyX:'attack',KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
+      const name={KeyB:'gear',KeyJ:'deck',KeyE:'interact',KeyG:'pass'}[k]
       if(name)fieldAction(name)
       return !!name
     }

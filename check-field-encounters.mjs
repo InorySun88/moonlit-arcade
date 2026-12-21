@@ -4,92 +4,82 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
-import {fieldInitiative,patrolLane,patrolPose,inGuardZone} from './dist/field-patrol.js'
+import {touchingGuard,patrolLane,patrolPose,inGuardZone} from './dist/field-patrol.js'
 const unitMap={at:()=>post,clear:()=>true,floor:()=>0},post={id:8,cell:1,x:0,z:0,h:0}
 const player={x:0,y:0,z:0},guard=z=>({x:0,y:0,z})
 const lane=patrolLane(unitMap,post),pose=t=>patrolPose(unitMap,post,lane,t)
 assert.deepEqual(pose(0),pose(120)) // same feet and facing, independent of the field clock
-assert.equal(fieldInitiative(unitMap,player,guard(-2),0,true),undefined)
-assert.equal(fieldInitiative(unitMap,player,guard(-1.2),0,false),undefined)
-assert.equal(fieldInitiative(unitMap,player,guard(-1.2),0,true),'player')
-assert.equal(fieldInitiative(unitMap,player,guard(1.2),0,true),undefined)
-assert.equal(fieldInitiative(unitMap,player,guard(.45),0,true),'enemy') // missed rear target
-assert.equal(fieldInitiative(unitMap,player,guard(-.45),0,true),'player') // hit wins the tie
-assert.equal(fieldInitiative(unitMap,player,{...guard(-.4),y:3},0,true),undefined)
+assert(!touchingGuard(unitMap,player,guard(-1.2)))
+assert(touchingGuard(unitMap,player,guard(-.45))&&touchingGuard(unitMap,player,guard(.45)))
+assert(!touchingGuard(unitMap,player,{...guard(-.4),y:3}))
 for(const [method,closed] of [['at',null],['clear',false],['floor',-3]]){
  const map={...unitMap,[method]:(x,z,...args)=>Math.abs(z+.30)<.125?closed:unitMap[method](x,z,...args)}
- assert.equal(fieldInitiative(map,player,guard(-.55),0,true),undefined)
- assert.equal(fieldInitiative(map,player,guard(-.55),0,false),undefined)
+ assert(!touchingGuard(map,player,guard(-.55)))
  assert(!inGuardZone(map,post,player,guard(-.55)))
 }
 const read=f=>fs.readFileSync('dist/'+f,'utf8')
 loadTestRules(read)
 const {createJourney,G,slot}=await import('./dist/rpg.js')
 const world=JSON.parse(read('rules/world-map.json')),map=buildMap(JSON.parse(read('area.json')))
-const make=store=>createJourney(world,map,store,221)
+const make=(store,mode)=>createJourney(world,map,store,221,mode)
 const newMemory=()=>({getItem(k){return this[k]},setItem(k,v){this[k]=v}})
 const pos=t=>({x:t.x,y:t.h,z:t.z})
-function arrive(id,mem=newMemory()){
- const j=make(mem);j.begin()
+function arrive(id,mem=newMemory(),mode){
+ const j=make(mem,mode);j.begin()
  const zone=map.zones.get(id),p=j.patrol(0,zone)||zone.cells[0],r=j.enter(pos(p),0)
  return {j,p,r,mem}
 }
-// Use the actual Three scene and field actor with empty in-memory materials
-// (no WebGL renderer or game art needed); collision and sprite must agree.
+// A previously visible lookout and its own armed post must both remain empty.
+// Do not even read a foe texture before battle. Chest scenery is independent.
 {
  const T=await import('./dist/vendor/three.js'),{solidKit}=await import('./dist/geometry.js')
- const {fieldEvents}=await import('./dist/field.js')
- const {j,p}=arrive(8),scene=new T.Scene(),tex=Object.fromEntries(['hide','wing','brocade','pearl','carving','glass'].map(k=>[k,new T.Texture()]))
- const actors=fieldEvents(scene,j,solidKit(JSON.parse(read('sculta.json'))),tex)
- actors.update('walk',0,pos(p),0)
- const actor=scene.children.at(-1),g=j.guardPose(p,0)
- assert(actor.visible&&Math.hypot(actor.position.x-g.x,actor.position.z-g.z)<.001)
- const feet=actor.position.clone(),facing=actor.rotation.y
- for(const time of [1,12,91]){
-  actors.update('walk',time,pos(p),0);assert(actor.visible&&actor.position.equals(feet)&&actor.rotation.y===facing)
-  assert.deepEqual(j.guardPose(p,time),g)
+ const {fieldEvents}=await import('./dist/field.js'),kit=solidKit(JSON.parse(read('sculta.json')))
+ for(const mode of ['all-cards','challenge'])for(const [id,near,cell] of [[8,3,1],[4,4,4]]){
+  const j=make(newMemory(),mode);j.begin()
+  const post=j.patrol(0,map.zones.get(id)),tile=map.zones.get(near).cells.find(t=>t.cell===cell)
+  const scene=new T.Scene(),tex={brocade:new T.Texture()}
+  const field=fieldEvents(scene,j,kit,new Proxy(tex,{get(o,k){assert(k in o,'unexpected field foe texture: '+k);return o[k]}}))
+  const children=[...scene.children]
+  for(const t of [tile,post]){
+   j.enter(pos(t),0)
+   for(const time of [0,1,91])field.update('walk',time,pos(t),0)
+   assert.deepEqual(scene.children,children)
+  }
+  assert.equal(j.guardPost,post)
  }
- actors.update('duel',1,pos(p),0);assert(!actor.visible)
 }
 const scripted=arrive(1)
 assert(scripted.j.state.battle);assert.equal(scripted.j.state.battle.fieldInitiative,undefined)
 const boss=arrive(43)
 assert(!boss.j.state.battle&&boss.j.prompt().startsWith('挑战'));boss.j.interact()
 assert(boss.j.state.battle);assert.equal(boss.j.state.battle.fieldInitiative,undefined)
-for(const opening of ['player','enemy']){
- const {j,p,r,mem}=arrive(8);assert.equal(r.fieldPost,p);assert.equal(j.guardPost,p)
+for(const mode of ['all-cards','challenge']){
+ const {j,p,r,mem}=arrive(8,newMemory(),mode);assert.equal(r.fieldPost,p);assert.equal(j.guardPost,p)
  assert(!j.state.battle&&!j.prompt());assert.equal(j.interact().ok,false)
- const g=j.guardPose(p,0)
- assert(j.fieldContact({...g,x:g.x+2.2},0,0,0,true)?.alert&&!j.state.battle)
- assert(!j.fieldContact({...g,z:g.z-1.15},0,0,0,true)&&!j.state.battle)
- // A save on the armed cell re-enters exploration, not combat.
- const resumed=make(mem);const place=resumed.begin();resumed.enter(place,0)
+ const g=j.guardPose(p),far={...g,z:g.z+1.15}
+ assert(j.fieldContact(far,0,0)?.alert&&!j.state.battle)
+ assert(!j.fieldContact(far,0,.2)&&!j.state.battle,'former sword reach alone cannot open a fight')
+ const resumed=make(mem,mode),place=resumed.begin();resumed.enter(place,0)
  assert(!resumed.state.battle&&resumed.guardPost?.cell===p.cell)
- const before=resumed.state.hp,a=opening==='player'
- const contact={...g,z:g.z+(a?1.12:.2)}
- if(!a)assert(resumed.fieldContact(contact,0,0,0,false)?.alert&&resumed.guardAlerted) // visible warning at t=0
- assert(resumed.fieldContact(contact,0,0,.2,a)?.ok)
+ const before=resumed.state.hp,contact={...g,z:g.z+.2}
+ assert(resumed.fieldContact(contact,0,0)?.alert&&resumed.guardAlerted)
+ assert(resumed.fieldContact(contact,0,.2)?.ok)
  assert(!resumed.guardAlerted,'battle takes over the warning')
- const s=resumed.state,b=s.battle,openingActions=b.events.filter(e=>e.type==='enemy-decision').length
- assert.equal(b.fieldInitiative,opening);assert.equal(b.turn,1);assert.equal(b.hand.length,5)
+ const s=resumed.state,b=s.battle,decisions=b=>b.events.filter(e=>e.type==='enemy-decision').length
+ assert.equal(b.fieldInitiative,'enemy');assert.equal(b.turn,1);assert.equal(b.hand.length,5)
  assert.equal(b.events.filter(e=>e.type==='field-initiative').length,1)
- assert.equal(openingActions,a?0:1)
- if(a)assert.equal(s.hp,before)
- else assert(s.hp<before,'room 8 guard resolves real damage before control returns')
- assert(!resumed.fieldContact(g,0,0,0,true));G.fieldOpening(s,opening)
- assert.equal(b.events.filter(e=>e.type==='enemy-decision').length,openingActions)
- const s2=make(mem).state;assert.equal(s2.hp,s.hp);assert.equal(s2.battle.fieldInitiative,opening)
- assert.equal(s2.battle.events.filter(e=>e.type==='enemy-decision').length,openingActions)
- // Both openings permit a real turn-one card, without another enemy action first.
+ assert.equal(decisions(b),1);assert(s.hp<before)
+ assert(!resumed.fieldContact(g,0,1));G.fieldOpening(s,'enemy');assert.equal(decisions(b),1)
+ const saved=make(mem,mode).state;assert.equal(saved.hp,s.hp);assert.equal(saved.battle.fieldInitiative,'enemy')
+ assert.equal(decisions(saved.battle),1)
  const i=b.hand.findIndex((_,i)=>!G.cardReason(s,i));assert(i>=0)
- assert(resumed.dispatch({type:'play',index:i}).ok)
- assert.equal(b.events.filter(e=>e.type==='enemy-decision').length,openingActions)
+ assert(resumed.dispatch({type:'play',index:i}).ok);assert.equal(decisions(b),1)
 }
-console.log('Stationary field guards: geometry, contact vs active hit, wall/gap/layer, hit priority, real turn one, no replay, prologue and Boss passed.')
+console.log('Invisible fixed guards: no model on approach/arrival, wall/gap/layer, real turn-one cards and no replay in either save mode.')
 
 // Reproduce walking 03 -> 08 from the review. Moving inside one cell must
 // not overwrite the entrance save until contact actually starts a battle.
-function approach(opening){
+function approach(){
  const mem=newMemory(),j=make(mem)
  const checkpoint={...j.begin()},walkYaw=.41
  const player=pos(map.zones.get(3).cells[0])
@@ -103,16 +93,15 @@ function approach(opening){
  }
  forwardTo(map.zones.get(8).cells[0].z+3.745);assert.equal(j.state.node,8);assert(!j.state.battle&&j.guardPost)
  const entry={...j.place},before=mem[slot]
- assert(j.fieldContact(player,0,-.62,0,true)?.alert&&!j.state.battle,'warning, not a long-range hit')
- assert.equal(mem[slot],before,'a miss never saves over the current place or the checkpoint')
- const strike=opening==='player',attackYaw=strike?0:-.23,cameraYaw=strike?-.72:0
- forwardTo(map.zones.get(8).cells[0].z+(strike?1.16:.665))
+ assert(j.fieldContact(player,-.62,0)?.alert&&!j.state.battle,'warning on entering the zone')
+ assert.equal(mem[slot],before,'a warning never saves over the current place or the checkpoint')
+ const cameraYaw=-.72
+ forwardTo(map.zones.get(8).cells[0].z+.665)
  assert.equal(j.guardPost,map.at(player.x,player.z,player.y))
  assert.deepEqual(j.place,entry)
  const contact={...player,yaw:cameraYaw}
- assert.notEqual(contact.yaw,attackYaw)
  assert(Math.abs(contact.z-entry.z)>2.5)
- return {mem,j,checkpoint,contact,player,attackYaw,cameraYaw,engage:()=>j.fieldContact(player,attackYaw,cameraYaw,strike?0:3.315,strike)}
+ return {mem,j,checkpoint,contact,engage:()=>j.fieldContact(player,cameraYaw,3.315)}
 }
 function settleVictory(j){
  for(let n=0;j.state.battle&&n<60;n++)assert(j.dispatch({type:'auto'}).ok)
@@ -130,8 +119,14 @@ function settleVictory(j){
   const other=z.cells.find(t=>t!==p)
   j.enter(pos(p),0)
   assert(map.bossSites.includes(p)&&!j.clearedBoss(p))
+  const before=new T.Scene(),first=fieldEvents(before,j,kit,tex),base=before.children.length
+  first.update('walk',0,pos(p),0)
+  assert.equal(before.children.length,base+1,'designated boss remains visible')
+  const live=before.children.at(-1),feet=j.guardPose(p)
+  assert(live.visible&&Math.hypot(live.position.x-feet.x,live.position.z-feet.z)<.001)
+  first.update('duel',1,pos(p),0);assert(!live.visible)
   assert(j.guardPost===p&&j.guardBoundary(other.x,other.z,pos(p)))
-  assert(j.fieldContact(pos(p),0,0,1).ok)
+  assert(j.fieldContact(pos(p),0,1).ok)
   const enemy=j.state.battle.enemies[0].monsterId
   settleVictory(j)
   const run=make(mem)
@@ -140,7 +135,7 @@ function settleVictory(j){
   assert(!run.prompt()&&!run.guardPost)
   run.enter(pos(p),0)
   assert(run.clearedBoss(p)&&!run.guardPost&&!run.state.battle)
-  assert(!run.fieldContact(pos(p),0,0,12,true))
+  assert(!run.fieldContact(pos(p),0,12))
   const scene=new T.Scene(),actors=fieldEvents(scene,run,kit,tex)
   actors.update('walk',3,pos(p),0)
   assert(!scene.children.some(o=>o.visible))
@@ -150,24 +145,24 @@ function settleVictory(j){
   assert(!run.state.battle.fieldInitiative)
  }
 }
-for(const opening of ['player','enemy'])for(const reload of [false,true]){
- const {mem,j,checkpoint,contact,engage}=approach(opening)
- assert(engage()?.ok);assert.equal(j.state.battle.fieldInitiative,opening)
+for(const reload of [false,true]){
+ const {mem,j,checkpoint,contact,engage}=approach()
+ assert(engage()?.ok);assert.equal(j.state.battle.fieldInitiative,'enemy')
  assert.deepEqual(j.place,contact)
  assert.deepEqual(JSON.parse(mem[slot]).place,contact)
  assert.deepEqual(JSON.parse(mem[slot]).checkpoint,checkpoint)
  const run=reload?make(mem):j
  if(reload){
   assert.deepEqual(run.begin(),contact,'a mid-fight reload preserves the encounter point and camera yaw')
-  assert.equal(run.state.battle.fieldInitiative,opening)
+  assert.equal(run.state.battle.fieldInitiative,'enemy')
  }
  assert.deepEqual(settleVictory(run),contact)
  assert.deepEqual(JSON.parse(mem[slot]).place,contact)
  assert.deepEqual(JSON.parse(mem[slot]).checkpoint,checkpoint)
- console.log(opening,'victory'+(reload?' after reload':''),contact)
+ console.log('contact victory'+(reload?' after reload':''),contact)
 }
 {
- const {mem,j,checkpoint,contact,engage}=approach('enemy')
+ const {mem,j,checkpoint,contact,engage}=approach()
  j.state.hp=1
  assert(engage()?.ok)
  assert.equal(j.receipt?.outcome,'lose','a lethal enemy opener is a normal defeat')
@@ -197,23 +192,22 @@ for(const opening of ['player','enemy'])for(const reload of [false,true]){
    const step=d=>{hall.walk(p,d*dx,d*dz,.29,j.guardBoundary);j.enter(p,yaw)}
    step(.65);assert.equal(j.guardPost,post)
    assert(Math.hypot(p.x-g.x,p.z-g.z)>3)
-   assert(!j.fieldContact({...p,y:p.y+4.48},0,yaw,0,false),'wrong elevation')
-   assert(j.fieldContact(p,0,yaw,10,false)?.alert)
-   const aim=Math.atan2(g.x-p.x,p.z-g.z)
-   assert(!j.fieldContact(p,aim,yaw,11,true),'full zone is not full sword reach')
+   assert(!j.fieldContact({...p,y:p.y+4.48},yaw,0),'wrong elevation')
+   assert(j.fieldContact(p,yaw,10)?.alert)
+   assert(!j.fieldContact(p,yaw,11),'the zone warning is not an instant attack')
    if(id===4){
     step(-.65)
     assert.equal(hall.at(p.x,p.z,p.y),post,'finish in the guarded cell, not behind it')
    }
-   assert(j.fieldContact(p,aim,yaw,id===4?11.05:12.51,false)?.ok)
+   assert(j.fieldContact(p,yaw,id===4?11.05:12.51)?.ok)
    assert.equal(j.state.battle.fieldInitiative,'enemy')
    assert.equal(j.state.battle.worldEventId,'wall_guard_'+id)
    assert.deepEqual(j.place,{...p,yaw})
    if(id===8&&dz===-1){
     settleVictory(j);j.enter(p,yaw)
-    assert(!j.guardPost&&!j.patrol(0,post.zone)&&!j.fieldContact(p,aim,yaw,20,false))
+    assert(!j.guardPost&&!j.patrol(0,post.zone)&&!j.fieldContact(p,yaw,20))
     const restored=createJourney(world,hall,mem,221,mode);restored.enter(restored.begin(),yaw)
-    assert(!restored.guardPost&&!restored.fieldContact(p,aim,yaw,40,false))
+    assert(!restored.guardPost&&!restored.fieldContact(p,yaw,40))
    }
   }
  }
@@ -227,7 +221,7 @@ for(const opening of ['player','enemy'])for(const reload of [false,true]){
   for(let i=1;i<=51&&!j.state.battle;i++){
    const t=i*.05
    hall.walk(p,0,-4.15*.05,.29,j.guardBoundary);j.enter(p,0)
-   const event=j.fieldContact(p,0,0,t,false)
+   const event=j.fieldContact(p,0,t)
    if(event?.alert){assert.equal(warned,undefined);warned=t}
    if(event?.ok)assert(t-warned<2,'edge cannot wait for the 2.5s timeout')
   }
@@ -243,9 +237,9 @@ for(const opening of ['player','enemy'])for(const reload of [false,true]){
   const p={x:shield.x+1.55,y:shield.h,z:shield.z+3.5}
   j.begin();j.enter(start,0);j.enter(p,0)
   assert(j.guardPost&&!j.guardAlerted,'arming alone is not a visible warning')
-  assert(j.fieldContact(p,0,0,0,false)?.alert&&j.guardAlerted)
-  assert(j.travel(0,start,0)?.ok);assert(!j.guardAlerted&&!j.guardPost&&!j.fieldContact(start,0,0,20,false))
-  j.enter(p,0);assert(j.fieldContact(p,0,0,21,false)?.alert&&j.guardAlerted)
+  assert(j.fieldContact(p,0,0)?.alert&&j.guardAlerted)
+  assert(j.travel(0,start,0)?.ok);assert(!j.guardAlerted&&!j.guardPost&&!j.fieldContact(start,0,20))
+  j.enter(p,0);assert(j.fieldContact(p,0,21)?.alert&&j.guardAlerted)
   j.begin();assert(!j.guardAlerted&&!j.guardPost&&!j.guardBoundary(start.x,start.z,p))
  }
  // The wall between 03 and 04 is not an entry. The same x,z on a lower
@@ -281,7 +275,7 @@ for(const [roll,cells] of [[0,12],[.99999,21]]){
   const tile=map.zones.get(26).cells.find(c=>c.cell===5),player=pos(tile),yaw=-.71
   j.enter(player,yaw)
   assert.equal(j.risk,'low');assert(!j.patrol(0,tile.zone)&&!j.guardPost)
-  assert(!j.fieldContact(player,yaw,yaw,0,true))
+  assert(!j.fieldContact(player,yaw,0))
   const T=await import('./dist/vendor/three.js'),{solidKit}=await import('./dist/geometry.js')
   const {fieldEvents}=await import('./dist/field.js'),scene=new T.Scene()
   const actors=fieldEvents(scene,j,solidKit(JSON.parse(read('sculta.json'))),{brocade:new T.Texture()})
@@ -343,22 +337,38 @@ for(const [roll,cells] of [[0,12],[.99999,21]]){
 console.log('Roaming: bounded risk and warning, movement only, invisible ordinary guards, travel, old saves, real win/loss and reload passed.')
 
 import {enterCity} from './check-castle.mjs'
-// A map guard and the fight behind it must agree, including a mechanism
-// which changes a scripted roster. Looking at it is a read, not an event.
-for(const cut of [false,true]){
-  const j=make(newMemory());enterCity(j)
-  const m=j.area(2),post=j.patrol(2,m.zones.get(50))
+// Step onto the actual Chapel post, not a fabricated battle or interaction.
+// The already unlocked challenge fixture starts beyond its separately tested gate.
+for(const mode of ['all-cards','challenge'])for(const cut of [false,true]){
+  const mem=newMemory(),j=make(mem,mode)
+  if(mode==='challenge')j.state.chapterOneCleared=true
+  enterCity(j)
+  const m=j.area(2),zone=m.zones.get(50),post=j.patrol(2,zone)
   if(cut){
     const cable=m.survey.devices[0]
     assert(j.travel(2,pos(cable.trigger),0).ok)
     assert(j.interact().cut)
   }
-  assert(j.travel(2,pos(post),0).ok)
+  const player=pos(zone.cells.find(t=>t.cell===7)),yaw=.53
+  assert(j.travel(2,player,yaw).ok)
+  assert(!j.state.battle&&!j.state.worldState.receipts.wing_2_50)
   const before=JSON.stringify(j.state),saved={...j.place},rev=j.revision
   assert.equal(j.sentryId(post),'mob_2_8');assert.equal(j.sentryId(post),'mob_2_8')
   assert.equal(JSON.stringify(j.state),before);assert.equal(j.revision,rev);assert.deepEqual(j.place,saved)
-  assert(j.interact().ok)
-  assert.deepEqual(Array.from(j.state.battle.enemies,e=>e.monsterId),cut?['mob_2_8']:['mob_2_8','mob_2_1'])
+  const steps=Math.ceil((post.x-player.x)/.15),dx=(post.x-player.x)/steps
+  for(let i=0;i<steps&&!j.state.battle;i++){
+    m.walk(player,dx,0,.29,j.guardBoundary)
+    const arrived=j.enter(player,yaw)
+    assert(arrived?.ok!==false,arrived?.reason)
+  }
+  assert.equal(m.at(player.x,player.z,player.y),post)
+  const battle=j.state.battle
+  assert.equal(battle?.worldEventId,'wing_2_50');assert(!battle.fieldInitiative&&!j.guardPost)
+  assert.deepEqual(Array.from(battle.enemies,e=>e.monsterId),cut?['mob_2_8']:['mob_2_8','mob_2_1'])
+  const resumed=make(mem,mode),place=resumed.begin()
+  assert.deepEqual(place,{...player,yaw})
+  assert.deepEqual(JSON.parse(JSON.stringify(resumed.state.battle)),JSON.parse(JSON.stringify(battle)))
+  assert.equal(resumed.state.worldState.receipts.wing_2_50.status,'pending')
 }
 // A normal encounter rolls a previous ordinary POST, not a single individual:
 // the leader/escort, area scaling and reduced escort rewards all travel together.
@@ -395,4 +405,4 @@ for(const cut of [false,true]){
   assert.deepEqual([...sizes].sort(),[1,2])
   assert(pairs.has('mob_1_1+mob_1_9'),'Crown Banner Walk keeps its authored normal pair')
 }
-console.log('Roaming restores regional solo/pair rosters; Chapel 50 map identity matches both cable states.')
+console.log('Roaming restores regional solo/pair rosters; Chapel 50 contact, neutral opening, cable roster and reload passed for both modes.')

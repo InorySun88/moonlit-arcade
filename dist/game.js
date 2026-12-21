@@ -4,7 +4,7 @@ import {phoneRotation} from './phone-rotation.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
 import {awakening} from './awakening.js'
-import {G,createJourney,saveSlot} from './rpg.js'
+import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {ambience} from './sound.js'
@@ -73,7 +73,26 @@ async function boot(){
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
   load.value=14
-  const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),loadTextures([...worldMaps,...portraitMaps]),json('rules/world-map')])
+  const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),
+    loadTextures([...worldMaps.filter(name=>name!=='wing'),...portraitMaps]),json('rules/world-map')])
+  // The title and scenery do not use this sheet. Keep one live texture for
+  // guards, bosses and battles; a slow image must not block the combat UI.
+  let wing
+  function warmWing(){
+    if(!wing){
+      wing=new T.Texture(tex.hide.image)
+      wing.colorSpace=T.SRGBColorSpace
+      wing.anisotropy=4
+      wing.wrapS=wing.wrapT=T.RepeatWrapping
+      wing.needsUpdate=true
+      loadTextures(['wing']).then(({wing:ready})=>{
+        wing.image=ready.image
+        wing.needsUpdate=true
+      }).catch(()=>console.warn('Enemy wing texture unavailable; using the hide texture.'))
+    }
+    return wing
+  }
+  Object.defineProperty(tex,'wing',{get:warmWing})
   // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   load.value=55
@@ -127,7 +146,7 @@ async function boot(){
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   const regionLoading=districtLoading(loading,txt)
   mount(origin)
-  let fieldStrike=false,swingAt=-Infinity,fieldTime=0
+  let fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex)
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
   scene.add(hero.root)
@@ -803,8 +822,11 @@ async function boot(){
         if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw,!vista&&!paused()?footDistance:0)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){
-            const opened=trip.fieldContact(player,PI-heading,yaw,fieldTime+=dt,fieldStrike)
-            if(opened?.alert)hint(txt('Guard alerted · Close in and strike first','守卫警戒 · 靠近挥击可抢先手'))
+            const opened=trip.fieldContact(player,yaw,fieldTime+=dt)
+            if(opened?.alert){
+              warmWing()
+              hint(txt('Encounter ahead','即将遭遇战斗'))
+            }
             if(opened?.ok)play.begin()
           }
         }
@@ -812,7 +834,6 @@ async function boot(){
       }
       hero.root.position.copy(player)
     }
-    fieldStrike=false
     guide()
     if(view!=='walk'||ride||vista||duel.active)U.cutaway.value.y=0
     events.update(duel.active?'duel':tour?'tour':ride?.prayer||vista&&(map.curtain||map.vintage)?'lookout':view,time,player,yaw)
@@ -857,10 +878,6 @@ async function boot(){
     if(ride?.prayer)hero.pray(ride.t)
     if(ride?.landing)hero.climb(player.y-ride.base,ride.grip)
     if(ride?.drop)hero.leap(ride.air,ride.bend)
-    if(onFoot&&!vista&&time-swingAt<.28){
-      const phase=(time-swingAt)/.28
-      hero.combat(time,{family:G.arsenal.equipped(trip.state),cut:sin(PI*phase),swing:sin(PI*phase)})
-    }
     if((onFoot&&!vista||view==='free')&&currentRoom!==-1){
       radar(map,onFoot?player:camera.position,currentRoom,currentFloor,local?player:null,
         hero.root.rotation.y,-camera.rotation.y,direction.hidden?null:trail.tree,gates())
@@ -925,7 +942,7 @@ async function boot(){
     }
     phoneRotation.addEventListener('rotationchange',()=>{
       last=performance.now()
-      if(phoneRotation.open){regionLoading.close();release();fieldStrike=false}
+      if(phoneRotation.open){regionLoading.close();release()}
     })
     function open(d){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
@@ -942,11 +959,7 @@ async function boot(){
     conversation=awakening(story,{trip,txt,touch,release,resumeWalk:()=>resumeWalk(true),hint,effect:audio.effect})
     talk.onclick=()=>{if(view==='walk'&&!tour&&!talk.hidden&&!paused())conversation()}
     story.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,attack:()=>{
-      if(view==='walk'&&!tour&&!vista&&!ride&&!paused()&&!duel.active&&time-swingAt>=.32){
-        fieldStrike=true;swingAt=time;audio.effect('sheathe')
-      }
-    },release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    play=createPlay({trip,duel,camera,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
@@ -1150,8 +1163,6 @@ async function boot(){
       const start=player.clone(),facing=heading,animate=motion.checked
       leaveLookout()
       entrance=null
-      fieldStrike=false
-      swingAt=-Infinity
       hero.root.visible=true
       body.classList.add('riding')
       let age=0

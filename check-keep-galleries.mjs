@@ -10,7 +10,7 @@ import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {commissions} from './dist/keep-galleries.js'
 import {lighting} from './dist/light.js'
-import {patrolLane,patrolPose,fieldInitiative} from './dist/field-patrol.js'
+import {patrolLane,patrolPose,touchingGuard} from './dist/field-patrol.js'
 const read=name=>fs.readFileSync('dist/'+name,'utf8')
 const box=vm.createContext({console,structuredClone})
 for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))
@@ -208,7 +208,7 @@ for(const post of posts){
   for(let i=0;i<=32;i++){
     const actor=patrolPose(map,post,lane,i/4)
     assert(map.at(actor.x,actor.z,actor.y)===post&&map.clear(actor.x,actor.z,.32,0,actor.y))
-    assert.equal(fieldInitiative(map,actor,actor,0,true),'player')
+    assert(touchingGuard(map,actor,actor))
   }
 }
 for(const g of map.survey.devices){

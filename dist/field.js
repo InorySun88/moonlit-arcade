@@ -39,7 +39,7 @@ export function fieldEvents(scene,trip,kit,tex){
   const beam=new T.PointLight(0xffac42,1,3.67,1.6)
   gifts.add(beam)
   const outer=outerChestViews(scene,box)
-  let lord=null,sentry=null,previous=null,opened=false,hideAt=0,placement=V()
+  let lord=null,champion=null,previous=null,opened=false,hideAt=0,placement=V()
   let revision=-1,checkTime=0,reason='',chest=false
   const findSpot=(tile,player,yaw)=>{
     const stand=tile.chapelStand||tile.clockStand
@@ -66,20 +66,15 @@ export function fieldEvents(scene,trip,kit,tex){
     }
     placement.set(tile.x,tile.h,tile.z)
   }
-  // A living guard foreshadows its fixed post before the warning begins.
-  // Keep only one nearby actor mounted. Adjacent rooms behind solid walls are excluded.
-  function lookout(tile){
-    if(trip.guardPost===tile)return tile
-    const zones=new Set([tile.zone])
-    for(const edge of map.arches){
-      if(edge.cell===tile)zones.add(edge.other.zone)
-      if(edge.other===tile)zones.add(edge.cell.zone)
-    }
-    for(const zone of zones){
-      const p=trip.patrol(map.area.id,zone)
-      if(!p||Math.hypot(p.x-tile.x,p.z-tile.z)>16)continue
-      if(!map.clear((p.x+tile.x)*.5,(p.z+tile.z)*.5,.2,1.29,tile.h))continue
-      return p
+  // Only authored field bosses have an exploration actor. Ordinary posts
+  // remain journey triggers, including in the cell immediately ahead.
+  function nearbyChampion(tile){
+    if(trip.guardPost===tile&&tile.zone.champion)return tile
+    for(const post of map.bossSites||[]){
+      if(!post.zone.champion||Math.hypot(post.x-tile.x,post.z-tile.z)>16||trip.clearedBoss(post))continue
+      if(post.zone!==tile.zone&&!map.arches.some(e=>e.cell===tile&&e.other.zone===post.zone||
+        e.other===tile&&e.cell.zone===post.zone))continue
+      if(map.clear((post.x+tile.x)*.5,(post.z+tile.z)*.5,.2,1.29,tile.h))return post
     }
   }
   function update(view,t,player,yaw){
@@ -94,12 +89,12 @@ export function fieldEvents(scene,trip,kit,tex){
     }
     outer.update(map,tile,player,trip)
     const room=trip.current()
-    if(tile!==previous||trip.guardPost===tile&&sentry!==tile){
+    if(tile!==previous||tile.zone.champion&&trip.guardPost===tile&&champion!==tile){
       previous=tile
       const isBoss=isLord(room)&&!trip.clearedBoss(tile)
       const loot=trip.prompt()==='开启宝箱'
-      sentry=!isLord(room)&&!loot&&lookout(tile)
-      const id=isBoss?enemyId(room):sentry?trip.sentryId(sentry):null
+      champion=!isLord(room)&&!loot&&nearbyChampion(tile)
+      const id=isBoss?enemyId(room):champion?champion.zone.champion.id:null
       if(lord&&lord.id!==id){
         lord.release();lord=null
       }
@@ -113,8 +108,8 @@ export function fieldEvents(scene,trip,kit,tex){
         const f=tile.zone.focus
         if(lord.lordScale)placement.set(f.x+.43,tile.h,f.z+(map.area.id ? .64:2.87))
         else placement.set(f.x+(map.area.id ? .33 : 1.28),tile.h,f.z+(map.area.id ? -1.62 : 2.68))
-      }else if(sentry){
-        placement.set(sentry.x,sentry.h,sentry.z)
+      }else if(champion){
+        placement.set(champion.x,champion.h,champion.z)
       }
       opened=false;hideAt=0;revision=-1
     }
@@ -141,7 +136,7 @@ export function fieldEvents(scene,trip,kit,tex){
     gifts.visible=!!visible
     if(lord)lord.root.visible=!!visible
     if(!visible)return
-    const guard=sentry&&trip.guardPose(sentry)
+    const guard=champion&&trip.guardPose(champion)
     if(guard)placement.set(guard.x,guard.y,guard.z)
     gifts.position.copy(placement)
     shade.position.set(0,.017,0)

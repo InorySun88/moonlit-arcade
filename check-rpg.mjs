@@ -18,7 +18,9 @@ function newRun(seed=782347,memory=storage){
       if(!post)return result
       const actor=run.guardPose(post,0)
       assert(actor,'tour: missing physical guard at '+run.state.zone+':'+post.id)
-      const opened=run.fieldContact(actor,0,args[args.length-1],0,true)
+      const yaw=args.at(-1)
+      assert(run.fieldContact(actor,yaw,0)?.alert)
+      const opened=run.fieldContact(actor,yaw,.2)
       assert(opened?.ok,'tour: could not engage patrol '+post.id)
       return opened
     }

@@ -36,7 +36,7 @@ const previous=new Map(),memory=new Map(),storage={getItem:k=>memory.get(k)??nul
 function campaign(mode,seed,cutFirst=mode==='challenge'){
   const challenge=mode==='challenge',key=saveSlot(mode)
   const run=()=>createJourney(world,buildMap(entry),storage,seed,mode)
-  let j=run(),s=j.state,events,gift,time=0,lastStrike=-Infinity,metres=0,guards=0
+  let j=run(),s=j.state,events,gift,time=0,metres=0,guards=0
   const fights={fixed:0,roaming:0},distance={},doors=[],towers=[]
   const proofDir=!challenge&&!cutFirst&&process.env.CHAPEL_PROOF
   const chests=[],claims=[],lords=[]
@@ -122,13 +122,9 @@ function campaign(mode,seed,cutFirst=mode==='challenge'){
       const arrival=j.enter(p,0),risk=j.walkRisk(p,0,moved)
       assert(arrival?.ok!==false,arrival?.reason)
       assert(risk?.ok!==false,risk?.reason)
-      // On the old layout the guard's cell can have a manual inspection first.
-      if(arrival&&s.zone===2&&s.node===50&&j.prompt()==='调查')assert(j.interact().ok)
-      if(j.guardPost){
-        const guard=j.guardPose(j.guardPost),strike=time-lastStrike>=.32
-        if(strike)lastStrike=time
-        j.fieldContact(p,Math.atan2(guard.x-p.x,p.z-guard.z),0,time,strike)
-      }
+      // When comparing a historical checkout, its old scripted guard still uses investigation.
+      if(baseline&&arrival&&s.zone===2&&s.node===50&&j.prompt()==='调查')assert(j.interact().ok)
+      if(j.guardPost)j.fieldContact(p,0,time)
       events.update(s.battle?'duel':'walk',time,p,0)
       if(s.battle)fight()
       if(arrival&&s.safe&&/祈祷|休息并存档/.test(j.prompt()))camp()

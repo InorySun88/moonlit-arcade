@@ -3,7 +3,7 @@ import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget} from './outer-wall-plan.js'
 
 import {showFriendship} from './friendship-dialog.js'
-import {altarTitle,altarScript,altarVoices,prayerPage} from './altar-story.js'
+import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
 const icon=id=>'<svg><use href="#'+id+'"/></svg>'
@@ -27,8 +27,15 @@ function dialogue(t){
   ]
 }
 
-function advice(t,map,state){
-  const w=map.curtain,target=wallTarget(map,state)
+const firstFoeHint=t=>t('There’s an enemy ahead. Walk up the carpet and meet it.','前面有个敌人。沿着红毯走过去，咱们会会它。')
+
+export function fujinoAdvice(t,trip){
+  if(trip.lessonPost)return [t('Face the enemy','试试身手'),firstFoeHint(t)]
+  if(trip.waitingPrayer){
+    const [zh,en]=altarPages.find(p=>p.step===prayerPage).line
+    return [t('Pray at the statue','向圣像祈祷'),t(en,zh)]
+  }
+  const {map,state}=trip,w=map.curtain,target=wallTarget(map,state)
   if(state.roomExploration.outerWall&crossed){
     if(state.bosses['1:44'])return [t('Chapel Doors','前往礼拜堂'),
       t('The Rider is down. Head north along the Avenue of Triumph to the Chapel Doors.',
@@ -82,8 +89,8 @@ function lessons(t,touch,first,challenge){
     ['map',t('Map','地图'),'map',
       '<div class="route">'+[t('Barracks Ascent','军营地梯'),t('Candle Altar','烛火祭坛'),t('Fallen Bell','沉钟葬堂')].map(s=>'<span>'+s+'</span>').join('')+'</div>',
       icon('carto')+' '+key('M','地图','Map')+'　›　'+t('Choose a destination','选择目的地'),
-      first?t('Pick a destination and follow the arrow. Map Teleport is a tour. It won’t save. Head north past the altar to the Barracks Ascent.',
-        '点小地图，选个目的地，跟着箭头走。冒险时别勾「点图传送」，那只是参观，不会存档。过了祭坛，往北找军营地梯。'):
+      first?t('Pick a destination and follow the arrow. Map Teleport is a tour. It won’t save. Follow the carpet to the enemy at the Candle Altar.',
+        '点小地图，选个目的地，跟着箭头走。冒险时别勾「点图传送」，那只是参观，不会存档。沿红毯去烛火祭坛，走近那里的敌人。'):
         t('Lost the arrow? Open the map, turn off Map Teleport and choose Guide to main route. My name marks where you can find me.',
           '找不到箭头了？打开地图，取消「点图传送」，再选「主线指路」。地点旁标着我名字的，就是我等你的地方。')],
     ['deck',t('Deck','牌组'),'cards','<div class="sampleCards">'+cards+'</div>',
@@ -120,8 +127,8 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
-    q('.who strong').textContent=txt(altarVoices[voice][1],altarVoices[voice][0])
-    q('.who span').textContent=voice==='fujino'?txt('Lion Oath','狮誓流大剑使'):''
+    q('.who strong').textContent=voice==='prayer'?txt('Hint','提示'):voice==='join'?txt('Party','队伍'):txt(altarVoices[voice][1],altarVoices[voice][0])
+    q('.who span').textContent=''
     q('.storyText p').textContent=line
     q('.storyCount').textContent=count
     back.disabled=!previous
@@ -134,9 +141,9 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     const c=trip.state.altarPromise
     if(!c||trip.receipt||trip.state.battle||trip.state.gameOver||!trip.active)return
     if(trip.waitingPrayer){guideToAltar();return}
-    const i=c.page,[voice,zh,en]=altarScript[i]
+    const n=altarPageIndex(c.page),{step:i,voice,line:[zh,en]}=altarPages[n]
     const alreadyFramed=dialog.open&&dialog.dataset.shot==='votive'
-    const shrine=i>=altarScript.findIndex(([who])=>who==='camera')&&i<=prayerPage
+    const shrine=i>statueCue&&i<=prayerPage
     const move=step=>{
       if(!trip.altarPage(i,step))return
       if(!trip.state.altarPromise||trip.waitingPrayer)closePortrait()
@@ -144,9 +151,9 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     }
     portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,
       pose:voice==='join'?'welcome':i<prayerPage?'guide':'welcome',shot:shrine?'votive':voice==='join'?'join':'pair',
-      count:number(i+1)+'  /  '+number(altarScript.length),previous:i&&i!==prayerPage+1?()=>move(-1):null,advance:()=>move(1),
+      count:number(n+1)+'  /  '+number(altarPages.length),previous:n&&i!==prayerPage+1?()=>move(-1):null,advance:()=>move(1),
       nextLabel:i===prayerPage?txt('Go to the statue','前往圣像'):voice==='join'?txt('Set out','一同出发'):null})
-    if(shrine&&!alreadyFramed)lookAtAltar()
+    if(shrine&&!alreadyFramed)lookAtAltar(true)
   }
   function closePortrait(){
     if(screen==='portrait'&&dialog.open)dialog.close()
@@ -164,12 +171,12 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     index=i
     const teaching=screen==='lesson',choosing=screen==='choices',chatting=screen==='chat'
     const [topic,label,pose,sample,keys,line]=guide[i]||[]
-    const [goal,directions]=chatting?advice(txt,trip.map,trip.state):[]
+    const [goal,directions]=chatting||choosing&&(trip.lessonPost||trip.waitingPrayer)?fujinoAdvice(txt,trip):[]
     const [speaker,look,words]=teaching?['fujino',pose,line]:
       chatting?['fujino','map',directions]:
-      choosing?['fujino','welcome',post.id===5?
+      choosing?['fujino','welcome',directions||(post.id===5?
         txt('This is where I found you, Yinling. I’m glad to see you here on your own two feet.','银绫，上回我就是在这儿捡到你的。今天能看你自己走过来，真好。'):
-        txt('Steady on your feet yet, Yinling? I can sit with you a little longer.','银绫，站得稳了吗？要是不急，我再陪你坐一会儿。')]:story[i]
+        txt('Steady on your feet yet, Yinling? I can sit with you a little longer.','银绫，站得稳了吗？要是不急，我再陪你坐一会儿。'))]:story[i]
     const pages=teaching?guide:story,last=i===pages.length-1
     dialog.dataset.speaker=speaker
     const flashback=look==='carry'
@@ -200,7 +207,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       for(const [n,btn] of Array.from(topics.children).entries())btn.setAttribute('aria-pressed',n===i)
     }
     q('.who strong').textContent=speaker==='yinling'?txt('Yinling','银绫'):txt('Fujino','藤乃')
-    q('.who span').textContent=speaker==='yinling'?txt('','YINLING'):txt('Lion Oath','狮誓流大剑使')
+    q('.who span').textContent=speaker==='yinling'?txt('','YINLING'):''
     q('.storyText p').textContent=words
     q('.storyCount').textContent=choosing||chatting?'':number(i+1)+'  /  '+number(pages.length)
     back.disabled=first&&!i
@@ -243,7 +250,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     if(!first)return menu()
     if(screen==='lesson')return portrait({
       title:txt('Candle Altar','烛火祭坛'),pose:'guide',
-      line:txt('There’s an enemy ahead. Walk up the carpet and meet it.','前面有个敌人。沿着红毯走过去，咱们会会它。'),
+      line:firstFoeHint(txt),
       nextLabel:txt('Set out','出发'),advance:closePortrait
     })
     if(!takeBlade(true))return dialog.close()

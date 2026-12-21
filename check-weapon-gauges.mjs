@@ -112,8 +112,8 @@ for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_r
   assert.deepEqual([b.arm,...meters(b),...buffs(b)],['greatsword',0,0,false,false,true])
 }
 {
-  // A real 留影, rather than a debug family swap, keeps the chosen 日影/绯蝶 technique playable.
-  for(const [id,expectedHits] of [[dawn,1],[wheel,5],[ramp,4],[lantern,0],[fence,0],[double,0],[chilian,0],[drop,0],[bank,0]]){
+  // A real 留影, rather than a debug family swap, keeps a physical card. Only eligible 日影/月影 moves may act off-weapon.
+  for(const [id,expectedHits] of [[dawn,2],[wheel,6],[crescent,1],[gate,1],[ramp,0],[lantern,0],[fence,0],[double,0],[chilian,0],[drop,0],[bank,0]]){
     const s=battle(),b=s.battle
     Object.assign(b,{heat:55,sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn,block:10})
     const uid=give(s,id),keep=give(s,'katana_mirror_keep')
@@ -124,7 +124,7 @@ for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_r
       assert(!cast(s,uid).ok,id);assert.equal(JSON.stringify([b.sun,b.moon,b.sunTurn,b.moonTurn,b.heat,b.heatUsed,b.block,s.rng]),held)
       continue
     }
-    const p=plan(s,uid);assert.equal(p.hits,expectedHits,id);assert.equal(p.price.mode,'cool',id)
+    const p=plan(s,uid);assert.equal(p.hits,expectedHits,id);assert.equal(p.price.mode,catalog.cards[id].move.school==='sleight'?'cool':'heat',id)
     ok(cast(s,uid));assert.deepEqual(meters(b),[0,0,false]);assert.deepEqual(buffs(b),[true,true])
     assert(!b.hand.includes(uid));assert(b.piles.daggers.discard.includes(uid)||b.piles.daggers.excluded.includes(uid))
     castId(s,'link_weapon_daggers')
@@ -144,26 +144,29 @@ for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_r
   const b=s.battle
   b.sparring='infinite';Object.assign(s,{atk:100,crit:0})
   const drawn=id=>{const at=b.hand.findIndex(uid=>G.katana.origin(s,uid)===id);assert(at>=0,id);ok(G.dispatch(s,{type:'play',index:at}))}
-  for(const id of [double,dawn,double,crescent,stone,stone,gate,dawn,crescent,bank])drawn(id)
-  assert.deepEqual([b.heat,b.sun,b.moon,b.obsidian,b.sunAttack.percent,G.actorAtk(s)],[75,0,100,50,100,250])
+  for(const id of [double,dawn,double,gate,stone,bank])drawn(id)
+  assert.deepEqual([b.heat,b.sun,b.moon,b.obsidian,b.sunAttack.percent,G.actorAtk(s)],[60,0,100,25,100,225])
   drawn(link);assert.deepEqual(meters(b),[0,0,false])
-  assert.equal(G.actorAtk(s),250)
-  const uid=b.hand.find(id=>G.katana.origin(s,id)===catalog.arsenal.styles.oath.cards[2]);assert(uid)
+  assert.equal(G.actorAtk(s),225)
+  const uid=b.hand.find((id,i)=>{
+    const d=G.definition(s,id)
+    return d.family==='greatsword'&&d.move?.power&&!G.cardReason(s,i)&&plan(s,id).hits===1
+  });assert(uid)
   const p=plan(s,uid),before=b.events.length
   const control=clone(s)
   control.battle.obsidian=0;control.battle.sunAttack=null
   const hit=state=>{ok(cast(state,uid));const h=state.battle.events.slice(before).filter(e=>e.type==='damage'&&e.skillId===uid);assert.equal(h.length,1);return h[0]}
   assert.deepEqual([p.price.mode,p.hits],['heat',1])
   const plain=hit(control),boosted=hit(s)
-  assert(Math.abs(boosted.raw-250*p.power/100)<1e-6)
-  assert(Math.abs(boosted.raw/plain.raw-2.5)<1e-8)
+  assert(Math.abs(boosted.raw-225*p.power/100)<1e-6)
+  assert(Math.abs(boosted.raw/plain.raw-2.25)<1e-8)
   for(const attack of [200,200,100]){ok(G.endTurn(s));assert.equal(G.actorAtk(s),attack)}
-  console.log('曜石 + 蓄阳 → 大剑:',JSON.stringify({atk:250,baseRaw:plain.raw,raw:boosted.raw,baseFinal:plain.final,final:boosted.final,hits:1}),'(same roll, not a universal final-damage multiplier)')
+  console.log('曜石 + 蓄阳 → 大剑:',JSON.stringify({atk:225,baseRaw:plain.raw,raw:boosted.raw,baseFinal:plain.final,final:boosted.final,hits:1}),'(same roll, not a universal final-damage multiplier)')
 
 }
 {
   // Keep real physical cards through two swaps. 赤练 reaches 0 through its
-  // normal ten-hit resolution; no mutations to heat, slots or turn stamps.
+  // normal doubled sequence; no mutations to heat, slots or turn stamps.
   const copy='katana_mirror_copy',keep='katana_mirror_keep',reflect='katana_mirror_reflect'
   const sunCounter=catalog.arsenal.styles.twilight.cards[6],moonCounter=catalog.arsenal.styles.sleight.cards[4]
   function build(s,family,chosen){
@@ -193,7 +196,7 @@ for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_r
     ok(cast(s,travel,[target]))
     if(empty){
       const before=b.events.length,red=use(s,chilian)
-      assert.equal(b.events.slice(before).filter(e=>e.type==='damage'&&e.skillId===red&&!e.shadow).length,10)
+      assert.equal(b.events.slice(before).filter(e=>e.type==='damage'&&e.skillId===red&&!e.shadow).length,20)
       assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[0,0,0,100])
     }
     use(s,'link_weapon_greatsword')
@@ -214,6 +217,38 @@ for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_r
     }
   }
   console.log('Shadow counters: real carried 反刃 / 反弦 and heat reaches 0 through 赤练; zero-heat copy fizzles, existing heat still arms the stance.')
+}
+{
+  // 照影 may pay for a copy, but its fee cannot stand in for a butterfly's dual payment.
+  for(const id of [ramp,lantern]){
+    const s=battle(),b=s.battle
+    Object.assign(b,{sun:0,moon:0,sunTurn:b.turn,moonTurn:b.turn})
+    const victim=give(s,id),copy=give(s,'katana_mirror_copy');(b.kept??={})[copy]=true
+    const p=G.combos.plan(s,G.definition(s,copy),b.hand.indexOf(copy),[victim])
+    assert(p.fizzle&&!p.lanterns)
+    const at=b.events.length;ok(cast(s,copy,[victim]))
+    assert.deepEqual([...meters(b),...buffs(b)],[0,0,false,true,true])
+    assert(!b.events.slice(at).some(e=>e.type==='damage'||e.type==='lanterns'||e.type==='stance-start'))
+  }
+}
+{
+  // A retained sleeve with 月华 may cool even at zero. Queued cards must still
+  // meet their own pre-cast resource gates instead of spending carried stamps.
+  const s=battle(),b=s.battle,sleeve=catalog.arsenal.styles.sleight.cards[6],counter=catalog.arsenal.styles.sleight.cards[4]
+  Object.assign(b,{heat:0,heatUsed:0,sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn})
+  const [batch,finisher,guard,ward]=[sleeve,drop,counter,gate].map(id=>give(s,id))
+  b.kept=Object.fromEntries([batch,finisher,guard,ward].map(id=>[id,true]))
+  castId(s,'link_weapon_greatsword')
+  assert.deepEqual([b.arm,...meters(b),...buffs(b)],['greatsword',0,0,false,true,true])
+  assert([batch,finisher,guard,ward].every(id=>b.carried[id]==='daggers'&&b.hand.includes(id)))
+  const at=b.events.length,turn=b.turn
+  const r=ok(cast(s,batch,[finisher,guard,ward]));assert(!r.forcedTurn)
+  const events=b.events.slice(at)
+  assert.equal(events.filter(e=>e.fizzle&&e.sleeve).length,2)
+  assert.deepEqual([...new Set(events.filter(e=>e.type==='damage').map(e=>e.skillId))],[ward])
+  assert(!b.isshin&&!b.counterReady);assert.equal(b.turn,turn)
+  assert.deepEqual([b.heat,b.heatUsed,...meters(b),...buffs(b)],[0,0,0,0,false,true,true])
+  assert.equal(b.block,G.actorAtk(s));assert([finisher,guard,ward].every(id=>b.piles.daggers.discard.includes(id)))
 }
 console.log('Gauges:',pairs,'campaign / ordered weapon pairs; rejected gear and no-op swaps, hot/cold/random/reset/mirror transfers, retained cards, both save slots and attack expiry passed.')
 // Optional: serve dist/ on loopback, then run with --browser http://127.0.0.1:8000.
@@ -242,7 +277,7 @@ if(process.argv[2]==='--browser'){
       assert.equal(await bars.count(),0)
       assert.deepEqual(await page.evaluate(key=>{const b=JSON.parse(localStorage.getItem(key)).state.battle;return [b.arm,b.sun,b.moon,b.moonTurn===b.turn]},f.key),['greatsword',0,0,true])
       assert.deepEqual(errors,[])
-      console.log(f.mode+': landscape touch, 75/100 → no shadow bars; saved greatsword/heat and earned 寒月 survived reload.')
+      console.log(f.mode+': landscape touch, 75/100 → no shadow bars; saved greatsword/heat and earned 月华 survived reload.')
       await page.close()
     }
   }finally{await browser.close()}

@@ -23,7 +23,11 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       for(const id of disciplines[k].cards){
         const d=cards[id]
         assert.equal(cardRule(d).chain,'')
-        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,k==='swarm'?d.move.shadowDouble?0:3:k==='sleight'?(d.move.power&&!d.move.drop||d.move.sleeve?3:0):k==='twilight'?d.move.power&&!d.move.chilian?3:0:k==='mirror'?d.move.call||d.move.shatter?3:0:d.move.use?0:3)
+        if(['twilight','sleight','swarm'].includes(k)){
+          assert.match(d.desc,k==='twilight'?/升温.*日影/:k==='sleight'?/排热.*月影/:d.move.shadowDouble?/自由辅助/:/日炎和月华同时生效/)
+          continue
+        }
+        assert.equal((d.desc.match(/^[①②③]/gm)||[]).length,k==='mirror'?d.move.call||d.move.shatter?3:0:d.move.use?0:3)
       }
       continue
     }

@@ -82,7 +82,11 @@ function equipFamily(s,k){
   if(!styles.length)return
   // Include the first school's non-finishers, expanding to a second only
   // when necessary to reach the existing 20-card floor and copy limits.
-  const ids=styles.flatMap(style=>style.cards.filter(id=>!cards[id].move.finish)).slice(0,7)
+  // A newly earned dagger must teach both builders, one release, and the always-playable support.
+  // Existing owned decks return above unchanged. Do not grant the All Cards collection here.
+  const ids=k==='daggers'?[disciplines.twilight.cards[0],disciplines.sleight.cards[0],disciplines.swarm.cards.at(-1),
+    disciplines.twilight.cards[5],disciplines.sleight.cards[1],disciplines.swarm.cards[0],disciplines.twilight.cards[2]]:
+    styles.flatMap(style=>style.cards.filter(id=>!cards[id].move.finish)).slice(0,7)
   const deck=Array.from({length:20},(_,i)=>ids[i%ids.length])
   for(const id of new Set(deck)){
     const amount=deck.filter(k=>k===id).length-(s.souls.red[id]||0)

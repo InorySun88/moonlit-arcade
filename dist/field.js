@@ -23,14 +23,17 @@ export function fieldEvents(scene,trip,kit,tex){
   const block=(node,m,x,y,z,w,h,d)=>part(node,new T.BoxGeometry(w,h,d),m,x,y,z)
   block(box,wood,0,.221,0,.982,.427,.561)
   block(box,warm,0,.447,0,.941,.021,.559)
-  for(const y of [.052,.39])block(box,precious,0,y,0,1.01,.056,.584)
+  // These shapes belong to this prop; each fitting keeps its own mesh and transform.
+  const rim=new T.BoxGeometry(1.01,.056,.584)
+  for(const y of [.052,.39])part(box,rim,precious,0,y,0)
   cover.position.set(0,.444,-.282)
-  const lid=(x,width,r,m)=>part(cover,new T.CylinderGeometry(r,r,width,20,1,false,-PI*.5,PI).rotateZ(PI/2).rotateX(-PI/2),m,x,0,.282)
-  lid(0,.981,.282,wood)
+  const arch=(width,r)=>new T.CylinderGeometry(r,r,width,20,1,false,-PI*.5,PI).rotateZ(PI/2).rotateX(-PI/2)
+  part(cover,arch(.981,.282),wood,0,0,.282)
+  const band=arch(.058,.294),strap=new T.BoxGeometry(.058,.371,.585),stud=new T.SphereGeometry(.014,8,6)
   for(const s of [-1,1])for(const d of [.276,.462]){
-    lid(d*s,.058,.294,precious)
-    block(box,precious,d*s,.207,0,.058,.371,.585)
-    for(const y of [.109,.332])part(box,new T.SphereGeometry(.014,8,6),warm,d*s,y,.294)
+    part(cover,band,precious,d*s,0,.282)
+    part(box,strap,precious,d*s,.207,0)
+    for(const y of [.109,.332])part(box,stud,warm,d*s,y,.294)
   }
   block(box,precious,0,.35,.304,.147,.197,.061)
   part(box,new T.OctahedronGeometry(.058),warm,0,.357,.342)

@@ -1,6 +1,6 @@
 import {saveSlot,hasLegacySave} from './save-slots.js'
 import {openingEnemy,briefing} from './first-battle.js'
-import {altarScript,prayerPage} from './altar-story.js'
+import {altarPages,altarPageIndex,prayerPage} from './altar-story.js'
 import {fujinoCard} from './fujino-assist.js'
 export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
 import './combos.js'
@@ -460,11 +460,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   // never opens the chapter on Continue. Its dialogue cannot grant combat loot.
   const waitingPrayer=()=>s.altarPromise?.page===prayerPage&&s.altarPromise.walk===true
   function altarPage(from,step){
-    const c=s.altarPromise,to=from+step
-    if(!ready||blocked||s.gameOver||s.battle||receipt||!c||c.page!==from||waitingPrayer()||
-      !Number.isInteger(from)||(step!==1&&step!==-1)||to<0||to===prayerPage&&from>prayerPage)return false
+    const c=s.altarPromise,i=c?altarPageIndex(c.page):-1
+    if(!ready||blocked||s.gameOver||s.battle||receipt||waitingPrayer()||
+      i<0||altarPages[i].step!==from||(step!==1&&step!==-1)||step<0&&(i===0||from===prayerPage+1))return false
     if(from===prayerPage&&step===1)c.walk=true // only a real chapel prayer can advance this page
-    else if(to===altarScript.length){
+    else if(i+step===altarPages.length){
       W.data(s).flags.fujino_companion=true
       delete s.altarPromise
       // The shrine already saved the completed fight. Do not replay the join
@@ -473,7 +473,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         W.data(s.checkpoint).flags.fujino_companion=true
         delete s.checkpoint.altarPromise
       }
-    }else c.page=to
+    }else c.page=altarPages[i+step].step
     save();return true
   }
   function skipOpeningLesson(){

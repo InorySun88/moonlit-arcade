@@ -404,7 +404,7 @@ async function boot(){
     const t=map.at(player.x,player.z,player.y)
     const hint=arrivalHint // a route arrival must not replace an active guard warning
     if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
-      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:wallTarget(map,trip.state,t)
+      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:trip.lessonPost||wallTarget(map,trip.state,t)
       if(target!==trail?.target)trail={map,target,auto:true}
     }
     if(map.vintage&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
@@ -803,11 +803,20 @@ async function boot(){
     const a=hero.root.rotation.y
     return 100*groundOffset((x*cos(a)+z*sin(a))*.01,(z*cos(a)-x*sin(a))*.01,tread)
   }
-  function lookAtAltar(){
-    // The modal suspends normal frames. Render the real statue from its
-    // prayer camera without moving the player, entering a tile, or saving.
+  let altarTurn=null
+  function lookAtAltar(start=false){
+    // Pan the real chapel camera, not the player. The settled shot is still
+    // redrawn on resize, but the dialogue doesn't keep the world ticking.
+    const now=performance.now()
+    if(start)altarTurn=motion.checked&&!reduced?now:null
     const at=votiveAt(origin.zones.get(0))
     framePrayer(camera,at,0)
+    if(altarTurn!==null){
+      const t=fade(now-altarTurn,0,650)
+      camera.rotateY(-.56*(1-t))
+      camera.updateMatrixWorld()
+      if(t===1)altarTurn=null
+    }
     world.update(camera.position,0,camera,at.y)
     pipeline3d.render(time,at.y,0,2**Number($('ev').value),reflection.checked)
   }
@@ -946,6 +955,7 @@ async function boot(){
     const elapsed=Math.max(0,(now-last)*.001)
     last=now
     if(!document.hidden&&!paused())draw(Math.min(elapsed,.07),elapsed)
+    else if(!document.hidden&&!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null)lookAtAltar()
     requestAnimationFrame(animate)
   }
   function controls(){

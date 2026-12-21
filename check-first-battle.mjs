@@ -6,7 +6,7 @@ import {spawnSync} from 'node:child_process'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 import {openingEnemy,briefing} from './dist/first-battle.js'
-import {altarScript,altarTitle,altarVoices,altarManuscript,prayerPage} from './dist/altar-story.js'
+import {altarScript,altarTitle,altarVoices,altarManuscript,altarPages,altarPageIndex,prayerPage} from './dist/altar-story.js'
 import {votiveAt} from './dist/votive.js'
 import {fujinoPost} from './dist/outer-wall-plan.js'
 // A Continue builds four full districts. Release each scenario's maps before
@@ -25,6 +25,14 @@ const read=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,createJourney,saveSlot,flowBlade}=await import('./dist/rpg.js')
 const source=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
+const {fujinoAdvice}=await import('./dist/awakening.js')
+function checkAdvice(trip,first){
+  for(const english of [false,true]){
+    const [goal,line]=fujinoAdvice((en,zh)=>english?en:zh,trip)
+    assert.equal(goal,first?(english?'Face the enemy':'试试身手'):(english?'Enter the city':'进城'))
+    assert.match(line,first?/enemy ahead|前面有个敌人/:/outer gate|外城门/)
+  }
+}
 const memory=()=>({getItem(k){return this[k]??null},setItem(k,v){this[k]=v}})
 const make=(store,mode,seed=221)=>createJourney(source,buildMap(layout),store,seed,mode)
 function blade(s){
@@ -34,7 +42,7 @@ function blade(s){
 }
 function approach(j,custom){
   const p={...j.begin({newGame:true,teach:true})},post=j.lessonPost
-  assert.equal(post.id,1);assert.equal(post.cell,1)
+  assert.equal(post.id,1);assert.equal(post.cell,1);checkAdvice(j,true)
   blade(j.state);blade(j.state.checkpoint)
   j.enter(p,0)
   if(custom)assert(j.dispatch({type:'weaponDeck',family:'katana',cards:custom}).ok)
@@ -65,12 +73,32 @@ function followAltarStory(j,mem,mode){
   const legacy=memory(),old=JSON.parse(mem[slot]);delete old.receipt.altarPromise;legacy[slot]=JSON.stringify(old)
   const c=make(legacy,mode);c.begin();c.leave();assert(!c.state.altarPromise)
   let pos={...j.leave()};j.enter(pos,pos.yaw);assert.deepEqual(j.state.altarPromise,{page:0})
-  assert(!j.altarPage(0,2)&&!j.altarPage(0,-1))
-  for(let i=0;i<prayerPage;i++)assert(j.altarPage(i,1))
+  assert(!j.altarPage(1,2)&&!j.altarPage(1,-1))
+  // Old-format direction IDs must resume without healing, moving or paying again.
+  const oldCue=JSON.parse(mem[slot]),cue=mode==='challenge'?0:3,store=memory()
+  oldCue.state.altarPromise={page:cue};store[slot]=JSON.stringify(oldCue)
+  const resumed=make(store,mode);resumed.begin()
+  assert.equal(resumed.state.altarPromise.page,cue);assert(!resumed.waitingPrayer)
+  assert.equal(altarPages[altarPageIndex(cue)].step,cue+1)
+  assert.deepEqual(resumed.place,oldCue.place);assert.equal(items(resumed),loot)
+  assert.equal(resumed.state.hp,j.state.hp);assert.equal(JSON.stringify(resumed.state.checkpoint),JSON.stringify(j.state.checkpoint))
+  assert(resumed.altarPage(cue+1,1));assert.equal(resumed.state.altarPromise.page,cue+2)
+  for(const {step} of altarPages){
+    if(step===prayerPage)break
+    assert.equal(altarPages[altarPageIndex(j.state.altarPromise.page)].step,step)
+    if(step===4){
+      assert(!j.altarPage(2,1));assert(j.altarPage(4,-1))
+      assert.equal(j.state.altarPromise.page,2);assert(j.altarPage(2,1))
+    }
+    assert(j.altarPage(step,1))
+  }
   assert(j.altarPage(prayerPage,-1));j=fresh();assert.equal(j.state.altarPromise.page,prayerPage-1)
   assert(j.altarPage(prayerPage-1,1));assert(j.altarPage(prayerPage,1));assert(j.waitingPrayer)
   assert(!j.altarPage(prayerPage,1)&&!j.altarPage(prayerPage,-1))
   j=fresh();pos={...j.place};j.enter(pos,pos.yaw);assert(j.waitingPrayer)
+  // Asking Fujino during the physical walk must not reveal the later gate.
+  for(const english of [false,true])assert.deepEqual(fujinoAdvice((en,zh)=>english?en:zh,j),
+    [english?'Pray at the statue':'向圣像祈祷',altarScript[prayerPage][english?2:1]])
   const checkpoint=JSON.stringify(j.state.checkpoint),beforeZ=pos.z
   assert(!j.interact().prayer);assert.equal(JSON.stringify(j.state.checkpoint),checkpoint)
   for(let n=0;n<600&&!j.prompt().includes('祈祷');n++){
@@ -83,6 +111,7 @@ function followAltarStory(j,mem,mode){
   assert.equal(j.state.checkpoint.node,0);assert.equal(j.state.checkpoint.altarPromise.page,prayerPage+1)
   const stored=JSON.parse(mem[slot]);assert.deepEqual(stored.checkpoint,stored.place)
   j=fresh();assert(!j.waitingPrayer);assert(!j.altarPage(prayerPage+1,-1))
+  assert(!j.altarPage(prayerPage,1));assert(!j.state.worldState.flags.fujino_companion)
   for(let i=prayerPage+1;i<altarScript.length;i++){
     assert.equal(j.state.altarPromise.page,i);assert(j.altarPage(i,1))
     if(i===prayerPage+5)j=fresh()
@@ -91,10 +120,17 @@ function followAltarStory(j,mem,mode){
   assert(!j.state.checkpoint.altarPromise);assert(j.state.checkpoint.worldState.flags.fujino_companion)
   assert(!j.altarPage(altarScript.length-1,1));assert.equal(fujinoPost(j.map,j.state).id,5)
   j=fresh();assert(!j.state.altarPromise&&!j.state.battle&&!j.receipt);assert.equal(j.state.metrics.kills,1)
+  j.enter(j.place,j.place.yaw)
+  checkAdvice(j,false) // After the join she can give the normal gate directions.
+  assert(j.interact().prayer,'the same statue still accepts an ordinary prayer')
+  assert(!j.state.altarPromise&&!j.state.checkpoint.altarPromise)
   assert.equal(items(j),loot,'chapter cannot pay for the altar or give a weapon again')
   console.log(mode+': chapter resumed before/after real chapel prayer; one checkpoint and story companion, no combat gift or replay.')
 }
 assert.equal(altarTitle[0],'第一章：圣像前的约定')
+assert.deepEqual(altarPages.map(p=>p.step),[1,2,...Array.from({length:21},(_,n)=>n+4)])
+assert.deepEqual(altarPages.at(-1).line,['藤乃加入队伍。','Fujino joins the party.'])
+assert(altarPages.filter(p=>p.voice!=='join').every(p=>p.line[0]===altarScript[p.step][1]&&p.line[1]===altarScript[p.step][2]))
 assert.deepEqual(altarManuscript().split('\n'),altarScript.map(([actor,line])=>altarVoices[actor][0]+'：'+line))
 assert(altarScript.every(([actor,zh,en])=>altarVoices[actor]&&zh.trim()&&en.trim()))
 function readPages(j){
@@ -219,6 +255,7 @@ for(const mode of ['all-cards','challenge']){
     const m=memory(),old=make(m,mode)
     old.begin({newGame:true,teach:skip==='lessons'})
     if(skip==='lessons')old.skipOpeningLesson()
+    checkAdvice(old,false)
     const c=make(m,mode);c.begin({teach:true});assert(!c.lessonPost)
     assert(!c.state.openingLesson&&!c.state.checkpoint.openingLesson);blade(c.state)
     const t=c.map.zones.get(1).cells[0];c.enter({x:t.x,y:t.h,z:t.z},0)

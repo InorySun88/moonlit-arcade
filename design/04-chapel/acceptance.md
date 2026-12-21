@@ -122,7 +122,7 @@ Apple M4 Pro，Chromium 153.0.8010.12，ANGLE Metal，1080 × 640，像素比 1�
 | 构件包围盒 | `node --expose-gc bench-placement-bounds.mjs` |
 | 构件矩阵 | `node --expose-gc bench-castle-basis.mjs` |
 | 守卫模型 | `node bench-field-guard-hair.mjs 7d2188b 3` |
-| 锻造结果 | `node bench-forge-recipes.mjs f258b28` |
+| 装备生成与购买（先前锻造的历史结果见上表） | `node check-gear-draws.mjs f258b28` |
 | 横屏暂停 | `node check-phone-rotation.mjs` |
 | 序章与分槽 | `node check-campaign-modes.mjs --browser` |
 | 楼梯镜头 | [楼梯复验脚本](../../check-stair-camera.py)，需 Python 虚拟环境及 Playwright |

@@ -57,6 +57,10 @@ else{
     const saves=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-outer-wall.json',import.meta.url),'utf8'))
     for(const k of ['start','catalog','owned','first','loot','receipt','cache'])expected[k]=saves[k]
   }
+  // The retired configuration changes save fields and the first lord's frozen
+  // reward catalog. Keep the original inventory and 52 formations pinned.
+  if(!catalog.cards.green_common)Object.assign(expected,JSON.parse(fs.readFileSync(
+    new URL('./design/qa/chapter-one-skill-retirement.json',import.meta.url),'utf8')))
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

@@ -513,7 +513,7 @@ for(const id of [43,44,45,46]){
   resolve()
   if(id===43){
     assert(s.relics.includes('月影钥匙')&&s.bossCopies.boss_lord_0>0&&s.fragments.lord_0>0)
-    assert(s.permanent.charmUnlocked)
+    assert(!s.permanent.charmUnlocked)
     const replay=newRun(782347,{...storage}),site=map.zones.get(43).bossTile
     replay.begin()
     go(43,1,replay)

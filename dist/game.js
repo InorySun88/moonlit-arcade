@@ -14,7 +14,7 @@ import {createYinling,portraitMaps} from './yinling.js'
 import {framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
-import {birth,wallViews,wallDirections,wallLookout,wallAim} from './outer-wall-plan.js'
+import {birth,wallViews,wallDirections,wallLookout,wallAim,wallTarget,fujinoPost} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 import {regions} from './regions.js'
 import {liftCar} from './lift.js'
@@ -362,15 +362,7 @@ async function boot(){
     const t=map.at(player.x,player.z,player.y)
     const hint=arrivalHint // a route arrival must not replace an active guard warning
     if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
-      const throne=map.zones.get(43)
-      const past=mode==='all-cards'&&(t===throne.cells[1]||t?.id===56)
-      const w=map.curtain,seen=trip.state.visited
-      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:
-        trip.state.bosses['0:43']||past?w.gate.trigger:
-        !seen['0:38']&&!trip.state.roomExploration.rooms['0:5']?.visited[w.outer.back.cell]?w.outer.back:
-        !seen['0:38']?map.zones.get(38).cells[0]:
-        !seen['0:495']&&!w.clock.open?w.jump.to:
-        !w.clock.open?w.clock.trigger:throne.cells[0]
+      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:wallTarget(map,trip.state,t)
       if(target!==trail?.target)trail={map,target,auto:true}
     }
     if(!trail||view!=='walk'||tour||duel.active||vista||ride){
@@ -793,8 +785,8 @@ async function boot(){
         player.z> -800?.42*fade(31.36-player.y,0,22.4):0)
     }
     audio.water(water)
-    const inChapel=map===origin&&view!=='title'&&!duel.active&&!ride&&!vista&&currentRoom===0
-    guideNPC.update(inChapel,inChapel&&!tour&&view==='walk'&&!portrait,player,camera,dt)
+    const post=map===origin&&view!=='title'&&!duel.active&&!ride&&!vista?fujinoPost(map,trip.state):null
+    guideNPC.update(post?.id===currentRoom?post:null,!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
       const p=hero.root.position

@@ -2,15 +2,13 @@
 // to reproduce the checked-in expectations without importing both rule graphs.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
+import {loadTestRules} from './load-test-rules.mjs'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 const dir=resolve(process.argv.slice(2).find(v=>v!=='--print')||'.','dist'),read=n=>fs.readFileSync(resolve(dir,n),'utf8')
 const hash=o=>createHash('sha256').update(typeof o==='string'?o:JSON.stringify(o)).digest('hex')
-const b=vm.createContext({console,structuredClone})
-for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(src),b,{filename:src})
-globalThis.SoulGame=b.SoulGame
+loadTestRules(read)
 const {buildMap}=await import(pathToFileURL(resolve(dir,'area.js')))
 const {G,catalog,createJourney,slot}=await import(pathToFileURL(resolve(dir,'rpg.js')))
 const m=new Map(),storage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)}

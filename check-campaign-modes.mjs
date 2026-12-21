@@ -4,14 +4,12 @@
 // node check-campaign-modes.mjs --browser
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import vm from 'node:vm'
-import {birth} from './dist/outer-wall-plan.js'
+import {loadTestRules} from './load-test-rules.mjs'
+import {birth,fujinoPost,wallTarget} from './dist/outer-wall-plan.js'
 import {buildMap} from './dist/area.js'
 
 const read=file=>fs.readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
-const box=vm.createContext({console,structuredClone})
-for(const [,src] of read('index.html').matchAll(/<script src="\.\/(rules\/[^"]+)"/g))vm.runInContext(read(src),box,{filename:src})
-globalThis.SoulGame=box.SoulGame
+loadTestRules(read)
 const {G,createJourney,slot,saveSlot,hasSave,eraseSave}=await import('./dist/rpg.js')
 const world=JSON.parse(read('rules/world-map.json')),data=JSON.parse(read('area.json'))
 const challenge='challenge',all='all-cards',other=saveSlot(challenge)
@@ -154,6 +152,19 @@ for(const mode of [all,challenge]){
   assert.equal(resumed.place.yaw,.33)
   equipped(resumed.state)
   for(const [key,value] of before)assert.equal(memory.get(key),value)
+
+  const {map,state}=j,gate=map.curtain.outer.back,chapel=map.zones.get(0).cells[0]
+  assert.equal(fujinoPost(map,state),chapel)
+  assert.equal(wallTarget(map,state),gate)
+  j.enter(gate,0)
+  assert.equal(fujinoPost(map,state),gate)
+  assert.equal(wallTarget(map,state).id,38)
+  j.enter(chapel,0)
+  const returned=run(mode)
+  assert.equal(fujinoPost(returned.map,returned.state),returned.map.curtain.outer.back)
+  assert.equal(fujinoPost(map,state.checkpoint),chapel)
+  j.enter(map.zones.get(38).cells[0],0)
+  assert.equal(wallTarget(map,state),map.curtain.jump.to)
 }
 console.log('Campaign saves: incompatible live or checkpoint, explicit fresh game, independent profiles, backups and stale tabs passed.')
 

@@ -22,7 +22,7 @@ function handler(name){
   assert(match,'Missing production handler '+name);return match[0]
 }
 for(const name of ['go','jump','pass','goLift','pin','drawMap'])parts.push(handler(name))
-for(const pattern of [/^    \$\('leaveTour'\)\.onclick=[\s\S]*?^    \}/m,/^    const preview=.*$/m,/^    let adventurePreview\n    direct\.onchange=[\s\S]*?^    \}/m,/^  const gates=.*$/m]){
+for(const pattern of [/^    \$\('leaveTour'\)\.onclick=[\s\S]*?^    \}/m,/^    const preview=.*$/m,/^    let adventurePreview\n    direct\.onchange=[\s\S]*?^    \}/m,/^  const gates=.*(?:\n    .*)*$/m]){
   const match=game.match(pattern);assert(match,'Missing production map dependency '+pattern);parts.push(match[0])
 }
 const chart=html.match(/<dialog id="chart"[\s\S]*?<\/dialog>/)[0]
@@ -95,11 +95,12 @@ try{
       return a.length
     }
 
-    window.chapelFlips=(version,en)=>{
-      setup(version,2,en)
-      const survey=$('survey'),{mirrors,devices}=area.chapel
-      const gates=[...devices,...mirrors.flatMap(g=>[g,g.ladder])].sort((a,b)=>a.bit-b.bit)
-      if(gates.map(g=>g.bit).join()!=='1,4,32,128,256,512,1024')throw Error('Chapel switch fixture')
+    window.surveyFlips=(version,en,id)=>{
+      setup(version,id,en)
+      const survey=$('survey'),{mirrors,devices}=area.survey
+      const gates=area.vintage?[...area.vintage.ladders,area.vintage.home]:
+        [...devices,...mirrors.flatMap(g=>[g,g.ladder])].sort((a,b)=>a.bit-b.bit)
+      if(area.chapel&&gates.map(g=>g.bit).join()!=='1,4,32,128,256,512,1024')throw Error('Chapel switch fixture')
       const current=()=>survey.querySelector('svg'),frames=[]
       const revision=trip.revision
       open();const reference=current().outerHTML;locate(0)
@@ -107,12 +108,12 @@ try{
         const saved=g.open
         try{
           g.open=!saved;open();const changed=current()
-          if(changed.outerHTML===reference)throw Error('Stale Chapel flag '+g.bit+' '+version)
+          if(changed.outerHTML===reference)throw Error('Stale map flag '+(g.bit??'mirror')+' '+version)
           frames.push(changed.outerHTML)
           locate(0);open()
-          if((changed===current())!==(version==='head'))throw Error('Did not reuse stable Chapel flag '+g.bit)
+          if((changed===current())!==(version==='head'))throw Error('Did not reuse stable map flag '+(g.bit??'mirror'))
           locate(0);g.open=saved;open()
-          if(current().outerHTML!==reference||trip.revision!==revision)throw Error('Roundtrip flag '+g.bit)
+          if(current().outerHTML!==reference||trip.revision!==revision)throw Error('Roundtrip flag '+(g.bit??'mirror'))
           frames.push(current().outerHTML);locate(1)
         }finally{g.open=saved}
       }
@@ -217,6 +218,33 @@ try{
       check(!walk.tour&&$('leaveTour').hidden&&walk.player.x===saved[2]&&walk.player.z===saved[3],'exit tour restores walking position')
       return frames
     }
+    // Stage only the two map interactions. The live boss and the walk use check-cellar-journey.
+    window.cellarWalk=mode=>{
+      const {trip,live}=makeGame('head',mode,true)
+      if(mode==='challenge')trip.state.bosses['0:43']=true
+      const gate=trip.map.curtain.sluice
+      live.stage(gate.trigger)
+      if(!trip.interact().ok||!gate.open)throw Error('Cellar gate')
+      live.pass()
+      const area=trip.map,entry=trip.passage().cell,rest=area.zones.get(106).center
+      live.stage(rest)
+      launch.click()
+      if($('direct').checked)throw Error('Cellar should default to walk')
+      // Even a previously visited cell is a waypoint when map teleport is off.
+      $('routes').querySelector('button').click()
+      const {player,trail}=live.read()
+      if($('chart').open||player.x!==rest.x||player.z!==rest.z||trip.state.node!==106||
+        trail?.target!==entry||!trail.tree.get(rest)?.to)throw Error('Visited cellar room must give directions')
+      live.stage(entry)
+      launch.click()
+      $('regions').querySelector('[data-region="0"]').click()
+      const back=trip.area(0).ports.findIndex(p=>p.to===9)
+      $('routes').querySelectorAll('button')[back].click()
+      if(!$('chart').open||trip.map!==area||!$('mapNote').textContent.includes('北窖'))throw Error('Map used an open cellar gate')
+      $('chart').close()
+      live.pass()
+      if(trip.state.zone!==0||trip.state.node!==527)throw Error('Could not walk back through 527')
+    }
     window.openTouch=(version,id)=>{setup(version,id);open();locate(0);open()}
     window.chosen=()=>choice
     window.sample=(version,id)=>{
@@ -229,16 +257,17 @@ try{
       return {firstTime,time,count,reused}
     }
   },{chart,parts})
-  // First exercise each Chapel gate separately while the journey revision stays fixed.
-  for(const en of [false,true]){
-    const actual=await page.evaluate(en=>[window.chapelFlips('base',en),window.chapelFlips('head',en)],en)
-    assert.deepEqual(actual[0],actual[1],'seven Chapel switch and return paths '+en)
+  // Exercise each extra marker separately while the journey revision stays fixed.
+  for(const id of [2,9])for(const en of [false,true]){
+    const actual=await page.evaluate(([en,id])=>['base','head'].map(v=>window.surveyFlips(v,en,id)),[en,id])
+    assert.deepEqual(actual[0],actual[1],'map switch and return paths '+[id,en])
   }
   for(const mode of ['all-cards','challenge'])for(const en of [false,true]){
     const actual=await page.evaluate(([mode,en])=>[window.realChapel('base',mode,en),window.realChapel('head',mode,en)],[mode,en])
     assert.deepEqual(actual[0],actual[1],'production handler / Chapel route parity '+[mode,en])
   }
-  console.log('Chapel: 14 individual flag flips and reversals; four real-handler cases (two modes × two locales)')
+  for(const mode of ['all-cards','challenge'])await page.evaluate(mode=>window.cellarWalk(mode),mode)
+  console.log('Chapel and cellar: 20 flag flips and reversals, four Chapel routes and both cellar walk modes')
   let steps=0
   for(const id of await page.evaluate(()=>window.ids))steps+=await page.evaluate(id=>window.check(id),id)
   for(const id of [0,2]){

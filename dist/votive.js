@@ -2,7 +2,7 @@ import * as T from './vendor/three.js'
 import {V,PI,tau,sin,cos,lerp,fade,grid,rings,tube,ellipsoid,join} from './geometry.js'
 
 export function votiveAt(zone){
-  const t=zone.shrine||zone.cells[0]
+  const t=zone.shrine||zone.center||zone.cells[0]
   return {x:t.x-2.1,y:t.h,z:t.z-1.45}
 }
 
@@ -108,7 +108,7 @@ function statue(m,far=false){
 }
 export function buildVotives({layout,m,put,lanterns,proxies}){
   const casts=statue(m)
-  if(layout.chapel){
+  if(layout.chapel||layout.vintage){
     // Same feather sweeps and profile at a distance. Prayer always uses the full casting.
     const far=statue(m,true)
     for(const [i,[g]] of casts.entries()){

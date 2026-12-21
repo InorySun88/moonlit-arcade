@@ -31,7 +31,7 @@ function walkRooms(map){
   const reached=new Map([[entrance,0]]),queue=[entrance]
   for(const t of queue){
     if(t.drop&&!reached.has(t.drop)){reached.set(t.drop,reached.get(t)+1);queue.push(t.drop)}
-    if(t.mirror?.to===map.area.id&&!reached.has(t.mirror.end)){reached.set(t.mirror.end,reached.get(t)+1);queue.push(t.mirror.end)}
+    if(t.mirror?.to===map.area.id&&t.mirror.gate?.open!==false&&!reached.has(t.mirror.end)){reached.set(t.mirror.end,reached.get(t)+1);queue.push(t.mirror.end)}
     if(map.survey){
       const link=t.transfer
       if(link&&(!link.gate||link.gate.open)&&!reached.has(link.to)){
@@ -205,10 +205,14 @@ function explore(map,kit){
   if(map.survey){
     checkViews(map,scene,castle)
     const paths=wallDirections(map,map.ports[0].cell)
-    const reserved=map.chapel?.mirrors.flatMap(g=>[g.high,g.ladder.trigger])||[]
+    const reserved=map.chapel?.mirrors.flatMap(g=>[g.high,g.ladder.trigger])||map.vintage?.ladders.map(g=>g.trigger)||[]
     assert.equal(paths.size,map.tiles.size-reserved.length)
     for(const t of reserved)assert(!paths.has(t))
-    for(const g of map.chapel?.ladders||[])g.open=true
+    for(const g of map.survey.ladders||[]){
+      assert(paths.has(g.foot))
+      g.open=true
+    }
+    assert.equal(wallDirections(map,map.ports[0].cell).size,map.tiles.size)
     const locks=map.survey.devices.filter(g=>g.edge)
     for(const {edge:{cell,other}} of locks){
       const p=point(cell)
@@ -600,7 +604,7 @@ export function checkCastle(newRun,world,slot,G){
     assert.equal(enemies[0].monsterId,test.sentryId(p))
     assert(enemies.every(e=>e.kind==='boss'&&castellans[e.monsterId].zone===G.areaTier(z.id)))
   }
-  assert.deepEqual([rooms,tiles,doors,links,stops],[2100,105561,2891,38,0])
+  assert.deepEqual([rooms,tiles,doors,links,stops],[2142,105835,2936,38,0])
   const explorer=newRun(326,null),found=new Set()
   enterCity(explorer)
   for(const {id} of world.zones)for(const z of explorer.area(id).zones.values()){
@@ -724,7 +728,12 @@ function campaign(newRun,world,slot){
       for(const t of map.tiles.values()){
         j.enter(point(t),0)
         if(s.battle)win()
-        if(['开启宝箱','触碰祭坛','休息并存档'].includes(j.prompt())&&s.checkpoint.node!==t.id)assert(j.interact().ok)
+        if(['开启宝箱','触碰祭坛','向圣像祈祷 · 存档'].includes(j.prompt())&&s.checkpoint.node!==t.id)assert(j.interact().ok)
+      }
+      const outpost=map.zones.get(s.node).outpost
+      if(outpost){
+        assert(j.enter(point(outpost.landing),0)?.ok)
+        go(id,outpost.origin)
       }
     }
     if(!id){
@@ -775,7 +784,7 @@ function campaign(newRun,world,slot){
     }
     if(id!==9)for(const t of map.tiles.values()){
       if(t.zone.type.includes('Boss')||t.zone.outpost)continue
-      if(t.returnMirror||(map.curtain||map.avenuePlan||map.chapel)?.ladders.some(g=>g.trigger===t)){
+      if(t.mirror?.high||t.rear?.ladder&&t===t.rear.trigger||t.returnMirror||(map.curtain||map.avenuePlan||map.chapel)?.ladders.some(g=>g.trigger===t)){
         assert(j.travelReason(id,point(t)))
         continue
       }
@@ -829,5 +838,5 @@ function campaign(newRun,world,slot){
     console.log(map.area.name,'level',s.lv,'battles',count,'save length',store[slot].length)
   }
   console.log('Largest save',largest,'bytes')
-  assert.deepEqual([seen.size,Object.keys(s.bosses).length,Object.keys(s.trials).length],[127,9,9])
+  assert.deepEqual([seen.size,Object.keys(s.bosses).length,Object.keys(s.trials).length],[128,9,9])
 }

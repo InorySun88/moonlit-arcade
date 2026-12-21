@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {routes,guard,ports,east,north,stairs as flights} from '../../dist/clock-plan.js'
 import {commissions,stations} from '../../dist/clock-details.js'
 const preview=!fs.existsSync('dist/districts.js')
+if(!preview)await import('../../test-district-painters.mjs')
 const root=preview?'../../.qa/preview/':'../../dist/'
 const {buildMap}=await import(root+'area.js')
 const {solidKit,random}=await import(root+'geometry.js')

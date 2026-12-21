@@ -200,18 +200,18 @@ export function cellarDiagram(area,here,overview=false){
   }
   for(const e of area.arches){
     const closed=e.gate&&!e.gate.open
-    if(area.survey.frame&&closed)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#f54d50" stroke-width="5"/>'
-    if(e.bridge)svg+='<path d="'+line(e.cell,e.other)+'" stroke="#ffe9ac" stroke-width="6" '+(closed?'stroke-dasharray="4 4"':'')+'/>'
-    if(e.bridge&&closed)svg+='<rect x="'+(e.x-3)+'" y="'+(e.z-3)+'" width="6" height="6" fill="#fe5a53" stroke="#121423"/>'
+    if(area.survey.frame&&closed&&!e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#f54d50" stroke-width="5"/>'
+    if(e.bridge)svg+='<path data-deck="'+e.cell.zone.level+'" d="'+line(e.cell,e.other)+'" stroke="#ffe9ac" stroke-width="6" '+(closed?'stroke-dasharray="4 4"':'')+'/>'
+    if(e.bridge&&closed)svg+='<rect data-deck="'+e.cell.zone.level+'" x="'+(e.x-3)+'" y="'+(e.z-3)+'" width="6" height="6" fill="#fe5a53" stroke="#121423"/>'
+  }
+  if(area.vintage)for(const g of [...area.vintage.mirrors,area.vintage.home]){
+    for(const t of [g.origin,g.landing])svg+='<path data-deck="'+t.zone.level+'" d="M'+point(t)+'m0 -6l5 6-5 6-5-6Z" fill="'+(t.mirror?.gate?.open===false?'#ea9872':'#86fcff')+'" stroke="#111927" stroke-width="2"/>'
+    if(g.ladder)svg+='<path data-deck="'+g.ladder.foot.zone.level+' '+g.ladder.trigger.zone.level+'" d="'+line(g.ladder.foot,g.ladder.trigger)+'" stroke="'+(g.ladder.open?'#ffe9ac':'#fe5a53')+'" stroke-width="5" stroke-dasharray="2 1"/>'
   }
   svg+='</g>'
   if(overview){
-    const pins=area.survey.plan?.pins
-    const labels=pins?.map((id,i)=>[id,x+w*(i%3+.5)/3,i<3?z-95:z+d+95])||(area.keep?[[36,-795,-2010],[2,-470,-2010],[38,-145,-2010],[10,-795,-920],[0,-470,-920],[1,-145,-920]]:[[42,-390,-1250],[15,25,-1250],[13,440,-1250],
-      [30,-397,-1146],[7,-115,-1146],[48,165,-1146],[53,448,-1146],
-      [66,445,-710],
-      [91,-397,-103],[3,-115,-103],[87,165,-103],[77,448,-103],
-      [27,-390,-5],[0,25,-5],[59,440,-5]])
+    const labels=area.survey.plan?.pins?.map((id,i)=>[id,x+w*(i%3+.5)/3,i<3?z-95:z+d+95])||(area.keep?[[36,-795,-2010],[2,-470,-2010],[38,-145,-2010],[10,-795,-920],[0,-470,-920],[1,-145,-920]]:area.chapel?[[24,-297,-963],[20,0,-963],[66,297,-963],[71,-297,-191],[0,0,-191],[87,297,-191]]:[127,42,15,13,135,91,114,0,115,59]
+      .map((id,i)=>[id,x+w*(i%5+.5)/5,i<5?z-98:z+d+68]))
     for(const [id,u,v] of labels){
       const t=area.zones.get(id)
       svg+='<path d="M'+u+' '+v+'L'+point(t)+'" stroke="'+color(t.b)+'" stroke-opacity=".5" stroke-width="1.8" pointer-events="none"/>'
@@ -224,10 +224,10 @@ export function cellarDiagram(area,here,overview=false){
     }
     const t=area.zones.get(here)
     if(t)svg+='<circle cx="'+t.x+'" cy="'+t.z+'" r="15" stroke="#fff5ba" stroke-width="5" fill="#971c34" pointer-events="none"/>'
-    if(area.survey.frame)return svg+'</svg>'
-    svg+='<path fill="#f7dfb4" d="M545 -1084l-17 58 17-16 17 16Z"/><text x="545" y="-992" fill="#f7dfb4" font-size="30">N</text>'
-    for(const [x,b,name] of [[-390,4,'B3–12'],[25,16,'B13–21'],[440,24,'B22–34']])
-      svg+='<text x="'+x+'" y="74" fill="'+color(b)+'" font-size="39">◆ '+name+'</text>'
+    if(area.survey.plan||area.chapel)return svg+'</svg>'
+    svg+='<g transform="translate('+(x+w-32)+' '+(z+18)+')" fill="#f7dfb4"><path d="M0 0l-15 52 15-15 15 15Z"/><text y="87" font-size="30">N</text></g>'
+    for(const [i,b,name] of [[0,4,'高廊／塔楼'],[1,16,'B13–21'],[2,24,'B22–34']])
+      svg+='<text x="'+(x+w*(i+.5)/3)+'" y="'+(z+d+166)+'" fill="'+color(b)+'" font-size="36">◆ '+name+'</text>'
   }
   return svg+'</svg>'
 }

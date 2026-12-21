@@ -153,7 +153,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
   }
   function takeBlade(){
     resumeWalk()
-    effect('sheathe')
+    if(!trip.blocked)effect('sheathe')
   }
   function leave(){
     if(!dialog.open)return
@@ -177,6 +177,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect}
     if(!first)return menu()
     if(screen==='lesson')return leave()
     takeBlade()
+    if(trip.blocked)return dialog.close()
     draw(0,'lesson')
   }
   dialog.oncancel=e=>{e.preventDefault();if(first||screen==='choices')leave();else menu()}

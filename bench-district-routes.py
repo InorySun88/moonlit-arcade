@@ -117,7 +117,11 @@ with sync_playwright() as pw:
     p.goto(addr,wait_until='domcontentloaded');ready(p);assert p.evaluate('()=>localStorage.getItem('+json.dumps(key)+')')==val
     p.locator('#play').dispatch_event('click');p.wait_for_function("document.body.dataset.region==='2'")
     assert not p.locator('#awakening').evaluate('d=>d.open')
-    print('valid saved chapel resumes in area',p.evaluate('()=>document.body.dataset.region'),flush=True)
+    # The animation loop is disabled here. Enter the restored tile before
+    # taking the snapshot so rotation cannot trigger its first autosave.
+    resumed=p.evaluate('()=>readFrames()')
+    assert (resumed['id'],resumed['room'])==(2,0)
+    print('valid saved chapel resumes in area',resumed['id'],flush=True)
     # With the existing save selected, a cancelled or failed late load must not change slots.
     prev=p.evaluate('()=>JSON.stringify(localStorage)')
     # Hold a real HTTP module; Escape cancels only the overlay. Finishing the

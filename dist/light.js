@@ -576,7 +576,8 @@ export function pipeline(renderer,scene,camera,lights){
   const color=new T.WebGLRenderTarget(1,1,{type:colorType,depthTexture:new T.DepthTexture(1,1)})
   const mirror=new T.WebGLRenderTarget(1,1,{type:colorType})
   const sun=new T.OrthographicCamera(-13,13,13,-13,.1,74), reflected=new T.PerspectiveCamera()
-  const shadow=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)})
+  // The world shadow pass only samples depth; keep its unused color attachment single-channel.
+  const shadow=new T.WebGLRenderTarget(1,1,{format:T.RedFormat,depthTexture:new T.DepthTexture(1,1)})
   const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
   const quad=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const settings={rift:{value:new T.Vector4()},transition:{value:0},exposure:{value:1},focus:{value:0},pixel:{value:new T.Vector2()},image:{value:color.texture},depths:{value:color.depthTexture},time:U.time,grain:{value:1}}

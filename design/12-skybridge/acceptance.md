@@ -4,7 +4,7 @@
 
 ## 110 室精修验收
 
-[逐间图录](index.html) · [同机位取景脚本](capture.mjs) · [机位坐标](cameras.json) · [设计提示](prompt.txt)
+[逐间图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/index.html) · [同机位取景脚本](capture.mjs) · [机位坐标](cameras.json) · [设计提示](prompt.txt)
 
 集成版以 `2c20a80` 为改造前基线。参观编号为 12，内部地图为 6。原有地图格、跨区口、闸门、战斗及掉落规则保持不变。Sculta 构件和 Three.js 曲面由游戏的实例批次绘制，五视图和审阅图片只在设计目录中。
 
@@ -14,7 +14,7 @@
 
 图录在 1360、390 和 320 像素宽度下逐室解码全部 770 张 WebP，核对房名、格数、相邻房间、键盘切换、对照滑块及两组四向图。按相同顺序重拍，660 张实机图均与留档逐字节一致。另用未插入取景脚本的游戏页面，通过 `?map=12&room=42` 等地址直接进入，横竖屏各走查 11 个房号。检查区域、房名、退出参观和本地存储，退出后没有生成冒险档。
 
-[停风闸室 · 横屏](review/desktop-5.webp) · [荆花王座 · 竖屏](review/mobile-42.webp) · [青丘春 · 竖屏](review/mobile-63.webp) · [游戏地图](review/desktop-map.webp)
+[停风闸室 · 横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/desktop-5.webp) · [荆花王座 · 竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/mobile-42.webp) · [青丘春 · 竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/mobile-63.webp) · [游戏地图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/desktop-map.webp)
 
 ### 空间和交互
 
@@ -75,12 +75,12 @@ Apple M4 Pro，Chromium，ANGLE Metal。两版使用相同参观位置和新版�
 
 | 层 | 实机记录 | 校对内容 |
 |---|---|---|
-| 65F 桥腹 | [风箱](review/15.jpg) · [横屏](review/w15.jpg) · [树洞](review/56.jpg) · [越冬棚](review/w57.jpg) | 移开遮挡叶轮的视线，确认风机轴心附近留有通道 |
-| 70F 东桥 | [时计塔西门](review/w1.jpg) · [归雁廊](review/w0.jpg) · [风铎花架](review/48.jpg) · [露水池](review/w49.jpg) | 调整远处楼板、墙面与承重拱的绘制距离，复查金线引导和花篮 |
-| 70F 至 75F | [东缺口](review/9.jpg) · [上阶](review/stairs.jpg) · [拖动转向](review/turn.jpg) · [断拱踏台](review/w19.jpg) | 在桥面和梯段交点出发，抬头可看见再上一层的庭院 |
-| 80F 桥心 | [月萼近景](review/22.jpg) · [横屏](review/w22.jpg) · [从沉香阶看月萼](review/23.jpg) · [横屏](review/w23.jpg) | 首轮站在垂轴下只看到底座。将出生点南移，抬高露珠，让金环从萼片之间露出来 |
-| 85F 西翼 | [白藤钟楼](review/86.jpg) · [横屏](review/w86.jpg) · [观城台](review/w34.jpg) | 南侧改成低槛，两个灯柱之间可见礼拜堂塔顶 |
-| 90F 至 95F | [荆花王座](review/42.jpg) · [横屏](review/w42.jpg) · [主塔东门](review/29.jpg) · [摘星花园](review/w107.jpg) | 从西桥上层回望东侧钟面，核对东西门朝向 |
+| 65F 桥腹 | [风箱](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/15.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w15.jpg) · [树洞](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/56.jpg) · [越冬棚](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w57.jpg) | 移开遮挡叶轮的视线，确认风机轴心附近留有通道 |
+| 70F 东桥 | [时计塔西门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w1.jpg) · [归雁廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w0.jpg) · [风铎花架](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/48.jpg) · [露水池](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w49.jpg) | 调整远处楼板、墙面与承重拱的绘制距离，复查金线引导和花篮 |
+| 70F 至 75F | [东缺口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/9.jpg) · [上阶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/stairs.jpg) · [拖动转向](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/turn.jpg) · [断拱踏台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w19.jpg) | 在桥面和梯段交点出发，抬头可看见再上一层的庭院 |
+| 80F 桥心 | [月萼近景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/22.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w22.jpg) · [从沉香阶看月萼](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/23.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w23.jpg) | 首轮站在垂轴下只看到底座。将出生点南移，抬高露珠，让金环从萼片之间露出来 |
+| 85F 西翼 | [白藤钟楼](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/86.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w86.jpg) · [观城台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w34.jpg) | 南侧改成低槛，两个灯柱之间可见礼拜堂塔顶 |
+| 90F 至 95F | [荆花王座](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/42.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w42.jpg) · [主塔东门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/29.jpg) · [摘星花园](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w107.jpg) | 从西桥上层回望东侧钟面，核对东西门朝向 |
 
 ### 步行与捷径
 
@@ -92,9 +92,9 @@ Apple M4 Pro，Chromium，ANGLE Metal。两版使用相同参观位置和新版�
 
 ### 浏览器与机关
 
-- [全区图](review/wmap.jpg)和局部图各自用浏览器 SVG 填充逐房核对。10,806 个格心均在对应房间，4,945 个外包矩形内的空格均在轮廓外。触屏点图进入参观，切换落点再退出，没有生成 v3 冒险档。
+- [全区图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/wmap.jpg)和局部图各自用浏览器 SVG 填充逐房核对。10,806 个格心均在对应房间，4,945 个外包矩形内的空格均在轮廓外。触屏点图进入参观，切换落点再退出，没有生成 v3 冒险档。
 - 用浏览器触控事件推摇杆，测试脚本按 0.06 秒步长调用游戏移动函数。9 东缺口从 Y 309.12 上到 323.78 米，键盘退回 Y 309.12。向右下拖动，偏航从 0 变为 0.55 弧度，俯仰从 0.025 变为 −0.1345 弧度。截图按需推进渲染帧。
-- [操作柄](review/lever.jpg) · [停风闸室](review/w5.jpg) · [关闸](review/closed.jpg) · [开闸](review/open.jpg)。单区参观通过预览接口切换设备状态，实测门扇、碰撞及 15 风箱的转动、停转、恢复。战斗数据指向 3 剪风前庭的普通战斗及设备 0。
+- [操作柄](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/lever.jpg) · [停风闸室](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w5.jpg) · [关闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/closed.jpg) · [开闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/open.jpg)。单区参观通过预览接口切换设备状态，实测门扇、碰撞及 15 风箱的转动、停转、恢复。战斗数据指向 3 剪风前庭的普通战斗及设备 0。
 - 本分支没有修改共享运行时。11 ↔ 12 ↔ 13 两端门已核对真实外墙格与法线。实际跨区、冒险交互、守卫减员、事件奖励、失败复位和读档依赖共享接入，未在单区参观中验证。未合并、未部署。
 
 ### 视线和性能
@@ -103,9 +103,9 @@ Apple M4 Pro，Chromium，ANGLE Metal。两版使用相同参观位置和新版�
 
 | 机位 | 首个命中点 |
 |---|---|
-| [4 断弦桥 → 主塔红窗](review/4.jpg) | −471.20，744.00，−1,201.35 |
-| [2 迎风列柱 → 时计塔西钟面](review/2.jpg) | 358.93，451.15，−979.21 |
-| [34 白石观城台 → 礼拜堂灯楼](review/w34.jpg) | −8.50，200.11，−434.72 |
+| [4 断弦桥 → 主塔红窗](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/4.jpg) | −471.20，744.00，−1,201.35 |
+| [2 迎风列柱 → 时计塔西钟面](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/2.jpg) | 358.93，451.15，−979.21 |
+| [34 白石观城台 → 礼拜堂灯楼](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/review/w34.jpg) | −8.50，200.11，−434.72 |
 
 两处看塔机位均验证另一塔的地标在竖屏画面外。每间房按预设角度与四个正向测试，视角 48°。统计场景中开启的实例网格，含可见动态件，未计角色、反射的第二次绘制和后处理。
 

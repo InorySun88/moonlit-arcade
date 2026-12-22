@@ -9,7 +9,7 @@ import {resolve,sep} from 'node:path'
 const here=fileURLToPath(new URL('.',import.meta.url))
 const root=resolve(here,'../../dist')
 const {chromium}=createRequire(import.meta.url)('playwright')
-const poses=JSON.parse(fs.readFileSync(here+'index.html','utf8').match(/^const poses=(.*)$/m)[1])
+const poses=JSON.parse(fs.readFileSync(here+'poses.json'))
 const requested=process.argv.slice(2).map(Number),ids=requested.length?requested:poses.map((_,i)=>i)
 assert(ids.every(i=>Number.isInteger(i)&&i>=0&&i<109))
 const dir=here+'field/'

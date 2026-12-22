@@ -1,6 +1,6 @@
 # 13　主塔上层单区验收
 
-> 本页保留初版单区预览记录。最新版本见 [逐房图册](index.html) 和 [全区实机验收](details.md)。
+> 本页保留初版单区预览记录。最新版本见 [逐房图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html) 和 [全区实机验收](details.md)。
 
 [分层路线](routes.svg) · [轴测和剖面](structure.svg) · [施工表](construction.md) · [闸前后距离](README.md)
 
@@ -8,12 +8,12 @@
 
 | 标高 | 实机截图 | 检查结果 |
 |---|---|---|
-| 398.72 | [长桥门](review/26.jpg) · [横屏](review/w26.jpg) · [撤令暗室](review/7.jpg) | 朝见长毯向西，卸剑间位于门南 |
-| 398.72 | [屏风合](review/2.jpg) · [屏风开](review/open.jpg) · [升降井闭](review/0.jpg) · [放梯后](review/lift.jpg) | 收回血令后屏风分开，升降井独立开合 |
-| 488.32 | [赤月王庭](review/17.jpg) · [横屏](review/w17.jpg) · [夜宴厅](review/85.jpg) · [宴席横屏](review/w85.jpg) | 井内加双层高窗和拱券，向南能看到悬月。宴席沿两侧留中路 |
-| 577.92 | [近卫环台初装](review/first-ring.jpg) · [横屏复拍](review/w97.jpg) · [竖屏复拍](review/97.jpg) · [东窗初装](review/first-east.jpg) · [复拍](review/63.jpg) | 环台对面加承重拱和外窗。钟针在肩后视角被横杆遮挡，改为圆形望口 |
-| 622.72 | [女王寝宫](review/105.jpg) · [横屏](review/w105.jpg) | 黑金帐幔、武器箱与烛树分占四格交角 |
-| 712.32 | [王座](review/42.jpg) · [横屏](review/w42.jpg) · [窗外](review/118.jpg) · [仰视主针](review/needle.jpg) · [望桥南廊](review/wbridge.jpg) | 从南廊能回望东塔，转入西侧能看清王座背后的七道冠窗 |
+| 398.72 | [长桥门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/26.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/w26.jpg) · [撤令暗室](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/7.jpg) | 朝见长毯向西，卸剑间位于门南 |
+| 398.72 | [屏风合](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/2.jpg) · [屏风开](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/open.jpg) · [升降井闭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/0.jpg) · [放梯后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/lift.jpg) | 收回血令后屏风分开，升降井独立开合 |
+| 488.32 | [赤月王庭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/17.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/w17.jpg) · [夜宴厅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/85.jpg) · [宴席横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/w85.jpg) | 井内加双层高窗和拱券，向南能看到悬月。宴席沿两侧留中路 |
+| 577.92 | [近卫环台初装](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/first-ring.jpg) · [横屏复拍](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/w97.jpg) · [竖屏复拍](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/97.jpg) · [东窗初装](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/first-east.jpg) · [复拍](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/63.jpg) | 环台对面加承重拱和外窗。钟针在肩后视角被横杆遮挡，改为圆形望口 |
+| 622.72 | [女王寝宫](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/105.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/w105.jpg) | 黑金帐幔、武器箱与烛树分占四格交角 |
+| 712.32 | [王座](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/42.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/w42.jpg) · [窗外](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/118.jpg) · [仰视主针](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/needle.jpg) · [望桥南廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/wbridge.jpg) | 从南廊能回望东塔，转入西侧能看清王座背后的七道冠窗 |
 
 ## 通行、门和楼梯
 
@@ -39,13 +39,13 @@
 | 119 东缘 j = −5 | 东桥 | 149.99，311.00，−1037.00 |
 | 119 东缘 j = −2 | 浮庭 | −0.03，354.03，−1180.00 |
 
-从栏上方 715.50 米标高用自由镜头另拍[瞻冠台向南](review/wcity.jpg)和[望桥南廊向东](review/wparapet.jpg)，检查远城与天空衔接。俯拍机位高于地坪 3.18 米，与上述眼高射线分开记录。
+从栏上方 715.50 米标高用自由镜头另拍[瞻冠台向南](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/wcity.jpg)和[望桥南廊向东](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/wparapet.jpg)，检查远城与天空衔接。俯拍机位高于地坪 3.18 米，与上述眼高射线分开记录。
 
 ## 浏览器和绘制量
 
-隔离 Chromium，WebGL 使用 SwiftShader，端口 8513。标题页点图进入主塔，切换房间参观后退出，未生成 v3 冒险存档。[全区图](review/wmap.jpg)和局部图均逐房检查 SVG 填充，8,994 个格心命中，房间外包框内的 3,576 个空位均未命中。
+隔离 Chromium，WebGL 使用 SwiftShader，端口 8513。标题页点图进入主塔，切换房间参观后退出，未生成 v3 冒险存档。[全区图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/wmap.jpg)和局部图均逐房检查 SVG 填充，8,994 个格心命中，房间外包框内的 3,576 个空位均未命中。
 
-连续渲染下验证点图和升降井。其余截图按需调用游戏原有绘制函数，触控用 Chromium 触点事件，移动按 0.05 秒步进。12 朝见阶向前推摇杆 196 次步进，由 398.72 米升至 401.71 米，[进入 91F](review/stairs.jpg)。松手后键盘倒退回到 90F，[横向拖动](review/turn.jpg)后偏航变化 0.8525 弧度。
+连续渲染下验证点图和升降井。其余截图按需调用游戏原有绘制函数，触控用 Chromium 触点事件，移动按 0.05 秒步进。12 朝见阶向前推摇杆 196 次步进，由 398.72 米升至 401.71 米，[进入 91F](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/stairs.jpg)。松手后键盘倒退回到 90F，[横向拖动](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/review/turn.jpg)后偏航变化 0.8525 弧度。
 
 每房取预设方向及东南西北，视角 48°，近裁面 0.12 米、远裁面 1,960 米。用可见实例数乘网格面数，两个峰值独立取最大。统计含场景内动态实例，不含角色、反射重绘和后处理。未量实体手机帧率。
 

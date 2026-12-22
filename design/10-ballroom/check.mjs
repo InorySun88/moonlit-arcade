@@ -1,6 +1,5 @@
 // From the worktree root. Use --preview only for the old single-area build.
 import fs from 'node:fs'
-import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 const preview=process.argv.includes('--preview')
@@ -214,20 +213,7 @@ if(!preview){
   const gallery=new URL('atlas.js',import.meta.url)
   const old=fs.readFileSync(gallery,'utf8')
   const captions=JSON.parse(old.slice('const rooms='.length))
-  const images=new Set(),rooms=[]
-  function image(path,w,h){
-    const data=fs.readFileSync(new URL(path+'.webp',gallery))
-    assert(data.toString('ascii',0,4)==='RIFF'&&data.toString('ascii',8,12)==='WEBP',path)
-    assert.equal(data.readUInt32LE(4),data.length-8,path)
-    const x=data.toString('ascii',12,16)==='VP8X'
-    const width=x?data.readUIntLE(24,3)+1:data.readUInt16LE(26)&16383
-    const height=x?data.readUIntLE(27,3)+1:data.readUInt16LE(28)&16383
-    if(w)assert.deepEqual([width,height],[w,h],path)
-    else assert(width>=1536&&height>=880,path)
-    const hash=createHash('sha256').update(data).digest('hex')
-    assert(!images.has(hash),'Duplicate '+path)
-    images.add(hash)
-  }
+  const rooms=[]
   const {patrolLane,patrolPose}=await load('field-patrol')
   let posts=0,bosses=0
   const axes=b=>Math.abs(Math.cos(b.angle||0))>.7?[b.rx,b.rz]:[b.rz,b.rx]
@@ -302,19 +288,7 @@ if(!preview){
     const prize=z.name.match(/「(.+?)」/)?.[1]
     assert(doors.length&&views[id]?.every(Number.isFinite),name)
     rooms[id]={id,name,title,note,type,level,prize,device:device?.name,trigger:device&&[device.trigger.i,device.trigger.j],center:[z.i,z.j],shape,doors,items,chests}
-    image('plates/'+id)
-    image('models/'+id,2140,1152)
-    image('tour/'+id,1672,1004)
-    image('mobile/'+id,390,844)
-    for(const mode of ['before','after'])image('comparison/'+id+'-'+mode,1080,648)
   }
-  function checkJpeg(path){
-    const jpeg=fs.readFileSync(new URL(path+'.jpg',gallery))
-    assert(jpeg.readUInt16BE()===0xffd8&&jpeg.readUInt16BE(jpeg.length-2)===0xffd9,path)
-  }
-  const direct=[39,40,43,54,74,75,84,109]
-  for(const id of direct)checkJpeg('direct/'+id)
-  assert.equal(new Set(direct.map(i=>rooms[i].level)).size,6)
   const {stats,samples}=JSON.parse(fs.readFileSync(new URL('walk/results.json',gallery)))
   assert(stats.frames>0&&stats.medianMs>0&&stats.medianMs<=stats.p95Ms&&stats.p95Ms<=stats.maximumMs)
   assert.equal(samples.length,20)
@@ -324,20 +298,19 @@ if(!preview){
     const other=samples[19-n]
     assert.deepEqual([i,j,room],[other.i,other.j,other.room])
     if(room!=='stairs')assert(Math.abs(zones.get(room).h-altitude)<.01)
-    if(!back)checkJpeg('walk/'+i)
   }
   const fixtures=rooms.flatMap(r=>r.items),doors=rooms.flatMap(r=>r.doors)
   for(const z of rooms)for(const [,,,,to] of z.doors)if(to!==null)
     assert(rooms[to].doors.some(d=>d[4]===z.id),z.name+' missing return')
   assert.deepEqual([posts,bosses],[5,4])
   assert.equal(new Set(rooms.map(z=>z.title)).size,110)
-  assert.deepEqual([images.size,fixtures.length,new Set(fixtures.map(b=>b[0])).size],[660,2079,38])
+  assert.deepEqual([fixtures.length,new Set(fixtures.map(b=>b[0])).size],[2079,38])
   assert.deepEqual([rooms.filter(z=>z.prize).length,rooms.filter(z=>z.device).length,
     doors.filter(d=>d[4]===null).length,doors.filter(d=>d[5].endsWith('阶')).length],[4,7,2,44])
   const next='const rooms=[\n'+rooms.map(z=>'  '+JSON.stringify(z)).join(',\n')+'\n]\n'
   if(process.argv.includes('--write'))fs.writeFileSync(gallery,next)
   else assert(old===next,'Update atlas.js with --write')
-  console.log('Evidence',images.size,'fixtures',fixtures.length,'chest locations',rooms.flatMap(r=>r.chests).length)
+  console.log('Fixtures',fixtures.length,'chest locations',rooms.flatMap(r=>r.chests).length)
   assert.equal(originalBlocks,fixtures.length)
   assert.equal(area.blocks.length,2161)
   assert.equal(rooms.flatMap(r=>r.chests).length,14)

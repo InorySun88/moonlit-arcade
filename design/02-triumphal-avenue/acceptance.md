@@ -1,6 +1,6 @@
 # 02　凯旋大道 · 实机验收
 
-[逐室实景](index.html)　·　[主支线](README.md)　·　[门禁坐标和存档位](citadel.md)　·　[玩法规格](specs.md)　·　[三轮原始数据](views/frames.jsonl)
+[逐室实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)　·　[主支线](README.md)　·　[门禁坐标和存档位](citadel.md)　·　[玩法规格](specs.md)　·　[三轮原始数据](views/frames.jsonl)
 
 2026-12-20，Apple M4 Pro，Chromium 151.0.7922.34，ANGLE Metal，Node 26.4.0。性能对照使用 `main` 的 `66a9291` 和本分支的 `1205914`。游戏与基线在分开的浏览器上下文中运行。桌面用本机 WebGL，竖屏用 Chromium 模拟触屏，未测实体手机。
 
@@ -12,7 +12,7 @@
 
 | 01 内城大门 | 02 幽骑凯旋庭 | 02 圣阶起点 |
 |---|---|---|
-| [![推开外墙大门](views/doorway.jpg)](views/doorway.jpg) | [![接近女王](views/north-visit-44.jpg)](views/north-visit-44.jpg) | [![北上圣阶](views/north-visit-71.jpg)](views/north-visit-71.jpg) |
+| [![推开外墙大门](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/doorway.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/doorway.jpg) | [![接近女王](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/north-visit-44.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/north-visit-44.jpg) | [![北上圣阶](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/north-visit-71.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/north-visit-71.jpg) |
 
 键盘实走用全卡档、种子 782347、合法的太刀起始牌组 14／3／3。在 01 的 56/5 摆好起点，按 E 开门、G 跨入，之后连续按键跑完全程。浏览器测试以 0.05 秒推进游戏帧，位置由游戏移动和碰撞决定。战斗按 A 启动自动出牌，回车跳过演出。
 
@@ -28,9 +28,9 @@
 
 | 转向烛台 | 屈膝 | 合掌 | 起身 |
 |---|---|---|---|
-| [![靠近圣像](views/turn.jpg)](views/turn.jpg) | [![单膝落地](views/kneel.jpg)](views/kneel.jpg) | [![合掌低头](views/pray.jpg)](views/pray.jpg) | [![月光收束](views/light.jpg)](views/light.jpg) |
+| [![靠近圣像](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/turn.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/turn.jpg) | [![单膝落地](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/kneel.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/kneel.jpg) | [![合掌低头](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/pray.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/pray.jpg) | [![月光收束](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/light.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/light.jpg) |
 
-[地下圣像](views/underground.jpg)　·　[竖屏到达](views/mobile-arrival.jpg)　·　[竖屏祈祷](views/mobile-pray.jpg)　·　[归镜、南扉与悬梯实景](citadel.md#两条相互独立的后区回程)
+[地下圣像](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/underground.jpg)　·　[竖屏到达](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/mobile-arrival.jpg)　·　[竖屏祈祷](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/mobile-pray.jpg)　·　[归镜、南扉与悬梯实景](citadel.md#两条相互独立的后区回程)
 
 两套独立交互复测分别使用 1080 × 640 键盘和 390 × 844 触控模拟。局部复测把角色放在待验操作点，再用游戏按钮操作，竖屏共 44 次点按。两套均无页面或控制台报错。合入主线指路优化后，在两座镜楼复测中英文镜门提示、出镜后的距离箭头、悬梯指示与到达隐藏。每个静止状态连续更新 100 次，指路按钮内容和样式未重复写入。
 
@@ -38,11 +38,11 @@
 - **初访**　86 和 87 各进一次镜，抵达 270 和 302。到各自的南扉检查，操作与过门均不能穿入后区。可从原镜返回。92 和 93 首次拾取梯脚宝箱，再操作仍不能从下放梯。
 - **回程**　分别从上层放下双塔升降梯，经后区开南扉，立即出门再回去。高处归镜抵达 336 和 337。沿 94、95 过一区 508、502，在两区各放两架梯，分别下行、上行、刷新再下行。此路线只开南扉与 02 悬梯，位值依次为 64、320、448、960。另验六闩与回程全开为 1023，战败回滚至上次祈祷状态。
 - **迁移**　用主线 `accd4e4` 实际写出两个旧 v3 槽。闯关档在 01 的 18，持有 2 件物品。全卡档已拿 63 的残垣星图，在 02 的 34，持有 4 件。两档首次开始均将位置与检查点送回沉钟葬堂 (0, 0, −220.4)。逐项对照生命、等级、经验、金币、装备、物品、材料、灵魂、卡组、遗物、首领、试炼和一区开关。备份与旧串相同。旧弓无法重复领取，重新在 18 祈祷后重读仍在 18。
-- **地图**　桌面 1280 × 760 和触屏 390 × 844 从总图选第三杯，均落在 46。14 张分图恰好覆盖 338 间。浏览器逐房调用游戏参观入口，核对落点房号、脚下碰撞、参观模式和原档所在区，338 间通过。[实景索引](index.html)另测 1160 和 390 宽的筛选、相邻门、重置与房间链接。
+- **地图**　桌面 1280 × 760 和触屏 390 × 844 从总图选第三杯，均落在 46。14 张分图恰好覆盖 338 间。浏览器逐房调用游戏参观入口，核对落点房号、脚下碰撞、参观模式和原档所在区，338 间通过。[实景索引](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)另测 1160 和 390 宽的筛选、相邻门、重置与房间链接。
 
 ## 同路线帧耗时
 
-两版同为 1080 × 640、DPR 1、均衡画质，保留银绫、阴影和水面反射。用[测试程序](../../bench-avenue.mjs)在参观模式下先预热 36 帧，复位后取 240 帧。各跑三轮，第二轮对调先后次序。每种路线两版、两种计时和三轮的终点一致。
+两版同为 1080 × 640、DPR 1、均衡画质，保留银绫、阴影和水面反射。用[测试程序](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/bench-avenue.mjs)在参观模式下先预热 36 帧，复位后取 240 帧。各跑三轮，第二轮对调先后次序。每种路线两版、两种计时和三轮的终点一致。
 
 | 路线 | 起点 → 终点，单位米 | 镜头 |
 |---|---|---|

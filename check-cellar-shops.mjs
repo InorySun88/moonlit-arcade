@@ -24,14 +24,11 @@ const faces=[...shopFaces(layout).values()].flatMap(m=>[...m.values()])
 assert.equal(faces.length,399)
 assert.equal(new Set(faces.map(f=>f.t)).size,faces.length)
 assert.equal(new Set(faces.map(f=>f.model)).size,56)
-const evidence='design/03-scarlet-cellar/five-views/'
-const page=fs.readFileSync(evidence+'index.html','utf8')
+const {main,flights}=JSON.parse(fs.readFileSync('design/qa/cellar-walls.json','utf8'))
 assert.equal(walls.length,101)
 assert.equal(layout.zones.size,143)
-const gallery=JSON.parse(page.match(/const rooms=(\[.*?\])\s+const get=/s)[1])
-assert.equal(gallery.length,walls.length)
+assert.equal(main.length,walls.length)
 const combinations=new Set()
-const flights=JSON.parse(page.match(/const flights=(\[.*\])/)[1])
 const stairTiles=[...layout.tiles.values()].filter(t=>t.step)
 assert.equal(stairTiles.length,208)
 assert.equal(layout.steps.reduce((sum,s)=>sum+s.count,0),5712)
@@ -57,7 +54,7 @@ for(const {id,name,cells,center,vault,type} of layout.zones.values()){
   assert(layout.clear(center.x,center.z,.29,0,center.h),'blocked arrival '+name)
   if(!id||id>=101)continue
   const room=faces.filter(f=>id===f.id)
-  assert.deepEqual(room.filter(f=>f.primary).map(f=>f.dir),['NESW'[gallery[id][10]]],name)
+  assert.deepEqual(room.filter(f=>f.primary).map(f=>f.dir),[main[id]],name)
   assert.equal([...new Set(room.map(f=>f.dir))].sort().join(''),id===6?'EW':'ENSW',name)
   assert.equal(room.length,id===6?2:id===0||id===15?5:4,name)
   assert(room.every(f=>f.t!==center),'arrival bay '+name)
@@ -86,7 +83,6 @@ for(const {id,name,cells,center,vault,type} of layout.zones.values()){
   combinations.add(room.map(f=>f.dir+f.model).sort().join('/'))
 }
 assert.equal(combinations.size,100)
-assert.equal(new Set(gallery.map(r=>r[12])).size,gallery.length)
 const loads=new Set()
 scene.traverse(o=>{
   if(o.isInstancedMesh&&o.geometry.name.startsWith('Cellar / load ')){

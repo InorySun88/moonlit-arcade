@@ -65,9 +65,10 @@ export function regalia({design,trial,arms,breast,head,hair,neck,torso,lower,lan
     for(const u of [0,.026,.974,1])trail(cape,metal,t=>edge(u,t),.0023)
     for(const v of [.945,.991])trail(cape,metal,t=>edge(t,v),.0031,99)
     animations.push((t,p,a,h,d,move,beat,aim,low)=>{
-      cape.rotation.set(lerp(.15*sin(t)+.54*a-.14*p,(landing?.pitch||0)*-.92+.663,low),
+      cape.rotation.set(lerp(.15*sin(t)+.54*a-.14*p,-.06,low),
         (.192-.138*low)*cos(1.4*t)-.45*a+.25*low,(.1-.082*low)*sin(t*2))
-      cape.scale.y=1-.632*low-.072*sin(PI*low)
+      // Let it settle down her back instead of standing out behind her.
+      cape.scale.set(1-.34*low,1-.53*low-.072*sin(PI*low),1-.62*low)
     })
   }
 

@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {PI,clamp,fade,sin} from './geometry.js'
 import {arcAt,gesture,footwork} from './strikes.js'
+import {steps} from './kata.js'
 
 // Share the original geometry. A friendly projection needs its own bones so the
 // hero can be casting a buff while the projections are still swinging a sword.
@@ -78,7 +79,7 @@ export function mirrorParty(scene,hero,blade){
     const time=echo?age*echo.span/clip.span:0
     const arc=attack&&echo.form!==5?arcAt(echo,time):null
     const g=arc?gesture(echo,time):null
-    const feet=attack?footwork(echo,time,g):null
+    const feet=attack?(echo.track?steps:footwork)(echo,time,g):null
     if(g)Object.assign(g,{x:arc.x,y:arc.y,reach:arc.reach})
     const lift=feet?.lift||0,wind=feet?.wind||0
     const original=blade.family,arm=echo?.family||original
@@ -87,7 +88,7 @@ export function mirrorParty(scene,hero,blade){
       const ids=[...cast.keys()]
       clear();set(ids)
     }
-    if(!sync)hero.combat(t,{family:arm,motionPose:g,feet,arc,wind,rise:feet?.air||0,
+    if(!sync)hero.combat(t,{kata:{clip:attack?echo:null,age:time,ghost:true},family:arm,motionPose:g,feet,arc,wind,rise:feet?.air||0,
       swing:arc?.reach||0,cast:echo&&!attack?sin(PI*clamp(age/clip.span)):0})
     const body=hero.root,spread=cast.size===3?1.42:1.18
     let i=0

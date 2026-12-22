@@ -1,0 +1,133 @@
+// Yinling's battle motion on the real skeleton: every card she can play in practice, on all eight
+// weapons, sampled at 120 Hz. `--report` prints the measurements behind the limits.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {loadTestRules} from './load-test-rules.mjs'
+import * as T from './dist/vendor/three.js'
+import {createYinling,portraitMaps} from './dist/yinling.js'
+import {solidKit,clamp,lerp,fade,PI} from './dist/geometry.js'
+import {arcAt,gesture,drawLength,score} from './dist/strikes.js'
+import {steps,sample,stances,mirror} from './dist/kata.js'
+import parts from './dist/sculta.json' with {type:'json'}
+loadTestRules(f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8'))
+const {G}=await import('./dist/rpg.js')
+const {practice,disciplines}=await import('./dist/practice.js')
+const {cues}=await import('./dist/duel.js')
+const report=process.argv.includes('--report')
+
+const families=['katana','daggers','greatsword','hammer','spear','bow','whip','special']
+const tex=Object.fromEntries(portraitMaps.map(key=>[key.split('-').at(-1),new T.Texture()]))
+const hero=createYinling(tex,solidKit(parts)),scene=new T.Scene()
+scene.add(hero.root);hero.root.updateMatrixWorld(true)
+const soles=[[],[]],v=new T.Vector3(),tip=new T.Vector3(),bones=[]
+hero.root.traverse(o=>{
+  if(o.isBone)bones.push(o)
+  if(!o.isSkinnedMesh)return
+  const p=o.geometry.attributes.position
+  for(let i=0;i<p.count;i++)if(p.getY(i)<1.2)soles[p.getX(i)<0?0:1].push([o,i])
+})
+for(const [i,list] of soles.entries())soles[i]=list.filter((_,k)=>k%Math.ceil(list.length/90)===0)
+const ground=()=>soles.map(list=>{
+  let low=Infinity
+  for(const [mesh,i] of list)low=Math.min(low,mesh.localToWorld(mesh.getVertexPosition(i,v)).y)
+  return low
+})
+const blade={katana:.92,daggers:.54,greatsword:1.43,hammer:.99,spear:1.61}
+const point=(family,grip=hero.grip)=>tip.set(0,0,blade[family]*100).applyMatrix4(grip.matrixWorld)
+
+// ------------------------------------------------ stances
+const seen=[]
+for(const family of families){
+  for(const state of [{},{guard:1},{cast:1},{cast:1,ward:true},{dodge:1},{hit:1},{draw:1},{win:1},{fall:1}]){
+    hero.resetFlow();hero.root.position.set(0,0,0);hero.root.rotation.set(0,0,0)
+    hero.combat(2.7,{family,...state,kata:{clip:null,key:null}});hero.root.updateMatrixWorld(true)
+    const name=family+' '+JSON.stringify(state),low=ground()
+    assert(Math.min(...low)>-.012&&Math.min(...low)<.012,name+' stands on the floor '+low)
+    if(blade[family])assert(point(family).y>-.02,name+' weapon clears the floor '+tip.y)
+    if(state.fall)assert(hero.head.getWorldPosition(v).y<1.2,name+' collapses')
+    if(!Object.keys(state).length)seen.push([family,bones.map(b=>b.quaternion.clone())])
+  }
+}
+for(const [i,[a,p]] of seen.entries())for(const [b,q] of seen.slice(i+1)){
+  const apart=p.reduce((sum,x,k)=>sum+x.angleTo(q[k]),0)
+  assert(apart>1.2,`${a} and ${b} stand alike (${apart.toFixed(2)})`)
+}
+for(const row of Object.values(stances.guard))assert.deepEqual([...mirror(mirror(row))],[...row],'mirrored twice is unchanged')
+
+// ------------------------------------------------ every clip
+const rules=G.newGame(178,'all-cards'),clips=[]
+for(const [school,d] of Object.entries(disciplines)){
+  const demo=practice(rules,d.family)
+  for(let index=0;index<d.cards.length;index++){
+    demo.choose(school)
+    const action={type:'play',index},r=demo.dispatch(action)
+    if(r.ok)for(const c of cues(r.events,action,false))if(c.kind==='strike'&&!c.magic)clips.push([school,c])
+  }
+}
+assert(clips.length>150,'the practice schools still cover her cards')
+const reaches={katana:1.6,daggers:1.093,greatsword:1.83,hammer:1.514,spear:2.069,whip:2.398}
+const worst={},note=(family,key,value,name)=>{
+  const w=(worst[family]??={})
+  if(!w[key]||value>w[key][0])w[key]=[+value.toFixed(3),name]
+}
+let frames=0
+for(const [school,c] of clips)for(const distance of [reaches[c.family]||0,2.9]){
+  const {family}=c,name=`${school}/${c.id}${c.form?'#'+c.form:''} ${c.move}`,landing=c.ranged?2.9:reaches[family]
+  const from=c.ranged?2.9:distance,first=c.impact,last=c.last,drawCut=c.move==='draw'&&family==='katana'
+  if(c.form!==5){
+    assert(c.track,name+' has her own motion')
+    const times=c.track.keys.map(k=>k.t)
+    assert(times.every((t,i)=>!i||t>times[i-1]),name+' keys run forward')
+    assert(c.track.keys.every(k=>k.v.every(Number.isFinite)),name+' finite keys')
+    // Damage, sound and Fujino's assist share these times.
+    const plain={...c,hits:c.hits.map(h=>({...h})),track:undefined}
+    score(plain)
+    assert.deepEqual([c.hits.map(h=>h.at),c.impact,c.last,c.span],[plain.hits.map(h=>h.at),plain.impact,plain.last,plain.span],name+' keeps the shared timing')
+    if(!c.ranged)for(const [i,t] of c.track.beats.entries())
+      assert.deepEqual([...sample(c.track,t)].map(x=>+x.toFixed(6)),[...c.track.list[i].hit].map(x=>+x.toFixed(6)),name+' passes through contact')
+  }
+  hero.resetFlow()
+  let before=null,clock=1
+  const frame=(age,strike)=>{
+    const arc=strike&&c.form!==5?arcAt(c,age):null,g=arc?gesture(c,age):null
+    const feet=strike?steps(c,age,g):null
+    const flour=(t,a,b,d,e)=>fade(t,a,b)*(1-fade(t,d,e))
+    const gather=drawCut&&strike?flour(age,0,first*.284,first-.143,first-.023):0,pivot=feet?.pivot||gather
+    const sheath=!strike?null:c.form===5?drawLength(age):gather?.073+.927*fade(age,first-.147,first-.045):null
+    const m=hero.root;m.position.set(feet?.side||0,feet?.lift||0,-lerp(from,landing,feet?.forward||0))
+    m.rotation.y=(feet?.turn||0)+(c.form===5?1.2*(feet?.pivot||0):0)
+    hero.combat(clock,{family,motionPose:g,arc,sheath,feet:gather?{...feet,pivot}:feet,
+      kata:{clip:strike?c:null,age,key:strike?c:null,distance:from-landing}})
+    m.updateMatrixWorld(true)
+    for(const b of bones)assert(Number.isFinite(b.quaternion.x+b.quaternion.w+b.position.y),name+' finite pose')
+    return {feet,sheath}
+  }
+  for(let i=0;i<30;i++){clock+=1/120;frame(0,false)}
+  for(let age=0;age<=c.span;age+=1/120,clock+=1/120){
+    const {feet,sheath}=frame(age,true),low=ground(),lift=feet.lift
+    frames++
+    note(family,'sunk',-Math.min(...low),name+' @'+age.toFixed(2))
+    if(!lift&&!(feet.rush*(from-landing)>1.4)&&!feet.flip)note(family,'floating',Math.min(...low),name+' @'+age.toFixed(2))
+    const hands=hero.grip.getWorldPosition(new T.Vector3()).applyMatrix4(hero.root.matrixWorld.clone().invert())
+    if(before)note(family,'handSpeed',hands.distanceTo(before)*120,name+' @'+age.toFixed(2))
+    before=hands
+    if(blade[family]&&sheath===null){
+      note(family,'tipInFloor',-point(family).y,name+' @'+age.toFixed(2))
+      if(family==='daggers')note(family,'tipInFloor',-point(family,hero.offhand).y,name+' off @'+age.toFixed(2))
+    }
+  }
+  if(blade[family]&&c.form!==5)for(const [i,t] of c.track.beats.entries()){
+    frame(t,true)
+    const main=point(family).z
+    const off=family==='daggers'?point(family,hero.offhand).z:-9
+    // The mark's body is about a third of a metre deep around the origin.
+    note(family,'short',-Math.max(main,off)-.17,name+' hit '+i)
+  }
+}
+if(report)for(const [family,w] of Object.entries(worst))console.log(family,Object.entries(w).map(([k,[n,at]])=>`${k} ${n} (${at})`).join(', '))
+// Metres and metres per second.
+const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,handSpeed:22}
+for(const [family,w] of Object.entries(worst))for(const [key,[value,name]] of Object.entries(w))
+  assert(value<=limits[key],`${family} ${key} ${value} > ${limits[key]} in ${name}`)
+assert.deepEqual(Object.keys(worst).sort(),[...families].sort(),'every weapon was played')
+console.log(`Yinling's motion: ${clips.length} clips, ${frames} frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.`)

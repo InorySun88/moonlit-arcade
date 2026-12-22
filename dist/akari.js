@@ -178,5 +178,6 @@ export function akari(hero,model){
     show(){hero.root.add(model);hero.rig.visible=false;ready=0},
     sheathe(){for(const mesh of body)mesh.layers.enable(0)},
     hide(){stopFlourish();hero.rig.visible=true;model.removeFromParent()},
+    previewGesture(t,dt){if(gestureTime===null)return false;walk(t,dt,0);return true},
     flourish(){gestureTime??=0}}
 }

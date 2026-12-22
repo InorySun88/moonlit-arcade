@@ -53,9 +53,7 @@ h1{font:500 clamp(4.5rem,min(8.55vw,14.3vh),10.8rem)/.925 var(--display);letter-
 #campaignModes a{padding:.48rem .8rem;color:#e9dbc4;text-decoration:none;font-size:.88rem;line-height:1.1}
 #campaignModes a[aria-current=true]{background:#5b342e;color:#ffe7bb;box-shadow:inset 0 0 0 1px #cba57588}
 #campaignModes a:hover,#campaignModes a:focus-visible{color:#fff6de;outline:1px solid var(--gold)}
-#akariDemo,#guestDemo{display:inline-flex;text-decoration:none;vertical-align:middle;align-items:center;gap:.4em;margin-left:.6rem;pointer-events:auto;background:linear-gradient(110deg,#56192bd9,#27121de6);border:1px solid #d7a57493;color:#ffdeb3;padding:.45rem .8rem;font-size:.88rem;letter-spacing:.05em}
-#akariDemo svg{width:1.2rem;height:1.2rem;color:#f0c080}
-#akariDemo:hover,#guestDemo:hover,#tourTools button:hover{border-color:var(--gold);color:#fff9eb}
+#tourTools button:hover{border-color:var(--gold);color:#fff9eb}
 #campaignModes{vertical-align:middle}
 #campaignModeDetail{margin:.42rem 0 .78rem;font-size:.76rem;color:#f0e0c4;text-shadow:0 2px 5px #000}
 .actions{gap:clamp(24px,2.1vw,40px);margin-left:.24rem;pointer-events:auto}
@@ -400,7 +398,6 @@ body:is(.quiet,.fighting,:not([data-view=tour])) #tourTools,body[data-view=tour]
 @media (max-height:540px),(max-width:580px){
   #tourTools{top:calc(3rem + max(4dvh,env(safe-area-inset-top)));gap:.25rem}
   #tourTools button{font-size:.77rem;min-height:34px;padding:.52em .75em}
-  #akariDemo,#guestDemo{margin-left:.27rem;padding:.45rem .5rem}
 }
 
 /* Native modal sits above the current game/menu without replacing it. */

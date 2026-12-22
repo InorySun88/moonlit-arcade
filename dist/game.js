@@ -9,6 +9,7 @@ import {awakening} from './awakening.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
+import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
@@ -39,7 +40,8 @@ const json=async name=>{
   return res.json()
 }
 const params=new URLSearchParams(location.search)
-const demo=params.get('demo')==='tsubaki'
+const requested=params.get('demo')
+const demo=requested!=='yinling'&&Object.hasOwn(trainees,requested)?requested:null
 const mode=params.get('mode')==='challenge'?'challenge':'all-cards'
 let cn=params.get('lang')!=='en'
 const txt=(en,zh)=>cn?zh:en
@@ -130,7 +132,10 @@ async function boot(){
     atmosphere(layer,map,world,U)
     lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
-  const hero=demo?await import('./tsubaki.js').then(m=>m.tsubaki()):createYinling(tex,kit)
+  let yinling
+  const roster=practiceRoster(()=>yinling??=createYinling(tex,kit))
+  const tourFighter=demo?await roster.load(demo):null
+  const hero=(tourFighter||roster.resident()).avatar
   const blessing=prayerLight(scene)
   const player=V()
   let storage
@@ -219,7 +224,7 @@ async function boot(){
   let play,conversation
   const titleSave=$('titleSave')
   const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
-  const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('mirrorChoice').open
+  const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
   const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
@@ -285,7 +290,7 @@ async function boot(){
   function locationText(short=compactHUD()){
     const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
     const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
-    caption('modeLabel',demo?txt('Tsubaki · No save','椿 · 试演不存档'):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
+    caption('modeLabel',demo?(txt(demo==='tsubaki'?'Tsubaki':'Akari',trainees[demo].name)+txt(' · No save',' · 试演不存档')):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(short){
@@ -931,7 +936,7 @@ async function boot(){
     guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){
       const arena=duel.update(time,dt,play.speed)
-      const p=hero.root.position
+      const p=duel.position
       U.hero.value.copy(p);U.torch.value=0
       key.position.copy(p).add(V(.84,2.39,1.47))
       rim.position.copy(p).add(V(-1.79,1.29,-1.1))
@@ -1088,11 +1093,11 @@ async function boot(){
       else conversation()
     }
     story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,guest:hero.guest,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
-    if(demo)$('guestPractice').onclick=()=>play.spar(hero.guest.family)
-    for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring')]){
+    play=createPlay({trip,duel,camera,roster,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
-      modal.onclose=()=>{wake();if(!paused())graphics.focus({preventScroll:true})}
+      // The roster restores focus inside the battle instead of sending it to the canvas.
+      modal.onclose=()=>{wake();if(modal.id!=='practiceCharacters'&&!paused())graphics.focus({preventScroll:true})}
       modal.addEventListener('click',e=>{
         const r=modal.getBoundingClientRect()
         if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
@@ -1102,13 +1107,8 @@ async function boot(){
       document.documentElement.lang=cn?'zh-CN':'en'
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
-      $('akariDemo').lastElementChild.textContent=txt('Akari demo','朱里演示')
       caption('demoFight',txt('Daggers · E','双刀演武 · E'))
       caption('demoFlourish',txt('Butterfly','刀镡合蝶'))
-      const link=new URL(campaignURL(mode),location.href)
-      link.searchParams.set('demo','tsubaki')
-      $('guestDemo').href=link.href
-      caption('guestDemo',txt('Tsubaki · Whip demo','椿 · 长鞭试演'))
       caption('guestPractice',txt('Whip practice','返棘 · 试招')+(touch?'':' (E)'))
       caption('leaveTour',demo?txt('End demo','退出试演'):tour?.actor?txt('Exit demo','退出演示'):txt('End tour','结束参观'))
       direct.nextElementSibling.textContent=txt('Map teleport · Tour without saving','点图传送 · 仅参观，不存档')
@@ -1146,24 +1146,8 @@ async function boot(){
       music.sync()
       controls();locationText(short)
     }
-    // A demo uses the unsaved title tour, even if a campaign is mid-battle.
-    let akari
-    $('akariDemo').onclick=()=>{
-      release()
-      akari||=import('./akari.js').then(m=>m.loadAkari(hero)).catch(e=>{akari=null;throw e})
-      regionLoading.wait(akari,actor=>{
-        tour={title:true,actor}
-        actor.show()
-        reset(birth,origin)
-        $('leaveTour').hidden=$('demoFight').hidden=$('demoFlourish').hidden=false
-        caption('leaveTour',txt('Exit demo','退出演示'))
-        setView('walk')
-        closeup(true)
-        graphics.focus({preventScroll:true})
-      },txt('Loading Akari…','正在载入朱里…'))
-    }
-    $('demoFight').onclick=()=>{
-      if(tour?.actor&&!duel.active&&!paused())play.demonstrate(tour.actor)
+    $('guestPractice').onclick=$('demoFight').onclick=()=>{
+      if(tourFighter&&tour&&!duel.active&&!paused())play.demonstrate(tourFighter)
     }
     $('demoFlourish').onclick=()=>{
       release()
@@ -1528,7 +1512,7 @@ async function boot(){
       if(e.code==='KeyF'&&e.shiftKey){e.preventDefault();if(!e.repeat)display.toggle();return}
       if(e.target.id==='full'&&(e.code==='Enter'||e.code==='Space'))return
       if(tour&&(demo||tour.actor)&&!duel.active&&e.code==='KeyE'){
-        if(!e.repeat)$(demo?'guestPractice':'demoFight').click()
+        if(!e.repeat)$(demo==='tsubaki'?'guestPractice':'demoFight').click()
         e.preventDefault();return
       }
       if(view==='walk'&&(!tour||duel.active)&&play.key(e)){e.preventDefault();return}
@@ -1624,8 +1608,11 @@ async function boot(){
     }
   }
   if(demo){
-    tour={title:true}
-    $('leaveTour').hidden=$('guestPractice').hidden=false
+    tour={title:true,actor:tourFighter.actor.show?tourFighter.actor:null}
+    tour.actor?.show()
+    $('leaveTour').hidden=false
+    if(demo==='tsubaki')$('guestPractice').hidden=false
+    else $('demoFight').hidden=$('demoFlourish').hidden=false
     player.copy(birth)
     heading=PI;yaw=-PI;pitch=-.025
     portrait='figure';portraitDistance=3.57;shoulder=0

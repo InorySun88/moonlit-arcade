@@ -108,6 +108,29 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
   const preset=G.arsenal.preset(player,family,draft)
   choose(disciplines[preset]?preset:Object.keys(disciplines).find(k=>disciplines[k].family===family))
   return {actor,get state(){return state},dispatch,choose,match,deal(custom=customTrial){start(false,custom)},get style(){return style},
-    get trial(){return !state.battle.freePractice},get opening(){return opening},get startPhase(){return stage},
+    get trial(){return !state.battle.freePractice},get custom(){return customTrial},get opening(){return opening},get startPhase(){return stage},
     current:()=>({type:target.startsWith('lord_')?'主Boss':target.startsWith('secret_')?'隐藏Boss':'战斗'})}
+}
+
+// Rebuild a clean round from the hero's deck draft or a guest's real school.
+// Keep the editor's origin and opponent, never a prior character's HP, heat or hand.
+export function practiceRound(player,session,fighter,previous=null,seed){
+  const {actor,avatar,id}=fighter
+  const source=actor?G.newGame(seed??(crypto.getRandomValues(new Uint32Array(1))[0]||178),'all-cards'):player
+  const family=actor?.family||session.family
+  const draft=actor?(actor.style?G.arsenal.presets[actor.style]:undefined):session.draft
+  const round=practice(source,family,draft,actor)
+  if(actor?.style&&round.style!==actor.style)round.choose(actor.style)
+  if(previous){
+    const b=previous.state.battle
+    if(id===session.fighter.id){
+      round.choose(previous.style)
+      if(previous.trial)round.deal(previous.custom)
+    }
+    const target=b.enemies[0].monsterId
+    if(target!=='court_frost'||b.sparring!=='infinite'||previous.startPhase)
+      round.match(target,b.sparring,previous.startPhase)
+  }
+  round.avatar=avatar
+  return round
 }

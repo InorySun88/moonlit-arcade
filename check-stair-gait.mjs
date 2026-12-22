@@ -66,7 +66,7 @@ for(const tread of [.157,.196,.226,.234,.271])for(const speed of [1.69,4.15])for
     assert(j<(speed>2?6.4:2.6),label+': body jolt '+j.toFixed(1)+' cm')
     // A planted boot bears on its tread. A sprint also has an airborne beat.
     const low=Math.min(...rows[k].low)
-    assert(rows[k].sunk<(speed>2?.08:.02),label+': boot '+(100*rows[k].sunk).toFixed(1)+' cm into the tread')
+    assert(rows[k].sunk<(speed>2?.03:.02),label+': boot '+(100*rows[k].sunk).toFixed(1)+' cm into the tread')
     if(speed<2)assert(low<.045,label+': both boots off the stone '+low.toFixed(3))
     if(Math.abs(low)<.02)landed++
     for(const f of names.slice(1)){
@@ -86,7 +86,15 @@ const entry=JSON.parse(await readFile(new URL('./dist/area.json',import.meta.url
 const maps=[buildMap(entry),buildMap({region:1,rooms,doors}),...[4,8,12].map(id=>cellarFloor({...regions[id],floors:[]}))]
 let seed=7,rests=0,frames=0,deepest=0,sunken=0,across=0,past=0
 const random=()=>(seed=seed*16807%2147483647)/2147483647
-for(const map of maps)for(let run=0;run<9;run++){
+// Sharp corners and reversals that once drove a boot 16 to 34 cm into a tread: map, seed.
+// A foot left behind above the hip, a heel set inside the next riser, a corner seen too late.
+const sharp=[[1,1585445498],[1,859221610],[1,1655360034],[1,15882635],[1,2024915898],[1,1512761141],
+  [1,137000608],[1,1573818088],[1,1627178017],[1,2123499781],[1,2087978060],[1,1319692405],[1,530519334],
+  [1,320383927],[1,157327713],[1,557510166],[1,1294630332],[0,955375624]]
+const routes=[...maps.flatMap(map=>Array.from({length:9},()=>[map])),...sharp.map(([m,from])=>[maps[m],from])]
+let worst=''
+for(const [map,start] of routes){
+  if(start)seed=start
   const s=map.steps[Math.floor(random()*map.steps.length)],k=.2+.6*random(),h=s.h-(s.h-s.base)*k
   p.set(s.x-s.dx*s.length*k,0,s.z-s.dz*s.length*k);p.y=map.floor(p.x,p.z,false,h)
   if(Math.abs(p.y-h)>.3)continue
@@ -115,7 +123,8 @@ for(const map of maps)for(let run=0;run<9;run++){
     if(i>8){
       for(const f of names.slice(1))assert(now[f].distanceTo(last[f])<.31,'boot jumped on a turn')
       // Sharp corners and reversals still clip a nosing for a moment.
-      deepest=Math.max(deepest,now.sunk);if(now.sunk>.03)sunken++
+      if(now.sunk>deepest){deepest=now.sunk;worst=` on map ${maps.indexOf(map)}, seed ${start||7}, frame ${i}`}
+      if(now.sunk>.03)sunken++
       across=Math.max(across,now.wall);if(now.wall>.02)past++
       assert(jolt(before,last,now)<10,'body jolt on a turn '+jolt(before,last,now).toFixed(1))
     }
@@ -125,7 +134,8 @@ for(const map of maps)for(let run=0;run<9;run++){
   }
 }
 assert(rests>=10,rests+' stops tested')
-assert(deepest<.15,'boot '+(100*deepest).toFixed(1)+' cm into a tread on a turn')
+// Never a whole riser. Before stairs had a gait of their own it was usually 17 cm or more.
+assert(deepest<.16,'boot '+(100*deepest).toFixed(1)+' cm into a tread'+worst)
 assert(sunken<frames*.02,'boots inside the treads in '+(100*sunken/frames).toFixed(1)+'% of frames')
 assert(across<.2&&past<frames*.002,'a boot '+(100*across).toFixed(1)+' cm through a wall, '+past+' frames in all')
 console.log(`Turns: boots at most ${(100*deepest).toFixed(1)} cm into a tread, over 3 cm in ${(100*sunken/frames).toFixed(1)}% of frames, past a wall in ${past}.`)

@@ -57,16 +57,18 @@ export function stairGait(){
   }
   function weigh(at,x,z,s,c,up){
     const anchor=up>=0?16.5:6,y=at(x+anchor*s,z+anchor*c)
-    let fault=0
+    let fault=0,high=0
     for(const [d,w] of soleAt){
       const h=at(x+d*s+w*c,z+d*c-w*s)-y
+      high=max(high,h)
       if(h>1)fault+=70
       else if(h<-1)fault+=.5*(up>=0?(d<0?2:d<10?9:30):(d<0?34:d<10?30:d<20?7:1.5))
     }
     // Toe and heel cannot share a point with the riser in front or behind.
     if(at(x+24.8*s,z+24.8*c)-y>1)fault+=26
     if(at(x-5*s,z-5*c)-y>1)fault+=26
-    return {y,fault,total:0}
+    // Where no spot is clean, stand on the highest tread under the sole, never inside it.
+    return {y:y+(high>riser/2?min(high,1.6*riser):0),fault,total:0}
   }
   // The last point of the outsole with stone under it is where the boot rolls off.
   function bearing(at,{x,y,z,yaw}){
@@ -137,7 +139,7 @@ export function stairGait(){
       if(abs(g)<1.3&&abs(g)>abs(steep))steep=g
     }
     const side=max(abs(ground(17,0,true)),abs(ground(-17,0,true)),abs(ground(17,24,true)),abs(ground(-17,24,true)))
-    const near=side>1.2||abs(steep)>.02||[30,55].some(z=>abs(ground(0,z,true))>1.2)
+    const near=side>1.2||abs(steep)>.02||[[0,30],[0,55],[15,32],[-15,32]].some(([x,z])=>abs(ground(x,z,true))>1.2)
     // Average the walking line over a pace, so the pelvis rounds off both lips.
     let sum=0,n=0
     for(let z=-48;z<=48;z+=12){const w=1-abs(z)/60;sum+=w*ground(0,z,false);n+=w}
@@ -147,12 +149,12 @@ export function stairGait(){
 
   function update(c){
     const {dt,ground,moving,warp,heading,speed,pace,run,limbs,lean=0}=c
-    if(!ground){on=state.weight=0;return state}
+    if(!ground){on=state.weight=0;for(const f of feet)f.at=null;return state}
     const look=survey(c),X=c.x,Y=c.y,Z=c.z,s=sin(heading),k=cos(heading)
     quiet=look.near?0:quiet+dt
     const settled=quiet>.12&&feet.every(f=>!f.swinging||moving)
     const seed=on===0
-    if(!look.near&&on===0){state.weight=0;wasMoving=moving;return state}
+    if(!look.near&&on===0){state.weight=0;for(const f of feet)f.at=null;wasMoving=moving;return state}
     on=look.near?(warp?1:min(1,on+dt/.13)):settled?max(0,on-dt/.24):on
     state.weight=fade(on,0,1)
     const smooth=warp||seed?1:1-Math.exp(-dt*11)
@@ -190,6 +192,7 @@ export function stairGait(){
       }
       return choose(at,x,z,yaw,up,range)
     }
+    state.at=at
     // A stride spans whole treads. Broad treads take two at a walk and three at a run.
     const want=lerp(lerp(27,53,pace),80,run),spacing=abs(look.steep)>.05?riser/abs(look.steep):0
     let step=lerp(79.2*max(.3,pace),104,run)
@@ -231,7 +234,8 @@ export function stairGait(){
         const u=X-f.x,v=Z-f.z,behind=u*s+v*k,aside=abs(u*k-v*s),twist=abs(wrap(f.yaw-heading))
         if(!f.swinging){
           const other=feet[f.s<0?1:0]
-          if(f.p>=duty&&f.p<.93||(twist>1||aside>24||behind>travel-lead+18||behind<-62)&&!other.swinging)depart(f,f.p)
+          // Left out of reach by a turn, it has to go even with the other foot in the air.
+          if(f.far>4||f.p>=duty&&f.p<.93||(twist>1||aside>24||behind>travel-lead+18||behind<-62)&&!other.swinging)depart(f,f.p)
         }else if(f.p<f.p0-.02||f.p>=f.p1){
           // After a reversal the boot may still be on its way. Give it a short extra step.
           if(f.late>5){depart(f,f.p);f.p1=min(1,f.p+.24)}else settle(f,at)
@@ -333,11 +337,43 @@ export function stairGait(){
         planted(f,base+high,o)
       }
       const flat=Math.hypot(o.x-h.x,o.z-h.z)
+      f.far=f.swinging?0:max(Math.hypot(o.x-h.x,o.y-h.y+state.drop,o.z-h.z)-reachLimit,o.y-h.y+state.drop+20)
       const gap=h.y-o.y-Math.sqrt(max(0,reachLimit**2-flat*flat))
       need=max(need,min(17,gap)*share)
     }
     state.drop=warp?need:lerp(state.drop,need,1-Math.exp(-dt*(need>state.drop?26:8)))
+    for(const f of feet)rescue(f,hipAt(f.s),dt,warp)
     return state.drop
+  }
+  // The leg may still not get there. Bring the boot in under the hip until it does, and
+  // over any nosing on the way, rather than let the shin drag it through the stone.
+  function buried(o,x,y,z){
+    const s=sin(o.yaw),c=cos(o.yaw),sp=sin(o.pitch),cp=cos(o.pitch)
+    let deep=0
+    for(const [d,h] of [[-1.7,11],[6,10.8],[11,10.7],[16.5,10.65],[21.8,10.6]]){
+      const a=d*cp-h*sp
+      deep=max(deep,state.at(x+a*s,z+a*c)-(y-h*cp-d*sp))
+    }
+    return deep
+  }
+  function rescue(f,h,dt,warp){
+    const o=f.out,hipY=h.y-state.drop
+    let {x,y,z}=o,over=0
+    const miss=()=>max(Math.hypot(x-h.x,y+over-hipY,z-h.z)-reachLimit,y+over-hipY+4)
+    // The knee absorbs a few centimetres. Beyond that she would drag the boot.
+    if(miss()>8)for(let t=.04;t<1.01;t+=.04){
+      x=lerp(o.x,h.x,t);z=lerp(o.z,h.z,t);y=lerp(o.y,min(o.y,hipY-60),t)
+      over=max(0,buried(o,x,y,z))
+      if(miss()<=0)break
+    }
+    if(!over){const deep=buried(o,x,y,z);if(deep>2)over=deep}
+    y+=over
+    if(f.at&&!warp){
+      // No boot moves faster than this, not even to get out of the way.
+      const far=Math.hypot(x-f.at.x,y-f.at.y,z-f.at.z),top=1650*dt
+      if(far>top){const m=top/far;x=lerp(f.at.x,x,m);y=lerp(f.at.y,y,m);z=lerp(f.at.z,z,m)}
+    }
+    o.x=x;o.y=y;o.z=z;f.at={x,y,z}
   }
   function rear(){
     // On a restart the lower or trailing boot leaves first.

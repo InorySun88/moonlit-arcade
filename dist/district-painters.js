@@ -1,7 +1,9 @@
-// The first two districts and every shared skyline are needed to draw the title.
-// These entries are full interiors, not navigation data or distant silhouettes.
+// Navigation data is eager; the Outer Wall can render the title on its own.
+// Chapel also needs the Avenue's distant skyline. Stage both before either mount.
 const loaders={
-  2:()=>import('./chapel.js').then(m=>({build:m.buildChapel})),
+  1:()=>import('./avenue.js').then(m=>({build:m.buildAvenue,skyline:m.avenueBackdrop})),
+  2:()=>Promise.all([import('./chapel.js'),readPainter(1)])
+    .then(([chapel])=>({build:chapel.buildChapel,skyline:districtPainter(1).skyline})),
   3:()=>import('./archive.js'),4:()=>import('./ballroom.js'),5:()=>import('./tides.js'),
   6:()=>import('./skybridge.js'),7:()=>import('./clock.js'),8:()=>import('./crown.js'),
   9:()=>Promise.all([import('./cellar.js'),import('./cellar-skyline.js')])

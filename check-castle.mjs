@@ -14,6 +14,7 @@ import {lighting} from './dist/light.js'
 import {liftCar} from './dist/lift.js'
 import {solidKit} from './dist/geometry.js'
 import {castellans} from './dist/rules/castellans.js'
+import {enterCity,point} from './test-city-entry.mjs'
 
 function walk(map,start,end,arrive){
   const p={...start},dx=end.x-start.x,dz=end.z-start.z
@@ -25,7 +26,6 @@ function walk(map,start,end,arrive){
   assert(Math.hypot(p.x-end.x,p.z-end.z,p.y-end.y)<.04,
     map.area.name+' blocked between '+[start.x,start.z,start.y]+' and '+[end.x,end.z,end.y])
 }
-const point=t=>({x:t.x,y:t.h,z:t.z})
 function walkRooms(map){
   const entrance=map.area.id===1?map.ports[0].cell:map.zones.get(0).cells[0]
   const reached=new Map([[entrance,0]]),queue=[entrance]
@@ -314,14 +314,7 @@ function explore(map,kit){
 }
 
 const memory=()=>({getItem(k){return this[k]},setItem(k,v){this[k]=v}})
-// Start the other district tests after a real gate operation, with no
-// injected stats, progress flags or room skips in the travel implementation.
-export function enterCity(j){
-  j.begin()
-  assert(j.enter(point(j.map.curtain.gate.trigger),0).ok)
-  assert(j.interact().ok)
-  assert(j.travel(1,point(j.area(1).ports[0].cell),0).ok)
-}
+export {enterCity}
 // Reach the lift's upper control, then use its actual matching destination.
 export function enterTower(j,id){
   const top=id===10?8:7

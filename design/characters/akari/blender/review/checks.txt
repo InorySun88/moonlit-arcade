@@ -1,0 +1,66 @@
+fefc525f0349bfc8fab24f583ecb7adadcdf8497
+v26.4.0
+isolated akari 38362 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Saving Akari 113 6
+Saving Head 17 2
+isolated akari 38373 MCP for Blender [1, 7] 5.2.2 LTS Akari | 朱里 · 朝凪 · 夕凪 113 /design/characters/akari/blender/.qa/final/Akari.blend
+Pose probes 187 max mm 0.0017209389705884598
+Read Akari 97 joints 108 parts 3790 samples 41 clips
+isolated akari 38406 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Akari.glb 41 actions ['sleight_10', 'sleight_08', 'sleight_07_2', 'sleight_07_1', 'sleight_07'] 41 tracks 97 joints 314936 tris 6 images
+Akari-Field.glb 41 actions ['sleight_10', 'sleight_08', 'sleight_07_2', 'sleight_07_1', 'sleight_07'] 41 tracks 97 joints 157031 tris 6 images
+isolated akari 38421 MCP for Blender [1, 7] 5.2.2 LTS Akari | 朱里 · 朝凪 · 夕凪 113 /design/characters/akari/blender/.qa/final/Akari.blend
+Pose probes 187 max mm 0.0017209389705884598
+Read Akari 97 joints 108 parts 3790 samples 41 clips
+Rebuild identical
+isolated akari 38496 MCP for Blender [1, 7] 5.2.2 LTS Akari | Head · 头颈肩 17 /design/characters/akari/blender/.qa/final/Head.blend
+isolated akari 38329 MCP for Blender [1, 7] 5.2.2 LTS Akari | 朱里 · 朝凪 · 夕凪 113 /design/characters/akari/blender/.qa/final/Akari.blend
+check-yinling-motion.mjs --runtime --report / check-yinling-runtime.mjs / check-practice-roster.mjs / check-practice-roster-rigs.mjs
+Yinling's Blender body motion: 165 clips, 42208 frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.
+PASS: portrait button starts the near request even without a draw frame
+PASS: failed near download retries once on the next visit, never on every frame
+PASS: real mirror-party clones only show the full body in both views
+PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.
+PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.
+PASS real production roster loaders, 3 native fighters, 6 guest schools, gesture, finite camera, clean scene return; 1176 simulated frames (CPU, no WebGL).
+check-practice-roster-browser.mjs (temporary headless Metal, extended timeout, loopback)
+PASS controller desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS controller 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS isolated 3D stage desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+Loaded Akari 41
+Offline desktop and landscape passed [] []
+Video Idle 90 90
+Video Walk 112 202
+Video Run 120 322
+Video Walk 112 434
+Video Butterfly 216 650
+Video twilight_08 124 774
+Video swarm_09 131 905
+Video swarm_09 261 1166
+Video Idle 72 1238
+Rendered 1238 60 fps frames
+stream,h264,1280,720,60/1,20.633333,1238,
+07d50569067be28215a25b70258a8d208f1b4b926ff8b6dcc3a1cca4ba1437bc  Akari.blend
+269717cb6d2867615272de644a35964562bcaa37506cc2ba87051b94b8013db1  Head.blend
+c20f2c12a89de35628b6d1b085ee143491eed67084d3b0f6f625c8d6ae6026c8  Akari-Field.glb
+615287c53d6b2963309a9ab3295510abfa6d17e09e9f3446bc4f744539bdd96a  Akari.glb
+1a897b50791dd5869875ab56d59ea8f227a641175091bd81b9f59881b5abe43b  viewer.html
+e24a5c4c1717aeb05009cd370f7b5b9e37f6175e6e5fd867d00b11e7d47b9393  review/motion.mp4
+
+check-akari.mjs + check-daggers-level-one.mjs
+Akari walk, run, butterfly, reverse draw, three schools and borrowed strikes passed.
+reference {"n":11,"pairT1":7,"foxT2":8,"both":5}
+holdout {"n":32,"pairT1":17,"foxT2":24,"both":13}
+Walk risk {"n":40,"solo":15,"pairs":25,"pairsT1":15}
+model/test-viewer.mjs (headless Metal, temporary output destinations)
+Offline Chromium 153.0.8010.12
+desktop #idle { loops: 1, frames: 301 }
+desktop #move { loops: 1, frames: 217 }
+desktop 8 views, hands, pause, scrub, reset and gestures passed, no external requests or errors
+mobile #idle { loops: 1, frames: 301 }
+mobile #move { loops: 1, frames: 217 }
+mobile 8 views, hands, pause, scrub, reset and gestures passed, no external requests or errors
+Interpolated near 7223 {"near_seat0Mm":1.3626,"near_seat1Mm":1.3525,"near_minFreeHandMm":3.191,"near_minEdgeMm":10.2687,"near_minLegTailMm":10.0981,"near_minHemMm":243.4583,"near_minScabbardMm":4.1207,"near_minPairMm":25.6914,"near_minHairMm":10.2687,"near_minSleeveMm":12.0428,"near_minTorsoMm":37.2776,"near_minClothMm":11.8557,"near_minGuardMm":1.0293}
+Interpolated field 7223 {"field_seat0Mm":1.3626,"field_seat1Mm":1.3525,"field_minFreeHandMm":5.4385,"field_minEdgeMm":11.7997,"field_minLegTailMm":6.1919,"field_minHemMm":243.6482,"field_minScabbardMm":8.0393,"field_minPairMm":25.6914,"field_minHairMm":16.3512,"field_minSleeveMm":12.0428,"field_minTorsoMm":37.0206,"field_minClothMm":11.7997,"field_minGuardMm":4.645}
+Validated Akari 37 kata sequences 105 beats 3790 sample times

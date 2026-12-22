@@ -94,7 +94,7 @@ try{
   await press('#play');if(!controller){await at('#awakening[open] .skip');await press('#awakening .skip')}await at('#journey [data-act=deck]')
   if(touch)await press('#journey [data-act=deck]');else await p.keyboard.press('j')
   await at('#satchel[open] [data-do=practice]');await press('[data-do=practice]');await ready();assert.equal(await name(),'银绫')
-  const before=await saved();assert(before.state['eclipse.moonlit.rpg.v5'])
+  const before=await saved();assert(before.state['eclipse.moonlit.rpg.v6'])
   const original=await p.locator('#stylePick').inputValue();console.log(mode,'actual deck→arena',original)
   await p.evaluate(()=>{
     window.rosterCloses=0

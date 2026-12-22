@@ -263,11 +263,12 @@ function explore(map,kit){
   }
   if(map.curtain){
     checkViews(map,scene,castle)
-    map.curtain.depthSeal.open=true // full late-game traversal, including the western B1 wing
+    for(const g of map.curtain.tideSeals)g.open=true // full late-game traversal
     for(const g of map.curtain.seals)g.open=true
     assert.equal(walkRooms(map),map.tiles.size-map.curtain.ladders.length)
     for(const g of map.curtain.seals)g.open=false
-    map.curtain.depthSeal.open=map.curtain.winch.open=map.curtain.breach.open=false
+    for(const g of map.curtain.tideSeals)g.open=false
+    map.curtain.winch.open=map.curtain.breach.open=false
   }
   if(map.area.id===1){
     checkViews(map,scene,castle)

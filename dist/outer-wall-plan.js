@@ -96,7 +96,7 @@ export function wallAim(p,t,to){
   return Math.abs(t.x===to.x?p.x-t.x:p.z-t.z)>.65?t:to
 }
 
-export function installCurtain(zones,walls,block,shortcuts,arches){
+export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
   const tile=id=>zones.get(id).cells[0]
   const gate={bit:4,trigger:zones.get(56).cells.at(-1),name:'内城大门',en:'Inner gate'}
   const postern={bit:4096,trigger:tile(534),name:'运酒暗门'}
@@ -139,11 +139,16 @@ export function installCurtain(zones,walls,block,shortcuts,arches){
   winch.base=fixture(winch.trigger.x-2.56,winch.trigger.z+2.12,.85,.77,2.66)
   const post=winch.exit.other
   winch.piers=[-3.22,3.22].map(dz=>[-3.19,3.19].map(dx=>fixture(post.x+dx,post.z+dz,.55,.55,5.55)))
-  const depthSeal={name:'潮纹封印',en:'Tide seal',trigger:tile(13)}
-  depthSeal.edge=barricade(depthSeal,13,663)
-  const e=depthSeal.edge
-  depthSeal.back=e.cell===depthSeal.trigger?e.other:e.cell
-  depthSeal.outward={x:Math.sign(depthSeal.trigger.x-depthSeal.back.x),z:Math.sign(depthSeal.trigger.z-depthSeal.back.z)}
+  const tideSeals=[[13,663],...reserveDoors].map(([outside,inside])=>{
+    const ward={name:'潮纹封印',en:'Tide seal'}
+    const e=ward.edge=barricade(ward,outside,inside)
+    const a=ward.trigger=e.cell.id===outside?e.cell:e.other
+    const b=ward.back=e.cell===a?e.other:e.cell
+    ward.outward={x:Math.sign(a.x-b.x),z:Math.sign(a.z-b.z)}
+    a.tideSeal=ward
+    return ward
+  })
+  const [depthSeal]=tideSeals
   const breach={key:'breach',name:'旧军邮站裂墙',en:'Cracked wall'}
   breach.edge=barricade(breach,637,38)
   breach.trigger=breach.edge.cell
@@ -165,9 +170,9 @@ export function installCurtain(zones,walls,block,shortcuts,arches){
     lock.rear=mirror
     return mirror
   })
-  const devices=[gate,postern,sluice,...seals,...ladders,winch,breach,depthSeal]
+  const devices=[gate,postern,sluice,...seals,...ladders,winch,breach,...tideSeals]
   for(const g of devices)g.open=false
-  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,depthSeal,jump,seals,ladders,mirrors,devices,revision:0}
+  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,depthSeal,tideSeals,jump,seals,ladders,mirrors,devices,revision:0}
 }
 
 export function postGuards(map,nodes,court){
@@ -248,10 +253,6 @@ export function wallDirections(layout,destination,shortcuts=true){
 }
 
 export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh){
-  if(id===w.depthSeal.trigger.id||id===w.depthSeal.back.id){
-    if(w.depthSeal.open)return txt('The tide seal has faded.','潮纹已褪，通道已开。')
-    return id===w.depthSeal.trigger.id?txt(depthLockEn,depthLock):txt('The seal lets you walk out.','从这一侧可穿过封印，返回密匣。')
-  }
   const ladder=w.ladders.find(g=>g.foot.id===id)
   if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
   const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)
@@ -264,7 +265,14 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh){
   if(id===637)return w.breach.open?'穿过北墙缺口进入王家工坊':gateTalk?'回到裂墙下，和重藏说话':w.winch.open?'东回军营门房，穿过正门':'北墙开裂　·　向西穿过点烽游廊'
   if(id===638&&!w.winch.open)return '沿火盆向南，转入擂鼓阶'
   if(id===642)return w.winch.open?'南穿折枪演武厅，向东回军营门房':'南侧铁栅边有升闸绞盘'
-  if(id===648&&w.winch.open)return '东进剪徽厅，回军营门房'
+  if(id===648&&w.winch.open)return w.depthSeal.open?'东进剪徽厅，回军营门房':
+    txt('East through Shorn Crests to the lodge; the western alley is sealed.','东进剪徽厅回军营门房；西侧磨刀巷被潮纹封住。')
+  const ward=w.tideSeals.find(g=>g.trigger.id===id||g.back.id===id)
+  if(ward){
+    if(ward.open)return txt('The tide seal has faded.','潮纹已褪，通道已开。')
+    return id===ward.trigger.id?txt(depthLockEn,depthLock):
+      txt('You can leave through the seal.','可穿过这一侧的封印，返回'+ward.trigger.zone.name+'。')
+  }
   if(id===635)return w.breach.open?'北穿退旗窄梯，通往王家工坊':!w.winch.open||gateTalk?'北穿退旗窄梯，前往旧军邮站':'向东穿过缺席者小堂'
   if(id===85)return w.tree.open?'沿倒树向北穿过地裂':'北面地表塌陷　·　返回王家工坊上楼'
   if(id===26)return w.tree.open?'南沿倒树回前院　·　东北进前厅':'老树伸向南岸　·　东北进领主前厅'

@@ -261,7 +261,22 @@ path(18,634)
 path(637,38)
 const landings=[[601,607,-6],[612,615,-7],[615,623,-8],[642,648,-9],[645,651,-18],[646,654,-12],[673,678,-13],[674,676,-17],[679,686,-17],[724,715,-14],[18,634,47]]
 const shortcuts=[[604,600,"寄名簿侧门"]]
-export const plan={rooms,doors,landings,halls:rooms.map(r=>r[0]),shortcuts,decor}
+// Ordinary archways past the useful camp facilities. Each pair points from
+// the early camp into the same reserve; the winch still opens its own grilles.
+const reserveDoors=[[643,647],[648,649],[653,657]]
+function roomsBeyondReserveDoors(){
+  const links=new Map()
+  for(const [a,b] of [...doors,...shortcuts]){
+    if(reserveDoors.some(([x,y])=>x===a&&y===b||x===b&&y===a))continue
+    if(!links.has(a))links.set(a,[])
+    if(!links.has(b))links.set(b,[])
+    links.get(a).push(b);links.get(b).push(a)
+  }
+  const wing=new Set([reserveDoors[0][1]])
+  for(const a of wing)for(const b of links.get(a)||[])wing.add(b)
+  return wing
+}
+export const plan={rooms,doors,landings,halls:rooms.map(r=>r[0]),shortcuts,decor,reserveDoors,reserve:roomsBeyondReserveDoors()}
 
 // All freestanding works sit at the intersection of four open bays. The
 // central lines of both aisles stay clear even alongside the coach poles.

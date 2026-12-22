@@ -1,11 +1,11 @@
-// The tide ward is one physical B1 threshold, not the ground-floor winch, the
-// normal ascent, or the chest in front of it. Uses real input/collision and journeys.
+// One B1 threshold and three entrances to a separate 1F reserve. The regular
+// winch, supplies and story spine remain walkable. Uses actual game journeys.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {buildMap} from './dist/area.js'
 import {cellarDirections} from './dist/cellar-floor.js'
-import {wallDirections,wallGuide,depthLock} from './dist/outer-wall-plan.js'
+import {wallDirections,wallGuide,sectionOf,depthLock} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {briefing} from './dist/first-battle.js'
 import {altarPages,prayerPage} from './dist/altar-story.js'
@@ -95,29 +95,61 @@ function through(to){
 }
 function operate(dev){reach(dev.trigger);assert(j.interact().ok&&dev.open,dev.name)}
 function chest(id,cell){reach(at(id,cell));assert(j.interact().ok,'cache '+id);equip()}
-const wing=[...m.zones.values()].filter(z=>z.barracksDepth),outside=g.trigger,inside=g.back,sole=m.arches.filter(e=>!!e.cell.zone.barracksDepth!==!!e.other.zone.barracksDepth)
-assert.equal(wing.length,81);assert.deepEqual(sole,[g.edge]);assert.equal(outside.id,13);assert.equal(inside.id,663)
-assert.equal(m.ports.filter(port=>port.cell.zone.barracksDepth).length,0)
-assert(!wing.some(z=>z.cells.some(t=>t.mirror||t.rear||t.drop)))
-assert(!g.open&&!s.regionMarks.key_wing)
-const glyphDirection=wallGuide(w,outside.id,false,false,en=>en)
-assert.match(glyphDirection,/tide seal/i)
-// The walk renderer mounts the same cyan grille on this below-ground arch.
-// Exercise its actual Three transform, not just the gate's logical open flag.
+const all=[...m.zones.values()],depth=all.filter(z=>z.tideWing==='depth'),reserve=all.filter(z=>z.tideWing==='reserve')
+const camp=all.filter(z=>sectionOf(z)===1),outside=g.trigger,inside=g.back
+const gates=w.tideSeals,upper=gates.slice(1)
+assert.equal(depth.length,81);assert.equal(camp.length,66);assert.equal(reserve.length,46)
+assert.deepEqual(gates.map(q=>[q.trigger.id,q.back.id]),[[13,663],[643,647],[648,649],[653,657]])
+assert.deepEqual(camp.filter(z=>!z.tideWing).map(z=>z.id).sort((a,b)=>a-b),
+  [5,18,38,631,632,633,634,635,636,637,638,639,641,642,643,648,652,653,656,661])
+// Include latched shortcuts as well as all ordinary arches. No existing latch,
+// mirror, cross-area port, drop, ladder or grate crosses either sealed boundary.
+for(const [name,expected] of [['depth',[g]],['reserve',upper]]){
+  const part=z=>z?.tideWing===name
+  const crossing=[...m.arches,...w.seals.map(l=>l.edge)].filter(e=>part(e.cell.zone)!==part(e.other.zone))
+  assert.equal(crossing.length,expected.length);assert(expected.every(l=>crossing.includes(l.edge)&&l.edge.gate===l))
+  assert(!m.ports.some(q=>part(q.cell.zone))&&!w.ladders.some(q=>part(q.foot.zone)||part(q.trigger.zone)))
+  assert(!all.filter(part).some(z=>z.cells.some(t=>t.mirror||t.rear||t.drop)))
+}
+assert(!s.regionMarks.key_wing&&gates.every(q=>!q.open))
+// This real B1 arch lies exactly below the Dispatch Bridge's 1F ward. No wall
+// or direction hint from the upper arch may leak down into an old deep-wing save.
+const stacked=m.arches.find(e=>[670,671].includes(e.cell.id)&&[670,671].includes(e.other.id))
+assert.equal(stacked.x,upper[0].edge.x);assert.equal(stacked.z,upper[0].edge.z)
+assert.equal(stacked.h+8.96,upper[0].edge.h)
+for(const [a,b] of [[stacked.cell,stacked.other],[stacked.other,stacked.cell]]){
+  const q=pos(a);assert(m.clear(stacked.x,stacked.z,.29,0,q.y))
+  m.walk(q,b.x-a.x,b.z-a.z);assert.equal(m.at(q.x,q.z,q.y),b)
+  assert(!a.tideSeal)
+}
+// Use the walk renderer's actual material, transform and registered tick per arch.
 const T=await import('./dist/vendor/three.js'),{hardware}=await import('./dist/outer-wall.js')
 const {solidKit}=await import('./dist/geometry.js'),{lighting}=await import('./dist/light.js')
-const scene=new T.Scene(),surfaces=lighting(scene,{}).surfaces
-const tick=hardware({scene,layout:m,kit:solidKit(JSON.parse(read('sculta.json'))),m:surfaces,
-  cube:new T.BoxGeometry(),stage:{value:0},put(){}},g)
-const grille=scene.getObjectByName('Outer Wall · 潮纹封印'),matrix=new T.Matrix4()
-function grilleHeight(){tick(0,pos(outside));assert(grille.visible);grille.getMatrixAt(0,matrix);return matrix.elements[13]}
-assert.equal(grille.material,surfaces.glow);assert(Math.abs(grilleHeight()-outside.h)<.001)
-const early=()=>{
-  const tree=wallDirections(m,inside);assert(!tree.has(outside));assert(wallDirections(m,outside).has(inside))
-  for(const z of wing)assert.equal(j.depthReason(0,z.cells[0]),depthLock)
-  assert.equal(j.travelReason(0,pos(inside)),depthLock);assert(!j.travel(0,pos(inside),0).ok)
-  const old=[s.node,s.rng,s.visited['0:663']];assert(!j.enter(pos(inside),0).ok);assert.deepEqual([s.node,s.rng,s.visited['0:663']],old)
+const kit=solidKit(JSON.parse(read('sculta.json'))),matrix=new T.Matrix4(),cube=new T.BoxGeometry()
+const models=gates.map(q=>{
+  const scene=new T.Scene(),surfaces=lighting(scene,{}).surfaces
+  const tick=hardware({scene,layout:m,kit,m:surfaces,cube,stage:{value:0},put(){}},q)
+  const grille=scene.getObjectByName('Outer Wall · 潮纹封印');assert.equal(grille.material,surfaces.glow)
+  return ()=>{tick(0,pos(q.trigger));assert(grille.visible);grille.getMatrixAt(0,matrix)
+    assert(Math.hypot(matrix.elements[12]-q.edge.x,matrix.elements[14]-q.edge.z)<.001)
+    assert(Math.abs(matrix.elements[13]-q.trigger.h-(q.open?5.8:0))<.001)}
+})
+function campCount(){
+  const foyer=at(18)
+  return camp.filter(z=>wallDirections(m,z.cells[0]).has(foyer)).length
 }
+const early=()=>{
+  for(const q of gates){
+    assert(!q.open)
+    assert(!wallDirections(m,q.back).has(q.trigger)&&wallDirections(m,q.trigger).has(q.back))
+    assert.equal(j.travelReason(0,pos(q.back)),depthLock);assert(!j.travel(0,pos(q.back),0).ok)
+    const key='0:'+q.back.id,old=[s.node,s.rng,s.visited[key]]
+    assert(!j.enter(pos(q.back),0).ok);assert.deepEqual([s.node,s.rng,s.visited[key]],old)
+  }
+  for(const z of [...depth,...reserve])assert.equal(j.depthReason(0,z.cells[0]),depthLock)
+  for(const check of models)check()
+}
+assert.equal(campCount(),16)
 early();equip();j.enter(p,0);reach(at(1,1))
 // Finish the actual altar teaching, including its walk back and prayer.
 if(s.altarPromise){
@@ -129,41 +161,42 @@ if(s.altarPromise){
 }
 chest(2,1);chest(2,2);chest(13,1);assert.equal(s.node,13)
 assert(/潮纹/.test(j.prompt()));assert.equal(j.interact().event.text,depthLock)
-for(const offset of [-1.55,0,1.55])for(const speed of [1.69,4.15,40]){
-  const q=pos(outside);q.x+=offset
-  for(let i=0;i<Math.ceil(12/speed*30);i++)m.walk(q,0,speed/30)
-  assert.equal(m.at(q.x,q.z,q.y),outside)
+for(const gate of gates){
+  const {trigger:a,back:b,edge:e,outward:n}=gate
+  assert.match(wallGuide(w,a.id,false,false,en=>en),/tide seal/i)
+  for(const offset of [-1.55,0,1.55])for(const speed of [1.69,4.15,40]){
+    const q=pos(a);q.x+=offset*n.z;q.z+=offset*n.x
+    for(let i=0;i<Math.ceil(12/speed*30);i++)m.walk(q,-n.x*speed/30,-n.z*speed/30)
+    assert.equal(m.at(q.x,q.z,q.y),a)
+  }
+  const out=pos(b);m.walk(out,a.x-b.x,a.z-b.z);assert.equal(m.at(out.x,out.z,out.y),a)
+  assert.equal(m.clear(e.x,e.z,.29,0,e.h),false)
+  for(const [t,sign] of [[a,1],[b,-1]]){
+    const place={x:e.x+sign*.10*n.x,y:t.h,z:e.z+sign*.10*n.z,yaw:.72}
+    assert.equal(restoreCell(m,place),t)
+  }
 }
-const outward=pos(inside);m.walk(outward,outside.x-inside.x,outside.z-inside.z);assert.equal(m.at(outward.x,outward.z,outward.y),outside)
-assert.equal(m.clear(g.edge.x,g.edge.z,.29,0,g.edge.h),false)
-assert.equal(restoreCell(m,{x:g.edge.x,y:g.edge.h,z:g.edge.z+.10}),inside)
-assert.equal(restoreCell(m,{x:g.edge.x,y:g.edge.h,z:g.edge.z-.10}),outside)
-// Check real unrestricted ancient records and both sides of an old threshold pose;
-// no new save key, migration reset, or permanent early permission.
-const key=saveSlot(mode),live=mem.get(key),old=JSON.parse(live)
-for(const t of [inside,outside]){
-  const saved=structuredClone(old);saved.state.node=t.id;saved.state.visited['0:663']=true
-  saved.place={x:g.edge.x,y:t.h,z:g.edge.z+(t===inside?.10:-.10),yaw:.72}
-  mem.set(key,JSON.stringify(saved))
-  const legacy=make(),restored=legacy.begin(),wall=legacy.map.curtain,gate=wall.depthSeal
-  assert(legacy.saved&&!legacy.incompatible&&!gate.open);assert.deepEqual(restored,saved.place)
-  const q={...restored};legacy.enter(q,0);legacy.map.walk(q,0,-2);legacy.enter(q,0)
-  assert.equal(legacy.state.node,13);assert.equal(legacy.travelReason(0,pos(gate.back)),depthLock)
-  legacy.map.walk(q,0,5);assert.equal(legacy.map.at(q.x,q.z,q.y).id,13)
-  assert.equal(legacy.state.items.length,saved.state.items.length);legacy.suspend()
-}
-mem.set(key,live)
 early();chest(12,1);reach(at(84));reach(at(18));pray()
 assert(!g.open&&!w.winch.open&&!w.breach.open)
-console.log(mode+': opening chest and stairs usable; 81 rooms, one sealed arch; old saves can leave.')
+console.log(mode+': B1 81 rooms / 1 arch; 1F 46 rooms / 3 arches. No early route or atlas jump; only the actual Wing opens them.')
 // The independent route to the real mark takes neither the sealed room nor an
 // atlas jump. Use the normal winch, guard, Juzo, workshops, lord, city and sluices.
-reach(w.breach.trigger);operate(w.winch);reach(w.outer.back)
+reach(w.breach.trigger);operate(w.winch);assert.equal(campCount(),19);early()
+for(const q of upper){
+  reach(q.trigger);assert.equal(j.prompt(),'查看潮纹封印')
+  const old=[s.rng,s.gold,s.items.length]
+  assert.equal(j.interact().event.text,depthLock);assert.deepEqual([s.rng,s.gold,s.items.length],old)
+  assert(gates.every(ward=>!ward.open))
+}
+reach(w.outer.back)
 assert(j.interact().talk==='gate'&&j.finishBarracks('gate'))
 reach(w.breach.trigger);assert(j.interact().talk==='breach'&&j.finishBarracks('breach'))
+assert.equal(campCount(),20)
 operate(w.royal);operate(w.outer);operate(w.clock);operate(w.tree)
 reach(at(33));pray();reach(at(43));assert(j.interact().ok);fight()
 assert(s.bosses['0:43']&&!g.open);operate(w.gate);through(1)
+// Once the inner gate is open even All Cards' broad atlas return must not admit the reserve.
+for(const {back} of gates)assert.equal(j.travelReason(0,pos(back)),depthLock)
 reach(m.ports.find(q=>q.to===0&&q.dest===56).cell);through(0)
 operate(w.postern);operate(w.sluice);through(9)
 operate(m.vintage.pressure);operate(m.vintage.tide);through(5)
@@ -172,19 +205,29 @@ assert.equal(j.current().type,'主Boss');assert(!s.regionMarks.key_wing&&!g.open
 assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_5')
 const lordHP=s.battle.enemies[0].maxhp;fight()
 assert(s.bosses['5:52']&&s.regionMarks.key_wing&&g.open)
-assert(Math.abs(grilleHeight()-(outside.h+5.8))<.001)
+assert(gates.every(q=>q.open));for(const check of models)check()
 console.log(mode+': reached 5:52 on foot, defeated lord_5 at '+lordHP+' HP and received key_wing.')
-assert(!wing.some(z=>s.visited['0:'+z.id]))
+assert(![...depth,...reserve].some(z=>s.visited['0:'+z.id]))
 // Return via actual ports: the northern cellar disallows interdistrict map jumps.
 reach(m.ports.find(q=>q.to===9).cell);through(9);reach(m.ports.find(q=>q.to===0).cell);through(0)
 assert.equal(j.travelReason(0,pos(outside)),'');assert(j.travel(0,pos(outside),0).ok);p=pos(outside)
 for(const t of [inside,outside,inside])reach(t)
 assert(s.visited['0:663']&&j.prompt()!=='查看潮纹封印')
-const c=make();assert(c.saved&&!c.incompatible&&c.map.curtain.depthSeal.open)
+reach(outside)
+for(const q of upper){reach(q.trigger);step(q.back);step(q.trigger);step(q.back)}
+assert.equal(campCount(),66)
+const latch=w.seals.find(q=>q.trigger.id===604&&q.back.id===600);assert(!latch.open);operate(latch)
+for(const id of [620,624,629,630]){
+  const z=m.zones.get(id);reach(z.caches[0]);assert.equal(j.prompt(),'开启宝箱')
+  assert(j.interact().loot.items.length&&j.record().rewardClaimed);assert(!j.interact().loot?.items?.length)
+  equip()
+}
+const c=make();assert(c.saved&&!c.incompatible&&c.map.curtain.tideSeals.every(q=>q.open))
+assert(c.map.curtain.seals.find(q=>q.trigger.id===604).open)
 assert(c.state.bosses['5:52']&&c.state.regionMarks.key_wing);c.begin()
 assert(!mem.has(saveSlot(mode==='challenge'?'all-cards':'challenge')))
 // A subsequent cycle keeps the legitimately earned region mark even after its
 // per-cycle boss receipts reset. A different campaign slot gains nothing.
 const shrine=c.map.zones.get(0).cells[0];assert(c.travel(0,pos(shrine),0).ok);assert(c.interact().prayer)
-assert(c.dispatch({type:'newCycle'}).ok);assert(!c.state.bosses['5:52']&&c.state.regionMarks.key_wing&&c.map.curtain.depthSeal.open)
+assert(c.dispatch({type:'newCycle'}).ok);assert(!c.state.bosses['5:52']&&c.state.regionMarks.key_wing&&c.map.curtain.tideSeals.every(q=>q.open))
 console.log(mode+': '+steps+' route steps, '+encounters+' live wins, full-HP lord_5 ('+lordHP+'); mark, return and Continue OK.')

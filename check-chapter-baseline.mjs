@@ -26,10 +26,10 @@ const grab=stage=>{
   // Check the district revisions separately. Everything else in these
   // 01 saves must match the original byte for byte.
   if(j.map.curtain.winch){
-    assert.equal(saved.wallRevision,3)
+    assert.equal(saved.wallRevision,slot==='eclipse.moonlit.rpg.v6'?4:3)
     saved.wallRevision=2
   }
-  if(slot==='eclipse.moonlit.rpg.v5')for(const at of [saved.state,saved.state.checkpoint]){
+  if(['eclipse.moonlit.rpg.v5','eclipse.moonlit.rpg.v6'].includes(slot))for(const at of [saved.state,saved.state.checkpoint]){
     assert.equal(at.storySaveVersion,12)
     assert.equal(at.worldState.flags.awakening_read,true)
     at.storySaveVersion=11

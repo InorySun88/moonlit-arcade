@@ -15,7 +15,7 @@ const {G,createJourney,slot,saveSlot,hasSave,eraseSave}=await import('./dist/rpg
 const world=JSON.parse(read('rules/world-map.json')),data=JSON.parse(read('area.json'))
 const challenge='challenge',all='all-cards',other=saveSlot(challenge)
 assert.equal(saveSlot(all),slot)
-assert.equal(slot,'eclipse.moonlit.rpg.v5')
+assert.equal(slot,'eclipse.moonlit.rpg.v6')
 assert.equal(other,slot+'.challenge')
 const memory=new Map(),writes=[]
 const storage={getItem:k=>memory.get(k)??null,setItem(k,v){writes.push(k);memory.set(k,v)},removeItem(k){writes.push(k);memory.delete(k)}}
@@ -99,12 +99,12 @@ for(const [mode,key,legacy] of [[all,slot,v4],[challenge,other,v4+'.challenge']]
 
 // Neither an old live state nor just an old checkpoint may enter the decoder.
 for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
-  for(const v of ['v1','v2'])oldKeys[key.replace('v5',v)]='untouched '+v
-  assert.equal(JSON.parse(raw).wallRevision,3)
+  for(const v of ['v1','v2'])oldKeys[key.replace('v6',v)]='untouched '+v
+  assert.equal(JSON.parse(raw).wallRevision,4)
   for(const variant of ['live','checkpoint','wall','chapel','avenue','handover']){
     const data=JSON.parse(raw)
     const at=variant==='checkpoint'?data.state.checkpoint:data.state
-    if(variant==='wall')data.wallRevision=2
+    if(variant==='wall')data.wallRevision=3
     else if(variant==='chapel')delete data.chapelRevision
     else if(variant==='avenue')delete data.avenueRevision
     else if(variant==='handover')delete at.worldState.flags.awakening_read
@@ -119,8 +119,8 @@ for(const [key,mode,raw] of [[slot,all,allSave],[other,challenge,current]]){
     blocked.save()
     assert.equal(memory.get(key),before)
   }
-  // The same mode's v3 in a v5 slot still allows an explicit restart.
-  const legacy=oldKeys[key.replace('.v5','.v3')]
+  // The same mode's v3 in a v6 slot still allows an explicit restart.
+  const legacy=oldKeys[key.replace('.v6','.v3')]
   const {state}=JSON.parse(legacy)
   assert.deepEqual([state.storySaveVersion,state.checkpoint.storySaveVersion],[10,10])
   memory.set(key,legacy)
@@ -424,10 +424,10 @@ for(const mode of [all,challenge]){
   opened.enter(opened.map.zones.get(5).bossTile,0)
   assert(opened.interact().ok)
   loseGuard(mode,true)
-  console.log(mode,'v5 · winch → guard defeat → 18, victory → gate → breach → rematch defeat → 637, checkpoint doors and first prayer retained')
+  console.log(mode,'v6 · winch → guard defeat → 18, victory → gate → breach → rematch defeat → 637, checkpoint doors and first prayer retained')
   for(const [k,v] of Object.entries(oldKeys))assert.equal(memory.get(k),v)
 }
-console.log('Campaign saves: v5 only, refused old pairs, untouched v1–v4 slots, manual restart, backups, quota and stale tabs passed.')
+console.log('Campaign saves: v6 only, refused old pairs, untouched prior slots, manual restart, backups, quota and stale tabs passed.')
 
 if(process.argv.includes('--browser')){
   const {default:http}=await import('node:http')
@@ -729,7 +729,7 @@ if(process.argv.includes('--browser')){
         assert.equal(await readSave(key+'.backup'),'prior backup')
         assert.equal(await readSave(alternate),alternateSave)
       }
-      console.log(mode,'Chromium 844×390: legacy notice, v5 handover, Continue, cancelled replacement, quota and read-only free camera passed.')
+      console.log(mode,'Chromium 844×390: legacy notice, v6 handover, Continue, cancelled replacement, quota and read-only free camera passed.')
     }
     assert.deepEqual(errors,[])
   }finally{

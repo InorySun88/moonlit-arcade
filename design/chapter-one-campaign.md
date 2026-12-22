@@ -1,6 +1,6 @@
 # 闯关档：外墙的胧月流 / Outer Wall, Oboro
 
-**全卡档 / All Cards** and **闯关档 / Challenge** use separate v5 slots. Both require a new game after the barracks rebuild. The title offers New Game for v1–v4 and leaves every older slot and backup intact. Taking the blade or skipping the opening writes the first checkpoint. Replacing an incompatible v5 save requires confirmation. Continue checks the mode, story version, handover, location and rollback point before restoring progress. [Both modes were tested through the gate fight and checkpoint reload](01-outer-wall/acceptance.md#双模式存档与战败回档).
+**全卡档 / All Cards** and **闯关档 / Challenge** use separate v6 slots. Both require a new game after the barracks rebuild. The title offers New Game for v1–v5 and leaves every older slot and backup intact. Taking the blade or skipping the opening writes the first checkpoint. Replacing an incompatible v6 save requires confirmation. Continue checks the mode, story version, handover, location and rollback point before restoring progress. [Both modes were tested through the gate fight and checkpoint reload](01-outer-wall/acceptance.md#双模式存档与战败回档).
 
 ## What the player earns
 

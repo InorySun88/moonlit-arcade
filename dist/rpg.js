@@ -21,7 +21,7 @@ import './rules/corridor-bosses.js'
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-const storyVersion=12,wallRevision=3,cellarRevision=4
+const storyVersion=12,wallRevision=4,cellarRevision=4
 // The room grid is rebuilt by exploration.record. Persist the rolls, including
 // empty cells, so revisiting a quiet spot can never turn it into a chest.
 function saveProgress(state,live,patterns=[],lookup=new Map()){
@@ -218,7 +218,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     wall.revision++
     const curtain=state.roomExploration?.outerWall||0
     for(const g of [...wall.devices,...wall.mirrors])
-      g.open=g===wall.depthSeal?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
+      g.open=g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
     for(const a of maps)if(a?.survey)restoreSurvey(a,state)
     const mask=state.roomExploration?.avenueGates||0
     for(const g of avenue.devices)g.open=!!(mask&g.bit)
@@ -642,8 +642,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   const chapterBlocks=id=>blocksZone(s,id)
   function depthReason(id,target){
-    return !id&&!wall.depthSeal.open&&target?.zone?.barracksDepth&&
-      (s.zone!==0||!entry.zones.get(s.node)?.barracksDepth)?depthLock:''
+    const wing=target?.zone?.tideWing
+    return !id&&wing&&!wall.depthSeal.open&&(s.zone!==0||entry.zones.get(s.node)?.tideWing!==wing)?depthLock:''
   }
   function travelReason(id,pos){
     if(!zones[id])return '当前无法移动'
@@ -847,7 +847,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(ladder&&!ladder.open&&ladder.trigger===location)return ladder
     }
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
-    if(map.curtain)return wall.devices.find(g=>!g.open&&g!==wall.breach&&g!==wall.depthSeal&&g.trigger===location)
+    if(map.curtain)return wall.devices.find(g=>!g.open&&g!==wall.breach&&!g.outward&&g.trigger===location)
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
     if(map.avenuePlan)return avenue.devices.find(g=>!g.open&&g.trigger===location)
   }
@@ -911,7 +911,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(g)return '解开'+g.name
     }
     if(g)return '抽开门闩 · '+g.name
-    if(!X.investigable(s,r,p))return location===wall.depthSeal.trigger&&!wall.depthSeal.open?'查看潮纹封印':''
+    if(!X.investigable(s,r,p))return location?.tideSeal&&!location.tideSeal.open?'查看潮纹封印':''
     if((r.events||[]).some(e=>e.cell===p.position&&e.type==='chest')||p.events[p.position]?.status==='unopened')return '开启宝箱'
     return '调查'
   }
@@ -1007,7 +1007,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return result
     }
     if(g)return unbolt(g,g.name+(g.foot?'已放下，可沿梯下到内城墙。':'已开，可直接穿过。'))
-    if(location===wall.depthSeal.trigger&&!wall.depthSeal.open&&!X.investigable(s,r,record()))
+    if(location?.tideSeal&&!location.tideSeal.open&&!X.investigable(s,r,record()))
       return {ok:true,event:{text:depthLock,en:depthLockEn}}
     const prior=before()
     if(s.safe){
@@ -1045,7 +1045,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   function settleBattle(prev,battle){
     if(win(s)){
-      if(!wall.depthSeal.open&&depthUnlocked(s)){wall.depthSeal.open=true;wall.revision++}
+      if(!wall.depthSeal.open&&depthUnlocked(s)){
+        for(const ward of wall.tideSeals)ward.open=true
+        wall.revision++
+      }
       s.lastBattle.pendingConfirmation=false
       delete s.lastBattle.aftermath
       requireOK(W.resumeStories(s))

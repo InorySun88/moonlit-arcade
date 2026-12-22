@@ -31,13 +31,14 @@ function verify(rows){
         assert(r.roaming>0)
         assert.equal(r.gearSeen.length,13)
         assert.equal(Object.keys(r.acquired).length,21)
-        // The historical cohort predates the one-way B1 tide seal.
+        // Historical cohorts predate one or both sealed wings.
         if(r.deferredDepthChests)assert.deepEqual(r.deferredDepthChests,[669,675,703,705,712,742,743])
-        assert.equal(new Set(r.chests).size,67-(r.deferredDepthChests?.length||0))
+        if(r.deferredCampChests)assert.deepEqual(r.deferredCampChests,[620,624,629,630])
+        assert.equal(new Set(r.chests).size,67-(r.deferredDepthChests?.length||0)-(r.deferredCampChests?.length||0))
         // Archived runs touched 22 generic altars; current completion runs pray at real statues.
         if(r.shrines)assert(new Set(r.shrines).size>=3)
         else assert.equal(new Set(r.altars).size,22)
-        assert.equal(r.shortcuts,21)
+        assert.equal(r.shortcuts,r.deferredCampChests?20:21) // the name-register shutter is in the reserve
       }else{
         assert.equal(r.steps,[144,146,168][r.route])
         assert.equal(r.chests.length,[0,2,4][r.route])

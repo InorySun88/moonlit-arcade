@@ -479,7 +479,7 @@ function resolve(){
 }
 for(const t of map.tiles.values()){
   if(t.zone.type.includes('Boss'))continue
-  if(t.zone.barracksDepth&&!map.curtain.depthSeal.open){
+  if(t.zone.tideWing&&!map.curtain.depthSeal.open){
     assert.equal(j.enter(t,0)?.ok,false,'early map sweep entered the sealed wing')
     continue
   }

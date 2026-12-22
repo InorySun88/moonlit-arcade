@@ -18,7 +18,7 @@ import {playableYinling,readYinling} from './yinling-model.js'
 import {votiveAt,framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
-import {birth,wallViews,wallDirections,wallLookout,wallAim,wallTarget,fujinoPost,depthLock,depthLockEn} from './outer-wall-plan.js'
+import {birth,wallViews,wallDirections,wallLookout,wallAim,wallTarget,knowsJuzo,fujinoPost,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {chapelWalk} from './cellar-floor.js'
 import {rise} from './tower.js'
 import {regions} from './regions.js'
@@ -471,7 +471,7 @@ async function boot(){
     const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
-    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk?txt('Juzo','重藏'):
+    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)?txt('Juzo','重藏'):
       trail.target===map.curtain?.winch.exit.other?txt('Barracks Gate','军营正门'):
       trail.target===map.curtain?.winch.trigger?txt('Winch','军营绞盘'):
       trail.target===map.curtain?.outer.back&&trail.auto?txt('Fujino','藤乃'):txt(z.en,z.name)
@@ -909,6 +909,7 @@ async function boot(){
       hero.root.position.copy(player)
     }
     const volley=ride?.volley?ride:null,staged=volley||atPost()
+    const postParty=!volley&&staged&&story.hasAttribute('data-post-party')
     if(staged){
       walkSpeed=0
       if(volley?.offscreen){
@@ -917,7 +918,7 @@ async function boot(){
           !map.curtain.breach.open?txt('Bolt away!','弩炮发射！'):txt('The north wall gives way','北墙崩塌')
         if($('ballistaCue').textContent!==line)caption('ballistaCue',line)
       }
-      gunner.frame(camera,volley,story.hasAttribute('data-wide'))
+      gunner.frame(camera,volley,story.hasAttribute('data-wide'),postParty)
       hero.root.visible=false
     }
     guide()
@@ -939,8 +940,8 @@ async function boot(){
     }
     audio.water(water)
     const barracks=!demo&&!tour?.actor&&map===origin&&view!=='title'&&!duel.active&&!vista
-    gunner.update(barracks,player,dt,volley)
-    const post=staged&&trip.state.roomExploration.gateTalk?map.curtain.breach.trigger:
+    gunner.update(barracks,player,dt,volley,postParty,postParty&&story.hasAttribute('data-post-scan'),motion.checked)
+    const post=staged&&(postParty||trip.state.roomExploration.gateTalk)?map.curtain.breach.trigger:
       barracks&&!ride?fujinoPost(map,trip.state):null
     guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt)
     if(duel.active){

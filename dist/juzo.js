@@ -6,16 +6,16 @@ import {resident} from './fujino.js'
 // the off-camera volley or block the player while its group is empty.
 export function juzo(layer,wall){
   const post=wall.trigger
-  let mixer,clips,active
+  let mixer,clips,active,head,lookTime=0,nod=0
   const {stand,prepare,blocks}=resident(layer,'juzo',(model,rig)=>{
     if(!model.getObjectByProperty('isMesh',true)||
       ['Carry','Volley','Unarmed'].some((name,i)=>model.animations[i]?.name!==name))throw Error('重藏模型或动作缺失')
     clips=model.animations.map(clip=>rig.clipAction(clip))
     clips[1].setLoop(T.LoopOnce,1).clampWhenFinished=true
-    mixer=rig
-  },()=>{mixer=clips=active=null})
+    mixer=rig;head=model.getObjectByName('head')
+  },()=>{mixer=clips=active=head=null;lookTime=nod=0})
   stand.position.set(post.x-1.28,0,post.z-.74)
-  function update(here,player,dt,shot){
+  function update(here,player,dt,shot,party=false,scan=false,motion=true){
     const near=here&&Math.abs(player.y)<4&&Math.hypot(player.x-post.x,player.z-post.z)<43
     if(near)prepare()
     stand.visible=near&&!!mixer&&stand.children.length>0&&!shot?.offscreen
@@ -25,11 +25,24 @@ export function juzo(layer,wall){
       active?.stop()
       active=next.reset().play()
     }
+    if(head&&nod)head.rotation.x-=nod
     if(shot)mixer.setTime(shot.t)
     else mixer.update(dt)
-    stand.rotation.y=shot?2.48-.66*fade(shot.t,0,1.7):wall.open?1.06:2.48
+    // Fujino stands to Juzo's right. A single glance from face to feet and
+    // back is layered over Carry; never modify the shared authored clip.
+    lookTime=scan?Math.min(1,lookTime+dt/1.2):0
+    nod=scan?(motion ? .35*Math.sin(Math.PI*lookTime)**2 : .1):0
+    if(head&&nod)head.rotation.x+=nod
+    stand.rotation.y=shot?2.48-.66*fade(shot.t,0,1.7):party?1.78:wall.open?1.06:2.48
   }
-  function frame(cam,shot,showWall){
+  function frame(cam,shot,showWall,party=false){
+    if(party){
+      // Keep both residents in frame even before either async rig is ready.
+      cam.position.set(post.x+.5,1.82,post.z+4.45)
+      cam.lookAt(post.x+.5,1.24,post.z-1.12)
+      cam.updateMatrixWorld()
+      return
+    }
     if(!mixer||shot?.offscreen){
       cam.position.set(post.x+.54,1.64,post.z+1.48)
       cam.lookAt(wall.edge.x,1.79,wall.edge.z)

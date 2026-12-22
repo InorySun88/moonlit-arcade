@@ -1,7 +1,7 @@
 import {catalog,flowBlade} from './rpg.js'
 import {relicArt} from './relic-art.js'
-import {crossed,fujinoPost,wallTarget} from './outer-wall-plan.js'
-
+import {crossed,fujinoPost,wallTarget,knowsJuzo} from './outer-wall-plan.js'
+import {fieldPostMeeting,shutGate} from './field-post-story.js'
 import {showFriendship} from './friendship-dialog.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
@@ -27,7 +27,7 @@ function dialogue(t){
   ]
 }
 
-const firstFoeHint=t=>t('There’s an enemy ahead. Walk up the carpet and meet it.','前面有个敌人。沿着红毯走过去，咱们会会它。')
+const firstFoeHint=t=>t('There’s an enemy ahead. Try your blade on it.','正好前面有个敌人。拿它试试你的刀吧。')
 
 export function fujinoAdvice(t,trip){
   if(trip.lessonPost)return [t('Face the enemy','试试身手'),firstFoeHint(t)]
@@ -47,6 +47,8 @@ export function fujinoAdvice(t,trip){
       t('On the Avenue, take the west camp or east court around the shield wall. Both lead north to the Rider’s court.',
         '凯旋大道的盾墙挡住了正路。走西营或东院都能绕到后头，再往北就是幽骑凯旋庭。')]
   }
+  if(target===w.breach.trigger&&state.roomExploration.gateTalk&&!knowsJuzo(state))
+    return [t('Field Post','去旧军邮站'),t('The gate is barred. Head west through the barracks and try the Field Post.','城门闩住了。往西穿过军营，去旧军邮站看看吧。')]
   if(target===w.breach.trigger)return state.roomExploration.gateTalk?
     [t('Back to Juzo','回去找重藏'),t('Back west through the barracks. Let’s ask Juzo what’s behind that wall at the Field Post.',
       '往西穿过军营，回旧军邮站。咱们去问问重藏，那面裂墙后头究竟是什么。')]:
@@ -85,8 +87,7 @@ function lessons(t,touch,first,challenge){
       '<div class="blade"><img alt="" src="'+relicArt(sword.family,sword.icon)+'"><strong>'+t('Flowing Spring',sword.name)+'</strong><span>'+
         (first?t('Katana · Equipped','太刀 · 已获得并装备'):t('Katana','太刀'))+'</span></div>',
       key('B','装备','Equipment')+'　›　'+t('Select gear　›　Equip','选中装备　›　穿戴'),
-      t('How does she feel? Compare blades in Equipment. At a statue, spend gold and soul crystals to upgrade a weapon.',
-        '流泉合不合手？打开「装备」，选中武器就能比较、穿戴。攒到魂晶和金币，记得在圣像旁强化它。')],
+      ''],
     ['walk',t('Explore','探索'),'welcome',
       '<div class="compass">'+icon('lamp')+'</div>',
       touch?t('Move with the stick · Drag to look','左摇杆移动　·　拖动环视'):key('W A S D','移动','Move')+'　'+key('Shift','走跑切换','Walk / run'),
@@ -144,7 +145,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     next.focus({preventScroll:true})
   }
   function barracks(scene){
-    const pages={
+    const existing={
       listen:[
         ['juzo','……一、二、三。嘿，里头的铁锤一落，这块砖就往外蹦。王家工坊还没停炉哪。','…One, two, three. Hah! Every time that hammer falls, this brick jumps. Still firing the forge in the Royal Workshop, then.'],
         ['juzo','又是哪个小子把正门的闸放下来了……唉，得顺着西边那排火盆，绕去擂鼓阶摇绞盘喽。','Which rascal dropped the grilles this time… Back round past the braziers to the west, all the way to the winch at the Drum Steps.']
@@ -164,14 +165,28 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
         ['juzo','啊？哦，忘了。进吧，脚底下当心。','Eh? Oh. Forgot. In you go. Mind the rubble.']
       ]
     }[scene]
-    const gate=scene==='gate'
+    const gate=scene==='gate',flags=trip.state.worldState?.flags||{}
+    // The winch can be reached before the post. Never say we met Juzo on
+    // a gate-first route. Meet him on the return trip instead.
+    const meeting=flags.fujino_companion&&!flags.met_juzo_with_fujino&&(scene==='listen'||scene==='breach')
+    const repeat=scene==='listen'&&flags.met_juzo_with_fujino
+    const pages=meeting?(scene==='listen'?fieldPostMeeting:[...fieldPostMeeting,...existing]):
+      repeat?[existing[trip.map.curtain.winch.open?0:1]]:gate&&flags.met_juzo_with_fujino?[existing[0],...shutGate]:
+      gate&&!knowsJuzo(trip.state)?[existing[0]]:existing
     function page(i){
-      const [voice,zh,en]=pages[i],last=i===pages.length-1
+      const [voice,zh,en,cue]=pages[i],last=i===pages.length-1
+      dialog.toggleAttribute('data-post-party',!!meeting&&i>=2&&i<fieldPostMeeting.length)
+      dialog.toggleAttribute('data-post-scan',cue==='appraise')
       dialog.toggleAttribute('data-wide',scene!=='listen'||i>0)
       portrait({voice,chapter:true,shot:gate?'gate':'post',title:gate?txt('Outer Gate','外城门'):txt('Field Post','旧军邮站'),
         line:txt(en,zh),count:number(i+1)+'  /  '+number(pages.length),previous:i?()=>page(i-1):null,
         nextLabel:last&&scene!=='breach'?txt('Set out','出发'):null,
-        advance:()=>{if(!last)return page(i+1);closePortrait();endBarracks(scene)}})
+        advance:()=>{
+          if(meeting&&i===fieldPostMeeting.length-1||scene==='listen'&&last&&!flags.fujino_companion)
+            trip.finishBarracks('listen')
+          if(!last)return page(i+1)
+          closePortrait();endBarracks(scene)
+        }})
     }
     page(0)
   }
@@ -214,7 +229,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       chatting?['fujino','map',directions]:
       choosing?['fujino','welcome',directions||(post.id===5?
         txt('This is where I found you, Yinling. I’m glad to see you here on your own two feet.','银绫，上回我就是在这儿捡到你的。今天能看你自己走过来，真好。'):
-        txt('Steady on your feet yet, Yinling? I can sit with you a little longer.','银绫，站得稳了吗？要是不急，我再陪你坐一会儿。'))]:story[i]
+        txt('Are you all right, Yinling? If you’re not feeling well, you should rest a little longer.','银绫，要不要紧？要是不舒服，还是多休息一下的好。'))]:story[i]
     const pages=teaching?guide:story,last=i===pages.length-1
     dialog.dataset.speaker=speaker
     const flashback=look==='carry'
@@ -244,7 +259,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       q('.lessonKeys').innerHTML=keys
       for(const [n,btn] of Array.from(topics.children).entries())btn.setAttribute('aria-pressed',n===i)
     }
-    q('.who strong').textContent=speaker==='yinling'?txt('Yinling','银绫'):txt('Fujino','藤乃')
+    q('.who strong').textContent=!words?'':speaker==='yinling'?txt('Yinling','银绫'):txt('Fujino','藤乃')
     q('.who span').textContent=speaker==='yinling'?txt('','YINLING'):''
     q('.storyText p').textContent=words
     q('.storyCount').textContent=choosing||chatting?'':number(i+1)+'  /  '+number(pages.length)

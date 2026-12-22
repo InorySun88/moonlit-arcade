@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {buildMap} from './dist/area.js'
-import {crossed,fujinoPost,wallDirections,wallTarget} from './dist/outer-wall-plan.js'
+import {crossed,fujinoPost,wallDirections,wallTarget,wallGuide,knowsJuzo} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {beginWalk} from './check-wall.mjs'
 import {altarPages,altarPageIndex} from './dist/altar-story.js'
@@ -12,12 +12,44 @@ import {juzo} from './dist/juzo.js'
 const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
 const {createJourney,saveSlot}=await import('./dist/rpg.js')
-const {fujinoAdvice}=await import('./dist/awakening.js')
+const {awakening,fujinoAdvice}=await import('./dist/awakening.js')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
 const en=(en,zh)=>en,zh=(en,zh)=>zh,point=t=>({x:t.x,y:t.h,z:t.z})
 // Build a real post-breach save: walk the live edges and let the campaign
 // award the guard receipt, finish Fujino's dialogue and open the wall on impact.
-function approachWinePostern(j){
+
+// Drive the production portrait controller; only the DOM output is a small
+// recorder. Navigation, page cues, dialogue choices and campaign saves are real.
+function readPost(j,kind,t=zh){
+  const fields=new Map(),controls=new Map()
+  function element(key){
+    if(!controls.has(key))controls.set(key,{dataset:{},textContent:'',focus(){},querySelector:s=>element(key+' '+s)})
+    return controls.get(key)
+  }
+  const dialog={dataset:{},open:false,querySelector:element,showModal(){this.open=true},close(){this.open=false},
+    toggleAttribute(k,on){if(on)fields.set(k,true);else fields.delete(k)}}
+  const ends=[]
+  const show=awakening(dialog,{trip:j,txt:t,release(){},endBarracks:s=>{ends.push(s);if(s==='gate')assert(j.finishBarracks('gate'))}})
+  show.barracks(kind)
+  const lines=[],atGate=j.state.roomExploration.gateTalk,met=!!j.state.worldState.flags.met_juzo_with_fujino
+  while(dialog.open){
+    const line=element('.storyText p').textContent,voice=element('.who strong').textContent
+    assert(line&&voice&&!/系统行动|上下打量|stage direction/.test(line))
+    const scan=fields.has('data-post-scan'),party=fields.has('data-post-party')
+    if(scan){assert(party);assert.equal(voice,t===zh?'重藏':'Juzo')}
+    if(lines.length===5&&!met&&(kind==='listen'||kind==='breach')&&j.state.worldState.flags.fujino_companion){
+      assert(scan);element('.prev').onclick()
+      assert(!fields.has('data-post-scan'));element('.advance').onclick()
+      assert.equal(element('.storyText p').textContent,line)
+    }
+    assert.equal(j.state.roomExploration.gateTalk,atGate,'text cannot operate the gate early')
+    if(!met&&(kind==='listen'||kind==='breach'&&lines.length<31))assert(!j.state.worldState.flags.met_juzo_with_fujino,'finish only on final advance')
+    lines.push({line,voice,scan});assert(lines.length<48);element('.advance').onclick()
+  }
+  assert.deepEqual(ends,[kind]);return lines
+}
+
+function approachWinePostern(j,snapshot){
   const {map,state:s}=j,w=map.curtain,p={...beginWalk(j)}
   let time=0
   j.enter(p,0)
@@ -56,13 +88,44 @@ function approachWinePostern(j){
   reach(map.zones.get(1).cells.find(t=>t.cell===1));story();assert(j.waitingPrayer)
   reach(map.zones.get(0).cells[0]);assert.equal(j.interact().blessing?.crystals,2);story()
   assert(s.worldState.flags.fujino_companion)
-  reach(w.breach.trigger);assert.equal(j.interact().talk,'listen')
+  // Normal new game: the quest sign before meeting Juzo cannot refer to an old friend.
+  assert.match(fujinoAdvice(zh,j)[1],/旧军邮站/);assert(!j.finishBarracks('listen'))
+  const gateFirst=s.campaignMode==='challenge'
+  function checkIntro(rows){
+    assert.equal(rows.length,31);assert.match(rows[1].line,/宗介/);assert.match(rows[4].line,/重剑镇夜/)
+    assert.equal(rows.filter(r=>r.scan).length,1);assert.match(rows[5].line,/九条.*正辰/)
+    assert(rows.some(r=>r.line.includes('岩城叔叔')));assert.equal(rows.at(-1).line,'银绫。……我叫银绫。')
+    assert(s.worldState.flags.met_juzo_with_fujino);assert(!j.finishBarracks('listen'),'no second award')
+  }
+  if(!gateFirst){
+    reach(w.breach.trigger);assert.equal(j.interact().talk,'listen');assert.equal(j.prompt(),'与墙边的人交谈')
+    checkIntro(readPost(j,'listen'))
+    assert.match(j.prompt(),/重藏/);assert.equal(j.interact().talk,'listen')
+    const again=readPost(j,'listen',en);assert.equal(again.length,1);assert.match(again[0].line,/winch/i);assert(!again[0].scan)
+    j.save(p,0);snapshot()
+  }
   reach(w.winch.trigger);assert(j.interact().cut&&w.winch.open)
   reach(w.outer.back);assert(j.clearedBoss(map.zones.get(5).bossTile))
-  assert.equal(j.interact().talk,'gate');assert(j.finishBarracks('gate'))
+  assert.equal(j.interact().talk,'gate');const gate=readPost(j,'gate')
+  if(gateFirst){
+    assert.equal(gate.length,1);assert(!s.worldState.flags.met_juzo_with_fujino)
+    assert.match(fujinoAdvice(zh,j)[1],/旧军邮站/);assert.doesNotMatch(fujinoAdvice(zh,j)[1],/重藏|刚才/)
+  }else{
+    assert.equal(gate.length,6);assert(gate.some(r=>r.line.includes('踩我剑上'))&&gate.at(-1).line.includes('刚才遇到'))
+  }
+  const signAt=(id,t)=>wallGuide(w,id,false,s.roomExploration.gateTalk,t,knowsJuzo(s))
+  for(const id of [5,637])for(const lang of [en,zh]){
+    const hint=signAt(id,lang)
+    assert.equal(/重藏|Juzo/.test(hint),!gateFirst)
+    if(gateFirst)assert.match(hint,/Field Post|cracked wall|旧军邮站|裂墙/)
+  }
   const risk=structuredClone(s.roomExploration.fieldRisk)
   reach(w.breach.trigger);assert.deepEqual(s.roomExploration.fieldRisk,risk,'safe return to Juzo')
-  assert.equal(j.interact().talk,'breach')
+  assert.equal(j.prompt(),gateFirst?'与墙边的人交谈':'告诉重藏城门的事')
+  if(gateFirst){j.save(p,0);snapshot()}
+  assert.equal(j.interact().talk,'breach');const breach=readPost(j,'breach')
+  if(gateFirst){assert.equal(breach.length,34);checkIntro(breach.slice(0,31))}else assert.equal(breach.length,3)
+  assert.match(breach.at(-1).line,/弩炮/);assert(!w.breach.open)
   const cues=[],shot=juzo(new Group(),w.breach).volley(j,cue=>cues.push(cue),true)
   for(let tick=1;tick<=661;tick++){
     const ended=shot(.01)
@@ -84,7 +147,7 @@ function checkRoute(mode){
   j.begin()
   // A pristine chapel Continue also exercises the other NPC location in the browser.
   const chapel=saved.get(key)
-  approachWinePostern(j)
+  let atPost;approachWinePostern(j,()=>{atPost=saved.get(key)})
   if(mode==='challenge'){
     assert(!j.interact().ok&&!w.postern.open&&!j.passage())
     assert.match(j.travelReason(1,point(entry.cell)),/绯月/)
@@ -117,6 +180,7 @@ function checkRoute(mode){
   }
   const raw=saved.get(key);secret(j);assert.equal(saved.get(key),raw)
   const resumed=load();assert(resumed.saved);resumed.begin();secret(resumed)
+  assert(resumed.state.worldState.flags.met_juzo_with_fujino,'remember the introduction on Continue')
   // Unbarring the front gate from the Avenue does not unlock the astrologers'
   // front door. It is usable from its own landing, not from Fujino's post.
   visit(w.postern.trigger);cross(door,entry)
@@ -130,8 +194,26 @@ function checkRoute(mode){
   // Advice after the Rider's defeat still points to the chapel, not back to the boss.
   sign({...j,state:{...s,bosses:{...s.bosses,'1:44':true}}},/礼拜堂/,/Chapel Doors/i)
   assert.equal(saved.get(key),before)
-  return {mode,key,gate:raw,chapel}
+  return {mode,key,gate:raw,chapel,atPost}
+}
+function continuePost({mode,key,atPost}){
+  // A real Continue at the post: before the introduction, the late route
+  // shouldn't reveal a name. Afterwards, replaying the interaction is brief.
+  const saves=new Map([[key,atPost]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
+  const j=createJourney(world,buildMap(layout),storage,221,mode);assert(j.saved);const pos=j.begin();assert(j.enter(pos,0).ok)
+  const s=j.state,w=j.map.curtain,met=mode==='all-cards',scene=met?'listen':'breach'
+  assert.equal(!!s.worldState.flags.met_juzo_with_fujino,met);assert.equal(knowsJuzo(s),met)
+  assert.equal(j.barracksTalk,scene);assert.equal(/重藏/.test(j.prompt()),met)
+  if(!met)assert.doesNotMatch(wallGuide(w,637,false,true,zh,knowsJuzo(s)),/重藏/)
+  const rows=readPost(j,scene,en)
+  if(met){assert.equal(rows.length,1);assert.match(rows[0].line,/winch/i)}
+  else{
+    assert.equal(rows.length,34);assert.match(rows[1].line,/Sosuke/);assert.match(rows[30].line,/My name is Yinling/)
+    assert(knowsJuzo(s));assert.equal(readPost(j,'breach',en).length,3)
+  }
+  assert(!w.breach.open);j.suspend()
 }
 const cases=['all-cards','challenge'].map(checkRoute)
+cases.forEach(continuePost)
 console.log('Fujino: both modes, paired wine postern, south to the Rider, reachable front gate, Continue and chapter lock passed.')
 if(process.argv.includes('--browser'))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases)

@@ -14,6 +14,7 @@ import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
 import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps,reflectionBounds} from './yinling.js'
+import {playableYinling,readYinling} from './yinling-model.js'
 import {votiveAt,framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
@@ -79,8 +80,13 @@ async function boot(){
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
   load.value=14
-  const [data,parts,tex,source]=await Promise.all([json('area'),json('sculta'),
-    loadTextures([...worldMaps.filter(name=>name!=='wing'),...portraitMaps]),json('rules/world-map')])
+  const sharedPortrait=portraitMaps.filter(n=>!n.startsWith('study-')||n.endsWith('-bow'))
+  const [data,parts,tex,source,fieldModel]=await Promise.all([json('area'),json('sculta'),
+    loadTextures([...worldMaps.filter(name=>name!=='wing'),...sharedPortrait]),json('rules/world-map'),
+    demo?null:readYinling().catch(e=>{console.warn('银绫战斗模型读取失败，使用备用模型。',e);return null})])
+  // Only the procedural fallback needs the old model's costume texture sheets.
+  // Faces, pearl and bow are shared with other actors; keep those available.
+  if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
   // The title and scenery do not use this sheet. Keep one live texture for
   // guards, bosses and battles; a slow image must not block the combat UI.
   let wing
@@ -133,7 +139,7 @@ async function boot(){
     lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
   let yinling
-  const roster=practiceRoster(()=>yinling??=createYinling(tex,kit))
+  const roster=practiceRoster(()=>yinling??=(fieldModel?playableYinling(fieldModel):createYinling(demo?null:tex,kit)))
   const tourFighter=demo?await roster.load(demo):null
   const hero=(tourFighter||roster.resident()).avatar
   const blessing=prayerLight(scene)
@@ -164,10 +170,11 @@ async function boot(){
   scene.add(hero.root)
   hero.root.traverse(o=>o.layers.enable(2))
   // The renderer has updated bone matrices before building the mirror list.
-  let clipMirror
+  let clipMirror,mirrorRevision
   scene.onBeforeRender=(renderer,scene,view)=>{
     if(view.layers.mask!==4||!hero.root.visible)return
     if(map.vintage){
+      if(mirrorRevision!==hero.modelRevision){clipMirror?.(null);clipMirror=null;mirrorRevision=hero.modelRevision}
       clipMirror??=reflectionBounds(hero.root)
       clipMirror(view)
     }else if(clipMirror){
@@ -385,6 +392,8 @@ async function boot(){
     portraitDistance=portrait==='close'?.864:3.28
     pitch=portrait?-.021:-.068
     shoulder=portrait?0:.384
+    // Start the requested close-up while a long frame is still rendering.
+    if(view==='walk'&&!ride&&!tour?.actor&&!duel.active)hero.detail?.(!!portrait)
     wake()
   }
   let trail,showRoute=true
@@ -961,6 +970,9 @@ async function boot(){
     const tilt=onFoot?nod:view==='title'?.018:0
     const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
+    // The title and normal play use Field, including every combat view. The
+    // close-up camera can request Portrait without delaying input or battle.
+    hero.detail?.(!!portrait&&onFoot&&hero.root.visible&&hero.rig.visible,false)
     if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
     tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)

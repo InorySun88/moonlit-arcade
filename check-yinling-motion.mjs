@@ -13,18 +13,29 @@ loadTestRules(f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8'))
 const {G}=await import('./dist/rpg.js')
 const {practice,disciplines}=await import('./dist/practice.js')
 const {cues}=await import('./dist/duel.js')
-const report=process.argv.includes('--report')
+const report=process.argv.includes('--report'),runtime=process.argv.includes('--runtime')
 
 const families=['katana','daggers','greatsword','hammer','spear','bow','whip','special']
+// --runtime reuses this entire 120 Hz acceptance matrix on the actual visible
+// Blender boots and equipped grips, not just the lightweight control skeleton.
+async function runtimeHero(){
+  globalThis.self??=globalThis
+  // JPEG bytes and actual GPU texture decoding are checked by the runtime and browser tests.
+  globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
+  const {GLTFLoader}=await import('./dist/vendor/GLTFLoader.js')
+  const {playableYinling}=await import('./dist/yinling-model.js')
+  const buf=readFileSync(new URL('./dist/art/yinling/Yinling-Field.glb',import.meta.url))
+  return playableYinling(await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength),''))
+}
 const tex=Object.fromEntries(portraitMaps.map(key=>[key.split('-').at(-1),new T.Texture()]))
-const hero=createYinling(tex,solidKit(parts)),scene=new T.Scene()
+const hero=runtime?await runtimeHero():createYinling(tex,solidKit(parts)),scene=new T.Scene()
 scene.add(hero.root);hero.root.updateMatrixWorld(true)
 const soles=[[],[]],v=new T.Vector3(),tip=new T.Vector3(),bones=[]
 hero.root.traverse(o=>{
   if(o.isBone)bones.push(o)
-  if(!o.isSkinnedMesh)return
+  if(!o.isSkinnedMesh||runtime&&(!o.visible||!o.layers.isEnabled(0)))return
   const p=o.geometry.attributes.position
-  for(let i=0;i<p.count;i++)if(p.getY(i)<1.2)soles[p.getX(i)<0?0:1].push([o,i])
+  for(let i=0;i<p.count;i++)if(p.getY(i)<(runtime?.012:1.2))soles[p.getX(i)<0?0:1].push([o,i])
 })
 for(const [i,list] of soles.entries())soles[i]=list.filter((_,k)=>k%Math.ceil(list.length/90)===0)
 const ground=()=>soles.map(list=>{
@@ -130,4 +141,4 @@ const limits={sunk:.004,floating:.01,tipInFloor:0,short:0,handSpeed:22}
 for(const [family,w] of Object.entries(worst))for(const [key,[value,name]] of Object.entries(w))
   assert(value<=limits[key],`${family} ${key} ${value} > ${limits[key]} in ${name}`)
 assert.deepEqual(Object.keys(worst).sort(),[...families].sort(),'every weapon was played')
-console.log(`Yinling's motion: ${clips.length} clips, ${frames} frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.`)
+console.log(`Yinling's ${runtime?'Blender body':'procedural body'} motion: ${clips.length} clips, ${frames} frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.`)

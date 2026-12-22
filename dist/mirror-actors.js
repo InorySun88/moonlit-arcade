@@ -20,7 +20,9 @@ function project(source,light,dark){
       const c=node.material.color
       out.material=c&&c.r+c.g+c.b<.9?dark:light
     }
-    for(const child of node.children)out.add(copy(child))
+    // A projection is seen from outside. Its complete skinned body already
+    // contains both arms; the owner's first-person overlay must never be copied.
+    for(const child of node.children)if(!child.userData.firstPersonOnly)out.add(copy(child))
     return out
   }
   const root=copy(source)

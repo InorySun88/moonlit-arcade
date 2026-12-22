@@ -1452,7 +1452,7 @@ export function createYinling(tex,kit){
     eyesOnly=on
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
-  return {root,rig,footprints,pose,pray,climb,leap,combat,resetFlow,get blink(){return eyes.value.z},
+  return {root,rig,footprints,pose,pray,climb,leap,combat,resetFlow,faceState:{gaze:eyes.value,expression:expression.value},get blink(){return eyes.value.z},
     get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
 }
 
@@ -1463,7 +1463,7 @@ export function reflectionBounds(root){
   const parts=[],point=V(),matrix=new T.Matrix4(),frustum=new T.Frustum()
   const bounds=new T.Box3(),part=new T.Box3()
   root.traverse(mesh=>{
-    if(!mesh.isSkinnedMesh||mesh.morphTargetInfluences)return
+    if(!mesh.isSkinnedMesh||mesh.userData.firstPersonOnly||mesh.morphTargetInfluences)return
     const {position,skinIndex,skinWeight}=mesh.geometry.attributes,boxes=[]
     const {bones,boneInverses}=mesh.skeleton
     for(let i=0;i<position.count;i++){

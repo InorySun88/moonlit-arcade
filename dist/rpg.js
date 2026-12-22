@@ -14,7 +14,7 @@ import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
 import {votiveAt} from './votive.js'
 import {covenants,collectSeals,offerSeal} from './friendships.js'
-import {birth,postGuards,operateWall,crossed} from './outer-wall-plan.js'
+import {birth,postGuards,operateWall,crossed,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {regions,upperGalleries,chapelStart} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
@@ -68,7 +68,7 @@ export function restoreCell(map,p){
   if(!p||![p.x,p.y,p.z].every(Number.isFinite))return
   const tile=map.at(p.x,p.z,p.y)
   if(!tile||tile.log&&!tile.log.open)return
-  if(Math.abs(map.floor(p.x,p.z,false,p.y)-p.y)<.001&&map.clear(p.x,p.z,.29,0,p.y))return tile
+  if(Math.abs(map.floor(p.x,p.z,false,p.y)-p.y)<.001&&map.clear(p.x,p.z,.29,0,p.y,p))return tile
 }
 
 export function createJourney(world,entry,storage,seed,mode='all-cards'){
@@ -211,11 +211,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const lift=a.keep||a.crown?8:a.clock||a.foundry?7:0
     if(lift)a.survey.liftOpen=!!(log?.towerLifts&1<<lift)
   }
+  // The Drowned Bell Lake lord awards this permanent mark on a real victory.
+  // The room receipt also recognizes older saves; the mark survives New Game+.
+  const depthUnlocked=state=>!!(state.regionMarks?.key_wing||state.bosses?.['5:52'])
   function restoreGates(state){
     wall.revision++
     const curtain=state.roomExploration?.outerWall||0
     for(const g of [...wall.devices,...wall.mirrors])
-      g.open=g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
+      g.open=g===wall.depthSeal?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
     for(const a of maps)if(a?.survey)restoreSurvey(a,state)
     const mask=state.roomExploration?.avenueGates||0
     for(const g of avenue.devices)g.open=!!(mask&g.bit)
@@ -589,6 +592,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function enter(pos,yaw){
     const tile=map.at(pos.x,pos.z,pos.y??pos.h)
     if(!ready||!tile||s.battle||receipt||s.gameOver||location===tile)return
+    if(depthReason(s.zone,tile))return {ok:false,reason:depthLock}
     const sameRoom=location?.zone===tile.zone
     location=tile;armed=null;alertAt=null;closing=false
     if(tile.tower){save(pos,yaw);return {ok:true}}
@@ -637,11 +641,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return {ok:true,items:s.items.slice(start),mutter}
   }
   const chapterBlocks=id=>blocksZone(s,id)
+  function depthReason(id,target){
+    return !id&&!wall.depthSeal.open&&target?.zone?.barracksDepth&&
+      (s.zone!==0||!entry.zones.get(s.node)?.barracksDepth)?depthLock:''
+  }
   function travelReason(id,pos){
     if(!zones[id])return '当前无法移动'
     if(chapterBlocks(id))return chapterLocked
     const next=area(id),target=next.at(pos.x,pos.z,pos.y??pos.h)
     if(!target)return '落点不可达'
+    if(depthReason(id,target))return depthLock
     if(target.log&&!target.log.open)return '先从占星工坊一侧放倒老树'
     if(target.zone?.champion&&!clearedBoss(target)&&!s.roomExploration.rooms['0:'+target.id]?.visited[target.cell])
       return '先步行挑战守关首领'
@@ -838,7 +847,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(ladder&&!ladder.open&&ladder.trigger===location)return ladder
     }
     if(map.survey)return map.survey.devices.find(g=>!g.open&&g.trigger===location)
-    if(map.curtain)return wall.devices.find(g=>!g.open&&g!==wall.breach&&g.trigger===location)
+    if(map.curtain)return wall.devices.find(g=>!g.open&&g!==wall.breach&&g!==wall.depthSeal&&g.trigger===location)
     if(map.outerGate&&!wall.gate.open&&location===map.ports[0].cell)return wall.gate
     if(map.avenuePlan)return avenue.devices.find(g=>!g.open&&g.trigger===location)
   }
@@ -902,7 +911,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(g)return '解开'+g.name
     }
     if(g)return '抽开门闩 · '+g.name
-    if(!X.investigable(s,r,p))return ''
+    if(!X.investigable(s,r,p))return location===wall.depthSeal.trigger&&!wall.depthSeal.open?'查看潮纹封印':''
     if((r.events||[]).some(e=>e.cell===p.position&&e.type==='chest')||p.events[p.position]?.status==='unopened')return '开启宝箱'
     return '调查'
   }
@@ -998,6 +1007,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       return result
     }
     if(g)return unbolt(g,g.name+(g.foot?'已放下，可沿梯下到内城墙。':'已开，可直接穿过。'))
+    if(location===wall.depthSeal.trigger&&!wall.depthSeal.open&&!X.investigable(s,r,record()))
+      return {ok:true,event:{text:depthLock,en:depthLockEn}}
     const prior=before()
     if(s.safe){
       requireOK(G.rest(s))
@@ -1034,6 +1045,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   function settleBattle(prev,battle){
     if(win(s)){
+      if(!wall.depthSeal.open&&depthUnlocked(s)){wall.depthSeal.open=true;wall.revision++}
       s.lastBattle.pendingConfirmation=false
       delete s.lastBattle.aftermath
       requireOK(W.resumeStories(s))
@@ -1134,7 +1146,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return place
   }
   return {get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
-    get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
+    get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonPage,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,

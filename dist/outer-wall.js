@@ -84,7 +84,8 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
       p(kit.garnet,m.glow,2.92,1.66,1.12,.071,.24,.09,cold)
     }
   }
-  const base=moving(scene,join(rods),m.bronze,iron,g.name)
+  const ward=!!g.outward
+  const base=moving(scene,join(rods),ward?m.glow:m.bronze,ward?cold:iron,g.name)
   const trim=moving(scene,join(bands),m.bronze,gold,g.name)
   const matrix=new T.Matrix4().makeRotationY(angle)
   let t

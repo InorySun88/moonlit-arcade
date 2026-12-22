@@ -479,6 +479,10 @@ function resolve(){
 }
 for(const t of map.tiles.values()){
   if(t.zone.type.includes('Boss'))continue
+  if(t.zone.barracksDepth&&!map.curtain.depthSeal.open){
+    assert.equal(j.enter(t,0)?.ok,false,'early map sweep entered the sealed wing')
+    continue
+  }
   const res=j.enter(t,0)
   if(res)assert(res.ok,res.reason)
   if(!s.battle&&j.prompt()){

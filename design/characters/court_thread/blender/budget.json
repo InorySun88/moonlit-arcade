@@ -1,0 +1,34 @@
+{
+  "portrait": {
+    "file": "Thread.glb",
+    "vertices": 189617,
+    "triangles": 316843,
+    "weapon": 15793,
+    "primitives": 59,
+    "bytes": 15335584,
+    "maps": 7,
+    "texels": 9175714,
+    "bones": 88,
+    "clips": 13,
+    "samples": 1335,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "fcb9000051e05c770808144340d2678b198e57be3590b27add423fd6e3170df4"
+  },
+  "field": {
+    "file": "Thread-Field.glb",
+    "vertices": 88482,
+    "triangles": 134855,
+    "weapon": 9627,
+    "primitives": 59,
+    "bytes": 7205508,
+    "maps": 7,
+    "texels": 2424832,
+    "bones": 88,
+    "clips": 13,
+    "samples": 1335,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "77e8a177d7c8335fe1d199e5f393aa5f82a177f8332a680a0e3a4cc93ef93bec"
+  }
+}

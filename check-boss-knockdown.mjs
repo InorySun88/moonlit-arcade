@@ -1,0 +1,87 @@
+// Knock every boss down and measure the finished figure: knees together, weight on the
+// floor, head low, weapon lowered, and no limb snapping on the way.
+// A rebuilt boss is covered as soon as createFoe returns her, with these joint names:
+// hip/knee/ankle and shoulder/elbow/wrist (-1 is her right, 1 her left), "prop" for a held
+// weapon, and the returned face.
+import assert from 'node:assert/strict'
+import * as T from './dist/vendor/three.js'
+import {createFoe} from './dist/foes.js'
+import {castellans} from './dist/rules/castellans.js'
+
+const roster=['lord_0','secret_0_0','secret_0_1','secret_0_2','secret_0_3','secret_9_0',
+  ...'ember thread tide frost raven moth bull gear grove drake'.split(' ').map(k=>'court_'+k),
+  ...Object.keys(castellans).filter(id=>!/^secret_/.test(id)),
+  ...Object.keys(castellans).filter(id=>/^secret_[1-8]_0$/.test(id)).flatMap(id=>[0,1,2].map(i=>id.slice(0,-1)+i))]
+const V=()=>new T.Vector3(),only=process.argv[2]?.split(',')
+const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
+const limbs=['knee -1','knee 1','ankle -1','ankle 1','elbow -1','elbow 1','wrist -1','wrist 1']
+const falls=new Map()
+const p=V()
+let seated=0,armed=0
+for(const id of only||roster){
+  const boss=createFoe(id,tex),{root}=boss
+  const joints=new Map()
+  root.traverse(o=>{if(limbs.includes(o.name)||/^hip -?1$/.test(o.name))joints.set(o.name,o)})
+  const at=()=>{
+    root.updateMatrixWorld(true)
+    const r={face:boss.face.localToWorld(V().set(0,163,3))}
+    for(const [k,o] of joints)r[k]=o.getWorldPosition(V())
+    return r
+  }
+  boss.pose(3.1);const up=at()
+  boss.pose(3.1,0,0,0,0,1,0,'',0,null,0,1);const down=at()
+  const legs=joints.has('knee 1')
+  // Scarlet Briar drops into the pose of her own illustration, wide knee and all.
+  const painted=id==='secret_0_0'
+  assert(down.face.y>.3&&down.face.y<up.face.y*(legs?.72:.85),id+' is still up: '+down.face.y.toFixed(2)+' of '+up.face.y.toFixed(2))
+  for(const [k,p] of Object.entries(down))assert(Number.isFinite(p.x+p.y+p.z)&&p.y>.015,id+' '+k+' under the floor')
+  if(legs&&!painted){
+    seated++
+    const [a,b]=[down['knee -1'],down['knee 1']]
+    // Bearing of both thighs and the gap across them, as seen from above.
+    const thigh=s=>down['knee '+s].clone().sub(down['hip '+s]).setY(0).normalize()
+    assert(thigh(-1).dot(thigh(1))>.78,id+' legs splayed')
+    const ahead=thigh(-1).add(thigh(1)).normalize(),gap=Math.abs((b.x-a.x)*ahead.z-(b.z-a.z)*ahead.x)
+    assert(gap<.34,id+' knees apart '+gap.toFixed(2))
+    for(const s of [-1,1])assert(Math.min(down['knee '+s].y,down['ankle '+s].y)<.11,id+' leg in the air')
+  }
+  // Both hands stay below the crown. Nobody waves from the floor.
+  for(const s of [-1,1])assert(down['wrist '+s].y<down.face.y+.12,id+' raised hand '+down['wrist '+s].y.toFixed(2))
+  // A held weapon ends on the floor: lying there, standing on its heel, or driven in.
+  const weapon=root.getObjectByName('prop')
+  if(weapon){
+    let low=Infinity
+    weapon.traverse(o=>{
+      const a=o.geometry?.attributes.position
+      if(a)for(let i=0;i<a.count;i++)low=Math.min(low,p.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).y)
+    })
+    const driven=V().set(0,1,0).transformDirection(weapon.matrixWorld).y<-.8
+    assert(low<.05,id+' weapon in the air '+low.toFixed(2))
+    assert(driven||low>-.05,id+' weapon through the floor '+low.toFixed(2))
+    armed++
+  }
+  const mark=[...joints.keys()].flatMap(k=>down[k].toArray()).map(n=>Math.round(n*25)).join()
+  assert(!falls.has(mark),id+' falls exactly like '+falls.get(mark));falls.set(mark,id)
+  // The whole fall and the return, at the pace of the duel.
+  const steps=25;let last=up
+  for(const way of [1,-1])for(let i=0;i<=steps;i++){
+    const u=i/steps,low=(way>0?u:1-u)**2*(3-2*(way>0?u:1-u))
+    boss.pose(3.1,0,0,0,0,low,0,'',0,null,0,low)
+    const now=at()
+    for(const k of limbs)if(now[k]){
+      const jump=now[k].distanceTo(last[k])
+      assert(jump<.16,id+' '+k+' snaps '+jump.toFixed(2)+' m at '+(way>0?'':'-')+u)
+      assert(now[k].y>.01,id+' '+k+' through the floor at '+u)
+    }
+    last=now
+  }
+  // Defeat lowers the head from the same seat.
+  boss.pose(3.1,0,0,0,.49);const beaten=at()
+  if(legs)for(const k of ['knee -1','knee 1'])assert(beaten[k].distanceTo(down[k])<.04,id+' slides in defeat')
+  assert(beaten.face.y<down.face.y+.03,id+' lifts her head in defeat')
+  boss.release()
+}
+console.log(`${falls.size} bosses knocked down, ${seated+1} on their knees or hips, ${armed} weapons on the floor. Weight on the floor, legs together, hands lowered, no snapping.`)
+// A new boss needs no pose of her own.
+const {landingFor}=await import('./dist/knockdown.js')
+assert.equal(landingFor('unknown',0).base,'side')

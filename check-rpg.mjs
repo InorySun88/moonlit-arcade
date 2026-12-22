@@ -655,7 +655,9 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
        const knee=bone('knee '+s),foot=bone('ankle '+s)
        if(knee){
          const kneeling=Math.abs(knee.y-.064)<.004
-         assert(knee.y>.059&&(kneeling||Math.abs(foot.y-.096)<.005),id+' airborne leg')
+         // Seated on one hip, the upper knee rests on the other with its shin on the floor.
+         const folded=knee.y<.16&&foot.y<.07
+         assert(knee.y>.059&&(kneeling||folded||Math.abs(foot.y-.096)<.005),id+' airborne leg')
        }
        assert(bone('wrist '+s).y>.016&&bone('elbow '+s).y>.044,id+' arm through floor')
      }

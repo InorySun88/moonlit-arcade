@@ -67,7 +67,7 @@ export function reachHand({torso,breast},{arm,elbow,palm},point,pole,wrist,weigh
   }
   placeLimb(arm,elbow,palm,goal,pole,rotation)
 }
-const goal=V(),offset=V(),upper=V(),start=V()
+const goal=V(),offset=V(),upper=V(),start=V(),mark=V(),right=V(1,0,0)
 const neutral=new T.Quaternion(),relaxed=new T.Quaternion().setFromAxisAngle(V(1,0,0),-1.08)
 const rotation=new T.Quaternion(),inv=new T.Quaternion(),hand=new T.Quaternion()
 
@@ -384,43 +384,40 @@ function lowerDress(c){
   }
   return skirt
 }
-// Pelvis height, leading boot position, direction of the grounded thigh and shin.
-// Both knees fold in a bow, neither in a low guard. Feet remain planted throughout.
-const landings={
-  rose:  [.344,.383,.434,.63,.29],
-  vow:   [.465,.218,.341,.37,.15],
-  step:  [.394,.296,.419,.64,.24],
-  pounce:[.282,.467,.397,.96,.49],
-  skid:  [.272,.374,.654,.77,.87],
-  sit:   [.173,.223,.506,.29,1.09],
-  sweep: [.194,.678,.412,.93,.62],
-  slide: [.251,.734,.184,.71,.32],
-  fold:  [.217,0,0,.29,1.06],
-  knees: [.326,0,0,.52,.21],
-  pray:  [.245,0,0,.22,.15],
-  bow:   [.426,0,0,.59,.28],
-  perch: [.418,.311,.205],
-  lunge: [.356,.441,.265]
+// Where the legs come to rest. Hip height, lean and turn of the pelvis, then for each
+// leg the bearing of the thigh, the height of the knee and the bearing of the shin.
+// "On" is the leg under the hip she sits on. The other lies over it, knee to knee.
+const falls={
+  side: {hip:.172,tilt:.17,turn:.34,on:[.5,.064,-1.72,.06],over:[.3,.15,-2.02,.062]},
+  kneel:{hip:.29,tilt:0,turn:0,on:[.17,.064,3.2,.1],over:[-.15,.064,-3.2,.1]},
+  stake:{hip:.45,tilt:0,turn:-.12,on:[.16,.064,3.1,.1]},
+  rose:{hip:.344,tilt:0,turn:0}
 }
 // Fin, roots, silk vortex, serpent and carapace settle on their own supports.
 const perches={tide:.447,coil:.579,shell:.655,whirl:.438,roots:.52,bloom:.401}
-function landingLeg({base,lead,spread,slide},s,hip,boots){
-  const [y,x,z,open,shin]=landings[base],front=s===lead
-  const both=['fold','pray','bow','knees'].includes(base)
-  if((front&&!both)||open===undefined){
-    const back=!front,wide=base==='sweep'||base==='slide'
-    return {foot:V(s*(x+spread),.096,back?-z-.047:z+slide*.34),
-      pole:V(s*(wide?1.31:.58),.95,back?.63:1),pitch:0,yaw:s*(wide?.88:.25+spread*2)}
+function landingLeg({base,lead,lean},s,hip,knee,ankle){
+  const {hip:height,on,over}=falls[base]
+  if(base==='rose'){
+    // Match the illustration: one knee on the stone, the other raised wide.
+    if(s===lead)return {foot:V(s*.383-.018,.096,.408),pole:V(s*.58,.95,1),yaw:s*.25,flex:0}
+    const pad=.064-height,r=Math.sqrt(knee*knee-pad*pad),back=Math.sqrt(ankle*ankle-.124**2)
+    const pole=V(r*sin(s*.63),pad,r*cos(s*.63)),fold=s*.29
+    return {foot:V(s*hip+pole.x+back*sin(fold)-.018,.188,pole.z-back*cos(fold)-.026),
+      pole:pole.normalize(),yaw:-fold,pitch:1.2,flex:0}
   }
-  const side=base==='fold'?lead:s
-  const out=base==='fold'?-lead*(front?.12:.79):s*(open+spread*1.89+(both&&!front?.085:0))
-  const fold=side*(shin+slide*1.36+(both&&!front?.22:0))
-  // Specify a knee on the stone, then intersect the shin with the height of the toe box.
-  const pad=.064-y,r=Math.sqrt(.438**2-pad*pad)
-  const pole=V(r*sin(out),pad,r*cos(out))
-  const toe=boots==='talon'?.225:.188,back=Math.sqrt(.441**2-(toe-.064)**2)
-  const foot=V(hip.position.x+pole.x+back*sin(fold),toe,pole.z-back*cos(fold))
-  return {foot,pole:pole.clone().normalize(),pitch:1.2,yaw:-fold}
+  const side=lean||1
+  if(base==='stake'&&s===lead){
+    // A narrow raised knee, with the whole sole on the floor.
+    return {foot:V(s*(hip+.012),.096,.33),pole:V(s*.1,.8,1).normalize(),yaw:s*.12,flex:0}
+  }
+  // Specify a knee on the stone, then let the shin come down to the ankle beside it.
+  const [bearing,rise,shin,rest]=base==='stake'||(s===side)?on:over
+  const turn=base==='stake'?s:side
+  const pad=rise-height-(lean?-s*lean*hip*sin(falls[base].tilt):0),r=Math.sqrt(max(0,knee*knee-pad*pad))
+  const pole=V(turn*r*sin(bearing),pad,r*cos(bearing))
+  const back=Math.sqrt(max(0,ankle*ankle-(rise-rest)**2))
+  return {foot:V(hip*s+pole.x+turn*back*sin(shin),rest,pole.z+back*cos(shin)),
+    pole:pole.normalize(),yaw:0,flex:base==='side'?.95:1.22}
 }
 export function footwork(c){
   const {torso,breast,neck,look,joint,seed,landing}=c
@@ -433,14 +430,27 @@ export function footwork(c){
     const knee=joint(hip,0,-.438,0),ankle=joint(knee,0,-.441,0)
     hip.name='hip '+s;knee.name='knee '+s;ankle.name='ankle '+s
     const bendKnee=boot(c,hip,knee,ankle,s)
-    legs.push({s,hip,knee,ankle,bendKnee,rest:landing&&landingLeg(landing,s,hip,boots)})
+    legs.push({s,hip,knee,ankle,bendKnee,rest:landing&&landingLeg(landing,s,hips,-knee.position.y,-ankle.position.y)})
   }
   const ankleGoal=V(),pole=V(),inv=new T.Quaternion(),angle=new T.Euler()
   const trains=skirt?.children.filter(o=>o.isGroup&&o.name.endsWith('train'))
   const flutter=stance==='soar'||stance==='float'
-  const height=landing?(boots?landings[landing.base][0]:perches[landing.base]):0
-  const center=landing?V(landing.base==='rose'?-.018:landing.lead*landing.slide,height-.954,
-    landing.base==='rose'?-.026:landing.slide*.47):V()
+  const seat=landing&&boots?falls[landing.base]:null
+  const height=landing?seat?.hip??perches[landing.base]:0
+  // Turn the whole figure on the spot, then bring the pelvis down to its seat.
+  const settled=new T.Quaternion(),facing=new T.Quaternion(),flexed=new T.Quaternion(),center=V()
+  if(landing){
+    const lean=landing.lean||1
+    facing.setFromAxisAngle(V(0,1,0),landing.turn+(seat?.turn||0)*lean)
+    settled.copy(facing).multiply(flexed.setFromAxisAngle(V(0,0,1),-lean*(seat?.tilt||0)))
+    center.set(0,height,0).sub(V(0,legs[0]?.hip.position.y??.954,0).applyQuaternion(settled))
+    if(landing.base==='rose')center.set(-.018,height-.954,-.026)
+    for(const {rest} of legs){rest.foot.applyQuaternion(facing);rest.pole.applyQuaternion(facing);rest.yaw+=landing.turn}
+  }
+  c.seat={position:center,quaternion:settled}
+  // Marks for a hand resting on the thigh, in the actor frame.
+  const laps=c.laps={}
+  if(seat)for(const s of sides)laps[s]=V()
   return function stancePose(t,p,a,h,d,low,stage,m){
     const sway=sin(1.82*t+seed%13)
     const grounded=1-d,force=stage>1?1.21:1
@@ -457,11 +467,11 @@ export function footwork(c){
       if(m)torso.position.set(m.x,-m.sink*.82,m.z)
       else torso.position.set(0,torso.position.y,0)
       torso.position.lerp(center,low)
-      torso.rotation.z*=1-low
+      torso.quaternion.slerp(settled,low)
       const body=c.lower
       const sink=m?-torso.position.y:-center.y*low
       body.position.y=sink
-      body.scale.set(1+low*(.12+landing.spread),1-sink,1+.13*low)
+      body.scale.set(1+.15*low,1-sink,1+.13*low)
       body.rotation.y=low*(landing.twist*-.78+.075*sway)+(m?.twist||0)*.27*(1-low)
       return
     }
@@ -479,8 +489,11 @@ export function footwork(c){
       torso.position.set(m.x,y,m.z)
     }else torso.position.set(shift+.009*sway+spin*.113*a,.008-.83*bend-.071*prep+.006*sway,
       .026*lead+.092*a-.049*p)
-    torso.position.lerp(center,low)
-    torso.rotation.z=m?0:(.009*sway-.07*h)*(1-low)
+    // The hips drop with gathering speed and stop on the floor.
+    const drop=landing?.base==='rose'?low:Math.pow(low,1.3)
+    torso.position.lerp(center,drop)
+    torso.rotation.set(0,0,m?0:.009*sway-.07*h)
+    torso.quaternion.slerp(settled,drop)
     skirt.rotation.set((.03+.079*p-.128*a)*(1-low),spin*(a-.49*p)+.043*sway+.14*body,-.015*sway*(1-low))
     skirt.rotation.y+=low*(landing?.twist||0)*.3
     skirt.scale.y=1-low*max(0,1-(height+.083)/(look.cut==='maid'?.68:.248))
@@ -494,26 +507,41 @@ export function footwork(c){
         side*(.028*sway+.081*a+spread*low),side*(.025*sway+.101*a+.038*low))
     }
     inv.copy(torso.quaternion).invert()
-    for(const {s,hip,knee,ankle,bendKnee,rest} of legs){
-      const forward=s===(m?m.lead:lead)
-      const lifted=m?(forward?m.step:m.trail):flutter?(forward?.042:.157)+.033*sin(t*1.87+s):
-        spin&&!forward?.226+.068*sway+.199*a:0
-      const z=forward?depth+(m?.stride||0):-depth
-      ankleGoal.set(s*width,.096+lifted,z)
-      pole.set(s*(.034+spread*.91),0,1)
-      let pitch=lifted?min(1.13,lifted*4):0,angleY=s*(.111+spread*.411)
-      const plant=m?.recovering?(s===m.stepSide?m.frontFoot:m.backFoot):low
-      if(plant){
-        ankleGoal.lerp(delta.copy(rest.foot).setX(rest.foot.x+center.x).setZ(rest.foot.z+center.z),plant)
-        pole.lerp(rest.pole,plant)
-        pitch=lerp(pitch,rest.pitch,plant)
-        angleY=lerp(angleY,rest.yaw,plant)
+    let lowest=Infinity
+    const stand=()=>{
+      for(const {s,hip,knee,ankle,bendKnee,rest} of legs){
+        const forward=s===(m?m.lead:lead)
+        const lifted=m?(forward?m.step:m.trail):flutter?(forward?.042:.157)+.033*sin(t*1.87+s):
+          spin&&!forward?.226+.068*sway+.199*a:0
+        const z=forward?depth+(m?.stride||0):-depth
+        ankleGoal.set(s*width,.096+lifted,z)
+        pole.set(s*(.034+spread*.91),0,1)
+        let pitch=lifted?min(1.13,lifted*4):0,angleY=s*(.111+spread*.411)
+        const plant=m?.recovering?(s===m.stepSide?m.frontFoot:m.backFoot):low
+        if(plant){
+          ankleGoal.lerp(rest.foot,plant)
+          pole.lerp(rest.pole,plant)
+          pitch=lerp(pitch,rest.pitch||0,plant)
+          angleY=lerp(angleY,rest.yaw,plant)
+        }
+        ankleGoal.sub(torso.position).applyQuaternion(inv)
+        angle.set(pitch,angleY,0,'YXZ')
+        footRotation.setFromEuler(angle).premultiply(inv)
+        placeLimb(hip,knee,ankle,ankleGoal,pole.applyQuaternion(inv),footRotation)
+        // Off the sole, the foot simply points along the shin.
+        if(plant&&rest.flex)ankle.quaternion.slerp(flexed.setFromAxisAngle(right,rest.flex),fade(plant,.1,.9))
+        if(low){
+          laps[s].copy(knee.position).multiplyScalar(.62).applyQuaternion(hip.quaternion).add(hip.position)
+            .applyQuaternion(torso.quaternion).add(torso.position)
+          laps[s].y+=.115
+        }
+        bendKnee()
+        if(low)lowest=min(lowest,mark.copy(knee.position).applyQuaternion(hip.quaternion).add(hip.position)
+          .applyQuaternion(torso.quaternion).y+torso.position.y)
       }
-      ankleGoal.sub(torso.position).applyQuaternion(inv)
-      angle.set(pitch,angleY,0,'YXZ')
-      footRotation.setFromEuler(angle).premultiply(inv)
-      placeLimb(hip,knee,ankle,ankleGoal,pole,footRotation)
-      bendKnee()
     }
+    stand()
+    // Rising, a foot can leave its place before the hips have made room for the knee.
+    if(lowest<.063){torso.position.y+=.064-lowest;stand()}
   }
 }

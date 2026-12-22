@@ -117,7 +117,10 @@ function thornlight(c){
 
 export function briarWitch(c){
   const hat=millinery(c)
-  const tipBrim=low=>{hat.rotation.x=-.063-(c.trial===1?.44:.19)*sin(PI*low)}
+  // Push the brim back as the head bows, so it never covers the eyes.
+  const back=c.trial>0?.25:0
+  const tipBrim=low=>{hat.rotation.x=-.063-(c.trial===1?.44:.19)*sin(PI*low)-back*low}
+  c.brimmed=true
   if(c.look.key!=='briar')return (t,p,a,h,d,low)=>tipBrim(low)
   const {joint,add,material,torso,breast,arms,neck,front,hair,eyes,gem,trail,metal,crimson,wine,core,black,horn}=c
   const lightning=thornlight(c),magic=c.iris.color

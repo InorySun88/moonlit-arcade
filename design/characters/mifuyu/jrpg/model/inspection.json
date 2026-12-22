@@ -1,0 +1,26 @@
+{
+  "file": "Archer.blend",
+  "sha256": "0aeb50cd9a3c1327624fa661e532d9bfd3d50936e38366e33df34dfd0f96bb04",
+  "blender": "5.2.2 LTS",
+  "background": true,
+  "engine": "CYCLES",
+  "bones": 61,
+  "maps": [
+    "Damask.png",
+    "Expression.png"
+  ],
+  "meshes": 175,
+  "vertices": 123714,
+  "polygons": 114844,
+  "quads": 114844,
+  "head": {
+    "file": "Head.blend",
+    "sha256": "1b90e53a3362a37ba514daee156ed55774b8ff641e3171a3d743b64a1f7a4d03",
+    "parts": [
+      "Ear",
+      "Eyelids",
+      "Face",
+      "Shoulder"
+    ]
+  }
+}

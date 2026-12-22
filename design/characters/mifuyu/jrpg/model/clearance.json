@@ -1,0 +1,90 @@
+{
+  "pairs": [
+    "thigh/skirt",
+    "thigh/train",
+    "thigh/case",
+    "thigh/belt",
+    "thigh/bow",
+    "boot/train",
+    "boot/sleeve",
+    "boot/glove",
+    "boot/bow",
+    "skirt/sleeve",
+    "skirt/pendant",
+    "skirt/glove",
+    "skirt/case",
+    "skirt/belt",
+    "skirt/train",
+    "skirt/body",
+    "skirt/bow",
+    "skirt/arrow",
+    "body/hair",
+    "body/bow",
+    "body/blouse",
+    "body/case",
+    "body/arrow",
+    "body/locks",
+    "bow/train",
+    "bow/blouse",
+    "bow/collar",
+    "bow/face",
+    "bow/hair",
+    "bow/bracer",
+    "bow/pendant",
+    "bow/waist",
+    "bow/cuffs",
+    "sleeve/glove",
+    "sleeve/hair",
+    "sleeve/train",
+    "sleeve/case",
+    "sleeve/blouse",
+    "sleeve/face",
+    "sleeve/waist",
+    "sleeve/bow",
+    "case/glove",
+    "case/pendant",
+    "case/waist",
+    "arrow/collar",
+    "arrow/blouse",
+    "arrow/case",
+    "arrow/waist",
+    "arrow/face",
+    "arrow/hair",
+    "hair/cuffs",
+    "hair/glove",
+    "hair/train",
+    "glove/face",
+    "glove/blouse",
+    "glove/collar",
+    "glove/bracer",
+    "glove/waist",
+    "glove/cuffs",
+    "glove/pendant"
+  ],
+  "clips": {
+    "Lineup": {
+      "frames": 2,
+      "intersections": {}
+    },
+    "Idle": {
+      "frames": 121,
+      "intersections": {}
+    },
+    "Walk": {
+      "frames": 33,
+      "intersections": {}
+    },
+    "Run": {
+      "frames": 23,
+      "intersections": {}
+    },
+    "Greet": {
+      "frames": 91,
+      "intersections": {}
+    },
+    "Draw": {
+      "frames": 271,
+      "intersections": {}
+    }
+  }
+}

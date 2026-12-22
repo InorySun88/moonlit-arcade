@@ -12,6 +12,7 @@ const roster=['lord_0','secret_0_0','secret_0_1','secret_0_2','secret_0_3','secr
   ...'ember thread tide frost raven moth bull gear grove drake'.split(' ').map(k=>'court_'+k),
   ...Object.keys(castellans).filter(id=>!/^secret_/.test(id)),
   ...Object.keys(castellans).filter(id=>/^secret_[1-8]_0$/.test(id)).flatMap(id=>[0,1,2].map(i=>id.slice(0,-1)+i))]
+const same=(a,b)=>a.every((m,i)=>m.every((n,j)=>Math.abs(n-b[i][j])<1e-4))
 const V=()=>new T.Vector3(),only=process.argv[2]?.split(',')
 const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
 const limbs=['knee -1','knee 1','ankle -1','ankle 1','elbow -1','elbow 1','wrist -1','wrist 1']
@@ -28,10 +29,18 @@ for(const id of only||roster){
     for(const [k,o] of joints)r[k]=o.getWorldPosition(V())
     return r
   }
+  // Every part, standing and half way down, before she has ever fallen.
+  const parts=[];root.traverse(o=>parts.push(o))
+  const frame=low=>{
+    boss.pose(3.1,0,0,0,0,low,0,'',0,null,0,low);root.updateMatrixWorld(true)
+    return parts.map(o=>o.matrixWorld.elements.slice())
+  }
+  frame(0);const stood=frame(0),half=frame(.5)
   boss.pose(3.1);const up=at()
   boss.pose(3.1,0,0,0,0,1,0,'',0,null,0,1);const down=at()
   const legs=joints.has('knee 1')
   // Scarlet Briar drops into the pose of her own illustration, wide knee and all.
+  // Her hand also settles over a few frames, so it is not compared part by part.
   const painted=id==='secret_0_0'
   assert(down.face.y>.3&&down.face.y<up.face.y*(legs?.72:.85),id+' is still up: '+down.face.y.toFixed(2)+' of '+up.face.y.toFixed(2))
   for(const [k,p] of Object.entries(down))assert(Number.isFinite(p.x+p.y+p.z)&&p.y>.015,id+' '+k+' under the floor')
@@ -74,6 +83,12 @@ for(const id of only||roster){
       assert(now[k].y>.01,id+' '+k+' through the floor at '+u)
     }
     last=now
+  }
+  // Back on her feet nothing may be left over from the fall.
+  if(!painted){
+    frame(1);const again=frame(.5),back=(frame(.25),frame(0))
+    assert(same(stood,back),id+' does not return to her stance')
+    assert(same(half,again),id+' falls and rises through different poses')
   }
   // Defeat lowers the head from the same seat.
   boss.pose(3.1,0,0,0,.49);const beaten=at()

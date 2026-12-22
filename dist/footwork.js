@@ -467,6 +467,8 @@ export function footwork(c){
       if(m)torso.position.set(m.x,-m.sink*.82,m.z)
       else torso.position.set(0,torso.position.y,0)
       torso.position.lerp(center,low)
+      // Blend from this frame's sway, or the turn of the fall stays on after she rises.
+      torso.rotation.set(0,0,torso.rotation.z)
       torso.quaternion.slerp(settled,low)
       const body=c.lower
       const sink=m?-torso.position.y:-center.y*low

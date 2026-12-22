@@ -578,5 +578,5 @@ export function magic(scene,blade){
     particles.length=stars.count=embers.count=path.length=leftPath.length=0
     shockAge=fall=flash=lifetime=1;sparks.intensity=0
   }
-  return {effects,bang,shock,update,cast,clear,flourish,thrust,barrier,aura}
+  return {effects,bang,shock,update,cast,clear,flourish,thrust,barrier,aura,useWeapon(next){blade=next}}
 }

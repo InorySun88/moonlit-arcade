@@ -1064,3 +1064,18 @@
 .fieldRisk[data-risk="low"]::before{content:'▰';color:#76d0bb}
 .fieldRisk[data-risk="rising"]::before{content:'▰▰';color:#e7ba67}
 .fieldRisk[data-risk="high"]::before{content:'▰▰▰';color:#ff8c86}
+
+/* Player name is the roster entry. Keep the battle's crowded tool rows unchanged. */
+#duelist .rosterName{pointer-events:auto;display:inline-flex;align-items:center;gap:.4em;color:inherit;background:none;border:0;padding:.18em .2em .18em 0;text-align:left}
+.rosterName small{font-size:.7em;color:var(--gold);white-space:nowrap}
+#practiceCharacters{width:min(27rem,92vw);max-height:88dvh;overflow:auto;padding:1.2rem 1.4rem}
+#practiceCharacters h2{margin:0 2rem .55rem 0}
+#practiceCharacters p{font-size:.9rem;line-height:1.45;margin:.55rem 0;color:#decfb7}
+#practiceCharacters .close{top:.65rem;right:.65rem}
+#trainees{display:grid;gap:.45rem}
+#trainees button,#practiceGesture{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.55rem .75rem;min-height:42px;color:#f8e9ce;border:1px solid #997a54;background:#161620}
+#trainees [aria-pressed=true]{border-color:#f6cf89;background:#462637}
+#trainees small{color:#e0cba9}
+#practiceGesture{margin-top:.5rem}
+#rosterStatus:empty{display:none}
+@media(max-height:450px){#practiceCharacters{padding:.65rem 1rem}#trainees{gap:.25rem}#trainees button,#practiceGesture{min-height:34px;padding:.28rem .55rem}}

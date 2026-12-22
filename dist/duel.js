@@ -92,7 +92,7 @@ export function cues(events,action,lord,actors,guest){
       c.id=effect
       choreography(c,d,catalog.arsenal.styles)
       // 万灯 borrows attacks, never the other weapon or its grip.
-      if(guest&&c.family!==guest.family)guest.borrow(c)
+      if(guest&&c.family!==guest.family)guest.borrow?.(c)
       c.id=e.id
       if(e.effectId)c.label='复制 · '+d.name
       c.aspect=d?.aspect||d?.mantle
@@ -251,8 +251,23 @@ function readyToDefer(node){
 }
 export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide}){
   let trip=campaign
-  const blade=hero.weapon??regalia(hero.grip,hero.offhand,scene),fx=magic(scene,blade),shadow=contact()
-  const party=mirrorParty(scene,hero,blade),clones=new Set()
+  const resident=hero,weapons=new WeakMap(),clones=new Set()
+  function weaponFor(fighter){
+    if(fighter.weapon)return fighter.weapon
+    if(!weapons.has(fighter))weapons.set(fighter,regalia(fighter.grip,fighter.offhand,scene))
+    return weapons.get(fighter)
+  }
+  let blade=weaponFor(hero),party=mirrorParty(scene,hero,blade)
+  const fx=magic(scene,blade),shadow=contact()
+  function fighter(next){
+    if(next===hero)return
+    if(hero!==resident)hero.root.removeFromParent()
+    resident.root.visible=next===resident
+    hero=next
+    if(hero!==resident){scene.add(hero.root);hero.root.traverse(o=>o.layers.enable(2))}
+    blade=weaponFor(hero);fx.useWeapon(blade)
+    party=mirrorParty(scene,hero,blade)
+  }
   scene.add(shadow);shadow.visible=false
   const selector=new T.Group()
   const aura=new T.MeshBasicMaterial({color:0xffcd86,transparent:true,opacity:.82,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
@@ -584,6 +599,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   function begin(hud,journey=campaign){
     if(active)return
     trip=journey
+    fighter(trip.avatar||resident)
     active=true;ui=hud;outcome=trip.receipt?.outcome||''
     lord=isLord(trip.current())
     stage.value=lord?2:1
@@ -615,12 +631,13 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function close(){
     active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
-    trip.actor?.sheathe()
+    trip.actor?.sheathe?.()
     trip=campaign
     hero.firstPerson(false)
     hero.root.visible=true
     clearActors();fx.clear()
     blade.hide()
+    fighter(resident)
     fx.effects.visible=shadow.visible=selector.visible=false
   }
   function skip(){
@@ -943,8 +960,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const pose={family:blade.family,motionPose,ward,wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath,feet:spring||stanceCast||retained||gather?{...feet,spring,pivot}:feet,thrust,ready,hold}
     if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
     hero.combat(clock,pose)
-    if(trip.actor)trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
-    else blade.pose(clock,drive,fall,sheath,pivot,motionPose,contactPoint)
+    if(trip.actor?.combat){
+      if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
+    }else blade.pose(clock,drive,fall,sheath,pivot,motionPose,contactPoint)
     if(clones.size&&clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
     // Follow the head of a descending blow to the floor, after the body hit.
     if(clip.slam&&(blade.end.y<.41||age>clip.slam.at+.117)){
@@ -1224,5 +1242,5 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},equip,begin,update,run,skip,close,pick}
+  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},equip,begin,update,run,skip,close,pick}
 }

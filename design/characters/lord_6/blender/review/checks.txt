@@ -1,0 +1,53 @@
+09f2c6eaa4b32dc4ba0c8829786a2514f42534a6
+v26.4.0
+isolated lord_6 20962 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Saving Qiangwei 209 7
+Saving Head 82 7
+isolated lord_6 20985 MCP for Blender [1, 7] 5.2.2 LTS Qiangwei | lord_6 · 失翼园丁·蔷薇 · 缠枝花杖 209 /design/characters/lord_6/blender/.qa/v11/Qiangwei.blend
+Pose probes 180 max mm 0.010055534993840012
+Read Qiangwei 108 joints 204 parts 5134 samples 57 clips
+isolated lord_6 21013 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Qiangwei.glb 57 actions ['Kata_aspect_6_19', 'Kata_aspect_6_18', 'Kata_aspect_6_16', 'Kata_aspect_6_15', 'Kata_aspect_6_14'] 57 tracks 108 joints 386358 tris 7 images
+Qiangwei-Field.glb 57 actions ['Kata_aspect_6_19', 'Kata_aspect_6_18', 'Kata_aspect_6_16', 'Kata_aspect_6_15', 'Kata_aspect_6_14'] 57 tracks 108 joints 160795 tris 7 images
+isolated lord_6 21041 MCP for Blender [1, 7] 5.2.2 LTS Qiangwei | lord_6 · 失翼园丁·蔷薇 · 缠枝花杖 209 /design/characters/lord_6/blender/.qa/v11/Qiangwei.blend
+Pose probes 180 max mm 0.010055534993840012
+Read Qiangwei 108 joints 204 parts 5134 samples 57 clips
+Rebuild identical
+isolated lord_6 21114 MCP for Blender [1, 7] 5.2.2 LTS Qiangwei | lord_6 · Head 头颈肩 82 /design/characters/lord_6/blender/.qa/v11/Head.blend
+isolated lord_6 21122 MCP for Blender [1, 7] 5.2.2 LTS Qiangwei | lord_6 · 失翼园丁·蔷薇 · 缠枝花杖 209 /design/characters/lord_6/blender/.qa/v11/Qiangwei.blend
+check-yinling-motion.mjs --runtime --report / check-yinling-runtime.mjs / check-practice-roster.mjs / check-practice-roster-rigs.mjs
+Yinling's Blender body motion: 165 clips, 42208 frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.
+PASS: portrait button starts the near request even without a draw frame
+PASS: failed near download retries once on the next visit, never on every frame
+PASS: real mirror-party clones only show the full body in both views
+PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.
+PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.
+PASS real production roster loaders, 3 native fighters, 6 guest schools, gesture, finite camera, clean scene return; 1176 simulated frames (CPU, no WebGL).
+check-practice-roster-browser.mjs (temporary headless Metal, extended timeout, loopback)
+check-boss-knockdown.mjs / check-foe-staging.mjs
+1 bosses knocked down, 1 on their knees or hips, 1 weapons on the floor. Weight on the floor, legs together, hands lowered, no snapping.
+court_ember: released 1170 merged source geometries; kept 135 mounted outputs
+lord_0: released 1725 merged source geometries; kept 157 mounted outputs
+PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS full game desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+Loaded Qiangwei 57
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
+Video Display 96 96
+Video Idle 72 168
+Video Walk 112 280
+Video Run 120 400
+Video Walk 112 512
+Video Invitation 284 796
+Video lord_6_burst 199 995
+Video Kata_aspect_6_19 218 1213
+Video Display 72 1285
+Rendered 1285 60 fps frames
+stream,h264,1280,720,60/1,21.416667,1285,
+e755fc04623b7a2a33ee0b6dc664927c480371acfcb9ecf70f6ec1073c3fb995  Head.blend
+d0502b386edc736dc58bf930318986516dd1efc109e4cc576add117870e90db0  Qiangwei.blend
+b8ce1475cdcfa9ec44548969dc534e5a38eba5bf0c2f1277776d27ccdb8731ff  Qiangwei-Field.glb
+b7d7b834f9a60b0e71c9876bc53e5c3bfe14166f370394513c090ab2e7cc19bf  Qiangwei.glb
+6668fa8680279d748cc541398a4fdb23cf4f6ee820cf7597a2e844a9b808b352  viewer.html
+c7afd38729d4d759f6e09d24b7329db3b34be05ff3d938275b1d9ea729b541bc  review/motion.mp4
+Verified 失翼园丁·蔷薇 57 clips 3927 frames 6481 interpolated poses 35 triggers 66 beats

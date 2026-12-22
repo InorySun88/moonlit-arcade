@@ -10,7 +10,7 @@ export async function readYinling(detail='field'){
   return new GLTFLoader().loadAsync(urls[detail].href)
 }
 const nameOf=o=>o.userData.name||o.name
-const clamp=T.MathUtils.clamp, smooth=T.MathUtils.smoothstep
+const {clamp,lerp}=T.MathUtils, smooth=T.MathUtils.smoothstep
 const yAxis=new T.Vector3(0,1,0)
 const armName=/^(left|right) (arm|elbow|elbow arc|hand)$/
 
@@ -82,6 +82,7 @@ function modelView(asset,driver){
     for(const [thigh,rest] of thighs)thigh.position.copy(rest).add(solePad)
     bootsRaised=!!enabled
   }
+  const legs=links.filter(([to])=>/ (thigh|shin|foot)$/.test(nameOf(to))),spine=bones.get('spine')
   const arcs=[]
   for(const side of ['right','left']){
     arcs.push([bones.get(side+' knee arc'),bones.get(side+' shin')],[bones.get(side+' elbow arc'),bones.get(side+' elbow')])
@@ -120,16 +121,23 @@ function modelView(asset,driver){
     }
     hips.position.y-=clamp(low,-.075,.075)
   }
-  function gait(t,phase,move,run,tilt,look,turn,terrain,glimpse){
+  function gait(t,phase,move,run,tilt,look,turn,stairs,glimpse){
     registerBoots(false)
+    // A short quick step needs a smaller arm swing than a level sprint.
+    run*=1-.4*stairs
     sample({Idle:[(1-move)*(1-glimpse),t/3],Walk:[move*(1-run),phase],
       Run:[move*run,phase],Glimpse:[(1-move)*glimpse,t/4]})
-    if(terrain){
-      // Keep the existing stair IK, including separate support heights per boot.
-      hips.position.copy(ctrlHips.position).multiplyScalar(.01)
-      for(const [to,from] of links)if(/ (thigh|shin|foot)$/.test(nameOf(to)))to.quaternion.copy(from.quaternion)
+    if(stairs<1)feetOffset()
+    if(stairs){
+      // The clip and the stair solver share one stride clock, so the pelvis and
+      // both legs can cross over gradually. The arms and cloth stay on the clip.
+      hips.position.lerp(p.copy(ctrlHips.position).multiplyScalar(.01),stairs)
+      hips.quaternion.slerp(ctrlHips.quaternion,stairs)
+      for(const [to,from] of legs)to.quaternion.slerp(from.quaternion,stairs)
       for(const [arc,joint] of arcs)arc.quaternion.identity().slerp(joint.quaternion,.5)
-    }else feetOffset()
+      const climb=driver.stride.climb*stairs
+      spine.quaternion.multiply(dq.setFromAxisAngle(up.set(1,0,0),climb>0?.12*climb:.03*climb))
+    }
     dq.setFromAxisAngle(yAxis,clamp(look*.3+turn*.14,-.48,.48))
     lean.setFromAxisAngle(up.set(1,0,0),clamp(tilt*.52,-.45,.45));head.quaternion.multiply(dq).multiply(lean)
   }
@@ -203,11 +211,13 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
       move=T.MathUtils.damp(move,wish>.03?smooth(speed,0,.55):0,13,d)
       run=T.MathUtils.damp(run,smooth(speed,1.69,4.15),12,d)
       const rate=(1-run)*clamp(speed/1.69,0,1.3)/(56/60)+run*clamp(speed/4.15,0,1.3)/(40/60)
-      phase=(phase+rate*d)%1
-      const terrain=ground&&Math.max(Math.abs(ground(0,45,true)),Math.abs(ground(0,-45,true)),
-        Math.abs(ground(16,0,true)),Math.abs(ground(-16,0,true)))>2
+      // Stay in step with the solver, whose boots strike at the start of its clock.
+      // Its flights have their own cadence, and a stop or turn can restart it.
+      const {phase:clock,stairs}=driver.stride
+      const strike=clock+.28-.043*run,gap=((strike-phase-rate*d)%1+1.5)%1-.5
+      phase=(phase+rate*d+gap*(move<.12?1:1-Math.exp(-d*lerp(9,60,stairs)))+1)%1
       const glimpse=wantNear&&!wish?smooth(t%14,8,8.4)*(1-smooth(t%14,11.6,12)):0
-      current.gait(t,phase,move,run,tilt,look,turn,terrain,glimpse)
+      current.gait(t,phase,move,run,tilt,look,turn,stairs,glimpse)
       return step
     },
     combat(t,pose){detail(false);driver.combat(t,pose);if(driver.rig.visible)current.combat(t,pose)},

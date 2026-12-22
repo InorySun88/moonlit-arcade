@@ -8,8 +8,8 @@ const loaders={
   6:()=>import('./skybridge.js'),7:()=>import('./clock.js'),8:()=>import('./crown.js'),
   9:()=>Promise.all([import('./cellar.js'),import('./cellar-skyline.js')])
     .then(([cellar,view])=>({build:cellar.buildCellar,sight:cellar.cellarSight,skyline:view.cellarSkyline})),
-  10:()=>Promise.all([import('./keep-heart.js'),import('./keep-shell.js'),import('./chapel.js')])
-    .then(([heart,shell,chapel])=>({heart:heart.buildHeart,shell:shell.buildShell,finish:chapel.finishSurvey})),
+  10:()=>Promise.all([import('./keep-heart.js'),import('./keep-shell.js'),import('./chapel-furnish.js')])
+    .then(([heart,shell,halls])=>({heart:heart.buildHeart,shell:shell.buildShell,finish:halls.finishSurvey})),
   11:()=>import('./foundry.js'),12:()=>import('./crypt.js')
 }
 const loaded=new Map(),pending=new Map()

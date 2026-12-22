@@ -1238,7 +1238,7 @@ async function boot(){
       if(!cell&&area.curtain){
         const device=area.curtain.devices.find(g=>g.trigger.id===zone.id)
         cell=device?.trigger
-        if(cell)aim=device===area.curtain.depthSeal?Math.atan2(device.back.x-cell.x,cell.z-device.back.z):zone.id===534?-PI/2:0
+        if(cell)aim=device?.outward?Math.atan2(device.back.x-cell.x,cell.z-device.back.z):zone.id===534?-PI/2:0
         else if(!preview()&&zone.caches)cell=zone.caches.find(trip.unopened)
         else if(zone.type==='休息')aim=-PI/2
       }

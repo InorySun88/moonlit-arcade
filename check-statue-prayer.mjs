@@ -46,7 +46,7 @@ if(group==='all-cards'||group==='challenge'){
   // No destination warp, invented shrine, granted item, pre-seeded checkpoint or fake victory.
   let p={...j.place};j.enter(p,0)
   const walk=target=>{
-    const tree=wallDirections(j.map,target,false)
+    const tree=wallDirections(j.map,target)
     let at=j.map.at(p.x,p.z,p.y),n=0;assert(tree.has(at))
     while(at!==target){
       assert(++n<100);const next=tree.get(at).to,dx=next.x-p.x,dz=next.z-p.z
@@ -72,11 +72,12 @@ if(group==='all-cards'||group==='challenge'){
   assert.equal(crystal(s),firstMat+2);revive();p={...j.place}
   assert.deepEqual(sites(s),['0:0']);assert.equal(pray(t(0)).crystals,0)
   const firstGold=s.gold
-  walk(t(664));assert.deepEqual({...pray(t(664))},{crystals:0,archive:false})
+  // The old B1 oak post is now a late return. The mess shrine is on the accessible camp side.
+  walk(t(632));assert.deepEqual({...pray(t(632))},{crystals:0,archive:false})
   assert.equal(s.questProgress.altars,2);assert.equal(s.souls.gray.gray_archive||0,0)
   walk(t(18));assert.deepEqual({...pray(t(18))},{crystals:0,archive:true})
   assert.equal(s.questProgress.altars,3);assert.equal(s.souls.gray.gray_archive,1);assert(s.grayUnlockedSlots>=3)
-  assert.deepEqual(sites(s),['0:0','0:664','0:18']);assert.equal(pray(t(18)).archive,false)
+  assert.deepEqual(sites(s),['0:0','0:632','0:18']);assert.equal(pray(t(18)).archive,false)
   assert(s.gold>=firstGold);const after=crystal(s);revive()
   // Exercise the normal defeat/retry path against its real, last statue checkpoint.
   const battle=G.startBattle(s,{zone:0,node:18,type:'战斗',monsters:[{id:'court_ember'}]})
@@ -86,14 +87,14 @@ if(group==='all-cards'||group==='challenge'){
   s.demoComplete=true;assert(j.dispatch({type:'newCycle'}).ok);assert.equal(s.ngPlus,2)
   revive()
   assert.equal(s.node,0);assert.equal(s.checkpoint.node,0)
-  assert.deepEqual(sites(s),['0:0','0:664','0:18'])
+  assert.deepEqual(sites(s),['0:0','0:632','0:18'])
   assert.equal(pray(t(0)).crystals,0);assert.equal(s.souls.gray.gray_archive,1);assert.equal(crystal(s),after)
   enter(t(18))
   assert(j.dispatch({type:'loadCheckpoint'}).ok);revive()
   assert.equal(s.node,0)
   assert.equal(s.ngPlus,2);assert.equal(pray(t(0)).crystals,0);assert.equal(crystal(s),after)
   assert.equal(saved.get(other),'other mode must not change')
-  console.log(mode+': walked to 沉钟葬堂 / 橡木岗亭 / 军营门房; +2/0/0; card on third only, no crystal from combat, ordinary rest, reload, defeat or NG+.')
+  console.log(mode+': walked to 沉钟葬堂 / 退伍者食堂 / 军营门房; +2/0/0; card on third only, no crystal from combat, ordinary rest, reload, defeat or NG+.')
 }
 if(group==='legacy'){
   // An old, already-used healing checkpoint has no first-prayer receipt.

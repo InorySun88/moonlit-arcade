@@ -179,9 +179,12 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
         }
     }
   }
-  const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches):null
-  // The western wing has walks above and below ground. Only its B1 rooms sit behind the seal.
-  if(curtain)for(const [id,,,,,,,,,level] of west.rooms)if(level<0)zones.get(id).barracksDepth=true
+  const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches,west.reserveDoors):null
+  // Keep the two warded pockets separate in walk and campaign-map checks.
+  if(curtain)for(const [id,,,,,,,,,level] of west.rooms){
+    if(level<0)zones.get(id).tideWing='depth'
+    else if(west.reserve.has(id))zones.get(id).tideWing='reserve'
+  }
   index()
   function clear(x,z,r,eye=0,y,from){
     if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36))return false

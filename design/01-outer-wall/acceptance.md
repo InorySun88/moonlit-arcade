@@ -14,7 +14,7 @@
 | [领主复战](../../check-rpg.mjs) | 绯月首胜掉落和冷却不变。重生后走到标记格可以主动复战，旁边一格不会出现挑战按钮。 |
 | [地图恢复](../../check-minimap-recovery.mjs) | Chromium 两种像素密度下，画布重建、跨楼层、开启通道和红冠转青冠通过。全区图显示 516 间，分层图随树桥更新。 |
 | [楼梯镜头](../../check-stair-camera.py) | 9 项通过。王家工坊转角能下楼再回爬，酒窖左右两侧贴扶手的停步、转身、长下坡和构图通过。 |
-| [双模式存档](../../check-campaign-modes.mjs) | 全卡和闯关只续玩各自的 v5 新档。旧主档与备份保留。当前进度和归返点分别检查版本、交接记录、地形、树桥、门闩和装备。 |
+| [双模式存档](../../check-campaign-modes.mjs) | 全卡和闯关只续玩各自的 v6 新档。旧主档与备份保留。当前进度和归返点分别检查版本、交接记录、地形、树桥、门闩和装备。 |
 
 ## 实景与门禁
 
@@ -29,7 +29,8 @@
 | 全卡 | [旧档提示](review/barracks-v5/all-cards-old.jpg) · [新档继续](review/barracks-v5/all-cards-continue.jpg) | [升闸](review/barracks-v5/all-cards-lift.jpg) · [守卫战](review/barracks-v5/all-cards-guard.jpg) | [第 8 回合](review/barracks-v5/all-cards-receipt.jpg) → [门房 18/1](review/barracks-v5/all-cards-after.jpg) | [弩箭破墙](review/barracks-v5/all-cards-hit.jpg) → 工坊 754/1 | [记录](review/barracks-v5/all-cards.ndjson) |
 | 闯关 | [旧档提示](review/barracks-v5/challenge-old.jpg) · [新档继续](review/barracks-v5/challenge-continue.jpg) | [升闸](review/barracks-v5/challenge-lift.jpg) · [守卫战](review/barracks-v5/challenge-guard.jpg) | [第 16 回合](review/barracks-v5/challenge-receipt.jpg) → [门房 18/1](review/barracks-v5/challenge-after.jpg) | [弩箭破墙](review/barracks-v5/challenge-hit.jpg) → 工坊 754/1 | [记录](review/barracks-v5/challenge.ndjson) |
 
-- [旧档样本](../qa/campaign-v4.ndjson.gz)来自 `290ff122`，含两种模式的破墙后存档与守卫战中存档。旧键、仅有备份、将旧内容放入新槽、仅替换归返点版本等情况均不能继续。标题、自由镜头、拒绝覆盖和模拟写入失败均保留原文。接刀或跳过开场才写 v5。确认删除只清当前模式的 v5 和对应备份。
+- 现行 v6：两种模式的[八份真实 v5 营区存档](../qa/campaign-v5-barracks.ndjson.gz)分别位于门房、封印内和绞盘前的传令桥/侧室。旧主档或备份仅触发不兼容提示，不迁移、不自动删除；接刀或跳过开场才写 v6。[存档入口回归](../../check-barracks-archives.mjs)。
+- 以下为 v5 换代时的历史验证。[旧档样本](../qa/campaign-v4.ndjson.gz)来自 `290ff122`，含两种模式的破墙后存档与守卫战中存档。旧键、仅有备份、将旧内容放入新槽、仅替换归返点版本等情况均不能继续。标题、自由镜头、拒绝覆盖和模拟写入失败均保留原文。接刀或跳过开场才写 v5。确认删除只清当前模式的 v5 和对应备份。
 - 走路测试使用固定种子 1400009、分帧移动与场景碰撞，在取证点渲染。首胜用自动战斗。战败分支在 18/1 祈祷后走到 5/2，用满热量结束回合让敌人行动，伤害和胜负由战斗规则结算。回档后再刷新，均为 220/220，三栅已升，守卫未败，外门对话未完成，裂墙仍封闭。
 - [守卫复战](../../check-campaign-modes.mjs)另从破墙后 637 号房的祈祷点存档。复战战败读回 637，保留开闸、首胜、外门对话和通路。[首祷](../../check-statue-prayer.mjs)为两种模式各加 2 魂晶。重复祈祷、战败读档、刚开新周目就刷新和再次读取归返点均不重发。
 

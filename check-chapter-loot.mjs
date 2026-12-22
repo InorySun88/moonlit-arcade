@@ -112,8 +112,13 @@ for(const seed of [14,221,4027]){
   assert(!run.travel(9,run.area(9).ports[0].cell,0).ok)
   assert(!run.travel(1,run.area(1).ports[0].cell,0).ok)
   for(const g of wall.seals){
-    assert(run.enter(g.trigger,0)?.ok)
-    assert(run.interact().ok&&g.open)
+    if(g.trigger.id===604){
+      assert.equal(g.back.id,600)
+      assert(!run.enter(g.trigger,0).ok&&!g.open) // Name Register lies wholly behind the tide ward.
+    }else{
+      assert(run.enter(g.trigger,0)?.ok)
+      assert(run.interact().ok&&g.open)
+    }
   }
   const red=JSON.parse(JSON.stringify(s.souls.red))
   const resumed=newRun(seed+1,memory)

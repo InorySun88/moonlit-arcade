@@ -52,6 +52,7 @@ jobs:
           node-version: 26
           package-manager-cache: false
       - id: checks
+        if: env.KNOWN_FAILING != ''
         run: node run-checks.mjs --only $KNOWN_FAILING
         timeout-minutes: 20
         continue-on-error: true

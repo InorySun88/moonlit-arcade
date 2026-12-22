@@ -114,7 +114,8 @@ function settleVictory(j){
  const T=await import('./dist/vendor/three.js'),{solidKit}=await import('./dist/geometry.js')
  const {fieldEvents}=await import('./dist/field.js'),kit=solidKit(JSON.parse(read('sculta.json')))
  const texture=new T.Texture(),tex=new Proxy({},{get:()=>texture})
- for(const id of [5,840,37]){
+ // Keep completed journeys and scenes out of the module's later awaits.
+ function checkClearedBoss(id){
   const {j,mem}=arrive(id),z=map.zones.get(id),p=z.bossTile
   const other=z.cells.find(t=>t!==p)
   j.enter(pos(p),0)
@@ -153,6 +154,7 @@ function settleVictory(j){
   assert.equal(run.state.battle.enemies[0].monsterId,enemy)
   assert(!run.state.battle.fieldInitiative)
  }
+ for(const id of [5,840,37])checkClearedBoss(id)
 }
 for(const reload of [false,true]){
  const {mem,j,checkpoint,contact,engage}=approach()

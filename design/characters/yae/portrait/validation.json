@@ -1,0 +1,311 @@
+{
+  "fps": 60,
+  "samples": 1807,
+  "takes": 13,
+  "portrait": {
+    "sha256": "e310a0ac3d4145bbb145a715a088ca2475caef8abcac1499120465e097ce5ff9",
+    "vertices": 374599,
+    "triangles": 688075,
+    "weapon": 27880,
+    "textures": {
+      "w01-evening-bell": [
+        1254,
+        1254
+      ],
+      "a06-cap": [
+        1254,
+        1254
+      ],
+      "hair": [
+        648,
+        1296
+      ],
+      "face": [
+        1254,
+        1254
+      ],
+      "brocade": [
+        1254,
+        1254
+      ],
+      "c01-bodice": [
+        1254,
+        1254
+      ],
+      "c04-boots": [
+        1254,
+        1254
+      ]
+    },
+    "openings": {
+      "waist": 256,
+      "neck": 256,
+      "other": 0
+    },
+    "frames": 1807,
+    "subframes": 129,
+    "floorMm": {
+      "boots": -0.02331,
+      "train": 26.55586,
+      "bell": 0
+    },
+    "maxTurnDeg": 22.83782,
+    "gripMm": 0.00107,
+    "betweenMm": 0.01328,
+    "contacts": {
+      "Crush": {
+        "frame": 1103,
+        "angleDeg": 0.21894,
+        "speedMps": 12.09919,
+        "reachM": 1.6584
+      },
+      "Sweep": {
+        "frame": 1203,
+        "angleDeg": 0.01712,
+        "speedMps": 8.67229,
+        "reachM": 1.62417
+      },
+      "Rise": {
+        "frame": 1303,
+        "angleDeg": 0.03898,
+        "speedMps": 8.77934,
+        "reachM": 1.58809
+      }
+    },
+    "actions": {
+      "TwoKnocks": {
+        "samples": 301,
+        "twoHandFrames": 80,
+        "travelM": 0.122,
+        "hipMm": 112.59824
+      },
+      "Idle": {
+        "samples": 301,
+        "twoHandFrames": 0,
+        "travelM": 0,
+        "hipMm": 4.00001
+      },
+      "Quiet": {
+        "samples": 301,
+        "twoHandFrames": 0,
+        "travelM": 0,
+        "hipMm": 3.99995
+      },
+      "Walk": {
+        "samples": 57,
+        "twoHandFrames": 57,
+        "travelM": 0.21238,
+        "hipMm": 35.6673
+      },
+      "Run": {
+        "samples": 41,
+        "twoHandFrames": 41,
+        "travelM": 0.2998,
+        "hipMm": 58.22813
+      },
+      "Crush": {
+        "samples": 91,
+        "twoHandFrames": 91,
+        "travelM": 6.26113,
+        "hipMm": 287.07313
+      },
+      "Sweep": {
+        "samples": 91,
+        "twoHandFrames": 91,
+        "travelM": 6.18554,
+        "hipMm": 204.23591
+      },
+      "Rise": {
+        "samples": 91,
+        "twoHandFrames": 91,
+        "travelM": 5.64806,
+        "hipMm": 247.6179
+      },
+      "Lift": {
+        "samples": 121,
+        "twoHandFrames": 78,
+        "travelM": 0.44246,
+        "hipMm": 111.6569
+      },
+      "Recover": {
+        "samples": 133,
+        "twoHandFrames": 85,
+        "travelM": 0.44247,
+        "hipMm": 111.66012
+      },
+      "Carry": {
+        "samples": 181,
+        "twoHandFrames": 181,
+        "travelM": 0,
+        "hipMm": 0
+      },
+      "Walk Free": {
+        "samples": 57,
+        "twoHandFrames": 0,
+        "travelM": 0,
+        "hipMm": 35.6673
+      },
+      "Run Free": {
+        "samples": 41,
+        "twoHandFrames": 0,
+        "travelM": 0,
+        "hipMm": 58.22813
+      }
+    }
+  },
+  "web": {
+    "sha256": "aa1afeb4c6db34526c2f7cfe53ab6904c118ef39f6c56c4bad6ae855b2c862f8",
+    "vertices": 25792,
+    "triangles": 37069,
+    "weapon": 2754,
+    "textures": {
+      "w01-evening-bell": [
+        288,
+        288
+      ],
+      "a06-cap": [
+        144,
+        144
+      ],
+      "hair": [
+        448,
+        896
+      ],
+      "c04-boots": [
+        416,
+        448
+      ],
+      "face": [
+        864,
+        864
+      ],
+      "brocade": [
+        768,
+        768
+      ],
+      "c01-bodice": [
+        280,
+        280
+      ]
+    },
+    "openings": {
+      "waist": 33,
+      "neck": 17,
+      "other": 0
+    },
+    "frames": 1807,
+    "subframes": 129,
+    "floorMm": {
+      "boots": -0.02331,
+      "train": 27.53246,
+      "bell": 0
+    },
+    "maxTurnDeg": 22.83782,
+    "gripMm": 0.00107,
+    "betweenMm": 0.01328,
+    "contacts": {
+      "Crush": {
+        "frame": 1103,
+        "angleDeg": 0.21894,
+        "speedMps": 12.09919,
+        "reachM": 1.6584
+      },
+      "Sweep": {
+        "frame": 1203,
+        "angleDeg": 0.01712,
+        "speedMps": 8.67229,
+        "reachM": 1.62417
+      },
+      "Rise": {
+        "frame": 1303,
+        "angleDeg": 0.03898,
+        "speedMps": 8.77934,
+        "reachM": 1.58809
+      }
+    },
+    "actions": {
+      "TwoKnocks": {
+        "samples": 301,
+        "twoHandFrames": 80,
+        "travelM": 0.122,
+        "hipMm": 112.59824
+      },
+      "Idle": {
+        "samples": 301,
+        "twoHandFrames": 0,
+        "travelM": 0,
+        "hipMm": 4.00001
+      },
+      "Quiet": {
+        "samples": 301,
+        "twoHandFrames": 0,
+        "travelM": 0,
+        "hipMm": 3.99995
+      },
+      "Walk": {
+        "samples": 57,
+        "twoHandFrames": 57,
+        "travelM": 0.21238,
+        "hipMm": 35.6673
+      },
+      "Run": {
+        "samples": 41,
+        "twoHandFrames": 41,
+        "travelM": 0.2998,
+        "hipMm": 58.22813
+      },
+      "Crush": {
+        "samples": 91,
+        "twoHandFrames": 91,
+        "travelM": 6.26113,
+        "hipMm": 287.07313
+      },
+      "Sweep": {
+        "samples": 91,
+        "twoHandFrames": 91,
+        "travelM": 6.18554,
+        "hipMm": 204.23591
+      },
+      "Rise": {
+        "samples": 91,
+        "twoHandFrames": 91,
+        "travelM": 5.64806,
+        "hipMm": 247.6179
+      },
+      "Lift": {
+        "samples": 121,
+        "twoHandFrames": 78,
+        "travelM": 0.44246,
+        "hipMm": 111.6569
+      },
+      "Recover": {
+        "samples": 133,
+        "twoHandFrames": 85,
+        "travelM": 0.44247,
+        "hipMm": 111.66012
+      },
+      "Carry": {
+        "samples": 181,
+        "twoHandFrames": 181,
+        "travelM": 0,
+        "hipMm": 0
+      },
+      "Walk Free": {
+        "samples": 57,
+        "twoHandFrames": 0,
+        "travelM": 0,
+        "hipMm": 35.6673
+      },
+      "Run Free": {
+        "samples": 41,
+        "twoHandFrames": 0,
+        "travelM": 0,
+        "hipMm": 58.22813
+      }
+    },
+    "parity": {
+      "maxAngleDeg": 0.01823648583029037,
+      "maxWeight": 0.00006264423575416678
+    }
+  }
+}

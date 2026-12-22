@@ -1184,6 +1184,16 @@ async function boot(){
       play.fieldUI()
     }
     const preview=()=>view==='free'||!!tour||view==='title'||direct.checked
+    function waitForPainter(area,resume){
+      if(regionLoading.active)return true
+      const read=readPainter(area.area.id)
+      if(!read)return false
+      release()
+      // A cancelled trip must allow choosing the same room again.
+      if(chart.open)$('roomPicker').value=''
+      regionLoading.wait(read,resume)
+      return true
+    }
     function go(area,pos,facing,name){
       const visit=chart.open&&preview()
       const walking=chart.open&&(map.chapel||area.chapel?'礼拜堂':map.vintage||area.vintage?'北窖':'')
@@ -1207,15 +1217,7 @@ async function boot(){
         else hint(reason)
         return
       }
-      if(regionLoading.active)return
-      const read=readPainter(area.area.id)
-      if(read){
-        release()
-        // A cancelled trip must allow choosing the same room again.
-        if(chart.open)$('roomPicker').value=''
-        regionLoading.wait(read,()=>go(area,pos,facing,name))
-        return
-      }
+      if(waitForPainter(area,()=>go(area,pos,facing,name)))return
       trail=null
       release()
       if(chart.open)chart.close()
@@ -1268,6 +1270,8 @@ async function boot(){
         else if([213,227,254].includes(zone.id))aim=PI/2
         else if(zone.district===0||[45,46,47,78,172].includes(zone.id))aim=0
         else if(chart.open&&preview()&&!area.ports.some(p=>p.room===zone.id)){
+          // The furnishing pass sets this room's tour bearing.
+          if(waitForPainter(area,()=>jump(area,zone,null,aim)))return
           mount(area)
           if(zone.fittingYaw!=null)aim=zone.fittingYaw-.26
         }

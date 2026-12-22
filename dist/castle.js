@@ -2,7 +2,6 @@ import {districtPainter} from './district-painters.js'
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
 import {rise} from './tower.js'
-import {buildAvenue,avenueBackdrop} from './avenue.js'
 import {buildOuterWall} from './outer-wall.js'
 import {towers,wallSkyline} from './outer-crown.js'
 import {innerGate} from './outer-gate.js'
@@ -412,11 +411,7 @@ export function buildCastle(scene,layout,kit,lights){
   const openViews=new Set()
   if(layout.keep){
     paint.shell(parts)
-  }else if(layout.chapel){
-    city=true
-    avenueBackdrop(parts)
-    city=false
-  }else if(layout.vintage){
+  }else if(layout.chapel||layout.vintage){
     city=true
     paint.skyline(parts)
     city=false
@@ -434,7 +429,7 @@ export function buildCastle(scene,layout,kit,lights){
   }
   const animateGate=region===1&&innerGate(parts)
   const mirrors=buildMirrors(parts)
-  const animateDistrict=heart?paint.finish(parts,heart):paint?paint.build(parts):avenue&&(region?buildAvenue:buildOuterWall)(parts)
+  const animateDistrict=heart?paint.finish(parts,heart):paint?paint.build(parts):avenue&&buildOuterWall(parts)
   const art=region&&!avenue&&landmarks({layout,m,kit,put,block:layout.block,beamSites,flames,candles,roses,box,
     cube,rock,cap,drum,disc,ring,plane,flame,petal,beacon})
   const covered=avenue?new Set():new Set(Array.from(layout.zones.values()).filter(z=>z.type.includes('Boss')||

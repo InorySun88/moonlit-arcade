@@ -81,6 +81,7 @@ if(!variant){
   const map=trip.area(1),port=map.ports.find(p=>p.to===0&&p.room===0)
   assert(trip.travel(1,point(port.cell),port.yaw).ok)
   const layer=new T.Group(),kit=solidKit(json('sculta.json')),lights=lighting(new T.Scene(),{})
+  await (await import('./dist/district-painters.js')).readPainter(1)
   const world=buildCastle(layer,map,kit,lights),totals=[]
   if(!proofMode){console.log(JSON.stringify({arcadeMs}));process.exit(0)}
   for(const id of [0,29,46,63,65,205,206,218]){

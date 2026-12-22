@@ -30,7 +30,9 @@ const server=http.createServer(async(req,res)=>{
 await new Promise((yes,no)=>{server.once('error',no);server.listen(0,'127.0.0.1',yes)})
 const {chromium}=createRequire(import.meta.url)('playwright')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-gpu','--disable-webgl','--disable-dev-shm-usage']})
-const painters=['chapel','archive','ballroom','tides','skybridge','clock','crown','cellar','keep-heart','keep-shell','foundry','crypt']
+const painters=['avenue','chapel','archive','ballroom','tides','skybridge','clock','crown','cellar','keep-heart','keep-shell','foundry','crypt']
+// Accept the original all-eager baseline or the later Avenue-only baseline.
+const basePainters=old.has('dist/district-painters.js')?['avenue']:painters
 const js=()=>performance.getEntriesByType('resource').filter(r=>new URL(r.name).pathname.endsWith('.js')).map(r=>[new URL(r.name).pathname.split('/').slice(2).join('/'),r.encodedBodySize,r.decodedBodySize])
 const summary=(rows)=>({requests:rows.length,gzip:rows.reduce((n,r)=>n+r[1],0),raw:rows.reduce((n,r)=>n+r[2],0)})
 const samples={}
@@ -48,7 +50,7 @@ try{
     const rows=await page.evaluate(js),names=rows.map(r=>r[0])
     assert.equal(new Set(names).size,rows.length,'duplicate module requests')
     assert(rows.every(r=>r[1]>0&&r[2]>0),'missing encoded resource size')
-    for(const name of painters)assert.equal(names.includes(name+'.js'),which==='base',name)
+    for(const name of painters)assert.equal(names.includes(name+'.js'),which==='base'&&basePainters.includes(name),name)
     const totals=summary(rows)
     if(samples[which])assert.deepEqual(totals,samples[which])
     else samples[which]=totals
@@ -56,7 +58,7 @@ try{
     if(i===1){
       const check=await page.evaluate(async()=>{
         const {readPainter,districtPainter}=await import('./district-painters.js')
-        if(readPainter(0)!==null||readPainter(1)!==null)throw Error('01/02 must be ready')
+        if(readPainter(0)!==null)throw Error('Outer Wall must be ready')
         const a=readPainter(12)
         if(!a||a!==readPainter(12))throw Error('duplicate in-flight import')
         await a
@@ -67,7 +69,12 @@ try{
       const royal=summary(await page.evaluate(js))
       const all=await page.evaluate(async()=>{
         const {readPainter,districtPainter}=await import('./district-painters.js')
-        for(let id=2;id<13;id++){
+        const chapel=readPainter(2),avenue=readPainter(1)
+        if(!chapel||!avenue||avenue!==readPainter(1))throw Error('Chapel must share the in-flight Avenue load')
+        await chapel
+        if(readPainter(1)||readPainter(2)||typeof districtPainter(1).skyline!=='function'||
+          districtPainter(2).skyline!==districtPainter(1).skyline)throw Error('Avenue and Chapel must both be ready')
+        for(let id=1;id<13;id++){
           await readPainter(id);const m=districtPainter(id)
           for(const fn of id===10?['heart','shell','finish']:['build'])if(typeof m[fn]!=='function')throw Error('Missing '+id+':'+fn)
         }

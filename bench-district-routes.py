@@ -94,7 +94,7 @@ with sync_playwright() as pw:
    addr=base+'/'+which+'/'
    t=time.perf_counter();p.goto(addr,wait_until='domcontentloaded',timeout=35000);ready(p);print('ready',which,round(time.perf_counter()-t,2),'s',flush=True)
    rows=[]
-   for reg,room in [(0,18),(0,85),(0,750),(1,0),(1,43),(2,24),(0,18)]:
+   for reg,room in [(0,18),(0,85),(0,750),(1,4),(1,0),(1,43),(2,24),(1,4),(0,18)]:
     visit(p,reg,room)
     if reg==2:
      p.wait_for_function("checkedArt().length===4");assert p.evaluate("()=>checkedArt().every(x=>x==='ready')")

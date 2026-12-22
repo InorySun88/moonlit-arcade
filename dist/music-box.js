@@ -167,7 +167,7 @@ export function bindMusicBox(txt,storage){
     audio.pause()
     playback()
   }
-  async function play(t){
+  async function play(t,reusePending=false){
     if(!nativeVolume){
       if(!gain){
         const ctx=new AudioContext()
@@ -177,6 +177,8 @@ export function bindMusicBox(txt,storage){
       }
       if(gain.context.state!=='running')gain.context.resume()
     }
+    // A transport click must wake mobile audio even when it can keep the in-flight MP3.
+    if(reusePending&&t===song&&request&&!audio.hasAttribute('src')&&!audio.error)return
     if(t!==song||!audio.hasAttribute('src')||audio.error){
       pause()
       if(audio.hasAttribute('src')){
@@ -215,7 +217,7 @@ export function bindMusicBox(txt,storage){
     const i=order.indexOf(song)
     const next=i<0?(delta>0?order[0]:order.at(-1)):order[(i+delta+order.length)%order.length]
     if(next===song)audio.currentTime=0
-    play(next)
+    play(next,true)
   }
   function pick(t){
     if(picks.has(t.id))picks.delete(t.id)

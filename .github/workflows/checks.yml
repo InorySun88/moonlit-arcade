@@ -1,0 +1,61 @@
+name: 自动检查
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # 在 main 上本来就失败的检查：照跑，只提示。修好后从这里删掉，就会变成必须通过。
+  KNOWN_FAILING: check-rpg.mjs check-combos.mjs
+
+jobs:
+  required:
+    name: 必须通过
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # design 有 4 GB 多，只取检查要读的 design/qa
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            dist
+            design/qa
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: node run-checks.mjs --skip $KNOWN_FAILING
+
+  known-failing:
+    name: 已知失败（只提示）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            dist
+            design/qa
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - id: checks
+        run: node run-checks.mjs --only $KNOWN_FAILING
+        timeout-minutes: 20
+        continue-on-error: true
+      - if: steps.checks.outcome == 'failure'
+        run: echo "::warning::已知失败的检查仍未全部通过，不影响合并：$KNOWN_FAILING"
+      - if: steps.checks.outcome == 'success'
+        run: echo "::notice::已知失败的检查已全部通过，可以从 KNOWN_FAILING 移除：$KNOWN_FAILING"

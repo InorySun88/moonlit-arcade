@@ -472,7 +472,7 @@ function sleeves(c){
         return [r*sin(a),-.239+.259*v,-(kimono?.068:.033)*(1-v)+r*cos(a),u,v]
       }
       const cuff=joint(elbow)
-      if(['floor','slide','hip'].includes(s<0?c.landing?.right:c.landing?.left)){
+      if((s<0?c.landing?.right:c.landing?.left)==='floor'){
         animations.push((t,p,a,h,d,move,beat,aim,low)=>cuff.scale.set(1-.41*low,1-.35*low,1-.41*low))
       }
       add(cuff,cut==='shrine'?ivory:silk,grid(48,24,sleeve,true))

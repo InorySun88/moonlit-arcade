@@ -303,7 +303,7 @@ export function createFoe(id,tex){
       ball(palm,skin,0,-.003,0,.023,.028,.0248,19)
       const held=!(is('minuet','amnesty','mantis','nymphaea','prism','tempest','nerissa','lapis','hyacinth','laurel','auger','pendulum','wyrm')||aspect==='volt'||aspect==='ash'||is('maid')&&!main)&&(armed||main&&!is('thread','moth','dream','oracle','lotus','seal')||
         is('axe','glaive','scorpion','knight','rider','bone','dream','cat','maid','china','imp','kelpie','python','coral','rose','volt','horologe','oni','ash'))
-      const palmDown=!main&&['floor','slide','hip'].includes(landing?.right)
+      const palmDown=!main&&(s<0?landing?.right:landing?.left)==='floor'
       const handMesh=fingers(s,s*19.51,held&&!palmDown).translate(-s*19.51,-95.3,-2.94).scale(.01,.01,.01)
       if(!held&&!palmDown){
         const p=handMesh.attributes.position

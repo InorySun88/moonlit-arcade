@@ -224,6 +224,8 @@
 
 绯棘三种秘仪形态在 40% 转阶时使用原画 `secret_0_0_broken.webp`。`dist/briar.js` 同步单膝落地、手掌撑地和蔷薇环。蓄力姿势由战斗中的转阶记录与紫盾共同决定，跳过演出或读档后也会保留，破盾或蓄力释放时解除。
 
+`dist/knockdown.js` 统一负责倒地：侧坐撑地、双膝跪坐、单膝拄兵器三种落法，无腿的首领伏在自身底座上。骨盆高度、膝踝位置、撑地手臂和兵器触地角度都由骨架实时求出。新模型沿用 `hip/knee/ankle/shoulder/elbow/wrist ±1`（+1 为角色左侧）关节名即可，未登记的首领默认侧坐。绯棘首形态按原画单独摆姿。`node check-boss-knockdown.mjs` 逐个检查 128 位首领的落地姿势和过程。
+
 ## 运行与检查
 
 推送到 `main` 后，Cloudflare Workers Builds 会读取仓库根目录的 [wrangler.jsonc](wrangler.jsonc)，将 `dist/` 自动发布到 [eclipse.inoryworks.com](https://eclipse.inoryworks.com/)。模型和贴图已随仓库提交，发布时无需重新生成。

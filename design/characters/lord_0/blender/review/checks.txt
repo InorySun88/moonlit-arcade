@@ -1,0 +1,53 @@
+09f2c6eaa4b32dc4ba0c8829786a2514f42534a6
+v26.4.0
+isolated lord_0 74308 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Saving ScarletMoon 164 6
+Saving Head 77 6
+isolated lord_0 74324 MCP for Blender [1, 7] 5.2.2 LTS ScarletMoon | lord_0 · 绯月 · 赤金折扇 164 /design/characters/lord_0/blender/.qa/p23/ScarletMoon.blend
+Pose probes 190 max mm 0.008849031709426847
+Read ScarletMoon 117 joints 159 parts 4539 samples 52 clips
+isolated lord_0 74352 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+ScarletMoon.glb 52 actions ['Kata_aspect_0_19', 'Kata_aspect_0_18', 'Kata_aspect_0_16', 'Kata_aspect_0_15', 'Kata_aspect_0_14'] 52 tracks 117 joints 306888 tris 6 images
+ScarletMoon-Field.glb 52 actions ['Kata_aspect_0_19', 'Kata_aspect_0_18', 'Kata_aspect_0_16', 'Kata_aspect_0_15', 'Kata_aspect_0_14'] 52 tracks 117 joints 127350 tris 6 images
+isolated lord_0 74372 MCP for Blender [1, 7] 5.2.2 LTS ScarletMoon | lord_0 · 绯月 · 赤金折扇 164 /design/characters/lord_0/blender/.qa/p23/ScarletMoon.blend
+Pose probes 190 max mm 0.008849031709426847
+Read ScarletMoon 117 joints 159 parts 4539 samples 52 clips
+Rebuild identical
+isolated lord_0 74400 MCP for Blender [1, 7] 5.2.2 LTS ScarletMoon | lord_0 · Head 头颈肩 77 /design/characters/lord_0/blender/.qa/p23/Head.blend
+isolated lord_0 74408 MCP for Blender [1, 7] 5.2.2 LTS ScarletMoon | lord_0 · 绯月 · 赤金折扇 164 /design/characters/lord_0/blender/.qa/p23/ScarletMoon.blend
+check-yinling-motion.mjs --runtime --report / check-yinling-runtime.mjs / check-practice-roster.mjs / check-practice-roster-rigs.mjs
+Yinling's Blender body motion: 165 clips, 42208 frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.
+PASS: portrait button starts the near request even without a draw frame
+PASS: failed near download retries once on the next visit, never on every frame
+PASS: real mirror-party clones only show the full body in both views
+PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.
+PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.
+PASS real production roster loaders, 3 native fighters, 6 guest schools, gesture, finite camera, clean scene return; 1176 simulated frames (CPU, no WebGL).
+check-practice-roster-browser.mjs (temporary headless Metal, extended timeout, loopback)
+check-boss-knockdown.mjs / check-foe-staging.mjs
+1 bosses knocked down, 2 on their knees or hips, 0 weapons on the floor. Weight on the floor, legs together, hands lowered, no snapping.
+court_ember: released 1170 merged source geometries; kept 135 mounted outputs
+lord_0: released 1725 merged source geometries; kept 157 mounted outputs
+PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS full game desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+Loaded ScarletMoon 52
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
+Video Display 96 96
+Video Idle 72 168
+Video Walk 112 280
+Video Run 120 400
+Video Walk 112 512
+Video Invitation 409 921
+Video burst_ultimate 125 1046
+Video Kata_aspect_0_13 206 1252
+Video Display 72 1324
+Rendered 1324 60 fps frames
+stream,h264,1280,720,60/1,22.066667,1324,
+a7d5f2f1db7725d6c98e4972876ed305cb2d9e9c71f6019a6ba30d571f8852bb  Head.blend
+10d2cda366c9d01ab7578479d896f16c5f4e28170f885195459f1955ead2cd98  ScarletMoon.blend
+c6a20132f8d066cb1e6e4e74498e42d99595761ffa6d835d85e888e3fa34ea4b  ScarletMoon-Field.glb
+e7f023e7f019e3c10c30c3031a878bcd473c6c7715436da4003f80a08cb1f071  ScarletMoon.glb
+e38a936ad0b89b53a4c6ef03aa76e303c67efcebb528b3d2798122d183ec0bc3  viewer.html
+70834830d1a5b7e4078ff3a9645172cafeb1958daf47d53559702ee3fa584555  review/motion.mp4
+Verified 绯月 52 clips 4118 frames 5929 interpolated poses 30 triggers 86 beats

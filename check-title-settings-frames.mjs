@@ -36,10 +36,13 @@ const document={hidden:false,querySelectorAll(sel){assert.equal(sel,'dialog');re
   querySelector(sel){assert.equal(sel,'dialog[open]:not(#preferences)');return isOtherOpen()?{}:null},
   addEventListener:el('document').addEventListener.bind(el('document'))}
 const gate=el('phoneRotation'),prefs=el('preferences'),musicBox=el('musicBox'),story=el('awakening')
+const settingsValues=new Map(),storage={getItem:k=>settingsValues.get(k)??null,setItem:(k,v)=>settingsValues.set(k,v)}
+const restoreReflection=baseline?'':section('  const reflectionKey=','  const distance=')
 const api=runInNewContext(`(()=>{
   const prefs=$('preferences'),phoneRotation=$('phoneRotation'),story=$('awakening'),titleSave=$('titleSave'),
     musicBox=$('musicBox'),chart=$('chart'),liftMenu=$('liftMenu'),distance=$('cameraDistance'),
     quality=$('quality'),reflection=$('reflection'),key={shadow:{}}
+  ${restoreReflection}
   let view='title',ride=null,altarTurn=null,freeFov=52
   ${line('const atPost=')}
   ${line('let last=performance.now()')}
@@ -53,7 +56,7 @@ const api=runInNewContext(`(()=>{
   ${section('  bindInput()\n','\n}').split('\n').slice(1).join('\n')}
   return {open,resize,view:v=>{view=v;changed(body,'data-view')},turn:v=>altarTurn=v}
 })()`,{
-  $:el,body,document,changed,MutationObserver:Observer,performance:{now:()=>{reads++;return now}},
+  $:el,body,document,changed,storage,MutationObserver:Observer,performance:{now:()=>{reads++;return now}},
   requestAnimationFrame(fn){const k=seq++;queue.set(k,fn);assert.equal(queue.size,1,'one pending game frame');return k},
   draw:(dt,elapsed=dt)=>draws.push([dt,elapsed]),
   lookAtAltar:()=>altars.push(now),pipeline3d:{resize:v=>resizes.push(v)},setDistance:v=>distances.push(v),
@@ -80,11 +83,25 @@ function notedResume(close,baselineReads=0){
 // Opening and closing even before the initial RAF cannot duplicate it or disturb its clock.
 titlePrefs();closePrefs();active()
 titlePrefs();settle();loneSettings(180)
+if(!baseline){
+  const input=readFileSync(new URL('./dist/index.html',import.meta.url),'utf8').match(/<input\b[^>]*\bid="reflection"[^>]*>/)?.[0]
+  assert.ok(input&&!/\bchecked\b/.test(input),'ground reflections must not be checked before boot')
+  assert.equal(el('reflection').checked,false,'fresh settings are opt-in')
+}
 // All six Settings controls remain synchronous; the one-shot resize must not start the parked loop.
 let pre=draws.length
 for(const id of inputs){const input=el(id);input.oninput();assert.deepEqual(draws.at(-1),[0,0])}
 api.resize();assert.equal(draws.length-pre,7);assert.deepEqual(resizes,[1,undefined]);assert.deepEqual(distances,[1])
 assert.equal(el('ev').nextElementSibling.value,'1 EV');assert.equal(el('lens').nextElementSibling.value,'1°')
+if(!baseline){
+  const box=el('reflection'),quality=el('quality')
+  for(const checked of [true,false]){
+    box.checked=checked;box.oninput()
+    const restored={checked:!checked};runInNewContext(restoreReflection,{reflection:restored,storage})
+    assert.equal(restored.checked,checked,'remember the explicit choice after reload')
+    for(const value of ['0','2','1']){quality.value=value;quality.oninput();assert.equal(box.checked,checked);assert.equal(box.disabled,value==='0')}
+  }
+}
 loneSettings()
 el('musicSetting').onclick();flush();assert.ok(musicBox.open);paused();musicBox.close();flush();settle();loneSettings()
 // The rotation gate emits its own clock reset and can preserve the underlying Settings dialog.

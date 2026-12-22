@@ -205,6 +205,8 @@ async function boot(){
   const held=new Set()
   const isShift=code=>code==='ShiftLeft'||code==='ShiftRight'
   const motion=$('motion'),reflection=$('reflection'),quality=$('quality')
+  const reflectionKey='eclipse.moonlit.wet-reflections'
+  try{reflection.checked=storage?.getItem(reflectionKey)==='on'}catch{}
   const distance=$('cameraDistance'),distanceKey='eclipse.moonlit.camera.distance'
   function setDistance(value,save=true){
     if(!Number.isFinite(value))return
@@ -1146,7 +1148,7 @@ async function boot(){
       $('minimap').setAttribute('aria-label',legend)
       caption('help',touch?txt('Use the left stick to move. Drag the scene to look and pinch to zoom. Your follow distance is saved across battles. Tap once in the overview to show the floor, then tap a room to tour without saving. Untick map teleport for directions. The eye button cycles through close-up, full figure and follow views. Tap the orbit button for the free camera and again to return to the title. Use + and − to change height. Tap a card to read it. Tap again or swipe up to play it.','左侧摇杆移动，拖动环视，双指缩放，镜头距离自动保存。全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。点楼层可定位升降梯。轻触眼睛图标切换特写、全身和跟随视角。点轨道图标进入自由镜头，用 ＋ 和 − 调整高度，再点轨道图标返回标题。战斗中可切换主观与第三人称视角，轻触看牌，再点一次或上滑出牌。'):txt('Tap Shift to switch between walking and running. Drag or use the arrow keys to look around. Scroll to zoom. Your follow distance is saved across battles. V opens the free camera. Press V again to return to the title. P cycles through close-up, full figure and follow views. M opens the map. Click a room in the overview to show its floor, then click a room to tour without saving. Untick it for directions. E interacts or calls a lift. G uses a lookout, gate or bridge. B opens equipment and J opens your deck. In battle V switches between first and third person. Play cards with 1–9. Space ends a turn or skips an animation. F lights the lantern. U opens the Music Box. O toggles sound effects. K saves a photo. H hides controls.','轻按 Shift 切换行走和奔跑。拖动或用方向键环视，滚轮缩放，镜头距离自动保存，战斗结束后沿用。V 进入自由镜头，再按 V 返回标题。P 切换特写、全身与跟随视角，M 地图，全览点房间定位楼层，分层点房间传送参观，不影响存档。取消勾选后按冒险进度指路。E 调查或乘梯，G 眺望、走连桥或跨区，B 装备，J 牌组。战斗时 V 切换主观与第三人称，1–9 出牌，Tab 切换目标，空格结束回合或跳过演出。F 提灯，U 音乐盒，O 音效，K 保存照片，H 隐藏界面。'))
       $('help').prepend(legend+txt('. Teal arrows lead up, orange arrows lead down. The double arrow marks a lift. ','。青色向上，橙色向下，双箭头标记升降梯。'))
-      const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Wet reflections','湿地倒影'],['Camera sway','镜头晃动']]
+      const labels=[['Quality','画质'],['Exposure','曝光'],['Field of view','视角'],['Camera distance','镜头距离'],['Ground reflections','地面反射'],['Camera sway','镜头晃动']]
       document.querySelectorAll('.setting label').forEach((el,i)=>el.textContent=txt(...labels[i]))
       Array.from(quality.options).forEach((el,i)=>el.textContent=cn?['流畅','均衡','电影'][i]:['Performance','Balanced','Cinematic'][i])
       for(const [id,zh] of Object.entries({atlas:'区域地图 (M)',still:'保存照片 (K)',musicBtn:'音乐盒 (U)',sound:'音效 (O)',configBtn:'设置 (Esc)',portrait:'特写 / 全身 / 跟随 (P)',fire:'提灯 (F)',up:'上升',down:'下降',run:'奔跑'})){
@@ -1504,6 +1506,7 @@ async function boot(){
     for(const input of prefs.querySelectorAll('input,select'))input.oninput=()=>{
       if(input.id==='quality')pipeline3d.resize(+input.value)
       if(input.id==='ev')input.nextElementSibling.value=input.value+' EV'
+      if(input===reflection)try{storage?.setItem(reflectionKey,reflection.checked?'on':'off')}catch{}
       if(input===distance)setDistance(distance.valueAsNumber)
       if(input.id==='lens'){freeFov=+input.value;input.nextElementSibling.value=input.value+'°'}
       reflection.disabled=+quality.value===0

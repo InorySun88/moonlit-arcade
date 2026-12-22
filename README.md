@@ -234,3 +234,7 @@
 `node check-cellar-journey.mjs` 分别以全卡和闯关新档步行，核对 527、534、逆潮闸、隐藏首领、17 件定藏及两座塔楼。可传入另一个工作树路径复测相同路线。安装 Playwright 和 Chromium 的环境可用 `WEBGL=1 node check-cellar-journey.mjs .` 从标题页重走四份新档。[转镜、切区和复验条件](design/03-scarlet-cellar/acceptance.md)另列。
 
 `check-sun.mjs` 检查日影十张牌、充能与命中快照、选牌、反击、换武与旧档。`check-moon.mjs` 检查月影十张牌、排热与降温、护盾、砸落、盈袖选序与逐击溢出。`check-swarm.mjs` 检查绯蝶十式与自由辅助、双状态门槛、逐目标连击、随机回收、击杀回手和万灯。`check-mirror.mjs` 检查镜华 8 张牌与生成牌、复现、引爆、返伤、跨武器换牌和读档。`check-lotus.mjs` 检查红莲 8 张牌的结算与预览、种子排热、过热拦截、临时牌和旧档迁移。`check-katana-spirit.mjs` 检查太刀共通气刃、三系刃阶增益、换武与读档。`check-expansion.mjs` 检查胧月、红莲、镜华、日影、月影和绯蝶共通效果及其他 18 个流派的连携、混搭、159 把武器、251 种熟练度奖励、9 种化身和 180 张专属牌。`npm test` 中的 `check-phases.mjs` 覆盖 127 种敌人的 381 个转阶、蓄力伤害、破盾溢出、反击、跨线追击及直接击杀。测试用 Node.js 24 或更新版本检查地图连通性、墙壁、台阶、模型坐标与权重、头身比例、平地及阶梯接触、双手握柄、攻击取景、贴图清单、卡牌结算、装备、存档、跨区归返、全部首领模型与姿势、立绘校验值以及演武场全部 218 张卡的演出和存档隔离。发布副本清空了含编辑者联系方式的 `changeLog`。旁边有原版工程时，会核对内容数据、地图和上述站点改动以外的脚本。`dist/sculta.json` 存放已生成的硬表面部件。只有重建这些部件才需要安装 `package.json` 中的 [Sculta](https://github.com/wrong-nebula/sculta) 并运行 `npm run model`。未使用 Blender。
+
+## 许可
+
+本项目自有内容采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，另有许可说明的内容除外。第三方内容仍按各自条款使用，包括 [Three.js 与字体](dist/vendor/)、[音乐中的第三方采样](dist/music/credits.txt)，以及[从原项目复用的美术素材](artwork.json)中不属于本项目的部分。

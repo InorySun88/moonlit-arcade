@@ -69,6 +69,7 @@ export function regalia(grip,offhand,scene){
     const mesh=new T.Mesh(join(list),m)
     mesh.layers.enable(2);root.add(mesh)
   }
+  parts.clear() // Only the joined meshes belong to the live rig.
   const scabbard=new T.Group()
   root.add(scabbard)
   // The mouth follows the off hand while the blade slides into the lacquered case.

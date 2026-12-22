@@ -17,7 +17,7 @@ import {createYinling,portraitMaps,reflectionBounds} from './yinling.js'
 import {votiveAt,framePrayer,prayerLight} from './votive.js'
 import {buildMap,span} from './area.js'
 import {towerSite} from './avenue-plan.js'
-import {birth,wallViews,wallDirections,wallLookout,wallAim,wallTarget,fujinoPost} from './outer-wall-plan.js'
+import {birth,wallViews,wallDirections,wallLookout,wallAim,wallTarget,fujinoPost,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {chapelWalk} from './cellar-floor.js'
 import {rise} from './tower.js'
 import {regions} from './regions.js'
@@ -1181,7 +1181,12 @@ async function boot(){
     function go(area,pos,facing,name){
       const visit=chart.open&&preview()
       const walking=chart.open&&(map.chapel||area.chapel?'礼拜堂':map.vintage||area.vintage?'北窖':'')
-      const reason=visit?'':trip.travelReason(area.area.id,pos)||(walking?walking+'请沿路标步行或从相连的门通过':'')
+      // A tour launched from a campaign may not jump behind its tide seal. The
+      // title's non-saving model viewer remains independent of campaign progress.
+      const activeTour=visit&&view==='walk'&&!tour?.title&&trip.active
+      const lock=activeTour?trip.depthReason(area.area.id,area.at(pos.x,pos.z,pos.y)):''
+      const why=visit?lock:trip.travelReason(area.area.id,pos)||(walking?walking+'请沿路标步行或从相连的门通过':'')
+      const reason=why===depthLock?txt(depthLockEn,depthLock):why
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
         if(area===map&&(map.area.id<=1||map.survey)&&view==='walk'&&t&&!t.tower){
@@ -1231,8 +1236,9 @@ async function boot(){
         aim=area.survey.views[zone.id]?.[0]??0
       }
       if(!cell&&area.curtain){
-        cell=area.curtain.devices.find(g=>g.trigger.id===zone.id)?.trigger
-        if(cell)aim=zone.id===534?-PI/2:0
+        const device=area.curtain.devices.find(g=>g.trigger.id===zone.id)
+        cell=device?.trigger
+        if(cell)aim=device===area.curtain.depthSeal?Math.atan2(device.back.x-cell.x,cell.z-device.back.z):zone.id===534?-PI/2:0
         else if(!preview()&&zone.caches)cell=zone.caches.find(trip.unopened)
         else if(zone.type==='休息')aim=-PI/2
       }
@@ -1423,6 +1429,8 @@ async function boot(){
         let target,best=Infinity
         for(const [c,route] of wallDirections(map,t)){
           if(c!==(c.zone.shrine||c.zone.cells[0])||!['入口','休息'].includes(c.zone.type))continue
+          // Reverse routes include the one-way escape FROM the depths.
+          if(map.curtain&&trip.depthReason(0,c))continue
           const d=route.metres??route.steps
           if(d<best){target=c;best=d}
         }

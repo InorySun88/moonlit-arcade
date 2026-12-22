@@ -180,8 +180,10 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     }
   }
   const curtain=!region?installCurtain(zones,walls,block,additions.flatMap(a=>a.shortcuts),arches):null
+  // The western wing has walks above and below ground. Only its B1 rooms sit behind the seal.
+  if(curtain)for(const [id,,,,,,,,,level] of west.rooms)if(level<0)zones.get(id).barracksDepth=true
   index()
-  function clear(x,z,r,eye=0,y){
+  function clear(x,z,r,eye=0,y,from){
     if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36))return false
     if(deckHeight(x,z,y)!==undefined){
       for(const [a,b] of dirs){
@@ -193,14 +195,19 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     for(const b of bins.get(key(Math.floor(x/span),Math.floor(z/span)))||[]){
       if(eye>b.top||b.gate?.open||b.layer!=null&&abs((y??0)-b.layer)>rise+.01)continue
       const dx=max(0,abs(x-b.x)-b.rx),dz=max(0,abs(z-b.z)-b.rz)
-      if(dx*dx+dz*dz<r*r)return false
+      if(dx*dx+dz*dz<r*r){
+        // The tide ward resists inward motion only. A pre-ward save can stand in
+        // its aperture and walk back out. Raycasts and the atlas still see a barrier.
+        const n=b.gate?.outward
+        if(!n||!from||(x-from.x)*n.x+(z-from.z)*n.z<0)return false
+      }
     }
     return true
   }
   function walk(pos,dx,dz,r=.29,blocked){
     const count=max(1,Math.ceil(Math.hypot(dx,dz)/.12))
     function valid(x,z){
-      return at(x,z,pos.y)&&clear(x,z,r,0,pos.y)&&abs(floor(x,z,false,pos.y)-pos.y)<.165&&!blocked?.(x,z,pos)
+      return at(x,z,pos.y)&&clear(x,z,r,0,pos.y,pos)&&abs(floor(x,z,false,pos.y)-pos.y)<.165&&!blocked?.(x,z,pos)
     }
     for(let i=0;i<count;i++){
       if(valid(pos.x+dx/count,pos.z))pos.x+=dx/count

@@ -181,6 +181,7 @@ function campaign(seed,kind,route){
     // the next walk. Use the same walkable edges as the player's compass.
     const targets=new Set(w.seals.filter(g=>!g.open).map(g=>g.trigger))
     for(const [id,z] of j.map.zones){
+      if(z.barracksDepth&&!w.depthSeal.open)continue // these B1 chests belong to a later return
       const r=j.room(id)
       if(r.type!=='宝箱'||r.defaultEvents===false)continue
       const end=G.exploration.endCell(G.exploration.layout(r)),t=z.cells.find(c=>c.cell===end)
@@ -234,6 +235,7 @@ function campaign(seed,kind,route){
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
   const result={seed,kind,route:route%3,win:done,steps,metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
+    deferredDepthChests:[...j.map.zones.values()].filter(z=>z.barracksDepth&&z.type==='宝箱').map(z=>z.id),
     shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,shrines:s.permanent.prayerShrines||[],acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,
     roaming:battles.filter(b=>b.kind==='roaming').length,fixed:battles.filter(b=>b.kind==='fixed').length,
     final:battles.at(-1),fail:done?null:battles.at(-1),battles:[...battles]}

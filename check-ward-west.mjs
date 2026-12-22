@@ -61,6 +61,8 @@ function cross(a,b){
   assert(Math.hypot(pos.x-b.x,pos.z-b.z,pos.y-layout.floor(b.x,b.z,false,b.h))<.001,pair(a.id,b.id))
 }
 layout.curtain.winch.open=layout.curtain.breach.open=true
+// This geometry audit traverses both directions of the entire late-game wing.
+layout.curtain.depthSeal.open=true
 for(const [a,next] of links)for(const b of next)cross(a,b)
 function distances(t){
   const d=new Map([[t,0]])

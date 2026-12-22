@@ -23,6 +23,8 @@ export function wallLookout(zone){
   }
   return {name,en,target:{x,focus,z:z-wallOffset,eye}}
 }
+export const depthLock='潮纹封住了通道，日后再来。'
+export const depthLockEn='A tide seal bars the passage. Return later.'
 export const crossed=1024
 export const birth={x:-4*7.6,y:-8.96,z:-38*7.6,yaw:0}
 
@@ -126,6 +128,7 @@ export function installCurtain(zones,walls,block,shortcuts,arches){
   function barricade(g,a,b){
     const e=arches.find(e=>e.cell.id===a&&e.other.id===b||e.cell.id===b&&e.other.id===a)
     const slab=fixture(e.x,e.z,e.nx?.23:2.26,e.nx?2.26:.23,5.45)
+    slab.layer=e.base
     slab.gate=e.gate=g
     return e
   }
@@ -136,6 +139,11 @@ export function installCurtain(zones,walls,block,shortcuts,arches){
   winch.base=fixture(winch.trigger.x-2.56,winch.trigger.z+2.12,.85,.77,2.66)
   const post=winch.exit.other
   winch.piers=[-3.22,3.22].map(dz=>[-3.19,3.19].map(dx=>fixture(post.x+dx,post.z+dz,.55,.55,5.55)))
+  const depthSeal={name:'潮纹封印',en:'Tide seal',trigger:tile(13)}
+  depthSeal.edge=barricade(depthSeal,13,663)
+  const e=depthSeal.edge
+  depthSeal.back=e.cell===depthSeal.trigger?e.other:e.cell
+  depthSeal.outward={x:Math.sign(depthSeal.trigger.x-depthSeal.back.x),z:Math.sign(depthSeal.trigger.z-depthSeal.back.z)}
   const breach={key:'breach',name:'旧军邮站裂墙',en:'Cracked wall'}
   breach.edge=barricade(breach,637,38)
   breach.trigger=breach.edge.cell
@@ -157,9 +165,9 @@ export function installCurtain(zones,walls,block,shortcuts,arches){
     lock.rear=mirror
     return mirror
   })
-  const devices=[gate,postern,sluice,...seals,...ladders,winch,breach]
+  const devices=[gate,postern,sluice,...seals,...ladders,winch,breach,depthSeal]
   for(const g of devices)g.open=false
-  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,jump,seals,ladders,mirrors,devices,revision:0}
+  return {gate,postern,sluice,outer,royal,clock,tree,cooper,winch,breach,depthSeal,jump,seals,ladders,mirrors,devices,revision:0}
 }
 
 export function postGuards(map,nodes,court){
@@ -208,7 +216,10 @@ export function wallDirections(layout,destination,shortcuts=true){
   for(const {cell:a,other:b,gate} of [...layout.arches,...seals.filter(s=>shortcuts?s.open:s===layout.curtain.clock).map(s=>s.edge)]){
     // The fixed carpet traces the completed main road. Live routes always
     // honour the shutters and the wall, including when inspecting a landmark.
-    if(gate&&!gate.open&&(shortcuts||!layout.curtain))continue
+    if(gate&&!gate.open&&(shortcuts||!layout.curtain)){
+      if(gate.outward)link(gate.trigger,gate.back) // reverse tree: old saves can walk OUT
+      continue
+    }
     link(a,b);link(b,a)
   }
   const ward=layout.curtain||layout.avenuePlan
@@ -236,7 +247,11 @@ export function wallDirections(layout,destination,shortcuts=true){
   return way
 }
 
-export function wallGuide(w,id,locked,gateTalk){
+export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh){
+  if(id===w.depthSeal.trigger.id||id===w.depthSeal.back.id){
+    if(w.depthSeal.open)return txt('The tide seal has faded.','潮纹已褪，通道已开。')
+    return id===w.depthSeal.trigger.id?txt(depthLockEn,depthLock):txt('The seal lets you walk out.','从这一侧可穿过封印，返回密匣。')
+  }
   const ladder=w.ladders.find(g=>g.foot.id===id)
   if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
   const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)

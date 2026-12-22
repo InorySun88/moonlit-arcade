@@ -79,8 +79,14 @@ for(const seed of [14,221,4027]){
     const result=run.interact()
     assert(result.ok)
     assert.deepEqual(result.loot.cards.filter(r=>r.source?.type==='chapter_one_chest').map(r=>r.id),cache.cards)
-    assert.equal(run.prompt(),'')
-    assert.equal(run.interact().ok,false)
+    if(room===13){
+      assert.equal(run.prompt(),'查看潮纹封印') // the only remaining interaction is a read-only clue
+      const before=JSON.stringify([s.souls,s.items,s.gold]);assert(!run.interact().loot)
+      assert.equal(JSON.stringify([s.souls,s.items,s.gold]),before)
+    }else{
+      assert.equal(run.prompt(),'')
+      assert.equal(run.interact().ok,false)
+    }
     receipts.push({room,cell,cards:cache.cards.map(id=>catalog.cards[id].name),gear:result.loot.items.map(g=>g.name)})
   }
   counts.push(Object.fromEntries(['oboro','lotus','mirror'].map(k=>[k,disciplines[k].cards.filter(id=>s.souls.red[id]).length])))

@@ -43,7 +43,7 @@ for(const [i,card] of ['bells_4','falcon_2','clock_6','lastlight_1'].entries()){
 const castle=buildCastle(scene,area,kit,lighting(scene,{}))
 assert(area.zones.size>=510)
 const visited=new Set(),queue=[area.zones.get(0).cells[0]]
-for(const g of [...area.curtain.seals,area.curtain.winch,area.curtain.breach])g.open=true
+for(const g of [...area.curtain.seals,area.curtain.winch,area.curtain.breach,area.curtain.depthSeal])g.open=true
 const edges=area.arches.concat(area.curtain.seals.map(g=>g.edge))
 let routes=0
 while(queue.length){

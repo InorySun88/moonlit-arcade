@@ -196,6 +196,8 @@ for(const id of [0,518]){
     assert(o.instanceMatrix.array[16*i+13]<200,'outdoor spire submitted indoors '+id)
 }
 
+// The following geometry and placement sweep covers the whole late-game map.
+w.depthSeal.open=true
 // Keep the whole axis through each open gateway passable, including ramps.
 for(const {cell,other,nx,nz,x,z} of map.arches){
   for(let k=-38;k<=38;k++){

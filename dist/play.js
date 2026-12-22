@@ -420,7 +420,8 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     const gauge=(name,buff,n,active)=>'<span role="meter" aria-label="'+name+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+n+
       '" style="--value:'+n+'%">'+(active?buff:name)+' '+n+'</span>'
     const shadows=G.combos.hasShadowGauges(b)?'<div class="shadowGauges">'+gauge('日影','日炎',b.sun,b.sun===100&&G.combos.sunlit(b))+gauge('月影','月华',b.moon,b.moon===100&&G.combos.moonlit(b))+'</div>':''
-    const blade=b.arm==='katana'&&!b.summon&&!b.morph?'<div class="shadowGauges bladeGauge"><span role="meter" aria-label="气刃槽" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+(b.bladeGauge||0)+'" style="--value:'+(b.bladeGauge||0)+'%">'+G.combos.spirit.readout(b)+'</span></div>':''
+    const bladeMeter=G.combos.spirit.meter(b)
+    const blade=b.arm==='katana'&&!b.summon&&!b.morph?'<div class="shadowGauges bladeGauge"><span role="meter" aria-label="气刃槽" aria-valuemin="0" aria-valuemax="'+bladeMeter.max+'" aria-valuenow="'+bladeMeter.value+'" style="--value:'+(100*bladeMeter.value/bladeMeter.max)+'%">'+G.combos.spirit.readout(b)+'</span></div>':''
     return '<div class="heatGauge '+level+'" role="meter" aria-label="武器热量" aria-valuemin="0" aria-valuemax="'+range+'" aria-valuenow="'+b.heat+'" '+
       'aria-valuetext="'+b.heat+'%，上限'+cap+'%'+(charge?'，真蓄极限'+(2*cap)+'%':'')+'，已排热'+b.heatUsed+'%，可用'+free+'%">'+
       '<div><span>'+(b.heat>=cap&&limit?'过热':hot?'高热<em> +20%</em>':'热量')+'</span><b>'+b.heat+'%<small> / '+cap+'%</small></b></div>'+
@@ -693,7 +694,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     duel.run(events.events,action)
   }
   function chooseHand(i,c,rect,path=[]){
-    const pick=G.mirror.selection(s,c,path),dialog=$('mirrorChoice')
+    const pick=G.book.chooses(c.move)?G.book.selection(s,c,path):G.mirror.selection(s,c,path),dialog=$('mirrorChoice')
     const sleeve=pick.source?.move?.sleeve
     if(sleeve){
       const p=G.combos.plan(s,c,i,path)
@@ -710,20 +711,20 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     const {offering,school}=pick.source.move
     const dusk=offering&&school==='sleight'||pick.target
     const names=(ids,separator)=>ids.map(id=>handName(G.definition(s,id))).join(separator)
-    $('mirrorTitle').textContent=dusk?'祭暮 · 选择双刀牌':sleeve?'盈袖 · 选择第'+(pick.order.length+1)+'张发动的牌':offering?'祭晨 · 选择双刀牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
-    const tip=dusk?'所选日影或月影牌送墓，额外获得25点月影。':sleeve?'按顺序点选送墓的牌。选完按各牌自己的费用依次发动。':offering?'所选日影或月影牌送墓，额外获得25点日影。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
+    $('mirrorTitle').textContent=pick.book?c.name+' · 选择送墓手牌':dusk?'祭暮 · 选择双刀牌':sleeve?'盈袖 · 选择第'+(pick.order.length+1)+'张发动的牌':offering?'祭晨 · 选择双刀牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
+    const tip=pick.book?'选择一张手牌送入墓地。':dusk?'所选日影或月影牌送墓，额外获得25点月影。':sleeve?'按顺序点选送墓的牌。选完按各牌自己的费用依次发动。':offering?'所选日影或月影牌送墓，额外获得25点日影。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
     dialog.querySelector('p').textContent=sleeve?[tip,'热量 '+pick.heat+'%　日影 '+pick.sun+'　月影 '+pick.moon,
       '抽到　'+(names(pick.drawn,'、')||'无可抽取的牌'),pick.order.length?'顺序　'+names(pick.order,' → '):''].filter(Boolean).join('\n'):tip
     const options=$('mirrorOptions')
     options.innerHTML=pick.options.map((id,n)=>{
       const other=G.definition(s,id),p=!sleeve&&G.combos.plan(s,c,i,[...path,id])
-      const preview=sleeve?pick.target?'送墓 · 月影 +25':
+      const preview=pick.book?'送入墓地':sleeve?pick.target?'送墓 · 月影 +25':
         other.move.counter?'格挡反击全体100%，连锁结束后交回合。':
         other.move.drop?'每击60% · 转槽至月影耗尽，本击每溢出1点日影增伤10%。':
         other.move.sleeve?'将新手牌中的月影牌送墓，抽等量牌，另选发动顺序。':
         description(other).split('③ ').at(-1).split('。').slice(0,2).join('。'):
         p.choosing?'继续选择手牌':p.invalid|| (offering||pick.copy?p.note||category(other.move):cardRule(other)?.label)
-      const pos=sleeve?pick.target?pick.hand.indexOf(id)+1:n+1:s.battle.hand.indexOf(id)+1
+      const pos=pick.book?n+1:sleeve?pick.target?pick.hand.indexOf(id)+1:n+1:s.battle.hand.indexOf(id)+1
       return '<button data-choice="'+n+'" title="'+html(description(other))+'"><img alt="" src="'+face(other,nextForm(s.battle))+'"><span><b>'+pos+' · '+html(handName(other))+
         '</b><small>'+html(preview)+'</small></span></button>'
     }).join('')+(sleeve&&path.length?'<button data-choice="back">撤回上一步</button>':'')
@@ -742,7 +743,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     if(!canLink()||!id)return
     if(G.cardReason(s,i)){explain(i);return}
     const c=G.definition(s,id)
-    if((G.mirror.needs(c.move)||c.move?.sleeve)&&!demo)return chooseHand(i,c,releaseRect)
+    if((G.mirror.needs(c.move)||G.book.chooses(c.move)||c.move?.sleeve)&&!demo)return chooseHand(i,c,releaseRect)
     act({type:'play',index:i},releaseRect)
   }
   const recovery=$('recovery'),track=recovery.querySelector('.coolTrack')
@@ -1128,6 +1129,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     if(trip.actor?.freeOnly)return touch?'左下切换流派 · 轻触看牌 · 再点或上滑出招':'1–'+s.battle.hand.length+' 试招 · 左下切换流派 · Esc 返回场地'
     if(trip.trial)return '热量试战　·　空格结束回合'
     if(trip.actor&&trip.style==='twilight')return '双曙升温 · 点月门获得护盾 · 金篱将护盾转为日影'
+    if(['oboro','lotus'].includes(trip.style))return '自由试招为固定手牌；选「流派试战」体验抽牌、送墓、洗回和追击。'
     if(trip.style==='twilight')return '1–9、0 固定手牌　·　回合结束双槽保留，日炎／月华到期'
     if(trip.style==='sleight')return '1–9、0 固定手牌　·　演示每回合起始热量75%，先排热蓄月；试战从零开始'
     if(trip.style==='swarm')return '1–9、0 或点击手牌　·　演示每回合重置为日炎＋月华；试战不会自动刷新'

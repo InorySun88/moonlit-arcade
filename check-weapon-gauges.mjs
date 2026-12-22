@@ -108,13 +108,13 @@ for(const mode of modes){
 for(const mode of modes){
   const storage=store(),j=journey(mode,storage);j.begin();unlock(j)
   const s=j.state,b=start(s,'katana')
-  for(let n=0;n<6&&b.bladeGauge<100;n++)castId(s,'katana_basic')
-  assert.equal(b.bladeGauge,100)
+  for(let n=0;n<6&&b.bookGauge<100;n++)castId(s,'katana_basic')
+  assert.equal(b.bookGauge,100)
   castId(s,'katana_retreat')
   castId(s,'katana_basic')
-  const snapshot=x=>[x.arm,x.bladeRank,x.bladeGauge,x.bladeCap,x.heat,x.heatUsed,x.heatCap]
+  const snapshot=x=>[x.arm,x.bookRank,x.bookGauge,x.bladeCap,x.heat,x.heatUsed,x.heatCap]
   const active=snapshot(b)
-  assert.deepEqual(active.slice(0,4),['katana',1,25,100])
+  assert.deepEqual(active.slice(0,4),['katana',1,50,100])
   const before=JSON.stringify(b)
   assert(!A.swap(s,{link:{family:'katana'}},{}).ok)
   assert.equal(JSON.stringify(b),before)
@@ -126,7 +126,7 @@ for(const mode of modes){
   assert.deepEqual(snapshot(loaded.state.battle),['greatsword',0,0,100,active[4],active[5],active[6]+100])
   loaded.save()
   const key=saveSlot(mode),old=JSON.parse(storage.getItem(key))
-  old.state.battle.bladeRank=3;old.state.battle.bladeGauge=100
+  old.state.battle.bookRank=3;old.state.battle.bookGauge=100
   storage.setItem(key,JSON.stringify(old))
   const restored=journey(mode,storage);assert(restored.saved&&!restored.blocked)
   assert.deepEqual(snapshot(restored.state.battle),snapshot(loaded.state.battle))

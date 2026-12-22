@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict'
+
+export function checkBook({G,battle,play,index,verifyPiles}){
+  const A=G.arsenal,cards=G.getContent().cards
+  const moon=key=>'katana_'+key,lotus=key=>'katana_lotus_'+key
+  const setup=(style,names,qty=1)=>{
+    const s=battle(style,913721,qty),b=s.battle
+    b.sparring='infinite';s.crit=0
+    b.draw.push(...b.hand.splice(0))
+    for(const id of names)assert(A.seek(s,c=>c.origin===id),id)
+    return {s,b}
+  }
+  const evt=(b,id)=>b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id&&e.source==='player')
+  const take=(s,uid,choice)=>{const r=G.playCard(s,s.battle.hand.indexOf(uid),choice);assert(r.ok,r.reason);return r}
+  const place=(s,where,id)=>{const b=s.battle
+    assert(A.seek(s,d=>d.origin===id,{recover:true,excluded:true}),id)
+    const uid=b.hand.pop();b[where].push(uid);return uid
+  }
+  // Preview the five consecutive forms, including real minimum fee and hit count.
+  {
+    const {s,b}=setup('oboro',[moon('basic')]);const uid=b.hand[0],d=G.definition(s,uid)
+    for(const [i,rate] of [12,6,3,3,3,12].entries()){
+      b.formIndex=i%5;const p=G.combos.plan(s,d,0)
+      assert.deepEqual([p.price.amount,p.base,p.hits],[rate,i%5===4?70:78,i%5===4?3:1])
+    }
+  }
+  // An unrelated +40 cap and all same-turn Mirror openings survive book-tier replacement.
+  {
+    const {s,b}=setup('oboro',[]);b.heatCap=140
+    const spirit=G.combos.spirit,d=cards[moon('retreat')],mirror=cards[moon('mirror_keep')]
+    const open=(d,book)=>{if(book)b.bookGauge=spirit.cap(b);else b.bladeGauge=100
+      const q=spirit.quote(s,d,{mode:'vent'});assert(q.open);spirit.applyQuote(s,{blade:q},{card:d,source:'player',damage:0})}
+    open(d,true);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap],[1,240,100])
+    open(mirror,false);assert.deepEqual([b.bladeRank,b.heatCap,b.bookBladeCap],[1,340,100])
+    open(d,true);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap],[2,390,150])
+    open(d,true);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap],[3,440,200])
+    open(d,true);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap,b.refined],[3,440,200,4])
+    assert(G.endTurn(s).ok);assert.deepEqual([b.bookRank,b.bookBladeCap,b.refined],[3,0,0])
+    const ordinary=b.heatCap;open(d,true);assert.deepEqual([b.heatCap,b.bookBladeCap],[ordinary+200,200])
+  }
+  // Air/ground profiles and actual send→draw; conserve every physical card.
+  for(const air of [false,true]){
+    const {s,b}=setup('oboro',[moon('combo'),moon('basic')])
+    const [u,v]=b.hand;b.enemies[0].airborne=air
+    const before=JSON.stringify(s),p=G.combos.plan(s,G.definition(s,u),0,[v])
+    assert.equal(JSON.stringify(s),before)
+    assert.deepEqual([p.base,p.hits],[air?30:50,air?5:2])
+    take(s,u,[v]);assert.equal(evt(b,moon('combo')).length,p.hits)
+    assert(b.discard.includes(v));assert(b.spent.includes(v))
+    assert.equal(b.bookGauge,air?60:25);assert.equal(b.bladeGauge,0);verifyPiles(s)
+  }
+  for(const air of [false,true]){
+    const {s,b}=setup('oboro',[moon('thunder')])
+    b.enemies[0].airborne=air
+    const held=b.hand[0]
+    place(s,'discard',moon('thunder'));place(s,'excluded',moon('thunder'))
+    take(s,held)
+    const hits=evt(b,moon('thunder'))
+    assert.equal(hits.length,air?3:1);assert.equal(b.heat,15)
+    assert.equal(new Set(hits.map(h=>h.skillId)).size,hits.length)
+    if(air)assert(hits.slice(1).every(h=>b.excluded.includes(h.skillId)))
+    verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('oboro',[moon('leap'),moon('thunder'),moon('thunder')])
+    b.heat=20;take(s,b.hand[0]);assert(b.enemies[0].airborne)
+    assert.equal(evt(b,moon('thunder')).length,3)
+    assert.equal(b.heat,39);assert.equal(b.bookGauge,100);verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('oboro',[moon('leap')])
+    const uid=place(s,'discard',moon('basic'));b.enemies[0].airborne=true;b.heat=20
+    take(s,b.hand[0]);assert(evt(b,moon('basic')).some(e=>e.skillId===uid))
+    assert.equal(b.heat,51);assert(b.discard.includes(uid));verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('oboro',[moon('swallow')],2);b.heat=65;b.oboroStacks=9
+    b.enemies[0].kind='boss';b.enemies[1].kind='normal'
+    take(s,b.hand[0]);const h=evt(b,moon('swallow'))
+    assert.deepEqual(h.map(x=>x.hit),[1,1,2,2,3,3]);assert.equal(b.oboroStacks,0)
+    assert.deepEqual(h.slice(0,2).map(x=>x.bookMaxHp),[5000,10000]);assert(!h.some(x=>x.slam))
+  }
+  {
+    const {s,b}=setup('oboro',[moon('retreat'),moon('basic')]);b.heat=35;b.bookEvades=3
+    take(s,b.hand[0],[b.hand[1]]);assert.equal(b.bookEvades,3)
+    const e=b.enemies[0];for(let i=0;i<3;i++)assert(G.book.guard(s,e.instanceId))
+    assert(!G.book.guard(s,e.instanceId));verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('oboro',[moon('zanshin')]);b.heat=10
+    const u=b.hand[0],before=JSON.stringify(s),sel=G.book.selection(s,G.definition(s,u))
+    assert.equal(JSON.stringify(s),before);assert.equal(sel.options.length,2)
+    take(s,u,[sel.options[1]]);assert(b.discard.includes(sel.options[1]))
+    assert(!Object.values(b.cardData).some(c=>c.temporary));verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('oboro',[moon('sheathe')])
+    const i=place(s,'discard',moon('isshin')),j=place(s,'discard',moon('basic'))
+    b.heat=20;const hp=s.hp
+    take(s,b.hand[0]);assert.equal(b.turn,2);assert.equal(s.hp,hp)
+    assert(!b.discard.includes(i)&&!b.discard.includes(j))
+    assert(b.events.some(e=>e.bookTrigger==='归刃'&&e.instanceId===i))
+    assert(!b.events.some(e=>e.type==='card-start'&&e.forced));verifyPiles(s)
+  }
+  // Real UID/zone/source gates. Calling a reaction cannot be confused with playing
+  // a card (normal play settlement is tested separately).
+  function sendCase(target,from,source){
+    const {s,b}=setup('lotus',[])
+    const u=place(s,'discard',lotus(target)),d={...cards[source],id:'source_uid',origin:source}
+    G.book.onSent(s,u,from,d,{card:d,source:'player',damage:0})
+    return {s,b,u,h:evt(b,lotus(target))}
+  }
+  {
+    const {s,b,u}=sendCase('spark','draw',lotus('rain'))
+    assert(b.hand.includes(u));assert.equal(b.block,0);verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('lotus',[lotus('spark')]);const base=b.events.length
+    take(s,b.hand[0]);const ev=b.events.slice(base)
+    assert(ev.some(e=>e.type==='book-send'&&e.from==='draw'&&e.source===lotus('spark')))
+    assert(evt(b,lotus('spark')).some(h=>h.raw===s.atk*1.28))
+    assert(!b.enemies[0].lotusSeeds);verifyPiles(s)
+  }
+  for(const k of ['rain','graft']){
+    const {s,b}=setup('lotus',[lotus(k)],2)
+    const uid=b.hand[0];take(s,uid)
+    assert.equal(evt(b,lotus(k)).length,k==='rain'?2:1)
+    assert(!b.events.some(e=>e.bookTrigger));verifyPiles(s)
+    const a=sendCase(k,'draw',moon('combo'))
+    assert.equal(a.h.length,1);assert.equal(a.b.bookGauge,40)
+    const red=sendCase(k,'draw',lotus('spark'))
+    assert(red.b.events.some(e=>e.bookTrigger==='送墓'))
+    if(k==='rain'){
+      const sent=red.b.events.filter(e=>e.type==='book-send'&&e.source===lotus('rain'))
+      assert(sent.length>=3);assert(red.h.length>=4)
+    }else assert(red.b.hand.length>=1)
+    verifyPiles(red.s)
+  }
+  for(const from of ['hand','draw']){
+    const a=sendCase('pluck',from,lotus('blaze'))
+    assert.equal(a.h.length,from==='hand'?1:0)
+    assert.equal(a.b.hand.length,from==='hand'?1:0);verifyPiles(a.s)
+  }
+  for(const [from,src,yes] of [['hand',lotus('blaze'),true],['draw',lotus('blaze'),false],['hand',moon('retreat'),false]]){
+    const a=sendCase('crown',from,src)
+    assert.equal(a.h.length,+yes);assert.equal(a.b.heat,yes?100:0)
+    assert.equal(a.b.lotusAttack||0,yes?5:0);verifyPiles(a.s)
+  }
+  {
+    const {s,b}=setup('lotus',[lotus('blaze'),lotus('crown'),lotus('pluck'),lotus('spark')],2)
+    const u=b.hand[0];assert.match(G.cardReason(s,1),/焚苑/)
+    const p=G.combos.plan(s,G.definition(s,u),0);assert(Math.abs(p.base-225*(1+.35*3))<.001)
+    take(s,u);const send=b.events.filter(e=>e.type==='book-send'&&e.source===lotus('blaze'))
+    assert.equal(send.length,3);assert.equal(evt(b,lotus('blaze')).length,2)
+    assert.equal(evt(b,lotus('crown')).length,1);assert(b.lotusAttack>0&&b.lotusAttack<=200)
+    assert.equal(b.heat,100);verifyPiles(s)
+  }
+  for(const free of [0,14,15,29,30,45]){
+    const {s,b}=setup('lotus',[lotus('link')]);b.heat=free
+    for(const k of ['spark','rain','graft'])place(s,'discard',lotus(k))
+    const u=b.hand[0];if(free<15){assert.match(G.cardReason(s,0),/排热/);continue}
+    take(s,u);const n=Math.floor(free/15)
+    assert.deepEqual([b.heatUsed,evt(b,lotus('link')).length],[15*n,n]);verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('lotus',[lotus('veil')]);b.heat=15;b.bookGauge=0;s.hp=1
+    for(const k of ['spark','rain','graft'])place(s,'discard',lotus(k))
+    const u=b.hand[0];take(s,u)
+    assert.equal(b.bookGauge,5,'activation grants 25: two returns paid, third cannot')
+    assert.equal(s.hp,1+2*Math.round(G.actorAtk(s)*.3));verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('lotus',[lotus('link')]);b.bookGauge=100;b.heat=45
+    for(const k of ['spark','rain','graft'])place(s,'discard',lotus(k))
+    const uid=b.hand[0],p=G.combos.plan(s,G.definition(s,uid),0)
+    assert(p.blade.open);assert.equal(p.hits,1);take(s,uid)
+    assert.deepEqual([b.bookRank,b.bookGauge,b.heat,b.heatUsed,b.refined],[1,25,0,0,1])
+    assert.equal(evt(b,lotus('link')).length,1,'the very first paid return opens; no free second or third')
+    verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('lotus',[]),src={...cards[lotus('blaze')],id:'test_blossom',origin:lotus('blaze')}
+    const uid=place(s,'discard',lotus('crown'));b.lotusAttack=195
+    place(s,'discard',lotus('rain'))
+    G.book.onSent(s,uid,'hand',src,{source:'player',card:src,damage:0})
+    const e=b.events.findLast(e=>e.type==='book-crown');assert.deepEqual([e.returned,e.before,e.after,b.lotusAttack],[2,195,200,200])
+    assert(G.endTurn(s).ok);assert.equal(b.lotusAttack,0);verifyPiles(s)
+  }
+  {
+    const {s,b}=setup('lotus',[]),uid=place(s,'discard',lotus('crown')),src={...cards[lotus('blaze')],id:'test_blaze',origin:lotus('blaze')}
+    const ctx={source:'player',card:src,damage:0};b.heat=b.heatCap
+    const fake={...src,origin:moon('mirror_copy'),schoolId:'mirror'};G.book.onSent(s,uid,'hand',fake,ctx)
+    assert(!b.lotusAttack&&b.discard.includes(uid),'physical 照影 is not a named 焚苑')
+    G.book.onSent(s,uid,'hand',src,ctx);assert.deepEqual([b.bookGauge,b.lotusAttack,evt(b,lotus('crown')).length],[25,5,0])
+    assert(b.events.some(e=>e.type==='book-cost-blocked'))
+    const u=place(s,'discard',lotus('graft')),guard={source:'player',card:src,damage:0,bookChain:{seen:new Set(),count:64,guarded:false}}
+    G.book.onSent(s,u,'draw',src,guard);G.book.onSent(s,u,'draw',src,guard)
+    assert.equal(b.events.filter(e=>e.type==='book-chain-limit').length,1);assert.equal(guard.damage,0);verifyPiles(s)
+  }
+  for(const [g,stack,evades,counters] of [[0,2,4,0],[1,2,4,2],[25,0,4,0]]){
+    const {s,b}=setup('oboro',[]);b.bookGauge=g;b.refined=stack
+    const d=cards[moon('isshin')];b.isshin={book:true,card:d,mult:2.35}
+    for(let n=0;n<4;n++)assert(G.book.guard(s,b.enemies[0].instanceId))
+    assert.equal(b.events.filter(e=>e.type==='evade').length,evades)
+    assert.equal(evt(b,moon('isshin')).length,counters)
+    assert.equal(b.bookGauge,g);assert.equal(b.refined,stack-counters)
+  }
+  {
+    const {s,b}=setup('mirror',[]);const add=id=>{G.effect(s,{op:'generate',id});return b.hand.at(-1)}
+    const u=add(moon('mirror_copy')),src=add(lotus('blaze')),crown=add(lotus('crown'));add(lotus('graft'))
+    const plan=G.combos.plan(s,G.definition(s,u),0,[src])
+    assert(Math.abs(plan.base-225*(1+.35*2))<.001,'copied 焚苑 pays its own choice first, then counts actual other hand cards')
+    take(s,u,[src]);assert(!b.events.some(e=>e.type==='book-crown'),'a 镜华 face is not a physical 焚苑')
+    assert.equal(b.lotusAttack||0,0);verifyPiles(s)
+  }
+  for(const source of ['oboro','mirror']){
+    const s=battle('katana'),b=s.battle;const order=JSON.stringify([b.hand,b.draw,b.discard,b.excluded,b.piles]);const rng=s.rng
+    delete b.bookVersion;b.bladeRank=2;b.bladeGauge=75;b.lastStyle=source
+    const migrated=G.migrate(JSON.parse(JSON.stringify(s))),x=migrated.battle
+    assert(x.bookDeck&&x.mirrorDeck);assert.deepEqual([x.bookRank,x.bookGauge,x.bladeRank,x.bladeGauge],source==='oboro'?[2,75,0,0]:[0,0,2,75])
+    assert.equal(JSON.stringify([x.hand,x.draw,x.discard,x.excluded,x.piles]),order);assert.equal(migrated.rng,rng)
+    const repeat=G.migrate(JSON.parse(JSON.stringify(migrated))).battle
+    assert.deepEqual([repeat.bookGauge,repeat.bladeGauge],[x.bookGauge,x.bladeGauge])
+  }
+  console.log('Book techniques: 9 Oboro + 8 Lotus, real physical sources, costs, conditional grave activations, targeting and per-segment reactions passed.')
+}

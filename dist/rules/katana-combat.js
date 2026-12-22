@@ -130,6 +130,7 @@ function onDamage(s,e,ctx,event){
 function endStance(s){
   const b=s.battle,stance=b.isshin
   if(!stance)return
+  if(stance.book){stance.firstAction=false;return}
   b.isshin=null
   // A non-attack releases the timeline. 薄翼 still guards the next attack.
   if(!stance.reacted&&stance.card.move.metric==='dodge')b.wingGuard=stance
@@ -139,16 +140,28 @@ function enemyAction(s,fn){
   try{return fn()}finally{endStance(s)}
 }
 const physical=element=>!element||element==='physical'
+// An earned legacy guard can stop an entire attack. Random evasion is not
+// eligible for charged attacks, and Book 一闪 handles segments separately.
+function wholeGuard(b,element){
+  if(b.isshin&&!b.isshin.book)return 'isshin'
+  if(b.summon)return ''
+  if(b.wingGuard)return 'wingGuard'
+  if(b.physicalBlocks&&physical(element))return 'physicalBlocks'
+  if(b.phantomEvades>0)return 'phantomEvades'
+  return b.evades>0?'evades':''
+}
 function enemyAttack(s,source,hit,element){
   const b=s.battle
+  let st=b.isshin?.book?null:b.isshin
   if(!b.summon&&b.wingGuard){
-    b.isshin??=b.wingGuard
+    st??=b.wingGuard
+    // A carried legacy stance can react without replacing a live Book stance.
+    b.isshin??=st
     delete b.wingGuard
     // A delayed counter can interrupt cooling partway through a heat point.
     b.heat=Math.ceil(b.heat)
     b.heatUsed=Math.min(b.heatUsed,b.heat)
   }
-  const st=b.isshin
   if(!st&&!b.summon&&b.physicalBlocks&&physical(element)){
     b.physicalBlocks--
     b.events.push({type:'parry',target:'player',turn:b.turn,source,physical:true})
@@ -179,6 +192,6 @@ function enemyAttack(s,source,hit,element){
   return true
 }
 function launchZenith(e){return e.zenithVulnerability=(e.zenithVulnerability||0)+10}
-G.katana={launchZenith,origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,physical}
+G.katana={launchZenith,origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,wholeGuard,physical}
 return G
 })

@@ -13,7 +13,7 @@ const limit=(s,id)=>Math.min(s.souls.red[id]||0,G.deckRules.deckCopyLimit(cards[
 const same=(a,b)=>a.join()===b.join()
 const role=c=>c.mantle?'魂卡':c.link?'换武':c.move?category(c.move):'旧藏'
 const starter=A.starter
-const vents=c=>usesHeat(c.move)||c.move?.school==='lotus'
+const vents=c=>usesHeat(c.move)||c.move?.school==='lotus'&&!c.move.book
 
 // Only the explicit save action writes a loadout. History belongs to this weapon.
 export function deckDraft(s,family){

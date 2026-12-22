@@ -210,6 +210,7 @@ function begin(s,d,ctx,p){
     put(s,id,'discard')
     b.spent.push(id)
     delete b.dawnFees[id]
+    G.book?.onSent(s,id,'hand',d,ctx)
     note(b,d.move?.copy?'mirror-discard':'sun-discard',{target:id,name:G.definition(s,id).name})
   }
   if(!copies(b).length&&!b.phantomEvades&&d.move?.school!=='mirror'&&!b.enemies.some(e=>e.reflectionOf))return

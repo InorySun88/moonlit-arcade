@@ -1,7 +1,7 @@
 import {G,cards,disciplines,seedLimit} from './katana-schools.js'
 
-export const ignition=cards[disciplines.lotus.hero].move.ignition
-export const venting=(b,d)=>!!(d?.move?.school==='lotus'&&d.move.power&&(b?.enemies?.[b.enemyIndex]?.lotusSeeds||0)>=3&&
+export const ignition=30 // legacy unresolved casts in old battle snapshots
+export const venting=(b,d)=>!!(d?.move?.school==='lotus'&&!d.move.book&&d.move.power&&(b?.enemies?.[b.enemyIndex]?.lotusSeeds||0)>=3&&
   (b.bladeVent||b.heat-b.heatUsed>=d.move.heat||b.heat>=b.heatCap))
 const seeds=e=>e.lotusSeeds||0
 const sow=(e,n)=>Math.min(seedLimit,seeds(e)+n)

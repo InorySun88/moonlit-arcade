@@ -4,6 +4,7 @@ import {cues} from './dist/duel.js'
 import {relicArt} from './dist/relic-art.js'
 import {sigils} from './dist/sigils.js'
 import {emblems,benefit} from './dist/rules/resonance.js'
+import {common as bookCommon} from './dist/rules/katana-book-data.js'
 import fs from 'node:fs'
 
 export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule}){
@@ -31,7 +32,7 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
           // Every native card must print both actual rules, not just three decorative bullets.
           const lines=d.desc.split('\n')
           assert.deepEqual(lines.map(l=>l[0]),['①','②','③'],id)
-          assert(lines[0].includes(G.combos.spirit.commonRule),id+' common card text')
+          assert.equal(lines[0],'① '+(k==='mirror'?G.combos.spirit.commonRule:bookCommon),id+' common card text')
           assert(lines[1].includes(G.combos.spirit.schoolRule[k]),id+' school card text')
           assert(lines[2].length>5,id+' technique text')
           continue
@@ -73,11 +74,11 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   assert(!bridge.battle.events.findLast(e=>e.type==='school-combo').rank)
   verifyPiles(bridge)
   const healed=battle('lotus',121),hb=healed.battle
-  hb.heat=60;hb.enemies[0].lotusSeeds=1;healed.hp-=25
-  play(healed,'katana_lotus_spark')
-  assert.equal(hb.enemies[0].lotusSeeds,3,'the second physical card now uses its seed-funded vent and heal')
-  const from=hb.events.length
-  play(healed,'katana_lotus_spark')
+  // A low-life white-blade hit now heals through Blood Stance, not removed seed counters.
+  hb.bookRank=1;healed.hp=Math.floor(healed.maxhp*.3)
+  const from=hb.events.length,prior=healed.hp
+  play(healed,'katana_lotus_graft')
+  assert(healed.hp>prior,'white Blood Stance must lifesteal on a real attack')
   const strike=cues(hb.events.slice(from),{type:'play'},false).find(c=>c.kind==='strike')
   assert.deepEqual(strike.hits.map(h=>[h.type,h.step]),[['damage',0],['heal',0]])
   const profiles=Object.values(G.forms.byBoss)
@@ -104,7 +105,17 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       s.souls.red[f.id]=1
       s.loadouts[f.family].push(f.id)
     })
-    for(let t=0;t<15&&!live.battle.morph;t++){
+    if(f.family==='katana'){
+      // Keep the soul card in hand when 胧步 asks for a discard. Every play still
+      // uses an actual, payable hand card from the original zero-heat fixture.
+      const sequence=['katana_lotus_pluck','katana_retreat','katana_mirror_reflect','katana_lotus_rain','katana_mirror_thousand','katana_lotus_veil',f.id]
+      for(const id of sequence){
+        const hand=live.battle.hand,i=hand.findIndex(uid=>G.definition(live,uid).origin===id)
+        const away=id==='katana_retreat'&&hand.find(uid=>G.definition(live,uid).origin==='link_random_cold')
+        if(id==='katana_retreat')assert(away)
+        assert(i>=0&&G.playCard(live,i,away?[away]:undefined).ok,id)
+      }
+    }else for(let t=0;t<15&&!live.battle.morph;t++){
       const i=G.combos.hint(live)
       assert(i>=0&&G.playCard(live,i).ok,f.lord)
     }

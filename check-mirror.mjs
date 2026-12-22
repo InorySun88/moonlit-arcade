@@ -203,11 +203,18 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
       G.effect(s,{op:'generate',id})
       return b.hand.at(-1)
     }
+    if(['sheathe','link'].includes(d.move?.book)){
+      const target=give(d.move.book==='sheathe'?'katana_isshin':'katana_lotus_graft')
+      b.hand.splice(b.hand.indexOf(target),1);b.discard.push(target);b.spent.push(target)
+    }
     const uid=give(viaCopy?copy:id),path=viaCopy?[give(id)]:[]
+    if(d.move?.book==='crown'&&!viaCopy){assert.match(G.cardReason(s,b.hand.indexOf(uid)),/焚苑/);verifyPiles(s);continue}
     const other=give(d.move?.offering?'arts_twilight_8':reflect)
     if(G.mirror.needs(d.move))path.push(other)
     const cast=use(uid,...path)
-    if(viaCopy)assert.equal(b.heat,100,id)
+    if(viaCopy&&d.move?.book==='crown')assert(cast.p.fizzle&&!cast.hits.length,'照影 is not 焚苑 and cannot activate 天华')
+    if(viaCopy&&['sheathe','isshin'].includes(d.move?.book))assert.deepEqual([cast.p.heat,b.turn,b.heat],[100,2,0],'照影 pays its own heat before the valid 归刃 / 一闪 sequence ends the turn')
+    else if(viaCopy)assert.equal(b.heat,100,id)
     verifyPiles(s)
     assert(!cast.events.some(e=>e.type==='mirror-repeat'),id)
     assert.equal(b.bladeGauge||0,b.arm==='katana'?b.bladeGauge||0:0)

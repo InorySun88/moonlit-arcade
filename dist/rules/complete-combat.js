@@ -65,7 +65,7 @@ function definition(s,id){
 function actorHP(s){return s.battle?.summon?s.battle.summon.hp:s.hp;}
 function setActorHP(s,hp){if(s.battle?.summon)s.battle.summon.hp=hp;else s.hp=s.battle?.sparring?Math.max(1,hp):hp;}
 function actorMax(s){return s.battle?.summon?s.battle.summon.maxhp:s.maxhp;}
-function actorAtk(s){const b=s.battle;return b?.summon?.atk??Math.round(s.atk*(b?.morph?1.25:1)*(1+((b?.obsidian||0)+(G.combos?.sunAttack(b)||0))/100));}
+function actorAtk(s){const b=s.battle;return b?.summon?.atk??Math.round(s.atk*(b?.morph?1.25:1)*(1+((b?.obsidian||0)+(b?.lotusAttack||0)+(G.combos?.sunAttack(b)||0))/100));}
 // A cost never counts as taking damage. Quote it before committing either resource.
 function lifePayment(s,amount,clone){
  const shield=Math.min((clone||s.battle).block,amount),hp=amount-shield;
@@ -211,7 +211,7 @@ function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(
   return true;
  }
  else if(e.op==='search'||e.op==='recover'){for(let n=0;n<amount;n++){if(e.op==='search'&&!b.draw.length&&b.discard.length)effect(s,{op:'shuffle_discard'});const zone=e.op==='search'?b.draw:b.discard;const at=zone.findIndex(id=>(!e.id||definition(s,id)?.origin===e.id||id===e.id)&&(!e.weapon||effectiveTypes(s,definition(s,id)).includes(e.weapon)));if(at<0)break;const id=zone.splice(at,1)[0];b.hand.push(id);(b.cardAcquisition??={})[id]='search';}}
- else if(e.op==='discard'){const chosen=b.hand.splice(e.index||0,amount);for(const id of chosen){G.mirror.put(s,id,'discard');trigger(s,'discard',{card:definition(s,id)});}}
+ else if(e.op==='discard'){const chosen=b.hand.splice(e.index||0,amount);for(const id of chosen){G.mirror.put(s,id,'discard');G.book?.onSent(s,id,'hand',ctx.card,ctx);trigger(s,'discard',{card:definition(s,id)});}}
  else if(e.op==='shuffle_discard'){if(b.arm&&!b.summon){if(G.arsenal.recycle(s))trigger(s,'shuffle',{});}else{b.draw=I.shuffle(s,[...b.draw,...b.discard]);b.discard=[];trigger(s,'shuffle',{});}}
  else if(e.op==='hand_to_deck'){
   const keep=id=>G.mirror.held(b,id);
@@ -329,7 +329,7 @@ function crossings(e,cfg,oldHp,hp){
 }
 H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=0)return 0;const e=enemy(s),d=monster(s,e);const fixed=ctx.fixed!=null;const evade=!fixed&&e.states.find(st=>st.id==='evasion'&&st.remaining>0);if(evade&&!ctx.guaranteedHit&&!ctx.card?.guaranteedHit&&G.rng(s)<evade.chance){record(s,'evade',{target:e.instanceId,templateId:e.monsterId});trigger(s,'enemy_evade',{enemy:e});return 0;}
  // Ignition belongs to this landed hit. It cannot roll a second evade or advance the combo.
- if(!fixed&&ctx.weaponHit&&ctx.card?.move?.school==='lotus'&&e.lotusLayers){
+ if(!fixed&&ctx.weaponHit&&ctx.card?.move?.school==='lotus'&&!ctx.card.move.book&&e.lotusLayers){
   ctx.ignition=actorAtk(s)*e.lotusLayers*G.combos.ignition/100;
   raw+=ctx.ignition;
  }
@@ -350,7 +350,7 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  if(vulnerable)damage=Math.round(damage*(100+vulnerable)/100);
  // One landed hit. Only the weapon part can crit, gain vulnerability or triple shield damage.
  const slam=e.airborne&&ctx.slam&&ctx.hit===ctx.hits;
- const marks=e.oboroMarks||0,bonus=slam?G.katana.slamDamage(e,marks):0;
+ const marks=e.oboroMarks||0,bookBonus=!fixed&&ctx.bookMaxHp?Math.round(e.maxhp*ctx.bookMaxHp*((e.kind==='boss'||e.kind==='hidden')?.5:1)):0,bonus=bookBonus+(slam?G.katana.slamDamage(e,marks):0);
  if(slam){delete e.airborne;delete e.oboroMarks;}
  const full=damage+bonus,oldHp=b.hp;
  // Extra shield damage never multiplies the overflow to ordinary guard or HP.
@@ -371,6 +371,7 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
   ...(pierce?{pierce}:{}),...(ctx.shadow?{shadow:ctx.shadow}:{}),...(ctx.refund?{refund:ctx.refund}:{}),
   ...(violet?{violet,violetLeft:e.violet}:{}),...(vulnerable?{vulnerable}:{})});
  const damageEvent=b.events.at(-1);
+ if(bookBonus)damageEvent.bookMaxHp=bookBonus;
  if(ctx.ignition)damageEvent.ignition=ctx.ignition;
  if(slam)Object.assign(damageEvent,{slam:true,slamDamage:bonus,detonated:marks});
  G.log(s,d.name+(violet?' · 紫盾 −'+violet:'')+(damage?' · HP −'+damage:'')+(shield?' · 护盾 −'+shield:'')+(crit?' · 暴击':'')+(vulnerable?' · 易伤':'')+(affinity>1?' · 弱点':'')+(slam?' · 砸落 '+bonus+(marks?'（胧标记×'+marks+'）':''):''));
@@ -437,7 +438,7 @@ function beginPhases(s,continueTurn=false){
  const pending=b.enemies.filter(e=>e.hp>0&&e.thresholdQueue?.length);
  if(!pending.length)return false;
  // Changing stance is a boss action, but not an attack a parry can catch.
- if(b.isshin&&!continueTurn)G.katana.endStance(s);
+ if(b.isshin&&!continueTurn&&!b.isshin.book)G.katana.endStance(s);
  I.saveEnemy(s);
  for(const e of pending){
   G.court.charge(e,e.thresholdQueue.shift());
@@ -561,7 +562,7 @@ function recordATB(s,phase,active=null){record(s,'atb-progress',{phase,rows:acti
 // passes inside an attack. The same intervals drive the replay and the HUD.
 function cool(s,seconds=Infinity){
  const b=s.battle;
- if(!b.arm||b.summon||b.isshin||b.counterReady||!b.heat||seconds<=0)return;
+ if(!b.arm||b.summon||b.isshin&&!b.isshin.book||b.counterReady||!b.heat||seconds<=0)return;
  const rate=G.combos.coolingRate(s),from=b.heat,span=Math.min(seconds,from/rate);
  b.heat=span>=from/rate?0:from-rate*span;
  record(s,'cooling',{from,to:b.heat,rate,span,used:b.heatUsed,cap:b.heatCap});
@@ -569,7 +570,7 @@ function cool(s,seconds=Infinity){
 function nextATB(s){
  const b=s.battle,body=b.arm&&!b.summon;
  const actors=b.enemies.flatMap((e,index)=>e.hp>0&&!e.reflectionOf?[{index,speed:enemySpeed(s,e),atb:e.atb,order:e.instanceOrder}]:[]);
- if(!b.isshin)actors.push({player:true,atb:b.playerATB,speed:body?0:b.playerSpeed*grayRules(s).speedFactor/(b.graySpeedBase||1)*b.states.reduce((f,st)=>f*(st.speedFactor||1),1)});
+ if(!b.isshin||b.isshin.book&&!b.isshin.firstAction)actors.push({player:true,atb:b.playerATB,speed:body?0:b.playerSpeed*grayRules(s).speedFactor/(b.graySpeedBase||1)*b.states.reduce((f,st)=>f*(st.speedFactor||1),1)});
  for(const a of actors){
   a.wait=a.player&&body?b.heat/G.combos.coolingRate(s):a.atb>=1000?0:a.speed>0?(1000-a.atb)/(5*a.speed):Infinity;
  }
@@ -641,12 +642,20 @@ function chargePower(s,e){
 function chargeHit(total,hits,i){
  return Math.round(total*(i+1)/hits)-Math.round(total*i/hits);
 }
-function chargeThreat(s,e,after=s.battle.heat){
+function chargeThreat(s,e,after=s.battle.heat,skip=0){
  if(!e.violet)return 0;
  const heat=s.battle.summon?0:Math.ceil(after||0),total=chargePower(s,e);
  let loss=0;
- for(let i=0;i<e.stage.hits;i++)loss+=Math.round(chargeHit(total,e.stage.hits,i)*(100+heat)/100);
+ for(let i=skip;i<e.stage.hits;i++)loss+=Math.round(chargeHit(total,e.stage.hits,i)*(100+heat)/100);
  return loss;
+}
+// Earned legacy guard has first refusal. A charged move is never randomly
+// dodged, and armed Book 一闪 must see each surviving segment rather than
+// losing its guaranteed reactions to a passive evade.
+function stopWholeAttack(s,e,element,hit,charged=false){
+ const b=s.battle,k=G.katana,bookStance=!b.summon&&b.isshin?.book;
+ if(k&&(k.wholeGuard(b,element)||!charged&&!bookStance))return k.enemyAttack(s,e.instanceId,hit,element);
+ hit();return false;
 }
 function monsterSkill(s,e,skill,phaseAttack=1,chain=0){
  const b=s.battle,charged=skill===e.stage,hits=skill.hits||1;
@@ -657,14 +666,14 @@ function monsterSkill(s,e,skill,phaseAttack=1,chain=0){
    // A charged attack has one damage budget even for a twelve-hit animation.
    const total=charged?chargePower(s,e):0;
    for(let i=0;i<hits&&actorHP(s)>0&&e.hp>0;i++){
+    if(G.book?.guard(s,e.instanceId))continue;
     const raw=enemyAttackStat(e)*skill.power*phaseAttack-effectiveDefense(s,e);
     const damage=charged?chargeHit(total,hits,i):
      monster(s,e).bossRules?Math.max(1,Math.round(raw)):ordinaryEnemyDamage(s,raw);
     receiveDamage(s,damage,e.instanceId,{skillId:skill.id,attack:true,combo:chain+i+1});
    }
   };
-  // A missed check can be deliberately countered. Random evasion cannot erase it.
-  if(G.katana&&(!charged||b.isshin||(b.wingGuard||b.evades||b.phantomEvades||b.physicalBlocks&&G.katana.physical(skill.element))&&!b.summon)){if(G.katana.enemyAttack(s,e.instanceId,hit,skill.element))return;}else hit();
+  if(stopWholeAttack(s,e,skill.element,hit,charged))return;
   const buff=e.stage?.buff;
   if(buff&&b.hp>0&&actorHP(s)>0){
    const drain=b.sparring==='infinite'?0:Math.min(b.maxhp-b.hp,Math.round(Math.max(0,before-actorHP(s))*(buff.drain||0)/100));
@@ -699,7 +708,8 @@ function performEnemyAction(s,index,stunned){
    heat:b.summon?0:Math.ceil(b.heat||0),cap:b.heatCap,combo:intent.mult?1:0});
  }
  if(stunned)G.log(s,e.name+'眩晕，消耗本次行动。');else if(b.bossMode==='down'){G.log(s,e.name+'倒地，跳过一次行动。');if(monster(s,e).bossRules)I.finishBossAction(s);else{b.downRemaining--;if(b.downRemaining<=0){b.bossMode='normal';delete b.plannedIntent;}}}else if(intent.burstUltimate){e.burstUltimateCycle=b.burstCount||1;rememberArt(s,e,e.armorBroken?'broken':'burst_ultimate');monsterSkill(s,e,intent.customSkill,intent.phaseAttack||1);record(s,'burst-ultimate-used',{actor:e.instanceId,id:intent.customSkill.id,cycle:e.burstUltimateCycle});}else if(intent.customSkill)monsterSkill(s,e,intent.customSkill,intent.phaseAttack||1);else if(intent.type==='guard'&&!G.court.exposed(e))b.enemyBlock=Math.round(b.maxhp*.06);else if(intent.type==='charge')G.log(s,e.name+'正在蓄力。');else{
-  {const hit=()=>receiveDamage(s,ordinaryEnemyDamage(s,b.atk*intent.mult*(intent.phaseAttack||1)-s.def*.75),e.instanceId,{skillId:intent.type,attack:true,combo:1});if(G.katana){if(!G.katana.enemyAttack(s,e.instanceId,hit,intent.element))pursue(s,e,1,intent.phaseAttack||1);}else if(G.rng(s)>=s.dodge)hit();}
+  const hit=()=>{if(!G.book?.guard(s,e.instanceId))receiveDamage(s,ordinaryEnemyDamage(s,b.atk*intent.mult*(intent.phaseAttack||1)-s.def*.75),e.instanceId,{skillId:intent.type,attack:true,combo:1});};
+  if(G.katana){if(!stopWholeAttack(s,e,intent.element,hit))pursue(s,e,1,intent.phaseAttack||1);}else if(G.rng(s)>=s.dodge)hit();
  }
  if(e.hp<=0){record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:intent.type,target:intent.targetId});return;}if(b.hp>0&&b.bossMode!=='down'&&intent.type!=='down'&&!stunned)I.finishBossAction(s);const cfg=monster(s,e).demoStats||monster(s,e);if(cfg.imbalance&&b.bossMode!=='down')e.imbalance=Math.max(0,e.imbalance-(cfg.imbalance.decay||0));b.actionCount=(b.actionCount||0)+1;delete b.plannedIntent;I.saveEnemy(s);G.intent(s);s.metrics.turns++;record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:intent.type,target:intent.targetId});
 }

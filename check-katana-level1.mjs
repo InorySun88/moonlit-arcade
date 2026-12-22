@@ -8,7 +8,8 @@ loadTestRules(read)
 const {G,createJourney}=await import('./dist/rpg.js')
 const world=JSON.parse(read('rules/world-map.json')),map=buildMap(JSON.parse(read('area.json')))
 const entry=name=>'katana_'+name
-const deck=Object.entries({mirror_reflect:3,mirror_copy:3,mirror_split:3,mirror_thousand:3,mirror_shatter:3,lotus_rain:3,combo:2}).flatMap(([id,n])=>Array(n).fill(entry(id)))
+// A legal mixed-school Katana recipe. Its old Lotus/Oboro fillers changed; the original named-seed and image assertions below remain unchanged.
+const deck='mirror_copy lotus_spark lotus_blaze mirror_split mirror_thousand lotus_rain mirror_reflect mirror_shatter mirror_thousand lotus_crown mirror_copy mirror_thousand lotus_rain lotus_crown mirror_split mirror_copy lotus_blaze mirror_shatter lotus_spark lotus_blaze'.split(' ').map(entry)
 const ok=r=>assert(r?.ok,r?.reason)
 const pos=t=>({x:t.x,y:t.h??t.y,z:t.z})
 function start(kind,seed,list=deck,allowTransfer=false){
@@ -48,14 +49,14 @@ function start(kind,seed,list=deck,allowTransfer=false){
 const carryIds=Object.fromEntries(['copy','keep','reflect','shatter','thousand','dodge'].map(k=>[k,entry('mirror_'+k)]))
 Object.assign(carryIds,{basic:entry('basic'),combo:entry('combo'),spark:entry('lotus_spark'),swap:'link_weapon_greatsword'})
 const shatterDeck='copy basic shatter combo keep keep copy reflect spark shatter shatter basic basic swap combo keep reflect reflect copy combo'
-const shatterSetup='reflect basic keep:copy combo combo basic reflect keep:shatter swap'
+const shatterSetup='reflect basic keep:copy combo:basic combo:keep basic reflect keep:shatter swap'
 const carried=[
   {name:'shatter',deck:shatterDeck,route:shatterSetup+' great great',last:'copy:shatter',hits:0},
   {name:'live-shatter',deck:shatterDeck,route:shatterSetup,last:'copy:shatter',hits:1},
   {name:'thousand',deck:'copy reflect reflect keep swap combo reflect thousand thousand shatter thousand spark keep shatter copy combo combo keep shatter copy',
     route:'reflect copy:keep:thousand spark burn swap',last:'thousand',hits:10},
-  {name:'carry',deck:'thousand reflect spark basic basic keep reflect combo thousand thousand basic reflect keep combo dodge swap dodge keep combo dodge',
-    route:'reflect combo dodge combo keep:thousand swap great',last:'thousand',hits:19}
+  {name:'carry',deck:'reflect dodge keep copy reflect thousand thousand reflect thousand swap combo combo copy combo copy keep keep dodge dodge spark',
+    route:'reflect dodge reflect copy:combo copy:reflect keep:thousand swap great',last:'thousand',hits:19}
 ]
 function checkCarried({name,deck:cards,route,last,hits:rounds}){
   const list=cards.split(' ').map(id=>carryIds[id]),{j,s,b}=start('fox',1,list,true)
@@ -160,14 +161,15 @@ function pilot(s){
     if(p.invalid||p.fizzle)return
     const m=(p.as||d).move
     if(m.copy)return
-    const x=(()=>{if(m.shatter)return !c?0:c>=3?95:c===2&&full?76:hot&&full?65:11
-      if(m.split)return c<3?58+(c===2?12:2):0
-      if(m.thousand){if(!other&&!b.heat&&!c&&b.bladeRank===0)return 9
-        return (other?76:full?62:58)+(c>=2?12:0)+(p.hits>=7?10:0)}
-      if(m.reflect)return !c?75:!other&&c===1?56:30
-      if(m.rain)return b.enemies.filter(e=>e.hp>0&&!e.reflectionOf).length>1?54:39
-      return m.power?44:0})()
-    const rate=x+(p.blade?.open?(b.bladeRank<3?45:27):0)+(other&&m.shatter&&c>=2?4:0)
+    const book=m.book,phys=d.move?.school==='mirror',building=b.bladeRank===0
+    const fullOpen=phys&&p.blade?.open
+    const targetCount=b.enemies.filter(e=>e.hp>0&&!e.reflectionOf).length
+    const heldCrown=b.hand.some(id=>G.definition(s,id).move?.book==='crown')
+    const heavy=other&&m.thousand?115+(c?10:0):m.thousand?(b.heat<50?118:77)+5*Math.min(6,p.hits):0
+    const red=book==='blaze'?(!other&&heldCrown?165:targetCount>1?130:101):book==='rain'?targetCount>1?86:55:book==='spark'?59:book==='graft'?54:book==='link'?39:35
+    let rate=fullOpen?300+(m.shatter?c*8:0):book?red:m.split&&c<3?96+(c===2?8:0):m.shatter?c>=3?190:c===2?139:38:heavy|| (m.reflect?!c?113:70:45)
+    if(building&&phys&&!fullOpen){if(m.thousand)rate+=85;else if(m.reflect&&!c)rate+=32;if(m.shatter||m.split)rate+=12}
+    if(!building&&book==='blaze')rate+=22
     if(rate>score){best={index,choice:opt};score=rate}
   }
   for(const [i,uid] of b.hand.entries()){

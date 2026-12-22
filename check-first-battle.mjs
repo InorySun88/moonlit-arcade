@@ -285,7 +285,9 @@ const mirrorDeck=Object.entries({mirror_reflect:3,mirror_copy:3,mirror_split:3,
   mirror_thousand:3,mirror_shatter:3,lotus_rain:3,combo:2}).flatMap(([id,n])=>Array(n).fill(katana(id)))
 const soloRoutes=[
   ['all-cards',1,930,2,mirrorDeck,['mirror_copy:mirror_thousand','mirror_split','mirror_copy:mirror_split','mirror_thousand','mirror_shatter']],
-  ['challenge',14,186,3,null,'combo combo retreat basic basic basic basic basic combo basic retreat basic basic basic basic retreat basic'.split(' ')]
+  // Spend each physical 漩涡 as the chosen discard for 胧步. The starter
+  // deck, original seed, target HP, red-rank opening and turn-one win stay real.
+  ['challenge',14,186,3,null,'basic basic basic basic retreat:combo basic basic basic retreat:combo basic basic basic basic basic retreat:combo basic basic'.split(' ')]
 ]
 for(const [mode,seed,hp,rank,deck,sequence] of soloRoutes){
   if(group!=='solo-'+mode)continue
@@ -300,7 +302,9 @@ for(const [mode,seed,hp,rank,deck,sequence] of soloRoutes){
     const res=j.dispatch({type:'play',index:b.hand.indexOf(id),...(choice?{choice:[choice]}:{})})
     assert(res.ok,res.reason)
   }
-  assert.equal(b.bladeRank,rank);assert.equal(b.arm,'katana');assert.equal(b.swaps,0)
+  assert.equal(mode==='challenge'?b.bookRank:b.bladeRank,rank)
+  if(mode==='challenge')assert.equal(b.bladeRank,0,'the starter must not charge Mirror')
+  assert.equal(b.arm,'katana');assert.equal(b.swaps,0)
   assert.equal(b.events.filter(e=>e.type==='blade-open').length,rank)
   if(mode==='all-cards')assert(b.events.some(e=>e.type==='damage'&&e.shadow?.startsWith('blade_image_')))
   assert(!b.events.some(e=>e.source==='fujino'));assert.equal(b.turn,1);assert(!s.battle)
@@ -321,14 +325,17 @@ if(group==='edges'){
   const mode='all-cards',seed=6,mem=memory()
   let j=make(mem,mode,seed),b=approach(j)
   readPages(j)
-  for(const name of ['mirror_thousand','mirror_shatter','lotus_rain','basic','mirror_reflect','lotus_crown']){
-    const index=b.hand.findIndex(uid=>G.definition(j.state,uid).origin===katana(name))
-    assert(index>=0,name);assert(j.dispatch({type:'play',index}).ok)
+  // The former replay tried to cast 天华 from hand. These physical choices
+  // keep the original seed, exact 738 HP and both real 465-point wards.
+  const handId=name=>b.hand.find(uid=>G.definition(j.state,uid).origin===(name.startsWith('link_')?name:katana(name)))
+  for(const move of ['basic','combo:link_style_oath','mirror_thousand','retreat:mirror_reflect','mirror_shatter','mirror_copy:swallow','mirror_split','lotus_graft','leap','lotus_rain']){
+    const [card,send]=move.split(':'),uid=handId(card),choice=send&&handId(send)
+    assert(uid&&(!send||choice),move);assert(j.dispatch({type:'play',index:b.hand.indexOf(uid),choice:choice?[choice]:undefined}).ok,move)
   }
   assert(b.events.some(e=>e.type==='boss-phase'&&e.id==='phase_1'&&e.violet===465))
   assert(j.dispatch({type:'endTurn'}).ok);assert.equal(b.turn,2)
   assert.equal(b.enemies[0].hp,738);assert.equal(b.enemies[0].violet||0,0)
-  const owner=()=>JSON.stringify([b.turn,b.hand,b.draw,b.discard,b.excluded,b.heat,b.heatUsed,b.heatCap,b.cardsPlayed,b.bladeGauge,b.bladeRank]),initial=owner()
+  const owner=()=>JSON.stringify([b.turn,b.hand,b.draw,b.discard,b.excluded,b.heat,b.heatUsed,b.heatCap,b.cardsPlayed,b.bladeGauge,b.bladeRank,b.bookGauge||0,b.bookRank||0,b.refined||0,b.oboroStacks||0]),initial=owner()
   j.introduceAssist()
   let ward=false,wardPaid=0
   for(let i=0;j.state.battle&&i<20;i++){

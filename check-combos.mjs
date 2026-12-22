@@ -617,9 +617,15 @@ for(const key of [...schools,...keys]){
           idx??=choose(d=>opened(d)&&!d.move.power)
         }
         const ready=swap?after>=2:attacks>=opening
+        // 天华 is triggered by 焚苑 discarding it, never by directly playing it.
+        const crown=d=>d.move?.book==='blaze'&&hand.some(card=>card.move?.book==='crown')
+        const prepareCrown=swap?transfers&&after>=1:attacks>=opening-1
         if(b.arm!=='daggers'&&swap&&!transfers&&attacks>=2&&!b.heatUsed)idx??=choose(utility)
         if(swap&&!transfers&&attacks>=opening)idx??=choose(d=>d.link)
         if(ready)idx??=choose(d=>d.move?.finish||d.move?.drop)
+        if(!blind&&prepareCrown)idx??=choose(crown)
+        if(!blind&&b.arm==='katana'&&b.bookGauge>=100&&hand.some(d=>d.move?.book==='crown'))
+          idx??=choose(d=>d.move?.book==='veil'||d.move?.book==='link')
         if(!blind&&b.arm==='daggers'&&idx===undefined){
           const build=!swap||transfers,bright=G.combos.sunlit(b),cold=G.combos.moonlit(b)
           if(build&&(!bright||!cold)&&!b.shadowDouble)idx=choose(d=>d.move?.shadowDouble)
@@ -629,11 +635,12 @@ for(const key of [...schools,...keys]){
           if(build&&!cold)idx??=choose(d=>d.move?.school==='sleight'&&d.move.power&&!d.move.lunarEclipse&&!d.move.drop)
         }
         if(b.arm==='daggers'&&swap&&!transfers&&attacks>=2&&!b.heatUsed)idx??=choose(utility)
-        idx??=choose(d=>d.move?.power&&!d.move.finish&&(!d.move.drop||swap&&!transfers))
+        idx??=choose(d=>d.move?.power&&!d.move.finish&&(blind||d.move.book!=='blaze')&&(!d.move.drop||swap&&!transfers))
         idx??=choose(d=>d.move?.drop)
         idx??=choose(d=>d.move?.reflect)
         idx??=choose(d=>d.move?.copy)
         idx??=choose(utility)
+        if(!blind)idx??=choose(d=>d.move?.book==='blaze'&&!crown(d))
         if(idx===undefined)break
         const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,used=b.heatUsed,cap=b.heatCap,scale=b.scale,hits=b.comboHits
         const mirrorCount=b.clones?.length||0
@@ -687,7 +694,10 @@ for(const key of [...schools,...keys]){
           if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,0,0])
           finished=events.some(e=>e.type==='damage'&&order.includes(e.skillOrigin)&&e.final>0)
         }else if(d.move?.power){
-          const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
+          const events=b.events.slice(n)
+          const landed=events.some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
+          const crownLanded=d.move.book==='blaze'&&events.some(e=>e.type==='card-start'&&e.bookTrigger==='焚苑送墓')&&
+            events.some(e=>e.type==='damage'&&e.source==='player'&&!e.shadow&&e.skillOrigin==='katana_lotus_crown'&&(e.hp>0||e.violet>0))
           if(d.move.drop&&ready){
             assert(moon>0)
             if(b.turn===round)assert.equal(b.moon,0)
@@ -715,6 +725,7 @@ for(const key of [...schools,...keys]){
             if(transfers)after++
             else attacks++
           }
+          if(crownLanded)finished=true
         }
         if(s.battle)verifyPiles(s)
       }

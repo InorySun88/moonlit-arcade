@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {spawn} from 'node:child_process'
-import {gunzipSync,gzipSync} from 'node:zlib'
+import {gzipSync} from 'node:zlib'
 import {availableParallelism} from 'node:os'
-const [verb='run',path]=process.argv.slice(2)
+const path=process.argv[2]
 const plan=[['normal',96],['completion',24]]
 function verify(rows){
   assert.equal(rows.length,120)
@@ -53,9 +53,7 @@ function verify(rows){
     assert(kind==='normal'?pct>60&&pct<=80:wins===n,'outside predeclared band: '+kind+' '+wins+'/'+n)
   }
 }
-if(verb==='verify'){verify(gunzipSync(fs.readFileSync(path)).toString().trim().split('\n').map(l=>JSON.parse(l)))}
-else{
-  assert.equal(verb,'run')
+{
   const jobs=plan.flatMap(([kind,count])=>Array.from({length:Math.ceil(count/4)},(_,i)=>[kind,4*i,Math.min(4,count-4*i)]))
   const rows=[]
   async function worker(){while(jobs.length){const [k,i,n]=jobs.shift()

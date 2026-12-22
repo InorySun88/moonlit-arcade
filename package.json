@@ -12,8 +12,8 @@
     "castle": "node check-rpg.mjs --tour",
     "barracks:checks": "node check-barracks-archives.mjs && node check-barracks-depth.mjs",
     "wall:checks": "node check-votive.mjs && node check-ward-west.mjs && node check-outer-vault.mjs && node check-outer-details.mjs && node check-outer-chest-sight.mjs",
-    "chapter:checks": "npm run wall:checks && node check-chapter-baseline.mjs && node check-campaign-modes.mjs && node check-fujino-guidance.mjs && node check-chapter-loot.mjs && node check-chapter-balance.mjs verify design/qa/chapter-one-autoplay.ndjson.gz",
-    "chapter:balance": "node check-chapter-balance.mjs run"
+    "chapter:checks": "npm run wall:checks && node check-chapter-baseline.mjs && node check-campaign-modes.mjs && node check-fujino-guidance.mjs && node check-chapter-loot.mjs",
+    "chapter:balance": "node check-chapter-balance.mjs"
   },
   "devDependencies": {
     "sculta-3d": "0.4.7"

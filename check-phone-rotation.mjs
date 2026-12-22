@@ -229,7 +229,7 @@ try{
       assert.equal((await snapshot()).view,'walk')
       await page.locator('#talkFujino').tap()
       const beforeChat=await readSave()
-      assert.deepEqual(await opening.locator('.talkChoices button').allTextContents(),['闲聊','新手引导'])
+      assert.deepEqual(await opening.locator('.talkChoices button').allTextContents(),['闲聊','新手引导','狮纹之誓 · 好感'])
       await opening.locator('.chat').tap()
       assert.match(await opening.locator('.storyText p').innerText(),/进城.*外城门/)
       await rotatePage(opening.locator('.prev'))

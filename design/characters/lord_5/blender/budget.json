@@ -1,0 +1,34 @@
+{
+  "portrait": {
+    "file": "Hailongji.glb",
+    "vertices": 173291,
+    "triangles": 286356,
+    "weapon": 16701,
+    "primitives": 60,
+    "bytes": 18220256,
+    "maps": 7,
+    "texels": 9175714,
+    "bones": 74,
+    "clips": 56,
+    "samples": 4972,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "a4a0efa69f5dc91ccca3e47bcd69fa07c9154682afdea60215eeb882c25fb8d5"
+  },
+  "field": {
+    "file": "Hailongji-Field.glb",
+    "vertices": 81931,
+    "triangles": 123079,
+    "weapon": 8924,
+    "primitives": 60,
+    "bytes": 10570416,
+    "maps": 7,
+    "texels": 2424832,
+    "bones": 74,
+    "clips": 56,
+    "samples": 4972,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "898e58f85f0d1584e53e3d635f12b5f6e5d48f71220624e715d99a1f5262ec85"
+  }
+}

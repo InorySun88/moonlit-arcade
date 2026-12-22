@@ -1,0 +1,53 @@
+09f2c6eaa4b32dc4ba0c8829786a2514f42534a6
+v26.4.0
+isolated lord_5 13252 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Saving Hailongji 192 7
+Saving Head 98 6
+isolated lord_5 13278 MCP for Blender [1, 7] 5.2.2 LTS Hailongji | lord_5 · 沉钟海龙姬 · 沉钟珊瑚枪 192 /design/characters/lord_5/blender/.qa/v10/Hailongji.blend
+Pose probes 170 max mm 0.009902368198382555
+Read Hailongji 74 joints 187 parts 4972 samples 56 clips
+isolated lord_5 13321 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Hailongji.glb 56 actions ['Kata_aspect_5_19', 'Kata_aspect_5_18', 'Kata_aspect_5_16', 'Kata_aspect_5_14', 'Kata_aspect_5_13'] 56 tracks 74 joints 286356 tris 7 images
+Hailongji-Field.glb 56 actions ['Kata_aspect_5_19', 'Kata_aspect_5_18', 'Kata_aspect_5_16', 'Kata_aspect_5_14', 'Kata_aspect_5_13'] 56 tracks 74 joints 123079 tris 7 images
+isolated lord_5 13338 MCP for Blender [1, 7] 5.2.2 LTS Hailongji | lord_5 · 沉钟海龙姬 · 沉钟珊瑚枪 192 /design/characters/lord_5/blender/.qa/v10/Hailongji.blend
+Pose probes 170 max mm 0.009902368198382555
+Read Hailongji 74 joints 187 parts 4972 samples 56 clips
+Rebuild identical
+isolated lord_5 13410 MCP for Blender [1, 7] 5.2.2 LTS Hailongji | lord_5 · Head 头颈肩 98 /design/characters/lord_5/blender/.qa/v10/Head.blend
+isolated lord_5 13431 MCP for Blender [1, 7] 5.2.2 LTS Hailongji | lord_5 · 沉钟海龙姬 · 沉钟珊瑚枪 192 /design/characters/lord_5/blender/.qa/v10/Hailongji.blend
+check-yinling-motion.mjs --runtime --report / check-yinling-runtime.mjs / check-practice-roster.mjs / check-practice-roster-rigs.mjs
+Yinling's Blender body motion: 165 clips, 42208 frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.
+PASS: portrait button starts the near request even without a draw frame
+PASS: failed near download retries once on the next visit, never on every frame
+PASS: real mirror-party clones only show the full body in both views
+PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.
+PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.
+PASS real production roster loaders, 3 native fighters, 6 guest schools, gesture, finite camera, clean scene return; 1176 simulated frames (CPU, no WebGL).
+check-practice-roster-browser.mjs (temporary headless Metal, extended timeout, loopback)
+check-boss-knockdown.mjs / check-foe-staging.mjs
+1 bosses knocked down, 2 on their knees or hips, 1 weapons on the floor. Weight on the floor, legs together, hands lowered, no snapping.
+court_ember: released 1170 merged source geometries; kept 135 mounted outputs
+lord_0: released 1725 merged source geometries; kept 157 mounted outputs
+PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS full game desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+Loaded Hailongji 56
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
+Video Display 96 96
+Video Idle 72 168
+Video Walk 112 280
+Video Run 120 400
+Video Walk 112 512
+Video Invitation 186 698
+Video lord_5_burst 174 872
+Video Kata_aspect_5_19 183 1055
+Video Display 72 1127
+Rendered 1127 60 fps frames
+stream,h264,1280,720,60/1,18.783333,1127,
+b984b0050c935b7dae931224c191ed3c880ce32a417f692ef9c785d1eaf236b2  Hailongji.blend
+a9745362b9ef866f4eff8eaa1f321b4ba4f57b76ec8dd20e254de17d59da6ac3  Head.blend
+898e58f85f0d1584e53e3d635f12b5f6e5d48f71220624e715d99a1f5262ec85  Hailongji-Field.glb
+a4a0efa69f5dc91ccca3e47bcd69fa07c9154682afdea60215eeb882c25fb8d5  Hailongji.glb
+e69580bfb39d8c0457cdef29ab60f6bc5d84c832fba4ac1841af227383794e7e  viewer.html
+bce06219858d553545d26d2c63dc7cb406007f4a9a9e94dab2315d97df97c6eb  review/motion.mp4
+Verified 沉钟海龙姬 56 clips 3403 frames 5031 interpolated poses 35 triggers 58 beats

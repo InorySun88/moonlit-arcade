@@ -136,6 +136,18 @@ export function contact(){
   mesh.rotation.x=-PI/2;mesh.renderOrder=1
   return mesh
 }
+// Instanced particles only draw the live prefix. Reuse the range records even if multiple
+// simulation ticks run before a render; Three clears the list after writing the buffer.
+function particleUploads(mesh){
+  const matrix={start:0,count:0},color={start:0,count:0}
+  return ()=>{
+    if(!mesh.count)return
+    const m=mesh.instanceMatrix,c=mesh.instanceColor
+    matrix.count=m.itemSize*mesh.count;color.count=c.itemSize*mesh.count
+    m.updateRanges[0]=matrix;c.updateRanges[0]=color
+    m.needsUpdate=c.needsUpdate=true
+  }
+}
 export function magic(scene,blade){
   const count=82,rng=random(9514),spark=new T.OctahedronGeometry(1)
   const stars=new T.InstancedMesh(spark,new T.MeshBasicMaterial(luminous),count),tmp=new T.Object3D()
@@ -248,6 +260,7 @@ export function magic(scene,blade){
   const embers=new T.InstancedMesh(spark,new T.MeshBasicMaterial(luminous),3*24)
   embers.count=0;embers.frustumCulled=false;embers.renderOrder=6
   effects.add(embers)
+  const markEmbers=particleUploads(embers),markStars=particleUploads(stars)
   const emberColor=new T.Color()
   function drift(a,t){
     const weak=a.condition==='dying',n=weak?13:24
@@ -285,7 +298,7 @@ export function magic(scene,blade){
       showBarrier(barriers[count++],a,t)
     }
     for(let i=count;i<barriers.length;i++)barriers[i].visible=false
-    if(embers.count)embers.instanceMatrix.needsUpdate=embers.instanceColor.needsUpdate=true
+    markEmbers()
   }
   function showBarrier(blood,actor,t){
     blood.visible=true
@@ -503,7 +516,7 @@ export function magic(scene,blade){
       tmp.updateMatrix();stars.setMatrixAt(live,tmp.matrix);stars.setColorAt(live,v.color);live++
     }
     particles.length=stars.count=live
-    if(stars.count){stars.instanceMatrix.needsUpdate=stars.instanceColor.needsUpdate=true}
+    markStars()
     const power=g&&!g.eyeView?max(g.pull,g.wind*.89):0
     edgeLight.visible=power>.032
     if(edgeLight.visible){

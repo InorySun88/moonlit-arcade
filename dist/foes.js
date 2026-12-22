@@ -816,6 +816,8 @@ export function createFoe(id,tex){
     mesh.layers.enable(2);mesh.castShadow=!mat.isMeshBasicMaterial;mesh.receiveShadow=true
     part.add(mesh);materials.add(mat);geometries.push(g)
   }
+  // Merged inputs can be collected now; live singleton outputs are held by the meshes.
+  batches.clear()
   for(const mat of materials){
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
     mat.customProgramCacheKey=()=>key+'-wraith'

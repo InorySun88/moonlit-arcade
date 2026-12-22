@@ -97,6 +97,9 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
     const res=G.dispatch(state,action)
     if(!res.ok)return res
     const events=b.events.slice(from)
+    // The animation owns the full action batch. In disposable trials retain a
+    // recent diagnostic tail; free practice already clears its buffer in restore().
+    if(!b.freePractice&&b.events.length>128)b.events=b.events.slice(-64)
     if(b.turn!==turn){
       state.hp=state.maxhp
       if(b.freePractice&&style==='swarm')seedButterfly(b)

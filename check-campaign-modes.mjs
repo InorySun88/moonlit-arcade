@@ -189,7 +189,9 @@ assert(!run(challenge).saved)
 const boundState=restoredLimited.state,untouched=new Map(memory)
 for(const legacy of [false,true]){
   writes.length=0
+  const beforeErase=restoredLimited.minimapRevision
   restoredLimited.afterErase(legacy)
+  assert(restoredLimited.minimapRevision>beforeErase)
   assert.equal(restoredLimited.state,boundState)
   assert.equal(restoredLimited.incompatible,legacy)
   assert(restoredLimited.awakening&&!restoredLimited.active&&!restoredLimited.saved&&!restoredLimited.blocked)
@@ -214,8 +216,20 @@ for(const [key,mode,alternate] of [[slot,all,other],[other,challenge,slot]]){
   assert.notEqual(old.place.z,birth.z)
   for(const s of [old.state,old.state.checkpoint])assert.equal(s.storySaveVersion,12)
   const raw=JSON.stringify(old),backup=key+'.backup'
+  // A quiet move notifies the minimap on entry, not when its storage timer fires.
+  j.save()
+  const previousMap=j.minimapRevision
+  j.save(tile,.8,true)
+  const mapRevision=j.minimapRevision,revision=j.revision,writeCount=writes.length
+  assert(mapRevision>previousMap)
+  await new Promise(resolve=>setTimeout(resolve,550))
+  assert.equal(writes.length,writeCount+1);assert.equal(j.revision,revision+1)
+  assert.equal(j.minimapRevision,mapRevision)
+  j.save()
+  assert(j.minimapRevision>mapRevision,'an ordinary argumentless save still invalidates the minimap')
+
   // A queued write from an empty tile must not leak into the free camera.
-  j.save();j.save(tile,.8,true)
+  j.save(tile,.8,true)
   j.suspend()
   writes.length=0
   await new Promise(resolve=>setTimeout(resolve,550))

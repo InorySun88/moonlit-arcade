@@ -90,7 +90,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(id&&r.type==='战斗'&&r.defaultEvents!==false)r.patrol=patrol++
     }
   }
-  let original,incompatible=false,s,place,checkpoint,receipt,revision=0,ready=false,storageError='',already=false,location=null,foreignSave=false
+  let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError='',already=false,location=null,foreignSave=false
   let blocked=false
   function area(id){
     if(!maps[id]){
@@ -340,11 +340,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     map=area(0);location=armed=null;alertAt=null;closing=false
     original=null;storageError=''
     already=blocked=foreignSave=false;incompatible=legacy;awakening=true
-    fresh();revision++
+    fresh();minimapRevision=++revision
   }
   function save(pos,yaw,walking=false){
     if(!ready)return
-    revision++
+    minimapRevision=++revision
     if(pos){
       const y=pos.y??pos.h,tile=map.at(pos.x,pos.z,y)
       if(tile?.tower||tile?.id===s.node)place={x:pos.x,y,z:pos.z,yaw}
@@ -352,9 +352,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     // Coalesce rapid movements across empty tiles. Interactions, room changes,
     // checkpoints and pagehide always flush the current position immediately.
     if(storage&&walking&&Date.now()-lastSave<500){
-      pendingSave??=setTimeout(()=>save(),500)
+      // enter() has already invalidated the minimap for this move. The timer
+      // persists that pose; other revision observers keep their original signal.
+      pendingSave??=setTimeout(()=>{
+        if(!ready)return
+        revision++
+        writeSave()
+      },500)
       return
     }
+    writeSave()
+  }
+  function writeSave(){
     clearTimeout(pendingSave)
     pendingSave=null
     lastSave=Date.now()
@@ -1124,7 +1133,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     receipt=null;location=null;save()
     return place
   }
-  return {get revision(){return revision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
+  return {get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
     get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,

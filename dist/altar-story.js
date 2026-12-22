@@ -22,7 +22,7 @@ export const altarScript=[
   ["yinling","……我昏过去多久了？","…How long was I out?"],
   ["fujino","大半天了吧？","Most of the day, I’d say."],
   ["fujino","反正进不了城，我又放心不下你，就在这儿守着了。想着等你醒了，多个同伴，说不定就多条路呢。","I couldn’t get into the city, and I didn’t like leaving you alone, so I stayed. I thought, once you woke up, maybe the two of us could find a way in."],
-  ["yinling","我……休息好了。谢谢你，大剑妹。","I… feel better now. Thanks, greatsword girl."],
+  ["yinling","我……休息好了。谢谢你，藤乃。","I… feel better now. Thanks, Fujino."],
   ["fujino","那你接下来打算怎么办？","So, what do you want to do now?"],
   ["yinling","我要去城门看看。总觉得……城里有什么在召唤我。","I want to see the gate. I feel like… something in the city is calling me."],
   ["fujino","……也好。我陪你去吧，说不定城门这会儿又开了呢！","…All right. I’ll go with you. Who knows? The gate might be open again by now!"],

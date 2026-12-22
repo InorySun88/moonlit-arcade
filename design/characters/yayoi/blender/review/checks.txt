@@ -29,6 +29,7 @@ PASS controller 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck re
 PASS isolated 3D stage desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
 PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
 Loaded Yayoi 25
+Verified exact return to idle across all model panels
 Offline desktop and landscape passed [] []
 Video Idle 90 90
 Video Walk 112 202
@@ -44,8 +45,8 @@ d84a2d0c284a5d5516f6365f6491451e36f36c7905b924d7858f5c387c95c4fa  Head.blend
 2eef31e47ac28bbbecc74690cc6b941ba9f45955f42f6c362fe8d8e7c51a83a2  Yayoi.blend
 8615d501c6d569259be7735be2737b3816a5749d3f73f84ed06aad0b994aa3db  Yayoi-Field.glb
 ab8e9b3f2ff0413a4369cc6ac54a6890e63ce8a42bebd95703205346ade02f4d  Yayoi.glb
-73c915d4d45971329a0f93fb2e9eed17f096a594d0635526f9030d0c69967898  viewer.html
-dd33253ba9c448eac6dd4605cf3dc7d74251341d2360a83e6bd88172b33a61ce  review/motion.mp4
+aef34a8a34fdaf2fec4ac684b2903c0714462df358a66acd88f441b187db4c0b  viewer.html
+867d68abc3cf681e8948f2df74379938a300d54d3ff8ddf716b4c819121039b3  review/motion.mp4
 Yayoi / model/check.mjs check (original GLB in memory, base color maps skipped for CPU)
 Sweep at 0.1 mm depth intervals (mm) {
   roller: 0.009992161319232196,

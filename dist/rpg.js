@@ -15,7 +15,7 @@ import {rise} from './tower.js'
 import {votiveAt} from './votive.js'
 import {covenants,collectSeals,offerSeal} from './friendships.js'
 import {birth,postGuards,operateWall,crossed,knowsJuzo,depthLock,depthLockEn} from './outer-wall-plan.js'
-import {regions,upperGalleries,chapelStart} from './regions.js'
+import {regions,upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
@@ -74,7 +74,7 @@ export function restoreCell(map,p){
 export function createJourney(world,entry,storage,seed,mode='all-cards'){
   const key=saveSlot(mode),backup=key+'.backup'
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
-  const zones=W.apply(chapelStart(world),w=>upperGalleries(w,entry,cellarMap,chapel)),maps=[]
+  const zones=W.apply(world,w=>upperGalleries(w,entry,cellarMap,chapel)),maps=[]
   zones[0].name=regions[0].name
   for(const [id,zone] of zones.entries()){
     let patrol=0,vault=0

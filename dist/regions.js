@@ -35,11 +35,6 @@ export const districtOrder=[0,1,cellar,2,10,11,5,12,3,4,7,6,8].map((id,i)=>{
   return area
 })
 
-const avenueLines={
-  48:['银绫叩了叩面甲。','里面没人。','再敲一次。','一排空盔齐声应了两下。','回声？','那第三下，是谁从桥底敲的？'],
-  56:['黄铜双线穿过水池，直指北方的白蔷薇窗。','旗上绣着凯旋的年月，名字却都拆了。','西边还在烧旗。东边的号手，怎么在吹送葬曲？']
-}
-
 const themes=[
   '', '',
   '礼拜中殿 唱诗长廊 奉烛台 圣器库 钟楼旋梯 静默忏室 石像神龛 无声圣殿',
@@ -72,24 +67,13 @@ export function roomLabel(region,r,toward){
 export const foxHall={id:83,name:'绯月别殿',x:0,y:38,width:2,height:1,type:'隐藏Boss',
   upper:3,secretIndex:3,legacyGate:false,gateRelic:'月影钥匙'}
 
-// The shared 2D map still contains the raven's handle puzzle and retired starter.
-// Exclude it before validating equipment references, without changing the source map.
-export function chapelStart(world){
-  const [wall,...rest]=world.zones,rooms=wall.rooms.slice()
-  rooms[0]={...rooms[0],events:[]}
-  return {...world,zones:[{...wall,rooms},...rest]}
-}
 // Keep campaign IDs and rewards. The physical plan owns all passageways
 // beyond the avenue, including any seam between two separate scenes.
 export function upperGalleries(world,entry,north,chapel){
   world.zones[0].name=regions[0].name
   const outer=world.zones[0].rooms
-  // Keep the altar's once-only encounter, without the old choice or second sword.
-  const guard=outer[1].events.find(e=>e.id==='encounter_early_flow_guard')
-  delete guard.condition
-  delete guard.onVictory
-  guard.trigger='cell_enter'
-  outer[1].events=[guard]
+  // The board format uses investigation; the 3D tutorial starts on field contact.
+  outer[1].events.find(e=>e.id==='encounter_early_flow_guard').trigger='cell_enter'
   // Preserve numbered story and gear events, including their sparse cell IDs.
   // Rebuild physical links instead of inheriting the old stair tower's routes.
   for(const r of outer)if(!entry.zones.has(r.id))r.deleted=true
@@ -186,7 +170,6 @@ export function upperGalleries(world,entry,north,chapel){
     for(const e of events){
       if(e.id!=='wing_1_'+id)continue
       e.name=e.name.replace(/^[^ ]+/,name)
-      if(avenueLines[id])e.lines.forEach((line,i)=>line.text=avenueLines[id][i])
       if(e.type==='encounter')e.trigger='cell_enter'
       if(id===56)e.cell=3
       if(id===48)e.cell=4

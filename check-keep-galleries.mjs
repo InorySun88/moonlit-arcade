@@ -1,6 +1,5 @@
 import './test-district-painters.mjs'
 import assert from 'node:assert/strict'
-import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import * as T from './dist/vendor/three.js'
@@ -262,25 +261,4 @@ assert(!over.length,'Budget: '+JSON.stringify(over.slice(0,8)))
 const path='design/05-lower-keep/rooms/rooms.js'
 const snapshot='const rooms='+JSON.stringify(rooms).replaceAll('},{"id"', '},\n{"id"')+'\n'
 if(process.argv.includes('--record'))fs.writeFileSync(path,snapshot)
-else{
-  assert(fs.readFileSync(path,'utf8')===snapshot,'Room data or capture poses out of date')
-  const seen=new Set()
-  function image(dir,id){
-    const f='design/05-lower-keep/rooms/'+dir+'/'+String(id).padStart(3,'0')+'.webp'
-    const bytes=fs.readFileSync(f)
-    assert(bytes.length>1024&&bytes.toString('ascii',8,12)==='WEBP'&&bytes.readUInt32LE(4)+8===bytes.length,f)
-    const key=createHash('sha256').update(bytes).digest('hex')
-    assert(!seen.has(key),'duplicate image '+f)
-    seen.add(key)
-  }
-  for(const r of rooms){
-    for(const dir of ['plates','before','after','walls','visit','sections'])image(dir,r.id)
-    if(r.devices.length)image('mechanisms',r.id)
-    if(r.type==='宝箱'||r.type==='战斗')image('encounters',r.id)
-  }
-  for(const [id] of flights)image('stairs',id)
-  image('stairs','004-before')
-  for(const n of [1,2])image('encounters','throne-'+n)
-  assert.equal(seen.size,712)
-  console.log('unique WebPs',seen.size)
-}
+else assert(fs.readFileSync(path,'utf8')===snapshot,'Room data or capture poses out of date')

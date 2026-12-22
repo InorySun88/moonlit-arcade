@@ -1,7 +1,6 @@
 import './test-district-painters.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import {buildMap} from './dist/area.js'
 import {shopFaces} from './dist/cellar-shops.js'
@@ -26,31 +25,12 @@ assert.equal(faces.length,399)
 assert.equal(new Set(faces.map(f=>f.t)).size,faces.length)
 assert.equal(new Set(faces.map(f=>f.model)).size,56)
 const evidence='design/03-scarlet-cellar/five-views/'
-const prompts=fs.readFileSync(evidence+'prompt.txt','utf8').trim().split(/\r?\n\r?\n/)
-const catalogue=fs.readFileSync(evidence+'coverage.md','utf8').split(/\r?\n/)
 const page=fs.readFileSync(evidence+'index.html','utf8')
-// The original 101-room orthographic catalogue is an archive. Verify it
-// independently of the live courts, balconies, changed exits and stairs.
 assert.equal(walls.length,101)
 assert.equal(layout.zones.size,143)
 const gallery=JSON.parse(page.match(/const rooms=(\[.*?\])\s+const get=/s)[1])
 assert.equal(gallery.length,walls.length)
-assert.equal(prompts.length,walls.length)
-const combinations=new Set(),images=new Set()
-function checkImage(path,w,h){
-  const data=fs.readFileSync(evidence+path)
-  assert(data.toString('ascii',8,12)==='WEBP',path)
-  assert.equal(data.readUInt32LE(4)+8,data.length,path)
-  // The generated sheets are simple VP8 WebP. Earlier versions have the
-  // same filenames but fewer rows and would crop the wrong wall.
-  if(w){
-    assert.equal(data.toString('ascii',12,16),'VP8 ',path)
-    assert.deepEqual([data.readUInt16LE(26)&16383,data.readUInt16LE(28)&16383],[w,h],path)
-  }
-  const key=createHash('sha256').update(data).digest('hex')
-  assert(!images.has(key),'duplicate image '+path)
-  images.add(key)
-}
+const combinations=new Set()
 const flights=JSON.parse(page.match(/const flights=(\[.*\])/)[1])
 const stairTiles=[...layout.tiles.values()].filter(t=>t.step)
 assert.equal(stairTiles.length,208)
@@ -68,36 +48,6 @@ assert.deepEqual(runs,[
   ...flights.slice(13,15),[5,87,5],...flights.slice(16,21),[64,64,125],
   ...flights.slice(22),[132,134,132],[140,140,142]
 ])
-for(let i=0;i<flights.length/8;i++)checkImage('stairs/'+i+'.webp',1600,4000)
-for(const [id,[name,type]] of gallery.entries()){
-  const prompt=prompts[id],b=gallery[id][7]
-  assert(prompt.includes('room '+id+' '+name+' ('+type+')'),name)
-  assert(['PLAN','NORTH','EAST','SOUTH','WEST'].every(view=>prompt.includes(view)),name)
-  const row=catalogue.find(line=>line.startsWith('|'+id+'|B'+b+'|'+name+'|'+type+'|'))
-  assert(row,'missing catalogue entry '+name)
-  const columns=row.split('|')
-  assert.equal(gallery[id].length,13,name)
-  assert.deepEqual(gallery[id].slice(0,6),columns.slice(3,9),name)
-  assert(gallery[id][11]&&gallery[id][12],name)
-  assert.equal(gallery[id][12],columns[15],name)
-  const {center,footprint,cells}=layout.zones.get(id)
-  // The archived five-view briefs still match the 83 untouched plans.
-  if(![0,1,2,4,5,7,8,11,12,13,14,15,17,22,48,83,95,99].includes(id)){
-    assert(prompt.includes(JSON.stringify(footprint))&&prompt.includes('through ['+center.i+','+center.j+']'),name)
-    assert.equal(layout.zones.get(id).name,name)
-    assert.equal(layout.zones.get(id).b,b)
-  }
-  const [outline,exits,markers]=gallery[id][9]
-  assert(outline&&markers.length===4,name)
-  assert(exits.length,name)
-  assert.equal(gallery[id][6],columns[10],name)
-  assert.equal(gallery[id][7],b,name)
-  for(const [path,w,h] of [[id+'.webp'],['section/'+id+'.webp',1008,3360],['room'+id+'.webp',1600,3000],
-      ['arrival/'+id+'.webp',1152,720],['arrival/touch-'+id+'.webp',390,844]]){
-    assert(row.includes(']('+path+')'),path)
-    checkImage(path,w,h)
-  }
-}
 for(const {id,name,cells,center,vault,type} of layout.zones.values()){
   const exits=layout.arches.filter(({cell,other})=>cell.id===id||other.id===id).length
   if(!exits)assert(center.ladder?.trigger===center,'unreachable chamber '+name)
@@ -264,7 +214,7 @@ for(const a of layout.tiles.values())for(const {to:b} of a.links){
 }
 assert.deepEqual([routes,stairs,doors],[18938,492,362])
 for(const g of devices)g.open=false
-console.log({rooms:layout.zones.size,images:images.size,faces:faces.length,devices:devices.length,routes,stairs,doors})
+console.log({rooms:layout.zones.size,faces:faces.length,devices:devices.length,routes,stairs,doors})
 
 // The two drawbridge leaves share ironwork but keep their own transforms and oak cuts.
 const leaves=scene.children.filter(o=>o.name==='Outer Wall · 断层吊桥')

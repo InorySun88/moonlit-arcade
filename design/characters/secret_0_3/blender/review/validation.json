@@ -1,0 +1,1506 @@
+{
+  "source": {
+    "kata.js": "b90ec002f592f4880269c989460ff20153fd407dff905a54401f5009e2bb0982",
+    "duel.js": "0b6b16393d1ea4fbdd72dafc80cb229a7506b3119cc78a365237350c8376e8c2",
+    "yinling.js": "be7d95ba46737a7b3fba26204c61cbf0ed1b27054158f83d8ad9a8387c4b4070",
+    "yinling-model.js": "10c83348a6586d82fc4e2cdfbc92481bb9ead40c60b0f793133cd4429c199f4f",
+    "strikes.js": "f25683633063cd613e8d0b6ab7466634fc633fc63387dbe98b188374d588542c",
+    "foes.js": "71f42ab4c2bcbbbf9e4f57a4acb538962cbee78b80ed1c8754494e632cf50753",
+    "footwork.js": "2fb4169ec0e1a2ef0b8d30bbdf1315df078b299f20c2d62f5e72d22949f15e84",
+    "magic.js": "b665e1b0454ec93dffaac77dbca0ca373e5fefad5de10dc53006c177dfb29bb1",
+    "fox.js": "7c21b16ac7adc226a01270b94570478ad5db94b6a0a8e0c840447b0d9a7ab5f6",
+    "face.js": "aa3d0187f78d3cb41a5258f23aad385c0d78d7a95176d413fda1b6487a395e29",
+    "YinlingField": "7e737c09294f9b910f202bded22e4fa0a565108c130f4b629e55cf620aea2819",
+    "art": "aad6f9642deb0fb971f7243566c3b90de08ec62a4a9e5298517732837dd0be15"
+  },
+  "role": {
+    "name": "Peony",
+    "id": "secret_0_3",
+    "cn": "九尾花魁",
+    "title": "绯月",
+    "weapon": "牡丹流苏扇",
+    "family": "fan",
+    "type": "折扇 · 狐火",
+    "art": "secret_0_3.png",
+    "portraitMap": "muses",
+    "ink": "#422155",
+    "accent": "#be8176",
+    "signature": "掩扇弄花",
+    "duration": 5.71,
+    "stageScale": 2.92,
+    "frame": 2.232,
+    "height": 1.828,
+    "eye": 1.617,
+    "base": 1.358,
+    "chin": 1.532,
+    "portrait": 1.62,
+    "artFrame": [
+      1.94,
+      2.06
+    ],
+    "crop": [
+      0,
+      0,
+      738,
+      1024
+    ],
+    "tagline": "绯月别殿 · 九尾花魁",
+    "core": [
+      "Pelvis",
+      "Spine",
+      "Ribs",
+      "Neck",
+      "Head"
+    ],
+    "limbs": [
+      [
+        "RightThigh",
+        "RightKnee",
+        "RightFoot",
+        "RightArm",
+        "RightElbow",
+        "RightHand"
+      ],
+      [
+        "LeftThigh",
+        "LeftKnee",
+        "LeftFoot",
+        "LeftArm",
+        "LeftElbow",
+        "LeftHand"
+      ]
+    ],
+    "grip": [
+      "Fan"
+    ],
+    "hero": "peony_burst",
+    "handFrame": 0.4,
+    "headFrame": 0.462,
+    "headLift": 0.058,
+    "gaze": 0.954,
+    "face": "Peony_Face",
+    "skin": "Court_Porcelain",
+    "bootYaw": [
+      -0.09,
+      0.09
+    ],
+    "originTime": 2.65,
+    "tip": [
+      0,
+      0.288,
+      0.0067
+    ],
+    "socket": [
+      0.011,
+      -0.065,
+      0.003
+    ],
+    "bottom": [
+      0,
+      0,
+      0
+    ],
+    "sheet": "secret_0_3.png",
+    "original": true,
+    "representation": "Display",
+    "registration": [
+      1.85,
+      1003
+    ]
+  },
+  "frames": 1711,
+  "bones": 124,
+  "scale": 1.032661543265094,
+  "identicalKeys": true,
+  "geometry": [
+    {
+      "vertices": 216075,
+      "triangles": 354697,
+      "components": 183,
+      "maxWeightError": 2.9802322387695312e-8,
+      "soleVertices": [
+        1580,
+        1579
+      ],
+      "gripMm": [
+        22.5286,
+        12.6137,
+        10.7725,
+        18.2588,
+        16.3826
+      ]
+    },
+    {
+      "vertices": 99042,
+      "triangles": 146774,
+      "components": 183,
+      "maxWeightError": 2.9802322387695312e-8,
+      "soleVertices": [
+        1566,
+        1565
+      ],
+      "gripMm": [
+        22.5286,
+        12.6137,
+        10.7725,
+        18.2588,
+        16.3826
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "name": "peony_fan",
+      "title": "花扇双返",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.244,
+      "beats": [
+        0.522,
+        0.728
+      ],
+      "contacts": [
+        0.522,
+        0.728
+      ],
+      "keys": 0
+    },
+    {
+      "name": "secret_0_3_pursuit",
+      "title": "香魂追月",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.038,
+      "beats": [
+        0.522
+      ],
+      "contacts": [
+        0.522
+      ],
+      "keys": 0
+    },
+    {
+      "name": "peony_kiss",
+      "title": "狐火留香",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.038,
+      "beats": [
+        0.522
+      ],
+      "contacts": [
+        0.522
+      ],
+      "keys": 0
+    },
+    {
+      "name": "peony_burst",
+      "title": "月下花宴",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.6560000000000001,
+      "beats": [
+        0.522,
+        0.728,
+        0.9339999999999999,
+        1.1400000000000001
+      ],
+      "contacts": [
+        0.522,
+        0.728,
+        0.9339999999999999,
+        1.1400000000000001
+      ],
+      "keys": 0
+    },
+    {
+      "name": "phase_1",
+      "title": "落英三叠",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.45,
+      "beats": [
+        0.522,
+        0.728,
+        0.9339999999999999
+      ],
+      "contacts": [
+        0.522,
+        0.728,
+        0.9339999999999999
+      ],
+      "keys": 0
+    },
+    {
+      "name": "phase_2",
+      "title": "绯扇回雪",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.52684,
+      "beats": [
+        0.42804,
+        0.5969599999999999,
+        0.7658799999999999,
+        0.9348000000000001,
+        1.10372
+      ],
+      "contacts": [
+        0.42804,
+        0.5969599999999999,
+        0.7658799999999999,
+        0.9348000000000001,
+        1.10372
+      ],
+      "keys": 0
+    },
+    {
+      "name": "phase_3",
+      "title": "九尾葬花",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 2.49798,
+      "beats": [
+        0.48546000000000006,
+        0.67704,
+        0.86862,
+        1.0602000000000003,
+        1.2517800000000001,
+        1.4433600000000002,
+        1.63494,
+        1.8265200000000001,
+        2.0181
+      ],
+      "contacts": [
+        0.48546000000000006,
+        0.67704,
+        0.86862,
+        1.0602000000000003,
+        1.2517800000000001,
+        1.4433600000000002,
+        1.63494,
+        1.8265200000000001,
+        2.0181
+      ],
+      "keys": 0
+    }
+  ],
+  "triggers": 7,
+  "hits": 25,
+  "totalBeats": 25,
+  "interpolatedSamples": 2076,
+  "clips": [
+    {
+      "name": "Idle",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 21.5134
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 35.9158
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 96.2234
+        },
+        "Fan": {
+          "mm": 0,
+          "deg": 94.311
+        },
+        "RightSleeve": {
+          "mm": 0.0001,
+          "deg": 21.5134
+        }
+      },
+      "supportKeys": 0,
+      "title": "待机",
+      "form": "native",
+      "frames": 344,
+      "hits": 0,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": -0.1757,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 96.2234,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 8.2118,
+        "minSilkMm": 332.7794,
+        "minPlumeMm": 92.2481,
+        "minFanGroundMm": 690.7512,
+        "minOpeningDeg": 140.9476,
+        "minFanMm": 25.7807,
+        "minFanSilkMm": 37.8037,
+        "minFanHairMm": 52.9074,
+        "minFanTrainMm": 74,
+        "minFanPlumeMm": 74,
+        "minHubMm": 25.3135,
+        "minCordMm": 52.3461,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 3.1065,
+        "leftWristStepDeg": 1.4584
+      },
+      "frameOf": {
+        "minSoleMm": 330,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 266,
+        "tipErrorMm": 58,
+        "minHemMm": 77,
+        "minSilkMm": 155,
+        "minPlumeMm": 75,
+        "minFanGroundMm": 241,
+        "minOpeningDeg": 0,
+        "minFanMm": 197,
+        "minFanSilkMm": 166,
+        "minFanHairMm": 126,
+        "minFanTrainMm": 0,
+        "minFanPlumeMm": 0,
+        "minHubMm": 159,
+        "minCordMm": 159,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 237,
+        "leftWristStepDeg": 299
+      }
+    },
+    {
+      "name": "Invitation",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 21.9518
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 41.3373
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 82.7805
+        },
+        "Fan": {
+          "mm": 0,
+          "deg": 72.0758
+        },
+        "RightSleeve": {
+          "mm": 0.0001,
+          "deg": 21.9518
+        }
+      },
+      "supportKeys": 0,
+      "title": "掩扇弄花",
+      "form": "native",
+      "frames": 344,
+      "hits": 0,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 82.7805,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 8.2176,
+        "minSilkMm": 331.7939,
+        "minPlumeMm": 92.2481,
+        "minFanGroundMm": 667.7865,
+        "minOpeningDeg": 95.63,
+        "minFanMm": 27.82,
+        "minFanSilkMm": 23.2422,
+        "minFanHairMm": 74,
+        "minFanTrainMm": 17.0383,
+        "minFanPlumeMm": 74,
+        "minHubMm": 33.9052,
+        "minCordMm": 59.5482,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 2.8325,
+        "leftWristStepDeg": 1.5484
+      },
+      "frameOf": {
+        "minSoleMm": 250,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 56,
+        "tipErrorMm": 164,
+        "minHemMm": 236,
+        "minSilkMm": 314,
+        "minPlumeMm": 234,
+        "minFanGroundMm": 88,
+        "minOpeningDeg": 190,
+        "minFanMm": 6,
+        "minFanSilkMm": 195,
+        "minFanHairMm": 0,
+        "minFanTrainMm": 4,
+        "minFanPlumeMm": 0,
+        "minHubMm": 280,
+        "minCordMm": 291,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 266,
+        "leftWristStepDeg": 118
+      }
+    },
+    {
+      "name": "Walk",
+      "boneChanges": {},
+      "supportKeys": 0,
+      "title": "步行",
+      "form": "gait",
+      "frames": 57,
+      "hits": 0,
+      "air": 0,
+      "slide": [
+        {
+          "intervals": 35,
+          "sourceMps": 1.3364,
+          "scaledMps": 1.38,
+          "sourcePeakMm": 24.1822,
+          "peakMm": 24.8434,
+          "meanMm": 6.2146
+        },
+        {
+          "intervals": 35,
+          "sourceMps": 1.3364,
+          "scaledMps": 1.38,
+          "sourcePeakMm": 24.1822,
+          "peakMm": 24.8434,
+          "meanMm": 6.2146
+        }
+      ],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "pelvisDeg": 0,
+        "spineDeg": 0,
+        "ribsDeg": 0,
+        "neckDeg": 0,
+        "headDeg": 0,
+        "hipXZmm": 0,
+        "hipHeightMm": 22.1166,
+        "right_hipDirDeg": 7.0468,
+        "right_kneeDirDeg": 8.5036,
+        "right_shoulderDirDeg": 0,
+        "right_elbowDirDeg": 0,
+        "rightAnkleDeg": 0,
+        "rightHandDeg": 16.9023,
+        "rightWristOffsetMm": 28.052,
+        "left_hipDirDeg": 7.0468,
+        "left_kneeDirDeg": 8.5036,
+        "left_shoulderDirDeg": 0,
+        "left_elbowDirDeg": 0,
+        "leftAnkleDeg": 0,
+        "leftHandDeg": 0,
+        "leftWristOffsetMm": 28.052,
+        "supportMm": 0.0001,
+        "leftSoleMm": 35.4084,
+        "rightSoleMm": 35.4084,
+        "minHemMm": 8.0266,
+        "minSilkMm": 314.9526,
+        "minPlumeMm": 138.7436,
+        "minFanGroundMm": 655.935,
+        "minOpeningDeg": 47.6403,
+        "minFanMm": 37.5355,
+        "minFanSilkMm": 54.5932,
+        "minFanHairMm": 32.0599,
+        "minFanTrainMm": 18.0214,
+        "minFanPlumeMm": 74,
+        "minHubMm": 13.0439,
+        "minCordMm": 3.3153,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 1.8071,
+        "leftWristStepDeg": 1.8071
+      },
+      "frameOf": {
+        "minSoleMm": 11,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "pelvisDeg": 15,
+        "spineDeg": 4,
+        "ribsDeg": 6,
+        "neckDeg": 4,
+        "headDeg": 16,
+        "hipXZmm": 47,
+        "hipHeightMm": 17,
+        "right_hipDirDeg": 45,
+        "right_kneeDirDeg": 45,
+        "right_shoulderDirDeg": 11,
+        "right_elbowDirDeg": 31,
+        "rightAnkleDeg": 51,
+        "rightHandDeg": 32,
+        "rightWristOffsetMm": 25,
+        "left_hipDirDeg": 17,
+        "left_kneeDirDeg": 17,
+        "left_shoulderDirDeg": 54,
+        "left_elbowDirDeg": 54,
+        "leftAnkleDeg": 32,
+        "leftHandDeg": 54,
+        "leftWristOffsetMm": 53,
+        "supportMm": 46,
+        "leftSoleMm": 26,
+        "rightSoleMm": 54,
+        "minHemMm": 48,
+        "minSilkMm": 41,
+        "minPlumeMm": 46,
+        "minFanGroundMm": 19,
+        "minOpeningDeg": 0,
+        "minFanMm": 40,
+        "minFanSilkMm": 14,
+        "minFanHairMm": 16,
+        "minFanTrainMm": 26,
+        "minFanPlumeMm": 0,
+        "minHubMm": 26,
+        "minCordMm": 16,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 53,
+        "leftWristStepDeg": 25
+      }
+    },
+    {
+      "name": "Run",
+      "boneChanges": {},
+      "supportKeys": 0,
+      "title": "跑步",
+      "form": "gait",
+      "frames": 41,
+      "hits": 0,
+      "air": 12,
+      "slide": [
+        {
+          "intervals": 12,
+          "sourceMps": 3.6259,
+          "scaledMps": 3.7444,
+          "sourcePeakMm": 22.8487,
+          "peakMm": 23.2559,
+          "meanMm": 8.7105
+        },
+        {
+          "intervals": 12,
+          "sourceMps": 3.6259,
+          "scaledMps": 3.7444,
+          "sourcePeakMm": 22.8487,
+          "peakMm": 23.2559,
+          "meanMm": 8.7105
+        }
+      ],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "pelvisDeg": 0,
+        "spineDeg": 0,
+        "ribsDeg": 0,
+        "neckDeg": 0,
+        "headDeg": 0,
+        "hipXZmm": 0,
+        "hipHeightMm": 20.3871,
+        "right_hipDirDeg": 0,
+        "right_kneeDirDeg": 0,
+        "right_shoulderDirDeg": 0,
+        "right_elbowDirDeg": 0,
+        "rightAnkleDeg": 0,
+        "rightHandDeg": 32.1429,
+        "rightWristOffsetMm": 30.6429,
+        "left_hipDirDeg": 0,
+        "left_kneeDirDeg": 0,
+        "left_shoulderDirDeg": 0,
+        "left_elbowDirDeg": 0,
+        "leftAnkleDeg": 0,
+        "leftHandDeg": 0,
+        "leftWristOffsetMm": 30.6429,
+        "supportMm": 0.0001,
+        "leftSoleMm": 43.4069,
+        "rightSoleMm": 43.4068,
+        "minHemMm": 8.3142,
+        "minSilkMm": 291.9278,
+        "minPlumeMm": 211.5681,
+        "minFanGroundMm": 818.5967,
+        "minOpeningDeg": 29.7349,
+        "minFanMm": 37.8811,
+        "minFanSilkMm": 45.9092,
+        "minFanHairMm": 12.1131,
+        "minFanTrainMm": 57.9432,
+        "minFanPlumeMm": 74,
+        "minHubMm": 9.0255,
+        "minCordMm": 24.2076,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 1.6194,
+        "leftWristStepDeg": 1.6194
+      },
+      "frameOf": {
+        "minSoleMm": 33,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "pelvisDeg": 35,
+        "spineDeg": 39,
+        "ribsDeg": 2,
+        "neckDeg": 0,
+        "headDeg": 31,
+        "hipXZmm": 32,
+        "hipHeightMm": 14,
+        "right_hipDirDeg": 35,
+        "right_kneeDirDeg": 39,
+        "right_shoulderDirDeg": 32,
+        "right_elbowDirDeg": 36,
+        "rightAnkleDeg": 36,
+        "rightHandDeg": 35,
+        "rightWristOffsetMm": 16,
+        "left_hipDirDeg": 32,
+        "left_kneeDirDeg": 32,
+        "left_shoulderDirDeg": 20,
+        "left_elbowDirDeg": 39,
+        "leftAnkleDeg": 39,
+        "leftHandDeg": 39,
+        "leftWristOffsetMm": 36,
+        "supportMm": 6,
+        "leftSoleMm": 14,
+        "rightSoleMm": 34,
+        "minHemMm": 39,
+        "minSilkMm": 18,
+        "minPlumeMm": 33,
+        "minFanGroundMm": 13,
+        "minOpeningDeg": 33,
+        "minFanMm": 18,
+        "minFanSilkMm": 3,
+        "minFanHairMm": 32,
+        "minFanTrainMm": 12,
+        "minFanPlumeMm": 0,
+        "minHubMm": 4,
+        "minCordMm": 18,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 4,
+        "leftWristStepDeg": 24
+      }
+    },
+    {
+      "name": "Recover",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 14.0685
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 17.1545
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 75.5119
+        },
+        "Fan": {
+          "mm": 0,
+          "deg": 75.801
+        },
+        "RightSleeve": {
+          "mm": 0.0001,
+          "deg": 14.0685
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 60.6635
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 48.5064
+        },
+        "RightThigh": {
+          "mm": 0,
+          "deg": 2.28
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 4.7834
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 2.8075
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 4.651
+        },
+        "RightFlex1": {
+          "mm": 0,
+          "deg": 4.7834
+        },
+        "RightFlex3": {
+          "mm": 0,
+          "deg": 4.5186
+        },
+        "RightFlex5": {
+          "mm": 0,
+          "deg": 3.8358
+        },
+        "RightFlex7": {
+          "mm": 0,
+          "deg": 2.9017
+        },
+        "RightFlex9": {
+          "mm": 0,
+          "deg": 1.8835
+        },
+        "RightFlex11": {
+          "mm": 0,
+          "deg": 0.9488
+        },
+        "LeftFlex1": {
+          "mm": 0,
+          "deg": 4.651
+        },
+        "LeftFlex3": {
+          "mm": 0,
+          "deg": 4.3937
+        },
+        "LeftFlex5": {
+          "mm": 0,
+          "deg": 3.73
+        },
+        "LeftFlex7": {
+          "mm": 0,
+          "deg": 2.8219
+        },
+        "LeftFlex9": {
+          "mm": 0,
+          "deg": 1.8319
+        },
+        "LeftFlex11": {
+          "mm": 0,
+          "deg": 0.9228
+        },
+        "RightFlex13": {
+          "mm": 0,
+          "deg": 0.2651
+        },
+        "LeftFlex13": {
+          "mm": 0,
+          "deg": 0.2579
+        },
+        "Tail_-4": {
+          "mm": 8.1609,
+          "deg": 0
+        }
+      },
+      "supportKeys": 0,
+      "title": "伏地 · 起身",
+      "form": "native",
+      "frames": 142,
+      "hits": 0,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 8.1609,
+        "originalDeg": 75.801,
+        "tipErrorMm": 64.3895,
+        "minHemMm": 8.3851,
+        "minSilkMm": 32.3348,
+        "minPlumeMm": 14,
+        "minFanGroundMm": 130.6476,
+        "minOpeningDeg": 19.3098,
+        "minFanMm": 26.0573,
+        "minFanSilkMm": 46.2432,
+        "minFanHairMm": 52.9074,
+        "minFanTrainMm": 74,
+        "minFanPlumeMm": 74,
+        "minHubMm": 27.0954,
+        "minCordMm": 27.5121,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 11.3554,
+        "leftWristStepDeg": 16.0283
+      },
+      "frameOf": {
+        "minSoleMm": 5,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 60,
+        "originalDeg": 0,
+        "tipErrorMm": 77,
+        "minHemMm": 120,
+        "minSilkMm": 47,
+        "minPlumeMm": 56,
+        "minFanGroundMm": 76,
+        "minOpeningDeg": 32,
+        "minFanMm": 47,
+        "minFanSilkMm": 141,
+        "minFanHairMm": 126,
+        "minFanTrainMm": 0,
+        "minFanPlumeMm": 0,
+        "minHubMm": 141,
+        "minCordMm": 76,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 24,
+        "leftWristStepDeg": 27
+      }
+    },
+    {
+      "name": "Display",
+      "boneChanges": {},
+      "supportKeys": 0,
+      "title": "赤扇 · 托火",
+      "form": "study",
+      "frames": 121,
+      "hits": 0,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "minHemMm": 8.4604,
+        "minSilkMm": 474.537,
+        "minPlumeMm": 198.7082,
+        "minFanGroundMm": 862.614,
+        "minOpeningDeg": 140.9476,
+        "minFanMm": 30.8988,
+        "minFanSilkMm": 56.7407,
+        "minFanHairMm": 74,
+        "minFanTrainMm": 74,
+        "minFanPlumeMm": 74,
+        "minHubMm": 29.1009,
+        "minCordMm": 56.3943,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 0.0976,
+        "leftWristStepDeg": 0.0645
+      },
+      "frameOf": {
+        "minSoleMm": 12,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "minHemMm": 26,
+        "minSilkMm": 29,
+        "minPlumeMm": 90,
+        "minFanGroundMm": 92,
+        "minOpeningDeg": 0,
+        "minFanMm": 90,
+        "minFanSilkMm": 30,
+        "minFanHairMm": 0,
+        "minFanTrainMm": 0,
+        "minFanPlumeMm": 0,
+        "minHubMm": 90,
+        "minCordMm": 99,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 67,
+        "leftWristStepDeg": 120
+      }
+    },
+    {
+      "name": "peony_fan",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 21.1023
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 37.9739
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 82.0416
+        },
+        "Fan": {
+          "mm": 0,
+          "deg": 71.9242
+        },
+        "RightSleeve": {
+          "mm": 0.0001,
+          "deg": 59.1197
+        }
+      },
+      "supportKeys": 1,
+      "title": "花扇双返",
+      "form": "enemy",
+      "frames": 78,
+      "hits": 2,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 82.0416,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 8.3301,
+        "minSilkMm": 346.9621,
+        "minPlumeMm": 42.6681,
+        "minFanGroundMm": 658.4319,
+        "minOpeningDeg": 15.8104,
+        "minFanMm": 23.6136,
+        "minFanSilkMm": 6.6535,
+        "minFanHairMm": 74,
+        "minFanTrainMm": 30.0044,
+        "minFanPlumeMm": 74,
+        "minHubMm": 26.7664,
+        "minCordMm": 42.3666,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 8.773,
+        "leftWristStepDeg": 4.2129
+      },
+      "frameOf": {
+        "minSoleMm": 20,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 19,
+        "tipErrorMm": 12,
+        "minHemMm": 33,
+        "minSilkMm": 4,
+        "minPlumeMm": 14,
+        "minFanGroundMm": 66,
+        "minOpeningDeg": 17,
+        "minFanMm": 20,
+        "minFanSilkMm": 11,
+        "minFanHairMm": 0,
+        "minFanTrainMm": 0,
+        "minFanPlumeMm": 0,
+        "minHubMm": 19,
+        "minCordMm": 13,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 9
+      }
+    },
+    {
+      "name": "secret_0_3_pursuit",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 21.289
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 39.1107
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 80.0655
+        },
+        "Fan": {
+          "mm": 0,
+          "deg": 71.7922
+        },
+        "RightSleeve": {
+          "mm": 0.0001,
+          "deg": 21.289
+        }
+      },
+      "supportKeys": 0,
+      "title": "香魂追月",
+      "form": "enemy",
+      "frames": 65,
+      "hits": 1,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": -0.0001,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 80.0655,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 8.2941,
+        "minSilkMm": 366.8509,
+        "minPlumeMm": 81.6638,
+        "minFanGroundMm": 671.5213,
+        "minOpeningDeg": 140.9476,
+        "minFanMm": 25.7544,
+        "minFanSilkMm": 18.6222,
+        "minFanHairMm": 56.5555,
+        "minFanTrainMm": 40.9208,
+        "minFanPlumeMm": 74,
+        "minHubMm": 31.0541,
+        "minCordMm": 56.6615,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 8.5802,
+        "leftWristStepDeg": 5.191
+      },
+      "frameOf": {
+        "minSoleMm": 13,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 0,
+        "tipErrorMm": 14,
+        "minHemMm": 22,
+        "minSilkMm": 59,
+        "minPlumeMm": 14,
+        "minFanGroundMm": 1,
+        "minOpeningDeg": 0,
+        "minFanMm": 20,
+        "minFanSilkMm": 14,
+        "minFanHairMm": 31,
+        "minFanTrainMm": 62.28,
+        "minFanPlumeMm": 0,
+        "minHubMm": 14,
+        "minCordMm": 14,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 6,
+        "leftWristStepDeg": 9
+      }
+    },
+    {
+      "name": "peony_kiss",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 21.7635
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 40.335
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 82.1069
+        },
+        "Fan": {
+          "mm": 0,
+          "deg": 71.9898
+        },
+        "RightSleeve": {
+          "mm": 0.0001,
+          "deg": 59.1197
+        }
+      },
+      "supportKeys": 1,
+      "title": "狐火留香",
+      "form": "enemy",
+      "frames": 65,
+      "hits": 1,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 82.1069,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 8.3301,
+        "minSilkMm": 346.9621,
+        "minPlumeMm": 42.6681,
+        "minFanGroundMm": 663.5646,
+        "minOpeningDeg": 15.8104,
+        "minFanMm": 23.6136,
+        "minFanSilkMm": 6.6535,
+        "minFanHairMm": 74,
+        "minFanTrainMm": 30.0044,
+        "minFanPlumeMm": 74,
+        "minHubMm": 26.7664,
+        "minCordMm": 38.7132,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 8.773,
+        "leftWristStepDeg": 4.2129
+      },
+      "frameOf": {
+        "minSoleMm": 20,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 62,
+        "tipErrorMm": 60,
+        "minHemMm": 33,
+        "minSilkMm": 4,
+        "minPlumeMm": 14,
+        "minFanGroundMm": 54,
+        "minOpeningDeg": 17,
+        "minFanMm": 20,
+        "minFanSilkMm": 11,
+        "minFanHairMm": 0,
+        "minFanTrainMm": 0,
+        "minFanPlumeMm": 0,
+        "minHubMm": 19,
+        "minCordMm": 14,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 9
+      }
+    },
+    {
+      "name": "peony_burst",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 20.5402
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 36.4568
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 77.2784
+        },
+        "Fan": {
+          "mm": 0,
+          "deg": 66.9513
+        },
+        "RightSleeve": {
+          "mm": 0.0001,
+          "deg": 20.5402
+        }
+      },
+      "supportKeys": 1,
+      "title": "月下花宴",
+      "form": "enemy",
+      "frames": 105,
+      "hits": 4,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 77.2784,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 8.3278,
+        "minSilkMm": 367.479,
+        "minPlumeMm": 31.592,
+        "minFanGroundMm": 684.9962,
+        "minOpeningDeg": 37.7816,
+        "minFanMm": 24.1298,
+        "minFanSilkMm": 10.477,
+        "minFanHairMm": 56.1218,
+        "minFanTrainMm": 40.6353,
+        "minFanPlumeMm": 74,
+        "minHubMm": 30.1353,
+        "minCordMm": 53.0807,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 8.1141,
+        "leftWristStepDeg": 5.0146
+      },
+      "frameOf": {
+        "minSoleMm": 18,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 10,
+        "tipErrorMm": 99,
+        "minHemMm": 24,
+        "minSilkMm": 96,
+        "minPlumeMm": 14,
+        "minFanGroundMm": 90,
+        "minOpeningDeg": 14,
+        "minFanMm": 21,
+        "minFanSilkMm": 15,
+        "minFanHairMm": 65,
+        "minFanTrainMm": 99.36,
+        "minFanPlumeMm": 0,
+        "minHubMm": 19,
+        "minCordMm": 13,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 9
+      }
+    },
+    {
+      "name": "phase_1",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 20.5402
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 34.7528
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 77.2784
+        },
+        "Fan": {
+          "mm": 0,
+          "deg": 68.115
+        },
+        "RightSleeve": {
+          "mm": 0.0001,
+          "deg": 20.5402
+        }
+      },
+      "supportKeys": 1,
+      "title": "落英三叠",
+      "form": "enemy",
+      "frames": 91,
+      "hits": 3,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 77.2784,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 8.3278,
+        "minSilkMm": 359.1488,
+        "minPlumeMm": 31.592,
+        "minFanGroundMm": 678.3956,
+        "minOpeningDeg": 37.7816,
+        "minFanMm": 24.1298,
+        "minFanSilkMm": 10.477,
+        "minFanHairMm": 58.7619,
+        "minFanTrainMm": 63.1289,
+        "minFanPlumeMm": 74,
+        "minHubMm": 30.1353,
+        "minCordMm": 53.6971,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 8.1141,
+        "leftWristStepDeg": 5.0146
+      },
+      "frameOf": {
+        "minSoleMm": 18,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 10,
+        "tipErrorMm": 3,
+        "minHemMm": 24,
+        "minSilkMm": 85,
+        "minPlumeMm": 14,
+        "minFanGroundMm": 78,
+        "minOpeningDeg": 14,
+        "minFanMm": 21,
+        "minFanSilkMm": 15,
+        "minFanHairMm": 61,
+        "minFanTrainMm": 87,
+        "minFanPlumeMm": 0,
+        "minHubMm": 19,
+        "minCordMm": 14,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 9
+      }
+    },
+    {
+      "name": "phase_2",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 70.4392
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 85.1781
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 148.5162
+        },
+        "Fan": {
+          "mm": 0,
+          "deg": 139.6795
+        },
+        "RightSleeve": {
+          "mm": 0.0001,
+          "deg": 70.4392
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 18.0767
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 3.9425
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 3.9425
+        },
+        "LeftSleeve": {
+          "mm": 0.1321,
+          "deg": 3.9425
+        },
+        "Trim_30": {
+          "mm": 3.1911,
+          "deg": 3.9425
+        }
+      },
+      "supportKeys": 0,
+      "title": "绯扇回雪",
+      "form": "enemy",
+      "frames": 98,
+      "hits": 5,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": -0.0001,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 3.1911,
+        "originalDeg": 148.5162,
+        "tipErrorMm": 193.4967,
+        "minHemMm": 55.1931,
+        "minSilkMm": 947.0081,
+        "minPlumeMm": 175.3583,
+        "minFanGroundMm": 751.8909,
+        "minOpeningDeg": 76.386,
+        "minFanMm": 15.8803,
+        "minFanSilkMm": 10.7827,
+        "minFanHairMm": 18.066,
+        "minFanTrainMm": 64.8392,
+        "minFanPlumeMm": 74,
+        "minHubMm": 15.3539,
+        "minCordMm": 31.3074,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 56.1832,
+        "leftWristStepDeg": 42.6809
+      },
+      "frameOf": {
+        "minSoleMm": 79,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 81,
+        "originalDeg": 0,
+        "tipErrorMm": 74,
+        "minHemMm": 91.6104,
+        "minSilkMm": 36,
+        "minPlumeMm": 91.6104,
+        "minFanGroundMm": 83,
+        "minOpeningDeg": 50,
+        "minFanMm": 22,
+        "minFanSilkMm": 8,
+        "minFanHairMm": 83,
+        "minFanTrainMm": 11,
+        "minFanPlumeMm": 0,
+        "minHubMm": 0,
+        "minCordMm": 21,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 8,
+        "leftWristStepDeg": 77
+      }
+    },
+    {
+      "name": "phase_3",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 94.9211
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 161.898
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 176.2822
+        },
+        "Fan": {
+          "mm": 0,
+          "deg": 179.6765
+        },
+        "RightSleeve": {
+          "mm": 1.5688,
+          "deg": 94.9211
+        },
+        "Trim_22": {
+          "mm": 37.8974,
+          "deg": 48.2219
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 28.3049
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 23.6802
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 31.5608
+        },
+        "LeftSleeve": {
+          "mm": 0.0001,
+          "deg": 28.3049
+        }
+      },
+      "supportKeys": 0,
+      "title": "九尾葬花",
+      "form": "enemy",
+      "frames": 160,
+      "hits": 9,
+      "air": 22,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": -0.0001,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 37.8974,
+        "originalDeg": 179.6765,
+        "tipErrorMm": 154.4798,
+        "minHemMm": 50.7828,
+        "minSilkMm": 863.8145,
+        "minPlumeMm": 166.4656,
+        "minFanGroundMm": 843.6468,
+        "minOpeningDeg": 12.8343,
+        "minFanMm": 9.9414,
+        "minFanSilkMm": 12.7522,
+        "minFanHairMm": 5.323,
+        "minFanTrainMm": 74,
+        "minFanPlumeMm": 3.0984,
+        "minHubMm": 23.4487,
+        "minCordMm": 14.0459,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 65.4339,
+        "leftWristStepDeg": 25.5268
+      },
+      "frameOf": {
+        "minSoleMm": 1,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 8,
+        "originalDeg": 15,
+        "tipErrorMm": 17,
+        "minHemMm": 4,
+        "minSilkMm": 130,
+        "minPlumeMm": 5,
+        "minFanGroundMm": 126,
+        "minOpeningDeg": 48,
+        "minFanMm": 145,
+        "minFanSilkMm": 141,
+        "minFanHairMm": 48,
+        "minFanTrainMm": 0,
+        "minFanPlumeMm": 16,
+        "minHubMm": 142,
+        "minCordMm": 117,
+        "axisMm": 0,
+        "fingerGapMm": 0,
+        "rightWristStepDeg": 8,
+        "leftWristStepDeg": 127
+      }
+    }
+  ]
+}

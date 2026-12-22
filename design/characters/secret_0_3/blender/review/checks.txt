@@ -1,0 +1,53 @@
+09f2c6eaa4b32dc4ba0c8829786a2514f42534a6
+v26.4.0
+isolated secret_0_3 79857 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Saving Peony 188 7
+Saving Head 82 7
+isolated secret_0_3 79875 MCP for Blender [1, 7] 5.2.2 LTS Peony | secret_0_3 · 九尾花魁 · 牡丹流苏扇 188 /design/characters/secret_0_3/blender/.qa/v11/Peony.blend
+Pose probes 51 max mm 0.009318362250071793
+Read Peony 124 joints 183 parts 1715 samples 13 clips
+isolated secret_0_3 79895 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Peony.glb 13 actions ['phase_3', 'phase_2', 'phase_1', 'peony_burst', 'peony_kiss'] 13 tracks 124 joints 354697 tris 7 images
+Peony-Field.glb 13 actions ['phase_3', 'phase_2', 'phase_1', 'peony_burst', 'peony_kiss'] 13 tracks 124 joints 146774 tris 7 images
+isolated secret_0_3 79913 MCP for Blender [1, 7] 5.2.2 LTS Peony | secret_0_3 · 九尾花魁 · 牡丹流苏扇 188 /design/characters/secret_0_3/blender/.qa/v11/Peony.blend
+Pose probes 51 max mm 0.009318362250071793
+Read Peony 124 joints 183 parts 1715 samples 13 clips
+Rebuild identical
+isolated secret_0_3 79940 MCP for Blender [1, 7] 5.2.2 LTS Peony | secret_0_3 · Head 头颈肩 82 /design/characters/secret_0_3/blender/.qa/v11/Head.blend
+isolated secret_0_3 79967 MCP for Blender [1, 7] 5.2.2 LTS Peony | secret_0_3 · 九尾花魁 · 牡丹流苏扇 188 /design/characters/secret_0_3/blender/.qa/v11/Peony.blend
+check-yinling-motion.mjs --runtime --report / check-yinling-runtime.mjs / check-practice-roster.mjs / check-practice-roster-rigs.mjs
+Yinling's Blender body motion: 165 clips, 42208 frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.
+PASS: portrait button starts the near request even without a draw frame
+PASS: failed near download retries once on the next visit, never on every frame
+PASS: real mirror-party clones only show the full body in both views
+PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.
+PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.
+PASS real production roster loaders, 3 native fighters, 6 guest schools, gesture, finite camera, clean scene return; 1176 simulated frames (CPU, no WebGL).
+check-practice-roster-browser.mjs (temporary headless Metal, extended timeout, loopback)
+check-boss-knockdown.mjs / check-foe-staging.mjs
+1 bosses knocked down, 2 on their knees or hips, 0 weapons on the floor. Weight on the floor, legs together, hands lowered, no snapping.
+court_ember: released 1170 merged source geometries; kept 135 mounted outputs
+lord_0: released 1725 merged source geometries; kept 157 mounted outputs
+PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS full game desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+Loaded Peony 13
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
+Video Display 96 96
+Video Idle 72 168
+Video Walk 112 280
+Video Run 120 400
+Video Walk 112 512
+Video Invitation 343 855
+Video peony_burst 199 1054
+Video phase_3 150 1204
+Video Display 72 1276
+Rendered 1276 60 fps frames
+stream,h264,1280,720,60/1,21.266667,1276,
+c6cf8c5e386191e6f66de2d5a31396ac7e8681121c1105a43741eef7b72172e3  Head.blend
+e55d4efdd9c418bde5804c4a00a557661f2a1704807c4e42dc11f83ccebc4ac3  Peony.blend
+22f7198b71fe26d34443398100738b4e74c3b3015239153b779e988aff40815f  Peony-Field.glb
+73b062d9126a33dc50480c3292e82561299ecdb1eb133dde7e4fcd4ec23d88d1  Peony.glb
+7ff20d298b1cf18318a5349e3524d274c8fbb5ca3ee733583153ed58f84cd885  viewer.html
+ec2dfef183374fe17175e073e741767bbf7400d9fa37bfa2c9634c95cb7274b6  review/motion.mp4
+Verified 九尾花魁 13 clips 1711 frames 2076 interpolated poses 7 triggers 25 beats

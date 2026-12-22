@@ -1,4 +1,5 @@
 // From the repository root: node design/02-triumphal-avenue/rooms/check.mjs
+import '../../../test-district-painters.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'

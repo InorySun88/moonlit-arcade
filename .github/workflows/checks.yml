@@ -23,12 +23,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # design 有 4 GB 多，只取检查要读的 design/qa
+      # design 主要是角色图，只取检查要读的目录；往 test 里加 design 下的检查时，这里也要加上
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             dist
             design/qa
+            design/02-triumphal-avenue
+            design/04-chapel
+            design/06-foundry
+            design/07-tides
+            design/08-crypt
+            design/09-archive
+            design/10-ballroom
+            design/11-clock
+            design/12-skybridge
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:

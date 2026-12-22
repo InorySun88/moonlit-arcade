@@ -125,7 +125,7 @@ const atlas='design/08-crypt/views/survey.js'
 const source='const rooms=[\n'+rooms.map(r=>JSON.stringify(r)).join(',\n')+'\n]\n'
 if(process.argv.includes('--record'))fs.writeFileSync(atlas,source)
 assert(fs.readFileSync(atlas,'utf8')===source,'Recheck layout before updating the atlas')
-if(process.argv.includes('--assets')){
+{
  const files='design/08-crypt/'
  const prompts=fs.readFileSync(files+'prompt.txt','utf8').split('\n').filter(t=>/^\d{3} /.test(t))
  const entries=fs.readFileSync(files+'rooms.md','utf8').split('\n').filter(t=>/^\|\d+\|/.test(t))
@@ -312,9 +312,10 @@ for(const {id,type,name,center} of a.zones.values()){
    assert.equal(run.state.battle.zone,12)
    assert.equal(run.state.battle.node,id)
  }else{
-   assert.equal(run.prompt(),{宝箱:'开启宝箱',祭坛:'触碰祭坛',休息:'休息并存档'}[type])
+   assert.equal(run.prompt(),{宝箱:'开启宝箱',祭坛:'',休息:'休息并存档'}[type],name)
    const result=run.interact()
-   assert(result.ok&&(type==='休息'?result.rest:result.loot),name)
+   if(type==='祭坛')assert(!result.ok,name)
+   else assert(result.ok&&(type==='休息'?result.rest:result.loot),name)
    const loaded=newRun(582340,store),where=loaded.begin()
    assert.deepEqual(where,{...pos(center),yaw:0})
    loaded.enter(where,0)

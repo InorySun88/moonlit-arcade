@@ -6,7 +6,7 @@ import {availableParallelism} from 'node:os'
 const [mode,...names]=process.argv.slice(2)
 if(mode&&(!['--only','--skip'].includes(mode)||mode==='--only'&&!names.length))throw Error('用法：node run-checks.mjs [--only|--skip 名称...]')
 const all=JSON.parse(readFileSync('package.json','utf8')).scripts.test.split(' && ').map(step=>{
-  const check=step.match(/^node (check[\w-]*\.mjs)$/)?.[1]
+  const check=step.match(/^node ((?:design\/[\w/-]+\/)?check[\w-]*\.mjs)$/)?.[1]
   if(!check)throw Error('test 里有无法识别的步骤：'+step)
   return check
 })

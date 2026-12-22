@@ -56,7 +56,7 @@
 
 ## 复验
 
-在工作树根目录运行 `node design/08-crypt/check.mjs --assets` 可核对实模、位置数据、图片、采集统计和事件。检查通过，涵盖 112 室和 672 张图。只有实际改动布局并复核后，才用 `--record` 更新图册平面数据。
+在工作树根目录运行 `node design/08-crypt/check.mjs` 可核对实模、位置数据、图片、采集统计和事件。检查通过，涵盖 112 室和 672 张图。只有实际改动布局并复核后，才用 `--record` 更新图册平面数据。
 
 原分支基于 `6270c50` 时通过全城测试。同步主线 `4a85433` 后，`npm test` 与 `npm run castle` 在凯旋大道自动战斗 `check-castle.mjs:358` 得到败北，断言要求胜利。单独运行 `node check-combos.mjs` 时，`check-combos.mjs:820` 的莲花切换路线断言失败。在相同版本的未改动主线上运行 `npm test` 和 `node check-combos.mjs`，分别复现了这两处失败。本区保留原有战斗逻辑和断言。
 

@@ -92,8 +92,17 @@ async function start(){
      mixer.update(0)
    }
    const v=V(),q=Q()
+   const morphRest=meshes.filter(([o])=>o.morphTargetInfluences).map(([o])=>[o,o.morphTargetInfluences.slice()])
+   let overlaid=false
    function pose(){
      const isOriginal=a===clips[0]||a===clips[1]
+     const manual=(ref&&a.src)||(legacy&&!isOriginal)
+     if(overlaid&&!manual){
+       mixer.stopAllAction();current=null
+       for(const [o,p,q] of rest){o.position.copy(p);o.quaternion.copy(q)}
+       for(const [o,w] of morphRest)o.morphTargetInfluences.splice(0,w.length,...w)
+     }
+     overlaid=!!manual
      if(ref){
        model.position.set(0,0,0);model.quaternion.identity()
        rig.visible=!!a.src&&!grey

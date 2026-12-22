@@ -1,0 +1,53 @@
+09f2c6eaa4b32dc4ba0c8829786a2514f42534a6
+v26.4.0
+isolated court_ember 37843 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Saving Ember 160 7
+Saving Head 70 7
+isolated court_ember 37854 MCP for Blender [1, 7] 5.2.2 LTS Ember | court_ember · 焰心火妖 · 焰心重剑 160 /design/characters/court_ember/blender/.qa/v10/Ember.blend
+Pose probes 38 max mm 0.005180206037832848
+Read Ember 67 joints 155 parts 1249 samples 13 clips
+isolated court_ember 37878 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Ember.glb 13 actions ['phase_3', 'phase_2', 'phase_1', 'ember_burst', 'ember_skill'] 13 tracks 67 joints 301433 tris 7 images
+Ember-Field.glb 13 actions ['phase_3', 'phase_2', 'phase_1', 'ember_burst', 'ember_skill'] 13 tracks 67 joints 127385 tris 7 images
+isolated court_ember 37905 MCP for Blender [1, 7] 5.2.2 LTS Ember | court_ember · 焰心火妖 · 焰心重剑 160 /design/characters/court_ember/blender/.qa/v10/Ember.blend
+Pose probes 38 max mm 0.005180206037832848
+Read Ember 67 joints 155 parts 1249 samples 13 clips
+Rebuild identical
+isolated court_ember 37935 MCP for Blender [1, 7] 5.2.2 LTS Ember | court_ember · Head 头颈肩 70 /design/characters/court_ember/blender/.qa/v10/Head.blend
+isolated court_ember 37974 MCP for Blender [1, 7] 5.2.2 LTS Ember | court_ember · 焰心火妖 · 焰心重剑 160 /design/characters/court_ember/blender/.qa/v10/Ember.blend
+check-yinling-motion.mjs --runtime --report / check-yinling-runtime.mjs / check-practice-roster.mjs / check-practice-roster-rigs.mjs
+Yinling's Blender body motion: 165 clips, 42208 frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.
+PASS: portrait button starts the near request even without a draw frame
+PASS: failed near download retries once on the next visit, never on every frame
+PASS: real mirror-party clones only show the full body in both views
+PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.
+PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.
+PASS real production roster loaders, 3 native fighters, 6 guest schools, gesture, finite camera, clean scene return; 1176 simulated frames (CPU, no WebGL).
+check-practice-roster-browser.mjs (temporary headless Metal, extended timeout, loopback)
+check-boss-knockdown.mjs / check-foe-staging.mjs
+1 bosses knocked down, 2 on their knees or hips, 1 weapons on the floor. Weight on the floor, legs together, hands lowered, no snapping.
+court_ember: released 1170 merged source geometries; kept 135 mounted outputs
+lord_0: released 1725 merged source geometries; kept 157 mounted outputs
+PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS full game desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+Loaded Ember 13
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
+Video Display 96 96
+Video Idle 72 168
+Video Walk 112 280
+Video Run 120 400
+Video Walk 112 512
+Video Invitation 116 628
+Video ember_burst 174 802
+Video phase_3 81 883
+Video Display 72 955
+Rendered 955 60 fps frames
+stream,h264,1280,720,60/1,15.916667,955,
+091fb6314f46575c64da97bb503f142ac0823779b49a412ef73e978e17113d98  Ember.blend
+3cbaa62e31654895206fadcd7fa60b1cf62fed399f5efd94668c90b729291d85  Head.blend
+0e820a908502c1c4360b318527c04b32bfe658c58771f5db6164ebca54dc8cb3  Ember-Field.glb
+92553dfbe28dfcfb3dd0173cf004ea82e2aaa2d528b1b9a37236ae42668b48c2  Ember.glb
+f61817fffc23751d820f388c5a5a5f8fdf9110aa806c3196dfbcac997ad3e23f  viewer.html
+2d0e2ac100b7a62a7f83873115a0ea577e5efefc375ccdedc69e23d66f3ce82b  review/motion.mp4
+Verified 焰心火妖 13 clips 1119 frames 1301 interpolated poses 7 triggers 12 beats

@@ -2,11 +2,11 @@
 
 南门 00 的第 5 格接北窖 15 的第 20 格。须从酒窖侧泄压、进过大道并打开内城大门，再在酒窖侧提闸。水脉一侧不能首开。[北窖接线与存档](../03-scarlet-cellar/specs.md)
 
-**[117 间逐室图册](index.html) · [本轮实机验收](five-views.md)**
+**[117 间逐室图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) · [本轮实机验收](five-views.md)**
 
 [全城方位](../castle-atlas.html) · [首访与门禁](scheme.svg) · [逐室平面](routes.svg) · [剖面](structure.svg) · [场景与构件](study.png) · [施工坐标](construction.md) · [早期预览记录](acceptance.md)
 
-图册可离线查看。每间都能对照设计稿、游戏俯视、四向和改造前后的入室画面。推荐从[配重武库](index.html#7)、[鲸骨暗河](index.html#109)、[溢流渠](index.html#82)、[鳞甲藏兵室](index.html#91)和[沉钟湖](index.html#52)看起。
+图册可离线查看。每间都能对照设计稿、游戏俯视、四向和改造前后的入室画面。推荐从[配重武库](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html)、[鲸骨暗河](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html)、[溢流渠](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html)、[鳞甲藏兵室](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html)和[沉钟湖](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html)看起。
 
 从酒窖出闸，水轮正对着门。右手能看见轮下守军，左手的锈闸却只能从背面打开。顺着左墙的灯走进泵房，沿沉井西梯下到盐晶滩。鲸的两排肋骨从暗河里拱起，脊骨一直指向送葬的水道。再见到薄荷色的灯时，它们已挂在一艘没有摆渡人的船上。
 
@@ -26,7 +26,7 @@
 
 | B29　鲸骨暗河 | B23　送葬桥 |
 |---|---|
-| [![鲸骨暗河设计五视图](109.webp)](index.html#109) | [![送葬桥设计五视图](108.webp)](index.html#108) |
+| [![鲸骨暗河设计五视图](109.webp)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) | [![送葬桥设计五视图](108.webp)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) |
 
 ## 回程和门禁
 

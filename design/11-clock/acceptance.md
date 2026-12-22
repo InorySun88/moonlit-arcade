@@ -1,6 +1,6 @@
 # 11　时计塔上层集成验收
 
-[逐室图册](index.html) · [同机位前后对照](README.md) · [绘图依据](prompt.txt) · [格网和玩法检查](check.mjs) · [实机拍摄](capture.mjs)
+[逐室图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/index.html) · [同机位前后对照](README.md) · [绘图依据](prompt.txt) · [格网和玩法检查](check.mjs) · [实机拍摄](capture.mjs)
 
 ## 九层，111 间
 
@@ -13,16 +13,16 @@
 
 | 复核部位 | 对照证据 | 处理 |
 |---|---|---|
-| 藏兵室 | [星枪原稿](plates/065.webp) · [全景](views/065-hall.webp) · [竖屏](views/065-portrait.jpg) · [北墙](views/065-north.webp) | 三轮星枪架、两侧盾枪与蓝晶灯围绕原事件格。另三室采用[琥珀](views/071-hall.webp)、[金铃](views/077-hall.webp)和[蔷薇](views/083-hall.webp)主题 |
-| 摆井和长阶 | [前庭](views/001-tour.jpg) · [长阶](views/011-hall.webp) · [东回梯](views/024-top.webp) | 让出摆幅和上行轴线。024、031、037、038 用沿墙陈设保留转身位置 |
-| 水路 | [量水盘](views/004-hall.webp) · [冷凝管库](views/019-tour.jpg) · [河砂滤床](views/087-portrait.jpg) | 水尺、流管、滤架沿实际引水带布置。调整竖屏取景，避免两侧装置被裁掉 |
-| 叠层和露台 | [摆架闩](views/091-hall.webp) · [断针长廊](views/100-hall.webp) · [残月观台](views/105-west.webp) | 远端楼板和柱撑同时可见。保留望向主塔红窗、南钟盘和凯旋大道的视线 |
-| 齿轮库 | [接近](views/009-reward.webp) · [开盖](views/009-open.webp) · [已取](views/009-looted.webp) · [56 格](views/009-56-open.webp) · [57 格](views/009-57-open.webp) | 55 格同格奖励和另两只箱子独立领取，重载后不重复发放 |
+| 藏兵室 | [星枪原稿](plates/065.webp) · [全景](views/065-hall.webp) · [竖屏](views/065-portrait.jpg) · [北墙](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/065-north.webp) | 三轮星枪架、两侧盾枪与蓝晶灯围绕原事件格。另三室采用[琥珀](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/071-hall.webp)、[金铃](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/077-hall.webp)和[蔷薇](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/083-hall.webp)主题 |
+| 摆井和长阶 | [前庭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/001-tour.jpg) · [长阶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/011-hall.webp) · [东回梯](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/024-top.webp) | 让出摆幅和上行轴线。024、031、037、038 用沿墙陈设保留转身位置 |
+| 水路 | [量水盘](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/004-hall.webp) · [冷凝管库](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/019-tour.jpg) · [河砂滤床](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/087-portrait.jpg) | 水尺、流管、滤架沿实际引水带布置。调整竖屏取景，避免两侧装置被裁掉 |
+| 叠层和露台 | [摆架闩](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/091-hall.webp) · [断针长廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/100-hall.webp) · [残月观台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/105-west.webp) | 远端楼板和柱撑同时可见。保留望向主塔红窗、南钟盘和凯旋大道的视线 |
+| 齿轮库 | [接近](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/009-reward.webp) · [开盖](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/009-open.webp) · [已取](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/009-looted.webp) · [56 格](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/009-56-open.webp) · [57 格](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/views/009-57-open.webp) | 55 格同格奖励和另两只箱子独立领取，重载后不重复发放 |
 
 ## 通行、陈设与事件
 
 - 10,743 格，1,925 处叠层，18 段楼梯共 3,024 级。七闸关闭时仍能到达全区，开闸后沿 38,098 条有向边分四段实走，格心和各分点均保留 1.2 米半径净空。
-- 零刻长阶、西卷簧阶、配重暗阶、东回梯、西轴梯的参观落点与上行方向共轴，额外以每步不超过 9 厘米的距离直行往返。浏览器从 `?map=11&room=11` 启动，开启奔跑并直推摇杆，[沿中线上行](review/walk-climb.jpg)，从 255.36 米升至 [282.24 米的钟摆营地](review/walk-arrival.jpg)。按 S [退回原层](review/walk-back.jpg)，触屏[拖动环视](review/walk-turn.jpg)，偏航变为 −0.99 弧度。退出参观未写入冒险档。
+- 零刻长阶、西卷簧阶、配重暗阶、东回梯、西轴梯的参观落点与上行方向共轴，额外以每步不超过 9 厘米的距离直行往返。浏览器从 `?map=11&room=11` 启动，开启奔跑并直推摇杆，[沿中线上行](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/walk-climb.jpg)，从 255.36 米升至 [282.24 米的钟摆营地](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/walk-arrival.jpg)。按 S [退回原层](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/walk-back.jpg)，触屏[拖动环视](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/walk-turn.jpg)，偏航变为 −0.99 弧度。退出参观未写入冒险档。
 - 442 组沿墙陈设、1,310 组落地陈设和 14 个事件箱台。落地陈设中有 407 组位于远端支路。检查按实际旋转后的占地与同层阻挡比较，包含原有柱座与机关，全区共 3,176 个阻挡。10,635 个平层格心到本室最近的陈设、箱台或中心镶嵌的直线距离，中位数为 8.05 米，95 分位为 16.99 米，最大为 23.45 米。
 - 逐闸核对封闭绕行与 5.9 米起落，验证停锤、提叉、升降梯和复位。舞踏馆、浮庭长桥和时计塔下层三处跨区口均从两侧核验。原有 12 条巡逻路线各取 81 个姿态，检查 4 处首领场地、7 个休息点和停锤后单守卫接战。
 - 用正式冒险逻辑逐一领取 12 室的 14 处宝箱、操作七闸并存档重载。对 1,766 处新占地分别测试被挡和畅通的旧存档坐标。被挡时回到原格格心，畅通时保留坐标，两者均保留偏航。参观模式未产生冒险存档。
@@ -82,22 +82,22 @@ node design/11-clock/capture.mjs perf
 
 | 场景 | 实机 | 审图与修改 |
 |---|---|---|
-| 58F 报时门厅 | [初版](review/first.jpg) · [横屏复拍](review/w5.jpg) · [竖屏](review/5.jpg) | 保留中心透视，延长侧墙拱券的可见距离，加入铜灯和低位灯座 |
-| 摆锤与双轮 | [前庭横屏](review/w1.jpg) · [竖屏](review/1.jpg) | 摆锤在井内回转，两轮异向转动。轮轴避让上层平台 |
-| 东翼 | [滴漏井](review/55.jpg) · [配重井](review/52.jpg) | 冷青引水带、垂链和铜制配重作为转向标记 |
-| 70F 两处出口 | [长桥门](review/37.jpg) · [梯厅关闭](review/closed.jpg) · [放梯](review/lift.jpg) | 桥门与井口各有门面，放梯不改变七闸的状态 |
-| 82F 擒纵层 | [横屏](review/w68.jpg) · [竖屏](review/68.jpg) | 棘轮间歇进齿，提叉后止动 |
-| 100F 断针长廊 | [初版](review/first100.jpg) · [横屏](review/w100.jpg) · [竖屏](review/100.jpg) | 初始朝向偏西，改朝北偏东的断针，补拱和承重柱 |
-| 钟盘与西望 | [钟背](review/w48.jpg) · [竖屏](review/48.jpg) · [横屏下望](review/wvista.jpg) · [竖屏下望](review/vista.jpg) · [主塔红窗](review/105.jpg) | 钟面边缘由两侧柱和斜撑承托，栏边自由镜头透过时标看到来路 |
-| 106F 永夜表盘 | [横屏](review/w44.jpg) · [竖屏](review/44.jpg) | 金翼高背王座与层叠旗帜 |
+| 58F 报时门厅 | [初版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/first.jpg) · [横屏复拍](review/w5.jpg) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/5.jpg) | 保留中心透视，延长侧墙拱券的可见距离，加入铜灯和低位灯座 |
+| 摆锤与双轮 | [前庭横屏](review/w1.jpg) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/1.jpg) | 摆锤在井内回转，两轮异向转动。轮轴避让上层平台 |
+| 东翼 | [滴漏井](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/55.jpg) · [配重井](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/52.jpg) | 冷青引水带、垂链和铜制配重作为转向标记 |
+| 70F 两处出口 | [长桥门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/37.jpg) · [梯厅关闭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/closed.jpg) · [放梯](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/lift.jpg) | 桥门与井口各有门面，放梯不改变七闸的状态 |
+| 82F 擒纵层 | [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/w68.jpg) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/68.jpg) | 棘轮间歇进齿，提叉后止动 |
+| 100F 断针长廊 | [初版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/first100.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/w100.jpg) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/100.jpg) | 初始朝向偏西，改朝北偏东的断针，补拱和承重柱 |
+| 钟盘与西望 | [钟背](review/w48.jpg) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/48.jpg) · [横屏下望](review/wvista.jpg) · [竖屏下望](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/vista.jpg) · [主塔红窗](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/105.jpg) | 钟面边缘由两侧柱和斜撑承托，栏边自由镜头透过时标看到来路 |
+| 106F 永夜表盘 | [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/w44.jpg) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/44.jpg) | 金翼高背王座与层叠旗帜 |
 
 ## 通行与操作
 
 - 111 室，10,743 格，1,925 处平面坐标存在叠层，最多九层。18 段楼梯，108 个坡格，3,024 级实体踏步。三个指定门格和方向通过断言。无同层重格或孤立房块。
 - 七闸关闭仍能从 5 号到达所有格。逐闸尝试直穿均被挡住。开闸后沿 38,098 条有向边实走，包含 1,784 个登记阻挡。格心和格边四分点按 1.2 米半径检查，连续步行半径 0.29 米。三条地标路线分别经过 69、191、97 条边，七闸全开后从西门返回报时门最短 63 条边。
-- [全区图](review/wmap.jpg)与局部图分别用 SVG 填充命中测试，10,743 个格心命中，4,922 个包围盒内空格均在本室之外。九层重叠时全区图较密，查看单层可用[分层图](routes.svg)。
-- Chromium 触屏模拟中，点图到 11 号，摇杆前推[走上阶梯](review/stairs.jpg)，高度从 255.36 到 260.49 米。键盘 S 退回 255.36 米。手指[拖动环视](review/turn.jpg)，偏航从 0 到 −1.012 弧度，俯仰从 0.025 到 0.2725。逐帧测试通过临时预览挂钩调用游戏原有的移动和绘制函数。
-- [扣锤前](review/lever.jpg)与[操作后](review/pulled.jpg)对比控杆。逐一切换七闸和升降梯栅门，检查栅门抬高 5.9 米并复位，停锤和提叉后分别比较连续采样的变换矩阵。
+- [全区图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/wmap.jpg)与局部图分别用 SVG 填充命中测试，10,743 个格心命中，4,922 个包围盒内空格均在本室之外。九层重叠时全区图较密，查看单层可用[分层图](routes.svg)。
+- Chromium 触屏模拟中，点图到 11 号，摇杆前推[走上阶梯](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/stairs.jpg)，高度从 255.36 到 260.49 米。键盘 S 退回 255.36 米。手指[拖动环视](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/turn.jpg)，偏航从 0 到 −1.012 弧度，俯仰从 0.025 到 0.2725。逐帧测试通过临时预览挂钩调用游戏原有的移动和绘制函数。
+- [扣锤前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/lever.jpg)与[操作后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/11-clock/review/pulled.jpg)对比控杆。逐一切换七闸和升降梯栅门，检查栅门抬高 5.9 米并复位，停锤和提叉后分别比较连续采样的变换矩阵。
 
 ## 机位与性能
 

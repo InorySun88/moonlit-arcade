@@ -2,7 +2,6 @@
 import {arrangements} from '../../dist/foundry-arrangements.js'
 import {buildCentres} from '../../dist/foundry-centres.js'
 import fs from 'node:fs'
-import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import * as T from '../../dist/vendor/three.js'
@@ -127,19 +126,7 @@ else{
   assert.equal(fs.readFileSync(directory+'survey.js','utf8'),atlas)
   const prompts=fs.readFileSync(directory+'prompts.txt','utf8').trim().split('\n')
   assert.equal(prompts.length,survey.length)
-  const images=new Set()
-  for(const {id,name} of survey){
-    assert(prompts[id].includes(name),name)
-    for(const prefix of ['','before','after','walls','top','tour','phone']){
-      const bytes=fs.readFileSync(directory+prefix+id+'.webp')
-      assert(bytes.length>5000&&bytes.toString('ascii',8,12)==='WEBP',prefix+id)
-      assert.equal(bytes.readUInt32LE(4)+8,bytes.length,prefix+id)
-      const hash=createHash('sha256').update(bytes).digest('hex')
-      assert(!images.has(hash),'duplicate '+prefix+id)
-      images.add(hash)
-    }
-  }
-  console.log(images.size,'distinct images')
+  for(const {id,name} of survey)assert(prompts[id].includes(name),name)
 }
 console.log(survey.length,'rooms',survey.flatMap(s=>s.fixtures).length,'stations')
 spacing.sort((a,b)=>a-b)

@@ -2,7 +2,7 @@
 
 [全城方位](../castle-atlas.html) · [六层放线](routes.svg) · [井心横剖](approach.svg) · [房间表和走法](README.md) · [实机验收](acceptance.md)
 
-[![拆层轴测和四段路线标高](structure.png)](structure.svg)
+[![拆层轴测和四段路线标高](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/structure.png)](structure.svg)
 
 ## 基点与层高
 
@@ -27,7 +27,7 @@
 
 梯笼主盘半径 8.47 m。笼顶收成十二肋王冠，南面让出视线，底部以十六根放射肋承托。未解锁时笼底停在 +19 m 的展示高度。在主塔上层放梯后，下层模型在 0 m 停靠，跨图通行使用门厅交互。上层为独立场景，未建造贯穿整座主塔的连续轿厢行程。
 
-[![从两侧看台看梯笼](review/w22.jpg)](review/23.jpg)
+[![从两侧看台看梯笼](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/w22.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/23.jpg)
 
 ## 扶壁、暗渠和墓道
 

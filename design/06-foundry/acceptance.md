@@ -1,6 +1,6 @@
 # 06　时计塔下层　实机验收
 
-[109 室图录](rooms/index.html) · [五层平面与回程](README.md) · [施工记录](construction.md) · [模型回归](check.mjs)
+[109 室图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/index.html) · [五层平面与回程](README.md) · [施工记录](construction.md) · [模型回归](check.mjs)
 
 ## 逐室实装
 
@@ -12,10 +12,10 @@
 
 | 资料 | 取景及核对方式 |
 |---|---|
-| [五视图](rooms/83.webp) | 逐室使用 ImageGen 绘制，含一张平面及四张立面。[提示词](rooms/prompts.txt)按房号顺序排列。图中文字和比例只供造型参考 |
-| [改造前](rooms/before83.webp) · [实装后](rooms/after83.webp) | 同一 WebGL 管线，1088 × 640，竖向视角 50°。每室在[实测数据](rooms/survey.js)中保留相机和目标的世界坐标。基线及新场景均隐藏角色和界面 |
-| [俯视剖切](rooms/top83.webp) · [四向实景](rooms/walls83.webp) | 正交相机对主层逐段取景，剖切高度 7.82 米，低拱的 54、95 室为 6.05 米。楼梯另标在格网上。平视四图依次向北、东、南、西，竖向视角 62°，从站立高度观察。高处地标和遮挡处调整仰角或横移 |
-| [横屏](rooms/tour83.webp) · [竖屏](rooms/phone83.webp) | 本地 Chromium 用游戏全区图依次选中 109 个房号，逐一核对房名和到达镜头。保留角色、地图与界面。两次结束参观均返回外墙标题，浏览器存储仍为空 |
+| [五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/83.webp) | 逐室使用 ImageGen 绘制，含一张平面及四张立面。[提示词](rooms/prompts.txt)按房号顺序排列。图中文字和比例只供造型参考 |
+| [改造前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/before83.webp) · [实装后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/after83.webp) | 同一 WebGL 管线，1088 × 640，竖向视角 50°。每室在[实测数据](rooms/survey.js)中保留相机和目标的世界坐标。基线及新场景均隐藏角色和界面 |
+| [俯视剖切](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/top83.webp) · [四向实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/walls83.webp) | 正交相机对主层逐段取景，剖切高度 7.82 米，低拱的 54、95 室为 6.05 米。楼梯另标在格网上。平视四图依次向北、东、南、西，竖向视角 62°，从站立高度观察。高处地标和遮挡处调整仰角或横移 |
+| [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/tour83.webp) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/rooms/phone83.webp) | 本地 Chromium 用游戏全区图依次选中 109 个房号，逐一核对房名和到达镜头。保留角色、地图与界面。两次结束参观均返回外墙标题，浏览器存储仍为空 |
 
 图录采用 763 张 WebP，合计约 106.4 MiB。原稿宽 1536–1774 像素。所有图均已解码并核对尺寸和唯一性。图录及截图均留在设计目录，场景渲染使用三维模型。
 
@@ -71,14 +71,14 @@ Apple M4 Pro，Chromium WebGL 经由 ANGLE Metal。6、19、35、44、108 室在
 
 | 地点 | 画面 | 核对内容 |
 |---|---|---|
-| 门廊 | [横屏](review/final-0.jpg) · [竖屏](review/0.jpg) | 井笼、裂钟和过梁依次入画。两侧可绕开井口 |
-| 悬笼井口 | [初版](review/w1.jpg) · [改后](review/final-1.jpg) · [竖屏](review/1.jpg) · [放笼](review/final-lowered.jpg) | 原机位只见笼底。将门房中心对齐门槛，仰角 0.49 弧度，复测悬停与下放 |
-| 铸钟大殿 | [钟腹](review/5.jpg) · [过梁横屏](review/w34.jpg) · [过梁竖屏](review/34.jpg) | 由低处仰望吊轴，登上西梁可从背面看到裂口 |
-| 东窑 | [浇铜](review/final-20.jpg) · [炉爪](review/20.jpg) · [淬火槽](review/w61.jpg) · [冷钟胚](review/61.jpg) | 炉膛、提链、钟模和冷却水同属一条工序 |
-| 撞锤齿列 | [横屏](review/final-45.jpg) · [竖屏](review/45.jpg) | 机位偏向左锤，窄屏也能辨认锤头、齿轮与砧座 |
-| 排水闸 | [满压](review/final-87.jpg) · [卸压](review/final-vented.jpg) · [竖屏表盘](review/87.jpg) | 阀轮旋转，表针回落，水柱同步收细 |
-| 水脉门 | [检修窄门](review/final-95.jpg) · [回望水闸](review/final-2.jpg) · [竖屏](review/2.jpg) · [拖动转向](review/turn.jpg) | 检修通道降顶后管线仍可从下方通过 |
-| 望台 | [主塔](review/27.jpg) · [钟塔](review/38.jpg) · [横屏西北](review/w27.jpg) · [横屏东塔](review/w38.jpg) | 竖屏两处望台分开取景，无替代背景图 |
+| 门廊 | [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/final-0.jpg) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/0.jpg) | 井笼、裂钟和过梁依次入画。两侧可绕开井口 |
+| 悬笼井口 | [初版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/w1.jpg) · [改后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/final-1.jpg) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/1.jpg) · [放笼](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/final-lowered.jpg) | 原机位只见笼底。将门房中心对齐门槛，仰角 0.49 弧度，复测悬停与下放 |
+| 铸钟大殿 | [钟腹](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/5.jpg) · [过梁横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/w34.jpg) · [过梁竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/34.jpg) | 由低处仰望吊轴，登上西梁可从背面看到裂口 |
+| 东窑 | [浇铜](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/final-20.jpg) · [炉爪](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/20.jpg) · [淬火槽](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/w61.jpg) · [冷钟胚](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/61.jpg) | 炉膛、提链、钟模和冷却水同属一条工序 |
+| 撞锤齿列 | [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/final-45.jpg) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/45.jpg) | 机位偏向左锤，窄屏也能辨认锤头、齿轮与砧座 |
+| 排水闸 | [满压](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/final-87.jpg) · [卸压](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/final-vented.jpg) · [竖屏表盘](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/87.jpg) | 阀轮旋转，表针回落，水柱同步收细 |
+| 水脉门 | [检修窄门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/final-95.jpg) · [回望水闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/final-2.jpg) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/2.jpg) · [拖动转向](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/turn.jpg) | 检修通道降顶后管线仍可从下方通过 |
+| 望台 | [主塔](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/27.jpg) · [钟塔](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/38.jpg) · [横屏西北](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/w27.jpg) · [横屏东塔](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/w38.jpg) | 竖屏两处望台分开取景，无替代背景图 |
 
 ### 通行与机关
 
@@ -86,7 +86,7 @@ Apple M4 Pro，Chromium WebGL 经由 ANGLE Metal。6、19、35、44、108 室在
 
 载入 565 处分层障碍，开闸后实走 32,142 条有向边。每条分 85 段，水平步幅小于 9 厘米。每格中心及沿边采样按 1.2 米半径调用碰撞检查，入梯出梯和回转均通过。运行时角色半径 0.29 米。沿 21 段楼梯的坡面中线和左右各 1.2 米处，眼高 1.68 米向上端投射 63 条射线，未撞到可见模型。
 
-[全区图](review/wmap.jpg)和局部图分别用浏览器 SVG 几何填充核对。9,156 个室内格心全部命中，房间外包矩形内 3,984 个空格心均排除。点图参观后回标题，未产生冒险存档。触控和动画用例以固定帧间隔推进游戏回调，保持游戏的单帧时间上限。[裂钟后座下行](review/stairs.jpg)用触控摇杆从 (380, 0, −1064) 沿中线走至 (380, −1.93, −1071.07)，按 S 折返至 (380, 0, −1062.66)。首次截图超时，独立复测时降低移动过程的渲染分辨率并关闭反射，截图时恢复 360 × 800。
+[全区图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/wmap.jpg)和局部图分别用浏览器 SVG 几何填充核对。9,156 个室内格心全部命中，房间外包矩形内 3,984 个空格心均排除。点图参观后回标题，未产生冒险存档。触控和动画用例以固定帧间隔推进游戏回调，保持游戏的单帧时间上限。[裂钟后座下行](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/06-foundry/review/stairs.jpg)用触控摇杆从 (380, 0, −1064) 沿中线走至 (380, −1.93, −1071.07)，按 S 折返至 (380, 0, −1062.66)。首次截图超时，独立复测时降低移动过程的渲染分辨率并关闭反射，截图时恢复 360 × 800。
 
 按单区预览接口切换 devices 与 liftOpen，实测笼底从高出地面 5.1 米落到门槛，关回后悬停。锤臂运转、止锤、保持和复位均按实例变换核对。水柱横向倍率从 1 缩到 0.09 后可复位。
 

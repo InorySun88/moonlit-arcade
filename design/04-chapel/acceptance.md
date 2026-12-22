@@ -2,7 +2,7 @@
 
 开工时 main 为 [e8a0f98](https://github.com/InorySun88/moonlit-arcade/commit/e8a0f98a4cdae480c7d73e28bfc3d9bd3396b5e1)。复审从 #70 的 [7d2188b](https://github.com/InorySun88/moonlit-arcade/commit/7d2188bec3606543690f79aba0a6f827060f4621) 开始。下表以合入 #79 按需加载和 #80 锻造优化后的 [ba3075e](https://github.com/InorySun88/moonlit-arcade/commit/ba3075ecb017d0b4f02fa9d82123ed92fa468ca4) 为 main，对照工作树无本地修改。各基线房数一致。
 
-[逐室图册](index.html#1)　·　[浏览器截屏](review/walk)　·　[步行与续玩原始记录](review/walk.ndjson)　·　[六轮渲染原始记录](review/webgl.ndjson)　·　[接口表](construction.md)
+[逐室图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/index.html)　·　[浏览器截屏](review/walk)　·　[步行与续玩原始记录](review/walk.ndjson)　·　[六轮渲染原始记录](review/webgl.ndjson)　·　[接口表](construction.md)
 
 ## 从出生点出发
 
@@ -33,14 +33,14 @@
 
 | 旧档样本 | 现版结果 |
 | --- | --- |
-| 大道 43、[悬钟内室 50 的战斗](review/walk/v4-battle.jpg)、藏书库 10、告解门廊 0、领完圣器库奖励回大道 | 均在原位续玩，二次读档位置一致。保留战斗和已领的圣器库奖励 |
+| 大道 43、[悬钟内室 50 的战斗](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/v4-battle.jpg)、藏书库 10、告解门廊 0、领完圣器库奖励回大道 | 均在原位续玩，二次读档位置一致。保留战斗和已领的圣器库奖励 |
 | 雨水回院 71 | 原处已属 72，拒绝续玩 |
 | 钟索房 82 | 原处悬空，拒绝续玩 |
 | 手语教室 52 与归返点 54 | 原归返点已属 97，拒绝整份存档，人物和检查点都不改写 |
 
 [回读脚本](../../check-chapel-walk.mjs)另测未知房号、未来版本、另一页抢先存档、已有备份、备份及主档写入失败。拒绝时不写任何槽，手动开新游戏到接刀或跳过开场才写入。需要换格且此前没有备份时，先写备份，再写主档。
 
-[原始记录](review/walk.ndjson)和[旧提示截图](review/walk/v4-notice-phone.jpg)保留礼拜堂单独改建时的测量。该版本曾为失效坐标另找安全格，这条路径已移除。
+[原始记录](review/walk.ndjson)和[旧提示截图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/v4-notice-phone.jpg)保留礼拜堂单独改建时的测量。该版本曾为失效坐标另找安全格，这条路径已移除。
 
 ## 浏览器画面和操作
 
@@ -48,14 +48,14 @@
 
 | 场景 | 截屏与结果 |
 | --- | --- |
-| 导向 | [桌面入口](review/walk/entry.jpg) · [横屏入口](review/walk/entry-phone.jpg) · [手机总图](review/walk/overview-phone.jpg) · [竖屏暂停](review/walk/rotate-phone.jpg) · [步行到像前](review/walk/arrival.jpg)。总图加 10 个楼层，137 个房间按钮，两种宽度无重叠。568 × 320、736 × 414、844 × 390 可在一屏查看总图，点溢水井定位到 87，最近圣像指引不移动角色。 |
-| 白翼像 | [桌面屈膝](review/walk/kneel.jpg) · [触控屈膝](review/walk/kneel-phone.jpg) · [重新载入](review/walk/reloaded-phone.jpg)。面向雕像，起身后刷新仍在像前。 |
-| 高差和碰撞 | [唱诗席](review/walk/room-7.jpg) · [从殿底抬头](review/walk/bridge-from-below.jpg) · [活首领阻挡](review/walk/contact.jpg) · [桥上回望](review/walk/room-98.jpg)。 |
+| 导向 | [桌面入口](review/walk/entry.jpg) · [横屏入口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/entry-phone.jpg) · [手机总图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/overview-phone.jpg) · [竖屏暂停](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/rotate-phone.jpg) · [步行到像前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/arrival.jpg)。总图加 10 个楼层，137 个房间按钮，两种宽度无重叠。568 × 320、736 × 414、844 × 390 可在一屏查看总图，点溢水井定位到 87，最近圣像指引不移动角色。 |
+| 白翼像 | [桌面屈膝](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/kneel.jpg) · [触控屈膝](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/kneel-phone.jpg) · [重新载入](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/reloaded-phone.jpg)。面向雕像，起身后刷新仍在像前。 |
+| 高差和碰撞 | [唱诗席](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/room-7.jpg) · [从殿底抬头](review/walk/bridge-from-below.jpg) · [活首领阻挡](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/contact.jpg) · [桥上回望](review/walk/room-98.jpg)。 |
 | 室外与地下 | [雨池](review/walk/room-71.jpg) · [井底](review/walk/room-87.jpg)。浏览器检查两处 Web Audio 水声增益均生效，关闭音效后目标值归零。进程静音，未做主观听感评分。 |
-| 操作即过门 | [断索前](review/walk/gate-82.jpg) · [操作后](review/walk/open-82.jpg) · [门后圣像](review/walk/past-82.jpg) · [东耳堂](review/walk/past-94.jpg) · [书门](review/walk/past-99.jpg)。以交互键及方向键穿门，核对落点。 |
-| 切区和远眺 | [大道到铜门](review/walk/through-avenue.jpg) · [书桥到藏书库](review/walk/through-room-20.jpg) · [主塔](review/walk/vista-24.jpg) · [时计塔](review/walk/vista-66.jpg) · [大道](review/walk/vista-104.jpg)。 |
-| 斜钟楼 | [锁门](review/walk/locked-117.jpg) · [开闩](review/walk/open-bolt-117.jpg) · [归镜](review/walk/return-high-117.jpg) · [乘梯](review/walk/ride-ladder-117.jpg) · [梯脚](review/walk/down-ladder-117.jpg) · [触控上梯](review/walk/up-ladder-117-phone.jpg)。 |
-| 汐刻楼 | [锁门](review/walk/locked-127.jpg) · [开闩](review/walk/open-bolt-127.jpg) · [归镜](review/walk/return-high-127.jpg) · [梯脚](review/walk/down-ladder-127.jpg)。 |
+| 操作即过门 | [断索前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/gate-82.jpg) · [操作后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/open-82.jpg) · [门后圣像](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/past-82.jpg) · [东耳堂](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/past-94.jpg) · [书门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/past-99.jpg)。以交互键及方向键穿门，核对落点。 |
+| 切区和远眺 | [大道到铜门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/through-avenue.jpg) · [书桥到藏书库](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/through-room-20.jpg) · [主塔](review/walk/vista-24.jpg) · [时计塔](review/walk/vista-66.jpg) · [大道](review/walk/vista-104.jpg)。 |
+| 斜钟楼 | [锁门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/locked-117.jpg) · [开闩](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/open-bolt-117.jpg) · [归镜](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/return-high-117.jpg) · [乘梯](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/ride-ladder-117.jpg) · [梯脚](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/down-ladder-117.jpg) · [触控上梯](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/up-ladder-117-phone.jpg)。 |
+| 汐刻楼 | [锁门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/locked-127.jpg) · [开闩](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/open-bolt-127.jpg) · [归镜](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/return-high-127.jpg) · [梯脚](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/review/walk/down-ladder-127.jpg)。 |
 
 ## 场景首次加载
 
@@ -69,7 +69,7 @@
 
 Apple M4 Pro，Chromium 153.0.8010.12，ANGLE Metal，1080 × 640，像素比 1，画质 1，镜头 48，跟随 5.4 m，俯仰 0.08，反射开启。每条路线先预热一遍。直行从 `(0,31.36,−319.2)` 持续按 W 到 `(0,31.36,−349.6)`，361 帧。四处转镜都在相同房号的中心原地转一周，模拟 4 秒、144 帧。重做后的房心随建筑移动。
 
-[测量脚本](../../bench-chapel.mjs)在 draw 后同步读回一个像素，覆盖整帧提交和 GPU 等待，含反射等全部渲染通道。配对测量六轮，奇数轮先跑 main，偶数轮先跑本版。切区所需的礼拜堂和书库模块在计时前载入，待四张专用贴图就绪再测。表内为各轮统计量的中位数，左侧 main，右侧本版。批次和三角面按每帧均值计。耗时单位 ms，未包括浏览器等待下一次刷新。
+[测量脚本](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/bench-chapel.mjs)在 draw 后同步读回一个像素，覆盖整帧提交和 GPU 等待，含反射等全部渲染通道。配对测量六轮，奇数轮先跑 main，偶数轮先跑本版。切区所需的礼拜堂和书库模块在计时前载入，待四张专用贴图就绪再测。表内为各轮统计量的中位数，左侧 main，右侧本版。批次和三角面按每帧均值计。耗时单位 ms，未包括浏览器等待下一次刷新。
 
 | 路线 | 中位帧耗时 | P95 | 平均提交耗时 | 绘制批次 | 三角面 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -120,7 +120,7 @@ Apple M4 Pro，Chromium 153.0.8010.12，ANGLE Metal，1080 × 640，像素比 1�
 | 藏书库 | `node design/09-archive/check.mjs` |
 | 时计塔上层 | `node design/11-clock/check.mjs` |
 | 首次加载与取消 | `node bench-district-loading.mjs 79cf922` |
-| 加载前后画面与读档 | [跨区浏览器检查](../../bench-district-routes.py)，基线参数 `79cf922`，需 Python 虚拟环境及 Playwright |
+| 加载前后画面与读档 | [跨区浏览器检查](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/bench-district-routes.py)，基线参数 `79cf922`，需 Python 虚拟环境及 Playwright |
 | 构件包围盒 | `node --expose-gc bench-placement-bounds.mjs` |
 | 构件矩阵 | `node --expose-gc bench-castle-basis.mjs` |
 | 守卫模型 | `node bench-field-guard-hair.mjs 7d2188b 3` |

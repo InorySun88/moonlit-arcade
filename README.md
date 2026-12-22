@@ -74,11 +74,11 @@
 
 **[凯旋大道](design/02-triumphal-avenue/README.md)**　推门看见礼拜堂花窗。铜面方阵后有矮墙，在无主仪仗选西营或东院，绕到合军歇所。到幽骑凯旋庭中心走西营 27 格，走东院 25 格。开过任一侧门后，穿过方阵从侧门绕行只需 21 格。军旗上被拆掉的名字、井底的第三杯和剧场的终曲牵出三处秘仪。鹰门桥上横穿两面内城墙，桥下沿运酒廊下到悬杯井。
 
-按 M 打开片区图，也可在[逐室索引](design/02-triumphal-avenue/index.html)查看 338 间实景和相邻门。鹰门冠梁按 G 或点「眺望」看主塔红窗和时计塔金盘。两面墙上的镜门可提前进塔楼，南扉只能从后区开闩。走到 05 银针飞廊或 06 西风雨棚，可由七层归镜到悬梯上站。两区四架悬梯各自从上方放下。[通行规格](design/02-triumphal-avenue/specs.md) · [实机与性能](design/02-triumphal-avenue/acceptance.md)
+按 M 打开片区图，也可在[逐室索引](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)查看 338 间实景和相邻门。鹰门冠梁按 G 或点「眺望」看主塔红窗和时计塔金盘。两面墙上的镜门可提前进塔楼，南扉只能从后区开闩。走到 05 银针飞廊或 06 西风雨棚，可由七层归镜到悬梯上站。两区四架悬梯各自从上方放下。[通行规格](design/02-triumphal-avenue/specs.md) · [实机与性能](design/02-triumphal-avenue/acceptance.md)
 
 **[猩红酒窖](design/03-scarlet-cellar/README.md)**　占星工坊一楼经双盏厅下到 527 水脉沉闸，提闸进北窖，534 运酒暗门上大道，两闩可先开任意一扇。沿金灯绕过悬杯，穿过连拱上悬槽梁，再由东侧悬梁桥到放气室。北岸可放下吊桥。泄压后跟蓝灯去逆潮闸，进过大道且内城大门已开才能从酒窖侧提闸。早到可用蓝灯祈室东侧的回水镜折返。断桥下有人等着第三杯酒。两侧高廊的镜门通往主塔、时计塔的外楼，后门与悬梯均须从塔内解锁。[平面与剖面](design/03-scarlet-cellar/construction.md) · [实测](design/03-scarlet-cellar/acceptance.md)
 
-**[礼拜堂](design/04-chapel/README.md)**　从大道北扉进铜门，沿金线到悬钟下，登唱诗席、穿风琴、过书桥，57 步到藏书库门。西绕雨院断索，东下溢水井绕上高席。两端高廊先访斜钟楼和汐刻楼，从主塔与时计塔高处回镜放梯。[逐室实景](design/04-chapel/index.html#1) · [实走对比](design/04-chapel/acceptance.md)
+**[礼拜堂](design/04-chapel/README.md)**　从大道北扉进铜门，沿金线到悬钟下，登唱诗席、穿风琴、过书桥，57 步到藏书库门。西绕雨院断索，东下溢水井绕上高席。两端高廊先访斜钟楼和汐刻楼，从主塔与时计塔高处回镜放梯。[逐室实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/index.html) · [实走对比](design/04-chapel/acceptance.md)
 
 **[主塔下层](design/05-lower-keep/README.md)**　从柱列门厅开南扉后，可经折剑楼往返大道西墙。王座厅有双卫，西翼登上飞扶壁可绕到井后，卸下配重能调走一名卫兵。东翼沿运柩道下暗渠，借运柩坡道回到北廷。守陵道尽头通往王族墓穴。初访仍从礼拜堂经藏书库、舞踏馆、时计塔上层和浮庭长桥上主塔。上层放下梯笼后能直达下层，时计塔的梯子单独开。[楼层、机关和步行实测](design/05-lower-keep/acceptance.md)
 

@@ -4,13 +4,13 @@
 
 ## 110 间房逐室对照
 
-[离线图册](index.html)可以按房名、陈设或编号查找。拖动分界线能在同一机位看精修前后，切换标签可看四向实景、游戏模型五视图、设计五视图及竖屏。右侧平面按实际格子绘制，可沿门位查看相邻房间。
+[离线图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/10-ballroom/index.html)可以按房名、陈设或编号查找。拖动分界线能在同一机位看精修前后，切换标签可看四向实景、游戏模型五视图、设计五视图及竖屏。右侧平面按实际格子绘制，可沿门位查看相邻房间。
 
 [逐室验收与性能](verification.md) · [六层实机截图](verification.md#从游戏入口直接参观) · [绘图指令](prompt.txt) · [自动检查](check.mjs) · [实机取景](render.mjs)
 
 | 终幕舞台 | 止舞绞盘 |
 |---|---|
-| [![王座、悬冠与两侧吊灯](comparison/40-after.webp)](index.html#40) | [![制动轮与卷筒](comparison/84-after.webp)](index.html#84) |
+| [![王座、悬冠与两侧吊灯](comparison/40-after.webp)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/10-ballroom/index.html) | [![制动轮与卷筒](comparison/84-after.webp)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/10-ballroom/index.html) |
 
 从藏书库东门出来，两道尖拱把远处的蔷薇吊灯遮得只剩一角。走上镜面舞池，灯花在脚下合拢，双竖琴之间露出上楼的红毯。要找出这座舞台靠什么转动，得先离开舞池，去更衣间南边找一架向下的梯子。
 

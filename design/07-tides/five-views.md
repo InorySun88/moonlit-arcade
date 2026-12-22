@@ -1,6 +1,6 @@
 # 07 地下水脉 · 逐室五视图与实机验收
 
-[打开逐室图册](index.html) · [路线总图](routes.svg) · [高差剖面](structure.svg) · [验收脚本](check.mjs)
+[打开逐室图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) · [路线总图](routes.svg) · [高差剖面](structure.svg) · [验收脚本](check.mjs)
 
 区域编号 07，对应游戏内部地图 5。B12、B18、B23、B26 和 B29 依次有 17、22、49、7 和 22 间。沿用原有房号、房界、标高、连接、事件和存档字段。图册按游戏房号 0–116 编排，可搜索房名或器物，按楼层、路线或功能筛选。俯视图的标记来自实机地图，点击相邻房间可沿门位往返。左右方向键切换房间，放大后切换视图。
 
@@ -8,12 +8,12 @@
 
 | 房间 | 画面和操作 |
 |---|---|
-| [0 逆潮闸](index.html#0) · [60 锈闸](index.html#60) · [1 轮下守闸队](index.html#1) | 入口能正望水轮，图架和阀组让出中道。锈闸的刹钳停轮断水，守闸战从两人减为一人。 |
-| [7 配重武库](index.html#7) | 双砣悬在卷轴下，秤徽两侧有灯。房心的青羽护符与普通宝箱可依次领取。西北另有印着靴和双刃的两格，分别对应朱雀羽靴和潮汐。 |
-| [14 鲸口沉滩](index.html#14) · [109 鲸骨暗河](index.html#109) · [16 鲸尾涌泉](index.html#16) | 沿河能从下颌、肋弓、椎节和接环一路看到尾鳍。骨架下的导灯给中道留出净空。 |
-| [55 秘仪 · 遗忘](index.html#55) · [82 溢流渠](index.html#82) | 从高渠俯看贯通两层的井口，再从下层看五股水幕。水下石环和上方栏杆贴着通路布置。 |
-| [73 搁浅货栈](index.html#73) · [91 鳞甲藏兵室](index.html#91) | 货栈有吊秤、吊钩和封蜡货单。藏兵室的舞裙、花簇、裙褶、鳞甲和叉架有正侧面体积，开箱可得到蔷薇舞裙。 |
-| [52 沉钟湖](index.html#52) · [四场挑战竖屏对照](review/views/trials.webp) | 四束链条将王座悬在通道上方。海龙姬移到冠纹前，角色从房心进入时能看到领主和王座。秘仪对手与右侧挑战提示错开。 |
+| [0 逆潮闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) · [60 锈闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) · [1 轮下守闸队](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) | 入口能正望水轮，图架和阀组让出中道。锈闸的刹钳停轮断水，守闸战从两人减为一人。 |
+| [7 配重武库](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) | 双砣悬在卷轴下，秤徽两侧有灯。房心的青羽护符与普通宝箱可依次领取。西北另有印着靴和双刃的两格，分别对应朱雀羽靴和潮汐。 |
+| [14 鲸口沉滩](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) · [109 鲸骨暗河](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) · [16 鲸尾涌泉](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) | 沿河能从下颌、肋弓、椎节和接环一路看到尾鳍。骨架下的导灯给中道留出净空。 |
+| [55 秘仪 · 遗忘](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) · [82 溢流渠](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) | 从高渠俯看贯通两层的井口，再从下层看五股水幕。水下石环和上方栏杆贴着通路布置。 |
+| [73 搁浅货栈](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) · [91 鳞甲藏兵室](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) | 货栈有吊秤、吊钩和封蜡货单。藏兵室的舞裙、花簇、裙褶、鳞甲和叉架有正侧面体积，开箱可得到蔷薇舞裙。 |
+| [52 沉钟湖](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html) · [四场挑战竖屏对照](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/views/trials.webp) | 四束链条将王座悬在通道上方。海龙姬移到冠纹前，角色从房心进入时能看到领主和王座。秘仪对手与右侧挑战提示错开。 |
 
 ## 设计与场景
 
@@ -29,10 +29,10 @@
 
 | 文件 | 数量 | 拍摄条件 |
 |---|---:|---|
-| [逐室实机整图示例](review/views/91.webp) | 117 × 8 | 第一行左起为本次入室、改造前，右侧竖屏跨两行。第二行左侧是北、东，末行是南、西、俯视。 |
-| [通行图示例](review/views/route-0.webp) | 81 | 19 段楼梯各拍上下两端及中段，7 处闸门各拍关闭、扳杆和开启，另拍 3 处外区门槛。 |
-| [冒险模式示例](review/views/play-5.webp) | 54 | 从各室的独立测试档进入游戏，逐室检查后选取宝箱、机关、跨区、领主和读档画面。沉钟湖的遮挡图是本轮修正前的复现场景。 |
-| [挑战竖屏图](review/views/trials.webp) | 4 | 从左到右为沉钟湖、封印、镜影、遗忘。隐藏试炼的测试档预置所需遗物和前置进度。 |
+| [逐室实机整图示例](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/views/91.webp) | 117 × 8 | 第一行左起为本次入室、改造前，右侧竖屏跨两行。第二行左侧是北、东，末行是南、西、俯视。 |
+| [通行图示例](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/views/route-0.webp) | 81 | 19 段楼梯各拍上下两端及中段，7 处闸门各拍关闭、扳杆和开启，另拍 3 处外区门槛。 |
+| [冒险模式示例](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/views/play-5.webp) | 54 | 从各室的独立测试档进入游戏，逐室检查后选取宝箱、机关、跨区、领主和读档画面。沉钟湖的遮挡图是本轮修正前的复现场景。 |
+| [挑战竖屏图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/views/trials.webp) | 4 | 从左到右为沉钟湖、封印、镜影、遗忘。隐藏试炼的测试档预置所需遗物和前置进度。 |
 
 图册中的入室对比采用参观模式，保留角色和游戏界面。改造前使用基线 `6270c50` 的场景与本次入室朝向。碰撞可能让跟随镜头自动缩短。四向机位设在房心附近，眼高 3.51 米，视场角 64°，按碰撞最多后退 3.12 米。俯视采用正交投影，在墙内切顶并放宽远处构件的距离剔除。四向和俯视仅在拍摄时隐藏角色与操作界面。
 

@@ -1,0 +1,2246 @@
+{
+  "source": {
+    "kata.js": "b90ec002f592f4880269c989460ff20153fd407dff905a54401f5009e2bb0982",
+    "duel.js": "0b6b16393d1ea4fbdd72dafc80cb229a7506b3119cc78a365237350c8376e8c2",
+    "yinling.js": "be7d95ba46737a7b3fba26204c61cbf0ed1b27054158f83d8ad9a8387c4b4070",
+    "yinling-model.js": "10c83348a6586d82fc4e2cdfbc92481bb9ead40c60b0f793133cd4429c199f4f",
+    "strikes.js": "f25683633063cd613e8d0b6ab7466634fc633fc63387dbe98b188374d588542c",
+    "foes.js": "71f42ab4c2bcbbbf9e4f57a4acb538962cbee78b80ed1c8754494e632cf50753",
+    "footwork.js": "2fb4169ec0e1a2ef0b8d30bbdf1315df078b299f20c2d62f5e72d22949f15e84",
+    "magic.js": "b665e1b0454ec93dffaac77dbca0ca373e5fefad5de10dc53006c177dfb29bb1",
+    "regalia.js": "62f871c3813adaef91d84cd0aecbb0408eea1957f417f4acf006bc33e2308e91",
+    "afterbreak.js": "aaee11749d399cf8cddadc18808f0e5606a8361118243339453778af328c47d8",
+    "performances.js": "a9155d5d8e3a563e6633a632d017db2027a364af3947ff2a3cf8f6fdea170359",
+    "knockdown.js": "d1562f1636ac30b9d95b92bc7a47c2615f3b06408bebbae88582bf8b10d53356",
+    "armory.js": "6739d37919c9bff9cb63c61341f0eb08048f76975cf3a273ab470fe8af51b172",
+    "wardrobe.js": "e9f0e98e3cf631e775d96fd1484962a9ab334487a5ef40cc9455474af6d05120",
+    "face.js": "aa3d0187f78d3cb41a5258f23aad385c0d78d7a95176d413fda1b6487a395e29",
+    "YinlingField": "7e737c09294f9b910f202bded22e4fa0a565108c130f4b629e55cf620aea2819",
+    "art": "bff4258c36238f10c9bbd70a9de9611c27bf4f0c754812967d7e3661b09921fc"
+  },
+  "role": {
+    "name": "Tide",
+    "id": "court_tide",
+    "cn": "深海人鱼女帝",
+    "title": "月下回廊",
+    "weapon": "沧珠三叉戟",
+    "family": "spear",
+    "type": "双手长柄",
+    "art": "court_tide.png",
+    "portraitMap": "muses",
+    "ink": "#1e365e",
+    "accent": "#88ccee",
+    "signature": "潮冠礼",
+    "duration": 5.16,
+    "stageScale": 1,
+    "frame": 2.222,
+    "height": 1.91,
+    "eye": 1.624,
+    "base": 1.343,
+    "chin": 1.529,
+    "portrait": 1.625,
+    "artFrame": [
+      2.14,
+      2.37
+    ],
+    "crop": [
+      0,
+      0,
+      743,
+      1024
+    ],
+    "tagline": "月下回廊 · 深海人鱼女帝",
+    "core": [
+      "Pelvis",
+      "Spine",
+      "Ribs",
+      "Neck",
+      "Head"
+    ],
+    "limbs": [
+      [
+        "RightThigh",
+        "RightKnee",
+        "RightFoot",
+        "RightArm",
+        "RightElbow",
+        "RightHand"
+      ],
+      [
+        "LeftThigh",
+        "LeftKnee",
+        "LeftFoot",
+        "LeftArm",
+        "LeftElbow",
+        "LeftHand"
+      ]
+    ],
+    "grip": [
+      "Spear"
+    ],
+    "hero": "tide_burst",
+    "handFrame": 0.584,
+    "headFrame": 0.579,
+    "headLift": 0.107,
+    "gaze": 0.967,
+    "face": "Tide_Face",
+    "skin": "Tidal_Pearl",
+    "bootYaw": [
+      0,
+      0
+    ],
+    "originTime": 2.99,
+    "tip": [
+      0,
+      1.11551,
+      0
+    ],
+    "socket": [
+      0,
+      -0.067,
+      0
+    ],
+    "bottom": [
+      0,
+      -0.8674,
+      0
+    ],
+    "sheet": "court_tide.png",
+    "original": true,
+    "representation": "Display",
+    "registration": [
+      1.937,
+      1001
+    ],
+    "width": 2.773,
+    "radius": 0.01465,
+    "anchors": [
+      [
+        0.015,
+        -0.067,
+        0.002
+      ],
+      [
+        -0.015,
+        -0.067,
+        0.002
+      ]
+    ],
+    "two": true,
+    "guard": 0.629,
+    "shaft": [
+      -0.756,
+      0.604
+    ],
+    "lead": "Left",
+    "wrist": [
+      -0.131,
+      0.131
+    ]
+  },
+  "frames": 1375,
+  "bones": 61,
+  "scale": 0.9999999998733081,
+  "identicalKeys": true,
+  "geometry": [
+    {
+      "vertices": 165868,
+      "triangles": 269230,
+      "components": 152,
+      "maxWeightError": 2.9802322387695312e-8,
+      "soleVertices": [
+        0,
+        0
+      ],
+      "RightHandGripMm": [
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.3149
+      ],
+      "LeftHandGripMm": [
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.3149
+      ]
+    },
+    {
+      "vertices": 77566,
+      "triangles": 112694,
+      "components": 152,
+      "maxWeightError": 2.9802322387695312e-8,
+      "soleVertices": [
+        0,
+        0
+      ],
+      "RightHandGripMm": [
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.3149
+      ],
+      "LeftHandGripMm": [
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.3149
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "name": "tide_strike",
+      "title": "破潮",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.038,
+      "beats": [
+        0.522
+      ],
+      "contacts": [
+        0.522
+      ],
+      "keys": 0
+    },
+    {
+      "name": "court_tide_pursuit",
+      "title": "回潮",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.038,
+      "beats": [
+        0.522
+      ],
+      "contacts": [
+        0.522
+      ],
+      "keys": 0
+    },
+    {
+      "name": "tide_skill",
+      "title": "潮生",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.038,
+      "beats": [
+        0.522
+      ],
+      "contacts": [
+        0.522
+      ],
+      "keys": 0
+    },
+    {
+      "name": "tide_burst",
+      "title": "鲸落",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.038,
+      "beats": [
+        0.522
+      ],
+      "contacts": [
+        0.522
+      ],
+      "keys": 0
+    },
+    {
+      "name": "phase_1",
+      "title": "破潮",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.038,
+      "beats": [
+        0.522
+      ],
+      "contacts": [
+        0.522
+      ],
+      "keys": 0
+    },
+    {
+      "name": "phase_2",
+      "title": "沉渊歌",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 0.85116,
+      "beats": [
+        0.42804
+      ],
+      "contacts": [
+        0.42804
+      ],
+      "keys": 0
+    },
+    {
+      "name": "phase_3",
+      "title": "鲸落",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 0.9653400000000001,
+      "beats": [
+        0.48546000000000006
+      ],
+      "contacts": [
+        0.48546000000000006
+      ],
+      "keys": 0
+    }
+  ],
+  "triggers": 7,
+  "hits": 7,
+  "totalBeats": 7,
+  "interpolatedSamples": 1736,
+  "clips": [
+    {
+      "name": "Idle",
+      "boneChanges": {
+        "Tail": {
+          "mm": 23.6888,
+          "deg": 0
+        },
+        "TailBend": {
+          "mm": 0,
+          "deg": 6.5353
+        },
+        "Bend1": {
+          "mm": 0,
+          "deg": 11.3403
+        },
+        "Bend2": {
+          "mm": 0,
+          "deg": 13.1331
+        },
+        "Bend3": {
+          "mm": 0,
+          "deg": 14.5185
+        },
+        "Bend4": {
+          "mm": 0,
+          "deg": 15.6595
+        },
+        "Bend5": {
+          "mm": 0,
+          "deg": 12.3182
+        },
+        "Bend6": {
+          "mm": 0,
+          "deg": 8.082
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 35.9846
+        },
+        "Fringe": {
+          "mm": 0,
+          "deg": 14.5241
+        },
+        "RightArm": {
+          "mm": 0,
+          "deg": 110.3459
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 136.1061
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 162.8704
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 167.6328
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 166.2962
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 105.2222
+        },
+        "RightSleeve": {
+          "mm": 0,
+          "deg": 145.7601
+        },
+        "LeftSleeve": {
+          "mm": 0,
+          "deg": 165.1767
+        },
+        "HipFin_R": {
+          "mm": 0.0001,
+          "deg": 3.7895
+        },
+        "HipFin_L": {
+          "mm": 0.0001,
+          "deg": 3.7895
+        }
+      },
+      "supportKeys": 0,
+      "title": "待机",
+      "form": "native",
+      "frames": 311,
+      "hits": 0,
+      "air": 130,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 23.6888,
+        "originalDeg": 167.6328,
+        "tipErrorMm": 0.0001,
+        "minSoleMm": 6.9999,
+        "minTailGroundMm": 6.9999,
+        "minHemMm": 834.3837,
+        "minBladeGroundMm": 761.4333,
+        "minFloorMarginMm": 761.4333,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 85,
+        "minBladeHairMm": 85,
+        "minBladeArmMm": 30.346,
+        "minBladeTailMm": 85,
+        "minBladeTrimMm": 85,
+        "minBladeMm": 30.346,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 474,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 0.1544,
+        "leftWristStepDeg": 0.0722
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 10,
+        "originalDeg": 154,
+        "tipErrorMm": 296,
+        "minSoleMm": 180,
+        "minTailGroundMm": 180,
+        "minHemMm": 90,
+        "minBladeGroundMm": 249,
+        "minFloorMarginMm": 249,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 0,
+        "minBladeHairMm": 0,
+        "minBladeArmMm": 265,
+        "minBladeTailMm": 0,
+        "minBladeTrimMm": 0,
+        "minBladeMm": 265,
+        "axisMm": 279,
+        "minGripMarginMm": 211,
+        "minAxisMarginMm": 279,
+        "rightWristStepDeg": 294,
+        "leftWristStepDeg": 294
+      }
+    },
+    {
+      "name": "Invitation",
+      "boneChanges": {
+        "Tail": {
+          "mm": 11.6322,
+          "deg": 0
+        },
+        "TailBend": {
+          "mm": 0,
+          "deg": 8.3477
+        },
+        "Bend1": {
+          "mm": 0,
+          "deg": 14.4926
+        },
+        "Bend2": {
+          "mm": 0,
+          "deg": 16.7846
+        },
+        "Bend3": {
+          "mm": 0,
+          "deg": 18.5559
+        },
+        "Bend4": {
+          "mm": 0,
+          "deg": 20.0147
+        },
+        "Bend5": {
+          "mm": 0,
+          "deg": 15.7428
+        },
+        "Bend6": {
+          "mm": 0,
+          "deg": 10.326
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 45.3054
+        },
+        "Fringe": {
+          "mm": 0,
+          "deg": 19.9637
+        },
+        "RightArm": {
+          "mm": 0,
+          "deg": 130.2691
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 179.9765
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 111.4691
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 177.1836
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 179.9945
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 65.1429
+        },
+        "Spear": {
+          "mm": 100.0925,
+          "deg": 5.1428
+        },
+        "RightSleeve": {
+          "mm": 0,
+          "deg": 179.6996
+        },
+        "LeftSleeve": {
+          "mm": 0,
+          "deg": 178.1502
+        },
+        "HipFin_R": {
+          "mm": 0.0001,
+          "deg": 3.7895
+        },
+        "HipFin_L": {
+          "mm": 0.0001,
+          "deg": 3.7895
+        }
+      },
+      "supportKeys": 2,
+      "title": "潮冠礼",
+      "form": "native",
+      "frames": 264,
+      "hits": 0,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 100.0925,
+        "originalDeg": 179.9945,
+        "tipErrorMm": 0.0002,
+        "minSoleMm": 6.9999,
+        "minTailGroundMm": 6.9999,
+        "minHemMm": 831.4728,
+        "minBladeGroundMm": 749.0235,
+        "minFloorMarginMm": 749.0235,
+        "minBladeBodyMm": 34.2986,
+        "minBladeClothMm": 34.9907,
+        "minBladeHairMm": 85,
+        "minBladeArmMm": 26.4387,
+        "minBladeTailMm": 56.1667,
+        "minBladeTrimMm": 85,
+        "minBladeMm": 26.4387,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 474,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 10.3728,
+        "leftWristStepDeg": 3.5881
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 226,
+        "originalDeg": 162,
+        "tipErrorMm": 4,
+        "minSoleMm": 19,
+        "minTailGroundMm": 19,
+        "minHemMm": 33,
+        "minBladeGroundMm": 178,
+        "minFloorMarginMm": 178,
+        "minBladeBodyMm": 47,
+        "minBladeClothMm": 47,
+        "minBladeHairMm": 0,
+        "minBladeArmMm": 70,
+        "minBladeTailMm": 47,
+        "minBladeTrimMm": 0,
+        "minBladeMm": 70,
+        "axisMm": 91,
+        "minGripMarginMm": 212,
+        "minAxisMarginMm": 91,
+        "rightWristStepDeg": 205,
+        "leftWristStepDeg": 205
+      }
+    },
+    {
+      "name": "Walk",
+      "boneChanges": {},
+      "supportKeys": 0,
+      "title": "步行",
+      "form": "gait",
+      "frames": 57,
+      "hits": 0,
+      "air": 0,
+      "slide": [
+        {
+          "intervals": 35,
+          "sourceMps": 1.3364,
+          "scaledMps": 1.3364,
+          "sourcePeakMm": 24.1822,
+          "peakMm": 24.1822,
+          "meanMm": 5.9404
+        },
+        {
+          "intervals": 35,
+          "sourceMps": 1.3364,
+          "scaledMps": 1.3364,
+          "sourcePeakMm": 24.1822,
+          "peakMm": 24.1821,
+          "meanMm": 5.9404
+        }
+      ],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "pelvisDeg": 0,
+        "spineDeg": 0,
+        "ribsDeg": 0,
+        "neckDeg": 0,
+        "headDeg": 0,
+        "hipXZmm": 0,
+        "hipHeightMm": 0,
+        "right_hipDirDeg": 0,
+        "right_kneeDirDeg": 0,
+        "right_shoulderDirDeg": 0,
+        "right_elbowDirDeg": 0,
+        "rightAnkleDeg": 0,
+        "rightHandDeg": 0,
+        "rightWristOffsetMm": 59.293,
+        "left_hipDirDeg": 0,
+        "left_kneeDirDeg": 0,
+        "left_shoulderDirDeg": 4.6409,
+        "left_elbowDirDeg": 4.6409,
+        "leftAnkleDeg": 0,
+        "leftHandDeg": 82.4055,
+        "leftWristOffsetMm": 73.3211,
+        "supportMm": 0,
+        "leftSoleMm": 0,
+        "rightSoleMm": 0,
+        "minSoleMm": 1,
+        "minTailGroundMm": 1,
+        "minHemMm": 755.3788,
+        "minBladeGroundMm": 653.0857,
+        "minFloorMarginMm": 653.0857,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 85,
+        "minBladeHairMm": 85,
+        "minBladeArmMm": 26.709,
+        "minBladeTailMm": 85,
+        "minBladeTrimMm": 85,
+        "minBladeMm": 26.709,
+        "axisMm": 0,
+        "minGripMarginMm": 594,
+        "minAxisMarginMm": 14.65,
+        "tailSupportMm": 1.0001,
+        "rightWristStepDeg": 1.8071,
+        "leftWristStepDeg": 3.1791
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "pelvisDeg": 15,
+        "spineDeg": 4,
+        "ribsDeg": 6,
+        "neckDeg": 4,
+        "headDeg": 16,
+        "hipXZmm": 47,
+        "hipHeightMm": 18,
+        "right_hipDirDeg": 54,
+        "right_kneeDirDeg": 9,
+        "right_shoulderDirDeg": 11,
+        "right_elbowDirDeg": 31,
+        "rightAnkleDeg": 6,
+        "rightHandDeg": 36,
+        "rightWristOffsetMm": 25,
+        "left_hipDirDeg": 31,
+        "left_kneeDirDeg": 38,
+        "left_shoulderDirDeg": 8,
+        "left_elbowDirDeg": 40,
+        "leftAnkleDeg": 34,
+        "leftHandDeg": 45,
+        "leftWristOffsetMm": 0,
+        "supportMm": 15,
+        "leftSoleMm": 23,
+        "rightSoleMm": 51,
+        "minSoleMm": 48,
+        "minTailGroundMm": 48,
+        "minHemMm": 45,
+        "minBladeGroundMm": 50,
+        "minFloorMarginMm": 50,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 0,
+        "minBladeHairMm": 0,
+        "minBladeArmMm": 16,
+        "minBladeTailMm": 0,
+        "minBladeTrimMm": 0,
+        "minBladeMm": 16,
+        "axisMm": 47,
+        "minGripMarginMm": 52,
+        "minAxisMarginMm": 47,
+        "tailSupportMm": 35,
+        "rightWristStepDeg": 53,
+        "leftWristStepDeg": 4
+      }
+    },
+    {
+      "name": "Run",
+      "boneChanges": {},
+      "supportKeys": 0,
+      "title": "跑步",
+      "form": "gait",
+      "frames": 41,
+      "hits": 0,
+      "air": 12,
+      "slide": [
+        {
+          "intervals": 12,
+          "sourceMps": 3.6259,
+          "scaledMps": 3.6259,
+          "sourcePeakMm": 22.8487,
+          "peakMm": 22.8487,
+          "meanMm": 8.5417
+        },
+        {
+          "intervals": 12,
+          "sourceMps": 3.6259,
+          "scaledMps": 3.6259,
+          "sourcePeakMm": 22.8487,
+          "peakMm": 22.8487,
+          "meanMm": 8.5417
+        }
+      ],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "pelvisDeg": 0,
+        "spineDeg": 0,
+        "ribsDeg": 0,
+        "neckDeg": 0,
+        "headDeg": 0,
+        "hipXZmm": 0,
+        "hipHeightMm": 0,
+        "right_hipDirDeg": 0,
+        "right_kneeDirDeg": 0,
+        "right_shoulderDirDeg": 0,
+        "right_elbowDirDeg": 0,
+        "rightAnkleDeg": 0,
+        "rightHandDeg": 0,
+        "rightWristOffsetMm": 59.5341,
+        "left_hipDirDeg": 0,
+        "left_kneeDirDeg": 0,
+        "left_shoulderDirDeg": 4.639,
+        "left_elbowDirDeg": 4.6255,
+        "leftAnkleDeg": 0,
+        "leftHandDeg": 111.9759,
+        "leftWristOffsetMm": 68.396,
+        "supportMm": 0,
+        "leftSoleMm": 0.0001,
+        "rightSoleMm": 0.0001,
+        "minSoleMm": 1,
+        "minTailGroundMm": 1,
+        "minHemMm": 755.5582,
+        "minBladeGroundMm": 700.1069,
+        "minFloorMarginMm": 700.1069,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 75.301,
+        "minBladeHairMm": 83.2452,
+        "minBladeArmMm": 19.6671,
+        "minBladeTailMm": 84.4304,
+        "minBladeTrimMm": 85,
+        "minBladeMm": 19.6671,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 594,
+        "minAxisMarginMm": 14.6499,
+        "tailSupportMm": 1.0001,
+        "rightWristStepDeg": 1.6194,
+        "leftWristStepDeg": 8.9862
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "pelvisDeg": 35,
+        "spineDeg": 39,
+        "ribsDeg": 2,
+        "neckDeg": 0,
+        "headDeg": 31,
+        "hipXZmm": 32,
+        "hipHeightMm": 15,
+        "right_hipDirDeg": 36,
+        "right_kneeDirDeg": 32,
+        "right_shoulderDirDeg": 32,
+        "right_elbowDirDeg": 36,
+        "rightAnkleDeg": 38,
+        "rightHandDeg": 39,
+        "rightWristOffsetMm": 12,
+        "left_hipDirDeg": 36,
+        "left_kneeDirDeg": 32,
+        "left_shoulderDirDeg": 10,
+        "left_elbowDirDeg": 25,
+        "leftAnkleDeg": 39,
+        "leftHandDeg": 7,
+        "leftWristOffsetMm": 34,
+        "supportMm": 24,
+        "leftSoleMm": 8,
+        "rightSoleMm": 32,
+        "minSoleMm": 33,
+        "minTailGroundMm": 33,
+        "minHemMm": 17,
+        "minBladeGroundMm": 33,
+        "minFloorMarginMm": 33,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 25,
+        "minBladeHairMm": 25,
+        "minBladeArmMm": 5,
+        "minBladeTailMm": 26,
+        "minBladeTrimMm": 0,
+        "minBladeMm": 5,
+        "axisMm": 4,
+        "minGripMarginMm": 25,
+        "minAxisMarginMm": 4,
+        "tailSupportMm": 38,
+        "rightWristStepDeg": 4,
+        "leftWristStepDeg": 16
+      }
+    },
+    {
+      "name": "Recover",
+      "boneChanges": {
+        "RightThigh": {
+          "mm": 0,
+          "deg": 70.571
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 94.2299
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 5.4343
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 12.7833
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 26.269
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 16.6935
+        },
+        "Tail": {
+          "mm": 20.3403,
+          "deg": 0
+        },
+        "TailBend": {
+          "mm": 0,
+          "deg": 6.5352
+        },
+        "Bend1": {
+          "mm": 0,
+          "deg": 11.3402
+        },
+        "Bend2": {
+          "mm": 0,
+          "deg": 13.1329
+        },
+        "Bend3": {
+          "mm": 0,
+          "deg": 14.5183
+        },
+        "Bend4": {
+          "mm": 0,
+          "deg": 15.6593
+        },
+        "Bend5": {
+          "mm": 0,
+          "deg": 12.318
+        },
+        "Bend6": {
+          "mm": 0,
+          "deg": 8.0819
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 42.5623
+        },
+        "Fringe": {
+          "mm": 0,
+          "deg": 15.8535
+        },
+        "RightArm": {
+          "mm": 0,
+          "deg": 107.5152
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 124.5199
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 162.6085
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 179.9649
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 179.1862
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 137.1217
+        },
+        "RightSleeve": {
+          "mm": 0,
+          "deg": 157.2963
+        },
+        "LeftSleeve": {
+          "mm": 0,
+          "deg": 177.6211
+        },
+        "HipFin_R": {
+          "mm": 0.0001,
+          "deg": 3.7895
+        },
+        "HipFin_L": {
+          "mm": 0.0001,
+          "deg": 3.7895
+        },
+        "Spear": {
+          "mm": 261.2738,
+          "deg": 27.4493
+        }
+      },
+      "supportKeys": 25,
+      "title": "伏地 · 起身",
+      "form": "native",
+      "frames": 142,
+      "hits": 0,
+      "air": 44,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 261.2738,
+        "originalDeg": 179.9649,
+        "tipErrorMm": 261.2737,
+        "minSoleMm": 6.9999,
+        "minTailGroundMm": 6.9999,
+        "minHemMm": 256.5882,
+        "minBladeGroundMm": 5.9999,
+        "minFloorMarginMm": 5.9999,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 85,
+        "minBladeHairMm": 57.5276,
+        "minBladeArmMm": 28.4279,
+        "minBladeTailMm": 85,
+        "minBladeTrimMm": 85,
+        "minBladeMm": 28.4279,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 473,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 11.8036,
+        "leftWristStepDeg": 13.5806
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 98,
+        "originalDeg": 30,
+        "tipErrorMm": 98,
+        "minSoleMm": 9,
+        "minTailGroundMm": 9,
+        "minHemMm": 47,
+        "minBladeGroundMm": 88,
+        "minFloorMarginMm": 88,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 0,
+        "minBladeHairMm": 36,
+        "minBladeArmMm": 17,
+        "minBladeTailMm": 0,
+        "minBladeTrimMm": 0,
+        "minBladeMm": 17,
+        "axisMm": 27,
+        "minGripMarginMm": 121,
+        "minAxisMarginMm": 27,
+        "rightWristStepDeg": 32,
+        "leftWristStepDeg": 30
+      }
+    },
+    {
+      "name": "Display",
+      "boneChanges": {},
+      "supportKeys": 0,
+      "title": "沧珠三叉戟",
+      "form": "study",
+      "frames": 121,
+      "hits": 0,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "minSoleMm": 7,
+        "minTailGroundMm": 7,
+        "minHemMm": 735.6027,
+        "minBladeGroundMm": 901.2525,
+        "minFloorMarginMm": 901.2525,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 85,
+        "minBladeHairMm": 85,
+        "minBladeArmMm": 30.1315,
+        "minBladeTailMm": 85,
+        "minBladeTrimMm": 85,
+        "minBladeMm": 30.1315,
+        "axisMm": 0,
+        "minGripMarginMm": 359.5,
+        "minAxisMarginMm": 14.65,
+        "rightWristStepDeg": 0,
+        "leftWristStepDeg": 0
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "minSoleMm": 26,
+        "minTailGroundMm": 26,
+        "minHemMm": 0,
+        "minBladeGroundMm": 0,
+        "minFloorMarginMm": 0,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 0,
+        "minBladeHairMm": 0,
+        "minBladeArmMm": 0,
+        "minBladeTailMm": 0,
+        "minBladeTrimMm": 0,
+        "minBladeMm": 0,
+        "axisMm": 0,
+        "minGripMarginMm": 0,
+        "minAxisMarginMm": 0,
+        "rightWristStepDeg": 1,
+        "leftWristStepDeg": 1
+      }
+    },
+    {
+      "name": "tide_strike",
+      "boneChanges": {
+        "RightThigh": {
+          "mm": 0,
+          "deg": 70.571
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 94.2299
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 5.4343
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 12.7833
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 26.269
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 16.6935
+        },
+        "Tail": {
+          "mm": 44.9331,
+          "deg": 0
+        },
+        "TailBend": {
+          "mm": 0,
+          "deg": 6.5353
+        },
+        "Bend1": {
+          "mm": 0,
+          "deg": 11.3403
+        },
+        "Bend2": {
+          "mm": 0,
+          "deg": 13.133
+        },
+        "Bend3": {
+          "mm": 0,
+          "deg": 14.5184
+        },
+        "Bend4": {
+          "mm": 0,
+          "deg": 15.6594
+        },
+        "Bend5": {
+          "mm": 0,
+          "deg": 12.3181
+        },
+        "Bend6": {
+          "mm": 0,
+          "deg": 8.082
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 37.5503
+        },
+        "Fringe": {
+          "mm": 0,
+          "deg": 29.8961
+        },
+        "RightArm": {
+          "mm": 0,
+          "deg": 122.3238
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 179.7913
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 162.2862
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 173.5562
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 179.9014
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 107.6882
+        },
+        "RightSleeve": {
+          "mm": 0,
+          "deg": 175.4721
+        },
+        "LeftSleeve": {
+          "mm": 0,
+          "deg": 179.3504
+        },
+        "HipFin_R": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "HipFin_L": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "Spear": {
+          "mm": 100.0925,
+          "deg": 5.1428
+        }
+      },
+      "supportKeys": 10,
+      "title": "破潮",
+      "form": "enemy",
+      "frames": 65,
+      "hits": 1,
+      "air": 57,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 100.0925,
+        "originalDeg": 179.9014,
+        "tipErrorMm": 0.0001,
+        "minSoleMm": 6.9999,
+        "minTailGroundMm": 6.9999,
+        "minHemMm": 724.2,
+        "minBladeGroundMm": 789.2704,
+        "minFloorMarginMm": 789.2704,
+        "minBladeBodyMm": 45.1314,
+        "minBladeClothMm": 47.1744,
+        "minBladeHairMm": 63.174,
+        "minBladeArmMm": 27.2436,
+        "minBladeTailMm": 71.5205,
+        "minBladeTrimMm": 58.1796,
+        "minBladeMm": 27.2436,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 473,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 19.2311,
+        "leftWristStepDeg": 16.0339
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 38,
+        "originalDeg": 5,
+        "tipErrorMm": 51,
+        "minSoleMm": 32,
+        "minTailGroundMm": 32,
+        "minHemMm": 14,
+        "minBladeGroundMm": 62.28,
+        "minFloorMarginMm": 62.28,
+        "minBladeBodyMm": 42,
+        "minBladeClothMm": 42,
+        "minBladeHairMm": 39,
+        "minBladeArmMm": 22,
+        "minBladeTailMm": 45,
+        "minBladeTrimMm": 29,
+        "minBladeMm": 22,
+        "axisMm": 30,
+        "minGripMarginMm": 48,
+        "minAxisMarginMm": 30,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 23
+      }
+    },
+    {
+      "name": "court_tide_pursuit",
+      "boneChanges": {
+        "RightThigh": {
+          "mm": 0,
+          "deg": 70.571
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 94.2299
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 5.4343
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 12.7833
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 26.269
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 16.6935
+        },
+        "Tail": {
+          "mm": 72.0148,
+          "deg": 0
+        },
+        "TailBend": {
+          "mm": 0,
+          "deg": 6.5353
+        },
+        "Bend1": {
+          "mm": 0,
+          "deg": 11.3403
+        },
+        "Bend2": {
+          "mm": 0,
+          "deg": 13.133
+        },
+        "Bend3": {
+          "mm": 0,
+          "deg": 14.5184
+        },
+        "Bend4": {
+          "mm": 0,
+          "deg": 15.6594
+        },
+        "Bend5": {
+          "mm": 0,
+          "deg": 12.3181
+        },
+        "Bend6": {
+          "mm": 0,
+          "deg": 8.082
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 39.34
+        },
+        "Fringe": {
+          "mm": 0,
+          "deg": 29.795
+        },
+        "RightArm": {
+          "mm": 0,
+          "deg": 179.7213
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 179.6764
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 171.832
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 175.6439
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 170.703
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 122.3743
+        },
+        "Spear": {
+          "mm": 383.5557,
+          "deg": 19.7989
+        },
+        "RightSleeve": {
+          "mm": 1.1431,
+          "deg": 179.8949
+        },
+        "LeftSleeve": {
+          "mm": 0,
+          "deg": 166.8982
+        },
+        "HipFin_R": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "HipFin_L": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "Plate_1": {
+          "mm": 0.8621,
+          "deg": 1.4461
+        },
+        "Trim_24": {
+          "mm": 1.1462,
+          "deg": 1.4461
+        }
+      },
+      "supportKeys": 51,
+      "title": "回潮",
+      "form": "enemy",
+      "frames": 65,
+      "hits": 1,
+      "air": 49,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 383.5557,
+        "originalDeg": 179.8949,
+        "tipErrorMm": 0.0001,
+        "minSoleMm": 7,
+        "minTailGroundMm": 7,
+        "minHemMm": 742.6347,
+        "minBladeGroundMm": 729.6513,
+        "minFloorMarginMm": 729.6513,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 44.8464,
+        "minBladeHairMm": 85,
+        "minBladeArmMm": 11.476,
+        "minBladeTailMm": 85,
+        "minBladeTrimMm": 79.6459,
+        "minBladeMm": 11.476,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 337.8985,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 42.8246,
+        "leftWristStepDeg": 13.9085
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 31,
+        "originalDeg": 35,
+        "tipErrorMm": 3,
+        "minSoleMm": 23,
+        "minTailGroundMm": 23,
+        "minHemMm": 18,
+        "minBladeGroundMm": 16,
+        "minFloorMarginMm": 16,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 26,
+        "minBladeHairMm": 0,
+        "minBladeArmMm": 27,
+        "minBladeTailMm": 0,
+        "minBladeTrimMm": 27,
+        "minBladeMm": 27,
+        "axisMm": 27,
+        "minGripMarginMm": 36,
+        "minAxisMarginMm": 27,
+        "rightWristStepDeg": 27,
+        "leftWristStepDeg": 22
+      }
+    },
+    {
+      "name": "tide_skill",
+      "boneChanges": {
+        "RightThigh": {
+          "mm": 0,
+          "deg": 70.571
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 94.2299
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 5.4343
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 12.7833
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 26.269
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 16.6935
+        },
+        "Tail": {
+          "mm": 44.9331,
+          "deg": 0
+        },
+        "TailBend": {
+          "mm": 0,
+          "deg": 6.5353
+        },
+        "Bend1": {
+          "mm": 0,
+          "deg": 11.3403
+        },
+        "Bend2": {
+          "mm": 0,
+          "deg": 13.133
+        },
+        "Bend3": {
+          "mm": 0,
+          "deg": 14.5184
+        },
+        "Bend4": {
+          "mm": 0,
+          "deg": 15.6594
+        },
+        "Bend5": {
+          "mm": 0,
+          "deg": 12.3181
+        },
+        "Bend6": {
+          "mm": 0,
+          "deg": 8.082
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 37.5503
+        },
+        "Fringe": {
+          "mm": 0,
+          "deg": 29.8961
+        },
+        "RightArm": {
+          "mm": 0,
+          "deg": 146.6703
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 179.6344
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 160.1796
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 177.1485
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 178.3955
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 97.1124
+        },
+        "RightSleeve": {
+          "mm": 1.8751,
+          "deg": 179.326
+        },
+        "LeftSleeve": {
+          "mm": 0,
+          "deg": 179.7339
+        },
+        "HipFin_R": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "HipFin_L": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "Spear": {
+          "mm": 100.0925,
+          "deg": 5.1428
+        },
+        "Plate_1": {
+          "mm": 1.4141,
+          "deg": 2.3724
+        },
+        "Trim_24": {
+          "mm": 1.8803,
+          "deg": 2.3724
+        }
+      },
+      "supportKeys": 13,
+      "title": "潮生",
+      "form": "enemy",
+      "frames": 65,
+      "hits": 1,
+      "air": 57,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 100.0925,
+        "originalDeg": 179.7339,
+        "tipErrorMm": 0.0001,
+        "minSoleMm": 6.9999,
+        "minTailGroundMm": 6.9999,
+        "minHemMm": 727.3347,
+        "minBladeGroundMm": 917.8721,
+        "minFloorMarginMm": 917.8721,
+        "minBladeBodyMm": 48.9168,
+        "minBladeClothMm": 50.7303,
+        "minBladeHairMm": 70.99,
+        "minBladeArmMm": 24.0698,
+        "minBladeTailMm": 85,
+        "minBladeTrimMm": 60.3243,
+        "minBladeMm": 24.0698,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 473,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 29.004,
+        "leftWristStepDeg": 15.9655
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 31.32,
+        "originalDeg": 8,
+        "tipErrorMm": 31.32,
+        "minSoleMm": 32,
+        "minTailGroundMm": 32,
+        "minHemMm": 14,
+        "minBladeGroundMm": 31.32,
+        "minFloorMarginMm": 31.32,
+        "minBladeBodyMm": 29,
+        "minBladeClothMm": 41,
+        "minBladeHairMm": 28,
+        "minBladeArmMm": 18,
+        "minBladeTailMm": 0,
+        "minBladeTrimMm": 29,
+        "minBladeMm": 18,
+        "axisMm": 25,
+        "minGripMarginMm": 2,
+        "minAxisMarginMm": 25,
+        "rightWristStepDeg": 25,
+        "leftWristStepDeg": 23
+      }
+    },
+    {
+      "name": "tide_burst",
+      "boneChanges": {
+        "RightThigh": {
+          "mm": 0,
+          "deg": 70.571
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 94.2299
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 5.4343
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 12.7833
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 26.269
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 16.6935
+        },
+        "Tail": {
+          "mm": 64.4508,
+          "deg": 0
+        },
+        "TailBend": {
+          "mm": 0,
+          "deg": 6.5353
+        },
+        "Bend1": {
+          "mm": 0,
+          "deg": 11.3403
+        },
+        "Bend2": {
+          "mm": 0,
+          "deg": 13.133
+        },
+        "Bend3": {
+          "mm": 0,
+          "deg": 14.5184
+        },
+        "Bend4": {
+          "mm": 0,
+          "deg": 15.6594
+        },
+        "Bend5": {
+          "mm": 0,
+          "deg": 12.3181
+        },
+        "Bend6": {
+          "mm": 0,
+          "deg": 8.082
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 36.1522
+        },
+        "Fringe": {
+          "mm": 0,
+          "deg": 30.5321
+        },
+        "RightArm": {
+          "mm": 0,
+          "deg": 122.5393
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 179.8635
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 161.1751
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 174.7881
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 179.4657
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 101.2537
+        },
+        "RightSleeve": {
+          "mm": 0,
+          "deg": 179.7981
+        },
+        "LeftSleeve": {
+          "mm": 0,
+          "deg": 179.543
+        },
+        "HipFin_R": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "HipFin_L": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "Spear": {
+          "mm": 50.1599,
+          "deg": 2.5766
+        }
+      },
+      "supportKeys": 4,
+      "title": "鲸落",
+      "form": "enemy",
+      "frames": 65,
+      "hits": 1,
+      "air": 52,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 64.4508,
+        "originalDeg": 179.8635,
+        "tipErrorMm": 0.0001,
+        "minSoleMm": 7,
+        "minTailGroundMm": 7,
+        "minHemMm": 708.2011,
+        "minBladeGroundMm": 901.5714,
+        "minFloorMarginMm": 901.5714,
+        "minBladeBodyMm": 67.7946,
+        "minBladeClothMm": 73.0286,
+        "minBladeHairMm": 73.123,
+        "minBladeArmMm": 25.6303,
+        "minBladeTailMm": 85,
+        "minBladeTrimMm": 76.0414,
+        "minBladeMm": 25.6303,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 473,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 19.9563,
+        "leftWristStepDeg": 14.7978
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 18,
+        "originalDeg": 15,
+        "tipErrorMm": 25,
+        "minSoleMm": 22,
+        "minTailGroundMm": 22,
+        "minHemMm": 14,
+        "minBladeGroundMm": 31.32,
+        "minFloorMarginMm": 31.32,
+        "minBladeBodyMm": 28,
+        "minBladeClothMm": 48,
+        "minBladeHairMm": 41,
+        "minBladeArmMm": 19,
+        "minBladeTailMm": 0,
+        "minBladeTrimMm": 28,
+        "minBladeMm": 19,
+        "axisMm": 57,
+        "minGripMarginMm": 49,
+        "minAxisMarginMm": 57,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 23
+      }
+    },
+    {
+      "name": "phase_1",
+      "boneChanges": {
+        "RightThigh": {
+          "mm": 0,
+          "deg": 70.571
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 94.2299
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 5.4343
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 12.7833
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 26.269
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 16.6935
+        },
+        "Tail": {
+          "mm": 64.4508,
+          "deg": 0
+        },
+        "TailBend": {
+          "mm": 0,
+          "deg": 6.5353
+        },
+        "Bend1": {
+          "mm": 0,
+          "deg": 11.3403
+        },
+        "Bend2": {
+          "mm": 0,
+          "deg": 13.133
+        },
+        "Bend3": {
+          "mm": 0,
+          "deg": 14.5184
+        },
+        "Bend4": {
+          "mm": 0,
+          "deg": 15.6594
+        },
+        "Bend5": {
+          "mm": 0,
+          "deg": 12.3181
+        },
+        "Bend6": {
+          "mm": 0,
+          "deg": 8.082
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 36.1522
+        },
+        "Fringe": {
+          "mm": 0,
+          "deg": 30.5321
+        },
+        "RightArm": {
+          "mm": 0,
+          "deg": 122.5393
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 179.8635
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 161.1751
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 174.7881
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 179.4657
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 101.2537
+        },
+        "RightSleeve": {
+          "mm": 0,
+          "deg": 179.7981
+        },
+        "LeftSleeve": {
+          "mm": 0,
+          "deg": 179.543
+        },
+        "HipFin_R": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "HipFin_L": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "Spear": {
+          "mm": 50.1599,
+          "deg": 2.5766
+        }
+      },
+      "supportKeys": 4,
+      "title": "破潮",
+      "form": "enemy",
+      "frames": 65,
+      "hits": 1,
+      "air": 52,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 64.4508,
+        "originalDeg": 179.8635,
+        "tipErrorMm": 0.0001,
+        "minSoleMm": 7,
+        "minTailGroundMm": 7,
+        "minHemMm": 708.2011,
+        "minBladeGroundMm": 901.5714,
+        "minFloorMarginMm": 901.5714,
+        "minBladeBodyMm": 67.7946,
+        "minBladeClothMm": 73.0286,
+        "minBladeHairMm": 73.123,
+        "minBladeArmMm": 25.6303,
+        "minBladeTailMm": 85,
+        "minBladeTrimMm": 76.0414,
+        "minBladeMm": 25.6303,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 473,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 19.9563,
+        "leftWristStepDeg": 14.7978
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 18,
+        "originalDeg": 15,
+        "tipErrorMm": 25,
+        "minSoleMm": 22,
+        "minTailGroundMm": 22,
+        "minHemMm": 14,
+        "minBladeGroundMm": 31.32,
+        "minFloorMarginMm": 31.32,
+        "minBladeBodyMm": 28,
+        "minBladeClothMm": 48,
+        "minBladeHairMm": 41,
+        "minBladeArmMm": 19,
+        "minBladeTailMm": 0,
+        "minBladeTrimMm": 28,
+        "minBladeMm": 19,
+        "axisMm": 57,
+        "minGripMarginMm": 49,
+        "minAxisMarginMm": 57,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 23
+      }
+    },
+    {
+      "name": "phase_2",
+      "boneChanges": {
+        "RightThigh": {
+          "mm": 0,
+          "deg": 70.571
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 94.2299
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 5.4343
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 12.7833
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 26.269
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 16.6935
+        },
+        "Tail": {
+          "mm": 58.6771,
+          "deg": 0
+        },
+        "TailBend": {
+          "mm": 0,
+          "deg": 6.5353
+        },
+        "Bend1": {
+          "mm": 0,
+          "deg": 11.3402
+        },
+        "Bend2": {
+          "mm": 0,
+          "deg": 13.1329
+        },
+        "Bend3": {
+          "mm": 0,
+          "deg": 14.5184
+        },
+        "Bend4": {
+          "mm": 0,
+          "deg": 15.6594
+        },
+        "Bend5": {
+          "mm": 0,
+          "deg": 12.318
+        },
+        "Bend6": {
+          "mm": 0,
+          "deg": 8.0819
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 41.9467
+        },
+        "Fringe": {
+          "mm": 0,
+          "deg": 28.2654
+        },
+        "RightArm": {
+          "mm": 0,
+          "deg": 148.0213
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 178.7443
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 144.7513
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 175.8446
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 179.9351
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 120.8773
+        },
+        "Spear": {
+          "mm": 367.1676,
+          "deg": 24.2651
+        },
+        "RightSleeve": {
+          "mm": 0,
+          "deg": 179.587
+        },
+        "LeftSleeve": {
+          "mm": 0,
+          "deg": 179.975
+        },
+        "HipFin_R": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "HipFin_L": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        }
+      },
+      "supportKeys": 61,
+      "title": "沉渊歌",
+      "form": "enemy",
+      "frames": 54,
+      "hits": 1,
+      "air": 29,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 367.1676,
+        "originalDeg": 179.975,
+        "tipErrorMm": 132.6392,
+        "minSoleMm": 7,
+        "minTailGroundMm": 7,
+        "minHemMm": 717.2953,
+        "minBladeGroundMm": 206.6438,
+        "minFloorMarginMm": 206.6438,
+        "minBladeBodyMm": 39.5893,
+        "minBladeClothMm": 76.5611,
+        "minBladeHairMm": 85,
+        "minBladeArmMm": 26.8614,
+        "minBladeTailMm": 30.7658,
+        "minBladeTrimMm": 85,
+        "minBladeMm": 26.8614,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 346.052,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 39.3882,
+        "leftWristStepDeg": 29.5809
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 21,
+        "originalDeg": 6,
+        "tipErrorMm": 19,
+        "minSoleMm": 3,
+        "minTailGroundMm": 3,
+        "minHemMm": 12,
+        "minBladeGroundMm": 11,
+        "minFloorMarginMm": 11,
+        "minBladeBodyMm": 49,
+        "minBladeClothMm": 42,
+        "minBladeHairMm": 0,
+        "minBladeArmMm": 38,
+        "minBladeTailMm": 18,
+        "minBladeTrimMm": 0,
+        "minBladeMm": 38,
+        "axisMm": 35,
+        "minGripMarginMm": 17,
+        "minAxisMarginMm": 35,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 22
+      }
+    },
+    {
+      "name": "phase_3",
+      "boneChanges": {
+        "RightThigh": {
+          "mm": 0,
+          "deg": 70.571
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 94.2299
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 5.4343
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 12.7833
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 26.269
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 16.6935
+        },
+        "Tail": {
+          "mm": 169.7593,
+          "deg": 0
+        },
+        "TailBend": {
+          "mm": 0,
+          "deg": 6.5353
+        },
+        "Bend1": {
+          "mm": 0,
+          "deg": 11.3403
+        },
+        "Bend2": {
+          "mm": 0,
+          "deg": 13.1331
+        },
+        "Bend3": {
+          "mm": 0,
+          "deg": 14.5185
+        },
+        "Bend4": {
+          "mm": 0,
+          "deg": 15.6595
+        },
+        "Bend5": {
+          "mm": 0,
+          "deg": 12.3182
+        },
+        "Bend6": {
+          "mm": 0,
+          "deg": 8.082
+        },
+        "Mane": {
+          "mm": 0,
+          "deg": 47.9261
+        },
+        "Fringe": {
+          "mm": 0,
+          "deg": 31.7801
+        },
+        "RightArm": {
+          "mm": 0,
+          "deg": 147.7742
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 179.8973
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 167.2793
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 179.631
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 177.2459
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 119.4939
+        },
+        "Spear": {
+          "mm": 246.3749,
+          "deg": 12.6804
+        },
+        "RightSleeve": {
+          "mm": 0.4027,
+          "deg": 179.9035
+        },
+        "LeftSleeve": {
+          "mm": 0,
+          "deg": 179.7533
+        },
+        "HipFin_R": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "HipFin_L": {
+          "mm": 0.0001,
+          "deg": 23.0383
+        },
+        "Plate_1": {
+          "mm": 0.3037,
+          "deg": 0.5094
+        },
+        "Trim_24": {
+          "mm": 0.4038,
+          "deg": 0.5095
+        }
+      },
+      "supportKeys": 55,
+      "title": "鲸落",
+      "form": "enemy",
+      "frames": 60,
+      "hits": 1,
+      "air": 18,
+      "slide": [],
+      "extrema": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 246.3749,
+        "originalDeg": 179.9035,
+        "tipErrorMm": 0.0001,
+        "minSoleMm": 7,
+        "minTailGroundMm": 7,
+        "minHemMm": 708.7357,
+        "minBladeGroundMm": 772.7707,
+        "minFloorMarginMm": 772.7707,
+        "minBladeBodyMm": 28.2425,
+        "minBladeClothMm": 53.296,
+        "minBladeHairMm": 68.3645,
+        "minBladeArmMm": 20.6233,
+        "minBladeTailMm": 68.0393,
+        "minBladeTrimMm": 85,
+        "minBladeMm": 20.6233,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 473,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 49.3268,
+        "leftWristStepDeg": 24.5935
+      },
+      "frameOf": {
+        "tierGuide0Mm": 0,
+        "tierGuide1Mm": 0,
+        "originalMm": 8,
+        "originalDeg": 42,
+        "tipErrorMm": 13,
+        "minSoleMm": 41,
+        "minTailGroundMm": 41,
+        "minHemMm": 36,
+        "minBladeGroundMm": 4,
+        "minFloorMarginMm": 4,
+        "minBladeBodyMm": 42,
+        "minBladeClothMm": 7,
+        "minBladeHairMm": 32,
+        "minBladeArmMm": 42,
+        "minBladeTailMm": 4,
+        "minBladeTrimMm": 0,
+        "minBladeMm": 42,
+        "axisMm": 42,
+        "minGripMarginMm": 17,
+        "minAxisMarginMm": 42,
+        "rightWristStepDeg": 13,
+        "leftWristStepDeg": 14
+      }
+    }
+  ]
+}

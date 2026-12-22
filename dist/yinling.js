@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {V,PI,tau,cos,sin,abs,max,min,sqrt,exp,pow,lerp,clamp,fade,grid,rings,ellipsoid,tube,join,random,sample} from './geometry.js'
 import {dressHair} from './hair.js'
+import {stairGait} from './stair-gait.js'
 import {sculptHead} from './face.js'
 import {K,mix,sample as strokeAt,breathe,react,stances,rowSize} from './kata.js'
 
@@ -666,7 +667,7 @@ export function createYinling(tex,kit){
   let recovery=0 // Keep the upper body in motion when a stop is interrupted.
   let moving=false,stand=1,start=0,stop=1,stopping=false,bob=0,sink=0,coast=0
   const headingGap=a=>Math.atan2(sin(a),cos(a))
-  const previous=V()
+  const previous=V(),climbing=stairGait()
   function footfall(leg,duration,delay=0){
     leg.from.copy(leg.last)
     leg.fromPitch=leg.pitch||0
@@ -679,7 +680,7 @@ export function createYinling(tex,kit){
   const upper=Math.hypot(42,2.1),lower=Math.hypot(43,2.4)
   const upperRest=Math.atan2(2.1,42),lowerRest=Math.atan2(-2.4,43)
   const inverseHip=new T.Quaternion(),boot=new T.Quaternion(),rot=new T.Euler()
-  const ankle=V(),hip=V()
+  const ankle=V(),hip=V(),offset=V()
   function sole(pitch){
     return max(11*cos(pitch)-1.7*sin(pitch),10.73*cos(pitch)+19.12*sin(pitch),10.61*cos(pitch)+21.73*sin(pitch),9.93*cos(pitch)+23.5*sin(pitch))
   }
@@ -693,9 +694,10 @@ export function createYinling(tex,kit){
     ankle.set(x-hips.position.x,sole(pitch)+lift-hips.position.y,z-hips.position.z).applyQuaternion(inverseHip)
     hip.copy(base[thigh.i]).sub(base[hips.i])
     ankle.sub(hip)
-    const bend=Math.atan2(ankle.x-s*.25,-ankle.y)
+    // On a high step the ankle can pass level with the hip. The knee still points ahead.
+    const bend=Math.atan2(ankle.x-s*.25,max(14,-ankle.y))
     const reach=clamp(ankle.length(),1.01,upper+lower-.015)
-    const dir=Math.atan2(ankle.z,Math.hypot(ankle.y,ankle.x))
+    const dir=Math.atan2(ankle.z,ankle.y<-14?Math.hypot(ankle.y,ankle.x):ankle.x*sin(bend)-ankle.y*cos(bend))
     const angle=dir+Math.acos(clamp((reach*reach+upper*upper-lower*lower)/(2*reach*upper),-1,1))
     const knee=Math.acos(clamp((reach*reach-upper*upper-lower*lower)/(2*upper*lower),-1,1))
     thigh.rotation.set(upperRest-angle,0,bend,'ZXY')
@@ -721,7 +723,8 @@ export function createYinling(tex,kit){
     const [right,left]=limbs
     if(active&&!moving){
       // On a restart, favour the grounded boot even if the airborne knee is farther forward.
-      const support=stopping?(left.goal.z-right.goal.z>3*(left.lift-right.lift)?left:right):stand>0?left:right
+      const leading=climbing.state.weight>.5?climbing.rear():0
+      const support=leading?(leading<0?left:right):stopping?(left.goal.z-right.goal.z>3*(left.lift-right.lift)?left:right):stand>0?left:right
       const first=support.s>0?.654:.154
       recovery=stopping?headingGap((phase-first)*tau+recovery):0
       phase=first
@@ -760,13 +763,13 @@ export function createYinling(tex,kit){
       pace=lerp(pace,max(.18,walk/(.588+.412*walk)),1-exp(-dt*22))
       run=lerp(run,clamp((speed-1.69)/2.46),1-exp(-dt*13.5))
     }else if(!stopping){pace*=1-f;run*=1-f}
-    const slope=ground?(ground(0,68,false)-ground(0,-68,false))/136:0
-    const bank=ground?(ground(68,0,false)-ground(-68,0,false))/136:0
-    grade=lerp(grade,clamp(slope*1.55,-1,1),f)
-    const incline=Math.hypot(slope,bank),stairs=fade(incline,0,.34)
+    // This stride is for level ground. Raised ground has its own, planned below.
+    const stairs=climbing.state,onStairs=ground?stairs.weight:0
+    grade=lerp(grade,stairs.slope*onStairs,f)
     const pivot=fade(abs(turn),.151,.79)
-    const length=(158.5*max(.18,pace)+115.5*run)*(1-(.405+.09*run)*stairs)*(1-.287*pivot)
-    const heel=((31.4-13*stairs+4*grade)*pace-9.6*run*(1-stairs))*(1-.35*pivot)
+    const level=(158.5*max(.18,pace)+115.5*run)*(1-.287*pivot)
+    const length=lerp(level,2*stairs.step*(1+stairs.correction),onStairs)
+    const heel=(31.4*pace-9.6*run)*(1-.35*pivot)
     const advance=moving?dt*100*speed/length*(.546+.454*fade(start,0,.139)):0
     const step=Math.floor((phase+advance)*2)!==Math.floor(phase*2)
     phase=(phase+advance)%1
@@ -792,16 +795,16 @@ export function createYinling(tex,kit){
     const side=-roll*(2.49-1.27*run),rest=(1-stride)*stand
     bob=float*(.0068+.0026*run)
     hips.position.set(side-2.56*rest+.268*idle-1.86*lean,
-      97.87-stride*(1+pace*2.51+run*2.33)+7*grade-6.41*brake-3.72*abs(lean)+float*(1.85+1.17*run)+.063*idle,
+      97.87-stride*(1+pace*2.51+run*2.33)-6.41*brake-3.72*abs(lean)+float*(1.85+1.17*run)+.063*idle,
       -.79*dash-6.1*brake+.43*rest)
     hips.rotation.set(.024+.057*dash+.021*stride,a*(.157+.042*run)-.104*rest,
       -.064*rest-roll*(.066-.032*run)-.006*idle-.045*lean)
     inverseHip.copy(hips.quaternion).invert()
-    spine.rotation.set(.012*idle-.021+.019*stride+.159*dash+.081*grade+.221*pickup-.02*rebound,
+    spine.rotation.set(.012*idle-.021+.019*stride+.159*dash*(1-.35*onStairs)+(grade>0?.115:.03)*grade+.221*pickup-.02*rebound,
       -.176*a+.092*rest-.063*a*run+.126*lean,.013*idle+.035*roll-.127*lean+.061*rest)
     chest.rotation.set(-.01*idle-.012+.056*dash-.009*stride,.022*sin(.91*t)-(.098+.086*run)*cos(angle+.273)*amplitude+.123*lean,
       .008*sin(.97*t)+.028*rest+.052*roll+.019*lean)
-    neck.rotation.set(-.012+tilt*.38-.166*dash-.126*pickup+.016*rebound,sway*.28+.126*lean,.008*cos(1.28*t)-.016*roll)
+    neck.rotation.set(-.012-(grade>0?.06:.13)*grade+tilt*.38-.166*dash-.126*pickup+.016*rebound,sway*.28+.126*lean,.008*cos(1.28*t)-.016*roll)
     head.rotation.set(tilt*.52+.016*sin(1.56*t)-.061*dash-.012*float,
       sway*.72+.037*sin(t*.69)+a*(.106+.104*run)+.119*lean,-.014*sin(.83*t)-.064*rest+.067*lean)
     const shift=sin(t*1.06+.27*cos(1.24*t))
@@ -813,7 +816,7 @@ export function createYinling(tex,kit){
     for(const leg of limbs){
       const {arm,elbow,hand,thigh,tail,tip,lock,s,plant,goal,last,from}=leg
       const p=(phase+(s>0?.5:0))%1
-      const contact=min(.614,(89.5-3.45*run-34*stairs)*(1-.287*pivot)/length)
+      const contact=min(.614,(89.5-3.45*run)*(1-.287*pivot)/level)
       const localX=v=>100*((v.x-root.position.x)*c-(v.z-root.position.z)*q)
       const localZ=v=>100*((v.x-root.position.x)*q+(v.z-root.position.z)*c)
       let yaw=s*(.164+.056*stand*s),x=s*9.33+stand*.72,z=stand*10.63*s+.41
@@ -821,11 +824,11 @@ export function createYinling(tex,kit){
       if(moving){
         // Commit the contact length at heel strike. Changing pace must not rewind a free leg.
         yaw=s*(.087-.055*run)
-        x=s*(4.36-.55*run+2*stairs)+lean*2.4
+        x=s*(4.36-.55*run)+lean*2.4
         if(p<leg.p||!leg.release&&!leg.planted){
           leg.launch=false
-          leg.span=length*contact
-          leg.distance=p*length
+          leg.span=level*contact
+          leg.distance=p*level
           plant.set(root.position.x+(c*x+q*(heel-leg.distance))*.01,heading+yaw,root.position.z+(c*(heel-leg.distance)-q*x)*.01)
           if(!warp&&leg.lift<.64){
             // A heel already brushing the surface should finish landing where it was.
@@ -840,27 +843,26 @@ export function createYinling(tex,kit){
         }else if(leg.planted)leg.distance+=dt*speed*100
         leg.p=p
         const turnOut=headingGap(plant.y-heading-yaw)
-        const extent=clamp((-localZ(plant)-15)/(47-12*stairs))
+        const extent=clamp((-localZ(plant)-15)/47)
         const load=leg.release?1:max(leg.distance/leg.span,p/.614,extent)
-        if(!leg.release&&load>=1)leg.release=clamp(p-min(1,load-1)*leg.span/length,.14,.614)
+        if(!leg.release&&load>=1)leg.release=clamp(p-min(1,load-1)*leg.span/level,.14,.614)
         const u=leg.release?clamp((p-leg.release)/(1-leg.release)):0
         swing=sin(PI*u)
         const [wp,wh,wa]=sample(walkKeys,u),[rp,rh,ra]=sample(runKeys,u)
-        // Lift clear of the riser before swinging the foot forward.
-        const path=lerp(wp,rp,run)-.25*stairs*u*(1-u)
+        const path=lerp(wp,rp,run)
         const stance=lerp(-.171,.033,run)*(1-fade(load,0,.19))
           +lerp(.695,.742,run)*fade(load,.623-.192*run,1)
-        pitch=amplitude*lerp(u?lerp(wa,ra,run):stance,.18*swing,stairs)
-        lift=amplitude*(lerp(wh,rh,run*(1-.87*stairs))+pivot*2.14*swing)
+        pitch=amplitude*(u?lerp(wa,ra,run):stance)
+        lift=amplitude*(lerp(wh,rh,run)+pivot*2.14*swing)
         x+=swing*(s*(1.29+.29*run)+4*lean)
-        z=heel+length*(path-contact-u*(1-contact))
+        z=heel+level*(path-contact-u*(1-contact))
         if(leg.planted){
           const rotate=fade(abs(turnOut),.14,1.23)
           const stay=1-fade(u,0,.41),grip=stay*(1-rotate)
           // Shorten the step as we pivot, then take weight on the new heading.
-          const stanceZ=heel-lerp(leg.distance,length*min(p,contact),rotate)
+          const stanceZ=heel-lerp(leg.distance,level*min(p,contact),rotate)
           x+=clamp(localX(plant)-x,-14,14)*grip
-          z=lerp(z,stanceZ+length*path,stay)+clamp(localZ(plant)-stanceZ,-14,14)*grip
+          z=lerp(z,stanceZ+level*path,stay)+clamp(localZ(plant)-stanceZ,-14,14)*grip
           yaw+=clamp(turnOut,-.71,.71)*grip
           lift+=(sin(PI*rotate)*(2.49+1.65*run)+rotate*1.12)*(1-fade(u,0,.346))
           if(rotate===1&&!leg.release){
@@ -878,7 +880,7 @@ export function createYinling(tex,kit){
           const k=clamp((p-.654)/.346),blend=fade(k,0,1)
           const arc=sin(PI*k),twist=headingGap(from.y-heading-yaw)
           swing=arc
-          z=lerp(localZ(from),heel+(1-p)*length+rollZ*cos(yaw),blend)
+          z=lerp(localZ(from),heel+(1-p)*level+rollZ*cos(yaw),blend)
           x=lerp(localX(from),x,max(blend,fade(abs(twist),.07,1.35)))
           yaw+=twist*(1-blend)
           lift=leg.fromLift*(1-blend)+arc*(4.6+6.9*run)*pace
@@ -915,54 +917,15 @@ export function createYinling(tex,kit){
         const inside=fade(abs(z),29,7)*(.5+.5*fade(lift,0,1.29))
         x=lerp(x,4.23*s,inside*max(pivot,fade(abs(lean),.046,.24)))
       }
-      let height=0,clearance=0
-      if(ground){
-        const cp=cos(pitch),sp=sin(pitch),cy=cos(yaw),sy=sin(yaw)
-        if(stairs){
-          // Fit the boot on the tread under the ball or heel. Pull it back from
-          // the uphill riser, including when the player turns across the flight.
-          const nx=bank/incline,nz=slope/incline,dot=nx*sy+nz*cy
-          const pad=dot>0?17:-1.1
-          const landing=moving?fade(p,.76,.94)*(heel+(1-p)*length-z):0
-          const tread=ground(x+sy*pad-nx*1.5,z+landing+cy*pad-nz*1.5)
-          const edge=dot*((dot>0?23.6:-4.5)*cp-11*sp)+4*Math.abs(nx*cy-nz*sy)
-          const high=ground(x+nx*edge,z+nz*edge,false)
-          const shift=clamp((high-tread)/incline+2,0,edge-dot*pad+3.2)*(1-fade(swing,.23,.72))
-          x-=nx*shift
-          if(moving&&pivot)x=s*max(3.5,s*x)
-          z-=nz*shift
-        }
-        const bottom=(d,h,w=0)=>{
-          const offset=d*cp-h*sp
-          const a=x+sy*offset,b=z+cy*offset
-          return (w?max(ground(a+cy*w,b-sy*w),ground(a-cy*w,b+sy*w)):ground(a,b))+h*cp+d*sp
-        }
-        height=max(bottom(-1.7,11),bottom(19.12,10.73),bottom(21.73,10.61),bottom(23.5,9.93))-sole(pitch)
-        if(stairs){
-          // The counter, heel tip and widest part of the outsole can all meet a riser.
-          height=max(height,max(bottom(-4.4,3.5,2.9),bottom(-2.1,11,1),bottom(3,6,3.7),bottom(8,9,4),bottom(11.8,10.2,4),
-            bottom(14,10.7,4),bottom(19,10.7,3.5),bottom(22,10.5,1.8),bottom(23.6,9.93,.6))-sole(pitch))
-          if(swing>0){
-            const ahead=ground(x,z+(slope>0?23:-4),false)
-            clearance=max(0,ahead+stairs*min(1,swing/.64)*16-height)
-          }
-        }
-      }
       last.set(root.position.x+(c*x+q*z)*.01,heading+yaw,root.position.z+(c*z-q*x)*.01)
       leg.lift=lift
-      goal.set(x,lift+height+clearance,z)
-      // Ease changes of tread in world space, without crossing the actual surface.
-      if(stairs&&!warp&&leg.soleY!=null){
-        const y=leg.soleY-root.position.y*100,dy=dt*(425+600*run)
-        goal.y=max(height,clamp(goal.y,y-dy,y+dy))
-      }
-      leg.soleY=root.position.y*100+goal.y
+      goal.set(x,lift,z)
       leg.pitch=pitch;leg.yaw=yaw
       // Both legs share one pelvis. Lower it just enough to reach a planted
       // boot rather than straightening the knee and letting the heel hover.
       hip.copy(thigh.position).applyQuaternion(hips.quaternion).add(hips.position)
       const span=sqrt(max(0,sq(upper+lower-.089)-sq(x-hip.x)-sq(z-hip.z)))
-      const weight=1-fade(lift,.36,3.2+8.2*stairs)
+      const weight=1-fade(lift,.36,3.2)
       leg.reach=hip.y-sole(pitch)-span
       lowerBy=max(lowerBy,(leg.reach-goal.y)*weight)
       const armCycle=angle+(s>0?PI:0)
@@ -981,12 +944,26 @@ export function createYinling(tex,kit){
       tip.rotation.set(.055*sin(t*1.67-s)+.152*drive+.177*trailing-.069*float,-.19*sweeping,.056*cos(t*1.92)+.24*sweeping)
     }
     sink=max(min(14,lowerBy),sink-dt*45)
-    hips.position.y-=sink
-    for(const leg of limbs){
+    climbing.update({dt,ground,moving,warp,heading,speed,pace,run,phase,lean,stand,limbs,
+      x:root.position.x*100,y:root.position.y*100,z:root.position.z*100})
+    const w=climbing.state.weight
+    if(w){
+      const {rise,body,slope}=climbing.state
+      // Treads sit half a riser above the walking line. Flex into the climb.
+      hips.position.y+=w*(rise+body*(slope>0?5.6+1.5*slope:5.6+7*slope)-.45*float*body)-(1-w)*sink
+      hips.position.z+=w*body*(slope>0?3.1:1.2)*slope
+      const hipAt=side=>{
+        hip.copy(limbs[side<0?0:1].thigh.position).applyQuaternion(hips.quaternion).add(hips.position)
+        return offset.set(root.position.x*100+hip.x*c+hip.z*q,root.position.y*100+hip.y,root.position.z*100+hip.z*c-hip.x*q)
+      }
+      hips.position.y-=w*climbing.balance(dt,hipAt,warp)
+    }else hips.position.y-=sink
+    for(const [i,leg] of limbs.entries()){
       const {x,y,z}=leg.goal
-      // A shortfall must lift the trailing foot vertically. Pulling the ankle
-      // toward the hip along the leg can drag the toe into the next riser.
-      positionLeg(leg,x,z,stairs?max(y,leg.reach-sink):y,leg.pitch,leg.yaw)
+      if(!w){positionLeg(leg,x,z,y,leg.pitch,leg.yaw);continue}
+      const f=climbing.state.feet[i].out,u=f.x-root.position.x*100,v=f.z-root.position.z*100
+      positionLeg(leg,lerp(x,u*c-v*q,w),lerp(z,u*q+v*c,w),lerp(y,f.y-root.position.y*100-sole(f.pitch),w),
+        lerp(leg.pitch,f.pitch,w),leg.yaw+headingGap(f.yaw-heading-leg.yaw)*w)
     }
     liftHem()
     hairRoot.rotation.set(.049+.103*stride+.048*dash+.115*pickup-.807*tilt+.036*rebound,-sway*.56,.037*sin(t*1.52)+lean*.084)
@@ -1003,7 +980,7 @@ export function createYinling(tex,kit){
     return step&&speed>.23||catchStep
   }
   pose(0,1,0)
-  const offset=V(),aligned=new T.Quaternion()
+  const aligned=new T.Quaternion()
   const {wrist,wristAt,reachHand,gripPair,weaponHands}=weaponArms(root,hips,limbs,.01)
   // Layer over the current stance. The left boot rolls onto its toe as
   // the knee touches down, before the wrists close and the head bows.
@@ -1453,7 +1430,7 @@ export function createYinling(tex,kit){
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
   return {root,rig,footprints,pose,pray,climb,leap,combat,resetFlow,faceState:{gaze:eyes.value,expression:expression.value},get blink(){return eyes.value.z},
-    get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
+    get bob(){return bob},get stride(){return {phase,stairs:climbing.state.weight,climb:grade}},grip,offhand:limbs[1].hand,head,firstPerson}
 }
 
 // Batch in bind space once. Each skinned vertex is a convex combination

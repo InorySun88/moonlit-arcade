@@ -2,7 +2,7 @@
 // CPU structural test. For every actual placement, keep an independent Three
 // matrix until construction finishes, then check that no cache eviction changed
 // any of its 16 eventual GPU floats. This is not a browser timing benchmark.
-import './test-district-painters.mjs'
+import {readPainter} from './dist/district-painters.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
@@ -10,6 +10,10 @@ import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
 import {solidKit} from './dist/geometry.js'
 import {lighting} from './dist/light.js'
+const selected=process.argv.slice(2).map(Number)
+// Keep all-zone runs on the shared fixture. A filtered run only needs its painters.
+if(selected.length)await Promise.all(selected.map(id=>readPainter(id)))
+else await import('./test-district-painters.mjs')
 const dist=new URL('./dist/',import.meta.url)
 const read=name=>readFileSync(new URL(name,dist),'utf8')
 let source=read('castle.js')
@@ -60,7 +64,7 @@ globalThis.SoulGame=ctx.SoulGame
 const {createJourney}=await import('./dist/rpg.js')
 const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),null,221)
 const kit=solidKit(JSON.parse(read('sculta.json'))),lights=lighting(new T.Scene(),{})
-const ids=process.argv.length>2?process.argv.slice(2).map(Number):Array.from({length:13},(_,i)=>i)
+const ids=selected.length?selected:Array.from({length:13},(_,i)=>i)
 let total=0
 for(const id of ids){
   assert(Number.isInteger(id)&&id>=0&&id<13)

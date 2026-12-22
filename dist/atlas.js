@@ -37,7 +37,7 @@ export function minimap(trip){
   return (map,focus,room,level,player,heading,yaw,tree,gates)=>{
     const {x,z}=focus,cx=Math.round(x/span)*span,cz=Math.round(z/span)*span
     const gw=ground.width,gh=ground.height,width=canvas.width,height=canvas.height
-    const key=[map.area.id,room,level,cx,cz,gates,trip.revision,gw,gh].join('/')
+    const key=[map.area.id,room,level,cx,cz,gates,trip.minimapRevision??trip.revision,gw,gh].join('/')
     const frame=[key,x,z,focus===player,heading,yaw,width,height].join('/')
     if(frame===previous&&tree===route)return
     previous=frame;route=tree

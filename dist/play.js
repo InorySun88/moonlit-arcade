@@ -717,7 +717,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
       '抽到　'+(names(pick.drawn,'、')||'无可抽取的牌'),pick.order.length?'顺序　'+names(pick.order,' → '):''].filter(Boolean).join('\n'):tip
     const options=$('mirrorOptions')
     options.innerHTML=pick.options.map((id,n)=>{
-      const other=G.definition(s,id),p=!sleeve&&G.combos.plan(s,c,i,[...path,id])
+      const other=G.definition(s,id),p=!pick.book&&!sleeve&&G.combos.plan(s,c,i,[...path,id])
       const preview=pick.book?'送入墓地':sleeve?pick.target?'送墓 · 月影 +25':
         other.move.counter?'格挡反击全体100%，连锁结束后交回合。':
         other.move.drop?'每击60% · 转槽至月影耗尽，本击每溢出1点日影增伤10%。':

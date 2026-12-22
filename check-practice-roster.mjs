@@ -60,6 +60,47 @@ round.choose('oboro');assert.equal(round.state.battle.arm,'whip')
 const lastSchool=round.style;session.fighter=t
 round=practiceRound(normal.state,session,t,round,201);assert.equal(round.style,lastSchool)
 round=practiceRound(normal.state,session,silver,round);assert.equal(round.actor,null);assert.equal(round.state.battle.arm,'katana')
+
+// Keep animation batches across later actions, opponent changes, retries and exits.
+{
+  const {practice}=await import('./dist/practice.js')
+  const player=G.newGame(29,'all-cards'),trial=practice(player,'katana')
+  trial.choose('mirror');trial.match('lord_0','infinite');trial.deal()
+  const live=trial.state.battle,reference=structuredClone(trial.state),all=reference.battle
+  const start=live.turn,animation=[]
+  function apply(action){
+    const at=all.events.length,turn=all.turn
+    const expected=G.dispatch(reference,action),got=trial.dispatch(action)
+    assert.equal(got.ok,expected.ok)
+    if(!got.ok)return
+    if(all.turn!==turn)reference.hp=reference.maxhp
+    const events=JSON.stringify(all.events.slice(at))
+    assert.equal(JSON.stringify(got.events),events)
+    if(got.events.length)animation.push([got.events,events])
+    assert(live.events.length<=128)
+  }
+  while(live.turn<start+32){
+    const turn=live.turn
+    for(let m=0;m<3&&live.turn===turn&&live.hand.length;m++){
+      const index=(turn-start+2*m)%live.hand.length
+      if(!G.definition(trial.state,live.hand[index]).link)apply({type:'play',index})
+    }
+    if(live.turn===turn)apply({type:'endTurn'})
+    assert(live.turn>turn)
+  }
+  assert(all.events.length>128)
+  assert(animation.some(([events])=>events.length>128),'include a single action larger than the retained buffer')
+  assert.equal(JSON.stringify(live.events),JSON.stringify(all.events.slice(-live.events.length)))
+  assert.equal(JSON.stringify(trial.state.logs),JSON.stringify(reference.logs))
+  assert.equal(JSON.stringify({...live,events:null}),JSON.stringify({...all,events:null}))
+  trial.match('court_ember','repeat',1)
+  assert.notEqual(trial.state.battle,live);assert.equal(trial.opening.type,'boss-phase')
+  trial.choose('oboro');assert(trial.state.battle.freePractice)
+  trial.dispatch({type:'endTurn'});assert.equal(trial.state.battle.events.length,0)
+  const reopened=practice(player,'katana');assert.notEqual(reopened.state,trial.state)
+  for(const [events,body] of animation)assert.equal(JSON.stringify(events),body)
+}
+
 assert.deepEqual(normal.state.loadouts.katana,draft);assert.equal(JSON.stringify(normal.state),original)
 assert.equal(JSON.stringify(challenge.state),locked);assert.equal(JSON.stringify([...storage]),snapshots)
 console.log('PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.')

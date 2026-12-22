@@ -24,7 +24,7 @@ with sync_playwright() as p:
    const {G,createJourney}=await import('./rpg.js'),{buildMap}=await import('./area.js'),{createPlay}=await import('./play.js');
    const fetchJ=async p=>(await fetch(p)).json();const j=createJourney(await fetchJ('./rules/world-map.json'),buildMap(await fetchJ('./area.json')),null,913721,'all-cards');j.begin();
    document.body.classList.add('ready');document.querySelector('#load').hidden=true;document.querySelector('#title').hidden=true;
-   const no=()=>{},duel={nextForm:"初太刀 1",active:false,locked:false,begin(cb,t){this.active=true;this.cb=cb},run(ev){this.cb.complete()},skip(){},equip(){},close(){this.active=false}}
+   const no=()=>{},duel={nextForm:"胧太刀 1",active:false,locked:false,begin(cb,t){this.active=true;this.cb=cb},run(ev){this.cb.complete()},skip(){},equip(){},close(){this.active=false}}
    const play=createPlay({trip:j,duel,viewFromRampart:no,pickFloor:no,crossBridge:no,climbLadder:no,dropToRoof:no,pray:no,release:no,reset:no,hint:no,pass:no,attack:no,sound:no,effect:no,preferences:no,translate:(en,cn)=>cn||en});
    play.fieldUI();window.addEventListener('keydown',e=>play.key(e));
  }""")
@@ -33,11 +33,14 @@ with sync_playwright() as p:
  assert '气刃' in desc and '12%' in desc
  pg.locator('[data-do="practice"]').evaluate('e=>e.click()');m=pg.get_by_role('meter',name='气刃槽');m.wait_for(state='attached');assert m.get_attribute('aria-valuenow')=='0'
  pg.select_option('#stylePick','oboro')
- for name in ['漩涡','漩涡','初太刀','初太刀','胧步']:
+ for name in ['漩涡','漩涡','胧太刀','胧太刀','胧步']:
   options=pg.locator('#hand button').evaluate_all("es=>es.map(e=>[e.dataset.name,e.dataset.i])")
   i=next((o[1] for o in options if o[0]==name or name in o[0]),None)
   if i is None:raise Exception(str(options))
-  pg.keyboard.press(str(int(i)+1));print(name,m.inner_text(),flush=True)
+  pg.keyboard.press(str(int(i)+1))
+  chooser=pg.locator('#mirrorChoice[open] [data-choice]').first
+  if chooser.count():chooser.evaluate('e=>e.click()')
+  print(name,m.inner_text(),flush=True)
  assert '白刃' in m.inner_text() and m.get_attribute('aria-valuenow')!='100'
  assert pg.locator('.heatGauge[aria-label="武器热量"]').get_attribute('aria-valuetext').startswith('0%，上限200%')
  print('Chromium '+b.version+': original deck editor, card details, practice input, both heat counters and spirit rank HUD passed.',flush=True)

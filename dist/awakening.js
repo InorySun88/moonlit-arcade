@@ -79,7 +79,7 @@ function lessons(t,touch,first,challenge){
   const sword=catalog.equipment[flowBlade]
   const key=(k,zh,en)=>touch?t(en,zh):'<kbd>'+k+'</kbd> '+t(en,zh)
   const cards=['basic','combo','retreat'].map((id,i)=>'<figure><img alt="" src="./art/card_katana_'+id+'.webp"><figcaption>'+
-    t(['First Cut','Whirlpool','Haze Step'][i],['初太刀','漩涡','胧步'][i])+'</figcaption></figure>').join('')
+    t(['First Cut','Whirlpool','Haze Step'][i],catalog.cards['katana_'+id].name)+'</figcaption></figure>').join('')
   return [
     ['gear',t('Gear','装备'),'give',
       '<div class="blade"><img alt="" src="'+relicArt(sword.family,sword.icon)+'"><strong>'+t('Flowing Spring',sword.name)+'</strong><span>'+
@@ -107,7 +107,7 @@ function lessons(t,touch,first,challenge){
       '<div class="foe"><img alt="" src="./portraits/court_ember.webp"><strong>'+t('Ember Spirit','焰心火妖')+'</strong></div>',
       touch?t('Tap to inspect · Tap again or swipe up to play','轻点看牌　·　再点或上滑出牌'):key('1–9','出牌','Play')+'　'+key('Space','结束回合','End turn'),
       t('Target the fire spirit and try First Cut. If you overheat, cool down with Haze Step or end your turn. Watch what the enemy plans to do.',
-        '点火妖锁定它，试试「初太刀」。热量满了就用「胧步」排热，或结束回合。收招前，先看看它下一步打算做什么。')],
+        '点火妖锁定它，试试「'+catalog.cards.katana_basic.name+'」。热量满了就用「胧步」排热，或结束回合。收招前，先看看它下一步打算做什么。')],
     ['save',t('Save','存档'),'guide',
       '<div class="votive"><img alt="" src="./moon.svg"></div>',
       key('E','祈祷存档','Pray · Save')+'　·　'+t('White-winged guardian','白翼守灯人'),

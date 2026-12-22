@@ -1,4 +1,5 @@
 import './incarnations.js'
+import {dealFlags} from './katana-book.js'
 import './relics.js'
 import {hasShadowGauges} from './sun.js'
 import * as chapter from '../chapter-one.js'
@@ -51,10 +52,11 @@ for(const k of keys){
       continue
     }
     const light=ids.filter(id=>cards[id].move.power&&!cards[id].gate&&!cards[id].move.finish)
-    const strong=ids.find(id=>cards[id].gate&&!cards[id].move.finish)
+    const strong=ids.find(id=>cards[id].gate&&!cards[id].move.finish)||(style==='lotus'?ids.find(id=>cards[id].move.book==='blaze'):undefined)
     const aid=ids.find(id=>cards[id].move.use)
     const end=ids.find(id=>cards[id].move.finish)
-    list.push(light[0],light[1],light.at(-1),aid,strong,end)
+    // Keep the mixed deck's original physical cards when a changed face switches role.
+    list.push(light[0],light[1],style==='lotus'?ids.find(id=>cards[id].move.book==='pluck'):light.at(-1),aid,strong,end)
     presets[style]=style==='oboro'?[...ids,...ids.slice(0,5),ids[7],...Array(3).fill(ids[0]),ids[3],ids[1],...links]:
       [...ids,...ids,...(style==='lotus'?ids.slice(0,4):light.slice(0,2)),...links]
   }
@@ -126,7 +128,7 @@ function migrateLotus(s){
   if(b.lotusReturns&&!b.cardData[retiredDew])return
   b.lotusReturns??={}
   for(const e of b.enemies)if(e.lotusMarks!=null){
-    e.lotusSeeds=Math.min(seedLimit,e.lotusMarks)
+    if(!b.bookVersion)e.lotusSeeds=Math.min(seedLimit,e.lotusMarks)
     delete e.lotusMarks
   }
   // Every pile, including frozen and switched-out hands, refers to these same UIDs.
@@ -260,6 +262,23 @@ function migrateBlade(b){
   // Imported saves may have a stale inactive bar, but never discard a same-
   // weapon save's progress or the shared heat limit already earned this turn.
   if(b.arm!=='katana')clearBladeGauge(b)
+  if(b.bookVersion!==1){
+    b.bookVersion=1
+    dealFlags(b,Object.values(b.cardData||{}).filter(d=>d.origin&&!d.aspect).map(d=>d.origin),cards)
+    const owned=b.arm==='katana'&&b.bookDeck&&(!b.mirrorDeck||['oboro','lotus'].includes(b.lastStyle))
+    b.bookRank=owned?Math.min(3,b.bladeRank||0):0
+    b.bookGauge=owned?Math.min(100,b.bladeGauge||0):0
+    if(owned)b.bladeRank=b.bladeGauge=0
+    b.oboroStacks=b.refined=b.bookEvades=b.lotusAttack=0
+    for(const d of Object.values(b.cardData||{})){
+      const next=cards[d.origin||d.id]
+      if(!d.aspect&&next?.move?.book){
+        for(const k of ['name','move','desc','school','heat','gate','mult','targetMode','targetSide','tags','guaranteedHit'])d[k]=next[k]
+      }
+    }
+    // Already-paid queued stances keep their historical snapshot.
+    for(const e of b.enemies||[]){delete e.lotusSeeds;delete e.lotusLayers}
+  }
   if(b.bladeVersion===1)return
   Object.assign(b,{bladeVersion:1,bladeRank:0,bladeGauge:0,bladeCap:0})
   delete b.mirrorLast
@@ -389,7 +408,7 @@ function setup(s,k=equipped(s)){
   const b=s.battle
   if(chapter.active(s))b.chapterOne=true
   else if(s.campaignMode===chapter.mode)b.unlockedArms=keys.filter(key=>s.loadouts[key]?.length&&familyAllowed(s,key))
-  b.arm=k;b.piles={};b.heat=0;b.spent=[];b.cardAcquisition={};b.entered=[];b.nextTemporary||=0
+  b.arm=k;dealFlags(b,s.loadouts.katana||[],cards);b.piles={};b.heat=0;b.spent=[];b.cardAcquisition={};b.entered=[];b.nextTemporary||=0
   for(const zone of ['hand','draw'])b[zone]=b[zone].map(id=>physical(b,id))
   G.combos.startRound(s,true)
   fill(s,true)
@@ -460,7 +479,7 @@ function seek(s,match,{recover,excluded}={}){
   }
 }
 const ceiling=s=>s.graySlots.includes('gray_archive')?8:7
-const starter=d=>shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle&&!(d.family==='katana'&&d.move.use)||d.move?.copy||d.move?.reflect)
+const starter=d=>d.move?.book==='crown'?false:shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle&&!(d.family==='katana'&&d.move.use)||d.move?.copy||d.move?.reflect)
 function fill(s,opening=false,style){
   const b=s.battle
   if(!b||b.summon||b.freePractice)return
@@ -546,7 +565,7 @@ function clearShadowGauge(b){
   b.sun=b.moon=0
   b.shadowDouble=false
 }
-function clearBladeGauge(b){b.bladeRank=b.bladeGauge=0}
+function clearBladeGauge(b){b.bladeRank=b.bladeGauge=b.bookRank=b.bookGauge=b.oboroStacks=0}
 function clearWeaponGauge(b){
   clearShadowGauge(b)
   clearBladeGauge(b)

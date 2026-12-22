@@ -1,3 +1,4 @@
+import {faces,common as bookRule} from './katana-book-data.js'
 import {commonRule,schoolRule} from './katana-spirit.js'
 // The moves of each style follow the practice room in order.
 // Power is percent of attack per hit. Heat is added on attack. A gate checks total heat, use reserves available heat.
@@ -70,16 +71,16 @@ const curse=(use,mark,extra)=>({heat:0,use,mark,...extra})
 const riposte=(counter,boost,metric,extra)=>({heat:0,counter,boost,metric,all:true,...extra})
 export const moves={
   oboro:[
-    hit(12,78,{forms:true}), hit(14,50,{hits:2,vortex:true}),
-    heavy(20,19,80,{lift:true}), hit(15,83,{when:'air',plus:55,pursuit:40}),
-    end('fixed',65,80,{sure:true,all:true,hits:3,finalCut:150,slam:true}),
-    aid(15,0,{evade:1,draw:1}), aid(20,0,{seek:'katana_isshin'}),
-    riposte(235,35,'heat'), aid(10,0,{otherSchool:true})
+    hit(12,78,{forms:true,book:'basic'}),hit(14,50,{hits:2,vortex:true,book:'vortex'}),
+    heavy(20,19,80,{lift:true,book:'leap'}),hit(15,83,{when:'air',plus:55,pursuit:50,book:'thunder'}),
+    end('fixed',65,180,{sure:true,all:true,hits:3,book:'swallow'}),
+    aid(15,0,{book:'step'}),aid(20,0,{book:'sheathe'}),
+    riposte(235,0,'heat',{book:'isshin'}),aid(10,0,{book:'zanshin'})
   ],
   lotus:[
-    hit(13,78,{seeds:2,seedHeal:5}),hit(15,61,{all:true,seeds:1,rain:true}),hit(17,91,{graft:true}),
-    aid(15,0,{mend:60,overflow:5}),hit(25,75,{seedStrike:100}),hit(18,115,{lift:true,seeds:1,seedShield:30}),
-    heavy(42,23,105,{all:true,seedPower:50,seedHeat:35,seedCap:30}),end('fixed',0,225,{ignition:30})
+    hit(13,128,{book:'spark'}),hit(15,81,{all:true,book:'rain'}),hit(17,81,{book:'graft'}),
+    aid(15,0,{book:'veil'}),hit(0,25,{use:15,book:'link'}),hit(18,115,{book:'pluck'}),
+    hit(23,225,{all:true,book:'blaze'}),end('fixed',0,225,{book:'crown'})
   ],
   mirror:[
     hit(0,115,{use:25,hits:2,split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true,perExtraMirror:300}),
@@ -334,6 +335,7 @@ export const swordRules={
   lastlight:'过热仍可打出真蓄牌，蓄热极限为本回合名义上限的两倍；满蓄后仍可排热，不能继续升温。'
 }
 export function ruleText(m){
+  if(m.book)return '① '+bookRule+'\n② '+schoolRule[m.school]+'\n③ '+faces[m.book][1]
   if(schoolRule[m.school])return '① '+commonRule+'\n② '+schoolRule[m.school]+'\n③ '+({oboro:oboroRule,lotus:lotusRule,mirror:mirrorRule})[m.school](m)
   if(m.school==='twilight')return sunRule(m)
   if(m.school==='sleight')return moonRule(m)
@@ -397,11 +399,12 @@ for(const [k,school] of Object.entries(disciplines)){
     }else if(k!=='mirror'&&k!=='oboro'&&m===list.find(x=>x.use&&!x.mark))m.cooling=m.use*2
     if(id==='katana_combo')d.name='漩涡'
     if(id==='katana_retreat')d.name='胧步'
+    if(m.book)d.name=faces[m.book][0]
     m.school=k
     if(m.finish)school.hero=id
     for(const field of ['baseFx','bonusFx','ability','nextDiscountAny','once','randomTarget','condition','excludeAfterUse','designIntent','drawCount','evasionBonus','counterMult','comboMult'])delete d[field]
     register({...d,move:m,schoolId:k,family:school.family,school:school.name,heat:m.heat,gate:m.gate||0,cost:0,minCost:0,
-      guaranteedHit:!!m.sure,targetMode:m.all?'all':m.scatter?'random_each':'single',targetSide:m.power||m.finish||m.mark||m.reflect?'enemy':'self',mult:(m.power||0)/100,
+      guaranteedHit:!!m.sure,targetMode:m.all?'all':m.scatter?'random_each':'single',targetSide:m.power||m.finish||m.mark||m.reflect||m.book==='isshin'?'enemy':'self',mult:(m.power||0)/100,
       tags:m.power||m.finish?['attack','physical']:[m.counter?'counter':m.mark?'debuff':'buff'],desc:ruleText(m)})
   }
 }

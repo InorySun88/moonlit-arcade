@@ -1,3 +1,4 @@
+import * as book from './rules/katana-book.js'
 import * as spirit from './rules/katana-spirit.js'
 import {G,cards,disciplines,keys,families,triggers,category,shadow} from './rules/katana-schools.js'
 import {arsenal} from './rules/arsenal.js'
@@ -23,12 +24,22 @@ export const inCombo=b=>!!(b?.comboHits||b?.enemies.some(floating))
 export const available=b=>b.heat-b.heatUsed
 export function pendingCharge(s,heat=s.battle.heat){
   const b=s.battle
-  let counter=!b.summon&&b.wingGuard,blocks=b.summon?0:b.physicalBlocks||0,evades=b.summon?0:(b.evades||0)+(b.phantomEvades||0),sum=0
+  // Use the same whole-guard priority and enemy order as shield settlement,
+  // but advance local cursors only; the preview cannot spend buffs or RNG.
+  const guards={summon:b.summon,isshin:b.isshin,wingGuard:b.wingGuard,
+    physicalBlocks:b.physicalBlocks,phantomEvades:b.phantomEvades,evades:b.evades}
+  let bookEvades=b.summon?0:b.bookEvades||0,sum=0
   for(const e of b.enemies)if(e.hp>0&&e.violet){
-    if(counter)counter=false
-    else if(blocks&&G.katana.physical(e.stage.element))blocks--
-    else if(evades)evades--
-    else sum+=G.chargeThreat(s,e,heat)
+    const whole=G.katana.wholeGuard(guards,e.stage.element)
+    if(whole==='isshin'){
+      guards.isshin=null
+      if(!guards.summon)guards.wingGuard=null
+    }else if(whole==='wingGuard')guards.wingGuard=null
+    else if(whole)guards[whole]--
+    else if(guards.summon||!guards.isshin?.book){
+      const skip=Math.min(bookEvades,e.stage.hits)
+      bookEvades-=skip;sum+=G.chargeThreat(s,e,heat,skip)
+    }
   }
   return sum
 }
@@ -70,6 +81,8 @@ export function cardRule(d,p){
     const label=[d.school,category(m),m.gate?'需'+m.gate+'%热量':'',...source,cost].filter(Boolean).join(' · ')
     return {label,badge,text:'',chain:accent(d)}
   }
+  if(m.book==='crown')return {label:'红莲流 · 送墓触发 · 升温100%',text:'仅焚苑从手中送墓时发动',chain:accent(d)}
+  if(m.book==='isshin')return {label:'胧月流 · 反击 · 无热量费用',text:'结束回合，逐段必闪；反击消耗炼气',chain:accent(d)}
   const fin=finishTypes[m.finish]
   const role=m.ignition||m.thousand?'终结技':fin?.name||category(m)
   const price=p?.vent&&!m.copy?'种子 · 排热'+m.heat+'%':m.ignition?'每次升温'+m.heat+'%':m.thousand?'每轮升温15%至上限':fin?.cost||(m.use?'排热'+m.use+'%':m.counter?'无需热量':'升温'+m.heat+'%')
@@ -115,7 +128,7 @@ export function forecast(b,d,p){
   return heat+(p.chargeLimit?'（真蓄极限 '+p.chargeLimit+'%）':'')+(p.returns?'　'+(p.overheat?'过热 · ':'')+'回手排热'+d.move.heat+'%':p.overheat?'　过热 · 仍可排热':'　补正 '+b.scale+'% → '+p.scale+'%')
 }
 export function guide(){
-  return '每回合初始上限100%，换武每次增加100%，最高500%。开刃和焚苑的回合额外上限另计。50%热量起攻击伤害+20%。过热和终结都不自动交回合。过热时仍可排热、降温或发动无热量费用的双刀牌。太刀满气刃后打出可发动的排热牌会开刃。真蓄升温牌可继续蓄至本回合名义上限的两倍。'
+  return '每回合初始上限100%，换武每次增加100%，最高500%。开刃的回合额外上限另计。50%热量起攻击伤害+20%。过热和终结都不自动交回合。过热时仍可排热、降温或发动无热量费用的双刀牌。太刀满气刃后打出可发动的排热牌会开刃。真蓄升温牌可继续蓄至本回合名义上限的两倍。'
 }
 function clearChain(b){
   Object.assign(b,{cadence:[],comboHits:0,strikes:0,localStrikes:0,scale:100,played:{},chainCard:null,formIndex:0,
@@ -133,7 +146,9 @@ function startRound(s,opening=false){
   for(const e of b.enemies)delete e.lotusLayers
   if(b.lotusCap)b.heatCap-=b.lotusCap
   if(b.bladeCap)b.heatCap-=b.bladeCap
-  b.bladeCap=0
+  b.bladeCap=0;b.bookBladeCap=0;b.refined=0;b.lotusAttack=0
+  if(b.isshin?.book)b.isshin=null
+  if(opening){b.bookVersion=1;b.bookRank=b.bookGauge=b.oboroStacks=b.bookEvades=0}
   if(opening){b.bladeRank=0;b.bladeGauge=0;b.bladeVersion=1}
   b.lotusCap=0
   b.lotusReturns={}
@@ -182,12 +197,13 @@ function reason(s,d){
   if(!d||!d.move&&!d.link)return '这张牌不在当前武器牌组中'
   const m=d.move
   if(m?.fence&&!b.block)return '没有可转换的护盾'
+  if(m?.book){const locked=book.lock(s,d);if(locked)return locked}
   const why=gaugeLock(b,m)||swarmLock(b,m)||mirror.reason(s,d)
   if(why)return why
   const vent=venting(b,d),pay=payment(s,d),price=m&&fee(b,d)
   const charge=trueChargeLimit(b,m),full=trueChargeLock(b,price,charge)
   if(full)return full
-  if(overheated(b)&&!charge&&!price?.reserve&&price?.mode!=='cool'&&m?.school!=='swarm'&&m?.metric!=='over')return heatLock
+  if(overheated(b)&&!charge&&!price?.reserve&&price?.mode!=='cool'&&m?.school!=='swarm'&&m?.metric!=='over'&&m?.book!=='isshin')return heatLock
   if(d.link){
     if(d.link.family===b.arm)return '不能换入当前武器'
     if(d.link.reset&&b.resetUsed)return '轮回换武每场只能使用一次'
@@ -197,7 +213,7 @@ function reason(s,d){
   }
   if(d.family!==b.arm&&!mirror.held(b,d.id))return '当前武器不匹配'
   if(pay&&!pay.ok)return '无法足额支付'+pay.amount+'点生命值'
-  if(practiceSkipsGates(b)&&!(b.bladeGauge===100&&spirit.native(b,d)&&price.mode==='vent')&&!vent&&!m.mend&&m.school!=='mirror'&&!shadow(m))return ''
+  if(practiceSkipsGates(b)&&!m.book&&!(spirit.full(b,d)&&spirit.native(b,d)&&price.mode==='vent')&&!vent&&!m.mend&&m.school!=='mirror'&&!shadow(m))return ''
   if(!vent&&b.heat<d.gate)return '需'+d.gate+'%热量，差'+(d.gate-b.heat)+'%'
   if(price.mode==='vent'){
     if(m.finish==='use')return available(b)>0?'':'热量已用尽'
@@ -231,8 +247,19 @@ export function plan(s,d,i,choice){
   }
   // The physical card decides the price; a copied face or a later hit cannot open it.
   const blade=spirit.native(b,d)&&spirit.quote(s,d,fee(b,d))
-  const view=blade?.open?{...s,battle:{...b,heat:0,heatUsed:0,heatCap:b.heatCap+100,bladeVent:venting(b,d)}}:s
+  const view=blade?.open?{...s,battle:{...b,heat:0,heatUsed:0,heatCap:b.heatCap+blade.capacity,bladeVent:venting(b,d)}}:s
   const p=planMove(view,d,skill,pick,i,blade)
+  if(m?.book==='link'){
+    p.hits=Math.min(blade?.open?1:Infinity,b.discard.length,Math.floor(available(b)/15))
+    if(!blade?.open)p.heatUsed=b.heatUsed+p.hits*15
+    p.note='洗回并排热 · '+p.hits+'击'
+  }
+  if(book.chooses(m)&&choice!=null){
+    const choiceView=book.selection(s,d,choice)
+    if(choiceView.reason)return {invalid:choiceView.reason}
+    if(choiceView.options)return {...p,choosing:true,invalid:'请选择一张手牌送墓'}
+    p.bookPick=choiceView.discardId
+  }
   if(m?.school==='mirror'||b.clones?.length)mirror.preview(s,d,p,skill)
   if(p.sync!=null)p.note='全体 '+p.hits+'轮 · '+(p.sync?'本体＋'+p.sync+'具分身':'仅本体')+' · 每名敌人'+p.hits*(1+p.sync)+'击'
   if(skill.move?.shatter)p.note=p.hits?'全体 · 引爆'+p.hits+'具 · 基础'+p.hits*p.base+'%':'没有可引爆的术镜 · 不造成伤害'
@@ -264,7 +291,7 @@ function planMove(s,d,skill,pick,i,blade){
     p.as=skill
     p.copyId=original(pick.source)
     const link=skill.link
-    p.fizzle=pick.fizzle||link&&(!arsenal.targets(b,link).length||link.water&&b.waterTurn===b.turn)||
+    p.fizzle=pick.fizzle||skill.move?.book==='crown'||link&&(!arsenal.targets(b,link).length||link.water&&b.waterTurn===b.turn)||
       skill.move?.pass&&!arsenal.targets(b,{}).length||skill.move?.reflect&&!!enemy(b).reflectionOf||skill.mantle&&b.soulSpent||
       !!gaugeLock(b,skill.move)||!!swarmLock(b,skill.move)
     p.price=fee(b,d)
@@ -313,16 +340,18 @@ function calculate(s,d,i,pick,blade){
   const bond=copied?null:resonance(b,d),targetMode=release||bond?.sweep||m.eclipse&&p.sunPower?'all':d.targetMode
   Object.assign(p,{delta:price.mode==='heat'&&!channel?amount:heat-b.heat,overheat,mix,scale:Math.min(100,b.scale+(bond?.restore||0)),
     note:p.note||mix,breath,bond,targetMode,vent,payment:payment(s,d),reduction:warmth-amount})
-  if(d.schoolId==='oboro'&&!m.pursuit)p.pursuits=b.hand.filter(uid=>G.definition(s,uid).move?.pursuit)
+  if(m.book){p.bookAir=!!foe.airborne;if(m.school==='oboro')p.heldThunder=b.hand.filter(id=>G.definition(s,id).move?.book==='thunder')}
+  if(!m.book&&d.schoolId==='oboro'&&!m.pursuit)p.pursuits=b.hand.filter(uid=>G.definition(s,uid).move?.pursuit)
   if(m.use&&price.mode==='vent'&&price.amount<=available(b)&&!p.detail)p.detail='排热后强攻+'+useBonus({gate:true},heatUsed)+'% · 终结+'+useBonus({finish:true},heatUsed)+'%'
   if(copied)p.as=d
   if(blade){p.blade=blade;p.openingBlade=blade.open}
-  if(m.school==='lotus')planLotus(s,d,p)
+  if(m.school==='lotus'&&!m.book)planLotus(s,d,p)
   if(blade?.open)p.heat=p.heatUsed=0
   if(m.counter){
     const shield=b.block+Math.round(G.actorAtk(s)*(m.shield||0)/100)+Math.round(G.actorAtk(s)*(bond?.ward||0)/100)
     p.counterBonus=m.metric==='moon'||m.metric==='dodge'?0:m.metric==='over'?Math.max(0,b.heat-b.heatCap):Math.min(200,m.metric==='heat'?b.heat:shield*2)
     if(p.moonCap)p.detail='下回合热量上限 +'+p.moonCap+'%'
+    if(m.book==='isshin')p.counterBonus=0
     p.returnPower=m.counter*(1+(blade?.bonus||0)/100)*(1+p.counterBonus/100)*(1+b.focus/100)
     p.note=(m.metric==='shield'?'盾值'+shield+' · 防反全体':'反击全体')+Math.round(p.returnPower)+'%'+(p.forceCrit?' · 必暴击':'')+(b.focus?' · 蓄力+'+b.focus+'%':'')
     if(m.metric==='dodge')p.note='闪避 · 反击攻击者'+Math.round(p.returnPower)+'%×'+p.hits+' · 必暴击'
@@ -332,9 +361,9 @@ function calculate(s,d,i,pick,blade){
   if(!m.power)return p
   const vortex=m.vortex&&foe.airborne,burst=m.finalCut&&b.enemies.some(floating)
   const boosted=!!(p.sunHits||p.sunPower||p.attackGain||p.physicalBlock||channel?.powers?.length>1||vortex||burst||m.when&&(bond?.trigger||triggers[m.when][1](b,i,m)))
-  if(vortex)p.draw=1
+  if(vortex&&!m.book)p.draw=1
   const spent=m.spend?Math.floor(b.block*m.spend/100):0
-  const base=(bond?.power||0)+(x?.power||0)+(form===5?70:vortex?20:p.sunPower||m.power)+(boosted&&m.plus||0)+
+  const base=(bond?.power||0)+(x?.power||0)+(form===5?70:vortex?(m.book?30:20):m.book==='blaze'?m.power*(1+.35*b.hand.filter(uid=>uid!==d.id&&!pick?.discard?.includes(uid)).length):p.sunPower||m.power)+(boosted&&m.plus||0)+
     (p.seedPower||0)+(m.perExtraMirror||0)*Math.max(0,(b.clones?.length||0)-1)+(m.pluck||0)*thornCount(foe)+
     (m.crush||0)*b.gems+(m.time||0)*b.sand+(m.spectrum||0)*Math.min(4,b.weapons.length+(bond?.spectrum||0))+
     (b.flags&&b.flag==='gold'?35:0)+Math.min(200,Math.round(b.lastBase*(m.echo||0)/100))+
@@ -387,9 +416,12 @@ function resolve(s,d,ctx,p){
   if(!b.summon)mirror.begin(s,d,ctx,p)
   if(p.as&&(skill.link||skill.mantle||p.fizzle))b.heat=p.heat
   if(p.fizzle)return
+  if(p.blade)b.lastBladeBook=!!p.blade.book
   if(d.link?.water)b.waterTurn=b.turn
   ctx.card=skill
+  if(skill.move?.book)book.beforeMove(s,skill,ctx,p)
   applyMove(s,skill,ctx,p)
+  if(skill.move?.book)book.afterMove(s,skill,p,ctx)
   ctx.card=d
   if(skill.move?.sleeve||p.lanterns){
     mirror.finish(s,ctx)
@@ -430,6 +462,7 @@ function sleeve(s,parent,batch){
   for(const id of sent){
     mirror.put(s,id,'discard')
     b.spent.push(id)
+    book.onSent(s,id,'hand',parent.card,parent)
     delete b.dawnFees[id]
   }
   const before=b.hand.length
@@ -516,7 +549,7 @@ function applyMove(s,d,ctx,p){
   // The common damage effect defaults a falsy hit count to one. An empty
   // Shatter is a paid card action, not an attack or a finisher animation.
   const emptyShatter=m.shatter&&!(p.hits>0)
-  if((m.power||echo&&m.counter)&&!emptyShatter){
+  if((m.power||echo&&m.counter)&&!emptyShatter&&!(m.book==='link'&&!p.hits)){
     if(p.spent)b.block-=p.spent
     const from=b.events.length
     if(!echo)b.lastHits={}
@@ -528,7 +561,7 @@ function applyMove(s,d,ctx,p){
     const wasAirborne=!!foe.airborne
     const strike=(cast,power=p.power)=>effect({op:'damage',mult:power/100,hits:cast?1:p.hits,cast,channel:p.channel,targetMode:p.targetMode,
       airBonus:p.airBonus,finalPower:p.finalPower,ramp:p.ramp})
-    if(m.school==='lotus')castLotus(s,m,p,strike)
+    if(m.school==='lotus'&&!m.book)castLotus(s,m,p,strike)
     else strike()
     const hits=b.events.slice(from).filter(e=>e.type==='damage'&&e.skillId===d.id)
     const landed=new Set(hits.map(e=>e.target))
@@ -546,8 +579,8 @@ function applyMove(s,d,ctx,p){
       delete e.exposed
       stack(s,e,d.aspect==='lord_6'&&!m.pluck?{...m,thorn:(m.thorn||0)+1}:m)
     }
-    if(m.school==='oboro'&&m.lift&&wasAirborne&&landed.has(foe.instanceId))p.gain=true
-    if(m.school==='lotus')finishLotus(s,d,p,foe,landed,ctx)
+    if(!m.book&&m.school==='oboro'&&m.lift&&wasAirborne&&landed.has(foe.instanceId))p.gain=true
+    if(m.school==='lotus'&&!m.book)finishLotus(s,d,p,foe,landed,ctx)
     if(m.pluck&&landed.has(foe.instanceId))foe.states=foe.states.filter(x=>x.id!=='荆棘')
     if(m.crush)b.gems=0
     if(m.time)b.sand=0
@@ -635,9 +668,9 @@ function applyMove(s,d,ctx,p){
   if(echo)return
   if(m.counter){
     const sheathed=original(d)==='katana_isshin'&&G.katana.origin(s,b.chainCard)==='katana_sheathe'
-    b.isshin={card:d,mult:p.returnPower/100,bonus:p.counterBonus,boost:m.boost,sheathed,blade:p.blade,syncIds:ctx.syncIds,forceCrit:p.forceCrit,hits:p.hits}
+    b.isshin={card:d,...(m.book==='isshin'?{book:true,firstAction:true}:{}),mult:p.returnPower/100,bonus:p.counterBonus,boost:m.boost,sheathed,blade:p.blade,syncIds:ctx.syncIds,forceCrit:p.forceCrit,hits:p.hits}
     b.playerATB=0
-    note(b,'stance-start','迎击 · 反击成功后立刻抢回合')
+    note(b,'stance-start',m.book==='isshin'?'一闪 · 本轮逐段必闪':'迎击 · 反击成功后立刻抢回合')
   }
   if(m.finish&&!emptyShatter)note(b,'technique-finish',p.as?'照影 · '+d.copiedName:m.shatter||m.thousand||p.lanterns?p.note:m.sea?'全体浮空 · '+p.hits+'击':p.vent?'排热终结 · 排热'+m.heat+'%':finishTypes[m.finish].name+' · '+(p.channel||p.casts?p.hits+'击':'升温100%'),{id:original(d),step:b.strikes,channel:p.channel})
   if(p.overheat){
@@ -694,7 +727,7 @@ function after(s,d,p,ctx){
   if(d.mantle)return G.forms.enter(s,d)
   if(d.link)return arsenal.swap(s,d,p)
   if(p.passed)return arsenal.swap(s,{link:{pass:true}},p)
-  pursue(s,p.pursuits,ctx)
+  if(!d.move?.book)pursue(s,p.pursuits,ctx)
   if(b.freePractice)return
   if(d.move.sleeve||p.recovered||d.move.burial&&p.returns){
     // A role-based search must not exchange the cards just drawn or returned to hand.
@@ -755,8 +788,8 @@ function hint(s,auto=false){
       const go=!b.swaps&&b.localStrikes>=3
       score=(go?500:nearLimit&&canExpand?350:1)+(d.link.keep&&b.heatUsed?5:0)+(d.link.family?2:0)
       // Do not throw away a built blade while the current hand can keep fighting.
-      if(auto&&b.arm==='katana'&&(b.bladeRank||b.bladeGauge>=50)&&!nearLimit)score=Math.min(score,8)
-    }else if(spirit.native(b,d)&&b.bladeGauge===100&&fee(b,d).mode==='vent')score=575
+      if(auto&&b.arm==='katana'&&(b.bladeRank||b.bladeGauge>=50||b.bookRank||b.bookGauge>=50)&&!nearLimit)score=Math.min(score,8)
+    }else if(spirit.native(b,d)&&spirit.full(b,d)&&fee(b,d).mode==='vent')score=575
     else if(m.wings&&b.enemies.filter(e=>e.hp>0).length>1)score=565
     else if(m.breaker&&enemy(b).violet)score=560
     else if(m.finish==='lanterns')score=sunlit(b)&&moonlit(b)?555:445
@@ -798,7 +831,7 @@ function hint(s,auto=false){
       if(spirit.native(b,d)){
         const cost=fee(b,d),paid=b.heatUsed>=20
         if(cost.mode==='vent'){
-          if(b.bladeGauge===100)score=paid?.25:80
+          if(spirit.full(b,d))score=paid?.25:80
           else if(!paid)score=800+Math.min(cost.amount,20-b.heatUsed)
           else score=Math.min(75,score)
         }else if(cost.mode==='heat'&&!m.copy&&m.power){
@@ -817,7 +850,7 @@ function hint(s,auto=false){
 }
 function count(b){
   const foe=enemy(b)
-  return [spirit.readout(b),G.forms.readout(b),b.coolingBuff?'散热 +'+b.coolingBuff+'%':'',b.physicalBlocks?'物理格挡 ×'+b.physicalBlocks:'',b.evades?'闪避 ×'+b.evades:'',b.phantomEvades?'完全闪避 ×'+b.phantomEvades:'',b.focus?'蓄力 +'+b.focus+'%':'',b.riposte?'反击 +'+b.riposte+'%':'',
+  return [spirit.readout(b),b.bookEvades?'闪避 ×'+b.bookEvades:'',b.lotusAttack?'天华 · 攻击力 +'+b.lotusAttack+'%':'',G.forms.readout(b),b.coolingBuff?'散热 +'+b.coolingBuff+'%':'',b.physicalBlocks?'物理格挡 ×'+b.physicalBlocks:'',b.evades?'闪避 ×'+b.evades:'',b.phantomEvades?'完全闪避 ×'+b.phantomEvades:'',b.focus?'蓄力 +'+b.focus+'%':'',b.riposte?'反击 +'+b.riposte+'%':'',
     b.wingGuard?'薄翼待反击':'',b.entry?'换武首攻':'',sunlit(b)?'日炎':'',moonlit(b)?'月华':'',b.shadowDouble?'映轮：下张同系充能翻倍':'',b.obsidian||sunAttack(b)?'攻击力 +'+((b.obsidian||0)+sunAttack(b))+'%':'',b.gems?'晶石 '+b.gems:'',b.sand?'时砂 '+b.sand:'',
     b.tint?({gold:'金剂',red:'赤剂',blue:'蓝剂'})[b.tint]:'',b.flags?(b.flag==='blue'?'蓝旗 ':'金旗 ')+b.flags:'',
     b.star!=null?b.star?'星光 '+b.star:'星光就绪':'',b.hunt===foe.instanceId?'追踪':''].filter(Boolean).join(' · ')

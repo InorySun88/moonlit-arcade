@@ -12,7 +12,7 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     const s=battle('oboro'),b=s.battle,id='katana_retreat',d=card(s,id)
     b.draw.push(...b.hand.filter(uid=>G.definition(s,uid).move?.pursuit))
     b.hand=b.hand.filter(uid=>!G.definition(s,uid).move?.pursuit)
-    rank(b,stage,100);b.heat=72;b.heatUsed=60;b.heatCap=200;b.swaps=1
+    b.bookRank=stage;b.bookGauge=[100,100,150,200][stage];b.heat=72;b.heatUsed=60;b.heatCap=200;b.swaps=1
     let before=JSON.stringify(s)
     assert.match(G.cardReason(s,b.hand.indexOf(d.id)),/排热/)
     assert(!G.playCard(s,b.hand.indexOf(d.id)).ok);assert.equal(JSON.stringify(s),before)
@@ -21,10 +21,10 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     assert(p.blade.open);assert.equal(p.blade.rank,next)
     assert.equal(JSON.stringify(s),before)
     play(s,id)
-    assert.deepEqual([b.bladeRank,b.bladeGauge,b.heat,b.heatUsed,b.heatCap,b.bladeCap],[next,0,0,0,300,100])
+    assert.deepEqual([b.bookRank,b.bookGauge,b.heat,b.heatUsed,b.heatCap,b.bladeCap,b.refined],[next,25,0,0,200+[0,100,150,200][next],[0,100,150,200][next],1])
     assert.equal(b.events.filter(e=>e.type==='blade-open').length,1)
     b.sparring='infinite';assert(G.endTurn(s).ok)
-    assert.deepEqual([b.bladeRank,b.bladeGauge,b.heatCap,b.bladeCap],[next,0,100,0])
+    assert.deepEqual([b.bookRank,b.bookGauge,b.heatCap,b.bladeCap,b.refined],[next,25,100,0,0])
     verifyPiles(s)
   }
   {
@@ -41,14 +41,14 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     assert.equal(b.bladeGauge,50,'same card uses the new stage; mirror hits cannot recharge')
   }
   for(const protection of ['dodge','guard','violet','partial','airborne']){
-    const s=battle('oboro'),b=s.battle,e=b.enemies[0]
+    const s=battle('mirror'),b=s.battle,e=b.enemies[0]
     b.sparring='infinite'
     if(protection==='dodge')e.states.push({id:'evasion',chance:1,remaining:1})
     if(protection==='guard')e.enemyBlock=b.enemyBlock=1e6
     if(protection==='violet'){e.violet=1e6;e.stage={id:'test_ward',buff:{atk:0,def:0}}}
     if(protection==='partial')e.enemyBlock=b.enemyBlock=1
     if(protection==='airborne')e.airborne=true
-    const d=card(s,'katana_basic'),ctx={source:'player',card:d,weaponHit:true}
+    const d=card(s,'katana_mirror_reflect'),ctx={source:'player',card:d,weaponHit:true}
     G.damageEnemy(s,500,'physical',ctx)
     assert.equal(b.bladeGauge,['partial','airborne'].includes(protection)?25:0,protection)
     const prior=b.bladeGauge
@@ -57,24 +57,24 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     assert.equal(b.bladeGauge,prior)
   }
   for(const n of [0,1,2,3])for(const prior of [0,4,13]){
-    const s=battle('oboro'),b=s.battle;rank(b,n);b.cardsPlayed=prior;b.sparring='infinite'
+    const s=battle('oboro'),b=s.battle;b.bookRank=n;b.oboroStacks=Math.min(10,prior);b.cardsPlayed=99;b.sparring='infinite'
     const id='katana_basic',d=card(s,id),before=JSON.stringify(s)
     const p=G.combos.plan(s,d,b.hand.indexOf(d.id));assert.equal(JSON.stringify(s),before)
-    assert.equal(p.blade.bonus,Math.min(10,prior)*n*12)
+    assert.equal(p.blade.bonus,Math.min(10,prior+1)*n*12)
     play(s,id)
     const h=b.events.find(e=>e.type==='damage'&&e.skillId===d.id)
     assert(Math.abs(h.raw-s.atk*.78*(1+p.blade.bonus/100))<1e-7)
   }
   for(const n of [1,2,3])for(const health of [301,300,299]){
-    const s=battle('lotus'),b=s.battle;rank(b,n);b.sparring='infinite'
+    const s=battle('lotus'),b=s.battle;b.bookRank=n;b.sparring='infinite'
     s.maxhp=1000;s.hp=health;b.block=500
-    const id='katana_lotus_spark',d=card(s,id),p=G.combos.plan(s,d,b.hand.indexOf(d.id))
+    const id='katana_lotus_graft',d=card(s,id),p=G.combos.plan(s,d,b.hand.indexOf(d.id))
     assert.equal(p.blade.bonus,125*n)
     assert.equal(p.blade.hpFee,health>300?40*n:0)
     play(s,id)
     const hits=b.events.filter(e=>e.type==='damage'&&e.skillId===d.id)
     assert.equal(hits.length,1)
-    assert(Math.abs(hits[0].raw-s.atk*.78*(1+1.25*n))<1e-7)
+    assert(Math.abs(hits[0].raw-s.atk*.81*(1+1.25*n))<1e-7)
     assert.equal(b.block,500,'native HP fees bypass shields')
     assert.equal(s.hp,health+(health>300?-40*n:Math.round(hits[0].hp*.2*n)))
     assert.equal(b.events.filter(e=>e.type==='life-cost').length,Number(health>300))
@@ -83,13 +83,13 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
   {
     // Exactly 30% stays in the absorption branch even when hit one heals above
     // the boundary. Violet absorption is never life damage.
-    const s=battle('lotus'),b=s.battle,e=b.enemies[0];rank(b,2);s.maxhp=1000;s.hp=300
-    s.atk=200;b.sparring='infinite';e.lotusSeeds=2
+    const s=battle('lotus'),b=s.battle,e=b.enemies[0];b.bookRank=2;s.maxhp=1000;s.hp=300
+    s.atk=200;b.sparring='infinite';b.heat=45;b.draw.push(...b.hand.splice(0));for(const id of b.draw.splice(0,3)){b.discard.push(id);b.spent.push(id)}
     play(s,'katana_lotus_link')
     const hits=b.events.filter(e=>e.type==='damage'&&e.skillOrigin==='katana_lotus_link')
     assert.equal(hits.length,3);assert.equal(s.hp,300+hits.reduce((v,h)=>v+Math.round(h.hp*.4),0))
     assert(!b.events.some(e=>e.type==='life-cost'))
-    s.hp=300;e.violet=1e6;e.stage={id:'test_ward',buff:{atk:0,def:0}};play(s,'katana_lotus_spark');assert.equal(s.hp,300)
+    s.hp=300;e.violet=1e6;e.stage={id:'test_ward',buff:{atk:0,def:0}};play(s,'katana_lotus_graft');assert.equal(s.hp,300)
   }
   for(const n of [0,1,2,3]){
     const s=battle('mirror'),b=s.battle;rank(b,n);b.sparring='infinite'

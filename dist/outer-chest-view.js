@@ -17,7 +17,8 @@ export function outerChestViews(scene,box){
     const byMaterial=new Map()
     for(const [m,g,matrix] of parts){
       if(!byMaterial.has(m))byMaterial.set(m,[])
-      byMaterial.get(m).push(g.clone().applyMatrix4(matrix))
+      // These temporary surfaces need the buffers, not a rebuilt primitive mesh.
+      byMaterial.get(m).push(new T.BufferGeometry().copy(g).applyMatrix4(matrix))
     }
     for(const [m,geos] of byMaterial){
       const mesh=new T.InstancedMesh(join(geos),m,capacity)

@@ -61,7 +61,7 @@ export const skin=mat('Rose ivory',0xffe1df,.78,0,null,true), leather=mat('Chest
   green=mat('Pine silk',0x2c544e,.55,.07,'brocade',true),lining=mat('Pearl satin',0xffede6,.56,.05,'brocade'),
   thread=mat('Champagne thread',0xe4bc89,.5,.31), cord=mat('Pine braid',0x396458,.63),
   hair=mat('Pale flax',0xeaefff,.58,.025,'hair',true),nails=mat('Nails',0xffccc6,.39)
-const groups=new Map()
+export const groups=new Map() // Unbatched design surfaces for the Blender master.
 export function shade(g,f){
   const p=g.attributes.position,c=[]
   for(let i=0;i<p.count;i++){

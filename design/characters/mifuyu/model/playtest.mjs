@@ -20,15 +20,17 @@ const saves=['all-cards','challenge'].flatMap(mode=>['','.backup'].map((suffix,i
 assert.equal(new Set(saves.map(s=>s.value)).size,4)
 const browser=await chromium.launch({headless:true,args:['--use-angle=metal','--enable-gpu']})
 const errors=[]
-const phone=process.argv.includes('phone')
+const phone=process.argv.includes('phone'),studio=process.argv.includes('studio')
 const origin=process.env.MIFUYU_ORIGIN||'http://127.0.0.1:8629'
 const storageState={cookies:[],origins:[{origin:new URL(origin).origin,localStorage:saves}]}
 const page=await browser.newPage({storageState,viewport:phone?{width:844,height:390}:{width:1280,height:780},hasTouch:phone,isMobile:phone,deviceScaleFactor:phone?1.5:1})
+page.setDefaultTimeout(30000)
+page.on('domcontentloaded',()=>console.log('Ready',page.url()))
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack?.slice(0,600))})
 page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,460))}})
 page.on('response',r=>{if(!r.ok())errors.push('HTTP '+r.status()+' '+r.url())})
 fs.mkdirSync('.qa',{recursive:true})
-const shot=name=>page.screenshot({path:'.qa/'+(phone?'phone-':'play-')+name+'.jpg',quality:93})
+const shot=name=>page.screenshot({path:'.qa/'+(studio?'studio-':'')+(phone?'phone-':'play-')+name+'.jpg',quality:93})
 const click=id=>phone?page.locator(id).tap():page.locator(id).click()
 const ready=()=>page.waitForFunction(()=>!document.getElementById('sequence')?.disabled&&document.getElementById('cards').childElementCount===9)
 // The log lives in Node across every navigation. CDP also sees property writes
@@ -106,15 +108,17 @@ async function travel(){
 }
 try{
   const base=origin+'/design/characters/mifuyu/'
-  const viewer=base+'model/viewer.html'
+  const viewer=base+(studio?'model/compare.html':'model/viewer.html')
+  const link=studio?'#demo':'#field',url=base+(studio?'demo.html?studio#test':'demo.html#test')
   await page.goto(viewer,{waitUntil:'load'})
-  await page.locator('#field').waitFor()
+  await page.locator(link).waitFor()
   await intact()
-  await click('#field')
-  await page.waitForURL(base+'demo.html#test')
-  assert.equal(await page.locator('#viewer').evaluate(a=>a.href),base+'model/viewer.html')
+  await click(link)
+  await page.waitForURL(url)
   await page.waitForFunction(()=>!document.getElementById('load')||document.getElementById('load').textContent.includes('无法打开'),null,{timeout:45000})
   if(await page.locator('#load').count())throw Error(await page.locator('#load').textContent())
+  assert.equal(await page.locator('#viewer').evaluate(a=>a.href),viewer)
+  assert.equal(await page.evaluate(()=>!!review.model.getObjectByName('Outsole')),studio)
   assert(await page.evaluate(()=>review.camera.matrixWorld.elements.every(Number.isFinite)))
   await page.evaluate(()=>{
     window.tested=[]
@@ -196,7 +200,7 @@ try{
   await intact()
   await click('#viewer')
   await page.waitForURL(viewer)
-  await page.locator('#field').waitFor()
+  await page.locator(link).waitFor()
   await intact()
   untouched()
   assert.deepEqual(errors,[])
@@ -207,11 +211,11 @@ try{
     localStorage.setItem(name,'deliberate test write')
     localStorage[name]=value
   },saves[1])
-  await click('#field')
-  await page.waitForURL(base+'demo.html#test')
+  await click(link)
+  await page.waitForURL(url)
   await intact()
   assert.throws(untouched,/unexpected storage access/)
-  assert(access.some(([path,op,key])=>path.endsWith('/viewer.html')&&op==='setItem'&&key===saves[1].name))
+  assert(access.some(([path,op,key])=>path===new URL(viewer).pathname&&op==='setItem'&&key===saves[1].name))
   assert.equal(access.filter(([,op])=>op==='ItemUpdated').length,2)
   console.log('Negative control detected viewer write and restoration after navigation')
 }catch(e){

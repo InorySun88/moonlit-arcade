@@ -8,7 +8,13 @@
     "sheet": "node sheet.mjs",
     "render": "node preview.mjs",
     "demo": "esbuild --serve=127.0.0.1:8629 --servedir=../../../..",
-    "test": "node verify.mjs && node check-field.mjs"
+    "studio:author": "node tools/rebuild.mjs --author",
+    "studio:build": "node tools/rebuild.mjs",
+    "studio:verify": "node tools/check.mjs && node check-field.mjs Mifuyu-Field.glb",
+    "studio:review": "node tools/review.mjs",
+    "studio:proofs": "node tools/review.mjs --proofs",
+    "studio:play": "node tools/play.mjs",
+    "test": "node verify.mjs && node check-field.mjs && npm run studio:verify"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

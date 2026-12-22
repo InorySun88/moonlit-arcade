@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>美冬与栖雪　·　PAGE_TITLE　｜　月蚀迷城</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#152d2e;--sea:#234946;--wax:#f0d7b0;--muted:#9db5b1;--line:#b4d8cf33;--serif:"Songti SC",STSong,"Noto Serif CJK SC",serif;--side:max(2.5vw,env(safe-area-inset-left),env(safe-area-inset-right))}
+body{margin:0;display:grid;grid-template-rows:auto 1fr auto;height:100dvh;overflow:hidden;color:#fff9f0;background:var(--ink);font:14px/1.3 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;user-select:none}
+header,section,.brand,.switch,.actions,.tools,.line,.speed,.caption,.moment,nav{display:flex;align-items:center}
+header,section,.line{justify-content:space-between;gap:13px}
+header{padding:15px var(--side);background:linear-gradient(110deg,#203f3c,#102426 66%)}
+.brand{gap:13px}.brand svg{width:39px;height:43px;fill:none;stroke:var(--wax);stroke-width:1.35;stroke-linecap:round}
+h1{font:600 30px/1 var(--serif);margin:0;letter-spacing:.13em}
+small{display:block;font:10px Georgia,serif;letter-spacing:.24em;color:var(--wax);margin-top:5px}
+.brand div+div{border-left:1px solid #c5dbd54d;padding-left:17px;letter-spacing:.14em}
+.brand,button,span,output,select,a{white-space:nowrap}
+.switch{background:#051a1c65;border:1px solid var(--line);padding:3px;border-radius:7px;gap:3px}
+button,select,a{font:inherit;letter-spacing:.055em;appearance:none;text-decoration:none;border:none;cursor:pointer;background:transparent;color:#c5d4d3;border-radius:4px;min-height:35px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center}
+button:hover,select:hover,a:hover{background:#e5fffc13;color:white}
+button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--wax);outline-offset:2px}
+button[aria-pressed=true]{color:var(--wax);background:#335754}
+.switch button[aria-pressed=true]{background:#426865;color:#fffaf0}
+.tools{gap:15px}
+.tools .switch button{font-size:13px;padding:0 11px}
+a{border:1px solid var(--line);color:var(--wax);padding:0 12px}
+#views{position:relative;display:flex;min-height:0;overflow:hidden;isolation:isolate}
+article{position:relative;flex:1;min-width:0;background:radial-gradient(ellipse 71% 83% at 50% 39%,#fbf7f3 0%,#ede8eb 51%,#ccc9d1 100%);color:#183e3b}
+article+article{border-left:1px solid #51635e5e}
+#old.art{z-index:2;overflow:hidden;pointer-events:none;background:#ded8de}
+#drawing{position:absolute;max-width:none}
+#old.art .caption{background:#fbf8f2b8;border-radius:6px;padding:6px 9px}
+.caption,.stats{position:absolute;z-index:2;left:var(--side);pointer-events:none}
+.caption{gap:12px;top:25px;letter-spacing:.08em}
+.caption i{font:italic 17px Georgia,serif;border:1px solid #8d7e715e;border-radius:50%;width:31px;height:31px;display:grid;place-items:center}
+#new i{background:var(--sea);border-color:var(--sea);color:#f5d7af}
+.caption b{font:600 19px var(--serif);letter-spacing:.1em}
+.caption small{color:#725e4d;letter-spacing:.145em}
+.stats{bottom:18px;font:14px Georgia,serif;color:#3b5252;letter-spacing:.047em;text-shadow:0 1px 2px #fff,0 0 7px #fffeff}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;z-index:1}
+canvas:active{cursor:grabbing}
+#loading{position:absolute;z-index:5;inset:0;display:grid;place-items:center;background:var(--ink);font:24px var(--serif);letter-spacing:.2em;color:var(--wax)}
+footer{padding:12px var(--side) max(14px,env(safe-area-inset-bottom));display:grid;gap:13px;background:linear-gradient(#173334,#102528)}
+nav,.actions{gap:3px}
+.actions button[aria-pressed=true]{background:var(--wax);color:#203130}
+nav button[aria-pressed=true]{background:transparent;color:var(--wax);position:relative}
+nav button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 31% 1px;height:1.5px;background:currentColor}
+select{background-color:#0c2325;border:1px solid var(--line);font-size:13px;padding:0 10px}
+.line{padding-top:11px;border-top:1px solid var(--line)}
+.line button{padding:0;min-width:31px}
+#play{color:var(--sea);background:#fae5c7;border-radius:50%;width:34px;height:34px;min-height:0}
+button svg{width:16px;height:16px;fill:currentColor}
+.speed{gap:6px;flex:none}
+.moment{gap:9px;min-width:102px}
+.moment:before{content:"";width:5px;height:5px;background:var(--wax);transform:rotate(45deg)}
+output,.speed select{font:14px Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+input{cursor:pointer;accent-color:var(--wax);flex:1;min-width:32px;width:100%}
+#clock{min-width:132px;text-align:right;color:#d8e5e3}
+#moment{letter-spacing:.12em;color:var(--wax);font:600 15px var(--serif)}
+kbd{font:11px system-ui;letter-spacing:.06em;color:var(--muted)}
+[hidden],body[data-page="solo"] .compare{display:none!important}
+@media(max-width:1240px){
+button{padding:0 10px}kbd{display:none}.tools{gap:7px}
+}
+@media(max-width:1020px),(max-height:590px){
+:root{--side:max(14px,env(safe-area-inset-left),env(safe-area-inset-right))}
+body{font-size:12px}
+header{padding:6px var(--side)}
+.brand{gap:8px}.brand svg{width:25px;height:30px}h1{font-size:21px}
+small{font-size:8px;letter-spacing:.12em;margin-top:2px}
+.brand div+div{padding-left:10px}
+button,.tools .switch button,a,select{font-size:12px;min-height:30px;padding:0 8px;letter-spacing:.02em}
+.switch{padding:2px;gap:0}
+nav,.actions{gap:0}
+footer{padding:4px var(--side) max(5px,env(safe-area-inset-bottom));gap:4px}
+.line{padding-top:4px;gap:9px}
+.moment{min-width:73px;gap:6px}
+#moment{font-size:12px}
+#clock{min-width:110px;font-size:12px}
+.speed{gap:1px}.speed select{font-size:12px}
+#play{min-width:28px;width:28px;height:28px}
+.caption{top:10px;gap:8px}
+.caption b{font-size:15px}.caption small{font-size:8px}
+.caption i{height:23px;width:23px;font-size:13px}
+.stats{bottom:8px;font-size:11px}
+}
+@media(max-width:800px){
+header,section{gap:5px}.brand div+div,.stats,.caption small{display:none}
+button,.tools .switch button,select,a{padding:0 6px}
+}
+@media(max-width:685px){
+header,section{flex-wrap:wrap}.brand svg,.brand small,#prev,#next{display:none}
+.tools{gap:3px}#clock{min-width:auto;font-size:10px}
+nav,.actions{margin:auto}footer{gap:0}
+.caption i{display:none}.caption b{font-size:13px}
+header{justify-content:center}
+}
+</style>
+<body data-page="PAGE_MODE">
+<header>
+ <div class="brand">
+ <svg viewBox="0 0 42 46" aria-hidden="true"><path d="M31 33C10 36 1 14 18 3C-3 9 -3 44 31 33ZM12 34Q27 29 36 5M35 8Q23 8 20 23M34 10Q34 22 23 26M28 14L27 20M30 18L25 23M14 36V39M14 39Q9 45 14 45Q19 45 14 39Z"/></svg>
+ <div><h1>美冬</h1><small>MIFUYU</small></div>
+ <div>弓　栖雪<small>QIXUE</small></div>
+ </div>
+ <div class="switch compare" id="mode" role="group" aria-label="对照方式">
+ <button>同步对照</button><button>新版</button><button>原版</button><button>原画对照</button></div>
+ <div class="tools">
+ <div class="switch compare" id="lod" role="group" aria-label="新版精度"><button>近景</button><button>战斗</button></div>
+ <button id="relax">空手</button><button id="clay">去发</button>
+ <a id="demo" href="../demo.html?studio" hidden>城堡试弓 ↗</a>
+ </div>
+</header>
+<main id="views">
+ <article class="compare" id="old"><img id="drawing" hidden alt=""><div class="caption"><i>Ⅰ</i><div><b>原版</b><small>PR 128</small></div></div><div class="stats"></div></article>
+ <article id="new"><div class="caption"><i>Ⅱ</i><div><b id="title">新版</b><small id="subtitle">BLENDER</small></div></div><div class="stats"></div></article>
+ <canvas tabindex="0" aria-label="同步查看美冬的模型，拖动旋转，滚轮或双指缩放，右键或双指平移，双击复位"></canvas>
+ <div id="loading" role="status">正在准备美冬与栖雪</div>
+</main>
+<footer>
+ <section>
+ <div class="actions" id="clip" role="group" aria-label="动作">
+ <button>待机</button><button>闭眼辨羽</button><button>行走</button><button>奔跑</button><button>引弦演练</button><button>原画定姿</button></div>
+ <nav id="angles" aria-label="视角"><button>正面</button><button>右侧</button><button>背面</button><button>左侧</button></nav>
+ <select id="lens" aria-label="取景"><option>全身</option><option>头肩</option><option>握弓</option><option>辨羽</option><option>靴底</option></select>
+ <kbd>拖动旋转　·　滚轮缩放　·　双击复位</kbd>
+ </section>
+ <div class="line">
+ <div class="speed"><button id="prev" aria-label="上一帧"><svg viewBox="0 0 16 16"><path d="M3 2h1.5v12H3z M13 2L5 8l8 6z"/></svg></button>
+ <button id="play" aria-label="暂停"><svg viewBox="0 0 16 16"><path id="icon" d="M4 2h3v12H4zM9 2h3v12H9z"/></svg></button>
+ <button id="next" aria-label="下一帧"><svg viewBox="0 0 16 16"><path d="M11.5 2H13v12h-1.5zM3 2l8 6-8 6z"/></svg></button></div>
+ <span class="moment"><span id="moment"></span></span>
+ <input type="range" id="seek" min="0" step=".001" value="0" aria-label="动作时间">
+ <output id="clock" for="seek"></output>
+ <div class="speed"><select id="speed" aria-label="播放速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value="1" selected>1.0 ×</option><option value="1.5">1.5 ×</option></select></div>
+ </div>
+</footer>
+<script id="payload" type="application/json">PAYLOAD</script>
+<script>/* LICENSE */
+/* PLAYER */</script>
+</body></html>

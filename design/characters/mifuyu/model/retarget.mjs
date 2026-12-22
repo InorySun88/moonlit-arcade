@@ -31,7 +31,7 @@ export function retarget(model,tex,kit){
   root.traverse(o=>{if(o.isBone)src[o.name.replace(' ','_')]=o})
   const r=rig(model),b=r.ref
   // Measure both actual Sculta soles relative to the exported ankle pivots.
-  const boots=b.Boots_Oiled_welt,sole={right_:[],left_:[]}
+  const boots=b.Outsole||b.Boots_Oiled_welt,sole={right_:[],left_:[]}
   const {position,skinIndex}=boots.geometry.attributes
   for(let i=0;i<position.count;i++)if(position.getY(i)<.051){
     const pad=V().fromBufferAttribute(position,i).applyMatrix4(boots.skeleton.boneInverses[skinIndex.getX(i)])
@@ -42,7 +42,9 @@ export function retarget(model,tex,kit){
   const local=o=>root.worldToLocal(o.getWorldPosition(V())).multiplyScalar(100)
   const rotation=o=>world(root).invert().multiply(world(o))
   let stride=0
+  const flaps=b.right_knee?[b.right_flap,b.left_flap].map(bone=>[bone,bone.position.clone()]):[]
   function begin(){
+    for(const [bone,rest] of flaps)bone.position.copy(rest)
     model.position.set(0,0,0)
     model.quaternion.identity()
   }
@@ -50,9 +52,11 @@ export function retarget(model,tex,kit){
     model.position.copy(root.position);model.quaternion.copy(root.quaternion)
     model.visible=root.visible
   }
-  function body(w,battle=false,ground){
-    const legs=[]
+  function body(w,battle=false,ground,grade=0){
+    const legs=[],rise=11.9*Math.abs(grade)
+    if(b.Hakama)r.shape('Stride',w)
     b.pelvis.position.lerp(src.pelvis.position.clone().multiplyScalar(.00945),w)
+    b.pelvis.position.y+=rise*.01
     for(const k of ['pelvis','spine','ribs','neck','head'])b[k].quaternion.slerp(src[k].quaternion,w)
     if(battle){
       b.spine.rotation.z*=.64;b.ribs.rotation.y+=.047
@@ -69,40 +73,95 @@ export function retarget(model,tex,kit){
       const k=s<0?'right_':'left_',foot=src[k+'foot'],q=rotation(foot)
       const pitch=new T.Euler().setFromQuaternion(q,'YXZ').x
       const p=local(foot)
-      const lift=Math.max(0,p.y-support(sourcePads,p,q,ground))
+      let lift=Math.max(0,p.y-support(sourcePads,p,q,ground))
+      // Shorten the transfer on steep treads before solving support.
+      if(grade){
+        const u=Math.abs(grade)
+        p.z+=u*(clamp(p.z,-21,17)-p.z)
+        lift=lerp(lift,Math.min(lift,8.8),u)
+      }
       p.x+=s*(battle?1.25:2.83)
       p.z-=3.53*(1-cos(pitch))
       p.lerp(V(s*13.17,9.3,-s*4.57-.62),1-w)
       q.slerp(Q(0,s>0?.39:-.091),1-w)
       p.y=support(sole[k],p,q,ground)+w*lift
       const hip=pos(b[k+'thigh'])
-      const reach=Math.sqrt(Math.max(0,82.25**2-(p.x-hip.x)**2-(p.z-hip.z)**2))
-      lower=Math.max(lower,hip.y-p.y-reach)
-      legs.push({s,p,q,k})
+      const span=b.right_knee?81.73:82.25
+      const reach=Math.sqrt(Math.max(0,span**2-(p.x-hip.x)**2-(p.z-hip.z)**2))
+      const excess=hip.y-p.y-reach
+      // Round the approach to full extension on the new knee rig.
+      lower=Math.max(lower,b.right_knee&&excess<3?Math.max(0,excess+3)**2/12:excess)
+      legs.push({s,p,q,k,lift})
     }
     b.pelvis.position.y-=lower*.01
-    for(const {s,p,q,k} of legs){
-      r.legs(s,p,q,V(s*(battle?.46:.152),0,1))
+    for(const {s,p,q,k,lift} of legs){
+      const pole=V(s*(battle?.46:.152-.13*Math.abs(grade)),0,1)
+      r.legs(s,p,q,pole)
+      if(ground&&b.right_knee){
+        // Roll around the ball of the boot. Re-sample the sole after
+        // limiting ankle flexion, then lift the lightly weighted apron.
+        const pitch=clamp(-b[k+'foot'].rotation.x-.43,0,.85)
+        if(pitch>0){
+          const toe=V(0,-9.3,16.3),old=toe.clone().applyQuaternion(q)
+          q.multiply(Q(pitch))
+          p.add(old.sub(toe.applyQuaternion(q)))
+          p.y=support(sole[k],p,q,ground)+w*lift
+          r.legs(s,p,q,pole)
+        }
+        const high=fade(-b[k+'thigh'].rotation.x,1,1.58)
+        b[k+'flap'].position.y+=.14*high
+        b[k+'flap'].position.z+=.044*high
+      }
       b[k+'flap'].rotation.x-=w*Math.max(0,-src[k+'thigh'].rotation.x)*.7
       b[k+'hem'].rotation.x-=w*src[k+'shin'].rotation.x*.124
       b[k+'lock'].rotation.x+=w*src[k+'sidelock'].rotation.x*.32
     }
-    return -lower
+    return rise-lower
+  }
+  function swivel(angle,slant=0){
+    const at=V(.0555,.0439,-.0067),casework=b.Quiver
+    casework.position.add(at.clone().applyQuaternion(casework.quaternion))
+    casework.rotation.z-=angle
+    casework.rotation.x+=slant
+    casework.position.sub(at.applyQuaternion(casework.quaternion))
+  }
+  function clearKnee(p,q,incline){
+    // Carry the lower limb outboard as the near knee comes up.
+    const lift=Math.max(.78*incline,fade(-b.left_thigh.rotation.x,.22,.65)*Math.max(incline,fade(stride,.9,.5)))
+    q.premultiply(Q(0,0,.18*lift))
+    p.x+=2*lift
   }
   function pose(t,dt,speed,turn,look,tilt,ground,intent=speed){
     const footfall=source.pose(t,dt,speed,turn,look,tilt,ground,intent)
     stride=lerp(stride,clamp((speed+intent*.23)/1.34),1-Math.exp(-dt*13))
     begin();act(r,t)
-    const stairs=ground&&(Math.abs(ground(0,0))>.001||Math.abs(ground(-68,0,false)-ground(68,0,false))>.01||
-      Math.abs(ground(0,-68,false)-ground(0,68,false))>.01)?ground:null
+    const slope=ground?ground(0,-68,false)-ground(0,68,false):0
+    const lateral=ground?ground(-68,0,false)-ground(68,0,false):0
+    const stairs=ground&&(Math.abs(ground(0,0))>.001||Math.abs(lateral)>.01||Math.abs(slope)>.01)?ground:null
+    const incline=fade(Math.hypot(slope,lateral),0,32)
     if(stride>.001){
       const p=pos(b.Qixue),q=world(b.Qixue),right=pos(b.right_hand),fist=world(b.right_hand)
-      const shift=body(stride,false,stairs)
+      const grade=stairs&&b.right_knee?clamp(slope/77,-1,1)*stride:0
+      const shift=body(stride,false,stairs,grade)
       const run=fade(speed,1.64,3.87)
+      if(b.right_knee){
+        // Counter the forward neck pitch, retaining swing at the lower tie.
+        b.nape.rotation.x+=.211*run*stride
+        b.braid.rotation.x-=.089*run*stride
+      }
       const leading=src.left_arm.rotation.x
       const hand=local(src.left_hand)
       p.lerp(V(40+run*1.53+hand.x*.096,102.19+run*6.04+hand.y*.013,18.57+hand.z*.33),stride)
-      q.slerp(Q(-.143-.29*run+.096*leading,1.09-.29*run,.08+.096*leading),stride)
+      const active=!!b.right_knee
+      q.slerp(Q(-.143-(active?.074:.29)*run+.096*leading,1.09-(active?.08:.29)*run,.08+.096*leading),stride)
+      if(active){
+        // Rotate the filled case around the suspension tab. Its top stays
+        // on the ring while the foot clears the moving right thigh.
+        const down=Math.max(0,grade),up=Math.max(0,-grade)
+        swivel(stride*(.248+.082*run)+down*.127+up*.118,down*.05-up*.063)
+        b.nape.rotation.x+=.069*incline*stride
+        clearKnee(p,q,incline)
+      }
       p.y+=shift;r.bow(p,q,0)
       const free=local(src.right_hand)
       const flow=src.right_arm.rotation.x
@@ -113,18 +172,30 @@ export function retarget(model,tex,kit){
       fist.slerp(Q(-.453+flow*.58,.12,-.127),stride)
       right.y+=shift
       r.arms(-1,right,fist,V(-1,-1,-1.4),V())
+      if(active){
+        const wrist=b.right_hand,forearm=wrist.position.clone().normalize()
+        const axis=V(0,-1,0).applyQuaternion(wrist.quaternion)
+        const align=new T.Quaternion().setFromUnitVectors(axis,forearm)
+        wrist.quaternion.premultiply(new T.Quaternion().slerp(align,.36*stride))
+      }
       r.shape('Pinch',stride*(.23+.28*run))
       r.arrow(r.seat())
     }else if(stairs){
       body(0,false,stairs)
+      if(b.right_knee){
+        const p=pos(b.Qixue),q=world(b.Qixue)
+        clearKnee(p,q,incline);r.bow(p,q,0)
+      }
       r.arrow(r.seat())
     }
     finish()
     return footfall
   }
-  function combat(t,pose){
+  // Use the shared guest motion. The new kata tracks belong to the lead.
+  function combat(t,{kata,...pose}){
     source.combat(t,pose)
     stride=0;begin();act(r,t);body(1,true)
+    if(b.right_knee)swivel(.174)
     const g=pose.motionPose||{},weight=g.weight||0,kick=g.recoil||0
     const pull=(g.pull||0)*(g.raised?.886:.945)
     // Banking, elevation, flurry beats and the recovery come from the actual

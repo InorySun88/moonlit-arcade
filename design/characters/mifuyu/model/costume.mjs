@@ -17,7 +17,7 @@ const rows=[
  // V02: keep the nape upright under the skull, flaring only at the shoulder.
  [140.43,13.17,5.35,-.01],[141.31,10.64,4.71,.36],[142.31,6.46,4.16,1.05],[143.57,4.08,3.81,1.41],
  [145.8,3.08,3.56,1.44],[147.4,2.95,3.47,.46],[149.59,3.08,3.69,-1.07],[152.4,4.13,4.19,-1.37],[155,4.48,5.3,-1.95]]
-function form(a,y,d=0,wrap=0){
+export function form(a,y,d=0,wrap=0){
   const [w,h,z]=sample(rows,y),s=sin(a),c=cos(a),x=w*s,u=abs(x)
   // The diagonal wrap compresses the right side. The lacquer keeps its own curve.
   const bust=(4.98-.81*fade(-x,0,3.9))*exp(-sq((u-6.54)/6.42)-sq((y-129.31)/6.14))

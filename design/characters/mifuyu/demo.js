@@ -22,9 +22,17 @@ async function get(path){
   return response
 }
 async function field(){
-  const response=await get(new URL('./model/field.bin',import.meta.url))
-  const json=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()
-  const model=await new T.ObjectLoader().parseAsync(json)
+  let model
+  if(new URLSearchParams(location.search).has('studio')){
+    $('viewer').href=new URL('./model/compare.html',import.meta.url)
+    const {GLTFLoader}=await import('../../../dist/vendor/GLTFLoader.js')
+    const response=await get(new URL('./model/Mifuyu-Field.glb',import.meta.url))
+    model=(await new GLTFLoader().parseAsync(await response.arrayBuffer(),'')).scene
+  }else{
+    const response=await get(new URL('./model/field.bin',import.meta.url))
+    const json=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()
+    model=await new T.ObjectLoader().parseAsync(json)
+  }
   model.traverse(o=>{
     if(!o.isMesh)return
     o.layers.enable(2);o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true
@@ -234,7 +242,7 @@ async function start(){
     last=now
     requestAnimationFrame(tick)
   }
-  const review=location.hash==='#test'?{player,hero,camera,duel,trip,get speed(){return speed},get hits(){return hits}}:null
+  const review=location.hash==='#test'?{player,hero,model,camera,duel,trip,get speed(){return speed},get hits(){return hits}}:null
   if(review)window.review=review
   home();render(.016)
   $('load').remove()

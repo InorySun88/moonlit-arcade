@@ -9,16 +9,25 @@ import {V,solidKit} from '../../../../dist/geometry.js'
 import {portraitMaps} from '../../../../dist/yinling.js'
 import data from '../../../../dist/area.json' with {type:'json'}
 import parts from '../../../../dist/sculta.json' with {type:'json'}
+import {separate} from './tools/crossings.mjs'
 import {retarget} from './retarget.mjs'
 import {hook,nock} from './archery.mjs'
 process.chdir(import.meta.dirname)
-const json=JSON.parse(gunzipSync(readFileSync('field.bin')))
-json.textures=[];json.images=[]
-for(const m of json.materials)delete m.map
-const model=new T.ObjectLoader().parse(json)
+let model,surfaces
+if(process.argv[2]){
+  const {decode}=await import('./tools/measure.mjs')
+  const {GLTFLoader}=await import('../../../../dist/vendor/GLTFLoader.js')
+  const glb=await decode(process.argv[2],GLTFLoader)
+  model=glb.scene;surfaces=glb.parts
+}else{
+  const json=JSON.parse(gunzipSync(readFileSync('field.bin')))
+  json.textures=[];json.images=[]
+  for(const m of json.materials)delete m.map
+  model=new T.ObjectLoader().parse(json)
+}
 const maps=Object.fromEntries(portraitMaps.map(k=>[k.split('-').pop(),new T.Texture()]))
 const hero=retarget(model,maps,solidKit(parts)),p=hero.root.position
-const terrain=buildMap(data),soles=model.getObjectByName('Boots_Oiled_welt'),points=soles.geometry.attributes.position
+const terrain=buildMap(data),soles=model.getObjectByName('Outsole')||model.getObjectByName('Boots_Oiled_welt'),points=soles.geometry.attributes.position
 const probes=Array.from({length:points.count},(_,i)=>i).filter(i=>points.getY(i)<.051)
 assert(probes.length>0)
 let time=0
@@ -42,6 +51,7 @@ for(const speed of [0,.41,1.69,4.15]){
   for(let i=0;i<140;i++){
     p.z+=speed*dt
     const low=Math.min(...gait(speed,dt))
+    if(surfaces&&i%5===0)separate(surfaces,'level '+speed,time)
     if(i>=40)peak=Math.max(peak,low)
   }
   assert(speed<2?peak<.002:peak>.015&&peak<.08,'walk / run contact '+peak)
@@ -55,6 +65,7 @@ for(const speed of [1.69,4.15])for(const sign of [1,-1]){
   for(let i=0;i<9/(speed*dt);i++){
     terrain.walk(p,0,sign*speed*dt)
     peak=Math.max(peak,Math.min(...gait(speed,dt,terrain)))
+    if(surfaces)separate(surfaces,'stairs '+sign*speed,time)
   }
   assert(peak<(speed<2?.01:.14),'stair contact '+peak)
   console.log('Stairs',sign*speed,'m/s, peak flight',Math.round(peak*1000),'mm')
@@ -65,13 +76,19 @@ for(let i=0;i<24;i++){
   p.y=terrain.floor(p.x,p.z,false,west.base)
   hero.root.rotation.y=i*Math.PI/12
   assert(Math.max(...gait(0,1,terrain))<.002,'stationary boot floats at '+i*15)
+  if(surfaces)separate(surfaces,'static '+i*15,time)
 }
 p.setScalar(0);hero.root.rotation.y=0
 const bow=model.getObjectByName('Qixue'),wrist=model.getObjectByName('right_hand')
-for(const raised of [false,true])for(let i=0;i<=20;i++){
+for(const move of ['volley','fan','flurry'])for(const raised of [false,true])for(let i=0;i<=20;i++){
   const pull=i/20
-  hero.combat(.25,{family:'bow',motionPose:{family:'bow',weight:1,pull,raised,move:'volley',x:0,y:0,aim:0,recoil:0,step:0}})
-  const weight=model.getObjectByName('LimbUpper_Ebony').morphTargetInfluences[0]
+  hero.combat(.25,{family:'bow',motionPose:{family:'bow',weight:1,pull,raised,move,x:0,y:0,aim:0,recoil:0,step:0}})
+  if(surfaces){
+    model.updateMatrixWorld(true)
+    separate(surfaces,move+' raised='+raised+' pull='+pull,.25)
+  }
+  const limb=model.getObjectByName('Bow')||model.getObjectByName('LimbUpper_Ebony')
+  const weight=limb.morphTargetInfluences[limb.morphTargetDictionary.Flex]
   const at=bow.localToWorld(nock(weight).multiplyScalar(.01))
   const pad=wrist.localToWorld(hook.clone().multiplyScalar(.01))
   assert(at.distanceTo(pad)<.002,'combat hand off string '+pull)

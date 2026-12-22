@@ -1,0 +1,101 @@
+{
+  "original": {
+    "version": "7f0622cb",
+    "file": "Mifuyu.glb",
+    "triangles": 616874,
+    "vertices": 349369,
+    "bones": 28
+  },
+  "master": {
+    "verts": 151576,
+    "faces": 159054,
+    "quads": 130724,
+    "triangles": 289778,
+    "objects": 133,
+    "shapes": 51,
+    "evaluated": 466960,
+    "fps": 60,
+    "clips": [
+      [
+        "Idle",
+        1,
+        421
+      ],
+      [
+        "Feather",
+        431,
+        1271
+      ],
+      [
+        "Walk",
+        1281,
+        1337
+      ],
+      [
+        "Run",
+        1347,
+        1387
+      ],
+      [
+        "Aim",
+        1397,
+        1685
+      ],
+      [
+        "Lineup",
+        1695,
+        2115
+      ]
+    ],
+    "substeps": {
+      "Walk": 2,
+      "Run": 2
+    }
+  },
+  "portrait": {
+    "file": "Mifuyu-Studio.glb",
+    "vertices": 56117,
+    "triangles": 97156,
+    "weapon": 16283,
+    "body": 80873,
+    "primitives": 25,
+    "bodyPrimitives": 18,
+    "bytes": 7905676,
+    "maps": 12,
+    "texels": 10976932,
+    "bones": 46,
+    "actions": [
+      "Idle",
+      "Feather",
+      "Walk",
+      "Run",
+      "Aim",
+      "Lineup"
+    ],
+    "errors": 0,
+    "warnings": 0
+  },
+  "field": {
+    "file": "Mifuyu-Field.glb",
+    "vertices": 31074,
+    "triangles": 49712,
+    "weapon": 8861,
+    "body": 40851,
+    "primitives": 25,
+    "bodyPrimitives": 18,
+    "bytes": 4595052,
+    "maps": 12,
+    "texels": 4374528,
+    "bones": 46,
+    "actions": [
+      "Idle",
+      "Feather",
+      "Walk",
+      "Run",
+      "Aim",
+      "Lineup"
+    ],
+    "errors": 0,
+    "warnings": 0
+  }
+}

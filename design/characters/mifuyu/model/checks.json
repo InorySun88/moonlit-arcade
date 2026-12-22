@@ -1,0 +1,598 @@
+{
+  "original": {
+    "height": 167.15982,
+    "head": 21.91428,
+    "heads": 7.62789,
+    "gap": 3.69782,
+    "depth": 21.62463,
+    "percent": 12.9365,
+    "back": 6.41506,
+    "nape": [
+      -4.35388,
+      -3.69942,
+      -3.52766
+    ],
+    "upper": 0.17176,
+    "ears": [
+      [
+        -7.63866,
+        152.13649,
+        0.23862
+      ],
+      [
+        6.19604,
+        151.71996,
+        0.6738
+      ]
+    ],
+    "shoulders": [
+      [
+        -15.03735,
+        137.80973,
+        -1.68582
+      ],
+      [
+        13.26259,
+        137.75465,
+        -1.66104
+      ]
+    ],
+    "seam": 141.54771,
+    "crown": 167.15982,
+    "sole": 0
+  },
+  "portrait": {
+    "pose": {
+      "height": 167.16652,
+      "head": 21.90519,
+      "heads": 7.63137,
+      "gap": 3.77341,
+      "depth": 21.55227,
+      "percent": 12.89269,
+      "back": 6.44297,
+      "nape": [
+        -4.48641,
+        -3.65002,
+        -3.48509
+      ],
+      "upper": 0.16493,
+      "ears": [
+        [
+          -7.15636,
+          152.12597,
+          0.33562
+        ],
+        [
+          5.71677,
+          151.72616,
+          0.75656
+        ]
+      ],
+      "shoulders": [
+        [
+          -15.03735,
+          137.80972,
+          -1.68581
+        ],
+        [
+          13.26258,
+          137.75466,
+          -1.66103
+        ]
+      ],
+      "seam": 141.48792,
+      "crown": 167.16652,
+      "sole": 0
+    },
+    "takes": {
+      "Idle": {
+        "grip": 0,
+        "join": 0.00001,
+        "notch": 0.00001,
+        "stringEnds": 0.00002,
+        "length": 0.00002,
+        "tip": 0,
+        "limb": 0.00001,
+        "draw": 0,
+        "unload": 0,
+        "quiver": 0.00004,
+        "lowest": 0,
+        "air": 0.00002,
+        "stance": 0.00002,
+        "left_hand": 38.79712,
+        "right_hand": 40.55711,
+        "cord_clear": 4.87841,
+        "shaft_clear": 7.23728,
+        "degrees": 0.06248,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "marks": [
+          840,
+          840
+        ],
+        "flight": 0,
+        "hz": 120,
+        "samples": 840,
+        "meshes": 84
+      },
+      "Feather": {
+        "grip": 0,
+        "join": 0.00142,
+        "notch": 0.00083,
+        "stringEnds": 0.00143,
+        "length": 0.00137,
+        "tip": 0.00003,
+        "limb": 0.00087,
+        "draw": 1,
+        "unload": 0.00722,
+        "quiver": 0.00004,
+        "lowest": -0.00001,
+        "air": 0.00002,
+        "stance": 0.00002,
+        "left_hand": 40.06632,
+        "right_hand": 47.54859,
+        "cord_clear": 2.87614,
+        "shaft_clear": 1.40976,
+        "degrees": 1.98368,
+        "pinch": 0.01368,
+        "free": 0.32593,
+        "compression": 0.07757,
+        "index": 0.13709,
+        "nock": 0.00334,
+        "shelfAxisMin": 0.26682,
+        "shelfAxisMax": 0.27293,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "taps": [
+          0.00782,
+          0.0024,
+          0.00188
+        ],
+        "marks": [
+          1680,
+          1680
+        ],
+        "flight": 0,
+        "hz": 120,
+        "samples": 1680,
+        "meshes": 168
+      },
+      "Walk": {
+        "grip": 0,
+        "join": 0.00001,
+        "notch": 0.00001,
+        "stringEnds": 0.00002,
+        "length": 0.00002,
+        "tip": 0,
+        "limb": 0.00001,
+        "draw": 0,
+        "unload": 0,
+        "quiver": 0.00026,
+        "lowest": -0.01252,
+        "air": 0.0003,
+        "left_hand": 29.47912,
+        "right_hand": 17.17429,
+        "cord_clear": 4.23505,
+        "shaft_clear": 4.65921,
+        "degrees": 2.34451,
+        "plantDrift": 0.19555,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "marks": [
+          130,
+          130
+        ],
+        "flight": 0,
+        "hz": 240,
+        "samples": 224,
+        "meshes": 112
+      },
+      "Run": {
+        "grip": 0,
+        "join": 0.00001,
+        "notch": 0.00001,
+        "stringEnds": 0.00002,
+        "length": 0.00002,
+        "tip": 0,
+        "limb": 0.00001,
+        "draw": 0,
+        "unload": 0,
+        "quiver": 0.00074,
+        "lowest": -0.05639,
+        "air": 5.92388,
+        "left_hand": 29.67105,
+        "right_hand": 38.08175,
+        "cord_clear": 3.01706,
+        "shaft_clear": 6.12519,
+        "degrees": 3.26065,
+        "plantDrift": 0.04108,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "marks": [
+          53,
+          53
+        ],
+        "flight": 54,
+        "hz": 240,
+        "samples": 160,
+        "meshes": 80
+      },
+      "Aim": {
+        "grip": 0,
+        "join": 0.00331,
+        "notch": 0.00189,
+        "stringEnds": 0.00331,
+        "length": 0.00319,
+        "tip": 0.00003,
+        "limb": 0.00197,
+        "draw": 0.945,
+        "unload": 0.01371,
+        "nock": 0.01369,
+        "shelfAxisMin": 0.26681,
+        "shelfAxisMax": 0.2772,
+        "pinch": 0.00727,
+        "free": 1.37038,
+        "compression": 0.06816,
+        "index": 0.03895,
+        "lowest": -0.00121,
+        "air": 0.00619,
+        "stance": 0.01927,
+        "left_hand": 24.13878,
+        "right_hand": 51.85854,
+        "cord_clear": 5.09015,
+        "shaft_clear": 1.56835,
+        "degrees": 2.01242,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "marks": [
+          576,
+          576
+        ],
+        "flight": 0,
+        "hz": 120,
+        "samples": 576,
+        "meshes": 58
+      },
+      "Lineup": {
+        "grip": 0,
+        "join": 0.00001,
+        "notch": 0.00001,
+        "stringEnds": 0.00002,
+        "length": 0.00002,
+        "tip": 0,
+        "limb": 0.00001,
+        "draw": 0,
+        "unload": 0,
+        "quiver": 0.00004,
+        "lowest": 0,
+        "air": 0.00002,
+        "stance": 0.00003,
+        "left_hand": 33.69585,
+        "right_hand": 38.65603,
+        "cord_clear": 3.33587,
+        "shaft_clear": 6.72619,
+        "degrees": 0.03955,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "taps": [
+          0.02361
+        ],
+        "marks": [
+          840,
+          840
+        ],
+        "flight": 0,
+        "hz": 120,
+        "samples": 840,
+        "meshes": 84
+      }
+    }
+  },
+  "field": {
+    "pose": {
+      "height": 167.16652,
+      "head": 21.90519,
+      "heads": 7.63137,
+      "gap": 3.77341,
+      "depth": 21.51943,
+      "percent": 12.87305,
+      "back": 6.41013,
+      "nape": [
+        -4.54849,
+        -3.6631,
+        -3.51725
+      ],
+      "upper": 0.14585,
+      "ears": [
+        [
+          -7.13922,
+          152.1027,
+          0.3867
+        ],
+        [
+          5.71677,
+          151.81251,
+          0.74396
+        ]
+      ],
+      "shoulders": [
+        [
+          -15.03735,
+          137.80972,
+          -1.68581
+        ],
+        [
+          13.26258,
+          137.75466,
+          -1.66103
+        ]
+      ],
+      "seam": 141.48792,
+      "crown": 167.16652,
+      "sole": 0
+    },
+    "takes": {
+      "Idle": {
+        "grip": 0,
+        "join": 0.00001,
+        "notch": 0.00001,
+        "stringEnds": 0.00002,
+        "length": 0.00002,
+        "tip": 0,
+        "limb": 0.00001,
+        "draw": 0,
+        "unload": 0,
+        "quiver": 0.00004,
+        "lowest": 0,
+        "air": 0.00002,
+        "stance": 0.00002,
+        "left_hand": 38.79712,
+        "right_hand": 40.55711,
+        "cord_clear": 4.87841,
+        "shaft_clear": 7.23728,
+        "degrees": 0.06248,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "marks": [
+          840,
+          840
+        ],
+        "flight": 0,
+        "hz": 120,
+        "samples": 840,
+        "meshes": 84
+      },
+      "Feather": {
+        "grip": 0,
+        "join": 0.00142,
+        "notch": 0.00083,
+        "stringEnds": 0.00143,
+        "length": 0.00137,
+        "tip": 0.00003,
+        "limb": 0.00087,
+        "draw": 1,
+        "unload": 0.00722,
+        "quiver": 0.00004,
+        "lowest": -0.00001,
+        "air": 0.00002,
+        "stance": 0.00002,
+        "left_hand": 40.06632,
+        "right_hand": 47.54859,
+        "cord_clear": 2.87614,
+        "shaft_clear": 1.40976,
+        "degrees": 1.98368,
+        "pinch": 0.01368,
+        "free": 0.45222,
+        "compression": 0.02525,
+        "index": 0.13709,
+        "nock": 0.00334,
+        "shelfAxisMin": 0.26682,
+        "shelfAxisMax": 0.27293,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "taps": [
+          0.00782,
+          0.0027,
+          0.00188
+        ],
+        "marks": [
+          1680,
+          1680
+        ],
+        "flight": 0,
+        "hz": 120,
+        "samples": 1680,
+        "meshes": 168
+      },
+      "Walk": {
+        "grip": 0,
+        "join": 0.00001,
+        "notch": 0.00001,
+        "stringEnds": 0.00002,
+        "length": 0.00002,
+        "tip": 0,
+        "limb": 0.00001,
+        "draw": 0,
+        "unload": 0,
+        "quiver": 0.00026,
+        "lowest": -0.01252,
+        "air": 0.0003,
+        "left_hand": 29.47912,
+        "right_hand": 17.17429,
+        "cord_clear": 4.23505,
+        "shaft_clear": 4.65921,
+        "degrees": 2.34451,
+        "plantDrift": 0.19555,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "marks": [
+          130,
+          130
+        ],
+        "flight": 0,
+        "hz": 240,
+        "samples": 224,
+        "meshes": 112
+      },
+      "Run": {
+        "grip": 0,
+        "join": 0.00001,
+        "notch": 0.00001,
+        "stringEnds": 0.00002,
+        "length": 0.00002,
+        "tip": 0,
+        "limb": 0.00001,
+        "draw": 0,
+        "unload": 0,
+        "quiver": 0.00074,
+        "lowest": -0.05639,
+        "air": 5.97139,
+        "left_hand": 29.67105,
+        "right_hand": 38.08175,
+        "cord_clear": 3.18477,
+        "shaft_clear": 6.12519,
+        "degrees": 3.26065,
+        "plantDrift": 0.04108,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "marks": [
+          53,
+          53
+        ],
+        "flight": 54,
+        "hz": 240,
+        "samples": 160,
+        "meshes": 80
+      },
+      "Aim": {
+        "grip": 0,
+        "join": 0.00331,
+        "notch": 0.00189,
+        "stringEnds": 0.00331,
+        "length": 0.00319,
+        "tip": 0.00003,
+        "limb": 0.00197,
+        "draw": 0.945,
+        "unload": 0.01371,
+        "nock": 0.01369,
+        "shelfAxisMin": 0.26681,
+        "shelfAxisMax": 0.2772,
+        "pinch": 0.00727,
+        "free": 1.37038,
+        "compression": 0.00677,
+        "index": 0.03895,
+        "lowest": -0.00121,
+        "air": 0.00619,
+        "stance": 0.01927,
+        "left_hand": 24.13878,
+        "right_hand": 51.85854,
+        "cord_clear": 5.09015,
+        "shaft_clear": 1.56835,
+        "degrees": 2.01242,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "marks": [
+          576,
+          576
+        ],
+        "flight": 0,
+        "hz": 120,
+        "samples": 576,
+        "meshes": 58
+      },
+      "Lineup": {
+        "grip": 0,
+        "join": 0.00001,
+        "notch": 0.00001,
+        "stringEnds": 0.00002,
+        "length": 0.00002,
+        "tip": 0,
+        "limb": 0.00001,
+        "draw": 0,
+        "unload": 0,
+        "quiver": 0.00004,
+        "lowest": 0,
+        "air": 0.00002,
+        "stance": 0.00003,
+        "left_hand": 33.69585,
+        "right_hand": 38.65603,
+        "cord_clear": 3.33587,
+        "shaft_clear": 6.72619,
+        "degrees": 0.03955,
+        "gripGaps": [
+          -0.00622,
+          -0.01678,
+          0.01566,
+          0.00567,
+          -0.05152
+        ],
+        "taps": [
+          0.02361
+        ],
+        "marks": [
+          840,
+          840
+        ],
+        "flight": 0,
+        "hz": 120,
+        "samples": 840,
+        "meshes": 84
+      }
+    }
+  }
+}

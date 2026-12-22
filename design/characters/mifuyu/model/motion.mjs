@@ -48,7 +48,17 @@ export function rig(root){
   const shape=(name,f)=>{for(const [a,i] of morphs[name])a[i]=f}
   const arms=(s,p,q,pole,hold)=>{
     const k=s>0?'left_':'right_'
-    const miss=solve(ref[k+'arm'],ref[k+'elbow'],ref[k+'hand'],wrist(p,q,hold),pole,q)
+    const target=wrist(p,q,hold),clavicle=ref[k+'clavicle']
+    if(clavicle){
+      const relative=target.clone().sub(pos(ref.ribs)).applyQuaternion(world(ref.ribs).invert())
+      const raise=fade(relative.y,-22,18)
+      clavicle.rotation.set(0,-s*.088*fade(relative.z,3,36)*raise,s*.139*raise)
+    }
+    const miss=solve(ref[k+'arm'],ref[k+'elbow'],ref[k+'hand'],target,pole,q)
+    if(clavicle){
+      ref[k+'cap'].quaternion.identity().slerp(ref[k+'arm'].quaternion,.46)
+      ref[k+'bend'].quaternion.identity().slerp(ref[k+'elbow'].quaternion,.5)
+    }
     if(s<0){
       const direction=ref.right_elbow.position.clone().normalize().applyQuaternion(ref.right_arm.quaternion)
       const raised=Math.max(fade(direction.z,-.35,.67),fade(direction.y,-.5,.04))
@@ -59,7 +69,13 @@ export function rig(root){
   }
   const legs=(s,p,q,pole=V(s*.124,0,1))=>{
     const k=s>0?'left_':'right_'
-    return solve(ref[k+'thigh'],ref[k+'shin'],ref[k+'foot'],p,pole,q)
+    const miss=solve(ref[k+'thigh'],ref[k+'shin'],ref[k+'foot'],p,pole,q)
+    if(ref[k+'knee']){
+      const shin=ref[k+'shin'].quaternion
+      ref[k+'knee'].quaternion.identity().slerp(shin,.48)
+      if(ref.Hakama)shape(s>0?'Bend.L':'Bend.R',fade(2*Math.acos(Math.min(1,Math.abs(shin.w))),.45,1.95))
+    }
+    return miss
   }
   const socket=i=>{
     const {base,rotation}=seated(i)
@@ -89,6 +105,25 @@ export function rig(root){
   }
   return {ref,shape,arms,legs,seat,arrow,bow}
 }
+
+// V01–03 alignment used by both the offline viewer and its measurements.
+// Leave the normal idle and the castle's playable stance untouched.
+export function studyPose({ref:b,legs},time){
+  for(const [k,s] of [['left_',1],['right_',-1]]){
+    legs(s,V(13.29*s,9.3,-.66),Q(0,.123*s))
+    const theta=-.037+.015*sin(time*1.79+(s<0?1:0))
+    b[k+'arm'].rotation.set(theta,-.024*s,.031*s)
+    b[k+'elbow'].rotation.set(-.071,.079*s,-.049*s)
+    b[k+'hand'].rotation.set(.104,.41*s,-.016*s)
+    b[k+'clavicle']?.quaternion.identity()
+    b[k+'cap']?.quaternion.identity().slerp(b[k+'arm'].quaternion,.46)
+    b[k+'bend']?.quaternion.identity().slerp(b[k+'elbow'].quaternion,.5)
+  }
+  for(const o of Object.values(b))if(o.morphTargetDictionary){
+    for(const [name,i] of Object.entries(o.morphTargetDictionary))if(name!=='Blink')o.morphTargetInfluences[i]=0
+  }
+}
+
 function reach(phase,p,q,pick,ready,anchor){
   // Let the head clear the quiver before turning the shaft. Keep the broadhead
   // in front of the body and approach the shelf from its open side.
@@ -114,6 +149,10 @@ export function settleBraid(b,turnBody){
 }
 export function act(r,t,signature=false){
   const {ref:b,shape,legs,arms,seat,bow,arrow}=r
+  if(b.right_knee){
+    b.Quiver.position.set(-.2243,-.052,.0461)
+    b.Quiver.rotation.set(.464,.027,-.064)
+  }
   const phase=signature?(t<=6.04?t:t<=9.98?6.04:6.04*(14-t)/4.02):0
   const hold=signature?fade(t,6.08,7.47)*fade(t,9.96,8.23):0
   const set=fade(phase,3.86,5.93),lift=fade(phase,2.97,4.26)
@@ -123,6 +162,7 @@ export function act(r,t,signature=false){
   const blink=(a,c)=>fade(a,c-.107,c)*fade(a,c+.15,c+.027)
   shape('Blink',Math.max(closed,blink(t%7,1.49)*hush,blink(t%7,5.48)*hush))
   shape('Grip',1)
+  if(b.Hakama)shape('Stride',0)
   b.pelvis.position.set(-.63+.58*weight+2.48*turnBody,92.55+.122*breath-.82*turnBody,-1.24+.25*cos(a)).multiplyScalar(.01)
   b.pelvis.rotation.set(-.006,-.064-.227*turnBody,.034-.014*weight-.043*turnBody)
   b.spine.rotation.set(-.018-.014*breath,.046-.25*turnBody,.005*weight-.049-.016*turnBody)

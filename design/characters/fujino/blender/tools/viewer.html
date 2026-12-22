@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4eff6">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src blob: data:; worker-src blob:">
+<title>藤乃 · 狮誓流 ｜ 月蚀迷城</title>
+<style>
+:root{--plum:#512d58;--ink:#35243b;--sub:#77647e;--gold:#9b7338;--line:#714c781f;--soft:#fcf9fa99;--ui:ui-sans-serif,"PingFang SC","Microsoft YaHei",sans-serif;--serif:"Songti SC","Noto Serif CJK SC",Georgia,serif}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;background:#f9f6f7;color:var(--ink);font:14px var(--ui)}
+button,select,input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}button,select{background:transparent;border:0;border-radius:4px;transition:background .15s,color .15s}button{height:35px;padding:0 13px;white-space:nowrap}
+button:hover,select:hover{background:#6e447812;color:var(--plum)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #9e6ca3;outline-offset:1px}
+button[aria-pressed=true],#play{background:var(--plum);color:#fff8fb}
+header,footer{z-index:1;background:#fcfafbf7;padding:0 clamp(12px,2.45vw,52px)}
+header{height:70px;display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--line)}
+h1{margin:0;font:600 27px var(--serif);letter-spacing:.14em;white-space:nowrap}
+.signature{display:flex;align-items:center;gap:13px}.sigil{height:45px;width:34px;stroke:var(--gold);stroke-width:1.3;fill:none}
+.kicker,.meta,.focus,#badge{font:11px Georgia,serif;letter-spacing:.18em}.kicker{display:grid;gap:3px;color:var(--sub)}.kicker strong{font:600 12px var(--ui);letter-spacing:.16em;color:var(--gold)}
+.meta{padding-left:17px;border-left:1px solid var(--line);color:var(--sub);line-height:1.7;letter-spacing:.09em}
+header nav{margin-left:auto;display:flex;align-items:center;gap:14px}.segment{display:flex;padding:3px;gap:2px;border:1px solid var(--line);background:#ece5ef94;border-radius:7px}
+header button{font-size:13px;height:29px}select{height:35px;padding:0 8px;border:1px solid var(--line);background:#ffffff8c}
+main{position:relative;min-height:0;display:flex;background:radial-gradient(ellipse at 50% 42%,#fcfafb 0%,#eee9f2 63%,#ddd5e4 100%);isolation:isolate}
+figure{position:relative;margin:0;flex:1;min-width:0;min-height:0;display:grid;place-items:center;background:#e3deea;border-right:1px solid #6e507346}
+figure img{position:absolute;width:100%;height:100%;object-fit:contain}#surface{min-width:0;position:relative;flex:1;display:flex;align-items:stretch}
+canvas{display:block;min-width:0;width:100%;height:100%;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+.focus,#badge{position:absolute;top:21px;left:clamp(14px,2.45vw,52px);color:#725c79;letter-spacing:.15em;line-height:1.9;pointer-events:none;text-shadow:0 1px 6px #fffc}
+.focus span{display:block;font:19px var(--serif);letter-spacing:.19em;color:var(--plum)}
+.focus:after,#badge:after{content:'';display:block;width:27px;border-bottom:1px solid #bda274;margin-top:8px}
+aside{position:absolute;right:clamp(12px,2.45vw,52px);top:50%;transform:translateY(-50%);display:grid;gap:3px;background:#fffcff9e;backdrop-filter:blur(12px);border-radius:6px;padding:5px;box-shadow:0 4px 19px #37123b09}
+aside button{font-size:13px;height:33px;min-width:66px;padding:0 10px}aside hr{border:none;border-top:1px solid #754e7d29;width:75%;margin:5px auto}
+#msg{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);padding:14px 24px;border-radius:8px;background:#fff9fded;z-index:3;color:var(--plum);letter-spacing:.1em}
+.hint{position:absolute;bottom:15px;left:clamp(14px,2.45vw,52px);font-size:12px;letter-spacing:.06em;color:#87778b;pointer-events:none}
+footer{padding-top:11px;padding-bottom:max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#takes{min-width:0;display:flex;align-items:center;gap:2px;overflow-x:auto;padding:1px 0 10px;scrollbar-width:thin}
+#takes button{flex:1 0 auto;font-size:13px;padding:0 9px;height:32px}
+#takes button[data-chapter]{margin-left:12px;position:relative}#takes button[data-chapter]:before{content:'';position:absolute;left:-8px;top:8px;height:16px;border-left:1px solid #a38ba858}
+#takes #sequence{color:var(--gold);border:1px solid #ac825957}#takes #sequence[aria-pressed=true]{color:white;background:#86663b}
+#controls{display:flex;align-items:center;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
+.transport{display:flex;gap:4px}.transport button{width:35px;padding:0;display:grid;place-content:center}.transport svg{width:17px;height:17px;fill:currentColor}
+#hit{height:29px;font-size:12px;padding:0 7px;color:#77471e;letter-spacing:.06em;border:1px solid #ac82595c}#play{border-radius:50%}#seek{min-width:36px;flex:1;accent-color:var(--plum);height:28px;margin:0 7px}
+output{font:13px ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums;color:#65556d}
+#frame{min-width:9em;white-space:nowrap}#frame b{font-weight:600;color:var(--plum)}#speed{height:30px;font-size:13px}#time{color:var(--sub);font-size:12px;min-width:5.7em;text-align:right}
+[hidden]{display:none!important}
+@media(max-width:900px),(max-height:650px){
+header{height:56px;gap:8px;padding:0 12px}.meta,.hint,#time,.kicker strong{display:none}.signature{gap:9px}.sigil{width:24px;height:34px}h1{font-size:21px}.kicker{font-size:10px}header nav{gap:6px}header button{font-size:12px;padding:0 9px}header select{font-size:12px;max-width:96px;padding:0 3px}.focus,#badge{top:8px;left:11px;font-size:9px}.focus span{font-size:14px}aside{right:9px;padding:3px}aside button{height:28px;min-width:47px;font-size:12px;padding:0 6px}
+footer{padding:7px 10px max(7px,env(safe-area-inset-bottom))}#takes{padding-bottom:5px}#takes button{height:30px;padding:0 9px}#controls{gap:4px;padding-top:5px}#seek{margin:0 3px}output{font-size:12px}#frame{min-width:7em}}
+@media(max-width:620px),(max-height:490px){
+.kicker,.sigil,#badge,#frame .unit{display:none}header{height:50px;gap:3px}h1{font-size:20px}header nav{gap:5px}header button{padding:0 7px;height:27px}
+aside{display:flex;gap:1px;top:auto;bottom:7px;left:50%;right:auto;transform:translateX(-50%);padding:2px}aside hr{width:1px;height:17px;border:none;border-left:1px solid var(--line);margin:5px 2px}aside button{height:27px;padding:0 5px;min-width:34px;white-space:nowrap}
+body:has(figure:not([hidden])) #surface{max-height:none}.focus{top:8px;left:10px;font-size:9px}.focus:after{display:none}.focus span{font-size:13px}
+main{padding-bottom:38px}.transport{gap:1px}.transport button{width:29px;height:29px}
+#frame{min-width:5.9em;font-size:11px}#speed{max-width:61px;padding:0 2px;font-size:12px}}
+@media(max-height:490px){main{padding-bottom:0}aside{left:auto;right:8px;transform:none}header{height:42px}footer{padding:3px 10px}#takes{padding-bottom:1px}#controls{padding-top:2px}}
+</style>
+<header>
+ <div class="signature">
+ <svg class="sigil" viewBox="0 0 40 56" aria-hidden="true">
+  <path d="M20 2 24 13 20 22 16 13Z M20 22V54L16 39M20 54 24 39M13 19Q2 12 2 28Q7 22 13 29L20 37 27 29Q33 22 38 28Q38 12 27 19M20 31 12 24 20 18 28 24Z"/>
+  <path fill="#9670a4" stroke="none" d="M20 20 24 24 20 28 16 24Z"/>
+ </svg>
+ <h1>藤乃</h1><div class="kicker">FUJINO<strong>狮誓流 · 大剑</strong></div></div>
+ <div id="meta" class="meta"></div>
+ <nav aria-label="模型与设定对照">
+ <div class="segment" id="lod"></div>
+ <select id="compare" aria-label="原画对照">
+  <option value="">原画对照</option><option value="art">正面立绘</option>
+  <option value="calm">神情特写</option><option value="front">正面设定</option>
+  <option value="side">侧面设定</option>
+  <option value="back">背面设定</option>
+ </select></nav>
+</header>
+<main>
+ <figure hidden><img id="reference" alt=""><figcaption id="badge">01 &nbsp; / &nbsp; DESIGN</figcaption></figure>
+ <div id="surface"><canvas aria-label="藤乃三维模型，可拖动旋转，滚轮缩放"></canvas>
+ <div class="focus"><span id="label"></span><div id="action"></div></div>
+ </div>
+ <aside aria-label="视角"><button data-shot="auto">全身</button><button data-shot="face">面容</button><button data-shot="lion">狮甲</button><button data-shot="blade">握剑</button><button data-shot="side">侧面</button><button data-shot="back">背面</button><hr><button aria-pressed="false" title="查看无贴图的三维表面" id="clay">白模</button><button id="spin">环绕</button></aside>
+ <div class="hint">拖动旋转　滚轮缩放　右键平移　双击复位　空格播放　← → 逐帧</div>
+ <div id="msg" role="status">正在加载藤乃模型…</div>
+</main>
+<footer>
+ <nav id="takes" aria-label="动作片段"></nav>
+ <div id="controls">
+ <div class="transport">
+ <button id="prev" title="上一帧 ←" aria-label="上一帧"><svg viewBox="0 0 20 20"><path d="M3 3h2v14H3zm14 0v14L6 10z"/></svg></button>
+ <button id="play" title="播放或暂停 · 空格" aria-label="播放或暂停"><svg viewBox="0 0 20 20"><path id="icon" d="M5 2v16l13-8Z"/></svg></button>
+ <button id="next" title="下一帧 →" aria-label="下一帧"><svg viewBox="0 0 20 20"><path d="M15 3h2v14h-2zM3 3v14l11-7z"/></svg></button>
+ </div>
+ <input id="seek" type="range" min="0" max="180" step="1" value="85" aria-label="片段帧数">
+ <button type="button" id="hit" title="暂停到剑刃命中帧" hidden>命中帧</button>
+ <output id="frame"></output>
+ <select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+ <output id="time"></output>
+ </div>
+</footer>
+<!--assets-->
+<script id="budget" type="application/json">__BUDGET__</script>
+<script>__APP__</script>
+</html>

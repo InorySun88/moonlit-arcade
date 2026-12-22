@@ -29,6 +29,7 @@ PASS controller 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck re
 PASS isolated 3D stage desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
 PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
 Loaded Sosuke 24
+Verified exact return to idle across all model panels
 Offline desktop and landscape passed [] []
 Video Idle 90 90
 Video Walk 112 202
@@ -44,5 +45,5 @@ stream,h264,1280,720,60/1,21.066667,1264,
 1c5597249aaad646c5689194f5c490152b12c62bcabc67a943f5b36f0b64f2c0  Sosuke.blend
 f8901768fbf4c40c8e5ccce34f6b5f38b8482b1a530bd61ff2569cf62ff9f113  Sosuke-Field.glb
 f5bff52149bd264f75dd8398fa8f06abe79ee419f5935c6120be12c267f88bd3  Sosuke.glb
-bc4b90e8ae0d815b2fa1502b0b21c45353b87b9d4eb115b31c3f61151642a7bd  viewer.html
+c3ab39d7ed510ad2504a4878920cf946eaebfb7b41b4e69f2009ccc439e3b46e  viewer.html
 f03e2a176531f0f30e95a628a07b986e120ef89e460eb55b9481ae9cc019ba99  review/motion.mp4

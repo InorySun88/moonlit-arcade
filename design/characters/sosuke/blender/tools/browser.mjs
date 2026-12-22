@@ -31,6 +31,9 @@ const all=[...(role.original?['legacy']:[]),'near','field','reference'],only=['n
 const initial=clips[0].name,signature=clips[1].name,hero=clips.find(c=>c.name===role.hero)||clips.filter(c=>c.beats.length).sort((a,b)=>b.beats.length-a.beats.length)[0]
 if(task==='test'||task==='all'){
  await shot('viewer')
+ const pixels=()=>page.evaluate(()=>document.querySelector('#canvas').toDataURL())
+ await take({name:initial,t:0,show:all})
+ const opening=await pixels()
  await page.locator('#clip').selectOption('Walk')
  await page.click('#next');assert(Math.abs((await state()).time-1/60)<.0001)
  await page.click('#prev');assert.equal((await state()).time,0)
@@ -52,6 +55,9 @@ if(task==='test'||task==='all'){
    await take({name:clip.name,t:clip.beats[0]??clip.seconds*.35,show:all,angle:38,focus:'wide'})
    const s=await state();assert.equal(s.name,clip.name);assert(s.draws>0)
  }
+ await take({name:initial,t:0,show:all})
+ assert(await pixels()===opening,'attack to idle must restore frame zero')
+ console.log('Verified exact return to idle across all model panels')
  await page.setViewportSize({width:915,height:412})
  await shot('landscape',{name:'Run',show:['near','field','reference'],angle:65,t:.217})
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.body.scrollHeight<=innerHeight+2))

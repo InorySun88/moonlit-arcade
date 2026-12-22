@@ -26,24 +26,32 @@ function sample(floor){
   hero.root.updateMatrixWorld(true)
   const r={};for(const n of names)r[n]=bones[n].getWorldPosition(V())
   // Judge the place, never the depth. However deep a sole sinks into a tread, it counts.
+  r.wall=r.over=0
   r.low=['right foot','left foot'].map(n=>Math.min(...sole.map(s=>{
-    const q=s.clone().applyMatrix4(bones[n].matrixWorld)
-    const face=walled(floor,q);r.wall=Math.max(r.wall||0,face)
-    return face?Infinity:q.y-floor(q.x,q.z)
+    const q=s.clone().applyMatrix4(bones[n].matrixWorld),{far,top}=beyond(floor,q)
+    if(!far)return q.y-floor(q.x,q.z)
+    // Clear of all the stone out there, the boot only hangs over an edge. Below its top
+    // it is inside, by the shortest way back out.
+    if(q.y>=top)r.over=Math.max(r.over,far)
+    else r.wall=Math.max(r.wall,Math.min(far,top-q.y))
+    return Infinity
   })))
   r.sunk=Math.max(0,...r.low.map(h=>-h))
   return r
 }
 // Between her and the sole the floor jumps by more than a riser (16 cm): a wall or the
-// edge of a raised deck, which her body cannot cross either. Returns how far past it q is.
-function walled(floor,q){
-  const far=Math.hypot(q.x-p.x,q.z-p.z),n=Math.ceil(far/.01)
+// edge of a raised deck, which her body cannot cross either. Returns how far past it q is
+// and the highest stone from there to q, so that a thin wall in between counts as well.
+function beyond(floor,q){
+  const away=Math.hypot(q.x-p.x,q.z-p.z),n=Math.ceil(away/.01)
+  let far=0,top=-Infinity
   for(let i=1,last=floor(p.x,p.z);i<=n;i++){
     const h=floor(p.x+(q.x-p.x)*i/n,p.z+(q.z-p.z)*i/n)
-    if(Math.abs(h-last)>.25)return far*(1-(i-1)/n)
+    if(!far&&Math.abs(h-last)>.25)far=away*(1-(i-1)/n)
+    if(far)top=Math.max(top,h)
     last=h
   }
-  return 0
+  return {far,top}
 }
 const jolt=(a,b,c)=>100*Math.abs(c.pelvis.y-2*b.pelvis.y+a.pelvis.y)
 
@@ -84,17 +92,20 @@ for(const tread of [.157,.196,.226,.234,.271])for(const speed of [1.69,4.15])for
 // Drive the real walk() with a player's stops, corners and reversals.
 const entry=JSON.parse(await readFile(new URL('./dist/area.json',import.meta.url),'utf8'))
 const maps=[buildMap(entry),buildMap({region:1,rooms,doors}),...[4,8,12].map(id=>cellarFloor({...regions[id],floors:[]}))]
-let seed=7,rests=0,frames=0,deepest=0,sunken=0,across=0,past=0
+let seed=7,rests=0,frames=0,deepest=0,sunken=0,inside=0,past=0,over=0
 const random=()=>(seed=seed*16807%2147483647)/2147483647
 // Sharp corners and reversals that once drove a boot 16 to 34 cm into a tread: map, seed.
 // A foot left behind above the hip, a heel set inside the next riser, a corner seen too late.
 const sharp=[[1,1585445498],[1,859221610],[1,1655360034],[1,15882635],[1,2024915898],[1,1512761141],
   [1,137000608],[1,1573818088],[1,1627178017],[1,2123499781],[1,2087978060],[1,1319692405],[1,530519334],
   [1,320383927],[1,157327713],[1,557510166],[1,1294630332],[0,955375624]]
-const routes=[...maps.flatMap(map=>Array.from({length:9},()=>[map])),...sharp.map(([m,from])=>[maps[m],from])]
-let worst=''
+// Beside a flight, the moving boot swings 23 cm out over the edge, half a metre above the floor.
+const edges=[[1,398259338],[1,2096261857]]
+const routes=[...maps.flatMap(map=>Array.from({length:9},()=>[map])),...[...sharp,...edges].map(([m,from])=>[maps[m],from])]
+let worst='',buried=''
 for(const [map,start] of routes){
   if(start)seed=start
+  const where=i=>` on map ${maps.indexOf(map)}, seed ${start||7}, frame ${i}`
   const s=map.steps[Math.floor(random()*map.steps.length)],k=.2+.6*random(),h=s.h-(s.h-s.base)*k
   p.set(s.x-s.dx*s.length*k,0,s.z-s.dz*s.length*k);p.y=map.floor(p.x,p.z,false,h)
   if(Math.abs(p.y-h)>.3)continue
@@ -123,20 +134,24 @@ for(const [map,start] of routes){
     if(i>8){
       for(const f of names.slice(1))assert(now[f].distanceTo(last[f])<.31,'boot jumped on a turn')
       // Sharp corners and reversals still clip a nosing for a moment.
-      if(now.sunk>deepest){deepest=now.sunk;worst=` on map ${maps.indexOf(map)}, seed ${start||7}, frame ${i}`}
+      if(now.sunk>deepest){deepest=now.sunk;worst=where(i)}
       if(now.sunk>.03)sunken++
-      across=Math.max(across,now.wall);if(now.wall>.02)past++
+      if(now.wall>inside){inside=now.wall;buried=where(i)}
+      if(now.wall>.02)past++
+      over=Math.max(over,now.over)
       assert(jolt(before,last,now)<10,'body jolt on a turn '+jolt(before,last,now).toFixed(1))
     }
     before=last;last=now
     still=speed<.01?still+1:0
-    if(still===60){rests++;assert(now.low.every(h=>h===Infinity||h>-.02&&h<.012)&&now.low.some(Number.isFinite),'boots off the tread at rest '+now.low)}
+    if(still===60){rests++;assert(now.low.every(h=>h>-.02&&h<.012),'boots off the tread at rest '+now.low)}
   }
 }
 assert(rests>=10,rests+' stops tested')
 // Never a whole riser. Before stairs had a gait of their own it was usually 17 cm or more.
 assert(deepest<.16,'boot '+(100*deepest).toFixed(1)+' cm into a tread'+worst)
 assert(sunken<frames*.02,'boots inside the treads in '+(100*sunken/frames).toFixed(1)+'% of frames')
-assert(across<.2&&past<frames*.002,'a boot '+(100*across).toFixed(1)+' cm through a wall, '+past+' frames in all')
-console.log(`Turns: boots at most ${(100*deepest).toFixed(1)} cm into a tread, over 3 cm in ${(100*sunken/frames).toFixed(1)}% of frames, past a wall in ${past}.`)
+assert(inside<.1&&past<frames*.002,'a boot '+(100*inside).toFixed(1)+' cm inside a wall'+buried+', '+past+' frames in all')
+// Harmless in the air, but a boot that far out would no longer look like a step.
+assert(over<.3,'a boot '+(100*over).toFixed(1)+' cm out over an edge')
+console.log(`Turns: boots at most ${(100*deepest).toFixed(1)} cm into a tread, over 3 cm in ${(100*sunken/frames).toFixed(1)}% of frames; ${(100*inside).toFixed(1)} cm into a wall, ${(100*over).toFixed(1)} cm out over an edge.`)
 console.log(`Stairs: ${flights} straight flights and ${frames} frames of stops, corners and reversals. Boots meet their treads, the body rides level, travel is untouched.`)

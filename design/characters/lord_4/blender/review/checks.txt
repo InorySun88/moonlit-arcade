@@ -1,0 +1,54 @@
+09f2c6eaa4b32dc4ba0c8829786a2514f42534a6
+v26.4.0
+isolated lord_4 8359 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Saving Huansha 203 6
+Saving Head 86 6
+isolated lord_4 8373 MCP for Blender [1, 7] 5.2.2 LTS Huansha | lord_4 · 断弦舞后·幻纱 · 日月双环 203 /design/characters/lord_4/blender/.qa/v16/Huansha.blend
+Pose probes 213 max mm 0.01853067689838199
+Read Huansha 104 joints 198 parts 3983 samples 57 clips
+isolated lord_4 8409 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Huansha.glb 57 actions ['Kata_aspect_4_19', 'Kata_aspect_4_18', 'Kata_aspect_4_16', 'Kata_aspect_4_15', 'Kata_aspect_4_14'] 57 tracks 104 joints 308041 tris 6 images
+Huansha-Field.glb 57 actions ['Kata_aspect_4_19', 'Kata_aspect_4_18', 'Kata_aspect_4_16', 'Kata_aspect_4_15', 'Kata_aspect_4_14'] 57 tracks 104 joints 131252 tris 6 images
+isolated lord_4 8461 MCP for Blender [1, 7] 5.2.2 LTS Huansha | lord_4 · 断弦舞后·幻纱 · 日月双环 203 /design/characters/lord_4/blender/.qa/v16/Huansha.blend
+Pose probes 213 max mm 0.01853067689838199
+Read Huansha 104 joints 198 parts 3983 samples 57 clips
+Rebuild identical
+isolated lord_4 8493 MCP for Blender [1, 7] 5.2.2 LTS Huansha | lord_4 · Head 头颈肩 86 /design/characters/lord_4/blender/.qa/v16/Head.blend
+isolated lord_4 8509 MCP for Blender [1, 7] 5.2.2 LTS Huansha | lord_4 · 断弦舞后·幻纱 · 日月双环 203 /design/characters/lord_4/blender/.qa/v16/Huansha.blend
+check-yinling-motion.mjs --runtime --report / check-yinling-runtime.mjs / check-practice-roster.mjs / check-practice-roster-rigs.mjs
+Yinling's Blender body motion: 165 clips, 42208 frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.
+PASS: portrait button starts the near request even without a draw frame
+PASS: failed near download retries once on the next visit, never on every frame
+PASS: real mirror-party clones only show the full body in both views
+PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.
+PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.
+PASS real production roster loaders, 3 native fighters, 6 guest schools, gesture, finite camera, clean scene return; 1176 simulated frames (CPU, no WebGL).
+check-practice-roster-browser.mjs (temporary headless Metal, extended timeout, loopback)
+check-boss-knockdown.mjs / check-foe-staging.mjs
+1 bosses knocked down, 2 on their knees or hips, 0 weapons on the floor. Weight on the floor, legs together, hands lowered, no snapping.
+court_ember: released 1170 merged source geometries; kept 135 mounted outputs
+lord_0: released 1725 merged source geometries; kept 157 mounted outputs
+PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS full game desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+Loaded Huansha 57
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
+Video Display 96 96
+Video Idle 72 168
+Video Walk 112 280
+Video Run 120 400
+Video Walk 112 512
+Video Invitation 197 709
+Video phase_2 102 811
+Video lord_4_burst 224 1035
+Video Kata_aspect_4_18 163 1198
+Video Display 72 1270
+Rendered 1270 60 fps frames
+stream,h264,1280,720,60/1,21.166667,1270,
+d14b899dfccae71d4872a3051a7a7dd5465cfe19ee5db244567860ca3f31e077  Head.blend
+9e6c3b954f8603ae7b593d61979d484428c365807a89907a94b142761ebe63df  Huansha.blend
+41e5c36fb379e2d3447e70f4d957c4297d7cd9408bcabefefbac23130e1ee691  Huansha-Field.glb
+f47e14ea27779e9f663786c15461ee4bb9199ded0f89a32aed0856623b6e4643  Huansha.glb
+3ddfc0fa49718ff9951aa5d2a1e387edf99821703cd3f0cfd2aa8427022b6673  viewer.html
+f0327e819ba17a2a8c1dc229524cecaa558d9f1678777776f86f8f120304e53b  review/motion.mp4
+Verified 断弦舞后·幻纱 57 clips 3615 frames 5056 interpolated poses 35 triggers 99 beats

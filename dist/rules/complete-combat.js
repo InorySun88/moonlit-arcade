@@ -47,7 +47,16 @@ function grayRules(s){const out={openingDraw:5,turnDraw:5,energy:3,deckMax:30,re
 H.newGame=seed=>{const s=base.newGame(seed);profile(s);return s;};
 H.migrate=old=>{const s=base.migrate(K.normalize(old));retireLegacy(s);profile(s);if(s.checkpoint){retireLegacy(s.checkpoint);profile(s.checkpoint);}G.hydrateRealWorld?.(s);resumeExpanded(s);return s;};
 H.syncStats=s=>{base.syncStats(s);if(!s.souls)return;let fixed=0,pct=0;for(const d of grayDefinitions(s).filter(d=>activeGray(s,d))){const l=s.souls.gray[d.id];fixed+=(d.stats?.atkFlat||0)*l;pct+=(d.stats?.atkPct||0)*l;}s.atk=Math.round((s.atk+fixed)*(1+pct));const r=grayRules(s);s.deckMax=r.deckMax;s.handSize=r.openingDraw;s.energyMax=r.energy;return s;};
-H.applyContent=data=>{data=R.withoutMana(T.normalizeCatalog(K.normalize(data)));const revision=base.applyContent(data);for(const [id,d]of Object.entries(data.cards||{})){if(d.kind==='gray'){G.GRAY[id]={...d,max:d.maxLevel};delete G.RED[id];}if(d.kind==='boss'){G.BLUE[id]=d;delete G.RED[id];}if(d.kind==='material'||d.kind==='gold')delete G.RED[id];}return revision;};
+H.applyContent=data=>{
+ const revision=base.applyContent(T.normalizeCatalog(K.normalize(data)));
+ // The base owns the mana-free catalog. BLUE and GRAY retain independent definitions.
+ for(const [id,d]of Object.entries(content().cards)){
+  if(d.kind==='gray'){const gray=copy(d);gray.max=gray.maxLevel;G.GRAY[id]=gray;delete G.RED[id];}
+  if(d.kind==='boss'){G.BLUE[id]=copy(d);delete G.RED[id];}
+  if(d.kind==='material'||d.kind==='gold')delete G.RED[id];
+ }
+ return revision;
+};
 function definition(s,id){
  if(retiredMaterial(id))return;
  const b=s.battle,d=b?.cardData?.[id]||content().cards[id]||G.SOULS[id];

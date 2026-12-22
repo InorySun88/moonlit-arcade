@@ -2,6 +2,7 @@ import * as T from './vendor/three.js'
 import {V,PI,tau,cos,sin,abs,max,min,sqrt,exp,pow,lerp,clamp,fade,grid,rings,ellipsoid,tube,join,random,sample} from './geometry.js'
 import {dressHair} from './hair.js'
 import {sculptHead} from './face.js'
+import {K,mix,sample as strokeAt,breathe,react,stances,rowSize} from './kata.js'
 
 export const portraitMaps=['anime','pearl','study-a01-bow','study-c01-bodice','study-c02-sleeves','study-c03-skirt','study-c04-boots','study-a02-collar','study-a03-bat','study-a04-filigree','study-a05-sleeve-pin']
 const sq=x=>x*x
@@ -95,7 +96,7 @@ export function weaponArms(root,hips,limbs,unit,swordLength=1.445){
   const handPoint=V(),otherWrist=new T.Quaternion(),otherShoulder=V()
   const upperArm=limbs[0].elbow.position.length()*unit,forearm=limbs[0].hand.position.length()*unit
   const close=upperArm-forearm+.001,reach=upperArm+forearm-.002
-  function gripPair(shaft,length,clearance,pitch,yaw,roll,weight){
+  function gripPair(shaft,length,clearance,pitch,yaw,roll,weight,over=2.91){
     root.worldToLocal(limbs[0].arm.getWorldPosition(shoulder))
     root.worldToLocal(limbs[1].arm.getWorldPosition(otherShoulder))
     // Fit the handle within both arms' reach. Each wrist has its own grip
@@ -104,7 +105,7 @@ export function weaponArms(root,hips,limbs,unit,swordLength=1.445){
       const room=root.position.y+wristAt.y-clearance-.067
       pitch=max(pitch,-Math.asin(clamp(room/length,-1,1)))
       wrist.setFromEuler(rot.set(-pitch,yaw,roll,'YXZ'))
-      otherWrist.setFromEuler(rot.set(-pitch,yaw,roll+2.91,'YXZ'))
+      otherWrist.setFromEuler(rot.set(-pitch,yaw,roll+over,'YXZ'))
       handPoint.set(.0167,-.0652,.0147+shaft).applyQuaternion(wrist)
         .sub(offset.set(-.0167,-.0652,.0147).applyQuaternion(otherWrist))
       wristAt.add(handPoint).sub(otherShoulder).clampLength(close,reach).add(otherShoulder).sub(handPoint)
@@ -168,7 +169,7 @@ export function weaponArms(root,hips,limbs,unit,swordLength=1.445){
       gripPair(shaft,spear?1.625:hammer?.835:swordLength,hammer?.311:.028,pitch,yaw,.316-.752*x,blend)
     }
   }
-  return {wrist,wristAt,reachHand,weaponHands}
+  return {wrist,wristAt,reachHand,gripPair,weaponHands}
 }
 
 function dressYinling(tex,kit,{rig,bones,both,hips,spine,chest,neck,head,limbs,apron,hairRoot,hairMid,hairTip,ribbons,curls,eyes,expression,body,grasp}){
@@ -1003,7 +1004,7 @@ export function createYinling(tex,kit){
   }
   pose(0,1,0)
   const offset=V(),aligned=new T.Quaternion()
-  const {wrist,wristAt,reachHand,weaponHands}=weaponArms(root,hips,limbs,.01)
+  const {wrist,wristAt,reachHand,gripPair,weaponHands}=weaponArms(root,hips,limbs,.01)
   // Layer over the current stance. The left boot rolls onto its toe as
   // the knee touches down, before the wrists close and the head bows.
   function pray(t){
@@ -1076,7 +1077,215 @@ export function createYinling(tex,kit){
     }
     liftHem()
   }
-  function combat(t,{family='katana',motionPose:g=null,ward=false,wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0,eyeView=false,narrow=0,multi=false,arc=null,sheath=null,feet=null,thrust=false,ready=null,hold=0}){
+  // The mouth of the scabbard and the hilt meet on one line at her hip.
+  function holdScabbard(limb,sheath,snap,weight,quick){
+    const cant=quick?.133:.163+.104*sheath-.037*snap,angle=quick?1.986:1.73
+    wrist.setFromEuler(rot.set(cant,angle,-1.512,'YXZ'))
+    if(quick)wristAt.set(.206,.927,.296)
+    else wristAt.set(.166+.053*sheath-.018*snap,1.058-.023*sheath,.252+.019*sheath)
+    if(limb.s<0)wristAt.sub(offset.set(.0167,-.0652,.105+.428*sheath).applyQuaternion(wrist))
+    else{
+      wristAt.add(offset.set(0,0,.069).applyQuaternion(wrist))
+      wrist.setFromEuler(rot.set(-cant,angle-PI,1.221,'YXZ'))
+      wristAt.sub(offset.set(-.0256,-.0666,.012).applyQuaternion(wrist))
+    }
+    reachHand(limb,weight)
+  }
+  // ---- Yinling's own battle motion. The rows come from kata.js.
+  const row=new Float64Array(rowSize),shown=new Float64Array(rowSize),carry=new Float64Array(rowSize),opening=new Float64Array(rowSize)
+  const body2=V(),hipAt=V(),twistAxis=V(),twist=new T.Quaternion(),raise=V()
+  // Trailing hair and cloth follow a chain of delayed copies of the body.
+  const flow={t:null,key:null,since:-9,yaw:[0,0,0],drop:[0,0],last:0,x:0,z:0,stream:0,side:0}
+  function resetFlow(){flow.t=null;flow.key=null}
+  function unwindWrist(elbow,hand){
+    // Share a turned grip between the wrist and the forearm. The hand itself does not move.
+    twistAxis.copy(hand.position).normalize()
+    const q=hand.quaternion,d=q.x*twistAxis.x+q.y*twistAxis.y+q.z*twistAxis.z
+    const angle=2*Math.atan2(d,q.w),half=.5*Math.atan2(sin(angle),cos(angle))
+    twist.setFromAxisAngle(twistAxis,half)
+    elbow.quaternion.multiply(twist)
+    hand.quaternion.premultiply(twist.invert())
+  }
+  function perform(t,p){
+    const {family='katana',motionPose:g=null,arc=null,sheath=null,feet=null,eyeView=false,fall=0,win=0,cast=0,guard=0,hit=0,ready=null,hold=0,kata}=p
+    const {clip,age=0,distance=0,key=clip,ghost=false}=kata,pivot=feet?.pivot||0,snap=feet?.snap||0
+    const strike=feet?.strike||0,reach=arc?.reach||0,aim=(arc?.aim||0)*reach
+    rig.rotation.set(0,0,0);rig.position.set(0,0,0)
+    grade=stride=lean=sweeping=sweepRate=recovery=trailing=run=pace=bob=sink=0
+    moving=stopping=false
+    for(const leg of limbs)leg.planted=false
+    const twoHand=/greatsword|hammer|spear/.test(family),twins=family==='daggers',bowAim=family==='bow'
+    grasp[0][0]=1
+    grasp[1][0]=twoHand||twins||bowAim?1:0
+    grasp[1][1]=twoHand||twins||bowAim?0:pivot
+    // Pose: stance, then the attack, then whatever happens to her.
+    const home=stances.guard[family]
+    row.set(home)
+    if(ready?.v)mix(row,ready.v,hold)
+    if(clip?.track){
+      opening.set(row)
+      strokeAt(clip.track,age,row,opening)
+    }else if(clip?.form===5||pivot)mix(row,g?.move==='draw'||kata.crouch?stances.iai:stances.seal,pivot)
+    breathe(row,family,t,(1-.9*(arc?.weight||0))*(1-fall))
+    react(row,family,clip?.track?{...p,wind:0}:p)
+    if(snap){row[K.y]+=1.6*snap;row[K.nod]+=.05*snap}
+    // Whatever interrupts a pose, carry the difference over and let it die out.
+    if(!ghost){
+      if(flow.t===null||t<flow.t||t-flow.t>.5){flow.t=null;carry.fill(0);flow.since=-9}
+      else if(flow.key!==key||flow.family!==family){
+        for(let i=0;i<rowSize;i++)carry[i]=shown[i]-row[i]
+        flow.since=t
+      }
+      flow.key=key;flow.family=family
+      const left=1-fade(t,flow.since,flow.since+.125)
+      if(left)for(let i=0;i<rowSize;i++)row[i]+=carry[i]*left
+      shown.set(row)
+    }
+    if(eyeView){
+      // The lens stays at standing height: keep her own chest and knees out of its lower edge.
+      for(const [k,w] of [['y',.55],['lean',.7],['bow',.7]])row[K[k]]*=1-w
+      row[K.z]-=9;row[K.rz]=min(row[K.rz],16);row[K.lz]=min(row[K.lz],16)
+    }
+    const v=row,speed=(feet?.rush||0)*distance,dash=clamp((abs(speed)-1.4)/6.5)
+    const air=(feet?.lift||0)*100,aloft=fade(air,3,16)
+    // Head on the mark. In a turn she keeps her eyes there until the neck runs out, then finds it first.
+    const round=feet?.turn||0,q=abs(round)%tau
+    const spot=q<PI?-min(q,1.15)*(1-fade(q,1.5,2.7)):min(tau-q,1.15)*fade(q,tau-2.7,tau-1.5)
+    const facing=clamp(-(v[K.turn]+v[K.coil])*.93+Math.sign(round)*spot+v[K.gaze]-.267*pivot,-1.32,1.32)
+    const level=-(v[K.lean]+v[K.bow])*.78+v[K.nod]
+    hips.position.set(v[K.x],93.2-v[K.y],v[K.z]+5*dash)
+    hips.rotation.set(v[K.lean]+.17*dash,v[K.turn],v[K.tilt])
+    spine.rotation.set(v[K.bow]*.55,v[K.coil]*.54,v[K.bend]*.5)
+    chest.rotation.set(v[K.bow]*.45,v[K.coil]*.46,v[K.bend]*.5)
+    neck.rotation.set(level*.42-.07*dash,facing*.4,-v[K.bend]*.32)
+    head.rotation.set(level*.58-.09*dash,facing*.6,-v[K.bend]*.38-v[K.tilt]*.4)
+    // Feet. A boot that has to travel leaves the floor; a boot that stays, stays.
+    const steps=limbs.map(({s})=>{
+      const main=s<0,at=k=>v[K[(main?'r':'l')+k]]
+      return {x:at('x'),z:at('z'),lift:max(0,at('y'))*aloft,pitch:at('p'),yaw:at('w')}
+    })
+    if(clip?.track&&!aloft){
+      strokeAt(clip.track,age+.012,opening)
+      const next=opening
+      for(const [i,step] of steps.entries()){
+        const k=i?'l':'r',v0=strokeAt(clip.track,max(0,age-.012),ghostRow)
+        const rate=Math.hypot(next[K[k+'x']]-v0[K[k+'x']],next[K[k+'z']]-v0[K[k+'z']])/.024
+        step.lift+=min(8.5,max(0,rate-26)*.031)
+      }
+      // One boot always carries her.
+      const both=min(steps[0].lift,steps[1].lift)
+      for(const step of steps)step.lift-=both
+    }
+    if(dash){
+      // Running steps counted back from the landing, so the lead boot arrives with the edge.
+      const phase=PI*(1-(feet?.forward||0))*distance/1.18,lead=steps[0].z>steps[1].z?1:-1
+      for(const [i,step] of steps.entries()){
+        const side=(i?-1:1)*lead,swing=side*cos(phase),rising=max(0,side*sin(phase))
+        step.z=lerp(step.z,33*swing,dash)
+        step.lift+=dash*(3+15*rising+5*max(0,-swing))
+        step.pitch=lerp(step.pitch,.12+.95*max(0,-swing)+.2*rising,dash)
+        step.yaw*=1-dash
+      }
+    }
+    hips.updateMatrix()
+    // Sink the pelvis until both supporting legs can reach their boots.
+    let room=hips.position.y
+    for(const [i,step] of steps.entries()){
+      hipAt.copy(base[limbs[i].thigh.i]).sub(base[hips.i]).applyQuaternion(hips.quaternion)
+      const dx=step.x-hipAt.x-hips.position.x,dz=step.z-hipAt.z-hips.position.z
+      const high=sole(step.pitch)+step.lift+sqrt(max(400,(upper+lower-.4)**2-dx*dx-dz*dz))-hipAt.y
+      room=min(room,lerp(high,hips.position.y,clamp(step.lift/16)))
+    }
+    hips.position.y=room
+    inverseHip.copy(hips.quaternion).invert()
+    for(const [i,leg] of limbs.entries()){
+      const {x,z,lift,pitch,yaw}=steps[i]
+      positionLeg(leg,x,z,lift,pitch,yaw)
+    }
+    // Arms. Targets hang from the pelvis, so a crouch takes the weapon down with it.
+    const place=(k,high=1)=>{
+      const at=n=>v[K[k+n]]
+      body2.set(hips.position.x*.6+at('x'),hips.position.y+at('y'),hips.position.z*.7+at('z')).multiplyScalar(.01)
+      let yaw=at('w'),pitch=at('p')
+      if(eyeView&&high){
+        // Same stroke, gathered towards the middle of a narrow first-person frame.
+        const s=k==='a'?-1:1
+        body2.x=lerp(body2.x,s*.17+body2.x*.34,.86);body2.y=lerp(body2.y,1.25+(body2.y-1.25)*.36,.86);body2.z=max(body2.z,.34)
+        yaw*=.56;pitch=lerp(pitch,clamp(pitch,-.8,1.1),.8)
+      }
+      wristAt.copy(body2)
+      return [pitch,yaw,at('r')]
+    }
+    const lengths={katana:.99,daggers:.55,whip:.2,special:.5,bow:.2}
+    const floor=(pitch,length)=>{
+      const least=-Math.asin(clamp((wristAt.y+root.position.y-.055)/length,-1,1))
+      return pitch<PI*.5?max(pitch,least):pitch
+    }
+    const elbowOut=k=>bowAim&&k==='a'&&g?raise.set(-.9,.2+.55*(g.pull||0),-.62):null
+    const [pitch,yaw,roll]=place('a')
+    wristAt.y+=.18*aim
+    if(twoHand){
+      const spear=family==='spear',hammer=family==='hammer'
+      gripPair(v[K.slide],spear?1.625:hammer?.99:1.445,hammer?.25:.045,pitch+aim*.8,yaw,roll,1,spear?2.91:.24)
+    }else{
+      wrist.setFromEuler(rot.set(-floor(pitch+(bowAim||family==='special'?.2:1)*aim,lengths[family]),yaw,roll,'YXZ'))
+      reachHand(limbs[0],1,elbowOut('a'))
+      const [bp,bw,br]=place('b',twins||bowAim||family==='special')
+      if(twins)wristAt.y+=.18*aim
+      wrist.setFromEuler(rot.set(-(twins?floor(bp+aim,.55):bp+(bowAim?aim:0)),bw,br,'YXZ'))
+      reachHand(limbs[1],1)
+    }
+    if(sheath!==null)for(const limb of [limbs[1],limbs[0]])holdScabbard(limb,sheath,snap,pivot,g?.move==='draw')
+    for(const {elbow,hand} of limbs)unwindWrist(elbow,hand)
+    // Follow-through. Each link chases the one before it, on the battle clock.
+    const heading=root.rotation.y+v[K.turn]+v[K.coil]*.7,dt=ghost?0:flow.t===null?0:clamp(t-flow.t,0,.1)
+    if(!ghost){
+      if(flow.t===null){
+        flow.yaw.fill(heading);flow.drop.fill(hips.position.y+air);flow.stream=flow.side=0
+      }else if(dt>0){
+        const c=cos(root.rotation.y),s=sin(root.rotation.y),vx=(root.position.x-flow.x)/dt,vz=(root.position.z-flow.z)/dt
+        const k=1-exp(-dt*11)
+        flow.stream+=(clamp((vx*s+vz*c)/7,-1,1)-flow.stream)*k
+        flow.side+=(clamp((vx*c-vz*s)/5,-1,1)-flow.side)*k
+        let from=heading
+        for(let i=0;i<3;i++){
+          flow.yaw[i]+=Math.atan2(sin(from-flow.yaw[i]),cos(from-flow.yaw[i]))*(1-exp(-dt*[17,12,9][i]))
+          from=flow.yaw[i]
+        }
+        flow.drop[0]+=(hips.position.y+air-flow.drop[0])*(1-exp(-dt*13))
+        flow.drop[1]+=(flow.drop[0]-flow.drop[1])*(1-exp(-dt*9))
+      }
+      flow.t=t;flow.x=root.position.x;flow.z=root.position.z
+    }
+    const gap=(a,b)=>clamp(Math.atan2(sin(a-b),cos(a-b)),-1.1,1.1)
+    const swing=ghost?0:gap(flow.yaw[0],heading),trail=ghost?0:gap(flow.yaw[1],flow.yaw[0]),tail2=ghost?0:gap(flow.yaw[2],flow.yaw[1])
+    const rising=ghost?0:clamp((hips.position.y+air-flow.drop[1])/36,-1,1),stream=ghost?0:flow.stream,drift=ghost?0:flow.side
+    const idle=sin(t*2.72),wave=sin(t*1.57),bowed=v[K.lean]+v[K.bow]+level
+    expression.value.set(.92*win,.41*hit+.55*strike+.1*(feet?.wind||0),.37+.53*max(strike,guard,feet?.wind||0))
+    eyes.value.set(4.85+.5*wave-4.1*pivot,-1.84+3.6*pivot,max(fade(fall,.43,1),hit*.87,(1-pivot)*(1-abs(t%4.16-2.63)/.109)))
+    for(const {s,tail,tip,lock} of limbs){
+      lock.rotation.set(-.07-.24*bowed-.16*stream-.2*hit,-.2*swing,s*(.02*wave)-.12*swing-.1*drift)
+      tail.rotation.set(.09+.03*idle+.62*max(0,stream)+.3*abs(swing)-.42*rising+.3*max(0,v[K.lean]),.42*swing,s*(.03+.016*wave+.2*aloft)-.16*drift)
+      tip.rotation.set(.1*wave+.44*max(0,stream)+.3*max(0,-rising)-.5*fall,-.1*trail,.04*wave+.3*trail+s*(.12*aloft+.18*fall))
+    }
+    liftHem()
+    if((feet?.flip||0)&&!eyeView){
+      rig.rotation.set(feet.flip,0,0,'ZXY')
+      rig.position.copy(hips.position).sub(offset.copy(hips.position).applyQuaternion(rig.quaternion)).multiplyScalar(.01)
+    }
+    hairRoot.rotation.set(.07+.34*max(0,stream)-.4*rising-.26*bowed,.5*swing,.035*wave-.24*swing-.16*drift)
+    hairMid.rotation.set(.02*idle+.36*max(0,stream)-.34*rising,.34*trail,.035*wave-.46*trail-.2*drift)
+    hairTip.rotation.set(.05*wave+.24*max(0,stream)-.3*rising,.3*tail2,.055*idle-.52*tail2)
+    for(const [i,ribbon] of ribbons.entries())ribbon.rotation.set(.067+.051*wave+.4*max(0,stream)-.3*rising,-.071*both[i]+.3*swing,.3*trail+both[i]*(.054+.14*aloft))
+    for(const [i,lock] of curls.entries())lock.rotation.set(.04*idle+.16*max(0,stream)-.2*rising,.098*wave+.3*trail,both[i]*(.037*wave+.12*aloft)-.24*trail)
+  }
+  const ghostRow=new Float64Array(rowSize)
+  function combat(t,p={}){
+    if(p.kata)perform(t,p)
+    else sharedCombat(t,p)
+  }
+  // The pose that guests copy onto their own skeletons.
+  function sharedCombat(t,{family='katana',motionPose:g=null,ward=false,wind=0,cut=0,swing=0,follow=0,guard=0,rise=0,dodge=0,hit=0,fall=0,win=0,cast=0,draw=0,hop=0,charge=0,eyeView=false,narrow=0,multi=false,arc=null,sheath=null,feet=null,thrust=false,ready=null,hold=0}){
     const idle=sin(t*2.72),flow=sin(t*1.57),air=wind+follow*.66+hop+.42*dodge
     rig.rotation.set(0,0,0);rig.position.set(0,0,0)
     grade=stride=lean=sweeping=sweepRate=recovery=trailing=run=pace=bob=sink=0
@@ -1209,19 +1418,7 @@ export function createYinling(tex,kit){
         wrist.setFromEuler(rot.set(-max(floorPitch,pitch+aim*reach),-x*(eyeView?1.049:2.141)+.079,.56-.826*x,'YXZ'))
         reachHand(limbs[0],weight)
       }
-      if(sheath!==null){
-        const quick=g?.move==='draw',cant=quick?.133:.163+.104*sheath-.037*snap,angle=quick?1.986:1.73
-        wrist.setFromEuler(rot.set(cant,angle,-1.512,'YXZ'))
-        if(quick)wristAt.set(.206,.927,.296)
-        else wristAt.set(.166+.053*sheath-.018*snap,1.058-.023*sheath,.252+.019*sheath)
-        if(main)wristAt.sub(offset.set(.0167,-.0652,.105+.428*sheath).applyQuaternion(wrist))
-        else{
-          wristAt.add(offset.set(0,0,.069).applyQuaternion(wrist))
-          wrist.setFromEuler(rot.set(-cant,angle-PI,1.221,'YXZ'))
-          wristAt.sub(offset.set(-.0256,-.0666,.012).applyQuaternion(wrist))
-        }
-        reachHand(limbs[back],pivot)
-      }
+      if(sheath!==null)holdScabbard(limbs[back],sheath,snap,pivot,g?.move==='draw')
       if(cast&&sheath===null&&family==='katana'){
         if(main){
           wristAt.set(ward?-.191:-.48,ward?1.054:1.132,ward?.431:.032)
@@ -1255,7 +1452,7 @@ export function createYinling(tex,kit){
     eyesOnly=on
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
-  return {root,rig,footprints,pose,pray,climb,leap,combat,get blink(){return eyes.value.z},
+  return {root,rig,footprints,pose,pray,climb,leap,combat,resetFlow,get blink(){return eyes.value.z},
     get bob(){return bob},grip,offhand:limbs[1].hand,head,firstPerson}
 }
 

@@ -7,6 +7,7 @@ import {createFoe} from './foes.js'
 import {reflection,mirrorParty} from './mirror-actors.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,footwork,formName,choreography,closing,drawLength,gesture} from './strikes.js'
+import {compose,steps} from './kata.js'
 
 const rest={kind:'idle',span:Infinity}
 const contractId=id=>id?.startsWith('boss_')?id.slice(5):''
@@ -52,7 +53,7 @@ function mirrorBeats(c){
     c.label='复现 · '+echo.name+' ×'+echo.clones.length
     echo.hits=c.shadows?.filter(h=>h.shadow===echo.clones[0])||[]
     choreography(echo,catalog.cards[echo.id]||G.forms.skills[echo.id],catalog.arsenal.styles)
-    if(echo.hits.length)score(echo)
+    if(echo.hits.length){score(echo);compose(echo)}
     else echo.span=c.span
   }
   if(c.sync)c.label='同步出手 · 分身 ×'+c.sync.length
@@ -221,7 +222,10 @@ export function cues(events,action,lord,actors,guest){
     if(clip.special&&!(id==='katana_isshin'&&clip.magic)){
       out.push({kind:'portrait',name,id,source,aspect:clip.aspect,awakening:clip.awakening,artId:clip.artId,phase:clip.phase,tint:clip.tint,technique:clip.technique,span:clip.technique?.82:.64})
     }
-    if(strike&&!clip.magic)score(clip)
+    if(strike&&!clip.magic){
+      score(clip)
+      if(!guest)compose(clip)
+    }
     else{
       clip.impact=kind==='status'?.047:(contractId(id)||summonedBy(id)) ? .566:clip.stance||id==='katana_sheathe'?.382:strike?.258:.522
       let k=0
@@ -686,7 +690,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const thrust=clip.form===4,finish=clip.form===5
     const arc=strike&&!finish?arcAt(clip,age):null
     const motionPose=arc?gesture(clip,age):null
-    const feet=strike?footwork(clip,age,motionPose):null
+    const feet=strike?(clip.track?steps:footwork)(clip,age,motionPose):null
     if(arc)arc.aim=clamp(((foe?.height||1.84)*(foe?.root.scale.x||1)*.609+(foe?.hoverY||0)-1.125-feet.lift)*.83,-.89,foe?.airborne ? .55 : .21)
     if(motionPose)Object.assign(motionPose,{aim:arc.aim,x:arc.x,y:arc.y,reach:arc.reach})
     const t0=age-firstAt,t1=age-lastAt
@@ -958,6 +962,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const hold=ready?min(1,stance/.32)*(1-(arc?.weight??max(cast,pivot)))*(1-win-fall):0
     const drive=clamp(slash+.87*wind+.8*cast+.3*intro+.56*charge)
     const pose={family:blade.family,motionPose,ward,wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath,feet:spring||stanceCast||retained||gather?{...feet,spring,pivot}:feet,thrust,ready,hold}
+    if(!hero.guest&&!trip.actor)pose.kata={clip:strike?clip:null,age,key:clip,distance:start.distanceTo(landing),crouch:stanceCast&&/isshin/.test(clip.id)}
     if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
     hero.combat(clock,pose)
     if(trip.actor?.combat){

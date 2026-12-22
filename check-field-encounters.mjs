@@ -347,7 +347,7 @@ for(const [roll,cells] of [[0,12],[.99999,21]]){
 }
 console.log('Roaming: bounded risk and warning, movement only, invisible ordinary guards, travel, old saves, real win/loss and reload passed.')
 
-import {enterCity} from './check-castle.mjs'
+import {enterCity} from './test-city-entry.mjs'
 // Step onto the actual Chapel post, not a fabricated battle or interaction.
 // The already unlocked challenge fixture starts beyond its separately tested gate.
 for(const mode of ['all-cards','challenge'])for(const cut of [false,true]){

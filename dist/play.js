@@ -2,7 +2,7 @@ import {G,catalog,equipment,actual,isLord} from './rpg.js'
 import {briefing,farewell} from './first-battle.js'
 import {regions} from './regions.js'
 import {cellarGuide} from './cellar-plan.js'
-import {wallGuide} from './outer-wall-plan.js'
+import {wallGuide,knowsJuzo} from './outer-wall-plan.js'
 import {clamp,fade,lerp} from './geometry.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
@@ -168,7 +168,10 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
   window.addEventListener('blur',()=>fieldPresses.clear())
   function fieldUI(fromWalk=false){
     if(!trip.active)return
-    const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):tip
+    const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
+      tip==='与墙边的人交谈'?translate('Talk to the person by the wall',tip):
+      tip==='告诉重藏城门的事'?translate('Tell Juzo about the gate',tip):
+      tip==='听重藏自言自语'?translate('Listen to Juzo',tip):tip
     const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
@@ -213,7 +216,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
       34:'东端的镜门通往汐刻楼，悬梯须从时计塔高处放下',
       117:'北至主塔南扉　·　西登哨所，东侧可祈祷',
       127:'北至时计塔南扉　·　西登哨所，东侧可祈祷'
-    })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?cellarGuide(trip):trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s),s.roomExploration.gateTalk,translate):s.zone===1&&!trip.tower&&({
+    })[s.node]:s.zone===5&&s.node===0&&!trip.tower&&!trip.area(9).vintage.tide.open?'逆潮闸须从猩红酒窖一侧开启':trip.map.vintage?cellarGuide(trip):trip.map.survey?.plan?trip.map.survey.plan.hints?.[s.node]:trip.map.curtain&&!trip.tower?wallGuide(trip.map.curtain,s.node,G.chapterOne.active(s),s.roomExploration.gateTalk,translate,knowsJuzo(s)):s.zone===1&&!trip.tower&&({
       0:trip.map.outerGate?.open?approach||'前方仪仗分两路　·　西营或东院':'南门正中有横闩，抽开可回外墙',
       56:approach||'盾阵拦路　·　西进军械厅，东入礼乐厅',
       48:approach||'北面是断路　·　南回仪仗，从两翼绕行',
@@ -991,7 +994,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     if(!l.introduced&&l.phase==='assist'){
       status()
       coach.portrait({title:translate('The greatsword','大剑出鞘'),pose:'guide',
-        line:translate('Watch my sword. I’ll open with Lion Oath, then follow through while the enemy is off balance.','看我的大剑。先用狮誓起手，等它站不稳，再把后面的招式接上。'),
+        line:translate('Look out! I’ll take it from here!','小心！接下来交给我了！'),
         nextLabel:translate('Watch Fujino','看藤乃示范'),advance:()=>{
           trip.introduceAssist();coach.closePortrait();runAssist()
         }})

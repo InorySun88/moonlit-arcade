@@ -14,7 +14,7 @@ import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
 import {votiveAt} from './votive.js'
 import {covenants,collectSeals,offerSeal} from './friendships.js'
-import {birth,postGuards,operateWall,crossed,depthLock,depthLockEn} from './outer-wall-plan.js'
+import {birth,postGuards,operateWall,crossed,knowsJuzo,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {regions,upperGalleries,chapelStart} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
@@ -864,6 +864,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(location===wall.outer.back&&wall.winch.open&&!s.roomExploration.gateTalk&&clearedBoss(location))return 'gate'
   }
   function finishBarracks(scene){
+    if(scene==='listen'){
+      const here=barracksTalk(),flags=W.data(s).flags
+      const key=flags.fujino_companion?'met_juzo_with_fujino':'heard_juzo_at_post'
+      if((here!=='listen'&&!(here==='breach'&&flags.fujino_companion))||flags[key])return false
+      flags[key]=true
+      save();return true
+    }
     if((scene!=='gate'&&scene!=='breach')||scene!==barracksTalk())return false
     if(scene==='gate')s.roomExploration.gateTalk=true
     else{
@@ -881,7 +888,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(pending)return armed||lessonPost()&&pending.worldEventId===openingEnemy?'':'迎战'
     const talk=barracksTalk()
     if(talk==='gate')return '与藤乃交谈 · 外城门'
-    if(talk)return talk==='breach'?'告诉重藏城门的事':'听重藏自言自语'
+    if(talk)return !knowsJuzo(s)?'与墙边的人交谈':talk==='breach'?'告诉重藏城门的事':'听重藏自言自语'
     if(location&&clearedBoss(location)&&(!location.zone.champion||location===location.zone.bossTile)){
       if(location!==location.zone.bossTile)return ''
       return '再次挑战 '+catalog.monsters[location.zone.champion?.id||enemyId(r)].name

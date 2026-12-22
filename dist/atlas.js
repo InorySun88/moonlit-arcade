@@ -2,7 +2,7 @@ import {regions,foxHall,districtOrder} from './regions.js'
 import {sections} from './avenue-plan.js'
 import {avenueSurvey,mainRoad,surveyFrame,cellarDiagram,roomPath} from './avenue-map.js'
 import {span} from './area.js'
-import {wallSections,sectionOf,wallFloor,fujinoPost} from './outer-wall-plan.js'
+import {wallSections,sectionOf,wallFloor,fujinoPost,knowsJuzo} from './outer-wall-plan.js'
 import {rise} from './tower.js'
 const $=id=>document.getElementById(id)
 function button(parent,label,action){
@@ -349,8 +349,10 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         const device=area.curtain.devices.find(g=>(g.foot||g.trigger).id===room)
         const mirror=area.curtain.mirrors.find(g=>g.source===room)
         const mark=device?.open?' ✓':mirror?' ◈':''
-        if(device===area.curtain.breach)locate('',z.en+mark+' · Juzo',z.name+mark+' · 重藏',z,device.trigger,0)
-        else if(device===area.curtain.winch)locate('',z.en+mark+' · Winch',z.name+mark+' · 绞盘',z,device.trigger,Math.PI)
+        if(device===area.curtain.breach){
+          const met=knowsJuzo(trip.state)
+          locate('',z.en+mark+(met?' · Juzo':''),z.name+mark+(met?' · 重藏':''),z,device.trigger,0)
+        }else if(device===area.curtain.winch)locate('',z.en+mark+' · Winch',z.name+mark+' · 绞盘',z,device.trigger,Math.PI)
         else if(room===38&&!area.curtain.breach.open)continue
         else if(room===post.id)locate('',z.en+mark+' · Fujino',z.name+mark+' · 藤乃',z,post,0)
         else locate('',z.en+mark,z.name+mark,z,mirror?.origin||z.bossTile||z.cells.find(t=>t.drop),mirror&&mirror.side*Math.PI/2)

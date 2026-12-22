@@ -25,6 +25,13 @@ export function wallLookout(zone){
 }
 export const depthLock='潮纹封住了通道，日后再来。'
 export const depthLockEn='A tide seal bars the passage. Return later.'
+// Knowing the name comes from a completed conversation, never from standing
+// on its tile. An already breached wall also counts for pre-existing saves.
+export function knowsJuzo(state){
+  const flags=state.worldState?.flags||{}
+  return !!(flags.met_juzo_with_fujino||!flags.fujino_companion&&flags.heard_juzo_at_post||
+    state.roomExploration?.wallDoors?.breach)
+}
 export const crossed=1024
 export const birth={x:-4*7.6,y:-8.96,z:-38*7.6,yaw:0}
 
@@ -252,7 +259,7 @@ export function wallDirections(layout,destination,shortcuts=true){
   return way
 }
 
-export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh){
+export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false){
   const ladder=w.ladders.find(g=>g.foot.id===id)
   if(ladder)return ladder.open?'悬梯已放下，可沿梯上行':ladder.name+'收在高处　·　只能从上方放下'
   const tower=w.mirrors.find(g=>g.door===id||g.door+1===id)
@@ -260,9 +267,19 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh){
     if(id===tower.door)return tower.open?'门闩已开　·　可抵达'+tower.bolt:'门闩在'+tower.bolt+'一侧　·　南返镜廊'
     return tower.open?'北门已通　·　镜门返回'+tower.returnName:'北门尚锁　·　镜门返回'+tower.returnName
   }
-  if(id===5)return w.outer.open?'外城门已开　·　北进裂谷前院':gateTalk?'西返旧军邮站，找重藏':'外城门紧闭　·　问问门边的藤乃'
+  if(id===5){
+    if(w.outer.open)return '外城门已开　·　北进裂谷前院'
+    if(!gateTalk)return '外城门紧闭　·　问问门边的藤乃'
+    return metJuzo?txt('Head west to the Field Post and find Juzo.','西返旧军邮站，找重藏'):
+      txt('Head west through the barracks to the Field Post.','向西穿过军营，前往旧军邮站')
+  }
   if(id===18)return !w.winch.open?'正门落闸　·　南端西转，沿营房去旧军邮站':!gateTalk||w.outer.open?'门房南侧可存档　·　向东穿过正门':'向西穿过营房，回旧军邮站'
-  if(id===637)return w.breach.open?'穿过北墙缺口进入王家工坊':gateTalk?'回到裂墙下，和重藏说话':w.winch.open?'东回军营门房，穿过正门':'北墙开裂　·　向西穿过点烽游廊'
+  if(id===637){
+    if(w.breach.open)return '穿过北墙缺口进入王家工坊'
+    if(gateTalk)return metJuzo?txt('Return to the cracked wall and speak to Juzo.','回到裂墙下，和重藏说话'):
+      txt('Approach the person by the cracked wall.','走近裂墙下的人')
+    return w.winch.open?'东回军营门房，穿过正门':'北墙开裂　·　向西穿过点烽游廊'
+  }
   if(id===638&&!w.winch.open)return '沿火盆向南，转入擂鼓阶'
   if(id===642)return w.winch.open?'南穿折枪演武厅，向东回军营门房':'南侧铁栅边有升闸绞盘'
   if(id===648&&w.winch.open)return w.depthSeal.open?'东进剪徽厅，回军营门房':

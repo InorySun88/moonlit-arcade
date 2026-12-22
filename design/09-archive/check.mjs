@@ -236,7 +236,7 @@ if(!preview){
   const {fieldEvents}=await load('field'),stage=new T.Scene()
   const events=fieldEvents(stage,trip,kit,{brocade:new T.Texture()})
   const gift=stage.children[0]
-  const actions={宝箱:'开启宝箱',休息:'休息并存档',祭坛:'触碰祭坛'}
+  const actions={宝箱:'开启宝箱',休息:'休息并存档',祭坛:''}
   const counts={宝箱:0,休息:0,祭坛:0}
   let chestCells=0
   function checkChest(t){
@@ -250,12 +250,12 @@ if(!preview){
     }
     chestCells++
   }
-  for(const z of a.zones.values())if(actions[z.type]){
+  for(const z of a.zones.values())if(z.type in actions){
     visit(z.center)
     assert.equal(trip.prompt(),actions[z.type],z.name)
     if(z.type==='宝箱')checkChest(z.center)
     const result=trip.interact()
-    assert(result.ok&&(z.type!=='休息'||result.rest),z.name)
+    assert(result.ok===(z.type!=='祭坛')&&(z.type!=='休息'||result.rest),z.name)
     counts[z.type]++
   }
   assert.deepEqual(counts,{宝箱:8,休息:6,祭坛:5})

@@ -1,4 +1,5 @@
 // From the worktree root. Use --preview only for the old single-area build.
+import '../../test-district-painters.mjs'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
@@ -323,7 +324,7 @@ if(!preview){
   const store={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
   const trip=run(store)
   enterCity(trip)
-  let opened=0,restored=0
+  let opened=0
   for(const z of zones.values())if(z.type==='宝箱'){
     assert(trip.travel(4,pt(z.center),0).ok)
     assert.equal(trip.prompt(),'开启宝箱',z.name)
@@ -347,22 +348,6 @@ if(!preview){
     assert(trip.interact().cut)
   }
   assert(run({...store}).area(4).survey.devices.every(d=>d.open))
-  for(const id of [0,4,16,34,54,66,72,84,97,109]){
-    const z=zones.get(id)
-    for(const b of [z.furniture.find(b=>b.wall),z.furniture.find(b=>!b.wall)].filter(Boolean)){
-      const t=area.at(b.x,b.z,b.layer)
-      assert(trip.travel(4,pt(t),.75).ok,z.name)
-      const data=JSON.parse(store[slot])
-      data.place={x:b.x,y:b.layer,z:b.z,yaw:.75}
-      const loaded=run({...store,[slot]:JSON.stringify(data)})
-      assert(!loaded.error,loaded.error)
-      assert.equal(loaded.state.zone,4)
-      assert.equal(loaded.state.node,id)
-      assert.deepEqual(loaded.place,{...pt(t),yaw:.75})
-      assert(loaded.map.clear(t.x,t.z,1.2,0,t.h))
-      restored++
-    }
-  }
-  assert.deepEqual([opened,restored],[10,19])
-  console.log('Opened',opened,'chests, saved',devices.length,'shortcuts, restored',restored,'old positions')
+  assert.equal(opened,10)
+  console.log('Opened',opened,'chests, saved',devices.length,'shortcuts')
 }

@@ -1,0 +1,78 @@
+{
+  "original": {
+    "version": "ded0798",
+    "bones": 31,
+    "drawGroups": 35,
+    "vertices": 336297,
+    "triangles": 510742,
+    "sculta": {
+      "jewel": {
+        "instances": 20,
+        "triangles": 1600
+      },
+      "star": {
+        "instances": 14,
+        "triangles": 840
+      },
+      "buckle": {
+        "instances": 3,
+        "triangles": 336
+      },
+      "link": {
+        "instances": 46,
+        "triangles": 13248
+      },
+      "heel": {
+        "instances": 2,
+        "triangles": 504
+      }
+    },
+    "scultaTriangles": 16528
+  },
+  "portrait": {
+    "file": "Yinling.glb",
+    "vertices": 51010,
+    "triangles": 77881,
+    "weapon": 2229,
+    "body": 75652,
+    "primitives": 18,
+    "bodyPrimitives": 16,
+    "bytes": 5037880,
+    "maps": 8,
+    "texels": 6256454,
+    "bones": 60,
+    "actions": [
+      "Lineup",
+      "Idle",
+      "Walk",
+      "Run",
+      "Katana",
+      "Glimpse"
+    ],
+    "errors": 0,
+    "warnings": 0
+  },
+  "field": {
+    "file": "Yinling-Field.glb",
+    "vertices": 26154,
+    "triangles": 37113,
+    "weapon": 903,
+    "body": 36210,
+    "primitives": 18,
+    "bodyPrimitives": 16,
+    "bytes": 2707912,
+    "maps": 8,
+    "texels": 2113536,
+    "bones": 60,
+    "actions": [
+      "Lineup",
+      "Idle",
+      "Walk",
+      "Run",
+      "Katana",
+      "Glimpse"
+    ],
+    "errors": 0,
+    "warnings": 0
+  }
+}

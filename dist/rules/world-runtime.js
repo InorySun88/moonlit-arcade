@@ -5,23 +5,6 @@ if(typeof module==='object'&&module.exports)require('./item-defaults.js');
 const defaults=globalThis.EclipseItemDefaults;
 const copy=v=>JSON.parse(JSON.stringify(v)),no=reason=>({ok:false,reason}),ok=v=>({ok:true,...v}),H=G._hooks;
 let world=null,compiledWorld=null;
-const FLOW_BLADE='solo_katana_01',FLOW_VICTORY='story_raven_combat_victory',FLOW_COMPLETE='raven_resonance_tutorial_complete';
-const resonanceLines={
- mastery:[
-  '装备武器，战斗胜利后累积熟练度。',
-  '熟练度达12、25、45，各学会一招。',
-  '招式已满改得1份魂晶。',
-  '点卡牌的「熟练度来源」查看对应武器。'
- ],
- deck:[
-  '每种武器各用一套20至30张的牌组。',
-  '三流派自由混搭。胧月追击浮空，红莲过热回手。',
-  '其余流派同流异招可隔一张，第二招连携，第三招起触发极意。',
-  '换武继承连段和热量，上限增加100%。',
-  '领主房首胜可得限定魂卡。',
-  '6击、热量70%、已排热20%，留1%余热即可变身。'
- ]
-};
 function currentData(s){return s.worldState?.cycle===(s.ngPlus||1)?s.worldState:null;}
 function data(s){if(!currentData(s))s.worldState={cycle:s.ngPlus||1,flags:{},receipts:{},inventory:{},visit:0};return s.worldState;}
 function presentation(s){return s.worldState?.cycle===(s.ngPlus||1)?s.worldState.presentations?.[0]||null:null;}
@@ -57,30 +40,20 @@ function settleStartCell(s){const d=s.worldState,room=compiledWorld?.[0]?.nodes[
 function transaction(s,run,backup=copy(s)){try{return run();}catch(e){for(const k of Object.keys(s))delete s[k];Object.assign(s,backup);return no('剧情执行失败，已恢复：'+e.message);}}
 function rewardWait(s){const scene=presentation(s);return !!scene?.rewardReceipts?.some(id=>s.cardRewards?.some(r=>r.receiptId===id));}
 function tutorial(s){const t=data(s).equipmentTutorial;return t?.status==='active'?t:null;}
-function tutorialLine(t){return t?.kind==='resonance'?resonanceLines[t.step]?.[t.index]:undefined;}
-function actionLockReason(s){return presentation(s)?'请先阅读当前事件':data(s).flowPending?'请先调查把手，完成当前事件':tutorial(s)?'请先完成乌鸦的教学':'';}
+function actionLockReason(s){return presentation(s)?'请先阅读当前事件':data(s).flowPending?'请先完成当前互动':tutorial(s)?'请先完成装备教学':'';}
 function movementReason(s){return actionLockReason(s);}
 function applyLineEffects(s,scene,index){const line=scene.lines[index],d=data(s);if(!line?.effects)return true;d.lineEffects??={};for(const [j,effect]of line.effects.entries()){const key=scene.effectScope+':'+index+':'+j;if(d.lineEffects[key])continue;if(effect.type==='set_flag')d.flags[effect.flag]=true;else if(effect.type==='give_equipment'){const template=scene.flow?.equipmentData?.[effect.equipmentId];if(!template)throw Error('剧情装备模板缺失');if(s.items.length>=G.gearCapacity){scene.capacityBlocked=effect.equipmentId;return false;}const gear={...copy(template),uid:'gear_'+s.nextItemId++,quality:'common',tier:template.minTier??s.zone,templateId:template.id,upgrade:0},before=new Set((s.cardRewards||[]).map(r=>r.receiptId));G.giveGear(s,gear);if(!s.items.some(v=>v.uid===gear.uid))throw Error('装备未能放入仓库');d.storyEquipment??={};d.storyEquipment[effect.equipmentId]=gear.uid;scene.rewardReceipts=[...(scene.rewardReceipts||[]),...(s.cardRewards||[]).filter(r=>!before.has(r.receiptId)).map(r=>r.receiptId)];scene.rewardIndex=index;}else throw Error('不支持的剧情效果');if(index===0&&scene.victoryEquipmentClaim)s.permanent[scene.victoryEquipmentClaim]=true;d.lineEffects[key]=true;}delete scene.capacityBlocked;return true;}
 function readDone(s,e){return !!(data(s).completedDialogs?.[e.id]||(e.completeFlag&&data(s).flags[e.completeFlag]));}
-function finishPresentation(s,scene){const d=data(s);G.world.onRead?.(s,scene);if(scene.completeFlag)d.flags[scene.completeFlag]=true;d.completedDialogs??={};d.completedDialogs[scene.eventId]=true;d.presentations.shift();if(scene.eventId===FLOW_VICTORY)startResonanceTutorial(s);if(scene.nextEvent)d.flowPending={zone:scene.zone,node:scene.node,cell:scene.cell,nextEvent:copy(scene.nextEvent),flow:copy(scene.flow)};settleStartCell(s);const next=presentation(s);if(next)applyLineEffects(s,next,next.index||0);else if(d.flowPending)pumpFlow(s);else resumeStories(s);return ok({finished:true});}
+function finishPresentation(s,scene){const d=data(s);G.world.onRead?.(s,scene);if(scene.completeFlag)d.flags[scene.completeFlag]=true;d.completedDialogs??={};d.completedDialogs[scene.eventId]=true;d.presentations.shift();if(scene.nextEvent)d.flowPending={zone:scene.zone,node:scene.node,cell:scene.cell,nextEvent:copy(scene.nextEvent),flow:copy(scene.flow)};settleStartCell(s);const next=presentation(s);if(next)applyLineEffects(s,next,next.index||0);else if(d.flowPending)pumpFlow(s);else resumeStories(s);return ok({finished:true});}
 function advancePresentation(s,receiptId){return transaction(s,()=>{const scene=presentation(s);if(!scene||scene.receiptId!==receiptId)return no('剧情已切换，请重新读取');if(rewardWait(s)||scene.capacityBlocked)return no('请先领取剧情装备');if(scene.index+1<scene.lines.length){scene.index++;applyLineEffects(s,scene,scene.index);return ok({finished:false});}if(scene.choices?.length)return no('请选择回应');return finishPresentation(s,scene);});}
 function choosePresentation(s,receiptId,choiceId){return transaction(s,()=>{const scene=presentation(s),choice=scene?.choices?.find(v=>v.id===choiceId);if(!scene||scene.receiptId!==receiptId||scene.index!==scene.lines.length-1||rewardWait(s)||scene.capacityBlocked||!choice)return no('当前没有这个剧情选择');const d=data(s);d.choiceReceipts??={};if(d.choiceReceipts[scene.eventId])return no('选择已确认');if(choice.equipmentTutorial){const uid=d.storyEquipment?.[choice.equipmentTutorial],gear=s.items.find(g=>g.uid===uid&&g.templateId===choice.equipmentTutorial);if(!gear)throw Error('教学武器尚未获得');d.equipmentTutorial={status:'active',equipmentId:choice.equipmentTutorial,uid,step:'open_equipment'};}if(choice.flag)d.flags[choice.flag]=true;d.choiceReceipts[scene.eventId]={id:choice.id,label:choice.label};if(choice.nextEvent)scene.nextEvent=copy(choice.nextEvent);return finishPresentation(s,scene);});}
-function startResonanceTutorial(s){
- const d=data(s),uid=d.storyEquipment?.[FLOW_BLADE];
- if(d.flags[FLOW_COMPLETE]||tutorial(s)||!s.items.some(g=>g.uid===uid&&g.templateId===FLOW_BLADE))return;
- d.equipmentTutorial={kind:'resonance',status:'active',equipmentId:FLOW_BLADE,uid,step:'open_equipment'};
-}
 function tutorialAction(s,action){
  const t=tutorial(s);
  if(!t||presentation(s)||s.battle||s.gameOver)return no('当前没有可进行的教学');
  if(action.type==='open'&&t.step==='open_equipment')t.step='choose_weapon';
  else if(action.type==='slot'&&action.slot==='weapon'&&action.choosing&&t.step==='choose_weapon')t.step='choose_item';
  else if(action.type==='pick'&&action.uid===t.uid&&t.step==='choose_item')t.step='equip';
- else if(action.type==='advance'&&tutorialLine(t)&&action.step===t.step&&action.index===t.index&&s.equipment.weapon===t.uid){
-  if(t.index+1<resonanceLines[t.step].length)t.index++;
-  else if(t.step==='mastery'){t.step='deck';t.index=0;}
-  else {t.status='done';data(s).flags[FLOW_COMPLETE]=true;}
- }else return no('请按提示完成当前操作');
+ else return no('请按提示完成当前操作');
  return ok({step:t.step});
 }
 function pumpFlow(s){const d=data(s),pending=d.flowPending;if(!pending||presentation(s)||s.battle||s.gameOver)return;const room=compiledWorld?.[pending.zone]?.nodes[pending.node],p=s.roomExploration?.rooms[pending.zone+':'+pending.node];if(s.zone!==pending.zone||s.node!==pending.node||p?.position!==pending.cell)return;let target=pending.flow.events.find(e=>e.id===pending.nextEvent.id);for(let guard=0;target&&guard<100;guard++){if(target.type==='encounter'&&receipt(s,target,p)){delete d.flowPending;return;}if(readDone(s,target)){if(target.nextEvent){pending.nextEvent=copy(target.nextEvent);target=pending.flow.events.find(e=>e.id===pending.nextEvent.id);continue;}delete d.flowPending;return;}if(!condition(s,target.condition))return;if(pending.nextEvent.mode==='investigate')return;const flow=copy(pending.flow);delete d.flowPending;const result=inspect(s,{...room,events:[target],defaultEvents:false},p,target.trigger||'investigate',flow);if(!result?.ok)throw Error(result?.reason||'剧情接续失败');if(target.type==='encounter'&&result.event?.status==='pending')result.event.autoStart=true;return;}if(!target)throw Error('剧情接续目标缺失');}
@@ -181,8 +154,53 @@ function retireAltar(s){
   if(p.last?.kind==='altar')p.last={kind:'quiet',status:'done',position:p.last.position??p.position};
  }
 }
-H.loadCheckpoint=s=>{const r=oldLoad(s);if(r.ok){data(s);retireAltar(s);reconcile(s);resumeStories(s);}return r;};H.migrate=source=>{const s=oldMigrate(source);data(s);s.explorationAbilities=copy(source.explorationAbilities||{});s.explorationForm=source.explorationForm||'human';if(source.worldState)s.worldState=copy(source.worldState);if(s.checkpoint&&source.checkpoint){s.checkpoint.explorationAbilities=copy(source.checkpoint.explorationAbilities||{});s.checkpoint.explorationForm=source.checkpoint.explorationForm||'human';if(source.checkpoint.worldState)s.checkpoint.worldState=copy(source.checkpoint.worldState);retireAltar(s.checkpoint);}retireAltar(s);return s;};
-H.dispatch=(s,a)=>{const scene=presentation(s),t=tutorial(s);if(a.type==='loadCheckpoint')return oldDispatch(s,a);if(scene?.capacityBlocked&&a.type==='salvage'){const result=oldDispatch(s,a);if(result.ok)transaction(s,()=>{applyLineEffects(s,presentation(s),presentation(s).index);return ok();});return result;}if(scene||data(s).flowPending)return no(actionLockReason(s));if(t&&(a.type!=='equip'||a.uid!==t.uid||t.step!=='equip'))return no(actionLockReason(s));const result=a.type==='useItem'?useItem(s,a.id):oldDispatch(s,a);if(result.ok&&t&&s.equipment.weapon===t.uid){if(t.kind==='resonance'){t.step='mastery';t.index=0;}else{t.status='done';data(s).flags.equipment_tutorial_complete=true;G.log(s,'已完成装备教学。');}}return result;};
+// Current saves can still contain immutable snapshots of retired map events.
+// Keep progress and loot; only retire the former guide's presentations and locks.
+function retireGuide(s){
+ const d=s.worldState, logs=new Set();
+ if(!d)return;
+ const obsolete=id=>typeof id==='string'&&(id.startsWith('story_raven_')||
+   id==='story_awakening_01'||id==='story_moon_gate_closed_01');
+ // A portrait alone does not invalidate an otherwise unchanged story. In particular,
+ // the four lines of the returned-letter scene are still the same after this update.
+ const guide=v=>v?.lines?.some(l=>l.speaker==='乌鸦'||l.text?.includes('乌鸦'));
+ const guideActor=c=>c?.name==='乌鸦'||c?.art?.endsWith('/raven-v1.png');
+ const trimCast=v=>{if(v?.cast?.some(guideActor))v.cast=v.cast.filter(c=>!guideActor(c));};
+ const trimFlow=f=>{for(const e of f?.events||[])trimCast(e);};
+ for(const v of d.presentations||[]){trimCast(v);trimFlow(v.flow);}
+ trimFlow(d.flowPending?.flow);
+ const trimVictory=v=>{trimCast(v?.dialogue);trimFlow(v?.flow);};
+ trimVictory(d.victoryPending);
+ for(const r of Object.values(d.receipts||{}))trimVictory(r.victory);
+ const remember=v=>{for(const l of v?.lines||[])logs.add((l.speaker?l.speaker+'：':'')+l.text);};
+ const staleScene=v=>{if(!v||!obsolete(v.eventId)&&!guide(v))return false;remember(v);return true;};
+ if(d.presentations?.some(staleScene)){
+  const first=d.presentations[0];d.presentations=d.presentations.filter(v=>!staleScene(v));
+  if(d.presentations[0]&&first!==d.presentations[0])applyLineEffects(s,d.presentations[0],d.presentations[0].index||0);
+ }
+ const staleVictory=v=>v&&(obsolete(v.dialogue?.id)||guide(v.dialogue));
+ if(staleVictory(d.victoryPending))delete d.victoryPending;
+ for(const [id,r] of Object.entries(d.receipts||{})){
+  if(obsolete(id))delete d.receipts[id];
+  else if(staleVictory(r.victory))delete r.victory;
+ }
+ if(d.flowPending&&(obsolete(d.flowPending.nextEvent?.id)||d.flowPending.flow?.events?.some(v=>obsolete(v.id))))delete d.flowPending;
+ if(d.equipmentTutorial?.kind==='resonance'||d.equipmentTutorial?.equipmentId==='corridor_weapon')delete d.equipmentTutorial;
+ for(const bag of [d.completedDialogs,d.choiceReceipts,d.lineEffects])for(const id of Object.keys(bag||{}))if(obsolete(id.split(':')[0]))delete bag[id];
+ for(const f of Object.keys(d.flags||{}))if(f.startsWith('raven_')||f==='moon_gate_unsealed')delete d.flags[f];
+ // Keep awakening_read: it is also set by the current handover and validates the save.
+ for(const p of Object.values(s.roomExploration?.rooms||{})){
+  const last=p.last;if(last?.kind==='world-dialogue')trimCast(last);
+  for(const [n,e] of Object.entries(p.events||{}))if(e?.kind==='world-dialogue'){
+   trimCast(e);
+   if(guide(e)){remember(e);p.events[n]={kind:'quiet',status:'done',position:+n};}
+  }
+  if(last?.kind==='world-dialogue'&&guide(last)){remember(last);p.last={kind:'quiet',status:'done',position:last.position??p.position};}
+ }
+ if(s.logs?.length)s.logs=s.logs.filter(line=>!logs.has(line)&&!line.includes('乌鸦'));
+}
+H.loadCheckpoint=s=>{const r=oldLoad(s);if(r.ok){data(s);retireAltar(s);retireGuide(s);reconcile(s);resumeStories(s);}return r;};H.migrate=source=>{const s=oldMigrate(source);data(s);s.explorationAbilities=copy(source.explorationAbilities||{});s.explorationForm=source.explorationForm||'human';if(source.worldState)s.worldState=copy(source.worldState);if(s.checkpoint&&source.checkpoint){s.checkpoint.explorationAbilities=copy(source.checkpoint.explorationAbilities||{});s.checkpoint.explorationForm=source.checkpoint.explorationForm||'human';if(source.checkpoint.worldState)s.checkpoint.worldState=copy(source.checkpoint.worldState);retireAltar(s.checkpoint);retireGuide(s.checkpoint);}retireAltar(s);retireGuide(s);return s;};
+H.dispatch=(s,a)=>{const scene=presentation(s),t=tutorial(s);if(a.type==='loadCheckpoint')return oldDispatch(s,a);if(scene?.capacityBlocked&&a.type==='salvage'){const result=oldDispatch(s,a);if(result.ok)transaction(s,()=>{applyLineEffects(s,presentation(s),presentation(s).index);return ok();});return result;}if(scene||data(s).flowPending)return no(actionLockReason(s));if(t&&(a.type!=='equip'||a.uid!==t.uid||t.step!=='equip'))return no(actionLockReason(s));const result=a.type==='useItem'?useItem(s,a.id):oldDispatch(s,a);if(result.ok&&t&&s.equipment.weapon===t.uid){t.status='done';data(s).flags.equipment_tutorial_complete=true;G.log(s,'已完成装备教学。');}return result;};
 // Supplemental chapters use the same frozen presentation and choice receipts,
  // with no gameplay effects or nested authored event graph.
  function playChapter(s,chapter){
@@ -190,6 +208,6 @@ H.dispatch=(s,a)=>{const scene=presentation(s),t=tutorial(s);if(a.type==='loadCh
   if(!p||actionLockReason(s)||s.battle||s.gameOver||s.lastBattle?.pendingConfirmation)return;
   return present(s,{...chapter,type:'dialogue',cell:p.position,once:true},{},{events:[],equipmentData:{}},null,{zone:chapter.zone,node:s.node});
  }
-G.world={playChapter,movementReason,actionLockReason,rewardWait,resumeRewards,resumeStories,choosePresentation,tutorial,tutorialLine,tutorialAction,beginGame,startEvents,enterCell,presentGenerated,presentation,advancePresentation,room:(z,n)=>compiledWorld?.[z]?.nodes[n],learnAbility,travelReason,rawTravelReason,stepSafetyReason,apply,get:()=>world,grant,data,condition,inspect,unresolved,requiresInvestigation,hasUnopenedChest,gate,legacyGate,visible,doorStatus,reconcile,useItem,items};return G;
+G.world={playChapter,movementReason,actionLockReason,rewardWait,resumeRewards,resumeStories,choosePresentation,tutorial,tutorialAction,beginGame,startEvents,enterCell,presentGenerated,presentation,advancePresentation,room:(z,n)=>compiledWorld?.[z]?.nodes[n],learnAbility,travelReason,rawTravelReason,stepSafetyReason,apply,get:()=>world,grant,data,condition,inspect,unresolved,requiresInvestigation,hasUnopenedChest,gate,legacyGate,visible,doorStatus,reconcile,useItem,items};return G;
 });
 if(typeof module!=='object'&&globalThis.SoulGame)globalThis.installWorldRuntime(globalThis.SoulGame);

@@ -34,13 +34,16 @@ export async function pack(temp,dest){
   return cat[0].toUpperCase()+cat.slice(1)
  }
  const fraction=[
+  // Preserve the facing and its shell together. Reducing either independently
+  // cuts across the inside of the wrist on a bent arm.
+  [/^Open sleeve \||^Vermilion (lining|return) \|/,1,1],
   [/^Face /,.415,.162],[/^Eyelids|^String\.|^Sole\.|^Heel\./,1,1],
   [/^Finger|^Thumb|^Palm|^Binding /,.704,.424],
   [/^Pony|^Temple|^Fringe/,.494,.192],[/^Hairlines|^Combed|^Striations/,.147,.057],
   [/^Loop |^Silk loop|^Top loop|^Side loop|^Headband|^Pendant|^Light band|^Cabochon/,.59,.269],
-  [/^Shoulder|^Stocking|^Leg\./,.742,.344],
-  [/^Crossed wrap/,.283,.117],[/^Swallow pleats|^Batiste/,.67,.346],
-  [/^Limb\.|^Wing\.|^Open sleeve |^Stream\.[RL] /,.738,.33],
+  [/^Shoulder/,.742,.344],[/^Stocking|^Leg\./,.742,.23],
+  [/^Crossed wrap/,.283,.117],[/^Swallow pleats/,.67,.346],[/^Batiste/,.67,.19],[/^Gather /,.327,.118],
+  [/^Limb\.|^Wing\.|^Stream\.[RL] /,.738,.33],
   [/^Lapel|^Eyelets|^Cinch|^Boot seams|^Etching/,.131,.066],[/.*/,.327,.148]
  ]
  const output={}
@@ -228,10 +231,7 @@ export async function pack(temp,dest){
     const location=frames.flatMap(f=>f.pose[j].slice(0,3))
     if(vary(location,3,local[j])||j===1)channel(j,'translation','VEC3',location)
    }
-   if(rig.stride[name]){
-    const [travel,planted]=rig.stride[name]
-    anim.extras={travel,planted,fps:rig.fps}
-   }
+   if(rig.stride[name])anim.extras=rig.stride[name]
    channel(eyelids,'weights','SCALAR',frames.map(f=>f.blink))
    doc.animations.push(anim)
   }

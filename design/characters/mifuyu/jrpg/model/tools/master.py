@@ -591,7 +591,7 @@ def embroidery():
         pleats[abs(v-y)<w/2]=rgb(col)
     # The outer panels are always mapped from the character's right to left.
     sleeve=panel(2,'ivory')
-    branch(sleeve,(.12,.944),(.83,.57),False,.367,.96)
+    branch(sleeve,(.13,.944),(.81,.53),False,.26,1.08)
     trail=panel(3,'rouge')
     branch(trail,(.13,.91),(.87,.658),True,.316)
     trail=panel(4,'rouge')
@@ -956,8 +956,8 @@ def tail():
             slim.append((x+h,y+(7*j-25)*smooth(v,.45,.96),z,a*f,b*.76))
         strand('Pony',slim,'fringe' if j in (2,4,7) else 'chestnut',pony,5,13,True)
     for g in [
-        [(380,121,-37,1.1),(336,150,4,4.1),(284,164,18,2.88),(222,184,21,2.3),
-         (190,223,11,2.2),(183,266,4,1.44),(202,281,-16,.15)],
+        [(380,121,-37,1.1),(336,150,-6,4.1),(284,164,-30,2.88),(222,184,-32,2.3),
+         (190,223,-20,2.2),(183,266,4,1.44),(202,281,-16,.15)],
         [(269,241,5,2.1),(235,286,18,3.9),(199,331,14,3.48),(175,388,4,2.94),
          (187,409,7,2.3),(215,414,7,.33)],
         [(318,157,-60,1),(280,179,-44,3.4),(227,191,-31,2.7),(190,221,-40,2.5),
@@ -1094,31 +1094,19 @@ def flow(name,guide,weight,tile,tone,trim='gold',width=1.5,flip=False,curl=.25):
     # billow changes independently of its edge curves, including at the tip.
     p=[];c=[];uv=[]
     stations=spline(guide,4)
-    split=name=='Open sleeve'
     train=name.startswith(('Stream.','Silk turn.'))
     if train:
         # Keep a row directly below the folded belt. A long chord here can
         # skip the entire overlap, exposing the seam from behind.
         stations=np.vstack((stations[0],lerp(stations[0],stations[1],.49),stations[1:]))
-    n=18 if split else 17
+    n=17
     for i,row in enumerate(stations):
         a,b=row[:3],row[3:6]
         v=i/(len(stations)-1)
-        if split:
-            center,opening=sample([(0,.58,0),(.21,.67,0),(.33,.69,.075),(.385,.656,.256),
-                  (.474,.6,.323),(.55,.457,.223),(.646,.244,0),(1,.387,0)],v)
-            columns=[*np.linspace(0,center-opening,9),*np.linspace(center+opening,1,9)]
-        else:columns=np.linspace(0,1,n)
-        for u in columns:
+        for u in np.linspace(0,1,n):
             x,y,d=lerp(a,b,u)
             h=row[6]*sin(pi*u)
             d+=h*(.81+curl*sin(3.2*pi*u+5*v))
-            if split:
-                d+=17*bell((v-.385)/.094)*bell((u-.385)/.334)
-                d+=11*bell((v-.522)/.17)*bell((u-.884)/.17)
-            if name in {'Open sleeve','Vermilion return'}:
-                x-=smooth(y,521,804)*(8+24*u)
-                if name=='Vermilion return':d+=26*smooth(y,742,931)
             if name in {'Stream.R','Silk turn.R'}:
                 x+=smooth(y,766,958)*(26-20*u)
                 d-=43*smooth(y,765,952)
@@ -1137,36 +1125,131 @@ def flow(name,guide,weight,tile,tone,trim='gold',width=1.5,flip=False,curl=.25):
             p.append((x,y,d))
             value=.64+.32*bell((u-.26-.17*sin(6.5*v))/.31)+.19*bell((u-.84)/.14)
             value*=.8+.19*smooth(v,0,.22)
+            if name=='Vermilion return':
+                value*=1-.42*bell((u-.66+v*.51)/.23)+.33*bell((u-.93+v*.55)/.18)
             c.append(rgb(tone)*value if tile is None else [value]*3)
             uv.append(fabric(tile or 0,1-u if flip else u,v))
     f=grid(len(stations),n,False)
-    if split:
-        f=f[f[:,0]%n!=8]
-        for k in (8,9):
-            lip=p[k::n][6:22]
-            cord('Slit hem',lip,1.53,'ecru',weight,n=6,k=1)
-            cord('Slit edging',[(x,y,d+.93) for x,y,d in lip],.79,'bronze',weight,n=5,k=1)
     piece(name,p,f,c,weight,uv,'Damask' if tile is not None else 'Silk')
     if trim:
         for edge in [p[0::n],p[n-1::n],p[-n:]]:
             cord(name+' welt',edge,width,trim,weight,n=6,k=1)
 def chain(name,t):
     return joint(name+'.1',name+'.2',smooth(t,0,1)) if t<=1 else joint(name+'.2',name+'.3',smooth(t,1,2))
-def silk_weight(x,y,z):
-    if y<517:return joint('Upper.R','Sleeve.1',smooth(y,400,503))
-    return chain('Sleeve',np.interp(y,[517,652,888],[0,1,2]))
-flow('Vermilion return',[
- (338,392,-24,350,393,-29,2),(276,541,-53,326,486,-65,4),
- (181,696,-34,308,591,-37,8),(117,807,-21,281,740,-49,14),
- (65,998,1,244,948,-65,17),(74,1084,12,197,1022,-58,24),
- (112,1142,23,159,1093,-33,12),(118,1170,17,150,1163,8,1)],silk_weight,None,'lacquer',None)
-flow('Open sleeve',[
- (321,417,-27,367,431,-36,4),(288,509,-18,351,474,-26,4),
- (209,630,10,314,551,-12,13),(144,736,28,303,626,6,19),(108,801,51,288,721,19,20),
- (113,851,53,294,855,-17,13),(74,927,46,290,886,-5,7),(52,990,38,179,975,30,14),
- (51,1050,31,93,1110,54,9)],silk_weight,2,'ivory','gold',1.5)
-ribbon('Sleeve slash',[(348,382,13,5,-2,0),(323,451,2,4,-2,1),(307,490,2,4,2,-1),
-     (249,596,27,5,1,1),(194,671,52,4,5,0),(146,762,63,4,1,2)],'ruby',silk_weight,'oxblood',.9,3,5)
+def silk_weight(x,y,z,i=None,j=None):
+    # The wrap is sewn to the upper cuff. Its aperture follows the forearm,
+    # then the hanging bell and the two long returns swing freely below it.
+    if i is None or y>=751:return chain('Sleeve',np.interp(y,[692,851,1046],[0,1,2]))
+    edge=smooth(y,355,406)*smooth(y,549,441)*smooth(z,-32,15)*smooth(x,356,329)
+    bend=smooth(y,420,503)
+    wrap=smooth(y,485,581)
+    rim=1-smooth(min(j,25-j),2,11)
+    free=smooth(i,5+10*rim,14.5+4*rim)
+    hang=smooth(y,692,851)
+    return mix(('Upper.R',(1-edge)*(1-bend)),('Sleeve.Edge',edge),
+               ('Sleeve.Arc',(1-edge)*(bend-wrap)),('Sleeve.Wrap',(1-edge)*wrap*(1-free)),
+               ('Sleeve.1',(1-edge)*wrap*free*(1-hang)),('Sleeve.2',(1-edge)*wrap*free*hang))
+
+def open_sleeve():
+    # Each row runs from one lip around the back of the arm to the other.
+    # Join the lips over the elbow and beneath the palm, leaving a real opening.
+    cross=[
+      [(331,395,51),(298,411,19),(301,397,-13),(322,400,-34),(348,401,-38),(363,403,-31),(371,404,-22)],
+      [(310,448,52),(271,450,12),(280,455,-18),(306,454,-38),(335,455,-37),(357,450,-30),(362,450,-19)],
+      [(270,499,51),(238,498,20),(247,502,-21),(286,500,-39),(321,503,-32),(344,501,-25),(350,490,-14)],
+      [(228,552,60),(196,567,29),(205,564,-17),(267,556,-38),(303,544,-26),(325,538,-23),(328,533,-12)],
+      [(218,605,79),(181,628,25),(188,609,-28),(243,597,-43),(300,575,-15),(315,567,8),(314,580,37)],
+      [(245,619,88),(185,647,43),(177,655,-26),(234,640,-45),(292,616,-19),(316,608,43),(245,619,88)],
+      [(259,635,106),(160,674,45),(151,693,-20),(218,678,-43),(295,646,-18),(310,613,53),(259,635,106)],
+      [(219,656,106),(140,711,53),(134,724,-19),(210,719,-40),(291,698,-12),(303,655,55),(285,656,89)],
+      [(173,698,87),(120,762,58),(121,780,-17),(195,779,-39),(286,760,-19),(298,717,42),(276,702,82)],
+      [(162,754,58),(116,813,60),(115,813,-7),(188,826,-48),(281,803,-24),(294,772,46),(270,755,76)],
+      [(161,801,60),(119,848,64),(110,853,-12),(174,862,-48),(270,844,-23),(292,818,51),(245,808,65)],
+      [(175,862,59),(99,900,66),(94,901,-4),(156,913,-40),(254,875,-17),(292,848,53),(214,867,60)],
+      [(180,936,53),(68,968,56),(70,972,-12),(135,959,-32),(229,908,-21),(292,877,49),(180,936,53)],
+      [(181,969,46),(50,1047,31),(55,1042,-16),(115,999,-38),(200,954,-26),(292,884,49),(181,969,46)]]
+    sections=spline(np.array(cross).reshape(len(cross),-1),2).reshape(-1,7,3)
+    panels=[];color=[];uv=[]
+    for i,row in enumerate(sections):
+        # The continuous back folds away from the glove. Front edges follow
+        # the diagonal cut of the embroidery, not a rectangular UV strip.
+        left,outer,_,_,_,inner,right=row
+        if i in (10,11,12,24,25,26):right[:]=left
+        # Turn the inner edge around the wrist without flaring into the arrows.
+        if i==9:right[:]=[286,603,69]
+        if i==13:
+            left[:]=[240,644,114]
+            right[:]=[273,642,99]
+        points=[]
+        for u in np.linspace(0,1,8)[:-1]:
+            x,y,d=lerp(left,outer,u)
+            h=sin(pi*u)
+            d+=h*(5+2*sin(tau*u+.12*i))*(1+1.1*smooth(i,15,19))
+            y-=h*(11*smooth(i,16,25)+26*bell((i-14)/4))
+            points.append((x,y,d))
+        points.extend(spline(row[1:6],3)[:-1])
+        for u in np.linspace(0,1,7):
+            x,y,d=lerp(inner,right,u)
+            y-=sin(pi*u)*8*smooth(i,16,25)
+            d+=sin(pi*u)*(9-4*sin(tau*u-.15*i))*smooth(i,7,11)
+            points.append((x,y,d))
+        points=[(x-smooth(y,617,761)*smooth(x,208,283)*18,y,d) for x,y,d in points]
+        panels.append(points)
+        for j,(x,y,d) in enumerate(points):
+            front=j<=7 or j>=19
+            shade=.99-.33*bell((j-4.6+1.71*sin(i*.33))/.91)-.26*bell((j-21+1.21*sin(i*.54))/.86)
+            shade-=.19*bell((j-9.5)/1.7)+.22*bell((j-18)/2.2)+.13*bell((j-13-.24*i)/1.5)
+            if front:shade-=.17*(1-smooth(i,5,11))
+            color.append((shade,shade**1.45,shade**1.71))
+            if front:uv.append(fabric(2,(x-61)/134,(y-539)/516))
+            else:uv.append(fabric(2,(x-100)/160,(y-534)/495))
+    panel=np.asarray(panels)
+    # Round the bound edge of the slit across the forearm.
+    for j in range(6):
+        panel[13,j,1]-=2.4*(1-j/6)**2
+        panel[13,-1-j,0]+=2.2*(1-j/6)**2
+    rows,cols=panel.shape[:2]
+    faces=grid(rows,cols,False,True)
+    # Weld both short bridges. The two hem loops remain independent boundaries.
+    remap=np.arange(rows*cols).reshape(rows,cols)
+    for i in (10,11,12,24,25,26):remap[i,-1]=remap[i,0]
+    ids,idx=np.unique(remap.ravel()[faces],return_inverse=True)
+    stitch=[[silk_weight(*point,i,j) for j,point in enumerate(row)] for i,row in enumerate(panel)]
+    piece('Open sleeve',panel.reshape(-1,3)[ids],idx.reshape(-1,4),np.array(color)[ids],
+          [stitch[k//cols][k%cols] for k in ids],np.array(uv)[ids],'Damask')
+    for j in (0,-1):
+        edge=panel[12:25,j]
+        fringe=[row[j] for row in stitch[12:25]]
+        cord('Slit hem',edge,1.44,'ecru',[w for w in fringe for _ in range(6)],n=6,k=1)
+        cord('Slit edging',edge+[0,0,.85],.72,'bronze',[w for w in fringe for _ in range(5)],n=5,k=1)
+    cord('Open sleeve welt',panel[-1],2.25,'gold',silk_weight,n=6,k=1)
+    edge=np.vstack(([(338,378,53),(335,385,53)],panel[:10,0]))
+    seam=[silk_weight(*p,0,0) for p in edge[:2]]+[row[0] for row in stitch[:10]]
+    cord('Sleeve slash',edge,3.9,'cherry',[w for w in seam for _ in range(7)],n=7,k=1)
+    cord('Sleeve slash trim',edge+[0,0,3.7],1.3,'rouge',[w for w in seam for _ in range(5)],n=5,k=1)
+    # Cut the lining to the inside of the same shell. It follows the same
+    # weights over the elbow even when the forearm rolls to reach the nock.
+    back=panel[6:,9:18]
+    lining=back.copy()
+    lining[:,:,0]+=np.linspace(3.,-3.,9)
+    lining[:,:4,1]+=[4.,4.,3.,1.5]
+    lining[:,:,2]+=5
+    color=[];weights=[]
+    for i,row in enumerate(back):
+        for j,point in enumerate(row):
+            u=j/8
+            intensity=.62+.28*bell((u-.34-.08*sin(i*.34))/.35)+.24*bell((u-.92)/.16)
+            color.append(rgb('rouge')*intensity)
+            weights.append(stitch[6+i][9+j])
+    piece('Vermilion lining',lining,grid(len(back),9,False),color,weights)
+    flow('Vermilion return',[
+      (132,935,2,209,910,5,9),(136,989,7,220,975,4,16),
+      (114,1074,-17,187,1056,-15,17),(116,1136,-12,147,1111,3,9),
+      (124,1174,4,127,1167,6,1)],silk_weight,None,'rouge',None)
+    ribbon('Vermilion return',[(85,1015,9,24,-11,-5),(79,1055,13,26,-19,-15),
+      (86,1095,-3,9,-11,-10),(94,1110,-8,.3,0,1)],'lacquer',silk_weight,'gold',1.5,3,6,2)
+
+open_sleeve()
 
 CAT='obi'
 BONE='Spine'
@@ -1302,8 +1385,8 @@ def leg(side):
     foot='Foot.'+key
     def weight(x,y,z):
         if y<915:return femur
-        if y<1210:return joint(femur,tibia,smooth(y,956,1059))
-        return joint(tibia,foot,smooth(y,1310,1395))
+        if y<1210:return joint(femur,tibia,smooth(y,969,1075))
+        return joint(tibia,foot,smooth(y,1353,1429))
     # The front knee is set inward a little; the calf travels back into the heel.
     rows=[
         (641,430,553,1,49,66),(678,430,551,-2,57,70),(712,431,551,1,58,69),
@@ -1671,9 +1754,10 @@ S.frame_set(1)
 guide=bpy.data.texts.new('READ ME · 弓手')
 guide.use_fake_user=True
 guide.write('月蚀迷城　/　JRPG 弓手　　Blender 5.2　·　30 fps\n'
-            '01–02　定姿　　　11–131　待机　　　141–173　行走\n'
-            '181–203　奔跑　　　211–301　致意　　　311–581　取箭至归筒\n'
+            '01–02　定姿　　　11–131　待机　　　141–169　行走\n'
+            '181–201　奔跑　　　211–301　致意　　　311–581　取箭至归筒\n'
             '骨架 Archer 的四组骨骼分别控制躯干、四肢、发饰衣摆和弓箭。\n'
+            '行走与奔跑从银绫 Walk / Run 转移。右袖开口随 Sleeve.Edge、Arc、Wrap，垂摆为 Sleeve.1–3。\n'
             '动作在时间轴标记处切换。眼睑另有 Blink 形态键。\n'
             'Paint 为点颜色，Pattern 为图案 UV。贴图已内嵌。\n')
 C.view_layer.update()

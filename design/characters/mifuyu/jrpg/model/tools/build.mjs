@@ -25,7 +25,12 @@ try{
     fs.mkdirSync(path.dirname(dir),{recursive:true})
     fs.mkdirSync(dir)
   }
-  if(['--draft','--author'].includes(mode))blender('--python','tools/master.py','--',dir,mode==='--draft'?views:'')
+  if(['--draft','--author'].includes(mode)){
+    const {yinling}=await import('./gait.mjs')
+    env.ARCHER_GAIT=path.join(temp,'yinling.json')
+    fs.writeFileSync(env.ARCHER_GAIT,JSON.stringify(await yinling()))
+    blender('--python','tools/master.py','--',dir,mode==='--draft'?views:'')
+  }
   const main=path.join(['--export','--plates'].includes(mode)?here:dir,'Archer.blend')
   if(mode==='--plates'){
     // Shot fields: name, yaw, x, y, depth, vertical span, resolution, frame, samples.
@@ -51,8 +56,13 @@ try{
       'draw,0,571,596,14,1892,1024,1416,431,7',
       'ready,33,587,280,20,712,977,793,431,7',
       'return,-33,450,380,0,796,792,901,527,5',
-      'stride,-64,484,765,0,1660,791,1096,141,5',
-      'sprint,48,492,768,0,1670,874,1110,198,5',
+      'stride,-52,490,753,0,1778,950,1080,150,6',
+      'sprint,-58,482,747,-35,1788,1296,1096,183,6',
+      'sfront,0,211.5,738,42,908,576,1236,1,9',
+      'sthree,-32,222,719,43,910,618,1158,1,8',
+      'sside,-83,249,697,0,900,644,1150,1,7',
+      'pickup,-16,177,711,123,1030,830,982,345,7',
+      'drawn,0,220,397,135,905,860,960,431,7',
       'greet,0,490,717,0,1721,805,1165,256,5'
     ].join(' '))
     run(process.execPath,['tools/plates.mjs',dir])
@@ -67,7 +77,8 @@ try{
     const {pack}=await import('./pack.mjs')
     await pack(temp,dir)
     run(process.execPath,['tools/pages.mjs',dir])
-    run(process.execPath,['tools/verify.mjs',dir])
+    run(process.execPath,['tools/verify.mjs',dir,temp])
+    blender('--python','tools/sleeve.py','--',dir,temp)
   }
   console.log('OUTPUT',dir)
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

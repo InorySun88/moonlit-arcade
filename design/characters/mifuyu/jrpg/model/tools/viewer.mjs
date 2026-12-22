@@ -3,6 +3,7 @@ import {WebGLRenderer,Scene,OrthographicCamera,Vector3,AnimationMixer,LoopOnce,
   Mesh,MeshBasicMaterial,PlaneGeometry,CanvasTexture,GridHelper,DoubleSide} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {prepare,advance,offset} from './transition.mjs'
 
 const id=s=>document.getElementById(s)
 const buttons=name=>document.querySelectorAll('[data-'+name+']')
@@ -19,7 +20,8 @@ function toggle(name,fn){
 const presets={
  body:[490,765,0,1618,997],
  face:[485,181,20,389,454],
- hand:[828,583,178,346,330]
+ hand:[828,583,178,346,330],
+ sleeve:[208,738,42,996,740]
 }
 async function start(){
  const {field,budget}=DATA,canvas=id('canvas'),aside=document.querySelector('aside')
@@ -34,15 +36,17 @@ async function start(){
  controls.maxZoom=4.5
  controls.rotateSpeed=.61
  controls.autoRotateSpeed=1.74
- let view='body',angle=field?-35:0,shown,active,clip,phase=0,playing=false,speed=1,progress=0
+ const initialAngle=field?-1.32*180/Math.PI:0
+ let view='body',angle=initialAngle,shown,active,clip,phase=0,playing=false,speed=1,shift,distance=0
  let unhair=false,wire=false,dirty=true,both=false
  const models={},target=new Vector3(),anchor=new Vector3()
  const initial=field?'Walk':'Lineup'
  function framing(){
+  if(view==='sleeve'&&(clip?.travel||active==='Draw'))return [208,738,42,1070,1160]
   if(view!=='body')return presets[view]
   if(active==='Draw')return [596,614,0,1940,1515]
   if(active==='Greet')return [490,716,0,1710,1110]
-  if(active==='Run'||active==='Walk')return [490,765,0,field?1740:1618,1410]
+  if(clip?.travel)return [490,717,0,1778,2090]
   return presets.body
  }
  controls.addEventListener('change',()=>{
@@ -96,7 +100,8 @@ async function start(){
   anchor.copy(target)
   controls.target.copy(target)
   const a=angle*Math.PI/180
-  camera.position.set(4*Math.sin(a),field?.68:0,4*Math.cos(a)).add(target)
+  const pitch=field?(clip.travel ? .064 : .168):0
+  camera.position.set(Math.sin(a),Math.tan(pitch),Math.cos(a)).multiplyScalar(4).add(target)
   camera.zoom=1
   controls.update()
   mark('view',view);mark('angle',angle)
@@ -130,7 +135,12 @@ async function start(){
    if(m.isBone)bones[m.name]=m
   })
   scene.add(model);model.visible=false
-  models[tier]={model,clips,mixer:new AnimationMixer(model),bones,tier}
+  const settle=prepare(model,bones,clips.get('Walk').clip,clips.get('Run').clip)
+  const focus={}
+  for(const [key,bone] of Object.entries({face:bones.Head,hand:bones.HandL,sleeve:bones.Sleeve2})){
+   focus[key]={bone,rest:bone.getWorldPosition(new Vector3())}
+  }
+  models[tier]={model,clips,mixer:new AnimationMixer(model),tier,settle,focus}
  }
  function style(){
   for(const item of Object.values(models))item.model.traverse(m=>{
@@ -144,13 +154,29 @@ async function start(){
   id('play').textContent=playing?'暂停':'播放'
   id('play').disabled=id('scrub').disabled=active==='Lineup'
  }
- function change(name,resume=name!=='Lineup',pos=0){
-  active=name;phase=pos;progress=pos
-  clip=shown.clips.get(name)
+ function change(name,resume=name!=='Lineup',pos=0,blend=false){
+  const next=shown.clips.get(name)
+  if(blend&&playing&&clip?.travel&&next.travel&&name!==active){
+   const weight=Number(active==='Run')
+   shift??={weight,velocity:0,lag:Array(4).fill(weight)}
+   pos=(phase+1+(weight-Number(name==='Run'))*offset)%1
+  }else{
+   shift=null
+   distance=pos*(next.travel||0)
+  }
+  active=name;phase=pos;clip=next
   for(const m of Object.values(models)){
    m.mixer.stopAllAction()
-   m.action=m.mixer.clipAction(m.clips.get(name).clip).setLoop(LoopOnce,1).play()
-   m.action.clampWhenFinished=true
+   const start=key=>{
+    const action=m.mixer.clipAction(m.clips.get(key).clip).reset().setEffectiveWeight(1).setLoop(LoopOnce,1).play()
+    action.clampWhenFinished=action.paused=true
+    return action
+   }
+   m.action=start(name)
+   if(shift){
+    m.walk=start('Walk')
+    m.run=start('Run')
+   }
   }
   mark('clip',name);play(resume)
   id('meter').textContent=both?'近景与轻量同步':field&&clip.travel?(clip.travel/clip.clip.duration).toFixed(2)+' m/s　·　'+Math.round(120/clip.clip.duration)+' 步/分':
@@ -170,24 +196,40 @@ async function start(){
   resize()
  }
  function render(dt=0){
+  const run=Number(active==='Run')
   if(playing){
-   progress+=dt*speed/clip.clip.duration
-   phase=progress%1
+   const elapsed=dt*speed
+   const increment=shift?advance(shift,run,elapsed):elapsed/clip.clip.duration
+   phase=(phase+increment)%1
+   if(clip.travel){
+    const length=key=>shown.clips.get(key).travel
+    distance+=increment*(shift?length('Walk')+(length('Run')-length('Walk'))*shift.weight:clip.travel)
+   }
+   if(shift&&Math.abs(shift.weight-run)<.00035&&Math.abs(shift.lag.at(-1)-run)<.0006){
+    const travelled=distance
+    change(active,true,phase)
+    distance=travelled
+   }
   }
   for(const m of Object.values(models))if(m===shown||both){
-   m.action.paused=false
-   m.mixer.setTime(phase*clip.clip.duration)
+   if(shift){
+    const t=(phase+run*offset)%1
+    m.walk.time=t*m.walk.getClip().duration
+    m.run.time=((t+1-offset)%1)*m.run.getClip().duration
+    m.walk.setEffectiveWeight(1-shift.weight)
+    m.run.setEffectiveWeight(shift.weight)
+    m.mixer.update(0)
+    m.settle(shift,m.walk.time,m.run.time)
+   }else{
+    m.action.time=phase*clip.clip.duration
+    m.mixer.update(0)
+   }
   }
-  if(grid){
-   // Whole grid cells per stride keep the ground continuous when the loop repeats.
-   const cell=clip.travel?clip.travel/(active==='Walk'?4:7):.25
-   grid.scale.setScalar(cell/.25)
-   grid.position.z=-(phase*(clip.travel||0)%cell)
-  }
+  if(grid)grid.position.z=-(distance%.25)
+
   if(view!=='body'){
-   const hand=view==='hand'
-   const moved=shown.bones[hand?'HandL':'Head'].getWorldPosition(new Vector3())
-   moved.sub(hand?new Vector3(309/900,925/900,143/900):new Vector3(0,1297/900,8/900)).add(anchor)
+   const focus=shown.focus[view]
+   const moved=focus.bone.getWorldPosition(new Vector3()).sub(focus.rest).add(anchor)
    camera.position.add(moved.clone().sub(controls.target))
    controls.target.copy(moved)
   }
@@ -216,7 +258,12 @@ async function start(){
  function chooseAngle(a){stopSpin();angle=Number(a);aim()}
  select('tier',switchModel)
  select('angle',chooseAngle)
- select('clip',name=>{const fit=['Draw','Greet'].some(c=>c===name||c===active);change(name);if(fit)aim();else resize()})
+ select('clip',name=>{
+  const fit=Boolean(clip.travel)!==Boolean(shown.clips.get(name).travel)||
+     ['Draw','Greet'].some(c=>c===name||c===active)
+  change(name,name!=='Lineup',0,true)
+  if(fit)aim();else resize()
+ })
  select('view',key=>{view=key;chooseAngle(0)})
  toggle('compare',checked=>{
   document.body.classList.toggle('solo',!checked)
@@ -229,11 +276,15 @@ async function start(){
  id('reset').onclick=()=>{
   for(const name of ['hair','wire','spin'])if(id(name).getAttribute('aria-pressed')==='true')id(name).click()
   if(!field){document.body.classList.toggle('solo',innerHeight>innerWidth);switchModel('portrait')}
-  view='body';speed=1;id('rate').textContent='1×';change(initial,field);chooseAngle(field?-35:0)
+  view='body';speed=1;id('rate').textContent='1×';change(initial,field);chooseAngle(initialAngle)
  }
  id('play').onclick=()=>play(!playing)
  id('rate').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;id('rate').textContent=speed+'×'}
- id('scrub').oninput=e=>{play(false);phase=progress=Number(e.target.value);render()}
+ id('scrub').oninput=e=>{
+  if(shift)change(active,false,Number(e.target.value))
+  else{play(false);phase=Number(e.target.value);distance=phase*(clip.travel||0)}
+  render()
+ }
  controls.addEventListener('start',()=>{stopSpin();mark('angle',null)})
  canvas.addEventListener('keydown',e=>{
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){

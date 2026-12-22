@@ -105,7 +105,11 @@ def draw(t,j,rot):
         fold=curve_at(u,14,31)
         pose['Curl.'+str(i)]=rot((1.25-.14*i)*fold,0,-.089*fold)
         pose['End.'+str(i)]=rot((1.46-.12*i)*fold)
-    pose['Sleeve.1']=qa.inverted()@rot(.24*reach_in,-.064*turn,-.125*reach_in)
+    pose['Sleeve.1']=(qa@pose['Forearm.R']).inverted()@rot(.37*reach_in-.74*turn,.04*turn,-.33*reach_in-.23*turn)
+    gather=curve_at(u,7,19)*(1-curve_at(u,53,71))
+    travel['Sleeve.Edge']=Vector((-.004,.006,-.032))*curve_at(u,39,49)*(1-curve_at(u,54,63))
+    travel['Sleeve.Wrap']=(j['Forearm.R']-j['Hand.R'])*(.317*gather+.094*load)
+    travel['Pony.1']+=reverse@Vector((-.016,0,-.072))*curve_at(u,33,45)*(1-curve_at(u,61,73)+.52*trail)
     pose['Sleeve.2']=rot(.12*turn,0,-.03*reach_in)
     pose['Sleeve.3']=rot(.09*grip*sin(u*.14))
     return pose,travel,0.

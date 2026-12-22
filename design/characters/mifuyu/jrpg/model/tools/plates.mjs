@@ -18,7 +18,10 @@ async function plate(file,heading,w,h,cols,items){
  for(const [i,[key,label]] of items.entries()){
   const col=i%cols,row=Math.floor(i/cols),left=col*(w+gap),top=bar+row*(h+caption+gap)
   let input
-  if(key==='art'){
+  if(key==='sleeve-art'){
+   input=await sharp(path.join(import.meta.dirname,'../../front.png')).extract({left:0,top:284,width:423,height:908})
+    .resize(w,h,{fit:'contain',background:'#fff'}).png().toBuffer()
+  }else if(key==='art'){
    // Align the source origin and scale without normalising individual heights.
    const s=h/1600
    const art=await sharp(path.join(import.meta.dirname,'../../front.png')).resize({height:Math.round(1536*s)}).png().toBuffer()
@@ -44,7 +47,10 @@ await plate('Structure','头部与肩颈　·　全身母版共 '+record.quads.t
   ['bald','去发正面'],['neck','去发右侧'],['neckback','去发背面'],['ear','去发左侧']])
 if(fs.existsSync(path.join(dir,'greet.png'))){
  await plate('Actions','动作检视',610,780,4,[['pick','取箭　·　345'],['nocking','搭弦　·　392'],['ready','满引　·　431'],['return','缓放后归筒　·　527'],
-  ['stride','行走　·　141'],['sprint','奔跑　·　198'],['draw','引弓全身　·　431'],['greet','致意　·　256']])
+  ['stride','行走　·　150'],['sprint','奔跑　·　183'],['draw','引弓全身　·　431'],['greet','致意　·　256']])
+ await plate('Sleeve','右袖开口与红衬',644,992,3,
+  [['sleeve-art','正面设定局部'],['sfront','正交正面'],['sthree','右前 32°'],
+   ['sside','右侧 83°'],['pickup','取箭　·　345'],['drawn','满引　·　431']])
  await plate('Details','服饰与握持',788,862,3,[['smile','闭眼与发饰'],['torso','肩颈与交领'],['grip','握柄与护腕']])
 }
 console.log('OUTPUT',dest)

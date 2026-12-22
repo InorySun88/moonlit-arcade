@@ -33,6 +33,8 @@
     "bow/pendant",
     "bow/waist",
     "bow/cuffs",
+    "shell/lining",
+    "sleeve/wrist",
     "sleeve/glove",
     "sleeve/hair",
     "sleeve/train",
@@ -41,6 +43,9 @@
     "sleeve/face",
     "sleeve/waist",
     "sleeve/bow",
+    "sleeve/body",
+    "sleeve/arrow",
+    "sleeve/belt",
     "case/glove",
     "case/pendant",
     "case/waist",
@@ -61,6 +66,7 @@
     "glove/cuffs",
     "glove/pendant"
   ],
+  "self": "Open sleeve",
   "clips": {
     "Lineup": {
       "frames": 2,
@@ -71,11 +77,11 @@
       "intersections": {}
     },
     "Walk": {
-      "frames": 33,
+      "frames": 57,
       "intersections": {}
     },
     "Run": {
-      "frames": 23,
+      "frames": 41,
       "intersections": {}
     },
     "Greet": {
@@ -84,6 +90,36 @@
     },
     "Draw": {
       "frames": 271,
+      "intersections": {}
+    }
+  },
+  "sleevePairs": [
+    "shell/lining",
+    "shell/arm",
+    "shell/hand",
+    "shell/hair",
+    "shell/chest",
+    "shell/quiver",
+    "lining/arm",
+    "lining/hand",
+    "lining/hair",
+    "lining/chest",
+    "lining/quiver",
+    "trim/arm",
+    "trim/hand",
+    "trim/hair",
+    "trim/chest",
+    "trim/quiver"
+  ],
+  "exports": {
+    "portrait": {
+      "sha256": "aa8362987a99539d80671239e383d16113b00c4c2ce0965750be95852ad507c1",
+      "samples": 2767,
+      "intersections": {}
+    },
+    "field": {
+      "sha256": "2d9339dff005afcd028a768cb33ebef2f0def899cd78d17e2e63f67a97d7a3ca",
+      "samples": 2767,
       "intersections": {}
     }
   }

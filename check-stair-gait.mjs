@@ -18,18 +18,32 @@ const hero=playableYinling(asset,()=>new Promise(()=>{})),p=hero.root.position,V
 const bones={},names=['pelvis','right foot','left foot'],dt=1/60
 hero.root.getObjectByName('Yinling playable model').children[0].traverse(o=>{if(o.isBone)bones[o.userData.name||o.name]=o})
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
-const reach=(h,x,z)=>Math.abs(h)<Math.max(.8,1.25*Math.hypot(x,z))?h*100:0
+const reach=(h,x,z,tread)=>tread==='raw'||Math.abs(h)<Math.max(.8,1.25*Math.hypot(x,z))?h*100:0
 // Contact points of the approved boot in the ankle's frame.
 const sole=[[-.017,.11],[.06,.108],[.11,.107],[.165,.1065],[.218,.106]].map(([z,y])=>V().set(0,-y,z))
 let time=0
 function sample(floor){
   hero.root.updateMatrixWorld(true)
   const r={};for(const n of names)r[n]=bones[n].getWorldPosition(V())
+  // Judge the place, never the depth. However deep a sole sinks into a tread, it counts.
   r.low=['right foot','left foot'].map(n=>Math.min(...sole.map(s=>{
-    const q=s.clone().applyMatrix4(bones[n].matrixWorld),gap=q.y-floor(q.x,q.z)
-    return gap<-.4?0:gap // the raised deck beside a stairwell is a wall, not a tread
+    const q=s.clone().applyMatrix4(bones[n].matrixWorld)
+    const face=walled(floor,q);r.wall=Math.max(r.wall||0,face)
+    return face?Infinity:q.y-floor(q.x,q.z)
   })))
+  r.sunk=Math.max(0,...r.low.map(h=>-h))
   return r
+}
+// Between her and the sole the floor jumps by more than a riser (16 cm): a wall or the
+// edge of a raised deck, which her body cannot cross either. Returns how far past it q is.
+function walled(floor,q){
+  const far=Math.hypot(q.x-p.x,q.z-p.z),n=Math.ceil(far/.01)
+  for(let i=1,last=floor(p.x,p.z);i<=n;i++){
+    const h=floor(p.x+(q.x-p.x)*i/n,p.z+(q.z-p.z)*i/n)
+    if(Math.abs(h-last)>.25)return far*(1-(i-1)/n)
+    last=h
+  }
+  return 0
 }
 const jolt=(a,b,c)=>100*Math.abs(c.pelvis.y-2*b.pelvis.y+a.pelvis.y)
 
@@ -40,7 +54,7 @@ for(const tread of [.157,.196,.226,.234,.271])for(const speed of [1.69,4.15])for
   const ramp=z=>clamp(z/L,0,1)*H,top=(x,z)=>z<=0?0:z>=L?H:Math.min(n,Math.ceil(z/tread-1e-9))*.16
   let z=dir>0?-2.2:L+2.2,v=0,steps=0,sum=0,count=0,landed=0
   const rows=[]
-  const ground=(x,d,tr=true)=>{const a=z+dir*d*.01;return reach((tr?top(0,a):ramp(a))-ramp(z),x*.01,d*.01)}
+  const ground=(x,d,tr=true)=>{const a=z+dir*d*.01;return reach((tr?top(0,a):ramp(a))-ramp(z),x*.01,d*.01,tr)}
   hero.root.rotation.y=dir>0?0:Math.PI;p.set(0,ramp(z),z);hero.pose(time+=5,1,0,0,0,0,ground,0)
   while(z>-2.2-1e-6&&z<L+2.2+1e-6){
     v+=(speed-v)*(1-Math.exp(-13*dt));z+=dir*v*dt;p.set(0,ramp(z),z)
@@ -52,8 +66,9 @@ for(const tread of [.157,.196,.226,.234,.271])for(const speed of [1.69,4.15])for
     assert(j<(speed>2?6.4:2.6),label+': body jolt '+j.toFixed(1)+' cm')
     // A planted boot bears on its tread. A sprint also has an airborne beat.
     const low=Math.min(...rows[k].low)
+    assert(rows[k].sunk<(speed>2?.08:.02),label+': boot '+(100*rows[k].sunk).toFixed(1)+' cm into the tread')
     if(speed<2)assert(low<.045,label+': both boots off the stone '+low.toFixed(3))
-    if(low<.02)landed++
+    if(Math.abs(low)<.02)landed++
     for(const f of names.slice(1)){
       const d=100*rows[k][f].distanceTo(rows[k-1][f])
       assert(d<(speed>2?31:22),label+': boot jumped '+d.toFixed(1)+' cm')
@@ -69,7 +84,7 @@ for(const tread of [.157,.196,.226,.234,.271])for(const speed of [1.69,4.15])for
 // Drive the real walk() with a player's stops, corners and reversals.
 const entry=JSON.parse(await readFile(new URL('./dist/area.json',import.meta.url),'utf8'))
 const maps=[buildMap(entry),buildMap({region:1,rooms,doors}),...[4,8,12].map(id=>cellarFloor({...regions[id],floors:[]}))]
-let seed=7,rests=0,frames=0
+let seed=7,rests=0,frames=0,deepest=0,sunken=0,across=0,past=0
 const random=()=>(seed=seed*16807%2147483647)/2147483647
 for(const map of maps)for(let run=0;run<9;run++){
   const s=map.steps[Math.floor(random()*map.steps.length)],k=.2+.6*random(),h=s.h-(s.h-s.base)*k
@@ -79,7 +94,7 @@ for(const map of maps)for(let run=0;run<9;run++){
   const velocity=V(),goal=V()
   const ground=(x,z,tread=true)=>{
     const c=Math.cos(heading),q=Math.sin(heading),dx=(x*c+z*q)*.01,dz=(z*c-x*q)*.01
-    return reach(map.floor(p.x+dx,p.z+dz,tread,p.y)-p.y,dx,dz)
+    return reach(map.floor(p.x+dx,p.z+dz,tread,p.y)-p.y,dx,dz,tread)
   }
   hero.root.rotation.y=heading;hero.pose(time+=5,1,0,0,0,0,ground,0)
   for(let i=0;i<350;i++){
@@ -99,12 +114,19 @@ for(const map of maps)for(let run=0;run<9;run++){
     assert(names.every(n=>Number.isFinite(now[n].y)),'finite pose')
     if(i>8){
       for(const f of names.slice(1))assert(now[f].distanceTo(last[f])<.31,'boot jumped on a turn')
+      // Sharp corners and reversals still clip a nosing for a moment.
+      deepest=Math.max(deepest,now.sunk);if(now.sunk>.03)sunken++
+      across=Math.max(across,now.wall);if(now.wall>.02)past++
       assert(jolt(before,last,now)<10,'body jolt on a turn '+jolt(before,last,now).toFixed(1))
     }
     before=last;last=now
     still=speed<.01?still+1:0
-    if(still===60){rests++;assert(now.low.every(h=>h>-.02&&h<.012),'boots off the tread at rest '+now.low)}
+    if(still===60){rests++;assert(now.low.every(h=>h===Infinity||h>-.02&&h<.012)&&now.low.some(Number.isFinite),'boots off the tread at rest '+now.low)}
   }
 }
 assert(rests>=10,rests+' stops tested')
+assert(deepest<.15,'boot '+(100*deepest).toFixed(1)+' cm into a tread on a turn')
+assert(sunken<frames*.02,'boots inside the treads in '+(100*sunken/frames).toFixed(1)+'% of frames')
+assert(across<.2&&past<frames*.002,'a boot '+(100*across).toFixed(1)+' cm through a wall, '+past+' frames in all')
+console.log(`Turns: boots at most ${(100*deepest).toFixed(1)} cm into a tread, over 3 cm in ${(100*sunken/frames).toFixed(1)}% of frames, past a wall in ${past}.`)
 console.log(`Stairs: ${flights} straight flights and ${frames} frames of stops, corners and reversals. Boots meet their treads, the body rides level, travel is untouched.`)

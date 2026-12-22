@@ -13,6 +13,9 @@ const crest=up=>.5+(up>0?-.08:-.05)*up
 // Where the outsole may bear: heel, waist, ball and toe, ahead of the ankle and to its sides.
 const soleAt=[[-4.6,3.1],[-4.6,-3.1],[6,4.2],[6,-4.2],[16.5,4.7],[16.5,-4.7],[23.4,1],[23.4,-1]]
 
+// A jump in the floor of more than a riser is a wall. The sole's outline is tested against it.
+const wall=25,outline=[[-4.6,0],[16.5,4.7],[16.5,-4.7],[25,0]]
+
 export function stairGait(){
   const feet=[-1,1].map(s=>({s,swinging:false,x:0,y:0,z:0,yaw:0,edge:21.73,land:0,touch:0,late:0,
     from:{x:0,y:0,z:0,pitch:0,yaw:0},to:null,goal:null,arc:0,p:0,p0:0,p1:1,clock:-1,time:0,up:0,rise:0,
@@ -164,6 +167,29 @@ export function stairGait(){
       const most=25+1.15*abs(look.steep)*Math.hypot(u,v)
       return Y+clamp(h,-most,most)
     }
+    // Her body cannot cross a wall or the edge of a deck, so neither may a boot. This needs
+    // the raw height: past her reach, ground() reads as her own level.
+    const raw=(x,z)=>{const u=x-X,v=z-Z;return ground(u*k-v*s,u*s+v*k,'raw')}
+    const crosses=(x,z)=>{
+      const n=Math.ceil(Math.hypot(x-X,z-Z)/6)
+      for(let i=1,last=raw(X,Z);i<=n;i++){
+        const h=raw(lerp(X,x,i/n),lerp(Z,z,i/n))
+        if(abs(h-last)>wall)return true
+        last=h
+      }
+      return false
+    }
+    const walled=(x,z,yaw)=>outline.some(([d,w])=>crosses(x+d*sin(yaw)+w*cos(yaw),z+d*cos(yaw)-w*sin(yaw)))
+    // Shorten the step until the whole sole stays on her side.
+    const place=(x,z,yaw,up,range)=>{
+      for(let m=1;m>-.01;m-=.1){
+        const a=lerp(X,x,m),b=lerp(Z,z,m)
+        if(walled(a,b,yaw))continue
+        const plan=choose(at,a,b,yaw,up,m<1?min(range,9):range)
+        if(!walled(plan.x,plan.z,yaw))return plan
+      }
+      return choose(at,x,z,yaw,up,range)
+    }
     // A stride spans whole treads. Broad treads take two at a walk and three at a run.
     const want=lerp(lerp(27,53,pace),80,run),spacing=abs(look.steep)>.05?riser/abs(look.steep):0
     let step=lerp(79.2*max(.3,pace),104,run)
@@ -218,13 +244,13 @@ export function stairGait(){
         const leg=limbs[f.s<0?0:1],hx=f.s*9.33+c.stand*.72,hz=c.stand*10.63*f.s+.41-3*max(0,-climb)
         const x=X+hx*k+hz*s,z=Z+hz*k-hx*s,yaw=heading+f.s*(.164+.056*c.stand*f.s)
         if(warp){
-          f.to=f.goal=choose(at,x,z,yaw,climb,15);f.touch=0;f.up=climb;settle(f,at,false)
+          f.to=f.goal=place(x,z,yaw,climb,15);f.touch=0;f.up=climb;settle(f,at,false)
           continue
         }
         if(f.swinging)f.home={x,z,yaw}
-        else if(feet.every(o=>!o.swinging)&&(Math.hypot(f.x-x,f.z-z)>17||abs(wrap(f.yaw-yaw))>.42)){
-          const plan=choose(at,x,z,yaw,climb,15)
-          if(Math.hypot(f.x-plan.x,f.z-plan.z)>7||abs(wrap(f.yaw-yaw))>.42){
+        else if(feet.every(o=>!o.swinging)&&(Math.hypot(f.x-x,f.z-z)>17||abs(wrap(f.yaw-yaw))>.42||walled(f.x,f.z,f.yaw))){
+          const plan=place(x,z,yaw,climb,15)
+          if(Math.hypot(f.x-plan.x,f.z-plan.z)>7||walled(f.x,f.z,f.yaw)||abs(wrap(f.yaw-yaw))>.42){
             depart(f,0);f.clock=0;f.time=.3;f.home={x,z,yaw}
           }
         }
@@ -255,10 +281,10 @@ export function stairGait(){
       if(!f.to||u<.8&&Math.hypot(x-f.askX,z-f.askZ)>4||abs(wrap(yaw-f.to.yaw))>.12&&u<.8){
         // Judge the flight where the boot lands: the hips may still be on the landing.
         if(!f.to)f.up=clamp((at(x+34*s,z+34*k)-at(x-18*s,z-18*k))/26,-1,1)
-        const plan=choose(at,x,z,yaw,f.up,timed?15:clamp(spacing*.62||0,9,17))
+        const plan=place(x,z,yaw,f.up,timed?15:clamp(spacing*.62||0,9,17))
         const old=f.to&&weigh(at,f.to.x,f.to.z,sin(yaw),cos(yaw),f.up)
         const off=f.to?Math.hypot(f.to.x-x,f.to.z-z):0
-        if(!f.to||old.fault+off>plan.total+9||abs(wrap(yaw-f.to.yaw))>.12)f.goal=plan
+        if(!f.to||walled(f.goal.x,f.goal.z,yaw)||old.fault+off>plan.total+9||abs(wrap(yaw-f.to.yaw))>.12)f.goal=plan
         f.askX=x;f.askZ=z
         if(!f.to){
           f.to={...f.goal}

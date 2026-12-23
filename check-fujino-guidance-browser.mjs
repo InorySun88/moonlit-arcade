@@ -114,7 +114,40 @@ async function checkGateScene(browser,url,{mode,key,atGate}){
     assert.deepEqual(errors,[])
   }finally{await ctx.close()}
 }
-export async function checkBrowser(cases){
+// Real pre-pursuit #168 saves, entered from the title as a returning player.
+// Opening the gate supplement is optional; going directly to Juzo must still work.
+async function checkLegacyGateTitle(browser,url,{mode,key},slots){
+  for(const stage of ['gate','post']){
+    const ctx=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+    try{
+      const p=await ctx.newPage(),errors=[]
+      p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+      await p.goto(url+'/moon.svg');await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,slots[stage]])
+      await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready',{timeout:150000})
+      const q=p.locator('#quality');await q.evaluate(e=>{e.value='0';e.dispatchEvent(new Event('input'))})
+      assert.match(await p.locator('#play').innerText(),/继续冒险|Continue/)
+      await p.locator('#play').click();await p.locator('#journey [data-act=interact]').first().click()
+      const story=p.locator('#awakening[open][data-shot='+stage+']')
+      await story.waitFor()
+      const lines=[],voices=[]
+      while(await story.count()){
+        lines.push(await story.locator('.storyText p').textContent());voices.push(await story.locator('.who strong').textContent())
+        assert(lines.length<=12);await story.locator('.advance').click()
+      }
+      if(stage==='gate'){
+        assert.equal(lines.length,12);assert.deepEqual(voices.slice(0,3),Array(3).fill('不明身份'));assert.match(lines[2],/宗介/)
+        assert(!lines.some(l=>/一起推|踩我剑上/.test(l)));assert(voices.includes('朱里'))
+        assert(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state.roomExploration.heardGatePursuit,key))
+      }else{
+        assert.equal(lines.length,3);assert.match(lines[0],/从里面闩住了/);assert(!lines.some(l=>/宗介|大喊|打听/.test(l)))
+        await p.waitForSelector('body.riding')
+      }
+      assert.deepEqual(errors,[])
+    }finally{await ctx.close()}
+  }
+  console.log('Chromium title Continue: real old gate supplement and direct Field Post neutral return passed.')
+}
+export async function checkBrowser(cases,oldSaves){
   const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('./dist',import.meta.url))
   const mime={'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'}
   const server=createServer((req,res)=>{
@@ -129,6 +162,9 @@ export async function checkBrowser(cases){
   try{
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,
       args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle='+(process.platform==='darwin'?'metal':'swiftshader'),'--disable-dev-shm-usage']})
+    if(process.argv.includes('--legacy-post-browser')){
+      const c=cases.find(c=>c.mode==='all-cards');await checkLegacyGateTitle(browser,url,c,oldSaves[c.mode]);return
+    }
     if(process.argv.includes('--gate-browser')){
       for(const c of cases)await checkGateScene(browser,url,c)
       return

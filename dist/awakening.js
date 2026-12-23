@@ -1,7 +1,7 @@
 import {catalog,flowBlade} from './rpg.js'
 import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget,knowsJuzo} from './outer-wall-plan.js'
-import {fieldPostMeeting,gatePursuit,gateRecognition,returnToPost} from './field-post-story.js'
+import {fieldPostMeeting,gatePursuit,gateShouts,gateRecognition,returnToPost} from './field-post-story.js'
 import {showFriendship} from './friendship-dialog.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
@@ -166,8 +166,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
         ['yinling','军营里有个大叔，贴着墙数锤声。他说墙那边是王家工坊。','There was a man in the barracks counting hammer blows through the wall. He said the Royal Workshop was on the other side.'],
         ['fujino','贴着墙自言自语的？那准是重藏。走，回旧军邮站找他。','Talking to himself with his ear to the wall? That’ll be Juzo. Come on, back to the Field Post.']
       ],
-      // A player who skipped companionship never had the paired introduction.
-      // Keep the neutral approach for that legacy solo route.
+      // Neutral handoff for a solo journey or a legacy gate visit without the pursuit.
       breach:[
         ['yinling','大叔，外城门从里面闩住了。你知道怎么进工坊吗？','Sir, the outer gate is barred. Do you know a way into the workshop?'],
         ['juzo','进工坊？这儿就有道门。当年还是我带人砌上的。','The workshop? There’s a door right here. I led the detail that bricked it up.'],
@@ -185,10 +184,14 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     const repeat=scene==='listen'&&flags.met_juzo_with_fujino
     let pages=existing
     if(gate){
-      const recognition=flags.met_juzo_with_fujino?gateRecognition:knowsJuzo(trip.state)?existing.slice(1):[]
-      pages=[existing[0],...gatePursuit,...recognition]
+      const catchUp=trip.state.roomExploration.gateTalk
+      const recognition=flags.met_juzo_with_fujino?gateRecognition:!catchUp&&knowsJuzo(trip.state)?existing.slice(1):[]
+      pages=catchUp?[...gateShouts,...recognition]:[existing[0],...gatePursuit,...recognition]
     }else if(scene==='breach'&&(meeting||flags.met_juzo_with_fujino)){
-      pages=meeting?[...fieldPostMeeting,...returnToPost]:returnToPost
+      // An old save might have met Juzo and finished the gate before the shout existed.
+      // If the player came straight back, the old route can still get them into the city.
+      const handoff=trip.state.roomExploration.heardGatePursuit?returnToPost:existing
+      pages=meeting?[...fieldPostMeeting,...handoff]:handoff
     }else if(meeting)pages=fieldPostMeeting
     else if(repeat)pages=[existing[trip.map.curtain.winch.open?0:1]]
     const played=new Set()

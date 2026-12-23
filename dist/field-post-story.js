@@ -41,14 +41,18 @@ export const fieldPostMeeting=[
 
 // Even on a gate-first visit the party hears Sosuke's name. Only characters
 // who have met Juzo can recognise why the name matters.
+export const gateShouts=[
+  ["unknown","可恶！ 站住！！！","Damn it! Stop right there!","pursuit"],
+  ["unknown","站住！！！","Stop!"],
+  ["unknown","可恶！！宗介这家伙！！！","Damn that Sosuke!"]
+]
+
 export const gatePursuit=[
   ["fujino","城门，果然还是关着啊。","The gate’s still shut. Just as I thought."],
   ["fujino","要不你踩我剑上，我把你扔进去？","How about you stand on my sword and I toss you over?"],
   ["fujino","哈哈哈哈哈哈哈！","Hahahahaha!"],
   ["fujino","开个玩笑，看来得想想别的办法了……","Kidding. Looks like we’ll need another way in…"],
-  ["unknown","可恶！ 站住！！！","Damn it! Stop right there!","pursuit"],
-  ["unknown","站住！！！","Stop!"],
-  ["unknown","可恶！！宗介这家伙！！！","Damn that Sosuke!"]
+  ...gateShouts
 ]
 
 export const gateRecognition=[

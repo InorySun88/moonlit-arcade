@@ -863,7 +863,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const phase=s.roomExploration.fieldPostPhase
     if(wall.breach.open)return location===wall.breach.trigger&&phase==='after'?'after':undefined
     if(location===wall.breach.trigger)return phase==='volley'?'volley':s.roomExploration.gateTalk?'breach':'listen'
-    if(location===wall.outer.back&&wall.winch.open&&!s.roomExploration.gateTalk&&clearedBoss(location))return 'gate'
+    // Older gateTalk saves completed a different dialogue. Offer the missing pursuit
+    // at the gate itself, unless the return conversation already started the volley.
+    if(location===wall.outer.back&&wall.winch.open&&!phase&&!s.roomExploration.heardGatePursuit&&clearedBoss(location))return 'gate'
   }
   function finishBarracks(scene){
     if(scene==='listen'){
@@ -884,8 +886,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     const latch=scene==='gate'&&here==='gate',impact=scene==='breach'&&(here==='volley'||here==='breach')
     if(!latch&&!impact)return false
-    if(scene==='gate')s.roomExploration.gateTalk=true
-    else{
+    if(scene==='gate'){
+      s.roomExploration.gateTalk=true
+      s.roomExploration.heardGatePursuit=true
+    }else{
       if(here==='volley')s.roomExploration.fieldPostPhase='after'
       operateWall(wall,wall.breach)
       ;(s.roomExploration.wallDoors??={})[wall.breach.key]=true

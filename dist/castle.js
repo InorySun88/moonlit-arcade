@@ -965,5 +965,30 @@ export function buildCastle(scene,layout,kit,lights){
       if(layout.keep)U.tapers.value[i]=nearest[i]?.taper?1:0
     })
   }
-  return {update,flames,beamSites,stages}
+  // The first district shares an instance prefix across colour, mirror and
+  // terrain shadow. Omit a whole batch only when *each* active instance's
+  // padded world bound misses the sun camera. A single possible hit keeps it.
+  if(region!==0)return {update,flames,beamSites,stages,renderMasonrySun:null}
+  const sunFrustum=new T.Frustum(),sunMatrix=new T.Matrix4(),hidden=[]
+  function renderMasonrySun(camera,draw){
+    sunFrustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    try{
+      for(const {g,obj} of batches){
+        if(!obj.visible||!obj.layers.test(camera.layers))continue
+        if(!g.boundingBox)g.computeBoundingBox()
+        let i=0
+        for(;i<obj.count;i++){
+          obj.getMatrixAt(i,sunMatrix)
+          sunMatrix.premultiply(obj.matrixWorld)
+          if(sunFrustum.intersectsBox(placementBounds(bounds,g.boundingBox,sunMatrix).expandByScalar(.025)))break
+        }
+        if(i===obj.count){hidden.push(obj);obj.visible=false}
+      }
+      return draw()
+    }finally{
+      for(const obj of hidden)obj.visible=true
+      hidden.length=0
+    }
+  }
+  return {update,flames,beamSites,stages,renderMasonrySun}
 }

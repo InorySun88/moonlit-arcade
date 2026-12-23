@@ -95,6 +95,34 @@ for(const o of visible){
   assert(o.count>0&&o.count<=o.instanceMatrix.count)
   for(const a of [o.instanceMatrix,o.instanceColor])assert.equal(a.updateRanges[0].count,o.count*a.itemSize)
 }
+// The shared instance prefix is unchanged outside the terrain sun pass. Test
+// its light camera, not the player camera; check the world boxes independently.
+{
+  const sun=new T.OrthographicCamera(-13,13,13,-13,.1,74)
+  sun.layers.set(1)
+  sun.position.set(start.x+12,start.h+28,start.z+14)
+  sun.lookAt(start.x,start.h+1,start.z);sun.updateMatrixWorld()
+  const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse))
+  const box=new T.Box3(),matrix=new T.Matrix4(),before=batches.map(o=>[o.visible,o.count,o.layers.mask,o.instanceMatrix.version])
+  let tested=0,omitted=0,draws=0
+  const result=castle.renderMasonrySun(sun,()=>{
+    draws++
+    for(const o of visible){
+      if(!sun.layers.test(o.layers)){assert(o.visible);continue}
+      for(let i=0;i<o.count;i++){
+        o.getMatrixAt(i,matrix);matrix.premultiply(o.matrixWorld)
+        box.copy(o.geometry.boundingBox).applyMatrix4(matrix).expandByScalar(.02)
+        if(frustum.intersectsBox(box)){assert(o.visible,'sun clipped a possible caster');tested++;break}
+      }
+      if(!o.visible)omitted++
+    }
+    return 'rendered'
+  })
+  assert.equal(result,'rendered');assert.equal(draws,1)
+  assert(tested>0&&omitted>0,'sun pass must keep and omit real candidate batches')
+  assert.throws(()=>castle.renderMasonrySun(sun,()=>{throw Error('probe restore')}),/probe restore/)
+  assert.deepEqual(batches.map(o=>[o.visible,o.count,o.layers.mask,o.instanceMatrix.version]),before)
+}
 castle.update(new T.Vector3(5000,1,5000))
 assert(batches.every(o=>!o.visible&&!o.count),'distant geometry still submitted')
 const tex=Object.fromEntries(portraitMaps.map(key=>[key.split('-').at(-1),new T.Texture()]))

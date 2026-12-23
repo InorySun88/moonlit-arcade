@@ -568,7 +568,7 @@ export function atmosphere(scene,map,world,U){
 
 // Render the mirrored scene only for the landing under the camera. The last pass
 // grades in linear space, with a depth-aware circle of confusion for portraits.
-export function pipeline(renderer,scene,camera,lights){
+export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   // Sun, wet floor and colour all use the same pose and district transforms.
   scene.matrixWorldAutoUpdate=false
   const {U,sky}=lights,halfFloat=renderer.extensions.has('EXT_color_buffer_float')
@@ -685,6 +685,7 @@ export function pipeline(renderer,scene,camera,lights){
   quad.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
   sun.layers.set(1)
   reflected.layers.set(2)
+  const drawSun=()=>renderer.render(scene,sun)
   const lastLight=V(-1000,0,0)
   const direction=V(),target=V(),res=new T.Vector2()
   let quality=1
@@ -728,7 +729,7 @@ export function pipeline(renderer,scene,camera,lights){
       U.lightMatrix.value.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
       scene.overrideMaterial=depth
       renderer.setRenderTarget(shadow)
-      renderer.render(scene,sun)
+      if(renderMasonrySun)renderMasonrySun(sun,drawSun);else drawSun()
       scene.overrideMaterial=null
     }
     U.depthMap.value=shadow.depthTexture

@@ -143,7 +143,8 @@ async function boot(){
     camera.updateProjectionMatrix()
     map.baseBlocks??=map.blocks.length
     map.blocks.length=map.baseBlocks
-    // Release the detached district's placement graph before the next build.
+    // Both callbacks close over the departing district's placement graph.
+    world.renderMasonrySun=null
     world.update=()=>{}
     Object.assign(world,buildCastle(layer,map,kit,lights))
     atmosphere(layer,map,world,U)
@@ -209,7 +210,8 @@ async function boot(){
   const nearby=new T.PointLight(0xffad63,0,5,2)
   scene.add(nearby)
   scene.add(ambient,key,rim,fill,lamp,key.target,rim.target,fill.target)
-  const pipeline3d=pipeline(renderer,scene,camera,lights)
+  const pipeline3d=pipeline(renderer,scene,camera,lights,(sun,draw)=>
+    world.renderMasonrySun?world.renderMasonrySun(sun,draw):draw())
   load.value=81
   const audio=ambience($('bgm'))
   const musicBox=$('musicBox'),music=bindMusicBox(txt,storage)

@@ -1,11 +1,12 @@
 import {catalog,flowBlade} from './rpg.js'
 import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget,knowsJuzo} from './outer-wall-plan.js'
-import {fieldPostMeeting,shutGate} from './field-post-story.js'
+import {fieldPostMeeting,gatePursuit,gateShouts,gateRecognition,returnToPost} from './field-post-story.js'
 import {showFriendship} from './friendship-dialog.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
+const barracksVoices={juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari']}
 const icon=id=>'<svg><use href="#'+id+'"/></svg>'
 const number=n=>String(n).padStart(2,'0')
 
@@ -135,12 +136,15 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     }else{
       picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)
       if(chapter)picture('.yinling','yinling')
+      // The existing approved Akari front view is fetched only on her line.
+      if(shot==='gate'&&voice==='akari')picture('.gateGuest','akari')
     }
     q('.sceneName small').textContent=shot==='post'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
-    q('.who strong').textContent=voice==='juzo'?txt('Juzo','重藏'):voice==='prayer'?txt('Hint','提示'):voice==='join'?txt('Party','队伍'):txt(altarVoices[voice][1],altarVoices[voice][0])
+    const names=barracksVoices[voice]||altarVoices[voice]
+    q('.who strong').textContent=voice==='prayer'?txt('Hint','提示'):voice==='join'?txt('Party','队伍'):txt(names[1],names[0])
     q('.who span').textContent=notice
     q('.storyText p').textContent=line
     q('.storyCount').textContent=count
@@ -151,6 +155,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     next.focus({preventScroll:true})
   }
   function barracks(scene){
+    if(scene==='volley')return endBarracks('volley')
     const existing={
       listen:[
         ['juzo','……一、二、三。嘿，里头的铁锤一落，这块砖就往外蹦。王家工坊还没停炉哪。','…One, two, three. Hah! Every time that hammer falls, this brick jumps. Still firing the forge in the Royal Workshop, then.'],
@@ -161,6 +166,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
         ['yinling','军营里有个大叔，贴着墙数锤声。他说墙那边是王家工坊。','There was a man in the barracks counting hammer blows through the wall. He said the Royal Workshop was on the other side.'],
         ['fujino','贴着墙自言自语的？那准是重藏。走，回旧军邮站找他。','Talking to himself with his ear to the wall? That’ll be Juzo. Come on, back to the Field Post.']
       ],
+      // Neutral handoff for a solo journey or a legacy gate visit without the pursuit.
       breach:[
         ['yinling','大叔，外城门从里面闩住了。你知道怎么进工坊吗？','Sir, the outer gate is barred. Do you know a way into the workshop?'],
         ['juzo','进工坊？这儿就有道门。当年还是我带人砌上的。','The workshop? There’s a door right here. I led the detail that bricked it up.'],
@@ -176,12 +182,27 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     // a gate-first route. Meet him on the return trip instead.
     const meeting=flags.fujino_companion&&!flags.met_juzo_with_fujino&&(scene==='listen'||scene==='breach')
     const repeat=scene==='listen'&&flags.met_juzo_with_fujino
-    const pages=meeting?(scene==='listen'?fieldPostMeeting:[...fieldPostMeeting,...existing]):
-      repeat?[existing[trip.map.curtain.winch.open?0:1]]:gate&&flags.met_juzo_with_fujino?[existing[0],...shutGate]:
-      gate&&!knowsJuzo(trip.state)?[existing[0]]:existing
+    let pages=existing
+    if(gate){
+      const catchUp=trip.state.roomExploration.gateTalk
+      const recognition=flags.met_juzo_with_fujino?gateRecognition:!catchUp&&knowsJuzo(trip.state)?existing.slice(1):[]
+      pages=catchUp?[...gateShouts,...recognition]:[existing[0],...gatePursuit,...recognition]
+    }else if(scene==='breach'&&(meeting||flags.met_juzo_with_fujino)){
+      // An old save might have met Juzo and finished the gate before the shout existed.
+      // If the player came straight back, the old route can still get them into the city.
+      const handoff=trip.state.roomExploration.heardGatePursuit?returnToPost:existing
+      pages=meeting?[...fieldPostMeeting,...handoff]:handoff
+    }else if(meeting)pages=fieldPostMeeting
+    else if(repeat)pages=[existing[trip.map.curtain.winch.open?0:1]]
+    const played=new Set()
     const joinsAt=meeting?fieldPostMeeting.findIndex(([voice])=>voice==='fujino'):-1
     function page(i){
       const [voice,zh,en,cue]=pages[i],last=i===pages.length-1
+      dialog.toggleAttribute('data-gate-sigh',gate&&cue==='sigh')
+      if(gate&&cue&&!played.has(cue)){
+        played.add(cue)
+        effect(cue==='pursuit'?'gatePursuit':'gateSigh')
+      }
       dialog.toggleAttribute('data-post-party',joinsAt>=0&&i>=joinsAt&&i<fieldPostMeeting.length)
       dialog.toggleAttribute('data-post-scan',cue==='appraise')
       dialog.toggleAttribute('data-wide',scene!=='listen'||i>0)

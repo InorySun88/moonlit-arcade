@@ -5,6 +5,7 @@ import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
 import {juzo} from './juzo.js'
+import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
@@ -919,9 +920,7 @@ async function boot(){
     if(staged){
       walkSpeed=0
       if(volley?.offscreen){
-        const line=volley.t<2?txt('Juzo winds the ballista','重藏拉紧弩弦'):
-          !volley.flight?txt('Juzo takes aim at the crack','重藏瞄准墙缝'):
-          !map.curtain.breach.open?txt('Bolt away!','弩炮发射！'):txt('The north wall gives way','北墙崩塌')
+        const line=volleyCaption(volley,map.curtain.breach.open,txt)
         if($('ballistaCue').textContent!==line)caption('ballistaCue',line)
       }
       gunner.frame(camera,volley,story.hasAttribute('data-wide'),postParty)
@@ -1097,7 +1096,8 @@ async function boot(){
     }
     function endBarracks(scene){
       if(scene==='gate')trip.finishBarracks('gate')
-      if(scene==='breach'&&trip.barracksTalk==='breach'){
+      if(scene==='after')trip.finishBarracks('after')
+      if(!ride&&(scene==='breach'&&trip.finishBarracks('volley')||scene==='volley'&&trip.barracksTalk==='volley')){
         leaveLookout()
         portrait=false;entrance=null
         body.classList.add('riding')

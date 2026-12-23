@@ -859,9 +859,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return need.length?'还需'+need.join('、'):''
   }
   function barracksTalk(){
-    if(!ready||map!==entry||blocked||receipt||s.battle||s.gameOver||wall.breach.open)return
-    if(location===wall.breach.trigger)return s.roomExploration.gateTalk?'breach':'listen'
-    if(location===wall.outer.back&&wall.winch.open&&!s.roomExploration.gateTalk&&clearedBoss(location))return 'gate'
+    if(!ready||map!==entry||blocked||receipt||s.battle||s.gameOver)return
+    const phase=s.roomExploration.fieldPostPhase
+    if(wall.breach.open)return location===wall.breach.trigger&&phase==='after'?'after':undefined
+    if(location===wall.breach.trigger)return phase==='volley'?'volley':s.roomExploration.gateTalk?'breach':'listen'
+    // Older gateTalk saves completed a different dialogue. Offer the missing pursuit
+    // at the gate itself, unless the return conversation already started the volley.
+    if(location===wall.outer.back&&wall.winch.open&&!phase&&!s.roomExploration.heardGatePursuit&&clearedBoss(location))return 'gate'
   }
   function finishBarracks(scene){
     if(scene==='listen'){
@@ -871,9 +875,22 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       flags[key]=true
       save();return true
     }
-    if((scene!=='gate'&&scene!=='breach')||scene!==barracksTalk())return false
-    if(scene==='gate')s.roomExploration.gateTalk=true
-    else{
+    const here=barracksTalk()
+    // Completing the handoff saves only the next scene, not the broken wall.
+    // An interrupted shot can now resume; the passage still opens on impact.
+    if(scene==='volley'&&here==='breach'){
+      s.roomExploration.fieldPostPhase='volley';save();return true
+    }
+    if(scene==='after'&&here==='after'){
+      delete s.roomExploration.fieldPostPhase;save();return true
+    }
+    const latch=scene==='gate'&&here==='gate',impact=scene==='breach'&&(here==='volley'||here==='breach')
+    if(!latch&&!impact)return false
+    if(scene==='gate'){
+      s.roomExploration.gateTalk=true
+      s.roomExploration.heardGatePursuit=true
+    }else{
+      if(here==='volley')s.roomExploration.fieldPostPhase='after'
       operateWall(wall,wall.breach)
       ;(s.roomExploration.wallDoors??={})[wall.breach.key]=true
     }
@@ -888,6 +905,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(pending)return armed||lessonPost()&&pending.worldEventId===openingEnemy?'':'迎战'
     const talk=barracksTalk()
     if(talk==='gate')return '与藤乃交谈 · 外城门'
+    if(talk==='volley')return '看重藏开路'
+    if(talk==='after')return '与重藏交谈'
     if(talk)return !knowsJuzo(s)?'与墙边的人交谈':talk==='breach'?'告诉重藏城门的事':'听重藏自言自语'
     if(location&&clearedBoss(location)&&(!location.zone.champion||location===location.zone.bossTile)){
       if(location!==location.zone.bossTile)return ''

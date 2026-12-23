@@ -3,7 +3,7 @@ import * as T from '../../../../../dist/vendor/three.js'
 import {createYinling} from '../../../../../dist/yinling.js'
 import {createDuel} from '../../../../../dist/duel.js'
 import {sample,steps} from '../../../../../dist/kata.js'
-import {materialsOf} from './model.js'
+import {materialsOf,tailFire} from './model.js'
 import assert from 'node:assert/strict'
 import {trials} from './rules.mjs'
 
@@ -29,7 +29,7 @@ export function put(actor,a){
 }
 function readActor(root){
  const joints=[]
- root.traverse(o=>{if(o.isGroup||o===root)joints.push(o)})
+ root.traverse(o=>{if((o.isGroup||o===root)&&!tailFire(o))joints.push(o)})
  const head=root.getObjectByName('face').children.find(o=>o.geometry?.attributes.position.count===17018)
  return {root,joints,uniforms:materialsOf(head.material)}
 }

@@ -33,21 +33,29 @@ PASS full game desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, sl
 Loaded ScarletMoon 52
 Verified exact return to idle across all model panels
 Offline desktop and landscape passed [] []
+
+以上为初稿日志，演武与倒地回归未在本次重跑。以下为动作更新后的重跑结果。
+9b5a8f409c02975ef3bd366725533b4c6d3f6c88
+ScarletMoon.glb 52 actions ['Kata_aspect_0_19', 'Kata_aspect_0_18', 'Kata_aspect_0_16', 'Kata_aspect_0_15', 'Kata_aspect_0_14'] 52 tracks 117 joints 306888 tris 6 images
+ScarletMoon-Field.glb 52 actions ['Kata_aspect_0_19', 'Kata_aspect_0_18', 'Kata_aspect_0_16', 'Kata_aspect_0_15', 'Kata_aspect_0_14'] 52 tracks 117 joints 127350 tris 6 images
+Rebuild identical
+Loaded ScarletMoon 52
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
 Video Display 96 96
 Video Idle 72 168
 Video Walk 112 280
 Video Run 120 400
 Video Walk 112 512
 Video Invitation 409 921
-Video burst_ultimate 125 1046
-Video Kata_aspect_0_13 206 1252
-Video Display 72 1324
-Rendered 1324 60 fps frames
-stream,h264,1280,720,60/1,22.066667,1324,
+Video burst_ultimate 287 1208
+Video Kata_aspect_0_13 206 1414
+Video Display 72 1486
+Rendered 1486 60 fps frames
+Verified 绯月 52 clips 4251 frames 6148 interpolated poses 30 triggers 86 beats
 a7d5f2f1db7725d6c98e4972876ed305cb2d9e9c71f6019a6ba30d571f8852bb  Head.blend
-10d2cda366c9d01ab7578479d896f16c5f4e28170f885195459f1955ead2cd98  ScarletMoon.blend
-c6a20132f8d066cb1e6e4e74498e42d99595761ffa6d835d85e888e3fa34ea4b  ScarletMoon-Field.glb
-e7f023e7f019e3c10c30c3031a878bcd473c6c7715436da4003f80a08cb1f071  ScarletMoon.glb
-e38a936ad0b89b53a4c6ef03aa76e303c67efcebb528b3d2798122d183ec0bc3  viewer.html
-70834830d1a5b7e4078ff3a9645172cafeb1958daf47d53559702ee3fa584555  review/motion.mp4
-Verified 绯月 52 clips 4118 frames 5929 interpolated poses 30 triggers 86 beats
+c636e88251e9b4e67bc3423d12060e514f6f349afd54d0fba1cf17b743514c30  ScarletMoon.blend
+321cc10c54f69433f592c12923fde4181d1ca50a62aad62bbf609bc13e184fba  ScarletMoon-Field.glb
+227088e5136dbb686c100756998be68577aa73009e29adf5d83051ab431e8b23  ScarletMoon.glb
+f629858596c92b6c6b07ad5eacb576c523def89bf3b72b291bc9469c8037c58a  viewer.html
+1e50368590a32df9093724d453bd9bcdb895d245a906df3ba833dca04e47d0d1  review/motion.mp4

@@ -139,6 +139,8 @@ function reach(l,offset){
   arm(l,target,q,pole)
   orient(sleeve,h)
 }
+// The game's own fox choreography runs until her armour breaks.
+const danced=d=>d.form==='enemy'&&!/^phase_[23]$/.test(d.name)
 function guard(d,t){
   const wave=(a,k,h,e)=>fade(t,a,k)*fade(t,e,h)
   const fan=ori(b.Fan)
@@ -191,9 +193,8 @@ function guard(d,t){
     reach(legs[1],V(.068*w,.074*w,-.112*w))
     reach(legs[0],V(0,-.035*w,.092*w));orient(b.Fan,fan)
     fold(1-.79*w)
-  }else{
-    fold(1)
-  }
+  }else if(danced(d))fold(.09+.91*b.Fan.userData.open)
+  else fold(1)
 }
 function landing(t){
   const fall=fade(t,.128,.784)*(1-fade(t,1.26,2.011))
@@ -248,7 +249,7 @@ function drive(d,i,t){
   }
   if(d.form==='study')showcase(t)
   if(d.name==='Recover')landing(t)
-  if(['enemy','soul','contract'].includes(d.form)&&d.beats.length){
+  if(['enemy','soul','contract'].includes(d.form)&&d.beats.length&&!danced(d)){
     let glow=0
     for(const t0 of d.beats)glow=Math.max(glow,fade(t,t0-.326,t0-.041)*fade(t,t0+.24,t0+.025))
     if(glow>0){
@@ -320,8 +321,10 @@ for(const d of library(process.argv.includes('--quick'))){
  const poses=new Float32Array(10*order.length*n)
  const cap=[]
  const morphs=keepers.map(p=>[p.name,Object.keys(p.shapes),new Float32Array(n*Object.keys(p.shapes).length)])
+ const rise=danced(d)&&cloth.ease(d.clock.map((t,i)=>(drive(d,i,t),cloth.lift())),clock)
  for(const [i,t] of d.clock.entries()){
    drive(d,i,t)
+   if(rise)cloth.raise(rise[i])
    cap.push(cloth.frame(d.form==='study'))
    for(const [k,j] of order.entries()){
      const base=(i*bones.length+k)*10

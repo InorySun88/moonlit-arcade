@@ -1,14 +1,14 @@
 {
   "source": {
     "kata.js": "b90ec002f592f4880269c989460ff20153fd407dff905a54401f5009e2bb0982",
-    "duel.js": "0b6b16393d1ea4fbdd72dafc80cb229a7506b3119cc78a365237350c8376e8c2",
-    "yinling.js": "be7d95ba46737a7b3fba26204c61cbf0ed1b27054158f83d8ad9a8387c4b4070",
-    "yinling-model.js": "10c83348a6586d82fc4e2cdfbc92481bb9ead40c60b0f793133cd4429c199f4f",
+    "duel.js": "59cb5eb59e48e7780ef3c96b19e29dcd0e73bcd0a05ef568134f7732f894796b",
+    "yinling.js": "9b3264aaa5a39d2cd4361ea5ced8d8cb30f1d5b178567d92de05c6de32e1d978",
+    "yinling-model.js": "f533f896627376901155d1c8674155a1d7b8133f289abd4de4b3747bec2421e5",
     "strikes.js": "f25683633063cd613e8d0b6ab7466634fc633fc63387dbe98b188374d588542c",
-    "foes.js": "71f42ab4c2bcbbbf9e4f57a4acb538962cbee78b80ed1c8754494e632cf50753",
-    "footwork.js": "2fb4169ec0e1a2ef0b8d30bbdf1315df078b299f20c2d62f5e72d22949f15e84",
+    "foes.js": "f3b44f747e5af0cc0fe29762aff77694fbe40e8e403bacd6dda97c7f98881219",
+    "footwork.js": "95a012b71839b2f51ed0a597464623302aa14a09178f4eb60bca73739f4ff6ae",
     "magic.js": "b665e1b0454ec93dffaac77dbca0ca373e5fefad5de10dc53006c177dfb29bb1",
-    "fox.js": "7c21b16ac7adc226a01270b94570478ad5db94b6a0a8e0c840447b0d9a7ab5f6",
+    "fox.js": "f1314f87e60b2512562106fcc44110d5f07e3fb32414eaf4d18ddaaba06b399f",
     "face.js": "aa3d0187f78d3cb41a5258f23aad385c0d78d7a95176d413fda1b6487a395e29",
     "YinlingField": "7e737c09294f9b910f202bded22e4fa0a565108c130f4b629e55cf620aea2819",
     "art": "89d548107ac971191885ec97dcd29996dcc236140058ce10349149e073f2e9fe"
@@ -108,7 +108,7 @@
       1005
     ]
   },
-  "frames": 4118,
+  "frames": 4251,
   "bones": 117,
   "scale": 1.032661543265094,
   "identicalKeys": true,
@@ -164,14 +164,14 @@
       "title": "狐火连袭",
       "form": "enemy",
       "linked": false,
-      "seconds": 1.244,
+      "seconds": 1.39328,
       "beats": [
-        0.522,
-        0.728
+        0.58464,
+        0.8153600000000001
       ],
       "contacts": [
-        0.522,
-        0.728
+        0.58464,
+        0.8153600000000001
       ],
       "keys": 0
     },
@@ -180,12 +180,12 @@
       "title": "狐火追魂",
       "form": "enemy",
       "linked": false,
-      "seconds": 1.038,
+      "seconds": 1.12104,
       "beats": [
-        0.522
+        0.56376
       ],
       "contacts": [
-        0.522
+        0.56376
       ],
       "keys": 0
     },
@@ -194,12 +194,12 @@
       "title": "狐火印",
       "form": "enemy",
       "linked": false,
-      "seconds": 1.038,
+      "seconds": 1.20408,
       "beats": [
-        0.522
+        0.60552
       ],
       "contacts": [
-        0.522
+        0.60552
       ],
       "keys": 0
     },
@@ -208,12 +208,12 @@
       "title": "绯月·九尾焚天",
       "form": "enemy",
       "linked": false,
-      "seconds": 1.038,
+      "seconds": 2.3874,
       "beats": [
-        0.522
+        1.2006
       ],
       "contacts": [
-        0.522
+        1.2006
       ],
       "keys": 0
     },
@@ -222,12 +222,12 @@
       "title": "狐火·初现",
       "form": "enemy",
       "linked": false,
-      "seconds": 1.038,
+      "seconds": 1.5051,
       "beats": [
-        0.522
+        0.7569
       ],
       "contacts": [
-        0.522
+        0.7569
       ],
       "keys": 0
     },
@@ -641,7 +641,7 @@
   "triggers": 30,
   "hits": 48,
   "totalBeats": 86,
-  "interpolatedSamples": 5929,
+  "interpolatedSamples": 6148,
   "clips": [
     {
       "name": "Idle",
@@ -1184,7 +1184,20 @@
     },
     {
       "name": "minor_guard",
-      "boneChanges": {},
+      "boneChanges": {
+        "Tail_4": {
+          "mm": 0,
+          "deg": 5.7296
+        },
+        "Tail_4_Curl": {
+          "mm": 0,
+          "deg": 1.026
+        },
+        "Tail_4_Tip": {
+          "mm": 0,
+          "deg": 1.1349
+        }
+      },
       "supportKeys": 0,
       "title": "狐火结界",
       "form": "enemy",
@@ -1193,59 +1206,96 @@
       "air": 0,
       "slide": [],
       "extrema": {
-        "minSoleMm": 0,
+        "minSoleMm": -0.0001,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
         "originalMm": 0.0001,
-        "originalDeg": 0,
+        "originalDeg": 5.7296,
         "tipErrorMm": 0.0001,
         "minHemMm": 7.9999,
-        "minSilkMm": 651.0258,
-        "minPlumeMm": 110.3516,
-        "minFanGroundMm": 866.2932,
-        "minOpeningDeg": 51.1542,
-        "minFanMm": 10.5369,
-        "minFanSilkMm": 19.9976,
+        "minSilkMm": 518.9332,
+        "minPlumeMm": 39.8341,
+        "minFanGroundMm": 1014.9166,
+        "minOpeningDeg": 140.9476,
+        "minFanMm": 14.8106,
+        "minFanSilkMm": 45.9419,
         "minFanHairMm": 74,
         "minFanTrainMm": 74,
         "minFanPlumeMm": 74,
-        "minHubMm": 22.9643,
+        "minHubMm": 23.1822,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 5.0576,
-        "leftWristStepDeg": 3.5292
+        "rightWristStepDeg": 16.6278,
+        "leftWristStepDeg": 16.9652
       },
       "frameOf": {
-        "minSoleMm": 20,
+        "minSoleMm": 49,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
         "originalMm": 0,
-        "originalDeg": 3,
-        "tipErrorMm": 38,
-        "minHemMm": 20,
-        "minSilkMm": 62.28,
-        "minPlumeMm": 14,
-        "minFanGroundMm": 36,
-        "minOpeningDeg": 21,
-        "minFanMm": 22,
-        "minFanSilkMm": 38,
+        "originalDeg": 25,
+        "tipErrorMm": 22,
+        "minHemMm": 49,
+        "minSilkMm": 40,
+        "minPlumeMm": 23,
+        "minFanGroundMm": 42,
+        "minOpeningDeg": 0,
+        "minFanMm": 62,
+        "minFanSilkMm": 8,
         "minFanHairMm": 0,
         "minFanTrainMm": 0,
         "minFanPlumeMm": 0,
-        "minHubMm": 49,
+        "minHubMm": 0,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 7,
-        "leftWristStepDeg": 27
+        "rightWristStepDeg": 5,
+        "leftWristStepDeg": 5
       }
     },
     {
       "name": "minor_combo",
-      "boneChanges": {},
+      "boneChanges": {
+        "Tail_-1": {
+          "mm": 0,
+          "deg": 31.5127
+        },
+        "Tail_-1_Curl": {
+          "mm": 0,
+          "deg": 5.6548
+        },
+        "Tail_-1_Tip": {
+          "mm": 0.0001,
+          "deg": 6.2549
+        },
+        "Tail_-4": {
+          "mm": 0,
+          "deg": 5.7296
+        },
+        "Tail_-4_Curl": {
+          "mm": 0,
+          "deg": 1.0256
+        },
+        "Tail_-4_Tip": {
+          "mm": 0,
+          "deg": 1.1345
+        },
+        "Tail_4": {
+          "mm": 0,
+          "deg": 20.0535
+        },
+        "Tail_4_Curl": {
+          "mm": 0,
+          "deg": 3.6015
+        },
+        "Tail_4_Tip": {
+          "mm": 0,
+          "deg": 3.9836
+        }
+      },
       "supportKeys": 0,
       "title": "狐火连袭",
       "form": "enemy",
-      "frames": 78,
+      "frames": 87,
       "hits": 2,
       "air": 0,
       "slide": [],
@@ -1254,279 +1304,374 @@
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
         "originalMm": 0.0001,
-        "originalDeg": 0,
-        "tipErrorMm": 0.0001,
+        "originalDeg": 31.5127,
+        "tipErrorMm": 0.0002,
         "minHemMm": 7.9999,
-        "minSilkMm": 644.9251,
-        "minPlumeMm": 110.3516,
-        "minFanGroundMm": 859.619,
-        "minOpeningDeg": 51.1542,
-        "minFanMm": 10.5369,
-        "minFanSilkMm": 15.0575,
-        "minFanHairMm": 74,
+        "minSilkMm": 481.0701,
+        "minPlumeMm": 40.8177,
+        "minFanGroundMm": 725.0538,
+        "minOpeningDeg": 63.9902,
+        "minFanMm": 13.9003,
+        "minFanSilkMm": 35.5311,
+        "minFanHairMm": 37.1671,
         "minFanTrainMm": 74,
-        "minFanPlumeMm": 74,
-        "minHubMm": 22.972,
+        "minFanPlumeMm": 54.4814,
+        "minHubMm": 23.1822,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 5.0576,
-        "leftWristStepDeg": 3.5292
+        "rightWristStepDeg": 15.3146,
+        "leftWristStepDeg": 15.636
       },
       "frameOf": {
-        "minSoleMm": 20,
+        "minSoleMm": 50,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
         "originalMm": 0,
-        "originalDeg": 3,
-        "tipErrorMm": 47,
-        "minHemMm": 20,
-        "minSilkMm": 74.64,
-        "minPlumeMm": 14,
-        "minFanGroundMm": 48,
-        "minOpeningDeg": 21,
-        "minFanMm": 22,
-        "minFanSilkMm": 49,
-        "minFanHairMm": 0,
+        "originalDeg": 34,
+        "tipErrorMm": 17,
+        "minHemMm": 17,
+        "minSilkMm": 17,
+        "minPlumeMm": 48,
+        "minFanGroundMm": 17,
+        "minOpeningDeg": 13,
+        "minFanMm": 38,
+        "minFanSilkMm": 38,
+        "minFanHairMm": 33,
         "minFanTrainMm": 0,
-        "minFanPlumeMm": 0,
-        "minHubMm": 61,
+        "minFanPlumeMm": 35.0784,
+        "minHubMm": 0,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 7,
-        "leftWristStepDeg": 27
+        "rightWristStepDeg": 6,
+        "leftWristStepDeg": 6
       }
     },
     {
       "name": "lord_0_pursuit",
       "boneChanges": {
         "Tail_-4": {
-          "mm": 3.3312,
-          "deg": 0
+          "mm": 0,
+          "deg": 5.7296
+        },
+        "Tail_-4_Curl": {
+          "mm": 0,
+          "deg": 1.0262
+        },
+        "Tail_-4_Tip": {
+          "mm": 0,
+          "deg": 1.1351
+        },
+        "Tail_4": {
+          "mm": 0,
+          "deg": 11.4592
+        },
+        "Tail_4_Curl": {
+          "mm": 0,
+          "deg": 2.0576
+        },
+        "Tail_4_Tip": {
+          "mm": 0,
+          "deg": 2.2759
         }
       },
-      "supportKeys": 1,
+      "supportKeys": 4,
       "title": "狐火追魂",
       "form": "enemy",
-      "frames": 65,
+      "frames": 70,
       "hits": 1,
       "air": 0,
       "slide": [],
       "extrema": {
-        "minSoleMm": 0,
+        "minSoleMm": -0.0001,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
-        "originalMm": 3.3312,
-        "originalDeg": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 11.4592,
         "tipErrorMm": 0.0001,
         "minHemMm": 7.9999,
-        "minSilkMm": 644.1842,
-        "minPlumeMm": 17.1579,
-        "minFanGroundMm": 919.8318,
-        "minOpeningDeg": 38.785,
-        "minFanMm": 10.0058,
-        "minFanSilkMm": 13.1784,
+        "minSilkMm": 429.0787,
+        "minPlumeMm": 37.5265,
+        "minFanGroundMm": 677.1517,
+        "minOpeningDeg": 12.8343,
+        "minFanMm": 10.7931,
+        "minFanSilkMm": 43.9067,
         "minFanHairMm": 74,
-        "minFanTrainMm": 74,
+        "minFanTrainMm": 43.9739,
         "minFanPlumeMm": 74,
-        "minHubMm": 23.1346,
+        "minHubMm": 24.3173,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 5.3438,
-        "leftWristStepDeg": 2.5888
+        "rightWristStepDeg": 17.3426,
+        "leftWristStepDeg": 15.4737
       },
       "frameOf": {
-        "minSoleMm": 23,
+        "minSoleMm": 49,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
-        "originalMm": 15,
-        "originalDeg": 18,
-        "tipErrorMm": 31,
-        "minHemMm": 52,
-        "minSilkMm": 3,
-        "minPlumeMm": 14,
-        "minFanGroundMm": 36,
-        "minOpeningDeg": 20,
-        "minFanMm": 22,
-        "minFanSilkMm": 31.32,
+        "originalMm": 0,
+        "originalDeg": 34,
+        "tipErrorMm": 46,
+        "minHemMm": 7,
+        "minSilkMm": 16,
+        "minPlumeMm": 31,
+        "minFanGroundMm": 16,
+        "minOpeningDeg": 11,
+        "minFanMm": 67,
+        "minFanSilkMm": 12,
         "minFanHairMm": 0,
-        "minFanTrainMm": 0,
+        "minFanTrainMm": 16,
         "minFanPlumeMm": 0,
-        "minHubMm": 47,
+        "minHubMm": 3,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 29,
-        "leftWristStepDeg": 5
+        "rightWristStepDeg": 6,
+        "leftWristStepDeg": 6
       }
     },
     {
       "name": "minor_strike",
-      "boneChanges": {},
+      "boneChanges": {
+        "Tail_-1": {
+          "mm": 0,
+          "deg": 5.7296
+        },
+        "Tail_-1_Curl": {
+          "mm": 0,
+          "deg": 1.0266
+        },
+        "Tail_-1_Tip": {
+          "mm": 0.0001,
+          "deg": 1.1355
+        },
+        "Tail_4": {
+          "mm": 0,
+          "deg": 20.0535
+        },
+        "Tail_4_Curl": {
+          "mm": 0,
+          "deg": 3.5974
+        },
+        "Tail_4_Tip": {
+          "mm": 0,
+          "deg": 3.9792
+        }
+      },
       "supportKeys": 0,
       "title": "狐火印",
       "form": "enemy",
-      "frames": 65,
+      "frames": 75,
       "hits": 1,
       "air": 0,
       "slide": [],
       "extrema": {
-        "minSoleMm": 0,
+        "minSoleMm": -0.0001,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
         "originalMm": 0.0001,
-        "originalDeg": 0,
+        "originalDeg": 20.0535,
         "tipErrorMm": 0.0001,
         "minHemMm": 7.9999,
-        "minSilkMm": 651.0258,
-        "minPlumeMm": 110.3516,
-        "minFanGroundMm": 866.2932,
-        "minOpeningDeg": 51.1542,
-        "minFanMm": 10.5369,
-        "minFanSilkMm": 19.9976,
-        "minFanHairMm": 74,
+        "minSilkMm": 540.9039,
+        "minPlumeMm": 65.1985,
+        "minFanGroundMm": 627.3949,
+        "minOpeningDeg": 70.4033,
+        "minFanMm": 14.7669,
+        "minFanSilkMm": 34.7012,
+        "minFanHairMm": 68.8163,
         "minFanTrainMm": 74,
-        "minFanPlumeMm": 74,
-        "minHubMm": 22.9643,
+        "minFanPlumeMm": 19.0643,
+        "minHubMm": 23.1822,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 5.0576,
-        "leftWristStepDeg": 3.5292
+        "rightWristStepDeg": 15.3146,
+        "leftWristStepDeg": 15.636
       },
       "frameOf": {
-        "minSoleMm": 20,
+        "minSoleMm": 43,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
         "originalMm": 0,
-        "originalDeg": 3,
-        "tipErrorMm": 38,
+        "originalDeg": 35,
+        "tipErrorMm": 9,
         "minHemMm": 20,
-        "minSilkMm": 62.28,
-        "minPlumeMm": 14,
-        "minFanGroundMm": 36,
-        "minOpeningDeg": 21,
-        "minFanMm": 22,
-        "minFanSilkMm": 38,
-        "minFanHairMm": 0,
+        "minSilkMm": 30,
+        "minPlumeMm": 35,
+        "minFanGroundMm": 43,
+        "minOpeningDeg": 14,
+        "minFanMm": 72,
+        "minFanSilkMm": 45,
+        "minFanHairMm": 8,
         "minFanTrainMm": 0,
-        "minFanPlumeMm": 0,
-        "minHubMm": 49,
+        "minFanPlumeMm": 22,
+        "minHubMm": 0,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 7,
-        "leftWristStepDeg": 27
+        "rightWristStepDeg": 6,
+        "leftWristStepDeg": 6
       }
     },
     {
       "name": "burst_ultimate",
-      "boneChanges": {},
+      "boneChanges": {
+        "Tail_-2": {
+          "mm": 0,
+          "deg": 5.7296
+        },
+        "Tail_-2_Curl": {
+          "mm": 0,
+          "deg": 1.0293
+        },
+        "Tail_-2_Tip": {
+          "mm": 0.0001,
+          "deg": 1.1385
+        },
+        "Tail_-1": {
+          "mm": 0,
+          "deg": 14.3239
+        },
+        "Tail_-1_Curl": {
+          "mm": 0,
+          "deg": 2.5772
+        },
+        "Tail_-1_Tip": {
+          "mm": 0.0001,
+          "deg": 2.8506
+        },
+        "Tail_4": {
+          "mm": 0,
+          "deg": 2.8648
+        },
+        "Tail_4_Curl": {
+          "mm": 0,
+          "deg": 0.5134
+        },
+        "Tail_4_Tip": {
+          "mm": 0,
+          "deg": 0.5679
+        }
+      },
       "supportKeys": 0,
       "title": "绯月·九尾焚天",
       "form": "enemy",
-      "frames": 65,
+      "frames": 146,
       "hits": 1,
-      "air": 0,
+      "air": 23,
       "slide": [],
       "extrema": {
-        "minSoleMm": 0,
+        "minSoleMm": -0.0001,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
         "originalMm": 0.0001,
-        "originalDeg": 0,
-        "tipErrorMm": 0.0001,
+        "originalDeg": 14.3239,
+        "tipErrorMm": 0.0002,
         "minHemMm": 7.9999,
-        "minSilkMm": 651.0258,
-        "minPlumeMm": 110.3516,
-        "minFanGroundMm": 866.2932,
-        "minOpeningDeg": 51.1542,
-        "minFanMm": 10.5369,
-        "minFanSilkMm": 19.9976,
+        "minSilkMm": 425.583,
+        "minPlumeMm": 31.812,
+        "minFanGroundMm": 633.937,
+        "minOpeningDeg": 88.0215,
+        "minFanMm": 10.7978,
+        "minFanSilkMm": 45.5487,
         "minFanHairMm": 74,
         "minFanTrainMm": 74,
-        "minFanPlumeMm": 74,
-        "minHubMm": 22.9643,
+        "minFanPlumeMm": 37.5766,
+        "minHubMm": 23.1822,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 5.0576,
-        "leftWristStepDeg": 3.5292
+        "rightWristStepDeg": 15.3146,
+        "leftWristStepDeg": 15.636
       },
       "frameOf": {
-        "minSoleMm": 20,
+        "minSoleMm": 81,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
         "originalMm": 0,
-        "originalDeg": 3,
-        "tipErrorMm": 38,
-        "minHemMm": 20,
-        "minSilkMm": 62.28,
-        "minPlumeMm": 14,
-        "minFanGroundMm": 36,
-        "minOpeningDeg": 21,
-        "minFanMm": 22,
-        "minFanSilkMm": 38,
+        "originalDeg": 33,
+        "tipErrorMm": 22,
+        "minHemMm": 44,
+        "minSilkMm": 78,
+        "minPlumeMm": 84,
+        "minFanGroundMm": 80,
+        "minOpeningDeg": 143.244,
+        "minFanMm": 143.244,
+        "minFanSilkMm": 143,
         "minFanHairMm": 0,
         "minFanTrainMm": 0,
-        "minFanPlumeMm": 0,
-        "minHubMm": 49,
+        "minFanPlumeMm": 33,
+        "minHubMm": 0,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 7,
-        "leftWristStepDeg": 27
+        "rightWristStepDeg": 6,
+        "leftWristStepDeg": 6
       }
     },
     {
       "name": "phase_1",
-      "boneChanges": {},
+      "boneChanges": {
+        "Tail_4": {
+          "mm": 0,
+          "deg": 2.8648
+        },
+        "Tail_4_Curl": {
+          "mm": 0,
+          "deg": 0.5131
+        },
+        "Tail_4_Tip": {
+          "mm": 0,
+          "deg": 0.5676
+        }
+      },
       "supportKeys": 0,
       "title": "狐火·初现",
       "form": "enemy",
-      "frames": 65,
+      "frames": 93,
       "hits": 1,
       "air": 0,
       "slide": [],
       "extrema": {
-        "minSoleMm": 0,
+        "minSoleMm": -0.0001,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
         "originalMm": 0.0001,
-        "originalDeg": 0,
-        "tipErrorMm": 0.0001,
+        "originalDeg": 2.8648,
+        "tipErrorMm": 0.0002,
         "minHemMm": 7.9999,
-        "minSilkMm": 651.0258,
-        "minPlumeMm": 110.3516,
-        "minFanGroundMm": 866.2932,
-        "minOpeningDeg": 51.1542,
-        "minFanMm": 10.5369,
-        "minFanSilkMm": 19.9976,
-        "minFanHairMm": 74,
+        "minSilkMm": 430.383,
+        "minPlumeMm": 40.8936,
+        "minFanGroundMm": 631.1302,
+        "minOpeningDeg": 140.9476,
+        "minFanMm": 14.2394,
+        "minFanSilkMm": 47.4105,
+        "minFanHairMm": 42.6137,
         "minFanTrainMm": 74,
         "minFanPlumeMm": 74,
-        "minHubMm": 22.9643,
+        "minHubMm": 23.1822,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 5.0576,
-        "leftWristStepDeg": 3.5292
+        "rightWristStepDeg": 15.3146,
+        "leftWristStepDeg": 15.636
       },
       "frameOf": {
-        "minSoleMm": 20,
+        "minSoleMm": 44,
         "tierSole0Mm": 0,
         "tierSole1Mm": 0,
         "originalMm": 0,
-        "originalDeg": 3,
-        "tipErrorMm": 38,
-        "minHemMm": 20,
-        "minSilkMm": 62.28,
-        "minPlumeMm": 14,
-        "minFanGroundMm": 36,
-        "minOpeningDeg": 21,
-        "minFanMm": 22,
-        "minFanSilkMm": 38,
-        "minFanHairMm": 0,
+        "originalDeg": 55,
+        "tipErrorMm": 42,
+        "minHemMm": 74,
+        "minSilkMm": 53,
+        "minPlumeMm": 35,
+        "minFanGroundMm": 53,
+        "minOpeningDeg": 0,
+        "minFanMm": 90.306,
+        "minFanSilkMm": 90,
+        "minFanHairMm": 11,
         "minFanTrainMm": 0,
         "minFanPlumeMm": 0,
-        "minHubMm": 49,
+        "minHubMm": 0,
         "axisMm": 0,
         "fingerGapMm": 0,
-        "rightWristStepDeg": 7,
-        "leftWristStepDeg": 27
+        "rightWristStepDeg": 6,
+        "leftWristStepDeg": 6
       }
     },
     {

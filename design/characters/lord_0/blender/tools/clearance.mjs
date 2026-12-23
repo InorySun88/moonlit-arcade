@@ -61,7 +61,68 @@ export function fitFan(b,bones,parts,record){
      }
    }
  }
- return {frame,sweep}
+ // Her own strokes swing the outer tails into the floor and the inner ones into the fan.
+ // Find the smallest turn at the root that clears each: up for the floor, back for the fan.
+ const plumes=[...new Set(fur.map(v=>order[v.id].name.split('_').slice(0,2).join('_')))]
+ const hairs=new Map(plumes.map(n=>[n,fur.filter(v=>order[v.id].name===n||order[v.id].name.startsWith(n+'_'))]))
+ function curl(n){
+   for(const [end,share] of [['_Curl',.179],['_Tip',.198]])b[n+end].quaternion.identity().slerp(b[n].quaternion,share)
+ }
+ function raise(n,k){
+   if(!k)return
+   const o=b[n],up=V(0,1,-.35).normalize().applyQuaternion(o.parent.getWorldQuaternion(Q()).invert())
+   const dir=b[n+'_Curl'].rest.clone().applyQuaternion(o.quaternion).normalize(),axis=V().crossVectors(dir,up)
+   if(axis.lengthSq()>1e-6)o.quaternion.premultiply(Q().setFromAxisAngle(axis.normalize(),min(k,dir.angleTo(up))))
+   curl(n)
+ }
+ function lift(){
+   b.Origin.updateMatrixWorld(true)
+   rel.copy(b.Fan.matrixWorld).invert()
+   const open=1.23-b.Leaf_18.rotation.z+.05
+   return plumes.map(n=>{
+     const o=b[n],q0=o.quaternion.clone(),list=hairs.get(n),ids=[n,n+'_Curl',n+'_Tip'].map(k=>record[k])
+     function hit(k){
+       o.quaternion.copy(q0);curl(n);raise(n,k)
+       o.updateMatrixWorld(true)
+       for(const j of ids)m[j].multiplyMatrices(order[j].matrixWorld,bind[j])
+       let fan=0
+       for(const v of list){
+         set(v)
+         if(p.y<.012)return 1
+         p.applyMatrix4(rel)
+         const r=hypot(p.x,p.y)
+         if(abs(p.z-.002)<.034&&r<.322&&(r<.05||abs(atan2(p.x,p.y))<open))fan=2
+       }
+       return fan
+     }
+     const why=hit(0)
+     let k=0
+     if(why)for(const turn of why===1?[1]:[-1,1]){
+       for(k=.05*turn;abs(k)<.9&&hit(k);)k+=.05*turn
+       if(abs(k)<.9)break
+     }
+     o.quaternion.copy(q0);curl(n)
+     return k
+   })
+ }
+ // Reach the full turn on time, and glide into and out of it.
+ function ease(rows,clock){
+   const reach=.1,part=s=>{
+     const pick=v=>max(0,v*s)
+     const peak=rows.map((r,i)=>r.map((_,j)=>max(...rows.map((o,l)=>abs(clock[l]-clock[i])<=reach?pick(o[j]):0))))
+     return rows.map((r,i)=>r.map((_,j)=>{
+       let sum=0,n=0
+       for(const [l,o] of peak.entries()){
+         const w=max(0,1-abs(clock[l]-clock[i])/reach)
+         sum+=w*o[j];n+=w
+       }
+       return s*sum/n
+     }))
+   }
+   const up=part(1),back=part(-1)
+   return rows.map((r,i)=>r.map((_,j)=>up[i][j]+back[i][j]))
+ }
+ return {frame,sweep,lift,ease,raise:row=>row.forEach((k,i)=>raise(plumes[i],k))}
 }
 
 

@@ -83,6 +83,9 @@ export function skeleton(){
      if(o.visible)j.scale.copy(o.scale).multiplyScalar(1/scale)
      else j.scale.setScalar(.00001)
    }
+   // The game squeezes the open leaf to shut it. The master has 19 real ribs to turn instead.
+   b.Fan.userData.open=Math.max(0,(b.Fan.scale.x-.13)/.87)
+   b.Fan.scale.setScalar(1)
  }
  function flex(){
    for(const n of tails){

@@ -432,6 +432,7 @@ export function footwork(c){
     const bendKnee=boot(c,hip,knee,ankle,s)
     legs.push({s,hip,knee,ankle,bendKnee,rest:landing&&landingLeg(landing,s,hips,-knee.position.y,-ankle.position.y)})
   }
+  c.legs=legs
   const ankleGoal=V(),pole=V(),inv=new T.Quaternion(),angle=new T.Euler()
   const trains=skirt?.children.filter(o=>o.isGroup&&o.name.endsWith('train'))
   const flutter=stance==='soar'||stance==='float'

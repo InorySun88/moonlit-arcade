@@ -964,10 +964,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const pose={family:blade.family,motionPose,ward,wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath,feet:spring||stanceCast||retained||gather?{...feet,spring,pivot}:feet,thrust,ready,hold}
     if(!hero.guest&&!trip.actor)pose.kata={clip:strike?clip:null,age,key:clip,distance:start.distanceTo(landing),crouch:stanceCast&&/isshin/.test(clip.id)}
     if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
+    if(trip.actor)pose.castAction=strike&&clip.source==='player'?{id:clip.artId||clip.id,move:clip.move,progress:q}:null
     hero.combat(clock,pose)
     if(trip.actor?.combat){
       if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
     }else blade.pose(clock,drive,fall,sheath,pivot,motionPose,contactPoint)
+    trip.actor?.drawCast?.(clock,pose)
     if(clones.size&&clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
     // Follow the head of a descending blow to the floor, after the body hit.
     if(clip.slam&&(blade.end.y<.41||age>clip.slam.at+.117)){
@@ -1004,7 +1006,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(ending==='win')death=1
       const fracture=a===source&&clip.rupture?q:1
       a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,a.down&&a.kneel,0,acting&&clip.id||'',acting?beat:0,
-        acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame)
+        acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,acting?q:null)
       if(death>.84)a.shadow.visible=false
       if(death>=1)a.root.visible=false
       else if(dying&&q>.524&&!clip.spent){

@@ -1,9 +1,9 @@
 {
   "web": {
-    "sha256": "aa1afeb4c6db34526c2f7cfe53ab6904c118ef39f6c56c4bad6ae855b2c862f8",
+    "sha256": "b088a09aa6670a731421518caf782cf8082d908cbfce502fc07b15881828ea4f",
     "frames": 1807,
     "armed": 1408,
-    "handoffSubframes": 129,
+    "poseSamples": 14365,
     "pairs": {
       "hammer/skin": [],
       "hammer/face": [],
@@ -19,6 +19,9 @@
       "hammer/braid": [],
       "hammer/pin": [],
       "hammer/brassard": [],
+      "hammer/nape": [],
+      "hammer/wisps": [],
+      "hammer/pendants": [],
       "shaft/skin": [],
       "shaft/face": [],
       "shaft/silk": [],
@@ -33,6 +36,9 @@
       "shaft/braid": [],
       "shaft/pin": [],
       "shaft/brassard": [],
+      "shaft/nape": [],
+      "shaft/wisps": [],
+      "shaft/pendants": [],
       "braid/skin": [],
       "braid/silk": [],
       "braid/sleeve": [],
@@ -43,6 +49,11 @@
       "nape/skin": [],
       "nape/sleeve": [],
       "nape/silk": [],
+      "pendants/nape": [],
+      "pendants/braid": [],
+      "pendants/wisps": [],
+      "pendants/skin": [],
+      "pendants/sleeve": [],
       "wisps/skin": [],
       "wisps/sleeve": [],
       "wisps/silk": [],
@@ -63,11 +74,28 @@
       "rightLeg/pleats": [],
       "boots/train": [],
       "sash/train": [],
+      "sash/skin": [],
+      "sash/pleats": [],
+      "flounce/waistband": [],
+      "crown/skin": [],
+      "crown/sleeve": [],
+      "crown/brassard": [],
+      "earrings/skin": [],
+      "earrings/sleeve": [],
+      "earrings/brassard": [],
+      "earrings/wisps": [],
+      "earrings/nape": [],
+      "earrings/crown": [],
+      "earrings/braid": [],
+      "earrings/pendants": [],
       "backBow/train": [],
       "backBow/pleats": [],
+      "backBow/skin": [],
       "brassard/face": [],
       "brassard/bodice": [],
-      "brassard/sash": []
+      "brassard/sash": [],
+      "brassard/silk": [],
+      "brassard/skin": []
     },
     "geometry": {
       "skin": [
@@ -77,16 +105,24 @@
         "Face | Cheek & profile"
       ],
       "shaft": [
+        "Bell | Crown",
         "Bell | Socket",
         "Bell | TapCap",
-        "Bell | Crown",
         "Bell | Walnut"
       ],
       "hammer": [
         "Bell | BellShell",
         "Bell | LeftAnvil",
+        "Bell | LeftCollar",
+        "Bell | LeftFrieze",
         "Bell | RightAnvil",
-        "Bell | BellWindow"
+        "Bell | RightCollar",
+        "Bell | RightFrieze",
+        "Bell | BellWindow",
+        "Bell | LeftInner",
+        "Bell | LeftOuter",
+        "Bell | RightInner",
+        "Bell | RightOuter"
       ],
       "silk": [
         "Silk | Crossed left",
@@ -94,6 +130,7 @@
         "Silk | Ivory wrap"
       ],
       "sleeve": [
+        "Sleeve | Lining",
         "Sleeve | Plum",
         "Sleeve | Cinnabar fold"
       ],
@@ -101,200 +138,45 @@
         "Sash | Folded silk",
         "Stays | Damascene"
       ],
-      "sash": [
-        "Far silk | Cinnabar",
-        "Near silk | Cinnabar",
-        "Obijime | Knot"
+      "waistband": [
+        "Sash | Folded silk"
       ],
-      "backBow": [
-        "Reverse | Far silk | Cinnabar",
-        "Reverse | Near silk | Cinnabar",
-        "Reverse | Obijime | Knot"
-      ],
-      "train": [
-        "Train | Back",
-        "Train | Evening"
-      ],
-      "pleats": [
-        "Flounce | Alabaster",
-        "Pleats | Damask",
-        "Pleats | Petticoat"
-      ],
-      "boots": [
-        "left | Outsole",
-        "right | Outsole",
-        "left | Cordovan",
-        "right | Cordovan"
-      ],
-      "leftLeg": [
-        "left | Thigh",
-        "left | Smoke silk"
-      ],
-      "rightLeg": [
-        "right | Thigh",
-        "right | Smoke silk"
-      ],
-      "braid": [
-        "Plait | Strand 1",
-        "Plait | Strand 2",
-        "Plait | Strand 3",
-        "Ribbon | Free ends",
-        "Ribbon | Folded silk"
-      ],
-      "nape": [
-        "Braid | Shoulder sweep",
-        "Plait | Nape bridge"
-      ],
-      "wisps": [
-        "Temple | Nape",
-        "Temple | Ringlets left",
-        "Temple | Ringlets right"
-      ],
-      "pin": [
-        "Ginkgo | Four folded leaves",
-        "Ginkgo | Braided knot"
-      ],
-      "brassard": [
-        "Brassard | Brocade"
-      ]
-    },
-    "skinSelfIntersections": {},
-    "tapClearanceMm": {
-      "25": 0.00832,
-      "39": 22.34077,
-      "52": 0.00809
-    }
-  },
-  "portrait": {
-    "sha256": "e310a0ac3d4145bbb145a715a088ca2475caef8abcac1499120465e097ce5ff9",
-    "frames": 1807,
-    "armed": 1408,
-    "handoffSubframes": 129,
-    "pairs": {
-      "hammer/skin": [],
-      "hammer/face": [],
-      "hammer/silk": [],
-      "hammer/sleeve": [],
-      "hammer/bodice": [],
-      "hammer/sash": [],
-      "hammer/train": [],
-      "hammer/pleats": [],
-      "hammer/boots": [],
-      "hammer/leftLeg": [],
-      "hammer/rightLeg": [],
-      "hammer/braid": [],
-      "hammer/pin": [],
-      "hammer/brassard": [],
-      "shaft/skin": [],
-      "shaft/face": [],
-      "shaft/silk": [],
-      "shaft/sleeve": [],
-      "shaft/bodice": [],
-      "shaft/sash": [],
-      "shaft/train": [],
-      "shaft/pleats": [],
-      "shaft/boots": [],
-      "shaft/leftLeg": [],
-      "shaft/rightLeg": [],
-      "shaft/braid": [],
-      "shaft/pin": [],
-      "shaft/brassard": [],
-      "braid/skin": [],
-      "braid/silk": [],
-      "braid/sleeve": [],
-      "braid/sash": [],
-      "braid/train": [],
-      "braid/pleats": [],
-      "braid/brassard": [],
-      "nape/skin": [],
-      "nape/sleeve": [],
-      "nape/silk": [],
-      "wisps/skin": [],
-      "wisps/sleeve": [],
-      "wisps/silk": [],
-      "wisps/brassard": [],
-      "sleeve/skin": [],
-      "sleeve/silk": [],
-      "sleeve/face": [],
-      "sleeve/bodice": [],
-      "sleeve/sash": [],
-      "sleeve/pleats": [],
-      "sleeve/train": [],
-      "sleeve/leftLeg": [],
-      "sleeve/rightLeg": [],
-      "sleeve/brassard": [],
-      "leftLeg/train": [],
-      "leftLeg/pleats": [],
-      "rightLeg/train": [],
-      "rightLeg/pleats": [],
-      "boots/train": [],
-      "sash/train": [],
-      "backBow/train": [],
-      "backBow/pleats": [],
-      "brassard/face": [],
-      "brassard/bodice": [],
-      "brassard/sash": []
-    },
-    "geometry": {
-      "skin": [
-        "Skin | Continuous shoulders"
-      ],
-      "face": [
-        "Face | Cheek & profile"
-      ],
-      "shaft": [
-        "Bell | Socket",
-        "Bell | Crown",
-        "Bell | TapCap",
-        "Bell | Walnut"
-      ],
-      "hammer": [
-        "Bell | BellShell",
-        "Bell | LeftAnvil",
-        "Bell | RightAnvil",
-        "Bell | BellWindow"
-      ],
-      "silk": [
-        "Silk | Crossed left",
-        "Silk | Crossed right",
-        "Silk | Ivory wrap"
-      ],
-      "sleeve": [
-        "Sleeve | Cinnabar fold",
-        "Sleeve | Plum"
-      ],
-      "bodice": [
-        "Sash | Folded silk",
-        "Stays | Damascene"
+      "flounce": [
+        "Flounce | Alabaster"
       ],
       "sash": [
         "Far silk | Cinnabar",
         "Near silk | Cinnabar",
         "Obijime | Knot",
-        "Obijime | Knot twist"
+        "Obijime | Ginkgo clasp"
       ],
       "backBow": [
         "Reverse | Far silk | Cinnabar",
         "Reverse | Near silk | Cinnabar",
         "Reverse | Obijime | Knot",
-        "Reverse | Obijime | Knot twist"
+        "Reverse | Obijime | Ginkgo clasp"
       ],
       "train": [
-        "Train | Back binding",
-        "Train | Back turn",
         "Train | Back",
-        "Train | Evening"
+        "Train | Evening",
+        "Train | Cochineal",
+        "Train | Red damask",
+        "Train | Ivory ruffle"
       ],
       "pleats": [
+        "Pleats | Return 0",
+        "Pleats | Return 1",
         "Flounce | Alabaster",
+        "Flounce | Scarlet",
+        "Flounce | Ruffled red lining",
         "Pleats | Damask",
         "Pleats | Petticoat"
       ],
       "boots": [
-        "left | Outsole",
-        "right | Outsole",
         "left | Cordovan",
-        "right | Cordovan"
+        "right | Cordovan",
+        "left | Outsole",
+        "right | Outsole"
       ],
       "leftLeg": [
         "left | Thigh",
@@ -309,15 +191,21 @@
         "Plait | Strand 1",
         "Plait | Strand 2",
         "Plait | Strand 3",
-        "Plait | Twist 1",
-        "Plait | Twist 2",
-        "Plait | Twist 3",
         "Ribbon | Free ends",
         "Ribbon | Folded silk"
       ],
       "nape": [
+        "Braid | Behind the ear",
         "Braid | Shoulder sweep",
         "Plait | Nape bridge"
+      ],
+      "pendants": [
+        "Ginkgo | Bead 1",
+        "Ginkgo | Bead 2",
+        "Tassel 1 | Finial",
+        "Tassel 2 | Finial",
+        "Tassel 1 | Cinnabar",
+        "Tassel 2 | Cinnabar"
       ],
       "wisps": [
         "Temple | Nape",
@@ -325,10 +213,32 @@
         "Temple | Ringlets right",
         "Veil | Nape tendrils",
         "Veil | Tendrils left",
-        "Veil | Tendrils right"
+        "Veil | Tendrils right",
+        "Veil | Tendrils windward"
+      ],
+      "crown": [
+        "Crown | Diagonal sweep",
+        "Crown | Occipital flow",
+        "Crown | Roots",
+        "Crown | Waterfall",
+        "Fringe | Part",
+        "Fringe | Pencilled layers",
+        "Fringe | Sweep L",
+        "Fringe | Sweep R",
+        "Veil | Interlace",
+        "Veil | Lace fringe",
+        "Veil | Light threads"
+      ],
+      "earrings": [
+        "Earring | Garnet left",
+        "Earring | Garnet right",
+        "Earring | Openwork left",
+        "Earring | Openwork right",
+        "Earring | Petals left",
+        "Earring | Petals right"
       ],
       "pin": [
-        "Ginkgo | Four folded leaves",
+        "Ginkgo | Folded leaves",
         "Ginkgo | Braided knot"
       ],
       "brassard": [
@@ -336,10 +246,424 @@
       ]
     },
     "skinSelfIntersections": {},
+    "headExtent": {
+      "mm": 308.54883193969727,
+      "frame": 1037,
+      "part": "Braid | Shoulder sweep"
+    },
+    "linings": {
+      "Sleeve | Plum/Sleeve | Lining": [],
+      "Sleeve | Plum/Sleeve | Cinnabar fold": [],
+      "Sleeve | Lining/Sleeve | Cinnabar fold": [],
+      "Flounce | Alabaster/Flounce | Ruffled red lining": [],
+      "Pleats | Damask/Pleats | Petticoat": [],
+      "Train | Back/Train | Red damask": [],
+      "Pleats | Return 1/Train | Evening": [],
+      "left | Ribbon band/left | Thigh": [],
+      "left | Ribbon band/left | Smoke silk": [],
+      "left | Thigh/left | Stocking strap 0": [],
+      "left | Thigh/left | Stocking strap 3": [],
+      "right | Ribbon band/right | Thigh": [],
+      "right | Ribbon band/right | Smoke silk": [],
+      "right | Thigh/right | Stocking strap 0": [],
+      "right | Thigh/right | Stocking strap 3": [],
+      "left | Thigh/right | Thigh": [],
+      "left | Thigh/right | Smoke silk": [],
+      "left | Thigh/right | Ribbon band": [],
+      "left | Smoke silk/right | Thigh": [],
+      "left | Smoke silk/right | Smoke silk": [],
+      "left | Smoke silk/right | Ribbon band": [],
+      "left | Ribbon band/right | Thigh": [],
+      "left | Ribbon band/right | Smoke silk": [],
+      "left | Ribbon band/right | Ribbon band": [],
+      "Flounce | Ruffled red lining/Train | Back": [],
+      "Flounce | Ruffled red lining/Train | Red damask": []
+    },
+    "localSelfIntersections": {
+      "left | Ribbon band": {},
+      "left | Thigh": {},
+      "left | Smoke silk": {},
+      "left | Stocking strap 0": {},
+      "left | Stocking strap 3": {},
+      "right | Ribbon band": {},
+      "right | Thigh": {},
+      "right | Smoke silk": {},
+      "right | Stocking strap 0": {},
+      "right | Stocking strap 3": {},
+      "Face | Cheek & profile": {},
+      "Sleeve | Plum": {},
+      "Sleeve | Lining": {},
+      "Sleeve | Cinnabar fold": {},
+      "Flounce | Alabaster": {},
+      "Flounce | Ruffled red lining": {},
+      "Pleats | Damask": {},
+      "Pleats | Petticoat": {},
+      "Train | Back": {},
+      "Train | Red damask": {},
+      "Pleats | Return 1": {},
+      "Train | Evening": {},
+      "Flounce | Scarlet": {},
+      "Train | Cochineal": {}
+    },
     "tapClearanceMm": {
-      "25": 0.00832,
-      "39": 21.72279,
-      "52": 0.00809
+      "25": 0.0869,
+      "39": 22.61314,
+      "52": 0.08667
+    },
+    "blenderImport": {
+      "blender": "5.2.2 LTS",
+      "poseSamples": 14365,
+      "vertices": 24957,
+      "maxMm": 0.005526,
+      "frame": 1073.75,
+      "part": "Gilt",
+      "vertex": 1113
+    }
+  },
+  "portrait": {
+    "sha256": "02714e5cd02e67207bd1a52ca2671a07c2581fb0e62b3c04d0082731bde46ae2",
+    "frames": 1807,
+    "armed": 1408,
+    "poseSamples": 14365,
+    "pairs": {
+      "hammer/skin": [],
+      "hammer/face": [],
+      "hammer/silk": [],
+      "hammer/sleeve": [],
+      "hammer/bodice": [],
+      "hammer/sash": [],
+      "hammer/train": [],
+      "hammer/pleats": [],
+      "hammer/boots": [],
+      "hammer/leftLeg": [],
+      "hammer/rightLeg": [],
+      "hammer/braid": [],
+      "hammer/pin": [],
+      "hammer/brassard": [],
+      "hammer/nape": [],
+      "hammer/wisps": [],
+      "hammer/pendants": [],
+      "shaft/skin": [],
+      "shaft/face": [],
+      "shaft/silk": [],
+      "shaft/sleeve": [],
+      "shaft/bodice": [],
+      "shaft/sash": [],
+      "shaft/train": [],
+      "shaft/pleats": [],
+      "shaft/boots": [],
+      "shaft/leftLeg": [],
+      "shaft/rightLeg": [],
+      "shaft/braid": [],
+      "shaft/pin": [],
+      "shaft/brassard": [],
+      "shaft/nape": [],
+      "shaft/wisps": [],
+      "shaft/pendants": [],
+      "braid/skin": [],
+      "braid/silk": [],
+      "braid/sleeve": [],
+      "braid/sash": [],
+      "braid/train": [],
+      "braid/pleats": [],
+      "braid/brassard": [],
+      "nape/skin": [],
+      "nape/sleeve": [],
+      "nape/silk": [],
+      "pendants/nape": [],
+      "pendants/braid": [],
+      "pendants/wisps": [],
+      "pendants/skin": [],
+      "pendants/sleeve": [],
+      "wisps/skin": [],
+      "wisps/sleeve": [],
+      "wisps/silk": [],
+      "wisps/brassard": [],
+      "sleeve/skin": [],
+      "sleeve/silk": [],
+      "sleeve/face": [],
+      "sleeve/bodice": [],
+      "sleeve/sash": [],
+      "sleeve/pleats": [],
+      "sleeve/train": [],
+      "sleeve/leftLeg": [],
+      "sleeve/rightLeg": [],
+      "sleeve/brassard": [],
+      "leftLeg/train": [],
+      "leftLeg/pleats": [],
+      "rightLeg/train": [],
+      "rightLeg/pleats": [],
+      "boots/train": [],
+      "sash/train": [],
+      "sash/skin": [],
+      "sash/pleats": [],
+      "flounce/waistband": [],
+      "crown/skin": [],
+      "crown/sleeve": [],
+      "crown/brassard": [],
+      "earrings/skin": [],
+      "earrings/sleeve": [],
+      "earrings/brassard": [],
+      "earrings/wisps": [],
+      "earrings/nape": [],
+      "earrings/crown": [],
+      "earrings/braid": [],
+      "earrings/pendants": [],
+      "backBow/train": [],
+      "backBow/pleats": [],
+      "backBow/skin": [],
+      "brassard/face": [],
+      "brassard/bodice": [],
+      "brassard/sash": [],
+      "brassard/silk": [],
+      "brassard/skin": []
+    },
+    "geometry": {
+      "skin": [
+        "Skin | Continuous shoulders"
+      ],
+      "face": [
+        "Face | Cheek & profile"
+      ],
+      "shaft": [
+        "Bell | Socket",
+        "Bell | Crown",
+        "Bell | TapCap",
+        "Bell | Walnut"
+      ],
+      "hammer": [
+        "Bell | BellShell",
+        "Bell | LeftAnvil",
+        "Bell | LeftCollar",
+        "Bell | LeftFrieze",
+        "Bell | RightAnvil",
+        "Bell | RightCollar",
+        "Bell | RightFrieze",
+        "Bell | BellWindow",
+        "Bell | LeftInner",
+        "Bell | LeftOuter",
+        "Bell | RightInner",
+        "Bell | RightOuter"
+      ],
+      "silk": [
+        "Silk | Crossed left",
+        "Silk | Crossed right",
+        "Silk | Ivory wrap"
+      ],
+      "sleeve": [
+        "Sleeve | Cinnabar fold",
+        "Sleeve | Lining",
+        "Sleeve | Plum"
+      ],
+      "bodice": [
+        "Sash | Folded silk",
+        "Stays | Damascene"
+      ],
+      "waistband": [
+        "Sash | Folded silk"
+      ],
+      "flounce": [
+        "Flounce | Alabaster"
+      ],
+      "sash": [
+        "Obijime | Ginkgo clasp",
+        "Far silk | Cinnabar",
+        "Near silk | Cinnabar",
+        "Obijime | Knot",
+        "Obijime | Knot twist"
+      ],
+      "backBow": [
+        "Reverse | Obijime | Ginkgo clasp",
+        "Reverse | Far silk | Cinnabar",
+        "Reverse | Near silk | Cinnabar",
+        "Reverse | Obijime | Knot",
+        "Reverse | Obijime | Knot twist"
+      ],
+      "train": [
+        "Train | Back binding",
+        "Train | Back turn",
+        "Train | Back",
+        "Train | Cochineal",
+        "Train | Evening",
+        "Train | Ivory ruffle",
+        "Train | Red damask"
+      ],
+      "pleats": [
+        "Flounce | Alabaster",
+        "Flounce | Ruffled red lining",
+        "Flounce | Scarlet",
+        "Pleats | Damask",
+        "Pleats | Petticoat",
+        "Pleats | Return 0",
+        "Pleats | Return 1"
+      ],
+      "boots": [
+        "left | Outsole",
+        "right | Outsole",
+        "left | Cordovan",
+        "right | Cordovan"
+      ],
+      "leftLeg": [
+        "left | Thigh",
+        "left | Smoke silk"
+      ],
+      "rightLeg": [
+        "right | Thigh",
+        "right | Smoke silk"
+      ],
+      "braid": [
+        "Ribbon | Gold threads",
+        "Plait | Loosened wisps",
+        "Plait | Strand 1",
+        "Plait | Strand 2",
+        "Plait | Strand 3",
+        "Plait | Twist 1",
+        "Plait | Twist 2",
+        "Plait | Twist 3",
+        "Ribbon | Free ends",
+        "Ribbon | Folded silk"
+      ],
+      "nape": [
+        "Braid | Behind the ear",
+        "Braid | Shoulder sweep",
+        "Plait | Nape bridge"
+      ],
+      "pendants": [
+        "Tassel 1 | Finial",
+        "Tassel 2 | Finial",
+        "Ginkgo | Gilt rings",
+        "Ginkgo | Bead 1",
+        "Ginkgo | Bead 2",
+        "Tassel 1 | Cinnabar",
+        "Tassel 2 | Cinnabar",
+        "Tassel 1 | Threads",
+        "Tassel 2 | Threads"
+      ],
+      "wisps": [
+        "Temple | Nape",
+        "Temple | Ringlets left",
+        "Temple | Ringlets right",
+        "Veil | Nape tendrils",
+        "Veil | Tendrils left",
+        "Veil | Tendrils right",
+        "Veil | Tendrils windward",
+        "Veil | Tendrils silk"
+      ],
+      "crown": [
+        "Crown | Diagonal sweep",
+        "Crown | Occipital flow",
+        "Crown | Roots",
+        "Crown | Waterfall",
+        "Fringe | Part",
+        "Fringe | Pencilled layers",
+        "Fringe | Sweep L",
+        "Fringe | Sweep R",
+        "Veil | Combed glints",
+        "Veil | Fold wisps",
+        "Veil | Golden flyaways",
+        "Veil | Interlace",
+        "Veil | Lace fringe",
+        "Veil | Light threads",
+        "Veil | Occipital threads",
+        "Veil | Strays",
+        "Fringe | Fine glints"
+      ],
+      "earrings": [
+        "Earring | Openwork left",
+        "Earring | Openwork right",
+        "Earring | Petals left",
+        "Earring | Petals right",
+        "Earring | Garnet left",
+        "Earring | Garnet right"
+      ],
+      "pin": [
+        "Ginkgo | Folded leaves",
+        "Ginkgo | Braided knot"
+      ],
+      "brassard": [
+        "Brassard | Tracery",
+        "Brassard | Studs",
+        "Brassard | Brocade"
+      ]
+    },
+    "skinSelfIntersections": {},
+    "headExtent": {
+      "mm": 307.8225517272949,
+      "frame": 1095.5,
+      "part": "Braid | Shoulder sweep"
+    },
+    "linings": {
+      "Sleeve | Plum/Sleeve | Lining": [],
+      "Sleeve | Plum/Sleeve | Cinnabar fold": [],
+      "Sleeve | Lining/Sleeve | Cinnabar fold": [],
+      "Flounce | Alabaster/Flounce | Ruffled red lining": [],
+      "Pleats | Damask/Pleats | Petticoat": [],
+      "Train | Back/Train | Red damask": [],
+      "Pleats | Return 1/Train | Evening": [],
+      "Pleats | Return 1/Train | Cochineal": [],
+      "left | Ribbon band/left | Thigh": [],
+      "left | Ribbon band/left | Smoke silk": [],
+      "left | Thigh/left | Stocking strap 0": [],
+      "left | Thigh/left | Stocking strap 3": [],
+      "right | Ribbon band/right | Thigh": [],
+      "right | Ribbon band/right | Smoke silk": [],
+      "right | Thigh/right | Stocking strap 0": [],
+      "right | Thigh/right | Stocking strap 3": [],
+      "left | Thigh/right | Thigh": [],
+      "left | Thigh/right | Smoke silk": [],
+      "left | Thigh/right | Ribbon band": [],
+      "left | Smoke silk/right | Thigh": [],
+      "left | Smoke silk/right | Smoke silk": [],
+      "left | Smoke silk/right | Ribbon band": [],
+      "left | Ribbon band/right | Thigh": [],
+      "left | Ribbon band/right | Smoke silk": [],
+      "left | Ribbon band/right | Ribbon band": [],
+      "Flounce | Alabaster/Flounce | Scarlet": [],
+      "Train | Evening/Train | Cochineal": [],
+      "Flounce | Ruffled red lining/Train | Back": [],
+      "Flounce | Ruffled red lining/Train | Red damask": [],
+      "Flounce | Ruffled red lining/Train | Back turn": [],
+      "Flounce | Ruffled red lining/Train | Back binding": []
+    },
+    "localSelfIntersections": {
+      "left | Ribbon band": {},
+      "left | Thigh": {},
+      "left | Smoke silk": {},
+      "left | Stocking strap 0": {},
+      "left | Stocking strap 3": {},
+      "right | Ribbon band": {},
+      "right | Thigh": {},
+      "right | Smoke silk": {},
+      "right | Stocking strap 0": {},
+      "right | Stocking strap 3": {},
+      "Face | Cheek & profile": {},
+      "Sleeve | Plum": {},
+      "Sleeve | Lining": {},
+      "Sleeve | Cinnabar fold": {},
+      "Flounce | Alabaster": {},
+      "Flounce | Ruffled red lining": {},
+      "Pleats | Damask": {},
+      "Pleats | Petticoat": {},
+      "Train | Back": {},
+      "Train | Red damask": {},
+      "Pleats | Return 1": {},
+      "Train | Evening": {},
+      "Train | Cochineal": {},
+      "Flounce | Scarlet": {}
+    },
+    "tapClearanceMm": {
+      "25": 0.04578,
+      "39": 21.76018,
+      "52": 0.04555
+    },
+    "blenderImport": {
+      "blender": "5.2.2 LTS",
+      "poseSamples": 14365,
+      "vertices": 762449,
+      "maxMm": 0.005574,
+      "frame": 1073.75,
+      "part": "Copper",
+      "vertex": 3615
     }
   }
 }

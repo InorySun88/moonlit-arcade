@@ -20,8 +20,8 @@ for(const [key,file] of Object.entries({portrait:path.join(out,'Yae.glb'),web:pa
  }
  data[key]=gzipSync(bytes,{level:4}).toString('base64')
 }
-for(const [key,file] of Object.entries({art:'yae-front',calm:'studies/e01-calm',front:'studies/v01-front',side:'studies/v02-profile',back:'studies/v03-back'})){
- const buf=await sharp(path.resolve(main,'..',file+'.png')).resize({height:1650,withoutEnlargement:true}).jpeg({quality:93,chromaSubsampling:'4:4:4'}).toBuffer()
+for(const [key,file] of Object.entries({art:'yae-front',calm:'studies/e01-calm',guard:'studies/e05-guard',smile:'studies/e08-smile',front:'studies/v01-front',side:'studies/v02-profile',back:'studies/v03-back'})){
+ const buf=await sharp(path.resolve(main,'..',file+'.png')).resize({height:1650,withoutEnlargement:true}).webp({quality:92}).toBuffer()
  data['ref-'+key]=buf.toString('base64')
 }
 for(const page of ['viewer','web']){

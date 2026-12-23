@@ -11,6 +11,43 @@ const labels={TwoKnocks:'两叩一顿',Idle:'倚锤',Quiet:'静立',Walk:'持锤
 const kinds={portrait:'近景',web:'网页',original:'旧模'}
 const sequence=['Lift','Carry','Crush','Sweep','Rise','Recover']
 const contact={Crush:42,Sweep:42,Rise:42,TwoKnocks:24,Lift:64}
+const expressions={calm:['Quiet',0],guard:['Rise',20],smile:['TwoKnocks',201]}
+// Absolute Blender frames. Offsets are in the Y-up scene, in metres.
+const markers=[
+ [1281,'蓄力 · 右肩','right_arm',.412,-20,7,.047,-.034,.01],
+ [1088,'高举 · 腋下','right_arm',.434,-24,6,.017,.048],
+ [1077,'提锤 · 左腕','left_hand',.392,15,26],
+ [1214,'横扫 · 右腕','right_hand',.391,-6,-5],
+ [1237,'回摆 · 袖口','left_hand',.443,23,4],
+ [1293,'上挑 · 右腕','right_hand',.354,-20,13],
+ [1331,'收锤 · 左腕','left_hand',.354,12,20],
+ [1023,'持锤跑 · 肘窝','right_elbow',.424,-42,4],
+ [1034,'持锤跑 · 左袖翻边','left_elbow',.347,42,-9,.114,-.25,-.15],
+ [1028,'持锤跑 · 左膝','left_shin',.492,18,4],
+ [1048,'持锤跑 · 右膝','right_shin',.492,-19,4],
+ [1012.5,'持锤跑 · 左靴','left_foot',.352,85,7,0,-.078,.015],
+ [1032.5,'持锤跑 · 右靴','right_foot',.352,-85,7,0,-.078,.015],
+ [25,'初叩','left_hand',.286,-4,7,-.125,.005],
+ [39,'抬指','left_hand',.286,-4,7,-.125,.005],
+ [52,'再叩','left_hand',.286,-4,7,-.125,.005],
+ [131.5,'顿地前 · 握柄','right_hand',.35,-27,-4,.0123,.092,.0707],
+ [1099.5,'重砸 · 握柄','right_hand',.311,-76,-14,.0573,-.0755,-.021],
+ [1207.5,'横扫 · 握柄','right_hand',.309,-48,-48,-.0159,-.0594,-.0742],
+ [1305.375,'上挑 · 握柄','right_hand',.305,-67,-43,.0492,-.0622,-.0547],
+ [133,'顿地 · 晚钟','EveningBell',.517,-24,14,0,.134],
+ [142,'余摆 · 铜舌','EveningBell',.239,2,1.6,0,.12,.091],
+ [1496,'双手提锤','right_hand',.502,-31,9,.046,.081],
+ [1661,'收势换握','right_hand',.565,-12,6,.102,.089],
+ [1,'倚锤 · 前襟','pelvis',.511,-2,2,-.023,.028,.116],
+ [415,'倚锤 · 侧辫与袖口','plait',.49,58,3,-.025,-.06,-.008],
+ [622,'静立 · 垂袖','left_hand',.613,4,4,-.027,-.098,-.034],
+ [1189,'横扫 · 起褶','pelvis',.568,-7,20,-.13,.074,.154],
+ [1461,'提锤 · 右后衬边','pelvis',.414,-119,5,-.191,-.055,-.032],
+ [202,'闭眼笑','head',.399,-2,6,0,.036,.055],
+ [216,'抬眼','head',.399,24,6,0,.036,.055],
+ [621,'静立 · 鬓发','head',.398,-2,2,0,.027,.055]
+]
+let marker
 const presets=[...document.querySelectorAll('[data-shot]')]
 const stage=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,16)
 const cache=new Map()
@@ -19,7 +56,7 @@ const clayBoth=clay.clone()
 clayBoth.side=T.DoubleSide
 const offline=location.hash==='#still',lightweight=!!el('web')&&!el('portrait')
 const rad=T.MathUtils.degToRad,clamp=T.MathUtils.clamp
-let renderer,kind,actor,take,parts,playing=false,spin=false,position=0,duration=0,request=0
+let renderer,floor,kind,actor,take,parts,playing=false,spin=false,position=0,duration=0,request=0
 let yaw=0,tilt=0,zoom=1,preset='auto',panX=0,panY=0
 function light(x,y,z,color,intensity){
  const l=new T.DirectionalLight(color,intensity)
@@ -51,7 +88,7 @@ function setup(){
  key.shadow.normalBias=.002
  key.shadow.bias=-.00014
  key.shadow.radius=3
- const floor=new T.Mesh(new T.PlaneGeometry(12,12),new T.ShadowMaterial({opacity:.157,color:0x422542}))
+ floor=new T.Mesh(new T.PlaneGeometry(12,12),new T.ShadowMaterial({opacity:.157,color:0x422542}))
  floor.rotation.x=-Math.PI/2
  floor.receiveShadow=true
  floor.position.y=-.001
@@ -76,6 +113,14 @@ async function load(id){
   o.receiveShadow=true
  })
  const value={model,mixer,actions,joints,surfaces}
+ // F621 is the shared head-relative camera reference for all three expression plates.
+ if(actions.Quiet){
+  actions.Quiet.play()
+  mixer.update(0)
+  joints.head.updateWorldMatrix(true,false)
+  value.calmInverse=joints.head.matrixWorld.clone().invert()
+  mixer.stopAllAction()
+ }
  cache.set(id,value)
  return value
 }
@@ -95,6 +140,7 @@ function setSpin(v){
  spin=v
  el('spin').setAttribute('aria-pressed',v)
 }
+const cursor=v=>!playing&&Number.isInteger(v*8)?v:Math.round(v)
 function pose(){
  let p=position,clip=parts[0]
  for(clip of parts){
@@ -111,59 +157,83 @@ function pose(){
  actor.active.time=Math.min(clip.action.getClip().duration,p/fps)
  actor.mixer.update(0)
  actor.model.updateMatrixWorld()
- const frame=Math.round(position),base=budget.master.takes.find(c=>c[0]===clip.name)
+ const frame=cursor(position),base=budget.master.takes.find(c=>c[0]===clip.name)
  el('seek').value=frame
  el('frame').innerHTML='<b>'+frame+'</b> / '+duration+'<span class="unit"> 帧</span>'
  el('time').textContent=(position/fps).toFixed(2)+' s'
  el('label').textContent=labels[clip.name]
- el('action').textContent=clip.name.toUpperCase()+(kind==='original'?'':'　F'+String(base[1]+Math.round(p)).padStart(4,'0'))
+ el('action').textContent=clip.name.toUpperCase()+(kind==='original'?'':'　F'+String(base[1]+cursor(p)).padStart(4,'0'))
 }
-function applyCamera(u,v,cx,cy,cz,span){
+function applyCamera(u,v,cx,cy,cz,span,followHead=false){
  const center=new T.Vector3(cx,cy,cz)
  center.x+=panX*Math.cos(u)
  center.z-=panX*Math.sin(u)
  center.y+=panY
  camera.position.set(Math.sin(u)*Math.cos(v),Math.sin(v),Math.cos(u)*Math.cos(v)).multiplyScalar(6).add(center)
  camera.lookAt(center)
+ if(followHead)camera.applyMatrix4(new T.Matrix4().multiplyMatrices(actor.joints.head.matrixWorld,actor.calmInverse))
  const h=span*zoom*.5,w=h*canvas.width/canvas.height
+ // Fade an edge-on floor shadow before it breaks into disconnected pixels.
+ floor.material.opacity=.157*T.MathUtils.smoothstep(Math.abs(Math.sin(v))*canvas.height/(2*h),.35,2.5)
  Object.assign(camera,{left:-w,right:w,top:h,bottom:-h})
  camera.updateProjectionMatrix()
  renderer.render(stage,camera)
 }
+const comparingArt=()=>take==='TwoKnocks'&&el('compare').value==='art'
+const comparingExpression=()=>expressions[el('compare').value]?.[0]===take
 function draw(){
  if(!actor)return
  const u=rad(yaw),v=rad(tilt),aspect=canvas.width/canvas.height
  const joint=name=>actor.joints[name]?.getWorldPosition(new T.Vector3())
  let h=1.916,w=1.366,center=new T.Vector3(0,.865,.074)
  const bare=take==='Quiet'||take.endsWith('Free')
+ const followHead=preset==='face'&&comparingExpression()
  if(take==='Idle'||take==='TwoKnocks'){
-  center.x=-.072;center.z=.19
-  if(el('compare').value==='art'){h=1.866;w=1.209}
+  // The train swings furthest behind her just after the strike (F138).
+  // Centre the orbit between that arc and the front corner of the anvil.
+  center.set(-.072,.863,-.07)
+  w=1.411
+  if(comparingArt()){
+   // Match the saved Cycles camera. Translate the pivot along the same
+   // line of sight so a turn on a narrow screen still includes the train.
+   center.set(-.0983986,.8342995,-.07)
+   h=1.81621;w=1.464
+  }
  }else if(bare){
-  if(take==='Quiet'){h=1.825;w=1.14}
+  if(take==='Quiet'){center.set(.0048,.8566,.0402);h=1.815;w=1.14}
   else{center.z=-.066;w=1.84;h=1.971}
  }else if(['Walk','Run','Carry','Lift','Recover'].includes(take)){
   center.set(-.132,.887,.083);w=1.962;h=2.024
  }else{
   center.set(-.038,1.219,.449);h=2.829;w=3.572
-  if(take==='Sweep'){center.y=1.013;h=2.365}
+  if(take==='Sweep'){center.y=1.013;h=2.44}
  }
- if(preset==='face'){
-  const art=el('compare').value==='calm'
-  center=joint('head').add(new T.Vector3(-.003,art?.027:.043,.044))
-  h=art?.324:.417;w=art?.33:.456
+ if(preset==='marker'){
+  const [,,bone,span,,,x=0,y=0,z=0]=marker
+  center=joint(bone).add(new T.Vector3(x,y,z))
+  w=h=span
+ }else if(preset==='face'){
+  if(followHead){
+   center.set(.00018,1.53649,.0791)
+   w=h=.3333
+  }else{
+   center=joint('head').add(new T.Vector3(-.003,.043,.044))
+   h=.417;w=.456
+  }
  }else if(preset==='arm'){
-  center=joint('right_arm');center.y-=.031;h=.528;w=.545
+  center=joint('right_arm').lerp(joint('left_arm'),Math.min(.39,.2*aspect));center.y-=.031;h=.528;w=.545
  }else if(preset==='grip'){
   center=joint('right_hand').lerp(joint('left_hand'),.51);h=.514;w=.612
  }else if(preset==='bell'){
   center=new T.Vector3(0,.124,0).applyMatrix4(actor.joints.EveningBell.matrixWorld)
   h=.539;w=.612
  }
- applyCamera(u,v,center.x,center.y,center.z,Math.max(h,w/aspect))
+ applyCamera(u,v,center.x,center.y,center.z,Math.max(h,w/aspect),followHead)
 }
 function resize(){
- const {width,height}=el('surface').getBoundingClientRect(),dpr=Math.min(lightweight?1.5:2,devicePixelRatio)
+ const {width,height}=el('surface').getBoundingClientRect()
+ // Supersample small comparison panes even on displays with a 1:1 pixel ratio.
+ const dpr=Math.min(lightweight?1.5:2,Math.min(width,height)<300?2:devicePixelRatio)
  renderer.setSize(Math.max(1,Math.floor(width*dpr)),Math.max(1,Math.floor(height*dpr)),false)
  draw()
 }
@@ -175,6 +245,10 @@ function angle(mode){
  yaw=({face:-4,arm:-42,grip:-12,bell:-17,side:-90,back:180})[mode]??
   ({Crush:46,Sweep:-38,Rise:-68,Carry:-12,Lift:-27,Recover:-27,Walk:-62,Run:-65,'Walk Free':-74,'Run Free':-74,sequence:-37})[take]??0
  tilt=mode==='auto'?({Crush:4,Sweep:12,Rise:3,sequence:5})[take]??.46:['grip','arm','bell'].includes(mode)?6:mode==='face'?1.27:1
+ if(take==='Quiet'&&['auto','side','back'].includes(mode))tilt=.27
+ if(mode==='auto'&&comparingArt()){yaw=1.632;tilt=1.377}
+ if(mode==='face'&&comparingExpression()){yaw=-.6;tilt=1.628}
+ if(mode==='marker'){yaw=marker[4];tilt=marker[5]}
  presets.forEach(b=>b.setAttribute('aria-pressed',b.dataset.shot===preset))
  draw()
 }
@@ -196,6 +270,14 @@ function choose(name,play=true,at=0,keep=false){
  if(!keep)angle('auto')
  else draw()
 }
+function showReference(id){
+ if(id==='art')return choose('TwoKnocks',false)
+ // The old asset only has Idle and TwoKnocks.
+ const [clip,at]=expressions[id]||['Quiet',0]
+ if(kind==='original')choose('Idle',false)
+ else choose(clip,false,at)
+ angle(expressions[id]?'face':id==='front'?'auto':id)
+}
 async function change(id){
  const ticket=++request
  el('msg').hidden=false
@@ -203,10 +285,12 @@ async function change(id){
  try{next=await load(id)}catch(e){fail(e);return}
  if(ticket!==request)return
  if(actor)stage.remove(actor.model)
- const returnToArt=kind==='original'&&id!=='original'&&el('compare').value==='art'
+ const reference=(kind==='original'||id==='original')&&el('compare').value
  actor=next
  setClay(el('clay').getAttribute('aria-pressed')==='true')
  kind=id
+ el('marker').disabled=kind==='original'
+ if(kind==='original'&&preset==='marker')preset='auto'
  stage.add(actor.model)
  const info=budget[id]
  el('meta').innerHTML=info.triangles.toLocaleString('en-US')+' TRI<br>'+info.bones+' 骨　·　采样 '+fps+' FPS'
@@ -223,7 +307,7 @@ async function change(id){
   button.onclick=()=>{choose(name);button.scrollIntoView({block:'nearest',inline:'nearest'})}
   el('takes').append(button)
  }
- if(returnToArt)choose('TwoKnocks',false)
+ if(reference)showReference(reference)
  else if(take&&available.includes(take))choose(take,playing,position,true)
  else choose('TwoKnocks',false)
  el('msg').hidden=true
@@ -250,16 +334,27 @@ function controls(){
   el('lod').append(b)
  }
  if(el('lod').childElementCount===1)el('lod').firstElementChild.textContent=kinds[kind]+'档'
+ for(const [frame,title] of markers)el('marker').add(new Option('F'+String(frame).padStart(4,'0')+'　'+title,frame))
+ el('marker').onchange=e=>{
+  const frame=Number(e.target.value)
+  if(!frame)return
+  marker=markers.find(([f])=>f===frame)
+  const [clip,first]=budget.master.takes.find(([,a,b])=>frame>=a&&frame<=b)
+  e.target.selectedIndex=0
+  e.target.blur()
+  choose(clip,false,frame-first)
+  angle('marker')
+  el('takes').querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})
+ }
  el('compare').onchange=e=>{
   const id=e.target.value,ref=el('reference')
   ref.parentElement.hidden=!id
   if(id){
-   ref.dataset.study=id
-   ref.src='data:image/jpeg;base64,'+el('ref-'+id).textContent
+   ref.dataset.study=expressions[id]?'face':id
+   ref.src='data:image/webp;base64,'+el('ref-'+id).textContent
    ref.alt=e.target.selectedOptions[0].textContent
    el('badge').textContent=String(e.target.selectedIndex).padStart(2,'0')+'   /   '+ref.alt
-   if(id==='art')choose('TwoKnocks',false)
-   else{choose(kind==='original'?'Idle':'Quiet',false);angle(id==='calm'?'face':id==='front'?'auto':id)}
+   showReference(id)
   }
   resize()
  }
@@ -278,8 +373,8 @@ function controls(){
   seek(first)
  }
  el('seek').oninput=e=>seek(+e.target.value)
- el('next').onclick=()=>seek(Math.round(position)+1)
- el('prev').onclick=()=>seek(Math.round(position)-1)
+ el('next').onclick=()=>seek(Math.floor(position)+1)
+ el('prev').onclick=()=>seek(Math.ceil(position)-1)
  el('spin').onclick=()=>setSpin(!spin)
  el('clay').onclick=()=>{
   if(!actor)return
@@ -310,7 +405,7 @@ function controls(){
  canvas.ondblclick=()=>angle('auto')
  window.onkeydown=e=>{
   if(!actor||e.target.matches('select')||e.altKey||e.ctrlKey||e.metaKey)return
-  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(Math.round(position)+(e.key==='ArrowLeft'?-1:1))}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();el(e.key==='ArrowLeft'?'prev':'next').click()}
   if(e.code==='Space'){e.preventDefault();setPlaying(!playing)}
   if(e.key==='Escape')angle('auto')
  }

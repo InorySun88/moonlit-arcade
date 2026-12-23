@@ -10,6 +10,7 @@
     "surfaces": "node tools/rebuild.mjs --surfaces",
     "audit": "node tools/rebuild.mjs --audit",
     "render": "node tools/rebuild.mjs --plates",
+    "film": "node tools/rebuild.mjs --film",
     "test": "node verify.mjs",
     "reels": "node tools/play.mjs --reels",
     "browser": "node tools/play.mjs"

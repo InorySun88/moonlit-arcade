@@ -37,4 +37,33 @@ check(480,24,491,true)
 check(480,492,null,false)    // joining non-indexed parts generates indices
 check(480,491,null,true)
 check(480,800,0,true)        // an existing empty index contributes zero, not 800
+
+// The actual production problem is construction of a populated default primitive,
+// not whether a helper happens to be named clone. Observe the discarded default
+// buffers at the point Three copies in the real proxy, without overriding clone.
+{
+  const m={enamel:{},glow:{}},drum=geometry(24,480)
+  const low=new T.TorusGeometry(1,.2,4,8)
+  const original=low.attributes.position.array.slice(),proxies=new Map([[drum,low]])
+  const copy=T.BufferGeometry.prototype.copy
+  let copies=0,populated=0,fit,model
+  T.BufferGeometry.prototype.copy=function(source){
+    if(source===low){
+      copies++
+      if(this.getAttribute('position'))populated++
+    }
+    return copy.call(this,source)
+  }
+  try{
+    fit=wallFittings({m,kit:{},drum,proxies});model=fit('stool')
+  }finally{T.BufferGeometry.prototype.copy=copy}
+  const solid=model.meshes.find(o=>o.mat===m.enamel).g
+  assert.equal(proxies.get(solid).index.count,12*low.index.count+504)
+  assert.deepEqual(low.attributes.position.array,original,'source primitive stays untouched')
+  assert.equal(fit('stool'),model)
+  assert.equal(copies,12,'all eligible proxy parts still get copied')
+  assert.equal(populated,0,'do not build discard-only default primitives for a joined far fitting')
+}
+
+
 console.log('Outer fitting LOD: size/ratio boundaries, mixed indices, clone counts and cache identity passed.')

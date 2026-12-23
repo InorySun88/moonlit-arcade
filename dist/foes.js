@@ -7,12 +7,15 @@ import {castellans} from './rules/castellans.js'
 import {regalia} from './regalia.js'
 import {vestments} from './vestments.js'
 import {fanDance,foxFur,foldingFan} from './fox.js'
+import {foxMotion} from './fox-motion.js'
 import {textiles} from './atelier.js'
 import {wardrobe} from './wardrobe.js'
 import {afterBreak} from './afterbreak.js'
 import {footwork} from './footwork.js'
 import {briarWitch} from './briar.js'
 import {armor,hipPlate} from './armor.js'
+import {characterAssets} from './character-assets.js'
+import {characterModel} from './character-model.js'
 import {landingFor,knockdown} from './knockdown.js'
 
 const sides=[-1,1],clothRotation=new T.Quaternion()
@@ -116,7 +119,7 @@ export function createFoe(id,tex){
   const trail=(group,m,fn,r=.006,n=30)=>add(group,m,tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
   const beads=(group,m,fn,r=.005,n=24)=>{for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
   const lordScale=id.startsWith('lord_')?3.5:peony?2.92:keeper?2.56:0
-  let height=1.53,shade=.52,lift=0,hand,style,face,stancePose,rosePose,downPose,fracture,post,drapePose
+  let height=1.53,shade=.52,lift=0,hand,style,face,stancePose,rosePose,downPose,fracture,post,drapePose,motion
   function lantern(parent,x,y,z,r){
     const o=joint(parent,x,y,z)
     o.scale.setScalar(r)
@@ -543,7 +546,10 @@ export function createFoe(id,tex){
     if(lordScale)animations.push((t,p,a,h,d)=>{
       if(root.scale.y>1.5)neck.rotation.x+=(.33-.14*a)*(1-d)
     })
-    if(fox)drapePose=fanDance(tailoring)
+    if(fox){
+      drapePose=fanDance(tailoring)
+      motion=tailoring.motion=foxMotion(tailoring,id)
+    }
     else if(arms[0].veil)drapePose=(t,p,a,low)=>{
       for(const {arm,veil,s} of arms){
         veil.rotation.set(.21+.152*sin(t*1.82+s)+.55*a,-s*.17,s*(.184+.156*sin(t*1.5+s)+.233*p))
@@ -818,7 +824,7 @@ export function createFoe(id,tex){
   }
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
   batches.clear()
-  for(const mat of materials){
+  function battleMaterial(mat){
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
     mat.customProgramCacheKey=()=>key+'-wraith'
     mat.onBeforeCompile=(s,r)=>{
@@ -837,12 +843,22 @@ export function createFoe(id,tex){
         #include <opaque_fragment>`)
     }
   }
-  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null){
+  for(const mat of materials)battleMaterial(mat)
+  // The CPU opponent continues to own hit targets, aim, stage logic and physics.
+  // The GLB is a sibling, in the same metre-scale frame as the procedural body.
+  const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{torso.visible=!on},battleMaterial):null
+  skin?.start()
+  let previousLow=0,standingUp=false
+  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null,progress=null){
     pulse.value=h*h
     ash.value=max(dissolve,fade(d,.53,1))
     const low=downPose?max(ward,fade(d,0,.49),stun,frame?.low||0):0
     temper.value=frame?(1-low)*(1-d)*(frame.dying?-frame.exhausted:.39+.12*sin(6*t)+.27*frame.push):0
     p*=1-low
+    // Her own choreography replaces the shared wind-up and lunge.
+    const acting=motion?.state.weight||0
+    p*=1-acting;a*=1-acting
+    motion?.rest()
     const drop=downPose?0:min(1,d+.42*stun)
     if(!wolf&&!gargoyle&&!crow&&!moth&&!spider){
       torso.rotation.z=(snake?.1:.031)*sin(1.13*t)-drop*(snake?.66:1.38)
@@ -859,16 +875,27 @@ export function createFoe(id,tex){
       light.color.set(energy).multiplyScalar(2.9*accent)
     }
     stancePose?.(t,p,a,h,drop,low,stage,frame)
+    motion?.apply(t,low)
     if(frame)post.pose(t,frame,low)
     rosePose?.(t,p,a,h,drop,low,stage,frame)
     downPose?.(t,low,h,d,frame)
     drapePose?.(t,p,a,low,stage)
     fracture?.(stage>=2?shatter:fade(d,.006,.71),stage>2?0:low)
+    if(skin){
+      // Recover is the approved 2.35s down-and-up take. Map gameplay depth to each
+      // half instead of restarting the clip (or accumulating a rotation on recovery).
+      if(Math.abs(low-previousLow)>.0001)standingUp=low<previousLow
+      previousLow=low
+      if(low>.001)skin.sample('Recover',t,(standingUp?2.011-.751*low:.128+.656*low)/2.35)
+      else if(move)skin.sample(move,t,progress)
+      else skin.sample(frame&&!frame.dying?'Invitation':'Idle',t)
+    }
   }
   function release(){
+    skin?.stop()
     for(const g of geometries)g.dispose()
     for(const mat of materials)mat.dispose()
     root.removeFromParent()
   }
-  return {root,pose,post,height,lift,shade,energy,hand,release,style,face,lordScale}
+  return {root,pose,post,motion,height,lift,shade,energy,hand,release,style,face,lordScale}
 }

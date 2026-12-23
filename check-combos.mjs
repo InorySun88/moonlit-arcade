@@ -14,7 +14,10 @@ const {G,createJourney,slot}=await import('./dist/rpg.js')
 const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 // Keep scripted hands stable (in particular, whether 迅雷 is held).
-const seed=913721,samples=Number(process.argv[2]||6),runSeed=Number(process.argv[3]||seed)
+// The default run is required: fixed rules, then a short seeded walk checking the state after every card.
+// --rates (npm run combos:rates) deals more hands and also requires each route's completion rate.
+const args=process.argv.slice(2).filter(a=>!a.startsWith('--')),rates=process.argv.includes('--rates')
+const seed=913721,samples=Number(args[0]||(rates?100:6)),runSeed=Number(args[1]||seed)
 assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(runSeed))
 const base=createJourney(world,map,null,seed)
 base.begin()
@@ -22,7 +25,7 @@ const {cards}=G.getContent(),A=G.arsenal
 const keys=Object.keys(A.mixed),schools=Object.keys(disciplines)
 const zones=b=>[...b.hand,...b.draw,...b.discard,...b.excluded]
 const definitions=s=>s.battle.hand.map(id=>G.definition(s,id))
-const mode=process.argv[4]||'endurance',blind=process.argv.includes('--blind')
+const mode=args[2]||'endurance',blind=process.argv.includes('--blind')
 const fights={
   lord:{node:43,type:'主Boss'},
   first:{node:1,type:'战斗',monsters:['court_ember']},
@@ -581,7 +584,9 @@ for(const key of [...schools,...keys]){
       const route=[]
       if(s.hp<s.maxhp*.5&&s.potions&&!G.combos.overheated(b))assert(G.potion(s).ok)
       verifyPiles(s)
-      while(s.battle===b&&b.turn===round&&!finished&&route.length<35){
+      // 天华 can land early and redraw five cards. Play on until the route has its full length.
+      const complete=()=>finished&&(swap?after>=2:attacks>=opening)
+      while(s.battle===b&&b.turn===round&&!complete()&&route.length<35){
         if(!blind&&b.arm==='katana'&&b.bladeRank&&s.hp<s.maxhp*.75&&s.potions&&!b.potionUsed&&!G.combos.overheated(b))assert(G.potion(s).ok)
         const hand=definitions(s),options=hand.map((d,i)=>i).filter(i=>!G.cardReason(s,i))
         const choose=fn=>{
@@ -617,9 +622,17 @@ for(const key of [...schools,...keys]){
           idx??=choose(d=>opened(d)&&!d.move.power)
         }
         const ready=swap?after>=2:attacks>=opening
+        // 天华 is triggered by 焚苑 discarding it, never by directly playing it.
+        const crown=d=>d.move?.book==='blaze'&&hand.some(card=>card.move?.book==='crown')
+        const prepareCrown=swap?transfers&&after>=1:attacks>=opening-1
         if(b.arm!=='daggers'&&swap&&!transfers&&attacks>=2&&!b.heatUsed)idx??=choose(utility)
         if(swap&&!transfers&&attacks>=opening)idx??=choose(d=>d.link)
         if(ready)idx??=choose(d=>d.move?.finish||d.move?.drop)
+        if(!blind&&prepareCrown)idx??=choose(crown)
+        // 护蕊 and 莲华 return cards from the grave. Use them once 焚苑 lies there, and otherwise keep them.
+        const held=k=>hand.some(d=>d.move?.book===k),recall=d=>d.move?.book==='veil'||d.move?.book==='link'
+        const milled=held('crown')&&!held('blaze')&&b.discard.some(id=>G.definition(s,id).move?.book==='blaze')
+        if(!blind&&b.arm==='katana'&&(milled||b.bookGauge>=100&&held('crown')))idx??=choose(recall)
         if(!blind&&b.arm==='daggers'&&idx===undefined){
           const build=!swap||transfers,bright=G.combos.sunlit(b),cold=G.combos.moonlit(b)
           if(build&&(!bright||!cold)&&!b.shadowDouble)idx=choose(d=>d.move?.shadowDouble)
@@ -629,11 +642,13 @@ for(const key of [...schools,...keys]){
           if(build&&!cold)idx??=choose(d=>d.move?.school==='sleight'&&d.move.power&&!d.move.lunarEclipse&&!d.move.drop)
         }
         if(b.arm==='daggers'&&swap&&!transfers&&attacks>=2&&!b.heatUsed)idx??=choose(utility)
-        idx??=choose(d=>d.move?.power&&!d.move.finish&&(!d.move.drop||swap&&!transfers))
+        idx??=choose(d=>d.move?.power&&!d.move.finish&&(blind||d.move.book!=='blaze'&&!(held('crown')&&recall(d)))&&(!d.move.drop||swap&&!transfers))
         idx??=choose(d=>d.move?.drop)
         idx??=choose(d=>d.move?.reflect)
         idx??=choose(d=>d.move?.copy)
-        idx??=choose(utility)
+        idx??=choose(d=>utility(d)&&(blind||!recall(d)))
+        if(!blind)idx??=choose(d=>d.move?.book==='blaze'&&!crown(d))
+        idx??=choose(d=>utility(d)||recall(d))
         if(idx===undefined)break
         const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,used=b.heatUsed,cap=b.heatCap,scale=b.scale,hits=b.comboHits
         const mirrorCount=b.clones?.length||0
@@ -687,7 +702,10 @@ for(const key of [...schools,...keys]){
           if(b.turn===round)assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[heat,used,0,0])
           finished=events.some(e=>e.type==='damage'&&order.includes(e.skillOrigin)&&e.final>0)
         }else if(d.move?.power){
-          const landed=b.events.slice(n).some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
+          const events=b.events.slice(n)
+          const landed=events.some(e=>e.type==='damage'&&e.skillId===d.id&&(e.hp>0||e.violet>0))
+          const crownLanded=d.move.book==='blaze'&&events.some(e=>e.type==='card-start'&&e.bookTrigger==='焚苑送墓')&&
+            events.some(e=>e.type==='damage'&&e.source==='player'&&!e.shadow&&e.skillOrigin==='katana_lotus_crown'&&(e.hp>0||e.violet>0))
           if(d.move.drop&&ready){
             assert(moon>0)
             if(b.turn===round)assert.equal(b.moon,0)
@@ -709,12 +727,14 @@ for(const key of [...schools,...keys]){
               const expected=d.move.finish==='fixed'?Math.min(cap,heat+100):cap
               assert.deepEqual([b.heat,b.heatUsed],[expected,used],d.name)
             }
-            if(d.move.sea&&b.turn===round)assert.equal(b.sun,Math.min(100,sun+(doubling?40:20)))
+            // A retained dagger card cannot charge the gauge from another weapon.
+            if(d.move.sea&&b.turn===round)assert.equal(b.sun,prev==='daggers'?Math.min(100,sun+(doubling?40:20)):sun)
             finished=landed
           }else if(landed){
             if(transfers)after++
             else attacks++
           }
+          if(crownLanded)finished=true
         }
         if(s.battle)verifyPiles(s)
       }
@@ -751,8 +771,8 @@ for(const key of [...schools,...keys]){
 }
 const worst=Math.min(...tally.flatMap(row=>row.turns.map(t=>t.pass)))/samples
 console.log('Minimum '+(100*worst).toFixed(2)+'% in '+((Date.now()-start)/1000).toFixed(2)+'s')
-if(process.argv[2])console.log(JSON.stringify({seed:runSeed,samples,mode,blind,tally}))
-if(mode==='endurance'||mode==='lord'){
+if(args[0])console.log(JSON.stringify({seed:runSeed,samples,mode,blind,tally}))
+if(rates&&(mode==='endurance'||mode==='lord')){
   const swaps=2*Math.floor(samples/4)+Math.min(samples%4,2)
   for(const row of tally)for(const t of row.turns){
     if(swaps)assert(t.swap/swaps>.9,row.key+' switch route')

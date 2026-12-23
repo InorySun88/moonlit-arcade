@@ -2,7 +2,7 @@
 
 [分层平面](proposal/plan.html) · [逐室放线](rooms.md) · [门禁与接线](specs.md) · [实机记录](acceptance.md) · [原始陈设稿](study.png)
 
-[![从断桥到逆潮闸的纵剖，标出悬杯、沉淀井和废洗场的上下交叉](structure.png)](structure.svg)
+[![从断桥到逆潮闸的纵剖，标出悬杯、沉淀井和废洗场的上下交叉](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/structure.png)](structure.svg)
 
 ## 南北开口
 
@@ -39,7 +39,7 @@
 
 | 闸前的下行梯与回水镜 | 高廊镜面 | 外楼隔着南扉望向腹地 |
 |---|---|---|
-| ![蓝灯祈室东侧回水镜与台阶](review/north/shortcut.webp) | ![沉星高廊镜门](review/north/looking-glass.webp) | ![刻漏南扉初访仍未抽闩](review/north/locked.webp) |
+| ![蓝灯祈室东侧回水镜与台阶](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/shortcut.webp) | ![沉星高廊镜门](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/looking-glass.webp) | ![刻漏南扉初访仍未抽闩](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/locked.webp) |
 
 ## 道路和近路
 
@@ -49,7 +49,7 @@
 
 | 02 房心往北，穿过长桌之间的通道 | 梯口往下看，灯和地毯接续到 B16 |
 |---|---|
-| ![酒税长桌的轴线与北墙天平](review/north/books.webp) | ![穿桶井梯口两侧的灯](review/north/ledger-stairs.webp) |
+| ![酒税长桌的轴线与北墙天平](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/books.webp) | ![穿桶井梯口两侧的灯](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/ledger-stairs.webp) |
 
 保留三条本区可操作的近路，其余旧机关所在的通路常开。表中距离按 **门两侧相邻落脚格** 的三维路径计算，不计镜门。末列是从操作点走到最近休息室房心的距离，包含开门后的首次通过。实测角色脚程另见[验收](acceptance.md)。
 
@@ -65,7 +65,7 @@
 
 | 西廊初访 | 从后区放下悬梯后 |
 |---|---|
-| ![收起的梯子和断旗余歌](review/north/foot.webp) | ![放梯后从梯脚上望](review/north/down.webp) |
+| ![收起的梯子和断旗余歌](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/foot.webp) | ![放梯后从梯脚上望](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/down.webp) |
 
 [白翼圣像](../../dist/votive.js)沿用一区同一组几何和[银绫祈祷动作](../../dist/yinling.js)。参考《晓月圆舞曲》《暗黑诅咒》进入专用存档室后短暂停步的节奏。银绫转向圣像，镜头让出双翼和膝下的落点，屈膝、祷光、起身后交还控制。19 处房心使用同一套交互。与礼拜堂共用 14 米外的圣像简模，近景和祈祷使用完整羽翼。
 
@@ -73,7 +73,7 @@
 
 | 守盏楼 131 空杯架 | 量漏楼 139 乌铜分针 |
 |---|---|
-| ![近处露台仰看主塔红窗](review/north/spire.webp) | ![从外楼看时计塔钟盘](review/north/dial.webp) |
+| ![近处露台仰看主塔红窗](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/spire.webp) | ![从外楼看时计塔钟盘](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/dial.webp) |
 
 - [外望构件](../../dist/cellar-skyline.js)沿用大道坐标与塔位。27 圣堂裂口朝（0，100.27，−324），30 箍梁井朝（−471.2，744，−1201.35），59 东风井朝（380，452，−958.74）。131 和 139 移动时，凸窗、塔身、扶壁、桥拱和尖顶之间有真实遮挡与视差。主塔与时计塔最高点分别为 1,008、556 米。
 - [镜门](../../dist/outer-mirrors.js)沿用现有的东西塔实景贴图，近处保留石框、发光环、升降栅和碰撞。回水镜使用水面材质。开闩和落梯只改本地通路与外观。

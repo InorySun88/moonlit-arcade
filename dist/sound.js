@@ -71,6 +71,21 @@ export function ambience(music){
         }
         return
       }
+      if(kind==='gatePursuit'){
+        // Muffled footsteps recede behind the closed gate. Its unseen speaker
+        // still has subtitled lines with the game's sound switched off.
+        for(const [i,hz] of [95,80,86,72].entries())chime(hz,.16,.13-i*.022,i*.24)
+        return
+      }
+      if(kind==='gateSigh'){
+        const t=ctx.currentTime,breath=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+        breath.buffer=air;filter.type='bandpass';filter.frequency.setValueAtTime(950,t)
+        filter.frequency.exponentialRampToValueAtTime(430,t+.52)
+        gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.082,t+.12)
+        gain.gain.exponentialRampToValueAtTime(.0001,t+.58)
+        breath.connect(filter).connect(gain).connect(master);breath.start(t,0,.60)
+        return
+      }
       if(kind==='sheathe'){
         chime(235,.09,.21);chime(1811,.162,.108);chime(2654,.66,.067,.009)
         chime(523.25,1.135,.048,.039)

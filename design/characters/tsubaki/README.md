@@ -1,5 +1,7 @@
 # 椿　TSUBAKI
 
+[Blender 重制与实测](blender/README.md)　·　[全身工程](blender/Tsubaki.blend)　·　[同步对照](blender/viewer.html)　·　[动作短片](blender/review/motion.mp4)
+
 《月蚀迷城》鞭系 NPC　·　28 岁　·　171 厘米　·　专武「返棘」
 
 [离线查看器](model/viewer.html)　·　[三维模型](model/Tsubaki.glb)　·　[一圈归掌视频](review/return.mp4)　·　[高清设定总图](tsubaki-sheet.png)　·　[获批正面](tsubaki-front.png)

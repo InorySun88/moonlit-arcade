@@ -1,0 +1,219 @@
+{
+  "sourceSha256": "df600b45c0d6dea61c44a1a157353b93c1175a22235fb66b4ea309602ca883a9",
+  "frames": 1807,
+  "armed": 1408,
+  "handoffSubframes": 129,
+  "pairs": {
+    "hammer/skin": [],
+    "hammer/face": [],
+    "hammer/silk": [],
+    "hammer/sleeve": [],
+    "hammer/bodice": [],
+    "hammer/sash": [],
+    "hammer/train": [],
+    "hammer/pleats": [],
+    "hammer/boots": [],
+    "hammer/leftLeg": [],
+    "hammer/rightLeg": [],
+    "hammer/braid": [],
+    "hammer/pin": [],
+    "hammer/brassard": [],
+    "shaft/skin": [],
+    "shaft/face": [],
+    "shaft/silk": [],
+    "shaft/sleeve": [],
+    "shaft/bodice": [],
+    "shaft/sash": [],
+    "shaft/train": [],
+    "shaft/pleats": [],
+    "shaft/boots": [],
+    "shaft/leftLeg": [],
+    "shaft/rightLeg": [],
+    "shaft/braid": [],
+    "shaft/pin": [],
+    "shaft/brassard": [],
+    "braid/skin": [],
+    "braid/silk": [],
+    "braid/sleeve": [],
+    "braid/sash": [],
+    "braid/train": [],
+    "braid/pleats": [],
+    "braid/brassard": [],
+    "nape/skin": [],
+    "nape/sleeve": [],
+    "nape/silk": [],
+    "wisps/skin": [],
+    "wisps/sleeve": [],
+    "wisps/silk": [],
+    "wisps/brassard": [],
+    "sleeve/skin": [],
+    "sleeve/silk": [],
+    "sleeve/face": [],
+    "sleeve/bodice": [],
+    "sleeve/sash": [],
+    "sleeve/pleats": [],
+    "sleeve/train": [],
+    "sleeve/leftLeg": [],
+    "sleeve/rightLeg": [],
+    "sleeve/brassard": [],
+    "leftLeg/train": [],
+    "leftLeg/pleats": [],
+    "rightLeg/train": [],
+    "rightLeg/pleats": [],
+    "boots/train": [],
+    "sash/train": [],
+    "backBow/train": [],
+    "backBow/pleats": [],
+    "brassard/face": [],
+    "brassard/bodice": [],
+    "brassard/sash": []
+  },
+  "geometry": {
+    "skin": [
+      "Skin | Continuous shoulders"
+    ],
+    "face": [
+      "Face | Cheek & profile"
+    ],
+    "shaft": [
+      "Bell | Crown",
+      "Bell | Socket",
+      "Bell | TapCap",
+      "Bell | Walnut"
+    ],
+    "hammer": [
+      "Bell | BellShell",
+      "Bell | BellWindow",
+      "Bell | LeftAnvil",
+      "Bell | RightAnvil"
+    ],
+    "silk": [
+      "Silk | Crossed left",
+      "Silk | Crossed right",
+      "Silk | Ivory wrap"
+    ],
+    "sleeve": [
+      "Sleeve | Cinnabar fold",
+      "Sleeve | Plum"
+    ],
+    "bodice": [
+      "Sash | Folded silk",
+      "Stays | Damascene"
+    ],
+    "sash": [
+      "Far silk | Cinnabar",
+      "Near silk | Cinnabar",
+      "Obijime | Knot",
+      "Obijime | Knot twist"
+    ],
+    "backBow": [
+      "Reverse | Far silk | Cinnabar",
+      "Reverse | Near silk | Cinnabar",
+      "Reverse | Obijime | Knot",
+      "Reverse | Obijime | Knot twist"
+    ],
+    "train": [
+      "Train | Back",
+      "Train | Back binding",
+      "Train | Back turn",
+      "Train | Evening"
+    ],
+    "pleats": [
+      "Flounce | Alabaster",
+      "Pleats | Damask",
+      "Pleats | Petticoat"
+    ],
+    "boots": [
+      "left | Cordovan",
+      "left | Outsole",
+      "right | Cordovan",
+      "right | Outsole"
+    ],
+    "leftLeg": [
+      "left | Smoke silk",
+      "left | Thigh"
+    ],
+    "rightLeg": [
+      "right | Smoke silk",
+      "right | Thigh"
+    ],
+    "braid": [
+      "Plait | Loosened wisps",
+      "Plait | Strand 1",
+      "Plait | Strand 2",
+      "Plait | Strand 3",
+      "Plait | Twist 1",
+      "Plait | Twist 2",
+      "Plait | Twist 3",
+      "Ribbon | Folded silk",
+      "Ribbon | Free ends"
+    ],
+    "nape": [
+      "Braid | Shoulder sweep",
+      "Plait | Nape bridge"
+    ],
+    "wisps": [
+      "Temple | Nape",
+      "Temple | Ringlets left",
+      "Temple | Ringlets right",
+      "Veil | Nape tendrils",
+      "Veil | Tendrils left",
+      "Veil | Tendrils right"
+    ],
+    "pin": [
+      "Ginkgo | Braided knot",
+      "Ginkgo | Four folded leaves"
+    ],
+    "brassard": [
+      "Brassard | Brocade"
+    ]
+  },
+  "skinSelfIntersections": {},
+  "sections": {
+    "leftWrist": {
+      "minAreaRatio": 0.873819,
+      "frame": 198
+    },
+    "leftElbow": {
+      "minAreaRatio": 0.825722,
+      "frame": 1115
+    },
+    "leftKnee": {
+      "minAreaRatio": 0.864277,
+      "frame": 1028
+    },
+    "rightWrist": {
+      "minAreaRatio": 0.917577,
+      "frame": 1217
+    },
+    "rightElbow": {
+      "minAreaRatio": 0.892846,
+      "frame": 1217
+    },
+    "rightKnee": {
+      "minAreaRatio": 0.864601,
+      "frame": 1994
+    }
+  },
+  "tapClearanceMm": {
+    "1": 21.7489,
+    "25": 0.0083,
+    "39": 21.7488,
+    "52": 0.0083,
+    "64": 21.5062
+  },
+  "floor": {
+    "hem": {
+      "minMm": 28.505,
+      "frame": 1195
+    },
+    "bell": {
+      "minMm": -0.0,
+      "frame": 1693
+    },
+    "shoes": {
+      "minMm": -0.0233,
+      "frame": 76.5
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
 import {V,clamp,lerp,fade,sin,cos,PI,tau} from './geometry.js'
+import {characterModel,cardClip,gaitClip} from './character-model.js'
 import {guestMotion} from './guest-motion.js'
 
 export async function tsubaki(){
@@ -52,6 +53,10 @@ function drape(model,{pelvis,legs}){
 export function equipTsubaki(model){
   const motion=guestMotion(model,landing)
   const {root,pelvis,arms,legs,driver}=motion,[right,left]=legs
+  const skin=characterModel('tsubaki',root,on=>{model.visible=!on})
+  // Tsubaki has her own avatar/root rather than borrowing the player's rig.
+  root.addEventListener('added',()=>skin.start())
+  root.addEventListener('removed',()=>skin.stop())
   const skirt=drape(model,motion),lash=kaeritoge(model,right.hand,left.hand)
   const cup=model.children.filter(m=>m.name.startsWith('LeftCup_'))
   const body=model.children.filter(m=>m.isMesh&&!/^(arms_|Kaeritoge_|RightGrip_|LeftCup_|body_(Sleeve|Cuff))/.test(m.name))
@@ -114,14 +119,17 @@ export function equipTsubaki(model){
   }
   return {root,head:motion.head,weapon,get bob(){return motion.bob},
     guest:{name:'椿',family:'whip',style:'coil',portrait:model.userData.portrait},
-    firstPerson(on){for(const m of body)if(on)m.layers.disable(0);else m.layers.enable(0)},
+    firstPerson(on){skin.visible(!on);for(const m of body)if(on)m.layers.disable(0);else m.layers.enable(0)},
     pose(t,...args){
-      const step=motion.pose(t,...args)
+      const step=motion.pose(t,...args);skin.sample(gaitClip(args[1]),t)
       carry()
       lash.bend(t,0)
       return step
     },
-    combat(t,p){motion.combat(t,p);carry(p)}
+    combat(t,p){
+      motion.combat(t,p);carry(p)
+      const c=p.castAction;skin.sample(c?cardClip(c.id,c.move,'tsubaki'):'Idle',t,c?.progress??null)
+    }
   }
 }
 

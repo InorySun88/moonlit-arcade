@@ -1,6 +1,6 @@
 # 02　凯旋大道 · 第三声
 
-[逐室地图与 338 间实景](index.html)　·　[接线与存档](citadel.md)　·　[玩法规格](specs.md)　·　[实机验收](acceptance.md)　·　[全城](../README.md)
+[逐室地图与 338 间实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)　·　[接线与存档](citadel.md)　·　[玩法规格](specs.md)　·　[实机验收](acceptance.md)　·　[全城](../README.md)
 
 ![从归旗门出发。正北的玫瑰花窗，左上的王冠红窗，右上的金色表盘。](views/gate.webp)
 
@@ -30,10 +30,10 @@
 
 | 西营的鸦旗 | 井底的第三杯 | 东院的谢幕 |
 |---|---|---|
-| [![军旗与折翼王座](views/raven.webp)](index.html#45) | [![三只酒盏与烛道](views/cup.webp)](index.html#46) | [![终曲的银管与月幕](views/coda.webp)](index.html#47) |
+| [![军旗与折翼王座](views/raven.webp)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) | [![三只酒盏与烛道](views/cup.webp)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) | [![终曲的银管与月幕](views/coda.webp)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) |
 | 45，守衣人歇所西侧 | 46，沿葬酒廊下到 B9 | 47，从悬幕台绕到后台 |
 
-三处秘仪沿用全城的挑战顺序。找到门厅就能折返，挑战进度另计。四把稀有弓分别藏在 [守夜人遗弓 63](index.html#63)、[观赛王厢 129](index.html#129)、[剑冢旁的长匣 301](index.html#301) 和 [残月匣 333](index.html#333)。
+三处秘仪沿用全城的挑战顺序。找到门厅就能折返，挑战进度另计。四把稀有弓分别藏在 [守夜人遗弓 63](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)、[观赛王厢 129](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)、[剑冢旁的长匣 301](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) 和 [残月匣 333](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)。
 
 ## 在一座桥上认出三条路
 
@@ -56,7 +56,7 @@
 | B3 井口 | B6 杯腹 | B9 倾注口 |
 |---|---|---|
 | ![铜箍和管颈](views/well-mouth.webp) | ![酒液和玻璃](views/well-middle.webp) | ![杯底和酒柱](views/well-spout.webp) |
-| [井东栈道 205](index.html#205) | [洗瓶沟 224](index.html#224) | [井底骨室 254](index.html#254) |
+| [井东栈道 205](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) | [洗瓶沟 224](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) | [井底骨室 254](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html) |
 
 | 螺旋压榨机、铜箍与排水槽 | 杯底祭堂的长毯和圣像 |
 |---|---|
@@ -85,4 +85,4 @@
 - [《黑暗之魂》美术设定访谈英译](https://www.barnardtranslations.com/post/dark-souls-design-works)提到聚拢的传火祭祀场和具有明确用途的地标。鹰门桥兼作横越内墙的路，悬杯井贯穿三处作业面，玩家每次换层都能从新的角度看到它们。
 - [《艾尔登法环》史东薇尔城预览](https://gameinformer.com/preview/2021/08/27/elden-rings-first-legacy-dungeon-is-stormveil-castle)展示了守军正门与侧路之间的选择。这里在看见铜面阵时就给出两个侧门，短路承担正面接战，长路提供支线与宝物。
 
-从仓库根目录通过 HTTP 打开[逐室索引](index.html)，可按编号、名称、类型或片区查找，点相邻门跟走，或进入游戏标题页参观。预览只在设计页按需加载。旧 [315 间五视图](rooms/index.html)、[平面](routes.svg)、[主岛攻防](defence.svg)、[剖面](structure.svg) 和 [提示词](prompts.md) 保留为历史美术档案。当前通路以[实装门表](../../dist/avenue-plan.js)为准。
+从仓库根目录通过 HTTP 打开[逐室索引](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)，可按编号、名称、类型或片区查找，点相邻门跟走，或进入游戏标题页参观。预览只在设计页按需加载。旧 [315 间五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)、[平面](routes.svg)、[主岛攻防](defence.svg)、[剖面](structure.svg) 和 [提示词](prompts.md) 保留为历史美术档案。当前通路以[实装门表](../../dist/avenue-plan.js)为准。

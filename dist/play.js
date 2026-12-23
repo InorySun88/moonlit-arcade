@@ -60,7 +60,7 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
-export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -72,7 +72,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
   const tip=$('tipLine').textContent
   const open=createSatchel(trip,fieldUI,train)
   let training=null
-  const chooser=$('practiceCharacters'),choice=latestChoice(roster.load)
+  const chooser=$('practiceCharacters'),choice=latestChoice(roster.load,roster.discard)
   const rosterTrigger='button[data-act="roster"]'
   let chooserSession
   const focusRoster=()=>hud.querySelector(rosterTrigger)?.focus({preventScroll:true})
@@ -105,7 +105,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     if(!session||!chooser.open||!Object.hasOwn(trainees,id))return
     $('rosterStatus').textContent='正在准备'+trainees[id].name+'…'
     choice.select(id,fighter=>{
-      if(training!==session||!chooser.open)return
+      if(training!==session||!chooser.open)return false
       // Prepare fully before touching the current opponent, camera, or actor.
       const next=practiceRound(campaign.state,session,fighter,trip)
       end(true)
@@ -171,7 +171,8 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
       tip==='与墙边的人交谈'?translate('Talk to the person by the wall',tip):
       tip==='告诉重藏城门的事'?translate('Tell Juzo about the gate',tip):
-      tip==='听重藏自言自语'?translate('Listen to Juzo',tip):tip
+      tip==='听重藏自言自语'?translate('Listen to Juzo',tip):tip==='看重藏开路'?translate('Watch Juzo clear the way',tip):
+      tip==='与重藏交谈'?translate('Speak to Juzo',tip):tip
     const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
@@ -284,7 +285,9 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     if(change?.items?.length)hint('获得 '+change.items.map(g=>g.name).join(' · '))
     if(s.battle||trip.receipt||s.gameOver)return begin()
     fieldUI(true)
-    if(change?.mutter)coach.barracks('listen')
+    const post=change?.ok&&trip.barracksTalk
+    if(post==='volley'||post==='after')coach.barracks(post)
+    else if(change?.mutter)coach.barracks('listen')
   }
   function interact(){
     const res=trip.interact()
@@ -1132,7 +1135,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     if(trip.actor?.freeOnly)return touch?'左下切换流派 · 轻触看牌 · 再点或上滑出招':'1–'+s.battle.hand.length+' 试招 · 左下切换流派 · Esc 返回场地'
     if(trip.trial)return '热量试战　·　空格结束回合'
     if(trip.actor&&trip.style==='twilight')return '双曙升温 · 点月门获得护盾 · 金篱将护盾转为日影'
-    if(['oboro','lotus'].includes(trip.style))return '自由试招为固定手牌；选「流派试战」体验抽牌、送墓、洗回和追击。'
+    if(['oboro','lotus'].includes(trip.style))return '每回合固定起手。送墓和追击会移动实际卡牌；选「流派试战」按普通规则抽牌。'
     if(trip.style==='twilight')return '1–9、0 固定手牌　·　回合结束双槽保留，日炎／月华到期'
     if(trip.style==='sleight')return '1–9、0 固定手牌　·　演示每回合起始热量75%，先排热蓄月；试战从零开始'
     if(trip.style==='swarm')return '1–9、0 或点击手牌　·　演示每回合重置为日炎＋月华；试战不会自动刷新'
@@ -1162,7 +1165,10 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     if(type==='exitPractice'&&trip.style){
       const touring=!!training?.origin
       end()
-      if(!touring){fieldUI();open('deck')}
+      if(!touring){
+        fieldUI();open('deck')
+        releaseParkedPracticeFrame?.()
+      }
       return
     }
     if(type==='opponents'&&trip.style)return opponentsMenu()

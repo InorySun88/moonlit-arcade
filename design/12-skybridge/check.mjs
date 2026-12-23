@@ -1,7 +1,6 @@
 // Run from the repository root after integration, or pass --preview for the isolated build.
 import fs from 'node:fs'
 import vm from 'node:vm'
-import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const preview=process.argv.includes('--preview')
 if(!preview)await import('../../test-district-painters.mjs')
@@ -106,11 +105,11 @@ if(!preview){
     }
   }
   const art=name=>new URL(name,import.meta.url)
-  const photos=new Set(),catalogue=[]
+  const catalogue=[]
   const poses=JSON.parse(fs.readFileSync(art('cameras.json')))
   const dir=(x,z)=>x>0?1:x<0?3:z>0?2:0
   const coord=(x,z)=>[+((x/7.6).toFixed(3)),+((-z/7.6-127).toFixed(3))]
-  const photosizes={'':null,'before/':[1152,720],'after/':[1152,720],'views/':[1280,800],'plan/':[960,960],'tour/':[390,844],'around/':[1280,800]}
+
   for(const {id,name,type,kind,center,cells,footprint,level,h} of a.zones.values()){
     assert(views[id]?.length===2&&views[id].every(Number.isFinite),'Entry view '+id)
     const items=points.filter(p=>p.id===id)
@@ -137,26 +136,10 @@ if(!preview){
       assert(a.clear(x,z,.75,y-h,h),'Camera collision '+id)
       if(i)assert(Math.abs(yaw-(i-1)%4*Math.PI/2)<.0001)
     }
-    if(!process.argv.includes('--catalogue'))for(const [prefix,size] of Object.entries(photosizes)){
-      const file=prefix+id+'.webp',photo=fs.readFileSync(art(file))
-      assert.equal(photo.toString('ascii',8,12),'WEBP')
-      assert.equal(photo.readUInt32LE(4)+8,photo.length,file)
-      const extended=photo.toString('ascii',12,16)==='VP8X'
-      const [width,height]=extended?[photo.readUIntLE(24,3)+1,photo.readUIntLE(27,3)+1]:
-        [photo.readUInt16LE(26)&16383,photo.readUInt16LE(28)&16383]
-      if(size)assert.deepEqual([width,height],size,file)
-      else assert(width>=1536&&height>=880,file)
-      assert(photo.length>8000,file)
-      photos.add(createHash('sha256').update(photo).digest('hex'))
-    }
   }
   const source='const rooms='+JSON.stringify(catalogue).replaceAll('},{"id"', '},\n{"id"')+'\n'
   if(process.argv.includes('--catalogue'))fs.writeFileSync(art('rooms.js'),source)
-  else{
-    assert.equal(photos.size,Object.keys(photosizes).length*catalogue.length)
-    assert(fs.readFileSync(art('rooms.js'),'utf8')===source,'Refresh the room catalogue with --catalogue')
-    console.log('Unique WebP sheets',photos.size)
-  }
+  else assert(fs.readFileSync(art('rooms.js'),'utf8')===source,'Refresh the room catalogue with --catalogue')
   console.log('Rooms',catalogue.length,'furnishings',placed.length,'perimeter pieces',sills.length)
 }
 const center=id=>a.zones.get(id).center

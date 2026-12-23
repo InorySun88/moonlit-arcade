@@ -83,7 +83,14 @@ for name, first, last in clips:
             pose.append([round(n, 7) for n in (*p, q.x, q.y, q.z, q.w, scale.x)])
         shapes = {k: {v.name: round(v.value, 7) for v in keys} for k, keys in channels.items()}
         frames[frame] = dict(pose=pose, shapes=shapes)
-assert frames[86]["shapes"]["Left arm | Nails"]["Touch"] > .98
+        # The planted tip has half-frame corrections on the sword's local position.
+        if 501 <= frame < 536 or 1108 <= frame < 1145:
+            scene.frame_set(frame, subframe=.5)
+            grip = {label: inv @ pb.matrix @ offset for label, _, pb, offset in refs
+                    if label in ("right hand", "Lionheart")}
+            local = grip["right hand"].inverted() @ grip["Lionheart"]
+            frames[frame]["hiltHalf"] = [round(v, 7) for v in local.translation]
+assert frames[86]["shapes"]["Left arm | Porcelain"]["Touch"] > .98
 
 # Reuse the local occlusion pass from Yinling. Bake it into the existing point
 # colours before subdivision. The blade and see-through lenses cast no bind-pose shadows.
@@ -103,7 +110,7 @@ bvh = BVHTree.FromPolygons(positions, polygons)
 del positions, polygons
 
 
-def occlusion(v, count):
+def occlusion(v, count, bvh):
     n = v.normal
     if n.length_squared < 1e-6:
         return 0.
@@ -133,7 +140,7 @@ for ob in items:
     strength = {9: .365, 10: .37, 17: .488, 25: .536, 18: .395, 15: .246,
                 20: .374, 22: .295, 26: .313, 32: .292, 29: .159}.get(material, .232)
     samples = 18 if material in (9, 17, 25) else 10 if strength > .29 else 6
-    ao = np.array([occlusion(v, samples) for v in mesh.vertices])
+    ao = np.array([occlusion(v, samples, bvh) for v in mesh.vertices])
     edges = np.empty((len(mesh.edges), 2), np.int32)
     mesh.edges.foreach_get("vertices", edges.ravel())
     src = edges.T.ravel()

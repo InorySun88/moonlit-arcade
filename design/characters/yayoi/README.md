@@ -1,5 +1,7 @@
 # 弥生　YAYOI　／　逆砂
 
+[Blender 重制与实测](blender/README.md)　·　[全身工程](blender/Yayoi.blend)　·　[同步对照](blender/viewer.html)　·　[动作短片](blender/review/motion.mp4)
+
 《月蚀迷城》　｜　秘械系 NPC　｜　星盘匠　｜　24 岁　｜　152 cm
 
 [持杖定稿](yayoi-front.png)　·　[高清设定图 10488 × 6098](yayoi-sheet.png)　·　[预览 4200 × 2442](yayoi-sheet.jpg)　·　[离线转台](model/viewer.html)　·　[月弧中庭演武](demo.html)

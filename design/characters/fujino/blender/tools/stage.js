@@ -8,14 +8,16 @@ const budget=JSON.parse(el('budget').textContent),fps=budget.master.fps
 const labels={Salute:'扶镜', 'Lion Oath':'剑尖点地',Draw:'换握提剑',Guard:'双手架势',Cleave:'斜劈',
  Sweep:'横扫',Rise:'上挑',Recover:'收势',Walk:'持剑走',Run:'持剑跑',Unarmed:'收剑待机',
  'Walk Free':'徒手走','Run Free':'徒手跑',sequence:'援战连演'}
-const kinds={portrait:'近景',field:'战斗',original:'旧模'}
+const kinds={portrait:'近景',field:'战斗',web:'轻量',original:'旧模'}
 const sequence=['Draw','Guard','Cleave','Sweep','Rise','Recover']
 const contact={Cleave:42,Sweep:40,Rise:40}
 const presets=[...document.querySelectorAll('[data-shot]')]
 const stage=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,16)
 const cache=new Map()
-const clay=new T.MeshStandardMaterial({color:0xb6acba,roughness:.69,side:T.DoubleSide})
-const offline=location.hash==='#still'
+const clay=new T.MeshStandardMaterial({color:0xb6acba,roughness:.69})
+const clayBoth=clay.clone()
+clayBoth.side=T.DoubleSide
+const offline=location.hash==='#still',lightweight=!!el('web')&&!el('portrait')
 const rad=T.MathUtils.degToRad,clamp=T.MathUtils.clamp
 let renderer,kind,actor,take,parts,playing=false,spin=false,position=0,duration=0,request=0
 let yaw=0,tilt=0,zoom=1,preset='auto',panX=0,panY=0
@@ -45,7 +47,7 @@ function setup(){
  key.target.position.set(0,1,.21)
  stage.add(key.target)
  Object.assign(key.shadow.camera,{left:-2.12,right:2.12,bottom:-2.12,top:2.12,near:1,far:10})
- key.shadow.mapSize.set(2048,2048)
+ key.shadow.mapSize.setScalar(lightweight?1024:2048)
  key.shadow.normalBias=.002
  key.shadow.bias=-.00014
  key.shadow.radius=3
@@ -80,8 +82,8 @@ async function load(id){
 function setClay(on){
  el('clay').setAttribute('aria-pressed',on)
  for(const [object,material,visible] of actor.surfaces){
-  object.visible=visible&&!(on&&material.transparent)
-  object.material=on?clay:material
+  if(material.transparent)object.visible=visible&&!on
+  object.material=on?(material.side===T.DoubleSide?clayBoth:clay):material
  }
 }
 function setPlaying(v){
@@ -166,7 +168,7 @@ function draw(){
  applyCamera(u,v,center.x,center.y,center.z,Math.max(h,w/aspect))
 }
 function resize(){
- const {width,height}=el('surface').getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio)
+ const {width,height}=el('surface').getBoundingClientRect(),dpr=Math.min(lightweight?1.5:2,devicePixelRatio)
  renderer.setSize(Math.max(1,Math.floor(width*dpr)),Math.max(1,Math.floor(height*dpr)),false)
  draw()
 }
@@ -194,7 +196,10 @@ function choose(name,play=true,at=0,keep=false){
  el('seek').max=duration
  setPlaying(play)
  el('takes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.take===take))
- presets.find(b=>b.dataset.shot==='blade').disabled=take==='Unarmed'||take.endsWith('Free')
+ const free=take==='Unarmed'||take.endsWith('Free')
+ presets.find(b=>b.dataset.shot==='blade').disabled=free
+ // The GLB scales the sword down for portability. Skip both draws in the viewer.
+ if(kind!=='original')actor.joints.Blade.visible=actor.joints.Hilt.visible=!free
  pose()
  if(!keep)angle('auto')
  else draw()
@@ -212,7 +217,7 @@ async function change(id){
  kind=id
  stage.add(actor.model)
  const info=budget[id]
- el('meta').innerHTML=info.triangles.toLocaleString('en-US')+' TRI<br>'+info.bones+' 骨　·　'+fps+' FPS'
+ el('meta').innerHTML=info.triangles.toLocaleString('en-US')+' TRI<br>'+info.bones+' 骨　·　采样 '+fps+' FPS'
  el('lod').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===id))
  el('takes').replaceChildren()
  const available=Object.keys(actor.actions)
@@ -253,7 +258,7 @@ function controls(){
   b.onclick=()=>change(key)
   el('lod').append(b)
  }
- if(el('lod').childElementCount===1)el('lod').firstElementChild.textContent='战斗档'
+ if(el('lod').childElementCount===1)el('lod').firstElementChild.textContent=kinds[kind]+'档'
  el('compare').onchange=e=>{
   const id=e.target.value,ref=el('reference')
   ref.parentElement.hidden=!id
@@ -320,7 +325,7 @@ function controls(){
 }
 async function start(){
  setup()
- await change(el('portrait')?'portrait':'field')
+ await change(Object.keys(kinds).find(el))
  if(!actor)return
  controls()
  el('lod').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===kind))

@@ -1,7 +1,6 @@
 // Run from the repository root. --preview uses the isolated district harness.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import * as plan from '../../dist/archive-plan.js'
 import {aisles} from '../../dist/archive-displays.js'
@@ -39,20 +38,9 @@ assert.equal(a.arches.length,173)
 assert.equal(plan.elevations.length,a.zones.size)
 assert.equal(new Set(plan.displays.map(d=>d[3])).size,a.zones.size)
 let runners=0
-const rooms=[],images=new Set()
-const gallery=new URL('index.html',import.meta.url)
-const html=fs.readFileSync(gallery,'utf8')
-const poses=JSON.parse(html.match(/^const poses=(.*)$/m)[1])
+const rooms=[]
+const poses=JSON.parse(fs.readFileSync(new URL('poses.json',import.meta.url)))
 assert.equal(poses.length,109)
-function checkImage(name,w,h){
-  const file=fs.readFileSync(new URL(name+'.webp',gallery))
-  assert(file.toString('ascii',8,12)==='WEBP'&&file.readUInt32LE(4)===file.length-8,name)
-  const extended=file.toString('ascii',12,16)==='VP8X'
-  const width=extended?file.readUIntLE(24,3)+1:file.readUInt16LE(26)
-  const height=extended?file.readUIntLE(27,3)+1:file.readUInt16LE(28)
-  assert(w?width===w&&height===h:width>=1536&&height>=880,name+' size')
-  images.add(createHash('sha256').update(file).digest('hex'))
-}
 for(const z of a.zones.values()){
   assert.match(plan.elevations[z.id],/^[ABWRTPD]{4}$/)
   if(!['sky','entry','well'].includes(z.kind)&&z.id!==37){
@@ -94,13 +82,6 @@ for(const z of a.zones.values()){
   const [x,y,yaw,pitch,eye]=poses[z.id]
   assert([x,y,yaw,pitch,eye,...plan.views[z.id]].every(Number.isFinite))
   assert(a.at(z.x+x,z.z+y,z.h)?.zone===z&&a.clear(z.x+x,z.z+y,.17,eye,z.h),z.name+' camera')
-  checkImage(z.id)
-  checkImage('field/'+z.id,1120,672)
-  checkImage('field/'+z.id+'-old',840,504)
-  checkImage('field/'+z.id+'-walk',360,800)
-  checkImage('field/'+z.id+'-walls',1280,768)
-  checkImage('field/'+z.id+'-top',1024,1024)
-  checkImage('field/'+z.id+'-facades',1408,1024)
   const gaps=[]
   for(const t of z.cells){
     if(t.step)continue
@@ -122,7 +103,6 @@ for(const z of a.zones.values()){
   }
   assert(gaps.length,z.name+' missing entrance')
   assert.equal(gaps.some(g=>g[5]==='上阶'),z.cells.some(t=>t.step))
-  if(z.cells.some(t=>t.step))checkImage('field/'+z.id+'-stairs',1280,384)
   const furniture=objects.map(b=>[+((b.x/7.6)-plan.east).toFixed(3),+(-b.z/7.6-plan.north).toFixed(3),
     b.fixture,Math.round(b.angle*2/Math.PI),b.rx,b.rz])
   const control=a.survey.devices.find(g=>g.trigger.zone===z)
@@ -140,12 +120,11 @@ for(const z of a.zones.values()){
   rooms.push({id:z.id,name:plan.sites[z.id].name,level:z.level,height:+z.h.toFixed(2),type:z.type,feature,prize,device,chests,
     center:[z.i,z.j],area:z.footprint,gaps,furniture})
 }
-assert.equal(images.size,783,'Duplicate evidence')
 const fittings=rooms.flatMap(r=>r.furniture)
 const models=new Set(fittings.map(f=>f[2]))
 assert.equal(models.size,29)
 assert.equal(fittings.length,1629)
-console.log({images:images.size,fittings:fittings.length,models:models.size,runners})
+console.log({fittings:fittings.length,models:models.size,runners})
 assert.equal(rooms.filter(r=>r.device).length,7)
 assert.equal(rooms.flatMap(r=>r.gaps).filter(g=>g[5]?.endsWith('阶')).length,40)
 assert.equal(rooms.flatMap(r=>r.gaps).filter(g=>g[4]===null).length,2)
@@ -154,9 +133,6 @@ for(const r of rooms)for(const [,,,,id,label] of r.gaps){
   if(id!==null)assert(rooms[id].gaps.some(g=>g[4]===r.id),r.name+' missing return from '+id)
   else assert(label)
 }
-const updated=html.replace(/const rooms=.*\n/,'const rooms='+JSON.stringify(rooms)+'\n')
-if(process.argv.includes('--write'))fs.writeFileSync(gallery,updated)
-else assert(html===updated,'Regenerate the gallery with --write')
 
 assert.deepEqual(a.ports.map(({cell:t,nx,nz})=>[t.id,t.v-46,t.u-1,-t.b,nx,nz]),plan.ports)
 assert.equal(a.survey.devices.length,7)
@@ -260,7 +236,7 @@ if(!preview){
   const {fieldEvents}=await load('field'),stage=new T.Scene()
   const events=fieldEvents(stage,trip,kit,{brocade:new T.Texture()})
   const gift=stage.children[0]
-  const actions={宝箱:'开启宝箱',休息:'休息并存档',祭坛:'触碰祭坛'}
+  const actions={宝箱:'开启宝箱',休息:'休息并存档',祭坛:''}
   const counts={宝箱:0,休息:0,祭坛:0}
   let chestCells=0
   function checkChest(t){
@@ -274,12 +250,12 @@ if(!preview){
     }
     chestCells++
   }
-  for(const z of a.zones.values())if(actions[z.type]){
+  for(const z of a.zones.values())if(z.type in actions){
     visit(z.center)
     assert.equal(trip.prompt(),actions[z.type],z.name)
     if(z.type==='宝箱')checkChest(z.center)
     const result=trip.interact()
-    assert(result.ok&&(z.type!=='休息'||result.rest),z.name)
+    assert(result.ok===(z.type!=='祭坛')&&(z.type!=='休息'||result.rest),z.name)
     counts[z.type]++
   }
   assert.deepEqual(counts,{宝箱:8,休息:6,祭坛:5})

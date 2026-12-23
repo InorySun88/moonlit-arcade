@@ -15,7 +15,7 @@ const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingChar
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 // Keep scripted hands stable (in particular, whether 迅雷 is held).
 // The default run is required: fixed rules, then a short seeded walk checking the state after every card.
-// --rates (npm run combos) deals more hands and also requires each route's completion rate.
+// --rates (npm run combos:rates) deals more hands and also requires each route's completion rate.
 const args=process.argv.slice(2).filter(a=>!a.startsWith('--')),rates=process.argv.includes('--rates')
 const seed=913721,samples=Number(args[0]||(rates?100:6)),runSeed=Number(args[1]||seed)
 assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(runSeed))

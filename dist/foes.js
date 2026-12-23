@@ -13,6 +13,8 @@ import {afterBreak} from './afterbreak.js'
 import {footwork} from './footwork.js'
 import {briarWitch} from './briar.js'
 import {armor,hipPlate} from './armor.js'
+import {characterAssets} from './character-assets.js'
+import {characterModel} from './character-model.js'
 import {landingFor,knockdown} from './knockdown.js'
 
 const sides=[-1,1],clothRotation=new T.Quaternion()
@@ -818,7 +820,7 @@ export function createFoe(id,tex){
   }
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
   batches.clear()
-  for(const mat of materials){
+  function battleMaterial(mat){
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
     mat.customProgramCacheKey=()=>key+'-wraith'
     mat.onBeforeCompile=(s,r)=>{
@@ -837,7 +839,13 @@ export function createFoe(id,tex){
         #include <opaque_fragment>`)
     }
   }
-  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null){
+  for(const mat of materials)battleMaterial(mat)
+  // The CPU opponent continues to own hit targets, aim, stage logic and physics.
+  // The GLB is a sibling, in the same metre-scale frame as the procedural body.
+  const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{torso.visible=!on},battleMaterial):null
+  skin?.start()
+  let previousLow=0,standingUp=false
+  function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null,progress=null){
     pulse.value=h*h
     ash.value=max(dissolve,fade(d,.53,1))
     const low=downPose?max(ward,fade(d,0,.49),stun,frame?.low||0):0
@@ -864,8 +872,18 @@ export function createFoe(id,tex){
     downPose?.(t,low,h,d,frame)
     drapePose?.(t,p,a,low,stage)
     fracture?.(stage>=2?shatter:fade(d,.006,.71),stage>2?0:low)
+    if(skin){
+      // Recover is the approved 2.35s down-and-up take. Map gameplay depth to each
+      // half instead of restarting the clip (or accumulating a rotation on recovery).
+      if(Math.abs(low-previousLow)>.0001)standingUp=low<previousLow
+      previousLow=low
+      if(low>.001)skin.sample('Recover',t,(standingUp?2.011-.751*low:.128+.656*low)/2.35)
+      else if(move)skin.sample(move,t,progress)
+      else skin.sample(frame&&!frame.dying?'Invitation':'Idle',t)
+    }
   }
   function release(){
+    skin?.stop()
     for(const g of geometries)g.dispose()
     for(const mat of materials)mat.dispose()
     root.removeFromParent()

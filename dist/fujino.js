@@ -1,16 +1,17 @@
 import * as T from './vendor/three.js'
 import {V,PI,clamp,fade,sin} from './geometry.js'
+import {characterModel,cardClip} from './character-model.js'
 import {contact} from './magic.js'
 import {arcAt,footwork,gesture} from './strikes.js'
 import {weaponArms} from './yinling.js'
 
 // Mesh resources belong to the district. Each rig owns its skeleton and textures.
-export function resident(layer,id,ready,remove){
+export function resident(layer,id,ready,remove,releaseView=()=>{}){
   const stand=new T.Group(),p=stand.position
   stand.visible=false
   let loading
   stand.addEventListener('removed',()=>{
-    loading.abort()
+    loading.abort();releaseView()
     const owned=new Set()
     stand.traverse(o=>{
       if(o.skeleton)owned.add(o.skeleton)
@@ -58,15 +59,17 @@ export function resident(layer,id,ready,remove){
 
 export function fujino(layer,button){
   const mark=V()
-  let mixer,head,turn=0,site,fighter
+  let mixer,head,turn=0,site,fighter,skin
   const {stand,prepare,blocks}=resident(layer,'fujino',(model,rig)=>{
     head=model.getObjectByName('head')
     mixer=rig
+    skin=characterModel('fujino',stand,on=>{model.visible=!on})
+    skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
     mixer=head=site=fighter=null;turn=0
-  })
+  },()=>{skin?.stop();skin=null})
   const p=stand.position
   function update(post,near,player,camera,dt){
     stand.visible=!!post&&!!mixer
@@ -85,7 +88,7 @@ export function fujino(layer,button){
     const x=player.x-p.x,z=player.z-p.z
     if(mixer){
       head.rotation.y-=turn
-      mixer.update(dt)
+      mixer.update(dt);skin?.sample('Lion Oath',mixer.time)
       const target=clamp(Math.atan2(x,z)-stand.rotation.y,-.55,.55)
       turn=T.MathUtils.damp(turn,near?target:0,4,dt)
       head.rotation.y+=turn
@@ -107,6 +110,8 @@ export function fujino(layer,button){
     }
     mixer.setTime(clock) // Keep her blink, tassels and sleeve moving under the combat pose.
     fighter.pose(target,height,clip,t,clock)
+    const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?cardClip(clip.id,clip.move,'fujino'):'Guard'
+    skin?.sample(take,clock,Math.min(1,t/clip.span))
   }
   return {prepare,update,blocks,assist,get ready(){return !!mixer}}
 }

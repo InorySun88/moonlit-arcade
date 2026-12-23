@@ -13,7 +13,7 @@ const newGame=(mode='all-cards',saves=new Map())=>{
   trip.begin({newGame:true})
   return trip
 }
-assert.deepEqual(Object.keys(trainees),['yinling','akari','tsubaki'])
+assert.deepEqual(Object.keys(trainees),['yinling','akari','tsubaki','sosuke','yayoi','yae'])
 let loads=0
 const hero={name:'default rig'},akari={name:'朱里',family:'daggers'},whip={guest:{name:'椿',family:'whip',style:'coil'}}
 const roster=practiceRoster(()=>hero,async h=>{assert.equal(h,hero);loads++;return akari},async()=>{loads++;return whip})
@@ -103,4 +103,4 @@ round=practiceRound(normal.state,session,silver,round);assert.equal(round.actor,
 
 assert.deepEqual(normal.state.loadouts.katana,draft);assert.equal(JSON.stringify(normal.state),original)
 assert.equal(JSON.stringify(challenge.state),locked);assert.equal(JSON.stringify([...storage]),snapshots)
-console.log('PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.')
+console.log('PASS: 6 roster entries; legacy fighter transitions, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.')

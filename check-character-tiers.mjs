@@ -1,0 +1,66 @@
+// CPU side: actual exported meshes, animations and preset events, plus deterministic request races.
+// Image payloads are checked here; real decoding/WebGL is covered by check-character-tier-browser.mjs.
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import * as T from './dist/vendor/three.js'
+import {characterAssets,shippedFiles} from './dist/character-assets.js'
+import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
+import {createFoe} from './dist/foes.js'
+import {practiceRoster} from './dist/practice-roster.js'
+globalThis.self??=globalThis
+let images=0
+globalThis.createImageBitmap=async b=>{const v=new Uint8Array(await b.slice(0,12).arrayBuffer());assert(v[0]===0xff&&v[1]===0xd8||v[0]===0x89&&v[1]===0x50||v[0]===0x52&&v[1]===0x49);images++;return {width:1,height:1,close(){}}}
+const native=fetch
+let gets=[]
+globalThis.fetch=async(input,opt)=>{
+  const u=new URL(typeof input==='string'?input:input.href??input.url,import.meta.url)
+  if(u.protocol==='blob:')return native(input,opt)
+  assert(u.pathname.includes('/dist/art/cast/'));gets.push(u.pathname.split('/').at(-1));return new Response(await readFile(u))
+}
+const select=new EventTarget();select.value='1';bindModelQuality(select)
+const set=v=>{select.value=v;select.dispatchEvent(new Event('input'))}
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+const until=async f=>{const end=Date.now()+30000;while(!f()){if(Date.now()>end)throw Error('timed out');await wait(20)}}
+const sizes={}
+for(const id of Object.keys(characterAssets)){
+  const group=new T.Group(),skin=characterModel(id,group),size=[]
+  for(const [v,tier] of [['1','lite'],['0','lite'],['2','full']]){
+    set(v);assert(await skin.start());assert.equal(skin.tier,tier);assert.equal(group.children.length,1)
+    let n=0,bone;skin.scene.traverse(o=>{if(o.isSkinnedMesh)n+=o.geometry.index?.count??o.geometry.attributes.position.count;if(o.isBone&&!bone)bone=o})
+    assert(n>0&&bone);const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
+    skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+    if(v!=='0')size.push(n)
+  }
+  skin.stop();assert.equal(group.children.length,0);assert(size[1]>size[0],id);sizes[id]=size
+  assert.equal(gets.filter(k=>k===shippedFiles(id,'lite')[0]).length,1,'balanced→performance must not reload')
+  globalThis.gc?.()
+}
+assert(images>=100)
+function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
+const pending=[]
+set('1')
+const host=new T.Group(),skin=characterModel('sosuke',host,()=>{},()=>{},(_,level,signal)=>new Promise((ok,bad)=>pending.push({level,signal,ok,bad})))
+const first=skin.start();set('2');const latest=skin.start()
+pending[1].ok(synthetic('new'));await latest;pending[0].ok(synthetic('stale'));assert(await first,'newly selected guests follow a superseding quality switch')
+assert.equal(skin.tier,'full');assert.equal(host.children.length,1)
+set('0');assert.equal(host.children.length,0);const lower=skin.start();pending[2].ok(synthetic('low'));await lower
+set('2');const offline=skin.start();pending[3].bad(Error('simulated offline'));assert.equal(await offline,false);assert.equal(skin.tier,'lite')
+set('1');set('2');const late=skin.start();skin.stop();pending[4].ok(synthetic('late after dispose'));await late;assert.equal(host.children.length,0)
+set('2')
+let attempts=[]
+const fresh=characterModel('yae',new T.Group(),()=>{},()=>{},async(_,tier)=>{attempts.push(tier);if(tier==='full')throw Error('offline full');return synthetic('fallback')})
+assert(await fresh.start());assert.equal(fresh.tier,'lite');assert.deepEqual(attempts,['full','lite']);fresh.stop()
+const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
+set('1')
+const boss=createFoe('court_tide',tex)
+await until(()=>boss.root.getObjectByName('Cast court_tide lite'))
+boss.pose(1,0,0,0,0,1);boss.pose(1.5,0,0,0,0,.5);boss.pose(2);boss.pose(2.4,1,0,0,0,0,0,'tide_strike',0,null,0,0,1,null,.35)
+set('2');await until(()=>boss.root.getObjectByName('Cast court_tide full'));boss.release()
+const hero={root:new T.Group(),rig:new T.Group()},roster=practiceRoster(()=>hero)
+for (const id of ['sosuke','yayoi','yae']){
+  const result=await roster.load(id);result.actor.show();assert(hero.root.getObjectByName('Cast '+id+' full'))
+  result.actor.walk(.3,.016,1.5);result.actor.drawCast(.3,{eyeView:true});assert(hero.rig.visible)
+  result.actor.drawCast(.4,{eyeView:false});assert(!hero.rig.visible);result.actor.hide()
+  assert(hero.rig.visible&&!hero.root.children.length)
+}
+console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal.')

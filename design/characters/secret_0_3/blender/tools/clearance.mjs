@@ -6,7 +6,7 @@ const {sin,cos,min,max,hypot,abs,asin,atan2,PI}=Math
 export function fitFan(b,bones,parts,record){
  const order=bones.map(t=>b[t.name]),bind=order.map(j=>new T.Matrix4().makeTranslation(...j.bind.toArray().map(x=>-x)))
  const m=order.map(()=>new T.Matrix4())
- const obstacles=[],fur=[]
+ const obstacles=[],fur=[],train=[]
  for(const p of parts){
    if(/^(Grip|Fan|Foxfire)/.test(p.name))continue
    const tail=p.name.startsWith('Tail_')
@@ -17,13 +17,18 @@ export function fitFan(b,bones,parts,record){
      const a=p.joints[i*4],c=p.joints[i*4+1],w=p.weights[i*4+1]
      list.push({point,a:m[a],c:m[c],w,id:a})
    }
+   // The wide strokes brush the hem, so that sheet is also kept at full detail.
+   if(/Train/.test(p.name))for(let i=0;i<p.xyz.length/3;i+=2){
+     const a=p.joints[i*4],c=p.joints[i*4+1]
+     train.push({point:V().fromArray(p.xyz,i*3),a:m[a],c:m[c],w:p.weights[i*4+1],id:a})
+   }
  }
  const q=V(),p=V(),rel=new T.Matrix4(),level=new Map()
  function set(v){
    p.copy(v.point).applyMatrix4(v.a)
    if(v.w)p.lerp(q.copy(v.point).applyMatrix4(v.c),v.w)
  }
- function frame(display){
+ function frame(display,wide=false){
    b.Origin.updateMatrixWorld(true)
    if(b['Tail_-4']&&b.Pelvis.getWorldPosition(q).y<.945){
      level.clear()
@@ -40,7 +45,7 @@ export function fitFan(b,bones,parts,record){
    rel.copy(b.Fan.matrixWorld).invert()
    for(const j of order.keys())m[j].multiplyMatrices(rel,order[j].matrixWorld).multiply(bind[j])
    let cap=1.23-b.Leaf_18.rotation.z
-   for(const v of obstacles){
+   for(const v of wide?[...obstacles,...train]:obstacles){
      set(v)
      if(p.y<-.022||p.y>.325||p.z<(display?-.012:-.022)||p.z>(display?.015:.029)||abs(p.x)>.317)continue
      const r=hypot(p.x,p.y)
@@ -61,7 +66,100 @@ export function fitFan(b,bones,parts,record){
      }
    }
  }
- return {frame,sweep}
+ // Her own strokes swing the outer tails into the floor and the inner ones into the fan.
+ // Find the smallest turn at the root that clears each: up for the floor, back for the fan.
+ const plumes=[...new Set(fur.map(v=>order[v.id].name.split('_').slice(0,2).join('_')))]
+ const hairs=new Map(plumes.map(n=>[n,fur.filter(v=>order[v.id].name===n||order[v.id].name.startsWith(n+'_'))]))
+ function curl(n){
+   for(const [end,share] of [['_Curl',.179],['_Tip',.198]])b[n+end].quaternion.identity().slerp(b[n].quaternion,share)
+ }
+ function raise(n,k){
+   if(!k)return
+   const o=b[n],up=V(0,1,-.35).normalize().applyQuaternion(o.parent.getWorldQuaternion(Q()).invert())
+   const dir=b[n+'_Curl'].rest.clone().applyQuaternion(o.quaternion).normalize(),axis=V().crossVectors(dir,up)
+   if(axis.lengthSq()>1e-6)o.quaternion.premultiply(Q().setFromAxisAngle(axis.normalize(),min(k,dir.angleTo(up))))
+   curl(n)
+ }
+ function lift(){
+   b.Origin.updateMatrixWorld(true)
+   rel.copy(b.Fan.matrixWorld).invert()
+   const open=1.23-b.Leaf_18.rotation.z+.05
+   return plumes.map(n=>{
+     const o=b[n],q0=o.quaternion.clone(),list=hairs.get(n),ids=[n,n+'_Curl',n+'_Tip'].map(k=>record[k])
+     function hit(k){
+       o.quaternion.copy(q0);curl(n);raise(n,k)
+       o.updateMatrixWorld(true)
+       for(const j of ids)m[j].multiplyMatrices(order[j].matrixWorld,bind[j])
+       let fan=0
+       for(const v of list){
+         set(v)
+         if(p.y<.012)return 1
+         p.applyMatrix4(rel)
+         const r=hypot(p.x,p.y)
+         if(abs(p.z-.002)<.034&&r<.322&&(r<.05||abs(atan2(p.x,p.y))<open))fan=2
+       }
+       return fan
+     }
+     const why=hit(0)
+     let k=0
+     if(why)for(const turn of why===1?[1]:[-1,1]){
+       for(k=.05*turn;abs(k)<.9&&hit(k);)k+=.05*turn
+       if(abs(k)<.9)break
+     }
+     o.quaternion.copy(q0);curl(n)
+     return k
+   })
+ }
+ // The tassel is thrown along the leaf, or off to its side, whenever hanging straight would cross her.
+ const flung=[V(.11,1,.324).normalize(),V(-1,.05,.42).normalize()]
+ function swing(k,way=0){
+   const o=b.FanCord,dir=V(0,-1,0).applyQuaternion(o.quaternion)
+   const axis=V().crossVectors(dir,flung[way]).normalize()
+   o.quaternion.setFromUnitVectors(V(0,-1,0),dir.clone().applyAxisAngle(axis,min(k,dir.angleTo(flung[way]))))
+ }
+ function dangle(way){
+   b.Origin.updateMatrixWorld(true)
+   const o=b.FanCord,q0=o.quaternion.clone(),at=o.getWorldPosition(V()),near=[]
+   for(const j of order.keys())m[j].multiplyMatrices(order[j].matrixWorld,bind[j])
+   for(const v of [...obstacles,...fur,...train]){
+     set(v)
+     if(p.distanceTo(at)<.32)near.push(p.clone())
+   }
+   let best=0,most=-1
+   for(let k=0;k<3.1;k+=.1){
+     o.quaternion.copy(q0);swing(k,way);o.updateMatrixWorld(true)
+     const inv=o.matrixWorld.clone().invert()
+     let room=.05
+     for(const v of near){
+       const {x,y,z}=p.copy(v).applyMatrix4(inv)
+       if(y>.03||y<-.27||abs(x)>.08||abs(z)>.09)continue
+       const h=min(1,max(0,(-y-.104)/.104)),r=h>0?.012+.009*h:y<-.027&&y>-.069?.022:.012
+       room=min(room,max(y,-y-.217,hypot(x-.013*sin(3*h)*h,z-.017*h)-r))
+     }
+     if(room>most+.0005){most=room;best=k}
+     if(room>.006)break
+   }
+   o.quaternion.copy(q0)
+   return [best,most]
+ }
+ // Reach the full turn on time, and glide into and out of it.
+ function ease(rows,clock){
+   const reach=.1,part=s=>{
+     const pick=v=>max(0,v*s)
+     const peak=rows.map((r,i)=>r.map((_,j)=>max(...rows.map((o,l)=>abs(clock[l]-clock[i])<=reach?pick(o[j]):0))))
+     return rows.map((r,i)=>r.map((_,j)=>{
+       let sum=0,n=0
+       for(const [l,o] of peak.entries()){
+         const w=max(0,1-abs(clock[l]-clock[i])/reach)
+         sum+=w*o[j];n+=w
+       }
+       return s*sum/n
+     }))
+   }
+   const up=part(1),back=part(-1)
+   return rows.map((r,i)=>r.map((_,j)=>up[i][j]+back[i][j]))
+ }
+ return {dangle,swing,frame,sweep,lift,ease,raise:row=>row.forEach((k,i)=>raise(plumes[i],k))}
 }
 
 

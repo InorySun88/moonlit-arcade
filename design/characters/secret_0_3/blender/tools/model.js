@@ -7,6 +7,11 @@ export function materialsOf(m){
  m.onBeforeCompile(s)
  return s.uniforms
 }
+// The nine tail fires are a battle effect. The game keeps drawing them, so they stay out of the master.
+export function tailFire(o){
+ for(;o;o=o.parent)if(o.userData.rest)return true
+ return false
+}
 export function original(textures={}){
  const tex=new Proxy(textures,{get(o,k){
    if(!o[k]){o[k]=new T.Texture();o[k].name=k}
@@ -14,6 +19,7 @@ export function original(textures={}){
  }})
  const actor=createFoe(role.id,tex),joints=[],meshes=[],materials=[]
  actor.root.traverse(o=>{
+   if(tailFire(o))return
    if(o.isMesh){
      meshes.push(o)
      if(!materials.includes(o.material))materials.push(o.material)

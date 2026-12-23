@@ -33,21 +33,29 @@ PASS full game desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, sl
 Loaded Peony 13
 Verified exact return to idle across all model panels
 Offline desktop and landscape passed [] []
+
+以上为初稿日志，演武与倒地回归未在本次重跑。以下为动作更新后的重跑结果。
+9b5a8f409c02975ef3bd366725533b4c6d3f6c88
+Peony.glb 13 actions ['phase_3', 'phase_2', 'phase_1', 'peony_burst', 'peony_kiss'] 13 tracks 124 joints 354697 tris 7 images
+Peony-Field.glb 13 actions ['phase_3', 'phase_2', 'phase_1', 'peony_burst', 'peony_kiss'] 13 tracks 124 joints 146774 tris 7 images
+Rebuild identical
+Loaded Peony 13
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
 Video Display 96 96
 Video Idle 72 168
 Video Walk 112 280
 Video Run 120 400
 Video Walk 112 512
 Video Invitation 343 855
-Video peony_burst 199 1054
-Video phase_3 150 1204
-Video Display 72 1276
-Rendered 1276 60 fps frames
-stream,h264,1280,720,60/1,21.266667,1276,
+Video peony_burst 279 1134
+Video phase_3 150 1284
+Video Display 72 1356
+Rendered 1356 60 fps frames
+Verified 九尾花魁 13 clips 1791 frames 2234 interpolated poses 7 triggers 25 beats
 c6cf8c5e386191e6f66de2d5a31396ac7e8681121c1105a43741eef7b72172e3  Head.blend
-e55d4efdd9c418bde5804c4a00a557661f2a1704807c4e42dc11f83ccebc4ac3  Peony.blend
-22f7198b71fe26d34443398100738b4e74c3b3015239153b779e988aff40815f  Peony-Field.glb
-73b062d9126a33dc50480c3292e82561299ecdb1eb133dde7e4fcd4ec23d88d1  Peony.glb
-7ff20d298b1cf18318a5349e3524d274c8fbb5ca3ee733583153ed58f84cd885  viewer.html
-ec2dfef183374fe17175e073e741767bbf7400d9fa37bfa2c9634c95cb7274b6  review/motion.mp4
-Verified 九尾花魁 13 clips 1711 frames 2076 interpolated poses 7 triggers 25 beats
+3de7d4f2c396d60701116f4f1a18f637540b76b8fbbfa51e0de0f7980513a6ac  Peony.blend
+95d118ce337a1ff631f1e67c107892cd58f9bc0cab5c01d85c9b36e6349e38fd  Peony-Field.glb
+aa6359b7d9aceea69541b625d3f3129ee832b4e482ffe41617d167ba852e3759  Peony.glb
+ba026980b8a542aab67f0e7c7d7478c108ed029efb00d779f49401cecf160dfb  viewer.html
+6a7d3ada04ea0996f42a200eaf3d6c8ba0a00ca432653c29274b74c7df2bc6d1  review/motion.mp4

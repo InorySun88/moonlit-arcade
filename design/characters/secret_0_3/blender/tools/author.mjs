@@ -140,6 +140,8 @@ function reach(l,offset){
   arm(l,target,q,pole)
   orient(sleeve,h)
 }
+// The game's own fox choreography runs until her armour breaks.
+const danced=d=>d.form==='enemy'&&!/^phase_[23]$/.test(d.name)
 function guard(d,t){
   const phase=d.name==='phase_3',snow=d.name==='phase_2'
   const pulse=(a,b,c,e)=>fade(t*60,a,b)*fade(t*60,e,c)
@@ -150,6 +152,9 @@ function guard(d,t){
     return
   }
   // Re-seat the palm behind the blades. Keep the original fan axis and absolute orientation.
+  // While she dances her wrist already leads the fan. Seat it only on the way in and out.
+  const seat=danced(d)?1-fade(t,0,.17)*(1-fade(t,d.beats.at(-1)+.13,d.seconds)):1
+  if(!seat){fold(.09+.91*b.Fan.userData.open);return}
   const f=ori(b.Fan),pin=pos(b.Fan),ref=ori(b.RightSleeve),l=legs[0]
   const cross=phase?pulse(5,10,25,29)+pulse(126,132,146,150):snow?pulse(5,10,20,25):0
   const q=f.clone().multiply(rot(-1.189-.531*cross,.29+.562*cross,-.112+.109*cross))
@@ -159,6 +164,7 @@ function guard(d,t){
   const move=Q().setFromUnitVectors(b.Fan.rest.clone().applyQuaternion(delta).normalize(),b.Fan.rest.clone().applyQuaternion(q).normalize())
   if(!phase&&!snow)q.copy(move.multiply(delta))
   if(d.name==='Recover')pin.add(V(-.016,.047,.041).multiplyScalar(pulse(31,44,86,98)))
+  if(seat<1)q.copy(delta.clone().slerp(q,seat))
   const to=pin.clone().sub(b.Fan.rest.clone().applyQuaternion(q))
   const pole=pos(l.elbow).sub(pos(l.arm)).projectOnPlane(pos(l.hand).sub(pos(l.arm)).normalize())
   pole.setLength(.81).add(V(-(phase?.986:1.19)*cross,-(phase?.89:.56)*cross,-.54).applyQuaternion(f))
@@ -168,9 +174,8 @@ function guard(d,t){
   const up=phase?pulse(21,30,124,129):0
   if(up)reach(legs[1],V(.036,-.145,-.079).multiplyScalar(up))
   if(back)b.Mane.quaternion.multiply(rot(-.189*back,-.253*back,0))
-  const wrap=(d.name==='peony_fan'||d.name==='peony_kiss')?pulse(1,6,19,26):0
-  orient(b.RightSleeve,ref.multiply(rot(-.368*wrap,-.848*wrap,.158*wrap)))
-  fold(d.name==='Recover'?1-.863*fade(t,.213,.526)*fade(t,2.05,1.64):1)
+  orient(b.RightSleeve,ref)
+  fold(d.name==='Recover'?1-.863*fade(t,.213,.526)*fade(t,2.05,1.64):danced(d)?.09+.91*b.Fan.userData.open:1)
 }
 function landing(t){
   const fall=fade(t,.128,.784)*(1-fade(t,1.26,2.011))
@@ -225,7 +230,7 @@ function drive(d,i,t){
   }
   if(d.form==='study')showcase(t)
   if(d.name==='Recover')landing(t)
-  if(['enemy','soul','contract'].includes(d.form)&&d.beats.length){
+  if(['enemy','soul','contract'].includes(d.form)&&d.beats.length&&!danced(d)){
     let glow=0
     for(const t0 of d.beats)glow=Math.max(glow,fade(t,t0-.326,t0-.041)*fade(t,t0+.24,t0+.025))
     if(glow>0){
@@ -310,9 +315,16 @@ for(const d of library(process.argv.includes('--quick'))){
  const poses=new Float32Array(10*order.length*n)
  const cap=[]
  const morphs=keepers.map(p=>[p.name,Object.keys(p.shapes),new Float32Array(n*Object.keys(p.shapes).length)])
+ const rise=danced(d)&&cloth.ease(d.clock.map((t,i)=>(drive(d,i,t),cloth.lift())),clock)
+ // One way out per clip, whichever leaves the tassel more room.
+ const ways=rise?[0,1].map(way=>d.clock.map((t,i)=>(drive(d,i,t),cloth.raise(rise[i]),cloth.dangle(way)))):[]
+ const tight=ways.map(w=>Math.min(...w.map(r=>r[1]))),way=tight[1]>tight[0]+.002?1:0
+ const fling=rise&&cloth.ease(ways[way].map(r=>[r[0]]),clock)
+ if(rise)console.log('Tassel',d.name,way,tight.map(v=>(1000*v).toFixed(1)))
  for(const [i,t] of d.clock.entries()){
    drive(d,i,t)
-   cap.push(cloth.frame(d.form==='study'))
+   if(rise){cloth.raise(rise[i]);cloth.swing(fling[i][0],way)}
+   cap.push(cloth.frame(d.form==='study',danced(d)))
    for(const [k,j] of order.entries()){
      const base=(i*bones.length+k)*10
      j.position.toArray(poses,base)

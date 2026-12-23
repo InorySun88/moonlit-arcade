@@ -5,15 +5,15 @@
     "triangles": 354697,
     "weapon": 25988,
     "primitives": 61,
-    "bytes": 19144520,
+    "bytes": 19353780,
     "maps": 7,
     "texels": 8716962,
     "bones": 124,
     "clips": 13,
-    "samples": 1715,
+    "samples": 1807,
     "errors": 0,
     "warnings": 0,
-    "sha256": "73b062d9126a33dc50480c3292e82561299ecdb1eb133dde7e4fcd4ec23d88d1"
+    "sha256": "aa6359b7d9aceea69541b625d3f3129ee832b4e482ffe41617d167ba852e3759"
   },
   "field": {
     "file": "Peony-Field.glb",
@@ -21,14 +21,14 @@
     "triangles": 146774,
     "weapon": 13167,
     "primitives": 61,
-    "bytes": 9411040,
+    "bytes": 9620276,
     "maps": 7,
     "texels": 2424832,
     "bones": 124,
     "clips": 13,
-    "samples": 1715,
+    "samples": 1807,
     "errors": 0,
     "warnings": 0,
-    "sha256": "22f7198b71fe26d34443398100738b4e74c3b3015239153b779e988aff40815f"
+    "sha256": "95d118ce337a1ff631f1e67c107892cd58f9bc0cab5c01d85c9b36e6349e38fd"
   }
 }

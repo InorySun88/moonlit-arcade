@@ -15,7 +15,7 @@ concurrency:
 
 env:
   # 在 main 上本来就失败的检查：照跑，只提示。修好后从这里删掉，就会变成必须通过。
-  KNOWN_FAILING: check-combos.mjs
+  KNOWN_FAILING: ''
 
 jobs:
   required:

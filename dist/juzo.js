@@ -36,10 +36,20 @@ export function juzo(layer,wall){
     stand.rotation.y=shot?2.48-.66*fade(shot.t,0,1.7):party?1.78:wall.open?1.06:2.48
   }
   function frame(cam,shot,showWall,party=false){
-    if(party){
-      // Keep both residents in frame even before either async rig is ready.
-      cam.position.set(post.x+.5,1.82,post.z+4.45)
-      cam.lookAt(post.x+.5,1.24,post.z-1.12)
+    if(!shot){
+      // Room 637's south wall is 3.8 m from the centre and its shelving
+      // projects inward to 1.98 m. Stage in the open aisle, with space for
+      // the active portrait at the left even if either mesh is still loading.
+      const wide=party||showWall
+      const fov=wide?Math.max(50,2*Math.atan(1.3/cam.aspect)*180/Math.PI):48
+      if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
+      if(wide){
+        cam.position.set(post.x+1.6,1.83,post.z+1.8)
+        cam.lookAt(post.x+.15,1.27,post.z-1.04)
+      }else{
+        cam.position.set(post.x+.87,1.73,post.z-1.72)
+        cam.lookAt(post.x-1.28,1.35,post.z-.74)
+      }
       cam.updateMatrixWorld()
       return
     }

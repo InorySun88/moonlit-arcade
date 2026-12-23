@@ -50,6 +50,25 @@ set('2')
 let attempts=[]
 const fresh=characterModel('yae',new T.Group(),()=>{},()=>{},async(_,tier)=>{attempts.push(tier);if(tier==='full')throw Error('offline full');return synthetic('fallback')})
 assert(await fresh.start());assert.equal(fresh.tier,'lite');assert.deepEqual(attempts,['full','lite']);fresh.stop()
+// A mounted character owns the decoded scene and clips, not their loader envelope.
+{
+  set('1')
+  const scene=new T.Group(),host=new T.Group(),geometry=new T.BoxGeometry(),texture=new T.Texture()
+  let disposed=0,closed=0
+  texture.image={close(){closed++}}
+  geometry.addEventListener('dispose',()=>disposed++)
+  scene.add(new T.Mesh(geometry,new T.MeshBasicMaterial({map:texture})))
+  const fallback=new T.AnimationClip('Only clip',1,[new T.NumberKeyframeTrack('.position[x]',[0,1],[0,2])])
+  const result=Proxy.revocable({scene,animations:[fallback]}, {})
+  const active=characterModel('lord_6',host,()=>{},()=>{},async()=>result.proxy)
+  assert(await active.start())
+  result.revoke()
+  assert.equal(active.scene,scene)
+  active.sample('unknown',0,.5)
+  assert.equal(scene.position.x,1,'missing named/idle clips still sample the first original clip')
+  active.stop()
+  assert.equal(host.children.length,0);assert.equal(disposed,1);assert.equal(closed,1)
+}
 const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
 set('1')
 const boss=createFoe('court_tide',tex)

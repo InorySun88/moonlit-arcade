@@ -128,8 +128,14 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     card={advance,previous}
     screen='portrait'
     dialog.dataset.shot=shot;dialog.dataset.speaker=voice
-    picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)
-    if(chapter)picture('.yinling','yinling')
+    if(shot==='post'){
+      // Keep the live Field Post behind the speaker. Juzo's WebP uses the
+      // approved carry-facing artwork: design/characters/juzo/juzo-front.png.
+      picture('.postSpeaker',{juzo:'juzo',fujino:'guide',yinling:'yinling'}[voice])
+    }else{
+      picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)
+      if(chapter)picture('.yinling','yinling')
+    }
     q('.sceneName small').textContent=shot==='post'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
@@ -173,9 +179,10 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     const pages=meeting?(scene==='listen'?fieldPostMeeting:[...fieldPostMeeting,...existing]):
       repeat?[existing[trip.map.curtain.winch.open?0:1]]:gate&&flags.met_juzo_with_fujino?[existing[0],...shutGate]:
       gate&&!knowsJuzo(trip.state)?[existing[0]]:existing
+    const joinsAt=meeting?fieldPostMeeting.findIndex(([voice])=>voice==='fujino'):-1
     function page(i){
       const [voice,zh,en,cue]=pages[i],last=i===pages.length-1
-      dialog.toggleAttribute('data-post-party',!!meeting&&i>=2&&i<fieldPostMeeting.length)
+      dialog.toggleAttribute('data-post-party',joinsAt>=0&&i>=joinsAt&&i<fieldPostMeeting.length)
       dialog.toggleAttribute('data-post-scan',cue==='appraise')
       dialog.toggleAttribute('data-wide',scene!=='listen'||i>0)
       portrait({voice,chapter:true,shot:gate?'gate':'post',title:gate?txt('Outer Gate','外城门'):txt('Field Post','旧军邮站'),

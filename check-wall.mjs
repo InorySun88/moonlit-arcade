@@ -24,10 +24,12 @@ function through(j){
 // Use a legal deck of plain cuts, dodges and one 一闪 for the long walking tests. The full
 // collection's mixed weapon preset can die at an Avenue guard before we
 // reach the route under test. Keep all guards and their actual stats.
+// Chapter saves have not earned 一闪 yet. They walk with the 14/3/3 starter deck.
 export function beginWalk(j){
   const p=j.begin()
-  const cards=[...Array(13).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat'),'katana_isshin']
-  assert(j.dispatch({type:'weaponDeck',family:'katana',cards}).ok)
+  const deck=(basics,...rest)=>j.dispatch({type:'weaponDeck',family:'katana',cards:
+    [...Array(basics).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat'),...rest]})
+  if(!deck(13,'katana_isshin').ok)assert(deck(14).ok)
   return p
 }
 

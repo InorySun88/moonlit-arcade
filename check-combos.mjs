@@ -14,7 +14,10 @@ const {G,createJourney,slot}=await import('./dist/rpg.js')
 const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 // Keep scripted hands stable (in particular, whether 迅雷 is held).
-const seed=913721,samples=Number(process.argv[2]||100),runSeed=Number(process.argv[3]||seed)
+// The default run is required: fixed rules, then a short seeded walk checking the state after every card.
+// --rates (npm run combos) deals more hands and also requires each route's completion rate.
+const args=process.argv.slice(2).filter(a=>!a.startsWith('--')),rates=process.argv.includes('--rates')
+const seed=913721,samples=Number(args[0]||(rates?100:6)),runSeed=Number(args[1]||seed)
 assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(runSeed))
 const base=createJourney(world,map,null,seed)
 base.begin()
@@ -22,7 +25,7 @@ const {cards}=G.getContent(),A=G.arsenal
 const keys=Object.keys(A.mixed),schools=Object.keys(disciplines)
 const zones=b=>[...b.hand,...b.draw,...b.discard,...b.excluded]
 const definitions=s=>s.battle.hand.map(id=>G.definition(s,id))
-const mode=process.argv[4]||'endurance',blind=process.argv.includes('--blind')
+const mode=args[2]||'endurance',blind=process.argv.includes('--blind')
 const fights={
   lord:{node:43,type:'主Boss'},
   first:{node:1,type:'战斗',monsters:['court_ember']},
@@ -768,8 +771,8 @@ for(const key of [...schools,...keys]){
 }
 const worst=Math.min(...tally.flatMap(row=>row.turns.map(t=>t.pass)))/samples
 console.log('Minimum '+(100*worst).toFixed(2)+'% in '+((Date.now()-start)/1000).toFixed(2)+'s')
-if(process.argv[2])console.log(JSON.stringify({seed:runSeed,samples,mode,blind,tally}))
-if(mode==='endurance'||mode==='lord'){
+if(args[0])console.log(JSON.stringify({seed:runSeed,samples,mode,blind,tally}))
+if(rates&&(mode==='endurance'||mode==='lord')){
   const swaps=2*Math.floor(samples/4)+Math.min(samples%4,2)
   for(const row of tally)for(const t of row.turns){
     if(swaps)assert(t.swap/swaps>.9,row.key+' switch route')

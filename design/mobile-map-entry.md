@@ -76,6 +76,7 @@ instance count, room count and collision-block count.
 ## Reproduce
 
 - `npm test` checks the gameplay suite, including navigation, sightlines, combat and old saves.
+- The two `bench-*` probes below were one-off comparisons and are no longer on `main`; restore them from `09f2c6ea` to repeat this run.
 - `node --expose-gc bench-map-inventory.mjs`: compare each field / digest at the two revisions (copy the probe to the base checkout).
 - Install Playwright for QA only. Run `node bench-map-entry.mjs ea8e7b62 cold-warm 3` and
   `node bench-map-entry.mjs ea8e7b62 views`. Optionally set `CHROMIUM_PATH`.

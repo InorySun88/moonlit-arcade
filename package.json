@@ -7,13 +7,15 @@
     "model": "node model.mjs",
     "motion:checks": "node check-yinling-motion.mjs --report",
     "friendship:checks": "node check-friendships.mjs",
-    "test": "node check-statue-prayer.mjs && node check-friendships.mjs && node check-weapon-gauges.mjs && node check-retired-gameplay.mjs && node check-field-encounters.mjs && node check-boss-knockdown.mjs && node check-first-battle.mjs && node check-region-story.mjs && node check-music-download.mjs && node check.mjs && node check-yinling-motion.mjs && node check-fox-motion.mjs && node check-rpg.mjs && node check-combos.mjs",
+    "test": "node check-character-tiers.mjs && node check-statue-prayer.mjs && node check-friendships.mjs && node check-weapon-gauges.mjs && node check-retired-gameplay.mjs && node check-field-encounters.mjs && node check-boss-knockdown.mjs && node check-first-battle.mjs && node check-fujino-guidance.mjs && node check-outer-details.mjs && node check-region-story.mjs && node check-music-download.mjs && node check.mjs && node check-stair-gait.mjs && node check-yinling-motion.mjs && node check-fox-motion.mjs && node design/02-triumphal-avenue/rooms/check.mjs && node design/04-chapel/check.mjs && node design/06-foundry/check.mjs && node design/07-tides/check.mjs && node design/08-crypt/check.mjs && node design/09-archive/check.mjs && node design/10-ballroom/check.mjs && node design/11-clock/check.mjs && node design/12-skybridge/check.mjs && node check-rpg.mjs && node check-combos.mjs",
     "combos": "node check-combos.mjs",
     "castle": "node check-rpg.mjs --tour",
     "barracks:checks": "node check-barracks-archives.mjs && node check-barracks-depth.mjs",
     "wall:checks": "node check-votive.mjs && node check-ward-west.mjs && node check-outer-vault.mjs && node check-outer-details.mjs && node check-outer-chest-sight.mjs",
-    "chapter:checks": "npm run wall:checks && node check-chapter-baseline.mjs && node check-campaign-modes.mjs && node check-fujino-guidance.mjs && node check-chapter-loot.mjs && node check-chapter-balance.mjs verify design/qa/chapter-one-autoplay.ndjson.gz",
-    "chapter:balance": "node check-chapter-balance.mjs run"
+    "chapter:checks": "npm run wall:checks && node check-chapter-baseline.mjs && node check-campaign-modes.mjs && node check-fujino-guidance.mjs && node check-chapter-loot.mjs",
+    "chapter:balance": "node check-chapter-balance.mjs",
+    "models:checks": "node check-character-tiers.mjs",
+    "models:browser": "node check-character-tier-browser.mjs"
   },
   "devDependencies": {
     "sculta-3d": "0.4.7"

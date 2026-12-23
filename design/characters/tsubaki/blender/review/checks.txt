@@ -1,0 +1,52 @@
+fefc525f0349bfc8fab24f583ecb7adadcdf8497
+v26.4.0
+isolated tsubaki 51548 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Saving Tsubaki 94 9
+Saving Head 29 2
+isolated tsubaki 51567 MCP for Blender [1, 7] 5.2.2 LTS Tsubaki | 椿 · 返棘 94 /design/characters/tsubaki/blender/.qa/v15/Tsubaki.blend
+Pose probes 80 max mm 0.012905756263548835
+Read Tsubaki 269 joints 89 parts 2104 samples 25 clips
+isolated tsubaki 51602 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Tsubaki.glb 25 actions ['storm_09', 'storm_08', 'storm_07', 'storm_05', 'storm_03'] 25 tracks 269 joints 268523 tris 9 images
+Tsubaki-Field.glb 25 actions ['storm_09', 'storm_08', 'storm_07', 'storm_05', 'storm_03'] 25 tracks 269 joints 121556 tris 9 images
+isolated tsubaki 51667 MCP for Blender [1, 7] 5.2.2 LTS Tsubaki | 椿 · 返棘 94 /design/characters/tsubaki/blender/.qa/v15/Tsubaki.blend
+Pose probes 80 max mm 0.012905756263548835
+Read Tsubaki 269 joints 89 parts 2104 samples 25 clips
+Rebuild identical
+isolated tsubaki 51760 MCP for Blender [1, 7] 5.2.2 LTS Tsubaki | Head · 头颈肩 29 /design/characters/tsubaki/blender/.qa/v15/Head.blend
+isolated tsubaki 51450 MCP for Blender [1, 7] 5.2.2 LTS Tsubaki | 椿 · 返棘 94 /design/characters/tsubaki/blender/.qa/v15/Tsubaki.blend
+check-yinling-motion.mjs --runtime --report / check-yinling-runtime.mjs / check-practice-roster.mjs / check-practice-roster-rigs.mjs
+Yinling's Blender body motion: 165 clips, 42208 frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.
+PASS: portrait button starts the near request even without a draw frame
+PASS: failed near download retries once on the next visit, never on every frame
+PASS: real mirror-party clones only show the full body in both views
+PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.
+PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.
+PASS real production roster loaders, 3 native fighters, 6 guest schools, gesture, finite camera, clean scene return; 1176 simulated frames (CPU, no WebGL).
+check-practice-roster-browser.mjs (temporary headless Metal, extended timeout, loopback)
+PASS controller desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS controller 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS isolated 3D stage desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+Loaded Tsubaki 25
+Offline desktop and landscape passed [] []
+Video Idle 90 90
+Video Walk 112 202
+Video Run 120 322
+Video Walk 112 434
+Video Return 432 866
+Video coil_09 178 1044
+Video coil_09 355 1399
+Video Idle 84 1483
+Video Idle 84 1567
+Rendered 1567 60 fps frames
+stream,h264,1280,720,60/1,26.116667,1567,
+df58849b4b00d10cc69e46a0301dab2bf2e397e79d4ce25972e8b672f261913c  Head.blend
+79db3886754433d1fcca9022d403f239bd7fa8351f8fb274624dbcd90e8602b6  Tsubaki.blend
+6567e0ea9b7762530b186d34faa9cdc6f23c673be50728c41d92aba6959fdfd9  Tsubaki-Field.glb
+64a6c32a723404e2b5720471872d8e701b471a34302f5aebf4a708908f642de4  Tsubaki.glb
+6880cedc790a80848ee40a988c26c987010381ba9444871a0ff4ee783320ba65  viewer.html
+e601d49a51f81227843472458615e441534cb2658fa1cb30c9652e59073b8215  review/motion.mp4
+check-tsubaki-browser.mjs / local Metal, redirected test module paths
+desktop 1430 attack frames, 27 contacts, both saves unchanged
+touch 1430 attack frames, 27 contacts, both saves unchanged

@@ -6,8 +6,10 @@ import {crossed,fujinoPost,wallDirections,wallTarget,wallGuide,knowsJuzo} from '
 import {loadTestRules} from './load-test-rules.mjs'
 import {beginWalk} from './check-wall.mjs'
 import {altarPages,altarPageIndex} from './dist/altar-story.js'
-import {Group} from './dist/vendor/three.js'
+import {Group,PerspectiveCamera,Vector3} from './dist/vendor/three.js'
 import {juzo} from './dist/juzo.js'
+import {fieldPostMeeting} from './dist/field-post-story.js'
+const introCount=fieldPostMeeting.length
 
 const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
@@ -35,6 +37,11 @@ function readPost(j,kind,t=zh){
   while(dialog.open){
     const line=element('.storyText p').textContent,voice=element('.who strong').textContent
     assert(line&&voice&&!/系统行动|上下打量|stage direction/.test(line))
+    if(kind!=='gate'){
+      const art={重藏:'juzo',Juzo:'juzo',藤乃:'guide',Fujino:'guide',银绫:'yinling',Yinling:'yinling'}[voice]
+      assert(art,'unknown post speaker '+voice)
+      assert.equal(element('.postSpeaker').src,'./art/awakening/'+art+'.webp')
+    }
     const scan=fields.has('data-post-scan'),party=fields.has('data-post-party')
     if(scan){assert(party);assert.equal(voice,t===zh?'重藏':'Juzo')}
     if(lines.length===5&&!met&&(kind==='listen'||kind==='breach')&&j.state.worldState.flags.fujino_companion){
@@ -43,8 +50,8 @@ function readPost(j,kind,t=zh){
       assert.equal(element('.storyText p').textContent,line)
     }
     assert.equal(j.state.roomExploration.gateTalk,atGate,'text cannot operate the gate early')
-    if(!met&&(kind==='listen'||kind==='breach'&&lines.length<31))assert(!j.state.worldState.flags.met_juzo_with_fujino,'finish only on final advance')
-    lines.push({line,voice,scan});assert(lines.length<48);element('.advance').onclick()
+    if(!met&&(kind==='listen'||kind==='breach'&&lines.length<introCount))assert(!j.state.worldState.flags.met_juzo_with_fujino,'finish only on final advance')
+    lines.push({line,voice,scan});assert(lines.length<=introCount+3);element('.advance').onclick()
   }
   assert.deepEqual(ends,[kind]);return lines
 }
@@ -92,9 +99,12 @@ function approachWinePostern(j,snapshot){
   assert.match(fujinoAdvice(zh,j)[1],/旧军邮站/);assert(!j.finishBarracks('listen'))
   const gateFirst=s.campaignMode==='challenge'
   function checkIntro(rows){
-    assert.equal(rows.length,31);assert.match(rows[1].line,/宗介/);assert.match(rows[4].line,/重剑镇夜/)
+    assert.equal(rows.length,introCount);assert.match(rows[1].line,/宗介/);assert.match(rows[4].line,/重剑镇夜/)
     assert.equal(rows.filter(r=>r.scan).length,1);assert.match(rows[5].line,/九条.*正辰/)
-    assert(rows.some(r=>r.line.includes('岩城叔叔')));assert.equal(rows.at(-1).line,'银绫。……我叫银绫。')
+    assert(rows.some(r=>r.line.includes('岩城叔叔')));assert.equal(rows[30].line,'银绫。……我叫银绫。')
+    assert.deepEqual(rows.slice(31).map(r=>[r.voice,r.line]),[
+      '银绫……嗯……','这名字……','嗯……','没听过。','好了好了，该干啥干啥去！','别妨碍我找人！'
+    ].map(line=>['重藏',line]))
     assert(s.worldState.flags.met_juzo_with_fujino);assert(!j.finishBarracks('listen'),'no second award')
   }
   if(!gateFirst){
@@ -124,7 +134,7 @@ function approachWinePostern(j,snapshot){
   assert.equal(j.prompt(),gateFirst?'与墙边的人交谈':'告诉重藏城门的事')
   if(gateFirst){j.save(p,0);snapshot()}
   assert.equal(j.interact().talk,'breach');const breach=readPost(j,'breach')
-  if(gateFirst){assert.equal(breach.length,34);checkIntro(breach.slice(0,31))}else assert.equal(breach.length,3)
+  if(gateFirst){assert.equal(breach.length,introCount+3);checkIntro(breach.slice(0,introCount))}else assert.equal(breach.length,3)
   assert.match(breach.at(-1).line,/弩炮/);assert(!w.breach.open)
   const cues=[],shot=juzo(new Group(),w.breach).volley(j,cue=>cues.push(cue),true)
   for(let tick=1;tick<=661;tick++){
@@ -136,10 +146,32 @@ function approachWinePostern(j,snapshot){
   assert.deepEqual(cues,['release','critical'])
   reach(w.breach.edge.other);reach(w.jump.to);reach(w.postern.trigger)
 }
+// The from-scratch production wall map includes room 641 on the far side
+// of the Field Post. Projected head coordinates alone missed that solid wall.
+function checkFieldPostSightlines(map){
+  const post=map.curtain.breach.trigger,stage=juzo(new Group(),map.curtain.breach)
+  for(const aspect of [844/390,2048/921,16/9]){
+    const eye=new PerspectiveCamera(30,aspect,.12,2600)
+    const heads=[[-1.28,-.74],[2.32,-1.52]].map(([x,z])=>new Vector3(post.x+x,1.63,post.z+z))
+    for(const [wide,party] of [[false,false],[true,false],[true,true]]){
+      stage.frame(eye,null,wide,party)
+      assert.equal(map.at(eye.position.x,eye.position.z,0)?.id,637,'camera crossed into dead-letter room')
+      for(const head of party?heads:[heads[0]]){
+        const ndc=head.clone().project(eye)
+        assert(Math.abs(ndc.x)<.92&&Math.abs(ndc.y)<.82&&ndc.z>0&&ndc.z<1,'head outside composition')
+        for(let i=0;i<=32;i++){
+          const p=eye.position.clone().lerp(head,i/32)
+          assert(map.clear(p.x,p.z,.10,p.y,0),'staged sightline passes through a mapped wall')
+        }
+      }
+    }
+  }
+}
 function checkRoute(mode){
   const saved=new Map(),key=saveSlot(mode),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
   const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
   const j=load(),{map,state:s}=j,w=map.curtain,gate=w.outer.back,a=j.area(1),entry=a.ports.find(p=>p.room===68)
+  checkFieldPostSightlines(map)
   const visit=t=>assert(j.enter(point(t),0)?.ok)
   const back=()=>assert(j.travel(0,point(gate),0).ok)
   const cross=(port,to)=>{assert(j.passage()===port,'outbound passage');assert(j.travel(port.to,point(to.cell),to.yaw+Math.PI).ok);assert(j.passage()===to,'matching return passage')}
@@ -208,7 +240,7 @@ function continuePost({mode,key,atPost}){
   const rows=readPost(j,scene,en)
   if(met){assert.equal(rows.length,1);assert.match(rows[0].line,/winch/i)}
   else{
-    assert.equal(rows.length,34);assert.match(rows[1].line,/Sosuke/);assert.match(rows[30].line,/My name is Yinling/)
+    assert.equal(rows.length,introCount+3);assert.match(rows[1].line,/Sosuke/);assert.match(rows[30].line,/My name is Yinling/);assert.match(rows[introCount-1].line,/finding him/)
     assert(knowsJuzo(s));assert.equal(readPost(j,'breach',en).length,3)
   }
   assert(!w.breach.open);j.suspend()
@@ -216,4 +248,4 @@ function continuePost({mode,key,atPost}){
 const cases=['all-cards','challenge'].map(checkRoute)
 cases.forEach(continuePost)
 console.log('Fujino: both modes, paired wine postern, south to the Rider, reachable front gate, Continue and chapter lock passed.')
-if(process.argv.includes('--browser'))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases)
+if(process.argv.includes('--browser')||process.argv.includes('--post-browser'))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases)

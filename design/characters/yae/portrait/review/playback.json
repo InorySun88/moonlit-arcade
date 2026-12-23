@@ -1,0 +1,48 @@
+{
+  "chromium": "153.0.8010.12",
+  "network": false,
+  "pages": {
+    "viewer": {
+      "file": "Yae.glb",
+      "sha256": "e310a0ac3d4145bbb145a715a088ca2475caef8abcac1499120465e097ce5ff9",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "frames": [
+        25,
+        418,
+        728,
+        961,
+        1025,
+        1103,
+        1203,
+        1303,
+        1495,
+        1608,
+        1765,
+        1911,
+        1971
+      ],
+      "errors": []
+    },
+    "web": {
+      "file": "Yae-Web.glb",
+      "sha256": "aa1afeb4c6db34526c2f7cfe53ab6904c118ef39f6c56c4bad6ae855b2c862f8",
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
+      "frames": [
+        25,
+        418,
+        728,
+        961,
+        1025,
+        1103,
+        1203,
+        1303,
+        1495,
+        1608,
+        1765,
+        1911,
+        1971
+      ],
+      "errors": []
+    }
+  }
+}

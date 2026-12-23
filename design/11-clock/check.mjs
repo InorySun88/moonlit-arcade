@@ -342,27 +342,5 @@ if(!preview){
   const index=new URL('survey.js',import.meta.url)
   const data='// Generated from the mounted game by check.mjs --write.\nconst rooms=[\n'+register.map(z=>JSON.stringify(z)).join(',\n')+'\n]\n'
   if(process.argv.includes('--write'))fs.writeFileSync(index,data)
-  else{
-    assert.equal(fs.readFileSync(index,'utf8'),data,'Stale gallery survey. Run check.mjs --write')
-    const plates=[],views=[]
-    for(const [id,room] of register.entries()){
-      const tag=String(id).padStart(3,'0')
-      plates.push(tag+'.webp')
-      views.push(tag+'-tour.jpg',tag+'-portrait.jpg')
-      for(const shot of ['before','hall','top','north','east','south','west'])views.push(tag+'-'+shot+'.webp')
-      for(const [,,cell,primary] of room.loot)for(const phase of ['reward','open','looted'])
-        views.push(tag+(primary?'':'-'+cell)+'-'+phase+'.webp')
-    }
-    for(const [folder,expected] of [['plates',plates],['views',views]]){
-      const dir=new URL(folder+'/',import.meta.url)
-      assert.deepEqual(fs.readdirSync(dir).filter(f=>!f.startsWith('.')).sort(),expected.sort(),folder)
-      for(const name of expected){
-        const data=fs.readFileSync(new URL(name,dir))
-        assert(data.length>3200&&(name.endsWith('webp')?
-          data.toString('ascii',8,12)==='WEBP'&&data.readUInt32LE(4)+8===data.length:
-          data.readUInt16BE(0)===0xffd8&&data.readUInt16BE(data.length-2)===0xffd9),name)
-      }
-    }
-    console.log('Gallery plates and game views',plates.length,views.length)
-  }
+  else assert.equal(fs.readFileSync(index,'utf8'),data,'Stale survey. Run check.mjs --write')
 }

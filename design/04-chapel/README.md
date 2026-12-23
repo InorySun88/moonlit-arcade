@@ -1,6 +1,6 @@
 # 04　礼拜堂 · 第三声
 
-[逐室实景与剖面](index.html#1)　·　[路线图](routes.svg)　·　[建筑剖面](structure.svg)　·　[设计规格](specs.md)　·　[施工与存档接口](construction.md)　·　[实走验收](acceptance.md)
+[逐室实景与剖面](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/index.html)　·　[路线图](routes.svg)　·　[建筑剖面](structure.svg)　·　[设计规格](specs.md)　·　[施工与存档接口](construction.md)　·　[实走验收](acceptance.md)
 
 [![从大道北扉穿过铜门，悬钟下的金线指向唱诗席](review/walk/entry.jpg)](review/walk/entry.jpg)
 
@@ -37,9 +37,9 @@
 
 ## 图册
 
-[离线图册](index.html#1)按实机房号检索 137 间。[current](current) 中每张图包含俯视、角色尺度、局部、四向实景和四向正交切面。另有 14 组领奖前后和 3 处远眺。[拍摄机位](shots.json)与[碰撞平面](survey.js)和游戏共用放线数据。图册与[实走截屏](review/walk)均保存在 design，游戏无需下载。
+[离线图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/index.html)按实机房号检索 137 间。[current](https://github.com/InorySun88/moonlit-arcade/tree/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/current) 中每张图包含俯视、角色尺度、局部、四向实景和四向正交切面。另有 14 组领奖前后和 3 处远眺。[拍摄机位](shots.json)与[碰撞平面](survey.js)和游戏共用放线数据。图册与[实走截屏](review/walk)均保存在 design，游戏无需下载。
 
-原版 109 间的[设定提示词](prompts.json)、[材质提示词](material-prompts.json)、[初案](scheme.svg)、[旧实景](views)及首轮试装留作对照。现行位置、门和楼梯以[放线](../../dist/chapel-plan.js)为准。
+原版 109 间的[设定提示词](prompts.json)、[材质提示词](material-prompts.json)、[初案](scheme.svg)、[旧实景](https://github.com/InorySun88/moonlit-arcade/tree/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/views)及首轮试装留作对照。现行位置、门和楼梯以[放线](../../dist/chapel-plan.js)为准。
 
 ## 空间参考
 

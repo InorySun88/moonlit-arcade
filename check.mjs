@@ -164,7 +164,8 @@ for(const speed of [.41,1.69,4.15]){
   }
   assert.equal(flight,speed>2,'only the run has an airborne beat')
 }
-// The same flight of 28 treads in both directions, sampled at heel and toe.
+// The same flight of 28 treads in both directions, sampled from heel to toe. On a
+// descent the boot rolls off its ball at the nosing, with the toe past the edge.
 const stair=area.steps.find(s=>s.large&&s.dz===-1)
 const feet=['left foot','right foot'].map(n=>y.root.getObjectByName(n))
 for(const sign of [-1,1]){
@@ -175,7 +176,7 @@ for(const sign of [-1,1]){
     area.walk(p,0,sign*1.69*dt)
     y.pose(time+=dt,dt,1.69,0,0,0,(x,z,tread=true)=>100*(area.floor(p.x+sign*x*.01,p.z+sign*z*.01,tread,p.y)-p.y))
     let low=Infinity
-    for(const foot of feet)for(const [z,h] of [[-1.7,11],[21.73,10.61],[23.5,9.93]]){
+    for(const foot of feet)for(const [z,h] of [[-1.7,11],[8,10.8],[11,10.7],[14,10.7],[17,10.65],[21.73,10.61],[23.5,9.93]]){
       foot.localToWorld(v.set(0,-h,z))
       low=Math.min(low,v.y-area.floor(v.x,v.z,true,p.y))
     }

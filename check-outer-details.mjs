@@ -58,6 +58,31 @@ assert(!wallDirections(without(guard),w.outer.back).has(start))
 assert.equal(wallDirections(map,w.outer.back).get(winch.trigger).steps,13)
 assert.equal(wallDirections(map,breach.trigger).get(w.outer.back).steps,12)
 for(const t of [breach.edge.other,w.clock.trigger,w.sluice.trigger,throne])assert(!wallDirections(map,t).has(start))
+// Use the fully furnished room. Bare room bounds alone never caught the
+// 641 wall, or the tall shelving inside 637's southern edge.
+{
+  const stand=juzo(new T.Group(),breach),p=breach.trigger
+  const heads=[[-1.28,-.74],[2.32,-1.52]].map(([x,z])=>new T.Vector3(p.x+x,1.65,p.z+z))
+  for(const aspect of [2048/921,844/390,16/9]){
+    camera.aspect=aspect
+    for(const party of [false,true]){
+      stand.frame(camera,null,party,party)
+      assert.equal(map.at(camera.position.x,camera.position.z,0)?.id,637)
+      const meshes=visibleMeshes(camera.position,0)
+      for(const head of (party?heads:[heads[0]])){
+        const ndc=head.clone().project(camera)
+        assert(ndc.z>0&&ndc.z<1&&Math.abs(ndc.x)<.86&&Math.abs(ndc.y)<.75,'off-screen Field Post speaker')
+        for(let i=0;i<=36;i++){
+          const q=camera.position.clone().lerp(head,i/36)
+          assert(map.clear(q.x,q.z,.16,q.y,0),'Field Post camera/sightline clips a furnished obstruction')
+        }
+        const aim=head.clone().sub(camera.position),max=aim.length()-.12
+        const ray=new T.Raycaster(camera.position,aim.normalize(),.04,max)
+        assert.equal(ray.intersectObjects(meshes,false).length,0,'Field Post speaker obscured by the rendered castle')
+      }
+    }
+  }
+}
 // Keep the actor request pending for the whole shot. The real wall must show
 // an aim mark and a moving bolt before a single impact drops the collision.
 {

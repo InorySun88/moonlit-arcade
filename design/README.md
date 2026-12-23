@@ -2,6 +2,8 @@
 
 **2026-12-19 已批准**　确定区域划分、相对方位、跨区通路和双塔近路的开启方式。房间数量、轮廓、楼层高度和建筑细节留待各区设计时调整。[当前可玩版本](../README.md)现有十三张可玩地图。
 
+逐室截图和图库网页已从当前版本移除，文中相应链接固定指向最后保留它们的提交 `09f2c6ea`。要在浏览器里翻看图库，运行 `git worktree add ../moonlit-design-archive 09f2c6ea`，再打开其中的网页。
+
 [平面展开图与 3D 方位对照](castle-atlas.html) · 选中区域可在两图中对照位置。平面图按通路展开，3D 图的「地面」与「地下」采用相同比例、上北下南。全城视图将地下层下移，便于看清上下关系。
 
 [![初访时的区域连接与全城方位，西北主塔高出东侧时计塔](castle-atlas.jpg)](castle-atlas.html)
@@ -12,11 +14,11 @@
 
 ![三区局部地图实测](room-outlines.webp)
 
-[第一区外墙](01-outer-wall/README.md)有 [516 室逐室平面](01-outer-wall/routes.svg)、[实景与路线验收](01-outer-wall/acceptance.md)和[后区梯顶、门闩与存档约定](01-outer-wall/construction.md)。旧版[五视图](01-outer-wall/rooms.html)留作美术参考。
+[第一区外墙](01-outer-wall/README.md)有 [516 室逐室平面](01-outer-wall/routes.svg)、[实景与路线验收](01-outer-wall/acceptance.md)和[后区梯顶、门闩与存档约定](01-outer-wall/construction.md)。旧版[五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/rooms.html)留作美术参考。
 
-第二区[凯旋大道](02-triumphal-avenue/README.md)可查[338 间逐室实景](02-triumphal-avenue/index.html)、[七对门的坐标与闩位](02-triumphal-avenue/citadel.md)、[玩法规格](02-triumphal-avenue/specs.md)和[实机验收](02-triumphal-avenue/acceptance.md)。六条回路在圣像旁会合，鹰门桥上分别接两面墙，桥下与酒窖相通。
+第二区[凯旋大道](02-triumphal-avenue/README.md)可查[338 间逐室实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)、[七对门的坐标与闩位](02-triumphal-avenue/citadel.md)、[玩法规格](02-triumphal-avenue/specs.md)和[实机验收](02-triumphal-avenue/acceptance.md)。六条回路在圣像旁会合，鹰门桥上分别接两面墙，桥下与酒窖相通。
 
-第三区[猩红酒窖](03-scarlet-cellar/README.md)在大道下方。第四区[礼拜堂](04-chapel/README.md)从铜门经中殿、唱诗席和后殿书桥接藏书库。[137 间逐室实景](04-chapel/index.html#1) · [分层平面](04-chapel/routes.svg) · [轴测与纵剖](04-chapel/structure.svg) · [游玩规格](04-chapel/specs.md) · [实走验收](04-chapel/acceptance.md)
+第三区[猩红酒窖](03-scarlet-cellar/README.md)在大道下方。第四区[礼拜堂](04-chapel/README.md)从铜门经中殿、唱诗席和后殿书桥接藏书库。[137 间逐室实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/index.html) · [分层平面](04-chapel/routes.svg) · [轴测与纵剖](04-chapel/structure.svg) · [游玩规格](04-chapel/specs.md) · [实走验收](04-chapel/acceptance.md)
 
 第五区[主塔下层](05-lower-keep/README.md)的柱列门厅可从内侧开南扉回大道。沿[六层平面图](05-lower-keep/routes.svg)查看王座正面和两翼，或在[轴测与剖面](05-lower-keep/structure.svg)上对照井口、断层和守陵道。升降梯从 13 放下后可双向通行。守陵道北端可双向通往 08 王族墓穴。[施工尺寸](05-lower-keep/construction.md) · [实机验收](05-lower-keep/acceptance.md) · [三路实测与井道横剖](05-lower-keep/approach.svg)
 

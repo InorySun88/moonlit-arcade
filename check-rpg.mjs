@@ -894,6 +894,35 @@ for(let zone=0;zone<9;zone++){
     if(aspect===1.6&&far===5.4){
       boss.updateMatrixWorld()
       assert.equal(duel.pick((1+head.x)*.5,(1-head.y)*.5),0)
+      if(zone===0){
+        // A real SkinnedMesh owns a pose-dependent sphere, unlike an ordinary mesh.
+        const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([-.01,0,0,.01,0,0,0,.01,0],3))
+        g.setAttribute('skinIndex',new T.Uint16BufferAttribute(new Uint16Array(12),4))
+        g.setAttribute('skinWeight',new T.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4))
+        const m=new T.SkinnedMesh(g,new T.MeshBasicMaterial()),bone=new T.Bone()
+        m.add(bone);m.bind(new T.Skeleton([bone]));boss.add(m);boss.updateMatrixWorld(true)
+        const mid=boss.localToWorld(new T.Vector3(0,.88,0)).project(camera)
+        const ray=T.Raycaster.prototype,intersect=ray.intersectObject
+        let calls=0
+        ray.intersectObject=function(...args){calls++;return intersect.apply(this,args)}
+        const tap=visits=>{
+          calls=0
+          assert.equal(duel.pick((1+mid.x)*.5,(1-mid.y)*.5),0)
+          assert.equal(calls,visits)
+        }
+        try{
+          tap(1);assert(m.boundingSphere,'cold mesh must compute its own sphere')
+          tap(0) // Sole viable target inside its ellipse; no intersections can change the winner.
+          let custom=0
+          m.raycast=function(...a){custom++;return T.SkinnedMesh.prototype.raycast.apply(this,a)}
+          tap(1);assert.equal(custom,1);delete m.raycast
+          // Don't change original raycast order even when the second target is already down.
+          run.state.battle.enemies.push({instanceId:'query-only-dead',hp:0})
+          try{tap(1)}finally{run.state.battle.enemies.pop()}
+        }finally{
+          ray.intersectObject=intersect;m.removeFromParent();m.skeleton.dispose();g.dispose();m.material.dispose()
+        }
+      }
     }
   }
   duel.close()

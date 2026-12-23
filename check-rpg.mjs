@@ -1064,17 +1064,24 @@ for(const [style,d] of Object.entries(disciplines)){
   for(const [index,id] of d.cards.entries()){
     assert(fs.existsSync('dist/'+face(G.definition(drill.state,id))),id)
     if(['oboro','lotus'].includes(style)){
-      // This is the all-animations harness. Meet each card's real entry condition,
-      // whose rules are covered by check-katana-book.
+      // An earlier chase can exile the next demo card. Start each animation
+      // with its own real hand; check-katana-book covers multi-card sequences.
+      drill.choose(style)
       const b=drill.state.battle,d=G.definition(drill.state,id),fee=d.move.use||0
       b.heat=Math.min(b.heatCap,Math.max(b.heat,d.gate||0,b.heatUsed+fee))
       if(b.heat-b.heatUsed<fee)b.heatUsed=0
       if(id==='katana_isshin')b.bookGauge=100,b.refined=1 // The counter spends one 炼气.
       const buried={katana_sheathe:'katana_isshin',katana_lotus_link:'katana_lotus_spark'}[id]
-      if(buried){b.hand=b.hand.filter(card=>card!==buried);b.discard=[buried]}
+      if(buried){
+        const at=pick(drill,buried).index
+        assert(at>=0,buried+' missing from practice hand')
+        b.discard.push(...b.hand.splice(at,1))
+      }
+      const slot=pick(drill,id).index
+      assert(slot>=0,id+' missing from practice hand')
       // 天华 plays only when 焚苑 sends it from the hand.
-      if(id!=='katana_lotus_crown')assert.equal(G.cardReason(drill.state,b.hand.indexOf(id)),'',id)
-      else assert.match(G.cardReason(drill.state,index),/焚苑/)
+      if(id!=='katana_lotus_crown')assert.equal(G.cardReason(drill.state,slot),'',id)
+      else assert.match(G.cardReason(drill.state,slot),/焚苑/)
     }
     // Isolate each greatsword animation, as for the other schools with real
     // heat rules in practice. Actual eligibility is covered by check-greatsword.

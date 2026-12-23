@@ -1,7 +1,6 @@
 // Run from the checkout root. --preview selects the coordinator's isolated build.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import {routes,guard,ports} from '../../dist/tides-plan.js'
 const preview=process.argv.includes('--preview')
@@ -282,19 +281,7 @@ for(const aspect of [360/800,1280/760]){
 
 if(!preview){
   const book=JSON.parse(fs.readFileSync(new URL('./catalogue.js',import.meta.url),'utf8').split('const catalogue=')[1])
-  const unique=new Set(),photos=new Set(),campaign=new Set()
-  function webp(file){
-    const bytes=fs.readFileSync(new URL(file,import.meta.url))
-    assert(bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'&&bytes.readUInt32LE(4)+8===bytes.length,file)
-    // The atlas uses unscaled CSS crops from nine fixed slots on one VP8 sheet.
-    assert.equal(bytes.toString('ascii',12,16),'VP8 ',file)
-    const w=bytes.readUInt16LE(26)&16383,h=bytes.readUInt16LE(28)&16383
-    if(file.includes('/views/'))assert.deepEqual([w,h],file.endsWith('/trials.webp')?[1560,844]:[2280,1368],file)
-    else assert(w>=1536&&h>=887,file)
-    const sha=createHash('sha256').update(bytes).digest('hex')
-    assert(!unique.has(sha),'Duplicate art or proof '+file)
-    unique.add(sha)
-  }
+  const photos=new Set(),campaign=new Set()
   assert.equal(book.length,zones.size)
   for(const [id,page] of book.entries()){
     const z=zones.get(id)
@@ -329,15 +316,10 @@ if(!preview){
       assert(title&&!campaign.has(index),page.name+' duplicate campaign photo')
       campaign.add(index)
     }
-    webp('./'+id+'.webp')
-    webp('./review/views/'+id+'.webp')
   }
   assert.deepEqual(photos,new Set(Array.from({length:81},(_,i)=>i)))
-  for(let i=0;i<9;i++)webp('./review/views/route-'+i+'.webp')
   assert.deepEqual(campaign,new Set(Array.from({length:54},(_,i)=>i)))
-  for(let i=0;i<6;i++)webp('./review/views/play-'+i+'.webp')
-  webp('./review/views/trials.webp')
-  console.log('Designs / room sheets / passage / campaign / portrait trials / WebPs',book.length,book.length,photos.size,campaign.size,4,unique.size)
+  console.log('Designs / passage / campaign views',book.length,photos.size,campaign.size)
   const {enterCity}=await import('../../check-castle.mjs')
   const {patrolLane,patrolPose}=await load('field-patrol')
   const posts=[...zones.values()].map(z=>trip.patrol(5,z)).filter(Boolean)

@@ -1,5 +1,6 @@
 // Optional real game + Chromium test: CHROMIUM_PATH=/path/to/chromium
 // node check-fujino-guidance.mjs --browser (requires Playwright)
+// --post-browser checks the actual Field Post's mounted speaker artwork.
 import assert from 'node:assert/strict'
 import {createReadStream} from 'node:fs'
 import {createServer} from 'node:http'
@@ -7,7 +8,146 @@ import {createRequire} from 'node:module'
 import {resolve,extname,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-export async function checkBrowser(cases){
+// This save was earned by walking a new game, then taking the gate-first
+// route back to the post. No teleport or injected campaign flag is needed.
+async function checkPostPortraits(browser,url,{mode,key,atPost}){
+  const {fieldPostMeeting,returnToPost}=await import('./dist/field-post-story.js')
+  const ctx=await browser.newContext({viewport:{width:1024,height:460},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+  try{
+    const p=await ctx.newPage(),errors=[]
+    p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+    await p.goto(url+'/moon.svg');await p.evaluate(([key,raw])=>localStorage.setItem(key,raw),[key,atPost])
+    await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+    await p.waitForSelector('body.ready',{timeout:150000});await p.locator('#play').click()
+    await p.locator('#journey [data-act=interact]').first().click()
+    const story=p.locator('#awakening[open][data-shot=post]'),art=story.locator('.postSpeaker')
+    async function check(index){
+      const [voice,zh,,cue]=fieldPostMeeting[index]
+      assert.equal(await story.getAttribute('data-speaker'),voice)
+      assert.equal(await story.locator('.storyText p').textContent(),zh)
+      assert.equal(await story.evaluate(e=>e.hasAttribute('data-post-scan')),cue==='appraise')
+      await art.waitFor({state:'visible'});const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
+      assert(src.endsWith('/'+({juzo:'juzo',fujino:'guide',yinling:'yinling'}[voice])+'.webp'))
+    }
+    for(let i=0;i<fieldPostMeeting.length;i++){
+      await check(i)
+      if(i===2){await story.locator('.prev').click();await check(1);await story.locator('.advance').click();await check(2)}
+      await story.locator('.advance').click()
+    }
+    for(const [voice,zh] of returnToPost){
+      assert.equal(await story.getAttribute('data-speaker'),voice)
+      assert.equal(await story.locator('.storyText p').textContent(),zh)
+      const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
+      assert(src.endsWith('/'+({juzo:'juzo',fujino:'guide',yinling:'yinling'}[voice])+'.webp'))
+      await story.locator('.advance').click()
+    }
+    assert.equal(await story.count(),0,'the ballista follows the last spoken line')
+    assert.deepEqual(errors,[]);console.log('Field Post: illustrated speakers, stage cue, Back and gate-first handoff passed.')
+  }finally{await ctx.close()}
+}
+// Both saves came from the same actual new-game journey, either after the final
+// line but before the shot, or after impact but before closing the aftermath.
+async function checkPostContinue(browser,url,{mode,key,beforeImpact,afterImpact}){
+  const ctx=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+  try{
+    const p=await ctx.newPage(),errors=[]
+    p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+    for(const [raw,stage] of [[beforeImpact,'volley'],[afterImpact,'after']]){
+      await p.goto(url+'/moon.svg');await p.evaluate(([key,raw])=>localStorage.setItem(key,raw),[key,raw])
+      await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+      await p.waitForSelector('body.ready',{timeout:150000})
+      // Use the game's normal Performance setting for the software-GPU smoke.
+      // The animation still advances on real rendered frames, not a test clock.
+      await p.locator('#quality').evaluate(select=>{select.value='0';select.dispatchEvent(new Event('input'))})
+      await p.locator('#play').click()
+      if(stage==='volley'){
+        await p.waitForSelector('body.riding')
+        assert.equal(await p.locator('#awakening[open]').count(),0,'17 spoken lines stay completed')
+      }
+      const story=p.locator('#awakening[open][data-shot=post]')
+      await story.waitFor({timeout:300000})
+      assert.equal(await story.locator('.storyText p').textContent(),'……你倒是先说一声啊！')
+      assert.equal(await story.locator('.who strong').textContent(),'藤乃')
+      assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state.roomExploration.fieldPostPhase,key),'after')
+      await story.locator('.advance').click()
+      assert.equal(await story.locator('.who strong').textContent(),'重藏')
+      assert.match(await story.locator('.storyText p').textContent(),/脚底下当心/)
+      await story.locator('.advance').click()
+      assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state.roomExploration.fieldPostPhase,key),undefined)
+      assert.equal(await story.count(),0)
+    }
+    assert.deepEqual(errors,[]);console.log('Field Post: title Continue before/after impact resumes automatically without repeating the dialogue or breach.')
+  }finally{await ctx.close()}
+}
+// Enter through the actual title Continue with a save earned on the walking route.
+async function checkGateScene(browser,url,{mode,key,atGate}){
+  const ctx=await browser.newContext({viewport:{width:1024,height:460},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+  try{
+    const p=await ctx.newPage(),errors=[]
+    p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+    await p.goto(url+'/moon.svg');await p.evaluate(([key,raw])=>localStorage.setItem(key,raw),[key,atGate])
+    await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+    await p.waitForSelector('body.ready',{timeout:150000});await p.locator('#play').click()
+    await p.locator('#journey [data-act=interact]').first().click()
+    const story=p.locator('#awakening[open][data-shot=gate]'),guest=story.locator('.gateGuest')
+    await story.waitFor();assert.equal(await guest.getAttribute('src'),null,'no guest fetch before her line')
+    const speakers=[],cues=[]
+    while(await story.count()){
+      const who=await story.getAttribute('data-speaker')
+      speakers.push(who)
+      if(who==='unknown'){
+        await p.waitForFunction(()=>getComputedStyle(document.querySelector('.storyArt .fujino')).opacity==='0')
+        assert.equal(await story.locator('.who strong').textContent(),'不明身份')
+      }
+      if(await story.evaluate(e=>e.hasAttribute('data-gate-sigh')))cues.push(who)
+      if(who==='akari'){
+        await guest.waitFor({state:'visible'})
+        assert(await guest.evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/akari.webp')&&e.naturalWidth>=400}))
+        assert.equal(await story.locator('.who strong').textContent(),'朱里')
+        await story.locator('.prev').click();assert(!await guest.isVisible());await story.locator('.advance').click();assert(await guest.isVisible())
+      }
+      assert(speakers.length<=17)
+      await story.locator('.advance').click()
+    }
+    assert.equal(speakers.length,mode==='challenge'?8:17);assert.equal(speakers.filter(id=>id==='unknown').length,3)
+    assert.equal(speakers.includes('akari'),mode!=='challenge');assert.deepEqual(cues,mode==='challenge'?[]:['fujino'])
+    assert.deepEqual(errors,[])
+  }finally{await ctx.close()}
+}
+// Real pre-pursuit #168 saves, entered from the title as a returning player.
+// Opening the gate supplement is optional; going directly to Juzo must still work.
+async function checkLegacyGateTitle(browser,url,{mode,key},slots){
+  for(const stage of ['gate','post']){
+    const ctx=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+    try{
+      const p=await ctx.newPage(),errors=[]
+      p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+      await p.goto(url+'/moon.svg');await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,slots[stage]])
+      await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready',{timeout:150000})
+      const q=p.locator('#quality');await q.evaluate(e=>{e.value='0';e.dispatchEvent(new Event('input'))})
+      assert.match(await p.locator('#play').innerText(),/继续冒险|Continue/)
+      await p.locator('#play').click();await p.locator('#journey [data-act=interact]').first().click()
+      const story=p.locator('#awakening[open][data-shot='+stage+']')
+      await story.waitFor()
+      const lines=[],voices=[]
+      while(await story.count()){
+        lines.push(await story.locator('.storyText p').textContent());voices.push(await story.locator('.who strong').textContent())
+        assert(lines.length<=12);await story.locator('.advance').click()
+      }
+      if(stage==='gate'){
+        assert.equal(lines.length,12);assert.deepEqual(voices.slice(0,3),Array(3).fill('不明身份'));assert.match(lines[2],/宗介/)
+        assert(!lines.some(l=>/一起推|踩我剑上/.test(l)));assert(voices.includes('朱里'))
+        assert(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state.roomExploration.heardGatePursuit,key))
+      }else{
+        assert.equal(lines.length,3);assert.match(lines[0],/从里面闩住了/);assert(!lines.some(l=>/宗介|大喊|打听/.test(l)))
+        await p.waitForSelector('body.riding')
+      }
+      assert.deepEqual(errors,[])
+    }finally{await ctx.close()}
+  }
+  console.log('Chromium title Continue: real old gate supplement and direct Field Post neutral return passed.')
+}
+export async function checkBrowser(cases,oldSaves){
   const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('./dist',import.meta.url))
   const mime={'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'}
   const server=createServer((req,res)=>{
@@ -22,6 +162,19 @@ export async function checkBrowser(cases){
   try{
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,
       args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle='+(process.platform==='darwin'?'metal':'swiftshader'),'--disable-dev-shm-usage']})
+    if(process.argv.includes('--legacy-post-browser')){
+      const c=cases.find(c=>c.mode==='all-cards');await checkLegacyGateTitle(browser,url,c,oldSaves[c.mode]);return
+    }
+    if(process.argv.includes('--gate-browser')){
+      for(const c of cases)await checkGateScene(browser,url,c)
+      return
+    }
+    if(process.argv.includes('--post-resume')){
+      await checkPostContinue(browser,url,cases.find(c=>c.mode==='challenge'));return
+    }
+    if(process.argv.includes('--post-browser')){
+      await checkPostPortraits(browser,url,cases.find(c=>c.mode==='challenge'));return
+    }
     for(const [i,{mode,key,gate,chapel}] of cases.entries()){
       const ctx=await browser.newContext({viewport:{width:844,height:450},deviceScaleFactor:.5,reducedMotion:'reduce'})
       try{

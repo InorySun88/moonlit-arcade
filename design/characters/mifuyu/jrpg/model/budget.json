@@ -1,0 +1,44 @@
+{
+  "portrait": {
+    "file": "Archer.glb",
+    "vertices": 50468,
+    "triangles": 89214,
+    "weapon": 7377,
+    "primitives": 17,
+    "bytes": 3892248,
+    "maps": 2,
+    "texels": 3735552,
+    "bones": 64,
+    "actions": [
+      "Lineup",
+      "Idle",
+      "Walk",
+      "Run",
+      "Greet",
+      "Draw"
+    ],
+    "errors": 0,
+    "warnings": 0
+  },
+  "field": {
+    "file": "Archer-Field.glb",
+    "vertices": 24434,
+    "triangles": 39788,
+    "weapon": 3508,
+    "primitives": 17,
+    "bytes": 2105880,
+    "maps": 2,
+    "texels": 1253376,
+    "bones": 64,
+    "actions": [
+      "Lineup",
+      "Idle",
+      "Walk",
+      "Run",
+      "Greet",
+      "Draw"
+    ],
+    "errors": 0,
+    "warnings": 0
+  }
+}

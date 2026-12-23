@@ -1,12 +1,12 @@
 # 旧凯旋大道逐室验收
 
-> 此页记录改造前 315 间的美术档案。新版参见[338 间逐室索引](../index.html)、[施工表](../citadel.md)和[验收](../acceptance.md)。复核脚本随当前三维地形更新。
+> 此页记录改造前 315 间的美术档案。新版参见[338 间逐室索引](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)、[施工表](../citadel.md)和[验收](../acceptance.md)。复核脚本随当前三维地形更新。
 
-[逐室对照](index.html)　·　[原区域平面](../routes.svg)　·　[逐室记录](rooms.js)　·　[复核脚本](check.mjs)
+[逐室对照](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)　·　[原区域平面](../routes.svg)　·　[逐室记录](rooms.js)　·　[复核脚本](check.mjs)
 
 ## 覆盖
 
-编号与游戏一致，从 000 南门·外墙到 314 银弦横廊。315 间全部有独立的 ImageGen 五视图原稿、提示词、同机位改造前后图、模型俯视与四向剖视、同点四向实景，以及游戏内横屏与竖屏地图参观截图。另有两张吊桥放下、两张跨区门开启的画面，以及 [长枪仪门](index.html#38)、[望钟长窗](index.html#261)、[巨钟铜庭](index.html#301) 三处远景。设计稿保留生成分辨率，宽度介于 1,536 和 1,774 像素，另存为 WebP。全部图稿、页面和记录都位于设计目录，游戏不加载这些图片。
+编号与游戏一致，从 000 南门·外墙到 314 银弦横廊。315 间全部有独立的 ImageGen 五视图原稿、提示词、同机位改造前后图、模型俯视与四向剖视、同点四向实景，以及游戏内横屏与竖屏地图参观截图。另有两张吊桥放下、两张跨区门开启的画面，以及 [长枪仪门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)、[望钟长窗](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)、[巨钟铜庭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 三处远景。设计稿保留生成分辨率，宽度介于 1,536 和 1,774 像素，另存为 WebP。全部图稿、页面和记录都位于设计目录，游戏不加载这些图片。
 
 |房间类型|数量|核对重点|
 |---|---:|---|
@@ -17,30 +17,30 @@
 |战斗、精英|55|巡逻路径、炮位、避让空间|
 |首领|4|阅兵台及封印、镜影、遗忘三处秘仪的独立陈设|
 
-[南门·外墙](index.html#0) 的冠、钟与门楣日轮分别面向原有的两翼和主轴。[长枪仪门](index.html#38) 的北拱挂两面长旗，六杆枪分立两端，中间三条跑道保持贯通。[翼卫灯亭](index.html#58) 的屋面、悬灯、帷幔与三根落柱避开东北角的弩炮通道。[覆钟井口](index.html#217) 的倒钟和骨龛分设在两段阶梯之间。[双王决斗场](index.html#254) 与 [报时观星台](index.html#308) 沿用原来的战斗区和远眺视线。
+[南门·外墙](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的冠、钟与门楣日轮分别面向原有的两翼和主轴。[长枪仪门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的北拱挂两面长旗，六杆枪分立两端，中间三条跑道保持贯通。[翼卫灯亭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的屋面、悬灯、帷幔与三根落柱避开东北角的弩炮通道。[覆钟井口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的倒钟和骨龛分设在两段阶梯之间。[双王决斗场](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 与 [报时观星台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 沿用原来的战斗区和远眺视线。
 
-[千烛阶前](index.html#72) 用两层高低错落的 192 支排烛围合祭位。[长摆引桥](index.html#97)、[双摆险道](index.html#98) 和 [裂摆桥](index.html#234) 分别使用单摆、对摆、折断摆杆及相应的地面轮廓。[上弦楼](index.html#106) 的手摇卷筒与 [擒纵阁](index.html#109) 的三轮摆叉分开建模。[东辰观星台](index.html#117) 的浑仪上方是银边钟楼，四芒罗盘嵌在平台中央。[星钟引桥](index.html#298) 的浑仪改用羽翼和弦月，左右分置小盘。[十二星宫](index.html#303) 的十二面时盘沿围廊顺序排列。[银弦横廊](index.html#314) 的南北两列尖拱一侧悬钟，一侧排管与弦。
+[千烛阶前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 用两层高低错落的 192 支排烛围合祭位。[长摆引桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)、[双摆险道](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 和 [裂摆桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 分别使用单摆、对摆、折断摆杆及相应的地面轮廓。[上弦楼](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的手摇卷筒与 [擒纵阁](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的三轮摆叉分开建模。[东辰观星台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的浑仪上方是银边钟楼，四芒罗盘嵌在平台中央。[星钟引桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的浑仪改用羽翼和弦月，左右分置小盘。[十二星宫](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的十二面时盘沿围廊顺序排列。[银弦横廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的南北两列尖拱一侧悬钟，一侧排管与弦。
 
-[狮鹫左翼](index.html#130) 与 [狮鹫右翼](index.html#132) 各有六层单侧铜羽和带星钉的铰座。左翼下垂石榴红旗，右翼根部用靛色布带固定。[旗语台](index.html#111) 的十字、斜十字和星月旗沿两根高低不同的旗杆排列。[静旗台](index.html#39) 是卷旗和束带，[红帆飞梁](index.html#167) 则是由两侧张紧的大幅帆面。[铁狮守关](index.html#138) 的狮首分出鬃毛、眼眉、口鼻和铜环。[无首王座](index.html#147) 的黑幡与 [王座观礼台](index.html#289) 的双翼采用不同的拱背轮廓。
+[狮鹫左翼](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 与 [狮鹫右翼](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 各有六层单侧铜羽和带星钉的铰座。左翼下垂石榴红旗，右翼根部用靛色布带固定。[旗语台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的十字、斜十字和星月旗沿两根高低不同的旗杆排列。[静旗台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 是卷旗和束带，[红帆飞梁](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 则是由两侧张紧的大幅帆面。[铁狮守关](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的狮首分出鬃毛、眼眉、口鼻和铜环。[无首王座](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的黑幡与 [王座观礼台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的双翼采用不同的拱背轮廓。
 
-[北门·礼拜堂](index.html#43) 的银环和经书位于献灯架中央，[黯烛回道](index.html#220) 的青瓮后有弧形烛列。[倒枪堡](index.html#75) 的枪尖朝下，[仪刀阶](index.html#33) 能从斜侧辨认弧形刀尖。[卸甲暗阶](index.html#11) 存放拆开的胸铠与护肩，[锁甲厢楼](index.html#124) 的整套盔甲保留交错的金属环。[墓道东廊](index.html#207) 的上下层分别有七格尖拱和三只封口黑罐。
+[北门·礼拜堂](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的银环和经书位于献灯架中央，[黯烛回道](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的青瓮后有弧形烛列。[倒枪堡](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的枪尖朝下，[仪刀阶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 能从斜侧辨认弧形刀尖。[卸甲暗阶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 存放拆开的胸铠与护肩，[锁甲厢楼](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的整套盔甲保留交错的金属环。[墓道东廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的上下层分别有七格尖拱和三只封口黑罐。
 
-[翼泉庭](index.html#53) 双层铜翼泉的水流注入两侧石槽，路灯之间有十片羽饰与四道水渠。[东翼号角台](index.html#49) 和 [西翼号角台](index.html#54) 的三重声纹及箭头分别朝向东西两闸。[军饷库](index.html#51) 秤盘和砝码悬在几堆钱币上方。[授勋长阶](index.html#59) 的月桂星章有两道绶带连接西侧授勋台。[折剑门庭](index.html#149) 的两段绛毯指向石板上的折剑。
+[翼泉庭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 双层铜翼泉的水流注入两侧石槽，路灯之间有十片羽饰与四道水渠。[东翼号角台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 和 [西翼号角台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的三重声纹及箭头分别朝向东西两闸。[军饷库](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 秤盘和砝码悬在几堆钱币上方。[授勋长阶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的月桂星章有两道绶带连接西侧授勋台。[折剑门庭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的两段绛毯指向石板上的折剑。
 
-[悬棺阵](index.html#202) 的地面封棺纹按八具斜悬的棺身逐一定位。[偏殿下葬室](index.html#204) 的十二芒纹呼应悬灯，[无名者墓场](index.html#206) 的空名碑在原有东西向通道两边。[葬钟室](index.html#208) 的钟影在旧星标处留缺口。[血瓶库](index.html#55) 的标本柜置于窗柱上方，[刻痕殿](index.html#238) 的大盘分十二组刻入五笔计数纹，[五更营房](index.html#299) 的五面钟按每更两小时顺次排开。
+[悬棺阵](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的地面封棺纹按八具斜悬的棺身逐一定位。[偏殿下葬室](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的十二芒纹呼应悬灯，[无名者墓场](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的空名碑在原有东西向通道两边。[葬钟室](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的钟影在旧星标处留缺口。[血瓶库](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的标本柜置于窗柱上方，[刻痕殿](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的大盘分十二组刻入五笔计数纹，[五更营房](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的五面钟按每更两小时顺次排开。
 
 ## 对照方式
 
 - 同机位的基准版本是 `ea8e7b62afa522d123cd05b6c018e4619faed520`，包含十三个区域、礼拜堂新模型、遇敌风险、小地图缓存和几何合并优化。后续并入 08 王族墓穴的 `d5d401814d975937c2677a3483b5f0f2853f6d6e` 没有改动 01、02 模块和共享入口。再集成 09 藏书库的 `d134eab3afbc4af4886728d23c7645cdf2a9f65b` 后，在同一处保留藏书库、主塔下层和大道的旧档保护。最终路线与存档回归在这个版本上进行。相机的位置、目标、视角和四向取景点都写入了每间房的 `camera`，依次为眼点、目标、四向眼点和垂直视角。坐标以房间外接矩形的西北角和地面标高为原点，按东、上、南方向以米记录。315 间的主对照机位和四向机位共 630 次检查，角色都能从所在地块中心走到取景点。
 - 对照图和四向图来自游戏的场景、灯光与渲染管线，隐藏角色和界面。剖视图取自同一组模型实例和材质。俯视移除高处屋面，四向正交剖视按对应方向保留边缘的墙段和陈设，敞口略向下俯看。投影裁切会截去相邻区的建筑、跨格构件或高悬物。连续空间可对照四向实景。
-- [望钟长窗](index.html#261) 的取景点落在地面星标上。通过东面尖窗可以看见时计塔南面的实体钟盘，脚本用渲染实例的射线检测核对盘顶、中央和下缘。
-- [南门·外墙](index.html#0) 和 [鹰门桥下](index.html#68) 的另一组画面来自开启外墙机关后重新加载的场景。双扇门板滑向两侧，运酒暗门的月纹栅退到酒窖深处。
-- [镜渠吊桥](index.html#65) 和 [归阵吊桥](index.html#66) 保留升起和放下两种状态。升起时对照机位在岸上。归阵吊桥整室都是活动桥板，游戏地图参观会从相邻的白石歇台取景。
+- [望钟长窗](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的取景点落在地面星标上。通过东面尖窗可以看见时计塔南面的实体钟盘，脚本用渲染实例的射线检测核对盘顶、中央和下缘。
+- [南门·外墙](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 和 [鹰门桥下](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的另一组画面来自开启外墙机关后重新加载的场景。双扇门板滑向两侧，运酒暗门的月纹栅退到酒窖深处。
+- [镜渠吊桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 和 [归阵吊桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 保留升起和放下两种状态。升起时对照机位在岸上。归阵吊桥整室都是活动桥板，游戏地图参观会从相邻的白石歇台取景。
 - 设计稿保留生成结果和原提示词。图上的标注、尺寸、开口及陈设数量有时与实机不同。逐室小图采用实机地块、楼梯、通路、捷径、跨区门和宝箱位置。房间的通行与交互以游戏地图为准。
 
 ## 路线与交互
 
-`node design/02-triumphal-avenue/rooms/check.mjs` 检查 315 间房、2,030 个地块、190 段楼梯、5 道跨区门、764 处主要布置和 2,214 张逐室对照图片，另检查了 50 张冒险操作截图。共 2,264 张 WebP 图片，文件内容互不重复。764 处含 757 处带落地碰撞的陈设、4 处避开梯口的壁挂、白石歇台及两座吊桥。另查 [倒悬兵营](index.html#119) 的 14 张行军床、[五更营房](index.html#299) 的 8 张木床和 [双王决斗场](index.html#254) 的 6 组双层看台。床与看台按 17 个有碰撞的区段计数，连同上述 757 处共检查 774 处落地碰撞。墙饰和地面嵌花另计。
+`node design/02-triumphal-avenue/rooms/check.mjs` 检查 315 间房、2,030 个地块、190 段楼梯、5 道跨区门、764 处主要布置和 2,214 张逐室对照图片，另检查了 50 张冒险操作截图。共 2,264 张 WebP 图片，文件内容互不重复。764 处含 757 处带落地碰撞的陈设、4 处避开梯口的壁挂、白石歇台及两座吊桥。另查 [倒悬兵营](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的 14 张行军床、[五更营房](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的 8 张木床和 [双王决斗场](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的 6 组双层看台。床与看台按 17 个有碰撞的区段计数，连同上述 757 处共检查 774 处落地碰撞。墙饰和地面嵌花另计。
 
 脚本通过原有城门流程进入本区，打开全部 35 个宝箱，以每个固定哨位 100 个时刻抽查 26 个哨位的 2,600 个巡逻位置。35 个宝箱各从四向调用实际的宝箱摆放逻辑，140 个位置都在所属地块，离角色超过两米，半径 0.57 米内无碰撞。在 015 西弩台和 022 鸣金阶·东弩台触发机关，逐段调用游戏的步行和地面高度函数。地图上 368 段连接之外，还有 51 段共用同一入口标记的敞口街面。419 段都测了两个方向，共 838 条中心路线，全部能从一格中心走到下一格中心。
 
@@ -50,7 +50,7 @@
 
 ### 角色净空
 
-从 [授勋长阶](index.html#59) 向东看，外墙的 [倒悬石锥原先穿入路面](clearance/59-before.webp)，碰撞却允许角色走到锥尖处。[修正后的同一视角](clearance/59-after.webp) 净空恢复，锥尖距路面 4.075 米。入口脚线、塔基挑檐也只在大道侧收短。同步调整了墓道壁龛、桥台柱头、钟架、窗柱标本柜和号角喇叭口。所有门、号角、机关的交互点均保持原位。
+从 [授勋长阶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 向东看，外墙的 [倒悬石锥原先穿入路面](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/clearance/59-before.webp)，碰撞却允许角色走到锥尖处。[修正后的同一视角](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/clearance/59-after.webp) 净空恢复，锥尖距路面 4.075 米。入口脚线、塔基挑檐也只在大道侧收短。同步调整了墓道壁龛、桥台柱头、钟架、窗柱标本柜和号角喇叭口。所有门、号角、机关的交互点均保持原位。
 
 复核脚本另在 13 个容易擦碰的位置对可见模型作双向射线检测。将外墙悬饰临时换回基准版本时，检查按预期在 059 报错。另在本机单独遍历本区静态模型，按角色半径 0.29 米筛选可站立点。在地面网格和靠墙带分别测了 4,947,372 和 5,998,422 个位置，检查脚下 0.212 米至 1.984 米间的竖直截线。另抽样 5,750,966 个位置，以横向短射线检查 0.771、1.217 和 1.587 米三个高度。各轮均含楼梯，采样之间有重复，修正后未检出穿过模型表面的截线。活动吊桥、交互角色和战斗另测。
 
@@ -58,7 +58,7 @@
 
 旧档坐标在场景加载前通过校验，新增的碰撞要等模型加载后才生效。用主线生成三份南门存档。修复前老坐标落在西柜时，按住前进键没有位移。修复后重测，西柜和东钟里的两处位置都回到了各自原来的地块中心，空地坐标保持不变。三处均保留房间、层高和朝向，可继续行走。三份档重新打开地图，先后参观巨钟铜庭和擒纵阁，离开参观后核对了冒险坐标、朝向、所在区、房间、等级、金币和生命值。共享入口 `dist/game.js` 在场景挂载后对本区执行和主塔下层、藏书库相同的旧档校验。游戏规则和地图数据都未更改。
 
-另在 `dist/avenue-plan.js` 给 266 间房指定了地图参观时的地块和朝向。共享入口只在打开地图且正在参观时读取这些位置，[巨钟铜庭](index.html#301) 参观镜头略向上仰。指定位置均已逐个检查落脚点。正常冒险跳转、跨区入口、原有双塔远眺和离开参观时恢复的冒险坐标保持原有行为。
+另在 `dist/avenue-plan.js` 给 266 间房指定了地图参观时的地块和朝向。共享入口只在打开地图且正在参观时读取这些位置，[巨钟铜庭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 参观镜头略向上仰。指定位置均已逐个检查落脚点。正常冒险跳转、跨区入口、原有双塔远眺和离开参观时恢复的冒险坐标保持原有行为。
 
 ## 实机和集成验证
 
@@ -72,24 +72,24 @@ Chromium 里用原版游戏界面打开 02 区地图，按顺序选择全部 315
 
 |房间|按操作顺序查看原图|
 |---|---|
-|[006 黑甲卫队](index.html#6)|[接近](actions/player6-start.webp)　[挥刀先攻](actions/player6-fight.webp)　[战后位置](actions/player6-end.webp)　[守卫先攻](actions/enemy6-fight.webp)　[战后位置](actions/enemy6-end.webp)|
-|[007 王冠旗道](index.html#7)|[低](actions/roam7-start.webp)　[中](actions/roam7-rising.webp)　[高](actions/roam7-high.webp)　[步行遇敌](actions/roam7-fight.webp)　[战后位置](actions/roam7-end.webp)|
-|[063 授勋冠台·藏兵室](index.html#63)|[开箱前](actions/chest63-start.webp)　[领取后](actions/chest63-end.webp)|
-|[075 倒枪堡](index.html#75)|[开箱前](actions/chest75-start.webp)　[领取后](actions/chest75-end.webp)|
-|[015 西弩台](index.html#15)|[绞索](actions/battery15-start.webp)　[停火](actions/battery15-end.webp)|
-|[022 鸣金阶·东弩台](index.html#22)|[绞索](actions/battery22-start.webp)　[停火](actions/battery22-end.webp)|
-|[054 西翼号角台](index.html#54)|[到达](actions/horn0-start.webp)　[开闸](actions/horn0-end.webp)|
-|[049 东翼号角台](index.html#49)|[到达](actions/horn1-start.webp)　[开闸](actions/horn1-end.webp)|
-|[118 外堡闸后](index.html#118)|[到达](actions/horn2-start.webp)　[开闸](actions/horn2-end.webp)|
-|[280 壁垒闸后](index.html#280)|[到达](actions/horn3-start.webp)　[开闸](actions/horn3-end.webp)|
-|[107 停摆机廊](index.html#107)|[保险掣](actions/lock107-start.webp)　[锁定双摆](actions/lock107-end.webp)|
-|[009 息鼓台](index.html#9)|[到达](actions/rest9-start.webp)　[休息存档](actions/rest9-end.webp)|
-|[192 天坠绞盘](index.html#192)|[高台](actions/winch192-start.webp)　[斩首广场](actions/winch192-low.webp)　[回到高台](actions/winch192-end.webp)|
-|[000 南门·外墙](index.html#0)|[去程](actions/port0-start.webp)　[内城大门](actions/port0-far.webp)　[回程](actions/port0-end.webp)|
-|[043 北门·礼拜堂](index.html#43)|[去程](actions/port43-start.webp)　[大道铜门](actions/port43-far.webp)　[回程](actions/port43-end.webp)|
-|[020 西门·主塔下层](index.html#20)|[去程](actions/port20-start.webp)　[柱列门厅](actions/port20-far.webp)　[回程](actions/port20-end.webp)|
-|[001 东门·时计塔下层](index.html#1)|[去程](actions/port1-start.webp)　[熔印门廊](actions/port1-far.webp)　[回程](actions/port1-end.webp)|
-|[068 鹰门桥下](index.html#68)|[栅门锁闭](actions/postern68-start.webp)　[酒窖内侧](actions/side68-start.webp)　[拉开暗门](actions/side68-open.webp)　[抵达大道](actions/side68-avenue.webp)　[返回酒窖](actions/side68-end.webp)|
+|[006 黑甲卫队](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[接近](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/player6-start.webp)　[挥刀先攻](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/player6-fight.webp)　[战后位置](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/player6-end.webp)　[守卫先攻](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/enemy6-fight.webp)　[战后位置](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/enemy6-end.webp)|
+|[007 王冠旗道](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[低](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/roam7-start.webp)　[中](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/roam7-rising.webp)　[高](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/roam7-high.webp)　[步行遇敌](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/roam7-fight.webp)　[战后位置](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/roam7-end.webp)|
+|[063 授勋冠台·藏兵室](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[开箱前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/chest63-start.webp)　[领取后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/chest63-end.webp)|
+|[075 倒枪堡](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[开箱前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/chest75-start.webp)　[领取后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/chest75-end.webp)|
+|[015 西弩台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[绞索](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/battery15-start.webp)　[停火](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/battery15-end.webp)|
+|[022 鸣金阶·东弩台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[绞索](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/battery22-start.webp)　[停火](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/battery22-end.webp)|
+|[054 西翼号角台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[到达](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/horn0-start.webp)　[开闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/horn0-end.webp)|
+|[049 东翼号角台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[到达](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/horn1-start.webp)　[开闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/horn1-end.webp)|
+|[118 外堡闸后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[到达](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/horn2-start.webp)　[开闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/horn2-end.webp)|
+|[280 壁垒闸后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[到达](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/horn3-start.webp)　[开闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/horn3-end.webp)|
+|[107 停摆机廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[保险掣](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/lock107-start.webp)　[锁定双摆](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/lock107-end.webp)|
+|[009 息鼓台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[到达](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/rest9-start.webp)　[休息存档](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/rest9-end.webp)|
+|[192 天坠绞盘](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[高台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/winch192-start.webp)　[斩首广场](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/winch192-low.webp)　[回到高台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/winch192-end.webp)|
+|[000 南门·外墙](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[去程](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port0-start.webp)　[内城大门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port0-far.webp)　[回程](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port0-end.webp)|
+|[043 北门·礼拜堂](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[去程](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port43-start.webp)　[大道铜门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port43-far.webp)　[回程](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port43-end.webp)|
+|[020 西门·主塔下层](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[去程](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port20-start.webp)　[柱列门厅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port20-far.webp)　[回程](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port20-end.webp)|
+|[001 东门·时计塔下层](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[去程](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port1-start.webp)　[熔印门廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port1-far.webp)　[回程](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/port1-end.webp)|
+|[068 鹰门桥下](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|[栅门锁闭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/postern68-start.webp)　[酒窖内侧](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/side68-start.webp)　[拉开暗门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/side68-open.webp)　[抵达大道](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/side68-avenue.webp)　[返回酒窖](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/actions/side68-end.webp)|
 
 在黑甲卫队，主动挥刀和守卫接触各触发一次先攻。玩家先攻时开局 220 点生命，守卫先攻时 202 点。两场均由游戏内自动托管获胜，战后回到各自接战坐标。王冠旗道没有固定哨位，原地不动时不累积遇敌距离。按住加速键沿长街往返，危险提示依次变为低、中、高。当次目标为 91.2 米，触发随机遭遇，战胜后回到同一位置。复核脚本也在挂载模型的王冠旗道实际走动，核对三段提示和随机遭遇标记。
 
@@ -104,15 +104,15 @@ Chromium 里用原版游戏界面打开 02 区地图，按顺序选择全部 315
 
 |目的地|经过的标志房间|停用的弩台|固定战斗胜场|
 |---|---|---|---:|
-|礼拜堂|[068 鹰门桥下](index.html#68)，正路|无|3|
-|礼拜堂|[068 鹰门桥下](index.html#68)，西绕|西|1|
-|礼拜堂|[068 鹰门桥下](index.html#68)，东绕|东|1|
-|礼拜堂|[078 鹰门顶](index.html#78)，屋脊|西|0|
-|主塔下层|[131 狮鹫脊顶](index.html#131)|西|5|
-|主塔下层|[139 狮鹫桥下](index.html#139)|西|6|
-|时计塔下层|[107 停摆机廊](index.html#107)|无|5|
-|时计塔下层|[206 无名者墓场](index.html#206)|西|5|
-|时计塔下层|[262 两王眺台](index.html#262)，经观星台|西|3|
+|礼拜堂|[068 鹰门桥下](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)，正路|无|3|
+|礼拜堂|[068 鹰门桥下](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)，西绕|西|1|
+|礼拜堂|[068 鹰门桥下](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)，东绕|东|1|
+|礼拜堂|[078 鹰门顶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)，屋脊|西|0|
+|主塔下层|[131 狮鹫脊顶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|西|5|
+|主塔下层|[139 狮鹫桥下](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|西|6|
+|时计塔下层|[107 停摆机廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|无|5|
+|时计塔下层|[206 无名者墓场](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)|西|5|
+|时计塔下层|[262 两王眺台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)，经观星台|西|3|
 
 ### 仓库默认测试未通过的部分
 
@@ -120,7 +120,7 @@ Chromium 里用原版游戏界面打开 02 区地图，按顺序选择全部 315
 
 另行执行 `node check-combos.mjs` 时，红莲流切换武器的路线未达到断言所要求的通过率，报错为 `check-combos.mjs:820` 的 `lotus switch route`。替换为主线的原始游戏入口和区域代码重跑，均记录 `lotus 6/6/5`、17 条路线和 `rng 1014817947` 的第 2 回合败局，输出仅运行秒数不同。单独执行 `node check-keep-galleries.mjs` 通过，包含 109 间房和 39,072 条定向通行检查。
 
-对照复现时分别加载主线原始区域和本次区域，用仓库的一级角色直接进入大道。逐场比对房号、剩余生命、等级、敌人和胜负，两份日志逐行相同，前 11 场胜利之后都在第六条路线的 [138 铁狮守关](index.html#138) 败给咒甲幽灵女将。单换胧月流、红莲流或镜华流预设也会在各自的路线中落败。另试过在进入路线前只靠普通遭遇练到 4、5、8 级，仍各有败局。上表采用完成外墙的真实存档，不能代表一级直入也能全胜。未修改仓库测试、敌人、战斗或存档规则。
+对照复现时分别加载主线原始区域和本次区域，用仓库的一级角色直接进入大道。逐场比对房号、剩余生命、等级、敌人和胜负，两份日志逐行相同，前 11 场胜利之后都在第六条路线的 [138 铁狮守关](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 败给咒甲幽灵女将。单换胧月流、红莲流或镜华流预设也会在各自的路线中落败。另试过在进入路线前只靠普通遭遇练到 4、5、8 级，仍各有败局。上表采用完成外墙的真实存档，不能代表一级直入也能全胜。未修改仓库测试、敌人、战斗或存档规则。
 
 ## 渲染开销
 
@@ -135,7 +135,7 @@ Chromium 里用原版游戏界面打开 02 区地图，按顺序选择全部 315
 |场景更新（毫秒）|1.1|1.2|2.1|2.3|
 |更新及渲染合计（毫秒）|9.8|9.5|13.3|14.2|
 
-同机位逐间计算，实例三角面增幅中位数为 9.3%，整帧绘制调用增幅中位数为 18.2%。实例三角面相对增幅最大的是 [063 授勋冠台·藏兵室「残垣星图」](index.html#63)，由 244,827 增至 320,643，绘制调用由 208 次增至 330 次。另取 1,260 个四向实景取景，其中最高为 [009 息鼓台](index.html#9) 的 871,785 个实例三角面。
+同机位逐间计算，实例三角面增幅中位数为 9.3%，整帧绘制调用增幅中位数为 18.2%。实例三角面相对增幅最大的是 [063 授勋冠台·藏兵室「残垣星图」](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html)，由 244,827 增至 320,643，绘制调用由 208 次增至 330 次。另取 1,260 个四向实景取景，其中最高为 [009 息鼓台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/rooms/index.html) 的 871,785 个实例三角面。
 
 另选 22 间复测转身。每轮预热全组，在各房间固定位置，视线从左偏 15° 转到右偏 18°，每隔 3° 采一帧。依次测改造版、基准、基准、改造版，在同一个浏览器顺序运行，每版各 528 帧。含同步读回的耗时中位数从 6.7 毫秒变为 6.9 毫秒，P95 从 9.1 毫秒变为 8.8 毫秒。
 

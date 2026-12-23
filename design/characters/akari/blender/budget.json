@@ -1,0 +1,34 @@
+{
+  "portrait": {
+    "file": "Akari.glb",
+    "vertices": 182344,
+    "triangles": 314936,
+    "weapon": 16841,
+    "primitives": 50,
+    "bytes": 18612416,
+    "maps": 6,
+    "texels": 8039750,
+    "bones": 97,
+    "clips": 41,
+    "samples": 3790,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "615287c53d6b2963309a9ab3295510abfa6d17e09e9f3446bc4f744539bdd96a"
+  },
+  "field": {
+    "file": "Akari-Field.glb",
+    "vertices": 93903,
+    "triangles": 157031,
+    "weapon": 7388,
+    "primitives": 50,
+    "bytes": 11510420,
+    "maps": 6,
+    "texels": 2337280,
+    "bones": 97,
+    "clips": 41,
+    "samples": 3790,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "c20f2c12a89de35628b6d1b085ee143491eed67084d3b0f6f625c8d6ae6026c8"
+  }
+}

@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node tools/rebuild.mjs",
     "audit": "node tools/rebuild.mjs --audit",
-    "test": "node verify.mjs"
+    "test": "node tools/rebuild.mjs --check"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

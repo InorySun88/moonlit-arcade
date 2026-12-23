@@ -1,5 +1,5 @@
+import './check-shrine-bays.mjs'
 import fs from 'node:fs'
-import {createHash} from 'node:crypto'
 import {orders,pools} from '../../dist/crypt-offerings.js'
 import {patrolLane} from '../../dist/field-patrol.js'
 import vm from 'node:vm'
@@ -126,10 +126,10 @@ const atlas='design/08-crypt/views/survey.js'
 const source='const rooms=[\n'+rooms.map(r=>JSON.stringify(r)).join(',\n')+'\n]\n'
 if(process.argv.includes('--record'))fs.writeFileSync(atlas,source)
 assert(fs.readFileSync(atlas,'utf8')===source,'Recheck layout before updating the atlas')
-if(process.argv.includes('--assets')){
+{
  const files='design/08-crypt/'
  const prompts=fs.readFileSync(files+'prompt.txt','utf8').split('\n').filter(t=>/^\d{3} /.test(t))
- const entries=fs.readFileSync(files+'rooms.md','utf8').split('\n').filter(t=>/^\|\[\d+\]/.test(t))
+ const entries=fs.readFileSync(files+'rooms.md','utf8').split('\n').filter(t=>/^\|\d+\|/.test(t))
  assert.equal(entries.length,rooms.length)
  assert.equal(prompts.length,rooms.length)
  for(const {id,name,type,b,i,j,cells,doors,open} of rooms){
@@ -138,26 +138,12 @@ if(process.argv.includes('--assets')){
    assert.equal(prompts[id].split('|').at(-1).trim(),orders[id].join(' / '),name)
    const targets=[...new Set([...doors,...open].map(row=>row[3]).filter(n=>n>=0))].sort((a,b)=>a-b)
    const neighbors=targets.map(n=>n+(doors.some(row=>row[3]===n&&row[4]==='gate')?'﹡':'')).join('、')
-   assert.deepEqual(entries[id].split('|').slice(1,-1),['['+id+'](views/index.html#'+num+')',name,type,'B'+b,i+', '+j,String(cells),neighbors],name)
+   assert.deepEqual(entries[id].split('|').slice(1,-1),[String(id),name,type,'B'+b,i+', '+j,String(cells),neighbors],name)
  }
  console.log('room register, wall themes and gate marks',rooms.length)
- const seen=new Set()
- for(const r of rooms)for(const prefix of ['','before-','after-','walls-','plan-','tour-']){
-   const file='design/08-crypt/views/'+prefix+r.id+'.webp'
-   const buf=fs.readFileSync(file)
-   assert(buf.length>3000&&buf.toString('ascii',8,12)==='WEBP'&&buf.readUInt32LE(4)+8===buf.length,file)
-   const hash=createHash('sha256').update(buf).digest('hex')
-   assert(!seen.has(hash),'duplicate '+file)
-   seen.add(hash)
- }
- console.log('unique images',seen.size)
  const walk=JSON.parse(fs.readFileSync('design/08-crypt/views/walk.json'))
  assert.deepEqual(walk.route,[0,2,3,6,3,2,0])
  assert(walk.frames>100&&walk.p95Ms>=walk.medianMs&&walk.medianMs>0)
- for(const id of new Set(walk.route)){
-   const shot=fs.readFileSync('design/08-crypt/views/walk-'+id+'.jpg')
-   assert(shot.length>3500&&shot.readUInt16BE()===0xffd8&&shot.readUInt16BE(shot.length-2)===0xffd9)
- }
  console.log('keyboard walk',walk.frames,'frames',walk.medianMs,'median ms',walk.p95Ms,'p95 ms')
  for(const phase of ['before','after','plan']){
    const frames=JSON.parse(fs.readFileSync('design/08-crypt/views/'+phase+'.json'))
@@ -327,9 +313,10 @@ for(const {id,type,name,center} of a.zones.values()){
    assert.equal(run.state.battle.zone,12)
    assert.equal(run.state.battle.node,id)
  }else{
-   assert.equal(run.prompt(),{宝箱:'开启宝箱',祭坛:'触碰祭坛',休息:'休息并存档'}[type])
+   assert.equal(run.prompt(),{宝箱:'开启宝箱',祭坛:'',休息:'休息并存档'}[type],name)
    const result=run.interact()
-   assert(result.ok&&(type==='休息'?result.rest:result.loot),name)
+   if(type==='祭坛')assert(!result.ok,name)
+   else assert(result.ok&&(type==='休息'?result.rest:result.loot),name)
    const loaded=newRun(582340,store),where=loaded.begin()
    assert.deepEqual(where,{...pos(center),yaw:0})
    loaded.enter(where,0)

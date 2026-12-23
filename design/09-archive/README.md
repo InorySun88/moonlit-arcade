@@ -1,6 +1,6 @@
 # 09　藏书库
 
-[109 室实机图录](index.html) · [全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [场景与构件设定](study.png) · [施工尺寸](construction.md) · [实机验收](acceptance.md)
+[109 室实机图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html) · [全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [场景与构件设定](study.png) · [施工尺寸](construction.md) · [实机验收](acceptance.md)
 
 穿过礼拜堂后殿的书桥，长廊尽头有一册展开的巨书。它下方的楼梯通向天球仪。站在井边能看到脚下封存的旧卷、对岸的读台和头顶的栈道，三层都能走到。西翼的绞车能移开守卫立足的梯架，东翼的墨道通到书井底。
 
@@ -8,7 +8,7 @@
 
 ## 逐室对照
 
-[图录](index.html#14)可在本地直接打开。左右键切房，拖动滑块对照同机位改造前后。每一室都有角色视角、四向实机、五视图设定、模型俯视和立面。施工平面标明层高、相邻房间、门位、陈设朝向和机关。20 段阶梯还可对照上行和下行视角。
+[图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html)可在本地直接打开。左右键切房，拖动滑块对照同机位改造前后。每一室都有角色视角、四向实机、五视图设定、模型俯视和立面。施工平面标明层高、相邻房间、门位、陈设朝向和机关。20 段阶梯还可对照上行和下行视角。
 
 | 路段 | 设定 | 实机 | 细部 |
 |---|---|---|---|

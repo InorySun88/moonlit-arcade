@@ -1,0 +1,116 @@
+{
+  "portrait": {
+    "draw": {
+      "stringLengthErrorMm": 0.0086,
+      "nockDriftMm": 0.0745,
+      "seatErrorMm": 0.0003,
+      "pinchToAxisMm": 3.7863,
+      "extensionMm": 391.1113,
+      "maxDrawMm": 542.7521
+    },
+    "sha256": "aa8362987a99539d80671239e383d16113b00c4c2ce0965750be95852ad507c1",
+    "validator": [
+      0,
+      0
+    ],
+    "fingerGapsMm": [
+      0.0522,
+      0.4889,
+      0.4079,
+      0.3929,
+      0.2585
+    ],
+    "bowDriftMm": 0,
+    "maxStringEndGapMm": 1.0667,
+    "floorMinMm": -0.2779,
+    "transitionFloorMm": 0.42,
+    "blink": 1,
+    "gait": {
+      "Walk": {
+        "travelM": 1.5773333333333333,
+        "speedMps": 1.69,
+        "sourceFrames": 56,
+        "torsoMaxDeg": 0,
+        "armSwingMaxDeg": 0,
+        "legSwingMaxDeg": 3.1151,
+        "legSwingRmsDeg": 1.2147,
+        "plantedSlipMm": 0.0244,
+        "contactErrorMm": 0.085,
+        "clearanceMm": 56.68,
+        "flightMm": 0.0008,
+        "sourceLiftErrorMm": 0.005
+      },
+      "Run": {
+        "travelM": 2.7666666666666666,
+        "speedMps": 4.15,
+        "sourceFrames": 40,
+        "torsoMaxDeg": 0,
+        "armSwingMaxDeg": 0.0001,
+        "legSwingMaxDeg": 2.8038,
+        "legSwingRmsDeg": 1.2463,
+        "plantedSlipMm": 0.0889,
+        "contactErrorMm": 0.2779,
+        "clearanceMm": 245.4832,
+        "flightMm": 69.2736,
+        "sourceLiftErrorMm": 0.0052
+      }
+    }
+  },
+  "field": {
+    "draw": {
+      "stringLengthErrorMm": 0.0086,
+      "nockDriftMm": 0.0745,
+      "seatErrorMm": 0.0003,
+      "pinchToAxisMm": 3.7863,
+      "extensionMm": 391.1113,
+      "maxDrawMm": 542.7521
+    },
+    "sha256": "2d9339dff005afcd028a768cb33ebef2f0def899cd78d17e2e63f67a97d7a3ca",
+    "validator": [
+      0,
+      0
+    ],
+    "fingerGapsMm": [
+      0.2693,
+      0.4264,
+      0.3296,
+      0.3346,
+      0.2461
+    ],
+    "bowDriftMm": 0,
+    "maxStringEndGapMm": 1.0667,
+    "floorMinMm": -0.2779,
+    "transitionFloorMm": 0.42,
+    "blink": 1,
+    "gait": {
+      "Walk": {
+        "travelM": 1.5773333333333333,
+        "speedMps": 1.69,
+        "sourceFrames": 56,
+        "torsoMaxDeg": 0,
+        "armSwingMaxDeg": 0,
+        "legSwingMaxDeg": 3.1151,
+        "legSwingRmsDeg": 1.2147,
+        "plantedSlipMm": 0.0244,
+        "contactErrorMm": 0.085,
+        "clearanceMm": 56.68,
+        "flightMm": 0.0008,
+        "sourceLiftErrorMm": 0.005
+      },
+      "Run": {
+        "travelM": 2.7666666666666666,
+        "speedMps": 4.15,
+        "sourceFrames": 40,
+        "torsoMaxDeg": 0,
+        "armSwingMaxDeg": 0.0001,
+        "legSwingMaxDeg": 2.8038,
+        "legSwingRmsDeg": 1.2463,
+        "plantedSlipMm": 0.0889,
+        "contactErrorMm": 0.2779,
+        "clearanceMm": 245.4832,
+        "flightMm": 69.2736,
+        "sourceLiftErrorMm": 0.0052
+      }
+    }
+  }
+}

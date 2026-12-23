@@ -68,7 +68,7 @@
 
 [![四幅分层平面，含入口和塔楼放大图](routes.png)](routes.svg)
 
-[交互图](proposal/plan.html)可按浅层、中层、深层和塔楼筛选，也可按编号查找。室内陈设沿用[最初的取景稿](study.png)与[原 101 间五视图](five-views/index.html)，旧版图册的门位和房数保留作历史比对。本版路线以[逐室表](rooms.md)、[纵剖](structure.svg)和[实机验收](acceptance.md)为准。
+[交互图](proposal/plan.html)可按浅层、中层、深层和塔楼筛选，也可按编号查找。室内陈设沿用[最初的取景稿](study.png)与[原 101 间五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html)，旧版图册的门位和房数保留作历史比对。本版路线以[逐室表](rooms.md)、[纵剖](structure.svg)和[实机验收](acceptance.md)为准。
 
 ## 参考地图与空间取舍
 

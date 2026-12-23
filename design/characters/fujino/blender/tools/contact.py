@@ -24,7 +24,8 @@ groups = {
     "skirt": ("Pleated skirt | Kimono", "Pleated skirt | Obi fold", "Pleated skirt | Chased"),
     "bodice": ("Neckline | Crossed", "Waist | Gilded", "Obi | Obi", "Neckline | Porcelain"),
     "sleeve": ("Flutter |",),
-    "fingers": ("Left arm | Nails",),
+    "fingers": ("Left arm | Porcelain",),
+    "upper": ("Neckline | Porcelain",),
     "arm": ("Left arm | Porcelain",),
     "rightArm": ("Sword arm | Porcelain",),
     "gauntlet": ("Sword arm | Phalanges", "Sword arm | Finger lames", "Sword arm | Knuckles"),
@@ -46,9 +47,10 @@ tests = {
               "face", "bodice", "sleeve", "hem", "legs", "skirt", "tassels", "tail", "locks", "petals", "garters"],
     "armour": ["glasses", "hem", "garters", "face", "locks", "flowers", "sleeve", "legs", "skirt", "fingers", "tassels", "tail", "collar", "earrings"],
     "sleeve": ["legs", "fingers", "face", "garters", "arm", "chest", "obi", "skirt", "lining", "tassels"],
-    "fingers": ["bodice", "legs", "face", "glasses", "locks", "flowers", "earrings", "obi"],
+    "fingers": ["bodice", "legs", "face", "glasses", "locks", "flowers", "earrings", "obi", "collar", "tassels"],
     "arm": ["locks", "obi", "skirt"],
-    "gauntlet": ["face", "locks", "flowers", "sleeve", "fingers", "legs", "hem", "skirt", "tassels"],
+    "upper": ["locks", "obi", "skirt"],
+    "gauntlet": ["face", "locks", "flowers", "sleeve", "fingers", "legs", "hem", "skirt", "tassels", "bodice", "glasses"],
     "hem": ["legs", "garters"],
     "skirt": ["legs"],
     "tail": ["bodice", "hem", "arm", "sleeve", "legs"],
@@ -60,25 +62,36 @@ assert all(source.values())
 # BVHTree.FromObject uses object space. Every part shares the rig's coordinates.
 assert all(o.matrix_local == Matrix.Identity(4) and not o.animation_data for o in rig.children)
 
-# The original left forearm has 44 segments and a duplicated longitudinal seam.
-# Track cross-sectional area at the wrist throughout the roll onto the hilt.
+# The left hand is continuous with the forearm. The deltoids now belong to the torso.
+# Keep their collision checks separate from the rest of the same mesh.
 arm = source["arm"][0]
+body = source["upper"][0]
+subsets = {
+    "fingers": [p.vertices[:] for p in arm.data.polygons if p.center.z < .965],
+    "upper": [p.vertices[:] for p in body.data.polygons if p.center.x > .13 and p.center.z > 1.275],
+}
+assert all(subsets.values())
+# Ignore adjacent faces of each continuous skin surface.
+skin = {"arm": arm, "chest": body, "rightArm": source["rightArm"][0]}
+adjacent = {key: [set(p.vertices) for p in obj.data.polygons] for key, obj in skin.items()}
+self_hits = {obj.name: [] for obj in skin.values()}
+# Track the original 44 samples around each wrist ring, now without a duplicated seam.
 points = np.empty((len(arm.data.vertices), 3), np.float32)
+arm.data.vertices.foreach_get("co", points.ravel())
+indices = np.flatnonzero((points[:, 2] >= .956) & (points[:, 2] <= 1.04)).reshape(-1, 44)
+assert len(indices) >= 10 and np.all(np.ptp(points[indices, 2], axis=1) < .00001)
 
 
 def rings(mesh):
     mesh.vertices.foreach_get("co", points.ravel())
-    return points.reshape(-1, 45, 3)
+    return points[indices]
 
 
 def area(rows):
     loop = rows - rows[:, :1]
-    return np.linalg.norm(np.cross(loop[:, :-1], loop[:, 1:]).sum(axis=1), axis=1) / 2
+    return np.linalg.norm(np.cross(loop, np.roll(loop, -1, axis=1)).sum(axis=1), axis=1) / 2
 
-rest = rings(arm.data)
-indices = np.flatnonzero((rest[:, 0, 2] >= .92) & (rest[:, 0, 2] <= 1.04))
-assert len(indices) >= 10 and np.max(abs(rest[indices, 0] - rest[indices, -1])) < .00001
-baseline = area(rest[indices])
+baseline = area(rings(arm.data))
 wrist = {"minAreaRatio": 1., "frame": None}
 touch = {}
 lower = {
@@ -111,6 +124,21 @@ frames = 0
 armed = 0
 subframes = 0
 start = time.monotonic()
+# Distances to the deformed hand surfaces, sampled along the 210 mm grip.
+grip = {}
+
+
+def check_grip(frame, group):
+    bone = rig.pose.bones["Lionheart"]
+    up = (bone.matrix @ bone.bone.matrix_local.inverted()).col[2].xyz
+    axis = [bone.matrix.translation + up * (i * .005) for i in range(-21, 22)]
+    palm = group("arm")[0]
+    left = min(palm.find_nearest(p)[-1] for p in axis)
+    right = min(tree.find_nearest(p)[-1] for tree in group("gauntlet") for p in axis)
+    for key, distance in (("minLeft", left), ("minRight", right), ("maxNearest", min(left, right))):
+        mm = round(distance * 1000, 4)
+        if key not in grip or (mm > grip[key]["mm"] if key == "maxNearest" else mm < grip[key]["mm"]):
+            grip[key] = dict(mm=mm, frame=frame)
 
 
 def check(frame, weapon):
@@ -125,15 +153,26 @@ def check(frame, weapon):
         minimum = min(o.evaluated_get(deps).bound_box[0][2] for o in parts)
         if minimum * 1000 < floor[key]["minMm"]:
             floor[key].update(minMm=round(minimum * 1000, 4), frame=frame)
-    ratio = (area(rings(arm.evaluated_get(deps).data)[indices]) / baseline).min()
+    ratio = (area(rings(arm.evaluated_get(deps).data)) / baseline).min()
     if ratio < wrist["minAreaRatio"]:
         wrist.update(minAreaRatio=round(float(ratio), 6), frame=frame)
 
     def group(key):
         if key not in trees:
-            trees[key] = [BVHTree.FromObject(o, deps) for o in source[key]]
+            if key in subsets:
+                verts = source[key][0].evaluated_get(deps).data.vertices
+                trees[key] = [BVHTree.FromPolygons([v.co for v in verts], subsets[key])]
+            else:
+                trees[key] = [BVHTree.FromObject(o, deps) for o in source[key]]
         return trees[key]
 
+    if weapon:
+        check_grip(frame, group)
+    for key, obj in skin.items():
+        polygons = adjacent[key]
+        tree = group(key)[source[key].index(obj)]
+        if any(polygons[i].isdisjoint(polygons[j]) for i, j in tree.overlap(tree)):
+            self_hits[obj.name].append(frame)
     if frame == 86:
         tree = group("fingers")[0]
         distance = min(tree.find_nearest(vertex.co)[-1]
@@ -159,7 +198,8 @@ def check(frame, weapon):
 
 
 def report():
-    return dict(frames=frames, armed=armed, handoffSubframes=subframes, pairs=hits, floor=floor, leftWrist=wrist, touch=touch,
+    return dict(frames=frames, armed=armed, handoffSubframes=subframes, grip=grip, pairs=hits,
+                skinSelfIntersections=self_hits, floor=floor, leftWrist=wrist, touch=touch,
                 geometry={k: [o.name for o in group] for k, group in source.items()})
 
 
@@ -169,16 +209,18 @@ for name, first, last in clips:
         check(frame, weapon)
         frames += 1
         armed += int(weapon)
-        # Check the left fingertips between keys as they pass the gauntlet.
-        if 524 <= frame < 536 or 1108 <= frame < 1120:
+        # Include both the initial catch and the gauntlet opening and closing again.
+        if 501 <= frame < 570 or 1071 <= frame < 1145:
             for step in (.25, .5, .75):
                 check(frame + step, weapon)
                 subframes += 1
     print("Evaluated", name, frames, round(time.monotonic() - start, 2), flush=True)
-    Path(sys.argv[-1]).write_text(json.dumps(report(), indent=2) + "\n")
+    Path(sys.argv[sys.argv.index("--") + 1]).write_text(json.dumps(report(), indent=2) + "\n")
 
-assert frames == 1567 and armed == 1168 and subframes == 72
+assert frames == 1567 and armed == 1168 and subframes == 429
+assert grip["minLeft"]["mm"] > 14 and grip["minRight"]["mm"] > 14 and grip["maxNearest"]["mm"] < 18, grip
 assert floor["hem"]["minMm"] > 0 and all(row["minMm"] > -.25 for row in floor.values()), floor
 assert touch["handToHingeMm"] < 2., touch
 assert wrist["minAreaRatio"] > .66, wrist
+assert not any(self_hits.values()), self_hits
 assert not any(hits.values()), {k: v for k, v in hits.items() if v}

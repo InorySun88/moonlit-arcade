@@ -1,0 +1,34 @@
+{
+  "portrait": {
+    "file": "Sosuke.glb",
+    "vertices": 74640,
+    "triangles": 132266,
+    "weapon": 6710,
+    "primitives": 47,
+    "bytes": 7939408,
+    "maps": 3,
+    "texels": 3669668,
+    "bones": 43,
+    "clips": 24,
+    "samples": 2215,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "f5bff52149bd264f75dd8398fa8f06abe79ee419f5935c6120be12c267f88bd3"
+  },
+  "field": {
+    "file": "Sosuke-Field.glb",
+    "vertices": 37733,
+    "triangles": 63459,
+    "weapon": 3054,
+    "primitives": 47,
+    "bytes": 4646156,
+    "maps": 3,
+    "texels": 1114112,
+    "bones": 43,
+    "clips": 24,
+    "samples": 2215,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "f8901768fbf4c40c8e5ccce34f6b5f38b8482b1a530bd61ff2569cf62ff9f113"
+  }
+}

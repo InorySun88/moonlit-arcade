@@ -4,14 +4,16 @@ import path from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {buildSync} from 'esbuild'
 import sharp from 'sharp'
-const main=path.resolve(import.meta.dirname,'..'),out=path.resolve(process.argv[2]||main)
+if(!process.argv[2])throw Error('Pass a fresh build directory or use npm run build')
+const main=path.resolve(import.meta.dirname,'..'),out=path.resolve(process.argv[2])
 const budget=JSON.parse(fs.readFileSync(path.join(out,'budget.json')))
+if(!budget.web)throw Error('Expected a three-tier build')
 const shell=fs.readFileSync(path.join(main,'tools/viewer.html'),'utf8')
 const app=buildSync({entryPoints:[path.join(main,'tools/stage.js')],bundle:true,minify:true,write:false,
  target:'es2022',legalComments:'inline'}).outputFiles[0].text.replaceAll(/<\/script/gi,'<\\/script')
 const license=fs.readFileSync(path.join(main,'node_modules/three/LICENSE'),'utf8')
 const data={}
-for(const [key,file] of Object.entries({portrait:path.join(out,'Fujino.glb'),field:path.join(out,'Fujino-Field.glb'),original:path.join(main,'../model/Fujino.glb')})){
+for(const [key,file] of Object.entries({portrait:path.join(out,'Fujino.glb'),field:path.join(out,'Fujino-Field.glb'),web:path.join(out,'Fujino-Web.glb'),original:path.join(main,'../model/Fujino.glb')})){
  const bytes=fs.readFileSync(file)
  if(key==='original'){
   const gltf=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
@@ -23,8 +25,8 @@ for(const [key,file] of Object.entries({art:'fujino-front',calm:'studies/e01-cal
  const buf=await sharp(path.resolve(main,'..',file+'.png')).resize({height:1650,withoutEnlargement:true}).jpeg({quality:93,chromaSubsampling:'4:4:4'}).toBuffer()
  data['ref-'+key]=buf.toString('base64')
 }
-for(const page of ['viewer','field']){
- const keys=Object.keys(data).filter(k=>page!=='field'||k==='field'||k.startsWith('ref-'))
+for(const page of ['viewer','field','web']){
+ const keys=Object.keys(data).filter(k=>page==='viewer'||k===page||k.startsWith('ref-'))
  const assets=keys.map(id=>'<script type="application/octet-stream" id="'+id+'">'+data[id]+'</script>').join('\n')
  const html=shell.replace('<!--assets-->',()=>assets).replace('__BUDGET__',()=>JSON.stringify(budget))
   .replace('__APP__',()=>app).replace('</html>',()=>'<!--\n'+license+'-->\n</html>')

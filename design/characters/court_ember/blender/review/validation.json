@@ -1,0 +1,1550 @@
+{
+  "source": {
+    "kata.js": "b90ec002f592f4880269c989460ff20153fd407dff905a54401f5009e2bb0982",
+    "duel.js": "0b6b16393d1ea4fbdd72dafc80cb229a7506b3119cc78a365237350c8376e8c2",
+    "yinling.js": "be7d95ba46737a7b3fba26204c61cbf0ed1b27054158f83d8ad9a8387c4b4070",
+    "yinling-model.js": "10c83348a6586d82fc4e2cdfbc92481bb9ead40c60b0f793133cd4429c199f4f",
+    "strikes.js": "f25683633063cd613e8d0b6ab7466634fc633fc63387dbe98b188374d588542c",
+    "foes.js": "71f42ab4c2bcbbbf9e4f57a4acb538962cbee78b80ed1c8754494e632cf50753",
+    "footwork.js": "2fb4169ec0e1a2ef0b8d30bbdf1315df078b299f20c2d62f5e72d22949f15e84",
+    "magic.js": "b665e1b0454ec93dffaac77dbca0ca373e5fefad5de10dc53006c177dfb29bb1",
+    "regalia.js": "62f871c3813adaef91d84cd0aecbb0408eea1957f417f4acf006bc33e2308e91",
+    "afterbreak.js": "aaee11749d399cf8cddadc18808f0e5606a8361118243339453778af328c47d8",
+    "performances.js": "a9155d5d8e3a563e6633a632d017db2027a364af3947ff2a3cf8f6fdea170359",
+    "knockdown.js": "d1562f1636ac30b9d95b92bc7a47c2615f3b06408bebbae88582bf8b10d53356",
+    "armory.js": "6739d37919c9bff9cb63c61341f0eb08048f76975cf3a273ab470fe8af51b172",
+    "wardrobe.js": "e9f0e98e3cf631e775d96fd1484962a9ab334487a5ef40cc9455474af6d05120",
+    "face.js": "aa3d0187f78d3cb41a5258f23aad385c0d78d7a95176d413fda1b6487a395e29",
+    "YinlingField": "7e737c09294f9b910f202bded22e4fa0a565108c130f4b629e55cf620aea2819",
+    "art": "0c3add7ec7e577919e73a00b8bfbb06468b5c4512ad66499848f58a4d0dc5b87"
+  },
+  "role": {
+    "name": "Ember",
+    "id": "court_ember",
+    "cn": "焰心火妖",
+    "title": "月下回廊",
+    "weapon": "焰心重剑",
+    "family": "greatsword",
+    "type": "双手重剑",
+    "art": "court_ember.png",
+    "portraitMap": "muses",
+    "ink": "#4b1f21",
+    "accent": "#ec9750",
+    "signature": "迸焰怒吼",
+    "duration": 2.28,
+    "stageScale": 1,
+    "frame": 2.45,
+    "height": 1.91,
+    "eye": 1.618,
+    "base": 1.345,
+    "chin": 1.524,
+    "portrait": 1.615,
+    "artFrame": [
+      2.158,
+      1.48
+    ],
+    "crop": [
+      0,
+      0,
+      629,
+      1024
+    ],
+    "tagline": "月下回廊 · 焰心火妖",
+    "core": [
+      "Pelvis",
+      "Spine",
+      "Ribs",
+      "Neck",
+      "Head"
+    ],
+    "limbs": [
+      [
+        "RightThigh",
+        "RightKnee",
+        "RightFoot",
+        "RightArm",
+        "RightElbow",
+        "RightHand"
+      ],
+      [
+        "LeftThigh",
+        "LeftKnee",
+        "LeftFoot",
+        "LeftArm",
+        "LeftElbow",
+        "LeftHand"
+      ]
+    ],
+    "grip": [
+      "Blade"
+    ],
+    "hero": "ember_burst",
+    "handFrame": 0.428,
+    "headFrame": 0.555,
+    "headLift": 0.096,
+    "gaze": 1.102,
+    "face": "Ember_Face",
+    "skin": "Court_Porcelain",
+    "bootYaw": [
+      -0.09,
+      0.09
+    ],
+    "originTime": 1.11,
+    "tip": [
+      0,
+      1.215,
+      0
+    ],
+    "socket": [
+      0,
+      -0.067,
+      0
+    ],
+    "bottom": [
+      0,
+      -0.164,
+      0
+    ],
+    "sheet": "court_ember.png",
+    "original": true,
+    "representation": "Display",
+    "registration": [
+      1.974,
+      1005
+    ],
+    "width": 2.039,
+    "radius": 0.01465,
+    "anchors": [
+      [
+        0.015,
+        -0.067,
+        0.002
+      ],
+      [
+        -0.015,
+        -0.067,
+        0.002
+      ]
+    ],
+    "two": true,
+    "guard": 0.197,
+    "shaft": [
+      -0.132,
+      0.187
+    ],
+    "lead": "Left",
+    "wrist": [
+      -0.075,
+      0.075
+    ]
+  },
+  "frames": 1119,
+  "bones": 67,
+  "scale": 1.032661543265094,
+  "identicalKeys": true,
+  "geometry": [
+    {
+      "vertices": 180464,
+      "triangles": 301433,
+      "components": 155,
+      "maxWeightError": 2.9802322387695312e-8,
+      "soleVertices": [
+        1600,
+        1599
+      ],
+      "RightHandGripMm": [
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.3149
+      ],
+      "LeftHandGripMm": [
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.3149
+      ]
+    },
+    {
+      "vertices": 83691,
+      "triangles": 127385,
+      "components": 155,
+      "maxWeightError": 2.9802322387695312e-8,
+      "soleVertices": [
+        1586,
+        1585
+      ],
+      "RightHandGripMm": [
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.3149
+      ],
+      "LeftHandGripMm": [
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.8,
+        -0.3149
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "name": "ember_strike",
+      "title": "燎火",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.038,
+      "beats": [
+        0.522
+      ],
+      "contacts": [
+        0.522
+      ],
+      "keys": 0
+    },
+    {
+      "name": "court_ember_pursuit",
+      "title": "回燃",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.038,
+      "beats": [
+        0.522
+      ],
+      "contacts": [
+        0.522
+      ],
+      "keys": 0
+    },
+    {
+      "name": "ember_skill",
+      "title": "流焰",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.244,
+      "beats": [
+        0.522,
+        0.728
+      ],
+      "contacts": [
+        0.522,
+        0.728
+      ],
+      "keys": 0
+    },
+    {
+      "name": "ember_burst",
+      "title": "炽阳坠",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.45,
+      "beats": [
+        0.522,
+        0.728,
+        0.9339999999999999
+      ],
+      "contacts": [
+        0.522,
+        0.728,
+        0.9339999999999999
+      ],
+      "keys": 0
+    },
+    {
+      "name": "phase_1",
+      "title": "燎火",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.038,
+      "beats": [
+        0.522
+      ],
+      "contacts": [
+        0.522
+      ],
+      "keys": 0
+    },
+    {
+      "name": "phase_2",
+      "title": "焚环",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 0.85116,
+      "beats": [
+        0.42804
+      ],
+      "contacts": [
+        0.42804
+      ],
+      "keys": 0
+    },
+    {
+      "name": "phase_3",
+      "title": "炽阳坠",
+      "form": "enemy",
+      "linked": false,
+      "seconds": 1.3485,
+      "beats": [
+        0.48546000000000006,
+        0.67704,
+        0.86862
+      ],
+      "contacts": [
+        0.48546000000000006,
+        0.67704,
+        0.86862
+      ],
+      "keys": 0
+    }
+  ],
+  "triggers": 7,
+  "hits": 12,
+  "totalBeats": 12,
+  "interpolatedSamples": 1301,
+  "clips": [
+    {
+      "name": "Idle",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 109.1308
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 128.1334
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 159.7327
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 167.8059
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 162.5065
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 120.8517
+        },
+        "Drape": {
+          "mm": 0,
+          "deg": 18.9828
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 0.1489
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 0.2837
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 0.135
+        },
+        "LeftFlex1": {
+          "mm": 0,
+          "deg": 0.2837
+        },
+        "LeftFlex3": {
+          "mm": 0,
+          "deg": 0.268
+        },
+        "LeftFlex5": {
+          "mm": 0,
+          "deg": 0.2275
+        },
+        "LeftFlex7": {
+          "mm": 0,
+          "deg": 0.1721
+        },
+        "LeftFlex9": {
+          "mm": 0,
+          "deg": 0.1117
+        },
+        "LeftFlex11": {
+          "mm": 0,
+          "deg": 0.0563
+        },
+        "RightThigh": {
+          "mm": 0,
+          "deg": 0.1202
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 0.2522
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 0.1321
+        },
+        "RightFlex1": {
+          "mm": 0,
+          "deg": 0.2522
+        },
+        "RightFlex3": {
+          "mm": 0,
+          "deg": 0.2383
+        },
+        "RightFlex5": {
+          "mm": 0,
+          "deg": 0.2022
+        },
+        "RightFlex7": {
+          "mm": 0,
+          "deg": 0.153
+        },
+        "RightFlex9": {
+          "mm": 0,
+          "deg": 0.0993
+        },
+        "RightFlex11": {
+          "mm": 0,
+          "deg": 0.05
+        }
+      },
+      "supportKeys": 0,
+      "title": "待机",
+      "form": "native",
+      "frames": 138,
+      "hits": 0,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": -0.0995,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 167.8059,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 10.4396,
+        "minBladeGroundMm": 954.5131,
+        "minFloorMarginMm": 954.5131,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 41.9575,
+        "minBladeHairMm": 85,
+        "minBladeArmMm": 30.4907,
+        "minBladeMm": 30.4907,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 53,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 0.6046,
+        "leftWristStepDeg": 0.307
+      },
+      "frameOf": {
+        "minSoleMm": 130,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 100,
+        "tipErrorMm": 43,
+        "minHemMm": 73,
+        "minBladeGroundMm": 98,
+        "minFloorMarginMm": 98,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 112,
+        "minBladeHairMm": 0,
+        "minBladeArmMm": 0,
+        "minBladeMm": 0,
+        "axisMm": 63,
+        "minGripMarginMm": 94,
+        "minAxisMarginMm": 63,
+        "rightWristStepDeg": 124,
+        "leftWristStepDeg": 124
+      }
+    },
+    {
+      "name": "Invitation",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 124.7376
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 165.0954
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 162.0653
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 178.1749
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 171.1172
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 124.4051
+        },
+        "Blade": {
+          "mm": 160.9327,
+          "deg": 0
+        }
+      },
+      "supportKeys": 0,
+      "title": "迸焰怒吼",
+      "form": "native",
+      "frames": 117,
+      "hits": 0,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 160.9327,
+        "originalDeg": 178.1749,
+        "tipErrorMm": 160.9326,
+        "minHemMm": 70.5216,
+        "minBladeGroundMm": 1088.3113,
+        "minFloorMarginMm": 1088.3113,
+        "minBladeBodyMm": 68.1497,
+        "minBladeClothMm": 85,
+        "minBladeHairMm": 7.1895,
+        "minBladeArmMm": 26.502,
+        "minBladeMm": 7.1895,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 52.9999,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 4.5329,
+        "leftWristStepDeg": 3.0302
+      },
+      "frameOf": {
+        "minSoleMm": 83,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 17,
+        "originalDeg": 70,
+        "tipErrorMm": 17,
+        "minHemMm": 115.9322,
+        "minBladeGroundMm": 17,
+        "minFloorMarginMm": 17,
+        "minBladeBodyMm": 34,
+        "minBladeClothMm": 0,
+        "minBladeHairMm": 84,
+        "minBladeArmMm": 54,
+        "minBladeMm": 84,
+        "axisMm": 18,
+        "minGripMarginMm": 113,
+        "minAxisMarginMm": 18,
+        "rightWristStepDeg": 77,
+        "leftWristStepDeg": 76
+      }
+    },
+    {
+      "name": "Walk",
+      "boneChanges": {},
+      "supportKeys": 0,
+      "title": "步行",
+      "form": "gait",
+      "frames": 57,
+      "hits": 0,
+      "air": 0,
+      "slide": [
+        {
+          "intervals": 35,
+          "sourceMps": 1.3364,
+          "scaledMps": 1.38,
+          "sourcePeakMm": 24.1822,
+          "peakMm": 24.8434,
+          "meanMm": 6.2146
+        },
+        {
+          "intervals": 35,
+          "sourceMps": 1.3364,
+          "scaledMps": 1.38,
+          "sourcePeakMm": 24.1822,
+          "peakMm": 24.8434,
+          "meanMm": 6.2146
+        }
+      ],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "pelvisDeg": 0,
+        "spineDeg": 0,
+        "ribsDeg": 0,
+        "neckDeg": 0,
+        "headDeg": 0,
+        "hipXZmm": 0,
+        "hipHeightMm": 22.1166,
+        "right_hipDirDeg": 7.0468,
+        "right_kneeDirDeg": 8.5036,
+        "right_shoulderDirDeg": 0,
+        "right_elbowDirDeg": 0,
+        "rightAnkleDeg": 0,
+        "rightHandDeg": 0,
+        "rightWristOffsetMm": 28.052,
+        "left_hipDirDeg": 7.0468,
+        "left_kneeDirDeg": 8.5036,
+        "left_shoulderDirDeg": 0,
+        "left_elbowDirDeg": 0,
+        "leftAnkleDeg": 0,
+        "leftHandDeg": 95.927,
+        "leftWristOffsetMm": 28.052,
+        "supportMm": 0.0001,
+        "leftSoleMm": 35.4084,
+        "rightSoleMm": 35.4084,
+        "minHemMm": 18.0145,
+        "minBladeGroundMm": 213.8517,
+        "minFloorMarginMm": 213.8517,
+        "minBladeBodyMm": 32.3008,
+        "minBladeClothMm": 16.6308,
+        "minBladeHairMm": 85,
+        "minBladeArmMm": 18.7971,
+        "minBladeMm": 16.6308,
+        "axisMm": 0,
+        "minGripMarginMm": 21.9999,
+        "minAxisMarginMm": 14.65,
+        "rightWristStepDeg": 1.8071,
+        "leftWristStepDeg": 3.1368
+      },
+      "frameOf": {
+        "minSoleMm": 11,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "pelvisDeg": 15,
+        "spineDeg": 4,
+        "ribsDeg": 6,
+        "neckDeg": 4,
+        "headDeg": 16,
+        "hipXZmm": 47,
+        "hipHeightMm": 17,
+        "right_hipDirDeg": 45,
+        "right_kneeDirDeg": 45,
+        "right_shoulderDirDeg": 11,
+        "right_elbowDirDeg": 31,
+        "rightAnkleDeg": 51,
+        "rightHandDeg": 36,
+        "rightWristOffsetMm": 25,
+        "left_hipDirDeg": 17,
+        "left_kneeDirDeg": 17,
+        "left_shoulderDirDeg": 54,
+        "left_elbowDirDeg": 54,
+        "leftAnkleDeg": 32,
+        "leftHandDeg": 45,
+        "leftWristOffsetMm": 53,
+        "supportMm": 46,
+        "leftSoleMm": 26,
+        "rightSoleMm": 54,
+        "minHemMm": 47,
+        "minBladeGroundMm": 49,
+        "minFloorMarginMm": 49,
+        "minBladeBodyMm": 55,
+        "minBladeClothMm": 41,
+        "minBladeHairMm": 0,
+        "minBladeArmMm": 43,
+        "minBladeMm": 41,
+        "axisMm": 15,
+        "minGripMarginMm": 15,
+        "minAxisMarginMm": 15,
+        "rightWristStepDeg": 53,
+        "leftWristStepDeg": 4
+      }
+    },
+    {
+      "name": "Run",
+      "boneChanges": {},
+      "supportKeys": 0,
+      "title": "跑步",
+      "form": "gait",
+      "frames": 41,
+      "hits": 0,
+      "air": 12,
+      "slide": [
+        {
+          "intervals": 12,
+          "sourceMps": 3.6259,
+          "scaledMps": 3.7444,
+          "sourcePeakMm": 22.8487,
+          "peakMm": 23.2559,
+          "meanMm": 8.7105
+        },
+        {
+          "intervals": 12,
+          "sourceMps": 3.6259,
+          "scaledMps": 3.7444,
+          "sourcePeakMm": 22.8487,
+          "peakMm": 23.2559,
+          "meanMm": 8.7105
+        }
+      ],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "pelvisDeg": 0,
+        "spineDeg": 0,
+        "ribsDeg": 0,
+        "neckDeg": 0,
+        "headDeg": 0,
+        "hipXZmm": 0,
+        "hipHeightMm": 20.3871,
+        "right_hipDirDeg": 0,
+        "right_kneeDirDeg": 0,
+        "right_shoulderDirDeg": 0,
+        "right_elbowDirDeg": 0,
+        "rightAnkleDeg": 0,
+        "rightHandDeg": 0,
+        "rightWristOffsetMm": 30.6429,
+        "left_hipDirDeg": 0,
+        "left_kneeDirDeg": 0,
+        "left_shoulderDirDeg": 0,
+        "left_elbowDirDeg": 0,
+        "leftAnkleDeg": 0,
+        "leftHandDeg": 93.4521,
+        "leftWristOffsetMm": 30.6429,
+        "supportMm": 0.0001,
+        "leftSoleMm": 43.4069,
+        "rightSoleMm": 43.4068,
+        "minHemMm": 28.0208,
+        "minBladeGroundMm": 257.1679,
+        "minFloorMarginMm": 257.1679,
+        "minBladeBodyMm": 35.8816,
+        "minBladeClothMm": 20.7775,
+        "minBladeHairMm": 57.1957,
+        "minBladeArmMm": 20.2153,
+        "minBladeMm": 20.2153,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 21.9999,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 1.6194,
+        "leftWristStepDeg": 9.2123
+      },
+      "frameOf": {
+        "minSoleMm": 33,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "pelvisDeg": 35,
+        "spineDeg": 39,
+        "ribsDeg": 2,
+        "neckDeg": 0,
+        "headDeg": 31,
+        "hipXZmm": 32,
+        "hipHeightMm": 14,
+        "right_hipDirDeg": 35,
+        "right_kneeDirDeg": 39,
+        "right_shoulderDirDeg": 32,
+        "right_elbowDirDeg": 36,
+        "rightAnkleDeg": 36,
+        "rightHandDeg": 39,
+        "rightWristOffsetMm": 16,
+        "left_hipDirDeg": 32,
+        "left_kneeDirDeg": 32,
+        "left_shoulderDirDeg": 20,
+        "left_elbowDirDeg": 39,
+        "leftAnkleDeg": 39,
+        "leftHandDeg": 7,
+        "leftWristOffsetMm": 36,
+        "supportMm": 6,
+        "leftSoleMm": 14,
+        "rightSoleMm": 34,
+        "minHemMm": 36,
+        "minBladeGroundMm": 33,
+        "minFloorMarginMm": 33,
+        "minBladeBodyMm": 29,
+        "minBladeClothMm": 30,
+        "minBladeHairMm": 25,
+        "minBladeArmMm": 25,
+        "minBladeMm": 25,
+        "axisMm": 20,
+        "minGripMarginMm": 10,
+        "minAxisMarginMm": 20,
+        "rightWristStepDeg": 4,
+        "leftWristStepDeg": 16
+      }
+    },
+    {
+      "name": "Recover",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 108.891
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 129.3228
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 158.9357
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 171.6307
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 161.6659
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 122.0257
+        },
+        "RightThigh": {
+          "mm": 0,
+          "deg": 10.1522
+        },
+        "RightKnee": {
+          "mm": 0,
+          "deg": 17.8756
+        },
+        "RightFoot": {
+          "mm": 0,
+          "deg": 8.5117
+        },
+        "LeftThigh": {
+          "mm": 0,
+          "deg": 11.0249
+        },
+        "LeftKnee": {
+          "mm": 0,
+          "deg": 16.7623
+        },
+        "LeftFoot": {
+          "mm": 0,
+          "deg": 8.9105
+        },
+        "RightFlex1": {
+          "mm": 0,
+          "deg": 17.8756
+        },
+        "RightFlex3": {
+          "mm": 0,
+          "deg": 16.893
+        },
+        "RightFlex5": {
+          "mm": 0,
+          "deg": 14.3577
+        },
+        "RightFlex7": {
+          "mm": 0,
+          "deg": 10.8826
+        },
+        "RightFlex9": {
+          "mm": 0,
+          "deg": 7.0755
+        },
+        "RightFlex11": {
+          "mm": 0,
+          "deg": 3.5675
+        },
+        "LeftFlex1": {
+          "mm": 0,
+          "deg": 16.7623
+        },
+        "LeftFlex3": {
+          "mm": 0,
+          "deg": 15.8727
+        },
+        "LeftFlex5": {
+          "mm": 0,
+          "deg": 13.5516
+        },
+        "LeftFlex7": {
+          "mm": 0,
+          "deg": 10.3199
+        },
+        "LeftFlex9": {
+          "mm": 0,
+          "deg": 6.735
+        },
+        "LeftFlex11": {
+          "mm": 0,
+          "deg": 3.4029
+        },
+        "RightFlex13": {
+          "mm": 0,
+          "deg": 0.9971
+        },
+        "LeftFlex13": {
+          "mm": 0,
+          "deg": 0.9517
+        },
+        "Blade": {
+          "mm": 250.7725,
+          "deg": 0
+        }
+      },
+      "supportKeys": 10,
+      "title": "伏地 · 起身",
+      "form": "native",
+      "frames": 142,
+      "hits": 0,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": -0.023,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 250.7725,
+        "originalDeg": 171.6307,
+        "tipErrorMm": 250.7724,
+        "minHemMm": 20.7362,
+        "minBladeGroundMm": 75.2802,
+        "minFloorMarginMm": 486.3077,
+        "minBladeBodyMm": 42.1463,
+        "minBladeClothMm": 42.6387,
+        "minBladeHairMm": 85,
+        "minBladeArmMm": 23.5269,
+        "minBladeMm": 23.5269,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 62,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 15.2577,
+        "leftWristStepDeg": 20.882
+      },
+      "frameOf": {
+        "minSoleMm": 120,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 31,
+        "originalDeg": 19,
+        "tipErrorMm": 31,
+        "minHemMm": 0,
+        "minBladeGroundMm": 40,
+        "minFloorMarginMm": 32,
+        "minBladeBodyMm": 25,
+        "minBladeClothMm": 13,
+        "minBladeHairMm": 0,
+        "minBladeArmMm": 34,
+        "minBladeMm": 34,
+        "axisMm": 75,
+        "minGripMarginMm": 127,
+        "minAxisMarginMm": 75,
+        "rightWristStepDeg": 87,
+        "leftWristStepDeg": 96
+      }
+    },
+    {
+      "name": "Display",
+      "boneChanges": {},
+      "supportKeys": 0,
+      "title": "焰心重剑",
+      "form": "study",
+      "frames": 121,
+      "hits": 0,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "minHemMm": 65.5087,
+        "minBladeGroundMm": 1262.0228,
+        "minFloorMarginMm": 1262.0228,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 85,
+        "minBladeHairMm": 69.4827,
+        "minBladeArmMm": 34.9972,
+        "minBladeMm": 34.9972,
+        "axisMm": 0,
+        "minGripMarginMm": 62.5,
+        "minAxisMarginMm": 14.65,
+        "rightWristStepDeg": 0,
+        "leftWristStepDeg": 0.0067
+      },
+      "frameOf": {
+        "minSoleMm": 64,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "minHemMm": 30,
+        "minBladeGroundMm": 0,
+        "minFloorMarginMm": 0,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 0,
+        "minBladeHairMm": 90,
+        "minBladeArmMm": 0,
+        "minBladeMm": 0,
+        "axisMm": 0,
+        "minGripMarginMm": 0,
+        "minAxisMarginMm": 0,
+        "rightWristStepDeg": 1,
+        "leftWristStepDeg": 12
+      }
+    },
+    {
+      "name": "ember_strike",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 117.2559
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 169.4286
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 157.8427
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 168.2331
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 179.5093
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 123.3587
+        }
+      },
+      "supportKeys": 1,
+      "title": "燎火",
+      "form": "enemy",
+      "frames": 65,
+      "hits": 1,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 179.5093,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 9.2421,
+        "minBladeGroundMm": 618.2586,
+        "minFloorMarginMm": 618.2586,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 44.4361,
+        "minBladeHairMm": 77.9251,
+        "minBladeArmMm": 27.0537,
+        "minBladeMm": 27.0537,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 62,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 12.2064,
+        "leftWristStepDeg": 11.167
+      },
+      "frameOf": {
+        "minSoleMm": 22,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 20,
+        "tipErrorMm": 43,
+        "minHemMm": 15,
+        "minBladeGroundMm": 35,
+        "minFloorMarginMm": 35,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 51,
+        "minBladeHairMm": 12,
+        "minBladeArmMm": 20,
+        "minBladeMm": 20,
+        "axisMm": 49,
+        "minGripMarginMm": 32,
+        "minAxisMarginMm": 49,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 22
+      }
+    },
+    {
+      "name": "court_ember_pursuit",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 139.8117
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 179.7936
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 160.097
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 167.1167
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 173.393
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 137.2595
+        },
+        "Blade": {
+          "mm": 18.3157,
+          "deg": 0
+        },
+        "Plate_3": {
+          "mm": 1.1732,
+          "deg": 1.9681
+        }
+      },
+      "supportKeys": 8,
+      "title": "回燃",
+      "form": "enemy",
+      "frames": 65,
+      "hits": 1,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 18.3157,
+        "originalDeg": 179.7936,
+        "tipErrorMm": 18.3157,
+        "minHemMm": 9.5003,
+        "minBladeGroundMm": 688.3453,
+        "minFloorMarginMm": 688.3453,
+        "minBladeBodyMm": 63.265,
+        "minBladeClothMm": 55.5471,
+        "minBladeHairMm": 67.5094,
+        "minBladeArmMm": 26.8589,
+        "minBladeMm": 26.8589,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 62,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 21.0225,
+        "leftWristStepDeg": 21.6805
+      },
+      "frameOf": {
+        "minSoleMm": 13,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 13,
+        "originalDeg": 15,
+        "tipErrorMm": 13,
+        "minHemMm": 16,
+        "minBladeGroundMm": 30,
+        "minFloorMarginMm": 30,
+        "minBladeBodyMm": 44,
+        "minBladeClothMm": 44,
+        "minBladeHairMm": 10,
+        "minBladeArmMm": 26,
+        "minBladeMm": 26,
+        "axisMm": 42,
+        "minGripMarginMm": 24,
+        "minAxisMarginMm": 42,
+        "rightWristStepDeg": 23,
+        "leftWristStepDeg": 24
+      }
+    },
+    {
+      "name": "ember_skill",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 117.0681
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 179.7827
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 152.5443
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 172.3873
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 179.5037
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 111.9238
+        }
+      },
+      "supportKeys": 1,
+      "title": "流焰",
+      "form": "enemy",
+      "frames": 78,
+      "hits": 2,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 179.7827,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 9.2421,
+        "minBladeGroundMm": 646.4663,
+        "minFloorMarginMm": 646.4663,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 85,
+        "minBladeHairMm": 77.713,
+        "minBladeArmMm": 26.0138,
+        "minBladeMm": 26.0138,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 62,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 13.343,
+        "leftWristStepDeg": 10.4775
+      },
+      "frameOf": {
+        "minSoleMm": 22,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 22,
+        "tipErrorMm": 49,
+        "minHemMm": 15,
+        "minBladeGroundMm": 48,
+        "minFloorMarginMm": 48,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 0,
+        "minBladeHairMm": 13,
+        "minBladeArmMm": 15,
+        "minBladeMm": 15,
+        "axisMm": 59,
+        "minGripMarginMm": 14,
+        "minAxisMarginMm": 59,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 22
+      }
+    },
+    {
+      "name": "ember_burst",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 117.7661
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 177.6749
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 154.9727
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 171.4477
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 178.5725
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 115.7533
+        }
+      },
+      "supportKeys": 1,
+      "title": "炽阳坠",
+      "form": "enemy",
+      "frames": 91,
+      "hits": 3,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 178.5725,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 9.4078,
+        "minBladeGroundMm": 634.4669,
+        "minFloorMarginMm": 634.4669,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 85,
+        "minBladeHairMm": 77.7607,
+        "minBladeArmMm": 26.1692,
+        "minBladeMm": 26.1692,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 62,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 13.1962,
+        "leftWristStepDeg": 10.9435
+      },
+      "frameOf": {
+        "minSoleMm": 7,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 5,
+        "tipErrorMm": 5,
+        "minHemMm": 15,
+        "minBladeGroundMm": 31,
+        "minFloorMarginMm": 31,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 0,
+        "minBladeHairMm": 13,
+        "minBladeArmMm": 14,
+        "minBladeMm": 14,
+        "axisMm": 67,
+        "minGripMarginMm": 26,
+        "minAxisMarginMm": 67,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 22
+      }
+    },
+    {
+      "name": "phase_1",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 117.7661
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 177.6749
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 154.2963
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 171.4477
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 178.5725
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 115.7533
+        }
+      },
+      "supportKeys": 1,
+      "title": "燎火",
+      "form": "enemy",
+      "frames": 65,
+      "hits": 1,
+      "air": 0,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0.0001,
+        "originalDeg": 178.5725,
+        "tipErrorMm": 0.0001,
+        "minHemMm": 9.4078,
+        "minBladeGroundMm": 634.4669,
+        "minFloorMarginMm": 634.4669,
+        "minBladeBodyMm": 85,
+        "minBladeClothMm": 85,
+        "minBladeHairMm": 77.7607,
+        "minBladeArmMm": 26.1692,
+        "minBladeMm": 26.1692,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 62,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 13.1962,
+        "leftWristStepDeg": 10.9435
+      },
+      "frameOf": {
+        "minSoleMm": 7,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 0,
+        "originalDeg": 5,
+        "tipErrorMm": 5,
+        "minHemMm": 15,
+        "minBladeGroundMm": 31,
+        "minFloorMarginMm": 31,
+        "minBladeBodyMm": 0,
+        "minBladeClothMm": 0,
+        "minBladeHairMm": 13,
+        "minBladeArmMm": 14,
+        "minBladeMm": 14,
+        "axisMm": 43,
+        "minGripMarginMm": 26,
+        "minAxisMarginMm": 43,
+        "rightWristStepDeg": 22,
+        "leftWristStepDeg": 22
+      }
+    },
+    {
+      "name": "phase_2",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 132.9122
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 178.2635
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 179.3545
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 178.466
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 178.4617
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 179.0521
+        },
+        "Blade": {
+          "mm": 285.1493,
+          "deg": 36.206
+        },
+        "Plate_3": {
+          "mm": 1.601,
+          "deg": 2.6858
+        }
+      },
+      "supportKeys": 37,
+      "title": "焚环",
+      "form": "enemy",
+      "frames": 54,
+      "hits": 1,
+      "air": 16,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 285.1493,
+        "originalDeg": 179.3545,
+        "tipErrorMm": 559.4892,
+        "minHemMm": 72.9122,
+        "minBladeGroundMm": 955.1172,
+        "minFloorMarginMm": 955.1172,
+        "minBladeBodyMm": 27.0103,
+        "minBladeClothMm": 85,
+        "minBladeHairMm": 0.7252,
+        "minBladeArmMm": 18.1246,
+        "minBladeMm": 0.7252,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 61.9999,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 33.4142,
+        "leftWristStepDeg": 34.6828
+      },
+      "frameOf": {
+        "minSoleMm": 46,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 9,
+        "originalDeg": 8,
+        "tipErrorMm": 8,
+        "minHemMm": 47,
+        "minBladeGroundMm": 14,
+        "minFloorMarginMm": 14,
+        "minBladeBodyMm": 20,
+        "minBladeClothMm": 0,
+        "minBladeHairMm": 27,
+        "minBladeArmMm": 25,
+        "minBladeMm": 27,
+        "axisMm": 51.0696,
+        "minGripMarginMm": 4,
+        "minAxisMarginMm": 51.0696,
+        "rightWristStepDeg": 23,
+        "leftWristStepDeg": 25
+      }
+    },
+    {
+      "name": "phase_3",
+      "boneChanges": {
+        "RightArm": {
+          "mm": 0,
+          "deg": 144.8787
+        },
+        "RightElbow": {
+          "mm": 0,
+          "deg": 179.1772
+        },
+        "RightHand": {
+          "mm": 0,
+          "deg": 161.3501
+        },
+        "LeftArm": {
+          "mm": 0,
+          "deg": 179.5841
+        },
+        "LeftElbow": {
+          "mm": 0,
+          "deg": 178.1573
+        },
+        "LeftHand": {
+          "mm": 0,
+          "deg": 119.9676
+        },
+        "Blade": {
+          "mm": 185.09,
+          "deg": 8.6091
+        },
+        "Plate_1": {
+          "mm": 6.0053,
+          "deg": 10.0869
+        }
+      },
+      "supportKeys": 71,
+      "title": "炽阳坠",
+      "form": "enemy",
+      "frames": 85,
+      "hits": 3,
+      "air": 23,
+      "slide": [],
+      "extrema": {
+        "minSoleMm": 0,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 185.09,
+        "originalDeg": 179.5841,
+        "tipErrorMm": 159.5698,
+        "minHemMm": 70.6274,
+        "minBladeGroundMm": 242.4776,
+        "minFloorMarginMm": 242.4776,
+        "minBladeBodyMm": 7.5428,
+        "minBladeClothMm": 14.3085,
+        "minBladeHairMm": 4.4792,
+        "minBladeArmMm": 18.2335,
+        "minBladeMm": 4.4792,
+        "axisMm": 0.0001,
+        "minGripMarginMm": 62,
+        "minAxisMarginMm": 14.6499,
+        "rightWristStepDeg": 37.2016,
+        "leftWristStepDeg": 22.3233
+      },
+      "frameOf": {
+        "minSoleMm": 76,
+        "tierSole0Mm": 0,
+        "tierSole1Mm": 0,
+        "originalMm": 24,
+        "originalDeg": 74,
+        "tipErrorMm": 80.91,
+        "minHemMm": 80.91,
+        "minBladeGroundMm": 29.1276,
+        "minFloorMarginMm": 29.1276,
+        "minBladeBodyMm": 28,
+        "minBladeClothMm": 58,
+        "minBladeHairMm": 20,
+        "minBladeArmMm": 41,
+        "minBladeMm": 20,
+        "axisMm": 23,
+        "minGripMarginMm": 76,
+        "minAxisMarginMm": 23,
+        "rightWristStepDeg": 25,
+        "leftWristStepDeg": 25
+      }
+    }
+  ]
+}

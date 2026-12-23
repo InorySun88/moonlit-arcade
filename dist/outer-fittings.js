@@ -20,17 +20,23 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
   const taper=new T.CylinderGeometry(.76,1,1,9)
   const cloth=grid(14,6,(u,v)=>[u-.5,v+.12*(1-v)*Math.abs(2*u-1),.036*sin(25*u+v)])
   const arc=tube([[-.91,0,0],[-.82,.93,0],[-.46,1.58,0],[0,1.81,0],[.46,1.58,0],[.82,.93,0],[.91,0,0]],.036)
-  let groups,far=false
+  let groups,farSource=null
   const simple=new Map([[drum,new T.CylinderGeometry(1,1,1,6)],[sphere,new T.SphereGeometry(1,7,5)],
     [hoop,new T.TorusGeometry(1,.052,3,14)],[link,new T.TorusGeometry(1,.148,3,8)]])
+  const farShape=g=>proxies.get(g)??simple.get(g)??g
   function part(g,color,x,y,z,w,h=w,d=w,rz=0,rx=0,ry=0,mat=m.enamel){
-    if(far){
+    if(farSource){
       if(mat!==m.enamel)return
-      g=proxies.get(g)??simple.get(g)??g
+      g=farShape(g)
     }
-    // Detailed enamel pieces only contribute buffers to the joined fitting.
-    // Copy them without constructing a default primitive and throwing its buffers away.
-    const a=!far&&mat===m.enamel?new T.BufferGeometry().copy(g):g.clone()
+    // join reads only attribute and index buffers when combining parts. Don't
+    // build a default primitive merely to overwrite it with the source buffers.
+    // A lone far part escapes join as-is; retain its class and any custom clone.
+    const buffersOnly=mat===m.enamel&&(!farSource||(
+      farSource.bits.length>1&&T[g.type]===g.constructor&&
+      g.clone===T.BufferGeometry.prototype.clone&&g.copy===g.constructor.prototype.copy
+    ))
+    const a=buffersOnly?new T.BufferGeometry().copy(g):g.clone()
     a.scale(w,h,d).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))).translate(x,y,z)
     if(mat===m.enamel){
       const tint=new T.Color(color),arr=new Float32Array(a.attributes.position.count*3)
@@ -46,7 +52,15 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
     }
     const key=mat===m.enamel?mat:color
     if(!groups.has(key))groups.set(key,{mat,tint:mat===m.enamel?0xffffff:color,bits:[]})
-    groups.get(key).bits.push(a)
+    const group=groups.get(key)
+    if(!farSource&&proxies&&mat===m.enamel){
+      const low=farShape(g)
+      // join keeps a lone part as-is; for two or more it always builds an
+      // index, using each non-indexed part's vertex count.
+      group.farIndexed=group.bits.length>0||low.index!=null
+      group.farCount=(group.farCount??0)+(low.index?.count??low.attributes.position.count)
+    }
+    group.bits.push(a)
   }
   const box=(x,y,z,w,h,d,c=oak,angle=0)=>part(cube,c,x,y,z,w,h,d,angle)
   const rod=(x,y,z,r,h,c,angle=0,tilt=0)=>part(drum,c,x,y,z,r,h,r,angle,tilt)
@@ -2582,11 +2596,12 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
       // Reuse the same carving and anchor beyond 17 m. Only tessellation
       // changes. The lights and collision footprint belong to the full model.
       const solid=meshes.find(o=>o.mat===m.enamel)?.g
-      if(proxies&&solid?.index?.count>4200){
+      const enamel=groups.get(m.enamel)
+      if(proxies&&solid?.index?.count>4200&&enamel.farIndexed&&enamel.farCount<solid.index.count*.89){
         groups=new Map()
-        far=true
+        farSource=enamel
         draw(key)
-        far=false
+        farSource=null
         const low=join(groups.get(m.enamel).bits)
         if(low.index?.count<solid.index.count*.89)proxies.set(solid,low.translate(-center.x,-bounds.min.y,-center.z))
       }
@@ -2594,6 +2609,7 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
       const burner=meshes.find(group=>group.mat===m.glow&&group.tint===amber)
       const light=burner?.g.boundingBox.getCenter(V())
       cache.set(key,{meshes,size,light})
+      groups=null // Do not retain the last fitting's intermediate pieces.
     }
     return cache.get(key)
   }

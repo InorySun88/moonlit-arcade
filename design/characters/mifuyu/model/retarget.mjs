@@ -11,6 +11,8 @@ const step=(a,b,w)=>a.clone().lerp(b,w)
 // Same support samples as Yinling's ankle controller, in centimetres.
 const sourcePads=[]
 for(const [z,h,w] of [[-1.7,11,0],[19.12,10.73,0],[21.73,10.61,0],[23.5,9.93,0],
+  // Down a flight the boot rolls over the nosing anywhere along its ball.
+  [5,10.9,0],[8,10.8,0],[9.5,10.75,0],[11,10.7,0],[12.5,10.7,0],[14,10.7,0],[15.5,10.7,0],[17,10.65,0],[18,10.65,0],[20.4,10.65,0],
   [-4.4,3.5,2.9],[-2.1,11,1],[3,6,3.7],[8,9,4],[11.8,10.2,4],[14,10.7,4],[19,10.7,3.5],[22,10.5,1.8],[23.6,9.93,.6]]){
   sourcePads.push(V(w,-h,z))
   if(w)sourcePads.push(V(-w,-h,z))

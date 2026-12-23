@@ -5,10 +5,12 @@ import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
 import {juzo} from './juzo.js'
+import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
+import {bindModelQuality} from './character-model.js'
 import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
@@ -41,6 +43,7 @@ const json=async name=>{
   return res.json()
 }
 const params=new URLSearchParams(location.search)
+bindModelQuality($('quality'))
 const requested=params.get('demo')
 const demo=requested!=='yinling'&&Object.hasOwn(trainees,requested)?requested:null
 const mode=params.get('mode')==='challenge'?'challenge':'all-cards'
@@ -113,6 +116,20 @@ async function boot(){
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
   scene.add(layer)
   let map,lift,ride=null,customDistance=false
+  function releaseParkedPracticeFrame(){
+    // Exit-to-deck pauses the field renderer. Its last battle drawing can
+    // otherwise keep a disposed opponent alive until the deck is closed.
+    const list=renderer.renderLists.get(scene,0)
+    const detached=({object})=>{
+      if(!object?.parent)return false
+      for(let p=object;p;p=p.parent)if(p===scene)return false
+      return true
+    }
+    if(list.opaque.some(detached)||list.transmissive.some(detached)||list.transparent.some(detached)){
+      list.init()
+      list.finish()
+    }
+  }
   function mount(area){
     if(map===area)return
     // Discard only area-owned GPU resources. Character, atlas textures and lighting stay resident.
@@ -124,6 +141,14 @@ async function boot(){
     })
     layer.clear()
     for(const resource of garbage)if(!shared.has(resource))resource.dispose()
+    if(map){
+      // The scene has finished its frame. Drop the departing district before
+      // building its replacement, without flushing the post-process scene.
+      garbage.clear()
+      const lastDraw=renderer.renderLists.get(scene,0)
+      lastDraw.init()
+      lastDraw.finish()
+    }
     if(map&&!customDistance)setDistance((area.area.id<=1||area.survey)?5.4:1.62,false)
     map=area
     body.dataset.region=area.area.id
@@ -132,7 +157,8 @@ async function boot(){
     camera.updateProjectionMatrix()
     map.baseBlocks??=map.blocks.length
     map.blocks.length=map.baseBlocks
-    // Release the detached district's placement graph before the next build.
+    // Both callbacks close over the departing district's placement graph.
+    world.renderMasonrySun=null
     world.update=()=>{}
     Object.assign(world,buildCastle(layer,map,kit,lights))
     atmosphere(layer,map,world,U)
@@ -198,7 +224,8 @@ async function boot(){
   const nearby=new T.PointLight(0xffad63,0,5,2)
   scene.add(nearby)
   scene.add(ambient,key,rim,fill,lamp,key.target,rim.target,fill.target)
-  const pipeline3d=pipeline(renderer,scene,camera,lights)
+  const pipeline3d=pipeline(renderer,scene,camera,lights,(sun,draw)=>
+    world.renderMasonrySun?world.renderMasonrySun(sun,draw):draw())
   load.value=81
   const audio=ambience($('bgm'))
   const musicBox=$('musicBox'),music=bindMusicBox(txt,storage)
@@ -299,7 +326,7 @@ async function boot(){
   function locationText(short=compactHUD()){
     const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
     const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
-    caption('modeLabel',demo?(txt(demo==='tsubaki'?'Tsubaki':'Akari',trainees[demo].name)+txt(' · No save',' · 试演不存档')):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
+    caption('modeLabel',demo?(txt(trainees[demo].english||demo,trainees[demo].name)+txt(' · No save',' · 试演不存档')):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(short){
@@ -833,7 +860,9 @@ async function boot(){
   // Neither the boots nor the camera should follow the void beyond a raised bridge.
   function groundOffset(dx,dz,tread){
     const h=map.floor(player.x+dx,player.z+dz,tread,player.y)-player.y
-    return Math.abs(h)<.8?h:0
+    if(tread==='raw')return h // the gait looks for walls itself
+    // Look a full stride ahead on the steepest flights.
+    return Math.abs(h)<max(.8,1.25*Math.hypot(dx,dz))?h:0
   }
   function support(x,z,tread=true){
     const a=hero.root.rotation.y
@@ -915,9 +944,7 @@ async function boot(){
     if(staged){
       walkSpeed=0
       if(volley?.offscreen){
-        const line=volley.t<2?txt('Juzo winds the ballista','重藏拉紧弩弦'):
-          !volley.flight?txt('Juzo takes aim at the crack','重藏瞄准墙缝'):
-          !map.curtain.breach.open?txt('Bolt away!','弩炮发射！'):txt('The north wall gives way','北墙崩塌')
+        const line=volleyCaption(volley,map.curtain.breach.open,txt)
         if($('ballistaCue').textContent!==line)caption('ballistaCue',line)
       }
       gunner.frame(camera,volley,story.hasAttribute('data-wide'),postParty)
@@ -1093,7 +1120,8 @@ async function boot(){
     }
     function endBarracks(scene){
       if(scene==='gate')trip.finishBarracks('gate')
-      if(scene==='breach'&&trip.barracksTalk==='breach'){
+      if(scene==='after')trip.finishBarracks('after')
+      if(!ride&&(scene==='breach'&&trip.finishBarracks('volley')||scene==='volley'&&trip.barracksTalk==='volley')){
         leaveLookout()
         portrait=false;entrance=null
         body.classList.add('riding')
@@ -1108,7 +1136,7 @@ async function boot(){
       else conversation()
     }
     story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,roster,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.
@@ -1122,7 +1150,7 @@ async function boot(){
       document.documentElement.lang=cn?'zh-CN':'en'
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
-      caption('demoFight',txt('Daggers · E','双刀演武 · E'))
+      caption('demoFight',demo&&demo!=='akari'?txt('Practice · E','演武 · E'):txt('Daggers · E','双刀演武 · E'))
       caption('demoFlourish',txt('Butterfly','刀镡合蝶'))
       caption('guestPractice',txt('Whip practice','返棘 · 试招')+(touch?'':' (E)'))
       caption('leaveTour',demo?txt('End demo','退出试演'):tour?.actor?txt('Exit demo','退出演示'):txt('End tour','结束参观'))
@@ -1636,7 +1664,7 @@ async function boot(){
     tour.actor?.show()
     $('leaveTour').hidden=false
     if(demo==='tsubaki')$('guestPractice').hidden=false
-    else $('demoFight').hidden=$('demoFlourish').hidden=false
+    else { $('demoFight').hidden=false;$('demoFlourish').hidden=!tour.actor?.flourish }
     player.copy(birth)
     heading=PI;yaw=-PI;pitch=-.025
     portrait='figure';portraitDistance=3.57;shoulder=0

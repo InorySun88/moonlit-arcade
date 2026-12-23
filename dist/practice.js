@@ -16,6 +16,7 @@ const seedButterfly=b=>Object.assign(b,{sun:100,moon:100,sunTurn:b.turn,moonTurn
 // Run a single real opponent on a disposable copy. Never enter a campaign room.
 export function practice(player,family=G.arsenal.equipped(player),draft=player.loadouts[family],actor=null){
   let state,style,opening,reserve,customTrial=false,target='court_frost',mode='infinite',stage=0
+  let bookHand
   function start(free,custom=false){
     const copy=structuredClone(player),k=disciplines[style].family
     customTrial=custom
@@ -71,7 +72,37 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
       }
       reserve=[...pool.values()]
     }
-    if(free)restore()
+    bookHand=null
+    if(free&&(style==='oboro'||style==='lotus')){
+      // One real card per technique is the repeatable demonstration key. The
+      // remaining school cards are the actual draw pile; never copy a UID.
+      reserve=[...b.hand,...b.draw,...b.discard].filter(id=>G.definition(copy,id).move?.school===style)
+      bookHand=disciplines[style].cards.map(key=>{
+        const at=reserve.findIndex(id=>G.definition(copy,id).origin===key)
+        if(at<0)throw Error('演武牌组缺少招式：'+key)
+        return reserve.splice(at,1)[0]
+      })
+      resetBookHand()
+    }else if(free)restore()
+  }
+  function resetBookHand(){
+    const b=state.battle,live=id=>!b.excluded.includes(id)
+    // The next round restores a fixed opening, not cards exiled for the battle.
+    b.hand=bookHand.filter(live);b.draw=reserve.filter(live)
+    b.discard=[];b.spent=[];b.events=[]
+  }
+  function restoreBookPlay(action,played){
+    const b=state.battle
+    // Only the manually played demo key returns for another drill. Keep all
+    // draws, explicit sends, returns, shuffles and pursuits where they landed.
+    if(action.type==='play'&&bookHand.includes(played)){
+      const at=b.discard.indexOf(played)
+      if(at!==-1){
+        b.discard.splice(at,1);b.spent=b.spent.filter(id=>id!==played)
+        b.hand.splice(Math.min(action.index,b.hand.length),0,played)
+      }
+    }
+    b.events=[]
   }
   function restore(discard=[]){
     const b=state.battle
@@ -105,7 +136,9 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
       if(b.freePractice&&style==='swarm')seedButterfly(b)
       if(b.freePractice&&style==='sleight')b.heat=75
     }
-    if(b.freePractice)restore(b.sunPractice&&turn===b.turn?b.discard.filter(id=>id!==played):[])
+    if(b.freePractice&&bookHand){
+      if(b.turn!==turn)resetBookHand();else restoreBookPlay(action,played)
+    }else if(b.freePractice)restore(b.sunPractice&&turn===b.turn?b.discard.filter(id=>id!==played):[])
     return {ok:true,events}
   }
   const preset=G.arsenal.preset(player,family,draft)

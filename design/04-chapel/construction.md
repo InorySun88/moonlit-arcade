@@ -1,6 +1,6 @@
 # 04 礼拜堂 · 施工与存档接口
 
-[平面](routes.svg)　·　[纵剖](structure.svg)　·　[逐室](index.html#1)　·　[规格](specs.md)　·　[测试与测量](acceptance.md)
+[平面](routes.svg)　·　[纵剖](structure.svg)　·　[逐室](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/04-chapel/index.html)　·　[规格](specs.md)　·　[测试与测量](acceptance.md)
 
 ## 放线
 

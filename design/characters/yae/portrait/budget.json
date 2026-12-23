@@ -1,0 +1,135 @@
+{
+  "master": {
+    "objects": 235,
+    "faces": 840865,
+    "quads": 837433,
+    "triangles": 2829512,
+    "samples": 1807,
+    "fps": 60,
+    "takes": [
+      [
+        "TwoKnocks",
+        1,
+        301
+      ],
+      [
+        "Idle",
+        311,
+        611
+      ],
+      [
+        "Quiet",
+        621,
+        921
+      ],
+      [
+        "Walk",
+        941,
+        997
+      ],
+      [
+        "Run",
+        1011,
+        1051
+      ],
+      [
+        "Crush",
+        1061,
+        1151
+      ],
+      [
+        "Sweep",
+        1161,
+        1251
+      ],
+      [
+        "Rise",
+        1261,
+        1351
+      ],
+      [
+        "Lift",
+        1431,
+        1551
+      ],
+      [
+        "Recover",
+        1561,
+        1693
+      ],
+      [
+        "Carry",
+        1701,
+        1881
+      ],
+      [
+        "Walk Free",
+        1891,
+        1947
+      ],
+      [
+        "Run Free",
+        1957,
+        1997
+      ]
+    ]
+  },
+  "portrait": {
+    "file": "Yae.glb",
+    "vertices": 374599,
+    "triangles": 688075,
+    "weapon": 27880,
+    "body": 660195,
+    "primitives": 25,
+    "bytes": 37589996,
+    "maps": 7,
+    "texels": 10274904,
+    "bones": 55,
+    "actions": [
+      "TwoKnocks",
+      "Idle",
+      "Quiet",
+      "Walk",
+      "Run",
+      "Crush",
+      "Sweep",
+      "Rise",
+      "Lift",
+      "Recover",
+      "Carry",
+      "Walk Free",
+      "Run Free"
+    ],
+    "errors": 0,
+    "warnings": 0
+  },
+  "web": {
+    "file": "Yae-Web.glb",
+    "vertices": 25792,
+    "triangles": 37069,
+    "weapon": 2754,
+    "body": 34315,
+    "primitives": 18,
+    "bytes": 4276040,
+    "maps": 7,
+    "texels": 2106176,
+    "bones": 55,
+    "actions": [
+      "TwoKnocks",
+      "Idle",
+      "Quiet",
+      "Walk",
+      "Run",
+      "Crush",
+      "Sweep",
+      "Rise",
+      "Lift",
+      "Recover",
+      "Carry",
+      "Walk Free",
+      "Run Free"
+    ],
+    "errors": 0,
+    "warnings": 0
+  }
+}

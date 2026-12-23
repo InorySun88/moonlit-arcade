@@ -8,6 +8,7 @@ import {reflection,mirrorParty} from './mirror-actors.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,footwork,formName,choreography,closing,drawLength,gesture} from './strikes.js'
 import {compose,steps} from './kata.js'
+import {foxPace,foxFlight} from './fox-motion.js'
 
 const rest={kind:'idle',span:Infinity}
 const contractId=id=>id?.startsWith('boss_')?id.slice(5):''
@@ -244,13 +245,17 @@ export function cues(events,action,lord,actors,guest){
   if(action.type==='assist')for(const clip of out)clip.ally=true
   return out
 }
-function readyToDefer(node){
+function readyToDefer(node,solo){
   if(node.raycast!==T.Object3D.prototype.raycast){
-    const mesh=T.Mesh.prototype
-    if(node.constructor!==T.Mesh||node.raycast!==mesh.raycast||node.getVertexPosition!==mesh.getVertexPosition||
-      node._computeIntersections!==mesh._computeIntersections||!node.geometry.boundingSphere)return false
+    const mesh=T.Mesh.prototype,skin=solo&&node.constructor===T.SkinnedMesh
+    const proto=skin?T.SkinnedMesh.prototype:mesh
+    // A warmed stock skinned mesh has no raycast side effects. Its sphere belongs
+    // to the mesh, not the geometry. Keep cold, overridden and multi-target paths.
+    if((!skin&&node.constructor!==T.Mesh)||node.raycast!==proto.raycast||node.getVertexPosition!==proto.getVertexPosition||
+      node._computeIntersections!==mesh._computeIntersections||(skin&&node.applyBoneTransform!==proto.applyBoneTransform)||
+      !(skin?node.boundingSphere:node.geometry.boundingSphere))return false
   }
-  for(const child of node.children)if(!readyToDefer(child))return false
+  for(const child of node.children)if(!readyToDefer(child,solo))return false
   return true
 }
 export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide}){
@@ -500,6 +505,11 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       clip.impact*=pace;clip.last*=pace;clip.span*=pace;clip.cadence=.206*pace
       for(const h of clip.hits)h.at*=pace
     }
+    if(clip.kind==='enemy'&&actor?.motion&&actor.stage<2){
+      const pace=foxPace(actor.id,clip.id)
+      clip.impact*=pace;clip.last*=pace;clip.span*=pace;clip.cadence=.206*pace
+      for(const h of clip.hits)h.at*=pace
+    }
     if(actor?.down&&clip.kind==='enemy'){
       actor.down=0;actor.riseAt=clock
     }
@@ -579,7 +589,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     // geometry and nonstandard raycasts must run in the original enemy/mesh order.
     if(defer>=0)for(const e of b.enemies){
       const a=actor(e)
-      if(a&&!readyToDefer(a.root)){defer=-1;break}
+      if(a&&!readyToDefer(a.root,b.enemies.length===1)){defer=-1;break}
     }
     let index=defer,distance=Infinity
     best=1
@@ -695,7 +705,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(motionPose)Object.assign(motionPose,{aim:arc.aim,x:arc.x,y:arc.y,reach:arc.reach})
     const t0=age-firstAt,t1=age-lastAt
     // Alternate the swing on each beat of a flurry, in sync with the hit timestamps.
-    const beat=enemy&&source?.style?min(max(0,t0),max(0,lastAt-firstAt))/(clip.cadence||.206):0
+    const beat=enemy&&(source?.style||source?.motion)?min(max(0,t0),max(0,lastAt-firstAt))/(clip.cadence||.206):0
     const wind=(feet?.wind??(portrait&&isMe?.29*sin(PI*q):0))*(clip.ranged?.19:1)
     const stanceCast=attack&&magic&&/katana_(sheathe|isshin|zanshin)/.test(clip.id)
     const drawCut=strike&&clip.move==='draw'&&clip.family==='katana'
@@ -793,6 +803,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const m=a.frame=a.stage>=2&&!(a===source&&clip.rupture)?
         a.post?.sample(clock,a.stage,source===a?clip:null,age,a.condition==='dying'):null
       if(m)m.sealed=a.sealed
+      const strike=a.motion?.sample(moving?clip:null,age,a.stage,model.position)
       const charging=a.stage===2&&a.sealed
       const brace=charging?(a===source&&k==='warning'?fade(q,.06,.417):1):0
       const stagger=a.down?fade(clock-a.fallAt,0,.41):dropping?fade(q,.02,.57):0
@@ -840,6 +851,16 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       const angle=ally&&a===foe?-.94:Math.atan2(dx,dz)
       a.root.rotation.y=a.lordScale?lerp(.374*angle+.23,angle,rush):angle-.132*intro+(lord?-.087:0)
       if(m)a.root.rotation.y+=m.turn
+      if(strike){
+        a.root.rotation.y=lerp(a.root.rotation.y,angle,strike.aim)+strike.turn
+        a.root.position.y+=strike.jump*a.root.scale.x
+        if(strike.landed&&!clip.landed){
+          clip.landed=true
+          point.copy(a.home);point.y=.05
+          fx.shock(point,a.energy,true);shake=max(shake,.034*drift)
+          audio.effect('sweep')
+        }
+      }
       a.shadow.position.copy(a.root.position);a.shadow.position.y=.009
     }
     // Aim a melee swing at the front leg (or the shell), a projectile at the chest.
@@ -964,10 +985,12 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const pose={family:blade.family,motionPose,ward,wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath,feet:spring||stanceCast||retained||gather?{...feet,spring,pivot}:feet,thrust,ready,hold}
     if(!hero.guest&&!trip.actor)pose.kata={clip:strike?clip:null,age,key:clip,distance:start.distanceTo(landing),crouch:stanceCast&&/isshin/.test(clip.id)}
     if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
+    if(trip.actor)pose.castAction=strike&&clip.source==='player'?{id:clip.artId||clip.id,move:clip.move,progress:q}:null
     hero.combat(clock,pose)
     if(trip.actor?.combat){
       if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)
     }else blade.pose(clock,drive,fall,sheath,pivot,motionPose,contactPoint)
+    trip.actor?.drawCast?.(clock,pose)
     if(clones.size&&clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
     // Follow the head of a descending blow to the floor, after the body hit.
     if(clip.slam&&(blade.end.y<.41||age>clip.slam.at+.117)){
@@ -1004,7 +1027,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(ending==='win')death=1
       const fracture=a===source&&clip.rupture?q:1
       a.pose(clock+(a.key.endsWith('1')?2.62:0),acting?prep:0,acting?lunge:0,struck,death,a.down&&a.kneel,0,acting&&clip.id||'',acting?beat:0,
-        acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame)
+        acting&&a.lordScale&&!a.style?.ranged?model.position:null,a.stage,a.kneel,fracture,a.frame,acting?q:null)
       if(death>.84)a.shadow.visible=false
       if(death>=1)a.root.visible=false
       else if(dying&&q>.524&&!clip.spent){
@@ -1229,12 +1252,14 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       to.copy(contactPoint)
       fx.cast(camera,from,to,(age-.23)/(firstAt-.23),echo.energy,echo.style?.orbit??1,echo.style?.arc)
     }else if(enemy&&source&&clip.hits.some(h=>h.type!=='heal')&&((source.style?.ranged??spell.test(source.id))||source.lordScale&&source.style?.key==='dancer')){
-      if(source.hand)source.hand.getWorldPosition(from)
+      const hand=source.motion?.state.weight?source.motion.state.hand:source.hand
+      if(hand)hand.getWorldPosition(from)
       else{from.copy(source.root.position);from.y+=1.289}
       to.copy(model.position);to.y+=pov?1.246:1.068
       if(pov)to.z-=1.081
       const swirl=source.style?.orbit??(lord?source.id==='lord_0'?1:-1:0)
-      const flight=t0<=0?(age-.233)/(firstAt-.233):t1<0?beat%1:1
+      const launch=source.motion&&source.stage<2?firstAt-foxFlight:.233
+      const flight=t0<=0?(age-launch)/(firstAt-launch):t1<0?beat%1:1
       fx.cast(camera,from,to,flight,source.energy,swirl,source.style?.arc)
     }else fx.cast(camera,from,to,0,0)
     let tracing=0

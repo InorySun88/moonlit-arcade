@@ -21,13 +21,15 @@ function through(j){
   return point(b.cell)
 }
 
-// Use the legal 14/3/3 starter deck for the long walking tests. The full
+// Use a legal deck of plain cuts, dodges and one 一闪 for the long walking tests. The full
 // collection's mixed weapon preset can die at an Avenue guard before we
 // reach the route under test. Keep all guards and their actual stats.
+// Chapter saves have not earned 一闪 yet. They walk with the 14/3/3 starter deck.
 export function beginWalk(j){
   const p=j.begin()
-  const cards=[...Array(14).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat')]
-  assert(j.dispatch({type:'weaponDeck',family:'katana',cards}).ok)
+  const deck=(basics,...rest)=>j.dispatch({type:'weaponDeck',family:'katana',cards:
+    [...Array(basics).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat'),...rest]})
+  if(!deck(13,'katana_isshin').ok)assert(deck(14).ok)
   return p
 }
 
@@ -406,6 +408,12 @@ export function checkWall(newRun,walk){
     assert.equal(m.at(p.x,p.z,p.y),near)
     const detour=wallDirections(m,far).get(near)
     assert(!detour||detour.steps>=7,g.name)
+    if(j.depthReason(0,g.trigger)){
+      // The barracks depths stay shut until lord_5 falls. check-barracks-depth
+      // earns that on foot. Here, simulate the later return.
+      assert.equal(j.enter(point(g.trigger),0).ok,false)
+      for(const ward of w.tideSeals)ward.open=true
+    }
     enter(g.trigger)
     assert(j.interact().cut&&g.open)
     assert.equal(wallDirections(m,far).get(near).steps,1)

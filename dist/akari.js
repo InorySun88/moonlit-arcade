@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {V,PI,sin,cos,fade,lerp,clamp} from './geometry.js'
 import {weaponArms,daggerBeat} from './yinling.js'
+import {characterModel,cardClip,gaitClip} from './character-model.js'
 import {npcMotion} from './npc-motion.js'
 
 export async function loadAkari(hero){
@@ -47,6 +48,7 @@ export function akari(hero,model){
   const mixer=new T.AnimationMixer(model),clip=model.animations[0]
   const flourish=mixer.clipAction(clip).setLoop(T.LoopOnce,1)
   let ready=0,gestureTime=null
+  const skin=characterModel('akari',hero.root,on=>{model.visible=!on})
   function attach(a,held){
     const {blade,hand,hold,bind,seat,sheathed}=a
     const parent=held?hand:hips
@@ -141,6 +143,7 @@ export function akari(hero,model){
   }
   function walk(t,dt,speed){
     if(speed>.02)stopFlourish()
+    skin.visible(true);skin.sample(gestureTime===null?gaitClip(speed):'Butterfly',gestureTime??t)
     ready=clamp(ready+(gestureTime===null?-1:1)*dt*1.25)
     if(gestureTime===null||ready<1)return pose(t)
     // Start and end the authored flourish in the very same drawn guard.
@@ -161,6 +164,8 @@ export function akari(hero,model){
   function combat(t,poseData,blade,point,progress){
     stopFlourish()
     ready=progress
+    const c=poseData.castAction
+    skin.visible(!poseData.eyeView);skin.sample(c?cardClip(c.id,c.move,'akari'):'Idle',t,c?.progress??null)
     for(const mesh of body)mesh.layers[poseData.eyeView?'disable':'enable'](0)
     hero.root.worldToLocal(aim.copy(point))
     pose(t,poseData,ready===1)
@@ -175,9 +180,9 @@ export function akari(hero,model){
     borrow(c){
       Object.assign(c,{family:'daggers',form:0,heavy:false,ranged:false,pierce:false})
     },
-    show(){hero.root.add(model);hero.rig.visible=false;ready=0},
+    show(){hero.root.add(model);skin.visible(true);skin.start();hero.rig.visible=false;ready=0},
     sheathe(){for(const mesh of body)mesh.layers.enable(0)},
-    hide(){stopFlourish();hero.rig.visible=true;model.removeFromParent()},
+    hide(){stopFlourish();skin.stop();hero.rig.visible=true;model.removeFromParent()},
     previewGesture(t,dt){if(gestureTime===null)return false;walk(t,dt,0);return true},
     flourish(){gestureTime??=0}}
 }

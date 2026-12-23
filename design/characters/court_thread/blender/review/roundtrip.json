@@ -1,0 +1,74 @@
+{
+  "portrait": {
+    "file": "Thread.glb",
+    "bones": 88,
+    "tris": 316843,
+    "maps": 7,
+    "tracks": [
+      "phase_3",
+      "phase_2",
+      "phase_1",
+      "thread_burst",
+      "thread_skill",
+      "court_thread_pursuit",
+      "thread_strike",
+      "Display",
+      "Recover",
+      "Run",
+      "Walk",
+      "Invitation",
+      "Idle"
+    ],
+    "actions": [
+      "court_thread_pursuit",
+      "Display",
+      "Idle",
+      "Invitation",
+      "phase_1",
+      "phase_2",
+      "phase_3",
+      "Recover",
+      "Run",
+      "thread_burst",
+      "thread_skill",
+      "thread_strike",
+      "Walk"
+    ]
+  },
+  "field": {
+    "file": "Thread-Field.glb",
+    "bones": 88,
+    "tris": 134855,
+    "maps": 7,
+    "tracks": [
+      "phase_3",
+      "phase_2",
+      "phase_1",
+      "thread_burst",
+      "thread_skill",
+      "court_thread_pursuit",
+      "thread_strike",
+      "Display",
+      "Recover",
+      "Run",
+      "Walk",
+      "Invitation",
+      "Idle"
+    ],
+    "actions": [
+      "court_thread_pursuit",
+      "Display",
+      "Idle",
+      "Invitation",
+      "phase_1",
+      "phase_2",
+      "phase_3",
+      "Recover",
+      "Run",
+      "thread_burst",
+      "thread_skill",
+      "thread_strike",
+      "Walk"
+    ]
+  }
+}

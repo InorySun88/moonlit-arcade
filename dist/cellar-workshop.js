@@ -265,23 +265,38 @@ export function workshop({kit,m,cube,proxies}){
 
   function make(name,build){
     if(cache.has(name))return cache.get(name)
-    const position=[],normal=[],enamel=[],index=[],distant=[]
+    const index=[],distant=[]
+    // Grow only construction scratch. Three copies the used prefix into tight, model-owned attributes.
+    let position=new Float32Array(0),normal=new Int8Array(0),enamel=new Uint8Array(0),culled=new Uint8Array(0),count=0
+    function grow(data,n){
+      const v=new data.constructor(n);v.set(data);return v
+    }
     function part(g,x,y,z,w,h,d,c,surface=0,rz=0,rx=0,ry=0){
       matrix.compose(point.set(x,y,z),quat.setFromEuler(angles.set(rx,ry,rz)),scale.set(w,h,d))
       normalMatrix.getNormalMatrix(matrix)
-      const p=g.attributes.position,n=g.attributes.normal,first=position.length/3
+      const p=g.attributes.position,n=g.attributes.normal,first=count
       // Box and tile UVs have exactly four corners. Store their two bits
       // above the finish index rather than keeping a UV buffer per mesh.
       const uv=g===cube||g===tile?g.attributes.uv:null
       const {vertices,indices}=source(g)
+      const end=count+vertices.length
+      if(position.length<end*3){
+        const n=Math.max(128,end,2*position.length/3)
+        position=grow(position,n*3);normal=grow(normal,n*3);enamel=grow(enamel,n*4)
+      }
+      if(culled.length<vertices.length)culled=new Uint8Array(vertices.length)
       for(const j of vertices){
         point.fromBufferAttribute(p,j).applyMatrix4(matrix)
-        position.push(point.x,point.y,point.z)
+        const k=count*3
+        position[k]=point.x;position[k+1]=point.y;position[k+2]=point.z
         point.fromBufferAttribute(n,j).applyNormalMatrix(normalMatrix)
-        normal.push(point.x,point.y,point.z)
+        normal[k]=Math.round(point.x*127);normal[k+1]=Math.round(point.y*127);normal[k+2]=Math.round(point.z*127)
+        // Distant reliefs test the transformed normal BEFORE int8 rounding. This table is only for this part.
+        culled[count-first]=+(point.z<.01)
         const paint=uv?80+16*uv.getX(j)+32*uv.getY(j)+surface:
           g===tongue?16+Math.round(p.getY(j)*56):surface
-        enamel.push(c>>16,(c>>8)&255,c&255,paint)
+        const k4=count++*4
+        enamel[k4]=c>>16;enamel[k4+1]=(c>>8)&255;enamel[k4+2]=c&255;enamel[k4+3]=paint
       }
       const start=index.length
       for(const j of indices)index.push(first+j)
@@ -293,7 +308,7 @@ export function workshop({kit,m,cube,proxies}){
       if(surface!==fire&&surface!==light&&Math.max((b.x-a.x)*w,(b.y-a.y)*h,(b.z-a.z)*d)<.25)return
       const flat=(b.z-a.z)*d<.16&&rx===0&&ry===0
       for(let i=start;i<index.length;i+=3){
-        if(flat&&normal[3*index[i]+2]<.01)continue
+        if(flat&&culled[index[i]-first])continue
         distant.push(index[i],index[i+1],index[i+2])
       }
     }
@@ -320,9 +335,9 @@ export function workshop({kit,m,cube,proxies}){
     }
     build({part,tongue,box,sphere,pin,disc,rim,bar,bend,flask,candle,drop,lathe,cube,tile,rod,hoop,ball,egg,cone,kit})
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(position,3))
-    g.setAttribute('normal',new T.Int8BufferAttribute(normal.map(n=>Math.round(n*127)),3,true))
-    g.setAttribute('enamel',new T.Uint8BufferAttribute(enamel,4,true))
+    g.setAttribute('position',new T.Float32BufferAttribute(position.subarray(0,count*3),3))
+    g.setAttribute('normal',new T.Int8BufferAttribute(normal.subarray(0,count*3),3,true))
+    g.setAttribute('enamel',new T.Uint8BufferAttribute(enamel.subarray(0,count*4),4,true))
     g.setIndex(index)
     g.name='Cellar / '+name
     if(distant.length&&index.length-distant.length>3*96){

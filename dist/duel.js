@@ -245,13 +245,17 @@ export function cues(events,action,lord,actors,guest){
   if(action.type==='assist')for(const clip of out)clip.ally=true
   return out
 }
-function readyToDefer(node){
+function readyToDefer(node,solo){
   if(node.raycast!==T.Object3D.prototype.raycast){
-    const mesh=T.Mesh.prototype
-    if(node.constructor!==T.Mesh||node.raycast!==mesh.raycast||node.getVertexPosition!==mesh.getVertexPosition||
-      node._computeIntersections!==mesh._computeIntersections||!node.geometry.boundingSphere)return false
+    const mesh=T.Mesh.prototype,skin=solo&&node.constructor===T.SkinnedMesh
+    const proto=skin?T.SkinnedMesh.prototype:mesh
+    // A warmed stock skinned mesh has no raycast side effects. Its sphere belongs
+    // to the mesh, not the geometry. Keep cold, overridden and multi-target paths.
+    if((!skin&&node.constructor!==T.Mesh)||node.raycast!==proto.raycast||node.getVertexPosition!==proto.getVertexPosition||
+      node._computeIntersections!==mesh._computeIntersections||(skin&&node.applyBoneTransform!==proto.applyBoneTransform)||
+      !(skin?node.boundingSphere:node.geometry.boundingSphere))return false
   }
-  for(const child of node.children)if(!readyToDefer(child))return false
+  for(const child of node.children)if(!readyToDefer(child,solo))return false
   return true
 }
 export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide}){
@@ -585,7 +589,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     // geometry and nonstandard raycasts must run in the original enemy/mesh order.
     if(defer>=0)for(const e of b.enemies){
       const a=actor(e)
-      if(a&&!readyToDefer(a.root)){defer=-1;break}
+      if(a&&!readyToDefer(a.root,b.enemies.length===1)){defer=-1;break}
     }
     let index=defer,distance=Infinity
     best=1

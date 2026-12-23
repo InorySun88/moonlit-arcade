@@ -303,7 +303,7 @@ function rotation(x,y,z){return rot.setFromEuler(euler.set(x,y,z,'YXZ'))}
 export function fanDance(c){
   const {arms,breast,neck,torso,eyes,expression,animations,front,hair}=c
   const [right,left]=arms
-  const fan=foldingFan(c,right.palm)
+  const fan=c.fan=foldingFan(c,right.palm)
   const spark=c.joint(left.palm,-.093,-.087,.018)
   const heart=t=>{
     const a=t*tau
@@ -352,12 +352,15 @@ export function fanDance(c){
     basis.copy(torso.quaternion).multiply(breast.quaternion)
     for(const {arm,tie,s} of arms){
       tie.quaternion.copy(basis).multiply(arm.quaternion).invert()
-        .multiply(rotation(.032+.12*sin(1.9*t+s)+.26*a,-s*.136,s*(.091+.128*cos(1.72*t)+.21*p)))
+        .multiply(rotation(.032+.12*sin(1.9*t+s)+.26*a,-s*.136,s*(.091+.128*cos(1.72*t)+.21*p)-.7*(c.motion?.state.weight||0)*c.motion.state.drag))
       tie.scale.y=1-(c.peony?.68:.37)*low
     }
     fan.quaternion.copy(basis).multiply(right.arm.quaternion).multiply(right.elbow.quaternion)
       .multiply(right.palm.quaternion).invert().multiply(rotation(lerp(pitch,.81,low),
         -.04+.141*sin(t*1.37)-.336*p,lerp((c.peony?1.793:.48)+.118*cos(t*2)-.643*veil+.746*p-1.01*a,.92,low)))
+    c.motion?.hold(basis,right)
+    const attack=c.motion?.state
+    if(attack?.weight)beckon=lerp(beckon,attack.kiss?1:0,attack.weight)
     spark.visible=!stage&&beckon>.05
     if(spark.visible){
       spark.scale.setScalar(beckon*(.95+.05*sin(11*t)))
@@ -423,7 +426,9 @@ export function foxFur(c,sweep,satin,full){
         -s*(.254+.053*cos(t*1.75+s)+.166*p+.266*d+twitch),'YXZ')
     })
   }
-  const n=full?4:2
+  const n=full?4:2,tails=c.tails=[]
+  const glow=new T.MeshBasicMaterial({color:c.peony?0xff3f9d:0xff4a2e,transparent:true,opacity:.55,blending:T.AdditiveBlending,depthWrite:false})
+  glow.color.multiplyScalar(2.2)
   for(let i=-n;i<=n;i++){
     const f=i/n,k=abs(f),theta=f*(c.peony?1.84:1.61)
     const tail=joint(torso,.055*f,.822,-.24)
@@ -448,6 +453,15 @@ export function foxFur(c,sweep,satin,full){
     }
     add(tail,fur,sweep(spine(-1),23,63,.881))
     for(let j=0;j<11;j++)add(tail,fur,sweep(spine(j),7,36,.836))
+    if(full){
+      // Fox fire at the tip, lit only while she gathers a spell.
+      const [x,y,z]=spine(-1)[16],flame=joint(tail,x,y,z)
+      flame.visible=false
+      flame.userData.rest=flame.position.clone()
+      horn(flame,glow,[0,-.045,0,.012],[0,0,0,.05],[.012,.075,0,.031],[-.012,.19,0,.001])
+      horn(flame,c.core,[0,-.034,0,.008],[0,-.002,0,.033],[.007,.053,0,.02],[-.004,.125,0,.001])
+      tails.push({tail,f,flame,phase:i*2.1})
+    }
     animations.push((t,p,a,h,d,move,beat,aim,low)=>{
       const wave=c.peony?1.714*t-.81*i:t*1.44+.933*i
       tail.position.y=.82+.51*low+.017*sin(wave)

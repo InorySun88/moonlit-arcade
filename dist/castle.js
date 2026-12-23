@@ -809,7 +809,15 @@ export function buildCastle(scene,layout,kit,lights){
   }
   const last=V(999,999,999),lastDirection=V(),direction=V()
   let lens=0,lastPlane=0,lastWet
-  if(avenue)for(const cell of sectors)cell.ball=cell.bounds.getBoundingSphere(new T.Sphere())
+  if(avenue){
+    // Only the outer wall, avenue and chapel cutaways below read sector boxes
+    // after construction. Other surveyed layouts cull by the derived sphere.
+    const keepCutawayBounds=region<=1||!!layout.chapel
+    for(const cell of sectors){
+      cell.ball=cell.bounds.getBoundingSphere(new T.Sphere())
+      if(!keepCutawayBounds)cell.bounds=null
+    }
+  }
   // A section fully inside the chapel masonry, including its underground
   // footing. Only drop a batch if both projections fit behind that section.
   function behindChapel({min:lo,max:hi},eye,plane){

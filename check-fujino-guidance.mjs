@@ -1,5 +1,6 @@
 // node check-fujino-guidance.mjs [--browser]
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {buildMap} from './dist/area.js'
 import {crossed,fujinoPost,wallDirections,wallTarget,wallGuide,knowsJuzo} from './dist/outer-wall-plan.js'
@@ -8,8 +9,14 @@ import {beginWalk} from './check-wall.mjs'
 import {altarPages,altarPageIndex} from './dist/altar-story.js'
 import {Group,PerspectiveCamera,Vector3} from './dist/vendor/three.js'
 import {juzo} from './dist/juzo.js'
-import {fieldPostMeeting} from './dist/field-post-story.js'
-const introCount=fieldPostMeeting.length
+import {fieldPostMeeting,returnToPost,volleyCaption} from './dist/field-post-story.js'
+const introCount=fieldPostMeeting.length,returnCount=17
+const manuscriptHash=lines=>createHash('sha256').update(lines.map(r=>r.voice+'：'+r.line).join('\n')).digest('hex')
+// Pinned to the saved Chinese manuscripts, not to the runtime arrays under test.
+const gateHash='4d48a66b90a6720021cdbb194218f86b56dc21866d4ea7db5e1ae9f46d8e74e4',
+  returnHash='57169c366bf5b583b359508e026ca5e869107c11d609796bc34e6e3c20632844',
+  afterHash='f7a05e2b2df2372bfa242b12e7d0dc71dc9ebc8201e163364362e989862d03ff'
+assert.equal(returnToPost.length,returnCount)
 
 const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
@@ -30,13 +37,18 @@ function readPost(j,kind,t=zh){
   }
   const dialog={dataset:{},open:false,querySelector:element,showModal(){this.open=true},close(){this.open=false},
     toggleAttribute(k,on){if(on)fields.set(k,true);else fields.delete(k)}}
-  const ends=[]
-  const show=awakening(dialog,{trip:j,txt:t,release(){},endBarracks:s=>{ends.push(s);if(s==='gate')assert(j.finishBarracks('gate'))}})
+  const ends=[],sounds=[]
+  const show=awakening(dialog,{trip:j,txt:t,release(){},effect:cue=>sounds.push(cue),endBarracks:s=>{
+    ends.push(s)
+    if(s==='breach')assert(j.finishBarracks('volley'))
+    if(s==='gate'||s==='after')assert(j.finishBarracks(s))
+  }})
   show.barracks(kind)
   const lines=[],atGate=j.state.roomExploration.gateTalk,met=!!j.state.worldState.flags.met_juzo_with_fujino
   while(dialog.open){
     const line=element('.storyText p').textContent,voice=element('.who strong').textContent
-    assert(line&&voice&&!/系统行动|上下打量|stage direction/.test(line))
+    assert(line&&voice&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
+    if(kind==='gate'&&dialog.dataset.speaker==='akari')assert.equal(element('.gateGuest').src,'./art/awakening/akari.webp')
     if(kind!=='gate'){
       const art={重藏:'juzo',Juzo:'juzo',藤乃:'guide',Fujino:'guide',银绫:'yinling',Yinling:'yinling'}[voice]
       assert(art,'unknown post speaker '+voice)
@@ -51,9 +63,20 @@ function readPost(j,kind,t=zh){
     }
     assert.equal(j.state.roomExploration.gateTalk,atGate,'text cannot operate the gate early')
     if(!met&&(kind==='listen'||kind==='breach'&&lines.length<introCount))assert(!j.state.worldState.flags.met_juzo_with_fujino,'finish only on final advance')
-    lines.push({line,voice,scan});assert(lines.length<=introCount+3);element('.advance').onclick()
+    const sigh=fields.has('data-gate-sigh')
+    // Back/Next must restore the same reaction and portrait, without replaying the sound.
+    if(kind==='gate'&&(sigh||dialog.dataset.speaker==='akari'||sounds.length===1&&lines.length===5)){
+      const speaker=dialog.dataset.speaker
+      element('.prev').onclick();element('.advance').onclick()
+      assert.equal(dialog.dataset.speaker,speaker);assert.equal(element('.storyText p').textContent,line)
+      assert.equal(fields.has('data-gate-sigh'),sigh)
+    }
+    lines.push({line,voice,scan,sigh});assert(lines.length<=introCount+returnCount);element('.advance').onclick()
   }
-  assert.deepEqual(ends,[kind]);return lines
+  assert.deepEqual(ends,[kind])
+  if(kind==='gate')assert.deepEqual(sounds,lines.some(r=>r.sigh)?['gatePursuit','gateSigh']:['gatePursuit'])
+  else assert.deepEqual(sounds,[])
+  return lines
 }
 
 function approachWinePostern(j,snapshot){
@@ -116,12 +139,18 @@ function approachWinePostern(j,snapshot){
   }
   reach(w.winch.trigger);assert(j.interact().cut&&w.winch.open)
   reach(w.outer.back);assert(j.clearedBoss(map.zones.get(5).bossTile))
+  j.save(p,0);snapshot('gate')
   assert.equal(j.interact().talk,'gate');const gate=readPost(j,'gate')
+  assert.deepEqual(gate.slice(5,8).map(r=>r.voice),['不明身份','不明身份','不明身份'])
+  assert.match(gate[7].line,/宗介/);assert.notEqual(j.barracksTalk,'gate','completed gate cannot repeat')
   if(gateFirst){
-    assert.equal(gate.length,1);assert(!s.worldState.flags.met_juzo_with_fujino)
+    assert.equal(gate.length,8);assert(!s.worldState.flags.met_juzo_with_fujino)
+    assert(!gate.some(r=>/岩城|刚才遇到|小凝/.test(r.line)))
     assert.match(fujinoAdvice(zh,j)[1],/旧军邮站/);assert.doesNotMatch(fujinoAdvice(zh,j)[1],/重藏|刚才/)
   }else{
-    assert.equal(gate.length,6);assert(gate.some(r=>r.line.includes('踩我剑上'))&&gate.at(-1).line.includes('刚才遇到'))
+    assert.equal(gate.length,17);assert.equal(manuscriptHash(gate.slice(1)),gateHash)
+    assert.equal(gate.filter(r=>r.sigh).length,1);assert.match(gate.find(r=>r.sigh).line,/岩城前辈/)
+    assert.deepEqual(gate.filter(r=>r.voice==='朱里').map(r=>r.line),['哦哦哦！真不愧是小凝！'])
   }
   const signAt=(id,t)=>wallGuide(w,id,false,s.roomExploration.gateTalk,t,knowsJuzo(s))
   for(const id of [5,637])for(const lang of [en,zh]){
@@ -134,16 +163,24 @@ function approachWinePostern(j,snapshot){
   assert.equal(j.prompt(),gateFirst?'与墙边的人交谈':'告诉重藏城门的事')
   if(gateFirst){j.save(p,0);snapshot()}
   assert.equal(j.interact().talk,'breach');const breach=readPost(j,'breach')
-  if(gateFirst){assert.equal(breach.length,introCount+3);checkIntro(breach.slice(0,introCount))}else assert.equal(breach.length,3)
+  if(gateFirst){assert.equal(breach.length,introCount+returnCount);checkIntro(breach.slice(0,introCount))}else assert.equal(breach.length,returnCount)
+  assert.equal(manuscriptHash(breach.slice(-returnCount)),returnHash)
   assert.match(breach.at(-1).line,/弩炮/);assert(!w.breach.open)
+  assert.equal(j.barracksTalk,'volley');snapshot('beforeImpact')
   const cues=[],shot=juzo(new Group(),w.breach).volley(j,cue=>cues.push(cue),true)
+  const subtitles=[]
+  assert.equal(volleyCaption({offscreen:false,t:3},false,zh),'','visible rig needs no fallback caption')
   for(let tick=1;tick<=661;tick++){
-    const ended=shot(.01)
+    const ended=shot(.01),subtitle=volleyCaption(shot,w.breach.open,zh)
+    if(subtitles.at(-1)!==subtitle)subtitles.push(subtitle)
     if(tick===431)assert(!w.breach.open,'the wall is solid before impact')
-    if(tick===434)assert(w.breach.open,'impact opened the wall')
+    if(tick===434){assert(w.breach.open,'impact opened the wall');assert.equal(j.barracksTalk,'after');snapshot('afterImpact')}
     if(tick===661)assert(ended,'the cutscene ended before the walk continues')
   }
   assert.deepEqual(cues,['release','critical'])
+  assert.deepEqual(subtitles,['重藏拉紧弩弦','重藏瞄准墙缝','弩炮发射！','北墙崩塌'])
+  assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
+  assert(!j.barracksTalk&&!j.finishBarracks('breach'),'no second shot on revisiting or double-clicking')
   reach(w.breach.edge.other);reach(w.jump.to);reach(w.postern.trigger)
 }
 // The from-scratch production wall map includes room 641 on the far side
@@ -179,7 +216,12 @@ function checkRoute(mode){
   j.begin()
   // A pristine chapel Continue also exercises the other NPC location in the browser.
   const chapel=saved.get(key)
-  let atPost;approachWinePostern(j,()=>{atPost=saved.get(key)})
+  let atPost,atGate,beforeImpact,afterImpact;approachWinePostern(j,kind=>{
+    if(kind==='beforeImpact')beforeImpact=saved.get(key)
+    else if(kind==='afterImpact')afterImpact=saved.get(key)
+    else if(kind==='gate')atGate=saved.get(key)
+    else atPost=saved.get(key)
+  })
   if(mode==='challenge'){
     assert(!j.interact().ok&&!w.postern.open&&!j.passage())
     assert.match(j.travelReason(1,point(entry.cell)),/绯月/)
@@ -226,7 +268,7 @@ function checkRoute(mode){
   // Advice after the Rider's defeat still points to the chapel, not back to the boss.
   sign({...j,state:{...s,bosses:{...s.bosses,'1:44':true}}},/礼拜堂/,/Chapel Doors/i)
   assert.equal(saved.get(key),before)
-  return {mode,key,gate:raw,chapel,atPost}
+  return {mode,key,gate:raw,chapel,atPost,atGate,beforeImpact,afterImpact}
 }
 function continuePost({mode,key,atPost}){
   // A real Continue at the post: before the introduction, the late route
@@ -240,12 +282,29 @@ function continuePost({mode,key,atPost}){
   const rows=readPost(j,scene,en)
   if(met){assert.equal(rows.length,1);assert.match(rows[0].line,/winch/i)}
   else{
-    assert.equal(rows.length,introCount+3);assert.match(rows[1].line,/Sosuke/);assert.match(rows[30].line,/My name is Yinling/);assert.match(rows[introCount-1].line,/finding him/)
-    assert(knowsJuzo(s));assert.equal(readPost(j,'breach',en).length,3)
+    assert.equal(rows.length,introCount+returnCount);assert.match(rows[1].line,/Sosuke/);assert.match(rows[30].line,/My name is Yinling/);assert.match(rows[introCount-1].line,/finding him/)
+    assert(knowsJuzo(s));assert.equal(j.barracksTalk,'volley');assert.deepEqual(readPost(j,'volley',en),[])
   }
   assert(!w.breach.open);j.suspend()
 }
 const cases=['all-cards','challenge'].map(checkRoute)
 cases.forEach(continuePost)
+for(const {mode,key,beforeImpact,afterImpact} of cases)for(const [raw,stage] of [[beforeImpact,'volley'],[afterImpact,'after']]){
+  const saved=new Map([[key,raw]]),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
+  const resume=()=>{const j=createJourney(world,buildMap(layout),storage,221,mode);assert(j.saved);const p=j.begin();assert(j.enter(p,0).ok);return j}
+  const j=resume(),w=j.map.curtain;assert.equal(j.interact().talk,stage);assert.equal(w.breach.open,stage==='after')
+  if(stage==='volley'){
+    assert.deepEqual(readPost(j,'volley'),[],'Continue skips the completed 17 lines')
+    const sounds=[],shot=juzo(new Group(),w.breach).volley(j,v=>sounds.push(v),true)
+    for(let i=0;i<431;i++)shot(.01)
+    assert(!w.breach.open)
+    for(let i=431;i<662;i++)shot(.01)
+    assert.deepEqual(sounds,['release','critical']);assert(w.breach.open)
+  }
+  assert.equal(j.barracksTalk,'after');assert(!j.finishBarracks('breach'),'cannot fire twice after impact')
+  assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
+  j.suspend();const done=resume();assert(done.map.curtain.breach.open);assert.equal(done.barracksTalk,undefined,'no repeated aftermath on Continue')
+  done.suspend()
+}
 console.log('Fujino: both modes, paired wine postern, south to the Rider, reachable front gate, Continue and chapter lock passed.')
-if(process.argv.includes('--browser')||process.argv.includes('--post-browser'))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases)
+if(['--browser','--post-browser','--gate-browser','--post-resume'].some(flag=>process.argv.includes(flag)))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases)

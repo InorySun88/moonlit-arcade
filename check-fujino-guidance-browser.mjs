@@ -11,7 +11,7 @@ import {fileURLToPath} from 'node:url'
 // This save was earned by walking a new game, then taking the gate-first
 // route back to the post. No teleport or injected campaign flag is needed.
 async function checkPostPortraits(browser,url,{mode,key,atPost}){
-  const {fieldPostMeeting}=await import('./dist/field-post-story.js')
+  const {fieldPostMeeting,returnToPost}=await import('./dist/field-post-story.js')
   const ctx=await browser.newContext({viewport:{width:1024,height:460},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
   try{
     const p=await ctx.newPage(),errors=[]
@@ -34,8 +34,84 @@ async function checkPostPortraits(browser,url,{mode,key,atPost}){
       if(i===2){await story.locator('.prev').click();await check(1);await story.locator('.advance').click();await check(2)}
       await story.locator('.advance').click()
     }
-    assert.match(await story.locator('.storyText p').textContent(),/外城门/)
+    for(const [voice,zh] of returnToPost){
+      assert.equal(await story.getAttribute('data-speaker'),voice)
+      assert.equal(await story.locator('.storyText p').textContent(),zh)
+      const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
+      assert(src.endsWith('/'+({juzo:'juzo',fujino:'guide',yinling:'yinling'}[voice])+'.webp'))
+      await story.locator('.advance').click()
+    }
+    assert.equal(await story.count(),0,'the ballista follows the last spoken line')
     assert.deepEqual(errors,[]);console.log('Field Post: illustrated speakers, stage cue, Back and gate-first handoff passed.')
+  }finally{await ctx.close()}
+}
+// Both saves came from the same actual new-game journey, either after the final
+// line but before the shot, or after impact but before closing the aftermath.
+async function checkPostContinue(browser,url,{mode,key,beforeImpact,afterImpact}){
+  const ctx=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+  try{
+    const p=await ctx.newPage(),errors=[]
+    p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+    for(const [raw,stage] of [[beforeImpact,'volley'],[afterImpact,'after']]){
+      await p.goto(url+'/moon.svg');await p.evaluate(([key,raw])=>localStorage.setItem(key,raw),[key,raw])
+      await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+      await p.waitForSelector('body.ready',{timeout:150000})
+      // Use the game's normal Performance setting for the software-GPU smoke.
+      // The animation still advances on real rendered frames, not a test clock.
+      await p.locator('#quality').evaluate(select=>{select.value='0';select.dispatchEvent(new Event('input'))})
+      await p.locator('#play').click()
+      if(stage==='volley'){
+        await p.waitForSelector('body.riding')
+        assert.equal(await p.locator('#awakening[open]').count(),0,'17 spoken lines stay completed')
+      }
+      const story=p.locator('#awakening[open][data-shot=post]')
+      await story.waitFor({timeout:300000})
+      assert.equal(await story.locator('.storyText p').textContent(),'……你倒是先说一声啊！')
+      assert.equal(await story.locator('.who strong').textContent(),'藤乃')
+      assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state.roomExploration.fieldPostPhase,key),'after')
+      await story.locator('.advance').click()
+      assert.equal(await story.locator('.who strong').textContent(),'重藏')
+      assert.match(await story.locator('.storyText p').textContent(),/脚底下当心/)
+      await story.locator('.advance').click()
+      assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state.roomExploration.fieldPostPhase,key),undefined)
+      assert.equal(await story.count(),0)
+    }
+    assert.deepEqual(errors,[]);console.log('Field Post: title Continue before/after impact resumes automatically without repeating the dialogue or breach.')
+  }finally{await ctx.close()}
+}
+// Enter through the actual title Continue with a save earned on the walking route.
+async function checkGateScene(browser,url,{mode,key,atGate}){
+  const ctx=await browser.newContext({viewport:{width:1024,height:460},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+  try{
+    const p=await ctx.newPage(),errors=[]
+    p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+    await p.goto(url+'/moon.svg');await p.evaluate(([key,raw])=>localStorage.setItem(key,raw),[key,atGate])
+    await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+    await p.waitForSelector('body.ready',{timeout:150000});await p.locator('#play').click()
+    await p.locator('#journey [data-act=interact]').first().click()
+    const story=p.locator('#awakening[open][data-shot=gate]'),guest=story.locator('.gateGuest')
+    await story.waitFor();assert.equal(await guest.getAttribute('src'),null,'no guest fetch before her line')
+    const speakers=[],cues=[]
+    while(await story.count()){
+      const who=await story.getAttribute('data-speaker')
+      speakers.push(who)
+      if(who==='unknown'){
+        await p.waitForFunction(()=>getComputedStyle(document.querySelector('.storyArt .fujino')).opacity==='0')
+        assert.equal(await story.locator('.who strong').textContent(),'不明身份')
+      }
+      if(await story.evaluate(e=>e.hasAttribute('data-gate-sigh')))cues.push(who)
+      if(who==='akari'){
+        await guest.waitFor({state:'visible'})
+        assert(await guest.evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/akari.webp')&&e.naturalWidth>=400}))
+        assert.equal(await story.locator('.who strong').textContent(),'朱里')
+        await story.locator('.prev').click();assert(!await guest.isVisible());await story.locator('.advance').click();assert(await guest.isVisible())
+      }
+      assert(speakers.length<=17)
+      await story.locator('.advance').click()
+    }
+    assert.equal(speakers.length,mode==='challenge'?8:17);assert.equal(speakers.filter(id=>id==='unknown').length,3)
+    assert.equal(speakers.includes('akari'),mode!=='challenge');assert.deepEqual(cues,mode==='challenge'?[]:['fujino'])
+    assert.deepEqual(errors,[])
   }finally{await ctx.close()}
 }
 export async function checkBrowser(cases){
@@ -53,6 +129,13 @@ export async function checkBrowser(cases){
   try{
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,
       args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle='+(process.platform==='darwin'?'metal':'swiftshader'),'--disable-dev-shm-usage']})
+    if(process.argv.includes('--gate-browser')){
+      for(const c of cases)await checkGateScene(browser,url,c)
+      return
+    }
+    if(process.argv.includes('--post-resume')){
+      await checkPostContinue(browser,url,cases.find(c=>c.mode==='challenge'));return
+    }
     if(process.argv.includes('--post-browser')){
       await checkPostPortraits(browser,url,cases.find(c=>c.mode==='challenge'));return
     }

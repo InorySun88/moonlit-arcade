@@ -15,7 +15,8 @@
     "chapter:checks": "npm run wall:checks && node check-chapter-baseline.mjs && node check-campaign-modes.mjs && node check-fujino-guidance.mjs && node check-chapter-loot.mjs",
     "chapter:balance": "node check-chapter-balance.mjs",
     "models:checks": "node check-character-tiers.mjs",
-    "models:browser": "node check-character-tier-browser.mjs"
+    "models:browser": "node check-character-tier-browser.mjs",
+    "combos:rates": "node check-combos.mjs --rates"
   },
   "devDependencies": {
     "sculta-3d": "0.4.7"

@@ -116,6 +116,14 @@ else{
     assert.deepEqual(Object.keys(spirit),['catalog','first','loot','receipt','cache'])
     Object.assign(expected,spirit)
   }
+  // The released Oboro/Lotus Book changes the catalogue and first fight's
+  // frozen cards, reward/intent RNG, and subsequent saves. Keep the starting
+  // profile, inventory and all 52 encounter formations pinned to their prior fixture.
+  if(G.book&&slot==='eclipse.moonlit.rpg.v6'){
+    const book=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-katana-book-v6.json',import.meta.url),'utf8'))
+    assert.deepEqual(Object.keys(book),['catalog','first','loot','receipt','cache','boss'])
+    Object.assign(expected,book)
+  }
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

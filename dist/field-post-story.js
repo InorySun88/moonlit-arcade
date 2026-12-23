@@ -30,7 +30,13 @@ export const fieldPostMeeting=[
   ["fujino","总不能放着不管吧。我就把她抱来地下室了","Couldn’t just leave her there. I carried her down to the cellar."],
   ["fujino","她好像叫……叫……","I think she said her name was… was…"],
   ["fujino","……你叫啥来着？","…What was your name again?"],
-  ["yinling","银绫。……我叫银绫。","Yinling. …My name is Yinling."]
+  ["yinling","银绫。……我叫银绫。","Yinling. …My name is Yinling."],
+  ["juzo","银绫……嗯……","Yinling… Hmm…"],
+  ["juzo","这名字……","That name…"],
+  ["juzo","嗯……","Hmm…"],
+  ["juzo","没听过。","Never heard it."],
+  ["juzo","好了好了，该干啥干啥去！","All right, all right. Off with you, both of you!"],
+  ["juzo","别妨碍我找人！","Let me get on with finding him!"]
 ]
 
 export const shutGate=[

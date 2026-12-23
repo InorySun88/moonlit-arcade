@@ -1,5 +1,6 @@
 // Optional real game + Chromium test: CHROMIUM_PATH=/path/to/chromium
 // node check-fujino-guidance.mjs --browser (requires Playwright)
+// --post-browser checks the actual Field Post's mounted speaker artwork.
 import assert from 'node:assert/strict'
 import {createReadStream} from 'node:fs'
 import {createServer} from 'node:http'
@@ -7,6 +8,36 @@ import {createRequire} from 'node:module'
 import {resolve,extname,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
+// This save was earned by walking a new game, then taking the gate-first
+// route back to the post. No teleport or injected campaign flag is needed.
+async function checkPostPortraits(browser,url,{mode,key,atPost}){
+  const {fieldPostMeeting}=await import('./dist/field-post-story.js')
+  const ctx=await browser.newContext({viewport:{width:1024,height:460},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+  try{
+    const p=await ctx.newPage(),errors=[]
+    p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+    await p.goto(url+'/moon.svg');await p.evaluate(([key,raw])=>localStorage.setItem(key,raw),[key,atPost])
+    await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+    await p.waitForSelector('body.ready',{timeout:150000});await p.locator('#play').click()
+    await p.locator('#journey [data-act=interact]').first().click()
+    const story=p.locator('#awakening[open][data-shot=post]'),art=story.locator('.postSpeaker')
+    async function check(index){
+      const [voice,zh,,cue]=fieldPostMeeting[index]
+      assert.equal(await story.getAttribute('data-speaker'),voice)
+      assert.equal(await story.locator('.storyText p').textContent(),zh)
+      assert.equal(await story.evaluate(e=>e.hasAttribute('data-post-scan')),cue==='appraise')
+      await art.waitFor({state:'visible'});const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
+      assert(src.endsWith('/'+({juzo:'juzo',fujino:'guide',yinling:'yinling'}[voice])+'.webp'))
+    }
+    for(let i=0;i<fieldPostMeeting.length;i++){
+      await check(i)
+      if(i===2){await story.locator('.prev').click();await check(1);await story.locator('.advance').click();await check(2)}
+      await story.locator('.advance').click()
+    }
+    assert.match(await story.locator('.storyText p').textContent(),/外城门/)
+    assert.deepEqual(errors,[]);console.log('Field Post: illustrated speakers, stage cue, Back and gate-first handoff passed.')
+  }finally{await ctx.close()}
+}
 export async function checkBrowser(cases){
   const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('./dist',import.meta.url))
   const mime={'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'}
@@ -22,6 +53,9 @@ export async function checkBrowser(cases){
   try{
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,
       args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle='+(process.platform==='darwin'?'metal':'swiftshader'),'--disable-dev-shm-usage']})
+    if(process.argv.includes('--post-browser')){
+      await checkPostPortraits(browser,url,cases.find(c=>c.mode==='challenge'));return
+    }
     for(const [i,{mode,key,gate,chapel}] of cases.entries()){
       const ctx=await browser.newContext({viewport:{width:844,height:450},deviceScaleFactor:.5,reducedMotion:'reduce'})
       try{

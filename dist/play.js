@@ -72,7 +72,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
   const tip=$('tipLine').textContent
   const open=createSatchel(trip,fieldUI,train)
   let training=null
-  const chooser=$('practiceCharacters'),choice=latestChoice(roster.load)
+  const chooser=$('practiceCharacters'),choice=latestChoice(roster.load,roster.discard)
   const rosterTrigger='button[data-act="roster"]'
   let chooserSession
   const focusRoster=()=>hud.querySelector(rosterTrigger)?.focus({preventScroll:true})
@@ -105,7 +105,7 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     if(!session||!chooser.open||!Object.hasOwn(trainees,id))return
     $('rosterStatus').textContent='正在准备'+trainees[id].name+'…'
     choice.select(id,fighter=>{
-      if(training!==session||!chooser.open)return
+      if(training!==session||!chooser.open)return false
       // Prepare fully before touching the current opponent, camera, or actor.
       const next=practiceRound(campaign.state,session,fighter,trip)
       end(true)

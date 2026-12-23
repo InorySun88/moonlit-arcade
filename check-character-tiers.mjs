@@ -6,7 +6,7 @@ import * as T from './dist/vendor/three.js'
 import {characterAssets,shippedFiles} from './dist/character-assets.js'
 import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
 import {createFoe} from './dist/foes.js'
-import {practiceRoster} from './dist/practice-roster.js'
+import {practiceRoster,latestChoice} from './dist/practice-roster.js'
 globalThis.self??=globalThis
 let images=0
 globalThis.createImageBitmap=async b=>{const v=new Uint8Array(await b.slice(0,12).arrayBuffer());assert(v[0]===0xff&&v[1]===0xd8||v[0]===0x89&&v[1]===0x50||v[0]===0x52&&v[1]===0x49);images++;return {width:1,height:1,close(){}}}
@@ -62,5 +62,35 @@ for (const id of ['sosuke','yayoi','yae']){
   result.actor.walk(.3,.016,1.5);result.actor.drawCast(.3,{eyeView:true});assert(hero.rig.visible)
   result.actor.drawCast(.4,{eyeView:false});assert(!hero.rig.visible);result.actor.hide()
   assert(hero.rig.visible&&!hero.root.children.length)
+}
+// An arena guest can finish parsing after the chooser is closed. Never promote
+// that invisible preview to the next quality, or throw away the active/retried rig.
+{
+  const picker=practiceRoster(()=>hero),choice=latestChoice(picker.load,picker.discard)
+  let resume,parsing=false,decoded=0,closed=0,commits=0,fails=0
+  const gate=new Promise(ok=>{resume=ok}),decode=globalThis.createImageBitmap
+  globalThis.createImageBitmap=async blob=>{
+    const im=await decode(blob);decoded++
+    if(!parsing){parsing=true;await gate}
+    return {...im,close(){closed++;im.close()}}
+  }
+  const show=fighter=>{commits++;fighter.actor.show()},fail=()=>{fails++}
+  set('1');const at=gets.length
+  const abandoned=choice.select('sosuke',show,fail)
+  await until(()=>parsing);choice.cancel();set('2');resume();await abandoned
+  globalThis.createImageBitmap=decode
+  assert.deepEqual(gets.slice(at),['Sosuke-Field.glb'],'cancelled guest requested new quality')
+  assert(decoded>0);assert.equal(closed,decoded,'every late image closes exactly once')
+  assert.equal(commits,0);assert.equal(fails,0);assert(!hero.root.children.length)
+  const retry=gets.length
+  await Promise.all([choice.select('sosuke',show,fail),choice.select('sosuke',show,fail)])
+  assert.deepEqual(gets.slice(retry),['Sosuke.glb'],'same guest should share the in-flight retry')
+  assert.equal(commits,1);assert.equal(fails,0);choice.cancel()
+  const selected=await picker.load('sosuke');const live=hero.root.getObjectByName('Cast sosuke full')
+  assert(live);assert(!hero.rig.visible);selected.actor.walk(.4,.016,1.6)
+  // A dismissed menu can already be closed before its asynchronous close event.
+  await choice.select('yayoi',()=>false,fail)
+  assert.equal(hero.root.getObjectByName('Cast sosuke full'),live);assert(!hero.rig.visible)
+  selected.actor.hide();const done=gets.length;set('1');assert.equal(gets.length,done)
 }
 console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal.')

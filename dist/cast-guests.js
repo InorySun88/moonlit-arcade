@@ -8,14 +8,12 @@ export const newGuests={
   yayoi:{name:'弥生',english:'Yayoi',weapon:'秘械 · 逆砂',family:'special',style:'clock'},
   yae:{name:'八重',english:'Yae',weapon:'战锤 · 晚钟',family:'hammer'}
 }
-export async function castGuest(hero,id){
+export function castGuest(hero,id){
   const meta=newGuests[id],holder=new T.Group()
-  let live=false
+  let live=false,unclaimed=true
   const skin=characterModel(id,holder,on=>{if(live)hero.rig.visible=!on})
-  // Prepare off-scene before the roster replaces the current round. A failed load leaves it intact.
-  if(!await skin.start()){skin.stop();throw Error('Guest model unavailable: '+id)}
   const actor={...meta,freeOnly:true,portrait:'./art/card_weapon_'+meta.family+'.webp',
-    show(){live=true;hero.root.add(holder);skin.visible(true);hero.rig.visible=!skin.scene;skin.start()},
+    show(){unclaimed=false;live=true;hero.root.add(holder);skin.visible(true);hero.rig.visible=!skin.scene;skin.start()},
     hide(){live=false;skin.stop();holder.removeFromParent();hero.rig.visible=true},
     walk(t,dt,speed){skin.visible(true);skin.sample(gaitClip(speed),t)},
     drawCast(t,p){
@@ -23,5 +21,14 @@ export async function castGuest(hero,id){
       const c=p.castAction
       skin.sample(c?cardClip(c.id,c.move,id):'Idle',t,c?.progress??null)
     }}
-  return {id,avatar:hero,actor}
+  // Before show(), the picker alone owns this off-scene preview. On cancel,
+  // unsubscribe immediately; characterModel also disposes a late GLTF parse.
+  const ready=skin.start().then(ok=>{
+    if(!ok){if(unclaimed)skin.stop();throw Error('Guest model unavailable: '+id)}
+    return {id,avatar:hero,actor}
+  })
+  return {ready,discard(){
+    if(!unclaimed)return false
+    unclaimed=false;skin.stop();return true
+  }}
 }

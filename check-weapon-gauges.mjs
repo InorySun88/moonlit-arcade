@@ -8,6 +8,9 @@ import {fujinoPost} from './dist/outer-wall-plan.js'
 const text=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(text)
 const {G,catalog,createJourney,saveSlot}=await import('./dist/rpg.js')
+// Free katana drills and normal battles must agree on which physical cards are in the grave.
+const {checkPracticeBook}=await import('./check-katana-book-guards.mjs')
+checkPracticeBook(G)
 const world=JSON.parse(text('rules/world-map.json')), map=buildMap(JSON.parse(text('area.json')))
 const A=G.arsenal, families=Object.keys(A.mixed), modes=['all-cards','challenge']
 const [dawn,,,,fence,wheel,,stone,chilian,bank]=G.getContent().arsenal.styles.twilight.cards

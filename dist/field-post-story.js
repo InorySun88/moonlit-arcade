@@ -39,10 +39,59 @@ export const fieldPostMeeting=[
   ["juzo","别妨碍我找人！","Let me get on with finding him!"]
 ]
 
-export const shutGate=[
+// Even on a gate-first visit the party hears Sosuke's name. Only characters
+// who have met Juzo can recognise why the name matters.
+export const gateShouts=[
+  ["unknown","可恶！ 站住！！！","Damn it! Stop right there!","pursuit"],
+  ["unknown","站住！！！","Stop!"],
+  ["unknown","可恶！！宗介这家伙！！！","Damn that Sosuke!"]
+]
+
+export const gatePursuit=[
   ["fujino","城门，果然还是关着啊。","The gate’s still shut. Just as I thought."],
   ["fujino","要不你踩我剑上，我把你扔进去？","How about you stand on my sword and I toss you over?"],
   ["fujino","哈哈哈哈哈哈哈！","Hahahahaha!"],
   ["fujino","开个玩笑，看来得想想别的办法了……","Kidding. Looks like we’ll need another way in…"],
-  ["fujino","要不回去找找刚才遇到的那个欧吉桑，看看他有没有什么好办法？","Why don’t we go back and ask that old guy we just met? He might have an idea."]
+  ...gateShouts
 ]
+
+export const gateRecognition=[
+  ["fujino","刚才他是不是喊了一个名字？","Did he just shout someone’s name?"],
+  ["fujino","好像在哪里听过？","Where have I heard it before?"],
+  ["yinling","……宗介。","…Sosuke."],
+  ["fujino","对对对！！就是这个！","Yes, yes! That’s it!"],
+  ["fujino","在哪里听到过来着？","Where did we hear it again?"],
+  ["fujino","是刚才岩城前辈在找的人。","He’s the one Mr. Iwaki was looking for.","sigh"],
+  ["akari","哦哦哦！真不愧是小凝！","Ooh! I knew you’d get it, Ning!"],
+  ["yinling","……是银绫。","…It’s Yinling."],
+  ["fujino","那不重要！ 快去告诉大叔吧！","Never mind that! Come on, let’s tell the old man!"]
+]
+
+export const returnToPost=[
+  ["fujino","喂~ 大叔！","Hey, mister!"],
+  ["juzo","干啥？","What?"],
+  ["juzo","不是说了不要打扰我了吗！","Didn’t I tell you not to bother me?"],
+  ["yinling","前辈好。","Hello, sir."],
+  ["fujino","我们打听到你在找的那谁的消息了哟~","We heard something about that fellow you’re looking for."],
+  ["juzo","什么！你们见到宗介了？！","What! You saw Sosuke?!"],
+  ["juzo","他在哪儿？！","Where is he?!"],
+  ["fujino","那倒没有。不过刚才城门口听到城内有人大喊着“可恶~宗介~~”然后就追远了。","Not quite. At the gate we heard someone inside hollering, “Daaamn you, Sosukeee!” Then off he went."],
+  ["yinling","……并没有藤乃姐演的这么夸张。","…He wasn’t quite as dramatic as Fujino makes it sound."],
+  ["juzo","那小子怎么进城了？！","What’s that boy doing in the city?!"],
+  ["juzo","难不成是他关的城门？！","Don’t tell me he was the one who barred the gate!"],
+  ["fujino","所以你也要进城吗？","So you’re going in too?"],
+  ["fujino","你知道还有什么办法进去吗？","Do you know another way in?"],
+  ["juzo","办法？哼！","Another way? Hmph!"],
+  ["juzo","进城而已，有什么难得！","It’s only a city. How hard can it be?"],
+  ["fujino","哈？那你要怎么进？你要——","Huh? So how are you getting in? You’re going to—"],
+  ["fujino","重藏，等一下！你把弩炮卸下来干什——","Juzo, wait! Why are you unslinging that ballista—"]
+]
+
+// Accessibility captions accompany the real, off-camera action only; they
+// are never speaker pages. The wall itself still changes on bolt impact.
+export function volleyCaption(shot,breached,t){
+  if(!shot?.offscreen)return ''
+  if(breached)return t('The north wall gives way','北墙崩塌')
+  if(shot.flight)return t('Bolt away!','弩炮发射！')
+  return shot.t<2?t('Juzo winds the ballista','重藏拉紧弩弦'):t('Juzo takes aim at the crack','重藏瞄准墙缝')
+}

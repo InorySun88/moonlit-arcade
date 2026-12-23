@@ -195,10 +195,10 @@ assert(!s.battle)
   cast('katana_basic')
   cast('katana_combo')
   cast('katana_leap')
-  assert.equal(b.turn,1)
-  cast('katana_sheathe')
+  assert.deepEqual([b.turn,b.heatCap],[1,100])
+  // 归刃 requires 一闪 in the grave and ends the turn. The Book test covers that sequence.
   cast('link_style_oath')
-  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',300,0,0])
+  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',200,0,0])
   const record=b=>[b.arm,b.strikes,b.comboHits,b.enemies[0].airborne,b.scale,b.heat,b.heatCap,b.heatUsed,b.turn,...b.entered,...b.hand]
   assert(b.enemies[0].airborne&&b.comboHits>=4)
   const snapshot=record(b)
@@ -315,7 +315,7 @@ assert(kit.dispatch({type:'weaponDeck',kind:'apply',cards:custom}).ok)
   assert.equal(library({group:'mirror',kind:'finish'}).length,2)
   assert.equal(library({group:'mirror',kind:'starter'}).length,2)
   assert(!library({group:'link'}).includes('link_mirror_water'))
-  assert.deepEqual(library({query:'种子 红莲'}),library({group:'lotus'}))
+  assert.deepEqual(library({group:'lotus',query:'焚苑 天华'}),['katana_lotus_crown'])
   assert.deepEqual(library({group:'lotus',kind:'finish'}),['katana_lotus_crown'])
   assert.deepEqual(library({group:'link',kind:'random'}),['link_random_cold','link_random_hot'])
   for(const id of ['link_reset','link_style_lotus','soul_lord_0','katana_lotus_dew'])d.add(id)
@@ -818,9 +818,11 @@ duel=createCombat(lord)
 duel.begin({beat:c=>beats.push(c),hit:h=>hits.push(h),boost(){},complete(){}})
 assert(frame().transition<0)
 duel.skip()
+// Healing also reaches the hit callback, so look past it to the last blow.
+const lastBlow=()=>hits.findLast(h=>h.type==='damage')
 for(let i=0;i<15;i++){
   const b=lord.state.battle
-  if(b.enemies[0].violet&&hits.at(-1)?.violet)break
+  if(b.enemies[0].violet&&lastBlow()?.violet)break
   const action={type:'play',index:G.combos.hint(lord.state)}
   const res=lord.dispatch(action)
   assert(res.ok);duel.run(res.events,action);idle()
@@ -828,7 +830,7 @@ for(let i=0;i<15;i++){
 assert(sounds.includes('seal')&&sounds.includes('deflect'))
 const charge=lord.state.battle.enemies[0]
 assert(charge.hp<Math.round(charge.maxhp*.9)&&charge.violet<G.court.shieldSize(charge))
-assert(hits.at(-1).hp===0&&hits.at(-1).violet>0)
+assert(lastBlow().hp===0&&lastBlow().violet>0)
 assert(beats.some(c=>c.kind==='warning'&&c.label.includes('90%')))
 assert(charge.atb===0)
 const shieldWindow=lord.dispatch({type:'endTurn'})
@@ -911,6 +913,7 @@ for(const path of forms)assert(fs.existsSync('dist/'+path),path)
 const field=newRun(73,null)
 field.begin()
 const savedBefore=JSON.stringify(field.state)
+const pick=(drill,id)=>({type:'play',index:drill.state.battle.hand.findIndex(card=>G.katana.origin(drill.state,card)===id)})
 // A long wait, camera changes and skipping a launch must leave the same target in the air.
 for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   const drill=practice(field.state)
@@ -919,9 +922,14 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   duel.begin({beat(){},hit(){},boost(){},complete(){}},drill)
   duel.skip();frame()
   const foe=scene.children.find(o=>!original.has(o)&&o.visible&&o.isGroup)
-  const launch={type:'play',index:2}
-  const result=drill.dispatch(launch)
-  assert(result.ok&&b.enemies[0].airborne)
+  // 升月 needs 20% heat, so open with two grounded cuts.
+  for(const id of ['katana_basic','katana_combo']){
+    const cut=pick(drill,id),res=drill.dispatch(cut)
+    assert(res.ok&&!b.enemies[0].airborne,id)
+    duel.run(res.events,cut);idle()
+  }
+  const launch=pick(drill,'katana_leap'),result=drill.dispatch(launch)
+  assert(result.ok&&b.enemies[0].airborne,result.reason)
   duel.run(result.events,launch)
   if(skip)duel.skip()
   idle()
@@ -975,7 +983,7 @@ for(const mode of ['repeat','infinite']){
   drill.match('court_frost',mode,0)
   const b=drill.state.battle,e=b.enemies[0]
   b.hp=e.hp=1
-  const {events}=drill.dispatch({type:'play',index:4})
+  const {events}=drill.dispatch(pick(drill,'katana_basic'))
   assert.equal(events.some(e=>e.type==='enemy-death'),mode==='repeat')
   assert(!events.some(e=>e.type==='boss-phase'))
   assert.equal(b.hp>0,mode==='infinite')
@@ -985,9 +993,11 @@ for(const mode of ['repeat','infinite']){
 for(const phase of [0,1,2,3]){
   drill.match('secret_0_0','infinite',phase)
   const b=drill.state.battle,e=b.enemies[0],hp=e.hp,turn=b.turn
+  // Heat stays at its cap in free practice, so 升月 and 燕返 can repeat after a short opening.
+  for(const id of ['basic','combo','leap','leap'])assert(drill.dispatch(pick(drill,'katana_'+id)).ok,id)
   for(let i=0;i<44;i++){
-    assert(drill.dispatch({type:'play',index:2}).ok&&e.airborne)
-    assert(drill.dispatch({type:'play',index:4}).ok&&!e.airborne&&!e.oboroMarks)
+    assert(drill.dispatch(pick(drill,'katana_leap')).ok&&e.airborne)
+    assert(drill.dispatch(pick(drill,'katana_swallow')).ok&&e.airborne)
   }
   assert.equal(e.hp,hp)
   assert.equal(b.turn,turn)
@@ -1023,7 +1033,7 @@ const weapons=new Set(),skills=new Set()
 camera.aspect=1.6
 duel=createCombat(field)
 const portraits=new Set()
-const grips={spear:[28.4,161],hammer:[-19.4,82],greatsword:[-13.9,143]}
+const grips={spear:[-22,60,161],hammer:[-22,1,82],greatsword:[-22,1,143]}
 let strike
 duel.begin({beat(c){
   strike=c.kind==='strike'&&!c.magic?c:null
@@ -1036,10 +1046,13 @@ duel.begin({beat(c){
   const {x,y}=hero.head.getWorldPosition(new T.Vector3()).project(camera)
   assert(Math.max(Math.abs(x),Math.abs(y))<.9,strike.id+' outside frame')
   if(grips[strike.family]){
-    const [offset,length]=grips[strike.family]
+    const [near,far,length]=grips[strike.family]
     const handle=z=>hero.grip.localToWorld(new T.Vector3(1.67,-6.52,1.47+z))
     const palm=hero.offhand.localToWorld(new T.Vector3(-1.67,-6.52,1.47))
-    assert(palm.distanceTo(handle(offset))<.013,strike.id+' offhand')
+    // The hand may slide along the shaft, but must stay on it.
+    const butt=handle(0),shaft=handle(1).sub(butt),along=palm.clone().sub(butt).dot(shaft)/shaft.lengthSq()
+    assert(along>near&&along<far,strike.id+' offhand slid off the grip')
+    assert(palm.distanceTo(handle(along))<.013,strike.id+' offhand')
     assert(handle(length).y>=0,strike.id+' below arena')
   }
 },hit(h,p){assert(p.toArray().every(Number.isFinite))},boost(){},complete(){}},drill)
@@ -1050,20 +1063,25 @@ for(const [style,d] of Object.entries(disciplines)){
   if(style==='lotus')assert.match(G.cardReason(drill.state,d.cards.indexOf('katana_lotus_veil')),/需排热15%/)
   for(const [index,id] of d.cards.entries()){
     assert(fs.existsSync('dist/'+face(G.definition(drill.state,id))),id)
-    if(style==='oboro'&&drill.state.battle.bladeGauge===100&&/需排热/.test(G.cardReason(drill.state,index))){
-      // Fund the real vent instead of asking an unfunded full gauge to open.
-      assert(drill.dispatch({type:'play',index:d.cards.indexOf('katana_basic')}).ok)
-      assert.equal(G.cardReason(drill.state,index),'')
-    }
-    if(style==='lotus'&&/需排热/.test(G.cardReason(drill.state,index))){
-      // This is the all-animations harness; give the named support its actual fee.
-      const b=drill.state.battle,m=G.definition(drill.state,id).move
-      b.heat=Math.min(b.heatCap,b.heatUsed+(m.use||m.heat))
-      assert.equal(G.cardReason(drill.state,index),'')
-    }
-    if(id==='katana_lotus_crown'){
-      assert(!/支付.*生命/.test(G.cardReason(drill.state,index)),'overheat is no longer an HP substitute')
-      assert(drill.dispatch({type:'endTurn'}).ok)
+    if(['oboro','lotus'].includes(style)){
+      // An earlier chase can exile the next demo card. Start each animation
+      // with its own real hand; check-katana-book covers multi-card sequences.
+      drill.choose(style)
+      const b=drill.state.battle,d=G.definition(drill.state,id),fee=d.move.use||0
+      b.heat=Math.min(b.heatCap,Math.max(b.heat,d.gate||0,b.heatUsed+fee))
+      if(b.heat-b.heatUsed<fee)b.heatUsed=0
+      if(id==='katana_isshin')b.bookGauge=100,b.refined=1 // The counter spends one 炼气.
+      const buried={katana_sheathe:'katana_isshin',katana_lotus_link:'katana_lotus_spark'}[id]
+      if(buried){
+        const at=pick(drill,buried).index
+        assert(at>=0,buried+' missing from practice hand')
+        b.discard.push(...b.hand.splice(at,1))
+      }
+      const slot=pick(drill,id).index
+      assert(slot>=0,id+' missing from practice hand')
+      // 天华 plays only when 焚苑 sends it from the hand.
+      if(id!=='katana_lotus_crown')assert.equal(G.cardReason(drill.state,slot),'',id)
+      else assert.match(G.cardReason(drill.state,slot),/焚苑/)
     }
     // Isolate each greatsword animation, as for the other schools with real
     // heat rules in practice. Actual eligibility is covered by check-greatsword.
@@ -1099,8 +1117,10 @@ for(const [style,d] of Object.entries(disciplines)){
       try{assert.equal(G.intent(drill.state).customSkill?.id,attack.id)}
       finally{cfg.randomSkills=pool}
     }
-    const action={type:'play',index},result=drill.dispatch(action)
+    const played=id==='katana_lotus_crown'?'katana_lotus_blaze':id
+    const action=['oboro','lotus'].includes(style)?pick(drill,played):{type:'play',index},result=drill.dispatch(action)
     assert(result.ok,id+' '+result.reason)
+    if(played!==id)assert(result.events.some(e=>e.type==='damage'&&e.skillOrigin===id&&e.final>0),id)
     assert(!result.events.some(e=>e.type==='cast-interrupted'))
     if(id==='katana_isshin'){
       const foe=drill.state.battle.enemies[0].instanceId
@@ -1118,7 +1138,7 @@ for(const [style,d] of Object.entries(disciplines)){
     skills.add(id)
   }
 }
-assert(portraits.has('katana_great_swallow'),'an airborne 燕返 should use its enhanced portrait')
+assert(portraits.has('katana_swallow')&&!portraits.has('katana_great_swallow'),'燕返 no longer has an airborne form')
 drill.choose('twilight')
 const sunHand=disciplines.twilight.cards
 for(const index of [0,0,7,3])assert(drill.dispatch({type:'play',index}).ok)
@@ -1129,8 +1149,10 @@ assert(drill.dispatch({type:'endTurn'}).ok)
 assert(!G.combos.sunlit(sunBattle)&&sunBattle.sun===100)
 assert.deepEqual([...sunBattle.hand],[...sunHand])
 drill.choose('oboro')
-const grounded={type:'play',index:disciplines.oboro.cards.indexOf('katana_swallow')}
-duel.run(drill.dispatch(grounded).events,grounded);idle()
+drill.state.battle.heat=65
+const grounded=pick(drill,'katana_swallow'),flat=drill.dispatch(grounded)
+assert(flat.ok,flat.reason)
+duel.run(flat.events,grounded);idle()
 duel.close()
 assert.equal(weapons.size,8)
 assert.equal(skills.size,218)

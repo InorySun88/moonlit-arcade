@@ -1,9 +1,67 @@
 import assert from 'node:assert/strict'
 import {pendingCharge} from './dist/combos.js'
+import {practice} from './dist/practice.js'
 
 const katana=k=>'katana_'+k
 const deck=Object.entries({basic:3,combo:3,retreat:2,leap:3,thunder:3,mirror_dodge:3,mirror_reflect:3}).flatMap(([k,n])=>Array(n).fill(katana(k)))
 const ok=r=>assert(r?.ok,r?.reason)
+
+// Go through the same free-practice controller as the deck menu. Never call
+// a card effect directly or inject a card into the grave as the setup.
+export function checkPracticeBook(G){
+  for(const seed of [221,821]){
+    const player=G.newGame(seed,'all-cards'),save=JSON.stringify(player),drill=practice(player)
+    const zones=()=>['hand','draw','discard','excluded'].flatMap(k=>drill.state.battle[k])
+    const pool=()=>zones().sort()
+    const uid=k=>drill.state.battle.hand.find(id=>G.definition(drill.state,id).move?.book===k)
+    const index=k=>drill.state.battle.hand.indexOf(uid(k))
+    const use=(k,choice)=>{
+      const indexOfCard=index(k);assert(indexOfCard>=0,k)
+      const res=drill.dispatch({type:'play',index:indexOfCard,choice:choice?[choice]:undefined})
+      ok(res);return res.events
+    }
+    const samePool=initial=>{
+      const current=pool()
+      assert.equal(new Set(current).size,current.length,'each actual card is in exactly one pile')
+      assert.deepEqual(current,initial,'same physical cards survive a practice action')
+    }
+    drill.choose('oboro')
+    let b=drill.state.battle
+    const oboro=pool(),isshin=uid('isshin'),thunder=uid('thunder')
+    assert.match(G.cardReason(drill.state,index('sheathe')),/墓地没有一闪/)
+    use('basic');samePool(oboro)
+    assert(b.excluded.includes(thunder)&&!b.hand.includes(thunder),'pursuing Thunder stays exiled')
+    assert(use('vortex',isshin).some(e=>e.type==='book-send'&&e.id===isshin&&e.from==='hand'))
+    assert(b.discard.includes(isshin)&&!b.hand.includes(isshin))
+    assert.equal(b.heat,26)
+    ok(drill.dispatch({type:'selectEnemy',index:0}));samePool(oboro)
+    assert(b.discard.includes(isshin),'changing target does not reset the grave')
+    assert(use('sheathe').some(e=>e.type==='card-start'&&e.bookTrigger==='归刃'&&e.instanceId===isshin))
+    assert.equal(b.turn,2);assert.equal(b.discard.length,0)
+    assert(b.hand.includes(isshin)&&b.excluded.includes(thunder));samePool(oboro)
+    drill.choose('lotus');b=drill.state.battle
+    const lotus=pool()
+    assert(!b.excluded.length&&!b.discard.length)
+    assert.match(G.cardReason(drill.state,index('link')),/墓地没有可洗回的牌/)
+    let sends=0
+    for(let n=0;n<4&&(!b.discard.length||b.heat-b.heatUsed<15);n++)
+      sends+=use('spark').filter(e=>e.type==='book-send'&&e.from==='draw').length
+    assert(sends&&b.discard.length&&b.heat-b.heatUsed>=15)
+    const grave=b.discard.slice()
+    assert(use('link').some(e=>e.type==='damage'&&e.skillOrigin==='katana_lotus_link'))
+    assert(grave.some(id=>b.draw.includes(id)),'Lotus returns a real grave card to the deck')
+    samePool(lotus)
+    ok(drill.dispatch({type:'endTurn'}));samePool(lotus)
+    assert(!b.discard.length&&b.hand.length===8)
+    drill.choose('oboro');assert(uid('thunder')&&uid('isshin'))
+    for(const custom of [false,true]){
+      drill.deal(custom);assert(drill.trial&&!drill.state.battle.freePractice)
+      assert.equal(drill.state.battle.hand.length,5)
+      assert(zones().some(id=>G.definition(drill.state,id).link),'normal trials keep their real deck')
+    }
+    assert.equal(JSON.stringify(player),save)
+  }
+}
 
 export function checkBookGuards({G,journey,battle}){
   const encounter=(phantom,step,kind='fox',seed=2000003,active=false)=>{

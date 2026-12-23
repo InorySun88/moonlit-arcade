@@ -127,6 +127,14 @@ async function boot(){
     })
     layer.clear()
     for(const resource of garbage)if(!shared.has(resource))resource.dispose()
+    if(map){
+      // The scene has finished its frame. Drop the departing district before
+      // building its replacement, without flushing the post-process scene.
+      garbage.clear()
+      const lastDraw=renderer.renderLists.get(scene,0)
+      lastDraw.init()
+      lastDraw.finish()
+    }
     if(map&&!customDistance)setDistance((area.area.id<=1||area.survey)?5.4:1.62,false)
     map=area
     body.dataset.region=area.area.id

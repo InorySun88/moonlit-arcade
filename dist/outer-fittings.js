@@ -23,10 +23,11 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
   let groups,far=false
   const simple=new Map([[drum,new T.CylinderGeometry(1,1,1,6)],[sphere,new T.SphereGeometry(1,7,5)],
     [hoop,new T.TorusGeometry(1,.052,3,14)],[link,new T.TorusGeometry(1,.148,3,8)]])
+  const farShape=g=>proxies.get(g)??simple.get(g)??g
   function part(g,color,x,y,z,w,h=w,d=w,rz=0,rx=0,ry=0,mat=m.enamel){
     if(far){
       if(mat!==m.enamel)return
-      g=proxies.get(g)??simple.get(g)??g
+      g=farShape(g)
     }
     // Detailed enamel pieces only contribute buffers to the joined fitting.
     // Copy them without constructing a default primitive and throwing its buffers away.
@@ -46,7 +47,15 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
     }
     const key=mat===m.enamel?mat:color
     if(!groups.has(key))groups.set(key,{mat,tint:mat===m.enamel?0xffffff:color,bits:[]})
-    groups.get(key).bits.push(a)
+    const group=groups.get(key)
+    if(!far&&proxies&&mat===m.enamel){
+      const low=farShape(g)
+      // join keeps a lone part as-is; for two or more it always builds an
+      // index, using each non-indexed part's vertex count.
+      group.farIndexed=group.bits.length>0||low.index!=null
+      group.farCount=(group.farCount??0)+(low.index?.count??low.attributes.position.count)
+    }
+    group.bits.push(a)
   }
   const box=(x,y,z,w,h,d,c=oak,angle=0)=>part(cube,c,x,y,z,w,h,d,angle)
   const rod=(x,y,z,r,h,c,angle=0,tilt=0)=>part(drum,c,x,y,z,r,h,r,angle,tilt)
@@ -2582,7 +2591,8 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
       // Reuse the same carving and anchor beyond 17 m. Only tessellation
       // changes. The lights and collision footprint belong to the full model.
       const solid=meshes.find(o=>o.mat===m.enamel)?.g
-      if(proxies&&solid?.index?.count>4200){
+      const enamel=groups.get(m.enamel)
+      if(proxies&&solid?.index?.count>4200&&enamel.farIndexed&&enamel.farCount<solid.index.count*.89){
         groups=new Map()
         far=true
         draw(key)
@@ -2594,6 +2604,7 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
       const burner=meshes.find(group=>group.mat===m.glow&&group.tint===amber)
       const light=burner?.g.boundingBox.getCenter(V())
       cache.set(key,{meshes,size,light})
+      groups=null // Do not retain the last fitting's intermediate pieces.
     }
     return cache.get(key)
   }

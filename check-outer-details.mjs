@@ -1,4 +1,5 @@
 import './test-district-painters.mjs'
+import './check-outer-fitting-proxy.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'

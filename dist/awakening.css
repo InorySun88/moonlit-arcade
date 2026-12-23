@@ -44,6 +44,23 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 .storyArt .fujino{height:min(102dvh,74vw);left:53%;top:4%}
 :is([data-shot=rescue],[data-shot=carry]) :is(.yinling,.fujino),:is([data-shot=lesson],[data-shot=choices]) .yinling{opacity:0}
 [data-speaker=fujino] .yinling,[data-speaker=yinling] .fujino{filter:brightness(.71) saturate(.75);scale:.98}
+/* Turn toward the voice behind the gate. Do not reveal its identity.
+   Akari's inset uses the approved front art; it is not Fujino's portrait. */
+.storyArt .gateGuest{display:none}
+[data-shot=gate][data-speaker=unknown] :is(.yinling,.fujino),
+[data-shot=gate][data-speaker=akari] .fujino{opacity:0}
+[data-shot=gate][data-speaker=unknown] .chapel{filter:brightness(.92);scale:1.06}
+[data-shot=gate][data-speaker=akari] .yinling{filter:brightness(.71) saturate(.75)}
+[data-shot=gate][data-speaker=akari] .gateGuest{
+  display:block;left:53%;top:5dvh;width:min(37vw,57dvh);height:71dvh;
+  object-fit:cover;object-position:center top;border:1px solid #dab78274;
+  mask-image:linear-gradient(#000 74%,transparent)
+}
+[data-shot=gate][data-gate-sigh] .yinling{transform:translateY(.7dvh) rotate(-2deg)}
+@media(prefers-reduced-motion:no-preference){
+  [data-shot=gate][data-gate-sigh] .yinling{animation:gate-sigh .88s ease-in-out both}
+  @keyframes gate-sigh{0%,100%{transform:none}55%{transform:translateY(1.2dvh) rotate(-3deg)}}
+}
 /* Keep the shrine and the Field Post in the live 3D scene. */
 #awakening:is([data-shot=votive],[data-shot=post]),#awakening:is([data-shot=votive],[data-shot=post])::backdrop{background:transparent}
 [data-shot=votive] .storyArt,.storyArt .postSpeaker{display:none}

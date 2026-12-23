@@ -171,7 +171,8 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
       tip==='与墙边的人交谈'?translate('Talk to the person by the wall',tip):
       tip==='告诉重藏城门的事'?translate('Tell Juzo about the gate',tip):
-      tip==='听重藏自言自语'?translate('Listen to Juzo',tip):tip
+      tip==='听重藏自言自语'?translate('Listen to Juzo',tip):tip==='看重藏开路'?translate('Watch Juzo clear the way',tip):
+      tip==='与重藏交谈'?translate('Speak to Juzo',tip):tip
     const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
@@ -284,7 +285,9 @@ export function createPlay({trip:campaign,duel,camera,roster,release,reset,hint,
     if(change?.items?.length)hint('获得 '+change.items.map(g=>g.name).join(' · '))
     if(s.battle||trip.receipt||s.gameOver)return begin()
     fieldUI(true)
-    if(change?.mutter)coach.barracks('listen')
+    const post=change?.ok&&trip.barracksTalk
+    if(post==='volley'||post==='after')coach.barracks(post)
+    else if(change?.mutter)coach.barracks('listen')
   }
   function interact(){
     const res=trip.interact()

@@ -14,7 +14,7 @@ const {G,createJourney,slot}=await import('./dist/rpg.js')
 const {cardRule,forecast,disciplines,finishTypes,coolingRate,inCombo,pendingCharge}=await import('./dist/combos.js')
 const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
 // Keep scripted hands stable (in particular, whether 迅雷 is held).
-const seed=913721,samples=Number(process.argv[2]||6),runSeed=Number(process.argv[3]||seed)
+const seed=913721,samples=Number(process.argv[2]||100),runSeed=Number(process.argv[3]||seed)
 assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(runSeed))
 const base=createJourney(world,map,null,seed)
 base.begin()
@@ -581,7 +581,9 @@ for(const key of [...schools,...keys]){
       const route=[]
       if(s.hp<s.maxhp*.5&&s.potions&&!G.combos.overheated(b))assert(G.potion(s).ok)
       verifyPiles(s)
-      while(s.battle===b&&b.turn===round&&!finished&&route.length<35){
+      // 天华 can land early and redraw five cards. Play on until the route has its full length.
+      const complete=()=>finished&&(swap?after>=2:attacks>=opening)
+      while(s.battle===b&&b.turn===round&&!complete()&&route.length<35){
         if(!blind&&b.arm==='katana'&&b.bladeRank&&s.hp<s.maxhp*.75&&s.potions&&!b.potionUsed&&!G.combos.overheated(b))assert(G.potion(s).ok)
         const hand=definitions(s),options=hand.map((d,i)=>i).filter(i=>!G.cardReason(s,i))
         const choose=fn=>{
@@ -624,8 +626,10 @@ for(const key of [...schools,...keys]){
         if(swap&&!transfers&&attacks>=opening)idx??=choose(d=>d.link)
         if(ready)idx??=choose(d=>d.move?.finish||d.move?.drop)
         if(!blind&&prepareCrown)idx??=choose(crown)
-        if(!blind&&b.arm==='katana'&&b.bookGauge>=100&&hand.some(d=>d.move?.book==='crown'))
-          idx??=choose(d=>d.move?.book==='veil'||d.move?.book==='link')
+        // 护蕊 and 莲华 return cards from the grave. Use them once 焚苑 lies there, and otherwise keep them.
+        const held=k=>hand.some(d=>d.move?.book===k),recall=d=>d.move?.book==='veil'||d.move?.book==='link'
+        const milled=held('crown')&&!held('blaze')&&b.discard.some(id=>G.definition(s,id).move?.book==='blaze')
+        if(!blind&&b.arm==='katana'&&(milled||b.bookGauge>=100&&held('crown')))idx??=choose(recall)
         if(!blind&&b.arm==='daggers'&&idx===undefined){
           const build=!swap||transfers,bright=G.combos.sunlit(b),cold=G.combos.moonlit(b)
           if(build&&(!bright||!cold)&&!b.shadowDouble)idx=choose(d=>d.move?.shadowDouble)
@@ -635,12 +639,13 @@ for(const key of [...schools,...keys]){
           if(build&&!cold)idx??=choose(d=>d.move?.school==='sleight'&&d.move.power&&!d.move.lunarEclipse&&!d.move.drop)
         }
         if(b.arm==='daggers'&&swap&&!transfers&&attacks>=2&&!b.heatUsed)idx??=choose(utility)
-        idx??=choose(d=>d.move?.power&&!d.move.finish&&(blind||d.move.book!=='blaze')&&(!d.move.drop||swap&&!transfers))
+        idx??=choose(d=>d.move?.power&&!d.move.finish&&(blind||d.move.book!=='blaze'&&!(held('crown')&&recall(d)))&&(!d.move.drop||swap&&!transfers))
         idx??=choose(d=>d.move?.drop)
         idx??=choose(d=>d.move?.reflect)
         idx??=choose(d=>d.move?.copy)
-        idx??=choose(utility)
+        idx??=choose(d=>utility(d)&&(blind||!recall(d)))
         if(!blind)idx??=choose(d=>d.move?.book==='blaze'&&!crown(d))
+        idx??=choose(d=>utility(d)||recall(d))
         if(idx===undefined)break
         const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,used=b.heatUsed,cap=b.heatCap,scale=b.scale,hits=b.comboHits
         const mirrorCount=b.clones?.length||0
@@ -719,7 +724,8 @@ for(const key of [...schools,...keys]){
               const expected=d.move.finish==='fixed'?Math.min(cap,heat+100):cap
               assert.deepEqual([b.heat,b.heatUsed],[expected,used],d.name)
             }
-            if(d.move.sea&&b.turn===round)assert.equal(b.sun,Math.min(100,sun+(doubling?40:20)))
+            // A retained dagger card cannot charge the gauge from another weapon.
+            if(d.move.sea&&b.turn===round)assert.equal(b.sun,prev==='daggers'?Math.min(100,sun+(doubling?40:20)):sun)
             finished=landed
           }else if(landed){
             if(transfers)after++

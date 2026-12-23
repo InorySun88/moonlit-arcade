@@ -741,8 +741,11 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
     renderer.setPixelRatio(ratio)
     renderer.setSize(w,h,false); renderer.getDrawingBufferSize(res)
     camera.aspect=w/h;camera.updateProjectionMatrix()
+    const samples=halfFloat?[0,2,4][q]:0
+    // setSize rebuilds size changes, but at the same size a change in MSAA also needs new attachments.
+    if(samples!==color.samples&&color.width===res.x&&color.height===res.y)color.dispose()
+    color.samples=samples
     color.setSize(res.x,res.y)
-    color.samples=halfFloat?[0,2,4][q]:0
     mirror.setSize(Math.ceil(res.x*(q===2?.57:.34)),Math.ceil(res.y*(q===2?.57:.34)))
     settings.pixel.value.set(1/res.x,1/res.y)
     U.shadowSize.value=[768,1536,2048][q]

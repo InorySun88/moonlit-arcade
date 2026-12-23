@@ -1,0 +1,64 @@
+// Exercise the shipped preset selector, duel/practice controllers and payloads in Chromium.
+// Castle-only staging keeps the graphics test small; never substitutes actors, GLBs or the renderer.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {createServer} from 'node:http'
+import {createRequire} from 'node:module'
+import {extname,resolve,sep} from 'node:path'
+const {chromium}=createRequire(import.meta.url)('playwright'),dist=resolve(import.meta.dirname,'dist')
+const mime={'.js':'text/javascript','.json':'application/json','.html':'text/html','.svg':'image/svg+xml','.css':'text/css','.webp':'image/webp','.glb':'model/gltf-binary','.gz':'application/octet-stream'}
+const server=createServer((req,res)=>{
+  const p=new URL(req.url,'http://localhost').pathname,f=resolve(dist,'.'+(p==='/'?'/index.html':p))
+  if(!f.startsWith(dist+sep)||!fs.existsSync(f)){res.writeHead(404).end();return}
+  res.setHeader('Content-Type',mime[extname(f)]||'application/octet-stream')
+  if(p==='/game.js'){
+    let s=fs.readFileSync(f,'utf8').replace('Object.assign(world,buildCastle(layer,map,kit,lights))','Object.assign(world,{stages:[172,268],update(){}})').replace('atmosphere(layer,map,world,U)','void 0')
+    s=s.replace('const scene=new T.Scene()','const scene=globalThis.tierScene=new T.Scene()')
+    res.end(s);return
+  }
+  fs.createReadStream(f).on('error',()=>res.destroy()).pipe(res)
+})
+await new Promise(r=>server.listen(0,'127.0.0.1',r))
+const url='http://127.0.0.1:'+server.address().port+'/'
+let browser
+try{
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,headless:true,args:['--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']})
+  let p
+  const errors=[],gets=[]
+  async function page(){
+    p=await browser.newPage({viewport:{width:640,height:400},deviceScaleFactor:.5,reducedMotion:'reduce'})
+    p.setDefaultNavigationTimeout(120000)
+    p.on('pageerror',e=>{errors.push(e.message);console.error('page error',e)})
+    p.on('console',m=>{if(m.type()==='error'){console.error('browser:',m.text());if(/THREE.WebGLProgram|shader error/i.test(m.text()))errors.push(m.text())}})
+    p.on('request',r=>{if(r.url().includes('/art/cast/'))gets.push(r.url().split('/').at(-1))})
+  }
+  await page()
+  async function has(id,tier){
+    await p.waitForFunction(([id,tier])=>{let seen=0;window.tierScene?.traverse(o=>{if(o.userData.cast?.id===id&&o.userData.cast?.tier===tier){let n=0;o.traverse(s=>{if(s.isSkinnedMesh)n++});if(n)seen++}});return seen===1},[id,tier],{timeout:90000})
+  }
+  async function preset(value){await p.locator('#quality').evaluate((s,v)=>{s.value=v;s.dispatchEvent(new Event('input',{bubbles:true}))},value)}
+  await p.goto(url+'?demo=sosuke',{waitUntil:'domcontentloaded'})
+  await p.waitForSelector('body.ready',{timeout:120000})
+  await has('sosuke','lite');assert( gets.includes('Sosuke-Field.glb')&&!gets.some(x=>x==='Sosuke.glb'))
+  await preset('0');await has('sosuke','lite');assert.equal(gets.filter(x=>x==='Sosuke-Field.glb').length,1)
+  await preset('2');await has('sosuke','full');await preset('1');await has('sosuke','lite')
+  console.log('PASS: three actual selector presets, no redundant lightweight fetch')
+  const blocked=()=>p.route('**/Sosuke.glb',r=>r.fulfill({status:404,body:''}))
+  await blocked();await Promise.all([p.waitForResponse(r=>r.url().endsWith('/Sosuke.glb')&&r.status()===404),preset('2')])
+  await has('sosuke','lite');await p.unroute('**/Sosuke.glb')
+  await preset('1')
+  // Enter the actual training encounter: the default sparring opponent is court_frost.
+  await p.locator('#demoFight').evaluate(b=>b.click())
+  await has('court_frost','lite')
+  await preset('2');await has('court_frost','full')
+  await has('sosuke','full')
+  assert.equal(await p.locator('#battle').evaluate(e=>e.hidden),false)
+  console.log('PASS: failure fallback and live boss/guest switching')
+  await p.close();await page()
+  // Exercise the >25 MiB authored mesh through the same actual game bootstrap.
+  await p.goto(url+'?demo=yae',{waitUntil:'domcontentloaded'})
+  await p.waitForSelector('body.ready',{timeout:120000});await has('yae','lite')
+  await preset('2');await has('yae','full')
+  assert(gets.includes('Yae-Web.glb')&&gets.includes('Yae.glb.gz.1')&&gets.includes('Yae.glb.gz.2'));assert.deepEqual(errors,[])
+  console.log('PASS: game preset 1→0→2→1, load failure retains field skin, live training boss changes tier and Yae full gzip decodes to a skinned actor.',gets)
+}finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r))}

@@ -1,9 +1,12 @@
+import {newGuests,castGuest} from './cast-guests.js'
+
 // Only characters playable in the shipped game belong here. Load a rig on selection,
 // never while rendering the title, the deck editor, or the roster itself.
 export const trainees={
   yinling:{name:'银绫',weapon:'我的牌组'},
-  akari:{name:'朱里',weapon:'双刀 · 朝凪与夕凪'},
-  tsubaki:{name:'椿',weapon:'长鞭 · 返棘'}
+  akari:{name:'朱里',english:'Akari',weapon:'双刀 · 朝凪与夕凪'},
+  tsubaki:{name:'椿',english:'Tsubaki',weapon:'长鞭 · 返棘'},
+  ...newGuests
 }
 
 export function practiceRoster(yinling,loadAkari=hero=>import('./akari.js').then(m=>m.loadAkari(hero)),
@@ -18,6 +21,7 @@ export function practiceRoster(yinling,loadAkari=hero=>import('./akari.js').then
         const avatar=yinling()
         return {id,avatar,actor:await loadAkari(avatar)}
       }
+      if(Object.hasOwn(newGuests,id))return castGuest(yinling(),id)
       const avatar=await loadTsubaki()
       return {id,avatar,actor:{...avatar.guest,freeOnly:true}}
     }).catch(e=>{cache.delete(id);throw e}))

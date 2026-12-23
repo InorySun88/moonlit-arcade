@@ -9,6 +9,7 @@ import {awakening} from './awakening.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
+import {bindModelQuality} from './character-model.js'
 import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
@@ -41,6 +42,7 @@ const json=async name=>{
   return res.json()
 }
 const params=new URLSearchParams(location.search)
+bindModelQuality($('quality'))
 const requested=params.get('demo')
 const demo=requested!=='yinling'&&Object.hasOwn(trainees,requested)?requested:null
 const mode=params.get('mode')==='challenge'?'challenge':'all-cards'
@@ -299,7 +301,7 @@ async function boot(){
   function locationText(short=compactHUD()){
     const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
     const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
-    caption('modeLabel',demo?(txt(demo==='tsubaki'?'Tsubaki':'Akari',trainees[demo].name)+txt(' · No save',' · 试演不存档')):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
+    caption('modeLabel',demo?(txt(trainees[demo].english||demo,trainees[demo].name)+txt(' · No save',' · 试演不存档')):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(short){
@@ -1124,7 +1126,7 @@ async function boot(){
       document.documentElement.lang=cn?'zh-CN':'en'
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
-      caption('demoFight',txt('Daggers · E','双刀演武 · E'))
+      caption('demoFight',demo&&demo!=='akari'?txt('Practice · E','演武 · E'):txt('Daggers · E','双刀演武 · E'))
       caption('demoFlourish',txt('Butterfly','刀镡合蝶'))
       caption('guestPractice',txt('Whip practice','返棘 · 试招')+(touch?'':' (E)'))
       caption('leaveTour',demo?txt('End demo','退出试演'):tour?.actor?txt('Exit demo','退出演示'):txt('End tour','结束参观'))
@@ -1638,7 +1640,7 @@ async function boot(){
     tour.actor?.show()
     $('leaveTour').hidden=false
     if(demo==='tsubaki')$('guestPractice').hidden=false
-    else $('demoFight').hidden=$('demoFlourish').hidden=false
+    else { $('demoFight').hidden=false;$('demoFlourish').hidden=!tour.actor?.flourish }
     player.copy(birth)
     heading=PI;yaw=-PI;pitch=-.025
     portrait='figure';portraitDistance=3.57;shoulder=0

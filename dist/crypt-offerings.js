@@ -58,6 +58,37 @@ export const pools={
 }
 const sides=[-1,1],q=PI/2
 
+// A shrine occupies only one wall bay. The lateral test rejects any
+// obstruction more than 6 m away, so a 16 m column and its two neighbours
+// contain every possible blocker. Only the painter owns this index: the
+// scene's collision list stays in its original order. Footprints are fixed
+// in X; fitted shrines append new ones while the remaining bays are chosen.
+export function cryptShrineClearance(feet){
+  const columns=new Map()
+  let indexed=0
+  return (e,dir)=>{
+    while(indexed<feet.length){
+      const b=feet[indexed++],column=Math.floor(b.x/16)
+      let list=columns.get(column)
+      if(!list)columns.set(column,list=[])
+      list.push(b)
+    }
+    const x=e.x-sin(dir*q)*1.248,z=e.z+cos(dir*q)*1.248
+    const center=Math.floor(x/16)
+    for(let d=-1;d<=1;d++){
+      const list=columns.get(center+d)
+      if(!list)continue
+      for(const b of list){
+        if(Math.abs(b.layer-e.h)>.01||Math.abs(b.x-x)>6||Math.abs(b.z-z)>6)continue
+        const turned=Math.abs(sin(b.angle||0))>.5
+        if(Math.abs(b.x-x)<(turned?b.rz:b.rx)+(dir%2?.9:2.86)&&
+           Math.abs(b.z-z)<(turned?b.rx:b.rz)+(dir%2?2.86:.9))return false
+      }
+    }
+    return true
+  }
+}
+
 export function offerings({layout,kit:k,m,cube,drum,plane,ring,disc,put,lanterns}){
   const walls=new Map(),ports=new Map(),fitted=new Map()
   const strips=[]
@@ -67,17 +98,7 @@ export function offerings({layout,kit:k,m,cube,drum,plane,ring,disc,put,lanterns
   }
   const braid=join(strips)
   const rods=drum.clone().scale(.125,1,.125)
-  // Crown piers and mooring posts can sit directly on room boundaries.
-  // Project their real feet onto both sides before choosing a shrine bay.
-  function clear(e,dir){
-    const x=e.x-sin(dir*q)*1.248,z=e.z+cos(dir*q)*1.248
-    return !layout.blocks.some(b=>{
-      if(Math.abs(b.layer-e.h)>.01||Math.abs(b.x-x)>6||Math.abs(b.z-z)>6)return false
-      const turned=Math.abs(sin(b.angle||0))>.5
-      return Math.abs(b.x-x)<(turned?b.rz:b.rx)+(dir%2?.9:2.86)&&
-        Math.abs(b.z-z)<(turned?b.rx:b.rz)+(dir%2?2.86:.9)
-    })
-  }
+  const clear=cryptShrineClearance(layout.blocks)
   for(const e of layout.walls){
     if(e.port)ports.set(e.cell.id,e)
     if(e.port||e.open||e.stair)continue

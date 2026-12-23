@@ -99,7 +99,8 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         if(controller.signal.aborted||next!==selected){discard(asset);return false}
         if(!asset.scene||!asset.animations?.length)throw Error('No scene/animations: '+id)
         clear()
-        view=asset;tier=loaded;mixer=new T.AnimationMixer(asset.scene)
+        // The active actor needs the original scene and clips, not GLTFLoader's parser/binary caches.
+        view={scene:asset.scene,animations:asset.animations};tier=loaded;mixer=new T.AnimationMixer(asset.scene)
         clips=new Map(asset.animations.map(c=>[c.name,c]))
         asset.scene.name='Cast '+id+' '+tier;asset.scene.userData.cast={id,tier}
         const materials=new Set()

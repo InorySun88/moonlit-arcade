@@ -2,15 +2,15 @@
 
 > 此页保留重做前的 101 间图稿和当时的核验结果。现版见[143 间逐室表](../rooms.md)与[验收记录](../acceptance.md)。
 
-[逐室画廊](index.html#1) · [101 间覆盖清单](coverage.md) · [原始提示词](prompt.txt) · [酒窖总览](../README.md)
+[逐室画廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) · [101 间覆盖清单](coverage.md) · [原始提示词](prompt.txt) · [酒窖总览](../README.md)
 
 **范围为北窖独立地图的全部 101 间，房号 0–100，内部区域 ID 为 9。** 共 46 间通道、23 间战斗房、14 间宝箱房、12 间休息室和 6 间祭坛房，分布在 15 个标高。[南段](../../01-outer-wall/README.md)仍由 01 区负责，共 38 间，房号 439–457、518–535 和 540。
 
 ## 百味厅
 
-[原始五视图](1.webp) · [正交剖视与特写](section/1.webp) · [前后实机对照](room1.webp) · [横屏](arrival/1.webp) · [竖屏](arrival/touch-1.webp)
+[原始五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/1.webp) · [正交剖视与特写](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/section/1.webp) · [前后实机对照](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/room1.webp) · [横屏](arrival/1.webp) · [竖屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/arrival/touch-1.webp)
 
-![百味厅南墙和西墙的设计立面、正交剖视和实机近景](banquet-walls.png)
+![百味厅南墙和西墙的设计立面、正交剖视和实机近景](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/banquet-walls.png)
 
 | 方位 | 实机中的对应陈设 |
 |---|---|
@@ -26,18 +26,18 @@
 
 | 房间 | 核对重点 |
 |---|---|
-| [0 沉闸背面](index.html#0) 和 [15 逆潮闸](index.html#15) | 跨区闸两侧各保留绞盘。两侧的配重、刻度、卷索和手轮分开建模，闸口正中留给通行和机关。 |
-| [6 悬梁桥](index.html#6) | 维持桥面通行，东西两侧设主设备。南北镜头对准两岸的桁架、桁灯和物资，桥面另拍月纹板与护索。 |
-| [14 鲸骨码头](index.html#14) | 颌骨图板、船形肋架和悬空鲸骨分别可见。从绞盘对侧能看清颌骨、椎骨、双排肋骨和尾部。 |
-| [21 冻蜡炉](index.html#21) 和 [22 换芯室](index.html#22) | 低温架保留垂挂未脱模的蜡条，换芯台配芯剪、棉线卷与刻度尺。 |
-| [27 圣堂裂口](index.html#27)、[30 箍梁井](index.html#30) 和 [59 东风井](index.html#59) | 断窗残片、立式箍梁模具和指风箭保持低位，井口留出远望圣堂和塔楼的空间。 |
-| [36 炭笔台](index.html#36)、[38 金箔炉](index.html#38) 和 [61 蒸馏器](index.html#61) | 共用天平的支架和抽屉，分别摆放长短炭笔、王冠秤牌与夹纸金箔、铜砝码与样瓶。 |
-| [40 王室标尺](index.html#40) 和 [42 王酿库](index.html#42) | 前者有刻度铜尺和分规，后者以王冠壁炉、花桶、软座与摆好餐具的宴席为主。 |
-| [52 倒液管](index.html#52) 和 [60 分馏槽](index.html#60) | 铜釜旁能看到通向接酒罐的红酒管。分馏槽有双收集瓶、标签和连通支管。 |
-| [65 青铜龙口](index.html#65) 和 [73 沉水柱](index.html#73) | 龙首架在实际梯口。另拍北墙龙纹蓄水龛。沉水柱三道水流都落到接水盆上。 |
-| [75 割冰井](index.html#75)、[79 裂冰塔](index.html#79) 和 [80 冰瀑檐](index.html#80) | 分别检查吊梁和冰钳、阶梯冰塔与量尺、锯齿冰檐和分块冰料。 |
-| [88 滤网](index.html#88)、[91 陈酿大库](index.html#91) 和 [95 卸桶坡](index.html#95) | 滤网两边有夹具和提环。大桶分设吊环、阀轮和接酒盆。坡上车载桶用带扣固定。 |
-| [97 血泉](index.html#97)、[98 锯齿厅](index.html#98) 和 [100 封瓶廊](index.html#100) | 复查红泉分层喷流和溢酒杯座、轮锯与桶板、成排灌瓶位与压头。 |
+| [0 沉闸背面](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) 和 [15 逆潮闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 跨区闸两侧各保留绞盘。两侧的配重、刻度、卷索和手轮分开建模，闸口正中留给通行和机关。 |
+| [6 悬梁桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 维持桥面通行，东西两侧设主设备。南北镜头对准两岸的桁架、桁灯和物资，桥面另拍月纹板与护索。 |
+| [14 鲸骨码头](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 颌骨图板、船形肋架和悬空鲸骨分别可见。从绞盘对侧能看清颌骨、椎骨、双排肋骨和尾部。 |
+| [21 冻蜡炉](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) 和 [22 换芯室](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 低温架保留垂挂未脱模的蜡条，换芯台配芯剪、棉线卷与刻度尺。 |
+| [27 圣堂裂口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html)、[30 箍梁井](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) 和 [59 东风井](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 断窗残片、立式箍梁模具和指风箭保持低位，井口留出远望圣堂和塔楼的空间。 |
+| [36 炭笔台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html)、[38 金箔炉](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) 和 [61 蒸馏器](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 共用天平的支架和抽屉，分别摆放长短炭笔、王冠秤牌与夹纸金箔、铜砝码与样瓶。 |
+| [40 王室标尺](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) 和 [42 王酿库](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 前者有刻度铜尺和分规，后者以王冠壁炉、花桶、软座与摆好餐具的宴席为主。 |
+| [52 倒液管](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) 和 [60 分馏槽](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 铜釜旁能看到通向接酒罐的红酒管。分馏槽有双收集瓶、标签和连通支管。 |
+| [65 青铜龙口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) 和 [73 沉水柱](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 龙首架在实际梯口。另拍北墙龙纹蓄水龛。沉水柱三道水流都落到接水盆上。 |
+| [75 割冰井](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html)、[79 裂冰塔](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) 和 [80 冰瀑檐](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 分别检查吊梁和冰钳、阶梯冰塔与量尺、锯齿冰檐和分块冰料。 |
+| [88 滤网](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html)、[91 陈酿大库](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) 和 [95 卸桶坡](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 滤网两边有夹具和提环。大桶分设吊环、阀轮和接酒盆。坡上车载桶用带扣固定。 |
+| [97 血泉](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html)、[98 锯齿厅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) 和 [100 封瓶廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/index.html) | 复查红泉分层喷流和溢酒杯座、轮锯与桶板、成排灌瓶位与压头。 |
 
 ### 建模与碰撞
 
@@ -56,7 +56,7 @@
 | 设计稿 | 101 张原始五视图按原尺寸保存。平面朝北，右侧按北、东、南、西排列。原稿里的文字和尺寸仅供设计参考。 |
 | 剖视与特写 | 每间 7 帧，单帧 1008 × 480。前五帧用游戏场景换正交镜头拍摄，去掉角色与手电，统一曝光。俯视切顶并关闭距离裁剪，画廊居中取 768 × 480 对齐轮廓。四面剖视切去前景，显示对应工作区和相邻开间。黑色处包括门洞、开敞边缘和裁去的空间。最后两帧用透视镜头分别拍主景和室内陈设。 |
 | 实机对照 | 每间 12 帧，单帧 800 × 500，双列拼成 1600 × 3000。前三行是本次切顶俯视、跟随镜头和四向近景，第四行是上版与本次主景，末两行是上版四向近景。透视俯视保留距离裁剪，长厅远端小件以正交平面为准。 |
-| 梯口实机 | 32 段楼梯各从下平台向上、上平台向下拍摄。52 间相关房间可展开对应照片。每张拼图横向两帧、纵向八行，依次为 [0–7](stairs/0.webp)、[8–15](stairs/1.webp)、[16–23](stairs/2.webp)、[24–31](stairs/3.webp)。第 15 段上端为关闭的分流闸，第 29 段上端为青铜龙首。 |
+| 梯口实机 | 32 段楼梯各从下平台向上、上平台向下拍摄。52 间相关房间可展开对应照片。每张拼图横向两帧、纵向八行，依次为 [0–7](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/stairs/0.webp)、[8–15](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/stairs/1.webp)、[16–23](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/stairs/2.webp)、[24–31](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/five-views/stairs/3.webp)。第 15 段上端为关闭的分流闸，第 29 段上端为青铜龙首。 |
 | 横屏与竖屏 | 本地 Chromium 从游戏的区域地图依次选房，保留角色、地图、状态栏和操作界面。桌面视口为 1152 × 720，触屏视口为 390 × 844。使用导览模式。在测试浏览器中按需执行游戏的动画帧以记录抵达画面，战斗与存档另作流程检查。 |
 
 逐帧核对 1,680 张本轮截图、505 张旧版截图、101 张设计源图与 509 份 WebP。合计 2,795 份文件，未发现重复。按拼版位置交叉核对各帧尺寸和缩小后的亮度，检查清单与验收记录中的本地链接。

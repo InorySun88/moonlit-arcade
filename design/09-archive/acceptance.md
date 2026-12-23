@@ -1,6 +1,6 @@
 # 09　藏书库实机验收
 
-[109 室图录](index.html) · [全区路线](README.md) · [施工记录](construction.md) · [检查脚本](check.mjs) · [取景脚本](render.mjs) · [生成记录](prompt.txt)
+[109 室图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html) · [全区路线](README.md) · [施工记录](construction.md) · [检查脚本](check.mjs) · [取景脚本](render.mjs) · [生成记录](prompt.txt)
 
 ## 逐室核对
 
@@ -17,22 +17,22 @@
 
 共 109 张设定和 674 张场景图，783 个 WebP 的文件头、尺寸与内容去重检查通过。另存以下带界面实机照。图片都在设计目录，运行时使用 Three.js 几何、Sculta 构件与本地生成的材质。
 
-[![禁典司书之间](field/37.webp)](index.html#37)
+[![禁典司书之间](field/37.webp)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html)
 
 ## 真实界面和存档
 
-在独立 Chromium 环境中从[标题页地图](review/rooms-atlas.jpg)进入参观。通过房间列表和楼层按钮逐一进入 109 室，核对房名与楼层。键盘从 20F [登上 21F](review/rooms-up.jpg)再退回 20F，退出后回到标题，参观没有创建冒险存档。图录在宽 360 和 1,400 像素下各打开 109 室，每轮解码 783 张图，平面陈设数、邻室导航、对照滑块和页面宽度检查通过。
+在独立 Chromium 环境中从[标题页地图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-atlas.jpg)进入参观。通过房间列表和楼层按钮逐一进入 109 室，核对房名与楼层。键盘从 20F [登上 21F](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-up.jpg)再退回 20F，退出后回到标题，参观没有创建冒险存档。图录在宽 360 和 1,400 像素下各打开 109 室，每轮解码 783 张图，平面陈设数、邻室导航、对照滑块和页面宽度检查通过。
 
 冒险模式使用测试旅程产生的本地存档，从“继续冒险”进入，保留游戏界面。下面是前后画面和读档结果。
 
 | 位置 | 实机记录 |
 |---|---|
-| 06 寄存卫所 | [读档恢复](review/rooms-restore.jpg) · 旧位置落入柜体，返回原格心，朝向仍为 0.41 弧度 |
-| 37 禁典司书之间 | [挑战前](review/rooms-37.jpg) · [战斗开始](review/rooms-37-after.jpg) · 领主沿王座中轴北移两跨，角色和跟随镜头留在原落点 |
-| 39 秘仪·蛇文 | [挑战前](review/rooms-39.jpg) · 按进场方向将对手安置在地纹前方 |
-| 42 墨迹夹层 | [调查](review/rooms-42.jpg) · 原事件 wing_3_42 进入 mob_3_1，保留原有名称和战斗规则 |
-| 49 书井藏兵室 | [开箱前](review/rooms-49.jpg) · [获得炼金秘典](review/rooms-49-after.jpg) |
-| 69 梯架绞车 | [移开前](review/rooms-69.jpg) · [通道打开](review/rooms-69-after.jpg) · 双梯伏廊守卫从两名变成一名 |
+| 06 寄存卫所 | [读档恢复](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-restore.jpg) · 旧位置落入柜体，返回原格心，朝向仍为 0.41 弧度 |
+| 37 禁典司书之间 | [挑战前](review/rooms-37.jpg) · [战斗开始](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-37-after.jpg) · 领主沿王座中轴北移两跨，角色和跟随镜头留在原落点 |
+| 39 秘仪·蛇文 | [挑战前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-39.jpg) · 按进场方向将对手安置在地纹前方 |
+| 42 墨迹夹层 | [调查](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-42.jpg) · 原事件 wing_3_42 进入 mob_3_1，保留原有名称和战斗规则 |
+| 49 书井藏兵室 | [开箱前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-49.jpg) · [获得炼金秘典](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-49-after.jpg) |
+| 69 梯架绞车 | [移开前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-69.jpg) · [通道打开](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/rooms-69-after.jpg) · 双梯伏廊守卫从两名变成一名 |
 
 ## 可执行检查
 
@@ -75,18 +75,18 @@
 
 | 检查位置 | 画面 | 观察结果 |
 |---|---|---|
-| 20F 南入口 | [书桥](review/10.jpg) · [长廊](review/0.jpg) · [横屏](review/w0.jpg) | 书页下对准主阶，紫色灯列与两侧书墙分开 |
-| 西工坊、东墨坊 | [抄经桌](review/73.jpg) · [横屏](review/w73.jpg) · [墨迹夹层](review/42.jpg) | 桌面保留弯页、羽笔、紫绒和烛光 |
-| 书井三层 | [井底](review/46.jpg) · [仪厅](review/14.jpg) · [上廊](review/95.jpg) · [横屏](review/w14.jpg) | [首轮](review/first.jpg)两柱遮住金环，中央并为三跨后能看清星核和卫星 |
-| 西北红窗、东塔钟盘 | [银笔露台](review/104.jpg) · [横屏](review/w104.jpg) · [钟盘望台](review/93.jpg) · [横屏](review/w93.jpg) | 原西台被禁书阁楼板挡住，移到西南侧。东台后移两格，避开屋檐 |
-| 41F 及以上 | [禁书阁](review/105.jpg) · [王座](review/37.jpg) · [横屏](review/w37.jpg) · [天文穹顶](review/68.jpg) · [横屏](review/w68.jpg) | 红窗、散页和王冠在北墙，露天观测架位于井上层东北 |
-| 东翼出口 | [羽管谱厅](review/29.jpg) · [乐谱墙](review/89.jpg) · [东扉](review/1.jpg) | 出口预设机位对着东墙门扉，路线落在门格 |
+| 20F 南入口 | [书桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/10.jpg) · [长廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/0.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/w0.jpg) | 书页下对准主阶，紫色灯列与两侧书墙分开 |
+| 西工坊、东墨坊 | [抄经桌](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/73.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/w73.jpg) · [墨迹夹层](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/42.jpg) | 桌面保留弯页、羽笔、紫绒和烛光 |
+| 书井三层 | [井底](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/46.jpg) · [仪厅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/14.jpg) · [上廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/95.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/w14.jpg) | [首轮](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/first.jpg)两柱遮住金环，中央并为三跨后能看清星核和卫星 |
+| 西北红窗、东塔钟盘 | [银笔露台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/104.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/w104.jpg) · [钟盘望台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/93.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/w93.jpg) | 原西台被禁书阁楼板挡住，移到西南侧。东台后移两格，避开屋檐 |
+| 41F 及以上 | [禁书阁](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/105.jpg) · [王座](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/37.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/w37.jpg) · [天文穹顶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/68.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/w68.jpg) | 红窗、散页和王冠在北墙，露天观测架位于井上层东北 |
+| 东翼出口 | [羽管谱厅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/29.jpg) · [乐谱墙](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/89.jpg) · [东扉](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/1.jpg) | 出口预设机位对着东墙门扉，路线落在门格 |
 
 ### 步行、闸门与地图
 
 - 使用单区预览生成的真实地面、梯段与门边，在本机 8509 运行 Chromium WebGL，ANGLE Metal，Apple M4 Pro。横竖屏分别为 1280 × 760 和 360 × 800。软件渲染首轮截图超时，最终截图取自 Metal。
-- [全区图](review/map.jpg)及局部图逐室检查 SVG 填充。各命中 10,325 个格心，房间外接矩形内另有 5,118 个空格中心未被误选。从标题页点图参观后退出，返回标题，浏览器本地存储未写入 RPG 存档。
-- 在[登星大阶](review/11.jpg)用触控摇杆和加速键从 20F [走上 21F](review/stairs.jpg)，键盘退到 20F，再[触控拖动转身](review/turn.jpg)。预览中切换设备位，检查[梯架挡门](review/69.jpg)和[移开后的通道](review/open.jpg)。
+- [全区图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/map.jpg)及局部图逐室检查 SVG 填充。各命中 10,325 个格心，房间外接矩形内另有 5,118 个空格中心未被误选。从标题页点图参观后退出，返回标题，浏览器本地存储未写入 RPG 存档。
+- 在[登星大阶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/11.jpg)用触控摇杆和加速键从 20F [走上 21F](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/stairs.jpg)，键盘退到 20F，再[触控拖动转身](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/turn.jpg)。预览中切换设备位，检查[梯架挡门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/69.jpg)和[移开后的通道](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/review/open.jpg)。
 - 109 间房各自内部连通，20 段楼梯共 3,920 级。平面上有 3,180 处重叠投影，最多五层。七闸全关时全部格心可达，三路按指定地标到门格为 85、181、243 条格边。每道闸关闭时分别从两侧试穿，均受阻。
 - 全开后实模逐条走过 36,668 条有向连接。每条再在中线左右 1.2 米各取 11 点，以 0.29 米角色半径检查净空。193 对相邻房间按房号去重，独立回路数从 78 增至 85。
 

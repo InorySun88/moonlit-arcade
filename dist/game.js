@@ -833,7 +833,9 @@ async function boot(){
   // Neither the boots nor the camera should follow the void beyond a raised bridge.
   function groundOffset(dx,dz,tread){
     const h=map.floor(player.x+dx,player.z+dz,tread,player.y)-player.y
-    return Math.abs(h)<.8?h:0
+    if(tread==='raw')return h // the gait looks for walls itself
+    // Look a full stride ahead on the steepest flights.
+    return Math.abs(h)<max(.8,1.25*Math.hypot(dx,dz))?h:0
   }
   function support(x,z,tread=true){
     const a=hero.root.rotation.y

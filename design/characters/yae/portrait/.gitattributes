@@ -1,0 +1,3 @@
+# Self-contained review exports contain inline binary models.
+/viewer.html linguist-generated=true -diff
+/web.html linguist-generated=true -diff

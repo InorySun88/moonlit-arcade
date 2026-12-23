@@ -1,0 +1,34 @@
+{
+  "portrait": {
+    "file": "Frost.glb",
+    "vertices": 172393,
+    "triangles": 278545,
+    "weapon": 6786,
+    "primitives": 62,
+    "bytes": 12641408,
+    "maps": 6,
+    "texels": 8127138,
+    "bones": 80,
+    "clips": 13,
+    "samples": 1449,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "c19db737f3a370813b2d3582f24a56b0706efeba91e6a21aabd1ef450a5188dc"
+  },
+  "field": {
+    "file": "Frost-Field.glb",
+    "vertices": 81773,
+    "triangles": 119694,
+    "weapon": 3431,
+    "primitives": 62,
+    "bytes": 6346740,
+    "maps": 6,
+    "texels": 2162688,
+    "bones": 80,
+    "clips": 13,
+    "samples": 1449,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "62cf236bca9a0bade92a5e72efb6ab3cccba55971b25967ebb693c0891603e9b"
+  }
+}

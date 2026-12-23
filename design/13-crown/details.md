@@ -1,6 +1,6 @@
 # 主塔上层 · 逐房设计与实机验收
 
-[121 间图册](index.html) · [登塔路线](routes.svg) · [实装数据](survey.js) · [取景参数](views.json) · [可执行检查](../../check-crown-details.mjs)
+[121 间图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html) · [登塔路线](routes.svg) · [实装数据](survey.js) · [取景参数](views.json) · [可执行检查](../../check-crown-details.mjs)
 
 本区在参观地图中编号 13，运行时区域索引为 8。房号从 0 至 120。八个主标高自 90F 到 160F，依次有 18、15、17、15、14、15、14、13 间，其中 33 间为露台或敞廊。
 
@@ -8,19 +8,19 @@
 
 参照外墙「藏兵侧室」的设计方法，逐室将中文房名、用途、7.6 米格距、房间轮廓、出口朝向与楼梯位置交给内置 ImageGen。每张原案左侧为北向上的俯视平面，右侧为北、东、南、西内立面。局部画稿存在文字、门数、轮廓或朝向误差。施工以游戏实际门洞、结构、任务落点和跨区视线为准。原案单独存为 WebP，未贴到三维模型上。
 
-以 0 号王宫升降井为例，输入轮廓为 `[[-2,3,2,5],[-1,6,-1,7]]`，四个出口为 `[[0,3,"S"],[-2,4,"W"],[2,4,"E"],[0,5,"N"]]`。矩形含边界，坐标向东、向北递增。统一的画面要求是冷色石肋拱、浅色束柱、蓝玻璃、酒红织物、乌木、鎏金构件与暖烛，保留通行中轴。升降井的绳轮、钢索和配重围绕北端铁栅布置，[实际降梯后](actual/0O.webp)仍能读出跨区门徽。
+以 0 号王宫升降井为例，输入轮廓为 `[[-2,3,2,5],[-1,6,-1,7]]`，四个出口为 `[[0,3,"S"],[-2,4,"W"],[2,4,"E"],[0,5,"N"]]`。矩形含边界，坐标向东、向北递增。统一的画面要求是冷色石肋拱、浅色束柱、蓝玻璃、酒红织物、乌木、鎏金构件与暖烛，保留通行中轴。升降井的绳轮、钢索和配重围绕北端铁栅布置，[实际降梯后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/actual/0O.webp)仍能读出跨区门徽。
 
 [逐房配置](../../dist/crown-suites.js)记录 121 个主题、22 种纹饰、8 组织物配色。每间先按半格坐标放六组主陈设，再排定扩展陈设、壁面和成对拱柱。立面按北、东、南、西分配，门洞、梯口和观景点单独留空。场景保留原有 289 组物件，新增 2,099 组落地陈设和 1,772 组沿墙陈设，另设 71 组双柱。陈设在建图时进入碰撞索引，模型按同一份坐标和朝向装配。
 
-- [置星库](index.html#21)以不同姿态的黄道环、望筒和天图分出观测位和收纳位。[朝东的窗](actual/63E.webp)用东栏瞄准环框出远处时计塔。
-- [金线绣房](index.html#61)两列织机之间保留主走道，绣框与线案分开。[雪藏粮仓](index.html#57)使用成排粮架、秤台与酒桶。[近卫司](index.html#79)围绕推演桌布置座椅和仪仗。
-- [朝见阶](actual/12U.webp)以红幔标示井心，[月食内门](actual/65D.webp)沿西阶使用连续筒拱和垂灯，[燕尾梯](actual/13U.webp)以银蓝灯柱引向东阶。21 跑各 280 级，保留原有可行走坡面，毯面贴合各级踏面和立面。
-- [夜宴厅](index.html#85)保留长桌和宴席，增加纵向织毯、帷幔、餐器与灯树。[侍酒内庭](index.html#86)设桶架和试饮台，拉闸能打开回听审席的近路。
-- [城主之间](index.html#42)保留七道红窗与御座，以成对翼像、卫甲、听席和祷书台列于两侧。天仪悬在地面星盘上方，避开战斗动线。[望桥南廊](actual/119E.webp)保留东桥和浮庭的俯瞰视线。
+- [置星库](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)以不同姿态的黄道环、望筒和天图分出观测位和收纳位。[朝东的窗](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/actual/63E.webp)用东栏瞄准环框出远处时计塔。
+- [金线绣房](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)两列织机之间保留主走道，绣框与线案分开。[雪藏粮仓](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)使用成排粮架、秤台与酒桶。[近卫司](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)围绕推演桌布置座椅和仪仗。
+- [朝见阶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/actual/12U.webp)以红幔标示井心，[月食内门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/actual/65D.webp)沿西阶使用连续筒拱和垂灯，[燕尾梯](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/actual/13U.webp)以银蓝灯柱引向东阶。21 跑各 280 级，保留原有可行走坡面，毯面贴合各级踏面和立面。
+- [夜宴厅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)保留长桌和宴席，增加纵向织毯、帷幔、餐器与灯树。[侍酒内庭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)设桶架和试饮台，拉闸能打开回听审席的近路。
+- [城主之间](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)保留七道红窗与御座，以成对翼像、卫甲、听席和祷书台列于两侧。天仪悬在地面星盘上方，避开战斗动线。[望桥南廊](actual/119E.webp)保留东桥和浮庭的俯瞰视线。
 
 ## 图册和镜头
 
-全部 1,312 张 WebP 均位于本设计目录。`dist` 不引用这些文件。离线使用时可直接打开 [index.html](index.html)。在仓库根目录提供 HTTP 静态服务时，图册另显示前往游戏参观模式的链接。
+全部 1,312 张 WebP 均位于本设计目录。`dist` 不引用这些文件。离线使用时可直接打开 [index.html](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/index.html)。在仓库根目录提供 HTTP 静态服务时，图册另显示前往游戏参观模式的链接。
 
 | 文件规则 | 张数 | 内容 |
 |---|---:|---|
@@ -61,7 +61,7 @@ Node.js 26.4.0。按项目既有环境预算，游戏机位在每间取参观朝
 | 1280 × 800，自由镜头 647 | — | 411,879 / 177 |
 | 单视角预算 | 450,000 / 200 | 450,000 / 200 |
 
-远景根据模型包围盒的实装尺寸保留支撑件。城主之间纵深逾百米，将该厅主陈设的可见距离设为 100 米。[东侧听席与仪仗](actual/42E.webp)的机位还会检查提交给显卡的胸甲与 32 条椅腿，防止远景只剩盔缨和椅背。
+远景根据模型包围盒的实装尺寸保留支撑件。城主之间纵深逾百米，将该厅主陈设的可见距离设为 100 米。[东侧听席与仪仗](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/13-crown/actual/42E.webp)的机位还会检查提交给显卡的胸甲与 32 条椅腿，防止远景只剩盔缨和椅背。
 
 实机使用 Apple M4 Pro、Chromium 与 ANGLE Metal。参观模式在 1280 × 800 和 412 × 892 各走完 121 间，核对区域与房名，无页面或控制台错误。图册在 1480 与 360 像素宽度各解码全部 1,312 张图。
 

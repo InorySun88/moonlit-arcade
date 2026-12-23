@@ -1,0 +1,49 @@
+fefc525f0349bfc8fab24f583ecb7adadcdf8497
+v26.4.0
+isolated sosuke 2251 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Saving Sosuke 108 3
+Saving Head 19 2
+isolated sosuke 2257 MCP for Blender [1, 7] 5.2.2 LTS Sosuke | 宗介 · 裁风 108 /design/characters/sosuke/blender/.qa/v32/Sosuke.blend
+Pose probes 76 max mm 0.012389509069573146
+Read Sosuke 43 joints 103 parts 2215 samples 24 clips
+isolated sosuke 2275 MCP for Blender [1, 7] 5.2.2 LTS Scene 3 factory
+Sosuke.glb 24 actions ['banner_09', 'banner_08', 'banner_07', 'banner_03', 'banner_02'] 24 tracks 43 joints 132266 tris 3 images
+Sosuke-Field.glb 24 actions ['banner_09', 'banner_08', 'banner_07', 'banner_03', 'banner_02'] 24 tracks 43 joints 63459 tris 3 images
+isolated sosuke 2287 MCP for Blender [1, 7] 5.2.2 LTS Sosuke | 宗介 · 裁风 108 /design/characters/sosuke/blender/.qa/v32/Sosuke.blend
+Pose probes 76 max mm 0.012389509069573146
+Read Sosuke 43 joints 103 parts 2215 samples 24 clips
+Rebuild identical
+isolated sosuke 2317 MCP for Blender [1, 7] 5.2.2 LTS Sosuke | Head · 头颈肩 19 /design/characters/sosuke/blender/.qa/v32/Head.blend
+isolated sosuke 2217 MCP for Blender [1, 7] 5.2.2 LTS Sosuke | 宗介 · 裁风 108 /design/characters/sosuke/blender/.qa/v32/Sosuke.blend
+check-yinling-motion.mjs --runtime --report / check-yinling-runtime.mjs / check-practice-roster.mjs / check-practice-roster-rigs.mjs
+Yinling's Blender body motion: 165 clips, 42208 frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.
+PASS: portrait button starts the near request even without a draw frame
+PASS: failed near download retries once on the next visit, never on every frame
+PASS: real mirror-party clones only show the full body in both views
+PASS: exact two Blender exports, 16 embedded JPEG decodes requested, 36,210/75,652 body triangles, gait and terrain actions, stale LOD request, combat wrists for 8 weapon families and 2 views, mirror, intact reflected body.
+PASS: 3 shipped characters, six restricted guest schools, independent drafts/HP/heat, retry/opponent, stale and failed loads; both fresh save slots unchanged.
+PASS real production roster loaders, 3 native fighters, 6 guest schools, gesture, finite camera, clean scene return; 1176 simulated frames (CPU, no WebGL).
+check-practice-roster-browser.mjs (temporary headless Metal, extended timeout, loopback)
+PASS controller desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS controller 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS isolated 3D stage desktop [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+PASS full game 844×390 touch [ '椿', '椿', '朱里', '银绫' ] real deck return, slot bytes + writes unchanged
+Loaded Sosuke 24
+Verified exact return to idle across all model panels
+Offline desktop and landscape passed [] []
+Video Idle 90 90
+Video Walk 112 202
+Video Run 120 322
+Video Walk 112 434
+Video Tassels 324 758
+Video gale_09 145 903
+Video gale_09 289 1192
+Video Idle 72 1264
+Rendered 1264 60 fps frames
+stream,h264,1280,720,60/1,21.066667,1264,
+66f5b3d65cdfcaa18753c80cf84647d2627698332214ef50b1e8ca0cb65bad30  Head.blend
+1c5597249aaad646c5689194f5c490152b12c62bcabc67a943f5b36f0b64f2c0  Sosuke.blend
+f8901768fbf4c40c8e5ccce34f6b5f38b8482b1a530bd61ff2569cf62ff9f113  Sosuke-Field.glb
+f5bff52149bd264f75dd8398fa8f06abe79ee419f5935c6120be12c267f88bd3  Sosuke.glb
+c3ab39d7ed510ad2504a4878920cf946eaebfb7b41b4e69f2009ccc439e3b46e  viewer.html
+f03e2a176531f0f30e95a628a07b986e120ef89e460eb55b9481ae9cc019ba99  review/motion.mp4

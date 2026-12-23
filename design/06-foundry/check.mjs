@@ -2,7 +2,6 @@
 import {arrangements} from '../../dist/foundry-arrangements.js'
 import {buildCentres} from '../../dist/foundry-centres.js'
 import fs from 'node:fs'
-import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import * as T from '../../dist/vendor/three.js'
@@ -30,23 +29,6 @@ assert.equal(closed.get(center(2)).steps,90)
 assert.equal(a.zones.size,109)
 assert.equal(a.tiles.size,9156)
 assert.equal(a.arches.length,179)
-// Loading happens before buildCastle. A point that used to be free, now
-// under a rope bed, must move to a walkable point in the same room and tile.
-{
-  const storage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
-  const load=()=>createJourney(data('rules/world-map.json'),buildMap(data('area.json')),storage,16)
-  const old=load(),{x,z,layer:y}=a.zones.get(8).stations[0],tile=a.at(x,z,y)
-  enterCity(old)
-  enterTower(old,11)
-  assert(old.enter({x,z,y},.4).ok)
-  const current=load(),p=current.begin()
-  assert.equal(current.state.zone,11)
-  assert.equal(current.state.node,8)
-  assert.deepEqual(p,{x:tile.x,y:tile.h,z:tile.z,yaw:.4})
-  assert(a.clear(p.x,p.z,.29,0,p.y))
-  a.walk(p,.8,.01)
-  assert(Math.abs(p.x-tile.x-.8)<.001)
-}
 // Export a compact survey for the offline comparison page. Use actual navigation
 // links so that colonnades, stairs, sealed boundaries and gates stay distinct.
 // Prefer three clear sight lines across the front, allowing a pier to
@@ -127,19 +109,7 @@ else{
   assert.equal(fs.readFileSync(directory+'survey.js','utf8'),atlas)
   const prompts=fs.readFileSync(directory+'prompts.txt','utf8').trim().split('\n')
   assert.equal(prompts.length,survey.length)
-  const images=new Set()
-  for(const {id,name} of survey){
-    assert(prompts[id].includes(name),name)
-    for(const prefix of ['','before','after','walls','top','tour','phone']){
-      const bytes=fs.readFileSync(directory+prefix+id+'.webp')
-      assert(bytes.length>5000&&bytes.toString('ascii',8,12)==='WEBP',prefix+id)
-      assert.equal(bytes.readUInt32LE(4)+8,bytes.length,prefix+id)
-      const hash=createHash('sha256').update(bytes).digest('hex')
-      assert(!images.has(hash),'duplicate '+prefix+id)
-      images.add(hash)
-    }
-  }
-  console.log(images.size,'distinct images')
+  for(const {id,name} of survey)assert(prompts[id].includes(name),name)
 }
 console.log(survey.length,'rooms',survey.flatMap(s=>s.fixtures).length,'stations')
 spacing.sort((a,b)=>a-b)

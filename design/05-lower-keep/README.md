@@ -2,7 +2,7 @@
 
 七层 20 听风楼的南扉从本区开，门外是 03 的守盏楼。22 井西看台的归镜通往沉星梯顶，可从高处把梯子放回北窖。[北窖接线与存档](../03-scarlet-cellar/specs.md)
 
-[全城方位](../castle-atlas.html) · [步行与塔井](approach.svg) · [六层平面](routes.svg) · [轴测与纵剖](structure.svg) · [施工尺寸](construction.md) · [原版实机验收](acceptance.md) · [109 室五视图与实机对照](rooms/index.html) · [逐室验收记录](rooms/README.md)
+[全城方位](../castle-atlas.html) · [步行与塔井](approach.svg) · [六层平面](routes.svg) · [轴测与纵剖](structure.svg) · [施工尺寸](construction.md) · [原版实机验收](acceptance.md) · [109 室五视图与实机对照](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/index.html) · [逐室验收记录](rooms/README.md)
 
 在柱列门厅抽开折剑楼的南扉，再从大道西墙经镜楼进来，王座悬在半空。近处有守卫，头顶有一圈能走的高廊，井壁深处还能看到青灯。眼前的王座就是以后从城主之间放下来的梯笼。
 

@@ -1,6 +1,6 @@
 # 08　王族墓穴施工放线
 
-[逐室五视图与实景](views/index.html) · [门禁初案](scheme.svg) · [逐室坐标](rooms.md) · [五层平面](routes.svg) · [剖面](structure.svg) · [实测](acceptance.md)
+[逐室五视图与实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/index.html) · [门禁初案](scheme.svg) · [逐室坐标](rooms.md) · [五层平面](routes.svg) · [剖面](structure.svg) · [实测](acceptance.md)
 
 ![倒悬王椁、双角引魂灯和渡船造型参考](study.png)
 

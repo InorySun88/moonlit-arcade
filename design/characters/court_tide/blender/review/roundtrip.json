@@ -1,0 +1,74 @@
+{
+  "portrait": {
+    "file": "Tide.glb",
+    "bones": 61,
+    "tris": 269230,
+    "maps": 8,
+    "tracks": [
+      "phase_3",
+      "phase_2",
+      "phase_1",
+      "tide_burst",
+      "tide_skill",
+      "court_tide_pursuit",
+      "tide_strike",
+      "Display",
+      "Recover",
+      "Run",
+      "Walk",
+      "Invitation",
+      "Idle"
+    ],
+    "actions": [
+      "court_tide_pursuit",
+      "Display",
+      "Idle",
+      "Invitation",
+      "phase_1",
+      "phase_2",
+      "phase_3",
+      "Recover",
+      "Run",
+      "tide_burst",
+      "tide_skill",
+      "tide_strike",
+      "Walk"
+    ]
+  },
+  "field": {
+    "file": "Tide-Field.glb",
+    "bones": 61,
+    "tris": 112694,
+    "maps": 8,
+    "tracks": [
+      "phase_3",
+      "phase_2",
+      "phase_1",
+      "tide_burst",
+      "tide_skill",
+      "court_tide_pursuit",
+      "tide_strike",
+      "Display",
+      "Recover",
+      "Run",
+      "Walk",
+      "Invitation",
+      "Idle"
+    ],
+    "actions": [
+      "court_tide_pursuit",
+      "Display",
+      "Idle",
+      "Invitation",
+      "phase_1",
+      "phase_2",
+      "phase_3",
+      "Recover",
+      "Run",
+      "tide_burst",
+      "tide_skill",
+      "tide_strike",
+      "Walk"
+    ]
+  }
+}

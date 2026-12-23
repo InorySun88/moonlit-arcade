@@ -1,0 +1,34 @@
+{
+  "portrait": {
+    "file": "Jinri.glb",
+    "vertices": 198956,
+    "triangles": 316555,
+    "weapon": 18540,
+    "primitives": 61,
+    "bytes": 22615104,
+    "maps": 8,
+    "texels": 10224290,
+    "bones": 85,
+    "clips": 57,
+    "samples": 5871,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "c18ff5900c830d346e672aa233382b9f3458a18cb7f896812a3028e48b6f0e4b"
+  },
+  "field": {
+    "file": "Jinri-Field.glb",
+    "vertices": 93292,
+    "triangles": 133290,
+    "weapon": 9493,
+    "primitives": 61,
+    "bytes": 13863756,
+    "maps": 8,
+    "texels": 2686976,
+    "bones": 85,
+    "clips": 57,
+    "samples": 5871,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "8d2e9a917efe3bca30b7cc6e1ba710ee6355722b9c9bc7b3d7474a219a647cad"
+  }
+}

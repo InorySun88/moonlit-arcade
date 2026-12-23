@@ -23,7 +23,7 @@
 
 **已施工。** [机关表](../../dist/outer-wall-plan.js)中的每台 `ladder` 绑定低处 `foot` 和高处 `trigger`。两格高差 8.96 米，梯尾初始悬空 2.85 米。底下可开箱，不能由下放梯或用地图传上去。只能在上站按 E 放梯。放下后，上下双向使用 E。梯脚有未领的宝箱时先领箱，再攀爬。升降按 35 厘米踏棍交替换手、换脚。关掉动态镜头时直接落到终点。落地后再写当前位置，重载不会悬在半空。
 
-![攀爬时同侧手脚错开，镜头从梯后跟随](review/ward-climb.jpg)
+![攀爬时同侧手脚错开，镜头从梯后跟随](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/ward-climb.jpg)
 
 **后区接入。** 两站北沿已接到[二区七层](../02-triumphal-avenue/citadel.md)，508 ↔ 94，502 ↔ 95。门平面取 `u=82.5`、`e=−7/+7`、`y=26.88`，一区 `z=−619.4`。对面格心按大道坐标为 `(±53.2, 26.88, −45.6)`。从 05 银针飞廊、06 西风雨棚经各自归镜往南进入，按 G 过门，按 E 放梯。关梯时拒绝普通点图传送到上站。
 
@@ -41,7 +41,7 @@
 | 后区内部 ID 与格坐标 | 10，u 155、e −96、7F | 11，u 115、e +61、7F |
 | 保存位 | 262144 | 524288 |
 
-![镜门映出主塔](review/ward-mirror.jpg)
+![镜门映出主塔](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/ward-mirror.jpg)
 
 塔楼按后区南面真实坐标放置。南扉与后区落点同 x、同高度，北移一格相接。画面显示当地的区号与区域名。跨过后门之前，镜塔由一区承载，战斗、掉落和存档仍属一区。镜门可随时返回，首次抵达不会标记后区已通。两座铁栅前均有宝箱，开箱不提闩。
 

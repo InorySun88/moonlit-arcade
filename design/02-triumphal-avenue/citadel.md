@@ -1,6 +1,6 @@
 # 02　施工、接线与存档
 
-[逐室地图](index.html)　·　[功能规格](specs.md)　·　[一区施工表](../01-outer-wall/construction.md)　·　[全城联调](../integration.md)
+[逐室地图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/index.html)　·　[功能规格](specs.md)　·　[一区施工表](../01-outer-wall/construction.md)　·　[全城联调](../integration.md)
 
 ## 坐标约定
 
@@ -47,7 +47,7 @@
 
 | 05 高处归镜 | 从后区看南扉 | 02 西梯 | 01 东梯 |
 |---|---|---|---|
-| [![银针飞廊](views/high86.jpg)](views/high86.jpg) | [![熔印门廊](views/rear87.jpg)](views/rear87.jpg) | [![断剑悬梯](views/descent86.jpg)](views/descent86.jpg) | [![外墙攀爬](views/outer-descent87.jpg)](views/outer-descent87.jpg) |
+| [![银针飞廊](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/high86.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/high86.jpg) | [![熔印门廊](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/rear87.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/rear87.jpg) | [![断剑悬梯](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/descent86.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/descent86.jpg) | [![外墙攀爬](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/outer-descent87.jpg)](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/02-triumphal-avenue/views/outer-descent87.jpg) |
 
 ## 六道侧门
 

@@ -1,0 +1,185 @@
+{
+  "branch": "codex/fujino-blender",
+  "base": "a715c5a2",
+  "reference": "94910b32",
+  "combatStudy": "17ee8e8b5e5cd2c76bb913f8737bb940a7abc7e2",
+  "mcp": {
+    "transport": "stdio",
+    "protocolVersion": "2025-11-25",
+    "server": "fujino-private-blender",
+    "tools": [
+      "inspect_fujino",
+      "run_fujino"
+    ],
+    "client": "mcp.ClientSession",
+    "listeningPorts": [],
+    "identityChecks": [
+      "session id",
+      "PID",
+      "scene",
+      "background",
+      "config",
+      "tmp"
+    ],
+    "verifiedScriptCalls": 291,
+    "startLocal": "2026-12-22 18:23:45",
+    "firstInspection": {
+      "pid": 17118,
+      "scene": "Fujino • Lion Oath",
+      "background": true,
+      "config": ".qa/fujino-x7p34eac/user/config",
+      "tmp": ".qa/fujino-x7p34eac/tmp/blender_W67pAc",
+      "file": "",
+      "version": "5.2.2 LTS",
+      "objects": [
+        "Cube",
+        "Light",
+        "Camera"
+      ],
+      "total": 3
+    },
+    "lastInspection": {
+      "pid": 17118,
+      "scene": "Fujino • Lion Oath",
+      "background": true,
+      "config": ".qa/fujino-x7p34eac/user/config",
+      "tmp": ".qa/fujino-x7p34eac/tmp/blender_1Q7BFN",
+      "file": "Fujino.blend",
+      "version": "5.2.2 LTS",
+      "objects": [
+        "Fujino",
+        "Portrait | Amber eyes",
+        "Portrait | Ears",
+        "Portrait | Eyelashes"
+      ],
+      "total": 262
+    },
+    "closedLocal": "2026-12-22 23:38:55",
+    "masterSha256": "5d41fa63f47f2d975f3d1db0e0c8f0a7f4ec87dc25ec91e46adad0f69549e36a"
+  },
+  "flags": [
+    "--background",
+    "--factory-startup",
+    "--disable-autoexec",
+    "--threads",
+    "4",
+    "--python-exit-code",
+    "1"
+  ],
+  "isolatedRoot": ".qa/fujino-x7p34eac",
+  "privatePaths": [
+    "home",
+    "user/config",
+    "user/datafiles",
+    "user/scripts",
+    "user/extensions",
+    "cache",
+    "tmp",
+    "client.log",
+    "blender.log"
+  ],
+  "reopened": {
+    "file": "Fujino.blend",
+    "sha256": "d135d8641743c8797d0de73e9339bace0ce36d45ea3a7c7ca536d5792aaa0556",
+    "blender": "5.2.2 LTS",
+    "pid": 45349,
+    "scene": "Fujino • Lion Oath",
+    "background": true,
+    "frame": 86,
+    "render": "CYCLES",
+    "images": {
+      "a03-collar.png": 1611076,
+      "a05-obi.png": 1823495,
+      "a07-greatsword.png": 861369,
+      "brocade.png": 2909020,
+      "c01-bodice.png": 2296956,
+      "c02-sleeves.png": 1571410,
+      "c03-skirt.png": 1925882,
+      "c04-boots.png": 1653467,
+      "face.png": 2177713,
+      "hair.png": 1906579
+    },
+    "parts": 254,
+    "shapeKeys": 134,
+    "bones": 60,
+    "actions": 62,
+    "externalLibraries": 0,
+    "collections": [
+      "00  |  Rig · 动作",
+      "01  |  Portrait · 面容",
+      "02  |  Garnet · 眼镜耳饰",
+      "03  |  Coiffure · 发束",
+      "04  |  Wisteria · 藤花簪",
+      "05  |  Silk · 交领",
+      "06  |  Obi · 结绳",
+      "07  |  Lion · 右臂重甲",
+      "08  |  Sleeve · 左袖",
+      "09  |  Train · 裙裾",
+      "10  |  Boots · 战靴",
+      "11  |  Lionheart · 大剑",
+      "12  |  Studio · 摄影棚"
+    ]
+  },
+  "standaloneRender": {
+    "masterSha256": "d135d8641743c8797d0de73e9339bace0ce36d45ea3a7c7ca536d5792aaa0556",
+    "singleFile": true,
+    "matchPackedImages": {
+      "a03-collar.png": "ee00af32d297b5d9704912df1f5574bcfa28e0fd1599bb88834cb5badce82ac4",
+      "a05-obi.png": "3dd709d928451a38b28b3fe467b79c3a6a78108117adf321e7f1d15c0c0a6172",
+      "a07-greatsword.png": "7b8e2db4f7beb210b1f07023c84537f798d84de1652566ddc068317d91318044",
+      "brocade.png": "a4bc8f2f47528065716ca181b36c8e239913cf3d05fff002ba9d58c5f2f57f87",
+      "c01-bodice.png": "822e505939d9687e91dc3bf6e8dfa6c0961d1841479a7273456f32bc25a9fe11",
+      "c02-sleeves.png": "c221e377250f2951040b1a1d8a2ae87247eb513679a64b0c7c331eead10d4924",
+      "c03-skirt.png": "0d143fb167909ac51e0062c9d53445efb15d518c0e524a5ac7023fe8f9ab1bc7",
+      "c04-boots.png": "1da3a6da80c8cd30d4382a274309045fad561ce721dc484392381cd512b38382",
+      "face.png": "a5b0d97f3e2493cc797e937e8f7c77dae6547a0057f98b82d86c8251acdd8f56",
+      "hair.png": "656ca0bdc17f4b5bf2f1ebe9cf90fbc840d974f84c8c90a94db4c8b4de2194f9"
+    },
+    "renderer": "CYCLES",
+    "frame": 86,
+    "resolution": [
+      1440,
+      2160
+    ],
+    "matches": "review/Fujino.png",
+    "rgbSha256": "97156bbd1ef0344f50d7bee304104eb32fa33a4d269cb8b676ac873c25b499a6"
+  },
+  "independentChecks": {
+    "npm run audit": {
+      "pid": 97422,
+      "temporaryDirectory": ".qa/audit-1797953961778/.fujino-5QATIv/tmp/blender_aPjcb0",
+      "log": ".qa/audit-1797953961778/build.log",
+      "identicalSha256": {
+        "review/contacts.json": "2e69747d60e391779b97ecf15393fa2f9437c4fa17d8645fc958655e28f3e417"
+      }
+    },
+    "npm run build": {
+      "pid": 210,
+      "temporaryDirectory": ".qa/build-1797954144287/.fujino-TMDdjx/tmp/blender_3EbDlS",
+      "log": ".qa/build-1797954144287/build.log",
+      "identicalSha256": {
+        "Fujino.glb": "a62f376b2b692ecc6f51ef1201723152a54360edcef62ea9768e55c2dd4e4fa5",
+        "Fujino-Field.glb": "f903d2c64496fc566600097099c819704775fb7a2d2a05f6f268a6f3552dcf15",
+        "viewer.html": "05810e48533afce247509af963a268d57405d5c7b8fb3050bef4b897f26009ac",
+        "field.html": "a7b1a8a6d16605ae05b2ca37a3373a2768ff931096963fe493dcabdd0b70356c",
+        "budget.json": "ac63d044e5998ff91dcdcd443fd6f26c71e4e8dbf97b2a6cc4f3241ba50bfaf4",
+        "review/ranges.json": "fa87422b6d14c39a97e6ce24a8c4147c4b5590b15ac24a3163ebc4e7c41492b5",
+        "review/validation.json": "2aa41031e6fd3b44dd4a45f7e3708dd49a7461a4c3c35cf7a89fa85c48e35782"
+      }
+    }
+  },
+  "publicPackaging": {
+    "transport": "stdio",
+    "server": "fujino-private-blender",
+    "protocolVersion": "2025-11-25",
+    "listeningPorts": [],
+    "isolatedRoot": ".qa/fujino-uqrmjxl2",
+    "pid": 45349,
+    "scene": "Fujino • Lion Oath",
+    "verifiedScriptCalls": 4,
+    "closedLocal": "2026-12-23 00:53:50",
+    "relativePackedPaths": 10,
+    "identicalNativeMesh": true,
+    "identicalNativeSamples": 1567
+  }
+}

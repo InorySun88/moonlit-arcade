@@ -1,5 +1,7 @@
 # 双刀 · 朱里　AKARI
 
+[Blender 重制与实测](blender/README.md)　·　[全身工程](blender/Akari.blend)　·　[同步对照](blender/viewer.html)　·　[动作短片](blender/review/motion.mp4)
+
 《月蚀迷城》　｜　双刀系 NPC　｜　25 岁　｜　162 厘米　｜　朝凪与夕凪
 
 [离线预览器](model/viewer.html)　·　[角色与双刀 GLB](model/Akari.glb)　·　[Sculta 硬表面件](model/Akari.sculta)　·　[动作关键帧](model/akari-action.jpg)

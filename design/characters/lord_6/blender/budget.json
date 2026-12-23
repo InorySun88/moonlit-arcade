@@ -1,0 +1,34 @@
+{
+  "portrait": {
+    "file": "Qiangwei.glb",
+    "vertices": 242338,
+    "triangles": 386358,
+    "weapon": 52615,
+    "primitives": 61,
+    "bytes": 30753424,
+    "maps": 7,
+    "texels": 9175714,
+    "bones": 108,
+    "clips": 57,
+    "samples": 5134,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "b7d7b834f9a60b0e71c9876bc53e5c3bfe14166f370394513c090ab2e7cc19bf"
+  },
+  "field": {
+    "file": "Qiangwei-Field.glb",
+    "vertices": 112307,
+    "triangles": 160795,
+    "weapon": 26794,
+    "primitives": 61,
+    "bytes": 21344380,
+    "maps": 7,
+    "texels": 2424832,
+    "bones": 108,
+    "clips": 57,
+    "samples": 5134,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "b8ce1475cdcfa9ec44548969dc534e5a38eba5bf0c2f1277776d27ccdb8731ff"
+  }
+}

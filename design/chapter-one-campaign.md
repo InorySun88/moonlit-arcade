@@ -44,6 +44,6 @@ The validation seeds use 1400009 + 104729 × index, plus 700001 for the collecti
 ## Reproduction
 
 - [All 120 receipts](qa/chapter-one-autoplay.ndjson.gz) contain the seeds, routes, movement, loadouts, battles and outcomes. `npm run chapter:checks` checks the map, saves, catalog, loot and these receipts. Intentional wrong-slot tests log a mode mismatch.
-- `node check-chapter-balance.mjs run ./my-receipts.ndjson.gz` regenerates all runs with the real campaign. `node check-chapter-run.mjs completion tune 0 1 --witness` reproduces both exits after winning.
+- `node check-chapter-balance.mjs ./my-receipts.ndjson.gz` regenerates all runs with the real campaign. `node check-chapter-run.mjs completion tune 0 1 --witness` reproduces both exits after winning.
 - The [original All Cards reference](qa/chapter-one-all-cards-main.json) still covers all 52 formations and the lord. The [outer wall reference](qa/chapter-one-outer-wall.json) covers the chapel opening, inventory, catalog and five save snapshots.
 - See [first-area acceptance](01-outer-wall/acceptance.md) for the browser and whole-castle checks.

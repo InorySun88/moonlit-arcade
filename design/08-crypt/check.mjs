@@ -1,3 +1,4 @@
+import './check-shrine-bays.mjs'
 import fs from 'node:fs'
 import {orders,pools} from '../../dist/crypt-offerings.js'
 import {patrolLane} from '../../dist/field-patrol.js'

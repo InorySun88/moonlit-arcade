@@ -427,6 +427,49 @@ export function lighting(scene,tex){
   return {U,surfaces,sky}
 }
 
+// Dust motion is shader-only and bounded to <0.88 units. Keep points in
+// their original additive-blend order, but don't submit whole blocks that
+// lie outside the shader's depth range in this actual (main or mirror) view.
+function depthLimitDust(points){
+  const g=points.geometry,positions=g.attributes.position.array,n=positions.length/3
+  if(n<2048)return
+  const step=128,boxes=[],mask=new Uint8Array(Math.ceil(n/step)).fill(2)
+  const index=new T.BufferAttribute(n>65535?new Uint32Array(n):new Uint16Array(n),1)
+  index.setUsage(T.DynamicDrawUsage);g.setIndex(index)
+  for(let start=0;start<n;start+=step){
+    let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+    for(let i=3*start,end=3*Math.min(n,start+step);i<end;i+=3){
+      const x=positions[i],y=positions[i+1],z=positions[i+2]
+      x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z)
+      x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z)
+    }
+    boxes.push((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,(x1-x0)/2,(y1-y0)/2,(z1-z0)/2)
+  }
+  let px=NaN,py=NaN,pz=NaN,pt=NaN
+  points.onBeforeRender=(_renderer,_scene,camera)=>{
+    const m=camera.matrixWorldInverse.elements,x=m[2],y=m[6],z=m[10],t=m[14]
+    if(x===px&&y===py&&z===pz&&t===pt)return
+    px=x;py=y;pz=z;pt=t
+    const ax=Math.abs(x),ay=Math.abs(y),az=Math.abs(z)
+    let changed=false
+    for(let i=0,k=0;i<mask.length;i++,k+=6){
+      const center=x*boxes[k]+y*boxes[k+1]+z*boxes[k+2]+t
+      const radius=ax*boxes[k+3]+ay*boxes[k+4]+az*boxes[k+5]
+      const keep=+(center+radius>=-43&&center-radius<=1)
+      if(keep!==mask[i]){mask[i]=keep;changed=true}
+    }
+    if(!changed)return
+    let written=0
+    for(let b=0;b<mask.length;b++)if(mask[b]){
+      const begin=b*step,end=Math.min(n,begin+step)
+      for(let i=begin;i<end;i++)index.array[written++]=i
+    }
+    g.setDrawRange(0,written)
+    index.clearUpdateRanges()
+    if(written){index.addUpdateRange(0,written);index.needsUpdate=true}
+  }
+}
+
 // The light around each wick, airborne dust and scattered window light
 // write no depth, so the same geometry can be drawn into the floor mirror.
 export function atmosphere(scene,map,world,U){
@@ -483,7 +526,9 @@ export function atmosphere(scene,map,world,U){
       }
     `)
     if(embers)shader.defines.EMBER=1
-    install(new T.Points(g,shader))
+    const points=new T.Points(g,shader)
+    if(!embers)depthLimitDust(points)
+    install(points)
   }
   lights(world.flames,true)
   const dust=[]

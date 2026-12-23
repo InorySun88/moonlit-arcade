@@ -116,6 +116,20 @@ async function boot(){
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
   scene.add(layer)
   let map,lift,ride=null,customDistance=false
+  function releaseParkedPracticeFrame(){
+    // Exit-to-deck pauses the field renderer. Its last battle drawing can
+    // otherwise keep a disposed opponent alive until the deck is closed.
+    const list=renderer.renderLists.get(scene,0)
+    const detached=({object})=>{
+      if(!object?.parent)return false
+      for(let p=object;p;p=p.parent)if(p===scene)return false
+      return true
+    }
+    if(list.opaque.some(detached)||list.transmissive.some(detached)||list.transparent.some(detached)){
+      list.init()
+      list.finish()
+    }
+  }
   function mount(area){
     if(map===area)return
     // Discard only area-owned GPU resources. Character, atlas textures and lighting stay resident.
@@ -1122,7 +1136,7 @@ async function boot(){
       else conversation()
     }
     story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,roster,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.

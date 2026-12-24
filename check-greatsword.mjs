@@ -14,6 +14,15 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     return {p,events,hits:events.filter(e=>e.type==='damage'&&e.skillId===d.id)}
   }
 
+  function checkZenithQuote(result,atk){
+    const {p,hits}=result
+    assert(p.zenithForecast?.length)
+    for(const row of p.zenithForecast){
+      const actual=hits.filter(h=>h.target===row.id).map(h=>Math.round(100*h.raw/atk))
+      // Actual death or evade can cut the quote short.
+      assert.deepEqual(actual,row.powers.slice(0,actual.length))
+    }
+  }
   function moved(s,id,to){
     const b=s.battle,uid=b.hand[index(s,id)]
     b.hand.splice(b.hand.indexOf(uid),1);b[to].push(uid);return uid
@@ -79,21 +88,40 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     assert.match(G.cardReason(s,index(s,'arts_zenith_6')),/浮空/)
     const g=cast(s,'arts_zenith_2');assert.equal(g.hits.length,2)
     assert(g.hits[0].launch&&!g.hits[1].slam&&a.airborne&&!z.airborne)
-    const air=cast(s,'arts_zenith_2').hits
+    assert(!/砸落 \+/.test(g.p.detail),'a first Twin launch must not promise a slam')
+    checkZenithQuote(g,G.actorAtk(s));assert(g.p.zenithForecast[0].powers[1]>g.p.zenithForecast[0].powers[0])
+    const twin=cast(s,'arts_zenith_2'),air=twin.hits
     assert.equal(air.length,2);assert(air[1].slam&&!a.airborne);assert.equal(air[1].slamDamage,Math.round(a.maxhp*.05))
+    assert(twin.p.detail.includes('砸落 +'+air[1].slamDamage),'airborne Twin quote matches the landed second hit')
+    checkZenithQuote(twin,G.actorAtk(s))
     cast(s,'arts_zenith_1');b.heat=69;b.heatUsed=6
     const cloud=cast(s,'arts_zenith_4');assert.equal(cloud.hits.length,4);assert.equal(b.heatUsed,69)
     const boss=battle('zenith',12,1,{node:43,type:'主Boss'}),bossUnit=boss.battle.enemies[0];bossUnit.airborne=true
-    assert(['boss','hidden'].includes(bossUnit.kind));const seam=cast(boss,'arts_zenith_6').hits[0];assert.equal(seam.slamDamage,Math.round(bossUnit.maxhp*.01))
+    assert(['boss','hidden'].includes(bossUnit.kind));const seam=cast(boss,'arts_zenith_6');assert.equal(seam.hits[0].slamDamage,Math.round(bossUnit.maxhp*.01))
+    assert(seam.p.detail.includes('砸落 +'+seam.hits[0].slamDamage),'boss seam quote matches its 1% slam')
+    checkZenithQuote(seam,G.actorAtk(boss))
     const one=moved(s,'arts_zenith_1','discard'),two=moved(s,'arts_zenith_4','discard')
     b.heat=70;b.heatUsed=0;a.airborne=true
-    const i=index(s,'arts_zenith_7');assert(G.playCard(s,i,['recover']).ok)
+    const i=index(s,'arts_zenith_7'),ray=G.definition(s,b.hand[i]),rayQuote=G.combos.plan(s,ray,i,['recover']),eventStart=b.events.length
+    assert(G.playCard(s,i,['recover']).ok)
+    const raySlam=b.events.slice(eventStart).find(h=>h.type==='damage'&&h.skillId===ray.id&&h.slam)
+    assert(raySlam&&rayQuote.detail.includes('砸落 +'+raySlam.slamDamage),'ray recovery does not change its slam quote')
+    checkZenithQuote({p:rayQuote,hits:[raySlam]},G.actorAtk(s))
     assert(['arts_zenith_1','arts_zenith_4'].every(id=>b.hand.some(uid=>G.katana.origin(s,uid)===id&&b.cardAcquisition[uid]==='search')))
     moved(s,'arts_zenith_1','discard');moved(s,'arts_zenith_4','discard')
     assert(cast(s,'arts_zenith_3').p.price.mode==='vent')
     b.heat=69;b.heatUsed=0;a.airborne=false
-    const dawn=cast(s,'arts_zenith_9').hits
+    const dawnCast=cast(s,'arts_zenith_9'),dawn=dawnCast.hits
     assert.equal(dawn.length,3);assert(dawn[0].launch&&dawn[2].slam&&!a.airborne);assert.equal(b.heat,100)
+    assert(dawnCast.p.detail.includes('砸落 +'+dawn[2].slamDamage),'Dawn quotes its own launch and last-hit slam even on a grounded target')
+    checkZenithQuote(dawnCast,G.actorAtk(s));assert(dawnCast.p.zenithForecast[0].powers[1]>dawnCast.p.zenithForecast[0].powers[0])
+    // All-target rain computes each unit's air state separately, not the
+    // selected foe's value multiplied by every enemy.
+    a.airborne=true;z.airborne=false;b.heat=75;b.heatUsed=0
+    const rain=cast(s,'arts_zenith_8')
+    assert.equal(rain.p.zenithForecast.length,2);checkZenithQuote(rain,G.actorAtk(s))
+    assert(rain.p.note.includes('目标1')&&rain.p.note.includes('目标2'))
+    assert(rain.p.zenithForecast[0].powers[0]>rain.p.zenithForecast[1].powers[0])
   }
   const [dawn,,,sea,,wheel,,stone,,bank]=disciplines.twilight.cards
   const [crescent,gate]=disciplines.sleight.cards
@@ -120,6 +148,47 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
   function read(s,i){
     const b=s.battle,d=G.definition(s,b.hand[i]),p=G.combos.plan(s,d,i)
     return {d,p,preview:forecast(b,d,p),label:cardRule(d,p).label}
+  }
+
+  {
+    const deck=Object.entries({arts_zenith_1:3,arts_zenith_2:2,arts_zenith_5:3,arts_zenith_6:3,arts_zenith_9:2,tech_greatsword:2,weapon_greatsword:3,arts_oath_5:2}).flatMap(([id,n])=>Array(n).fill(id))
+    const j=journey(5);openDeck(j,'greatsword',deck);throne(j)
+    const s=j.state,b=s.battle,e=b.enemies[0]
+    assert.deepEqual([s.lv,s.atk,s.def,b.turn,b.swaps,e.maxhp],[1,19,7,1,0,2646])
+    playDrawn(j,'arts_zenith_1');assert(e.airborne)
+    const index=held(s,'arts_zenith_6'),d=G.definition(s,b.hand[index]),before=JSON.stringify(s)
+    assert(index>=0&&!G.cardReason(s,index))
+    const p=G.combos.plan(s,d,index)
+    assert.equal(JSON.stringify(s),before,'preview must not change RNG, enemy, heat or physical hand')
+    const mark=b.events.length;playDrawn(j,'arts_zenith_6')
+    const h=b.events.slice(mark).find(e=>e.type==='damage'&&e.skillId===d.id&&e.slam)
+    assert.equal(h.slamDamage,26);assert.match(p.detail,/砸落 \+26(?:\D|$)/)
+    assert.equal(h.raw,36.280499999999996)
+    assert.match(p.note,/单体191%/)
+    checkZenithQuote({p,hits:[h]},G.actorAtk(s))
+    assert(!e.airborne);assert.equal(s.rng,687106635);assert.equal(e.hp,2576)
+    console.log('Zenith exact natural first boss: quote +26, landed +26, identical RNG and HP.')
+    const field=journey(8);openDeck(field,'greatsword',deck)
+    const f=field.state,r=field.room(7,1),prior=[...field.area(1).zones.values()].filter(v=>v.id<r.id&&['战斗','精英'].includes(v.type)).length
+    const ctx={zone:1,node:r.id,type:r.type,depth:r.depth,fieldCell:G.exploration.endCell(G.exploration.layout(r)),encounterIndex:r.encounterIndex??prior}
+    const {monsters}=G.court.encounter(f,{...ctx,waves:[]})
+    ok(G.startBattle(f,{...ctx,roaming:true,waves:[],monsters}))
+    const fb=f.battle,foe=fb.enemies[fb.enemyIndex]
+    assert.deepEqual([fb.roomKind,foe.maxhp,foe.kind,fb.monsterData[foe.monsterId].fieldBoss],['normal',1005,'boss',true])
+    playDrawn(field,'arts_zenith_1');assert(foe.airborne)
+    const fi=held(f,'arts_zenith_6'),fd=G.definition(f,fb.hand[fi]),pre=JSON.stringify(f),quote=G.combos.plan(f,fd,fi)
+    assert.equal(JSON.stringify(f),pre);const start=fb.events.length
+    playDrawn(field,'arts_zenith_6')
+    const landed=fb.events.slice(start).find(e=>e.type==='damage'&&e.skillId===fd.id&&e.slam)
+    assert.equal(landed.slamDamage,50);assert.match(quote.detail,/砸落 \+50(?:\D|$)/)
+    checkZenithQuote({p:quote,hits:[landed]},G.actorAtk(f))
+    assert.equal(f.rng,3924263699);assert.equal(foe.hp,904)
+    const secret=battle('zenith',12,1,{node:43,type:'隐藏Boss',secretIndex:0}),su=secret.battle.enemies[0]
+    assert.deepEqual([secret.battle.roomKind,su.kind,su.maxhp],['hidden','hidden',3522])
+    su.airborne=true
+    const hidden=cast(secret,'arts_zenith_6')
+    assert.equal(hidden.hits[0].slamDamage,35);assert.match(hidden.p.detail,/砸落 \+35(?:\D|$)/)
+    console.log('Zenith normal field borrowed boss template: quote +50/actual +50, same RNG and HP; hidden boss quote +35/actual +35.')
   }
 
   for(const initial of [100,150,300]){

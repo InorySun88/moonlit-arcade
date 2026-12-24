@@ -32,6 +32,12 @@ export const body=b=>b?.arm==='greatsword'&&!b.morph&&!b.summon
 export const native=(b,d)=>body(b)&&d?.family==='greatsword'&&!!schools[d.move?.school]&&!d.aspect
 export const overflow=b=>Math.max(0,b.heat-b.heatCap)
 const game=()=>globalThis.SoulGame
+// Field encounters reuse boss templates but still take the book's ordinary 5% slam.
+// The same fixed amount drives both quotation and the landed damage event.
+export function slamDamage(b,e,d=b.monsterData?.[e.monsterId]||game().MONSTERS[e.monsterId]){
+  const boss=(e.kind==='boss'||e.kind==='hidden')&&(!d.fieldBoss||b.roomKind==='boss'||b.roomKind==='hidden')
+  return Math.round(e.maxhp*(boss?.01:.05))
+}
 const card=(s,id)=>game().definition(s,id)
 const style=(s,id)=>card(s,id)?.move?.school
 const key=(s,id)=>card(s,id)?.move?.sword
@@ -59,6 +65,35 @@ export function selection(s,d,path=[]){
   if(!ids.length)return {source:d}
   if(!path.length)return {source:d,sword:true,options:ids,mode:k}
   return {source:d,pick:path[0]}
+}
+// Quote per-target pre-defense power without changing the resolution's base
+// coefficient. This assumes a hit lands and the target lives through each
+// segment; defense, evade, critical, final HP/guard and fixed slam are separate.
+function zenithForecast(s,d,p){
+  const b=s.battle,m=d.move,foe=b.enemies[b.enemyIndex],all=p.targetMode==='all'
+  const targets=all?b.enemies.filter(e=>e.hp>0):foe?.hp>0?[foe]:[]
+  if(!targets.length)return
+  const owned=native(b,d)&&!p.as&&!p.choice?.borrowed&&!d.copiedName
+  const heatBoost=owned?1+(p.swordOverflow??overflow(b))/100:1
+  const airBonus=m.airPlus?m.airPlus*(p.power/p.base):0
+  const rows=targets.map(e=>{
+    let air=!!e.airborne
+    const powers=Array.from({length:p.hits||1},(_,i)=>{
+      // Same segment share as damageTargets: a Dawn channel is full.
+      const share=p.channel?.powers?p.channel.powers[i]/m.power:p.channel&&!p.channel.full&&i>0?.25:1
+      const damage=(p.power+(air?airBonus:0))*share*(1+(e.exposed||0)/100)*heatBoost*(owned&&air?1.5:1)*(owned&&e.oathChastise===b.turn?1.5:1)
+      const lift=m.sword==='twin'||m.sword==='dawn'?i===0:!p.slam&&!!(m.lift||p.bond?.air)
+      const slam=(air||m.sword==='dawn'&&i===0)&&(p.slam||m.slam||m.sword==='dawn'||m.sword==='twin'&&p.swordAir)&&i===(p.hits||1)-1
+      if(slam)air=false
+      else if(lift)air=true
+      return Math.round(damage)
+    })
+    return {id:e.instanceId,powers}
+  })
+  p.zenithForecast=rows
+  const text=a=>a.every(v=>v===a[0])?a[0]+'% × '+a.length:a.map(v=>v+'%').join(' → ')
+  const same=rows.every(r=>JSON.stringify(r.powers)===JSON.stringify(rows[0].powers))
+  p.note=(all?(same?'全体每名'+text(rows[0].powers):'全体 · '+rows.map((r,i)=>'目标'+(b.enemies.indexOf(targets[i])+1)+' '+text(r.powers)).join('；')):'单体'+text(rows[0].powers))+'（防御前，假定命中）'
 }
 export function prepare(s,d,p,pick){
   const b=s.battle,m=d.move,foe=b.enemies[b.enemyIndex]
@@ -92,7 +127,10 @@ export function prepare(s,d,p,pick){
     // The stop is the printed nominal cap, not the overflow buffer. A card already over cap has one impact, not a runaway channel.
     p.channel.full=true
   }
-  if(p.power)p.note=(p.targetMode==='all'?'全体':'单体')+Math.round(p.power)+'% × '+p.hits
+  if(p.power){
+    if(m.school==='zenith')zenithForecast(s,d,p)
+    else p.note=(p.targetMode==='all'?'全体':'单体')+Math.round(p.power)+'% × '+p.hits
+  }
 }
 export function snapshot(s,d,ctx,p){
   const b=s.battle,m=d.move,owned=native(b,d)&&!p.as&&!ctx.echo&&!ctx.borrowed&&!ctx.shadow

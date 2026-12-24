@@ -359,9 +359,8 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  if(vulnerable)damage=Math.round(damage*(100+vulnerable)/100);
  // One landed hit. Only the weapon part can crit, gain vulnerability or triple shield damage.
  const slam=(e.airborne||ctx.card?.move?.sword==='dawn'&&ctx.hit===1)&&ctx.slam&&ctx.hit===ctx.hits;
- // Ordinary field encounters borrow the courtyard boss templates. Cap only actual boss encounters at 1%.
- const swordBoss=(e.kind==='boss'||e.kind==='hidden')&&(!d.fieldBoss||b.roomKind==='boss'||b.roomKind==='hidden');
- const marks=e.oboroMarks||0,bookBonus=!fixed&&ctx.bookMaxHp?Math.round(e.maxhp*ctx.bookMaxHp*((e.kind==='boss'||e.kind==='hidden')?.5:1)):0,slamAmount=slam?(ctx.card?.move?.sword?Math.round(e.maxhp*(swordBoss?.01:.05)):G.katana.slamDamage(e,marks)):0,bonus=bookBonus+slamAmount+(ctx.swordFlat||0);
+
+ const marks=e.oboroMarks||0,bookBonus=!fixed&&ctx.bookMaxHp?Math.round(e.maxhp*ctx.bookMaxHp*((e.kind==='boss'||e.kind==='hidden')?.5:1)):0,slamAmount=slam?(ctx.card?.move?.sword?G.combos.great.slamDamage(b,e,d):G.katana.slamDamage(e,marks)):0,bonus=bookBonus+slamAmount+(ctx.swordFlat||0);
  if(slam){delete e.airborne;delete e.oboroMarks;}
  const full=damage+bonus,oldHp=b.hp;
  // Extra shield damage never multiplies the overflow to ordinary guard or HP.

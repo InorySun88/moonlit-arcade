@@ -113,7 +113,11 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
     const uid=take(keep),target=take('arts_zenith_7');use(uid,[target]);const morning=grave('arts_zenith_1'),cloud=grave('arts_zenith_4')
     b.enemies[b.enemyIndex].airborne=air
     const r=use(uid,['recover']);assert.equal(!!r.p.fizzle,!air);assert.equal(r.hits.length,air?1:0)
-    if(air){assert(r.hits[0].slam);assert(b.hand.includes(morning)&&b.hand.includes(cloud));assert(!b.discard.includes(morning)&&!b.discard.includes(cloud))}
+    if(air){assert(r.hits[0].slam);assert(b.hand.includes(morning)&&b.hand.includes(cloud));assert(!b.discard.includes(morning)&&!b.discard.includes(cloud))
+      const quote=r.p.zenithForecast[0].powers[0],actual=Math.round(r.hits[0].raw/G.actorAtk(s)*100)
+      assert.equal(quote,actual,'katana-borrowed Ray quotes only its actual copied power, without +50% native Zenith')
+      assert.equal(quote,Math.round(r.p.power),'borrowed Ray has no native air multiplier')
+    }
     else assert(b.discard.includes(morning)&&b.discard.includes(cloud))
     assert(b.hand.includes(target));assert.equal(b.heatUsed,50);verifyPiles(s)
   }

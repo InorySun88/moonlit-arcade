@@ -529,7 +529,7 @@ for(const key of schools){
   assert(!forecast(b,d,p).includes('结束回合'))
   play(s,id)
   assert.equal(b.turn,1)
-  const strikes=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id&&e.source==='player'&&!e.shadow)
+  const strikes=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id&&e.source==='player'&&!e.shadow&&!e.follow)
   if(key==='swarm'){
     assert.deepEqual([strikes.length,b.sun,b.moon,b.heat,b.heatUsed],[0,0,0,89,35])
     assert.equal(b.events.find(e=>e.type==='lanterns').order.length,10)

@@ -59,13 +59,36 @@ function discard(asset){
   for(const o of owned)o.dispose()
   for(const image of images)image.close()
 }
+// The outermost points of the boot on a foot, in the frame of its bone. Whichever way the
+// foot turns, one of them is within a few millimetres of the lowest point of the real mesh.
+function bootPoints(scene,foot){
+  const at=[],v=new T.Vector3(),m=new T.Matrix4(),far=[],reach=160
+  scene.traverse(o=>{
+    const id=o.isSkinnedMesh?o.skeleton.bones.indexOf(foot):-1
+    if(id<0)return
+    const {position,skinIndex,skinWeight}=o.geometry.attributes
+    m.multiplyMatrices(o.skeleton.boneInverses[id],o.bindMatrix)
+    for(let i=0;i<position.count;i++){
+      let w=0
+      for(let k=0;k<4;k++)if(skinIndex.getComponent(i,k)===id)w+=skinWeight.getComponent(i,k)
+      if(w>=.6){v.fromBufferAttribute(position,i).applyMatrix4(m);at.push(v.x,v.y,v.z)}
+    }
+  })
+  for(let n=0;n<reach&&at.length;n++){
+    const y=1-(2*n+1)/reach,r=Math.sqrt(1-y*y),a=n*2.39996,x=r*Math.cos(a),z=r*Math.sin(a)
+    let best=0,most=-Infinity
+    for(let i=0;i<at.length;i+=3){const d=at[i]*x+at[i+1]*y+at[i+2]*z;if(d>most){most=d;best=i}}
+    if(!far.includes(best))far.push(best)
+  }
+  return far.length?far.map(i=>new T.Vector3(at[i],at[i+1],at[i+2])):[new T.Vector3()]
+}
 // The caller owns the gameplay skeleton, hit tests, camera, weapon contacts and the old visual.
 // Only the active actor subscribes, and only one visual is mounted. Failed loads keep the fallback.
 export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel){
   let request,attempt,tier,view,mixer,clips,action,shown=true,last=['Idle',0,null]
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
   let settle=null // between two clips of a card battle
-  const turned=new T.Quaternion()
+  const turned=new T.Quaternion(),boots=new WeakMap()
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
@@ -78,7 +101,21 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     action.time=progress===null?(Math.max(0,t)%duration):Math.max(0,Math.min(1,progress))*duration
     mixer.update(0)
   }
-  const low=()=>Math.min(...settle.feet.map(b=>(b.updateWorldMatrix(true,false),b.matrixWorld.elements[13])))
+  // The lower of the two feet: its ankle, or with `soles` the lowest point of the boot itself.
+  function low(){
+    let y=Infinity
+    for(const {bone,points} of settle.feet){
+      bone.updateWorldMatrix(true,false)
+      const e=bone.matrixWorld.elements
+      for(const p of points)y=Math.min(y,e[1]*p.x+e[5]*p.y+e[9]*p.z+e[13])
+    }
+    return y
+  }
+  function footing(bone,soles){
+    if(!soles)return [new T.Vector3()]
+    if(!boots.has(bone))boots.set(bone,bootPoints(view.scene,bone))
+    return boots.get(bone)
+  }
   // As in lift(): hand back what the mixer last wrote before it writes again.
   function unsettle(){
     if(settle?.covered)for(const {bone,p,q} of settle.joints){bone.position.copy(p);bone.quaternion.copy(q)}
@@ -93,8 +130,9 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   }
   // A practice character's card: [clip, seconds] from dist/card-motions.js, or null for the
   // idle. Each change of clip settles out of the pose on screen. The offset is fixed in each
-  // joint, so an elbow half a turn away cannot flip on the way.
-  function play(t,take,grip){
+  // joint, so an elbow half a turn away cannot flip on the way. `soles`: hold the boots and not
+  // the ankles to the floor, for clips that land on a pointed or a flexed foot.
+  function play(t,take,grip,soles=false){
     const name=take?.[0]??idle
     last[0]=idle;last[1]=t;last[2]=null
     if(!view)return
@@ -103,7 +141,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
       lift();mixer.stopAllAction();gait=action=null;settle={joints:[],feet:[],from:-9,ease:1}
       view.scene.traverse(bone=>{if(bone.isBone){
         settle.joints.push({bone,p:bone.position.clone(),q:bone.quaternion.clone(),dp:new T.Vector3(),dq:new T.Quaternion()})
-        if(/^(r|l|right|left)_?foot$/i.test(bone.name))settle.feet.push(bone)
+        if(/^(r|l|right|left)_?foot$/i.test(bone.name))settle.feet.push({bone,points:footing(bone,soles)})
       }})
       if(grip)settle.grip=grip.map(name=>view.scene.getObjectByName(name))
     }
@@ -119,20 +157,23 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     action.time=take?Math.min(take[1],clip.duration):t%clip.duration
     mixer.update(0)
     if(shown){
-      settle.from=t;settle.ease=take?.12:.2;settle.drop=floor-low();settle.carried=carried
+      settle.from=t;settle.ease=take?.12:.2;settle.drop=floor-low();settle.floor=floor-view.scene.matrixWorld.elements[13];settle.carried=carried
       for(const [i,{bone,dp,dq}] of joints.entries()){
         dp.subVectors(shown[i][0],bone.position);dq.copy(bone.quaternion).invert().multiply(shown[i][1])
       }
     }
     const u=(t-settle.from)/settle.ease
     if(u>=1||u<0)return
-    const left=1-u*u*(3-2*u),ground=low()+settle.drop*left,held=settle.grip&&inHand()
+    const left=1-u*u*(3-2*u),now=low(),held=settle.grip&&inHand()
+    // A foot can come down faster than a fixed offset fades. Soles pass from the height they
+    // had on screen, above the actor's own root, to the new clip's, and never go below both.
+    const ground=soles?now+(settle.floor+view.scene.matrixWorld.elements[13]-now)*left:now+settle.drop*left
     for(const {bone,p,q,dp,dq} of joints){
       p.copy(bone.position);q.copy(bone.quaternion)
       bone.position.addScaledVector(dp,left);bone.quaternion.multiply(turned.identity().slerp(dq,left))
     }
     settle.covered=true
-    // Two bent legs meet halfway a little too long. Keep the lower boot on its line.
+    // Two bent legs meet halfway a little too long. Keep the lower foot on its line.
     if(settle.feet.length)joints[0].bone.position.y+=ground-low()
     if(held){
       const [weapon,hand]=settle.grip,{p,q}=settle.carried

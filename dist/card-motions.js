@@ -8,13 +8,14 @@ import {fade} from './geometry.js'
 // blows: [clip, seconds of its contact], by card id or by move, one per hit in turn. For
 //   cards without a clip of their own.
 // grip: a weapon that the export hangs from the root, and the hand that carries it.
+// soles: her clips point and flex the feet. Between two of them the boots keep to the floor.
 // cast: [clip, first, peak, last seconds], a gesture for the cards that deal no damage.
 export const motions={
   sosuke:{clips:{weapon_spear:'gale_01',tech_spear:'gale_02'},cast:['Tassels',.4,2.2,2.5]},
   yayoi:{clips:{weapon_special:'clock_01',tech_special:'clock_02'},cast:['clock_08',0,.48,.6]},
   tsubaki:{clips:{weapon_whip:'briar_01',tech_whip:'briar_02'},cast:['Return',.5,1.93,2.9]},
   // 绯蝶·万灯 also lends her attacks of other weapons. She answers with her own knives.
-  akari:{clips:{weapon_daggers:'twilight_01',arts_sleight_9:'sleight_10',arts_swarm_10:'swarm_09'},cast:['Butterfly',.6,1.5,1.9],
+  akari:{soles:true,clips:{weapon_daggers:'twilight_01',arts_sleight_9:'sleight_10',arts_swarm_10:'swarm_09'},cast:['Butterfly',.6,1.5,1.9],
     blows:{any:[['sleight_03',.254],['sleight_02',.254]],rise:[['twilight_03',.254],['sleight_02',.254]],
       spin:[['sleight_06',.413],['sleight_02',.254]],wheel:[['sleight_06',.413],['sleight_02',.254]],
       plunge:[['twilight_08',.545],['sleight_02',.254]],dive:[['twilight_08',.545],['sleight_02',.254]]}},

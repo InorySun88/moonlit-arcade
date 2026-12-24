@@ -111,7 +111,11 @@ export function cues(events,action,lord,actors,guest){
       if(c.counter)c.label=(catalog.cards[e.id].move.metric==='dodge'?'闪避反击':catalog.cards[e.id].move.metric==='heat'?'反击':'防反')+(e.bonus?' +'+e.bonus+'%':'')+' · 抢回合'
       else if(c.pursuit)c.label='自动追击 · 不升温'
       else if(c.launch&&!c.self)c.label='挑空'
-      else if(e.slam){c.label='蓄力砸落';c.move='plunge';c.dive=true}
+      else if(e.slam){
+        // A practice character still swings her own clip, only later.
+        if(guest){const own={...c,hits:[{hit:1}]};score(own);c.lands=own.impact}
+        c.label='蓄力砸落';c.move='plunge';c.dive=true
+      }
       else if(c.air&&d?.move?.slam)c.label='砸落'
       else if(c.air&&!c.self)c.label='空中追击'
       c.all=e.targetMode==='all'
@@ -765,7 +769,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const reach=feet?.brace||0
     const load=(thrust?.84:clip.pierce?.48:drawCut?.414:clip.heavy?.237:clip.near?.107:.177)*wind+
       .38*dodge+(feet?.slip||0)-(clip.pierce?.149:clip.heavy?.077:.043)*reach
-    const sidestep=(feet?.side||0)*(trip.actor?.sideStep??1)
+    const sidestep=(feet?.side||0)*(hero.sideStep??trip.actor?.sideStep??1)
     model.position.copy(anchor)
     model.position.x+=sin(facing)*load-(finish||retained?.154*pivot:0)+cos(facing)*sidestep
     model.position.z+=cos(facing)*load-sin(facing)*sidestep
@@ -985,7 +989,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const pose={family:blade.family,motionPose,ward,wind,swing:slash,follow,guard,rise:hop,dodge,hit:recoil,fall,win,cast,draw:intro,hop,charge,eyeView:pov,narrow,multi:actors.size>1,arc,sheath,feet:spring||stanceCast||retained||gather?{...feet,spring,pivot}:feet,thrust,ready,hold}
     if(!hero.guest&&!trip.actor)pose.kata={clip:strike?clip:null,age,key:clip,distance:start.distanceTo(landing),crouch:stanceCast&&/isshin/.test(clip.id)}
     if(clones.size&&!clip.sync)party.draw(clock,age,clip,home,solo||!model.visible,pov,pose)
-    if(trip.actor)pose.castAction=strike&&clip.source==='player'?{id:clip.artId||clip.id,move:clip.move,progress:q}:null
+    if(trip.actor)pose.castAction=attack&&clip.source==='player'?{id:clip.artId||clip.id,move:clip.move,magic,age,span,hits:clip.hits,lands:clip.lands}:null
     hero.combat(clock,pose)
     if(trip.actor?.combat){
       if(locked||!trip.actor.previewGesture?.(clock,dt))trip.actor.combat(clock,pose,blade,contactPoint,k==='veil'?0:k==='intro'?q:1)

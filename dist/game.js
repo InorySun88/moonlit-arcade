@@ -1092,7 +1092,7 @@ async function boot(){
   }
   function animate(now){
     if(!running)return
-    const elapsed=Math.max(0,(now-last)*.001)
+    const elapsed=last===null?1/60:Math.max(0,(now-last)*.001)
     last=now
     if(!moving()&&!turning())return park()
     if(!document.hidden)moving()?draw(Math.min(elapsed,.07),elapsed):lookAtAltar()
@@ -1107,7 +1107,7 @@ async function boot(){
       if(!moving()&&!turning())return
       watch.disconnect()
       parked=null
-      last=performance.now()
+      last=null // an idle page's next frame can be stamped before this moment; count it as one frame
       requestAnimationFrame(animate)
     })
     // Every pause is a dialog. A story can also change its shot while open.

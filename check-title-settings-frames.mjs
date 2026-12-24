@@ -68,6 +68,8 @@ function windowOf(n,expectedCalls,expectedDraws,label){
   const before=[calls,draws.length];for(let i=0;i<n;i++)step()
   assert.deepEqual([calls-before[0],draws.length-before[1]],[expectedCalls,expectedDraws],label)
 }
+// Waking counts as one ordinary frame, however long the menu was open.
+function firstStep(ms,label){step(ms);const dt=baseline?ms*.001:1/60;assert.deepEqual(draws.at(-1),[dt,dt],label)}
 const idle=n=>baseline?n:0
 function settle(){
   const before=[calls,draws.length];step()
@@ -84,7 +86,7 @@ function paused(n=4,label='a dialog over a still world asks for no frames'){
 function ticking(n=4,label='the loop keeps running without a world draw'){windowOf(n,n,0,label)}
 function notedResume(close,baselineReads=0){
   const r=reads;close();flush()
-  assert.equal(reads-r,baseline?baselineReads:1,'one scheduler clock reset')
+  assert.equal(reads-r,baseline?baselineReads:0,'the clock restarts with the next frame')
   assert.equal(queue.size,1)
 }
 // Opening and closing even before the initial RAF cannot duplicate it or disturb its clock.
@@ -117,10 +119,10 @@ pre=draws.length;api.resize();assert.equal(draws.length,pre);gate.close();gate.e
 document.hidden=true;el('document').events.visibilitychange();loneSettings()
 document.hidden=false;el('document').events.visibilitychange();loneSettings()
 if(!baseline)now+=8000
-notedResume(closePrefs);step(12);assert.deepEqual(draws.at(-1),[.012,.012]);active()
+notedResume(closePrefs);firstStep(12);active()
 // Native close/reopen can happen before either a queued close event or the next frame.
 titlePrefs();settle();prefs.close();el('configBtn').onclick();flush();loneSettings()
-notedResume(()=>{prefs.close();prefs.close()});step(11);assert.deepEqual(draws.at(-1),[.011,.011])
+notedResume(()=>{prefs.close();prefs.close()});firstStep(11)
 assert.equal([...observers].filter(o=>o.targets.size).length,0,'no observer beyond title Settings')
 // Same task handoff to phone save management, and leaving title before a delayed close.
 titlePrefs();settle();prefs.close();el('titleSave').showModal();paused()
@@ -130,7 +132,7 @@ for(const view of ['free','walk']){api.view(view);titlePrefs();paused();closePre
 for(const id of ['musicBox','chart','liftMenu','satchel','sparring','mirrorChoice']){
   el(id).showModal();paused(60)
   if(!baseline)now+=8000
-  notedResume(()=>el(id).close());step(12);assert.deepEqual(draws.at(-1),[.012,.012],id);active()
+  notedResume(()=>el(id).close());firstStep(12,id);active()
   el(id).showModal();el(id).close();active(3,'open and close within one frame')
 }
 api.view('title');api.open(musicBox);paused();musicBox.close();active()
@@ -166,8 +168,7 @@ story.close();active()
 api.view('title');titlePrefs();settle()
 changed(story,'data-shot');loneSettings() // changing a closed story's contents must not wake anything
 if(!baseline)now+=8000
-notedResume(()=>story.showModal());step(14)
-assert.deepEqual(draws.at(-1),[.014,.014],'post time must not jump across a long Settings idle')
+notedResume(()=>story.showModal());firstStep(14,'post time must not jump across a long Settings idle')
 drawsPost();rotate(true);rotationPausesPost();rotate(false);drawsPost()
 story.close();flush();settle();loneSettings()
 // If the post and rotation arrive in the same task, coalesce into one resume;
@@ -176,9 +177,9 @@ story.showModal();rotate(true)
 rotationPausesPost();rotate(false);drawsPost()
 story.close();flush();settle();loneSettings();closePrefs();active()
 if(!baseline){
-  // Skipped contents still keep the browser producing frames: the glow and the
-  // progress bar's unfinished width transition never end. Only display:none drops them.
+  // With content-visibility:hidden Chromium kept producing frames for the settled
+  // loader, even with its glow and progress bar gone.
   const css=readFileSync(new URL('./dist/screen.css',import.meta.url),'utf8')
-  assert.match(css,/^body>#loading\.settled\{display:none\}$/m,'the settled loader must leave no animation behind')
+  assert.match(css,/^body>#loading\.settled\{display:none\}$/m,'the settled loader must leave the frame loop alone')
 }
 console.log((baseline?'baseline':'candidate')+': one already-queued no-draw callback drained; 180 steady idle ticks -> '+idle(180)+' game callbacks, 0 frame draws; previews, resize, nested music, walk and battle menus, rotation, visibility, rapid reopen, save handoff, view changes, votive pan and post-#123 barracks animation/rotation passed.')

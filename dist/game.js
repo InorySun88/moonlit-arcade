@@ -42,6 +42,8 @@ const json=async name=>{
   if(!res.ok)throw Error('Missing '+name)
   return res.json()
 }
+// Everything the title view samples. The other sheets start loading after it.
+const titleMaps=['night','vesper','wall','slate','carving','glass','banner','velvet']
 const params=new URLSearchParams(location.search)
 bindModelQuality($('quality'))
 const requested=params.get('demo')
@@ -84,12 +86,30 @@ async function boot(){
   const scene=new T.Scene()
   load.value=14
   const sharedPortrait=portraitMaps.filter(n=>!n.startsWith('study-')||n.endsWith('-bow'))
+  const lateMaps=[...worldMaps.filter(name=>name!=='wing'&&!titleMaps.includes(name)),...sharedPortrait]
   const [data,parts,tex,source,fieldModel]=await Promise.all([json('area'),json('sculta'),
-    loadTextures([...worldMaps.filter(name=>name!=='wing'),...sharedPortrait]),json('rules/world-map'),
+    loadTextures(titleMaps),json('rules/world-map'),
     demo?null:readYinling().catch(e=>{console.warn('银绫战斗模型读取失败，使用备用模型。',e);return null})])
   // Only the procedural fallback needs the old model's costume texture sheets.
   // Faces, pearl and bow are shared with other actors; keep those available.
   if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
+  // Materials keep these textures from the start; their images follow while the
+  // title is up. Every way out of the title waits for them (waitForArt, waitForPainter).
+  for(const file of lateMaps){
+    const map=tex[file.split('-').pop()]=new T.Texture()
+    map.colorSpace=T.SRGBColorSpace
+    map.anisotropy=4
+  }
+  let art=loadTextures(lateMaps).then(ready=>{
+    for(const [name,{image}] of Object.entries(ready)){
+      tex[name].image=image
+      tex[name].needsUpdate=true
+    }
+    art=null
+  })
+  // Tours, direct links and the procedural fallback draw them straight away.
+  if(demo||!fieldModel||params.has('map'))await art
+  else art.catch(e=>console.warn('标题之后的贴图读取失败。',e))
   // The title and scenery do not use this sheet. Keep one live texture for
   // guards, bosses and battles; a slow image must not block the combat UI.
   let wing
@@ -390,8 +410,13 @@ async function boot(){
     setView('title')
     cover()
   }
+  function waitForArt(resume){
+    if(!art)return false
+    if(!regionLoading.active)regionLoading.wait(art,resume)
+    return true
+  }
   function enter(){
-    if(trip.blocked)return
+    if(trip.blocked||waitForArt(enter))return
     if(!trip.checkArrival(mount))return title()
     if(trip.replacing&&!window.confirm(txt(
       'Replace this mode’s unreadable save when you take the blade or skip the opening? Backups and older saves are kept.',
@@ -405,6 +430,7 @@ async function boot(){
   }
   function free(){
     if(view==='free')return title()
+    if(waitForArt(free))return
     trip.suspend()
     if(view==='title')heading=hero.root.rotation.y
     freeArea=map
@@ -1215,7 +1241,7 @@ async function boot(){
     const preview=()=>view==='free'||!!tour||view==='title'||direct.checked
     function waitForPainter(area,resume){
       if(regionLoading.active)return true
-      const read=readPainter(area.area.id)
+      const read=art||readPainter(area.area.id)
       if(!read)return false
       release()
       // A cancelled trip must allow choosing the same room again.

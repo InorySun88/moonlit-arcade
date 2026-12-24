@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-export default function({battle,cast}){
+export default function({battle,cast,give,quote,cards}){
   const thorns=e=>e.states.find(x=>x.id==='荆棘')?.stacks||0
   const s=battle('whip',{foes:1}),b=s.battle
   for(const [i,id] of ['weapon_whip','arts_briar_3','weapon_whip','arts_briar_3','weapon_whip','arts_briar_3'].entries()){
@@ -24,4 +24,37 @@ export default function({battle,cast}){
   // 惊雷 strikes everyone.
   const bolt=battle('whip');cast(bolt,'arts_storm_1',{heat:0})
   assert.equal(cast(bolt,'arts_storm_3',{heat:0}).follow.length,4)
+  const dodge=(e,chance)=>e.states.push({id:'evasion',chance,remaining:9})
+  // Only a lash that lands leaves a thorn. The main blow lands here and its one lash is dodged.
+  const miss=battle('whip',{foes:1}),m=miss.battle
+  dodge(m.enemies[0],.7)
+  let seen=0
+  for(let i=0;i<80;i++){
+    m.enemies[0].states=m.enemies[0].states.filter(x=>x.id==='evasion');m.lash=null;m.cracks=0;m.cadence=[]
+    const {main,follow}=cast(miss,'weapon_whip',{heat:0})
+    assert.equal(thorns(m.enemies[0]),main.length+follow.length)
+    seen|=main.length&&!follow.length?1:0
+  }
+  assert(seen)
+  // A dodged attack was still played: repeating it falls back to one lash.
+  const again=battle('whip',{foes:1}),w=again.battle
+  cast(again,'weapon_whip',{heat:0});dodge(w.enemies[0],1)
+  assert.equal(cast(again,'arts_briar_3',{heat:0}).hits.length,0)
+  while(w.hand.length>5)w.hand.shift()
+  assert.equal(quote(again,give(again,'arts_briar_3')).art.cracks,1)
+  // After the harvest crosses the field, the lashes return to the target of the card.
+  const side=battle('whip'),v=side.battle,[A,B]=v.enemies
+  cast(side,'arts_briar_6',{heat:0});cast(side,'tech_whip',{heat:30})
+  assert(thorns(A)&&thorns(B));v.cracks=1;v.lash=null;v.cadence=[]
+  const reap=cast(side,'arts_briar_7',{heat:0})
+  assert.deepEqual(reap.hits.map(h=>h.target===A.instanceId?'A':'B').join(''),'ABAA');assert.deepEqual([thorns(A),thorns(B)],[(cards.arts_briar_7.move.thorn||0)+2,0])
+  // A side target that dodges the harvest keeps its thorns.
+  cast(side,'arts_briar_6',{heat:0});v.enemyIndex=0;dodge(B,1)
+  const kept=thorns(B);assert(kept);cast(side,'arts_briar_7',{heat:0});assert.equal(thorns(B),kept)
+  // A channelled finisher cracks with what it really lands: one full blow and quarters after it.
+  const deep=battle('whip',{foes:1}),z=deep.battle
+  z.lastBase=284
+  const end=cast(deep,'arts_coil_9',{heat:76}),{base,hits,power}=end.p
+  assert(hits>1);assert(Math.abs(end.p.art.strikes.at(-1).power-1.1*Math.max(284,base*(1+(hits-1)/4))*power/base)<1e-6)
+  assert.equal(z.lastBase,base*(1+(hits-1)/4))
 }

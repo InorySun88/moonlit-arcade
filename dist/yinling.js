@@ -938,7 +938,7 @@ export function createYinling(tex,kit){
         s*(.057-.114*dash-.041*lag),s*(.014+.061*dash))
       hand.rotation.set(.172+.143*lag-.136*dash+.053*sin(armCycle-.43)*amplitude+.022*idle,
         s*(.294-.19*dash+.139*lag)+.187*rest,s*(-.12-.081*lag+.041*idle))
-      lock.rotation.set(-.049-.146*stride-.062*float+.082*brake,.049*lean,s*(.02*sin(t*1.81+s)+.043*stride)+.104*lean)
+      lock.rotation.set(-.049,0,s*.02*sin(t*1.81+s))
       tail.rotation.set(.057+.039*sin(t*1.63+s)+.136*stride+.272*dash+.127*pickup-.135*lag+.062*rebound,.044*idle+lean*.224,
         s*(.012+.019*sin(t*1.7-s)+stride*.071-.081*out)+.167*sweeping)
       tip.rotation.set(.055*sin(t*1.67-s)+.152*drive+.177*trailing-.069*float,-.19*sweeping,.056*cos(t*1.92)+.24*sweeping)
@@ -966,17 +966,15 @@ export function createYinling(tex,kit){
         lerp(leg.pitch,f.pitch,w),leg.yaw+headingGap(f.yaw-heading-leg.yaw)*w)
     }
     liftHem()
-    hairRoot.rotation.set(.049+.103*stride+.048*dash+.115*pickup-.807*tilt+.036*rebound,-sway*.56,.037*sin(t*1.52)+lean*.084)
-    hairMid.rotation.set(.054*rebound+.025*sin(t*1.06)+trailing*.273,-.12*a-.163*sweeping,.063*sin(1.54*t-.63)+.069*a+sweeping*.212)
+    // Hair and ribbons keep their standing shape on the move and only follow the head.
+    hairRoot.rotation.set(.049-.807*tilt,-sway*.56,.037*sin(t*1.52))
+    hairMid.rotation.set(.025*sin(t*1.06),0,.063*sin(1.54*t-.63))
     for(const [i,lock] of curls.entries()){
       const s=both[i]
-      ribbons[i].rotation.set(.08+.389*trailing+.046*sin(2.6*t+s)+.127*rebound,-.071*s+.117*sweeping,
-        s*(.045+.054*sin(2.1*t+s)+.124*trailing)+.22*sweeping-.089*roll)
-      lock.rotation.set(.061*sin(t*1.6+s)+.089*float+.102*trailing,.108*a+.067*idle-.148*sweeping,
-        .047*sin(t*1.47+s)-.139*roll+s*.174*trailing+.093*sweeping)
+      ribbons[i].rotation.set(.08+.046*sin(2.6*t+s),-.071*s,s*(.045+.054*sin(2.1*t+s)))
+      lock.rotation.set(.061*sin(t*1.6+s),.067*idle,.047*sin(t*1.47+s))
     }
-    hairTip.rotation.set(.041*sin(t*1.79)+.12*float+.143*(trailing-dash)-.332*brake,.137*roll+.067*idle-.221*sweeping,
-      .055*sin(t*1.44-1.42)-.089*roll+.213*sweeping)
+    hairTip.rotation.set(.041*sin(t*1.79),.067*idle,.055*sin(t*1.44-1.42))
     return step&&speed>.23||catchStep
   }
   pose(0,1,0)

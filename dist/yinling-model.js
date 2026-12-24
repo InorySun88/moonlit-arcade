@@ -13,6 +13,9 @@ const nameOf=o=>o.userData.name||o.name
 const {clamp,lerp}=T.MathUtils, smooth=T.MathUtils.smoothstep
 const yAxis=new T.Vector3(0,1,0)
 const armName=/^(left|right) (arm|elbow|elbow arc|hand)$/
+// Hair, its ribbons and the locks over her shoulders. They keep the standing shape
+// while she moves, so walk and run do not animate them.
+export const hairName=/^(nape|hair|ends|lock\.\d|(left|right) (curls|lock\.\d|wisp|ribbon|fringe|sidelock))$/
 
 // The export batches skin and clothing by material, not by arm. An index-only
 // first-person pass retains both moving arms without putting the face in front
@@ -65,7 +68,15 @@ function modelView(asset,driver){
     const hand=armSection(mesh)
     if(hand){mesh.parent.add(hand);arms.push(hand)}
   }
-  const clips=new Map(asset.animations.map(clip=>[clip.name,mixer.clipAction(clip)]))
+  const hair=new Set([...bones].filter(([name])=>hairName.test(name)).map(([,bone])=>bone.name))
+  const part=(clip,name,wanted)=>new T.AnimationClip(name,clip.duration,
+    clip.tracks.filter(k=>hair.has(T.PropertyBinding.parseTrackName(k.name).nodeName)===wanted))
+  const clips=new Map()
+  for(const clip of asset.animations){
+    const moving=/^(Idle|Walk|Run)$/.test(clip.name)
+    clips.set(clip.name,mixer.clipAction(moving?part(clip,clip.name,false):clip))
+    if(clip.name==='Idle')clips.set('Hair',mixer.clipAction(part(clip,'Hair',true)))
+  }
   for(const required of ['Idle','Walk','Run','Katana','Glimpse'])if(!clips.has(required))throw Error('Missing Yinling clip '+required)
   for(const c of clips.values()){c.play();c.paused=true;c.weight=0}
   const head=bones.get('head'),hips=bones.get('pelvis'),ctrlHips=control.get('pelvis')
@@ -87,13 +98,18 @@ function modelView(asset,driver){
   for(const side of ['right','left']){
     arcs.push([bones.get(side+' knee arc'),bones.get(side+' shin')],[bones.get(side+' elbow arc'),bones.get(side+' elbow')])
   }
-  function sample(weights){
+  // Running tips her back forward under a level head. Tip the fixed hair with it, by one
+  // constant angle, so that its ends clear her back.
+  const nape=bones.get('nape'),tuck=new T.Quaternion()
+  function sample(weights,run=0){
+    nape.quaternion.premultiply(tuck.invert())
     for(const [name,a] of clips){
       const pair=weights[name]
       a.weight=pair?pair[0]:0
       if(pair)a.time=((pair[1]%1+1)%1)*a.getClip().duration
     }
     mixer.update(0)
+    nape.quaternion.premultiply(tuck.setFromAxisAngle(up.set(1,0,0),.2*run))
   }
   // Apply offsets to the export's authored rest translations, not the old head
   // and hair pivots. Both rigs use the same axes; only the game solver uses cm.
@@ -125,8 +141,9 @@ function modelView(asset,driver){
     registerBoots(false)
     // A short quick step needs a smaller arm swing than a level sprint.
     run*=1-.4*stairs
+    const glance=(1-move)*glimpse
     sample({Idle:[(1-move)*(1-glimpse),t/3],Walk:[move*(1-run),phase],
-      Run:[move*run,phase],Glimpse:[(1-move)*glimpse,t/4]})
+      Run:[move*run,phase],Glimpse:[glance,t/4],Hair:[1-glance,t/3]},move*run)
     if(stairs<1)feetOffset()
     if(stairs){
       // The clip and the stair solver share one stride clock, so the pelvis and
@@ -143,7 +160,7 @@ function modelView(asset,driver){
   }
   function combat(t,pose){
     const attack=pose.family==='katana'&&pose.arc?.weight>0
-    sample(attack?{Katana:[1,((pose.motionPose?.step||0)+clamp((pose.arc?.reach||0)*.65+(pose.follow||0)*.3,.02,.97))/3]}:{Idle:[1,t/3]})
+    sample(attack?{Katana:[1,((pose.motionPose?.step||0)+clamp((pose.arc?.reach||0)*.65+(pose.follow||0)*.3,.02,.97))/3]}:{Idle:[1,t/3],Hair:[1,t/3]})
     // Imported secondary joints and facial animation stay live; run the actual
     // card choreography/IK on the matching primary bones (including both wrists).
     fromSolver(!!pose.kata)

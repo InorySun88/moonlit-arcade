@@ -18,13 +18,13 @@ const report=process.argv.includes('--report'),runtime=process.argv.includes('--
 const families=['katana','daggers','greatsword','hammer','spear','bow','whip','special']
 // --runtime reuses this entire 120 Hz acceptance matrix on the actual visible
 // Blender boots and equipped grips, not just the lightweight control skeleton.
-async function runtimeHero(){
+async function runtimeHero(file='Yinling-Field'){
   globalThis.self??=globalThis
   // JPEG bytes and actual GPU texture decoding are checked by the runtime and browser tests.
   globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
   const {GLTFLoader}=await import('./dist/vendor/GLTFLoader.js')
   const {playableYinling}=await import('./dist/yinling-model.js')
-  const buf=readFileSync(new URL('./dist/art/yinling/Yinling-Field.glb',import.meta.url))
+  const buf=readFileSync(new URL('./dist/art/yinling/'+file+'.glb',import.meta.url))
   return playableYinling(await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength),''))
 }
 const tex=Object.fromEntries(portraitMaps.map(key=>[key.split('-').at(-1),new T.Texture()]))
@@ -142,3 +142,38 @@ for(const [family,w] of Object.entries(worst))for(const [key,[value,name]] of Ob
   assert(value<=limits[key],`${family} ${key} ${value} > ${limits[key]} in ${name}`)
 assert.deepEqual(Object.keys(worst).sort(),[...families].sort(),'every weapon was played')
 console.log(`Yinling's ${runtime?'Blender body':'procedural body'} motion: ${clips.length} clips, ${frames} frames, 8 weapons. Boots grounded, weapons clear of the floor, every cut arrives.`)
+
+// ------------------------------------------------ hair
+// Her hair keeps its standing shape on the move: every joint matches a second Yinling who stands
+// still at the same moment. Running may only tip the whole of it by one constant angle.
+async function fixedHair(label,make,joint){
+  const still=await make(),moving=await make(),floor=()=>0,flight=(x,z)=>Math.max(0,moving.root.position.z*100+z)*.6-moving.root.position.y*100
+  const locks=h=>{const found=[];h.rig.traverse(o=>{if(o.isBone&&joint(o))found.push(o)});return found}
+  const a=locks(still),b=locks(moving)
+  assert(a.length>=9,label+' has her hair joints');assert.equal(a.length,b.length)
+  const name=o=>o.userData.name||o.name
+  let t=0,v=0,tipped=0
+  for(const [take,wish,seconds,turn,ground] of [['stand',0,.6,0],['walk',1.69,1.5,0],['run',4.15,1.8,0],['turn',4.15,.8,.8],
+    ['stop',0,.8,0],['turn on the spot',0,.6,.7],['start',4.15,.4,0],['stairs',1.69,1.5,0,flight],['stop',0,1.5,0]]){
+    for(let i=0;i<seconds*60;i++){
+      t+=1/60;v+=(wish-v)*(1-Math.exp(-13/60))
+      moving.root.position.z+=v/60;moving.root.position.y=ground?Math.max(0,moving.root.position.z)*.6:0
+      still.pose(t,1/60,0,0,0,0,floor,0);moving.pose(t,1/60,v,turn,0,0,ground||floor,wish)
+      for(const [k,o] of b.entries()){
+        const apart=o.quaternion.angleTo(a[k].quaternion)
+        if(name(o)==='nape'){assert(apart<=.2001,label+' '+take+' tips her hair '+apart);if(take==='run'&&i>60)tipped=Math.max(tipped,Math.abs(apart-.2))}
+        else assert(apart<.001,`${label} ${take}: ${name(o)} leaves its standing shape by ${apart}`)
+      }
+    }
+    if(take==='stop')moving.root.position.set(0,0,0)
+  }
+  return {joints:a.length,tipped}
+}
+const {hairName}=await import('./dist/yinling-model.js')
+const model=o=>hairName.test(o.userData.name||'') // the export's own bones, not the solver's
+for(const file of ['Yinling-Field','Yinling']){
+  const {joints,tipped}=await fixedHair(file,()=>runtimeHero(file),model)
+  assert(joints===19&&tipped<.01,file+' hair sways in a steady run '+tipped)
+}
+await fixedHair('procedural',async()=>createYinling(null),o=>hairName.test(o.name))
+console.log('Hair keeps its standing shape through walk, run, turns, stops and stairs.')

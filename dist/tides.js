@@ -27,6 +27,39 @@ function pool(kind,i,j){
   return kind==='ferry'&&Math.abs(i)>=2&&Math.abs(i)<=6&&j>=44&&j<=56
 }
 
+// Lower each chamber crown to clear every overhead landing in its column.
+export function crownHeights(layout){
+  let low=Infinity,high=-Infinity,integral=true
+  for(const t of layout.tiles.values()){
+    const k=bay(t.i,t.j)
+    if(!Number.isSafeInteger(k))integral=false
+    low=Math.min(low,k);high=Math.max(high,k)
+  }
+  const span=high-low+1,n=layout.tiles.size
+  // Dense for this survey, bounded by occupancy even on sparse edited maps.
+  const heads=integral&&span>0&&span<=4*n?new Int32Array(span):null
+  const last=heads?null:new Map(),prior=new Int32Array(n+1),ordered=[null],height=[]
+  for(const t of layout.tiles.values()){
+    if(!t.step){
+      const H=halls[t.zone.kind]||(well(t.id)?27:t.zone.kind==='canal'?20:t.zone.kind==='silt'?10.6:15.6)
+      height[t.id]=Math.min(height[t.id]??H,H)
+    }
+    // Compare each vertical pair just once. Indices name visits, not tile objects:
+    // edited maps may repeat references, use sparse keys, or move cells between columns.
+    const k=bay(t.i,t.j),top=heads?heads[k-low]:last.get(k)||0
+    for(let i=top;i;i=prior[i]){
+      const q=ordered[i]
+      if(t.h<q.h&&!t.step)height[t.id]=Math.min(height[t.id],q.h-t.h-(q.step?4:1.75))
+      else if(q.h<t.h&&!q.step)height[q.id]=Math.min(height[q.id],t.h-q.h-(t.step?4:1.75))
+    }
+    const i=ordered.push(t)-1
+    prior[i]=top
+    if(heads)heads[k-low]=i
+    else last.set(k,i)
+  }
+  return height
+}
+
 export function buildDistrict(parts){
   const {layout,scene,stage,kit,m,put,box,cube,plane,drum,ring,lanterns,flight}=parts
   const {actor,finish}=mechanisms({scene,moving,place})
@@ -46,19 +79,7 @@ export function buildDistrict(parts){
     return (g,mat,u,y,v,w,H,d,c,range=83,rz=0)=>
       put(g,mat,x+cos(r)*u+sin(r)*v,h+y,z-sin(r)*u+cos(r)*v,w,H,d,c,r,0,rz,range)
   }
-  // Lower the crown of an entire chamber to clear the nearest overhead landing.
-  const columns=new Map(),height=[]
-  for(const t of layout.tiles.values()){
-    const k=bay(t.i,t.j)
-    if(!columns.has(k))columns.set(k,[])
-    columns.get(k).push(t)
-  }
-  for(const col of columns.values())for(const t of col){
-    if(t.step)continue
-    let H=halls[t.zone.kind]||(well(t.id)?27:t.zone.kind==='canal'?20:t.zone.kind==='silt'?10.6:15.6)
-    for(const q of col)if(q.h>t.h)H=Math.min(H,q.h-t.h-(q.step?4:1.75))
-    height[t.id]=Math.min(height[t.id]??H,H)
-  }
+  const height=crownHeights(layout)
   const vault=grid(6,6,(u,v)=>[7.6*(u-.5),Math.sqrt(1-Math.min((2*u-1)**2,(2*v-1)**2)),7.6*(v-.5)])
   const rib=grid(10,2,(u,v)=>[7.6*(u-.5),Math.sqrt(1-(2*u-1)**2)-.07*Math.abs(v-.5),.42*(v-.5)])
   const piers=new Set()

@@ -20,6 +20,32 @@ const newTrip=()=>createJourney(world,buildMap(JSON.parse(read('area.json'))),me
 const trip=newTrip()
 const area=preview?(await load('preview-area')).previewArea(trip.area(1)):trip.area(5)
 const {zones,tiles,steps,survey:{devices}}=area
+// The painter must also accept edited/sparse tile maps. Compare with an independent
+// grouped reference, including exactly coincident floors and repeated tile objects.
+if(!preview){
+  const {crownHeights}=await load('tides')
+  function compareCrowns(tiles){
+    const byColumn=new Map(),want=[]
+    for(const t of tiles.values()){
+      const k=t.j*256+t.i
+      if(!byColumn.has(k))byColumn.set(k,[])
+      byColumn.get(k).push(t)
+    }
+    for(const col of byColumn.values())for(const t of col)if(!t.step){
+      const kind=t.zone.kind
+      let h=({wheel:48,river:24,ferry:42})[kind]??(t.id===86||t.id===98?27:kind==='canal'?20:kind==='silt'?10.6:15.6)
+      for(const q of col)if(q.h>t.h)h=Math.min(h,q.h-t.h-(q.step?4:1.75))
+      want[t.id]=Math.min(want[t.id]??h,h)
+    }
+    assert.deepEqual(crownHeights({tiles}),want)
+  }
+  compareCrowns(area.tiles)
+  const t=area.zones.get(0).center,lower={...t,id:86,h:-21.8},upper={...t,id:98,h:-9.2}
+  const stair={...upper,h:-7.7,step:true},far={...upper,i:1e8+.5},same={...t,h:lower.h}
+  compareCrowns(new Map())
+  compareCrowns(new Map([[3,upper],[90,lower],[91,stair],[93,lower],[999,far],[28,same],[53,upper]]))
+  compareCrowns(new Map([[2,stair],[3,far],[5,{...stair,h:stair.h+1}]]))
+}
 assert.deepEqual([zones.size,tiles.size,steps.length],[117,9778,19])
 assert.deepEqual(area.ports.map(({room,cell:t,nx,nz})=>[room,t.v-46,t.u-1,t.level-1,nx===0?0:nx,nz===0?0:nz]),ports)
 const T=await load('vendor/three'),{lighting}=await load('light'),{buildCastle}=await load('castle')

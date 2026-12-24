@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
 import {atmosphere} from './dist/light.js'
+import './check-texture-decode.mjs'
 
 const uniforms=()=>({time:{value:1},limit:{value:-20},pixels:{value:300}})
 const U=uniforms(),resources={}

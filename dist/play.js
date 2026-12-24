@@ -11,6 +11,7 @@ import {practiceRound,opponents} from './practice.js'
 import {trainees,latestChoice} from './practice-roster.js'
 import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
+import {clauses} from './card-view.js'
 
 // The quartermaster, the orchestra and the cellar each kept a different
 // account of the homecoming. Reuse the inscription's claim on revisits.
@@ -591,7 +592,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       card.querySelector('.cost b').textContent=cost
       card.querySelector('em').textContent=index<10?(index+1)%10:''
       card.querySelector('small').textContent=why===heatLock?'过热中':why||(c.link?(p.heatCap===b.heatCap?'上限已满':'上限+100%')+' · '+(c.link.keep?'保留已排热量':'已排热量归零'):
-        (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(p.note?p.note+' · ':'')+benefit(combo):p?.note||description(c).split(/。| · /)[0]))
+        (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(p.note?p.note+' · ':'')+benefit(combo):p?.note||clauses(c)[0].split(/。| · /)[0]))
       card.classList.toggle('enhanced',!!p?.boosted&&!why)
       const target=c.link?'换武':c.targetSide==='self'?'自身':m?.scatter?'每击随机':(p?.targetMode||c.targetMode)==='all'?'全体敌人':b.enemies[b.enemyIndex]?.name
       card.querySelector('.cardLabel').dataset.aim='◇ '+target
@@ -626,16 +627,16 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(!id||!canLink())return
     const c=G.definition(s,id),reason=G.cardReason(s,i)
     const p=handPlan(s,c,i),rule=cardRule(c,p)
-    const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id)
+    const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id),[own,shared]=clauses(c)
     const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
       practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
     box.classList.toggle('lotusRule',c.move?.school==='lotus'||shadow(c.move))
     box.classList.toggle('hammerRule',c.family==='hammer'&&!!c.move)
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
-    box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span><p>'+html(description(c))+'</p>'+
+    box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span>'+(reason?'<em>'+html(reason)+'</em>':'')+'<p>'+html(own)+'</p>'+
       ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
-      (hints.length?'<p class="suggestion">'+html(hints.join(' · '))+'</p>':'')+(reason?'<em>'+html(reason)+'</em>':'')+'</div>'
+      (hints.length?'<p class="suggestion">'+html(hints.join(' · '))+'</p>':'')+'</div>'+(shared?'<small>'+html(shared)+'</small>':'')
     box.hidden=false
   }
   hand.addEventListener('focusin',e=>{

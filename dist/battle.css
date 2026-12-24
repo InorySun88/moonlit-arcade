@@ -162,6 +162,10 @@
 #explain span{display:block;color:var(--gold);font-size:max(12px,.9em);letter-spacing:.08em;margin-top:.34em}
 #explain p{margin:.5em 0 0;font-size:max(14px,.95em);color:#eee9e4;line-height:1.52}
 #explain em{color:#ff969b;display:block;margin-top:.36em;font-size:.9em}
+/* The effect sits beside the art; rules shared by the whole school run full width underneath. */
+#explain{flex-wrap:wrap}
+#explain>div{flex:1;min-width:0}
+#explain>small{flex:0 0 100%;border-top:1px solid #dbbd8838;padding-top:.5em;color:#b9b4bd;font-size:12px;line-height:1.42;white-space:pre-line}
 #combatMessage{z-index:10;bottom:calc(var(--dock) + var(--ch) * 1.34);font-size:1em;line-height:1.4}
 #combatMessage{bottom:auto;top:26%}
 #battle.busy :is(#leftDock,#turnEnd,#tipLine,#order),#battle.busy:not(.linking) #hand{opacity:.12;pointer-events:none}
@@ -703,9 +707,16 @@
   #battle:is(.withCombo,.training) #explain p{font-size:12px;line-height:1.35;margin-top:.34em}
   #battle:is(.withCombo,.training) #explain.lotusRule{width:min(94vw,680px);max-width:none}
 }
+@media(max-height:609px) and (orientation:landscape){
+  /* Short screens have no room underneath. The raised card already shows the art, so the shared rules take that width. */
+  #explain:has(>small){flex-wrap:nowrap;align-items:stretch}
+  #explain:has(>small) img{display:none}
+  #explain>small{flex:0 0 38%;border-top:0;border-left:1px solid #dbbd8838;padding:0 0 0 .8em;font-size:11px}
+}
 @media(max-height:720px) and (max-width:430px),(max-height:360px) and (orientation:landscape){
   #battle #explain{width:94vw;padding:.7em}
   #battle #explain img{display:none}
+  #battle.withCombo #explain:has(>small){width:94vw;max-width:none}
   #battle #explain p{font-size:13px;line-height:1.38;margin-top:.32em}
 }
 /* Leave room for all three hammer rules and the live multi-hit forecast. */

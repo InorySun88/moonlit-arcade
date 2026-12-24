@@ -534,12 +534,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(alertAt===null){alertAt=t;return {alert:true}}
     return fight('enemy',player,cameraYaw)
   }
-  function guardBoundary(x,z,from){
+  function guardBoundary(x,z,from,onPrayerExit){
     // Only the player's walking resolver calls this. Stop at the last legal
     // point IN this post for one frame, never launch in the next room/deck.
     if(waitingPrayer()&&map===entry){
       const to=map.at(x,z,from.y)
-      if(to&&to.id!==0&&to.id!==1)return true // return along the carpet before heading into town
+      if(to&&to.id!==0&&to.id!==1){
+        onPrayerExit?.(x-from.x,z-from.z) // report the rejected axis, never open a scene inside a collision probe
+        return true
+      }
     }
     if(!armed||armed!==location)return false
     if(armed===lessonPost()){
@@ -553,6 +556,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       !inGuardZone(map,armed,from,guardPose(armed)))return false
     closing=true
     return true
+  }
+  // Walk back from the doorway to the centre of the last legal carpet tile.
+  // Use the ordinary resolver (including physical obstacles), never place or heal the player.
+  function prayerBackstep(pos,dt,blocked=guardBoundary){
+    if(!ready||!waitingPrayer()||map!==entry||!(dt>0))return 0
+    const tile=map.at(pos.x,pos.z,pos.y)
+    if(tile?.id!==1&&tile?.id!==0)return 0
+    const x=pos.x,z=pos.z,dx=tile.x-x,dz=tile.z-z,d=Math.hypot(dx,dz)
+    if(d<.02)return 0
+    const step=Math.min(d,2.8*Math.min(dt,.07))/d
+    map.walk(pos,dx*step,dz*step,.29,blocked)
+    return Math.hypot(pos.x-x,pos.z-z)
   }
   function wakePost(r,p){
     if(!physical(r,p))return false
@@ -1194,5 +1209,5 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonPage,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
-    get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
+    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
 }

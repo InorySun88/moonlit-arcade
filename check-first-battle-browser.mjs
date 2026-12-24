@@ -251,6 +251,53 @@ try{
   }
   assert((await raw()).state.altarPromise.walk);const firstZ=(await raw()).place.z
   if(resume){await reopen();assert(!await p.locator('#awakening').isVisible());assert((await raw()).state.altarPromise.walk)}
+  // Tail-first on the carpet: W / stick up faces the statue, S / stick down
+  // walks toward the exit. Observe ordinary player input and disk saves only.
+  const holdOut=async()=>{
+    if(!touch){await p.keyboard.down('s');return ()=>p.keyboard.up('s')}
+    const c=await context.newCDPSession(p),r=await p.locator('#stick').boundingBox(),pt={x:r.x+r.width/2,y:r.y+r.height/2,id:1}
+    await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pt]})
+    await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...pt,y:pt.y+42}]})
+    return async()=>{await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await c.detach()}
+  }
+  const remind='#awakening[open][data-speaker=fujino]',startState=await raw()
+  if(await p.locator('#run').getAttribute('aria-pressed')==='false'){
+    if(touch)await click('#run');else await p.keyboard.press('Shift')
+  }
+  let retreat
+  for(let i=resume?0:1;i<2;i++){
+    await p.evaluate(()=>{window.exitDialogs=0;new MutationObserver(records=>{
+      for(const r of records)if(r.attributeName==='open'&&r.oldValue===null)window.exitDialogs++
+    }).observe(document.querySelector('#awakening'),{attributes:true,attributeOldValue:true,attributeFilter:['open']})})
+    const stopOut=await holdOut()
+    try{
+      await at(remind)
+      const stopped=await raw()
+      assert.equal(stopped.state.node,1);assert(stopped.state.altarPromise.walk)
+      assert.equal(await p.locator(remind+' .who strong').innerText(),fujinoName)
+      assert.equal(await p.locator(remind+' .storyText p').innerText(),altarScript[4][touch?1:2])
+      assert.equal(await p.locator(remind+' .advance').innerText(),touch?'返回圣像':'Back to the statue')
+      await p.waitForFunction(()=>{const f=document.querySelector('#awakening .fujino');return f.naturalWidth>0&&f.checkVisibility({opacityProperty:true,visibilityProperty:true})})
+      assert.equal(await p.evaluate(()=>window.exitDialogs),1)
+      assert.equal(balance(stopped),balance(startState));assert.equal(stopped.state.materials,startState.state.materials)
+      assert.deepEqual(stopped.state.checkpoint,startState.state.checkpoint)
+      if(i===1){
+        await capture('fujino-turnback')
+        if(touch)await stopOut() // release the held stick before tapping the real dialog button
+        await click(remind+' .advance')
+        await p.waitForFunction(([k,z])=>{const d=JSON.parse(localStorage.getItem(k));return !document.querySelector('#awakening').open&&!document.body.classList.contains('riding')&&d.place.z>z+3},[slot,stopped.place.z])
+        const back=await raw();assert.equal(back.state.node,1);assert(back.state.altarPromise.walk)
+        assert.deepEqual(back.state.checkpoint,startState.state.checkpoint);assert.equal(balance(back),balance(stopped))
+        assert.equal(await p.evaluate(()=>window.exitDialogs),1)
+        retreat={from:stopped.place,to:back.place,metres:Math.hypot(back.place.x-stopped.place.x,back.place.z-stopped.place.z)}
+        await capture('returned-to-carpet')
+      }
+    }finally{if(!touch||i===0)await stopOut()}
+    if(i===0){
+      await reopen();assert(!await p.locator('#awakening').isVisible());assert((await raw()).state.altarPromise.walk)
+    }
+  }
+  console.log(mode,'genuine exit input and return',JSON.stringify(retreat))
   console.log(mode,'six visible pages read; walking to the statue from',firstZ)
   const prayerPrompt=()=>p.locator('#journey [data-act=interact]').filter({hasText:/Pray|祈祷/})
   let stop
@@ -308,5 +355,12 @@ try{
   assert(joined.state.worldState.flags.fujino_companion);assert(!joined.state.altarPromise)
   await p.waitForFunction(()=>!document.querySelector('#wallGuide').disabled)
   assert.equal(balance(joined),balance(prize));assert.deepEqual(errors,[])
+  const stopDepart=await holdOut()
+  try{
+    await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).state.node===3,slot,{timeout:120000})
+    const outside=await raw();assert(!outside.state.altarPromise&&!await p.locator('#awakening').isVisible())
+    assert.equal(outside.state.metrics.kills,prize.state.metrics.kills);assert.equal(outside.state.materials,prayer.state.materials)
+    await capture('departed-after-prayer');console.log(mode,'same exit now reached:',outside.state.node,JSON.stringify(outside.place))
+  }finally{await stopDepart()}
   console.log(mode,'read all '+altarPages.length+' player pages; walked to the real statue, prayed and joined with unchanged one-fight loot.')
 }finally{await browser.close();await new Promise(ok=>server.close(ok))}

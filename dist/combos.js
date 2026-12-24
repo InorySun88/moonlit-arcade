@@ -22,8 +22,12 @@ const enemy=b=>b.enemies[b.enemyIndex]
 const floating=e=>e.hp>0&&e.airborne
 export const inCombo=b=>!!(b?.comboHits||b?.enemies.some(floating))
 export const available=b=>b.heat-b.heatUsed
+// 玩家回合内跨过 90% 开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
+// 摆出反击架势就是要迎击这次蓄力，不再顺延，否则架势落空或挂到下个回合。
+export const chargeHeld=G.chargeHeld=b=>!!(b.shieldCarry&&b.shieldTurn===b.turn&&!b.isshin&&b.enemies.some(e=>e.hp>0&&e.violet))
 export function pendingCharge(s,heat=s.battle.heat){
   const b=s.battle
+  if(chargeHeld(b))return 0
   // Use the same whole-guard priority and enemy order as shield settlement,
   // but advance local cursors only; the preview cannot spend buffs or RNG.
   const guards={summon:b.summon,isshin:b.isshin,wingGuard:b.wingGuard,

@@ -764,7 +764,7 @@ H.endTurn=s=>{
  const selected=b.enemyIndex,extraTurn=b.extraTurns>0&&!b.isshin;
  const spar=b.freePractice&&b.sparring&&(b.enemies[0].stage?.form||b.mirrorPractice||b.sunPractice);
  let enemyActions=0;
- if(b.shieldTurn===b.turn&&b.shieldCarry&&b.enemies.some(e=>e.hp>0&&e.violet)){
+ if(G.chargeHeld(b)){
   // Keep the original full shield window after allowing the triggering hand to finish.
   delete b.shieldCarry;
   if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');

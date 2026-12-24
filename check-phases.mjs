@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export function checkPhases(G,battle,play,cards,counters){
+export function checkPhases(G,battle,play,cards,counters,pendingCharge){
   const bosses=Object.values(G.getContent().monsters).filter(d=>d.bossRules)
   assert.equal(bosses.length,128)
   assert.equal(new Set(bosses.map(d=>JSON.stringify(d.thresholds.map(t=>t.buff)))).size,bosses.length)
@@ -80,15 +80,18 @@ export function checkPhases(G,battle,play,cards,counters){
       }
       // The triggering hand can end without firing the charge or losing its normal full shield window.
       if(line===.9){
-        const continued=b.turn,carryStart=b.events.length
+        const continued=b.turn,carryStart=b.events.length,held=s.hp
+        // The end-turn button must not threaten a blow that this turn cannot trigger.
+        assert(pendingCharge(s)===0&&G.chargeThreat(s,e)>0)
         assert(G.endTurn(s).ok)
-        assert.equal(b.turn,continued+1)
+        assert.equal(b.turn,continued+1);assert.equal(s.hp,held)
         assert(b.shieldTurn===b.turn&&e.violet&&!b.shieldCarry)
         assert(!b.events.slice(carryStart).some(x=>x.charged))
       }
       // The deadline fires before an extra turn or a single tick of cooling.
       b.heat=37;b.heatUsed=16;b.block=4;b.extraTurns=1
       const start=s.hp,expected=G.chargeThreat(s,e),n=b.events.length
+      assert.equal(pendingCharge(s),expected)
       assert(G.endTurn(s).ok)
       const events=b.events.slice(n)
       assert.equal(events.filter(x=>x.charged).length,1)
@@ -226,6 +229,20 @@ export function checkPhases(G,battle,play,cards,counters){
     assert.equal(s.hp,hp)
     assert.equal(b.heat,cards[id].move.book==='isshin'||['over','moon'].includes(cards[id].move.metric)?0:48)
     assert.equal(b.riposte,cards[id].move.boost)
+  }
+  // 开盾当回合就摆架势：这次蓄力立刻撞上反击，架势不落空，也不会挂到下回合逼玩家出一张牌就交回合。
+  for(const id of counters){
+    const s=fight('lord_0',cards[id].move.school),b=s.battle,e=b.enemies[0]
+    cross(s,.9)
+    b.heat=48;b.heatUsed=20
+    if(cards[id].move.metric==='dodge'){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
+    const hp=s.hp,turn=b.turn,n=b.events.length
+    play(s,id)
+    assert.equal(b.events.slice(n).filter(v=>v.charged).length,1,id+' must meet the charge')
+    assert(!e.violet&&!e.shattered&&!b.isshin&&!b.wingGuard)
+    assert.equal(s.hp,hp);assert.equal(b.turn,turn+1)
+    const next=b.hand.findIndex((uid,i)=>!G.cardReason(s,i)&&!cards[G.definition(s,uid).origin]?.move?.counter)
+    if(next>=0){G.playCard(s,next);assert.equal(b.turn,turn+1,id+' must leave the new turn open')}
   }
   console.log('All '+bosses.length*3+' boss phases, shield deadlines, counters, overflow, vulnerability and lethal hits passed.')
 }

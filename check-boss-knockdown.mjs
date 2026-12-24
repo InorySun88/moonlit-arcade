@@ -122,10 +122,20 @@ const equal=(a,b,what)=>{
 }
 const helix=Array.from({length:9},(_,i)=>[Math.sin(i),i*.3,Math.cos(i*1.7)])
 const paths=[[[0,0,0],[0,1,0]],[[0,0,-.5],[0,-.06,0],[0,0,.5]],[[1,0,0],[1,0,0],[2,0,0]],[[0,0,0],[-1,0,0],[1,0,0]],helix]
+// Keep the original helper's implicit radius (Three defaults undefined to 1).
+// Explicit zero and negative radii are valid and must not be replaced by 1.
+const probe=paths[1],referenceTube=r=>new T.TubeGeometry(new T.CatmullRomCurve3(probe.map(p=>new T.Vector3(...p))),probe.length*2,r,6)
+for(const [label,actual,expected] of [
+  ['omitted',tube(probe),referenceTube()],['undefined',tube(probe,undefined),referenceTube()],
+  ['zero',tube(probe,0),referenceTube(0)],['negative',tube(probe,-.125),referenceTube(-.125)],
+]){
+  assert(actual.attributes.position.array.every(Number.isFinite),label+' tube positions')
+  equal(actual,expected,'tube radius '+label);actual.dispose();expected.dispose()
+}
 for(const [i,path] of paths.entries())for(const loop of path.length>2?[false,true]:[false]){
   const points=()=>path.map(p=>new T.Vector3(...p)),what=`tube ${i} ${loop}`
   equal(tube(path,.03,7,path.length*2,loop),new T.TubeGeometry(new T.CatmullRomCurve3(points(),loop),path.length*2,.03,7,loop),what)
-  for(const [type,tension] of [['centripetal'],['catmullrom',.44]]){
+  for(const [type,tension] of [['centripetal'],['chordal'],['catmullrom',.44]]){
     const ours=new Spline(points(),loop,type,tension),three=new T.CatmullRomCurve3(points(),loop,type,tension)
     for(let k=0;k<=60;k++){const a=ours.getPoint(k/60),b=three.getPoint(k/60);assert(['x','y','z'].every(e=>Object.is(a[e],b[e])),what+' '+type)}
   }

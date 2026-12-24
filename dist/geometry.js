@@ -105,8 +105,8 @@ export class Spline extends T.CatmullRomCurve3{
     const d=this.closed||k+2<n?q[(k+2)%n]:past(q[n-1],q[n-2])
     // Three keeps both outer points of a single span in one vector: the last one wins.
     const a=this.closed||k>0?q[(k-1+n)%n]:n===2?d:past(q[0],q[1])
-    const even=this.curveType==='catmullrom',out=[]
-    let ab=pow(a.distanceToSquared(b),.25),bc=pow(b.distanceToSquared(c),.25),cd=pow(c.distanceToSquared(d),.25)
+    const even=this.curveType==='catmullrom',power=this.curveType==='chordal'?.5:.25,out=[]
+    let ab=pow(a.distanceToSquared(b),power),bc=pow(b.distanceToSquared(c),power),cd=pow(c.distanceToSquared(d),power)
     if(bc<1e-4)bc=1
     if(ab<1e-4)ab=bc
     if(cd<1e-4)cd=bc
@@ -120,7 +120,7 @@ export class Spline extends T.CatmullRomCurve3{
   }
 }
 // The same vertices as TubeGeometry, written straight into their final buffers.
-export function tube(points,r,n=6,segments=points.length*2,loop=false) {
+export function tube(points,r=1,n=6,segments=points.length*2,loop=false) {
   const curve=new Spline(points.map(p=>V(...p)),loop),frames=curve.computeFrenetFrames(segments,loop)
   const row=n+1,count=(segments+1)*row,c=V(),turn=[]
   const p=new Float32Array(count*3),normal=new Float32Array(count*3),uv=new Float32Array(count*2)
@@ -227,6 +227,25 @@ async function decodeAhead(map){
     }
   }catch{} // The <img> still works; it only decodes later.
 }
+// Every caster normally shares one shadow depth material. Moving from a skinned coat to a morphed face
+// to a rigid clasp then makes three.js derive its program again: parameters, key array and joined string,
+// for each such change in every frame. Give each kind of mesh its own, otherwise identical, material.
+const shadowDepths=new Map()
+Object.defineProperty(T.Mesh.prototype,'customDepthMaterial',{
+  configurable:true,
+  get(){
+    const mat=this.material
+    // three.js clones the shared material per cutout, displaced or clipped source; leave those to it.
+    if(this.isBatchedMesh||Array.isArray(mat)||mat.alphaTest>0||mat.displacementMap||mat.clippingPlanes)return
+    const {position,normal,color}=this.geometry.morphAttributes
+    const kind=(position||normal||color||'').length*128+(position?64:0)+(normal?32:0)+(color?16:0)+
+      (this.isSkinnedMesh?8:0)+(this.isInstancedMesh?4+(this.instanceColor?2:0)+(this.morphTexture?1:0):0)
+    let depth=shadowDepths.get(kind)
+    if(!depth)shadowDepths.set(kind,depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}))
+    return depth
+  },
+  set(value){Object.defineProperty(this,'customDepthMaterial',{value,writable:true,configurable:true,enumerable:true})}
+})
 export async function loadTextures(files){
   const loader=new T.TextureLoader()
   const entries=await Promise.all(files.map(async file=>{

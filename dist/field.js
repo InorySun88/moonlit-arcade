@@ -3,6 +3,7 @@ import {PI,V,sin,cos,fade} from './geometry.js'
 import {createFoe} from './foes.js'
 import {trackFoeSheets} from './foe-sheets.js'
 import {isLord,enemyId} from './rpg.js'
+import {prepare,settled} from './foe-casts.js'
 import {contact} from './magic.js'
 import {outerChestSpot} from './outer-chests.js'
 import {outerChestViews} from './outer-chest-view.js'
@@ -86,7 +87,19 @@ export function fieldEvents(scene,trip,kit,tex){
   // before creating it; an opt-out also releases, but a map tour only hides it.
   function retireLesson(){
     if(!shownLesson||trip.lessonPost)return
-    lord?.release();lord=shownLesson=previous=null;gifts.visible=false
+    lord?.release();lord=shownLesson=previous=awaited=null;gifts.visible=false
+  }
+  let awaited=null,armed=null
+  // Lords and champions one door away, and whoever the player is about to meet.
+  function lookAhead(tile){
+    const ids=trip.expected?.()||[]
+    for(const {cell,other} of map.arches||[])if(cell&&other&&(cell.zone===tile.zone)!==(other.zone===tile.zone)){
+      const zone=cell.zone===tile.zone?other.zone:other.zone===tile.zone?cell.zone:null
+      const room=zone&&trip.room?.(zone.id)
+      if(room&&isLord(room)&&!trip.clearedBoss(zone.cells[0]))ids.push(enemyId(room))
+      else if(zone?.champion)ids.push(zone.champion.id)
+    }
+    if(ids.length)prepare([...new Set(ids)])
   }
   function update(view,t,player,yaw){
     retireLesson()
@@ -103,7 +116,8 @@ export function fieldEvents(scene,trip,kit,tex){
     outer.update(map,tile,player,trip)
     const room=trip.current()
     const post=trip.lessonPost,lesson=post&&(tile.id===0||tile===post)?post:null
-    if(tile!==previous||lesson!==shownLesson||tile.zone.champion&&trip.guardPost===tile&&champion!==tile){
+    if(tile!==previous||armed!==trip.guardPost){armed=trip.guardPost;lookAhead(tile)}
+    if(tile!==previous||lesson!==shownLesson||tile.zone.champion&&trip.guardPost===tile&&champion!==tile||awaited&&settled(awaited)){
       previous=tile;shownLesson=lesson
       const isBoss=isLord(room)&&!trip.clearedBoss(tile)
       const loot=trip.prompt()==='开启宝箱'
@@ -112,13 +126,19 @@ export function fieldEvents(scene,trip,kit,tex){
       if(lord&&lord.id!==id){
         lord.release();lord=null
       }
+      awaited=null
       if(id&&!lord){
+        // Appears a moment later when a worker is still busy, instead of holding up the walk.
+        prepare([id])
+        if(!settled(id))awaited=id
+      }
+      if(id&&!lord&&!awaited){
         lord=createFoe(id,tex)
         lord.id=id
         if(lord.lordScale)lord.root.scale.setScalar(lord.lordScale)
         scene.add(lord.root)
       }
-      if(isBoss){
+      if(isBoss&&lord){
         const f=tile.zone.focus
         if(lord.lordScale)placement.set(f.x+.43,tile.h,f.z+(map.area.id ? .64:2.87))
         else placement.set(f.x+(map.area.id ? .33 : 1.28),tile.h,f.z+(map.area.id ? -1.62 : 2.68))

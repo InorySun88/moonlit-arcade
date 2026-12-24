@@ -1,6 +1,6 @@
 import {hipPlate} from './armor.js'
 import * as T from './vendor/three.js'
-import {V,sin,cos,PI,tau,abs,fade,sample,lerp,clamp,min,max,grid,rings,ellipsoid} from './geometry.js'
+import {V,sin,cos,PI,tau,abs,fade,sample,lerp,clamp,min,max,grid,rings,sculpt,ellipsoid} from './geometry.js'
 import {rosette} from './atelier.js'
 
 // Fixed-length two-link solve. +Z on a thigh always faces the kneecap.
@@ -148,6 +148,9 @@ function boot(c,hip,knee,ankle,s){
   // Share the exact end rings of the stocking and calf. Bend the skin by row
   // around the knee pivot, keeping the radius even when she fully kneels.
   const joint=c.joint(hip,0,knee.position.y,0)
+  // This one surface is bent row by row in every pose, so every body sculpts its own.
+  const {hollow}=sculpt
+  sculpt.hollow=false
   const skinFold=grid(42,16,(u,v)=>{
     const a=u*tau,y=.11*(v-.5)
     const [x,,z]=leg(a,y+knee.position.y,thighHigh?.003:0)
@@ -155,6 +158,7 @@ function boot(c,hip,knee,ankle,s){
     const side=fade(v,.25,.78),bump=.0028*max(0,cos(a))**3*sin(v*PI)**3
     return [lerp(w,x,side),y,lerp(d,z,side)+bump,u,v]
   },true)
+  sculpt.hollow=hollow
   add(joint,kneeMat,skinFold)
   let {position,normal}=skinFold.attributes,from=0
   const rest=position.array.slice(),norm=normal.array.slice()

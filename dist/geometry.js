@@ -49,7 +49,25 @@ function surface(position,normal,uv,index){
   g.setIndex(new T.BufferAttribute(index,1))
   return g
 }
+// While `hollow` is set nothing is sculpted: the surfaces come from an earlier build of the
+// same body, and only its joints, materials and movement are made again.
+export const sculpt={hollow:false}
+// Stands in for every surface of a hollow build. It has no vertices and never changes.
+class Hollow extends T.BufferGeometry{
+  setAttribute(){return this}
+  setIndex(){return this}
+  applyMatrix4(){return this}
+  computeVertexNormals(){}
+  toNonIndexed(){return this}
+  clone(){return this}
+}
+export const hollow=new Hollow()
+for(const [name,n] of [['position',3],['normal',3],['uv',2],['color',3]])hollow.attributes[name]=new T.BufferAttribute(new Float32Array(0),n)
+hollow.index=new T.BufferAttribute(new Uint16Array(0),1)
+hollow.userData.grid=[0,0]
+Object.freeze(hollow.attributes)
 export function grid(cols,rows,fn,wrap=false,reverse=false){
+  if(sculpt.hollow)return hollow
   const count=(cols+1)*(rows+1),p=new Float32Array(count*3),uv=new Float32Array(count*2),colors=[]
   const idx=new (count>65535?Uint32Array:Uint16Array)(cols*rows*6)
   let i=0,k=0
@@ -87,6 +105,7 @@ export function rings(rows,n=32,m=rows.length*3,fn=null){
   },true)
 }
 export function ellipsoid(x,y,z,w,h,d,n=16){
+  if(sculpt.hollow)return hollow
   return new T.SphereGeometry(1,n,Math.max(6,Math.round(n*.65))).scale(w,h,d).translate(x,y,z)
 }
 // CatmullRomCurve3 solves its cubic again for every point, and one tube asks for
@@ -122,6 +141,7 @@ export class Spline extends T.CatmullRomCurve3{
 }
 // The same vertices as TubeGeometry, written straight into their final buffers.
 export function tube(points,r=1,n=6,segments=points.length*2,loop=false) {
+  if(sculpt.hollow)return hollow
   const curve=new Spline(points.map(p=>V(...p)),loop),frames=curve.computeFrenetFrames(segments,loop)
   const row=n+1,count=(segments+1)*row,c=V(),turn=[]
   const p=new Float32Array(count*3),normal=new Float32Array(count*3),uv=new Float32Array(count*2)
@@ -184,7 +204,7 @@ function lattice(g){
 // the remaining surface. The survivors keep the normals, colours and texture coordinates of the full sculpture.
 // `pin` marks lines that a vertex shader moves on its own, `live` a surface that poses reshape.
 export function thin(g,gap,bend=.97,drift=.035){
-  if(g.userData.live)return g
+  if(g.userData.live||g===hollow)return g
   const size=lattice(g),position=g.attributes.position,count=position.count
   if(!(gap>0)||!size||!g.index||count!==(size[0]+1)*(size[1]+1))return g
   const [cols,rows]=size,stride=cols+1,P=position.array,N=g.attributes.normal.array,pin=g.userData.pin
@@ -270,6 +290,7 @@ export function thin(g,gap,bend=.97,drift=.035){
 // Pack surfaces by material for one draw per material, including the skin weights.
 export function join(group){
   if(group.length===1)return group[0]
+  if(sculpt.hollow)return hollow
   const g=new T.BufferGeometry()
   const count=group.reduce((n,s)=>n+s.attributes.position.count,0)
   for(const [key,a] of Object.entries(group[0].attributes)){

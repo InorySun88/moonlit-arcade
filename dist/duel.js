@@ -4,6 +4,7 @@ import {G,catalog,equipment,isLord} from './rpg.js'
 import {inCombo} from './combos.js'
 import {emblems} from './rules/resonance.js'
 import {createFoe} from './foes.js'
+import {prepare} from './foe-casts.js'
 import {reflection,mirrorParty} from './mirror-actors.js'
 import {contact,regalia,magic} from './magic.js'
 import {score,arcAt,footwork,formName,choreography,closing,drawLength,gesture} from './strikes.js'
@@ -398,6 +399,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     for(const a of actors.values())if(!b.enemies.some(e=>e.instanceId===a.key))releaseActor(a)
     selected=b.enemyIndex
     dress(b.morph?.owner||contractId(b.summon?.id))
+    // A contract in hand can bring its owner on stage with the next card.
+    prepare((b.hand||[]).map(id=>contractId(id)||summonedBy(id)).filter(Boolean))
   }
   function approach(c){
     const victim=actors.get(c.hits[0]?.target)||actors.get(c.target)

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {V,PI,tau,sin,cos,max,min,abs,lerp,fade,grid,join,thin,tube,rings,ellipsoid,random,vertexNormals,Spline} from './geometry.js'
+import {V,PI,tau,sin,cos,max,min,abs,lerp,fade,grid,join,sculpt,hollow,thin,tube,rings,ellipsoid,random,vertexNormals,Spline} from './geometry.js'
 import {sculptHead} from './face.js'
 import {dressHair} from './hair.js'
 import {fingers} from './yinling.js'
@@ -16,7 +16,8 @@ import {briarWitch} from './briar.js'
 import {armor,hipPlate} from './armor.js'
 import {characterAssets} from './character-assets.js'
 import {characterModel,modelLevel} from './character-model.js'
-import {fuse,skinNormals} from './foe-rig.js'
+import {weld,hang,skinNormals} from './foe-rig.js'
+import {castKey,borrow,store,giveBack} from './foe-casts.js'
 import {landingFor,knockdown} from './knockdown.js'
 
 const sides=[-1,1],clothRotation=new T.Quaternion()
@@ -47,6 +48,7 @@ const courtColors={
 }
 // A tapered tube following an arbitrary spine. Transport its cross section so the UV seam stays on the back.
 function sweep(points,n=10,steps=points.length*4,depth=1,repeat=1){
+  if(sculpt.hollow)return hollow
   const spline=new Spline(points.map(([x,y,z])=>V(x,y,z)))
   const frames=spline.computeFrenetFrames(steps,false)
   const rows=Array.from({length:steps+1},(_,i)=>spline.getPointAt(i/steps))
@@ -66,7 +68,17 @@ function sweep(points,n=10,steps=points.length*4,depth=1,repeat=1){
 // 0.2 px per millimetre and the closest portrait 1.7.
 const tolerance=[.0011,.0006,.0003]
 export function createFoe(id,tex){
-  const fine=tolerance[modelLevel()]??tolerance[1]
+  // The sculpture only depends on who it is and how fine it has to be.
+  const key=castKey(id),cast=borrow(key)
+  if(!cast)return make(id,tex,key)
+  sculpt.hollow=true
+  try{return make(id,tex,key,cast)}
+  finally{sculpt.hollow=false}
+}
+// The surfaces alone, for a worker: no model download and nothing to put on a stage.
+export const carveFoe=(id,tex,level)=>make(id,tex,null,null,level)
+function make(id,tex,key,cast,level=modelLevel()){
+  const fine=tolerance[level]??tolerance[1]
   for(const key of ['hide','wing','brocade','pearl']){
     // Ember uses pearl; reading the lazy wing texture would start an unused download.
     if(key==='wing'&&id==='court_ember')continue
@@ -119,10 +131,10 @@ export function createFoe(id,tex){
   const ball=(group,m,x,y,z,w,h=w,d=w,n=18)=>add(group,m,ellipsoid(x,y,z,w,h,d,n))
   const rod=(group,m,r,...p)=>add(group,m,tube(p,r,7))
   const horn=(group,m,...p)=>add(group,m,sweep(p))
-  const loop=(group,m,x,y,z,r,w=.008,rx=0,ry=0)=>add(group,m,new T.TorusGeometry(r,w,6,40).rotateX(rx).rotateY(ry).translate(x,y,z))
-  const gem=(group,m,x,y,z,r,h=1)=>add(group,m,new T.OctahedronGeometry(r).scale(1,h,.77).translate(x,y,z))
-  const trail=(group,m,fn,r=.006,n=30)=>add(group,m,tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
-  const beads=(group,m,fn,r=.005,n=24)=>{for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
+  const loop=(group,m,x,y,z,r,w=.008,rx=0,ry=0)=>add(group,m,sculpt.hollow?hollow:new T.TorusGeometry(r,w,6,40).rotateX(rx).rotateY(ry).translate(x,y,z))
+  const gem=(group,m,x,y,z,r,h=1)=>add(group,m,sculpt.hollow?hollow:new T.OctahedronGeometry(r).scale(1,h,.77).translate(x,y,z))
+  const trail=(group,m,fn,r=.006,n=30)=>add(group,m,sculpt.hollow?hollow:tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
+  const beads=(group,m,fn,r=.005,n=24)=>{if(sculpt.hollow)add(group,m,hollow);else for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
   const lordScale=id.startsWith('lord_')?3.5:peony?2.92:keeper?2.56:0
   let height=1.53,shade=.52,lift=0,hand,style,face,stancePose,rosePose,downPose,fracture,post,drapePose,motion
   function lantern(parent,x,y,z,r){
@@ -821,7 +833,7 @@ export function createFoe(id,tex){
   else if(crow||moth)avian()
   else if(gargoyle||wolf)beast()
   else lady()
-  const materials=new Set(),geometries=[],entries=[]
+  const materials=new Set(),entries=[]
   for(const [part,set] of batches)for(const [mat,geos] of set){
     let scale=1
     for(let o=part;o!==root;o=o.parent)scale*=max(abs(o.scale.x),abs(o.scale.y),abs(o.scale.z))
@@ -829,8 +841,12 @@ export function createFoe(id,tex){
     mesh.layers.enable(2);mesh.castShadow=!mat.isMeshBasicMaterial;mesh.receiveShadow=true
     part.add(mesh);materials.add(mat);entries.push({part,mesh})
   }
-  const shell=fuse(root,entries,[...materials])
-  geometries.push(...shell.geometries,...entries.map(e=>e.mesh.geometry))
+  if(!cast){
+    cast=weld(root,entries,[...materials])
+    if(!key)return cast
+    store(key,cast)
+  }
+  const shell=hang(root,entries,cast)
   entries.length=0
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
   batches.clear()
@@ -860,7 +876,7 @@ export function createFoe(id,tex){
   const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{
     torso.visible=shell.layer.visible=!on
     // Hidden buffers would stay on the GPU. They upload again if the model is ever withdrawn.
-    if(on)for(const g of geometries)g.dispose()
+    if(on)for(const g of [...shell.own,...cast.surfaces,...cast.shells.map(s=>s.geometry)])g?.dispose()
   },battleMaterial):null
   skin?.start()
   let previousLow=0,standingUp=false
@@ -906,9 +922,12 @@ export function createFoe(id,tex){
       else skin.sample(frame&&!frame.dying?'Invitation':'Idle',t)
     }
   }
+  let released=false
   function release(){
+    if(!released)giveBack(key)
+    released=true
     skin?.stop();shell.rig.dispose()
-    for(const g of geometries)g.dispose()
+    for(const g of shell.own)g.dispose()
     for(const mat of materials)mat.dispose()
     root.removeFromParent()
   }

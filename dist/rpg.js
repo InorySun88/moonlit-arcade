@@ -24,36 +24,49 @@ const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算'
 const storyVersion=12,wallRevision=4,cellarRevision=4
 // The room grid is rebuilt by exploration.record. Persist the rolls, including
 // empty cells, so revisiting a quiet spot can never turn it into a chest.
+const packed=new WeakMap()
+function packRoom(room){
+  const {cells,cellOrder,geometrySignature,visited,events,...record}=room
+  // Integer cell keys enumerate in order. Save consecutive quiet rolls as
+  // inclusive ranges, leaving gaps for unvisited cells and authored events.
+  const ranges=[]
+  for(const n in events){
+    const e=events[n]
+    if(visited[n]===true&&e.kind==='quiet'&&e.status==='done'&&Object.keys(e).length===3&&e.position===+n){
+      if(ranges.at(-1)===+n-1)ranges[ranges.length-1]=+n
+      else ranges.push(+n,+n)
+      // A checkpoint deep-copies the last roll, so compare by value too.
+      if(record.last===e||record.last?.position===+n&&JSON.stringify(record.last)===JSON.stringify(e))record.last=+n
+    }else (record.events??={})[n]=e
+  }
+  if(ranges.length)record.quietRanges=ranges
+  for(const n in visited)if(!events[n]||record.events?.[n])(record.visited??={})[n]=visited[n]
+  const {columns,rows,total,rules,cellVersion,spawnPlacementVersion,spawnPlacementCell,shaped,endCell,...progress}=record
+  const pattern={columns,rows,total,rules,cellVersion,spawnPlacementVersion,spawnPlacementCell,shaped,endCell}
+  return {visit:room.worldVisit,progress,text:JSON.stringify(progress),pattern,signature:JSON.stringify(pattern)}
+}
 function saveProgress(state,live,patterns=[],lookup=new Map()){
   const log=state?.roomExploration
   if(!log)return state
-  const rooms={}
+  const rooms={},saved=new Map(),here=state.zone+':'+state.node
   // Share room templates and unchanged checkpoint records on disk only.
   for(const key in log.rooms){
-    const {cells,cellOrder,geometrySignature,visited,events,...record}=log.rooms[key]
-    // Integer cell keys enumerate in order. Save consecutive quiet rolls as
-    // inclusive ranges, leaving gaps for unvisited cells and authored events.
-    const ranges=[]
-    for(const n in events){
-      const e=events[n]
-      if(visited[n]===true&&e.kind==='quiet'&&e.status==='done'&&Object.keys(e).length===3&&e.position===+n){
-        if(ranges.at(-1)===+n-1)ranges[ranges.length-1]=+n
-        else ranges.push(+n,+n)
-        // A checkpoint deep-copies the last roll, so compare by value too.
-        if(record.last===e||record.last?.position===+n&&JSON.stringify(record.last)===JSON.stringify(e))record.last=+n
-      }else (record.events??={})[n]=e
+    // Only the occupied room changes, and every entry advances its visit
+    // number. Reuse the others instead of packing the whole castle again.
+    const room=log.rooms[key]
+    let pack=key===here?null:packed.get(room)
+    if(!pack||pack.visit!==room.worldVisit){
+      pack=packRoom(room)
+      if(key!==here)packed.set(room,pack)
     }
-    if(ranges.length)record.quietRanges=ranges
-    for(const n in visited)if(!events[n]||record.events?.[n])(record.visited??={})[n]=visited[n]
-    const {columns,rows,total,rules,cellVersion,spawnPlacementVersion,spawnPlacementCell,shaped,endCell,...progress}=record
-    const pattern={columns,rows,total,rules,cellVersion,spawnPlacementVersion,spawnPlacementCell,shaped,endCell}
-    const signature=JSON.stringify(pattern)
+    const {progress,text,pattern,signature}=pack
     if(!lookup.has(signature))lookup.set(signature,patterns.push(pattern)-1)
-    const value={...progress,pattern:lookup.get(signature)}
-    rooms[key]=live?.[key]&&JSON.stringify(value)===JSON.stringify(live[key])?0:value
+    const id=lookup.get(signature),same=live?.get(key)
+    saved.set(key,{text,id})
+    rooms[key]=same&&same.text===text&&same.id===id?0:{...progress,pattern:id}
   }
   if(live)return {...state,roomExploration:{...log,cellarRevision,rooms}}
-  return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,rooms,patterns,lookup)}
+  return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,saved,patterns,lookup)}
 }
 export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])

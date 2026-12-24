@@ -1,5 +1,5 @@
-// A physical card determines its own school; Mirror retains the original hit meter.
-import {isBook} from './katana-book-data.js'
+// The printed card owns the single Katana gauge, regardless of a borrowed face.
+import {isBook,common} from './katana-book-data.js'
 export const ranks=['无刃','白刃','黄刃','红刃']
 export const schools=['oboro','lotus','mirror']
 const body=b=>b?.arm==='katana'&&!b.summon&&!b.morph
@@ -40,7 +40,7 @@ export function applyQuote(s,p,ctx){
   }
 }
 export function gain(b,e,ctx,h){
-  // The other two schools charge on activation, never per hit/target.
+  // All three current schools charge on activation, never per hit/target.
   if(!body(b)||ctx.source!=='player'||ctx.shadow||ctx.clone||ctx.borrowed||ctx.dot||e.reflectionOf||
       !(ctx.weaponHit||ctx.counter)||!h.hp||ctx.blade?.book||(!ctx.blade&&(!native(b,ctx.card)||isBook(ctx.card))))return
   const old=b.bladeGauge||0
@@ -48,18 +48,17 @@ export function gain(b,e,ctx,h){
   if(b.bladeGauge!==old)h.bladeGain=b.bladeGauge-old
 }
 export function meter(b){
-  const book=b?.bookDeck&&(!b.mirrorDeck||b.lastBladeBook!==false)
-  return book?{value:b.bookGauge||0,max:cap(b),rank:b.bookRank||0}:{value:b?.bladeGauge||0,max:100,rank:b?.bladeRank||0}
+  return {value:b?.bookGauge||0,max:cap(b),rank:b?.bookRank||0}
 }
 export function readout(b){
   if(!body(b))return ''
   const m=meter(b)
-  const primary=(b.bookDeck&&b.mirrorDeck?(b.lastBladeBook===false?'镜华':'胧月／红莲')+' · ':'')+'气刃 '+m.value+'/'+m.max+' · '+ranks[m.rank]+(m.value===m.max?' · 排热可开刃':'')
+  const primary='气刃 '+m.value+'/'+m.max+' · '+ranks[m.rank]+(m.value===m.max?' · 排热可开刃':'')
   return primary+(b.oboroStacks?' · 胧月×'+b.oboroStacks:'')+(b.refined?' · 炼气×'+b.refined:'')
 }
-export const commonRule='太刀本体每次命中并扣除敌方生命，气刃+25（上限100）。满槽后下一张可发动的排热牌开刃：清空气刃、热量及已排热，本回合热量上限+100个百分点。无刃→白→黄→红；红刃仍能开刃。'
+export const commonRule=common
 export const schoolRule={
   oboro:'胧月效果发动时获得一层胧月，最多10层。白／黄／红刃时，本招每层增伤12%／24%／36%。',
   lotus:'白／黄／红刃：攻击增伤125%／250%／375%。发动前HP>30%，另扣4%／8%／12%最大生命，不抵盾；HP≤30%改为吸取实际生命伤害的20%／40%／60%。',
-  mirror:'白／黄／红刃：随本招制造1／2／3个气刃镜像，同步复制本招每一击实际伤害的80%。结算后消失；不复制非伤害效果、不再充槽或生成镜像。'
+  mirror:'发动镜华牌时，白／黄／红刃召唤1／2／3个分身，最多5个。分身跟随你的每一击，造成该击实际伤害的80%，回合结束消失。'
 }

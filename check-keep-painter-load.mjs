@@ -14,9 +14,9 @@ assert(cold&&cold===readPainter(10),'coalesce concurrent Keep reads')
 await cold
 assert.equal(readPainter(10),null)
 for(const fn of ['heart','shell','finish'])assert.equal(typeof districtPainter(10)[fn],'function')
-const shared=['chapel-furnish.js','chapel-porch.js','chapel-rooms.js','avenue-skyline.js']
+const shared=['chapel-furnish.js','avenue-skyline.js']
 for(const name of shared)assert(seen.has(name),'missing shared Keep scenery: '+name)
-const privateChapel=['chapel.js','chapel-craft.js','chapel-nave.js','chapel-wings.js']
+const privateChapel=['chapel.js','chapel-craft.js','chapel-nave.js','chapel-wings.js','chapel-porch.js','chapel-rooms.js']
 for(const name of privateChapel)assert(!seen.has(name),'Keep loaded a Chapel-only module: '+name)
 await readPainter(2)
 for(const name of privateChapel)assert(seen.has(name),'missing Chapel scenery: '+name)

@@ -13,7 +13,7 @@ import {createYinling} from './dist/yinling.js'
 import {hairName} from './dist/yinling-model.js'
 import {characterModel,setModelQuality} from './dist/character-model.js'
 import {shippedFiles} from './dist/character-assets.js'
-import {extract,source} from './design/characters/shared/extract-gait.mjs'
+import {extract,source} from './extract-gait.mjs'
 
 globalThis.self??=globalThis
 globalThis.createImageBitmap=async()=>({width:2,height:2,close(){}})
@@ -149,7 +149,7 @@ if(file){
   loops(label,await glb(file),gait)
   const body=await glb(file);live(label,plain(body,gait),body)
 }else{
-  assert.equal(read('dist/locomotion-data.js').toString(),source(await extract()),'Yinling walks differently now. Run node design/characters/shared/extract-gait.mjs')
+  assert.equal(read('dist/locomotion-data.js').toString(),source(await extract()),'Yinling walks differently now. Run node extract-gait.mjs')
   assert(!joints.some(name=>hairName.test(name)),'hair belongs to each model, never to the shared walk')
   assert(Math.abs(strideLength(0)-1.5773)<.001&&Math.abs(strideLength(1)-2.7667)<.001)
   assert.throws(()=>defineGait('x',{speed:2}),/unknown gait setting/)

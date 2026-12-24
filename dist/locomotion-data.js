@@ -1,4 +1,4 @@
-// Generated from Yinling-Field.glb by design/characters/shared/extract-gait.mjs. Do not edit.
+// Generated from Yinling-Field.glb by extract-gait.mjs. Do not edit.
 export const joints=["pelvis","spine","ribs","neck","head","right arm","right elbow","right hand","left arm","left elbow","left hand","right tail","right tip","left tail","left tip","front pleat"]
 export const outsole=[[-0.0197,0.10989],[0.1375,0.11012],[0.1509,0.11002],[0.1855,0.10962],[0.1954,0.10936],[0.2047,0.10896],[0.2132,0.10835],[0.2211,0.10753],[0.2278,0.1066],[0.2313,0.10584],[0.2334,0.10507],[0.2358,0.10259]]
 export const clips={

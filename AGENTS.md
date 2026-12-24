@@ -26,4 +26,4 @@
 
 参数不够时，给共用模块加一个小的通用设置，不要为单个角色另写走路代码。参数说明和预览页见 [design/characters/shared/README.md](design/characters/shared/README.md)。
 
-银绫的走跑重新导出后，运行 `node design/characters/shared/extract-gait.mjs`，其他角色随之更新。
+银绫的走跑重新导出后，运行 `node extract-gait.mjs`，其他角色随之更新。

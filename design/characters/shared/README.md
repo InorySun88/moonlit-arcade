@@ -37,4 +37,4 @@ GLB 里的旧走跑保留作备用。骨架无法识别时，控制台会给出�
 - `node check-locomotion.mjs`：用真实靴底顶点检查两档模型的滑步、穿地、腾空、起停、转身、楼梯和武器握点。
 - `node check-locomotion.mjs 模型.glb`：试套新模型。
 - `node design/characters/shared/bake-gait.mjs 模型.glb 输出.json`：导出关键帧，供 Blender 预览衣料和武器。
-- `node design/characters/shared/extract-gait.mjs`：银绫重新导出后更新共用数据。
+- `node extract-gait.mjs`：银绫重新导出后更新共用数据。

@@ -1,16 +1,16 @@
 // The approved Yinling export is the only authored walk and run in the game.
 // Extract its body tracks and boot contacts for every other character:
-//   node design/characters/shared/extract-gait.mjs           rewrite dist/locomotion-data.js
-//   node design/characters/shared/extract-gait.mjs --check   fail if it is out of date
+//   node extract-gait.mjs           rewrite dist/locomotion-data.js
+//   node extract-gait.mjs --check   fail if it is out of date
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
-import * as T from '../../../dist/vendor/three.js'
-import {GLTFLoader} from '../../../dist/vendor/GLTFLoader.js'
-import {createYinling} from '../../../dist/yinling.js'
-import {hairName} from '../../../dist/yinling-model.js'
+import * as T from './dist/vendor/three.js'
+import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
+import {createYinling} from './dist/yinling.js'
+import {hairName} from './dist/yinling-model.js'
 
-const root=new URL('../../../',import.meta.url),output=new URL('dist/locomotion-data.js',root)
+const root=new URL('./',import.meta.url),output=new URL('dist/locomotion-data.js',root)
 // Speeds the two clips were authored for, in metres per second.
 const takes={Walk:1.69,Run:4.15}
 // Outsole of the approved boot about its ankle: forward and down, in metres.
@@ -58,7 +58,7 @@ export async function extract(){
 }
 const base64=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength).toString('base64')
 export function source({joints,clips}){
-  let out='// Generated from Yinling-Field.glb by design/characters/shared/extract-gait.mjs. Do not edit.\n'
+  let out='// Generated from Yinling-Field.glb by extract-gait.mjs. Do not edit.\n'
   out+='export const joints='+JSON.stringify(joints)+'\nexport const outsole='+JSON.stringify(outsole)+'\nexport const clips={\n'
   for(const [name,{frames,speed,pelvis,turns,feet}] of Object.entries(clips))
     out+=`  ${name}:{frames:${frames},speed:${speed},\n    pelvis:'${base64(Float32Array.from(pelvis))}',\n    feet:'${base64(Float32Array.from(feet))}',\n    turns:'${base64(Int16Array.from(turns,x=>Math.round(x*32767)))}'},\n`

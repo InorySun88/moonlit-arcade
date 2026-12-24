@@ -136,13 +136,13 @@ export const moves={
     hit(14,88,{when:'beat',plus:110}),hit(17,70,{all:true,when:'beat',plus:86}),
     hit(15,92,{draw:1,when:'beat',plus:83}),aid(15,90,{focus:22}),hit(18,54,{hits:2,when:'beat',plus:56}),
     heavy(25,20,54,{hits:3,when:'beat',plus:32}),curse(25,50,{slow:25}),
-    heavy(45,24,203,{when:'beat',plus:164}),end('fixed',60,142,{hits:3,all:true,when:'beat',plus:76})
+    heavy(45,24,203,{when:'beat',plus:164}),end('fixed',60,165,{hits:3,all:true,when:'beat',plus:95})
   ],
   geode:[
     hit(13,82,{gem:2}),hit(16,92,{gem:1,when:'gems',plus:49}),
-    hit(17,100,{gem:2,draw:1}),aid(15,93,{gem:1}),heavy(20,21,136,{crush:48}),
-    aid(20,60,{gem:2}),hit(19,87,{all:true,crush:31}),heavy(40,24,193,{gem:3,lift:2}),
-    end('limit',65,390,{crush:93})
+    hit(17,100,{gem:2,draw:1}),aid(15,93,{gem:1}),heavy(20,21,136,{crush:110}),
+    aid(20,60,{gem:2}),hit(19,87,{all:true,crush:60}),heavy(40,24,193,{gem:3,lift:2}),
+    end('limit',65,390,{crush:300})
   ],
   gale:[
     hit(13,84,{lift:2}),heavy(28,23,142,{all:true,when:'air',plus:65}),

@@ -1,7 +1,8 @@
 // Weapon rule ① and school rule ② for the five weapons that share this pipeline.
 // A physical card of the wielded weapon owns its rules. Copies, borrowed cards,
 // incarnations and summons keep only their printed technique ③.
-export const books={}
+import {hammer} from './arts/hammer.js'
+export const books={hammer}
 const live=b=>books[b?.arm]&&!b.summon&&!b.morph
 export const native=(b,d)=>!!(live(b)&&d?.family===b.arm&&d.move&&!d.aspect&&!d.move.counter)
 // A new round spends what the last one built; changing weapons drops everything.

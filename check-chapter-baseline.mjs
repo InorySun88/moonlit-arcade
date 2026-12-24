@@ -124,6 +124,13 @@ else{
     assert.deepEqual(Object.keys(book),['catalog','first','loot','receipt','cache','boss'])
     Object.assign(expected,book)
   }
+  // The five weapons outside the katana, greatsword and dual blades gained printed
+  // rules. Only the catalogue and the first fight's frozen card faces may change.
+  if(G.arts?.books.hammer){
+    const arts=JSON.parse(fs.readFileSync(new URL('./design/qa/weapon-arts-cards.json',import.meta.url),'utf8'))
+    assert.deepEqual(Object.keys(arts),['catalog','first'])
+    Object.assign(expected,arts)
+  }
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {createYinling} from './yinling.js'
+import {createYinling,strideClock} from './yinling.js'
 
 // The two immutable exports are also stored under design/characters/yinling/model.
 // The playable build serves only dist/. Load field once, and near only on explicit close-ups.
@@ -188,10 +188,10 @@ function modelView(asset,driver){
 export function playableYinling(field,loadNear=()=>readYinling('near')){
   const driver=createYinling(null),slot=new T.Group()
   slot.name='Yinling playable model';slot.scale.setScalar(100)
-  const fieldView=modelView(field,driver)
+  const fieldView=modelView(field,driver),clock=strideClock()
   driver.rig.add(slot)
   let visit=0,tried=-1
-  let current=fieldView,near,request,wantNear=false,first=false,revision=0,phase=0,move=0,run=0
+  let current=fieldView,near,request,wantNear=false,first=false,revision=0
   slot.add(current.obj)
   function select(v){
     if(current===v)return
@@ -218,21 +218,13 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
     fetchNear() // one in flight and at most one attempt per visit, never one per frame
   }
   return {
-    ...driver,get head(){return current.head},get bob(){return driver.bob},get blink(){return driver.blink},
+    ...driver,get head(){return current.head},get bob(){return driver.bob},get blink(){return driver.blink},get stride(){return driver.stride},
     get modelRevision(){return revision},get modelLOD(){return current===fieldView?'field':'near'},detail,
     firstPerson(on){if(first!==!!on){first=!!on;current.first(first)}},
     pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed){
       const step=driver.pose(t,dt,speed,turn,look,tilt,ground,wish)
       if(!driver.rig.visible)return step // e.g. Akari is borrowing the motion driver
-      const d=clamp(dt,0,.12)
-      move=T.MathUtils.damp(move,wish>.03?smooth(speed,0,.55):0,13,d)
-      run=T.MathUtils.damp(run,smooth(speed,1.69,4.15),12,d)
-      const rate=(1-run)*clamp(speed/1.69,0,1.3)/(56/60)+run*clamp(speed/4.15,0,1.3)/(40/60)
-      // Stay in step with the solver, whose boots strike at the start of its clock.
-      // Its flights have their own cadence, and a stop or turn can restart it.
-      const {phase:clock,stairs}=driver.stride
-      const strike=clock+.28-.043*run,gap=((strike-phase-rate*d)%1+1.5)%1-.5
-      phase=(phase+rate*d+gap*(move<.12?1:1-Math.exp(-d*lerp(9,60,stairs)))+1)%1
+      const {stairs}=driver.stride,{phase,move,run}=clock.advance(dt,speed,wish,driver.stride)
       const glimpse=wantNear&&!wish?smooth(t%14,8,8.4)*(1-smooth(t%14,11.6,12)):0
       current.gait(t,phase,move,run,tilt,look,turn,stairs,glimpse)
       return step

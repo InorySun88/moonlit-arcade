@@ -665,6 +665,7 @@ export function createYinling(tex,kit){
   ]
   let stride=0,phase=0,run=0,pace=0,grade=0,lean=0,sway=0,trailing=0,sweeping=0,sweepRate=0
   let recovery=0 // Keep the upper body in motion when a stop is interrupted.
+  let reachScale=1,input={dt:0,speed:0,wish:0,turn:0,look:0,tilt:0} // see dist/locomotion.js
   let moving=false,stand=1,start=0,stop=1,stopping=false,bob=0,sink=0,coast=0
   const headingGap=a=>Math.atan2(sin(a),cos(a))
   const previous=V(),climbing=stairGait()
@@ -708,6 +709,7 @@ export function createYinling(tex,kit){
   // A change in intent begins a step. The body can slow immediately while the
   // planted boot finishes supporting it and the free foot completes its arc.
   function pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed){
+    input={dt,speed,wish,turn,look,tilt}
     rig.rotation.set(0,0,0);rig.position.set(0,0,0)
     const heading=root.rotation.y,c=cos(heading),q=sin(heading)
     const idle=sin(t*2.16),f=1-exp(-dt*13)
@@ -767,9 +769,9 @@ export function createYinling(tex,kit){
     const stairs=climbing.state,onStairs=ground?stairs.weight:0
     grade=lerp(grade,stairs.slope*onStairs,f)
     const pivot=fade(abs(turn),.151,.79)
-    const level=(158.5*max(.18,pace)+115.5*run)*(1-.287*pivot)
+    const level=(158.5*max(.18,pace)+115.5*run)*(1-.287*pivot)*reachScale
     const length=lerp(level,2*stairs.step*(1+stairs.correction),onStairs)
-    const heel=(31.4*pace-9.6*run)*(1-.35*pivot)
+    const heel=(31.4*pace-9.6*run)*(1-.35*pivot)*reachScale
     const advance=moving?dt*100*speed/length*(.546+.454*fade(start,0,.139)):0
     const step=Math.floor((phase+advance)*2)!==Math.floor(phase*2)
     phase=(phase+advance)%1
@@ -816,7 +818,7 @@ export function createYinling(tex,kit){
     for(const leg of limbs){
       const {arm,elbow,hand,thigh,tail,tip,lock,s,plant,goal,last,from}=leg
       const p=(phase+(s>0?.5:0))%1
-      const contact=min(.614,(89.5-3.45*run)*(1-.287*pivot)/level)
+      const contact=min(.614,(89.5-3.45*run)*(1-.287*pivot)*reachScale/level)
       const localX=v=>100*((v.x-root.position.x)*c-(v.z-root.position.z)*q)
       const localZ=v=>100*((v.x-root.position.x)*q+(v.z-root.position.z)*c)
       let yaw=s*(.164+.056*stand*s),x=s*9.33+stand*.72,z=stand*10.63*s+.41
@@ -1428,7 +1430,29 @@ export function createYinling(tex,kit){
     for(const mesh of body)if(on)mesh.layers.disable(0);else mesh.layers.enable(0)
   }
   return {root,rig,footprints,pose,pray,climb,leap,combat,resetFlow,faceState:{gaze:eyes.value,expression:expression.value},get blink(){return eyes.value.z},
-    get bob(){return bob},get stride(){return {phase,stairs:climbing.state.weight,climb:grade}},grip,offhand:limbs[1].hand,head,firstPerson}
+    get bob(){return bob},get stride(){return {phase,stairs:climbing.state.weight,climb:grade,...input}},setStride(k){reachScale=k},grip,offhand:limbs[1].hand,head,firstPerson}
+}
+
+// Speed to cadence, shared with dist/locomotion.js so that everyone's boots strike on the same beat.
+export function strideClock(stride=1){
+  const {damp,smoothstep:smooth}=T.MathUtils
+  let phase=0,move=0,run=0
+  const clock={
+    get phase(){return phase},get move(){return move},get run(){return run},
+    advance(dt,speed,wish,solver){
+      const d=clamp(dt,0,.12)
+      move=damp(move,wish>.03?smooth(speed,0,.55):0,13,d)
+      run=damp(run,smooth(speed,1.69,4.15),12,d)
+      const rate=(1-run)*clamp(speed/(1.69*stride),0,1.3)/(56/60)+run*clamp(speed/(4.15*stride),0,1.3)/(40/60)
+      // Stay in step with the solver, whose boots strike at the start of its clock.
+      // Its flights have their own cadence, and a stop or turn can restart it.
+      const strike=solver.phase+.28-.043*run,gap=((strike-phase-rate*d)%1+1.5)%1-.5
+      phase=(phase+rate*d+gap*(move<.12?1:1-exp(-d*lerp(9,60,solver.stairs)))+1)%1
+      return clock
+    },
+    reset(){phase=move=run=0}
+  }
+  return clock
 }
 
 // Batch in bind space once. Each skinned vertex is a convex combination

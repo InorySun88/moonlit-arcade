@@ -177,3 +177,5 @@ for(const file of ['Yinling-Field','Yinling']){
 }
 await fixedHair('procedural',async()=>createYinling(null),o=>hairName.test(o.name))
 console.log('Hair keeps its standing shape through walk, run, turns, stops and stairs.')
+// The rest of the cast borrows this walk.
+if(!runtime)await import('./check-locomotion.mjs')

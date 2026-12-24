@@ -40,7 +40,8 @@ function walk(speed){
   hero.root.updateMatrixWorld(true)
   let low=Infinity
   for(const [m,i] of soles)low=Math.min(low,m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld).y)
-  assert(low>=-.002&&low<.061,'boot height '+low)
+  // The shared run lifts both of Yinling's boots 6.6 cm between steps.
+  assert(low>=-.002&&low<.071,'boot height '+low)
   return low
 }
 for(const speed of [1.69,4.15,0]){

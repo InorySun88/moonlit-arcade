@@ -63,10 +63,12 @@ function discard(asset){
 // Only the active actor subscribes, and only one visual is mounted. Failed loads keep the fallback.
 export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel){
   let request,attempt,tier,view,mixer,clips,action,shown=true,last=['Idle',0,null]
+  let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
     if(!view)return
+    if(gait){lift();mixer.stopAllAction();gait=action=null}
     const clip=clips.get(name)||clips.get(idle)||view.animations[0]
     if(!clip)return
     if(action?.getClip()!==clip){action?.stop();action=mixer.clipAction(clip);action.play();action.paused=true}
@@ -74,10 +76,35 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     action.time=progress===null?(Math.max(0,t)%duration):Math.max(0,Math.min(1,progress))*duration
     mixer.update(0)
   }
+  // The mixer skips a joint whose key has not changed. Put back what it last wrote.
+  function lift(){
+    if(covered)for(const {bone,p,q} of under){bone.position.copy(p);bone.quaternion.copy(q)}
+    covered=false
+  }
+  // Cloth, hair and weapon for dist/locomotion.js, all on the one beat it supplies. It
+  // writes the listed bones afterwards.
+  function stride(t,phase,walk,run,bones){
+    last[0]=idle;last[1]=t;last[2]=null
+    if(!view)return
+    if(!gait){
+      action?.stop();action=null
+      // A model may leave out Walk and Run. Its cloth and held arms then stay on the idle.
+      gait=[idle,'Walk','Run'].map(name=>{if(!clips.has(name))return null;const a=mixer.clipAction(clips.get(name));a.play();a.paused=true;return a})
+      under=bones.map(bone=>({bone,p:bone.position.clone(),q:bone.quaternion.clone()}))
+    }
+    lift()
+    const [still,walking,running]=gait,at=(a,share,time)=>{a.weight=share;a.time=time*a.getClip().duration}
+    if(walking)at(walking,walk,phase);else walk=0
+    if(running)at(running,run,phase);else run=0
+    if(still)at(still,1-walk-run,t/still.getClip().duration%1)
+    mixer.update(0)
+    for(const {bone,p,q} of under){p.copy(bone.position);q.copy(bone.quaternion)}
+    covered=true
+  }
   function clear(){
     if(!view)return
     view.scene.removeFromParent();mixer.stopAllAction();mixer.uncacheRoot(view.scene)
-    discard(view);view=mixer=clips=action=tier=null;changed(false)
+    discard(view);view=mixer=clips=action=tier=gait=null;under=[];covered=false;changed(false)
   }
   async function refresh(){
     const next=selected
@@ -126,7 +153,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     },
     stop(){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear()},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
-    sample,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
+    sample,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }
 export const gaitClip=speed=>speed>2.6?'Run':speed>.08?'Walk':'Idle'

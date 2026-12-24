@@ -1,0 +1,92 @@
+// A guest leaves the scene, but the roster keeps the actor for the next visit. Her released
+// GLB must not stay with it. Real roster, real files, both quality tiers, real garbage collection.
+//   node check-cast-release.mjs        also run by check-locomotion.mjs
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {setFlagsFromString} from 'node:v8'
+import {runInNewContext} from 'node:vm'
+import {setImmediate as turn} from 'node:timers/promises'
+import * as T from './dist/vendor/three.js'
+import {solidKit} from './dist/geometry.js'
+import {createYinling,portraitMaps} from './dist/yinling.js'
+import {setModelQuality} from './dist/character-model.js'
+import {practiceRoster} from './dist/practice-roster.js'
+
+setFlagsFromString('--expose-gc')
+const gc=globalThis.gc??runInNewContext('gc'),file=f=>readFileSync(new URL('dist/'+f,import.meta.url))
+globalThis.self??=globalThis
+const native={fetch:globalThis.fetch,bitmap:globalThis.createImageBitmap,images:T.ObjectLoader.prototype.parseImagesAsync}
+globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}})
+globalThis.fetch=async(url,options)=>{
+  const path=String(url.href??url.url??url)
+  return path.startsWith('blob:')?native.fetch(url,options):new Response(file('art/'+path.split('/art/')[1]))
+}
+T.ObjectLoader.prototype.parseImagesAsync=async images=>Object.fromEntries(images.map(a=>[a.uuid,new T.Source({data:new Uint8Array(4),width:1,height:1})]))
+
+const maps=Object.fromEntries(portraitMaps.map(k=>[k.split('-').at(-1),new T.Texture()]))
+const hero=createYinling(maps,solidKit(JSON.parse(file('sculta.json')))),scene=new T.Scene(),roster=practiceRoster(()=>hero)
+scene.add(hero.root)
+const wait=ms=>new Promise(done=>setTimeout(done,ms))
+const mounted=(avatar,id,tier)=>{let found;avatar.root.traverse(o=>{if(o.name===`Cast ${id} ${tier}`)found=o});return found}
+async function arrive(avatar,id,tier){
+  for(const end=Date.now()+30000;!mounted(avatar,id,tier);await wait(5))assert(Date.now()<end,`${id} ${tier} never arrived`)
+}
+// Weak references only, taken in a function of their own so no frame keeps the model.
+function watch(avatar,id,tier){
+  const meshes=[],buffers=[],seen=new Set()
+  mounted(avatar,id,tier).traverse(o=>{
+    if(!o.isMesh)return
+    meshes.push(new WeakRef(o))
+    for(const a of [o.geometry.index,...Object.values(o.geometry.attributes)]){
+      const b=(a?.data??a)?.array.buffer
+      if(b&&!seen.has(b)){seen.add(b);buffers.push([new WeakRef(b),b.byteLength])}
+    }
+  })
+  assert(meshes.length&&buffers.length,id+' has a mesh to follow')
+  return {meshes,buffers}
+}
+async function left({meshes,buffers}){
+  for(let i=0;i<12;i++){await turn();gc()}
+  const held=buffers.filter(([b])=>b.deref())
+  return {meshes:meshes.filter(m=>m.deref()).length,bytes:held.reduce((n,[,size])=>n+size,0)}
+}
+let time=0
+function walk({avatar,actor},speed=1.69){
+  for(let i=0;i<60;i++){
+    avatar.pose(time+=1/60,1/60,speed,0,0,0,()=>0,speed);actor?.walk?.(time,1/60,speed)
+  }
+}
+// As dist/duel.js: a guest on the hero's root shows and hides, one with her own root is mounted.
+const enter=({avatar,actor})=>{if(avatar!==hero)scene.add(avatar.root);actor.show?.()}
+const leave=({avatar,actor})=>{actor.hide?.();if(avatar!==hero)avatar.root.removeFromParent()}
+
+const faults=[]
+async function released(what,refs){
+  const {meshes,bytes}=await left(refs),line=`${what}: ${meshes} of ${refs.meshes.length} meshes and ${(bytes/1e6).toFixed(2)} MB of geometry stay`
+  console.log(line)
+  if(meshes||bytes)faults.push(line)
+}
+for(const id of ['sosuke','yayoi','yae','akari','tsubaki']){
+  for(const [quality,tier] of [['1','lite'],['2','full']]){
+    setModelQuality(quality)
+    const guest=await roster.load(id)
+    enter(guest);await arrive(guest.avatar,id,tier);walk(guest);walk(guest,4.15)
+    const first=watch(guest.avatar,id,tier)
+    leave(guest);assert(!mounted(guest.avatar,id,tier),id+' leaves the scene')
+    await released(`${id} ${tier}, hidden`,first)
+    // The same cached actor comes back with a working walk.
+    enter(guest);await arrive(guest.avatar,id,tier);walk(guest)
+    const thigh=()=>{let q;mounted(guest.avatar,id,tier).traverse(o=>{if(!q&&o.isBone&&/thigh/i.test(o.name))q=o.quaternion.toArray()});return q}
+    const before=thigh();assert(before,id+' has a thigh')
+    for(let i=0;i<10;i++)guest.avatar.pose(time+=1/60,1/60,1.69,0,0,0,()=>0,1.69),guest.actor.walk?.(time,1/60,1.69)
+    assert(thigh().some((x,i)=>Math.abs(x-before[i])>.005),id+' '+tier+' walks again')
+    // Another tier replaces her while she stands in the scene. No further step may be needed.
+    const second=watch(guest.avatar,id,tier),other=tier==='full'?['1','lite']:['2','full']
+    setModelQuality(other[0]);await arrive(guest.avatar,id,other[1])
+    await released(`${id} ${tier}, replaced by ${other[1]}`,second)
+    leave(guest)
+  }
+}
+globalThis.fetch=native.fetch;globalThis.createImageBitmap=native.bitmap;T.ObjectLoader.prototype.parseImagesAsync=native.images
+assert(!faults.length,'A model outlives its visit:\n'+faults.join('\n'))
+console.log('PASS: the whole cast leaves memory on hide and on a change of quality, and walks again on return')

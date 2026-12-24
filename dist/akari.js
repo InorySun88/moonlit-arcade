@@ -1,8 +1,8 @@
 import * as T from './vendor/three.js'
 import {V,PI,sin,cos,fade,lerp,clamp} from './geometry.js'
 import {weaponArms,daggerBeat} from './yinling.js'
-import {characterModel,cardClip,gaitClip} from './character-model.js'
-import {npcMotion} from './npc-motion.js'
+import {characterModel,cardClip} from './character-model.js'
+import {wear,dress,gaits} from './locomotion.js'
 
 export async function loadAkari(hero){
   const r=await fetch('./art/akari.bin')
@@ -11,13 +11,11 @@ export async function loadAkari(hero){
   return akari(hero,await new T.ObjectLoader().parseAsync(data))
 }
 
-// Support points of the heel, ball and pointed toe about Akari's ankle.
-const sole=a=>Math.max(.095*cos(a)-.04*sin(a),.095*cos(a)+.151*sin(a),.0901*cos(a)+.1811*sin(a))
 const quat=()=>new T.Quaternion()
 const frame=(x,y)=>quat().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,V().crossVectors(x,y)))
 
-export function akari(hero,model){
-  const motion=npcMotion(hero,model,.94,sole),bones=motion.bones,hips=bones.pelvis
+export function akari(hero,model,gait=gaits.akari){
+  const motion=wear(hero,model,gait),bones=motion.bones,hips=bones.pelvis
   const face=[],fingers=[],body=[]
   model.traverse(o=>{
     if(!o.isMesh)return
@@ -48,7 +46,7 @@ export function akari(hero,model){
   const mixer=new T.AnimationMixer(model),clip=model.animations[0]
   const flourish=mixer.clipAction(clip).setLoop(T.LoopOnce,1)
   let ready=0,gestureTime=null
-  const skin=characterModel('akari',hero.root,on=>{model.visible=!on})
+  const skin=characterModel('akari',hero.root,on=>{model.visible=!on}),stride=dress(skin,hero,gait,motion)
   function attach(a,held){
     const {blade,hand,hold,bind,seat,sheathed}=a
     const parent=held?hand:hips
@@ -102,9 +100,9 @@ export function akari(hero,model){
     pole.set(s,lerp(i?-.18:.19,-.32,lead),-.38+.32*lead)
     reachHand(a,1,pole)
   }
-  function pose(t,combat,armed){
-    // Preserve each world-space walking step, tighten the combat lunge for her reach.
-    motion.pose(combat ? .8 : 1)
+  function pose(t,combat,armed,input){
+    model.position.setScalar(0);model.quaternion.identity()
+    if(combat)motion.fight();else motion.walk(1,input)
     if(combat?.motionPose){
       const w=combat.motionPose.weight
       bones.spine.quaternion.slerp(identity,.34*w)
@@ -143,14 +141,17 @@ export function akari(hero,model){
   }
   function walk(t,dt,speed){
     if(speed>.02)stopFlourish()
-    skin.visible(true);skin.sample(gestureTime===null?gaitClip(speed):'Butterfly',gestureTime??t)
+    skin.visible(true)
+    if(gestureTime!==null)skin.sample('Butterfly',gestureTime)
     ready=clamp(ready+(gestureTime===null?-1:1)*dt*1.25)
-    if(gestureTime===null||ready<1)return pose(t)
+    const input={dt,speed,wish:speed>0?hero.stride.wish:0}
+    if(gestureTime===null){pose(t,null,false,input);return stride.walk(t,dt,speed,input)}
+    if(ready<1)return pose(t,null,false,input)
     // Start and end the authored flourish in the very same drawn guard.
-    if(!gestureTime){pose(t);flourish.reset().play()}
+    if(!gestureTime){pose(t,null,false,input);flourish.reset().play()}
     gestureTime+=dt
     const left=clip.duration-gestureTime
-    if(left<=0){stopFlourish();return pose(t)}
+    if(left<=0){stopFlourish();return pose(t,null,false,input)}
     const blend=fade(Math.min(gestureTime,left),0,.32)
     flourish.setEffectiveWeight(blend)
     mixer.setTime(gestureTime)
@@ -158,7 +159,7 @@ export function akari(hero,model){
     model.position.y=0
     if(blend<1){
       const ankle=Math.min(bones['left foot'].getWorldPosition(offset).y,bones['right foot'].getWorldPosition(offset).y)
-      model.position.y=hero.root.position.y+sole(0)-ankle
+      model.position.y=hero.root.position.y+motion.ankle-ankle
     }
   }
   function combat(t,poseData,blade,point,progress){
@@ -182,7 +183,7 @@ export function akari(hero,model){
     },
     show(){hero.root.add(model);skin.visible(true);skin.start();hero.rig.visible=false;ready=0},
     sheathe(){for(const mesh of body)mesh.layers.enable(0)},
-    hide(){stopFlourish();skin.stop();hero.rig.visible=true;model.removeFromParent()},
+    hide(){stopFlourish();skin.stop();stride.stop();hero.rig.visible=true;model.removeFromParent()},
     previewGesture(t,dt){if(gestureTime===null)return false;walk(t,dt,0);return true},
     flourish(){gestureTime??=0}}
 }

@@ -68,8 +68,10 @@ function runAutoTurn(s){
   if(b.summon)return prior.autoTurn(s)
   const turn=b.turn
   if(s.hp<s.maxhp*.38&&s.potions&&!b.potionUsed)G.potion(s)
-  let finishing=false
+  let finishing=false,swordSteps=0
   while(s.battle===b&&b.turn===turn){
+    // Different manual plays may legally retrieve the same crest. Auto must yield even on an immortal practice target.
+    if(b.arm==='greatsword'&&++swordSteps>64)return G.endTurn(s)
     const target=b.enemies.findIndex(e=>e.hp>0&&e.violet)
     if(target>=0&&!b.enemies[b.enemyIndex].violet)G.selectEnemy(s,target)
     const i=G.combos.hint(s,true)
@@ -120,7 +122,7 @@ function onDamage(s,e,ctx,event){
   if(!ctx.shadow&&b.lastHits)b.lastHits[e.instanceId]=(b.lastHits[e.instanceId]||0)+1
   if(ctx.lift&&!event.slam){
     e.airborne=event.launch=true
-    if(b.hp>0&&G.combos.swordAttack(b,ctx)==='zenith')event.zenithVulnerability=launchZenith(e)
+
   }
   if(e.airborne)event.airborne=true
   if(e.oboroMarks)event.oboroMarks=e.oboroMarks
@@ -180,18 +182,22 @@ function enemyAttack(s,source,hit,element){
   if(!st)return true
   st.reacted=true
   const d=st.card,id=d.origin||d.id
+  if(d.move.sword==='bastion'){
+    if(!parry||b.block<=0)return true
+    const bonus=Math.min(200,200*b.block/Math.max(1,G.actorMax(s)))
+    st.mult=st.mult*(1+bonus/100)/(1+st.bonus/100);st.bonus=bonus
+  }
   const targetMode=d.move.all?'all':'single'
   if(!d.move.all)G.selectEnemy(s,b.enemies.findIndex(e=>e.instanceId===source))
   b.events.push({type:'card-start',id,instanceId:d.id,name:d.name+'反击',presentation:true,bonus:st.bonus,heat:b.heat,
     artId:st.sheathed?'katana_sheathe_isshin':id,targetSide:'enemy',targetMode,targets:d.move.all?b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId):[source],forced:true,turn:b.turn})
   b.comboHits=0
   b.lastHits={}
-  G.effect(s,{op:'damage',targetMode,mult:st.mult,hits:st.hits},{source:'player',card:d,counter:true,guaranteedHit:true,forceCrit:st.forceCrit,blade:st.blade,syncIds:st.syncIds,record:st.syncIds?.length?{}:null})
+  G.effect(s,{op:'damage',targetMode,mult:st.mult,hits:st.hits},{source:'player',card:d,counter:true,swordOverflow:st.swordOverflow,guaranteedHit:true,forceCrit:st.forceCrit,blade:st.blade,syncIds:st.syncIds,record:st.syncIds?.length?{}:null})
   b.counterReady={boost:st.boost,hits:b.comboHits,id:d.id,style:d.schoolId||d.move.school,power:d.move.counter,target:source}
   G.log(s,st.hits?d.name+' · 闪避反击'+st.hits+'击，抢回合':d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
   return true
 }
-function launchZenith(e){return e.zenithVulnerability=(e.zenithVulnerability||0)+10}
-G.katana={launchZenith,origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,wholeGuard,physical}
+G.katana={origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,wholeGuard,physical}
 return G
 })

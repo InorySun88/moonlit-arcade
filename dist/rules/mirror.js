@@ -1,3 +1,4 @@
+import {chooses as swordChoice,selection as selectSword} from './greatsword-book.js'
 import {G,cards,water} from './katana-schools.js'
 import {sunChoice} from './sun.js'
 import * as spirit from './katana-spirit.js'
@@ -32,6 +33,15 @@ function selection(s,d,path=[],automatic=false){
       if(!automatic)return {...pick,options:q.options,title:d.name+' · 选择送墓手牌',tip:'为所选招式选择一张手牌送墓。',zone:'手牌'}
       pick.bookPick=q.options[0]
     }else pick.bookPick=q.discardId
+    return pick
+  }
+  if(!key&&source!==d&&swordChoice(m)){
+    const q=selectSword(s,{...source,id:d.id},choices)
+    if(q.reason)return {...pick,reason:q.reason}
+    if(q.options){
+      if(!automatic)return {...pick,sword:true,options:q.options,mode:q.mode}
+      pick.swordPick=q.options[0]
+    }else pick.swordPick=q.pick
     return pick
   }
   if(!key||!choiceKeys.includes(key))return pick

@@ -1,3 +1,4 @@
+import * as great from './greatsword-book.js'
 import {faces,common as bookRule} from './katana-book-data.js'
 import {commonRule,schoolRule} from './katana-spirit.js'
 // The moves of each style follow the practice room in order.
@@ -108,16 +109,16 @@ export const moves={
     hit(0,60,{use:10,drop:true})
   ],
   oath:[
-    hit(16,92,{shield:35}),heavy(25,23,140,{spend:50}),hit(15,82,{shield:60}),
-    aid(20,130,{draw:1}),hit(19,110,{when:'guard',plus:73}),riposte(210,25,'shield',{shield:80}),
-    hit(17,102,{spend:35}),heavy(42,24,161,{all:true,when:'guard',plus:75}),
-    end('fixed',70,460,{spend:100})
+    hit(16,92,{sword:'rise'}),heavy(25,23,140,{sword:'ridge'}),hit(15,82,{sword:'heart'}),
+    aid(20,0,{sword:'sanctuary'}),hit(19,110,{hits:3,sword:'sentry'}),riposte(210,0,'shield',{shield:80,sword:'bastion'}),
+    hit(17,50,{sword:'crest'}),heavy(42,24,161,{all:true,lift:true,sword:'stair'}),
+    end('fixed',70,200,{sword:'king'})
   ],
   zenith:[
-    hit(16,87,{lift:2}),hit(18,58,{hits:2,lift:1,launchHit:1,when:'air',plus:28}),
-    aid(15,28,{focus:32,draw:1}),aid(20,123,{lift:2}),hit(14,76,{draw:1,when:'air',plus:47}),
-    hit(18,110,{when:'air',plus:63}),heavy(28,22,177,{lift:3,when:'air',plus:52}),
-    heavy(45,23,61,{hits:3,all:true,when:'air',plus:22}),end('limit',68,520,{when:'air',plus:240,slam:true})
+    hit(16,87,{lift:true,sword:'morning'}),hit(18,58,{hits:2,lift:true,airPlus:28,sword:'twin'}),
+    aid(15,0,{draw:1,sword:'sand'}),hit(0,80,{use:20,lift:true,sword:'cloud'}),hit(14,76,{draw:1,lift:true,airPlus:47,sword:'star'}),
+    hit(18,110,{airOnly:true,slam:true,sword:'seam'}),heavy(28,22,177,{airOnly:true,slam:true,sword:'ray'}),
+    heavy(45,23,61,{hits:3,all:true,airPlus:22,sword:'rain'}),end('limit',68,520,{lift:true,airPlus:240,sword:'dawn'})
   ],
   lastlight:[
     hit(35,95,{when:'cold',plus:28}),hit(18,105,{when:'over',plus:118}),
@@ -329,13 +330,9 @@ function swarmRule(m){
   if(m.burial)return rule+atk+'目标生命不高于30%时该击伤害翻倍，击杀回手。'
   return rule+atk
 }
-export const swordRule='每段命中时，每满10%热量忽略目标1%实际防御（最低减至零）。'
-export const swordRules={
-  oath:'本招实际扣除的敌方生命合计的5%返还为自身护盾（四舍五入）；防反同样生效。',
-  zenith:'每个挑空段令该目标易伤+10%，可再次上挑，持续至本回合结束。普通空中追击不叠层。',
-  lastlight:'过热仍可打出真蓄牌，蓄热极限为本回合名义上限的两倍；满蓄后仍可排热，不能继续升温。'
-}
+export const swordRule=great.common,swordRules=great.schools
 export function ruleText(m){
+  if(m.sword)return '① '+swordRule+'\n② '+swordRules[m.school]+'\n③ '+great.faces[m.sword]+(['twin','seam','ray','dawn'].includes(m.sword)?' 击落额外造成最大生命5%的伤害，对首领为1%。':'')
   if(m.book)return '① '+bookRule+'\n② '+schoolRule[m.school]+'\n③ '+faces[m.book][1]
   if(m.mirror)return '① '+bookRule+'\n② '+schoolRule.mirror+'\n③ '+mirrorRule(m)
   if(schoolRule[m.school])return '① '+commonRule+'\n② '+schoolRule[m.school]+'\n③ '+({oboro:oboroRule,lotus:lotusRule,mirror:mirrorRule})[m.school](m)
@@ -388,9 +385,14 @@ for(const [k,school] of Object.entries(disciplines)){
   const list=moves[k]
   if(!list.length||list.length!==school.cards.length)throw Error('招式数量不符 '+k)
   school.family||='katana'
+  if(swordRules[k]){school.rule=swordRules[k];school.name=k==='oath'?'狮誓流':k==='zenith'?'天坠流':'真蓄流'}
+  if(k==='oath')Object.assign(school,{example:'341',turns:[['arts_oath_4','arts_oath_5','tech_greatsword']],tip:'圣所加盾，守门誓惩戒目标，最后用断峰把剩余护盾打成伤害。'})
+  if(k==='zenith')Object.assign(school,{tag:'挑空与击落',example:'041',turns:[['arts_zenith_1','arts_zenith_5','arts_zenith_2']],tip:'晨星挑空，星种追击并抽牌，双陨收尾击落。'})
+  if(k==='lastlight')school.tip='先用大剑蓄热；过热时打出真蓄牌，清空热量并让本回合的热量上限提高。'
   for(const [i,id] of school.cards.entries()){
     const d=cards[id],m=list[i]
-    if(k==='lotus'){
+    if(great.names[k])d.name=great.names[k][i]
+    else if(k==='lotus'){
       for(const field of ['marks','draw','baseShield','perMark','markLimit','spreadAt','needTotal','needMarks','spread'])delete d[field]
     }else if(k==='twilight'){
       d.name=sunNames[i]

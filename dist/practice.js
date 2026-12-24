@@ -73,7 +73,7 @@ export function practice(player,family=G.arsenal.equipped(player),draft=player.l
       reserve=[...pool.values()]
     }
     bookHand=null
-    if(free&&(style==='oboro'||style==='lotus')){
+    if(free&&['oboro','lotus','mirror'].includes(style)){
       // One real card per technique is the repeatable demonstration key. The
       // remaining school cards are the actual draw pile; never copy a UID.
       reserve=[...b.hand,...b.draw,...b.discard].filter(id=>G.definition(copy,id).move?.school===style)

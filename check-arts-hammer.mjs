@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-export default function({battle,cast,arts}){
+export default function({battle,cast,arts,cues}){
   const s=battle('hammer'),b=s.battle
   for(const n of [1,2,3]){
     const r=cast(s,'weapon_hammer',{heat:0})
@@ -22,6 +22,31 @@ export default function({battle,cast,arts}){
   c.momentum=2
   const ring=cast(bell,'arts_bells_5',{heat:0})
   assert.equal(ring.hits.length,4);assert.equal(ring.p.art.bonus,250);assert.equal(c.momentum,0)
+  // All targets share a swing, even when some or all of them dodge. Try every dodge mask.
+  for(const [id,hits] of [['arts_bells_2',1],['arts_bells_5',4],['arts_bells_9',6]]){
+    let timing
+    for(const foes of [1,2,3])for(let mask=0;mask<2**foes;mask++){
+      const fight=battle('hammer',{foes}),x=fight.battle,loaded=hits>1
+      assert.equal(x.enemies.length,foes)
+      x.momentum=loaded?2:0
+      for(const [i,e] of x.enemies.entries())if(mask&(1<<i))e.states.push({id:'evasion',chance:1,remaining:9})
+      const {p,events}=cast(fight,id,{heat:60})
+      assert.equal(p.targetMode,'all');assert.equal(p.hits,hits)
+      const clip=cues(events,{type:'play'},false).find(c=>c.kind==='strike')
+      assert.equal(clip.hits.length,hits*foes)
+      timing??=clip.hits.map(h=>h.at) // one target, no dodges
+      assert.equal(new Set(clip.hits.map(h=>h.at)).size,hits)
+      assert(clip.last<4.2)
+      for(const [i,h] of clip.hits.entries()){
+        const step=Math.floor(i/foes),target=i%foes
+        assert.equal(h.target,x.enemies[target].instanceId)
+        assert.equal(h.type,mask&(1<<target)?'evade':'damage')
+        assert.equal(h.hit,step+1);assert.equal(h.step,step);assert.equal(h.at,timing[step])
+      }
+      const allDodged=mask===2**foes-1
+      assert.equal(x.momentum,loaded?(allDodged?2:0):(allDodged?0:1))
+    }
+  }
   // 晶脉 holds six crystals; they shoot without being spent, and 碎晶 empties them after the volley.
   const gem=battle('hammer'),g=gem.battle
   g.gems=5

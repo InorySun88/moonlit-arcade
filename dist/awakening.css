@@ -67,8 +67,17 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 /* Keep the shrine and the Field Post in the live 3D scene. */
 #awakening:is([data-shot=votive],[data-shot=post]),#awakening:is([data-shot=votive],[data-shot=post])::backdrop{background:transparent}
 [data-shot=votive] .storyArt,.storyArt .postSpeaker{display:none}
-[data-shot=post] .storyArt>:not(.postSpeaker){display:none}
-[data-shot=post] .storyArt::after{display:none}
+/* Fujino speaks on the right; the real statue stays in view on the left.
+   The prayer instruction has no speaker. Keep its live shot free of portraits. */
+[data-shot=votive][data-speaker=fujino] .storyArt{
+  display:block;position:relative;grid-area:2/1;inset:auto
+}
+[data-shot=votive] .storyArt>:not(.fujino),[data-shot=post] .storyArt>:not(.postSpeaker),
+:is([data-shot=votive],[data-shot=post]) .storyArt::after{display:none}
+[data-shot=votive] .storyArt .fujino{
+  inset:auto max(3vw,env(safe-area-inset-right)) 0 auto;
+  width:min(34vw,62dvh);height:auto;max-height:100%;object-fit:contain;object-position:right bottom
+}
 [data-shot=post] .storyArt .postSpeaker{
   display:block;left:max(1.5vw,env(safe-area-inset-left));bottom:23dvh;
   width:min(34vw,62dvh);aspect-ratio:1;object-fit:cover;object-position:center top;

@@ -4,21 +4,23 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 const read=name=>readFileSync(new URL('./dist/'+name,import.meta.url),'utf8')
 const game=read('game.js').split('\n'),line=s=>{const l=game.filter(v=>v.trim().startsWith(s));assert.equal(l.length,1,s);return l[0]}
+const campaignURL=read('game.js').match(/^function campaignURL\(.*?^}/ms)[0]
 const plain=name=>read(name).replace(/^import .*\n/gm,'').replace(/^export /gm,'')
 const key='eclipse.moonlit.language'
 
 // 打开一页：真实的 language.js，加上 game.js 里读语言和语言键那两行。
-function open(href,saved,blocked=false){
-  const page={href,saved,state:{kept:1}},button={}
+function open(href,saved,blocked=false,readOnly=false){
+  const page={href,saved,state:{kept:1},writes:0},button={}
   const context={
     URL,URLSearchParams,$:()=>button,localize(){},compactHUD(){},
     location:{get href(){return page.href},get search(){return new URL(page.href).search}},
     history:{get state(){return page.state},replaceState(state,_,url){page.state=state;page.href=String(url)}},
     localStorage:{getItem(k){assert.equal(k,key);if(blocked)throw Error('blocked');return page.saved??null},
-      setItem(k,v){assert.equal(k,key);if(blocked)throw Error('blocked');page.saved=v}}
+      setItem(k,v){assert.equal(k,key);if(blocked||readOnly)throw Error('blocked');page.saved=v;page.writes++}}
   }
   page.english=runInNewContext(plain('language.js')+'\nconst params=new URLSearchParams(location.search)\n'+
     line("let cn=")+'\n'+line("$('language').onclick=")+'\n;()=>!cn',context)
+  page.route=runInNewContext(campaignURL+'\n;campaignURL',context)
   page.press=()=>button.onclick()
   page.context=context
   return page
@@ -44,6 +46,46 @@ assert.equal(open(root+'?lang=en','zh').saved,'zh')
 // 浏览器禁止存储时不报错，刷新仍由地址留住。
 page=open(root,undefined,true);page.press()
 assert.equal(open(page.href,undefined,true).english(),true)
+
+// Follow the actual title link, not a hand-constructed destination; never save the link's language.
+for(const [value,saved,english] of [['zh','en',false],['en','zh',true],['zh-CN','en',false],['other','en',false],['','en',false],[null,'en',true],[null,null,false]]){
+  const source=open(root+(value===null?'':'?lang='+value),saved)
+  for(const mode of ['all-cards','challenge'])for(const manage of [false,true]){
+    const url=new URL(source.route(mode,manage),root)
+    assert.equal(url.pathname,manage?'/save/':'/')
+    assert.equal(url.searchParams.get('mode'),mode==='challenge'?'challenge':null)
+    assert.equal(url.searchParams.get('lang'),value,'保留临时语言，不把存储偏好变成链接覆盖')
+    assert.equal(open(url.href,saved).english(),english)
+    assert.equal(source.writes,0)
+  }
+}
+// If storage can still be read but a write fails, a manual Chinese choice must survive a refresh too.
+const readOnly=open(root+'?lang=en&test=keep#kept','en',false,true)
+readOnly.press()
+assert.equal(readOnly.saved,'en')
+assert.equal(new URL(readOnly.href).hash,'#kept')
+assert.equal(open(readOnly.href,readOnly.saved).english(),false)
+assert.equal(new URL(readOnly.route('challenge'),root).searchParams.get('lang'),'zh')
+
+// Run the standalone manager's real startup, including its warning/focus and return link.
+function manager(href,saved,blocked=false){
+  const slots=new Map([[key,saved],['eclipse.moonlit.rpg.v6.challenge','unchanged-v6']])
+  const nodes=new Map(),el=id=>nodes.get(id)??nodes.set(id,{focus(){},querySelector:()=>el('image')}).get(id)
+  const context={URL,URLSearchParams,location:new URL(href),document:{getElementById:el,body:{dataset:{page:'save'}},documentElement:{}},
+    addEventListener(){},localStorage:{getItem(k){if(blocked)throw Error('blocked');return slots.get(k)??null},
+    setItem(){assert.fail('页面打开不应修改语言或存档')},removeItem(){assert.fail('未确认，不得删除存档')}}}
+  runInNewContext(plain('save-slots.js')+'\n'+plain('language.js')+'\n'+plain('save/manager.js').replaceAll('import.meta.url',JSON.stringify(root+'save/manager.js')),context)
+  return {lang:context.document.documentElement.lang,title:el('saveTitle').textContent,back:new URL(el('keepSave').href),stored:slots.get(key)}
+}
+for(const [query,saved,lang,title] of [['','en','en','Challenge · Delete this local save?'],['&lang=zh','en','zh-CN','闯关档 · 删除本机存档？'],['&lang=en','zh','en','Challenge · Delete this local save?'],['',null,'zh-CN','闯关档 · 删除本机存档？']]){
+  const v=manager(root+'save/?mode=challenge'+query,saved)
+  assert.equal(v.title,title);assert.equal(v.lang,lang);assert.equal(v.stored,saved)
+  assert.equal(v.back.pathname,'/');assert.equal(v.back.search,'?mode=challenge'+query)
+}
+const denied=manager(root+'save/?mode=challenge&lang=en','zh',true)
+assert.equal(denied.title,'Challenge · Cannot read saves')
+const deniedZH=manager(root+'save/?mode=challenge',null,true)
+assert.equal(deniedZH.title,'闯关档 · 无法读取存档')
 
 // 竖着拿手机打开：旋转提示早于游戏模块出现，也要用记住的语言。
 function rotation(href,saved){

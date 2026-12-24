@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {phone,phoneRotation} from './phone-rotation.js'
-import {wantsEnglish,rememberLanguage} from './language.js'
+import {wantsEnglish,rememberLanguage,campaignQuery} from './language.js'
 import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
@@ -54,9 +54,7 @@ let cn=!wantsEnglish(params)
 const txt=(en,zh)=>cn?zh:en
 const modeName=mode=>mode==='challenge'?txt('Challenge','闯关档'):txt('All Cards','全卡档')
 function campaignURL(mode,manage=false){
-  const q=new URLSearchParams()
-  if(mode==='challenge')q.set('mode',mode)
-  if(!cn)q.set('lang','en')
+  const q=campaignQuery(mode,params)
   const query=q.size?'?'+q:''
   return manage?'./save/'+query:query||'./'
 }
@@ -275,7 +273,7 @@ async function boot(){
   // 玩家自己选过就听玩家的，没选过才跟随系统的减少动态效果。
   const motionKey='eclipse.moonlit.camera.sway'
   motion.checked=!reduced
-  try{const saved=storage?.getItem(motionKey);if(saved)motion.checked=saved==='on'}catch{}
+  try{const saved=storage?.getItem(motionKey);if(saved==='on'||saved==='off')motion.checked=saved==='on'}catch{}
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
   let last=performance.now(),running=true,settingsWatch,freeArea,toastTimer,quietTimer,sound=false
@@ -1599,7 +1597,7 @@ async function boot(){
     $('atlas').onclick=$('minimap').onclick=()=>open(chart)
     $('sound').onclick=audioToggle
     $('still').onclick=still
-    $('language').onclick=()=>{cn=!cn;rememberLanguage(!cn);localize(compactHUD())}
+    $('language').onclick=()=>{cn=!cn;rememberLanguage(!cn,params);localize(compactHUD())}
     $('fire').onclick=switchLight
     // The touch button has always selected one pace for walking and flying.
     $('run').onclick=()=>{sprint=touchSprint=!(view==='free'?touchSprint:sprint);syncSprint()}

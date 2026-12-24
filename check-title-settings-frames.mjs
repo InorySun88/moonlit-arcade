@@ -109,6 +109,7 @@ if(!baseline){
   settingsValues.delete(key)
   for(const reduced of [true,false])assert.deepEqual([reopen(reduced,storage),reopen(reduced)],[!reduced,!reduced],'system default')
   assert.equal(reopen(true,{getItem(){throw Error('blocked')}}),false,'blocked storage falls back to the system')
+  for(const reduced of [true,false])assert.equal(reopen(reduced,{getItem:()=> 'unknown'}),!reduced,'unknown stored value uses the system default')
   for(const checked of [false,true]){
     sway.checked=checked;sway.oninput()
     assert.equal(settingsValues.get(key),checked?'on':'off')

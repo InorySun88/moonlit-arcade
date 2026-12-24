@@ -1,3 +1,4 @@
+import './check-foe-warmup.mjs'
 import './test-district-painters.mjs'
 import './check-outer-fitting-proxy.mjs'
 import assert from 'node:assert/strict'

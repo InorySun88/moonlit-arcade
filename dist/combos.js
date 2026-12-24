@@ -1,6 +1,6 @@
 import * as book from './rules/katana-book.js'
 import * as spirit from './rules/katana-spirit.js'
-import {G,cards,disciplines,keys,families,triggers,category,shadow} from './rules/katana-schools.js'
+import {G,cards,disciplines,keys,families,triggers,category,shadow,swordArts} from './rules/katana-schools.js'
 import {arsenal} from './rules/arsenal.js'
 import {resonance,accent} from './rules/resonance.js'
 import {ignition,venting,planLotus,castLotus,finishLotus} from './rules/lotus.js'
@@ -11,6 +11,7 @@ export {disciplines,keys,families,category,finishTypes,shadow}
 // A source check, not a hand/deck flag: borrowed cards, copies wielded by
 // other weapons, summons and incarnations receive no greatsword privileges.
 const swordBody=b=>b?.arm==='greatsword'&&!b.morph&&!b.summon
+const wields=(b,m,school,pick,copied)=>swordBody(b)&&m.school===school&&!pick?.borrowed&&!copied
 const trueCharge=(b,m)=>swordBody(b)&&m?.school==='lastlight'
 const trueChargeLimit=(b,m)=>trueCharge(b,m)?2*b.heatCap:0
 const trueChargeLock=(b,price,limit)=>limit&&b.heat>=limit&&price?.mode==='heat'?
@@ -339,7 +340,7 @@ function calculate(s,d,i,pick,blade){
   const {channel,heat,heatUsed,heatCap}=p
   const overheat=!!((!b.freePractice||b.mirrorPractice||b.sunPractice||swordBody(b))&&b.heat<heatCap&&heat>=heatCap)
   const mix=m.tint&&!pick&&arts.fuses(b,d)?'三重调和 · 护盾、抽牌与蓄力':chemistry(b.tint,m.tint)
-  const bond=copied?null:resonance(b,d),targetMode=release||bond?.sweep||m.eclipse&&p.sunPower?'all':d.targetMode
+  const bond=copied?null:resonance(b,d),targetMode=release||bond?.sweep||m.eclipse&&p.sunPower||m.power&&foe.airborne&&wields(b,m,'zenith',pick,copied)?'all':d.targetMode
   Object.assign(p,{delta:price.mode==='heat'&&!channel?amount:heat-b.heat,overheat,mix,scale:Math.min(100,b.scale+(bond?.restore||0)),
     note:p.note||mix,breath,bond,targetMode,vent,payment:payment(s,d),reduction:warmth-amount})
   if(m.book){p.bookAir=!!foe.airborne;if(m.school==='oboro')p.heldThunder=b.hand.filter(id=>G.definition(s,id).move?.book==='thunder')}
@@ -368,17 +369,20 @@ function calculate(s,d,i,pick,blade){
   const boosted=!!(p.sunHits||p.sunPower||p.attackGain||p.physicalBlock||channel?.powers?.length>1||vortex||burst||m.when&&(bond?.trigger||arts.trigger(b,d)||triggers[m.when][1](b,i,m)))
   if(vortex&&!m.book)p.draw=1
   const spent=m.spend?Math.floor(b.block*m.spend/100):0
+  const {oath,zenith}=swordArts
+  const pride=wields(b,m,'oath',pick,copied)?Math.min(oath.cap,Math.floor(10*b.block/Math.max(1,s.atk))*oath.step):0
+  const layers=m.slam&&foe.airborne&&wields(b,m,'zenith',pick,copied)?Math.min(zenith.layers,Math.floor((foe.zenithVulnerability||0)/zenith.launch)):0
   const base=(bond?.power||0)+(x?.power||0)+(form===5?70:vortex?(m.book?30:20):m.book==='blaze'?m.power*(1+.35*b.hand.filter(uid=>uid!==d.id&&!pick?.discard?.includes(uid)).length):p.sunPower||m.power)+(boosted&&m.plus||0)+
     (p.seedPower||0)+(m.perExtraMirror||0)*Math.max(0,(b.clones?.length||0)-1)+(m.pluck||0)*thornCount(foe)+
     (m.crush||0)*b.gems+(m.time||0)*b.sand+(m.spectrum||0)*Math.min(arts.cap(b,d,'spectrum',4),b.weapons.length+arts.forms(b,d)+(bond?.spectrum||0))+
     (b.flags&&b.flag==='gold'?35:0)+Math.min(200,Math.round(b.lastBase*(m.echo||0)/100))+
-    Math.min(300,Math.round(100*spent/Math.max(1,s.atk)))
+    layers*zenith.fall+(wields(b,m,'oath',pick,copied)?Math.min(oath.spendCap,Math.round(100*oath.spend*spent/Math.max(1,s.atk))):Math.min(300,Math.round(100*spent/Math.max(1,s.atk))))
   const repeated=!!b.played[original(d)]
   const loss=b.strikes?m.loss:m.open
   const scale=Math.min(100,Math.max(30,Math.round(b.scale*(100-loss)/100*(repeated?.88:1)))+(x?.restore||0)+(bond?.restore||0))
   const bonus=useBonus(m,b.heatUsed)
   const factor=b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)*(1+bonus/100)
-  const rate=factor*(1+(blade?.bonus||0)/100)*(x?.mult||1)*(1+(bond?.amp||0)/100)
+  const rate=factor*(1+(blade?.bonus||0)/100)*(x?.mult||1)*(1+(bond?.amp||0)/100)*(1+pride/100)
   const swings=p.hits??p.casts??((p.seedHits||0)+(bond?.hits||0)+(channel?channel.frames.length-1:form===5?3:vortex?5:burst?4:p.sunHits||m.hits||1)+(x?.hits||0))
   const art=!pick&&!copied&&arted(s,d,p,{base,hits:swings,channel,boosted,all:targetMode==='all',rate})
   const power=base*rate*(1+(art?.bonus||0)/100),hits=art?.hits||swings
@@ -406,7 +410,7 @@ function calculate(s,d,i,pick,blade){
   if(p.slam)text+=' · 蓄力砸落'
   for(const x of art?.strikes||[])text+='＋'+Math.round(x.power*defense)+'%'+(x.n>1?'×'+x.n:'')
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
-    detail:[art?.note,p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',foe.airborne&&(p.slam||m.slam)?'砸落 +'+G.katana.slamDamage(foe,(foe.oboroMarks||0)):'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
+    detail:[art?.note,pride?'持盾+'+pride+'%':'',layers?'坠落 '+layers+'层 +'+layers*zenith.fall+'%':'',p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',foe.airborne&&(p.slam||m.slam)?'砸落 +'+G.katana.slamDamage(foe,(foe.oboroMarks||0)):'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
 }
 // Weapon arts read the finished quote once, so the card face and the strike cannot disagree.
 function arted(s,d,p,q){
@@ -886,4 +890,4 @@ function count(b){
     b.tint?({gold:'金剂',red:'赤剂',blue:'蓝剂'})[b.tint]:'',b.flags?(b.flag==='blue'?'蓝旗 ':'金旗 ')+b.flags:'',
     b.star!=null?b.star?'星光 '+b.star:'星光就绪':'',b.hunt===foe.instanceId?'追踪':''].filter(Boolean).join(' · ')
 }
-export const combos=G.combos={spirit,swordBody,swordAttack,armorPierce,startRound,endRound,clearChain,reason,plan,resolve,after,hint,count,resonance,overheated,heatLock,coolingRate,ignition,venting,sunlit,moonlit,sunAttack,hasShadowGauges}
+export const combos=G.combos={spirit,swordArts,swordBody,swordAttack,armorPierce,startRound,endRound,clearChain,reason,plan,resolve,after,hint,count,resonance,overheated,heatLock,coolingRate,ignition,venting,sunlit,moonlit,sunAttack,hasShadowGauges}

@@ -186,7 +186,7 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
   }
  }
  if(oath?.hp){
-  const shield=Math.round(oath.hp*.05);
+  const shield=Math.round(oath.hp*G.combos.swordArts.oath.ward/100);
   b.block+=shield;record(s,'oath-ward',{source:ctx.card.id,hp:oath.hp,shield});
  }
  if(b.enemies[saved]?.hp>0)G.selectEnemy(s,saved);

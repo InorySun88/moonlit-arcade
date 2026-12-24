@@ -4,7 +4,7 @@ import './relics.js'
 import {hasShadowGauges} from './sun.js'
 import {arts} from './weapon-arts.js'
 import * as chapter from '../chapter-one.js'
-import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble} from './katana-schools.js'
+import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble,swordDecks} from './katana-schools.js'
 
 import {familyAllowed,restoreFriendships,typeAllowed} from '../friendships.js'
 
@@ -58,7 +58,7 @@ for(const k of keys){
     const end=ids.find(id=>cards[id].move.finish)
     // Keep the mixed deck's original physical cards when a changed face switches role.
     list.push(light[0],light[1],style==='lotus'?ids.find(id=>cards[id].move.book==='pluck'):light.at(-1),aid,strong,end)
-    const recipe=arts.recipe(k,style)
+    const recipe=arts.recipe(k,style)||swordDecks[style]
     presets[style]=recipe?[...ids.flatMap((id,i)=>Array(recipe[i]).fill(id)),...links]:style==='oboro'?[...ids,...ids.slice(0,5),ids[7],...Array(3).fill(ids[0]),ids[3],ids[1],...links]:
       [...ids,...ids,...(style==='lotus'?ids.slice(0,4):light.slice(0,2)),...links]
   }
@@ -235,12 +235,13 @@ function migrateShadows(s){
 // Saves snapshot complete physical card faces; do not rebuild their hands,
 // retained cards, copy overrides, or equipped deck when changing a school's rules.
 function migrateGreatsword(b){
-  if(!b?.cardData?.arts_lastlight_9||b.cardData.arts_lastlight_9.move?.trueRelease)return
+  const old=b?.cardData
+  if(!old?.arts_lastlight_9||old.arts_lastlight_9.move?.trueRelease&&old.arts_oath_9?.move?.all)return
   for(const d of [...Object.values(b.cardData),b.isshin?.card,b.mirrorLast?.card]){
     if(!d||d.aspect)continue
     const current=cards[d.origin||d.id]
     if(current?.family==='greatsword'&&current.move){
-      for(const key of ['move','school','desc','heat','gate','mult','targetSide'])d[key]=current[key]
+      for(const key of ['move','school','desc','heat','gate','mult','targetSide','targetMode'])d[key]=current[key]
     }else if(current?.link?.style==='lastlight'){
       d.name=current.name;d.desc=current.desc
     }

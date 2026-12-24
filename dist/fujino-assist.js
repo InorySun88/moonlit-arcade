@@ -3,7 +3,7 @@
 const drawSword='link_style_oath'
 const list=rows=>rows.flatMap(([id,n])=>Array(n).fill(id))
 const greatsword=list([
-  ['arts_oath_3',2],['arts_zenith_1',3],['arts_zenith_2',2],['arts_zenith_9',2],
+  ['arts_oath_3',2],['arts_zenith_1',3],['arts_zenith_2',2],['arts_oath_9',2],
   ['arts_lastlight_1',3],['arts_lastlight_3',3],['arts_lastlight_4',2],['arts_lastlight_7',1],['arts_lastlight_9',2]
 ])
 const openingList=(G,s)=>[...s.loadouts.katana.filter(id=>!G.getContent().cards[id]?.link),drawSword]
@@ -39,7 +39,7 @@ function choice(G,s,l){
     if(id==='arts_lastlight_9'&&lit)return 300
     if(id==='arts_lastlight_4'&&lit&&b.focus<100&&used<35)return 400
     if(id==='arts_lastlight_7'&&charge>=70&&!b.enemies[0].exposed&&used<35)return 390
-    if(id==='arts_zenith_9'&&b.enemies[0].airborne&&charge>=68&&charge<b.heatCap-30)return 320
+    if(id==='arts_oath_9'&&charge>=70&&charge<b.heatCap-30)return 320
     if(id==='arts_zenith_1'&&!b.enemies[0].airborne)return 200
     if(id==='arts_zenith_2'&&b.enemies[0].airborne)return 95
     if(id==='arts_lastlight_9'&&charge>=b.heatCap&&charge-used>130)return 75

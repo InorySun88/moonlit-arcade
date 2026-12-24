@@ -111,7 +111,7 @@ export const moves={
     hit(16,92,{shield:35}),heavy(25,23,140,{spend:50}),hit(15,82,{shield:60}),
     aid(20,130,{draw:1}),hit(19,110,{when:'guard',plus:73}),riposte(210,25,'shield',{shield:80}),
     hit(17,102,{spend:35}),heavy(42,24,161,{all:true,when:'guard',plus:75}),
-    end('fixed',70,460,{spend:100})
+    end('fixed',70,460,{all:true,spend:100})
   ],
   zenith:[
     hit(16,87,{lift:2}),hit(18,58,{hits:2,lift:1,launchHit:1,when:'air',plus:28}),
@@ -330,9 +330,15 @@ function swarmRule(m){
   return rule+atk
 }
 export const swordRule='每段命中时，每满10%热量忽略目标1%实际防御（最低减至零）。'
+export const swordArts={
+  oath:{ward:10,step:5,cap:300,spend:3,spendCap:1500},
+  zenith:{launch:40,fall:600,layers:5}
+}
+// Copies of each move in the practice order. True Charge keeps its original preset.
+export const swordDecks={oath:[3,1,3,3,2,2,1,2,3],zenith:[3,2,3,2,1,2,2,2,3]}
 export const swordRules={
-  oath:'本招实际扣除的敌方生命合计的5%返还为自身护盾（四舍五入）；防反同样生效。',
-  zenith:'每个挑空段令该目标易伤+10%，可再次上挑，持续至本回合结束。普通空中追击不叠层。',
+  oath:'出牌前，护盾每相当于攻击力的10%，本招增伤5%，最多300%。花掉的盾按3倍折成伤害，最高1500%。本招实际扣除的敌方生命合计的10%返还为自身护盾；防反同样返盾。',
+  zenith:'每个挑空段令该目标易伤+40%，可再次上挑，持续至本回合结束。目标已浮空时，天坠攻击改打全体。砸落的终结按目标挑空层数，每层追加600%，最多5层。普通空中追击不叠层。',
   lastlight:'过热仍可打出真蓄牌，蓄热极限为本回合名义上限的两倍；满蓄后仍可排热，不能继续升温。'
 }
 export function ruleText(m){
@@ -355,7 +361,7 @@ export function ruleText(m){
   if(m.mark)parts.push('破绽，下击增伤'+m.mark+'%')
   if(m.slow)parts.push('下次行动前减速'+m.slow+'%')
   if(m.shield&&!m.counter)parts.push('加盾'+m.shield+'%')
-  if(m.spend)parts.push('消耗'+m.spend+'%盾追加等量伤害，最高300%')
+  if(m.spend)parts.push('消耗'+m.spend+'%盾，追加伤害')
   if(m.heal)parts.push('回血'+m.heal+'%')
   if(m.draw)parts.push('抽'+m.draw+'张')
   if(m.seek)parts.push('检索1张可用换武牌')

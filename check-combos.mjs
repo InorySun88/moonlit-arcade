@@ -197,13 +197,13 @@ checkBookGuards({G,battle,journey:seed=>createJourney(world,map,null,seed,'all-c
   b.sparring='infinite'
   c.airborne=true;c.oboroMarks=2
   play(s,'arts_zenith_9')
-  assert(!a.airborne&&c.airborne&&!a.oboroMarks&&c.oboroMarks===2)
+  assert(!a.airborne&&!c.airborne&&!a.oboroMarks&&!c.oboroMarks,'a fall from the air reaches every foe')
   assert.equal(G.bossDefense(s),defense)
   assert(b.comboHits>hits&&inCombo(b))
   assert(b.events.some(e=>e.type==='damage'&&e.slam&&e.detonated===marks&&e.target===a.instanceId))
   verifyPiles(s)
   assert(G.endTurn(s).ok)
-  assert(!c.airborne&&!inCombo(b)&&!a.oboroMarks&&c.oboroMarks===2)
+  assert(!c.airborne&&!inCombo(b)&&!a.oboroMarks&&!c.oboroMarks)
 }
 {
   const s=battle('zenith'),b=s.battle
@@ -436,7 +436,7 @@ for(const id of all.filter(k=>cards[k].move.counter&&!cards[k].move.book)){
   const blade=['over','moon'].includes(d.move.metric)
   assert.deepEqual([b.heat,b.heatCap,b.heatUsed,b.focus,b.coolingBuff],blade?[0,d.move.metric==='moon'?210:200,0,42,30]:[164,200,60,42,30])
   assert.equal(bonus,({katana_isshin:164,arts_oath_6:wardBefore*2,arts_twilight_7:0,arts_sleight_5:0,arts_swarm_3:0})[id])
-  if(id==='arts_oath_6')assert.equal(b.block,wardBefore+Math.round(b.events.filter(e=>e.type==='damage'&&e.source==='player').reduce((sum,e)=>sum+e.hp,0)*.05))
+  if(id==='arts_oath_6')assert.equal(b.block,wardBefore+Math.round(b.events.filter(e=>e.type==='damage'&&e.source==='player').reduce((sum,e)=>sum+e.hp,0)*.1))
   assert(!b.events.some(e=>e.type==='cooling'))
   assert.equal(b.turn,2)
   assert.equal(b.riposte,d.move.boost)
@@ -444,7 +444,7 @@ for(const id of all.filter(k=>cards[k].move.counter&&!cards[k].move.book)){
   assert(b.enemies.every(e=>!e.airborne&&!e.oboroMarks))
   assert.equal(b.events.filter(e=>e.type==='enemy-windup').length,1)
   const p=G.combos.plan(s,cards[disciplines[d.move.school].cards[0]],0)
-  assert(Math.abs(p.power/p.base-(blade?1:1.2)*1.42*(1+b.riposte/100))<.00001)
+  assert(Math.abs(p.power/p.base-(blade?1:1.2)*1.42*(1+b.riposte/100)*(id==='arts_oath_6'?1+Math.min(60,Math.floor(10*b.block/s.atk))*.05:1))<.00001)
   play(s,'link_random_hot')
   assert.equal(b.riposte,d.move.boost)
   assert.equal(b.scale,100)

@@ -191,7 +191,7 @@ function enemyAttack(s,source,hit,element){
   G.log(s,st.hits?d.name+' · 闪避反击'+st.hits+'击，抢回合':d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
   return true
 }
-function launchZenith(e){return e.zenithVulnerability=(e.zenithVulnerability||0)+10}
+function launchZenith(e){return e.zenithVulnerability=(e.zenithVulnerability||0)+G.combos.swordArts.zenith.launch}
 G.katana={launchZenith,origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,wholeGuard,physical}
 return G
 })

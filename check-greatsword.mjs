@@ -39,7 +39,7 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     const s=battle('oath',71,2),b=s.battle
     const up=cast(s,'weapon_greatsword'),ward=up.events.find(e=>e.type==='oath-ward')
     assert.equal(ward.hp,up.hits.reduce((n,h)=>n+h.hp,0))
-    assert.equal(b.block,Math.round(s.atk*.35)+Math.round(ward.hp*.05))
+    assert.equal(b.block,Math.round(s.atk*.35)+Math.round(ward.hp*.1))
     assert.equal(up.hits[0].pierce,1,'16 heat is paid before hit')
     assert(cast(s,'arts_oath_5').p.boosted)
     const before=b.block
@@ -55,23 +55,63 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     const ev=Array.from(b.events.slice(from)),hs=ev.filter(x=>x.type==='damage'),ws=ev.filter(x=>x.type==='oath-ward')
     assert.equal(ws.length,1);assert(hs.some(x=>x.shield&&x.violet));assert(hs.some(x=>x.target===z.instanceId&&x.hp===2))
     assert.equal(ws[0].hp,hs.reduce((n,h)=>n+h.hp,0))
-    assert.equal(ws[0].shield,Math.round(ws[0].hp*.05));assert.equal(b.block,ws[0].shield)
+    assert.equal(ws[0].shield,Math.round(ws[0].hp*.1));assert.equal(b.block,ws[0].shield)
   }
   {
     const s=battle('zenith',12,2),b=s.battle,[a,z]=b.enemies
-    const first=cast(s,'arts_zenith_1').hits[0]
-    assert.deepEqual([first.vulnerable||0,first.zenithVulnerability,a.zenithVulnerability,z.zenithVulnerability||0],[0,10,10,0])
+    const first=cast(s,'arts_zenith_1').hits
+    assert.equal(first.length,1,'a grounded target is struck alone')
+    assert.deepEqual([first[0].vulnerable||0,first[0].zenithVulnerability,a.zenithVulnerability,z.zenithVulnerability||0],[0,40,40,0])
     const double=cast(s,'arts_zenith_2').hits
-    assert.deepEqual(double.map(h=>[!!h.launch,h.vulnerable,h.zenithVulnerability||0]),[[true,10,20],[false,20,0]])
+    assert.deepEqual(double.map(h=>[h.target,!!h.launch,h.vulnerable||0,h.zenithVulnerability||0]),
+      [[a.instanceId,true,40,80],[z.instanceId,true,0,40],[a.instanceId,false,80,0],[z.instanceId,false,40,0]])
     b.heat=55
     const rain=cast(s,'arts_zenith_8').hits
-    assert.equal(rain.length,6);assert(rain.every(h=>!h.launch&&(h.vulnerable||0)===(h.target===a.instanceId?20:0)))
+    assert.equal(rain.length,6);assert(rain.every(h=>!h.launch&&h.vulnerable===(h.target===a.instanceId?80:40)))
     G.selectEnemy(s,1);cast(s,'arts_zenith_4')
-    assert.deepEqual([a.zenithVulnerability,z.zenithVulnerability],[20,10])
+    assert.deepEqual([a.zenithVulnerability,z.zenithVulnerability],[80,80])
     z.states.push({id:'evasion',source:'test',chance:1,remaining:1,clock:'enemy-action'})
-    assert.equal(cast(s,'arts_zenith_1').hits.length,0);assert.equal(z.zenithVulnerability,10)
+    assert.deepEqual(cast(s,'arts_zenith_1').hits.map(h=>h.target),[a.instanceId]);assert.equal(z.zenithVulnerability,80)
     assert(G.endTurn(s).ok)
     assert(b.enemies.every(e=>!e.airborne&&!e.zenithVulnerability))
+  }
+  {
+    // Shield is power: 5% per 10% of attack held, and a spent shield counts three times.
+    const s=battle('oath',13,2),b=s.battle,id='arts_oath_9'
+    b.heat=70
+    const quote=(block,pick)=>{b.block=block;return G.combos.plan(s,book[id],0,pick)}
+    const bare=quote(0),half=quote(Math.round(s.atk*5)),deep=quote(s.atk*1000)
+    assert.equal(bare.targetMode,'all')
+    assert.equal(bare.base,460+(bare.bond?.power||0))
+    assert.equal(half.base-bare.base,Math.min(1500,Math.round(300*half.spent/s.atk)))
+    assert(Math.abs(half.power/half.base/(bare.power/bare.base)-(1+5*Math.floor(10*half.spent/s.atk)/100))<1e-8)
+    assert.equal(deep.base-bare.base,1500);assert(Math.abs(deep.power/deep.base/(bare.power/bare.base)-4)<1e-8)
+    // Another weapon swinging the same card keeps the plain conversion and gains no pride.
+    b.arm='katana'
+    const other=quote(s.atk*1000)
+    assert.equal(other.base-bare.base,300);assert(Math.abs(other.power/other.base-bare.power/bare.base)<1e-8)
+    b.arm='greatsword';quote(s.atk*2)
+    const swing=cast(s,id)
+    assert.equal(new Set(swing.hits.map(h=>h.target)).size,2)
+    assert.equal(swing.p.spent,s.atk*2)
+  }
+  {
+    // The fall reads the launches on its target, stops at five, and hits everyone.
+    const s=battle('zenith',12,2),b=s.battle,[a,z]=b.enemies,id='arts_zenith_9'
+    b.heat=68
+    const quote=()=>G.combos.plan(s,book[id],0)
+    assert.equal(quote().targetMode,'single')
+    a.airborne=true
+    const plain=quote()
+    assert.equal(plain.targetMode,'all')
+    for(const [layers,bonus] of [[1,600],[3,1800],[5,3000],[8,3000]]){
+      a.zenithVulnerability=40*layers
+      assert.equal(quote().base-plain.base,bonus)
+    }
+    b.arm='katana';assert.equal(quote().targetMode,'single');b.arm='greatsword'
+    a.zenithVulnerability=80;b.sparring='infinite'
+    const fall=cast(s,id)
+    assert(fall.hits.some(h=>h.target===z.instanceId));assert(!a.airborne)
   }
   const [dawn,,,sea,,wheel,,stone,,bank]=disciplines.twilight.cards
   const [crescent,gate]=disciplines.sleight.cards

@@ -131,6 +131,13 @@ else{
     assert.deepEqual(Object.keys(arts),['catalog','first'])
     Object.assign(expected,arts)
   }
+  // Lion's Oath and Sky Fall change their card faces and the seeded opening fight,
+  // so its loot and the later rolls move too. The profile, library and encounters do not.
+  if(catalog.cards.arts_oath_9.move.all){
+    const sword=JSON.parse(fs.readFileSync(new URL('./design/qa/greatsword-oath-zenith.json',import.meta.url),'utf8'))
+    assert.deepEqual(Object.keys(sword),['catalog','first','loot','receipt','cache','boss'])
+    Object.assign(expected,sword)
+  }
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

@@ -120,7 +120,23 @@ body:has(#awakening[open]:is([data-shot=votive],[data-shot=post])) :is(#top,#jou
 .storyActions .prev::before{content:"‹";font:24px Georgia}
 .storyCount{position:absolute;left:50%;translate:-50% 0;font:500 13px Cinzel,serif;letter-spacing:.16em}
 .storyActions .advance{font-size:18px;color:#ffe1aa;padding:0 10px 0 16px}
-.advance i{display:inline-block;outline:1px solid #d4b787;outline-offset:3px;animation:breath 1.3s alternate infinite}
+.advance i{display:inline-block;outline:1px solid #d4b787;outline-offset:3px;animation:mark-breath 1.3s alternate infinite}
+@keyframes mark-breath{from{opacity:.54}}
+/* Animating a drop-shadow paints and rasters on every frame while the player reads.
+   Fade a tight and a wide still halo instead: opacity runs on the compositor.
+   Both meet at 22.4%, where the default ease reaches 35%. */
+@media(prefers-reduced-motion:no-preference){
+  .advance i::before,.advance i::after{
+    content:"";position:absolute;inset:0;background:inherit;outline:inherit;outline-offset:inherit;opacity:0
+  }
+  .advance i::before{filter:drop-shadow(0 0 4.5px #fbbc6577);animation:mark-near 1.3s alternate infinite}
+  .advance i::after{filter:drop-shadow(0 0 13px #fbbc6577);animation:mark-far 1.3s alternate infinite}
+  @keyframes mark-near{
+    0%{opacity:0;animation-timing-function:cubic-bezier(.41,.1,.67,.52)}
+    22.4%{opacity:.35;animation-timing-function:cubic-bezier(.16,.45,.39,1)}
+  }
+  @keyframes mark-far{0%,22.4%{opacity:0;animation-timing-function:cubic-bezier(.16,.45,.39,1)}to{opacity:1}}
+}
 :is([data-shot=lesson],[data-shot=choices]) .fujino{height:min(101dvh,76vw);left:56%;top:3%}
 :is([data-shot=lesson],[data-shot=choices]) .chapel{filter:brightness(.4) blur(3px)}
 .talkChoices{

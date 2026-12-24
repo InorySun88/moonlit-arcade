@@ -44,6 +44,7 @@ export function defineGait(name,{height,splay=[0,0],fight={},cadence='own',hold=
 // hold: arms that carry a weapon and so stay on the model's own clip, on the same beat.
 export const gaits={
   yinling:defineGait('yinling'),
+  fujino:defineGait('fujino',{cadence:'hero',hold:['right','left']}),
   akari:defineGait('akari',{cadence:'hero',height:.94,hold:['right','left'],fight:{body:.8,x:.8,z:.8}}),
   // A shorter step keeps her knees inside the long skirt.
   tsubaki:defineGait('tsubaki',{splay:[-.25,.307],stride:.9,hold:['right','left'],fight:{x:.88,z:.9}}),

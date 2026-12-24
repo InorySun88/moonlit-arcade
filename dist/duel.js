@@ -211,7 +211,7 @@ export function cues(events,action,lord,actors,guest){
     const {id,kind,hits,source,falls,name}=clip
     if(kind==='assist'){
       if(hits.length)score(clip)
-      else{clip.drawSword=!!catalog.cards[id]?.link;clip.span=.92}
+      else{clip.drawSword=!!catalog.cards[id]?.link;clip.entry=clip.drawSword?1.12:0;clip.span=clip.entry+.92}
       out.push(clip);if(falls.length)out.push({kind:'vanish',falls,span:.72});continue
     }
     if(kind==='cooling'||kind==='rise'){out.push(clip);continue}

@@ -1,5 +1,6 @@
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
-import {briefing,farewell} from './first-battle.js'
+import {farewell} from './first-battle.js'
+import {battleLesson} from './first-battle-hud.js'
 import {regions} from './regions.js'
 import {cellarGuide} from './cellar-plan.js'
 import {wallGuide,knowsJuzo} from './outer-wall-plan.js'
@@ -64,6 +65,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const tutor=battleLesson(hud,translate,G)
+  const guided=()=>trip===campaign&&s.openingLesson?.phase==='guide'
   const launchRects=new Map()
   let launchRect,preparedHand=null,playingBeat=null
   const touch=matchMedia('(any-pointer:coarse)').matches
@@ -418,6 +421,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       comboGuide(b)
       handMarks()
     }else drawHand()
+    tutor.paint(trip===campaign?s:null)
   }
   function heatMeter(b){
     const hot=b.heat>=50,cap=b.heatCap,free=available(b),charge=G.combos.swordBody(b),range=Math.max(charge?2*cap:cap,b.heat)
@@ -484,8 +488,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       [...new Set(s.extraDeck)].map(id=>button('bossCard '+id,html(G.definition(s,id)?.name),'',G.extraReason(s,id))).join('')+
       (b.summon?button('dismissSummon','解除召唤','',G.dismissReason(s)):'')
   }
-  const teaching=()=>trip===campaign&&['briefing','assist','lastHit','farewell'].includes(s.openingLesson?.phase)
-  const canLink=()=>!teaching()&&(!duel.locked||hud.classList.contains('linking'))
+  const teaching=()=>trip===campaign&&['assist','lastHit','farewell'].includes(s.openingLesson?.phase)
+  const canLink=()=>!teaching()&&(!duel.locked||!guided()&&hud.classList.contains('linking'))
   function comboGuide(b){
     const line=$('comboGuide')
     line.hidden=!!(b.freePractice||b.summon)
@@ -677,6 +681,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return
     }
     if(trip.trial&&hud.classList.replace('training','trial'))$('tipLine').textContent=practiceTip()
+    tutor.clear()
     const changed=turn!==s.battle?.turn
     if(changed)demo=false
     const linking=action.type==='play'&&inCombo(s.battle)&&!auto&&!changed
@@ -738,6 +743,10 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }).join('')+(sleeve&&path.length?'<button data-choice="back">撤回上一步</button>':'')
     // A touch that opened this dialog on pointerup can also send a click to the card beneath it.
     let pressed
+    if(guided()&&s.openingLesson.discard)for(const btn of options.querySelectorAll('[data-choice]')){
+      const allowed=pick.options[+btn.dataset.choice]===s.openingLesson.discard
+      btn.disabled=!allowed;btn.classList.toggle('lessonTarget',allowed)
+    }
     options.onpointerdown=e=>{pressed=e.target.closest('[data-choice]')}
     options.onclick=e=>{
       const el=e.target.closest('[data-choice]')
@@ -749,6 +758,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function use(i,releaseRect){
     const b=s.battle,id=b?.hand[i]
     if(!canLink()||!id)return
+    if(guided()&&(s.openingLesson.step!=='card'||id!==s.openingLesson.uid))return notice(translate('Play the highlighted card, or skip guidance.','请打出高亮的牌，或跳过教学。'))
     if(G.cardReason(s,i)){explain(i);return}
     const c=G.definition(s,id)
     if((G.combos.great.chooses(c.move)||G.mirror.needs(c.move)||G.book.chooses(c.move)||c.move?.sleeve)&&!demo)return chooseHand(i,c,releaseRect)
@@ -976,23 +986,6 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     $('resolution').hidden=false
     $('resolution').querySelector('button').focus({preventScroll:true})
   }
-  function showBriefing(){
-    const i=s.openingLesson.page
-    const [en,zh,pose,english,chinese]=briefing[i]
-    const go=n=>{
-      trip.lessonPage(n)
-      if(s.openingLesson.phase==='briefing')showBriefing()
-      else{coach.closePortrait();hud.inert=false;if(!duel.locked)status()}
-    }
-    // All Cards permits equipping a different weapon in the chapel. Teach
-    // the actual hand without re-equipping Flowing Spring or changing its deck.
-    const other=i===2&&s.battle.arm!=='katana'&&s.battle.hand.map(id=>G.definition(s,id)).find(c=>c?.move)
-    const line=other?translate('Inspect '+other.name+' to see its school, cost and current effect. Deck → Rules explains each weapon.',
-      '你现在用的是'+families[s.battle.arm]+'。展开「'+other.name+'」能看流派、费用和当前效果。想查武器细节就看「牌组 → 规则」。'):translate(english,chinese)
-    coach.portrait({title:translate(en,zh),line,pose,
-      count:(i+1)+'  /  '+briefing.length,previous:i?()=>go(i-1):null,advance:()=>go(i+1),
-      nextLabel:i===briefing.length-1?translate('My turn','我来试试'):null})
-  }
   function runAssist(){
     const l=s.openingLesson
     toggleAuto(false);queued=null;demo=false;cancelDrag()
@@ -1031,7 +1024,6 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     cast.hidden=true
     chain()
     hud.inert=!!teaching()
-    if(s.openingLesson?.phase==='briefing'&&trip===campaign){showBriefing();return}
     if(trip===campaign&&['assist','lastHit'].includes(s.openingLesson?.phase)){runAssist();return}
     $('allyTurn').hidden=true;hud.classList.remove('allyTurn')
     if(trip.receipt){
@@ -1094,7 +1086,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     hud.hidden=false;hud.inert=!!teaching()
     if(s.battle){
       if(s.battle.fieldInitiative&&s.battle.turn===1)hint(s.battle.fieldInitiative==='player'?'先制成功 · 玩家先攻':'遭遇突袭 · 敌人先攻')
-      if(s.openingLesson?.phase!=='briefing')status()
+      status()
       // Warm only this encounter's phase art and the alternate cards hidden behind combos.
       const warm=src=>{const img=new Image();img.fetchPriority='low';img.src=src}
       if(s.deck.includes('katana_basic')){
@@ -1108,10 +1100,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         }
       }
     }
+    if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
     duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,insert:on=>hud.classList.toggle('insert',on)},trip)
-    if(trip===campaign&&s.openingLesson?.phase==='briefing')showBriefing()
   }
   function end(switching=false){
+    tutor.clear()
     preparedHand=null;playingBeat=null;hud.inert=false;$('allyTurn').hidden=true
     cancelDrag();toggleAuto(false);duel.close();recoveryBeat()
     if(trip.style){
@@ -1163,6 +1156,14 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function command(code){
     if(!code||teaching())return
     const [type,value]=code.split(' ')
+    if(guided()){
+      if(type==='guideNext'||type==='guideSkip'){
+        if(duel.locked)return
+        if(trip.lessonAdvance(s.openingLesson.step,type==='guideSkip')){cancelDrag();selection=-1;$('explain').hidden=true;status()}
+        return
+      }
+      if(['auto','potion','endTurn','target'].includes(type))return notice(translate('Finish this step, or skip guidance.','请先完成当前步骤，或跳过教学。'))
+    }
     if(type==='roster'&&trip.style)return characters()
     if(type==='exitPractice'&&trip.style){
       const touring=!!training?.origin
@@ -1292,6 +1293,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return !!name
     }
     if(teaching())return true
+    if(guided()&&e.target.closest?.('#battleLesson')&&['Enter','Space','Tab'].includes(k))return false
     // Let the roster's button activate and tab like a native control.
     if(e.target.tagName==='SELECT'||(k==='Enter'||k==='Space'||k==='Tab')&&e.target.closest?.(rosterTrigger))return false
     if(e.repeat)return true

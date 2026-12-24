@@ -188,15 +188,15 @@ export const moves={
   briar:[
     hit(12,73,{thorn:1}),heavy(26,21,121,{all:true,thorn:1}),hit(15,83,{thorn:2}),
     aid(15,110,{focus:21}),curse(20,28,{thorn:2}),hit(18,75,{all:true,thorn:1}),
-    hit(16,87,{pluck:39,heal:3}),heavy(40,25,184,{when:'thorn',plus:116}),
-    end('fixed',65,401,{pluck:85})
+    hit(16,87,{pluck:130,heal:3}),heavy(40,25,184,{when:'thorn',plus:116}),
+    end('fixed',65,460,{pluck:340})
   ],
   coil:[
     hit(15,87,{draw:1,when:'used',plus:55}),hit(17,99,{when:'two',plus:54}),
     aid(15,92,{draw:1}),curse(20,37,{slow:27}),
     hit(13,69,{echo:33}),hit(18,83,{draw:1,echo:35}),
     heavy(25,23,121,{all:true,echo:23}),heavy(46,23,96,{hits:2,echo:32}),
-    end('limit',70,415,{echo:152})
+    end('limit',70,415,{all:true,echo:152})
   ],
   storm:[
     hit(10,66,{focus:17}),heavy(30,24,178,{when:'up',plus:102}),

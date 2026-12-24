@@ -81,8 +81,10 @@ function chandelier({put,m,kit},x,y,z){
     for(let i=0;i<n;i++){
       const a=i*tau/n+n
       whorl.push(glass.clone().rotateY(a))
-      frame.push(outline.clone().rotateY(a))
-      veins.push(vein.clone().rotateY(a))
+      // join() reads surface buffers only. TubeGeometry.clone() first extrudes
+      // an unrelated default tube for each seam, then overwrites its buffers.
+      frame.push(new T.BufferGeometry().copy(outline).rotateY(a))
+      veins.push(new T.BufferGeometry().copy(vein).rotateY(a))
     }
     p(join(whorl),m.ruby,0,0,0,1,1,1,n===7?blush:n===11?roseLight:new T.Color(1.2,.076,.18),0,0,0,203)
   }

@@ -5,7 +5,12 @@ import {runInContext} from 'node:vm'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 const file=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
-const {box}=loadTestRules(file)
+// The catalogue is installed once, after every rule hook is in place.
+const {box}=loadTestRules(n=>file(n)+(n==='rules/combat-rules.js'?`
+{const own=EclipseCombat.withoutMana
+globalThis.catalogInstalls=0
+EclipseCombat.withoutMana=data=>{globalThis.catalogInstalls++;return own(data)}}`:''))
+assert.equal(box.catalogInstalls,1,'catalogue installs at startup')
 // withoutMana owns a full JSON copy: scrub active branches without constructing
 // another catalog, while history, caller data, and stripMana's public copies stay independent.
 {

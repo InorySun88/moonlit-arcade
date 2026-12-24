@@ -202,6 +202,21 @@ function checkViews(map,scene,castle){
 function explore(map,kit){
   const scene=new T.Scene(),lights=lighting(scene,{})
   const castle=buildCastle(scene,map,kit,lights),lift=map.lift.stops.length&&liftCar(scene,map,kit)
+  if(map.keep){
+    // The two moving counterweights use the same casts, not the same transforms.
+    const pair=scene.children.filter(o=>o.isInstancedMesh&&o.name.endsWith(' · 卸甲配重'))
+    assert.equal(pair.length,6)
+    assert.equal(new Set(pair.map(o=>o.instanceMatrix)).size,6)
+    const casts=new Set(pair.map(o=>o.geometry))
+    assert.equal(casts.size,3)
+    for(const geometry of casts){
+      const twins=pair.filter(o=>o.geometry===geometry)
+      assert.equal(twins.length,2)
+      const [a,b]=twins.map(o=>o.instanceMatrix.array)
+      assert.notEqual(a[12],b[12])
+      assert.notEqual(a[13],b[13])
+    }
+  }
   if(map.survey){
     checkViews(map,scene,castle)
     const paths=wallDirections(map,map.ports[0].cell)

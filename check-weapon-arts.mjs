@@ -1,6 +1,9 @@
 // 五种武器的共通规则①与流派规则②：预览、结算、清空、存档。每种武器的数值断言在 check-arts-<武器>.mjs。
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {shippedFiles} from './dist/character-assets.js'
+import {cardMotion} from './dist/card-motions.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 const read=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
@@ -15,7 +18,7 @@ export function battle(family,{seed=11,foes=2,hp=1e6,style}={}){
   assert(G.dispatch(s,{type:'armWeapon',family}).ok)
   if(style)assert(G.dispatch(s,{type:'katanaPreset',key:style,family}).ok)
   s.rng=seed
-  assert(G.startBattle(s,{zone:0,node:16,type:'战斗',encounterIndex:0,monsters:['court_bull','court_drake'].slice(0,foes)}).ok)
+  assert(G.startBattle(s,{zone:0,node:16,type:'战斗',encounterIndex:0,monsters:['court_bull','court_drake','court_ember'].slice(0,foes)}).ok)
   for(const e of s.battle.enemies)e.hp=e.maxhp=hp
   s.battle.hp=s.battle.maxhp=hp
   return s
@@ -112,6 +115,75 @@ export function cast(s,id,{heat}={}){
   }
   if(real)arts.books.hammer=real;else delete arts.books.hammer
 }
+// Guest GLBs choose one body clip per scored step, not per delayed projectile or hit.
+// Use both shipped tiers' actual animation inventories and accepted arena actions.
+{
+  const {practice}=await import('./dist/practice.js'),{newGuests}=await import('./dist/cast-guests.js')
+  const actor={...newGuests.yae,freeOnly:true}
+  const borrowed={family:'daggers',style:'swarm',freeOnly:true,borrow:c=>Object.assign(c,{family:'daggers',form:0,heavy:false,ranged:false,pierce:false})}
+  const prep=style=>{const demo=practice(G.newGame(3,'all-cards'),'hammer',undefined,actor);demo.choose(style);return demo}
+  const play=(demo,id)=>{
+    const s=demo.state,i=s.battle.hand.indexOf(id),action={type:'play',index:i}
+    assert(i>=0&&!G.cardReason(s,i),id)
+    const p=G.combos.plan(s,G.definition(s,id),i),r=demo.dispatch(action)
+    assert(r.ok,id)
+    return {id,action,events:r.events,p}
+  }
+  const clip=(r,guest)=>{const c=cues(r.events,r.action,false,null,guest).find(c=>c.kind==='strike'&&c.id===r.id);assert(c);return {...c,id:c.artId||c.id}}
+  const push=(n,support)=>({common:'',schools:{},decks:{},quote:(s,d,{rate})=>!!d.move.power!==support?{strikes:[{n,chase:true,power:40*rate}]}:undefined,clear(){},readout:()=>'',settle(){}})
+  const prior=arts.books.hammer,tests={}
+  try{
+    delete arts.books.hammer
+    let demo=prep('forge')
+    play(demo,'arts_forge_3');tests.normal=play(demo,'arts_forge_5')
+    demo=prep('geode');play(demo,'arts_geode_1');assert.equal(demo.state.battle.gems,2);tests.plain=play(demo,'arts_geode_1')
+    demo=prep('forge');play(demo,'arts_forge_3');arts.books.hammer=push(3,true);tests.pure=play(demo,'arts_forge_4')
+    delete arts.books.hammer
+    demo=prep('geode');play(demo,'arts_geode_1');assert.equal(demo.state.battle.gems,2);arts.books.hammer=push(2,false);tests.chase=play(demo,'arts_geode_1')
+  }finally{if(prior)arts.books.hammer=prior;else delete arts.books.hammer}
+  const keys=['pure','chase']
+  assert.match(tests.pure.p.note,/追击 单体46%×3$/)
+  for(const key of keys){
+    const c=clip(tests[key],actor)
+    assert(!c.magic);assert.deepEqual(c.hits.map(h=>h.step),[0,0,0])
+    assert.deepEqual(c.hits.map(h=>!!h.follow),key==='pure'?[true,true,true]:[false,true,true])
+    assert.deepEqual(c.hits.map(h=>Math.round(100*h.at)),[51,62,73])
+    assert.equal(tests[key].events.filter(e=>e.type==='damage').length,3)
+  }
+  for(const who of ['yae','akari'])for(const tier of ['lite','full']){
+    const files=shippedFiles(who,tier),parts=files.map(f=>fs.readFileSync(new URL('./dist/art/cast/'+f,import.meta.url)))
+    const glb=files.length===1?parts[0]:gunzipSync(Buffer.concat(parts))
+    assert.equal(glb.toString('ascii',0,4),'glTF');assert.equal(glb.readUInt32LE(16),0x4e4f534a)
+    const names=new Set(JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12))).animations.map(c=>c.name))
+    const has=n=>names.has(n),guest=who==='yae'?actor:borrowed,tag=who+' '+tier
+    for(const key of keys){
+      const c=clip(tests[key],guest),before=JSON.stringify(c),first=c.hits[0].at
+      const expected=cardMotion(who,{...c,hits:c.hits.slice(0,1),age:first},has)
+      assert(expected&&has(expected[0]),tag)
+      assert.deepEqual(c.hits.map(h=>h.step),[0,0,0],tag)
+      // Include every real hit, every rendered frame and recovery, not just the first punch.
+      const ages=[...c.hits.map(h=>h.at),...Array.from({length:Math.floor(c.span*60)+1},(_,i)=>i/60),c.span]
+      for(const age of ages){
+        const got=cardMotion(who,{...c,age},has)
+        const once=cardMotion(who,{...c,hits:c.hits.slice(0,1),age},has)
+        assert.deepEqual(got,once,tag+' '+key+' must not swing again at '+age)
+      }
+      if(who==='yae')assert.equal(expected[0],key==='pure'?'Crush':'Sweep')
+      assert.equal(JSON.stringify(c),before,tag+' must not retime or mutate projectile events')
+    }
+    // Native two-step 炉息 still drives two distinct body clips.
+    const n=clip(tests.normal,guest),body=n.hits.map(h=>cardMotion(who,{...n,age:h.at},has))
+    assert.deepEqual(n.hits.map(h=>h.step),[0,1],tag)
+    assert(body.every(x=>x&&has(x[0]))&&body[0][0]!==body[1][0],tag+' ordinary two-step attack')
+    if(who==='yae')assert.deepEqual(body.map(x=>x[0]),['Sweep','Crush'])
+    const p=clip(tests.plain,guest)
+    assert.equal(p.hits.length,1);assert(cardMotion(who,{...p,age:p.hits[0].at},has))
+    // Older callers with non-scored hits (no step) still use distinct timestamps.
+    const legacy={...n,hits:n.hits.map(({step,...h})=>h)}
+    assert.deepEqual(legacy.hits.map(h=>cardMotion(who,{...legacy,age:h.at},has)),body)
+    console.log(tag+': 3 delayed impacts, 1 body swing; normal 2 steps unchanged')
+  }
+}
 const book=Object.entries(arts.books).filter(([,v])=>v)
 let plays=0
 for(const [family,rules] of book){
@@ -168,7 +240,7 @@ for(const [family,rules] of book){
     assert(G.playCard(s,b.hand.indexOf(back)).ok)
     assert.equal(arts.readout(b),blank,style+' leaves nothing behind')
   }
-  await import('./check-arts-'+family+'.mjs').then(m=>m.default({G,cards,styles,battle,cast,give,quote,arts}))
+  await import('./check-arts-'+family+'.mjs').then(m=>m.default({G,cards,styles,battle,cast,give,quote,arts,cues}))
 }
 if(book.length)console.log('武器共通与流派规则：'+book.length+' 种武器，随机合法出牌 '+plays+' 次，预览、追击、热量、读档与换武清空均一致。')
 else console.log('武器规则管线：增伤、追击、转向、读数与清空通过。尚未登记武器。')

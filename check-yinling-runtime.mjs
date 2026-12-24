@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import * as T from './dist/vendor/three.js'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
-import {playableYinling} from './dist/yinling-model.js'
+import {playableYinling,readYinling} from './dist/yinling-model.js'
 import {regalia} from './dist/magic.js'
 import {reflectionBounds} from './dist/yinling.js'
 import {mirrorParty} from './dist/mirror-actors.js'
@@ -70,6 +70,20 @@ async function verify(label,fn){
   try{await fn();console.log('PASS: '+label)}
   catch(e){gates.push(label+': '+e.message);console.error('FAIL: '+label+': '+e.message)}
 }
+await verify('the playable loader keeps the original scene and clips, not the parser',async()=>{
+  const load=GLTFLoader.prototype.loadAsync
+  try{
+    for(const [detail,file,source] of [['field','Yinling-Field.glb',field],['near','Yinling.glb',near]]){
+      GLTFLoader.prototype.loadAsync=async url=>{
+        assert.equal(url,new URL('./dist/art/yinling/'+file,import.meta.url).href)
+        return source
+      }
+      const active=await readYinling(detail)
+      assert.equal(active.scene,source.scene);assert.equal(active.animations,source.animations)
+      assert(!('parser' in active),'the loader retains the GLB source')
+    }
+  }finally{GLTFLoader.prototype.loadAsync=load}
+})
 await verify('portrait button starts the near request even without a draw frame',async()=>{
   // Exercise the real UI callback in isolation, including the actual click binding.
   const source=await readFile(new URL('./dist/game.js',import.meta.url),'utf8')

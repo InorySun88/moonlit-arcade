@@ -10,6 +10,7 @@ import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {lighting} from './dist/light.js'
 import {wallBays} from './dist/outer-belfries.js'
+import {buildApproach} from './dist/outer-approach.js'
 import {beginWalk} from './check-wall.mjs'
 import {enterTower} from './check-castle.mjs'
 import {wallDirections,wallLookout} from './dist/outer-wall-plan.js'
@@ -177,6 +178,29 @@ assert.equal(nominal.get(breach.trigger).steps+58,144)
 const first=new Set()
 for(let t=start;t;t=nominal.get(t).to)first.add(t)
 for(const t of [breach.trigger,w.jump.from,w.jump.to,w.clock.trigger,...[840,37].map(id=>map.zones.get(id).bossTile)])assert(first.has(t))
+// The pines and hills outside the gate stay outdoors. The road keeps its woods.
+{
+  const planted=[],shape=new T.BoxGeometry(),nothing=()=>{}
+  buildApproach({scene:new T.Scene(),layout:{...map,block:()=>({})},kit,cube:shape,rock:shape,drum:shape,plane:shape,
+    m:new Proxy({},{get:(_,name)=>name}),stage:{},box:nothing,candles:nothing,
+    put:(g,mat,x,y,z,w,h,d,tint,yaw)=>{if(mat==='plain')planted.push({g,x,y,z,w,h,d,yaw})}})
+  const rooms=new Set(),p=new T.Vector3(),q=new T.Vector3(),turn=new T.Euler()
+  for(const {g,x,y,z,w,h,d,yaw} of planted){
+    const at=g.attributes.position,index=g.index
+    const corner=(i,v)=>v.fromBufferAttribute(at,index?index.getX(i):i)
+    for(let i=0,n=index?index.count:at.count;i<n;i+=3)for(let k=0;k<3;k++){
+      // Corners and the middle of every edge.
+      for(const mid of [0,.5]){
+        corner(i+k,p).lerp(corner(i+(k+1)%3,q),mid)
+        p.set(p.x*w,p.y*h,p.z*d).applyEuler(turn.set(0,yaw||0,0)).add(q.set(x,y,z))
+        const t=map.at(p.x,p.z,p.y)
+        if(t?.zone.inside&&p.y>t.h&&p.y<t.h+8)rooms.add(t.id)
+      }
+    }
+  }
+  assert.deepEqual([...rooms].sort(),[],'outdoor scenery inside rooms')
+  assert(planted.filter(o=>o.x>0).length>=62*6)
+}
 // The other two guards remain compulsory even with every side door open.
 for(const g of w.seals)g.open=g!==w.tree
 for(const id of [840,37]){

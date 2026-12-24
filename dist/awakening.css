@@ -56,7 +56,9 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 }
 /* Expression busts end at the shoulders: seat that edge behind the caption. */
 .storyArt .fujino[data-pose^=fujino-]{height:min(65dvh,38vw);top:14dvh}
-.storyArt :is(.fujino[data-pose^=fujino-],.gateGuest,.postSpeaker){mask-image:linear-gradient(#000 84%,transparent)}
+.storyArt :is(.fujino[data-pose^=fujino-],.gateGuest,.postSpeaker){
+  mask-image:linear-gradient(#000 84%,transparent),linear-gradient(90deg,transparent,#000 7% 93%,transparent);mask-composite:intersect
+}
 [data-shot=gate][data-gate-sigh] .yinling{transform:translateY(.7dvh) rotate(-2deg)}
 @media(prefers-reduced-motion:no-preference){
   [data-shot=gate][data-gate-sigh] .yinling{animation:gate-sigh .88s ease-in-out both}

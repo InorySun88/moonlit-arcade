@@ -3,7 +3,7 @@
 // incarnations and summons keep only their printed technique ③.
 export const books={}
 const live=b=>books[b?.arm]&&!b.summon&&!b.morph
-export const native=(b,d)=>!!(live(b)&&d?.family===b.arm&&d.move&&!d.aspect&&!d.move.counter)
+export const native=(b,d)=>!!(live(b)&&d?.family===b.arm&&d.move&&!d.copied&&!d.aspect&&!d.move.counter)
 // A new round spends what the last one built; changing weapons drops everything.
 export function clear(b,turn=false){
   for(const k in books)books[k].clear?.(b,turn)

@@ -119,14 +119,14 @@ export function score(c){
     if(id==='katana_isshin')impact=.473
   }
   if(c.channel||c.style==='swarm')pace=min(pace,2.7/max(1,(c.hits.at(-1)?.hit||1)-1))
-  // Spears, arrows and shards land after the last swing. The body does not swing again for each one.
-  const trail=c.hits.some(h=>h.follow)?c.hits.findLastIndex(h=>h.type==='damage'&&!h.follow):Infinity
-  const lag=trail<0?0:min(.11,1.5/(c.hits.length-1-trail))
-  if(trail<0)pace=min(pace,1.8/max(1,c.hits.length-1))
+  // Spears, arrows and shards land after the last swing, whether they connect or are dodged.
+  // The body does not swing again for each one. A support card throws them all with one motion.
+  const trail=c.hits.some(h=>h.follow)?max(0,c.hits.findLastIndex(h=>!h.follow&&h.type!=='heal')):Infinity
+  const lag=min(.11,1.5/max(1,c.hits.length-1-trail))
   let step=0
   for(const [i,h] of c.hits.entries()){
     const prev=c.hits[i-1]
-    if(trail>=0&&i>trail){
+    if(i>trail){
       const again=i===trail+1||h.target===prev.target||h.hit!==prev.hit
       c.hits[i]={...h,at:prev.at+(again?lag:0),angle:prev.angle,step:prev.step}
       continue

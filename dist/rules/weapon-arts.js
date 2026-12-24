@@ -21,12 +21,13 @@ export function tally(events,id){
   return hits
 }
 // Follow-up strikes are part of the card that threw them: no new heat, decay or chain step.
-// They answer a landed main hit, except those marked free. Returns the landed hits of each
+// They answer a landed main hit, except those marked free. One marked own needs that hit on
+// its own target. Returns the landed hits of each
 // strike, in order, and nothing for one that was never thrown.
 export function strikes(s,d,p,ctx,main){
   const b=s.battle,saved=b.enemyIndex,struck=[]
   for(const [i,x] of (p.art?.strikes||[]).entries()){
-    if(!x.n||main&&!main.size&&!x.free||!b.enemies.some(e=>e.hp>0))continue
+    if(!x.n||main&&!main.size&&!x.free||x.own&&!main?.has(x.target)||!b.enemies.some(e=>e.hp>0))continue
     const at=b.enemies.findIndex(e=>e.instanceId===x.target)
     if(x.target&&!(b.enemies[at]?.hp>0))continue
     const from=b.events.length

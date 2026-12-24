@@ -380,7 +380,7 @@ function calculate(s,d,i,pick,blade){
   const factor=b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)*(1+bonus/100)
   const rate=factor*(1+(blade?.bonus||0)/100)*(x?.mult||1)*(1+(bond?.amp||0)/100)
   const swings=p.hits??p.casts??((p.seedHits||0)+(bond?.hits||0)+(channel?channel.frames.length-1:form===5?3:vortex?5:burst?4:p.sunHits||m.hits||1)+(x?.hits||0))
-  const art=!pick&&!copied&&arted(s,d,p,{base,hits:swings,channel,boosted,all:targetMode==='all',rate})
+  const art=!pick&&!copied&&arted(s,d,p,{base,hits:swings,channel,boosted,all:targetMode==='all',lift:!p.slam&&!!(m.lift||bond?.air),rate})
   const power=base*rate*(1+(art?.bonus||0)/100),hits=art?.hits||swings
   if(m.ignition&&hits>1&&b.heat<50&&price.mode!=='cool')p.hotPower=power*1.2
   if(m.ignition&&hits>1&&price.mode==='cool'&&b.heatUsed<50&&b.heat-(hits-1)*m.heat<50)p.coldPower=power/1.2

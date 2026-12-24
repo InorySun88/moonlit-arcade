@@ -15,11 +15,14 @@ export const spear={
   trigger:(b,m)=>m.school==='relay'&&!!b.pulled&&['entry','transfer'].includes(m.when),
   clear(b,turn){
     if(!turn)delete b.banners
-    delete b.pulled;delete b.chainName
+    delete b.pulled
     for(const e of b.enemies)delete e.spearMarks
   },
-  quote(s,d,{all,rate}){
+  quote(s,d,{all,lift,rate,cards}){
     const b=s.battle,m=d.move,foe=b.enemies[b.enemyIndex],q={strikes:[]}
+    // Marks are planted and pulled after the thrust lands, so its own launch already counts.
+    const air=e=>!!e.airborne||!!lift&&(all||e===foe)
+    const last=b.previousCard
     if(!m.power)return m.school==='banner'&&m.flag?{raise:1,note:'军旗 '+Math.min(4,(b.banners||0)+1)+'/4'}:undefined
     q.raise=+(m.school==='banner'&&!!m.flag)
     const flags=m.school==='banner'?Math.min(4,(b.banners||0)+q.raise):0
@@ -28,26 +31,28 @@ export const spear={
       q.pull=true;q.marks=0
       for(const e of all||m.school==='relay'?alive(b):[foe])if(marks(e)){
         q.marks+=marks(e)
-        q.strikes.push({target:e.instanceId,n:marks(e),power:85*marks(e)*(m.school==='gale'&&e.airborne?2:1)*rate})
+        q.strikes.push({target:e.instanceId,own:m.school!=='relay',n:marks(e),power:85*marks(e)*(m.school==='gale'&&air(e)?2:1)*rate})
       }
       q.note=q.marks?'引爆枪标 ×'+q.marks:'没有枪标'
     }else{
-      q.plant=1+(m.school==='relay'&&!!b.chainName&&b.chainName!==(d.origin||d.id))
-      q.note='枪标+'+(q.plant+(m.school==='gale'&&foe.airborne?2:0))
+      q.plant=1+(m.school==='relay'&&!!cards[last]?.move&&last!==(d.origin||d.id))
+      q.note='枪标+'+(q.plant+(m.school==='gale'&&air(foe)?2:0))
     }
     return q
   },
-  settle(s,d,{art},landed){
+  settle(s,d,{art},{main,struck}){
     const b=s.battle,m=d.move
     if(art.raise)b.banners=Math.min(4,(b.banners||0)+1)
-    if(!m.power)return
-    b.chainName=d.origin||d.id
+    if(!m.power||!main.size)return
     if(art.pull){
-      if(landed.size&&art.marks)b.pulled=true
-      if(landed.size)for(const e of b.enemies)if(m.school==='relay'||landed.has(e.instanceId))delete e.spearMarks
+      // Only spears that went off are gone. A standard's volley pulls nothing.
+      for(const [i,x] of art.strikes.entries())if(x.target&&struck[i]){
+        b.pulled=true
+        delete b.enemies.find(e=>e.instanceId===x.target).spearMarks
+      }
       return
     }
-    for(const e of alive(b))if(landed.has(e.instanceId)||m.school==='relay'&&landed.size)
+    for(const e of alive(b))if(main.has(e.instanceId)||m.school==='relay')
       e.spearMarks=Math.min(markCap,marks(e)+art.plant+(m.school==='gale'&&e.airborne?2:0))
   },
   readout:b=>['枪标 '+marks(b.enemies[b.enemyIndex])+'/'+markCap,b.banners&&'军旗 '+b.banners+'/4'].filter(Boolean).join(' · ')

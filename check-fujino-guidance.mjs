@@ -387,4 +387,19 @@ console.log('Fujino: both modes, paired wine postern, south to the Rider, reacha
   for(const id of ['juzo-calm','fujino-calm','yinling'])assert(existsSync(new URL('dist/art/awakening/'+id+'.webp',import.meta.url)))
 }
 
+// The Continue mark breathes for as long as a line is being read. Only opacity
+// (or a transform) runs on the compositor. A drop-shadow is painted every frame.
+{
+  const css=read('awakening.css'),looped=[...css.matchAll(/animation:([\w-]+)[^;}]*infinite/g)].map(m=>m[1])
+  assert.equal(looped.length,3)
+  for(const name of looped){
+    const frames=css.match(new RegExp('@keyframes '+name+'\\{((?:[^{}]*\\{[^{}]*\\})+)'))?.[1]
+    assert(frames,name+' is defined beside the dialogue')
+    for(const [,prop] of frames.matchAll(/([\w-]+):/g))assert(['opacity','transform','scale','animation-timing-function'].includes(prop),name+' animates '+prop)
+  }
+  // The global reduced-motion rule (*) does not reach pseudo-elements.
+  const still=css.slice(0,css.indexOf('.advance i::before')).lastIndexOf('@media')
+  assert(css.startsWith('@media(prefers-reduced-motion:no-preference)',still))
+}
+
 if(['--browser','--post-browser','--gate-browser','--post-resume','--legacy-post-browser'].some(flag=>process.argv.includes(flag)))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases,oldGate.saves)

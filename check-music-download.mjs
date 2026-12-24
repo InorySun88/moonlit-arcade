@@ -85,9 +85,51 @@ async function transport(fixedVolume){
   assert.equal(audio.hasAttribute('src'),false)
   await finish(5)
   assert.deepEqual([audio.paused,jobs.length],[false,6])
+
+  // Near the end the following song is fetched once, and the song change uses that file.
+  const tick=(duration,currentTime)=>{Object.assign(audio,{duration,currentTime});audio.ontimeupdate()}
+  tick(150,149) // C04 is the only song in the filtered list
+  filter('')
+  tick(NaN,0)
+  tick(150,100)
+  assert.equal(jobs.length,6)
+  for(const at of [131,140,149])tick(150,at)
+  assert.deepEqual(idList().slice(6),['C05.mp3'])
+  await finish(6)
+  const playing=audio.src
+  assert.equal(audio.paused,false)
+  audio.onended()
+  await new Promise(done=>setImmediate(done))
+  assert.deepEqual([audio.src!==playing,audio.paused,jobs.length],[true,false,7])
+  // Still arriving at the end: the song change joins that download, and a pause cancels it.
+  tick(150,140)
+  audio.onended()
+  assert.deepEqual([jobs[7].id,jobs.length,audio.hasAttribute('src')],['C07.mp3',8,false])
+  click('Play')
+  assert.equal(jobs[7].signal.aborted,true)
+  click('Play')
+  await finish(8)
+  // Choosing another song drops the early file; a failed early fetch is requested again.
+  tick(150,140)
+  click('Prev')
+  assert.equal(jobs[9].signal.aborted,true)
+  await finish(10)
+  tick(150,140)
+  await finish(11,503)
+  tick(150,145)
+  assert.doesNotMatch(el('musicStatus').textContent,/unavailable/i)
+  audio.onended()
+  await new Promise(done=>setImmediate(done))
+  await finish(12)
+  assert.deepEqual(idList().slice(8),['C07.mp3','C08.mp3','C05.mp3','C07.mp3','C07.mp3'])
+  assert.equal(audio.paused,false)
+  // Repeat-one never needs another file.
+  click('Mode')
+  tick(150,149)
+  assert.equal(jobs.length,13)
   URL.revokeObjectURL(audio.src)
 }
 if(process.argv.includes('--browser'))await import('./check-music-mobile-browser.mjs')
 await transport(false)
 await transport(true)
-console.log('Music downloads: element and hardware-volume controls, pending navigation, restart and retries OK')
+console.log('Music downloads: element and hardware-volume controls, pending navigation, restart, retries and early next song OK')

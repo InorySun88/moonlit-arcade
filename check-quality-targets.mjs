@@ -34,6 +34,11 @@ try{
     frame(1,330,180,+halfFloat);frame(2,330,180,+halfFloat);frame(2,330,180,0)
     frame(0,330,180,+halfFloat);frame(1,330,180,+halfFloat)
     frame(0,180,330,1);frame(1,330,180,1) // resolution and sample count change together
+    // The post pass reads depth only for blur and the victory cut; every such frame must resolve it.
+    for(const [focus,rift,resolved] of [[0,null,false],[2,null,true],[0,new T.Vector4(.5,.5,0,-1),true],[0,new T.Vector4(.5,.5,0,1),false]]){
+      pipe.render(0,0,focus,1,false,0,rift)
+      assert.equal(color.resolveDepthBuffer,resolved)
+    }
   }
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)

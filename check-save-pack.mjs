@@ -1,0 +1,52 @@
+// Saves reuse packed rooms. Their bytes must match a save that packs every room anew.
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import {loadTestRules} from './load-test-rules.mjs'
+import {buildMap} from './dist/area.js'
+const input=file=>fs.readFileSync('dist/'+file,'utf8')
+loadTestRules(input)
+const {G,X,createJourney,isLord,slot}=await import('./dist/rpg.js')
+const map=buildMap(JSON.parse(input('area.json'))),world=JSON.parse(input('rules/world-map.json'))
+const storage={getItem(k){return this[k]??null},setItem(k,v){this[k]=v}}
+const run=createJourney(world,map,storage,418)
+run.begin({newGame:true})
+const s=run.state
+let saves=0
+function same(label){
+  const warm=storage[slot]
+  // New record objects cannot have been packed before.
+  for(const at of [s,s.checkpoint])for(const key in at.roomExploration.rooms)
+    at.roomExploration.rooms[key]=structuredClone(at.roomExploration.rooms[key])
+  run.save()
+  assert.equal(storage[slot],warm,label)
+  saves++
+}
+// Plain cells only: no authored event, end-of-room encounter or shrine.
+const quiet=[]
+for(const z of map.zones.values()){
+  const r=run.room(z.id,0),last=X.endCell(X.layout(r))
+  const cells=z.cells.filter(t=>t.cell!==last&&!r.events.some(e=>e.cell===t.cell))
+  if(quiet.length<24&&z.id>1&&!isLord(r)&&cells.length>2&&!z.champion&&!run.depthReason(0,cells[0]))quiet.push({id:z.id,cells})
+}
+assert.equal(quiet.length,24)
+const go=(z,i)=>assert.equal(run.enter(z.cells[i],0)?.ok,true,'room '+z.id)
+quiet.forEach((z,i)=>{go(z,0);go(z,1);if(i%5===0)same('first visit '+z.id)})
+// Coming back to a packed room must replace its old record.
+quiet.slice().reverse().forEach((z,i)=>{go(z,2);if(i%5===0)same('return '+z.id)})
+// A checkpoint shares unchanged rooms with the live castle, then diverges.
+s.safe=true
+assert(G.saveCheckpoint(s).ok)
+run.save();same('checkpoint')
+quiet.slice(0,6).forEach((z,i)=>{go(z,i%3);same('after checkpoint '+z.id)})
+// Inspecting or fighting changes the occupied room without a new visit.
+const here=s.roomExploration.rooms[s.zone+':'+s.node]
+here.last={kind:'retraced',position:here.position}
+run.save();same('changed in place')
+// Unoccupied rooms are read once, not on every step.
+go(quiet[0],0)
+const log=s.roomExploration.rooms,far=log['0:'+quiet[3].id],events=far.events
+let reads=0
+Object.defineProperty(far,'events',{enumerable:true,configurable:true,get(){reads++;return events}})
+run.save();run.save();go(quiet[0],1)
+assert.equal(reads,0,'an unoccupied room was packed again')
+console.log(`Save packing: ${saves} saves match a full pack across ${Object.keys(log).length} rooms.`)

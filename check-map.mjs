@@ -15,8 +15,20 @@ try{
     }
     page.setDefaultTimeout(90000)
     page.on('pageerror',error=>console.error(error))
+    // A direct district link should never discard a complete map before the user acts.
+    await page.addInitScript(()=>{
+      let discarded=0
+      const count=records=>{
+        for(const r of records)if(r.target.id==='rooms')
+          for(const n of r.removedNodes)if(n.matches?.('button[data-room]'))discarded++
+      }
+      const observer=new MutationObserver(count)
+      observer.observe(document,{subtree:true,childList:true})
+      window.finishMapEntryCheck=()=>{count(observer.takeRecords());observer.disconnect();return discarded}
+    })
     await page.goto(new URL('?map=05',process.argv[2]).href)
     await $('#survey button').waitFor()
+    assert.equal(await page.evaluate(()=>window.finishMapEntryCheck()),0,'direct map link discarded rooms')
     const floor=$('#floors').getByText('B18',{exact:true})
     const located=async()=>{
       assert(await $('#chart[open]').isVisible())

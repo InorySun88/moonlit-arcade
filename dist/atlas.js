@@ -238,7 +238,7 @@ function sheet(z){
   if(d===6&&z.level!==1)return z.level<1?12:13
   return d
 }
-export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin},reveal){
+export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin,initialRegion},reveal){
   const nav=$('regions'),container=$('rooms'),picker=$('roomPicker'),places=$('landmarks'),floors=$('floors'),routes=$('routes')
   const visited=trip.state.visited,active=map.area.id
   const title=a=>txt(a.en,a.name)
@@ -611,5 +611,5 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     floors.append(tower)
     filter(null)
   }
-  render(active)
+  render(initialRegion??active)
 }

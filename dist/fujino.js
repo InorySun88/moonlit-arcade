@@ -136,7 +136,7 @@ export function fujino(layer,button){
     const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?assistClip(clip.move):'Guard'
     skin?.sample(take,clock,Math.min(1,at/(clip.span-arrival)))
   }
-  return {prepare,update,blocks,assist,get ready(){return !!mixer}}
+  return {stand,prepare,update,blocks,assist,get ready(){return !!mixer},get dressed(){return !!skin?.scene}}
 }
 
 // Sample Yinling's pose before the duel poses her own body, just like a mirror

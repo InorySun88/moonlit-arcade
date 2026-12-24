@@ -564,6 +564,8 @@ function applyMove(s,d,ctx,p){
   const shield=n=>effect({op:'shield',ratio:n/100})
   if(p.payment)effect({op:'life_cost',amount:p.payment.amount})
   if(p.aspect)G.forms.apply(s,m,p)
+  // Always critical against this one enemy, whoever is selected.
+  ctx.prey=p.art?.prey
   if(!echo&&(p.casts==null&&!p.channel||p.as)){
     b.heat=p.heat
     b.heatUsed=p.heatUsed

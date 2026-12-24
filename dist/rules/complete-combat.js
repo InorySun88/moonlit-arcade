@@ -173,7 +173,7 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
    let mult=finalCut?e.finalPower/100:e.mult??1;
    if(e.ramp)mult+=streak*e.ramp/100;
    if(m?.burial&&unit.hp*10<=unit.maxhp*3)mult*=2;
-   const forceCrit=ctx.forceCrit||broken||m?.scatter&&previous&&previous!==unit;
+   const forceCrit=ctx.forceCrit||broken||!!ctx.prey&&ctx.prey===unit.instanceId||m?.scatter&&previous&&previous!==unit;
    const violet=m?.breaker&&unit.violet,before=b.comboHits;
    if(e.airBonus&&!!unit.airborne!==selectedAir)mult+=(unit.airborne?1:-1)*e.airBonus/100;
    const share=e.channel?.powers?e.channel.powers[hit-1]/ctx.card.move.power:e.channel&&!e.channel.full&&hit>1?.25:1;

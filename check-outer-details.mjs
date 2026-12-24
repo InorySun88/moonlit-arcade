@@ -110,6 +110,13 @@ for(const t of [breach.edge.other,w.clock.trigger,w.sluice.trigger,throne])asser
   // Reduced motion keeps the slow dust, without fire, sparks or a light pulse.
   const dust=layer.getObjectByName(blastName)
   assert(dust.visible&&dust.material.uniforms.age.value>=0&&!shot.blaze)
+  // GLSL leaves smoothstep undefined unless its first edge is the lower one.
+  const {vertexShader,fragmentShader}=dust.material,ramps=(vertexShader+fragmentShader).split('smoothstep(').slice(1)
+  assert(ramps.length)
+  for(const ramp of ramps){
+    const [low,high]=ramp.split(',').map(Number)
+    assert(low<high,'smoothstep('+ramp.slice(0,24))
+  }
   let freed=0
   for(const resource of [dust.geometry,dust.material])resource.addEventListener('dispose',()=>freed++)
   while(!shot(.12));

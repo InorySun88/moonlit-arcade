@@ -98,12 +98,12 @@ const fragmentShader=`
     }
     vec2 q=st*1.9+state.z*61.;
     float n=.64*noise2(q-vec2(0.,age*.7))+.36*noise2(q*2.7+vec2(age*.9,0.));
-    float body=smoothstep(1.,.12,sqrt(d)+(n-.5)*1.25);
+    float body=1.-smoothstep(.12,1.,sqrt(d)+(n-.5)*1.25);
     if(kind>.5){
       float heat=body*(1.25-1.3*u)*(.55+.9*n);
       vec3 flame=mix(vec3(.72,.062,.012),vec3(3.3,.88,.11),smoothstep(.16,.62,heat));
       flame=mix(flame,vec3(6.4,3.7,1.35),smoothstep(.68,1.12,heat));
-      float a=body*smoothstep(1.,.55,u);
+      float a=body*(1.-smoothstep(.55,1.,u));
       gl_FragColor=vec4(flame*smoothstep(.04,.4,heat),.72)*a*veil;
       return;
     }

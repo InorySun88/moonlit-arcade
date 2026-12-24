@@ -454,6 +454,14 @@
   #battle:not(.training) #leftDock{bottom:var(--floor);width:var(--side)}
   #battle:not(.training) #skip{bottom:calc(var(--floor) + 2 * var(--tool) + 12px)}
 }
+/* Fingers: the potion, deck and status buttons match the tools across the hand. Six buttons (steal plus two contracts) need the rows, so those stay compact. */
+@media(any-pointer:coarse) and (max-height:609px) and (orientation:landscape),(any-pointer:coarse) and (min-width:771px) and (max-width:1366px) and (orientation:landscape){
+  #battle:not(.training){--tool:clamp(36px,11.3dvh,44px)}
+  #battle:not(.training) #remedies:not(:has(:nth-child(6)))>:is([data-act=potion],[data-act=draw],[data-act=details]){flex:1 0 auto;min-height:var(--tool)}
+  #battle:not(.training) #skip{min-height:var(--tool)}
+  #battle:not(.training) #skill.omenTitle{bottom:max(34%,calc(var(--floor) + 3 * var(--tool) + 16px))}
+  #battle #battleLesson button{min-height:36px}
+}
 @media(max-height:609px) and (orientation:landscape){
   #battle{--dock:4.35dvh;--cw:min(10.53vw,18dvh);--zone:59vw;--pic:10.33dvh;--gutter:max(3vw,var(--cutout) + 6px);--top:max(4.21dvh,env(safe-area-inset-top) + 4px);font-size:clamp(10px,2.73vh,13px)}
   #subtitle{display:none}

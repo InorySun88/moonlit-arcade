@@ -12,24 +12,24 @@ export const whip={
   decks:{briar:[3,2,3,2,2,2,2,2,2],coil:[3,3,1,2,3,2,1,2,3],storm:[3,1,1,2,3,2,2,3,3]},
   caps:{briar:{thorn:thornCap}},
   clear(b){delete b.cracks;delete b.lash},
-  quote(s,d,{base=0,hits=1,all,rate}){
+  quote(s,d,{base=0,hits=1,total=0,all,rate}){
     const b=s.battle,m=d.move,k=m.school
     if(!m.power)return
     const n=b.lash===(d.origin||d.id)?1:Math.min(crackCap,(b.cracks||0)+1)
-    const power=k==='coil'?Math.max(base*hits,Math.min(500,b.lastBase||0)):base*(m.finish?1:hits)
+    const power=k==='coil'?Math.max(total,Math.min(500,b.lastBase||0)):base*(m.finish?1:hits)
     const reap=k==='briar'&&m.pluck?b.enemies.filter((e,i)=>e.hp>0&&i!==b.enemyIndex&&thorns(e)).map(e=>(
       {target:e.instanceId,n:1,power:(m.power+m.pluck*thorns(e))*rate,reap:true})):[]
-    return {cracks:n,lashed:all?null:b.enemies[b.enemyIndex].instanceId,strikes:[...reap,{n,chase:!all&&k!=='storm',all:all||k==='storm',power:power*(k==='coil'?1.1:.45)*rate}],note:'连响 ×'+n}
+    return {cracks:n,strikes:[...reap,{n,chase:!all&&k!=='storm',all:all||k==='storm',power:power*(k==='coil'?1.1:.45)*rate}],note:'连响 ×'+n}
   },
-  settle(s,d,{art},landed,stack){
+  settle(s,d,{art},{struck},stack){
     const b=s.battle
-    if(!landed.size)return
+    // The rhythm follows the cards that were played, landed or not. Thorns follow each landed lash.
     b.cracks=art.cracks;b.lash=d.origin||d.id
-    for(const x of art.strikes)if(x.reap){
-      const e=b.enemies.find(e=>e.instanceId===x.target)
-      e.states=e.states.filter(x=>x.id!=='荆棘')
+    for(const [i,x] of art.strikes.entries())for(const [id,n] of struck[i]||[]){
+      const e=b.enemies.find(e=>e.instanceId===id)
+      if(x.reap)e.states=e.states.filter(x=>x.id!=='荆棘')
+      else if(d.move.school==='briar')stack(s,e,{thorn:n},thornCap)
     }
-    if(d.move.school==='briar')for(const e of b.enemies)if(landed.has(e.instanceId)&&(!art.lashed||e.instanceId===art.lashed))stack(s,e,{thorn:art.cracks},thornCap)
   },
   readout:b=>'连响 '+(b.cracks||0)+'/'+crackCap
 }

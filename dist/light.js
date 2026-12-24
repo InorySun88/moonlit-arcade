@@ -734,6 +734,12 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   const drawSun=()=>renderer.render(scene,sun)
   const lastLight=V(-1000,0,0)
   const direction=V(),target=V(),res=new T.Vector2()
+  // Lit programs are compiled for an exact point light count. Walking has two, and a guard, a chest
+  // or battle adds a third. Hold that slot with a black light so nothing relinks mid-play.
+  const spare=new T.PointLight(0,0)
+  let pointLights=0
+  const countLight=o=>{if(o.isPointLight&&o!==spare)pointLights++}
+  scene.add(spare)
   let quality=1
   function resize(q=quality){
     quality=q
@@ -762,6 +768,8 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
       renderer.render(quad,eye)
       return
     }
+    pointLights=0;scene.traverseVisible(countLight)
+    spare.visible=pointLights<3
     scene.updateMatrixWorld()
     U.time.value=t;U.plane.value=plane
     U.wet.value=reflections&&quality!==0?1:0

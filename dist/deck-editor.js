@@ -109,16 +109,39 @@ const paintedFaces={
   './art/card_arts_clock_6.webp':'./textures/painting2.webp',
   './art/card_arts_lastlight_1.webp':'./textures/painting3.webp'
 }
-function artSource(c){
-  const src=face(c),painting=paintedFaces[src]
-  return painting?'crossorigin="anonymous" data-card-art="'+src+'" src="'+painting+'"':'src="'+src+'"'
+// A tile is at most 128 CSS px wide (89 on phones), so the 320 px copies fill it on a
+// 3.5x phone or 2.5x desktop. "321w" makes denser screens take the original, never a stretched copy.
+// check-card-thumbs.mjs --write makes them; art without one falls back to the original.
+export const small=src=>/^\.\/art\/[^/]+\.webp$/.test(src)&&!paintedFaces[src]?src.replace('/art/','/art/small/'):''
+function artSource(c,tiled=false){
+  const src=face(c),painting=paintedFaces[src],copy=small(src)
+  if(painting)return 'crossorigin="anonymous" data-card-art="'+src+'" src="'+painting+'"'
+  // Such dense screens already hold the original for the tile, so larger views use it too.
+  const dense=devicePixelRatio>(innerWidth>960?2.5:3.59)
+  if(!copy||dense&&!tiled)return 'src="'+src+'"'
+  return 'data-card-art="'+src+'" '+(tiled?
+    'sizes="(max-width:960px) 89px, 128px" srcset="'+copy+' 320w, '+src+' 321w" src="'+src+'"':
+    'data-full="'+src+'" src="'+copy+'"')
 }
 function retryCardArt({target:image}){
   const src=image.dataset?.cardArt
   if(!src)return
   delete image.dataset.cardArt
   image.removeAttribute('crossorigin')
+  image.removeAttribute('srcset')
   image.src=src
+}
+// Larger views open with the small copy at once, then swap in the decoded original.
+function sharpen(box){
+  for(const image of box.querySelectorAll('img[data-full]')){
+    const full=new Image(),src=image.dataset.full
+    full.src=src
+    full.decode().then(()=>{
+      if(!image.isConnected)return
+      delete image.dataset.cardArt
+      image.src=src
+    },()=>{})
+  }
 }
 
 function tile(id,area,index){
@@ -126,7 +149,7 @@ function tile(id,area,index){
   const label=remove?'移出':'加入',name=html(c.name)
   return '<div class="deckTile" data-id="'+id+'" data-area="'+area+'" data-index="'+index+'" style="'+tone(c)+'">'+
     '<button class="deckFace" data-do="inspect '+id+'" aria-label="查看'+name+'">'+
-    '<img loading="lazy" decoding="async" '+artSource(c)+' alt="" draggable="false">'+
+    '<img loading="lazy" decoding="async" '+artSource(c,!sample)+' alt="" draggable="false">'+
     '<i class="price'+(usesHeat(c.move)?' vent':'')+'">'+html(badge(c))+'</i>'+
     (remove||sample?'':'<i class="included"></i>')+'<strong>'+name+'</strong></button>'+
     (sample?'':'<button class="step" data-do="'+(remove?'minus ':'plus ')+id+'" aria-label="'+label+name+'">'+(remove?'−':'+')+'</button>')+'</div>'
@@ -221,6 +244,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       const open=keep?[...panel.querySelectorAll('details')].map(el=>el.open):[]
       panel.dataset.id=id
       panel.innerHTML=details(s,draft,id)
+      sharpen(panel)
       panel.querySelectorAll('details').forEach((el,i)=>el.open=!!open[i])
       if(y)panel.querySelector('.detailScroll').scrollTop=y
       for(const [cls,text] of [['.removeCopy','移出'],['.addCopy','加入']])panel.querySelector(cls)?.setAttribute('aria-label',text+cards[id].name)
@@ -329,6 +353,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       const sample=state.battle.hand.map(uid=>actual(G.definition(state,uid)))
       dialog('test','试抽 · '+families[family]+'起手', '<div class="sampleHand">'+sample.map((id,i)=>tile(id,'sample',i)).join('')+
         '</div><div id="sampleInfo" class="scroll"></div><div class="deckFooter">使用当前草稿，不写入存档'+action('drawTest','再抽一次','accent')+'</div>')
+      sharpen(popup)
       inspectSample(sample[0])
     }
     function inspectSample(id){

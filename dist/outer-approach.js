@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {PI,sin,cos,random,grid,tube,join,clamp} from './geometry.js'
+import {PI,sin,cos,random,grid,tube,join,clamp,fade} from './geometry.js'
 import {moving,place} from './outer-east.js'
 import {front} from './outer-gate.js'
 import {pineNeedles} from './skybridge-gardens.js'
@@ -58,16 +58,20 @@ export function buildApproach(parts){
   box(97,-1.14,wall+119,216,2.17,231,m.stone,0x625c59,0,408)
   box(-108,-1.14,wall+180,196,2.17,108,m.stone,0x625c59,0,408)
   put(plane,m.floor,0,-.021,wall+76,9.43,143,1,0xb0a1a0,0,-PI/2,0,290)
+  // The barracks fill the ground west of the road. The nearest ridge bends
+  // round their south wall, and no pine takes root in a room or reaches into one.
+  const camp=[...layout.tiles.values()].filter(t=>t.h===0&&t.zone.inside)
   for(let i=0;i<3;i++){
     const ridge=grid(100,6,(u,v)=>{
-      const a=u*31+i*7
+      const a=u*31+i*7,bend=i?0:46*fade((.5-u)*650,0,30)
       const h=16+14*i+9*sin(a)+5*cos(4*a)+rand()*6
-      return [(u-.5)*650,v*h-6,v*26+8*sin(2*a)+rand()*5]
+      return [(u-.5)*650,v*h-6,v*26+8*sin(2*a)+rand()*5+bend]
     },false,true)
     put(ridge,m.plain,0,0,wall+135+i*71,1,1,1,[0x35404b,0x45485a,0x55536b][i],0,0,0,710)
   }
   for(let i=0;i<124;i++){
-    const x=(i%2?1:-1)*(10+rand()**2*132),z=wall+33+rand()*115,h=4+rand()*13
+    const x=(i%2?1:-1)*(10+rand()**2*132),z=wall+33+rand()*115,h=4+rand()*13,reach=3.8+h*.23
+    if(camp.some(t=>Math.abs(t.x-x)<reach&&Math.abs(t.z-z)<reach))continue
     put(drum,m.plain,x,h*.31,z,.22,h*.67,.22,0x542e25,0,0,0,182)
     for(let j=0;j<5;j++){
       const r=h*(.23-j*.029)

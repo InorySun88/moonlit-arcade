@@ -53,6 +53,7 @@ const {face,illustration,likeness}=await import('./dist/satchel.js')
 assert.equal(scripts.length,13)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
 const forks={
+  'rules/combat-rules.js':'3b6c4645decb4dd3b7acd0dfbb7592a9dd94b06c68675259431c9233e719ec97',
   'rules/equipment-designs.js':'5b63f79988f7d4d67c0e22653288b5596b323d4452409230a36d0bdb212a9e4d',
   'rules/world-runtime.js':'75da664f5df125ff26375cce233d3797623b0ba7f9345141f4a09175ea72b93f',
   'rules/room-exploration.js':'1247531cccca84453e0a59bec65045405a711f786a3aa7a47dd1995897c3eec9',

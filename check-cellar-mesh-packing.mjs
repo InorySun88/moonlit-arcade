@@ -78,4 +78,53 @@ for(let i=0;i<3;i++){
   cols.fromBufferAttribute(up.attributes.normal,i).applyNormalMatrix(normalMatrix)
   assert.deepEqual([...shifted.attributes.normal.array.slice(i*3,i*3+3)],cols.toArray().map(n=>Math.round(n*127)||0))
 }
-console.log('Cellar mesh packing: growth, exact attributes, raw-normal LOD, cache, non-indexed and 32-bit thresholds passed.')
+// Raw bits, so +0 and -0 differ: the packed loop against Three's own vector maths and a string-keyed weld.
+const bits=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength)
+function reference(g,[x,y,z,w,h,d,rz,rx,ry]){
+  const {position:p,normal:n}=g.attributes,seen=new Map(),remap=[],pos=[],norm=[],index=[],v=new T.Vector3()
+  const m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')),new T.Vector3(w,h,d))
+  const nm=new T.Matrix3().getNormalMatrix(m)
+  for(let i=0;i<p.count;i++){
+    const key=[p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i)].join(',')
+    if(!seen.has(key)){
+      seen.set(key,seen.size)
+      pos.push(...v.fromBufferAttribute(p,i).applyMatrix4(m).toArray())
+      norm.push(...v.fromBufferAttribute(n,i).applyNormalMatrix(nm).toArray().map(c=>Math.round(c*127)))
+    }
+    remap.push(seen.get(key))
+  }
+  const order=g.index?[...g.index.array]:remap.map((_,i)=>i)
+  for(let i=0;i<order.length;i+=3){
+    const [a,b,c]=order.slice(i,i+3).map(j=>remap[j])
+    if(a!==b&&a!==c&&b!==c)index.push(a,b,c)
+  }
+  return {pos:new Float32Array(pos),norm:new Int8Array(norm),index}
+}
+const zeros=new T.BufferGeometry()
+zeros.setAttribute('position',new T.Float32BufferAttribute([-0,0,-0, 1,0,0, 0,1,0, 0,-0,0, 0,1,-0, -1,-0,0],3))
+zeros.setAttribute('normal',new T.Float32BufferAttribute([0,-0,1, 0,0,1, -0,0,1, 0,0,1, 0,0,1, 0,0,1],3))
+const solids=[zeros,tongue,cube,new T.SphereGeometry(1,7,5),new T.TorusGeometry(1,.068,4,15),new T.CylinderGeometry(.11,1,1,8).toNonIndexed(),new T.OctahedronGeometry()]
+const placements=[[0,0,0,1,1,1,0,0,0],[-0,-0,-0,1,-1,1,0,0,0],[.31,-2.7,1.13,-.37,1.42,.056,.4,-.27,2.1],[0,0,0,1,1,1,0,Math.PI/2,0]]
+let negative=0
+for(const [i,g] of solids.entries())for(const [j,t] of placements.entries()){
+  const [x,y,z,w1,h,d,...turn]=t,want=reference(g,t)
+  const got=noFar.make('bits '+i+' '+j,({part:emit})=>emit(g,x,y,z,w1,h,d,col,light,...turn))
+  assert(bits(got.attributes.position.array).equals(bits(want.pos)),'position bits '+i+' '+j)
+  assert(bits(got.attributes.normal.array).equals(bits(want.norm)),'normal bits '+i+' '+j)
+  assert.deepEqual([...got.index.array],want.index)
+  negative+=want.pos.reduce((n,v)=>n+Object.is(v,-0),0)
+}
+assert.equal(reference(zeros,placements[0]).pos.length,12,'a -0 seam welds onto its +0 twin')
+assert(negative>0,'the samples must reach a negative zero')
+// The scratch is shared, so a model made while another is still open must not write into it.
+let inner
+const outer=noFar.make('outer',({part:emit})=>{
+  emit(cube,1,2,3,1,1,1,col,light)
+  inner=noFar.make('inner',({part:other})=>other(up,7,0,0,1,1,1,0xffffff,light))
+  emit(cube,4,5,6,1,1,1,col,light)
+})
+const alone=noFar.make('alone',({part:emit})=>{emit(cube,1,2,3,1,1,1,col,light);emit(cube,4,5,6,1,1,1,col,light)})
+assert.equal(flatten(inner),3);assert.equal(flatten(outer),48)
+for(const k of ['position','normal','enamel'])assert(bits(outer.attributes[k].array).equals(bits(alone.attributes[k].array)),'nested build changed '+k)
+assert.deepEqual([...outer.index.array],[...alone.index.array])
+console.log('Cellar mesh packing: growth, exact attributes, raw-normal LOD, cache, raw transform bits, signed-zero welds, nested builds, non-indexed and 32-bit thresholds passed.')

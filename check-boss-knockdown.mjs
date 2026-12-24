@@ -100,3 +100,15 @@ console.log(`${falls.size} bosses knocked down, ${seated+1} on their knees or hi
 // A new boss needs no pose of her own.
 const {landingFor}=await import('./dist/knockdown.js')
 assert.equal(landingFor('unknown',0).base,'side')
+// Hair shades its own locks: the normals must equal those of three.js byte for byte, signed zeros included.
+const {dressHair}=await import('./dist/hair.js'),{random}=await import('./dist/geometry.js')
+const bytes=a=>Buffer.from(a.array.buffer,a.array.byteOffset,a.array.byteLength)
+let combed=0
+for(const [i,cut] of ['long','curls','waves','bob','braids','updo','ponytail'].entries()){
+  const joint=()=>new T.Group(),color=new T.Color(0x5b3524)
+  dressHair({tex,head:joint(),hair:joint(),front:joint(),rand:random(i),court:{color,accent:color,hair:cut,part:i%2?1:-1,length:20,fringe:i%6,wind:i%2===0},add(g){
+    const plain=g.clone();plain.computeVertexNormals()
+    assert(bytes(g.attributes.normal).equals(bytes(plain.attributes.normal)),cut+' hair normals');combed++
+  }})
+}
+assert(combed>1000)

@@ -60,6 +60,7 @@ H.applyContent=data=>{
 function definition(s,id){
  if(retiredMaterial(id))return;
  const b=s.battle,d=b?.cardData?.[id]||content().cards[id]||G.SOULS[id];
+ if(d&&b?.mirrorFaces?.[id])return {...d,mirrorFaceName:content().cards[b.mirrorFaces[id]]?.name}
  return d&&b?.kept?.[id]&&b.hand.includes(id)?{...d,name:'留影',heldName:d.name}:d;
 }
 function actorHP(s){return s.battle?.summon?s.battle.summon.hp:s.hp;}
@@ -143,7 +144,7 @@ function turnStart(s,opening=false){
  G.combos.startRound(s,opening);b.energy=b.summon?r.energy:0;b.previousCard=null;b.nextDiscount=null;b.cardsPlayed=0;b.typesPlayed=[];b.turnDamage=0;if(!counter)b.turnEffects=[];b.potionUsed=false;const missing=(opening?r.openingDraw:r.turnDraw)-b.hand.length;if(missing>0){const before=b.discard.length;I.draw(s,missing);if(b.discard.length<before)trigger(s,'shuffle',{});}trigger(s,'turn_start',{});if(b.arm&&!b.summon)G.arsenal.fill(s);}
 // Land before enemy actions and counters. Losing a summon can also force a new turn.
 function landEnemies(b){
- for(const e of b.enemies){delete e.airborne;delete e.zenithVulnerability;}
+ for(const e of b.enemies){delete e.airborne;delete e.zenithVulnerability;delete e.oathChastise;}
 }
 function finishHand(s){
  const b=s.battle;
@@ -155,10 +156,13 @@ function condition(s,rule={},ctx={}){const b=s.battle;if(rule.previous&&b.previo
 function trigger(s,on,ctx){const b=s.battle;if(!b)return;b.triggerQueue??=[];for(const g of grayDefinitions(s).filter(d=>activeGray(s,d)))for(const t of [...(g.triggers||[]),...(g.levelTriggers||[]).filter(t=>s.souls.gray[g.id]>=t.level)])if(t.on===on&&condition(s,t.when,ctx))for(const action of t.effects||[])b.triggerQueue.push({action,ctx:{...ctx,source:g.id}});if(b.drainingTriggers)return;b.drainingTriggers=true;try{while(b.triggerQueue.length){const event=b.triggerQueue.shift();effect(s,event.action,event.ctx);}}finally{b.drainingTriggers=false;}}
 function temporary(s,id,opts={}){const b=s.battle,src=definition(s,id);if(!src||G.chapterOne?.cardAllowed(s,src)===false||src.generatedOnly&&!opts.mirrorReward||opts.copy&&src.copied)return null;const key='temp_'+(b.nextTemporary=(b.nextTemporary||0)+1);b.cardData[key]={...copy(src),id:key,origin:src.origin||id,temporary:true,...(opts.copy?{copied:true}:{}),...(opts.overrides||{})};return key;}
 function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.enemies[saved];
+ // Physical follow-up cards (e.g. 迅雷 or a card's actual grave activation) are
+ // attacks too. Attaching the companions once does not duplicate their payload.
+ if(ctx.fromBook&&ctx.weaponHit&&ctx.card)G.mirror?.arm(s,ctx,ctx.card);
  const fixed=T.mode(e)==='random_each'?[]:T.choose(b.enemies,e,selected,()=>G.rng(s));
  const selectedAir=!!selected.airborne;
  const m=ctx.weaponHit&&ctx.card?.move,school=G.combos?.swordAttack?.(b,ctx);
- const oath=school==='oath'?{hp:0}:null;
+ const oath=school==='oath'||m?.sword==='rise'?{hp:0}:null;
  let streak=0,previous,broken=false;
  for(let hit=1;hit<=(e.hits||1);hit++){
   const finalCut=e.finalPower&&hit===e.hits;
@@ -175,18 +179,19 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
    if(m?.burial&&unit.hp*10<=unit.maxhp*3)mult*=2;
    const forceCrit=ctx.forceCrit||broken||m?.scatter&&previous&&previous!==unit;
    const violet=m?.breaker&&unit.violet,before=b.comboHits;
-   if(e.airBonus&&!!unit.airborne!==selectedAir)mult+=(unit.airborne?1:-1)*e.airBonus/100;
-   const share=e.channel?.powers?e.channel.powers[hit-1]/ctx.card.move.power:e.channel&&!e.channel.full&&hit>1?.25:1;
+   if(e.airBonus&&!!unit.airborne!==(e.airBase??selectedAir))mult+=(unit.airborne?1:-1)*e.airBonus/100;
+   const share=e.channel?.powers?e.channel.powers[hit-1]/ctx.card.move.power:e.channel&&!e.channel.full&&hit>1?.25:hit>1?(e.nextRoundRatio??1):1;
    ctx.damage=(ctx.damage||0)+G.damageEnemy(s,actorAtk(s)*mult*share,e.element||'physical',
     {...ctx,forceCrit,oath,hit:e.cast||hit,hits:e.hits,targetId:unit.instanceId,
-     lift:ctx.lift&&(school!=='zenith'||hit===(m.launchHit||e.hits||1))});
+     lift:m?.sword==='twin'?hit===1:m?.sword==='dawn'?hit===1:ctx.lift,
+     slam:ctx.slam||m?.sword==='dawn'||m?.sword==='twin'&&ctx.swordAir});
    if(e.ramp)streak=b.comboHits>before?streak+1:0;
    if(violet&&!unit.violet)broken=true;
    previous=unit;
   }
  }
  if(oath?.hp){
-  const shield=Math.round(oath.hp*.05);
+  const shield=(school==='oath'?Math.round(oath.hp*.05):0)+(m?.sword==='rise'?Math.round(oath.hp*.35):0);
   b.block+=shield;record(s,'oath-ward',{source:ctx.card.id,hp:oath.hp,shield});
  }
  if(b.enemies[saved]?.hp>0)G.selectEnemy(s,saved);
@@ -215,7 +220,9 @@ function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(
  else if(e.op==='shuffle_discard'){if(b.arm&&!b.summon){if(G.arsenal.recycle(s))trigger(s,'shuffle',{});}else{b.draw=I.shuffle(s,[...b.draw,...b.discard]);b.discard=[];trigger(s,'shuffle',{});}}
  else if(e.op==='hand_to_deck'){
   const keep=id=>G.mirror.held(b,id);
-  b.draw=I.shuffle(s,[...b.draw,...b.hand.filter(id=>!keep(id))]);b.hand=b.hand.filter(keep);
+  const returned=b.hand.filter(id=>!keep(id));
+  for(const id of returned)G.mirror.clearFace(b,id);
+  b.draw=I.shuffle(s,[...b.draw,...returned]);b.hand=b.hand.filter(keep);
  }
  else if(e.op==='exile'){const zone=b[e.zone||'hand'];const cards=zone.splice(e.index||0,amount);for(const id of cards)G.mirror.put(s,id,'excluded');trigger(s,'exile',{cards});}
  else if(e.op==='recover_excluded'){const at=b.excluded.findIndex(id=>!e.id||id===e.id);if(at>=0){const id=b.excluded.splice(at,1)[0];b.hand.push(id);(b.cardAcquisition??={})[id]='effect';}}
@@ -338,19 +345,22 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  const affinity=element===d.weakness?1.22:element===d.resist?(b.kind==='boss'||b.kind==='hidden'?.92:.82):1;
  const crit=!fixed&&(ctx.forceCrit||G.rng(s)<s.crit+(b.morph?.10:0));
  const hits=ctx.card?.move?.school==='swarm'?ctx.hits||1:ctx.weaponHit&&(ctx.card?.move?.school==='oboro'?ctx.hits:ctx.card?.move?.hits)||1;
- // Native armor after airborne/phase changes. Sample after this hit pays heat;
- // the nominal cap, available heat, poise and both guard pools are independent.
+ // The shared bonus uses heat before activation; only direct hits from the equipped greatsword get it.
  const school=!fixed&&G.combos?.swordAttack?.(b,ctx);
- const pierce=school?G.combos.armorPierce(b):0;
- let damage=fixed?ctx.fixed:Math.max(1,Math.round((raw-G.bossDefense(s)*Math.max(0,1-pierce/100)*.5/hits)*affinity*(.9+G.rng(s)*.2)));
+ const over=school?(ctx.swordOverflow??G.combos.swordOverflow(b)):0;
+ if(over)raw*=1+over/100;
+ if(school==='zenith'&&e.airborne)raw*=1.5;
+ if(school&&e.oathChastise===b.turn)raw*=1.5;
+ let damage=fixed?ctx.fixed:Math.max(1,Math.round((raw-G.bossDefense(s)*.5/hits)*affinity*(.9+G.rng(s)*.2)));
  if(crit)damage=Math.round(damage*1.5);
  if(!fixed&&b.bossMode==='down')damage*=2;
  if(!fixed&&e.reflectionOf)damage*=3;
  const vulnerable=fixed?0:(e.shattered?G.court.vulnerability:0)+(e.zenithVulnerability||0);
  if(vulnerable)damage=Math.round(damage*(100+vulnerable)/100);
  // One landed hit. Only the weapon part can crit, gain vulnerability or triple shield damage.
- const slam=e.airborne&&ctx.slam&&ctx.hit===ctx.hits;
- const marks=e.oboroMarks||0,bookBonus=!fixed&&ctx.bookMaxHp?Math.round(e.maxhp*ctx.bookMaxHp*((e.kind==='boss'||e.kind==='hidden')?.5:1)):0,bonus=bookBonus+(slam?G.katana.slamDamage(e,marks):0);
+ const slam=(e.airborne||ctx.card?.move?.sword==='dawn'&&ctx.hit===1)&&ctx.slam&&ctx.hit===ctx.hits;
+
+ const marks=e.oboroMarks||0,bookBonus=!fixed&&ctx.bookMaxHp?Math.round(e.maxhp*ctx.bookMaxHp*((e.kind==='boss'||e.kind==='hidden')?.5:1)):0,slamAmount=slam?(ctx.card?.move?.sword?G.combos.great.slamDamage(b,e,d):G.katana.slamDamage(e,marks)):0,bonus=bookBonus+slamAmount+(ctx.swordFlat||0);
  if(slam){delete e.airborne;delete e.oboroMarks;}
  const full=damage+bonus,oldHp=b.hp;
  // Extra shield damage never multiplies the overflow to ordinary guard or HP.
@@ -368,12 +378,12 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  if(ctx.oath&&!fixed)ctx.oath.hp+=damage;
  b.damageDealt+=damage;b.turnDamage=(b.turnDamage||0)+damage;
  record(s,'damage',{source:ctx.source||'player',skillId:ctx.card?.id||b.resolvingCard||'effect',skillOrigin:ctx.card?.origin||ctx.card?.effect||ctx.card?.id||'effect',target:e.instanceId,templateId:e.monsterId,hit:ctx.hit||1,raw,postDefense:full,final:damage+shield+violet,hp:damage,shield,critical:crit,weakness:!fixed&&affinity>1,
-  ...(pierce?{pierce}:{}),...(ctx.shadow?{shadow:ctx.shadow}:{}),...(ctx.refund?{refund:ctx.refund}:{}),...(ctx.follow?{follow:true}:{}),
+  ...(over?{greatOverflow:over}:{}),...(ctx.shadow?{shadow:ctx.shadow}:{}),...(ctx.refund?{refund:ctx.refund}:{}),...(ctx.follow?{follow:true}:{}),
   ...(violet?{violet,violetLeft:e.violet}:{}),...(vulnerable?{vulnerable}:{})});
  const damageEvent=b.events.at(-1);
  if(bookBonus)damageEvent.bookMaxHp=bookBonus;
  if(ctx.ignition)damageEvent.ignition=ctx.ignition;
- if(slam)Object.assign(damageEvent,{slam:true,slamDamage:bonus,detonated:marks});
+ if(slam)Object.assign(damageEvent,{slam:true,slamDamage:slamAmount,detonated:marks});
  G.log(s,d.name+(violet?' · 紫盾 −'+violet:'')+(damage?' · HP −'+damage:'')+(shield?' · 护盾 −'+shield:'')+(crit?' · 暴击':'')+(vulnerable?' · 易伤':'')+(affinity>1?' · 弱点':'')+(slam?' · 砸落 '+bonus+(marks?'（胧标记×'+marks+'）':''):''));
  if(violet&&!e.violet){
   e.shattered=true;
@@ -402,8 +412,8 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
    }
   }
  }
- for(const eff of b.turnEffects||[])if(eff.op==='damage_shield')b.block+=Math.round(damage*eff.ratio);
- if(damage>0){
+ for(const eff of b.turnEffects||[])if(!ctx.shadow&&eff.op==='damage_shield')b.block+=Math.round(damage*eff.ratio);
+ if(damage>0&&!ctx.shadow){
   trigger(s,'damage',{card:ctx.card,damage,enemy:e});
   if(ctx.lifesteal){
    const before=actorHP(s);

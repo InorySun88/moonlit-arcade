@@ -1,4 +1,4 @@
-// Two released styles. Card IDs/art remain stable; Mirror retains its own rules.
+// Shared Katana gauge for all three schools. Card IDs and artwork remain stable.
 export const faces={
   basic:["胧太刀","单体78%；第五次70%×3。连用时升温减半，最低3%；第六次重新起算。"],
   vortex:["漩涡","单体50%×2；目标已浮空时改为30%×5，气刃另加35。把一张手牌送墓，再抽一张。"],
@@ -18,6 +18,6 @@ export const faces={
   blaze:["焚苑","将手中其他牌全送墓，攻击全体225%。每送墓一张，本招威力提高35%。随后抽五张。"],
   crown:["红莲·天华","仅在被「焚苑」从手中送墓时发动。将墓地全部洗回；每张令本回合攻击力提高5%，最多200%。随后升温100%，攻击单体225%。"]
 }
-export const isBook=d=>!!d?.move?.book&&!d.aspect
+export const isBook=d=>!!(d?.move?.book||d?.move?.mirror)&&!d.aspect
 export const common='效果发动时气刃+25。无刃／白刃上限100，黄刃150，红刃200。蓄满后，打出付得起的排热牌升至白／黄／红刃：获得一层炼气，清空热量和已排热，本回合热量上限按新段位提高100／150／200个百分点，不叠加。红刃可再蓄满。'
 export const moon='每次胧月效果发动获得一层胧月，最多10层。白／黄／红刃时，本招每层增伤12%／24%／36%。'

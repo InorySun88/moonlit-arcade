@@ -92,11 +92,13 @@ function reason(s,d){
   if((key==='keep'||key==='copy')&&!b.hand.some(id=>id!==d.id))return '需要另1张手牌'
   return ''
 }
+// Borrowed faces belong to a physical card only while it stays in hand.
+function clearFace(b,id){if(b.mirrorFaces)delete b.mirrorFaces[id]}
 // A travelling physical card returns to its own pile as soon as it leaves the hand.
 function put(s,id,zone){
   const b=s.battle,home=b.carried?.[id]
   if(b.kept)delete b.kept[id]
-  if(b.mirrorFaces)delete b.mirrorFaces[id]
+  clearFace(b,id)
   if(b.carried)delete b.carried[id]
   ;(b.piles[home]||b)[zone].push(id)
 }
@@ -120,7 +122,8 @@ function trim(s){
   while(b.hand.length>G.arsenal.ceiling(s)){
     const at=b.hand.findLastIndex(id=>!held(b,id)&&original(G.definition(s,id))!==water)
     if(at<0)break
-    b.draw.unshift(...b.hand.splice(at,1))
+    const [id]=b.hand.splice(at,1)
+    clearFace(b,id);b.draw.unshift(id)
   }
 }
 function summon(s){
@@ -171,6 +174,9 @@ function begin(s,d,ctx,p){
     if(!home||home===b.arm)G.book?.onSent(s,id,'hand',d,ctx)
     note(b,key==='copy'?'mirror-discard':'sun-discard',{target:id,name:real(s,id).name})
   }
+  // Legacy saves may still have enemy 倒影. Age the same pre-existing
+  // entities once per resolved card as before; new 倒影 never creates one.
+  if(b.enemies.some(e=>e.reflectionOf))ctx.reflections=b.enemies.filter(e=>e.reflectionOf)
   if(p.fizzle||b.summon||ctx.source!=='player')return
   for(let i=0;i<(p.blade?.images||0);i++)summon(s)
   if(key==='split')summon(s)
@@ -243,6 +249,13 @@ function settle(s){
   G.loadEnemy(s,b.enemies.indexOf(next))
 }
 
-// No HP/duration tick on a card: projections expire together at the turn boundary.
+// Preserve the old enemy-image countdown and its existing settle/refund path
+// for continued battles. A nested move can call finish twice on the same ctx.
+function finish(s,ctx){
+  if(!ctx.reflections?.length||ctx.mirrorsSettled)return
+  ctx.mirrorsSettled=true
+  for(const e of ctx.reflections)e.turnsLeft--
+}
+// New player companions have no HP/duration tick; they expire at the turn boundary.
 export const mirror=G.mirror={selection,needs,reason,held,put,moveHand,enterHand,trim,summon,settle,
-  preview,begin,arm,hit,endRound,effectFace,done,hurt(){},finish(){}}
+  preview,begin,arm,hit,endRound,effectFace,clearFace,done,hurt(){},finish}

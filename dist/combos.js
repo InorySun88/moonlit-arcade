@@ -815,7 +815,7 @@ function hint(s,auto=false){
     // Shatter is a finisher; count the actual turn-long companions. Other
     // current mirror attacks use the same normal expected-hit ranking as cards
     // from other schools, not the retired opponent-decoy/copy heuristics.
-    else if(m.shatter)score=overheated(b)||b.clones?.length===3?440:8
+    else if(m.shatter)score=overheated(b)||b.clones?.length>=3?440:8
     else if(m.finish)score=nearLimit||b.strikes>=4&&(!b.swaps||b.localStrikes>=2)?420+(m.finish==='use'?7:0):9
     else if(m.power){
       const p=plan(s,d,i)

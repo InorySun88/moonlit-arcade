@@ -92,5 +92,145 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
     const uid=take(split),i=b.hand.indexOf(uid);assert.match(G.cardReason(s,i),/差5/)
     b.heat=25;use(uid);assert.deepEqual([b.bookRank,b.bookGauge,b.heat,b.heatUsed,b.heatCap,b.refined,b.clones.length],[1,25,0,0,200,1,2]);verifyPiles(s)
   }
+  checkMirrorReview({G,battle,disciplines,verifyPiles})
   console.log('镜华书站：八张牌，实体选区、共享气刃、80%逐击同步、五分身上限、回合清除及继续读档通过')
+}
+
+// Review #217: arrange physical cards from the real preset, then execute the
+// actual hint, auto-turn, return-to-hand, swap and save continuation pathways.
+export function checkMirrorReview({G,battle,disciplines,verifyPiles},only){
+  const [split,,shatter,,keep,reflect]=disciplines.mirror.cards
+  const M=G.mirror,A=G.arsenal
+  const ok=r=>assert(r?.ok,r?.reason)
+  function fixture(prepare){
+    const s=battle('mirror',7351,2,undefined,prepare),b=s.battle
+    b.draw.push(...b.hand.splice(0))
+    function seek(origin){
+      const id=b.hand.find(id=>G.katana.origin(s,id)===origin)||A.seek(s,d=>d.origin===origin)
+      assert(id,origin);assert(!G.definition(s,id).temporary,origin+' is physical')
+      return id
+    }
+    function play(id,choice){const index=b.hand.indexOf(id);assert(index>=0);ok(G.dispatch(s,{type:'play',index,choice}))}
+    return {s,b,seek,play}
+  }
+  if(!only||only==='hint')for(const n of [3,4,5]){
+    const {s,b,seek}=fixture()
+    b.heat=60
+    const uid=seek(shatter);seek(reflect);seek(split)
+    for(let i=0;i<n;i++)M.summon(s)
+    const before=JSON.stringify(s),human=G.combos.hint(s),auto=G.combos.hint(s,true)
+    assert.equal(JSON.stringify(s),before,'hint must not spend RNG or change piles')
+    assert.equal(b.hand[human],uid,n+' images: manual hint')
+    assert.equal(b.hand[auto],uid,n+' images: auto hint')
+    const mark=b.events.length
+    ok(G.autoTurn(s))
+    const first=b.events.slice(mark).find(e=>e.type==='card-start')
+    assert.equal(first?.instanceId,uid,n+' images: actual first auto card')
+    if(s.battle===b)verifyPiles(s)
+  }
+  if(!only||only==='trim'){
+    const {s,b,seek,play}=fixture()
+    b.heat=80
+    const uid=seek(keep),target=seek(split)
+    play(uid,[target]);assert.equal(b.mirrorFaces[uid],split)
+    // Put the actual returning card last, then overflow with one actual search.
+    while(b.hand.length<=A.ceiling(s))assert(A.seek(s,()=>true))
+    b.hand.push(...b.hand.splice(b.hand.indexOf(uid),1))
+    const hand=b.hand.slice(),draw=b.draw.slice(),rng=s.rng
+    M.trim(s)
+    assert.deepEqual(Array.from(b.hand),Array.from(hand.slice(0,-1)))
+    assert.deepEqual(Array.from(b.draw),[uid,...draw])
+    assert.equal(s.rng,rng,'trimming is not a shuffle')
+    assert(!b.mirrorFaces?.[uid],'trimmed physical 留影 must forget its borrowed face')
+    assert.equal(A.seek(s,d=>d.id===uid),uid)
+    assert.equal(M.effectFace(b,G.definition(s,uid)).move.mirror,'keep')
+    assert.equal(s.rng,rng);M.trim(s);verifyPiles(s)
+  }
+  if(!only||only==='swap'){
+    const {s,b,seek,play}=fixture(p=>{
+      const deck=p.loadouts.greatsword.slice(),i=deck.indexOf('link_weapon_hammer')
+      assert(i>=0);deck[i]='link_weapon_katana'
+      ok(G.dispatch(p,{type:'weaponDeck',family:'greatsword',cards:deck}))
+    })
+    b.heat=80
+    const uid=seek(keep),target=seek(split),link=seek('link_style_oath'),turn=b.turn
+    play(uid,[target]);assert.equal(b.mirrorFaces[uid],split)
+    const before=JSON.stringify(s)
+    assert(!A.swap(s,{link:{family:'katana'}},{}).ok)
+    assert.equal(JSON.stringify(s),before,'a rejected swap cannot clear the face')
+    play(link);assert.equal(b.arm,'greatsword')
+    assert(!b.mirrorFaces?.[uid],'leaving the weapon forgets the face')
+    play(seek('link_weapon_katana'))
+    assert.equal(b.arm,'katana');assert.equal(b.turn,turn)
+    assert(b.hand.includes(uid)||b.draw.includes(uid),'same physical 留影 returns with its pile')
+    assert.equal(M.effectFace(b,G.definition(s,uid)).move.mirror,'keep')
+    verifyPiles(s)
+  }
+  if(!only||only==='fill'){
+    const {s,b,seek,play}=fixture()
+    b.heat=80
+    const uid=seek(keep),target=seek(split)
+    play(uid,[target]);assert.equal(b.mirrorFaces[uid],split)
+    // Role-based opening fill exchanges a redundant support for an actual
+    // opener. Keep is the last redundant support in a full hand.
+    b.draw.push(...b.hand.filter(id=>id!==uid));b.hand=[uid]
+    for(const origin of [disciplines.mirror.cards[1],disciplines.mirror.cards[6],'link_style_oath',shatter])seek(origin)
+    b.hand.push(...b.hand.splice(b.hand.indexOf(uid),1))
+    assert.equal(b.hand.length,5)
+    A.fill(s,true)
+    assert(b.draw.includes(uid)&&!b.hand.includes(uid),'role refill exchanges physical 留影')
+    assert(!b.mirrorFaces?.[uid],'role refill must forget the borrowed face')
+    verifyPiles(s)
+  }
+  if(!only||only==='other-departures'){
+    const {s,b,seek,play}=fixture()
+    b.heat=80
+    const uid=seek(keep),target=seek(split)
+    play(uid,[target]);assert.equal(b.mirrorFaces[uid],split)
+    const control=G.migrate(JSON.parse(JSON.stringify(s)))
+    delete control.battle.mirrorFaces
+    G.effect(s,{op:'hand_to_deck'});G.effect(control,{op:'hand_to_deck'})
+    assert(!b.mirrorFaces?.[uid])
+    assert(b.draw.includes(uid)&&!b.hand.includes(uid))
+    assert.deepEqual(Array.from(b.draw),Array.from(control.battle.draw))
+    assert.equal(s.rng,control.rng,'returning a hand to the deck must preserve shuffle RNG')
+    // A saved inactive face from a pre-fix battle must not leak on reload.
+    const old=JSON.parse(JSON.stringify(s))
+    old.battle.mirrorFaces={[uid]:split}
+    const recovered=G.migrate(old)
+    assert(!recovered.battle.mirrorFaces?.[uid])
+    assert.deepEqual(Array.from(recovered.battle.draw),Array.from(b.draw))
+    assert.equal(recovered.rng,s.rng)
+    verifyPiles(recovered)
+  }
+  if(!only||only==='legacy'){
+    const f=fixture(),{s,b}=f
+    // Exact old reflection entity schema (old main 5ca69c9 mirror.reflect).
+    // Use a shortened remaining duration and an already-paid 120 HP loss.
+    const owner=b.enemies[0],image={instanceId:'reflection_legacy',instanceOrder:b.nextUnitOrder++,monsterId:owner.monsterId,reflectionOf:owner.instanceId,
+      name:'倒影·'+owner.name,kind:'reflection',level:owner.level,hp:owner.hp-120,maxhp:owner.hp,atk:0,def:owner.def,
+      speed:0,atb:0,actionCount:0,enemyBlock:0,states:[],thresholdDone:[],thresholdQueue:[],
+      turnsLeft:2,loss:120,imbalance:0,imbalanceResistance:1,stolen:true,deathResolved:false}
+    b.enemies.push(image)
+    delete b.mirrorBookVersion
+    b.heat=80
+    const uid=f.seek(keep),target=f.seek(reflect)
+    const restored=G.migrate(JSON.parse(JSON.stringify(s))),r=restored.battle
+    const saved=r.enemies.find(e=>e.instanceId===image.instanceId)
+    assert(saved);assert.equal(saved.turnsLeft,2)
+    const mark=r.events.length
+    ok(G.dispatch(restored,{type:'play',index:r.hand.indexOf(uid),choice:[target]}))
+    assert.equal(saved.turnsLeft,1,'one card ages old 倒影 exactly once')
+    assert(r.enemies.includes(saved))
+    const resumed=G.migrate(JSON.parse(JSON.stringify(restored))),q=resumed.battle
+    assert.equal(q.enemies.find(e=>e.instanceId===image.instanceId).turnsLeft,1)
+    ok(G.dispatch(resumed,{type:'play',index:q.hand.indexOf(uid)}))
+    assert(!q.enemies.some(e=>e.instanceId===image.instanceId),'old 倒影 expires')
+    assert.equal(q.events.slice(mark).filter(e=>e.type==='reflection-end'&&e.target===image.instanceId&&e.amount===18).length,1)
+    assert.equal(q.events.slice(mark).filter(e=>e.type==='damage'&&e.refund===image.instanceId).length,1)
+    assert(!q.allDefeated.some(e=>e.instanceId===image.instanceId))
+    assert(!q.resolvedDeaths.includes(image.instanceId),'old reflection is not a defeated monster')
+    verifyPiles(resumed)
+  }
+  console.log('镜华审核回归：'+(only||'3/4/5真实提示与自动出牌、离手清除、旧倒影计时与返伤')+' 通过')
 }

@@ -219,7 +219,9 @@ function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(
  else if(e.op==='shuffle_discard'){if(b.arm&&!b.summon){if(G.arsenal.recycle(s))trigger(s,'shuffle',{});}else{b.draw=I.shuffle(s,[...b.draw,...b.discard]);b.discard=[];trigger(s,'shuffle',{});}}
  else if(e.op==='hand_to_deck'){
   const keep=id=>G.mirror.held(b,id);
-  b.draw=I.shuffle(s,[...b.draw,...b.hand.filter(id=>!keep(id))]);b.hand=b.hand.filter(keep);
+  const returned=b.hand.filter(id=>!keep(id));
+  for(const id of returned)G.mirror.clearFace(b,id);
+  b.draw=I.shuffle(s,[...b.draw,...returned]);b.hand=b.hand.filter(keep);
  }
  else if(e.op==='exile'){const zone=b[e.zone||'hand'];const cards=zone.splice(e.index||0,amount);for(const id of cards)G.mirror.put(s,id,'excluded');trigger(s,'exile',{cards});}
  else if(e.op==='recover_excluded'){const at=b.excluded.findIndex(id=>!e.id||id===e.id);if(at>=0){const id=b.excluded.splice(at,1)[0];b.hand.push(id);(b.cardAcquisition??={})[id]='effect';}}

@@ -318,6 +318,11 @@ function migrate(s){
   // Old saves could bank shadows under other weapons. Never reset an active weapon on load.
   if(s.battle?.arm&&s.battle.sun!=null&&!hasShadowGauges(s.battle))clearShadowGauge(s.battle)
   G.forms.restore(s)
+  const faceBattle=s.battle
+  if(faceBattle?.mirrorFaces){
+    const hand=faceBattle.summon?.frozen?.hand||faceBattle.hand||[]
+    for(const id of Object.keys(faceBattle.mirrorFaces))if(!hand.includes(id))G.mirror.clearFace(faceBattle,id)
+  }
   migrateGreatsword(s.battle)
   migrateBlade(s.battle)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
@@ -523,8 +528,13 @@ function fill(s,opening=false,style){
           const d=G.definition(s,id)
           return !d.mantle&&!d.link?.water&&!b.dawnFees[id]&&!G.mirror.held(b,id)&&!G.combos.venting(b,d)&&!match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
         })
-        if(at>=0)b.draw.unshift(...b.hand.splice(at,1))
-        else if(b.hand.length>max||opening&&!b.swaps&&b.turn===1){b.draw.push(b.hand.pop());return}
+        if(at>=0){
+          const [id]=b.hand.splice(at,1)
+          G.mirror.clearFace(b,id);b.draw.unshift(id)
+        }else if(b.hand.length>max||opening&&!b.swaps&&b.turn===1){
+          const id=b.hand.pop()
+          G.mirror.clearFace(b,id);b.draw.push(id);return
+        }
       }
     }
   }
@@ -598,6 +608,9 @@ function swap(s,d,p){
   if(!options.length)return {ok:false,reason:'没有可换入的武器'}
   const from=b.arm,to=link.family||options[Math.floor(G.rng(s)*options.length)]
   if(link.reset){b.entered=[];b.resetUsed=true}
+  // A real switch parks the old hand; even a grandfathered retained
+  // physical card cannot carry a borrowed 留影 face across weapons.
+  delete b.mirrorFaces
   const carry=G.mirror.moveHand(b,from)
   if(b.freePractice){
     // The fixed practice hand stands in for one copy of each technique. Keep

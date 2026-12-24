@@ -105,7 +105,10 @@ try{
     for(const tab of await sheets.all()){
       await press(tab)
       assert.equal(await tab.getAttribute('aria-pressed'),'true')
-      seen.push(...await $('#rooms [data-room]:not(.remote)').evaluateAll(bs=>bs.map(b=>+b.dataset.room)))
+      // Only the rooms of this floor exist, in plan order for the Tab key.
+      const drawn=await $('#rooms [data-room]').evaluateAll(bs=>bs.map(b=>+b.dataset.room))
+      assert.deepEqual(drawn,drawn.toSorted((a,b)=>a-b))
+      seen.push(...drawn)
     }
     assert.deepEqual(seen.sort((a,b)=>a-b),Array.from({length:338},(_,n)=>n))
     await press($('#landmarks [aria-controls=survey]'))

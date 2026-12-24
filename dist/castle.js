@@ -808,6 +808,26 @@ export function buildCastle(scene,layout,kit,lights){
     }
   }
   const last=V(999,999,999),lastDirection=V(),direction=V()
+  // Turning never changes a distance. Until the eye is `reach` metres from
+  // the anchor, only these sectors and placements can come within range.
+  const reach=8,anchor=V(Infinity),near=[]
+  let survey=0
+  function gather(pos){
+    anchor.copy(pos);survey++;near.length=0
+    for(const cell of sectors)
+      if((cell.x-pos.x)**2+(cell.z-pos.z)**2<=(sqrt(cell.r2)+reach+.1)**2)near.push(cell)
+  }
+  // A sector's own list waits until the sector is first needed.
+  function within(cell){
+    if(cell.survey===survey)return cell.near
+    const list=cell.near??=[]
+    cell.survey=survey;list.length=0
+    for(const part of cell.parts){
+      const d2=(part.x-anchor.x)**2+(part.z-anchor.z)**2+.82*(part.y-anchor.y)**2
+      if(d2<=(sqrt(part.range2)+reach+.1)**2)list.push(part)
+    }
+    return list
+  }
   let lens=0,lastPlane=0,lastWet
   if(avenue){
     // Only the outer wall, avenue and chapel cutaways below read sector boxes
@@ -856,6 +876,7 @@ export function buildCastle(scene,layout,kit,lights){
       if(last.distanceToSquared(pos)<.845)return
     }
     last.copy(pos)
+    if(!(anchor.distanceToSquared(pos)<reach*reach))gather(pos)
     const room=!region&&layout.at(pos.x,pos.z,plane)?.zone
     const cellar=plane< -8&&room?.grotto
     const hiddenSky=room&&(room.grotto||room.inside&&pos.y<plane+8&&!openViews.has(room))
@@ -874,7 +895,7 @@ export function buildCastle(scene,layout,kit,lights){
       obj.count=0
       if(layout.chapel||layout.vintage)obj.layers.mask=layout.chapel||split?0:layers
     }
-    for(const cell of sectors){
+    for(const cell of near){
       if(avenue&&cell.arena!==!!stage.value)continue
       if(cell.city&&(hiddenSky||layout.vintage&&plane< -28||cistern))continue
       if(cistern&&cell.bounds.min.y>33&&(cell.bounds.max.x<101||cell.bounds.min.x>240||cell.bounds.max.z< -556||cell.bounds.min.z> -380))continue
@@ -897,7 +918,7 @@ export function buildCastle(scene,layout,kit,lights){
           if(!visible(plane))continue
         }
       }
-      for(const part of cell.parts){
+      for(const part of within(cell)){
         const d2=(part.x-pos.x)**2+(part.z-pos.z)**2+.82*(part.y-pos.y)**2
         if(d2>part.range2)continue
         const clip=part.clip,cy=clip?part.y+clip.dy:part.y,top=clip?part.y+clip.top:part.y

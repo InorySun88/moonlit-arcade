@@ -84,6 +84,30 @@ try{
       console.log(label,positions.goldText,'Deck → satchel; minimap → chart; overlap 0 px²')
     }finally{await ctx.close()}
   }
+  // Phones are held sideways: the next step must be readable there, in the player's
+  // language, and leave the map, the arrow, the buttons and the stick alone.
+  for(const [width,height] of [[667,375],[844,390]])for(const lang of ['en','zh-CN']){
+    const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,locale:lang}),page=await ctx.newPage()
+    try{
+      await page.goto('http://127.0.0.1:'+server.address().port+(lang==='en'?'/?lang=en':'/'))
+      await page.waitForSelector('body.ready',{timeout:45_000})
+      await page.locator('#play').click();await page.locator('#awakening .skip').click()
+      await page.waitForSelector('#wallGuide:not([hidden])',{timeout:20_000})
+      const label=`${width}×${height} ${lang}`,guide=page.locator('#journey .guide')
+      assert(await guide.isVisible(),label+' next step is hidden')
+      assert.match(await guide.textContent(),lang==='en'?/^Follow the golden line/:/^沿金线向北/)
+      const covered=await page.evaluate(line=>{
+        const guide=document.querySelector('#journey .guide');guide.textContent=line
+        const a=guide.getBoundingClientRect()
+        return [...document.querySelectorAll('#minimap,#wallGuide,#stick,#top button,#journey button,.fieldRisk,.fieldMenu>span,#talkFujino')].filter(el=>{
+          const b=el.getBoundingClientRect()
+          return el.checkVisibility()&&Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)
+        }).map(el=>el.id||el.className||el.dataset.act)
+      },lang==='en'?'Return along the carpet to the white-winged statue and choose Pray · Save.':'沿红毯返回白翼圣像，走近后选择「祈祷存档」。')
+      assert.deepEqual(covered,[],label+' longest line covers controls')
+      console.log(label,'next step visible, covers nothing')
+    }finally{await ctx.close()}
+  }
   // Load an ordinary campaign save near the encounter threshold, not a duel
   // debug mode. All decisive inputs below go to the production game page.
   const {execFileSync}=await import('node:child_process')

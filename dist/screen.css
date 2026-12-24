@@ -331,6 +331,10 @@ body:is([data-view=title],.quiet,.riding,.fighting,:has(dialog[open]),:has(#jour
   body{--radar-top:calc(max(4dvh,env(safe-area-inset-top)) + 3.6rem)}
   #wallGuide{top:var(--radar-top);right:calc(var(--edge) + var(--radar) + .75rem);max-width:28vw;min-height:36px}
 }
+/* Short landscape screens: the next step goes under the menu, above the stick. */
+@media(max-height:609px) and (orientation:landscape){
+  #journey .guide{display:block;top:calc(4vh + 8.4rem);max-width:min(40vw,21rem);font-size:.75rem;line-height:1.4;letter-spacing:.04em}
+}
 body[data-view=walk]:has(#journey .lookout) :is(header,footer,#quick,#touch){visibility:hidden}
 #journey .prompt.lookout{bottom:calc(1.7rem + env(safe-area-inset-bottom));opacity:.86}
 /* Keep the single interaction button clear of the boots and the touch controls. */

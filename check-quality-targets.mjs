@@ -2,7 +2,7 @@
 // Drive the real pipeline with that lifetime model; no WebGL context is needed for this check.
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
-import {lighting,pipeline} from './dist/light.js'
+import {lampsInView,lighting,pipeline} from './dist/light.js'
 
 const was=Object.getOwnPropertyDescriptor(globalThis,'devicePixelRatio')
 try{
@@ -52,6 +52,28 @@ try{
   const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
   for(const shown of [false,true,false]){prop.visible=shown;pipe.render(0,0,0,1,false)}
   assert.deepEqual(counts,[3,3,3],'the visible point light count changed between frames')
+  // The world shader loops over the listed lamps only. Every point on screen must still get each
+  // lamp within its sqrt(39) metre range, in the usual order and with its own colour flag.
+  const {U}=lighting(new T.Scene(),{}),view=new T.PerspectiveCamera(48,844/390,.035,180),p=new T.Vector3()
+  let hidden=0
+  for(let turn=0;turn<12;turn++){
+    view.position.set(turn,1.5,-turn);view.rotation.set(.3*Math.sin(turn),turn*Math.PI/6,0,'YXZ');view.updateMatrixWorld()
+    U.lamps.value.forEach((v,i)=>{
+      if(i===9)v.set(0,-80,0) // an empty slot
+      else v.set(turn+(3+i*1.7)*Math.cos(i*2.4),2+i%3,-turn+(3+i*1.7)*Math.sin(i*2.4))
+      U.tapers.value[i]=i%2
+    })
+    lampsInView(U,view)
+    const seen=U.lampsSeen.value.slice(0,U.lampCount.value)
+    const order=seen.map(l=>U.lamps.value.findIndex((v,i)=>v.x===l.x&&v.y===l.y&&v.z===l.z&&U.tapers.value[i]===l.w))
+    assert(order.every((n,i)=>n>=0&&(!i||n>order[i-1])),'a listed lamp moved, changed colour or lost its place')
+    hidden+=10-seen.length
+    for(let x=-1;x<=1;x+=.25)for(let y=-1;y<=1;y+=.25)for(const far of [.1,1,3,6,10,16,24]){
+      p.set(x,y,.5).unproject(view).sub(view.position).setLength(far).add(view.position)
+      U.lamps.value.forEach((v,i)=>{if(v.distanceToSquared(p)<=39)assert(order.includes(i),'a lamp that lights the screen was left out')})
+    }
+  }
+  assert(hidden>30,'lamps out of reach are still sent to every pixel')
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)
   else delete globalThis.devicePixelRatio

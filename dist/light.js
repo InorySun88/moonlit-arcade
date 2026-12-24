@@ -77,8 +77,9 @@ varying vec3 P,N,tint;
 varying vec2 UV;
 uniform sampler2D pattern,mirror,depthMap;
 uniform mat4 mirrorMatrix,lightMatrix;
-uniform vec3 moon,lamps[10],torchPos,torchDir,hero,haze;
-uniform float tapers[10];
+uniform vec3 moon,torchPos,torchDir,hero,haze;
+uniform vec4 lampsSeen[10];
+uniform int lampCount;
 uniform vec3 cutaway;
 uniform float district;
 uniform float time,torch,limit,wet,plane,shadowSize,indoors;
@@ -264,12 +265,12 @@ void main(){
   lit+=silver*(.13+1.23*shadow)*cosine;
   extra+=silver*shine(n,moon,v,gloss)*shadow*spec*1.5;
   extra+=fres*spec*vec3(.096,.154,.224);
-  for(int i=0;i<10;i++){
-    vec3 gap=lamps[i]-P;
+  for(int i=0;i<lampCount;i++){
+    vec3 gap=lampsSeen[i].xyz-P;
     float falloff=dot(gap,gap);
     if(falloff>39.)continue;
     vec3 l=normalize(gap);
-    vec3 flux=(district<0.&&tapers[i]<.5?vec3(.19,1.08,.89):vec3(1.,.365,.119))*(1.-smoothstep(6.,39.,falloff))*(2.39+.101*sin(time*8.34+lamps[i].z))/(.27+falloff);
+    vec3 flux=(district<0.&&lampsSeen[i].w<.5?vec3(.19,1.08,.89):vec3(1.,.365,.119))*(1.-smoothstep(6.,39.,falloff))*(2.39+.101*sin(time*8.34+lampsSeen[i].z))/(.27+falloff);
     lit+=flux*(.12+max(0.,dot(n,l)));
     extra+=spec*flux*shine(n,l,v,gloss)*1.49;
   }
@@ -357,6 +358,9 @@ export function lighting(scene,tex){
   U.cutaway={value:V()}
   U.indoors={value:0}
   U.tapers={value:new Float32Array(10)}
+  // What the shader reads: the entries of lamps and tapers kept by lampsInView.
+  U.lampsSeen={value:Array.from({length:10},()=>new T.Vector4())}
+  U.lampCount={value:0}
   const make=(flags,map)=>{
     if(map){map.wrapS=map.wrapT=T.RepeatWrapping;map.needsUpdate=true}
     const defines={}
@@ -612,6 +616,19 @@ export function atmosphere(scene,map,world,U,fieldAirMaterials={}){
   `)))
 }
 
+// A lamp lights nothing past sqrt(39) metres. List only the lamps that can reach what this camera
+// sees, in their usual order, so no pixel spends time on the others.
+const lampReach=new T.Sphere(V(),6.5),inView=new T.Frustum(),viewMatrix=new T.Matrix4()
+export function lampsInView(U,camera){
+  inView.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  let n=0
+  U.lamps.value.forEach((p,i)=>{
+    lampReach.center.copy(p)
+    if(inView.intersectsSphere(lampReach))U.lampsSeen.value[n++].set(p.x,p.y,p.z,U.tapers.value[i])
+  })
+  U.lampCount.value=n
+}
+
 // Render the mirrored scene only for the landing under the camera. The last pass
 // grades in linear space, with a depth-aware circle of confusion for portraits.
 export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
@@ -805,6 +822,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
       U.mirror.value=null
       U.pixels.value=mirror.height
       renderer.setRenderTarget(mirror)
+      lampsInView(U,reflected)
       renderer.render(scene,reflected)
       U.limit.value=-200
       U.mirror.value=mirror.texture
@@ -812,6 +830,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
     U.pixels.value=color.height
     renderer.shadowMap.needsUpdate=quality>0
     renderer.setRenderTarget(color)
+    lampsInView(U,camera)
     renderer.render(scene,camera)
     renderer.setRenderTarget(null)
     renderer.render(quad,eye)

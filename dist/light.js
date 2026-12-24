@@ -768,6 +768,8 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
     settings.clipPlanes.value.set(camera.near,camera.far)
     settings.focus.value=quality===0?0:focus
     settings.exposure.value=exposure
+    // Only portrait blur and the victory cut read scene depth. Skip its MSAA resolve otherwise.
+    color.resolveDepthBuffer=settings.focus.value>0||settings.rift.value.w<0
     camera.updateMatrixWorld()
     camera.getWorldDirection(direction)
     target.copy(camera.position).addScaledVector(direction,4)

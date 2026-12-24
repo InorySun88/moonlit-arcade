@@ -42,6 +42,8 @@ const json=async name=>{
   if(!res.ok)throw Error('Missing '+name)
   return res.json()
 }
+// Everything the title view samples. The other sheets start loading after it.
+const titleMaps=['night','vesper','wall','slate','carving','glass','banner','velvet']
 const params=new URLSearchParams(location.search)
 bindModelQuality($('quality'))
 const requested=params.get('demo')
@@ -84,12 +86,30 @@ async function boot(){
   const scene=new T.Scene()
   load.value=14
   const sharedPortrait=portraitMaps.filter(n=>!n.startsWith('study-')||n.endsWith('-bow'))
+  const lateMaps=[...worldMaps.filter(name=>name!=='wing'&&!titleMaps.includes(name)),...sharedPortrait]
   const [data,parts,tex,source,fieldModel]=await Promise.all([json('area'),json('sculta'),
-    loadTextures([...worldMaps.filter(name=>name!=='wing'),...sharedPortrait]),json('rules/world-map'),
+    loadTextures(titleMaps),json('rules/world-map'),
     demo?null:readYinling().catch(e=>{console.warn('银绫战斗模型读取失败，使用备用模型。',e);return null})])
   // Only the procedural fallback needs the old model's costume texture sheets.
   // Faces, pearl and bow are shared with other actors; keep those available.
   if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
+  // Materials keep these textures from the start; their images follow while the
+  // title is up. Every way out of the title waits for them (waitForArt, waitForPainter).
+  for(const file of lateMaps){
+    const map=tex[file.split('-').pop()]=new T.Texture()
+    map.colorSpace=T.SRGBColorSpace
+    map.anisotropy=4
+  }
+  let art=loadTextures(lateMaps).then(ready=>{
+    for(const [name,{image}] of Object.entries(ready)){
+      tex[name].image=image
+      tex[name].needsUpdate=true
+    }
+    art=null
+  })
+  // Tours, direct links and the procedural fallback draw them straight away.
+  if(demo||!fieldModel||params.has('map'))await art
+  else art.catch(e=>console.warn('标题之后的贴图读取失败。',e))
   // The title and scenery do not use this sheet. Keep one live texture for
   // guards, bosses and battles; a slow image must not block the combat UI.
   let wing
@@ -259,13 +279,13 @@ async function boot(){
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC})
-  let play,conversation
+  let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave')
   const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
-  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
+  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map)=>{
     mount(area)
@@ -390,8 +410,13 @@ async function boot(){
     setView('title')
     cover()
   }
+  function waitForArt(resume){
+    if(!art)return false
+    if(!regionLoading.active)regionLoading.wait(art,resume)
+    return true
+  }
   function enter(){
-    if(trip.blocked)return
+    if(trip.blocked||waitForArt(enter))return
     if(!trip.checkArrival(mount))return title()
     if(trip.replacing&&!window.confirm(txt(
       'Replace this mode’s unreadable save when you take the blade or skip the opening? Backups and older saves are kept.',
@@ -405,6 +430,7 @@ async function boot(){
   }
   function free(){
     if(view==='free')return title()
+    if(waitForArt(free))return
     trip.suspend()
     if(view==='title')heading=hero.root.rotation.y
     freeArea=map
@@ -805,7 +831,7 @@ async function boot(){
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
-  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||gunner.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
+  const blocksStep=(x,z,from,onPrayer)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||gunner.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from,onPrayer)
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -844,7 +870,13 @@ async function boot(){
       p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,map.crown?1100:avenue?775:64)
     }else{
       const a=player.clone()
-      map.walk(player,velocity.x*dt,velocity.z*dt,.29,blocksStep)
+      // The map probes both axes and may split one real input into many substeps.
+      // Only a rejected component the player is actively pushing qualifies (not coasting into a wall).
+      let prayerExit=false
+      if(!tour&&(v||h)&&trip.waitingPrayer){
+        const mark=(dx,dz)=>{if(dx*travel.x+dz*travel.z>0)prayerExit=true}
+        map.walk(player,velocity.x*dt,velocity.z*dt,.29,(x,z,p)=>blocksStep(x,z,p,mark))
+      }else map.walk(player,velocity.x*dt,velocity.z*dt,.29,blocksStep)
       const moved=Math.hypot(player.x-a.x,player.z-a.z)
       walkSpeed=dt?moved/dt:0
       intent=travel.length()
@@ -856,6 +888,7 @@ async function boot(){
       heading+=pivot
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
+      if(prayerExit)stopAtPrayerExit()
       return moved // includes braking after key/stick release; excludes blocked motion, rides and camera drift
     }
   }
@@ -894,8 +927,12 @@ async function boot(){
       let footDistance=0
       if(ride){
         const done=ride(elapsed,player,camera)
-        walkSpeed=0
-        if(done&&ride.volley){
+        if(!ride.turnback)walkSpeed=0
+        if(done&&ride.turnback){
+          const finish=ride.turnback
+          ride=null;body.classList.remove('riding')
+          finish()
+        }else if(done&&ride.volley){
           caption('ballistaCue','')
           ride=null;body.classList.remove('riding')
           yaw=0;heading=PI;pitch=-.068
@@ -998,7 +1035,7 @@ async function boot(){
     }
     nearby.color.setHex(0xffad63)
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
-    const onFoot=view==='walk'&&!ride&&!staged
+    const onFoot=view==='walk'&&(!ride||!!ride.turnback)&&!staged
     const tilt=onFoot?nod:view==='title'?.018:0
     const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
@@ -1105,14 +1142,17 @@ async function boot(){
       if(!settingsWatch)last=performance.now()
       if(phoneRotation.open){regionLoading.close();release()}
     })
-    function open(d){
+    function open(d,initialRegion){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
       release()
       body.classList.remove('quiet')
       $('restart').hidden=view==='title'
       $('manageSave').hidden=view!=='title'
       caption('resume',view==='title'?txt('Done','完成'):txt('Resume','继续'))
-      if(d===chart)return drawMap()
+      if(d===chart){
+        drawMap(initialRegion)
+        return true
+      }
       d.showModal()
       if(d===musicBox)music.refresh()
     }
@@ -1125,6 +1165,31 @@ async function boot(){
       if(map.at(player.x,player.z,player.y)!==target)yaw=Math.atan2(target.x-player.x,player.z-target.z)
       pitch=-.068;portrait=false;entrance=null
       play.fieldUI()
+    }
+    let stickPointer=null
+    stopAtPrayerExit=()=>{
+      if(!trip.waitingPrayer||ride||paused())return
+      trip.save(player,yaw)
+      // A finger held through this modal must not re-steer on its next pointermove.
+      const pad=$('stick')
+      if(stickPointer!==null&&pad.hasPointerCapture(stickPointer))pad.releasePointerCapture(stickPointer)
+      conversation.prayerReminder(()=>{
+        release();body.classList.add('riding')
+        ride=(elapsed)=>{
+          const dt=min(elapsed,.07)
+          if(!dt)return false
+          const x=player.x,z=player.z,metres=trip.prayerBackstep(player,dt,blocksStep)
+          if(metres<.00001)return true // done, or safely stopped by a physical obstacle
+          walkSpeed=intent=metres/dt
+          heading+=wrap(Math.atan2(player.x-x,player.z-z)-heading)*response(dt,16)
+          frameCamera(dt)
+          return false
+        }
+        ride.turnback=()=>{
+          release();guideToAltar();heading=PI-yaw
+          trip.save(player,yaw)
+        }
+      })
     }
     function endBarracks(scene){
       if(scene==='gate')trip.finishBarracks('gate')
@@ -1221,7 +1286,7 @@ async function boot(){
     const preview=()=>view==='free'||!!tour||view==='title'||direct.checked
     function waitForPainter(area,resume){
       if(regionLoading.active)return true
-      const read=readPainter(area.area.id)
+      const read=art||readPainter(area.area.id)
       if(!read)return false
       release()
       // A cancelled trip must allow choosing the same room again.
@@ -1492,10 +1557,10 @@ async function boot(){
       chart.close()
       hint(txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
     }
-    function drawMap(){
+    function drawMap(initialRegion){
       direct.disabled=view!=='walk'||!!tour
       direct.checked=direct.disabled||(adventurePreview??(!!map.area.id&&!map.chapel&&!map.vintage))
-      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin},()=>chart.showModal())
+      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin,initialRegion},()=>chart.showModal())
     }
     function switchLight(){
       light=!light
@@ -1649,19 +1714,19 @@ async function boot(){
       stick.x=x/m;stick.z=z/m
       pad.firstElementChild.style.transform='translate('+stick.x*32+'px,'+stick.z*32+'px)'
     }
-    pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);steer(e)}
+    pad.onpointerdown=e=>{if(ride||paused())return;pad.setPointerCapture(e.pointerId);stickPointer=e.pointerId;steer(e)}
     pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))steer(e)}
-    pad.onlostpointercapture=()=>{stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
+    pad.onlostpointercapture=()=>{stickPointer=null;stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
     localize()
     const params=new URLSearchParams(location.search),district=params.get('map')
     if(district){
-      open(chart)
-      const tab=[...$('regions').children].find(b=>b.firstChild.textContent===district)
-      tab?.click()
+      // Atlas numbers are public URL identifiers, not the internal region IDs.
+      const target=regions.find(r=>r.number===district)
+      if(!open(chart,target?.id))return
       // Use the same unsaved title tour as the room picker.
       const room=params.get('room')
-      if(tab&&/^\d+$/.test(room)){
-        const area=trip.area(+tab.dataset.region),zone=area.zones.get(+room)
+      if(target&&/^\d+$/.test(room)){
+        const area=trip.area(target.id),zone=area.zones.get(+room)
         if(zone)return jump(area,zone)
       }
       $('landmarks').querySelector('[aria-controls=survey]')?.click()

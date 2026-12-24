@@ -132,6 +132,33 @@ for(const t of [breach.edge.other,w.clock.trigger,w.sluice.trigger,throne])asser
   actor.volley({},()=>{},true)
   assert.equal(layer.children.filter(o=>o.name===blastName).length,1)
   actor.update(false,p,.05)
+  // Reuse this actor across OS preference changes, as happens after boot/Continue.
+  // Keeping Camera sway checked must never override a newly enabled OS reduction.
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  let reduced=false
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:query=>{
+    assert.equal(query,'(prefers-reduced-motion: reduce)')
+    return {get matches(){return reduced}}
+  }})
+  try{
+    for(const [reduce,sway,full] of [[false,true,true],[true,true,false],[true,false,false],[false,false,false],[false,true,true]]){
+      reduced=reduce
+      const hits=[],ride=actor.volley({finishBarracks:name=>{hits.push(name);return true}},()=>{},sway)
+      const burst=layer.getObjectByName(blastName),g=burst.geometry,kinds=[0,0,0,0]
+      for(let i=0;i<g.instanceCount;i++)kinds[g.attributes.life.getW(i)]++
+      assert.deepEqual(kinds,full?[20,10,1,26]:[20,0,0,0])
+      assert.equal(ride.motion,full)
+      let peak=0,done
+      do{done=ride(.03);peak=Math.max(peak,ride.blaze)}while(!done)
+      assert.deepEqual(hits,['breach'])
+      assert.equal(full?peak>.9:peak===0,true,'wrong light pulse for the current motion settings')
+      actor.update(false,p,.05)
+      assert(!layer.getObjectByName(blastName))
+    }
+  }finally{
+    if(previous)Object.defineProperty(globalThis,'matchMedia',previous)
+    else delete globalThis.matchMedia
+  }
   layer.clear()
 }
 assert(clear(breach.edge))

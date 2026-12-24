@@ -734,6 +734,22 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   const drawSun=()=>renderer.render(scene,sun)
   const lastLight=V(-1000,0,0)
   const direction=V(),target=V(),res=new T.Vector2()
+  // Lit programs are compiled for an exact point light count. Walking has two, and a guard, a chest
+  // or battle adds a third. Hold that slot with a black light so nothing relinks mid-play.
+  const spare=new T.PointLight(0,0)
+  let pointLights=0
+  const countLight=o=>{if(o.isPointLight&&o!==spare)pointLights++}
+  scene.add(spare)
+  // An enemy takes its materials with it, and three.js then deletes their programs. Hold one use of
+  // each enemy program, so the next fight or the same guard in the arena does not link them again.
+  const keptPrograms=new WeakSet()
+  let newestProgram
+  function keepEnemyPrograms(){
+    const programs=renderer.info?.programs
+    if(!programs||programs.at(-1)===newestProgram)return
+    newestProgram=programs.at(-1)
+    for(const p of programs)if(!keptPrograms.has(p)&&p.cacheKey.includes('-wraith')){keptPrograms.add(p);p.usedTimes++}
+  }
   let quality=1
   function resize(q=quality){
     quality=q
@@ -762,6 +778,8 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
       renderer.render(quad,eye)
       return
     }
+    pointLights=0;scene.traverseVisible(countLight)
+    spare.visible=pointLights<3
     scene.updateMatrixWorld()
     U.time.value=t;U.plane.value=plane
     U.wet.value=reflections&&quality!==0?1:0
@@ -805,6 +823,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
     renderer.shadowMap.needsUpdate=quality>0
     renderer.setRenderTarget(color)
     renderer.render(scene,camera)
+    keepEnemyPrograms()
     renderer.setRenderTarget(null)
     renderer.render(quad,eye)
   }

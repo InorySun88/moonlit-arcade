@@ -1,7 +1,8 @@
 // Run with: node check-outer-fitting-proxy.mjs
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
-import {wallFittings} from './dist/outer-fittings.js'
+import {PI,random} from './dist/geometry.js'
+import {wallFittings,bake} from './dist/outer-fittings.js'
 
 // The stool fitting contains two sets of six drum parts and a torus. Supplying
 // our own drum proxy makes the existing strict LOD boundaries reproducible.
@@ -65,5 +66,68 @@ check(480,800,0,true)        // an existing empty index contributes zero, not 80
   assert.equal(populated,0,'do not build discard-only default primitives for a joined far fitting')
 }
 
+// The outside wall may reuse a part only when the far recipe asks for the
+// same unmodified source. Low arrays must remain separate and custom clones
+// must still run: not all class instances with identical profiles are equal.
+{
+  function pew(reuse,custom=false){
+    const cube=new T.BoxGeometry(),drum=geometry(24,4800),low=geometry(24,48)
+    const kit={volute:new T.BoxGeometry(),star:new T.OctahedronGeometry(1)}
+    const proxies=new Map([[drum,low]]),m={enamel:{},glow:{}}
+    const copy=T.BufferGeometry.prototype.copy
+    let copies=0,overrides=0,model
+    if(custom)cube.clone=function(){overrides++;return new T.BoxGeometry().copy(this).translate(.125,0,0)}
+    T.BufferGeometry.prototype.copy=function(g){if(g===cube)copies++;return copy.call(this,g)}
+    try{model=wallFittings({m,kit,cube,drum,proxies},reuse)('pew')}
+    finally{T.BufferGeometry.prototype.copy=copy}
+    const high=model.meshes.find(o=>o.mat===m.enamel).g,far=proxies.get(high)
+    assert(far&&far!==high)
+    assert.notStrictEqual(far.attributes.normal.array.buffer,high.attributes.normal.array.buffer)
+    const data=g=>Object.fromEntries(Object.entries({index:g.index,...g.attributes}).map(([k,v])=>[k,new Uint8Array(v.array.buffer,v.array.byteOffset,v.array.byteLength)]))
+    return {copies,overrides,data:[data(high),data(far),model.size]}
+  }
+  const plain=pew(false),reuse=pew(true)
+  assert.deepEqual(reuse.data,plain.data)
+  assert(reuse.copies>0&&plain.copies===2*reuse.copies,'copy the shared-source pew carvings only for their near model')
+  const special=pew(false,true),kept=pew(true,true)
+  assert(kept.overrides>0);assert.equal(kept.overrides,special.overrides)
+  assert.deepEqual(kept.data,special.data)
+  assert.notDeepEqual(kept.data[1],reuse.data[1],'the custom far geometry is observable')
+}
 
-console.log('Outer fitting LOD: size/ratio boundaries, mixed indices, clone counts and cache identity passed.')
+
+// Baking a part in one pass must store the very same bits as Three's own chain.
+{
+  const bits=a=>new Uint32Array(a.array.buffer,a.array.byteOffset,a.array.length)
+  function same(g,[x,y,z,w,h,d,rx,ry,rz]){
+    const expected=g.clone().scale(w,h,d).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))).translate(x,y,z)
+    const actual=g.clone()
+    bake(actual,x,y,z,w,h,d,rx,ry,rz)
+    for(const name of Object.keys(g.attributes)){
+      const a=bits(actual.attributes[name]),b=bits(expected.attributes[name])
+      // Raw bits, because assert.equal and === take 0 and -0 for the same value.
+      for(let i=0;i<b.length;i++)if(a[i]!==b[i])
+        assert.fail(`${g.type} ${name}[${i}] 0x${a[i].toString(16)} != 0x${b[i].toString(16)} for ${[x,y,z,w,h,d,rx,ry,rz]}`)
+    }
+    actual.computeBoundingBox();expected.computeBoundingBox()
+    assert.deepEqual(actual.boundingBox,expected.boundingBox)
+    return actual
+  }
+  // Without the identity step of translate(), normal[100] is -0 instead of 0.
+  const link=same(new T.TorusGeometry(1,.148,4,10),[1,2,0,.1,1.5,1.1,0,0,-2])
+  assert(Object.is(link.attributes.normal.array[100],0))
+  const shapes=[new T.TorusGeometry(1,.148,4,10),new T.OctahedronGeometry(1),new T.CylinderGeometry(.76,1,1,9),
+    new T.BoxGeometry(),new T.SphereGeometry(1,7,5)]
+  const tangents=new T.BoxGeometry()
+  tangents.setAttribute('tangent',new T.Float32BufferAttribute(Array.from({length:96},(_,i)=>[1,0,-0,1][i%4]),4))
+  shapes.push(tangents)
+  for(const g of shapes)g.computeBoundingBox()
+  const next=random(220),pick=list=>list[Math.floor(next()*list.length)]
+  // Round values hit exact zeros; free ones cover ordinary rounding.
+  const offset=()=>next()<.5?pick([0,-0,1,-1,2,.5]):next()*8-4
+  const size=()=>next()<.5?pick([0,-1,1,.1,1.1,1.5]):next()*4-2
+  const angle=()=>next()<.5?pick([0,-0,PI,-PI,PI/2,-PI/2,PI/4,-2]):(next()-.5)*2*PI
+  for(let i=0;i<1200;i++)same(shapes[i%shapes.length],[offset(),offset(),offset(),size(),size(),size(),angle(),angle(),angle()])
+}
+
+console.log('Outer fitting LOD: size/ratio boundaries, mixed indices, clone counts, cache identity and exact baking passed.')

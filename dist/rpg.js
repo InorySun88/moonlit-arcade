@@ -1,5 +1,5 @@
 import {saveSlot,hasLegacySave} from './save-slots.js'
-import {openingEnemy,briefing} from './first-battle.js'
+import {openingEnemy,startLesson,nextLesson,lessonAllows,lessonAfterCard} from './first-battle.js'
 import {altarPages,altarPageIndex,prayerPage} from './altar-story.js'
 import {fujinoCard} from './fujino-assist.js'
 export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
@@ -24,36 +24,49 @@ const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算'
 const storyVersion=12,wallRevision=4,cellarRevision=4
 // The room grid is rebuilt by exploration.record. Persist the rolls, including
 // empty cells, so revisiting a quiet spot can never turn it into a chest.
+const packed=new WeakMap()
+function packRoom(room){
+  const {cells,cellOrder,geometrySignature,visited,events,...record}=room
+  // Integer cell keys enumerate in order. Save consecutive quiet rolls as
+  // inclusive ranges, leaving gaps for unvisited cells and authored events.
+  const ranges=[]
+  for(const n in events){
+    const e=events[n]
+    if(visited[n]===true&&e.kind==='quiet'&&e.status==='done'&&Object.keys(e).length===3&&e.position===+n){
+      if(ranges.at(-1)===+n-1)ranges[ranges.length-1]=+n
+      else ranges.push(+n,+n)
+      // A checkpoint deep-copies the last roll, so compare by value too.
+      if(record.last===e||record.last?.position===+n&&JSON.stringify(record.last)===JSON.stringify(e))record.last=+n
+    }else (record.events??={})[n]=e
+  }
+  if(ranges.length)record.quietRanges=ranges
+  for(const n in visited)if(!events[n]||record.events?.[n])(record.visited??={})[n]=visited[n]
+  const {columns,rows,total,rules,cellVersion,spawnPlacementVersion,spawnPlacementCell,shaped,endCell,...progress}=record
+  const pattern={columns,rows,total,rules,cellVersion,spawnPlacementVersion,spawnPlacementCell,shaped,endCell}
+  return {visit:room.worldVisit,progress,text:JSON.stringify(progress),pattern,signature:JSON.stringify(pattern)}
+}
 function saveProgress(state,live,patterns=[],lookup=new Map()){
   const log=state?.roomExploration
   if(!log)return state
-  const rooms={}
+  const rooms={},saved=new Map(),here=state.zone+':'+state.node
   // Share room templates and unchanged checkpoint records on disk only.
   for(const key in log.rooms){
-    const {cells,cellOrder,geometrySignature,visited,events,...record}=log.rooms[key]
-    // Integer cell keys enumerate in order. Save consecutive quiet rolls as
-    // inclusive ranges, leaving gaps for unvisited cells and authored events.
-    const ranges=[]
-    for(const n in events){
-      const e=events[n]
-      if(visited[n]===true&&e.kind==='quiet'&&e.status==='done'&&Object.keys(e).length===3&&e.position===+n){
-        if(ranges.at(-1)===+n-1)ranges[ranges.length-1]=+n
-        else ranges.push(+n,+n)
-        // A checkpoint deep-copies the last roll, so compare by value too.
-        if(record.last===e||record.last?.position===+n&&JSON.stringify(record.last)===JSON.stringify(e))record.last=+n
-      }else (record.events??={})[n]=e
+    // Only the occupied room changes, and every entry advances its visit
+    // number. Reuse the others instead of packing the whole castle again.
+    const room=log.rooms[key]
+    let pack=key===here?null:packed.get(room)
+    if(!pack||pack.visit!==room.worldVisit){
+      pack=packRoom(room)
+      if(key!==here)packed.set(room,pack)
     }
-    if(ranges.length)record.quietRanges=ranges
-    for(const n in visited)if(!events[n]||record.events?.[n])(record.visited??={})[n]=visited[n]
-    const {columns,rows,total,rules,cellVersion,spawnPlacementVersion,spawnPlacementCell,shaped,endCell,...progress}=record
-    const pattern={columns,rows,total,rules,cellVersion,spawnPlacementVersion,spawnPlacementCell,shaped,endCell}
-    const signature=JSON.stringify(pattern)
+    const {progress,text,pattern,signature}=pack
     if(!lookup.has(signature))lookup.set(signature,patterns.push(pattern)-1)
-    const value={...progress,pattern:lookup.get(signature)}
-    rooms[key]=live?.[key]&&JSON.stringify(value)===JSON.stringify(live[key])?0:value
+    const id=lookup.get(signature),same=live?.get(key)
+    saved.set(key,{text,id})
+    rooms[key]=same&&same.text===text&&same.id===id?0:{...progress,pattern:id}
   }
   if(live)return {...state,roomExploration:{...log,cellarRevision,rooms}}
-  return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,rooms,patterns,lookup)}
+  return {...state,roomExploration:{...log,cellarRevision,rooms,patterns},checkpoint:saveProgress(state.checkpoint,saved,patterns,lookup)}
 }
 export const actual=c=>c.origin||c.id
 export const equipment=(s,key)=>s.items.find(g=>g.uid===s.equipment[key])
@@ -411,6 +424,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       awakening=false
       incompatible=false
     }
+    // Resume an old pre-card briefing without redealing or enrolling a free turn.
+    if(s.openingLesson?.phase==='briefing'&&s.battle?.worldEventId===openingEnemy)s.openingLesson=startLesson()
     ready=true
     location=armed=null;alertAt=null;closing=false
     save()
@@ -448,13 +463,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(s.openingLesson?.phase!=='farewell'||receipt?.outcome!=='win')return
     forgetLesson();save()
   }
-  function lessonPage(page){
-    if(s.openingLesson?.phase!=='briefing'||s.battle?.worldEventId!==openingEnemy)return
-    if(!Number.isInteger(page)||Math.abs(page-s.openingLesson.page)!==1)return
-    if(page===briefing.length)s.openingLesson={phase:'player'}
-    else if(page>=0&&page<briefing.length)s.openingLesson.page=page
-    else return
-    save()
+  function lessonAdvance(step,skip=false){
+    if(!nextLesson(G,s,step,skip))return false
+    save();return true
   }
   function clearedBoss(tile,id=map.area.id){
     const z=tile.zone
@@ -521,12 +532,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(alertAt===null){alertAt=t;return {alert:true}}
     return fight('enemy',player,cameraYaw)
   }
-  function guardBoundary(x,z,from){
+  function guardBoundary(x,z,from,onPrayerExit){
     // Only the player's walking resolver calls this. Stop at the last legal
     // point IN this post for one frame, never launch in the next room/deck.
     if(waitingPrayer()&&map===entry){
       const to=map.at(x,z,from.y)
-      if(to&&to.id!==0&&to.id!==1)return true // return along the carpet before heading into town
+      if(to&&to.id!==0&&to.id!==1){
+        onPrayerExit?.(x-from.x,z-from.z) // report the rejected axis, never open a scene inside a collision probe
+        return true
+      }
     }
     if(!armed||armed!==location)return false
     if(armed===lessonPost()){
@@ -540,6 +554,18 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       !inGuardZone(map,armed,from,guardPose(armed)))return false
     closing=true
     return true
+  }
+  // Walk back from the doorway to the centre of the last legal carpet tile.
+  // Use the ordinary resolver (including physical obstacles), never place or heal the player.
+  function prayerBackstep(pos,dt,blocked=guardBoundary){
+    if(!ready||!waitingPrayer()||map!==entry||!(dt>0))return 0
+    const tile=map.at(pos.x,pos.z,pos.y)
+    if(tile?.id!==1&&tile?.id!==0)return 0
+    const x=pos.x,z=pos.z,dx=tile.x-x,dz=tile.z-z,d=Math.hypot(dx,dz)
+    if(d<.02)return 0
+    const step=Math.min(d,2.8*Math.min(dt,.07))/d
+    map.walk(pos,dx*step,dz*step,.29,blocked)
+    return Math.hypot(pos.x-x,pos.z-z)
   }
   function wakePost(r,p){
     if(!physical(r,p))return false
@@ -577,7 +603,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const result=G.startBattle(s,ctx)
     if(result.ok){
       if(p?.worldEventId===openingEnemy&&location===lessonPost()&&s.battle)
-        s.openingLesson={phase:'briefing',page:0}
+        s.openingLesson=startLesson()
       armed=null;receipt=null
       if(initiative&&s.battle){
         G.fieldOpening(s,initiative)
@@ -1131,7 +1157,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(!ready||blocked)return {ok:false,reason:'请先进入游戏'}
     const b=s.battle,n=b?.events?.length||0,prev=before()
     const lesson=b?.worldEventId===openingEnemy&&s.openingLesson
-    if(lesson&&lesson.phase!=='player')return {ok:false,reason:'请先听完藤乃的指引。'}
+    if(lesson&&(lesson.phase==='guide'?!lessonAllows(s,a):lesson.phase!=='player'))
+      return {ok:false,reason:'请按当前战斗指引操作，或选择跳过教学。'}
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     // Rules restore the character. Keep the 3D position and door state in
@@ -1151,8 +1178,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         else if(i!==b.enemyIndex)G.selectEnemy(s,i)
       }
     }
-    if(lesson&&lesson.phase==='player'&&s.battle===b&&b.turn===2)
-      s.openingLesson={phase:'assist',step:0}
+    if(lesson&&s.battle===b){
+      if(b.turn===2&&['player','guide'].includes(lesson.phase))s.openingLesson={phase:'assist',step:0}
+      else if(a.type==='play'&&b.turn===1)lessonAfterCard(G,s,lesson)
+    }
     if(b&&!s.battle){
       if(lesson){
         if(s.gameOver)delete s.openingLesson // normal defeat restores the handover checkpoint
@@ -1178,8 +1207,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
-    get lessonPost(){return lessonPost()},skipOpeningLesson,lessonPage,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
+    get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
-    get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
+    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
 }

@@ -12,6 +12,7 @@ import {fileURLToPath} from 'node:url'
 // route back to the post. No teleport or injected campaign flag is needed.
 async function checkPostPortraits(browser,url,{mode,key,atPost}){
   const {fieldPostMeeting,returnToPost}=await import('./dist/field-post-story.js')
+  const {storyPortrait}=await import('./dist/story-portraits.js')
   const ctx=await browser.newContext({viewport:{width:1024,height:460},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
   try{
     const p=await ctx.newPage(),errors=[]
@@ -27,7 +28,7 @@ async function checkPostPortraits(browser,url,{mode,key,atPost}){
       assert.equal(await story.locator('.storyText p').textContent(),zh)
       assert.equal(await story.evaluate(e=>e.hasAttribute('data-post-scan')),cue==='appraise')
       await art.waitFor({state:'visible'});const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
-      assert(src.endsWith('/'+({juzo:'juzo',fujino:'guide',yinling:'yinling'}[voice])+'.webp'))
+      assert(src.endsWith('/'+storyPortrait(voice,zh)+'.webp'))
     }
     for(let i=0;i<fieldPostMeeting.length;i++){
       await check(i)
@@ -38,7 +39,7 @@ async function checkPostPortraits(browser,url,{mode,key,atPost}){
       assert.equal(await story.getAttribute('data-speaker'),voice)
       assert.equal(await story.locator('.storyText p').textContent(),zh)
       const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
-      assert(src.endsWith('/'+({juzo:'juzo',fujino:'guide',yinling:'yinling'}[voice])+'.webp'))
+      assert(src.endsWith('/'+storyPortrait(voice,zh)+'.webp'))
       await story.locator('.advance').click()
     }
     assert.equal(await story.count(),0,'the ballista follows the last spoken line')
@@ -102,7 +103,7 @@ async function checkGateScene(browser,url,{mode,key,atGate}){
       if(await story.evaluate(e=>e.hasAttribute('data-gate-sigh')))cues.push(who)
       if(who==='akari'){
         await guest.waitFor({state:'visible'})
-        assert(await guest.evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/akari.webp')&&e.naturalWidth>=400}))
+        assert(await guest.evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/akari-laugh.webp')&&e.naturalWidth>=400}))
         assert.equal(await story.locator('.who strong').textContent(),'朱里')
         await story.locator('.prev').click();assert(!await guest.isVisible());await story.locator('.advance').click();assert(await guest.isVisible())
       }

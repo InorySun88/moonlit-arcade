@@ -417,3 +417,4 @@ for(const mode of ['all-cards','challenge'])for(const cut of [false,true]){
   assert(pairs.has('mob_1_1+mob_1_9'),'Crown Banner Walk keeps its authored normal pair')
 }
 console.log('Roaming restores regional solo/pair rosters; Chapel 50 contact, neutral opening, cable roster and reload passed for both modes.')
+await import('./check-save-pack.mjs')

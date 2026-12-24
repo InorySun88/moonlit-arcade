@@ -15,8 +15,20 @@ try{
     }
     page.setDefaultTimeout(90000)
     page.on('pageerror',error=>console.error(error))
+    // A direct district link should never discard a complete map before the user acts.
+    await page.addInitScript(()=>{
+      let discarded=0
+      const count=records=>{
+        for(const r of records)if(r.target.id==='rooms')
+          for(const n of r.removedNodes)if(n.matches?.('button[data-room]'))discarded++
+      }
+      const observer=new MutationObserver(count)
+      observer.observe(document,{subtree:true,childList:true})
+      window.finishMapEntryCheck=()=>{count(observer.takeRecords());observer.disconnect();return discarded}
+    })
     await page.goto(new URL('?map=05',process.argv[2]).href)
     await $('#survey button').waitFor()
+    assert.equal(await page.evaluate(()=>window.finishMapEntryCheck()),0,'direct map link discarded rooms')
     const floor=$('#floors').getByText('B18',{exact:true})
     const located=async()=>{
       assert(await $('#chart[open]').isVisible())
@@ -93,7 +105,10 @@ try{
     for(const tab of await sheets.all()){
       await press(tab)
       assert.equal(await tab.getAttribute('aria-pressed'),'true')
-      seen.push(...await $('#rooms [data-room]:not(.remote)').evaluateAll(bs=>bs.map(b=>+b.dataset.room)))
+      // Only the rooms of this floor exist, in plan order for the Tab key.
+      const drawn=await $('#rooms [data-room]').evaluateAll(bs=>bs.map(b=>+b.dataset.room))
+      assert.deepEqual(drawn,drawn.toSorted((a,b)=>a-b))
+      seen.push(...drawn)
     }
     assert.deepEqual(seen.sort((a,b)=>a-b),Array.from({length:338},(_,n)=>n))
     await press($('#landmarks [aria-controls=survey]'))

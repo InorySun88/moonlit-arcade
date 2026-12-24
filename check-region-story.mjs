@@ -5,6 +5,7 @@ import {loadTestRules} from './load-test-rules.mjs'
 const read=file=>fs.readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
 await import('./dist/rpg.js')
+const {regions}=await import('./dist/regions.js')
 const G=globalThis.SoulGame,W=G.world,raw=JSON.parse(read('rules/world-map.json'))
 const zones=W.apply(raw),room=(z,n)=>zones[z].nodes[n],copy=v=>JSON.parse(JSON.stringify(v))
 const scenes={1:[48,56],2:[49,52],3:[41],4:[44,48],5:[58,64,69],6:[46,52,57],7:[48,54,57],8:[48,52,59,63]}
@@ -12,6 +13,12 @@ const prior=/乌鸦|烏鴉|黑羽渡|story_raven_|raven-v1\.png|鸣之力/
 for(const z of raw.zones)for(const r of z.rooms)for(const e of r.events)if(e.type==='dialogue')
  assert.doesNotMatch(JSON.stringify(e),prior,e.id)
 assert.equal(room(0,0).events.length,0)
+// Room sizes are compiled ahead of the floors, so they must count the same tiles.
+const {districts}=await import('./dist/districts.js'),{cellarFloor}=await import('./dist/cellar-floor.js')
+for(const [id,{sizes}] of districts){
+ const rooms=[...cellarFloor({...regions[id],floors:[]}).zones.values()]
+ assert.deepEqual(rooms.map(z=>sizes[z.id]),rooms.map(z=>z.cells.length),'room sizes in district '+id)
+}
 const early=room(0,1).events,guard='encounter_early_flow_guard'
 assert.equal(early.length,1);assert.equal(early[0].id,guard)
 assert(!early[0].condition&&!early[0].onVictory);assert.equal(early[0].monsters[0].id,'mob_0_0')

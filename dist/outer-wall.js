@@ -118,7 +118,7 @@ const decor={
 
 function stonework(parts){
   const {layout,put,box,kit:k,m,cube,arch,plane,lanterns}=parts
-  const fitting=wallFittings(parts),used=new Map()
+  const fitting=wallFittings(parts,true),used=new Map()
   const spandrel=new T.Shape().moveTo(-3.81,0).lineTo(-2.28,0)
     .quadraticCurveTo(-2.28,1.56,0,2.66).quadraticCurveTo(2.28,1.56,2.28,0)
     .lineTo(3.81,0).lineTo(3.81,2.86).lineTo(-3.81,2.86).closePath()

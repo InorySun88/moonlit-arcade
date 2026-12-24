@@ -124,6 +124,20 @@ else{
     assert.deepEqual(Object.keys(book),['catalog','first','loot','receipt','cache','boss'])
     Object.assign(expected,book)
   }
+  // Oath/Zenith definitions and legal sword choices change this exact seeded
+  // fight, its rewards, and the ensuing lord intent, not the 52 formations.
+  if(catalog.cards.arts_oath_9?.move?.sword==='king'&&slot==='eclipse.moonlit.rpg.v6'){
+    const sword=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-greatsword-book-v6.json',import.meta.url),'utf8'))
+    assert.deepEqual(Object.keys(sword),['catalog','first','loot','receipt','cache','boss'])
+    Object.assign(expected,sword)
+  }
+  // The five weapons outside the katana, greatsword and dual blades gained printed
+  // rules. Only the catalogue and the first fight's frozen card faces may change.
+  if(G.arts?.books.hammer){
+    const arts=JSON.parse(fs.readFileSync(new URL('./design/qa/weapon-arts-cards.json',import.meta.url),'utf8'))
+    assert.deepEqual(Object.keys(arts),['catalog','first'])
+    Object.assign(expected,arts)
+  }
   assert.deepEqual(snapshots,expected)
   console.log('All Cards: five save snapshots, catalog, library, 52 encounters and first lord verified.')
 }

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
 import {lighting,pipeline} from './dist/light.js'
+import {createFoe} from './dist/foes.js'
 
 const was=Object.getOwnPropertyDescriptor(globalThis,'devicePixelRatio')
 try{
@@ -40,6 +41,31 @@ try{
       assert.equal(color.resolveDepthBuffer,resolved)
     }
   }
+  // Lit programs are rebuilt when the number of visible point lights changes, so a guard,
+  // a chest or battle must take the spare slot instead of adding one.
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),prop=new T.Group(),counts=[]
+  prop.add(new T.PointLight());prop.visible=false
+  scene.add(new T.PointLight(),new T.PointLight(),prop)
+  const count=()=>{let n=0;scene.traverseVisible(o=>{if(o.isPointLight)n++});return n}
+  const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>true},shadowMap:{},
+    setPixelRatio(){},setSize(){},getDrawingBufferSize:v=>v.set(320,180),setRenderTarget(){},
+    render(s,c){if(s===scene&&c===camera)counts.push(count())}}
+  const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
+  for(const shown of [false,true,false]){prop.visible=shown;pipe.render(0,0,0,1,false)}
+  assert.deepEqual(counts,[3,3,3],'the visible point light count changed between frames')
+  // three.js deletes a program with its last material. Each enemy program gets one extra use, once,
+  // so releasing the enemy keeps it linked; every other program keeps its normal lifetime.
+  const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),foe=createFoe('court_moth',tex),keys=new Set()
+  foe.root.traverse(o=>{if(o.isMesh)keys.add(o.material.customProgramCacheKey())})
+  foe.release()
+  const programs=[...keys].map(key=>({cacheKey:'standard,'+key+',3',usedTimes:1})),world={cacheKey:'standard,3',usedTimes:1}
+  renderer.info={programs:[world,...programs]}
+  pipe.render(0,0,0,1,false)
+  const late={cacheKey:'standard,late-wraith,3',usedTimes:1}
+  renderer.info.programs.push(late)
+  for(let i=0;i<3;i++)pipe.render(0,0,0,1,false)
+  assert(programs.length>1&&[...programs,late].every(p=>p.usedTimes===2),'an enemy program is deleted with the enemy')
+  assert.equal(world.usedTimes,1,'a program that is not an enemy’s was kept')
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)
   else delete globalThis.devicePixelRatio

@@ -68,7 +68,9 @@ export function juzo(layer,wall){
     cam.lookAt(post.x-1.29+1.32*wide,1.24+.05*wide,post.z-.89-wide*1.13)
     cam.updateMatrixWorld()
   }
-  function volley(trip,effect,motion){
+  function volley(trip,effect,sway){
+    // The system preference can change while the game is open. Snapshot it for this shot.
+    const motion=sway&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const offscreen=!stand.visible,release=offscreen?3.94:4.235,impact=4.32
     function shot(dt){
       const prev=shot.t

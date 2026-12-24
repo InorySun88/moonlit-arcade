@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
-import {characterModel,cardClip,gaitClip} from './character-model.js'
+import {characterModel} from './character-model.js'
+import {cardMotion,motions} from './card-motions.js'
 
 // Guests without a historical game-body use the existing player's movement, weapon, camera
 // and card engine. The imported skin supplies only the third-person performance.
@@ -10,20 +11,21 @@ export const newGuests={
 }
 export function castGuest(hero,id){
   const meta=newGuests[id],holder=new T.Group()
-  let live=false,unclaimed=true
+  let live=false,unclaimed=true,stride
   const skin=characterModel(id,holder,on=>{if(live)hero.rig.visible=!on})
   const actor={...meta,freeOnly:true,portrait:'./art/card_weapon_'+meta.family+'.webp',
     show(){unclaimed=false;live=true;hero.root.add(holder);skin.visible(true);hero.rig.visible=!skin.scene;skin.start()},
-    hide(){live=false;skin.stop();holder.removeFromParent();hero.rig.visible=true},
-    walk(t,dt,speed){skin.visible(true);skin.sample(gaitClip(speed),t)},
+    hide(){live=false;skin.stop();stride.stop();holder.removeFromParent();hero.rig.visible=true},
+    walk(t,dt,speed){skin.visible(true);stride.walk(t,dt,speed)},
     drawCast(t,p){
       skin.visible(!p.eyeView)
       const c=p.castAction
-      skin.sample(c?cardClip(c.id,c.move,id):'Idle',t,c?.progress??null)
+      skin.play(t,c?cardMotion(id,c,skin.has):null,motions[id].grip)
     }}
   // Before show(), the picker alone owns this off-scene preview. On cancel,
   // unsubscribe immediately; characterModel also disposes a late GLTF parse.
-  const ready=skin.start().then(ok=>{
+  const ready=Promise.all([skin.start(),import('./locomotion.js')]).then(([ok,{dress,gaits}])=>{
+    stride=dress(skin,hero,gaits[id])
     if(!ok){if(unclaimed)skin.stop();throw Error('Guest model unavailable: '+id)}
     return {id,avatar:hero,actor}
   })

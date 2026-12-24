@@ -1,7 +1,7 @@
 // Run with: node check-outer-fitting-proxy.mjs
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
-import {wallFittings} from './dist/outer-fittings.js'
+import {wallFittings,bake} from './dist/outer-fittings.js'
 
 // The stool fitting contains two sets of six drum parts and a torus. Supplying
 // our own drum proxy makes the existing strict LOD boundaries reproducible.
@@ -65,5 +65,23 @@ check(480,800,0,true)        // an existing empty index contributes zero, not 80
   assert.equal(populated,0,'do not build discard-only default primitives for a joined far fitting')
 }
 
+// Baking a part in one pass must store the very same bits as Three's own chain.
+{
+  const bits=a=>Buffer.from(a.array.buffer,a.array.byteOffset,a.array.byteLength)
+  const shapes=[new T.TorusGeometry(1,.148,4,10),new T.OctahedronGeometry(1),new T.CylinderGeometry(.76,1,1,9)]
+  const moves=[[0,0,0,1,1,1,0,0,0],[.3,1.2,-.4,.066,.118,.108,0,0,.99],[-1.7,.02,.592,.057,.121,.057,Math.PI/2,0,0],
+    [.09,1.88,-.102,.57,.958,.225,0,Math.PI,-.26],[2,-3,0,1.3,.2,2.1,-.7,1.1,2.4]]
+  for(const g of shapes){
+    g.computeBoundingBox()
+    for(const [x,y,z,w,h,d,rx,ry,rz] of moves){
+      const expected=g.clone().scale(w,h,d).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))).translate(x,y,z)
+      const actual=g.clone()
+      bake(actual,x,y,z,w,h,d,rx,ry,rz)
+      for(const name of ['position','normal'])assert(bits(actual.attributes[name]).equals(bits(expected.attributes[name])),name+' differs')
+      actual.computeBoundingBox()
+      assert.deepEqual(actual.boundingBox,expected.boundingBox)
+    }
+  }
+}
 
-console.log('Outer fitting LOD: size/ratio boundaries, mixed indices, clone counts and cache identity passed.')
+console.log('Outer fitting LOD: size/ratio boundaries, mixed indices, clone counts, cache identity and exact baking passed.')

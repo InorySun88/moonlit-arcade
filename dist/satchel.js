@@ -62,6 +62,31 @@ export function gains(r){
   for(const [k,n] of Object.entries(r.fragments||{}))lines.push(label(n,catalog.monsters[k]?.name+'碎片'))
   return [...new Set(lines)].filter(Boolean)
 }
+// 旧存档的战报可能缺字段，首领目标和熟练度各自判断。
+export function feats(r,translate=(en,zh)=>zh){
+  const card=id=>'「'+html(catalog.cards[id]?.name||id)+'」',out=[]
+  if(r.completedTargets&&r.targets?.length){
+    const won=r.targets.filter(t=>r.completedTargets.includes(t.id)),n=won.reduce((sum,t)=>sum+(t.fragments||0),0)
+    const need={turns:['Win by turn ','回合 ≤ '],damageTaken:['Damage taken ≤ ','受伤 ≤ '],cards:['Cards played ≥ ','出牌 ≥ '],steals:['Steals ≥ ','偷盗 ≥ '],breaks:['Armor breaks ≥ ','破甲 ≥ ']}
+    const goal=t=>{
+      const met=won.includes(t),rule=need[t.metric]&&translate(...need[t.metric])+(t.min??t.max)
+      const name=translate(rule||'No potions',met||!rule?t.name:t.name+'（'+rule+'）')
+      return '<span'+(met?' class="met"':'')+'>'+(met?'✓ ':'✕ ')+html(name)+'</span>'
+    }
+    out.push('<p class="goals"><b>'+translate('Boss goals · fragments +','本轮挑战 · 碎片 +')+n+'</b> '+r.targets.map(goal).join(' ')+'</p>')
+  }
+  const m=r.mastery
+  if(m){
+    const steps=m.steps.map(({id,full},i)=>'<b>'+translate('Stage '+(m.stageBefore+i+1)+' done: ','第 '+(m.stageBefore+i+1)+' 段达成：')+
+      (full?translate(card(id)+' is full, 1 Soul Crystal instead',card(id)+'已满，改得魂晶'):translate('learned ','习得')+card(id))+'</b>').join(' ')
+    const gate=m.locked==='lord'?translate('after Scarlet Moon falls','需先击败绯月'):translate('after your bond deepens','需先提升好感')
+    const prize=m.nextFull?translate('1 Soul Crystal','魂晶'):card(m.next)
+    out.push('<p>'+(steps?steps+'<br>':'')+html(m.name)+'　'+(!m.next?translate('Mastery complete','熟练已满'):
+      m.locked&&m.progress>=m.need?translate('Mastery full. Win once more '+gate+' for ','熟练已满，'+gate+'，再胜一场可得')+prize:
+      translate('Mastery +','熟练 +')+m.xp+'　·　'+m.progress+' / '+m.need+translate(', then ','，满后得')+prize+(m.locked?translate(' ('+gate+')','（'+gate+'）'):''))+'</p>')
+  }
+  return out.join('')
+}
 const row=(id,c,n='',right='',plan)=>{
   const mark=crest(c),tone=cardTone(c)
   const origin=right?cardSource(id):''

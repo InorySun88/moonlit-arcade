@@ -7,6 +7,7 @@ import {wallGuide,knowsJuzo} from './outer-wall-plan.js'
 import {clamp,fade,lerp} from './geometry.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
+import {feats} from './satchel.js'
 import {practiceRound,opponents} from './practice.js'
 import {trainees,latestChoice} from './practice-roster.js'
 import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo,practiceGateHint} from './combos.js'
@@ -313,7 +314,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const list=gains(res.loot||{})
       const note=res.event?.kind==='inscription'&&inscription(s)
       if(note)hint(note+'　'+list.join('　'),4700)
-      else if(list.length)hint('获得 '+list.join('　'))
+      else if(list.length)hint('获得 '+list.join('　'),list.length>3?4700:undefined)
       else hint(res.event?.en?translate(res.event.en,res.event.text):res.event?.text?.slice(0,64)||'调查完成')
     }
     fieldUI()
@@ -980,6 +981,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:'银绫的生命耗尽了。')+'</p>'+
       (won?'<div class="prizes" tabindex="0" aria-label="战利品">'+loot.map(v=>'<span>'+v+'</span>').join('')+'</div>'+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
+        feats(r,translate)+ // 下一行只给停在旧版胜利画面的存档用
         (r.masteryReward?'<p>武器熟练度　'+html(r.masteryReward.xp||r.masteryReward.amount||r.masteryReward.gained||'已提升')+'</p>':''):
         '<p>返回最近一次休息的存档。此后取得的物品和经验会一并回退。</p>')+
       button('continue',won?'继续探索':'读取存档','primary')

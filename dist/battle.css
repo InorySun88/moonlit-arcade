@@ -258,6 +258,14 @@
 .line::before{content:"";display:block;position:relative;top:-4px;left:50%;width:8px;height:8px;transform:rotate(45deg);background:#ffdb9f}
 .prizes{display:flex;overflow:auto;min-height:3.14em;scrollbar-width:thin;scrollbar-color:#c9a268 #160f1766;flex-wrap:wrap;justify-content:center;gap:.71em;color:#ffdc9b;margin:1.48em 0}
 .prizes span{padding:.46em .88em;border:1px solid #ceb47a6e;background:#eeb55c0c}
+#resolution p b{color:var(--gold);font-weight:500}
+#resolution p :is(b,span){display:inline-block;margin:0 .42em}
+#resolution .goals span:not(.met){color:#a9a3a8}
+/* 首领战的清单最长，下面的说明也最多，收紧间距让清单仍能看全。 */
+#resolution:has(.goals) h2{margin:.04em 0 .12em}
+#resolution:has(.goals) :is(.line,.prizes){margin-block:.7em}
+#resolution:has(.goals) p{line-height:1.5;margin:.24em 0}
+#resolution:has(.goals) .primary{margin-top:.6em}
 #resolution .primary{margin-top:1.54em;min-width:11.61em}
 @keyframes arrival{from{filter:brightness(0);opacity:0}to{filter:none;opacity:1}}
 @keyframes reveal{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:blur(0)}}
@@ -486,6 +494,9 @@
   #resolution h2{font-size:3.42em;margin:.19em auto}
   #resolution .line,.prizes{margin:.71em auto}
   #resolution .primary{margin-top:.31em}
+  #resolution:has(.goals){width:50vw}
+  #resolution:has(.goals) h2{font-size:2.3em}
+  #resolution:has(.goals) :is(.line,.prizes){margin-block:.45em}
   #satchel{height:94dvh;padding:13px;max-height:94vh}
   #satchel .tabs{margin:0 0 .31em;padding:0 0 .31em}
   #satchel .tabs>span{font-size:1.23em}

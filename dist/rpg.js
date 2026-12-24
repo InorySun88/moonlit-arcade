@@ -969,12 +969,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if((r.events||[]).some(e=>e.cell===p.position&&e.type==='chest')||p.events[p.position]?.status==='unopened')return '开启宝箱'
     return '调查'
   }
-  const before=()=>({n:s.items.length,gold:s.gold,materials:s.materials,relics:s.relics.length,
+  const before=()=>({n:s.items.length,gold:s.gold,materials:s.materials,relics:s.relics.length,potions:s.potions,
     fragments:{...s.fragments},inv:{...W.data(s).inventory},hp:s.hp})
   function collect(prev,cards){
     const diff=(a={},b={})=>Object.fromEntries(Object.entries(a).filter(([k,v])=>v>(b[k]||0)).map(([k,v])=>[k,v-(b[k]||0)]))
     return {items:s.items.slice(prev.n),cards,gold:s.gold-prev.gold,materials:s.materials-prev.materials,
-      relics:s.relics.slice(prev.relics),fragments:diff(s.fragments,prev.fragments),inventory:diff(W.data(s).inventory,prev.inv)}
+      relics:s.relics.slice(prev.relics),fragments:diff(s.fragments,prev.fragments),inventory:{...diff(W.data(s).inventory,prev.inv),healing_potion:Math.max(0,s.potions-prev.potions)}}
   }
   function unbolt(g,text){
     g.open=true

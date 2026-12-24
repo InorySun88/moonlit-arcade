@@ -14,7 +14,7 @@ function privateTurn(G,s,b,target,lesson){
   const templates=G.getContent().cards,faces=Object.create(templates)
   for(const [uid,id] of Object.entries(saved?.faces||{}))faces[uid]={...templates[id],origin:id,id:uid}
   const guest=s.battle={...frame,cardData:faces,enemies:[target],enemyIndex:0,
-    monsterData:b.monsterData,rulesData:b.rulesData,events:b.events,deathQueue:b.deathQueue,
+    roomKind:b.roomKind,monsterData:b.monsterData,rulesData:b.rulesData,events:b.events,deathQueue:b.deathQueue,
     damageDealt:b.damageDealt,turnDamage:b.turnDamage||0}
   G.loadEnemy(s,0)
   if(saved)s.rng=saved.rng
@@ -39,6 +39,10 @@ function choice(G,s,l){
     if(id==='arts_lastlight_9'&&lit)return 300
     if(id==='arts_lastlight_4'&&lit&&b.focus<100&&used<35)return 400
     if(id==='arts_lastlight_7'&&charge>=70&&!b.enemies[0].exposed&&used<35)return 390
+    // Once the first real ward is down, build heat before the long finisher:
+    // keep at most four strikes until the next ward. No HP/shield writes or extra turns.
+    const foe=b.enemies[0]
+    if(id==='arts_zenith_9'&&!foe.violet&&foe.thresholdDone?.includes('phase_1')&&!foe.thresholdDone.includes('phase_2')&&b.heatCap-charge>4*(m.heat||15))return -1
     if(id==='arts_zenith_9'&&b.enemies[0].airborne&&charge>=68&&charge<b.heatCap-30)return 320
     if(id==='arts_zenith_1'&&!b.enemies[0].airborne)return 200
     if(id==='arts_zenith_2'&&b.enemies[0].airborne)return 95

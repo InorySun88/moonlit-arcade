@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>共用步态预览</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../../../dist/">
+<style>
+  html,body{margin:0;height:100%;background:#181a20;color:#e9e6df;font:14px/1.5 system-ui,"PingFang SC",sans-serif}
+  canvas{position:fixed;inset:0;width:100%;height:100%}
+  form{position:fixed;left:16px;top:16px;width:250px;padding:12px 14px;background:#20232bee;border-radius:8px}
+  label{display:grid;grid-template-columns:72px 1fr 40px;gap:8px;align-items:center;margin:4px 0}
+  select,button{font:inherit;color:inherit;background:#30343f;border:0;border-radius:5px;padding:4px 8px}
+  input{width:100%;min-width:0}output{text-align:right;font-variant-numeric:tabular-nums}
+  code{display:block;margin-top:8px;padding:8px;background:#13151a;border-radius:5px;overflow-wrap:anywhere;user-select:all}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}[aria-pressed=true]{background:#7d5a3c}
+</style>
+<form onsubmit="return false">
+  <div class="row" id="speeds"></div>
+  <label>角色<select id="who"></select><span></span></label>
+  <div id="sliders"></div><code id="snippet"></code>
+</form>
+<script type="module">
+// Serve the repository root, then open /design/characters/shared/preview.html
+// ?add=/path/New.glb,/path/Other.glb puts unreleased models beside the cast. ?tier=full shows the full exports.
+import * as T from './vendor/three.js'
+import {GLTFLoader} from './vendor/GLTFLoader.js'
+import {locomotion,dress,gaits,defineGait} from './locomotion.js'
+import {characterModel,setModelQuality} from './character-model.js'
+import {playableYinling,readYinling} from './yinling-model.js'
+import {createYinling} from './yinling.js'
+import {akari} from './akari.js'
+import {equipTsubaki} from './tsubaki.js'
+const $=id=>document.getElementById(id),query=new URLSearchParams(location.search)
+setModelQuality(query.get('tier')==='full'?'2':'1')
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}),scene=new T.Scene()
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));document.body.prepend(renderer.domElement)
+scene.background=new T.Color(0x23262f)
+scene.add(new T.HemisphereLight(0xffffff,0x6a6470,2.4));const sun=new T.DirectionalLight(0xfff1df,2.6);sun.position.set(4,6,5);scene.add(sun)
+const camera=new T.PerspectiveCamera(24,1,.1,100),floor=new T.GridHelper(40,80,0x59606e,0x3a3f4b);scene.add(floor)
+const unpack=async name=>new T.ObjectLoader().parseAsync(await new Response((await fetch('./art/'+name+'.bin')).body.pipeThrough(new DecompressionStream('gzip'))).json())
+const cast=[]
+function join(label,name,actor,model,style){cast.push({name,actor,model,style});scene.add(actor.root);$('who').add(new Option(label))}
+// The cast moves with her own weapon and cloth, exactly as in the game.
+const outfits={
+  akari(model,gait){
+    const hero=createYinling(null),actor=akari(hero,model,gait);actor.show()
+    return {root:hero.root,pose(t,dt,speed,...rest){hero.pose(t,dt,speed,...rest);actor.walk(t,dt,speed)}}
+  },
+  tsubaki:equipTsubaki
+}
+for(const id of ['sosuke','yayoi','yae']){
+  const hero=createYinling(null),skin=characterModel(id,hero.root)
+  await skin.start()
+  outfits[id]=(_,gait)=>{
+    const stride=dress(skin,hero,gait)
+    return {root:hero.root,pose(t,dt,speed,...rest){hero.pose(t,dt,speed,...rest);stride.walk(t,dt,speed)}}
+  }
+}
+function fit(name,model,options){return (outfits[name]||locomotion)(model,defineGait(name,options))}
+const own=k=>{const {name,...rest}=gaits[k];if(rest.height===undefined)delete rest.height;return {...rest,splay:[...rest.splay],fight:{...rest.fight}}}
+join('银绫（原版）','yinling',playableYinling(await readYinling()),null,null)
+for(const [k,label] of [['akari','朱里'],['tsubaki','椿']]){const m=await unpack(k),s=own(k);join(label,k,fit(k,m,s),m,s)}
+for(const [k,label] of [['sosuke','宗介'],['yayoi','弥生'],['yae','八重']]){const m=new T.Group(),s=own(k);join(label,k,fit(k,m,s),m,s)}
+for(const url of (query.get('add')||'').split(',').filter(Boolean)){
+  const {scene:m,animations}=await new GLTFLoader().loadAsync(url);m.animations=animations
+  const s=own('yinling'),label=url.split('/').at(-1).replace(/(-Field)?\.glb$/,'');join(label,label,fit(label,m,s),m,s)
+}
+const names={stride:'步幅',bounce:'起伏',sway:'胯部',twist:'转腰',arms:'摆臂',width:'步宽',lean:'前倾',turnout:'外八'}
+const range={stride:[.8,1.2],bounce:[0,1.8],sway:[0,1.8],twist:[0,1.8],arms:[0,1.5],width:[.6,2.2],lean:[-.15,.2],turnout:[-.2,.35]}
+let speed=+(query.get('speed')??1.69),side=query.get('view')!=='front',held=query.has('t')
+for(const [label,v] of [['站立',0],['走',1.69],['跑',4.15]]){
+  const b=document.createElement('button');b.textContent=label;b.ariaPressed=v===speed
+  b.onclick=()=>{speed=v;for(const o of $('speeds').children)if(o!==turn)o.ariaPressed=o===b};$('speeds').append(b)
+}
+const turn=document.createElement('button');turn.textContent='正面 / 侧面';turn.onclick=()=>{side=!side};$('speeds').append(turn)
+function edit(){
+  const c=cast[$('who').selectedIndex];$('sliders').replaceChildren()
+  if(!c.style){$('snippet').textContent='其他角色的走跑都取自她，这里不调。';return}
+  const show=()=>{$('snippet').textContent='{'+Object.keys(names).filter(k=>c.style[k]!==(k==='lean'||k==='turnout'?0:1)).map(k=>k+':'+c.style[k]).join(', ')+'}'}
+  for(const [k,label] of Object.entries(names)){
+    const row=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output')
+    Object.assign(input,{type:'range',min:range[k][0],max:range[k][1],step:.01,value:c.style[k]});out.value=c.style[k]
+    input.oninput=()=>{
+      c.style[k]=+input.value;out.value=input.value;show()
+      scene.remove(c.actor.root);c.model.removeFromParent();c.actor=fit(c.name,c.model,c.style);scene.add(c.actor.root)
+    }
+    row.append(label,input,out);$('sliders').append(row)
+  }
+  show()
+}
+$('who').onchange=edit;$('who').selectedIndex=Math.min(1,cast.length-1);edit()
+let time=0,z=0,last=performance.now()
+function step(dt){
+  time+=dt;z+=speed*dt
+  for(const [i,{actor}] of cast.entries()){
+    // Side view: a line astern. Front view: abreast.
+    actor.root.position.set(side?0:(i-(cast.length-1)/2)*1.05,0,z-(side?(i-(cast.length-1)/2)*1.75:0))
+    actor.pose(time,dt,speed,0,0,0,()=>0,speed)
+  }
+}
+function draw(){
+  const w=innerWidth,h=innerHeight,span=cast.length*(side?1.75:1.05)+.6
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
+  const d=Math.max(2.3,span/camera.aspect)/2/Math.tan(camera.fov*Math.PI/360)
+  camera.position.set(side?d:0,1.4,side?z:z+d);camera.lookAt(0,1.35,z)
+  floor.position.z=Math.round(z*2)/2;renderer.render(scene,camera)
+}
+window.preview={cast,step,draw,scene,camera,renderer,set speed(v){speed=v},set side(v){side=v},hold(){held=true}}
+if(held){const until=+query.get('t');for(let i=0;i<until*60;i++)step(1/60);draw()}
+requestAnimationFrame(function frame(now){if(!held){step(Math.min(.05,(now-last)/1000));draw()}last=now;requestAnimationFrame(frame)})
+document.documentElement.dataset.ready='1'
+</script></html>

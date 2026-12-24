@@ -51,7 +51,7 @@ const CORRIDOR_ENCOUNTERS=[["mob_0_0","CC-002","烬灯蛇妖",0],["corridor_cc00
 for(const [id,artId,name,family] of CORRIDOR_ENCOUNTERS){const base=MONSTERS[`mob_0_${family}`];MONSTERS[id]={...base,id,name,family,artId,art:`assets/monsters/castle-corridor/${artId}.webp`};}
 Object.assign(MONSTERS.lord_0,{name:'血棺魔铠·缄月夫人',artId:'CC-B01',art:'assets/monsters/castle-corridor/CC-B01-normal.webp',phases:{normal:{name:'常态',art:'assets/monsters/castle-corridor/CC-B01-normal.webp',desc:'普通行动逐步积蓄爆气；气槽涨满后进入限时爆发。'},burst:{name:'爆发',art:'assets/monsters/castle-corridor/CC-B01-burst.webp',desc:'限时爆发；对Boss造成生命伤害可削减爆气槽，打空即可爆甲倒地。'},broken:{name:'爆甲',art:'assets/monsters/castle-corridor/CC-B01-broken.webp',desc:'爆甲后永久保留此图；本场攻击降低15%、防御降低50%，倒地结束后恢复普通行动。'}}});
 BLUE.familiar_0.name="墓铃夜鸦";
-applyContent(CONTENT);
+// complete-combat.js installs the catalogue once, after the rule hooks are in place.
 function rng(s){s.rng=(Math.imul(s.rng>>>0,1664525)+1013904223)>>>0;return s.rng/4294967296;}
 function log(s,message){s.logs.unshift(message);s.logs=s.logs.slice(0,90);}
 function fail(reason){return {ok:false,reason};}

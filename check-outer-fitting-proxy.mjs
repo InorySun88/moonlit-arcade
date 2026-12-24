@@ -66,6 +66,36 @@ check(480,800,0,true)        // an existing empty index contributes zero, not 80
   assert.equal(populated,0,'do not build discard-only default primitives for a joined far fitting')
 }
 
+// The outside wall may reuse a part only when the far recipe asks for the
+// same unmodified source. Low arrays must remain separate and custom clones
+// must still run: not all class instances with identical profiles are equal.
+{
+  function pew(reuse,custom=false){
+    const cube=new T.BoxGeometry(),drum=geometry(24,4800),low=geometry(24,48)
+    const kit={volute:new T.BoxGeometry(),star:new T.OctahedronGeometry(1)}
+    const proxies=new Map([[drum,low]]),m={enamel:{},glow:{}}
+    const copy=T.BufferGeometry.prototype.copy
+    let copies=0,overrides=0,model
+    if(custom)cube.clone=function(){overrides++;return new T.BoxGeometry().copy(this).translate(.125,0,0)}
+    T.BufferGeometry.prototype.copy=function(g){if(g===cube)copies++;return copy.call(this,g)}
+    try{model=wallFittings({m,kit,cube,drum,proxies},reuse)('pew')}
+    finally{T.BufferGeometry.prototype.copy=copy}
+    const high=model.meshes.find(o=>o.mat===m.enamel).g,far=proxies.get(high)
+    assert(far&&far!==high)
+    assert.notStrictEqual(far.attributes.normal.array.buffer,high.attributes.normal.array.buffer)
+    const data=g=>Object.fromEntries(Object.entries({index:g.index,...g.attributes}).map(([k,v])=>[k,new Uint8Array(v.array.buffer,v.array.byteOffset,v.array.byteLength)]))
+    return {copies,overrides,data:[data(high),data(far),model.size]}
+  }
+  const plain=pew(false),reuse=pew(true)
+  assert.deepEqual(reuse.data,plain.data)
+  assert(reuse.copies>0&&plain.copies===2*reuse.copies,'copy the shared-source pew carvings only for their near model')
+  const special=pew(false,true),kept=pew(true,true)
+  assert(kept.overrides>0);assert.equal(kept.overrides,special.overrides)
+  assert.deepEqual(kept.data,special.data)
+  assert.notDeepEqual(kept.data[1],reuse.data[1],'the custom far geometry is observable')
+}
+
+
 // Baking a part in one pass must store the very same bits as Three's own chain.
 {
   const bits=a=>new Uint32Array(a.array.buffer,a.array.byteOffset,a.array.length)

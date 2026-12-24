@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 const preview=process.argv.includes('--preview')
+if(!preview)await import('./check-chandelier.mjs')
 const root=preview?'.qa/preview/':'dist/'
 const load=name=>import('../../'+root+name+'.js')
 const read=name=>fs.readFileSync(root+name,'utf8')

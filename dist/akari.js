@@ -1,7 +1,8 @@
 import * as T from './vendor/three.js'
 import {V,PI,sin,cos,fade,lerp,clamp} from './geometry.js'
 import {weaponArms,daggerBeat} from './yinling.js'
-import {characterModel,cardClip} from './character-model.js'
+import {characterModel} from './character-model.js'
+import {cardMotion,motions} from './card-motions.js'
 import {wear,dress,gaits} from './locomotion.js'
 
 export async function loadAkari(hero){
@@ -166,7 +167,7 @@ export function akari(hero,model,gait=gaits.akari){
     stopFlourish()
     ready=progress
     const c=poseData.castAction
-    skin.visible(!poseData.eyeView);skin.sample(c?cardClip(c.id,c.move,'akari'):'Idle',t,c?.progress??null)
+    skin.visible(!poseData.eyeView);skin.play(t,c?cardMotion('akari',c,skin.has):null,null,motions.akari.soles)
     for(const mesh of body)mesh.layers[poseData.eyeView?'disable':'enable'](0)
     hero.root.worldToLocal(aim.copy(point))
     pose(t,poseData,ready===1)

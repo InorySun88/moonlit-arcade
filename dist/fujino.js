@@ -4,6 +4,7 @@ import {characterModel,assistClip} from './character-model.js'
 import {contact} from './magic.js'
 import {arcAt,footwork,gesture} from './strikes.js'
 import {weaponArms} from './yinling.js'
+import {gaits,wear,strideLength} from './locomotion.js'
 
 // Mesh resources belong to the district. Each rig owns its skeleton and textures.
 export function resident(layer,id,ready,remove,releaseView=()=>{}){
@@ -59,6 +60,7 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
 
 export function fujino(layer,button){
   const mark=V()
+  const runFits=new WeakMap()
   let mixer,head,turn=0,site,fighter,skin
   const {stand,prepare,blocks}=resident(layer,'fujino',(model,rig)=>{
     head=model.getObjectByName('head')
@@ -109,9 +111,30 @@ export function fujino(layer,button){
       fighter=lionheart(stand,hero)
     }
     mixer.setTime(clock) // Keep her blink, tassels and sleeve moving under the combat pose.
-    fighter.pose(target,height,clip,t,clock)
+    // The first support card is her real, non-damaging sword draw. First run
+    // onto its mark using the shared gait; never teleport beside the target.
+    const arrival=clip.entry||0
+    if(t<arrival){
+      const u=clamp(t/arrival),travel=3.8*u,rest=3.8-travel
+      const dx=2.39,dz=-.4,len=Math.hypot(dx,dz)
+      stand.position.set(target.x-dx-rest*dx/len,target.y,target.z-dz-rest*dz/len)
+      stand.rotation.y=Math.atan2(dx,dz)
+      const sample=(model,released)=>{
+        if(!model)return
+        let body=runFits.get(model)
+        if(!body){body=wear(hero,model,gaits.fujino,{clips:released});runFits.set(model,body)}
+        const phase=travel/(strideLength(1)*body.stride)
+        if(released)skin.stride(clock,phase%1,0,1,body.driven)
+        body.at(1,phase)
+      }
+      sample(stand.children[0],false);sample(skin?.scene,true)
+      return
+    }
+    // A Continue at the draw restarts presentation, not the committed card.
+    const at=t-arrival
+    fighter.pose(target,height,clip,at,clock)
     const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?assistClip(clip.move):'Guard'
-    skin?.sample(take,clock,Math.min(1,t/clip.span))
+    skin?.sample(take,clock,Math.min(1,at/(clip.span-arrival)))
   }
   return {prepare,update,blocks,assist,get ready(){return !!mixer}}
 }

@@ -1,5 +1,5 @@
 // Optional real-renderer regression (requires Playwright + Chromium):
-// CHROMIUM_EXECUTABLE=/path/to/chromium node check-first-battle-browser.mjs [--touch] [--resume] [--from-turn-2 | --chapter-only]
+// CHROMIUM_EXECUTABLE=/path/to/chromium node check-first-battle-browser.mjs [--touch] [--resume] [--at-contact | --from-turn-2 | --chapter-only] [--solo] [--lesson-only]
 // Optional FIRST_BATTLE_CAPTURES=/existing/directory. No player pose, cards or damage are injected.
 import assert from 'node:assert/strict'
 import {playAltarWardRoute} from './first-battle-ward-replay.mjs'
@@ -13,9 +13,9 @@ import {altarTitle,altarScript,altarVoices,altarPages,prayerPage,statueCue} from
 import {storyPortrait} from './dist/story-portraits.js'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const touch=process.argv.includes('--touch'),resume=process.argv.includes('--resume'),fromTurn2=process.argv.includes('--from-turn-2')
-const chapterOnly=process.argv.includes('--chapter-only')
-const secondWard=fromTurn2&&!touch&&!chapterOnly
-const mode=touch?'challenge':'all-cards',slot=saveSlot(mode),root=fileURLToPath(new URL('./dist/',import.meta.url)).replace(/\/$/,'')
+const chapterOnly=process.argv.includes('--chapter-only'),solo=process.argv.includes('--solo'),lessonOnly=process.argv.includes('--lesson-only')
+const atContact=process.argv.includes('--at-contact'),secondWard=fromTurn2&&!touch&&!chapterOnly
+const mode=touch||solo?'challenge':'all-cards',slot=saveSlot(mode),root=fileURLToPath(new URL('./dist/',import.meta.url)).replace(/\/$/,'')
 const mime={'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.png':'image/png'}
 const server=createServer((req,res)=>{
   const path=resolve(root,'.'+(new URL(req.url,'http://localhost').pathname.replace(/^\/$/,'/index.html')))
@@ -31,7 +31,7 @@ const browser=await chromium.launch({executablePath,headless:true,env:{...proces
 try{
   const context=await browser.newContext({viewport:{width:touch?740:850,height:touch?350:478},deviceScaleFactor:.55,reducedMotion:touch?'reduce':'no-preference',
     hasTouch:touch,isMobile:touch,...(touch?{userAgent:'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36'}:{})})
-  if(fromTurn2||chapterOnly){
+  if(atContact||fromTurn2||chapterOnly){
     // Use an ordinary saved Continue to exercise just the arena on a
     // renderer-constrained device. Do not fabricate a battle or modify HP.
     const read=f=>fs.readFileSync(resolve(root,f),'utf8')
@@ -43,7 +43,9 @@ try{
     for(let i=0;i<320&&!j.state.battle;i++){
       j.map.walk(pos,0,-.055,.29,(x,z,from)=>j.guardBoundary(x,z,from));j.enter(pos,0);j.fieldContact(pos,0,i*.02)
     }
-    assert(j.state.battle);for(let i=1;i<=4;i++)j.lessonPage(i)
+    assert.equal(j.state.battle?.worldEventId,'encounter_early_flow_guard');assert.equal(j.state.openingLesson.step,'hp')
+    if(!atContact){
+    assert(j.lessonAdvance('hp',true)) // Replay the original, unchanged free-hand golden route.
     // Break the first ward so the second one opens during the guest's combo.
     if(secondWard)playAltarWardRoute(j,G)
     assert(j.dispatch({type:'endTurn'}).ok);assert.equal(j.state.openingLesson.phase,'assist')
@@ -51,6 +53,7 @@ try{
       j.introduceAssist()
       while(j.state.battle){const m=j.assistBeat(j.state.openingLesson.step);assert(m);j.finishBeat(m.step)}
       j.finishOpeningLesson();assert(j.receipt.altarPromise)
+    }
     }
     await context.addInitScript(([key,value])=>{if(location.protocol==='http:'&&!localStorage.getItem(key))localStorage.setItem(key,value)},[slot,store.get(slot)])
   }
@@ -72,7 +75,8 @@ try{
         const palm=guest.getObjectByName('left hand').localToWorld(V(-.0167,-.0652,.0147))
         const rise=tip.y-grip.y
         tip.project(camera)
-        ;(window.fujinoFrames??=[]).push({id:clip.id,hit:clip.cursor,rise,edge:Math.max(Math.abs(tip.x),Math.abs(tip.y)),
+        const leg=guest.getObjectByName('right thigh')
+        ;(window.fujinoFrames??=[]).push({id:clip.id,hit:clip.cursor,rise,arriving:!!clip.entry&&age<clip.entry,x:guest.parent.position.x,leg:leg.quaternion.toArray(),edge:Math.max(Math.abs(tip.x),Math.abs(tip.y)),
           height:guest.getObjectByName('pelvis').position.y,gap:palm.distanceTo(blade.localToWorld(V(0,.08,0)))})
       }
     }`)})
@@ -82,33 +86,36 @@ try{
   await context.route('**/game.js',async route=>{
     const res=await route.fetch(),js=await res.text(),line="pipeline3d.render(time,at.y,0,2**Number($('ev').value),reflection.checked)"
     assert(js.includes(line))
-    await route.fulfill({response:res,body:js.replace(line,line+";(window.altarFrames??=[]).push({q:camera.quaternion.toArray(),target:V(at.x,at.y+1.9,at.z).project(camera).toArray(),settled:altarTurn===null})")})
+    const tick='function animate(now){',game=js.replace(tick,tick+`if(typeof window.lessonObserve==='function')window.lessonObserve({view,hidden:document.hidden,paused:paused(),player:[player.x,player.y,player.z],yaw,held:[...held],stick:[stick.x,stick.z],sprint,ui:document.querySelector('dialog[open]')?.id||null,duel:duel.active,locked:duel.locked,step:trip.state?.openingLesson?.step,phase:trip.state?.openingLesson?.phase,hp:trip.state?.battle?.enemies?.[0]?.hp});`)
+    await route.fulfill({response:res,body:game.replace(line,line+";(window.altarFrames??=[]).push({q:camera.quaternion.toArray(),target:V(at.x,at.y+1.9,at.z).project(camera).toArray(),settled:altarTurn===null})")})
   })
   const click=async css=>touch?p.locator(css).tap():p.locator(css).click()
   const at=async css=>p.locator(css).waitFor({state:'visible',timeout:180000})
   const raw=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),slot)
-  const capture=async k=>{if(process.env.FIRST_BATTLE_CAPTURES)await p.screenshot({path:resolve(process.env.FIRST_BATTLE_CAPTURES,k+'-'+mode+'.png')})}
+  const capture=async k=>{if(process.env.FIRST_BATTLE_CAPTURES&&(!lessonOnly||!['approach','before-fight-chat','farewell'].includes(k)))await p.screenshot({path:resolve(process.env.FIRST_BATTLE_CAPTURES,k+'-'+mode+'.png')})}
   const fujinoName=touch?'藤乃':'Fujino'
   const checkFujino=async()=>assert.equal((await p.locator('#awakening .who').innerText()).trim(),fujinoName)
   const boot=async()=>{await p.goto(url,{waitUntil:'domcontentloaded'});await at('body.ready #play')}
   const reopen=async()=>{await p.close();await newPage();await boot();await click('#play')}
   await boot();await click('#configBtn');await p.locator('#quality').selectOption('0');await click('#resume');await click('#play')
   if(!fromTurn2&&!chapterOnly){
+    if(!atContact){
     for(let i=1;i<=13;i++){
       if(i===2)await checkFujino()
       assert.equal((await p.locator('#awakening .storyCount').textContent()).trim(),String(i).padStart(2,'0')+'  /  13')
       await click('#awakening .advance')
     }
     assert.match(await p.locator('#awakening [role=status]').innerText(),/Flowing Spring|获得并装备流泉/)
-    for(let i=1;i<=6;i++){
-      await checkFujino()
+    for(let i=1;i<=5;i++){
+      if(i===1)assert.equal((await p.locator('#awakening .who').innerText()).trim(),'','the equipment receipt is a system action, not dialogue')
+      else await checkFujino()
       if(i===3){
         const line=await p.locator('#awakening .storyText p').innerText()
         assert.match(line,/enemy at the Candle Altar|烛火祭坛，走近那里的敌人/)
         assert.doesNotMatch(line,/Barracks Ascent|军营地梯/)
         assert.match(await p.locator('#awakening .lessonArt').innerText(),/Barracks Ascent|军营地梯/)
       }
-      assert.equal((await p.locator('#awakening .storyCount').textContent()).trim(),String(i).padStart(2,'0')+'  /  06')
+      assert.equal((await p.locator('#awakening .storyCount').textContent()).trim(),String(i).padStart(2,'0')+'  /  05')
       await click('#awakening .advance')
     }
     assert.match(await p.locator('#awakening .storyText p').innerText(),/enemy ahead|前面有个敌人/)
@@ -124,8 +131,7 @@ try{
       await p.waitForFunction(()=>/Candle Altar|烛火祭坛/.test(document.querySelector('#wallGuide').textContent))
       assert.equal((await raw()).state.openingLesson.phase,'approach')
     }
-    await checkAdvice()
-    if(resume){await reopen();await checkAdvice()}
+    if(!lessonOnly){await checkAdvice();if(resume){await reopen();await checkAdvice()}}
     const start=await raw();assert(!start.state.battle)
     let stop
     if(touch){
@@ -136,41 +142,69 @@ try{
     }else{
       await p.keyboard.press('Shift');await p.keyboard.down('w');stop=()=>p.keyboard.up('w')
     }
-    try{await at('body.fighting #awakening[open]')}finally{await stop()}
-    let save=await raw(),b=save.state.battle
-    assert(save.place.z<start.place.z-13);assert.equal(b.worldEventId,'encounter_early_flow_guard')
-    assert.equal(b.turn,1);assert.equal(b.enemies[0].hp,touch?186:930);assert.equal(b.arm,'katana')
-    assert(await p.locator('#battle').evaluate(el=>el.inert));await p.keyboard.press('1');await p.keyboard.press('Escape')
-    let locked=(await raw()).state
-    assert.equal(locked.openingLesson.page,0);assert.equal(locked.battle.turn,1);assert.equal(locked.battle.cardsPlayed||0,0)
-    await capture('briefing')
-    // Space activates the focused modal Next button on desktop; it must not
-    // pass the battle turn while the portrait still owns the input.
-    if(touch)await click('#awakening .advance')
-    else await p.keyboard.press('Space')
-    locked=(await raw()).state
-    assert.equal(locked.openingLesson.page,1);assert.equal(locked.battle.turn,1);assert.equal(locked.battle.cardsPlayed||0,0)
-    assert.match(await p.locator('#awakening .storyText p').innerText(),/Heavy Attack|强攻/)
-    await click('#awakening .advance')
-    assert.match(await p.locator('#awakening .storyText p').innerText(),/Blade Gauge|气刃/)
-    if(touch){
-      await p.setViewportSize({width:350,height:740});await at('#phoneRotation[open]')
-      await p.keyboard.press('ArrowRight');assert.equal((await raw()).state.openingLesson.page,2)
-      await p.setViewportSize({width:740,height:350});await p.locator('#phoneRotation').waitFor({state:'hidden'})
+    try{await at('body.fighting #battleLesson[data-step=hp]')}finally{await stop()}
+    assert((await raw()).place.z<start.place.z-13)
     }
-    if(resume){await reopen();await at('#awakening[open]');assert.equal((await raw()).state.openingLesson.page,2)}
-    await click('#awakening .prev')
-    for(let i=0;i<3;i++)await click('#awakening .advance')
-    await at('#battle:not([inert]):not(.busy) #hand .card:first-child');b=(await raw()).state.battle
-    const index=b.hand.findIndex(uid=>{const c=b.cardData[uid];return c?.move?.power&&!c.move.gate&&!c.move.copy&&!c.move.finish&&!c.move.use})
-    assert(index>=0);const card='#hand .card[data-i="'+index+'"]'
-    if(touch){await click(card);await at('#explain');assert.equal((await raw()).state.battle.cardsPlayed||0,0);await click(card)}
-    else await p.keyboard.press(String(index+1))
-    await at('#battle:not(.busy) #turnEnd');assert((await raw()).state.battle.cardsPlayed>0)
-    console.log(mode,'walked',start.place.z-save.place.z,'metres; portrait blocked input, unrestricted turn used a real hand card')
-    await click('#turnEnd')
+    await at('body.fighting #battleLesson[data-step=hp]')
+    const save=await raw(),b=save.state.battle
+    assert.equal(b.worldEventId,'encounter_early_flow_guard')
+    assert.equal(b.turn,1);assert.equal(b.enemies[0].hp,touch?186:930);assert.equal(b.arm,'katana')
+    assert(!await p.locator('#awakening[open]').count(),'fight stays visible instead of a portrait modal')
+    assert.equal(await p.locator('[data-hp].lessonTarget').count(),2)
+    await capture('battle-hp')
+    await p.keyboard.press('1');await p.keyboard.press('Space')
+    assert.equal((await raw()).state.battle.cardsPlayed||0,0)
+    // The combat camera can still be completing the opening pan.
+    await click('#battleLesson [data-act=guideNext]')
+    await at('#battleLesson[data-step=card]');const expect=mode==='challenge'?3:4
+    for(let i=0;i<expect;i++){
+      const l=(await raw()).state.openingLesson,card='#hand [data-id="'+l.uid+'"]'
+      await at(card+'.lessonTarget');assert(await p.locator('.heatGauge.lessonTarget').count())
+      const other=await p.locator('#hand .card:not(.lessonTarget)').first().getAttribute('data-i')
+      await p.keyboard.press(String(+other+1));assert.equal((await raw()).state.battle.cardsPlayed||0,i)
+      if(i===1&&touch){
+        await p.setViewportSize({width:350,height:740});await at('#phoneRotation[open]')
+        assert.equal((await raw()).state.openingLesson.uid,l.uid)
+        await p.setViewportSize({width:740,height:350});await p.locator('#phoneRotation').waitFor({state:'hidden'})
+      }
+      if(i===1&&resume){await reopen();await at('#battleLesson[data-step=card]');assert.deepEqual((await raw()).state.openingLesson,l)}
+      if(touch){await click(card);await at('#explain');await click(card)}
+      else await click(card)
+      if(l.discard){
+        await at('#mirrorChoice[open]')
+        const btn='#mirrorOptions [data-choice]:not([disabled])'
+        assert.equal(await p.locator(btn).count(),1);await click(btn)
+      }
+      await p.waitForFunction(n=>{const box=document.querySelector('#battleLesson'),el=document.querySelector('#battle');return !el.classList.contains('busy')&&!box.hidden&&(+box.dataset.played||0)===n},i+1)
+      assert.equal((await raw()).state.battle.cardsPlayed,i+1)
+    }
+    await at('#battleLesson[data-step=ward]');await capture('live-purple')
+    let st=(await raw()).state;const ward=st.battle.enemies[0].violet
+    assert(ward>0);assert.equal(await p.locator('.violetGauge.lessonTarget').getAttribute('aria-valuenow'),String(ward))
+    await click('#battleLesson [data-act=guideNext]');assert.equal((await raw()).state.openingLesson.phase,'player')
+    assert(!await p.locator('#battleLesson').isVisible())
+    if(solo){
+      assert.equal(mode,'challenge')
+      for(let i=0;i<32;i++){
+        st=(await raw()).state;if(!st.battle)break
+        const b=st.battle,available=await p.locator('#hand .card:not(.locked)').evaluateAll(nodes=>nodes.map(el=>el.dataset.id))
+        const book=id=>b.cardData[id]?.move?.book
+        const id=(b.bookGauge>=100&&available.find(id=>book(id)==='step'))||available.find(id=>book(id)==='basic')||available.find(id=>book(id)==='step')||available.find(id=>book(id)==='vortex')
+        assert(id,'no valid follow-up card on surviving enemy')
+        const card='#hand [data-id="'+id+'"]',pick=b.hand.find(x=>x!==id&&book(x)==='vortex')||b.hand.find(x=>x!==id)
+        await click(card);if(touch)await click(card)
+        if(['step','vortex'].includes(book(id))&&pick){
+          const choices=b.hand.filter(x=>x!==id);await click('#mirrorOptions [data-choice="'+choices.indexOf(pick)+'"]')
+        }
+        await p.waitForFunction(()=>!document.querySelector('#battle').classList.contains('busy'))
+      }
+      await at('#resolution');const victory=await raw();assert.equal(victory.receipt.turns,1);assert.equal(victory.state.metrics.kills,1)
+      assert(!victory.state.openingLesson&&!await p.locator('#allyTurn').isVisible());await capture('solo-turn-one')
+    }else{
+      await click('#turnEnd')
+    }
   }
-  if(!chapterOnly){
+  if(!chapterOnly&&!solo){
   await at('#awakening[open]');assert.equal((await raw()).state.openingLesson.phase,'assist')
   await checkFujino()
   await click('#awakening .advance');await at('#allyTurn')
@@ -180,14 +214,17 @@ try{
   assert(Number((await p.locator('#allyTurn b').textContent()).slice(0,2))>=2)
   const frames=await p.evaluate(()=>window.fujinoFrames)
   const draw=frames.filter(f=>f.id==='link_style_oath'),cut=frames.filter(f=>f.id==='arts_oath_3')
-  assert(draw[0]?.rise< -1.2&&draw.some(f=>Math.abs(f.rise)<.5)&&draw.at(-1).rise>.65,'point down → level → raised guard')
+  const entrance=draw.filter(f=>f.arriving),drawn=draw.filter(f=>!f.arriving)
+  assert(entrance.length>=2&&Math.max(...entrance.map(f=>f.x))-Math.min(...entrance.map(f=>f.x))>1.1,'she crosses the floor before drawing')
+  assert(entrance.some(f=>f.leg.some((q,i)=>Math.abs(q-entrance[0].leg[i])>.07)),'the existing rig actually runs')
+  assert(draw.some(f=>f.rise< -1.2)&&drawn[0]?.rise< -1.05&&drawn.some(f=>Math.abs(f.rise)<.5)&&draw.at(-1).rise>.65,'point down → level → raised guard')
   assert(cut.every(f=>f.gap<.013),'off hand stays on Lionheart')
   assert(Math.max(...cut.map(f=>f.height))-Math.min(...cut.map(f=>f.height))>.15,'step into the rising cut')
   await p.locator('#allyTurn .allyCard').evaluate(el=>el.decode());await capture('combo')
   if(resume){await reopen();await at('#allyTurn')}
   await at('#awakening[open]');assert.match(await p.locator('#awakening .storyText p').innerText(),/covers the basics|基本操作就到这里/)
   const followThrough=await p.evaluate(()=>window.fujinoFrames)
-  assert(followThrough.every(f=>f.edge<1),'blade stays in frame through phase changes and recovery')
+  assert(followThrough.filter(f=>!f.arriving).every(f=>f.edge<1),'blade stays in frame through phase changes and recovery')
   if(secondWard)assert(followThrough.some(f=>f.id==='phase_2'))
   const victory=await raw();assert.equal(victory.state.openingLesson.phase,'farewell');assert.equal(victory.state.metrics.kills,1)
   assert(!await p.locator('#resolution').isVisible());await capture('farewell')
@@ -200,6 +237,8 @@ try{
   assert(prize.receipt.altarPromise)
   assert.equal(await p.locator('#resolution h2').innerText(),touch?'胜利':'Victory')
   await capture('victory')
+  if(lessonOnly){console.log(mode+': '+(atContact?'real NEW/contact save resumed in Chromium':'NEW via rendered walking')+', HUD marks, fixed cards, ward and '+(solo?'solo win':'physical reinforcement')+' verified.');assert.deepEqual(errors,[])}
+  if(!lessonOnly){
   await click('#resolution [data-act=continue]');await at('#awakening[open]')
   const checkPage=async (i,earned=false)=>{
     const [who,zh,en]=altarScript[i]
@@ -387,4 +426,5 @@ try{
     await capture('departed-after-prayer');console.log(mode,'same exit now reached:',outside.state.node,JSON.stringify(outside.place))
   }finally{await stopDepart()}
   console.log(mode,'read all '+altarPages.length+' player pages; walked to the real statue, prayed and joined with unchanged one-fight loot.')
+  }
 }finally{await browser.close();await new Promise(ok=>server.close(ok))}

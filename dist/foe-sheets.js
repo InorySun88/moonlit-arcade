@@ -1,6 +1,6 @@
-// Guards, bosses and battle opponents share these sheets, but no scenery needs
-// them. The first actor would otherwise decode them all inside one frame.
-const sheets=['pearl','jacquard','faces','anime','muses','brocade']
+// Guards, bosses and battle opponents share these sheets; the arena adds the
+// sigil. The first of them would otherwise decode the lot inside one frame.
+const sheets=['sigil','pearl','jacquard','faces','anime','muses','brocade']
 // Same cut-off as GLTFLoader: older engines ignore or misread the bitmap options.
 function decodesAhead(agent=globalThis.navigator?.userAgent||''){
   if(typeof createImageBitmap==='undefined')return false
@@ -32,7 +32,7 @@ async function decode(map){
     bitmap.close()
   }
 }
-// One at a time, so a phone never decodes six sheets at once.
+// One at a time, so a phone never decodes seven sheets at once.
 export async function warmFoeSheets(tex){
   if(!decodesAhead())return
   for(const name of sheets)await decode(tex[name])

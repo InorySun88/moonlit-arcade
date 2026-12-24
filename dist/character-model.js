@@ -64,17 +64,82 @@ function discard(asset){
 export function characterModel(id,host,changed=()=>{},material=()=>{},read=readCharacterModel){
   let request,attempt,tier,view,mixer,clips,action,shown=true,last=['Idle',0,null]
   let gait=null,under=[],covered=false // idle, walk and run beneath the shared gait
+  let settle=null // between two clips of a card battle
+  const turned=new T.Quaternion()
   const idle=id==='fujino'?'Lion Oath':'Idle'
   function sample(name,t,progress=null){
     last[0]=name;last[1]=t;last[2]=progress
     if(!view)return
-    if(gait){lift();mixer.stopAllAction();gait=action=null}
+    if(gait||settle){lift();unsettle();mixer.stopAllAction();gait=settle=action=null}
     const clip=clips.get(name)||clips.get(idle)||view.animations[0]
     if(!clip)return
     if(action?.getClip()!==clip){action?.stop();action=mixer.clipAction(clip);action.play();action.paused=true}
     const duration=clip.duration||1
     action.time=progress===null?(Math.max(0,t)%duration):Math.max(0,Math.min(1,progress))*duration
     mixer.update(0)
+  }
+  const low=()=>Math.min(...settle.feet.map(b=>(b.updateWorldMatrix(true,false),b.matrixWorld.elements[13])))
+  // As in lift(): hand back what the mixer last wrote before it writes again.
+  function unsettle(){
+    if(settle?.covered)for(const {bone,p,q} of settle.joints){bone.position.copy(p);bone.quaternion.copy(q)}
+    if(settle)settle.covered=false
+  }
+  // A weapon that hangs from the root instead of a hand, as it lies in that hand.
+  function inHand(){
+    const [weapon,hand]=settle.grip,p=new T.Vector3(),q=new T.Quaternion()
+    weapon.updateWorldMatrix(true,false);hand.updateWorldMatrix(true,false)
+    new T.Matrix4().copy(hand.matrixWorld).invert().multiply(weapon.matrixWorld).decompose(p,q,new T.Vector3())
+    return {p,q}
+  }
+  // A practice character's card: [clip, seconds] from dist/card-motions.js, or null for the
+  // idle. Each change of clip settles out of the pose on screen. The offset is fixed in each
+  // joint, so an elbow half a turn away cannot flip on the way.
+  function play(t,take,grip){
+    const name=take?.[0]??idle
+    last[0]=idle;last[1]=t;last[2]=null
+    if(!view)return
+    const fresh=!settle
+    if(fresh){
+      lift();mixer.stopAllAction();gait=action=null;settle={joints:[],feet:[],from:-9,ease:1}
+      view.scene.traverse(bone=>{if(bone.isBone){
+        settle.joints.push({bone,p:bone.position.clone(),q:bone.quaternion.clone(),dp:new T.Vector3(),dq:new T.Quaternion()})
+        if(/^(r|l|right|left)_?foot$/i.test(bone.name))settle.feet.push(bone)
+      }})
+      if(grip)settle.grip=grip.map(name=>view.scene.getObjectByName(name))
+    }
+    const {joints}=settle,clip=clips.get(name)||view.animations[0],turn=action?.getClip()!==clip
+    const shown=turn&&!fresh?joints.map(({bone})=>[bone.position.clone(),bone.quaternion.clone()]):null,floor=shown?low():0
+    const carried=shown&&settle.grip?inHand():null
+    unsettle()
+    if(turn){
+      // The duel moves, turns and lifts the actor. The export repeats that on its first joint.
+      clip.tracks=clip.tracks.filter(k=>!/^(Origin|Root)\./.test(k.name))
+      action?.stop();action=mixer.clipAction(clip);action.play();action.paused=true
+    }
+    action.time=take?Math.min(take[1],clip.duration):t%clip.duration
+    mixer.update(0)
+    if(shown){
+      settle.from=t;settle.ease=take?.12:.2;settle.drop=floor-low();settle.carried=carried
+      for(const [i,{bone,dp,dq}] of joints.entries()){
+        dp.subVectors(shown[i][0],bone.position);dq.copy(bone.quaternion).invert().multiply(shown[i][1])
+      }
+    }
+    const u=(t-settle.from)/settle.ease
+    if(u>=1||u<0)return
+    const left=1-u*u*(3-2*u),ground=low()+settle.drop*left,held=settle.grip&&inHand()
+    for(const {bone,p,q,dp,dq} of joints){
+      p.copy(bone.position);q.copy(bone.quaternion)
+      bone.position.addScaledVector(dp,left);bone.quaternion.multiply(turned.identity().slerp(dq,left))
+    }
+    settle.covered=true
+    // Two bent legs meet halfway a little too long. Keep the lower boot on its line.
+    if(settle.feet.length)joints[0].bone.position.y+=ground-low()
+    if(held){
+      const [weapon,hand]=settle.grip,{p,q}=settle.carried
+      hand.updateWorldMatrix(true,false)
+      const at=new T.Matrix4().compose(held.p.lerp(p,left),held.q.slerp(q,left),new T.Vector3(1,1,1)).premultiply(hand.matrixWorld)
+      at.premultiply(weapon.parent.matrixWorld.clone().invert()).decompose(weapon.position,weapon.quaternion,held.p)
+    }
   }
   // The mixer skips a joint whose key has not changed. Put back what it last wrote.
   function lift(){
@@ -87,7 +152,8 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     last[0]=idle;last[1]=t;last[2]=null
     if(!view)return
     if(!gait){
-      action?.stop();action=null
+      if(settle){unsettle();mixer.stopAllAction()}
+      action?.stop();action=settle=null
       // A model may leave out Walk and Run. Its cloth and held arms then stay on the idle.
       gait=[idle,'Walk','Run'].map(name=>{if(!clips.has(name))return null;const a=mixer.clipAction(clips.get(name));a.play();a.paused=true;return a})
       under=bones.map(bone=>({bone,p:bone.position.clone(),q:bone.quaternion.clone()}))
@@ -104,7 +170,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   function clear(){
     if(!view)return
     view.scene.removeFromParent();mixer.stopAllAction();mixer.uncacheRoot(view.scene)
-    discard(view);view=mixer=clips=action=tier=gait=null;under=[];covered=false;changed(false)
+    discard(view);view=mixer=clips=action=tier=gait=settle=null;under=[];covered=false;changed(false)
   }
   async function refresh(){
     const next=selected
@@ -153,12 +219,9 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
     },
     stop(){listeners.delete(refresh);request?.abort();request=null;attempt=null;clear()},
     visible(on){on=!!on;if(shown===on)return;shown=on;if(view){view.scene.visible=on;changed(on)}},
-    sample,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
+    sample,play,stride,get tier(){return tier},get scene(){return view?.scene},has(name){return !!clips?.has(name)}
   }
 }
 export const gaitClip=speed=>speed>2.6?'Run':speed>.08?'Walk':'Idle'
-export function cardClip(id,move,actor){
-  if(actor==='fujino')return move==='rise'?'Rise':/sweep|wheel|spin/.test(move)?'Sweep':'Cleave'
-  if(actor==='yae')return move==='rise'?'Rise':move==='plunge'?'Crush':/sweep|wheel|spin/.test(move)?'Sweep':'Crush'
-  return (id||'').replace(/^arts_/,'').replace(/^(\w+)_(\d+)$/,(s,k,n)=>k+'_'+n.padStart(2,'0'))
-}
+// Fujino's assist. Practice characters: dist/card-motions.js.
+export const assistClip=move=>move==='rise'?'Rise':/sweep|wheel|spin/.test(move)?'Sweep':'Cleave'

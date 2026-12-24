@@ -119,9 +119,18 @@ export function score(c){
     if(id==='katana_isshin')impact=.473
   }
   if(c.channel||c.style==='swarm')pace=min(pace,2.7/max(1,(c.hits.at(-1)?.hit||1)-1))
+  // Spears, arrows and shards land after the last swing. The body does not swing again for each one.
+  const trail=c.hits.some(h=>h.follow)?c.hits.findLastIndex(h=>h.type==='damage'&&!h.follow):Infinity
+  const lag=trail<0?0:min(.11,1.5/(c.hits.length-1-trail))
+  if(trail<0)pace=min(pace,1.8/max(1,c.hits.length-1))
   let step=0
   for(const [i,h] of c.hits.entries()){
     const prev=c.hits[i-1]
+    if(trail>=0&&i>trail){
+      const again=i===trail+1||h.target===prev.target||h.hit!==prev.hit
+      c.hits[i]={...h,at:prev.at+(again?lag:0),angle:prev.angle,step:prev.step}
+      continue
+    }
     // 点绯 and 日蚀 heal on the same impact, with no second swing.
     if(i&&!(h.type==='heal'&&(c.style==='lotus'||c.style==='twilight'))&&(!h.hit||h.hit!==prev.hit||h.target===prev.target))step++
     const arc=c.arcs[step%c.arcs.length]

@@ -1,5 +1,6 @@
 import {faces,common as bookRule} from './katana-book-data.js'
 import {commonRule,schoolRule} from './katana-spirit.js'
+import {rules as artRules} from './weapon-arts.js'
 // The moves of each style follow the practice room in order.
 // Power is percent of attack per hit. Heat is added on attack. A gate checks total heat, use reserves available heat.
 export const G=globalThis.SoulGame,catalog=G.getContent(),cards=catalog.cards
@@ -340,7 +341,7 @@ export function ruleText(m){
   if(m.school==='twilight')return sunRule(m)
   if(m.school==='sleight')return moonRule(m)
   if(m.school==='swarm')return swarmRule(m)
-  const parts=[]
+  const parts=[],art=artRules(m),limit=(key,n)=>art?.[2]?.[key]||n
   if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
   if(m.when)parts.push(triggers[m.when][0]+(m.hits?'每击':'')+'+'+m.plus+'%'+(m.crit?'，必暴':''))
   if(m.counter){
@@ -359,17 +360,18 @@ export function ruleText(m){
   if(m.draw)parts.push('抽'+m.draw+'张')
   if(m.seek)parts.push('检索1张可用换武牌')
   if(m.echo)parts.push('每击追加上击总基础威力的'+m.echo+'%，上限200%')
-  if(m.gem)parts.push('获得'+m.gem+'颗晶石，上限4')
+  if(m.gem)parts.push('获得'+m.gem+'颗晶石，上限'+limit('gems',4))
   if(m.crush)parts.push('消耗全部晶石，每颗+'+m.crush+'%攻击力')
   if(m.flag)parts.push('立'+colorNames[m.flag]+'旗，下两张攻击各'+(m.flag==='blue'?'获得45%护盾':'追加35%攻击力'))
   if(m.star)parts.push(m.star+'攻后点亮星光，强化下次摘星')
   if(m.track)parts.push('霜隼追踪此目标')
-  if(m.thorn)parts.push('荆棘+'+m.thorn+'（上限4），行动前每层20%伤害，共2次')
+  if(m.thorn)parts.push('荆棘+'+m.thorn+'（上限'+limit('thorn',4)+'），行动前每层20%伤害，共2次')
   if(m.pluck)parts.push('消耗荆棘，每层+'+m.pluck+'%攻击力')
-  if(m.sand)parts.push('存'+m.sand+'枚时砂，上限3')
+  if(m.sand)parts.push('存'+m.sand+'枚时砂，上限'+limit('sand',3))
   if(m.time)parts.push('消耗时砂，每枚每击+'+m.time+'%攻击力')
   if(m.tint)parts.push('调入'+colorNames[m.tint]+'剂。赤蓝盾100%，蓝金抽2，赤金蓄力45%，同色盾60%')
-  if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
+  if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多'+limit('spectrum',4)+'种')
+  if(art)return '① '+art[0]+'\n② '+art[1]+'\n③ '+parts.join(' · ')
   if(!swordRules[m.school])return parts.join(' · ')
   if(m.chargeFocus)parts.push('过热时蓄力下击：超出名义上限的比例转为增伤，最高+100%，不叠加')
   if(m.trueRelease)parts.push('出牌前已达真蓄极限且以排热发动时，改为全体，后续每击不再减至四分之一')

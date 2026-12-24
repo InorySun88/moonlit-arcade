@@ -2,6 +2,7 @@ import './incarnations.js'
 import {dealFlags} from './katana-book.js'
 import './relics.js'
 import {hasShadowGauges} from './sun.js'
+import {arts} from './weapon-arts.js'
 import * as chapter from '../chapter-one.js'
 import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble} from './katana-schools.js'
 
@@ -57,7 +58,8 @@ for(const k of keys){
     const end=ids.find(id=>cards[id].move.finish)
     // Keep the mixed deck's original physical cards when a changed face switches role.
     list.push(light[0],light[1],style==='lotus'?ids.find(id=>cards[id].move.book==='pluck'):light.at(-1),aid,strong,end)
-    presets[style]=style==='oboro'?[...ids,...ids.slice(0,5),ids[7],...Array(3).fill(ids[0]),ids[3],ids[1],...links]:
+    const recipe=arts.recipe(k,style)
+    presets[style]=recipe?[...ids.flatMap((id,i)=>Array(recipe[i]).fill(id)),...links]:style==='oboro'?[...ids,...ids.slice(0,5),ids[7],...Array(3).fill(ids[0]),ids[3],ids[1],...links]:
       [...ids,...ids,...(style==='lotus'?ids.slice(0,4):light.slice(0,2)),...links]
   }
   const extras=deckKeys(k).filter(id=>!list.includes(id))
@@ -299,6 +301,7 @@ function migrate(s){
   G.forms.restore(s)
   migrateGreatsword(s.battle)
   migrateBlade(s.battle)
+  arts.refresh(s.battle,cards)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
   if(s.campaignMode===chapter.mode){
     migrateDaggerCycle(s.battle)
@@ -569,6 +572,7 @@ function clearBladeGauge(b){b.bladeRank=b.bladeGauge=b.bookRank=b.bookGauge=b.ob
 function clearWeaponGauge(b){
   clearShadowGauge(b)
   clearBladeGauge(b)
+  arts.clear(b)
 }
 function swap(s,d,p){
   const b=s.battle,link=d.link,options=targets(b,link)

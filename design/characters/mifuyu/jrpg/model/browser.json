@@ -1,0 +1,58 @@
+{
+  "engine": "Chromium 153.0.8010.12",
+  "offline": true,
+  "pages": [
+    {
+      "page": "viewer.html",
+      "width": 1440,
+      "height": 932,
+      "touchSimulation": false,
+      "overflow": 0,
+      "failures": []
+    },
+    {
+      "page": "field.html",
+      "width": 1440,
+      "height": 932,
+      "touchSimulation": false,
+      "overflow": 0,
+      "failures": []
+    },
+    {
+      "page": "viewer.html",
+      "width": 844,
+      "height": 390,
+      "touchSimulation": true,
+      "overflow": 0,
+      "failures": []
+    },
+    {
+      "page": "field.html",
+      "width": 844,
+      "height": 390,
+      "touchSimulation": true,
+      "overflow": 0,
+      "failures": []
+    },
+    {
+      "page": "viewer.html",
+      "width": 667,
+      "height": 375,
+      "touchSimulation": true,
+      "overflow": 0,
+      "failures": []
+    },
+    {
+      "page": "field.html",
+      "width": 667,
+      "height": 375,
+      "touchSimulation": true,
+      "overflow": 0,
+      "failures": []
+    }
+  ],
+  "sha256": {
+    "viewer.html": "55613945cd0c2d0c53ee843995c166700f688b1cae82474f67010f935a3fb002",
+    "field.html": "a9bc84da49c52731cb3eb5a2cd4284fdc23c0e7e43b5b89b02cee9345faa3000"
+  }
+}

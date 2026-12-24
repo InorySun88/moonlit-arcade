@@ -56,7 +56,7 @@ const tag=(id,n)=>n?'<span class="tag">'+html(id)+' '+html(n)+'</span>':''
 const airStatus=u=>(u.airborne?' 浮空':'')+(u.oboroMarks?' 胧 ×'+u.oboroMarks:'')
 const airTag=u=>'<span class="airTag" data-air="'+html(u.instanceId)+'">'+airStatus(u)+'</span>'
 const lotusTag=u=>u.lotusSeeds||u.lotusLayers?'<span class="lotusTag">'+(u.lotusSeeds?'种子 ×'+u.lotusSeeds:'')+(u.lotusLayers?' 红莲 ×'+u.lotusLayers:'')+'</span>':''
-const zenithTag=u=>tag('惩戒',u.oathChastise!=null?'大剑受伤 +50%':'')+tag('天坠易伤',u.zenithVulnerability?'+'+u.zenithVulnerability+'%':'')
+const zenithTag=u=>tag('惩戒',u.oathChastise!=null?'大剑受伤 +50%':'')+tag('天坠易伤',u.zenithVulnerability?'+'+u.zenithVulnerability+'%':'')+tag('枪标',u.spearMarks?'×'+u.spearMarks:'')
 const stateNames={charge:'攻击蓄力',counter:'反击架势',lotusSeeds:'红莲种子',lotusLayers:'红莲',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
 const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.name||stateNames[st.id]||st.id,st.remaining)).join('')
 const playerPic=facePic(illustration('study-e01-calm'))
@@ -632,7 +632,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
     box.classList.toggle('lotusRule',c.move?.school==='lotus'||shadow(c.move))
-    box.classList.toggle('hammerRule',c.family==='hammer'&&!!c.move)
+    box.classList.toggle('artsRule',!!G.arts.books[c.family]&&!!c.move)
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
     box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span>'+(reason?'<em>'+html(reason)+'</em>':'')+'<p>'+html(own)+'</p>'+
       ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+

@@ -3,15 +3,13 @@ import {PI,tau,sin,cos,fade,V,grid,tube} from './geometry.js'
 import {front} from './outer-gate.js'
 import {moving,place} from './outer-east.js'
 import {mechanisms} from './outer-cellar.js'
-import {furnishRooms} from './chapel-rooms.js'
-import {naveFittings} from './chapel-porch.js'
 
 const ivory=0xe0d7cb,silver=0xd2dbed,slate=0x505671,iron=0x292739,gold=0xffda88,brass=0xc99150
 const copper=0xb26541,verdigris=0x468783,ebony=0x42212a,oak=0x8b5036,wine=0x9c113a
 const ice=new Color(.29,1.21,2.18),ember=new Color(2.16,.069,.076),wick=new Color(4.8,1.65,.28)
 const sides=[-1,1],q=PI/2
 
-export function furnishHalls(parts,arrange){
+export function furnishHalls(parts,arrange,chapel){
   const {layout,put,m,kit,drum,cube,disc,ring,flame,lanterns,roses}=parts
   const metal=m.bronze
   function foot(p,w,d){
@@ -485,6 +483,7 @@ export function furnishHalls(parts,arrange){
     }
   }
   if(!layout.chapel)return
+  const {naveFittings,furnishRooms}=chapel
   // Side bays use the same local +Z front and collision half-extents as the main exhibits.
   function confessional(p){
     foot(p,2.25,1.35)

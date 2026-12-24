@@ -435,8 +435,8 @@ const weakness=e=>(1+(e.exposed||0)/100)*(1+((e.shattered?G.court.vulnerability:
 // A strike aimed at one enemy is quoted with that enemy's own openings, and one that reads its
 // target is quoted for the selected enemy. Strikes share a certain critical unless they state their own.
 const volley=(b,art,defense,{scope,sure}={})=>(art?.strikes||[]).filter(x=>x.n).map(x=>{
-  const aim=x.target&&b.enemies.find(e=>e.instanceId===x.target)
-  return (scope?x.all?'全体':'单体':'')+Math.round((x.expect||x.power)*(aim?weakness(aim):defense))+'%'+(x.n>1?'×'+x.n:'')+(x.sure||(x.crit??sure)?'必暴':'')
+  const aim=x.target&&b.enemies.find(e=>e.instanceId===x.target),power=(x.expect||x.power)*(aim?weakness(aim):defense)
+  return (scope?x.all?'全体':'单体':'')+Math.round(power)+'%'+(x.n<2?'':weight(x.channel,x.n)<x.n?' + '+Math.round(power/4)+'%×'+(x.n-1):'×'+x.n)+(x.sure||(x.crit??sure)?'必暴':'')
 })
 // Weapon arts read the finished quote once, so the card face and the strike cannot disagree.
 function arted(s,d,p,q){

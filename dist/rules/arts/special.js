@@ -1,10 +1,10 @@
 // 超频: the third move of every cycle runs twice.
 export const sandCap=6,formCap=8
 export const special={
-  common:'每打出3张秘械牌，第3张「超频」：攻击增伤100%并再打一遍；辅助的护盾、蓄力与时砂翻倍。回合结束或换武重新计数。',
+  common:'每打出3张秘械牌，第3张「超频」：攻击增伤100%并再打一遍，落空也照样重打；辅助的护盾、蓄力与时砂翻倍。回合结束或换武重新计数。',
   schools:{
     clock:'时砂上限提高到6；存满6枚时，消耗时砂的招式改打全体。时轮牌超频时倒转时间：退还本招热量。',
-    elixir:'每次调和令本回合后续炼星攻击增伤15%，最多5次；调和满5次后，攻击改打全体。超频的药剂必定触发调和，三种反应一起生效。',
+    elixir:'每次调和令本回合后续炼星攻击增伤15%，最多5次；满5次后，攻击改打全体。超频的药剂必定调和，三种反应一起生效。',
     prism:'每张不同名的万象牌都算作用过一种武器，最多计8种，并满足本流派的换武条件。每种拟形令万象攻击增伤20%；集齐5种后，攻击改打全体。'
   },
   // Copies of each move in the practice order: openers, engine, then the payoff.
@@ -26,7 +26,7 @@ export const special={
     if(over&&m.power){
       q.bonus=(q.bonus||0)+100
       // The second run repeats every hit at its own strength and pays no heat.
-      q.strikes.push({n:hits,all,channel,power:base*rate*(1+q.bonus/100)})
+      q.strikes.push({free:true,n:hits,all,channel,power:base*rate*(1+q.bonus/100)})
     }
     q.refund=over&&k==='clock'
     q.note=over?'超频'+(q.refund?' · 退还热量':''):'齿轮 '+((b.gear||0)+1)+'/3'

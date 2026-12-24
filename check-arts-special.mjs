@@ -49,4 +49,12 @@ export default function({battle,cast,give,quote,arts}){
     g.hand=g.hand.filter(x=>x!==uid)
   }
   g.gear=0;cast(deep,'arts_prism_9',{heat:70});assert.equal(g.shades.length,8);assert.match(arts.readout(g),/拟形 8$/)
+  // The second run is a whole new attempt: it comes even when every hit of the first is dodged.
+  for(const chance of [.5,1])for(let seed=1;seed<=12;seed++){
+    const f=battle('special',{seed:seed*7919,style:'prism'}),z=f.battle
+    z.gear=2;for(const e of z.enemies)e.states.push({id:'evasion',chance,remaining:9})
+    r=cast(f,'arts_prism_5',{heat:0})
+    const tries=r.events.filter(e=>(e.type==='evade'&&e.target!=='player'||e.type==='damage')&&e.follow)
+    assert.equal(tries.length,r.p.hits);assert.equal(z.gear,0)
+  }
 }

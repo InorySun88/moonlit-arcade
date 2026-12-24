@@ -2,6 +2,8 @@
 // Image payloads are checked here; real decoding/WebGL is covered by check-character-tier-browser.mjs.
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
+import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {characterAssets,shippedFiles} from './dist/character-assets.js'
 import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
@@ -112,4 +114,133 @@ for (const id of ['sosuke','yayoi','yae']){
   assert.equal(hero.root.getObjectByName('Cast sosuke full'),live);assert(!hero.rig.visible)
   selected.actor.hide();const done=gets.length;set('1');assert.equal(gets.length,done)
 }
-console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal.')
+// Every card a practice character can play needs a motion of its own. A missing clip used to
+// fall back to Idle, and the hit landed on a figure standing still.
+let played=0,lent=0
+{
+  loadTestRules(name=>readFileSync(new URL('./dist/'+name,import.meta.url),'utf8'))
+  const {G,catalog}=await import('./dist/rpg.js')
+  const {practice,disciplines}=await import('./dist/practice.js')
+  const {cues}=await import('./dist/duel.js')
+  const {gesture,footwork}=await import('./dist/strikes.js')
+  const {cardMotion,motions}=await import('./dist/card-motions.js')
+  const {trainees}=await import('./dist/practice-roster.js')
+  const families={sosuke:'spear',yayoi:'special',tsubaki:'whip',akari:'daggers',yae:'hammer'}
+  assert.deepEqual(Object.keys(trainees).filter(k=>k!=='yinling').sort(),Object.keys(families).sort())
+  const borrow=c=>Object.assign(c,{family:'daggers',form:0,heavy:false,ranged:false,pierce:false})
+  const listed={weapon_spear:'gale_01',tech_spear:'gale_02',weapon_special:'clock_01',tech_special:'clock_02',
+    weapon_whip:'briar_01',tech_whip:'briar_02',weapon_daggers:'twilight_01',arts_sleight_9:'sleight_10'}
+  const seen={}
+  for(const [who,family] of Object.entries(families)){
+    const style=Object.keys(disciplines).find(k=>disciplines[k].family===family)
+    const actor={family,style,freeOnly:true,...who==='akari'?{borrow}:{}},strikes=[]
+    for(const [school,d] of Object.entries(disciplines))if(d.family===family)for(const id of d.cards){
+      let cast
+      // Some cards need a shield, moonlight or an earlier attack.
+      for(const setup of [[],[0],[0,10],[1],[5]]){
+        const demo=practice(G.newGame(178,'all-cards'),family,undefined,actor);demo.choose(school)
+        if(setup.some(i=>!demo.dispatch({type:'play',index:i}).ok))continue
+        const action={type:'play',index:demo.state.battle.hand.indexOf(id)},res=demo.dispatch(action)
+        if(!res.ok)continue
+        cast=cues(res.events,action,false,null,actor).filter(c=>c.kind==='strike');break
+      }
+      assert(cast?.length,who+' cannot play '+id);strikes.push(...cast.map(c=>({c,school})))
+    }
+    // 万灯 as it settles, waits and all, then every attack she could draw with it.
+    const queues=[]
+    if(who==='akari')for(const [school,d] of Object.entries(disciplines))for(const id of d.cards)if(id==='arts_swarm_9'||d.family!==family){
+      for(const setup of [[],[0],[0,10],[1],[5]]){
+        const demo=practice(G.newGame(178,'all-cards'),d.family);demo.choose(school)
+        if(setup.some(i=>!demo.dispatch({type:'play',index:i}).ok))continue
+        const action={type:'play',index:demo.state.battle.hand.indexOf(id)},res=demo.dispatch(action)
+        if(res.ok){queues.push([id,cues(res.events,action,false,null,actor)]);break}
+      }
+    }
+    queues.sort((a,b)=>(b[0]==='arts_swarm_9')-(a[0]==='arts_swarm_9'))
+    const host=new T.Group(),skin=characterModel(who,host),took=[]
+    for(const [value,tier] of [['1','lite'],['2','full']]){
+      set(value);assert(await skin.start());assert.equal(skin.tier,tier)
+      const joints=[],feet=[]
+      skin.scene.traverse(o=>{if(o.isBone){joints.push(o);if(/^(r|l|right|left)_?foot$/i.test(o.name))feet.push(o)}})
+      const local=()=>joints.map(b=>b.quaternion.clone())
+      const furthest=(a,b)=>a.reduce((n,q,i)=>Math.max(n,q.angleTo(b[i])),0)
+      const ankle=()=>{host.updateMatrixWorld(true);return Math.min(...feet.map(b=>b.matrixWorld.elements[13]))}
+      const {grip,soles}=motions[who];let clock=5
+      skin.play(clock,null,grip,soles);const floor=ankle();assert.equal(feet.length,2)
+      // Leaving a battle halfway through a change of pose must not leave anything behind.
+      const clean=()=>{skin.sample('Idle',2);host.updateMatrixWorld(true);return joints.map(b=>b.matrixWorld.elements.slice())}
+      const midway=Object.values(motions[who].clips||{})[0]||'Crush',untouched=clean();skin.play(clock,null,grip,soles)
+      skin.play(clock+.1,[midway,.3],grip,soles);skin.play(clock+.15,[midway,.35],grip,soles)
+      for(const [i,m] of clean().entries())for(const [k,v] of m.entries())assert(Math.abs(v-untouched[i][k])<1e-5,who+' '+joints[i].name)
+      const names=[]
+      for(const {c,school} of strikes){
+        const id=c.artId||c.id,label=who+' '+tier+' '+id,at=age=>cardMotion(who,{id,move:c.move,magic:c.magic,age,span:c.span,hits:c.hits},skin.has)
+        const beats=c.magic?[c.impact]:[...new Set(c.hits.map(h=>h.at))]
+        for(const [k,age] of beats.entries()){
+          const take=at(age);assert(take,label+' stands still');assert.notEqual(take[0],'Idle',label);assert(skin.has(take[0]),label)
+          names.push([school,id,k,take[0],+take[1].toFixed(4)])
+        }
+        const first=at(beats[0]);if(listed[id]&&!c.magic){assert.equal(first[0],listed[id],label);seen[id]=true}
+        // Play it on screen: away from the idle at the hit, no boot under the floor, and all
+        // the way back afterwards without a jump.
+        skin.play(clock+=1,null,grip,soles);const still=local();let before=still,step=0
+        for(let age=0;age<=c.span+.22;age+=1/60){
+          skin.play(clock+age,age<=c.span?at(age):null,grip,soles)
+          if(c.magic)assert(ankle()>floor-.01,label+' sinks at '+age.toFixed(2))
+          if(age>c.span){const now=local();step=Math.max(step,furthest(before,now));before=now}else before=local()
+          if(Math.abs(age-beats[0])<1/120)assert(furthest(still,before)>.2,label+' does not leave the idle')
+        }
+        assert(step<.6,label+' snaps home: '+step.toFixed(2))
+        played++
+      }
+      // 万灯 deals her attacks of every other school.
+      if(who==='akari')for(const id of Object.keys(catalog.cards)){
+        const take=cardMotion(who,{id,move:catalog.cards[id].move?.kind||'cleave',age:.254,span:.6,hits:[{at:.254}]},skin.has)
+        assert(take&&skin.has(take[0]),'朱里 borrows '+id)
+      }
+      // The ankle can keep its height while the toe goes through the floor. Look at the boots.
+      if(queues.length){
+        host.position.y=0;skin.play(clock+=1,null,grip,soles);host.updateMatrixWorld(true)
+        const boots=[],v=new T.Vector3()
+        skin.scene.traverse(m=>{
+          if(!m.isSkinnedMesh)return
+          const {position,skinIndex,skinWeight}=m.geometry.attributes,ids=feet.map(b=>m.skeleton.bones.indexOf(b))
+          for(let i=0;i<position.count;i++){
+            let w=0;for(let k=0;k<4;k++)if(ids.includes(skinIndex.getComponent(i,k)))w+=skinWeight.getComponent(i,k)
+            if(w>.6&&m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld).y<.05)boots.push([m,i])
+          }
+        })
+        const low=(some=boots)=>{
+          host.updateMatrixWorld(true);let y=Infinity
+          for(const [m,i] of some)y=Math.min(y,m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld).y)
+          return y
+        }
+        assert(boots.length>400);const rest=low(),some=boots.filter((_,i)=>i%Math.ceil(boots.length/400)===0),tried=new Set(),landings=[]
+        for(const [id,queue] of queues)for(const c of queue){
+          const strike=c.kind==='strike',beats=strike?c.hits.map(h=>+h.at.toFixed(3)):[]
+          if(id!=='arts_swarm_9'){
+            const key=[c.move,c.magic,c.span.toFixed(3),beats].join()
+            if(!strike||tried.has(key))continue
+            tried.add(key);skin.play(clock+=1,null,grip,soles)
+          }
+          for(let age=0;age<=c.span;age+=1/60){
+            const lift=strike&&!c.magic?footwork(c,age,gesture(c,age)).lift:0;host.position.y=lift
+            skin.play(clock+=1/60,strike?cardMotion(who,{id:c.artId||c.id,move:c.move,magic:c.magic,age,span:c.span,hits:c.hits,lands:c.lands},skin.has):null,grip,soles)
+            const y=low(some)-rest
+            assert(y>-.01,who+' '+tier+' '+id+' > '+(c.artId||c.id)+' boot '+(-y*100).toFixed(1)+' cm under the floor at '+age.toFixed(3))
+          }
+          if(id==='arts_swarm_9'&&strike)landings.push(c.id)
+        }
+        for(const id of ['arts_zenith_2','arts_geode_9','arts_lastlight_9'])assert(landings.includes(id),'seed 178 no longer lends '+id)
+        assert(tried.size>20);lent=tried.size;host.position.y=0
+      }
+      took.push(names)
+    }
+    assert.deepEqual(took[0],took[1],who+' differs between the tiers')
+    if(who==='yae')for(const school of ['forge','bells','geode'])
+      assert(new Set(took[0].filter(n=>n[0]===school).map(n=>n[3])).size===3,'八重 '+school+' repeats one swing')
+    skin.stop()
+  }
+  assert.deepEqual(Object.keys(seen).sort(),Object.keys(listed).sort())
+}
+console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {V,PI,clamp,fade,sin} from './geometry.js'
-import {characterModel,cardClip} from './character-model.js'
+import {characterModel,assistClip} from './character-model.js'
 import {contact} from './magic.js'
 import {arcAt,footwork,gesture} from './strikes.js'
 import {weaponArms} from './yinling.js'
@@ -110,7 +110,7 @@ export function fujino(layer,button){
     }
     mixer.setTime(clock) // Keep her blink, tassels and sleeve moving under the combat pose.
     fighter.pose(target,height,clip,t,clock)
-    const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?cardClip(clip.id,clip.move,'fujino'):'Guard'
+    const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?assistClip(clip.move):'Guard'
     skin?.sample(take,clock,Math.min(1,t/clip.span))
   }
   return {prepare,update,blocks,assist,get ready(){return !!mixer}}

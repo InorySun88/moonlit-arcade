@@ -1,7 +1,7 @@
 // node check-fujino-guidance.mjs [--browser]
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
+import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {buildMap} from './dist/area.js'
 import {crossed,fujinoPost,wallDirections,wallTarget,wallGuide,knowsJuzo} from './dist/outer-wall-plan.js'
@@ -23,6 +23,7 @@ const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
 const {createJourney,saveSlot}=await import('./dist/rpg.js')
 const {awakening,fujinoAdvice}=await import('./dist/awakening.js')
+const {storyPortrait,portraitLines}=await import('./dist/story-portraits.js')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
 const en=(en,zh)=>en,zh=(en,zh)=>zh,point=t=>({x:t.x,y:t.h,z:t.z})
 // Build a real post-breach save: walk the live edges and let the campaign
@@ -49,11 +50,12 @@ function readPost(j,kind,t=zh){
   while(dialog.open){
     const line=element('.storyText p').textContent,voice=element('.who strong').textContent
     assert(line&&voice&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
-    if(kind==='gate'&&dialog.dataset.speaker==='akari')assert.equal(element('.gateGuest').src,'./art/awakening/akari.webp')
+    if(kind==='gate'&&dialog.dataset.speaker==='akari')assert.equal(element('.gateGuest').src,'./art/awakening/akari-laugh.webp')
     if(kind!=='gate'){
-      const art={重藏:'juzo',Juzo:'juzo',藤乃:'guide',Fujino:'guide',银绫:'yinling',Yinling:'yinling'}[voice]
-      assert(art,'unknown post speaker '+voice)
-      assert.equal(element('.postSpeaker').src,'./art/awakening/'+art+'.webp')
+      const who={重藏:'juzo',Juzo:'juzo',藤乃:'fujino',Fujino:'fujino',银绫:'yinling',Yinling:'yinling'}[voice]
+      assert(who,'unknown post speaker '+voice)
+      assert.match(element('.postSpeaker').src,RegExp('/'+who+'(-[a-z]+)?\\.webp$'))
+      if(t===zh)assert.equal(element('.postSpeaker').src,'./art/awakening/'+storyPortrait(who,line)+'.webp')
     }
     const scan=fields.has('data-post-scan'),party=fields.has('data-post-party')
     if(scan){assert(party);assert.equal(voice,t===zh?'重藏':'Juzo')}
@@ -373,4 +375,16 @@ for(const {mode,key,beforeImpact,afterImpact} of cases)for(const [raw,stage] of 
   done.suspend()
 }
 console.log('Fujino: both modes, paired wine postern, south to the Rider, reachable front gate, Continue and chapter lock passed.')
+// Every expression cue names a real story line and a shipped picture. Rewording
+// a line without its cue would silently fall back to the calm face.
+{
+  const script=['awakening','field-post-story','altar-story'].map(f=>read(f+'.js')).join('\n')
+  for(const [who,line] of portraitLines){
+    assert(['"','\''].some(q=>script.includes(q+who+q+','+q+line+q)),'no such line: '+who+' '+line)
+    assert(existsSync(new URL('dist/art/awakening/'+storyPortrait(who,line)+'.webp',import.meta.url)),line)
+  }
+  assert.equal(new Set(portraitLines.map(String)).size,portraitLines.length,'one face per line')
+  for(const id of ['juzo-calm','fujino-calm','yinling'])assert(existsSync(new URL('dist/art/awakening/'+id+'.webp',import.meta.url)))
+}
+
 if(['--browser','--post-browser','--gate-browser','--post-resume','--legacy-post-browser'].some(flag=>process.argv.includes(flag)))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases,oldGate.saves)

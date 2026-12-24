@@ -972,17 +972,33 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       if(tally)tally.textContent=Number(tally.textContent)+d
     }
   }
+  // The log keeps the killing move, so say what it was and what would have softened it.
+  function fatal(b){
+    if(!b)return translate('Yinling has fallen.','银绫的生命耗尽了。')
+    return translate('You lost '+b.damage+' HP this turn and fell to '+html(b.name)+' from '+html(b.foe)+'.','这一回合失去 '+b.damage+' 点生命，倒在'+html(b.foe)+'的「'+html(b.name)+'」之下。')+
+      (b.charged?'<br>'+translate('That charged move only lands while the violet shield holds. Break it before you end the turn.','紫盾没破，蓄力招才会放出来。下次在结束回合前打破紫盾。'):
+      b.heat>=20?'<br>'+translate(b.heat+'% heat was left, so it hit '+b.heat+'% harder. Vent more before ending the turn to cool faster.','余热 '+b.heat+'%，这一击重了 '+b.heat+'%。结束回合前多排热，散热更快。'):'')
+  }
+  function setbackLines(chips){
+    const back=trip.setback(),lost=gains(back.loot)
+    if(back.xp)lost.unshift(translate('XP −','经验 −')+back.xp)
+    if(back.level<s.lv)lost.unshift('Lv. '+s.lv+' → '+back.level)
+    const spot=html((back.region?translate(back.region.en,back.region.name)+' · ':'')+translate(back.zone.en,back.zone.name))
+    return '<p>'+translate('You return to '+spot+' as you last saved it. '+(lost.length?'You lose:':'No loot or XP is lost.'),
+      '将回到「'+spot+'」存档时的样子，'+(lost.length?'这些会回退：':'没有物品或经验会损失。'))+'</p>'+(lost.length?chips(lost,translate('Lost','回退')):'')
+  }
   function result(){
     const r=trip.receipt
     if(!r)return
     const won=r.outcome==='win',loot=gains(r),jump=r.levelAfter>r.levelBefore
+    const chips=(list,label)=>'<div class="prizes" tabindex="0" aria-label="'+label+'">'+list.map(v=>'<span>'+v+'</span>').join('')+'</div>'
     $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):'战败')+
-      '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:'银绫的生命耗尽了。')+'</p>'+
-      (won?'<div class="prizes" tabindex="0" aria-label="战利品">'+loot.map(v=>'<span>'+v+'</span>').join('')+'</div>'+
+      '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:fatal(r.blow))+'</p>'+
+      (won?chips(loot,'战利品')+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
         (r.masteryReward?'<p>武器熟练度　'+html(r.masteryReward.xp||r.masteryReward.amount||r.masteryReward.gained||'已提升')+'</p>':''):
-        '<p>返回最近一次休息的存档。此后取得的物品和经验会一并回退。</p>')+
-      button('continue',won?'继续探索':'读取存档','primary')
+        setbackLines(chips))+
+      button('continue',won?'继续探索':translate('Return to checkpoint','归返'),'primary')
     hud.classList.add('resolved')
     $('resolution').hidden=false
     $('resolution').querySelector('button').focus({preventScroll:true})

@@ -56,7 +56,7 @@ export function gains(r){
   if(r.gold)lines.push(r.gold+' G')
   if(r.materials)lines.push('魂晶 × '+r.materials)
   for(const k of [...(r.relics||[]),...(r.unlocks||[])])lines.push(html(k))
-  for(const g of r.items||[])lines.push(title(g))
+  for(const [name,n] of counts((r.items||[]).map(title)))lines.push(name+(n>1?' × '+n:''))
   for(const c of r.cards||[])if(c.kind!=='equipment'&&c.name)lines.push(html(c.name)+(c.amount>1?' × '+c.amount:''))
   for(const [k,n] of Object.entries(r.inventory||{}))lines.push(label(n,catalog.items?.[k]?.name||k))
   for(const [k,n] of Object.entries(r.fragments||{}))lines.push(label(n,catalog.monsters[k]?.name+'碎片'))

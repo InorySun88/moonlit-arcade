@@ -608,8 +608,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         s.openingLesson=startLesson()
       armed=null;receipt=null
       if(initiative&&s.battle){
+        const foes=s.battle
         G.fieldOpening(s,initiative)
-        if(!s.battle&&s.gameOver)receipt={...s.lastBattle,outcome:'lose'}
+        if(!s.battle&&s.gameOver)receipt=fallen(foes)
       }
       // Normal field combat returns to the contact point, not the previous cell save.
       // Keep defeat on the separate checkpoint, and do not write anything on a miss.
@@ -971,8 +972,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   const before=()=>({n:s.items.length,gold:s.gold,materials:s.materials,relics:s.relics.length,
     fragments:{...s.fragments},inv:{...W.data(s).inventory},hp:s.hp})
+  const diff=(a={},b={})=>Object.fromEntries(Object.entries(a).filter(([k,v])=>v>(b[k]||0)).map(([k,v])=>[k,v-(b[k]||0)]))
   function collect(prev,cards){
-    const diff=(a={},b={})=>Object.fromEntries(Object.entries(a).filter(([k,v])=>v>(b[k]||0)).map(([k,v])=>[k,v-(b[k]||0)]))
     return {items:s.items.slice(prev.n),cards,gold:s.gold-prev.gold,materials:s.materials-prev.materials,
       relics:s.relics.slice(prev.relics),fragments:diff(s.fragments,prev.fragments),inventory:diff(W.data(s).inventory,prev.inv)}
   }
@@ -1109,7 +1110,26 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       receipt={...s.lastBattle,...collect(prev,settle())}
       if(battle.worldEventId===openingEnemy&&!W.data(s).flags.fujino_companion)
         receipt.altarPromise=true
-    }else if(s.gameOver)receipt={...s.lastBattle,outcome:'lose'}
+    }else if(s.gameOver)receipt=fallen(battle)
+  }
+  // Name the last move only when the log proves it: a card's life cost can also end a fight.
+  function fallen({events:log,enemies}){
+    const last=log.findLast(e=>e.type==='life-cost'||e.type==='damage'&&e.target==='player'&&e.hp>0)
+    const foe=enemies.find(e=>e.instanceId===last?.source)
+    const cast=log.findLast(e=>e.type==='enemy-windup'&&e.actor===last?.source)
+    const blow=foe&&cast?.skillId===last.skillId&&{foe:foe.name,name:cast.name,charged:!!cast.charged,heat:last.vulnerability||0,
+      damage:log.reduce((n,e)=>n+(e.type==='damage'&&e.target==='player'&&e.turn===last.turn?e.hp:0),0)}
+    return {...s.lastBattle,outcome:'lose',...(blow&&{blow})}
+  }
+  // What returning to the checkpoint takes back, in the shape of a reward.
+  function setback(){
+    const c=s.checkpoint,kept=new Set(c.items.map(g=>g.uid)),over=k=>Math.max(0,s[k]-c[k])
+    const books=o=>({...o.souls.red,...o.souls.gray,...o.bossCopies})
+    const cards=Object.entries(diff(books(s),books(c))).map(([id,amount])=>({name:G.definition(s,id)?.name,amount}))
+    return {zone:area(c.zone).zones.get(c.node),region:c.zone===s.zone?null:regions[c.zone],level:c.lv,xp:over('xp'),
+      loot:{gold:over('gold'),materials:over('materials'),items:s.items.filter(g=>!kept.has(g.uid)),cards,
+        relics:s.relics.filter(k=>!c.relics.includes(k)),fragments:diff(s.fragments,c.fragments),
+        inventory:{...diff(s.worldState?.inventory,c.worldState?.inventory),healing_potion:over('potions')}}}
   }
   function introduceAssist(){
     const l=s.openingLesson
@@ -1212,5 +1232,5 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
-    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}
+    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,setback,leave}
 }

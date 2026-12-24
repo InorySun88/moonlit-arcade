@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-export default function({battle,cast}){
+export default function({battle,cast,give,quote,arts}){
   // 时轮: the third move runs twice and gives its heat back.
   const s=battle('special',{foes:1}),b=s.battle
   cast(s,'weapon_special',{heat:0});cast(s,'arts_clock_3');const heat=b.heat
@@ -24,4 +24,29 @@ export default function({battle,cast}){
   assert.equal(v.shades.length,4);v.cadence=[]
   r=cast(p,'arts_prism_9',{heat:75})
   assert.equal(r.p.targetMode,'all');assert.equal(r.p.art.bonus,100);assert.equal(r.p.base,420+160*6)
+  // Overclocked finishers repeat every hit at its own strength, and 时轮 takes no heat for it.
+  for(const [id,school] of [['arts_clock_9','clock'],['arts_elixir_9','elixir']]){
+    const f=battle('special',{foes:1,style:school}),z=f.battle
+    Object.assign(z,{gear:2,heat:69,heatUsed:school==='elixir'?0:20,tint:null})
+    const used=z.heatUsed
+    r=cast(f,id)
+    assert(r.p.art.over);assert(r.main.length>1);assert.equal(r.follow.length,r.main.length)
+    for(const run of [r.main,r.follow])run.forEach((h,i)=>assert(Math.abs(h.raw/r.main[0].raw-(i?.25:1))<1e-6,id+' hit '+i))
+    if(school==='clock'){
+      assert.deepEqual([r.p.heat,z.heat,z.heatUsed],[69,69,used]);assert(!r.p.overheat)
+      assert(cast(f,'weapon_special').main.length,'the turn goes on')
+    }else assert(z.heatUsed>used)
+  }
+  // 拟形 counts eight at most: number, bonus, status line, repeats and a reloaded fight.
+  let deep=battle('special',{style:'prism'}),g=deep.battle
+  g.shades=[2,3,4,5,6,7,8].map(n=>'arts_prism_'+n)
+  const eighth=quote(deep,give(deep,'arts_prism_1')).art;assert.equal(eighth.bonus,160)
+  cast(deep,'arts_prism_1',{heat:0});assert.equal(g.shades.length,8);assert.match(arts.readout(g),/拟形 8$/)
+  for(const id of ['arts_prism_9','arts_prism_1'])for(const over of [false,true]){
+    g=deep.battle;g.gear=over?2:0;g.heat=70
+    const uid=give(deep,id);deep=structuredClone(deep);g=deep.battle
+    assert.equal(quote(deep,uid).art.bonus,over?260:160)
+    g.hand=g.hand.filter(x=>x!==uid)
+  }
+  g.gear=0;cast(deep,'arts_prism_9',{heat:70});assert.equal(g.shades.length,8);assert.match(arts.readout(g),/拟形 8$/)
 }

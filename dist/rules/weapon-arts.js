@@ -17,6 +17,8 @@ export function clear(b,turn=false){
 export function quote(s,d,q){
   if(native(s.battle,d))return books[d.family].quote(s,d,q)
 }
+// A channelled finisher lands its later hits at a quarter, so they count as a quarter.
+export const weight=(channel,hits)=>channel&&!channel.full?1+(hits-1)/4:hits
 // Landed hits per enemy. A dodge leaves no damage event, so it never counts.
 export function tally(events,id){
   const hits=new Map
@@ -50,7 +52,7 @@ export function strikes(s,d,p,ctx,main){
         G.selectEnemy(s,next)
       }
       const prey=x.hunted&&ctx.prey===b.enemies[b.enemyIndex].instanceId
-      G.effect(s,{op:'damage',mult:(prey?x.hunted:x.power)/100,hits:n,cast:x.chase?x.n-left+1:undefined,targetMode:x.all?'all':'single'},child)
+      G.effect(s,{op:'damage',mult:(prey?x.hunted:x.power)/100,hits:n,cast:x.chase?x.n-left+1:undefined,channel:x.channel&&{...x.channel,free:true},targetMode:x.all?'all':'single'},child)
       left-=n
     }
     ctx.damage=(ctx.damage||0)+child.damage
@@ -69,7 +71,7 @@ export const trigger=(b,d)=>native(b,d)&&!!books[d.family].trigger?.(b,d.move)
 export const forms=(b,d)=>native(b,d)&&books[d.family].forms?.(b,d)||0
 export const fuses=(b,d)=>native(b,d)&&!!books[d.family].fuses?.(b,d.move)
 // Used by the hint only. A loaded payoff is worth more than another setup card.
-export const weigh=p=>p.art?(p.art.heavy?25:0)+Math.min(70,(p.art.strikes||[]).reduce((n,x)=>n+x.n*(x.expect||x.power),0)/12):0
+export const weigh=p=>p.art?(p.art.heavy?25:0)+Math.min(70,(p.art.strikes||[]).reduce((n,x)=>n+weight(x.channel,x.n)*(x.expect||x.power),0)/12):0
 export const recipe=(family,style)=>books[family]?.decks[style]
 export const readout=b=>live(b)?books[b.arm].readout(b):''
 export const rules=m=>{

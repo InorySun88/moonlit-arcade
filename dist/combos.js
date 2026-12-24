@@ -5,7 +5,7 @@ import {arsenal} from './rules/arsenal.js'
 import {resonance,accent} from './rules/resonance.js'
 import {ignition,venting,planLotus,castLotus,finishLotus} from './rules/lotus.js'
 import {mirror} from './rules/mirror.js'
-import {arts} from './rules/weapon-arts.js'
+import {arts,weight} from './rules/weapon-arts.js'
 import {fee,planHeat,finishTypes,sunlit,moonlit,sunAttack,hasShadowGauges,gaugeLock} from './rules/sun.js'
 export {disciplines,keys,families,category,finishTypes,shadow}
 // A source check, not a hand/deck flag: borrowed cards, copies wielded by
@@ -408,11 +408,9 @@ function calculate(s,d,i,pick,blade){
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
     detail:[art?.note,p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',foe.airborne&&(p.slam||m.slam)?'砸落 +'+G.katana.slamDamage(foe,(foe.oboroMarks||0)):'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
 }
-// A channelled finisher lands its later hits at a quarter, so they count as a quarter.
-const weight=(channel,hits)=>channel&&!channel.full?1+(hits-1)/4:hits
 const weakness=e=>(1+(e.exposed||0)/100)*(1+((e.shattered?G.court.vulnerability:0)+(e.zenithVulnerability||0))/100)
 const volley=(art,defense,scope)=>(art?.strikes||[]).filter(x=>x.n).map(x=>
-  (scope?x.all?'全体':'单体':'')+Math.round(x.power*defense)+'%'+(x.n>1?'×'+x.n:''))
+  (scope?x.all?'全体':'单体':'')+Math.round(x.power*defense)+'%'+(x.n<2?'':weight(x.channel,x.n)<x.n?' + '+Math.round(x.power*defense/4)+'%×'+(x.n-1):'×'+x.n))
 // Weapon arts read the finished quote once, so the card face and the strike cannot disagree.
 function arted(s,d,p,q){
   const b=s.battle,art=arts.quote(s,d,{...q,cards})
@@ -421,6 +419,8 @@ function arted(s,d,p,q){
   if(art.all)p.targetMode='all'
   if(art.refund){
     p.heat=b.heat;p.heatUsed=b.heatUsed;p.overheat=false
+    // A channelled finisher pays hit by hit. Its refund holds the gauge where it was.
+    if(p.channel)p.channel={...p.channel,frames:p.channel.frames.map(f=>({...f,heat:b.heat,heatUsed:b.heatUsed}))}
   }
   if(!d.move.power){
     p.detail=[p.detail,art.note].filter(Boolean).join(' · ')

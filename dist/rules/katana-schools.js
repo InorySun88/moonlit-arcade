@@ -169,14 +169,14 @@ export const moves={
     hit(16,72,{all:true,star:1}),aid(15,100,{star:2}),
     curse(20,33,{star:1}),hit(17,37,{hits:3,when:'star',plus:21}),
     hit(18,115,{when:'star',plus:87,draw:1}),heavy(44,23,56,{all:true,hits:3,when:'star',plus:31}),
-    end('limit',65,456,{when:'star',plus:280})
+    end('limit',65,520,{when:'star',plus:340})
   ],
   falcon:[
     hit(12,73,{track:true}),hit(14,84,{when:'tracked',plus:53,draw:1}),
     hit(15,42,{hits:2,track:true,lift:1}),aid(15,70,{draw:2}),
     hit(16,98,{track:true,shield:45}),hit(18,50,{hits:2,when:'tracked',plus:41}),
     heavy(28,23,148,{when:'tracked',plus:118}),heavy(45,24,174,{all:true,when:'tracked',plus:76}),
-    end('use',65,470,{when:'tracked',plus:260})
+    end('use',65,470,{all:true,when:'tracked',plus:260})
   ],
   focus:[
     hit(12,83,{when:'cold',plus:34}),hit(16,69,{all:true,when:'cold',plus:32}),

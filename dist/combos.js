@@ -852,7 +852,7 @@ function hint(s,auto=false){
         (b.strikes<2?20-m.open:0)+Math.min(30,p.base*p.hits/8)+arts.weigh(p)
       if(soul&&(!p.overheat||b.comboHits+p.hits>=6))score+=240+Math.min(Math.max(6-b.comboHits,0),p.hits)*14
     }else if(m.counter)score=2
-    else score=(!b.heatUsed&&b.strikes>=2&&b.localStrikes?190:7)+((m.cooling||0)>b.coolingBuff?4:0)+(m.mark||m.focus||0)/10
+    else score=(!b.heatUsed&&b.strikes>=2&&b.localStrikes?190:7)+((m.cooling||0)>b.coolingBuff?4:0)+(m.mark||m.focus||0)/10+(b.arrows?.length>2?2*arts.weigh(plan(s,d,i)):0)
     if(soul){
       if(m?.use&&b.heatUsed<20)score=400+m.use
       if(d.link||m?.finish&&!enemy(b).violet)score=Math.min(score,45)

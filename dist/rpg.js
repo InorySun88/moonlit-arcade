@@ -12,7 +12,7 @@ import {cellarFloor} from './cellar-floor.js'
 import {connectTower} from './avenue-plan.js'
 import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
-import {votiveAt} from './votive.js'
+import {votiveAt,openAisle} from './votive.js'
 import {covenants,collectSeals,offerSeal} from './friendships.js'
 import {birth,postGuards,operateWall,crossed,knowsJuzo,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {regions,upperGalleries} from './regions.js'
@@ -253,7 +253,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(!already||original==null)return true
     for(const [at,p] of [[s.checkpoint,checkpoint],[s,place]]){
       const target=area(at.zone)
-      if(target.baseBlocks==null)mount(target)
+      // Do not build a second district only to look at the rollback point.
+      const spare=at===s.checkpoint&&at.zone!==s.zone&&openAisle(target,p)
+      if(target.baseBlocks==null&&!spare)mount(target)
       if(valid(p,at,at===s.checkpoint))continue
       already=false
       incompatible=awakening=true

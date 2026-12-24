@@ -26,12 +26,19 @@ export const districts=new Map([
 
 // Only the room sizes are needed to compile events. Defer navigation meshes
 // and collision data until a player enters a district or opens its map.
+// A few footprints overlap, so stamp each tile with its room and count it once.
+const plot=new Uint16Array(65536)
+let room=0
 for(const spec of districts.values()){
   spec.sizes=spec.plan.sites.map(({footprint})=>{
-    const cells=new Set()
+    let size=0
+    room++
     for(const [x,y,a,b] of footprint)
-      for(let j=y;j<=b;j++)for(let i=x;i<=a;i++)cells.add(j*256+i)
-    return cells.size
+      for(let j=y;j<=b;j++)for(let i=x;i<=a;i++){
+        const k=j*256+i&65535
+        if(plot[k]!==room){plot[k]=room;size++}
+      }
+    return size
   })
   for(const {id,x,y,X,Y} of spec.plan.stairs)spec.sizes[id]+=1+Math.abs(x-X)+Math.abs(y-Y)
 }

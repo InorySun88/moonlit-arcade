@@ -23,7 +23,7 @@ const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
 const {createJourney,saveSlot}=await import('./dist/rpg.js')
 const {awakening,fujinoAdvice}=await import('./dist/awakening.js')
-const {storyPortrait,portraitLines}=await import('./dist/story-portraits.js')
+const {storyPortrait,portraitLines,portraitSets}=await import('./dist/story-portraits.js')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
 const en=(en,zh)=>en,zh=(en,zh)=>zh,point=t=>({x:t.x,y:t.h,z:t.z})
 // Build a real post-breach save: walk the live edges and let the campaign
@@ -385,6 +385,8 @@ console.log('Fujino: both modes, paired wine postern, south to the Rider, reacha
   }
   assert.equal(new Set(portraitLines.map(String)).size,portraitLines.length,'one face per line')
   for(const id of ['juzo-calm','fujino-calm','yinling'])assert(existsSync(new URL('dist/art/awakening/'+id+'.webp',import.meta.url)))
+  for(const [who,moods] of Object.entries(portraitSets))for(const mood of moods)
+    assert(existsSync(new URL('dist/art/awakening/'+who+'-'+mood+'.webp',import.meta.url)),who+'-'+mood)
 }
 
 if(['--browser','--post-browser','--gate-browser','--post-resume','--legacy-post-browser'].some(flag=>process.argv.includes(flag)))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases,oldGate.saves)

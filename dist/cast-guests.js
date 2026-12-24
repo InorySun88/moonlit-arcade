@@ -12,7 +12,7 @@ export function castGuest(hero,id){
   const meta=newGuests[id],holder=new T.Group()
   let live=false,unclaimed=true
   const skin=characterModel(id,holder,on=>{if(live)hero.rig.visible=!on})
-  const actor={...meta,freeOnly:true,portrait:'./art/card_weapon_'+meta.family+'.webp',
+  const actor={...meta,freeOnly:true,portrait:'./art/awakening/'+id+'-calm.webp',
     show(){unclaimed=false;live=true;hero.root.add(holder);skin.visible(true);hero.rig.visible=!skin.scene;skin.start()},
     hide(){live=false;skin.stop();holder.removeFromParent();hero.rig.visible=true},
     walk(t,dt,speed){skin.visible(true);skin.sample(gaitClip(speed),t)},

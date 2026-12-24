@@ -462,17 +462,26 @@ assert(sequence.allDefeated.every(e=>waves.state.bestiary[e.monsterId].seen>0))
 console.log('Gear, checkpoints, defeat, targeting, independent purple shields, waves and saves passed.')
 // Play through the area without changing character, enemy, deck or reward data.
 const won=[],played=new Set()
+function checkClips(clips){
+  for(const clip of clips){
+    played.add(clip.kind)
+    assert(Number.isFinite(clip.span)&&clip.span>0)
+    assert(clip.hits?.every(hit=>hit.at<clip.span)??true)
+  }
+}
+// Hammer builds can clear the entire seeded tour before an opponent acts.
+// The unbroken ward above guarantees a real charged attack against the player.
+const releaseClips=cues(expiry.events,{type:'endTurn'},false).filter(c=>c.kind==='enemy')
+assert(releaseClips.some(c=>c.release&&c.source===charging.instanceId&&
+  c.hits.some(h=>h.type==='damage'&&h.target==='player')))
+checkClips(releaseClips)
 function resolve(){
   const b=s.battle
   for(let n=0;s.battle&&n<55;n++){
     if(!b.roomBossId)assert(b.enemies.every(e=>e.reflectionOf?e.kind==='reflection'&&e.actionCount===0:e.kind==='boss'&&G.court.roster.includes(e.monsterId)))
     const a=act('auto')
     assert(a.ok,a.reason)
-    for(const clip of cues(a.events,{type:'auto'},!!b.roomBossId)){
-      played.add(clip.kind)
-      assert(Number.isFinite(clip.span)&&clip.span>0)
-      assert(clip.hits?.every(hit=>hit.at<clip.span)??true)
-    }
+    checkClips(cues(a.events,{type:'auto'},!!b.roomBossId))
   }
   assert(!s.battle&&!s.gameOver,JSON.stringify({monster:b.monsterId,room:s.node,hp:s.hp,wins:won.length,turn:b.turn}))
   won.push(j.receipt.monster)

@@ -13,13 +13,22 @@ export function clear(b,turn=false){
 export function quote(s,d,q){
   if(native(s.battle,d))return books[d.family].quote(s,d,q)
 }
+// Landed hits per enemy. A dodge leaves no damage event, so it never counts.
+export function tally(events,id){
+  const hits=new Map
+  for(const e of events)if(e.type==='damage'&&e.skillId===id)hits.set(e.target,(hits.get(e.target)||0)+1)
+  return hits
+}
 // Follow-up strikes are part of the card that threw them: no new heat, decay or chain step.
-export function strikes(s,d,p,ctx){
-  const b=s.battle,saved=b.enemyIndex
-  for(const x of p.art?.strikes||[]){
-    if(!x.n||!b.enemies.some(e=>e.hp>0))continue
+// They answer a landed main hit, except those marked free. Returns the landed hits of each
+// strike, in order, and nothing for one that was never thrown.
+export function strikes(s,d,p,ctx,main){
+  const b=s.battle,saved=b.enemyIndex,struck=[]
+  for(const [i,x] of (p.art?.strikes||[]).entries()){
+    if(!x.n||main&&!main.size&&!x.free||!b.enemies.some(e=>e.hp>0))continue
     const at=b.enemies.findIndex(e=>e.instanceId===x.target)
     if(x.target&&!(b.enemies[at]?.hp>0))continue
+    const from=b.events.length
     if(x.target)G.selectEnemy(s,at)
     else if(!(b.enemies[b.enemyIndex].hp>0))G.selectEnemy(s,b.enemies.findIndex(e=>e.hp>0))
     const child={...ctx,card:x.card||d,damage:0,lift:false,slam:false,follow:true,forceCrit:ctx.forceCrit||x.crit}
@@ -37,11 +46,14 @@ export function strikes(s,d,p,ctx){
       left-=n
     }
     ctx.damage=(ctx.damage||0)+child.damage
+    struck[i]=tally(b.events.slice(from),child.card.id)
   }
   if(b.enemies[saved]?.hp>0&&b.enemyIndex!==saved)G.selectEnemy(s,saved)
+  return struck
 }
-export function settle(s,d,p,landed,stack){
-  if(p.art)books[d.family].settle?.(s,d,p,landed,stack)
+// hit.main: landed hits of the card itself. hit.struck: landed hits of each follow-up strike.
+export function settle(s,d,p,hit,stack){
+  if(p.art)books[d.family].settle?.(s,d,p,hit,stack)
 }
 // Raised limits and waived conditions belong to the school of the card being played.
 export const cap=(b,d,key,base)=>native(b,d)?books[d.family].caps?.[d.move.school]?.[key]||base:base
@@ -64,4 +76,4 @@ export function refresh(b,cards){
   }
 }
 const G=globalThis.SoulGame
-export const arts=G.arts={books,native,clear,quote,strikes,settle,cap,trigger,forms,fuses,weigh,recipe,readout,rules,refresh}
+export const arts=G.arts={books,native,clear,quote,tally,strikes,settle,cap,trigger,forms,fuses,weigh,recipe,readout,rules,refresh}

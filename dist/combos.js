@@ -592,8 +592,9 @@ function applyMove(s,d,ctx,p){
       airBonus:p.airBonus,finalPower:p.finalPower,ramp:p.ramp})
     if(m.school==='lotus'&&!m.book)castLotus(s,m,p,strike)
     else strike()
-    // A blow that lands on nobody throws nothing after it.
-    if(p.art&&!echo&&b.events.slice(from).some(e=>e.type==='damage'&&e.skillId===d.id))arts.strikes(s,d,p,ctx)
+    // Who the card itself hit, before anything it throws. A blow that lands on nobody throws nothing
+    // after it, unless the rule says its strikes fly on every attack.
+    const main=arts.tally(b.events.slice(from),d.id),struck=p.art&&!echo?arts.strikes(s,d,p,ctx,main):[]
     const hits=b.events.slice(from).filter(e=>e.type==='damage'&&e.skillId===d.id)
     const landed=new Set(hits.map(e=>e.target))
     if(m.burial&&!echo&&!p.as&&foe.hp<=0&&landed.has(foe.instanceId)){
@@ -608,12 +609,12 @@ function applyMove(s,d,ctx,p){
     }
     for(const e of b.enemies)if(landed.has(e.instanceId)){
       delete e.exposed
-      stack(s,e,d.aspect==='lord_6'&&!m.pluck?{...m,thorn:(m.thorn||0)+1}:m,arts.cap(b,d,'thorn',4))
+      if(main.has(e.instanceId))stack(s,e,d.aspect==='lord_6'&&!m.pluck?{...m,thorn:(m.thorn||0)+1}:m,arts.cap(b,d,'thorn',4))
     }
     if(!m.book&&m.school==='oboro'&&m.lift&&wasAirborne&&landed.has(foe.instanceId))p.gain=true
     if(m.school==='lotus'&&!m.book)finishLotus(s,d,p,foe,landed,ctx)
-    if(m.pluck&&landed.has(foe.instanceId))foe.states=foe.states.filter(x=>x.id!=='荆棘')
-    if(!echo)arts.settle(s,d,p,landed,stack)
+    if(m.pluck&&main.has(foe.instanceId))foe.states=foe.states.filter(x=>x.id!=='荆棘')
+    if(!echo)arts.settle(s,d,p,{main,struck},stack)
     if(m.crush)b.gems=0
     if(m.time)b.sand=0
     if(m.track)b.hunt=foe.instanceId
@@ -636,9 +637,9 @@ function applyMove(s,d,ctx,p){
     stack(s,foe,m,arts.cap(b,d,'thorn',4))
     if(!echo&&p.art){
       ctx.weaponHit=true
-      arts.strikes(s,d,p,ctx)
+      const struck=arts.strikes(s,d,p,ctx)
       ctx.weaponHit=false
-      arts.settle(s,d,p,new Set,stack)
+      arts.settle(s,d,p,{main:new Map,struck},stack)
     }
   }
   if(shadow(m)){

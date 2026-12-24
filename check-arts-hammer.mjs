@@ -31,4 +31,21 @@ export default function({battle,cast,arts}){
   hit=cast(gem,'arts_geode_5',{heat:40})
   assert.equal(hit.follow.length,12);assert.equal(g.gems,0)
   assert.equal(arts.cap(g,{family:'hammer',move:{school:'forge'}},'gems',4),4)
+  // Shards fly on every attack. A dodged main blow does not call them off, and it loads nothing.
+  const dodge=battle('hammer'),v=dodge.battle
+  v.gems=2;v.enemies[0].states.push({id:'evasion',chance:1,remaining:9})
+  hit=cast(dodge,'arts_geode_1',{heat:0})
+  assert.equal(hit.main.length,0)
+  assert.deepEqual(hit.follow.map(h=>h.target),Array(2).fill(v.enemies[1].instanceId))
+  assert.equal(v.momentum||0,0);assert.equal(v.gems,4)
+  v.momentum=3;v.cadence=[]
+  hit=cast(dodge,'arts_geode_1',{heat:0})
+  assert.equal(hit.main.length,1);assert.equal(hit.follow.length,4);assert.equal(v.momentum,0)
+  // The status line names the school that is ready: 暮钟 at two, everyone at three.
+  for(const style of ['bells','forge']){
+    const line=battle('hammer',{style}),x=line.battle
+    x.momentum=1;assert.equal(arts.readout(x),'锤势 1/3')
+    x.momentum=2;assert.equal(arts.readout(x),'锤势 2/3'+(style==='bells'?' · 暮钟重击就绪':''))
+    x.momentum=3;assert.equal(arts.readout(x),'锤势 3/3 · 重击就绪')
+  }
 }

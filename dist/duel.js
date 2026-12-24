@@ -953,7 +953,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         }
         if(!h.shadow&&!h.refund)audio.effect(parry?'guard':miss?'swish':heal?'heal':blocked?h.violetLeft?'deflect':'rift':finish?'rift':heavy?'critical':h.shield?'guard':'hit')
         pending??=[]
-        if(clip.channel&&h.hit&&!h.shadow&&!h.refund)ui.channel?.(clip.channel,h.hit)
+        if(clip.channel&&h.hit&&!h.shadow&&!h.refund&&!h.follow)ui.channel?.(clip.channel,h.hit)
         pending.push([h,point.clone()])
       }
       if(!clip.spent&&age>=firstAt-.121){

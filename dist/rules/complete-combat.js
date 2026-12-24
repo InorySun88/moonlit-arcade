@@ -334,7 +334,7 @@ function crossings(e,cfg,oldHp,hp){
   e.thresholdQueue.push(t);
  }
 }
-H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=0)return 0;const e=enemy(s),d=monster(s,e);const fixed=ctx.fixed!=null;const evade=!fixed&&e.states.find(st=>st.id==='evasion'&&st.remaining>0);if(evade&&!ctx.guaranteedHit&&!ctx.card?.guaranteedHit&&G.rng(s)<evade.chance){record(s,'evade',{target:e.instanceId,templateId:e.monsterId});trigger(s,'enemy_evade',{enemy:e});return 0;}
+H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=0)return 0;const e=enemy(s),d=monster(s,e);const fixed=ctx.fixed!=null;const evade=!fixed&&e.states.find(st=>st.id==='evasion'&&st.remaining>0);if(evade&&!ctx.guaranteedHit&&!ctx.card?.guaranteedHit&&G.rng(s)<evade.chance){record(s,'evade',{target:e.instanceId,templateId:e.monsterId,...(ctx.follow?{follow:true,hit:ctx.hit||1}:{})});trigger(s,'enemy_evade',{enemy:e});return 0;}
  // Ignition belongs to this landed hit. It cannot roll a second evade or advance the combo.
  if(!fixed&&ctx.weaponHit&&ctx.card?.move?.school==='lotus'&&!ctx.card.move.book&&e.lotusLayers){
   ctx.ignition=actorAtk(s)*e.lotusLayers*G.combos.ignition/100;
@@ -378,7 +378,7 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  if(ctx.oath&&!fixed)ctx.oath.hp+=damage;
  b.damageDealt+=damage;b.turnDamage=(b.turnDamage||0)+damage;
  record(s,'damage',{source:ctx.source||'player',skillId:ctx.card?.id||b.resolvingCard||'effect',skillOrigin:ctx.card?.origin||ctx.card?.effect||ctx.card?.id||'effect',target:e.instanceId,templateId:e.monsterId,hit:ctx.hit||1,raw,postDefense:full,final:damage+shield+violet,hp:damage,shield,critical:crit,weakness:!fixed&&affinity>1,
-  ...(over?{greatOverflow:over}:{}),...(ctx.shadow?{shadow:ctx.shadow}:{}),...(ctx.refund?{refund:ctx.refund}:{}),
+  ...(over?{greatOverflow:over}:{}),...(ctx.shadow?{shadow:ctx.shadow}:{}),...(ctx.refund?{refund:ctx.refund}:{}),...(ctx.follow?{follow:true}:{}),
   ...(violet?{violet,violetLeft:e.violet}:{}),...(vulnerable?{vulnerable}:{})});
  const damageEvent=b.events.at(-1);
  if(bookBonus)damageEvent.bookMaxHp=bookBonus;

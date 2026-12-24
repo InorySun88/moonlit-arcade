@@ -46,9 +46,16 @@ export function cardMotion(actor,c,has){
   }
   const row=m.blows&&(m.blows[c.id]||m.blows[c.move]||m.blows.any)
   if(!row)return null
+  // Delayed spears, arrows and shards keep the body step scored by the duel.
+  // Only its first contact starts a fallback swing, even for a pure volley.
+  const steps=new Set(),swings=[]
+  for(const h of c.hits){
+    const key=h.step??'at:'+h.at
+    if(!steps.has(key)){steps.add(key);swings.push(h.at)}
+  }
   // Follow through for a third of the gap, then into the next wind-up.
   let i=0
-  while(i<beats.length-1&&age>beats[i]+(beats[i+1]-beats[i])*.36)i++
-  const [clip,lands]=row[i%row.length],at=beats[i]
+  while(i<swings.length-1&&age>swings[i]+(swings[i+1]-swings[i])*.36)i++
+  const [clip,lands]=row[i%row.length],at=swings[i]
   return has(clip)?[clip,Math.max(0,age<at&&!i?age*lands/at:lands+age-at)]:null
 }

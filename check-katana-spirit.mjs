@@ -3,7 +3,7 @@ import * as T from './dist/vendor/three.js'
 import {mirrorParty} from './dist/mirror-actors.js'
 export function checkBlade({G,battle,play,index,verifyPiles}){
   const data=G.getContent().cards
-  const rank=(b,n,g=0)=>Object.assign(b,{bladeRank:n,bladeGauge:g})
+  const rank=(b,n,g=0)=>Object.assign(b,{bookRank:n,bookGauge:g})
   const card=(s,id)=>G.definition(s,s.battle.hand[index(s,id)])
   const clean=s=>s.battle.hand.forEach(uid=>assert(!G.definition(s,uid).aspect))
   // No accidental independent pricing; using/previewing an invalid physical card
@@ -33,12 +33,12 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     const id='katana_mirror_split',from=b.events.length
     play(s,id)
     assert(!b.events.slice(from).some(e=>e.type==='blade-open'))
-    assert.deepEqual([b.bladeRank,b.bladeGauge,b.heat,b.heatUsed],[0,100,70,25])
+    assert.deepEqual([b.bookRank,b.bookGauge,b.heat,b.heatUsed],[0,100,70,25])
     play(s,id)
-    assert.deepEqual([b.bladeRank,b.heat,b.heatUsed,b.heatCap],[1,0,0,200])
+    assert.deepEqual([b.bookRank,b.heat,b.heatUsed,b.heatCap],[1,0,0,200])
     const hits=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id)
-    assert.equal(hits.filter(h=>h.shadow).length,2)
-    assert.equal(b.bladeGauge,50,'same card uses the new stage; mirror hits cannot recharge')
+    assert.equal(hits.filter(h=>h.shadow).length,12)
+    assert.equal(b.bookGauge,25,'same card uses the new stage; mirror hits cannot recharge')
   }
   for(const protection of ['dodge','guard','violet','partial','airborne']){
     const s=battle('mirror'),b=s.battle,e=b.enemies[0]
@@ -50,11 +50,11 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     if(protection==='airborne')e.airborne=true
     const d=card(s,'katana_mirror_reflect'),ctx={source:'player',card:d,weaponHit:true}
     G.damageEnemy(s,500,'physical',ctx)
-    assert.equal(b.bladeGauge,['partial','airborne'].includes(protection)?25:0,protection)
-    const prior=b.bladeGauge
+    assert.equal(b.bookGauge,0,protection+' is damage, not a card activation')
+    const prior=b.bookGauge
     for(const extra of [{shadow:'image'},{borrowed:true},{dot:true},{clone:{}},{source:'equipment'}])
       G.damageEnemy(s,200,'physical',{...ctx,...extra})
-    assert.equal(b.bladeGauge,prior)
+    assert.equal(b.bookGauge,prior)
   }
   for(const n of [0,1,2,3])for(const prior of [0,4,13]){
     const s=battle('oboro'),b=s.battle;b.bookRank=n;b.oboroStacks=Math.min(10,prior);b.cardsPlayed=99;b.sparring='infinite'
@@ -96,20 +96,20 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     G.mirror.summon(s);b.heat=25
     const id='katana_mirror_split';play(s,id)
     const hits=b.events.filter(e=>e.type==='damage'&&e.skillOrigin===id),main=hits.filter(e=>!e.shadow),images=hits.filter(e=>e.shadow)
-    assert.equal(main.length,2);assert.equal(images.length,n*main.length)
+    assert.equal(main.length,2);assert.equal(images.length,Math.min(5,n+2)*main.length)
     for(const h of main)assert(images.filter(e=>e.hit===h.hit).every(e=>e.hp===Math.round(h.final*.8)))
-    assert.equal(b.bladeGauge,50);assert.equal(b.cardsPlayed,1)
-    assert.equal(b.clones.length,2,'school images expire; only technique mirrors persist')
+    assert.equal(b.bookGauge,25);assert.equal(b.cardsPlayed,1)
+    assert.equal(b.clones.length,Math.min(5,n+2),'earned images persist through this turn')
     const start=b.events.length;play(s,'katana_mirror_reflect')
     assert(!b.events.slice(start).some(e=>e.type==='mirror-repeat'||e.skillOrigin===id))
   }
   {
     const s=battle('oboro'),b=s.battle
     rank(b,3,75);play(s,'link_random_cold')
-    assert.deepEqual([b.bladeRank,b.bladeGauge],[0,0])
+    assert.deepEqual([b.bookRank,b.bookGauge],[0,0])
     const d=card(s,G.arsenal.mixed[b.arm].find(id=>data[id].move?.power))
     G.damageEnemy(s,100,'physical',{source:'player',card:d,weaponHit:true})
-    assert.equal(b.bladeGauge,0);clean(s)
+    assert.equal(b.bookGauge,0);clean(s)
   }
   {
     const s=battle('mirror'),b=s.battle
@@ -117,11 +117,11 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     const order=JSON.stringify([b.hand,b.draw,b.discard,b.excluded]),uid=b.hand.find(id=>G.definition(s,id).move)
     const load=s=>G.migrate(JSON.parse(JSON.stringify(s)))
     const stable=load(s).battle
-    assert.deepEqual([stable.bladeRank,stable.bladeGauge,stable.heat,stable.heatUsed],[2,75,84,10])
-    delete b.bladeVersion;delete b.bladeRank;delete b.bladeGauge
+    assert.deepEqual([stable.bookRank,stable.bookGauge,stable.heat,stable.heatUsed],[2,75,84,10])
+    delete b.mirrorBookVersion;delete b.bladeVersion;delete b.bookRank;delete b.bookGauge
     b.cardData[uid].desc='obsolete';b.mirrorLast={card:b.cardData[uid]}
     const restored=load(s),old=restored.battle
-    assert.deepEqual([old.bladeRank,old.bladeGauge,old.heat,old.heatUsed],[0,0,84,10])
+    assert.deepEqual([old.bookRank,old.bookGauge,old.heat,old.heatUsed],[0,0,84,10])
     assert.match(old.cardData[uid].desc,/气刃/);assert(!old.mirrorLast)
     assert.equal(JSON.stringify([old.hand,old.draw,old.discard,old.excluded]),order)
     verifyPiles(restored);verifyPiles(load(restored))
@@ -142,5 +142,5 @@ export function checkBlade({G,battle,play,index,verifyPiles}){
     party.set(ids.slice(0,3));assert.deepEqual(scene.children.map(o=>o.name),ids.slice(0,3))
     party.clear();assert.equal(scene.children.length,0)
   }
-  console.log('Katana: four ranks, fee ordering, HP-only gauges, per-card scaling, 30% split, synchronous mirrors, swaps and saves passed.')
+  console.log('Katana: four ranks, fee ordering, activation-only shared gauge, per-card scaling, 30% split, synchronous mirrors, swaps and saves passed.')
 }

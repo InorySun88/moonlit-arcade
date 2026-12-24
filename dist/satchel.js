@@ -66,7 +66,7 @@ const row=(id,c,n='',right='',plan)=>{
   const mark=crest(c),tone=cardTone(c)
   const origin=right?cardSource(id):''
   return '<div class="indexCard'+(mark?' schoolCard':'')+'" style="--tone:#'+tone.toString(16).padStart(6,'0')+'">'+
-    '<img loading="lazy" decoding="async" src="'+face(c)+'" alt=""><div>'+mark+'<strong>'+html(c.heldName?'留影 · '+c.heldName:c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p>'+ruleLine(cardRule(c,plan))+origin+'</div>'+right+'</div>'
+    '<img loading="lazy" decoding="async" src="'+face(c)+'" alt=""><div>'+mark+'<strong>'+html(c.mirrorFaceName?'留影 · '+c.mirrorFaceName:c.heldName?'留影 · '+c.heldName:c.name)+'</strong> <small>'+html(n)+'</small><p>'+html(description(c))+'</p>'+ruleLine(cardRule(c,plan))+origin+'</div>'+right+'</div>'
 }
 export const styleOptionsFor=only=>Object.entries(families).filter(([k])=>!only||k===only).map(([family,name])=>{
   const options=Object.entries(disciplines).filter(([,d])=>(d.family||'katana')===family)
@@ -80,10 +80,10 @@ const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的
   '<h3>太刀 · 气刃</h3><p>'+G.combos.spirit.commonRule+' 换武时清空气刃及刃阶，已取得的热量上限保留到回合结束。</p>'+
   '<p>胧月：'+G.combos.spirit.schoolRule.oboro+' 多段不多算；实际打出的迅雷等追击牌按游戏出牌记录计数。</p>'+
   '<h3>红莲流</h3><p>'+G.combos.spirit.schoolRule.lotus+' 每个敌人最多5枚种子。以至少3枚种子的敌人为目标且余热足够，红莲攻击改为等量排热并激活种子效果；未过热且余热不足时仍可升温。</p>'+
-  '<h3>镜华流</h3><p>'+G.combos.spirit.schoolRule.mirror+' 术镜是不同的持续召唤物：残影、照影等可结镜，千影使其同步出手，碎月引爆它们。术镜和已获得的残影闪避可随换武保留，按原寿命和次数消耗。术镜不复现普通出牌；没有术镜时，碎月无伤、千影仅本体出手。</p>'+
+  '<h3>镜华流</h3><p>'+G.combos.spirit.schoolRule.mirror+' 分身只复制伤害，不复制辅助效果。已召唤的分身可跟随换武，不保留太刀气刃。</p>'+
   '<h3>大剑三流</h3><p>每段命中按当前热量破防：每满10%热量忽略1%实际防御。狮誓按该招实际扣血的5%回盾；天坠每次挑空叠10%易伤，至本回合结束；真蓄可在过热时用本流派的牌继续升温至名义上限的两倍，再用涅槃排热释放；不借用双刀的日炎增段或月华降温。</p>'+
   '<h3>日影与月影</h3><p>日影牌升温、月影牌排热，每1%卡面费用充1点对应槽，满值100。确定费用后充能，再判定首次命中：当牌日影充满即进入日炎，日影攻击段数翻倍，费用与辅助效果不翻倍。</p>'+
-  '<p>出牌前已有月华，月影牌的排热改为等量降温。排热锁定可用热量，降温则降低总热量，最低降至已排热量；双刀在手时两者都充月影。同武器跨回合保留槽值，回合结束效果到期；再次主动充能可重启。真实换武只清槽和映轮待翻倍，日炎、月华到原回合结束。留影只携实体牌，不给外武器加槽。</p>'+
+  '<p>出牌前已有月华，月影牌的排热改为等量降温。排热锁定可用热量，降温则降低总热量，最低降至已排热量；双刀在手时两者都充月影。同武器跨回合保留槽值，回合结束效果到期；再次主动充能可重启。真实换武只清槽和映轮待翻倍，日炎、月华到原回合结束。留影只改变自身效果，不会携带别的手牌或转移武器槽。</p>'+
   '<h3>支付生命值</h3><p>先用护盾抵扣，差额从生命值中扣除。支付后须保留至少1点生命，无法足额支付时不发动，也不扣除任何资源。</p>'+
   '<h3>绯蝶与自由辅助</h3><p>日炎和月华同时生效、且当前双刀两槽足够付费，才能释放绯蝶。技能没有热量费用，结算后按卡面各扣槽点，主动耗去满槽会失去对应状态。翼展扫全体，破茧对付紫盾，万灯耗尽双槽借用两组攻击牌。</p>'+
   '<p>映轮是只在双刀在手时可用的自由辅助：即使零槽或过热也能给双槽各充25点，并使下一张日影或月影牌的同系自然充能翻倍。它不攻击，不重复放大存量、转槽或辅助牌自身。</p>'+

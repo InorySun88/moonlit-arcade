@@ -2,6 +2,7 @@
 // CHROMIUM_EXECUTABLE=/path/to/chromium node check-first-battle-browser.mjs [--touch] [--resume] [--from-turn-2 | --chapter-only]
 // Optional FIRST_BATTLE_CAPTURES=/existing/directory. No player pose, cards or damage are injected.
 import assert from 'node:assert/strict'
+import {playAltarWardRoute} from './first-battle-ward-replay.mjs'
 import {createServer} from 'node:http'
 import {dirname,resolve,extname,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -43,10 +44,7 @@ try{
     }
     assert(j.state.battle);for(let i=1;i<=4;i++)j.lessonPage(i)
     // Break the first ward so the second one opens during the guest's combo.
-    if(secondWard)for(const id of ['mirror_thousand','mirror_shatter','lotus_rain','basic','mirror_reflect','lotus_crown']){
-      const index=j.state.battle.hand.findIndex(uid=>G.definition(j.state,uid).origin==='katana_'+id)
-      assert(index>=0&&j.dispatch({type:'play',index}).ok,id)
-    }
+    if(secondWard)playAltarWardRoute(j,G)
     assert(j.dispatch({type:'endTurn'}).ok);assert.equal(j.state.openingLesson.phase,'assist')
     if(chapterOnly){
       j.introduceAssist()

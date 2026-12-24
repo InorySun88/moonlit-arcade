@@ -60,6 +60,7 @@ H.applyContent=data=>{
 function definition(s,id){
  if(retiredMaterial(id))return;
  const b=s.battle,d=b?.cardData?.[id]||content().cards[id]||G.SOULS[id];
+ if(d&&b?.mirrorFaces?.[id])return {...d,mirrorFaceName:content().cards[b.mirrorFaces[id]]?.name}
  return d&&b?.kept?.[id]&&b.hand.includes(id)?{...d,name:'留影',heldName:d.name}:d;
 }
 function actorHP(s){return s.battle?.summon?s.battle.summon.hp:s.hp;}
@@ -155,6 +156,9 @@ function condition(s,rule={},ctx={}){const b=s.battle;if(rule.previous&&b.previo
 function trigger(s,on,ctx){const b=s.battle;if(!b)return;b.triggerQueue??=[];for(const g of grayDefinitions(s).filter(d=>activeGray(s,d)))for(const t of [...(g.triggers||[]),...(g.levelTriggers||[]).filter(t=>s.souls.gray[g.id]>=t.level)])if(t.on===on&&condition(s,t.when,ctx))for(const action of t.effects||[])b.triggerQueue.push({action,ctx:{...ctx,source:g.id}});if(b.drainingTriggers)return;b.drainingTriggers=true;try{while(b.triggerQueue.length){const event=b.triggerQueue.shift();effect(s,event.action,event.ctx);}}finally{b.drainingTriggers=false;}}
 function temporary(s,id,opts={}){const b=s.battle,src=definition(s,id);if(!src||G.chapterOne?.cardAllowed(s,src)===false||src.generatedOnly&&!opts.mirrorReward||opts.copy&&src.copied)return null;const key='temp_'+(b.nextTemporary=(b.nextTemporary||0)+1);b.cardData[key]={...copy(src),id:key,origin:src.origin||id,temporary:true,...(opts.copy?{copied:true}:{}),...(opts.overrides||{})};return key;}
 function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.enemies[saved];
+ // Physical follow-up cards (e.g. 迅雷 or a card's actual grave activation) are
+ // attacks too. Attaching the companions once does not duplicate their payload.
+ if(ctx.fromBook&&ctx.weaponHit&&ctx.card)G.mirror?.arm(s,ctx,ctx.card);
  const fixed=T.mode(e)==='random_each'?[]:T.choose(b.enemies,e,selected,()=>G.rng(s));
  const selectedAir=!!selected.airborne;
  const m=ctx.weaponHit&&ctx.card?.move,school=G.combos?.swordAttack?.(b,ctx);
@@ -176,7 +180,7 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
    const forceCrit=ctx.forceCrit||broken||m?.scatter&&previous&&previous!==unit;
    const violet=m?.breaker&&unit.violet,before=b.comboHits;
    if(e.airBonus&&!!unit.airborne!==selectedAir)mult+=(unit.airborne?1:-1)*e.airBonus/100;
-   const share=e.channel?.powers?e.channel.powers[hit-1]/ctx.card.move.power:e.channel&&!e.channel.full&&hit>1?.25:1;
+   const share=e.channel?.powers?e.channel.powers[hit-1]/ctx.card.move.power:e.channel&&!e.channel.full&&hit>1?.25:hit>1?(e.nextRoundRatio??1):1;
    ctx.damage=(ctx.damage||0)+G.damageEnemy(s,actorAtk(s)*mult*share,e.element||'physical',
     {...ctx,forceCrit,oath,hit:e.cast||hit,hits:e.hits,targetId:unit.instanceId,
      lift:ctx.lift&&(school!=='zenith'||hit===(m.launchHit||e.hits||1))});
@@ -215,7 +219,9 @@ function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(
  else if(e.op==='shuffle_discard'){if(b.arm&&!b.summon){if(G.arsenal.recycle(s))trigger(s,'shuffle',{});}else{b.draw=I.shuffle(s,[...b.draw,...b.discard]);b.discard=[];trigger(s,'shuffle',{});}}
  else if(e.op==='hand_to_deck'){
   const keep=id=>G.mirror.held(b,id);
-  b.draw=I.shuffle(s,[...b.draw,...b.hand.filter(id=>!keep(id))]);b.hand=b.hand.filter(keep);
+  const returned=b.hand.filter(id=>!keep(id));
+  for(const id of returned)G.mirror.clearFace(b,id);
+  b.draw=I.shuffle(s,[...b.draw,...returned]);b.hand=b.hand.filter(keep);
  }
  else if(e.op==='exile'){const zone=b[e.zone||'hand'];const cards=zone.splice(e.index||0,amount);for(const id of cards)G.mirror.put(s,id,'excluded');trigger(s,'exile',{cards});}
  else if(e.op==='recover_excluded'){const at=b.excluded.findIndex(id=>!e.id||id===e.id);if(at>=0){const id=b.excluded.splice(at,1)[0];b.hand.push(id);(b.cardAcquisition??={})[id]='effect';}}
@@ -402,8 +408,8 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
    }
   }
  }
- for(const eff of b.turnEffects||[])if(eff.op==='damage_shield')b.block+=Math.round(damage*eff.ratio);
- if(damage>0){
+ for(const eff of b.turnEffects||[])if(!ctx.shadow&&eff.op==='damage_shield')b.block+=Math.round(damage*eff.ratio);
+ if(damage>0&&!ctx.shadow){
   trigger(s,'damage',{card:ctx.card,damage,enemy:e});
   if(ctx.lifesteal){
    const before=actorHP(s);

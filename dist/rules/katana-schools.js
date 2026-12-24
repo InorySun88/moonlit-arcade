@@ -83,9 +83,10 @@ export const moves={
     hit(23,225,{all:true,book:'blaze'}),end('fixed',0,225,{book:'crown'})
   ],
   mirror:[
-    hit(0,115,{use:25,hits:2,split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true,perExtraMirror:300}),
-    {heat:25,copy:true,call:true},aid(25,0,{retain:true,call:true}),hit(20,140,{reflect:true,call:true}),
-    aid(20,0,{phantom:true}),end('limit',0,100,{all:true,thousand:true,call:true})
+    hit(0,115,{use:25,hits:2,mirror:'split'}),aid(20,0,{mirror:'pass'}),
+    end('shatter',0,300,{use:50,all:true,shatter:true,mirror:'shatter'}),
+    {heat:25,mirror:'copy'},aid(25,0,{mirror:'keep'}),hit(20,140,{mirror:'reflect'}),
+    aid(20,0,{mirror:'dodge'}),end('fixed',0,100,{all:true,thousand:true,mirror:'thousand'})
   ],
   twilight:[
     hit(25,100,{dawn:true}),{heat:10,offering:true},hit(25,100,{lift:true,eclipse:true}),
@@ -275,17 +276,17 @@ function lotusRule(m){
   if(m.seedHeat)return common+strike+'升温时，全场每枚「红莲种子」使此击对每名敌人追加'+m.seedPower+'%攻击力，并额外升温'+m.seedHeat+'%，保留种子。排热时，消耗全场全部种子，每枚使本回合热量上限提高'+m.seedCap+'个百分点。'
   return common+'每次'+strike+'升温后若未过热，给全体敌人各1枚「红莲种子」（每人最多'+seedLimit+'枚），再发动1次。过热即停止。排热时，攻击后将各敌人的全部种子等量转为「红莲」。本回合每次红莲系命中时触发引燃，每层追加'+m.ignition+'%攻击力的伤害。'
 }
-function mirrorRule(m){
-  if(m.split)return '使场上的1个「术镜」分裂出1具术镜，并对目标攻击115%×2。'
-  if(m.pass)return '献祭1具「术镜」，随机切换至另一种武器。'
-  if(m.phantom)return '获得1次完全闪避。以此效果成功闪避敌方攻击后，召唤1具「术镜」。'
-  const common=m.call?'持太刀且场上没有术镜时，结出1具术镜。':''
-  if(m.shatter)return common+'引爆场上所有「术镜」；没有术镜则不造成伤害。每引爆1具术镜，对全体敌人造成1次相当于本体攻击力'+m.power+'%的伤害。出牌前有1／2／3具分身时，每次伤害分别为'+[0,1,2].map(n=>m.power+n*m.perExtraMirror).join('／')+'%。'
-  if(m.copy)return common+'将手牌中的另1张卡送入墓地，此效果变为那张卡的效果。'
-  if(m.retain)return common+'换牌或换武时，此卡保留在手牌中。发动时，选择手牌中的另1张卡。只要该卡仍在手牌中，其卡名视为「留影」，并获得上述手牌维持效果。'
-  if(m.reflect)return common+'对目标斩击140%，在敌方场上生成其「倒影」，持续至玩家完成接下来的10次出手。「倒影」不能攻击或复现，受到的伤害为通常的300%。「倒影」被战斗破坏或消失时，将其累计所受伤害的15%返还给原身。'
-  return common+'每轮对全体敌人造成1次伤害，首轮为本体攻击力的'+m.power+'%，之后每轮为25%。所有「术镜」同步复现本体的每一击。'
+const mirrorText={
+  split:'单体115%×2。先召唤1个分身，一起攻击。',
+  pass:'消耗1个分身，从牌堆选1张镜华牌加入手牌。',
+  shatter:'引爆所有分身，每个对全体造成300%伤害。',
+  copy:'把另一张手牌送墓，再可从墓地取回1张镜华牌，照影除外。',
+  keep:'选另一张手牌，留影回手。本回合下次打出留影时，使用所选牌的效果，仍排热25%。',
+  reflect:'单体140%。从墓地取回1张叠影，再可从牌堆拿最多2张叠影。',
+  dodge:'从墓地选最多3张镜华牌洗回牌堆，每洗回1张召唤1个分身。',
+  thousand:'攻击全体1轮，每有1个分身多1轮。首轮100%，之后每轮80%；分身同步出击。'
 }
+function mirrorRule(m){return mirrorText[m.mirror]||''}
 function sunRule(m){
   const rule='升温'+m.heat+'%，获得'+m.heat+'点日影。充能后若有日炎，本牌攻击段数翻倍。'
   if(m.offering)return rule+'将手中另一张日影或月影牌送墓，额外获得25点日影。'
@@ -336,6 +337,7 @@ export const swordRules={
 }
 export function ruleText(m){
   if(m.book)return '① '+bookRule+'\n② '+schoolRule[m.school]+'\n③ '+faces[m.book][1]
+  if(m.mirror)return '① '+bookRule+'\n② '+schoolRule.mirror+'\n③ '+mirrorRule(m)
   if(schoolRule[m.school])return '① '+commonRule+'\n② '+schoolRule[m.school]+'\n③ '+({oboro:oboroRule,lotus:lotusRule,mirror:mirrorRule})[m.school](m)
   if(m.school==='twilight')return sunRule(m)
   if(m.school==='sleight')return moonRule(m)

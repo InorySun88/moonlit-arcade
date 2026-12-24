@@ -387,7 +387,7 @@ function calculate(s,d,i,pick,blade){
   if(burst)p.finalPower=m.finalCut*rate
   if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*rate
   const target=m.scatter?'随机':p.targetMode!=='all'?'单体':m.school==='lotus'&&b.enemies.length>1?'全体 · 当前目标':'全体'
-  const defense=(1+(foe.exposed||0)/100)*(1+((foe.shattered?G.court.vulnerability:0)+(foe.zenithVulnerability||0))/100)
+  const defense=weakness(foe)
   const preview=Math.round((power+(p.ignition||0))*defense)
   let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(bond?.crit||x?.crit||boosted&&m.crit?' · 必暴击':'')
   if(m.ramp){
@@ -404,10 +404,13 @@ function calculate(s,d,i,pick,blade){
   }
   if(burst)text='全体4击 · 末刀砸落'
   if(p.slam)text+=' · 蓄力砸落'
-  for(const x of art?.strikes||[])text+='＋'+Math.round(x.power*defense)+'%'+(x.n>1?'×'+x.n:'')
+  text+=volley(art,defense).map(x=>'＋'+x).join('')
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
     detail:[art?.note,p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',foe.airborne&&(p.slam||m.slam)?'砸落 +'+G.katana.slamDamage(foe,(foe.oboroMarks||0)):'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
 }
+const weakness=e=>(1+(e.exposed||0)/100)*(1+((e.shattered?G.court.vulnerability:0)+(e.zenithVulnerability||0))/100)
+const volley=(art,defense,scope)=>(art?.strikes||[]).filter(x=>x.n).map(x=>
+  (scope?x.all?'全体':'单体':'')+Math.round(x.power*defense)+'%'+(x.n>1?'×'+x.n:''))
 // Weapon arts read the finished quote once, so the card face and the strike cannot disagree.
 function arted(s,d,p,q){
   const b=s.battle,art=arts.quote(s,d,{...q,cards})
@@ -417,7 +420,13 @@ function arted(s,d,p,q){
   if(art.refund){
     p.heat=b.heat;p.heatUsed=b.heatUsed;p.overheat=false
   }
-  if(!d.move.power)p.detail=[p.detail,art.note].filter(Boolean).join(' · ')
+  if(!d.move.power){
+    p.detail=[p.detail,art.note].filter(Boolean).join(' · ')
+    // A support card has no main hit to print, so its follow-up strikes are the whole attack.
+    // Its own 破绽 is already open when they land.
+    const foe=enemy(b),extra=volley(art,weakness({...foe,exposed:Math.max(foe.exposed||0,d.move.mark||0)}),true)
+    if(extra.length)p.note=[p.note,'追击 '+extra.join('＋')].filter(Boolean).join(' · ')
+  }
   return art
 }
 const thornCount=e=>e.states.find(x=>x.id==='荆棘')?.stacks||0
@@ -583,8 +592,9 @@ function applyMove(s,d,ctx,p){
       airBonus:p.airBonus,finalPower:p.finalPower,ramp:p.ramp})
     if(m.school==='lotus'&&!m.book)castLotus(s,m,p,strike)
     else strike()
-    // A blow that lands on nobody throws nothing after it.
-    if(p.art&&!echo&&b.events.slice(from).some(e=>e.type==='damage'&&e.skillId===d.id))arts.strikes(s,d,p,ctx)
+    // Who the card itself hit, before anything it throws. A blow that lands on nobody throws nothing
+    // after it, unless the rule says its strikes fly on every attack.
+    const main=arts.tally(b.events.slice(from),d.id),struck=p.art&&!echo?arts.strikes(s,d,p,ctx,main):[]
     const hits=b.events.slice(from).filter(e=>e.type==='damage'&&e.skillId===d.id)
     const landed=new Set(hits.map(e=>e.target))
     if(m.burial&&!echo&&!p.as&&foe.hp<=0&&landed.has(foe.instanceId)){
@@ -599,12 +609,12 @@ function applyMove(s,d,ctx,p){
     }
     for(const e of b.enemies)if(landed.has(e.instanceId)){
       delete e.exposed
-      stack(s,e,d.aspect==='lord_6'&&!m.pluck?{...m,thorn:(m.thorn||0)+1}:m,arts.cap(b,d,'thorn',4))
+      if(main.has(e.instanceId))stack(s,e,d.aspect==='lord_6'&&!m.pluck?{...m,thorn:(m.thorn||0)+1}:m,arts.cap(b,d,'thorn',4))
     }
     if(!m.book&&m.school==='oboro'&&m.lift&&wasAirborne&&landed.has(foe.instanceId))p.gain=true
     if(m.school==='lotus'&&!m.book)finishLotus(s,d,p,foe,landed,ctx)
-    if(m.pluck&&landed.has(foe.instanceId))foe.states=foe.states.filter(x=>x.id!=='荆棘')
-    if(!echo)arts.settle(s,d,p,landed,stack)
+    if(m.pluck&&main.has(foe.instanceId))foe.states=foe.states.filter(x=>x.id!=='荆棘')
+    if(!echo)arts.settle(s,d,p,{main,struck},stack)
     if(m.crush)b.gems=0
     if(m.time)b.sand=0
     if(m.track)b.hunt=foe.instanceId
@@ -627,9 +637,9 @@ function applyMove(s,d,ctx,p){
     stack(s,foe,m,arts.cap(b,d,'thorn',4))
     if(!echo&&p.art){
       ctx.weaponHit=true
-      arts.strikes(s,d,p,ctx)
+      const struck=arts.strikes(s,d,p,ctx)
       ctx.weaponHit=false
-      arts.settle(s,d,p,new Set,stack)
+      arts.settle(s,d,p,{main:new Map,struck},stack)
     }
   }
   if(shadow(m)){

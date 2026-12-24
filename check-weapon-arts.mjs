@@ -56,6 +56,62 @@ export function cast(s,id,{heat}={}){
   assert(G.endTurn(s).ok);assert.equal(b.probe,undefined)
   delete arts.books.greatsword
 }
+// Review cases for the pipeline. A probe rule replaces the hammer's book, so these run with or without real rules.
+{
+  const real=arts.books.hammer
+  const probe=strikes=>({common:'',schools:{},clear(b){delete b.probe},readout:()=>'',
+    quote:(s,d,{rate})=>({strikes:strikes?[{...strikes,power:40*rate}]:[]}),
+    settle(s){s.battle.probe=(s.battle.probe||0)+1}})
+  const main='arts_forge_3',support='arts_forge_4',curse='arts_forge_6'
+  assert(cards[main].move.power&&!cards[support].move.power&&cards[curse].move.mark)
+  const missed=e=>e.type==='evade'&&e.target!=='player'
+  function perform(id,strikes,{seed=11,chance=0,foes=2,make='generate'}={}){
+    arts.books.hammer=probe(strikes)
+    const s=battle('hammer',{seed,foes}),b=s.battle
+    Object.assign(b,{heat:60,heatUsed:0})
+    while(b.hand.length>4)b.hand.shift()
+    G.effect(s,{op:make,id})
+    const uid=b.hand.at(-1),d=G.definition(s,uid),p=quote(s,uid),at=b.events.length
+    if(chance)for(const e of b.enemies)e.states.push({id:'evasion',source:'test',chance,remaining:9,clock:'enemy-action'})
+    assert(G.playCard(s,b.hand.indexOf(uid)).ok,id)
+    const events=b.events.slice(at),clip=cues(events,{type:'play'},false).find(c=>c.kind==='strike')
+    const shown=clip.hits.filter(h=>h.type==='damage'||missed(h))
+    return {b,d,p,events,clip,shown,moves:new Set(clip.hits.map(h=>h.step)).size}
+  }
+  const swing=perform(main).moves,seen={}
+  assert.equal(swing,1)
+  for(const id of [main,support])for(const strikes of [{n:3,chase:true},{n:3,all:true}])for(let seed=1;seed<=48;seed++){
+    const r=perform(id,strikes,{seed:seed*7919,chance:seed%8?.6:0})
+    const thrown=r.events.filter(e=>e.follow),hit=thrown.filter(e=>e.type==='damage').length
+    const landed=id===support||r.events.some(e=>e.type==='damage'&&!e.follow)
+    // A main blow that lands on nobody throws nothing. Otherwise every strike is seen to hit or miss.
+    assert.equal(thrown.length,landed?strikes.all?6:3:0)
+    assert.equal(r.shown.length,r.events.filter(e=>e.type==='damage'||missed(e)).length)
+    assert(r.shown.every(h=>h.at>=0&&h.at<4.2))
+    assert(r.clip.hits.every((h,i,a)=>!i||h.at>=a[i-1].at),'strikes stay in order')
+    if(landed){
+      assert.equal(r.moves,swing,cards[id].name+' swings once, however the follow-up strikes land')
+      seen[id+(hit===thrown.length?' all':hit?' some':' none')]=true
+    }
+  }
+  assert.equal(Object.keys(seen).length,6,'every outcome was reached: '+Object.keys(seen))
+  // Without a main hit the face still names the damage it deals.
+  let r=perform(support,{n:3,chase:true})
+  const one=Math.round(r.p.art.strikes[0].power)
+  assert.match(r.p.note,new RegExp('追击 单体'+one+'%×3$'))
+  assert.match(perform(support,{n:2,all:true}).p.note,/追击 全体\d+%×2$/)
+  assert(!/追击/.test(perform(support).p.note||''))
+  r=perform(curse,{n:1})
+  assert.match(r.p.note,new RegExp('追击 单体'+Math.round(r.p.art.strikes[0].power*(1+cards[curse].move.mark/100))+'%$'),'its own opening counts')
+  // A copy keeps the printed technique only. An ordinary or generated card keeps every rule.
+  for(const id of [main,support]){
+    const own=perform(id,{n:3,chase:true}),copy=perform(id,{n:3,chase:true},{make:'copy'})
+    assert(!own.d.copied&&own.p.art&&own.b.probe===1&&own.events.some(e=>e.follow))
+    assert(copy.d.copied&&!copy.p.art&&!copy.b.probe&&!copy.events.some(e=>e.follow))
+    assert.equal(copy.events.filter(e=>e.type==='damage').length,own.events.filter(e=>e.type==='damage'&&!e.follow).length)
+  }
+  if(real)arts.books.hammer=real;else delete arts.books.hammer
+}
 const book=Object.entries(arts.books).filter(([,v])=>v)
 let plays=0
 for(const [family,rules] of book){

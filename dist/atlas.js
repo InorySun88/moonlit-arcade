@@ -30,6 +30,47 @@ export function minimap(trip){
   ground.width=ground.height=512
   const pi=Math.PI
   let cache,previous,route
+  // The first two districts share one sample grid between neighbouring views: 16 samples
+  // from one cell centre to the next. Keep each such patch until a gate or the map changes.
+  const patches=new Map(),ahead=[],blank=new Int16Array(256).fill(-1)
+  let plan,lastBlock,shutters
+  function keepPatches(map){
+    let state=map.blocks.length+(map.curtain?.tree.open?'+':'-')
+    for(const {gate} of map.blocks)if(gate)state+=gate.open?1:0
+    if(map===plan&&map.blocks.at(-1)===lastBlock&&state===shutters)return
+    plan=map;lastBlock=map.blocks.at(-1);shutters=state
+    patches.clear()
+  }
+  function patch(map,level,col,row){
+    const key=level+'/'+col+'/'+row
+    let ids=patches.get(key)
+    if(ids)return ids
+    const h=(level-1)*rise
+    ids=blank
+    for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+      const u=(col*16+i+.5)*span/16,v=(row*16+j+.5)*span/16,t=map.at(u,v,h)
+      if(floorAt(map,t,u,v,h)!==level||!map.clear(u,v,.29,0,h))continue
+      if(ids===blank)ids=blank.slice()
+      ids[j*16+i]=t.tower?-2:t.id
+    }
+    patches.set(key,ids)
+    return ids
+  }
+  // Read the next cells' new edges and the far end of a stair over the following frames,
+  // so that crossing a doorway only has to repaint. Anything still missing is read then.
+  function lookAhead(map,level,cx,cz){
+    ahead.length=0
+    const c=Math.round(cx/span),r=Math.round(cz/span)
+    const want=(l,col,row)=>{if(!patches.has(l+'/'+col+'/'+row))ahead.push([l,col,row])}
+    for(let k=-4;k<4;k++){want(level,c+k,r-5);want(level,c+k,r+4);want(level,c-5,r+k);want(level,c+4,r+k)}
+    const h=(level-1)*rise
+    for(const s of map.at(cx,cz,h)?.steps||[]){
+      const down=Math.abs(s.h-h)<.1,side=down?-1:1,to=1+Math.round((down?s.base:s.h)/rise)
+      if(to===level)continue
+      for(let j=-4;j<4;j++)for(let i=-4;i<4;i++)want(to,c+side*Math.round(s.dx)+i,r+side*Math.round(s.dz)+j)
+    }
+    ahead.reverse()
+  }
   // A restored 2D canvas has a blank bitmap and default drawing state.
   // The player may be stationary when either backing store returns.
   ground.addEventListener('contextrestored',()=>{cache=previous=null})
@@ -41,6 +82,7 @@ export function minimap(trip){
     const frame=[key,x,z,focus===player,heading,yaw,width,height].join('/')
     if(frame===previous&&tree===route)return
     previous=frame;route=tree
+    if(cache===key&&map===plan)for(let n=0;n<2&&ahead.length;n++)patch(map,...ahead.pop())
     // Cover the wider cellar halls with the same number of ground samples.
     const density=(map.survey?8:16)/span,scale=density*240/128
     const h=(level-1)*rise,rotation=northUp(map)?0:pi/2
@@ -54,12 +96,20 @@ export function minimap(trip){
       g.setTransform(gw/128,0,0,gh/128,0,0)
       // Adjacent samples often have the same opaque colour. Draw each horizontal
       // run once, keeping the exact collision, floor and room test for every pixel.
+      const shared=!map.survey,col=Math.round(cx/span)-4,row=Math.round(cz/span)-4,near=[]
+      if(shared){
+        keepPatches(map)
+        for(let k=0;k<64;k++)near.push(patch(map,level,col+k%8,row+(k>>3)))
+      }
       for(let j=0;j<128;j++){
         const v=cz+(j-63.5)/density
         let start=0,colour=null
         for(let i=0;i<=128;i++){
           let next=null
-          if(i<128){
+          if(shared&&i<128){
+            const id=near[(j>>4)*8+(i>>4)][(j&15)*16+(i&15)]
+            if(id!==-1)next=id===room?'#728fa2':'#425b71'
+          }else if(i<128){
             const u=cx+(i-63.5)/density,t=map.at(u,v,h)
             if(floorAt(map,t,u,v,h)===level&&map.clear(u,v,.29,0,h))
               next=(t.tower?-2:t.id)===room?'#728fa2':'#425b71'
@@ -69,6 +119,7 @@ export function minimap(trip){
           start=i;colour=next
         }
       }
+      if(shared)lookAhead(map,level,cx,cz)
       for(const s of map.steps){
         // Show the portions leading to the floors immediately above and below.
         const floors=Math.round((s.h-s.base)/rise),below=Math.round((s.h-h)/rise)

@@ -1,4 +1,5 @@
 // Run with: node check-outer-fitting-proxy.mjs
+import './check-minimap-walk.mjs'
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
 import {PI,random} from './dist/geometry.js'

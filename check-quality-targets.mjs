@@ -40,6 +40,18 @@ try{
       assert.equal(color.resolveDepthBuffer,resolved)
     }
   }
+  // Lit programs are rebuilt when the number of visible point lights changes, so a guard,
+  // a chest or battle must take the spare slot instead of adding one.
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),prop=new T.Group(),counts=[]
+  prop.add(new T.PointLight());prop.visible=false
+  scene.add(new T.PointLight(),new T.PointLight(),prop)
+  const count=()=>{let n=0;scene.traverseVisible(o=>{if(o.isPointLight)n++});return n}
+  const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>true},shadowMap:{},
+    setPixelRatio(){},setSize(){},getDrawingBufferSize:v=>v.set(320,180),setRenderTarget(){},
+    render(s,c){if(s===scene&&c===camera)counts.push(count())}}
+  const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
+  for(const shown of [false,true,false]){prop.visible=shown;pipe.render(0,0,0,1,false)}
+  assert.deepEqual(counts,[3,3,3],'the visible point light count changed between frames')
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)
   else delete globalThis.devicePixelRatio

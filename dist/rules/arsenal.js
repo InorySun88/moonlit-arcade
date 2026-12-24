@@ -233,12 +233,14 @@ function migrateShadows(s){
 // Saves snapshot complete physical card faces; do not rebuild their hands,
 // retained cards, copy overrides, or equipped deck when changing a school's rules.
 function migrateGreatsword(b){
-  if(!b?.cardData?.arts_lastlight_9||b.cardData.arts_lastlight_9.move?.trueRelease)return
+  if(!b?.cardData?.arts_lastlight_9||b.cardData.weapon_greatsword?.move?.sword==='rise'&&b.cardData.arts_lastlight_9.move?.trueRelease)return
+  // An old turn may already have earned this target a launch vulnerability. Leave it
+  // on the physical enemy until the ordinary landEnemies/end-turn boundary.
   for(const d of [...Object.values(b.cardData),b.isshin?.card,b.mirrorLast?.card]){
     if(!d||d.aspect)continue
     const current=cards[d.origin||d.id]
     if(current?.family==='greatsword'&&current.move){
-      for(const key of ['move','school','desc','heat','gate','mult','targetSide'])d[key]=current[key]
+      for(const key of ['name','move','school','desc','heat','gate','mult','targetMode','targetSide','tags'])d[key]=current[key]
     }else if(current?.link?.style==='lastlight'){
       d.name=current.name;d.desc=current.desc
     }

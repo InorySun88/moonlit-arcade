@@ -834,18 +834,36 @@ assert(charge.hp<Math.round(charge.maxhp*.9)&&charge.violet<G.court.shieldSize(c
 assert(lastBlow().hp===0&&lastBlow().violet>0)
 assert(beats.some(c=>c.kind==='warning'&&c.label.includes('90%')))
 assert(charge.atb===0)
+// Lastlight may legally clear all heat on the same blow that reaches the
+// ward. Exercise actual cooling with a legal heating card, not fabricated heat.
+if(lord.state.battle.heat===0){
+  const s=lord.state,b=s.battle
+  const index=b.hand.findIndex((uid,i)=>{const d=G.definition(s,uid);return d?.move&&!d.link&&!d.move.finish&&!G.cardReason(s,i)&&G.combos.plan(s,d,i).heat>0})
+  assert(index>=0,'a legal heating card is available at the ward')
+  const action={type:'play',index},result=lord.dispatch(action)
+  assert(result.ok);duel.run(result.events,action);idle()
+  assert(b.heat>0&&charge.violet>0,'the ward holds with real heat to cool')
+}
 const shieldWindow=lord.dispatch({type:'endTurn'})
 assert(shieldWindow.ok&&!shieldWindow.events.some(e=>e.type==='enemy-windup'&&e.charged))
 const shieldCooling=shieldWindow.events.filter(e=>e.type==='cooling').reduce((sum,e)=>sum+e.span,0)
 assert(Number.isFinite(shieldCooling)&&shieldCooling<60)
 duel.run(shieldWindow.events,{type:'endTurn'});idle(300+Math.ceil(shieldCooling*30))
 assert(charge.violet>0)
-const turn=lord.dispatch({type:'endTurn'})
-assert(turn.events.some(e=>e.type==='enemy-windup'&&e.charged))
+const priorWard=charge.stage.id,queued=charge.thresholdQueue.slice(),turn=lord.dispatch({type:'endTurn'})
+const windup=turn.events.findIndex(e=>e.type==='enemy-windup'&&e.charged&&e.skillId===priorWard)
+assert(windup>=0,'the original shield fires exactly its own charged skill')
 assert(shieldWindow.events.some(e=>e.type==='cooling'&&e.to===0))
 assert.equal(lord.state.battle.heat,0)
 duel.run(turn.events,{type:'endTurn'});idle()
-assert.equal(lord.state.battle.enemies[0].violet,0)
+// One strong multihit can cross more than the 90% threshold. The old
+// ward is gone; only an actual later queued stage may install a fresh ward.
+const nextWard=turn.events.slice(windup+1).find(e=>e.type==='boss-phase'&&e.actor===charge.instanceId)
+if(nextWard){
+  assert(queued.length>0&&nextWard.id!==priorWard)
+  assert.equal(charge.stage.id,nextWard.id)
+  assert.equal(charge.violet,G.court.shieldSize(charge));assert.equal(charge.violet,nextWard.violet)
+}else assert.equal(charge.violet,0)
 duel.close()
 assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
 // Actual HUD effects: 天际 drains real HP before the fox raises its shield; recharge both slots for 翼展.
@@ -1117,6 +1135,11 @@ for(const [style,d] of Object.entries(disciplines)){
     if(['oath','zenith','lastlight'].includes(style)){
       drill.choose(style)
       drill.state.battle.heat=style==='lastlight'&&catalog.cards[id].move.trueRelease?200:75
+      if(catalog.cards[id].move.airOnly){
+        const b=drill.state.battle
+        assert.match(G.cardReason(drill.state,index),/浮空/)
+        b.enemies[b.enemyIndex].airborne=true // isolate the eligible pose; real two-card launch/slam is in check-greatsword
+      }
     }
     if(style==='mirror'){
       drill.choose(style)

@@ -3,6 +3,7 @@ import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget,knowsJuzo} from './outer-wall-plan.js'
 import {fieldPostMeeting,gatePursuit,gateShouts,gateRecognition,returnToPost} from './field-post-story.js'
 import {showFriendship} from './friendship-dialog.js'
+import {storyPortrait,companionPortrait} from './story-portraits.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
@@ -124,21 +125,21 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   let story,guide,first,screen,index,post,card
   // The warning, combat briefing and farewell all speak through the same
   // illustrated dialogue surface. No portrait is requested until it is shown.
-  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice=''}){
+  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice='',face='',upcoming=''}){
     release()
     card={advance,previous}
     screen='portrait'
     dialog.dataset.shot=shot;dialog.dataset.speaker=voice
     if(shot==='post'){
-      // Keep the live Field Post behind the speaker. Juzo's WebP uses the
-      // approved carry-facing artwork: design/characters/juzo/juzo-front.png.
-      picture('.postSpeaker',{juzo:'juzo',fujino:'guide',yinling:'yinling'}[voice])
+      // Keep the live Field Post behind the speaker.
+      picture('.postSpeaker',face,voice)
     }else{
       picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)
       if(chapter)picture('.yinling','yinling')
-      // The existing approved Akari front view is fetched only on her line.
-      if(shot==='gate'&&voice==='akari')picture('.gateGuest','akari')
+      if(shot==='gate'&&voice==='akari')picture('.gateGuest',face)
     }
+    // Fetch one page ahead so the next face is ready with its line.
+    if(upcoming&&globalThis.Image)new Image().src=art+upcoming+'.webp'
     q('.sceneName small').textContent=shot==='post'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
@@ -206,7 +207,9 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       dialog.toggleAttribute('data-post-party',joinsAt>=0&&i>=joinsAt&&i<fieldPostMeeting.length)
       dialog.toggleAttribute('data-post-scan',cue==='appraise')
       dialog.toggleAttribute('data-wide',scene!=='listen'||i>0)
-      portrait({voice,chapter:true,shot:gate?'gate':'post',title:gate?txt('Outer Gate','外城门'):txt('Field Post','旧军邮站'),
+      const after=pages[i+1]
+      portrait({voice,chapter:true,shot:gate?'gate':'post',pose:gate?companionPortrait(pages,i):undefined,
+        face:storyPortrait(voice,zh),upcoming:after&&after[0]!=='unknown'?storyPortrait(after[0],after[1]):'',title:gate?txt('Outer Gate','外城门'):txt('Field Post','旧军邮站'),
         line:txt(en,zh),count:number(i+1)+'  /  '+number(pages.length),previous:i?()=>page(i-1):null,
         nextLabel:last&&scene!=='breach'?txt('Set out','出发'):null,
         advance:()=>{
@@ -218,6 +221,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     }
     page(0)
   }
+  const altarLines=altarPages.map(p=>[p.voice,p.line[0]])
   function altar(notice=''){
     const c=trip.state.altarPromise
     if(!c||trip.receipt||trip.state.battle||trip.state.gameOver||!trip.active)return
@@ -231,7 +235,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       altar()
     }
     portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,notice,
-      pose:voice==='join'?'welcome':i<prayerPage?'guide':'welcome',shot:shrine?'votive':voice==='join'?'join':'pair',
+      pose:voice==='join'?'welcome':companionPortrait(altarLines,n),shot:shrine?'votive':voice==='join'?'join':'pair',
       count:number(n+1)+'  /  '+number(altarPages.length),previous:n&&i!==prayerPage+1?()=>move(-1):null,advance:()=>move(1),
       nextLabel:i===prayerPage?txt('Go to the statue','前往圣像'):voice==='join'?txt('Set out','一同出发'):null})
     if(shrine&&!alreadyFramed)lookAtAltar(true)
@@ -240,11 +244,17 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     if(screen==='portrait'&&dialog.open)dialog.close()
     card=null
   }
-  const picture=(selector,id)=>{
+  const picture=(selector,id,who)=>{
     const el=q(selector)
     if(el.dataset.pose===id)return
     el.dataset.pose=id
     el.src=art+id+'.webp'
+    // Never leave the last speaker's face under a new name while this one loads.
+    if(who&&el.dataset.who!==who){
+      el.dataset.who=who
+      if(el.complete===false)el.dataset.loading=''
+      el.onload=()=>{delete el.dataset.loading}
+    }
   }
   function draw(i,section=screen,received=false){
     skip.hidden=false

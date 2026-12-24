@@ -393,6 +393,9 @@ function stairways({layout,flight,put,cube,kit,m,ground,lanterns}){
 
 function doors({layout,scene,kit,put,m,ground,cube,ring,stage,lanterns}){
   const {actor,finish}=mechanisms({scene,moving,place})
+  // Share only identical door assemblies within this mount. Controls,
+  // instance transforms and release remain independent of each pattern.
+  const grillePattern=new Map(),leverPattern=new Map()
   const lift={get open(){return layout.survey.liftOpen}}
   const seal=({x,h,z},c)=>{
     put(ring,ground.glow,x,h+.038,z,1.57,1.57,.54,c,0,-q)
@@ -419,7 +422,7 @@ function doors({layout,scene,kit,put,m,ground,cube,ring,stage,lanterns}){
       seal(t,ice)
       if(!isLift)continue
     }
-    const grille=actor(gate?.name||'王宫升降井',x,h,z,r,gate||lift,117,1.4,(a,t)=>a.makeTranslation(0,6.82*fade(t,0,1),0))
+    const grille=actor(gate?.name||'王宫升降井',x,h,z,r,gate||lift,117,1.4,(a,t)=>a.makeTranslation(0,6.82*fade(t,0,1),0),grillePattern)
     for(let i=-6;i<=6;i++){
       grille(cube,m.bronze,i*.4,3.35,0,.094,6.7,.15,ink)
       grille(kit.grilleSpike,m.bronze,i*.4,0,0,1.44,1.43,1.44,gold)
@@ -434,7 +437,7 @@ function doors({layout,scene,kit,put,m,ground,cube,ring,stage,lanterns}){
     put(kit.clusteredPier,m.bronze,a,y+.3,b,.49,1.61,.49,gold)
     put(kit.crownMark,m.bronze,a,y+1.97,b,.6,.72,.29,gold)
     lanterns.push(V(a,y+2,b+.77))
-    const lever=actor(gate.name,a,y+1.42,b+.6,0,gate,65,.8,(a,t)=>a.makeRotationZ(1.82*fade(t,0,1)-.91))
+    const lever=actor(gate.name,a,y+1.42,b+.6,0,gate,65,.8,(a,t)=>a.makeRotationZ(1.82*fade(t,0,1)-.91),leverPattern)
     lever(cube,m.bronze,0,.5,0,.15,1.15,.15,gold)
     lever(kit.garnet,m.glow,0,1,0,.22,.68,.24,ice)
   }

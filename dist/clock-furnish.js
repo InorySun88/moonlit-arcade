@@ -332,11 +332,12 @@ export function furnishClock(parts,baysByRoom){
       if(occupied.has([zone.h,x.toFixed(2),z.toFixed(2)].join()))continue
       if(id===68&&Math.abs(a)<2&&b>0||id===48&&b<0)continue
       if(Math.abs(a)===.5&&b<0&&id!==0&&id!==58&&id!==85)continue
-      corners.push({a,b,x,z})
+      corners.push({a,b,x,z,spacing:6})
     }
     // Group related apparatus into pairs and work rows. Keep a clear aisle
     // from the entrance through the middle of each setting.
-    const yaw='NESW'.indexOf(side)*q,used=[]
+    const yaw='NESW'.indexOf(side)*q
+    let previous
     const pattern=commissions[id][2]
     const accessories=models.findIndex(n=>['crates','spares','ledger','shield','urns','blankets','prism','brazier'].includes(n))
     const targets=(settings[pattern]||settings.workroom).slice()
@@ -355,15 +356,25 @@ export function furnishClock(parts,baysByRoom){
       const near=!extra&&accessories>=0&&i>=accessories
       const [u,v]=near?[i===accessories?-3:3,pattern==='pair'||pattern==='altar'?1:3]:targets[i]||[0,0]
       const A=(u*cos(yaw)+v*sin(yaw))*.5,B=(v*cos(yaw)-u*sin(yaw))*.5
-      function score({a,b,x,z}){
-        const spacing=Math.min(6,...used.map(t=>Math.hypot(t.a-a,t.b-b)))
-        if(extra)return -Math.min(spacing,Math.hypot(a,b)-.93,...walls.map(e=>Math.hypot(e.x-x,e.z-z)/7.6))
-        return Math.hypot(a-A,b-B)-Math.min(2.5,spacing)*.17
+      // The chosen furniture only grows: each remaining corner needs the
+      // distance to the last placement, not to every earlier one again.
+      let site,lowest
+      for(const t of corners){
+        if(previous)t.spacing=Math.min(t.spacing,Math.hypot(previous.a-t.a,previous.b-t.b))
+        let value
+        if(extra){
+          if(t.edgeSpace===undefined){
+            t.edgeSpace=Math.hypot(t.a,t.b)-.93
+            for(const e of walls)t.edgeSpace=Math.min(t.edgeSpace,Math.hypot(e.x-t.x,e.z-t.z)/7.6)
+          }
+          value=-Math.min(t.spacing,t.edgeSpace)
+        }else value=Math.hypot(t.a-A,t.b-B)-Math.min(2.5,t.spacing)*.17
+        // Strict comparison preserves the first corner in an exact tie.
+        if(!site||value<lowest){site=t;lowest=value}
       }
-      const site=corners.reduce((best,t)=>score(t)<score(best)?t:best)
       if(!site)throw Error('No clock station in '+zone.name)
       corners.splice(corners.indexOf(site),1)
-      used.push(site)
+      previous=site
       const {x,z,a,b}=site
       let angle=Math.abs(a)>Math.abs(b)?-Math.sign(a)*q:b>0?0:PI
       if(i===0||pattern==='pair'&&i===1)angle=-yaw

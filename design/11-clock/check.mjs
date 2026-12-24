@@ -6,6 +6,7 @@ import {routes,guard,ports,east,north,stairs as flights} from '../../dist/clock-
 import {commissions,stations} from '../../dist/clock-details.js'
 const preview=!fs.existsSync('dist/districts.js')
 if(!preview)await import('../../test-district-painters.mjs')
+if(!preview)await import('../../check-clock-furniture-picks.mjs')
 const root=preview?'../../.qa/preview/':'../../dist/'
 const {buildMap}=await import(root+'area.js')
 const {solidKit,random}=await import(root+'geometry.js')

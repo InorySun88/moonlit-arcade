@@ -1,7 +1,7 @@
 import * as T from './vendor/three.js'
 import {PI,V,sin,cos,fade} from './geometry.js'
 import {createFoe} from './foes.js'
-import {warmFoeSheets} from './foe-sheets.js'
+import {trackFoeSheets} from './foe-sheets.js'
 import {isLord,enemyId} from './rpg.js'
 import {contact} from './magic.js'
 import {outerChestSpot} from './outer-chests.js'
@@ -9,6 +9,7 @@ import {outerChestViews} from './outer-chest-view.js'
 
 export function fieldEvents(scene,trip,kit,tex){
   let map=trip.map
+  const warmSheets=trackFoeSheets(tex)
   const gifts=new T.Group(),box=new T.Group(),cover=new T.Group(),token=new T.Group()
   const shade=contact()
   scene.add(gifts)
@@ -44,7 +45,7 @@ export function fieldEvents(scene,trip,kit,tex){
   gifts.add(beam)
   const outer=outerChestViews(scene,box)
   let lord=null,champion=null,shownLesson=null,previous=null,opened=false,hideAt=0,placement=V()
-  let revision=-1,checkTime=0,reason='',chest=false,warmed=false
+  let revision=-1,checkTime=0,reason='',chest=false
   const findSpot=(tile,player,yaw)=>{
     const stand=tile.chapelStand||tile.clockStand
     if(stand){
@@ -98,7 +99,7 @@ export function fieldEvents(scene,trip,kit,tex){
       if(lord)lord.root.visible=false
       return
     }
-    if(!warmed){warmed=true;warmFoeSheets(tex)}
+    warmSheets()
     outer.update(map,tile,player,trip)
     const room=trip.current()
     const post=trip.lessonPost,lesson=post&&(tile.id===0||tile===post)?post:null

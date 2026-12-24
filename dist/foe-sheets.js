@@ -8,32 +8,49 @@ function decodesAhead(agent=globalThis.navigator?.userAgent||''){
   if(firefox)return +firefox[1]>=98
   return /chrome|android/i.test(agent)||!/safari/i.test(agent)||+agent.match(/Version\/(\d+)/)?.[1]>=17
 }
-async function decode(map){
-  const image=map?.image
-  if(!image?.src||map.onUpdate)return
-  let uploaded=false
-  map.onUpdate=()=>{uploaded=true}
-  let bitmap
+async function decode(image){
   try{
     // The loader already holds this file. Never download it a second time.
     const file=await fetch(image.src,{mode:'same-origin',cache:'only-if-cached'})
     // Match TextureLoader's upload state: flipped rows, straight alpha, raw colour.
-    if(file.ok)bitmap=await createImageBitmap(await file.blob(),{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})
+    if(file.ok)return await createImageBitmap(await file.blob(),{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})
   }catch{} // The <img> still works; it only decodes later.
-  map.onUpdate=null
-  if(!bitmap)return
-  // An actor got here first, or the sheet was replaced meanwhile.
-  if(uploaded||map.image!==image)return bitmap.close()
-  map.image=bitmap
-  map.onUpdate=()=>{
-    // Pixels live on the GPU now. Keep the compact <img> for any later upload.
-    map.onUpdate=null
-    map.image=image
-    bitmap.close()
+}
+// three never reports a finished upload again until the version changes. So watch
+// each sheet from the start: one that is already on the GPU must not get a bitmap.
+function watch(map){
+  const before=map.onUpdate
+  let image,bitmap,settled=false
+  function settle(){
+    if(settled)return
+    settled=true
+    map.removeEventListener('dispose',settle)
+    if(map.onUpdate===uploaded)map.onUpdate=before
+    if(!bitmap)return
+    // Keep the compact <img> for any later upload, such as a restored context.
+    if(map.image===bitmap)map.image=image
+    bitmap.close();bitmap=null
+  }
+  function uploaded(...args){settle();before?.(...args)}
+  map.onUpdate=uploaded
+  map.addEventListener('dispose',settle)
+  return async()=>{
+    if(settled)return
+    image=map.image
+    const ready=image?.src&&await decode(image)
+    // An actor got here first, or the sheet was disposed or replaced meanwhile.
+    if(!ready||settled||map.image!==image){
+      if(ready)ready.close()
+      return settle()
+    }
+    map.image=bitmap=ready
   }
 }
-// One at a time, so a phone never decodes seven sheets at once.
-export async function warmFoeSheets(tex){
-  if(!decodesAhead())return
-  for(const name of sheets)await decode(tex[name])
+// Call before the first frame. The returned function starts the decoding, once
+// and one sheet at a time, so a phone never decodes seven at once.
+export function trackFoeSheets(tex){
+  if(!decodesAhead())return ()=>{}
+  const pending=sheets.filter(name=>tex[name]).map(name=>watch(tex[name]))
+  let warming
+  return ()=>warming??=(async()=>{for(const warm of pending)await warm()})()
 }

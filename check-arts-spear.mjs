@@ -52,4 +52,19 @@ export default function({G,battle,cast}){
     assert(Math.abs(r.p.art.strikes[0].power/(r.p.power/r.p.base)-510)<1e-6);raw.push(r.follow.map(h=>h.raw/(r.p.power/r.p.base)))
   }
   assert(raw[0].every((v,i)=>Math.abs(v-raw[1][i])<1e-6))
+  // Every pulled volley is quoted with the openings of the enemy it hits.
+  const open=battle('spear'),w=open.battle
+  for(const e of w.enemies)e.spearMarks=2
+  w.enemies[1].exposed=25
+  r=cast(open,'arts_relay_9',{heat:60})
+  const each=w.enemies.map(e=>r.follow.find(h=>h.target===e.instanceId).raw/open.atk*100)
+  assert(Math.abs(each[1]/each[0]-1.25)<1e-6)
+  assert.deepEqual(r.p.note.split('＋').slice(1),each.map(n=>Math.round(n)+'%×2'))
+  // Standards strike after every attack, landed or not. A dodged thrust plants nothing and pulls nothing.
+  const wind=battle('spear'),h=wind.battle,[front,back]=h.enemies
+  h.banners=2;front.spearMarks=back.spearMarks=3;front.states.push({id:'evasion',chance:1,remaining:9})
+  r=cast(wind,'arts_banner_8',{heat:40})
+  r=cast(wind,'arts_banner_3',{heat:0})
+  assert.equal(r.main.length,0);assert.deepEqual(r.follow.map(x=>x.target),Array(h.banners).fill(back.instanceId))
+  assert.equal(front.spearMarks,3)
 }

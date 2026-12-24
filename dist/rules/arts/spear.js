@@ -8,7 +8,7 @@ export const spear={
   schools:{
     gale:'命中浮空目标多留2枚枪标；引爆浮空目标的枪标时威力翻倍。',
     relay:'单体攻击也给其他敌人留1枚枪标；引爆时，全场的枪标一起炸开。与上一张不同名时再多留1枚。引爆过枪标后，本回合视为换过武器。',
-    banner:'每立1面旗就多1面军旗，最多4面，留在场上直到换武。每次攻击后，每面军旗（含本张）令全体追加1击300%。'
+    banner:'每立1面旗就多1面军旗，最多4面，留在场上直到换武。每次攻击后，不论本招是否命中，每面军旗（含本张）令全体追加1击300%。'
   },
   // Copies of each move in the practice order: openers, engine, then the payoff.
   decks:{gale:[3,2,3,2,2,2,2,2,2],relay:[3,2,3,2,3,1,2,1,3],banner:[3,2,3,3,2,2,2,2,1]},
@@ -26,7 +26,7 @@ export const spear={
     if(!m.power)return m.school==='banner'&&m.flag?{raise:1,note:'军旗 '+Math.min(4,(b.banners||0)+1)+'/4'}:undefined
     q.raise=+(m.school==='banner'&&!!m.flag)
     const flags=m.school==='banner'?Math.min(4,(b.banners||0)+q.raise):0
-    if(flags)q.strikes.push({all:true,n:flags,power:300*rate})
+    if(flags)q.strikes.push({all:true,free:true,n:flags,power:300*rate})
     if(pulls(m)){
       q.pull=true;q.marks=0
       for(const e of all||m.school==='relay'?alive(b):[foe])if(marks(e)){

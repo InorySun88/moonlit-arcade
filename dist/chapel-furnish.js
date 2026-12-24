@@ -3,15 +3,13 @@ import {PI,tau,sin,cos,fade,V,grid,tube} from './geometry.js'
 import {front} from './outer-gate.js'
 import {moving,place} from './outer-east.js'
 import {mechanisms} from './outer-cellar.js'
-import {furnishRooms} from './chapel-rooms.js'
-import {naveFittings} from './chapel-porch.js'
 
 const ivory=0xe0d7cb,silver=0xd2dbed,slate=0x505671,iron=0x292739,gold=0xffda88,brass=0xc99150
 const copper=0xb26541,verdigris=0x468783,ebony=0x42212a,oak=0x8b5036,wine=0x9c113a
 const ice=new Color(.29,1.21,2.18),ember=new Color(2.16,.069,.076),wick=new Color(4.8,1.65,.28)
 const sides=[-1,1],q=PI/2
 
-export function furnishHalls(parts,arrange){
+export function furnishHalls(parts,arrange,chapel){
   const {layout,put,m,kit,drum,cube,disc,ring,flame,lanterns,roses}=parts
   const metal=m.bronze
   function foot(p,w,d){
@@ -452,6 +450,8 @@ export function furnishHalls(parts,arrange){
     const zone=layout.zones.get(+id)
     const device=layout.survey.devices.find(g=>g.id===zone.id)
     const bays=new Set(zone.cells.filter(t=>!t.step&&t!==device?.trigger).map(t=>t.i+t.j*256))
+    // Only this storey's obstacles can meet its bays.
+    const near=layout.keep&&layout.blocks.filter(p=>p.layer===zone.h)
     const corners=[]
     for(const t of zone.cells){
       const k=t.i+t.j*256
@@ -460,7 +460,7 @@ export function furnishHalls(parts,arrange){
       const a=t.i+.5-zone.i,b=t.j+.5-zone.j
       if(zone.kind==='roof'&&[24,66].includes(zone.id)&&b>0)continue
       if(Math.abs(a)===.5&&b===-.5)continue
-      if(layout.keep&&layout.blocks.some(p=>p.layer===zone.h&&Math.abs(p.x-t.x-3.8)<p.rx+2.4&&Math.abs(p.z-t.z+3.8)<p.rz+2.4))continue
+      if(near&&near.some(p=>Math.abs(p.x-t.x-3.8)<p.rx+2.4&&Math.abs(p.z-t.z+3.8)<p.rz+2.4))continue
       const yaw=Math.abs(a)>Math.abs(b)?-Math.sign(a)*q:b>0?0:PI
       corners.push({a,b,x:t.x+3.8,z:t.z-3.8,yaw})
     }
@@ -483,6 +483,7 @@ export function furnishHalls(parts,arrange){
     }
   }
   if(!layout.chapel)return
+  const {naveFittings,furnishRooms}=chapel
   // Side bays use the same local +Z front and collision half-extents as the main exhibits.
   function confessional(p){
     foot(p,2.25,1.35)

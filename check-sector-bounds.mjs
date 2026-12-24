@@ -61,6 +61,17 @@ async function check(id){
     lights.U.wet.value=wet
     for(const [x,h,z] of [[0,9,-18],[0,-12,-200],[0,33,-406],[0,60,-660],[100,-2,-400]])at(x,h+1.68,z,h)
   }
+  // A pose reached on foot reuses the distances gathered some metres back. It
+  // must submit exactly what the same pose submits after a jump from far away.
+  const submitted=()=>scene.children.filter(o=>o.name==='Castle masonry').map(o=>[o.visible,o.count,o.layers.mask,
+    o.instanceMatrix.array.slice(0,o.count*16),o.instanceColor?.array.slice(0,o.count*3)].join()).join('\n')
+  for(const step of [3,7,11,19]){
+    at(t.x,t.h+1.68,t.z,t.h)
+    for(let d=1;d<=step;d++)at(t.x,t.h+1.68,t.z-d,t.h)
+    const walked=submitted()
+    at(5000,1,5000,0);at(t.x,t.h+1.68,t.z-step,t.h)
+    assert.ok(walked===submitted(),'Walking '+step+' m changed the masonry drawn in area '+id)
+  }
   lights.sky.material.uniforms.stage.value=1
   at(castle.stages[0],2,4,0,null)
   assert.equal(reads>0,keep,'Expected the retained bounds to be exercised only on cutaway maps')

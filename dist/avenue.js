@@ -656,7 +656,15 @@ export function buildAvenue(parts){
   avenueFoundations(parts)
   eagle(parts)
   const service=workshop(parts)
-  precinct(parts,service)
+  // Receiving walls stop at 25 m and stock at 27 m, before the Avenue's
+  // 28 m relief LOD. Don't register an unreachable scene batch for either.
+  // Long-range floor inlays below still use the original workshop and its LODs.
+  function closeModel(name,build){
+    const model=service.make(name,build)
+    parts.proxies?.delete(model)
+    return model
+  }
+  precinct(parts,{make:closeModel,draw:service.draw})
   march(parts,service)
   rites(parts,service)
   libations(parts,service)

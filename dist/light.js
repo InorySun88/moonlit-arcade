@@ -734,6 +734,12 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   const drawSun=()=>renderer.render(scene,sun)
   const lastLight=V(-1000,0,0)
   const direction=V(),target=V(),res=new T.Vector2()
+  // Lit programs are compiled for an exact point light count. Walking has two, and a guard, a chest
+  // or battle adds a third. Hold that slot with a black light so nothing relinks mid-play.
+  const spare=new T.PointLight(0,0)
+  let pointLights=0
+  const countLight=o=>{if(o.isPointLight&&o!==spare)pointLights++}
+  scene.add(spare)
   let quality=1
   function resize(q=quality){
     quality=q
@@ -762,12 +768,16 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
       renderer.render(quad,eye)
       return
     }
+    pointLights=0;scene.traverseVisible(countLight)
+    spare.visible=pointLights<3
     scene.updateMatrixWorld()
     U.time.value=t;U.plane.value=plane
     U.wet.value=reflections&&quality!==0?1:0
     settings.clipPlanes.value.set(camera.near,camera.far)
     settings.focus.value=quality===0?0:focus
     settings.exposure.value=exposure
+    // Only portrait blur and the victory cut read scene depth. Skip its MSAA resolve otherwise.
+    color.resolveDepthBuffer=settings.focus.value>0||settings.rift.value.w<0
     camera.updateMatrixWorld()
     camera.getWorldDirection(direction)
     target.copy(camera.position).addScaledVector(direction,4)

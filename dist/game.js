@@ -1099,14 +1099,17 @@ async function boot(){
       if(!settingsWatch)last=performance.now()
       if(phoneRotation.open){regionLoading.close();release()}
     })
-    function open(d){
+    function open(d,initialRegion){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
       release()
       body.classList.remove('quiet')
       $('restart').hidden=view==='title'
       $('manageSave').hidden=view!=='title'
       caption('resume',view==='title'?txt('Done','完成'):txt('Resume','继续'))
-      if(d===chart)return drawMap()
+      if(d===chart){
+        drawMap(initialRegion)
+        return true
+      }
       d.showModal()
       if(d===musicBox)music.refresh()
     }
@@ -1486,10 +1489,10 @@ async function boot(){
       chart.close()
       hint(txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
     }
-    function drawMap(){
+    function drawMap(initialRegion){
       direct.disabled=view!=='walk'||!!tour
       direct.checked=direct.disabled||(adventurePreview??(!!map.area.id&&!map.chapel&&!map.vintage))
-      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin},()=>chart.showModal())
+      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin,initialRegion},()=>chart.showModal())
     }
     function switchLight(){
       light=!light
@@ -1649,13 +1652,13 @@ async function boot(){
     localize()
     const params=new URLSearchParams(location.search),district=params.get('map')
     if(district){
-      open(chart)
-      const tab=[...$('regions').children].find(b=>b.firstChild.textContent===district)
-      tab?.click()
+      // Atlas numbers are public URL identifiers, not the internal region IDs.
+      const target=regions.find(r=>r.number===district)
+      if(!open(chart,target?.id))return
       // Use the same unsaved title tour as the room picker.
       const room=params.get('room')
-      if(tab&&/^\d+$/.test(room)){
-        const area=trip.area(+tab.dataset.region),zone=area.zones.get(+room)
+      if(target&&/^\d+$/.test(room)){
+        const area=trip.area(target.id),zone=area.zones.get(+room)
         if(zone)return jump(area,zone)
       }
       $('landmarks').querySelector('[aria-controls=survey]')?.click()

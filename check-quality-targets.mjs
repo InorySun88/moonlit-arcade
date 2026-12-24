@@ -34,7 +34,24 @@ try{
     frame(1,330,180,+halfFloat);frame(2,330,180,+halfFloat);frame(2,330,180,0)
     frame(0,330,180,+halfFloat);frame(1,330,180,+halfFloat)
     frame(0,180,330,1);frame(1,330,180,1) // resolution and sample count change together
+    // The post pass reads depth only for blur and the victory cut; every such frame must resolve it.
+    for(const [focus,rift,resolved] of [[0,null,false],[2,null,true],[0,new T.Vector4(.5,.5,0,-1),true],[0,new T.Vector4(.5,.5,0,1),false]]){
+      pipe.render(0,0,focus,1,false,0,rift)
+      assert.equal(color.resolveDepthBuffer,resolved)
+    }
   }
+  // Lit programs are rebuilt when the number of visible point lights changes, so a guard,
+  // a chest or battle must take the spare slot instead of adding one.
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),prop=new T.Group(),counts=[]
+  prop.add(new T.PointLight());prop.visible=false
+  scene.add(new T.PointLight(),new T.PointLight(),prop)
+  const count=()=>{let n=0;scene.traverseVisible(o=>{if(o.isPointLight)n++});return n}
+  const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>true},shadowMap:{},
+    setPixelRatio(){},setSize(){},getDrawingBufferSize:v=>v.set(320,180),setRenderTarget(){},
+    render(s,c){if(s===scene&&c===camera)counts.push(count())}}
+  const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
+  for(const shown of [false,true,false]){prop.visible=shown;pipe.render(0,0,0,1,false)}
+  assert.deepEqual(counts,[3,3,3],'the visible point light count changed between frames')
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)
   else delete globalThis.devicePixelRatio

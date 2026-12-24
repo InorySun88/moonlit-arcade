@@ -16,8 +16,11 @@ const rows=[
  [173.43,4.12,3.71,-6.3,68,98],[174.9,.04,-.77,-.91,32,4]
 ]
 const sq=x=>x*x
+// A grid visits every column of a row at one height; read the landmarks once per row.
+let level,plane
+const planes=y=>y===level?plane:(plane=sample(rows,level=y))
 function shape(a,y,hero=false){
-  const [w,front,back,py,pw]=sample(rows,y)
+  const [w,front,back,py,pw]=planes(y)
   const u=sin(a),c=cos(a),x=u*w,q=abs(x)
   let z=lerp((front+back)/2,front,c>0?pow(c,.71):c)
   if(c>0){

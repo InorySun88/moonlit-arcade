@@ -496,7 +496,7 @@
   .dress{grid-template-columns:24% 32% 1fr;grid-template-rows:auto}
   #satchel .gearInfo{padding:.6em 1em;grid-column:3}
   .file{top:calc(4vh + 3.26rem);--pic:34px;font-size:.73rem}
-  .fieldMenu{top:calc(4vh + 5.93rem);gap:.71em;font-size:.73rem}
+  .fieldMenu{top:calc(4vh + 6.32rem);gap:.71em;font-size:.73rem}
   .guide{display:none}
 }
 @media(prefers-reduced-motion:reduce){#battle *,#battle,.prompt{animation-duration:.01ms!important;transition-duration:.01ms!important}.float{animation-duration:.8s!important}}

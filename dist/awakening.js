@@ -240,6 +240,16 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       nextLabel:i===prayerPage?txt('Go to the statue','前往圣像'):voice==='join'?txt('Set out','一同出发'):null})
     if(shrine&&!alreadyFramed)lookAtAltar(true)
   }
+  // A reminder is not a chapter page. Reuse the manuscript and its approved face
+  // without advancing altarPromise, repeating victory loot or praying on the player's behalf.
+  function prayerReminder(turnBack){
+    if(dialog.open||!trip.waitingPrayer)return
+    const n=altarPages.findIndex(p=>p.step>statueCue&&p.voice==='fujino')
+    const [zh,en]=altarPages[n].line
+    portrait({title:txt('Pray at the statue','向圣像祈祷'),line:txt(en,zh),chapter:true,
+      pose:companionPortrait(altarLines,n),nextLabel:txt('Back to the statue','返回圣像'),
+      advance:()=>{closePortrait();turnBack()}})
+  }
   function closePortrait(){
     if(screen==='portrait'&&dialog.open)dialog.close()
     card=null
@@ -398,5 +408,5 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       picture('.fujino','welcome')
     }
   }
-  return Object.assign(open,{portrait,closePortrait,altar,barracks})
+  return Object.assign(open,{portrait,closePortrait,altar,prayerReminder,barracks})
 }

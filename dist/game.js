@@ -279,13 +279,13 @@ async function boot(){
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC})
-  let play,conversation
+  let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave')
   const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
-  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
+  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map)=>{
     mount(area)
@@ -831,7 +831,7 @@ async function boot(){
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
-  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||gunner.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
+  const blocksStep=(x,z,from,onPrayer)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||gunner.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from,onPrayer)
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -870,7 +870,13 @@ async function boot(){
       p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,map.crown?1100:avenue?775:64)
     }else{
       const a=player.clone()
-      map.walk(player,velocity.x*dt,velocity.z*dt,.29,blocksStep)
+      // The map probes both axes and may split one real input into many substeps.
+      // Only a rejected component the player is actively pushing qualifies (not coasting into a wall).
+      let prayerExit=false
+      if(!tour&&(v||h)&&trip.waitingPrayer){
+        const mark=(dx,dz)=>{if(dx*travel.x+dz*travel.z>0)prayerExit=true}
+        map.walk(player,velocity.x*dt,velocity.z*dt,.29,(x,z,p)=>blocksStep(x,z,p,mark))
+      }else map.walk(player,velocity.x*dt,velocity.z*dt,.29,blocksStep)
       const moved=Math.hypot(player.x-a.x,player.z-a.z)
       walkSpeed=dt?moved/dt:0
       intent=travel.length()
@@ -882,6 +888,7 @@ async function boot(){
       heading+=pivot
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
+      if(prayerExit)stopAtPrayerExit()
       return moved // includes braking after key/stick release; excludes blocked motion, rides and camera drift
     }
   }
@@ -920,8 +927,12 @@ async function boot(){
       let footDistance=0
       if(ride){
         const done=ride(elapsed,player,camera)
-        walkSpeed=0
-        if(done&&ride.volley){
+        if(!ride.turnback)walkSpeed=0
+        if(done&&ride.turnback){
+          const finish=ride.turnback
+          ride=null;body.classList.remove('riding')
+          finish()
+        }else if(done&&ride.volley){
           caption('ballistaCue','')
           ride=null;body.classList.remove('riding')
           yaw=0;heading=PI;pitch=-.068
@@ -1024,7 +1035,7 @@ async function boot(){
     }
     nearby.color.setHex(0xffad63)
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
-    const onFoot=view==='walk'&&!ride&&!staged
+    const onFoot=view==='walk'&&(!ride||!!ride.turnback)&&!staged
     const tilt=onFoot?nod:view==='title'?.018:0
     const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
@@ -1148,6 +1159,31 @@ async function boot(){
       if(map.at(player.x,player.z,player.y)!==target)yaw=Math.atan2(target.x-player.x,player.z-target.z)
       pitch=-.068;portrait=false;entrance=null
       play.fieldUI()
+    }
+    let stickPointer=null
+    stopAtPrayerExit=()=>{
+      if(!trip.waitingPrayer||ride||paused())return
+      trip.save(player,yaw)
+      // A finger held through this modal must not re-steer on its next pointermove.
+      const pad=$('stick')
+      if(stickPointer!==null&&pad.hasPointerCapture(stickPointer))pad.releasePointerCapture(stickPointer)
+      conversation.prayerReminder(()=>{
+        release();body.classList.add('riding')
+        ride=(elapsed)=>{
+          const dt=min(elapsed,.07)
+          if(!dt)return false
+          const x=player.x,z=player.z,metres=trip.prayerBackstep(player,dt,blocksStep)
+          if(metres<.00001)return true // done, or safely stopped by a physical obstacle
+          walkSpeed=intent=metres/dt
+          heading+=wrap(Math.atan2(player.x-x,player.z-z)-heading)*response(dt,16)
+          frameCamera(dt)
+          return false
+        }
+        ride.turnback=()=>{
+          release();guideToAltar();heading=PI-yaw
+          trip.save(player,yaw)
+        }
+      })
     }
     function endBarracks(scene){
       if(scene==='gate')trip.finishBarracks('gate')
@@ -1672,9 +1708,9 @@ async function boot(){
       stick.x=x/m;stick.z=z/m
       pad.firstElementChild.style.transform='translate('+stick.x*32+'px,'+stick.z*32+'px)'
     }
-    pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);steer(e)}
+    pad.onpointerdown=e=>{if(ride||paused())return;pad.setPointerCapture(e.pointerId);stickPointer=e.pointerId;steer(e)}
     pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))steer(e)}
-    pad.onlostpointercapture=()=>{stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
+    pad.onlostpointercapture=()=>{stickPointer=null;stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
     localize()
     const params=new URLSearchParams(location.search),district=params.get('map')
     if(district){

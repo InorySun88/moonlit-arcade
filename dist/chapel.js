@@ -3,7 +3,8 @@ import {PI,join} from './geometry.js'
 import {moving,place} from './outer-east.js'
 import {buildVotives} from './votive.js'
 import {chapelCraft} from './chapel-craft.js'
-import {bronzeDoor,libraryDoor} from './chapel-porch.js'
+import {bronzeDoor,libraryDoor,naveFittings} from './chapel-porch.js'
+import {furnishRooms} from './chapel-rooms.js'
 import {buildNave} from './chapel-nave.js'
 import {buildWings} from './chapel-wings.js'
 import {finishSurvey,furnishHalls} from './chapel-furnish.js'
@@ -16,7 +17,7 @@ export function buildChapel(parts){
   bronzeDoor(parts)
   libraryDoor(parts)
   buildVotives(parts)
-  furnishHalls(parts)
+  furnishHalls(parts,null,{naveFittings,furnishRooms})
   const wheel=wellWheel(parts)
   return finishSurvey(parts,(dt,pos)=>{bell(dt,pos);wheel(dt,pos)})
 }

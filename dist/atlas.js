@@ -272,7 +272,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     tab.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
     for(const el of [container,picker,places,floors,routes])el.replaceChildren()
     container.classList.toggle('cellar',!!area.survey)
-    container.classList.toggle('procession',!!area.avenuePlan)
+    // Keeps the tabs in one row on every floor, with or without a gold-road room.
+    container.classList.toggle('procession',!!road)
     const district=room=>sectionOf(area.zones.get(room)||area.zones.get(0))
     function detail(room){
       survey.hidden=true
@@ -429,13 +430,13 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         if(a.other.id!==a.cell.id)roomArches.get(a.other.id)?.push(a)
       }
     }
-    for(const [i,z] of all.entries()){
-      const n=String(authored?z.id:i+1).padStart(2,'0'),current=here===z.id
-      const label=floorLabel(z.level,area.curtain&&z)+' · '+n+' · '+title(z)
-      const b=button(container,current?'✦':n,()=>select(z))
+    const number=(z,i)=>String(authored?z.id:i+1).padStart(2,'0')
+    const labelOf=(z,i)=>floorLabel(z.level,area.curtain&&z)+' · '+number(z,i)+' · '+title(z)
+    const draw=(z,i)=>{
+      const label=labelOf(z,i),current=here===z.id
+      const b=button(container,current?'✦':number(z,i),()=>select(z))
       b.setAttribute('aria-label',label)
       b.title=label
-      picker.add(new Option(label,String(z.id)))
       if(current)b.setAttribute('aria-current','location')
       b.dataset.floor=z.level
       b.dataset.room=z.id
@@ -476,7 +477,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         if(z.cells.some(t=>t.mirror||t.rear||t.returnMirror||t.bolt||t===area.chapelPost?.trigger))
           mark({u:0,v:0,w:1,d:1},b,.1,.13,'glass')
         if(area.ports.some(p=>p.room===z.id))mark({u:0,v:0,w:1,d:1},b,.9,.1,'gate')
-        continue
+        return b
       }
       shape(b,drawn,authored)
       for(const a of roomArches.get(z.id))
@@ -497,6 +498,14 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       }
       if(road?.has(z.id))b.classList.add('procession')
       if(z.champion&&!trip.clearedBoss(z.bossTile,id))mark(drawn,b,z.bossTile.u+.24,z.bossTile.v+.5,'sentry')
+      return b
+    }
+    // Wall and avenue sheets show one floor at a time: draw a room when its
+    // floor is first shown. The journey cannot change while the map is open.
+    const drawnRooms=[]
+    for(const [i,z] of all.entries()){
+      picker.add(new Option(labelOf(z,i),String(z.id)))
+      if(area.survey)draw(z,i)
     }
     let overview=true,deck=local?currentFloor:1
     const tower=document.createElement('button')
@@ -543,10 +552,9 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         container.style.aspectRatio=w*(avenue?1.05:1)+'/'+d
         container.style.minWidth=w*(area.avenuePlan?46:level?39:avenue?29:30)+'px'
         container.style.maxWidth=w*(area.avenuePlan?68:level?Math.max(48,Math.min(108,innerHeight*.38/d)):avenue?39:44)+'px'
-        for(const [i,z] of plan.entries()){
+        container.replaceChildren(...plan.flatMap((z,i)=>matches(z)?[drawnRooms[i]??=draw(all[i],i)]:[]))
+        for(const [i,z] of rooms.entries()){
           const b=container.children[i]
-          b.classList.toggle('remote',!matches(z))
-          if(!matches(z))continue
           b.style.gridColumn=(z.u-u+1)+' / span '+z.w
           b.style.gridRow=(z.v-v+1)+' / span '+z.d
         }

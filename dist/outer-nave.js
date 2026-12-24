@@ -27,12 +27,14 @@ function casting({put,kit:k,m,ring,drum},broken,Z){
   const panels=(lo,hi,pad)=>grid(48,hi-lo,(u,v)=>point(lo+Math.round(v*(hi-lo)),u,pad))
   const shell=[panels(0,rows.length-1,0)]
   const ornament=[[0,2],[6,7],[13,14],[16,17]].map(([i,j])=>panels(i,j,.025))
+  // Each relief is fitted to the bell once, then stamped around its skirt.
+  const reliefs=[k.giltRib.clone().scale(.3,1.69,.052).rotateX(-.143).translate(0,1.53,1.68),
+    k.crownMark.clone().scale(.235,.412,.083).rotateX(-.511).translate(0,.457,2.228),
+    k.star.clone().scale(.17,.38,.87).rotateX(-.13).translate(0,2.19,1.574)]
   for(let i=0;i<14;i++){
     const a=tau*i/14
     if(broken&&(i===1||i===2))continue
-    ornament.push(k.giltRib.clone().scale(.3,1.69,.052).rotateX(-.143).translate(0,1.53,1.68).rotateY(a),
-      k.crownMark.clone().scale(.235,.412,.083).rotateX(-.511).translate(0,.457,2.228).rotateY(a),
-      k.star.clone().scale(.17,.38,.87).rotateX(-.13).translate(0,2.19,1.574).rotateY(a))
+    for(const relief of reliefs)ornament.push((i===13?relief:relief.clone()).rotateY(a))
   }
   for(const s of sides)ornament.push(new T.TorusGeometry(.48,.117,7,24).translate(.24*s,4.41,0))
   const x=broken?-4.85:0,z=broken?Z(30.61):Z(51),scale=broken?.92:1

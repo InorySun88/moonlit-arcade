@@ -68,10 +68,10 @@ function verifyPiles(s){
   if(b.heat>b.heatCap)assert(b.events.some(e=>{
     if(e.type!=='school-combo'||e.turn!==b.turn)return false
     const m=cards[e.source]?.move
-    return m?.school==='lastlight'&&e.chargeLimit===2*b.heatCap&&b.heat<=e.heat&&e.heat<=e.chargeLimit||m?.school==='lotus'&&e.heat===b.heat||(e.solar||e.sleeve||m?.tide||m?.drop)&&e.heat>=b.heat&&e.heat<=500
+    return ['oath','zenith','lastlight'].includes(m?.school)&&e.chargeLimit===2*b.heatCap&&b.heat<=e.heat&&e.heat<=e.chargeLimit||m?.school==='lotus'&&e.heat===b.heat||(e.solar||e.sleeve||m?.tide||m?.drop)&&e.heat>=b.heat&&e.heat<=500
   }))
   const initial=b.events.findLast(e=>e.type==='counter-turn'&&e.turn===b.turn)?.heatCap||100+(b.moonCap||0)
-  assert.equal(b.heatCap,Math.min(500,initial+100*(b.swaps-(b.passSwaps||0)))+b.lotusCap+(b.bladeCap||0))
+  assert.equal(b.heatCap,Math.min(500,initial+100*(b.swaps-(b.passSwaps||0)))+b.lotusCap+(b.bladeCap||0)+100*(b.greatCharges||0))
 }
 function index(s,id){
   const at=definitions(s).findIndex(d=>d.origin===id)
@@ -213,7 +213,7 @@ checkBookGuards({G,battle,journey:seed=>createJourney(world,map,null,seed,'all-c
   const s=battle('zenith'),b=s.battle
   b.heat=20
   play(s,'arts_zenith_4')
-  assert(b.enemies[0].airborne&&inCombo(b)&&!b.comboHits)
+  assert(b.enemies[0].airborne&&inCombo(b)&&b.comboHits===1,'云城 deals a real first hit')
   assert(G.endTurn(s).ok)
   assert(!b.enemies[0].airborne&&!inCombo(b))
 }
@@ -439,7 +439,7 @@ for(const id of all.filter(k=>cards[k].move.counter&&!cards[k].move.book)){
   assert.equal(s.hp,hp)
   const blade=['over','moon'].includes(d.move.metric)
   assert.deepEqual([b.heat,b.heatCap,b.heatUsed,b.focus,b.coolingBuff],blade?[0,d.move.metric==='moon'?210:200,0,42,30]:[164,200,60,42,30])
-  assert.equal(bonus,({katana_isshin:164,arts_oath_6:wardBefore*2,arts_twilight_7:0,arts_sleight_5:0,arts_swarm_3:0})[id])
+  assert.equal(bonus,({katana_isshin:164,arts_oath_6:Math.min(200,200*wardBefore/G.actorMax(s)),arts_twilight_7:0,arts_sleight_5:0,arts_swarm_3:0})[id])
   if(id==='arts_oath_6')assert.equal(b.block,wardBefore+Math.round(b.events.filter(e=>e.type==='damage'&&e.source==='player').reduce((sum,e)=>sum+e.hp,0)*.05))
   assert(!b.events.some(e=>e.type==='cooling'))
   assert.equal(b.turn,2)
@@ -514,6 +514,7 @@ for(const key of schools){
   for(const id of disciplines[key].cards){
     const d=cards[id]
     if(!d.gate)continue
+    if(d.move.airOnly)b.enemies[b.enemyIndex].airborne=true
     b.heat=d.gate-1
     assert(G.combos.reason(s,d))
     b.heat=d.gate
@@ -541,18 +542,19 @@ for(const key of schools){
   else if(m.finish==='fixed')assert.deepEqual([b.heat,b.heatUsed],[189,35])
   else{
     assert.deepEqual([b.heat,b.heatUsed,p.hits],m.finish==='limit'?[200,35,8]:[89,89,3])
-    assert.equal(strikes[1].raw,strikes[0].raw/4)
+    if(m.sword==='dawn')assert(strikes[1].raw>=strikes[0].raw,'each book strike is full power')
+    else assert.equal(strikes[1].raw,strikes[0].raw/4)
   }
   if(m.finish==='use'){
     b.heat=200
     play(s,id)
-    assert.deepEqual([b.heat,b.heatUsed,b.turn],[200,200,1])
-    assert.match(G.combos.reason(s,d),/用尽/)
+    if(m.school==='lastlight'){assert.deepEqual([b.heat,b.heatUsed,b.heatCap,b.greatCharges,b.turn],[0,0,300,1,1]);assert.match(G.combos.reason(s,d),/需70%热量/)}
+    else{assert.deepEqual([b.heat,b.heatUsed,b.turn],[200,200,1]);assert.match(G.combos.reason(s,d),/用尽/)}
   }
   assert(b.events.some(e=>e.type==='technique-finish'&&e.id===id))
 }
 const {checkMirror}=await import('./check-mirror.mjs')
-await checkGreatsword({G,battle,disciplines,index,player:base.state,journey:(seed=1)=>createJourney(world,map,null,seed,'all-cards')})
+await checkGreatsword({G,battle,disciplines,index,player:base.state,journey:(seed=1,store=null)=>createJourney(world,map,store,seed,'all-cards')})
 const {checkBlade}=await import('./check-katana-spirit.mjs')
 checkBlade({G,battle,play,index,verifyPiles})
 checkMirror({G,battle,disciplines,verifyPiles})
@@ -689,6 +691,8 @@ for(const key of [...schools,...keys]){
             if(b.turn!==round)assert(b.events.slice(n).some(e=>e.type==='boss-phase'),'only a boss transition may take the turn')
             else if(b.events.slice(n).some(e=>e.type==='blade-open')){
               assert.deepEqual([b.heat,b.heatUsed],[0,0],d.name)
+            }else if(events.some(e=>e.type==='great-charge')){
+              assert.deepEqual([b.heat,b.heatUsed],[0,0],d.name)
             }else if(d.move.sea){assert.deepEqual([b.heat,b.heatUsed],[Math.min(cap,heat+20),used],d.name)}
             else if(d.move.finish==='use'){
               assert.deepEqual([b.heat,b.heatUsed],[heat,heat],d.name)
@@ -699,7 +703,12 @@ for(const key of [...schools,...keys]){
               const casts=b.events.slice(n).filter(e=>e.type==='skill-impact'&&e.skillId===d.id).length
               assert.deepEqual([b.heat,b.heatUsed],[heat+100*casts,used])
             }else{
-              const expected=d.move.finish==='fixed'?Math.min(cap,heat+100):cap
+              const king=d.move.sword==='king'&&prev==='greatsword'
+              let expected=d.move.finish==='fixed'?Math.min(king?2*cap:cap,heat+100):Math.max(d.move.sword==='dawn'?heat:0,cap)
+              if(king){
+                const reactions=events.filter(e=>e.type==='card-start'&&e.swordReaction&&e.id==='arts_zenith_8').length
+                expected=Math.min(2*cap,expected+23*reactions)
+              }
               assert.deepEqual([b.heat,b.heatUsed],[expected,used],d.name)
             }
             // A retained dagger card cannot charge the gauge from another weapon.

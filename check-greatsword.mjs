@@ -14,64 +14,86 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     return {p,events,hits:events.filter(e=>e.type==='damage'&&e.skillId===d.id)}
   }
 
-  // Compare actual damage to a same-RNG no-penetration control. Adjust only
-  // the control raw power by the armor term the attack is meant to bypass.
-  for(const school of ['oath','zenith','lastlight']){
-    const src=battle(school),d=book[disciplines[school].cards[0]]
-    for(const heat of [0,9,10,19,99,100,149,200,1201])for(const aerial of [false,true]){
-      const s=structuredClone(src),b=s.battle,e=b.enemies[0],pierce=Math.floor(heat/10)
-      e.airborne=aerial;b.heat=heat;e.def=b.def=200
-      const plain=structuredClone(s),defense=G.bossDefense(s),ctx={source:'player',card:d,weaponHit:true}
-      G.damageEnemy(s,280,'physical',ctx)
-      G.damageEnemy(plain,280+defense*.5*Math.min(100,pierce)/100,'physical',{})
-      const h=b.events.findLast(v=>v.type==='damage'),control=plain.battle.events.findLast(v=>v.type==='damage')
-      assert.equal(h.pierce||0,pierce);assert.equal(h.postDefense,control.postDefense)
-      assert.equal(e.def,200)
+  function moved(s,id,to){
+    const b=s.battle,uid=b.hand[index(s,id)]
+    b.hand.splice(b.hand.indexOf(uid),1);b[to].push(uid);return uid
+  }
+  // Common passive: compare landed damage to the same RNG, armor and ability with its pre-use overflow removed.
+  for(const family of ['oath','zenith','lastlight']){
+    const src=battle(family),d=book[disciplines[family].cards[0]]
+    for(const [heat,cap] of [[50,100],[100,100],[160,100],[290,150]]){
+      const s=structuredClone(src),b=s.battle;b.heat=heat;b.heatCap=cap
+      const other=structuredClone(s),ctx={source:'player',card:d,weaponHit:true}
+      G.damageEnemy(s,200,'physical',ctx)
+      G.damageEnemy(other,200*(1+Math.max(0,heat-cap)/100),'physical',{})
+      const h=b.events.findLast(x=>x.type==='damage')
+      assert.equal(h.postDefense,other.battle.events.findLast(x=>x.type==='damage').postDefense)
+      assert.equal(h.greatOverflow||0,Math.max(0,heat-cap));assert(!h.pierce)
     }
-    for(const overrides of [{borrowed:true},{clone:{}},{shadow:'clone'},{dot:true}]){
-      const s=structuredClone(src),b=s.battle;b.heat=100
-      G.damageEnemy(s,280,'physical',{source:'player',card:d,weaponHit:true,...overrides})
-      assert(!b.events.findLast(e=>e.type==='damage').pierce)
+    for(const overrides of [{borrowed:true},{clone:{}},{shadow:'copy'},{dot:true}]){
+      const s=structuredClone(src);s.battle.heat=145
+      G.damageEnemy(s,200,'physical',{source:'player',card:d,weaponHit:true,...overrides})
+      assert(!s.battle.events.findLast(e=>e.type==='damage').greatOverflow)
     }
   }
-
   {
-    const s=battle('oath',71,2),b=s.battle
-    const up=cast(s,'weapon_greatsword'),ward=up.events.find(e=>e.type==='oath-ward')
-    assert.equal(ward.hp,up.hits.reduce((n,h)=>n+h.hp,0))
-    assert.equal(b.block,Math.round(s.atk*.35)+Math.round(ward.hp*.05))
-    assert.equal(up.hits[0].pierce,1,'16 heat is paid before hit')
-    assert(cast(s,'arts_oath_5').p.boosted)
-    const before=b.block
-    assert.equal(cast(s,'tech_greatsword').p.spent,Math.floor(before/2))
+    const s=battle('oath',71,2),b=s.battle,e=b.enemies[0]
+    b.heat=130
+    const up=cast(s,'weapon_greatsword'),ward=up.events.find(x=>x.type==='oath-ward'),n=up.hits[0].hp
+    assert.equal(up.hits[0].greatOverflow,30);assert.equal(ward.hp,n)
+    assert.equal(b.block,Math.round(n*.35)+Math.round(n*.05))
+    const bank=b.block=120
+    const plain=structuredClone(s);plain.battle.block=0
+    const hp=cast(plain,'tech_greatsword').hits[0].postDefense
+    assert.equal(cast(s,'tech_greatsword').hits[0].postDefense-hp,bank/2)
+    b.block=10;const three=cast(s,'arts_oath_5')
+    assert.equal(three.hits.length,3);assert.equal(e.oathChastise,b.turn)
+    b.heatUsed=0;const current=b.block
+    b.cadence=[];cast(s,'arts_oath_4');assert.equal(b.block,current+Math.round(G.actorMax(s)*.4))
+    b.block=s.hp+1
+    const uid=moved(s,'weapon_greatsword','draw'),i=index(s,'arts_oath_3'),d=G.definition(s,b.hand[i])
+    const choices=G.combos.great.selection(s,d,[]);assert(choices.options.includes(uid));assert(!G.playCard(s,i,['bogus']).ok)
+    assert(G.playCard(s,i,[uid]).ok);assert(b.hand.includes(uid));assert(b.block<s.hp)
+    b.cadence=[];b.heat=70;const stair=cast(s,'arts_oath_8')
+    assert.equal(new Set(stair.hits.map(h=>h.target)).size,2);assert(b.enemies.every(x=>x.airborne))
   }
   {
-    const s=battle('oath',13,2),b=s.battle,[a,z]=b.enemies
-    // A guarded enemy and a near-dead escort: overkill, violet and block
-    // cannot feed the ward. Round once for the whole attack, not per hit/foe.
-    a.enemyBlock=b.enemyBlock=17;a.stage=b.monsterData[a.monsterId].thresholds[0];a.violet=10;z.hp=2
-    const from=b.events.length,id='arts_oath_8'
-    G.effect(s,{op:'damage',mult:12,hits:2,targetMode:'all'},{card:book[id],source:'player',weaponHit:true})
-    const ev=Array.from(b.events.slice(from)),hs=ev.filter(x=>x.type==='damage'),ws=ev.filter(x=>x.type==='oath-ward')
-    assert.equal(ws.length,1);assert(hs.some(x=>x.shield&&x.violet));assert(hs.some(x=>x.target===z.instanceId&&x.hp===2))
-    assert.equal(ws[0].hp,hs.reduce((n,h)=>n+h.hp,0))
-    assert.equal(ws[0].shield,Math.round(ws[0].hp*.05));assert.equal(b.block,ws[0].shield)
+    const s=battle('oath',3,2),b=s.battle
+    const crest=moved(s,'arts_oath_7','discard')
+    const card=G.definition(s,crest)
+    b.heat=0;const x=cast(s,'weapon_greatsword')
+    assert.equal(x.events.filter(e=>e.type==='damage'&&e.skillId===card.id).length,1)
+    assert(b.hand.includes(crest)&&!b.discard.includes(crest))
+    const rain=book.arts_zenith_8,uid='qa_rain';b.cardData[uid]={...rain,origin:rain.id,id:uid};b.discard.push(uid)
+    b.heat=100;const hot=cast(s,'arts_oath_5')
+    assert.equal(hot.events.filter(e=>e.type==='damage'&&e.skillId===uid).length,6);assert(b.excluded.includes(uid))
+    const more=cast(s,'weapon_greatsword');assert(!more.events.some(e=>e.skillId===uid))
+    const i=index(s,'arts_oath_9'),d=G.definition(s,b.hand[i]),p=G.combos.plan(s,d,i),remaining=b.hand.filter(x=>x!==d.id),count=remaining.filter(x=>G.definition(s,x).schoolId==='oath').length
+    assert.equal(p.hits,count+1)
+    const res=G.playCard(s,i);assert(res.ok);assert(remaining.every(uid=>!b.hand.includes(uid)||b.cardAcquisition[uid]==='search'))
   }
   {
-    const s=battle('zenith',12,2),b=s.battle,[a,z]=b.enemies
-    const first=cast(s,'arts_zenith_1').hits[0]
-    assert.deepEqual([first.vulnerable||0,first.zenithVulnerability,a.zenithVulnerability,z.zenithVulnerability||0],[0,10,10,0])
-    const double=cast(s,'arts_zenith_2').hits
-    assert.deepEqual(double.map(h=>[!!h.launch,h.vulnerable,h.zenithVulnerability||0]),[[true,10,20],[false,20,0]])
-    b.heat=55
-    const rain=cast(s,'arts_zenith_8').hits
-    assert.equal(rain.length,6);assert(rain.every(h=>!h.launch&&(h.vulnerable||0)===(h.target===a.instanceId?20:0)))
-    G.selectEnemy(s,1);cast(s,'arts_zenith_4')
-    assert.deepEqual([a.zenithVulnerability,z.zenithVulnerability],[20,10])
-    z.states.push({id:'evasion',source:'test',chance:1,remaining:1,clock:'enemy-action'})
-    assert.equal(cast(s,'arts_zenith_1').hits.length,0);assert.equal(z.zenithVulnerability,10)
-    assert(G.endTurn(s).ok)
-    assert(b.enemies.every(e=>!e.airborne&&!e.zenithVulnerability))
+    const s=battle('zenith',12,2,{node:4,type:'战斗',monsters:['court_thread','court_tide']}),b=s.battle,[a,z]=b.enemies
+    for(const e of b.enemies)e.hp=e.maxhp=100000
+    b.hp=b.maxhp=100000;assert.equal(b.roomKind,'normal')
+    assert.match(G.cardReason(s,index(s,'arts_zenith_6')),/浮空/)
+    const g=cast(s,'arts_zenith_2');assert.equal(g.hits.length,2)
+    assert(g.hits[0].launch&&!g.hits[1].slam&&a.airborne&&!z.airborne)
+    const air=cast(s,'arts_zenith_2').hits
+    assert.equal(air.length,2);assert(air[1].slam&&!a.airborne);assert.equal(air[1].slamDamage,Math.round(a.maxhp*.05))
+    cast(s,'arts_zenith_1');b.heat=69;b.heatUsed=6
+    const cloud=cast(s,'arts_zenith_4');assert.equal(cloud.hits.length,4);assert.equal(b.heatUsed,69)
+    const boss=battle('zenith',12,1,{node:43,type:'主Boss'}),bossUnit=boss.battle.enemies[0];bossUnit.airborne=true
+    assert(['boss','hidden'].includes(bossUnit.kind));const seam=cast(boss,'arts_zenith_6').hits[0];assert.equal(seam.slamDamage,Math.round(bossUnit.maxhp*.01))
+    const one=moved(s,'arts_zenith_1','discard'),two=moved(s,'arts_zenith_4','discard')
+    b.heat=70;b.heatUsed=0;a.airborne=true
+    const i=index(s,'arts_zenith_7');assert(G.playCard(s,i,['recover']).ok)
+    assert(['arts_zenith_1','arts_zenith_4'].every(id=>b.hand.some(uid=>G.katana.origin(s,uid)===id&&b.cardAcquisition[uid]==='search')))
+    moved(s,'arts_zenith_1','discard');moved(s,'arts_zenith_4','discard')
+    assert(cast(s,'arts_zenith_3').p.price.mode==='vent')
+    b.heat=69;b.heatUsed=0;a.airborne=false
+    const dawn=cast(s,'arts_zenith_9').hits
+    assert.equal(dawn.length,3);assert(dawn[0].launch&&dawn[2].slam&&!a.airborne);assert.equal(b.heat,100)
   }
   const [dawn,,,sea,,wheel,,stone,,bank]=disciplines.twilight.cards
   const [crescent,gate]=disciplines.sleight.cards
@@ -100,37 +122,40 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     return {d,p,preview:forecast(b,d,p),label:cardRule(d,p).label}
   }
 
-  // Deliberately isolate the nominal threshold, including a non-integer
-  // multiple of the starting cap. The ordinary Lv1 deck is tested separately.
-  for(const cap of [100,150,300,500]){
-    const s=battle('lastlight'),b=s.battle,full=2*cap
-    Object.assign(b,{heatCap:cap,heat:cap,heatUsed:0})
-    assert(!G.combos.sunlit(b)&&!G.combos.moonlit(b))
-    for(const id of ['arts_zenith_1','weapon_greatsword'])assert.equal(G.combos.reason(s,book[id]),G.combos.heatLock)
-    assert.equal(G.combos.reason(s,book[ember]),'')
-    b.heat=full-1
-    const {p,preview}=read(s,index(s,ember))
-    assert.deepEqual([p.price.mode,p.hits,p.heat,p.heatCap,p.chargeLimit],['heat',1,full,cap,full])
-    assert.match(preview,new RegExp((full-1)+'% → '+full+'% / '+cap+'%.*真蓄极限 '+full+'%'))
-    assert(!read(s,index(s,finish)).p.channel.full)
-    const heat=cast(s,ember)
-    assert.equal(heat.hits[0].pierce,Math.floor(full/10),'the clamped heat applies to this hit')
-    assert.deepEqual([b.heat,b.heatCap,b.heatUsed],[full,cap,0])
-    const i=index(s,ember),lock=G.cardReason(s,i)
-    assert.match(lock,new RegExp('真蓄已满.*'+full+'%'))
-    assert.equal(read(s,i).preview,lock)
-    assert.equal(G.playCard(s,i).reason,lock)
-    const focus=cast(s,nest)
-    assert.deepEqual([focus.p.price.mode,focus.p.chargeFocus,b.focus,b.heat,b.heatUsed],['vent',100,100,full,20])
-    const n=Math.ceil((full-20)/20),d=book[finish],end=read(s,index(s,finish)).p
-    assert.deepEqual([end.price.mode,end.channel.full,end.targetMode,end.hits,end.heatUsed],
-      ['vent',true,'all',n,full])
-    b.arm='katana'
-    assert(!G.combos.swordBody(b));assert(!G.combos.plan(s,d,0).channel.full)
-    b.arm='greatsword'
-    assert.equal(cast(s,finish).hits.length,n)
-    assert.deepEqual([b.heat,b.heatCap,b.heatUsed],[full,cap,full])
-    assert.match(G.cardReason(s,index(s,finish)),/用尽/)
+  for(const initial of [100,150,300]){
+    const s=battle('lastlight'),b=s.battle,uid=b.hand[index(s,ember)],d=G.definition(s,uid)
+    Object.assign(b,{heatCap:initial,heat:initial-1,heatUsed:0})
+    assert(!G.combos.plan(s,d,index(s,ember)).chargeReset)
+    cast(s,ember);assert(!b.greatCharges)
+    for(let n=1;n<=6;n++){
+      if(!b.hand.some(id=>G.katana.origin(s,id)===ember))assert(G.arsenal.seek(s,card=>card.origin===ember,{recover:true}))
+      b.heat=b.heatCap+25;b.heatUsed=12
+      const x=cast(s,ember)
+      assert.equal(x.events.filter(e=>e.type==='great-charge').length,1)
+      assert.equal(x.hits[0].greatOverflow,25)
+      assert.deepEqual([b.heat,b.heatUsed,b.heatCap,b.greatCharges],[0,0,initial+100*Math.min(5,n),Math.min(5,n)])
+    }
+    b.arm='hammer';assert(!G.combos.plan(s,d,0).chargeReset)
+    const b2=structuredClone(b);G.combos.endRound(b2);assert.equal(b2.heatCap,initial);assert.equal(b2.greatCharges,0)
+  }
+  {
+    // The old true-release finisher still uses its entered-at-cap eligibility. Native
+    // charge then resets the two heat counters once instead of charging itself twice.
+    const s=battle('lastlight'),b=s.battle;b.heat=2*b.heatCap
+    const {p,events}=cast(s,finish)
+    assert(p.channel.full&&p.targetMode==='all');assert.equal(events.filter(e=>e.type==='great-charge').length,1)
+    assert.deepEqual([b.heat,b.heatUsed,b.greatCharges,b.heatCap],[0,0,1,200])
+  }
+  {
+    // Real serialized Continue, including earned temporary cap, physical card
+    // zones and monster state. Reopening can't re-cast a reaction or stack.
+    const memory={getItem(k){return this[k]??null},setItem(k,v){this[k]=v}}
+    const j=journey(11,memory),s=j.state;j.begin()
+    ok(j.dispatch({type:'armWeapon',family:'greatsword'}));ok(j.dispatch({type:'katanaPreset',family:'greatsword',key:'lastlight'}));throne(j)
+    s.battle.heat=110;playDrawn(j,'arts_lastlight_2');j.save()
+    const pick=b=>[b.heat,b.heatUsed,b.heatCap,b.greatCharges,b.hand,b.draw,b.discard,b.excluded,b.enemies.map(e=>[e.instanceId,e.hp,e.airborne]),b.events.filter(e=>e.type==='great-charge').length]
+    const j2=journey(11,memory);j2.begin();assert.deepEqual(structuredClone(pick(j2.state.battle)),structuredClone(pick(s.battle)))
+    ok(j2.dispatch({type:'endTurn'}));assert.equal(j2.state.battle.heatCap,100);assert.equal(j2.state.battle.greatCharges,0)
   }
   {
     // Real Lv1 seed-2 throne and ordinary draws. Earn both current dual-blade
@@ -164,17 +189,13 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     assert.equal(b.events.filter(e=>e.type==='damage'&&e.skillOrigin===finish).length,1)
   }
   {
-    // Isolate the high-cap boundary even when both old weapon statuses remain.
     const s=battle('lastlight'),b=s.battle
     Object.assign(b,{heat:520,heatCap:300,heatUsed:0,sun:0,moon:0,sunTurn:b.turn,moonTurn:b.turn})
     const f=read(s,index(s,finish)),r=read(s,index(s,ember))
-    assert.deepEqual([f.p.price.mode,f.p.hits,f.p.heat,f.p.heatUsed,f.p.channel.full],
-      ['vent',26,520,520,false])
-    assert.deepEqual([r.p.price.mode,r.p.hits,r.p.heat,r.p.chargeLimit],['heat',1,555,600])
-    assert.match(r.preview,/520% → 555%.*真蓄极限 600%/)
-    assert.doesNotMatch(r.label,/日炎|月华/)
-    assert.equal(cast(s,ember).hits.length,1)
-    assert.deepEqual([b.heat,b.heatUsed,G.combos.sunlit(b),G.combos.moonlit(b)],[555,0,true,true])
+    assert.deepEqual([f.p.price.mode,f.p.hits,f.p.heat,f.p.heatUsed,f.p.channel.full],['vent',26,0,0,false])
+    assert.deepEqual([r.p.price.mode,r.p.hits,r.p.heat,r.p.heatCap],['heat',1,0,400])
+    assert.match(r.preview,/真蓄.*热量清零/);assert.equal(cast(s,ember).hits.length,1)
+    assert.deepEqual([b.heat,b.heatUsed,G.combos.sunlit(b),G.combos.moonlit(b)],[0,0,true,true])
   }
   {
     // Earn the two independent attack buffs with actual seed-37 cards and
@@ -237,5 +258,40 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     assert.equal(b.cardData.link_style_lastlight.name,'热切·真蓄')
     assert.equal(b.cardData.arts_lastlight_9.move.trueRelease,true)
   }
-  console.log('Greatsword: actual armor, damage-to-ward, launch segments, native true charge, scoped 日炎/月华, carried buffs, practice gates, save IDs and physical hands passed.')
+  // Save compatibility: old main 00140f6, seed 1, two genuine Twin Meteors on
+  // turn one earned 20% on unit_0. Model just the retired serialized field and
+  // migration discriminator here; the original slot is also replayed in author QA.
+  {
+    const memory={getItem(k){return this[k]??null},setItem(k,v){this[k]=v}}
+    const j=journey(1,memory);j.begin()
+    ok(j.dispatch({type:'armWeapon',family:'greatsword'}))
+    ok(j.dispatch({type:'katanaPreset',family:'greatsword',key:'zenith'}));throne(j)
+    const s=j.state,b=s.battle,t=b.enemies[b.enemyIndex]
+    const uid=b.hand.find(id=>G.katana.origin(s,id)==='arts_zenith_1')||G.arsenal.seek(s,d=>d.origin==='arts_zenith_1')
+    assert(uid&&b.hand.includes(uid));t.airborne=true;t.zenithVulnerability=20
+    b.cardData.weapon_greatsword={...b.cardData.weapon_greatsword,move:{...b.cardData.weapon_greatsword.move}}
+    delete b.cardData.weapon_greatsword.move.sword
+    const sig=s=>JSON.stringify([s.rng,s.battle.hand,s.battle.draw,s.battle.discard,s.battle.excluded,s.loadouts.greatsword,s.battle.enemies.map(e=>[e.instanceId,e.hp,!!e.airborne])])
+    const expected=sig(s);j.save()
+    const stored={...memory}
+    function reopen(saved){const run=journey(1,{...saved});run.begin();return run}
+    const a=reopen(stored),control=reopen(stored),id=t.instanceId
+    const enemy=run=>run.state.battle.enemies.find(e=>e.instanceId===id)
+    assert.equal(sig(a.state),expected);assert.equal(sig(control.state),expected)
+    assert.equal(enemy(a).zenithVulnerability,20);assert.equal(enemy(control).zenithVulnerability,20)
+    delete enemy(control).zenithVulnerability
+    const actual=run=>{
+      const bs=run.state.battle,mark=bs.events.length,idx=bs.hand.indexOf(uid)
+      assert(idx>=0);ok(run.dispatch({type:'play',index:idx}))
+      return bs.events.slice(mark).find(e=>e.type==='damage'&&e.target===id&&!e.shadow)
+    }
+    const hit=actual(a),plain=actual(control)
+    assert(hit&&plain);assert.equal(hit.vulnerable,20);assert.equal(plain.vulnerable||0,0)
+    assert.equal(hit.postDefense,Math.round(plain.postDefense*1.2));assert.equal(a.state.rng,control.state.rng)
+    assert.equal(enemy(a).zenithVulnerability,20,'a new Zenith launch cannot grow an old stack')
+    assert.equal(enemy(control).zenithVulnerability||0,0,'new fights cannot earn the retired stack')
+    a.save();const afterSave=enemy(a)
+    ok(a.dispatch({type:'endTurn'}));assert.equal(afterSave.zenithVulnerability||0,0,'landEnemies retires the remaining old benefit')
+  }
+  console.log('Greatsword: book faces, overflow, actual damage-to-ward, graves, launch/slam, five temporary charge layers, scoped 日炎/月华, carried buffs, practice gates, save IDs and physical hands passed.')
 }

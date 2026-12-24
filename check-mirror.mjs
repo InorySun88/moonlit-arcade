@@ -93,6 +93,42 @@ export function checkMirror({G,battle,disciplines,verifyPiles}){
     b.heat=25;use(uid);assert.deepEqual([b.bookRank,b.bookGauge,b.heat,b.heatUsed,b.heatCap,b.refined,b.clones.length],[1,25,0,0,200,1,2]);verifyPiles(s)
   }
   checkMirrorReview({G,battle,disciplines,verifyPiles})
+  // Two schools coexist. 留影 borrows the printed move but does not borrow its
+  // weapon-wide passives, pay the second card, or consume that physical UID.
+  {const {s,b,take,use}=fixture();b.heat=75
+    const uid=take(keep),target=take('weapon_greatsword');use(uid,[target]);M.summon(s)
+    const before=b.block,r=use(uid),master=r.hits.find(h=>!h.shadow)
+    assert(master.hp>0&&!master.greatOverflow);assert.equal(r.hits.filter(h=>h.shadow).length,1)
+    assert.equal(b.block-before,Math.round(master.hp*.35));assert.equal(b.heatUsed,50);assert(b.hand.includes(target));verifyPiles(s)
+  }
+  {const {s,b,take,use}=fixture();b.heat=75
+    const uid=take(keep),target=take('arts_oath_3');use(uid,[target]);const obtain=take('weapon_greatsword')
+    b.hand.splice(b.hand.indexOf(obtain),1);b.draw.push(obtain);b.block=s.hp+50
+    const d=G.definition(s,uid),choice=M.selection(s,d,[]);assert(choice.sword&&choice.mode==='heart'&&choice.options.includes(obtain))
+    const before=JSON.stringify(b);assert(!G.dispatch(s,{type:'play',index:b.hand.indexOf(uid),choice:['invalid']}).ok);assert.equal(JSON.stringify(b),before)
+    const r=use(uid,[obtain]);assert(r.hits.length&&b.hand.includes(obtain)&&!b.draw.includes(obtain)&&b.hand.includes(target));assert.equal(b.heatUsed,50);assert.equal(b.block,0);verifyPiles(s)
+  }
+  for(const air of [false,true]){
+    const {s,b,take,use,grave}=fixture();b.heat=75
+    const uid=take(keep),target=take('arts_zenith_7');use(uid,[target]);const morning=grave('arts_zenith_1'),cloud=grave('arts_zenith_4')
+    b.enemies[b.enemyIndex].airborne=air
+    const r=use(uid,['recover']);assert.equal(!!r.p.fizzle,!air);assert.equal(r.hits.length,air?1:0)
+    if(air){assert(r.hits[0].slam);assert(b.hand.includes(morning)&&b.hand.includes(cloud));assert(!b.discard.includes(morning)&&!b.discard.includes(cloud))}
+    else assert(b.discard.includes(morning)&&b.discard.includes(cloud))
+    assert(b.hand.includes(target));assert.equal(b.heatUsed,50);verifyPiles(s)
+  }
+  {const {s,b,take,use}=fixture();b.heat=25;b.bookGauge=100
+    use(take(split));assert.equal(b.clones.length,2);assert.equal(b.bookGauge,25)
+    use(take('link_weapon_greatsword'));assert.equal(b.arm,'greatsword');assert.equal(b.clones.length,2);assert.equal(b.bookGauge,0)
+    const uid=take('weapon_greatsword');b.block=0;const result=use(uid)
+    const attacks=result.hits,master=attacks.find(h=>!h.shadow),ward=result.events.find(e=>e.type==='oath-ward')
+    assert.equal(attacks.filter(h=>h.shadow).length,2);assert.equal(ward.hp,master.hp)
+    assert.equal(b.block,Math.round(master.hp*.05)+Math.round(master.hp*.35))
+    b.heat=b.heatCap;const cap=b.heatCap
+    use(take('arts_lastlight_4'));assert.equal(b.greatCharges,1);assert.equal(b.heat,0);assert.equal(b.heatCap,cap+100)
+    use(take('link_weapon_daggers'));assert.equal(b.clones.length,2);assert.equal(b.greatCharges,1);assert.equal(b.heatCap,cap+200)
+    G.combos.endRound(b);assert.equal(b.clones.length,0);assert.equal(b.greatCharges,0);assert.equal(b.heatCap,cap+100);verifyPiles(s)
+  }
   console.log('镜华书站：八张牌，实体选区、共享气刃、80%逐击同步、五分身上限、回合清除及继续读档通过')
 }
 

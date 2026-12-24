@@ -5,7 +5,8 @@ import {hammer} from './arts/hammer.js'
 import {spear} from './arts/spear.js'
 import {bow} from './arts/bow.js'
 import {whip} from './arts/whip.js'
-export const books={hammer,spear,bow,whip}
+import {special} from './arts/special.js'
+export const books={hammer,spear,bow,whip,special}
 const live=b=>books[b?.arm]&&!b.summon&&!b.morph
 export const native=(b,d)=>!!(live(b)&&d?.family===b.arm&&d.move&&!d.aspect&&!d.move.counter)
 // A new round spends what the last one built; changing weapons drops everything.

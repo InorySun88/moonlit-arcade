@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js'
-import {characterModel,cardClip} from './character-model.js'
+import {characterModel} from './character-model.js'
+import {cardMotion,motions} from './card-motions.js'
 
 // Guests without a historical game-body use the existing player's movement, weapon, camera
 // and card engine. The imported skin supplies only the third-person performance.
@@ -19,7 +20,7 @@ export function castGuest(hero,id){
     drawCast(t,p){
       skin.visible(!p.eyeView)
       const c=p.castAction
-      skin.sample(c?cardClip(c.id,c.move,id):'Idle',t,c?.progress??null)
+      skin.play(t,c?cardMotion(id,c,skin.has):null,motions[id].grip)
     }}
   // Before show(), the picker alone owns this off-scene preview. On cancel,
   // unsubscribe immediately; characterModel also disposes a late GLTF parse.

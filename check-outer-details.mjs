@@ -288,6 +288,30 @@ for(const z of map.zones.values())for(const c of z.cells){
   if(!c.cut&&!c.steps)assert(map.clear(c.x,c.z,.29,0,c.h),'blocked centre '+c.id+'/'+c.cell)
 }
 
+// The gate buttresses stand on the road and pierce the wall walk above. Nobody
+// walks into the stone. A save made inside it still loads and can only leave.
+{
+  const z=w.outer.trigger.z,at=(x,z,y)=>({x,y,z}),reach=(p,dx,dz)=>{map.walk(p,dx,dz);return p}
+  let faces=0
+  for(const h of [0,w.jump.from.h])for(const s of [-1,1])for(const x of [-6.3,6.3]){
+    const near=h?0:8,saved=h?2.6:4.9,out=h?-s:s
+    if(!map.at(x,z+s*near,h))continue // the street ends before the east pier
+    faces++
+    const p=reach(at(x,z+s*near,h),0,-out*8),face=h?2.19:6.45
+    assert(Math.abs(p.z-z-s*(h?face-.29:face+.29))<.13,'walked into the gate buttress '+[x,h,s])
+    for(const side of [-1,1]){
+      const q=reach(at(x+side*4,z+s*(h?2.9:5.6),h),-side*8,0)
+      if(map.clear(x+side*4,z+s*(h?2.9:5.6),.29,0,h))assert(Math.abs(q.x-x)>2,'walked into the gate buttress from its side '+[x,h,s])
+    }
+    const old=at(x,z+s*saved,h)
+    assert(restoreCell(map,old),'an old save inside the buttress was refused')
+    reach(old,0,out*3);reach(old,0,-out*3)
+    assert(Math.abs(old.z-p.z)<.13,'a restored player can walk back into the stone')
+  }
+  assert.equal(faces,7)
+  assert(!map.clear(3.29,z+4.8,.29,0,0)&&map.clear(2,z+4.8,.29,0,0),'gate basin')
+}
+
 // Check actual placement for authored chests, not just the position calculator.
 run.begin()
 for(const [id,cell,item] of [[2,1,'苔原猎装'],[2,2,'旅鸦软帽'],[12,1,'麻绳缠腕'],[50,7,'止水'],[55,1,'雾隐']]){

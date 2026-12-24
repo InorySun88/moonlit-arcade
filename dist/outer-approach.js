@@ -45,6 +45,11 @@ export function buildApproach(parts){
       p(k.crownMark,m.bronze,d*6.3,4.63,3.21,.83,1.23,.12,gold)
       p(k.basin,m.bronze,d*3.29,1.19,1,.65,.61,.65,gold)
       parts.candles(d*3.29,1.69,wall+s*4.8,8,.45,true)
+      // The buttress runs from the road up past the wall walk. Its corners are
+      // cut by a third, so two crossed boxes follow the stone on both storeys.
+      const solid=(x,dz,rx,rz,layer,height)=>Object.assign(layout.block(d*x,wall+s*dz,rx,rz,height),{layer,late:true})
+      for(const h of [0,top])for(const [a,b] of [[1,.68],[.68,1]])solid(6.3,4.32,2.58*a,2.13*b,h,h?10:top)
+      solid(3.29,4.8,.65,.65,0,2.3)
       const t=layout.zones.get(38).cells[0]
       for(let i=0;i<9;i++){
         const y=i*.67

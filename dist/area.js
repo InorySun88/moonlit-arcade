@@ -199,6 +199,8 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       if(eye>b.top||b.gate?.open||b.layer!=null&&abs((y??0)-b.layer)>rise+.01)continue
       const dx=max(0,abs(x-b.x)-b.rx),dz=max(0,abs(z-b.z)-b.rz)
       if(dx*dx+dz*dz<r*r){
+        // A save made before this footprint existed may stand inside it. It can walk out, not back in.
+        if(b.late&&from&&max(0,abs(from.x-b.x)-b.rx)**2+max(0,abs(from.z-b.z)-b.rz)**2<r*r)continue
         // The tide ward resists inward motion only. A pre-ward save can stand in
         // its aperture and walk back out. Raycasts and the atlas still see a barrier.
         const n=b.gate?.outward

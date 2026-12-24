@@ -128,6 +128,7 @@ function river({layout,put,box,kit,plane,m,cube,drum},actor){
 }
 
 function portals({layout,kit,m,ring,cube,put,lanterns},actor){
+  const grates=new Map(),wheels=new Map()
   function seal({x,h,z},c){
     for(const a of [1.31,1.61])put(ring,m.glow,x,h+.034,z,a,a,.72,c,0,-PI/2)
     put(kit.star,m.bronze,x,h+.027,z,1.43,1.43,.09,gold,0,-PI/2)
@@ -154,7 +155,7 @@ function portals({layout,kit,m,ring,cube,put,lanterns},actor){
       seal(cell,mint)
       continue
     }
-    const grate=actor(gate.name,x,h,z,r,gate,range,1.2,(mat,t)=>mat.makeTranslation(0,6.15*fade(t,0,1),0))
+    const grate=actor(gate.name,x,h,z,r,gate,range,1.2,(mat,t)=>mat.makeTranslation(0,6.15*fade(t,0,1),0),grates)
     for(let i=-6;i<=6;i++){
       grate(cube,m.bronze,i*.4,3,0,.109,6,.153,iron)
       grate(kit.grilleSpike,m.bronze,i*.4,0,0,1.42,1.48,1.46,gold)
@@ -168,7 +169,7 @@ function portals({layout,kit,m,ring,cube,put,lanterns},actor){
     put(kit.clusteredPier,m.bronze,a,y+.37,b,.48,1.23,.48,gold)
     put(kit.sun,m.bronze,a,y+1.42,b+.42,.71,.72,.31,gold)
     lanterns.push(V(a,y+2,b+.69))
-    const wheel=actor(gate.name,a,y+1.49,b+.65,0,gate,52,.74,(mat,t)=>mat.makeRotationZ(1.75*fade(t,0,1)-.85))
+    const wheel=actor(gate.name,a,y+1.49,b+.65,0,gate,52,.74,(mat,t)=>mat.makeRotationZ(1.75*fade(t,0,1)-.85),wheels)
     wheel(cube,m.bronze,0,.56,0,.13,1.26,.13,gold)
     wheel(kit.garnet,m.glow,0,1.09,0,.22,.67,.26,mint)
   }

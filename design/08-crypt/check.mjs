@@ -254,6 +254,15 @@ for(const t of a.tiles.values())for(const {to} of t.links){
 console.log('walked',links)
 assert.equal(links,41036)
 const matrix=o=>new T.Matrix4().fromArray(o.instanceMatrix.array)
+// Identical grates and wheels share only scene-local geometry, never their transforms.
+const gateActors=a.survey.devices.map(g=>scene.children.filter(o=>o.name.endsWith('· '+g.name)))
+const pattern=gateActors[0]
+assert.equal(pattern.length,5)
+for(const actors of gateActors){
+ assert.equal(actors.length,pattern.length)
+ assert(actors.every((o,i)=>o.geometry===pattern[i].geometry))
+}
+assert.equal(new Set(gateActors.flatMap(actors=>actors.map(o=>o.instanceMatrix))).size,35)
 for(const gate of a.survey.devices){
  const {edge:e}=gate
  const pos=new T.Vector3(e.x,e.h,e.z)

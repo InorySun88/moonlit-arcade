@@ -90,7 +90,7 @@ for(const t of [breach.edge.other,w.clock.trigger,w.sluice.trigger,throne])asser
   const layer=new T.Group(),actor=juzo(layer,breach),p=eye(breach.trigger),fetch=globalThis.fetch
   globalThis.fetch=(_,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))
   try{actor.update(true,p,.05)}finally{globalThis.fetch=fetch}
-  const stand=layer.children[0],effects=[]
+  const stand=layer.children[0],effects=[],blastName='重藏破墙火光与烟尘'
   assert(!stand.visible&&!actor.blocks(stand.position.x,stand.position.z,p))
   const shot=actor.volley({finishBarracks(name){
     assert.equal(name,'breach')
@@ -107,6 +107,24 @@ for(const t of [breach.edge.other,w.clock.trigger,w.sluice.trigger,throne])asser
   shot(.12);shot(.12);shot(.12)
   assert.deepEqual(effects,['release','critical'])
   assert(!breach.aim)
+  // Reduced motion keeps the slow dust, without fire, sparks or a light pulse.
+  const dust=layer.getObjectByName(blastName)
+  assert(dust.visible&&dust.material.uniforms.age.value>=0&&!shot.blaze)
+  let freed=0
+  for(const resource of [dust.geometry,dust.material])resource.addEventListener('dispose',()=>freed++)
+  while(!shot(.12));
+  assert(!dust.visible)
+  actor.update(false,p,.05)
+  assert(!layer.getObjectByName(blastName)&&freed===2,'the burst is released with the shot')
+  // A shot that does not open the wall must not light anything.
+  const again=actor.volley({finishBarracks:()=>false},()=>assert.fail('second impact'),true)
+  const full=layer.getObjectByName(blastName)
+  assert(full.geometry.instanceCount>dust.geometry.instanceCount)
+  again.t=4.3;again(.05)
+  assert(full.material.uniforms.age.value<0&&!again.blaze)
+  actor.volley({},()=>{},true)
+  assert.equal(layer.children.filter(o=>o.name===blastName).length,1)
+  actor.update(false,p,.05)
   layer.clear()
 }
 assert(clear(breach.edge))

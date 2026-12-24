@@ -1038,7 +1038,13 @@ async function boot(){
     if(staged){
       const {x,z}=map.curtain.breach.trigger
       nearby.position.set(x+.2,2.21,z-1.59)
-      nearby.intensity=3.5+(volley?.motion?35*fade(volley.t,4.29,4.32)*fade(volley.t,4.68,4.32):0)
+      const blaze=volley?.blaze||0
+      nearby.intensity=3.5+35*blaze
+      if(blaze){
+        // The torch uniform is set again every frame; borrow it to light the stone.
+        U.torch.value=max(U.torch.value,7*blaze)
+        U.torchPos.value.set(x+.12,1.6,map.curtain.breach.edge.z+1.3)
+      }
     }else if(ride?.prayer){
       nearby.position.copy(player).add(V(-.76,1,.29))
       nearby.color.setHex(0x78daff)

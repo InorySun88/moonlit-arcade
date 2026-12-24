@@ -1,12 +1,13 @@
 import * as T from './vendor/three.js'
 import {clamp,fade} from './geometry.js'
 import {resident} from './fujino.js'
+import {breachBlast,blastLight} from './breach-blast.js'
 
 // Pick one shot at the start. A late rig must not pop in midway through
 // the off-camera volley or block the player while its group is empty.
 export function juzo(layer,wall){
   const post=wall.trigger
-  let mixer,clips,active,head,lookTime=0,nod=0
+  let mixer,clips,active,head,lookTime=0,nod=0,blast
   const {stand,prepare,blocks}=resident(layer,'juzo',(model,rig)=>{
     if(!model.getObjectByProperty('isMesh',true)||
       ['Carry','Volley','Unarmed'].some((name,i)=>model.animations[i]?.name!==name))throw Error('重藏模型或动作缺失')
@@ -15,7 +16,9 @@ export function juzo(layer,wall){
     mixer=rig;head=model.getObjectByName('head')
   },()=>{mixer=clips=active=head=null;lookTime=nod=0})
   stand.position.set(post.x-1.28,0,post.z-.74)
+  function clearBlast(){blast?.dispose();blast=null}
   function update(here,player,dt,shot,party=false,scan=false,motion=true){
+    if(!shot)clearBlast()
     const near=here&&Math.abs(player.y)<4&&Math.hypot(player.x-post.x,player.z-post.z)<43
     if(near)prepare()
     stand.visible=near&&!!mixer&&stand.children.length>0&&!shot?.offscreen
@@ -75,13 +78,20 @@ export function juzo(layer,wall){
         wall.aim=shot.t<impact?shot:null
       }
       if(prev<release&&shot.t>=release)effect('release')
-      if(prev<impact&&shot.t>=impact&&trip.finishBarracks('breach'))effect('critical')
+      if(prev<impact&&shot.t>=impact&&trip.finishBarracks('breach')){effect('critical');hit=true}
+      if(hit){
+        blast.age=shot.t-impact
+        shot.blaze=motion?blastLight(shot.t-impact):0
+      }
       return shot.t>=6.6
     }
-    shot.t=0
+    let hit=false
+    shot.t=shot.blaze=0
     shot.volley=true
     shot.motion=motion
     shot.offscreen=offscreen
+    clearBlast()
+    blast=breachBlast(layer,wall,motion)
     return shot
   }
   return {blocks,update,frame,volley}

@@ -37,7 +37,10 @@ for(const id of ['court_ember','lord_0']){
   actor.root.traverse(o=>{if(o.isMesh){visible.add(o.geometry)
     for(const a of [o.geometry.index,...Object.values(o.geometry.attributes)])if(a)liveBuffers.add(a.array.buffer)
   }})
-  assert(sourceOnly.length&&bufferRefs.length&&mounted.length&&mounted.every(w=>visible.has(w.deref())))
+  assert(sourceOnly.length&&bufferRefs.length&&mounted.length)
+  // Joints that share a surface are drawn together: their own outputs are staging too.
+  const kept=mounted.filter(w=>visible.has(w.deref()))
+  sourceOnly.push(...mounted.filter(w=>!visible.has(w.deref())))
   // Non-singleton source buffers can be shared: only staging-only data must disappear.
   const unused=bufferRefs.filter(w=>!liveBuffers.has(w.deref()))
   assert(unused.length)
@@ -46,7 +49,7 @@ for(const id of ['court_ember','lord_0']){
   for(let i=0;i<7;i++){await turn();global.gc()}
   assert(released.every(w=>!w.deref()),id+' retained merged source geometry')
   assert(unused.every(w=>!w.deref()),id+' retained source-only backing buffers')
-  assert(mounted.every(w=>visible.has(w.deref())),id+' lost an attached output')
+  assert(kept.every(w=>visible.has(w.deref())),id+' lost an attached output')
   actor.pose(.4);actor.release()
   console.log(id+': released '+released.length+' merged source geometries; kept '+visible.size+' mounted outputs')
 }

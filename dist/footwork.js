@@ -155,21 +155,26 @@ function boot(c,hip,knee,ankle,s){
     const side=fade(v,.25,.78),bump=.0028*max(0,cos(a))**3*sin(v*PI)**3
     return [lerp(w,x,side),y,lerp(d,z,side)+bump,u,v]
   },true)
-  // Every pose bends this surface in place, so it must stay as sculpted.
-  skinFold.userData.live=true
   add(joint,kneeMat,skinFold)
-  const {position,normal}=skinFold.attributes,rest=position.array.slice(),norm=normal.array.slice()
+  let {position,normal}=skinFold.attributes,from=0
+  const rest=position.array.slice(),norm=normal.array.slice()
+  // Every pose bends this surface, so it stays as sculpted. The body draws a copy: bend that one.
+  skinFold.userData.live=(p,n,start)=>{position=p;normal=n;from=start}
   function bendKnee(){
     for(let row=0;row<=16;row++){
       const a=knee.rotation.x*fade(row,15,1),c=cos(a),s=sin(a)
       for(let i=row*43*3;i<(row+1)*43*3;i+=3){
-        position.array[i+1]=rest[i+1]*c-rest[i+2]*s
-        position.array[i+2]=rest[i+1]*s+rest[i+2]*c
-        normal.array[i+1]=norm[i+1]*c-norm[i+2]*s
-        normal.array[i+2]=norm[i+1]*s+norm[i+2]*c
+        position.array[from+i+1]=rest[i+1]*c-rest[i+2]*s
+        position.array[from+i+2]=rest[i+1]*s+rest[i+2]*c
+        normal.array[from+i+1]=norm[i+1]*c-norm[i+2]*s
+        normal.array[from+i+2]=norm[i+1]*s+norm[i+2]*c
       }
     }
-    position.needsUpdate=normal.needsUpdate=true
+    // Send only the bent rows, not the whole surface they are drawn with.
+    for(const a of [position,normal]){
+      if(!a.updateRanges.some(r=>r.start===from))a.addUpdateRange(from,rest.length)
+      a.needsUpdate=true
+    }
   }
   const top=bare||look.key==='coral'?-.322:armored?-.057:boots==='rose'?-.097:-.114
   const rim=(a,v)=>lerp(-.449,top+.028*cos(a)+.012*cos(3*a),v)

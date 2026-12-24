@@ -16,6 +16,7 @@ import {briarWitch} from './briar.js'
 import {armor,hipPlate} from './armor.js'
 import {characterAssets} from './character-assets.js'
 import {characterModel,modelLevel} from './character-model.js'
+import {fuse,skinNormals} from './foe-rig.js'
 import {landingFor,knockdown} from './knockdown.js'
 
 const sides=[-1,1],clothRotation=new T.Quaternion()
@@ -820,14 +821,17 @@ export function createFoe(id,tex){
   else if(crow||moth)avian()
   else if(gargoyle||wolf)beast()
   else lady()
-  const materials=new Set(),geometries=[]
+  const materials=new Set(),geometries=[],entries=[]
   for(const [part,set] of batches)for(const [mat,geos] of set){
     let scale=1
     for(let o=part;o!==root;o=o.parent)scale*=max(abs(o.scale.x),abs(o.scale.y),abs(o.scale.z))
     const g=join(geos.map(g=>thin(g,fine/scale))),mesh=new T.Mesh(g,mat)
     mesh.layers.enable(2);mesh.castShadow=!mat.isMeshBasicMaterial;mesh.receiveShadow=true
-    part.add(mesh);materials.add(mat);geometries.push(g)
+    part.add(mesh);materials.add(mat);entries.push({part,mesh})
   }
+  const shell=fuse(root,entries,[...materials])
+  geometries.push(...shell.geometries,...entries.map(e=>e.mesh.geometry))
+  entries.length=0
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
   batches.clear()
   function battleMaterial(mat){
@@ -835,6 +839,7 @@ export function createFoe(id,tex){
     mat.customProgramCacheKey=()=>key+'-wraith'
     mat.onBeforeCompile=(s,r)=>{
       compile.call(mat,s,r)
+      s.vertexShader=skinNormals(s.vertexShader)
       s.uniforms.wound=pulse;s.uniforms.ash=ash;s.uniforms.temper=temper
       s.fragmentShader='uniform float wound,ash,temper;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
         if(ash>0.){
@@ -853,7 +858,7 @@ export function createFoe(id,tex){
   // The CPU opponent continues to own hit targets, aim, stage logic and physics.
   // The GLB is a sibling, in the same metre-scale frame as the procedural body.
   const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{
-    torso.visible=!on
+    torso.visible=shell.layer.visible=!on
     // Hidden buffers would stay on the GPU. They upload again if the model is ever withdrawn.
     if(on)for(const g of geometries)g.dispose()
   },battleMaterial):null
@@ -902,7 +907,7 @@ export function createFoe(id,tex){
     }
   }
   function release(){
-    skin?.stop()
+    skin?.stop();shell.rig.dispose()
     for(const g of geometries)g.dispose()
     for(const mat of materials)mat.dispose()
     root.removeFromParent()

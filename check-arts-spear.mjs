@@ -28,4 +28,28 @@ export default function({G,battle,cast}){
   r=cast(flag,'arts_banner_1',{heat:0})
   assert.equal(r.follow.length,6);assert.equal(v.banners,3)
   assert(G.endTurn(flag).ok);assert.equal(v.banners,3);assert(v.enemies.every(e=>!e.spearMarks))
+  // A single-target pull leaves the other enemy's spears alone, even when standards strike everyone.
+  const field=battle('spear'),d=field.battle,[near,far]=d.enemies
+  near.spearMarks=3;far.spearMarks=5;d.banners=3
+  r=cast(field,'arts_banner_9',{heat:70})
+  assert.equal(r.follow.filter(h=>h.target===far.instanceId).length,3)
+  assert.deepEqual([near.spearMarks||0,far.spearMarks],[0,5])
+  // A dodged target keeps its spears when the blow lands on somebody else.
+  near.spearMarks=far.spearMarks=2;far.states.push({id:'evasion',chance:1,remaining:9})
+  cast(field,'arts_banner_8',{heat:40});assert.deepEqual([near.spearMarks||0,far.spearMarks],[0,2])
+  // 逐狐 compares with the last card of any kind, so a support card between two 赤狐 counts.
+  const run=battle('spear'),n=run.battle
+  cast(run,'arts_relay_1',{heat:0});cast(run,'arts_relay_4',{heat:20});cast(run,'arts_relay_1',{heat:0})
+  assert.deepEqual(n.enemies.map(e=>e.spearMarks),[3,3])
+  cast(run,'arts_relay_1',{heat:0});assert.deepEqual(n.enemies.map(e=>e.spearMarks),[4,4])
+  // 回风 reads the launch of the card itself: quote, damage and planting agree.
+  const lift=battle('spear',{foes:1}),k=lift.battle,up=k.enemies[0]
+  r=cast(lift,'weapon_spear',{heat:0});assert.match(r.p.detail,/枪标\+3/);assert.equal(up.spearMarks,3)
+  const raw=[]
+  for(const air of [false,true]){
+    const t=battle('spear',{foes:1}),x=t.battle.enemies[0];x.spearMarks=3;x.airborne=air
+    r=cast(t,'arts_gale_8',{heat:40});assert(x.airborne)
+    assert(Math.abs(r.p.art.strikes[0].power/(r.p.power/r.p.base)-510)<1e-6);raw.push(r.follow.map(h=>h.raw/(r.p.power/r.p.base)))
+  }
+  assert(raw[0].every((v,i)=>Math.abs(v-raw[1][i])<1e-6))
 }

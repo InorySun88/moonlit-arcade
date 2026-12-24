@@ -749,9 +749,9 @@ function frame(){
   assert(camera.matrixWorld.elements.every(Number.isFinite))
   return view
 }
-function idle(frames=300){
+function idle(frames=300,card){
   for(let n=0;n<frames&&duel.locked;n++)frame()
-  assert(!duel.locked);frame()
+  assert(!duel.locked,card);frame()
 }
 duel.begin({beat:c=>beats.push(c),hit:(h,p)=>{assert(p.toArray().every(Number.isFinite));hits.push(h)},boost(){},complete(){}})
 assert(frame().transition>0)
@@ -1048,15 +1048,14 @@ drill.match('court_frost','infinite',0)
 {
   drill.choose('mirror')
   const s=drill.state,b=s.battle
-  assert(drill.dispatch({type:'play',index:3,choice:[b.hand[0]]}).ok)
-  assert(drill.dispatch({type:'play',index:1}).ok)
-  assert(drill.trial&&b.arm!=='katana')
-  const pile=b.piles.katana
-  const carried=b.hand.filter(id=>b.carried?.[id]==='katana')
-  assert.deepEqual([...carried],['katana_mirror_keep'])
-  const originals=[...pile.hand,...pile.discard,...pile.draw,...carried].map(id=>G.katana.origin(s,id))
-  assert.deepEqual(originals.sort(),[...s.loadouts.katana].sort())
-  assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[25,20,100])
+  const where=k=>b.hand.findIndex(uid=>G.katana.origin(s,uid)==='katana_mirror_'+k)
+  assert(drill.dispatch({type:'play',index:where('reflect')}).ok)
+  assert(drill.dispatch({type:'play',index:where('copy'),choice:[b.hand[where('dodge')],G.mirror.done]}).ok)
+  assert(drill.dispatch({type:'play',index:where('split')}).ok)
+  const uid=b.draw.find(id=>G.definition(s,id).move?.school==='mirror')
+  assert(uid);assert(drill.dispatch({type:'play',index:where('pass'),choice:[uid]}).ok)
+  assert(!drill.trial&&b.arm==='katana'&&b.hand.includes(uid)&&!b.draw.includes(uid))
+  assert.deepEqual([b.heat,b.heatUsed,b.heatCap,b.swaps],[45,45,100,0])
 }
 const weapons=new Set(),skills=new Set()
 camera.aspect=1.6
@@ -1147,7 +1146,7 @@ for(const [style,d] of Object.entries(disciplines)){
       finally{cfg.randomSkills=pool}
     }
     const played=id==='katana_lotus_crown'?'katana_lotus_blaze':id
-    const action=['oboro','lotus'].includes(style)?pick(drill,played):{type:'play',index},result=drill.dispatch(action)
+    const action=['oboro','lotus','mirror'].includes(style)?pick(drill,played):{type:'play',index},result=drill.dispatch(action)
     assert(result.ok,id+' '+result.reason)
     if(played!==id)assert(result.events.some(e=>e.type==='damage'&&e.skillOrigin===id&&e.final>0),id)
     assert(!result.events.some(e=>e.type==='cast-interrupted'))
@@ -1159,7 +1158,12 @@ for(const [style,d] of Object.entries(disciplines)){
       assert(result.events.some(e=>e.type==='damage'&&e.skillOrigin===id&&e.target===foe&&e.final>0))
     }
     duel.run(result.events,action)
-    idle(catalog.cards[id].move.finish==='lanterns'?1500:300)
+    // A single input can legally play several actual cards (焚苑 → 天华,
+    // 送墓追击, etc.). Give each bounded cast its own playback budget, while
+    // retaining the short watchdog for an ordinary single animation.
+    const playedCards=result.events.filter(e=>e.type==='card-start').length
+    const frames=catalog.cards[id].move.finish==='lanterns'?1500:Math.min(1500,300*Math.max(1,playedCards))
+    idle(frames,id)
     for(const hand of [hero.grip,hero.offhand]){
       hand.updateWorldMatrix(true,false)
       assert(hand.matrixWorld.elements.every(Number.isFinite),id)

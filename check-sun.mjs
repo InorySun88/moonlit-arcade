@@ -140,12 +140,16 @@ export function checkShadowSwitch({G,fresh,slot,verifyPiles}){
   assert(j.enter(z.bossTile||z.cells[0],0).ok);assert(j.interact().ok)
   // 月牙 and 月门 build moon shadow natively; the unopened health/energy and the
   // dealt/refilled hand all come from the game, not a synthetic test state.
+  // Old saves treated each held 留影 as retained before switching. Preserve that
+  // exact historical input to verify a migrated save; new 留影 never marks it.
+  for(const uid of battle().hand)if(G.katana.origin(j.state,uid)===keep)(battle().kept??={})[uid]=true
   for(const id of [daggers,edge,dawn,stone,tooth,gate,dawn,dawn])play(id)
   const preWheel=store.getItem(slot)
   play(wheel)
   assert.deepEqual(tuple(battle()),['daggers',100,100,1,1,true])
   const held=draw(tooth);assert(held)
-  play(keep,[held]);assert(G.mirror.held(battle(),held))
+  // Model the actual persisted retention flags from a pre-mirror-update save.
+  ;(battle().kept??={})[held]=true;assert(G.mirror.held(battle(),held))
   play(greatsword)
   reload(['greatsword',0,0,1,1,false])
   let b=battle(),s=j.state
@@ -173,7 +177,7 @@ export function checkShadowSwitch({G,fresh,slot,verifyPiles}){
   // but another weapon cannot use it to rebuild either meter.
   j.suspend();store=makeStore();store.setItem(slot,preWheel);j=fresh(store,2)
   assert(j.saved&&!j.incompatible);j.begin()
-  const support=draw(wheel);assert(support);play(keep,[support]);play(greatsword)
+  const support=draw(wheel);assert(support);(battle().kept??={})[support]=true;play(greatsword)
   reload(['greatsword',0,0,1,null,false])
   b=battle();s=j.state
   assert(G.mirror.held(b,support)&&b.carried[support]==='daggers')
@@ -183,5 +187,5 @@ export function checkShadowSwitch({G,fresh,slot,verifyPiles}){
   assert.equal(JSON.stringify(s),capture);assert.equal(store.getItem(slot),raw)
   play(hammer)
   assert.deepEqual(tuple(battle()),['hammer',0,0,1,null,false])
-  console.log('自然种子2／真实存档：双槽与映轮清零，实得日炎、月华跨换武至原截止；留影月牙仍降温，映轮不能给外武器充槽')
+  console.log('自然种子2／真实存档：双槽与映轮清零，实得日炎、月华跨换武至原截止；旧档已保留的月牙仍降温，映轮不能给外武器充槽')
 }

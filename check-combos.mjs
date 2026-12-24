@@ -99,6 +99,10 @@ for(const key of [...schools,...keys]){
 }
 for(const id of all){
   const d=cards[id],m=d.move,rule=cardRule(d)
+  if(m.school==='mirror'){
+    assert.equal(d.cost,0);assert.equal(d.heat,m.heat);assert(rule.label.includes(m.use?'排热'+m.use+'%':'升温'+m.heat+'%'),id)
+    assert.equal(d.gate,0);continue
+  }
   if(['twilight','sleight','swarm'].includes(m.school)){
     assert.deepEqual([d.cost,d.gate,d.heat],[0,0,m.heat]);assert.equal(!!m.use,m.school==='sleight')
     const cost=m.spendBoth?'结算后日影−'+m.spendBoth[0]+'／月影−'+m.spendBoth[1]:m.shadowDouble?'无费用':m.use?'排热'+m.use+'%':'升温'+m.heat+'%'
@@ -594,7 +598,7 @@ for(const key of [...schools,...keys]){
           const safe=blind?choices:choices.filter(j=>{
             const m=hand[j].move
             const switching=swap&&!transfers
-            if(b.arm==='katana'&&m&&!m.copy){
+            if(b.arm==='katana'&&m){
               const p=G.combos.plan(s,hand[j],j)
               if(p.blade?.hpFee&&s.hp-p.blade.hpFee<s.maxhp*.45)return false
               if(switching&&attacks<opening&&p.overheat)return false
@@ -609,15 +613,15 @@ for(const key of [...schools,...keys]){
           return pool[Math.floor(G.rng(roll)*pool.length)]
         }
         let idx
-        // An enemy decoy is already on the field. Pair it with another native
-        // move instead of spending the opening on a second copy of the same decoy.
-        if(!blind&&mirror&&attacks<opening&&b.clones?.length&&b.enemies.some(e=>e.reflectionOf&&e.hp>0)){
-          idx=options.find(j=>hand[j].move?.split)??options.find(j=>hand[j].move?.copy)
+        // Earned turn-long mirrors support a real native opening attack, then
+        // a finisher or a weapon switch. Non-attacking card searches do not count.
+        if(!blind&&mirror&&attacks<opening&&b.clones?.length){
+          idx=options.find(j=>hand[j].move?.mirror==='split')??options.find(j=>hand[j].move?.mirror==='reflect')
         }
         // The katana's new physical vent opens before its attack. Use this real
         // resource when available rather than stumbling into a dry or capped hand.
-        if(!blind&&b.arm==='katana'&&b.bladeGauge===100&&(!swap||transfers||attacks<opening)){
-          const opened=(d)=>d.move&&!d.move.copy&&!d.move.pass&&G.combos.plan(s,d,b.hand.indexOf(d.id)).blade?.open
+        if(!blind&&b.arm==='katana'&&b.bookGauge>=[100,100,150,200][b.bookRank||0]&&(!swap||transfers||attacks<opening)){
+          const opened=(d)=>d.move&&G.combos.plan(s,d,b.hand.indexOf(d.id)).blade?.open
           idx??=choose(d=>opened(d)&&d.move.power&&!d.move.finish)
           idx??=choose(d=>opened(d)&&!d.move.power)
         }
@@ -644,8 +648,8 @@ for(const key of [...schools,...keys]){
         if(b.arm==='daggers'&&swap&&!transfers&&attacks>=2&&!b.heatUsed)idx??=choose(utility)
         idx??=choose(d=>d.move?.power&&!d.move.finish&&(blind||d.move.book!=='blaze'&&!(held('crown')&&recall(d)))&&(!d.move.drop||swap&&!transfers))
         idx??=choose(d=>d.move?.drop)
-        idx??=choose(d=>d.move?.reflect)
-        idx??=choose(d=>d.move?.copy)
+        idx??=choose(d=>d.move?.mirror==='reflect')
+        idx??=choose(d=>d.move?.mirror==='copy')
         idx??=choose(d=>utility(d)&&(blind||!recall(d)))
         if(!blind)idx??=choose(d=>d.move?.book==='blaze'&&!crown(d))
         idx??=choose(d=>utility(d)||recall(d))
@@ -654,48 +658,19 @@ for(const key of [...schools,...keys]){
         const mirrorCount=b.clones?.length||0
         const vent=G.combos.venting(b,d),sun=b.sun,moon=b.moon,bright=G.combos.sunlit(b),cold=G.combos.moonlit(b),doubling=b.shadowDouble
         route.push(d.origin)
-        let choice
-        if(d.move?.copy){
-          // Keep airborne finishers for the end. A slam and its 80% replay can cross the 90% phase together.
-          const setup=(id,j)=>j!==idx&&hand[j].move&&!hand[j].move.pass&&!hand[j].move.copy&&!hand[j].move.counter
-          const uid=b.hand.find((id,j)=>j!==idx&&(hand[j].move?.reflect||hand[j].move?.split||hand[j].move?.phantom||hand[j].move?.power&&!hand[j].move.finish))||
-            b.hand.find((id,j)=>setup(id,j)&&!hand[j].move.slam)||b.hand.find(setup)
-          if(uid){
-            const pick=G.mirror.selection(s,d,[uid])
-            choice=pick.options?[uid,pick.options[0]]:[uid]
-          }
-        }
-        const restore=b.mirrorLast?.bond?.restore||0
-        const res=G.playCard(s,idx,choice)
+        const res=G.playCard(s,idx)
         assert(res.ok,d.name+' '+res.reason)
         if(d.link){
           transfers++
           assert.notEqual(b.arm,prev)
           assert.deepEqual([b.sun,b.moon,b.shadowDouble],[0,0,false],d.name)
           if(b.turn===round)assert.deepEqual([G.combos.sunlit(b),G.combos.moonlit(b)],[bright,cold],d.name)
-          const replays=b.events.slice(n).filter(e=>e.type==='mirror-repeat').length
-          if(b.turn!==round){
-            assert(replays>0&&b.events.slice(n).some(e=>e.type==='boss-phase'))
-            assert.deepEqual([b.scale,b.comboHits,b.heat,b.heatUsed],[100,0,0,0])
-            continue
-          }
-          assert.equal(b.scale,Math.min(100,scale+replays*restore))
-          assert.equal(b.comboHits,hits+b.events.slice(n).filter(e=>e.type==='damage'&&e.shadow&&e.combo).length)
+          // A switch carries earned shadows through the turn, but is not an attack.
+          assert.equal(b.turn,round,d.name)
+          assert.equal(b.clones?.length||0,mirrorCount)
+          assert.equal(b.scale,scale)
+          assert.equal(b.comboHits,hits)
           assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[heat,d.link.keep?used:0,Math.min(500+b.lotusCap+(b.bladeCap||0),cap+100)])
-        }
-        if(d.move?.reflect||d.move?.copy){
-          const cardEvents=b.events.slice(n)
-          if(prev==='katana')assert(b.clones.length||cardEvents.some(e=>e.type==='mirror-lost'))
-          else{
-            // Retention cannot create a native free summon or activate the blade.
-            // A real earned mirror is still eligible for an explicit split/sync.
-            const effect=cards[cardEvents.find(e=>e.type==='card-start'&&e.instanceId===d.id)?.effectId]||d
-            assert(!cardEvents.some(e=>e.type==='blade-open'||e.bladeGain))
-            if(!mirrorCount||!effect.move?.split)assert(!cardEvents.some(e=>e.type==='mirror-born'))
-            if(!mirrorCount||!effect.move?.thousand)assert(!cardEvents.some(e=>e.type==='mirror-sync'))
-          }
-          if(transfers)after++
-          else attacks++
         }else if(d.move?.finish==='lanterns'){
           const events=b.events.slice(n),order=events.find(e=>e.type==='lanterns').order
           assert(bright&&cold);assert.equal(order.length,10)
@@ -755,7 +730,7 @@ for(const key of [...schools,...keys]){
           const hand=definitions(s)
           // Once the chain has finished, spend a capped blade to end at zero heat
           // rather than taking the enemy's longest possible cooling window.
-          const open=b.arm==='katana'&&b.bladeGauge===100&&b.heat>0?hand.findIndex((d,j)=>d.move&&!d.move.copy&&!d.move.pass&&!G.cardReason(s,j)&&G.combos.plan(s,d,j).blade?.open):-1
+          const open=b.arm==='katana'&&b.bookGauge>=[100,100,150,200][b.bookRank||0]&&b.heat>0?hand.findIndex((d,j)=>d.move&&!G.cardReason(s,j)&&G.combos.plan(s,d,j).blade?.open):-1
           const i=open>=0?open:hand.findIndex((d,j)=>(utility(d)||b.heat>b.heatCap&&d.move?.metric==='over')&&!G.cardReason(s,j))
           if(i<0)break
           assert(G.playCard(s,i).ok)

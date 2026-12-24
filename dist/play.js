@@ -58,7 +58,7 @@ const zenithTag=u=>tag('天坠易伤',u.zenithVulnerability?'+'+u.zenithVulnerab
 const stateNames={charge:'攻击蓄力',counter:'反击架势',lotusSeeds:'红莲种子',lotusLayers:'红莲',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
 const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.name||stateNames[st.id]||st.id,st.remaining)).join('')
 const playerPic=facePic(illustration('study-e01-calm'))
-const handName=c=>c.heldName?'留影 · '+c.heldName:c.name
+const handName=c=>c.mirrorFaceName?'留影 · '+c.mirrorFaceName:c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
 export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
@@ -356,7 +356,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     $('duelist').innerHTML=portrait+'<div><div class="row">'+who+'<em>Lv. '+(b.summon?s.bossGrowth[b.summon.id]?.level||1:s.lv)+'</em>'+tag('护盾',b.block)+'</div>'+
       hp('player',party,total)+'<div class="metas">'+(b.morph?'化身 · 攻击 +25% · 暴击 +10%':spirit?'召唤 · 剩余 '+b.summon.remaining+' 回合':html(families[b.arm])+(b.swaps?tag('换武',b.swaps):''))+effects(b)+'</div>'+
       waiting+(detail?'<div class="schoolTokens">'+html(detail)+'</div>':'')+
-      (b.clones||[]).map((c,i)=>'<div class="mirrorAlly"><b>分身 '+(i+1)+'</b><span>'+c.hp+' / '+c.maxhp+(c.block?'　盾 '+c.block:'')+'</span><em>余 '+c.left+' 次</em></div>').join('')+'</div>'
+      (b.clones||[]).map((c,i)=>'<div class="mirrorAlly"><b>分身 '+(i+1)+'</b><span>同步 80%</span><em>本回合</em></div>').join('')+'</div>'
     if(refocus)focusRoster()
   }
   function imageTargets(b){
@@ -714,23 +714,24 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     clearTimeout(hoverTimer)
     $('explain').hidden=true
-    const {offering,school}=pick.source.move
+    const {offering,school}=pick.source.move||{}
     const dusk=offering&&school==='sleight'||pick.target
     const names=(ids,separator)=>ids.map(id=>handName(G.definition(s,id))).join(separator)
-    $('mirrorTitle').textContent=pick.book?c.name+' · 选择送墓手牌':dusk?'祭暮 · 选择双刀牌':sleeve?'盈袖 · 选择第'+(pick.order.length+1)+'张发动的牌':offering?'祭晨 · 选择双刀牌':pick.copy?'照影 · 选择复制对象':'留影 · 选择保留的牌'
-    const tip=pick.book?'选择一张手牌送入墓地。':dusk?'所选日影或月影牌送墓，额外获得25点月影。':sleeve?'按顺序点选送墓的牌。选完按各牌自己的费用依次发动。':offering?'所选日影或月影牌送墓，额外获得25点日影。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'换牌或换武时保留，费用和效果不变。'
+    $('mirrorTitle').textContent=pick.title|| (pick.book?c.name+' · 选择送墓手牌':dusk?'祭暮 · 选择双刀牌':sleeve?'盈袖 · 选择第'+(pick.order.length+1)+'张发动的牌':offering?'祭晨 · 选择双刀牌':pick.copy?'照影 · 选择复制对象':'选择手牌')
+    const tip=pick.tip|| (pick.book?'选择一张手牌送入墓地。':dusk?'所选日影或月影牌送墓，额外获得25点月影。':sleeve?'按顺序点选送墓的牌。选完按各牌自己的费用依次发动。':offering?'所选日影或月影牌送墓，额外获得25点日影。':pick.copy?'所选手牌送入墓地，只支付照影的费用。':'请选择一张牌。')
     dialog.querySelector('p').textContent=sleeve?[tip,'热量 '+pick.heat+'%　日影 '+pick.sun+'　月影 '+pick.moon,
       '抽到　'+(names(pick.drawn,'、')||'无可抽取的牌'),pick.order.length?'顺序　'+names(pick.order,' → '):''].filter(Boolean).join('\n'):tip
     const options=$('mirrorOptions')
     options.innerHTML=pick.options.map((id,n)=>{
-      const other=G.definition(s,id),p=!pick.book&&!sleeve&&G.combos.plan(s,c,i,[...path,id])
-      const preview=pick.book?'送入墓地':sleeve?pick.target?'送墓 · 月影 +25':
+      if(id===G.mirror.done)return '<button data-choice="'+n+'"><b>结束选择</b><small>不再选牌</small></button>'
+      const other=G.definition(s,id),p=!pick.title&&!pick.book&&!sleeve&&G.combos.plan(s,c,i,[...path,id])
+      const preview=pick.title?pick.zone:pick.book?'送入墓地':sleeve?pick.target?'送墓 · 月影 +25':
         other.move.counter?'格挡反击全体100%，连锁结束后交回合。':
         other.move.drop?'每击60% · 转槽至月影耗尽，本击每溢出1点日影增伤10%。':
         other.move.sleeve?'将新手牌中的月影牌送墓，抽等量牌，另选发动顺序。':
         description(other).split('③ ').at(-1).split('。').slice(0,2).join('。'):
         p.choosing?'继续选择手牌':p.invalid|| (offering||pick.copy?p.note||category(other.move):cardRule(other)?.label)
-      const pos=pick.book?n+1:sleeve?pick.target?pick.hand.indexOf(id)+1:n+1:s.battle.hand.indexOf(id)+1
+      const pos=pick.title||pick.book?n+1:sleeve?pick.target?pick.hand.indexOf(id)+1:n+1:s.battle.hand.indexOf(id)+1
       return '<button data-choice="'+n+'" title="'+html(description(other))+'"><img alt="" src="'+face(other,nextForm(s.battle))+'"><span><b>'+pos+' · '+html(handName(other))+
         '</b><small>'+html(preview)+'</small></span></button>'
     }).join('')+(sleeve&&path.length?'<button data-choice="back">撤回上一步</button>':'')

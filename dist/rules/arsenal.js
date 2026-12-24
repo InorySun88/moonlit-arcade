@@ -290,6 +290,27 @@ function migrateBlade(b){
       for(const field of ['move','desc','school','heat','gate','mult','targetMode','targetSide'])d[field]=current[field]
   }
 }
+// Old saves stored two competing Katana gauges and snapshots of obsolete
+// card rules. Convert once without deleting the save or rebuilding any piles.
+function migrateMirrorBook(b){
+  if(!b?.arm||b.mirrorBookVersion===1)return
+  const oldActive=b.arm==='katana'&&(b.lastBladeBook===false||!b.bookDeck&&b.mirrorDeck)
+  if(oldActive){
+    b.bookRank=Math.min(3,b.bladeRank||0)
+    b.bookGauge=Math.min([100,100,150,200][b.bookRank],b.bladeGauge||0)
+  }
+  b.bookRank??=0;b.bookGauge??=0
+  b.bladeGauge=b.bladeRank=0;b.mirrorBookVersion=1
+  for(const [uid,d] of Object.entries(b.cardData||{})){
+    const next=cards[d.origin||uid]
+    if(!d.aspect&&next?.move?.mirror){
+      const {id,origin,temporary,copied,excludeAfterUse}=d
+      b.cardData[uid]={...next,id,origin,temporary,copied,excludeAfterUse}
+    }
+  }
+  b.clones=(b.clones||[]).slice(0,5).map(c=>({id:c.id,turn:b.turn}))
+  delete b.mirrorLast;delete b.mirrorReward // A historical once-earned phantom guard may still be spent.
+}
 function migrate(s){
   if(!s)return
   restoreFriendships(s)
@@ -337,6 +358,7 @@ function migrate(s){
   }
   if(b)delete b.chainLeft
   migrateMirror(s)
+  migrateMirrorBook(s.battle)
   migrateLotus(s)
   migrateShadows(s)
   if(b?.arm&&b.sunTurn===undefined){
@@ -479,7 +501,7 @@ function seek(s,match,{recover,excluded}={}){
   }
 }
 const ceiling=s=>s.graySlots.includes('gray_archive')?8:7
-const starter=d=>d.move?.book==='crown'?false:shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle&&!(d.family==='katana'&&d.move.use)||d.move?.copy||d.move?.reflect)
+const starter=d=>d.move?.book==='crown'?false:shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle&&!(d.family==='katana'&&d.move.use)||d.move?.mirror==='copy')
 function fill(s,opening=false,style){
   const b=s.battle
   if(!b||b.summon||b.freePractice)return

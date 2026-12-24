@@ -1,6 +1,7 @@
 // Real Candle Altar receipt, collision, ordinary cards, independent mode saves.
 // No forced hand, scripted HP, damage buff, map teleport or second encounter.
 import assert from 'node:assert/strict'
+import {playAltarWardRoute} from './first-battle-ward-replay.mjs'
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {loadTestRules} from './load-test-rules.mjs'
@@ -281,10 +282,12 @@ if(group==='edges'){
 // draw at level 1 with unmodified Flowing Spring, armor, stats and RNG.
 // All Cards can edit an owned deck; Challenge uses its default deck.
 const katana=k=>'katana_'+k
-const mirrorDeck=Object.entries({mirror_reflect:3,mirror_copy:3,mirror_split:3,
-  mirror_thousand:3,mirror_shatter:3,lotus_rain:3,combo:2}).flatMap(([id,n])=>Array(n).fill(katana(id)))
+const mirrorDeck=Object.entries({mirror_reflect:3,mirror_copy:3,mirror_split:3,mirror_dodge:2,mirror_shatter:3,mirror_thousand:3,mirror_keep:1,mirror_pass:2}).flatMap(([id,n])=>Array(n).fill(katana(id)))
+// Each numeric ID names one actual dealt UID; suffixes select grave/draw UIDs,
+// including duplicates with identical printed names. No hand or RNG edits.
+const mirrorReplay=['4:2:2','2','5','20','18','6:7:5','19:13','13','15:7:19:2','16:2:10','5','20','1:5:6:13','2']
 const soloRoutes=[
-  ['all-cards',1,930,2,mirrorDeck,['mirror_copy:mirror_thousand','mirror_split','mirror_copy:mirror_split','mirror_thousand','mirror_shatter']],
+  ['all-cards',1,930,2,mirrorDeck,mirrorReplay],
   // Spend each physical 漩涡 as the chosen discard for 胧步. The starter
   // deck, original seed, target HP, red-rank opening and turn-one win stay real.
   ['challenge',14,186,3,null,'basic basic basic basic retreat:combo basic basic basic retreat:combo basic basic basic basic basic retreat:combo basic basic'.split(' ')]
@@ -297,16 +300,17 @@ for(const [mode,seed,hp,rank,deck,sequence] of soloRoutes){
   for(const move of sequence){
     const [card,copied]=move.split(':')
     const find=k=>b.hand.find(uid=>G.definition(s,uid).origin===katana(k))
-    const id=find(card),choice=copied&&find(copied);assert(id&&(!copied||choice),move)
+    const numbers=mode==='all-cards'?move.split(':').map(n=>'art_instance_'+n):null
+    const id=numbers?numbers[0]:find(card),choices=numbers?numbers.slice(1):copied?[find(copied)]:[];assert(b.hand.includes(id)&&choices.every(Boolean),move)
     assert.equal(b.turn,1);assert(s.battle)
-    const res=j.dispatch({type:'play',index:b.hand.indexOf(id),...(choice?{choice:[choice]}:{})})
+    const res=j.dispatch({type:'play',index:b.hand.indexOf(id),...(choices.length?{choice:choices}:{})})
     assert(res.ok,res.reason)
   }
-  assert.equal(mode==='challenge'?b.bookRank:b.bladeRank,rank)
-  if(mode==='challenge')assert.equal(b.bladeRank,0,'the starter must not charge Mirror')
+  assert.equal(b.bookRank,rank)
+  if(mode==='challenge')assert.equal(b.bladeRank,0,'retired per-hit bar never charges')
   assert.equal(b.arm,'katana');assert.equal(b.swaps,0)
   assert.equal(b.events.filter(e=>e.type==='blade-open').length,rank)
-  if(mode==='all-cards')assert(b.events.some(e=>e.type==='damage'&&e.shadow?.startsWith('blade_image_')))
+  if(mode==='all-cards')assert(b.events.some(e=>e.type==='damage'&&e.shadow?.startsWith('mirror_')))
   assert(!b.events.some(e=>e.source==='fujino'));assert.equal(b.turn,1);assert(!s.battle)
   assert.equal(j.receipt.outcome,'win');assert.equal(j.receipt.turns,1)
   assert.equal(s.worldState.receipts[openingEnemy].status,'done')
@@ -325,13 +329,9 @@ if(group==='edges'){
   const mode='all-cards',seed=6,mem=memory()
   let j=make(mem,mode,seed),b=approach(j)
   readPages(j)
-  // The former replay tried to cast 天华 from hand. These physical choices
+  // The earlier script used the retired 镜华 kit. These physical choices
   // keep the original seed, exact 738 HP and both real 465-point wards.
-  const handId=name=>b.hand.find(uid=>G.definition(j.state,uid).origin===(name.startsWith('link_')?name:katana(name)))
-  for(const move of ['basic','combo:link_style_oath','mirror_thousand','retreat:mirror_reflect','mirror_shatter','mirror_copy:swallow','mirror_split','lotus_graft','leap','lotus_rain']){
-    const [card,send]=move.split(':'),uid=handId(card),choice=send&&handId(send)
-    assert(uid&&(!send||choice),move);assert(j.dispatch({type:'play',index:b.hand.indexOf(uid),choice:choice?[choice]:undefined}).ok,move)
-  }
+  playAltarWardRoute(j,G)
   assert(b.events.some(e=>e.type==='boss-phase'&&e.id==='phase_1'&&e.violet===465))
   assert(j.dispatch({type:'endTurn'}).ok);assert.equal(b.turn,2)
   assert.equal(b.enemies[0].hp,738);assert.equal(b.enemies[0].violet||0,0)
@@ -357,21 +357,16 @@ if(group==='edges'){
   assert.equal(j.state.openingLesson.phase,'farewell')
   console.log('A natural turn-one shield break forced a real second 465-point ward during Fujino’s T2. The owner’s turn, hand and heat never advanced; the guest paid for the ward and won on T2 across Continue.')
 }
-// These are ordinary player-owned mirror images, NOT extra scripted monsters.
-// Select an image before ending T1; Fujino must target the original, and must
-// neither award image kills nor require deletion of the player's mirror build.
+// Synced images belong to the player, not the hostile roster. A real opening
+// card summons one; they expire before Fujino joins and never count as kills.
 if(group==='edges'){
-  const j=make(memory(),'all-cards',7),b=approach(j),s=j.state
+  const j=make(memory(),'all-cards',1),b=approach(j,mirrorDeck),s=j.state
   readPages(j)
-  for(let i=0;i<7&&b.turn===1;i++){
-    const legal=b.hand.map((uid,k)=>[k,G.definition(s,uid)]).filter(([k,d])=>!d.link&&!d.mantle&&!d.move.copy&&!d.move.sleeve&&!d.move.keep&&!G.cardReason(s,k))
-    assert(j.dispatch({type:'play',index:legal[(7+i*9)%legal.length][0]}).ok)
-  }
-  assert(b.enemies.some(e=>e.reflectionOf))
-  const foe=b.enemies[0],copy=b.enemies.find(e=>e.reflectionOf===foe.instanceId)
-  if(b.turn===1){assert(j.dispatch({type:'selectEnemy',index:b.enemies.indexOf(copy)}).ok);assert(j.dispatch({type:'endTurn'}).ok)}
+  for(const step of mirrorReplay.slice(0,2)){const [uid,...choice]=step.split(':').map(n=>'art_instance_'+n);const i=b.hand.indexOf(uid);assert(i>=0);assert(j.dispatch({type:'play',index:i,choice:choice.length?choice:undefined}).ok)}
+  assert(b.clones.length);assert(!b.enemies.some(e=>e.reflectionOf))
+  const foe=b.enemies[0];assert(j.dispatch({type:'endTurn'}).ok);assert.equal(b.clones.length,0)
   j.introduceAssist()
   while(s.battle){const move=j.assistBeat(s.openingLesson.step);assert(move);assert(move.events.filter(e=>e.type==='damage').every(e=>e.target===foe.instanceId));j.finishBeat(move.step)}
   assert.equal(j.receipt.turns,2);assert.equal(s.metrics.kills,1)
-  console.log('Player-created mirror targets survive across T1; only the real altar foe is targeted and rewarded.')
+  console.log('Player mirror images expire at T1; Fujino targets only the original foe and awards exactly one kill.')
 }

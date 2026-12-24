@@ -22,7 +22,8 @@
 <script>
 // Fetch the title's modules and maps together instead of one import level per round trip.
 // An inline script waits for the stylesheets above, so the first paint keeps the bandwidth.
-{
+// Old ?save=manage bookmarks leave for the save page before the game boots.
+if(new URLSearchParams(location.search).get('save')!=='manage'){
   const preload=(rel,href)=>document.head.append(Object.assign(document.createElement('link'),{rel,href,...rel==='preload'&&{as:'fetch',crossOrigin:'anonymous'}}))
   const modules=`
 afterbreak altar-story archive-plan area armor armory atelier atlas avenue-map avenue-plan awakening ballroom-placements ballroom-plan briar card-view

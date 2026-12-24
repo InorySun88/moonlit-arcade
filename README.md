@@ -2,9 +2,11 @@
 
 # Eclipse Saga · 月蚀迷城
 
-**Explore a labyrinthine castle. Master eight weapons. Build your own way to fight.**
+**Explore the labyrinth. Chain spectacular combos. Master eight weapons and 24 combat schools.**
 
-一款融合立体城堡探索、回合制卡牌战斗与武器连招的独立浏览器 RPG。
+一款主打爽快连段的 3D 迷宫探索卡牌战斗游戏。
+
+**Early development · 前期开发阶段 | Web game · 网页游戏**
 
 [**Play now · 立即游玩**](https://eclipse.inoryworks.com/) · [Castle atlas · 城堡图鉴](design/README.md) · [中文介绍](#中文介绍) · [MIT License](LICENSE)
 
@@ -14,10 +16,10 @@
 
 ## The game
 
-Eclipse Saga is a playable 3D dungeon-crawling RPG built for the web. You awaken as Yinling (银绫), rescued by Fujino (藤乃), beneath a ruined castle. From its outer barracks to its royal towers, you discover new routes, open shortcuts, confront guardians, collect relics and develop your own combat style.
+Eclipse Saga is a 3D labyrinth exploration and card-battle game in early development, playable directly in a web browser. Its core is expressive, fast-flowing combos: build up heat, unleash chained attacks, switch weapons mid-turn and turn defense into a counterattack. You awaken as Yinling (银绫), rescued by Fujino (藤乃), beneath a ruined castle. From its outer barracks to its royal towers, you discover new routes, open shortcuts, confront guardians, collect relics and develop your own combat style.
 
 - **A castle worth exploring.** Thirteen interconnected districts span more than two thousand rooms, with hidden routes, vertical traversal, locks, lifts, and shortcuts that connect the world.
-- **Deckbuilding built around weapons.** Eight weapon types, each with its own schools and moves. Heat, cooldown, counters, combos and mid-battle weapon switching shape your turn instead of a conventional action-point budget.
+- **Eight weapons, 24 distinct combat schools.** Katana, dual blades, greatsword, hammer, spear, bow, whip and arcane machinery each have three carefully designed schools with their own playstyles. Build engine-like card sequences, mix schools, and chain weapon switches into a satisfying finisher. Heat, cooling and counters replace a conventional action-point budget.
 - **Characters in real 3D.** Animated, rigged characters, distinct weapon animations, boss phases, and a practice arena for experimenting with builds without changing campaign progress.
 - **A choice of progression.** Unlock cards and equipment in Challenge mode, or explore builds with the All Cards mode. Separate browser-local saves preserve both.
 - **Designed for desktop and mobile.** Keyboard, mouse and landscape touch controls, configurable rendering quality, and a map with guided walking and a separate exploration-preview mode.
@@ -35,7 +37,7 @@ Open [eclipse.inoryworks.com](https://eclipse.inoryworks.com/) in a WebGL 2-capa
 | 1–9 / Tab / Space | Play card / switch target / end turn |
 | Esc | Settings or close the current interaction |
 
-The main interface includes Chinese and English options; card and equipment text is primarily Chinese. The game is in active development. Save compatibility can change between major versions; see the [game and development handbook](HANDBOOK.md) before starting a new save.
+The main interface includes Chinese and English options; card and equipment text is primarily Chinese. This is an early development build, not a finished release. The web version is the current focus; a downloadable standalone build is a potential future direction. Features, balance and save compatibility can change between major versions; see the [game and development handbook](HANDBOOK.md) before starting a new save.
 
 ## Under the hood
 
@@ -80,9 +82,11 @@ Issues and pull requests are welcome. Describe the problem, include reproduction
 
 ## 中文介绍
 
-《月蚀迷城》是一款持续开发中的独立 3D 卡牌 RPG。玩家扮演银绫，在藤乃的帮助下从城堡地下醒来，探索外墙、酒窖、礼拜堂、双塔与其他区域，逐渐揭开城堡的秘密。
+《月蚀迷城》是一款处于前期开发阶段的独立 3D 迷宫探索卡牌战斗游戏。玩家扮演银绫，在藤乃的帮助下从城堡地下醒来，探索外墙、酒窖、礼拜堂、双塔与其他区域，逐渐揭开城堡的秘密。
 
-游戏的核心是**探索与战斗构筑**：十三个互通的立体区域，八类武器、各自独立的流派和牌组，热量、排热、换武、反击和连招共同决定战斗节奏。探索、首领战、武器成长与同伴剧情相互连接。玩家可以通过闯关逐步解锁内容，也可以在全卡模式与演武场自由研究构筑。
+游戏主打**爽快连段与深度战斗构筑**：太刀、双刀、大剑、巨锤、长枪、弓、长鞭、秘械八类武器，每类均有三套精心设计的独立流派，共 24 套。热量、排热、换武、反击与终结技相互联动，玩家可以自由构筑并打出自己的连段。十三个互通的立体区域让探索与战斗交错进行。探索、首领战、武器成长与同伴剧情相互连接。玩家可以通过闯关逐步解锁内容，也可以在全卡模式与演武场自由研究构筑。
+
+目前以网页版本为主，未来也会考虑独立的本地安装包。
 
 [立即游玩](https://eclipse.inoryworks.com/) · [城堡设计](design/README.md) · [完整玩法与开发手册](HANDBOOK.md)
 

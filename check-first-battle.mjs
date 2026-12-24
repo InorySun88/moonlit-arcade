@@ -1,18 +1,18 @@
 // Real Candle Altar receipt, collision, ordinary cards, independent mode saves.
-// No forced hand, scripted HP, damage buff, map teleport or second encounter.
+// Opening lesson may rearrange owned physical cards. No scripted HP, damage buff or second encounter.
 import assert from 'node:assert/strict'
 import {playAltarWardRoute} from './first-battle-ward-replay.mjs'
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
-import {openingEnemy,briefing} from './dist/first-battle.js'
+import {openingEnemy} from './dist/first-battle.js'
 import {altarScript,altarTitle,altarVoices,altarManuscript,altarPages,altarPageIndex,prayerPage} from './dist/altar-story.js'
 import {votiveAt} from './dist/votive.js'
 import {fujinoPost} from './dist/outer-wall-plan.js'
 // A Continue builds four full districts. Release each scenario's maps before
 // constructing the next; otherwise laptop/CI runs retain several campaigns.
-const groups=['assist-all-cards','assist-challenge','solo-all-cards','solo-challenge','edges'],group=process.argv[2]
+const groups=['assist-all-cards','assist-challenge','solo-all-cards','solo-challenge','guide-all-cards','guide-challenge','guide-solo','guide-custom','entry-pose','edges'],group=process.argv[2]
 if(!group){
   for(const name of groups){
     const sub=spawnSync(process.execPath,[...process.execArgv,process.argv[1],name],{stdio:'inherit'})
@@ -41,12 +41,13 @@ function blade(s){
   assert.equal(found.length,1)
   assert.equal(found[0].uid,s.equipment.weapon)
 }
-function approach(j,custom){
+function approach(j,custom,arm='katana'){
   const p={...j.begin({newGame:true,teach:true})},post=j.lessonPost
   assert.equal(post.id,1);assert.equal(post.cell,1);checkAdvice(j,true)
   blade(j.state);blade(j.state.checkpoint)
   j.enter(p,0)
-  if(custom)assert(j.dispatch({type:'weaponDeck',family:'katana',cards:custom}).ok)
+  if(arm!=='katana')assert(G.arsenal.arm(j.state,arm).ok)
+  if(custom)assert(j.dispatch({type:'weaponDeck',family:arm,cards:custom}).ok)
   let crossed=false
   for(let i=0;i<310&&!j.state.battle;i++){
     j.map.walk(p,0,-.055,.29,(x,z,from)=>j.guardBoundary(x,z,from))
@@ -62,8 +63,8 @@ function approach(j,custom){
   const b=j.state.battle
   assert(crossed&&p.z< -302&&p.z> -305);assert.equal(b.worldEventId,openingEnemy)
   assert.deepEqual(Array.from(b.enemies,u=>u.monsterId),['court_ember'])
-  assert.equal(b.turn,1);assert.equal(b.fieldInitiative,undefined);assert.equal(b.arm,'katana')
-  assert.deepEqual(j.state.openingLesson,{phase:'briefing',page:0})
+  assert.equal(b.turn,1);assert.equal(b.fieldInitiative,undefined);assert.equal(b.arm,arm)
+  assert.deepEqual({...j.state.openingLesson},{phase:'guide',step:'hp'})
   assert(!j.lessonPost);return b
 }
 function followAltarStory(j,mem,mode){
@@ -134,9 +135,9 @@ assert.deepEqual(altarPages.at(-1).line,['藤乃加入队伍。','Fujino joins t
 assert(altarPages.filter(p=>p.voice!=='join').every(p=>p.line[0]===altarScript[p.step][1]&&p.line[1]===altarScript[p.step][2]))
 assert.deepEqual(altarManuscript().split('\n'),altarScript.map(([actor,line])=>altarVoices[actor][0]+'：'+line))
 assert(altarScript.every(([actor,zh,en])=>altarVoices[actor]&&zh.trim()&&en.trim()))
-function readPages(j){
-  let first=j.state.openingLesson.page
-  for(let i=first+1;i<=briefing.length;i++)j.lessonPage(i)
+// Existing natural-hand golden routes still run from exactly the original save.
+function skipInBattleGuide(j){
+  assert(j.lessonAdvance('hp',true))
   assert.equal(j.state.openingLesson.phase,'player')
 }
 // The marker belongs to a real actor on the furnished, walkable physical map.
@@ -184,11 +185,11 @@ for(const mode of ['all-cards','challenge']){
   const hand=[...b.hand]
   for(const a of [{type:'play',index:0},{type:'auto'},{type:'endTurn'},{type:'potion'}])assert(!j.dispatch(a).ok)
   assert.equal(b.turn,1);assert.deepEqual([...b.hand],hand);assert.equal(b.heat,0)
-  j.lessonPage(briefing.length);assert.equal(j.state.openingLesson.page,0)
-  j.lessonPage(1);j.lessonPage(2)
-  const cont=make(mem,mode)
-  cont.begin();assert.equal(cont.state.openingLesson.page,2);assert.equal(cont.state.battle.worldEventId,openingEnemy)
-  cont.lessonPage(1);readPages(cont);blade(cont.state);blade(cont.state.checkpoint)
+  assert(!j.lessonAdvance('ward'))
+  const cont=make(mem,mode);cont.begin()
+  assert.deepEqual({...cont.state.openingLesson},{phase:'guide',step:'hp'})
+  assert.equal(cont.state.battle.worldEventId,openingEnemy)
+  skipInBattleGuide(cont);blade(cont.state);blade(cont.state.checkpoint)
   assert.deepEqual(Array.from(cont.state.battle.hand),hand)
   const resumed=make(mem,mode);resumed.begin();assert.equal(resumed.state.openingLesson.phase,'player')
   assert(resumed.dispatch({type:'endTurn'}).ok)
@@ -215,7 +216,7 @@ for(const mode of ['all-cards','challenge']){
       const player=cues(events,{type:'play'}).find(c=>c.kind==='strike')
       assert.equal(swing.family,'greatsword');assert.equal(swing.move,player.move)
       assert.deepEqual(swing.hits.map(h=>h.at),player.hits.map(h=>h.at))
-    }else assert.equal(swing.drawSword,i===0)
+    }else {assert.equal(swing.drawSword,i===0);if(i===0)assert(swing.entry>1&&swing.span>swing.entry)}
     assert(move.events.filter(e=>e.type==='damage').every(e=>e.source==='fujino'&&e.target===identity))
     assert.equal(move.damage,move.events.filter(e=>e.type==='damage').reduce((n,e)=>n+e.hp,0))
     assert.equal(move.hp,move.before-move.damage);if(move.shield)seenShield=true
@@ -296,7 +297,7 @@ for(const [mode,seed,hp,rank,deck,sequence] of soloRoutes){
   if(group!=='solo-'+mode)continue
   const mem=memory(),j=make(mem,mode,seed),b=approach(j,deck),s=j.state
   const opened=[...s.deck]
-  assert.deepEqual([s.lv,s.atk,b.enemies[0].hp,b.enemies[0].maxhp],[1,19,hp,hp]);readPages(j)
+  assert.deepEqual([s.lv,s.atk,b.enemies[0].hp,b.enemies[0].maxhp],[1,19,hp,hp]);skipInBattleGuide(j)
   for(const move of sequence){
     const [card,copied]=move.split(':')
     const find=k=>b.hand.find(uid=>G.definition(s,uid).origin===katana(k))
@@ -328,7 +329,7 @@ for(const [mode,seed,hp,rank,deck,sequence] of soloRoutes){
 if(group==='edges'){
   const mode='all-cards',seed=6,mem=memory()
   let j=make(mem,mode,seed),b=approach(j)
-  readPages(j)
+  skipInBattleGuide(j)
   // The earlier script used the retired 镜华 kit. These physical choices
   // keep the original seed, exact 738 HP and both real 465-point wards.
   playAltarWardRoute(j,G)
@@ -361,7 +362,7 @@ if(group==='edges'){
 // card summons one; they expire before Fujino joins and never count as kills.
 if(group==='edges'){
   const j=make(memory(),'all-cards',1),b=approach(j,mirrorDeck),s=j.state
-  readPages(j)
+  skipInBattleGuide(j)
   for(const step of mirrorReplay.slice(0,2)){const [uid,...choice]=step.split(':').map(n=>'art_instance_'+n);const i=b.hand.indexOf(uid);assert(i>=0);assert(j.dispatch({type:'play',index:i,choice:choice.length?choice:undefined}).ok)}
   assert(b.clones.length);assert(!b.enemies.some(e=>e.reflectionOf))
   const foe=b.enemies[0];assert(j.dispatch({type:'endTurn'}).ok);assert.equal(b.clones.length,0)
@@ -369,4 +370,117 @@ if(group==='edges'){
   while(s.battle){const move=j.assistBeat(s.openingLesson.step);assert(move);assert(move.events.filter(e=>e.type==='damage').every(e=>e.target===foe.instanceId));j.finishBeat(move.step)}
   assert.equal(j.receipt.turns,2);assert.equal(s.metrics.kills,1)
   console.log('Player mirror images expire at T1; Fujino targets only the original foe and awards exactly one kill.')
+}
+
+// New tutorial: the target is a specific owned physical card, with an actual
+// discard choice where applicable. No diagnostic action edits live state.
+const guidedPlay=(j,G)=>{
+  const s=j.state,b=s.battle,l=s.openingLesson
+  return j.dispatch({type:'play',index:b.hand.indexOf(l.uid),...(l.discard?{choice:[l.discard]}:{})})
+}
+for(const mode of ['challenge','all-cards']){
+  if(group!=='guide-'+mode)continue
+  const mem=memory();let j=make(mem,mode,221),b=approach(j),s=j.state
+  const init=e=>[...e.hand,...e.draw].sort(),pool=init(b),rng=s.rng,deck=[...s.deck]
+  assert(!j.lessonAdvance('card'));assert(!j.dispatch({type:'endTurn'}).ok)
+  assert(j.lessonAdvance('hp'));assert.deepEqual(init(b),pool);assert.equal(s.rng,rng)
+  const expected=mode==='challenge'?['katana_basic','katana_basic','katana_retreat']:['katana_basic','katana_lotus_pluck','katana_retreat','katana_lotus_blaze']
+  for(const [i,id] of expected.entries()){
+    const l=s.openingLesson
+    assert.equal(l.step,'card');assert.equal(G.definition(s,l.uid).origin,id)
+    assert.equal(G.cardReason(s,b.hand.indexOf(l.uid)),'')
+    assert(!j.lessonAdvance('card')&&!j.dispatch({type:'endTurn'}).ok&&!j.dispatch({type:'auto'}).ok)
+    const bad=b.hand.findIndex(uid=>uid!==l.uid)
+    assert(!j.dispatch({type:'play',index:bad}).ok)
+    if(l.discard)assert(!j.dispatch({type:'play',index:b.hand.indexOf(l.uid),choice:[l.uid]}).ok)
+    assert.equal(b.cardsPlayed||0,i);const hp=b.enemies[0].hp,played=l.uid
+    const res=guidedPlay(j,G);assert(res.ok,res.reason)
+    assert(res.events.some(e=>e.type==='card-start'&&e.instanceId===played&&e.id===id))
+    assert.equal(b.turn,1);assert(b.enemies[0].hp<=hp)
+    if(i===0){
+      assert(b.heat>0&&b.bookGauge>0)
+      const state=JSON.stringify(s.openingLesson),receipt=JSON.stringify([b.hand,b.draw,b.discard,b.heat,b.enemies[0].hp,b.cardsPlayed])
+      j=make(mem,mode);j.begin();s=j.state;b=s.battle
+      assert.equal(JSON.stringify(s.openingLesson),state);assert.equal(JSON.stringify([b.hand,b.draw,b.discard,b.heat,b.enemies[0].hp,b.cardsPlayed]),receipt)
+    }
+  }
+  assert.equal(s.openingLesson.step,'ward');const shield=mode==='challenge'?93:465
+  assert.equal(b.enemies[0].violet,shield);assert(b.events.some(e=>e.type==='boss-phase'&&e.violet===shield))
+  assert.equal(b.heatUsed,15);assert.deepEqual(s.deck,deck)
+  j=make(mem,mode);j.begin();s=j.state;b=s.battle
+  assert.equal(s.openingLesson.step,'ward');assert(j.lessonAdvance('ward'))
+  assert.equal(s.openingLesson.phase,'player');assert(!j.lessonAdvance('ward'))
+  assert(j.dispatch({type:'endTurn'}).ok);assert.equal(s.openingLesson.phase,'assist')
+  j.introduceAssist();j.introduceAssist()
+  let moves=0
+  while(s.battle&&moves<24){
+    const move=j.assistBeat(moves);assert(move);moves++
+    assert(!j.assistBeat(moves-1));j.finishBeat(move.step)
+  }
+  assert(moves>1);assert.equal(s.metrics.kills,1);assert.equal(j.receipt.turns,2)
+  console.log(mode+': true walking entry, ordered legal cards, live '+shield+' ward, free turn and one T2 rescue preserved across Continue.')
+}
+// Complete the guided sequence first, then choose all remaining cards freely.
+if(group==='guide-solo'){
+  const mode='challenge',mem=memory(),j=make(mem,mode,14),b=approach(j),s=j.state
+  assert.equal(b.enemies[0].hp,186);assert(j.lessonAdvance('hp'))
+  for(let i=0;i<3;i++){assert.equal(s.openingLesson.step,'card');assert(guidedPlay(j,G).ok)}
+  assert.equal(s.openingLesson.step,'ward');assert.equal(b.enemies[0].violet,93)
+  assert(j.lessonAdvance('ward'));assert.equal(s.openingLesson.phase,'player')
+  const sequence='5 20:16 19 18 17 14:2 15 13 12 11 10 9 7 6'.split(' ')
+  for(const action of sequence){
+    const [id,pick]=action.split(':').map(x=>'art_instance_'+x),i=b.hand.indexOf(id)
+    assert(i>=0&&b.turn===1&&s.battle);assert.equal(G.cardReason(s,i),'')
+    const r=j.dispatch({type:'play',index:i,...(pick?{choice:[pick]}:{})});assert(r.ok,r.reason)
+  }
+  assert.equal(b.enemies[0].hp,0);assert.equal(s.metrics.kills,1)
+  assert(!s.openingLesson&&!s.battle&&!b.events.some(e=>e.source==='fujino'))
+  assert.equal(j.receipt.outcome,'win');assert.equal(j.receipt.turns,1)
+  const continued=make(mem,mode);continued.begin();assert.equal(continued.receipt.turns,1)
+  assert(!continued.state.openingLesson);assert.equal(continued.state.metrics.kills,1)
+  console.log('Challenge: three taught cards raised the real 93 ward, then 14 free legal plays won on T1; one receipt, no guest including on Continue.')
+}
+if(group==='guide-custom'){
+  for(const arm of ['daggers','greatsword']){
+    const j=make(memory(),'all-cards',6),b=approach(j,null,arm),s=j.state
+    const hand=[...b.hand],draw=[...b.draw],rng=s.rng
+    j.lessonAdvance('hp');assert.deepEqual([...b.hand],hand);assert.deepEqual([...b.draw],draw);assert.equal(s.rng,rng)
+    for(let i=0;s.openingLesson.step==='card'&&i<3;i++){const r=guidedPlay(j,G);assert(r.ok,r.reason);assert.equal(b.arm,arm)}
+    assert(['threshold','ward'].includes(s.openingLesson.step));j.lessonAdvance(s.openingLesson.step)
+    assert.equal(s.openingLesson.phase,'player')
+  }
+  // Version migration: a pre-card page resumes on the real HUD, existing
+  // unrestricted hands stay unrestricted and keep the exact cards and heat.
+  const mem=memory(),j=make(mem,'challenge');approach(j)
+  const slot=saveSlot('challenge'),old=JSON.parse(mem[slot]),hand=old.state.battle.hand.slice()
+  old.state.openingLesson={phase:'briefing',page:2};mem[slot]=JSON.stringify(old)
+  const c=make(mem,'challenge');c.begin();assert.deepEqual({...c.state.openingLesson},{phase:'guide',step:'hp'})
+  assert.deepEqual([...c.state.battle.hand],hand)
+  old.state.openingLesson={phase:'player'};mem[slot]=JSON.stringify(old)
+  const free=make(mem,'challenge');free.begin();assert.deepEqual({...free.state.openingLesson},{phase:'player'})
+  assert.deepEqual([...free.state.battle.hand],hand)
+  console.log('Alternate weapons and both generations of Continue keep their legal decks and state.')
+}
+if(group==='entry-pose'){
+  // Use her shipped actor, sword and real assistance cue. The CPU renderer
+  // needs the authored skeleton and animation, but never samples bitmap maps.
+  const {gunzipSync,gzipSync}=await import('node:zlib')
+  const [T,{createYinling},{fujino},{cues}]=await Promise.all(['./dist/vendor/three.js','./dist/yinling.js','./dist/fujino.js','./dist/duel.js'].map(f=>import(f)))
+  const d=JSON.parse(gunzipSync(fs.readFileSync(new URL('./dist/art/awakening/fujino.bin',import.meta.url))))
+  delete d.images;delete d.textures;for(const m of d.materials)for(const k in m)if(/map$/i.test(k))delete m[k]
+  const file=gzipSync(JSON.stringify(d));globalThis.fetch=async url=>{assert.equal(url,'./art/awakening/fujino.bin');return new Response(file)}
+  const j=make(memory(),'all-cards',221),b=approach(j)
+  j.lessonAdvance('hp');while(j.state.openingLesson.step==='card'){const l=j.state.openingLesson;assert(j.dispatch({type:'play',index:b.hand.indexOf(l.uid),...(l.discard?{choice:[l.discard]}:{})}).ok)}
+  assert(j.lessonAdvance('ward'));assert(j.dispatch({type:'endTurn'}).ok);j.introduceAssist()
+  const move=j.assistBeat(0),clip=cues(move.events,{type:'assist'})[0];assert(clip.entry>0);assert.equal(move.before,move.hp)
+  const layer=new T.Group(),button={hidden:true},actor=fujino(layer,button);await actor.prepare();assert(actor.ready)
+  const hero=createYinling(),target=new T.Vector3(2.05,0,0),stand=layer.children[0],model=stand.children[0],thigh=model.getObjectByName('right thigh'),sword=model.getObjectByName('Lionheart')
+  const sample=t=>{actor.assist(hero,target,1.5,clip,t,t);stand.updateMatrixWorld(true);return {t,pos:stand.position.toArray(),foot:thigh.quaternion.toArray(),world:sword.getWorldPosition(new T.Vector3()).toArray()}}
+  const samples=[];for(let i=0;i<=32;i++)samples.push(sample(i/32*clip.entry));samples.push(sample(clip.entry+.1))
+  const first=samples[0],last=samples.at(-2),motion=new T.Quaternion().fromArray(first.foot)
+  const distance=new T.Vector3().fromArray(first.pos).distanceTo(new T.Vector3().fromArray(last.pos))
+  const angle=Math.max(...samples.map(s=>motion.angleTo(new T.Quaternion().fromArray(s.foot))))
+  const segs=samples.slice(1).map((s,i)=>new T.Vector3().fromArray(s.pos).distanceTo(new T.Vector3().fromArray(samples[i].pos)))
+  assert(distance>3.65&&distance<4.05);assert(angle>.5);assert(Math.max(...segs)<.4);assert.equal(clip.hits.length,0);assert(stand.visible&&sword.visible)
+  console.log('Actual Fujino rig: '+distance.toFixed(2)+' m in '+clip.entry+' s, thigh rotates '+angle.toFixed(2)+' rad, draw has no damage or teleport.')
 }

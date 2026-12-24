@@ -1,5 +1,5 @@
 import {saveSlot,hasLegacySave} from './save-slots.js'
-import {openingEnemy,briefing} from './first-battle.js'
+import {openingEnemy,startLesson,nextLesson,lessonAllows,lessonAfterCard} from './first-battle.js'
 import {altarPages,altarPageIndex,prayerPage} from './altar-story.js'
 import {fujinoCard} from './fujino-assist.js'
 export {slot,saveSlot,hasSave,eraseSave} from './save-slots.js'
@@ -424,6 +424,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       awakening=false
       incompatible=false
     }
+    // Resume an old pre-card briefing without redealing or enrolling a free turn.
+    if(s.openingLesson?.phase==='briefing'&&s.battle?.worldEventId===openingEnemy)s.openingLesson=startLesson()
     ready=true
     location=armed=null;alertAt=null;closing=false
     save()
@@ -461,13 +463,9 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(s.openingLesson?.phase!=='farewell'||receipt?.outcome!=='win')return
     forgetLesson();save()
   }
-  function lessonPage(page){
-    if(s.openingLesson?.phase!=='briefing'||s.battle?.worldEventId!==openingEnemy)return
-    if(!Number.isInteger(page)||Math.abs(page-s.openingLesson.page)!==1)return
-    if(page===briefing.length)s.openingLesson={phase:'player'}
-    else if(page>=0&&page<briefing.length)s.openingLesson.page=page
-    else return
-    save()
+  function lessonAdvance(step,skip=false){
+    if(!nextLesson(G,s,step,skip))return false
+    save();return true
   }
   function clearedBoss(tile,id=map.area.id){
     const z=tile.zone
@@ -590,7 +588,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const result=G.startBattle(s,ctx)
     if(result.ok){
       if(p?.worldEventId===openingEnemy&&location===lessonPost()&&s.battle)
-        s.openingLesson={phase:'briefing',page:0}
+        s.openingLesson=startLesson()
       armed=null;receipt=null
       if(initiative&&s.battle){
         G.fieldOpening(s,initiative)
@@ -1144,7 +1142,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(!ready||blocked)return {ok:false,reason:'请先进入游戏'}
     const b=s.battle,n=b?.events?.length||0,prev=before()
     const lesson=b?.worldEventId===openingEnemy&&s.openingLesson
-    if(lesson&&lesson.phase!=='player')return {ok:false,reason:'请先听完藤乃的指引。'}
+    if(lesson&&(lesson.phase==='guide'?!lessonAllows(s,a):lesson.phase!=='player'))
+      return {ok:false,reason:'请按当前战斗指引操作，或选择跳过教学。'}
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     // Rules restore the character. Keep the 3D position and door state in
@@ -1164,8 +1163,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         else if(i!==b.enemyIndex)G.selectEnemy(s,i)
       }
     }
-    if(lesson&&lesson.phase==='player'&&s.battle===b&&b.turn===2)
-      s.openingLesson={phase:'assist',step:0}
+    if(lesson&&s.battle===b){
+      if(b.turn===2&&['player','guide'].includes(lesson.phase))s.openingLesson={phase:'assist',step:0}
+      else if(a.type==='play'&&b.turn===1)lessonAfterCard(G,s,lesson)
+    }
     if(b&&!s.battle){
       if(lesson){
         if(s.gameOver)delete s.openingLesson // normal defeat restores the handover checkpoint
@@ -1191,7 +1192,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
-    get lessonPost(){return lessonPost()},skipOpeningLesson,lessonPage,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
+    get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
     get guardPost(){return armed},guardPose,guardBoundary,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,leave}

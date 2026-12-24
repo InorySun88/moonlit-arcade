@@ -381,7 +381,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     tutorial.querySelector('span').textContent=txt('Tutorial','新手引导')
     oath.querySelector('span').textContent=txt('Lion oath','狮纹之誓 · 好感')
     skip.querySelector('use').setAttribute('href',first?'#skipSong':'#close')
-    guide=lessons(txt,touch,first,trip.state.campaignMode==='challenge')
+    guide=lessons(txt,touch,first,trip.state.campaignMode==='challenge').filter(row=>!first||row[0]!=='fight') // teach combat inside the first encounter; keep the optional reference
     topics.setAttribute('aria-label',txt('Tutorial topics','教程章节'))
     topics.replaceChildren(...guide.map(([,name],i)=>{
       const btn=document.createElement('button')

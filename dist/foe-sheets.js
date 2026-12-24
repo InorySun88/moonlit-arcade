@@ -46,8 +46,9 @@ function watch(map){
     map.image=bitmap=ready
   }
 }
-// Call before the first frame. The returned function starts the decoding, once
-// and one sheet at a time, so a phone never decodes seven at once.
+// Call before the first frame, even if the images are still on their way. The
+// returned function starts the decoding, once and one sheet at a time, so a phone
+// never decodes seven at once.
 export function trackFoeSheets(tex){
   if(!decodesAhead())return ()=>{}
   const pending=sheets.filter(name=>tex[name]).map(name=>watch(tex[name]))

@@ -95,6 +95,20 @@ function clean({tex,images,gl},uploads=1){
   assert(bitmaps.every(b=>b.closed===1))
   clean(s)
 }
+{
+  // The game makes empty textures first; their pictures follow behind the title.
+  const s=stage()
+  const maps=Object.fromEntries(order.map(name=>[name,new T.Texture()])),warm=trackFoeSheets(maps)
+  for(const map of Object.values(maps))s.gl.bind(map)
+  assert.equal(s.gl.uploads.size,0)
+  s.images=new Map(order.map(name=>[maps[name],maps[name].image={src:'./textures/'+name+'.webp'}]))
+  for(const map of Object.values(maps))map.needsUpdate=true
+  s.gl.bind(maps.sigil)
+  decoding=src=>{if(src.includes('pearl'))s.gl.bind(maps.brocade)}
+  await warm()
+  assert.equal(bitmaps.length,5)
+  clean({...s,tex:maps})
+}
 for(const miss of [()=>({ok:false}),()=>{throw TypeError('not cached')},()=>({ok:true,blob:async()=>{throw Error('broken')}})]){
   const s=stage()
   answer=miss

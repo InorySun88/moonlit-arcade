@@ -1,9 +1,12 @@
 import * as T from './vendor/three.js'
 import {shippedFiles,tierFor} from './character-assets.js'
 
-let selected=null
+let selected=null,level=1
+// The numeric preset, for bodies that are sculpted on the device.
+export const modelLevel=()=>level
 const listeners=new Set()
 export function setModelQuality(value){
+  level=Number(value)
   const next=tierFor(value)
   if(next===selected)return
   selected=next

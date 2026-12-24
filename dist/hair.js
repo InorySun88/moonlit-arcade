@@ -188,6 +188,7 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     // Three reserves 0xffff for primitive restart (largest index is count-1).
     const Index=count>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute
     g.setIndex(new Index(width*segments*6,1))
+    g.userData.grid=[width,segments]
     const indices=g.index.array,strand=fullness+rand()*.98
     // The section repeats along the lock, so its trigonometry is needed once per column.
     const section=Array.from({length:stride},(_,column)=>{
@@ -224,6 +225,7 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     const offset=rand()*tau,axis=V(cos(offset),0,sin(offset))
     // Two vertices a row, written directly: add() replaces the normals anyway.
     const g=new T.BufferGeometry(),position=new Float32Array(138),uv=new Float32Array(92),index=new Uint16Array(132)
+    g.userData.grid=[1,22]
     for(let j=0,k=0;j<=22;j++){
       const t=j/22,p=curve.getPoint(t)
       for(let u=0;u<2;u++){

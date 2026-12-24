@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {V,PI,tau,sin,cos,max,min,abs,lerp,fade,grid,join,tube,rings,ellipsoid,random,vertexNormals,Spline} from './geometry.js'
+import {V,PI,tau,sin,cos,max,min,abs,lerp,fade,grid,join,thin,tube,rings,ellipsoid,random,vertexNormals,Spline} from './geometry.js'
 import {sculptHead} from './face.js'
 import {dressHair} from './hair.js'
 import {fingers} from './yinling.js'
@@ -15,7 +15,7 @@ import {footwork} from './footwork.js'
 import {briarWitch} from './briar.js'
 import {armor,hipPlate} from './armor.js'
 import {characterAssets} from './character-assets.js'
-import {characterModel} from './character-model.js'
+import {characterModel,modelLevel} from './character-model.js'
 import {landingFor,knockdown} from './knockdown.js'
 
 const sides=[-1,1],clothRotation=new T.Quaternion()
@@ -61,7 +61,11 @@ function sweep(points,n=10,steps=points.length*4,depth=1,repeat=1){
     return [...p.toArray(),u,v*repeat]
   },true)
 }
+// Largest departure from the full sculpture, in metres. The duel camera shows about
+// 0.2 px per millimetre and the closest portrait 1.7.
+const tolerance=[.0011,.0006,.0003]
 export function createFoe(id,tex){
+  const fine=tolerance[modelLevel()]??tolerance[1]
   for(const key of ['hide','wing','brocade','pearl']){
     // Ember uses pearl; reading the lazy wing texture would start an unused download.
     if(key==='wing'&&id==='court_ember')continue
@@ -818,7 +822,9 @@ export function createFoe(id,tex){
   else lady()
   const materials=new Set(),geometries=[]
   for(const [part,set] of batches)for(const [mat,geos] of set){
-    const g=join(geos),mesh=new T.Mesh(g,mat)
+    let scale=1
+    for(let o=part;o!==root;o=o.parent)scale*=max(abs(o.scale.x),abs(o.scale.y),abs(o.scale.z))
+    const g=join(geos.map(g=>thin(g,fine/scale))),mesh=new T.Mesh(g,mat)
     mesh.layers.enable(2);mesh.castShadow=!mat.isMeshBasicMaterial;mesh.receiveShadow=true
     part.add(mesh);materials.add(mat);geometries.push(g)
   }
@@ -846,7 +852,11 @@ export function createFoe(id,tex){
   for(const mat of materials)battleMaterial(mat)
   // The CPU opponent continues to own hit targets, aim, stage logic and physics.
   // The GLB is a sibling, in the same metre-scale frame as the procedural body.
-  const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{torso.visible=!on},battleMaterial):null
+  const skin=Object.hasOwn(characterAssets,id)?characterModel(id,root,on=>{
+    torso.visible=!on
+    // Hidden buffers would stay on the GPU. They upload again if the model is ever withdrawn.
+    if(on)for(const g of geometries)g.dispose()
+  },battleMaterial):null
   skin?.start()
   let previousLow=0,standingUp=false
   function pose(t,p=0,a=0,h=0,d=0,stun=0,dissolve=0,move='',beat=0,aim=null,stage=0,ward=0,shatter=1,frame=stage>=2&&shatter>=1?post?.sample(t,stage):null,progress=null){

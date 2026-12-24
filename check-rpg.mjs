@@ -591,6 +591,23 @@ for(const image of [likeness,id=>'./designs/'+id+'.webp']){
   }
 }
 import {castellans as designs} from './dist/rules/castellans.js'
+{
+  const shapes=[tube([[0,0,0],[.02,.1,0],[.05,.2,.03],[0,.35,.1]],.01,8,60),ellipsoid(0,0,0,.05,.07,.05,28),
+    grid(60,40,(u,v)=>[u*.3,v*.5,.01*Math.sin(20*u)*v])]
+  const v=new T.Vector3(),near=new T.Vector3(),face=new T.Triangle()
+  for(const full of shapes)for(const gap of [.0011,.0006,.0003]){
+    const lean=thin(full,gap),{position}=lean.attributes,ix=lean.index.array
+    assert(lean.index.count<=full.index.count)
+    for(let i=0;i<full.attributes.position.count;i++){
+      let d=Infinity;v.fromBufferAttribute(full.attributes.position,i)
+      for(let j=0;j<ix.length&&d>gap;j+=3){
+        face.setFromAttributeAndIndices(position,ix[j],ix[j+1],ix[j+2])
+        d=Math.min(d,face.closestPointToPoint(v,near).distanceTo(v))
+      }
+      assert(d<2*gap,'a thinned surface left the sculpture by '+d)
+    }
+  }
+}
 const mat=Object.fromEntries(fs.readdirSync("dist/textures").map(k=>[k.replace(/\.webp$/,"").split("-").pop(),new T.Texture()]))
 const regional=Object.keys(catalog.monsters).filter(id=>catalog.monsters[id].zone>0)
 assert.equal(regional.length,113)
@@ -613,7 +630,8 @@ for(const id of [...regional,...G.court.roster,"mob_0_0","corridor_cc003","corri
    triangles+=(obj.geometry.index?.count||obj.geometry.attributes.position.count)/3
  })
  assert.equal(wisteria,id==='secret_0_3',id+' hidden fox palette')
- assert(dims.y>1&&dims.y<3&&triangles>(catalog.monsters[id]?.bossRules?400000:15000),id)
+ // Surfaces are thinned within a fixed distance (tested first); the leanest boss keeps 251,000 at this quality.
+ assert(dims.y>1&&dims.y<3&&triangles>(catalog.monsters[id]?.bossRules?240000:15000),id)
  for(const pose of [[1,1,0,0,0],[2,0,1,0,0],[3,0,0,1,0],[4,0,0,0,.86]]){
    m.pose(...pose,0,0,id+'_pursuit',1.45)
    m.root.updateMatrixWorld(true)
@@ -739,7 +757,7 @@ console.log(playable.size+' distinct grounded poses, breakable plates, recovery 
 
 // Sample the two actual combat cameras, including skip, phase change and release.
 import {createYinling} from './dist/yinling.js'
-import {solidKit,fade} from './dist/geometry.js'
+import {solidKit,fade,grid,thin,tube,ellipsoid} from './dist/geometry.js'
 const vs=newRun(36,null)
 vs.begin()
 assert(vs.dispatch({type:'weaponDeck',cards:[...Array(15).fill('katana_basic'),...Array(3).fill('katana_combo'),'katana_leap','katana_swallow']}).ok)

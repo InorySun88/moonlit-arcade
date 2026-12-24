@@ -66,6 +66,7 @@ export function grid(cols,rows,fn,wrap=false,reverse=false){
     }
   }
   const g=surface(p,null,uv,idx)
+  g.userData.grid=[cols,rows]
   if(colors.length)g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   vertexNormals(g)
   if(wrap){
@@ -144,7 +145,9 @@ export function tube(points,r=1,n=6,segments=points.length*2,loop=false) {
       }
     }
   }
-  return surface(p,normal,uv,idx)
+  const g=surface(p,normal,uv,idx)
+  g.userData.grid=[n,segments]
+  return g
 }
 export function solidKit(parts){
   const kit={}
@@ -165,6 +168,104 @@ export function solidKit(parts){
     kit[key]=g
   }
   return kit
+}
+// Three's swept primitives use the same row-major vertex order as grid().
+function lattice(g){
+  if(g.userData.grid)return g.userData.grid
+  const q=g.parameters
+  switch(g.type){
+    // Beads are authored at the least that still reads as round.
+    case 'SphereGeometry':return q.widthSegments>8?[q.widthSegments,q.heightSegments]:null
+    case 'TorusGeometry':return [q.tubularSegments,q.radialSegments]
+  }
+}
+// Drop whole rows and columns that lie on the straight line between their neighbours.
+// Every removed vertex stays within `gap` (local units) of its line and within twice that of
+// the remaining surface. The survivors keep the normals, colours and texture coordinates of the full sculpture.
+// `pin` marks lines that a vertex shader moves on its own, `live` a surface that poses reshape.
+export function thin(g,gap,bend=.97,drift=.035){
+  if(g.userData.live)return g
+  const size=lattice(g),position=g.attributes.position,count=position.count
+  if(!(gap>0)||!size||!g.index||count!==(size[0]+1)*(size[1]+1))return g
+  const [cols,rows]=size,stride=cols+1,P=position.array,N=g.attributes.normal.array,pin=g.userData.pin
+  const F=g.attributes.fibre?.array,U=F||g.attributes.uv?.array,us=F?3:2,C=g.attributes.color?.array
+  const limit=gap*gap,wide=(gap*9)**2
+  // Can the span a..b stand in for line k, at every crossing line that is still in use?
+  function flat(a,b,k,step,cross,others){
+    for(const o of others){
+      const i=3*(a*step+o*cross),j=3*(b*step+o*cross),m=3*(k*step+o*cross)
+      const dx=P[j]-P[i],dy=P[j+1]-P[i+1],dz=P[j+2]-P[i+2],x=P[m]-P[i],y=P[m+1]-P[i+1],z=P[m+2]-P[i+2]
+      const span=dx*dx+dy*dy+dz*dz
+      const t=span>1e-14?max(0,min(1,(x*dx+y*dy+z*dz)/span)):(k-a)/(b-a)
+      const ex=x-t*dx,ey=y-t*dy,ez=z-t*dz
+      if(ex*ex+ey*ey+ez*ez>limit)return false
+      // Shading and texture only matter once the span covers a few pixels.
+      if(span<wide)continue
+      const nx=N[i]+t*(N[j]-N[i]),ny=N[i+1]+t*(N[j+1]-N[i+1]),nz=N[i+2]+t*(N[j+2]-N[i+2]),l=sqrt(nx*nx+ny*ny+nz*nz)
+      if(nx*N[m]+ny*N[m+1]+nz*N[m+2]<bend*l)return false
+      if(U){
+        const p=i/3*us,q=j/3*us,r=m/3*us
+        for(let c=0;c<2;c++)if(abs(U[p+c]+t*(U[q+c]-U[p+c])-U[r+c])>drift)return false
+      }
+      if(C)for(let c=0;c<3;c++)if(abs(C[i+c]+t*(C[j+c]-C[i+c])-C[m+c])>.045)return false
+    }
+    return true
+  }
+  // Two triangles cross a twisted patch on one diagonal; the sculpture runs midway between both.
+  function level(a,b,step,cross,others){
+    for(let n=1;n<others.length;n++){
+      const o=others[n-1]*cross,u=others[n]*cross,i=3*(a*step+o),j=3*(b*step+o),k=3*(a*step+u),m=3*(b*step+u)
+      const x=P[i]-P[j]-P[k]+P[m],y=P[i+1]-P[j+1]-P[k+1]+P[m+1],z=P[i+2]-P[j+2]-P[k+2]+P[m+2]
+      if(x*x+y*y+z*z>16*limit)return false
+    }
+    return true
+  }
+  function reduce(n,step,cross,others,keep,patch){
+    // Never fold a closed section flat: a third of the way round is the longest span.
+    let closed=true
+    for(const o of others){
+      const i=3*o*cross,j=i+3*n*step
+      if(abs(P[i]-P[j])+abs(P[i+1]-P[j+1])+abs(P[i+2]-P[j+2])>1e-5){closed=false;break}
+    }
+    const longest=closed?Math.ceil(n/3):n,out=[0]
+    for(let a=0;a<n;){
+      let b=a+1
+      grow:while(b<n&&b-a<longest&&!keep?.(b)){
+        for(let k=a+1;k<=b;k++)if(!flat(a,b+1,k,step,cross,others))break grow
+        if(patch&&!level(a,b+1,step,cross,others))break
+        b++
+      }
+      out.push(a=b)
+    }
+    return out
+  }
+  const all=n=>Array.from({length:n+1},(_,i)=>i)
+  const ys=reduce(rows,stride,1,all(cols),pin?.row),xs=reduce(cols,1,stride,ys,pin?.column,true)
+  if(ys.length>rows&&xs.length>cols)return g
+  // Rebuild the lattice with the winding of the original triangles.
+  const I=g.index.array,at=i=>[I[i]%stride,Math.floor(I[i]/stride)]
+  const [a,b,c]=[at(0),at(1),at(2)],flip=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>0
+  const w=xs.length,h=ys.length,out=new T.BufferGeometry()
+  for(const [key,{array:src,itemSize:n}] of Object.entries(g.attributes)){
+    const data=new src.constructor(w*h*n)
+    for(let y=0,k=0;y<h;y++)for(let x=0;x<w;x++)for(let i=(ys[y]*stride+xs[x])*n,end=i+n;i<end;)data[k++]=src[i++]
+    out.setAttribute(key,new T.BufferAttribute(data,n))
+  }
+  const Q=out.attributes.position.array,index=new (w*h>65535?Uint32Array:Uint16Array)(6*(w-1)*(h-1))
+  let n=0
+  function face(i,j,k){
+    const a=3*i,b=3*j,c=3*k,x=Q[a],y=Q[a+1],z=Q[a+2],u=Q[b],v=Q[b+1],r=Q[b+2],p=Q[c],q=Q[c+1],s=Q[c+2]
+    // A pole: this side of the square has no length.
+    if(x===u&&y===v&&z===r||u===p&&v===q&&r===s||x===p&&y===q&&z===s)return
+    index[n++]=i;index[n++]=flip?j:k;index[n++]=flip?k:j
+  }
+  for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){
+    const i=y*w+x
+    face(i,i+1,i+w);face(i+w,i+1,i+w+1)
+  }
+  if(!n)return g
+  out.setIndex(new T.BufferAttribute(index.slice(0,n),1))
+  return out
 }
 // Pack surfaces by material for one draw per material, including the skin weights.
 export function join(group){

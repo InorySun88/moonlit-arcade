@@ -221,11 +221,15 @@ export function sculptHead({tex,head,add:bind,eyes,expression,tile}){
     bind(g.scale(1.051,1,1).translate(0,.81,0),mat,head)
   }
   const face=court?courtFace(tile<9?tex.faces:tex.muses,tile,eyes,expression):skinMaterial(tex,eyes,expression)
-  add(grid(126,133,(u,v)=>{
+  const visage=grid(126,133,(u,v)=>{
     const t=u*2-1
     const y=v<.69?154.37+10.26*v/.69:164.63+10.27*(v-.69)/.31
     return shape(t*(.49+.51*t*t)*PI,y,!court)
-  },true),face,head)
+  },true)
+  // The vertex shader moves the lips, so thinning must leave that patch dense.
+  const [columns,rows]=visage.userData.grid
+  visage.userData.pin={row:i=>i>rows*.13&&i<rows*.33,column:i=>abs(i/columns-.5)<.13}
+  add(visage,face)
   const ears=new T.MeshStandardMaterial({map:tex.anime,color:tile===6?0xe3ae96:court?0xffece5:0xffffff,roughness:.77,side:T.DoubleSide})
   const lashes=new T.MeshStandardMaterial({color:0x2f1019,roughness:.73,side:T.DoubleSide})
   lashes.onBeforeCompile=s=>{

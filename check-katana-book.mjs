@@ -28,15 +28,15 @@ export function checkBook({G,battle,play,index,verifyPiles}){
   {
     const {s,b}=setup('oboro',[]);b.heatCap=140
     const spirit=G.combos.spirit,d=cards[moon('retreat')],mirror=cards[moon('mirror_keep')]
-    const open=(d,book)=>{if(book)b.bookGauge=spirit.cap(b);else b.bladeGauge=100
+    const open=d=>{b.bookGauge=spirit.cap(b)
       const q=spirit.quote(s,d,{mode:'vent'});assert(q.open);spirit.applyQuote(s,{blade:q},{card:d,source:'player',damage:0})}
-    open(d,true);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap],[1,240,100])
-    open(mirror,false);assert.deepEqual([b.bladeRank,b.heatCap,b.bookBladeCap],[1,340,100])
-    open(d,true);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap],[2,390,150])
-    open(d,true);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap],[3,440,200])
-    open(d,true);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap,b.refined],[3,440,200,4])
+    open(d);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap],[1,240,100])
+    open(mirror);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap],[2,290,150])
+    open(d);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap],[3,340,200])
+    open(d);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap],[3,340,200])
+    open(d);assert.deepEqual([b.bookRank,b.heatCap,b.bookBladeCap,b.refined],[3,340,200,5])
     assert(G.endTurn(s).ok);assert.deepEqual([b.bookRank,b.bookBladeCap,b.refined],[3,0,0])
-    const ordinary=b.heatCap;open(d,true);assert.deepEqual([b.heatCap,b.bookBladeCap],[ordinary+200,200])
+    const ordinary=b.heatCap;open(d);assert.deepEqual([b.heatCap,b.bookBladeCap],[ordinary+200,200])
   }
   // Air/ground profiles and actual send→draw; conserve every physical card.
   for(const air of [false,true]){
@@ -207,17 +207,19 @@ export function checkBook({G,battle,play,index,verifyPiles}){
   }
   {
     const {s,b}=setup('mirror',[]);const add=id=>{G.effect(s,{op:'generate',id});return b.hand.at(-1)}
-    const u=add(moon('mirror_copy')),src=add(lotus('blaze')),crown=add(lotus('crown'));add(lotus('graft'))
-    const plan=G.combos.plan(s,G.definition(s,u),0,[src])
-    assert(Math.abs(plan.base-225*(1+.35*2))<.001,'copied 焚苑 pays its own choice first, then counts actual other hand cards')
-    take(s,u,[src]);assert(!b.events.some(e=>e.type==='book-crown'),'a 镜华 face is not a physical 焚苑')
+    b.heat=70
+    const u=add(moon('mirror_keep')),src=add(lotus('blaze')),crown=add(lotus('crown'));add(lotus('graft'))
+    take(s,u,[src]);assert(b.hand.includes(u)&&b.hand.includes(src))
+    const plan=G.combos.plan(s,G.definition(s,u),b.hand.indexOf(u))
+    assert(Math.abs(plan.base-225*(1+.35*(b.hand.length-1)))<.001,'留影 copies only the effect and does not discard the selected source')
+    take(s,u);assert(!b.events.some(e=>e.type==='book-crown'),'a 镜华 face is not a physical 焚苑')
     assert.equal(b.lotusAttack||0,0);verifyPiles(s)
   }
   for(const source of ['oboro','mirror']){
     const s=battle('katana'),b=s.battle;const order=JSON.stringify([b.hand,b.draw,b.discard,b.excluded,b.piles]);const rng=s.rng
-    delete b.bookVersion;b.bladeRank=2;b.bladeGauge=75;b.lastStyle=source
+    delete b.bookVersion;delete b.mirrorBookVersion;b.lastBladeBook=source!=='mirror';b.bladeRank=2;b.bladeGauge=75;b.lastStyle=source
     const migrated=G.migrate(JSON.parse(JSON.stringify(s))),x=migrated.battle
-    assert(x.bookDeck&&x.mirrorDeck);assert.deepEqual([x.bookRank,x.bookGauge,x.bladeRank,x.bladeGauge],source==='oboro'?[2,75,0,0]:[0,0,2,75])
+    assert(x.bookDeck&&x.mirrorDeck);assert.deepEqual([x.bookRank,x.bookGauge,x.bladeRank,x.bladeGauge],[2,75,0,0])
     assert.equal(JSON.stringify([x.hand,x.draw,x.discard,x.excluded,x.piles]),order);assert.equal(migrated.rng,rng)
     const repeat=G.migrate(JSON.parse(JSON.stringify(migrated))).battle
     assert.deepEqual([repeat.bookGauge,repeat.bladeGauge],[x.bookGauge,x.bladeGauge])

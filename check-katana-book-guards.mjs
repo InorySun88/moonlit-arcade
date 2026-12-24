@@ -90,12 +90,12 @@ export function checkBookGuards({G,journey,battle}){
     // high HP isolates guard ordering from death, not weapon balance.
     b.draw.push(...b.hand.splice(0))
     const seek=k=>assert(G.arsenal.seek(s,d=>d.origin===katana(k)),k)
-    if(phantom)seek('mirror_dodge')
+    // Only historical saves can contain a previously earned whole-attack phantom guard.
     if(step){seek('retreat');seek('basic')}
     if(!active){b.heat=55;s.hp=s.maxhp=1000;s.dodge=s.block=0}
     const id=k=>b.hand.find(uid=>G.katana.origin(s,uid)===katana(k))
     const play=(k,other)=>{const uid=id(k);assert(uid,k);const choice=other&&id(other);assert(!other||choice,other);ok(j.dispatch({type:'play',index:b.hand.indexOf(uid),choice:choice?[choice]:undefined}))}
-    if(phantom)play('mirror_dodge')
+    if(phantom)b.phantomEvades=1
     if(step)play('retreat','basic')
     assert.deepEqual([b.phantomEvades||0,b.bookEvades||0],[+phantom,+step])
     return {s,b,seek,play,act:()=>j.dispatch({type:'endTurn'})}

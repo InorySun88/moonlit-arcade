@@ -49,7 +49,7 @@ export function bake(g,x,y,z,w,h,d,rx,ry,rz){
 
 // Bake the joinery once per design. Rivets and carved edges share the instanced
 // draw of the whole object, including where the same room repeats a fitting.
-export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
+export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc},reuseNear=false){
   const cache=new Map()
   const hoop=new T.TorusGeometry(1,.052,5,24),link=new T.TorusGeometry(1,.148,4,10)
   const sphere=new T.SphereGeometry(1,12,8),gem=new T.OctahedronGeometry(1)
@@ -66,9 +66,21 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
     [hoop,new T.TorusGeometry(1,.052,3,14)],[link,new T.TorusGeometry(1,.148,3,8)]])
   const farShape=g=>proxies.get(g)??simple.get(g)??g
   function part(g,color,x,y,z,w,h=w,d=w,rz=0,rx=0,ry=0,mat=m.enamel){
+    if(farSource&&mat!==m.enamel)return
+    const key=mat===m.enamel?mat:color
+    if(!groups.has(key))groups.set(key,{mat,tint:mat===m.enamel?0xffffff:color,bits:[]})
+    const group=groups.get(key)
     if(farSource){
-      if(mat!==m.enamel)return
-      g=farShape(g)
+      const low=farShape(g),i=group.bits.length
+      // Multi-piece joins only read their inputs. Reuse the baked high part
+      // if this draw calls for the exact same source at the same recipe step.
+      // A lone high part was centred in place; a custom far clone must run.
+      if(farSource.same?.[i]===g&&low===g&&farSource.bits.length>1&&
+        T[g.type]===g.constructor&&g.clone===T.BufferGeometry.prototype.clone&&g.copy===g.constructor.prototype.copy){
+        group.bits.push(farSource.bits[i])
+        return
+      }
+      g=low
     }
     // join reads only attribute and index buffers when combining parts. Don't
     // build a default primitive merely to overwrite it with the source buffers.
@@ -94,11 +106,9 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
       }
       a.setAttribute('color',new T.BufferAttribute(arr,3))
     }
-    const key=mat===m.enamel?mat:color
-    if(!groups.has(key))groups.set(key,{mat,tint:mat===m.enamel?0xffffff:color,bits:[]})
-    const group=groups.get(key)
     if(!farSource&&proxies&&mat===m.enamel){
       const low=farShape(g)
+      if(reuseNear&&g===low)(group.same??=[])[group.bits.length]=g
       // join keeps a lone part as-is; for two or more it always builds an
       // index, using each non-indexed part's vertex count.
       group.farIndexed=group.bits.length>0||low.index!=null

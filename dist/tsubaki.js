@@ -1,7 +1,8 @@
 import * as T from './vendor/three.js'
 import {V,clamp,lerp,fade,sin,cos,PI,tau} from './geometry.js'
-import {characterModel,cardClip,gaitClip} from './character-model.js'
-import {guestMotion} from './guest-motion.js'
+import {characterModel} from './character-model.js'
+import {cardMotion} from './card-motions.js'
+import {locomotion,dress,gaits} from './locomotion.js'
 
 export async function tsubaki(){
   const r=await fetch('./art/tsubaki.bin')
@@ -11,12 +12,6 @@ export async function tsubaki(){
 }
 
 const Q=()=>new T.Quaternion(),up=V(0,1,0)
-// Heel peg, ball and toe in the boot's own frame. Undo the splay in the bind pose.
-function landing({x,z,lift,pitch,yaw},s,goal,boot,fighting){
-  const height=Math.max(.13*cos(pitch)-.0377*sin(pitch),.13*cos(pitch)+.15*sin(pitch),.128*cos(pitch)+.201*sin(pitch))
-  goal.set(x*.01*(fighting?.88:1)+s*.012,height+lift*.01,z*.01*(fighting?.9:1))
-  boot.setFromEuler(new T.Euler(pitch,yaw,0,'YXZ')).multiply(Q().setFromAxisAngle(up,s<0?.25:-.307))
-}
 
 // Move the brocade, lining and bound edges together, with zero displacement at the obi.
 function drape(model,{pelvis,legs}){
@@ -50,10 +45,10 @@ function drape(model,{pelvis,legs}){
   }
 }
 
-export function equipTsubaki(model){
-  const motion=guestMotion(model,landing)
+export function equipTsubaki(model,gait=gaits.tsubaki){
+  const motion=locomotion(model,gait)
   const {root,pelvis,arms,legs,driver}=motion,[right,left]=legs
-  const skin=characterModel('tsubaki',root,on=>{model.visible=!on})
+  const skin=characterModel('tsubaki',root,on=>{model.visible=!on}),stride=dress(skin,driver,gait,motion.body)
   // Tsubaki has her own avatar/root rather than borrowing the player's rig.
   root.addEventListener('added',()=>skin.start())
   root.addEventListener('removed',()=>skin.stop())
@@ -64,7 +59,7 @@ export function equipTsubaki(model){
   const held=legs.map(({hand})=>({p:local(hand),q:hand.getWorldQuaternion(Q())}))
   const forward=V(0,0,1),grip=Q().setFromUnitVectors(V(...model.userData.axis),forward)
   const {wrist,wristAt,reachHand}=arms
-  let release=0
+  let release=0,ownEyes=false
   function carry(p){
     const g=p?.motionPose,weight=p?1:motion.gait
     const guard=p?.guard||0,cast=p?.cast||0,ready=p?.charge||0
@@ -118,17 +113,19 @@ export function equipTsubaki(model){
     }
   }
   return {root,head:motion.head,weapon,get bob(){return motion.bob},
+    // Her authored clips plant both feet. Only the drawn rig and the first-person view sway.
+    get sideStep(){return skin.tier&&!ownEyes?0:1},
     guest:{name:'椿',family:'whip',style:'coil',portrait:model.userData.portrait},
-    firstPerson(on){skin.visible(!on);for(const m of body)if(on)m.layers.disable(0);else m.layers.enable(0)},
+    firstPerson(on){ownEyes=on;skin.visible(!on);for(const m of body)if(on)m.layers.disable(0);else m.layers.enable(0)},
     pose(t,...args){
-      const step=motion.pose(t,...args);skin.sample(gaitClip(args[1]),t)
+      const step=motion.pose(t,...args);stride.walk(t,args[0],args[1])
       carry()
       lash.bend(t,0)
       return step
     },
     combat(t,p){
       motion.combat(t,p);carry(p)
-      const c=p.castAction;skin.sample(c?cardClip(c.id,c.move,'tsubaki'):'Idle',t,c?.progress??null)
+      const c=p.castAction;skin.play(t,c?cardMotion('tsubaki',c,skin.has):null)
     }
   }
 }

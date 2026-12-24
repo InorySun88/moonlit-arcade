@@ -79,7 +79,7 @@ try{
   p.setDefaultTimeout(26000)
   const errors=[],guestAssets=[],seen=[]
   p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack)})
-  p.on('request',r=>{if(/\/(akari|tsubaki|guest-motion)\.(bin|js|webp)$/.test(r.url()))guestAssets.push(r.url().split('/').at(-1))})
+  p.on('request',r=>{if(/\/(akari|tsubaki)\.(bin|js|webp)$/.test(r.url()))guestAssets.push(r.url().split('/').at(-1))})
   await p.addInitScript(()=>{window.slotWrites=0;for(const method of ['setItem','removeItem']){const original=Storage.prototype[method];Storage.prototype[method]=function(k,...args){if(String(k).startsWith('eclipse.moonlit.rpg.'))window.slotWrites++;return original.call(this,k,...args)}}})
   const press=s=>touch?p.locator(s).first().tap():p.locator(s).first().click()
   const at=s=>p.locator(s).first().waitFor({state:'visible'})

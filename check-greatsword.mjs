@@ -362,5 +362,55 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
     a.save();const afterSave=enemy(a)
     ok(a.dispatch({type:'endTurn'}));assert.equal(afterSave.zenithVulnerability||0,0,'landEnemies retires the remaining old benefit')
   }
+  {
+    // 手牌跨回合保留，回合初热量为 0，0 热量交回合总是我方先动。整手都出不了时，战斗曾经永远停住。
+    const origin=(s,id)=>G.katana.origin(s,id),piles=b=>[...b.hand,...b.draw,...b.discard,...b.excluded]
+    const ready=s=>s.battle.hand.filter((_,i)=>!G.cardReason(s,i))
+    const locked=['zenith_6','zenith_9','lastlight_9','oath_4','lastlight_4'].map(k=>'arts_'+k)
+    function stuck(ids,edit,foes=1){
+      const s=battle('greatsword',5,foes),b=s.battle,rest=[...b.hand,...b.draw]
+      b.hand=ids.map(k=>rest.splice(rest.findIndex(id=>origin(s,id)===k),1)[0]);b.draw=rest
+      edit?.(s);assert.equal(ready(s).length,0,ids+' must start locked')
+      return s
+    }
+    const next=s=>{s.hp=s.maxhp;assert(G.endTurn(s).ok);return s.battle}
+    for(const foes of [1,2]){
+      const s=stuck(locked,null,foes),old=s.battle.hand.slice(),cards=piles(s.battle).sort()
+      const copy=G.migrate(JSON.parse(JSON.stringify(s))),from=s.battle.events.length,b=next(s)
+      assert(!b.events.slice(from).some(e=>e.type==='enemy-decision'),'recovery itself costs no enemy action')
+      assert.deepEqual(ready(s),[b.hand[0]],'a locked hand must receive one playable card')
+      assert(G.definition(s,b.hand[0]).move.power,'an attack comes first')
+      assert.deepEqual(b.hand.slice(1),old,'the kept hand stays in order')
+      assert.deepEqual(piles(b).sort(),cards,'the card comes from the real piles')
+      assert.deepEqual(next(copy).hand,b.hand,'a fight saved while locked recovers the same way')
+      const hand=b.hand.slice();assert.deepEqual(next(s).hand,hand,'nothing is dealt to a playable hand')
+    }
+    {
+      const full=[...locked,'arts_oath_9','arts_lastlight_8'],s=stuck(full),last=s.battle.hand.at(-1),b=next(s)
+      assert.equal(b.hand.length,G.arsenal.ceiling(s));assert.deepEqual(ready(s),[b.hand[0]])
+      assert(b.draw.includes(last),'a full hand returns one old card to the deck')
+    }
+    {
+      const s=stuck(locked,s=>{const b=s.battle;b.excluded=b.draw;b.draw=[]}),hand=s.battle.hand.slice()
+      const from=s.battle.events.length
+      assert.deepEqual(next(s).hand,hand,'no card is invented when the piles are empty')
+      assert(s.battle.events.slice(from).some(e=>e.type==='enemy-decision'),'then the enemy acts instead of an endless pass')
+    }
+    // Ordinary decks under arbitrary legal play. A fresh turn may be locked only if every pile is.
+    let turns=0,x=77
+    const roll=n=>(x=(Math.imul(x,1664525)+1013904223)>>>0)%n
+    for(const family of ['greatsword','zenith','daggers'])for(let n=0;n<24;n++){
+      const s=battle(family,n*7919+1,1+n%2),b=s.battle
+      for(let step=0;step<120&&s.battle===b&&b.turn<9;step++){
+        const turn=b.turn,legal=b.hand.flatMap((_,i)=>G.cardReason(s,i)?[]:[i]),at=legal[roll(legal.length||1)]
+        s.hp=s.maxhp
+        if(at==null||!roll(12)||!G.playCard(s,at).ok)assert(G.endTurn(s).ok)
+        if(s.battle!==b||b.turn===turn)continue
+        turns++
+        assert(ready(s).length||[...b.draw,...b.discard].every(id=>G.combos.reason(s,G.definition(s,id))),family+' '+n+' locked on turn '+b.turn)
+      }
+    }
+    assert(turns>300)
+  }
   console.log('Greatsword: book faces, overflow, actual damage-to-ward, graves, launch/slam, five temporary charge layers, scoped 日炎/月华, carried buffs, practice gates, save IDs and physical hands passed.')
 }

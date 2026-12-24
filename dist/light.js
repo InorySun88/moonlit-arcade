@@ -472,7 +472,7 @@ function depthLimitDust(points){
 
 // The light around each wick, airborne dust and scattered window light
 // write no depth, so the same geometry can be drawn into the floor mirror.
-export function atmosphere(scene,map,world,U){
+export function atmosphere(scene,map,world,U,fieldAirMaterials={}){
   const rand=random(118)
   const material=(vertexShader,fragmentShader)=>new T.ShaderMaterial({
     uniforms:{time:U.time,limit:U.limit,pixels:U.pixels},
@@ -488,7 +488,8 @@ export function atmosphere(scene,map,world,U){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(sites.flatMap(([x,y,z])=>[x,y,z]),3))
     g.setAttribute('size',new T.Float32BufferAttribute(sites.map(p=>p[3]),1))
-    const shader=material(`
+    const key=embers?"ember":"dust"
+    const shader=fieldAirMaterials[key]??=material(`
       uniform float time,limit,pixels;
       attribute float size;
       varying vec3 intensity;
@@ -584,7 +585,7 @@ export function atmosphere(scene,map,world,U){
   }
   g.setIndex(indices)
   for(const [key,array] of Object.entries({position:p,coord:coords,axis:axes}))g.setAttribute(key,new T.Float32BufferAttribute(array,3))
-  install(new T.Mesh(g,material(`
+  install(new T.Mesh(g,fieldAirMaterials.beam??=material(`
     uniform float limit;
     attribute vec3 coord,axis;
     varying vec3 data;

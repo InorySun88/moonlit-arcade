@@ -115,6 +115,7 @@ async function boot(){
   const origin=buildMap(data),world={},layer=new T.Group()
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
   scene.add(layer)
+  const fieldAirMaterials={}
   let map,lift,ride=null,customDistance=false
   function releaseParkedPracticeFrame(){
     // Exit-to-deck pauses the field renderer. Its last battle drawing can
@@ -161,7 +162,8 @@ async function boot(){
     world.renderMasonrySun=null
     world.update=()=>{}
     Object.assign(world,buildCastle(layer,map,kit,lights))
-    atmosphere(layer,map,world,U)
+    atmosphere(layer,map,world,U,fieldAirMaterials)
+    for(const m of Object.values(fieldAirMaterials))shared.add(m)
     lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
   let yinling

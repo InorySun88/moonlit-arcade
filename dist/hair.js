@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {V,PI,tau,sin,cos,lerp,pow,abs,max,exp,fade,grid,sample,sqrt,tube,ellipsoid} from './geometry.js'
+import {V,PI,tau,sin,cos,lerp,pow,abs,max,exp,fade,grid,sample,sqrt,tube,ellipsoid,vertexNormals,Spline} from './geometry.js'
 
 // Lock tangents are smoothed before skinning, so a glint travels through
 // successive curves without breaking at the edge of a triangle.
@@ -82,25 +82,6 @@ function strands(map,color,mode='cap',silver=false){
   }
   return mat
 }
-// BufferGeometry.computeVertexNormals for an indexed Float32 mesh, without a
-// Vector3 round trip per corner. Sums round to Float32 at each step, as there.
-function vertexNormals(g){
-  const p=g.attributes.position.array,index=g.index.array,attribute=g.attributes.normal,n=attribute.array
-  n.fill(0)
-  for(let i=0;i<index.length;i+=3){
-    const a=index[i]*3,b=index[i+1]*3,c=index[i+2]*3,bx=p[b],by=p[b+1],bz=p[b+2]
-    const ux=p[c]-bx,uy=p[c+1]-by,uz=p[c+2]-bz,vx=p[a]-bx,vy=p[a+1]-by,vz=p[a+2]-bz
-    const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx
-    n[a]+=x;n[a+1]+=y;n[a+2]+=z
-    n[b]+=x;n[b+1]+=y;n[b+2]+=z
-    n[c]+=x;n[c+1]+=y;n[c+2]+=z
-  }
-  for(let i=0;i<n.length;i+=3){
-    const x=n[i],y=n[i+1],z=n[i+2],scale=1/(sqrt(x*x+y*y+z*z)||1)
-    n[i]=x*scale;n[i+1]=y*scale;n[i+2]=z*scale
-  }
-  attribute.needsUpdate=true
-}
 export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ruby,silk,ribbons}){
   const cut=court?.hair,wavy=cut==='waves',loose=!cut||cut==='long'||cut==='curls'||cut==='bob'||wavy
   function add(g,m,joint){
@@ -181,7 +162,7 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
   }
   // Control points in anatomical space, fourth component is the lock's half width.
   function sheet(path,axis,shade,joint,mat=silver,fullness=15,twist=0,segments=31){
-    const c=new T.CatmullRomCurve3(path.map(([x,y,z])=>V(x,y,z)),false,'catmullrom',.44)
+    const c=new Spline(path.map(([x,y,z])=>V(x,y,z)),false,'catmullrom',.44)
     const widths=path.map((p,i)=>[i/(path.length-1),p[3]])
     const U=rand()*3.7,W=path.reduce((v,p)=>max(v,p[3]),0),offset=rand()*.28,tone=rand()*.08+.96
     const info=Array.from({length:segments+1},(_,j)=>{
@@ -239,7 +220,7 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     add(g,mat,joint)
   }
   function thread(path,scale,joint){
-    const curve=new T.CatmullRomCurve3(path.map(p=>V(...p)),false,'catmullrom',.46)
+    const curve=new Spline(path.map(p=>V(...p)),false,'catmullrom',.46)
     const offset=rand()*tau,axis=V(cos(offset),0,sin(offset))
     // Two vertices a row, written directly: add() replaces the normals anyway.
     const g=new T.BufferGeometry(),position=new Float32Array(138),uv=new Float32Array(92),index=new Uint16Array(132)

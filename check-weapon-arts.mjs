@@ -18,7 +18,7 @@ export function battle(family,{seed=11,foes=2,hp=1e6,style}={}){
   assert(G.dispatch(s,{type:'armWeapon',family}).ok)
   if(style)assert(G.dispatch(s,{type:'katanaPreset',key:style,family}).ok)
   s.rng=seed
-  assert(G.startBattle(s,{zone:0,node:16,type:'战斗',encounterIndex:0,monsters:['court_bull','court_drake'].slice(0,foes)}).ok)
+  assert(G.startBattle(s,{zone:0,node:16,type:'战斗',encounterIndex:0,monsters:['court_bull','court_drake','court_ember'].slice(0,foes)}).ok)
   for(const e of s.battle.enemies)e.hp=e.maxhp=hp
   s.battle.hp=s.battle.maxhp=hp
   return s
@@ -240,7 +240,7 @@ for(const [family,rules] of book){
     assert(G.playCard(s,b.hand.indexOf(back)).ok)
     assert.equal(arts.readout(b),blank,style+' leaves nothing behind')
   }
-  await import('./check-arts-'+family+'.mjs').then(m=>m.default({G,cards,styles,battle,cast,give,quote,arts}))
+  await import('./check-arts-'+family+'.mjs').then(m=>m.default({G,cards,styles,battle,cast,give,quote,arts,cues}))
 }
 if(book.length)console.log('武器共通与流派规则：'+book.length+' 种武器，随机合法出牌 '+plays+' 次，预览、追击、热量、读档与换武清空均一致。')
 else console.log('武器规则管线：增伤、追击、转向、读数与清空通过。尚未登记武器。')

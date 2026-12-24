@@ -719,6 +719,16 @@
   #battle.withCombo #explain:has(>small){width:94vw;max-width:none}
   #battle #explain p{font-size:13px;line-height:1.38;margin-top:.32em}
 }
+/* Keep the original hand anchor for every layout. Only a deliberately tapped preview
+   that really overflows becomes a scroll surface; fitting previews retain their hit targets. */
+#battle #explain{max-height:calc(var(--reader-room,100%) - max(5px,env(safe-area-inset-top)))}
+#battle #explain.scrollable{align-content:flex-start;align-items:flex-start;overflow:auto;
+  overflow-wrap:anywhere;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b7a17e #171724}
+#explain .dismissCard{display:none}
+#explain.scrollable.touchRead{pointer-events:auto;touch-action:pan-y}
+#explain.scrollable.touchRead .dismissCard{display:block;float:right;min-height:32px;min-width:44px;
+  margin:0 0 .15em .36em;padding:.2em .45em;color:#fff1d8;border:1px solid #c6ad80;
+  border-radius:.3em;background:#2a202a;font:600 12px/1.2 var(--body);cursor:pointer}
 /* Leave room for all three printed rules and the live multi-hit forecast. */
 @media(max-height:768px) and (orientation:landscape){
   #battle #explain.artsRule{width:min(94vw,680px);max-width:none}

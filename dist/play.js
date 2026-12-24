@@ -622,8 +622,48 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       }else if(x!==card.offsetLeft&&!reduced.matches)card.animate([{translate:(x-card.offsetLeft)+'px 0'},{translate:'0 0'}],{duration:142,easing:'ease-out'})
     }
   }
-  function explain(i){
-    const b=s.battle,id=b?.hand[i],box=$('explain')
+  const explanation=$('explain')
+  const closeExplanation=document.createElement('button')
+  closeExplanation.type='button';closeExplanation.className='dismissCard'
+  function fitExplanation(){
+    if(explanation.hidden)return
+    // Read the shipped dock position: arena, different arts and viewport breakpoints have different anchors.
+    const floor=parseFloat(getComputedStyle(explanation).bottom)||0
+    explanation.style.setProperty('--reader-room',Math.max(0,hud.clientHeight-floor)+'px')
+    explanation.classList.remove('scrollable') // measure without the optional touch close button
+    if(explanation.scrollHeight>explanation.clientHeight){
+      explanation.classList.add('scrollable')
+      if(explanation.classList.contains('touchRead')){
+        closeExplanation.textContent=translate?.('Close','收起')??'收起'
+        closeExplanation.setAttribute('aria-label',translate?.('Close card explanation','收起卡牌说明')??'收起卡牌说明')
+        if(!explanation.contains(closeExplanation))explanation.querySelector(':scope>div').prepend(closeExplanation)
+        return
+      }
+    }
+    closeExplanation.remove()
+  }
+  explanation.addEventListener('load',fitExplanation,true) // a late illustration can change an ordinary card’s height
+  window.addEventListener('resize',fitExplanation)
+  document.fonts?.addEventListener('loadingdone',fitExplanation)
+  function dismissExplanation(){
+    clearTimeout(hoverTimer);selection=-1;handMarks()
+    if(explanation.contains(document.activeElement))hand.children[+explanation.dataset.i]?.focus({preventScroll:true})
+    explanation.hidden=true
+  }
+  // Do not let native panning, wheel or a tap in that scroll surface aim the camera,
+  // pick an enemy, or cast a card. On fitting previews even the original hit targets pass through.
+  for(const type of ['pointerdown','wheel'])explanation.addEventListener(type,e=>e.stopPropagation(),{passive:true})
+  explanation.addEventListener('click',e=>{
+    e.stopPropagation()
+    if(e.target.closest('.dismissCard'))dismissExplanation()
+  })
+  hand.addEventListener('wheel',e=>{
+    if(e.ctrlKey||explanation.hidden||!explanation.classList.contains('scrollable'))return
+    e.preventDefault();e.stopPropagation()
+    explanation.scrollTop+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?explanation.clientHeight:1)
+  },{passive:false})
+  function explain(i,tapped=false){
+    const b=s.battle,id=b?.hand[i],box=explanation
     if(!id||!canLink())return
     const c=G.definition(s,id),reason=G.cardReason(s,i)
     const p=handPlan(s,c,i),rule=cardRule(c,p)
@@ -631,21 +671,22 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
       practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
+    box.classList.toggle('touchRead',tapped)
     box.classList.toggle('lotusRule',c.move?.school==='lotus'||shadow(c.move))
     box.classList.toggle('artsRule',!!G.arts.books[c.family]&&!!c.move)
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
     box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span>'+(reason?'<em>'+html(reason)+'</em>':'')+'<p>'+html(own)+'</p>'+
       ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
       (hints.length?'<p class="suggestion">'+html(hints.join(' · '))+'</p>':'')+'</div>'+(shared?'<small>'+html(shared)+'</small>':'')
-    box.hidden=false
+    box.hidden=false;fitExplanation();box.scrollTop=0
   }
   hand.addEventListener('focusin',e=>{
     if(e.target.matches('.card:focus-visible'))explain(+e.target.dataset.i)
   })
   hand.addEventListener('focusout',e=>{
-    if(!hand.contains(e.relatedTarget)&&selection<0)$('explain').hidden=true
+    if(!hand.contains(e.relatedTarget)&&!explanation.contains(e.relatedTarget)&&selection<0)explanation.hidden=true
   })
-  hand.onpointerleave=()=>{clearTimeout(hoverTimer);if(selection<0)$('explain').hidden=true}
+  hand.onpointerleave=e=>{clearTimeout(hoverTimer);if(e.pointerType!=='touch'&&selection<0)explanation.hidden=true}
   function notice(text){
     message.textContent=text
     message.hidden=!text
@@ -757,11 +798,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(!dialog.open)dialog.showModal()
     else options.querySelector('button').focus()
   }
-  function use(i,releaseRect){
+  function use(i,releaseRect,tapped=false){
     const b=s.battle,id=b?.hand[i]
     if(!canLink()||!id)return
     if(guided()&&(s.openingLesson.step!=='card'||id!==s.openingLesson.uid))return notice(translate('Play the highlighted card, or skip guidance.','请打出高亮的牌，或跳过教学。'))
-    if(G.cardReason(s,i)){explain(i);return}
+    if(G.cardReason(s,i)){explain(i,tapped);return}
     const c=G.definition(s,id)
     if((G.combos.great.chooses(c.move)||G.mirror.needs(c.move)||G.book.chooses(c.move)||c.move?.sleeve)&&!demo)return chooseHand(i,c,releaseRect)
     act({type:'play',index:i},releaseRect)
@@ -1264,11 +1305,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return
     }
     if(upward||e.pointerType!=='touch'||selection===i){
-      selection=-1;use(i,releaseRect)
+      selection=-1;use(i,releaseRect,e.pointerType==='touch')
     }else{
       selection=i
       for(const c of hand.children)c.classList.toggle('peek',c===card)
-      explain(i)
+      explain(i,true)
     }
   }
   hand.onpointercancel=hand.onlostpointercapture=e=>{if(drag?.pointer===e.pointerId)cancelDrag()}
@@ -1295,6 +1336,15 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return !!name
     }
     if(teaching())return true
+    if(!explanation.hidden&&(hand.contains(e.target)||explanation.contains(e.target)||k==='Escape'&&explanation.classList.contains('touchRead'))){
+      if(k==='Escape'){dismissExplanation();return true}
+      if(explanation.classList.contains('scrollable')){
+        const step={ArrowUp:-32,ArrowDown:32,PageUp:-explanation.clientHeight,PageDown:explanation.clientHeight,
+          Home:-explanation.scrollHeight,End:explanation.scrollHeight}[k]
+        if(step!==undefined){explanation.scrollTop+=step;return true}
+      }
+      if(explanation.contains(e.target)&&['Enter','Space','Tab'].includes(k))return false
+    }
     if(guided()&&e.target.closest?.('#battleLesson')&&['Enter','Space','Tab'].includes(k))return false
     // Let the roster's button activate and tab like a native control.
     if(e.target.tagName==='SELECT'||(k==='Enter'||k==='Space'||k==='Tab')&&e.target.closest?.(rosterTrigger))return false

@@ -29,7 +29,7 @@ export function bindMusicBox(txt,storage){
   // Mobile browsers can reserve the element volume for hardware controls.
   try{audio.volume=.5}catch{}
   const nativeVolume=audio.volume===.5
-  let request,failed=false
+  let request,upcoming,failed=false
   const active=()=>!!request||!audio.paused&&!audio.error
   const covers=new IntersectionObserver(entries=>{
     for(const {target,isIntersecting} of entries)if(isIntersecting){
@@ -167,6 +167,21 @@ export function bindMusicBox(txt,storage){
     audio.pause()
     playback()
   }
+  async function download(t,job){
+    const response=await fetch('./music/'+t.id+'.mp3',{signal:job.signal})
+    if(!response.ok)throw Error(response.status)
+    return response.blob()
+  }
+  // Fetch the following song during the last seconds, so it can start without a silent wait.
+  function lookAhead(){
+    if(audio.loop||audio.paused||!(audio.duration-audio.currentTime<20))return
+    const t=following(1)
+    if(!t||t===song||upcoming?.song===t)return
+    upcoming?.job.abort()
+    const job=new AbortController()
+    // A failed early fetch resolves empty; play() then makes its usual request.
+    upcoming={song:t,job,file:download(t,job).catch(()=>null)}
+  }
   async function play(t,reusePending=false){
     if(!nativeVolume){
       if(!gain){
@@ -188,14 +203,15 @@ export function bindMusicBox(txt,storage){
       }
       song=t
       failed=false
-      const job=request=new AbortController()
+      const ready=upcoming?.song===t?upcoming:null
+      if(!ready)upcoming?.job.abort()
+      upcoming=null
+      const job=request=ready?.job||new AbortController()
       save()
       refresh()
       // The static host ignores byte ranges. Keep just the selected MP3 seekable.
       try{
-        const response=await fetch('./music/'+t.id+'.mp3',{signal:job.signal})
-        if(!response.ok)throw Error(response.status)
-        const file=await response.blob()
+        const file=ready&&await ready.file||await download(t,job)
         if(job.signal.aborted)return
         request=null
         audio.src=URL.createObjectURL(file)
@@ -212,10 +228,13 @@ export function bindMusicBox(txt,storage){
     })
     refresh()
   }
+  function following(delta){
+    const i=order.indexOf(song)
+    return i<0?(delta>0?order[0]:order.at(-1)):order[(i+delta+order.length)%order.length]
+  }
   function advance(delta){
     if(!order.length)return
-    const i=order.indexOf(song)
-    const next=i<0?(delta>0?order[0]:order.at(-1)):order[(i+delta+order.length)%order.length]
+    const next=following(delta)
     if(next===song)audio.currentTime=0
     play(next,true)
   }
@@ -264,7 +283,8 @@ export function bindMusicBox(txt,storage){
   }
   volume.oninput=()=>{audio.muted=false;level();save()}
   seek.oninput=()=>{audio.currentTime=seek.valueAsNumber;progress()}
-  audio.ontimeupdate=audio.onloadedmetadata=progress
+  audio.onloadedmetadata=progress
+  audio.ontimeupdate=()=>{progress();lookAhead()}
   audio.onplay=audio.onplaying=audio.onpause=audio.onwaiting=audio.onerror=playback
   audio.onended=()=>advance(1)
   queue()

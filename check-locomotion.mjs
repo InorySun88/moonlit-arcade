@@ -170,6 +170,7 @@ if(file){
     const body=read('dist/art/cast/Sosuke-Field.glb'),actor=await released('sosuke',body,gaits.sosuke,a=>!/^(Walk|Run)$/.test(a.name))
     assert(!actor.skin.has('Walk'));live('sosuke without a walk clip',actor,actor.model);actor.skin.stop()
   }
+  await import('./check-cast-release.mjs')
   // One source of movement. A new character registers in `gaits`; she does not bring legs.
   const drivers=new Set(['yinling.js','yinling-model.js','locomotion.js','game.js'])
   for(const f of readdirSync(new URL('dist/',import.meta.url)).filter(f=>f.endsWith('.js'))){

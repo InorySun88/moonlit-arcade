@@ -470,20 +470,28 @@ export function locomotion(model,gait){
 // clips keep idle, hair, cloth and weapon arms. Pelvis, legs, torso and free arms are shared.
 // A skeleton this module cannot read falls back to the baked walk and run.
 export function dress(skin,driver,gait,lead){
-  let scene,body,blend=0
+  let blend=0
+  // A fit reaches every bone, and so the whole model. Tie it to the scene it belongs to:
+  // when characterModel() drops that scene, on hide or for another tier, both can go.
+  const fits=new WeakMap()
   function fitted(){
-    if(skin.scene===scene)return body
-    scene=skin.scene;body=null
-    if(scene)try{body=wear(driver,scene,gait,{clips:true,lead})}
-    catch(e){console.warn('Shared gait unavailable, using the baked walk: '+gait.name,e)}
-    return body
+    const {scene}=skin
+    if(!scene)return null
+    if(!fits.has(scene)){
+      let body=null
+      try{body=wear(driver,scene,gait,{clips:true,lead})}
+      catch(e){console.warn('Shared gait unavailable, using the baked walk: '+gait.name,e)}
+      fits.set(scene,body)
+    }
+    return fits.get(scene)
   }
   return {
     get body(){return fitted()},get gait(){return blend},
     // Call after driver.pose(), and after the lead body has walked.
     walk(t,dt,speed,input){
       blend=lerp(blend,fade(speed,.035,.55),1-exp(-dt*(speed>.035?15:6)))
-      if(!fitted())return skin.sample(gaitClip(speed),t)
+      const body=fitted()
+      if(!body)return skin.sample(gaitClip(speed),t)
       driver.setStride?.(body.stride)
       body.walk(blend,input,({phase,run})=>skin.stride(t,phase,blend*(1-run),blend*run,body.driven))
     },

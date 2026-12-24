@@ -104,7 +104,7 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
   function clear(){
     if(!view)return
     view.scene.removeFromParent();mixer.stopAllAction();mixer.uncacheRoot(view.scene)
-    discard(view);view=mixer=clips=action=tier=gait=null;covered=false;changed(false)
+    discard(view);view=mixer=clips=action=tier=gait=null;under=[];covered=false;changed(false)
   }
   async function refresh(){
     const next=selected

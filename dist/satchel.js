@@ -101,29 +101,39 @@ const stats=g=>Object.entries(G.gearStats(g)).filter(([,n])=>n).map(([k,n])=>sta
 export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
-  let tab='gear',chosen,filter='',confirm='',page='draw'
+  let tab='gear',chosen,filter='',confirm='',page='draw',looked
   let allRows
   const forgetRows=()=>{allRows=null}
   const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{menu.close();train(family,draft)},rules)
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'
+  // What wearing g would change, as [stat, difference]. The list and the detail panel share it.
+  function change(g){
+    const worn=equipment(s,g.slot),a=G.gearStats(g),b=worn?G.gearStats(worn):{}
+    return [...new Set([...Object.keys(a),...Object.keys(b)])].map(k=>[k,(a[k]||0)-(b[k]||0)]).filter(([,v])=>Math.abs(v)>1e-6)
+  }
+  // Both arrows mean a trade. Another weapon type is a different deck, so it isn't rated.
+  function hint(g){
+    const worn=equipment(s,g.slot)
+    if(worn&&worn.weaponType!==g.weaponType)return ''
+    const diff=change(g),up=diff.some(([,v])=>v>0),down=diff.some(([,v])=>v<0)
+    return (up?'<span class="good" role="img" aria-label="有属性提升">▲</span>':'')+(down?'<span class="bad" role="img" aria-label="有属性下降">▼</span>':'')
+  }
   function gear(rows){
+    looked=true
     const slots=Object.entries(G.SLOT_NAMES).map(([key,name])=>{
       const g=equipment(s,key)
       return action('slot '+key,gem(key,g)+'<span>'+name+'<b>'+(g?title(g):'未穿戴')+'</b></span>',filter===key?'picked':'')
     }).join('')
     const inventory=rows||s.items.filter(g=>!filter||g.slot===filter)
-    const list=rows?'':inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':'Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
+    const list=rows?'':inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':(g.fresh?'<em>新</em>':'')+hint(g)+' Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
     return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+'</div><div class="gearList scroll">'+(inventory.length?list:'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
   }
   function gearDetails(){
     const g=s.items.find(g=>g.uid===chosen)
     let info='<p>这里还没有装备。</p>'
     if(g){
-      const eq=equipment(s,g.slot),on=eq===g,fields=G.gearStats(g),old=eq?G.gearStats(eq):{}
-      const diff=[...new Set([...Object.keys(fields),...Object.keys(old)])].map(k=>{
-        const v=(fields[k]||0)-(old[k]||0)
-        return v?'<span class="'+(v>0?'good':'bad')+'">'+stat(k,v)+'</span>':''
-      }).join('')
+      const eq=equipment(s,g.slot),on=eq===g
+      const diff=change(g).map(([k,v])=>'<span class="'+(v>0?'good':'bad')+'">'+stat(k,v)+'</span>').join('')
       const m=G.equipmentMasteryInfo(s,g)
       const cost=30*(g.tier+1)*(g.upgrade+1)+' G · '+(1+Math.floor(g.upgrade/2))+' 魂晶'
       const gift={common:1,uncommon:2,rare:3,epic:5}[g.quality]
@@ -242,7 +252,7 @@ export function createSatchel(trip,refresh,train){
     return '<div class="scroll locker">'+items+'<p>'+html(resources.join(' · '))+'</p><h3>额外牌组 '+s.extraDeck.length+' / 10</h3>'+(bosses||'<p>击败领主后，可在这里编入获得的契约。</p>')+'<div class="strip">'+skills+'</div>'+exchange+bonus.join('')+'</div>'
   }
   function journal(){
-    const history=s.logs.slice(-32).reverse().map(v=>'<li>'+html(v.text||v)+'</li>').join('')
+    const history=s.logs.slice(0,32).map(v=>'<li>'+html(v.text||v)+'</li>').join('')
     const all=Object.values(catalog.monsters).filter(d=>d.bossRules)
     const entries=regions.filter(z=>all.some(d=>d.zone===z.id)).map(zone=>{
       const group=all.filter(d=>d.zone===zone.id),seen=group.filter(d=>s.bestiary[d.id]?.seen||s.bestiary[d.id]?.kills)
@@ -340,12 +350,26 @@ export function createSatchel(trip,refresh,train){
       }
     }
     render(msg)
+    if(type==='tab')showFresh()
   }
+  const fresh=()=>s.items.findLast(g=>g.fresh&&s.equipment[g.slot]!==g.uid)
+  // Gear is listed in the order found, so new finds are at the end.
+  function showFresh(){
+    if(tab!=='gear'||s.battle||chosen!==fresh()?.uid)return
+    const list=menu.querySelector('.gearList')
+    if(list)list.scrollTop=list.scrollHeight
+  }
+  menu.addEventListener('close',()=>{
+    // A defeat restores the checkpoint; seen gear must not come back as new.
+    if(looked)for(const g of [...s.items,...s.checkpoint?.items||[]])delete g.fresh
+    looked=false
+  })
   return function open(name='gear'){
     if(menu.open)return
     tab=name;page=name;filter='';confirm=''
-    chosen=s.equipment.weapon||s.items[0]?.uid
+    chosen=fresh()?.uid||s.equipment.weapon||s.items[0]?.uid
     menu.replaceChildren();render()
     menu.showModal()
+    showFresh()
   }
 }

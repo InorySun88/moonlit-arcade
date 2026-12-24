@@ -139,6 +139,25 @@ async function decodeAhead(map){
     }
   }catch{} // The <img> still works; it only decodes later.
 }
+// Every caster normally shares one shadow depth material. Moving from a skinned coat to a morphed face
+// to a rigid clasp then makes three.js derive its program again: parameters, key array and joined string,
+// for each such change in every frame. Give each kind of mesh its own, otherwise identical, material.
+const shadowDepths=new Map()
+Object.defineProperty(T.Mesh.prototype,'customDepthMaterial',{
+  configurable:true,
+  get(){
+    const mat=this.material
+    // three.js clones the shared material per cutout, displaced or clipped source; leave those to it.
+    if(this.isBatchedMesh||Array.isArray(mat)||mat.alphaTest>0||mat.displacementMap||mat.clippingPlanes)return
+    const {position,normal,color}=this.geometry.morphAttributes
+    const kind=(position||normal||color||'').length*128+(position?64:0)+(normal?32:0)+(color?16:0)+
+      (this.isSkinnedMesh?8:0)+(this.isInstancedMesh?4+(this.instanceColor?2:0)+(this.morphTexture?1:0):0)
+    let depth=shadowDepths.get(kind)
+    if(!depth)shadowDepths.set(kind,depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}))
+    return depth
+  },
+  set(value){Object.defineProperty(this,'customDepthMaterial',{value,writable:true,configurable:true,enumerable:true})}
+})
 export async function loadTextures(files){
   const loader=new T.TextureLoader()
   const entries=await Promise.all(files.map(async file=>{

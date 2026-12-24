@@ -112,12 +112,40 @@ export function join(group){
   g.setIndex(new Index(indices.buffer,1))
   return g
 }
+// The first frame of every district samples these eight sheets. Uploading an
+// <img> decodes it on the main thread, so hand WebGL finished pixels instead.
+const firstFrame=new Set(['night','vesper','wall','slate','carving','glass','banner','velvet'])
+// Same cut-off as GLTFLoader: older engines ignore or misread the bitmap options.
+function bitmapDecode(agent=navigator.userAgent){
+  if(typeof createImageBitmap==='undefined')return false
+  const firefox=agent.match(/Firefox\/(\d+)/)
+  if(firefox)return +firefox[1]>=98
+  return /chrome|android/i.test(agent)||!/safari/i.test(agent)||+agent.match(/Version\/(\d+)/)?.[1]>=17
+}
+async function decodeAhead(map){
+  const image=map.image
+  try{
+    // The loader has just cached this file. Never download it a second time.
+    const file=await fetch(image.src,{mode:'same-origin',cache:'only-if-cached'})
+    if(!file.ok)return
+    // Match TextureLoader's upload state: flipped rows, straight alpha, raw colour.
+    const bitmap=await createImageBitmap(await file.blob(),{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'})
+    map.image=bitmap
+    // Pixels live on the GPU now. Keep the compact <img> for any later upload.
+    map.onUpdate=()=>{
+      map.onUpdate=null
+      map.image=image
+      bitmap.close()
+    }
+  }catch{} // The <img> still works; it only decodes later.
+}
 export async function loadTextures(files){
   const loader=new T.TextureLoader()
   const entries=await Promise.all(files.map(async file=>{
     const map=await loader.loadAsync('./textures/'+file+'.webp')
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4
+    if(firstFrame.has(file)&&bitmapDecode())await decodeAhead(map)
     return [file.split('-').pop(),map]
   }))
   return Object.fromEntries(entries)

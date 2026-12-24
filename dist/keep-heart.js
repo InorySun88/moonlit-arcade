@@ -136,6 +136,7 @@ function hall({put,box,kit,m,layout,cube,ring,lanterns,flame}){
 function weights({layout,m,kit,box,put,ring,drum,cube},actor,link){
   const {x,h,z}=layout.zones.get(28).center
   const control=layout.keep.devices.find(g=>g.id===28)
+  const pattern=new Map()
   for(const s of sides){
     const u=x+s*11.4,v=z-11.4
     for(const k of sides){
@@ -147,7 +148,7 @@ function weights({layout,m,kit,box,put,ring,drum,cube},actor,link){
     put(ring,m.bronze,u,h+19,v+1,3.34,3.34,9,gold,0,0,0,106)
     put(kit.sun,m.bronze,u,h+19,v+1.25,3.12,3.12,.48,brass,0,0,0,106)
     const p=actor('卸甲配重',u,h,v,0,control,127,2,
-      (mat,t)=>mat.makeTranslation(0,5.13+s*2.24*(1-2*fade(t,0,1)),0))
+      (mat,t)=>mat.makeTranslation(0,5.13+s*2.24*(1-2*fade(t,0,1)),0),pattern)
     for(let j=0;j<6;j++){
       p(drum,m.edge,0,j+.5,0,3.19,.91,3.19,basalt)
       p(drum,m.bronze,0,j+.93,0,3.31,.12,3.31,gold)
@@ -165,10 +166,25 @@ export function buildHeart(parts){
   const link=new T.TorusGeometry(1,.19,5,10)
   hall(parts)
   well(parts,link)
-  cage(parts,actor,link)
-  weights(parts,actor,link)
-  tideWheel(parts,actor)
-  doorLion(parts,actor)
+  // A Three primitive's clone builds default geometry before replacing its
+  // buffers. Moving pieces only read the finished mesh, so prepare each of
+  // this hall's primitive shapes once without changing static draw batches.
+  const templates=new Map()
+  function rigid(...args){
+    const add=actor(...args)
+    return (shape,...pose)=>{
+      if(shape.constructor!==T.BufferGeometry){
+        if(!templates.has(shape))templates.set(shape,new T.BufferGeometry().copy(shape))
+        shape=templates.get(shape)
+      }
+      add(shape,...pose)
+    }
+  }
+  cage(parts,rigid,link)
+  weights(parts,rigid,link)
+  tideWheel(parts,rigid)
+  doorLion(parts,rigid)
+  templates.clear() // No staging buffers travel with the mounted actors.
   const move=finish()
   return (dt,pos)=>move(dt,pos,parts.stage.value)
 }

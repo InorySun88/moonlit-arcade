@@ -1,3 +1,4 @@
+import * as great from './greatsword-book.js'
 import {faces,common as bookRule} from './katana-book-data.js'
 import {commonRule,schoolRule} from './katana-spirit.js'
 import {rules as artRules} from './weapon-arts.js'
@@ -84,9 +85,10 @@ export const moves={
     hit(23,225,{all:true,book:'blaze'}),end('fixed',0,225,{book:'crown'})
   ],
   mirror:[
-    hit(0,115,{use:25,hits:2,split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true,perExtraMirror:300}),
-    {heat:25,copy:true,call:true},aid(25,0,{retain:true,call:true}),hit(20,140,{reflect:true,call:true}),
-    aid(20,0,{phantom:true}),end('limit',0,100,{all:true,thousand:true,call:true})
+    hit(0,115,{use:25,hits:2,mirror:'split'}),aid(20,0,{mirror:'pass'}),
+    end('shatter',0,300,{use:50,all:true,shatter:true,mirror:'shatter'}),
+    {heat:25,mirror:'copy'},aid(25,0,{mirror:'keep'}),hit(20,140,{mirror:'reflect'}),
+    aid(20,0,{mirror:'dodge'}),end('fixed',0,100,{all:true,thousand:true,mirror:'thousand'})
   ],
   twilight:[
     hit(25,100,{dawn:true}),{heat:10,offering:true},hit(25,100,{lift:true,eclipse:true}),
@@ -108,16 +110,16 @@ export const moves={
     hit(0,60,{use:10,drop:true})
   ],
   oath:[
-    hit(16,92,{shield:35}),heavy(25,23,140,{spend:50}),hit(15,82,{shield:60}),
-    aid(20,130,{draw:1}),hit(19,110,{when:'guard',plus:73}),riposte(210,25,'shield',{shield:80}),
-    hit(17,102,{spend:35}),heavy(42,24,161,{all:true,when:'guard',plus:75}),
-    end('fixed',70,460,{spend:100})
+    hit(16,92,{sword:'rise'}),heavy(25,23,140,{sword:'ridge'}),hit(15,82,{sword:'heart'}),
+    aid(20,0,{sword:'sanctuary'}),hit(19,110,{hits:3,sword:'sentry'}),riposte(210,0,'shield',{shield:80,sword:'bastion'}),
+    hit(17,50,{sword:'crest'}),heavy(42,24,161,{all:true,lift:true,sword:'stair'}),
+    end('fixed',70,200,{sword:'king'})
   ],
   zenith:[
-    hit(16,87,{lift:2}),hit(18,58,{hits:2,lift:1,launchHit:1,when:'air',plus:28}),
-    aid(15,28,{focus:32,draw:1}),aid(20,123,{lift:2}),hit(14,76,{draw:1,when:'air',plus:47}),
-    hit(18,110,{when:'air',plus:63}),heavy(28,22,177,{lift:3,when:'air',plus:52}),
-    heavy(45,23,61,{hits:3,all:true,when:'air',plus:22}),end('limit',68,520,{when:'air',plus:240,slam:true})
+    hit(16,87,{lift:true,sword:'morning'}),hit(18,58,{hits:2,lift:true,airPlus:28,sword:'twin'}),
+    aid(15,0,{draw:1,sword:'sand'}),hit(0,80,{use:20,lift:true,sword:'cloud'}),hit(14,76,{draw:1,lift:true,airPlus:47,sword:'star'}),
+    hit(18,110,{airOnly:true,slam:true,sword:'seam'}),heavy(28,22,177,{airOnly:true,slam:true,sword:'ray'}),
+    heavy(45,23,61,{hits:3,all:true,airPlus:22,sword:'rain'}),end('limit',68,520,{lift:true,airPlus:240,sword:'dawn'})
   ],
   lastlight:[
     hit(35,95,{when:'cold',plus:28}),hit(18,105,{when:'over',plus:118}),
@@ -276,17 +278,17 @@ function lotusRule(m){
   if(m.seedHeat)return common+strike+'升温时，全场每枚「红莲种子」使此击对每名敌人追加'+m.seedPower+'%攻击力，并额外升温'+m.seedHeat+'%，保留种子。排热时，消耗全场全部种子，每枚使本回合热量上限提高'+m.seedCap+'个百分点。'
   return common+'每次'+strike+'升温后若未过热，给全体敌人各1枚「红莲种子」（每人最多'+seedLimit+'枚），再发动1次。过热即停止。排热时，攻击后将各敌人的全部种子等量转为「红莲」。本回合每次红莲系命中时触发引燃，每层追加'+m.ignition+'%攻击力的伤害。'
 }
-function mirrorRule(m){
-  if(m.split)return '使场上的1个「术镜」分裂出1具术镜，并对目标攻击115%×2。'
-  if(m.pass)return '献祭1具「术镜」，随机切换至另一种武器。'
-  if(m.phantom)return '获得1次完全闪避。以此效果成功闪避敌方攻击后，召唤1具「术镜」。'
-  const common=m.call?'持太刀且场上没有术镜时，结出1具术镜。':''
-  if(m.shatter)return common+'引爆场上所有「术镜」；没有术镜则不造成伤害。每引爆1具术镜，对全体敌人造成1次相当于本体攻击力'+m.power+'%的伤害。出牌前有1／2／3具分身时，每次伤害分别为'+[0,1,2].map(n=>m.power+n*m.perExtraMirror).join('／')+'%。'
-  if(m.copy)return common+'将手牌中的另1张卡送入墓地，此效果变为那张卡的效果。'
-  if(m.retain)return common+'换牌或换武时，此卡保留在手牌中。发动时，选择手牌中的另1张卡。只要该卡仍在手牌中，其卡名视为「留影」，并获得上述手牌维持效果。'
-  if(m.reflect)return common+'对目标斩击140%，在敌方场上生成其「倒影」，持续至玩家完成接下来的10次出手。「倒影」不能攻击或复现，受到的伤害为通常的300%。「倒影」被战斗破坏或消失时，将其累计所受伤害的15%返还给原身。'
-  return common+'每轮对全体敌人造成1次伤害，首轮为本体攻击力的'+m.power+'%，之后每轮为25%。所有「术镜」同步复现本体的每一击。'
+const mirrorText={
+  split:'单体115%×2。先召唤1个分身，一起攻击。',
+  pass:'消耗1个分身，从牌堆选1张镜华牌加入手牌。',
+  shatter:'引爆所有分身，每个对全体造成300%伤害。',
+  copy:'把另一张手牌送墓，再可从墓地取回1张镜华牌，照影除外。',
+  keep:'选另一张手牌，留影回手。本回合下次打出留影时，使用所选牌的效果，仍排热25%。',
+  reflect:'单体140%。从墓地取回1张叠影，再可从牌堆拿最多2张叠影。',
+  dodge:'从墓地选最多3张镜华牌洗回牌堆，每洗回1张召唤1个分身。',
+  thousand:'攻击全体1轮，每有1个分身多1轮。首轮100%，之后每轮80%；分身同步出击。'
 }
+function mirrorRule(m){return mirrorText[m.mirror]||''}
 function sunRule(m){
   const rule='升温'+m.heat+'%，获得'+m.heat+'点日影。充能后若有日炎，本牌攻击段数翻倍。'
   if(m.offering)return rule+'将手中另一张日影或月影牌送墓，额外获得25点日影。'
@@ -329,14 +331,11 @@ function swarmRule(m){
   if(m.burial)return rule+atk+'目标生命不高于30%时该击伤害翻倍，击杀回手。'
   return rule+atk
 }
-export const swordRule='每段命中时，每满10%热量忽略目标1%实际防御（最低减至零）。'
-export const swordRules={
-  oath:'本招实际扣除的敌方生命合计的5%返还为自身护盾（四舍五入）；防反同样生效。',
-  zenith:'每个挑空段令该目标易伤+10%，可再次上挑，持续至本回合结束。普通空中追击不叠层。',
-  lastlight:'过热仍可打出真蓄牌，蓄热极限为本回合名义上限的两倍；满蓄后仍可排热，不能继续升温。'
-}
+export const swordRule=great.common,swordRules=great.schools
 export function ruleText(m){
+  if(m.sword)return '① '+swordRule+'\n② '+swordRules[m.school]+'\n③ '+great.faces[m.sword]+(['twin','seam','ray','dawn'].includes(m.sword)?' 击落额外造成最大生命5%的伤害，对首领为1%。':'')
   if(m.book)return '① '+bookRule+'\n② '+schoolRule[m.school]+'\n③ '+faces[m.book][1]
+  if(m.mirror)return '① '+bookRule+'\n② '+schoolRule.mirror+'\n③ '+mirrorRule(m)
   if(schoolRule[m.school])return '① '+commonRule+'\n② '+schoolRule[m.school]+'\n③ '+({oboro:oboroRule,lotus:lotusRule,mirror:mirrorRule})[m.school](m)
   if(m.school==='twilight')return sunRule(m)
   if(m.school==='sleight')return moonRule(m)
@@ -388,9 +387,14 @@ for(const [k,school] of Object.entries(disciplines)){
   const list=moves[k]
   if(!list.length||list.length!==school.cards.length)throw Error('招式数量不符 '+k)
   school.family||='katana'
+  if(swordRules[k]){school.rule=swordRules[k];school.name=k==='oath'?'狮誓流':k==='zenith'?'天坠流':'真蓄流'}
+  if(k==='oath')Object.assign(school,{example:'341',turns:[['arts_oath_4','arts_oath_5','tech_greatsword']],tip:'圣所加盾，守门誓惩戒目标，最后用断峰把剩余护盾打成伤害。'})
+  if(k==='zenith')Object.assign(school,{tag:'挑空与击落',example:'041',turns:[['arts_zenith_1','arts_zenith_5','arts_zenith_2']],tip:'晨星挑空，星种追击并抽牌，双陨收尾击落。'})
+  if(k==='lastlight')school.tip='先用大剑蓄热；过热时打出真蓄牌，清空热量并让本回合的热量上限提高。'
   for(const [i,id] of school.cards.entries()){
     const d=cards[id],m=list[i]
-    if(k==='lotus'){
+    if(great.names[k])d.name=great.names[k][i]
+    else if(k==='lotus'){
       for(const field of ['marks','draw','baseShield','perMark','markLimit','spreadAt','needTotal','needMarks','spread'])delete d[field]
     }else if(k==='twilight'){
       d.name=sunNames[i]

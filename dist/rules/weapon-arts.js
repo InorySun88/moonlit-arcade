@@ -40,7 +40,7 @@ export function strikes(s,d,p,ctx,main){
     // An earlier strike may have aimed elsewhere. Come back to the card's own target while it stands.
     else if(b.enemies[saved].hp>0)G.selectEnemy(s,saved)
     else if(!(b.enemies[b.enemyIndex].hp>0))G.selectEnemy(s,b.enemies.findIndex(e=>e.hp>0))
-    const child={...ctx,card:x.card||d,damage:0,lift:false,slam:false,follow:true,forceCrit:ctx.forceCrit||x.crit}
+    const child={...ctx,card:x.card||d,damage:0,lift:false,slam:false,follow:true,forceCrit:x.crit??ctx.forceCrit}
     if(x.card)b.events.push({type:'card-start',turn:b.turn,id:x.card.id,instanceId:d.id,name:x.name,text:x.name,pursuit:true,scale:b.scale,heat:b.heat,
       targetSide:'enemy',targetMode:x.all?'all':'single',targets:b.enemies.filter((e,i)=>e.hp>0&&(x.all||i===b.enemyIndex)).map(e=>e.instanceId),cost:0})
     // A volley that chases turns to the next living enemy instead of beating a corpse.

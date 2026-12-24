@@ -57,4 +57,10 @@ export default function({battle,cast,give,quote,cards}){
   const end=cast(deep,'arts_coil_9',{heat:76}),{base,hits,power}=end.p
   assert(hits>1);assert(Math.abs(end.p.art.strikes.at(-1).power-1.1*Math.max(284,base*(1+(hits-1)/4))*power/base)<1e-6)
   assert.equal(z.lastBase,base*(1+(hits-1)/4))
+  // The lashes follow a main blow that is dodged, and the harvest still reaches the other enemy.
+  const wide=battle('whip'),o=wide.battle,[C,D]=o.enemies
+  cast(wide,'arts_briar_6',{heat:0});o.cadence=[];o.lash=null;o.cracks=1;dodge(C,1)
+  const before=thorns(C),out=cast(wide,'arts_briar_7',{heat:0}),evades=out.events.filter(e=>e.type==='evade'&&e.follow)
+  assert(before&&!out.main.length);assert.deepEqual(out.follow.map(h=>h.target),[D.instanceId]);assert.equal(evades.length,2)
+  assert.deepEqual([thorns(C),thorns(D)],[before,0],'only what was cut is spent')
 }

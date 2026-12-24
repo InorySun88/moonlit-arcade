@@ -42,25 +42,33 @@ export function buildWheel({scene,layout,stage,kit,m,cube,plane,drum,put}){
     for(const r of [8.6,24.2,28.7])band.push(hoop(r,.71,4*s))
     for(const r of [6,9,23.7,24.8,28.9])gilt.push(hoop(r,.18,4.72*s))
     lights.push(hoop(26.5,.139,4.24*s),hoop(4.28,.22,7.54*s))
-    for(let j=0;j<16;j++){
-      const angle=j*tau/16
-      const radial=(g,x,y,z,w,h,d,lean=0)=>g.clone().scale(w,h,d)
-        .rotateZ(lean).translate(x,y,z*s).rotateZ(angle)
-      wood.push(radial(cube,0,15,3.91,1.27,26,1.27))
-      band.push(radial(cube,0,26.43,4.13,10.39,4.42,.54))
-      gilt.push(radial(cube,0,15,4.57,.264,24,.23),
-        radial(kit.star,0,26.38,4.72,1.68,3.22,5),
-        radial(kit.archivolt,0,14,4.02,3.25,9.83,.85))
-      lights.push(radial(pane,0,26.34,4.98,.72,1.53,.5))
-      for(const sign of sides){
-        band.push(radial(cube,sign*1.92,14,3.88,.52,19.3,.92,-sign*.208))
-        gilt.push(radial(pane,sign*3.8,25.21,4.46,.31,.31,.33),
-          radial(pane,sign*3.8,27.6,4.46,.31,.31,.33))
-      }
-      if(s<0)continue
+    // Keep a side's spokes in their local frame. Only the final turn differs
+    // between buckets; merge once per material before making the 16 turns.
+    const spokeWood=[],spokeBand=[],spokeGilt=[],spokeLights=[]
+    const radial=(g,x,y,z,w,h,d,lean=0)=>g.clone().scale(w,h,d)
+      .rotateZ(lean).translate(x,y,z*s)
+    spokeWood.push(radial(cube,0,15,3.91,1.27,26,1.27))
+    spokeBand.push(radial(cube,0,26.43,4.13,10.39,4.42,.54))
+    spokeGilt.push(radial(cube,0,15,4.57,.264,24,.23),
+      radial(kit.star,0,26.38,4.72,1.68,3.22,5),
+      radial(kit.archivolt,0,14,4.02,3.25,9.83,.85))
+    spokeLights.push(radial(pane,0,26.34,4.98,.72,1.53,.5))
+    for(const sign of sides){
+      spokeBand.push(radial(cube,sign*1.92,14,3.88,.52,19.3,.92,-sign*.208))
+      spokeGilt.push(radial(pane,sign*3.8,25.21,4.46,.31,.31,.33),
+        radial(pane,sign*3.8,27.6,4.46,.31,.31,.33))
+    }
+    if(s>0){
       for(let k=0;k<5;k++)
-        wood.push(radial(cube,-1.32+k*.683,30.26-k*1.24,0,.54,1.37,7.9,.506))
-      band.push(radial(cube,-1.68,30.84,0,.89,.57,8.42,.506))
+        spokeWood.push(radial(cube,-1.32+k*.683,30.26-k*1.24,0,.54,1.37,7.9,.506))
+      spokeBand.push(radial(cube,-1.68,30.84,0,.89,.57,8.42,.506))
+    }
+    for(const [pieces,out] of [[spokeWood,wood],[spokeBand,band],[spokeGilt,gilt],[spokeLights,lights]]){
+      const spoke=join(pieces)
+      for(let j=0;j<16;j++){
+        const turned=j===15?spoke:new T.BufferGeometry().copy(spoke)
+        out.push(turned.rotateZ(j*tau/16))
+      }
     }
   }
   const rotor=[[wood,m.plain,oak],[band,metal,bronze],[gilt,metal,gold],[lights,m.glow,mint]]

@@ -45,17 +45,18 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 :is([data-shot=rescue],[data-shot=carry]) :is(.yinling,.fujino),:is([data-shot=lesson],[data-shot=choices]) .yinling{opacity:0}
 [data-speaker=fujino] .yinling,[data-speaker=yinling] .fujino{filter:brightness(.71) saturate(.75);scale:.98}
 /* Turn toward the voice behind the gate. Do not reveal its identity.
-   Akari's inset uses the approved front art; it is not Fujino's portrait. */
+   Akari takes Fujino's place only for her own line. */
 .storyArt .gateGuest{display:none}
 [data-shot=gate][data-speaker=unknown] :is(.yinling,.fujino),
 [data-shot=gate][data-speaker=akari] .fujino{opacity:0}
 [data-shot=gate][data-speaker=unknown] .chapel{filter:brightness(.92);scale:1.06}
 [data-shot=gate][data-speaker=akari] .yinling{filter:brightness(.71) saturate(.75)}
 [data-shot=gate][data-speaker=akari] .gateGuest{
-  display:block;left:53%;top:5dvh;width:min(37vw,57dvh);height:71dvh;
-  object-fit:cover;object-position:center top;border:1px solid #dab78274;
-  mask-image:linear-gradient(#000 74%,transparent)
+  display:block;left:53%;top:14dvh;width:min(38vw,65dvh);aspect-ratio:1
 }
+/* Expression busts end at the shoulders: seat that edge behind the caption. */
+.storyArt .fujino[data-pose^=fujino-]{height:min(65dvh,38vw);top:14dvh}
+.storyArt :is(.fujino[data-pose^=fujino-],.gateGuest,.postSpeaker){mask-image:linear-gradient(#000 84%,transparent)}
 [data-shot=gate][data-gate-sigh] .yinling{transform:translateY(.7dvh) rotate(-2deg)}
 @media(prefers-reduced-motion:no-preference){
   [data-shot=gate][data-gate-sigh] .yinling{animation:gate-sigh .88s ease-in-out both}
@@ -67,10 +68,11 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 [data-shot=post] .storyArt>:not(.postSpeaker){display:none}
 [data-shot=post] .storyArt::after{display:none}
 [data-shot=post] .storyArt .postSpeaker{
-  display:block;left:max(1.5vw,env(safe-area-inset-left));top:17dvh;
-  width:min(25vw,48dvh);height:69dvh;object-fit:contain;object-position:center bottom;
+  display:block;left:max(1.5vw,env(safe-area-inset-left));bottom:23dvh;
+  width:min(34vw,62dvh);aspect-ratio:1;object-fit:cover;object-position:center top;
   filter:drop-shadow(0 .3dvh 1dvh #080a12b0)
 }
+.storyArt .postSpeaker[data-loading]{visibility:hidden}
 body:has(#awakening[open]:is([data-shot=votive],[data-shot=post])) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,footer){visibility:hidden}
 :is([data-shot=votive],[data-shot=post]) .storyBox::before{background:linear-gradient(transparent,#080c1bf0 25%,#070d1b 85%)}
 [data-shot=join] .storyArt .fujino{animation:companion-join 1.35s ease-in-out both}

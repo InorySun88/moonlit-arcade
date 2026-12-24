@@ -9,25 +9,34 @@ const amber=new T.Color(5.9,2.23,.51),ice=new T.Color(.54,1.28,2.28),ruby=new T.
 // Same result, bit for bit, as geometry.scale().applyQuaternion().translate(),
 // in one pass over the plain Float32 buffers. Each of those calls stores its
 // result in 32 bits and renormalizes the normals, hence the rounding between steps.
+// Terms that multiply or add zero are kept: they decide between 0 and -0.
 const turn=new T.Matrix4(),shrink=new T.Matrix4(),quat=new T.Quaternion(),euler=new T.Euler()
 const shrinkN=new T.Matrix3(),turnN=new T.Matrix3(),f32=Math.fround
 export function bake(g,x,y,z,w,h,d,rx,ry,rz){
-  const r=turn.makeRotationFromQuaternion(quat.setFromEuler(euler.set(rx,ry,rz,'YXZ'))).elements
+  quat.setFromEuler(euler.set(rx,ry,rz,'YXZ'))
+  // No fitting has tangents. Leave any future one to the original chain.
+  if(g.attributes.tangent)return g.scale(w,h,d).applyQuaternion(quat).translate(x,y,z)
+  const r=turn.makeRotationFromQuaternion(quat).elements
   const s=shrinkN.getNormalMatrix(shrink.makeScale(w,h,d)).elements,t=turnN.getNormalMatrix(turn).elements
   const p=g.attributes.position.array,n=g.attributes.normal.array
   for(let i=0;i<p.length;i+=3){
-    let a=f32(p[i]*w),b=f32(p[i+1]*h),c=f32(p[i+2]*d)
-    p[i]=f32(r[0]*a+r[4]*b+r[8]*c)+x
-    p[i+1]=f32(r[1]*a+r[5]*b+r[9]*c)+y
-    p[i+2]=f32(r[2]*a+r[6]*b+r[10]*c)+z
-    const e=n[i],m=n[i+1],o=n[i+2]
-    // The zeros of this diagonal matrix still decide between 0 and -0.
+    let e=p[i],m=p[i+1],o=p[i+2]
+    let a=f32(w*e+0*m+0*o+0),b=f32(0*e+h*m+0*o+0),c=f32(0*e+0*m+d*o+0)
+    e=f32(r[0]*a+r[4]*b+r[8]*c+0)
+    m=f32(r[1]*a+r[5]*b+r[9]*c+0)
+    o=f32(r[2]*a+r[6]*b+r[10]*c+0)
+    p[i]=e+0*m+0*o+x
+    p[i+1]=0*e+m+0*o+y
+    p[i+2]=0*e+0*m+o+z
+    e=n[i];m=n[i+1];o=n[i+2]
     a=s[0]*e+s[3]*m+s[6]*o;b=s[1]*e+s[4]*m+s[7]*o;c=s[2]*e+s[5]*m+s[8]*o
     let l=1/(Math.sqrt(a*a+b*b+c*c)||1)
     a=f32(a*l);b=f32(b*l);c=f32(c*l)
-    const u=t[0]*a+t[3]*b+t[6]*c,v=t[1]*a+t[4]*b+t[7]*c,q=t[2]*a+t[5]*b+t[8]*c
-    l=1/(Math.sqrt(u*u+v*v+q*q)||1)
-    a=f32(u*l);b=f32(v*l);c=f32(q*l)
+    e=t[0]*a+t[3]*b+t[6]*c;m=t[1]*a+t[4]*b+t[7]*c;o=t[2]*a+t[5]*b+t[8]*c
+    l=1/(Math.sqrt(e*e+m*m+o*o)||1)
+    e=f32(e*l);m=f32(m*l);o=f32(o*l)
+    // Moving a shape still sends its normals through an identity matrix.
+    a=e+0*m+0*o;b=0*e+m+0*o;c=0*e+0*m+o
     l=1/(Math.sqrt(a*a+b*b+c*c)||1)
     n[i]=a*l
     n[i+1]=b*l
@@ -35,6 +44,7 @@ export function bake(g,x,y,z,w,h,d,rx,ry,rz){
   }
   // Any bounds copied from the source describe the shape before it moved.
   g.boundingBox=g.boundingSphere=null
+  return g
 }
 
 // Bake the joinery once per design. Rivets and carved edges share the instanced

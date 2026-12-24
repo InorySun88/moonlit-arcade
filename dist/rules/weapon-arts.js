@@ -2,7 +2,8 @@
 // A physical card of the wielded weapon owns its rules. Copies, borrowed cards,
 // incarnations and summons keep only their printed technique ③.
 import {hammer} from './arts/hammer.js'
-export const books={hammer}
+import {spear} from './arts/spear.js'
+export const books={hammer,spear}
 const live=b=>books[b?.arm]&&!b.summon&&!b.morph
 export const native=(b,d)=>!!(live(b)&&d?.family===b.arm&&d.move&&!d.aspect&&!d.move.counter)
 // A new round spends what the last one built; changing weapons drops everything.

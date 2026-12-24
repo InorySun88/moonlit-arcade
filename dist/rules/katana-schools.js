@@ -162,7 +162,7 @@ export const moves={
     hit(14,80,{flag:'blue'}),hit(15,82,{flag:'gold'}),hit(17,107,{when:'flag',plus:57}),
     aid(15,84,{flag:'blue'}),aid(10,48,{flag:'gold',seek:'switch'}),curse(25,45,{focus:13}),
     hit(18,79,{all:true,when:'flag',plus:55}),heavy(40,24,165,{all:true,flag:'gold'}),
-    end('fixed',68,496,{when:'flag',plus:188,shield:110})
+    end('fixed',68,620,{when:'flag',plus:260,shield:110})
   ],
   stars:[
     hit(13,78,{star:2}),heavy(24,20,142,{when:'star',plus:115}),

@@ -7,7 +7,9 @@ const urls={field:new URL('./art/yinling/Yinling-Field.glb',import.meta.url),
   near:new URL('./art/yinling/Yinling.glb',import.meta.url)}
 export async function readYinling(detail='field'){
   const {GLTFLoader}=await import('./vendor/GLTFLoader.js')
-  return new GLTFLoader().loadAsync(urls[detail].href)
+  // The roster keeps the field asset. Keep its rig and clips, not the parser and its source buffers.
+  const {scene,animations}=await new GLTFLoader().loadAsync(urls[detail].href)
+  return {scene,animations}
 }
 const nameOf=o=>o.userData.name||o.name
 const {clamp,lerp}=T.MathUtils, smooth=T.MathUtils.smoothstep

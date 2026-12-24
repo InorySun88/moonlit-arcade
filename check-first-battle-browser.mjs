@@ -9,7 +9,8 @@ import {fileURLToPath} from 'node:url'
 import fs from 'node:fs'
 import {createRequire} from 'node:module'
 import {saveSlot} from './dist/save-slots.js'
-import {altarTitle,altarScript,altarVoices,altarPages,prayerPage} from './dist/altar-story.js'
+import {altarTitle,altarScript,altarVoices,altarPages,prayerPage,statueCue} from './dist/altar-story.js'
+import {storyPortrait} from './dist/story-portraits.js'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const touch=process.argv.includes('--touch'),resume=process.argv.includes('--resume'),fromTurn2=process.argv.includes('--from-turn-2')
 const chapterOnly=process.argv.includes('--chapter-only')
@@ -214,10 +215,33 @@ try{
     assert(saved===i||saved===0&&i===1||saved===3&&i===4,'save must keep its original script ID')
     const box=await p.locator('#awakening .advance').boundingBox(),viewport=p.viewportSize()
     assert(box.y>=0&&box.y+box.height<=viewport.height+1)
+    if(i>statueCue&&i<=prayerPage){
+      const frame=p.locator('#awakening')
+      assert.equal(await frame.getAttribute('data-shot'),'votive')
+      if(who==='fujino')await frame.locator('.storyArt .fujino').evaluate(img=>img.decode())
+      const visible=await frame.locator('.storyArt img').evaluateAll(imgs=>imgs
+        .filter(img=>img.checkVisibility({opacityProperty:true,visibilityProperty:true}))
+        .map(img=>{const r=img.getBoundingClientRect();return {name:img.className,file:img.currentSrc.split('/').pop(),
+          decoded:img.naturalWidth>0,left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}}))
+      if(who==='prayer')assert.deepEqual(visible,[],'system hint has no portrait or painted backdrop')
+      else{
+        assert.equal(who,'fujino');assert.deepEqual(visible.map(v=>v.name),['fujino'])
+        const [face]=visible;assert(face.decoded);assert.equal(face.file,storyPortrait(who,zh)+'.webp')
+        const [header,caption]=await Promise.all([frame.locator('.sceneTop').boundingBox(),frame.locator('.storyBox').boundingBox()])
+        assert(face.width>viewport.width*.12&&face.height>viewport.height*.18,'readable speaking portrait')
+        assert(face.left>viewport.width*.57&&face.right<=viewport.width+1,'keep the live statue clear')
+        assert(face.top>=header.y+header.height-1&&face.bottom<=caption.y+1,'keep the title and line clear')
+      }
+    }
   }
   for(const {step:i} of altarPages){
     if(i>prayerPage)break
     await checkPage(i)
+    if(resume&&i===statueCue+2){await reopen();await at('#awakening[open]');await checkPage(i)}
+    if(i===prayerPage){
+      await click('#awakening .prev');await checkPage(i-1)
+      await click('#awakening .advance');await checkPage(i)
+    }
     if(i===1)assert(await p.locator('#awakening .prev').isDisabled())
     if(i===2){assert.equal(await p.locator('#awakening').getAttribute('data-shot'),'pair');await capture('before-turn')}
     if(i===4){

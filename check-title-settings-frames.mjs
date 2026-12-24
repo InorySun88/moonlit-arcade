@@ -69,12 +69,19 @@ function windowOf(n,expectedCalls,expectedDraws,label){
   assert.deepEqual([calls-before[0],draws.length-before[1]],[expectedCalls,expectedDraws],label)
 }
 const idle=n=>baseline?n:0
-function settle(){windowOf(1,1,0,'at most the already-queued no-draw game callback')}
+function settle(){
+  const before=[calls,draws.length];step()
+  assert.ok(calls-before[0]<2&&draws.length===before[1],'at most the already-queued no-draw game callback')
+}
 function titlePrefs(){el('configBtn').onclick();flush();assert.ok(prefs.open)}
 function closePrefs(){el('resume').onclick();flush();assert.ok(!prefs.open)}
 function loneSettings(n=7){windowOf(n,idle(n),0,'sole title Settings')}
 function active(n=3,label='uncovered scene animates'){windowOf(n,n,n,label)}
-function paused(n=4,label='other modal retains its old callback policy'){windowOf(n,n,0,label)}
+function paused(n=4,label='a dialog over a still world asks for no frames'){
+  if(baseline)return windowOf(n,n,0,label)
+  settle();windowOf(n,0,0,label)
+}
+function ticking(n=4,label='the loop keeps running without a world draw'){windowOf(n,n,0,label)}
 function notedResume(close,baselineReads=0){
   const r=reads;close();flush()
   assert.equal(reads-r,baseline?baselineReads:1,'one scheduler clock reset')
@@ -104,8 +111,8 @@ if(!baseline){
 }
 loneSettings()
 el('musicSetting').onclick();flush();assert.ok(musicBox.open);paused();musicBox.close();flush();settle();loneSettings()
-// The rotation gate emits its own clock reset and can preserve the underlying Settings dialog.
-const r=reads;gate.showModal();gate.events.rotationchange();flush();assert.equal(reads-r,1);paused()
+// The rotation gate leaves a parked clock alone and can preserve the underlying Settings dialog.
+const r=reads;gate.showModal();gate.events.rotationchange();flush();assert.equal(reads-r,+baseline);paused()
 pre=draws.length;api.resize();assert.equal(draws.length,pre);gate.close();gate.events.rotationchange();flush();settle();loneSettings()
 document.hidden=true;el('document').events.visibilitychange();loneSettings()
 document.hidden=false;el('document').events.visibilitychange();loneSettings()
@@ -116,13 +123,28 @@ titlePrefs();settle();prefs.close();el('configBtn').onclick();flush();loneSettin
 notedResume(()=>{prefs.close();prefs.close()});step(11);assert.deepEqual(draws.at(-1),[.011,.011])
 assert.equal([...observers].filter(o=>o.targets.size).length,0,'no observer beyond title Settings')
 // Same task handoff to phone save management, and leaving title before a delayed close.
-titlePrefs();settle();notedResume(()=>{prefs.close();el('titleSave').showModal()});paused()
-el('titleSave').close();active();titlePrefs();settle();notedResume(()=>api.view('free'));paused();closePrefs();active()
+titlePrefs();settle();prefs.close();el('titleSave').showModal();paused()
+el('titleSave').close();active();titlePrefs();settle();api.view('free');paused();notedResume(closePrefs);active()
 for(const view of ['free','walk']){api.view(view);titlePrefs();paused();closePrefs();active()}
+// Every menu of a walk or a waiting battle parks the loop and resumes on the next frame.
+for(const id of ['musicBox','chart','liftMenu','satchel','sparring','mirrorChoice']){
+  el(id).showModal();paused(60)
+  if(!baseline)now+=8000
+  notedResume(()=>el(id).close());step(12);assert.deepEqual(draws.at(-1),[.012,.012],id);active()
+  el(id).showModal();el(id).close();active(3,'open and close within one frame')
+}
 api.view('title');api.open(musicBox);paused();musicBox.close();active()
 el('chart').showModal();paused();el('chart').close();active()
 titlePrefs();settle();story.dataset.shot='votive';api.turn(1);notedResume(()=>story.showModal())
-pre=altars.length;paused();assert.equal(altars.length-pre,4,'votive camera pan still ticks behind its own dialog')
+pre=altars.length;ticking();assert.equal(altars.length-pre,4,'votive camera pan still ticks behind its own dialog')
+// A pan cut off by a hidden tab finishes when the tab returns.
+document.hidden=true;el('document').events.visibilitychange();ticking();assert.equal(altars.length-pre,4)
+document.hidden=false;el('document').events.visibilitychange();ticking();assert.equal(altars.length-pre,8)
+if(!baseline){
+  api.turn(null);story.dataset.shot='pair';changed(story,'data-shot');paused()
+  notedResume(()=>{story.dataset.shot='votive';changed(story,'data-shot');api.turn(1)})
+  pre=altars.length;ticking();assert.equal(altars.length-pre,4,'the pan starts from a parked line of dialogue')
+}
 story.close();flush();settle();loneSettings();closePrefs();active()
 // Test the actual post-#123 barracks override in its normal walk view, then
 // force the transition while title Settings is parked to exercise the wake path.
@@ -132,13 +154,13 @@ function rotate(upright){
 }
 function drawsPost(){active(4,'barracks post continues drawing behind its story dialog')}
 function rotationPausesPost(){
-  paused(4,'phone rotation suspends the barracks shot but keeps the loop')
+  paused(4,'phone rotation suspends the barracks shot')
   const before=draws.length;api.resize();assert.equal(draws.length,before,'no post redraw on blocked resize')
 }
 api.view('walk')
 story.dataset.shot='post';story.showModal();drawsPost()
 rotate(true);rotationPausesPost();rotate(false);drawsPost()
-document.hidden=true;el('document').events.visibilitychange();paused(4,'document visibility also stops the post draw')
+document.hidden=true;el('document').events.visibilitychange();ticking(4,'document visibility also stops the post draw')
 document.hidden=false;el('document').events.visibilitychange();drawsPost()
 story.close();active()
 api.view('title');titlePrefs();settle()
@@ -150,7 +172,13 @@ drawsPost();rotate(true);rotationPausesPost();rotate(false);drawsPost()
 story.close();flush();settle();loneSettings()
 // If the post and rotation arrive in the same task, coalesce into one resume;
 // no cinematic frame is permitted until the rotation dialog is gone.
-notedResume(()=>{story.showModal();rotate(true)},1)
+story.showModal();rotate(true)
 rotationPausesPost();rotate(false);drawsPost()
 story.close();flush();settle();loneSettings();closePrefs();active()
-console.log((baseline?'baseline':'candidate')+': one already-queued no-draw callback drained; 180 steady idle ticks -> '+idle(180)+' game callbacks, 0 frame draws; previews, resize, nested music, rotation, visibility, rapid reopen, save handoff, view changes, votive pan and post-#123 barracks animation/rotation passed.')
+if(!baseline){
+  // Skipped contents still keep the browser producing frames: the glow and the
+  // progress bar's unfinished width transition never end. Only display:none drops them.
+  const css=readFileSync(new URL('./dist/screen.css',import.meta.url),'utf8')
+  assert.match(css,/^body>#loading\.settled\{display:none\}$/m,'the settled loader must leave no animation behind')
+}
+console.log((baseline?'baseline':'candidate')+': one already-queued no-draw callback drained; 180 steady idle ticks -> '+idle(180)+' game callbacks, 0 frame draws; previews, resize, nested music, walk and battle menus, rotation, visibility, rapid reopen, save handoff, view changes, votive pan and post-#123 barracks animation/rotation passed.')

@@ -201,6 +201,7 @@ for(const [family,rules] of book){
     assert.equal(A.legal(journey.state,deck,family),'');assert.equal(A.legal(journey.state,own20,family),'')
     for(let seed=1;seed<=6;seed++){
       const s=battle(family,{seed:seed*7919,foes:1+seed%2,style}),b=s.battle
+      s.crit=0
       for(let round=0;round<2;round++){
         const turn=b.turn
         for(let n=0;b.turn===turn;n++){
@@ -220,12 +221,15 @@ for(const [family,rules] of book){
           const thrown=b.events.slice(at).filter(e=>e.type==='damage'&&e.follow),follow=thrown.length
           const promised=(p.art?.strikes||[]).reduce((n,x)=>n+x.n*(x.all?alive:1),0)
           assert.equal(follow,promised,d.name+' follow-up strikes')
+          const own=b.events.slice(at).find(e=>e.type==='damage'&&!e.follow&&e.target===aim)
+          if(d.move.power&&own)assert.equal(own.critical,/必暴/.test((p.note||'').split('＋')[0]),d.name+' '+p.note)
           // Every volley named on the face lands with that number on the enemy it is meant for.
           const face=d.move.power?(p.note||'').split('＋').slice(1):(p.note||'').split('追击 ')[1]?.split('＋')||[]
           const volleys=(p.art?.strikes||[]).filter(x=>x.n);let k=0
           assert.equal(face.length,volleys.length,d.name+' '+p.note)
           for(const [j,x] of volleys.entries()){
             const hits=thrown.slice(k,k+=x.n*(x.all?alive:1)),h=hits.find(h=>h.target===(x.target||aim))
+            if(h)assert.equal(h.critical,/必暴/.test(face[j]),d.name+' '+p.note+' critical')
             if(h)assert(Math.abs(h.raw/atk*100-face[j].match(/(\d+)%/)[1])<1.01,d.name+' '+p.note+' '+h.raw/atk)
           }
           assert(b.heat===p.heat&&b.heatUsed===p.heatUsed&&b.scale===p.scale,d.name+' price')

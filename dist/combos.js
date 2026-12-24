@@ -406,9 +406,9 @@ function calculate(s,d,i,pick,blade){
   if(burst)p.finalPower=m.finalCut*rate
   if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*rate
   const target=m.scatter?'随机':p.targetMode!=='all'?'单体':m.school==='lotus'&&b.enemies.length>1?'全体 · 当前目标':'全体'
-  const defense=weakness(foe)
+  const defense=weakness(foe),sure=!!(bond?.crit||x?.crit||boosted&&m.crit||art?.prey&&art.prey===foe.instanceId)
   const preview=Math.round((power+(p.ignition||0))*defense)
-  let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(bond?.crit||x?.crit||boosted&&m.crit?' · 必暴击':'')
+  let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(sure?' · 必暴击':'')
   if(m.ramp){
     p.ramp=m.ramp*rate
     text='单体'+hits+'击 · 连中 '+Array.from({length:hits},(_,i)=>Math.round((power+p.ramp*i)*defense)+'%').join(' → ')
@@ -423,7 +423,7 @@ function calculate(s,d,i,pick,blade){
   }
   if(burst)text='全体4击 · 末刀砸落'
   if(p.slam)text+=' · 蓄力砸落'
-  text+=volley(b,art,defense).map(x=>'＋'+x).join('')
+  text+=volley(b,art,defense,{sure}).map(x=>'＋'+x).join('')
   // Dawn launches even a grounded target before its last hit. Twin only
   // slams if the target was already airborne; a normal first launch does not.
   const slamPreview=m.sword==='dawn'||foe.airborne&&(p.slam||m.slam||m.sword==='twin')
@@ -432,10 +432,11 @@ function calculate(s,d,i,pick,blade){
     detail:[art?.note,p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',slamAmount!=null?'砸落 +'+slamAmount:'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
 }
 const weakness=e=>(1+(e.exposed||0)/100)*(1+((e.shattered?G.court.vulnerability:0)+(e.zenithVulnerability||0))/100)
-// A strike aimed at one enemy is quoted with that enemy's own openings.
-const volley=(b,art,defense,scope)=>(art?.strikes||[]).filter(x=>x.n).map(x=>{
+// A strike aimed at one enemy is quoted with that enemy's own openings, and one that reads its
+// target is quoted for the selected enemy. Strikes share a certain critical unless they state their own.
+const volley=(b,art,defense,{scope,sure}={})=>(art?.strikes||[]).filter(x=>x.n).map(x=>{
   const aim=x.target&&b.enemies.find(e=>e.instanceId===x.target)
-  return (scope?x.all?'全体':'单体':'')+Math.round(x.power*(aim?weakness(aim):defense))+'%'+(x.n>1?'×'+x.n:'')
+  return (scope?x.all?'全体':'单体':'')+Math.round((x.expect||x.power)*(aim?weakness(aim):defense))+'%'+(x.n>1?'×'+x.n:'')+(x.sure||(x.crit??sure)?'必暴':'')
 })
 // Weapon arts read the finished quote once, so the card face and the strike cannot disagree.
 function arted(s,d,p,q){
@@ -450,7 +451,7 @@ function arted(s,d,p,q){
     p.detail=[p.detail,art.note].filter(Boolean).join(' · ')
     // A support card has no main hit to print, so its follow-up strikes are the whole attack.
     // Its own 破绽 is already open when they land.
-    const foe=enemy(b),extra=volley(b,art,weakness({...foe,exposed:Math.max(foe.exposed||0,d.move.mark||0)}),true)
+    const foe=enemy(b),extra=volley(b,art,weakness({...foe,exposed:Math.max(foe.exposed||0,d.move.mark||0)}),{scope:true})
     if(extra.length)p.note=[p.note,'追击 '+extra.join('＋')].filter(Boolean).join(' · ')
   }
   return art

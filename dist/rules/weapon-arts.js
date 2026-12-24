@@ -2,7 +2,8 @@
 // A physical card of the wielded weapon owns its rules. Copies, borrowed cards,
 // incarnations and summons keep only their printed technique ③.
 import {hammer} from './arts/hammer.js'
-export const books={hammer}
+import {spear} from './arts/spear.js'
+export const books={hammer,spear}
 const live=b=>books[b?.arm]&&!b.summon&&!b.morph
 export const native=(b,d)=>!!(live(b)&&d?.family===b.arm&&d.move&&!d.copied&&!d.aspect&&!d.move.counter)
 // A new round spends what the last one built; changing weapons drops everything.
@@ -20,12 +21,13 @@ export function tally(events,id){
   return hits
 }
 // Follow-up strikes are part of the card that threw them: no new heat, decay or chain step.
-// They answer a landed main hit, except those marked free. Returns the landed hits of each
+// They answer a landed main hit, except those marked free. One marked own needs that hit on
+// its own target. Returns the landed hits of each
 // strike, in order, and nothing for one that was never thrown.
 export function strikes(s,d,p,ctx,main){
   const b=s.battle,saved=b.enemyIndex,struck=[]
   for(const [i,x] of (p.art?.strikes||[]).entries()){
-    if(!x.n||main&&!main.size&&!x.free||!b.enemies.some(e=>e.hp>0))continue
+    if(!x.n||main&&!main.size&&!x.free||x.own&&!main?.has(x.target)||!b.enemies.some(e=>e.hp>0))continue
     const at=b.enemies.findIndex(e=>e.instanceId===x.target)
     if(x.target&&!(b.enemies[at]?.hp>0))continue
     const from=b.events.length

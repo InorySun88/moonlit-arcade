@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {slot} from './dist/save-slots.js'
 import {cellarDirections} from './dist/cellar-floor.js'
 import {wallDirections,wallOffset,crossed} from './dist/outer-wall-plan.js'
-import {avenueSurvey} from './dist/avenue-map.js'
+import {avenueSurvey,mainRoad} from './dist/avenue-map.js'
 
 const point=t=>({x:t.x,y:t.h,z:t.z})
 const store=()=>({getItem(k){return this[k]},setItem(k,v){this[k]=v}})
@@ -395,6 +395,7 @@ export function checkWall(newRun,walk){
   for(const way of ['west','east','cellar','wax','north','river','posternKeep'])journey(newRun(782347,null),way,walk)
   const storage=store(),j=newRun(16,storage),m=j.map,w=m.curtain
   j.begin()
+  const shut=[...mainRoad(m)]
   const cell=id=>m.zones.get(id).cells[0]
   const enter=t=>assert(j.enter(point(t),0)?.ok,'Enter '+t.id)
   assert.deepEqual(Array.from(m.ports,p=>[p.room,p.dest,p.cell.id]),[[56,0,56],[534,68,534],[508,94,508],[502,95,502],[527,0,527]])
@@ -442,6 +443,9 @@ export function checkWall(newRun,walk){
   assert(resumed.map.curtain.ladders.every(g=>g.open))
   assert(resumed.map.curtain.seals.every(g=>g.open))
   assert.equal(resumed.interact().ladder.id,502)
+  // The atlas keeps the gold road between openings, but never past a gate change.
+  assert.deepEqual([...mainRoad(m)],[...mainRoad(resumed.map)])
+  assert.notDeepEqual([...mainRoad(m)],shut)
 }
 
 function checkCellar(newRun,walk){

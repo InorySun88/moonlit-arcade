@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {V,PI,tau,sin,cos,max,min,abs,lerp,fade,grid,join,tube,rings,ellipsoid,random} from './geometry.js'
+import {V,PI,tau,sin,cos,max,min,abs,lerp,fade,grid,join,tube,rings,ellipsoid,random,vertexNormals,Spline} from './geometry.js'
 import {sculptHead} from './face.js'
 import {dressHair} from './hair.js'
 import {fingers} from './yinling.js'
@@ -46,7 +46,7 @@ const courtColors={
 }
 // A tapered tube following an arbitrary spine. Transport its cross section so the UV seam stays on the back.
 function sweep(points,n=10,steps=points.length*4,depth=1,repeat=1){
-  const spline=new T.CatmullRomCurve3(points.map(([x,y,z])=>V(x,y,z)))
+  const spline=new Spline(points.map(([x,y,z])=>V(x,y,z)))
   const frames=spline.computeFrenetFrames(steps,false)
   const rows=Array.from({length:steps+1},(_,i)=>spline.getPointAt(i/steps))
   const stops=spline.getLengths(points.length-1)
@@ -255,7 +255,7 @@ export function createFoe(id,tex){
           const jaw=fox?-.024:(idSeed%7-3)*.014,tilt=fox?.039:((idSeed>>>3)%5-2)*.021
           p.setXYZ(i,x*(1+jaw*cheek),y+(abs(x)-3)*tilt*fade(y,159,162)*fade(y,167,164),p.getZ(i))
         }
-        g.computeVertexNormals()
+        vertexNormals(g)
       }else if(m.map)m.color.set(elf?0xffe0bd:0xdfd9fe)
       add(head,m,g)
     }})
@@ -315,7 +315,7 @@ export function createFoe(id,tex){
           const curl=t*t*(1-.26*abs(finger-1))
           p.setXYZ(i,p.getX(i)-s*.019*curl,p.getY(i)+.019*curl*t,p.getZ(i)+.004*t*(finger-1.5))
         }
-        handMesh.computeVertexNormals()
+        vertexNormals(handMesh)
       }
       if(palmDown){
         const p=handMesh.attributes.position
@@ -323,7 +323,7 @@ export function createFoe(id,tex){
           const t=fade(-p.getY(i),.065,.151)
           p.setXYZ(i,p.getX(i)-.009*t,p.getY(i),p.getZ(i)*(1+.88*t))
         }
-        handMesh.computeVertexNormals()
+        vertexNormals(handMesh)
       }
       add(palm,digits,handMesh)
       loop(palm,gold,0,-.015,0,.027,.003,PI/2)

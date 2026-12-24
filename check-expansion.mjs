@@ -107,14 +107,16 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       s.loadouts[f.family].push(f.id)
     })
     if(f.family==='katana'){
-      // Keep the soul card in hand when 胧步 asks for a discard. Every play still
-      // uses an actual, payable hand card from the original zero-heat fixture.
-      const sequence=['katana_lotus_pluck','katana_retreat','katana_mirror_reflect','katana_lotus_rain','katana_mirror_thousand','katana_lotus_veil',f.id]
-      for(const id of sequence){
-        const hand=live.battle.hand,i=hand.findIndex(uid=>G.definition(live,uid).origin===id)
-        const away=id==='katana_retreat'&&hand.find(uid=>G.definition(live,uid).origin==='link_random_cold')
-        if(id==='katana_retreat')assert(away)
-        assert(i>=0&&G.playCard(live,i,away?[away]:undefined).ok,id)
+      // Every UID is actually drawn on seed 119. Pay real heat, choose both
+      // discards explicitly and satisfy the same 6-hit/70-heat/20-spent gate.
+      const sequence=[
+        [2,'katana_basic'],[14,'katana_combo',6],[4,'katana_lotus_pluck'],
+        [25,'katana_mirror_reflect'],[24,'katana_lotus_rain'],[3,'katana_retreat',7],
+        [23,'katana_mirror_thousand'],[13,'katana_mirror_shatter'],[1,f.id]]
+      for(const [n,id,away] of sequence){
+        const hand=live.battle.hand,uid='art_instance_'+n,i=hand.indexOf(uid)
+        assert(i>=0&&G.definition(live,uid).origin===id,id)
+        assert(G.playCard(live,i,away?['art_instance_'+away]:undefined).ok,id)
       }
     }else for(let t=0;t<15&&!live.battle.morph;t++){
       const i=G.combos.hint(live)

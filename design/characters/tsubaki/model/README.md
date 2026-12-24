@@ -65,7 +65,7 @@ cd design/characters/tsubaki/model && npm install --no-package-lock --no-audit -
 
 在已安装上述依赖的模型目录执行 `npm run field`，由 [field.mjs](field.mjs) 生成 [tsubaki.bin](../../../../dist/art/tsubaki.bin)。构建使用 Three.js 自带的 MeshoptSimplifier 和 macOS 的 `sips`，不覆盖离线文件。运行包约 2.21 MB，含 121,335 个三角形、40 个网格、9 张贴图和头像。只有进入试演时才加载。
 
-[guest-motion.js](../../../../dist/guest-motion.js) 直接调用[银绫](../../../../dist/yinling.js)的走跑、战斗姿态及 #119 提取的双臂求解函数。驱动骨架不生成银绫的服饰和贴图。角色保留自己的待机、骨长和手部形状。转移躯干姿态后，按地面高度、脚印和目标腿长重新计算膝踝位置。其他同结构的角色可复用这部分，各自提供鞋底支点和持武动作。
+[locomotion.js](../../../../dist/locomotion.js) 提供与[银绫](../../../../dist/yinling.js)相同的走跑、楼梯和战斗姿态，按椿的骨长和实测靴底落脚。她保留自己的待机和手部形状，步幅为 0.9，以免膝部顶出长裙。参数见[共用步态](../../shared/README.md)。
 
 [tsubaki.js](../../../../dist/tsubaki.js) 以靴跟、前掌和靴尖确定落脚高度。屈膝时裙面、里衬和包边同步展开。出招时右手保持原直柄的轴向与握点，左手放开盘圈。鞭根锁在金箍出口，161 个采样点沿连续曲线按弧长重新分布，白梢跟随招式的命中点。收势时曲线回到掌中的双圈。
 

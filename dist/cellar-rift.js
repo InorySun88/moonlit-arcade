@@ -12,6 +12,47 @@ const sides=[-1,1],wellX=-22.8,wellZ=-486.4
 const bay=7.6,X=i=>wellX+bay*i,Z=j=>wellZ+bay*(40-j)
 const oak=0x70412d,tar=0x38282a
 
+// Bake the independent two-row cuts into a single indexed surface per leaf.
+function deckGrain(n,half,width,rand){
+  const cuts=13,segments=11,row=segments+1,strip=2*row,vertices=n*cuts*strip
+  const pos=new Float32Array(vertices*3),uv=new Float32Array(vertices*2)
+  const wide=vertices>65535,indices=new (wide?Uint32Array:Uint16Array)(n*cuts*segments*6)
+  let vertex=0,index=0
+  for(let j=0;j<n;j++){
+    const knot=rand()*1.5-.75
+    for(let k=0;k<cuts;k++){
+      const u=rand()*.77,v=u+rand()*(1-u),line=rand()-.5
+      for(let col=0;col<row;col++){
+        const t=col/segments,x=u+(v-u)*t-.5,d=x-knot
+        const wave=.061*Math.exp(-d*d*132)*sin(line*6)+.016*sin(x*16+line*5)
+        const a=vertex+col,b=a+row,z=line+wave
+        pos[a*3]=pos[b*3]=x;pos[a*3+1]=pos[b*3+1]=.003
+        pos[a*3+2]=z;pos[b*3+2]=z+.021*sin(t*PI)
+        uv[a*2]=uv[b*2]=t;uv[b*2+1]=1
+        if(col<segments){
+          indices[index++]=a;indices[index++]=a+1;indices[index++]=b
+          indices[index++]=b;indices[index++]=a+1;indices[index++]=b+1
+        }
+      }
+      vertex+=strip
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.BufferAttribute(pos,3))
+  g.setAttribute('uv',new T.BufferAttribute(uv,2))
+  const Index=wide?T.Uint32BufferAttribute:T.Uint16BufferAttribute
+  g.setIndex(new Index(indices.buffer,1))
+  g.computeVertexNormals()
+  g.scale(width,1,half/n*.81)
+  // Position quantization matches scale-then-translate on each board.
+  const board=cuts*strip*3
+  for(let j=0;j<n;j++){
+    const z=half*(j+.5)/n
+    for(let i=j*board+2;i<(j+1)*board;i+=3)pos[i]+=z
+  }
+  return g
+}
+
 // The deck and its underside turn together. The cables reel out from fixed
 // sheaves and track the moving eyes on the deck, even between keyframes.
 function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},run){
@@ -34,19 +75,9 @@ function drawbridge({scene,stage,kit,m,cube,put,drum,lanterns,ring,arch,layout},
     for(let j=0;j<n;j++){
       const p=half*(j+.5)/n
       leaf(cube,m.plain,0,-.147,p,w,.294,half/n-.022,planks[j%2])
-      // Short tapered cuts follow each oak board as the bridge rises.
-      const knot=rand()*1.5-.75
-      for(let k=0;k<13;k++){
-        const u=rand()*.77,v=u+rand()*(1-u),line=rand()-.5
-        const cut=grid(11,1,(t,s)=>{
-          const x=u+(v-u)*t-.5,d=x-knot
-          const wave=.061*Math.exp(-d*d*132)*sin(line*6)+.016*sin(x*16+line*5)
-          return [x,.003,line+wave+s*.021*sin(t*PI)]
-        })
-        cuts(cut,m.plain,0,0,p,w,1,half/n*.81,grain)
-      }
       if(j%3===0)leaf(cube,m.bronze,0,-.49,p,w,.45,.32,coal)
     }
+    cuts(deckGrain(n,half,w,rand),m.plain,0,0,0,1,1,1,grain)
     leaf(cube,m.plain,0,-.38,half/2,w,.21,half+.084,coal)
     leaf(cube,m.bronze,0,-.46,half-.17,w,.92,.34,brass)
     // These are shallow inlays in the walking surface. The first crossing

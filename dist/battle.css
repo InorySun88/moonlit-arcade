@@ -162,6 +162,10 @@
 #explain span{display:block;color:var(--gold);font-size:max(12px,.9em);letter-spacing:.08em;margin-top:.34em}
 #explain p{margin:.5em 0 0;font-size:max(14px,.95em);color:#eee9e4;line-height:1.52}
 #explain em{color:#ff969b;display:block;margin-top:.36em;font-size:.9em}
+/* The effect sits beside the art; rules shared by the whole school run full width underneath. */
+#explain{flex-wrap:wrap}
+#explain>div{flex:1;min-width:0}
+#explain>small{flex:0 0 100%;border-top:1px solid #dbbd8838;padding-top:.5em;color:#b9b4bd;font-size:12px;line-height:1.42;white-space:pre-line}
 #combatMessage{z-index:10;bottom:calc(var(--dock) + var(--ch) * 1.34);font-size:1em;line-height:1.4}
 #combatMessage{bottom:auto;top:26%}
 #battle.busy :is(#leftDock,#turnEnd,#tipLine,#order),#battle.busy:not(.linking) #hand{opacity:.12;pointer-events:none}
@@ -325,12 +329,15 @@
 .rare b,.good{color:#9ce7db}
 .epic b{color:#d0b4ff}
 .gearInfo{padding:1.73em 1.42em;border-left:1px solid var(--rule);background:linear-gradient(106deg,#222c3850,transparent)}
+.dress>.gearInfo{display:flex;flex-direction:column;overflow:hidden}
+.gearActs{flex:none;margin-top:.6em;border-top:1px solid var(--rule)}
 #satchel h3{font:500 1.53em var(--serif);color:var(--gold);margin:.68em 0}
 #satchel p,#satchel li{font-size:.93em;line-height:1.64;color:#cfced3}
 #satchel .delta{gap:1em}
 #satchel .bad,#satchel button.danger{color:#ff9c9a}
 #satchel meter{width:92%}
-.actRow{margin:1.31em 0 .58em}
+.actRow{margin:.8em 0 0}
+#satchel .gearActs p{margin:.5em 0 0}
 #feedback{color:#f2cc86;font-size:.91em;min-height:1.63em;padding-top:.51em}
 .codex{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:.57em .866em}
 .indexCard{display:flex;align-items:center;gap:.77em;background:#07101c87;border:1px solid #dbb98136;padding:.86em;min-height:5em}
@@ -491,9 +498,9 @@
   #satchel .tabs>span{font-size:1.23em}
   #satchel .wallet{padding-bottom:.31em}
   .dress{grid-template-columns:24% 32% 1fr;grid-template-rows:auto}
-  #satchel .gearInfo{padding:1em;grid-column:3}
+  #satchel .gearInfo{padding:.6em 1em;grid-column:3}
   .file{top:calc(4vh + 3.26rem);--pic:34px;font-size:.73rem}
-  .fieldMenu{top:calc(4vh + 5.93rem);gap:.71em;font-size:.73rem}
+  .fieldMenu{top:calc(4vh + 6.32rem);gap:.71em;font-size:.73rem}
   .guide{display:none}
 }
 @media(prefers-reduced-motion:reduce){#battle *,#battle,.prompt{animation-duration:.01ms!important;transition-duration:.01ms!important}.float{animation-duration:.8s!important}}
@@ -703,11 +710,28 @@
   #battle:is(.withCombo,.training) #explain p{font-size:12px;line-height:1.35;margin-top:.34em}
   #battle:is(.withCombo,.training) #explain.lotusRule{width:min(94vw,680px);max-width:none}
 }
+@media(max-height:609px) and (orientation:landscape){
+  /* Short screens have no room underneath. The raised card already shows the art, so the shared rules take that width. */
+  #explain:has(>small){flex-wrap:nowrap;align-items:stretch}
+  #explain:has(>small) img{display:none}
+  #explain>small{flex:0 0 38%;border-top:0;border-left:1px solid #dbbd8838;padding:0 0 0 .8em;font-size:11px}
+}
 @media(max-height:720px) and (max-width:430px),(max-height:360px) and (orientation:landscape){
   #battle #explain{width:94vw;padding:.7em}
   #battle #explain img{display:none}
+  #battle.withCombo #explain:has(>small){width:94vw;max-width:none}
   #battle #explain p{font-size:13px;line-height:1.38;margin-top:.32em}
 }
+/* Keep the original hand anchor for every layout. Only a deliberately tapped preview
+   that really overflows becomes a scroll surface; fitting previews retain their hit targets. */
+#battle #explain{max-height:calc(var(--reader-room,100%) - max(5px,env(safe-area-inset-top)))}
+#battle #explain.scrollable{align-content:flex-start;align-items:flex-start;overflow:auto;
+  overflow-wrap:anywhere;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b7a17e #171724}
+#explain .dismissCard{display:none}
+#explain.scrollable.touchRead{pointer-events:auto;touch-action:pan-y}
+#explain.scrollable.touchRead .dismissCard{display:block;float:right;min-height:32px;min-width:44px;
+  margin:0 0 .15em .36em;padding:.2em .45em;color:#fff1d8;border:1px solid #c6ad80;
+  border-radius:.3em;background:#2a202a;font:600 12px/1.2 var(--body);cursor:pointer}
 /* Leave room for all three printed rules and the live multi-hit forecast. */
 @media(max-height:768px) and (orientation:landscape){
   #battle #explain.artsRule{width:min(94vw,680px);max-width:none}

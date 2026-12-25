@@ -50,16 +50,34 @@ const title=g=>html(g.name)+(g.upgrade?' +'+g.upgrade:'')
 const counts=ids=>{const m=new Map();for(const i of ids)m.set(i,(m.get(i)||0)+1);return m}
 const label=(n,i)=>n>0?n+' × '+html(i):''
 import {covenants,status as bondStatus} from './friendships.js'
-export function gains(r){
-  const lines=(r.seals||[]).map(npc=>html(covenants[npc].token[1]+' × 1 · 交给'+covenants[npc].npc[1]))
+export function gains(r,tr=(en,zh)=>zh){
+  const lines=[]
+  for(const [npc,n] of r.sealCounts||counts(r.seals||[])){
+    const d=covenants[npc]
+    lines.push(html(tr(d.token[0]+' × '+n+' · for '+d.npc[0],d.token[1]+' × '+n+' · 交给'+d.npc[1])))
+  }
   if(r.xp)lines.push('经验 +'+r.xp)
   if(r.gold)lines.push(r.gold+' G')
-  if(r.materials)lines.push('魂晶 × '+r.materials)
+  if(r.materials)lines.push(tr('Soul crystals × ','魂晶 × ')+r.materials)
   for(const k of [...(r.relics||[]),...(r.unlocks||[])])lines.push(html(k))
-  for(const g of r.items||[])lines.push(title(g))
-  for(const c of r.cards||[])if(c.kind!=='equipment'&&c.name)lines.push(html(c.name)+(c.amount>1?' × '+c.amount:''))
+  for(const [name,n] of counts((r.items||[]).map(title)))lines.push(name+(n>1?' × '+n:''))
+  // Several copies can arrive in separate records. Aggregate real quantities
+  // rather than discarding equal rendered strings in the final de-duplication.
+  const cardTotals=new Map(),owners=new Map(),cards=(r.cards||[]).filter(c=>c.kind!=='equipment'&&c.name)
+  for(const c of cards){
+    if(!owners.has(c.name))owners.set(c.name,new Set())
+    owners.get(c.name).add(c.owner||'')
+  }
+  for(const c of cards){
+    const name=c.owner&&owners.get(c.name).size>1?c.name+' · '+(catalog.cards[c.owner]?.name||c.owner):c.name
+    cardTotals.set(name,(cardTotals.get(name)||0)+(c.amount||1))
+  }
+  for(const [name,n] of cardTotals)lines.push(html(name)+(n>1?' × '+n:''))
+  const progress=new Map()
+  for(const [en,zh] of r.changes||[]){const key=tr(en,zh);progress.set(key,(progress.get(key)||0)+1)}
+  for(const [name,n] of progress)lines.push(html(name)+(n>1?' × '+n:''))
   for(const [k,n] of Object.entries(r.inventory||{}))lines.push(label(n,catalog.items?.[k]?.name||k))
-  for(const [k,n] of Object.entries(r.fragments||{}))lines.push(label(n,catalog.monsters[k]?.name+'碎片'))
+  for(const [k,n] of Object.entries(r.fragments||{}))lines.push(label(n,(catalog.monsters[k]?.name||k)+tr(' fragments','碎片')))
   return [...new Set(lines)].filter(Boolean)
 }
 const row=(id,c,n='',right='',plan)=>{
@@ -129,14 +147,16 @@ export function createSatchel(trip,refresh,train){
       const gift={common:1,uncommon:2,rare:3,epic:5}[g.quality]
       const lock=g.loan?'借用的演武武器在换装后归还。':s.safe?'':'在圣像或休息处可强化'
       const extra=m?'<div class="lessons">'+masteryLine(m)+'</div><p>'+(m.claimed?'熟练已满':'熟练 '+m.xp+' / '+m.xpRequired+'　满卡转魂晶')+'</p><meter min="0" max="'+m.xpRequired+'" value="'+m.xp+'"></meter>':''
-      info='<div class="iconPanel">'+gem(g.slot,g)+'</div><small>'+html(qualities[g.quality]||g.quality)+' · '+html(G.SLOT_NAMES[g.slot])+'　Lv. '+g.levelRequired+'</small><h3>'+title(g)+'</h3>'+
-        '<p>'+stats(g)+'</p><p>'+html(g.setName||g.weaponType||'独立装备')+'</p>'+extra+
-        (!on&&eq?'<p class="delta">对比 '+title(eq)+'　'+(diff||'属性相同')+'</p>':'')+
+      const compare=!on&&eq?'<p class="delta">对比 '+title(eq)+'　'+(diff||'属性相同')+'</p>':''
+      // Cancel comes first: a double tap on 分解 must not land on the confirmation.
+      const acts=confirm===g.uid?
+        '<p class="bad">分解后获得 '+5*(g.tier+1)+' G 和 '+gift+' 份魂晶'+(g.upgrade?'，强化费用不退还':'')+'，无法撤销。</p><div class="actRow">'+action('cancel','取消')+action('salvage '+g.uid,'确认分解','danger')+'</div>':
         '<div class="actRow">'+(on?action('unequip '+g.slot,'卸下'):action('equip '+g.uid,'穿戴','accent'))+
         (g.upgrade<5?action('upgrade '+g.uid,'强化　'+cost,'',lock):'<span>已强化至 +5</span>')+
-        (!on&&!g.loan?action('break '+g.uid,'分解','danger'):'')+'</div>'+
-        (lock?'<p>'+lock+'</p>':'')+
-        (confirm===g.uid?'<p class="bad">分解后获得 '+5*(g.tier+1)+' G 和 '+gift+' 份魂晶，无法撤销。</p>'+action('salvage '+g.uid,'确认分解','danger')+action('cancel','取消'):'')
+        (!on&&!g.loan?action('break '+g.uid,'分解','danger'):'')+(lock?'<span>'+lock+'</span>':'')+'</div>'
+      // Actions stay below the scrolling text, so a short screen never hides them.
+      info='<div class="gearText scroll"><div class="iconPanel">'+gem(g.slot,g)+'</div><small>'+html(qualities[g.quality]||g.quality)+' · '+html(G.SLOT_NAMES[g.slot])+'　Lv. '+g.levelRequired+'</small><h3>'+title(g)+'</h3>'+
+        '<p>'+stats(g)+'</p>'+compare+'<p>'+html(g.setName||g.weaponType||'独立装备')+'</p>'+extra+'</div><div class="gearActs">'+acts+'</div>'
     }
     return info
   }
@@ -325,17 +345,27 @@ export function createSatchel(trip,refresh,train){
       if(restartTab){menu.focus({preventScroll:true});menu.blur()}
       return
     }
-    if(type==='break')confirm=id
+    if(type==='break'||type==='cancel'){
+      if(type==='break')confirm=id
+      const info=menu.querySelector('.gearInfo'),y=info.firstElementChild.scrollTop
+      info.innerHTML=gearDetails()
+      info.firstElementChild.scrollTop=y
+      menu.querySelector('#feedback').textContent=''
+      info.querySelector('[data-do^="'+(confirm?'cancel':'break')+'"]').focus({preventScroll:true})
+      return
+    }
     if(['extra','less'].includes(type))edit={type:'extraDeck',id,delta:type==='extra'?1:-1}
     if(['summonMore','summonLess'].includes(type))edit={type:'summonDeck',bossId:id,id:card,delta:type==='summonMore'?1:-1}
     if(type==='exchange')edit={type,bossId:id,id:card}
     if(type==='fillSummon')edit={type,bossId:id}
     if(['equip','unequip','upgrade','salvage','gray','bossUpgrade','upgradeSkill','sellGold','toggleSoul','potion','useItem'].includes(type))edit={type,id,slot:id,uid:id}
     if(edit){
+      // Clearing out a long bag continues from the next row, not from the top.
+      const shown=s.items.filter(g=>!filter||g.slot===filter),at=shown.findIndex(g=>g.uid===id)
       const result=trip.dispatch(edit)
       msg=result.ok?'已更新':result.reason
       if(result.ok){
-        if(type==='salvage')chosen=s.items.find(g=>!filter||g.slot===filter)?.uid
+        if(type==='salvage')chosen=(shown[at+1]||shown[at-1])?.uid
         refresh()
       }
     }

@@ -399,7 +399,7 @@ function calculate(s,d,i,pick,blade){
   const factor=b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)*(1+bonus/100)
   const rate=factor*(1+(blade?.bonus||0)/100)*(x?.mult||1)*(1+(bond?.amp||0)/100)
   const swings=p.hits??p.casts??((p.seedHits||0)+(bond?.hits||0)+(channel?channel.frames.length-1:form===5?3:vortex?5:burst?4:p.sunHits||m.hits||1)+(x?.hits||0))
-  const art=!pick&&!copied&&arted(s,d,p,{base,hits:swings,channel,boosted,all:targetMode==='all',lift:!p.slam&&!!(m.lift||bond?.air),rate})
+  const art=!pick&&!copied&&arted(s,d,p,{base,hits:swings,total:base*weight(channel,swings),channel,boosted,all:targetMode==='all',lift:!p.slam&&!!(m.lift||bond?.air),rate})
   const power=base*rate*(1+(art?.bonus||0)/100),hits=art?.hits||swings
   if(m.ignition&&hits>1&&b.heat<50&&price.mode!=='cool')p.hotPower=power*1.2
   if(m.ignition&&hits>1&&price.mode==='cool'&&b.heatUsed<50&&b.heat-(hits-1)*m.heat<50)p.coldPower=power/1.2
@@ -434,6 +434,8 @@ function calculate(s,d,i,pick,blade){
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
     detail:[art?.note,p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',slamAmount!=null?'砸落 +'+slamAmount:'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
 }
+// A channelled finisher lands its later hits at a quarter, so they count as a quarter.
+const weight=(channel,hits)=>channel&&!channel.full?1+(hits-1)/4:hits
 const weakness=e=>(1+(e.exposed||0)/100)*(1+((e.shattered?G.court.vulnerability:0)+(e.zenithVulnerability||0))/100)
 // A strike aimed at one enemy is quoted with that enemy's own openings, and one that reads its
 // target is quoted for the selected enemy. Strikes share a certain critical unless they state their own.

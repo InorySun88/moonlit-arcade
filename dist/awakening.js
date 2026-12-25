@@ -364,7 +364,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       for(const [n,btn] of Array.from(topics.children).entries())btn.setAttribute('aria-pressed',n===i)
     }
     q('.who strong').textContent=!words?'':speaker==='yinling'?txt('Yinling','银绫'):txt('Fujino','藤乃')
-    q('.who span').textContent=speaker==='yinling'?txt('','YINLING'):''
+    q('.who span').textContent=''
     q('.storyText p').textContent=words
     q('.storyCount').textContent=choosing||chatting?'':number(i+1)+'  /  '+number(pages.length)
     back.disabled=first&&!i

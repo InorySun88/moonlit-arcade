@@ -554,7 +554,7 @@ if(process.argv.includes('--browser')){
       '银绫：……谢谢你。'
     ]
     for(const [i,line] of manuscript.entries()){
-      const speaker=await opening.locator('.who strong').innerText()
+      const speaker=(await opening.locator('.who').innerText()).trim()
       assert.equal(speaker+'：'+await opening.locator('.storyText p').innerText(),line)
       assert.equal(await opening.getAttribute('data-speaker'),speaker==='银绫'?'yinling':'fujino')
       assert.equal(await opening.locator('[role=status]').count(),0)

@@ -26,8 +26,8 @@
 
 | 模式 | 标题页 | 军营 | 首战战败，刷新后点「读取存档」 | 首胜后与藤乃对话，返回重藏 | 逐段状态 |
 |---|---|---|---|---|---|
-| 全卡 | [旧档提示](review/barracks-v5/all-cards-old.jpg) · [新档继续](review/barracks-v5/all-cards-continue.jpg) | [升闸](review/barracks-v5/all-cards-lift.jpg) · [守卫战](review/barracks-v5/all-cards-guard.jpg) | [第 8 回合](review/barracks-v5/all-cards-receipt.jpg) → [门房 18/1](review/barracks-v5/all-cards-after.jpg) | [弩箭破墙](review/barracks-v5/all-cards-hit.jpg) → 工坊 754/1 | [记录](review/barracks-v5/all-cards.ndjson) |
-| 闯关 | [旧档提示](review/barracks-v5/challenge-old.jpg) · [新档继续](review/barracks-v5/challenge-continue.jpg) | [升闸](review/barracks-v5/challenge-lift.jpg) · [守卫战](review/barracks-v5/challenge-guard.jpg) | [第 16 回合](review/barracks-v5/challenge-receipt.jpg) → [门房 18/1](review/barracks-v5/challenge-after.jpg) | [弩箭破墙](review/barracks-v5/challenge-hit.jpg) → 工坊 754/1 | [记录](review/barracks-v5/challenge.ndjson) |
+| 全卡 | [旧档提示](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-old.jpg) · [新档继续](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-continue.jpg) | [升闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-lift.jpg) · [守卫战](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-guard.jpg) | [第 8 回合](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-receipt.jpg) → [门房 18/1](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-after.jpg) | [弩箭破墙](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-hit.jpg) → 工坊 754/1 | [记录](review/barracks-v5/all-cards.ndjson) |
+| 闯关 | [旧档提示](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-old.jpg) · [新档继续](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-continue.jpg) | [升闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-lift.jpg) · [守卫战](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-guard.jpg) | [第 16 回合](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-receipt.jpg) → [门房 18/1](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-after.jpg) | [弩箭破墙](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-hit.jpg) → 工坊 754/1 | [记录](review/barracks-v5/challenge.ndjson) |
 
 - 现行 v6：两种模式的[八份真实 v5 营区存档](../qa/campaign-v5-barracks.ndjson.gz)分别位于门房、封印内和绞盘前的传令桥/侧室。旧主档或备份仅触发不兼容提示，不迁移、不自动删除；接刀或跳过开场才写 v6。[存档入口回归](../../check-barracks-archives.mjs)。
 - 以下为 v5 换代时的历史验证。[旧档样本](../qa/campaign-v4.ndjson.gz)来自 `290ff122`，含两种模式的破墙后存档与守卫战中存档。旧键、仅有备份、将旧内容放入新槽、仅替换归返点版本等情况均不能继续。标题、自由镜头、拒绝覆盖和模拟写入失败均保留原文。接刀或跳过开场才写 v5。确认删除只清当前模式的 v5 和对应备份。
@@ -41,12 +41,12 @@
 | 模型请求 | 开弩前与射击中 | 命中与结束 |
 |---|---|---|
 | 正常 `warm` | 重藏可见，播放拔弩和后坐动作 | 4.32 秒时墙体崩落，重藏改为空手 |
-| 延迟 `cold` | 暂挂请求，约第 3 秒才放行。镜头对准[裂墙和瞄点](review/barracks-v5/all-cards-aim.jpg)。模型中途到达，人物和碰撞等镜头结束才出现 | 第 4.18 秒仍封墙，4.84 秒已崩落 |
-| 失败 `absent` | 拦截模型请求返回 HTTP 503，站位始终可走。字幕依次提示上弦、瞄准和[弩箭发射](review/barracks-v5/challenge-release.jpg) | 命中后才开墙，能穿过 637 ↔ 38 到工坊，无残留字幕或瞄点 |
+| 延迟 `cold` | 暂挂请求，约第 3 秒才放行。镜头对准[裂墙和瞄点](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/all-cards-aim.jpg)。模型中途到达，人物和碰撞等镜头结束才出现 | 第 4.18 秒仍封墙，4.84 秒已崩落 |
+| 失败 `absent` | 拦截模型请求返回 HTTP 503，站位始终可走。字幕依次提示上弦、瞄准和[弩箭发射](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/barracks-v5/challenge-release.jpg) | 命中后才开墙，能穿过 637 ↔ 38 到工坊，无残留字幕或瞄点 |
 
 ### 此前的城墙验收
 
-![军营地下的沉钟葬堂](review/ward-birth.jpg)
+![军营地下的沉钟葬堂](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/review/ward-birth.jpg)
 
 在 Chromium 横屏实景里，从[外城门](review/ward-outer-gate.jpg)回到[军营北墙](review/ward-west-turn.jpg)，操作王家工坊正门和外城门横闩。[门楼东端](review/ward-battlements.jpg)跳落后到达 495，沿占星工坊楼梯到[窖口](review/ward-star-cellar.jpg)。从里侧开 92 正门，在 26/4 砍树后能走到[裂谷中间](review/ward-court-east.jpg)。
 

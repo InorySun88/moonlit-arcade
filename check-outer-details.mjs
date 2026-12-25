@@ -1,6 +1,9 @@
+import './check-foe-warmup.mjs'
 import './test-district-painters.mjs'
+import './check-outer-fitting-proxy.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {createHash} from 'node:crypto'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
@@ -8,6 +11,7 @@ import {solidKit} from './dist/geometry.js'
 import {buildCastle} from './dist/castle.js'
 import {lighting} from './dist/light.js'
 import {wallBays} from './dist/outer-belfries.js'
+import {buildApproach} from './dist/outer-approach.js'
 import {beginWalk} from './check-wall.mjs'
 import {enterTower} from './check-castle.mjs'
 import {wallDirections,wallLookout} from './dist/outer-wall-plan.js'
@@ -23,6 +27,66 @@ const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
 const lights=lighting(scene,{})
 const castle=buildCastle(scene,map,kit,lights)
+// The outer wall draws welded copies of the carved kit: the same corners, bit for
+// bit, without a separate vertex for every triangle and none that nothing uses.
+{
+  const corners=g=>{
+    const at=g.index?.array??Uint32Array.from({length:g.attributes.position.count},(_,i)=>i),rows=[]
+    for(const key of ['position','normal','uv']){
+      const {array,itemSize}=g.attributes[key],bits=new Uint32Array(array.buffer,array.byteOffset,array.length)
+      for(const i of at)rows.push(...bits.subarray(i*itemSize,(i+1)*itemSize))
+    }
+    return Buffer.from(Uint32Array.from(rows).buffer)
+  }
+  const shapes=new Set(scene.children.filter(o=>o.name==='Castle masonry').map(o=>o.geometry))
+  const drawn=new Set([...shapes].filter(g=>!g.attributes.color).map(g=>corners(g).toString('base64')))
+  for(const key of ['slab','column','rail','spire','star']){
+    assert(!shapes.has(kit[key]),key+' is drawn unwelded')
+    assert(drawn.has(corners(kit[key]).toString('base64')),key+' changed shape')
+  }
+  let stored=0,used=0
+  for(const g of shapes)if(g.attributes.color){
+    stored+=g.attributes.position.count
+    used+=new Set(g.index.array).size
+  }
+  // Only the poles of lathed parts may stay unused.
+  assert(stored-used<stored*.01,'The fittings store '+(stored-used)+' vertices that nothing uses')
+  assert(stored<1.12e6,'The fittings store '+stored+' vertices again')
+}
+// In the first district a batch leaves a pass only when that frame can't show any
+// of its instances. Check small moves and fast turns against the boxes themselves.
+{
+  const t=map.zones.get(0).cells[0]
+  const batches=scene.children.filter(o=>o.name==='Castle masonry'),full=new Map()
+  const camera=new T.PerspectiveCamera(48,16/9,.12,2620),reflected=new T.PerspectiveCamera()
+  const box=new T.Box3(),matrix=new T.Matrix4(),gaze=new T.Vector3(),frusta=[new T.Frustum(),new T.Frustum()]
+  const project=(f,c)=>f.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,c.matrixWorldInverse))
+  castle.update(new T.Vector3(5000,1,5000));for(const o of batches)full.set(o,o.layers.mask)
+  camera.rotation.order='YXZ';lights.U.wet.value=1
+  let left=0,kept=0
+  for(let f=0;f<60;f++){
+    camera.position.set(t.x,t.h+1.8,t.z-f*.11)
+    camera.rotation.set(Math.sin(f)*.5,f<20?f*.004:f*.7,0);camera.updateMatrixWorld()
+    castle.update(camera.position,.016,camera,t.h)
+    reflected.position.copy(camera.position);reflected.position.y=2*t.h-camera.position.y;reflected.up.set(0,-1,0)
+    camera.getWorldDirection(gaze);gaze.y*=-1
+    reflected.lookAt(gaze.add(reflected.position));reflected.updateMatrixWorld()
+    project(frusta[0],camera);project(frusta[1],reflected)
+    for(const o of batches)if(o.visible)for(const [i,bit] of [[0,1],[1,4]]){
+      if(!(full.get(o)&bit))continue
+      if(o.layers.mask&bit){kept++;continue}
+      left++
+      for(let n=0;n<o.count;n++){
+        o.getMatrixAt(n,matrix);box.copy(o.geometry.boundingBox).applyMatrix4(matrix)
+        assert(!frusta[i].intersectsBox(box)||i&&box.max.y<=t.h,'A visible batch left the '+(i?'mirror':'colour')+' pass')
+      }
+    }
+    for(const o of batches)assert.equal(o.layers.mask&2,full.get(o)&2,'The shadow pass keeps its own list')
+  }
+  assert(kept>0&&left>kept/20,'Batches out of view should leave their pass')
+  castle.update(camera.position,.016)
+  for(const o of batches)assert.equal(o.layers.mask,full.get(o),'Without a camera every pass is complete')
+}
 const camera=new T.PerspectiveCamera(55,1,.12,2620)
 function visibleMeshes(p,h){
   castle.update(p,.1,camera,h);scene.updateMatrixWorld(true)
@@ -58,13 +122,38 @@ assert(!wallDirections(without(guard),w.outer.back).has(start))
 assert.equal(wallDirections(map,w.outer.back).get(winch.trigger).steps,13)
 assert.equal(wallDirections(map,breach.trigger).get(w.outer.back).steps,12)
 for(const t of [breach.edge.other,w.clock.trigger,w.sluice.trigger,throne])assert(!wallDirections(map,t).has(start))
+// Use the fully furnished room. Bare room bounds alone never caught the
+// 641 wall, or the tall shelving inside 637's southern edge.
+{
+  const stand=juzo(new T.Group(),breach),p=breach.trigger
+  const heads=[[-1.28,-.74],[2.32,-1.52]].map(([x,z])=>new T.Vector3(p.x+x,1.65,p.z+z))
+  for(const aspect of [2048/921,844/390,16/9]){
+    camera.aspect=aspect
+    for(const party of [false,true]){
+      stand.frame(camera,null,party,party)
+      assert.equal(map.at(camera.position.x,camera.position.z,0)?.id,637)
+      const meshes=visibleMeshes(camera.position,0)
+      for(const head of (party?heads:[heads[0]])){
+        const ndc=head.clone().project(camera)
+        assert(ndc.z>0&&ndc.z<1&&Math.abs(ndc.x)<.86&&Math.abs(ndc.y)<.75,'off-screen Field Post speaker')
+        for(let i=0;i<=36;i++){
+          const q=camera.position.clone().lerp(head,i/36)
+          assert(map.clear(q.x,q.z,.16,q.y,0),'Field Post camera/sightline clips a furnished obstruction')
+        }
+        const aim=head.clone().sub(camera.position),max=aim.length()-.12
+        const ray=new T.Raycaster(camera.position,aim.normalize(),.04,max)
+        assert.equal(ray.intersectObjects(meshes,false).length,0,'Field Post speaker obscured by the rendered castle')
+      }
+    }
+  }
+}
 // Keep the actor request pending for the whole shot. The real wall must show
 // an aim mark and a moving bolt before a single impact drops the collision.
 {
   const layer=new T.Group(),actor=juzo(layer,breach),p=eye(breach.trigger),fetch=globalThis.fetch
   globalThis.fetch=(_,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)))
   try{actor.update(true,p,.05)}finally{globalThis.fetch=fetch}
-  const stand=layer.children[0],effects=[]
+  const stand=layer.children[0],effects=[],blastName='重藏破墙火光与烟尘'
   assert(!stand.visible&&!actor.blocks(stand.position.x,stand.position.z,p))
   const shot=actor.volley({finishBarracks(name){
     assert.equal(name,'breach')
@@ -81,6 +170,58 @@ for(const t of [breach.edge.other,w.clock.trigger,w.sluice.trigger,throne])asser
   shot(.12);shot(.12);shot(.12)
   assert.deepEqual(effects,['release','critical'])
   assert(!breach.aim)
+  // Reduced motion keeps the slow dust, without fire, sparks or a light pulse.
+  const dust=layer.getObjectByName(blastName)
+  assert(dust.visible&&dust.material.uniforms.age.value>=0&&!shot.blaze)
+  // GLSL leaves smoothstep undefined unless its first edge is the lower one.
+  const {vertexShader,fragmentShader}=dust.material,ramps=(vertexShader+fragmentShader).split('smoothstep(').slice(1)
+  assert(ramps.length)
+  for(const ramp of ramps){
+    const [low,high]=ramp.split(',').map(Number)
+    assert(low<high,'smoothstep('+ramp.slice(0,24))
+  }
+  let freed=0
+  for(const resource of [dust.geometry,dust.material])resource.addEventListener('dispose',()=>freed++)
+  while(!shot(.12));
+  assert(!dust.visible)
+  actor.update(false,p,.05)
+  assert(!layer.getObjectByName(blastName)&&freed===2,'the burst is released with the shot')
+  // A shot that does not open the wall must not light anything.
+  const again=actor.volley({finishBarracks:()=>false},()=>assert.fail('second impact'),true)
+  const full=layer.getObjectByName(blastName)
+  assert(full.geometry.instanceCount>dust.geometry.instanceCount)
+  again.t=4.3;again(.05)
+  assert(full.material.uniforms.age.value<0&&!again.blaze)
+  actor.volley({},()=>{},true)
+  assert.equal(layer.children.filter(o=>o.name===blastName).length,1)
+  actor.update(false,p,.05)
+  // Reuse this actor across OS preference changes, as happens after boot/Continue.
+  // Keeping Camera sway checked must never override a newly enabled OS reduction.
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  let reduced=false
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:query=>{
+    assert.equal(query,'(prefers-reduced-motion: reduce)')
+    return {get matches(){return reduced}}
+  }})
+  try{
+    for(const [reduce,sway,full] of [[false,true,true],[true,true,false],[true,false,false],[false,false,false],[false,true,true]]){
+      reduced=reduce
+      const hits=[],ride=actor.volley({finishBarracks:name=>{hits.push(name);return true}},()=>{},sway)
+      const burst=layer.getObjectByName(blastName),g=burst.geometry,kinds=[0,0,0,0]
+      for(let i=0;i<g.instanceCount;i++)kinds[g.attributes.life.getW(i)]++
+      assert.deepEqual(kinds,full?[20,10,1,26]:[20,0,0,0])
+      assert.equal(ride.motion,full)
+      let peak=0,done
+      do{done=ride(.03);peak=Math.max(peak,ride.blaze)}while(!done)
+      assert.deepEqual(hits,['breach'])
+      assert.equal(full?peak>.9:peak===0,true,'wrong light pulse for the current motion settings')
+      actor.update(false,p,.05)
+      assert(!layer.getObjectByName(blastName))
+    }
+  }finally{
+    if(previous)Object.defineProperty(globalThis,'matchMedia',previous)
+    else delete globalThis.matchMedia
+  }
   layer.clear()
 }
 assert(clear(breach.edge))
@@ -98,6 +239,37 @@ assert.equal(nominal.get(breach.trigger).steps+58,144)
 const first=new Set()
 for(let t=start;t;t=nominal.get(t).to)first.add(t)
 for(const t of [breach.trigger,w.jump.from,w.jump.to,w.clock.trigger,...[840,37].map(id=>map.zones.get(id).bossTile)])assert(first.has(t))
+const gatePlinths=[]
+// The pines and hills outside the gate stay outdoors. The road keeps its woods.
+{
+  const planted=[],shape=new T.BoxGeometry(),nothing=()=>{}
+  buildApproach({scene:new T.Scene(),layout:{...map,block:()=>({})},kit,cube:shape,rock:shape,drum:shape,plane:shape,
+    m:new Proxy({},{get:(_,name)=>name}),stage:{},box:nothing,candles:nothing,
+    put:(g,mat,x,y,z,w,h,d,tint,yaw)=>{
+      if(mat==='plain')planted.push({g,x,y,z,w,h,d,yaw})
+      if(g===kit.plinth&&mat==='stone'&&h>map.curtain.jump.from.h){
+        const stone=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide}))
+        stone.position.set(x,y,z);stone.rotation.y=yaw;stone.scale.set(w,h,d)
+        stone.updateMatrixWorld();gatePlinths.push(stone)
+      }
+    }})
+  const rooms=new Set(),p=new T.Vector3(),q=new T.Vector3(),turn=new T.Euler()
+  for(const {g,x,y,z,w,h,d,yaw} of planted){
+    const at=g.attributes.position,index=g.index
+    const corner=(i,v)=>v.fromBufferAttribute(at,index?index.getX(i):i)
+    for(let i=0,n=index?index.count:at.count;i<n;i+=3)for(let k=0;k<3;k++){
+      // Corners and the middle of every edge.
+      for(const mid of [0,.5]){
+        corner(i+k,p).lerp(corner(i+(k+1)%3,q),mid)
+        p.set(p.x*w,p.y*h,p.z*d).applyEuler(turn.set(0,yaw||0,0)).add(q.set(x,y,z))
+        const t=map.at(p.x,p.z,p.y)
+        if(t?.zone.inside&&p.y>t.h&&p.y<t.h+8)rooms.add(t.id)
+      }
+    }
+  }
+  assert.deepEqual([...rooms].sort(),[],'outdoor scenery inside rooms')
+  assert(planted.filter(o=>o.x>0).length>=62*6)
+}
 // The other two guards remain compulsory even with every side door open.
 for(const g of w.seals)g.open=g!==w.tree
 for(const id of [840,37]){
@@ -196,6 +368,167 @@ for(const id of [0,518]){
     assert(o.instanceMatrix.array[16*i+13]<200,'outdoor spire submitted indoors '+id)
 }
 
+// The arms reserve lies under three barracks rooms. Its vault stays below their floor.
+for(const id of [600,601,631])for(const c of map.zones.get(id).cells){
+  const m=new T.Matrix4(),p=new T.Vector3()
+  for(const o of visibleMeshes(eye(c),c.h))for(let i=0;i<o.count;i++){
+    o.getMatrixAt(i,m)
+    if(m.elements[13]>c.h-2||Math.hypot(m.elements[12]-c.x,m.elements[14]-c.z)>12)continue
+    const g=o.geometry.attributes.position
+    for(let k=0;k<g.count;k++){
+      p.fromBufferAttribute(g,k).applyMatrix4(m)
+      assert(p.y<c.h+.003||p.y>c.h+1.7||Math.abs(p.x-c.x)>3.4||Math.abs(p.z-c.z)>3.4,'the vault below pierces the floor of '+id+' at '+p.toArray())
+    }
+  }
+}
+// Match the full local-space triangle stream, not BufferGeometry identity: area 01
+// welds an exact copy of the kit, while far fitting proxies omit triangles.
+// Cache by actual geometry and include attribute widths and raw Float32 bits (UV
+// seams and normals matter as well as positions).
+const lockShape=g=>{
+  const attrs=['position','normal','uv'].map(key=>g.attributes[key])
+  if(attrs.some(a=>!a||!(a.array instanceof Float32Array)))return null
+  const count=g.index?.count??g.attributes.position.count
+  const hash=createHash('sha256').update(JSON.stringify([count,...attrs.map(a=>a.itemSize)]))
+  for(const {array,itemSize} of attrs){
+    const bits=new Uint32Array(array.buffer,array.byteOffset,array.length)
+    const expanded=new Uint32Array(count*itemSize)
+    for(let i=0;i<count;i++){
+      const src=g.index?g.index.getX(i):i
+      expanded.set(bits.subarray(src*itemSize,(src+1)*itemSize),i*itemSize)
+    }
+    hash.update(Buffer.from(expanded.buffer))
+  }
+  return hash.digest('hex')
+}
+const lockKit=[kit.escutcheon,kit.eyelet,kit.garnet,kit.clusteredPier]
+const lockKeys=lockKit.map(lockShape)
+assert(lockKeys.every(Boolean)&&new Set(lockKeys).size===lockKit.length,'lock kit shapes must be distinct')
+const lockCounts=new Set(lockKit.map(g=>g.index?.count??g.attributes.position.count))
+const lockCache=new WeakMap()
+function lockType(g){
+  if(!lockCache.has(g)){
+    const count=g.index?.count??g.attributes.position.count
+    lockCache.set(g,lockCounts.has(count)?lockKeys.indexOf(lockShape(g)):-1)
+  }
+  return lockCache.get(g)
+}
+
+// Every lock hangs on masonry, the open-air outer gate included: ring on plate, plate on pier.
+{
+  const m=new T.Matrix4(),scale=new T.Vector3(),two=new T.MeshBasicMaterial({side:T.DoubleSide}),locks=new Set()
+  for(const g of map.curtain.devices){
+    if(!g.edge||g===breach||g===w.tree)continue
+    const from=eye(g.trigger),plates=[],piers=[],rings=[]
+    for(const o of visibleMeshes(from,g.trigger.h))for(let i=0;i<o.count;i++){
+      o.getMatrixAt(i,m)
+      if(Math.hypot(m.elements[12]-from.x,m.elements[14]-from.z)>14)continue
+      const part=new T.Mesh(o.geometry,two)
+      part.matrixWorld.copy(m)
+      const ringWidth=scale.setFromMatrixScale(m).x
+      if(lockType(o.geometry)===1&&(Math.abs(ringWidth-1.33)<.001||g===w.outer&&Math.abs(ringWidth-1.33*.68)<.001))rings.push(m.clone())
+      else if(lockType(o.geometry)===0)plates.push(part)
+      else if(lockType(o.geometry)===3)piers.push(part)
+    }
+    for(const q of rings){
+      const at=new T.Vector3().setFromMatrixPosition(q),back=new T.Vector3(0,0,-1).transformDirection(q)
+      const gap=parts=>new T.Raycaster(at,back,0,2).intersectObjects(parts,false)[0]?.distance
+      assert(gap(plates)<.06,'the lock ring floats off its plate at '+g.name)
+      assert(gap(piers)<.4,'the lock hangs in the air at '+g.name+' '+at.toArray())
+      locks.add(at.toArray().join())
+    }
+  }
+  assert(locks.size>=20,'locks checked: '+locks.size)
+}
+
+// The edge of a plate can be visible even when its centre is behind the shaft.
+// Test the whole fitted silhouette against real opaque world triangles, not a centre ray or a box.
+{
+  const gate=w.outer,{edge,back,trigger}=gate,pillarX=edge.x+3.39,mid=new T.Vector3(pillarX+.03,back.h+1.94,edge.z-.62)
+  const names=['plate','ring','gem']
+  const views=[
+    ['Fujino',back,1.65,-1.35],['gate centre',back,0,0,true],
+    ['walking left',back,-2,-2.6],['walking straight',back,0,-2.6],['walking right',back,1.5,-3.1],
+    ['forecourt',trigger,0,0],['forecourt approach',trigger,1.3,.4]
+  ]
+  const wasOpen=gate.open
+  for(const open of [false,true])for(const [label,t,dx,dz,straight] of views){
+    gate.open=open
+    const from=eye(t);from.x+=dx;from.z+=dz
+    assert(map.clear(from.x,from.z,.29,0,t.h),label+' is not a walkable eye')
+    const width=440,height=248,view=new T.PerspectiveCamera(65,width/height,.12,80)
+    view.position.copy(from);view.lookAt(straight?new T.Vector3(edge.x,from.y,edge.z):mid);view.updateMatrixWorld()
+    castle.update(from,0,view,t.h);scene.updateMatrixWorld(true)
+    const targets=[],world=[],mx=new T.Matrix4(),wp=new T.Vector3(),ndc=new T.Vector3()
+    const pixels=new T.Box2(),tmp=new T.Vector2()
+    scene.traverseVisible(o=>{
+      if(!o.isInstancedMesh||!(o.layers.mask&1))return
+      const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox()
+      for(let i=0;i<o.count;i++){
+        o.getMatrixAt(i,mx);mx.premultiply(o.matrixWorld)
+        const box=g.boundingBox.clone().applyMatrix4(mx)
+        if(box.distanceToPoint(mid)>8.5)continue
+        const mesh=new T.Mesh(g,o.material);mesh.matrixWorld.copy(mx)
+        wp.setFromMatrixPosition(mx)
+        const k=lockType(g)
+        if(k>=0&&k<names.length&&Math.abs(wp.x-pillarX)<.65&&Math.abs(wp.z-edge.z)<.9&&wp.y>t.h+1&&wp.y<t.h+2.6){
+          targets.push({mesh,k})
+          // Eight projected corners bound every triangle: include even a one-pixel exposed edge.
+          for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+            ndc.set(x,y,z).project(view);pixels.expandByPoint(tmp.set((1+ndc.x)*width/2,(1-ndc.y)*height/2))
+          }
+        }else world.push({mesh,box})
+      }
+    })
+    assert.deepEqual(targets.map(e=>e.k).sort(),[0,1,2],label+' must exercise all three fittings on the tall jamb')
+    if(label==='forecourt'){
+      const plate=targets.find(o=>o.k===0).mesh,shaft=world.find(({mesh,box})=>lockType(mesh.geometry)===3&&
+        Math.abs(mesh.matrixWorld.elements[12]-pillarX)<.04&&box.max.y>t.h+8)?.mesh
+      assert(shaft,'no tall jamb behind the lock')
+      const face=plate.matrixWorld,normal=new T.Vector3(0,0,1).transformDirection(face),q=new T.Vector3()
+      const probe=new T.Raycaster(q,normal.clone().negate(),0,1),vertex=plate.geometry.attributes.position
+      function toStone(local){
+        q.copy(local).applyMatrix4(face).addScaledVector(normal,.4)
+        return (probe.intersectObject(shaft,false)[0]?.distance??Infinity)-.4
+      }
+      for(const y of [.25,.5,.75]){
+        const gap=toStone(new T.Vector3(0,y,0)),depth=new T.Vector3().setFromMatrixScale(face).z
+        assert(gap>0&&gap<depth+.002,'the back of the outer lock must seat on the jamb, not float')
+      }
+      for(let i=0;i<vertex.count;i++){
+        const p=new T.Vector3().fromBufferAttribute(vertex,i)
+        if(Math.abs(p.z)<.0001)assert(toStone(p)>.002,'the shaft clips the front of the lock')
+      }
+      for(const {mesh,k} of targets.filter(t=>t.k!==0)){
+        const a=mesh.geometry.attributes.position,centre=new T.Vector3().setFromMatrixPosition(face)
+        let nearest=Infinity
+        for(let i=0;i<a.count;i++)nearest=Math.min(nearest,q.fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld).sub(centre).dot(normal))
+        assert(nearest>=-.001&&nearest<.005,names[k]+' must touch the face of the plate')
+      }
+    }
+    const ray=new T.Raycaster(),seen=[0,0,0],all=[0,0,0],hits=[]
+    for(let y=Math.max(0,Math.floor(pixels.min.y));y<Math.min(height,Math.ceil(pixels.max.y));y++)
+      for(let x=Math.max(0,Math.floor(pixels.min.x));x<Math.min(width,Math.ceil(pixels.max.x));x++){
+        ray.setFromCamera(tmp.set(2*(x+.5)/width-1,1-2*(y+.5)/height),view);ray.far=Infinity
+        let closest=Infinity,part=-1
+        for(const {mesh,k} of targets){
+          hits.length=0;ray.intersectObject(mesh,false,hits)
+          if(hits.length&&hits[0].distance<closest){closest=hits[0].distance;part=k}
+        }
+        if(part<0)continue
+        all[part]++;ray.far=closest-.0001
+        if(!world.some(({mesh,box})=>{
+          if(!ray.ray.intersectsBox(box))return false
+          hits.length=0;ray.intersectObject(mesh,false,hits);return hits.length>0
+        }))seen[part]++
+      }
+    assert(all.reduce((a,b)=>a+b,0)>18,label+' did not sample the lock silhouette')
+    if(t===trigger)for(let i=0;i<3;i++)assert(seen[i]>2,label+' cannot see the '+names[i]+': '+seen)
+    else assert.deepEqual(seen,[0,0,0],label+' sees the back of the outer lock: '+seen)
+  }
+  gate.open=wasOpen
+}
+
 // The following geometry and placement sweep covers the whole late-game map.
 for(const g of w.tideSeals)g.open=true
 // Keep the whole axis through each open gateway passable, including ramps.
@@ -207,6 +540,47 @@ for(const {cell,other,nx,nz,x,z} of map.arches){
 }
 for(const z of map.zones.values())for(const c of z.cells){
   if(!c.cut&&!c.steps)assert(map.clear(c.x,c.z,.29,0,c.h),'blocked centre '+c.id+'/'+c.cell)
+}
+
+// The gate buttresses stand on the road and pierce the wall walk above. Nobody
+// walks into the stone. A save made inside it still loads and can only leave.
+{
+  const z=w.outer.trigger.z,at=(x,z,y)=>({x,y,z}),reach=(p,dx,dz)=>{map.walk(p,dx,dz);return p}
+  let faces=0
+  for(const h of [0,w.jump.from.h])for(const s of [-1,1])for(const x of [-6.3,6.3]){
+    const near=h?0:8,saved=h?2.6:4.9,out=h?-s:s
+    if(!map.at(x,z+s*near,h))continue // the street ends before the east pier
+    faces++
+    const p=reach(at(x,z+s*near,h),0,-out*8),face=h?2.19:6.45
+    assert(Math.abs(p.z-z-s*(h?face-.29:face+.29))<.13,'walked into the gate buttress '+[x,h,s])
+    for(const side of [-1,1]){
+      const q=reach(at(x+side*4,z+s*(h?2.9:5.6),h),-side*8,0)
+      if(map.clear(x+side*4,z+s*(h?2.9:5.6),.29,0,h))assert(Math.abs(q.x-x)>2,'walked into the gate buttress from its side '+[x,h,s])
+    }
+    const old=at(x,z+s*saved,h)
+    assert(restoreCell(map,old),'an old save inside the buttress was refused')
+    reach(old,0,out*3);reach(old,0,-out*3)
+    assert(Math.abs(old.z-p.z)<.13,'a restored player can walk back into the stone')
+  }
+  assert.equal(faces,7)
+  // Walk diagonally from the cut-away corner of the rendered mesh. An enclosing
+  // rectangle would reject the starting point; crossed rectangles let the eye in.
+  const corners=[0,0],ray=new T.Raycaster()
+  for(const stone of gatePlinths)for(const y of [0,w.jump.from.h])for(const sx of [-1,1])for(const sz of [-1,1]){
+    const {x,z}=stone.position,{x:rx,z:rz}=stone.scale
+    const p=at(x+sx*(rx-.10),z+sz*(rz+.04),y)
+    if(!map.at(p.x,p.z,y)||map.floor(p.x,p.z,false,y)!==y||!map.clear(p.x,p.z,.29,0,y))continue
+    corners[Number(y>0)]++
+    reach(p,-sx*.42,-sz*.42)
+    ray.ray.origin.set(p.x,y+1.65,p.z)
+    ray.ray.direction.set(sx/rx,0,sz/rz).normalize()
+    assert(!ray.intersectObject(stone,false).length,'eye inside the bevel: '+[x,z,y,sx,sz])
+    ray.ray.direction.negate()
+    const gap=ray.intersectObject(stone,false)[0]?.distance
+    assert(gap>=.29-1e-5&&gap<.55,'wrong player clearance at bevel: '+[x,z,y,sx,sz,gap])
+  }
+  assert.deepEqual(corners,[6,8])
+  assert(!map.clear(3.29,z+4.8,.29,0,0)&&map.clear(2,z+4.8,.29,0,0),'gate basin')
 }
 
 // Check actual placement for authored chests, not just the position calculator.
@@ -376,3 +750,4 @@ for(const mode of ['challenge','all-cards']){
   assert(restored.saved&&restored.map.curtain.mirrors.every(g=>g.open))
 }
 console.log('01 verified',map.zones.size,'rooms,',map.tiles.size,'cells,',map.steps.length,'stairs and five named rewards.')
+await import('./check-way-signs.mjs')

@@ -100,3 +100,60 @@ console.log(`${falls.size} bosses knocked down, ${seated+1} on their knees or hi
 // A new boss needs no pose of her own.
 const {landingFor}=await import('./dist/knockdown.js')
 assert.equal(landingFor('unknown',0).base,'side')
+// Hair shades its own locks: the normals must equal those of three.js byte for byte, signed zeros included.
+const {dressHair}=await import('./dist/hair.js'),{random}=await import('./dist/geometry.js')
+const bytes=a=>Buffer.from(a.array.buffer,a.array.byteOffset,a.array.byteLength)
+let combed=0
+for(const [i,cut] of ['long','curls','waves','bob','braids','updo','ponytail'].entries()){
+  const joint=()=>new T.Group(),color=new T.Color(0x5b3524)
+  dressHair({tex,head:joint(),hair:joint(),front:joint(),rand:random(i),court:{color,accent:color,hair:cut,part:i%2?1:-1,length:20,fringe:i%6,wind:i%2===0},add(g){
+    const plain=g.clone();plain.computeVertexNormals()
+    assert(bytes(g.attributes.normal).equals(bytes(plain.attributes.normal)),cut+' hair normals');combed++
+  }})
+}
+assert(combed>1000)
+// Clothes, boots and ornaments use shorter routes to the same shapes. Three.js stays the reference, byte for byte.
+const {tube,grid,sample,Spline}=await import('./dist/geometry.js')
+const equal=(a,b,what)=>{
+  for(const k of ['position','normal','uv','index']){
+    const x=k==='index'?a.index:a.attributes[k],y=k==='index'?b.index:b.attributes[k]
+    assert.equal(x.array.constructor,y.array.constructor,what+' '+k);assert(bytes(x).equals(bytes(y)),what+' '+k)
+  }
+}
+const helix=Array.from({length:9},(_,i)=>[Math.sin(i),i*.3,Math.cos(i*1.7)])
+const paths=[[[0,0,0],[0,1,0]],[[0,0,-.5],[0,-.06,0],[0,0,.5]],[[1,0,0],[1,0,0],[2,0,0]],[[0,0,0],[-1,0,0],[1,0,0]],helix]
+// Keep the original helper's implicit radius (Three defaults undefined to 1).
+// Explicit zero and negative radii are valid and must not be replaced by 1.
+const probe=paths[1],referenceTube=r=>new T.TubeGeometry(new T.CatmullRomCurve3(probe.map(p=>new T.Vector3(...p))),probe.length*2,r,6)
+for(const [label,actual,expected] of [
+  ['omitted',tube(probe),referenceTube()],['undefined',tube(probe,undefined),referenceTube()],
+  ['zero',tube(probe,0),referenceTube(0)],['negative',tube(probe,-.125),referenceTube(-.125)],
+]){
+  assert(actual.attributes.position.array.every(Number.isFinite),label+' tube positions')
+  equal(actual,expected,'tube radius '+label);actual.dispose();expected.dispose()
+}
+for(const [i,path] of paths.entries())for(const loop of path.length>2?[false,true]:[false]){
+  const points=()=>path.map(p=>new T.Vector3(...p)),what=`tube ${i} ${loop}`
+  equal(tube(path,.03,7,path.length*2,loop),new T.TubeGeometry(new T.CatmullRomCurve3(points(),loop),path.length*2,.03,7,loop),what)
+  for(const [type,tension] of [['centripetal'],['chordal'],['catmullrom',.44]]){
+    const ours=new Spline(points(),loop,type,tension),three=new T.CatmullRomCurve3(points(),loop,type,tension)
+    for(let k=0;k<=60;k++){const a=ours.getPoint(k/60),b=three.getPoint(k/60);assert(['x','y','z'].every(e=>Object.is(a[e],b[e])),what+' '+type)}
+  }
+}
+for(const [cols,rows,wrap,reverse] of [[8,5,true,false],[7,6,false,true],[255,255,false,false],[3,2,true,true]]){
+  const fn=(u,v)=>[rows===2?0:Math.sin(u*6.283),v*2,rows===2?u:Math.cos(u*6.283)*(1-v*v)]
+  const g=grid(cols,rows,fn,wrap,reverse),plain=new T.BufferGeometry(),p=[],index=[]
+  for(let y=0;y<=rows;y++)for(let x=0;x<=cols;x++){
+    p.push(...fn(x/cols,y/rows))
+    const a=y*(cols+1)+x,b=a+cols+1
+    if(x<cols&&y<rows)index.push(...(reverse?[a,b,a+1,b,b+1,a+1]:[a,a+1,b,b,a+1,b+1]))
+  }
+  plain.setAttribute('position',new T.Float32BufferAttribute(p,3));plain.setAttribute('uv',g.attributes.uv);plain.setIndex(index);plain.computeVertexNormals()
+  const n=plain.attributes.normal
+  if(wrap)for(let y=0;y<=rows;y++){
+    const a=y*(cols+1),seam=new T.Vector3().fromBufferAttribute(n,a).add(new T.Vector3().fromBufferAttribute(n,a+cols)).normalize()
+    for(const i of [a,a+cols])n.setXYZ(i,seam.x,seam.y,seam.z)
+  }
+  equal(g,plain,`grid ${cols}x${rows}`)
+}
+assert.deepEqual(sample([[0,1,5],[1,3,4],[3,2,-1]],1),[3,4])

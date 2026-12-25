@@ -1,0 +1,318 @@
+// CPU side: actual exported meshes, animations and preset events, plus deterministic request races.
+// Image payloads are checked here; real decoding/WebGL is covered by check-character-tier-browser.mjs.
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
+import {loadTestRules} from './load-test-rules.mjs'
+import * as T from './dist/vendor/three.js'
+import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/character-assets.js'
+import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
+import {createFoe} from './dist/foes.js'
+import {practiceRoster,latestChoice} from './dist/practice-roster.js'
+globalThis.self??=globalThis
+let images=0
+globalThis.createImageBitmap=async b=>{const v=new Uint8Array(await b.slice(0,12).arrayBuffer());assert(v[0]===0xff&&v[1]===0xd8||v[0]===0x89&&v[1]===0x50||v[0]===0x52&&v[1]===0x49);images++;return {width:1,height:1,close(){}}}
+const native=fetch
+let gets=[]
+globalThis.fetch=async(input,opt)=>{
+  const u=new URL(typeof input==='string'?input:input.href??input.url,import.meta.url)
+  if(u.protocol==='blob:')return native(input,opt)
+  assert(u.pathname.includes('/dist/art/cast/'));gets.push(u.pathname.split('/').at(-1));return new Response(await readFile(u))
+}
+const select=new EventTarget();select.value='1';bindModelQuality(select)
+const set=v=>{select.value=v;select.dispatchEvent(new Event('input'))}
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+const until=async f=>{const end=Date.now()+30000;while(!f()){if(Date.now()>end)throw Error('timed out');await wait(20)}}
+const sizes={}
+for(const id of Object.keys(characterAssets)){
+  const group=new T.Group(),skin=characterModel(id,group),size=[]
+  for(const [v,tier] of [['1','lite'],['0','lite'],['2','full']]){
+    set(v);assert(await skin.start());assert.equal(skin.tier,tier);assert.equal(group.children.length,1)
+    let n=0,bone;skin.scene.traverse(o=>{if(o.isSkinnedMesh)n+=o.geometry.index?.count??o.geometry.attributes.position.count;if(o.isBone&&!bone)bone=o})
+    assert(n>0&&bone);const clip=id==='fujino'?'Lion Oath':'Idle';assert(skin.has(clip));assert(skin.has('Walk'))
+    skin.sample('Walk',.2);assert(bone.matrix.elements.every(Number.isFinite))
+    if(v!=='0')size.push(n)
+  }
+  skin.stop();assert.equal(group.children.length,0);assert(size[1]>size[0],id);sizes[id]=size
+  assert.equal(gets.filter(k=>k===shippedFiles(id,'lite')[0]).length,1,'balanced→performance must not reload')
+  globalThis.gc?.()
+}
+assert(images>=100)
+// A packed copy that is lost, damaged or not a model gets one try at its plain export. An actor that
+// has left, changed quality or simply loaded asks for nothing more.
+{
+  const serve=globalThis.fetch,name=u=>u.pathname.split('/').at(-1)
+  try{
+    for(const id of packedLite){
+      const [one,two]=shippedFiles(id,'lite'),plain=modelFile(id,'lite'),not=gzipSync('not a model')
+      const flip=async u=>{const b=await readFile(u);b[b.length-6]^=255;return new Response(b)}
+      const faults={
+        'part one 404':(u,n)=>n===one&&new Response('',{status:404}),'part two 404':(u,n)=>n===two&&new Response('',{status:404}),
+        'part two offline':(u,n)=>{if(n===two)throw TypeError('offline')},'damaged':(u,n)=>n===two&&flip(u),
+        'no model inside':(u,n)=>n===one?new Response(not.subarray(0,9)):n===two&&new Response(not.subarray(9))
+      }
+      const run=async(fault,after=()=>{})=>{
+        gets=[];set('1');const group=new T.Group(),skin=characterModel(id,group)
+        globalThis.fetch=async(input,opt)=>{
+          const u=new URL(input.href??input.url??input,import.meta.url)
+          if(u.protocol==='blob:')return serve(input,opt)
+          const n=name(u);gets.push(n);after(n,skin)
+          return await fault(u,n)||new Response(await readFile(u))
+        }
+        return {group,skin,ok:await skin.start()}
+      }
+      let r=await run(()=>null);assert(r.ok);assert.deepEqual(gets,[one,two],'a healthy copy is downloaded once');r.skin.stop()
+      for(const [label,fault] of Object.entries(faults)){
+        r=await run(fault);assert(r.ok,id+' keeps her stand-in: '+label);assert.equal(r.group.children.length,1)
+        assert.deepEqual(gets,label==='part one 404'?[one,plain]:[one,two,plain],id+' '+label);r.skin.stop()
+      }
+      // Everything fails: one try each, then the stand-in as before.
+      r=await run(()=>new Response('',{status:404}));assert(!r.ok);assert.deepEqual(gets,[one,plain]);r.skin.stop()
+      // She leaves, or the quality changes, while the damaged part is on its way.
+      r=await run(faults['part two 404'],(n,skin)=>{if(n===two)skin.stop()})
+      await wait(30);assert.deepEqual(gets,[one,two],id+' left the scene');assert.equal(r.group.children.length,0)
+      r=await run(faults['part two 404'],n=>{if(n===two)set('2')})
+      await until(()=>r.skin.tier==='full');assert(!gets.includes(plain),id+' changed quality');r.skin.stop()
+    }
+  }finally{globalThis.fetch=serve}
+}
+function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
+const pending=[]
+set('1')
+const host=new T.Group(),skin=characterModel('sosuke',host,()=>{},()=>{},(_,level,signal)=>new Promise((ok,bad)=>pending.push({level,signal,ok,bad})))
+const first=skin.start();set('2');const latest=skin.start()
+pending[1].ok(synthetic('new'));await latest;pending[0].ok(synthetic('stale'));assert(await first,'newly selected guests follow a superseding quality switch')
+assert.equal(skin.tier,'full');assert.equal(host.children.length,1)
+set('0');assert.equal(host.children.length,0);const lower=skin.start();pending[2].ok(synthetic('low'));await lower
+set('2');const offline=skin.start();pending[3].bad(Error('simulated offline'));assert.equal(await offline,false);assert.equal(skin.tier,'lite')
+set('1');set('2');const late=skin.start();skin.stop();pending[4].ok(synthetic('late after dispose'));await late;assert.equal(host.children.length,0)
+set('2')
+let attempts=[]
+const fresh=characterModel('yae',new T.Group(),()=>{},()=>{},async(_,tier)=>{attempts.push(tier);if(tier==='full')throw Error('offline full');return synthetic('fallback')})
+assert(await fresh.start());assert.equal(fresh.tier,'lite');assert.deepEqual(attempts,['full','lite']);fresh.stop()
+// A mounted character owns the decoded scene and clips, not their loader envelope.
+{
+  set('1')
+  const scene=new T.Group(),host=new T.Group(),geometry=new T.BoxGeometry(),texture=new T.Texture()
+  let disposed=0,closed=0
+  texture.image={close(){closed++}}
+  geometry.addEventListener('dispose',()=>disposed++)
+  scene.add(new T.Mesh(geometry,new T.MeshBasicMaterial({map:texture})))
+  const fallback=new T.AnimationClip('Only clip',1,[new T.NumberKeyframeTrack('.position[x]',[0,1],[0,2])])
+  const result=Proxy.revocable({scene,animations:[fallback]}, {})
+  const active=characterModel('lord_6',host,()=>{},()=>{},async()=>result.proxy)
+  assert(await active.start())
+  result.revoke()
+  assert.equal(active.scene,scene)
+  active.sample('unknown',0,.5)
+  assert.equal(scene.position.x,1,'missing named/idle clips still sample the first original clip')
+  active.stop()
+  assert.equal(host.children.length,0);assert.equal(disposed,1);assert.equal(closed,1)
+}
+const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()})
+set('1')
+const boss=createFoe('court_tide',tex)
+await until(()=>boss.root.getObjectByName('Cast court_tide lite'))
+boss.pose(1,0,0,0,0,1);boss.pose(1.5,0,0,0,0,.5);boss.pose(2);boss.pose(2.4,1,0,0,0,0,0,'tide_strike',0,null,0,0,1,null,.35)
+set('2');await until(()=>boss.root.getObjectByName('Cast court_tide full'));boss.release()
+const hero={root:new T.Group(),rig:new T.Group()},roster=practiceRoster(()=>hero)
+for (const id of ['sosuke','yayoi','yae']){
+  const result=await roster.load(id);result.actor.show();assert(hero.root.getObjectByName('Cast '+id+' full'))
+  result.actor.walk(.3,.016,1.5);result.actor.drawCast(.3,{eyeView:true});assert(hero.rig.visible)
+  result.actor.drawCast(.4,{eyeView:false});assert(!hero.rig.visible);result.actor.hide()
+  assert(hero.rig.visible&&!hero.root.children.length)
+}
+// An arena guest can finish parsing after the chooser is closed. Never promote
+// that invisible preview to the next quality, or throw away the active/retried rig.
+{
+  const picker=practiceRoster(()=>hero),choice=latestChoice(picker.load,picker.discard)
+  let resume,parsing=false,decoded=0,closed=0,commits=0,fails=0
+  const gate=new Promise(ok=>{resume=ok}),decode=globalThis.createImageBitmap
+  globalThis.createImageBitmap=async blob=>{
+    const im=await decode(blob);decoded++
+    if(!parsing){parsing=true;await gate}
+    return {...im,close(){closed++;im.close()}}
+  }
+  const show=fighter=>{commits++;fighter.actor.show()},fail=()=>{fails++}
+  set('1');const at=gets.length
+  const abandoned=choice.select('sosuke',show,fail)
+  await until(()=>parsing);choice.cancel();set('2');resume();await abandoned
+  globalThis.createImageBitmap=decode
+  assert.deepEqual(gets.slice(at),['Sosuke-Field.glb'],'cancelled guest requested new quality')
+  assert(decoded>0);assert.equal(closed,decoded,'every late image closes exactly once')
+  assert.equal(commits,0);assert.equal(fails,0);assert(!hero.root.children.length)
+  const retry=gets.length
+  await Promise.all([choice.select('sosuke',show,fail),choice.select('sosuke',show,fail)])
+  assert.deepEqual(gets.slice(retry),['Sosuke.glb'],'same guest should share the in-flight retry')
+  assert.equal(commits,1);assert.equal(fails,0);choice.cancel()
+  const selected=await picker.load('sosuke');const live=hero.root.getObjectByName('Cast sosuke full')
+  assert(live);assert(!hero.rig.visible);selected.actor.walk(.4,.016,1.6)
+  // A dismissed menu can already be closed before its asynchronous close event.
+  await choice.select('yayoi',()=>false,fail)
+  assert.equal(hero.root.getObjectByName('Cast sosuke full'),live);assert(!hero.rig.visible)
+  selected.actor.hide();const done=gets.length;set('1');assert.equal(gets.length,done)
+}
+// Every card a practice character can play needs a motion of its own. A missing clip used to
+// fall back to Idle, and the hit landed on a figure standing still.
+let played=0,lent=0
+{
+  loadTestRules(name=>readFileSync(new URL('./dist/'+name,import.meta.url),'utf8'))
+  const {G,catalog}=await import('./dist/rpg.js')
+  const {practice,disciplines}=await import('./dist/practice.js')
+  const {cues}=await import('./dist/duel.js')
+  const {gesture,footwork}=await import('./dist/strikes.js')
+  const {cardMotion,motions}=await import('./dist/card-motions.js')
+  const {trainees}=await import('./dist/practice-roster.js')
+  const families={sosuke:'spear',yayoi:'special',tsubaki:'whip',akari:'daggers',yae:'hammer'}
+  assert.deepEqual(Object.keys(trainees).filter(k=>k!=='yinling').sort(),Object.keys(families).sort())
+  const borrow=c=>Object.assign(c,{family:'daggers',form:0,heavy:false,ranged:false,pierce:false})
+  const listed={weapon_spear:'gale_01',tech_spear:'gale_02',weapon_special:'clock_01',tech_special:'clock_02',
+    weapon_whip:'briar_01',tech_whip:'briar_02',weapon_daggers:'twilight_01',arts_sleight_9:'sleight_10'}
+  const seen={}
+  for(const [who,family] of Object.entries(families)){
+    const style=Object.keys(disciplines).find(k=>disciplines[k].family===family)
+    const actor={family,style,freeOnly:true,...who==='akari'?{borrow}:{}},strikes=[]
+    for(const [school,d] of Object.entries(disciplines))if(d.family===family)for(const id of d.cards){
+      let cast
+      // Some cards need a shield, moonlight or an earlier attack.
+      for(const setup of [[],[0],[0,10],[1],[5]]){
+        const demo=practice(G.newGame(178,'all-cards'),family,undefined,actor);demo.choose(school)
+        if(setup.some(i=>!demo.dispatch({type:'play',index:i}).ok))continue
+        const action={type:'play',index:demo.state.battle.hand.indexOf(id)},res=demo.dispatch(action)
+        if(!res.ok)continue
+        cast=cues(res.events,action,false,null,actor).filter(c=>c.kind==='strike');break
+      }
+      assert(cast?.length,who+' cannot play '+id);strikes.push(...cast.map(c=>({c,school})))
+    }
+    // 万灯 as it settles, waits and all, then every attack she could draw with it.
+    const queues=[]
+    if(who==='akari')for(const [school,d] of Object.entries(disciplines))for(const id of d.cards)if(id==='arts_swarm_9'||d.family!==family){
+      for(const setup of [[],[0],[0,10],[1],[5]]){
+        const demo=practice(G.newGame(178,'all-cards'),d.family);demo.choose(school)
+        if(setup.some(i=>!demo.dispatch({type:'play',index:i}).ok))continue
+        const action={type:'play',index:demo.state.battle.hand.indexOf(id)},res=demo.dispatch(action)
+        if(res.ok){queues.push([id,cues(res.events,action,false,null,actor)]);break}
+      }
+    }
+    queues.sort((a,b)=>(b[0]==='arts_swarm_9')-(a[0]==='arts_swarm_9'))
+    const host=new T.Group(),skin=characterModel(who,host),took=[]
+    for(const [value,tier] of [['1','lite'],['2','full']]){
+      set(value);assert(await skin.start());assert.equal(skin.tier,tier)
+      const joints=[],feet=[]
+      skin.scene.traverse(o=>{if(o.isBone){joints.push(o);if(/^(r|l|right|left)_?foot$/i.test(o.name))feet.push(o)}})
+      const local=()=>joints.map(b=>b.quaternion.clone())
+      const furthest=(a,b)=>a.reduce((n,q,i)=>Math.max(n,q.angleTo(b[i])),0)
+      const ankle=()=>{host.updateMatrixWorld(true);return Math.min(...feet.map(b=>b.matrixWorld.elements[13]))}
+      const {grip,soles}=motions[who];let clock=5
+      skin.play(clock,null,grip,soles);const floor=ankle();assert.equal(feet.length,2)
+      // Leaving a battle halfway through a change of pose must not leave anything behind.
+      const clean=()=>{skin.sample('Idle',2);host.updateMatrixWorld(true);return joints.map(b=>b.matrixWorld.elements.slice())}
+      const midway=Object.values(motions[who].clips||{})[0]||'Crush',untouched=clean();skin.play(clock,null,grip,soles)
+      skin.play(clock+.1,[midway,.3],grip,soles);skin.play(clock+.15,[midway,.35],grip,soles)
+      for(const [i,m] of clean().entries())for(const [k,v] of m.entries())assert(Math.abs(v-untouched[i][k])<1e-5,who+' '+joints[i].name)
+      const names=[]
+      for(const {c,school} of strikes){
+        const id=c.artId||c.id,label=who+' '+tier+' '+id,at=age=>cardMotion(who,{id,move:c.move,magic:c.magic,age,span:c.span,hits:c.hits},skin.has)
+        const beats=c.magic?[c.impact]:[...new Set(c.hits.map(h=>h.at))]
+        for(const [k,age] of beats.entries()){
+          const take=at(age);assert(take,label+' stands still');assert.notEqual(take[0],'Idle',label);assert(skin.has(take[0]),label)
+          names.push([school,id,k,take[0],+take[1].toFixed(4)])
+        }
+        const first=at(beats[0]);if(listed[id]&&!c.magic){assert.equal(first[0],listed[id],label);seen[id]=true}
+        // Play it on screen: away from the idle at the hit, no boot under the floor, and all
+        // the way back afterwards without a jump.
+        skin.play(clock+=1,null,grip,soles);const still=local();let before=still,step=0
+        for(let age=0;age<=c.span+.22;age+=1/60){
+          skin.play(clock+age,age<=c.span?at(age):null,grip,soles)
+          if(c.magic)assert(ankle()>floor-.01,label+' sinks at '+age.toFixed(2))
+          if(age>c.span){const now=local();step=Math.max(step,furthest(before,now));before=now}else before=local()
+          if(Math.abs(age-beats[0])<1/120)assert(furthest(still,before)>.2,label+' does not leave the idle')
+        }
+        assert(step<.6,label+' snaps home: '+step.toFixed(2))
+        played++
+      }
+      // 万灯 deals her attacks of every other school.
+      if(who==='akari')for(const id of Object.keys(catalog.cards)){
+        const take=cardMotion(who,{id,move:catalog.cards[id].move?.kind||'cleave',age:.254,span:.6,hits:[{at:.254}]},skin.has)
+        assert(take&&skin.has(take[0]),'朱里 borrows '+id)
+      }
+      // The ankle can keep its height while the toe goes through the floor. Look at the boots.
+      if(queues.length){
+        host.position.y=0;skin.play(clock+=1,null,grip,soles);host.updateMatrixWorld(true)
+        const boots=[],v=new T.Vector3()
+        skin.scene.traverse(m=>{
+          if(!m.isSkinnedMesh)return
+          const {position,skinIndex,skinWeight}=m.geometry.attributes,ids=feet.map(b=>m.skeleton.bones.indexOf(b))
+          for(let i=0;i<position.count;i++){
+            let w=0;for(let k=0;k<4;k++)if(ids.includes(skinIndex.getComponent(i,k)))w+=skinWeight.getComponent(i,k)
+            if(w>.6&&m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld).y<.05)boots.push([m,i])
+          }
+        })
+        const low=(some=boots)=>{
+          host.updateMatrixWorld(true);let y=Infinity
+          for(const [m,i] of some)y=Math.min(y,m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld).y)
+          return y
+        }
+        assert(boots.length>400);const rest=low(),some=boots.filter((_,i)=>i%Math.ceil(boots.length/400)===0),tried=new Set(),landings=[]
+        for(const [id,queue] of queues)for(const c of queue){
+          const strike=c.kind==='strike',beats=strike?c.hits.map(h=>+h.at.toFixed(3)):[]
+          if(id!=='arts_swarm_9'){
+            const key=[c.move,c.magic,c.span.toFixed(3),beats].join()
+            if(!strike||tried.has(key))continue
+            tried.add(key);skin.play(clock+=1,null,grip,soles)
+          }
+          for(let age=0;age<=c.span;age+=1/60){
+            const lift=strike&&!c.magic?footwork(c,age,gesture(c,age)).lift:0;host.position.y=lift
+            skin.play(clock+=1/60,strike?cardMotion(who,{id:c.artId||c.id,move:c.move,magic:c.magic,age,span:c.span,hits:c.hits,lands:c.lands},skin.has):null,grip,soles)
+            const y=low(some)-rest
+            assert(y>-.01,who+' '+tier+' '+id+' > '+(c.artId||c.id)+' boot '+(-y*100).toFixed(1)+' cm under the floor at '+age.toFixed(3))
+          }
+          if(id==='arts_swarm_9'&&strike)landings.push(c.id)
+        }
+        for(const id of ['arts_zenith_2','arts_geode_9','arts_lastlight_9'])assert(landings.includes(id),'seed 178 no longer lends '+id)
+        assert(tried.size>20);lent=tried.size;host.position.y=0
+      }
+      took.push(names)
+    }
+    assert.deepEqual(took[0],took[1],who+' differs between the tiers')
+    if(who==='yae')for(const school of ['forge','bells','geode'])
+      assert(new Set(took[0].filter(n=>n[0]===school).map(n=>n[3])).size===3,'八重 '+school+' repeats one swing')
+    skin.stop()
+  }
+  assert.deepEqual(Object.keys(seen).sort(),Object.keys(listed).sort())
+}
+// Fujino's idle must fit the spheres that let the view, the shadow and the wet ground skip her, in both
+// tiers. They keep their centres, which sort the draws, and an assist is never culled by them.
+{
+  const {gunzipSync,gzipSync}=await import('node:zlib')
+  const [{fujino},{createYinling}]=await Promise.all([import('./dist/fujino.js'),import('./dist/yinling.js')])
+  const d=JSON.parse(gunzipSync(readFileSync(new URL('./dist/art/awakening/fujino.bin',import.meta.url))))
+  delete d.images;delete d.textures;for(const m of d.materials)for(const k in m)if(/map$/i.test(k))delete m[k]
+  const field=gzipSync(JSON.stringify(d)),models=fetch
+  globalThis.fetch=async(url,o)=>String(url).endsWith('fujino.bin')?new Response(field):models(url,o)
+  const post={id:0,x:0,h:0,z:0},eye=new T.PerspectiveCamera(),hero=createYinling(),v=new T.Vector3()
+  for(const tier of ['1','2']){
+    set(tier)
+    const layer=new T.Group(),guide=fujino(layer,{hidden:true,style:{setProperty(){}}}),meshes=[]
+    const step=dt=>{guide.update(post,false,{x:3,y:0,z:0},eye,dt);layer.updateMatrixWorld(true)}
+    step(0);await until(()=>layer.children[0]?.children.some(o=>o.name.startsWith('Cast ')))
+    layer.children[0].children.find(o=>o.name.startsWith('Cast ')).traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)})
+    step(.1);assert(meshes.length&&meshes.every(o=>!o.frustumCulled),'not measured before her first frame')
+    for(const o of meshes)o.computeBoundingSphere() // three.js does this when it first sorts her
+    const centres=meshes.map(o=>o.boundingSphere.center.clone())
+    let room=Infinity
+    for(let k=0;k<24;k++){
+      step(.73)
+      for(const o of meshes)for(let i=k%7;i<o.geometry.attributes.position.count;i+=7)
+        room=Math.min(room,o.boundingSphere.radius-o.getVertexPosition(i,v).distanceTo(o.boundingSphere.center))
+    }
+    assert(room>.1,'idle leaves its sphere: '+room)
+    assert(meshes.every((o,i)=>o.frustumCulled&&o.boundingSphere.center.equals(centres[i])))
+    guide.assist(hero,new T.Vector3(2,0,0),1.5,{entry:1,kind:'assist',hits:[]},0,0)
+    assert(meshes.every(o=>!o.frustumCulled))
+    layer.children[0].removeFromParent()
+  }
+  globalThis.fetch=models
+}
+console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

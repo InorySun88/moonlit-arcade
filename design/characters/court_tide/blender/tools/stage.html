@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; connect-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:">
+<title>月蚀迷城 · @@NAME@@ · 造型及动作对照</title>
+<style>
+:root{--ink:@@INK@@;--accent:@@ACCENT@@;--paper:#f6f4ee;--muted:#686978;--line:#d4d0c9;--active:#283049;--gold:#b8945b;color:#242739;background:var(--paper);font:14px/1.37 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;display:flex;flex-direction:column;height:100dvh;min-height:360px}header,footer,nav,.bar,fieldset,.horizontal{display:flex;align-items:center;gap:12px}header{height:81px;padding:0 3.2vw;color:#fdf7ee;background:var(--ink);border-bottom:2px solid #c3a26f}
+#moon{width:38px;flex-shrink:0;fill:#dec18a}header p{font-size:12px;letter-spacing:.27em;margin:2px 0}header small{letter-spacing:.13em;opacity:.78}
+h1{font:600 32px/1.14 "Songti SC","STSong",serif;letter-spacing:.16em;padding-left:26px;margin:0 0 0 16px;border-left:1px solid #fff4}
+header .sub{margin-right:auto}#weapon{color:#efd59f;font:600 17px "Songti SC",serif;letter-spacing:.19em}
+button,select{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:5px;min-height:34px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+button:hover,select:hover{background:#e6e5e6}button.on,button[aria-pressed=true],#play{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #cf8a34;outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+header button{color:#fff6e5;border-color:#ffffff66}header button:hover{background:#fff2}
+nav{min-height:62px;flex-wrap:wrap;padding:10px 2.4vw;justify-content:space-between}
+fieldset{min-width:0;margin:0;padding:0;border:0;gap:5px}fieldset b{font-size:11px;color:var(--muted);letter-spacing:.1em;margin-right:5px}
+#views button,#panes button{border-color:transparent}#views,#panes{gap:1px}
+main{flex:1;position:relative;display:flex;background:#e3e2eb;min-height:125px;overflow:hidden;border-block:1px solid #b9b7c1}
+#art{height:100%;width:25%;position:relative;overflow:hidden;background:#cfccd9;cursor:zoom-in}
+#flat{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-width:none}
+#canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#canvas:active{cursor:grabbing}#viewport{flex:1;min-width:0;position:relative;background:radial-gradient(ellipse at 50% 35%,#faf9fb,#dedde6 95%)}
+#labels{position:absolute;inset:0;display:flex;pointer-events:none}
+.panel{height:100%;flex:1;position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:12px 15px;box-shadow:inset 1px 0 #292b4e21}
+.panel span,.panel small{background:#fbfaffdd;padding:5px 9px;color:var(--ink);border-radius:3px;letter-spacing:.05em;font-size:13px;font-weight:600;backdrop-filter:blur(3px)}
+.panel small{font-weight:500;font-size:11.5px;color:#454660}
+#busy{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink);background:var(--paper);text-align:center;letter-spacing:.12em;z-index:3}
+footer{flex-direction:column;gap:10px;padding:15px 3vw 13px}
+.bar{width:100%;gap:8px}#scrub{touch-action:none;width:100%;display:block;margin:0;accent-color:var(--ink);position:relative;background:none;cursor:ew-resize}
+#track{flex:1;min-width:40px;position:relative;padding:8px 0}#beats{position:absolute;inset:0 8px;pointer-events:none}
+#beats i{width:7px;height:7px;background:#a76134;position:absolute;top:0;transform:translateX(-50%) rotate(45deg)}
+#frame,output{font-variant-numeric:tabular-nums;font-feature-settings:"tnum";color:var(--ink);font-weight:600;min-width:97px;text-align:right}
+#clip{font-weight:600;min-width:174px;max-width:min(33vw,340px);border-color:var(--accent);padding-right:10px}
+#play{min-width:66px}#cue{color:#724c33;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hint{font-size:12px;color:var(--muted);margin-left:auto}#info{font-size:12px;color:var(--muted)}
+dialog{background:#1e2130ef;border:none;padding:0;max-width:99vw;max-height:99dvh;overflow:hidden;border-radius:7px}dialog img{max-width:98vw;max-height:94dvh;display:block;object-fit:contain}dialog button{background:#fff;position:absolute;right:12px;top:12px}
+[hidden]{display:none!important}
+@media(max-width:1110px){nav{gap:5px;min-height:45px}fieldset b,#hint{display:none}nav button{padding:4px 7px}header{height:61px}h1{font-size:26px}footer{gap:5px;padding:9px 2vw}}
+@media(max-width:850px),(max-height:570px){header{height:45px;gap:7px;padding:0 11px}#moon{width:25px}h1{font-size:21px;padding-left:10px;margin-left:2px}header small,#info,.panel small,header .sub small,#hint{display:none}header p{font-size:10px}#weapon{font-size:14px}
+nav{padding:5px;gap:2px}body{font-size:12px}button,select{min-height:29px;padding:4px 6px}nav button{padding:3px 5px}.panel{padding:5px}.panel span{font-size:10px;padding:3px 5px}footer{gap:2px;padding:4px 8px 6px}#clip{min-width:90px;max-width:160px}#play{min-width:44px}#frame{min-width:70px}.bar{gap:5px}#cue{margin-left:auto}.bar:first-child{flex-wrap:wrap}#clock{display:none}}
+@media(max-width:580px){#cue{font-size:11px;max-width:44vw}nav{justify-content:center}#clip{max-width:135px}#moon,header p{display:none}#scrub{min-height:20px}}
+</style></head><body>
+<header>
+<svg id="moon" viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="M24 1A23 23 0 1 0 24 47A23 23 0 1 0 24 1M28 4A20 20 0 1 0 28 44A20 20 0 1 0 28 4"/><path d="m22 7 3.5 13.5L40 24l-14.5 3.5L22 41l-3-13.5L6 24l13-3.5z"/></svg>
+<div><p>月蚀迷城</p><small>造型与动作档案</small></div><h1>@@NAME@@</h1><div class="sub"><div id="weapon"></div><small id="tag"></small></div>
+<button id="showArt">正面原画</button><button id="sheet">设定图</button></header>
+<nav aria-label="对照选项">
+<fieldset id="panes"><b>对照</b></fieldset>
+<fieldset id="views"><b>机位</b><button data-y="0">正面</button><button data-y="42">斜侧</button><button data-y="90">侧面</button><button data-y="180">背面</button></fieldset>
+<fieldset><select id="focus" aria-label="取景"><option value="fit">全身</option><option value="wide">全景</option><option value="head">头肩</option><option value="hand">右手</option><option value="left">左手</option><option value="foot">尾腹 / 源足</option><option value="blade">武器</option></select><button id="grey">去发灰模</button><button id="path">轨迹</button><button id="reset">复位</button></fieldset>
+</nav>
+<main><div id="art"><img id="flat" alt="@@NAME@@批准原画"></div><div id="viewport"><canvas id="canvas" aria-label="同步模型，拖动旋转，滚轮或双指调整远近"></canvas></div><div id="labels"></div><div id="busy" role="status">正在读取内嵌模型…</div></main>
+<footer>
+<div class="bar"><select id="clip" aria-label="动作"></select>
+<button id="prev" aria-label="上一帧">−1 帧</button><button id="play">播放</button><button id="next" aria-label="下一帧">+1 帧</button>
+<select id="speed" aria-label="播放速度"><option value=".125">⅛ 倍</option><option value=".25">¼ 倍</option><option value=".5">½ 倍</option><option value="1" selected>原速</option></select>
+<button id="impact">命中拍 ›</button><span id="cue"></span><span id="hint">拖动旋转 · 滚轮缩放 · 空格播放 · ← → 逐帧</span></div>
+<div class="bar"><span id="info"></span><div id="track"><div id="beats"></div><input type="range" min="0" step="any" value="0" id="scrub" aria-label="时间轴"></div><output id="frame"></output><output id="clock"></output></div>
+</footer><dialog id="image"><img alt="角色设定"><button>关闭</button></dialog>
+<script>window.payload=@@DATA@@</script><script>@@CODE@@</script></body></html>

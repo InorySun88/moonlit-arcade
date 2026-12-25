@@ -1,11 +1,13 @@
 import {catalog,flowBlade} from './rpg.js'
 import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget,knowsJuzo} from './outer-wall-plan.js'
-import {fieldPostMeeting,shutGate} from './field-post-story.js'
+import {fieldPostMeeting,gatePursuit,gateShouts,gateRecognition,returnToPost} from './field-post-story.js'
 import {showFriendship} from './friendship-dialog.js'
+import {standingPortrait} from './story-portraits.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
+const barracksVoices={juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari']}
 const icon=id=>'<svg><use href="#'+id+'"/></svg>'
 const number=n=>String(n).padStart(2,'0')
 
@@ -54,8 +56,8 @@ export function fujinoAdvice(t,trip){
       '往西穿过军营，回旧军邮站。咱们去问问重藏，那面裂墙后头究竟是什么。')]:
     [t('Enter the city','进城'),t('Climb the Barracks Ascent. The way to the outer gate is barred. Try the west wing, by the Field Post.',
       '想进城，先顺着红毯走，沿军营地梯上去。通往外城门的大路落了闸，去西边的旧军邮站看看吧。')]
-  if(target===w.winch.trigger)return [t('Raise the grilles','升起军营铁栅'),
-    t('Follow the braziers west, then south to the winch at the Drum Steps.','沿火盆往西走，再折向南。擂鼓阶的绞盘能升起铁栅。')]
+  if(!w.winch.open)return [t('Explore the barracks','探索军营'),
+    t('There are still parts of the barracks we haven’t seen. Let’s look around.','军营里还有地方没看过呢。再四处看看吧。')]
   if(target===w.winch.exit.other||target===w.outer.back)return [t('Meet at the outer gate','去外城门见藤乃'),
     t('Go east to the lodge. Get past the guard and meet me at the outer gate.','往东回军营门房。过了守门的那家伙，我在外城门等你。')]
   if(target===w.jump.to)return [t('Cross the wall','登上外城墙'),
@@ -122,19 +124,37 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
   let story,guide,first,screen,index,post,card
   // The warning, combat briefing and farewell all speak through the same
-  // illustrated dialogue surface. No portrait is requested until it is shown.
-  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice=''}){
+  // illustrated dialogue surface. Load only the stage art and one-page lookahead.
+  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice='',face='',withFujino=false,upcoming=''}){
     release()
     card={advance,previous}
     screen='portrait'
     dialog.dataset.shot=shot;dialog.dataset.speaker=voice
-    picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)
-    if(chapter)picture('.yinling','yinling')
-    q('.sceneName small').textContent=shot==='post'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
+    if(shot==='post'){
+      // Fixed sides in the live Field Post: the host on the left, the
+      // party on the right. Do not introduce Fujino before her entrance.
+      dialog.toggleAttribute('data-post-with-fujino',withFujino)
+      picture('.postSpeaker',standingPortrait('juzo'),'juzo')
+      // Decode the next party pose in its hidden slot before that person
+      // speaks. The current cast and speaker still control visibility.
+      const ally=standingPortrait('fujino'),hero=standingPortrait('yinling')
+      if(withFujino||upcoming===ally)picture('.fujino',ally)
+      if(voice==='yinling'||upcoming===hero)picture('.yinling',hero)
+      if(!withFujino&&upcoming===ally)q('.fujino').decode?.().catch(()=>{})
+      if(voice!=='yinling'&&upcoming===hero)q('.yinling').decode?.().catch(()=>{})
+    }else{
+      if(shot==='grille')picture('.yinling',standingPortrait('yinling'))
+      else{picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)}
+      if(chapter)picture('.yinling','yinling')
+      if(shot==='gate'&&voice==='akari')picture('.gateGuest',face)
+      if(upcoming&&globalThis.Image)new Image().src=art+upcoming+'.webp'
+    }
+    q('.sceneName small').textContent=shot==='post'||shot==='grille'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
-    q('.who strong').textContent=voice==='juzo'?txt('Juzo','重藏'):voice==='prayer'?txt('Hint','提示'):voice==='join'?txt('Party','队伍'):txt(altarVoices[voice][1],altarVoices[voice][0])
+    const names=barracksVoices[voice]||altarVoices[voice]
+    q('.who strong').textContent=voice==='prayer'?txt('Hint','提示'):voice==='join'?txt('Party','队伍'):txt(names[1],names[0])
     q('.who span').textContent=notice
     q('.storyText p').textContent=line
     q('.storyCount').textContent=count
@@ -145,16 +165,18 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     next.focus({preventScroll:true})
   }
   function barracks(scene){
+    if(scene==='volley')return endBarracks('volley')
     const existing={
       listen:[
         ['juzo','……一、二、三。嘿，里头的铁锤一落，这块砖就往外蹦。王家工坊还没停炉哪。','…One, two, three. Hah! Every time that hammer falls, this brick jumps. Still firing the forge in the Royal Workshop, then.'],
-        ['juzo','又是哪个小子把正门的闸放下来了……唉，得顺着西边那排火盆，绕去擂鼓阶摇绞盘喽。','Which rascal dropped the grilles this time… Back round past the braziers to the west, all the way to the winch at the Drum Steps.']
+        ['juzo','又是哪个小子把正门的闸放下来了……唉，这帮家伙。','Which rascal dropped the grilles this time… Those fools.']
       ],
       gate:[
         ['fujino','银绫，搭把手。一起推……不成，门闩从里头落下来了。','Yinling, give me a hand. Push… No good. They’ve barred it from inside.'],
         ['yinling','军营里有个大叔，贴着墙数锤声。他说墙那边是王家工坊。','There was a man in the barracks counting hammer blows through the wall. He said the Royal Workshop was on the other side.'],
         ['fujino','贴着墙自言自语的？那准是重藏。走，回旧军邮站找他。','Talking to himself with his ear to the wall? That’ll be Juzo. Come on, back to the Field Post.']
       ],
+      // Neutral handoff for a solo journey or a legacy gate visit without the pursuit.
       breach:[
         ['yinling','大叔，外城门从里面闩住了。你知道怎么进工坊吗？','Sir, the outer gate is barred. Do you know a way into the workshop?'],
         ['juzo','进工坊？这儿就有道门。当年还是我带人砌上的。','The workshop? There’s a door right here. I led the detail that bricked it up.'],
@@ -170,15 +192,33 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     // a gate-first route. Meet him on the return trip instead.
     const meeting=flags.fujino_companion&&!flags.met_juzo_with_fujino&&(scene==='listen'||scene==='breach')
     const repeat=scene==='listen'&&flags.met_juzo_with_fujino
-    const pages=meeting?(scene==='listen'?fieldPostMeeting:[...fieldPostMeeting,...existing]):
-      repeat?[existing[trip.map.curtain.winch.open?0:1]]:gate&&flags.met_juzo_with_fujino?[existing[0],...shutGate]:
-      gate&&!knowsJuzo(trip.state)?[existing[0]]:existing
+    let pages=existing
+    if(gate){
+      const catchUp=trip.state.roomExploration.gateTalk
+      const recognition=flags.met_juzo_with_fujino?gateRecognition:!catchUp&&knowsJuzo(trip.state)?existing.slice(1):[]
+      pages=catchUp?[...gateShouts,...recognition]:[existing[0],...gatePursuit,...recognition]
+    }else if(scene==='breach'&&(meeting||flags.met_juzo_with_fujino)){
+      // An old save might have met Juzo and finished the gate before the shout existed.
+      // If the player came straight back, the old route can still get them into the city.
+      const handoff=trip.state.roomExploration.heardGatePursuit?returnToPost:existing
+      pages=meeting?[...fieldPostMeeting,...handoff]:handoff
+    }else if(meeting)pages=fieldPostMeeting
+    else if(repeat)pages=[fieldPostMeeting.at(-1)]
+    const played=new Set()
+    const joinsAt=meeting?fieldPostMeeting.findIndex(([voice])=>voice==='fujino'):-1
     function page(i){
       const [voice,zh,en,cue]=pages[i],last=i===pages.length-1
-      dialog.toggleAttribute('data-post-party',!!meeting&&i>=2&&i<fieldPostMeeting.length)
+      dialog.toggleAttribute('data-gate-sigh',gate&&cue==='sigh')
+      if(gate&&cue&&!played.has(cue)){
+        played.add(cue)
+        effect(cue==='pursuit'?'gatePursuit':'gateSigh')
+      }
+      dialog.toggleAttribute('data-post-party',joinsAt>=0&&i>=joinsAt&&i<fieldPostMeeting.length)
       dialog.toggleAttribute('data-post-scan',cue==='appraise')
       dialog.toggleAttribute('data-wide',scene!=='listen'||i>0)
-      portrait({voice,chapter:true,shot:gate?'gate':'post',title:gate?txt('Outer Gate','外城门'):txt('Field Post','旧军邮站'),
+      const withFujino=voice==='fujino'||!!flags.fujino_companion&&(!meeting||i>=joinsAt),after=pages[i+1]
+      portrait({voice,chapter:true,shot:gate?'gate':'post',pose:standingPortrait('fujino'),
+        face:standingPortrait(voice),withFujino,upcoming:after&&standingPortrait(after[0]),title:gate?txt('Outer Gate','外城门'):txt('Field Post','旧军邮站'),
         line:txt(en,zh),count:number(i+1)+'  /  '+number(pages.length),previous:i?()=>page(i-1):null,
         nextLabel:last&&scene!=='breach'?txt('Set out','出发'):null,
         advance:()=>{
@@ -203,20 +243,44 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       altar()
     }
     portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,notice,
-      pose:voice==='join'?'welcome':i<prayerPage?'guide':'welcome',shot:shrine?'votive':voice==='join'?'join':'pair',
+      pose:voice==='join'?'welcome':standingPortrait('fujino'),shot:shrine?'votive':voice==='join'?'join':'pair',
       count:number(n+1)+'  /  '+number(altarPages.length),previous:n&&i!==prayerPage+1?()=>move(-1):null,advance:()=>move(1),
       nextLabel:i===prayerPage?txt('Go to the statue','前往圣像'):voice==='join'?txt('Set out','一同出发'):null})
     if(shrine&&!alreadyFramed)lookAtAltar(true)
+  }
+  // A reminder is not a chapter page. Reuse the manuscript and its approved face
+  // without advancing altarPromise, repeating victory loot or praying on the player's behalf.
+  function prayerReminder(turnBack){
+    if(dialog.open||!trip.waitingPrayer)return
+    const n=altarPages.findIndex(p=>p.step>statueCue&&p.voice==='fujino')
+    const [zh,en]=altarPages[n].line
+    portrait({title:txt('Pray at the statue','向圣像祈祷'),line:txt(en,zh),chapter:true,
+      pose:standingPortrait('fujino'),nextLabel:txt('Back to the statue','返回圣像'),
+      advance:()=>{closePortrait();turnBack()}})
+  }
+  function grilleHint(first){
+    const atDoor=first==='grille'
+    portrait({title:atDoor?txt('Iron gate','军营铁栅'):txt('An unfamiliar mechanism','陌生的机关'),
+      voice:'yinling',shot:'grille',line:atDoor?
+        txt('The iron gate is shut… There must be a mechanism nearby that opens it.','铁门关着……这附近应该有能打开它的机关吧？'):
+        txt('There’s a mechanism here. What happens if I move it?','这里有个机关。动一下，会发生什么呢？'),
+      nextLabel:txt('Continue','继续'),advance:closePortrait})
   }
   function closePortrait(){
     if(screen==='portrait'&&dialog.open)dialog.close()
     card=null
   }
-  const picture=(selector,id)=>{
+  const picture=(selector,id,who)=>{
     const el=q(selector)
     if(el.dataset.pose===id)return
     el.dataset.pose=id
     el.src=art+id+'.webp'
+    // Never leave the last speaker's face under a new name while this one loads.
+    if(who&&el.dataset.who!==who){
+      el.dataset.who=who
+      if(el.complete===false)el.dataset.loading=''
+      el.onload=()=>{delete el.dataset.loading}
+    }
   }
   function draw(i,section=screen,received=false){
     skip.hidden=false
@@ -343,7 +407,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     tutorial.querySelector('span').textContent=txt('Tutorial','新手引导')
     oath.querySelector('span').textContent=txt('Lion oath','狮纹之誓 · 好感')
     skip.querySelector('use').setAttribute('href',first?'#skipSong':'#close')
-    guide=lessons(txt,touch,first,trip.state.campaignMode==='challenge')
+    guide=lessons(txt,touch,first,trip.state.campaignMode==='challenge').filter(row=>!first||row[0]!=='fight') // teach combat inside the first encounter; keep the optional reference
     topics.setAttribute('aria-label',txt('Tutorial topics','教程章节'))
     topics.replaceChildren(...guide.map(([,name],i)=>{
       const btn=document.createElement('button')
@@ -360,5 +424,5 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       picture('.fujino','welcome')
     }
   }
-  return Object.assign(open,{portrait,closePortrait,altar,barracks})
+  return Object.assign(open,{portrait,closePortrait,altar,prayerReminder,barracks,grilleHint})
 }

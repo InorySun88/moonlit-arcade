@@ -1,0 +1,103 @@
+// WebGL allocates render-target attachments on first bind and keeps them until a dispose event.
+// Drive the real pipeline with that lifetime model; no WebGL context is needed for this check.
+import assert from 'node:assert/strict'
+import * as T from './dist/vendor/three.js'
+import {lighting,pipeline} from './dist/light.js'
+import {createFoe} from './dist/foes.js'
+
+const was=Object.getOwnPropertyDescriptor(globalThis,'devicePixelRatio')
+try{
+  Object.defineProperty(globalThis,'devicePixelRatio',{value:1,configurable:true})
+  for(const halfFloat of [true,false]){
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(),canvas={clientWidth:320,clientHeight:180}
+    let color,allocated,disposals=0,ratio=0
+    const renderer={domElement:canvas,extensions:{has:()=>halfFloat},shadowMap:{},
+      setPixelRatio:r=>{ratio=r},setSize(){},
+      getDrawingBufferSize:v=>v.set(Math.floor(canvas.clientWidth*ratio),Math.floor(canvas.clientHeight*ratio)),
+      setRenderTarget(t){
+        if(!t?.depthTexture||t.texture.format!==T.RGBAFormat)return
+        if(!color){
+          color=t;t.addEventListener('dispose',()=>{allocated=undefined;disposals++})
+        }
+        assert.equal(t,color)
+        allocated??=t.samples
+        assert.equal(allocated,t.samples,'colour target reused attachments built for a different MSAA count')
+      },
+      render(){}}
+    const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
+    function frame(q,w,h,expectedDisposals){
+      const old=disposals
+      canvas.clientWidth=w;canvas.clientHeight=h;pipe.resize(q);pipe.render(0,0,0,1,false)
+      assert.equal(color.samples,halfFloat?[0,2,4][q]:0)
+      assert.equal(disposals-old,expectedDisposals,'invalidate only on size or sample changes')
+    }
+    frame(1,320,180,0);frame(0,330,180,1) // acquire single-sample attachments in Performance
+    frame(1,330,180,+halfFloat);frame(2,330,180,+halfFloat);frame(2,330,180,0)
+    frame(0,330,180,+halfFloat);frame(1,330,180,+halfFloat)
+    frame(0,180,330,1);frame(1,330,180,1) // resolution and sample count change together
+    // The post pass reads depth only for blur and the victory cut; every such frame must resolve it.
+    for(const [focus,rift,resolved] of [[0,null,false],[2,null,true],[0,new T.Vector4(.5,.5,0,-1),true],[0,new T.Vector4(.5,.5,0,1),false]]){
+      pipe.render(0,0,focus,1,false,0,rift)
+      assert.equal(color.resolveDepthBuffer,resolved)
+    }
+  }
+  // Lit programs are rebuilt when the number of visible point lights changes, so a guard,
+  // a chest or battle must take the spare slot instead of adding one.
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),prop=new T.Group(),counts=[]
+  prop.add(new T.PointLight());prop.visible=false
+  scene.add(new T.PointLight(),new T.PointLight(),prop)
+  const count=()=>{let n=0;scene.traverseVisible(o=>{if(o.isPointLight)n++});return n}
+  const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>true},shadowMap:{},
+    setPixelRatio(){},setSize(){},getDrawingBufferSize:v=>v.set(320,180),setRenderTarget(){},
+    render(s,c){if(s===scene&&c===camera)counts.push(count())}}
+  const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
+  for(const shown of [false,true,false]){prop.visible=shown;pipe.render(0,0,0,1,false)}
+  assert.deepEqual(counts,[3,3,3],'the visible point light count changed between frames')
+  // three.js deletes a program with its last material. Each enemy program gets one extra use, once,
+  // so releasing the enemy keeps it linked; every other program keeps its normal lifetime.
+  const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),foe=createFoe('court_moth',tex),keys=new Set()
+  foe.root.traverse(o=>{if(o.isMesh)keys.add(o.material.customProgramCacheKey())})
+  foe.release()
+  const programs=[...keys].map(key=>({cacheKey:'standard,'+key+',3',usedTimes:1})),world={cacheKey:'standard,3',usedTimes:1}
+  renderer.info={programs:[world,...programs]}
+  pipe.render(0,0,0,1,false)
+  const late={cacheKey:'standard,late-wraith,3',usedTimes:1}
+  renderer.info.programs.push(late)
+  for(let i=0;i<3;i++)pipe.render(0,0,0,1,false)
+  assert(programs.length>1&&[...programs,late].every(p=>p.usedTimes===2),'an enemy program is deleted with the enemy')
+  assert.equal(world.usedTimes,1,'a program that is not an enemy’s was kept')
+  // A model rehearsed behind the opening must leave no trace: nothing on the canvas, the live shadow
+  // map, visibility, layers and sorting spheres as before, and its shadow pass only where one is drawn.
+  {
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(),guide=new T.Group(),sun=new T.DirectionalLight()
+    const live=new T.WebGLRenderTarget(1,1),ready=new Set(),compiled=[],uploads=[],draws=[]
+    const map=new T.Texture({}),mesh=(o,mat)=>{o.material=mat;guide.add(o);return o}
+    const dress=mesh(new T.SkinnedMesh(new T.BufferGeometry()),new T.MeshStandardMaterial({map}))
+    const boots=mesh(new T.Mesh(),new T.MeshStandardMaterial()),spareBody=mesh(new T.Mesh(),new T.MeshStandardMaterial())
+    spareBody.visible=guide.visible=false;sun.castShadow=true;sun.shadow.map=live;scene.add(sun,guide)
+    let target=null
+    const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>true},shadowMap:{},
+      setPixelRatio(){},setSize(){},getDrawingBufferSize:v=>v.set(320,180),setRenderTarget(t){target=t},
+      properties:{get:m=>({currentProgram:{isReady:()=>ready.has(m)}})},
+      compile(o){assert(target);compiled.push(o)},initTexture(t){uploads.push(t)},
+      render(s,c){
+        assert(target,'a rehearsal reached the canvas')
+        assert.notEqual(sun.shadow.map,live)
+        const seen=[];s.traverseVisible(o=>{if(o.isMesh&&o.layers.test(c.layers))seen.push(o)})
+        assert(sun.layers.test(c.layers));draws.push([...seen,this.shadowMap.needsUpdate])
+      }}
+    const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
+    const untouched=()=>{
+      assert.equal(target,null);assert.equal(guide.visible,false);assert.equal(sun.shadow.map,live);assert.equal(dress.boundingSphere,null)
+      for(const o of [sun,dress,boots])assert.equal(o.layers.mask,1)
+    }
+    const run=n=>{for(let i=0;i<n;i++){pipe.rehearse(guide);untouched()}}
+    run(5);assert.deepEqual(compiled,[dress,boots]);assert.deepEqual(uploads,[map]);assert.equal(draws.length,0,'drawn before its program was linked')
+    ready.add(dress.material);ready.add(boots.material);run(2)
+    assert.deepEqual(draws,[[dress,true],[boots,true]]);assert.equal(pipe.rehearse(guide),false)
+    pipe.resize(0);run(5);assert.deepEqual(draws.slice(2),[[dress,false],[boots,false]]);assert.equal(pipe.rehearse(guide),false)
+  }
+}finally{
+  if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)
+  else delete globalThis.devicePixelRatio
+}

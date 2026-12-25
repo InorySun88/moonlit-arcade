@@ -30,6 +30,47 @@ export function minimap(trip){
   ground.width=ground.height=512
   const pi=Math.PI
   let cache,previous,route
+  // The first two districts share one sample grid between neighbouring views: 16 samples
+  // from one cell centre to the next. Keep each such patch until a gate or the map changes.
+  const patches=new Map(),ahead=[],blank=new Int16Array(256).fill(-1)
+  let plan,lastBlock,shutters,needAhead,footX,footZ
+  function keepPatches(map){
+    let state=map.blocks.length+(map.curtain?.tree.open?'+':'-')
+    for(const {gate} of map.blocks)if(gate)state+=gate.open?1:0
+    if(map===plan&&map.blocks.at(-1)===lastBlock&&state===shutters)return
+    plan=map;lastBlock=map.blocks.at(-1);shutters=state
+    patches.clear()
+  }
+  function patch(map,level,col,row){
+    const key=level+'/'+col+'/'+row
+    let ids=patches.get(key)
+    if(ids)return ids
+    const h=(level-1)*rise
+    ids=blank
+    for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+      const u=(col*16+i+.5)*span/16,v=(row*16+j+.5)*span/16,t=map.at(u,v,h)
+      if(floorAt(map,t,u,v,h)!==level||!map.clear(u,v,.29,0,h))continue
+      if(ids===blank)ids=blank.slice()
+      ids[j*16+i]=t.tower?-2:t.id
+    }
+    patches.set(key,ids)
+    return ids
+  }
+  // Read the next cells' new edges and the far end of a stair over the following frames,
+  // so that crossing a doorway only has to repaint. Anything still missing is read then.
+  function lookAhead(map,level,cx,cz){
+    ahead.length=0
+    const c=Math.round(cx/span),r=Math.round(cz/span)
+    const want=(l,col,row)=>{if(!patches.has(l+'/'+col+'/'+row))ahead.push([l,col,row])}
+    for(let k=-4;k<4;k++){want(level,c+k,r-5);want(level,c+k,r+4);want(level,c-5,r+k);want(level,c+4,r+k)}
+    const h=(level-1)*rise
+    for(const s of map.at(cx,cz,h)?.steps||[]){
+      const down=Math.abs(s.h-h)<.1,side=down?-1:1,to=1+Math.round((down?s.base:s.h)/rise)
+      if(to===level)continue
+      for(let j=-4;j<4;j++)for(let i=-4;i<4;i++)want(to,c+side*Math.round(s.dx)+i,r+side*Math.round(s.dz)+j)
+    }
+    ahead.reverse()
+  }
   // A restored 2D canvas has a blank bitmap and default drawing state.
   // The player may be stationary when either backing store returns.
   ground.addEventListener('contextrestored',()=>{cache=previous=null})
@@ -38,9 +79,16 @@ export function minimap(trip){
     const {x,z}=focus,cx=Math.round(x/span)*span,cz=Math.round(z/span)*span
     const gw=ground.width,gh=ground.height,width=canvas.width,height=canvas.height
     const key=[map.area.id,room,level,cx,cz,gates,trip.minimapRevision??trip.revision,gw,gh].join('/')
-    const frame=[key,x,z,focus===player,heading,yaw,width,height].join('/')
+    const onFoot=focus===player,frame=[key,x,z,onFoot,heading,yaw,width,height].join('/')
     if(frame===previous&&tree===route)return
     previous=frame;route=tree
+    // The HUD also redraws for yaw, route, camera and context changes. None
+    // of those is a step. Compare scalars: the game mutates its player vector.
+    if(onFoot&&footX!==undefined&&(x!==footX||z!==footZ)&&cache===key&&map===plan){
+      if(needAhead){lookAhead(map,level,cx,cz);needAhead=false}
+      for(let n=0;n<2&&ahead.length;n++)patch(map,...ahead.pop())
+    }
+    footX=onFoot?x:undefined;footZ=onFoot?z:undefined
     // Cover the wider cellar halls with the same number of ground samples.
     const density=(map.survey?8:16)/span,scale=density*240/128
     const h=(level-1)*rise,rotation=northUp(map)?0:pi/2
@@ -54,12 +102,20 @@ export function minimap(trip){
       g.setTransform(gw/128,0,0,gh/128,0,0)
       // Adjacent samples often have the same opaque colour. Draw each horizontal
       // run once, keeping the exact collision, floor and room test for every pixel.
+      const shared=!map.survey,col=Math.round(cx/span)-4,row=Math.round(cz/span)-4,near=[]
+      if(shared){
+        keepPatches(map)
+        for(let k=0;k<64;k++)near.push(patch(map,level,col+k%8,row+(k>>3)))
+      }
       for(let j=0;j<128;j++){
         const v=cz+(j-63.5)/density
         let start=0,colour=null
         for(let i=0;i<=128;i++){
           let next=null
-          if(i<128){
+          if(shared&&i<128){
+            const id=near[(j>>4)*8+(i>>4)][(j&15)*16+(i&15)]
+            if(id!==-1)next=id===room?'#728fa2':'#425b71'
+          }else if(i<128){
             const u=cx+(i-63.5)/density,t=map.at(u,v,h)
             if(floorAt(map,t,u,v,h)===level&&map.clear(u,v,.29,0,h))
               next=(t.tower?-2:t.id)===room?'#728fa2':'#425b71'
@@ -69,6 +125,7 @@ export function minimap(trip){
           start=i;colour=next
         }
       }
+      needAhead=shared
       for(const s of map.steps){
         // Show the portions leading to the floors immediately above and below.
         const floors=Math.round((s.h-s.base)/rise),below=Math.round((s.h-h)/rise)
@@ -238,7 +295,7 @@ function sheet(z){
   if(d===6&&z.level!==1)return z.level<1?12:13
   return d
 }
-export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin},reveal){
+export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin,initialRegion},reveal){
   const nav=$('regions'),container=$('rooms'),picker=$('roomPicker'),places=$('landmarks'),floors=$('floors'),routes=$('routes')
   const visited=trip.state.visited,active=map.area.id
   const title=a=>txt(a.en,a.name)
@@ -260,6 +317,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     survey.hidden=true
     survey.replaceChildren()
     const area=trip.area(id),all=Array.from(area.zones.values()),local=id===active
+    const winch=area.curtain?.winch
+    const winchKnown=winch&&(winch.open||trip.state.roomExploration.rooms['0:'+winch.trigger.id]?.visited[winch.trigger.cell])
     const road=mainRoad(area)
     // North is up on the avenue. Only rotate display bounds, never travel coordinates.
     const authored=northUp(area),levels=area.curtain?1:area.lift.stops.length
@@ -272,7 +331,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     tab.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id)))
     for(const el of [container,picker,places,floors,routes])el.replaceChildren()
     container.classList.toggle('cellar',!!area.survey)
-    container.classList.toggle('procession',!!area.avenuePlan)
+    // Keeps the tabs in one row on every floor, with or without a gold-road room.
+    container.classList.toggle('procession',!!road)
     const district=room=>sectionOf(area.zones.get(room)||area.zones.get(0))
     function detail(room){
       survey.hidden=true
@@ -352,7 +412,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         if(device===area.curtain.breach){
           const met=knowsJuzo(trip.state)
           locate('',z.en+mark+(met?' · Juzo':''),z.name+mark+(met?' · 重藏':''),z,device.trigger,0)
-        }else if(device===area.curtain.winch)locate('',z.en+mark+' · Winch',z.name+mark+' · 绞盘',z,device.trigger,Math.PI)
+        }else if(device===winch&&winchKnown)
+          locate('',z.en+mark+' · Mechanism',z.name+mark+' · 机关',z,device.trigger,Math.PI)
         else if(room===38&&!area.curtain.breach.open)continue
         else if(room===post.id)locate('',z.en+mark+' · Fujino',z.name+mark+' · 藤乃',z,post,0)
         else locate('',z.en+mark,z.name+mark,z,mirror?.origin||z.bossTile||z.cells.find(t=>t.drop),mirror&&mirror.side*Math.PI/2)
@@ -429,13 +490,13 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         if(a.other.id!==a.cell.id)roomArches.get(a.other.id)?.push(a)
       }
     }
-    for(const [i,z] of all.entries()){
-      const n=String(authored?z.id:i+1).padStart(2,'0'),current=here===z.id
-      const label=floorLabel(z.level,area.curtain&&z)+' · '+n+' · '+title(z)
-      const b=button(container,current?'✦':n,()=>select(z))
+    const number=(z,i)=>String(authored?z.id:i+1).padStart(2,'0')
+    const labelOf=(z,i)=>floorLabel(z.level,area.curtain&&z)+' · '+number(z,i)+' · '+title(z)
+    const draw=(z,i)=>{
+      const label=labelOf(z,i),current=here===z.id
+      const b=button(container,current?'✦':number(z,i),()=>select(z))
       b.setAttribute('aria-label',label)
       b.title=label
-      picker.add(new Option(label,String(z.id)))
       if(current)b.setAttribute('aria-current','location')
       b.dataset.floor=z.level
       b.dataset.room=z.id
@@ -476,7 +537,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         if(z.cells.some(t=>t.mirror||t.rear||t.returnMirror||t.bolt||t===area.chapelPost?.trigger))
           mark({u:0,v:0,w:1,d:1},b,.1,.13,'glass')
         if(area.ports.some(p=>p.room===z.id))mark({u:0,v:0,w:1,d:1},b,.9,.1,'gate')
-        continue
+        return b
       }
       shape(b,drawn,authored)
       for(const a of roomArches.get(z.id))
@@ -489,7 +550,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         for(const t of z.cells)if(t.mirror||t.returnMirror)mark(drawn,b,t.u+.82,t.v+.78,'gate')
       }
       if(!id){
-        for(const g of area.curtain.devices)if(g.trigger.zone===z)
+        for(const g of area.curtain.devices)if(g.trigger.zone===z&&(g!==winch||winchKnown))
           mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
         if(z.type==='休息'||z.type==='入口')mark(drawn,b,z.cells[0].u+.45,z.cells[0].v+.25,'votive')
         for(const t of z.caches||[])if(trip.unopened(t))mark(drawn,b,t.u+.78,t.v+.23,'cache')
@@ -497,6 +558,14 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       }
       if(road?.has(z.id))b.classList.add('procession')
       if(z.champion&&!trip.clearedBoss(z.bossTile,id))mark(drawn,b,z.bossTile.u+.24,z.bossTile.v+.5,'sentry')
+      return b
+    }
+    // Wall and avenue sheets show one floor at a time: draw a room when its
+    // floor is first shown. The journey cannot change while the map is open.
+    const drawnRooms=[]
+    for(const [i,z] of all.entries()){
+      picker.add(new Option(labelOf(z,i),String(z.id)))
+      if(area.survey)draw(z,i)
     }
     let overview=true,deck=local?currentFloor:1
     const tower=document.createElement('button')
@@ -543,10 +612,9 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         container.style.aspectRatio=w*(avenue?1.05:1)+'/'+d
         container.style.minWidth=w*(area.avenuePlan?46:level?39:avenue?29:30)+'px'
         container.style.maxWidth=w*(area.avenuePlan?68:level?Math.max(48,Math.min(108,innerHeight*.38/d)):avenue?39:44)+'px'
-        for(const [i,z] of plan.entries()){
+        container.replaceChildren(...plan.flatMap((z,i)=>matches(z)?[drawnRooms[i]??=draw(all[i],i)]:[]))
+        for(const [i,z] of rooms.entries()){
           const b=container.children[i]
-          b.classList.toggle('remote',!matches(z))
-          if(!matches(z))continue
           b.style.gridColumn=(z.u-u+1)+' / span '+z.w
           b.style.gridRow=(z.v-v+1)+' / span '+z.d
         }
@@ -611,5 +679,5 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     floors.append(tower)
     filter(null)
   }
-  render(active)
+  render(initialRegion??active)
 }

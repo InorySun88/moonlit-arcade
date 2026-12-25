@@ -186,6 +186,44 @@ for(const reload of [false,true]){
  console.log('defeat after reload returns to checkpoint',checkpoint)
 }
 
+// Defeat names the move that landed and lists exactly what the checkpoint
+// takes back. Both survive closing the page on the results.
+{
+ const {gains}=await import('./dist/satchel.js')
+ const fall=(collect,prepare)=>{
+  const {j,mem}=arrive(8),s=j.state,start={lv:s.lv,gold:s.gold,items:s.items.length}
+  collect?.(s)
+  assert(G.startBattle(s,{zone:0,node:8,type:'战斗',monsters:[{id:'court_bull',kind:'boss'}]}).ok)
+  for(let n=0;s.battle&&n<9;n++){s.hp=20;prepare(s,s.battle);assert(j.dispatch({type:'endTurn'}).ok)}
+  assert.equal(j.receipt.outcome,'lose')
+  const run=make(mem);run.begin()
+  assert(j.receipt.blow);assert.deepEqual(run.receipt,j.receipt);assert.deepEqual(gains(run.setback().loot),gains(j.setback().loot))
+  const {blow}=run.receipt,back=run.setback()
+  assert.equal(back.zone.name,'沉钟葬堂');assert.equal(back.region,null)
+  run.leave()
+  assert.deepEqual({lv:run.state.lv,gold:run.state.gold,items:run.state.items.length},start)
+  assert.deepEqual(gains(run.setback().loot),[])
+  return {blow,back}
+ }
+ const hot=fall(s=>{
+  for(let i=0;i<2;i++)G.giveGear(s,G.makeGear(s,0,'boots','common',undefined,'solo_boots_01'))
+  s.cardRewards=[];s.gold+=40;s.potions++;s.xp+=9;s.worldState.inventory.probe=1
+ },(s,b)=>{b.heat=100})
+ assert.deepEqual([hot.blow.foe,hot.blow.name,hot.blow.charged,hot.blow.damage],['玄角牛魔女','震地',false,20])
+ assert(hot.blow.heat>0&&hot.blow.heat<=100)
+ assert.equal(hot.back.xp,9)
+ const boots=G.getContent().equipment.solo_boots_01.name
+ assert.deepEqual(gains(hot.back.loot),['40 G',boots+' × 2','1 × probe','1 × '+G.getContent().items.healing_potion.name])
+ const shield=fall(null,(s,b)=>{
+  const e=b.enemies[0],t=G.getContent().monsters.court_bull.thresholds[0]
+  e.hp=b.hp=Math.round(e.maxhp*.6);e.thresholdDone=[t.id];e.thresholdQueue=[structuredClone(t)]
+  G.afterAction(s,true);b.heat=0;assert(e.violet)
+ })
+ assert(shield.blow.charged&&!shield.blow.heat)
+ assert.deepEqual(gains(shield.back.loot),[])
+ console.log('defeat explains',hot.blow,'and takes back',gains(hot.back.loot))
+}
+
 // Walk through the actual doorways, including lateral approaches that never
 // touch the model, both save modes, waiting, and trying to cross the boundary.
 {
@@ -417,3 +455,7 @@ for(const mode of ['all-cards','challenge'])for(const cut of [false,true]){
   assert(pairs.has('mob_1_1+mob_1_9'),'Crown Banner Walk keeps its authored normal pair')
 }
 console.log('Roaming restores regional solo/pair rosters; Chapel 50 contact, neutral opening, cable roster and reload passed for both modes.')
+await import('./check-save-pack.mjs')
+
+const {checkCheckpointLoss}=await import('./test-checkpoint-loss.mjs')
+checkCheckpointLoss({G,make,newMemory})

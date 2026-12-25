@@ -1,5 +1,7 @@
 // Optional real game + Chromium test: CHROMIUM_PATH=/path/to/chromium
 // node check-fujino-guidance.mjs --browser (requires Playwright)
+// --post-browser: actual Field Post artwork. --grille-browser: signed-game
+// progression fixtures, both exploration orders, and the separate outer gate.
 import assert from 'node:assert/strict'
 import {createReadStream} from 'node:fs'
 import {createServer} from 'node:http'
@@ -7,7 +9,211 @@ import {createRequire} from 'node:module'
 import {resolve,extname,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-export async function checkBrowser(cases){
+// This save was earned by walking a new game, then taking the gate-first
+// route back to the post. No teleport or injected campaign flag is needed.
+async function checkPostPortraits(browser,url,{mode,key,atPost}){
+  const {fieldPostMeeting,returnToPost}=await import('./dist/field-post-story.js')
+  const {standingPortrait}=await import('./dist/story-portraits.js')
+  const ctx=await browser.newContext({viewport:{width:1024,height:460},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+  try{
+    const p=await ctx.newPage(),errors=[]
+    p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+    await p.goto(url+'/moon.svg');await p.evaluate(([key,raw])=>localStorage.setItem(key,raw),[key,atPost])
+    await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+    await p.waitForSelector('body.ready',{timeout:150000});await p.locator('#play').click()
+    await p.locator('#journey [data-act=interact]').first().click()
+    const story=p.locator('#awakening[open][data-shot=post]'),art=story.locator('.postSpeaker')
+    const checkPortraits=async(voice,withFujino)=>{
+      await art.waitFor({state:'visible'});const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
+      assert(src.endsWith('/'+standingPortrait('juzo')+'.webp'))
+      const right=story.locator(voice==='yinling'?'.yinling':'.fujino'),other=story.locator(voice==='yinling'?'.fujino':'.yinling')
+      assert.equal(await other.isVisible(),false);assert.equal(await right.isVisible(),voice==='yinling'||withFujino)
+      if(voice==='yinling'||withFujino){
+        assert((await right.evaluate(async e=>{await e.decode();return e.currentSrc})).endsWith('/'+standingPortrait(voice==='yinling'?'yinling':'fujino')+'.webp'))
+        const box=await right.boundingBox(),stage=await story.locator('.storyArt').boundingBox(),left=await art.boundingBox()
+        assert(left.x+left.width*.55<stage.width*.5&&box.x+box.width*.5>stage.width*.5,'fixed left/right anchor')
+      }
+    }
+    async function check(index){
+      const [voice,zh,,cue]=fieldPostMeeting[index]
+      assert.equal(await story.getAttribute('data-speaker'),voice)
+      assert.equal(await story.locator('.storyText p').textContent(),zh)
+      assert.equal(await story.evaluate(e=>e.hasAttribute('data-post-scan')),cue==='appraise')
+      await checkPortraits(voice,index>=2)
+      if(index===1){
+        const ally=story.locator('.fujino');assert(!await ally.isVisible())
+        assert((await ally.evaluate(async e=>{await e.decode();return e.currentSrc})).endsWith('/guide.webp'))
+      }
+      if(index===19||index===29){
+        const hero=story.locator('.yinling');assert(!await hero.isVisible())
+        assert((await hero.evaluate(async e=>{await e.decode();return e.currentSrc})).endsWith('/yinling.webp'))
+      }
+    }
+    for(let i=0;i<fieldPostMeeting.length;i++){
+      await check(i)
+      if(i===2){await story.locator('.prev').click();await check(1);await story.locator('.advance').click();await check(2)}
+      await story.locator('.advance').click()
+    }
+    for(const [voice,zh] of returnToPost){
+      assert.equal(await story.getAttribute('data-speaker'),voice)
+      assert.equal(await story.locator('.storyText p').textContent(),zh)
+      await checkPortraits(voice,true)
+      await story.locator('.advance').click()
+    }
+    assert.equal(await story.count(),0,'the ballista follows the last spoken line')
+    assert.deepEqual(errors,[]);console.log('Field Post: illustrated speakers, stage cue, Back and gate-first handoff passed.')
+  }finally{await ctx.close()}
+}
+// Both saves came from the same actual new-game journey, either after the final
+// line but before the shot, or after impact but before closing the aftermath.
+async function checkPostContinue(browser,url,{mode,key,beforeImpact,afterImpact}){
+  const ctx=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+  try{
+    const p=await ctx.newPage(),errors=[]
+    p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+    for(const [raw,stage] of [[beforeImpact,'volley'],[afterImpact,'after']]){
+      await p.goto(url+'/moon.svg');await p.evaluate(([key,raw])=>localStorage.setItem(key,raw),[key,raw])
+      await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+      await p.waitForSelector('body.ready',{timeout:150000})
+      // Use the game's normal Performance setting for the software-GPU smoke.
+      // The animation still advances on real rendered frames, not a test clock.
+      await p.locator('#quality').evaluate(select=>{select.value='0';select.dispatchEvent(new Event('input'))})
+      await p.locator('#play').click()
+      if(stage==='volley'){
+        await p.waitForSelector('body.riding')
+        assert.equal(await p.locator('#awakening[open]').count(),0,'17 spoken lines stay completed')
+      }
+      const story=p.locator('#awakening[open][data-shot=post]')
+      await story.waitFor({timeout:300000})
+      assert.equal(await story.locator('.storyText p').textContent(),'……你倒是先说一声啊！')
+      assert.equal(await story.locator('.who strong').textContent(),'藤乃')
+      assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state.roomExploration.fieldPostPhase,key),'after')
+      await story.locator('.advance').click()
+      assert.equal(await story.locator('.who strong').textContent(),'重藏')
+      assert.match(await story.locator('.storyText p').textContent(),/脚底下当心/)
+      await story.locator('.advance').click()
+      assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state.roomExploration.fieldPostPhase,key),undefined)
+      assert.equal(await story.count(),0)
+    }
+    assert.deepEqual(errors,[]);console.log('Field Post: title Continue before/after impact resumes automatically without repeating the dialogue or breach.')
+  }finally{await ctx.close()}
+}
+// Enter through the actual title Continue with a save earned on the walking route.
+async function checkGateScene(browser,url,{mode,key,atGate}){
+  const ctx=await browser.newContext({viewport:{width:1024,height:460},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+  try{
+    const p=await ctx.newPage(),errors=[]
+    p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+    await p.goto(url+'/moon.svg');await p.evaluate(([key,raw])=>localStorage.setItem(key,raw),[key,atGate])
+    await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+    await p.waitForSelector('body.ready',{timeout:150000});await p.locator('#play').click()
+    await p.locator('#journey [data-act=interact]').first().click()
+    const story=p.locator('#awakening[open][data-shot=gate]'),guest=story.locator('.gateGuest')
+    await story.waitFor();assert.equal(await guest.getAttribute('src'),null,'the retired guest must not be requested')
+    const speakers=[],cues=[]
+    while(await story.count()){
+      const who=await story.getAttribute('data-speaker')
+      speakers.push(who)
+      if(who==='unknown'){
+        await p.waitForFunction(()=>getComputedStyle(document.querySelector('.storyArt .fujino')).opacity==='0')
+        assert.equal(await story.locator('.who strong').textContent(),'不明身份')
+      }
+      if(await story.evaluate(e=>e.hasAttribute('data-gate-sigh')))cues.push(who)
+      if((await story.locator('.storyText p').textContent())==='哦哦哦！真不愧是小凝！'){
+        assert.equal(who,'fujino');assert.equal(await story.locator('.who strong').textContent(),'藤乃')
+        assert(await story.locator('.fujino').evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/guide.webp')&&e.naturalWidth>0&&getComputedStyle(e).opacity!=='0'}))
+        assert(!await guest.isVisible());await story.locator('.prev').click();await story.locator('.advance').click()
+        assert.equal(await story.getAttribute('data-speaker'),'fujino');assert(!await guest.isVisible())
+      }
+      assert(speakers.length<=17)
+      await story.locator('.advance').click()
+    }
+    assert.equal(speakers.length,mode==='challenge'?8:17);assert.equal(speakers.filter(id=>id==='unknown').length,3)
+    assert(!speakers.includes('akari'));assert.deepEqual(cues,mode==='challenge'?[]:['fujino'])
+    assert.deepEqual(errors,[])
+  }finally{await ctx.close()}
+}
+// Real pre-pursuit #168 saves, entered from the title as a returning player.
+// Opening the gate supplement is optional; going directly to Juzo must still work.
+async function checkLegacyGateTitle(browser,url,{mode,key},slots){
+  for(const stage of ['gate','post']){
+    const ctx=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
+    try{
+      const p=await ctx.newPage(),errors=[]
+      p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
+      await p.goto(url+'/moon.svg');await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,slots[stage]])
+      await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready',{timeout:150000})
+      const q=p.locator('#quality');await q.evaluate(e=>{e.value='0';e.dispatchEvent(new Event('input'))})
+      assert.match(await p.locator('#play').innerText(),/继续冒险|Continue/)
+      await p.locator('#play').click();await p.locator('#journey [data-act=interact]').first().click()
+      const story=p.locator('#awakening[open][data-shot='+stage+']')
+      await story.waitFor()
+      const lines=[],voices=[]
+      while(await story.count()){
+        lines.push(await story.locator('.storyText p').textContent());voices.push(await story.locator('.who strong').textContent())
+        assert(lines.length<=12);await story.locator('.advance').click()
+      }
+      if(stage==='gate'){
+        assert.equal(lines.length,12);assert.deepEqual(voices.slice(0,3),Array(3).fill('不明身份'));assert.match(lines[2],/宗介/)
+        assert(!lines.some(l=>/一起推|踩我剑上/.test(l)));assert(!voices.includes('朱里'));assert.equal(voices[lines.indexOf('哦哦哦！真不愧是小凝！')],'藤乃')
+        assert(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state.roomExploration.heardGatePursuit,key))
+      }else{
+        assert.equal(lines.length,3);assert.match(lines[0],/从里面闩住了/);assert(!lines.some(l=>/宗介|大喊|打听/.test(l)))
+        await p.waitForSelector('body.riding')
+      }
+      assert.deepEqual(errors,[])
+    }finally{await ctx.close()}
+  }
+  console.log('Chromium title Continue: real old gate supplement and direct Field Post neutral return passed.')
+}
+// Real saves from both physical routes; never inject discovery or open-gate
+// flags. Forward input crosses the actual grille threshold or enters the wheel
+// cell. The system toast must not be presented as a character speech bubble.
+async function checkBarracksDiscovery(browser,url,{mode,key,grilleSaves}){
+  const door=mode==='all-cards',lang=door?'zh':'en'
+  const ctx=await browser.newContext({viewport:door?{width:1280,height:720}:{width:844,height:390},deviceScaleFactor:.5,
+    isMobile:!door,hasTouch:!door,reducedMotion:'reduce',locale:door?'zh-CN':'en-US'})
+  try{
+    const p=await ctx.newPage(),errors=[];p.setDefaultTimeout(60000)
+    p.on('pageerror',e=>errors.push(e.message))
+    const story=p.locator('#awakening[open][data-shot=grille]'),act=p.locator('#journey [data-act=interact]').first()
+    async function begin(raw){
+      await p.goto(url+'/moon.svg')
+      await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,raw])
+      await p.goto(url+'/?mode='+mode+'&lang='+lang,{waitUntil:'domcontentloaded'})
+      await p.waitForSelector('body.ready',{timeout:150000})
+      await p.locator('#quality').evaluate(e=>{e.value='0';e.dispatchEvent(new Event('input'))})
+      assert.match(await p.locator('#play').innerText(),/继续冒险|Continue/);await p.locator('#play').click()
+    }
+    await begin(door?grilleSaves.beforeGrille:grilleSaves.beforeMechanism)
+    assert.equal(await story.count(),0)
+    await p.keyboard.down('w')
+    try{await story.waitFor()}finally{await p.keyboard.up('w')}
+    assert.equal(await story.getAttribute('data-speaker'),'yinling')
+    assert.equal(await story.locator('.who strong').textContent(),door?'银绫':'Yinling')
+    assert.equal(await story.locator('.storyText p').textContent(),door?
+      '铁门关着……这附近应该有能打开它的机关吧？':'There’s a mechanism here. What happens if I move it?')
+    const hero=story.locator('.yinling')
+    assert(await hero.isVisible());assert(await hero.evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/yinling.webp')&&e.naturalWidth>0}))
+    assert(!await story.locator('.fujino').isVisible());assert(!await story.locator('.postSpeaker').isVisible())
+    await story.locator('.advance').click()
+    assert(!await story.count())
+    if(door)await begin(grilleSaves.beforeMechanism)
+    if(door)await p.keyboard.down('w')
+    try{await act.filter({hasText:door?'扳动机关':'Operate the mechanism'}).waitFor()}finally{if(door)await p.keyboard.up('w')}
+    assert(!await story.count()&&!await p.locator('#awakening[open]').count(),'second sighting is not a second dialogue')
+    if(door)await p.keyboard.press('e');else await act.tap()
+    await p.waitForFunction(zh=>document.querySelector('#toast').textContent===(zh?'某处的门开了。':'Somewhere, a gate opened.'),door)
+    assert(!await story.count())
+    const live=await p.evaluate(k=>localStorage.getItem(k),key)
+    assert.equal(JSON.parse(live).state.roomExploration.wallDoors.barracks,true)
+    await begin(live)
+    assert(!await story.count());assert.equal(await act.filter({hasText:door?'扳动机关':'Operate the mechanism'}).count(),0)
+    assert.deepEqual(errors,[])
+    console.log(mode+': trusted movement, Yinling standing art, single line, system opening notice and reopened Continue passed.')
+  }finally{await ctx.close()}
+}
+export async function checkBrowser(cases,oldSaves){
   const {chromium}=createRequire(import.meta.url)('playwright'),root=fileURLToPath(new URL('./dist',import.meta.url))
   const mime={'.js':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'}
   const server=createServer((req,res)=>{
@@ -22,6 +228,24 @@ export async function checkBrowser(cases){
   try{
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,
       args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle='+(process.platform==='darwin'?'metal':'swiftshader'),'--disable-dev-shm-usage']})
+    if(process.argv.includes('--legacy-post-browser')){
+      const c=cases.find(c=>c.mode==='all-cards');await checkLegacyGateTitle(browser,url,c,oldSaves[c.mode]);return
+    }
+    if(process.argv.includes('--grille-browser')){
+      for(const c of cases)await checkBarracksDiscovery(browser,url,c)
+      for(const c of cases)await checkGateScene(browser,url,c)
+      return
+    }
+    if(process.argv.includes('--gate-browser')){
+      for(const c of cases)await checkGateScene(browser,url,c)
+      return
+    }
+    if(process.argv.includes('--post-resume')){
+      await checkPostContinue(browser,url,cases.find(c=>c.mode==='challenge'));return
+    }
+    if(process.argv.includes('--post-browser')){
+      await checkPostPortraits(browser,url,cases.find(c=>c.mode==='challenge'));return
+    }
     for(const [i,{mode,key,gate,chapel}] of cases.entries()){
       const ctx=await browser.newContext({viewport:{width:844,height:450},deviceScaleFactor:.5,reducedMotion:'reduce'})
       try{

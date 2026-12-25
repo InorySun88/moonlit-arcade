@@ -5,9 +5,13 @@ import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 import {fujinoPost} from './dist/outer-wall-plan.js'
+import './check-deck-draft.mjs'
 const text=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(text)
 const {G,catalog,createJourney,saveSlot}=await import('./dist/rpg.js')
+// Free katana drills and normal battles must agree on which physical cards are in the grave.
+const {checkPracticeBook}=await import('./check-katana-book-guards.mjs')
+checkPracticeBook(G)
 const world=JSON.parse(text('rules/world-map.json')), map=buildMap(JSON.parse(text('area.json')))
 const A=G.arsenal, families=Object.keys(A.mixed), modes=['all-cards','challenge']
 const [dawn,,,,fence,wheel,,stone,chilian,bank]=G.getContent().arsenal.styles.twilight.cards
@@ -139,32 +143,29 @@ for(const mode of modes){
 console.log('Katana gauge: same-family refusal and battle save, genuine hot swaps, inactive legacy load, and earned cap expiry in both modes passed.')
 const seed=journey('all-cards',store());seed.begin();unlock(seed)
 function battle(f='daggers'){const s=clone(seed.state);start(s,f);return s}
-for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_reset','link_mirror_water','katana_mirror_pass']){
+for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_reset','link_mirror_water']){
   const s=battle(),b=s.battle
   Object.assign(b,{heat:50,heatUsed:10,sun:100,moon:90,sunTurn:b.turn,shadowDouble:true})
   if(id==='link_reset')b.entered=['katana']
   const uid=give(s,id)
-  if(id==='katana_mirror_pass'){G.mirror.summon(s);(b.kept??={})[uid]=true}
   ok(cast(s,uid))
   assert.notEqual(b.arm,'daggers',id);assert.deepEqual(meters(b),[0,0,false],id)
   assert.deepEqual(buffs(b),[true,false])
-  if(id==='katana_mirror_pass')assert.deepEqual([b.heatCap,b.heat,b.heatUsed],[100,50,30])
-  else assert.deepEqual([b.heatCap,b.heat,b.heatUsed],[200,50,catalog.cards[id].link.keep?10:0])
+  assert.deepEqual([b.heatCap,b.heat,b.heatUsed],[200,50,catalog.cards[id].link.keep?10:0])
 }
 {
   const s=battle(),b=s.battle
   Object.assign(b,{heat:40,sun:60,moon:100,moonTurn:b.turn,shadowDouble:true})
   const copy=give(s,'katana_mirror_copy');(b.kept??={})[copy]=true
-  ok(cast(s,copy,[give(s,'link_weapon_greatsword')]))
-  assert.deepEqual([b.arm,...meters(b),...buffs(b)],['greatsword',0,0,false,false,true])
+  const link=give(s,'link_weapon_greatsword');ok(cast(s,copy,[link]))
+  assert.deepEqual([b.arm,...meters(b),...buffs(b)],['daggers',60,100,true,false,true]);assert(b.discard.includes(link))
 }
 {
-  // A real 留影, rather than a debug family swap, keeps a physical card. Only eligible 日影/月影 moves may act off-weapon.
+  // A previously earned retention saved before the mirror rewrite still works. Only eligible 日影/月影 moves may act off-weapon.
   for(const [id,expectedHits] of [[dawn,2],[wheel,6],[crescent,1],[gate,1],[ramp,0],[lantern,0],[fence,0],[double,0],[chilian,0],[drop,0],[bank,0]]){
     const s=battle(),b=s.battle
     Object.assign(b,{heat:55,sun:100,moon:100,sunTurn:b.turn,moonTurn:b.turn,block:10})
-    const uid=give(s,id),keep=give(s,'katana_mirror_keep')
-    ok(cast(s,keep,[uid]))
+    const uid=give(s,id);(b.kept??={})[uid]=true
     castId(s,'link_weapon_greatsword');assert(b.hand.includes(uid)&&b.carried[uid]==='daggers')
     const held=JSON.stringify([b.sun,b.moon,b.sunTurn,b.moonTurn,b.heat,b.heatUsed,b.block,s.rng])
     if(!expectedHits){
@@ -212,70 +213,18 @@ for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_r
 
 }
 {
-  // Keep real physical cards through two swaps. 赤练 reaches 0 through its
-  // normal doubled sequence; no mutations to heat, slots or turn stamps.
-  const copy='katana_mirror_copy',keep='katana_mirror_keep',reflect='katana_mirror_reflect'
-  const sunCounter=catalog.arsenal.styles.twilight.cards[6],moonCounter=catalog.arsenal.styles.sleight.cards[4]
-  function build(s,family,chosen){
-    for(const id of A.mixed[family])if(chosen.length<20&&chosen.filter(k=>k===id).length<3)chosen.push(id)
-    assert.equal(chosen.length,20)
-    ok(G.dispatch(s,{type:'weaponDeck',family,cards:chosen}))
-  }
-  const physical=(s,id)=>{
-    const uid=s.battle.hand.find(k=>G.katana.origin(s,k)===id)||A.seek(s,d=>d.origin===id)
-    assert(uid,id);return uid
-  }
-  const use=(s,id)=>{const uid=physical(s,id);ok(cast(s,uid));return uid}
-  for(const counter of [sunCounter,moonCounter])for(const empty of [true,false]){
-    const s=clone(seed.state)
-    build(s,'katana',[reflect,reflect,copy,keep,keep,'link_weapon_daggers'])
-    build(s,'daggers',[counter,chilian,double,double,dawn,crescent,'link_weapon_greatsword'])
-    const b=start(s,'katana')
-    s.atk=19;s.crit=0
-    use(s,reflect);use(s,reflect)
-    const mirror=physical(s,copy)
-    ok(cast(s,physical(s,keep),[mirror]))
-    const travel=physical(s,keep)
-    use(s,'link_weapon_daggers')
-    for(const id of [double,crescent,double,dawn])use(s,id)
-    assert.deepEqual([...meters(b),...buffs(b)],[100,100,false,true,true])
-    const target=physical(s,counter)
-    ok(cast(s,travel,[target]))
-    if(empty){
-      const before=b.events.length,red=use(s,chilian)
-      assert.equal(b.events.slice(before).filter(e=>e.type==='damage'&&e.skillId===red&&!e.shadow).length,20)
-      assert.deepEqual([b.heat,b.heatUsed,b.sun,b.moon],[0,0,0,100])
-    }
-    use(s,'link_weapon_greatsword')
-    assert.deepEqual([b.arm,b.carried[mirror],b.carried[target],...meters(b)],['greatsword','katana','daggers',0,0,false])
-    assert(G.combos.moonlit(b));assert.equal(b.heat===0,empty)
-    assert.equal(!!G.cardReason(s,b.hand.indexOf(target)),empty)
-    const before=b.events.length,turn=b.turn,d=G.definition(s,mirror)
-    if(empty){assert(!cast(s,target).ok);assert.equal(b.events.length,before)}
-    const p=G.combos.plan(s,d,b.hand.indexOf(mirror),[target])
-    assert.equal(!!p.fizzle,empty,catalog.cards[counter].name+' should use existing heat or the actual slot, not the copy fee')
-    const result=ok(cast(s,mirror,[target]))
-    assert.equal(!!result.forcedTurn,!empty)
-    assert.equal(b.events.slice(before).filter(e=>e.type==='stance-start').length,empty?0:1)
-    if(empty){
-      assert.deepEqual([b.turn,b.heat,b.heatUsed,b.nextMoonCap||0,...meters(b)],[turn,25,0,0,0,0,false])
-      assert(!b.isshin);assert(!b.counterReady)
-      assert(b.piles.daggers.discard.includes(target)&&!b.hand.includes(target))
-    }
-  }
-  console.log('Shadow counters: real carried 反刃 / 反弦 and heat reaches 0 through 赤练; zero-heat copy fizzles, existing heat still arms the stance.')
-}
-{
-  // 照影 may pay for a copy, but its fee cannot stand in for a butterfly's dual payment.
+  // With a foreign native guard on the source card, a borrowed face must not
+  // create a parked dagger gauge or awaken a gated attack. Neither the choice
+  // nor an unsuccessful activation can transfer its card into another deck.
   for(const id of [ramp,lantern]){
-    const s=battle(),b=s.battle
-    Object.assign(b,{sun:0,moon:0,sunTurn:b.turn,moonTurn:b.turn})
-    const victim=give(s,id),copy=give(s,'katana_mirror_copy');(b.kept??={})[copy]=true
-    const p=G.combos.plan(s,G.definition(s,copy),b.hand.indexOf(copy),[victim])
-    assert(p.fizzle&&!p.lanterns)
-    const at=b.events.length;ok(cast(s,copy,[victim]))
+    const s=battle('katana'),b=s.battle
+    Object.assign(b,{heat:55,sun:0,moon:0,sunTurn:b.turn,moonTurn:b.turn})
+    const victim=give(s,id),keep=give(s,'katana_mirror_keep')
+    ok(cast(s,keep,[victim]));assert(b.hand.includes(victim)&&b.hand.includes(keep))
+    const at=b.events.length;assert(G.combos.plan(s,G.definition(s,keep),b.hand.indexOf(keep)).fizzle)
+    ok(cast(s,keep))
+    assert.equal(b.arm,'katana');assert(!b.events.slice(at).some(e=>e.type==='damage'||e.type==='lanterns'||e.type==='stance-start'))
     assert.deepEqual([...meters(b),...buffs(b)],[0,0,false,true,true])
-    assert(!b.events.slice(at).some(e=>e.type==='damage'||e.type==='lanterns'||e.type==='stance-start'))
   }
 }
 {
@@ -297,7 +246,7 @@ for(const id of ['link_random_cold','link_random_hot','link_style_forge','link_r
   assert.deepEqual([b.heat,b.heatUsed,...meters(b),...buffs(b)],[0,0,0,0,false,true,true])
   assert.equal(b.block,G.actorAtk(s));assert([finisher,guard,ward].every(id=>b.piles.daggers.discard.includes(id)))
 }
-console.log('Gauges:',pairs,'campaign / ordered weapon pairs; rejected gear and no-op swaps, hot/cold/random/reset/mirror transfers, retained cards, both save slots and attack expiry passed.')
+console.log('Gauges:',pairs,'campaign / ordered weapon pairs; rejected gear and no-op swaps, hot/cold/random/reset transfers, legacy retained cards and current mirror restrictions, both save slots and attack expiry passed.')
 // Optional: serve dist/ on loopback, then run with --browser http://127.0.0.1:8000.
 if(process.argv[2]==='--browser'){
   const origin=new URL(process.argv[3])

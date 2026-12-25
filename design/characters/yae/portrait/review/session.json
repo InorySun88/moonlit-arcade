@@ -1,5 +1,5 @@
 {
-  "pid": 89707,
+  "pid": 53599,
   "scene": "Yae • Evening Bell | Portrait",
   "background": true,
   "config": "user/config",
@@ -12,7 +12,7 @@
     "Camera"
   ],
   "total": 3,
-  "session": "yae_portrait-v7w1qvyg",
+  "session": "yae_portrait-63l2kjjt",
   "nonce_verified": true,
   "protocol": "2025-11-25",
   "server": "yae_portrait-private-blender",
@@ -24,7 +24,7 @@
     "4"
   ],
   "transport": "private stdio",
-  "pathsRelativeTo": ".qa/yae_portrait-v7w1qvyg",
+  "pathsRelativeTo": ".qa/yae_portrait-63l2kjjt",
   "serverSocket": false,
-  "verifiedScriptRequests": 576
+  "verifiedScriptRequests": 164
 }

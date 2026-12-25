@@ -427,9 +427,52 @@ export function lighting(scene,tex){
   return {U,surfaces,sky}
 }
 
+// Dust motion is shader-only and bounded to <0.88 units. Keep points in
+// their original additive-blend order, but don't submit whole blocks that
+// lie outside the shader's depth range in this actual (main or mirror) view.
+function depthLimitDust(points){
+  const g=points.geometry,positions=g.attributes.position.array,n=positions.length/3
+  if(n<2048)return
+  const step=128,boxes=[],mask=new Uint8Array(Math.ceil(n/step)).fill(2)
+  const index=new T.BufferAttribute(n>65535?new Uint32Array(n):new Uint16Array(n),1)
+  index.setUsage(T.DynamicDrawUsage);g.setIndex(index)
+  for(let start=0;start<n;start+=step){
+    let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+    for(let i=3*start,end=3*Math.min(n,start+step);i<end;i+=3){
+      const x=positions[i],y=positions[i+1],z=positions[i+2]
+      x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z)
+      x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z)
+    }
+    boxes.push((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,(x1-x0)/2,(y1-y0)/2,(z1-z0)/2)
+  }
+  let px=NaN,py=NaN,pz=NaN,pt=NaN
+  points.onBeforeRender=(_renderer,_scene,camera)=>{
+    const m=camera.matrixWorldInverse.elements,x=m[2],y=m[6],z=m[10],t=m[14]
+    if(x===px&&y===py&&z===pz&&t===pt)return
+    px=x;py=y;pz=z;pt=t
+    const ax=Math.abs(x),ay=Math.abs(y),az=Math.abs(z)
+    let changed=false
+    for(let i=0,k=0;i<mask.length;i++,k+=6){
+      const center=x*boxes[k]+y*boxes[k+1]+z*boxes[k+2]+t
+      const radius=ax*boxes[k+3]+ay*boxes[k+4]+az*boxes[k+5]
+      const keep=+(center+radius>=-43&&center-radius<=1)
+      if(keep!==mask[i]){mask[i]=keep;changed=true}
+    }
+    if(!changed)return
+    let written=0
+    for(let b=0;b<mask.length;b++)if(mask[b]){
+      const begin=b*step,end=Math.min(n,begin+step)
+      for(let i=begin;i<end;i++)index.array[written++]=i
+    }
+    g.setDrawRange(0,written)
+    index.clearUpdateRanges()
+    if(written){index.addUpdateRange(0,written);index.needsUpdate=true}
+  }
+}
+
 // The light around each wick, airborne dust and scattered window light
 // write no depth, so the same geometry can be drawn into the floor mirror.
-export function atmosphere(scene,map,world,U){
+export function atmosphere(scene,map,world,U,fieldAirMaterials={}){
   const rand=random(118)
   const material=(vertexShader,fragmentShader)=>new T.ShaderMaterial({
     uniforms:{time:U.time,limit:U.limit,pixels:U.pixels},
@@ -445,7 +488,8 @@ export function atmosphere(scene,map,world,U){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(sites.flatMap(([x,y,z])=>[x,y,z]),3))
     g.setAttribute('size',new T.Float32BufferAttribute(sites.map(p=>p[3]),1))
-    const shader=material(`
+    const key=embers?"ember":"dust"
+    const shader=fieldAirMaterials[key]??=material(`
       uniform float time,limit,pixels;
       attribute float size;
       varying vec3 intensity;
@@ -483,7 +527,9 @@ export function atmosphere(scene,map,world,U){
       }
     `)
     if(embers)shader.defines.EMBER=1
-    install(new T.Points(g,shader))
+    const points=new T.Points(g,shader)
+    if(!embers)depthLimitDust(points)
+    install(points)
   }
   lights(world.flames,true)
   const dust=[]
@@ -539,7 +585,7 @@ export function atmosphere(scene,map,world,U){
   }
   g.setIndex(indices)
   for(const [key,array] of Object.entries({position:p,coord:coords,axis:axes}))g.setAttribute(key,new T.Float32BufferAttribute(array,3))
-  install(new T.Mesh(g,material(`
+  install(new T.Mesh(g,fieldAirMaterials.beam??=material(`
     uniform float limit;
     attribute vec3 coord,axis;
     varying vec3 data;
@@ -568,7 +614,7 @@ export function atmosphere(scene,map,world,U){
 
 // Render the mirrored scene only for the landing under the camera. The last pass
 // grades in linear space, with a depth-aware circle of confusion for portraits.
-export function pipeline(renderer,scene,camera,lights){
+export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   // Sun, wet floor and colour all use the same pose and district transforms.
   scene.matrixWorldAutoUpdate=false
   const {U,sky}=lights,halfFloat=renderer.extensions.has('EXT_color_buffer_float')
@@ -685,18 +731,82 @@ export function pipeline(renderer,scene,camera,lights){
   quad.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
   sun.layers.set(1)
   reflected.layers.set(2)
+  const drawSun=()=>renderer.render(scene,sun)
   const lastLight=V(-1000,0,0)
   const direction=V(),target=V(),res=new T.Vector2()
+  // Lit programs are compiled for an exact point light count. Walking has two, and a guard, a chest
+  // or battle adds a third. Hold that slot with a black light so nothing relinks mid-play.
+  const spare=new T.PointLight(0,0)
+  let pointLights=0
+  const countLight=o=>{if(o.isPointLight&&o!==spare)pointLights++}
+  scene.add(spare)
+  // An enemy takes its materials with it, and three.js then deletes their programs. Hold one use of
+  // each enemy program, so the next fight or the same guard in the arena does not link them again.
+  const keptPrograms=new WeakSet()
+  let newestProgram
+  function keepEnemyPrograms(){
+    const programs=renderer.info?.programs
+    if(!programs||programs.at(-1)===newestProgram)return
+    newestProgram=programs.at(-1)
+    for(const p of programs)if(!keptPrograms.has(p)&&p.cacheKey.includes('-wraith')){keptPrograms.add(p);p.usedTimes++}
+  }
+  function holdLightCount(){
+    pointLights=0;scene.traverseVisible(countLight)
+    spare.visible=pointLights<3
+  }
+  // A page can cover the scene while a new model waits behind it. Each call links, uploads or draws
+  // one mesh of it into the colour target, which the next real frame clears; the canvas and the live
+  // shadow map stay as they are. Returns false while there is nothing to do.
+  const stage=new T.PerspectiveCamera(),stageLayer=6,anywhere=new T.Sphere()
+  let rehearsed=new WeakMap()
+  stage.layers.set(stageLayer)
+  function rehearse(root){
+    const shown=root.visible,meshes=[],lit=[]
+    root.visible=true
+    root.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
+    root.visible=shown
+    const mesh=meshes.find(o=>!rehearsed.has(o))||meshes.find(o=>!rehearsed.get(o).done)
+    if(!mesh)return false
+    const step=rehearsed.get(mesh),materials=[mesh.material].flat()
+    holdLightCount()
+    renderer.setRenderTarget(color)
+    if(!step){
+      rehearsed.set(mesh,{done:false,textures:materials.flatMap(m=>Object.values(m).filter(v=>v?.isTexture&&v.image))})
+      renderer.compile(mesh,camera,scene)
+    }else if(step.textures.length)renderer.initTexture(step.textures.pop())
+    else if(materials.every(m=>renderer.properties.get(m).currentProgram?.isReady()!==false)){
+      step.done=true
+      scene.traverseVisible(o=>{if(o.isLight)lit.push(o)})
+      const maps=lit.map(o=>o.shadow?.map),sphere=mesh.boundingSphere
+      for(const o of [mesh,...lit])o.layers.enable(stageLayer)
+      for(const o of lit)if(o.shadow)o.shadow.map=null
+      // A skinned mesh keeps the sphere of its first pose for sorting: leave that to the real frame.
+      if(sphere!==undefined)mesh.boundingSphere=anywhere
+      root.visible=true
+      renderer.shadowMap.needsUpdate=quality>0
+      renderer.render(scene,stage)
+      root.visible=shown
+      if(sphere!==undefined)mesh.boundingSphere=sphere
+      for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
+      for(const o of [mesh,...lit])o.layers.disable(stageLayer)
+    }
+    renderer.setRenderTarget(null)
+    return true
+  }
   let quality=1
   function resize(q=quality){
+    if(q!==quality)rehearsed=new WeakMap()
     quality=q
     const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight
     const ratio=Math.min([1,1.5,2][q],devicePixelRatio,Math.sqrt([1020000,2210000,3980000][q]/(w*h)))
     renderer.setPixelRatio(ratio)
     renderer.setSize(w,h,false); renderer.getDrawingBufferSize(res)
     camera.aspect=w/h;camera.updateProjectionMatrix()
+    const samples=halfFloat?[0,2,4][q]:0
+    // setSize rebuilds size changes, but at the same size a change in MSAA also needs new attachments.
+    if(samples!==color.samples&&color.width===res.x&&color.height===res.y)color.dispose()
+    color.samples=samples
     color.setSize(res.x,res.y)
-    color.samples=halfFloat?[0,2,4][q]:0
     mirror.setSize(Math.ceil(res.x*(q===2?.57:.34)),Math.ceil(res.y*(q===2?.57:.34)))
     settings.pixel.value.set(1/res.x,1/res.y)
     U.shadowSize.value=[768,1536,2048][q]
@@ -712,12 +822,15 @@ export function pipeline(renderer,scene,camera,lights){
       renderer.render(quad,eye)
       return
     }
+    holdLightCount()
     scene.updateMatrixWorld()
     U.time.value=t;U.plane.value=plane
     U.wet.value=reflections&&quality!==0?1:0
     settings.clipPlanes.value.set(camera.near,camera.far)
     settings.focus.value=quality===0?0:focus
     settings.exposure.value=exposure
+    // Only portrait blur and the victory cut read scene depth. Skip its MSAA resolve otherwise.
+    color.resolveDepthBuffer=settings.focus.value>0||settings.rift.value.w<0
     camera.updateMatrixWorld()
     camera.getWorldDirection(direction)
     target.copy(camera.position).addScaledVector(direction,4)
@@ -728,7 +841,7 @@ export function pipeline(renderer,scene,camera,lights){
       U.lightMatrix.value.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
       scene.overrideMaterial=depth
       renderer.setRenderTarget(shadow)
-      renderer.render(scene,sun)
+      if(renderMasonrySun)renderMasonrySun(sun,drawSun);else drawSun()
       scene.overrideMaterial=null
     }
     U.depthMap.value=shadow.depthTexture
@@ -753,10 +866,11 @@ export function pipeline(renderer,scene,camera,lights){
     renderer.shadowMap.needsUpdate=quality>0
     renderer.setRenderTarget(color)
     renderer.render(scene,camera)
+    keepEnemyPrograms()
     renderer.setRenderTarget(null)
     renderer.render(quad,eye)
   }
   sky.layers.enable(2)
   resize()
-  return {render,resize}
+  return {render,resize,rehearse}
 }

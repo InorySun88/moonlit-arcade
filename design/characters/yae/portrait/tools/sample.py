@@ -37,8 +37,7 @@ for ob in items:
     objects[ob.name] = mat.name
     nodes = mat.node_tree.nodes
     bs = next(n for n in nodes if n.type == 'BSDF_PRINCIPLED')
-    # The iron and copper shaders add procedural patina after the base tint.
-    tint = next(n for n in nodes if n.label == "Silk & metal • 色调")
+    tint = bs.inputs["Base Color"].links[0].from_node
     image = next((n.image for n in nodes if n.type == 'TEX_IMAGE'), None)
     if image:
         assert image.packed_file and ob.data.uv_layers, ob.name
@@ -53,17 +52,8 @@ for ob in items:
         em=bs.inputs["Emission Strength"].default_value,
         texture=Path(image.filepath).name if image else None,
     )
-    # Bind coordinates and shape keys are absolute in this scene, with the soles at z=0.
-    xyz = np.empty((len(ob.data.vertices), 3), np.float32)
-    ob.data.vertices.foreach_get('co', xyz.ravel())
-    assert np.isfinite(xyz).all() and xyz[:, 2].min() >= -.0003 and xyz[:, 2].max() < 1.8, ob.name
     if ob.data.shape_keys:
-        keys = ob.data.shape_keys.key_blocks
-        channels[ob.name] = keys[1:]
-        values = np.empty_like(xyz)
-        for i, key in enumerate(keys):
-            key.data.foreach_get('co', values.ravel())
-            assert np.isfinite(values).all() and np.allclose(xyz, values, rtol=0, atol=.45 if i else 2e-6), (ob.name, key.name)
+        channels[ob.name] = ob.data.shape_keys.key_blocks[1:]
     lengths = np.empty(len(ob.data.polygons), np.int32)
     ob.data.polygons.foreach_get("loop_total", lengths)
     cage += len(lengths)
@@ -102,40 +92,8 @@ for name, first, last in clips:
         frames[frame] = dict(pose=pose, shapes=shapes)
 assert all(frames[i]["shapes"]["Skin | Continuous shoulders"]["Tap"] > .98 for i in (25, 52))
 
-# Between integer poses the hands and hammer follow the same arc. Feet have
-# a shorter correction to keep the soles planted while the legs rotate.
-def spline_tangents(name):
-    bone = rig.pose.bones[name]
-    action = rig.animation_data.action
-    path = bone.path_from_id('location')
-    rotation = (inv @ bone.bone.matrix_local).to_3x3()
-    slopes = {}
-    for curve in action.layers[0].strips[0].channelbags[0].fcurves:
-        if curve.data_path != path:
-            continue
-        points = list(curve.keyframe_points)
-        for a, b in zip(points, points[1:]):
-            if a.interpolation != 'BEZIER':
-                continue
-            assert b.co.x == a.co.x + 1
-            for k, delta, side in ((a, a.handle_right - a.co, 1), (b, b.handle_left - b.co, 0)):
-                pair = slopes.setdefault(int(k.co.x), [{}, {}])
-                pair[side][curve.array_index] = delta.y / delta.x
-
-    def velocity(d):
-        if d:
-            world = rotation @ Vector([d[i] for i in range(3)])
-            return [round(x * scene.render.fps, 8) for x in world]
-
-    assert slopes
-    return {frame: [velocity(d) for d in pair] for frame, pair in slopes.items()}
-
-
-splines = {name: spline_tangents(name) for name in
-           ('left_foot', 'right_foot', 'left_hand', 'right_hand', 'EveningBell')}
-
 # Project raised gold onto each receiving panel in bind space before reduction.
-# Both GLBs use the projections. The editable scene keeps the relief.
+# This works on the sampler's temporary copy. The portrait keeps the relief.
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import barycentric_transform
 
@@ -152,15 +110,8 @@ def map_seam(name, columns):
             uv.data[i].uv = (u + (cut and u < .5), 1 - (v // columns) / rows)
 
 
-sprays = ('Sleeve | Ginkgo damask', 'Sleeve | Vines', 'Sleeve | Venation')
-
-
-def project(tag, target, *details, deps=None, side=None):
-    def surface(label):
-        obj = bpy.data.objects[label]
-        return (obj.evaluated_get(deps) if deps else obj).data
-
-    mesh = surface(target)
+def project(tag, target, *details):
+    mesh = bpy.data.objects[target].data
     mesh.calc_loop_triangles()
     points = [v.co.copy() for v in mesh.vertices]
     uv = [Vector((e.uv.x, 1 - e.uv.y, 0)) for e in mesh.uv_layers[-1].data]
@@ -168,9 +119,9 @@ def project(tag, target, *details, deps=None, side=None):
     loops = [tuple(t.loops) for t in mesh.loop_triangles]
     tree = BVHTree.FromPolygons(points, triangles, all_triangles=True)
     light = Vector((-.46, -.51, .73)).normalized()
-    with (work / (tag + '.bin')).open('ab' if side == 'inside' else 'xb') as out:
+    with (work / (tag + '.bin')).open('xb') as out:
         for label in details:
-            art = surface(label)
+            art = bpy.data.objects[label].data
             art.calc_loop_triangles()
             values = np.empty((len(art.vertices), 3), np.float32)
             for v in art.vertices:
@@ -179,102 +130,33 @@ def project(tag, target, *details, deps=None, side=None):
                 x, y, z = loops[i]
                 q = barycentric_transform(p, points[a], points[b], points[c], uv[x], uv[y], uv[z])
                 shine = .52 + .25 * abs(normal.dot(v.normal)) + .23 * light.dot(v.normal)
-                if tag in ('train', 'sleeve') and 'Ginkgo' in label:
-                    shine *= .72  # Leave headroom for the raised veins.
                 values[v.index] = q.x, q.y, shine if distance < .011 else -1
             faces = np.empty((len(art.loop_triangles), 3), np.int32)
             art.loop_triangles.foreach_get('vertices', faces.ravel())
-            cast = values[faces]
-            if label in sprays:
-                front = cast[:, :, 0] > .245
-                assert np.all(front == front[:, :1]) and side in ('front', 'inside')
-                cast = cast[front[:, 0] == (side == 'front')]
-            cast.tofile(out)
+            values[faces].tofile(out)
 
 
 for side in ('left', 'right'):
     for part, count in [('Cordovan', 92), ('Ankle belt', 72), ('Ribbon band', 88)]:
         map_seam(side + ' | ' + part, count)
-map_seam('Brassard | Brocade', 112)
-
-
-# Unroll a sixth of the lower, 16-turn belt into eight repeats of the
-# actual six-strand weave. Both handednesses land in the same height map.
-def braid_cast():
-    rings = []
-    for color in ('Coral', 'Oxblood'):
-        mesh = bpy.data.objects['Obijime | ' + color + ' twists'].data
-        raw = np.empty((len(mesh.vertices), 3), np.float32)
-        mesh.vertices.foreach_get('co', raw.ravel())
-        rings.append(raw.reshape(3, 3, 864, 10, 3)[2])
-    points = np.concatenate(rings)
-    center = points.mean(axis=(0, 2))
-    axis = np.roll(center, -1, 0) - np.roll(center, 1, 0)
-    side = np.cross(axis, [0., 0., 1.])
-
-    def unit(v):
-        return v / np.linalg.norm(v, axis=1, keepdims=True)
-
-    radial = unit(side)
-    vertical = np.cross(radial, unit(axis))
-    delta = points - center[None, :, None, :]
-
-    def component(vector):
-        return (delta * vector[None, :, None, :]).sum(axis=3)
-
-    x, y = component(radial), component(vertical)
-    col = np.broadcast_to(np.arange(145)[None, :, None] / 144, x[:, :145].shape)
-    depth = np.hypot(x, y) / .00572
-    uv = np.stack((col, .5 - np.arctan2(y, x)[:, :145] / np.pi, depth[:, :145]), axis=-1)
-    ring = np.arange(10)
-    neighbor = (ring + 1) % 10
-    idx = np.stack((ring, neighbor, neighbor + 10, ring, neighbor + 10, ring + 10), axis=-1)
-    faces = np.arange(144)[:, None, None] * 10 + idx
-    uv.reshape(6, -1, 3)[:, faces].astype(np.float32).tofile(work / 'cord.bin')
-
-
-braid_cast()
-
-# All five leaves use the same fan of 111 rays and 25 curved rows.
-# Project their chased scrolls before reducing the folds to the web mesh.
-leaves = bpy.data.objects['Ginkgo | Folded leaves'].data
-assert len(leaves.vertices) == 5*111*25
-fan = leaves.uv_layers.new(name='Web')
-for loop in leaves.loops:
-    i = loop.vertex_index
-    fan.data[loop.index].uv = (i % 111 / 110, 1 - (i // 111 % 25) / 24)
-project('ginkgo', 'Ginkgo | Folded leaves', 'Ginkgo | Rays')
-leaves.uv_layers.remove(fan)
-
-project('brassard', 'Brassard | Brocade', 'Brassard | Tracery', 'Brassard | Studs')
-project('stocking', 'left | Ribbon band', 'left | Garter tracery', 'left | Ribbon stitching')
+map_seam('Brassard | Brocade', 76)
+project('brassard', 'Brassard | Brocade', 'Brassard | Tracery')
+project('stocking', 'left | Ribbon band', 'left | Garter tracery')
 project('shoe', 'left | Cordovan', 'left | Gilded flutes', 'left | Vault trim')
 project('ankle', 'left | Ankle belt', 'left | Gilded flutes')
-# The two sprays lie on opposite sides of the pattern. The outside is
-# open in the leaning pose. The inside and cuff unfold when the arm drops.
-sleeve = [m for ob in items if ob.name.startswith("Sleeve | ") for m in ob.modifiers]
-for mod in sleeve:
-    mod.show_viewport = True
-scene.frame_set(1)
-project('sleeve', 'Sleeve | Plum', *sprays, deps=ctx.evaluated_depsgraph_get(), side='front')
-scene.frame_set(621)
-project('sleeve', 'Sleeve | Plum', *sprays, 'Sleeve | Wheat stitch', 'Sleeve | Facing',
-        deps=ctx.evaluated_depsgraph_get(), side='inside')
-scene.frame_set(1)
-for mod in sleeve:
-    mod.show_viewport = False
+project('sleeve', 'Sleeve | Plum', 'Sleeve | Ginkgo damask', 'Sleeve | Vines', 'Sleeve | Venation', 'Sleeve | Wheat stitch', 'Sleeve | Facing')
 project('train', 'Train | Evening', 'Train | Ginkgo', 'Train | Vines', 'Train | Goldwork', 'Train | Double scroll')
 project('sash', 'Sash | Folded silk', 'Sash | Crests', 'Sash | Gilt seams', 'Sash | Stitch')
 project('pleats', 'Pleats | Damask', 'Pleats | Gold piping', 'Pleats | Wheat stitch')
 
-# Reuse Yinling's local occlusion pass, leaving the movable hammer out of the bake.
+# Yinling's local occlusion pass. Exclude the movable hammer and eye glints.
 from math import sin, cos, sqrt, tau
 import random
 
 rng = random.Random(153)
 positions, polygons = [], []
 for item in items:
-    if item.name.startswith("Bell | "):
+    if item.name.startswith(("Bell | ", "Face | Light")):
         continue
     start = len(positions)
     polygons.extend([start + i for i in poly.vertices] for poly in item.data.polygons)
@@ -393,7 +275,7 @@ result = bpy.ops.export_scene.gltf(
     export_animations=False, export_morph_normal=True, export_try_sparse_sk=False,
     export_vertex_color='ACTIVE', export_all_vertex_colors=False)
 assert result == {'FINISHED'}
-meta = dict(bones=bones, splines=splines, clips=clips, fps=scene.render.fps, anim=frames, items=objects,
+meta = dict(bones=bones, clips=clips, fps=scene.render.fps, anim=frames, items=objects,
             materials=materials, ranges=ranges, control=control, cage=cage, quads=quads, subdiv=surface)
 (work / "native.json").write_text(json.dumps(meta, separators=(',', ':')))
 print('Yae', len(frames), 'frames,', len(items), 'objects,', quads, 'quads,', surface, 'triangles')

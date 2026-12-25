@@ -221,21 +221,40 @@ export function galleries({layout,put,kit:k,m,cube,drum,disc,plane,lanterns,hull
     // The bottoms of the two suspended weights travel through this volume.
     // They do not have permanent collision boxes in keep-heart.
     if(id===28)for(const s of sides)busy.push({x:zone.x+11.4*s,z:zone.z-11.4,rx:3.4,rz:3.4})
-    const used=[]
+    const used=[],fitsByPool=new WeakMap()
+    // The piers and wall openings stay fixed while we dress this room.
+    // Share their clearance tests, but keep the original candidate order for ties.
     function choose(pool,w,d,side,target){
+      let variants=fitsByPool.get(pool)
+      if(!variants)fitsByPool.set(pool,variants=new Map())
+      const key=w+':'+d+':'+(side??'')
+      let fits=variants.get(key)
+      if(!fits){
+        fits=[]
+        for(const site of pool){
+          const {x,z,a,t}=site
+          if(!valid(t)||side!=null&&side!==site.side)continue
+          if(id>6&&t===zone.center&&pool===walls)continue
+          const horizontal=Math.abs(sin(a))>.5
+          const rx=horizontal?d:w,rz=horizontal?w:d
+          if(busy.some(b=>Math.abs(x-b.x)<rx+Math.max(b.rx,b.rz)+.2&&Math.abs(z-b.z)<rz+Math.max(b.rx,b.rz)+.2))continue
+          fits.push({site,gap:32,checked:0})
+        }
+        variants.set(key,fits)
+      }
       let best,score=-Infinity
       // Stage freestanding pieces in the first two bays ahead of the visitor.
       // Preserve the shaft, bridge and tower lookouts on their own axes.
       const lead=!used.length&&pool===corners&&id>6&&Math.abs(layout.survey.views[id]?.[0]||0)<.32
         ?trigger?14:7:0
-      for(const site of pool){
-        const {x,z,a,t}=site
-        if(!valid(t)||side!=null&&side!==site.side)continue
-        if(id>6&&t===zone.center&&pool===walls)continue
-        const horizontal=Math.abs(sin(a))>.5
-        const rx=horizontal?d:w,rz=horizontal?w:d
-        if(busy.some(b=>Math.abs(x-b.x)<rx+Math.max(b.rx,b.rz)+.2&&Math.abs(z-b.z)<rz+Math.max(b.rx,b.rz)+.2))continue
-        const gap=Math.min(32,...used.map(p=>Math.hypot(x-p.x,z-p.z)))
+      for(const fit of fits){
+        const {site}=fit,{x,z,a}=site
+        // Seats already selected never move. Only newer ones can reduce the gap.
+        while(fit.checked<used.length&&fit.gap>=7){
+          const p=used[fit.checked++]
+          fit.gap=Math.min(fit.gap,Math.hypot(x-p.x,z-p.z))
+        }
+        const gap=fit.gap
         if(gap<7)continue
         const dx=zone.x-x,dz=zone.z-z
         let value=target?-Math.hypot(x-target.x,z-target.z):gap-Math.hypot(dx,dz-lead)*.22

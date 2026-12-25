@@ -1,16 +1,18 @@
 import * as T from './vendor/three.js'
 import {V,PI,clamp,fade,sin} from './geometry.js'
+import {characterModel,assistClip} from './character-model.js'
 import {contact} from './magic.js'
 import {arcAt,footwork,gesture} from './strikes.js'
 import {weaponArms} from './yinling.js'
+import {gaits,wear,strideLength} from './locomotion.js'
 
 // Mesh resources belong to the district. Each rig owns its skeleton and textures.
-export function resident(layer,id,ready,remove){
+export function resident(layer,id,ready,remove,releaseView=()=>{}){
   const stand=new T.Group(),p=stand.position
   stand.visible=false
   let loading
   stand.addEventListener('removed',()=>{
-    loading.abort()
+    loading.abort();releaseView()
     const owned=new Set()
     stand.traverse(o=>{
       if(o.skeleton)owned.add(o.skeleton)
@@ -58,15 +60,31 @@ export function resident(layer,id,ready,remove){
 
 export function fujino(layer,button){
   const mark=V()
-  let mixer,head,turn=0,site,fighter
+  const runFits=new WeakMap()
+  // At her post she only breathes. three.js measures each mesh in its first frame there; with room
+  // for the whole idle, the view, the shadow and the wet ground each skip what they cannot see.
+  // The centres still sort the draws, so they stay. An assist moves too far to be measured.
+  const sway=.15,measured=new WeakSet()
+  let body=[]
+  function cullable(on){
+    if(!on)body=body.filter(o=>o.boundingSphere)
+    for(const o of body){
+      if(on&&!o.boundingSphere)continue
+      if(on&&!measured.has(o)){measured.add(o);o.boundingSphere.radius+=sway}
+      o.frustumCulled=on
+    }
+  }
+  let mixer,head,turn=0,site,fighter,skin
   const {stand,prepare,blocks}=resident(layer,'fujino',(model,rig)=>{
     head=model.getObjectByName('head')
     mixer=rig
+    skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})})
+    skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
     button.hidden=true
     mixer=head=site=fighter=null;turn=0
-  })
+  },()=>{skin?.stop();skin=null})
   const p=stand.position
   function update(post,near,player,camera,dt){
     stand.visible=!!post&&!!mixer
@@ -85,7 +103,7 @@ export function fujino(layer,button){
     const x=player.x-p.x,z=player.z-p.z
     if(mixer){
       head.rotation.y-=turn
-      mixer.update(dt)
+      mixer.update(dt);skin?.sample('Lion Oath',mixer.time);cullable(true)
       const target=clamp(Math.atan2(x,z)-stand.rotation.y,-.55,.55)
       turn=T.MathUtils.damp(turn,near?target:0,4,dt)
       head.rotation.y+=turn
@@ -100,15 +118,38 @@ export function fujino(layer,button){
     }
   }
   function assist(hero,target,height,clip,t,clock){
-    site=null;button.hidden=true;stand.visible=true
+    site=null;button.hidden=true;stand.visible=true;cullable(false)
     if(!fighter){
       head.rotation.y-=turn;turn=0
       fighter=lionheart(stand,hero)
     }
     mixer.setTime(clock) // Keep her blink, tassels and sleeve moving under the combat pose.
-    fighter.pose(target,height,clip,t,clock)
+    // The first support card is her real, non-damaging sword draw. First run
+    // onto its mark using the shared gait; never teleport beside the target.
+    const arrival=clip.entry||0
+    if(t<arrival){
+      const u=clamp(t/arrival),travel=3.8*u,rest=3.8-travel
+      const dx=2.39,dz=-.4,len=Math.hypot(dx,dz)
+      stand.position.set(target.x-dx-rest*dx/len,target.y,target.z-dz-rest*dz/len)
+      stand.rotation.y=Math.atan2(dx,dz)
+      const sample=(model,released)=>{
+        if(!model)return
+        let body=runFits.get(model)
+        if(!body){body=wear(hero,model,gaits.fujino,{clips:released});runFits.set(model,body)}
+        const phase=travel/(strideLength(1)*body.stride)
+        if(released)skin.stride(clock,phase%1,0,1,body.driven)
+        body.at(1,phase)
+      }
+      sample(stand.children[0],false);sample(skin?.scene,true)
+      return
+    }
+    // A Continue at the draw restarts presentation, not the committed card.
+    const at=t-arrival
+    fighter.pose(target,height,clip,at,clock)
+    const take=clip.drawSword?'Draw':clip.kind==='vanish'?'Recover':clip.hits?.length?assistClip(clip.move):'Guard'
+    skin?.sample(take,clock,Math.min(1,at/(clip.span-arrival)))
   }
-  return {prepare,update,blocks,assist,get ready(){return !!mixer}}
+  return {stand,prepare,update,blocks,assist,get ready(){return !!mixer},get dressed(){return !!skin?.scene}}
 }
 
 // Sample Yinling's pose before the duel poses her own body, just like a mirror

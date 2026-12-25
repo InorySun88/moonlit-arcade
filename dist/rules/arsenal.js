@@ -2,6 +2,7 @@ import './incarnations.js'
 import {dealFlags} from './katana-book.js'
 import './relics.js'
 import {hasShadowGauges} from './sun.js'
+import {arts} from './weapon-arts.js'
 import * as chapter from '../chapter-one.js'
 import {G,catalog,cards,keys,families,disciplines,stylesOf,retiredDew,seedLimit,mirrorReplacement,water,shadow,sunStrike,shadowDouble} from './katana-schools.js'
 
@@ -57,7 +58,8 @@ for(const k of keys){
     const end=ids.find(id=>cards[id].move.finish)
     // Keep the mixed deck's original physical cards when a changed face switches role.
     list.push(light[0],light[1],style==='lotus'?ids.find(id=>cards[id].move.book==='pluck'):light.at(-1),aid,strong,end)
-    presets[style]=style==='oboro'?[...ids,...ids.slice(0,5),ids[7],...Array(3).fill(ids[0]),ids[3],ids[1],...links]:
+    const recipe=arts.recipe(k,style)
+    presets[style]=recipe?[...ids.flatMap((id,i)=>Array(recipe[i]).fill(id)),...links]:style==='oboro'?[...ids,...ids.slice(0,5),ids[7],...Array(3).fill(ids[0]),ids[3],ids[1],...links]:
       [...ids,...ids,...(style==='lotus'?ids.slice(0,4):light.slice(0,2)),...links]
   }
   const extras=deckKeys(k).filter(id=>!list.includes(id))
@@ -233,12 +235,14 @@ function migrateShadows(s){
 // Saves snapshot complete physical card faces; do not rebuild their hands,
 // retained cards, copy overrides, or equipped deck when changing a school's rules.
 function migrateGreatsword(b){
-  if(!b?.cardData?.arts_lastlight_9||b.cardData.arts_lastlight_9.move?.trueRelease)return
+  if(!b?.cardData?.arts_lastlight_9||b.cardData.weapon_greatsword?.move?.sword==='rise'&&b.cardData.arts_lastlight_9.move?.trueRelease)return
+  // An old turn may already have earned this target a launch vulnerability. Leave it
+  // on the physical enemy until the ordinary landEnemies/end-turn boundary.
   for(const d of [...Object.values(b.cardData),b.isshin?.card,b.mirrorLast?.card]){
     if(!d||d.aspect)continue
     const current=cards[d.origin||d.id]
     if(current?.family==='greatsword'&&current.move){
-      for(const key of ['move','school','desc','heat','gate','mult','targetSide'])d[key]=current[key]
+      for(const key of ['name','move','school','desc','heat','gate','mult','targetMode','targetSide','tags'])d[key]=current[key]
     }else if(current?.link?.style==='lastlight'){
       d.name=current.name;d.desc=current.desc
     }
@@ -290,6 +294,27 @@ function migrateBlade(b){
       for(const field of ['move','desc','school','heat','gate','mult','targetMode','targetSide'])d[field]=current[field]
   }
 }
+// Old saves stored two competing Katana gauges and snapshots of obsolete
+// card rules. Convert once without deleting the save or rebuilding any piles.
+function migrateMirrorBook(b){
+  if(!b?.arm||b.mirrorBookVersion===1)return
+  const oldActive=b.arm==='katana'&&(b.lastBladeBook===false||!b.bookDeck&&b.mirrorDeck)
+  if(oldActive){
+    b.bookRank=Math.min(3,b.bladeRank||0)
+    b.bookGauge=Math.min([100,100,150,200][b.bookRank],b.bladeGauge||0)
+  }
+  b.bookRank??=0;b.bookGauge??=0
+  b.bladeGauge=b.bladeRank=0;b.mirrorBookVersion=1
+  for(const [uid,d] of Object.entries(b.cardData||{})){
+    const next=cards[d.origin||uid]
+    if(!d.aspect&&next?.move?.mirror){
+      const {id,origin,temporary,copied,excludeAfterUse}=d
+      b.cardData[uid]={...next,id,origin,temporary,copied,excludeAfterUse}
+    }
+  }
+  b.clones=(b.clones||[]).slice(0,5).map(c=>({id:c.id,turn:b.turn}))
+  delete b.mirrorLast;delete b.mirrorReward // A historical once-earned phantom guard may still be spent.
+}
 function migrate(s){
   if(!s)return
   restoreFriendships(s)
@@ -297,8 +322,14 @@ function migrate(s){
   // Old saves could bank shadows under other weapons. Never reset an active weapon on load.
   if(s.battle?.arm&&s.battle.sun!=null&&!hasShadowGauges(s.battle))clearShadowGauge(s.battle)
   G.forms.restore(s)
+  const faceBattle=s.battle
+  if(faceBattle?.mirrorFaces){
+    const hand=faceBattle.summon?.frozen?.hand||faceBattle.hand||[]
+    for(const id of Object.keys(faceBattle.mirrorFaces))if(!hand.includes(id))G.mirror.clearFace(faceBattle,id)
+  }
   migrateGreatsword(s.battle)
   migrateBlade(s.battle)
+  arts.refresh(s.battle,cards)
   for(const g of s.items)if(g.name?.endsWith('·训练武器')&&catalog.equipment[g.templateId]?.family)g.name=catalog.equipment[g.templateId].name
   if(s.campaignMode===chapter.mode){
     migrateDaggerCycle(s.battle)
@@ -337,6 +368,7 @@ function migrate(s){
   }
   if(b)delete b.chainLeft
   migrateMirror(s)
+  migrateMirrorBook(s.battle)
   migrateLotus(s)
   migrateShadows(s)
   if(b?.arm&&b.sunTurn===undefined){
@@ -479,7 +511,7 @@ function seek(s,match,{recover,excluded}={}){
   }
 }
 const ceiling=s=>s.graySlots.includes('gray_archive')?8:7
-const starter=d=>d.move?.book==='crown'?false:shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle&&!(d.family==='katana'&&d.move.use)||d.move?.copy||d.move?.reflect)
+const starter=d=>d.move?.book==='crown'?false:shadow(d.move)?!!(d.move.dawn||d.move.crescent):!!(d.move?.power&&!d.gate&&!d.move.finish&&!d.mantle&&!(d.family==='katana'&&d.move.use)||d.move?.mirror==='copy')
 function fill(s,opening=false,style){
   const b=s.battle
   if(!b||b.summon||b.freePractice)return
@@ -501,8 +533,13 @@ function fill(s,opening=false,style){
           const d=G.definition(s,id)
           return !d.mantle&&!d.link?.water&&!b.dawnFees[id]&&!G.mirror.held(b,id)&&!G.combos.venting(b,d)&&!match(d)&&(!attack(d)||count(attack)>2)&&(!change(d)||count(change)>1)&&(!aid(d)||count(aid)>1)&&(!finale(d)||count(finale)>1)
         })
-        if(at>=0)b.draw.unshift(...b.hand.splice(at,1))
-        else if(b.hand.length>max||opening&&!b.swaps&&b.turn===1){b.draw.push(b.hand.pop());return}
+        if(at>=0){
+          const [id]=b.hand.splice(at,1)
+          G.mirror.clearFace(b,id);b.draw.unshift(id)
+        }else if(b.hand.length>max||opening&&!b.swaps&&b.turn===1){
+          const id=b.hand.pop()
+          G.mirror.clearFace(b,id);b.draw.push(id);return
+        }
       }
     }
   }
@@ -557,6 +594,10 @@ function fill(s,opening=false,style){
   }
   const missing=size-b.hand.length
   if(missing>0)G.effect(s,{op:'draw',amount:missing})
+  // 手牌跨回合保留，回合初热量又是 0：整手都出不了就再也出不了，敌人也永远轮不到，战斗停死。
+  // 此时从牌库、墓地找一张出得了的，先找攻击牌；放在最左，超出上限时收回的是旧牌。
+  const ready=d=>!G.combos.reason(s,d)
+  if(!b.resolving&&b.heat<b.heatCap&&!count(ready)&&(seek(s,d=>starter(d)&&ready(d))||seek(s,ready)))b.hand.unshift(b.hand.pop())
   if(b.hand.length>max)G.mirror.trim(s)
 }
 // A real family change discards its native meter, never card tokens, earned buffs or shared heat.
@@ -569,6 +610,7 @@ function clearBladeGauge(b){b.bladeRank=b.bladeGauge=b.bookRank=b.bookGauge=b.ob
 function clearWeaponGauge(b){
   clearShadowGauge(b)
   clearBladeGauge(b)
+  arts.clear(b)
 }
 function swap(s,d,p){
   const b=s.battle,link=d.link,options=targets(b,link)
@@ -576,6 +618,9 @@ function swap(s,d,p){
   if(!options.length)return {ok:false,reason:'没有可换入的武器'}
   const from=b.arm,to=link.family||options[Math.floor(G.rng(s)*options.length)]
   if(link.reset){b.entered=[];b.resetUsed=true}
+  // A real switch parks the old hand; even a grandfathered retained
+  // physical card cannot carry a borrowed 留影 face across weapons.
+  delete b.mirrorFaces
   const carry=G.mirror.moveHand(b,from)
   if(b.freePractice){
     // The fixed practice hand stands in for one copy of each technique. Keep

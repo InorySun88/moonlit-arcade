@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {PI,V,sin,cos,fade} from './geometry.js'
 import {createFoe} from './foes.js'
+import {trackFoeSheets} from './foe-sheets.js'
 import {isLord,enemyId} from './rpg.js'
 import {contact} from './magic.js'
 import {outerChestSpot} from './outer-chests.js'
@@ -8,6 +9,7 @@ import {outerChestViews} from './outer-chest-view.js'
 
 export function fieldEvents(scene,trip,kit,tex){
   let map=trip.map
+  const warmSheets=trackFoeSheets(tex)
   const gifts=new T.Group(),box=new T.Group(),cover=new T.Group(),token=new T.Group()
   const shade=contact()
   scene.add(gifts)
@@ -97,6 +99,7 @@ export function fieldEvents(scene,trip,kit,tex){
       if(lord)lord.root.visible=false
       return
     }
+    warmSheets()
     outer.update(map,tile,player,trip)
     const room=trip.current()
     const post=trip.lessonPost,lesson=post&&(tile.id===0||tile===post)?post:null
@@ -129,8 +132,9 @@ export function fieldEvents(scene,trip,kit,tex){
       chest=!lord&&trip.prompt()==='开启宝箱'
       reason=isLord(room)?trip.bossReason():''
       if(isLord(room)){
-        const text=document.querySelector('#journey .guide')
-        if(text&&!trip.error&&(reason||text.textContent.startsWith('重生还需')))text.textContent=reason
+        const wait=document.querySelector('#journey .respawn')
+        if(wait&&reason)wait.querySelector('i').textContent=reason.match(/\d+/)
+        else wait?.remove()
         const challenge=document.querySelector('#journey [data-act="interact"]')
         if(challenge)challenge.hidden=!!reason||!trip.prompt()
       }

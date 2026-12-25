@@ -1,6 +1,6 @@
 # 09　藏书库施工记录
 
-[逐室施工平面](index.html) · [实装图](routes.svg) · [轴测与纵剖](structure.svg) · [图纸数据](../../dist/archive-plan.js) · [建筑和机构](../../dist/archive.js)
+[逐室施工平面](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html) · [实装图](routes.svg) · [轴测与纵剖](structure.svg) · [图纸数据](../../dist/archive-plan.js) · [建筑和机构](../../dist/archive.js)
 
 ## 世界位置
 

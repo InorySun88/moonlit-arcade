@@ -1,6 +1,6 @@
 # 07　地下水脉早期单区预览记录
 
-本文保留集成前的原始画面和测量值。本轮的逐室设计、冒险模式和性能数据见[五视图验收记录](five-views.md)与[逐室图册](index.html)。
+本文保留集成前的原始画面和测量值。本轮的逐室设计、冒险模式和性能数据见[五视图验收记录](five-views.md)与[逐室图册](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/index.html)。
 
 [逐室图](routes.svg) · [结构与标高](structure.svg) · [独立检查脚本](check.mjs)
 
@@ -14,12 +14,12 @@
 
 | 检查 | 实机证据 |
 |---|---|
-| 地图、点跳 | [竖屏点图](review/map.jpg) · [横屏](review/wmap.jpg) · [逆潮闸](review/0.jpg)。从标题页点地标，切换房间，退出未创建 v3 冒险档 |
-| 西梯 | [触控下到 B24](review/stair.jpg) · [键盘退回 B23](review/back.jpg) · [拖动转向](review/turn.jpg) |
-| 刹钳 | [轮侧](review/w60.jpg) · [锈闸关闭](review/closed.jpg) · [升闸](review/open.jpg)。通过单区设备接口切换，预览小地图的红线不会随调试写入同步刷新 |
-| 西线 | [鲸口](review/14.jpg) · [鲸口横屏](review/w14.jpg) · [鲸脊下](review/w109.jpg) · [西墓穴闸](review/w51.jpg) |
-| 东线 | [高架水渠](review/w75.jpg) · [东排水闸](review/w50.jpg) · [溢流渠](review/82.jpg) · [俯看落水](review/w82.jpg) · [下层秘仪室](review/w55.jpg) |
-| 礼堂 | [南口](review/107.jpg) · [全厅](review/w107.jpg) · [渡船](review/108.jpg) · [横屏](review/w108.jpg) · [领主王座](review/52.jpg) · [横屏](review/w52.jpg) |
+| 地图、点跳 | [竖屏点图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/map.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/wmap.jpg) · [逆潮闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/0.jpg)。从标题页点地标，切换房间，退出未创建 v3 冒险档 |
+| 西梯 | [触控下到 B24](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/stair.jpg) · [键盘退回 B23](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/back.jpg) · [拖动转向](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/turn.jpg) |
+| 刹钳 | [轮侧](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w60.jpg) · [锈闸关闭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/closed.jpg) · [升闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/open.jpg)。通过单区设备接口切换，预览小地图的红线不会随调试写入同步刷新 |
+| 西线 | [鲸口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/14.jpg) · [鲸口横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w14.jpg) · [鲸脊下](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w109.jpg) · [西墓穴闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w51.jpg) |
+| 东线 | [高架水渠](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w75.jpg) · [东排水闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w50.jpg) · [溢流渠](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/82.jpg) · [俯看落水](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w82.jpg) · [下层秘仪室](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w55.jpg) |
+| 礼堂 | [南口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/107.jpg) · [全厅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w107.jpg) · [渡船](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/108.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w108.jpg) · [领主王座](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/52.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w52.jpg) |
 
 迭代中，先把水轮厅与鲸骨厅远墙的剔除距离延到 250 米，避免从门槛看见墙后的天空。再将高渠中部 15 格留给落水井。最后沿西路逐房回放，发现原路线会提前经过领主房。把 35 房南端三格改为 22 房通向送葬旗道的坡段，西线由 265 缩至 181 格。图像记录覆盖迭代过程，最终数据按 19 段楼梯复验。
 
@@ -49,8 +49,8 @@
 
 | 机位 | 目标 | 首次命中 X、Y、Z（米） |
 |---|---|---|
-| [86 落水灯龛](review/86.jpg) · [宽幅](review/w86.jpg) | 时计塔北钟面 | 379.90，451.17，−1000.27 |
-| [98 冰潮灯龛](review/98.jpg) · [宽幅](review/w98.jpg) | 主塔东侧红窗 | −434.55，744.00，−1246.00 |
+| [86 落水灯龛](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/86.jpg) · [宽幅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w86.jpg) | 时计塔北钟面 | 379.90，451.17，−1000.27 |
+| [98 冰潮灯龛](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/98.jpg) · [宽幅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/07-tides/review/w98.jpg) | 主塔东侧红窗 | −434.55，744.00，−1246.00 |
 
 竖向 48°，每房预设及四个正向各一组。每档 585 个视锥，计算可见实例网格的绘制批次和三角面，计入动态器件，未计角色、反射重绘与后处理。未测实体手机帧率。
 

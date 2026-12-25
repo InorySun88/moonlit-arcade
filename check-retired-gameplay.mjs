@@ -1,10 +1,52 @@
 // Run the shipped rules/loader rather than constructing a replacement model.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {runInContext} from 'node:vm'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 const file=n=>fs.readFileSync(new URL('./dist/'+n,import.meta.url),'utf8')
-loadTestRules(file)
+// The catalogue is installed once, after every rule hook is in place.
+const {box}=loadTestRules(n=>file(n)+(n==='rules/combat-rules.js'?`
+{const own=EclipseCombat.withoutMana
+globalThis.catalogInstalls=0
+EclipseCombat.withoutMana=data=>{globalThis.catalogInstalls++;return own(data)}}`:''))
+assert.equal(box.catalogInstalls,1,'catalogue installs at startup')
+// withoutMana owns a full JSON copy: scrub active branches without constructing
+// another catalog, while history, caller data, and stripMana's public copies stay independent.
+{
+  const R=box.EclipseCombat, realmJSON=runInContext('JSON',box), parse=realmJSON.parse
+  const nested={mp:1,kept:[{maxmp:1,mana:2,maxMana:3,mpCost:4,manaCost:5,MP:6}]}
+  const unusual=JSON.parse('{"__proto__":{"mpCost":1,"ok":7},"constructor":{"mana":2,"ok":8}}')
+  const source={cards:{a:{nested,unusual},b:nested},equipment:{held:nested},changeLog:[nested],other:nested}
+  const before=JSON.stringify(source)
+  let owned, out
+  try {
+    realmJSON.parse=function(...args){
+      const x=Reflect.apply(parse,this,args)
+      if(x?.cards?.a?.unusual)owned=[x.cards,x.cards.a.nested,x.equipment,x.equipment.held]
+      return x
+    }
+    out=R.withoutMana(source)
+  }finally{realmJSON.parse=parse}
+  // If the normalizer takes a private JSON copy, it must reuse the already-owned branches.
+  if(owned){
+    for(const [i,item] of [out.cards,out.cards.a.nested,out.equipment,out.equipment.held].entries()){
+      assert.equal(item,owned[i],'do not rebuild an already-owned catalog branch')
+    }
+  }
+  assert.equal(JSON.stringify(out.cards.a.nested),'{"kept":[{"MP":6}]}')
+  assert.equal(JSON.stringify(out.cards.a.unusual),'{"__proto__":{"ok":7},"constructor":{"ok":8}}')
+  assert.equal(out.resourceRulesVersion,'no-mana-v1')
+  assert.equal(out.changeLog[0].kept[0].manaCost,5)
+  assert.equal(out.other.mp,1)
+  out.cards.a.nested.kept[0].MP=-1
+  assert.equal(out.equipment.held.kept[0].MP,6)
+  assert.equal(out.cards.b.kept[0].MP,6)
+  const next=R.withoutMana(source),externalCopy=R.stripMana(source.cards)
+  externalCopy.a.nested.kept[0].MP=-2
+  assert.equal(next.cards.a.nested.kept[0].MP,6)
+  assert.equal(JSON.stringify(source),before)
+}
 const {G,catalog,createJourney,saveSlot}=await import('./dist/rpg.js')
 const world=JSON.parse(file('rules/world-map.json')),area=JSON.parse(file('area.json'))
 const clone=x=>JSON.parse(JSON.stringify(x))
@@ -100,4 +142,5 @@ for(const mode of ['all-cards','challenge']){
  assert(G.loadCheckpoint(f).ok);assert(!f.permanent.charmUnlocked&&!f.skillGrowth.charm)
 }
 console.log('All Cards + Challenge: fresh catalog, compatible live/checkpoint/battle saves, gear & mastery, real battle victory, wallet, exchanges, buying, selling, Steal and enhancement passed.')
+await import('./check-boss-goals.mjs')
 if(process.argv.includes('--browser'))await (await import('./check-retired-gameplay-browser.mjs')).checkBrowser(fixtures)

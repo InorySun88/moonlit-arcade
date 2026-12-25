@@ -1,0 +1,34 @@
+{
+  "portrait": {
+    "file": "Bishop.glb",
+    "vertices": 170011,
+    "triangles": 280971,
+    "weapon": 21738,
+    "primitives": 59,
+    "bytes": 19365212,
+    "maps": 7,
+    "texels": 9175714,
+    "bones": 76,
+    "clips": 57,
+    "samples": 6265,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "ba352a11fe56dee4b5828197de0494af910d384e9ebdb4115eac088e0a16ae7e"
+  },
+  "field": {
+    "file": "Bishop-Field.glb",
+    "vertices": 80268,
+    "triangles": 119936,
+    "weapon": 10180,
+    "primitives": 59,
+    "bytes": 12190992,
+    "maps": 7,
+    "texels": 2424832,
+    "bones": 76,
+    "clips": 57,
+    "samples": 6265,
+    "errors": 0,
+    "warnings": 0,
+    "sha256": "5538c9a738e6ead4a806f1a0ad401a4b2b67fdd01de370564a632e662b2d54c6"
+  }
+}

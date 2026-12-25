@@ -1,32 +1,32 @@
 # 主塔下层 · 逐室验收
 
-[109 室图录](index.html) · [逐室绘制数据](measurements.csv) · [原地形与路线](../README.md) · [可执行检查](../../../check-keep-galleries.mjs)
+[109 室图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/index.html) · [逐室绘制数据](measurements.csv) · [原地形与路线](../README.md) · [可执行检查](../../../check-keep-galleries.mjs)
 
 图录可离线打开，房号从 000 到 108。滑块左侧取自集成版 `6270c50`，右侧为本版，采用相同的自由镜头坐标、朝向和视场角。地图参观图保留玩家，展示进入房间的第一眼。北、东、南、西四张实机各自从室内取景。选择平面图上的机位可查看拍摄方向，悬停在陈设上可查看名称。
 
 | 内容 | 数量 | 读图说明 |
 |---|---:|---|
-| [ImageGen 设计](plates/099.webp) | 109 张 | 每室一稿，左侧为俯视图，右侧四立面按北、东、南、西排布。原始 PNG 经逐张比对，保留原分辨率转存 WebP。 |
-| [游戏模型剖视](sections/099.webp) | 109 张 | 每张 2,952 × 1,540 像素。俯视图剖开屋顶，右侧依次为北、东、南、西四面正交投影，供并排比对。 |
-| [游戏实拍](after/099.webp) | 905 个画面 | 含原版与本版主景各 109、四向 436、参观落点 109、楼梯 84、机关 28、宝箱和接敌 30。每帧 960 × 540，多机位合图 1,920 × 1,080。 |
+| [ImageGen 设计](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/plates/099.webp) | 109 张 | 每室一稿，左侧为俯视图，右侧四立面按北、东、南、西排布。原始 PNG 经逐张比对，保留原分辨率转存 WebP。 |
+| [游戏模型剖视](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/sections/099.webp) | 109 张 | 每张 2,952 × 1,540 像素。俯视图剖开屋顶，右侧依次为北、东、南、西四面正交投影，供并排比对。 |
+| [游戏实拍](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/after/099.webp) | 905 个画面 | 含原版与本版主景各 109、四向 436、参观落点 109、楼梯 84、机关 28、宝箱和接敌 30。每帧 960 × 540，多机位合图 1,920 × 1,080。 |
 
 设计稿中的文字、比例和开口位置偶有偏差。建模以原有六层地形、门槛和机关位置为准。平面图的色块只标本次新增陈设的碰撞范围，已有建筑、立柱、活动机械和事件物件仍保留在游戏里。地图参观的首视角新增 69 处，另将 082 的朝向从地面调到金钥和暗渠。原有的望塔、仰视井心等构图继续保留。
 
-正交图直接取自游戏三维实例。平面按当地面以上约 5.17 米筛选构件，屋顶和高处装饰可从立面与实机补看。立面沿各方向的外缘截取，保留立柱、门洞及临墙器物。凹形平面会把不同进深的外沿投到同一面。桥梁和开敞台地沿用真实宽高比，栏杆在长边投影里很细。[井厅](sections/001.webp)以金边圈出本室并保留相通空间，[吊桥](sections/037.webp)单独保留悬索。剖视图不含角色和镜面反射，动态机关以实机开合图为准。
+正交图直接取自游戏三维实例。平面按当地面以上约 5.17 米筛选构件，屋顶和高处装饰可从立面与实机补看。立面沿各方向的外缘截取，保留立柱、门洞及临墙器物。凹形平面会把不同进深的外沿投到同一面。桥梁和开敞台地沿用真实宽高比，栏杆在长边投影里很细。[井厅](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/sections/001.webp)以金边圈出本室并保留相通空间，[吊桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/sections/037.webp)单独保留悬索。剖视图不含角色和镜面反射，动态机关以实机开合图为准。
 
 ## 从门厅到封门
 
 | 房间 | 还原重点 | 图像 |
 |---|---|---|
-| 000 柱列门厅 | 月轨浑仪、星图、典籍与长枪，留出正中仰望梯笼的视线 | [设计](plates/000.webp) · [原版](before/000.webp) · [本版](after/000.webp) · [入口](visit/000.webp) |
-| 026 南侧投石口 | 轮轴、绞筒、投臂与石弹，拉开背面山体并补齐远塔灯室 | [设计](plates/026.webp) · [原版](before/026.webp) · [本版](after/026.webp) |
-| 042 北廷 | 金翼日月台、庭柱、上层肋架与北立面高窗 | [原版](before/042.webp) · [模型](sections/042.webp) · [本版](after/042.webp) · [四向](walls/042.webp) |
-| 054 西判席 | 秤臂、支点、吊盘、砝码与烛座 | [设计](plates/054.webp) · [模型](sections/054.webp) · [本版](after/054.webp) · [四向](walls/054.webp) |
-| 067 葬车栈 | 轮轴、双侧挽幔、垂链、月纹覆布和两端蜡烛 | [设计](plates/067.webp) · [模型](sections/067.webp) · [本版](after/067.webp) |
-| 079 悬索码头 | 链吊青帆船、船肋、水槽、绞盘和桨架 | [设计](plates/079.webp) · [模型](sections/079.webp) · [本版](after/079.webp) · [巡逻](encounters/079.webp) |
-| 088 南封石 | 两列共六座月纹石椁，锁链收拢至刻印封石 | [设计](plates/088.webp) · [模型](sections/088.webp) · [入口](visit/088.webp) · [本版](after/088.webp) |
-| 091 记名堂 | 金页名册、两侧书案与墓室碑柜 | [设计](plates/091.webp) · [本版](after/091.webp) · [宝箱](encounters/091.webp) |
-| 105 石狮甬道 | 衔环狮面、夹道石狮与爪下两半星月印 | [主景](after/105.webp) · [四向](walls/105.webp) · [入口](visit/105.webp) |
+| 000 柱列门厅 | 月轨浑仪、星图、典籍与长枪，留出正中仰望梯笼的视线 | [设计](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/plates/000.webp) · [原版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/before/000.webp) · [本版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/after/000.webp) · [入口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/visit/000.webp) |
+| 026 南侧投石口 | 轮轴、绞筒、投臂与石弹，拉开背面山体并补齐远塔灯室 | [设计](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/plates/026.webp) · [原版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/before/026.webp) · [本版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/after/026.webp) |
+| 042 北廷 | 金翼日月台、庭柱、上层肋架与北立面高窗 | [原版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/before/042.webp) · [模型](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/sections/042.webp) · [本版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/after/042.webp) · [四向](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/walls/042.webp) |
+| 054 西判席 | 秤臂、支点、吊盘、砝码与烛座 | [设计](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/plates/054.webp) · [模型](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/sections/054.webp) · [本版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/after/054.webp) · [四向](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/walls/054.webp) |
+| 067 葬车栈 | 轮轴、双侧挽幔、垂链、月纹覆布和两端蜡烛 | [设计](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/plates/067.webp) · [模型](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/sections/067.webp) · [本版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/after/067.webp) |
+| 079 悬索码头 | 链吊青帆船、船肋、水槽、绞盘和桨架 | [设计](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/plates/079.webp) · [模型](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/sections/079.webp) · [本版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/after/079.webp) · [巡逻](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/encounters/079.webp) |
+| 088 南封石 | 两列共六座月纹石椁，锁链收拢至刻印封石 | [设计](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/plates/088.webp) · [模型](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/sections/088.webp) · [入口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/visit/088.webp) · [本版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/after/088.webp) |
+| 091 记名堂 | 金页名册、两侧书案与墓室碑柜 | [设计](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/plates/091.webp) · [本版](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/after/091.webp) · [宝箱](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/encounters/091.webp) |
+| 105 石狮甬道 | 衔环狮面、夹道石狮与爪下两半星月印 | [主景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/after/105.webp) · [四向](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/walls/105.webp) · [入口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/visit/105.webp) |
 
 [陈设表](../../../dist/keep-galleries.js)按房间记录主景、配色、夹道陈列和四向器物。[模型](../../../dist/keep-collection.js)以游戏几何、曲面和雕件组装。为大道和礼拜堂的归镜、门闩留空后共 2,346 组，其中 109 个独立主景，配套陈设 2,237 组，分 51 类。44 个主景依墙布置，其余 65 个落在厅内。430 个方向配置贴墙或临栏陈设。升降井前的南向、王座厅的北向、东西链座的南北向共六处与井厅相通，四向照片保留真实开口。
 
@@ -34,17 +34,17 @@
 
 [建筑模块](../../../dist/keep-shell.js)按实际格边延伸地毯、轨道和水渠。20 段楼梯共 120 个坡道格、3,360 级踏步，两端以向上或向下的灯徽标记。S04 从银针飞廊升至簧片房的末段原本被西屋架遮挡，现已收短屋面。断层吊桥的缆索和塔饰也已压到上层空甲列阵的地板以下，北廷塔尖避开上层机座。
 
-[S04 修复前](stairs/004-before.webp) · [S04 修复后](stairs/004.webp) · [S20 上下行](stairs/020.webp) · [悬臂机座落点](visit/024.webp)
+[S04 修复前](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/stairs/004-before.webp) · [S04 修复后](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/stairs/004.webp) · [S20 上下行](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/stairs/020.webp) · [悬臂机座落点](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/visit/024.webp)
 
 | 操作位置 | 开启的通路 | 操作前后 |
 |---|---|---|
-| 008 回程闸楼 | 000 ↔ 007 | [回程闸](mechanisms/008.webp) |
-| 028 配重房 | 010 ↔ 014 | [配重](mechanisms/028.webp) · [双卫](encounters/throne-2.webp) · [卸重后单卫](encounters/throne-1.webp) |
-| 036 索桥桥头 | 036 ↔ 037 | [吊桥](mechanisms/036.webp) |
-| 066 断轴间 | 058 ↔ 059 | [井侧横栓](mechanisms/066.webp) |
-| 074 冰镐仓 | 072 ↔ 073 | [水轮](mechanisms/074.webp) |
-| 084 石函门廊 | 083 ↔ 084 | [守陵桥](mechanisms/084.webp) |
-| 108 垂首列像 | 002 ↔ 101 | [封门石狮](mechanisms/108.webp) |
+| 008 回程闸楼 | 000 ↔ 007 | [回程闸](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/mechanisms/008.webp) |
+| 028 配重房 | 010 ↔ 014 | [配重](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/mechanisms/028.webp) · [双卫](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/encounters/throne-2.webp) · [卸重后单卫](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/encounters/throne-1.webp) |
+| 036 索桥桥头 | 036 ↔ 037 | [吊桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/mechanisms/036.webp) |
+| 066 断轴间 | 058 ↔ 059 | [井侧横栓](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/mechanisms/066.webp) |
+| 074 冰镐仓 | 072 ↔ 073 | [水轮](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/mechanisms/074.webp) |
+| 084 石函门廊 | 083 ↔ 084 | [守陵桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/mechanisms/084.webp) |
+| 108 垂首列像 | 002 ↔ 101 | [封门石狮](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/mechanisms/108.webp) |
 
 每组机关图左列为操作前，右列为操作后。上排拍操作位置，下排拍受控通道。主塔下层的显示区号为 05，运行时区域 ID 为 10。跨区口仍是 02 凯旋大道、13 主塔上层和 08 王族墓穴。放梯条件与墓门封锁沿用原规则，转动石狮只连通区内。
 

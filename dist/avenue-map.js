@@ -128,13 +128,26 @@ function chapelSurvey(area,here,txt){
   </svg>`
 }
 
+// The road only changes with a gate, so reopening the map reuses it.
+const roads=new WeakMap()
 export function mainRoad(area){
-  if(!area.curtain&&!area.avenuePlan)return
+  const plan=area.curtain||area.avenuePlan
+  if(!plan)return
+  const state=plan.devices.map(g=>g.open?'1':'0').join('')
+  let last=roads.get(area)
+  if(last?.state!==state)roads.set(area,last={state,road:traceRoad(area)})
+  return last.road
+}
+function traceRoad(area){
   const tree=wallDirections(area,area.curtain?.gate.trigger||area.zones.get(43).center,!area.curtain||area.curtain.clock.open)
   const road=new Set()
   if(area.curtain&&!area.curtain.breach.open){
     const {breach,winch,outer}=area.curtain
-    for(const [from,to] of [[breach.trigger,winch.trigger],[winch.trigger,outer.back]]){
+    // The unopened mechanism is a discovery, not a destination already
+    // painted in gold on the atlas. The Field Post remains the early guide.
+    const legs=winch.open?[[breach.trigger,winch.trigger],[winch.trigger,outer.back]]:
+      [[area.zones.get(0).cells[0],breach.trigger]]
+    for(const [from,to] of legs){
       const leg=wallDirections(area,to,false)
       for(let t=from;t;t=leg.get(t)?.to)road.add(t.id)
     }

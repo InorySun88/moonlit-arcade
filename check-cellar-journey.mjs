@@ -26,7 +26,7 @@ const {buildCastle}=await load('castle'),{solidKit}=await load('geometry'),{ligh
 // Only the HUD and texture pixels are omitted. Use the game's own mount, as in bench-district-release.
 globalThis.document={querySelector:()=>null}
 const texture=new T.Texture(),tex=new Proxy({},{get:()=>texture}),kit=solidKit(json('sculta.json'))
-const game=read('game.js'),start=game.indexOf('  function mount(area){'),end=game.indexOf('\n  const hero=',start)
+const game=read('game.js'),start=game.indexOf('  function mount(area){'),end=game.indexOf('\n  const roster=',start)
 assert(start>=0&&end>start)
 const makeMount=new Function('buildCastle','atmosphere','liftCar','camera','body','layer','kit','lights','U','shared','world',
   'let map,lift,customDistance=true;\n'+game.slice(start,end)+'\nreturn mount')

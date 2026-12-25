@@ -10,14 +10,29 @@
   'use strict';
   // The card system has no Mana resource. Only active data is normalized;
   // callers must not run this over revision history.
+  function isManaKey(key) {
+    switch(key){
+      case 'mp':case 'maxmp':case 'mana':case 'maxMana':case 'mpCost':case 'manaCost':return true;
+      default:return false;
+    }
+  }
   function stripMana(value) {
     if(Array.isArray(value))return value.map(stripMana);
     if(!value||typeof value!=='object')return value;
-    return Object.fromEntries(Object.entries(value).filter(([key])=>!['mp','maxmp','mana','maxMana','mpCost','manaCost'].includes(key)).map(([key,v])=>[key,stripMana(v)]));
+    return Object.fromEntries(Object.entries(value).filter(([key])=>!isManaKey(key)).map(([key,v])=>[key,stripMana(v)]));
+  }
+  // Only called on private JSON clones. Callers of stripMana still receive a new tree.
+  function clearOwnedMana(value) {
+    if(!value||typeof value!=='object')return;
+    if(Array.isArray(value)){for(const item of value)clearOwnedMana(item);return;}
+    for(const key of Object.keys(value)){
+      if(isManaKey(key))delete value[key];
+      else clearOwnedMana(value[key]);
+    }
   }
   function withoutMana(input) {
     const result=JSON.parse(JSON.stringify(input));
-    for(const key of ['cards','equipment'])if(result[key])result[key]=stripMana(result[key]);
+    for(const key of ['cards','equipment'])if(result[key])clearOwnedMana(result[key]);
     result.resourceRulesVersion='no-mana-v1';return result;
   }
   const RULE_VERSION = '6.92';

@@ -6,9 +6,93 @@ const gold=0xf7bb60,bronze=0xa46a42,iron=0x393440,silver=0xc9d7ea,slate=0x686981
 const oak=0x854533,ebony=0x412224,red=0x9e1931,blue=0x1e3555,frost=0x6ec6d9,wax=0xffdfa3
 const amber=new T.Color(5.9,2.23,.51),ice=new T.Color(.54,1.28,2.28),ruby=new T.Color(3.2,.09,.14)
 
+// geometry.translate() and its siblings walk every vertex through a Vector3 and six
+// accessor calls, and building the wall does that for its whole furniture. Run the same
+// arithmetic on plain Float32 triples directly: equal bits, for every caller in the game.
+const plain=a=>a.array instanceof Float32Array&&a.itemSize===3&&!a.normalized&&
+  (a.constructor===T.BufferAttribute||a.constructor===T.Float32BufferAttribute)
+const attribute=T.BufferAttribute.prototype,{applyMatrix4,applyNormalMatrix}=attribute
+const {setFromBufferAttribute}=T.Box3.prototype
+attribute.applyMatrix4=function(matrix){
+  if(!plain(this))return applyMatrix4.call(this,matrix)
+  const p=this.array,[a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,q]=matrix.elements,end=this.count*3
+  for(let v=0;v<end;v+=3){
+    const x=p[v],y=p[v+1],z=p[v+2],w=1/(d*x+h*y+l*z+q)
+    p[v]=(a*x+e*y+i*z+m)*w
+    p[v+1]=(b*x+f*y+j*z+n)*w
+    p[v+2]=(c*x+g*y+k*z+o)*w
+  }
+  return this
+}
+attribute.applyNormalMatrix=function(matrix){
+  if(!plain(this))return applyNormalMatrix.call(this,matrix)
+  const p=this.array,[a,b,c,d,e,f,g,h,i]=matrix.elements,end=this.count*3
+  for(let v=0;v<end;v+=3){
+    const x=p[v],y=p[v+1],z=p[v+2]
+    const s=a*x+d*y+g*z,t=b*x+e*y+h*z,u=c*x+f*y+i*z,l=1/(Math.sqrt(s*s+t*t+u*u)||1)
+    p[v]=s*l
+    p[v+1]=t*l
+    p[v+2]=u*l
+  }
+  return this
+}
+T.Box3.prototype.setFromBufferAttribute=function(a){
+  if(!plain(a))return setFromBufferAttribute.call(this,a)
+  const p=a.array,{min:{x:x0,y:y0,z:z0},max:{x:x1,y:y1,z:z1}}=this.makeEmpty(),end=a.count*3
+  let l=x0,b=y0,n=z0,r=x1,t=y1,f=z1
+  for(let v=0;v<end;v+=3){
+    const x=p[v],y=p[v+1],z=p[v+2]
+    l=Math.min(l,x);b=Math.min(b,y);n=Math.min(n,z)
+    r=Math.max(r,x);t=Math.max(t,y);f=Math.max(f,z)
+  }
+  this.min.set(l,b,n);this.max.set(r,t,f)
+  return this
+}
+
+// Same result, bit for bit, as geometry.scale().applyQuaternion().translate(),
+// in one pass over the plain Float32 buffers. Each of those calls stores its
+// result in 32 bits and renormalizes the normals, hence the rounding between steps.
+// Terms that multiply or add zero are kept: they decide between 0 and -0.
+const turn=new T.Matrix4(),shrink=new T.Matrix4(),quat=new T.Quaternion(),euler=new T.Euler()
+const shrinkN=new T.Matrix3(),turnN=new T.Matrix3(),f32=Math.fround
+export function bake(g,x,y,z,w,h,d,rx,ry,rz){
+  quat.setFromEuler(euler.set(rx,ry,rz,'YXZ'))
+  // No fitting has tangents. Leave any future one to the original chain.
+  if(g.attributes.tangent)return g.scale(w,h,d).applyQuaternion(quat).translate(x,y,z)
+  const r=turn.makeRotationFromQuaternion(quat).elements
+  const s=shrinkN.getNormalMatrix(shrink.makeScale(w,h,d)).elements,t=turnN.getNormalMatrix(turn).elements
+  const p=g.attributes.position.array,n=g.attributes.normal.array
+  for(let i=0;i<p.length;i+=3){
+    let e=p[i],m=p[i+1],o=p[i+2]
+    let a=f32(w*e+0*m+0*o+0),b=f32(0*e+h*m+0*o+0),c=f32(0*e+0*m+d*o+0)
+    e=f32(r[0]*a+r[4]*b+r[8]*c+0)
+    m=f32(r[1]*a+r[5]*b+r[9]*c+0)
+    o=f32(r[2]*a+r[6]*b+r[10]*c+0)
+    p[i]=e+0*m+0*o+x
+    p[i+1]=0*e+m+0*o+y
+    p[i+2]=0*e+0*m+o+z
+    e=n[i];m=n[i+1];o=n[i+2]
+    a=s[0]*e+s[3]*m+s[6]*o;b=s[1]*e+s[4]*m+s[7]*o;c=s[2]*e+s[5]*m+s[8]*o
+    let l=1/(Math.sqrt(a*a+b*b+c*c)||1)
+    a=f32(a*l);b=f32(b*l);c=f32(c*l)
+    e=t[0]*a+t[3]*b+t[6]*c;m=t[1]*a+t[4]*b+t[7]*c;o=t[2]*a+t[5]*b+t[8]*c
+    l=1/(Math.sqrt(e*e+m*m+o*o)||1)
+    e=f32(e*l);m=f32(m*l);o=f32(o*l)
+    // Moving a shape still sends its normals through an identity matrix.
+    a=e+0*m+0*o;b=0*e+m+0*o;c=0*e+0*m+o
+    l=1/(Math.sqrt(a*a+b*b+c*c)||1)
+    n[i]=a*l
+    n[i+1]=b*l
+    n[i+2]=c*l
+  }
+  // Any bounds copied from the source describe the shape before it moved.
+  g.boundingBox=g.boundingSphere=null
+  return g
+}
+
 // Bake the joinery once per design. Rivets and carved edges share the instanced
 // draw of the whole object, including where the same room repeats a fitting.
-export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
+export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc},reuseNear=false){
   const cache=new Map()
   const hoop=new T.TorusGeometry(1,.052,5,24),link=new T.TorusGeometry(1,.148,4,10)
   const sphere=new T.SphereGeometry(1,12,8),gem=new T.OctahedronGeometry(1)
@@ -20,33 +104,60 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
   const taper=new T.CylinderGeometry(.76,1,1,9)
   const cloth=grid(14,6,(u,v)=>[u-.5,v+.12*(1-v)*Math.abs(2*u-1),.036*sin(25*u+v)])
   const arc=tube([[-.91,0,0],[-.82,.93,0],[-.46,1.58,0],[0,1.81,0],[.46,1.58,0],[.82,.93,0],[.91,0,0]],.036)
-  let groups,far=false
+  let groups,farSource=null
   const simple=new Map([[drum,new T.CylinderGeometry(1,1,1,6)],[sphere,new T.SphereGeometry(1,7,5)],
     [hoop,new T.TorusGeometry(1,.052,3,14)],[link,new T.TorusGeometry(1,.148,3,8)]])
+  const farShape=g=>proxies.get(g)??simple.get(g)??g
   function part(g,color,x,y,z,w,h=w,d=w,rz=0,rx=0,ry=0,mat=m.enamel){
-    if(far){
-      if(mat!==m.enamel)return
-      g=proxies.get(g)??simple.get(g)??g
+    if(farSource&&mat!==m.enamel)return
+    const key=mat===m.enamel?mat:color
+    if(!groups.has(key))groups.set(key,{mat,tint:mat===m.enamel?0xffffff:color,bits:[]})
+    const group=groups.get(key)
+    if(farSource){
+      const low=farShape(g),i=group.bits.length
+      // Multi-piece joins only read their inputs. Reuse the baked high part
+      // if this draw calls for the exact same source at the same recipe step.
+      // A lone high part was centred in place; a custom far clone must run.
+      if(farSource.same?.[i]===g&&low===g&&farSource.bits.length>1&&
+        T[g.type]===g.constructor&&g.clone===T.BufferGeometry.prototype.clone&&g.copy===g.constructor.prototype.copy){
+        group.bits.push(farSource.bits[i])
+        return
+      }
+      g=low
     }
-    // Detailed enamel pieces only contribute buffers to the joined fitting.
-    // Copy them without constructing a default primitive and throwing its buffers away.
-    const a=!far&&mat===m.enamel?new T.BufferGeometry().copy(g):g.clone()
-    a.scale(w,h,d).applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ'))).translate(x,y,z)
+    // join reads only attribute and index buffers when combining parts. Don't
+    // build a default primitive merely to overwrite it with the source buffers.
+    // A lone far part escapes join as-is; retain its class and any custom clone.
+    const buffersOnly=mat===m.enamel&&(!farSource||(
+      farSource.bits.length>1&&T[g.type]===g.constructor&&
+      g.clone===T.BufferGeometry.prototype.clone&&g.copy===g.constructor.prototype.copy
+    ))
+    const a=buffersOnly?new T.BufferGeometry().copy(g):g.clone()
+    bake(a,x,y,z,w,h,d,rx,ry,rz)
     if(mat===m.enamel){
       const tint=new T.Color(color),arr=new Float32Array(a.attributes.position.count*3)
-      // These parts have no image texture. Store the surface finish in U
-      // so a painted rack and its steel blades still take one draw.
+      // JOINERY has no image map. Its only UV input is U: the exact
+      // finish selector. A size-one WebGL attribute supplies 0 for V.
       const finish=color===oak||color===ebony?-1:
         [iron,gold,bronze,silver].includes(color)?1:color===red||color===blue?.4:0
-      for(let i=0;i<a.attributes.position.count;i++){
-        tint.toArray(arr,i*3)
-        a.attributes.uv.setX(i,finish)
+      const u=a.attributes.uv.array.subarray(0,a.attributes.position.count)
+      a.setAttribute('uv',new T.BufferAttribute(u.fill(finish),1))
+      for(let i=0;i<arr.length;i+=3){
+        arr[i]=tint.r
+        arr[i+1]=tint.g
+        arr[i+2]=tint.b
       }
       a.setAttribute('color',new T.BufferAttribute(arr,3))
     }
-    const key=mat===m.enamel?mat:color
-    if(!groups.has(key))groups.set(key,{mat,tint:mat===m.enamel?0xffffff:color,bits:[]})
-    groups.get(key).bits.push(a)
+    if(!farSource&&proxies&&mat===m.enamel){
+      const low=farShape(g)
+      if(reuseNear&&g===low)(group.same??=[])[group.bits.length]=g
+      // join keeps a lone part as-is; for two or more it always builds an
+      // index, using each non-indexed part's vertex count.
+      group.farIndexed=group.bits.length>0||low.index!=null
+      group.farCount=(group.farCount??0)+(low.index?.count??low.attributes.position.count)
+    }
+    group.bits.push(a)
   }
   const box=(x,y,z,w,h,d,c=oak,angle=0)=>part(cube,c,x,y,z,w,h,d,angle)
   const rod=(x,y,z,r,h,c,angle=0,tilt=0)=>part(drum,c,x,y,z,r,h,r,angle,tilt)
@@ -2582,11 +2693,12 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
       // Reuse the same carving and anchor beyond 17 m. Only tessellation
       // changes. The lights and collision footprint belong to the full model.
       const solid=meshes.find(o=>o.mat===m.enamel)?.g
-      if(proxies&&solid?.index?.count>4200){
+      const enamel=groups.get(m.enamel)
+      if(proxies&&solid?.index?.count>4200&&enamel.farIndexed&&enamel.farCount<solid.index.count*.89){
         groups=new Map()
-        far=true
+        farSource=enamel
         draw(key)
-        far=false
+        farSource=null
         const low=join(groups.get(m.enamel).bits)
         if(low.index?.count<solid.index.count*.89)proxies.set(solid,low.translate(-center.x,-bounds.min.y,-center.z))
       }
@@ -2594,6 +2706,7 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc}){
       const burner=meshes.find(group=>group.mat===m.glow&&group.tint===amber)
       const light=burner?.g.boundingBox.getCenter(V())
       cache.set(key,{meshes,size,light})
+      groups=null // Do not retain the last fitting's intermediate pieces.
     }
     return cache.get(key)
   }

@@ -1,5 +1,7 @@
+import * as great from './greatsword-book.js'
 import {faces,common as bookRule} from './katana-book-data.js'
 import {commonRule,schoolRule} from './katana-spirit.js'
+import {rules as artRules} from './weapon-arts.js'
 // The moves of each style follow the practice room in order.
 // Power is percent of attack per hit. Heat is added on attack. A gate checks total heat, use reserves available heat.
 export const G=globalThis.SoulGame,catalog=G.getContent(),cards=catalog.cards
@@ -83,9 +85,10 @@ export const moves={
     hit(23,225,{all:true,book:'blaze'}),end('fixed',0,225,{book:'crown'})
   ],
   mirror:[
-    hit(0,115,{use:25,hits:2,split:true}),aid(20,0,{pass:true}),end('shatter',0,300,{use:50,all:true,shatter:true,perExtraMirror:300}),
-    {heat:25,copy:true,call:true},aid(25,0,{retain:true,call:true}),hit(20,140,{reflect:true,call:true}),
-    aid(20,0,{phantom:true}),end('limit',0,100,{all:true,thousand:true,call:true})
+    hit(0,115,{use:25,hits:2,mirror:'split'}),aid(20,0,{mirror:'pass'}),
+    end('shatter',0,300,{use:50,all:true,shatter:true,mirror:'shatter'}),
+    {heat:25,mirror:'copy'},aid(25,0,{mirror:'keep'}),hit(20,140,{mirror:'reflect'}),
+    aid(20,0,{mirror:'dodge'}),end('fixed',0,100,{all:true,thousand:true,mirror:'thousand'})
   ],
   twilight:[
     hit(25,100,{dawn:true}),{heat:10,offering:true},hit(25,100,{lift:true,eclipse:true}),
@@ -107,16 +110,16 @@ export const moves={
     hit(0,60,{use:10,drop:true})
   ],
   oath:[
-    hit(16,92,{shield:35}),heavy(25,23,140,{spend:50}),hit(15,82,{shield:60}),
-    aid(20,130,{draw:1}),hit(19,110,{when:'guard',plus:73}),riposte(210,25,'shield',{shield:80}),
-    hit(17,102,{spend:35}),heavy(42,24,161,{all:true,when:'guard',plus:75}),
-    end('fixed',70,460,{spend:100})
+    hit(16,92,{sword:'rise'}),heavy(25,23,140,{sword:'ridge'}),hit(15,82,{sword:'heart'}),
+    aid(20,0,{sword:'sanctuary'}),hit(19,110,{hits:3,sword:'sentry'}),riposte(210,0,'shield',{shield:80,sword:'bastion'}),
+    hit(17,50,{sword:'crest'}),heavy(42,24,161,{all:true,lift:true,sword:'stair'}),
+    end('fixed',70,200,{sword:'king'})
   ],
   zenith:[
-    hit(16,87,{lift:2}),hit(18,58,{hits:2,lift:1,launchHit:1,when:'air',plus:28}),
-    aid(15,28,{focus:32,draw:1}),aid(20,123,{lift:2}),hit(14,76,{draw:1,when:'air',plus:47}),
-    hit(18,110,{when:'air',plus:63}),heavy(28,22,177,{lift:3,when:'air',plus:52}),
-    heavy(45,23,61,{hits:3,all:true,when:'air',plus:22}),end('limit',68,520,{when:'air',plus:240,slam:true})
+    hit(16,87,{lift:true,sword:'morning'}),hit(18,58,{hits:2,lift:true,airPlus:28,sword:'twin'}),
+    aid(15,0,{draw:1,sword:'sand'}),hit(0,80,{use:20,lift:true,sword:'cloud'}),hit(14,76,{draw:1,lift:true,airPlus:47,sword:'star'}),
+    hit(18,110,{airOnly:true,slam:true,sword:'seam'}),heavy(28,22,177,{airOnly:true,slam:true,sword:'ray'}),
+    heavy(45,23,61,{hits:3,all:true,airPlus:22,sword:'rain'}),end('limit',68,520,{lift:true,airPlus:240,sword:'dawn'})
   ],
   lastlight:[
     hit(35,95,{when:'cold',plus:28}),hit(18,105,{when:'over',plus:118}),
@@ -135,13 +138,13 @@ export const moves={
     hit(14,88,{when:'beat',plus:110}),hit(17,70,{all:true,when:'beat',plus:86}),
     hit(15,92,{draw:1,when:'beat',plus:83}),aid(15,90,{focus:22}),hit(18,54,{hits:2,when:'beat',plus:56}),
     heavy(25,20,54,{hits:3,when:'beat',plus:32}),curse(25,50,{slow:25}),
-    heavy(45,24,203,{when:'beat',plus:164}),end('fixed',60,142,{hits:3,all:true,when:'beat',plus:76})
+    heavy(45,24,203,{when:'beat',plus:164}),end('fixed',60,165,{hits:3,all:true,when:'beat',plus:95})
   ],
   geode:[
     hit(13,82,{gem:2}),hit(16,92,{gem:1,when:'gems',plus:49}),
-    hit(17,100,{gem:2,draw:1}),aid(15,93,{gem:1}),heavy(20,21,136,{crush:48}),
-    aid(20,60,{gem:2}),hit(19,87,{all:true,crush:31}),heavy(40,24,193,{gem:3,lift:2}),
-    end('limit',65,390,{crush:93})
+    hit(17,100,{gem:2,draw:1}),aid(15,93,{gem:1}),heavy(20,21,136,{crush:110}),
+    aid(20,60,{gem:2}),hit(19,87,{all:true,crush:60}),heavy(40,24,193,{gem:3,lift:2}),
+    end('limit',65,390,{crush:300})
   ],
   gale:[
     hit(13,84,{lift:2}),heavy(28,23,142,{all:true,when:'air',plus:65}),
@@ -161,21 +164,21 @@ export const moves={
     hit(14,80,{flag:'blue'}),hit(15,82,{flag:'gold'}),hit(17,107,{when:'flag',plus:57}),
     aid(15,84,{flag:'blue'}),aid(10,48,{flag:'gold',seek:'switch'}),curse(25,45,{focus:13}),
     hit(18,79,{all:true,when:'flag',plus:55}),heavy(40,24,165,{all:true,flag:'gold'}),
-    end('fixed',68,496,{when:'flag',plus:188,shield:110})
+    end('fixed',68,620,{when:'flag',plus:260,shield:110})
   ],
   stars:[
     hit(13,78,{star:2}),heavy(24,20,142,{when:'star',plus:115}),
     hit(16,72,{all:true,star:1}),aid(15,100,{star:2}),
     curse(20,33,{star:1}),hit(17,37,{hits:3,when:'star',plus:21}),
     hit(18,115,{when:'star',plus:87,draw:1}),heavy(44,23,56,{all:true,hits:3,when:'star',plus:31}),
-    end('limit',65,456,{when:'star',plus:280})
+    end('limit',65,520,{when:'star',plus:340})
   ],
   falcon:[
     hit(12,73,{track:true}),hit(14,84,{when:'tracked',plus:53,draw:1}),
     hit(15,42,{hits:2,track:true,lift:1}),aid(15,70,{draw:2}),
     hit(16,98,{track:true,shield:45}),hit(18,50,{hits:2,when:'tracked',plus:41}),
     heavy(28,23,148,{when:'tracked',plus:118}),heavy(45,24,174,{all:true,when:'tracked',plus:76}),
-    end('use',65,470,{when:'tracked',plus:260})
+    end('use',65,470,{all:true,when:'tracked',plus:260})
   ],
   focus:[
     hit(12,83,{when:'cold',plus:34}),hit(16,69,{all:true,when:'cold',plus:32}),
@@ -187,15 +190,15 @@ export const moves={
   briar:[
     hit(12,73,{thorn:1}),heavy(26,21,121,{all:true,thorn:1}),hit(15,83,{thorn:2}),
     aid(15,110,{focus:21}),curse(20,28,{thorn:2}),hit(18,75,{all:true,thorn:1}),
-    hit(16,87,{pluck:39,heal:3}),heavy(40,25,184,{when:'thorn',plus:116}),
-    end('fixed',65,401,{pluck:85})
+    hit(16,87,{pluck:130,heal:3}),heavy(40,25,184,{when:'thorn',plus:116}),
+    end('fixed',65,460,{pluck:340})
   ],
   coil:[
     hit(15,87,{draw:1,when:'used',plus:55}),hit(17,99,{when:'two',plus:54}),
     aid(15,92,{draw:1}),curse(20,37,{slow:27}),
     hit(13,69,{echo:33}),hit(18,83,{draw:1,echo:35}),
     heavy(25,23,121,{all:true,echo:23}),heavy(46,23,96,{hits:2,echo:32}),
-    end('limit',70,415,{echo:152})
+    end('limit',70,415,{all:true,echo:152})
   ],
   storm:[
     hit(10,66,{focus:17}),heavy(30,24,178,{when:'up',plus:102}),
@@ -205,24 +208,24 @@ export const moves={
     end('use',63,425,{all:true,when:'charged',plus:170})
   ],
   clock:[
-    hit(13,78,{sand:1}),heavy(25,20,128,{time:57}),
+    hit(13,78,{sand:1}),heavy(25,20,128,{time:100}),
     hit(15,83,{sand:1,draw:1}),aid(10,80,{sand:1}),
     curse(20,28,{slow:45}),hit(17,98,{sand:2,when:'sand',plus:43}),
-    hit(16,49,{hits:2,time:19}),heavy(40,24,157,{all:true,sand:2}),
-    end('limit',68,440,{time:120})
+    hit(16,49,{hits:2,time:32}),heavy(40,24,157,{all:true,sand:2}),
+    end('limit',68,440,{time:210})
   ],
   elixir:[
     hit(12,76,{tint:'red'}),hit(15,87,{tint:'gold'}),hit(17,71,{all:true,tint:'blue'}),
     aid(10,78,{tint:'blue'}),aid(15,36,{tint:'gold',draw:1}),
     hit(16,56,{hits:2,tint:'red'}),curse(20,33,{tint:'blue'}),
-    heavy(42,24,185,{all:true,tint:'gold'}),end('use',64,466,{tint:'red',when:'mix',plus:221})
+    heavy(42,24,185,{all:true,tint:'gold'}),end('use',64,430,{tint:'red',when:'mix',plus:180})
   ],
   prism:[
     hit(12,82,{when:'different',plus:49}),hit(17,69,{all:true,when:'transfer',plus:55}),
     hit(15,88,{lift:2,when:'entry',plus:78}),aid(15,115,{seek:'switch'}),
     hit(14,34,{hits:3,when:'different',plus:16}),hit(19,119,{draw:1,when:'transfer',plus:63}),
-    hit(18,101,{when:'air',plus:64}),heavy(45,24,156,{all:true,spectrum:33}),
-    end('fixed',70,420,{spectrum:95})
+    hit(18,101,{when:'air',plus:64}),heavy(45,24,156,{all:true,spectrum:50}),
+    end('fixed',70,420,{spectrum:160})
   ]
 }
 
@@ -275,17 +278,17 @@ function lotusRule(m){
   if(m.seedHeat)return common+strike+'升温时，全场每枚「红莲种子」使此击对每名敌人追加'+m.seedPower+'%攻击力，并额外升温'+m.seedHeat+'%，保留种子。排热时，消耗全场全部种子，每枚使本回合热量上限提高'+m.seedCap+'个百分点。'
   return common+'每次'+strike+'升温后若未过热，给全体敌人各1枚「红莲种子」（每人最多'+seedLimit+'枚），再发动1次。过热即停止。排热时，攻击后将各敌人的全部种子等量转为「红莲」。本回合每次红莲系命中时触发引燃，每层追加'+m.ignition+'%攻击力的伤害。'
 }
-function mirrorRule(m){
-  if(m.split)return '使场上的1个「术镜」分裂出1具术镜，并对目标攻击115%×2。'
-  if(m.pass)return '献祭1具「术镜」，随机切换至另一种武器。'
-  if(m.phantom)return '获得1次完全闪避。以此效果成功闪避敌方攻击后，召唤1具「术镜」。'
-  const common=m.call?'持太刀且场上没有术镜时，结出1具术镜。':''
-  if(m.shatter)return common+'引爆场上所有「术镜」；没有术镜则不造成伤害。每引爆1具术镜，对全体敌人造成1次相当于本体攻击力'+m.power+'%的伤害。出牌前有1／2／3具分身时，每次伤害分别为'+[0,1,2].map(n=>m.power+n*m.perExtraMirror).join('／')+'%。'
-  if(m.copy)return common+'将手牌中的另1张卡送入墓地，此效果变为那张卡的效果。'
-  if(m.retain)return common+'换牌或换武时，此卡保留在手牌中。发动时，选择手牌中的另1张卡。只要该卡仍在手牌中，其卡名视为「留影」，并获得上述手牌维持效果。'
-  if(m.reflect)return common+'对目标斩击140%，在敌方场上生成其「倒影」，持续至玩家完成接下来的10次出手。「倒影」不能攻击或复现，受到的伤害为通常的300%。「倒影」被战斗破坏或消失时，将其累计所受伤害的15%返还给原身。'
-  return common+'每轮对全体敌人造成1次伤害，首轮为本体攻击力的'+m.power+'%，之后每轮为25%。所有「术镜」同步复现本体的每一击。'
+const mirrorText={
+  split:'单体115%×2。先召唤1个分身，一起攻击。',
+  pass:'消耗1个分身，从牌堆选1张镜华牌加入手牌。',
+  shatter:'引爆所有分身，每个对全体造成300%伤害。',
+  copy:'把另一张手牌送墓，再可从墓地取回1张镜华牌，照影除外。',
+  keep:'选另一张手牌，留影回手。本回合下次打出留影时，使用所选牌的效果，仍排热25%。',
+  reflect:'单体140%。从墓地取回1张叠影，再可从牌堆拿最多2张叠影。',
+  dodge:'从墓地选最多3张镜华牌洗回牌堆，每洗回1张召唤1个分身。',
+  thousand:'攻击全体1轮，每有1个分身多1轮。首轮100%，之后每轮80%；分身同步出击。'
 }
+function mirrorRule(m){return mirrorText[m.mirror]||''}
 function sunRule(m){
   const rule='升温'+m.heat+'%，获得'+m.heat+'点日影。充能后若有日炎，本牌攻击段数翻倍。'
   if(m.offering)return rule+'将手中另一张日影或月影牌送墓，额外获得25点日影。'
@@ -328,19 +331,16 @@ function swarmRule(m){
   if(m.burial)return rule+atk+'目标生命不高于30%时该击伤害翻倍，击杀回手。'
   return rule+atk
 }
-export const swordRule='每段命中时，每满10%热量忽略目标1%实际防御（最低减至零）。'
-export const swordRules={
-  oath:'本招实际扣除的敌方生命合计的5%返还为自身护盾（四舍五入）；防反同样生效。',
-  zenith:'每个挑空段令该目标易伤+10%，可再次上挑，持续至本回合结束。普通空中追击不叠层。',
-  lastlight:'过热仍可打出真蓄牌，蓄热极限为本回合名义上限的两倍；满蓄后仍可排热，不能继续升温。'
-}
+export const swordRule=great.common,swordRules=great.schools
 export function ruleText(m){
+  if(m.sword)return '① '+swordRule+'\n② '+swordRules[m.school]+'\n③ '+great.faces[m.sword]+(['twin','seam','ray','dawn'].includes(m.sword)?' 击落额外造成最大生命5%的伤害，对首领为1%。':'')
   if(m.book)return '① '+bookRule+'\n② '+schoolRule[m.school]+'\n③ '+faces[m.book][1]
+  if(m.mirror)return '① '+bookRule+'\n② '+schoolRule.mirror+'\n③ '+mirrorRule(m)
   if(schoolRule[m.school])return '① '+commonRule+'\n② '+schoolRule[m.school]+'\n③ '+({oboro:oboroRule,lotus:lotusRule,mirror:mirrorRule})[m.school](m)
   if(m.school==='twilight')return sunRule(m)
   if(m.school==='sleight')return moonRule(m)
   if(m.school==='swarm')return swarmRule(m)
-  const parts=[]
+  const parts=[],art=artRules(m),limit=(key,n)=>art?.[2]?.[key]||n
   if(m.power)parts.push((m.all?'全体':'单体')+(m.sure?'必中':'')+m.power+'%'+(m.hits?'×'+m.hits:''))
   if(m.when)parts.push(triggers[m.when][0]+(m.hits?'每击':'')+'+'+m.plus+'%'+(m.crit?'，必暴':''))
   if(m.counter){
@@ -359,17 +359,18 @@ export function ruleText(m){
   if(m.draw)parts.push('抽'+m.draw+'张')
   if(m.seek)parts.push('检索1张可用换武牌')
   if(m.echo)parts.push('每击追加上击总基础威力的'+m.echo+'%，上限200%')
-  if(m.gem)parts.push('获得'+m.gem+'颗晶石，上限4')
+  if(m.gem)parts.push('获得'+m.gem+'颗晶石，上限'+limit('gems',4))
   if(m.crush)parts.push('消耗全部晶石，每颗+'+m.crush+'%攻击力')
   if(m.flag)parts.push('立'+colorNames[m.flag]+'旗，下两张攻击各'+(m.flag==='blue'?'获得45%护盾':'追加35%攻击力'))
   if(m.star)parts.push(m.star+'攻后点亮星光，强化下次摘星')
   if(m.track)parts.push('霜隼追踪此目标')
-  if(m.thorn)parts.push('荆棘+'+m.thorn+'（上限4），行动前每层20%伤害，共2次')
+  if(m.thorn)parts.push('荆棘+'+m.thorn+'（上限'+limit('thorn',4)+'），行动前每层20%伤害，共2次')
   if(m.pluck)parts.push('消耗荆棘，每层+'+m.pluck+'%攻击力')
-  if(m.sand)parts.push('存'+m.sand+'枚时砂，上限3')
+  if(m.sand)parts.push('存'+m.sand+'枚时砂，上限'+limit('sand',3))
   if(m.time)parts.push('消耗时砂，每枚每击+'+m.time+'%攻击力')
   if(m.tint)parts.push('调入'+colorNames[m.tint]+'剂。赤蓝盾100%，蓝金抽2，赤金蓄力45%，同色盾60%')
-  if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多4种')
+  if(m.spectrum)parts.push('每用过一种武器+'+m.spectrum+'%攻击力，最多'+limit('spectrum',4)+'种')
+  if(art)return '① '+art[0]+'\n② '+art[1]+'\n③ '+parts.join(' · ')
   if(!swordRules[m.school])return parts.join(' · ')
   if(m.chargeFocus)parts.push('过热时蓄力下击：超出名义上限的比例转为增伤，最高+100%，不叠加')
   if(m.trueRelease)parts.push('出牌前已达真蓄极限且以排热发动时，改为全体，后续每击不再减至四分之一')
@@ -386,9 +387,14 @@ for(const [k,school] of Object.entries(disciplines)){
   const list=moves[k]
   if(!list.length||list.length!==school.cards.length)throw Error('招式数量不符 '+k)
   school.family||='katana'
+  if(swordRules[k]){school.rule=swordRules[k];school.name=k==='oath'?'狮誓流':k==='zenith'?'天坠流':'真蓄流'}
+  if(k==='oath')Object.assign(school,{example:'341',turns:[['arts_oath_4','arts_oath_5','tech_greatsword']],tip:'圣所加盾，守门誓惩戒目标，最后用断峰把剩余护盾打成伤害。'})
+  if(k==='zenith')Object.assign(school,{tag:'挑空与击落',example:'041',turns:[['arts_zenith_1','arts_zenith_5','arts_zenith_2']],tip:'晨星挑空，星种追击并抽牌，双陨收尾击落。'})
+  if(k==='lastlight')school.tip='先用大剑蓄热；过热时打出真蓄牌，清空热量并让本回合的热量上限提高。'
   for(const [i,id] of school.cards.entries()){
     const d=cards[id],m=list[i]
-    if(k==='lotus'){
+    if(great.names[k])d.name=great.names[k][i]
+    else if(k==='lotus'){
       for(const field of ['marks','draw','baseShield','perMark','markLimit','spreadAt','needTotal','needMarks','spread'])delete d[field]
     }else if(k==='twilight'){
       d.name=sunNames[i]

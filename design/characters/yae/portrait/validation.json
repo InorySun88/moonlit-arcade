@@ -3,42 +3,38 @@
   "samples": 1807,
   "takes": 13,
   "portrait": {
-    "sha256": "69b69f5e7ddf33a34817a99f7ff432b0ca6a0da64dcbcc9403c035666b7c0cea",
-    "vertices": 215139,
-    "triangles": 388040,
-    "weapon": 30883,
+    "sha256": "e310a0ac3d4145bbb145a715a088ca2475caef8abcac1499120465e097ce5ff9",
+    "vertices": 374599,
+    "triangles": 688075,
+    "weapon": 27880,
     "textures": {
       "w01-evening-bell": [
-        576,
-        624
+        1254,
+        1254
       ],
       "a06-cap": [
-        269,
-        463
+        1254,
+        1254
       ],
       "hair": [
         648,
         1296
       ],
-      "c04-boots": [
-        832,
-        896
-      ],
       "face": [
         1254,
         1254
       ],
-      "threads": [
-        128,
-        4
-      ],
       "brocade": [
-        1536,
-        1536
+        1254,
+        1254
       ],
       "c01-bodice": [
-        768,
-        918
+        1254,
+        1254
+      ],
+      "c04-boots": [
+        1254,
+        1254
       ]
     },
     "openings": {
@@ -47,50 +43,15 @@
       "other": 0
     },
     "frames": 1807,
-    "subframes": 12558,
+    "subframes": 129,
     "floorMm": {
-      "boots": -0.00045,
-      "train": 18.73626,
+      "boots": -0.02331,
+      "train": 26.55586,
       "bell": 0
     },
-    "soles": {
-      "samples": 14365,
-      "minMm": -0.00045,
-      "frame": 63.5
-    },
-    "maxTurnDeg": 22.27718,
-    "grips": {
-      "right": {
-        "samples": 11194,
-        "maxMm": 0.04138,
-        "frame": 1207.625
-      },
-      "left": {
-        "samples": 6297,
-        "maxMm": 0.038,
-        "frame": 1305.625
-      }
-    },
-    "shaftInsetMm": 0.02471,
-    "gripMm": 0.00117,
-    "betweenMm": 0.04138,
-    "wristBend": {
-      "right": {
-        "frame": 1293,
-        "deg": 68.67411
-      },
-      "left": {
-        "frame": 1331,
-        "deg": 80.10495
-      }
-    },
-    "clapperDeg": {
-      "125": -3.41375,
-      "133": 0,
-      "142": 13.69366,
-      "163": -6.89262,
-      "194": 0
-    },
+    "maxTurnDeg": 22.83782,
+    "gripMm": 0.00107,
+    "betweenMm": 0.01328,
     "contacts": {
       "Crush": {
         "frame": 1103,
@@ -116,7 +77,7 @@
         "samples": 301,
         "twoHandFrames": 80,
         "travelM": 0.122,
-        "hipMm": 112.36113
+        "hipMm": 112.59824
       },
       "Idle": {
         "samples": 301,
@@ -163,13 +124,13 @@
       "Lift": {
         "samples": 121,
         "twoHandFrames": 78,
-        "travelM": 0.43875,
+        "travelM": 0.44246,
         "hipMm": 111.6569
       },
       "Recover": {
         "samples": 133,
         "twoHandFrames": 85,
-        "travelM": 0.43876,
+        "travelM": 0.44247,
         "hipMm": 111.66012
       },
       "Carry": {
@@ -193,22 +154,22 @@
     }
   },
   "web": {
-    "sha256": "5e97464f64466ec7555a76a30290d73606bfeb4728d53d5c128cba478270afe4",
-    "vertices": 19825,
-    "triangles": 29076,
-    "weapon": 1983,
+    "sha256": "aa1afeb4c6db34526c2f7cfe53ab6904c118ef39f6c56c4bad6ae855b2c862f8",
+    "vertices": 25792,
+    "triangles": 37069,
+    "weapon": 2754,
     "textures": {
       "w01-evening-bell": [
         288,
-        312
+        288
       ],
       "a06-cap": [
         144,
         144
       ],
       "hair": [
-        384,
-        768
+        448,
+        896
       ],
       "c04-boots": [
         416,
@@ -218,69 +179,30 @@
         864,
         864
       ],
-      "threads": [
-        128,
-        4
-      ],
       "brocade": [
         768,
         768
       ],
       "c01-bodice": [
-        256,
-        306
+        280,
+        280
       ]
     },
     "openings": {
-      "waist": 29,
+      "waist": 33,
       "neck": 17,
       "other": 0
     },
     "frames": 1807,
-    "subframes": 12558,
+    "subframes": 129,
     "floorMm": {
-      "boots": -0.00045,
-      "train": 19.65196,
+      "boots": -0.02331,
+      "train": 27.53246,
       "bell": 0
     },
-    "soles": {
-      "samples": 14365,
-      "minMm": -0.00045,
-      "frame": 63.5
-    },
-    "maxTurnDeg": 22.27718,
-    "grips": {
-      "right": {
-        "samples": 11194,
-        "maxMm": 0.04138,
-        "frame": 1207.625
-      },
-      "left": {
-        "samples": 6297,
-        "maxMm": 0.038,
-        "frame": 1305.625
-      }
-    },
-    "shaftInsetMm": 0.10519,
-    "gripMm": 0.00117,
-    "betweenMm": 0.04138,
-    "wristBend": {
-      "right": {
-        "frame": 1293,
-        "deg": 68.67411
-      },
-      "left": {
-        "frame": 1331,
-        "deg": 80.10495
-      }
-    },
-    "clapperDeg": {
-      "125": -3.41375,
-      "133": 0,
-      "142": 13.69366,
-      "163": -6.89262,
-      "194": 0
-    },
+    "maxTurnDeg": 22.83782,
+    "gripMm": 0.00107,
+    "betweenMm": 0.01328,
     "contacts": {
       "Crush": {
         "frame": 1103,
@@ -306,7 +228,7 @@
         "samples": 301,
         "twoHandFrames": 80,
         "travelM": 0.122,
-        "hipMm": 112.36113
+        "hipMm": 112.59824
       },
       "Idle": {
         "samples": 301,
@@ -353,13 +275,13 @@
       "Lift": {
         "samples": 121,
         "twoHandFrames": 78,
-        "travelM": 0.43875,
+        "travelM": 0.44246,
         "hipMm": 111.6569
       },
       "Recover": {
         "samples": 133,
         "twoHandFrames": 85,
-        "travelM": 0.43876,
+        "travelM": 0.44247,
         "hipMm": 111.66012
       },
       "Carry": {
@@ -383,11 +305,7 @@
     },
     "parity": {
       "maxAngleDeg": 0.01823648583029037,
-      "maxWeight": 0.00015794875732043356,
-      "armContourMm": {
-        "1088": 0,
-        "1281": 0
-      }
+      "maxWeight": 0.00006264423575416678
     }
   }
 }

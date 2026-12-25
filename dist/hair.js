@@ -1,5 +1,5 @@
 import * as T from './vendor/three.js'
-import {V,PI,tau,sin,cos,lerp,pow,abs,max,exp,fade,grid,sample,sqrt,tube,ellipsoid} from './geometry.js'
+import {V,PI,tau,sin,cos,lerp,pow,abs,max,exp,fade,grid,sample,sqrt,tube,ellipsoid,vertexNormals,Spline} from './geometry.js'
 
 // Lock tangents are smoothed before skinning, so a glint travels through
 // successive curves without breaking at the edge of a triangle.
@@ -85,15 +85,15 @@ function strands(map,color,mode='cap',silver=false){
 export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ruby,silk,ribbons}){
   const cut=court?.hair,wavy=cut==='waves',loose=!cut||cut==='long'||cut==='curls'||cut==='bob'||wavy
   function add(g,m,joint){
-    const p=g.attributes.position
-    for(let i=0;i<p.count;i++){
-      const y=p.getY(i),t=fade(y,140,155)
+    const p=g.attributes.position.array
+    for(let i=0;i<p.length;i+=3){
+      const px=p[i],y=p[i+1],pz=p[i+2],t=fade(y,140,155)
       // Sink the long locks under the swept hair so the cut ends stay inside the cap.
       const root=joint===hair?fade(y,157.8,162):0
-      const z=p.getZ(i)-(joint===hair?max(0,p.getZ(i)+4.48)*fade(y,151,158):0)
+      const z=pz-(joint===hair?max(0,pz+4.48)*fade(y,151,158):0)
       const round=1-.19*root-.079*fade(y,161,169)+.021*fade(y,168,173)
-      const lift=fade(y,166,176)*(.38+.69*(1-fade(abs(p.getX(i)),.6,6.7))+.51*exp(-((p.getZ(i)-3)**2)/12))
-      let x=round*p.getX(i)*(.94+.062*t+.046*fade(y,166,174))
+      const lift=y>166?fade(y,166,176)*(.38+.69*(1-fade(abs(px),.6,6.7))+.51*exp(-((pz-3)**2)/12)):0
+      let x=round*px*(.94+.062*t+.046*fade(y,166,174))
       let h=y+lift+(154.36+(y-152.82)*.903-y)*t,depth=z*(.95-.04*t-.219*root)
       if(!court&&joint===hair){
         const taper=fade(y,142,106)
@@ -133,9 +133,9 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
           depth-=reach*(10+4*sin(.171*y))
         }
       }
-      p.setXYZ(i,x,h,depth)
+      p[i]=x;p[i+1]=h;p[i+2]=depth
     }
-    g.computeVertexNormals()
+    vertexNormals(g)
     bind(g,m,joint)
   }
   const color=court?.color,accent=court?.accent
@@ -162,7 +162,7 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
   }
   // Control points in anatomical space, fourth component is the lock's half width.
   function sheet(path,axis,shade,joint,mat=silver,fullness=15,twist=0,segments=31){
-    const c=new T.CatmullRomCurve3(path.map(([x,y,z])=>V(x,y,z)),false,'catmullrom',.44)
+    const c=new Spline(path.map(([x,y,z])=>V(x,y,z)),false,'catmullrom',.44)
     const widths=path.map((p,i)=>[i/(path.length-1),p[3]])
     const U=rand()*3.7,W=path.reduce((v,p)=>max(v,p[3]),0),offset=rand()*.28,tone=rand()*.08+.96
     const info=Array.from({length:segments+1},(_,j)=>{
@@ -180,7 +180,7 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     const attribute=(name,size)=>{
       const a=new T.Float32BufferAttribute(count*size,size)
       g.setAttribute(name,a)
-      return a
+      return a.array
     }
     const position=attribute('position',3),uv=attribute('uv',2),color=attribute('color',3)
     g.setAttribute('normal',new T.BufferAttribute(new Float32Array(count*3),3))
@@ -188,20 +188,28 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     // Three reserves 0xffff for primitive restart (largest index is count-1).
     const Index=count>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute
     g.setIndex(new Index(width*segments*6,1))
-    const indices=g.index.array,point=V(),strand=fullness+rand()*.98
+    const indices=g.index.array,strand=fullness+rand()*.98
+    // The section repeats along the lock, so its trigonometry is needed once per column.
+    const section=Array.from({length:stride},(_,column)=>{
+      const u=column/width,f=solid?sin(tau*u):u*2-1,fu=Math.fround(u)
+      return {u,f,fu,bulge:solid?.294*cos(tau*u):.19*(1-f*f),ao:1-(solid?.44:.134)*pow(abs(f),3),
+        across:U+(solid?sin(fu*tau)*.5+.5:fu)*W*.103}
+    })
     for(let j=0,i=0,k=0;j<=segments;j++){
       const v=j/segments,{lat,mid,radial,w,normal}=info[j]
       const rowShade=shade*tone*(.61+.39*fade(v,0,.16)),fv=Math.fround(v)
+      const along=1-offset-fv*(.41+.116*W)
       for(let column=0;column<=width;column++,i++){
-        const u=column/width,f=solid?sin(tau*u):u*2-1,a=point.copy(mid).addScaledVector(lat,w*f)
-        a.addScaledVector(radial,w*(solid?.294*cos(tau*u):.19*(1-f*f)+.008*sin(11*u+v)))
-        const ao=rowShade*(1-(solid?.44:.134)*pow(abs(f),3))
-        position.setXYZ(i,a.x,a.y,a.z);color.setXYZ(i,ao,ao,ao)
-        flow.setXYZ(i,normal.x,normal.y,normal.z)
+        const {u,f,fu,bulge,ao,across}=section[column],q=i*3
+        const side=w*f,out=w*(solid?bulge:bulge+.008*sin(11*u+v))
+        position[q]=mid.x+lat.x*side+radial.x*out
+        position[q+1]=mid.y+lat.y*side+radial.y*out
+        position[q+2]=mid.z+lat.z*side+radial.z*out
+        color[q]=color[q+1]=color[q+2]=rowShade*ao
+        flow[q]=normal.x;flow[q+1]=normal.y;flow[q+2]=normal.z
         // The original atlas remap consumes the already-rounded Float32 grid UVs.
-        const fu=Math.fround(u)
-        fibreData.setXYZ(i,fu,fv,strand)
-        uv.setXY(i,U+(solid?sin(fu*tau)*.5+.5:fu)*W*.103,1-offset-fv*(.41+.116*W))
+        fibreData[q]=fu;fibreData[q+1]=fv;fibreData[q+2]=strand
+        uv[i*2]=across;uv[i*2+1]=along
         if(column<width&&j<segments){
           const b=i+stride
           indices[k++]=i;indices[k++]=b;indices[k++]=i+1
@@ -212,13 +220,24 @@ export function dressHair({tex,head,hair,front,add:bind,print,rand,court,gold,ru
     add(g,mat,joint)
   }
   function thread(path,scale,joint){
-    const curve=new T.CatmullRomCurve3(path.map(p=>V(...p)),false,'catmullrom',.46)
+    const curve=new Spline(path.map(p=>V(...p)),false,'catmullrom',.46)
     const offset=rand()*tau,axis=V(cos(offset),0,sin(offset))
-    add(grid(1,22,(u,t)=>{
-      const p=curve.getPoint(t)
-      p.addScaledVector(axis,scale*(u-.5)*(1-t**4)*(court?1:1.45))
-      return p.toArray()
-    }),fine,joint)
+    // Two vertices a row, written directly: add() replaces the normals anyway.
+    const g=new T.BufferGeometry(),position=new Float32Array(138),uv=new Float32Array(92),index=new Uint16Array(132)
+    for(let j=0,k=0;j<=22;j++){
+      const t=j/22,p=curve.getPoint(t)
+      for(let u=0;u<2;u++){
+        const i=j*2+u,w=scale*(u-.5)*(1-t**4)*(court?1:1.45)
+        position[i*3]=p.x+axis.x*w;position[i*3+1]=p.y+axis.y*w;position[i*3+2]=p.z+axis.z*w
+        uv[i*2]=u;uv[i*2+1]=t
+      }
+      if(j<22)for(const n of [0,1,2,2,1,3])index[k++]=j*2+n
+    }
+    g.setAttribute('position',new T.BufferAttribute(position,3))
+    g.setAttribute('uv',new T.BufferAttribute(uv,2))
+    g.setAttribute('normal',new T.BufferAttribute(new Float32Array(138),3))
+    g.setIndex(new T.BufferAttribute(index,1))
+    add(g,fine,joint)
   }
   // The cap follows the cranium, ending well above the brows on the front.
   const capRows=[[151.5,7.57,6.6,-4.21],[157,8.19,8.9,-2.41],[162.8,8.59,10.25,-1.48],

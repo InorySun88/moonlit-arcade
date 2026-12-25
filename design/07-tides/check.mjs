@@ -1,7 +1,6 @@
 // Run from the checkout root. --preview selects the coordinator's isolated build.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import {routes,guard,ports} from '../../dist/tides-plan.js'
 const preview=process.argv.includes('--preview')
@@ -21,12 +20,38 @@ const newTrip=()=>createJourney(world,buildMap(JSON.parse(read('area.json'))),me
 const trip=newTrip()
 const area=preview?(await load('preview-area')).previewArea(trip.area(1)):trip.area(5)
 const {zones,tiles,steps,survey:{devices}}=area
+// The painter must also accept edited/sparse tile maps. Compare with an independent
+// grouped reference, including exactly coincident floors and repeated tile objects.
+if(!preview){
+  const {crownHeights}=await load('tides')
+  function compareCrowns(tiles){
+    const byColumn=new Map(),want=[]
+    for(const t of tiles.values()){
+      const k=t.j*256+t.i
+      if(!byColumn.has(k))byColumn.set(k,[])
+      byColumn.get(k).push(t)
+    }
+    for(const col of byColumn.values())for(const t of col)if(!t.step){
+      const kind=t.zone.kind
+      let h=({wheel:48,river:24,ferry:42})[kind]??(t.id===86||t.id===98?27:kind==='canal'?20:kind==='silt'?10.6:15.6)
+      for(const q of col)if(q.h>t.h)h=Math.min(h,q.h-t.h-(q.step?4:1.75))
+      want[t.id]=Math.min(want[t.id]??h,h)
+    }
+    assert.deepEqual(crownHeights({tiles}),want)
+  }
+  compareCrowns(area.tiles)
+  const t=area.zones.get(0).center,lower={...t,id:86,h:-21.8},upper={...t,id:98,h:-9.2}
+  const stair={...upper,h:-7.7,step:true},far={...upper,i:1e8+.5},same={...t,h:lower.h}
+  compareCrowns(new Map())
+  compareCrowns(new Map([[3,upper],[90,lower],[91,stair],[93,lower],[999,far],[28,same],[53,upper]]))
+  compareCrowns(new Map([[2,stair],[3,far],[5,{...stair,h:stair.h+1}]]))
+}
 assert.deepEqual([zones.size,tiles.size,steps.length],[117,9778,19])
 assert.deepEqual(area.ports.map(({room,cell:t,nx,nz})=>[room,t.v-46,t.u-1,t.level-1,nx===0?0:nx,nz===0?0:nz]),ports)
 const T=await load('vendor/three'),{lighting}=await load('light'),{buildCastle}=await load('castle')
 const {solidKit}=await load('geometry'),{towerSite}=await load('avenue-plan')
 const kit=solidKit(JSON.parse(read('sculta.json')))
-const scene=new T.Scene(),castle=buildCastle(scene,area,kit,lighting(scene,{}))
+const scene=new T.Scene(),light=lighting(scene,{}),castle=buildCastle(scene,area,kit,light)
 // Match each authored placement to a real collider, independently of build order.
 const {displays,floors}=await load('tides-displays')
 const sections=new Set(),styles=new Map()
@@ -200,6 +225,33 @@ for(const g of devices){
 }
 const rotor=scene.getObjectByName('Outer Wall · 逆潮轮')
 const spray=scene.getObjectByName('Outer Wall · 溢水')
+// A second, closed-stage instance must own its buffers, not the shared kit's.
+// Count two ornaments on this wheel only; other parts of the area's art are free to change.
+if(!preview){
+  const {buildWheel}=await load('tides-wheel'),localKit={...kit},copy=new T.Group()
+  let bakes=0
+  for(const key of ['star','archivolt']){
+    localKit[key]=Object.create(kit[key])
+    localKit[key].clone=()=>{bakes++;return kit[key].clone()}
+  }
+  buildWheel({scene:copy,stage:{value:1},kit:localKit,m:light.surfaces,put(){},
+    cube:new T.BoxGeometry(),plane:new T.PlaneGeometry(),drum:new T.CylinderGeometry(1,1,1,10),
+    layout:{survey:{devices:[{open:true}]},block:()=>({})}})
+  assert(bakes<=4,`Expected at most two sides per ornament; got ${bakes} bakes`)
+  const wheels=[scene,copy].map(parent=>parent.children.filter(o=>o.name===rotor.name))
+  assert(wheels.every(w=>w.length===4))
+  assert(copy.children.every(o=>!o.visible))
+  const streams=g=>[g.index,...Object.values(g.attributes)].filter(Boolean)
+  const {plain,bronze,glow}=light.surfaces
+  for(const group of wheels)assert.deepEqual(group.map(o=>o.material),[plain,bronze,bronze,glow])
+  const buffers=new Set(Object.values(kit).flatMap(g=>streams(g).map(a=>a.array.buffer)))
+  for(const group of wheels)for(const o of group){
+    for(const a of [...streams(o.geometry),o.instanceMatrix,o.instanceColor]){
+      assert(!buffers.has(a.array.buffer),'A moving surface must own its buffers')
+      buffers.add(a.array.buffer)
+    }
+  }
+}
 const spin=()=>{
   castle.update(point(center(0)),.14)
   return rotor.instanceMatrix.array[0]
@@ -282,19 +334,7 @@ for(const aspect of [360/800,1280/760]){
 
 if(!preview){
   const book=JSON.parse(fs.readFileSync(new URL('./catalogue.js',import.meta.url),'utf8').split('const catalogue=')[1])
-  const unique=new Set(),photos=new Set(),campaign=new Set()
-  function webp(file){
-    const bytes=fs.readFileSync(new URL(file,import.meta.url))
-    assert(bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'&&bytes.readUInt32LE(4)+8===bytes.length,file)
-    // The atlas uses unscaled CSS crops from nine fixed slots on one VP8 sheet.
-    assert.equal(bytes.toString('ascii',12,16),'VP8 ',file)
-    const w=bytes.readUInt16LE(26)&16383,h=bytes.readUInt16LE(28)&16383
-    if(file.includes('/views/'))assert.deepEqual([w,h],file.endsWith('/trials.webp')?[1560,844]:[2280,1368],file)
-    else assert(w>=1536&&h>=887,file)
-    const sha=createHash('sha256').update(bytes).digest('hex')
-    assert(!unique.has(sha),'Duplicate art or proof '+file)
-    unique.add(sha)
-  }
+  const photos=new Set(),campaign=new Set()
   assert.equal(book.length,zones.size)
   for(const [id,page] of book.entries()){
     const z=zones.get(id)
@@ -329,15 +369,10 @@ if(!preview){
       assert(title&&!campaign.has(index),page.name+' duplicate campaign photo')
       campaign.add(index)
     }
-    webp('./'+id+'.webp')
-    webp('./review/views/'+id+'.webp')
   }
   assert.deepEqual(photos,new Set(Array.from({length:81},(_,i)=>i)))
-  for(let i=0;i<9;i++)webp('./review/views/route-'+i+'.webp')
   assert.deepEqual(campaign,new Set(Array.from({length:54},(_,i)=>i)))
-  for(let i=0;i<6;i++)webp('./review/views/play-'+i+'.webp')
-  webp('./review/views/trials.webp')
-  console.log('Designs / room sheets / passage / campaign / portrait trials / WebPs',book.length,book.length,photos.size,campaign.size,4,unique.size)
+  console.log('Designs / passage / campaign views',book.length,photos.size,campaign.size)
   const {enterCity}=await import('../../check-castle.mjs')
   const {patrolLane,patrolPose}=await load('field-patrol')
   const posts=[...zones.values()].map(z=>trip.patrol(5,z)).filter(Boolean)

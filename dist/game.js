@@ -1,14 +1,17 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {phone,phoneRotation} from './phone-rotation.js'
+import {wantsEnglish,rememberLanguage,campaignQuery} from './language.js'
 import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
 import {juzo} from './juzo.js'
+import {volleyCaption} from './field-post-story.js'
 import {awakening} from './awakening.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
+import {bindModelQuality} from './character-model.js'
 import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
@@ -40,17 +43,18 @@ const json=async name=>{
   if(!res.ok)throw Error('Missing '+name)
   return res.json()
 }
+// Everything the title view samples. The other sheets start loading after it.
+const titleMaps=['night','vesper','wall','slate','carving','glass','banner','velvet']
 const params=new URLSearchParams(location.search)
+bindModelQuality($('quality'))
 const requested=params.get('demo')
 const demo=requested!=='yinling'&&Object.hasOwn(trainees,requested)?requested:null
 const mode=params.get('mode')==='challenge'?'challenge':'all-cards'
-let cn=params.get('lang')!=='en'
+let cn=!wantsEnglish(params)
 const txt=(en,zh)=>cn?zh:en
 const modeName=mode=>mode==='challenge'?txt('Challenge','闯关档'):txt('All Cards','全卡档')
 function campaignURL(mode,manage=false){
-  const q=new URLSearchParams()
-  if(mode==='challenge')q.set('mode',mode)
-  if(!cn)q.set('lang','en')
+  const q=campaignQuery(mode,params)
   const query=q.size?'?'+q:''
   return manage?'./save/'+query:query||'./'
 }
@@ -81,12 +85,18 @@ async function boot(){
   const scene=new T.Scene()
   load.value=14
   const sharedPortrait=portraitMaps.filter(n=>!n.startsWith('study-')||n.endsWith('-bow'))
-  const [data,parts,tex,source,fieldModel]=await Promise.all([json('area'),json('sculta'),
-    loadTextures([...worldMaps.filter(name=>name!=='wing'),...sharedPortrait]),json('rules/world-map'),
+  const lateMaps=[...worldMaps.filter(name=>name!=='wing'&&!titleMaps.includes(name)),...sharedPortrait]
+  const tex={},scenery=Promise.all([loadTextures(titleMaps),
     demo?null:readYinling().catch(e=>{console.warn('银绫战斗模型读取失败，使用备用模型。',e);return null})])
-  // Only the procedural fallback needs the old model's costume texture sheets.
-  // Faces, pearl and bow are shared with other actors; keep those available.
-  if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
+  // JSON or construction can fail before this parallel download is awaited.
+  scenery.catch(()=>{}) // The later await still reports a title download failure.
+  // Materials keep these textures from the start; their images follow, most of
+  // them while the title is up. Every way out of the title waits for them (waitForArt, waitForPainter).
+  for(const file of [...titleMaps,...lateMaps]){
+    const map=tex[file.split('-').pop()]=new T.Texture()
+    map.colorSpace=T.SRGBColorSpace
+    map.anisotropy=4
+  }
   // The title and scenery do not use this sheet. Keep one live texture for
   // guards, bosses and battles; a slow image must not block the combat UI.
   let wing
@@ -105,14 +115,29 @@ async function boot(){
     return wing
   }
   Object.defineProperty(tex,'wing',{get:warmWing})
-  // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
-  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
-  load.value=55
+  // The wall needs no pixels, only its plan and carvings, and those arrive first. Raise it
+  // while the title's sheets and Yinling are still downloading.
+  const [data,parts,source]=await Promise.all([json('area'),json('sculta'),json('rules/world-map')])
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
   const origin=buildMap(data),world={},layer=new T.Group()
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
   scene.add(layer)
+  const fieldAirMaterials={}
   let map,lift,ride=null,customDistance=false
+  function releaseParkedPracticeFrame(){
+    // Exit-to-deck pauses the field renderer. Its last battle drawing can
+    // otherwise keep a disposed opponent alive until the deck is closed.
+    const list=renderer.renderLists.get(scene,0)
+    const detached=({object})=>{
+      if(!object?.parent)return false
+      for(let p=object;p;p=p.parent)if(p===scene)return false
+      return true
+    }
+    if(list.opaque.some(detached)||list.transmissive.some(detached)||list.transparent.some(detached)){
+      list.init()
+      list.finish()
+    }
+  }
   function mount(area){
     if(map===area)return
     // Discard only area-owned GPU resources. Character, atlas textures and lighting stay resident.
@@ -124,6 +149,14 @@ async function boot(){
     })
     layer.clear()
     for(const resource of garbage)if(!shared.has(resource))resource.dispose()
+    if(map){
+      // The scene has finished its frame. Drop the departing district before
+      // building its replacement, without flushing the post-process scene.
+      garbage.clear()
+      const lastDraw=renderer.renderLists.get(scene,0)
+      lastDraw.init()
+      lastDraw.finish()
+    }
     if(map&&!customDistance)setDistance((area.area.id<=1||area.survey)?5.4:1.62,false)
     map=area
     body.dataset.region=area.area.id
@@ -132,18 +165,14 @@ async function boot(){
     camera.updateProjectionMatrix()
     map.baseBlocks??=map.blocks.length
     map.blocks.length=map.baseBlocks
-    // Release the detached district's placement graph before the next build.
+    // Both callbacks close over the departing district's placement graph.
+    world.renderMasonrySun=null
     world.update=()=>{}
     Object.assign(world,buildCastle(layer,map,kit,lights))
-    atmosphere(layer,map,world,U)
+    atmosphere(layer,map,world,U,fieldAirMaterials)
+    for(const m of Object.values(fieldAirMaterials))shared.add(m)
     lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
-  let yinling
-  const roster=practiceRoster(()=>yinling??=(fieldModel?playableYinling(fieldModel):createYinling(demo?null:tex,kit)))
-  const tourFighter=demo?await roster.load(demo):null
-  const hero=(tourFighter||roster.resident()).avatar
-  const blessing=prayerLight(scene)
-  const player=V()
   let storage
   // The guest tour has no campaign storage, even when opened from a challenge title.
   if(!demo)try{storage=window.localStorage}catch{}
@@ -153,6 +182,41 @@ async function boot(){
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })
   addEventListener('pageshow',e=>{if(e.persisted&&storage&&trip.saved!==(storage.getItem(saveKey)!=null))location.reload()})
+  mount(origin)
+  const [sheets,fieldModel]=await scenery
+  for(const [name,sheet] of Object.entries(sheets)){
+    const map=tex[name]
+    map.image=sheet.image
+    // Pass on the loader's switch from decoded pixels to the compact image.
+    if(sheet.onUpdate)map.onUpdate=()=>{sheet.onUpdate();map.onUpdate=null;map.image=sheet.image}
+    map.needsUpdate=true
+  }
+  // Her materials are now younger than the wall's. Still draw her before the stones she covers.
+  fieldModel?.scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.renderOrder=-1})
+  // Only the procedural fallback needs the old model's costume texture sheets.
+  // Faces, pearl and bow are shared with other actors; keep those available.
+  if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
+  // Don't start another image wave for an attempt whose required data, wall
+  // construction or title art failed. The successful title needn't await it.
+  let art=loadTextures(lateMaps).then(ready=>{
+    for(const [name,{image}] of Object.entries(ready)){
+      tex[name].image=image
+      tex[name].needsUpdate=true
+    }
+    art=null
+  })
+  // Tours, direct links and the procedural fallback draw them straight away.
+  if(demo||!fieldModel||params.has('map'))await art
+  else art.catch(e=>console.warn('标题之后的贴图读取失败。',e))
+  // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
+  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
+  load.value=55
+  let yinling
+  const roster=practiceRoster(()=>yinling??=(fieldModel?playableYinling(fieldModel):createYinling(demo?null:tex,kit)))
+  const tourFighter=demo?await roster.load(demo):null
+  const hero=(tourFighter||roster.resident()).avatar
+  const blessing=prayerLight(scene)
+  const player=V()
   // A saved location or its KO checkpoint can be in another district. A
   // fresh/incompatible slot has no remote dependency. Prime an explicit tour
   // link here too, using the public atlas number rather than the engine ID.
@@ -161,7 +225,6 @@ async function boot(){
   await Promise.all(initial.map(readPainter))
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   const regionLoading=districtLoading(loading,txt)
-  mount(origin)
   let fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex),foeLabel=$('openingFoe'),foePoint=V()
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
@@ -198,7 +261,8 @@ async function boot(){
   const nearby=new T.PointLight(0xffad63,0,5,2)
   scene.add(nearby)
   scene.add(ambient,key,rim,fill,lamp,key.target,rim.target,fill.target)
-  const pipeline3d=pipeline(renderer,scene,camera,lights)
+  const pipeline3d=pipeline(renderer,scene,camera,lights,(sun,draw)=>
+    world.renderMasonrySun?world.renderMasonrySun(sun,draw):draw())
   load.value=81
   const audio=ambience($('bgm'))
   const musicBox=$('musicBox'),music=bindMusicBox(txt,storage)
@@ -222,21 +286,24 @@ async function boot(){
     if(saved>=+distance.min&&saved<=+distance.max){customDistance=true;setDistance(saved,false)}
   }catch{}
   if(!customDistance)setDistance(5.4,false)
+  // 玩家自己选过就听玩家的，没选过才跟随系统的减少动态效果。
+  const motionKey='eclipse.moonlit.camera.sway'
   motion.checked=!reduced
+  try{const saved=storage?.getItem(motionKey);if(saved==='on'||saved==='off')motion.checked=saved==='on'}catch{}
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
-  let last=performance.now(),running=true,settingsWatch,freeArea,toastTimer,quietTimer,sound=false
+  let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
   const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC})
-  let play,conversation
+  let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave')
   const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
   const paused=()=>covered()||musicBox.open||prefs.open||chart.open||liftMenu.open||$('satchel').open||$('sparring').open||$('practiceCharacters').open||$('mirrorChoice').open
   let tour=null
   const direct=$('direct')
-  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&!ride)trip.save(player,yaw)}
+  const persist=()=>{if(!tour&&trip.active&&view==='walk'&&!duel.active&&(!ride||ride.turnback))trip.save(player,yaw)}
   addEventListener('pagehide',persist)
   const reset=(saved,area=trip.map)=>{
     mount(area)
@@ -270,9 +337,16 @@ async function boot(){
   function startWalk(){
     if(trip.awakening){
       guideNPC.prepare()
-      return conversation()
+      conversation()
+      return rehearseGuide(0)
     }
     resumeWalk()
+  }
+  // Fujino is first seen in the frame after the opening closes. Get her ready behind it, a little at a time.
+  function rehearseGuide(wait){
+    setTimeout(()=>{
+      if(running&&story.open)rehearseGuide(guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand)?16:150)
+    },wait)
   }
   function resumeWalk(newGame=false,teach=false){
     const saved=trip.begin({newGame,teach})
@@ -280,7 +354,10 @@ async function boot(){
     if(map!==trip.map||yaw!==saved.yaw||!player.equals(saved))reset(saved)
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
-    else conversation.altar()
+    else{
+      conversation.altar()
+      play.settleDeck() // practice can end at the title instead of the editor
+    }
   }
   const active=k=>held.has(k)?1:0
   function hint(text,duration=1900){
@@ -299,7 +376,7 @@ async function boot(){
   function locationText(short=compactHUD()){
     const here=map.zones.get(currentRoom),district=regions[here?.outpost?.area]||map.area
     const area=view==='free'?txt('Free camera','自由镜头'):(short?'':txt('Area ','区域 '))+district.number
-    caption('modeLabel',demo?(txt(demo==='tsubaki'?'Tsubaki':'Akari',trainees[demo].name)+txt(' · No save',' · 试演不存档')):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
+    caption('modeLabel',demo?(txt(trainees[demo].english||demo,trainees[demo].name)+txt(' · No save',' · 试演不存档')):area+(currentRoom===-1?'':' / '+floorLabel(currentFloor,map.curtain&&here))+(view==='free'?'':' · '+txt(district.en,district.name)))
     caption('room',currentRoom===-2?txt('Lift tower',map.area.tower):here?(cn?here.name:here.en):txt('Outer skies','外城上空'))
   }
   function stamp(short){
@@ -361,8 +438,13 @@ async function boot(){
     setView('title')
     cover()
   }
+  function waitForArt(resume){
+    if(!art)return false
+    if(!regionLoading.active)regionLoading.wait(art,resume)
+    return true
+  }
   function enter(){
-    if(trip.blocked)return
+    if(trip.blocked||waitForArt(enter))return
     if(!trip.checkArrival(mount))return title()
     if(trip.replacing&&!window.confirm(txt(
       'Replace this mode’s unreadable save when you take the blade or skip the opening? Backups and older saves are kept.',
@@ -376,6 +458,7 @@ async function boot(){
   }
   function free(){
     if(view==='free')return title()
+    if(waitForArt(free))return
     trip.suspend()
     if(view==='title')heading=hero.root.rotation.y
     freeArea=map
@@ -436,7 +519,7 @@ async function boot(){
     const hint=arrivalHint // a route arrival must not replace an active guard warning
     if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
       const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:trip.lessonPost||wallTarget(map,trip.state,t)
-      if(target!==trail?.target)trail={map,target,auto:true}
+      if(target!==trail?.target)trail=target?{map,target,auto:true}:null
     }
     if(map.vintage&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
       const {pressure,tide,home,crossing}=map.vintage
@@ -475,7 +558,6 @@ async function boot(){
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
     const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)?txt('Juzo','重藏'):
       trail.target===map.curtain?.winch.exit.other?txt('Barracks Gate','军营正门'):
-      trail.target===map.curtain?.winch.trigger?txt('Winch','军营绞盘'):
       trail.target===map.curtain?.outer.back&&trail.auto?txt('Fujino','藤乃'):txt(z.en,z.name)
     const tag=goal+' · '+Math.round(metres)+' m'
     if(tag!==targetName.textContent)targetName.textContent=tag
@@ -776,7 +858,7 @@ async function boot(){
     hero.root.visible=!vista&&(view==='title'||camera.position.distanceTo(V(player.x,player.y+1.47,player.z))>.283)
   }
   const upperPitch=()=>view!=='walk'?1.42:(map.area.id<=1||map.survey)?1.51:.74
-  const blocksStep=(x,z,from)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||gunner.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from)
+  const blocksStep=(x,z,from,onPrayer)=>events.blocks(x,z,from)||guideNPC.blocks(x,z,from)||gunner.blocks(x,z,from)||!tour&&trip.guardBoundary(x,z,from,onPrayer)
   function move(dt){
     if(!dt)return
     walkSpeed=intent=0
@@ -815,7 +897,13 @@ async function boot(){
       p.y=clamp(p.y,map.floor(p.x,p.z,false,p.y)+.11,map.crown?1100:avenue?775:64)
     }else{
       const a=player.clone()
-      map.walk(player,velocity.x*dt,velocity.z*dt,.29,blocksStep)
+      // The map probes both axes and may split one real input into many substeps.
+      // Only a rejected component the player is actively pushing qualifies (not coasting into a wall).
+      let prayerExit=false
+      if(!tour&&(v||h)&&trip.waitingPrayer){
+        const mark=(dx,dz)=>{if(dx*travel.x+dz*travel.z>0)prayerExit=true}
+        map.walk(player,velocity.x*dt,velocity.z*dt,.29,(x,z,p)=>blocksStep(x,z,p,mark))
+      }else map.walk(player,velocity.x*dt,velocity.z*dt,.29,blocksStep)
       const moved=Math.hypot(player.x-a.x,player.z-a.z)
       walkSpeed=dt?moved/dt:0
       intent=travel.length()
@@ -827,13 +915,16 @@ async function boot(){
       heading+=pivot
       turn=lerp(turn,dt?clamp(pivot/(dt*7.7),-1,1):0,response(dt,12.5))
       if(a.distanceToSquared(player)<.0000002)velocity.setScalar(0)
+      if(prayerExit)stopAtPrayerExit()
       return moved // includes braking after key/stick release; excludes blocked motion, rides and camera drift
     }
   }
   // Neither the boots nor the camera should follow the void beyond a raised bridge.
   function groundOffset(dx,dz,tread){
     const h=map.floor(player.x+dx,player.z+dz,tread,player.y)-player.y
-    return Math.abs(h)<.8?h:0
+    if(tread==='raw')return h // the gait looks for walls itself
+    // Look a full stride ahead on the steepest flights.
+    return Math.abs(h)<max(.8,1.25*Math.hypot(dx,dz))?h:0
   }
   function support(x,z,tread=true){
     const a=hero.root.rotation.y
@@ -863,8 +954,12 @@ async function boot(){
       let footDistance=0
       if(ride){
         const done=ride(elapsed,player,camera)
-        walkSpeed=0
-        if(done&&ride.volley){
+        if(!ride.turnback)walkSpeed=0
+        if(done&&ride.turnback){
+          const finish=ride.turnback
+          ride=null;body.classList.remove('riding')
+          finish()
+        }else if(done&&ride.volley){
           caption('ballistaCue','')
           ride=null;body.classList.remove('riding')
           yaw=0;heading=PI;pitch=-.068
@@ -915,9 +1010,7 @@ async function boot(){
     if(staged){
       walkSpeed=0
       if(volley?.offscreen){
-        const line=volley.t<2?txt('Juzo winds the ballista','重藏拉紧弩弦'):
-          !volley.flight?txt('Juzo takes aim at the crack','重藏瞄准墙缝'):
-          !map.curtain.breach.open?txt('Bolt away!','弩炮发射！'):txt('The north wall gives way','北墙崩塌')
+        const line=volleyCaption(volley,map.curtain.breach.open,txt)
         if($('ballistaCue').textContent!==line)caption('ballistaCue',line)
       }
       gunner.frame(camera,volley,story.hasAttribute('data-wide'),postParty)
@@ -969,7 +1062,7 @@ async function boot(){
     }
     nearby.color.setHex(0xffad63)
     hero.root.rotation.y=heading+(entrance?wrap(entrance.heading-heading)*(1-fade(entrance.clock,0,.68)):0)
-    const onFoot=view==='walk'&&!ride&&!staged
+    const onFoot=view==='walk'&&(!ride||!!ride.turnback)&&!staged
     const tilt=onFoot?nod:view==='title'?.018:0
     const local=onFoot||view==='free'&&map===freeArea
     if(view==='free'&&!local)hero.root.visible=false
@@ -1009,7 +1102,13 @@ async function boot(){
     if(staged){
       const {x,z}=map.curtain.breach.trigger
       nearby.position.set(x+.2,2.21,z-1.59)
-      nearby.intensity=3.5+(volley?.motion?35*fade(volley.t,4.29,4.32)*fade(volley.t,4.68,4.32):0)
+      const blaze=volley?.blaze||0
+      nearby.intensity=3.5+35*blaze
+      if(blaze){
+        // The torch uniform is set again every frame; borrow it to light the stone.
+        U.torch.value=max(U.torch.value,7*blaze)
+        U.torchPos.value.set(x+.12,1.6,map.curtain.breach.edge.z+1.3)
+      }
     }else if(ride?.prayer){
       nearby.position.copy(player).add(V(-.76,1,.29))
       nearby.color.setHex(0x78daff)
@@ -1020,29 +1119,26 @@ async function boot(){
   }
   function animate(now){
     if(!running)return
-    const elapsed=Math.max(0,(now-last)*.001)
+    const elapsed=last===null?1/60:Math.max(0,(now-last)*.001)
     last=now
-    if(!document.hidden&&(!paused()||atPost()&&!phoneRotation.open))draw(Math.min(elapsed,.07),elapsed)
-    else if(!document.hidden&&!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null)lookAtAltar()
-    else if(soleTitleSettings())return parkTitleSettings()
+    if(!moving()&&!turning())return park()
+    if(!document.hidden)moving()?draw(Math.min(elapsed,.07),elapsed):lookAtAltar()
     requestAnimationFrame(animate)
   }
-  function soleTitleSettings(){
-    return view==='title'&&prefs.open&&!musicBox.open&&!covered()&&!document.querySelector('dialog[open]:not(#preferences)')
-  }
-  function parkTitleSettings(){
-    // This already-queued frame drew nothing. Inputs and resize can still draw
-    // synchronously; keep the normal loop for every other modal and view.
-    const watch=settingsWatch=new MutationObserver(()=>{
-      if(soleTitleSettings())return
+  const moving=()=>!paused()||atPost()&&!phoneRotation.open
+  const turning=()=>!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null
+  function park(){
+    // This already-queued frame drew nothing: the world stands still behind a
+    // dialog. Ask for no more until it moves. Inputs and resize draw synchronously.
+    const watch=parked=new MutationObserver(()=>{
+      if(!moving()&&!turning())return
       watch.disconnect()
-      settingsWatch=null
-      last=performance.now()
+      parked=null
+      last=null // an idle page's next frame can be stamped before this moment; count it as one frame
       requestAnimationFrame(animate)
     })
-    // Observe only real panel/view transitions, not changes inside the game UI.
-    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open']})
-    watch.observe(body,{attributeFilter:['data-view']})
+    // Every pause is a dialog. A story can also change its shot while open.
+    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open','data-shot']})
   }
   function controls(){
     $('portrait').hidden=view==='free'
@@ -1067,17 +1163,20 @@ async function boot(){
       lastPinch=0
     }
     phoneRotation.addEventListener('rotationchange',()=>{
-      if(!settingsWatch)last=performance.now()
+      if(!parked)last=performance.now()
       if(phoneRotation.open){regionLoading.close();release()}
     })
-    function open(d){
+    function open(d,initialRegion){
       if(ride||paused()&&!(d===musicBox&&prefs.open&&!musicBox.open))return
       release()
       body.classList.remove('quiet')
       $('restart').hidden=view==='title'
       $('manageSave').hidden=view!=='title'
       caption('resume',view==='title'?txt('Done','完成'):txt('Resume','继续'))
-      if(d===chart)return drawMap()
+      if(d===chart){
+        drawMap(initialRegion)
+        return true
+      }
       d.showModal()
       if(d===musicBox)music.refresh()
     }
@@ -1091,9 +1190,35 @@ async function boot(){
       pitch=-.068;portrait=false;entrance=null
       play.fieldUI()
     }
+    let stickPointer=null
+    stopAtPrayerExit=()=>{
+      if(!trip.waitingPrayer||ride||paused())return
+      trip.save(player,yaw)
+      // A finger held through this modal must not re-steer on its next pointermove.
+      const pad=$('stick')
+      if(stickPointer!==null&&pad.hasPointerCapture(stickPointer))pad.releasePointerCapture(stickPointer)
+      conversation.prayerReminder(()=>{
+        release();body.classList.add('riding')
+        ride=(elapsed)=>{
+          const dt=min(elapsed,.07)
+          if(!dt)return false
+          const x=player.x,z=player.z,metres=trip.prayerBackstep(player,dt,blocksStep)
+          if(metres<.00001)return true // done, or safely stopped by a physical obstacle
+          walkSpeed=intent=metres/dt
+          heading+=wrap(Math.atan2(player.x-x,player.z-z)-heading)*response(dt,16)
+          frameCamera(dt)
+          return false
+        }
+        ride.turnback=()=>{
+          release();guideToAltar();heading=PI-yaw
+          trip.save(player,yaw)
+        }
+      })
+    }
     function endBarracks(scene){
       if(scene==='gate')trip.finishBarracks('gate')
-      if(scene==='breach'&&trip.barracksTalk==='breach'){
+      if(scene==='after')trip.finishBarracks('after')
+      if(!ride&&(scene==='breach'&&trip.finishBarracks('volley')||scene==='volley'&&trip.barracksTalk==='volley')){
         leaveLookout()
         portrait=false;entrance=null
         body.classList.add('riding')
@@ -1108,7 +1233,7 @@ async function boot(){
       else conversation()
     }
     story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,roster,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.
@@ -1122,7 +1247,7 @@ async function boot(){
       document.documentElement.lang=cn?'zh-CN':'en'
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')
       foeLabel.textContent=txt('Ember Spirit','焰心火妖')
-      caption('demoFight',txt('Daggers · E','双刀演武 · E'))
+      caption('demoFight',demo&&demo!=='akari'?txt('Practice · E','演武 · E'):txt('Daggers · E','双刀演武 · E'))
       caption('demoFlourish',txt('Butterfly','刀镡合蝶'))
       caption('guestPractice',txt('Whip practice','返棘 · 试招')+(touch?'':' (E)'))
       caption('leaveTour',demo?txt('End demo','退出试演'):tour?.actor?txt('Exit demo','退出演示'):txt('End tour','结束参观'))
@@ -1185,7 +1310,7 @@ async function boot(){
     const preview=()=>view==='free'||!!tour||view==='title'||direct.checked
     function waitForPainter(area,resume){
       if(regionLoading.active)return true
-      const read=readPainter(area.area.id)
+      const read=art||readPainter(area.area.id)
       if(!read)return false
       release()
       // A cancelled trip must allow choosing the same room again.
@@ -1454,12 +1579,13 @@ async function boot(){
       }
       release()
       chart.close()
-      hint(txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
+      const searching=kind==='road'&&map.curtain&&!trip.lessonPost&&!wallTarget(map,trip.state)
+      hint(searching?txt('Explore the barracks','四处探索军营'):txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
     }
-    function drawMap(){
+    function drawMap(initialRegion){
       direct.disabled=view!=='walk'||!!tour
       direct.checked=direct.disabled||(adventurePreview??(!!map.area.id&&!map.chapel&&!map.vintage))
-      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin},()=>chart.showModal())
+      atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview,pin,initialRegion},()=>chart.showModal())
     }
     function switchLight(){
       light=!light
@@ -1494,7 +1620,7 @@ async function boot(){
     $('atlas').onclick=$('minimap').onclick=()=>open(chart)
     $('sound').onclick=audioToggle
     $('still').onclick=still
-    $('language').onclick=()=>{cn=!cn;localize(compactHUD())}
+    $('language').onclick=()=>{cn=!cn;rememberLanguage(!cn,params);localize(compactHUD())}
     $('fire').onclick=switchLight
     // The touch button has always selected one pace for walking and flying.
     $('run').onclick=()=>{sprint=touchSprint=!(view==='free'?touchSprint:sprint);syncSprint()}
@@ -1507,6 +1633,7 @@ async function boot(){
       if(input.id==='quality')pipeline3d.resize(+input.value)
       if(input.id==='ev')input.nextElementSibling.value=input.value+' EV'
       if(input===reflection)try{storage?.setItem(reflectionKey,reflection.checked?'on':'off')}catch{}
+      if(input===motion)try{storage?.setItem(motionKey,motion.checked?'on':'off')}catch{}
       if(input===distance)setDistance(distance.valueAsNumber)
       if(input.id==='lens'){freeFov=+input.value;input.nextElementSibling.value=input.value+'°'}
       reflection.disabled=+quality.value===0
@@ -1573,7 +1700,7 @@ async function boot(){
       if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
     })
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!settingsWatch)last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
       if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return
@@ -1613,19 +1740,19 @@ async function boot(){
       stick.x=x/m;stick.z=z/m
       pad.firstElementChild.style.transform='translate('+stick.x*32+'px,'+stick.z*32+'px)'
     }
-    pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);steer(e)}
+    pad.onpointerdown=e=>{if(ride||paused())return;pad.setPointerCapture(e.pointerId);stickPointer=e.pointerId;steer(e)}
     pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))steer(e)}
-    pad.onlostpointercapture=()=>{stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
+    pad.onlostpointercapture=()=>{stickPointer=null;stick.x=stick.z=0;pad.firstElementChild.style.transform=''}
     localize()
     const params=new URLSearchParams(location.search),district=params.get('map')
     if(district){
-      open(chart)
-      const tab=[...$('regions').children].find(b=>b.firstChild.textContent===district)
-      tab?.click()
+      // Atlas numbers are public URL identifiers, not the internal region IDs.
+      const target=regions.find(r=>r.number===district)
+      if(!open(chart,target?.id))return
       // Use the same unsaved title tour as the room picker.
       const room=params.get('room')
-      if(tab&&/^\d+$/.test(room)){
-        const area=trip.area(+tab.dataset.region),zone=area.zones.get(+room)
+      if(target&&/^\d+$/.test(room)){
+        const area=trip.area(target.id),zone=area.zones.get(+room)
         if(zone)return jump(area,zone)
       }
       $('landmarks').querySelector('[aria-controls=survey]')?.click()
@@ -1636,7 +1763,7 @@ async function boot(){
     tour.actor?.show()
     $('leaveTour').hidden=false
     if(demo==='tsubaki')$('guestPractice').hidden=false
-    else $('demoFight').hidden=$('demoFlourish').hidden=false
+    else { $('demoFight').hidden=false;$('demoFlourish').hidden=!tour.actor?.flourish }
     player.copy(birth)
     heading=PI;yaw=-PI;pitch=-.025
     portrait='figure';portraitDistance=3.57;shoulder=0

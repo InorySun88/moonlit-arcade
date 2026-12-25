@@ -21,8 +21,7 @@ header nav{margin-left:auto;display:flex;align-items:center;gap:14px}.segment{di
 header button{font-size:13px;height:29px}select{height:35px;padding:0 8px;border:1px solid var(--line);background:#ffffff8c}
 main{position:relative;min-height:0;display:flex;background:radial-gradient(ellipse at 50% 42%,#fcfafb 0%,#eee9f2 63%,#ddd5e4 100%);isolation:isolate}
 figure{position:relative;margin:0;flex:1;min-width:0;min-height:0;display:grid;place-items:center;background:#e3deea;border-right:1px solid #6e507346}
-figure:has([data-study=face]),figure:has([data-study=face]):not([hidden])+#surface{background:white}
-figure:has([data-study=art]){flex:.827}figure img{position:absolute;width:100%;height:100%;object-fit:contain}#surface{min-width:0;position:relative;flex:1;display:flex;align-items:stretch}
+figure img{position:absolute;width:100%;height:100%;object-fit:contain}#surface{min-width:0;position:relative;flex:1;display:flex;align-items:stretch}
 canvas{display:block;min-width:0;width:100%;height:100%;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
 .focus,#badge{position:absolute;top:21px;left:clamp(14px,2.45vw,52px);color:#725c79;letter-spacing:.15em;line-height:1.9;pointer-events:none;text-shadow:0 1px 6px #fffc}
 .focus span{display:block;font:19px var(--serif);letter-spacing:.19em;color:var(--plum)}
@@ -40,7 +39,6 @@ footer{padding-top:11px;padding-bottom:max(14px,env(safe-area-inset-bottom));bor
 .transport{display:flex;gap:4px}.transport button{width:35px;padding:0;display:grid;place-content:center}.transport svg{width:17px;height:17px;fill:currentColor}
 #hit{height:29px;font-size:12px;padding:0 7px;color:#77471e;letter-spacing:.06em;border:1px solid #ac82595c}#play{border-radius:50%}#seek{min-width:36px;flex:1;accent-color:var(--plum);height:28px;margin:0 7px}
 output{font:13px ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums;color:#65556d}
-#marker{width:6.2em;color:var(--gold)}
 #frame{min-width:9em;white-space:nowrap}#frame b{font-weight:600;color:var(--plum)}#speed{height:30px;font-size:13px}#time{color:var(--sub);font-size:12px;min-width:5.7em;text-align:right}
 [hidden]{display:none!important}
 @media(max-width:900px),(max-height:650px){
@@ -52,18 +50,13 @@ aside{display:flex;max-width:calc(100vw - 8px);overflow-x:auto;gap:1px;top:auto;
 .focus{top:8px;left:10px;font-size:9px}.focus:after{display:none}.focus span{font-size:13px}
 main{padding-bottom:38px}.transport{gap:1px}.transport button{width:29px;height:29px}
 #frame{min-width:5.9em;font-size:11px}#speed{max-width:61px;padding:0 2px;font-size:12px}}
-@media(max-width:620px){#marker{width:6em}}
-@media(max-width:420px){
-#controls{flex-wrap:wrap;gap:2px}#seek{order:-1;flex:0 0 100%;margin:0;height:23px}
-#hit{padding-inline:4px}#frame{flex:1;text-align:center}}
-@media(max-width:358px){header{padding:0 6px}header nav{gap:3px}header button{padding:0 4px}header select{font-size:11px}aside button{min-width:32px;padding-inline:3px}}
 @media(min-width:621px) and (min-height:491px){
 main:has(figure:not([hidden])) aside{position:static;transform:none;align-self:center;margin:0 10px;flex:none}
 main:has(figure:not([hidden])) .hint{display:none}
 }
 @media(max-width:620px) and (orientation:portrait){
-main:has(figure:not([hidden]) [data-study=face]){flex-direction:column}
-main:has([data-study=face]) figure{border-right:0;border-bottom:1px solid var(--line)}
+main:has(figure:not([hidden]) [data-study=calm]){flex-direction:column}
+main:has([data-study=calm]) figure{border-right:0;border-bottom:1px solid var(--line)}
 #surface,canvas{min-height:0}
 }
 @media(max-height:490px){main{padding-bottom:34px}aside{bottom:2px}header{height:42px}footer{padding:3px 10px}#takes{padding-bottom:1px}#controls{padding-top:2px}}
@@ -78,11 +71,9 @@ main:has([data-study=face]) figure{border-right:0;border-bottom:1px solid var(--
  <div id="meta" class="meta"></div>
  <nav aria-label="模型与设定对照">
  <div class="segment" id="lod"></div>
- <select id="marker" aria-label="按工程帧号复查动作" title="定位到工程帧并暂停"><option value="">复查帧</option></select>
  <select id="compare" aria-label="原画对照">
   <option value="">原画对照</option><option value="art">正面立绘</option>
-  <option value="calm">平静</option><option value="guard">戒备</option><option value="smile">闭眼笑</option>
-  <option value="front">正面设定</option>
+  <option value="calm">神情特写</option><option value="front">正面设定</option>
   <option value="side">侧面设定</option>
   <option value="back">背面设定</option>
  </select></nav>
@@ -104,7 +95,7 @@ main:has([data-study=face]) figure{border-right:0;border-bottom:1px solid var(--
  <button id="play" title="播放或暂停 · 空格" aria-label="播放或暂停"><svg viewBox="0 0 20 20"><path id="icon" d="M5 2v16l13-8Z"/></svg></button>
  <button id="next" title="下一帧 →" aria-label="下一帧"><svg viewBox="0 0 20 20"><path d="M15 3h2v14h-2zM3 3v14l11-7z"/></svg></button>
  </div>
- <input id="seek" type="range" min="0" max="300" step="0.125" value="0" aria-label="片段帧数">
+ <input id="seek" type="range" min="0" max="300" step="1" value="0" aria-label="片段帧数">
  <button type="button" id="hit" title="暂停到锤首命中帧" hidden>命中帧</button>
  <output id="frame"></output>
  <select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>

@@ -8,7 +8,17 @@ H.newGame=(seed,mode)=>{
   else a.migrate(s)
   return s
 }
-H.migrate=old=>{const s=prior.migrate(old);G.arsenal.migrate(s);G.court.migrate(s);return s}
+H.migrate=old=>{
+  const s=prior.migrate(old);G.arsenal.migrate(s);G.court.migrate(s)
+  const b=s.battle
+  // In old saves made after a manual opening, the preceding stance could be
+  // left in the willing-to-yield slot even though the player already had control.
+  if(b?.isshin&&!b.shieldCarry&&b.shieldTurn===b.turn&&!b.resolving){
+    const armed=b.events?.findLast(e=>e.type==='stance-start')
+    if(armed?armed.turn<b.turn:b.cardsPlayed===0)holdStance(b)
+  }
+  return s
+}
 H.loadCheckpoint=s=>{
   const decks=s.loadouts,recipes=s.weaponDecks
   const result=prior.loadCheckpoint(s)
@@ -44,10 +54,10 @@ H.cardReason=(s,i)=>{
 }
 H.cardCost=(s,id)=>s.battle?.summon?prior.cardCost(s,id):0
 H.playCard=(s,i,choice)=>{
-  const b=s.battle,turn=b?.turn
+  const b=s.battle,turn=b?.turn,previous=b?.isshin
   const result=prior.playCard(s,i,choice)
   if(!result.ok||!b||s.battle!==b||b.turn!==turn||b.summon)return result
-  if(b.isshin){
+  if(b.isshin&&b.isshin!==previous){
     const next=G.endTurn(s)
     return {...result,...next,forcedTurn:true}
   }
@@ -68,8 +78,10 @@ function runAutoTurn(s){
   if(b.summon)return prior.autoTurn(s)
   const turn=b.turn
   if(s.hp<s.maxhp*.38&&s.potions&&!b.potionUsed)G.potion(s)
-  let finishing=false
+  let finishing=false,swordSteps=0
   while(s.battle===b&&b.turn===turn){
+    // Different manual plays may legally retrieve the same crest. Auto must yield even on an immortal practice target.
+    if(b.arm==='greatsword'&&++swordSteps>64)return G.endTurn(s)
     const target=b.enemies.findIndex(e=>e.hp>0&&e.violet)
     if(target>=0&&!b.enemies[b.enemyIndex].violet)G.selectEnemy(s,target)
     const i=G.combos.hint(s,true)
@@ -120,7 +132,7 @@ function onDamage(s,e,ctx,event){
   if(!ctx.shadow&&b.lastHits)b.lastHits[e.instanceId]=(b.lastHits[e.instanceId]||0)+1
   if(ctx.lift&&!event.slam){
     e.airborne=event.launch=true
-    if(b.hp>0&&G.combos.swordAttack(b,ctx)==='zenith')event.zenithVulnerability=launchZenith(e)
+
   }
   if(e.airborne)event.airborne=true
   if(e.oboroMarks)event.oboroMarks=e.oboroMarks
@@ -136,7 +148,22 @@ function endStance(s){
   if(!stance.reacted&&stance.card.move.metric==='dodge')b.wingGuard=stance
   else b.events.push({type:'stance-ended',turn:b.turn,reason:stance.reacted?'counter':'enemy-action'})
 }
+// No enemy action occurred at the manual shield handoff. Only 一闪 has a
+// player-turn expiry; a pending one-action guard does not freeze the new hand.
+function holdStance(b){
+  const st=b.isshin
+  if(!st)return
+  b.isshin=null
+  if(!st.book&&!st.reacted){
+    if(st.card.move.metric==='dodge')b.wingGuard=st
+    else b.awaitingCounter=st
+  }
+}
 function enemyAction(s,fn){
+  const b=s.battle
+  if(!b.summon&&!b.isshin&&b.awaitingCounter){
+    b.isshin=b.awaitingCounter;delete b.awaitingCounter
+  }
   try{return fn()}finally{endStance(s)}
 }
 const physical=element=>!element||element==='physical'
@@ -180,18 +207,22 @@ function enemyAttack(s,source,hit,element){
   if(!st)return true
   st.reacted=true
   const d=st.card,id=d.origin||d.id
+  if(d.move.sword==='bastion'){
+    if(!parry||b.block<=0)return true
+    const bonus=Math.min(200,200*b.block/Math.max(1,G.actorMax(s)))
+    st.mult=st.mult*(1+bonus/100)/(1+st.bonus/100);st.bonus=bonus
+  }
   const targetMode=d.move.all?'all':'single'
   if(!d.move.all)G.selectEnemy(s,b.enemies.findIndex(e=>e.instanceId===source))
   b.events.push({type:'card-start',id,instanceId:d.id,name:d.name+'反击',presentation:true,bonus:st.bonus,heat:b.heat,
     artId:st.sheathed?'katana_sheathe_isshin':id,targetSide:'enemy',targetMode,targets:d.move.all?b.enemies.filter(e=>e.hp>0).map(e=>e.instanceId):[source],forced:true,turn:b.turn})
   b.comboHits=0
   b.lastHits={}
-  G.effect(s,{op:'damage',targetMode,mult:st.mult,hits:st.hits},{source:'player',card:d,counter:true,guaranteedHit:true,forceCrit:st.forceCrit,blade:st.blade,syncIds:st.syncIds,record:st.syncIds?.length?{}:null})
+  G.effect(s,{op:'damage',targetMode,mult:st.mult,hits:st.hits},{source:'player',card:d,counter:true,swordOverflow:st.swordOverflow,guaranteedHit:true,forceCrit:st.forceCrit,blade:st.blade,syncIds:st.syncIds,record:st.syncIds?.length?{}:null})
   b.counterReady={boost:st.boost,hits:b.comboHits,id:d.id,style:d.schoolId||d.move.school,power:d.move.counter,target:source}
   G.log(s,st.hits?d.name+' · 闪避反击'+st.hits+'击，抢回合':d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
   return true
 }
-function launchZenith(e){return e.zenithVulnerability=(e.zenithVulnerability||0)+10}
-G.katana={launchZenith,origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,wholeGuard,physical}
+G.katana={origin,slamDamage,onDamage,endStance,holdStance,enemyAction,enemyAttack,wholeGuard,physical}
 return G
 })

@@ -2,7 +2,7 @@
 // Current head: node check-title-settings-frames.mjs
 // Optional pre-change comparison: node check-title-settings-frames.mjs --baseline path/to/dist/game.js
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readdirSync,readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 
 const baseline=process.argv[2]==='--baseline'
@@ -38,11 +38,13 @@ const document={hidden:false,querySelectorAll(sel){assert.equal(sel,'dialog');re
 const gate=el('phoneRotation'),prefs=el('preferences'),musicBox=el('musicBox'),story=el('awakening')
 const settingsValues=new Map(),storage={getItem:k=>settingsValues.get(k)??null,setItem:(k,v)=>settingsValues.set(k,v)}
 const restoreReflection=baseline?'':section('  const reflectionKey=','  const distance=')
+const restoreMotion=baseline?'':section('  const motionKey=','  let entrance=')
 const api=runInNewContext(`(()=>{
   const prefs=$('preferences'),phoneRotation=$('phoneRotation'),story=$('awakening'),titleSave=$('titleSave'),
     musicBox=$('musicBox'),chart=$('chart'),liftMenu=$('liftMenu'),distance=$('cameraDistance'),
-    quality=$('quality'),reflection=$('reflection'),key={shadow:{}}
+    quality=$('quality'),reflection=$('reflection'),motion=$('motion'),reduced=false,key={shadow:{}}
   ${restoreReflection}
+  ${restoreMotion}
   let view='title',ride=null,altarTurn=null,freeFov=52
   ${line('const atPost=')}
   ${line('let last=performance.now()')}
@@ -68,16 +70,25 @@ function windowOf(n,expectedCalls,expectedDraws,label){
   const before=[calls,draws.length];for(let i=0;i<n;i++)step()
   assert.deepEqual([calls-before[0],draws.length-before[1]],[expectedCalls,expectedDraws],label)
 }
+// Waking counts as one ordinary frame, however long the menu was open.
+function firstStep(ms,label='waking must be one ordinary frame'){step(ms);const dt=baseline?ms*.001:1/60;assert.deepEqual(draws.at(-1),[dt,dt],label)}
 const idle=n=>baseline?n:0
-function settle(){windowOf(1,1,0,'at most the already-queued no-draw game callback')}
+function settle(){
+  const before=[calls,draws.length];step()
+  assert.ok(calls-before[0]<2&&draws.length===before[1],'at most the already-queued no-draw game callback')
+}
 function titlePrefs(){el('configBtn').onclick();flush();assert.ok(prefs.open)}
 function closePrefs(){el('resume').onclick();flush();assert.ok(!prefs.open)}
 function loneSettings(n=7){windowOf(n,idle(n),0,'sole title Settings')}
 function active(n=3,label='uncovered scene animates'){windowOf(n,n,n,label)}
-function paused(n=4,label='other modal retains its old callback policy'){windowOf(n,n,0,label)}
+function paused(n=4,label='a dialog over a still world asks for no frames'){
+  if(baseline)return windowOf(n,n,0,label)
+  settle();windowOf(n,0,0,label)
+}
+function ticking(n=4,label='the loop keeps running without a world draw'){windowOf(n,n,0,label)}
 function notedResume(close,baselineReads=0){
   const r=reads;close();flush()
-  assert.equal(reads-r,baseline?baselineReads:1,'one scheduler clock reset')
+  assert.equal(reads-r,baseline?baselineReads:0,'the clock restarts with the next frame')
   assert.equal(queue.size,1)
 }
 // Opening and closing even before the initial RAF cannot duplicate it or disturb its clock.
@@ -101,28 +112,55 @@ if(!baseline){
     assert.equal(restored.checked,checked,'remember the explicit choice after reload')
     for(const value of ['0','2','1']){quality.value=value;quality.oninput();assert.equal(box.checked,checked);assert.equal(box.disabled,value==='0')}
   }
+  // Until the player decides, camera sway follows the system. Afterwards their choice wins on either system setting.
+  const sway=el('motion'),key='eclipse.moonlit.camera.sway'
+  const reopen=(reduced,storage)=>{const motion={};runInNewContext(restoreMotion,{motion,reduced,storage});return motion.checked}
+  settingsValues.delete(key)
+  for(const reduced of [true,false])assert.deepEqual([reopen(reduced,storage),reopen(reduced)],[!reduced,!reduced],'system default')
+  assert.equal(reopen(true,{getItem(){throw Error('blocked')}}),false,'blocked storage falls back to the system')
+  for(const reduced of [true,false])assert.equal(reopen(reduced,{getItem:()=> 'unknown'}),!reduced,'unknown stored value uses the system default')
+  for(const checked of [false,true]){
+    sway.checked=checked;sway.oninput()
+    assert.equal(settingsValues.get(key),checked?'on':'off')
+    for(const reduced of [true,false])assert.equal(reopen(reduced,storage),checked,'remember camera sway after reload')
+  }
 }
 loneSettings()
 el('musicSetting').onclick();flush();assert.ok(musicBox.open);paused();musicBox.close();flush();settle();loneSettings()
-// The rotation gate emits its own clock reset and can preserve the underlying Settings dialog.
-const r=reads;gate.showModal();gate.events.rotationchange();flush();assert.equal(reads-r,1);paused()
+// The rotation gate leaves a parked clock alone and can preserve the underlying Settings dialog.
+const r=reads;gate.showModal();gate.events.rotationchange();flush();assert.equal(reads-r,+baseline);paused()
 pre=draws.length;api.resize();assert.equal(draws.length,pre);gate.close();gate.events.rotationchange();flush();settle();loneSettings()
 document.hidden=true;el('document').events.visibilitychange();loneSettings()
 document.hidden=false;el('document').events.visibilitychange();loneSettings()
 if(!baseline)now+=8000
-notedResume(closePrefs);step(12);assert.deepEqual(draws.at(-1),[.012,.012]);active()
+notedResume(closePrefs);firstStep(12);active()
 // Native close/reopen can happen before either a queued close event or the next frame.
 titlePrefs();settle();prefs.close();el('configBtn').onclick();flush();loneSettings()
-notedResume(()=>{prefs.close();prefs.close()});step(11);assert.deepEqual(draws.at(-1),[.011,.011])
+notedResume(()=>{prefs.close();prefs.close()});firstStep(11)
 assert.equal([...observers].filter(o=>o.targets.size).length,0,'no observer beyond title Settings')
 // Same task handoff to phone save management, and leaving title before a delayed close.
-titlePrefs();settle();notedResume(()=>{prefs.close();el('titleSave').showModal()});paused()
-el('titleSave').close();active();titlePrefs();settle();notedResume(()=>api.view('free'));paused();closePrefs();active()
+titlePrefs();settle();prefs.close();el('titleSave').showModal();paused()
+el('titleSave').close();active();titlePrefs();settle();api.view('free');paused();notedResume(closePrefs);active()
 for(const view of ['free','walk']){api.view(view);titlePrefs();paused();closePrefs();active()}
+// Every menu of a walk or a waiting battle parks the loop and resumes on the next frame.
+for(const id of ['musicBox','chart','liftMenu','satchel','sparring','mirrorChoice']){
+  el(id).showModal();paused(60)
+  if(!baseline)now+=8000
+  notedResume(()=>el(id).close());firstStep(12,id);active()
+  el(id).showModal();el(id).close();active(3,'open and close within one frame')
+}
 api.view('title');api.open(musicBox);paused();musicBox.close();active()
 el('chart').showModal();paused();el('chart').close();active()
 titlePrefs();settle();story.dataset.shot='votive';api.turn(1);notedResume(()=>story.showModal())
-pre=altars.length;paused();assert.equal(altars.length-pre,4,'votive camera pan still ticks behind its own dialog')
+pre=altars.length;ticking();assert.equal(altars.length-pre,4,'votive camera pan still ticks behind its own dialog')
+// A pan cut off by a hidden tab finishes when the tab returns.
+document.hidden=true;el('document').events.visibilitychange();ticking();assert.equal(altars.length-pre,4)
+document.hidden=false;el('document').events.visibilitychange();ticking();assert.equal(altars.length-pre,8)
+if(!baseline){
+  api.turn(null);story.dataset.shot='pair';changed(story,'data-shot');paused()
+  notedResume(()=>{story.dataset.shot='votive';changed(story,'data-shot');api.turn(1)})
+  pre=altars.length;ticking();assert.equal(altars.length-pre,4,'the pan starts from a parked line of dialogue')
+}
 story.close();flush();settle();loneSettings();closePrefs();active()
 // Test the actual post-#123 barracks override in its normal walk view, then
 // force the transition while title Settings is parked to exercise the wake path.
@@ -132,25 +170,45 @@ function rotate(upright){
 }
 function drawsPost(){active(4,'barracks post continues drawing behind its story dialog')}
 function rotationPausesPost(){
-  paused(4,'phone rotation suspends the barracks shot but keeps the loop')
+  paused(4,'phone rotation suspends the barracks shot')
   const before=draws.length;api.resize();assert.equal(draws.length,before,'no post redraw on blocked resize')
 }
 api.view('walk')
 story.dataset.shot='post';story.showModal();drawsPost()
 rotate(true);rotationPausesPost();rotate(false);drawsPost()
-document.hidden=true;el('document').events.visibilitychange();paused(4,'document visibility also stops the post draw')
+document.hidden=true;el('document').events.visibilitychange();ticking(4,'document visibility also stops the post draw')
 document.hidden=false;el('document').events.visibilitychange();drawsPost()
 story.close();active()
 api.view('title');titlePrefs();settle()
 changed(story,'data-shot');loneSettings() // changing a closed story's contents must not wake anything
 if(!baseline)now+=8000
-notedResume(()=>story.showModal());step(14)
-assert.deepEqual(draws.at(-1),[.014,.014],'post time must not jump across a long Settings idle')
+notedResume(()=>story.showModal());firstStep(14,'post time must not jump across a long Settings idle')
 drawsPost();rotate(true);rotationPausesPost();rotate(false);drawsPost()
 story.close();flush();settle();loneSettings()
 // If the post and rotation arrive in the same task, coalesce into one resume;
 // no cinematic frame is permitted until the rotation dialog is gone.
-notedResume(()=>{story.showModal();rotate(true)},1)
+story.showModal();rotate(true)
 rotationPausesPost();rotate(false);drawsPost()
 story.close();flush();settle();loneSettings();closePrefs();active()
-console.log((baseline?'baseline':'candidate')+': one already-queued no-draw callback drained; 180 steady idle ticks -> '+idle(180)+' game callbacks, 0 frame draws; previews, resize, nested music, rotation, visibility, rapid reopen, save handoff, view changes, votive pan and post-#123 barracks animation/rotation passed.')
+if(!baseline){
+  // With content-visibility:hidden Chromium kept producing frames for the settled
+  // loader, even with its glow and progress bar gone.
+  const css=readFileSync(new URL('./dist/screen.css',import.meta.url),'utf8')
+  assert.match(css,/^body>#loading\.settled\{display:none\}$/m,'the settled loader must leave the frame loop alone')
+  // The body has :has() rules, so what follows any :has() is looked up over the whole page after
+  // every change. Ending in a bare "*" or button there restyled 1,000 elements per card added.
+  const bare=[]
+  for(const file of readdirSync(new URL('./dist/',import.meta.url)).filter(f=>f.endsWith('.css'))){
+    const rules=readFileSync(new URL('./dist/'+file,import.meta.url),'utf8').replace(/\/\*[^]*?\*\//g,'')
+    for(const [,list] of rules.matchAll(/([^{}]+)\{/g)){
+      let flat=list.trim()
+      while(/\([^()]*\)/.test(flat))flat=flat.replace(/\([^()]*\)/g,'')
+      for(const selector of flat.split(',')){
+        const parts=selector.trim().split(/\s*[\s>+~]\s*/),last=parts.pop()
+        if(parts.join(' ').includes(':has')&&/^(\*|button|img|div)?(:(?!is|where)[\w-]+)*$/.test(last))bare.push(file+': '+list.trim())
+      }
+    }
+  }
+  assert.deepEqual(bare,[],'after :has(), end the selector in an id or a class')
+}
+console.log((baseline?'baseline':'candidate')+': one already-queued no-draw callback drained; 180 steady idle ticks -> '+idle(180)+' game callbacks, 0 frame draws; previews, resize, nested music, walk and battle menus, rotation, visibility, rapid reopen, save handoff, view changes, votive pan and post-#123 barracks animation/rotation passed.')

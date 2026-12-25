@@ -1,0 +1,137 @@
+{
+  "master": {
+    "objects": 254,
+    "faces": 397487,
+    "quads": 332599,
+    "triangles": 859554,
+    "samples": 1567,
+    "fps": 60,
+    "takes": [
+      [
+        "Salute",
+        1,
+        181
+      ],
+      [
+        "Lion Oath",
+        191,
+        491
+      ],
+      [
+        "Draw",
+        501,
+        597
+      ],
+      [
+        "Guard",
+        611,
+        731
+      ],
+      [
+        "Cleave",
+        741,
+        831
+      ],
+      [
+        "Sweep",
+        841,
+        927
+      ],
+      [
+        "Rise",
+        941,
+        1027
+      ],
+      [
+        "Recover",
+        1041,
+        1145
+      ],
+      [
+        "Walk",
+        1161,
+        1217
+      ],
+      [
+        "Run",
+        1231,
+        1271
+      ],
+      [
+        "Unarmed",
+        1281,
+        1581
+      ],
+      [
+        "Walk Free",
+        1591,
+        1647
+      ],
+      [
+        "Run Free",
+        1661,
+        1701
+      ]
+    ]
+  },
+  "portrait": {
+    "file": "Fujino.glb",
+    "vertices": 87530,
+    "triangles": 124095,
+    "weapon": 7108,
+    "body": 116987,
+    "primitives": 21,
+    "bodyPrimitives": 19,
+    "bytes": 10164860,
+    "maps": 10,
+    "texels": 10395580,
+    "bones": 60,
+    "actions": [
+      "Salute",
+      "Lion Oath",
+      "Draw",
+      "Guard",
+      "Cleave",
+      "Sweep",
+      "Rise",
+      "Recover",
+      "Walk",
+      "Run",
+      "Unarmed",
+      "Walk Free",
+      "Run Free"
+    ],
+    "errors": 0,
+    "warnings": 0
+  },
+  "field": {
+    "file": "Fujino-Field.glb",
+    "vertices": 39814,
+    "triangles": 48714,
+    "weapon": 2895,
+    "body": 45819,
+    "primitives": 21,
+    "bodyPrimitives": 19,
+    "bytes": 5086016,
+    "maps": 10,
+    "texels": 4239228,
+    "bones": 60,
+    "actions": [
+      "Salute",
+      "Lion Oath",
+      "Draw",
+      "Guard",
+      "Cleave",
+      "Sweep",
+      "Rise",
+      "Recover",
+      "Walk",
+      "Run",
+      "Unarmed",
+      "Walk Free",
+      "Run Free"
+    ],
+    "errors": 0,
+    "warnings": 0
+  }
+}

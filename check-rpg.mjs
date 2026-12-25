@@ -53,6 +53,7 @@ const {face,illustration,likeness}=await import('./dist/satchel.js')
 assert.equal(scripts.length,13)
 assert.equal(box.EclipseDemoContent.changeLog.length,0,'editor history is private')
 const forks={
+  'rules/combat-rules.js':'3b6c4645decb4dd3b7acd0dfbb7592a9dd94b06c68675259431c9233e719ec97',
   'rules/equipment-designs.js':'5b63f79988f7d4d67c0e22653288b5596b323d4452409230a36d0bdb212a9e4d',
   'rules/world-runtime.js':'75da664f5df125ff26375cce233d3797623b0ba7f9345141f4a09175ea72b93f',
   'rules/room-exploration.js':'1247531cccca84453e0a59bec65045405a711f786a3aa7a47dd1995897c3eec9',
@@ -195,10 +196,10 @@ assert(!s.battle)
   cast('katana_basic')
   cast('katana_combo')
   cast('katana_leap')
-  assert.equal(b.turn,1)
-  cast('katana_sheathe')
+  assert.deepEqual([b.turn,b.heatCap],[1,100])
+  // 归刃 requires 一闪 in the grave and ends the turn. The Book test covers that sequence.
   cast('link_style_oath')
-  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',300,0,0])
+  assert.deepEqual([b.arm,b.heatCap,b.heatUsed,b.focus],['greatsword',200,0,0])
   const record=b=>[b.arm,b.strikes,b.comboHits,b.enemies[0].airborne,b.scale,b.heat,b.heatCap,b.heatUsed,b.turn,...b.entered,...b.hand]
   assert(b.enemies[0].airborne&&b.comboHits>=4)
   const snapshot=record(b)
@@ -315,7 +316,7 @@ assert(kit.dispatch({type:'weaponDeck',kind:'apply',cards:custom}).ok)
   assert.equal(library({group:'mirror',kind:'finish'}).length,2)
   assert.equal(library({group:'mirror',kind:'starter'}).length,2)
   assert(!library({group:'link'}).includes('link_mirror_water'))
-  assert.deepEqual(library({query:'种子 红莲'}),library({group:'lotus'}))
+  assert.deepEqual(library({group:'lotus',query:'焚苑 天华'}),['katana_lotus_crown'])
   assert.deepEqual(library({group:'lotus',kind:'finish'}),['katana_lotus_crown'])
   assert.deepEqual(library({group:'link',kind:'random'}),['link_random_cold','link_random_hot'])
   for(const id of ['link_reset','link_style_lotus','soul_lord_0','katana_lotus_dew'])d.add(id)
@@ -461,17 +462,26 @@ assert(sequence.allDefeated.every(e=>waves.state.bestiary[e.monsterId].seen>0))
 console.log('Gear, checkpoints, defeat, targeting, independent purple shields, waves and saves passed.')
 // Play through the area without changing character, enemy, deck or reward data.
 const won=[],played=new Set()
+function checkClips(clips){
+  for(const clip of clips){
+    played.add(clip.kind)
+    assert(Number.isFinite(clip.span)&&clip.span>0)
+    assert(clip.hits?.every(hit=>hit.at<clip.span)??true)
+  }
+}
+// Hammer builds can clear the entire seeded tour before an opponent acts.
+// The unbroken ward above guarantees a real charged attack against the player.
+const releaseClips=cues(expiry.events,{type:'endTurn'},false).filter(c=>c.kind==='enemy')
+assert(releaseClips.some(c=>c.release&&c.source===charging.instanceId&&
+  c.hits.some(h=>h.type==='damage'&&h.target==='player')))
+checkClips(releaseClips)
 function resolve(){
   const b=s.battle
   for(let n=0;s.battle&&n<55;n++){
     if(!b.roomBossId)assert(b.enemies.every(e=>e.reflectionOf?e.kind==='reflection'&&e.actionCount===0:e.kind==='boss'&&G.court.roster.includes(e.monsterId)))
     const a=act('auto')
     assert(a.ok,a.reason)
-    for(const clip of cues(a.events,{type:'auto'},!!b.roomBossId)){
-      played.add(clip.kind)
-      assert(Number.isFinite(clip.span)&&clip.span>0)
-      assert(clip.hits?.every(hit=>hit.at<clip.span)??true)
-    }
+    checkClips(cues(a.events,{type:'auto'},!!b.roomBossId))
   }
   assert(!s.battle&&!s.gameOver,JSON.stringify({monster:b.monsterId,room:s.node,hp:s.hp,wins:won.length,turn:b.turn}))
   won.push(j.receipt.monster)
@@ -749,9 +759,9 @@ function frame(){
   assert(camera.matrixWorld.elements.every(Number.isFinite))
   return view
 }
-function idle(frames=300){
+function idle(frames=300,card){
   for(let n=0;n<frames&&duel.locked;n++)frame()
-  assert(!duel.locked);frame()
+  assert(!duel.locked,card);frame()
 }
 duel.begin({beat:c=>beats.push(c),hit:(h,p)=>{assert(p.toArray().every(Number.isFinite));hits.push(h)},boost(){},complete(){}})
 assert(frame().transition>0)
@@ -818,9 +828,11 @@ duel=createCombat(lord)
 duel.begin({beat:c=>beats.push(c),hit:h=>hits.push(h),boost(){},complete(){}})
 assert(frame().transition<0)
 duel.skip()
+// Healing also reaches the hit callback, so look past it to the last blow.
+const lastBlow=()=>hits.findLast(h=>h.type==='damage')
 for(let i=0;i<15;i++){
   const b=lord.state.battle
-  if(b.enemies[0].violet&&hits.at(-1)?.violet)break
+  if(b.enemies[0].violet&&lastBlow()?.violet)break
   const action={type:'play',index:G.combos.hint(lord.state)}
   const res=lord.dispatch(action)
   assert(res.ok);duel.run(res.events,action);idle()
@@ -828,21 +840,39 @@ for(let i=0;i<15;i++){
 assert(sounds.includes('seal')&&sounds.includes('deflect'))
 const charge=lord.state.battle.enemies[0]
 assert(charge.hp<Math.round(charge.maxhp*.9)&&charge.violet<G.court.shieldSize(charge))
-assert(hits.at(-1).hp===0&&hits.at(-1).violet>0)
+assert(lastBlow().hp===0&&lastBlow().violet>0)
 assert(beats.some(c=>c.kind==='warning'&&c.label.includes('90%')))
 assert(charge.atb===0)
+// Lastlight may legally clear all heat on the same blow that reaches the
+// ward. Exercise actual cooling with a legal heating card, not fabricated heat.
+if(lord.state.battle.heat===0){
+  const s=lord.state,b=s.battle
+  const index=b.hand.findIndex((uid,i)=>{const d=G.definition(s,uid);return d?.move&&!d.link&&!d.move.finish&&!G.cardReason(s,i)&&G.combos.plan(s,d,i).heat>0})
+  assert(index>=0,'a legal heating card is available at the ward')
+  const action={type:'play',index},result=lord.dispatch(action)
+  assert(result.ok);duel.run(result.events,action);idle()
+  assert(b.heat>0&&charge.violet>0,'the ward holds with real heat to cool')
+}
 const shieldWindow=lord.dispatch({type:'endTurn'})
 assert(shieldWindow.ok&&!shieldWindow.events.some(e=>e.type==='enemy-windup'&&e.charged))
 const shieldCooling=shieldWindow.events.filter(e=>e.type==='cooling').reduce((sum,e)=>sum+e.span,0)
 assert(Number.isFinite(shieldCooling)&&shieldCooling<60)
 duel.run(shieldWindow.events,{type:'endTurn'});idle(300+Math.ceil(shieldCooling*30))
 assert(charge.violet>0)
-const turn=lord.dispatch({type:'endTurn'})
-assert(turn.events.some(e=>e.type==='enemy-windup'&&e.charged))
+const priorWard=charge.stage.id,queued=charge.thresholdQueue.slice(),turn=lord.dispatch({type:'endTurn'})
+const windup=turn.events.findIndex(e=>e.type==='enemy-windup'&&e.charged&&e.skillId===priorWard)
+assert(windup>=0,'the original shield fires exactly its own charged skill')
 assert(shieldWindow.events.some(e=>e.type==='cooling'&&e.to===0))
 assert.equal(lord.state.battle.heat,0)
 duel.run(turn.events,{type:'endTurn'});idle()
-assert.equal(lord.state.battle.enemies[0].violet,0)
+// One strong multihit can cross more than the 90% threshold. The old
+// ward is gone; only an actual later queued stage may install a fresh ward.
+const nextWard=turn.events.slice(windup+1).find(e=>e.type==='boss-phase'&&e.actor===charge.instanceId)
+if(nextWard){
+  assert(queued.length>0&&nextWard.id!==priorWard)
+  assert.equal(charge.stage.id,nextWard.id)
+  assert.equal(charge.violet,G.court.shieldSize(charge));assert.equal(charge.violet,nextWard.violet)
+}else assert.equal(charge.violet,0)
 duel.close()
 assert(hero.root.children[0].children.every(o=>o.layers.isEnabled(0)))
 // Actual HUD effects: 天际 drains real HP before the fox raises its shield; recharge both slots for 翼展.
@@ -892,6 +922,35 @@ for(let zone=0;zone<9;zone++){
     if(aspect===1.6&&far===5.4){
       boss.updateMatrixWorld()
       assert.equal(duel.pick((1+head.x)*.5,(1-head.y)*.5),0)
+      if(zone===0){
+        // A real SkinnedMesh owns a pose-dependent sphere, unlike an ordinary mesh.
+        const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([-.01,0,0,.01,0,0,0,.01,0],3))
+        g.setAttribute('skinIndex',new T.Uint16BufferAttribute(new Uint16Array(12),4))
+        g.setAttribute('skinWeight',new T.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4))
+        const m=new T.SkinnedMesh(g,new T.MeshBasicMaterial()),bone=new T.Bone()
+        m.add(bone);m.bind(new T.Skeleton([bone]));boss.add(m);boss.updateMatrixWorld(true)
+        const mid=boss.localToWorld(new T.Vector3(0,.88,0)).project(camera)
+        const ray=T.Raycaster.prototype,intersect=ray.intersectObject
+        let calls=0
+        ray.intersectObject=function(...args){calls++;return intersect.apply(this,args)}
+        const tap=visits=>{
+          calls=0
+          assert.equal(duel.pick((1+mid.x)*.5,(1-mid.y)*.5),0)
+          assert.equal(calls,visits)
+        }
+        try{
+          tap(1);assert(m.boundingSphere,'cold mesh must compute its own sphere')
+          tap(0) // Sole viable target inside its ellipse; no intersections can change the winner.
+          let custom=0
+          m.raycast=function(...a){custom++;return T.SkinnedMesh.prototype.raycast.apply(this,a)}
+          tap(1);assert.equal(custom,1);delete m.raycast
+          // Don't change original raycast order even when the second target is already down.
+          run.state.battle.enemies.push({instanceId:'query-only-dead',hp:0})
+          try{tap(1)}finally{run.state.battle.enemies.pop()}
+        }finally{
+          ray.intersectObject=intersect;m.removeFromParent();m.skeleton.dispose();g.dispose();m.material.dispose()
+        }
+      }
     }
   }
   duel.close()
@@ -911,6 +970,7 @@ for(const path of forms)assert(fs.existsSync('dist/'+path),path)
 const field=newRun(73,null)
 field.begin()
 const savedBefore=JSON.stringify(field.state)
+const pick=(drill,id)=>({type:'play',index:drill.state.battle.hand.findIndex(card=>G.katana.origin(drill.state,card)===id)})
 // A long wait, camera changes and skipping a launch must leave the same target in the air.
 for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   const drill=practice(field.state)
@@ -919,9 +979,14 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
   duel.begin({beat(){},hit(){},boost(){},complete(){}},drill)
   duel.skip();frame()
   const foe=scene.children.find(o=>!original.has(o)&&o.visible&&o.isGroup)
-  const launch={type:'play',index:2}
-  const result=drill.dispatch(launch)
-  assert(result.ok&&b.enemies[0].airborne)
+  // 升月 needs 20% heat, so open with two grounded cuts.
+  for(const id of ['katana_basic','katana_combo']){
+    const cut=pick(drill,id),res=drill.dispatch(cut)
+    assert(res.ok&&!b.enemies[0].airborne,id)
+    duel.run(res.events,cut);idle()
+  }
+  const launch=pick(drill,'katana_leap'),result=drill.dispatch(launch)
+  assert(result.ok&&b.enemies[0].airborne,result.reason)
   duel.run(result.events,launch)
   if(skip)duel.skip()
   idle()
@@ -975,7 +1040,7 @@ for(const mode of ['repeat','infinite']){
   drill.match('court_frost',mode,0)
   const b=drill.state.battle,e=b.enemies[0]
   b.hp=e.hp=1
-  const {events}=drill.dispatch({type:'play',index:4})
+  const {events}=drill.dispatch(pick(drill,'katana_basic'))
   assert.equal(events.some(e=>e.type==='enemy-death'),mode==='repeat')
   assert(!events.some(e=>e.type==='boss-phase'))
   assert.equal(b.hp>0,mode==='infinite')
@@ -985,9 +1050,11 @@ for(const mode of ['repeat','infinite']){
 for(const phase of [0,1,2,3]){
   drill.match('secret_0_0','infinite',phase)
   const b=drill.state.battle,e=b.enemies[0],hp=e.hp,turn=b.turn
+  // Heat stays at its cap in free practice, so 升月 and 燕返 can repeat after a short opening.
+  for(const id of ['basic','combo','leap','leap'])assert(drill.dispatch(pick(drill,'katana_'+id)).ok,id)
   for(let i=0;i<44;i++){
-    assert(drill.dispatch({type:'play',index:2}).ok&&e.airborne)
-    assert(drill.dispatch({type:'play',index:4}).ok&&!e.airborne&&!e.oboroMarks)
+    assert(drill.dispatch(pick(drill,'katana_leap')).ok&&e.airborne)
+    assert(drill.dispatch(pick(drill,'katana_swallow')).ok&&e.airborne)
   }
   assert.equal(e.hp,hp)
   assert.equal(b.turn,turn)
@@ -1009,21 +1076,20 @@ drill.match('court_frost','infinite',0)
 {
   drill.choose('mirror')
   const s=drill.state,b=s.battle
-  assert(drill.dispatch({type:'play',index:3,choice:[b.hand[0]]}).ok)
-  assert(drill.dispatch({type:'play',index:1}).ok)
-  assert(drill.trial&&b.arm!=='katana')
-  const pile=b.piles.katana
-  const carried=b.hand.filter(id=>b.carried?.[id]==='katana')
-  assert.deepEqual([...carried],['katana_mirror_keep'])
-  const originals=[...pile.hand,...pile.discard,...pile.draw,...carried].map(id=>G.katana.origin(s,id))
-  assert.deepEqual(originals.sort(),[...s.loadouts.katana].sort())
-  assert.deepEqual([b.heat,b.heatUsed,b.heatCap],[25,20,100])
+  const where=k=>b.hand.findIndex(uid=>G.katana.origin(s,uid)==='katana_mirror_'+k)
+  assert(drill.dispatch({type:'play',index:where('reflect')}).ok)
+  assert(drill.dispatch({type:'play',index:where('copy'),choice:[b.hand[where('dodge')],G.mirror.done]}).ok)
+  assert(drill.dispatch({type:'play',index:where('split')}).ok)
+  const uid=b.draw.find(id=>G.definition(s,id).move?.school==='mirror')
+  assert(uid);assert(drill.dispatch({type:'play',index:where('pass'),choice:[uid]}).ok)
+  assert(!drill.trial&&b.arm==='katana'&&b.hand.includes(uid)&&!b.draw.includes(uid))
+  assert.deepEqual([b.heat,b.heatUsed,b.heatCap,b.swaps],[45,45,100,0])
 }
 const weapons=new Set(),skills=new Set()
 camera.aspect=1.6
 duel=createCombat(field)
 const portraits=new Set()
-const grips={spear:[28.4,161],hammer:[-19.4,82],greatsword:[-13.9,143]}
+const grips={spear:[-22,60,161],hammer:[-22,1,82],greatsword:[-22,1,143]}
 let strike
 duel.begin({beat(c){
   strike=c.kind==='strike'&&!c.magic?c:null
@@ -1036,10 +1102,13 @@ duel.begin({beat(c){
   const {x,y}=hero.head.getWorldPosition(new T.Vector3()).project(camera)
   assert(Math.max(Math.abs(x),Math.abs(y))<.9,strike.id+' outside frame')
   if(grips[strike.family]){
-    const [offset,length]=grips[strike.family]
+    const [near,far,length]=grips[strike.family]
     const handle=z=>hero.grip.localToWorld(new T.Vector3(1.67,-6.52,1.47+z))
     const palm=hero.offhand.localToWorld(new T.Vector3(-1.67,-6.52,1.47))
-    assert(palm.distanceTo(handle(offset))<.013,strike.id+' offhand')
+    // The hand may slide along the shaft, but must stay on it.
+    const butt=handle(0),shaft=handle(1).sub(butt),along=palm.clone().sub(butt).dot(shaft)/shaft.lengthSq()
+    assert(along>near&&along<far,strike.id+' offhand slid off the grip')
+    assert(palm.distanceTo(handle(along))<.013,strike.id+' offhand')
     assert(handle(length).y>=0,strike.id+' below arena')
   }
 },hit(h,p){assert(p.toArray().every(Number.isFinite))},boost(){},complete(){}},drill)
@@ -1050,26 +1119,36 @@ for(const [style,d] of Object.entries(disciplines)){
   if(style==='lotus')assert.match(G.cardReason(drill.state,d.cards.indexOf('katana_lotus_veil')),/需排热15%/)
   for(const [index,id] of d.cards.entries()){
     assert(fs.existsSync('dist/'+face(G.definition(drill.state,id))),id)
-    if(style==='oboro'&&drill.state.battle.bladeGauge===100&&/需排热/.test(G.cardReason(drill.state,index))){
-      // Fund the real vent instead of asking an unfunded full gauge to open.
-      assert(drill.dispatch({type:'play',index:d.cards.indexOf('katana_basic')}).ok)
-      assert.equal(G.cardReason(drill.state,index),'')
-    }
-    if(style==='lotus'&&/需排热/.test(G.cardReason(drill.state,index))){
-      // This is the all-animations harness; give the named support its actual fee.
-      const b=drill.state.battle,m=G.definition(drill.state,id).move
-      b.heat=Math.min(b.heatCap,b.heatUsed+(m.use||m.heat))
-      assert.equal(G.cardReason(drill.state,index),'')
-    }
-    if(id==='katana_lotus_crown'){
-      assert(!/支付.*生命/.test(G.cardReason(drill.state,index)),'overheat is no longer an HP substitute')
-      assert(drill.dispatch({type:'endTurn'}).ok)
+    if(['oboro','lotus'].includes(style)){
+      // An earlier chase can exile the next demo card. Start each animation
+      // with its own real hand; check-katana-book covers multi-card sequences.
+      drill.choose(style)
+      const b=drill.state.battle,d=G.definition(drill.state,id),fee=d.move.use||0
+      b.heat=Math.min(b.heatCap,Math.max(b.heat,d.gate||0,b.heatUsed+fee))
+      if(b.heat-b.heatUsed<fee)b.heatUsed=0
+      if(id==='katana_isshin')b.bookGauge=100,b.refined=1 // The counter spends one 炼气.
+      const buried={katana_sheathe:'katana_isshin',katana_lotus_link:'katana_lotus_spark'}[id]
+      if(buried){
+        const at=pick(drill,buried).index
+        assert(at>=0,buried+' missing from practice hand')
+        b.discard.push(...b.hand.splice(at,1))
+      }
+      const slot=pick(drill,id).index
+      assert(slot>=0,id+' missing from practice hand')
+      // 天华 plays only when 焚苑 sends it from the hand.
+      if(id!=='katana_lotus_crown')assert.equal(G.cardReason(drill.state,slot),'',id)
+      else assert.match(G.cardReason(drill.state,slot),/焚苑/)
     }
     // Isolate each greatsword animation, as for the other schools with real
     // heat rules in practice. Actual eligibility is covered by check-greatsword.
     if(['oath','zenith','lastlight'].includes(style)){
       drill.choose(style)
       drill.state.battle.heat=style==='lastlight'&&catalog.cards[id].move.trueRelease?200:75
+      if(catalog.cards[id].move.airOnly){
+        const b=drill.state.battle
+        assert.match(G.cardReason(drill.state,index),/浮空/)
+        b.enemies[b.enemyIndex].airborne=true // isolate the eligible pose; real two-card launch/slam is in check-greatsword
+      }
     }
     if(style==='mirror'){
       drill.choose(style)
@@ -1099,8 +1178,10 @@ for(const [style,d] of Object.entries(disciplines)){
       try{assert.equal(G.intent(drill.state).customSkill?.id,attack.id)}
       finally{cfg.randomSkills=pool}
     }
-    const action={type:'play',index},result=drill.dispatch(action)
+    const played=id==='katana_lotus_crown'?'katana_lotus_blaze':id
+    const action=['oboro','lotus','mirror'].includes(style)?pick(drill,played):{type:'play',index},result=drill.dispatch(action)
     assert(result.ok,id+' '+result.reason)
+    if(played!==id)assert(result.events.some(e=>e.type==='damage'&&e.skillOrigin===id&&e.final>0),id)
     assert(!result.events.some(e=>e.type==='cast-interrupted'))
     if(id==='katana_isshin'){
       const foe=drill.state.battle.enemies[0].instanceId
@@ -1110,7 +1191,12 @@ for(const [style,d] of Object.entries(disciplines)){
       assert(result.events.some(e=>e.type==='damage'&&e.skillOrigin===id&&e.target===foe&&e.final>0))
     }
     duel.run(result.events,action)
-    idle(catalog.cards[id].move.finish==='lanterns'?1500:300)
+    // A single input can legally play several actual cards (焚苑 → 天华,
+    // 送墓追击, etc.). Give each bounded cast its own playback budget, while
+    // retaining the short watchdog for an ordinary single animation.
+    const playedCards=result.events.filter(e=>e.type==='card-start').length
+    const frames=catalog.cards[id].move.finish==='lanterns'?1500:Math.min(1500,300*Math.max(1,playedCards))
+    idle(frames,id)
     for(const hand of [hero.grip,hero.offhand]){
       hand.updateWorldMatrix(true,false)
       assert(hand.matrixWorld.elements.every(Number.isFinite),id)
@@ -1118,7 +1204,7 @@ for(const [style,d] of Object.entries(disciplines)){
     skills.add(id)
   }
 }
-assert(portraits.has('katana_great_swallow'),'an airborne 燕返 should use its enhanced portrait')
+assert(portraits.has('katana_swallow')&&!portraits.has('katana_great_swallow'),'燕返 no longer has an airborne form')
 drill.choose('twilight')
 const sunHand=disciplines.twilight.cards
 for(const index of [0,0,7,3])assert(drill.dispatch({type:'play',index}).ok)
@@ -1129,8 +1215,10 @@ assert(drill.dispatch({type:'endTurn'}).ok)
 assert(!G.combos.sunlit(sunBattle)&&sunBattle.sun===100)
 assert.deepEqual([...sunBattle.hand],[...sunHand])
 drill.choose('oboro')
-const grounded={type:'play',index:disciplines.oboro.cards.indexOf('katana_swallow')}
-duel.run(drill.dispatch(grounded).events,grounded);idle()
+drill.state.battle.heat=65
+const grounded=pick(drill,'katana_swallow'),flat=drill.dispatch(grounded)
+assert(flat.ok,flat.reason)
+duel.run(flat.events,grounded);idle()
 duel.close()
 assert.equal(weapons.size,8)
 assert.equal(skills.size,218)

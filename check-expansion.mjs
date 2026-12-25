@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {face,illustration} from './dist/satchel.js'
+import {clauses} from './dist/card-view.js'
 import {cues} from './dist/duel.js'
 import {relicArt} from './dist/relic-art.js'
 import {sigils} from './dist/sigils.js'
@@ -18,6 +19,15 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   }
   const schools=Object.keys(disciplines)
   assert.equal(new Set(schools.map(k=>sigils[k])).size,24)
+  // The hand and its panel lead with a card's own effect; the shared rules keep every word.
+  const printed=Object.values(cards).filter(c=>/^① /.test(c.desc||''))
+  assert(printed.length>=52)
+  for(const c of printed){
+    const [own,shared]=clauses(c)
+    assert(own.length>1&&!/[①②③]/.test(own),c.name+' own effect')
+    assert.equal(shared+'\n③ '+own,c.desc,c.name+' shared rules')
+  }
+  assert.deepEqual(clauses({desc:'单体83%。抽1张。'}),['单体83%。抽1张。',''])
   for(const k of schools){
     if(['oboro','lotus','mirror','twilight','sleight','swarm'].includes(k)){
       assert(!emblems[k])
@@ -52,7 +62,8 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       const e=b.events.findLast(x=>x.type==='school-combo')
       assert.equal(e.rank||0,rank,id)
       if(rank)assert(cues(b.events,{type:'card'},false).some(c=>c.rank===rank&&c.tint===emblems[k][1]),id)
-      if(rank&&k==='coil')assert(b.hand.includes(p.bond.prior))
+      // index() may fetch the card on top of a full hand; a full hand cannot take one more back.
+      if(rank&&k==='coil')assert(b.hand.includes(p.bond.prior)||b.hand.length>=A.ceiling(s))
       if(rank&&k==='gale')assert.equal(p.targetMode,'all')
       assert(b.heat===p.heat&&b.scale===p.scale,id)
     }
@@ -106,14 +117,16 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       s.loadouts[f.family].push(f.id)
     })
     if(f.family==='katana'){
-      // Keep the soul card in hand when 胧步 asks for a discard. Every play still
-      // uses an actual, payable hand card from the original zero-heat fixture.
-      const sequence=['katana_lotus_pluck','katana_retreat','katana_mirror_reflect','katana_lotus_rain','katana_mirror_thousand','katana_lotus_veil',f.id]
-      for(const id of sequence){
-        const hand=live.battle.hand,i=hand.findIndex(uid=>G.definition(live,uid).origin===id)
-        const away=id==='katana_retreat'&&hand.find(uid=>G.definition(live,uid).origin==='link_random_cold')
-        if(id==='katana_retreat')assert(away)
-        assert(i>=0&&G.playCard(live,i,away?[away]:undefined).ok,id)
+      // Every UID is actually drawn on seed 119. Pay real heat, choose both
+      // discards explicitly and satisfy the same 6-hit/70-heat/20-spent gate.
+      const sequence=[
+        [2,'katana_basic'],[14,'katana_combo',6],[4,'katana_lotus_pluck'],
+        [25,'katana_mirror_reflect'],[24,'katana_lotus_rain'],[3,'katana_retreat',7],
+        [23,'katana_mirror_thousand'],[13,'katana_mirror_shatter'],[1,f.id]]
+      for(const [n,id,away] of sequence){
+        const hand=live.battle.hand,uid='art_instance_'+n,i=hand.indexOf(uid)
+        assert(i>=0&&G.definition(live,uid).origin===id,id)
+        assert(G.playCard(live,i,away?['art_instance_'+away]:undefined).ok,id)
       }
     }else for(let t=0;t<15&&!live.battle.morph;t++){
       const i=G.combos.hint(live)

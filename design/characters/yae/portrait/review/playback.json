@@ -4,7 +4,7 @@
   "pages": {
     "viewer": {
       "file": "Yae.glb",
-      "sha256": "e6de3b08d8a3ebdc3471e2dbdc32196b5bbb173be9524234553f76083d6c2464",
+      "sha256": "e310a0ac3d4145bbb145a715a088ca2475caef8abcac1499120465e097ce5ff9",
       "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
       "frames": [
         25,
@@ -21,113 +21,11 @@
         1911,
         1971
       ],
-      "errors": [],
-      "draws": {
-        "visible": 24,
-        "triangles": 386874,
-        "shadow": 23
-      },
-      "allocations": {
-        "mesh": 11647068,
-        "morph": 33538144,
-        "maxTextureSize": 16384
-      },
-      "loops": [
-        {
-          "viewport": [
-            1320,
-            894
-          ],
-          "canvas": [
-            1320,
-            709
-          ],
-          "intervals": 702,
-          "ms": 11700,
-          "p95ms": 16.899999999906868,
-          "maxMs": 18.5
-        },
-        {
-          "viewport": [
-            393,
-            852
-          ],
-          "canvas": [
-            393,
-            652
-          ],
-          "intervals": 702,
-          "ms": 11700,
-          "p95ms": 16.899999999906868,
-          "maxMs": 18.600000000093132
-        }
-      ],
-      "sequence": [
-        "LIFT",
-        "CARRY",
-        "CRUSH",
-        "SWEEP",
-        "RISE",
-        "RECOVER",
-        "LIFT"
-      ],
-      "markers": [
-        1281,
-        1088,
-        1077,
-        1214,
-        1237,
-        1293,
-        1331,
-        1023,
-        1034,
-        1028,
-        1048,
-        1012.5,
-        1032.5,
-        25,
-        39,
-        52,
-        131.5,
-        1099.5,
-        1207.5,
-        1305.375,
-        133,
-        142,
-        1496,
-        1661,
-        1,
-        415,
-        622,
-        1189,
-        1461,
-        202,
-        216,
-        621
-      ],
-      "expressions": {
-        "calm": "QUIET　F0621",
-        "guard": "RISE　F1281",
-        "smile": "TWOKNOCKS　F0202"
-      },
-      "viewports": [
-        [
-          320,
-          644
-        ],
-        [
-          393,
-          852
-        ],
-        [
-          844,
-          390
-        ]
-      ]
+      "errors": []
     },
     "web": {
       "file": "Yae-Web.glb",
-      "sha256": "5e97464f64466ec7555a76a30290d73606bfeb4728d53d5c128cba478270afe4",
+      "sha256": "aa1afeb4c6db34526c2f7cfe53ab6904c118ef39f6c56c4bad6ae855b2c862f8",
       "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
       "frames": [
         25,
@@ -144,109 +42,7 @@
         1911,
         1971
       ],
-      "errors": [],
-      "draws": {
-        "visible": 17,
-        "triangles": 29078,
-        "shadow": 16
-      },
-      "allocations": {
-        "mesh": 894064,
-        "morph": 3492384,
-        "maxTextureSize": 16384
-      },
-      "loops": [
-        {
-          "viewport": [
-            1320,
-            894
-          ],
-          "canvas": [
-            1320,
-            709
-          ],
-          "intervals": 702,
-          "ms": 11700.600000000093,
-          "p95ms": 18.299999999813735,
-          "maxMs": 18.800000000279397
-        },
-        {
-          "viewport": [
-            393,
-            852
-          ],
-          "canvas": [
-            393,
-            652
-          ],
-          "intervals": 702,
-          "ms": 11699.600000000093,
-          "p95ms": 18.299999999813735,
-          "maxMs": 18.700000000186265
-        }
-      ],
-      "sequence": [
-        "LIFT",
-        "CARRY",
-        "CRUSH",
-        "SWEEP",
-        "RISE",
-        "RECOVER",
-        "LIFT"
-      ],
-      "markers": [
-        1281,
-        1088,
-        1077,
-        1214,
-        1237,
-        1293,
-        1331,
-        1023,
-        1034,
-        1028,
-        1048,
-        1012.5,
-        1032.5,
-        25,
-        39,
-        52,
-        131.5,
-        1099.5,
-        1207.5,
-        1305.375,
-        133,
-        142,
-        1496,
-        1661,
-        1,
-        415,
-        622,
-        1189,
-        1461,
-        202,
-        216,
-        621
-      ],
-      "expressions": {
-        "calm": "QUIET　F0621",
-        "guard": "RISE　F1281",
-        "smile": "TWOKNOCKS　F0202"
-      },
-      "viewports": [
-        [
-          320,
-          644
-        ],
-        [
-          393,
-          852
-        ],
-        [
-          844,
-          390
-        ]
-      ]
+      "errors": []
     }
   }
 }

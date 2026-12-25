@@ -3,7 +3,8 @@
 // incarnations and summons keep only their printed technique ③.
 import {hammer} from './arts/hammer.js'
 import {spear} from './arts/spear.js'
-export const books={hammer,spear}
+import {bow} from './arts/bow.js'
+export const books={hammer,spear,bow}
 const live=b=>books[b?.arm]&&!b.summon&&!b.morph
 export const native=(b,d)=>!!(live(b)&&d?.family===b.arm&&d.move&&!d.copied&&!d.aspect&&!d.move.counter)
 // A new round spends what the last one built; changing weapons drops everything.
@@ -22,8 +23,8 @@ export function tally(events,id){
 }
 // Follow-up strikes are part of the card that threw them: no new heat, decay or chain step.
 // They answer a landed main hit, except those marked free. One marked own needs that hit on
-// its own target. Returns the landed hits of each
-// strike, in order, and nothing for one that was never thrown.
+// its own target. Returns the landed hits of each strike, in order, and nothing for one that
+// was never thrown.
 export function strikes(s,d,p,ctx,main){
   const b=s.battle,saved=b.enemyIndex,struck=[]
   for(const [i,x] of (p.art?.strikes||[]).entries()){
@@ -33,7 +34,7 @@ export function strikes(s,d,p,ctx,main){
     const from=b.events.length
     if(x.target)G.selectEnemy(s,at)
     else if(!(b.enemies[b.enemyIndex].hp>0))G.selectEnemy(s,b.enemies.findIndex(e=>e.hp>0))
-    const child={...ctx,card:x.card||d,damage:0,lift:false,slam:false,follow:true,forceCrit:ctx.forceCrit||x.crit}
+    const child={...ctx,card:x.card||d,damage:0,lift:false,slam:false,follow:true,forceCrit:x.crit??ctx.forceCrit}
     if(x.card)b.events.push({type:'card-start',turn:b.turn,id:x.card.id,instanceId:d.id,name:x.name,text:x.name,pursuit:true,scale:b.scale,heat:b.heat,
       targetSide:'enemy',targetMode:x.all?'all':'single',targets:b.enemies.filter((e,i)=>e.hp>0&&(x.all||i===b.enemyIndex)).map(e=>e.instanceId),cost:0})
     // A volley that chases turns to the next living enemy instead of beating a corpse.
@@ -44,7 +45,8 @@ export function strikes(s,d,p,ctx,main){
         if(next<0)break
         G.selectEnemy(s,next)
       }
-      G.effect(s,{op:'damage',mult:x.power/100,hits:n,cast:x.chase?x.n-left+1:undefined,targetMode:x.all?'all':'single'},child)
+      const prey=x.hunted&&ctx.prey===b.enemies[b.enemyIndex].instanceId
+      G.effect(s,{op:'damage',mult:(prey?x.hunted:x.power)/100,hits:n,cast:x.chase?x.n-left+1:undefined,targetMode:x.all?'all':'single'},child)
       left-=n
     }
     ctx.damage=(ctx.damage||0)+child.damage
@@ -63,7 +65,7 @@ export const trigger=(b,d)=>native(b,d)&&!!books[d.family].trigger?.(b,d.move)
 export const forms=(b,d)=>native(b,d)&&books[d.family].forms?.(b,d)||0
 export const fuses=(b,d)=>native(b,d)&&!!books[d.family].fuses?.(b,d.move)
 // Used by the hint only. A loaded payoff is worth more than another setup card.
-export const weigh=p=>p.art?(p.art.heavy?25:0)+Math.min(70,(p.art.strikes||[]).reduce((n,x)=>n+x.n*x.power,0)/12):0
+export const weigh=p=>p.art?(p.art.heavy?25:0)+Math.min(70,(p.art.strikes||[]).reduce((n,x)=>n+x.n*(x.expect||x.power),0)/12):0
 export const recipe=(family,style)=>books[family]?.decks[style]
 export const readout=b=>live(b)?books[b.arm].readout(b):''
 export const rules=m=>{

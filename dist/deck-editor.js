@@ -51,7 +51,7 @@ export function deckDraft(s,family){
     },
     get unsettled(){return kept!==history[cursor]&&this.changes.some(Boolean)},
     keep(){kept=history[cursor]},
-    // A challenge defeat or a new game puts another saved deck underneath. An untouched or
+    // A checkpoint rollback can put another saved deck underneath. An untouched or
     // now illegal draft moves on to it, and undo still returns the old list.
     follow(){
       const now=s.loadouts[family]
@@ -211,8 +211,13 @@ const markup='<div class="deckBar deckHeading"><select id="weaponSlot" aria-labe
 
 export function createDeckEditor(trip,refresh,train,rules){
   const s=trip.state, drafts=new Map()
-  let family,previousWeapon,settle
+  let family,previousWeapon,settle,generation=trip.runGeneration
   function unsettled(){
+    // The phone title reuses the same state object after a confirmed erase.
+    // Never carry drafts, kept flags or undo stacks into the next character.
+    if(generation!==trip.runGeneration){
+      drafts.clear();family=previousWeapon=undefined;generation=trip.runGeneration
+    }
     for(const d of drafts.values())d.follow()
     for(const [key,d] of drafts)if(d.unsettled)return key
   }
@@ -383,7 +388,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       const why=problem(),[added,removed]=draft.changes
       const edits=[added&&'加入 '+added+' 张',removed&&'移出 '+removed+' 张'].filter(Boolean).join('，')
       dialog('leave',families[key]+'牌组'+(why?'还不能保存':'还没保存'),
-        '<p>'+html(edits+'。'+(why?why.replace(/。$/,'')+'。':'不保存的话，')+'战斗仍用原来的牌组。')+'</p><div class="deckFooter">'+action('settle drop','放弃修改')+
+        '<p>'+html(edits+'。'+(why?why.replace(/。$/,'')+'。':'不保存的话，')+'战斗仍用原来的牌组。')+'</p><p data-save-error role="alert" hidden></p><div class="deckFooter">'+action('settle drop','放弃修改')+
         (why?action('settle keep','留作草稿')+action('dismiss','继续编辑','accent'):
           action('dismiss','继续编辑')+action('settle save','保存并关闭','accent'))+'</div>')
       popup.querySelector('.accent').focus({preventScroll:true})
@@ -433,12 +438,18 @@ export function createDeckEditor(trip,refresh,train,rules){
     function commit(type){
       if(draft.error||type==='arm'&&draft.dirty)return
       const save=type==='apply'
-      const r=trip.dispatch(save?{type:'weaponDeck',family,cards:draft.list}:{type:'armWeapon',family})
-      if(!r.ok){showStatus(r.reason,true);return}
+      const r=trip.dispatch(save?{type:'weaponDeck',family,cards:draft.list,persist:true}:{type:'armWeapon',family})
+      if(!r.ok){
+        showStatus(r.reason,true)
+        const alert=popup.open&&popup.querySelector('[data-save-error]')
+        if(alert){alert.textContent=r.reason;alert.hidden=false}
+        return false
+      }
       draft.follow()
       previousWeapon=A.equipped(s)
       refresh()
       paint(save?'已保存'+families[family]+'牌组':'已将'+families[family]+'设为起手武器')
+      return true
     }
 
     popup.onclose=()=>{
@@ -489,11 +500,11 @@ export function createDeckEditor(trip,refresh,train,rules){
       const [type,id]=btn.dataset.do.split(' '),t=btn.closest('.deckTile')
       if(type==='dismiss')return popup.close()
       if(type==='settle'){
-        if(id==='save')commit('apply')
+        if(id==='save'){if(!commit('apply'))return}
         else if(id==='drop')change('reset')
         else draft.keep()
         popup.close()
-        if(id!=='save'||!draft.dirty)settle(leave)
+        settle(leave)
         return
       }
       if(type==='unpin')return inspect.classList.remove('pinned')

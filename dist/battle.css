@@ -273,6 +273,15 @@
 #resolution .primary{margin-top:1.54em;min-width:11.61em}
 @keyframes arrival{from{filter:brightness(0);opacity:0}to{filter:none;opacity:1}}
 @keyframes reveal{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:blur(0)}}
+/* 屏幕最矮的横屏手机：收紧标题和间距，说明再长就往下滑，按钮始终留在底边。 */
+#resolution .primary{position:sticky;bottom:0;z-index:1}
+@media(max-height:340px) and (orientation:landscape){
+  #battle #resolution{width:50vw;padding-block:.4em}
+  #battle #resolution h2{font-size:2.1em;margin:0 auto}
+  #battle #resolution p{line-height:1.45;margin:.2em 0}
+  #battle #resolution :is(.line,.prizes){margin-block:.4em}
+  #battle #resolution .primary{height:2.4rem;box-shadow:-10em .6em #070a13,10em .6em #070a13,0 .6em #070a13}
+}
 
 #satchel .foeArt img{display:block;width:100%;height:auto}
 #satchel .foeArt small{padding:.54em .2em;background:#121a23;color:#f5d898;letter-spacing:.07em;font:500 .92em var(--serif)}

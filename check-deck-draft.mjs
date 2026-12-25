@@ -6,7 +6,7 @@ import {buildMap} from './dist/area.js'
 
 const read=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(read)
-const {G,createJourney,saveSlot}=await import('./dist/rpg.js')
+const {G,createJourney,saveSlot,eraseSave}=await import('./dist/rpg.js')
 
 // Just enough DOM for the real satchel and editor: every selector keeps one element.
 function element(){
@@ -29,11 +29,20 @@ const {createSatchel}=await import('./dist/satchel.js')
 const {deckDraft}=await import('./dist/deck-editor.js')
 
 for(const mode of ['challenge','all-cards']){
-  const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}
+  let denied
+  const store=new Map(),storage={
+    getItem(k){if(denied==='SecurityError')throw new DOMException('Storage unavailable',denied);return store.get(k)??null},
+    setItem(k,v){if(denied)throw new DOMException('Storage full',denied);store.set(k,v)},removeItem:k=>store.delete(k)
+  }
   const trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),storage,221,mode)
   trip.begin({newGame:true})
   const s=trip.state,rise='katana_leap'
-  if(mode==='challenge')G.grantCard(s,rise,3,{type:'chapter_one_chest'})
+  if(mode==='challenge'){
+    const at=trip.place
+    trip.enter(trip.map.zones.get(2).cells.find(t=>t.cell===1),0)
+    assert.equal(trip.prompt(),'开启宝箱');assert(trip.interact().ok);assert.equal(s.souls.red[rise],3)
+    trip.enter(at,at.yaw);trip.save()
+  }
   const saved=()=>JSON.parse(store.get(saveSlot(mode))).state.loadouts.katana.length,start=s.loadouts.katana.length
   const menu=element();globals.document.getElementById=()=>menu;leaving.length=0
   let trained
@@ -82,6 +91,50 @@ for(const mode of ['challenge','all-cards']){
     open('unsaved');asks('移出 1 张');edit('settle drop');assert(!menu.open)
     open('unsaved');assert(!menu.open)
   }
+  // Failed writes are not a commitment. The same legal draft survives explicit
+  // Apply, Save and Close and a retry without changing either copy of the old deck.
+  const key=saveSlot(mode),disk=store.get(key),base=s.loadouts.katana.slice()
+  open('deck');edit('minus '+base[0])
+  for(const error of ['QuotaExceededError','SecurityError']){
+    denied=error
+    edit('apply');assert.match(note.textContent,/无法保存/);assert(menu.open)
+    exit();asks('移出 1 张');edit('settle save');asks('移出 1 张')
+    const alert=popup.querySelector('[data-save-error]')
+    assert.equal(alert.hidden,false);assert.match(alert.textContent,/无法保存/)
+    assert.equal(root.querySelector('#deckState').textContent,'未保存');assert(stays())
+    assert.deepEqual(s.loadouts.katana,base);assert.deepEqual(s.deck,base)
+    assert.equal(store.get(key),disk,'a failed write must leave all bytes of the save alone')
+    if(error==='QuotaExceededError')edit('dismiss')
+  }
+  denied=null
+  edit('settle save');assert(!menu.open&&!popup.open&&!stays())
+  assert.equal(trip.error,'');assert.equal(saved(),base.length-1)
+  assert.deepEqual(JSON.parse(store.get(key)).state.loadouts.katana,s.deck)
+  assert.equal(s.deck.length,base.length-1,'retry commits exactly once')
+
+  // Ordinary suspend / Continue keeps the edit, even if more than one weapon was
+  // visited. A permanent erase (and only that boundary) drops history and kept drafts.
+  const select=key=>{const slot=root.querySelector('#weaponSlot');slot.value=key;slot.onchange()}
+  if(mode==='all-cards'){
+    open('deck');select('greatsword');edit('clear');exit();asks('还需加入 20 张',false)
+    edit('settle keep');assert(!menu.open&&!stays())
+  }
+  open('deck');select('katana');edit('minus '+s.deck[0]);assert(stays())
+  trip.suspend();trip.begin();assert(stays(),'Continue lost a valid draft')
+  const savedBefore=store.get(key),other=saveSlot(mode==='challenge'?'all-cards':'challenge')
+  store.set(other,'other slot');trip.suspend();eraseSave(storage,mode);trip.afterErase(false)
+  assert.equal(store.get(key),undefined);assert.equal(store.get(other),'other slot')
+  assert(!stays(),'confirmed erase retained a previous character’s draft')
+  trip.begin({newGame:true});menu.close();open('unsaved')
+  assert(!menu.open&&!popup.open);assert.equal(saved(),start);assert.notEqual(store.get(key),savedBefore)
+  open('deck')
+  for(const f of mode==='all-cards'?['katana','greatsword']:['katana']){
+    select(f)
+    assert.equal(root.querySelector('#deckState').textContent,'已保存')
+    assert(root.querySelector('[data-do="undo"]').disabled&&root.querySelector('[data-do="redo"]').disabled)
+    assert.equal(parseInt(root.querySelector('#deckCount').innerHTML),s.loadouts[f].length)
+  }
+  select('katana');exit();assert(!menu.open)
   // A fight may start while the menu closes; the battle piles are never the place to ask.
   open('deck');edit('minus '+s.loadouts.katana[0]);s.battle={}
   menu.close();assert(!menu.open);delete s.battle

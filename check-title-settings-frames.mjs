@@ -2,7 +2,7 @@
 // Current head: node check-title-settings-frames.mjs
 // Optional pre-change comparison: node check-title-settings-frames.mjs --baseline path/to/dist/game.js
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readdirSync,readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 
 const baseline=process.argv[2]==='--baseline'
@@ -195,5 +195,20 @@ if(!baseline){
   // loader, even with its glow and progress bar gone.
   const css=readFileSync(new URL('./dist/screen.css',import.meta.url),'utf8')
   assert.match(css,/^body>#loading\.settled\{display:none\}$/m,'the settled loader must leave the frame loop alone')
+  // The body has :has() rules, so what follows any :has() is looked up over the whole page after
+  // every change. Ending in a bare "*" or button there restyled 1,000 elements per card added.
+  const bare=[]
+  for(const file of readdirSync(new URL('./dist/',import.meta.url)).filter(f=>f.endsWith('.css'))){
+    const rules=readFileSync(new URL('./dist/'+file,import.meta.url),'utf8').replace(/\/\*[^]*?\*\//g,'')
+    for(const [,list] of rules.matchAll(/([^{}]+)\{/g)){
+      let flat=list.trim()
+      while(/\([^()]*\)/.test(flat))flat=flat.replace(/\([^()]*\)/g,'')
+      for(const selector of flat.split(',')){
+        const parts=selector.trim().split(/\s*[\s>+~]\s*/),last=parts.pop()
+        if(parts.join(' ').includes(':has')&&/^(\*|button|img|div)?(:(?!is|where)[\w-]+)*$/.test(last))bare.push(file+': '+list.trim())
+      }
+    }
+  }
+  assert.deepEqual(bare,[],'after :has(), end the selector in an id or a class')
 }
 console.log((baseline?'baseline':'candidate')+': one already-queued no-draw callback drained; 180 steady idle ticks -> '+idle(180)+' game callbacks, 0 frame draws; previews, resize, nested music, walk and battle menus, rotation, visibility, rapid reopen, save handoff, view changes, votive pan and post-#123 barracks animation/rotation passed.')

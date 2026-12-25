@@ -1,7 +1,7 @@
 import {G,catalog,actual} from './rpg.js'
 import {families,keys,disciplines,stylesOf,category,shadow} from './rules/katana-schools.js'
 import {cardRule,usesHeat,finishTypes} from './combos.js'
-import {html,action,face,description,crest,cardTone,cardSource,ruleLine} from './card-view.js'
+import {html,action,face,paintedFace,retryCardArt,description,crest,cardTone,cardSource,ruleLine} from './card-view.js'
 import {practice} from './practice.js'
 
 const {cards}=catalog,A=G.arsenal
@@ -121,20 +121,12 @@ function badge(c){
   return m.use?'排'+m.use:'+'+m.heat
 }
 
-// These four card faces are byte-identical to paintings already loaded on entry.
-// Match the TextureLoader's request mode too: an ordinary <img> has a different cache key.
-const paintedFaces={
-  './art/card_arts_bells_4.webp':'./textures/painting0.webp',
-  './art/card_arts_falcon_2.webp':'./textures/painting1.webp',
-  './art/card_arts_clock_6.webp':'./textures/painting2.webp',
-  './art/card_arts_lastlight_1.webp':'./textures/painting3.webp'
-}
 // A tile is at most 128 CSS px wide (89 on phones), so the 320 px copies fill it on a
 // 3.5x phone or 2.5x desktop. "321w" makes denser screens take the original, never a stretched copy.
 // check-card-thumbs.mjs --write makes them; art without one falls back to the original.
-export const small=src=>/^\.\/art\/[^/]+\.webp$/.test(src)&&!paintedFaces[src]?src.replace('/art/','/art/small/'):''
+export const small=src=>/^\.\/art\/[^/]+\.webp$/.test(src)&&!paintedFace(src)?src.replace('/art/','/art/small/'):''
 function artSource(c,tiled=false){
-  const src=face(c),painting=paintedFaces[src],copy=small(src)
+  const src=face(c),painting=paintedFace(src),copy=small(src)
   if(painting)return 'crossorigin="anonymous" data-card-art="'+src+'" src="'+painting+'"'
   // Such dense screens already hold the original for the tile, so larger views use it too.
   const dense=devicePixelRatio>(innerWidth>960?2.5:3.59)
@@ -142,14 +134,6 @@ function artSource(c,tiled=false){
   return 'data-card-art="'+src+'" '+(tiled?
     'sizes="(max-width:960px) 89px, 128px" srcset="'+copy+' 320w, '+src+' 321w" src="'+src+'"':
     'data-full="'+src+'" src="'+copy+'"')
-}
-function retryCardArt({target:image}){
-  const src=image.dataset?.cardArt
-  if(!src)return
-  delete image.dataset.cardArt
-  image.removeAttribute('crossorigin')
-  image.removeAttribute('srcset')
-  image.src=src
 }
 // Larger views open with the small copy at once, then swap in the decoded original.
 function sharpen(box){

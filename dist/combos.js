@@ -6,7 +6,7 @@ import {arsenal} from './rules/arsenal.js'
 import {resonance,accent} from './rules/resonance.js'
 import {ignition,venting,planLotus,castLotus,finishLotus} from './rules/lotus.js'
 import {mirror} from './rules/mirror.js'
-import {arts} from './rules/weapon-arts.js'
+import {arts,weight} from './rules/weapon-arts.js'
 import {fee,planHeat,finishTypes,sunlit,moonlit,sunAttack,hasShadowGauges,gaugeLock} from './rules/sun.js'
 export {disciplines,keys,families,category,finishTypes,shadow}
 // A source check, not a hand/deck flag: borrowed cards, copies wielded by
@@ -418,8 +418,8 @@ function calculate(s,d,i,pick,blade){
   // Only a single-target move inherits its selected prey's guarantee. A sweep resolves it per enemy.
   const broad=p.targetMode==='all'||m.scatter
   const preyCrit=art?.prey&&(broad?b.enemies.some(e=>e.hp>0&&e.instanceId===art.prey):foe.instanceId===art.prey)
-  const preview=Math.round((power+(p.ignition||0))*defense)
-  let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(sure?' · 必暴击':preyCrit?broad?' · 仅追踪目标必暴':' · 必暴击':'')
+  const rawPreview=(power+(p.ignition||0))*defense,preview=Math.round(rawPreview)
+  let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(rawPreview/4)+'%×'+(hits-1):'×'+hits:'')+(sure?' · 必暴击':preyCrit?broad?' · 仅追踪目标必暴':' · 必暴击':'')
   if(m.ramp){
     p.ramp=m.ramp*rate
     text='单体'+hits+'击 · 连中 '+Array.from({length:hits},(_,i)=>Math.round((power+p.ramp*i)*defense)+'%').join(' → ')
@@ -442,14 +442,12 @@ function calculate(s,d,i,pick,blade){
   return {...p,base,form,spent,hits,bonus,power,scale,boosted,repeated,note:text,
     detail:[art?.note,p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',slamAmount!=null?'砸落 +'+slamAmount:'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
 }
-// A channelled finisher lands its later hits at a quarter, so they count as a quarter.
-const weight=(channel,hits)=>channel&&!channel.full?1+(hits-1)/4:hits
 const weakness=e=>(1+(e.exposed||0)/100)*(1+((e.shattered?G.court.vulnerability:0)+(e.zenithVulnerability||0))/100)
 // A strike aimed at one enemy is quoted with that enemy's own openings, and one that reads its
 // target is quoted for the selected enemy. Strikes share a certain critical unless they state their own.
 const volley=(b,art,defense,{scope,sure}={})=>(art?.strikes||[]).filter(x=>x.n).map(x=>{
-  const aim=x.target&&b.enemies.find(e=>e.instanceId===x.target)
-  return (scope?x.all?'全体':'单体':'')+Math.round((x.expect||x.power)*(aim?weakness(aim):defense))+'%'+(x.n>1?'×'+x.n:'')+(x.sure||(x.crit??sure)?'必暴':'')
+  const aim=x.target&&b.enemies.find(e=>e.instanceId===x.target),power=(x.expect||x.power)*(aim?weakness(aim):defense)
+  return (scope?x.all?'全体':'单体':'')+Math.round(power)+'%'+(x.n<2?'':weight(x.channel,x.n)<x.n?' + '+Math.round(power/4)+'%×'+(x.n-1):'×'+x.n)+(x.sure||(x.crit??sure)?'必暴':'')
 })
 // Weapon arts read the finished quote once, so the card face and the strike cannot disagree.
 function arted(s,d,p,q){
@@ -459,6 +457,8 @@ function arted(s,d,p,q){
   if(art.all)p.targetMode='all'
   if(art.refund){
     p.heat=b.heat;p.heatUsed=b.heatUsed;p.overheat=false
+    // A channelled finisher pays hit by hit. Its refund holds the gauge where it was.
+    if(p.channel)p.channel={...p.channel,frames:p.channel.frames.map(f=>({...f,heat:b.heat,heatUsed:b.heatUsed}))}
   }
   if(!d.move.power){
     p.detail=[p.detail,art.note].filter(Boolean).join(' · ')

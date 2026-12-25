@@ -661,6 +661,7 @@ for(const key of [...schools,...keys]){
         const d=hand[idx],n=b.events.length,prev=b.arm,heat=b.heat,used=b.heatUsed,cap=b.heatCap,scale=b.scale,hits=b.comboHits
         const mirrorCount=b.clones?.length||0
         const vent=G.combos.venting(b,d),sun=b.sun,moon=b.moon,bright=G.combos.sunlit(b),cold=G.combos.moonlit(b),doubling=b.shadowDouble
+        const refund=!!G.combos.plan(s,d,idx).art?.refund
         route.push(d.origin)
         const res=G.playCard(s,idx)
         assert(res.ok,d.name+' '+res.reason)
@@ -695,6 +696,8 @@ for(const key of [...schools,...keys]){
               assert.deepEqual([b.heat,b.heatUsed],[0,0],d.name)
             }else if(events.some(e=>e.type==='great-charge')){
               assert.deepEqual([b.heat,b.heatUsed],[0,0],d.name)
+            }else if(refund){
+              assert.deepEqual([b.heat,b.heatUsed],[heat,used],d.name)
             }else if(d.move.sea){assert.deepEqual([b.heat,b.heatUsed],[Math.min(cap,heat+20),used],d.name)}
             else if(d.move.finish==='use'){
               assert.deepEqual([b.heat,b.heatUsed],[heat,heat],d.name)

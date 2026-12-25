@@ -129,14 +129,16 @@ export function createSatchel(trip,refresh,train){
       const gift={common:1,uncommon:2,rare:3,epic:5}[g.quality]
       const lock=g.loan?'借用的演武武器在换装后归还。':s.safe?'':'在圣像或休息处可强化'
       const extra=m?'<div class="lessons">'+masteryLine(m)+'</div><p>'+(m.claimed?'熟练已满':'熟练 '+m.xp+' / '+m.xpRequired+'　满卡转魂晶')+'</p><meter min="0" max="'+m.xpRequired+'" value="'+m.xp+'"></meter>':''
-      info='<div class="iconPanel">'+gem(g.slot,g)+'</div><small>'+html(qualities[g.quality]||g.quality)+' · '+html(G.SLOT_NAMES[g.slot])+'　Lv. '+g.levelRequired+'</small><h3>'+title(g)+'</h3>'+
-        '<p>'+stats(g)+'</p><p>'+html(g.setName||g.weaponType||'独立装备')+'</p>'+extra+
-        (!on&&eq?'<p class="delta">对比 '+title(eq)+'　'+(diff||'属性相同')+'</p>':'')+
+      const compare=!on&&eq?'<p class="delta">对比 '+title(eq)+'　'+(diff||'属性相同')+'</p>':''
+      // Cancel comes first: a double tap on 分解 must not land on the confirmation.
+      const acts=confirm===g.uid?
+        '<p class="bad">分解后获得 '+5*(g.tier+1)+' G 和 '+gift+' 份魂晶'+(g.upgrade?'，强化费用不退还':'')+'，无法撤销。</p><div class="actRow">'+action('cancel','取消')+action('salvage '+g.uid,'确认分解','danger')+'</div>':
         '<div class="actRow">'+(on?action('unequip '+g.slot,'卸下'):action('equip '+g.uid,'穿戴','accent'))+
         (g.upgrade<5?action('upgrade '+g.uid,'强化　'+cost,'',lock):'<span>已强化至 +5</span>')+
-        (!on&&!g.loan?action('break '+g.uid,'分解','danger'):'')+'</div>'+
-        (lock?'<p>'+lock+'</p>':'')+
-        (confirm===g.uid?'<p class="bad">分解后获得 '+5*(g.tier+1)+' G 和 '+gift+' 份魂晶，无法撤销。</p>'+action('salvage '+g.uid,'确认分解','danger')+action('cancel','取消'):'')
+        (!on&&!g.loan?action('break '+g.uid,'分解','danger'):'')+(lock?'<span>'+lock+'</span>':'')+'</div>'
+      // Actions stay below the scrolling text, so a short screen never hides them.
+      info='<div class="gearText scroll"><div class="iconPanel">'+gem(g.slot,g)+'</div><small>'+html(qualities[g.quality]||g.quality)+' · '+html(G.SLOT_NAMES[g.slot])+'　Lv. '+g.levelRequired+'</small><h3>'+title(g)+'</h3>'+
+        '<p>'+stats(g)+'</p>'+compare+'<p>'+html(g.setName||g.weaponType||'独立装备')+'</p>'+extra+'</div><div class="gearActs">'+acts+'</div>'
     }
     return info
   }
@@ -325,17 +327,27 @@ export function createSatchel(trip,refresh,train){
       if(restartTab){menu.focus({preventScroll:true});menu.blur()}
       return
     }
-    if(type==='break')confirm=id
+    if(type==='break'||type==='cancel'){
+      if(type==='break')confirm=id
+      const info=menu.querySelector('.gearInfo'),y=info.firstElementChild.scrollTop
+      info.innerHTML=gearDetails()
+      info.firstElementChild.scrollTop=y
+      menu.querySelector('#feedback').textContent=''
+      info.querySelector('[data-do^="'+(confirm?'cancel':'break')+'"]').focus({preventScroll:true})
+      return
+    }
     if(['extra','less'].includes(type))edit={type:'extraDeck',id,delta:type==='extra'?1:-1}
     if(['summonMore','summonLess'].includes(type))edit={type:'summonDeck',bossId:id,id:card,delta:type==='summonMore'?1:-1}
     if(type==='exchange')edit={type,bossId:id,id:card}
     if(type==='fillSummon')edit={type,bossId:id}
     if(['equip','unequip','upgrade','salvage','gray','bossUpgrade','upgradeSkill','sellGold','toggleSoul','potion','useItem'].includes(type))edit={type,id,slot:id,uid:id}
     if(edit){
+      // Clearing out a long bag continues from the next row, not from the top.
+      const shown=s.items.filter(g=>!filter||g.slot===filter),at=shown.findIndex(g=>g.uid===id)
       const result=trip.dispatch(edit)
       msg=result.ok?'已更新':result.reason
       if(result.ok){
-        if(type==='salvage')chosen=s.items.find(g=>!filter||g.slot===filter)?.uid
+        if(type==='salvage')chosen=(shown[at+1]||shown[at-1])?.uid
         refresh()
       }
     }

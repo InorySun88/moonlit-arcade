@@ -759,7 +759,8 @@ H.endTurn=s=>{
  if(!b)return no('尚未开战');
  if(b.resolving)return no('正在结算');
  // 0 热量交回合总是我方先动。手牌、牌库、墓地都没有能出的牌时，得让敌人行动，否则谁都动不了。
- const idle=b.arm&&!b.summon&&!b.sparring&&!b.heat&&!b.cardsPlayed&&[...b.hand,...b.draw,...b.discard].every(id=>G.combos.reason(s,definition(s,id)));
+ // 流派试战（含无限血量）用真实牌堆；只有固定手牌的自由试招例外。
+ const idle=b.arm&&!b.summon&&!b.freePractice&&!b.heat&&!b.cardsPlayed&&[...b.hand,...b.draw,...b.discard].every(id=>G.combos.reason(s,definition(s,id)));
  finishPlayerEffects(s,b);
  if(actorHP(s)<=0)return afterAction(s,true);
  finishHand(s);

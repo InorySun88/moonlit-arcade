@@ -396,6 +396,45 @@ export async function checkGreatsword({G,battle,disciplines,index,player,journey
       assert.deepEqual(next(s).hand,hand,'no card is invented when the piles are empty')
       assert(s.battle.events.slice(from).some(e=>e.type==='enemy-decision'),'then the enemy acts instead of an endless pass')
     }
+    // A dealt training round uses the real deck in *both* opponent health modes.
+    // Set up only through the loadout editor and the practice menu; do not edit combat state.
+    const trialDecks={
+      greatsword:['arts_oath_4','arts_oath_8','arts_oath_9','arts_zenith_3','arts_zenith_4','arts_zenith_6','arts_zenith_7','arts_lastlight_4','arts_lastlight_6','arts_lastlight_8'],
+      daggers:['arts_swarm_1','arts_swarm_2','arts_swarm_3','arts_swarm_4','arts_swarm_5','arts_swarm_6','arts_swarm_7','arts_sleight_1','arts_sleight_4','arts_sleight_6'],
+      katana:['katana_leap','katana_zanshin','katana_retreat','katana_swallow','katana_lotus_veil','katana_lotus_crown','katana_mirror_split','katana_mirror_keep','katana_mirror_dodge','katana_mirror_shatter']
+    }
+    for(const [family,ten] of Object.entries(trialDecks)){
+      const owner=G.newGame(37,'all-cards'),cards=[...ten,...ten]
+      ok(G.dispatch(owner,{type:'armWeapon',family}))
+      ok(G.dispatch(owner,{type:'weaponDeck',family,cards}))
+      const original=JSON.stringify(owner)
+      for(const mode of ['repeat','infinite']){
+        const trial=practice(owner,family,cards)
+        trial.match('court_frost',mode);trial.deal(true)
+        const s=trial.state,b=s.battle
+        assert(trial.custom&&trial.trial&&!b.freePractice&&b.sparring===mode)
+        assert.deepEqual(piles(b).map(id=>origin(s,id)).sort(),cards.slice().sort())
+        for(let end=0;end<3;end++){
+          assert.equal(ready(s).length,0)
+          const action=trial.dispatch({type:'endTurn'});ok(action)
+          assert(action.events.some(e=>e.type==='enemy-decision'),family+' '+mode+': dead dealt hand must yield to opponent')
+        }
+        // Practice restores HP on a new round; actions, not lasting damage, prove progress.
+        assert.equal(s.hp,s.maxhp)
+        assert.equal(JSON.stringify(owner),original,'trials must not modify the campaign')
+      }
+    }
+    // With a playable dealt hand, an empty zero-heat turn still grants no enemy action.
+    // Fixed free practice keeps its own hand and opponent-button semantics.
+    for(const dealt of [false,true]){
+      const owner=G.newGame(37,'all-cards'),trial=practice(owner,'greatsword',owner.loadouts.greatsword)
+      trial.choose('oath');if(dealt)trial.deal(false)
+      const b=trial.state.battle,hand=[...b.hand]
+      assert(ready(trial.state).length>0);assert.equal(trial.trial,dealt)
+      const action=trial.dispatch({type:'endTurn'});ok(action)
+      assert(!action.events.some(e=>e.type==='enemy-decision'))
+      assert.deepEqual([...b.hand],hand)
+    }
     // Ordinary decks under arbitrary legal play. A fresh turn may be locked only if every pile is.
     let turns=0,x=77
     const roll=n=>(x=(Math.imul(x,1664525)+1013904223)>>>0)%n

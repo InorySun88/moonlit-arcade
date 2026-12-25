@@ -220,7 +220,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       portrait({voice,chapter:true,shot:gate?'gate':'post',pose:standingPortrait('fujino'),
         face:standingPortrait(voice),withFujino,upcoming:after&&standingPortrait(after[0]),title:gate?txt('Outer Gate','外城门'):txt('Field Post','旧军邮站'),
         line:txt(en,zh),count:number(i+1)+'  /  '+number(pages.length),previous:i?()=>page(i-1):null,
-        nextLabel:last&&scene!=='breach'?txt('Set out','出发'):null,
+        nextLabel:last&&scene==='after'?txt('Fight','迎战'):last&&scene!=='breach'?txt('Set out','出发'):null,
         advance:()=>{
           if(meeting&&i===fieldPostMeeting.length-1||scene==='listen'&&last&&!flags.fujino_companion)
             trip.finishBarracks('listen')

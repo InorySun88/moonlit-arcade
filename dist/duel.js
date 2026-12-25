@@ -87,8 +87,9 @@ export function cues(events,action,lord,actors,guest){
   if(action.type==='potion')c=add('strike','回复药','player','potion','player')
   for(const e of events){
     if(e.type==='card-start'){
-      const ally=e.source==='fujino'
-      c=add(ally?'assist':'strike',e.name,ally?'fujino':'player',e.id,e.targets?.[0])
+      const ally=e.source==='fujino'||e.assist==='fujino'
+      c=add(ally?'assist':'strike',e.name,e.assist?e.source:ally?'fujino':'player',e.id,e.targets?.[0])
+      if(e.assist){c.assistant=e.assist;c.ally=ally}
       const effect=e.effectId||e.id
       if(effect==='katana_basic')c.form=e.form||1
       const d=catalog.cards[effect]||G.forms.skills[effect]
@@ -291,7 +292,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     m.position.set(sin(a)*.879,cos(a)*.879,0);m.rotation.z=-a;selector.add(m)
   }
   selector.rotation.x=-PI/2;selector.visible=false;scene.add(selector)
-  let echo
+  let echo,watchedGuide,failedSpirit=''
   const actors=new Map(),stage=lights.sky.material.uniforms.stage
   const pos=V(),target=V(),point=V(),dir=V(),from=V(),to=V(),focus=V()
   const rift=new T.Vector4()
@@ -316,15 +317,38 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   function clearActors(){
     for(const a of actors.values())releaseActor(a)
     clones.clear();party.clear()
-    echo?.release();echo=null
+    echo?.release();echo=null;failedSpirit=''
   }
   function dress(spirit){
     if(spirit&&spirit!==echo?.id){
-      echo?.release()
+      echo?.release();echo=null
       echo=createFoe(spirit,tex)
+      echo.root.visible=false
       echo.id=spirit
       scene.add(echo.root)
     }
+  }
+  function assistState(id){
+    return id==='fujino'?(guide?.loadState||'failed'):failedSpirit===id?'failed':'ready'
+  }
+  function warmGuide(retry=false){
+    if(!guide||guide.ready)return
+    const task=guide.prepare(retry)
+    if(!task||task===watchedGuide)return
+    watchedGuide=task
+    // Model completion only refreshes the current control. Never enqueue a cast:
+    // selection, turn, or even the entire journey may have changed meanwhile.
+    task.then(()=>{if(active&&watchedGuide===task)ui.assistChanged?.()})
+  }
+  function prepareAssist(id){
+    if(id==='fujino'){
+      if(!guide?.ready)warmGuide(assistState(id)==='failed')
+      return assistState(id)
+    }
+    // Lords are synchronous authored rigs. Instantiate the exact selected one
+    // before committing damage; first() reuses it for all three beats.
+    try{dress(id);failedSpirit=''}catch(error){failedSpirit=id;console.warn('助战模型载入失败',error)}
+    return assistState(id)
   }
   function aspect(){
     return clip.aspect||(!locked||clip.kind==='intro'||clip.kind==='veil'?s().battle?.morph?.owner:null)
@@ -654,7 +678,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     fx.clear();placeEnemies()
     const b=s().battle
     const lead=b?.enemies[b.enemyIndex]
-    if(b&&s().openingLesson)guide?.prepare()
+    if(b&&(s().openingLesson||G.partyAssists.roster(s()).some(p=>p.id==='fujino')))warmGuide()
     fieldBoss=!trip.style&&!!catalog.monsters[lead?.monsterId]?.fieldBoss
     queue=outcome?[]:[{kind:'intro',name:b.name,span:1.097,source:lord||fieldBoss?lead.instanceId:null,
       phase:lord||fieldBoss?G.bossArtPhase(s(),lead):null,tint:actors.get(lead?.instanceId)?.energy}]
@@ -664,7 +688,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function close(){
     arrivals.clear()
-    active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
+    watchedGuide=null;active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
     trip.actor?.sheathe?.()
     trip=campaign
     hero.firstPerson(false)
@@ -701,7 +725,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     clock+=delta;age+=delta
     const k=clip.kind,span=clip.span,q=clamp(age/span)
     if(k==='cooling')ui.cooling?.(lerp(clip.thermal.from,clip.thermal.to,q))
-    const portrait=k==='portrait',isMe=clip.source==='player',attack=k==='strike',enemy=k==='enemy'
+    const portrait=k==='portrait',isMe=clip.source==='player'||!!clip.assistant,attack=k==='strike',enemy=k==='enemy'
     const contract=contractId(clip.id)
     const morph=aspect(),summon=morph||summonedBy(clip.id)||contractId(s().battle?.summon?.id)
     const magic=clip.magic,evade=attack&&clip.id?.includes('retreat')
@@ -1294,5 +1318,5 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const wipe=k==='veil'?.5*q:k==='intro'&&age<.373?.5+.5*age/.373:0
     return {depth,lord,giant,x:home,rift,transition:motion.checked?(lord?-wipe:wipe):0}
   }
-  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},equip,begin,update,run,skip,close,pick}
+  return {get position(){return hero.root.position},get nextForm(){return formName(s().battle?.formIndex||0)},get shoulder(){return shoulder},switchView(){shoulder=!shoulder},get active(){return active},get locked(){return locked},assistState,prepareAssist,equip,begin,update,run,skip,close,pick}
 }

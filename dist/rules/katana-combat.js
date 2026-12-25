@@ -104,8 +104,9 @@ H.setDeck=(s,id,delta)=>{
 }
 H.dispatch=(s,a)=>{
   if(a.type==='play'&&a.choice!=null&&!s.gameOver)return G.playCard(s,a.index,a.choice)
-  // Selecting the target of a usable debuff is still allowed.
-  if(G.combos.overheated(s.battle)&&!['play','endTurn','selectEnemy','auto','loadCheckpoint'].includes(a.type))return no(G.combos.heatLock)
+  // Overheat limits the protagonist's actions, not an independently earned
+  // ally call/loadout. Their own tutorial, entitlement and summon guards still run.
+  if(G.combos.overheated(s.battle)&&!['play','endTurn','selectEnemy','auto','loadCheckpoint','partyAssist','assistConfig'].includes(a.type))return no(G.combos.heatLock)
   if(a.type==='weaponDeck'||a.type==='katanaPreset')return G.arsenal.edit(s,a)
   if(a.type==='armWeapon')return G.arsenal.arm(s,a.family)
   if(['salvage','upgrade'].includes(a.type)&&s.items.find(g=>g.uid===a.uid)?.loan)return no('演武武器为借用装备')

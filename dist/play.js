@@ -367,10 +367,40 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     chainScale.textContent='补正 '+scale+'%'
     scaleFill.style.transform='scaleX('+scale/100+')'
   }
+  function assistStatus(b,p){
+    const why=G.partyAssists.reason(s,p.id),state=!why&&duel.assistState(p.id)
+    const waiting=state==='loading'||state==='idle'
+    const note=waiting?translate('Loading '+p.name+'…',p.name+'准备中…'):
+      state==='failed'?translate('Load failed · Retry','载入失败 · 点此重试'):''
+    return {note,reason:why||(waiting?note:''),ready:!why&&!note}
+  }
+  function assistChanged(){
+    // Do not rebuild the open loadout selector or move keyboard focus when
+    // a model finishes loading. Inactive/old scenes never dispatch anything.
+    const b=s.battle,p=b&&G.partyAssists.active(s),btn=hud.querySelector('[data-act="partyAssist"]')
+    if(!p||!btn||btn.parentElement.dataset.owner!==p.id)return
+    const {note,reason,ready}=assistStatus(b,p)
+    btn.querySelector('.assistAvailability').textContent=note
+    btn.classList.toggle('assistFull',ready)
+    if(reason){btn.setAttribute('aria-disabled','true');btn.title=reason}
+    else{btn.removeAttribute('aria-disabled');btn.removeAttribute('title')}
+  }
+  function assistPanel(b){
+    const A=G.partyAssists,p=A.active(s)
+    if(!p||trip.style||b.summon||s.openingLesson&&b.worldEventId==='encounter_early_flow_guard')return ''
+    const charge=A.value(b),{note,reason,ready}=assistStatus(b,p),roster=A.roster(s),ids=A.build(s,p),rows=A.choices(s,p)
+    const select=(value,options)=>options.map(([id,name])=>'<option value="'+html(id)+'"'+(id===value?' selected':'')+'>'+html(name)+'</option>').join('')
+    const meter='<span class="assistMeter" role="meter" aria-label="'+translate('Assist charge','助战槽')+'" aria-valuemin="0" aria-valuemax="'+A.MAX+'" aria-valuenow="'+charge+'" style="--charge:'+(charge/A.MAX*100)+'%">'+translate('Assist','助战')+' '+charge+'/'+A.MAX+'</span>'
+    const kit='<details class="assistKit"><summary>'+html(p.name)+' · '+translate('Loadout','配置')+'</summary><div>'+
+      '<small>'+translate('Hit with a weapon card: +','武器牌命中 +')+A.perAttack+translate('. Full: tap to call.','；槽满后点助战。')+'</small>'+
+      (roster.length>1?'<label>'+translate('Ally','助战者')+' <select data-assist-owner>'+select(p.id,roster.map(x=>[x.id,x.name]))+'</select></label>':'')+
+      ids.map((id,i)=>rows[i].length>1?'<label>'+String(i+1)+' <select data-assist-slot="'+i+'">'+select(id,rows[i].map(k=>[k,A.face(k).name]))+'</select></label>':'<span>'+String(i+1)+' · '+html(A.face(id).name)+'</span>').join('')+'</div></details>'
+    return '<div class="assistDock" data-owner="'+html(p.id)+'">'+button('partyAssist',meter+'<span class="assistAvailability" aria-live="polite">'+html(note)+'</span>',ready?'assistFull':'',reason)+kit+'</div>'
+  }
   function partyStatus(b){
     const party=G.actorHP(s),total=G.actorMax(s)
-    const detail=b.summon?'':G.combos.count(b),soul=G.forms.pending(s)
-    const waiting=soul?'<div class="soulGate">'+html(G.forms.byBoss[soul.mantle].name+' · '+(G.forms.reason(b,soul)||'变身就绪'))+'</div>':''
+    const detail=b.summon?'':G.combos.count(b)
+    const waiting=assistPanel(b)
     const fighter=trip.actor
     const spirit=b.morph?.owner||b.summon?.id.slice(5),portrait=spirit?facePic(catalog.monsters[spirit]?.bossRules?likeness(spirit):illustration(spirit)):fighter?facePic(fighter.portrait):playerPic
     const name='<strong>'+html(catalog.monsters[spirit]?.name||fighter?.name||'银绫')+'</strong>'
@@ -879,7 +909,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const name=contract?monster?.name||c.name:spirit?spirit[0]:c.name
     const title=card?.school||monster?.name
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
-    const tagline=c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
+    const tagline=(c.assistant&&G.partyAssists.profiles[c.assistant].name+' · 助战')||c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
       warning:'转 阶 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
       intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
     }[c.kind])
@@ -1184,7 +1214,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       }
     }
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,insert:on=>hud.classList.toggle('insert',on)},trip)
+    duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
   function end(switching=false){
     tutor.clear()
@@ -1267,6 +1297,18 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return
     }
     if(type==='speed'){speed=speed===1?2:speed===2?3:speed===3&&trip.style?.5:1;$('arenaTools').querySelector('button').textContent='× '+speed;return}
+    if(type==='partyAssist'&&!trip.style&&s.battle&&!duel.locked){
+      const p=G.partyAssists.active(s)
+      if(!p)return
+      const why=G.partyAssists.reason(s,p.id)
+      if(why)return notice(why)
+      toggleAuto(false)
+      if(duel.prepareAssist(p.id)!=='ready'){
+        assistChanged()
+        return notice(assistStatus(s.battle,p).note) // loading/retry never spends or queues
+      }
+      return act({type,id:p.id})
+    }
     if(type==='auto'&&!trip.style)return toggleAuto(!auto)
     if(type==='cancel'){
       // An idle touch preview only changed the peek mark and explanation, not the cards.
@@ -1356,7 +1398,23 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   $('phoneRotation').addEventListener('rotationchange',cancelDrag)
   window.addEventListener('blur',cancelDrag)
   window.addEventListener('resize',cancelDrag)
+  hud.addEventListener('change',e=>{
+    const el=e.target
+    if(!el.matches('[data-assist-owner],[data-assist-slot]')||duel.locked||!s.battle)return
+    const A=G.partyAssists,p=A.active(s)
+    if(!p)return
+    let id=p.id,ids
+    if(el.hasAttribute('data-assist-owner'))id=el.value
+    else{ids=A.build(s,p).slice();ids[+el.dataset.assistSlot]=el.value}
+    const res=trip.dispatch({type:'assistConfig',id,cards:ids})
+    if(!res.ok)notice(res.reason)
+    const refocus=el.hasAttribute('data-assist-owner')?'[data-assist-owner]':'[data-assist-slot="'+el.dataset.assistSlot+'"]'
+    partyStatus(s.battle)
+    const kit=$('duelist').querySelector('.assistKit')
+    if(kit){kit.open=true;(kit.querySelector(refocus)||kit.querySelector('summary')).focus({preventScroll:true})}
+  })
   hud.onclick=e=>{
+    if(e.target.closest('.assistKit'))return
     const card=e.target.closest('[data-i]')
     if(card){if(!e.detail)use(+card.dataset.i);return}
     if(e.target===hand||drag)return
@@ -1387,6 +1445,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     if(guided()&&e.target.closest?.('#battleLesson')&&['Enter','Space','Tab'].includes(k))return false
     // Let the roster's button activate and tab like a native control.
+    if(e.target.closest?.('.assistDock')&&['Enter','Space','Tab','ArrowDown','ArrowUp'].includes(k))return false
     if(e.target.tagName==='SELECT'||(k==='Enter'||k==='Space'||k==='Tab')&&e.target.closest?.(rosterTrigger))return false
     if(e.repeat)return true
     if(k==='Escape'){if(drag||queued||demo||selection>=0)command('cancel');else if(trip.style)command('exitPractice');else preferences()}

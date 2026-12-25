@@ -740,8 +740,13 @@ function willAnswer(b,e){
  if(e.hp<=0||b.shieldTurn!==b.turn)return false;
  return e.violet?!!e.answer&&G.chargeHeld(b):!!e.thresholdQueue?.length&&e.answered!==e.thresholdQueue[0].id;
 }
+// 给界面看的下一步：抢攻和蓄力都排在平常的招式前面。
+function nextBlow(s,e){
+ if(willAnswer(s.battle,e))return {name:'抢攻 · '+answerSkill(s,e).name,description:'本回合结束时出手，后接追击，威力共 '+Math.round(G.court.answerPower*100)+'%攻击力。'};
+ return e.violet?{name:'蓄力 · '+e.stage.name,description:e.stage.description}:null;
+}
 function answerShields(s,actors){
- const b=s.battle,selected=b.enemyIndex;
+ const b=s.battle,selected=enemy(s);
  I.saveEnemy(s);
  for(const e of actors){
   if(e.hp<=0||actorHP(s)<=0||b.counterReady)continue;
@@ -759,7 +764,7 @@ function answerShields(s,actors){
   s.metrics.turns++;
   if(b.summon&&actorHP(s)<=0)leaveSummon(s,'death');
  }
- if(b.enemies[selected]?.hp>0)G.selectEnemy(s,selected);
+ restoreTarget(s,selected);
 }
 // 抢攻和蓄力后的追击（set）不加热：散热变长会让首领多一次没有预告的行动。
 function pursue(s,e,hits,phase,set){
@@ -1015,7 +1020,7 @@ H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no
 // Guests can trigger the same phase, shield and reward checks as normal cards,
 // but the owner's hand and turn must not restart in the middle of a demonstration.
 const settleGuestCard=s=>afterAction(s);
-Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,setThreat,answerSkill,willAnswer,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
+Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,setThreat,answerSkill,willAnswer,nextBlow,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
 if(typeof module==='object'&&module.exports)require('./katana-combat.js')(G);else globalThis.installKatanaCombat(G);
 G.applyContent(G.getContent());
 if(typeof module==='object'&&module.exports)require('./room-exploration.js')(G);else if(globalThis.installRoomExploration)globalThis.installRoomExploration(G);

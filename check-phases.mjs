@@ -205,12 +205,14 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
       assert(e.shattered&&b.turn===turn)
       // 破盾后已跨过下一线：先还手一次，再开下一面少四分之一的盾。每条线只还手一次。
       s.hp=s.maxhp;s.dodge=s.block=0;b.heat=20;b.states=[]
-      const mark=b.events.length,forecast=pendingCharge(s)
+      const mark=b.events.length,forecast=pendingCharge(s),told=G.nextBlow(s,e)
       assert.equal(pendingAnswer(b),line!==.1);assert.equal(forecast>0,line!==.1)
       assert(G.endTurn(s).ok)
       if(line!==.1){
         const es=b.events.slice(mark),opened=es.findIndex(v=>v.type==='boss-phase')
         assert.equal(s.maxhp-s.hp,forecast);assert.equal(es.filter(v=>v.answer&&v.type==='enemy-windup').length,1)
+        assert.equal(told.name,'抢攻 · '+es.find(v=>v.type==='enemy-windup').name,'the shown next move is the strike')
+        assert.equal(G.nextBlow(s,e).name,'蓄力 · '+es[opened].name)
         assert(es.findIndex(v=>v.answer)<opened&&!es[opened].answer&&!pendingAnswer(b)&&pendingCharge(s)>0)
       }
       assert(!e.shattered)

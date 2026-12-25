@@ -235,7 +235,7 @@ export function createSatchel(trip,refresh,train){
     const btn=Object.entries(labels).map(([k,v])=>action('page '+k,k==='details'?v:v+' '+(b[k]?.length||0),k===page?'picked':'')).join('')
     if(page==='details'){
       const form=G.forms.byBoss[b.morph?.owner]
-      const foe=b.enemies[b.enemyIndex],intent=G.intent(s),m=G.imbalanceLimit(s,foe)
+      const foe=b.enemies[b.enemyIndex],intent=G.nextBlow(s,foe)||G.intent(s),m=G.imbalanceLimit(s,foe)
       const tasks=goals(b)
       const follow=G.court.pursuit(foe,b.turn),rate=coolingRate(s)
       const phase=foe.reflectionOf?'normal':G.bossArtPhase(s,foe,intent),limit=!foe.reflectionOf&&G.court.limit(b,foe),boss=!foe.reflectionOf&&b.monsterData[foe.monsterId]?.demoStats

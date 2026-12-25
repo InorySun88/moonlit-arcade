@@ -1016,7 +1016,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       s.roomExploration.fieldPostPhase='volley';save();return true
     }
     if(scene==='after'&&here==='after'){
-      delete s.roomExploration.fieldPostPhase;save();return true
+      // The wall is already open at impact. Only the saved aftermath can start this
+      // encounter; an old cleared wall must never ambush a returning player.
+      const groups=[['mob_0_0','mob_0_1'],['mob_0_2','mob_0_0','mob_0_1'],
+        ['mob_0_0','mob_0_1','mob_0_2','mob_0_0']].map(ids=>ids.map(id=>({id,kind:'normal'})))
+      const opened=G.startBattle(s,{zone:s.zone,node:s.node,fieldCell:location.cell,
+        type:'战斗',roaming:true,fieldPostAmbush:true,monsters:groups[0],waves:groups.slice(1)})
+      if(!opened.ok)return false // leave the saved handoff available to retry
+      delete s.roomExploration.fieldPostPhase;armed=null;receipt=null;save();return true
     }
     const latch=scene==='gate'&&here==='gate',impact=scene==='breach'&&(here==='volley'||here==='breach')
     if(!latch&&!impact)return false

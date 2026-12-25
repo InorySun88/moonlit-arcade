@@ -72,7 +72,8 @@ function patrolId(zone,node,cell,extra=0){
 }
 function encounter(s,c){
   const zone=c.zone??s.zone,level=areaLevel(s,zone)
-  if(c.type==='主Boss'||c.type==='隐藏Boss')return {...c,areaLevel:level}
+  // The breach uses the original outer-wall common enemies, not patrol bosses.
+  if(c.type==='主Boss'||c.type==='隐藏Boss'||zone===0&&c.fieldPostAmbush)return {...c,areaLevel:level}
   const node=c.node??s.node,index=Math.max(0,c.encounterIndex??node)
   const elite=c.type==='精英',key=zone+':'+node,waves=c.waves??book.encounters?.[key]?.waves??[]
   const cell=c.fieldCell??s.roomExploration?.rooms[key]?.position??1

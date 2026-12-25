@@ -12,6 +12,11 @@ export function illustration(id,phase='normal'){
   return './art/'+encodeURIComponent(base+suffix)+'.webp'
 }
 export const description=c=>c.desc||c.description||''
+// 太刀和大剑的①②是整个流派共用的规则，③才是这张牌的效果。返回 [本招效果, 共用规则]
+export function clauses(c){
+  const text=description(c),at=text.indexOf('\n③ ')
+  return at<0?[text,'']:[text.slice(at+3),text.slice(0,at)]
+}
 export function face(c,form=1){
   if(c.mantle)return illustration(c.mantle)
   if(c.aspect)return face(catalog.cards[c.image])

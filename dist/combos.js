@@ -406,9 +406,12 @@ function calculate(s,d,i,pick,blade){
   if(burst)p.finalPower=m.finalCut*rate
   if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*rate
   const target=m.scatter?'随机':p.targetMode!=='all'?'单体':m.school==='lotus'&&b.enemies.length>1?'全体 · 当前目标':'全体'
-  const defense=weakness(foe),sure=!!(bond?.crit||x?.crit||boosted&&m.crit||art?.prey&&art.prey===foe.instanceId)
+  const defense=weakness(foe),sure=!!(bond?.crit||x?.crit||boosted&&m.crit)
+  // Only a single-target move inherits its selected prey's guarantee. A sweep resolves it per enemy.
+  const broad=p.targetMode==='all'||m.scatter
+  const preyCrit=art?.prey&&(broad?b.enemies.some(e=>e.hp>0&&e.instanceId===art.prey):foe.instanceId===art.prey)
   const preview=Math.round((power+(p.ignition||0))*defense)
-  let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(sure?' · 必暴击':'')
+  let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(sure?' · 必暴击':preyCrit?broad?' · 仅追踪目标必暴':' · 必暴击':'')
   if(m.ramp){
     p.ramp=m.ramp*rate
     text='单体'+hits+'击 · 连中 '+Array.from({length:hits},(_,i)=>Math.round((power+p.ramp*i)*defense)+'%').join(' → ')

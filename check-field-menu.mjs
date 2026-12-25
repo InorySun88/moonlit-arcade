@@ -27,7 +27,7 @@ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0
 let browser
 try{
   browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader']})
-  for(const [width,height,mobile] of [[320,568,true],[375,812,true],[1280,800,false]])for(const lang of ['en','zh-CN']){
+  for(const [width,height,mobile] of [[320,568,true],[375,812,true],[667,375,true],[844,390,true],[1280,800,false]])for(const lang of ['en','zh-CN']){
     const ctx=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1})
     const page=await ctx.newPage()
     const url='http://127.0.0.1:'+server.address().port
@@ -71,8 +71,10 @@ try{
       assert(positions.deckHit&&positions.mapHit,label+' controls do not own their hit targets')
       assert(positions.goldVisible&&/^\d+ G$/.test(positions.goldText),label+' gold not visible')
       const [e,d,g]=positions.rows
-      if(mobile)assert(Math.abs(e.y-d.y)<2&&g.y>e.y&&positions.guideBelow,label+' portrait rows/guide')
-      else assert([d,g].every(p=>Math.abs(p.y-e.y)<2),label+' desktop menu is no longer inline')
+      if(height>width)assert(Math.abs(e.y-d.y)<2&&g.y>e.y&&positions.guideBelow,label+' portrait rows/guide')
+      else assert([d,g].every(p=>Math.abs(p.y-e.y)<2),label+' landscape menu is no longer inline')
+      const [riskBox,menuBox]=await Promise.all([risk,page.locator('#journey .fieldMenu')].map(l=>l.boundingBox()))
+      assert(riskBox.y+riskBox.height<=menuBox.y,label+' roaming risk sits under the menu buttons')
       await tap(positions.deckCenter.x,positions.deckCenter.y)
       await page.waitForFunction(()=>document.querySelector('#satchel').open,null,{timeout:5000})
       assert(!await page.locator('#chart').evaluate(el=>el.open))
@@ -81,6 +83,15 @@ try{
       await tap(positions.mapCenter.x,positions.mapCenter.y)
       await page.waitForFunction(()=>document.querySelector('#chart').open,null,{timeout:5000})
       assert(!await page.locator('#satchel').evaluate(el=>el.open))
+      if(width>height){
+        // The drawing itself must be on screen when the map opens, with the player's room in it.
+        const seen=await page.evaluate(()=>{
+          const chart=document.querySelector('#chart').getBoundingClientRect(),map=document.querySelector('#chart .map-scroll').getBoundingClientRect()
+          const r=document.querySelector('#rooms .here').getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2
+          return {share:(Math.min(map.bottom,chart.bottom)-map.top)/chart.height,here:!!document.elementFromPoint(x,y)?.closest('#rooms .here')}
+        })
+        assert(seen.share>.4&&seen.here,label+' map opens below the fold: '+JSON.stringify(seen))
+      }
       console.log(label,positions.goldText,'Deck → satchel; minimap → chart; overlap 0 px²')
     }finally{await ctx.close()}
   }

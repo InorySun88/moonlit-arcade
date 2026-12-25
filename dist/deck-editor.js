@@ -18,7 +18,7 @@ const vents=c=>usesHeat(c.move)||c.move?.school==='lotus'&&!c.move.book
 // Only the explicit save action writes a loadout. History belongs to this weapon.
 export function deckDraft(s,family){
   const history=[s.loadouts[family].slice()]
-  let cursor=0
+  let cursor=0,base=history[0],kept
   function addReason(id){
     const c=cards[id],list=history[cursor]
     if(!A.fits(id,family))return c?.mantle?families[c.family]+'限定':'不可编入'
@@ -39,6 +39,26 @@ export function deckDraft(s,family){
     get list(){return history[cursor]},
     get dirty(){return !same(history[cursor],s.loadouts[family])},
     get error(){return A.legal(s,history[cursor],family)},
+    // [added, removed] against the saved deck. The same cards in another order play the same.
+    get changes(){
+      const left=s.loadouts[family].slice()
+      const added=history[cursor].filter(id=>{
+        const i=left.indexOf(id)
+        if(i>=0)left.splice(i,1)
+        return i<0
+      })
+      return [added.length,left.length]
+    },
+    get unsettled(){return kept!==history[cursor]&&this.changes.some(Boolean)},
+    keep(){kept=history[cursor]},
+    // A challenge defeat or a new game puts another saved deck underneath. An untouched or
+    // now illegal draft moves on to it, and undo still returns the old list.
+    follow(){
+      const now=s.loadouts[family]
+      if(same(now,base))return
+      if(same(history[cursor],base)||A.legal(s,history[cursor],family))replace(now)
+      base=now.slice()
+    },
     get canUndo(){return cursor>0},
     get canRedo(){return cursor<history.length-1},
     addReason,replace,
@@ -191,15 +211,20 @@ const markup='<div class="deckBar deckHeading"><select id="weaponSlot" aria-labe
 
 export function createDeckEditor(trip,refresh,train,rules){
   const s=trip.state, drafts=new Map()
-  let family,previousWeapon
-  return function mount(root){
+  let family,previousWeapon,settle
+  function unsettled(){
+    for(const d of drafts.values())d.follow()
+    for(const [key,d] of drafts)if(d.unsettled)return key
+  }
+  function mount(root){
+    unsettled()
     root.addEventListener('error',retryCardArt,true)
     root.innerHTML=markup
     const q=sel=>root.querySelector(sel),button=type=>q('[data-do="'+type+'"]')
     const popup=q('#deckPopup'),inspect=q('#deckInspect'),main=q('#deckList'),library=q('#cardLibrary')
     const search=q('#deckSearch'),filter=q('#deckFilter'),order=q('#deckOrder'),slot=q('#weaponSlot'),preset=q('#deckPreset')
     const status=q('#deckStatus'),chips=q('#deckChips')
-    let draft,selected,drag,trial,group,shown=[]
+    let draft,selected,drag,trial,group,shown=[],leave
     const compact=()=>matchMedia('(max-width:1130px), (max-height:550px) and (orientation:landscape)').matches
     const showStatus=(text,warn=false)=>{
       status.textContent=text
@@ -292,6 +317,10 @@ export function createDeckEditor(trip,refresh,train,rules){
       }
       if(deferScroll)library.scrollTop=0
     }
+    function problem(){
+      const n=draft.list.length
+      return n<20?'还需加入 '+(20-n)+' 张才能保存':draft.error
+    }
     function paint(message='',edit,index){
       const list=draft.list,error=draft.error,n=list.length,equipped=A.equipped(s)
       const offered=s.campaignMode===A.chapter.mode?keys.filter(k=>s.loadouts[k]?.length):keys
@@ -333,8 +362,8 @@ export function createDeckEditor(trip,refresh,train,rules){
       }
       browse()
       preview(selected,true)
-      const hint=n<20?'还需加入 '+(20-n)+' 张才能保存':error||
-        (!stats.起手?'缺少起手牌':!stats.换武?'没有换武牌':n===30?'已满 30 张，移出后可加入新牌':'')
+      const hint=problem()||
+        (!stats.起手?'缺少起手牌':!stats.换武&&!G.chapterOne.active(s)?'没有换武牌':n===30?'已满 30 张，移出后可加入新牌':'')
       showStatus(error?hint:message||hint,error)
       if(!status.textContent)status.innerHTML='20–30 张 · 点卡查看 · ＋ / − 编辑<span>，也可双击或拖动</span>'
       trial=null
@@ -342,8 +371,22 @@ export function createDeckEditor(trip,refresh,train,rules){
 
     function dialog(kind,title,body){
       popup.dataset.kind=kind
-      popup.innerHTML='<div class="deckHeading"><h3 id="popupHeading">'+html(title)+'</h3>'+action('dismiss','关闭 ×')+'</div>'+body
+      popup.innerHTML='<div class="deckHeading"><h3 id="popupHeading">'+html(title)+'</h3>'+(kind==='leave'?'':action('dismiss','关闭 ×'))+'</div>'+body
       if(!popup.open)popup.showModal()
+    }
+    // Fights use the saved deck, so a changed one is decided on before the menu closes.
+    settle=done=>{
+      const key=unsettled()
+      if(!key)return done()
+      if(key!==family)load(key)
+      leave=done
+      const why=problem(),[added,removed]=draft.changes
+      const edits=[added&&'加入 '+added+' 张',removed&&'移出 '+removed+' 张'].filter(Boolean).join('，')
+      dialog('leave',families[key]+'牌组'+(why?'还不能保存':'还没保存'),
+        '<p>'+html(edits+'。'+(why?why.replace(/。$/,'')+'。':'不保存的话，')+'战斗仍用原来的牌组。')+'</p><div class="deckFooter">'+action('settle drop','放弃修改')+
+        (why?action('settle keep','留作草稿')+action('dismiss','继续编辑','accent'):
+          action('dismiss','继续编辑')+action('settle save','保存并关闭','accent'))+'</div>')
+      popup.querySelector('.accent').focus({preventScroll:true})
     }
     function testHand(){
       if(draft.error)return
@@ -392,6 +435,7 @@ export function createDeckEditor(trip,refresh,train,rules){
       const save=type==='apply'
       const r=trip.dispatch(save?{type:'weaponDeck',family,cards:draft.list}:{type:'armWeapon',family})
       if(!r.ok){showStatus(r.reason,true);return}
+      draft.follow()
       previousWeapon=A.equipped(s)
       refresh()
       paint(save?'已保存'+families[family]+'牌组':'已将'+families[family]+'设为起手武器')
@@ -411,7 +455,12 @@ export function createDeckEditor(trip,refresh,train,rules){
       browse(true)
     }
     root.onkeydown=e=>{
-      if(e.isComposing||popup.open)return
+      if(e.isComposing)return
+      if(popup.open){
+        // Chrome may close both dialogs on one Escape when no tap came in between.
+        if(e.key==='Escape'){e.preventDefault();popup.close()}
+        return
+      }
       if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){
         e.preventDefault()
         if(!button('apply').disabled)commit('apply')
@@ -430,6 +479,7 @@ export function createDeckEditor(trip,refresh,train,rules){
     root.onclick=e=>{
       e.stopPropagation()
       if(e.target===popup){
+        if(popup.dataset.kind==='leave')return // the second tap of a double tap on 关闭
         const r=popup.getBoundingClientRect()
         if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)popup.close()
         return
@@ -438,6 +488,14 @@ export function createDeckEditor(trip,refresh,train,rules){
       if(!btn||btn.disabled)return
       const [type,id]=btn.dataset.do.split(' '),t=btn.closest('.deckTile')
       if(type==='dismiss')return popup.close()
+      if(type==='settle'){
+        if(id==='save')commit('apply')
+        else if(id==='drop')change('reset')
+        else draft.keep()
+        popup.close()
+        if(id!=='save'||!draft.dirty)settle(leave)
+        return
+      }
       if(type==='unpin')return inspect.classList.remove('pinned')
       if(type==='rules')return dialog('rules','组牌与战斗规则','<div class="scroll locker">'+rules()+'</div>')
       if(type==='filter'||type==='unfilter'){
@@ -498,4 +556,5 @@ export function createDeckEditor(trip,refresh,train,rules){
     previousWeapon=equipped
     load(family)
   }
+  return Object.assign(mount,{unsettled,settle:done=>settle(done)})
 }

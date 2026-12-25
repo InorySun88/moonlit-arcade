@@ -306,8 +306,8 @@ select{appearance:none;padding:.4rem 2.1rem .4rem .68rem;background:#121823 url(
 #towerFloors{display:grid;gap:.53em;max-height:64svh;overflow:auto}
 #towerFloors:has(:nth-child(7)){grid-template-columns:repeat(2,minmax(0,1fr))}
 #liftMenu:has(#towerFloors :nth-child(7)){width:min(36rem,94vw)}
-@media(max-width:560px){#towerFloors:has(:nth-child(7)) button{font-size:.87rem;padding:.76em .45em}}
-#towerFloors button{padding:.83em 1em;text-align:left}
+@media(max-width:560px){#towerFloors:has(:nth-child(7)){--lift-text:.87rem;--lift-pad:.76em .45em}}
+#towerFloors button{font-size:var(--lift-text,inherit);padding:var(--lift-pad,.83em 1em);text-align:left}
 #towerFloors button:disabled{background:#362c23;color:#f4cf8f;opacity:.79}
 body.riding :is(#top,#quick,#touch,#journey,footer,#toast){display:none!important}
 body{--radar:clamp(90px,min(32vw,27dvh),200px);--radar-top:calc(max(env(safe-area-inset-top),clamp(24px,4.3vh,58px)) + 3.9rem)}
@@ -379,21 +379,23 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #rooms.cellar svg{display:block;width:100%;height:auto;stroke:none}
 #rooms.cellar svg,#chart:has(.cellar) #survey svg{stroke-linecap:butt}
 #rooms.cellar button{position:absolute;translate:-50% -50%;border-radius:2px;height:32px;width:32px;font:600 12px var(--body);padding:0}
-#chart:has(.cellar,.procession) :is(#landmarks,#floors){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:.25rem}
-#chart:has(.cellar,.procession) :is(#landmarks,#floors) button{flex:none;white-space:nowrap}
+/* What follows a :has() needs an id or a class. The body has :has() rules of its own, so a bare
+   "*" or tag there made the browser restyle every such element on the page after any change. */
+#chart:has(.cellar,.procession) :is(#landmarks,#floors){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:.25rem;white-space:nowrap;--shrink:0}
+:is(#landmarks,#floors) button{flex-shrink:var(--shrink,1)}
 #chart:has(.cellar) .map-scroll{max-height:40dvh}
 #chart:has(.cellar) #survey svg{width:min(100%,56dvh)}
 @media(max-height:525px) and (orientation:landscape){
   #chart[open]:has(#survey:not([hidden]) svg.chapel){width:min(96%,22rem + 86dvh);height:94dvh;display:flex;flex-direction:column;justify-content:safe center;padding:1rem min(54vw,3.8rem + 72dvh) 1rem min(4vw,2rem)}
   #chart:has(svg.chapel) #survey{text-align:left}
-  #chart:has(svg.chapel) #survey button{display:block;margin:.8rem 0}
+  #chart #survey button:has(~svg.chapel){display:block;margin:.8rem 0}
   #chart:has(.cellar) #survey svg.chapel{position:absolute;right:3.4rem;top:50%;translate:0 -50%;width:min(55% - 3.4rem,72dvh);max-height:88dvh;margin:0}
 }
 /* Landscape: districts down the left, so the map fills the rest instead of starting below the fold. */
 @media(orientation:landscape){
   #chart[open]:has(#survey[hidden]){display:grid;height:94dvh;padding:clamp(.6rem,2.8dvh,2rem) clamp(.8rem,1.8vw,2rem);gap:clamp(5px,1.1dvh,12px) clamp(.6rem,1.2vw,1.2rem);
     grid-template:"visited mode picker" "title places places" "tabs floors floors" "tabs map map" minmax(8rem,1fr) "tabs note routes"/clamp(10rem,20vw,15rem) minmax(0,5fr) minmax(0,4fr)}
-  #chart:has(#survey[hidden])>*{min-width:0;margin:0}
+  #chart:has(#survey[hidden])>:where(form,#visited,#mapMode,#chartTitle,#survey,#regions,#landmarks,#roomPicker,#floors,.map-scroll,#mapNote,#routes){min-width:0;margin:0}
   #visited{grid-area:visited;align-self:center;font-size:clamp(.7rem,1.1vw,.83rem);letter-spacing:.06em}
   #mapMode{grid-area:mode;align-self:center}
   #chartTitle{grid-area:title;padding:0;align-self:center;font-size:clamp(1.15rem,4.4dvh,2rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

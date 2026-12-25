@@ -345,7 +345,7 @@ async function checkJuzoArrival(){
   let left=20,steps=0,stand
   const at=(away,shot)=>{
     const before=steps
-    actor.update(true,{x:x+away,y:0,z},.016,shot,false,false,true,root=>{assert(root===stand&&!root.visible);steps++;return left>0&&left-->0})
+    actor.update(true,{x:x+away,y:0,z},.016,shot,false,false,true,root=>{assert(root===stand&&!root.visible);steps++;if(left!==left)throw Error('step');return left>0&&left-->0})
     return [steps-before,stand?.visible]
   }
   globalThis.fetch=async()=>new Response(packed)
@@ -355,6 +355,11 @@ async function checkJuzoArrival(){
   // A new quality needs new programs. That may delay him in the distance, never at close range.
   left=1e3;assert.deepEqual(at(60),[0,false]);assert.deepEqual(at(9),[0,true])
   assert.deepEqual(at(60),[0,false]);assert.deepEqual(at(30),[3,false])
+  // Optional work: he still turns up if a link never finishes or a step fails.
+  left=Infinity;let frames=1;while(!at(30)[1])assert(++frames<=601);assert.equal(frames,600)
+  at(60);left=NaN;const warn=console.warn;let warned=0;console.warn=()=>warned++
+  try{assert(at(30)[1]);at(30)}finally{console.warn=warn}
+  assert.equal(warned,1)
 }
 await checkJuzoArrival()
 function checkRoute(mode){

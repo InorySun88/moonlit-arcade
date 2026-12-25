@@ -7,14 +7,14 @@ import {breachBlast,blastLight} from './breach-blast.js'
 // the off-camera volley or block the player while its group is empty.
 export function juzo(layer,wall){
   const post=wall.trigger
-  let mixer,clips,active,head,lookTime=0,nod=0,blast,shown=false,met=false
+  let mixer,clips,active,head,lookTime=0,nod=0,blast,shown=false,met=false,waited=0
   const {stand,prepare,blocks}=resident(layer,'juzo',(model,rig)=>{
     if(!model.getObjectByProperty('isMesh',true)||
       ['Carry','Volley','Unarmed'].some((name,i)=>model.animations[i]?.name!==name))throw Error('重藏模型或动作缺失')
     clips=model.animations.map(clip=>rig.clipAction(clip))
     clips[1].setLoop(T.LoopOnce,1).clampWhenFinished=true
     mixer=rig;head=model.getObjectByName('head')
-  },()=>{mixer=clips=active=head=null;lookTime=nod=0;shown=met=false})
+  },()=>{mixer=clips=active=head=null;lookTime=nod=0;shown=met=false;waited=0})
   stand.position.set(post.x-1.28,0,post.z-.74)
   function clearBlast(){blast?.dispose();blast=null}
   function update(here,player,dt,shot,party=false,scan=false,motion=true,rehearse=()=>false){
@@ -24,12 +24,14 @@ export function juzo(layer,wall){
     if(!near||!mixer||!stand.children.length)shown=false
     // Link, upload and draw him a little per frame before he is first seen, faster if the player is
     // close already. Once met he never waits at close range, whatever the quality was changed to.
+    // This is optional: neither a failure nor a link that never finishes may keep him away.
     else if(!shown){
       const close=away<16
-      let waiting=!(met&&close)
-      for(let i=close?8:3;waiting&&i--;)waiting=rehearse(stand)
+      let waiting=!(met&&close)&&waited++<600
+      try{for(let i=close?8:3;waiting&&i--;)waiting=rehearse(stand)}
+      catch(error){waiting=false;console.warn('重藏模型未能提前准备',error)}
       shown=!waiting
-      met||=shown
+      if(shown){met=true;waited=0}
     }
     stand.visible=shown&&!shot?.offscreen
     if(!stand.visible)return

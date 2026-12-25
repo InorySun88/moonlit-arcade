@@ -758,9 +758,12 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   // one mesh of it into the colour target, which the next real frame clears; the canvas and the live
   // shadow map stay as they are. Returns false while there is nothing to do.
   const stage=new T.PerspectiveCamera(),stageLayer=6,anywhere=new T.Sphere()
-  let rehearsed=new WeakMap()
+  let rehearsed=new WeakMap(),registry
   stage.layers.set(stageLayer)
   function rehearse(root){
+    // A lost context takes all of this along. Wait, then start over in the restored one.
+    if(renderer.getContext().isContextLost())return true
+    if(registry!==renderer.properties){registry=renderer.properties;rehearsed=new WeakMap()}
     const shown=root.visible,meshes=[],lit=[]
     root.visible=true
     root.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
@@ -784,11 +787,12 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
       if(sphere!==undefined)mesh.boundingSphere=anywhere
       root.visible=true
       renderer.shadowMap.needsUpdate=quality>0
-      renderer.render(scene,stage)
-      root.visible=shown
-      if(sphere!==undefined)mesh.boundingSphere=sphere
-      for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
-      for(const o of [mesh,...lit])o.layers.disable(stageLayer)
+      try{renderer.render(scene,stage)}finally{
+        root.visible=shown
+        if(sphere!==undefined)mesh.boundingSphere=sphere
+        for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
+        for(const o of [mesh,...lit])o.layers.disable(stageLayer)
+      }
     }
     renderer.setRenderTarget(null)
     return true

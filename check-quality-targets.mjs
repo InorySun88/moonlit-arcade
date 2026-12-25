@@ -75,8 +75,9 @@ try{
     const dress=mesh(new T.SkinnedMesh(new T.BufferGeometry()),new T.MeshStandardMaterial({map}))
     const boots=mesh(new T.Mesh(),new T.MeshStandardMaterial()),spareBody=mesh(new T.Mesh(),new T.MeshStandardMaterial())
     spareBody.visible=guide.visible=false;sun.castShadow=true;sun.shadow.map=live;scene.add(sun,guide)
-    let target=null
+    let target=null,lost=false,broken=false
     const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>true},shadowMap:{},
+      getContext:()=>({isContextLost:()=>lost}),
       setPixelRatio(){},setSize(){},getDrawingBufferSize:v=>v.set(320,180),setRenderTarget(t){target=t},
       properties:{get:m=>({currentProgram:{isReady:()=>ready.has(m)}})},
       compile(o){assert(target);compiled.push(o)},initTexture(t){uploads.push(t)},
@@ -84,7 +85,8 @@ try{
         assert(target,'a rehearsal reached the canvas')
         assert.notEqual(sun.shadow.map,live)
         const seen=[];s.traverseVisible(o=>{if(o.isMesh&&o.layers.test(c.layers))seen.push(o)})
-        assert(sun.layers.test(c.layers));draws.push([...seen,this.shadowMap.needsUpdate])
+        assert(sun.layers.test(c.layers));if(broken)throw Error('broken draw')
+        draws.push([...seen,this.shadowMap.needsUpdate])
       }}
     const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
     const untouched=()=>{
@@ -96,6 +98,11 @@ try{
     ready.add(dress.material);ready.add(boots.material);run(2)
     assert.deepEqual(draws,[[dress,true],[boots,true]]);assert.equal(pipe.rehearse(guide),false)
     pipe.resize(0);run(5);assert.deepEqual(draws.slice(2),[[dress,false],[boots,false]]);assert.equal(pipe.rehearse(guide),false)
+    // Nothing is asked of a lost context, and the restored one starts from nothing.
+    lost=true;compiled.length=draws.length=0;renderer.properties={get:renderer.properties.get};run(3)
+    assert(!compiled.length&&!draws.length&&pipe.rehearse(guide))
+    lost=false;run(4);assert.deepEqual(compiled,[dress,boots]);assert.equal(draws.length,1)
+    broken=true;assert.throws(()=>pipe.rehearse(guide),/broken draw/);renderer.setRenderTarget(null);untouched()
   }
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)

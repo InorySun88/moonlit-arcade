@@ -297,10 +297,13 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false){
     return id===ward.trigger.id?txt(depthLockEn,depthLock):
       txt('You can leave through the seal.','可穿过这一侧的封印，返回'+ward.trigger.zone.name+'。')
   }
-  if(id===635)return w.breach.open?txt('North up the Retiring Stair to the Royal Works.','北穿退旗窄梯，通往王家工坊'):
-    !w.winch.open||gateTalk?txt('North up the Retiring Stair to the Field Post.','北穿退旗窄梯，前往旧军邮站'):txt('East through the Chapel of the Absent.','向东穿过缺席者小堂')
-  if(id===634||id===636){
+  if(id===634||id===635||id===636){
     const post=w.breach.open?!(w.outer.open&&w.tree.open):!w.winch.open||gateTalk
+    if(id===635){
+      if(!post)return txt('East through the Chapel of the Absent.','向东穿过缺席者小堂')
+      return w.breach.open?txt('North up the Retiring Stair to the Royal Works.','北穿退旗窄梯，通往王家工坊'):
+        txt('North up the Retiring Stair to the Field Post.','北穿退旗窄梯，前往旧军邮站')
+    }
     return id===634?post?txt('West to the Hall of Shorn Crests.','向西去剪徽厅'):txt('East to the Barracks Lodge.','向东回军营门房'):
       post?txt('Up the stair, then west to the Field Post.','登上窄梯，向西去旧军邮站'):txt('South down the stair to the Hall of Shorn Crests.','向南下窄梯，回剪徽厅')
   }

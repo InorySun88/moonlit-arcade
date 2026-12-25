@@ -29,10 +29,34 @@ function follow(from,to,talked){
     }
   }
 }
+// Read successive signs as a player would. Match a named neighbouring room AND
+// the compass bearing of its actual open doorway; stop only after leaving these three halls.
+function campRoute(from,goal,talked){
+  const way=wallDirections(map,goal),start=zone(from).cells[0],expected=[from]
+  const inHall=id=>id===634||id===635||id===636
+  for(let at=start;inHall(at.id);){
+    at=way.get(at)?.to;assert(at,'camp has no open route to '+goal.id)
+    if(expected.at(-1)!==at.id)expected.push(at.id)
+  }
+  for(const [i,txt] of [zh,en].entries()){
+    const route=[from]
+    while(inHall(route.at(-1))){
+      const id=route.at(-1),line=wallGuide(w,id,true,talked,txt,true)
+      const exits=map.arches.filter(e=>!e.gate||e.gate.open).map(e=>
+        e.cell.id===id?[e.cell,e.other]:[e.other,e.cell]).filter(([a,b])=>
+        a.id===id&&line.includes(i?b.zone.en:b.zone.name)&&compass[heading(a,b)][i].test(line))
+      assert.equal(exits.length,1,'no unique signed exit from '+id+': '+line)
+      const next=exits[0][1].id
+      assert(!route.includes(next),'sign loop: '+[...route,next].join(' → '))
+      route.push(next)
+    }
+    assert.deepEqual(route,expected,'camp route to '+goal.id)
+  }
+}
 follow(zone(0).cells[0],w.breach.trigger,false)
-follow(w.breach.trigger,w.winch.trigger,false)
-w.winch.open=true;follow(w.winch.trigger,w.outer.back,false)
-follow(w.outer.back,w.breach.trigger,true)
+follow(w.breach.trigger,w.winch.trigger,false);campRoute(634,w.breach.trigger,false)
+w.winch.open=true;follow(w.winch.trigger,w.outer.back,false);campRoute(636,w.outer.back,false)
+follow(w.outer.back,w.breach.trigger,true);campRoute(634,w.breach.trigger,true)
 w.breach.open=true;follow(w.breach.trigger,w.jump.from,true)
 const roof=()=>follow(w.jump.to,w.clock.trigger,true)
 roof()
@@ -40,6 +64,15 @@ roof()
 w.royal.open=w.outer.open=true;follow(w.breach.trigger,w.jump.from,true)
 w.clock.open=w.tree.open=true;follow(w.breach.trigger,zone(43).cells[0],true);follow(w.clock.trigger,zone(43).cells[0],true)
 for(const id of [763,86,795,88,843])assert(!wallGuide(w,id,true,true,zh,true),'no climb once the rift is bridged')
+// The same rooms point toward the post until the route via the outer gate
+// AND the fallen tree is usable. Opening the Royal Works door is optional.
+for(const royal of [false,true])for(const fallen of [false,true])for(const outer of [false,true]){
+  if(outer&&!royal&&!fallen)continue // no way to reach the latch from the camp side
+  w.royal.open=royal;w.tree.open=fallen;w.outer.open=outer
+  const throne=zone(43).cells[0]
+  for(const from of [634,636])campRoute(from,throne,true)
+}
+assert(walked.size>=59,'first-visit route should cover all 59 signed rooms')
 for(const g of w.devices)g.open=false
 
 // Scarlet Moon falls: the real field panel and the real one-second ticker.

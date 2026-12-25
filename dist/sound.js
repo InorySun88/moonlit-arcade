@@ -1,6 +1,6 @@
 // A low fifth, filtered air, a distant bell and boot heels on stone. No network audio.
 export function ambience(music){
-  let ctx,master,air,wind,stream,on=false,index=0,flow=0
+  let ctx,master,bed,air,wind,stream,on=false,index=0,flow=0,rest,asleep=false
   function chime(hz,duration,volume,delay=0,output=master){
     const tone=ctx.createOscillator(), gain=ctx.createGain(),t=ctx.currentTime+delay
     tone.frequency.value=hz
@@ -10,15 +10,16 @@ export function ambience(music){
     tone.connect(gain).connect(output)
     tone.start(t);tone.stop(t+duration)
   }
+  const bedLevel=()=>music.paused||music.muted||!music.volume||music.error?1:0
   const minAttack=d=>d<1?.002:.21
   function start(){
     ctx=new AudioContext()
     master=ctx.createGain();master.gain.value=0
     master.connect(ctx.destination)
     // Fade the castle drone and bells under the score, leaving actions and steps audible.
-    const bed=ctx.createGain()
+    bed=ctx.createGain()
     bed.connect(master)
-    const mix=()=>bed.gain.setTargetAtTime(music.paused||music.muted||!music.volume||music.error?1:0,ctx.currentTime,.16)
+    const mix=()=>bed.gain.setTargetAtTime(bedLevel(),ctx.currentTime,.16)
     music.addEventListener('playing',mix)
     music.addEventListener('pause',mix)
     music.addEventListener('volumechange',mix)
@@ -44,9 +45,18 @@ export function ambience(music){
   return {
     async toggle(){
       if(!ctx)start()
+      clearTimeout(rest)
+      if(asleep){
+        // Fades wait while the context sleeps. Finish any that music asked for meanwhile.
+        asleep=false
+        bed.gain.cancelScheduledValues(0)
+        bed.gain.value=bedLevel()
+      }
       await ctx.resume()
       on=!on;master.gain.setTargetAtTime(on?.68:0,ctx.currentTime,.16)
       if(on)chime(440,5,.043)
+      // Silence still keeps the audio thread busy. Let the longest bell (8 s) end, then sleep.
+      else rest=setTimeout(()=>{if(!on){asleep=true;ctx.suspend()}},9000)
       return on
     },
     water(level){

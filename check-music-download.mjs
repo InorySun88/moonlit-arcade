@@ -2,6 +2,7 @@
 // Optional native Web Audio + MP3 check: node check-music-download.mjs --browser
 import assert from 'node:assert/strict'
 import {bindMusicBox} from './dist/music-box.js'
+import {ambience} from './dist/sound.js'
 
 async function transport(fixedVolume){
   const nodes=new Map()
@@ -129,7 +130,50 @@ async function transport(fixedVolume){
   assert.equal(jobs.length,13)
   URL.revokeObjectURL(audio.src)
 }
+// With sound off the audio thread sleeps, but only after the last bell has ended.
+async function silence(){
+  const real=[globalThis.setTimeout,globalThis.clearTimeout,globalThis.setInterval],timers=new Map(),gains=[]
+  let id=0,graph
+  const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(v){this.target=v},cancelScheduledValues(){this.target=null}})
+  const node=()=>({gain:param(),frequency:param(),Q:param(),connect:to=>to,start(){},stop(){}})
+  globalThis.AudioContext=class {
+    constructor(){graph=this;this.state='running';this.currentTime=0;this.sampleRate=100}
+    createGain(){const n=node();gains.push(n);return n}
+    createOscillator(){return node()}
+    createBiquadFilter(){return node()}
+    createBufferSource(){return node()}
+    createBuffer(c,n){return {getChannelData:()=>new Float32Array(n)}}
+    async resume(){this.state='running'}
+    async suspend(){this.state='suspended'}
+  }
+  globalThis.setTimeout=(run,ms)=>{timers.set(++id,{run,ms});return id}
+  globalThis.clearTimeout=n=>timers.delete(n)
+  globalThis.setInterval=()=>{}
+  const elapse=()=>{for(const [n,t] of [...timers]){timers.delete(n);t.run()}}
+  try{
+    const music=Object.assign(new EventTarget(),{paused:true,muted:false,volume:.5,error:null}),sound=ambience(music)
+    assert.equal(await sound.toggle(),true)
+    assert.equal(timers.size,0,'audible sound never sleeps')
+    const [master,bed]=gains
+    assert.equal(await sound.toggle(),false)
+    assert.equal(graph.state,'running','the last bell keeps its full length')
+    assert.ok([...timers.values()].every(t=>t.ms>=8000))
+    elapse()
+    assert.equal(graph.state,'suspended')
+    sound.pause(true);sound.pause(false)
+    assert.equal(graph.state,'suspended','returning to the page keeps silence asleep')
+    music.paused=false;music.dispatchEvent(new Event('playing'))
+    assert.equal(await sound.toggle(),true)
+    assert.deepEqual([graph.state,bed.gain.value,bed.gain.target,master.gain.target],['running',0,null,.68],'music that began meanwhile already covers the drone')
+    // Off, then on again before the timer: nothing may put audible sound to sleep.
+    const off=sound.toggle(),on=sound.toggle()
+    assert.deepEqual([await off,await on],[false,true])
+    elapse()
+    assert.equal(graph.state,'running')
+  }finally{[globalThis.setTimeout,globalThis.clearTimeout,globalThis.setInterval]=real}
+}
 if(process.argv.includes('--browser'))await import('./check-music-mobile-browser.mjs')
 await transport(false)
 await transport(true)
-console.log('Music downloads: element and hardware-volume controls, pending navigation, restart, retries and early next song OK')
+await silence()
+console.log('Music downloads: element and hardware-volume controls, pending navigation, restart, retries, early next song and sleeping silence OK')

@@ -341,6 +341,45 @@ for(const id of [0,518]){
     assert(o.instanceMatrix.array[16*i+13]<200,'outdoor spire submitted indoors '+id)
 }
 
+// The arms reserve lies under three barracks rooms. Its vault stays below their floor.
+for(const id of [600,601,631])for(const c of map.zones.get(id).cells){
+  const m=new T.Matrix4(),p=new T.Vector3()
+  for(const o of visibleMeshes(eye(c),c.h))for(let i=0;i<o.count;i++){
+    o.getMatrixAt(i,m)
+    if(m.elements[13]>c.h-2||Math.hypot(m.elements[12]-c.x,m.elements[14]-c.z)>12)continue
+    const g=o.geometry.attributes.position
+    for(let k=0;k<g.count;k++){
+      p.fromBufferAttribute(g,k).applyMatrix4(m)
+      assert(p.y<c.h+.003||p.y>c.h+1.7||Math.abs(p.x-c.x)>3.4||Math.abs(p.z-c.z)>3.4,'the vault below pierces the floor of '+id+' at '+p.toArray())
+    }
+  }
+}
+// Every lock hangs on masonry, the open-air outer gate included: ring on plate, plate on pier.
+{
+  const m=new T.Matrix4(),scale=new T.Vector3(),two=new T.MeshBasicMaterial({side:T.DoubleSide}),locks=new Set()
+  for(const g of map.curtain.devices){
+    if(!g.edge||g===breach||g===w.tree)continue
+    const from=eye(g.trigger),plates=[],piers=[],rings=[]
+    for(const o of visibleMeshes(from,g.trigger.h))for(let i=0;i<o.count;i++){
+      o.getMatrixAt(i,m)
+      if(Math.hypot(m.elements[12]-from.x,m.elements[14]-from.z)>14)continue
+      const part=new T.Mesh(o.geometry,two)
+      part.matrixWorld.copy(m)
+      if(o.geometry===kit.eyelet&&Math.abs(scale.setFromMatrixScale(m).x-1.33)<.001)rings.push(m.clone())
+      else if(o.geometry===kit.escutcheon)plates.push(part)
+      else if(o.geometry===kit.clusteredPier)piers.push(part)
+    }
+    for(const q of rings){
+      const at=new T.Vector3().setFromMatrixPosition(q),back=new T.Vector3(0,0,-1).transformDirection(q)
+      const gap=parts=>new T.Raycaster(at,back,0,2).intersectObjects(parts,false)[0]?.distance
+      assert(gap(plates)<.06,'the lock ring floats off its plate at '+g.name)
+      assert(gap(piers)<.4,'the lock hangs in the air at '+g.name+' '+at.toArray())
+      locks.add(at.toArray().join())
+    }
+  }
+  assert(locks.size>=20,'locks checked: '+locks.size)
+}
+
 // The following geometry and placement sweep covers the whole late-game map.
 for(const g of w.tideSeals)g.open=true
 // Keep the whole axis through each open gateway passable, including ramps.

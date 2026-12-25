@@ -79,9 +79,11 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
     if(g!==layout.curtain?.winch){
       const mount=low===edge.cell||low===edge.other?edge:layout.arches.find(e=>!e.stair&&(e.cell===low||e.other===low))
       const p=front(put,mount.x,low.h,mount.z,mount.angle+(mount.cell===low?0:PI))
-      p(kit.escutcheon,m.bronze,2.92,.85,.84,.43,1.26,.21,gold)
-      p(kit.eyelet,m.bronze,2.92,1.41,1.03,1.33,1.36,1.8,gold)
-      p(kit.garnet,m.glow,2.92,1.66,1.12,.071,.24,.09,cold)
+      // The outer gate stands in the open: a smaller lock goes on its tall jamb shaft, above the ledge.
+      const [u,y,d,w,h]=mount===layout.curtain?.outer.edge?[-3.42,1.5,.58,.32,.98]:[2.92,.85,.84,.43,1.26]
+      p(kit.escutcheon,m.bronze,u,y,d,w,h,.21,gold)
+      p(kit.eyelet,m.bronze,u,y+.444*h,d+.04,1.33,1.36,1.8,gold)
+      p(kit.garnet,m.glow,u,y+.643*h,d+.06,.071,.24,.09,cold)
     }
   }
   const ward=!!g.outward

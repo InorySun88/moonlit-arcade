@@ -456,3 +456,6 @@ for(const mode of ['all-cards','challenge'])for(const cut of [false,true]){
 }
 console.log('Roaming restores regional solo/pair rosters; Chapel 50 contact, neutral opening, cable roster and reload passed for both modes.')
 await import('./check-save-pack.mjs')
+
+const {checkCheckpointLoss}=await import('./test-checkpoint-loss.mjs')
+checkCheckpointLoss({G,make,newMemory})

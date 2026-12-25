@@ -1,10 +1,11 @@
+import {wantsEnglish,campaignQuery} from '../language.js'
 import {saveSlot,hasSave,hasLegacySave,eraseSave} from '../save-slots.js'
 
 const $=id=>document.getElementById(id)
 const caption=(id,s)=>$(id).textContent=s
 const plainClick=e=>e.button===0&&!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey
 function manageSave(panel,params,backToTitle,afterErase){
-  const mode=params.get('mode')==='challenge'?'challenge':'all-cards',cn=params.get('lang')!=='en'
+  const mode=params.get('mode')==='challenge'?'challenge':'all-cards',cn=!wantsEnglish(params)
   const txt=(en,zh)=>cn?zh:en
   const modeName=mode=>mode==='challenge'?txt('Challenge','闯关档'):txt('All Cards','全卡档')
   panel.innerHTML=`<div>
@@ -20,9 +21,7 @@ function manageSave(panel,params,backToTitle,afterErase){
   const remove=$('eraseSave'),back=$('keepSave')
   panel.lang=document.documentElement.lang=cn?'zh-CN':'en'
   document.title=txt('Manage save','管理存档')+' · '+modeName(mode)+' · Eclipse Saga'
-  const q=new URLSearchParams()
-  if(mode==='challenge')q.set('mode',mode)
-  if(!cn)q.set('lang','en')
+  const q=campaignQuery(mode,params)
   const returnURL=new URL('../',import.meta.url)
   returnURL.search=q
   back.href=returnURL.href
@@ -85,7 +84,7 @@ export function bindTitleSave(link,prefs,dialog,afterErase){
   link.addEventListener('click',e=>{
     if(!plainClick(e))return
     const params=new URL(link.href).searchParams,returnURL=new URL(location.href)
-    // Language can be switched on the title without changing its address.
+    // Keep the active route in Back/Forward, including a temporary shared-link language.
     if(params.has('lang'))returnURL.searchParams.set('lang',params.get('lang'))
     else returnURL.searchParams.delete('lang')
     try{

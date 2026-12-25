@@ -13,12 +13,87 @@ import {connectTower} from './avenue-plan.js'
 import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
 import {votiveAt,openAisle} from './votive.js'
-import {covenants,collectSeals,offerSeal} from './friendships.js'
+import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {birth,postGuards,operateWall,crossed,knowsJuzo,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {regions,upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
 export const G=globalThis.SoulGame, W=G.world, X=G.exploration, catalog=G.getContent()
+// Read both inventories. Receipt queues describe past events, not what the
+// player still owns; a spent seal, sold trophy or salvaged drop is not a loss.
+
+const delta=(a={},b={})=>Object.fromEntries(Object.entries(a).filter(([id,n])=>n>(b[id]||0)).map(([id,n])=>[id,n-(b[id]||0)]))
+const over=(a,b)=>Math.max(0,(a||0)-(b||0))
+function checkpointLoss(s){
+  const c=s.checkpoint,catalog=G.getContent(),cards=[],changes=[],sealCounts=[]
+  const cardName=id=>G.definition(s,id)?.name||id
+  function cardBook(a,b,owner){
+    for(const [id,amount] of Object.entries(delta(a,b)))cards.push({id,name:cardName(id),amount,...(owner&&{owner})})
+  }
+  for(const [color,book] of Object.entries(s.souls||{}))cardBook(book,c.souls?.[color])
+  cardBook(s.bossCopies,c.bossCopies)
+  for(const [owner,book] of Object.entries(s.summonOwned||{}))cardBook(book,c.summonOwned?.[owner],owner)
+  const line=(en,zh)=>changes.push([en,zh])
+  const step=(en,zh,from,to,unit='')=>{
+    if(from>to){const suffix=' '+unit+from+' → '+unit+to;line(en+suffix,zh+suffix)}
+  }
+  for(const [npc,d] of Object.entries(covenants)){
+    const a=bondStatus(s,npc),b=bondStatus(c,npc),lost=over(Math.max(0,a.held),Math.max(0,b.held))
+    if(lost)sealCounts.push([npc,lost])
+    step(d.npc[0]+' bond',d.npc[1]+'好感',a.rank,b.rank)
+  }
+  const kept=new Map(c.items.map(g=>[g.uid,g])),items=[]
+  for(const g of s.items){
+    const old=kept.get(g.uid)
+    if(!old)items.push(g)
+    else step(g.name+' upgrade',g.name+'强化',g.upgrade||0,old.upgrade||0,'+')
+  }
+  const namedFlags=(now,saved,describe)=>{
+    for(const [id,on] of Object.entries(now||{}))if(on&&!saved?.[id])line(...describe(id))
+  }
+  namedFlags(s.regionMarks,c.regionMarks,id=>['Region mark · '+(G.REGION_MARKS[id]?.name||id),'区域印记 · '+(G.REGION_MARKS[id]?.name||id)])
+  step('Gray card slots','灰卡槽位',s.grayUnlockedSlots||0,c.grayUnlockedSlots||0)
+  namedFlags(s.explorationAbilities,c.explorationAbilities,id=>({double_jump:['Ability · Double jump','探索能力 · 二段跳'],bat_flight:['Ability · Bat flight','探索能力 · 蝙蝠变身']}[id]||['Ability · '+id,'探索能力 · '+id]))
+  if(s.permanent?.stealUnlocked&&!c.permanent?.stealUnlocked)line('Skill · Steal','技能 · 偷盗')
+  for(const type of s.weaponTypesOwned||[])if(!c.weaponTypesOwned?.includes(type))line('Weapon family · '+type,'武器解锁 · '+type)
+  if(s.chapterOneCleared&&!c.chapterOneCleared)line('Outer Wall cleared','外墙通关')
+  // Compare rank and its remaining XP together. Crossing a rank can spend XP,
+  // so subtracting only XP would conceal the lost promotion.
+  function progress(book,old,field,name,tag,defaults){
+    for(const [id,v] of Object.entries(book||{})){
+      const p=old?.[id]||{},r=v[field]??defaults,q=p[field]??defaults,x=v.xp||0,y=p.xp||0
+      if(r>q||r===q&&x>y){
+        const n=name(id),a=r+' ('+x+' XP) → '+q+' ('+y+' XP)'
+        line(n+' '+tag[0]+' '+a,n+tag[1]+' '+a)
+      }
+    }
+  }
+  const masteryName=id=>catalog.equipment[id]?.name||Object.values(catalog.equipment).find(t=>t.mastery?.key===id)?.name||id
+  progress(s.equipmentMastery,c.equipmentMastery,'stage',masteryName,['mastery','熟练段位'],0)
+  progress(s.weaponMastery,c.weaponMastery,'stage',id=>id,['mastery','熟练段位'],0)
+  progress(s.skillGrowth,c.skillGrowth,'level',id=>catalog.progression?.skills?.[id]?.name||id,['skill','技能等级'],1)
+  for(const [id,n] of Object.entries(s.rareGrowth||{}))step(cardName(id)+' upgrade',cardName(id)+'强化',n,c.rareGrowth?.[id]||0,'+')
+  for(const [id,v] of Object.entries(s.bossGrowth||{})){
+    const p=c.bossGrowth?.[id],name=cardName(id)
+    // No retained boss means no level to revert *to*. Its basic form was
+    // already counted as a card; mention only extra growth earned with it.
+    if(!p){
+      if(v.level>1||v.evolution>0)line(name+' · Lv. '+v.level+'/'+v.cap+' · evolution '+v.evolution,name+' · Lv. '+v.level+'/'+v.cap+' · 进化 '+v.evolution)
+    }else{
+      step(name+' level',name+'等级',v.level||1,p.level||1)
+      step(name+' evolution',name+'进化',v.evolution||0,p.evolution||0)
+      step(name+' level cap',name+'等级上限',v.cap||0,p.cap||0)
+    }
+  }
+  for(const [id,t] of Object.entries(s.trials||{}))step('Trial · '+id,'试炼 · '+id,t.stage||0,c.trials?.[id]?.stage||0)
+  namedFlags(s.grayKnowledge,c.grayKnowledge,id=>['Steal discovery · '+(catalog.monsters[id]?.name||id),'偷盗发现 · '+(catalog.monsters[id]?.name||id)])
+  // Map receipts, duplicate deck entries, derived stats and real-world boss
+  // cooldowns are not items lost. Cooldowns and saved deck recipes survive.
+  return {level:c.lv,xp:over(s.xp,c.xp),loot:{cards,sealCounts,changes,items,
+    gold:over(s.gold,c.gold),materials:over(s.materials,c.materials),relics:s.relics.filter(id=>!c.relics.includes(id)),
+    fragments:delta(s.fragments,c.fragments),inventory:{...delta(s.worldState?.inventory,c.worldState?.inventory),healing_potion:over(s.potions,c.potions)}}}
+}
+
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
 const storyVersion=12,wallRevision=4,cellarRevision=4
@@ -1123,13 +1198,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   // What returning to the checkpoint takes back, in the shape of a reward.
   function setback(){
-    const c=s.checkpoint,kept=new Set(c.items.map(g=>g.uid)),over=k=>Math.max(0,s[k]-c[k])
-    const books=o=>({...o.souls.red,...o.souls.gray,...o.bossCopies})
-    const cards=Object.entries(diff(books(s),books(c))).map(([id,amount])=>({name:G.definition(s,id)?.name,amount}))
-    return {zone:area(c.zone).zones.get(c.node),region:c.zone===s.zone?null:regions[c.zone],level:c.lv,xp:over('xp'),
-      loot:{gold:over('gold'),materials:over('materials'),items:s.items.filter(g=>!kept.has(g.uid)),cards,
-        relics:s.relics.filter(k=>!c.relics.includes(k)),fragments:diff(s.fragments,c.fragments),
-        inventory:{...diff(s.worldState?.inventory,c.worldState?.inventory),healing_potion:over('potions')}}}
+    const c=s.checkpoint
+    return {...checkpointLoss(s),zone:area(c.zone).zones.get(c.node),region:c.zone===s.zone?null:regions[c.zone]}
   }
   function introduceAssist(){
     const l=s.openingLesson

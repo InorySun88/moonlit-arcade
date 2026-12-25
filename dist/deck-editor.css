@@ -121,6 +121,10 @@
 #deckPopup>.deckHeading,#deckPopup>.deckFooter{justify-content:space-between}
 #deckPopup .deckFooter{color:#c3d0d9;font-size:.96em}
 #deckEditor .deckFooter button{white-space:nowrap}
+#deckPopup[data-kind=leave]{width:min(92vw,30em)}
+#deckPopup[data-kind=leave] p{margin:0;font-size:1em}
+#deckPopup[data-kind=leave] .deckFooter{justify-content:flex-end}
+#deckPopup[data-kind=leave] button{min-height:38px}
 #deckPopup .scroll{flex:1 1 auto}
 #deckPopup .locker{margin:0}
 #deckPopup .sampleHand{grid-template-columns:repeat(5,minmax(0,1fr));padding:.38em .28em}
@@ -194,7 +198,8 @@
 @media(max-height:550px) and (orientation:landscape),(max-width:740px) and (orientation:landscape){
   #satchel.editing{height:100dvh;width:100vw;padding:6px 8px;--gap:5px;font-size:13px;outline:none}
   #satchel.editing>.tabs{gap:.85em;margin-bottom:.25em;padding-bottom:.19em}
-  #satchel.editing>.tabs>span,#deckState,#deckInspect{display:none}
+  #satchel.editing>.tabs>span,#deckInspect{display:none}
+  #deckState{white-space:nowrap}
   #satchel.editing>.tabs button,#deckEditor .deckBar :is(button,select),#deckEditor .deckFilters :is(select,button),#deckEditor #deckChips button{min-height:2em;padding:.28em .45em}
   #deckEditor .deckBar select{min-width:0;flex:1;max-width:11em}
   #deckEditor .deckBar button{white-space:nowrap}
@@ -222,3 +227,6 @@
   #deckEditor .deckHistory button{padding-inline:.23em}
 }
 
+@media(max-width:600px) and (orientation:landscape){
+  .deckMain h3{display:none}
+}

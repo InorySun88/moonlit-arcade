@@ -268,21 +268,26 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false){
     return tower.open?'北门已通　·　镜门返回'+tower.returnName:'北门尚锁　·　镜门返回'+tower.returnName
   }
   if(id===5){
-    if(w.outer.open)return '外城门已开　·　北进裂谷前院'
-    if(!gateTalk)return '外城门紧闭　·　问问门边的藤乃'
+    if(w.outer.open)return txt('The outer gate is open. North into the forecourt.','外城门已开　·　北进裂谷前院')
+    if(w.breach.open)return txt('Still barred. Take the breach at the Field Post.','外城门仍闩着　·　西返旧军邮站，穿过北墙缺口')
+    if(!gateTalk)return txt('The gate is shut. Ask Fujino beside it.','外城门紧闭　·　问问门边的藤乃')
     return metJuzo?txt('Head west to the Field Post and find Juzo.','西返旧军邮站，找重藏'):
       txt('Head west through the barracks to the Field Post.','向西穿过军营，前往旧军邮站')
   }
-  if(id===18)return !w.winch.open?'正门落闸　·　南端西转，沿营房去旧军邮站':!gateTalk||w.outer.open?'门房南侧可存档　·　向东穿过正门':'向西穿过营房，回旧军邮站'
+  if(id===18)return !w.winch.open?txt('The main gate is down. Go west from the south end to the Field Post.','正门落闸　·　南端西转，沿营房去旧军邮站'):
+    !gateTalk||w.outer.open?txt('Go east through the main gate. Save at the south end.','门房南侧可存档　·　向东穿过正门'):
+      txt('Go west through the barracks to the Field Post.','向西穿过营房，回旧军邮站')
   if(id===637){
-    if(w.breach.open)return '穿过北墙缺口进入王家工坊'
+    if(w.breach.open)return txt('Go through the north breach into the Royal Works.','穿过北墙缺口进入王家工坊')
     if(gateTalk)return metJuzo?txt('Return to the cracked wall and speak to Juzo.','回到裂墙下，和重藏说话'):
       txt('Approach the person by the cracked wall.','走近裂墙下的人')
-    return w.winch.open?'东回军营门房，穿过正门':'北墙开裂　·　向西穿过点烽游廊'
+    return w.winch.open?txt('Return east to the lodge and out the main gate.','东回军营门房，穿过正门'):
+      txt('The north wall is cracked. Go west along Beacon Walk.','北墙开裂　·　向西穿过点烽游廊')
   }
-  if(id===638&&!w.winch.open)return '沿火盆向南，转入擂鼓阶'
-  if(id===642)return w.winch.open?'南穿折枪演武厅，向东回军营门房':'南侧铁栅边有升闸绞盘'
-  if(id===648&&w.winch.open)return w.depthSeal.open?'东进剪徽厅，回军营门房':
+  if(id===638&&!w.winch.open)return txt('Follow the braziers south to the Drummers’ Stair.','沿火盆向南，转入擂鼓阶')
+  if(id===642)return w.winch.open?txt('South through Broken Lance Hall, then east to the lodge.','南穿折枪演武厅，向东回军营门房'):
+    txt('The winch is by the south grille.','南侧铁栅边有升闸绞盘')
+  if(id===648&&w.winch.open)return w.depthSeal.open?txt('East through Shorn Crests to the lodge.','东进剪徽厅，回军营门房'):
     txt('East through Shorn Crests to the lodge; the western alley is sealed.','东进剪徽厅回军营门房；西侧磨刀巷被潮纹封住。')
   const ward=w.tideSeals.find(g=>g.trigger.id===id||g.back.id===id)
   if(ward){
@@ -290,43 +295,50 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false){
     return id===ward.trigger.id?txt(depthLockEn,depthLock):
       txt('You can leave through the seal.','可穿过这一侧的封印，返回'+ward.trigger.zone.name+'。')
   }
-  if(id===635)return w.breach.open?'北穿退旗窄梯，通往王家工坊':!w.winch.open||gateTalk?'北穿退旗窄梯，前往旧军邮站':'向东穿过缺席者小堂'
-  if(id===85)return w.tree.open?'沿倒树向北穿过地裂':'北面地表塌陷　·　返回王家工坊上楼'
-  if(id===26)return w.tree.open?'南沿倒树回前院　·　东北进前厅':'老树伸向南岸　·　东北进领主前厅'
-  if(id===92)return w.clock.open?'西出正门，前往月弧中庭':'在门内卸下横闩　·　北侧通运桶暗门'
-  if(id===750)return w.royal.open?'东出正门，可从前院打开外城门':'东侧门闩通往裂谷前院'
-  if(id===43)return locked?'击败绯月方可进城　·　东侧通别殿':'北行进城　·　东侧通别殿'
-  if(id===56)return w.gate.open?'北进凯旋大道':'在金色门环前推开双翼'
-  return ({
-    0:'沿金线向北　·　穿过烛火祭坛',
-    1:'北穿断柱长廊　·　西门藏有刀谱与护甲',
-    3:'穿过盾阵向西转，前往军营地梯',
-    4:'向北穿过守夜祭坛　·　西门通往镜影秘仪',
-    9:'北进藏室，东上军营地梯',
-    12:'北侧阶梯通往军营门房',
-    84:'向东上到地面　·　门房南侧可存档',
-    38:'穿过墙洞，进入王家工坊一楼',
-    754:'向东可到工坊正门　·　往北寻找上层楼梯',
-    765:'向东登楼　·　灯室可存档',
-    840:'向南上天台，寻找坍塌石坡',
-    22:'沿东侧碎石坡登上外城墙',
-    489:'向东越过城门楼',
-    491:'向东走到断口　·　下方是占星工坊天台',
-    495:'北进占星工坊　·　东侧可登外城东垛',
-    968:'向西下楼，穿过占星工坊',
-    894:'西侧窖口通往地下酒窖和工坊正门',
-    37:'北下酒窖去猩红酒窖　·　向西转北去工坊正门',
-    33:'西侧圣像可存档　·　北进绯月王座',
-    50:'向北沿西墙去烽台　·　南返王家工坊',
-    490:'北取雾隐　·　东侧镜门通往守风楼',
-    39:'西侧镜门通往余摆楼　·　北面是悬梯',
-    442:'沿池东侧向北，穿过封蜡廊',
-    443:'向北进双盏厅，南返占星工坊',
-    445:'向西可开工坊侧门　·　北下压榨坊，通猩红酒窖',
-    446:'沿坡向西，回到占星工坊正门',
-    449:'南面运桶侧门直通占星工坊',
-    520:'西行去猩红酒窖　·　东行去运酒暗门',
-    527:locked?'先击败绯月，再来提闸进入北窖':'北通猩红酒窖　·　南返守窖人炉边',
-    534:'暗门通往凯旋大道　·　南返守窖人炉边'
+  if(id===635)return w.breach.open?txt('North up the Retiring Stair to the Royal Works.','北穿退旗窄梯，通往王家工坊'):
+    !w.winch.open||gateTalk?txt('North up the Retiring Stair to the Field Post.','北穿退旗窄梯，前往旧军邮站'):txt('East through the Chapel of the Absent.','向东穿过缺席者小堂')
+  if(id===85)return w.tree.open?txt('Cross the rift north along the fallen tree.','沿倒树向北穿过地裂'):
+    txt('The ground is gone to the north. Climb the Royal Works instead.','北面地表塌陷　·　返回王家工坊上楼')
+  if(id===26)return w.tree.open?txt('South over the tree to the forecourt. Northeast to the Queen’s Landing.','南沿倒树回前院　·　东北进前厅'):
+    txt('An old tree leans over the rift. Northeast to the Queen’s Landing.','老树伸向南岸　·　东北进领主前厅')
+  if(id===92)return w.clock.open?txt('West through the front door to Crescent Court.','西出正门，前往月弧中庭'):
+    txt('Unbar the front door from inside. North to the coopers’ postern.','在门内卸下横闩　·　北侧通运桶暗门')
+  if(id===750)return w.royal.open?txt('East out the front door. The outer gate opens from the forecourt.','东出正门，可从前院打开外城门'):
+    txt('The barred east door leads to the forecourt.','东侧门闩通往裂谷前院')
+  if(id===43)return locked?txt('Defeat Scarlet Moon to enter the city. A side hall lies east.','击败绯月方可进城　·　东侧通别殿'):
+    txt('North into the city. A side hall lies east.','北行进城　·　东侧通别殿')
+  if(id===56)return w.gate.open?txt('North to the Avenue of Triumph.','北进凯旋大道'):txt('Push the doors open at the golden rings.','在金色门环前推开双翼')
+  const sign=({
+    0:['Follow the golden line north past the Candle Altar.','沿金线向北　·　穿过烛火祭坛'],
+    1:['North along the Fallen Colonnade. Gear and a sword manual lie west.','北穿断柱长廊　·　西门藏有刀谱与护甲'],
+    3:['Go past the shields, then west to the Barracks Ascent.','穿过盾阵向西转，前往军营地梯'],
+    4:['North through the Vigil Altar. A mirror rite lies west.','向北穿过守夜祭坛　·　西门通往镜影秘仪'],
+    9:['North into the stores, then east to the Barracks Ascent.','北进藏室，东上军营地梯'],
+    12:['The north stair leads up to the Barracks Lodge.','北侧阶梯通往军营门房'],
+    84:['East up to ground level. Save at the south end of the lodge.','向东上到地面　·　门房南侧可存档'],
+    38:['Through the breach to the Royal Works, ground floor.','穿过墙洞，进入王家工坊一楼'],
+    754:['North to find the stairs up. East to the front door.','向东可到工坊正门　·　往北寻找上层楼梯'],
+    765:['East up the stairs. Save here in the lamp room.','向东登楼　·　灯室可存档'],
+    840:['South onto the roof. Look for the fallen ramp.','向南上天台，寻找坍塌石坡'],
+    22:['Climb the rubble slope on the east side to the outer wall.','沿东侧碎石坡登上外城墙'],
+    489:['East over the gatehouse.','向东越过城门楼'],
+    491:['East to the gap. The Observatory roof is below.','向东走到断口　·　下方是占星工坊天台'],
+    495:['North into the Observatory. East to the East Battlements.','北进占星工坊　·　东侧可登外城东垛'],
+    968:['West downstairs through the Observatory.','向西下楼，穿过占星工坊'],
+    894:['The west cellar door leads to the wine vault and the front door.','西侧窖口通往地下酒窖和工坊正门'],
+    37:['West, then north to the front door. North downstairs to the Scarlet Cellar.','北下酒窖去猩红酒窖　·　向西转北去工坊正门'],
+    33:['North to the Scarlet Throne. Save at the statue on the west side.','西侧圣像可存档　·　北进绯月王座'],
+    50:['North along the west wall to the beacon. South to the Royal Works.','向北沿西墙去烽台　·　南返王家工坊'],
+    490:['North to Mist Beacon. The east mirror leads to Gale Watch.','北取雾隐　·　东侧镜门通往守风楼'],
+    39:['The west mirror leads to Afterbeat. A ladder hangs to the north.','西侧镜门通往余摆楼　·　北面是悬梯'],
+    442:['North along the east side of the pool to the Wax Gallery.','沿池东侧向北，穿过封蜡廊'],
+    443:['North to Twin Cups. South to the Observatory.','向北进双盏厅，南返占星工坊'],
+    445:['West to unbar the side door. North downstairs to the Scarlet Cellar.','向西可开工坊侧门　·　北下压榨坊，通猩红酒窖'],
+    446:['Follow the slope west to the Observatory’s front door.','沿坡向西，回到占星工坊正门'],
+    449:['The postern on the south side leads straight to the Observatory.','南面运桶侧门直通占星工坊'],
+    520:['West to the Scarlet Cellar. East to the wine postern.','西行去猩红酒窖　·　东行去运酒暗门'],
+    527:locked?['Defeat Scarlet Moon before raising this seal.','先击败绯月，再来提闸进入北窖']:['North to the Scarlet Cellar. South to the vault keeper’s hearth.','北通猩红酒窖　·　南返守窖人炉边'],
+    534:['The postern leads to the Avenue. South to the vault keeper’s hearth.','暗门通往凯旋大道　·　南返守窖人炉边']
   })[id]
+  return sign&&txt(...sign)
 }

@@ -36,6 +36,7 @@ function campaign(seed,kind,route){
   buildCastle(scene,j.map,kitRenderer,lighting(scene,{}))
   const events=fieldEvents(scene,j,kitRenderer,tex),solidColliders=j.map.blocks.length
   let p={...j.begin()},time=0,metres=0,steps=0,done=false,stopped=false,bossKit=null,restUntil=-1,training=false
+  let breachStep,westApproachSteps
   const generated={},used={},acquired={},gearUsed={},gearSeen={},chests=[],battles=[],visits=new Set()
   const kit=()=>({level:s.lv,hp:s.hp,maxhp:s.maxhp,potions:s.potions,atk:s.atk,def:s.def,deck:counted(s.loadouts.katana),
     gear:Object.fromEntries(Object.entries(s.equipment).map(([k,u])=>{const g=s.items.find(g=>g.uid===u);return [k,g?[g.templateId||g.name,g.quality,g.upgrade]:null]}))})
@@ -141,6 +142,10 @@ function campaign(seed,kind,route){
         p=point(next);visits.add(s.node)
       }else{step(next);steps++}
       here=next
+      // Measured from the cracked wall to the far roof. A player's optional
+      // Rain Curb / forecourt loop is part of this leg, not the eastern descent.
+      if(kind==='normal'&&here===j.map.curtain.jump.to&&westApproachSteps==null&&breachStep!=null)
+        westApproachSteps=steps-breachStep
     }
     if(!stopped)camp()
   }
@@ -166,6 +171,7 @@ function campaign(seed,kind,route){
   if(kind==='completion'&&!stopped)reach(tile(5,7))
   if(!stopped)reach(w.breach.trigger)
   if(!stopped)assert(j.interact().talk==='breach'&&j.finishBarracks('breach'))
+  breachStep=steps
   if(indexes.includes(2)){
     unlock(w.royal)
     unlock(w.outer)
@@ -234,7 +240,9 @@ function campaign(seed,kind,route){
   if(!stopped){reach(tile(33));if(!stopped)reach(tile(43))}
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
-  const result={seed,kind,route:route%3,win:done,steps,metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
+  const royalReturnGates=w.seals.filter(g=>['774-766','776-773','791-795','819-823','817-820','840-843'].includes(g.key)&&g.open).length
+  const westMetrics=kind==='normal'?{westApproachSteps,royalReturnGates}:{royalReturnGates}
+  const result={...westMetrics,seed,kind,route:route%3,win:done,steps,metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
     deferredDepthChests:[...j.map.zones.values()].filter(z=>z.tideWing==='depth'&&z.type==='宝箱').map(z=>z.id),
     deferredCampChests:[...j.map.zones.values()].filter(z=>z.tideWing==='reserve'&&z.type==='宝箱').map(z=>z.id),
     shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,shrines:s.permanent.prayerShrines||[],acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,

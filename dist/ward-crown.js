@@ -69,7 +69,8 @@ survey(51,5,0,[
 ])
 path(750,751,752,754,755,756,757,758)
 path(752,753)
-path(755,759,760,751,767,770,778,774,777)
+path(755,759,760,751)
+path(767,770,778,774,777)
 path(756,759)
 path(760,761,762)
 path(760,764,769)
@@ -77,8 +78,8 @@ path(764,768,770,775,779)
 path(767,768)
 path(775,771,764)
 path(751,766,765,763)
-path(766,774,773,765)
-path(773,776)
+path(773,765)
+
 path(771,772)
 
 // The grave road lies one storey below the forges. Both descents enter
@@ -125,12 +126,15 @@ survey(51,5,2,[
   [808,'焚香祭器库','Incense Treasury','宝箱'],
   [809,'眠者升阶','Sleepers’ Ascent','楼梯',null]
 ])
-path(788,785,781,780)
+// Keep the Pall Stair release on a side loop past the tomb, not beside the new main aisle.
+path(785,781,780,788)
 path(781,782,783,784)
-path(783,786,789,785)
+path(783,786,789)
 path(786,787,790,794)
-path(790,793,789,792,791,795,799)
-path(795,796,789)
+path(790,793,789)
+path(785,792,791)
+path(795,799)
+path(796,789)
 path(797,798,801,805,804,800,796)
 path(797,804)
 path(800,807,808)
@@ -183,10 +187,11 @@ survey(51,5,4,[
   [838,'主教内堂','Prelate’s Parlour','通道','portrait throne'],
   [839,'被删去的圣名','The Erased Name','宝箱']
 ])
-path(810,811,814,816,820,817,815,812)
+path(810,811,814,816,819)
+path(817,815,812)
 path(814,815,818,813,815)
 path(815,821,822,827,830,837)
-path(820,823,819)
+path(820,823)
 path(823,825)
 path(820,824,826,833,830)
 path(820,828,831,834)
@@ -241,14 +246,15 @@ survey(51,5,6,[
   [868,'石榴树下','Under the Pomegranate','祭坛','rose votive'],
   [869,'王后未寄的信','The Queen’s Unsent Letter','宝箱',null]
 ])
-path(840,843)
-path(840,841,848,853)
+
+path(840,841)
+path(848,853)
 path(847,843)
 path(842,844,851,848)
 path(845,846,852,854,851)
 path(844,845,849,854)
 path(847,850,855,859,861)
-path(847,853,851,856,853,859)
+path(853,851,856,853)
 path(854,857,858,852)
 path(851,860,866,864,865)
 path(866,868,864)
@@ -269,7 +275,22 @@ path(837,833)
 path(842,841)
 path(861,855)
 landings.push(...[[757,758,52],[765,766,56],[795,799,56],[814,815,53],[823,820,56],[840,841,52],[844,845,53],[859,862,-7],[862,863,59],[864,866,59],[815,812,52],[765,86,55],[799,86,56],[791,87,54],[823,87,55],[819,88,54],[843,88,53]])
-shortcuts.push([762,758,'送丧车栅'],[788,791,'帷幕暗门'],[798,793,'陪葬者铁扉'],[810,816,'守誓侧门'])
+shortcuts.push([762,758,'送丧车栅'],[788,791,'帷幕暗门'],[798,793,'陪葬者铁扉'],[810,816,'守誓侧门'],
+  ...[[774,766,'铸名回门'],[776,773,'水祠回门'],[791,795,'洗剑回门'],[819,823,'王旗回门'],
+    [817,820,'抬剑回门'],[840,843,'花房回门']].map(([a,b,name])=>[a,b,name,undefined,true]))
+// The furnace stair uses the existing east bay of the lamp room and well.
+// One bay is a public water aisle; the parallel bay is the stair approach
+// from the shrine. Preserve both room footprints and every saved cell ID.
+// Only the three new ordinary apertures: their jambs protrude a little farther
+// than the old wall. A valid v7 shoulder save can walk out but never walk back in.
+export const newRoyalDoor=(a,b)=>a===780&&b===788||a===785&&b===792||a===816&&b===819
+const furnaceBays=new Set([765,773,776])
+export const royalBay=(a,b)=>{
+  if(!a||!b||a.h!==0||b.h!==0||!furnaceBays.has(a.id)||!furnaceBays.has(b.id))return
+  const u=Math.min(a.u,b.u),v=Math.min(a.v,b.v)
+  if(a.u===b.u&&v===40&&u>=55&&u<=57)return 'screen'
+  if(a.v===b.v&&v===41&&(u===56||u===57))return 'portal'
+}
 export const plan={rooms,doors,landings,halls:rooms.map(r=>r[0]),shortcuts,decor}
 
 const sides=[-1,1],quarter=PI/2

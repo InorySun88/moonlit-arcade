@@ -53,6 +53,11 @@ function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath,show=
     const level=area.survey?.frame?' data-deck="'+(cell.step?other:cell).zone.level+'"':''
     doors.push(`<path${level} stroke="${tone}" d="M${u-.3*nx} ${v-.3*nz}l${.6*nx} ${.6*nz}"/>`)
   }
+  for(const {cell,nx,nz} of area.dividers||[]){
+    if(!show(cell.zone))continue
+    const u=cell.u+.5-nz*.5,v=cell.v+.5+nx*.5
+    doors.push(`<path stroke="#081320" d="M${u-.5*nx} ${v-.5*nz}l${nx} ${nz}"/>`)
+  }
   return `<g transform="matrix(0 ${-size} ${size} 0 ${left-46.5*size} ${bottom+size/2})">
     <g stroke="#081320" stroke-width=".25" fill-opacity="${opacity}" fill-rule="evenodd">${map}</g>
     <g pointer-events="none" stroke-width=".34">${doors.join('')}</g></g>`
@@ -62,6 +67,7 @@ function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath,show=
 // the two mirror courts sit at the coordinates of their later districts.
 function wallSurvey(area,here,txt,road){
   const tones=['#a8bed9','#d6a6a4','#8cc9d6','#b9addd']
+  const dividers=area.walls.filter(e=>e.cell.partition?.has(e.other))
   const passages=area.arches.concat(area.curtain.seals.map(g=>({...g.edge,gate:g})))
   const groups=wallSections.map(([en,zh,id],i)=>{
     const x=12+296*(i%4),y=12+239*Math.floor(i/4),w=288,h=231
@@ -77,7 +83,7 @@ function wallSurvey(area,here,txt,road){
     return `<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})">
       <rect width="${w}" height="${h}" rx="7" stroke="${active?'#fff1ae':'#425777'}" stroke-width="${active?3:1.5}" fill="#101e33"/>
       <text x="${w/2}" y="29" font-size="${txt(21,24)}" fill="${tone}">${txt(en,zh)} · ${zones.length}</text></g>
-      ${footprints({zones,arches},left,bottom,size,color)}
+      ${footprints({zones,arches,dividers:i===4?dividers:[]},left,bottom,size,color)}
       ${active?`<g transform="translate(${center(active).join(' ')})" pointer-events="none"><circle r="14" fill="#b21a43" stroke="#fff6bf" stroke-width="4"/><circle r="5" fill="#fff6bf"/></g>`:''}`
   })
   return `<svg xmlns="http://www.w3.org/2000/svg" class="wall" viewBox="0 0 1200 1008" text-anchor="middle">

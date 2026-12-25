@@ -786,6 +786,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const next=area(id),target=next.at(pos.x,pos.z,pos.y??pos.h)
     if(!target)return '落点不可达'
     if(depthReason(id,target))return depthLock
+    // Discovering the water aisle does not discover the stair across its
+    // screen. Earlier v7 climbs keep their upper-floor visit and their returns.
+    if(!id&&(target.id===765||target.id===773)&&target.v===41&&!s.visited['0:799']&&
+      !s.roomExploration.rooms['0:'+target.id]?.visited[target.cell])return '初访楼梯廊请沿工坊环路步行'
     if(target.log&&!target.log.open)return '先从占星工坊一侧放倒老树'
     if(target.zone?.champion&&!clearedBoss(target)&&!s.roomExploration.rooms['0:'+target.id]?.visited[target.cell])
       return '先步行挑战守关首领'

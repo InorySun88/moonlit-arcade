@@ -238,8 +238,12 @@ function stonework(parts){
       if(over)for(const a of sides)box(x+a*nz*2.85,top+.15,z+a*nx*2.85,1.93,.3,.78,m.stone,ash,r,130)
       for(const y of over?[base+.19]:[base+.19,top-.26])box(x,y,z,7.62,.4,.94,m.trim,slate,r,69)
       const tall=t=>over?Math.min(1,(top-t.h)/8.84):1
-      dress(cell,nx,nz,r,tall(cell),e.late)
-      if(other)dress(other,-nx,-nz,r+PI,tall(other),e.late)
+      // The new West Wing dividers have a narrow bay on one side; keep it
+      // free of fittings. Keep the existing lower stair guards and their trim.
+      if(!e.block?.late||e.late){
+        dress(cell,nx,nz,r,tall(cell),e.late)
+        if(other)dress(other,-nx,-nz,r+PI,tall(other),e.late)
+      }
       continue
     }
     const wall=cell.id>=488,west=cell.x<0

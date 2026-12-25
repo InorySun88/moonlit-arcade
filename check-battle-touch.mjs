@@ -1,4 +1,4 @@
-// node check-battle-touch.mjs [--spear-fixture | --browser [--report]]（浏览器部分需要 CHROMIUM_EXECUTABLE）
+// node check-battle-touch.mjs [--spear-fixture | --browser [--report] [667x300]]（浏览器部分需要 CHROMIUM_EXECUTABLE）
 // Landscape phones: potion, deck, status and the right-hand tools must be large enough for a finger and never cover anything.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -10,6 +10,7 @@ if(!report){
   const [,low,share,high]=rules.match(/--tool:clamp\((\d+)px,([\d.]+)dvh,(\d+)px\)/).map(Number)
   assert(low>=least&&share*3.75>=42&&high>=44)
   assert.match(rules,/#adversaries:has\(>\.enemy:nth-child\(3\)\)[^{]*\{[^}]*max-height:/,'three targets have a bounded lane on every enlarged landscape dock, not only below 351px')
+  assert.match(css,/#adversaries:has\(>:nth-child\(2\)\)\{[^}]*max-height:/,'two shielded foes, or one with reflections, need the same lane')
   assert.match(css,/#leftDock:has\(#remedies>:nth-child\(5\):last-child\) \.heatGauge/,'five visible actions keep the meter clear')
   // 键变高以后，出场演出的首领名要跟着抬高，不能被「跳过演出」盖住。
   assert.match(rules,/#skill\.omenTitle\{bottom:max\(34%,/)
@@ -43,12 +44,13 @@ if(process.argv.includes('--spear-fixture')||process.argv.includes('--browser'))
   execFileSync(process.execPath,[fileURLToPath(import.meta.url),'--spear-fixture'],{stdio:'inherit'})
 }
 if(process.argv.includes('--browser')){
+  const only=process.argv.find(a=>/^\d+x\d+$/.test(a)) // 只测一个尺寸：--browser 667x300
   const {readFile}=await import('node:fs/promises'),{createRequire}=await import('node:module')
   const {chromium}=createRequire(import.meta.url)('playwright')
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-gpu','--no-sandbox']})
   const types={js:'text/javascript',json:'application/json',html:'text/html',css:'text/css',webp:'image/webp'}
   try{
-    for(const [size,touch] of [['844x390',1],['667x375',1],['667x360',1],['667x351',1],['667x350',1],['667x331',1],['667x300',1],['568x320',1],['932x430',1],['1024x768',1],['844x390',0],['1280x720',0]]){
+    for(const [size,touch] of [['844x390',1],['667x375',1],['667x360',1],['667x351',1],['667x350',1],['667x331',1],['640x360',1],['740x350',1],['667x300',1],['568x320',1],['932x430',1],['1024x768',1],['844x390',0],['1280x720',0]].filter(([s])=>!only||s===only)){
       const [width,height]=size.split('x').map(Number),errors=[]
       const page=await browser.newPage({viewport:{width,height},isMobile:!!touch,hasTouch:!!touch,reducedMotion:'reduce'})
       page.on('pageerror',e=>errors.push(e.stack||e.message))
@@ -113,6 +115,17 @@ if(process.argv.includes('--browser')){
           if(r?.ok===false)throw Error(r.reason)
           window.received.length=0
           ready()
+        }
+        // Shields rise through the real threshold rules; statuses and reflections are layout fixtures.
+        window.crowd=(foes,state,mark)=>{
+          fight(foes);const b=s.battle
+          if(state.includes('shield')){
+            for(const e of b.enemies){const t=G.getContent().monsters.court_bull.thresholds[0];e.hp=Math.round(e.maxhp*.6);e.thresholdDone=[t.id];e.thresholdQueue=[structuredClone(t)]}
+            G.afterAction(s,true);if(!b.enemies.every(e=>e.violet))throw Error('no violet shield')
+          }
+          if(state.includes('status'))for(const e of b.enemies){e.states=['bleed','slow','attack_up','weak'].map(id=>({id,remaining:2}));e.airborne=true;e.spearMarks=6}
+          if(state.includes('images'))for(let i=0;i<3;i++)b.enemies.push({...structuredClone(b.enemies[0]),instanceId:'image'+i,reflectionOf:b.enemies[0].instanceId,turnsLeft:2,hp:40})
+          G.selectEnemy(s,mark);play.end();ready();window.received.length=0
         }
         window.hp=()=>s.hp
         window.busy=()=>{document.getElementById('battle').classList.add('busy');return document.getElementById('skip').getBoundingClientRect().height}
@@ -185,6 +198,25 @@ if(process.argv.includes('--browser')){
         const [hp,b]=await page.evaluate(()=>[hp(),controls().buttons.find(b=>b.name==='potion')])
         await page.touchscreen.tap((b.left+b.right)/2,b.bottom-2);assert(await page.evaluate(()=>hp())>hp)
         assert(await page.evaluate(()=>busy())>=least)
+      }
+      if(touch&&height<610){
+        // Every foe stays reachable, the selected one is shown whole, and no tap on End Turn finds a foe.
+        const missed=[];let taps=0
+        for(const [foes,state,mark] of [[2,'shield',0],[2,'shield',1],[2,'shield status',1],[3,'shield',2],[3,'shield status',0],[1,'shield images',0],[2,'images',1],[3,'shield images',2]]){
+          const label=foes+' foes, '+state+', foe '+(mark+1)+' selected',set=()=>page.evaluate(a=>crowd(...a),[foes,state,mark])
+          await set()
+          const view=await page.evaluate(()=>{const v=document.getElementById('adversaries'),b=v.getBoundingClientRect(),m=v.querySelector('.enemy.marked').getBoundingClientRect(),t=document.getElementById('turnEnd').getBoundingClientRect()
+            return [b.bottom<=t.top-1,m.top>=b.top-1&&m.bottom<=b.bottom+1]})
+          if(!view[0])missed.push(label+': the list reaches End Turn');if(!view[1])missed.push(label+': selected foe is cut off')
+          for(const act of ['endTurn',...Array.from({length:foes},(_,i)=>'target '+i)])for(const y of [.06,.5,.94])for(const x of act==='endTurn'?[.05,.5,.95]:[.5]){
+            await set();const r=await page.locator('[data-act="'+act+'"]').boundingBox()
+            await page.touchscreen.tap(r.x+r.width*x,r.y+r.height*y);taps++
+            const got=await page.evaluate(()=>window.received.at(-1)),was=got?.type==='selectEnemy'?'target '+got.index:got?.type||'nothing'
+            if(was!==act)missed.push(label+': '+act+' at '+[x,y]+' → '+was)
+          }
+        }
+        if(!report)assert.deepEqual(missed,[],size)
+        seen.push('crowd '+(taps-missed.filter(m=>m.includes('→')).length)+'/'+taps)
       }
       if((touch&&['667x375','667x360','667x351','667x350','667x300','568x320','844x390'].includes(size))||(!touch&&size==='1280x720')){
         await mount(spearSave)

@@ -493,6 +493,26 @@
   #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) .shadowGauges{margin-top:.15em}
   #battle:not(.training) #remedies:has(>:nth-child(5):last-child){gap:2px}
 }
+/* Two shielded foes already fill a phone. Close the gaps the scaled-down rows leave, then cut
+   only the lower lines, the selected foe's last. Scrolling stays as the last resort. */
+@media(any-pointer:coarse) and (max-height:609px) and (orientation:landscape){
+  #battle:not(.training) #adversaries:has(>:nth-child(2)){--lane:calc(100dvh - var(--top) - var(--floor) - 2 * var(--tool) - var(--turn-height) - 30px);--rest:29px;--images:0px;gap:3px;margin-right:-9px;padding:0 9px 0 4px;max-height:var(--lane);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  #battle:not(.training) #adversaries:has(>.enemy:nth-child(3)){--rest:57px}
+  #battle:not(.training) #adversaries:has(>:nth-child(2))>.enemy{flex:none;align-items:flex-start;max-height:calc(var(--lane) - var(--rest) - var(--images));overflow-y:clip}
+  /* A fingertip snaps to the nearest child; one cut off below would send the tap past its foe. */
+  #battle:not(.training) .enemy:not(:only-child)>*{margin-block:auto;pointer-events:none}
+  #battle:not(.training) #adversaries:has(>:nth-child(2))>.enemy:not(.marked){flex:0 1 auto;min-height:33px;margin-bottom:-9px;mask-image:linear-gradient(0deg,transparent,#000 7px)}
+  #battle:not(.training) .enemy.charging:not(.marked,.relayTarget,:only-child){transform:scale(.78)}
+  #battle:not(.training) .enemy:not(:only-child) .foeStance{flex-direction:row}
+  /* Reflections scroll by whole rows: a half-hidden row would catch taps meant for End Turn. */
+  #battle:not(.training) .imageList{flex:none;max-height:75px}
+  #battle:not(.training) #adversaries:has(>.imageList):has(>.enemy+.enemy,>.charging,>.practiceFoe){--images:26px}
+  #battle:not(.training) #adversaries:has(>.enemy+.enemy,>.charging,>.practiceFoe) .imageList{max-height:23px}
+}
+@media(any-pointer:coarse) and (max-height:360px) and (orientation:landscape){
+  /* Three violet shields: the two bars stay in view, the HP figure is on the selected enemy. */
+  #battle:not(.training) #adversaries:has(>.enemy:nth-child(3)) .enemy.charging:not(.marked) .hp>span:first-child{display:none}
+}
 
 @media(max-height:609px) and (orientation:landscape){
   #battle{--turn-height:3.44em;--dock:4.35dvh;--cw:min(10.53vw,18dvh);--zone:59vw;--pic:10.33dvh;--gutter:max(3vw,var(--cutout) + 6px);--top:max(4.21dvh,env(safe-area-inset-top) + 4px);font-size:clamp(10px,2.73vh,13px)}

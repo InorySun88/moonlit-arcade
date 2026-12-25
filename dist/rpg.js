@@ -12,6 +12,7 @@ import {cellarFloor} from './cellar-floor.js'
 import {connectTower} from './avenue-plan.js'
 import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
+import {syncObservatory,retainObservatoryPassage} from './observatory-walk.js'
 import {votiveAt,openAisle} from './votive.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
@@ -311,6 +312,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const curtain=state.roomExploration?.outerWall||0
     for(const g of [...wall.devices,...wall.mirrors])
       g.open=g.outward?depthUnlocked(state):g.bit?!!(curtain&g.bit):!!state.roomExploration?.wallDoors?.[g.key]
+    syncObservatory(wall,state)
     for(const a of maps)if(a?.survey)restoreSurvey(a,state)
     const mask=state.roomExploration?.avenueGates||0
     for(const g of avenue.devices)g.open=!!(mask&g.bit)
@@ -365,6 +367,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
           at.roomExploration?.cellarRevision!==cellarRevision||!at.roomExploration.rooms||!Array.isArray(at.items))){
         incompatible=true
         return false
+      }
+      for(const [at,pose] of [[state.checkpoint,data.checkpoint],[state,data.place]]){
+        // Never infer progress from a bad saved location. Limit compatibility
+        // strictly to a prior pose in one of the newly gated, flat doorways.
+        if(at.zone===0&&at.node>=870&&at.node<990){
+          syncObservatory(wall,at)
+          retainObservatoryPassage(wall,at,pose)
+        }
       }
       if(!valid(data.checkpoint,state.checkpoint,true)||!valid(data.place,state))throw Error('存档地点无效')
       const saved=state.checkpoint.roomExploration?.rooms
@@ -733,6 +743,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const r=room(tile.id)
     s.node=tile.id;s.visited[s.zone+':'+tile.id]=true
     if(map.vintage&&tile.id===126)map.vintage.home.open=true
+    if(map===entry&&!sameRoom&&wall.observatory.some(c=>c.finish===tile.id||c.below===tile.id))syncObservatory(wall,s)
     s.safe=safeSpot(map,tile,r)
     const p=record()
     p.rules.encounterChance=0 // ordinary battles come from walking, not inspection

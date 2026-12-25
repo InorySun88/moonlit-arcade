@@ -1,6 +1,25 @@
 // A low fifth, filtered air, a distant bell and boot heels on stone. No network audio.
 export function ambience(music){
-  let ctx,master,bed,air,wind,stream,on=false,index=0,flow=0,rest,asleep=false,pending,epoch=0
+  let ctx,master,bed,air,wind,stream,on=false,index=0,flow=0,rest,restAt,asleep=false,pending,epoch=0
+  // Only one-shots belong here. Never stop the continuous bed, wind or music.
+  const tails=new Map(),ended=e=>tails.delete(e.currentTarget)
+  function tail(source,end){
+    tails.set(source,end)
+    source.onended=ended
+  }
+  function expireTails(){
+    const now=ctx.currentTime
+    for(const [source,end] of tails)if(end>now){
+      // Wall time can advance through an OS interruption while audio time is
+      // frozen. Disconnect before resume, including nodes scheduled to start later.
+      source.disconnect()
+      source.stop(now)
+    }
+    tails.clear()
+  }
+  function expireIfDue(){
+    if(restAt!==undefined&&Date.now()>=restAt)expireTails()
+  }
   function chime(hz,duration,volume,delay=0,output=master){
     const tone=ctx.createOscillator(), gain=ctx.createGain(),t=ctx.currentTime+delay
     tone.frequency.value=hz
@@ -8,7 +27,7 @@ export function ambience(music){
     gain.gain.exponentialRampToValueAtTime(volume,t+minAttack(duration))
     gain.gain.exponentialRampToValueAtTime(.00001,t+duration)
     tone.connect(gain).connect(output)
-    tone.start(t);tone.stop(t+duration)
+    tone.start(t);tone.stop(t+duration);tail(tone,t+duration)
   }
   const bedLevel=()=>music.paused||music.muted||!music.volume||music.error?1:0
   const minAttack=d=>d<1?.002:.21
@@ -52,11 +71,14 @@ export function ambience(music){
     return job
   }
   function cancelRest(){
-    clearTimeout(rest);rest=undefined;epoch++
+    clearTimeout(rest);rest=restAt=undefined;epoch++
   }
   function scheduleRest(){
     const generation=epoch
+    restAt=Date.now()+9000
     rest=setTimeout(()=>{
+      if(generation!==epoch||on)return
+      expireTails()
       // The timeout may already have fired when a newer toggle commits.
       serial(async()=>{
         if(generation!==epoch||on)return
@@ -71,7 +93,18 @@ export function ambience(music){
         if(!ctx)start()
         // Only commit a successful resume. A rejected wake leaves silence's
         // existing deadline intact, rather than leaking a running silent graph.
+        // A delayed timer may lose to the wake, or the wake itself may be pending
+        // when the grace period ends. Do not unmute stranded one-shots in either case.
+        expireIfDue()
+        if(restAt!==undefined&&ctx.state!=='running'){
+          // An interruption can freeze the *mute fade* as well. Keep the muted
+          // graph silent between the audio thread restarting and resume() settling.
+          const t=ctx.currentTime
+          master.gain.cancelScheduledValues(t)
+          master.gain.setValueAtTime(0,t)
+        }
         await ctx.resume()
+        expireIfDue()
         cancelRest()
         if(asleep){
           // Fades wait while the context sleeps. Finish any that music asked for meanwhile.
@@ -120,7 +153,7 @@ export function ambience(music){
         filter.frequency.exponentialRampToValueAtTime(430,t+.52)
         gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.082,t+.12)
         gain.gain.exponentialRampToValueAtTime(.0001,t+.58)
-        breath.connect(filter).connect(gain).connect(master);breath.start(t,0,.60)
+        breath.connect(filter).connect(gain).connect(master);breath.start(t,0,.60);tail(breath,t+.60)
         return
       }
       if(kind==='sheathe'){
@@ -154,7 +187,7 @@ export function ambience(music){
       filter.frequency.exponentialRampToValueAtTime(slide?1726:heavy?860:slice?4200:61,t+span)
       gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(slide?.204:heavy?.375:slice?.186:.324,t+(slide?.235:slice?.082:.005))
       gain.gain.exponentialRampToValueAtTime(.0001,t+span)
-      source.connect(filter).connect(gain).connect(master);source.start(t,Math.random()*4,span)
+      source.connect(filter).connect(gain).connect(master);source.start(t,Math.random()*4,span);tail(source,t+span)
       if(!slice&&!rift){chime(crit?63:108,.46,.36);chime(crit?880:1396.91,.417,.057)}
     },
     step(){
@@ -163,7 +196,7 @@ export function ambience(music){
       chime(520+Math.random()*68,.076,.078,.011)
       const source=ctx.createBufferSource(),gain=ctx.createGain(),t=ctx.currentTime
       source.buffer=air;gain.gain.setValueAtTime(.071,t);gain.gain.exponentialRampToValueAtTime(.00001,t+.21)
-      source.connect(gain).connect(master);source.start(t,Math.random()*4,.23)
+      source.connect(gain).connect(master);source.start(t,Math.random()*4,.23);tail(source,t+.23)
     },
     pause(yes){
       if(ctx)serial(async()=>{if(on)try{await (yes?ctx.suspend():ctx.resume())}catch{}})

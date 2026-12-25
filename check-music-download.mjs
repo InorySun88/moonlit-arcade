@@ -133,21 +133,30 @@ async function transport(fixedVolume){
 // No media is played: exercise the production ambience closure using only mocked
 // Web Audio state transitions, controllable promises and a deterministic clock.
 async function silence(){
-  const real=[globalThis.AudioContext,globalThis.setTimeout,globalThis.clearTimeout,globalThis.setInterval]
-  const timers=new Map(),gains=[]
-  let id=0,now=0,graph,intervals=0,resumeGate,suspendGate,resumeError
+  const real=[globalThis.AudioContext,globalThis.setTimeout,globalThis.clearTimeout,globalThis.setInterval,Date.now]
+  const timers=new Map(),gains=[],sources=[]
+  let id=0,now=0,graph,intervals=0,ring,resumeGate,suspendGate,resumeError,atResume
   const drain=async()=>{for(let i=0;i<40;i++)await Promise.resolve()}
   const defer=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}}
-  const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(v){this.target=v},cancelScheduledValues(){this.target=null}})
+  const param=()=>({value:0,setValueAtTime(v){this.value=v},exponentialRampToValueAtTime(){},setTargetAtTime(v){this.target=v},cancelScheduledValues(){this.target=null}})
   const node=()=>({gain:param(),frequency:param(),Q:param(),connect:to=>to,start(){},stop(){}})
+  const source=()=>{
+    const n={...node(),end:Infinity,stops:0,disconnected:false,finished:false,
+      start(t=graph.currentTime,offset,duration){if(duration!==undefined)this.end=t+duration},
+      stop(t=graph.currentTime){this.end=t;this.stops++},
+      disconnect(){this.disconnected=true}}
+    sources.push(n)
+    return n
+  }
   globalThis.AudioContext=class {
     constructor(){graph=this;this.state='running';this.currentTime=0;this.sampleRate=100;this.suspends=0}
     createGain(){const n=node();gains.push(n);return n}
-    createOscillator(){return node()}
+    createOscillator(){return source()}
     createBiquadFilter(){return node()}
-    createBufferSource(){return node()}
+    createBufferSource(){return source()}
     createBuffer(c,n){return {getChannelData:()=>new Float32Array(n)}}
     async resume(){
+      atResume?.()
       if(resumeGate)await resumeGate.promise
       if(resumeError){resumeError=false;throw new Error('NotAllowedError')}
       this.state='running'
@@ -160,15 +169,24 @@ async function silence(){
   }
   globalThis.setTimeout=(run,ms)=>{timers.set(++id,{run,at:now+ms});return id}
   globalThis.clearTimeout=n=>timers.delete(n)
-  globalThis.setInterval=()=>{intervals++}
+  globalThis.setInterval=run=>{intervals++;ring=run}
+  Date.now=()=>now
+  const elapse=ms=>{
+    now+=ms
+    if(graph?.state!=='running')return
+    graph.currentTime+=ms/1000
+    for(const s of sources)if(!s.finished&&s.end<=graph.currentTime){
+      s.finished=true;s.onended?.({currentTarget:s})
+    }
+  }
   const advance=async(ms)=>{
     const until=now+ms
     for(;;){
       const next=[...timers].filter(([,t])=>t.at<=until).sort((a,b)=>a[1].at-b[1].at)[0]
       if(!next)break
-      const [n,t]=next;now=t.at;timers.delete(n);t.run();await drain()
+      const [n,t]=next;elapse(Math.max(0,t.at-now));timers.delete(n);t.run();await drain()
     }
-    now=until;await drain()
+    elapse(until-now);await drain()
   }
   try{
     const music=Object.assign(new EventTarget(),{paused:true,muted:false,volume:.5,error:null}),sound=ambience(music)
@@ -259,7 +277,56 @@ async function silence(){
     await advance(18000)
     assert.equal(graph.state,'running')
     assert.equal(timers.size,0)
-  }finally{[globalThis.AudioContext,globalThis.setTimeout,globalThis.clearTimeout,globalThis.setInterval]=real}
+
+    // Wall time and the render clock diverge under a system interruption. The
+    // earlier 8s bell must not resume its remaining 7s after a 9s mute.
+    const bell=()=>{const i=sources.length;ring();return sources[i]}
+    const old=bell(),start=graph.currentTime
+    assert.equal(old.end,start+8)
+    await sound.toggle();await advance(1000)
+    graph.state='interrupted'
+    sound.pause(true);sound.pause(false);await drain()
+    await advance(7999)
+    assert.deepEqual([graph.currentTime,old.end,old.disconnected],[start+1,start+8,false],'keep the grace period')
+    await advance(1)
+    assert.deepEqual([graph.state,old.end,old.disconnected],['suspended',graph.currentTime,true],'expire the stranded bell at the silent deadline')
+    await advance(30000);await sound.toggle()
+    assert.ok(old.end<=graph.currentTime,'no old finite tail on wake')
+
+    // Normal rendering: the original bell retains its schedule and plays out.
+    const normal=bell(),naturalEnd=normal.end
+    await sound.toggle();await advance(7999)
+    assert.deepEqual([graph.state,normal.finished,normal.disconnected],['running',false,false])
+    await advance(1);await advance(1000)
+    assert.deepEqual([graph.state,normal.end,normal.stops,normal.disconnected,normal.finished],['suspended',naturalEnd,1,false,true])
+    await sound.toggle()
+
+    // Hidden pages can delay the timer itself. Before issuing resume, retire
+    // both oscillators (including future starts) and finite noise buffers, but
+    // never the continuous drone/wind. A genuine new effect is unaffected.
+    const first=sources.length
+    ring();sound.effect('gatePursuit');sound.effect('gateSigh');sound.effect('slide');sound.step()
+    const stranded=sources.slice(first),continuous=sources.filter(s=>!Number.isFinite(s.end))
+    assert.ok(stranded.length>8&&continuous.length===5)
+    await sound.toggle();graph.state='interrupted';elapse(12000) // no timer delivery
+    atResume=()=>assert.ok(stranded.every(s=>s.disconnected&&s.end<=graph.currentTime),'clean old sources before resume can render')
+    await sound.toggle();atResume=undefined
+    assert.ok(continuous.every(s=>!s.disconnected&&s.stops===0))
+    assert.equal(timers.size,0)
+    assert.ok(!sources.at(-1).disconnected&&sources.at(-1).end===graph.currentTime+5)
+
+    // Wake requested before the deadline, but its promise (and the timer) were
+    // frozen until after it: check the deadline again before committing "on".
+    const crossed=bell()
+    await sound.toggle();graph.state='interrupted';elapse(7500)
+    master.gain.value=.4 // mute fade itself was interrupted mid-ramp
+    const hold=resumeGate=defer(),crossWake=sound.toggle()
+    assert.equal(crossed.disconnected,false)
+    assert.equal(master.gain.value,0,'audio thread stays muted before the wake promise settles')
+    elapse(1600);resumeGate=null;hold.resolve()
+    assert.equal(await crossWake,true)
+    assert.deepEqual([crossed.disconnected,crossed.end],[true,graph.currentTime])
+  }finally{[globalThis.AudioContext,globalThis.setTimeout,globalThis.clearTimeout,globalThis.setInterval,Date.now]=real}
 }
 if(process.argv.includes('--browser'))await import('./check-music-mobile-browser.mjs')
 await transport(false)

@@ -186,6 +186,21 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     else if(west.reserve.has(id))zones.get(id).tideWing='reserve'
   }
   index()
+  // Squared distance to the footprint, reflecting the point into one quadrant.
+  // A bevel clips the rectangle from (rx, rz-cz) to (rx-cx, rz).
+  function blockDistanceSq(b,x,z){
+    const u=abs(x-b.x)-b.rx,v=abs(z-b.z)-b.rz
+    if(b.bevel){
+      const cx=b.rx*b.bevel,cz=b.rz*b.bevel
+      if(u>-cx&&v>-cz){
+        const a=u+cx
+        if(a*cz+v*cx<=0)return 0
+        const t=clamp((a*cx-v*cz)/(cx*cx+cz*cz))
+        return (a-t*cx)**2+(v+t*cz)**2
+      }
+    }
+    return max(0,u)**2+max(0,v)**2
+  }
   function clear(x,z,r,eye=0,y,from){
     if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36))return false
     if(deckHeight(x,z,y)!==undefined){
@@ -197,10 +212,9 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     }
     for(const b of bins.get(key(Math.floor(x/span),Math.floor(z/span)))||[]){
       if(eye>b.top||b.gate?.open||b.layer!=null&&abs((y??0)-b.layer)>rise+.01)continue
-      const dx=max(0,abs(x-b.x)-b.rx),dz=max(0,abs(z-b.z)-b.rz)
-      if(dx*dx+dz*dz<r*r){
+      if(blockDistanceSq(b,x,z)<r*r){
         // A save made before this footprint existed may stand inside it. It can walk out, not back in.
-        if(b.late&&from&&max(0,abs(from.x-b.x)-b.rx)**2+max(0,abs(from.z-b.z)-b.rz)**2<r*r)continue
+        if(b.late&&from&&blockDistanceSq(b,from.x,from.z)<r*r)continue
         // The tide ward resists inward motion only. A pre-ward save can stand in
         // its aperture and walk back out. Raycasts and the atlas still see a barrier.
         const n=b.gate?.outward

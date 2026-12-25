@@ -24,6 +24,7 @@ try{
     ['oboro',['combo','basic','thunder']],
     ['oboro',['retreat','basic','thunder']],
     ['oboro',['zanshin','basic','combo'],true],
+    ...['shuffle','gray','queued'].map(fallback=>['oboro',['zanshin','basic','combo'],false,fallback]),
     ['mirror',['mirror_copy','mirror_keep','mirror_reflect']],
     ['mirror',['mirror_keep','mirror_copy','mirror_reflect']],
     ['mirror',['mirror_pass','mirror_split','mirror_reflect']],
@@ -32,8 +33,8 @@ try{
     ['sleight',['arts_sleight_10','arts_sleight_1','arts_sleight_2']],
     ['sleight',['arts_sleight_7','arts_sleight_1','arts_sleight_2']]
   ]
-  for(const [style,hand,stale=false] of cases){
-    const result=await page.evaluate(async({style,hand,stale})=>{
+  for(const [style,hand,stale=false,fallback=null] of cases){
+    const result=await page.evaluate(async({style,hand,stale,fallback})=>{
       const {G,createJourney}=await import('./rpg.js'),{buildMap}=await import('./area.js'),{createPlay}=await import('./play.js')
       const {formName}=await import('./strikes.js'),{category,cardRule}=await import('./combos.js')
       const json=f=>fetch(f).then(r=>r.json()),ok=r=>{if(!r?.ok)throw Error(r?.reason||'fixture failed')}
@@ -46,6 +47,13 @@ try{
       if(dialog.open)dialog.close()
       b.draw.push(...b.hand.splice(0));b.heat=50
       for(const key of hand)if(!G.arsenal.seek(s,c=>c.origin===(family==='katana'?'katana_'+key:key)))throw Error('missing '+key)
+      if(fallback==='shuffle')b.discard.push(...b.draw.splice(0,b.draw.length-1))
+      if(fallback==='queued')b.triggerQueue=[{action:{op:'exile',zone:'hand',amount:1},ctx:{}}]
+      if(fallback==='gray'){
+        // A custom gray card's actual draw reaction changes which UIDs can be discarded.
+        s.graySlots=['gray_archive'];s.souls.gray.gray_archive=1
+        b.cardData.gray_archive={...G.getContent().cards.gray_archive,triggers:[{on:'draw',effects:[{op:'exile',zone:'hand',amount:1}]}]}
+      }
       if(hand[0]==='mirror_pass')G.mirror.summon(s)
       if(hand[0]==='mirror_dodge')for(let n=0;n<2;n++){
         const pos=b.draw.findIndex(uid=>G.definition(s,uid).move?.school==='mirror')
@@ -53,17 +61,39 @@ try{
         b.discard.push(...b.draw.splice(pos,1))
       }
       const card=G.definition(s,b.hand[0]),book=G.book.chooses(card.move)
+      const before=JSON.stringify(s),drawFirst=card.move.book==='zanshin'
       const pick=book?G.book.selection(s,card):G.mirror.selection(s,card)
+      if(drawFirst){
+        // Use the real draw effect, independent of the choice-menu implementation.
+        const ref=structuredClone(s),rb=ref.battle
+        rb.hand=rb.hand.filter(id=>id!==card.id)
+        const held=rb.hand.length
+        G.effect(ref,{op:'draw',amount:2})
+        if(JSON.stringify(pick.options)!==JSON.stringify(rb.hand))throw Error('preview differs from drawn UID order: '+fallback)
+        if(fallback==='shuffle'&&(ref.rng===s.rng||rb.hand.length!==held+2))throw Error('fixture did not reshuffle')
+        if((fallback==='gray'||fallback==='queued')&&rb.hand.length!==held+1)throw Error('fixture did not apply its reaction: '+fallback)
+      }
       const sleeve=!!card.move.sleeve
       if(sleeve)Object.assign(pick,G.combos.plan(s,card,0,[]).prompt)
       const play=createPlay({trip,duel:{active:true,locked:false,get nextForm(){return formName(b.formIndex||0)},run(){}},roster:{},release(){}})
-      const before=JSON.stringify(s),plan=G.combos.plan,clone=window.structuredClone,paths=[]
-      let copies=0
-      G.combos.plan=(...args)=>{paths.push(args[3]);return plan(...args)}
-      window.structuredClone=x=>{if(x?.battle?.cardData)copies++;return clone(x)}
-      try{play.key({code:'Digit1',target:document.body})}
-      finally{G.combos.plan=plan;window.structuredClone=clone}
-      if(!dialog.open||JSON.stringify(s)!==before)throw Error('opening dialog changed game state or did not open')
+      const plan=G.combos.plan,clone=window.structuredClone,paths=[],snapshots=[]
+      const open=()=>{
+        let copies=0
+        G.combos.plan=(...args)=>{paths.push(args[3]);return plan(...args)}
+        window.structuredClone=(x,...rest)=>{if(x?.battle?.cardData)copies++;return clone(x,...rest)}
+        try{play.key({code:'Digit1',target:document.body})}
+        finally{G.combos.plan=plan;window.structuredClone=clone}
+        snapshots.push(copies)
+        if(!dialog.open||JSON.stringify(s)!==before)throw Error('opening dialog changed game state or did not open')
+      }
+      open()
+      if(drawFirst){
+        const first=options.innerHTML
+        dialog.querySelector('form[method="dialog"] button').click()
+        if(dialog.open||JSON.stringify(s)!==before)throw Error('cancel changed game state or did not close')
+        open()
+        if(first!==options.innerHTML)throw Error('reopening changed available choices')
+      }
       const rows=[...options.querySelectorAll('button')],labels=rows.map(e=>e.querySelector('small').textContent)
       if(rows.length!==pick.options.length)throw Error('wrong number of options')
       if(book){
@@ -98,15 +128,18 @@ try{
           if(labels[i]!==want)throw Error('wrong forecast: '+labels[i])
         }
       }
-      return {labels,paths,copies,zone:pick.zone,options:pick.options,book,sleeve,drawFirst:card.move.book==='zanshin'}
-    },{style,hand,stale})
+      return {labels,paths,snapshots,zone:pick.zone,options:pick.options,book,sleeve,drawFirst}
+    },{style,hand,stale,fallback})
     if(result.book){
       assert.deepEqual(result.paths,[],hand[0]+' discard rows need no plans')
-      assert.equal(result.copies,Number(result.drawFirst),hand[0]+' draw-before-discard snapshot count')
+      // A normal or stale draw-two opens without a full snapshot; each unsafe
+      // draw must still run one full simulation, on both the first open and reopen.
+      const expected=fallback?1:0
+      assert.deepEqual(result.snapshots,result.drawFirst?[expected,expected]:[expected],hand[0]+' '+(fallback||'ordinary')+' snapshot counts')
     }else if(result.zone)assert.deepEqual(result.paths,[],'physical-zone selections need no speculative simulations')
     else if(result.sleeve)assert.deepEqual(result.paths,[[]],'ordered sleeve still builds its prompt once')
     else assert.deepEqual(result.paths,result.options.map(uid=>[uid]),hand[0]+' must still project every option')
   }
   assert.deepEqual(errors,[])
-  console.log('Hand choice: book, stale discard, mirror, offerings and sleeve passed.')
+  console.log('Hand choice: book, draw fallbacks, cancel/reopen, stale discard, mirror, offerings and sleeve passed.')
 }finally{await browser.close()}

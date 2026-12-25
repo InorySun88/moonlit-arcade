@@ -1,11 +1,12 @@
 // 每次收获都要说清来由：密匣里的药剂、首领目标、武器熟练度。check-statue-prayer.mjs 会带上本文件。
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {gunzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 const read=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(read)
-const {G,createJourney}=await import('./dist/rpg.js'),{gains,feats}=await import('./dist/satchel.js')
+const {G,createJourney,saveSlot}=await import('./dist/rpg.js'),{gains,feats}=await import('./dist/satchel.js')
 const world=JSON.parse(read('rules/world-map.json')),area=JSON.parse(read('area.json'))
 const plain=(r,lang)=>feats(r,lang).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(),english=en=>en
 const files=new Map(),storage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)}
@@ -71,4 +72,51 @@ for(const [tweak,part] of [[null,'本轮挑战 · 碎片 +7 '],[b=>{b.challengeS
   assert.equal((text.match(/✓/g)||[]).length,r.completedTargets.length);assert.equal(r.targets.length,4)
   if(tweak)for(const miss of ['✕ 不依赖药剂','✕ 精准防守（受伤 ≤ 80）','✓ 迅捷决斗'])assert(text.includes(miss),text)
 }
-console.log('Rewards explained: treasure potion, boss goals and fragments, mastery stages, full cards, the locked switch card, reload and old receipts.')
+
+// An unedited Challenge Continue at the actual throne, recorded by walking seed
+// 221, opening Stillwater Armoury's chest, fighting and praying along the west
+// loop. Replay real enemy HP and the production victory path, not a staged kill.
+{
+  const mode='challenge',key=saveSlot(mode),gear='corridor_stillwater_blade',next='link_random_hot'
+  files.clear()
+  files.set(key,gunzipSync(fs.readFileSync(new URL('./design/qa/stillwater-before-scarlet-moon-v6.json.gz',import.meta.url))).toString())
+  const resume=()=>{const j=open(mode);assert(j.saved&&!j.incompatible);j.begin();return j}
+  const balance=s=>JSON.stringify([s.rng,s.gold,s.xp,s.lv,s.potions,s.materials,s.souls,s.fragments,s.items,s.equipmentMastery])
+  const finish=j=>{
+    for(let i=0;j.state.battle&&i<100;i++)assert(j.dispatch({type:'auto'}).ok)
+    assert.equal(j.receipt?.outcome,'win');return j.receipt
+  }
+  let trip=resume()
+  const s=trip.state,src=s.items.find(g=>g.uid===s.equipment.weapon)
+  assert.equal(src.templateId,gear);assert(s.chapterOneCaches.gear_chest_corridor_stillwater_blade)
+  assert.equal(s.equipmentMastery[gear].stage,2);assert.equal(s.equipmentMastery[gear].xp,45)
+  assert.equal(G.chapterOne.cardAllowed(s,G.definition(s,next)),false)
+  const count=s.souls.red[next]||0
+  assert(trip.enter(trip.place,0).ok);assert.equal(trip.bossReason(),'')
+  assert(trip.interact().ok)
+  const lord=s.battle.enemies.find(e=>e.monsterId==='lord_0');assert(lord.hp===lord.maxhp&&lord.hp>1)
+  const receipt=finish(trip),m=receipt.mastery
+  assert.equal(s.chapterOneCleared,true);assert.equal(G.chapterOne.cardAllowed(s,G.definition(s,next)),true)
+  assert.equal(m.next,next);assert.equal(m.progress,m.need);assert(!m.steps.length)
+  assert.equal(s.souls.red[next]||0,count,'the unlocking win itself cannot pay the mastery prize')
+  assert.equal(s.lastBattle.mastery.locked,false);assert.equal(m.locked,false)
+  assert(plain(receipt).endsWith('止水 熟练已满，再胜一场可得「随机热切」'))
+  assert(plain(receipt,english).endsWith('止水 Mastery full. Win once more for 「随机热切」'))
+  const after=balance(s)
+  trip=resume()
+  assert.equal(plain(trip.receipt),plain(receipt));assert.equal(plain(trip.receipt,english),plain(receipt,english))
+  assert.equal(balance(trip.state),after);trip.leave();assert.equal(balance(trip.state),after)
+  // Revisit an already-cleared map guardian. Only winning this next real fight pays once.
+  const guard=trip.map.zones.get(5).bossTile
+  assert(trip.clearedBoss(guard))
+  assert(trip.travel(0,{x:guard.x,y:guard.h,z:guard.z},0).ok)
+  assert.match(trip.prompt(),/再次挑战/);assert(trip.interact().ok)
+  assert(trip.state.battle.enemies.every(e=>e.hp===e.maxhp&&e.hp>1))
+  const paid=finish(trip)
+  assert(paid.mastery.steps.some(step=>step.id===next&&!step.full))
+  assert.equal(trip.state.souls.red[next],count+1);assert.equal(trip.state.equipmentMastery[gear].stage,3)
+  const settled=balance(trip.state);trip=resume()
+  assert.equal(plain(trip.receipt),plain(paid));trip.leave();assert.equal(balance(trip.state),settled)
+}
+
+console.log('Rewards explained: treasure potion, boss goals and fragments, mastery stages, full cards, locked and newly unlocked switch mastery, next eligible victory, reload and old receipts.')

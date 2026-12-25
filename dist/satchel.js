@@ -100,7 +100,7 @@ export function feats(r,translate=(en,zh)=>zh){
     const gate=m.locked==='lord'?translate('after Scarlet Moon falls','需先击败绯月'):translate('after your bond deepens','需先提升好感')
     const prize=m.nextFull?translate('1 Soul Crystal','魂晶'):card(m.next)
     out.push('<p>'+(steps?steps+'<br>':'')+html(m.name)+'　'+(!m.next?translate('Mastery complete','熟练已满'):
-      m.locked&&m.progress>=m.need?translate('Mastery full. Win once more '+gate+' for ','熟练已满，'+gate+'，再胜一场可得')+prize:
+      m.progress>=m.need?translate('Mastery full. Win once more'+(m.locked?' '+gate:'')+' for ','熟练已满，'+(m.locked?gate+'，':'')+'再胜一场可得')+prize:
       translate('Mastery +','熟练 +')+m.xp+'　·　'+m.progress+' / '+m.need+translate(', then ','，满后得')+prize+(m.locked?translate(' ('+gate+')','（'+gate+'）'):''))+'</p>')
   }
   return out.join('')

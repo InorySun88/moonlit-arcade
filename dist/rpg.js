@@ -1182,7 +1182,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       s.lastBattle.pendingConfirmation=false
       delete s.lastBattle.aftermath
       requireOK(W.resumeStories(s))
-      receipt={...s.lastBattle,...collect(prev,settle())}
+      const loot=collect(prev,settle()),m=s.lastBattle.mastery
+      // The boss or a story reward can unlock the next prize after kill mastery was paid.
+      // Freeze only the explanation now; never repeat the award when showing or loading it.
+      if(m?.next)Object.assign(m,G.nextMasteryPrize(s,m.next))
+      receipt={...s.lastBattle,...loot}
       if(battle.worldEventId===openingEnemy&&!W.data(s).flags.fujino_companion)
         receipt.altarPromise=true
     }else if(s.gameOver)receipt=fallen(battle)

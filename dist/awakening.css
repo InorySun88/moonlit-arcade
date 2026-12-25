@@ -42,6 +42,21 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 .storyArt .yinling,.storyArt .fujino{width:auto;transition:opacity .28s,filter .25s,scale .25s;transform-origin:center bottom}
 .storyArt .yinling{height:min(106dvh,84vw);right:56%;top:13%}
 .storyArt .fujino{height:min(102dvh,74vw);left:53%;top:4%}
+/* Face the other slot using the direction painted into each approved pose.
+   Individual rotate mirrors just the art, independently of speaker scale,
+   positioning translate, and the sigh/entrance transforms. Full-scene CGs,
+   frontal art, and unclassified poses keep their authored orientation. */
+.storyArt :is(.yinling,.postSpeaker){
+  --if-painted-left:y 180deg;--if-painted-right:none
+}
+.storyArt :is(.fujino,.gateGuest),
+:is([data-shot=post]:not([data-post-away]),[data-shot=grille]) .storyArt .yinling{
+  --if-painted-left:none;--if-painted-right:y 180deg
+}
+.storyArt :is([data-pose=yinling],[data-pose=yinling-pain]){rotate:var(--if-painted-right,none)}
+.storyArt :is([data-pose=juzo-standing],[data-pose=guide],[data-pose=welcome],[data-pose=give],[data-pose=cards],[data-pose=map]){
+  rotate:var(--if-painted-left,none)
+}
 :is([data-shot=rescue],[data-shot=carry]) :is(.yinling,.fujino),:is([data-shot=lesson],[data-shot=choices]) .yinling{opacity:0}
 [data-speaker=fujino] .yinling,[data-speaker=yinling] .fujino{filter:brightness(.71) saturate(.75);scale:.98}
 /* Turn toward the voice behind the gate. Do not reveal its identity.
@@ -84,7 +99,8 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
   --juzo-size:min(215cqh,130dvh,78vw);
   display:block;width:var(--juzo-size);height:auto;
   left:calc(25% - var(--juzo-size) * .55);top:calc(var(--juzo-size) * -.15);
-  transform-origin:center bottom;transition:filter .25s
+  /* Mirror around the same face anchor used by left, not the weapon silhouette. */
+  transform-origin:55% bottom;transition:filter .25s
 }
 [data-shot=post][data-post-with-fujino]:not([data-speaker=yinling]) .storyArt .fujino,
 [data-shot=post][data-speaker=yinling] .storyArt .yinling,[data-shot=grille] .storyArt .yinling{

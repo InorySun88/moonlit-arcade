@@ -750,8 +750,52 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
     newestProgram=programs.at(-1)
     for(const p of programs)if(!keptPrograms.has(p)&&p.cacheKey.includes('-wraith')){keptPrograms.add(p);p.usedTimes++}
   }
+  function holdLightCount(){
+    pointLights=0;scene.traverseVisible(countLight)
+    spare.visible=pointLights<3
+  }
+  // A page can cover the scene while a new model waits behind it. Each call links, uploads or draws
+  // one mesh of it into the colour target, which the next real frame clears; the canvas and the live
+  // shadow map stay as they are. Returns false while there is nothing to do.
+  const stage=new T.PerspectiveCamera(),stageLayer=6,anywhere=new T.Sphere()
+  let rehearsed=new WeakMap()
+  stage.layers.set(stageLayer)
+  function rehearse(root){
+    const shown=root.visible,meshes=[],lit=[]
+    root.visible=true
+    root.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
+    root.visible=shown
+    const mesh=meshes.find(o=>!rehearsed.has(o))||meshes.find(o=>!rehearsed.get(o).done)
+    if(!mesh)return false
+    const step=rehearsed.get(mesh),materials=[mesh.material].flat()
+    holdLightCount()
+    renderer.setRenderTarget(color)
+    if(!step){
+      rehearsed.set(mesh,{done:false,textures:materials.flatMap(m=>Object.values(m).filter(v=>v?.isTexture&&v.image))})
+      renderer.compile(mesh,camera,scene)
+    }else if(step.textures.length)renderer.initTexture(step.textures.pop())
+    else if(materials.every(m=>renderer.properties.get(m).currentProgram?.isReady()!==false)){
+      step.done=true
+      scene.traverseVisible(o=>{if(o.isLight)lit.push(o)})
+      const maps=lit.map(o=>o.shadow?.map),sphere=mesh.boundingSphere
+      for(const o of [mesh,...lit])o.layers.enable(stageLayer)
+      for(const o of lit)if(o.shadow)o.shadow.map=null
+      // A skinned mesh keeps the sphere of its first pose for sorting: leave that to the real frame.
+      if(sphere!==undefined)mesh.boundingSphere=anywhere
+      root.visible=true
+      renderer.shadowMap.needsUpdate=quality>0
+      renderer.render(scene,stage)
+      root.visible=shown
+      if(sphere!==undefined)mesh.boundingSphere=sphere
+      for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
+      for(const o of [mesh,...lit])o.layers.disable(stageLayer)
+    }
+    renderer.setRenderTarget(null)
+    return true
+  }
   let quality=1
   function resize(q=quality){
+    if(q!==quality)rehearsed=new WeakMap()
     quality=q
     const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight
     const ratio=Math.min([1,1.5,2][q],devicePixelRatio,Math.sqrt([1020000,2210000,3980000][q]/(w*h)))
@@ -778,8 +822,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
       renderer.render(quad,eye)
       return
     }
-    pointLights=0;scene.traverseVisible(countLight)
-    spare.visible=pointLights<3
+    holdLightCount()
     scene.updateMatrixWorld()
     U.time.value=t;U.plane.value=plane
     U.wet.value=reflections&&quality!==0?1:0
@@ -829,5 +872,5 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   }
   sky.layers.enable(2)
   resize()
-  return {render,resize}
+  return {render,resize,rehearse}
 }

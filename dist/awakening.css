@@ -112,13 +112,11 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 [data-shot=post][data-post-away]:not([data-speaker=help]):not([data-speaker=cut]) .storyArt .yinling{
   display:block;height:var(--standing-height);width:auto;inset:0 auto auto 25%;translate:-50% 0;filter:brightness(.71) saturate(.75)
 }
-/* Keep stage directions separate from the spoken line. Cropped standing
-   portraits are temporary where a dedicated body pose is missing (#364). */
+/* Cropped standing portraits are temporary where a dedicated body pose is missing (#364). */
 [data-shot=post][data-post-away] .storyArt .postSpeaker,
 [data-shot=post]:is([data-speaker=cut],[data-speaker=help]) .storyArt img,
 [data-shot=post][data-speaker=cut] .storyText p{display:none}
 [data-shot=post][data-post-cue=pain] .storyArt .yinling{top:14%}
-[data-shot=post][data-post-cue]:not([data-post-cue=""]) .who span{letter-spacing:.04em;font-size:clamp(11px,2.6dvh,16px);line-height:1.15}
 .storyArt .postSpeaker[data-loading]{visibility:hidden}
 body:has(#awakening[open]:is([data-shot=votive],[data-shot=post],[data-shot=grille])) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,footer){visibility:hidden}
 :is([data-shot=votive],[data-shot=post],[data-shot=grille]) .storyBox::before{background:linear-gradient(transparent,#080c1bf0 25%,#070d1b 85%)}
@@ -140,10 +138,12 @@ body:has(#awakening[open]:is([data-shot=votive],[data-shot=post],[data-shot=gril
   padding:0 min(3vw,42px) max(3dvh,var(--home));text-shadow:0 2px 6px #030515}
 .storyBox::before{content:"";position:absolute;inset:-6dvh -50vw 0;z-index:-1;background:linear-gradient(transparent,#080c1bd6 34%,#080d1df7 72%)}
 .who{font-weight:500;gap:16px;color:#edce96;letter-spacing:.18em}
-.who::before,.who::after{content:"";height:1px;background:linear-gradient(to right,#cba15c,transparent);flex:1}
+/* The trailing span is the rail's decorative rule, not a second text label. */
+.who::before,.who>span{content:"";height:1px;background:linear-gradient(to right,#cba15c,transparent);flex:1}
 .who::before{flex:0 0 2.2em;transform:rotate(180deg)}
 .who strong{font:500 clamp(23px,min(3.25dvh,2.3vw),36px)/1.55 var(--display);color:#ffe6bb;letter-spacing:.22em}
-.who span{font:500 12px var(--display);letter-spacing:.21em;color:#f9d7ac}
+.storyKind,.storyNotice{display:block;font:500 clamp(12px,2.6dvh,16px)/1.2 var(--body);letter-spacing:.04em;color:#f9d7ac}
+.who[hidden],.storyKind:empty,.storyNotice:empty{display:none}
 .storyText p{min-height:3.4em;font:500 clamp(18px,min(2.64dvh,1.8vw),26px)/1.7 var(--display);letter-spacing:.065em;
   margin:.38em 0 .55em;text-wrap:pretty}
 .storyText p:lang(en){font-family:var(--body);letter-spacing:.01em}

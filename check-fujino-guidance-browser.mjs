@@ -97,6 +97,8 @@ async function checkPostContinue(browser,url,{mode,key,beforeImpact,afterImpact}
       const {postChapters}=await import('./dist/field-post-chapters.js')
       for(const [i,[speaker,zh,,cue]] of postChapters.after.entries()){
         assert.equal(await story.getAttribute('data-speaker'),speaker)
+        assert.equal((await story.locator('.who').textContent()).trim(),{yinling:'银绫',fujino:'藤乃',juzo:'重藏'}[speaker])
+        assert.equal(await story.locator('.storyNotice').textContent(),'')
         assert.equal(await story.locator('.storyText p').textContent(),zh)
         assert.equal(await story.getAttribute('data-post-cue'),cue||'')
         if(i===6){
@@ -188,6 +190,8 @@ async function checkPostVictory(browser,url,{mode,key,victory}){
         // existing gunner to cross the breach before Fujino's line appears.
         await p.waitForFunction(text=>document.querySelector('#awakening[open] .storyText p')?.textContent===text,zh)
         assert.equal(await story.getAttribute('data-speaker'),who)
+        assert.equal((await story.locator('.who').textContent()).trim(),{yinling:'银绫',fujino:'藤乃',juzo:'重藏',help:''}[who])
+        assert.equal(await story.locator('.storyNotice').textContent(),cue==='grant'?'获得助战令：藤乃。':'')
         if(cue==='depart')assert.equal(await story.getAttribute('data-post-cue'),'shrug')
         assert.equal(await story.locator('.storyText p').textContent(),zh)
         if(cue==='pain'||cue==='depart'||cue==='grant'){

@@ -159,7 +159,10 @@ export function restoreCell(map,p){
   if(Math.abs(map.floor(p.x,p.z,false,p.y)-p.y)<.001&&map.clear(p.x,p.z,.29,0,p.y,p))return tile
 }
 
+// The save as this page last knew it, by storage and slot.
+const pageSaves=new WeakMap()
 export function createJourney(world,entry,storage,seed,mode='all-cards'){
+  const known=text=>{if(storage)pageSaves.set(storage,{...pageSaves.get(storage),[key]:text})}
   const key=saveSlot(mode),backup=key+'.backup'
   const cellarMap=cellarFloor(regions[cellar]),chapel=cellarFloor({...regions[2],floors:[]})
   const zones=W.apply(world,w=>upperGalleries(w,entry,cellarMap,chapel)),maps=[]
@@ -346,6 +349,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function read(){
     try{
       original=storage?.getItem(key)??null
+      known(original??undefined)
       if(original===null){
         incompatible=!!storage&&(hasLegacySave(storage,mode)||storage.getItem(backup)!=null)
         return false
@@ -434,7 +438,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function afterErase(legacy){
     suspend()
     map=area(0);location=armed=null;alertAt=null;closing=false
-    original=null;storageError=''
+    original=null;known(undefined);storageError=''
     already=blocked=foreignSave=false;incompatible=legacy;awakening=true
     fresh();minimapRevision=++revision
   }
@@ -475,8 +479,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         return
       }
       if(already&&raw===null){storageError='存档已删除，请刷新后继续';suspend();return}
-      storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
-      original=undefined
+      // Another tab may have moved on since this page last read or wrote the save.
+      const mine=pageSaves.get(storage)?.[key]
+      if(mine!==undefined&&raw!==mine){
+        blocked=true
+        storageError='另一个页面更新了存档，请刷新后继续'
+        suspend()
+        return
+      }
+      const text=JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt})
+      storage.setItem(key,text)
+      original=undefined;known(text)
       already=true;storageError=''
       return true
     }catch{

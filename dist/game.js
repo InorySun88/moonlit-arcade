@@ -990,6 +990,8 @@ async function boot(){
       }
       if(!ride&&!atPost()){
         stamp()
+        // A journey stopped by its save no longer redraws the field, so keep saying why.
+        if(view==='walk'&&!tour&&!trip.active&&trip.error&&!$('toast').classList.contains('show'))hint(txt('Saving has stopped. Refresh the page to continue.',trip.error),1e8)
         if(view==='walk'&&!tour&&trip.active){
           play.walk(player,yaw,!vista&&!paused()?footDistance:0)
           if(!ride&&!vista&&!paused()&&dt>0&&!duel.active){

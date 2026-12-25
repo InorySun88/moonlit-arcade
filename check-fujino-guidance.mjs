@@ -330,6 +330,8 @@ function approachWinePostern(j,snapshot){
     assert.match(fujinoAdvice(zh,j)[1],/旧军邮站/);assert.doesNotMatch(fujinoAdvice(zh,j)[1],/重藏|刚才/)
   }else{
     assert.equal(gate.length,17);assert.equal(manuscriptHash(gate.slice(1)),gateHash)
+    assert.deepEqual(fujinoAdvice(zh,j),['回去找重藏','快去找大叔吧！'])
+    assert.deepEqual(fujinoAdvice(en,j),['Back to Juzo','Come on, let’s go find the old man!'])
     assert.equal(gate.filter(r=>r.sigh).length,1);assert.match(gate.find(r=>r.sigh).line,/岩城前辈/)
     assert.equal(gate.find(r=>r.line==='哦哦哦！真不愧是小凝！').voice,'藤乃');assert(!gate.some(r=>r.voice==='朱里'))
   }

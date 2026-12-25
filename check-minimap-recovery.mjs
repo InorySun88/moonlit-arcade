@@ -75,8 +75,7 @@ try{
       check(same(terrain,pixels(ground))&&same(good,pixels(canvas)),'west-wing trail leaked into the colonnade')
       restore(ground);here()
       check(same(terrain,pixels(ground))&&same(good,pixels(canvas)),'terrain did not recover while standing still')
-      for(let i=1;i<60;i++)here(i) // the cells around are read over the next moving frames
-      here()
+      // Recover/rotate immediately, with no warm-up turns to hide speculative reads.
       const stable=samples
       restore(canvas);here();check(same(good,pixels(canvas))&&samples===stable,'HUD-only restore should reuse healthy terrain')
       here(.9);check(!same(good,pixels(canvas))&&same(terrain,pixels(ground))&&samples===stable,'view cone must rotate independently')

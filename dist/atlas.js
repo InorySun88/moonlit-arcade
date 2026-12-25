@@ -33,7 +33,7 @@ export function minimap(trip){
   // The first two districts share one sample grid between neighbouring views: 16 samples
   // from one cell centre to the next. Keep each such patch until a gate or the map changes.
   const patches=new Map(),ahead=[],blank=new Int16Array(256).fill(-1)
-  let plan,lastBlock,shutters
+  let plan,lastBlock,shutters,needAhead,footX,footZ
   function keepPatches(map){
     let state=map.blocks.length+(map.curtain?.tree.open?'+':'-')
     for(const {gate} of map.blocks)if(gate)state+=gate.open?1:0
@@ -79,10 +79,16 @@ export function minimap(trip){
     const {x,z}=focus,cx=Math.round(x/span)*span,cz=Math.round(z/span)*span
     const gw=ground.width,gh=ground.height,width=canvas.width,height=canvas.height
     const key=[map.area.id,room,level,cx,cz,gates,trip.minimapRevision??trip.revision,gw,gh].join('/')
-    const frame=[key,x,z,focus===player,heading,yaw,width,height].join('/')
+    const onFoot=focus===player,frame=[key,x,z,onFoot,heading,yaw,width,height].join('/')
     if(frame===previous&&tree===route)return
     previous=frame;route=tree
-    if(cache===key&&map===plan)for(let n=0;n<2&&ahead.length;n++)patch(map,...ahead.pop())
+    // The HUD also redraws for yaw, route, camera and context changes. None
+    // of those is a step. Compare scalars: the game mutates its player vector.
+    if(onFoot&&footX!==undefined&&(x!==footX||z!==footZ)&&cache===key&&map===plan){
+      if(needAhead){lookAhead(map,level,cx,cz);needAhead=false}
+      for(let n=0;n<2&&ahead.length;n++)patch(map,...ahead.pop())
+    }
+    footX=onFoot?x:undefined;footZ=onFoot?z:undefined
     // Cover the wider cellar halls with the same number of ground samples.
     const density=(map.survey?8:16)/span,scale=density*240/128
     const h=(level-1)*rise,rotation=northUp(map)?0:pi/2
@@ -119,7 +125,7 @@ export function minimap(trip){
           start=i;colour=next
         }
       }
-      if(shared)lookAhead(map,level,cx,cz)
+      needAhead=shared
       for(const s of map.steps){
         // Show the portions leading to the floors immediately above and below.
         const floors=Math.round((s.h-s.base)/rise),below=Math.round((s.h-h)/rise)

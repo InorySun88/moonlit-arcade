@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
-import {buildMap} from './dist/area.js'
+import {buildMap,span} from './dist/area.js'
 import {minimap,floorAt} from './dist/atlas.js'
 import {buildCastle} from './dist/castle.js'
 import {solidKit} from './dist/geometry.js'
@@ -20,7 +20,9 @@ const journey=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JS
 const area=journey.map,clear=area.clear
 buildCastle(new T.Scene(),area,kit,lighting(new T.Scene(),{}))
 journey.begin()
-let samples=0
+const at=area.at
+let samples=0,lookups=0
+area.at=(...args)=>{lookups++;return at(...args)}
 area.clear=(...args)=>{samples++;return clear(...args)}
 function hud(){
   const log=[],surface=()=>{
@@ -28,19 +30,41 @@ function hud(){
       get:(o,k)=>(...args)=>log.push(k+'('+args.filter(v=>typeof v!=='object')+')'),
       set:(o,k,v)=>log.push(k+'='+v)
     })
-    return {width:360,height:360,getContext:()=>ctx,addEventListener(){}}
+    return {width:360,height:360,getContext:()=>ctx,addEventListener(k,f){this[k]=f}}
   }
   const button={firstElementChild:surface(),lastElementChild:{},classList:{toggle(){}}}
   globalThis.document={getElementById:()=>button,createElement:surface}
   const radar=minimap(journey)
   delete globalThis.document
-  return (t,yaw=0)=>{
-    const p={x:t.x,y:t.h,z:t.z}
+  const draw=(t,{x=t.x,z=t.z,yaw=0,heading=0,mode='walk'}={})=>{
+    const p={x,y:t.h,z},player=mode==='walk'?p:mode==='local-camera'?{x:t.x,y:t.h,z:t.z}:null
     log.length=0
-    radar(area,p,t.id,floorAt(area,t,t.x,t.z,t.h),p,0,yaw,null,area.curtain.revision)
+    radar(area,p,t.id,floorAt(area,t,x,z,t.h),player,heading,yaw,null,area.curtain.revision)
     return log.join('\n')
   }
+  draw.restoreHUD=()=>button.firstElementChild.contextrestored()
+  return draw
 }
+// Start each probe with a cold minimap, before any movement can drain its queue.
+// The local free camera needs one normal map.at lookup for the player's floor.
+const tile=area.zones.get(3).cells[0],extra=[]
+function probe(name,setup,actions){
+  const draw=hud()
+  draw(tile,setup)
+  for(const [frame,options,hud,expectedAt=0] of actions){
+    samples=lookups=0
+    if(hud)draw.restoreHUD()
+    draw(tile,options)
+    if(samples||lookups!==expectedAt)extra.push([name,frame,lookups,samples])
+  }
+}
+probe('stationary',{},[['still',{}],['HUD restore',{},true],['yaw',{yaw:.05}],['heading',{heading:.2}]])
+probe('no player',{mode:'no-player'},Array.from({length:8},(_,i)=>
+  ['camera '+i,{mode:'no-player',x:tile.x+.02*i,yaw:.05*(i+1)}]))
+probe('switch camera',{},[['leave player',{mode:'local-camera',x:tile.x+.1},false,1],
+  ['free camera moves',{mode:'local-camera',x:tile.x+.2,yaw:.05},false,1],['resume looking at player',{}]])
+assert.deepEqual(extra,[],'non-walking frames sampled terrain: [case, frame, map.at, map.clear]')
+
 const walked=hud(),gates=area.curtain.devices
 for(const g of gates)g.open=true
 const path=wallDirections(area,area.curtain.jump.from)
@@ -50,8 +74,15 @@ for(let t=area.zones.get(0).cells[0];t;t=path.get(t).to){
   const seen=walked(t),crossing=samples
   if(cells)assert.equal(crossing,0,'the next cell was not read ahead: '+t.id)
   assert.equal(seen,hud()(t),'minimap differs after walking to '+t.id)
-  for(let i=1;i<50;i++)walked(t,i)
   const next=path.get(t).to
+  if(next){
+    // Walk towards the next tile, staying on this side of the cell boundary.
+    const dx=next.x-t.x,dz=next.z-t.z,scale=Math.max(span,Math.abs(dx),Math.abs(dz))
+    for(let i=1;i<50;i++){
+      const f=span*.49*i/(49*scale)
+      walked(t,{x:t.x+dx*f,z:t.z+dz*f})
+    }
+  }
   if(next&&next.zone.level!==t.zone.level)floors++
   cells++
 }

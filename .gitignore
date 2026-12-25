@@ -64,3 +64,24 @@ design/**/*.7z
 design/**/*.rar
 design/**/offline*.html
 design/**/embedded*.html
+
+# Explicit review/preview media misplaced in the static game tree is not
+# a runtime portrait. The CI also covers case variants and other review paths.
+dist/**/review/**/*.png
+dist/**/review/**/*.jpg
+dist/**/review/**/*.jpeg
+dist/**/review/**/*.webp
+dist/**/review/**/*.gif
+dist/**/review/**/*.mp4
+dist/**/review/**/*.mov
+dist/**/preview/**/*.png
+dist/**/preview/**/*.jpg
+dist/**/preview/**/*.jpeg
+dist/**/preview/**/*.webp
+dist/**/preview/**/*.gif
+dist/**/preview/**/*.mp4
+dist/**/preview/**/*.mov
+/offline*.html
+/embedded*.html
+/*-offline*.html
+/*-embedded*.html

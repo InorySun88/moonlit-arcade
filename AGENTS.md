@@ -6,8 +6,8 @@
 
 - Blender 母版（`.blend`、`.blend1` 等）、编辑/雕刻源文件、备份、中间生成物、渲染评审图板、截图和影片、含内嵌模型/图像的离线预览页都留在用户自己的 Mac mini / Codex 本地设计工作区。**不要上传 GitHub，连临时提交也不可以。** 不要因执行检查去下载或者重新跑母版。
 - 游戏直接从 `dist/` 加载减面 GLB（含嵌入必要动作、贴图和骨架）、打包的 gzip 分段、实装立绘、音频及代码。新角色须实际接入游戏与相应画质/动作检查，而不是只上传设计素材。仅可附必要的小型说明、验证脚本和元数据。
-- 现有打包工具确实需要的唯一例外是 `prepare-character-assets.mjs` 使用的已批准减面导出（`design/characters/<id>/blender/<模型>.glb` 或八重的 `portrait/`，及银绫的 `model/Yinling*.glb`）。必须与 `dist/art/cast/` 或 `dist/art/yinling/` 实际运行 GLB 同一提交；原始 GLB 必须字节一致，分段 gzip 必须随改动一起更新并本地确认解压字节与该导出相同（角色打包后运行 `node prepare-character-assets.mjs --check`）。这一例外不包含 Blender 源文件、其他模型副本或评审素材；打包输入上限 48 MiB。
-- `design/` 内非运行文件最多 2 MiB，非运行 HTML 最多 512 KiB；不提交离线/内嵌资源页、角色源图和评审媒体，验证证据放本地，PR 写必要的测量结果和轻量数据。既有运行资源由原检查验证，不给实际游戏立绘、音乐或模型文件另设上述设计大小限制。
+- 现有打包工具确实需要的唯一例外是 `prepare-character-assets.mjs` 使用的已批准减面导出（以 `characterAssets/modelFile/shippedFiles/packedLite` 登记为准，银绫保留已有特殊打包契约）。必须与注册的所有运行输出同一提交；原始 GLB 必须字节一致，分段 gzip 必须随改动一起更新。CI 会对改动后的真实运行输出校验 pinned Git blob，并解压核对批准源的 Git blob 元数据；不会为了此检查下载母版或设计素材（角色打包后仍运行 `node prepare-character-assets.mjs --check`）。这一例外不包含 Blender 源文件、其他模型副本或评审素材；打包输入上限 48 MiB。
+- `design/` 内非运行文件最多 2 MiB，非运行 HTML（含仓库根目录）最多 512 KiB；不提交离线/内嵌资源页、角色源图和评审媒体，即使误放在 `dist/` 的 review/preview 等显式评审目录也不行，验证证据放本地，PR 写必要的测量结果和轻量数据。既有运行资源由原检查验证，不给实际游戏立绘、音乐或模型文件另设上述设计大小限制。
 - 先检查 `git status --short` 和 `git diff --cached --name-status`，只暂存需要的文件；不要使用 `git add -f` 绕过忽略规则。提交后、首次 push 之前，在有完整本地提交的工作区运行 `node check-runtime-assets.mjs --base <基准提交SHA> --head HEAD`，并逐个检查自己新增的提交，确保没有短暂加入又删除大文件。CI 的「必须通过」会对精确 PR 合并预览和所有该 PR 新提交执行资产约定；不能靠最后删除文件让大 blob 混入主线历史。
 - 既有已追踪设计文件不会因为 `.gitignore` 自动消失；只拦新增/更新，允许单独清理历史工作树文件。老文件的清理由用户确认并先备份本地母版，禁止擅自删除用户的本地文件、重写 Git 历史或强推。不要把老资产清理夹进玩法/性能 PR。
 

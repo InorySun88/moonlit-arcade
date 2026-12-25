@@ -1,10 +1,14 @@
-// Metadata-only PR gate. Never read/download a model, image, music or design blob.
+// PR policy via Git tree metadata. Only final, registered game model outputs
+// are read locally to verify their bytes; no source/design/media downloads.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,dirname} from 'node:path'
 import {pathToFileURL} from 'node:url'
+import {createHash} from 'node:crypto'
+import {gzipSync,gunzipSync} from 'node:zlib'
+import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/character-assets.js'
 
 const MiB=1024**2,shaPattern=/^[0-9a-f]{40}$/
 const modelSource=/\.(?:blend(?:\d+|~)?(?:\.gz)?|blend[.]bak|fbx|obj|gltf|usd[acz]?|abc|dae|ma|mb|max|c4d|ztl|zpr|sculta|psd|psb|kra|xcf|spp)$/i
@@ -14,8 +18,35 @@ const video=/\.(?:mp4|mov|avi|mkv|webm|m4v|wmv)$/i
 const audio=/\.(?:mp3|m4a|wav|ogg|flac|aac|aiff|mid|midi|opus)$/i
 const reviewPath=/(?:^|\/)(?:review|reviews|review-media|renders?|screenshots?|boards?|plates?|previews?)(?:\/|$)/i
 const workingPath=/(?:^|\/)(?:backup|backups|cache|\.qa|intermediate|intermediates)(?:\/|$)/i
-const canonical=/^design\/characters\/(?:[a-z0-9_]+\/blender|yae\/portrait)\/([A-Za-z][A-Za-z0-9_-]*\.glb)$/
-const yinlingCanonical=/^design\/characters\/yinling\/model\/(Yinling(?:-Field)?\.glb)$/
+const modelPath=/\.glb(?:\.gz(?:\.\d+)?)?$/i
+const htmlPath=/\.html?$/i
+const offlinePath=/(?:^|[-_\/])(?:offline|embedded)(?:[-_\.]|$)/i
+// Derive the actual packaging contract, rather than allow arbitrary look-alike
+// source/output names. Node in CI supports DecompressionStream; otherwise
+// shippedFiles would omit compressed lite output, so fail closed.
+if(typeof DecompressionStream==='undefined')throw Error('Runtime asset policy requires the current Node packaging environment')
+const pairs=[],modelPaths=new Map()
+function addPair(pair){
+  pairs.push(pair)
+  for(const path of [pair.source,...pair.outputs,...(pair.raw?[pair.raw]:[])]){
+    if(modelPaths.has(path))throw Error('Duplicate registered model path '+path)
+    modelPaths.set(path,pair)
+  }
+}
+for(const id of Object.keys(characterAssets))for(const tier of ['lite','full']){
+  const file=modelFile(id,tier),dir='dist/art/cast/'
+  if(!/^[a-z0-9_]+$/.test(id)||!/^[A-Za-z][A-Za-z0-9_-]*\.glb$/.test(file))throw Error('Invalid registered model name: '+id+'/'+file)
+  const names=shippedFiles(id,tier)
+  if(!(names.length===1&&names[0]===file||names.length===2&&names[0]===file+'.gz.1'&&names[1]===file+'.gz.2'))throw Error('Unexpected shipped model layout '+id+'/'+tier)
+  const packed=names.length===2
+  if(tier==='lite'&&packed!==packedLite.includes(id))throw Error('Inconsistent lite packaging '+id)
+  addPair({source:'design/characters/'+id+'/'+(id==='yae'?'portrait':'blender')+'/'+file,outputs:names.map(n=>dir+n),raw:packed&&tier==='lite'?dir+file:null,packed})
+}
+// Yinling's field packager uses its shipped raw GLB instead of reading the
+// optional historic design copy. If that copy remains, it must match.
+const yd='dist/art/yinling/',ys='design/characters/yinling/model/'
+addPair({source:ys+'Yinling-Field.glb',outputs:[yd+'Yinling-Field.glb.gz.1'],raw:yd+'Yinling-Field.glb',packed:true,optionalSource:true})
+addPair({source:ys+'Yinling.glb',outputs:[yd+'Yinling.glb'],raw:null,packed:false,optionalSource:true})
 const same=(a,b)=>!!a&&!!b&&a.sha===b.sha&&a.mode===b.mode&&a.type===b.type
 
 function validSha(value,label){
@@ -39,52 +70,92 @@ function makeManifest(rows){
   return result
 }
 
-// A source export is only allowed when it is the *one* approved reduced
-// packaging input needed by an actual shipped model. Raw GLBs must be the
-// same Git blob; split gzip assets are checked by the normal packaging
-// command (this gate does not download the binary) and must be updated
-// with their corresponding changed export.
-function checkApprovedExport(path,entry,next,prior){
-  const cast=canonical.exec(path),yin=yinlingCanonical.exec(path)
-  if(!cast&&!yin)return 'noncanonical model export; keep working/intermediate models local'
-  const size=entry.size
-  if(!Number.isSafeInteger(size)||size<0)throw Error('Missing exact blob size for '+JSON.stringify(path))
-  if(size>48*MiB)return 'approved reduced export exceeds the 48 MiB design-source budget'
-  const target=(yin?'dist/art/yinling/':'dist/art/cast/')+(cast||yin)[1]
-  const raw=next.get(target)
-  if(raw)return same(raw,entry)?null:'approved export must exactly match its shipped raw GLB'
-  const one=next.get(target+'.gz.1'),two=next.get(target+'.gz.2')
-  if(!one||!two||one.type!=='blob'||two.type!=='blob')return 'approved export must accompany the shipped raw GLB or both gzip parts'
-  if(prior.some(old=>same(old.get(target+'.gz.1'),one)&&same(old.get(target+'.gz.2'),two)))return 'changed export has no corresponding updated shipped gzip payload'
+// In history, pair approved paths using only metadata. For the final tree,
+// additionally read registered shipped outputs to verify each Git blob and
+// reconstruct the lossless compressed export. Do not fetch source files.
+const regular=entry=>entry?.type==='blob'&&['100644','100755'].includes(entry.mode)
+const missingSize=(entry,sizeOf)=>entry.size??(sizeOf?sizeOf(entry.sha):null)
+const hashBlob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')
+function checkModelPair(pair,next,prior,{sizeOf=null,readBlob=null}={}){
+  const source=next.get(pair.source),plain=pair.raw||(!pair.packed?pair.outputs[0]:null)
+  const reference=source||(!source&&pair.optionalSource?next.get(plain):null)
+  if(!regular(reference))return 'registered model export is missing its approved source or raw runtime GLB'
+  if(source){
+    const size=missingSize(source,sizeOf)
+    if(!Number.isSafeInteger(size)||size<0)throw Error('Missing exact blob size for '+JSON.stringify(pair.source))
+    if(size>48*MiB)return 'approved reduced export exceeds the 48 MiB design-source budget'
+  }
+  const outputs=[...pair.outputs,...(pair.raw?[pair.raw]:[])]
+  for(const path of outputs){
+    const value=next.get(path)
+    if(!regular(value))return 'registered model export must accompany its required shipped runtime output: '+path
+    const size=missingSize(value,sizeOf)
+    if(!Number.isSafeInteger(size)||size<=0)throw Error('Missing exact blob size for '+JSON.stringify(path))
+    if(size>25*MiB)return 'runtime model output exceeds the 25 MiB host limit: '+path
+    if(path===plain&&!same(value,reference))return 'approved export must exactly match its shipped raw GLB'
+  }
+  // A changed source/raw payload cannot leave all of its compressed parts
+  // unchanged. Historical objects are checked without fetching their bytes.
+  if(pair.packed&&prior.some(old=>{
+    const oldReference=old.get(pair.source)||(!old.has(pair.source)&&pair.optionalSource?old.get(plain):null)
+    return !!oldReference&&!same(oldReference,reference)&&pair.outputs.every(path=>same(old.get(path),next.get(path)))
+  }))return 'changed export has no corresponding updated shipped gzip payload'
+  if(readBlob){
+    try{
+      const read=path=>{
+        const entry=next.get(path),bytes=readBlob(path,entry)
+        if(!Buffer.isBuffer(bytes)||bytes.length>25*MiB||hashBlob(bytes)!==entry.sha)throw Error('checked-out bytes differ from pinned Git tree: '+path)
+        return bytes
+      }
+      if(pair.raw)read(pair.raw)
+      const parts=pair.outputs.map(read)
+      const bytes=pair.packed?gunzipSync(Buffer.concat(parts),{maxOutputLength:48*MiB}):parts[0]
+      if(hashBlob(bytes)!==reference.sha)return 'shipped runtime bytes differ from the approved reduced export'
+    }catch(error){return 'cannot verify shipped runtime model: '+error.message}
+  }
   return null
 }
 function policyReason(path,entry,next,prior){
   const design=/^design\//i.test(path),runtime=/^dist\//i.test(path),characterDesign=/^design\/characters\//i.test(path)
   if(modelSource.test(path))return 'editable modeling/sculpting/painting source belongs only in the local design workspace'
-  if(backup.test(path)||workingPath.test(path)&&!runtime)return 'backup, cache, archive or intermediate artifact belongs only in the local workspace'
-  if((design||runtime)&&(!['100644','100755'].includes(entry.mode)||entry.type!=='blob'))return 'asset/validation trees require regular files, not links or submodules'
-  if(runtime)return null // GLB/gzip, actual portraits, textures, music and application code: existing runtime checks apply.
+  if(backup.test(path)||workingPath.test(path))return 'backup, cache, archive or intermediate artifact belongs only in the local workspace'
+  if((design||runtime)&&!regular(entry))return 'asset/validation trees require regular files, not links or submodules'
+  if(reviewPath.test(path)&&(raster.test(path)||video.test(path)||audio.test(path)))return 'non-runtime review image or review video/audio is local-only'
+  if(!runtime&&htmlPath.test(path)){
+    const size=entry.size
+    if(!Number.isSafeInteger(size)||size<0)throw Error('Missing exact blob size for '+JSON.stringify(path))
+    if(size>512*1024||offlinePath.test(path))return 'offline/embedded-asset HTML is local-only (non-runtime HTML limit: 512 KiB)'
+  }
+  if(modelPath.test(path)&&!modelPaths.has(path))return 'unregistered/noncanonical model export or runtime copy; keep unused models local'
+  if(runtime)return null // Actual portraits, textures, music and application code retain their normal checks.
   if(video.test(path)||design&&audio.test(path))return 'non-runtime review video/audio is local-only'
-  if(raster.test(path)&&(characterDesign||reviewPath.test(path)))return 'non-runtime character source/review image or board is local-only'
-  if(/\.glb(?:\.gz(?:\.[12])?)?$/i.test(path))return checkApprovedExport(path,entry,next,prior)
+  if(raster.test(path)&&characterDesign)return 'non-runtime character source/review image or board is local-only'
+  if(modelPaths.has(path))return null // Pair-level policy checked once below.
   if(design){
     const size=entry.size
     if(!Number.isSafeInteger(size)||size<0)throw Error('Missing exact blob size for '+JSON.stringify(path))
-    if(/\.html?$/i.test(path)&&(size>512*1024||/(?:^|\/)(?:offline|embedded)[^/]*\.html?$/i.test(path)))return 'offline/embedded-asset design HTML is local-only (non-runtime HTML limit: 512 KiB)'
     if(size>2*MiB)return 'non-runtime design file exceeds the 2 MiB lightweight-validation/documentation budget'
   }
   return null
 }
-function diffPolicy(prior,next,{base=null,label='',sizeOf=null}={}){
-  const failures=[]
+function diffPolicy(prior,next,{base=null,label='',sizeOf=null,readBlob=null}={}){
+  const failures=[],touched=new Map()
   for(const [path,value] of next){
     // On a merge commit, anything inherited unchanged from any parent is
-    // not newly introduced. A previously approved base entry is likewise
-    // grandfathered. Deletions never appear in the new tree.
+    // not newly introduced. Deletions never appear in the new tree.
     if(prior.some(old=>same(old.get(path),value))||base&&same(base.get(path),value))continue
     const entry={...value}
-    if(/^design\//i.test(path)&&entry.size==null&&entry.type==='blob'&&sizeOf)entry.size=sizeOf(entry.sha)
+    if((/^design\//i.test(path)||!/^dist\//i.test(path)&&htmlPath.test(path))&&entry.size==null&&entry.type==='blob'&&sizeOf)entry.size=sizeOf(entry.sha)
     const why=policyReason(path,entry,next,prior)
+    if(why)failures.push({label,path,why})
+    if(!why&&modelPaths.has(path)){
+      const pair=modelPaths.get(path)
+      // Prefer the changed source path in diagnostic messages.
+      if(!touched.has(pair)||path===pair.source)touched.set(pair,path)
+    }
+  }
+  for(const [pair,path] of touched){
+    const why=checkModelPair(pair,next,prior,{sizeOf,readBlob})
     if(why)failures.push({label,path,why})
   }
   return failures
@@ -148,7 +219,7 @@ function apiClient(env,request=fetch){
     return response.json()
   }
 }
-async function githubComparison(pins,api,localTree){
+async function githubComparison(pins,api,localTree,readBlob=(path)=>readFileSync(path)){
   const treeCache=new Map(),commitCache=new Map(),childrenCache=new Map()
   async function treeManifest(sha){
     validSha(sha,'tree')
@@ -191,7 +262,7 @@ async function githubComparison(pins,api,localTree){
   }
   if(await commitTree(pins.head)!==localTree)throw Error('GitHub preview tree does not match the checked-out HEAD tree')
   const base=await treeManifest(await commitTree(pins.base)),head=await treeManifest(localTree)
-  const issues=diffPolicy([base],head,{label:'merged result'})
+  const issues=diffPolicy([base],head,{label:'merged result',readBlob})
   // Also reject transient prohibited files committed and later deleted on
   // this branch. A normal merge would carry their blobs into main history.
   // Pin the API's current PR commit list to the exact event head and count;
@@ -256,15 +327,21 @@ async function selfTest(){
   bad(fake('design/characters/new/portrait/web.html',13,24*MiB),'HTML')
   bad(fake('design/qa/scratch.json',14,2*MiB+1),'lightweight')
   bad(fake('design/characters/new/model/unpack.glb',15,3*MiB),'noncanonical')
-  bad(fake('design/characters/new/blender/New-Field.glb',16,3*MiB),'must accompany')
-  const reduced=fake('design/characters/new/blender/New-Field.glb',17,3*MiB)
-  const raw={...reduced,path:'dist/art/cast/New-Field.glb'}
+  const fakeExport=fake('design/characters/madeup/blender/Fake.glb',31,3*MiB)
+  bad(fakeExport,'unregistered',base,[{...fakeExport,path:'dist/art/cast/Fake.glb'}])
+  bad(fake('dist/art/cast/review/Yae.mp4',32),'review video')
+  bad(fake('dist/art/cast/preview/board.png',33),'review image')
+  bad(fake('yae-offline.html',34,512*1024+1),'HTML')
+  bad(fake('embedded-yae.html',35,100),'HTML')
+  bad(fake('design/characters/akari/blender/Akari-Field.glb',16,3*MiB),'must accompany')
+  const reduced=fake('design/characters/akari/blender/Akari-Field.glb',17,3*MiB)
+  const raw={...reduced,path:'dist/art/cast/Akari-Field.glb'}
   ok(base,map(oldMother,oldMovie,oldOffline,reduced,raw,fake('dist/art/portrait.webp',18,20*MiB),fake('dist/music/game.mp3',19,25*MiB),fake('dist/engine.js',20),fake('design/qa/small.json',21),fake('design/12-skybridge/routes.svg',22,1*MiB),fake('design/characters/new/verify.mjs',23)))
   bad(reduced,'exactly match',base,[{...raw,sha:fake('',24).sha}])
   const full=fake('design/characters/yae/portrait/Yae.glb',25,22*MiB)
   const one=fake('dist/art/cast/Yae.glb.gz.1',26,4*MiB),two=fake('dist/art/cast/Yae.glb.gz.2',27,4*MiB)
   ok(base,map(full,one,two))
-  bad(full,'no corresponding updated',map(one,two))
+  bad(full,'no corresponding updated',map({...full,sha:fake('',49).sha},one,two))
   bad(fake('design/characters/yae/portrait/Yae.glb',28,49*MiB),'48 MiB',base,[one,two])
   bad(fake('design/qa/new.json',29,1,'blob','120000'),'regular')
   const moved={...oldMother,path:'design/characters/yae/new-name.blend'}
@@ -292,12 +369,14 @@ async function selfTest(){
     git('commit','-qm','legacy fixture')
     const prev=git('rev-parse','HEAD').trim()
     rmSync(oldMovie.path)
-    put('dist/art/cast/Test-Field.glb','identical reduced fixture')
-    put('design/characters/test/blender/Test-Field.glb','identical reduced fixture')
+    put('dist/art/cast/Akari-Field.glb','identical reduced fixture')
+    put('design/characters/akari/blender/Akari-Field.glb','identical reduced fixture')
     git('add','-f','-A')
     git('commit','-qm','runtime and approved packaging input')
     const live=git('rev-parse','HEAD').trim()
-    assert.deepEqual(diffPolicy([localManifest(prev)],localManifest(live),{sizeOf:localSize}),[])
+    const readLocal=(path,entry)=>execFileSync('git',['cat-file','blob',entry.sha],{maxBuffer:26*MiB})
+    const result=(a,b)=>diffPolicy([localManifest(a)],localManifest(b),{sizeOf:localSize,readBlob:readLocal})
+    assert.deepEqual(result(prev,live),[])
     git('mv',oldMother.path,'design/characters/yae/Renamed.blend1')
     put('design/qa/big.html',Buffer.alloc(512*1024+1))
     put('design/characters/test/review/board.png','inert fixture only')
@@ -305,6 +384,36 @@ async function selfTest(){
     git('commit','-qm','prohibited fixture')
     const realErrors=diffPolicy([localManifest(live)],localManifest('HEAD'),{sizeOf:localSize})
     assert.deepEqual(realErrors.map(e=>e.path).sort(),['design/characters/test/review/board.png','design/characters/yae/Renamed.blend1','design/qa/big.html'])
+    git('reset','--hard',live)
+    // Inert non-media fixture bytes exercise the actual registered raw/gzip
+    // layout. A valid compressed payload must reconstruct the same Git blob.
+    const source='design/characters/fujino/blender/Fujino-Field.glb',raw='dist/art/cast/Fujino-Field.glb'
+    const packed=(path,bytes,split=true)=>{
+      const gzip=gzipSync(bytes),mid=Math.ceil(gzip.length/2)
+      put(path+'.gz.1',split?gzip.subarray(0,mid):gzip)
+      if(split)put(path+'.gz.2',gzip.subarray(mid))
+    }
+    const commit=message=>{git('add','-f','-A');git('commit','-qm',message);return git('rev-parse','HEAD').trim()}
+    const a=Buffer.from('inert approved pack v1'),b=Buffer.from('inert approved pack v2')
+    put(source,a);put(raw,a);packed(raw,a)
+    const p1=commit('registered fixture');assert.deepEqual(result(live,p1),[])
+    put(source,b);put(raw,b)
+    const stale=commit('stale packed lite');assert(result(p1,stale).some(x=>x.why.includes('updated shipped gzip')))
+    git('reset','--hard',p1)
+    put(source,b);put(raw,b);packed(raw,Buffer.from('valid gzip wrong bytes'))
+    const wrong=commit('mismatched packed lite');assert(result(p1,wrong).some(x=>x.why.includes('differ from the approved')))
+    git('reset','--hard',p1)
+    put(source,b);put(raw,b);packed(raw,b)
+    const p2=commit('correct packed update');assert.deepEqual(result(p1,p2),[])
+    put(raw+'.gz.1','bad gzip header')
+    const corrupt=commit('broken encoding');assert(result(p2,corrupt).some(x=>x.why.includes('cannot verify')))
+    git('reset','--hard',p2)
+    const yf='dist/art/yinling/Yinling-Field.glb'
+    put(yf,a);packed(yf,a,false)
+    const y1=commit('Yinling single packed part without local design input');assert.deepEqual(result(p2,y1),[])
+    put(yf,b)
+    const y2=commit('Yinling stale single part');assert(result(y1,y2).some(x=>x.why.includes('updated shipped gzip')))
+
   }finally{process.chdir(initialDir);rmSync(fixtureDir,{recursive:true,force:true})}
   const env={GITHUB_SHA:H,GITHUB_EVENT_NAME:'pull_request',GITHUB_REPOSITORY:'owner/repo'}
   const event={number:5,pull_request:{base:{repo:{full_name:'owner/repo'},sha:A},head:{sha:C},commits:2}}
@@ -325,6 +434,23 @@ async function selfTest(){
   assert.equal(issues.length,1);assert.equal(issues[0].path,scratch.path)
   response['pulls/5/commits?per_page=100&page=1'][1].sha=H
   await assert.rejects(()=>githubComparison(comparisonPins({env,event,head:H,parents:[A,C]}),api,T),/moved/)
+  // Simulate the CI's sparse checkout with only registered shipped bytes
+  // available locally. Metadata-only history must not call the reader.
+  const data=Buffer.from('inert GitHub final fixture'),compressed=gzipSync(data),mid=Math.ceil(compressed.length/2)
+  const fsPath='design/characters/fujino/blender/Fujino-Field.glb',frPath='dist/art/cast/Fujino-Field.glb'
+  const files=new Map([[frPath,data],[frPath+'.gz.1',compressed.subarray(0,mid)],[frPath+'.gz.2',compressed.subarray(mid)]])
+  const row=(path,bytes)=>({...fake(path,1,bytes.length),sha:hashBlob(bytes)})
+  const entries=[oldMother,row(fsPath,data),...[...files].map(([path,bytes])=>row(path,bytes))]
+  response['git/trees/'+T+'?recursive=1']=tree(T,entries)
+  response['git/trees/'+TH+'?recursive=1']=tree(TH,entries)
+  response['pulls/5/commits?per_page=100&page=1']=[{sha:B,commit:{tree:{sha:TH}},parents:[{sha:A}]},{sha:C,commit:{tree:{sha:T}},parents:[{sha:B}]}]
+  const reads=[]
+  const reader=path=>{reads.push(path);assert(files.has(path));return files.get(path)}
+  assert.deepEqual(await githubComparison(comparisonPins({env,event,head:H,parents:[A,C]}),api,T,reader),[])
+  assert.deepEqual(reads.sort(),[...files.keys()].sort())
+  const badReader=path=>path===frPath+'.gz.1'?Buffer.from('wrong local bytes'):reader(path)
+  assert((await githubComparison(comparisonPins({env,event,head:H,parents:[A,C]}),api,T,badReader)).some(i=>i.why.includes('pinned Git tree')))
+
   console.log('Runtime asset policy self-tests: real tree diff, history, ignored legacy, rename, size/asset guards and pinned GitHub fixture passed.')
 }
 async function main(){
@@ -335,13 +461,13 @@ async function main(){
     const env=process.env,event=JSON.parse(readFileSync(env.GITHUB_EVENT_PATH,'utf8'))
     const head=validSha(git('rev-parse','HEAD').trim(),'checkout HEAD'),parents=checkedParents(),localTree=validSha(git('rev-parse','HEAD^{tree}').trim(),'checkout tree')
     const pins=comparisonPins({env,event,head,parents})
-    console.log('Runtime asset policy comparison (metadata only): '+pins.base+' -> '+pins.head)
+    console.log('Runtime asset policy comparison (metadata plus changed runtime model checks): '+pins.base+' -> '+pins.head)
     logResult(await githubComparison(pins,apiClient(env),localTree))
     return
   }
   if(args.length===4&&args[0]==='--base'&&args[2]==='--head'){
     const [base,head]=[args[1],args[3]].map(ref=>validSha(git('rev-parse','--verify',ref+'^{commit}').trim(),'local commit'))
-    logResult(diffPolicy([localManifest(base)],localManifest(head),{label:'local result',sizeOf:localSize}))
+    logResult(diffPolicy([localManifest(base)],localManifest(head),{label:'local result',sizeOf:localSize,readBlob:(path,entry)=>execFileSync('git',['cat-file','blob',entry.sha],{maxBuffer:26*MiB,env:{...process.env,GIT_NO_LAZY_FETCH:'1'}})}))
     return
   }
   throw Error('Usage: node check-runtime-assets.mjs --self-test | --github | --base <commit> --head <commit>')

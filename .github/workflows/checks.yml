@@ -44,7 +44,7 @@ jobs:
         with:
           node-version: 26
           package-manager-cache: false
-      # 在已有必需 job 内，不进入 KNOWN_FAILING；只查询 Git 树元数据，不拉 design 大文件。
+      # 在已有必需 job 内，不进入 KNOWN_FAILING；查询 Git 树元数据及改动的已出货 GLB，不拉 design 大文件。
       - name: 游戏运行资产提交约定
         env:
           GITHUB_TOKEN: ${{ github.token }}

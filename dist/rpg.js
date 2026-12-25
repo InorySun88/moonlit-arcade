@@ -257,6 +257,10 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       if(s.cardRewards?.length&&(!q||W.rewardWait(s))){
         // The satchel marks and selects new finds until it has been looked at once.
         for(const r of s.cardRewards){const g=r.kind==='equipment'&&s.items.find(g=>g.uid===r.id);if(g)g.fresh=true}
+        // The deck page does the same for a first copy, unless it came inside a ready deck.
+        const decks=Object.entries(s.loadouts)
+        for(const {id,first} of s.cardRewards)if(first&&s.souls.red[id]&&decks.some(([k])=>G.arsenal.fits(id,k))&&!decks.some(([,d])=>d.includes(id)))
+          (s.newCards??=[]).push(id)
         cards.push(...s.cardRewards.splice(0))
         if(q)requireOK(W.resumeRewards(s))
       }else if(q){

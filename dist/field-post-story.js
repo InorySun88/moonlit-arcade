@@ -62,7 +62,7 @@ export const gateRecognition=[
   ["fujino","对对对！！就是这个！","Yes, yes! That’s it!"],
   ["fujino","在哪里听到过来着？","Where did we hear it again?"],
   ["fujino","是刚才岩城前辈在找的人。","He’s the one Mr. Iwaki was looking for.","sigh"],
-  ["akari","哦哦哦！真不愧是小凝！","Ooh! I knew you’d get it, Ning!"],
+  ["fujino","哦哦哦！真不愧是小凝！","Ooh! I knew you’d get it, Ning!"],
   ["yinling","……是银绫。","…It’s Yinling."],
   ["fujino","那不重要！ 快去告诉大叔吧！","Never mind that! Come on, let’s tell the old man!"]
 ]

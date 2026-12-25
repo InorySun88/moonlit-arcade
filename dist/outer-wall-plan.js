@@ -62,7 +62,9 @@ export function wallTarget(map,state,tile){
   }
   const past=state.campaignMode!=='challenge'&&(tile===throne.cells[1]||tile?.id===56)
   if(state.bosses['0:43']||past)return w.gate.trigger
-  if(!w.winch.open)return state.roomExploration.rooms['0:637']?.visited[w.breach.trigger.cell]?w.winch.trigger:w.breach.trigger
+  // Before the grille opens, leave the solution to exploration. Do not pin
+  // the hidden mechanism or give its exact distance away on the compass.
+  if(!w.winch.open)return state.roomExploration.rooms['0:637']?.visited[w.breach.trigger.cell]?null:w.breach.trigger
   if(!w.breach.open&&state.worldState?.receipts?.wall_guard_5?.status!=='done')return w.winch.exit.other
   if(!w.breach.open)return state.roomExploration.gateTalk?w.breach.trigger:w.outer.back
   if(w.clock.open)return throne.cells[0]
@@ -200,6 +202,7 @@ export function postGuards(map,nodes,court){
 export function operateWall(wall,g,inside=false){
   g.open=true
   wall.revision++
+  if(g===wall.winch)return {ok:true,cut:true,event:{text:'某处的门开了。',en:'Somewhere, a gate opened.'}}
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
     g===wall.postern?'运酒暗门已开，穿过鹰门桥下即可抵达大道。':
     g===wall.sluice?'水脉沉闸已升，前方是猩红酒窖。':
@@ -207,7 +210,6 @@ export function operateWall(wall,g,inside=false){
     g===wall.royal?'王家工坊正门已开。往东南走，可以从里侧打开外城门。':
     g===wall.clock?'占星工坊正门已开。西侧的老树向裂谷倾斜。':
     g===wall.tree?'老树横倒在地裂上，可以沿树干往返外城门和内城门了。':
-    g===wall.winch?'三道铁栅一同升起。穿过面前的折枪演武厅，向东回军营门房。':
     g===wall.breach?'重藏轰开了北墙。穿过缺口就是王家工坊。':
     g.foot?g.name+'已放下，可沿梯往返。':
     g.name+'已开。穿门可回到'+g.back.zone.name+'。'
@@ -284,9 +286,9 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false){
     return w.winch.open?txt('Return east to the lodge and out the main gate.','东回军营门房，穿过正门'):
       txt('The north wall is cracked. Go west along Beacon Walk.','北墙开裂　·　向西穿过点烽游廊')
   }
-  if(id===638&&!w.winch.open)return txt('Follow the braziers south to the Drummers’ Stair.','沿火盆向南，转入擂鼓阶')
+  if(id===638&&!w.winch.open)return txt('Braziers light a passage through the barracks.','火盆照亮了营房间的走道。')
   if(id===642)return w.winch.open?txt('South through Broken Lance Hall, then east to the lodge.','南穿折枪演武厅，向东回军营门房'):
-    txt('The winch is by the south grille.','南侧铁栅边有升闸绞盘')
+    txt('Old chains hang beside the steps.','台阶旁垂着几根旧铁链。')
   if(id===648&&w.winch.open)return w.depthSeal.open?txt('East through Shorn Crests to the lodge.','东进剪徽厅，回军营门房'):
     txt('East through Shorn Crests to the lodge; the western alley is sealed.','东进剪徽厅回军营门房；西侧磨刀巷被潮纹封住。')
   const ward=w.tideSeals.find(g=>g.trigger.id===id||g.back.id===id)

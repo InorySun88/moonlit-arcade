@@ -24,30 +24,41 @@ export const inCombo=b=>!!(b?.comboHits||b?.enemies.some(floating))
 export const available=b=>b.heat-b.heatUsed
 // 玩家回合内跨过 90% 开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
 export const chargeHeld=G.chargeHeld=b=>!!(b.shieldCarry&&b.shieldTurn===b.turn&&b.enemies.some(e=>e.hp>0&&e.violet))
+export const pendingAnswer=b=>chargeHeld(b)&&b.enemies.some(e=>e.hp>0&&e.violet&&e.answer)
+// 结束回合时首领会打出的伤害：刚开盾是抢攻，紫盾到期是蓄力连段。
 export function pendingCharge(s,heat=s.battle.heat){
-  const b=s.battle
-  if(chargeHeld(b))return 0
+  const b=s.battle,held=chargeHeld(b)
   // Use the same whole-guard priority and enemy order as shield settlement,
   // but advance local cursors only; the preview cannot spend buffs or RNG.
   const guards={summon:b.summon,isshin:b.isshin||(!b.summon&&b.awaitingCounter),wingGuard:b.wingGuard,
     physicalBlocks:b.physicalBlocks,phantomEvades:b.phantomEvades,evades:b.evades}
-  let bookEvades=b.summon?0:b.bookEvades||0,sum=0
-  for(const e of b.enemies)if(e.hp>0&&e.violet){
-    const whole=G.katana.wholeGuard(guards,e.stage.element)
+  let bookEvades=b.summon?0:b.bookEvades||0,sum=0,stolen=false
+  const whole=element=>{
+    const guard=G.katana.wholeGuard(guards,element)
     // A successful whole-attack riposte returns control before any later boss acts.
-    if(whole==='isshin'||whole==='wingGuard'){
-      const stance=guards[whole]
-      if(!stance.reacted&&(stance.card.move.sword!=='bastion'||b.block>sum))break
+    if(guard==='isshin'||guard==='wingGuard'){
+      const stance=guards[guard]
+      if(!stance.reacted&&(stance.card.move.sword!=='bastion'||b.block>sum)){stolen=true;return true}
     }
-    if(whole==='isshin'){
+    if(guard==='isshin'){
       guards.isshin=null
       if(!guards.summon)guards.wingGuard=null
-    }else if(whole==='wingGuard')guards.wingGuard=null
-    else if(whole)guards[whole]--
-    else if(guards.summon||!guards.isshin?.book){
-      const skip=Math.min(bookEvades,e.stage.hits)
-      bookEvades-=skip;sum+=G.chargeThreat(s,e,heat,skip)
-    }
+    }else if(guard==='wingGuard')guards.wingGuard=null
+    else if(guard)guards[guard]--
+    return !!guard
+  }
+  for(const e of b.enemies)if(e.hp>0&&e.violet&&(!held||e.answer)){
+    if(whole(held?G.answerSkill(s,e).element:e.stage.element)){if(stolen)break;continue}
+    if(!guards.summon&&guards.isshin?.book)continue
+    const blows=held?G.answerThreat(s,e,heat):[],hits=held?blows.length:e.stage.hits,skip=Math.min(bookEvades,hits)
+    bookEvades-=skip
+    sum+=held?blows.slice(skip).reduce((n,v)=>n+v,0):G.chargeThreat(s,e,heat,skip)
+    const follow=G.followThreat(s,e,heat)
+    heat=follow.heat
+    if(!follow.damage)continue
+    if(whole()){if(stolen)break}
+    else if(bookEvades)bookEvades--
+    else sum+=follow.damage
   }
   return sum
 }

@@ -201,6 +201,7 @@ for(const [family,rules] of book){
     assert.equal(A.legal(journey.state,deck,family),'');assert.equal(A.legal(journey.state,own20,family),'')
     for(let seed=1;seed<=6;seed++){
       const s=battle(family,{seed:seed*7919,foes:1+seed%2,style}),b=s.battle
+      s.crit=0
       for(let round=0;round<2;round++){
         const turn=b.turn
         for(let n=0;b.turn===turn;n++){
@@ -220,12 +221,18 @@ for(const [family,rules] of book){
           const thrown=b.events.slice(at).filter(e=>e.type==='damage'&&e.follow),follow=thrown.length
           const promised=(p.art?.strikes||[]).reduce((n,x)=>n+x.n*(x.all?alive:1),0)
           assert.equal(follow,promised,d.name+' follow-up strikes')
+          const mainFace=(p.note||'').split('＋')[0]
+          if(d.move.power)for(const h of b.events.slice(at).filter(e=>e.type==='damage'&&!e.follow)){
+            const scoped=mainFace.includes('仅追踪目标必暴')
+            assert.equal(h.critical,scoped?h.target===p.art.prey:/必暴/.test(mainFace),d.name+' '+p.note)
+          }
           // Every volley named on the face lands with that number on the enemy it is meant for.
           const face=d.move.power?(p.note||'').split('＋').slice(1):(p.note||'').split('追击 ')[1]?.split('＋')||[]
           const volleys=(p.art?.strikes||[]).filter(x=>x.n);let k=0
           assert.equal(face.length,volleys.length,d.name+' '+p.note)
           for(const [j,x] of volleys.entries()){
             const hits=thrown.slice(k,k+=x.n*(x.all?alive:1)),h=hits.find(h=>h.target===(x.target||aim))
+            if(h)assert.equal(h.critical,/必暴/.test(face[j]),d.name+' '+p.note+' critical')
             if(h)assert(Math.abs(h.raw/atk*100-face[j].match(/(\d+)%/)[1])<1.01,d.name+' '+p.note+' '+h.raw/atk)
           }
           assert(b.heat===p.heat&&b.heatUsed===p.heatUsed&&b.scale===p.scale,d.name+' price')
@@ -263,7 +270,7 @@ for(const [family,rules] of book){
     assert(G.playCard(s,b.hand.indexOf(back)).ok)
     assert.equal(arts.readout(b),blank,style+' leaves nothing behind')
   }
-  await import('./check-arts-'+family+'.mjs').then(m=>m.default({G,cards,styles,battle,cast,give,quote,arts,cues}))
+  await import('./check-arts-'+family+'.mjs').then(m=>m.default({G,cards,styles,battle,cast,give,quote,arts,cues,initialState:journey.state}))
 }
 if(book.length)console.log('武器共通与流派规则：'+book.length+' 种武器，随机合法出牌 '+plays+' 次，预览、追击、热量、读档与换武清空均一致。')
 else console.log('武器规则管线：增伤、追击、转向、读数与清空通过。尚未登记武器。')

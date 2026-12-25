@@ -128,10 +128,11 @@ export function checkBookGuards({G,journey,battle}){
     if(!second)assert.deepEqual([t.name,t.hits],['狐火·双响',2])
     charge(s,u,t)
     if(second)b.extraTurns=1
-    const expected=phantom?0:G.chargeThreat(s,u,b.heat,+step)
+    const follow=phantom?0:G.followThreat(s,u),expected=phantom?0:G.chargeThreat(s,u,b.heat,+step)+follow
+    assert.equal(follow>0,!phantom,'a charge that lands is followed by the pursuit')
     const {forecast,loss,events}=capture(q)
     assert.equal(forecast,expected);assert.equal(loss,expected)
-    assert.equal(damage(events,u).length,phantom?0:t.hits-Number(step))
+    assert.equal(damage(events,u).length,phantom?0:t.hits+1-Number(step))
     assert.equal(evade(events,u),Number(phantom||step))
     assert.equal(copies(events),+phantom)
     assert.deepEqual(guardState(b),[0,+(phantom&&step),0,0])
@@ -140,7 +141,7 @@ export function checkBookGuards({G,journey,battle}){
 
   // Original independent two-charge reproduction: a genuine zone-1 pair
   // with different charge budgets, selected unit1 but settlement starts at 0.
-  for(const [phantom,step,loss] of [[true,false,79],[false,true,99],[true,true,39]]){
+  for(const [phantom,step,loss] of [[true,false,77],[false,true,100],[true,true,46]]){
     const q=encounter(phantom,step,'pair'),{s,b}=q,[a,z]=b.enemies
     for(const [i,u] of b.enemies.entries()){
       const t=cfg(b,u).thresholds.find(x=>x.hits===2);assert.equal(t.id,'phase_'+(i+1))
@@ -151,7 +152,7 @@ export function checkBookGuards({G,journey,battle}){
     assert.deepEqual([forecast,actual,b.enemyIndex],[loss,loss,1])
     assert.deepEqual(events.filter(e=>e.charged).map(e=>e.actor),[a.instanceId,z.instanceId])
     assert.deepEqual([damage(events,a).length,damage(events,z).length,evade(events,a),evade(events,z),copies(events)],
-      [phantom?0:1,phantom&&step?1:2,1,+(phantom&&step),+phantom])
+      [phantom?0:2,phantom&&step?2:3,1,+(phantom&&step),+phantom])
     assert.deepEqual(guardState(b),[0,0,0,0])
   }
 
@@ -236,7 +237,7 @@ export function checkBookGuards({G,journey,battle}){
     charge(s,u,cfg(b,u).thresholds.find(x=>x.hits===2))
     const {forecast,loss,events}=capture(q)
     assert.deepEqual([forecast,loss],[0,0])
-    assert.equal(evade(events,u),wing?1:2)
+    assert.equal(evade(events,u),wing?1:3,'the pursuit is dodged like the two hits before it')
     assert.equal(events.filter(e=>e.type==='card-start'&&e.id===one.id&&e.name.endsWith('反击')).length,wing?0:2)
     assert.equal(events.filter(e=>e.type==='card-start'&&e.id===thin.id&&e.name.endsWith('反击')).length,wing?1:0)
   }

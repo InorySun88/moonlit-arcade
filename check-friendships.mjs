@@ -239,7 +239,8 @@ for(const mode of ['challenge','all-cards']){
   const unique=s.items.filter(g=>g.templateId===signature);assert.equal(unique.length,1);assert.equal(unique[0].covenantGift,'fujino')
   assert(!j.offer('fujino',20).ok);const end=sig(s);s=(j=reload(mode,db)).state
   assert.equal(sig(s),end);assert.equal(status(s,'fujino').rank,20);assert(!j.offer('fujino',19).ok)
-  const play=structuredClone(s)
+  // 固定发牌，别让前面自动战斗用掉多少随机数决定起手牌。
+  const play=structuredClone(s);play.rng=1
   assert(G.startBattle(play,{zone:0,node:1,type:'战斗',monsters:[{id:'court_ember'}]}).ok)
   assert.equal(play.battle.arm,'greatsword')
   // An index from an earlier hand is a normal rejected action, not a fault.

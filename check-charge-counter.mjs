@@ -25,36 +25,38 @@ export function checkChargeCounter(G,createJourney,world,map,slot,pendingCharge)
     else assert(j.dispatch({type:'endTurn'}).ok)
     return Array.from(b.events.slice(n))
   }
-  const idle=es=>assert(!es.some(e=>e.charged||e.type==='enemy-decision'||e.type==='counter-turn'||e.type==='enemy-windup'))
-  assert.deepEqual([s.lv,s.hp,s.battle.turn,pendingCharge(s),shields(s.battle)],[1,220,2,0,[305,419]])
+  const answers=es=>es.filter(e=>e.answer).map(e=>e.actor),ids=b=>Array.from(b.enemies,e=>e.instanceId)
+  const threat=pendingCharge(s)
+  assert.deepEqual([s.lv,s.hp,s.battle.turn,shields(s.battle)],[1,220,2,[305,419]]);assert(threat>0)
+  // 两面盾刚开就交回合：两位各抢攻一次，紫盾各减半；下回合末两位再放蓄力。
   const [direct]=start(raw),sb=direct.state,bb=sb.battle
-  idle(act(direct));assert.deepEqual([sb.hp,bb.turn,shields(bb)],[220,3,[305,419]])
-  const expected=Math.max(0,pendingCharge(sb)-bb.block),es=act(direct)
-  assert.deepEqual(es.filter(e=>e.charged).map(e=>e.actor),Array.from(bb.enemies,e=>e.instanceId))
-  assert(expected>0);assert.equal(220-sb.hp,expected)
+  sb.dodge=sb.block=0;bb.block=0
+  const cost=Array.from(bb.enemies,e=>G.court.answerCost(e))
+  const first=act(direct)
+  assert.deepEqual(answers(first),ids(bb));assert(!first.some(e=>e.charged))
+  assert.equal(220-sb.hp,threat)
+  assert.deepEqual([bb.turn,shields(bb)],[3,[305-cost[0],419-cost[1]]])
+  bb.states=[]
+  const left=sb.hp,expected=Math.max(0,pendingCharge(sb)-bb.block),es=act(direct)
+  assert.deepEqual(es.filter(e=>e.charged).map(e=>e.actor),ids(bb));assert.deepEqual(answers(es),[])
+  assert(expected>0);assert.equal(left-sb.hp,expected)
   for(const early of [false,true]){
     const [guarded,gs]=start(raw),sg=guarded.state,bg=sg.battle,card='arts_oath_6'
-    if(early){
-      idle(act(guarded,card));assert.deepEqual([sg.hp,bg.turn,shields(bg)],[220,3,[289,419]])
-      assert.equal(pendingCharge(sg),0)
-      guarded.save()
-    }else idle(act(guarded))
+    sg.dodge=sg.block=0
+    if(!early){act(guarded);bg.states=[]}
+    guarded.save()
     const [resumed]=start(gs.getItem(slot)),sr=resumed.state,br=sr.battle
-    if(early){
-      idle(act(resumed,'arts_oath_7'))
-      assert.equal(br.turn,3,'the next ordinary card must not hand the turn away')
-    }
-    const prior=br.turn,combat=act(resumed,early?undefined:card)
-    const [a,z]=br.enemies
-    assert.deepEqual(combat.filter(e=>e.charged).map(e=>e.actor),[a.instanceId])
+    const [a,z]=br.enemies,hp=sr.hp,prior=br.turn,held=shields(br),combat=act(resumed,card)
+    // 早出接住抢攻，晚出接住蓄力。两种都抢回回合，第二位来不及出手。
+    if(early){assert.deepEqual(answers(combat),[a.instanceId]);assert(!combat.some(e=>e.charged))}
+    else{assert.deepEqual(combat.filter(e=>e.charged).map(e=>e.actor),[a.instanceId]);assert.equal(a.violet,0)}
     assert(combat.some(e=>e.type==='parry'&&e.source===a.instanceId))
     assert(combat.some(e=>e.type==='card-start'&&e.forced&&e.id===card&&e.targets.includes(a.instanceId)&&e.targets.includes(z.instanceId)))
     assert(!combat.some(e=>e.type==='damage'&&e.target==='player'))
     assert(combat.some(e=>e.type==='counter-turn'))
-    assert.deepEqual([sr.hp,br.turn,br.shieldTurn,a.violet],[220,prior+1,prior+1,0]);assert(z.violet>0)
-    const later=act(resumed)
-    assert.deepEqual(later.filter(e=>e.charged).map(e=>e.actor),[z.instanceId])
-    assert.equal(z.violet,0)
+    assert.deepEqual([sr.hp,br.turn,br.shieldTurn],[hp,prior+1,prior+1]);assert(z.violet>0&&z.violet<held[1])
+    assert(!answers(act(resumed)).length)
+    if(!early)assert.equal(z.violet,0)
   }
   // The counter itself can push the *other* foe through 90%. Opening its
   // shield is a real non-attack: give control back first, and open it without
@@ -67,8 +69,9 @@ export function checkChargeCounter(G,createJourney,world,map,slot,pendingCharge)
     assert(G.startBattle(t,ctx).ok)
     for(const index of [3,2,1,2,0,1,4,3,2,0,3,0,1,4])assert(G.dispatch(t,{type:'play',index}).ok)
     q.save();const [r]=start(qs.getItem(slot)),b=r.state.battle
-    assert.deepEqual(shields(b),[330,0]);idle(act(r,'arts_oath_6'))
-    const startTurn=b.turn,ev=act(r),reclaimed=ev.findIndex(e=>e.type==='counter-turn')
+    // 直接到蓄力到期的那个回合，再用同一张反击牌接。
+    assert.deepEqual(shields(b),[330,0]);delete b.shieldCarry;delete b.enemies[0].answer
+    const startTurn=b.turn,ev=act(r,'arts_oath_6'),reclaimed=ev.findIndex(e=>e.type==='counter-turn')
     assert(reclaimed>=0)
     assert.deepEqual(ev.slice(0,reclaimed).filter(e=>e.type==='enemy-decision').map(e=>e.intent),['charged'])
     assert.deepEqual(ev.slice(reclaimed).filter(e=>e.type==='enemy-decision').map(e=>e.intent),['phase'])

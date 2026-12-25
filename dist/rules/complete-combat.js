@@ -675,7 +675,7 @@ function stopWholeAttack(s,e,element,hit,charged=false){
  if(k&&(k.wholeGuard(b,element)||!charged&&!bookStance))return k.enemyAttack(s,e.instanceId,hit,element);
  hit();return false;
 }
-function monsterSkill(s,e,skill,phaseAttack=1,chain=0){
+function monsterSkill(s,e,skill,phaseAttack=1,chain=0,set=skill===e.stage){
  const b=s.battle,charged=skill===e.stage,hits=skill.hits||1;
  G.log(s,e.name+' · '+skill.name+(skill.description?'：'+skill.description:''));
  if(skill.power>0){
@@ -701,28 +701,28 @@ function monsterSkill(s,e,skill,phaseAttack=1,chain=0){
   }
  }
  if(e.hp>0&&actorHP(s)>0)monsterSkillEffects(s,e,skill);
- if(!chain&&skill.power>0)pursue(s,e,hits,phaseAttack);
+ if(!chain&&skill.power>0)pursue(s,e,hits,phaseAttack,set);
 }
 // 抢攻：首领每被打过一条转阶线，就在那个回合结束时还手一次，用自己的常规起手式接追击。
 // 当回合打破刚开的紫盾可以取消。破盾之后又跨过下一线的，同样会还手，然后才开下一面盾。
-const crossing=e=>e.thresholdQueue?.[0]||e.stage;
+// 紫盾到期未破时只放蓄力，不另外抢攻。
 function answerSkill(s,e){const d=monster(s,e);return (d.demoStats||d).randomSkills[0];}
 function willAnswer(b,e){
  if(e.hp<=0||b.shieldTurn!==b.turn)return false;
- return e.thresholdQueue?.length?e.answered!==crossing(e).id:!!(e.violet&&e.answer&&G.chargeHeld(b));
+ return e.violet?!!e.answer&&G.chargeHeld(b):!!e.thresholdQueue?.length&&e.answered!==e.thresholdQueue[0].id;
 }
 function answerShields(s,actors){
  const b=s.battle,selected=b.enemyIndex;
  I.saveEnemy(s);
  for(const e of actors){
   if(e.hp<=0||actorHP(s)<=0||b.counterReady)continue;
-  delete e.answer;e.answered=crossing(e).id;
+  delete e.answer;e.answered=(e.violet?e.stage:e.thresholdQueue[0]).id;
   G.selectEnemy(s,b.enemies.indexOf(e));
   const skill=answerSkill(s,e);
   record(s,'enemy-windup',{actor:e.instanceId,target:b.summon?.id||'player',artPhase:G.bossArtPhase(s,e),answer:true,
    name:skill.name,skillId:skill.id,hits:skill.hits||1,heat:b.summon?0:Math.ceil(b.heat||0),cap:b.heatCap,combo:1});
   G.log(s,e.name+' · 以「'+skill.name+'」抢攻。');
-  G.katana.enemyAction(s,()=>monsterSkill(s,e,skill,G.court.answerPower));
+  G.katana.enemyAction(s,()=>monsterSkill(s,e,skill,G.court.answerPower,0,true));
   // 出手就露空当：抢攻耗掉一部分紫盾。盾还没开的，开出来时就少这一份。
   if(e.violet)e.violet=Math.max(1,e.violet-G.court.answerCost(e));
   I.saveEnemy(s);
@@ -732,29 +732,28 @@ function answerShields(s,actors){
  }
  if(b.enemies[selected]?.hp>0)G.selectEnemy(s,selected);
 }
-// 预览用：不改存档，不掷骰子。追击的加热会留给后面出手的敌人。
-function previewHit(s,e,power,heat){
- return Math.round(Math.max(1,Math.round(enemyAttackStat(e)*power-effectiveDefense(s,e)))*(100+Math.ceil(heat))/100);
+// 预览用：不改存档，不掷骰子。
+function previewHit(s,e,power,phase,heat){
+ return Math.round(Math.max(1,Math.round(enemyAttackStat(e)*power*phase-effectiveDefense(s,e)))*(100+Math.ceil(heat))/100);
 }
 // 除了刚开盾的抢攻，其余出手都在起身换阶之后。
 function risen(b,e){return e.stage?.onRise&&!(e.violet&&G.chargeHeld(b))?{...e,stage:{...e.stage,buff:e.stage.onRise}}:e;}
 function answerThreat(s,e,heat=s.battle.heat){
  const skill=answerSkill(s,e);
- return Array(skill.hits||1).fill(previewHit(s,risen(s.battle,e),skill.power*G.court.answerPower,s.battle.summon?0:heat));
+ return Array(skill.hits||1).fill(previewHit(s,risen(s.battle,e),skill.power,G.court.answerPower,s.battle.summon?0:heat));
 }
 function followThreat(s,e,heat=s.battle.heat,phase=1){
  const b=s.battle;
- if(!b.arm||b.summon||!heat)return {damage:0,heat};
+ if(!b.arm||b.summon||!heat)return 0;
  e=risen(b,e);
- const next=G.court.pursuit(e,b.turn);
- heat=Math.max(heat,Math.min(b.heatCap,heat+next.heat));
- return {damage:previewHit(s,e,next.power*phase,heat),heat};
+ return previewHit(s,e,G.court.pursuit(e,b.turn).power,phase,heat);
 }
-function pursue(s,e,hits,phase){
+// 抢攻和蓄力后的追击（set）不加热：散热变长会让首领多一次没有预告的行动。
+function pursue(s,e,hits,phase,set=false){
  const b=s.battle;
  if(!b.arm||b.summon||!b.heat||b.counterReady||e.hp<=0||actorHP(s)<=0)return;
  const next=G.court.pursuit(e,b.turn),before=b.heat;
- e.heatedTurn=b.turn;
+ if(set)next.heat=0;else e.heatedTurn=b.turn;
  b.heat=Math.max(before,Math.min(b.heatCap,b.heat+next.heat));
  const added=Math.ceil(b.heat)-Math.ceil(before);
  if(added)G.log(s,e.name+' · 追加热量 +'+added+'%');

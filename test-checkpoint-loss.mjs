@@ -51,7 +51,8 @@ export function checkCheckpointLoss({G,make,newMemory}){
     go(post);assert(j.fieldContact(point,0,0)?.alert&&j.fieldContact(point,0,3)?.ok)
     for(let i=0;s.battle&&i<100;i++){
       const b=s.battle
-      for(let n=0;n<6&&s.battle===b&&!b.enemies.some(e=>e.violet);n++){
+      // 开过盾就只出一张牌、留着热量挨打，确保这场会输。
+      for(let n=0;n<(b.enemies.some(e=>e.stage)?1:6)&&s.battle===b&&!b.enemies.some(e=>e.violet);n++){
         const candidates=b.hand.map((id,index)=>({index,card:G.definition(s,id)}))
           .filter(({index,card})=>!G.cardReason(s,index)&&!card.move?.finish)
           .map(o=>({...o,heat:G.combos.plan(s,o.card,o.index)?.heat-b.heat})).filter(o=>o.heat>0).sort((a,b)=>b.heat-a.heat)

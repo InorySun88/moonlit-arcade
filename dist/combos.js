@@ -55,11 +55,10 @@ export function pendingCharge(s,heat=s.battle.heat){
     bookEvades-=skip
     sum+=answer?blows.slice(skip).reduce((n,v)=>n+v,0):G.chargeThreat(s,e,heat,skip)
     const follow=G.followThreat(s,e,heat,answer?G.court.answerPower:1)
-    heat=follow.heat
-    if(!follow.damage)continue
+    if(!follow)continue
     if(whole()){if(stolen)break}
     else if(bookEvades)bookEvades--
-    else sum+=follow.damage
+    else sum+=follow
   }
   return sum
 }

@@ -6,19 +6,20 @@ import {createYinling,strideClock} from './yinling.js'
 const urls={field:new URL('./art/yinling/Yinling-Field.glb',import.meta.url),
   near:new URL('./art/yinling/Yinling.glb',import.meta.url)}
 // The title waits for the field export and the host sends .glb uncompressed. This lossless gzip of it,
-// written by prepare-character-assets.mjs, is a megabyte smaller. Without it the .glb still works.
-async function unpackField(){
+// written by prepare-character-assets.mjs, is a megabyte smaller. If it is lost, damaged or not a model,
+// the .glb gets one try.
+async function readPacked(loader){
   if(typeof DecompressionStream==='undefined')return
   try{
     const res=await fetch(new URL('./art/yinling/Yinling-Field.glb.gz.1',import.meta.url))
-    if(res.ok)return await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    if(res.ok)return await loader.parseAsync(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),'')
   }catch{}
 }
 export async function readYinling(detail='field'){
   const {GLTFLoader}=await import('./vendor/GLTFLoader.js')
-  const loader=new GLTFLoader(),packed=detail==='field'&&await unpackField()
+  const loader=new GLTFLoader(),packed=detail==='field'&&await readPacked(loader)
   // The roster keeps the field asset. Keep its rig and clips, not the parser and its source buffers.
-  const {scene,animations}=await(packed?loader.parseAsync(packed,''):loader.loadAsync(urls[detail].href))
+  const {scene,animations}=packed||await loader.loadAsync(urls[detail].href)
   return {scene,animations}
 }
 const nameOf=o=>o.userData.name||o.name

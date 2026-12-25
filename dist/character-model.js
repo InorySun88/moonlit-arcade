@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {boundSkin,joinSkins} from './skin-bounds.js'
-import {shippedFiles,tierFor} from './character-assets.js'
+import {plainCopy,shippedFiles,tierFor} from './character-assets.js'
 
 let selected=null
 const listeners=new Set()
@@ -15,7 +15,16 @@ export function bindModelQuality(select){
   sync();select.addEventListener('input',sync)
 }
 export async function readCharacterModel(id,tier,signal){
-  const paths=shippedFiles(id,tier),base=new URL('./art/cast/',import.meta.url)
+  const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
+  try{return await readFiles(files,signal)}
+  catch(error){
+    // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
+    if(!plain||files.includes(plain)||signal.aborted)throw error
+    return readFiles([plain],signal)
+  }
+}
+async function readFiles(paths,signal){
+  const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal})
     if(!res.ok)throw Error(paths[i]+': '+res.status)

@@ -14,6 +14,8 @@ export function modelFile(id,tier){
 // The host sends .glb uncompressed. The two models met first in the outer wall also ship as
 // lossless gzip, about 40% smaller. Browsers without DecompressionStream keep the .glb.
 export const packedLite=['fujino','court_ember']
+// The plain file behind a packed lite model. The three packed full exports have none.
+export const plainCopy=(id,tier)=>tier==='lite'&&packedLite.includes(id)?modelFile(id,tier):null
 export function shippedFiles(id,tier){
   const file=modelFile(id,tier)
   if(tier==='lite'&&packedLite.includes(id)&&typeof DecompressionStream!=='undefined')return [file+'.gz.1',file+'.gz.2']

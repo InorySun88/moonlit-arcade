@@ -760,7 +760,9 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   const stage=new T.PerspectiveCamera(),stageLayer=6,anywhere=new T.Sphere()
   let rehearsed=new WeakMap(),registry
   stage.layers.set(stageLayer)
-  function rehearse(root){
+  function rehearse(root,parallelOnly=false){
+    // Without this extension a link can only be waited for, so doing it early just moves the long frame.
+    if(parallelOnly&&!renderer.extensions.has('KHR_parallel_shader_compile'))return false
     // A lost context takes all of this along. Wait, then start over in the restored one.
     if(renderer.getContext().isContextLost())return true
     if(registry!==renderer.properties){registry=renderer.properties;rehearsed=new WeakMap()}

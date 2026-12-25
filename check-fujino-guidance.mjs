@@ -345,7 +345,7 @@ async function checkJuzoArrival(){
   let left=20,steps=0,stand
   const at=(away,shot)=>{
     const before=steps
-    actor.update(true,{x:x+away,y:0,z},.016,shot,false,false,true,root=>{assert(root===stand&&!root.visible);steps++;if(left!==left)throw Error('step');return left>0&&left-->0})
+    actor.update(true,{x:x+away,y:0,z},.016,shot,false,false,true,(root,parallelOnly)=>{assert(root===stand&&!root.visible&&parallelOnly);steps++;if(left!==left)throw Error('step');return left>0&&left-->0})
     return [steps-before,stand?.visible]
   }
   globalThis.fetch=async()=>new Response(packed)

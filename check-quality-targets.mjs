@@ -75,8 +75,8 @@ try{
     const dress=mesh(new T.SkinnedMesh(new T.BufferGeometry()),new T.MeshStandardMaterial({map}))
     const boots=mesh(new T.Mesh(),new T.MeshStandardMaterial()),spareBody=mesh(new T.Mesh(),new T.MeshStandardMaterial())
     spareBody.visible=guide.visible=false;sun.castShadow=true;sun.shadow.map=live;scene.add(sun,guide)
-    let target=null,lost=false,broken=false
-    const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>true},shadowMap:{},
+    let target=null,lost=false,broken=false,parallel=true
+    const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>parallel},shadowMap:{},
       getContext:()=>({isContextLost:()=>lost}),
       setPixelRatio(){},setSize(){},getDrawingBufferSize:v=>v.set(320,180),setRenderTarget(t){target=t},
       properties:{get:m=>({currentProgram:{isReady:()=>ready.has(m)}})},
@@ -95,7 +95,10 @@ try{
     }
     const run=n=>{for(let i=0;i<n;i++){pipe.rehearse(guide);untouched()}}
     run(5);assert.deepEqual(compiled,[dress,boots]);assert.deepEqual(uploads,[map]);assert.equal(draws.length,0,'drawn before its program was linked')
-    ready.add(dress.material);ready.add(boots.material);run(2)
+    ready.add(dress.material);ready.add(boots.material)
+    // Asked to work only where links run in parallel, it does nothing elsewhere.
+    parallel=false;assert.equal(pipe.rehearse(guide,true),false);untouched();assert.equal(draws.length,0);parallel=true
+    run(2)
     assert.deepEqual(draws,[[dress,true],[boots,true]]);assert.equal(pipe.rehearse(guide),false)
     pipe.resize(0);run(5);assert.deepEqual(draws.slice(2),[[dress,false],[boots,false]]);assert.equal(pipe.rehearse(guide),false)
     // Nothing is asked of a lost context, and the restored one starts from nothing.

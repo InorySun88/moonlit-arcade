@@ -28,7 +28,7 @@ export function juzo(layer,wall){
     else if(!shown){
       const close=away<16
       let waiting=!(met&&close)&&waited++<600
-      try{for(let i=close?8:3;waiting&&i--;)waiting=rehearse(stand)}
+      try{for(let i=close?8:3;waiting&&i--;)waiting=rehearse(stand,true)}
       catch(error){waiting=false;console.warn('重藏模型未能提前准备',error)}
       shown=!waiting
       if(shown){met=true;waited=0}

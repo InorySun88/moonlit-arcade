@@ -891,6 +891,10 @@
   #turnEnd small{font-size:clamp(10px,2.81vw,14px)}
 }
 @media(max-height:480px) and (orientation:landscape){
+  /* A two-line purple-shield deadline must fit the short landscape control.
+     Grow upward from its existing dock; do not crop/downsize the risk text. */
+  #battle:has(#adversaries .enemy.charging) #turnEnd{min-height:44px;padding-block:1px}
+  #battle:has(#adversaries .enemy.charging) #turnEnd span{margin-bottom:0;line-height:1.12}
   #recovery{bottom:4px;padding:.42em .9em;width:56vw;font-size:13px}
   #recovery .coolTrack{margin:.24em 0 .36em}
 }

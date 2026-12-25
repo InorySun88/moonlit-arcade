@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export function checkPhases(G,battle,play,cards,counters){
+export function checkPhases(G,battle,play,cards,counters,pendingCharge){
   const bosses=Object.values(G.getContent().monsters).filter(d=>d.bossRules)
   assert.equal(bosses.length,128)
   assert.equal(new Set(bosses.map(d=>JSON.stringify(d.thresholds.map(t=>t.buff)))).size,bosses.length)
@@ -80,15 +80,18 @@ export function checkPhases(G,battle,play,cards,counters){
       }
       // The triggering hand can end without firing the charge or losing its normal full shield window.
       if(line===.9){
-        const continued=b.turn,carryStart=b.events.length
+        const continued=b.turn,carryStart=b.events.length,held=s.hp
+        // The end-turn button must not threaten a blow that this turn cannot trigger.
+        assert(pendingCharge(s)===0&&G.chargeThreat(s,e)>0)
         assert(G.endTurn(s).ok)
-        assert.equal(b.turn,continued+1)
+        assert.equal(b.turn,continued+1);assert.equal(s.hp,held)
         assert(b.shieldTurn===b.turn&&e.violet&&!b.shieldCarry)
         assert(!b.events.slice(carryStart).some(x=>x.charged))
       }
       // The deadline fires before an extra turn or a single tick of cooling.
       b.heat=37;b.heatUsed=16;b.block=4;b.extraTurns=1
       const start=s.hp,expected=G.chargeThreat(s,e),n=b.events.length
+      assert.equal(pendingCharge(s),expected)
       assert(G.endTurn(s).ok)
       const events=b.events.slice(n)
       assert.equal(events.filter(x=>x.charged).length,1)
@@ -226,6 +229,38 @@ export function checkPhases(G,battle,play,cards,counters){
     assert.equal(s.hp,hp)
     assert.equal(b.heat,cards[id].move.book==='isshin'||['over','moon'].includes(cards[id].move.metric)?0:48)
     assert.equal(b.riposte,cards[id].move.boost)
+  }
+  // The 90% handoff is not an enemy attack. None of the five cards can cause
+  // an early charge, fake a counter, or surrender the next player hand.
+  for(const id of counters){
+    const s=fight('lord_0',cards[id].move.school),b=s.battle,e=b.enemies[0]
+    cross(s,.9)
+    b.heat=48;b.heatUsed=20
+    const m=cards[id].move
+    if(m.metric==='dodge'){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
+    const turn=b.turn,n=b.events.length
+    play(s,id)
+    const es=b.events.slice(n)
+    assert(!es.some(v=>v.charged||v.type==='enemy-windup'||v.type==='counter-turn'),id)
+    assert(e.violet&&!e.shattered&&!b.isshin&&b.turn===turn+1,id)
+    assert.equal(!!b.wingGuard,m.metric==='dodge',id)
+    assert.equal(!!b.awaitingCounter,!m.book&&m.metric!=='dodge',id)
+    const ordinary=b.hand.findIndex((uid,i)=>!G.cardReason(s,i)&&!G.definition(s,uid).move?.counter)
+    assert(ordinary>=0,id+' must have an ordinary playable card')
+    assert(G.playCard(s,ordinary).ok);assert.equal(b.turn,turn+1,id+' must leave the new hand open')
+  }
+  // A held enemy charge is not immunity to an independent end-of-turn status.
+  // Keep both ordinary shield absorption and an explicitly bypassing effect.
+  for(const bypassShield of [false,true]){
+    const s=fight('lord_0','oath'),b=s.battle
+    cross(s,.9);s.hp=100;b.block=30
+    b.states.push({id:'bleed',clock:'player-turn',remaining:1,damage:7,source:'bleed-control',bypassShield})
+    const at=b.events.length
+    play(s,'arts_oath_6')
+    const events=b.events.slice(at)
+    assert.equal(s.hp,bypassShield?93:100);assert(!events.some(e=>e.charged||e.type==='enemy-decision'))
+    assert.deepEqual(Array.from(events.filter(e=>e.type==='damage'&&e.target==='player'),e=>[e.source,e.hp,e.shield]),[['bleed-control',bypassShield?7:0,bypassShield?0:7]])
+    assert(b.block>0&&b.enemies[0].violet)
   }
   console.log('All '+bosses.length*3+' boss phases, shield deadlines, counters, overflow, vulnerability and lethal hits passed.')
 }

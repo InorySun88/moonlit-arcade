@@ -31,7 +31,7 @@ function checkedSurfaces(contact,tier){
  const pairs=Object.values(contact.pairs)
  assert.equal(pairs.length,91)
  assert(contact.geometry.brassard.includes('Brassard | Brocade'))
- if(tier!=='web')for(const part of ['Studs','Tracery'])assert(contact.geometry.brassard.includes('Brassard | '+part))
+ if(contact.sourceSha256)for(const part of ['Studs','Tracery'])assert(contact.geometry.brassard.includes('Brassard | '+part))
  for(const pair of ['brassard/skin','crown/skin','sash/pleats','flounce/waistband','earrings/skin','earrings/wisps',
   'earrings/nape','earrings/crown','earrings/braid','earrings/pendants'])assert.deepEqual(contact.pairs[pair],[],pair)
  assert(pairs.every(rows=>rows.length===0))
@@ -88,7 +88,7 @@ function checkedSurfaces(contact,tier){
   if(tier==='portrait')layers.push(['Pleats | Return 1','Train | Cochineal'])
   layers.push(...legs)
   parts.push(...new Set([...layers,...finishes].flat()))
-  if(tier==='portrait')layers.push(...finishes,...edges)
+  if(tier==='portrait')layers.push(...edges)
   else layers.push(...edges.slice(0,2))
   assert.deepEqual(contact.linings,Object.fromEntries(layers.map(pair=>[pair.join('/'),[]])))
  }
@@ -111,7 +111,7 @@ if(source===root&&!dump){
 }
 
 const tiers=['portrait','web']
-const pages={},reference=new Map()
+const pages={},documents={},reference=new Map()
 for(const page of ['viewer','web']){
  const html=read(page+'.html').toString()
  assert(!/<(?:script|img) [^>]*src=/.test(html))
@@ -137,9 +137,9 @@ for(const tier of tiers){
  assert.equal(sha(bytes),pages.viewer[tier])
  const {issues}=await validator.validateBytes(new Uint8Array(bytes),{maxIssues:100})
  assert.equal(issues.numErrors+issues.numWarnings,0,JSON.stringify(issues.messages.slice(0,3)))
- const doc=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+ const doc=documents[tier]=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
  assert.equal(bytes.length,spec.bytes)
- assert(doc.images.length===(tier==='web'?8:7)&&doc.images.every(image=>!image.uri&&image.bufferView!==undefined))
+ assert(doc.images.length===8&&doc.images.every(image=>!image.uri&&image.bufferView!==undefined))
  assert.equal(doc.buffers.length,1)
  assert(!doc.buffers[0].uri)
  const textures={}
@@ -153,7 +153,9 @@ for(const tier of tiers){
   textures[image.name]=[width,height]
   pixels+=width*height
  }
- if(tier==='web')assert.deepEqual(textures.threads,[128,4])
+ assert.deepEqual(textures.threads,[128,4])
+ const faceSize=tier==='web'?864:1254
+ assert.deepEqual(textures.face,[faceSize,faceSize])
  assert.equal(pixels,spec.texels)
  assert.equal(Object.keys(textures).length,spec.maps)
  // The motion pass needs only geometry and animation after decoding the images.
@@ -171,7 +173,13 @@ for(const tier of tiers){
  assert(parts['Bell | Clapper']&&parts['Bell | Links'])
  assert.deepEqual(animations.map(c=>c.name),takes.map(t=>t[0]))
  assert.equal(meshes.length,spec.primitives)
- if(tier==='web')assert(spec.triangles<=37113&&spec.primitives<=18&&spec.texels<=2113536)
+ if(tier==='web'){
+  assert(spec.triangles<=30000&&spec.primitives<=16&&spec.texels<=2113536&&spec.bytes<=4300000)
+  assert.equal(parts['Face | Cheek & profile'][2],2878*3)
+ }else{
+  assert(spec.triangles>=300000&&spec.triangles<=450000&&spec.bytes<=25000000)
+  assert(spec.primitives<=24&&spec.texels<=7000000)
+ }
  let vertices=0,triangles=0,weapon=0,shaftInsetMm=0
  const groups={boots:[],train:[],bell:[]}
  for(const m of meshes){
@@ -229,7 +237,7 @@ for(const tier of tiers){
   }
   // Two single-sided swatches, one moving sheet. Check the actual Three.js data
   // so that a back face cannot drift away when the knee is raised.
-  if(tier==='web')for(const [outer,inside] of finishes){
+  for(const [outer,inside] of finishes){
    const [label,start,count,first,n]=parts[outer]
    if(label!==m.material.name)continue
    const [other,back,length,offset,size]=parts[inside]
@@ -238,8 +246,7 @@ for(const tier of tiers){
    const {position=[],normal=[]}=m.geometry.morphAttributes
    for(const attr of [a.position,a.skinIndex,a.skinWeight,...position,a.normal,...normal]){
     const sign=attr===a.normal||normal.includes(attr)?-1:1
-    const {array,itemSize}=attr
-    for(let i=0;i<n*itemSize;i++)assert(array[first*itemSize+i]===sign*array[offset*itemSize+i])
+    for(let i=0;i<n;i++)for(let k=0;k<attr.itemSize;k++)assert(attr.getComponent(first+i,k)===sign*attr.getComponent(offset+i,k))
    }
   }
   assert.equal(cursor,index.count)
@@ -554,6 +561,21 @@ if(source===root&&!dump){
   assert.equal(test.sha256,report[tier].sha256)
   const {primitives,triangles}=budget[tier]
   assert.deepEqual(test.draws,{visible:primitives+1,triangles:triangles+2,shadow:primitives})
+  // Compare live WebGL allocations with the packed buffers and Three's
+  // RGBA32F morph layers, including the padding on the final row.
+  const {maxTextureSize}=test.allocations
+  assert(Number.isInteger(maxTextureSize)&&maxTextureSize>0)
+  const {meshes,accessors,bufferViews}=documents[tier]
+  const views=new Set()
+  let morph=0
+  for(const {primitives} of meshes)for(const {attributes,indices,targets=[]} of primitives){
+   for(const id of [indices,...Object.values(attributes)])views.add(accessors[id].bufferView)
+   const pixels=accessors[attributes.POSITION].count*(targets[0]?.NORMAL===undefined?1:2)
+   const width=Math.min(pixels,maxTextureSize)
+   morph+=16*width*Math.ceil(pixels/width)*targets.length
+  }
+  const mesh=[...views].reduce((n,id)=>n+bufferViews[id].byteLength,0)
+  assert.deepEqual(test.allocations,{mesh,morph,maxTextureSize})
   for(const f of [1,25,39,52,131.5,133,142,415,622,1012.5,1032.5,1034,1077,1099.5,1189,1207.5,1214,1281,1293,1305.375,1331,1461])assert(test.markers.includes(f))
   assert.equal(test.frames.length,takes.length)
   assert(test.frames.every((f,i)=>f>=takes[i][1]&&f<=takes[i][2]))

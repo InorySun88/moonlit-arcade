@@ -4,7 +4,7 @@
   "pages": {
     "viewer": {
       "file": "Yae.glb",
-      "sha256": "02714e5cd02e67207bd1a52ca2671a07c2581fb0e62b3c04d0082731bde46ae2",
+      "sha256": "e6de3b08d8a3ebdc3471e2dbdc32196b5bbb173be9524234553f76083d6c2464",
       "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
       "frames": [
         25,
@@ -23,9 +23,14 @@
       ],
       "errors": [],
       "draws": {
-        "visible": 25,
-        "triangles": 1421237,
-        "shadow": 24
+        "visible": 24,
+        "triangles": 386874,
+        "shadow": 23
+      },
+      "allocations": {
+        "mesh": 11647068,
+        "morph": 33538144,
+        "maxTextureSize": 16384
       },
       "loops": [
         {
@@ -38,9 +43,9 @@
             709
           ],
           "intervals": 702,
-          "ms": 11699.400000095367,
-          "p95ms": 18.09999990463257,
-          "maxMs": 18.699999809265137
+          "ms": 11700,
+          "p95ms": 16.899999999906868,
+          "maxMs": 18.5
         },
         {
           "viewport": [
@@ -52,9 +57,9 @@
             652
           ],
           "intervals": 702,
-          "ms": 11699.5,
-          "p95ms": 18.100000381469727,
-          "maxMs": 18.699999809265137
+          "ms": 11700,
+          "p95ms": 16.899999999906868,
+          "maxMs": 18.600000000093132
         }
       ],
       "sequence": [
@@ -122,7 +127,7 @@
     },
     "web": {
       "file": "Yae-Web.glb",
-      "sha256": "b088a09aa6670a731421518caf782cf8082d908cbfce502fc07b15881828ea4f",
+      "sha256": "5e97464f64466ec7555a76a30290d73606bfeb4728d53d5c128cba478270afe4",
       "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
       "frames": [
         25,
@@ -141,9 +146,14 @@
       ],
       "errors": [],
       "draws": {
-        "visible": 19,
-        "triangles": 37112,
-        "shadow": 18
+        "visible": 17,
+        "triangles": 29078,
+        "shadow": 16
+      },
+      "allocations": {
+        "mesh": 894064,
+        "morph": 3492384,
+        "maxTextureSize": 16384
       },
       "loops": [
         {
@@ -156,9 +166,9 @@
             709
           ],
           "intervals": 702,
-          "ms": 11700.199999809265,
-          "p95ms": 16.800000190734863,
-          "maxMs": 17.700000286102295
+          "ms": 11700.600000000093,
+          "p95ms": 18.299999999813735,
+          "maxMs": 18.800000000279397
         },
         {
           "viewport": [
@@ -170,9 +180,9 @@
             652
           ],
           "intervals": 702,
-          "ms": 11698,
-          "p95ms": 18.5,
-          "maxMs": 18.699999809265137
+          "ms": 11699.600000000093,
+          "p95ms": 18.299999999813735,
+          "maxMs": 18.700000000186265
         }
       ],
       "sequence": [

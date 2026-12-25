@@ -43,6 +43,16 @@ try{
    for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>18)n++
    assert(n>330,'The canvas did not update.')
   }
+  // Capture WebGL allocations while the first model is mounted, before any tier swap.
+  if(!recording)await page.addInitScript(()=>{
+   const gl=WebGL2RenderingContext.prototype,allocate=gl.texStorage3D
+   let bytes=0
+   gl.texStorage3D=function(target,levels,format,width,height,depth){
+    if(target===this.TEXTURE_2D_ARRAY&&format===this.RGBA32F&&levels===1)bytes+=width*height*depth*16
+    return allocate.apply(this,arguments)
+   }
+   window.endMorphProbe=()=>{gl.texStorage3D=allocate;return bytes}
+  })
   await page.goto(pathToFileURL(path.join(base,name+'.html')).href+(recording?'#still':''),{timeout:90000})
   await loaded(kind)
   if(recording){
@@ -64,20 +74,42 @@ try{
   const playback=info.pages[name]={file,sha256,renderer,frames:[],errors}
   // Count the indexed draws during a real redraw. The ground is one quad in
   // the default framebuffer, with the directional shadow in its own pass.
-  playback.draws=await page.evaluate(()=>{
+  const {counts,memory}=await page.evaluate(()=>{
    const gl=document.querySelector('canvas').getContext('webgl2')
    const draw=gl.drawElements,counts={visible:0,triangles:0,shadow:0}
+   const buffers=new Set(),memory={mesh:0,morph:window.endMorphProbe(),maxTextureSize:gl.getParameter(gl.MAX_TEXTURE_SIZE)}
+   const limit=gl.getParameter(gl.MAX_VERTEX_ATTRIBS)
+   function measureModel(){
+    const index=gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING)
+    if(!buffers.has(index)){
+     buffers.add(index)
+     memory.mesh+=gl.getBufferParameter(gl.ELEMENT_ARRAY_BUFFER,gl.BUFFER_SIZE)
+    }
+    const bound=gl.getParameter(gl.ARRAY_BUFFER_BINDING)
+    for(let i=0;i<limit;i++){
+     if(!gl.getVertexAttrib(i,gl.VERTEX_ATTRIB_ARRAY_ENABLED))continue
+     const buffer=gl.getVertexAttrib(i,gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING)
+     if(buffers.has(buffer))continue
+     buffers.add(buffer)
+     gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+     memory.mesh+=gl.getBufferParameter(gl.ARRAY_BUFFER,gl.BUFFER_SIZE)
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,bound)
+   }
    gl.drawElements=function(mode,count,type,offset){
     if(mode===gl.TRIANGLES){
      if(gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING))counts.shadow++
-     else{counts.visible++;counts.triangles+=count/3}
+     else{counts.visible++;counts.triangles+=count/3;if(count>6)measureModel()}
     }
     draw.call(this,mode,count,type,offset)
    }
    try{document.getElementById('seek').dispatchEvent(new Event('input'))}
    finally{gl.drawElements=draw}
-   return counts
+   return {counts,memory}
   })
+  playback.draws=counts
+  playback.allocations=memory
+  assert(memory.mesh>0&&memory.morph>0)
   assert.equal(playback.draws.visible,budget[kind].primitives+1)
   assert.equal(playback.draws.triangles,budget[kind].triangles+2)
   assert(playback.draws.shadow>0)

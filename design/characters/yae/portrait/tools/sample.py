@@ -135,7 +135,7 @@ splines = {name: spline_tangents(name) for name in
            ('left_foot', 'right_foot', 'left_hand', 'right_hand', 'EveningBell')}
 
 # Project raised gold onto each receiving panel in bind space before reduction.
-# This works on the sampler's temporary copy. The portrait keeps the relief.
+# Both GLBs use the projections. The editable scene keeps the relief.
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import barycentric_transform
 

@@ -1,5 +1,4 @@
-// Only the web model uses these sheets. Resample the actual swatches under
-// the original UVs and rasterize the projected fine metalwork at triple scale.
+// Transfer the original swatches to both atlases. Supersample fine metalwork at 3×.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import sharp from 'sharp'
@@ -51,11 +50,15 @@ function embroider(pixels,tag,width,height,[u,v,du,dv]){
  assert(ink.some(v=>v>.45),tag)
 }
 
-export async function weave(){
+export async function weave(web){
  const images=new Map(),regions=[]
  async function sheet(file,width,height,tiles){
   const pieces=[]
-  for(const [pattern,left,top,w,h,from,tag,color,detail] of tiles){
+  const scale=web?1:file==='c01-bodice.png'?3:2
+  width*=scale
+  height*=scale
+  for(const [pattern,x0,y0,w0,h0,from,tag,color,detail] of tiles){
+   const left=x0*scale,top=y0*scale,w=w0*scale,h=h0*scale
    const source=from.map(v=>v/1254)
    const region=detail||color||tag==='shoe'?[0,0,1,1]:source
    regions.push({pattern,region,rect:[left/width,top/height,w/width,h/height]})
@@ -103,7 +106,7 @@ export async function weave(){
  ])
  // The walnut spans 3.46 mirrored repeats from socket to cap.
  images.set('a06-cap.png',await sharp('a06-cap.png').extract({left:478,top:756,width:269,height:463})
-  .resize(144,144,{fit:'fill'}).png().toBuffer())
+  .resize(web?144:269,web?144:463,{fit:'fill'}).png().toBuffer())
  function remap(name,uv){
   const tile=regions.find(r=>r.pattern.test(name))
   if(!tile)return uv

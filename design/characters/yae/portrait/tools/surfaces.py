@@ -253,10 +253,10 @@ def audit(root, folder, tier):
     if tier == "portrait":
         panels.append(("Pleats | Return 1", "Train | Cochineal"))
     panels.extend(leg_layers)
-    # On web the two finishes of each of these sheets are identical surfaces with
+    # On both tiers the two finishes of each of these sheets are identical surfaces with
     # opposite winding. verify.mjs checks their topology, weights and shape deltas.
     finishes = [("Flounce | Alabaster", "Flounce | Scarlet"), ("Train | Evening", "Train | Cochineal")]
-    linings = {(a, b): [] for a, b in (panels + finishes if tier == "portrait" else panels)}
+    linings = {(a, b): [] for a, b in panels}
     for edge in rear_edges if tier == "portrait" else rear_edges[:2]:
         linings["Flounce | Ruffled red lining", edge] = []
     local_folds = {name: {} for name in flexing}

@@ -3,38 +3,42 @@
   "samples": 1807,
   "takes": 13,
   "portrait": {
-    "sha256": "02714e5cd02e67207bd1a52ca2671a07c2581fb0e62b3c04d0082731bde46ae2",
-    "vertices": 762449,
-    "triangles": 1421235,
-    "weapon": 123903,
+    "sha256": "69b69f5e7ddf33a34817a99f7ff432b0ca6a0da64dcbcc9403c035666b7c0cea",
+    "vertices": 215139,
+    "triangles": 388040,
+    "weapon": 30883,
     "textures": {
       "w01-evening-bell": [
-        1254,
-        1254
+        576,
+        624
       ],
       "a06-cap": [
-        1254,
-        1254
+        269,
+        463
       ],
       "hair": [
         648,
         1296
       ],
+      "c04-boots": [
+        832,
+        896
+      ],
       "face": [
         1254,
         1254
       ],
+      "threads": [
+        128,
+        4
+      ],
       "brocade": [
-        1254,
-        1254
+        1536,
+        1536
       ],
       "c01-bodice": [
-        1254,
-        1254
-      ],
-      "c04-boots": [
-        1254,
-        1254
+        768,
+        918
       ]
     },
     "openings": {
@@ -67,7 +71,7 @@
         "frame": 1305.625
       }
     },
-    "shaftInsetMm": 0.08919,
+    "shaftInsetMm": 0.02471,
     "gripMm": 0.00117,
     "betweenMm": 0.04138,
     "wristBend": {
@@ -189,10 +193,10 @@
     }
   },
   "web": {
-    "sha256": "b088a09aa6670a731421518caf782cf8082d908cbfce502fc07b15881828ea4f",
-    "vertices": 24957,
-    "triangles": 37110,
-    "weapon": 2693,
+    "sha256": "5e97464f64466ec7555a76a30290d73606bfeb4728d53d5c128cba478270afe4",
+    "vertices": 19825,
+    "triangles": 29076,
+    "weapon": 1983,
     "textures": {
       "w01-evening-bell": [
         288,
@@ -203,8 +207,8 @@
         144
       ],
       "hair": [
-        448,
-        896
+        384,
+        768
       ],
       "c04-boots": [
         416,
@@ -228,8 +232,8 @@
       ]
     },
     "openings": {
-      "waist": 31,
-      "neck": 20,
+      "waist": 29,
+      "neck": 17,
       "other": 0
     },
     "frames": 1807,
@@ -381,8 +385,8 @@
       "maxAngleDeg": 0.01823648583029037,
       "maxWeight": 0.00015794875732043356,
       "armContourMm": {
-        "1088": 0.02516,
-        "1281": 0.02436
+        "1088": 0,
+        "1281": 0
       }
     }
   }

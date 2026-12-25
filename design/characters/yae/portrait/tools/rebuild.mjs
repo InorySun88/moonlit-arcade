@@ -160,8 +160,8 @@ async function emit(rig){
   const upper=name.endsWith(' | Thigh'),width=upper?68:74
   const last=upper?29:65
   const rows=web?(upper?[0,4,8,12,16,19,24,29]:
-   [0,5,9,12,15,17,18,19,20,21,22,23,24,26,28,31,37,46,55,63]):spaced(last,last)
-  const sides=web?(upper?16:19):width,faces=[]
+   [0,9,15,18,21,24,28,36,50,63]):spaced(last,last).filter(i=>i===last||i%2===0||upper&&i>=14||!upper&&i>=15&&i<=29)
+  const sides=web?(upper?16:14):width/2,faces=[]
   assert.equal(p.length/3,upper?8024:19388,name)
   for(let j=1;j<rows.length;j++)for(let k=0;k<sides;k++){
    const a=Math.round(k*width/sides),b=Math.round((k+1)*width/sides)%width
@@ -212,9 +212,31 @@ async function emit(rig){
  const webCuff=[0,14,27,41,53,57,61,65,69,73,78,82,92,102,115,129,142,159,173,190,206,215,224]
  // The brocade and turned gold lining meet on two 32-sided rings.
  const bandRims=[new Map(),new Map()]
- // Preserve full cross sections on individual strands, wirework and embroidery.
+ // Split at the largest deviation from the chord to keep curled tips smooth.
+ function hairRows(p,first,size,stride,a,b,bends){
+  assert(bends<size&&first+size*stride<=p.length/3)
+  const line=Array.from({length:size},(_,i)=>{
+   const offset=(first+i*stride)*3
+   return new Vector3().fromArray(p,offset+a*3).lerp(new Vector3().fromArray(p,offset+b*3),.5)
+  })
+  const samples=[0,size-1],nearest=new Vector3()
+  while(samples.length<=bends){
+   let best=-1,insert
+   for(let k=1;k<samples.length;k++){
+    const lo=samples[k-1],hi=samples[k],segment=new Line3(line[lo],line[hi])
+    for(let i=lo+1;i<hi;i++){
+     const d=segment.closestPointToPoint(line[i],true,nearest).distanceToSquared(line[i])
+     if(d>best){best=d;insert=[k,0,i]}
+    }
+   }
+   samples.splice(...insert)
+  }
+  return {line,samples}
+ }
+
  // On thin tubes an edge collapse can join opposite walls into a single edge.
- function ringSections(source,f,name){
+ // Preserve full cross sections on individual strands, wirework and embroidery.
+ function ringSections(source,f,name,p){
   const faces=[]
   let first=0
   for(let i=0;i<source.length;){
@@ -231,11 +253,17 @@ async function emit(rig){
    }
    const height=rows+Number(end!==first)
    const ratio=Math.sqrt(f)
-   const nx=Math.min(cols,Math.max(4,Math.round(cols*ratio)))
-   const ny=cols<width?rows:Math.min(rows,Math.max(height===rows?7:3,Math.round(rows*ratio)))
-   const across=spaced(cols,nx),along=spaced(rows,ny)
+   // Prefer bends over radial segments on thin locks and the curling braid tip.
+   const strand=height>rows&&/^(Temple|Veil|Braid|Fringe|Crown|Plait|Ribbon . Free)/.test(name)
+   const wire=cols<=8&&/(Rays|Veins|Chasing|Ginkgo ribbing)/.test(name)
+   const nx=Math.min(cols,Math.max(wire?3:4,Math.round(cols*ratio*(strand&&cols>=20?.73:1))))
+   const ny=cols<width?(name==='Bell | Ginkgo'?Math.ceil(rows/2):rows):Math.min(rows,Math.max(height===rows?7:3,Math.round(rows*ratio)))
+   const across=spaced(cols,nx)
+   const along=strand?hairRows(p,first,height,width,Math.round(width/4),Math.round(3*width/4),
+    Math.min(rows,Math.max(12,Math.round(ny*(cols>=20?1.38:1))))).samples:spaced(rows,ny)
    const at=(u,v)=>first+(u%width)+(v%height)*width
-   for(let j=1;j<=ny;j++)for(let k=1;k<=nx;k++){
+   assert.equal(along.at(-1),rows,name)
+   for(let j=1;j<along.length;j++)for(let k=1;k<=nx;k++){
     const a=at(across[k-1],along[j-1]),b=at(across[k],along[j-1])
     const c=at(across[k],along[j]),d=at(across[k-1],along[j])
     if(flip)faces.push(d,c,b,d,b,a)
@@ -246,14 +274,29 @@ async function emit(rig){
   return new Uint32Array(faces)
  }
  function topology(name,p,n,uv,web){
+  if(!web&&name==='Face | Cheek & profile'){
+   // Preserve full eyelids, the lips and the entire inner mouth. Thin out
+   // the crown and back of the head under the hair along the original loops.
+   const rows=spaced(252,252).filter(i=>i%2===0||i>=37&&i<=69||i>=133&&i<=183)
+   const cols=spaced(236,236).filter(i=>Math.abs(i-118)<=38||i%4===0)
+   const faces=[]
+   for(let j=1;j<rows.length;j++)for(let k=1;k<cols.length;k++){
+    if(rows[j]===54&&cols[k]>102&&cols[k]<=134)continue
+    const a=236*rows[j-1],b=236*rows[j],l=cols[k-1],r=cols[k]%236
+    faces.push(a+l,a+r,b+r,a+l,b+r,b+l)
+   }
+   const original=attr(base.meshes.find(m=>m.name===name).primitives[0].indices)
+   faces.push(...original.subarray(3*(236*252-32)*2))
+   return Uint32Array.from(faces)
+  }
   if(!web&&name==='Train | Ivory ruffle')return panelGrid(name,uv,62,254,spaced(62,14),spaced(254,92),false)
-  const cuff=web?webCuff:spaced(224,112)
-  if(web&&name==='Bell | Walnut'){
+  const cuff=web?webCuff:spaced(224,112).filter(i=>i%4===0||i>=52&&i<=88||i>=156)
+  if(name==='Bell | Walnut'){
    // Keep the entire grip round. Long irregular diagonals can cut several
    // millimetres into the wood between fingers even with perfect tracking.
    assert.equal(p.length,3*143*101)
    const [x,,z]=bones[boneId('EveningBell')].head,r=p[2]-z
-   const sides=31,top=142*101,index=[]
+   const sides=web?31:64,top=142*101,index=[]
    for(let i=0;i<sides;i++){
     const a=2*Math.PI*i/sides,s=Math.sin(a),c=Math.cos(a),j=(i+1)%sides
     for(const k of [i,top+i]){
@@ -268,8 +311,8 @@ async function emit(rig){
   }
   if(name==='Bell | Clapper'){
    // Follow complete lathe rings and close both ends under the suspension links.
-   const rows=web?[0,5,9,13,18,24,30,34,37,46]:spaced(46,46)
-   const sides=web?12:28,index=[]
+   const rows=web?[0,9,18,24,34,46]:spaced(46,19)
+   const sides=web?8:28,index=[]
    assert.equal(p.length/3,10416)
    p[2]=(p[2]+p[3*28+2])/2
    n.set([0,-1,0],0)
@@ -307,7 +350,7 @@ async function emit(rig){
     const line=[...arc].sort(([a],[b])=>a-b).map(([,v])=>v)
     assert.equal(line.length,rim?61:43)
     const corner=rim?2:1
-    return line.filter((_,i)=>i<corner||i>=line.length-corner||(i-corner)%4===0)
+    return line.filter((_,i)=>i<corner||i>=line.length-corner||(i-corner)%7===0)
    })
    if(rim)rows.push(rows[0])
    const point=i=>new Vector3().fromArray(p,i*3)
@@ -326,9 +369,9 @@ async function emit(rig){
    // Keep both closed, interlocked rings. Skip the thin decorative wires.
    const faces=[]
    function vertex(ring,i,j){
-    return (26*ring+Math.round((i%8)*26/8))*8+2*(j%4)
+    return (26*ring+Math.round((i%6)*26/6))*8+2*(j%4)
    }
-   for(let r=0;r<2;r++)for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+   for(let r=0;r<2;r++)for(let i=0;i<6;i++)for(let j=0;j<4;j++){
     const a=vertex(r,i,j),b=vertex(r,i,j+1),c=vertex(r,i+1,j+1),d=vertex(r,i+1,j)
     faces.push(a,b,c,a,c,d)
    }
@@ -338,7 +381,7 @@ async function emit(rig){
    // Preserve the rolled edges and a flat tapping plane. The fitting below
    // mirrors half a leaf from A06 at each of its five centres.
    const crown=name==='Bell | Crown',index=[]
-   const stride=crown?112:162,sides=crown?20:18,rows=crown?[0,3,7,10,14,16]:[0,6,33,36,40]
+   const stride=crown?112:162,sides=crown?20:12,rows=crown?[0,3,7,10,14,16]:[0,6,33,36,40]
    const heights=[1,.937,.784,.428,.077,0]
    const cap=(crown?17:43)*stride,last=rows.at(-1)*stride
    assert.equal(p.length/3,cap+2)
@@ -362,7 +405,7 @@ async function emit(rig){
    return Uint32Array.from(index)
   }
   if(name==='Brassard | Brocade'){
-   const index=panelGrid(name,uv,224,46,spaced(224,web?32:112),web?[0,46]:spaced(46,12),true)
+   const index=panelGrid(name,uv,224,46,spaced(224,web?32:56),web?[0,46]:spaced(46,5),true)
    if(web)for(const i of new Set(index)){
     const j=3*i,k=Math.round(uv[2*i]*224)%224,edge=Math.round(uv[2*i+1])
     const a=k*Math.PI/112
@@ -386,52 +429,44 @@ async function emit(rig){
    return Uint32Array.from(faces)
   }
   if(name.endsWith(' | Smoke silk')||name.endsWith(' | Thigh'))return legRings(name,p,web)
-  if(!web&&name.endsWith(' | Ribbon band'))return panelGrid(name,uv,176,20,spaced(176,88),spaced(20,5),false)
+  if(!web&&name.endsWith(' | Ribbon band'))return panelGrid(name,uv,176,20,spaced(176,56),spaced(20,3),false)
   if(web&&name==='Sash | Folded silk'){
-   return panelGrid(name,uv,346,54,spaced(346,34),[0,31,46,51],true)
+   return panelGrid(name,uv,346,54,spaced(346,21),[0,31,46,51],true)
   }
-  const outer=name==='Flounce | Alabaster',inner=name==='Flounce | Scarlet',red=name==='Flounce | Ruffled red lining'
-  if(outer||inner||red){
+  const red=name==='Flounce | Ruffled red lining'
+  if(name==='Flounce | Alabaster'||red){
    const hem=red?38:74
-   const across=spaced(624,web?36:312)
+   const across=web?spaced(624,36):spaced(624,312).filter(i=>i<82||i%6===0||i>=398&&i<=440)
    // Spend the extra columns under the clasp, where the cloth rolls under her left hand.
    if(web){
     across.splice(0,8,0,6,14,21,32,44,55,71)
     // Sample the return just past its crest so the red lining stays under the ivory ruffle.
     across[24]=421
    }
-   const rows=web?(red?[0,19,38]:[0,11,20,38,74]):spaced(hem,hem/2)
-   return panelGrid(name,uv,624,hem,across,rows,inner,true)
+   const rows=web?(red?[0,19,38]:[0,11,20,38,74]):spaced(hem,hem/2).filter(i=>i%6===0||i===hem||i<8||!red&&i<12||i>hem-10)
+   return panelGrid(name,uv,624,hem,across,rows,false,true)
   }
   if(name==='Pleats | Damask'||name==='Pleats | Petticoat'){
    const tucked=name.endsWith('Petticoat')
-   const rows=web?[0,28,42,51,64]:spaced(64,16)
+   const rows=web?[0,28,42,51,64]:spaced(64,9)
    if(tucked)rows.push(...(web?[70]:[66,68,70]))
-   return panelGrid(name,uv,606,tucked?70:64,spaced(606,web?54:202),rows,true)
+   return panelGrid(name,uv,606,tucked?70:64,spaced(606,web?36:108),rows,true)
   }
   if(name==='Train | Back'||name==='Train | Red damask'){
-   return panelGrid(name,uv,282,88,spaced(282,web?28:94),web?[0,27,52,70,81,88]:spaced(88,30),name.endsWith('Red damask'))
+   return panelGrid(name,uv,282,88,spaced(282,web?18:56),web?[0,39,68,88]:spaced(88,15),name.endsWith('Red damask'))
   }
   if(name==='Sleeve | Plum'||name==='Sleeve | Lining'){
    // The lining starts halfway down the sleeve. Match the lower rings at the wrist.
    const outer=name.endsWith('Plum')
-   const upper=web?[0,8,15,22,28,34,40,47,54,60,68]:spaced(74,28).slice(0,-1)
+   const upper=web?[0,18,34,52,68]:spaced(74,16).slice(0,-1)
    const lower=web?[74,85,95,109,116,119,123,129,134,141,145,148]:spaced(74,40).map(i=>74+i)
    const rows=outer?[...upper,...lower]:lower.map(i=>2*i-148)
    return panelGrid(name,uv,224,148,cuff,rows,outer)
   }
   if(name==='Sleeve | Cinnabar fold'){
-   return panelGrid(name,uv,224,20,cuff,web?[0,3,8,14,20]:spaced(20,10),false,true)
+   return panelGrid(name,uv,224,20,cuff,web?[0,3,8,14,20]:spaced(20,6),false,true)
   }
-  if(!web){
-   if(name==='Train | Evening'||name==='Train | Cochineal'){
-    // Retain every sample at the curled front edge and pointed red return.
-    const across=spaced(548,548).filter(i=>i%3===0||i===548||i<=27||i>=378&&i<=438)
-    const rows=spaced(254,254).filter(i=>i%3===0||i>=228||i>=81&&i<=108)
-    return panelGrid(name,uv,548,254,across,rows,name.endsWith('Evening'))
-   }
-   return
-  }
+  if(!web&&name!=='Obijime | Coral twists')return
   if(name==='Expression | Smile'){
    // Keep the eight incisal edges symmetric even when the mouth is open.
    assert.equal(p.length/3,8*99+43*20)
@@ -456,7 +491,7 @@ async function emit(rig){
    const faces=[]
    for(const base of [0,1225,2450,3675,4900]){
     const knot=base===4900,loop=base%2450===0&&!knot
-    const width=knot?46:49,across=spaced(knot?46:48,knot?6:loop?9:8)
+    const width=knot?46:49,across=spaced(knot?46:48,knot?5:loop?6:5)
     const rows=spaced(knot?28:24,loop?3:2)
     const side=[]
     let last
@@ -494,28 +529,6 @@ async function emit(rig){
    }
    return new Uint32Array(index)
   }
-  // Split at the largest deviation from the chord to keep curled tips smooth.
-  function hairRows(first,size,stride,a,b,bends){
-   assert(bends<size&&first+size*stride<=p.length/3,name)
-   const line=Array.from({length:size},(_,i)=>{
-    const offset=(first+i*stride)*3
-    return new Vector3().fromArray(p,offset+a*3).lerp(new Vector3().fromArray(p,offset+b*3),.5)
-   })
-   const samples=[0,size-1],nearest=new Vector3()
-   while(samples.length<=bends){
-    let best=-1,insert
-    for(let k=1;k<samples.length;k++){
-     const lo=samples[k-1],hi=samples[k],segment=new Line3(line[lo],line[hi])
-     for(let i=lo+1;i<hi;i++){
-      const d=segment.closestPointToPoint(line[i],true,nearest).distanceToSquared(line[i])
-      if(d>best){best=d;insert=[k,0,i]}
-     }
-    }
-    samples.splice(...insert)
-   }
-   return {line,samples}
-  }
-
   // Sample both edges of a fine strip, or a full section where it turns in profile.
   const wire=[]
   function band(start,width,rows,angles,tip=false){
@@ -560,33 +573,33 @@ async function emit(rig){
   if(name.startsWith('Temple | Ringlets')){
    // Three curls per cheek. Keep the ridge and one flyaway along each curl.
    assert.equal(p.length/3,9144)
-   for(const [i,bends] of [15,24,12].entries()){
+   for(const [i,bends] of [13,21,10].entries()){
     const at=3048*i
-    band(at,30,hairRows(at,68,30,8,22,bends).samples,[6,15,24],true)
+    band(at,30,hairRows(p,at,68,30,8,22,bends).samples,[6,15,24],true)
     const strand=at+2040
-    band(strand,9,hairRows(strand,56,9,2,7,[12,21,8][i]).samples,[2,7])
+    band(strand,9,hairRows(p,strand,56,9,2,7,[10,17,7][i]).samples,[2,7])
    }
    return Uint32Array.from(wire)
   }
   // Keep a ridge on each broad lock. Close the fringe underneath. The rear
   // layers sit on the scalp. Zeros skip hidden locks and the last row is a tip.
   const back={
-   'Crown | Occipital flow':[63,Array.from({length:19},(_,i)=>i>=5&&i<14?8:7)],
-   'Temple | Nape':[43,[8,8,0,8,0,8]],
-   'Braid | Behind the ear':[58,[10,0,0,10,0,9]],
-   'Crown | Waterfall':[72,[8,8,0,8,8,8,8,0,8,8]],
-   'Crown | Diagonal sweep':[49,[7,0,0,7,0,0,7]],
-   'Veil | Interlace':[52,[12,12,11,11],52*30+4*47*9]
+   'Crown | Occipital flow':[63,Array.from({length:19},(_,i)=>i>=5&&i<14?5:4)],
+   'Temple | Nape':[43,[6,6,0,6,0,6]],
+   'Braid | Behind the ear':[58,[8,0,0,8,0,7]],
+   'Crown | Waterfall':[72,[5,5,0,5,5,5,5,0,5,5]],
+   'Crown | Diagonal sweep':[49,[6,0,0,6,0,0,6]],
+   'Veil | Interlace':[52,[7,7,7,7],52*30+4*47*9]
   }[name]
   if(back||name.startsWith('Fringe | ')){
    const center=name==='Fringe | Part',thin=name.endsWith('Pencilled layers')
-   const [rows,bends,stride=30*rows]=back||[thin?63:55,thin?[10,9,8,6,8,8,5,4]:center?[15,15]:[11,11,12,11,11,10]]
+   const [rows,bends,stride=30*rows]=back||[thin?63:55,thin?[9,8,7,5,7,7,5,4]:center?[13,13]:[10,10,10,10,10,9]]
    assert.equal(p.length,3*stride*bends.length)
    const sides=back?[8,15,22]:[6,15,24],normals=[11,15,19],index=[]
    for(const [part,steps] of bends.entries()){
     if(!steps)continue
     const first=part*stride
-    const {samples}=hairRows(first,rows,30,8,22,steps)
+    const {samples}=hairRows(p,first,rows,30,8,22,steps)
     let prev
     for(const sample of samples){
      const at=first+30*sample
@@ -607,14 +620,14 @@ async function emit(rig){
    // A closed tube simplified to two vertices across loses entire locks.
    // Follow opposite edges of the original rings to the tapered tip.
    const [steps,rows,locks,inset,pitch]={
-    'Ribbon | Free ends':[13,63,[0,1,2,3,4,6,7,8],-.1,2430],
-    'Veil | Tendrils windward':[[15,17,17,14,25,19,19],80,[0,3,6,9,14,19,22],.152],
-    'Veil | Lace fringe':[10,50,[0,1,2,3,4],.073,138*9],
-    'Veil | Light threads':[11,52,[1,2,4,5,6,8]],
-    'Veil | Tendrils right':[13,54,[0,2,4,10]],
-    'Veil | Tendrils left':[13,54,[0]],
-    'Veil | Nape tendrils':[22,54,[0,3,4],.297],
-    'Plait | Loosened wisps':[11,59,[0,3,5,10,12,14,17,22,24,27],.08]
+    'Ribbon | Free ends':[10,63,[0,1,2,3,4,6,7,8],-.1,2430],
+    'Veil | Tendrils windward':[[12,13,13,12,21,15,15],80,[0,3,6,9,14,19,22],.152],
+    'Veil | Lace fringe':[8,50,[0,1,2,3,4],.073,138*9],
+    'Veil | Light threads':[8,52,[1,2,4,5,6,8]],
+    'Veil | Tendrils right':[10,54,[0,2,4,10]],
+    'Veil | Tendrils left':[10,54,[0]],
+    'Veil | Nape tendrils':[17,54,[0,3,4],.297],
+    'Plait | Loosened wisps':[9,59,[0,3,5,10,12,14,17,22,24,27],.08]
    }[name]
    const index=[]
    for(const [i,part] of locks.entries()){
@@ -625,7 +638,7 @@ async function emit(rig){
     const thin=inset??(part===0||part===6?.35:.15)
     const bends=Array.isArray(steps)?steps[i]:steps
     let prev
-    const {line,samples}=hairRows(first,size,stride,a,b,bends)
+    const {line,samples}=hairRows(p,first,size,stride,a,b,bends)
     for(const row of samples){
      const at=first+row*stride
      for(const [edge,center] of [[a,u],[b,v]]){
@@ -833,8 +846,8 @@ async function emit(rig){
    const [width,rows]=name.startsWith('Tassel')?[48,16]:[89,24]
    const count=p.length/3,faces=[]
    assert.equal(count,width*(rows+7),name)
-   for(let k=0;k<12;k++){
-    const a=Math.round(k*width/12),b=Math.round((k+1)*width/12)%width
+   for(let k=0;k<8;k++){
+    const a=Math.round(k*width/8),b=Math.round((k+1)*width/8)%width
     let j=0
     for(const ring of [rows/4,rows*5/8,rows]){
      const h=ring*width
@@ -850,10 +863,12 @@ async function emit(rig){
   const belt=name==='Obijime | Coral twists',pin=name==='Ginkgo | Braided knot'
   const edge=name==='Silk | Gilt edging',laces=name==='Stays | Laces'
   if(!belt&&!pin&&!edge&&!laces&&!name.endsWith('Obijime | Knot'))return
-  const section=edge?[[140,24,1.49],[140,24,1.49]]:laces?Array(14).fill([20,1,1.92]):belt?[[864,30,6.31],[864,30,6.31],[864,30,5.81]]
-   :pin?[[156,13,2.69],[105,6,2.37],[156,13,2.69],[105,6,2.37]]
-   :[[122,14,5.3],[120,6,3.65],[122,14,5.3],[120,6,3.65],[69,4,5.43],[69,4,5.43]]
-  const strands=edge||laces?1:pin||belt?3:2,sides=3,width=belt?10:7
+  const segments=web?20:90,half=web?5:15
+  const section=edge?[[140,14,1.49],[140,14,1.49]]:laces?Array(14).fill([20,1,1.92])
+   :belt?[[864,segments,6.31],[864,segments,6.31],[864,segments,5.81]]
+   :pin?[[156,9,2.69],[105,4,2.37],[156,9,2.69],[105,4,2.37]]
+   :[[122,7,5.3],[120,3,3.65],[122,7,5.3],[120,3,3.65],[69,2,5.43],[69,2,5.43]]
+  const strands=edge||laces?1:pin||belt?3:2,sides=web?3:8,width=belt?10:7
   const q=strands!==2?p:attr(base.meshes.find(m=>m.name===name+' twist').primitives[0].attributes.POSITION)
   const up=belt?new Vector3(0,1,0):new Vector3(0,0,1)
   const index=[]
@@ -874,10 +889,10 @@ async function emit(rig){
     const t=new Vector3().subVectors(path[belt||k+1<size?next:k],path[belt||k?prev:0]).normalize()
     const v=new Vector3().crossVectors(t,up).normalize(),u=new Vector3().crossVectors(v,t)
     for(let s=0;s<sides;s++){
-     const a=slot(k),b=slot(next),r=(s+1)%sides,angle=2*Math.PI*s/(belt?4:sides)
+     const a=slot(k),b=slot(next),r=(s+1)%sides,angle=2*Math.PI*s/(belt&&web?4:sides)
      // The inner half lies against the sash. Wrap the exposed top,
      // front and bottom across six mirrored repeats of the weave.
-     if(belt)uv.set([1-Math.abs(k%10-5)/5,s/2],(a+s)*2)
+     if(belt)uv.set([1-Math.abs(k%(2*half)-half)/half,web?s/2:1-Math.abs(s-4)/4],(a+s)*2)
      const normal=u.clone().multiplyScalar(Math.cos(angle)).addScaledVector(v,Math.sin(angle))
      normal.toArray(n,3*(a+s))
      path[k].clone().addScaledVector(normal,mm*.001).toArray(p,3*(a+s))
@@ -945,73 +960,77 @@ async function emit(rig){
   assert(labels.has(id),name)
   // A matte finish keeps the dark cavity from mirroring the floor at grazing angles.
   if(/^Bell . Bell(Back|Reveal)$/.test(name))id=2
+  if(id===24)id=16
+  if(id===5||id===6||web&&(id===16||id===25))id=moving?6:5
+  if(id===18)id=21
+  if(/Brassard . Brocade|Ribbon band|Ankle belt/.test(name))id=13
+  if(/^(Train . (Evening|Cochineal)|Flounce . (Alabaster|Scarlet))$/.test(name))id=23
+  if(name==='Obijime | Coral twists')id=9
   if(web){
-   if([5,6,16,24,25].includes(id))id=moving?6:5
-   if(id===4)id=5
-   if(name==='Obijime | Coral twists'||name==='Ribbon | Folded silk')id=9
+   if(id===4||id===17)id=5
+   if(name==='Ribbon | Folded silk')id=9
    if(name==='Bell | Crown'||name==='Ginkgo | Folded leaves')id=15
-   if(/Brassard . Brocade|Ribbon band|Ankle belt/.test(name))id=13
-   if(/^(Train . (Evening|Cochineal|Back|Red damask)|Flounce . (Alabaster|Scarlet)|Sleeve . (Plum|Lining))$/.test(name))id=23
-   if(id===22)id=10
-   if(id===18||id===20)id=21
+   if(/^(Train . (Back|Red damask)|Sleeve . (Plum|Lining))$/.test(name))id=23
+   // The thigh shares the stocking's stride keys. Keeping it out of
+   // Complexion avoids allocating two leg targets across both hands and torso.
+   if(id===22||id===10||name.endsWith(' | Thigh'))id=12
+   if(id===20)id=21
   }
+  // A static lock needs no storage for the moving braid's four shape keys.
+  if(!web&&id===7&&!moving)return ['Fringe',id]
   return [labels.get(id),id]
  }
- // Triangle targets for each web part. For the regular rings above these
- // document the actual topology used in place of the simplifier.
+ // Triangle targets for simplified web parts. Use 1 for fixed topology
+ // (regular rings, cut panels and rigid fittings), 0 for omitted or baked trim.
  const webBudget=[
-  [/^Skin /,7154],[/^Face /,2878],[/^Expression /,150],[/^Eyes .*Glints/,56],[/^Eyes .*Lashes/,143],[/^Eyes .*Lower/,60],[/^Eyes /,78],
-  [/^Ear .*Helix/,86],[/^Ear /,0],[/^Earring .*Openwork/,103],[/^Earring .*Garnet/,36],[/^Earring /,19],
-  [/^Hand .*Fingers/,66],[/^Hand /,21],
-  [/^Crown .*Roots/,92],[/^Crown .*Occipital/,530],[/^Crown .*Waterfall/,240],[/^Crown .*Diagonal/,78],
-  [/^Crown /,195],
-  [/^Fringe .*Sweep/,378],[/^Fringe .*Part/,174],[/^Fringe .*Pencilled/,324],[/^Fringe /,0],
-  [/^Temple .*Nape/,120],[/^Temple /,379],
-  [/^Veil .*Interlace/,176],[/^Veil .*Tendrils windward/,252],[/^Veil .*Lace fringe/,100],[/^Veil .*Light threads/,132],
-  [/^Veil .*Tendrils right/,104],[/^Veil .*Tendrils left/,26],[/^Veil .*Nape tendrils/,132],[/^Veil /,0],
-  [/^Plait .*Strand/,416],[/^Plait .*Nape/,290],[/^Plait .*Loosened/,220],[/^Plait /,0],[/^Braid .*Shoulder/,388],[/^Braid /,110],
-  [/^Ribbon .*Gold/,0],[/^Ribbon .*Free ends/,208],[/^Ribbon /,196],[/^Ginkgo .*leaves/,345],[/^Ginkgo .*knot/,228],
-  [/^Ginkgo .*Twin/,54],[/^Ginkgo .*Bead/,18],[/^Ginkgo /,0],
-  [/^Bell .*Chasing/,0],[/^Bell .*Anvil/,254],[/^Bell .*Clapper/,214],[/^Bell .*Walnut/,62],
-  [/^Bell .*Ginkgo/,60],[/^Bell .*Turning/,0],[/^Bell .*Veins/,0],[/^Bell .*Links/,128],
-  [/^Bell .*BellWindow/,304],[/^Bell .*BellReveal/,52],[/^Bell .*TapCap/,180],[/^Bell .*Crown/,240],[/^Bell .*Socket/,187],[/^Bell .*Pivot/,18],[/^Bell /,36],
-  [/^(left|right) . (Smoke silk)/,722],[/Thigh/,224],[/Cordovan/,618],[/Outsole/,161],
-  [/Stacked heel/,78],[/Heel tip/,66],[/Buckles/,36],[/Heel band|Boot stars/,32],[/Garter pins/,17],[/Garter tracery/,44],[/Gilded flutes/,0],
-  [/Metal welt/,70],[/Ribbon band/,64],[/Ankle belt/,72],[/Stocking strap/,8],[/Roll-over|Welt/,32],[/^(left|right) /,0],
-  [/^Brassard .*Brocade/,64],[/^Brassard .*Gilt return/,128],[/^Brassard /,0],
-  [/^Train .*Evening/,793],
-  [/^Train .*(Back|Red damask)$/,280],[/^Train .*Ivory/,151],[/^Train /,0],
-  [/^Silk .*Ivory wrap/,596],[/^Silk .*Crossed/,271],[/^Silk .*Gilt edging/,288],[/^Silk .*Edge/,64],[/^Silk /,0],
-  [/^Stays .*Damascene/,373],[/^Stays .*Raised/,0],[/^Stays .*Laces/,84],[/^Stays .*Boning/,20],[/^Stays .*Rosettes/,25],[/^Stays /,31],
-  [/^Lining /,52],[/^Sash .*Folded/,204],[/^Sash /,0],
-  [/^Pleats .*Damask/,432],[/^Pleats .*Petticoat/,540],[/^Pleats .*Return/,92],[/^Pleats /,0],
-  [/^Flounce .*Alabaster/,288],[/^Flounce .*Ruffled/,144],[/^Flounce /,0],
-  [/^Sleeve .*Plum/,968],[/^Sleeve .*Lining/,484],[/^Sleeve .*Cinnabar/,176],[/^Sleeve .*Ginkgo/,0],
-  [/^Sleeve .*(Vines|Facing)/,0],[/^Sleeve .*Selvedge/,82],[/^Sleeve .*Top fold/,79],[/^Sleeve /,0],
-  [/^Obijime .*Coral/,540],[/^Obijime .*Oxblood/,0],[/^Obijime .*Knot$/,288],[/^Obijime .*Ginkgo clasp/,143],[/^Obijime .*Beads/,40],
-  [/^Obijime .*Clasps/,156],[/^Obijime /,0],[/^Reverse .*Knot$/,288],[/^Reverse .*Ginkgo clasp/,74],[/^Reverse .*Beads/,40],[/^Reverse .*Clasps/,120],
-  [/Threads/,0],[/^Tassel .*Finial/,24],[/Finial/,61],[/Cinnabar/,84],[/^Reverse /,0]]
- // Retain the characteristic face, open fingers and engraved ginkgo rays at close range.
+  [/^Skin /,5900],[/^Eyes .*Glints/,56],[/^(Face|Expression|Eyes|Earring) /,1],
+  [/^Ear .*Helix/,86],[/^Ear /,0],[/^Hand .*Fingers/,66],[/^Hand /,21],
+  [/^Crown .*Roots/,65],[/^Fringe .*Fine glints/,0],[/^(Crown|Fringe|Temple) /,1],
+  [/^Veil . (Interlace|Tendrils (windward|right|left)|Lace fringe|Light threads|Nape tendrils)/,1],[/^Veil /,0],
+  [/^Plait .*Strand/,367],[/^Plait .*Nape/,196],[/^Plait .*Loosened/,1],[/^Plait /,0],
+  [/^Braid .*Shoulder/,364],[/^Braid /,1],[/^Ribbon .*Gold/,0],[/^Ribbon /,1],
+  [/^Ginkgo .*(leaves|knot|Twin|Bead)/,1],[/^Ginkgo /,0],
+  [/^Bell . (Chasing|Turning|Veins)/,0],[/^Bell .*Anvil/,120],[/^Bell .*Ginkgo/,60],
+  [/^Bell .*Socket/,88],[/^Bell .*Pivot/,18],[/^Bell /,1],
+  [/Cordovan/,326],[/Outsole/,94],[/Stacked heel/,48],[/Heel tip/,66],[/Metal welt/,38],
+  [/Ankle belt/,48],[/Heel band|Boot stars|Roll-over|Welt/,32],
+  [/Smoke silk|Thigh|Buckles|Garter pins|Garter tracery|Ribbon band|Stocking strap/,1],[/^(left|right) /,0],
+  [/^Brassard . (Brocade|Gilt return)/,1],[/^Brassard /,0],
+  [/^Train .*Evening/,793],[/^Train .*Ivory/,98],[/^Train . (Back|Red damask)$/,1],[/^Train /,0],
+  [/^Silk .*Ivory wrap/,308],[/^Silk .*Crossed/,133],[/^Silk .*Edge/,48],[/^Silk .*Gilt edging/,1],[/^Silk /,0],
+  [/^Stays .*Damascene/,185],[/^Stays .*Raised/,0],[/^Stays . (Laces|Boning|Rosettes)/,1],[/^Stays /,31],
+  [/^Lining /,36],[/^Sash .*Folded/,1],[/^Sash /,0],
+  [/^Pleats . (Damask|Petticoat)/,1],[/^Pleats .*Return/,92],[/^Pleats /,0],
+  [/^Flounce . (Alabaster|Ruffled)/,1],[/^Flounce /,0],
+  [/^Sleeve . (Plum|Lining|Cinnabar)/,1],[/^Sleeve .*Selvedge/,52],[/^Sleeve .*Top fold/,46],[/^Sleeve /,0],
+  [/^Obijime .*Ginkgo clasp/,100],[/^Reverse .*Ginkgo clasp/,53],
+  [/Obijime . (Coral twists|Knot|Beads|Clasps)$/,1],[/Obijime /,0],
+  [/Threads$/,0],[/^Tassel .*Finial/,1],[/Finial/,42],[/Cinnabar/,1]]
+ // Use the close-up budget on facial landmarks, hand creases and hair silhouettes.
  const fraction=[
-  [/^Face /,1],[/^Expression /,1],[/^Eyes /,1],[/^Skin /,1],[/^Hand /,.76],
-  [/^Ear /,.258],[/^Temple /,.375],[/^Crown /,.116],[/^Veil /,.393],[/^Fringe /,.251],
-  [/^Plait .*Twist|^Plait .*wisps/,.437],[/^Plait /,.248],[/^Braid /,.219],[/^Ribbon /,.268],
-  [/^Bell . (Bell|Links|.*Inner|.*Outer|.*Collar|.*Frieze)/,1],[/^Bell . (TapCap|Crown|.*Anvil)/,.815],
-  [/^Bell .*Walnut/,.079],[/^Bell /,.308],[/^Ginkgo|^Earring/,.386],
-  [/^Brassard .*Tracery/,1],[/^Brassard .*Studs/,1],[/^Sash . Edge/,1],
-  [/^Silk /,.284],[/^Sleeve /,.312],[/^Flounce /,.227],
-  [/^Train .*Ginkgo|^Train .*Goldwork|^Train .*Vines/,.407],[/^Train /,.191],
-  [/^Pleats /,.274],[/Stocking strap/,1],[/Thigh|Smoke silk|Cordovan/,.256],
-  [/^Obijime|^Reverse|^Near silk|^Far silk/,.237],[/.*/,.218]]
+  [/^Face /,1],[/^Expression /,1],[/^Eyes /,1],[/^Skin /,.48],[/^Hand /,.46],
+  [/^Ear /,.185],[/^Temple .*Ringlets/,.31],[/^Temple /,.23],[/^Crown /,.078],[/^Veil . (Tendrils|Nape|Lace)/,.168],[/^Veil /,.096],[/^Fringe /,.187],
+  [/^Plait .*Twist|^Plait .*wisps/,.122],[/^Plait /,.156],[/^Braid /,.149],[/^Ribbon /,.118],
+  [/^Bell . (Bell|.*Inner|.*Outer|.*Collar|.*Frieze)/,1],[/^Bell . Links/,.27],[/^Bell . Chasing$/,.092],[/^Bell .*Chasing/,0],
+  [/^Bell . (TapCap|Crown|.*Anvil)/,.385],[/^Bell .*Veins/,.082],[/^Bell .*Walnut/,1],[/^Bell .*Ginkgo/,.157],[/^Bell /,.211],
+  [/^Ginkgo .*Rays/,.072],[/^Ginkgo|^Earring/,.215],
+  [/^Brassard .*Tracery|^Brassard .*Studs/,0],[/^Brassard /,.074],
+  [/^Stays .*Raised/,0],
+  [/^Sash . (Crests|Gilt seams|Stitch)/,0],[/^Sash . Folded/,.24],[/^Sash /,.167],
+  [/^Silk /,.211],[/^Sleeve . (Ginkgo|Vines|Wheat stitch|Facing|Venation)/,0],[/^Sleeve /,.215],[/^Flounce . Scarlet/,0],[/^Flounce /,.154],
+  [/^Train . (Double scroll|Ginkgo|Goldwork|Vines|Cochineal)/,0],[/^Train . Evening/,.068],[/^Train /,.186],
+  [/^Pleats . (Gold piping|Wheat stitch)/,0],[/^Pleats /,.215],
+  [/Gilded flutes|Ribbon stitching|Vault trim|Garter tracery/,0],[/Stocking strap/,1],[/Thigh|Smoke silk|Cordovan/,.168],
+  [/Threads$|^Obijime .*Oxblood/,0],[/^Obijime|^Reverse|^Near silk|^Far silk/,.101],[/.*/,.135]]
  const ranges={}
  const output={master:{objects:Object.keys(rig.items).length,faces:rig.cage,quads:rig.quads,
                        triangles:rig.subdiv,samples:Object.keys(rig.anim).length,fps:rig.fps,takes:rig.clips}}
  async function pack(file,type){
   const web=type==='web'
-  const atlas=web?await weave():null
-  if(web){
-   // Unroll the 89-column waist tassel. The four quarters of each
-   // twelve-sided fringe share this strip. Leave the corner white for knots.
+  const atlas=await weave(web)
+  {
+   // Unroll the 89-column waist tassel. Each quarter shares this strip.
+   // Leave the corner white for knots.
    const silk=base.meshes.find(m=>m.name==='Near silk | Cinnabar')
    const dye=attr(silk.primitives[0].attributes.COLOR_0)
    assert.equal(dye.length,89*31*4)
@@ -1031,6 +1050,7 @@ async function emit(rig){
    Object.assign(mat(11),{texture:'threads.png',em:0})
   }
   const doc={asset:{version:'2.0',generator:'Blender 5.2.2 / Yae · Moonlit Arcade'},scene:0,scenes:[{name:'Yae',nodes:[0]}],nodes:[],skins:[],accessors:[],buffers:[],bufferViews:[],materials:[],meshes:[],animations:[],images:[],textures:[],samplers:[{wrapS:33071,wrapT:33071},{wrapS:33648,wrapT:33648}]}
+  if(web)doc.extensionsRequired=doc.extensionsUsed=['KHR_mesh_quantization']
   const sections=ranges[file]={}
   const parts=[],batches=new Map(),images=new Map(),animated=[]
   let offset=0,vertices=0,tris=0,weapon=0,texels=0
@@ -1046,13 +1066,13 @@ async function emit(rig){
    assert(componentType&&Number.isInteger(count)&&count>0&&arr.every(Number.isFinite))
    const attr={componentType,count,type,normalized}
    // Reuse byte-identical time grids and tracks across clips without rounding poses.
-   if(web&&target===undefined&&type!=='MAT4'){
+   if(target===undefined&&type!=='MAT4'){
     const key=type+minmax+Buffer.from(arr.buffer,arr.byteOffset,arr.byteLength).toString('base64')
     if(tracks.has(key))return tracks.get(key)
     tracks.set(key,doc.accessors.length)
    }
-   // Sparse morph deltas and web weight tracks keep every nonzero float intact.
-   if(morph||web&&target===undefined&&type==='SCALAR'&&!minmax){
+   // Sparse morph deltas and weight tracks keep every nonzero float intact.
+   if(morph||target===undefined&&type==='SCALAR'&&!minmax){
     assert(n===1||n===3)
     const ids=[],values=[]
     for(let k=0;k<arr.length;k+=n)if(arr[k]||n===3&&(arr[k+1]||arr[k+2])){
@@ -1088,10 +1108,10 @@ async function emit(rig){
    const [bin,reference]=batch(name,id,web,p.targets?.length)
    const limit=(web?webBudget:fraction).find(([re])=>re.test(name))
    assert(limit,name)
-   const f=web?(/^Bell . (Bell(Back|Shell)|.*(Collar|Inner|Outer|Frieze))/.test(name)?1:limit[1]/rig.control[name]):limit[1]
+   const f=web&&limit[1]>1?limit[1]/rig.control[name]:limit[1]
    if(!f)continue
-   const data=Object.fromEntries(Object.entries(p.attributes).map(([k,i])=>[k,attr(i)]))
-   if(web&&id===13){
+   const data=Object.fromEntries(Object.entries(p.attributes).map(([k,i])=>[k,attr(i).slice()]))
+   if(id===13){
     assert(data.TEXCOORD_1,name)
     data.TEXCOORD_0=data.TEXCOORD_1
    }
@@ -1101,14 +1121,14 @@ async function emit(rig){
    if(fan)data.TEXCOORD_0=Float32Array.from({length:data.POSITION.length*2/3},(_,i)=>
     i%2?Math.floor(i/222)%25/24:Math.floor(i/2)%111/110)
    const bow=web&&name==='Ribbon | Folded silk'
-   if(crown||bow||web&&name==='Obijime | Coral twists')data.TEXCOORD_0=new Float32Array(data.POSITION.length/3*2)
-   if(web&&reference===11&&name.endsWith(' | Cinnabar')){
+   if(crown||bow||name==='Obijime | Coral twists')data.TEXCOORD_0=new Float32Array(data.POSITION.length/3*2)
+   if(reference===11&&name.endsWith(' | Cinnabar')){
     const [width,rows]=name.startsWith('Tassel')?[48,16]:[89,24]
     assert(data.POSITION.length>=3*(rows+1)*width,name)
     const uv=new Float32Array(2*data.POSITION.length/3)
     for(let i=0;i<(rows+1)*width;i++){
-     const angle=Math.round(i%width*12/width)
-     uv[2*i]=(23.5+88*(1-Math.abs(angle%6-3)/3))/128
+     const arc=web?2:3,angle=Math.round(i%width*4*arc/width)
+     uv[2*i]=(23.5+88*(1-Math.abs(angle%(2*arc)-arc)/arc))/128
      uv[2*i+1]=(.5+3*Math.floor(i/width)/rows)/4
     }
     data.TEXCOORD_0=uv
@@ -1118,7 +1138,7 @@ async function emit(rig){
    const texture=data.TEXCOORD_0
    const {POSITION:pos,NORMAL:norm}=data
    const custom=topology(name,pos,norm,pattern,web)
-   if(web&&texture)data.TEXCOORD_0=atlas.remap(name,texture)
+   if(texture)data.TEXCOORD_0=atlas.remap(name,texture)
    const uv=data.TEXCOORD_0
    let index=custom||attr(p.indices).slice()
    // The socket and crown have engraved swatches. Keep the larger rear leaf in relief.
@@ -1148,7 +1168,7 @@ async function emit(rig){
    const deltas=[...metric.values()]
    const stride=6+deltas.length*3,feat=new Float32Array(count*stride),lock=new Uint8Array(count)
    assert(stride<=32,name)
-   const sweep=web&&skin&&motionGeometry(1207,name,data,keys,targets)
+   const sweep=skin&&motionGeometry(1207,name,data,keys,targets)
    const arm=sweep&&motionGeometry(1224,name,data,keys,targets)
    for(let i=0;i<count;i++){
     const k=i*stride, x=Math.abs(pos[i*3]),y=pos[i*3+1],z=pos[i*3+2]
@@ -1164,18 +1184,24 @@ async function emit(rig){
     }
     deltas.forEach((a,j)=>feat.set(a.subarray(i*3,i*3+3),k+6+3*j))
     if(bell&&(y<.001||!web&&y>1.183))lock[i]=1
+    // The front flounce comes up against this short section of the sash in Sweep.
+    // Keep the lip curved instead of cutting a chord through the white fabric.
+    if(!web&&name==='Sash | Folded silk'&&texture[2*i]>.458&&texture[2*i+1]>.392)lock[i]=1
     // Keep the front edge from cutting across its own rolled seam on a stride.
-    if(web&&name==='Train | Evening'){
+    if(name==='Train | Evening'){
      const u=texture[i*2],row=Math.round(texture[i*2+1]*254)
      if(u<.00601&&row>=78&&row<=133&&row%6===0)lock[i]=1
+     if(!web&&u<.00601&&row>=132&&row<=198&&row%5===0)lock[i]=1
+     // The tip doubles back in Quiet. Keep short triangles along the rolled edge.
+     if(!web&&u<.033&&row>=222&&(row%4===0||row===254))lock[i]=1
      // Keep the convex fold above the petticoat's turn on both running strides.
      if(row===76&&Math.abs(u-.07089)<.0001)lock[i]=1
     }
-    if(web&&skin&&pos[i*3]>0){
+    if(skin&&pos[i*3]>0){
      // Preserve the folds at the elbow and between the tapping fingers.
      if(Math.hypot(x-.1747,y-1.149,z+.0251)<.0058||Math.hypot(x-.24781,y-.81693,z-.02771)<.00155)lock[i]=1
     }
-    if(web&&skin&&pos[i*3]<0){
+    if(skin&&pos[i*3]<0){
      // Support the compressed rear crease. Without this row a long diagonal
      // can fold under the three short edges on the back of the deltoid.
      if(Math.hypot(x-.1534,y-1.3515,z+.0469)<.004)lock[i]=1
@@ -1186,10 +1212,10 @@ async function emit(rig){
      if(Math.abs(x-.2486)<.00676&&Math.abs(y-.881)<.00545&&z>.027)lock[i]=1
      if(Math.abs(x-.20)<.00723&&Math.abs(y-1.169)<.00705&&z>.007)lock[i]=1
     }
-    if(!web&&skin&&(y<.956||Math.abs(y-1.148)<.023))lock[i]=1
+    if(!web&&skin&&Math.abs(x-.131)<.010&&Math.abs(y-1.35)<.018&&Math.abs(z)<.034)lock[i]=1
     if(!web&&y<.001&&/(Outsole|Heel tip)/.test(name))lock[i]=1
    }
-   if(web&&skin){
+   if(skin){
     // Preserve the upper-arm cross-section where the band meets the shoulder.
     const ring=[],joint=boneId('right_arm')
     for(let i=0;i<count;i++)if(jointTable[data.JOINTS_0[4*i]]===joint){
@@ -1208,20 +1234,20 @@ async function emit(rig){
    if(f<1&&!custom){
     const target=3*Math.max(12,Math.round(rig.control[name]*f))
     // At the curled hem a single long edge can pull the gilt border through a leaf.
-    const brocade=web&&name==='Train | Evening'
+    const brocade=name==='Train | Evening'
     const tex=brocade?9.4:face?(web?.063:.17):bell?.049:.015
     const pleats=web&&/^(Flounce|Pleats) /.test(name)
     const w=face?.022:.0052,joint=pleats?.26:.019,shape=skin?4.67:face?2:pleats?3.12:brocade?.054:.164
     const flags=face?[]:skin?(web?['RegularizeLight']:['RegularizeLight','LockBorder']):['Permissive']
     if(brocade)flags.push('RegularizeLight')
     const weights=[w,w,w,tex,tex,joint,...deltas.flatMap(()=>Array(3).fill(shape))]
-    if(sweep)weights.fill(3.2,0,6)
+    if(sweep)weights.fill(web?2.48:3.2,0,6)
     // Reduce in the most curved hand pose, preserving the open pose as a feature.
-    const pose=web&&(skin?metric.get('Grip'):/^Train . (Back|Red damask)$/.test(name)&&metric.get('Ease'))
+    const pose=skin?metric.get('Grip'):!web&&brocade&&metric.get('Line')
     const closed=pose?pos.map((v,i)=>v+pose[i]):pos
     ;[index]=reduce.simplifyWithAttributes(index,closed,3,feat,stride,weights,lock,
        Math.min(target,index.length),web?.21:.041,flags)
-    if(web&&skin)fitGrip(index,pos,closed,keys,targets)
+    if(skin)fitGrip(index,pos,closed,keys,targets)
    }
    // A thin tube can collapse to coincident front and back triangles.
    // Keep only one copy.
@@ -1238,8 +1264,14 @@ async function emit(rig){
     }
    }
    index=index.subarray(cursor)
-   if(!web&&!custom&&f<1&&(name.endsWith(' | Garter tracery')||repeatedEdge(index,count))){
-    index=ringSections(attr(p.indices),f,name)
+   if(!web&&!custom&&f<1&&(name==='Bell | Links'||repeatedEdge(index,count))){
+    index=ringSections(attr(p.indices),f,name,pos)
+   }
+   // Keep the leaf relief at the crown. The frieze comes from W01, so
+   // drop the blank recessed backing and wire engravings over its lacquer.
+   if(name==='Bell | Chasing'||name==='Bell | Turning • Recess'){
+    const x=bones[boneId('EveningBell')].head[0]
+    index=index.filter((_,k)=>Math.abs(pos[index[k-k%3]*3]-x)<.075)
    }
    const [remap,n]=reduce.compactMesh(index)
    assert(n&&index.length>0,name)
@@ -1251,7 +1283,7 @@ async function emit(rig){
    const tint=mat(fan||reference===13?reference:id).color
    const color=bow?mat(reference).color.map(x=>x*2.75)
     :crown?mat(reference).color:tint.map((v,c)=>v*rig.ranges[name][c])
-   if(web&&name.endsWith(' | Cinnabar'))for(let k=0;k<3;k++)color[k]*=1.29
+   if(name.endsWith(' | Cinnabar'))for(let k=0;k<3;k++)color[k]*=1.29
    if(web&&name.startsWith('Veil | '))for(let k=0;k<3;k++)color[k]*=name==='Veil | Interlace'?1.12:1.31
    // The plate is 11 cm behind the lip. Bake the chamber shadow into its
    // vertex tint so the open-room environment does not light the back wall.
@@ -1320,7 +1352,7 @@ async function emit(rig){
    if(!batches.has(bin))batches.set(bin,{reference,items:[]})
    batches.get(bin).items.push(geo)
    vertices+=n;tris+=index.length/3
-   if(web&&(name==='Train | Evening'||name==='Flounce | Alabaster')){
+   if(name==='Train | Evening'||name==='Flounce | Alabaster'){
     // Single sheet with two single-sided finishes. Identical weights and
     // reverse winding keep both swatches together on the narrow folds.
     const train=name.startsWith('Train')
@@ -1347,20 +1379,21 @@ async function emit(rig){
    const scale=m.color.map((_,i)=>m.texture?boost:Math.min(1,Math.max(...items.map(g=>g.color[i]))))
    const paint={baseColorFactor:[...scale.map(v=>Math.min(v,1)),m.alpha],roughnessFactor:reference===2?.815:m.rough,metallicFactor:m.metal}
    // MSAA can mix a back face into the silhouette of a bent shoulder.
-   const material={name,doubleSided:name!=='Complexion'&&name!=='Freckles'&&!(web&&reference===23),pbrMetallicRoughness:paint}
+   const material={name,doubleSided:name!=='Complexion'&&name!=='Freckles'&&reference!==23,pbrMetallicRoughness:paint}
    if(m.texture){
     if(!images.has(m.texture)){
      const tex=m.texture
-     const limit=web?({1:864,7:896})[reference]||1024
+     const limit=web?({1:864,7:768})[reference]||1024
       :reference===1?1560:reference===7?1296:1536
-     const image=sharp(atlas?.images.get(tex)??tex).resize({height:limit,withoutEnlargement:true}).removeAlpha()
+     const image=sharp(atlas.images.get(tex)??tex).resize({height:limit,withoutEnlargement:true}).removeAlpha()
      if(reference===7)image.modulate({saturation:.769})
      // Return excess linear tint to the texture before storing bounded vertex colours.
      image.linear(boost**(1/2.2),0)
-     const result=await image.jpeg({quality:web?(reference===1?94:88):reference===1?99:96,chromaSubsampling:'4:4:4'}).toBuffer({resolveWithObject:true})
+     const quality=web?(reference===1?94:reference===7?86:82):reference===1?97:93
+     const result=await image.jpeg({mozjpeg:web&&reference!==1,quality,chromaSubsampling:'4:4:4'}).toBuffer({resolveWithObject:true})
      texels+=result.info.width*result.info.height
      const source=doc.images.push({bufferView:raw(result.data),mimeType:'image/jpeg',name:tex.split('.')[0]})-1
-     images.set(m.texture,doc.textures.push({sampler:reference===7||web&&reference===14?1:0,source})-1)
+     images.set(m.texture,doc.textures.push({sampler:reference===7||reference===14?1:0,source})-1)
     }
     paint.baseColorTexture={index:images.get(m.texture)}
    }
@@ -1403,10 +1436,19 @@ async function emit(rig){
    }
    const a=primitive.attributes
    a.POSITION=add(concat(3,g=>g.POSITION),'VEC3',34962,true)
-   a.NORMAL=add(concat(3,g=>g.NORMAL),'VEC3',34962)
+   const normals=concat(3,g=>g.NORMAL)
+   if(web&&!['Liner','Catchlight','Freckles','Satin'].includes(name)){
+    // Keep facial and expression normals at full precision. Pack the remaining
+    // unit directions as signed bytes, with the fourth byte for glTF alignment.
+    const packed=new Int8Array(4*n)
+    for(let i=0;i<n;i++)for(let k=0;k<3;k++)packed[4*i+k]=Math.round(127*normals[3*i+k])
+    const view=raw(packed,34962)
+    doc.bufferViews[view].byteStride=4
+    a.NORMAL=doc.accessors.push({bufferView:view,componentType:5120,normalized:true,count:n,type:'VEC3'})-1
+   }else a.NORMAL=add(normals,'VEC3',34962)
    if(m.texture){
     const uv=concat(2,g=>g.TEXCOORD_0)
-    a.TEXCOORD_0=web&&uv.every(t=>t>=0&&t<=1)
+    a.TEXCOORD_0=uv.every(t=>t>=0&&t<=1)
      ?add(Uint16Array.from(uv,v=>Math.round(v*65535)),'VEC2',34962,false,true)
      :add(uv,'VEC2',34962)
    }
@@ -1540,7 +1582,7 @@ async function emit(rig){
   const header=(...args)=>Buffer.from(new Uint32Array(args).buffer)
   const glb=Buffer.concat([header(0x46546c67,2,28+json.length+offset,json.length,0x4e4f534a),json,header(offset,0x004e4942),...parts])
   const {issues}=await validator.validateBytes(new Uint8Array(glb),{maxIssues:128})
-  assert.equal(images.size,web?8:7)
+  assert.equal(images.size,8)
   assert.equal(doc.animations.length,rig.clips.length)
   const summary={file,vertices,triangles:tris,weapon,body:tris-weapon,primitives:batches.size,bytes:glb.length,maps:images.size,texels,bones:bones.length,actions:doc.animations.map(a=>a.name),errors:issues.numErrors,warnings:issues.numWarnings}
 

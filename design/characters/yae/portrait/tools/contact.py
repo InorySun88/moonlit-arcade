@@ -216,7 +216,7 @@ def check(frame, armed):
         # The final 28 thumb rings and five terminal poles follow the 32 index rings.
         end = len(skin.data.vertices) - 28 * 48 - 5
         finger = coords[skin][end - 32*22:end]
-        distances[frame] = round(10 * min(cap.find_nearest(p)[3] for p in finger * 100), 4)
+        distances[int(frame)] = round(10 * min(cap.find_nearest(p)[3] for p in finger * 100), 4)
 
 
 def forged_parts():

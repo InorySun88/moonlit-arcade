@@ -91,8 +91,12 @@ async function checkPostContinue(browser,url,{mode,key,beforeImpact,afterImpact}
       await story.locator('.advance').click()
       assert.equal(await story.locator('.who strong').textContent(),'重藏')
       assert.match(await story.locator('.storyText p').textContent(),/脚底下当心/)
+      assert.match(await story.locator('.advance').innerText(),/迎战/)
       await story.locator('.advance').click()
-      assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state.roomExploration.fieldPostPhase,key),undefined)
+      await p.waitForSelector('body.fighting #adversaries button')
+      const opening=await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state,key)
+      assert.equal(opening.roomExploration.fieldPostPhase,undefined)
+      assert.deepEqual([opening.battle.turn,opening.battle.enemies.length,...opening.battle.waves.map(w=>w.length)],[1,2,3,4])
       assert.equal(await story.count(),0)
     }
     assert.deepEqual(errors,[]);console.log('Field Post: title Continue before/after impact resumes automatically without repeating the dialogue or breach.')

@@ -45,7 +45,8 @@ const activeColor=values=>{
 const enemyLayout=[
   [[0,0,-1.35]],
   [[-1.052,0,-1.035],[1.049,0,-1.582]],
-  [[0,0,-.733],[-1.32,0,-1.713],[1.32,0,-1.728]]
+  [[0,0,-.733],[-1.32,0,-1.713],[1.32,0,-1.728]],
+  [[-.76,0,-.79],[.76,0,-.94],[-1.59,0,-2.12],[1.59,0,-2.14]]
 ]
 // A clone volley runs alongside the body, without adding extra swings to its animation.
 function mirrorBeats(c){
@@ -349,15 +350,26 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     a.root.visible=a.shadow.visible=!a.hiddenForCut
     return a
   }
-  function placeEnemies(){
-    const b=s().battle
+  // Rule results arrive before animation. Keep tiny arrival rosters until their
+  // first visible impact, including when a single card clears the final wave.
+  const arrivals=new Map()
+  function showArrival(target){
+    const units=arrivals.get(target)
+    if(!units)return
+    for(const u of units)arrivals.delete(u.instanceId)
+    placeEnemies(units)
+  }
+  function placeEnemies(incoming){
+    const b=incoming?{...s().battle,enemies:incoming,enemyIndex:0}:s().battle
     if(!b)return
-    buffs=buffsOf(b)
-    if(actors.size&&!b.enemies.some(e=>actors.has(e.instanceId)))clearActors()
-    clones.clear()
-    for(const c of b.clones||[])clones.add(c.id)
-    party.set([...clones])
-    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(2,count-1)]
+    if(!incoming){
+      if(!b.encounterContext?.fieldPostAmbush&&actors.size&&!b.enemies.some(e=>actors.has(e.instanceId)))clearActors()
+      buffs=buffsOf(b)
+      clones.clear()
+      for(const c of b.clones||[])clones.add(c.id)
+      party.set([...clones])
+    }
+    const count=b.enemies.filter(e=>!e.reflectionOf).length,line=enemyLayout[min(incoming||b.encounterContext?.fieldPostAmbush?3:2,count-1)]
     let imageIndex=0
     for(const [i,e] of b.enemies.entries()){
       if(e.reflectionOf){
@@ -397,7 +409,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
     for(const a of actors.values())if(!b.enemies.some(e=>e.instanceId===a.key))releaseActor(a)
     selected=b.enemyIndex
-    dress(b.morph?.owner||contractId(b.summon?.id))
+    if(!incoming)dress(b.morph?.owner||contractId(b.summon?.id))
   }
   function approach(c){
     const victim=actors.get(c.hits[0]?.target)||actors.get(c.target)
@@ -446,6 +458,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       return
     }
     clip=queue.shift();age=0;clip.cursor=0;clip.spent=false
+    showArrival(clip.hits?.[0]?.target||clip.target)
     if(clip.kind==='strike'&&clip.family){
       if(clip.family!==blade.family)poise=null
       blade.equip(clip.family,clip.tint)
@@ -542,6 +555,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function run(events,action){
     if(locked)return
+    arrivals.clear()
+    for(const e of events)if(e.type==='breach-wave')for(const u of e.units)arrivals.set(u.instanceId,e.units)
     queue=cues(events,action,lord,actors,trip.actor)
     // A later stagger can also end during an enemy turn without a phase change.
     for(const e of s().battle?.enemies||[]){
@@ -648,6 +663,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     locked=true;first()
   }
   function close(){
+    arrivals.clear()
     active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
     trip.actor?.sheathe?.()
     trip=campaign
@@ -894,7 +910,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
         }
       }
       while(clip.cursor<impacts.length&&impacts[clip.cursor].at<=age){
-        const h=impacts[clip.cursor++],a=actors.get(h.target)
+        const h=impacts[clip.cursor++]
+        showArrival(h.target)
+        const a=actors.get(h.target)
         const friendly=h.target==='player'||!a
         const heal=h.type==='heal',miss=h.type==='miss'||h.type==='dodge'||h.type==='evade'
         const parry=h.type==='parry'

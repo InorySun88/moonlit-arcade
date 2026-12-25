@@ -1217,7 +1217,7 @@ async function boot(){
     }
     function endBarracks(scene){
       if(scene==='gate')trip.finishBarracks('gate')
-      if(scene==='after')trip.finishBarracks('after')
+      if(scene==='after'&&trip.finishBarracks('after')&&trip.state.battle)return play.begin()
       if(!ride&&(scene==='breach'&&trip.finishBarracks('volley')||scene==='volley'&&trip.barracksTalk==='volley')){
         leaveLookout()
         portrait=false;entrance=null

@@ -128,6 +128,14 @@ function readPost(j,kind,t=zh){
 
 // The post-first route permits asking again both before and after opening
 // the winch, until the party hears the pursuit at the outer gate.
+function clearAmbush(j){
+  const s=j.state,b=s.battle,initial=s.metrics.kills
+  assert(b.encounterContext?.fieldPostAmbush)
+  assert.deepEqual([b.enemies.length,...b.waves.map(w=>w.length)],[2,3,4])
+  for(let n=0;s.battle&&n<100;n++)assert(j.dispatch({type:'auto'}).ok)
+  assert.equal(j.receipt?.outcome,'win');assert.equal(s.metrics.kills,initial+9)
+  assert(!j.finishBarracks('after'),'a full clear cannot start a second ambush');j.leave()
+}
 function checkJuzoRepeat(j,t){
   assert(!j.state.roomExploration.heardGatePursuit)
   assert.equal(j.interact().talk,'listen')
@@ -311,6 +319,7 @@ function approachWinePostern(j,snapshot){
   assert.deepEqual(subtitles,['重藏拉紧弩弦','重藏瞄准墙缝','弩炮发射！','北墙崩塌'])
   assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
   assert(!j.barracksTalk&&!j.finishBarracks('breach'),'no second shot on revisiting or double-clicking')
+  assert(j.state.battle?.encounterContext.fieldPostAmbush,'last page must open the ambush');clearAmbush(j)
   // The outer gate is still barred, but Juzo has nothing left to say.
   assert(!w.outer.open);assert.match(signAt(5,zh),/北墙缺口/);assert.match(signAt(5,en),/breach/);readSigns('breach')
   reach(w.breach.edge.other);reach(w.jump.to);reach(w.postern.trigger)
@@ -479,7 +488,7 @@ function checkLegacyGate(mode,cases){
     assert.deepEqual(cues,['release','critical']);assert(w.breach.open)
     j.suspend();({j,walk,w}=resume());assert.equal(j.barracksTalk,'after')
     assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
-    assert(!j.finishBarracks('breach'));walk.reach(w.outer.back)
+    assert(!j.finishBarracks('breach'));clearAmbush(j);walk.reach(w.outer.back)
     assert(!j.barracksTalk,'never replay a missed gate scene after the wall opened');j.suspend()
   }
   const {j,w}=openOld(cases.broken).resume()
@@ -515,7 +524,10 @@ for(const {mode,key,beforeImpact,afterImpact} of cases)for(const [raw,stage] of 
   }
   assert.equal(j.barracksTalk,'after');assert(!j.finishBarracks('breach'),'cannot fire twice after impact')
   assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
-  j.suspend();const done=resume();assert(done.map.curtain.breach.open);assert.equal(done.barracksTalk,undefined,'no repeated aftermath on Continue')
+  assert(j.state.battle?.encounterContext.fieldPostAmbush);j.suspend()
+  const done=createJourney(world,buildMap(layout),storage,221,mode);done.begin()
+  assert(done.map.curtain.breach.open);assert.equal(done.barracksTalk,undefined,'no repeated aftermath on Continue')
+  assert.deepEqual([done.state.battle.wave,done.state.battle.enemies.length,...done.state.battle.waves.map(w=>w.length)],[1,2,3,4])
   done.suspend()
 }
 console.log('Fujino: both modes, paired wine postern, south to the Rider, reachable front gate, Continue and chapter lock passed.')

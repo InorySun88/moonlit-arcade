@@ -167,6 +167,17 @@ function walkFrom(j,start){
 
 function approachWinePostern(j,snapshot){
   const {map,state:s}=j,w=map.curtain,{p,reach}=walkFrom(j,beginWalk(j))
+  const signAt=(id,t)=>wallGuide(w,id,false,s.roomExploration.gateTalk,t,knowsJuzo(s))
+  // The line under the menu speaks the player's language in every room; the two belfries and ladders use their own names.
+  const named=new Set([...w.mirrors.flatMap(g=>[g.door,g.door+1]),...w.ladders.map(g=>g.foot.id)])
+  function readSigns(stage){
+    for(const z of map.zones.values())if(!named.has(z.id)){
+      const line=signAt(z.id,en)
+      assert.equal(!!line,!!signAt(z.id,zh))
+      assert.doesNotMatch(line||'',/[\u3000-\u9fff]/,stage+' '+z.id+' '+z.en)
+    }
+  }
+  readSigns('start')
   function story(){if(s.altarPromise&&!j.waitingPrayer)readAltar(j)}
   reach(map.zones.get(1).cells.find(t=>t.cell===1));story();assert(j.waitingPrayer)
   reach(map.zones.get(0).cells[0]);assert.equal(j.interact().blessing?.crystals,2);story()
@@ -189,7 +200,7 @@ function approachWinePostern(j,snapshot){
     assert.match(j.prompt(),/重藏/);assert(!w.winch.open);checkJuzoRepeat(j,zh)
     j.save(p,0);snapshot()
   }
-  reach(w.winch.trigger);assert(j.interact().cut&&w.winch.open)
+  reach(w.winch.trigger);assert(j.interact().cut&&w.winch.open);readSigns('winch')
   reach(w.outer.back);assert(j.clearedBoss(map.zones.get(5).bossTile))
   j.save(p,0);snapshot('gate')
   assert.equal(j.interact().talk,'gate');const gate=readPost(j,'gate')
@@ -205,7 +216,7 @@ function approachWinePostern(j,snapshot){
     assert.equal(gate.filter(r=>r.sigh).length,1);assert.match(gate.find(r=>r.sigh).line,/岩城前辈/)
     assert.deepEqual(gate.filter(r=>r.voice==='朱里').map(r=>r.line),['哦哦哦！真不愧是小凝！'])
   }
-  const signAt=(id,t)=>wallGuide(w,id,false,s.roomExploration.gateTalk,t,knowsJuzo(s))
+  readSigns('gate')
   for(const id of [5,637])for(const lang of [en,zh]){
     const hint=signAt(id,lang)
     assert.equal(/重藏|Juzo/.test(hint),!gateFirst)
@@ -234,6 +245,8 @@ function approachWinePostern(j,snapshot){
   assert.deepEqual(subtitles,['重藏拉紧弩弦','重藏瞄准墙缝','弩炮发射！','北墙崩塌'])
   assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
   assert(!j.barracksTalk&&!j.finishBarracks('breach'),'no second shot on revisiting or double-clicking')
+  // The outer gate is still barred, but Juzo has nothing left to say.
+  assert(!w.outer.open);assert.match(signAt(5,zh),/北墙缺口/);assert.match(signAt(5,en),/breach/);readSigns('breach')
   reach(w.breach.edge.other);reach(w.jump.to);reach(w.postern.trigger)
 }
 // The from-scratch production wall map includes room 641 on the far side

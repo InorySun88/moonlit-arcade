@@ -78,7 +78,7 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
           assert(!skill.effects?.some(a=>a.op==='shield'||line===.1&&a.op==='attack_up'))
         }
       }
-      // 开盾的那个回合交出去，首领抢攻一次：伤害与按钮预估一致，紫盾减半，蓄力还在，玩家再得一整个回合。
+      // 开盾的那个回合交出去，首领抢攻一次：伤害与按钮预估一致，紫盾少四分之一，蓄力还在，玩家再得一整个回合。
       {
         const continued=b.turn,carryStart=b.events.length,held=s.hp,forecast=pendingCharge(s)
         s.dodge=s.block=0
@@ -88,14 +88,14 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
         assert.equal(b.turn,continued+1);assert.equal(held-s.hp,forecast)
         assert.equal(blows.filter(x=>x.answer).length,1);assert.equal(blows.find(x=>x.answer).skillId,d.randomSkills[0].id)
         assert(blows.findIndex(x=>x.answer)<blows.findIndex(x=>x.type==='cooling'))
-        assert.equal(e.violet,Math.ceil(e.maxhp/2)-Math.floor(Math.ceil(e.maxhp/2)/2))
+        assert.equal(e.violet,Math.ceil(e.maxhp/2)-Math.floor(Math.ceil(e.maxhp/2)/4))
         assert(b.shieldTurn===b.turn&&!b.shieldCarry&&!pendingAnswer(b))
         assert(!blows.some(x=>x.charged))
         b.states=[]
       }
       // The deadline fires before an extra turn or a single tick of cooling.
       b.heat=37;b.heatUsed=16;b.block=4;b.extraTurns=1
-      const start=s.hp,expected=G.chargeThreat(s,e)+G.followThreat(s,e),n=b.events.length
+      const start=s.hp,expected=G.setThreat(s,e),n=b.events.length
       assert.equal(pendingCharge(s),expected)
       assert(G.endTurn(s).ok)
       const events=b.events.slice(n)
@@ -197,13 +197,13 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
     for(const line of [.9,.4,.1]){
       assert.equal(e.stage.hp,line)
       assert.equal(e.hp,left)
-      assert.equal(e.violet,Math.ceil(b.maxhp/2)-(line===.9?0:Math.floor(Math.ceil(b.maxhp/2)/2)))
+      assert.equal(e.violet,Math.ceil(b.maxhp/2)-(line===.9?0:Math.floor(Math.ceil(b.maxhp/2)/4)))
       e.violet=1
       hit(s,1)
       const turn=b.turn
       assert(!G.afterAction(s).forcedTurn)
       assert(e.shattered&&b.turn===turn)
-      // 破盾后已跨过下一线：先还手一次，再开下一面减半的盾。每条线只还手一次。
+      // 破盾后已跨过下一线：先还手一次，再开下一面少四分之一的盾。每条线只还手一次。
       s.hp=s.maxhp;s.dodge=s.block=0;b.heat=20;b.states=[]
       const mark=b.events.length,forecast=pendingCharge(s)
       assert.equal(pendingAnswer(b),line!==.1);assert.equal(forecast>0,line!==.1)

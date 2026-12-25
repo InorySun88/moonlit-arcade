@@ -22,7 +22,7 @@ const enemy=b=>b.enemies[b.enemyIndex]
 const floating=e=>e.hp>0&&e.airborne
 export const inCombo=b=>!!(b?.comboHits||b?.enemies.some(floating))
 export const available=b=>b.heat-b.heatUsed
-// 玩家回合内跨过 90% 开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
+// 玩家回合内跨过任何一条转阶线开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
 export const chargeHeld=G.chargeHeld=b=>!!(b.shieldCarry&&b.shieldTurn===b.turn&&b.enemies.some(e=>e.hp>0&&e.violet))
 export const pendingAnswer=b=>b.enemies.some(e=>G.willAnswer(b,e))
 // 结束回合时首领会打出的伤害：刚开盾是抢攻，紫盾到期是蓄力连段。
@@ -51,14 +51,8 @@ export function pendingCharge(s,heat=s.battle.heat){
   for(const [e,answer] of [...charging.map(e=>[e]),...b.enemies.filter(e=>G.willAnswer(b,e)).map(e=>[e,true])]){
     if(whole((answer?G.answerSkill(s,e):e.stage).element)){if(stolen)break;continue}
     if(!guards.summon&&guards.isshin?.book)continue
-    const blows=answer?G.answerThreat(s,e,heat):[],hits=answer?blows.length:e.stage.hits,skip=Math.min(bookEvades,hits)
-    bookEvades-=skip
-    sum+=answer?blows.slice(skip).reduce((n,v)=>n+v,0):G.chargeThreat(s,e,heat,skip)
-    const follow=G.followThreat(s,e,heat,answer?G.court.answerPower:1)
-    if(!follow)continue
-    if(whole()){if(stolen)break}
-    else if(bookEvades)bookEvades--
-    else sum+=follow
+    const skip=Math.min(bookEvades,(answer?G.answerSkill(s,e).hits||1:e.stage.hits)+(guards.summon||!heat?0:1))
+    bookEvades-=skip;sum+=G.setThreat(s,e,answer,heat,skip)
   }
   return sum
 }

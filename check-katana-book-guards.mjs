@@ -128,8 +128,7 @@ export function checkBookGuards({G,journey,battle}){
     if(!second)assert.deepEqual([t.name,t.hits],['狐火·双响',2])
     charge(s,u,t)
     if(second)b.extraTurns=1
-    const follow=phantom?0:G.followThreat(s,u),expected=phantom?0:G.chargeThreat(s,u,b.heat,+step)+follow
-    assert.equal(follow>0,!phantom,'a charge that lands is followed by the pursuit')
+    const expected=phantom?0:G.setThreat(s,u,false,b.heat,+step)
     const {forecast,loss,events}=capture(q)
     assert.equal(forecast,expected);assert.equal(loss,expected)
     assert.equal(damage(events,u).length,phantom?0:t.hits+1-Number(step))
@@ -141,7 +140,7 @@ export function checkBookGuards({G,journey,battle}){
 
   // Original independent two-charge reproduction: a genuine zone-1 pair
   // with different charge budgets, selected unit1 but settlement starts at 0.
-  for(const [phantom,step,loss] of [[true,false,77],[false,true,100],[true,true,46]]){
+  for(const [phantom,step,loss] of [[true,false,78],[false,true,104],[true,true,52]]){
     const q=encounter(phantom,step,'pair'),{s,b}=q,[a,z]=b.enemies
     for(const [i,u] of b.enemies.entries()){
       const t=cfg(b,u).thresholds.find(x=>x.hits===2);assert.equal(t.id,'phase_'+(i+1))

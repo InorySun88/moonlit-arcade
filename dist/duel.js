@@ -160,7 +160,7 @@ export function cues(events,action,lord,actors,guest){
     }else if(e.type==='enemy-windup'||e.type==='enemy-support'){
       c=add('enemy',e.name,e.actor,e.skillId,e.target);c.phase=e.artPhase;c.turn=e.turn
       if(e.charged){c.release=true;c.label='紫盾未破 · 蓄力释放'}
-      if(e.answer)c.label='抢攻 · 紫盾减半'
+      if(e.answer)c.label='抢攻 · 紫盾减四分之一'
       if(e.heat>0)c.thermal=e
       if(e.combo>1)c.label='追击 · 第'+e.combo+'击'+(e.added?' · 热量+'+e.added+'%':'')
     }else if(e.type==='damage'||e.type==='heal'||e.type==='dodge'||e.type==='miss'||e.type==='evade'||e.type==='parry'){

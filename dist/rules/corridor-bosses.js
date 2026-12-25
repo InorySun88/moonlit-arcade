@@ -93,7 +93,7 @@ function prepareChapterFoes(s,b,ctx){
     if(!d?.bossRules)continue
     // No phase is removed: the same threshold scripts, shields and specials fire.
     d.hpFactor=isLord?4:hidden?2:1
-    d.atk=Math.max(1,Math.round(d.atk*(isLord?.62:hidden?.85:.52)))
+    d.atk=Math.max(1,Math.round(d.atk*(isLord?.88:hidden?.85:.52)))
     d.def=Math.max(1,Math.round(d.def*(isLord?1:.65)))
   }
   // The original first target is already baked; later targets use makeEnemy.

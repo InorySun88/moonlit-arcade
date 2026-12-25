@@ -28,7 +28,7 @@ export function checkChargeCounter(G,createJourney,world,map,slot,pendingCharge)
   const answers=es=>es.filter(e=>e.answer).map(e=>e.actor),ids=b=>Array.from(b.enemies,e=>e.instanceId)
   const threat=pendingCharge(s)
   assert.deepEqual([s.lv,s.hp,s.battle.turn,shields(s.battle)],[1,220,2,[305,419]]);assert(threat>0)
-  // 两面盾刚开就交回合：两位各抢攻一次，紫盾各减半；下回合末两位再放蓄力。
+  // 两面盾刚开就交回合：两位各抢攻一次，紫盾各少四分之一；下回合末两位再放蓄力。
   const [direct]=start(raw),sb=direct.state,bb=sb.battle
   sb.dodge=sb.block=0;bb.block=0
   const cost=Array.from(bb.enemies,e=>G.court.answerCost(e))

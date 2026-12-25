@@ -33,7 +33,8 @@ function join(mode,mem){
   }
   assert(j.interact().prayer)
   for(const {step} of altarPages.filter(x=>x.step>prayerPage))assert(j.altarPage(step,1))
-  assert.deepEqual(list(j.state),['fujino'])
+  assert.deepEqual(list(j.state),[],'prayer still recruits the companion, not her assist token')
+  assert(j.state.worldState.flags.fujino_companion)
   return j
 }
 const copy=val=>JSON.stringify(val)
@@ -89,9 +90,13 @@ function heatCheck(mode,mem){
   console.log(mode,'real full heat '+b.heat+'/'+b.heatCap+'; configuration and three guest beats, one spend, ordinary heat locks preserved')
   return saved
 }
+const {storyCases}=await import('./check-fujino-guidance.mjs')
 const modeArg=process.argv.find(x=>x==='challenge'||x==='all-cards')
 for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
-  const mem=stash(),key=saveSlot(mode);let j=join(mode,mem),s=j.state
+  const mem=stash(),key=saveSlot(mode);join(mode,mem)
+  mem[key]=storyCases.find(c=>c.mode===mode).assistReady
+  let j=resume(mode,mem),s=j.state
+  assert.deepEqual(list(s),['fujino'],'earned the token by reading chapter 02')
   const p=A.profiles.fujino,chosen=['weapon_greatsword','arts_oath_5','tech_greatsword']
   assert.deepEqual(A.build(s,p),chosen);assert(A.valid(s,p,chosen))
   for(const ids of [[],chosen.slice(1),chosen.slice().reverse(),['weapon_greatsword','arts_zenith_1','tech_greatsword'],
@@ -173,5 +178,5 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   assert(!A.configure(probe,'fujino',[late[0],late[2],late[1]]).ok)
   assert(!A.configure(probe,'fujino',[late[0],late[1],late[1]]).ok)
   probe.friendships.fujino.rank=0;assert.deepEqual(A.build(probe,kernel),chosen)
-  console.log(mode,'actual altar recruitment, throne battle, legal charge, fixed three moves, auto and two Continues passed')
+  console.log(mode,'actual altar recruitment and Field Post token, throne battle, legal charge, fixed three moves, auto and two Continues passed')
 }

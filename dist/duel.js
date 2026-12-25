@@ -87,6 +87,11 @@ export function cues(events,action,lord,actors,guest){
   if(action.type==='potion')c=add('strike','回复药','player','potion','player')
   for(const e of events){
     if(e.type==='card-start'){
+      if(e.assist==='juzo'){
+        c=add('assist',e.name,e.source,e.id,e.targets?.[0])
+        c.assistant='juzo';c.ranged=true;c.heavy=true;c.tint=gold
+        continue
+      }
       const ally=e.source==='fujino'||e.assist==='fujino'
       c=add(ally?'assist':'strike',e.name,e.assist?e.source:ally?'fujino':'player',e.id,e.targets?.[0])
       if(e.assist){c.assistant=e.assist;c.ally=ally}
@@ -212,7 +217,12 @@ export function cues(events,action,lord,actors,guest){
   for(const clip of clips){
     const {id,kind,hits,source,falls,name}=clip
     if(kind==='assist'){
-      if(hits.length)score(clip)
+      if(clip.assistant==='juzo'){
+        // Match the existing scene's Volley clip. Its single committed
+        // support hit is shown at the authored impact, not as a sword move.
+        clip.span=6.6;clip.impact=clip.last=4.32
+        clip.hits=hits.map(h=>({...h,at:clip.impact,step:0}))
+      }else if(hits.length)score(clip)
       else{clip.drawSword=!!catalog.cards[id]?.link;clip.entry=clip.drawSword?1.12:0;clip.span=clip.entry+.92}
       out.push(clip);if(falls.length)out.push({kind:'vanish',falls,span:.72});continue
     }
@@ -264,7 +274,7 @@ function readyToDefer(node,solo){
   for(const child of node.children)if(!readyToDefer(child,solo))return false
   return true
 }
-export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide}){
+export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip:campaign,distance,guide,postGunner}){
   let trip=campaign
   const resident=hero,weapons=new WeakMap(),clones=new Set()
   function weaponFor(fighter){
@@ -292,7 +302,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     m.position.set(sin(a)*.879,cos(a)*.879,0);m.rotation.z=-a;selector.add(m)
   }
   selector.rotation.x=-PI/2;selector.visible=false;scene.add(selector)
-  let echo,watchedGuide,failedSpirit=''
+  let echo,watchedGuide,watchedPost,failedSpirit=''
   const actors=new Map(),stage=lights.sky.material.uniforms.stage
   const pos=V(),target=V(),point=V(),dir=V(),from=V(),to=V(),focus=V()
   const rift=new T.Vector4()
@@ -329,6 +339,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     }
   }
   function assistState(id){
+    if(id==='juzo')return postGunner?.loadState||'failed'
     return id==='fujino'?(guide?.loadState||'failed'):failedSpirit===id?'failed':'ready'
   }
   function warmGuide(retry=false){
@@ -341,6 +352,18 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     task.then(()=>{if(active&&watchedGuide===task)ui.assistChanged?.()})
   }
   function prepareAssist(id){
+    if(id==='juzo'){
+      const state=assistState(id)
+      if(state==='idle'||state==='loading'){
+        const task=postGunner?.prepare()
+        if(task&&task!==watchedPost){
+          watchedPost=task;task.then(()=>{if(active&&watchedPost===task)ui.assistChanged?.()})
+        }
+      }
+      // If loading actually fails, use the author's permitted neutral caption
+      // instead of locking the campaign or displaying a different actor.
+      return assistState(id)==='failed'?'ready':assistState(id)
+    }
     if(id==='fujino'){
       if(!guide?.ready)warmGuide(assistState(id)==='failed')
       return assistState(id)
@@ -679,6 +702,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     const b=s().battle
     const lead=b?.enemies[b.enemyIndex]
     if(b&&(s().openingLesson||G.partyAssists.roster(s()).some(p=>p.id==='fujino')))warmGuide()
+    if(G.partyAssists.pending(s()))prepareAssist('juzo')
     fieldBoss=!trip.style&&!!catalog.monsters[lead?.monsterId]?.fieldBoss
     queue=outcome?[]:[{kind:'intro',name:b.name,span:1.097,source:lord||fieldBoss?lead.instanceId:null,
       phase:lord||fieldBoss?G.bossArtPhase(s(),lead):null,tint:actors.get(lead?.instanceId)?.energy}]
@@ -688,7 +712,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   function close(){
     arrivals.clear()
-    watchedGuide=null;active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
+    watchedGuide=watchedPost=null;active=locked=false;stage.value=0;queue=[];clip=rest;age=0;outcome=''
     trip.actor?.sheathe?.()
     trip=campaign
     hero.firstPerson(false)
@@ -737,7 +761,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if((!locked||clip.ally)&&s().battle)selected=s().battle.enemyIndex
     const targetId=clip.hits?.[0]?.target||clip.target
     const foe=actors.get(targetId)||actors.get(s().battle?.enemies?.[selected]?.instanceId)||actors.values().next().value
-    const ally=clip.ally&&foe&&guide?.ready
+    const cover=clip.assistant==='juzo'&&foe,ally=clip.ally&&foe&&guide?.ready
     const source=actors.get(clip.source)
     const firstAt=clip.impact||.41,lastAt=clip.last||.42
     const strike=attack&&!magic,spin=strike&&clip.spin
@@ -798,7 +822,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       if(hide&&a.root.visible){a.hiddenForCut=true;a.root.visible=a.shadow.visible=false}
       if(!hide&&a.hiddenForCut){a.hiddenForCut=false;a.root.visible=a.shadow.visible=!a.gone}
     }
-    const wide=shoulder||ally||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
+    const wide=shoulder||ally||cover||morph||contract||thrust||finish||retained||stanceCast||drawCut||strike&&(clip.special||spin||clip.dive)&&motion.checked
     const pov=!ending&&!cutIn&&!wide&&!landingCut&&!riseCut
     hero.firstPerson(pov)
     if(motionPose)motionPose.eyeView=pov
@@ -916,7 +940,8 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
       contactPoint.x+=sin(angle)*surface;contactPoint.z+=cos(angle)*surface
       contactPoint.y+=close?1.32+model.position.y:foe.height*giant*.618
     }else contactPoint.y+=(foe?.height||1.84)*(foe?.root.scale.x||1)*.618
-    if(ally)guide.assist(hero,foe.home,contactPoint.y,clip,age,clock)
+    if(cover)postGunner?.assist(hero,foe.home,age)
+    else if(ally)guide.assist(hero,foe.home,contactPoint.y,clip,age,clock)
     let pending
     if(clip.gains?.length&&age>=firstAt&&!clip.applied){
       clip.applied=true

@@ -85,21 +85,120 @@ async function checkPostContinue(browser,url,{mode,key,beforeImpact,afterImpact}
       }
       const story=p.locator('#awakening[open][data-shot=post]')
       await story.waitFor({timeout:300000})
-      assert.equal(await story.locator('.storyText p').textContent(),'……你倒是先说一声啊！')
-      assert.equal(await story.locator('.who strong').textContent(),'藤乃')
-      assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state.roomExploration.fieldPostPhase,key),'after')
-      await story.locator('.advance').click()
-      assert.equal(await story.locator('.who strong').textContent(),'重藏')
-      assert.match(await story.locator('.storyText p').textContent(),/脚底下当心/)
-      assert.match(await story.locator('.advance').innerText(),/迎战/)
-      await story.locator('.advance').click()
+      const {postChapters}=await import('./dist/field-post-chapters.js')
+      for(const [i,[speaker,zh,,cue]] of postChapters.after.entries()){
+        assert.equal(await story.getAttribute('data-speaker'),speaker)
+        assert.equal(await story.locator('.storyText p').textContent(),zh)
+        assert.equal(await story.getAttribute('data-post-cue'),cue||'')
+        if(i===6){
+          await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready')
+          await p.locator('#play').click();await story.waitFor()
+          assert.equal(await story.locator('.storyText p').textContent(),zh)
+          await story.locator('.prev').click();await story.locator('.advance').click()
+          assert.equal(await story.locator('.storyText p').textContent(),zh)
+        }
+        if(i===postChapters.after.length-1)assert.match(await story.locator('.advance').innerText(),/迎战/)
+        await story.locator('.advance').click()
+      }
       await p.waitForSelector('body.fighting #adversaries button')
       const opening=await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).state,key)
       assert.equal(opening.roomExploration.fieldPostPhase,undefined)
       assert.deepEqual([opening.battle.turn,opening.battle.enemies.length,...opening.battle.waves.map(w=>w.length)],[1,2,3,4])
       assert.equal(await story.count(),0)
+      const meter=p.locator('.assistDock[data-owner=juzo] [role=meter]')
+      await meter.waitFor()
+      assert.equal(await meter.getAttribute('aria-valuenow'),'100')
+      assert.equal(opening.battle.fieldPostAssist,'pending')
     }
     assert.deepEqual(errors,[]);console.log('Field Post: title Continue before/after impact resumes automatically without repeating the dialogue or breach.')
+  }finally{await ctx.close()}
+}
+// Start from the actual battle handoff produced by the two full story routes,
+// so the UI acceptance does not rerun the lengthy wall animation twice.
+async function checkPostTrial(browser,url,{mode,key,trial}){
+  const ctx=await browser.newContext({viewport:mode==='challenge'?{width:844,height:390}:{width:1100,height:600},
+    deviceScaleFactor:.5,isMobile:mode==='challenge',hasTouch:mode==='challenge',locale:'zh-CN'})
+  try{
+    const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message))
+    p.setDefaultTimeout(60000)
+    await p.goto(url+'/moon.svg');await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,trial])
+    await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
+    await p.waitForSelector('body.ready',{timeout:150000});await p.locator('#play').click()
+    const opening=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state,key)
+    const A=p.locator('.assistDock[data-owner=juzo]'),btn=A.locator('[data-act=partyAssist]')
+    await A.waitFor()
+    assert.equal(await A.locator('[role=meter]').getAttribute('aria-valuenow'),'100')
+    assert.equal(await A.locator('select').count(),0)
+    assert.match(await A.innerText(),/重藏.*临时助战/s)
+    // Reload BEFORE spending; still a mandatory demonstration, not a reset.
+    await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready',{timeout:150000})
+    await p.locator('#play').click();await A.waitFor()
+    await p.waitForFunction(()=>{const b=document.querySelector('.assistDock[data-owner=juzo] [data-act=partyAssist]');return b?.classList.contains('assistFull')&&!b.hasAttribute('aria-disabled')&&!document.querySelector('#battle').classList.contains('busy')},null,{timeout:90000})
+    assert.equal(await A.locator('[role=meter]').getAttribute('aria-valuenow'),'100')
+    assert.equal(await A.locator('.assistAvailability').textContent(),'','normal run must load the actual Juzo rig before charging')
+    await btn.click()
+    await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).state.battle?.fieldPostAssist==='used',key)
+    const paid=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state,key)
+    assert.equal(paid.battle.assistCharge,0)
+    assert.equal(paid.battle.turn,1)
+    assert(!paid.worldState.flags.fujino_assist_token)
+    assert.equal(paid.assistChoice,opening.assistChoice)
+    assert.equal(paid.battle.events.filter(ev=>ev.type==='card-start'&&ev.assist==='juzo').length,1)
+    await p.locator('.postAssistPortrait').waitFor({timeout:90000})
+    assert((await p.locator('.postAssistPortrait').getAttribute('src')).endsWith('/juzo-standing.webp'))
+    // Check actual completion, not just a committed action on disk.
+    await p.waitForFunction(()=>!document.getElementById('battle').classList.contains('busy'),null,{timeout:120000})
+    // Continue after that one paid presentation, never award a second hit.
+    await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready',{timeout:150000})
+    await p.locator('#play').click();await A.waitFor()
+    assert.equal(await A.locator('[role=meter]').getAttribute('aria-valuenow'),'0')
+    assert.equal(await btn.getAttribute('aria-disabled'),'true')
+    assert.match(await A.innerText(),/继续当前回合/)
+    assert.deepEqual(errors,[])
+    console.log(mode+': actual Juzo rig, full forced gauge, one support, normal continuation and spent Continue.')
+  }finally{await ctx.close()}
+}
+// Real campaign dispatch created this victory receipt; the player must dismiss
+// the normal reward screen before the rest of chapter 01 and then chapter 02.
+async function checkPostVictory(browser,url,{mode,key,victory}){
+  const {postChapters}=await import('./dist/field-post-chapters.js')
+  const ctx=await browser.newContext({viewport:mode==='challenge'?{width:844,height:390}:{width:1100,height:600},deviceScaleFactor:.6,
+    hasTouch:mode==='challenge',locale:'zh-CN',reducedMotion:mode==='challenge'?'reduce':'no-preference'})
+  try{
+    const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message))
+    p.setDefaultTimeout(60000)
+    await p.goto(url+'/moon.svg');await p.evaluate(([k,raw])=>localStorage.setItem(k,raw),[key,victory])
+    const start=async()=>{await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready');await p.locator('#play').click()}
+    await start()
+    const story=p.locator('#awakening[open][data-shot=post]')
+    assert(!await story.count());await p.locator('#resolution button').click()
+    for(const scene of ['recovery','token']){
+      for(const [i,[who,zh,,cue]] of postChapters[scene].entries()){
+        await story.waitFor()
+        // A dialogue-only reader skips no authored beats. Allow the actual,
+        // existing gunner to cross the breach before Fujino's line appears.
+        await p.waitForFunction(text=>document.querySelector('#awakening[open] .storyText p')?.textContent===text,zh)
+        assert.equal(await story.getAttribute('data-speaker'),who)
+        if(cue==='depart')assert.equal(await story.getAttribute('data-post-cue'),'shrug')
+        assert.equal(await story.locator('.storyText p').textContent(),zh)
+        if(cue==='pain'||cue==='depart'||cue==='grant'){
+          await start();await story.waitFor()
+          assert.equal(await story.locator('.storyText p').textContent(),zh)
+          if(cue!=='pain')assert(!await story.locator('.prev').isEnabled(),'a committed exit or token cannot rewind')
+        }
+        if(scene==='token'||cue==='depart'){
+          assert(!await story.locator('.postSpeaker').isVisible())
+          if(who==='fujino')assert(await story.locator('.fujino').isVisible()&&await story.locator('.yinling').isVisible())
+        }
+        await story.locator('.advance').click()
+      }
+    }
+    await start()
+    assert(!await story.count());assert(!await p.locator('#resolution button:visible').count())
+    const saved=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state,key)
+    assert(saved.worldState.flags.field_post_juzo_departed&&saved.worldState.flags.fujino_assist_token)
+    assert(!saved.roomExploration.fieldPostPhase);assert.deepEqual(errors,[])
+    console.log(mode+': title → victory → both chapters, real portraits, persisted page and no duplicate token.')
   }finally{await ctx.close()}
 }
 // Enter through the actual title Continue with a save earned on the walking route.
@@ -137,42 +236,33 @@ async function checkGateScene(browser,url,{mode,key,atGate}){
     assert.deepEqual(errors,[])
   }finally{await ctx.close()}
 }
-// Real pre-pursuit #168 saves, entered from the title as a returning player.
-// Opening the gate supplement is optional; going directly to Juzo must still work.
+// Old #168 saves must stay untouched in the previous namespace, including
+// the lone backup case. Continue now requires explicit new-game handover.
 async function checkLegacyGateTitle(browser,url,{mode,key},slots){
   for(const stage of ['gate','post']){
     const ctx=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
     try{
-      const p=await ctx.newPage(),errors=[]
-      p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(45000)
-      await p.goto(url+'/moon.svg');await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,slots[stage]])
+      const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message))
+      const old=key.replace('.v7','.v6')+(stage==='post'?'.backup':'')
+      await p.goto(url+'/moon.svg')
+      await p.evaluate(([k,v])=>localStorage.setItem(k,v),[old,slots[stage]])
       await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready',{timeout:150000})
-      const q=p.locator('#quality');await q.evaluate(e=>{e.value='0';e.dispatchEvent(new Event('input'))})
-      assert.match(await p.locator('#play').innerText(),/继续冒险|Continue/)
-      await p.locator('#play').click();await p.locator('#journey [data-act=interact]').first().click()
-      const story=p.locator('#awakening[open][data-shot='+stage+']')
-      await story.waitFor()
-      const lines=[],voices=[]
-      while(await story.count()){
-        lines.push(await story.locator('.storyText p').textContent());voices.push(await story.locator('.who strong').textContent())
-        assert(lines.length<=12);await story.locator('.advance').click()
-      }
-      if(stage==='gate'){
-        assert.equal(lines.length,12);assert.deepEqual(voices.slice(0,3),Array(3).fill('不明身份'));assert.match(lines[2],/宗介/)
-        assert(!lines.some(l=>/一起推|踩我剑上/.test(l)));assert(!voices.includes('朱里'));assert.equal(voices[lines.indexOf('哦哦哦！真不愧是小凝！')],'藤乃')
-        assert(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).state.roomExploration.heardGatePursuit,key))
-      }else{
-        assert.equal(lines.length,3);assert.match(lines[0],/从里面闩住了/);assert(!lines.some(l=>/宗介|大喊|打听/.test(l)))
-        await p.waitForSelector('body.riding')
-      }
+      assert.match(await p.locator('#play').innerText(),/开始新游戏/)
+      assert.match(await p.locator('#campaignModeDetail').innerText(),/旧档不兼容/)
+      await p.locator('#play').click()
+      const story=p.locator('#awakening[open]');await story.waitFor()
+      assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),null)
+      assert.equal(await p.evaluate(k=>localStorage.getItem(k),old),slots[stage])
+      await story.locator('.skip').click()
+      await p.waitForFunction(k=>!!localStorage.getItem(k),key)
+      assert.equal(await p.evaluate(k=>localStorage.getItem(k),old),slots[stage])
+      await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready',{timeout:150000})
+      assert.match(await p.locator('#play').innerText(),/继续冒险/)
       assert.deepEqual(errors,[])
     }finally{await ctx.close()}
   }
-  console.log('Chromium title Continue: real old gate supplement and direct Field Post neutral return passed.')
+  console.log(mode+': old post/gate primary/backup held until explicit new-game handover; fresh Continue passed.')
 }
-// Real saves from both physical routes; never inject discovery or open-gate
-// flags. Forward input crosses the actual grille threshold or enters the wheel
-// cell. The system toast must not be presented as a character speech bubble.
 async function checkBarracksDiscovery(browser,url,{mode,key,grilleSaves}){
   const door=mode==='all-cards',lang=door?'zh':'en'
   const ctx=await browser.newContext({viewport:door?{width:1280,height:720}:{width:844,height:390},deviceScaleFactor:.5,
@@ -233,7 +323,7 @@ export async function checkBrowser(cases,oldSaves){
     browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,
       args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle='+(process.platform==='darwin'?'metal':'swiftshader'),'--disable-dev-shm-usage']})
     if(process.argv.includes('--legacy-post-browser')){
-      const c=cases.find(c=>c.mode==='all-cards');await checkLegacyGateTitle(browser,url,c,oldSaves[c.mode]);return
+      for(const c of cases)await checkLegacyGateTitle(browser,url,c,oldSaves[c.mode]);return
     }
     if(process.argv.includes('--grille-browser')){
       for(const c of cases)await checkBarracksDiscovery(browser,url,c)
@@ -244,8 +334,12 @@ export async function checkBrowser(cases,oldSaves){
       for(const c of cases)await checkGateScene(browser,url,c)
       return
     }
+    if(process.argv.includes('--post-trial')){
+      for(const c of cases)await checkPostTrial(browser,url,c);return
+    }
     if(process.argv.includes('--post-resume')){
-      await checkPostContinue(browser,url,cases.find(c=>c.mode==='challenge'));return
+      await checkPostContinue(browser,url,cases.find(c=>c.mode==='challenge'))
+      for(const c of cases)await checkPostVictory(browser,url,c);return
     }
     if(process.argv.includes('--post-browser')){
       await checkPostPortraits(browser,url,cases.find(c=>c.mode==='challenge'));return

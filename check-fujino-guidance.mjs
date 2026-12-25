@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync,existsSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
+import {gunzipSync,gzipSync} from 'node:zlib'
 import {buildMap} from './dist/area.js'
 import {mainRoad} from './dist/avenue-map.js'
 import {crossed,fujinoPost,wallDirections,wallTarget,wallGuide,knowsJuzo} from './dist/outer-wall-plan.js'
@@ -18,13 +18,15 @@ const manuscriptHash=lines=>createHash('sha256').update(lines.map(r=>r.voice+'�
 // correction on the recognition line. Independent of the runtime arrays.
 const gateHash='f03803e8b50af46dac7e7846d1256da2020e04089e7f4d17b2387f13533361dd',
   returnHash='57169c366bf5b583b359508e026ca5e869107c11d609796bc34e6e3c20632844',
-  afterHash='f7a05e2b2df2372bfa242b12e7d0dc71dc9ebc8201e163364362e989862d03ff'
+  afterHash='63c4c48c286149b09571a7c77c91eb6676e171ed8b1de4e341570ff0bc440cf6',
+  recoveryHash='4198c63ff4e88274242b88d6012416035819023d361237f2e403ba299e263f4d',tokenHash='12142c074b2bdbb78b914c4100b5c0fdcee1976c1cdf7a2c8cd651b56a82edea'
 assert.equal(returnToPost.length,returnCount)
 
 const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,createJourney,saveSlot}=await import('./dist/rpg.js')
 const {awakening,fujinoAdvice}=await import('./dist/awakening.js')
+const {cues:combatCues}=await import('./dist/duel.js')
 const {storyPortrait,portraitLines,standingPortrait}=await import('./dist/story-portraits.js')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
 const en=(en,zh)=>en,zh=(en,zh)=>zh,point=t=>({x:t.x,y:t.h,z:t.z})
@@ -62,7 +64,7 @@ function readAltar(j){
 }
 // Drive the production portrait controller; only the DOM output is a small
 // recorder. Navigation, page cues, dialogue choices and campaign saves are real.
-function readPost(j,kind,t=zh){
+function readPost(j,kind,t=zh,onDeparture=()=>{}){
   const fields=new Map(),controls=new Map()
   function element(key){
     if(!controls.has(key))controls.set(key,{dataset:{},textContent:'',focus(){},querySelector:s=>element(key+' '+s)})
@@ -70,25 +72,35 @@ function readPost(j,kind,t=zh){
   }
   const dialog={dataset:{},open:false,querySelector:element,showModal(){this.open=true},close(){this.open=false},
     toggleAttribute(k,on){if(on)fields.set(k,true);else fields.delete(k)}}
-  const ends=[],sounds=[]
-  const show=awakening(dialog,{trip:j,txt:t,release(){},effect:cue=>sounds.push(cue),endBarracks:s=>{
+  const ends=[],sounds=[];let finishExit
+  const show=awakening(dialog,{trip:j,txt:t,release(){},postExit:done=>{finishExit=done},effect:cue=>sounds.push(cue),endBarracks:s=>{
     ends.push(s)
     if(s==='breach')assert(j.finishBarracks('volley'))
-    if(s==='gate'||s==='after')assert(j.finishBarracks(s))
+    if(['gate','after','recovery','token'].includes(s))assert(j.finishBarracks(s))
   }})
   show.barracks(kind)
   const lines=[],atGate=j.state.roomExploration.gateTalk,heard=j.state.roomExploration.heardGatePursuit,met=!!j.state.worldState.flags.met_juzo_with_fujino
   while(dialog.open){
     const line=element('.storyText p').textContent,voice=element('.who strong').textContent
+    if(dialog.dataset.speaker==='cut'){
+      assert.equal(kind,'recovery');assert.equal(line,'');assert(finishExit)
+      assert.equal(element('.who span').textContent,'重藏穿过墙洞离开。')
+      onDeparture() // Save is committed before the rig finishes running.
+      assert(element('.advance').disabled,'Fujino may not speak until Juzo has left')
+      element('.advance').onclick();assert.equal(dialog.dataset.speaker,'cut')
+      const done=finishExit;finishExit=null;done()
+      assert.equal(dialog.dataset.speaker,'fujino');assert.equal(element('.storyText p').textContent,'我们也进去调查吧。')
+      continue
+    }
     assert(line&&voice&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
     if(kind==='gate'&&line==='哦哦哦！真不愧是小凝！'){
       assert.equal(voice,'藤乃');assert.equal(dialog.dataset.speaker,'fujino')
       assert.equal(element('.fujino').src,'./art/awakening/guide.webp');assert(!element('.gateGuest').src)
     }
-    if(kind!=='gate'){
+    if(kind!=='gate'&&dialog.dataset.speaker!=='help'){
       const who={重藏:'juzo',Juzo:'juzo',藤乃:'fujino',Fujino:'fujino',银绫:'yinling',Yinling:'yinling'}[voice]
       assert(who,'unknown post speaker '+voice)
-      assert.equal(element('.postSpeaker').src,'./art/awakening/juzo-standing.webp','Juzo never changes sides')
+      if(!fields.has('data-post-away'))assert.equal(element('.postSpeaker').src,'./art/awakening/juzo-standing.webp','Juzo never changes sides')
       const withFujino=fields.has('data-post-with-fujino')
       if(who==='fujino')assert(withFujino,'Fujino must be present on her lines')
       if(who==='yinling')assert.equal(element('.yinling').src,'./art/awakening/yinling.webp')
@@ -100,6 +112,7 @@ function readPost(j,kind,t=zh){
       }
       if(!j.state.worldState.flags.fujino_companion&&who!=='fujino')assert(!withFujino,'no spurious companion in solo route')
     }
+    if(kind==='recovery'&&fields.has('data-post-away'))assert.equal(j.prompt(),'与藤乃交谈','a departed NPC must not remain the interaction target')
     const scan=fields.has('data-post-scan'),party=fields.has('data-post-party')
     if(scan){assert(party);assert.equal(voice,t===zh?'重藏':'Juzo')}
     if(lines.length===5&&!met&&(kind==='listen'||kind==='breach')&&j.state.worldState.flags.fujino_companion){
@@ -128,13 +141,43 @@ function readPost(j,kind,t=zh){
 
 // The post-first route permits asking again both before and after opening
 // the winch, until the party hears the pursuit at the outer gate.
-function clearAmbush(j){
+function postTrial(j){
+  const A=G.partyAssists,s=j.state,b=s.battle
+  assert.equal(A.active(s).id,'juzo');assert.equal(A.value(b),A.MAX)
+  assert(!A.roster(s).some(p=>p.id==='juzo'||p.id==='fujino'))
+  const owner=()=>JSON.stringify([b.hand,b.draw,b.discard,b.excluded,b.turn,b.heat,b.comboHits,b.scale,b.cardsPlayed,s.assistChoice,s.assistBuilds])
+  const before=owner()
+  for(const a of [{type:'auto'},{type:'endTurn'},{type:'play',index:0},{type:'potion'},
+    {type:'partyAssist',id:'fujino'},{type:'assistConfig',id:'juzo'}])assert(!j.dispatch(a).ok,a.type)
+  assert.equal(owner(),before)
+  assert(G.cardReason(s,0));const res=j.dispatch({type:'partyAssist',id:'juzo'});assert(res.ok,res.reason)
+  const shots=res.events.filter(e=>e.type==='card-start'&&e.assist==='juzo');assert.equal(shots.length,1)
+  const clip=combatCues(res.events,{type:'partyAssist'},false).find(c=>c.assistant==='juzo')
+  assert(clip&&clip.ranged&&clip.kind==='assist');assert.equal(clip.id,'field_post_cover');assert.equal(clip.hits.length,1)
+  assert.equal(A.value(b),0);assert.equal(owner(),before)
+  assert(!j.dispatch({type:'partyAssist',id:'juzo'}).ok);assert.equal(b.fieldPostAssist,'used')
+}
+function clearAmbush(j,snapshot=()=>{}){
   const s=j.state,b=s.battle,initial=s.metrics.kills
   assert(b.encounterContext?.fieldPostAmbush)
   assert.deepEqual([b.enemies.length,...b.waves.map(w=>w.length)],[2,3,4])
+  snapshot('trial');postTrial(j);snapshot('spentTrial')
   for(let n=0;s.battle&&n<100;n++)assert(j.dispatch({type:'auto'}).ok)
   assert.equal(j.receipt?.outcome,'win');assert.equal(s.metrics.kills,initial+9)
-  assert(!j.finishBarracks('after'),'a full clear cannot start a second ambush');j.leave()
+  assert(!j.finishBarracks('after'),'a full clear cannot start a second ambush')
+  snapshot('victory')
+  assert(!j.barracksTalk,'leave the real reward screen first')
+  const place=j.leave();j.enter(place,place.yaw)
+  assert.equal(j.barracksTalk,'recovery')
+  const post=readPost(j,'recovery',zh,()=>snapshot('departure'));assert.equal(manuscriptHash(post),recoveryHash)
+  assert.equal(post.at(-1).line,'城里……有你在意的人，不是吗？')
+  assert(s.worldState.flags.field_post_juzo_departed)
+  assert(!G.partyAssists.active(s));assert(!G.partyAssists.roster(s).length)
+  assert.equal(j.barracksTalk,'token')
+  const aid=readPost(j,'token');assert.equal(manuscriptHash(aid.slice(0,2)),tokenHash)
+  assert.equal(aid[2].voice,'助战说明');assert(s.worldState.flags.fujino_assist_token)
+  assert(!j.barracksTalk);assert(!j.finishBarracks('token'));assert.equal(s.metrics.kills,initial+9)
+  assert.deepEqual(G.partyAssists.roster(s).map(p=>p.id),['fujino']);snapshot('assistReady')
 }
 function checkJuzoRepeat(j,t){
   assert(!j.state.roomExploration.heardGatePursuit)
@@ -319,7 +362,7 @@ function approachWinePostern(j,snapshot){
   assert.deepEqual(subtitles,['重藏拉紧弩弦','重藏瞄准墙缝','弩炮发射！','北墙崩塌'])
   assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
   assert(!j.barracksTalk&&!j.finishBarracks('breach'),'no second shot on revisiting or double-clicking')
-  assert(j.state.battle?.encounterContext.fieldPostAmbush,'last page must open the ambush');clearAmbush(j)
+  assert(j.state.battle?.encounterContext.fieldPostAmbush,'last page must open the ambush');clearAmbush(j,snapshot)
   // The outer gate is still barred, but Juzo has nothing left to say.
   assert(!w.outer.open);assert.match(signAt(5,zh),/北墙缺口/);assert.match(signAt(5,en),/breach/);readSigns('breach')
   reach(w.breach.edge.other);reach(w.jump.to);reach(w.postern.trigger)
@@ -358,10 +401,15 @@ function checkRoute(mode){
   // A pristine chapel Continue also exercises the other NPC location in the browser.
   const chapel=saved.get(key)
   const grilleSaves={}
-  let atPost,atGate,beforeImpact,afterImpact;approachWinePostern(j,kind=>{
+  let atPost,atGate,beforeImpact,afterImpact,victory,departure,trial,spentTrial,assistReady;approachWinePostern(j,kind=>{
     if(['beforeGrille','beforeMechanism','afterHint','afterOpen'].includes(kind)){grilleSaves[kind]=saved.get(key);return}
     if(kind==='beforeImpact')beforeImpact=saved.get(key)
     else if(kind==='afterImpact')afterImpact=saved.get(key)
+    else if(kind==='victory')victory=saved.get(key)
+    else if(kind==='departure')departure=saved.get(key)
+    else if(kind==='trial')trial=saved.get(key)
+    else if(kind==='spentTrial')spentTrial=saved.get(key)
+    else if(kind==='assistReady')assistReady=saved.get(key)
     else if(kind==='gate')atGate=saved.get(key)
     else atPost=saved.get(key)
   })
@@ -411,7 +459,7 @@ function checkRoute(mode){
   // Advice after the Rider's defeat still points to the chapel, not back to the boss.
   sign({...j,state:{...s,bosses:{...s.bosses,'1:44':true}}},/礼拜堂/,/Chapel Doors/i)
   assert.equal(saved.get(key),before)
-  return {mode,key,gate:raw,chapel,atPost,atGate,beforeImpact,afterImpact,grilleSaves}
+  return {mode,key,gate:raw,chapel,atPost,atGate,beforeImpact,afterImpact,victory,departure,trial,spentTrial,assistReady,grilleSaves}
 }
 function continuePost({mode,key,atPost}){
   // A real Continue at the post: before the introduction, the late route
@@ -444,59 +492,53 @@ function continuePost({mode,key,atPost}){
 // No story flag, room, receipt or position is constructed by the upgrade test.
 const oldGate=JSON.parse(gunzipSync(readFileSync(new URL('./design/qa/field-post-legacy-gate.json.gz',import.meta.url))))
 assert.equal(oldGate.source,'92096e960453ed7f8be5206233015d4d2cf236d9')
-function checkLegacyGate(mode,cases){
-  const key=saveSlot(mode),met=mode==='all-cards'
-  function openOld(raw){
-    const files=new Map([[key,raw]]),storage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)}
-    const resume=()=>{const j=createJourney(world,buildMap(layout),storage,221,mode);assert(j.saved)
-      const walk=walkFrom(j,j.begin());return {j,walk,w:j.map.curtain}}
-    return {resume}
+// Legacy production saves remain in their separate original slot. Opening
+// the new title or attempting Continue must never deserialize or rewrite them.
+for(const [mode,slots] of Object.entries(oldGate.saves))for(const raw of Object.values(slots)){
+  if(typeof raw!=='string')continue
+  const key=saveSlot(mode),old=key.replace('.v7','.v6'),other=saveSlot(mode==='challenge'?'all-cards':'challenge')
+  for(const older of [[[old,raw]],[[old+'.backup',raw]],[[old,raw],[old+'.backup',raw]]]){
+    const files=new Map([...older,[other,'other current save'],[other+'.backup','other current backup']]),before=new Map(files)
+    const storage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)}
+    const j=createJourney(world,buildMap(layout),storage,221,mode)
+    assert(j.incompatible&&!j.saved&&!j.replacing);j.begin();j.save()
+    assert.deepEqual(files,before,'old title/Continue is inert')
+    const pos=j.begin({newGame:true,teach:false});assert(j.enter(pos,0).ok)
+    assert(files.has(key),'new run writes only v7')
+    for(const [k,v] of before)assert.equal(files.get(k),v)
+    j.suspend()
   }
-  for(const catchUp of [true,false]){
-    const {resume}=openOld(catchUp?cases.gate:cases.left)
-    let {j,walk,w}=resume()
-    assert.equal(j.state.node,catchUp?5:18)
-    assert.equal(!!j.state.worldState.flags.met_juzo_with_fujino,met)
-    assert(j.state.roomExploration.gateTalk&&!j.state.roomExploration.heardGatePursuit&&!w.breach.open)
-    if(catchUp){
-      assert.equal(j.interact().talk,'gate')
-      const rows=readPost(j,'gate')
-      assert.deepEqual(rows.slice(0,3).map(r=>r.voice),Array(3).fill('不明身份'))
-      assert.match(rows[2].line,/宗介/);assert.equal(rows.length,met?12:3)
-      assert(!rows.some(r=>/一起推|踩我剑上/.test(r.line)),'no already-read gate opening')
-      assert(!rows.some(r=>r.voice==='朱里'));assert.equal(rows.filter(r=>r.voice==='藤乃'&&r.line==='哦哦哦！真不愧是小凝！').length,met?1:0)
-      assert(j.state.roomExploration.heardGatePursuit)
-      j.suspend();({j,walk,w}=resume())
-      assert.notEqual(j.barracksTalk,'gate','the supplement is remembered across Continue')
-    }else assert(!j.barracksTalk,'no interruption or forced trip back to the gate')
-    walk.reach(w.breach.trigger)
-    assert.equal(j.interact().talk,'breach')
-    const rows=readPost(j,'breach'),story=met?rows:rows.slice(introCount)
-    if(!met){assert.equal(rows[0].voice,'重藏');assert.equal(rows.filter(r=>r.scan).length,1)}
-    if(catchUp){assert.equal(story.length,returnCount);assert.equal(manuscriptHash(story),returnHash)}
-    else{
-      assert.equal(story.length,3);assert.match(story[0].line,/从里面闩住了/)
-      assert(!story.some(r=>/宗介|大喊|打听/.test(r.line)),'cannot report a pursuit nobody heard')
-    }
-    assert.equal(j.barracksTalk,'volley');assert(!w.breach.open)
-    // Continue after the conversation but before impact. Don't replay either handoff.
-    j.suspend();({j,walk,w}=resume())
-    assert.equal(j.barracksTalk,'volley');assert(!w.breach.open)
-    const cues=[],shot=juzo(new Group(),w.breach).volley(j,c=>cues.push(c),true)
-    for(let i=0;i<431;i++)shot(.01)
-    assert(!w.breach.open);for(let i=431;i<662;i++)shot(.01)
-    assert.deepEqual(cues,['release','critical']);assert(w.breach.open)
-    j.suspend();({j,walk,w}=resume());assert.equal(j.barracksTalk,'after')
-    assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
-    assert(!j.finishBarracks('breach'));clearAmbush(j);walk.reach(w.outer.back)
-    assert(!j.barracksTalk,'never replay a missed gate scene after the wall opened');j.suspend()
-  }
-  const {j,w}=openOld(cases.broken).resume()
-  assert(w.breach.open);assert(!j.barracksTalk&&!j.finishBarracks('breach'),'an already-open legacy wall stays open');j.suspend()
 }
-for(const [mode,slots] of Object.entries(oldGate.saves))checkLegacyGate(mode,slots)
-console.log('Old signed saves: optional gate-only shout exactly once, direct neutral return, no replay or reset.')
-const cases=['all-cards','challenge'].map(checkRoute)
+console.log('Old signed saves: incompatible and preserved, both modes and backups.')
+
+export const storyCases=['all-cards','challenge'].map(checkRoute)
+const cases=storyCases
+for(const {mode,key,trial,spentTrial} of cases){
+  for(const [raw,spent] of [[trial,false],[spentTrial,true]]){
+    assert(raw);const files=new Map([[key,raw]]),storage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)}
+    const j=createJourney(world,buildMap(layout),storage,221,mode);assert(j.saved);j.begin()
+    const s=j.state,b=s.battle,A=G.partyAssists
+    assert.equal(A.active(s).id,'juzo');assert.equal(A.value(b),spent?0:100)
+    if(spent)assert(!j.dispatch({type:'partyAssist',id:'juzo'}).ok)
+    else postTrial(j)
+    j.suspend()
+  }
+}
+
+// Simulate closing the tab while Juzo is still walking out, not afterwards.
+for(const {mode,key,departure} of cases){
+  assert(departure)
+  const saves=new Map([[key,departure]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
+  const j=createJourney(world,buildMap(layout),storage,221,mode)
+  const pos=j.begin();assert(j.enter(pos,pos.yaw).ok)
+  assert.equal(j.barracksTalk,'recovery');assert(j.state.worldState.flags.field_post_juzo_departed)
+  assert(!j.state.worldState.flags.fujino_assist_token)
+  const tail=readPost(j,'recovery',zh,()=>assert.fail('a committed departure cannot play again on Continue'))
+  assert.deepEqual(tail.map(x=>x.line),['我们也进去调查吧。','城里……有你在意的人，不是吗？'])
+  assert.equal(j.barracksTalk,'token');readPost(j,'token')
+  assert(j.state.worldState.flags.fujino_assist_token);assert(!j.finishBarracks('token'))
+  j.suspend()
+}
 for(const {mode,key,grilleSaves} of cases){
   const first=mode==='all-cards'?'grille':'mechanism'
   for(const [stage,raw] of Object.entries(grilleSaves)){
@@ -542,7 +584,12 @@ for(const [family,style,plays] of [
   let j=createJourney(world,buildMap(layout),storage,221,mode);const pos=j.begin();assert(j.enter(pos,pos.yaw).ok)
   assert(j.dispatch({type:'armWeapon',family}).ok)
   assert(j.dispatch({type:'katanaPreset',family,key:style}).ok)
-  assert(j.finishBarracks('after'))
+  assert(!j.finishBarracks('after'),'a saved first page cannot launch the ambush')
+  // Isolate the original wave regression from the new mandatory support
+  // hit. Use the same real route's encounterContext but ordinary battle
+  // rules, not the story dispatcher which adds the tutorial once.
+  const actual=JSON.parse(cases.find(c=>c.mode==='all-cards').trial).state.battle.encounterContext
+  assert(G.startBattle(j.state,structuredClone(actual)).ok);assert(j.save())
   const firstKills=j.state.metrics.kills
   for(const [n,[id,target]] of plays.entries()){
     const last=n===plays.length-1
@@ -567,11 +614,45 @@ for(const [family,style,plays] of [
     }
   }
 }
+// Sample the actual shipped one-piece rig used in the scene and in the
+// temporary support. No texture/model fabrication, no second character.
+{
+  const modelJSON=JSON.parse(gunzipSync(readFileSync(new URL('./dist/art/awakening/juzo.bin',import.meta.url))))
+  delete modelJSON.images;delete modelJSON.textures
+  for(const m of modelJSON.materials)for(const key in m)if(/map$/i.test(key))delete m[key]
+  const bytes=gzipSync(JSON.stringify(modelJSON)),fetch=globalThis.fetch
+  const wall=buildMap(layout).curtain.breach,layer=new Group(),actor=juzo(layer,wall)
+  globalThis.fetch=async url=>{assert.equal(url,'./art/awakening/juzo.bin');return new Response(bytes)}
+  try{
+    await actor.prepare();assert(actor.ready)
+    const stand=layer.children[0],body=stand.children[0],head=body.getObjectByName('head')
+    const {createYinling}=await import('./dist/yinling.js'),hero=createYinling()
+    hero.root.position.set(5,0,5)
+    const target=new Vector3(6,0,2),owner=hero.root.position.toArray()
+    actor.assist(hero,target,0);stand.updateMatrixWorld(true);const before=head.quaternion.clone()
+    const positions=[],deltas=[]
+    for(let i=1;i<=66;i++){actor.assist(hero,target,i/10);stand.updateMatrixWorld(true);positions.push(stand.position.toArray());deltas.push(before.angleTo(head.quaternion))}
+    assert(stand.visible&&positions.every(v=>v.every(Number.isFinite)))
+    assert(deltas.some(v=>v>.05),'reuses a real pose-changing Volley clip')
+    assert.deepEqual(hero.root.position.toArray(),owner,'never drives the player model')
+    wall.open=true;const at=new Vector3(wall.trigger.x,0,wall.trigger.z)
+    actor.update(true,at,.1,null,false,false,true,false,false);assert(stand.visible)
+    let finished=false;actor.afterDeparture(played=>finished=played)
+    const start=stand.position.clone()
+    let path=0
+    for(let i=0;i<100&&!finished;i++){
+      actor.update(true,at,.05,null,false,false,true,true,true);path=Math.max(path,start.distanceTo(stand.position))
+    }
+    assert(finished&&path>1&&!stand.visible,'real rig leaves toward actual breach, then releases the turn to dialogue')
+    actor.update(true,at,.15,null,false,false,true,true,false);assert(!stand.visible,'non-replayable saved departure')
+    console.log('Juzo packed runtime actor: Volley visibly changes pose; shared gait leaves via actual wall gap.')
+  }finally{globalThis.fetch=fetch;layer.clear()}
+}
 console.log('Fujino: both modes, paired wine postern, south to the Rider, reachable front gate, Continue and chapter lock passed.')
 // Every expression cue names a real story line and a shipped picture. Rewording
 // a line without its cue would silently fall back to the calm face.
 {
-  const script=['awakening','field-post-story','altar-story'].map(f=>read(f+'.js')).join('\n')
+  const script=['awakening','field-post-story','field-post-chapters','altar-story'].map(f=>read(f+'.js')).join('\n')
   for(const [who,line] of portraitLines){
     assert(['"','\''].some(q=>script.includes(q+who+q+','+q+line+q)),'no such line: '+who+' '+line)
     assert(existsSync(new URL('dist/art/awakening/'+storyPortrait(who,line)+'.webp',import.meta.url)),line)
@@ -601,4 +682,4 @@ console.log('Fujino: both modes, paired wine postern, south to the Rider, reacha
   assert(css.startsWith('@media(prefers-reduced-motion:no-preference)',still))
 }
 
-if(['--browser','--post-browser','--gate-browser','--grille-browser','--post-resume','--legacy-post-browser'].some(flag=>process.argv.includes(flag)))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases,oldGate.saves)
+if(['--browser','--post-browser','--gate-browser','--grille-browser','--post-resume','--post-trial','--legacy-post-browser'].some(flag=>process.argv.includes(flag)))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases,oldGate.saves)

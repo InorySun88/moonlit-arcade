@@ -588,3 +588,4 @@ for(const mode of ['challenge','all-cards']){
   assert(restored.saved&&restored.map.curtain.mirrors.every(g=>g.open))
 }
 console.log('01 verified',map.zones.size,'rooms,',map.tiles.size,'cells,',map.steps.length,'stairs and five named rewards.')
+await import('./check-way-signs.mjs')

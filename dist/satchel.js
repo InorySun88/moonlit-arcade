@@ -141,6 +141,14 @@ const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的
 
 const stats=g=>Object.entries(G.gearStats(g)).filter(([,n])=>n).map(([k,n])=>stat(k,n)).join('　')
 
+// 首领目标写明条件：✓ 眼下达成，○ 还差，✕ 本场已经不行。
+export const goals=b=>(b.challengeTargets||[]).map(c=>{
+  const stat=b.challengeStats,rule={turns:'回合',damageTaken:'受伤',cards:'出牌',steals:'偷盗',breaks:'破盾或爆甲'}[c.metric]
+  const n={turns:b.turn,damageTaken:stat.damage,cards:stat.cards,steals:stat.steals,breaks:b.breakCount||stat.breaks,noPotion:b.potionsUsed}[c.metric]||0
+  return '<p>'+(c.min!=null?n<c.min?'○':'✓':n>(c.max??0)?'✕':'✓')+' '+html(c.name)+'　'+
+    (rule?rule+(c.min!=null?' ≥ '+c.min:' ≤ '+c.max)+'，现在 '+n:n?'本场用过药剂':'本场不用药剂')+'　·　碎片 × '+c.fragments+'</p>'
+}).join('')
+
 export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
@@ -227,10 +235,7 @@ export function createSatchel(trip,refresh,train){
     if(page==='details'){
       const form=G.forms.byBoss[b.morph?.owner]
       const foe=b.enemies[b.enemyIndex],intent=G.intent(s),m=G.imbalanceLimit(s,foe)
-      const tasks=(b.challengeTargets||[]).map(c=>{
-        const stat=b.challengeStats,values={turns:b.turn,damageTaken:stat.damage,cards:stat.cards,moves:stat.moves,steals:stat.steals,breaks:b.breakCount||stat.breaks,noPotion:b.potionsUsed}
-        return '<p>'+html(c.name)+'　'+(values[c.metric]||0)+' / '+html(c.min??c.max??0)+'　·　碎片 × '+c.fragments+'</p>'
-      }).join('')
+      const tasks=goals(b)
       const follow=G.court.pursuit(foe,b.turn),rate=coolingRate(s)
       const phase=foe.reflectionOf?'normal':G.bossArtPhase(s,foe,intent),limit=!foe.reflectionOf&&G.court.limit(b,foe),boss=!foe.reflectionOf&&b.monsterData[foe.monsterId]?.demoStats
       return '<div class="strip">'+btn+'</div><div class="scroll locker">'+

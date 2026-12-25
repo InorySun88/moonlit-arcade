@@ -230,19 +230,37 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     assert.equal(b.heat,cards[id].move.book==='isshin'||['over','moon'].includes(cards[id].move.metric)?0:48)
     assert.equal(b.riposte,cards[id].move.boost)
   }
-  // 开盾当回合就摆架势：这次蓄力立刻撞上反击，架势不落空，也不会挂到下回合逼玩家出一张牌就交回合。
+  // The 90% handoff is not an enemy attack. None of the five cards can cause
+  // an early charge, fake a counter, or surrender the next player hand.
   for(const id of counters){
     const s=fight('lord_0',cards[id].move.school),b=s.battle,e=b.enemies[0]
     cross(s,.9)
     b.heat=48;b.heatUsed=20
-    if(cards[id].move.metric==='dodge'){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
-    const hp=s.hp,turn=b.turn,n=b.events.length
+    const m=cards[id].move
+    if(m.metric==='dodge'){b.sun=b.moon=100;b.sunTurn=b.moonTurn=b.turn}
+    const turn=b.turn,n=b.events.length
     play(s,id)
-    assert.equal(b.events.slice(n).filter(v=>v.charged).length,1,id+' must meet the charge')
-    assert(!e.violet&&!e.shattered&&!b.isshin&&!b.wingGuard)
-    assert.equal(s.hp,hp);assert.equal(b.turn,turn+1)
-    const next=b.hand.findIndex((uid,i)=>!G.cardReason(s,i)&&!cards[G.definition(s,uid).origin]?.move?.counter)
-    if(next>=0){G.playCard(s,next);assert.equal(b.turn,turn+1,id+' must leave the new turn open')}
+    const es=b.events.slice(n)
+    assert(!es.some(v=>v.charged||v.type==='enemy-windup'||v.type==='counter-turn'),id)
+    assert(e.violet&&!e.shattered&&!b.isshin&&b.turn===turn+1,id)
+    assert.equal(!!b.wingGuard,m.metric==='dodge',id)
+    assert.equal(!!b.awaitingCounter,!m.book&&m.metric!=='dodge',id)
+    const ordinary=b.hand.findIndex((uid,i)=>!G.cardReason(s,i)&&!G.definition(s,uid).move?.counter)
+    assert(ordinary>=0,id+' must have an ordinary playable card')
+    assert(G.playCard(s,ordinary).ok);assert.equal(b.turn,turn+1,id+' must leave the new hand open')
+  }
+  // A held enemy charge is not immunity to an independent end-of-turn status.
+  // Keep both ordinary shield absorption and an explicitly bypassing effect.
+  for(const bypassShield of [false,true]){
+    const s=fight('lord_0','oath'),b=s.battle
+    cross(s,.9);s.hp=100;b.block=30
+    b.states.push({id:'bleed',clock:'player-turn',remaining:1,damage:7,source:'bleed-control',bypassShield})
+    const at=b.events.length
+    play(s,'arts_oath_6')
+    const events=b.events.slice(at)
+    assert.equal(s.hp,bypassShield?93:100);assert(!events.some(e=>e.charged||e.type==='enemy-decision'))
+    assert.deepEqual(Array.from(events.filter(e=>e.type==='damage'&&e.target==='player'),e=>[e.source,e.hp,e.shield]),[['bleed-control',bypassShield?7:0,bypassShield?0:7]])
+    assert(b.block>0&&b.enemies[0].violet)
   }
   console.log('All '+bosses.length*3+' boss phases, shield deadlines, counters, overflow, vulnerability and lethal hits passed.')
 }

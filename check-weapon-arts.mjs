@@ -215,10 +215,19 @@ for(const [family,rules] of book){
             assert.deepEqual(JSON.parse(JSON.stringify(quote(saved,uid))),JSON.parse(JSON.stringify(p)),d.name+' after reload')
           }
           const at=b.events.length,alive=b.enemies.filter(e=>e.hp>0).length
+          const atk=G.actorAtk(s),aim=b.enemies[b.enemyIndex].instanceId
           assert(G.playCard(s,i).ok,d.name);plays++
-          const follow=b.events.slice(at).filter(e=>e.type==='damage'&&e.follow).length
+          const thrown=b.events.slice(at).filter(e=>e.type==='damage'&&e.follow),follow=thrown.length
           const promised=(p.art?.strikes||[]).reduce((n,x)=>n+x.n*(x.all?alive:1),0)
           assert.equal(follow,promised,d.name+' follow-up strikes')
+          // Every volley named on the face lands with that number on the enemy it is meant for.
+          const face=d.move.power?(p.note||'').split('＋').slice(1):(p.note||'').split('追击 ')[1]?.split('＋')||[]
+          const volleys=(p.art?.strikes||[]).filter(x=>x.n);let k=0
+          assert.equal(face.length,volleys.length,d.name+' '+p.note)
+          for(const [j,x] of volleys.entries()){
+            const hits=thrown.slice(k,k+=x.n*(x.all?alive:1)),h=hits.find(h=>h.target===(x.target||aim))
+            if(h)assert(Math.abs(h.raw/atk*100-face[j].match(/(\d+)%/)[1])<1.01,d.name+' '+p.note+' '+h.raw/atk)
+          }
           assert(b.heat===p.heat&&b.heatUsed===p.heatUsed&&b.scale===p.scale,d.name+' price')
           assert(b.enemies.every(e=>Number.isFinite(e.hp)))
           // Every hit reaches the stage, and a volley never holds it for longer than a finisher.
@@ -229,6 +238,20 @@ for(const [family,rules] of book){
         }
         s.hp=s.maxhp
         if(b.turn===turn)assert(G.endTurn(s).ok)
+      }
+    }
+    // Enemies that dodge are still swung at once a hit: the body never moves once per enemy.
+    for(let seed=1;seed<=4;seed++){
+      const s=battle(family,{seed:seed*6151,style}),b=s.battle,turn=b.turn
+      for(const e of b.enemies)e.states.push({id:'evasion',source:'test',chance:seed%4?.5:1,remaining:99,clock:'test'})
+      for(let n=0;b.turn===turn&&n<60;n++){
+        const legal=b.hand.map((_,i)=>i).filter(i=>!G.cardReason(s,i)&&!G.definition(s,b.hand[i]).link)
+        if(!legal.length)break
+        const i=legal[Math.floor(G.rng(s)*legal.length)],d=G.definition(s,b.hand[i]),p=quote(s,b.hand[i]),at=b.events.length
+        assert(G.playCard(s,i).ok,d.name)
+        if(!d.move.power)continue
+        const clip=cues(b.events.slice(at),{type:'play'},false).find(c=>c.kind==='strike')
+        assert.equal(new Set(clip.hits.filter(h=>h.type!=='heal').map(h=>h.step)).size,p.hits,d.name+' body moves')
       }
     }
     // Leaving the weapon drops everything it had built, and the way back starts empty.

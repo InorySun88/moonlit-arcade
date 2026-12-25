@@ -447,7 +447,12 @@ function beginPhases(s,continueTurn=false){
  if(b.shieldTurn===b.turn)return false;
  const pending=b.enemies.filter(e=>e.hp>0&&e.thresholdQueue?.length);
  if(!pending.length)return false;
+ // An actual riposte can itself cross a second boss's threshold. The player
+ // wins the next hand first; the new phase gets that same full shield window.
+ const claimed=!continueTurn&&!!b.counterReady;
+ if(claimed){b.turn++;b.challengeStats.turns++;turnStart(s);}
  // Changing stance is a boss action, but not an attack a parry can catch.
+ if(b.awaitingCounter){delete b.awaitingCounter;record(s,'stance-ended',{reason:'enemy-action'});}
  if(b.isshin&&!continueTurn&&!b.isshin.book)G.katana.endStance(s);
  I.saveEnemy(s);
  for(const e of pending){
@@ -467,10 +472,10 @@ function beginPhases(s,continueTurn=false){
   G.selectEnemy(s,b.enemies.indexOf(pending[0]));
   b.focusId=pending[0].instanceId;
  }
- if(!continueTurn)b.turn++;
+ if(!continueTurn&&!claimed)b.turn++;
  b.shieldTurn=b.turn;
  if(continueTurn)b.shieldCarry=true;
- if(!continueTurn){b.challengeStats.turns++;turnStart(s);}
+ if(!continueTurn&&!claimed){b.challengeStats.turns++;turnStart(s);}
  I.saveEnemy(s);
  return true;
 }
@@ -577,10 +582,10 @@ function cool(s,seconds=Infinity){
  b.heat=span>=from/rate?0:from-rate*span;
  record(s,'cooling',{from,to:b.heat,rate,span,used:b.heatUsed,cap:b.heatCap});
 }
-function nextATB(s){
+function nextATB(s,idle=false){
  const b=s.battle,body=b.arm&&!b.summon;
  const actors=b.enemies.flatMap((e,index)=>e.hp>0&&!e.reflectionOf?[{index,speed:enemySpeed(s,e),atb:e.atb,order:e.instanceOrder}]:[]);
- if(!b.isshin||b.isshin.book&&!b.isshin.firstAction)actors.push({player:true,atb:b.playerATB,speed:body?0:b.playerSpeed*grayRules(s).speedFactor/(b.graySpeedBase||1)*b.states.reduce((f,st)=>f*(st.speedFactor||1),1)});
+ if(!idle&&(!b.isshin||b.isshin.book&&!b.isshin.firstAction))actors.push({player:true,atb:b.playerATB,speed:body?0:b.playerSpeed*grayRules(s).speedFactor/(b.graySpeedBase||1)*b.states.reduce((f,st)=>f*(st.speedFactor||1),1)});
  for(const a of actors){
   a.wait=a.player&&body?b.heat/G.combos.coolingRate(s):a.atb>=1000?0:a.speed>0?(1000-a.atb)/(5*a.speed):Infinity;
  }
@@ -725,8 +730,9 @@ function performEnemyAction(s,index,stunned){
 }
 function settleShields(s){
  const b=s.battle,selected=b.enemyIndex;
+ let remaining=false;
  I.saveEnemy(s);
- for(const e of b.enemies){
+ for(const [i,e] of b.enemies.entries()){
   const broken=e.shattered;
   delete e.shattered;
   if((broken||e.violet)&&e.hp>0&&actorHP(s)>0&&G.court.exposed(e)){
@@ -750,23 +756,33 @@ function settleShields(s){
   record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:'charged',target:b.summon?.id||'player'});
   s.metrics.turns++;
   if(b.summon&&actorHP(s)<=0)leaveSummon(s,'death');
+  if(b.counterReady){
+   // The next boss has not acted. Keep its charge (or its freshly broken
+   // shield) live for the returned player hand; do not consume it off-screen.
+   remaining=b.enemies.slice(i+1).some(foe=>foe.hp>0&&(foe.violet||foe.shattered));break;
+  }
  }
  if(b.enemies[selected]?.hp>0)G.selectEnemy(s,selected);
- delete b.shieldTurn;delete b.shieldCarry;
+ if(!remaining)delete b.shieldTurn;
+ delete b.shieldCarry;
+ return remaining;
 }
 H.endTurn=s=>{
  const b=s.battle;
  if(!b)return no('尚未开战');
  if(b.resolving)return no('正在结算');
+ // 0 热量交回合总是我方先动。手牌、牌库、墓地都没有能出的牌时，得让敌人行动，否则谁都动不了。
+ // 流派试战（含无限血量）用真实牌堆；只有固定手牌的自由试招例外。
+ const idle=b.arm&&!b.summon&&!b.freePractice&&!b.heat&&!b.cardsPlayed&&[...b.hand,...b.draw,...b.discard].every(id=>G.combos.reason(s,definition(s,id)));
  finishPlayerEffects(s,b);
  if(actorHP(s)<=0)return afterAction(s,true);
  finishHand(s);
  const selected=b.enemyIndex,extraTurn=b.extraTurns>0&&!b.isshin;
  const spar=b.freePractice&&b.sparring&&(b.enemies[0].stage?.form||b.mirrorPractice||b.sunPractice);
- let enemyActions=0;
+ let enemyActions=0,remainingShields=false;
  if(G.chargeHeld(b)){
   // Keep the original full shield window after allowing the triggering hand to finish.
-  delete b.shieldCarry;
+  G.katana.holdStance(b);delete b.shieldCarry;
   if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');
   delete b.pendingSummonTurn;
   b.shieldTurn=++b.turn;b.challengeStats.turns++;turnStart(s);
@@ -774,7 +790,7 @@ H.endTurn=s=>{
  }
  if(b.shieldTurn===b.turn){
   enemyActions=b.enemies.filter(e=>e.violet&&e.hp>0).length;
-  settleShields(s);
+  remainingShields=settleShields(s);
   if(actorHP(s)<=0)return afterAction(s,true);
  }else if(spar){
   // The free practice "opponent move" button takes one action, even at zero heat.
@@ -784,12 +800,12 @@ H.endTurn=s=>{
  if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');
  const result=afterAction(s,true);
  if(s.battle!==b||result.nextWave||result.forcedTurn)return result;
- if(b.counterReady){b.playerATB=0;b.turn++;b.challengeStats.turns++;turnStart(s);return afterAction(s);}
+ if(b.counterReady){b.playerATB=0;b.turn++;if(remainingShields)b.shieldTurn=b.turn;b.challengeStats.turns++;turnStart(s);return afterAction(s);}
  if(extraTurn)b.extraTurns--;
  else if(spar&&!b.isshin)cool(s);
  else while(s.battle===b){
   I.saveEnemy(s);
-  const actor=nextATB(s);
+  const actor=nextATB(s,idle&&!enemyActions);
   if(!actor)return no('时间轴无法推进');
   recordATB(s,'ready',actor.player?'player':b.enemies[actor.index].instanceId);
   if(actor.player){b.playerATB=b.arm&&!b.summon?0:b.playerATB-1000;break;}

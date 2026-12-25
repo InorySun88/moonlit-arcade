@@ -283,7 +283,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
   }
   scene.add(shadow);shadow.visible=false
   const selector=new T.Group()
-  const aura=new T.MeshBasicMaterial({color:0xffcd86,transparent:true,opacity:.82,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
+  const aura=new T.MeshBasicMaterial({color:0xffcd86,transparent:true,opacity:.82,side:T.DoubleSide,depthWrite:false,forceSinglePass:true,blending:T.AdditiveBlending})
   for(const r of [.76,.855])selector.add(new T.Mesh(new T.RingGeometry(r,r+.022,64),aura))
   for(let i=0;i<4;i++){
     const a=i*PI/2,m=new T.Mesh(new T.OctahedronGeometry(.079).scale(.91,2.43,1),aura)

@@ -23,18 +23,22 @@ const floating=e=>e.hp>0&&e.airborne
 export const inCombo=b=>!!(b?.comboHits||b?.enemies.some(floating))
 export const available=b=>b.heat-b.heatUsed
 // 玩家回合内跨过 90% 开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
-// 摆出反击架势就是要迎击这次蓄力，不再顺延，否则架势落空或挂到下个回合。
-export const chargeHeld=G.chargeHeld=b=>!!(b.shieldCarry&&b.shieldTurn===b.turn&&!b.isshin&&b.enemies.some(e=>e.hp>0&&e.violet))
+export const chargeHeld=G.chargeHeld=b=>!!(b.shieldCarry&&b.shieldTurn===b.turn&&b.enemies.some(e=>e.hp>0&&e.violet))
 export function pendingCharge(s,heat=s.battle.heat){
   const b=s.battle
   if(chargeHeld(b))return 0
   // Use the same whole-guard priority and enemy order as shield settlement,
   // but advance local cursors only; the preview cannot spend buffs or RNG.
-  const guards={summon:b.summon,isshin:b.isshin,wingGuard:b.wingGuard,
+  const guards={summon:b.summon,isshin:b.isshin||(!b.summon&&b.awaitingCounter),wingGuard:b.wingGuard,
     physicalBlocks:b.physicalBlocks,phantomEvades:b.phantomEvades,evades:b.evades}
   let bookEvades=b.summon?0:b.bookEvades||0,sum=0
   for(const e of b.enemies)if(e.hp>0&&e.violet){
     const whole=G.katana.wholeGuard(guards,e.stage.element)
+    // A successful whole-attack riposte returns control before any later boss acts.
+    if(whole==='isshin'||whole==='wingGuard'){
+      const stance=guards[whole]
+      if(!stance.reacted&&(stance.card.move.sword!=='bastion'||b.block>sum))break
+    }
     if(whole==='isshin'){
       guards.isshin=null
       if(!guards.summon)guards.wingGuard=null
@@ -403,7 +407,7 @@ function calculate(s,d,i,pick,blade){
   const factor=b.scale/100*(b.heat>=50?1.2:1)*(1+b.riposte/100)*(1+b.focus/100)*(1+bonus/100)
   const rate=factor*(1+(blade?.bonus||0)/100)*(x?.mult||1)*(1+(bond?.amp||0)/100)
   const swings=p.hits??p.casts??((p.seedHits||0)+(bond?.hits||0)+(channel?channel.frames.length-1:form===5?3:vortex?5:burst?4:p.sunHits||m.hits||1)+(x?.hits||0))
-  const art=!pick&&!copied&&arted(s,d,p,{base,hits:swings,channel,boosted,all:targetMode==='all',rate})
+  const art=!pick&&!copied&&arted(s,d,p,{base,hits:swings,channel,boosted,all:targetMode==='all',lift:!p.slam&&!!(m.lift||bond?.air),rate})
   const power=base*rate*(1+(art?.bonus||0)/100),hits=art?.hits||swings
   if(m.ignition&&hits>1&&b.heat<50&&price.mode!=='cool')p.hotPower=power*1.2
   if(m.ignition&&hits>1&&price.mode==='cool'&&b.heatUsed<50&&b.heat-(hits-1)*m.heat<50)p.coldPower=power/1.2
@@ -427,7 +431,7 @@ function calculate(s,d,i,pick,blade){
   }
   if(burst)text='全体4击 · 末刀砸落'
   if(p.slam)text+=' · 蓄力砸落'
-  text+=volley(art,defense).map(x=>'＋'+x).join('')
+  text+=volley(b,art,defense).map(x=>'＋'+x).join('')
   // Dawn launches even a grounded target before its last hit. Twin only
   // slams if the target was already airborne; a normal first launch does not.
   const slamPreview=m.sword==='dawn'||foe.airborne&&(p.slam||m.slam||m.sword==='twin')
@@ -436,8 +440,11 @@ function calculate(s,d,i,pick,blade){
     detail:[art?.note,p.detail,boosted&&m.when?triggers[m.when][0]:'',vortex?'浮空 · 抽1张':'',slamAmount!=null?'砸落 +'+slamAmount:'',b.heat>=50?'高热+20%':'',bonus?'排热增伤+'+bonus+'%':'',b.riposte?'反击+'+b.riposte+'%':'',b.focus?'蓄力+'+b.focus+'%':'',foe.exposed?'破绽+'+foe.exposed+'%':'',foe.shattered?'虚弱+'+G.court.vulnerability+'%':'',mix].filter(Boolean).join(' · ')}
 }
 const weakness=e=>(1+(e.exposed||0)/100)*(1+((e.shattered?G.court.vulnerability:0)+(e.zenithVulnerability||0))/100)
-const volley=(art,defense,scope)=>(art?.strikes||[]).filter(x=>x.n).map(x=>
-  (scope?x.all?'全体':'单体':'')+Math.round(x.power*defense)+'%'+(x.n>1?'×'+x.n:''))
+// A strike aimed at one enemy is quoted with that enemy's own openings.
+const volley=(b,art,defense,scope)=>(art?.strikes||[]).filter(x=>x.n).map(x=>{
+  const aim=x.target&&b.enemies.find(e=>e.instanceId===x.target)
+  return (scope?x.all?'全体':'单体':'')+Math.round(x.power*(aim?weakness(aim):defense))+'%'+(x.n>1?'×'+x.n:'')
+})
 // Weapon arts read the finished quote once, so the card face and the strike cannot disagree.
 function arted(s,d,p,q){
   const b=s.battle,art=arts.quote(s,d,{...q,cards})
@@ -451,7 +458,7 @@ function arted(s,d,p,q){
     p.detail=[p.detail,art.note].filter(Boolean).join(' · ')
     // A support card has no main hit to print, so its follow-up strikes are the whole attack.
     // Its own 破绽 is already open when they land.
-    const foe=enemy(b),extra=volley(art,weakness({...foe,exposed:Math.max(foe.exposed||0,d.move.mark||0)}),true)
+    const foe=enemy(b),extra=volley(b,art,weakness({...foe,exposed:Math.max(foe.exposed||0,d.move.mark||0)}),true)
     if(extra.length)p.note=[p.note,'追击 '+extra.join('＋')].filter(Boolean).join(' · ')
   }
   return art
@@ -739,6 +746,7 @@ function applyMove(s,d,ctx,p){
   }
   if(echo)return
   if(m.counter){
+    delete b.awaitingCounter // Declaring a new stance replaces the previous declaration.
     const sheathed=original(d)==='katana_isshin'&&G.katana.origin(s,b.chainCard)==='katana_sheathe'
     b.isshin={card:d,swordOverflow:ctx.swordOverflow,...(m.book==='isshin'?{book:true,firstAction:true}:{}),mult:p.returnPower/100,bonus:p.counterBonus,boost:m.boost,sheathed,blade:p.blade,syncIds:ctx.syncIds,forceCrit:p.forceCrit,hits:p.hits}
     b.playerATB=0
@@ -924,7 +932,7 @@ function hint(s,auto=false){
 function count(b){
   const foe=enemy(b)
   return [spirit.readout(b),arts.readout(b),b.bookEvades?'闪避 ×'+b.bookEvades:'',b.lotusAttack?'天华 · 攻击力 +'+b.lotusAttack+'%':'',G.forms.readout(b),b.coolingBuff?'散热 +'+b.coolingBuff+'%':'',b.physicalBlocks?'物理格挡 ×'+b.physicalBlocks:'',b.evades?'闪避 ×'+b.evades:'',b.phantomEvades?'完全闪避 ×'+b.phantomEvades:'',b.focus?'蓄力 +'+b.focus+'%':'',b.riposte?'反击 +'+b.riposte+'%':'',
-    b.wingGuard?'薄翼待反击':'',b.entry?'换武首攻':'',sunlit(b)?'日炎':'',moonlit(b)?'月华':'',b.shadowDouble?'映轮：下张同系充能翻倍':'',b.obsidian||sunAttack(b)?'攻击力 +'+((b.obsidian||0)+sunAttack(b))+'%':'',b.gems?'晶石 '+b.gems:'',b.sand?'时砂 '+b.sand:'',
+    b.wingGuard?'薄翼待反击':'',b.awaitingCounter?b.awaitingCounter.card.name+'待迎击':'',b.entry?'换武首攻':'',sunlit(b)?'日炎':'',moonlit(b)?'月华':'',b.shadowDouble?'映轮：下张同系充能翻倍':'',b.obsidian||sunAttack(b)?'攻击力 +'+((b.obsidian||0)+sunAttack(b))+'%':'',b.gems?'晶石 '+b.gems:'',b.sand?'时砂 '+b.sand:'',
     b.tint?({gold:'金剂',red:'赤剂',blue:'蓝剂'})[b.tint]:'',b.flags?(b.flag==='blue'?'蓝旗 ':'金旗 ')+b.flags:'',
     b.star!=null?b.star?'星光 '+b.star:'星光就绪':'',b.hunt===foe.instanceId?'追踪':''].filter(Boolean).join(' · ')
 }

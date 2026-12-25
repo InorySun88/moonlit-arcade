@@ -27,6 +27,13 @@ const face=new Map(Object.entries(faces).flatMap(([who,by])=>
 
 export const portraitLines=Object.entries(faces).flatMap(([who,by])=>Object.values(by).flat().map(line=>[who,line]))
 export const storyPortrait=(who,zh)=>who==='yinling'?'yinling':face.get(who+zh)||who+'-calm'
+// Stage the approved standing art until matching half-body expression art is
+// available. Keep the expression cues above (and their existing assets) intact;
+// a square expression study is not a replacement for a standing pose.
+// The two *-standing assets are unchanged approved runtime art from before
+// the expression studies were staged (6361f9a).
+const standing={yinling:'yinling',fujino:'guide',juzo:'juzo-standing',akari:'akari-standing'}
+export const standingPortrait=who=>standing[who]
 // Fujino stays beside Yinling while others talk. Hold the face of her latest
 // line, so Back and Continue always agree.
 export function companionPortrait(pages,i,who='fujino'){

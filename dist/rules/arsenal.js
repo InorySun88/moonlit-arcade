@@ -594,6 +594,10 @@ function fill(s,opening=false,style){
   }
   const missing=size-b.hand.length
   if(missing>0)G.effect(s,{op:'draw',amount:missing})
+  // 手牌跨回合保留，回合初热量又是 0：整手都出不了就再也出不了，敌人也永远轮不到，战斗停死。
+  // 此时从牌库、墓地找一张出得了的，先找攻击牌；放在最左，超出上限时收回的是旧牌。
+  const ready=d=>!G.combos.reason(s,d)
+  if(!b.resolving&&b.heat<b.heatCap&&!count(ready)&&(seek(s,d=>starter(d)&&ready(d))||seek(s,ready)))b.hand.unshift(b.hand.pop())
   if(b.hand.length>max)G.mirror.trim(s)
 }
 // A real family change discards its native meter, never card tokens, earned buffs or shared heat.

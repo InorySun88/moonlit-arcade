@@ -367,17 +367,35 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     chainScale.textContent='补正 '+scale+'%'
     scaleFill.style.transform='scaleX('+scale/100+')'
   }
+  function assistStatus(b,p){
+    const why=G.partyAssists.reason(s,p.id),state=!why&&duel.assistState(p.id)
+    const waiting=state==='loading'||state==='idle'
+    const note=waiting?translate('Loading '+p.name+'…',p.name+'准备中…'):
+      state==='failed'?translate('Load failed · Retry','载入失败 · 点此重试'):''
+    return {note,reason:why||(waiting?note:''),ready:!why&&!note}
+  }
+  function assistChanged(){
+    // Do not rebuild the open loadout selector or move keyboard focus when
+    // a model finishes loading. Inactive/old scenes never dispatch anything.
+    const b=s.battle,p=b&&G.partyAssists.active(s),btn=hud.querySelector('[data-act="partyAssist"]')
+    if(!p||!btn||btn.parentElement.dataset.owner!==p.id)return
+    const {note,reason,ready}=assistStatus(b,p)
+    btn.querySelector('.assistAvailability').textContent=note
+    btn.classList.toggle('assistFull',ready)
+    if(reason){btn.setAttribute('aria-disabled','true');btn.title=reason}
+    else{btn.removeAttribute('aria-disabled');btn.removeAttribute('title')}
+  }
   function assistPanel(b){
     const A=G.partyAssists,p=A.active(s)
     if(!p||trip.style||b.summon||s.openingLesson&&b.worldEventId==='encounter_early_flow_guard')return ''
-    const charge=A.value(b),why=A.reason(s,p.id),roster=A.roster(s),ids=A.build(s,p),rows=A.choices(s,p)
+    const charge=A.value(b),{note,reason,ready}=assistStatus(b,p),roster=A.roster(s),ids=A.build(s,p),rows=A.choices(s,p)
     const select=(value,options)=>options.map(([id,name])=>'<option value="'+html(id)+'"'+(id===value?' selected':'')+'>'+html(name)+'</option>').join('')
     const meter='<span class="assistMeter" role="meter" aria-label="'+translate('Assist charge','助战槽')+'" aria-valuemin="0" aria-valuemax="'+A.MAX+'" aria-valuenow="'+charge+'" style="--charge:'+(charge/A.MAX*100)+'%">'+translate('Assist','助战')+' '+charge+'/'+A.MAX+'</span>'
     const kit='<details class="assistKit"><summary>'+html(p.name)+' · '+translate('Loadout','配置')+'</summary><div>'+
       '<small>'+translate('Hit with a weapon card: +','武器牌命中 +')+A.perAttack+translate('. Full: tap to call.','；槽满后点助战。')+'</small>'+
       (roster.length>1?'<label>'+translate('Ally','助战者')+' <select data-assist-owner>'+select(p.id,roster.map(x=>[x.id,x.name]))+'</select></label>':'')+
       ids.map((id,i)=>rows[i].length>1?'<label>'+String(i+1)+' <select data-assist-slot="'+i+'">'+select(id,rows[i].map(k=>[k,A.face(k).name]))+'</select></label>':'<span>'+String(i+1)+' · '+html(A.face(id).name)+'</span>').join('')+'</div></details>'
-    return '<div class="assistDock">'+button('partyAssist',meter,charge===A.MAX?'assistFull':'',why)+kit+'</div>'
+    return '<div class="assistDock" data-owner="'+html(p.id)+'">'+button('partyAssist',meter+'<span class="assistAvailability" aria-live="polite">'+html(note)+'</span>',ready?'assistFull':'',reason)+kit+'</div>'
   }
   function partyStatus(b){
     const party=G.actorHP(s),total=G.actorMax(s)
@@ -1196,7 +1214,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       }
     }
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,insert:on=>hud.classList.toggle('insert',on)},trip)
+    duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
   function end(switching=false){
     tutor.clear()
@@ -1284,7 +1302,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       if(!p)return
       const why=G.partyAssists.reason(s,p.id)
       if(why)return notice(why)
-      toggleAuto(false);return act({type,id:p.id})
+      toggleAuto(false)
+      if(duel.prepareAssist(p.id)!=='ready'){
+        assistChanged()
+        return notice(assistStatus(s.battle,p).note) // loading/retry never spends or queues
+      }
+      return act({type,id:p.id})
     }
     if(type==='auto'&&!trip.style)return toggleAuto(!auto)
     if(type==='cancel'){

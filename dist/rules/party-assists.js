@@ -83,14 +83,14 @@ function charge(s,d,source,events,from){
 function use(s,id){
   const why=reason(s,id)
   if(why)return {ok:false,reason:why}
-  const p=profiles[id],b=s.battle,ids=build(s,p),slots=openSlots(s,p),wave=b.wave,source='assist:'+id
+  const p=profiles[id],b=s.battle,ids=build(s,p),slots=openSlots(s,p),turn=b.turn,source='assist:'+id
   b.assistCharge=0
-  let guard=0,oathMark=false
+  let guard=0,oathTarget=null
   for(const [i,key] of ids.entries()){
-    const d=face(key),target=b.enemies[b.enemyIndex]
-    if(s.battle!==b||b.wave!==wave||!target||target.hp<=0)break
+    const d=face(key),target=b.enemies[b.enemyIndex],wave=b.wave
+    if(s.battle!==b||b.turn!==turn||!target||target.hp<=0)break
     const hits=Math.min(4,Math.max(1,d.move.hits||1)+(d.move.sword==='king'?i:0))
-    const power=slots[i].power*(oathMark?1.5:1)
+    const power=slots[i].power*(oathTarget===target?1.5:1)
     const cash=p===fujino&&d.move.sword==='ridge'?guard*.5:0
     b.events.push({type:'card-start',turn:b.turn,id:key,instanceId:source+':'+i,name:d.name,
       assist:p.id,source,presentation:true,scale:100,heat:0,targetMode:'single',targetSide:'enemy',targets:[target.instanceId]})
@@ -98,14 +98,15 @@ function use(s,id){
     for(let hit=1;hit<=hits&&target.hp>0;hit++)
       G.damageEnemy(s,(s.atk*power+cash)/hits,'physical',{source,assist:true,card:d,hit,hits})
     if(p===fujino){
-      if(d.move.sword==='sentry'&&guard>0)oathMark=true
+      if(d.move.sword==='sentry'&&guard>0)oathTarget=target
       if(d.move.sword==='stair'&&target.hp>0)target.airborne=true
       guard=(cash?0:guard)+Math.round((hp-target.hp)*(d.move.sword==='rise'?.4:.05))
     }
-    // Use the existing guest window for wards/deaths. Never chase into a new
-    // wave or replace the protagonist's active hand to stage a guest attack.
+    // A legacy wave opens a new turn: stop. A same-turn reinforcement handoff
+    // explicitly keeps the action window: advance to the next distinct beat,
+    // picking the new instance, never spilling a spent hit or a target's mark.
     const settled=G.settleGuestCard(s)
-    if(!settled.ok||settled.victory||settled.nextWave||s.battle!==b||b.wave!==wave)break
+    if(!settled.ok||settled.victory||settled.nextWave||settled.forcedTurn||s.battle!==b||b.turn!==turn||b.wave!==wave&&!settled.reinforcements)break
   }
   G.log(s,p.name+'助战结束。')
   return {ok:true}

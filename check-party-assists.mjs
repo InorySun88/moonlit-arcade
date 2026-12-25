@@ -65,6 +65,30 @@ function fill(j){
   }
   assert(j.state.battle&&A.value(j.state.battle)===A.MAX,'never reached full gauge')
 }
+// Derive both overheat repros from the same earned full meter. No state or
+// random stream is edited; the dispatches below are the actual player's cards.
+function heatCheck(mode,mem){
+  const key=saveSlot(mode),bank=stash();bank[key]=mem[key]
+  const j=resume(mode,bank),s=j.state,b=s.battle
+  for(let n=0;n<45&&s.battle===b&&!G.combos.overheated(b);n++){
+    const playable=b.hand.map((id,i)=>({i,c:G.definition(s,id)})).filter(x=>!G.cardReason(s,x.i)&&!x.c.link)
+    playable.sort((a,z)=>(z.c.move?.heat||0)-(a.c.move?.heat||0)||a.c.id.localeCompare(z.c.id))
+    const r=j.dispatch(playable.length?{type:'play',index:playable[0].i}:{type:'endTurn'})
+    assert(r.ok,r.reason)
+  }
+  assert(s.battle===b&&G.combos.overheated(b)&&A.value(b)===A.MAX,mode+' did not reach legal overheat')
+  const before=owner(s),saved=bank[key]
+  assert.equal(A.reason(s,'fujino'),'')
+  // Ordinary non-venting cards and items still obey heat; neither may spend the assist.
+  const at=b.hand.findIndex((id,i)=>G.cardReason(s,i)===G.combos.heatLock)
+  assert(at>=0);assert.equal(j.dispatch({type:'play',index:at}).reason,G.combos.heatLock)
+  assert.equal(j.dispatch({type:'potion'}).reason,G.combos.heatLock)
+  assert.equal(j.dispatch({type:'assistConfig',id:'lord_0'}).ok,false)
+  assert(j.dispatch({type:'assistConfig',id:'fujino',cards:A.build(s,A.profiles.fujino)}).ok)
+  assert.equal(owner(s),before);assert.equal(cast(j,'fujino'),3)
+  console.log(mode,'real full heat '+b.heat+'/'+b.heatCap+'; configuration and three guest beats, one spend, ordinary heat locks preserved')
+  return saved
+}
 const modeArg=process.argv.find(x=>x==='challenge'||x==='all-cards')
 for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   const mem=stash(),key=saveSlot(mode);let j=join(mode,mem),s=j.state
@@ -78,9 +102,10 @@ for(const mode of modeArg?[modeArg]:['challenge','all-cards']){
   assert.equal(j.bossReason(),'');assert(j.interact().ok,j.prompt());assert.equal(s.battle.roomBossId,'lord_0');checkNoAssist(j)
   fill(j);let b=s.battle,body=owner(s),charge=b.assistCharge
   j=resume(mode,mem);s=j.state;assert.equal(A.value(s.battle),charge);assert.equal(owner(s),body)
+  const heated=heatCheck(mode,mem)
   if(process.argv.includes('--fixture')){
     const f=process.argv[process.argv.indexOf('--fixture')+1]
-    writeFileSync(f,mem[key]);console.log(mode,'saved genuine full gauge, title Continue fixture');continue
+    writeFileSync(f,process.argv.includes('--hot')?heated:mem[key]);console.log(mode,'saved genuine full gauge, title Continue fixture');continue
   }
   assert.equal(cast(j,p.id),3)
   const after=owner(s);j=resume(mode,mem);assert.equal(A.value(j.state.battle),0);assert.equal(owner(j.state),after)

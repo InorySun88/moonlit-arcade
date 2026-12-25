@@ -30,7 +30,7 @@ export function shippedFiles(id,tier){
 // bitmaps too. Never close images from another parser or the mounted raw retry.
 export async function loadFieldModel(GLTFLoader,load,requiredClips,requiredBones=[],signal){
   const loader=new GLTFLoader(),images=new Set(),closed=new WeakSet()
-  let asset,failed=false
+  let asset,failed=false,textureFailed=false
   const close=image=>{
     if(typeof image?.close==='function'&&!closed.has(image)){closed.add(image);image.close()}
   }
@@ -50,6 +50,9 @@ export async function loadFieldModel(GLTFLoader,load,requiredClips,requiredBones
         }
         onLoad(result)
       },onProgress,error=>{
+        // GLTFLoader can swallow a texture decode error and complete the graph
+        // with a missing map. A partial field model must use the plain copy.
+        textureFailed=true
         // Embedded blob URLs are otherwise only revoked on successful decoding.
         if(typeof url==='string'&&url.startsWith('blob:'))URL.revokeObjectURL(url)
         onError?.(error)
@@ -62,6 +65,7 @@ export async function loadFieldModel(GLTFLoader,load,requiredClips,requiredBones
     active()
     asset=await load(loader)
     active()
+    if(textureFailed)throw Error('Unable to decode a field model texture')
     const clips=new Set(asset.animations?.filter(a=>a.tracks?.length&&a.duration>0).map(a=>a.name))
     if(!asset.scene?.isObject3D||requiredClips.some(name=>!clips.has(name)))throw Error('No usable scene/animations in field model')
     const bones=new Set()

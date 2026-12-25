@@ -124,6 +124,14 @@ await verify('unusable packed models retry once and release every failed parser 
   const edited=(bytes,kind)=>{
     const len=bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,20+len)),tail=bytes.subarray(20+len)
     assert(json.animations.length)
+    if(kind==='bad-texture'){
+      // Keep valid GLB/gzip containers, but damage a real embedded image header.
+      const view=json.bufferViews[json.images[0].bufferView],out=Buffer.from(bytes)
+      assert.equal(view.buffer,0)
+      const offset=20+len+8+(view.byteOffset||0)
+      out.fill(0,offset,offset+Math.min(64,view.byteLength))
+      return out
+    }
     if(kind==='no-animation')delete json.animations
     if(kind==='bad-animation')json.animations[0].samplers[0].output=999999
     if(kind==='no-rig')json.scenes[json.scene].nodes=[]
@@ -152,11 +160,14 @@ await verify('unusable packed models retry once and release every failed parser 
     for(const [id,dir,stem,imageCount,meshCount,noRigCount] of specs){
       const raw=stem+'-Field.glb',parts=id==='yinling'?[raw+'.gz.1']:[raw+'.gz.1',raw+'.gz.2']
       const bytes=await readFile(new URL('./dist/art/'+dir+'/'+raw,import.meta.url))
-      for(const mode of ['no-animation','bad-animation','no-rig','missing-walk','both-invalid']){
-        const kind=mode==='both-invalid'?'no-animation':mode,badRaw=edited(bytes,kind),bad=gzipSync(badRaw),mid=Math.ceil(bad.length/2)
+      for(const mode of ['no-animation','bad-animation','no-rig','missing-walk','both-invalid','bad-texture','both-bad-texture']){
+        const both=mode==='both-invalid'||mode==='both-bad-texture',kind=mode==='both-invalid'?'no-animation':mode==='both-bad-texture'?'bad-texture':mode
+        const badRaw=edited(bytes,kind),bad=gzipSync(badRaw),mid=Math.ceil(bad.length/2)
         const asked=[],decoded=[]
+        let badImages=0
         globalThis.createImageBitmap=async blob=>{
           const header=new Uint8Array(await blob.slice(0,12).arrayBuffer())
+          if(header.every(n=>n===0)){assert.equal(kind,'bad-texture');badImages++;throw Error('corrupt embedded image header')}
           assert(header[0]===255&&header[1]===216||header[0]===137&&header[1]===80||header[0]===82&&header[1]===73,'actual encoded image')
           const image={width:2,height:2,closed:0,close(){this.closed++;assert.equal(this.closed,1,'duplicate close')}}
           decoded.push(image);return image
@@ -165,12 +176,12 @@ await verify('unusable packed models retry once and release every failed parser 
           const url=new URL(input.href??input.url??input,import.meta.url)
           if(url.protocol==='blob:')return native(input,opt)
           const file=url.pathname.split('/').at(-1);assert(parts.includes(file)||file===raw);asked.push(file)
-          if(file===raw)return new Response(mode==='both-invalid'?badRaw:bytes)
+          if(file===raw)return new Response(both?badRaw:bytes)
           return new Response(parts.length===1?bad:parts.indexOf(file)===0?bad.subarray(0,mid):bad.subarray(mid))
         }
         let actor,asset,ok
         if(id==='yinling'){
-          try{asset=await readYinling();ok=true}catch(error){if(mode!=='both-invalid')throw error;ok=false}
+          try{asset=await readYinling();ok=true}catch(error){if(!both)throw error;ok=false}
         }else{
           setModelQuality(1)
           const host=new T.Group(),shown=[]
@@ -180,15 +191,21 @@ await verify('unusable packed models retry once and release every failed parser 
           if(ok){assert(shown.at(-1));assert(actor.has(id==='fujino'?'Lion Oath':'Idle'));assert(actor.has('Walk'));asset={scene:actor.scene}}
           else assert(!shown.includes(true))
         }
-        assert.equal(ok,mode!=='both-invalid',id+' '+mode)
+        assert.equal(ok,!both,id+' '+mode)
         assert.deepEqual(asked,[...parts,raw],id+' '+mode+' exact request sequence')
         if(ok){
           let skinned=0;asset.scene.traverse(o=>{if(o.isSkinnedMesh)skinned++});assert.equal(skinned,meshCount,id+' raw rig')
           if(id==='yinling')assert.deepEqual(asset.animations.map(a=>a.name),field.animations.map(a=>a.name))
+          if(kind==='bad-texture'){
+            let mapped=0
+            asset.scene.traverse(o=>{if(o.isSkinnedMesh&&o.material?.map)mapped++})
+            assert.equal(mapped,{fujino:12,court_ember:12,yinling:8}[id],id+' complete material maps')
+          }
         }
         // An exceptional animation may reject before all asynchronous image decodes
         // complete. Wait for the exact known actual images, then inspect ownership.
-        const expected=mode==='no-rig'?noRigCount:2*imageCount
+        const expected=mode==='no-rig'?noRigCount:2*imageCount-(kind==='bad-texture'?(both?2:1):0)
+        assert.equal(badImages,kind==='bad-texture'?(both?2:1):0,id+' rejected image decode count')
         assert(expected>=imageCount&&expected<=2*imageCount)
         await until(()=>decoded.length>=expected)
         assert.equal(decoded.length,expected,id+' '+mode+' decoder count')
@@ -201,11 +218,12 @@ await verify('unusable packed models retry once and release every failed parser 
       if(id==='yinling')continue
       // Stop an actor during its real parser, both with an already-completed
       // decode and with a bitmap arriving after the actor's cancellation.
-      for(const mode of ['cancel-reject','cancel-resolve','cancel-decoding','switch-after-root']){
+      for(const mode of ['cancel-reject','cancel-resolve','cancel-decoding','cancel-bad-texture','switch-after-root','switch-bad-texture']){
         const gate=deferred(),entered=deferred(),asked=[],decoded=[],shown=[],full=stem+'.glb'
-        let parses=0
+        let parses=0,badImages=0
+        const bad=mode.endsWith('bad-texture')?gzipSync(edited(bytes,'bad-texture')):null
         GLTFLoader.prototype.parseAsync=function(data,base){
-          if(++parses===1&&mode!=='cancel-decoding')this.register(()=>({name:'FieldParserFaultProbe',async afterRoot(){
+          if(++parses===1&&mode!=='cancel-decoding'&&mode!=='cancel-bad-texture')this.register(()=>({name:'FieldParserFaultProbe',async afterRoot(){
             entered.resolve();await gate.promise
             if(mode==='cancel-reject'||mode==='switch-after-root')throw Error('late parser failure')
           }}))
@@ -213,8 +231,12 @@ await verify('unusable packed models retry once and release every failed parser 
         }
         globalThis.createImageBitmap=async blob=>{
           const header=new Uint8Array(await blob.slice(0,12).arrayBuffer())
+          if(bad&&header.every(n=>n===0)){
+            badImages++;if(mode==='cancel-bad-texture')entered.resolve();throw Error('corrupt embedded image header')
+          }
           assert(header[0]===255&&header[1]===216||header[0]===137&&header[1]===80||header[0]===82&&header[1]===73)
           if(mode==='cancel-decoding'){entered.resolve();await gate.promise}
+          if(mode==='cancel-bad-texture')await gate.promise
           const image={width:2,height:2,closed:0,close(){this.closed++;assert.equal(this.closed,1,'duplicate close')}}
           decoded.push(image);return image
         }
@@ -222,6 +244,10 @@ await verify('unusable packed models retry once and release every failed parser 
           const url=new URL(input.href??input.url??input,import.meta.url)
           if(url.protocol==='blob:')return native(input,opt)
           const file=url.pathname.split('/').at(-1);assert([...parts,raw,full].includes(file));asked.push(file)
+          if(bad&&parts.includes(file)){
+            const mid=Math.ceil(bad.length/2)
+            return new Response(parts.indexOf(file)===0?bad.subarray(0,mid):bad.subarray(mid))
+          }
           return new Response(await readFile(url))
         }
         setModelQuality(1);const host=new T.Group(),actor=characterModel(id,host,on=>shown.push(on)),pending=actor.start()
@@ -229,21 +255,24 @@ await verify('unusable packed models retry once and release every failed parser 
         try{await Promise.race([entered.promise,pending.then(()=>{throw Error('expected parser gate')}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('parser gate timeout')),5000)})])}
         finally{clearTimeout(timer)}
         const initial=decoded.slice()
-        if(mode==='switch-after-root')setModelQuality(2)
+        if(mode.startsWith('switch-'))setModelQuality(2)
         else actor.stop()
         assert(initial.every(im=>im.closed===1),'abort releases the already decoded images immediately')
         gate.resolve()
-        if(mode==='switch-after-root'){
+        if(mode.startsWith('switch-')){
           assert(await pending);assert.equal(actor.tier,'full');assert.equal(host.children.length,1)
           assert.deepEqual(asked,[...parts,full],id+' quality switch must not retry stale lite')
-          assert(initial.length===imageCount&&initial.every(im=>im.closed===1))
+          assert(initial.length===imageCount-(mode==='switch-bad-texture'?1:0)&&initial.every(im=>im.closed===1))
+          assert.equal(badImages,mode==='switch-bad-texture'?1:0)
           assert(decoded.length>initial.length&&decoded.slice(initial.length).every(im=>im.closed===0),'new full tier still owns its own textures')
           actor.stop()
         }else{
           assert.equal(await pending,false);assert.equal(host.children.length,0);assert(!shown.includes(true))
-          await until(()=>decoded.length>=imageCount)
+          const expected=imageCount-(mode==='cancel-bad-texture'?1:0)
+          await until(()=>decoded.length>=expected)
           assert.deepEqual(asked,parts,id+' cancelled parser must not retry')
-          assert.equal(decoded.length,imageCount)
+          assert.equal(decoded.length,expected)
+          assert.equal(badImages,mode==='cancel-bad-texture'?1:0)
         }
         assert(host.children.length===0&&decoded.every(im=>im.closed===1))
         GLTFLoader.prototype.parseAsync=parse

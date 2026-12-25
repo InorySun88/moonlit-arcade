@@ -21,7 +21,7 @@
 
 [共用步态](design/characters/shared/README.md)让朱里、椿、宗介、弥生和八重使用银绫的走跑，按各自腿长和靴底重新落脚。骨名不同可在导出时标注 `userData.motion`。[朱里](dist/akari.js)单独处理鞘口、腕部、刀尖和握法，出招与战斗命中使用同一时间轴。运行 `node check-akari.mjs` 可检查游戏里的骨架和招式。
 
-游戏直接读取随附的模型和头像。要重新生成它们，使用 [#112 的角色源码](https://github.com/InorySun88/moonlit-arcade/tree/2781c2adc0773f06b134913716dc352df75906d1/design/characters/akari/model) 及其锁定依赖，从仓库根目录运行 `node design/characters/akari/model/field.mjs <角色源码目录>`。参数指向准备好依赖的 `design/characters/akari/model` 目录，源码已在本工作树时可以省略。
+游戏直接读取随附的模型和头像。要重新生成它们，使用 [#112 的角色源码](https://github.com/InorySun88/moonlit-arcade/tree/2781c2adc0773f06b134913716dc352df75906d1/design/characters/akari/model) 及其锁定依赖，先按[归档恢复指南](design/ASSET-ARCHIVE.md)准备相应本地设计工作区及依赖，再从恢复出的设计工作区根目录运行 `node design/characters/akari/model/field.mjs <角色源码目录>`；此离线制作工具不在游戏运行工作树中。
 
 ## 与藤乃交谈
 

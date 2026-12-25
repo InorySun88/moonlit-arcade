@@ -341,6 +341,134 @@ for(const id of [0,518]){
     assert(o.instanceMatrix.array[16*i+13]<200,'outdoor spire submitted indoors '+id)
 }
 
+// The arms reserve lies under three barracks rooms. Its vault stays below their floor.
+for(const id of [600,601,631])for(const c of map.zones.get(id).cells){
+  const m=new T.Matrix4(),p=new T.Vector3()
+  for(const o of visibleMeshes(eye(c),c.h))for(let i=0;i<o.count;i++){
+    o.getMatrixAt(i,m)
+    if(m.elements[13]>c.h-2||Math.hypot(m.elements[12]-c.x,m.elements[14]-c.z)>12)continue
+    const g=o.geometry.attributes.position
+    for(let k=0;k<g.count;k++){
+      p.fromBufferAttribute(g,k).applyMatrix4(m)
+      assert(p.y<c.h+.003||p.y>c.h+1.7||Math.abs(p.x-c.x)>3.4||Math.abs(p.z-c.z)>3.4,'the vault below pierces the floor of '+id+' at '+p.toArray())
+    }
+  }
+}
+// Every lock hangs on masonry, the open-air outer gate included: ring on plate, plate on pier.
+{
+  const m=new T.Matrix4(),scale=new T.Vector3(),two=new T.MeshBasicMaterial({side:T.DoubleSide}),locks=new Set()
+  for(const g of map.curtain.devices){
+    if(!g.edge||g===breach||g===w.tree)continue
+    const from=eye(g.trigger),plates=[],piers=[],rings=[]
+    for(const o of visibleMeshes(from,g.trigger.h))for(let i=0;i<o.count;i++){
+      o.getMatrixAt(i,m)
+      if(Math.hypot(m.elements[12]-from.x,m.elements[14]-from.z)>14)continue
+      const part=new T.Mesh(o.geometry,two)
+      part.matrixWorld.copy(m)
+      const ringWidth=scale.setFromMatrixScale(m).x
+      if(o.geometry===kit.eyelet&&(Math.abs(ringWidth-1.33)<.001||g===w.outer&&Math.abs(ringWidth-1.33*.68)<.001))rings.push(m.clone())
+      else if(o.geometry===kit.escutcheon)plates.push(part)
+      else if(o.geometry===kit.clusteredPier)piers.push(part)
+    }
+    for(const q of rings){
+      const at=new T.Vector3().setFromMatrixPosition(q),back=new T.Vector3(0,0,-1).transformDirection(q)
+      const gap=parts=>new T.Raycaster(at,back,0,2).intersectObjects(parts,false)[0]?.distance
+      assert(gap(plates)<.06,'the lock ring floats off its plate at '+g.name)
+      assert(gap(piers)<.4,'the lock hangs in the air at '+g.name+' '+at.toArray())
+      locks.add(at.toArray().join())
+    }
+  }
+  assert(locks.size>=20,'locks checked: '+locks.size)
+}
+
+// The edge of a plate can be visible even when its centre is behind the shaft.
+// Test the whole fitted silhouette against real opaque world triangles, not a centre ray or a box.
+{
+  const gate=w.outer,{edge,back,trigger}=gate,pillarX=edge.x+3.39,mid=new T.Vector3(pillarX+.03,back.h+1.94,edge.z-.62)
+  const types=[kit.escutcheon,kit.eyelet,kit.garnet],names=['plate','ring','gem']
+  const views=[
+    ['Fujino',back,1.65,-1.35],['gate centre',back,0,0,true],
+    ['walking left',back,-2,-2.6],['walking straight',back,0,-2.6],['walking right',back,1.5,-3.1],
+    ['forecourt',trigger,0,0],['forecourt approach',trigger,1.3,.4]
+  ]
+  const wasOpen=gate.open
+  for(const open of [false,true])for(const [label,t,dx,dz,straight] of views){
+    gate.open=open
+    const from=eye(t);from.x+=dx;from.z+=dz
+    assert(map.clear(from.x,from.z,.29,0,t.h),label+' is not a walkable eye')
+    const width=440,height=248,view=new T.PerspectiveCamera(65,width/height,.12,80)
+    view.position.copy(from);view.lookAt(straight?new T.Vector3(edge.x,from.y,edge.z):mid);view.updateMatrixWorld()
+    castle.update(from,0,view,t.h);scene.updateMatrixWorld(true)
+    const targets=[],world=[],mx=new T.Matrix4(),wp=new T.Vector3(),ndc=new T.Vector3()
+    const pixels=new T.Box2(),tmp=new T.Vector2()
+    scene.traverseVisible(o=>{
+      if(!o.isInstancedMesh||!(o.layers.mask&1))return
+      const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox()
+      for(let i=0;i<o.count;i++){
+        o.getMatrixAt(i,mx);mx.premultiply(o.matrixWorld)
+        const box=g.boundingBox.clone().applyMatrix4(mx)
+        if(box.distanceToPoint(mid)>8.5)continue
+        const mesh=new T.Mesh(g,o.material);mesh.matrixWorld.copy(mx)
+        wp.setFromMatrixPosition(mx)
+        const k=types.indexOf(g)
+        if(k>=0&&Math.abs(wp.x-pillarX)<.65&&Math.abs(wp.z-edge.z)<.9&&wp.y>t.h+1&&wp.y<t.h+2.6){
+          targets.push({mesh,k})
+          // Eight projected corners bound every triangle: include even a one-pixel exposed edge.
+          for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
+            ndc.set(x,y,z).project(view);pixels.expandByPoint(tmp.set((1+ndc.x)*width/2,(1-ndc.y)*height/2))
+          }
+        }else world.push({mesh,box})
+      }
+    })
+    assert.deepEqual(targets.map(e=>e.k).sort(),[0,1,2],label+' must exercise all three fittings on the tall jamb')
+    if(label==='forecourt'){
+      const plate=targets.find(o=>o.k===0).mesh,shaft=world.find(({mesh,box})=>mesh.geometry===kit.clusteredPier&&
+        Math.abs(mesh.matrixWorld.elements[12]-pillarX)<.04&&box.max.y>t.h+8)?.mesh
+      assert(shaft,'no tall jamb behind the lock')
+      const face=plate.matrixWorld,normal=new T.Vector3(0,0,1).transformDirection(face),q=new T.Vector3()
+      const probe=new T.Raycaster(q,normal.clone().negate(),0,1),vertex=plate.geometry.attributes.position
+      function toStone(local){
+        q.copy(local).applyMatrix4(face).addScaledVector(normal,.4)
+        return (probe.intersectObject(shaft,false)[0]?.distance??Infinity)-.4
+      }
+      for(const y of [.25,.5,.75]){
+        const gap=toStone(new T.Vector3(0,y,0)),depth=new T.Vector3().setFromMatrixScale(face).z
+        assert(gap>0&&gap<depth+.002,'the back of the outer lock must seat on the jamb, not float')
+      }
+      for(let i=0;i<vertex.count;i++){
+        const p=new T.Vector3().fromBufferAttribute(vertex,i)
+        if(Math.abs(p.z)<.0001)assert(toStone(p)>.002,'the shaft clips the front of the lock')
+      }
+      for(const {mesh,k} of targets.filter(t=>t.k!==0)){
+        const a=mesh.geometry.attributes.position,centre=new T.Vector3().setFromMatrixPosition(face)
+        let nearest=Infinity
+        for(let i=0;i<a.count;i++)nearest=Math.min(nearest,q.fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld).sub(centre).dot(normal))
+        assert(nearest>=-.001&&nearest<.005,names[k]+' must touch the face of the plate')
+      }
+    }
+    const ray=new T.Raycaster(),seen=[0,0,0],all=[0,0,0],hits=[]
+    for(let y=Math.max(0,Math.floor(pixels.min.y));y<Math.min(height,Math.ceil(pixels.max.y));y++)
+      for(let x=Math.max(0,Math.floor(pixels.min.x));x<Math.min(width,Math.ceil(pixels.max.x));x++){
+        ray.setFromCamera(tmp.set(2*(x+.5)/width-1,1-2*(y+.5)/height),view);ray.far=Infinity
+        let closest=Infinity,part=-1
+        for(const {mesh,k} of targets){
+          hits.length=0;ray.intersectObject(mesh,false,hits)
+          if(hits.length&&hits[0].distance<closest){closest=hits[0].distance;part=k}
+        }
+        if(part<0)continue
+        all[part]++;ray.far=closest-.0001
+        if(!world.some(({mesh,box})=>{
+          if(!ray.ray.intersectsBox(box))return false
+          hits.length=0;ray.intersectObject(mesh,false,hits);return hits.length>0
+        }))seen[part]++
+      }
+    assert(all.reduce((a,b)=>a+b,0)>18,label+' did not sample the lock silhouette')
+    if(t===trigger)for(let i=0;i<3;i++)assert(seen[i]>2,label+' cannot see the '+names[i]+': '+seen)
+    else assert.deepEqual(seen,[0,0,0],label+' sees the back of the outer lock: '+seen)
+  }
+  gate.open=wasOpen
+}
+
 // The following geometry and placement sweep covers the whole late-game map.
 for(const g of w.tideSeals)g.open=true
 // Keep the whole axis through each open gateway passable, including ramps.
@@ -562,3 +690,4 @@ for(const mode of ['challenge','all-cards']){
   assert(restored.saved&&restored.map.curtain.mirrors.every(g=>g.open))
 }
 console.log('01 verified',map.zones.size,'rooms,',map.tiles.size,'cells,',map.steps.length,'stairs and five named rewards.')
+await import('./check-way-signs.mjs')

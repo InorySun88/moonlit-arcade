@@ -126,6 +126,30 @@ assert(map.clear(side.x,side.z,.43,0,side.y))
 assert.equal(map.at(side.x,side.z,side.y),gate.trigger)
 f.paint(side,10.3);assert(!f.seen(target),'peeking through the wall beside an open latch')
 
+// The shaders of the first chest are linked ahead, a step at a time, and nothing of it may show.
+{
+  const {scene,group,paint,cell}=fixture(),view=new T.PerspectiveCamera(),mirror=new T.PerspectiveCamera()
+  const compiled=[],uploads=[],read=[],programs=new Map();let ready=false
+  const renderer={compile(o,c,s){assert(c===view&&s===scene);compiled.push(o);programs.set(o.material,{isReady:()=>ready,getUniforms(){assert(ready);read.push(this)}})},
+    properties:{get:m=>({currentProgram:programs.get(m)})},initTexture(t){uploads.push(t)}}
+  const idle=T.Object3D.prototype.onAfterRender,frames=n=>{
+    for(let i=0;i<n;i++){
+      const before=compiled.length+uploads.length+read.length
+      scene.onAfterRender(renderer,scene,mirror);scene.onAfterRender(renderer,scene,view)
+      assert(compiled.length+uploads.length+read.length-before<=1,'more than one step in a frame')
+      assert(!group.visible&&group.children.every(o=>!o.count))
+    }
+  }
+  mirror.layers.set(2)
+  assert.equal(scene.onAfterRender,idle);paint(pos(cell(0,1)));assert.notEqual(scene.onAfterRender,idle)
+  frames(80)
+  assert.deepEqual(compiled.slice(0,3),group.children)
+  assert(compiled.length===6&&compiled.slice(3).every(o=>!o.isInstancedMesh&&programs.has(o.material)))
+  assert.equal(read.length,0,'must not wait for a program that is still linking')
+  ready=true;frames(40);assert(read.length)
+  assert.equal(scene.onAfterRender,idle,'the preparation must end')
+}
+
 if(process.argv.includes('--bench')){
   // Incremental CPU cost of the new renderer only, not GPU, FPS or phone time.
   const run=(name,p,move)=>{

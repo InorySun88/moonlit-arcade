@@ -10,9 +10,13 @@ export function outerChestViews(scene,box){
   const group=new T.Group()
   group.name='Outer wall closed caches';group.visible=false;scene.add(group)
   // Snapshot the closed lid once, before the interactive prop can move/open.
-  const parts=[]
+  const parts=[],props=[]
   box.updateMatrixWorld(true)
-  box.traverse(o=>{if(o.isMesh)parts.push([o.material,o.geometry,o.matrixWorld.clone()])})
+  box.traverse(o=>{
+    if(!o.isMesh)return
+    if(!props.some(p=>p.material===o.material))props.push(o)
+    parts.push([o.material,o.geometry,o.matrixWorld.clone()])
+  })
   function prepare(){
     const byMaterial=new Map()
     for(const [m,g,matrix] of parts){
@@ -25,6 +29,34 @@ export function outerChestViews(scene,box){
       mesh.layers.enable(2);mesh.count=0;group.add(mesh)
     }
     parts.length=0
+  }
+  // The first chest in sight must not stop the frame to link its shaders. Get the batches and the
+  // interactive prop ready beforehand, one small step at a time. This runs at the end of the scene's
+  // own colour pass, where the lights and the target are the ones the chests will be drawn with.
+  function *ahead(renderer,camera){
+    if(!group.children.length){prepare();yield}
+    const meshes=[...group.children,...props],programs=new Set(),maps=new Set()
+    for(const o of meshes){
+      renderer.compile(o,camera,scene)
+      programs.add(renderer.properties.get(o.material).currentProgram)
+      for(const v of Object.values(o.material))if(v?.isTexture&&v.image)maps.add(v)
+      yield
+    }
+    for(const map of maps){renderer.initTexture(map);yield}
+    for(const p of programs){
+      while(!p.isReady())yield
+      p.getUniforms();yield
+    }
+  }
+  let warmed=false
+  function warm(){
+    warmed=true
+    let steps,frame=0
+    scene.onAfterRender=(renderer,_scene,camera)=>{
+      if(camera.layers.mask!==1||++frame%4)return
+      steps??=ahead(renderer,camera)
+      if(steps.next().done)delete scene.onAfterRender
+    }
   }
   const transform=new T.Object3D()
   let lastMap,lastTile,epoch,revision,x,z,candidates=[],shown=[],spots=new WeakMap(),doors=new WeakMap()
@@ -60,6 +92,7 @@ export function outerChestViews(scene,box){
   }
   function update(map,tile,player,trip){
     if(map.area.id!==0){if(lastTile)hide();return}
+    if(!warmed)warm()
     const changed=map!==lastMap||epoch!==map.curtain.revision
     if(changed){spots=new WeakMap();doors=new WeakMap();epoch=map.curtain.revision}
     if(changed||lastTile!==tile){

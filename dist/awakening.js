@@ -124,7 +124,7 @@ function lessons(t,touch,first,challenge,party){
   ]
 }
 
-export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks,postExit=done=>done()}){
+export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks,postExit=done=>done(),waitForArt=()=>false,waitForGuide=()=>false}){
   const q=s=>dialog.querySelector(s),next=q('.advance'),back=q('.prev'),skip=q('.skip'),topics=q('.topics')
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
   let story,guide,first,screen,index,post,card,party=false
@@ -322,6 +322,8 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     const el=q(selector)
     if(el.dataset.pose===id)return
     el.dataset.pose=id
+    // On screen now. Do not queue behind sheets the world needs later.
+    el.fetchPriority='high'
     el.src=art+id+'.webp'
     // Never leave the last speaker's face under a new name while this one loads.
     if(who&&el.dataset.who!==who){
@@ -329,6 +331,21 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(el.complete===false)el.dataset.loading=''
       el.onload=()=>{delete el.dataset.loading}
     }
+  }
+  const backdrop=()=>picture('.chapel',post.id===0?'chapel':trip.map.curtain.outer.open?'gate-open':'gate')
+  // Both faces of the first shared shot, out of sight until then.
+  function firstPair(){
+    backdrop()
+    picture('.yinling','yinling-pain')
+    picture('.fujino','welcome')
+  }
+  // The player is waiting for the world now, so unfinished pictures give way. A later page asks again.
+  function held(waiting){
+    if(waiting)for(const el of dialog.querySelectorAll('.storyArt img'))if(!el.complete){
+      el.removeAttribute('src')
+      delete el.dataset.pose
+    }
+    return waiting
   }
   function draw(i,section=screen,received=false){
     skip.hidden=false
@@ -360,6 +377,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       picture('.fujino',look==='pain'?'welcome':look)
       if(!teaching&&look==='guide')picture('.carry','carry')
     }
+    if(first&&dialog.open)i===1&&screen==='opening'?firstPair():backdrop()
     if(teaching){
       q('.lesson').dataset.topic=topic
       const lessonArt=q('.lessonArt')
@@ -391,6 +409,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   }
   function leave(){
     if(!dialog.open||screen==='portrait')return
+    if(first&&held(waitForGuide(leave)))return
     if(first&&screen==='lesson')trip.skipOpeningLesson()
     const received=screen==='opening'&&takeBlade()
     dialog.close()
@@ -418,8 +437,9 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     if(screen==='lesson')return portrait({
       title:txt('Candle Altar','烛火祭坛'),pose:'guide',
       line:firstFoeHint(txt),
-      nextLabel:txt('Set out','出发'),advance:closePortrait
+      nextLabel:txt('Set out','出发'),advance(){if(!waitForGuide(closePortrait))closePortrait()}
     })
+    if(held(waitForArt(advance)))return
     if(!takeBlade(true))return dialog.close()
     draw(0,'lesson',true)
   }
@@ -448,7 +468,9 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!e.repeat)(e.code==='ArrowRight'?advance():previous())
     }
   }
-  function open(fromParty=false){
+  function open(fromParty=false,early=false){
+    // The late sheets are in; the opening they arrived behind stays on its page.
+    if(first&&trip.awakening&&dialog.open)return
     if(fromParty&&!trip.canPartyTalk)return false
     first=trip.awakening
     post=fromParty?null:fujinoPost(trip.map,trip.state)
@@ -470,12 +492,10 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     }))
     draw(0,first?'opening':'choices')
     dialog.showModal()
-    if(!party)picture('.chapel',post.id===0?'chapel':trip.map.curtain.outer.open?'gate-open':'gate')
-    if(!first)chat.focus()
-    if(first){
-      picture('.yinling','yinling-pain')
-      picture('.fujino','welcome')
-    }
+    if(!first){
+      if(!party)backdrop()
+      chat.focus()
+    }else if(!early)firstPair() // Otherwise the world still needs the line; ask on the second page.
   }
   return Object.assign(open,{party:()=>open(true),portrait,closePortrait,altar,prayerReminder,barracks,grilleHint})
 }

@@ -207,7 +207,7 @@ async function boot(){
   })
   // Tours, direct links and the procedural fallback draw them straight away.
   if(demo||!fieldModel||params.has('map'))await art
-  else art.catch(e=>console.warn('标题之后的贴图读取失败。',e))
+  else art.catch(e=>{art.failed=true;console.warn('标题之后的贴图读取失败。',e)})
   // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   load.value=55
@@ -334,7 +334,34 @@ async function boot(){
     velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null
     currentRoom=-1;stamp()
   }
+  // The opening covers the whole view, so read it while the late sheets arrive. Fujino's first model
+  // follows them. Leaving waits for both, but never past the moment the opening would have ended had
+  // it only begun once the sheets were in. Its own pictures held those up: take that time off again.
+  let guideArrives=null
+  function openEarly(){
+    const opened=performance.now(),sheets=art,pictures=[...story.querySelectorAll('.storyArt img')]
+    let landed,busy=0,seen=opened
+    const watch=setInterval(()=>{
+      const now=performance.now()
+      if(pictures.some(el=>!el.complete))busy+=now-seen
+      seen=now
+    },50)
+    sheets.finally(()=>clearInterval(watch)).catch(()=>{})
+    const guide=sheets.then(()=>{landed=performance.now();const model=guideNPC.prepare();startWalk();return model})
+    guideArrives=()=>{
+      const read=performance.now()-opened
+      return sheets.then(()=>Promise.race([guide,new Promise(done=>setTimeout(done,landed+read-busy-performance.now()))]))
+    }
+    guide.then(()=>guideArrives=null,()=>{})
+    conversation(false,true)
+  }
+  function waitForGuide(resume){
+    if(!guideArrives)return false
+    if(!regionLoading.active)regionLoading.wait(guideArrives(),()=>{guideArrives=null;resume()})
+    return true
+  }
   function startWalk(){
+    if(trip.awakening&&art&&!story.open)return openEarly()
     if(trip.awakening){
       guideNPC.prepare()
       conversation()
@@ -444,7 +471,7 @@ async function boot(){
     return true
   }
   function enter(){
-    if(trip.blocked||waitForArt(enter))return
+    if(trip.blocked||(!trip.awakening||art?.failed)&&waitForArt(enter))return
     if(!trip.checkArrival(mount))return title()
     if(trip.replacing&&!window.confirm(txt(
       'Replace this mode’s unreadable save when you take the blade or skip the opening? Backups and older saves are kept.',
@@ -1231,7 +1258,7 @@ async function boot(){
       }
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,postExit:gunner.afterDeparture})
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,postExit:gunner.afterDeparture,waitForArt,waitForGuide})
     talk.onclick=()=>{
       if(view!=='walk'||tour||talk.hidden||paused()||!fujinoPost(map,trip.state))return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')

@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 import {fujinoPost} from './dist/outer-wall-plan.js'
+import './check-deck-draft.mjs'
 const text=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(text)
 const {G,catalog,createJourney,saveSlot}=await import('./dist/rpg.js')

@@ -62,18 +62,18 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
   @keyframes gate-sigh{0%,100%{transform:none}55%{transform:translateY(1.2dvh) rotate(-3deg)}}
 }
 /* Keep the shrine and the Field Post in the live 3D scene. */
-#awakening:is([data-shot=votive],[data-shot=post]),#awakening:is([data-shot=votive],[data-shot=post])::backdrop{background:transparent}
+#awakening:is([data-shot=votive],[data-shot=post],[data-shot=grille]),#awakening:is([data-shot=votive],[data-shot=post],[data-shot=grille])::backdrop{background:transparent}
 [data-shot=votive] .storyArt,.storyArt .postSpeaker{display:none}
 /* Fujino speaks on the right; the real statue stays in view on the left.
    The prayer instruction has no speaker. Keep its live shot free of portraits. */
-[data-shot=votive][data-speaker=fujino] .storyArt,[data-shot=post] .storyArt{
+[data-shot=votive][data-speaker=fujino] .storyArt,:is([data-shot=post],[data-shot=grille]) .storyArt{
   /* Clip the original standing art at the dialogue rail. The header, live
      scene and caption keep their own space even on a short landscape screen. */
   display:block;position:relative;grid-area:2/1;inset:auto;container-type:size;
   --standing-height:min(155cqh,102dvh,69vw)
 }
-[data-shot=votive] .storyArt>:not(.fujino),[data-shot=post] .storyArt>:not(.postSpeaker),
-:is([data-shot=votive],[data-shot=post]) .storyArt::after{display:none}
+[data-shot=grille] .storyArt>:not(.yinling),[data-shot=votive] .storyArt>:not(.fujino),[data-shot=post] .storyArt>:not(.postSpeaker),
+:is([data-shot=votive],[data-shot=post],[data-shot=grille]) .storyArt::after{display:none}
 [data-shot=votive] .storyArt .fujino{
   inset:0 max(3vw,env(safe-area-inset-right)) auto auto;
   height:min(155cqh,102dvh,51vw);width:auto
@@ -87,15 +87,15 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
   transform-origin:center bottom;transition:filter .25s
 }
 [data-shot=post][data-post-with-fujino]:not([data-speaker=yinling]) .storyArt .fujino,
-[data-shot=post][data-speaker=yinling] .storyArt .yinling{
+[data-shot=post][data-speaker=yinling] .storyArt .yinling,[data-shot=grille] .storyArt .yinling{
   display:block;height:var(--standing-height);width:auto;
   inset:0 auto auto 75%;translate:-50% 0;scale:1
 }
 [data-shot=post]:not([data-speaker=juzo]) .storyArt .postSpeaker,
 [data-shot=post][data-speaker=juzo] .storyArt .fujino{filter:brightness(.71) saturate(.75)}
 .storyArt .postSpeaker[data-loading]{visibility:hidden}
-body:has(#awakening[open]:is([data-shot=votive],[data-shot=post])) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,footer){visibility:hidden}
-:is([data-shot=votive],[data-shot=post]) .storyBox::before{background:linear-gradient(transparent,#080c1bf0 25%,#070d1b 85%)}
+body:has(#awakening[open]:is([data-shot=votive],[data-shot=post],[data-shot=grille])) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,footer){visibility:hidden}
+:is([data-shot=votive],[data-shot=post],[data-shot=grille]) .storyBox::before{background:linear-gradient(transparent,#080c1bf0 25%,#070d1b 85%)}
 [data-shot=join] .storyArt .fujino{animation:companion-join 1.35s ease-in-out both}
 @keyframes companion-join{0%{left:53%;opacity:1}70%{left:23%;opacity:1}100%{left:21%;opacity:0}}
 @media(prefers-reduced-motion:reduce){[data-shot=join] .storyArt .fujino{animation:none;opacity:0}}

@@ -317,6 +317,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     survey.hidden=true
     survey.replaceChildren()
     const area=trip.area(id),all=Array.from(area.zones.values()),local=id===active
+    const winch=area.curtain?.winch
+    const winchKnown=winch&&(winch.open||trip.state.roomExploration.rooms['0:'+winch.trigger.id]?.visited[winch.trigger.cell])
     const road=mainRoad(area)
     // North is up on the avenue. Only rotate display bounds, never travel coordinates.
     const authored=northUp(area),levels=area.curtain?1:area.lift.stops.length
@@ -410,7 +412,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         if(device===area.curtain.breach){
           const met=knowsJuzo(trip.state)
           locate('',z.en+mark+(met?' · Juzo':''),z.name+mark+(met?' · 重藏':''),z,device.trigger,0)
-        }else if(device===area.curtain.winch)locate('',z.en+mark+' · Winch',z.name+mark+' · 绞盘',z,device.trigger,Math.PI)
+        }else if(device===winch&&winchKnown)
+          locate('',z.en+mark+' · Mechanism',z.name+mark+' · 机关',z,device.trigger,Math.PI)
         else if(room===38&&!area.curtain.breach.open)continue
         else if(room===post.id)locate('',z.en+mark+' · Fujino',z.name+mark+' · 藤乃',z,post,0)
         else locate('',z.en+mark,z.name+mark,z,mirror?.origin||z.bossTile||z.cells.find(t=>t.drop),mirror&&mirror.side*Math.PI/2)
@@ -547,7 +550,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         for(const t of z.cells)if(t.mirror||t.returnMirror)mark(drawn,b,t.u+.82,t.v+.78,'gate')
       }
       if(!id){
-        for(const g of area.curtain.devices)if(g.trigger.zone===z)
+        for(const g of area.curtain.devices)if(g.trigger.zone===z&&(g!==winch||winchKnown))
           mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
         if(z.type==='休息'||z.type==='入口')mark(drawn,b,z.cells[0].u+.45,z.cells[0].v+.25,'votive')
         for(const t of z.caches||[])if(trip.unopened(t))mark(drawn,b,t.u+.78,t.v+.23,'cache')

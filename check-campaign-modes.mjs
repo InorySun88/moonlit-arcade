@@ -380,7 +380,7 @@ for(const mode of [all,challenge]){
   j.enter(winch.trigger,0)
   assert(!j.interact().ok&&!winch.open)
   assert(j.enter(breach.trigger,0).mutter)
-  assert.equal(wallTarget(map,state),winch.trigger)
+  assert.equal(wallTarget(map,state),null,'do not reveal the hidden winch')
   j.enter(winch.trigger,0)
   assert(j.interact().cut&&winch.open)
   assert.equal(wallTarget(map,state),guard)

@@ -695,9 +695,34 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     return result
   }
+  // The ordinary path to the drum crosses the same tile as the gate. Seeing
+  // the gate means approaching its actual closed aperture, not entering room 18.
+  function grilleDiscovery(tile,pos){
+    const g=wall.winch
+    if(map!==entry||g.open||s.roomExploration.barracksDiscovery)return
+    let first
+    if(tile===g.trigger)first='mechanism'
+    else if(tile===g.exit.cell){
+      const e=g.exit,dx=pos.x-e.x,dz=pos.z-e.z
+      if(Math.abs(dx*e.nx+dz*e.nz)<=1.45&&Math.abs(dx*e.nz-dz*e.nx)<=2.18)first='grille'
+    }
+    if(first&&!armed&&!W.actionLockReason(s)){
+      s.roomExploration.barracksDiscovery=first
+      return first
+    }
+  }
   function enter(pos,yaw){
     const tile=map.at(pos.x,pos.z,pos.y??pos.h)
-    if(!ready||!tile||s.battle||receipt||s.gameOver||location===tile)return
+    if(!ready||!tile||s.battle||receipt||s.gameOver)return
+    if(location===tile){
+      // A threshold can be approached without crossing a grid boundary.
+      if(map===entry&&!wall.winch.open&&!s.roomExploration.barracksDiscovery&&
+          (tile===wall.winch.exit.cell||tile===wall.winch.trigger)){
+        const grilleHint=grilleDiscovery(tile,pos)
+        if(grilleHint){save(pos,yaw);return {ok:true,grilleHint}}
+      }
+      return
+    }
     if(depthReason(s.zone,tile))return {ok:false,reason:depthLock}
     const sameRoom=location?.zone===tile.zone
     location=tile;armed=null;alertAt=null;closing=false
@@ -738,13 +763,14 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       requireOK(X.inspect(s,r,{automatic:true,roaming:!fixedDefault(map,r)}))
       settle()
     }
-    save(pos,yaw,quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
     const pending=X.pending(s,r)
+    const grilleHint=!pending&&grilleDiscovery(tile,pos)
+    save(pos,yaw,quiet&&sameRoom&&map.survey&&!s.safe&&!map.ports.some(p=>p.cell===tile))
     if(pending){
       if(!wakePost(r,pending))return fight()
       return {ok:true,fieldPost:tile,items:s.items.slice(start)}
     }
-    return {ok:true,items:s.items.slice(start),mutter}
+    return {ok:true,items:s.items.slice(start),mutter,grilleHint}
   }
   const chapterBlocks=id=>blocksZone(s,id)
   function depthReason(id,target){
@@ -1034,7 +1060,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
-      if(g===wall.winch)return '扳动绞盘 · 升起军营铁栅'
+      if(g===wall.winch)return '扳动机关'
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
       if(g===wall.postern)return '拉开运酒暗门'

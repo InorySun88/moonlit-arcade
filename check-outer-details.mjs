@@ -27,6 +27,38 @@ const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
 const lights=lighting(scene,{})
 const castle=buildCastle(scene,map,kit,lights)
+// The rooftop is a walkable bank, not a rectangular wall panel. Probe the
+// actual placed mesh against the unchanged character floor in three lanes.
+{
+  const s=map.steps.find(s=>s.rubble),at=(t,side)=>new T.Vector3(
+    s.x-(1-t)*s.length*s.dx-side*s.dz,s.base+(s.h-s.base)*t,s.z-(1-t)*s.length*s.dz+side*s.dx)
+  castle.update(at(.5,0))
+  const mesh=scene.children.find(o=>o.geometry?.name==='Royal Terrace scree bed')
+  assert.equal(mesh?.count,1,'missing debris bank on terrace')
+  assert(mesh.layers.isEnabled(1),'bank not drawn in the shadow pass')
+  assert(mesh.material!==lights.surfaces.stone,'wall brick texture on walkable debris')
+  const flakes=scene.children.find(o=>o.geometry?.name==='Royal Terrace stone flakes')
+  assert(flakes?.count>=30,'missing broken fragments from walking surface and shoulders')
+  const bed=new T.Mesh(mesh.geometry,mesh.material)
+  mesh.getMatrixAt(0,bed.matrix);bed.matrixAutoUpdate=false;bed.updateMatrixWorld(true)
+  const ray=new T.Raycaster(),up=new T.Vector3(0,7,0),down=new T.Vector3(0,-1,0)
+  const surface=p=>{ray.set(p.clone().add(up),down);return ray.intersectObject(bed)[0]?.point.y}
+  for(const offset of [-1.1,0,1.1])for(const dir of [-1,1]){
+    const start=at(dir>0?0:1,offset);start.x-=dir*.13*s.dx;start.z-=dir*.13*s.dz
+    const end=at(dir>0?1:0,offset);end.x+=dir*.13*s.dx;end.z+=dir*.13*s.dz
+    const p=start.clone();map.walk(p,end.x-start.x,end.z-start.z)
+    assert(p.distanceTo(end)<.002,'bank changed a traversable ascent/descent')
+    for(const t of [.07,.30,.53,.79,.96]){
+      const q=at(t,offset),floor=map.floor(q.x,q.z,false,q.y)
+      assert(Math.abs(surface(q)-floor)<.082,'bank detaches from feet at '+t+'/'+offset)
+    }
+  }
+  // The shoulders slope down into the roof, unlike the sides of a box.
+  for(const side of [-1,1]){
+    const q=at(.49,side*(s.width*.5+.42))
+    assert(surface(q)<q.y-.35,'flat kerb beside the approach')
+  }
+}
 // The outer wall draws welded copies of the carved kit: the same corners, bit for
 // bit, without a separate vertex for every triangle and none that nothing uses.
 {

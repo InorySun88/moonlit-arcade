@@ -8,7 +8,7 @@ import {innerGate} from './outer-gate.js'
 import {buildMirrors} from './outer-mirrors.js'
 import {landmarks} from './landmarks.js'
 import {regions,foxHall} from './regions.js'
-import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube} from './geometry.js'
+import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube,clamp} from './geometry.js'
 export const worldMaps=['sigil','hide','brocade','faces','muses','jacquard','wing','slate','wall','night','vesper','glass','banner','carving','velvet','painting0','painting1','painting2','painting3','triumph','westview','eastview']
 
 // One bay of the arcade. Each archivolt has a separate profile, radial joints and a pointed crown.
@@ -412,14 +412,52 @@ export function buildCastle(scene,layout,kit,lights){
     for(const lift of [.063,.982])put(cube,m.edge,(x+X)/2,(y+Y)/2+lift,(z+Z)/2,Math.hypot(length,dy)+.097,.131,.193,pale,r,0,slope,49)
     put(cube,m.bronze,(x+X)/2,(y+Y)/2+1.056,(z+Z)/2,Math.hypot(length,dy),.021,.134,brass,r,0,slope,32)
   }
+  let screeBed
   function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large,rubble}){
     if(rubble){
-      const slope=Math.atan2(h-base,length),run=Math.hypot(length,h-base)
-      put(cube,m.stone,x-length*.5,(h+base)*.5-.24,z,run+.1,.39,width+.28,gray,0,0,slope,99)
-      for(const s of [-1,1])for(let i=0;i<=10;i++){
-        const k=i*.1
-        put(rock,m.edge,x-length*k,h-(h-base)*k-.11,z+s*(width*.5+.44+.28*sin(i)),
-          .79,.56+.32*cos(i),.63,i%3?pale:gray,i,s*.16,slope,70)
+      // The terrace's collapsed bank has one worn line, not a paved slab
+      // between two kerbs. This seed is local: no other dressing or loot moves.
+      const grit=random(22489),rise=h-base,rim=width*.5
+      const spread=(t,side)=>rim+.52+.52*(1-t)+.24*sin(9*t+side*1.8)+.14*sin(20*t+side)*sin(PI*t)
+      const track=t=>.26*sin(5*t)-.07
+      const edge=(t,s)=>clamp((abs(s)-rim-.025)/(spread(t,Math.sign(s))-rim-.025))
+      const bed=(t,s)=>rise*clamp(t)*(1-edge(t,s)**1.2)-.035
+      const turn=Math.atan2(-dz,dx),sx=x-length*dx,sz=z-length*dz
+      screeBed=grid(16,14,(u,v)=>{
+        const t=u+(u>0&&u<1?(grit()-.5)*.038:0)
+        const side=2*v-1+(v>0&&v<1?(grit()-.5)*.055:0),s=side*spread(t,Math.sign(side))
+        const outside=clamp((abs(s-track(t))-.75)/.9)
+        const lift=(.033+.09*outside)*(grit()-.5)
+        const dust=.55+.48*grit()+.18*(1-outside)
+        return [length*t,bed(t,s)+lift,s,0,0,dust,dust*.91,dust*.82]
+      },false,true)
+      screeBed.name='Royal Terrace scree bed'
+      put(screeBed,m.enamel,sx,base,sz,1,1,1,0x665d53,turn,0,0,99)
+      const flint=new T.IcosahedronGeometry(1,0),slope=Math.atan2(rise,length)
+      flint.name='Royal Terrace stone flakes'
+      const tones=[0x85776d,0xa99b89,0xb2aba0,0x79756e,0xc3b59e,0x979188]
+      function fragment(t,s,size,thick){
+        const a=grit()*tau,c=tones[Math.floor(grit()*tones.length)]
+        const y=base+bed(t,s)+thick*.22
+        const paleChip=grit()<.44,fragmentMat=paleChip?m.plain:m.edge
+        put(grit()<.76?flint:rock,fragmentMat,sx+dx*t*length-dz*s,y,sz+dz*t*length+dx*s,
+          size*(1+.48*grit()),thick,size*(.42+.46*grit()),paleChip?0x67625c:c,turn+a,
+          -slope*sin(a)+(grit()-.5)*.25,slope*cos(a)+(grit()-.5)*.3,size>.22?70:24)
+      }
+      // Fracture fans tail out towards the toe. Large slabs stay off the
+      // walking line; only low flakes cross it. No collision is added.
+      for(const [u,s,n] of [[-.05,1.7,9],[.11,-1.43,14],[.33,1.88,11],[.57,-1.9,7],[.83,1.41,12]]){
+        for(let i=0;i<n;i++){
+          const t=clamp(u+(grit()-.5)*.28,-.16,.99)
+          const side=Math.sign(s)*max(1.22,abs(s)+(grit()-.5)*.70)
+          const size=.13+.34*grit()**1.4
+          fragment(t,side,size,size*(.32+.48*grit()))
+        }
+      }
+      for(let i=0;i<151;i++){
+        const t=grit()*1.14-.14,s=(2*grit()-1)*(rim+.05),lane=abs(s-track(t))<.72
+        const size=(lane?.06:.095)+(lane?.126:.19)*grit()
+        fragment(t,s,size,size*(lane?.24:.38))
       }
       return
     }
@@ -858,7 +896,7 @@ export function buildCastle(scene,layout,kit,lights){
     // stays at identity across the depth, reflection and colour passes.
     obj.matrixAutoUpdate=obj.matrixWorldAutoUpdate=false
     obj.frustumCulled=false
-    if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat))obj.layers.enable(1)
+    if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat)||g===screeBed)obj.layers.enable(1)
     if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)
     group.layers=obj.layers.mask
     scene.add(obj)

@@ -1,6 +1,8 @@
 # 03　猩红酒窖北窖 · 实机验收
 
-[导览与实景](README.md) · [剖面与坐标](construction.md) · [门禁和存档](specs.md) · [逐室表](rooms.md) · [逐段步程、帧样本与资源计数](measurements.json)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[导览与实景](README.md) · [剖面与坐标](construction.md) · [门禁和存档](specs.md) · [逐室表](rooms.md) · [逐段步程、帧样本与资源计数](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/measurements.json)
 
 | 版本 | 03 北窖 | 北窖格数 | 全城房间 | 全城格数 | 区内门洞 |
 |---|---:|---:|---:|---:|---:|
@@ -56,11 +58,11 @@
 
 | 尚缺三项 | 已泄压 | 只缺内城大门 |
 |---|---|---|
-| ![三枚印记全暗](review/north/need3.jpg) | ![水滴亮起](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/need2.jpg) | ![水滴和星芒亮起](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/need1.jpg) |
+| [三枚印记全暗（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/need3.jpg) | ![水滴亮起](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/need2.jpg) | ![水滴和星芒亮起](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/need1.jpg) |
 
 | 条件齐全，仍须在酒窖侧操作 | 升闸后原地即可去地下水脉 |
 |---|---|
-| ![三枚印记同时点亮](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/ready.jpg) | ![水脉通行选项](review/north/open.jpg) |
+| ![三枚印记同时点亮](https://raw.githubusercontent.com/InorySun88/moonlit-arcade/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/03-scarlet-cellar/review/north/ready.jpg) | [水脉通行选项（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/north/open.jpg) |
 
 以上五张为全卡新档沿途截图。用相同的摇杆路线另跑一次，取景时每 200 帧绘制一次，中途停步抬头看闸，待祈祷提示消退后拍摄。入口和祈祷的手机横屏取景、[导览](README.md)和[施工页](construction.md)中的构图单独拍摄。距离、通关与性能分别测量。
 
@@ -219,7 +221,7 @@ Apple M4 Pro，Chromium 151.0.7922.34，ANGLE Metal。960 × 540，DPR 1，画�
 | `PAIR_WITH=../main node bench-cellar-turn.mjs .` | 同站交错测量。`PHONE=1` 测手机横屏模拟，`PORTRAIT=1` 测窄窗口。独立启动与切区用 `node bench-cellar-turn.mjs .`，只对旧 main 启用 `EXPECT_MAIN_REFS=1` 断言已知的残留数量 |
 | `check-map.mjs`、`check-field-menu.mjs`、`check-minimap-recovery.mjs` | 143 间、19 层，B17、B23 和 7F 标记。中英文 320 × 568、375 × 812、1280 × 800 交互及两个 DPR 的小地图恢复 |
 | [全区图复用](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/bench-atlas-revisit.mjs) `node bench-atlas-revisit.mjs efd2649` | 对照本分支加入地图缓存前的版本。全城 13 区 143 次界面状态比对。固定存档版本计数，逐项切换与还原礼拜堂 7 个标记、北窖回水镜和两架悬梯，中英文各一次。另对两种模式验证已到访房间指路、远端门标和现场过门 |
-| [交互平面](proposal/plan.html)和[全城地图](../castle-atlas.html) | 320、375、844、1440 像素宽下逐一选中 143 间，缩放保留焦点。四组各为 46、50、31、16 间。全城 84 条路径，复核两种入口至 03 和 07 的先后顺序 |
+| [交互平面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/proposal/plan.html)和[全城地图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.html) | 320、375、844、1440 像素宽下逐一选中 143 间，缩放保留焦点。四组各为 46、50、31、16 间。全城 84 条路径，复核两种入口至 03 和 07 的先后顺序 |
 | [楼梯镜头](../../check-stair-camera.py)、[手机旋转](../../check-phone-rotation.mjs) | 楼梯俯仰、扶手与平台净空、平地转镜。旋转覆盖设备判定、输入中断、恢复与 WebGL 战斗 |
 | `npm test` | 通过。早期对照版 e89b9bb 与当时的北窖分支都在 `lotus switch route` 失败。合入 [#72](https://github.com/InorySun88/moonlit-arcade/pull/72) 后完整重跑，组合路线最低 100%。本分支未改组合测试 |
 

@@ -1,10 +1,12 @@
 # 藤乃 · 狮誓流大剑使
 
-[离线动作审核](viewer.html)　·　[战斗档审核](field.html)　·　[动作短片](review/Fujino-motion.mp4)　·　[大剑慢放对照](review/Combat.mp4)　·　[Blender 母版](Fujino.blend)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-[![正面原画和第 86 帧 Cycles 渲染](review/Comparison.png)](review/Comparison.png)
+[离线动作审核](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/viewer.html)　·　[战斗档审核](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/field.html)　·　[动作短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Fujino-motion.mp4)　·　[大剑慢放对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Combat.mp4)　·　[Blender 母版](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/Fujino.blend)
 
-[三视图对照](review/Views.jpg)　·　[脸部与扶镜](review/Details.jpg)　·　[转角与白模](review/Angles.jpg)　·　[旧模和新双档](review/Levels.jpg)　·　[援战与走跑](review/Motion.jpg)　·　[全身原尺寸](review/Fujino.png)　·　[扶镜特写](review/Portrait.png)
+[正面原画和第 86 帧 Cycles 渲染（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Comparison.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Comparison.png)
+
+[三视图对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Views.jpg)　·　[脸部与扶镜](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Details.jpg)　·　[转角与白模](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Angles.jpg)　·　[旧模和新双档](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Levels.jpg)　·　[援战与走跑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Motion.jpg)　·　[全身原尺寸](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Fujino.png)　·　[扶镜特写](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Portrait.png)
 
 用支持 WebGL 2 的现代浏览器直接打开 `viewer.html`。首屏是扶镜，右上角可切换五张设定图。「白模」会保留当前动作和视角，隐藏镜片并去掉贴图。选「援战连演」可连续查看换握、双手架势、斜劈、横扫、上挑和收势。「下一击」会依次停在三招的命中帧。单独查看某招时用「命中帧」定位。空格暂停，左右键逐帧，拖动旋转，滚轮缩放，右键拖动平移。两页各自包含播放器、贴图和模型。旧模只在完整页中提供。
 
@@ -17,7 +19,7 @@
 | [近景](Fujino.glb) | 116,987 | 124,095 | 21 |
 | [战斗](Fujino-Field.glb) | 45,819 | 48,714 | 21 |
 
-两档均使用米制，Y 轴向上，正面朝 +Z，动作和骨架一致。保留[旧模](../model/Fujino.glb)的 35 个关节名称，复用[援战待机](../../../../dist/fujino.js)、10 张原始贴图、甲片及 Lionheart 金属件。重设头颈和发束支点，重塑眼周、脸颊、唇角、镜框及扶镜手势。高马尾、藤花、右肩独立甲片、左臂绣袖、分层裙裾、指甲和握柄手型分别处理。走跑由[银绫步态](../../yinling/model/Yinling-Field.glb)转接，攻击复用[狮誓流招式](../../../../dist/strikes.js)和银绫新版大剑轨迹，按藤乃的身材、重甲和握距调整。两手换握、衣发跟随和落脚修正已烘焙到骨骼与形态键。
+两档均使用米制，Y 轴向上，正面朝 +Z，动作和骨架一致。保留[旧模](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/model/Fujino.glb)的 35 个关节名称，复用[援战待机](../../../../dist/fujino.js)、10 张原始贴图、甲片及 Lionheart 金属件。重设头颈和发束支点，重塑眼周、脸颊、唇角、镜框及扶镜手势。高马尾、藤花、右肩独立甲片、左臂绣袖、分层裙裾、指甲和握柄手型分别处理。走跑由[银绫步态](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb)转接，攻击复用[狮誓流招式](../../../../dist/strikes.js)和银绫新版大剑轨迹，按藤乃的身材、重甲和握距调整。两手换握、衣发跟随和落脚修正已烘焙到骨骼与形态键。
 
 ## 动作与对照
 
@@ -33,13 +35,13 @@
 | Unarmed | 1281–1581 | 三视图和平静表情使用第 1281 帧 |
 | Walk Free / Run Free | 1591–1647 / 1661–1701 | 空手走、跑 |
 
-动作按 60 fps 取样。末帧用于闭环或衔接，片段间的空档不导出。[28 秒短片](review/Fujino-motion.mp4)从母版逐帧渲染，共 1,680 帧，有 15 个章节。第 5 秒开始剑尖点地与援战连演，第 22.43 秒是双手换握的半速重放。
+动作按 60 fps 取样。末帧用于闭环或衔接，片段间的空档不导出。[28 秒短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Fujino-motion.mp4)从母版逐帧渲染，共 1,680 帧，有 15 个章节。第 5 秒开始剑尖点地与援战连演，第 22.43 秒是双手换握的半速重放。
 
 正面立绘与三视图对马尾、袖口和裙片的处理有差异，模型采用能从各个方向观看的体积，沿用剑柄、狮首和护手，把直刃部分加长 6 厘米以匹配持剑立绘。新剑总长约 1.554 米，所有动作共用同一把剑。当前目录是独立审核资产，游戏仍使用原版。
 
 ## 大剑动作的取舍
 
-[三栏半速对比](review/Combat.mp4)　·　[关键帧对照](review/Combat.jpg)
+[三栏半速对比](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Combat.mp4)　·　[关键帧对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/Combat.jpg)
 
 三栏共用藤乃近景网格、骨架、灯光与机位。A 是这次重制的初稿。B 取自 [#154](https://github.com/InorySun88/moonlit-arcade/pull/154) 合并后的 [kata.js](https://github.com/InorySun88/moonlit-arcade/blob/17ee8e8b5e5cd2c76bb913f8737bb940a7abc7e2/dist/kata.js) 和 [yinling.js](https://github.com/InorySun88/moonlit-arcade/blob/17ee8e8b5e5cd2c76bb913f8737bb940a7abc7e2/dist/yinling.js)。用狮誓流第 1、5、3 张卡的单击轨迹驱动藤乃，在首尾接回双手架势。B 保留了初次转接时的反腕和穿插。这些差异发生在藤乃的骨架上，不能据此判断银绫本人的表现。C 是写入母版和双档的版本。
 
@@ -64,6 +66,6 @@
 | `npm run build` | 从母版重导双档、统计、两份离线页和校验报告，输出到独立的 `.qa/build-*` |
 | `npm run audit` | 对母版逐帧做指定表面的 BVH 相交检查，输出到独立的 `.qa/audit-*` |
 
-[双档数据](budget.json)　·　[导出检查](review/validation.json)　·　[母版接触检查](review/contacts.json)　·　[合批前的部件范围](review/ranges.json)　·　[独立 MCP 与重新打开记录](review/session.json)
+[双档数据](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/budget.json)　·　[导出检查](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/validation.json)　·　[母版接触检查](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/contacts.json)　·　[合批前的部件范围](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/ranges.json)　·　[独立 MCP 与重新打开记录](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/fujino/blender/review/session.json)
 
 接触检查涵盖 13 段共 1,567 个采样帧，其中持剑 1,168 帧。母版用 Blender BVH，双档用 Three.js 播放后的顶点和三角形边检查同一份 77 组表面清单。接剑与松手的 524–536、1108–1120 帧之间额外按四分之一帧取样，补测 72 个时刻，包括左手手指和右手的指节护甲。母版另测左腕截面积和扶镜距离。袖口缝合区、叠层接缝和握柄处的手掌、手指允许接触。结果只覆盖列出的部件与采样时刻。握柄误差只衡量掌心锚点，未逐节测量手指与握柄间距。衣发随动作烘焙，未启用运行时物理。

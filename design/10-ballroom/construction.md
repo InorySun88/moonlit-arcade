@@ -1,6 +1,8 @@
 # 10　舞踏馆施工放线
 
-[实装平面](routes.svg) · [六层剖面](structure.svg) · [机关与通行](acceptance.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[实装平面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/10-ballroom/routes.svg) · [六层剖面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/10-ballroom/structure.svg) · [机关与通行](acceptance.md)
 
 ## 放线与门槛
 

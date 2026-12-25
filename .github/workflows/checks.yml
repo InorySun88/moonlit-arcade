@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: checks-${{ github.ref }}
@@ -43,6 +44,11 @@ jobs:
         with:
           node-version: 26
           package-manager-cache: false
+      # 在已有必需 job 内，不进入 KNOWN_FAILING；查询 Git 树元数据及改动的已出货 GLB，不拉 design 大文件。
+      - name: 游戏运行资产提交约定
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node check-runtime-assets.mjs --github
       - run: node run-checks.mjs --skip $KNOWN_FAILING
 
   known-failing:
@@ -50,13 +56,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # 空清单只记录本次运行 SHA；清单非空时才需要代码和 Node。
+      - name: 确认本次无已知失败检查
+        if: env.KNOWN_FAILING == ''
+        run: |
+          test -z "$KNOWN_FAILING"
+          printf 'No known-failing checks; GITHUB_SHA=%s\n' "$GITHUB_SHA"
       - uses: actions/checkout@v7
+        if: env.KNOWN_FAILING != ''
         with:
           sparse-checkout: |
             dist
             design/qa
           persist-credentials: false
       - uses: actions/setup-node@v7
+        if: env.KNOWN_FAILING != ''
         with:
           node-version: 26
           package-manager-cache: false

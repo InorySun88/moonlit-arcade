@@ -1,6 +1,8 @@
 # 外墙施工与后区接线
 
-[玩法与路线](README.md)　·　[平面](routes.svg)　·　[验收](acceptance.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[玩法与路线](README.md)　·　[平面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/routes.svg)　·　[验收](acceptance.md)
 
 ## 坐标和分区
 

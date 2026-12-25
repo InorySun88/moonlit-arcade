@@ -1,7 +1,7 @@
 import {action,html,illustration,face,description,cardTone,cardSource,crest,ruleLine} from './card-view.js'
 export {html,illustration,face,description,crest,ruleLine}
 import {createDeckEditor} from './deck-editor.js'
-import {relicArt} from './relic-art.js'
+import {relicArtUrl,watchRelicImages} from './relic-art.js'
 import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
 import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate,pendingCharge} from './combos.js'
@@ -40,7 +40,7 @@ const rates=['crit','dodge','block','card','summon','luck']
 const stat=(k,v)=>html(names[k]||k)+' '+(v>0?'+':'')+(rates.includes(k)?meter(100*v)+'%':html(v))
 function gem(key,g){
   const t=catalog.equipment[g?.templateId||g?.id]
-  const art=t?.icon!=null?relicArt(t.family,t.icon):'./'+categories[key]+'.webp'
+  const art=t?.icon!=null?relicArtUrl(t.family,t.icon):'./'+categories[key]+'.webp'
   return '<span class="slotSymbol'+(g?'':' vacant')+'"><img alt="" loading="lazy" src="'+art+'"></span>'
 }
 function masteryLine(m){
@@ -141,12 +141,21 @@ const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的
 
 const stats=g=>Object.entries(G.gearStats(g)).filter(([,n])=>n).map(([k,n])=>stat(k,n)).join('　')
 
+// 首领目标写明条件：✓ 眼下达成，○ 还差，✕ 本场已经不行。
+export const goals=b=>(b.challengeTargets||[]).map(c=>{
+  const stat=b.challengeStats,rule={turns:'回合',damageTaken:'受伤',cards:'出牌',steals:'偷盗',breaks:'破盾或爆甲'}[c.metric]
+  const n={turns:b.turn,damageTaken:stat.damage,cards:stat.cards,steals:stat.steals,breaks:b.breakCount||stat.breaks,noPotion:b.potionsUsed}[c.metric]||0
+  return '<p>'+(c.min!=null?n<c.min?'○':'✓':n>(c.max??0)?'✕':'✓')+' '+html(c.name)+'　'+
+    (rule?rule+(c.min!=null?' ≥ '+c.min:' ≤ '+c.max)+'，现在 '+n:n?'本场用过药剂':'本场不用药剂')+'　·　碎片 × '+c.fragments+'</p>'
+}).join('')
+
 export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
   let tab='gear',chosen,filter='',confirm='',page='draw'
   const seen=new Set()
   let allRows
+  watchRelicImages(menu,()=>allRows?.values())
   const forgetRows=()=>{allRows=null}
   const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{testing=true;menu.close();train(family,draft)},rules)
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'
@@ -227,10 +236,7 @@ export function createSatchel(trip,refresh,train){
     if(page==='details'){
       const form=G.forms.byBoss[b.morph?.owner]
       const foe=b.enemies[b.enemyIndex],intent=G.intent(s),m=G.imbalanceLimit(s,foe)
-      const tasks=(b.challengeTargets||[]).map(c=>{
-        const stat=b.challengeStats,values={turns:b.turn,damageTaken:stat.damage,cards:stat.cards,moves:stat.moves,steals:stat.steals,breaks:b.breakCount||stat.breaks,noPotion:b.potionsUsed}
-        return '<p>'+html(c.name)+'　'+(values[c.metric]||0)+' / '+html(c.min??c.max??0)+'　·　碎片 × '+c.fragments+'</p>'
-      }).join('')
+      const tasks=goals(b)
       const follow=G.court.pursuit(foe,b.turn),rate=coolingRate(s)
       const phase=foe.reflectionOf?'normal':G.bossArtPhase(s,foe,intent),limit=!foe.reflectionOf&&G.court.limit(b,foe),boss=!foe.reflectionOf&&b.monsterData[foe.monsterId]?.demoStats
       return '<div class="strip">'+btn+'</div><div class="scroll locker">'+

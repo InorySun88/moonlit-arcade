@@ -178,3 +178,46 @@ export function relicArt(family,index){
     forms[family](p,c,a,i)+'</svg>'
   return 'data:image/svg+xml,'+encodeURIComponent(svg)
 }
+
+// One immutable image URL per catalog illustration for the lifetime of this
+// document. Keeping this bounded cache alive also keeps restored BFCache pages
+// and detached satchel rows valid; the browser releases it on document teardown.
+const imageUrls=new Map()
+const blobIcons=new Map()
+let dataOnly=false
+export function relicArtUrl(family,index){
+  const i=Number.isInteger(index)&&index>=0&&index<20?index:0
+  if(!Object.hasOwn(forms,family))family='katana'
+  const key=family+':'+i
+  if(imageUrls.has(key))return imageUrls.get(key)
+  const data=relicArt(family,i)
+  let url=data
+  if(!dataOnly&&typeof document!=='undefined'&&typeof globalThis.URL?.createObjectURL==='function'&&typeof Blob==='function'){
+    try{
+      url=URL.createObjectURL(new Blob([decodeURIComponent(data.slice('data:image/svg+xml,'.length))],{type:'image/svg+xml'}))
+      blobIcons.set(url,[family,i])
+    }catch{
+      // A browser without Blob URL support can still use the original image.
+    }
+  }
+  imageUrls.set(key,url)
+  return url
+}
+
+// Creation can succeed even when img-src forbids loading blob: images.
+// Capture the non-bubbling image error without an inline event handler.
+export function watchRelicImages(menu,cachedRows){
+  menu.addEventListener('error',({target})=>{
+    if(!blobIcons.has(target?.getAttribute?.('src')))return
+    if(!dataOnly){dataOnly=true;imageUrls.clear()}
+    const repair=root=>{
+      for(const img of root.querySelectorAll('img[src^="blob:"]')){
+        const icon=blobIcons.get(img.getAttribute('src'))
+        if(icon)img.src=relicArtUrl(...icon)
+      }
+    }
+    repair(menu)
+    // Filtering can retain detached rows, including already-failed lazy images.
+    for(const row of cachedRows()||[])if(!menu.contains(row))repair(row)
+  },true)
+}

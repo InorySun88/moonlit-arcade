@@ -348,6 +348,43 @@ for(const {cell,other,x,z,nx,nz} of map.arches){
     assert.equal(ray.intersectObjects(visibleMeshes(p,h),false).length,0,'low headroom '+cell.id+'–'+other.id+' at '+k)
   }
 }
+// The headroom ray runs along a wall that fills the doorway. Look through each
+// flight as well, at waist and eye height, on the way up and on the way down.
+{
+  const blocked=new Set()
+  for(const {cell,other,x,z,nx,nz,stair} of map.arches)if(stair)for(const [t,s] of [[cell,1],[other,-1]]){
+    const meshes=visibleMeshes(eye(t),t.h)
+    const at=(k,u,h)=>{const a=x+k*nx+u*nz,b=z+k*nz+u*nx;return new T.Vector3(a,map.floor(a,b,false,h),b)}
+    for(const u of [-.9,0,.9])for(const y of [.9,1.5]){
+      const from=at(-1.5*s,u,t.h),to=at(1.5*s,u,t===cell?other.h:cell.h).sub(from),far=to.length()
+      from.y+=y
+      if(new T.Raycaster(from,to.normalize(),0,far).intersectObjects(meshes,false).length)blocked.add(cell.id+'–'+other.id)
+    }
+  }
+  assert.deepEqual([...blocked],[],'masonry or a window stands in the doorway of a flight')
+}
+// Rooms under a landing: closed towards it, and free of the rails overhead.
+{
+  const bare=buildMap(JSON.parse(read('area.json'))),holes=[],rails=[]
+  const edges=new Set([...bare.walls,...bare.arches].flatMap(e=>[e.cell,e.other].map(t=>t&&[t.id,t.cell,t.x,t.z,t.h,e.x.toFixed(1),e.z.toFixed(1)].join())))
+  for(const {cells} of bare.zones.values())for(const t of cells)for(const [a,b] of [[0,-1],[1,0],[0,1],[-1,0]])
+    if(bare.at(t.x+7.6*a,t.z+7.6*b,t.h)?.id!==t.id&&!edges.has([t.id,t.cell,t.x,t.z,t.h,(t.x+3.8*a).toFixed(1),(t.z+3.8*b).toFixed(1)].join()))holes.push(t.id)
+  for(const s of bare.steps)if(s.large)for(const side of [-1,1])for(let k=.3;k<s.length;k+=.3){
+    const x=s.x-k*s.dx+side*s.dz*s.width/2,z=s.z-k*s.dz+side*s.dx*s.width/2,y=s.base-4.48,t=bare.at(x,z,y)
+    if(t&&!t.steps&&Math.abs(t.h-y)<.01&&Math.max(Math.abs(x-t.x),Math.abs(z-t.z))<3.1&&!bare.clear(x,z,.29,0,t.h))rails.push(t.id)
+  }
+  assert.deepEqual(holes,[],'no wall between a room and the landing beside it')
+  assert.deepEqual([...new Set(rails)],[],'rails of the flight overhead stop the player')
+  // A save made in the open gap can stand inside the new wall or its furniture.
+  for(const [id,x,z] of [[888,34.5,-418],[888,35.5,-418],[900,34.5,-387.6],[900,35.5,-387.6],[909,34.5,-395.2],[909,35.5,-395.2]]){
+    const y=map.zones.get(id).height,p={x,y,z}
+    assert(!map.clear(x,z,.29,0,y),'new wall or fitting '+id)
+    map.walk(p,3,0)
+    assert(Math.abs(p.x-x-3)<.01&&p.y===y,'old save stuck in '+id)
+    map.walk(p,-6,0)
+    assert(p.x>35.5,'walked back into the wall of '+id)
+  }
+}
 
 // Each view must hit its landmark, not a nearer merlon or a missing skyline.
 for(const id of [488,491,493,494]){

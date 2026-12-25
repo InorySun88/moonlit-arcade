@@ -63,6 +63,19 @@ const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.
 const playerPic=facePic(illustration('study-e01-calm'))
 const handName=c=>c.mirrorFaceName?'留影 · '+c.mirrorFaceName:c.heldName?'留影 · '+c.heldName:c.name
 const handPlan=(s,c,i)=>(c.move||c.link)&&G.combos.plan(s,c,i,G.mirror.needs(c.move)?[]:undefined)
+// A HUD repaint replaces the reflection buttons. Keep the player's place, then
+// move only the two target lanes if the selected row no longer fits. Never scroll the page.
+export function restoreImageTarget(list,previousTop){
+  if(previousTop)list.scrollTop=previousTop
+  const target=list.querySelector('.marked')
+  if(!target)return
+  for(const box of [list,list.parentElement]){
+    if(box.scrollHeight<=box.clientHeight)continue
+    const view=box.getBoundingClientRect(),row=target.getBoundingClientRect()
+    if(row.top<view.top)box.scrollTop+=row.top-view.top
+    else if(row.bottom>view.bottom)box.scrollTop+=row.bottom-view.bottom
+  }
+}
 export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
@@ -366,7 +379,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       (b.clones||[]).map((c,i)=>'<div class="mirrorAlly"><b>分身 '+(i+1)+'</b><span>同步 80%</span><em>本回合</em></div>').join('')+'</div>'
     if(refocus)focusRoster()
   }
-  function imageTargets(b){
+  function imageTargets(b,previousTop){
     const images=b.enemies.filter(e=>e.reflectionOf&&e.hp>0)
     if(!images.length)return
     const select=u=>b.enemies.indexOf(u)
@@ -374,11 +387,13 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     $('adversaries').insertAdjacentHTML('beforeend','<div class="imageList">'+
       (trip.style?chip(b.enemies[0],'<b>原身</b>'):'')+
       images.map((e,i)=>chip(e,'<b>倒影 '+(i+1)+'</b>　'+e.hp+' HP　余 '+e.turnsLeft+' 次'+airTag(e)+lotusTag(e))).join('')+'</div>')
+    restoreImageTarget($('adversaries').lastElementChild,previousTop)
   }
   function status(reuseHand=false){
     const b=s.battle
     if(!b)return
-    const intent=G.intent(s)
+    const intent=G.intent(s),last=$('adversaries').lastElementChild
+    const previousTop=last?.classList.contains('imageList')?last.scrollTop:0
     partyStatus(b)
     if(trip.style){
       $('turn').innerHTML='<span>演武场</span><em>不计入进度</em>'
@@ -410,7 +425,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       $('order').innerHTML=gauges.map(u=>'<div><span>'+html(u.name)+'</span>'+bar(u.atb,1000,'atb')+'</div>').join('')
       $('order').hidden=gauges.length<3
     }
-    imageTargets(b)
+    imageTargets(b,previousTop)
     $('arenaTools').innerHTML=button('speed','× '+speed)+(trip.style?button('exitPractice','退出演武'):button('auto',auto?'停止托管':'自动',auto?'on':''))+
       button('view',duel.shoulder?'主观':'全景','angleSwitch')+button('sound','','voice')+
       button('settings',symbol('config'),'voice')
@@ -722,6 +737,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       if(!duel.locked)status()
       else{
         for(const button of $('adversaries').querySelectorAll('button'))button.classList.toggle('marked',button.dataset.act==='target '+action.index)
+        const last=$('adversaries').lastElementChild
+        if(last?.classList.contains('imageList'))restoreImageTarget(last)
         drawHand()
       }
       return
@@ -1391,5 +1408,5 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     else if(k==='KeyK'||k==='Tab')return false
     return true
   }
-  return {end,begin,spar:train,fieldUI,walk,key,demonstrate:fighter=>train(G.arsenal.equipped(campaign.state),undefined,fighter),get speed(){return speed}}
+  return {end,begin,spar:train,settleDeck:()=>open('unsaved'),fieldUI,walk,key,demonstrate:fighter=>train(G.arsenal.equipped(campaign.state),undefined,fighter),get speed(){return speed}}
 }

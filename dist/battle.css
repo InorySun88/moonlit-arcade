@@ -273,6 +273,15 @@
 #resolution .primary{margin-top:1.54em;min-width:11.61em}
 @keyframes arrival{from{filter:brightness(0);opacity:0}to{filter:none;opacity:1}}
 @keyframes reveal{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:blur(0)}}
+/* 屏幕最矮的横屏手机：收紧标题和间距，说明再长就往下滑，按钮始终留在底边。 */
+#resolution .primary{position:sticky;bottom:0;z-index:1}
+@media(max-height:340px) and (orientation:landscape){
+  #battle #resolution{width:50vw;padding-block:.4em}
+  #battle #resolution h2{font-size:2.1em;margin:0 auto}
+  #battle #resolution p{line-height:1.45;margin:.2em 0}
+  #battle #resolution :is(.line,.prizes){margin-block:.4em}
+  #battle #resolution .primary{height:2.4rem;box-shadow:-10em .6em #070a13,10em .6em #070a13,0 .6em #070a13}
+}
 
 #satchel .foeArt img{display:block;width:100%;height:auto}
 #satchel .foeArt small{padding:.54em .2em;background:#121a23;color:#f5d898;letter-spacing:.07em;font:500 .92em var(--serif)}
@@ -492,6 +501,26 @@
   #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) #resources{margin-bottom:.2em}
   #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) .shadowGauges{margin-top:.15em}
   #battle:not(.training) #remedies:has(>:nth-child(5):last-child){gap:2px}
+}
+/* Two shielded foes already fill a phone. Close the gaps the scaled-down rows leave, then cut
+   only the lower lines, the selected foe's last. Scrolling stays as the last resort. */
+@media(any-pointer:coarse) and (max-height:609px) and (orientation:landscape){
+  #battle:not(.training) #adversaries:has(>:nth-child(2)){--lane:calc(100dvh - var(--top) - var(--floor) - 2 * var(--tool) - var(--turn-height) - 30px);--rest:29px;--images:0px;gap:3px;margin-right:-9px;padding:0 9px 0 4px;max-height:var(--lane);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  #battle:not(.training) #adversaries:has(>.enemy:nth-child(3)){--rest:57px}
+  #battle:not(.training) #adversaries:has(>:nth-child(2))>.enemy{flex:none;align-items:flex-start;max-height:calc(var(--lane) - var(--rest) - var(--images));overflow-y:clip}
+  /* A fingertip snaps to the nearest child; one cut off below would send the tap past its foe. */
+  #battle:not(.training) .enemy:not(:only-child)>*{margin-block:auto;pointer-events:none}
+  #battle:not(.training) #adversaries:has(>:nth-child(2))>.enemy:not(.marked){flex:0 1 auto;min-height:33px;margin-bottom:-9px;mask-image:linear-gradient(0deg,transparent,#000 7px)}
+  #battle:not(.training) .enemy.charging:not(.marked,.relayTarget,:only-child){transform:scale(.78)}
+  #battle:not(.training) .enemy:not(:only-child) .foeStance{flex-direction:row}
+  /* Reflections scroll by whole rows: a half-hidden row would catch taps meant for End Turn. */
+  #battle:not(.training) .imageList{flex:none;max-height:75px}
+  #battle:not(.training) #adversaries:has(>.imageList):has(>.enemy+.enemy,>.charging,>.practiceFoe){--images:26px}
+  #battle:not(.training) #adversaries:has(>.enemy+.enemy,>.charging,>.practiceFoe) .imageList{max-height:23px}
+}
+@media(any-pointer:coarse) and (max-height:360px) and (orientation:landscape){
+  /* Three violet shields: the two bars stay in view, the HP figure is on the selected enemy. */
+  #battle:not(.training) #adversaries:has(>.enemy:nth-child(3)) .enemy.charging:not(.marked) .hp>span:first-child{display:none}
 }
 
 @media(max-height:609px) and (orientation:landscape){

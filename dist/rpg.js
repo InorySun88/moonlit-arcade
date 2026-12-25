@@ -255,6 +255,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     for(let count=0;count<180;count++){
       const q=W.presentation(s),t=W.tutorial(s)
       if(s.cardRewards?.length&&(!q||W.rewardWait(s))){
+        // The satchel marks and selects new finds until it has been looked at once.
+        for(const r of s.cardRewards){const g=r.kind==='equipment'&&s.items.find(g=>g.uid===r.id);if(g)g.fresh=true}
         cards.push(...s.cardRewards.splice(0))
         if(q)requireOK(W.resumeRewards(s))
       }else if(q){

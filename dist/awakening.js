@@ -202,7 +202,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       const handoff=trip.state.roomExploration.heardGatePursuit?returnToPost:existing
       pages=meeting?[...fieldPostMeeting,...handoff]:handoff
     }else if(meeting)pages=fieldPostMeeting
-    else if(repeat)pages=[existing[trip.map.curtain.winch.open?0:1]]
+    else if(repeat)pages=[fieldPostMeeting.at(-1)]
     const played=new Set()
     const joinsAt=meeting?fieldPostMeeting.findIndex(([voice])=>voice==='fujino'):-1
     function page(i){

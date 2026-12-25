@@ -252,8 +252,12 @@ function imbalanceLimit(s,e){
 function now(s){return Date.now()+(s.serverClockOffset||0);}
 function cycleFor(s,id){profile(s);const m=content().monsters[id];if(!m?.bossRules||m.fieldBoss)return null;let cycle=s.realWorld.bossCycles[id];if(!cycle){cycle={number:1,targets:[],readyAt:0,defeated:false};s.realWorld.bossCycles[id]=cycle;}
  if(cycle.defeated&&now(s)>=cycle.readyAt){cycle={number:cycle.number+1,targets:[],readyAt:0,defeated:false};s.realWorld.bossCycles[id]=cycle;}
- cycle.targets=cycle.targets.filter(t=>t.metric!=='moves');
- if(!cycle.targets.length){const pool=[...(m.challengePool||[])];while(cycle.targets.length<Math.min(3,pool.length+cycle.targets.length)){const at=Math.floor(G.rng(s)*pool.length);cycle.targets.push(pool.splice(at,1)[0]);} }
+ // 冷却中的上一轮已经结算。读重生提示不能改旧目标，也不能消耗下一次随机数。
+ if(cycle.defeated)return cycle;
+ // 偷盗要第二位首领倒下后才学会，之前不抽这项；已开打的战斗不换目标。
+ const able=t=>t.metric!=='moves'&&(t.metric!=='steals'||s.permanent.stealUnlocked||s.battle);
+ cycle.targets=cycle.targets.filter(able);
+ if(!s.battle||!cycle.targets.length){const pool=(m.challengePool||[]).filter(t=>able(t)&&!cycle.targets.some(q=>q.id===t.id));while(cycle.targets.length<3&&pool.length)cycle.targets.push(pool.splice(Math.floor(G.rng(s)*pool.length),1)[0]);}
  G.onRealWorldChange?.(s);return cycle;
 }
 function expectedId(s,context){const z=context.zone??s.zone;if(context.type==='主Boss')return 'lord_'+z;if(context.type==='隐藏Boss')return 'secret_'+z+'_'+(context.secretIndex||0);return null;}

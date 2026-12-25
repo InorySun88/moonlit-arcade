@@ -132,6 +132,64 @@ function without(post){
   return {...map,arches:map.arches.filter(e=>e.cell!==post&&e.other!==post),
     at(x,z,h){const t=map.at(x,z,h);return t===post?undefined:t}}
 }
+// Through the Royal Works door, the two bearings from the west lip of the
+// forecourt used to see the sky between scarp stones and under upper floors.
+// Exercise the live, culled, textured masonry, not a count of source meshes.
+{
+  const north=w.tree.edge.z,south=north+3*7.6
+  const at=new T.Vector3(-3*7.6,1.5,south+1.4)
+  assert.equal(map.at(at.x,at.z,0).id,85)
+  const view=new T.PerspectiveCamera(48,884/398,.12,2600),v=new T.Vector3()
+  const ray=new T.Raycaster(),meshes=()=>scene.children.filter(o=>o.visible&&o.isInstancedMesh&&(o.layers.mask&1))
+  for(const [yaw,targets] of [
+    [-.34,[[-.95,-.22],[.17,-.10],[.52,-.11],[.68,-.11]]],
+    [-1.07,[[-.24,.035],[-.15,.095],[.13,-.48],[.17,-.24],[.77,-.10]]]
+  ]){
+    v.set(Math.sin(yaw),0,-Math.cos(yaw))
+    view.position.copy(at).addScaledVector(v,-3.4)
+    view.lookAt(v.clone().add(view.position));view.updateMatrixWorld()
+    castle.update(view.position,.05,view,0);scene.updateMatrixWorld(true)
+    const drawn=meshes();for(const o of drawn)o.computeBoundingSphere()
+    for(const [x,y] of targets){
+      ray.setFromCamera(new T.Vector2(x,y),view);ray.far=112
+      assert(ray.intersectObjects(drawn,false).length,'sky through the forecourt at '+[yaw,x,y])
+    }
+    // The hollow itself must remain deep and unroofed even where direction
+    // lines and the sky are now correctly occluded beyond the far bank.
+    ray.set(new T.Vector3(-14,.5,(north+south)/2),new T.Vector3(0,-1,0));ray.far=19
+    assert.equal(ray.intersectObjects(drawn,false).length,0,'rift gained a false bed at street level')
+  }
+  // Actual follow cameras after the well-gate exit (884×398, marker 357 m).
+  // With the west rampart floating above the rocks, the three low rays in
+  // each bearing all reached the sky even though the coarse samples passed.
+  for(const [eye,yaw,slit,sky] of [
+    [[-10.4025115614,.9856875931,-433.1040229108],1.02,[[810,252],[851,250],[866,251]],[500,28]],
+    [[-13.5963357288,.9856875931,-430.4353066060],.23,[[335,250],[379,249],[447,247]],[340,28]]
+  ]){
+    view.position.fromArray(eye);view.rotation.set(.095,yaw,0,'YXZ');view.updateMatrixWorld()
+    castle.update(view.position,.05,view,0);scene.updateMatrixWorld(true)
+    const drawn=meshes();for(const o of drawn)o.computeBoundingSphere()
+    function pixel(x,y){
+      ray.setFromCamera(new T.Vector2(2*(x+.5)/884-1,1-2*(y+.5)/398),view);ray.far=180
+      return ray.intersectObjects(drawn,false)[0]
+    }
+    for(const [x,y] of slit){
+      const p=pixel(x,y)?.point
+      assert(p&&p.x>-49.7&&p.x<-49.35&&p.z>-612&&p.z<-475&&p.y<-.47,
+        'missing west rampart footing at follow-camera pixel '+[yaw,x,y])
+    }
+    assert.equal(pixel(...sky),undefined,'the rampart masked the open sky')
+    if(yaw===1.02){
+      const hit=pixel(863,258)
+      assert(hit&&Math.abs(hit.distance-41.3)<.1&&Math.abs(hit.point.y+.14)<.01,
+        'the near stone in front of the wall was covered')
+    }
+  }
+  assert(!w.tree.open)
+  const p={x:at.x,y:0,z:at.z}
+  for(let n=0;n<80;n++)map.walk(p,0,-.18,.29)
+  assert(map.at(p.x,p.z,0)?.id===85&&p.z>south,'a visual foundation became a walkable shortcut')
+}
 const {breach,winch}=w,guard=map.zones.get(5).bossTile
 const bricks=scene.getObjectByName('Outer Wall · 裂墙')
 const eye=t=>new T.Vector3(t.x,t.h+1.65,t.z)
@@ -378,6 +436,43 @@ for(const {cell,other,x,z,nx,nz} of map.arches){
     camera.position.copy(p);camera.lookAt(u,h+3,v);camera.updateMatrixWorld()
     const ray=new T.Raycaster(p,up,0,2.65)
     assert.equal(ray.intersectObjects(visibleMeshes(p,h),false).length,0,'low headroom '+cell.id+'–'+other.id+' at '+k)
+  }
+}
+// The headroom ray runs along a wall that fills the doorway. Look through each
+// flight as well, at waist and eye height, on the way up and on the way down.
+{
+  const blocked=new Set()
+  for(const {cell,other,x,z,nx,nz,stair} of map.arches)if(stair)for(const [t,s] of [[cell,1],[other,-1]]){
+    const meshes=visibleMeshes(eye(t),t.h)
+    const at=(k,u,h)=>{const a=x+k*nx+u*nz,b=z+k*nz+u*nx;return new T.Vector3(a,map.floor(a,b,false,h),b)}
+    for(const u of [-.9,0,.9])for(const y of [.9,1.5]){
+      const from=at(-1.5*s,u,t.h),to=at(1.5*s,u,t===cell?other.h:cell.h).sub(from),far=to.length()
+      from.y+=y
+      if(new T.Raycaster(from,to.normalize(),0,far).intersectObjects(meshes,false).length)blocked.add(cell.id+'–'+other.id)
+    }
+  }
+  assert.deepEqual([...blocked],[],'masonry or a window stands in the doorway of a flight')
+}
+// Rooms under a landing: closed towards it, and free of the rails overhead.
+{
+  const bare=buildMap(JSON.parse(read('area.json'))),holes=[],rails=[]
+  const edges=new Set([...bare.walls,...bare.arches].flatMap(e=>[e.cell,e.other].map(t=>t&&[t.id,t.cell,t.x,t.z,t.h,e.x.toFixed(1),e.z.toFixed(1)].join())))
+  for(const {cells} of bare.zones.values())for(const t of cells)for(const [a,b] of [[0,-1],[1,0],[0,1],[-1,0]])
+    if(bare.at(t.x+7.6*a,t.z+7.6*b,t.h)?.id!==t.id&&!edges.has([t.id,t.cell,t.x,t.z,t.h,(t.x+3.8*a).toFixed(1),(t.z+3.8*b).toFixed(1)].join()))holes.push(t.id)
+  for(const s of bare.steps)if(s.large)for(const side of [-1,1])for(let k=.3;k<s.length;k+=.3){
+    const x=s.x-k*s.dx+side*s.dz*s.width/2,z=s.z-k*s.dz+side*s.dx*s.width/2,y=s.base-4.48,t=bare.at(x,z,y)
+    if(t&&!t.steps&&Math.abs(t.h-y)<.01&&Math.max(Math.abs(x-t.x),Math.abs(z-t.z))<3.1&&!bare.clear(x,z,.29,0,t.h))rails.push(t.id)
+  }
+  assert.deepEqual(holes,[],'no wall between a room and the landing beside it')
+  assert.deepEqual([...new Set(rails)],[],'rails of the flight overhead stop the player')
+  // A save made in the open gap can stand inside the new wall or its furniture.
+  for(const [id,x,z] of [[888,34.5,-418],[888,35.5,-418],[900,34.5,-387.6],[900,35.5,-387.6],[909,34.5,-395.2],[909,35.5,-395.2]]){
+    const y=map.zones.get(id).height,p={x,y,z}
+    assert(!map.clear(x,z,.29,0,y),'new wall or fitting '+id)
+    map.walk(p,3,0)
+    assert(Math.abs(p.x-x-3)<.01&&p.y===y,'old save stuck in '+id)
+    map.walk(p,-6,0)
+    assert(p.x>35.5,'walked back into the wall of '+id)
   }
 }
 

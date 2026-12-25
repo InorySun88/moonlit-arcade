@@ -81,20 +81,24 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   }
   const offsets=new Map((region===1?flightBays:bays).map(([a,b,n])=>[pair(a,b),n]))
   const found=new Set()
+  // What a tile meets across one of its four edges.
+  function beside(cell,i){
+    const {id,u,v,h}=cell,[du,dv]=dirs[i]
+    let adjacent=atLevel(u+du,v+dv,h)
+    // A landing can be equidistant from the stage below and its fly
+    // gallery. Only the authored stair may meet the upper deck here.
+    if(region<=1&&adjacent?.above&&abs(adjacent.above.h-h)<=rise+.01&&links.has(pair(id,adjacent.above.id)))
+      adjacent=adjacent.above
+    // At the lip of an underpass two storeys can be equally near a
+    // stair. The upper room needs its own wall, above the lower flight.
+    const separate=region<=1&&(abs(h-adjacent?.h)>rise+.01||
+      adjacent&&adjacent.h!==h&&atLevel(u,v,adjacent.h)!==cell&&!links.has(pair(id,adjacent.id)))
+    return separate?undefined:adjacent
+  }
   for(const cell of tiles.values()){
     const {id,u,v,x,z,h}=cell
     for(let i=0;i<4;i++){
-      const [du,dv]=dirs[i]
-      let adjacent=atLevel(u+du,v+dv,h)
-      // A landing can be equidistant from the stage below and its fly
-      // gallery. Only the authored stair may meet the upper deck here.
-      if(region<=1&&adjacent?.above&&abs(adjacent.above.h-h)<=rise+.01&&links.has(pair(id,adjacent.above.id)))
-        adjacent=adjacent.above
-      // At the lip of an underpass two storeys can be equally near a
-      // stair. The upper room needs its own wall, above the lower flight.
-      const separate=region<=1&&(abs(h-adjacent?.h)>rise+.01||
-        adjacent&&adjacent.h!==h&&atLevel(u,v,adjacent.h)!==cell&&!links.has(pair(id,adjacent.id)))
-      const other=separate?undefined:adjacent
+      const [du,dv]=dirs[i],other=beside(cell,i)
       if(other&&(other.id===id||i>=2))continue
       const nx=dv,nz=-du,cx=x+nx*half,cz=z+nz*half
       const broadStair=region===1&&i===0&&abs(x)<8&&u>=33&&u<40
@@ -166,6 +170,15 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       }
     }
   }
+  // A landing half a storey up opens on the room above, so the room below still needs
+  // its wall. It comes last: the furniture along the other walls keeps its place.
+  if(!region)for(const cell of tiles.values())for(const i of [2,3]){
+    const other=beside(cell,i)
+    if(!other||other.id===cell.id||beside(other,i-2)===cell)continue
+    const nx=dirs[i][1],nz=-dirs[i][0],x=cell.x+nx*half,z=cell.z+nz*half
+    const b=Object.assign(block(x,z,nx?.39:half,nx?half:.39,12),{layer:cell.h,late:true})
+    walls.push({x,z,h:other.h,base:cell.h,nx,nz,angle:-i*Math.PI/2,cell,other,block:b,late:true})
+  }
   const avenuePlan=region===1?installAvenue(zones,arches,block):null
   const bins=new Map()
   function index(){
@@ -201,6 +214,8 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
     }
     return max(0,u)**2+max(0,v)**2
   }
+  // A flight overhead has its rails on the landing, not in the outer wall's room below.
+  const overhead=region?rise+.01:rise*.75
   function clear(x,z,r,eye=0,y,from){
     if(curtain&&baseAt(x,z,y)?.log&&(!curtain.tree.open||abs(x)+r>1.36))return false
     if(deckHeight(x,z,y)!==undefined){
@@ -211,7 +226,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
       return true
     }
     for(const b of bins.get(key(Math.floor(x/span),Math.floor(z/span)))||[]){
-      if(eye>b.top||b.gate?.open||b.layer!=null&&abs((y??0)-b.layer)>rise+.01)continue
+      if(eye>b.top||b.gate?.open||b.layer!=null&&((y??0)-b.layer>rise+.01||b.layer-(y??0)>overhead))continue
       if(blockDistanceSq(b,x,z)<r*r){
         // A save made before this footprint existed may stand inside it. It can walk out, not back in.
         if(b.late&&from&&blockDistanceSq(b,from.x,from.z)<r*r)continue

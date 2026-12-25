@@ -35,8 +35,21 @@ export function knowsJuzo(state){
 export const crossed=1024
 export const birth={x:-4*7.6,y:-8.96,z:-38*7.6,yaw:0}
 
-// The scene and the atlas follow the same visit, including checkpoint restores.
-export const fujinoPost=(map,state)=>(state.visited['0:5']||state.worldState?.flags?.fujino_companion)?map.curtain.outer.back:map.zones.get(0).cells[0]
+// Optional conversation is not an assist unlock. Completed gate/post meetings
+// also identify the travelling party on compatible saves which lack the altar flag.
+export function fujinoInParty(s){
+  const flags=s.worldState?.flags||{},log=s.roomExploration||{}
+  return !!(flags.fujino_companion||flags.fujino_assist_token||log.heardGatePursuit||
+    log.gateTalk&&log.wallDoors?.breach)
+}
+// Live actor, physical interaction and map pin must agree. Use saved progress,
+// not the currently loaded map's doors: the same helper also reads checkpoints.
+export function fujinoPost(map,s){
+  if(!map.curtain)return null
+  const log=s.roomExploration||{}
+  if(log.heardGatePursuit||log.fieldPostPhase||log.wallDoors?.breach||(log.outerWall&map.curtain.outer.bit))return null
+  return fujinoInParty(s)||s.visited?.['0:5']?map.curtain.outer.back:map.zones.get(0).cells[0]
+}
 
 // A player can unbar the Avenue's front gate from the inside and still be
 // cut off from it on the Outer Wall. Prefer the ordinary entrance only when
@@ -51,7 +64,7 @@ function avenueEntrance(map,state,tile){
     front={revision:w.revision,route:wallDirections(map,w.gate.trigger)}
     frontWalks.set(map,front)
   }
-  return front.route.has(tile||fujinoPost(map,state))?w.gate.trigger:w.postern.trigger
+  return front.route.has(tile||fujinoPost(map,state)||w.outer.back)?w.gate.trigger:w.postern.trigger
 }
 
 export function wallTarget(map,state,tile){
@@ -127,6 +140,10 @@ export function installCurtain(zones,walls,block,shortcuts,arches,reserveDoors){
     return seal
   })
   const [outer,royal,clock,tree,cooper]=seals
+  // The grate and its saved 750-85 seal never move. Its existing brass
+  // pull now mounts just inside the Rain Curb, off the lamp-room loop.
+  royal.doorway=royal.trigger
+  royal.trigger=tile(773)
   function fixture(x,z,rx,rz,top){
     const b=block(x,z,rx,rz,top)
     b.layer=0
@@ -202,12 +219,11 @@ export function postGuards(map,nodes,court){
 export function operateWall(wall,g,inside=false){
   g.open=true
   wall.revision++
-  if(g===wall.winch)return {ok:true,cut:true,event:{text:'某处的门开了。',en:'Somewhere, a gate opened.'}}
+  if(g===wall.winch||g===wall.royal)return {ok:true,cut:true,event:{text:'某处的门开了。',en:'Somewhere, a gate opened.'}}
   const text=g===wall.gate?inside?'横闩已抽开，可以返回外墙。':'双翼分开，北面是凯旋大道。':
     g===wall.postern?'运酒暗门已开，穿过鹰门桥下即可抵达大道。':
     g===wall.sluice?'水脉沉闸已升，前方是猩红酒窖。':
     g===wall.outer?'门闩升起。军营和裂谷前院之间可以直接往返了。':
-    g===wall.royal?'王家工坊正门已开。往东南走，可以从里侧打开外城门。':
     g===wall.clock?'占星工坊正门已开。西侧的老树向裂谷倾斜。':
     g===wall.tree?'老树横倒在地裂上，可以沿树干往返外城门和内城门了。':
     g===wall.breach?'重藏轰开了北墙。穿过缺口就是王家工坊。':
@@ -313,10 +329,11 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false){
     txt('An old tree leans over the rift. Northeast to the Queen’s Landing.','老树伸向南岸　·　东北进领主前厅')
   if(id===92)return w.clock.open?txt('West through the front door to Crescent Court.','西出正门，前往月弧中庭'):
     txt('Unbar the front door from inside. North to the coopers’ postern.','在门内卸下横闩　·　北侧通运桶暗门')
+  if(id===773&&!w.royal.open)return txt('There’s a mechanism by the well. What happens if you pull it?','井栏旁有个机关。扳一下，会发生什么？')
   // The tree over the rift replaces the climb. The ground floor still leads out the front door.
   if(!w.tree.open||w.royal.open&&(id===752||id===751)){
     if(id===750)return w.royal.open?txt('North for the stairs up. East out the front door to open the outer gate.','北去灯室登楼　·　东出正门可打开外城门'):
-      txt('North for the stairs up. The barred east door leads to the forecourt.','北去灯室登楼　·　东侧门闩通往裂谷前院')
+      txt('North for the stairs up. The east gate is shut; look along the waterworks.','北去灯室登楼　·　东门紧闭，不妨沿水路看看')
     const climb=({
       752:['North to the Royal Trip Hammer.','向北去王家大锻厅'],
       751:['East to the Blade Exchange.','向东去交剑口'],
@@ -334,7 +351,7 @@ export function wallGuide(w,id,locked,gateTalk,txt=(_,zh)=>zh,metJuzo=false){
     if(climb)return txt(...climb)
   }
   if(id===750)return w.royal.open?txt('East out the front door. The outer gate opens from the forecourt.','东出正门，可从前院打开外城门'):
-    txt('The barred east door leads to the forecourt.','东侧门闩通往裂谷前院')
+    txt('The east gate to the forecourt is shut; look along the waterworks.','通往前院的东门紧闭，不妨沿水路看看')
   if(id===43)return locked?txt('Defeat Scarlet Moon to enter the city. A side hall lies east.','击败绯月方可进城　·　东侧通别殿'):
     txt('North into the city. A side hall lies east.','北行进城　·　东侧通别殿')
   if(id===56)return w.gate.open?txt('North to the Avenue of Triumph.','北进凯旋大道'):txt('Push the doors open at the golden rings.','在金色门环前推开双翼')

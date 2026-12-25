@@ -15,7 +15,7 @@ import {rise} from './tower.js'
 import {votiveAt,openAisle} from './votive.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
 import {postChapters,chapterScene} from './field-post-chapters.js'
-import {birth,postGuards,operateWall,crossed,knowsJuzo,depthLock,depthLockEn} from './outer-wall-plan.js'
+import {birth,postGuards,operateWall,crossed,knowsJuzo,fujinoInParty,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {regions,upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
 // Original Eclipse rules are loaded, in their native order, by index.html.
@@ -1000,7 +1000,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(location===wall.breach.trigger)return phase==='volley'?'volley':s.roomExploration.gateTalk?'breach':'listen'
     // Older gateTalk saves completed a different dialogue. Offer the missing pursuit
     // at the gate itself, unless the return conversation already started the volley.
-    if(location===wall.outer.back&&wall.winch.open&&!phase&&!s.roomExploration.heardGatePursuit&&clearedBoss(location))return 'gate'
+    if(location===wall.outer.back&&wall.winch.open&&!wall.outer.open&&!phase&&!s.roomExploration.heardGatePursuit&&clearedBoss(location))return 'gate'
   }
   // Persist the exact spoken page. Navigation never performs a battle, pays loot or
   // reenlists an ally. Don't rewind across an action already committed to the save.
@@ -1092,12 +1092,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
-      if(g===wall.winch)return '扳动机关'
+      if(g===wall.winch||g===wall.royal)return '扳动机关'
+      if(location===wall.royal.doorway&&!wall.royal.open)return '查看工坊正门'
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
       if(g===wall.postern)return '拉开运酒暗门'
       if(g===wall.tree)return '砍倒老树 · 搭桥跨过地裂'
-      if(g===wall.outer||g===wall.royal||g===wall.clock)return '从内侧打开'+g.name
+      if(g===wall.outer||g===wall.clock)return '从内侧打开'+g.name
       if(g)return '解开'+g.name
     }
     if(g)return '抽开门闩 · '+g.name
@@ -1185,6 +1186,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         g.name+'，近路已通。'+(g===map.vintage.devices[0]?'守桥的副手离开了。':'')
       return {ok:true,cut:true,event:{text}}
     }
+    if(map.curtain&&location===wall.royal.doorway&&!wall.royal.open)
+      return {ok:true,event:{text:'铁门关着。附近应该有能打开它的机关。',en:'The iron gate is shut. There must be a mechanism nearby.'}}
     if(g&&(map.curtain||g===wall.gate)){
       if(g===wall.winch&&!s.roomExploration.rooms['0:637']?.visited[wall.breach.trigger.cell])
         return {ok:false,reason:'先去旧军邮站，听听裂墙边的声音。'}
@@ -1225,8 +1228,15 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     save()
     return {ok:true,loot,event:res.event}
   }
-  function offer(npc,expectedRank){
-    if(!ready||blocked||awakening||receipt||s.battle||s.gameOver||!covenants[npc]?.at(map,s)||
+  // Menus cannot interrupt an encounter, a reward or an in-progress chapter.
+  // The gate's mandatory dialogue remains a world action, never a party command.
+  function partyTalkAvailable(){
+    return !!(ready&&!blocked&&!awakening&&!receipt&&!s.battle&&!s.gameOver&&fujinoInParty(s)&&
+      !s.altarPromise&&!s.roomExploration?.fieldPostPhase&&!W.presentation(s)&&!X.pending(s,current()))
+  }
+  function offer(npc,expectedRank,party=false){
+    if(!ready||blocked||awakening||receipt||s.battle||s.gameOver||
+      !(party?npc==='fujino'&&partyTalkAvailable():covenants[npc]?.at(map,s))||
       W.presentation(s)||X.pending(s,current()))return {ok:false,reason:'away'}
     collectSeals(s,npc)
     const res=offerSeal(s,npc,expectedRank)
@@ -1386,7 +1396,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
-    get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
+    get canPartyTalk(){return partyTalkAvailable()},get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
     get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,setback,leave}
 }

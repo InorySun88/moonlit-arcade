@@ -406,7 +406,7 @@ for(const mode of [all,challenge]){
   assert.equal(wallTarget(map,state),breach.trigger)
   assert(!j.enter(breach.trigger,0).mutter)
   const returned=run(mode)
-  assert.equal(fujinoPost(returned.map,returned.state),returned.map.curtain.outer.back)
+  assert.equal(fujinoPost(returned.map,returned.state),null,'no static gate resident after the pursuit on Continue')
   assert.equal(fujinoPost(map,state.checkpoint),chapel)
   returned.enter(returned.begin(),0)
   assert.equal(returned.interact().talk,'breach')

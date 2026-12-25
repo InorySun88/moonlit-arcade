@@ -208,24 +208,24 @@ export const moves={
     end('use',63,425,{all:true,when:'charged',plus:170})
   ],
   clock:[
-    hit(13,78,{sand:1}),heavy(25,20,128,{time:57}),
+    hit(13,78,{sand:1}),heavy(25,20,128,{time:100}),
     hit(15,83,{sand:1,draw:1}),aid(10,80,{sand:1}),
     curse(20,28,{slow:45}),hit(17,98,{sand:2,when:'sand',plus:43}),
-    hit(16,49,{hits:2,time:19}),heavy(40,24,157,{all:true,sand:2}),
-    end('limit',68,440,{time:120})
+    hit(16,49,{hits:2,time:32}),heavy(40,24,157,{all:true,sand:2}),
+    end('limit',68,440,{time:210})
   ],
   elixir:[
     hit(12,76,{tint:'red'}),hit(15,87,{tint:'gold'}),hit(17,71,{all:true,tint:'blue'}),
     aid(10,78,{tint:'blue'}),aid(15,36,{tint:'gold',draw:1}),
     hit(16,56,{hits:2,tint:'red'}),curse(20,33,{tint:'blue'}),
-    heavy(42,24,185,{all:true,tint:'gold'}),end('use',64,466,{tint:'red',when:'mix',plus:221})
+    heavy(42,24,185,{all:true,tint:'gold'}),end('use',64,430,{tint:'red',when:'mix',plus:180})
   ],
   prism:[
     hit(12,82,{when:'different',plus:49}),hit(17,69,{all:true,when:'transfer',plus:55}),
     hit(15,88,{lift:2,when:'entry',plus:78}),aid(15,115,{seek:'switch'}),
     hit(14,34,{hits:3,when:'different',plus:16}),hit(19,119,{draw:1,when:'transfer',plus:63}),
-    hit(18,101,{when:'air',plus:64}),heavy(45,24,156,{all:true,spectrum:33}),
-    end('fixed',70,420,{spectrum:95})
+    hit(18,101,{when:'air',plus:64}),heavy(45,24,156,{all:true,spectrum:50}),
+    end('fixed',70,420,{spectrum:160})
   ]
 }
 

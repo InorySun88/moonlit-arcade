@@ -23,6 +23,23 @@ let spearSave
 if(process.argv.includes('--spear-fixture')||process.argv.includes('--browser')){
   const {loadTestRules}=await import('./load-test-rules.mjs'),read=p=>readFileSync(new URL(p,dist),'utf8')
   loadTestRules(read)
+  // A two-row legacy reflection list fits one row on a 667×300 phone. Exercise
+  // the real repaint helper in CI; the native-input check below also uses it via createPlay.
+  const {restoreImageTarget}=await import('./dist/play.js')
+  const outer={scrollTop:0,clientHeight:90,scrollHeight:130,getBoundingClientRect:()=>({top:0,bottom:90})}
+  const list={parentElement:outer,scrollTop:0,clientHeight:23,scrollHeight:49,
+    getBoundingClientRect:()=>({top:100-outer.scrollTop,bottom:123-outer.scrollTop})}
+  let selected=26
+  list.querySelector=()=>selected===null?null:{getBoundingClientRect:()=>{
+    const top=list.getBoundingClientRect().top+selected-list.scrollTop;return {top,bottom:top+23}}}
+  restoreImageTarget(list,0)
+  assert.deepEqual([list.scrollTop,outer.scrollTop],[26,33],'both target lanes must show reflection two when restored')
+  list.scrollTop=0;restoreImageTarget(list,26)
+  assert.deepEqual([list.scrollTop,outer.scrollTop],[26,33],'a repaint must leave the visible row in place')
+  selected=0;restoreImageTarget(list)
+  assert.equal(list.scrollTop,0,'retargeting upwards reveals the first reflection locally too')
+  selected=null;restoreImageTarget(list,15)
+  assert.equal(list.scrollTop,15,'manual list position survives when a real foe is selected')
   const {G,createJourney,saveSlot}=await import('./dist/rpg.js'),{buildMap}=await import('./dist/area.js')
   const saves=new Map(),trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),
     {getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)},511,'all-cards')
@@ -217,6 +234,27 @@ if(process.argv.includes('--browser')){
         }
         if(!report)assert.deepEqual(missed,[],size)
         seen.push('crowd '+(taps-missed.filter(m=>m.includes('→')).length)+'/'+taps)
+        if(size==='667x300'){
+          // #217-era saves can still contain multiple selectable enemy reflections.
+          // Equivalent HUD fixture: scroll the inner lane and tap its last target; status() rebuilds it.
+          await page.evaluate(()=>crowd(2,'images',0))
+          const ref=page.locator('.imageList button').last(),act=await ref.getAttribute('data-act')
+          const box=()=>page.locator('#turnEnd').boundingBox()
+          const before=await box(),viewport=await page.evaluate(()=>[scrollX,scrollY])
+          await page.locator('.imageList').evaluate(e=>{e.scrollTop=e.scrollHeight})
+          const xy=await ref.evaluate(e=>{const r=e.getBoundingClientRect(),v=e.parentElement.getBoundingClientRect()
+            return [r.left+r.width/2,(Math.max(v.top,r.top)+Math.min(v.bottom,r.bottom))/2]})
+          await page.touchscreen.tap(...xy)
+          const visible=await ref.evaluate(e=>{const r=e.getBoundingClientRect(),v=e.parentElement.getBoundingClientRect()
+            return e.classList.contains('marked')&&r.top>=v.top-1&&r.bottom<=v.bottom+1})
+          const dispatched=await page.evaluate(()=>window.received.at(-1))
+          assert(dispatched?.ok&&'target '+dispatched.index===act&&dispatched.type==='selectEnemy','tap must select the later reflection')
+          assert(visible,'the selected reflection disappeared when its list was rebuilt')
+          assert.deepEqual(await box(),before,'only the target lanes may scroll')
+          assert.deepEqual(await page.evaluate(()=>[scrollX,scrollY]),viewport)
+          assert(await page.locator('#turnEnd').evaluate(e=>{const r=e.getBoundingClientRect()
+            return [.1,.5,.9].every(x=>[.1,.5,.9].every(y=>document.elementFromPoint(r.left+r.width*x,r.top+r.height*y)?.closest('button')===e))}))
+        }
       }
       if((touch&&['667x375','667x360','667x351','667x350','667x300','568x320','844x390'].includes(size))||(!touch&&size==='1280x720')){
         await mount(spearSave)

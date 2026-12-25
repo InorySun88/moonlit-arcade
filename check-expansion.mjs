@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {face,illustration} from './dist/satchel.js'
+import {clauses} from './dist/card-view.js'
 import {cues} from './dist/duel.js'
 import {relicArt} from './dist/relic-art.js'
 import {sigils} from './dist/sigils.js'
@@ -18,6 +19,15 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
   }
   const schools=Object.keys(disciplines)
   assert.equal(new Set(schools.map(k=>sigils[k])).size,24)
+  // The hand and its panel lead with a card's own effect; the shared rules keep every word.
+  const printed=Object.values(cards).filter(c=>/^① /.test(c.desc||''))
+  assert(printed.length>=52)
+  for(const c of printed){
+    const [own,shared]=clauses(c)
+    assert(own.length>1&&!/[①②③]/.test(own),c.name+' own effect')
+    assert.equal(shared+'\n③ '+own,c.desc,c.name+' shared rules')
+  }
+  assert.deepEqual(clauses({desc:'单体83%。抽1张。'}),['单体83%。抽1张。',''])
   for(const k of schools){
     if(['oboro','lotus','mirror','twilight','sleight','swarm'].includes(k)){
       assert(!emblems[k])

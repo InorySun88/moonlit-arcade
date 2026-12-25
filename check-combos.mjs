@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import {loadTestRules} from './load-test-rules.mjs'
 import {checkGreatsword} from './check-greatsword.mjs'
 import {checkPhases} from './check-phases.mjs'
+import {checkChargeCounter} from './check-charge-counter.mjs'
 import {checkLotus} from './check-lotus.mjs'
 import {checkBook} from './check-katana-book.mjs'
 import {checkSun,checkShadowSwitch} from './check-sun.mjs'
@@ -566,7 +567,8 @@ const {checkSwarm}=await import('./check-swarm.mjs')
 checkSwarm({G,battle,disciplines,verifyPiles,forecast,index})
 const {checkExpansion}=await import('./check-expansion.mjs')
 checkExpansion({G,world,battle,base,zones,verifyPiles,play,index,disciplines,cardRule})
-checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter))
+checkPhases(G,battle,play,cards,all.filter(k=>cards[k].move.counter),pendingCharge)
+checkChargeCounter(G,createJourney,world,map,slot,pendingCharge)
 // Leave room for the planned swap or finisher when a move can push heat to its cap.
 // Keep the original route policy for other weapons. Only dagger counters and the queued sleeve
 // are active decisions, not end-of-round filler to cast merely because they have a vent cost.

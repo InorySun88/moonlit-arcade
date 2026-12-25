@@ -8,7 +8,17 @@ H.newGame=(seed,mode)=>{
   else a.migrate(s)
   return s
 }
-H.migrate=old=>{const s=prior.migrate(old);G.arsenal.migrate(s);G.court.migrate(s);return s}
+H.migrate=old=>{
+  const s=prior.migrate(old);G.arsenal.migrate(s);G.court.migrate(s)
+  const b=s.battle
+  // In old saves made after a manual opening, the preceding stance could be
+  // left in the willing-to-yield slot even though the player already had control.
+  if(b?.isshin&&!b.shieldCarry&&b.shieldTurn===b.turn&&!b.resolving){
+    const armed=b.events?.findLast(e=>e.type==='stance-start')
+    if(armed?armed.turn<b.turn:b.cardsPlayed===0)holdStance(b)
+  }
+  return s
+}
 H.loadCheckpoint=s=>{
   const decks=s.loadouts,recipes=s.weaponDecks
   const result=prior.loadCheckpoint(s)
@@ -44,10 +54,10 @@ H.cardReason=(s,i)=>{
 }
 H.cardCost=(s,id)=>s.battle?.summon?prior.cardCost(s,id):0
 H.playCard=(s,i,choice)=>{
-  const b=s.battle,turn=b?.turn
+  const b=s.battle,turn=b?.turn,previous=b?.isshin
   const result=prior.playCard(s,i,choice)
   if(!result.ok||!b||s.battle!==b||b.turn!==turn||b.summon)return result
-  if(b.isshin){
+  if(b.isshin&&b.isshin!==previous){
     const next=G.endTurn(s)
     return {...result,...next,forcedTurn:true}
   }
@@ -138,7 +148,22 @@ function endStance(s){
   if(!stance.reacted&&stance.card.move.metric==='dodge')b.wingGuard=stance
   else b.events.push({type:'stance-ended',turn:b.turn,reason:stance.reacted?'counter':'enemy-action'})
 }
+// No enemy action occurred at the manual shield handoff. Only 一闪 has a
+// player-turn expiry; a pending one-action guard does not freeze the new hand.
+function holdStance(b){
+  const st=b.isshin
+  if(!st)return
+  b.isshin=null
+  if(!st.book&&!st.reacted){
+    if(st.card.move.metric==='dodge')b.wingGuard=st
+    else b.awaitingCounter=st
+  }
+}
 function enemyAction(s,fn){
+  const b=s.battle
+  if(!b.summon&&!b.isshin&&b.awaitingCounter){
+    b.isshin=b.awaitingCounter;delete b.awaitingCounter
+  }
   try{return fn()}finally{endStance(s)}
 }
 const physical=element=>!element||element==='physical'
@@ -198,6 +223,6 @@ function enemyAttack(s,source,hit,element){
   G.log(s,st.hits?d.name+' · 闪避反击'+st.hits+'击，抢回合':d.name+'反击增伤+'+st.bonus+'% · '+(st.boost?'保留热量'+b.heat+'%抢回合，整段伤害+'+st.boost+'%':'格挡后抢回合'))
   return true
 }
-G.katana={origin,slamDamage,onDamage,endStance,enemyAction,enemyAttack,wholeGuard,physical}
+G.katana={origin,slamDamage,onDamage,endStance,holdStance,enemyAction,enemyAttack,wholeGuard,physical}
 return G
 })

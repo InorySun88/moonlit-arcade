@@ -22,15 +22,23 @@ const enemy=b=>b.enemies[b.enemyIndex]
 const floating=e=>e.hp>0&&e.airborne
 export const inCombo=b=>!!(b?.comboHits||b?.enemies.some(floating))
 export const available=b=>b.heat-b.heatUsed
+// 玩家回合内跨过 90% 开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
+export const chargeHeld=G.chargeHeld=b=>!!(b.shieldCarry&&b.shieldTurn===b.turn&&b.enemies.some(e=>e.hp>0&&e.violet))
 export function pendingCharge(s,heat=s.battle.heat){
   const b=s.battle
+  if(chargeHeld(b))return 0
   // Use the same whole-guard priority and enemy order as shield settlement,
   // but advance local cursors only; the preview cannot spend buffs or RNG.
-  const guards={summon:b.summon,isshin:b.isshin,wingGuard:b.wingGuard,
+  const guards={summon:b.summon,isshin:b.isshin||(!b.summon&&b.awaitingCounter),wingGuard:b.wingGuard,
     physicalBlocks:b.physicalBlocks,phantomEvades:b.phantomEvades,evades:b.evades}
   let bookEvades=b.summon?0:b.bookEvades||0,sum=0
   for(const e of b.enemies)if(e.hp>0&&e.violet){
     const whole=G.katana.wholeGuard(guards,e.stage.element)
+    // A successful whole-attack riposte returns control before any later boss acts.
+    if(whole==='isshin'||whole==='wingGuard'){
+      const stance=guards[whole]
+      if(!stance.reacted&&(stance.card.move.sword!=='bastion'||b.block>sum))break
+    }
     if(whole==='isshin'){
       guards.isshin=null
       if(!guards.summon)guards.wingGuard=null
@@ -406,9 +414,12 @@ function calculate(s,d,i,pick,blade){
   if(burst)p.finalPower=m.finalCut*rate
   if(targetMode==='all'&&m.when==='air'&&!bond?.trigger)p.airBonus=m.plus*rate
   const target=m.scatter?'随机':p.targetMode!=='all'?'单体':m.school==='lotus'&&b.enemies.length>1?'全体 · 当前目标':'全体'
-  const defense=weakness(foe),sure=!!(bond?.crit||x?.crit||boosted&&m.crit||art?.prey&&art.prey===foe.instanceId)
-  const preview=Math.round((power+(p.ignition||0))*defense)
-  let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(preview/4)+'%×'+(hits-1):'×'+hits:'')+(sure?' · 必暴击':'')
+  const defense=weakness(foe),sure=!!(bond?.crit||x?.crit||boosted&&m.crit)
+  // Only a single-target move inherits its selected prey's guarantee. A sweep resolves it per enemy.
+  const broad=p.targetMode==='all'||m.scatter
+  const preyCrit=art?.prey&&(broad?b.enemies.some(e=>e.hp>0&&e.instanceId===art.prey):foe.instanceId===art.prey)
+  const rawPreview=(power+(p.ignition||0))*defense,preview=Math.round(rawPreview)
+  let text=target+preview+'%'+(hits>1?channel&&!channel.full?' + '+Math.round(rawPreview/4)+'%×'+(hits-1):'×'+hits:'')+(sure?' · 必暴击':preyCrit?broad?' · 仅追踪目标必暴':' · 必暴击':'')
   if(m.ramp){
     p.ramp=m.ramp*rate
     text='单体'+hits+'击 · 连中 '+Array.from({length:hits},(_,i)=>Math.round((power+p.ramp*i)*defense)+'%').join(' → ')
@@ -743,6 +754,7 @@ function applyMove(s,d,ctx,p){
   }
   if(echo)return
   if(m.counter){
+    delete b.awaitingCounter // Declaring a new stance replaces the previous declaration.
     const sheathed=original(d)==='katana_isshin'&&G.katana.origin(s,b.chainCard)==='katana_sheathe'
     b.isshin={card:d,swordOverflow:ctx.swordOverflow,...(m.book==='isshin'?{book:true,firstAction:true}:{}),mult:p.returnPower/100,bonus:p.counterBonus,boost:m.boost,sheathed,blade:p.blade,syncIds:ctx.syncIds,forceCrit:p.forceCrit,hits:p.hits}
     b.playerATB=0
@@ -928,7 +940,7 @@ function hint(s,auto=false){
 function count(b){
   const foe=enemy(b)
   return [spirit.readout(b),arts.readout(b),b.bookEvades?'闪避 ×'+b.bookEvades:'',b.lotusAttack?'天华 · 攻击力 +'+b.lotusAttack+'%':'',G.forms.readout(b),b.coolingBuff?'散热 +'+b.coolingBuff+'%':'',b.physicalBlocks?'物理格挡 ×'+b.physicalBlocks:'',b.evades?'闪避 ×'+b.evades:'',b.phantomEvades?'完全闪避 ×'+b.phantomEvades:'',b.focus?'蓄力 +'+b.focus+'%':'',b.riposte?'反击 +'+b.riposte+'%':'',
-    b.wingGuard?'薄翼待反击':'',b.entry?'换武首攻':'',sunlit(b)?'日炎':'',moonlit(b)?'月华':'',b.shadowDouble?'映轮：下张同系充能翻倍':'',b.obsidian||sunAttack(b)?'攻击力 +'+((b.obsidian||0)+sunAttack(b))+'%':'',b.gems?'晶石 '+b.gems:'',b.sand?'时砂 '+b.sand:'',
+    b.wingGuard?'薄翼待反击':'',b.awaitingCounter?b.awaitingCounter.card.name+'待迎击':'',b.entry?'换武首攻':'',sunlit(b)?'日炎':'',moonlit(b)?'月华':'',b.shadowDouble?'映轮：下张同系充能翻倍':'',b.obsidian||sunAttack(b)?'攻击力 +'+((b.obsidian||0)+sunAttack(b))+'%':'',b.gems?'晶石 '+b.gems:'',b.sand?'时砂 '+b.sand:'',
     b.tint?({gold:'金剂',red:'赤剂',blue:'蓝剂'})[b.tint]:'',b.flags?(b.flag==='blue'?'蓝旗 ':'金旗 ')+b.flags:'',
     b.star!=null?b.star?'星光 '+b.star:'星光就绪':'',b.hunt===foe.instanceId?'追踪':''].filter(Boolean).join(' · ')
 }

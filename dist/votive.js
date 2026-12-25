@@ -6,6 +6,17 @@ export function votiveAt(zone){
   return {x:t.x-2.1,y:t.h,z:t.z-1.45}
 }
 
+// Building a district can furnish its sanctuaries, but only beside the statue
+// and towards the corners. This close to either centre line [x,z] of the tile,
+// the floor stays free and a rollback point needs no scene to prove it.
+const aisles={1:[4,4],2:[1.1,1.4],3:[1.8,1.8],4:[4,4],5:[1.1,1.5],6:[4,4],7:[4,4],8:[2.6,2.6],9:[.9,.9],10:[.6,1],11:[0,2],12:[1.7,1.7]}
+export function openAisle(map,p){
+  const tile=map.at(p.x,p.z,p.y),wide=aisles[map.area.id]
+  if(!tile||!wide)return false
+  const x=p.x-tile.x,z=p.z-tile.z
+  return (Math.abs(x)<wide[0]||Math.abs(z)<wide[1])&&(x<-3.4||x>-.9||z<-2.7||z>-.2)
+}
+
 // The Keeper carries the last light in a broken moon. Model in frontal
 // coordinates, then turn the entire casting east at each shrine.
 function statue(m,far=false){

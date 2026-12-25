@@ -1,3 +1,4 @@
+import {wantsEnglish} from './language.js'
 // Coarse pointers and narrow windows also occur on tablets and desktop computers.
 // Require a handset signal, not window dimensions, before installing any input guards.
 export const phoneRotation=document.getElementById('phoneRotation')
@@ -10,8 +11,7 @@ if(phone){
   const button=document.getElementById('rotatePhone'),status=document.getElementById('rotationStatus')
   const pressed=new Map(),keys=new Set(),interrupted=new Set()
   let freshTap=true
-  const english=()=>document.body.classList.contains('ready')?document.documentElement.lang==='en':
-    new URLSearchParams(location.search).get('lang')==='en'
+  const english=()=>document.body.classList.contains('ready')?document.documentElement.lang==='en':wantsEnglish()
   function upright(){
     // An on-screen keyboard can make the viewport wider than tall while the
     // handset itself is still upright. Never rely on screen.width alone: some

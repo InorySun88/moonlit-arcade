@@ -193,11 +193,22 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
   const fieldView=modelView(field,driver),clock=strideClock()
   driver.rig.add(slot)
   let visit=0,tried=-1
-  let current=fieldView,near,request,wantNear=false,first=false,revision=0
+  let current=fieldView,near,request,wantNear=false,first=false,revision=0,idle=0
   slot.add(current.obj)
   function select(v){
     if(current===v)return
     slot.remove(current.obj);current=v;slot.add(v.obj);current.first(first);revision++
+    idle=0
+  }
+  // The close-up sheets take 33 MB on the GPU. Free them once she has been out of close-up for
+  // three seconds. Their decoded images stay, so the next portrait only uploads them again.
+  function restNear(dt){
+    if(!near||current===near||idle>=3)return
+    idle+=dt
+    if(idle<3)return
+    const sheets=new Set()
+    near.obj.traverse(o=>{if(o.isMesh)for(const map of Object.values(o.material))if(map?.isTexture)sheets.add(map)})
+    for(const map of sheets)map.dispose()
   }
   function fetchNear(){
     if(near||request||tried===visit)return
@@ -225,13 +236,14 @@ export function playableYinling(field,loadNear=()=>readYinling('near')){
     firstPerson(on){if(first!==!!on){first=!!on;current.first(first)}},
     pose(t,dt,speed,turn=0,look=0,tilt=0,ground=null,wish=speed){
       const step=driver.pose(t,dt,speed,turn,look,tilt,ground,wish)
+      restNear(dt)
       if(!driver.rig.visible)return step // e.g. Akari is borrowing the motion driver
       const {stairs}=driver.stride,{phase,move,run}=clock.advance(dt,speed,wish,driver.stride)
       const glimpse=wantNear&&!wish?smooth(t%14,8,8.4)*(1-smooth(t%14,11.6,12)):0
       current.gait(t,phase,move,run,tilt,look,turn,stairs,glimpse)
       return step
     },
-    combat(t,pose){detail(false);driver.combat(t,pose);if(driver.rig.visible)current.combat(t,pose)},
+    combat(t,pose){detail(false);restNear(3);driver.combat(t,pose);if(driver.rig.visible)current.combat(t,pose)},
     pray(t){driver.pray(t);current.fromSolver()},
     climb(t,g){driver.climb(t,g);current.fromSolver()},
     leap(a,b){driver.leap(a,b);current.fromSolver()}

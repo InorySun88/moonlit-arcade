@@ -740,6 +740,16 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   let pointLights=0
   const countLight=o=>{if(o.isPointLight&&o!==spare)pointLights++}
   scene.add(spare)
+  // An enemy takes its materials with it, and three.js then deletes their programs. Hold one use of
+  // each enemy program, so the next fight or the same guard in the arena does not link them again.
+  const keptPrograms=new WeakSet()
+  let newestProgram
+  function keepEnemyPrograms(){
+    const programs=renderer.info?.programs
+    if(!programs||programs.at(-1)===newestProgram)return
+    newestProgram=programs.at(-1)
+    for(const p of programs)if(!keptPrograms.has(p)&&p.cacheKey.includes('-wraith')){keptPrograms.add(p);p.usedTimes++}
+  }
   let quality=1
   function resize(q=quality){
     quality=q
@@ -813,6 +823,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
     renderer.shadowMap.needsUpdate=quality>0
     renderer.setRenderTarget(color)
     renderer.render(scene,camera)
+    keepEnemyPrograms()
     renderer.setRenderTarget(null)
     renderer.render(quad,eye)
   }

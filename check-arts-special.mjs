@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-export default function({battle,cast,give,quote,arts}){
+export default function({G,battle,cast,give,quote,arts}){
   // 时轮: the third move runs twice and gives its heat back.
   const s=battle('special',{foes:1}),b=s.battle
   cast(s,'weapon_special',{heat:0});cast(s,'arts_clock_3');const heat=b.heat
@@ -36,6 +36,28 @@ export default function({battle,cast,give,quote,arts}){
       assert.deepEqual([r.p.heat,z.heat,z.heatUsed],[69,69,used]);assert(!r.p.overheat)
       assert(cast(f,'weapon_special').main.length,'the turn goes on')
     }else assert(z.heatUsed>used)
+  }
+  // A real opening puts the held channel just below a quarter-point rounding boundary.
+  // An identical replay must show the same percentage, rounded only after the per-hit split.
+  {
+    const live=G.newGame(1,'all-cards')
+    assert(G.dispatch(live,{type:'armWeapon',family:'special'}).ok)
+    assert(G.dispatch(live,{type:'katanaPreset',family:'special',key:'clock'}).ok)
+    assert(G.startBattle(live,{zone:0,node:43,type:'主Boss'}).ok)
+    for(const id of ['arts_clock_3','arts_clock_6','arts_clock_3','tech_special','arts_clock_8','arts_clock_9']){
+      const b=live.battle,i=b.hand.findIndex(uid=>G.definition(live,uid).origin===id)
+      assert(i>=0&&!G.cardReason(live,i),id+' must be legally dealt')
+      const p=quote(live,b.hand[i]),at=b.events.length,atk=G.actorAtk(live)
+      assert(G.playCard(live,i).ok)
+      if(id!=='arts_clock_9')continue
+      assert(p.art.over&&p.channel&&!p.channel.full&&p.hits===2)
+      const faces=p.note.split('＋').map(part=>Array.from(part.matchAll(/(\d+)%/g),m=>Number(m[1])))
+      const impacts=b.events.slice(at).filter(e=>e.type==='damage')
+      for(const [k,follow] of [false,true].entries()){
+        const actual=impacts.filter(e=>!!e.follow===follow).map(e=>Math.round(100*e.raw/atk))
+        assert.deepEqual(faces[k],actual,'round each actual channel hit once, including its replay')
+      }
+    }
   }
   // 拟形 counts eight at most: number, bonus, status line, repeats and a reloaded fight.
   let deep=battle('special',{style:'prism'}),g=deep.battle

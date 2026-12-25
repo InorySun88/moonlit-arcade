@@ -116,6 +116,29 @@ await verify('failed near download retries once on the next visit, never on ever
   await turn();assert.equal(options.modelLOD,'field');options.detail(true)
   assert.equal(n,2);assert.equal(options.modelLOD,'near')
 })
+await verify('close-up sheets leave the GPU after three seconds away or in battle, and only then',async()=>{
+  const options=playableYinling(await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e'),()=>
+    verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793'))
+  options.detail(true)
+  // The loader keeps the field model on failure; don't poll until the CI job expires.
+  const deadline=performance.now()+10_000
+  while(options.modelLOD!=='near'){
+    assert(performance.now()<deadline,'Yinling near LOD did not activate within 10 s; still '+options.modelLOD)
+    await new Promise(r=>setTimeout(r,10))
+  }
+  const freed=new Map(),count=new Set()
+  const watch=(model,name)=>model.traverse(o=>{for(const mat of [].concat(o.material||[]))for(const map of Object.values(mat))
+    if(map?.isTexture&&!count.has(map)){count.add(map);freed.set(name,0);map.addEventListener('dispose',()=>freed.set(name,freed.get(name)+1))}})
+  const slot=options.root.getObjectByName('Yinling playable model')
+  watch(slot.children[0],'near');const sheets=count.size;assert(sheets>=8)
+  const walk=seconds=>{for(let i=0;i<seconds*60;i++)options.pose(i/60,1/60,0)}
+  walk(5);assert.equal(freed.get('near'),0)
+  options.detail(false);watch(slot.children[0],'field')
+  walk(2);options.detail(true,false);options.detail(false,false);walk(2);assert.equal(freed.get('near'),0,'a wall edge must not drop them')
+  walk(2);assert.equal(freed.get('near'),sheets);walk(5);assert.equal(freed.get('near'),sheets,'one release per close-up')
+  options.detail(true);assert.equal(options.modelLOD,'near');options.combat(1,{family:'katana'})
+  assert.equal(freed.get('near'),2*sheets);assert.equal(freed.get('field'),0)
+})
 await verify('real mirror-party clones only show the full body in both views',()=>{
   for(const pov of [true,false]){
     hero.firstPerson(pov);const id='runtime-ghost';ghosts.set([id]);ghosts.draw(8,0,{},0,false,pov,{})

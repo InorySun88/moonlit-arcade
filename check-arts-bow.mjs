@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-export default function({battle,cast,cards}){
+export default function({G,battle,cast,cards,quote,initialState}){
   const s=battle('bow'),b=s.battle
   cast(s,'arts_falcon_2',{heat:0});cast(s,'arts_falcon_2',{heat:0});cast(s,'arts_falcon_2',{heat:0})
   assert.deepEqual(b.arrows.map(a=>a.power),[84,84,84])
@@ -35,6 +35,49 @@ export default function({battle,cast,cards}){
     all.crit=0;x.hunt=x.enemies[0].instanceId;x.enemyIndex=pick
     r=cast(all,'arts_falcon_8',{heat:45})
     assert.deepEqual(r.main.map(h=>[h.target===x.hunt,h.critical]).sort(),[[false,false],[true,true]])
+  }
+  for(const pick of [0,1]){
+    const pin=battle('bow',{style:'falcon'}),x=pin.battle
+    pin.crit=0;x.hunt=x.enemies[0].instanceId;G.selectEnemy(pin,pick)
+    const single=cast(pin,'arts_falcon_2',{heat:0})
+    assert.match(single.p.note,pick?/^单体\d+%$/:/^单体\d+% · 必暴击$/)
+    assert.deepEqual(single.main.map(h=>h.critical),[!pick])
+  }
+  for(const livePrey of [false,true]){
+    const solo=battle('bow',{style:'falcon',foes:1}),x=solo.battle
+    solo.crit=0;x.hunt=livePrey?x.enemies[0].instanceId:null
+    const sweep=cast(solo,'arts_falcon_8',{heat:45})
+    assert.match(sweep.p.note,livePrey?/^全体\d+% · 仅追踪目标必暴$/:/^全体\d+%$/)
+    assert.deepEqual(sweep.main.map(h=>h.critical),[livePrey])
+  }
+  // Natural legal Lv.1 deal: the first 飞霜 has 鹰眼; repeating it loses that whole-card guarantee.
+  // The targeted foe still gets its own critical; changing the cursor must not change its scope.
+  const run=structuredClone(initialState)
+  assert(G.dispatch(run,{type:'armWeapon',family:'bow'}).ok)
+  run.checkpoint=null;run.rng=1811730
+  const pure=G.arsenal.presets.falcon.filter(id=>cards[id].move)
+  assert.equal(pure.length,20);assert.equal(G.arsenal.legal(run,pure,'bow'),'');run.loadouts.bow=pure
+  assert(G.startBattle(run,{zone:1,node:7,type:'战斗',depth:1,roaming:true,waves:[],monsters:[{id:'mob_1_1',level:1},{id:'mob_1_9',level:1}]}).ok)
+  const pack=run.battle
+  assert.deepEqual([run.atk,run.maxhp,...pack.enemies.map(e=>e.hp)],[19,220,1005,1090])
+  for(const [step,name] of ['寒翼','霜羽','寒翼','寒翼','飞霜','飞霜'].entries()){
+    const ix=pack.hand.findIndex((id,i)=>G.definition(run,id).name===name&&!G.cardReason(run,i));assert(ix>=0,name)
+    const uid=pack.hand[ix],start=pack.events.length
+    if(step>=4){
+      for(const target of [1,0]){
+        G.selectEnemy(run,target);const rng=run.rng,p=quote(run,uid)
+        const eagle=step===4&&target===0 // 鹰眼 needs the selected prey.
+        assert.equal(run.rng,rng);assert.equal(!!p.bond?.crit,eagle)
+        assert.match(p.note,eagle?/^全体\d+% · 必暴击$/:/^全体\d+% · 仅追踪目标必暴$/)
+      }
+    }
+    assert(G.playCard(run,ix).ok)
+    if(step>=4){
+      const hit=pack.events.slice(start).filter(e=>e.type==='damage'&&!e.follow)
+      assert.deepEqual(hit.map(e=>e.critical),[true,step===4])
+      assert(hit.every(e=>Math.abs(e.raw-(step===4?38.76:34.2))<1e-6))
+      assert.equal(run.rng,step===4?416263417:3916389846)
+    }
   }
   // The volley is judged arrow by arrow when it turns: from the tracked enemy, and onto it.
   for(const tracked of [0,1]){

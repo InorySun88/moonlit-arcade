@@ -11,6 +11,7 @@ import {avenueSurvey} from './dist/avenue-map.js'
 import {birth,wallOffset,wallDirections,wallAim} from './dist/outer-wall-plan.js'
 import {procession,towerSite} from './dist/avenue-plan.js'
 import {lighting} from './dist/light.js'
+import {openAisle} from './dist/votive.js'
 import {liftCar} from './dist/lift.js'
 import {solidKit} from './dist/geometry.js'
 import {castellans} from './dist/rules/castellans.js'
@@ -200,7 +201,17 @@ function checkViews(map,scene,castle){
   assert(tips[0]-tips[1]>9*Math.PI/180,'Both towers read as the same height at the gate')
 }
 function explore(map,kit){
-  const scene=new T.Scene(),lights=lighting(scene,{})
+  const scene=new T.Scene(),lights=lighting(scene,{}),spots=[]
+  // Continue trusts these rollback points without building their district.
+  if(map.area.id)for(const t of map.tiles.values()){
+    if(map.avenuePlan?t!==t.zone.shrine:!['入口','休息'].includes(t.zone.type)||t!==t.zone.center)continue
+    const free=spots.length
+    for(let i=-38;i<=38;i++)for(let k=-38;k<=38;k++){
+      const p={x:t.x+i/10,y:t.h,z:t.z+k/10}
+      if(openAisle(map,p)&&map.at(p.x,p.z,p.y)===t&&map.clear(p.x,p.z,.33,0,p.y))spots.push([p,t])
+    }
+    assert(spots.length-free>1000,map.area.name+' '+t.id+' aisles')
+  }
   const castle=buildCastle(scene,map,kit,lights),lift=map.lift.stops.length&&liftCar(scene,map,kit)
   if(map.keep){
     // The two moving counterweights use the same casts, not the same transforms.
@@ -217,6 +228,8 @@ function explore(map,kit){
       assert.notEqual(a[13],b[13])
     }
   }
+  if(map.area.id)assert(spots.length,map.area.name+' sanctuaries')
+  for(const [p,t] of spots)assert(map.clear(p.x,p.z,.33,0,p.y),map.area.name+' furniture in the aisle of '+t.id+' at '+[p.x-t.x,p.z-t.z])
   if(map.survey){
     checkViews(map,scene,castle)
     const paths=wallDirections(map,map.ports[0].cell)

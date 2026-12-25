@@ -12,6 +12,8 @@ import {createYinling,portraitMaps} from './dist/yinling.js'
 import './check-quality-targets.mjs'
 import './check-battle-touch.mjs'
 import './check-title-preload.mjs'
+import './check-title-settings-frames.mjs'
+import './check-language.mjs'
 import {lighting} from './dist/light.js'
 import {solidKit} from './dist/geometry.js'
 import data from './dist/area.json' with {type:'json'}

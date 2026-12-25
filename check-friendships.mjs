@@ -2,6 +2,7 @@
 // node check-friendships.mjs
 import assert from 'node:assert/strict'
 import './check-card-thumbs.mjs'
+import './check-satchel-gear.mjs'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'

@@ -44,11 +44,16 @@ function readAltar(j){
   const dialog={dataset:{},open:false,querySelector:element,showModal(){this.open=true},close(){this.open=false},toggleAttribute(){}}
   const steps=[],first=altarPageIndex(j.state.altarPromise.page)
   const show=awakening(dialog,{trip:j,txt:zh,release(){},lookAtAltar(){},guideToAltar(){}})
-  show.altar()
+  show.altar(first?'魂晶 +2':'')
   while(dialog.open){
     const i=altarPageIndex(j.state.altarPromise.page),page=altarPages[i]
     assert.equal(dialog.dataset.speaker,page.voice)
     assert.equal(element('.storyText p').textContent,page.line[0])
+    const system={prayer:'提示',join:'队伍'}[page.voice]
+    assert.equal(element('.who strong').textContent,system?'':page.voice==='yinling'?'银绫':'藤乃')
+    assert.equal(element('.storyKind').textContent,system||'')
+    assert.equal(element('.storyNotice').textContent,first&&i===first?'魂晶 +2':'')
+    assert.equal(element('.who').hidden,!!system)
     assert.equal(element('.storyCount').textContent,String(i+1).padStart(2,'0')+'  /  23')
     assert.equal(element('.fujino').src,'./art/awakening/'+(page.voice==='join'?'welcome':'guide')+'.webp')
     assert.equal(element('.yinling').src,'./art/awakening/yinling.webp')
@@ -82,9 +87,14 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
   const lines=[],atGate=j.state.roomExploration.gateTalk,heard=j.state.roomExploration.heardGatePursuit,met=!!j.state.worldState.flags.met_juzo_with_fujino
   while(dialog.open){
     const line=element('.storyText p').textContent,voice=element('.who strong').textContent
+    // Check the complete speaker rail. Never put an author cue in the line,
+    // the status receipt, or the accessible story UI, even on a resumed page.
+    assert.equal(element('.who span').textContent,'')
+    assert.equal(element('.storyNotice').textContent,dialog.dataset.speaker==='help'?t('Assist token received: Fujino.','获得助战令：藤乃。'):'')
     if(dialog.dataset.speaker==='cut'){
       assert.equal(kind,'recovery');assert.equal(line,'');assert(finishExit)
-      assert.equal(element('.who span').textContent,'重藏穿过墙洞离开。')
+      assert.equal(voice,'');assert(element('.who').hidden);assert.equal(element('.storyKind').textContent,'')
+      assert.equal(dialog.dataset.postCue,'depart');assert(fields.has('data-post-away'))
       onDeparture() // Save is committed before the rig finishes running.
       assert(element('.advance').disabled,'Fujino may not speak until Juzo has left')
       element('.advance').onclick();assert.equal(dialog.dataset.speaker,'cut')
@@ -92,7 +102,11 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
       assert.equal(dialog.dataset.speaker,'fujino');assert.equal(element('.storyText p').textContent,'我们也进去调查吧。')
       continue
     }
-    assert(line&&voice&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
+    const help=dialog.dataset.speaker==='help'
+    assert.equal(element('.who').hidden,help)
+    if(help)assert.equal(voice,'')
+    assert.equal(element('.storyKind').textContent,help?t('Assist guide','助战说明'):'')
+    assert(line&&(help||voice)&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
     if(kind==='gate'&&line==='哦哦哦！真不愧是小凝！'){
       assert.equal(voice,'藤乃');assert.equal(dialog.dataset.speaker,'fujino')
       assert.equal(element('.fujino').src,'./art/awakening/guide.webp');assert(!element('.gateGuest').src)
@@ -175,7 +189,7 @@ function clearAmbush(j,snapshot=()=>{}){
   assert(!G.partyAssists.active(s));assert(!G.partyAssists.roster(s).length)
   assert.equal(j.barracksTalk,'token')
   const aid=readPost(j,'token');assert.equal(manuscriptHash(aid.slice(0,2)),tokenHash)
-  assert.equal(aid[2].voice,'助战说明');assert(s.worldState.flags.fujino_assist_token)
+  assert.equal(aid[2].voice,'');assert(s.worldState.flags.fujino_assist_token)
   assert(!j.barracksTalk);assert(!j.finishBarracks('token'));assert.equal(s.metrics.kills,initial+9)
   assert.deepEqual(G.partyAssists.roster(s).map(p=>p.id),['fujino']);snapshot('assistReady')
 }
@@ -388,7 +402,7 @@ function checkFieldPostSightlines(map){
     }
   }
 }
-// The opening reuses the nameplate's second span for stage notices later.
+// The opening and Field Post share a speaker rail, never a second text label.
 // Test the complete label during actual page changes, not just its bold name.
 function checkOpeningNames(j){
   const node=()=>{

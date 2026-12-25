@@ -1290,6 +1290,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     // the synchronous storage write succeeds. Storage-less rule simulations stay usable.
     const deckKey=a.type==='weaponDeck'&&(storage||a.persist)&&(a.family||G.arsenal.equipped(s))
     const oldList=deckKey&&s.loadouts[deckKey],oldDeck=s.deck
+    const editingAssist=a.type==='assistConfig'&&(storage||a.persist),oldChoice=s.assistChoice,oldBuilds=s.assistBuilds
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     // Rules restore the character. Keep the 3D position and door state in
@@ -1321,7 +1322,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       settleBattle(prev,b)
     }else if(!b&&(s.cardRewards?.length||a.type==='salvage'))settle()
     if(b&&a.type==='potion'&&s.hp>prev.hp)events.push({type:'heal',target:'player',amount:s.hp-prev.hp,source:'player'})
-    if(!save()&&deckKey){
+    if(!save()&&(deckKey||editingAssist)){
+      if(editingAssist){
+        if(oldChoice===undefined)delete s.assistChoice;else s.assistChoice=oldChoice
+        if(oldBuilds===undefined)delete s.assistBuilds;else s.assistBuilds=oldBuilds
+        return {ok:false,reason:storageError||'助战配置未写入存档，请重试。'}
+      }
       s.loadouts[deckKey]=oldList
       s.deck=oldDeck
       return {ok:false,reason:storageError||'牌组未写入存档，请重试。'}

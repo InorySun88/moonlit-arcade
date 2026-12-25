@@ -86,8 +86,9 @@ export function cues(events,action,lord,actors,guest){
   if(action.type==='potion')c=add('strike','回复药','player','potion','player')
   for(const e of events){
     if(e.type==='card-start'){
-      const ally=e.source==='fujino'
-      c=add(ally?'assist':'strike',e.name,ally?'fujino':'player',e.id,e.targets?.[0])
+      const ally=e.source==='fujino'||e.assist==='fujino'
+      c=add(ally?'assist':'strike',e.name,e.assist?e.source:ally?'fujino':'player',e.id,e.targets?.[0])
+      if(e.assist){c.assistant=e.assist;c.ally=ally}
       const effect=e.effectId||e.id
       if(effect==='katana_basic')c.form=e.form||1
       const d=catalog.cards[effect]||G.forms.skills[effect]
@@ -639,7 +640,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     fx.clear();placeEnemies()
     const b=s().battle
     const lead=b?.enemies[b.enemyIndex]
-    if(b&&s().openingLesson)guide?.prepare()
+    if(b&&(s().openingLesson||G.partyAssists.roster(s()).some(p=>p.id==='fujino')))guide?.prepare()
     fieldBoss=!trip.style&&!!catalog.monsters[lead?.monsterId]?.fieldBoss
     queue=outcome?[]:[{kind:'intro',name:b.name,span:1.097,source:lord||fieldBoss?lead.instanceId:null,
       phase:lord||fieldBoss?G.bossArtPhase(s(),lead):null,tint:actors.get(lead?.instanceId)?.energy}]
@@ -685,7 +686,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     clock+=delta;age+=delta
     const k=clip.kind,span=clip.span,q=clamp(age/span)
     if(k==='cooling')ui.cooling?.(lerp(clip.thermal.from,clip.thermal.to,q))
-    const portrait=k==='portrait',isMe=clip.source==='player',attack=k==='strike',enemy=k==='enemy'
+    const portrait=k==='portrait',isMe=clip.source==='player'||!!clip.assistant,attack=k==='strike',enemy=k==='enemy'
     const contract=contractId(clip.id)
     const morph=aspect(),summon=morph||summonedBy(clip.id)||contractId(s().battle?.summon?.id)
     const magic=clip.magic,evade=attack&&clip.id?.includes('retreat')

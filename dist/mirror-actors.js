@@ -15,6 +15,8 @@ function project(source,light,dark){
     const out=node.clone(false)
     parts.set(node,out)
     out.layers.set(0)
+    // A copy does not track the joints of a shipped body, so it cannot be culled by them.
+    if(Object.hasOwn(node,'updateMatrixWorld'))out.frustumCulled=false
     if(out.isMesh){
       out.castShadow=out.receiveShadow=false
       const c=node.material.color

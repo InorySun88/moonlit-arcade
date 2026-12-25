@@ -38,11 +38,13 @@ const document={hidden:false,querySelectorAll(sel){assert.equal(sel,'dialog');re
 const gate=el('phoneRotation'),prefs=el('preferences'),musicBox=el('musicBox'),story=el('awakening')
 const settingsValues=new Map(),storage={getItem:k=>settingsValues.get(k)??null,setItem:(k,v)=>settingsValues.set(k,v)}
 const restoreReflection=baseline?'':section('  const reflectionKey=','  const distance=')
+const restoreMotion=baseline?'':section('  const motionKey=','  let entrance=')
 const api=runInNewContext(`(()=>{
   const prefs=$('preferences'),phoneRotation=$('phoneRotation'),story=$('awakening'),titleSave=$('titleSave'),
     musicBox=$('musicBox'),chart=$('chart'),liftMenu=$('liftMenu'),distance=$('cameraDistance'),
-    quality=$('quality'),reflection=$('reflection'),key={shadow:{}}
+    quality=$('quality'),reflection=$('reflection'),motion=$('motion'),reduced=false,key={shadow:{}}
   ${restoreReflection}
+  ${restoreMotion}
   let view='title',ride=null,altarTurn=null,freeFov=52
   ${line('const atPost=')}
   ${line('let last=performance.now()')}
@@ -100,6 +102,18 @@ if(!baseline){
     const restored={checked:!checked};runInNewContext(restoreReflection,{reflection:restored,storage})
     assert.equal(restored.checked,checked,'remember the explicit choice after reload')
     for(const value of ['0','2','1']){quality.value=value;quality.oninput();assert.equal(box.checked,checked);assert.equal(box.disabled,value==='0')}
+  }
+  // Until the player decides, camera sway follows the system. Afterwards their choice wins on either system setting.
+  const sway=el('motion'),key='eclipse.moonlit.camera.sway'
+  const reopen=(reduced,storage)=>{const motion={};runInNewContext(restoreMotion,{motion,reduced,storage});return motion.checked}
+  settingsValues.delete(key)
+  for(const reduced of [true,false])assert.deepEqual([reopen(reduced,storage),reopen(reduced)],[!reduced,!reduced],'system default')
+  assert.equal(reopen(true,{getItem(){throw Error('blocked')}}),false,'blocked storage falls back to the system')
+  for(const reduced of [true,false])assert.equal(reopen(reduced,{getItem:()=> 'unknown'}),!reduced,'unknown stored value uses the system default')
+  for(const checked of [false,true]){
+    sway.checked=checked;sway.oninput()
+    assert.equal(settingsValues.get(key),checked?'on':'off')
+    for(const reduced of [true,false])assert.equal(reopen(reduced,storage),checked,'remember camera sway after reload')
   }
 }
 loneSettings()

@@ -177,7 +177,7 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
    let mult=finalCut?e.finalPower/100:e.mult??1;
    if(e.ramp)mult+=streak*e.ramp/100;
    if(m?.burial&&unit.hp*10<=unit.maxhp*3)mult*=2;
-   const forceCrit=ctx.forceCrit||broken||m?.scatter&&previous&&previous!==unit;
+   const forceCrit=ctx.forceCrit||broken||!!ctx.prey&&ctx.prey===unit.instanceId||m?.scatter&&previous&&previous!==unit;
    const violet=m?.breaker&&unit.violet,before=b.comboHits;
    if(e.airBonus&&!!unit.airborne!==(e.airBase??selectedAir))mult+=(unit.airborne?1:-1)*e.airBonus/100;
    const share=e.channel?.powers?e.channel.powers[hit-1]/ctx.card.move.power:e.channel&&!e.channel.full&&hit>1?.25:hit>1?(e.nextRoundRatio??1):1;
@@ -577,10 +577,10 @@ function cool(s,seconds=Infinity){
  b.heat=span>=from/rate?0:from-rate*span;
  record(s,'cooling',{from,to:b.heat,rate,span,used:b.heatUsed,cap:b.heatCap});
 }
-function nextATB(s){
+function nextATB(s,idle=false){
  const b=s.battle,body=b.arm&&!b.summon;
  const actors=b.enemies.flatMap((e,index)=>e.hp>0&&!e.reflectionOf?[{index,speed:enemySpeed(s,e),atb:e.atb,order:e.instanceOrder}]:[]);
- if(!b.isshin||b.isshin.book&&!b.isshin.firstAction)actors.push({player:true,atb:b.playerATB,speed:body?0:b.playerSpeed*grayRules(s).speedFactor/(b.graySpeedBase||1)*b.states.reduce((f,st)=>f*(st.speedFactor||1),1)});
+ if(!idle&&(!b.isshin||b.isshin.book&&!b.isshin.firstAction))actors.push({player:true,atb:b.playerATB,speed:body?0:b.playerSpeed*grayRules(s).speedFactor/(b.graySpeedBase||1)*b.states.reduce((f,st)=>f*(st.speedFactor||1),1)});
  for(const a of actors){
   a.wait=a.player&&body?b.heat/G.combos.coolingRate(s):a.atb>=1000?0:a.speed>0?(1000-a.atb)/(5*a.speed):Infinity;
  }
@@ -758,6 +758,9 @@ H.endTurn=s=>{
  const b=s.battle;
  if(!b)return no('尚未开战');
  if(b.resolving)return no('正在结算');
+ // 0 热量交回合总是我方先动。手牌、牌库、墓地都没有能出的牌时，得让敌人行动，否则谁都动不了。
+ // 流派试战（含无限血量）用真实牌堆；只有固定手牌的自由试招例外。
+ const idle=b.arm&&!b.summon&&!b.freePractice&&!b.heat&&!b.cardsPlayed&&[...b.hand,...b.draw,...b.discard].every(id=>G.combos.reason(s,definition(s,id)));
  finishPlayerEffects(s,b);
  if(actorHP(s)<=0)return afterAction(s,true);
  finishHand(s);
@@ -789,7 +792,7 @@ H.endTurn=s=>{
  else if(spar&&!b.isshin)cool(s);
  else while(s.battle===b){
   I.saveEnemy(s);
-  const actor=nextATB(s);
+  const actor=nextATB(s,idle&&!enemyActions);
   if(!actor)return no('时间轴无法推进');
   recordATB(s,'ready',actor.player?'player':b.enemies[actor.index].instanceId);
   if(actor.player){b.playerATB=b.arm&&!b.summon?0:b.playerATB-1000;break;}

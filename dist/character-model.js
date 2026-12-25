@@ -1,4 +1,5 @@
 import * as T from './vendor/three.js'
+import {boundSkin,joinSkins} from './skin-bounds.js'
 import {shippedFiles,tierFor} from './character-assets.js'
 
 let selected=null
@@ -237,9 +238,13 @@ export function characterModel(id,host,changed=()=>{},material=()=>{},read=readC
         view={scene:asset.scene,animations:asset.animations};tier=loaded;mixer=new T.AnimationMixer(asset.scene)
         clips=new Map(asset.animations.map(c=>[c.name,c]))
         asset.scene.name='Cast '+id+' '+tier;asset.scene.userData.cast={id,tier}
+        const enemy=/^(lord|court)_/.test(id)
+        if(enemy)joinSkins(asset.scene)
         const materials=new Set()
         asset.scene.traverse(o=>{if(o.isMesh){
-          o.layers.enable(2);o.frustumCulled=false;o.castShadow=!o.material.transparent;o.receiveShadow=true
+          o.layers.enable(2);o.frustumCulled=false
+          if(enemy&&o.isSkinnedMesh&&!o.morphTargetInfluences)boundSkin(o)
+          o.castShadow=!o.material.transparent;o.receiveShadow=true
           for(const mat of [].concat(o.material))materials.add(mat)
         }})
         for(const m of materials)material(m)

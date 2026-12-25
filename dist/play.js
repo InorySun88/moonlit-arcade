@@ -413,11 +413,10 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         if(u.hp<=0||u.reflectionOf)return ''
         const selected=i===b.enemyIndex,d=catalog.monsters[u.monsterId]
         const marks=d.thresholds?.filter(t=>!u.thresholdDone.includes(t.id))
-        const phase=({burst:'爆发',down:'倒地'})[u.bossMode]
         const gauge=(u.stage?.form==='dying'?'':tag('怒气',meter(u.rage)))+(selected?tag('打断所需命中',intent?.interruptLeft):'')
         const stage=u.stage?'<span class="foeStance '+(u.stage.form||'')+'" title="'+html(u.stage.bonus)+'">'+html(u.stage.title)+
           (u.shattered?'<em>虚弱 · 易伤 +'+G.court.vulnerability+'%</em>':u.violet?'<em>'+(chargeHeld(b)?'下回合内':'本回合')+'破盾</em>':'')+'</span>':''
-        const telegraph=u.violet?'蓄力 · '+u.stage.name:selected?(phase?phase+' · ':'')+(intent?.name||'行动'):''
+        const telegraph=u.violet?'蓄力 · '+u.stage.name:selected||u.thresholdQueue?.length?G.foretell(u,intent).name:''
         const tags=airTag(u)+lotusTag(u)+zenithTag(u)+tag('护盾',u.enemyBlock)+tag('破绽',u.exposed?u.exposed+'%':'')+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
         return button('target '+i,'<div><div class="row"><em>'+(d?.fieldBoss?'<b class="bossLabel">BOSS</b> ':'')+'Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
           hp(u.instanceId,u.hp,u.maxhp,marks)+(u.violet?violetBar(u.instanceId,u.violet,G.court.shieldSize(u)):'')+stage+

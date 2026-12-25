@@ -238,7 +238,7 @@ export function createSatchel(trip,refresh,train){
       const foe=b.enemies[b.enemyIndex],intent=G.intent(s),m=G.imbalanceLimit(s,foe)
       const tasks=goals(b)
       const follow=G.court.pursuit(foe,b.turn),rate=coolingRate(s)
-      const phase=foe.reflectionOf?'normal':G.bossArtPhase(s,foe,intent),limit=!foe.reflectionOf&&G.court.limit(b,foe),boss=!foe.reflectionOf&&b.monsterData[foe.monsterId]?.demoStats
+      const ahead=G.foretell(foe,intent),phase=foe.reflectionOf?'normal':G.bossArtPhase(s,foe,intent),limit=!foe.reflectionOf&&G.court.limit(b,foe),boss=!foe.reflectionOf&&b.monsterData[foe.monsterId]?.demoStats
       return '<div class="strip">'+btn+'</div><div class="scroll locker">'+
         action('portrait '+foe.monsterId+' '+phase,'<img alt="'+html(foe.name)+'" src="'+illustration(foe.monsterId,phase)+'"><small>查看立绘与招式</small>','foeArt')+
         '<h3>'+html(foe.name)+'　<span class="foeLevel">Lv. '+foe.level+'</span></h3>'+
@@ -250,8 +250,8 @@ export function createSatchel(trip,refresh,train){
         (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击，收招后依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
         (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
         (boss?.bossRules&&boss.burstSkill&&foe.stage?.form!=='dying'?'<p>怒气 '+meter(foe.rage)+' / '+boss.bossRules.rageMax+'　爆发技 '+html(boss.burstSkill.name)+' · '+html(boss.burstSkill.description)+'</p>':'')+
-        (foe.reflectionOf?'<p>倒影　剩余 '+foe.turnsLeft+' 次出手　累计损失 '+foe.loss+' 点生命　预计返伤 '+Math.round(foe.loss*.15)+'</p>':'<p>下次行动　'+html(intent?.name)+'　'+html(intent?.description||'')+'</p>')+
-        (!b.summon&&!foe.violet&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
+        (foe.reflectionOf?'<p>倒影　剩余 '+foe.turnsLeft+' 次出手　累计损失 '+foe.loss+' 点生命　预计返伤 '+Math.round(foe.loss*.15)+'</p>':'<p>下次行动　'+html(ahead.name)+'　'+html(ahead.description||'')+'</p>')+
+        (!b.summon&&!foe.violet&&!ahead.phase&&intent?.mult&&!intent.controlled?'<p>命中追击　'+follow.name+'　·　加热 '+follow.heat+'%　·　'+Math.round(follow.power*100)+'%攻击力</p>':'')+
         (tasks?'<h3>本轮挑战</h3>'+tasks:'')+
         '<h3>'+html(form?.lord||'银绫')+'　Lv. '+s.lv+'</h3><p>攻击 '+G.actorAtk(s)+'　防御 '+s.def+'　护盾 '+b.block+'　命中连击 '+b.comboHits+'</p>'+
         '<p>暴击 '+meter(s.crit*100+(form?10:0))+'%　格挡 '+meter(s.block*100)+'%　闪避 '+meter(s.dodge*100)+'%</p>'+

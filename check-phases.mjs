@@ -54,11 +54,23 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
         assert(u.shattered&&!u.violet&&!u.stage.form)
         assert(!G.afterAction(save).forcedTurn)
         alt.enemyBlock=u.enemyBlock=61
+        for(let i=0;i<6;i++){
+          delete alt.plannedIntent
+          assert(line===.4||!G.intent(save).customSkill.effects?.some(a=>a.op==='attack_up'),'垂死不再强化攻击，虚弱时也不预告')
+        }
+        const told=G.intent(save),chase=G.court.pursuit(u,alt.turn)
+        assert.equal(G.foretell(u,told).name,told.name)
         const n=alt.events.length
         assert(G.endTurn(save).ok)
         const moves=alt.events.slice(n)
         assert(!moves.some(v=>v.charged))
         assert.equal(moves.filter(v=>v.type==='boss-rise').length,1)
+        // 虚弱回合预告的招和追击，起身后照样兑现。
+        const acted=moves.find(v=>v.actor===u.instanceId&&['enemy-windup','enemy-support'].includes(v.type))
+        const next=G.intent(save)
+        assert.deepEqual(acted?[acted.name,acted.skillId]:[next.name,next.type],[told.name,told.type],d.id)
+        assert.deepEqual({...G.court.pursuit(u,-1),heat:0},{...chase,heat:0},d.id)
+        assert.equal(G.court.pursuit(u,-1).heat,chase.heat,d.id)
         assert(!u.shattered&&!u.violet&&!alt.enemyBlock&&!u.enemyBlock)
         assert.equal(u.stage.form,line===.4?'fury':'dying')
         assert(G.bossDefense(save)<=Math.round(u.def*.55))
@@ -122,6 +134,36 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge){
     assert.deepEqual([b.sun,b.moon],[100,100])
     assert.equal(b.shieldTurn,b.turn,'The normal full shield window still opens after ending the triggering hand')
   }
+  // 破盾后继续追击越过下一条血线：预告的是转阶蓄力，不是那一招普通攻击。
+  for(const pair of [false,true]){
+    const s=pair?battle('oboro',398,1,{type:'战斗',monsters:[{id:'court_bull'},{id:'lord_0'}]}):fight()
+    const b=s.battle,e=b.enemies.find(u=>u.monsterId==='lord_0')
+    s.maxhp=s.hp=10000
+    if(pair){
+      cross(s,.9)
+      G.selectEnemy(s,b.enemies.indexOf(e))
+    }else{
+      cross(s,.9)
+      e.violet=1;hit(s,1)
+      assert.equal(G.foretell(e,G.intent(s)).name,G.intent(s).name)
+    }
+    const line=pair?.9:.4
+    b.hp=e.hp=Math.round(e.maxhp*line)+1
+    hit(s,60)
+    assert(!G.afterAction(s).forcedTurn&&e.thresholdQueue.length===1&&!e.violet)
+    const told=G.foretell(e,G.intent(s)),n=b.events.length
+    assert.equal(told.name,'即将蓄力 · '+e.thresholdQueue[0].name)
+    // 另一名敌人的紫盾还开着时，要多等一个玩家回合，但中间不会出别的招。
+    for(let i=0;i<3&&!e.violet;i++)assert(G.endTurn(s).ok)
+    const own=b.events.slice(n).filter(v=>v.actor===e.instanceId)
+    assert.equal(own[0].type,'boss-phase')
+    assert.equal(own[0].id,told.phase)
+    assert(e.violet&&!own.some(v=>v.type==='enemy-windup'))
+  }
+  // 普通招式附带的状态要写进说明。
+  const words={bleed:'流血',slow:'减速',shield:'护盾',heal:'回复',attack_up:'提升'}
+  for(const d of bosses)for(const skill of [...d.randomSkills,d.burstSkill])for(const v of skill.effects||[])
+    assert(skill.description.includes(words[v.op]),d.id+' '+skill.name+' '+v.op)
   // Lethal follow-up damage cannot create a recovery for a dead opponent.
   for(const line of [.4,.1]){
     const s=fight(),b=s.battle,e=b.enemies[0]

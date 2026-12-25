@@ -1,4 +1,4 @@
-import {phaseSkills,charge,rise,exposed,shieldSize,shieldFactor,vulnerability,shieldRule} from './boss-phases.js'
+import {phaseSkills,charge,rise,risen,exposed,shieldSize,shieldFactor,vulnerability,shieldRule} from './boss-phases.js'
 import {castellans} from './castellans.js'
 // Corridor bosses use the same combat phases as the lord. The original room
 // and reward tier stay separate so clearing a patrol never unlocks a trial.
@@ -273,6 +273,8 @@ for(const [id,d] of Object.entries(monsters)){
   d.hpFactor=d.fieldBoss?5:id.startsWith('secret_')?6:7
   Object.assign(G.MONSTERS[id],{hpFactor:d.hpFactor,thresholds:d.thresholds,demoStats:d})
 }
+// 狐火印一直附带流血，招式说明里却没写。
+monsters.lord_0.randomSkills.find(k=>k.id==='minor_strike').description='对当前我方角色造成100%攻击伤害，附加流血2回合。'
 for(const [key,c] of Object.entries(book.cards))if(c.summonOwner){
   const zone=Number(key.split('_')[2]),index=Number(key.at(-1))
   c.name=summonStrikes[zone][index]
@@ -281,7 +283,7 @@ for(const [key,c] of Object.entries(book.cards))if(c.summonOwner){
 }
 function pursuit(e,turn){
   const [name,heat,power]=pursuits[e.monsterId]||['追击',10,.72]
-  const buff=e.stage?.buff
+  const buff=e.shattered?risen(e.stage,true):e.stage?.buff
   return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:power*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
 }
 G.court={prepareChapterFoes,charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,shieldRule}

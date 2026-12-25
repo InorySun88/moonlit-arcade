@@ -295,7 +295,7 @@ function shieldTarget(b,e,skill){
 }
 function deniedEffect(b,e,skill,effect){
  return effect.op==='shield'&&G.court.exposed(shieldTarget(b,e,skill))||
-  effect.op==='attack_up'&&e.stage?.form==='dying';
+  effect.op==='attack_up'&&(e.stage?.form==='dying'||!!e.shattered&&e.stage?.id==='phase_3');
 }
 H.intent=s=>{const b=s.battle;if(!b)return null;const e=enemy(s),d=monster(s,e),cfg=d.demoStats||d;let value;
  if(e.reflectionOf)return null;
@@ -328,6 +328,14 @@ H.intent=s=>{const b=s.battle;if(!b)return null;const e=enemy(s),d=monster(s,e),
  if(cc&&!e.violet){out.controlled=true;out.name=e.castHits?'已打断':'眩晕';}
  delete out.cells;delete out.targetCell;delete out.range;return out;
 };
+
+// 给界面看的下一步。越过血线后先转阶蓄力，原定的招不会出。
+function foretell(e,intent){
+ const next=!e.violet&&e.thresholdQueue?.[0];
+ if(next)return {name:'即将蓄力 · '+next.name,description:'展开紫盾并开始蓄力，不直接出招。',phase:next.id};
+ const mode=e.bossMode==='burst'&&!e.violet?'爆发 · ':'';
+ return {...intent,name:mode+(intent?.name||'行动')};
+}
 
 H.movePlayer=()=>no('无棋盘战斗没有移动操作');
 H.cardCost=(s,id)=>{const b=s.battle,d=definition(s,id);if(!d)return Infinity;const effects=b?.turnEffects||[],r=grayRules(s),types=new Set(effectiveTypes(s,d));const discounts=effects.filter(e=>e.op==='discount'&&(!e.weapon||types.has(e.weapon)));const reductions=[r.discount,...discounts.map(e=>e.amount)];const c={...d,weaponTypes:[...types]};return R.cardCost({cards:{[id]:c},nextDiscount:b?.nextDiscount},{id,reductions});};
@@ -930,7 +938,7 @@ H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no
 // Guests can trigger the same phase, shield and reward checks as normal cards,
 // but the owner's hand and turn must not restart in the middle of a demonstration.
 const settleGuestCard=s=>afterAction(s,false,true);
-Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,chargeThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
+Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,chargeThreat,foretell,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
 if(typeof module==='object'&&module.exports)require('./katana-combat.js')(G);else globalThis.installKatanaCombat(G);
 G.applyContent(G.getContent());
 if(typeof module==='object'&&module.exports)require('./room-exploration.js')(G);else if(globalThis.installRoomExploration)globalThis.installRoomExploration(G);

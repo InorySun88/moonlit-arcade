@@ -154,14 +154,15 @@ export function charge(e,t){
   e.stage=t.id==='phase_2'?{...t,buff:{},onRise:t.buff,bonus:'起身狂暴 · '+t.bonus}:t
   if(exposed(e))e.enemyBlock=0
 }
+// 起身后的强化。破盾后的弱势回合按它预告，起身时照它生效。
+export const risen=(t,broken)=>broken&&t.id==='phase_3'?{def:t.buff.def}:t.onRise||t.buff
 export function rise(e,broken){
   const t=e.stage
   const form=t.id==='phase_2'?'fury':broken?'dying':'last'
-  const buff=form==='dying'?{def:t.buff.def}:t.onRise||t.buff
+  const buff=risen(t,broken)
   const title=form==='dying'?'垂死':form==='fury'?'狂暴':t.title
   e.stage={...t,form,buff,title,bonus:describe(buff)}
   delete e.stage.onRise
-  delete e.plannedIntent
   e.enemyBlock=0
   if(form==='dying'){
     e.states=e.states.filter(st=>!(st.attackFactor>1||st.speedFactor>1))

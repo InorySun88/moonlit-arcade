@@ -76,7 +76,7 @@ export function restoreImageTarget(list,previousTop){
     else if(row.bottom>view.bottom)box.scrollTop+=row.bottom-view.bottom
   }
 }
-export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,preferences,sound,effect,translate}){
+export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,partyTalk,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
   const cast=$('cast'),skill=$('skill'),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -285,7 +285,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
       hp('walk',s.hp,s.maxhp)+bar(s.xp-start,next-start,'xp')+'<small class="fieldRisk" data-risk="'+risk+'">'+
       translate('Roaming: ','随机遇敌：')+riskLabel+'</small></span>','file')+
-      '<div class="fieldControls"><div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+'<span>'+s.gold+' G</span></div>'+
+      '<div class="fieldControls"><div class="fieldMenu">'+button('gear',hintKey('B',translate('Equipment','装备')))+button('deck',hintKey('J',translate('Deck','牌组')))+
+      (trip===campaign&&trip.canPartyTalk?button('party',translate('Party','队伍')):'')+'<span>'+s.gold+' G</span></div>'+
       '<div class="guide">'+html(line)+(wait&&!trip.error?'<span class="respawn">'+(line&&translate(' ','　·　'))+translate('Rematch in ','重生还需 ')+'<i>'+wait+'</i>'+translate(' s.',' 秒')+'</span>':'')+'</div></div>'+
       (stop?button('bridge',hintKey(trip.landing?'G':'E',trip.landing?'直达 '+stop.level+'F · '+stop.name:'直达升降梯'),'prompt passage'+(trip.landing?' second':'')):'')+
       (trip.landing?button('lift',hintKey('E','乘坐升降梯'),'prompt boss'):'')+
@@ -341,6 +342,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function fieldAction(name){
     if(duel.active)return
     release()
+    if(name==='party')return trip===campaign&&trip.canPartyTalk&&partyTalk()
     if(name==='gear'||name==='deck')open(name)
     if(name==='lift'||name==='interact'&&trip.landing)return pickFloor()
     if(trip.bridge&&(name==='bridge'||name==='interact'||name==='pass'&&trip.landing))return crossBridge()

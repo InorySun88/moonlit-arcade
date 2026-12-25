@@ -34,6 +34,7 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 .storyArt,.storyArt img,.storyArt::after{pointer-events:none;position:absolute}
 .storyArt{inset:0;z-index:-1;overflow:hidden}
 .storyArt :is(.chapel,.rescue,.carry){inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%}
+#awakening[data-party] .storyArt .chapel{visibility:hidden} /* A travelling conversation has no fixed gate or chapel backdrop. */
 .storyArt .chapel{filter:brightness(.67) blur(2px);scale:1.015}
 .storyArt :is(.rescue,.carry){opacity:0;transition:opacity .36s}
 [data-shot=carry] .carry{opacity:1}

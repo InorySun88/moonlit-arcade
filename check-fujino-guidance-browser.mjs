@@ -344,7 +344,7 @@ export async function checkBrowser(cases,oldSaves){
     if(process.argv.includes('--post-browser')){
       await checkPostPortraits(browser,url,cases.find(c=>c.mode==='challenge'));return
     }
-    for(const [i,{mode,key,gate,chapel}] of cases.entries()){
+    for(const [i,{mode,key,gate,chapel,outerOpen}] of cases.entries()){
       const ctx=await browser.newContext({viewport:{width:844,height:450},deviceScaleFactor:.5,reducedMotion:'reduce'})
       try{
         const p=await ctx.newPage(),errors=[],other=cases[1-i].key
@@ -363,7 +363,7 @@ export async function checkBrowser(cases,oldSaves){
         await p.evaluate(([key,raw,other])=>{
           localStorage.setItem(key,raw);localStorage.setItem(key+'.backup','prior backup')
           localStorage.setItem(other,'other mode');localStorage.setItem(other+'.backup','other mode backup')
-        },[key,i===0?gate:chapel,other])
+        },[key,chapel,other])
         const readSave=()=>p.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[key,key+'.backup',other,other+'.backup'])
         await p.goto(url+'/?mode='+mode,{waitUntil:'domcontentloaded'})
         await p.waitForSelector('body.ready',{timeout:150000})
@@ -395,20 +395,20 @@ export async function checkBrowser(cases,oldSaves){
         assert.deepEqual(await clicks(),[{target:'talkFujino',view:'walk',detail:1,opened:true}],
           'control: a trusted click on the real button opens dialogue while walking')
         assert(await story.locator('.talkChoices').isVisible());await story.locator('.chat').click()
-        if(!i)assert.match(await story.locator('.storyText p').innerText(),/系缰中庭.*南/)
+        assert((await story.locator('.storyText p').innerText()).length>0)
         await story.locator('.advance').click()
         await p.keyboard.press('t');assert(await story.locator('.talkChoices').isVisible());await story.locator('.skip').click()
         await p.keyboard.press('m');await p.locator('#direct').uncheck()
         await chart.getByRole('button',{name:'主线指路',exact:true}).click()
-        if(!i)await p.waitForFunction(()=>document.querySelector('#wallGuide').textContent.includes('运酒暗门'))
+        await p.waitForFunction(()=>!document.querySelector('#wallGuide').hidden)
         await p.keyboard.press('m');await p.locator('#direct').check()
-        const land=p.locator('#landmarks button').filter({hasText:i?/外墙城门|外城门/:/沉钟葬堂/}).first()
+        const land=p.locator('#landmarks button').filter({hasText:/外墙城门|外城门/}).first()
         const frames=await p.evaluate(()=>{holdGameFrame=true;return framesDrawn}),before=await readSave()
         assert.equal(await talk.getAttribute('hidden'),null)
         const stale=await talk.boundingBox();assert(stale,'button still laid out before travel')
         await land.click();if(await chart.isVisible())await land.click()
         assert.equal(await p.locator('body').getAttribute('data-view'),'tour')
-        assert.match(await p.locator('#room').textContent(),i?/外墙城门|外城门/:/沉钟葬堂/)
+        assert.match(await p.locator('#room').textContent(),/外墙城门|外城门/)
         assert.equal(await talk.getAttribute('hidden'),null,'old button still has the pre-tour frame state')
         await p.keyboard.press('t')
         assert.equal(await dialogOpen(),false,'T cannot start dialogue before the first tour frame')
@@ -432,7 +432,24 @@ export async function checkBrowser(cases,oldSaves){
         await p.locator('#leaveTour').click();assert.equal(await p.locator('body').getAttribute('data-view'),'walk')
         assert.deepEqual(await readSave(),before);await p.evaluate(()=>{holdGameFrame=false})
         await p.keyboard.press('t');assert(await story.locator('.talkChoices').isVisible());assert.deepEqual(errors,[])
-        console.log(mode+': native T and pointer at Fujino, map destination, pre-draw tour inputs and unaltered save passed.')
+        // A completed gate no longer provides a world-side actor, action or map pin.
+        // Party replaces its optional services, not its mandatory first encounter.
+        for(const [raw,open] of [[outerOpen,true],[gate,false]]){
+          await p.goto(url+'/moon.svg');await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,raw])
+          await p.goto(url+'/?mode='+mode+'&lang=zh',{waitUntil:'domcontentloaded'})
+          await p.waitForSelector('body.ready',{timeout:150000});await p.locator('#play').click()
+          const party=p.locator('#journey [data-act=party]');await party.waitFor();assert(await talk.isHidden())
+          await party.click();assert.equal(await story.locator('#sceneTitle').innerText(),'队伍 · 藤乃')
+          await story.locator('.friendship').click();assert(await p.locator('#friendship[open]').isVisible())
+          await p.locator('.bondBack').click();await story.locator('.chat').click()
+          if(!open)assert.match(await story.locator('.storyText p').innerText(),/系缰中庭.*南/)
+          await story.locator('.advance').click();await p.keyboard.press('m');await chart.waitFor()
+          assert.equal(await p.locator('#landmarks button').filter({hasText:/藤乃/}).count(),0)
+          await p.locator('#direct').uncheck();await chart.getByRole('button',{name:'主线指路',exact:true}).click()
+          if(!open)await p.waitForFunction(()=>document.querySelector('#wallGuide').textContent.includes('运酒暗门'))
+        }
+        assert.deepEqual(errors,[])
+        console.log(mode+': party replaced completed gate without stale marker; native T and pointer at Fujino, map destination, pre-draw tour inputs and unaltered save passed.')
       }finally{await ctx.close()}
     }
   }finally{await browser?.close();await new Promise(ok=>server.close(ok))}

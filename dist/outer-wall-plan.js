@@ -35,8 +35,21 @@ export function knowsJuzo(state){
 export const crossed=1024
 export const birth={x:-4*7.6,y:-8.96,z:-38*7.6,yaw:0}
 
-// The scene and the atlas follow the same visit, including checkpoint restores.
-export const fujinoPost=(map,state)=>(state.visited['0:5']||state.worldState?.flags?.fujino_companion)?map.curtain.outer.back:map.zones.get(0).cells[0]
+// Optional conversation is not an assist unlock. Completed gate/post meetings
+// also identify the travelling party on compatible saves which lack the altar flag.
+export function fujinoInParty(s){
+  const flags=s.worldState?.flags||{},log=s.roomExploration||{}
+  return !!(flags.fujino_companion||flags.fujino_assist_token||log.heardGatePursuit||
+    log.gateTalk&&log.wallDoors?.breach)
+}
+// Live actor, physical interaction and map pin must agree. Use saved progress,
+// not the currently loaded map's doors: the same helper also reads checkpoints.
+export function fujinoPost(map,s){
+  if(!map.curtain)return null
+  const log=s.roomExploration||{}
+  if(log.heardGatePursuit||log.fieldPostPhase||log.wallDoors?.breach||(log.outerWall&map.curtain.outer.bit))return null
+  return fujinoInParty(s)||s.visited?.['0:5']?map.curtain.outer.back:map.zones.get(0).cells[0]
+}
 
 // A player can unbar the Avenue's front gate from the inside and still be
 // cut off from it on the Outer Wall. Prefer the ordinary entrance only when
@@ -51,7 +64,7 @@ function avenueEntrance(map,state,tile){
     front={revision:w.revision,route:wallDirections(map,w.gate.trigger)}
     frontWalks.set(map,front)
   }
-  return front.route.has(tile||fujinoPost(map,state))?w.gate.trigger:w.postern.trigger
+  return front.route.has(tile||fujinoPost(map,state)||w.outer.back)?w.gate.trigger:w.postern.trigger
 }
 
 export function wallTarget(map,state,tile){

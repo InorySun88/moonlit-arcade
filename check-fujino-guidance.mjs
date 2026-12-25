@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync,existsSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
+import {gunzipSync,gzipSync} from 'node:zlib'
 import {buildMap} from './dist/area.js'
 import {mainRoad} from './dist/avenue-map.js'
 import {crossed,fujinoPost,wallDirections,wallTarget,wallGuide,knowsJuzo} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {beginWalk} from './check-wall.mjs'
 import {altarPages,altarPageIndex} from './dist/altar-story.js'
-import {Group,PerspectiveCamera,Vector3} from './dist/vendor/three.js'
+import {AnimationClip,BoxGeometry,Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Vector3} from './dist/vendor/three.js'
 import {juzo} from './dist/juzo.js'
 import {fieldPostMeeting,returnToPost,volleyCaption} from './dist/field-post-story.js'
 const introCount=fieldPostMeeting.length,returnCount=17
@@ -336,6 +336,27 @@ function checkFieldPostSightlines(map){
     }
   }
 }
+// Juzo is linked, uploaded and drawn out of sight, a few steps a frame, before he is first shown.
+async function checkJuzoArrival(){
+  const model=new Group(),layer=new Group(),{breach}=buildMap(layout).curtain,actor=juzo(layer,breach),{x,z}=breach.trigger
+  model.add(new Mesh(new BoxGeometry(),new MeshBasicMaterial()))
+  model.animations=['Carry','Volley','Unarmed'].map(name=>new AnimationClip(name,1,[]))
+  const packed=gzipSync(JSON.stringify(model.toJSON())),fetch=globalThis.fetch
+  let left=20,steps=0,stand
+  const at=(away,shot)=>{
+    const before=steps
+    actor.update(true,{x:x+away,y:0,z},.016,shot,false,false,true,root=>{assert(root===stand&&!root.visible);steps++;return left>0&&left-->0})
+    return [steps-before,stand?.visible]
+  }
+  globalThis.fetch=async()=>new Response(packed)
+  try{at(30);stand=layer.children[0];while(!stand.children.length)await new Promise(r=>setTimeout(r))}finally{globalThis.fetch=fetch}
+  assert.deepEqual([at(30),at(30),at(9),at(9,{offscreen:true,t:0})],[[3,false],[3,false],[8,false],[7,false]])
+  assert.deepEqual([at(9),at(30)],[[0,true],[0,true]],'asked again although he is in sight')
+  // A new quality needs new programs. That may delay him in the distance, never at close range.
+  left=1e3;assert.deepEqual(at(60),[0,false]);assert.deepEqual(at(9),[0,true])
+  assert.deepEqual(at(60),[0,false]);assert.deepEqual(at(30),[3,false])
+}
+await checkJuzoArrival()
 function checkRoute(mode){
   const saved=new Map(),key=saveSlot(mode),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
   const load=()=>createJourney(world,buildMap(layout),storage,221,mode)

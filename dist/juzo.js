@@ -7,21 +7,31 @@ import {breachBlast,blastLight} from './breach-blast.js'
 // the off-camera volley or block the player while its group is empty.
 export function juzo(layer,wall){
   const post=wall.trigger
-  let mixer,clips,active,head,lookTime=0,nod=0,blast
+  let mixer,clips,active,head,lookTime=0,nod=0,blast,shown=false,met=false
   const {stand,prepare,blocks}=resident(layer,'juzo',(model,rig)=>{
     if(!model.getObjectByProperty('isMesh',true)||
       ['Carry','Volley','Unarmed'].some((name,i)=>model.animations[i]?.name!==name))throw Error('重藏模型或动作缺失')
     clips=model.animations.map(clip=>rig.clipAction(clip))
     clips[1].setLoop(T.LoopOnce,1).clampWhenFinished=true
     mixer=rig;head=model.getObjectByName('head')
-  },()=>{mixer=clips=active=head=null;lookTime=nod=0})
+  },()=>{mixer=clips=active=head=null;lookTime=nod=0;shown=met=false})
   stand.position.set(post.x-1.28,0,post.z-.74)
   function clearBlast(){blast?.dispose();blast=null}
-  function update(here,player,dt,shot,party=false,scan=false,motion=true){
+  function update(here,player,dt,shot,party=false,scan=false,motion=true,rehearse=()=>false){
     if(!shot)clearBlast()
-    const near=here&&Math.abs(player.y)<4&&Math.hypot(player.x-post.x,player.z-post.z)<43
+    const away=Math.hypot(player.x-post.x,player.z-post.z),near=here&&Math.abs(player.y)<4&&away<43
     if(near)prepare()
-    stand.visible=near&&!!mixer&&stand.children.length>0&&!shot?.offscreen
+    if(!near||!mixer||!stand.children.length)shown=false
+    // Link, upload and draw him a little per frame before he is first seen, faster if the player is
+    // close already. Once met he never waits at close range, whatever the quality was changed to.
+    else if(!shown){
+      const close=away<16
+      let waiting=!(met&&close)
+      for(let i=close?8:3;waiting&&i--;)waiting=rehearse(stand)
+      shown=!waiting
+      met||=shown
+    }
+    stand.visible=shown&&!shot?.offscreen
     if(!stand.visible)return
     const next=clips[shot?1:wall.open?2:0]
     if(active!==next){

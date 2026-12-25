@@ -8,6 +8,7 @@ import {gunzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import {buildMap} from './dist/area.js'
 import {fujinoPost,wallDirections} from './dist/outer-wall-plan.js'
+import './check-satchel-finds.mjs'
 const read=f=>readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')
 loadTestRules(read)
 const {G,catalog,createJourney,X,saveSlot}=await import('./dist/rpg.js')

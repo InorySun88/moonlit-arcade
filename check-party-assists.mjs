@@ -71,7 +71,9 @@ function fill(j){
 function heatCheck(mode,mem){
   const key=saveSlot(mode),bank=stash();bank[key]=mem[key]
   const j=resume(mode,bank),s=j.state,b=s.battle
-  for(let n=0;n<45&&s.battle===b&&!G.combos.overheated(b);n++){
+  // Play on until the hand also holds a card the heat lock stops; which cards are left depends on the deal.
+  const locked=()=>b.hand.findIndex((id,i)=>G.cardReason(s,i)===G.combos.heatLock)
+  for(let n=0;n<45&&s.battle===b&&!(G.combos.overheated(b)&&locked()>=0);n++){
     const playable=b.hand.map((id,i)=>({i,c:G.definition(s,id)})).filter(x=>!G.cardReason(s,x.i)&&!x.c.link)
     playable.sort((a,z)=>(z.c.move?.heat||0)-(a.c.move?.heat||0)||a.c.id.localeCompare(z.c.id))
     const r=j.dispatch(playable.length?{type:'play',index:playable[0].i}:{type:'endTurn'})
@@ -81,7 +83,7 @@ function heatCheck(mode,mem){
   const before=owner(s),saved=bank[key]
   assert.equal(A.reason(s,'fujino'),'')
   // Ordinary non-venting cards and items still obey heat; neither may spend the assist.
-  const at=b.hand.findIndex((id,i)=>G.cardReason(s,i)===G.combos.heatLock)
+  const at=locked()
   assert(at>=0);assert.equal(j.dispatch({type:'play',index:at}).reason,G.combos.heatLock)
   assert.equal(j.dispatch({type:'potion'}).reason,G.combos.heatLock)
   assert.equal(j.dispatch({type:'assistConfig',id:'lord_0'}).ok,false)

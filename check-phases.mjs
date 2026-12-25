@@ -238,6 +238,15 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
     assert(G.endTurn(s).ok)
     assert(!b.events.some(v=>v.charged))
   }
+  // 助战打过转阶线同样不打断回合，也会引来抢攻。
+  {
+    const s=fight(),b=s.battle,e=b.enemies[0],hand=[...b.hand],turn=b.turn
+    b.hp=e.hp=Math.round(e.maxhp*.9)+1
+    hit(s,60,{assist:true,source:'assist:fujino',hits:1})
+    const settled=G.settleGuestCard(s)
+    assert(settled.ok&&!settled.forcedTurn&&e.violet&&b.turn===turn)
+    assert.deepEqual([...b.hand],hand);assert(pendingAnswer(b))
+  }
   for(const id of counters){
     const s=fight('lord_0',cards[id].move.school),b=s.battle
     cross(s,.9)

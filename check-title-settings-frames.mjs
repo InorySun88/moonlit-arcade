@@ -71,7 +71,7 @@ function windowOf(n,expectedCalls,expectedDraws,label){
   assert.deepEqual([calls-before[0],draws.length-before[1]],[expectedCalls,expectedDraws],label)
 }
 // Waking counts as one ordinary frame, however long the menu was open.
-function firstStep(ms,label){step(ms);const dt=baseline?ms*.001:1/60;assert.deepEqual(draws.at(-1),[dt,dt],label)}
+function firstStep(ms,label='waking must be one ordinary frame'){step(ms);const dt=baseline?ms*.001:1/60;assert.deepEqual(draws.at(-1),[dt,dt],label)}
 const idle=n=>baseline?n:0
 function settle(){
   const before=[calls,draws.length];step()

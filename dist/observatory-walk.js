@@ -3,7 +3,7 @@
 // the player reaches the stair-side hall; regular side bolts remain separate.
 export const observatoryCircuits=[
   {name:'雨燕回廊',finish:968,below:91,edges:[[968,960],[972,965],[977,973]]},
-  {name:'晚祷回廊',finish:933,below:90,edges:[[933,937],[938,937],[944,943],[939,945]]},
+  {name:'晚祷回廊',finish:933,below:90,edges:[[933,937],[938,937],[944,943],[939,945],[950,941]]},
   {name:'凝珠回廊',finish:915,below:89,edges:[[915,912],[905,909],[910,905],[917,913]]},
   {name:'子午回廊',finish:892,below:37,edges:[[892,887],[881,887],[889,887],[883,881]]}
 ]

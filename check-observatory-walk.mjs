@@ -10,7 +10,7 @@ const w=map.curtain,point=t=>({x:t.x,y:t.h,z:t.z}),zh=(_,s)=>s
 const table=[
   // from, destination, tile steps, numbered interior rooms, same-layer landmarks
   [495,91,40,18,[967,973,980,988,983,968]],
-  [91,90,31,16,[937,953,958,950,940,933]],
+  [91,90,29,16,[937,953,948,950,942,940,933]],
   [90,89,46,21,[912,902,907,929,925,917,915]],
   [89,92,32,16,[879,882,870,881,885,890,892,894]]
 ]
@@ -56,6 +56,16 @@ for(const [i,[source,dest,steps,rooms,marks]] of table.entries()){
   assert(interior.size>=12,'pre-opened side bolts bypassed most of floor '+(4-i)+': '+interior.size)
   old.forEach(s=>s.open=false)
   const blank={visited:{},roomExploration:{}},migrated={visited:{['0:'+dest]:true},roomExploration:{}}
+  syncObservatory(w,{visited:{['0:'+g.finish]:true},roomExploration:{}})
+  assert(g.shutters.every(r=>r.open))
+  assert(w.observatory.slice(i+1).every(c=>c.shutters.every(r=>!r.open)),'do not skip a lower unvisited floor')
+  // An ordinary side bolt should still cut a real detour, even after these
+  // grilles have risen. In particular, preserve the old laurel postern.
+  for(const bolt of old){
+    const walkAround=wallDirections(map,bolt.trigger).get(bolt.back)
+    assert(!walkAround||walkAround.steps>=7,bolt.name+' no longer saves meaningful travel')
+  }
+  syncObservatory(w,blank)
   syncObservatory(w,migrated)
   assert(g.shutters.every(r=>r.open))
   for(const d of g.shutters){

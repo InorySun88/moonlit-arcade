@@ -185,7 +185,8 @@ route(915,89,879)
 route(894,37)
 route(953,494)
 route(923,924)
-route(958,955) // upper cloister: the laurel postern leads back through the hearth
+route(953,948) // weave through the roses; leave the laurel-side bolt a meaningful return
+route(950,951) // the galleries pass the bequest bay on the way back to the choir
 route(934,933) // return to the lever stair after crossing the choir
 route(890,895) // follow the meridian around the ground-floor instruments
 route(974,980) // a clear path round the east glazing; no elite-room toll

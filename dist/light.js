@@ -758,9 +758,11 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   // one mesh of it into the colour target, which the next real frame clears; the canvas and the live
   // shadow map stay as they are. Returns false while there is nothing to do.
   const stage=new T.PerspectiveCamera(),stageLayer=6,anywhere=new T.Sphere()
-  let rehearsed=new WeakMap()
+  let rehearsed=new WeakMap(),context=renderer.properties
   stage.layers.set(stageLayer)
   function rehearse(root){
+    // A restored context starts with new properties and no programs.
+    if(context!==renderer.properties){context=renderer.properties;rehearsed=new WeakMap()}
     const shown=root.visible,meshes=[],lit=[]
     root.visible=true
     root.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})

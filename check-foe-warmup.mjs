@@ -1,6 +1,7 @@
 // CPU-only. Enemy sheets reach WebGL as decoded bitmaps, then give the memory
 // back; every unsupported, uncached or late case keeps the ordinary <img>.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import * as T from './dist/vendor/three.js'
 import {trackFoeSheets} from './dist/foe-sheets.js'
 import {createFoe} from './dist/foes.js'
@@ -71,17 +72,66 @@ function clean({tex,images,gl},uploads=1){
   await s.warm()
   assert.equal(bitmaps.length,7)
 }
+// The game's own loop behind the opening dialog, on a hand-driven timer.
+const source=readFileSync(new URL('./dist/game.js',import.meta.url),'utf8'),from=source.indexOf('  function rehearseGuide(')
+const loop=source.slice(from,source.indexOf('\n  }\n',from)+4)
+const settle=()=>new Promise(done=>setImmediate(done))
+function opening(s){
+  const o={open:true,hidden:false,lost:false,most:0,timer:null,uploads:[]}
+  const renderer={getContext:()=>({isContextLost:()=>o.lost}),initTexture(map){assert(!o.hidden&&!o.lost&&o.open);o.uploads.push(map);s.gl.bind(map)}}
+  new Function('setTimeout','running','story','document','renderer','guideNPC','pipeline3d','trackFoeSheets','tex',loop+'rehearseGuide(0)')(
+    fn=>{o.timer=fn},true,o,o,renderer,{dressed:false},{},trackFoeSheets,s.tex)
+  o.held=()=>bitmaps.filter(b=>!b.closed).length
+  o.tick=async(n=1)=>{for(;n&&o.timer;n--){const fn=o.timer;o.timer=null;fn();await settle();o.most=Math.max(o.most,o.held())}}
+  return o
+}
 {
-  // The opening uploads each sheet as soon as it is decoded, so the pixels never pile up.
-  const s=stage(),next=()=>trackFoeSheets(s.tex).next()
+  // Read to the end: one sheet at a time, all of them uploaded before the first enemy.
+  const s=stage(),o=opening(s)
   assert.equal(trackFoeSheets(s.tex),s.warm,'the walk and the opening share one tracker')
-  assert(!next(),'nothing to upload before the decoding')
-  const taken=[]
-  decoding=()=>{const map=next();if(map){s.gl.bind(map);taken.push(map)}assert(bitmaps.every(b=>b.closed))}
-  await s.warm()
-  s.gl.bind(next());assert(!next());assert.equal(taken.length,6)
-  // The first enemy must find its cloth tiled already, or it uploads both again.
+  await o.tick(40)
+  assert.deepEqual(o.uploads,order.map(name=>s.tex[name]));assert.equal(o.most,1,'decoded sheets piled up')
+  // It must find its cloth tiled already, or it uploads both again.
   createFoe('court_ember',{...s.tex,hide:new T.Texture()})
+  o.open=false;await o.tick();assert.equal(o.timer,null)
+  await s.warm();assert.equal(bitmaps.length,7)
+  clean(s)
+  s.gl.lose();clean(s,2)
+}
+for(const leave of ['open','hidden','lost']){
+  // Skipped, hidden or without a context during the first decode, and no frame drawn since.
+  const s=stage(),o=opening(s)
+  let finish;decoding=()=>new Promise(done=>finish=done)
+  await o.tick()
+  o[leave]=leave!=='open'
+  await o.tick();decoding=()=>{};finish();await settle();await o.tick(20)
+  assert.equal(requests.length,1,leave+': no new work');assert.equal(bitmaps.length,1);assert.equal(o.held(),0,leave+': pixels kept')
+  assert.equal(o.uploads.length,0)
+  // The scene takes over, or the page comes back.
+  if(leave==='open')await s.warm()
+  else{o[leave]=false;await o.tick(40);assert.equal(o.uploads.length,7);assert.equal(o.most,1)}
+  assert.equal(bitmaps.length,8)
+  clean(s)
+}
+{
+  // Skipped with a decoded sheet waiting: freed too, unless the walk has begun and will use it.
+  for(const walked of [false,true]){
+    const s=stage(),o=opening(s)
+    await o.tick();assert.equal(o.held(),1)
+    o.open=false
+    const walk=walked&&s.warm()
+    await o.tick();await walk
+    assert.equal(o.held(),walked?7:0);assert.equal(bitmaps.length,walked?7:1)
+    await s.warm();clean(s)
+  }
+}
+{
+  // The cache fails during the opening only: the walk tries again.
+  const s=stage(),o=opening(s)
+  answer=()=>({ok:false})
+  await o.tick(40);assert.equal(requests.length,7,'each sheet is tried once');assert.equal(bitmaps.length,0)
+  answer=()=>({ok:true,blob:async()=>'file'});o.open=false;await o.tick()
+  await s.warm();assert.equal(bitmaps.length,7)
   clean(s)
 }
 {

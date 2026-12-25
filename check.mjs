@@ -18,6 +18,8 @@ import {lighting} from './dist/light.js'
 import {solidKit} from './dist/geometry.js'
 import data from './dist/area.json' with {type:'json'}
 import parts from './dist/sculta.json' with {type:'json'}
+// It replaces fetch and navigator for a while, so it must not overlap the checks imported above.
+await import('./check-foe-warmup.mjs')
 const manifest=JSON.parse(readFileSync('dist/game.webmanifest','utf8'))
 assert.deepEqual(readdirSync('dist/music').filter(s=>s.endsWith('.mp3')).sort(),tracks.map(t=>t.id+'.mp3').sort())
 assert.equal(new Set(tracks.map(t=>t.id)).size,tracks.length)

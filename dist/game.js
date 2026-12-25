@@ -338,7 +338,6 @@ async function boot(){
   function startWalk(){
     if(trip.awakening){
       guideNPC.prepare()
-      trackFoeSheets(tex)()
       conversation()
       return rehearseGuide(0)
     }
@@ -348,9 +347,14 @@ async function boot(){
   // the enemy's sheets ready behind it, a little at a time.
   function rehearseGuide(wait){
     setTimeout(()=>{
-      if(!running||!story.open)return
-      const busy=guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand),sheet=!busy&&trackFoeSheets(tex).next()
-      if(sheet)renderer.initTexture(sheet)
+      const sheets=trackFoeSheets(tex)
+      if(!running||!story.open)return sheets.drop()
+      if(document.hidden||renderer.getContext().isContextLost()){
+        sheets.drop()
+        return rehearseGuide(150)
+      }
+      const busy=guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand),sheet=!busy&&sheets.next()
+      if(sheet?.isTexture)renderer.initTexture(sheet)
       rehearseGuide(busy||sheet?16:150)
     },wait)
   }

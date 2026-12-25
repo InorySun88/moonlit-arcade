@@ -8,12 +8,38 @@ import {loadTestRules} from './load-test-rules.mjs'
 const at=f=>new URL('./dist/'+f,import.meta.url),read=f=>fs.readFileSync(at(f),'utf8')
 loadTestRules(read)
 const {G,catalog}=await import('./dist/rpg.js'),{small}=await import('./dist/deck-editor.js')
-const {face}=await import('./dist/card-view.js'),{keys}=await import('./dist/rules/katana-schools.js')
+const {face,setFullCardArt}=await import('./dist/card-view.js'),{keys}=await import('./dist/rules/katana-schools.js')
 const list=new URL('./card-thumbs.json',import.meta.url),record=fs.existsSync(list)?JSON.parse(fs.readFileSync(list,'utf8')):{}
 const A=G.arsenal,hash=f=>createHash('sha256').update(fs.readFileSync(at(f))).digest('hex').slice(0,16)
 // Every painting a tile can show: all weapons, card swaps, soul cards and retired monster cards.
 const ids=new Set([...keys.flatMap(k=>A.deckKeys(k)),...catalog.arsenal.links,...G.forms.souls,...A.base.filter(id=>id.startsWith('monster_'))])
 const art=[...new Set([...ids].map(id=>face(catalog.cards[id])))].filter(small).sort()
+
+// A scene painting may stand in for a full-size card only while the two files
+// are identical. Record the request mode at src assignment, including a failed
+// painting followed by a failed fallback (never retry the original twice).
+class TestImage extends EventTarget {
+  dataset={}
+  crossOrigin=null
+  requests=[]
+  set src(url){this.requests.push([url,this.crossOrigin])}
+  removeAttribute(key){if(key==='crossorigin')this.crossOrigin=null}
+}
+const shared=['arts_bells_4','arts_falcon_2','arts_clock_6','arts_lastlight_1']
+for(const [i,id] of shared.entries()){
+  const src=face(catalog.cards[id]),painting='./textures/painting'+i+'.webp'
+  assert(fs.readFileSync(at(src)).equals(fs.readFileSync(at(painting))),src+' no longer matches '+painting)
+  const image=new TestImage()
+  setFullCardArt(image,src)
+  assert.deepEqual(image.requests,[[painting,'anonymous']],id)
+  image.dispatchEvent(new Event('error'))
+  image.dispatchEvent(new Event('error'))
+  assert.deepEqual(image.requests,[[painting,'anonymous'],[src,null]],id+' fallback')
+}
+const ordinary=new TestImage(),original=face(catalog.cards.katana_basic)
+setFullCardArt(ordinary,original)
+ordinary.dispatchEvent(new Event('error'))
+assert.deepEqual(ordinary.requests,[[original,null]],'ordinary cards keep the original request')
 
 // Lossy or alpha WebP header, enough to read the dimensions.
 function size(f){

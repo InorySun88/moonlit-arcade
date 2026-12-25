@@ -53,8 +53,8 @@ export function fujinoAdvice(t,trip){
   if(target===w.breach.trigger&&state.roomExploration.gateTalk&&!knowsJuzo(state))
     return [t('Field Post','去旧军邮站'),t('The gate is barred. Head west through the barracks and try the Field Post.','城门闩住了。往西穿过军营，去旧军邮站看看吧。')]
   if(target===w.breach.trigger)return state.roomExploration.gateTalk?
-    [t('Back to Juzo','回去找重藏'),t('Back west through the barracks. Let’s ask Juzo what’s behind that wall at the Field Post.',
-      '往西穿过军营，回旧军邮站。咱们去问问重藏，那面裂墙后头究竟是什么。')]:
+    [t('Back to Juzo','回去找重藏'),t('Come on, let’s go find the old man!',
+      '快去找大叔吧！')]:
     [t('Enter the city','进城'),t('Climb the Barracks Ascent. The way to the outer gate is barred. Try the west wing, by the Field Post.',
       '想进城，先顺着红毯走，沿军营地梯上去。通往外城门的大路落了闸，去西边的旧军邮站看看吧。')]
   if(!w.winch.open)return [t('Explore the barracks','探索军营'),

@@ -886,7 +886,62 @@ export function buildCastle(scene,layout,kit,lights){
     sphere.center.y=2*plane-sphere.center.y
     return U.wet.value&&frustum.intersectsSphere(sphere)
   }
+  // The prefix keeps a margin for small moves, and one far instance keeps its
+  // batch alive for every pass. In the first district, submit a batch to the
+  // colour pass or the floor mirror only when this very frame can show it.
+  const eyes=region?null:[1,4].map(bit=>({bit,frustum:new T.Frustum(),matrix:new T.Matrix4()}))
+  const twin=new T.PerspectiveCamera(),item=new T.Matrix4()
+  let trimmed=false,twinPlane
+  function trim(camera,plane,refilled){
+    const [colour,mirror]=eyes
+    camera.updateMatrixWorld()
+    item.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    if(trimmed&&!refilled&&twinPlane===plane&&colour.matrix.equals(item))return
+    colour.matrix.copy(item)
+    // The same reflected pose as the pipeline.
+    twin.position.copy(camera.position);twin.position.y=2*plane-camera.position.y
+    twin.up.set(0,-1,0)
+    camera.getWorldDirection(direction);direction.y*=-1
+    twin.lookAt(direction.add(twin.position));twin.updateMatrixWorld()
+    mirror.matrix.multiplyMatrices(camera.projectionMatrix,twin.matrixWorldInverse)
+    trimmed=true;twinPlane=plane
+    for(const {frustum,matrix} of eyes)frustum.setFromProjectionMatrix(matrix)
+    for(const group of batches){
+      const {obj,g,mat,layers}=group,n=obj.count
+      // The shader spins these wheels, so their resting box says little.
+      if(!n||mat===m.turn)continue
+      if(!g.boundingBox)g.computeBoundingBox()
+      const seen=group.seen??=[0,0]
+      let mask=layers
+      for(let e=0;e<2;e++){
+        const {bit,frustum}=eyes[e]
+        if(!(layers&bit))continue
+        // Start with the instance that was in view last time. The padding holds
+        // the sway of cloth and flames.
+        let k=0,i=seen[e]
+        for(;k<n;k++,i++){
+          if(i>=n)i=0
+          item.fromArray(obj.instanceMatrix.array,i*16)
+          placementBounds(bounds,g.boundingBox,item).expandByScalar(.2)
+          // Below the floor the mirror discards everything.
+          if((!e||bounds.max.y>plane)&&frustum.intersectsBox(bounds))break
+        }
+        if(k===n)mask&=~bit;else seen[e]=i
+      }
+      obj.layers.mask=mask
+    }
+  }
   function update(pos,dt=0,camera,plane=0){
+    const refilled=refill(pos,dt,camera,plane)
+    if(!eyes)return
+    if(camera)trim(camera,plane,refilled)
+    else if(trimmed){
+      trimmed=false
+      for(const {obj,layers} of batches)obj.layers.mask=layers
+    }
+  }
+  // Returns true when the instance prefixes were filled again.
+  function refill(pos,dt,camera,plane){
     const belowFont=layout.chapel&&!stage.value&&pos.z> -800&&plane<31.36
     U.indoors.value=belowFont?min(.82,(31.36-plane)/27):
       (layout.curtain||layout.avenuePlan)&&!stage.value?min(1,max(0,-plane/8.96)):0
@@ -1018,6 +1073,7 @@ export function buildCastle(scene,layout,kit,lights){
       if(nearest[i])v.copy(nearest[i]);else v.set(0,-80,0)
       if(layout.keep)U.tapers.value[i]=nearest[i]?.taper?1:0
     })
+    return true
   }
   // The first district shares an instance prefix across colour, mirror and
   // terrain shadow. Omit a whole batch only when *each* active instance's

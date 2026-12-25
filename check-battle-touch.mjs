@@ -1,4 +1,4 @@
-// node check-battle-touch.mjs [--browser [--report]]（浏览器部分需要 CHROMIUM_EXECUTABLE）
+// node check-battle-touch.mjs [--spear-fixture | --browser [--report]]（浏览器部分需要 CHROMIUM_EXECUTABLE）
 // Landscape phones: potion, deck, status and the right-hand tools must be large enough for a finger and never cover anything.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -9,11 +9,38 @@ if(!report){
   assert(rules,'battle.css has no touch layout for landscape phones')
   const [,low,share,high]=rules.match(/--tool:clamp\((\d+)px,([\d.]+)dvh,(\d+)px\)/).map(Number)
   assert(low>=least&&share*3.75>=42&&high>=44)
-  assert.match(css,/#adversaries:has\(>\.enemy:nth-child\(3\)\)[^{]*\{[^}]*max-height:/,'three targets have a bounded lane above End Turn')
+  assert.match(rules,/#adversaries:has\(>\.enemy:nth-child\(3\)\)[^{]*\{[^}]*max-height:/,'three targets have a bounded lane on every enlarged landscape dock, not only below 351px')
   assert.match(css,/#leftDock:has\(#remedies>:nth-child\(5\):last-child\) \.heatGauge/,'five visible actions keep the meter clear')
   // 键变高以后，出场演出的首领名要跟着抬高，不能被「跳过演出」盖住。
   assert.match(rules,/#skill\.omenTitle\{bottom:max\(34%,/)
   assert.match(rules,/#remedies[^{]*:is\(\[data-act=potion\],\[data-act=draw\],\[data-act=details\]\)\{[^}]*min-height:var\(--tool\)/)
+}
+// A normal all-cards loadout uses a second basic thrust and two cooling moves. Six *dealt* cards
+// produce all of the status labels, with no granted heat, HP or edited statuses.
+// Running in a separate process under check.mjs keeps its other rule globals untouched.
+let spearSave
+if(process.argv.includes('--spear-fixture')||process.argv.includes('--browser')){
+  const {loadTestRules}=await import('./load-test-rules.mjs'),read=p=>readFileSync(new URL(p,dist),'utf8')
+  loadTestRules(read)
+  const {G,createJourney,saveSlot}=await import('./dist/rpg.js'),{buildMap}=await import('./dist/area.js')
+  const saves=new Map(),trip=createJourney(JSON.parse(read('rules/world-map.json')),buildMap(JSON.parse(read('area.json'))),
+    {getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)},511,'all-cards')
+  const pos=trip.begin({newGame:true}),s=trip.state,act=a=>{const r=G.dispatch(s,a);assert(r.ok,r.reason)}
+  act({type:'armWeapon',family:'spear'})
+  act({type:'weaponDeck',family:'spear',cards:s.loadouts.spear.map(id=>id==='arts_gale_6'?'weapon_spear':['arts_banner_2','arts_banner_4'].includes(id)?'arts_gale_5':id)})
+  assert(G.startBattle(s,{zone:0,node:16,encounterIndex:0,type:'战斗',monsters:Array(3).fill('court_bull')}).ok)
+  for(const [id,index] of [['arts_relay_1',0],['arts_relay_2',1],['weapon_spear',0],['weapon_spear',1],['arts_gale_5',0],['arts_gale_5',1]]){
+    act({type:'selectEnemy',index})
+    const i=s.battle.hand.findIndex(uid=>G.definition(s,uid).origin===id);assert(i>=0,'missing dealt '+id);act({type:'play',index:i})
+  }
+  act({type:'selectEnemy',index:0})
+  assert.deepEqual(Array.from(s.battle.enemies,e=>[!!e.airborne,e.spearMarks,e.imbalance>0,e.hp>0]),
+    [[true,6,true,true],[true,6,true,true],[false,3,false,true]])
+  assert.equal(s.battle.turn,1);assert.deepEqual(Array.from(s.battle.enemies,e=>e.exposed||0),[35,35,0])
+  trip.save(pos,0);spearSave=saves.get(saveSlot('all-cards'));assert(spearSave)
+}else if(!report){
+  const {execFileSync}=await import('node:child_process'),{fileURLToPath}=await import('node:url')
+  execFileSync(process.execPath,[fileURLToPath(import.meta.url),'--spear-fixture'],{stdio:'inherit'})
 }
 if(process.argv.includes('--browser')){
   const {readFile}=await import('node:fs/promises'),{createRequire}=await import('node:module')
@@ -21,7 +48,7 @@ if(process.argv.includes('--browser')){
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--disable-gpu','--no-sandbox']})
   const types={js:'text/javascript',json:'application/json',html:'text/html',css:'text/css',webp:'image/webp'}
   try{
-    for(const [size,touch] of [['844x390',1],['667x375',1],['667x331',1],['667x300',1],['568x320',1],['932x430',1],['1024x768',1],['844x390',0],['1280x720',0]]){
+    for(const [size,touch] of [['844x390',1],['667x375',1],['667x360',1],['667x351',1],['667x350',1],['667x331',1],['667x300',1],['568x320',1],['932x430',1],['1024x768',1],['844x390',0],['1280x720',0]]){
       const [width,height]=size.split('x').map(Number),errors=[]
       const page=await browser.newPage({viewport:{width,height},isMobile:!!touch,hasTouch:!!touch,reducedMotion:'reduce'})
       page.on('pageerror',e=>errors.push(e.stack||e.message))
@@ -32,13 +59,16 @@ if(process.argv.includes('--browser')){
         if(path==='game.js'||/^(?:music(?:[-./]|$)|sound\.)/.test(path)||!contentType)return route.fulfill({contentType:'text/javascript',body:''})
         return route.fulfill({contentType,body:await readFile(new URL(path,dist))})
       })
-      await page.goto('http://game.test/')
-      await page.evaluate(async()=>{
-        const {G,createJourney}=await import('./rpg.js'),{buildMap}=await import('./area.js'),{createPlay}=await import('./play.js')
+      const mount=async(save=null)=>{
+        await page.goto('http://game.test/')
+        await page.evaluate(async save=>{
+        const {G,createJourney,saveSlot}=await import('./rpg.js'),{buildMap}=await import('./area.js'),{createPlay}=await import('./play.js')
         const json=f=>fetch(f).then(r=>r.json()),noop=()=>{}
-        const trip=createJourney(await json('./rules/world-map.json'),buildMap(await json('./area.json')),null,913721,'challenge')
+        const mem=new Map(save?[[saveSlot('all-cards'),save]]:[])
+        const trip=createJourney(await json('./rules/world-map.json'),buildMap(await json('./area.json')),
+          save?{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)}:null,913721,save?'all-cards':'challenge')
         // Walk into the real first fight, so its lesson panel is measured too.
-        const pos={...trip.begin({newGame:true,teach:true})};trip.enter(pos,0)
+        const pos={...trip.begin(save?{}:{newGame:true,teach:true})};trip.enter(pos,0)
         for(let i=0;i<320&&!trip.state.battle;i++){
           trip.map.walk(pos,0,-.055,.29,(x,z,from)=>trip.guardBoundary(x,z,from));trip.enter(pos,0);trip.fieldContact(pos,0,i*.02)
         }
@@ -49,7 +79,7 @@ if(process.argv.includes('--browser')){
         trip.dispatch=action=>{
           const result=dispatch(action);window.received.push({type:action.type,index:action.index,ok:result.ok});return result
         }
-        if(!s.openingLesson)throw Error('no opening lesson')
+        if(!save&&!s.openingLesson)throw Error('no opening lesson')
         const duel=new Proxy({active:false,locked:false,nextForm:'壹式',begin(ui){this.active=true;ui.complete()},close(){this.active=false},run(){play.end();play.begin()},pick:()=>-1},{get:(o,k)=>k in o?o[k]:noop})
         const play=createPlay({trip,duel,roster:{},release:noop,hint:noop,coach:{closePortrait:noop},preferences:noop,sound:noop,effect:noop,translate:(en,zh)=>zh})
         const shown=e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible'
@@ -57,6 +87,16 @@ if(process.argv.includes('--browser')){
         const ready=()=>{
           play.begin();document.getElementById('battle').classList.remove('entering','busy')
           document.querySelectorAll('body>:not(dialog,script,style)').forEach(e=>{if(!e.contains(document.getElementById('battle')))e.style.display='none'})
+        }
+        if(save){
+          // Reset the same genuine save after each native click: changing
+          // selection reflows the HUD and ending a turn spends its statuses.
+          const initial=JSON.stringify(s)
+          window.resetSpear=()=>{
+            if(duel.active)play.end()
+            for(const k of Object.keys(s))delete s[k]
+            Object.assign(s,JSON.parse(initial));window.received.length=0;ready()
+          }
         }
         window.step=()=>s.openingLesson.step
         window.fight=(foes,contracts=[],steal=false)=>{
@@ -88,7 +128,9 @@ if(process.argv.includes('--browser')){
             return {name:name(e),w:r.width,h:r.height,left:r.left,top:r.top,right:r.right,bottom:r.bottom,hit}})}
         }
         ready()
-      })
+        },save)
+      }
+      await mount()
       const main=['potion','draw','details'],tools=['speed','auto','view','sound','full','settings'],seen=[]
       const lesson=await page.evaluate(()=>controls()),next=lesson.buttons.find(b=>b.name==='guideNext'),leave=lesson.buttons.find(b=>b.name==='guideSkip')
       seen.push('lesson '+Math.round(next.w)+'x'+Math.round(next.h))
@@ -143,6 +185,57 @@ if(process.argv.includes('--browser')){
         const [hp,b]=await page.evaluate(()=>[hp(),controls().buttons.find(b=>b.name==='potion')])
         await page.touchscreen.tap((b.left+b.right)/2,b.bottom-2);assert(await page.evaluate(()=>hp())>hp)
         assert(await page.evaluate(()=>busy())>=least)
+      }
+      if((touch&&['667x375','667x360','667x351','667x350','667x300','568x320','844x390'].includes(size))||(!touch&&size==='1280x720')){
+        await mount(spearSave)
+        const summary={end:0,targets:0,area:0}
+        // A shorter platform font can keep today's visible third button just
+        // clear. Demand physical separation and scrolling even on that font.
+        if(touch){
+          const lane=await page.locator('#adversaries').evaluate(e=>({
+            end:e.getBoundingClientRect().bottom,turn:document.getElementById('turnEnd').getBoundingClientRect().top,
+            scroll:getComputedStyle(e).overflowY}))
+          if(!report)assert(lane.end<=lane.turn-1&&['auto','scroll'].includes(lane.scroll),size+' target lane: '+JSON.stringify(lane))
+        }
+        const tap=(x,y)=>touch?page.touchscreen.tap(x,y):page.mouse.click(x,y)
+        const reset=()=>page.evaluate(()=>resetSpear())
+        for(const [i,marks] of [6,6,3].entries()){
+          const enemy=page.locator('#adversaries [data-act="target '+i+'"]')
+          assert.match(await enemy.innerText(),new RegExp('枪标\\s*×'+marks))
+          assert.equal((await enemy.locator('.airTag').textContent()).trim(),i<2?'浮空':'')
+        }
+        for(const y of [.1,.5,.9])for(const x of [.1,.5,.9]){
+          await reset();const r=await page.locator('#turnEnd').boundingBox()
+          await tap(r.x+r.width*x,r.y+r.height*y)
+          const action=await page.evaluate(()=>window.received.at(-1))
+          if(action?.type==='endTurn'&&action.ok)summary.end++
+        }
+        if(size==='667x375'){
+          await reset();await tap(549.15,235.69)
+          const action=await page.evaluate(()=>window.received.at(-1));summary.reported=action?.type
+          if(!report)assert(action?.ok&&action.type==='endTurn','reported status-stack tap '+JSON.stringify(action))
+        }
+        for(const i of [1,2,0]){
+          await reset()
+          const foe=page.locator('#adversaries [data-act="target '+i+'"]')
+          // Overflow stays in the target list; scrolling it must not move or
+          // steal the fixed End Turn area. Probe the actual painted target.
+          await foe.scrollIntoViewIfNeeded()
+          const hit=await foe.evaluate(e=>{
+            const r=e.getBoundingClientRect(),v=e.parentElement.getBoundingClientRect(),t=document.getElementById('turnEnd').getBoundingClientRect(),
+              cut=['auto','scroll','hidden','clip'].includes(getComputedStyle(e.parentElement).overflowY)
+            const left=Math.max(r.left,cut?v.left:0),right=Math.min(r.right,cut?v.right:innerWidth),top=Math.max(r.top,cut?v.top:0),bottom=Math.min(r.bottom,cut?v.bottom:innerHeight)
+            const clear=right>left&&bottom>top&&Math.max(0,Math.min(right,t.right)-Math.max(left,t.left))*Math.max(0,Math.min(bottom,t.bottom)-Math.max(top,t.top))===0
+            const owns=[.1,.5,.9].every(y=>[.1,.5,.9].every(x=>document.elementFromPoint(left+(right-left)*x,top+(bottom-top)*y)?.closest('button')===e))
+            return {clear,owns,x:(right+left)/2,y:(bottom+top)/2}
+          })
+          if(hit.clear&&hit.owns)summary.area++
+          await tap(hit.x,hit.y)
+          const action=await page.evaluate(()=>window.received.at(-1))
+          if(action?.type==='selectEnemy'&&action.ok&&action.index===i)summary.targets++
+        }
+        if(!report)assert.deepEqual([summary.end,summary.targets,summary.area],[9,3,3],size+' stacked spear '+JSON.stringify(summary))
+        seen.push('spear '+JSON.stringify(summary))
       }
       assert.deepEqual(errors,[])
       console.log(size+(touch?' 触屏':' 鼠标')+'　'+seen.join('　'))

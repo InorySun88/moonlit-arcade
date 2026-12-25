@@ -4,7 +4,7 @@ import {createDeckEditor} from './deck-editor.js'
 import {relicArt} from './relic-art.js'
 import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
-import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate} from './combos.js'
+import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate,pendingCharge} from './combos.js'
 const bossRole=id=>id==='secret_0_3'||id==='secret_9_0'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
 export const likeness=id=>'./portraits/'+encodeURIComponent(id)+'.webp'
 export function showDesign(id){
@@ -80,6 +80,31 @@ export function gains(r,tr=(en,zh)=>zh){
   for(const [k,n] of Object.entries(r.fragments||{}))lines.push(label(n,(catalog.monsters[k]?.name||k)+tr(' fragments','碎片')))
   return [...new Set(lines)].filter(Boolean)
 }
+// 旧存档的战报可能缺字段，首领目标和熟练度各自判断。
+export function feats(r,translate=(en,zh)=>zh){
+  const card=id=>'「'+html(catalog.cards[id]?.name||id)+'」',out=[]
+  if(r.completedTargets&&r.targets?.length){
+    const won=r.targets.filter(t=>r.completedTargets.includes(t.id)),n=won.reduce((sum,t)=>sum+(t.fragments||0),0)
+    const need={turns:['Win by turn ','回合 ≤ '],damageTaken:['Damage taken ≤ ','受伤 ≤ '],cards:['Cards played ≥ ','出牌 ≥ '],steals:['Steals ≥ ','偷盗 ≥ '],breaks:['Armor breaks ≥ ','破甲 ≥ ']}
+    const goal=t=>{
+      const met=won.includes(t),rule=need[t.metric]&&translate(...need[t.metric])+(t.min??t.max)
+      const name=translate(rule||'No potions',met||!rule?t.name:t.name+'（'+rule+'）')
+      return '<span'+(met?' class="met"':'')+'>'+(met?'✓ ':'✕ ')+html(name)+'</span>'
+    }
+    out.push('<p class="goals"><b>'+translate('Boss goals · fragments +','本轮挑战 · 碎片 +')+n+'</b> '+r.targets.map(goal).join(' ')+'</p>')
+  }
+  const m=r.mastery
+  if(m){
+    const steps=m.steps.map(({id,full},i)=>'<b>'+translate('Stage '+(m.stageBefore+i+1)+' done: ','第 '+(m.stageBefore+i+1)+' 段达成：')+
+      (full?translate(card(id)+' is full, 1 Soul Crystal instead',card(id)+'已满，改得魂晶'):translate('learned ','习得')+card(id))+'</b>').join(' ')
+    const gate=m.locked==='lord'?translate('after Scarlet Moon falls','需先击败绯月'):translate('after your bond deepens','需先提升好感')
+    const prize=m.nextFull?translate('1 Soul Crystal','魂晶'):card(m.next)
+    out.push('<p>'+(steps?steps+'<br>':'')+html(m.name)+'　'+(!m.next?translate('Mastery complete','熟练已满'):
+      m.progress>=m.need?translate('Mastery full. Win once more'+(m.locked?' '+gate:'')+' for ','熟练已满，'+(m.locked?gate+'，':'')+'再胜一场可得')+prize:
+      translate('Mastery +','熟练 +')+m.xp+'　·　'+m.progress+' / '+m.need+translate(', then ','，满后得')+prize+(m.locked?translate(' ('+gate+')','（'+gate+'）'):''))+'</p>')
+  }
+  return out.join('')
+}
 const row=(id,c,n='',right='',plan)=>{
   const mark=crest(c),tone=cardTone(c)
   const origin=right?cardSource(id):''
@@ -120,28 +145,39 @@ export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
   let tab='gear',chosen,filter='',confirm='',page='draw'
+  const seen=new Set()
   let allRows
   const forgetRows=()=>{allRows=null}
   const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{menu.close();train(family,draft)},rules)
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'
+  // What wearing g would change, as [stat, difference]. The list and the detail panel share it.
+  function change(g){
+    const worn=equipment(s,g.slot),a=G.gearStats(g),b=worn?G.gearStats(worn):{}
+    return [...new Set([...Object.keys(a),...Object.keys(b)])].map(k=>[k,(a[k]||0)-(b[k]||0)]).filter(([,v])=>Math.abs(v)>1e-6)
+  }
+  // Both arrows mean a trade. Another weapon type is a different deck, so it isn't rated.
+  function hint(g){
+    const worn=equipment(s,g.slot)
+    if(worn&&worn.weaponType!==g.weaponType)return ''
+    const diff=change(g),up=diff.some(([,v])=>v>0),down=diff.some(([,v])=>v<0)
+    return (up?'<span class="good" role="img" aria-label="有属性提升">▲</span>':'')+(down?'<span class="bad" role="img" aria-label="有属性下降">▼</span>':'')
+  }
   function gear(rows){
     const slots=Object.entries(G.SLOT_NAMES).map(([key,name])=>{
       const g=equipment(s,key)
       return action('slot '+key,gem(key,g)+'<span>'+name+'<b>'+(g?title(g):'未穿戴')+'</b></span>',filter===key?'picked':'')
     }).join('')
     const inventory=rows||s.items.filter(g=>!filter||g.slot===filter)
-    const list=rows?'':inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':'Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
+    if(!rows)for(const g of inventory)if(g.fresh)seen.add(g.uid)
+    const list=rows?'':inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':(g.fresh?'<em>新</em>':'')+hint(g)+' Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
     return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+'</div><div class="gearList scroll">'+(inventory.length?list:'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
   }
   function gearDetails(){
     const g=s.items.find(g=>g.uid===chosen)
     let info='<p>这里还没有装备。</p>'
     if(g){
-      const eq=equipment(s,g.slot),on=eq===g,fields=G.gearStats(g),old=eq?G.gearStats(eq):{}
-      const diff=[...new Set([...Object.keys(fields),...Object.keys(old)])].map(k=>{
-        const v=(fields[k]||0)-(old[k]||0)
-        return v?'<span class="'+(v>0?'good':'bad')+'">'+stat(k,v)+'</span>':''
-      }).join('')
+      const eq=equipment(s,g.slot),on=eq===g
+      const diff=change(g).map(([k,v])=>'<span class="'+(v>0?'good':'bad')+'">'+stat(k,v)+'</span>').join('')
       const m=G.equipmentMasteryInfo(s,g)
       const cost=30*(g.tier+1)*(g.upgrade+1)+' G · '+(1+Math.floor(g.upgrade/2))+' 魂晶'
       const gift={common:1,uncommon:2,rare:3,epic:5}[g.quality]
@@ -203,7 +239,7 @@ export function createSatchel(trip,refresh,train){
         (foe.lotusSeeds||foe.lotusLayers?'<p>红莲种子 '+(foe.lotusSeeds||0)+' 枚　红莲 '+(foe.lotusLayers||0)+' 层　每击引燃 +'+(foe.lotusLayers||0)*G.combos.ignition+'%</p>':'')+
         '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+Math.round(G.enemyAttackStat(foe))+'　防御 '+G.bossDefense(s)+(foe.airborne?'（浮空减半）':'')+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
         (foe.stage?'<p class="stageInfo">'+Math.round(foe.stage.hp*100)+'%　'+html(foe.stage.title)+'　'+html(foe.stage.bonus)+'</p>':'')+
-        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。此时结束回合预计受到 '+G.chargeThreat(s,foe)+' 伤害，未扣除我方护盾。</p>':'')+
+        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。'+(G.chargeHeld(b)?'现在结束回合不会触发，下回合结束前打破即可。':'当前所有蓄力合计预计 '+pendingCharge(s)+' 点伤害，未扣除我方护盾。')+'</p>':'')+
         (foe.shattered?'<p class="stageInfo">虚弱　蓄力已打断，本回合受到的伤害增加 '+G.court.vulnerability+'%。</p>':'')+
         (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击，收招后依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
         (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
@@ -262,7 +298,7 @@ export function createSatchel(trip,refresh,train){
     return '<div class="scroll locker">'+items+'<p>'+html(resources.join(' · '))+'</p><h3>额外牌组 '+s.extraDeck.length+' / 10</h3>'+(bosses||'<p>击败领主后，可在这里编入获得的契约。</p>')+'<div class="strip">'+skills+'</div>'+exchange+bonus.join('')+'</div>'
   }
   function journal(){
-    const history=s.logs.slice(-32).reverse().map(v=>'<li>'+html(v.text||v)+'</li>').join('')
+    const history=s.logs.slice(0,32).map(v=>'<li>'+html(v.text||v)+'</li>').join('')
     const all=Object.values(catalog.monsters).filter(d=>d.bossRules)
     const entries=regions.filter(z=>all.some(d=>d.zone===z.id)).map(zone=>{
       const group=all.filter(d=>d.zone===zone.id),seen=group.filter(d=>s.bestiary[d.id]?.seen||s.bestiary[d.id]?.kills)
@@ -283,7 +319,6 @@ export function createSatchel(trip,refresh,train){
     // filter/view commands; edits, tab changes, and reopening render afresh.
     if(!filter&&!allRows){
       allRows=new Map(Array.from(menu.querySelectorAll('.gearList button'),b=>[b.dataset.do.slice(5),b]))
-      menu.addEventListener('close',forgetRows,{once:true})
     }
     filter=slot
     if(slot)chosen=s.equipment[slot]||s.items.find(g=>g.slot===slot)?.uid
@@ -370,12 +405,31 @@ export function createSatchel(trip,refresh,train){
       }
     }
     render(msg)
+    if(type==='tab')showFresh()
   }
+  const fresh=()=>s.items.findLast(g=>g.fresh&&s.equipment[g.slot]!==g.uid)
+  // Gear is listed in the order found, so new finds are at the end.
+  function showFresh(){
+    if(tab!=='gear'||s.battle||chosen!==fresh()?.uid)return
+    const list=menu.querySelector('.gearList')
+    if(list)list.scrollTop=list.scrollHeight
+  }
+  function finishVisit(){
+    forgetRows()
+    if(!seen.size)return
+    // Clear the checkpoint copies too, but leave gear found after this visit alone.
+    for(const items of [s.items,s.checkpoint?.items||[]])for(const g of items)if(seen.has(g.uid))delete g.fresh
+    seen.clear()
+  }
+  // A native close event can arrive after B has already reopened the dialog.
+  menu.addEventListener('close',()=>{if(!menu.open)finishVisit()})
   return function open(name='gear'){
     if(menu.open)return
+    finishVisit()
     tab=name;page=name;filter='';confirm=''
-    chosen=s.equipment.weapon||s.items[0]?.uid
+    chosen=fresh()?.uid||s.equipment.weapon||s.items[0]?.uid
     menu.replaceChildren();render()
     menu.showModal()
+    showFresh()
   }
 }

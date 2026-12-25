@@ -14,7 +14,8 @@ if(!group){
     if(child.error)throw child.error
     if(child.status!==0)process.exit(child.status??1)
   }
-  process.exit(0)
+  const rewards=spawnSync(process.execPath,['check-win-receipt.mjs'],{cwd:new URL('.',import.meta.url),stdio:'inherit'})
+  process.exit(rewards.status??1)
 }
 assert(groups.includes(group))
 const read=f=>fs.readFileSync(new URL('./dist/'+f,import.meta.url),'utf8')

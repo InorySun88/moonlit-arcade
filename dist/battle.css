@@ -44,7 +44,7 @@
 .prompt::after,#turnEnd::after{left:auto;right:-5px}
 .guide{position:absolute;left:var(--edge);top:calc(max(5.8rem,13.21vh) + var(--pic) + 54px);color:#fae3b0;font-size:clamp(12px,.89vw,16px);text-shadow:0 1px 5px #000,0 2px 9px #000;letter-spacing:.088em}
 .guide:not(:empty)::before{content:"✧";padding-right:.49em}
-#battle{--cw:clamp(102px,min(10.16vw,15.53vh),186px);--ch:calc(var(--cw) * 1.392);--dock:clamp(29px,4.34vh,54px);--top:max(env(safe-area-inset-top) + 4px,3.27vh);--zone:min(61.4vw,calc(var(--cw) * 6));z-index:4;isolation:isolate;text-shadow:var(--shadow);font-size:clamp(12px,min(1.094vw,1.81vh),21px);animation:arrival .45s}
+#battle{--turn-height:4.394em;--cw:clamp(102px,min(10.16vw,15.53vh),186px);--ch:calc(var(--cw) * 1.392);--dock:clamp(29px,4.34vh,54px);--top:max(env(safe-area-inset-top) + 4px,3.27vh);--zone:min(61.4vw,calc(var(--cw) * 6));z-index:4;isolation:isolate;text-shadow:var(--shadow);font-size:clamp(12px,min(1.094vw,1.81vh),21px);animation:arrival .45s}
 #battle .curtain{position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#02040af2,rgba(3,6,15,.54) 18%,transparent 36%,transparent 77%,#030717d9),radial-gradient(ellipse,transparent 55%,#01040b93);pointer-events:none}
 #battle>div:not(.curtain),#battle>section,#battle>button{position:absolute}
 #party,#adversaries{top:var(--top);z-index:2;transition:opacity .21s}
@@ -107,7 +107,7 @@
 #remedies button{display:flex;align-items:center;justify-content:center;gap:.42em;padding:.39em .84em}
 #remedies button em{color:#a4d8ee;font-size:.91em}
 #remedies button[aria-disabled=true]{color:#b4afb0;opacity:.73}
-#turnEnd{position:absolute;bottom:calc(var(--dock) + var(--ch) * .338);right:calc(var(--gutter) + .53em);width:min(13.34vw,12em);height:4.394em;line-height:1.19;background:linear-gradient(106deg,#240914f5,#841834,#4f0a21ed);border:1px solid #e5ba80;outline:1px solid #c2996d72;outline-offset:3px;padding-left:.2em;letter-spacing:.18em;box-shadow:0 6px 28px #000a,inset 0 0 12px #ffb9bb21}
+#turnEnd{position:absolute;bottom:calc(var(--dock) + var(--ch) * .338);right:calc(var(--gutter) + .53em);width:min(13.34vw,12em);height:var(--turn-height);line-height:1.19;background:linear-gradient(106deg,#240914f5,#841834,#4f0a21ed);border:1px solid #e5ba80;outline:1px solid #c2996d72;outline-offset:3px;padding-left:.2em;letter-spacing:.18em;box-shadow:0 6px 28px #000a,inset 0 0 12px #ffb9bb21}
 #turnEnd span{display:block;font:600 1.21em var(--serif);margin-bottom:.2em}
 #turnEnd small{display:block;font:500 .672em var(--display);letter-spacing:.247em;color:#f6d2aa}
 #turnEnd:hover{filter:brightness(1.38)}
@@ -262,6 +262,14 @@
 .line::before{content:"";display:block;position:relative;top:-4px;left:50%;width:8px;height:8px;transform:rotate(45deg);background:#ffdb9f}
 .prizes{display:flex;overflow:auto;min-height:3.14em;scrollbar-width:thin;scrollbar-color:#c9a268 #160f1766;flex-wrap:wrap;justify-content:center;gap:.71em;color:#ffdc9b;margin:1.48em 0}
 .prizes span{padding:.46em .88em;border:1px solid #ceb47a6e;background:#eeb55c0c}
+#resolution p b{color:var(--gold);font-weight:500}
+#resolution p :is(b,span){display:inline-block;margin:0 .42em}
+#resolution .goals span:not(.met){color:#a9a3a8}
+/* 首领战的清单最长，下面的说明也最多，收紧间距让清单仍能看全。 */
+#resolution:has(.goals) h2{margin:.04em 0 .12em}
+#resolution:has(.goals) :is(.line,.prizes){margin-block:.7em}
+#resolution:has(.goals) p{line-height:1.5;margin:.24em 0}
+#resolution:has(.goals) .primary{margin-top:.6em}
 #resolution .primary{margin-top:1.54em;min-width:11.61em}
 @keyframes arrival{from{filter:brightness(0);opacity:0}to{filter:none;opacity:1}}
 @keyframes reveal{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:blur(0)}}
@@ -326,6 +334,7 @@
 #satchel .gearList button{margin-bottom:.51em;background:#02071233}
 .gearList i{margin-left:auto;color:#e4c693;font-size:.83em;white-space:nowrap}
 .gearList em{font-size:.83em;display:block;margin-top:.31em;color:#c1cbd5}
+.gearList i em{display:inline;margin:0 .4em 0 0;color:#ffe5aa;font-size:1em;font-style:normal}
 .rare b,.good{color:#9ce7db}
 .epic b{color:#d0b4ff}
 .gearInfo{padding:1.73em 1.42em;border-left:1px solid var(--rule);background:linear-gradient(106deg,#222c3850,transparent)}
@@ -461,8 +470,32 @@
   #battle:not(.training) #leftDock{bottom:var(--floor);width:var(--side)}
   #battle:not(.training) #skip{bottom:calc(var(--floor) + 2 * var(--tool) + 12px)}
 }
+/* Fingers: the potion, deck and status buttons match the tools across the hand. Six buttons (steal plus two contracts) need the rows, so those stay compact. */
+@media(any-pointer:coarse) and (max-height:609px) and (orientation:landscape),(any-pointer:coarse) and (min-width:771px) and (max-width:1366px) and (orientation:landscape){
+  #battle:not(.training){--tool:clamp(36px,11.3dvh,44px)}
+  #battle:not(.training) #remedies:not(:has(:nth-child(6)))>:is([data-act=potion],[data-act=draw],[data-act=details]){flex:1 0 auto;min-height:var(--tool)}
+  #battle:not(.training) #skip{min-height:var(--tool)}
+  #battle:not(.training) #skill.omenTitle{bottom:max(34%,calc(var(--floor) + 3 * var(--tool) + 16px))}
+  #battle #battleLesson button{min-height:36px}
+  /* Three live target buttons and their wrapping statuses own a scrollable
+     lane. Reserve the actual End Turn height and a finger-width gap above the tools; a 4px visual outline
+     alone still lets touch hit adjustment snap to a clipped target. */
+  #battle:not(.training) #adversaries:has(>.enemy:nth-child(3)){max-height:calc(100% - var(--top) - var(--floor) - 2 * var(--tool) - var(--turn-height) - 30px);overflow-y:auto;overscroll-behavior:contain}
+  #battle:not(.training) #adversaries:has(>.enemy:nth-child(3))>.enemy{flex:none}
+}
+@media(any-pointer:coarse) and (max-height:350px) and (orientation:landscape){
+  #battle:not(.training) #adversaries:has(>.enemy:nth-child(3)){gap:.12em}
+  /* Five actions still get full-height targets. Save vertical whitespace
+     in the meter, not in its text, bar, buttons or the portrait above it. */
+  #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) .heatGauge{padding-block:.18em .23em}
+  #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) .heatGauge>i{margin-block:.20em .23em}
+  #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) #resources{margin-bottom:.2em}
+  #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) .shadowGauges{margin-top:.15em}
+  #battle:not(.training) #remedies:has(>:nth-child(5):last-child){gap:2px}
+}
+
 @media(max-height:609px) and (orientation:landscape){
-  #battle{--dock:4.35dvh;--cw:min(10.53vw,18dvh);--zone:59vw;--pic:10.33dvh;--gutter:max(3vw,var(--cutout) + 6px);--top:max(4.21dvh,env(safe-area-inset-top) + 4px);font-size:clamp(10px,2.73vh,13px)}
+  #battle{--turn-height:3.44em;--dock:4.35dvh;--cw:min(10.53vw,18dvh);--zone:59vw;--pic:10.33dvh;--gutter:max(3vw,var(--cutout) + 6px);--top:max(4.21dvh,env(safe-area-inset-top) + 4px);font-size:clamp(10px,2.73vh,13px)}
   #subtitle{display:none}
   #chain{width:16em;font-size:.85em}
   #adversaries:has(.enemy+.enemy)~#skill.strike,#skill.strike{top:3%}
@@ -474,7 +507,7 @@
   .hpTrack{height:.45em}
   .cardLabel{height:auto;bottom:12%}
   .cardLabel b{font-size:calc(var(--cw) * .167)}
-  #turnEnd{height:3.44em;width:14.7vw}
+  #turnEnd{height:var(--turn-height);width:14.7vw}
   #turnEnd span{font-size:1.11em}
   #arenaTools{bottom:2.92vh;gap:.24em}
   #arenaTools button,#arenaTools .voice{min-height:2.39em;padding:.48em}
@@ -493,6 +526,9 @@
   #resolution h2{font-size:3.42em;margin:.19em auto}
   #resolution .line,.prizes{margin:.71em auto}
   #resolution .primary{margin-top:.31em}
+  #resolution:has(.goals){width:50vw}
+  #resolution:has(.goals) h2{font-size:2.3em}
+  #resolution:has(.goals) :is(.line,.prizes){margin-block:.45em}
   #satchel{height:94dvh;padding:13px;max-height:94vh}
   #satchel .tabs{margin:0 0 .31em;padding:0 0 .31em}
   #satchel .tabs>span{font-size:1.23em}
@@ -856,6 +892,10 @@
   #turnEnd small{font-size:clamp(10px,2.81vw,14px)}
 }
 @media(max-height:480px) and (orientation:landscape){
+  /* A two-line purple-shield deadline must fit the short landscape control.
+     Grow upward from its existing dock; do not crop/downsize the risk text. */
+  #battle:has(#adversaries .enemy.charging) #turnEnd{min-height:44px;padding-block:1px}
+  #battle:has(#adversaries .enemy.charging) #turnEnd span{margin-bottom:0;line-height:1.12}
   #recovery{bottom:4px;padding:.42em .9em;width:56vw;font-size:13px}
   #recovery .coolTrack{margin:.24em 0 .36em}
 }

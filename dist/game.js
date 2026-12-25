@@ -276,7 +276,7 @@ async function boot(){
   try{const saved=storage?.getItem(motionKey);if(saved==='on'||saved==='off')motion.checked=saved==='on'}catch{}
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
-  let last=performance.now(),running=true,settingsWatch,freeArea,toastTimer,quietTimer,sound=false
+  let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
@@ -321,9 +321,16 @@ async function boot(){
   function startWalk(){
     if(trip.awakening){
       guideNPC.prepare()
-      return conversation()
+      conversation()
+      return rehearseGuide(0)
     }
     resumeWalk()
+  }
+  // Fujino is first seen in the frame after the opening closes. Get her ready behind it, a little at a time.
+  function rehearseGuide(wait){
+    setTimeout(()=>{
+      if(running&&story.open)rehearseGuide(guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand)?16:150)
+    },wait)
   }
   function resumeWalk(newGame=false,teach=false){
     const saved=trip.begin({newGame,teach})
@@ -1094,29 +1101,26 @@ async function boot(){
   }
   function animate(now){
     if(!running)return
-    const elapsed=Math.max(0,(now-last)*.001)
+    const elapsed=last===null?1/60:Math.max(0,(now-last)*.001)
     last=now
-    if(!document.hidden&&(!paused()||atPost()&&!phoneRotation.open))draw(Math.min(elapsed,.07),elapsed)
-    else if(!document.hidden&&!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null)lookAtAltar()
-    else if(soleTitleSettings())return parkTitleSettings()
+    if(!moving()&&!turning())return park()
+    if(!document.hidden)moving()?draw(Math.min(elapsed,.07),elapsed):lookAtAltar()
     requestAnimationFrame(animate)
   }
-  function soleTitleSettings(){
-    return view==='title'&&prefs.open&&!musicBox.open&&!covered()&&!document.querySelector('dialog[open]:not(#preferences)')
-  }
-  function parkTitleSettings(){
-    // This already-queued frame drew nothing. Inputs and resize can still draw
-    // synchronously; keep the normal loop for every other modal and view.
-    const watch=settingsWatch=new MutationObserver(()=>{
-      if(soleTitleSettings())return
+  const moving=()=>!paused()||atPost()&&!phoneRotation.open
+  const turning=()=>!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null
+  function park(){
+    // This already-queued frame drew nothing: the world stands still behind a
+    // dialog. Ask for no more until it moves. Inputs and resize draw synchronously.
+    const watch=parked=new MutationObserver(()=>{
+      if(!moving()&&!turning())return
       watch.disconnect()
-      settingsWatch=null
-      last=performance.now()
+      parked=null
+      last=null // an idle page's next frame can be stamped before this moment; count it as one frame
       requestAnimationFrame(animate)
     })
-    // Observe only real panel/view transitions, not changes inside the game UI.
-    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open']})
-    watch.observe(body,{attributeFilter:['data-view']})
+    // Every pause is a dialog. A story can also change its shot while open.
+    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open','data-shot']})
   }
   function controls(){
     $('portrait').hidden=view==='free'
@@ -1141,7 +1145,7 @@ async function boot(){
       lastPinch=0
     }
     phoneRotation.addEventListener('rotationchange',()=>{
-      if(!settingsWatch)last=performance.now()
+      if(!parked)last=performance.now()
       if(phoneRotation.open){regionLoading.close();release()}
     })
     function open(d,initialRegion){
@@ -1677,7 +1681,7 @@ async function boot(){
       if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
     })
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!settingsWatch)last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
       if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return

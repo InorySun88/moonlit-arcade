@@ -7,9 +7,10 @@ import {wallGuide,knowsJuzo} from './outer-wall-plan.js'
 import {clamp,fade,lerp} from './geometry.js'
 import {benefit} from './rules/resonance.js'
 import {skillTint} from './duel.js'
+import {feats} from './satchel.js'
 import {practiceRound,opponents} from './practice.js'
 import {trainees,latestChoice} from './practice-roster.js'
-import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo,practiceGateHint} from './combos.js'
+import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
 import {clauses} from './card-view.js'
 
@@ -187,7 +188,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       field.innerHTML=button('pass',hintKey('G',sight.label),'prompt passage lookout')
       return
     }
-    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'沿金线向北，穿过烛火祭坛':lord?trip.bossReason():''
+    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?translate('Follow the golden line north past the Candle Altar.','沿金线向北，穿过烛火祭坛'):lord?trip.bossReason():''
     const note=trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscription(s)
     const [west,east]=trip.map.avenuePlan?.seals||[]
     const flank=west?.open&&east?.open?'两侧门已开':west?.open?'西出还甲门':east?.open?'东出止乐门':''
@@ -314,7 +315,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const list=gains(res.loot||{})
       const note=res.event?.kind==='inscription'&&inscription(s)
       if(note)hint(note+'　'+list.join('　'),4700)
-      else if(list.length)hint('获得 '+list.join('　'))
+      else if(list.length)hint('获得 '+list.join('　'),list.length>3?4700:undefined)
       else hint(res.event?.en?translate(res.event.en,res.event.text):res.event?.text?.slice(0,64)||'调查完成')
     }
     fieldUI()
@@ -395,7 +396,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         const phase=({burst:'爆发',down:'倒地'})[u.bossMode]
         const gauge=(u.stage?.form==='dying'?'':tag('怒气',meter(u.rage)))+(selected?tag('打断所需命中',intent?.interruptLeft):'')
         const stage=u.stage?'<span class="foeStance '+(u.stage.form||'')+'" title="'+html(u.stage.bonus)+'">'+html(u.stage.title)+
-          (u.shattered?'<em>虚弱 · 易伤 +'+G.court.vulnerability+'%</em>':u.violet?'<em>本回合破盾</em>':'')+'</span>':''
+          (u.shattered?'<em>虚弱 · 易伤 +'+G.court.vulnerability+'%</em>':u.violet?'<em>'+(chargeHeld(b)?'下回合内':'本回合')+'破盾</em>':'')+'</span>':''
         const telegraph=u.violet?'蓄力 · '+u.stage.name:selected?(phase?phase+' · ':'')+(intent?.name||'行动'):''
         const tags=airTag(u)+lotusTag(u)+zenithTag(u)+tag('护盾',u.enemyBlock)+tag('破绽',u.exposed?u.exposed+'%':'')+effects(u)+tag('失衡',u.imbalance?meter(u.imbalance)+'/'+meter(G.imbalanceLimit(s,u)):0)+gauge
         return button('target '+i,'<div><div class="row"><em>'+(d?.fieldBoss?'<b class="bossLabel">BOSS</b> ':'')+'Lv. '+u.level+'</em><strong>'+html(u.name)+'</strong></div>'+
@@ -462,19 +463,19 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         button('deal','流派试战','tryArt')+(trip.actor?'':button('custom','我的牌组','tryArt'))+button('watch','连招演示','tryArt')
       const foe=b.enemies[0],shield=b.shieldTurn===b.turn
       const label=!shield&&foe.stage?.form?'对手出招':'结束回合'
-      const detail=shield?(foe.violet?'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:b.mirrorPractice||b.sunPractice?'对手出招 · 散热':'散热 · 恢复生命'
+      const detail=shield?(foe.violet?chargeHeld(b)?'保留紫盾':'释放蓄力':'解除虚弱'):foe.stage?.form?foe.stage.title:b.mirrorPractice||b.sunPractice?'对手出招 · 散热':'散热 · 恢复生命'
       end.innerHTML='<span>'+label+'</span><small>'+html(detail)+'</small>'
       end.setAttribute('aria-label',label+'（空格）')
       end.classList.remove('needed')
       return
     }
     box.innerHTML=b.summon?'<div class="aether"><b>'+b.energy+'</b><em> / '+s.energyMax+'</em></div>召唤行动力':heat
-    const threat=pendingCharge(s)
+    const threat=pendingCharge(s),held=chargeHeld(b),shielded=b.enemies.some(e=>e.hp>0&&e.violet)
     const loss=Math.max(0,threat-b.block),rate=coolingRate(s)
-    const speedText=threat?loss?'蓄力 −'+loss:'护盾可挡':b.enemies.some(e=>e.hp>0&&e.violet)?'闪避蓄力':b.summon?'END TURN':'散热 '+rate+'%/秒'
+    const speedText=threat?loss?'蓄力 −'+loss:'护盾可挡':held?'下回合才释放':shielded?'蓄力可防':b.summon?'END TURN':'散热 '+rate+'%/秒'
     end.classList.toggle('threat',!!threat)
     end.classList.toggle('lethal',loss>=G.actorHP(s))
-    end.title=threat?'紫盾未破，结束回合将触发蓄力。预计伤害 '+threat+'，抵挡后损失 '+loss+' 生命。':b.summon?'':('预计散热 '+(b.heat/rate).toFixed(2)+' 秒，不计敌方行动和加热')
+    end.title=threat?'紫盾未破，结束回合将触发蓄力。预计伤害 '+threat+'，抵挡后损失 '+loss+' 生命。':held?'紫盾刚展开。现在结束回合不会触发蓄力，敌人也不出招，下回合结束前打破即可。':shielded?'紫盾未破，敌方将释放蓄力；当前防御预计可免去本次蓄力伤害。':b.summon?'':('预计散热 '+(b.heat/rate).toFixed(2)+' 秒，不计敌方行动和加热')
     end.setAttribute('aria-label','结束回合（空格） '+speedText+' '+end.title)
     end.innerHTML='<span>结束回合</span><small>'+speedText+'</small>'
     end.classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i)))
@@ -505,7 +506,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       p?.blade?.open?'开刃 · '+G.combos.spirit.ranks[p.blade.rank]:
       p?.vent?'排热 '+(p.heatUsed-b.heatUsed)+'%':
       p?.payment?'支付 '+p.payment.amount+' 点生命值':
-      foe.violet?'本回合破盾 · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':
+      foe.violet?(chargeHeld(b)?'下回合内':'本回合')+'破盾 · 终结×3':foe.shattered?'虚弱追击 +'+G.court.vulnerability+'%':
       overheated(b)?'过热 · 可用 '+available(b)+'%':p?.overheat?p.returns?'过热后回手':'此招将过热':
       next?.link?'上限 '+p.heatCap+'% · '+(next.link.keep?'保留已排热量':'已排热量归零'):
       p?.bond?(p.bond.n===2?'极意 · ':'连携 · ')+p.bond.name+' '+benefit(p.bond):b.morph?p?.aspect?.link?p.aspect.link+' · '+p.aspect.info:G.forms.byBoss[b.morph.owner].rule:next?.move?.use?'排热 '+next.move.use+'%':next?.move?.finish?finishTypes[next.move.finish].name+(p.channel?' · '+p.hits+'击':' +100%'):
@@ -862,7 +863,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }[c.kind])
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
     if(c.kind==='warning'){
-      skill.innerHTML+='<small>'+html(c.bonus)+'</small><small>蓄力中 · 本回合击破 '+c.shield+' 点紫盾</small>'
+      skill.innerHTML+='<small>'+html(c.bonus)+'</small><small>蓄力中 · '+(s.battle&&chargeHeld(s.battle)?'下回合内':'本回合')+'击破 '+c.shield+' 点紫盾</small>'
       const row=hud.querySelector('[data-hp="'+c.source+'"]')
       if(row&&!row.parentNode.querySelector('.violetGauge'))row.insertAdjacentHTML('afterend',violetBar(c.source,c.shield,c.shield))
     }
@@ -1038,6 +1039,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:fatal(r.blow))+'</p>'+
       (won?chips(loot,'战利品')+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
+        feats(r,translate)+ // 下一行只给停在旧版胜利画面的存档用
         (r.masteryReward?'<p>武器熟练度　'+html(r.masteryReward.xp||r.masteryReward.amount||r.masteryReward.gained||'已提升')+'</p>':''):
         setbackLines(chips))+
       button('continue',won?'继续探索':translate('Return to checkpoint','归返'),'primary')

@@ -255,6 +255,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     for(let count=0;count<180;count++){
       const q=W.presentation(s),t=W.tutorial(s)
       if(s.cardRewards?.length&&(!q||W.rewardWait(s))){
+        // The satchel marks and selects new finds until it has been looked at once.
+        for(const r of s.cardRewards){const g=r.kind==='equipment'&&s.items.find(g=>g.uid===r.id);if(g)g.fresh=true}
         cards.push(...s.cardRewards.splice(0))
         if(q)requireOK(W.resumeRewards(s))
       }else if(q){
@@ -1045,12 +1047,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if((r.events||[]).some(e=>e.cell===p.position&&e.type==='chest')||p.events[p.position]?.status==='unopened')return '开启宝箱'
     return '调查'
   }
-  const before=()=>({n:s.items.length,gold:s.gold,materials:s.materials,relics:s.relics.length,
+  const before=()=>({n:s.items.length,gold:s.gold,materials:s.materials,relics:s.relics.length,potions:s.potions,
     fragments:{...s.fragments},inv:{...W.data(s).inventory},hp:s.hp})
   const diff=(a={},b={})=>Object.fromEntries(Object.entries(a).filter(([k,v])=>v>(b[k]||0)).map(([k,v])=>[k,v-(b[k]||0)]))
   function collect(prev,cards){
     return {items:s.items.slice(prev.n),cards,gold:s.gold-prev.gold,materials:s.materials-prev.materials,
-      relics:s.relics.slice(prev.relics),fragments:diff(s.fragments,prev.fragments),inventory:diff(W.data(s).inventory,prev.inv)}
+      relics:s.relics.slice(prev.relics),fragments:diff(s.fragments,prev.fragments),inventory:{...diff(W.data(s).inventory,prev.inv),healing_potion:Math.max(0,s.potions-prev.potions)}}
   }
   function unbolt(g,text){
     g.open=true
@@ -1182,7 +1184,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       s.lastBattle.pendingConfirmation=false
       delete s.lastBattle.aftermath
       requireOK(W.resumeStories(s))
-      receipt={...s.lastBattle,...collect(prev,settle())}
+      const loot=collect(prev,settle()),m=s.lastBattle.mastery
+      // The boss or a story reward can unlock the next prize after kill mastery was paid.
+      // Freeze only the explanation now; never repeat the award when showing or loading it.
+      if(m?.next)Object.assign(m,G.nextMasteryPrize(s,m.next))
+      receipt={...s.lastBattle,...loot}
       if(battle.worldEventId===openingEnemy&&!W.data(s).flags.fujino_companion)
         receipt.altarPromise=true
     }else if(s.gameOver)receipt=fallen(battle)

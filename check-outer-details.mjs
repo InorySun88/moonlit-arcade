@@ -26,6 +26,40 @@ const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
 const lights=lighting(scene,{})
 const castle=buildCastle(scene,map,kit,lights)
+// In the first district a batch leaves a pass only when that frame can't show any
+// of its instances. Check small moves and fast turns against the boxes themselves.
+{
+  const t=map.zones.get(0).cells[0]
+  const batches=scene.children.filter(o=>o.name==='Castle masonry'),full=new Map()
+  const camera=new T.PerspectiveCamera(48,16/9,.12,2620),reflected=new T.PerspectiveCamera()
+  const box=new T.Box3(),matrix=new T.Matrix4(),gaze=new T.Vector3(),frusta=[new T.Frustum(),new T.Frustum()]
+  const project=(f,c)=>f.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,c.matrixWorldInverse))
+  castle.update(new T.Vector3(5000,1,5000));for(const o of batches)full.set(o,o.layers.mask)
+  camera.rotation.order='YXZ';lights.U.wet.value=1
+  let left=0,kept=0
+  for(let f=0;f<60;f++){
+    camera.position.set(t.x,t.h+1.8,t.z-f*.11)
+    camera.rotation.set(Math.sin(f)*.5,f<20?f*.004:f*.7,0);camera.updateMatrixWorld()
+    castle.update(camera.position,.016,camera,t.h)
+    reflected.position.copy(camera.position);reflected.position.y=2*t.h-camera.position.y;reflected.up.set(0,-1,0)
+    camera.getWorldDirection(gaze);gaze.y*=-1
+    reflected.lookAt(gaze.add(reflected.position));reflected.updateMatrixWorld()
+    project(frusta[0],camera);project(frusta[1],reflected)
+    for(const o of batches)if(o.visible)for(const [i,bit] of [[0,1],[1,4]]){
+      if(!(full.get(o)&bit))continue
+      if(o.layers.mask&bit){kept++;continue}
+      left++
+      for(let n=0;n<o.count;n++){
+        o.getMatrixAt(n,matrix);box.copy(o.geometry.boundingBox).applyMatrix4(matrix)
+        assert(!frusta[i].intersectsBox(box)||i&&box.max.y<=t.h,'A visible batch left the '+(i?'mirror':'colour')+' pass')
+      }
+    }
+    for(const o of batches)assert.equal(o.layers.mask&2,full.get(o)&2,'The shadow pass keeps its own list')
+  }
+  assert(kept>0&&left>kept/20,'Batches out of view should leave their pass')
+  castle.update(camera.position,.016)
+  for(const o of batches)assert.equal(o.layers.mask,full.get(o),'Without a camera every pass is complete')
+}
 const camera=new T.PerspectiveCamera(55,1,.12,2620)
 function visibleMeshes(p,h){
   castle.update(p,.1,camera,h);scene.updateMatrixWorld(true)

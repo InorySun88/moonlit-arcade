@@ -160,15 +160,22 @@ try{
     for(let i=0;i<expect;i++){
       const l=(await raw()).state.openingLesson,card='#hand [data-id="'+l.uid+'"]'
       await at(card+'.lessonTarget');assert(await p.locator('.heatGauge.lessonTarget').count())
-      const other=await p.locator('#hand .card:not(.lessonTarget)').first().getAttribute('data-i')
+      // Only the taught card glows; the ordinary recommendation must not point elsewhere.
+      const face=await p.locator(card).getAttribute('data-name'),mark=()=>p.locator('#hand .recommended .linkMark').allInnerTexts()
+      assert.deepEqual(await mark(),[touch?'出这张':'Play this'])
+      const other=await p.locator('#hand .card:not([data-name="'+face+'"])').first().getAttribute('data-i')
       await p.keyboard.press(String(+other+1));assert.equal((await raw()).state.battle.cardsPlayed||0,i)
+      const [said,step]=await Promise.all(['#combatMessage','#battleLesson'].map(css=>p.locator(css).boundingBox()))
+      assert(said.y+said.height<=step.y,'the refusal covers the step')
       if(i===1&&touch){
         await p.setViewportSize({width:350,height:740});await at('#phoneRotation[open]')
         assert.equal((await raw()).state.openingLesson.uid,l.uid)
         await p.setViewportSize({width:740,height:350});await p.locator('#phoneRotation').waitFor({state:'hidden'})
       }
       if(i===1&&resume){await reopen();await at('#battleLesson[data-step=card]');assert.deepEqual((await raw()).state.openingLesson,l)}
-      if(touch){await click(card);await at('#explain');await click(card)}
+      // A touch player may tap any identical copy; it says to tap once more.
+      const last=p.locator('#hand [data-name="'+face+'"]').last()
+      if(touch){await last.tap();await at('#explain');assert.deepEqual(await mark(),['再点一次']);await last.tap()}
       else await click(card)
       if(l.discard){
         await at('#mirrorChoice[open]')

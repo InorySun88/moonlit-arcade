@@ -1283,7 +1283,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     if(!ready||blocked)return {ok:false,reason:storageError||'请先进入游戏'}
     const b=s.battle,n=b?.events?.length||0,prev=before()
     const lesson=b?.worldEventId===openingEnemy&&s.openingLesson
-    if(lesson&&(lesson.phase==='guide'?!lessonAllows(s,a):lesson.phase!=='player'))
+    if(lesson&&(lesson.phase==='guide'?!lessonAllows(G,s,a):lesson.phase!=='player'))
       return {ok:false,reason:'请按当前战斗指引操作，或选择跳过教学。'}
     // The editor promises to save, not just to change the deck for this session.
     // Arsenal.edit replaces these two arrays; keep their original references until

@@ -1,11 +1,16 @@
 // Real chest/offer/upgrade/lord rewards → actual fatal attack → Continue →
 // Return. No injected HP, heat, inventory or forced win/defeat.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {fujinoPost} from './dist/outer-wall-plan.js'
 import {status} from './dist/friendships.js'
 import {gains} from './dist/satchel.js'
 import {saveSlot} from './dist/save-slots.js'
 export function checkCheckpointLoss({G,make,newMemory}){
+  // The loss list is longest here. Its button stays on screen however little of the list fits.
+  const css=readFileSync(new URL('./dist/battle.css',import.meta.url),'utf8')
+  assert.match(css,/#resolution\{[^}]*overflow:auto/);assert.match(css,/#resolution \.primary\{position:sticky;bottom:0/)
+  assert.match(css,/@media\(max-height:340px\) and \(orientation:landscape\)\{\n  #battle #resolution\{/)
   for(const mode of ['all-cards','challenge']){
     const db=newMemory(),key=saveSlot(mode),j=make(db,mode),s=j.state,limited=mode==='challenge'
     j.begin()

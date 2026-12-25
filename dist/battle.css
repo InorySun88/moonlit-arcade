@@ -108,7 +108,7 @@
 #remedies button em{color:#a4d8ee;font-size:.91em}
 #remedies button[aria-disabled=true]{color:#b4afb0;opacity:.73}
 #turnEnd{position:absolute;bottom:calc(var(--dock) + var(--ch) * .338);right:calc(var(--gutter) + .53em);width:min(13.34vw,12em);height:var(--turn-height);line-height:1.19;background:linear-gradient(106deg,#240914f5,#841834,#4f0a21ed);border:1px solid #e5ba80;outline:1px solid #c2996d72;outline-offset:3px;padding-left:.2em;letter-spacing:.18em;box-shadow:0 6px 28px #000a,inset 0 0 12px #ffb9bb21}
-#turnEnd span{display:block;font:600 1.21em var(--serif);margin-bottom:.2em}
+#turnEnd span{display:block;font:600 1.21em/var(--label-line,normal) var(--serif);margin-bottom:var(--label-gap,.2em)}
 #turnEnd small{display:block;font:500 .672em var(--display);letter-spacing:.247em;color:#f6d2aa}
 #turnEnd:hover{filter:brightness(1.38)}
 #turnEnd.needed{animation:invite 1.2s infinite alternate}
@@ -778,7 +778,7 @@
 @media(max-height:609px) and (orientation:landscape){
   /* Short screens have no room underneath. The raised card already shows the art, so the shared rules take that width. */
   #explain:has(>small){flex-wrap:nowrap;align-items:stretch}
-  #explain:has(>small) img{display:none}
+  #explain img:has(~small){display:none}
   #explain>small{flex:0 0 38%;border-top:0;border-left:1px solid #dbbd8838;padding:0 0 0 .8em;font-size:11px}
 }
 @media(max-height:720px) and (max-width:430px),(max-height:360px) and (orientation:landscape){
@@ -923,8 +923,7 @@
 @media(max-height:480px) and (orientation:landscape){
   /* A two-line purple-shield deadline must fit the short landscape control.
      Grow upward from its existing dock; do not crop/downsize the risk text. */
-  #battle:has(#adversaries .enemy.charging) #turnEnd{min-height:44px;padding-block:1px}
-  #battle:has(#adversaries .enemy.charging) #turnEnd span{margin-bottom:0;line-height:1.12}
+  #battle:has(#adversaries .enemy.charging) #turnEnd{min-height:44px;padding-block:1px;--label-line:1.12;--label-gap:0}
   #recovery{bottom:4px;padding:.42em .9em;width:56vw;font-size:13px}
   #recovery .coolTrack{margin:.24em 0 .36em}
 }
@@ -1037,7 +1036,7 @@
 .practiceFoe>em{color:var(--gold);font:500 max(.75em,12px) var(--serif);float:left;margin-top:-1.28em}
 .practiceFoe .hp{flex-direction:column-reverse}
 .practiceFoe .violetGauge{margin:0}
-.practiceFoe:has(.violetGauge)>em{float:none;display:block;margin:0}
+.practiceFoe>.violetGauge~em{float:none;display:block;margin:0}
 #battle.training:has(.violetGauge) #arenaTools{top:calc(var(--top) + max(9em,114px))}
 #battle.training #arenaTools{top:calc(var(--top) + max(6.6em,85px))}
 #sparring{width:min(70rem,96vw);padding:clamp(14px,2vw,28px);overflow:hidden;font-family:var(--serif)}
@@ -1195,3 +1194,18 @@
 #battle[data-lesson] #comboGuide{visibility:hidden}
 #battle[data-lesson] #explain{z-index:10}
 @media(max-height:520px) and (orientation:landscape){#battleLesson{top:28%;width:min(48vw,27rem);padding:.28em .58em;font-size:11px}#battleLesson p{margin:.05em 0 .1em}#battleLesson button{min-height:25px}}
+
+/* Campaign support: keep the compact meter reachable on narrow touch HUDs. */
+.assistDock{position:relative;display:flex;align-items:center;gap:.35em;margin-top:.3em;pointer-events:auto;font-size:.85em}
+.assistDock :is(button,summary,select){cursor:pointer;font:inherit;color:#fff1da;background:#32213cef;border:1px solid #ac8196;border-radius:4px;padding:.35em .45em}
+.assistDock .assistFull{border-color:#ffcf72;color:#ffdc8b}.assistDock [aria-disabled=true]{color:#c1b2ba}
+.assistKit[open]>div{position:absolute;top:100%;left:0;z-index:4;min-width:95%;display:grid;gap:.4em;background:#261c2df7;padding:.55em}
+.assistMeter{display:block;padding:.07em .2em .22em;background:linear-gradient(90deg,#e5a666 var(--charge),#6d5a70 var(--charge)) left bottom/100% 3px no-repeat}
+.assistKit small{font-size:.95em;color:#ebd6b8}
+
+/* One forced support lesson, using the existing gauge and signed portrait. */
+.postAssist{flex-wrap:wrap}
+.postAssist>div{display:grid;gap:.18em;max-width:22em}
+.postAssist>div small{line-height:1.35;font-size:.95em;color:#ffe4a7}
+.postAssist button.assistFull{outline:2px solid #ffcf72;outline-offset:2px}
+.postAssistPortrait{height:clamp(40px,13dvh,110px);width:auto;object-fit:contain;vertical-align:middle}

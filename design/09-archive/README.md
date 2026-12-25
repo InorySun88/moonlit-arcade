@@ -1,10 +1,12 @@
 # 09　藏书库
 
-[109 室实机图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html) · [全城方位](../castle-atlas.html) · [路线初案](scheme.svg) · [场景与构件设定](study.png) · [施工尺寸](construction.md) · [实机验收](acceptance.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[109 室实机图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/09-archive/index.html) · [全城方位](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.html) · [路线初案](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/scheme.svg) · [场景与构件设定](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/study.png) · [施工尺寸](construction.md) · [实机验收](acceptance.md)
 
 穿过礼拜堂后殿的书桥，长廊尽头有一册展开的巨书。它下方的楼梯通向天球仪。站在井边能看到脚下封存的旧卷、对岸的读台和头顶的栈道，三层都能走到。西翼的绞车能移开守卫立足的梯架，东翼的墨道通到书井底。
 
-[![天球仪厅实机](field/14.webp)](field/14.webp)
+[天球仪厅实机（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/14.webp) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/14.webp)
 
 ## 逐室对照
 
@@ -12,19 +14,19 @@
 
 | 路段 | 设定 | 实机 | 细部 |
 |---|---|---|---|
-| 11 登星大阶 | [五视图](11.webp) | [楼梯口](field/11.webp) | [登阶与回望](field/11-stairs.webp) |
-| 16 鎏金抄本室 | [五视图](16.webp) | [鎏金折页](field/16.webp) | [绕角地毯](field/16-top.webp) |
-| 37 禁典司书之间 | [五视图](37.webp) | [月轮与王座](field/37.webp) | [领主在场](review/rooms-37.jpg) |
-| 66 穹顶密道 | [五视图](66.webp) | [隐星密钥](field/66.webp) | [转廊与窄翼](field/66-top.webp) |
-| 73 抄经工坊 | [五视图](73.webp) | [抄经台](field/73.webp) | [四壁陈列](field/73-facades.webp) |
-| 74 蓝墨铺 | [五视图](74.webp) | [月泉与墨池](field/74.webp) | [四向实机](field/74-walls.webp) |
-| 93 钟盘望台 | [五视图](93.webp) | [望台与群楼](field/93.webp) | [望向东塔](field/93-walk.webp) |
+| 11 登星大阶 | [五视图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/11.webp) | [楼梯口](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/11.webp) | [登阶与回望](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/11-stairs.webp) |
+| 16 鎏金抄本室 | [五视图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/16.webp) | [鎏金折页](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/16.webp) | [绕角地毯](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/16-top.webp) |
+| 37 禁典司书之间 | [五视图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/37.webp) | [月轮与王座](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/37.webp) | [领主在场](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/review/rooms-37.jpg) |
+| 66 穹顶密道 | [五视图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/66.webp) | [隐星密钥](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/66.webp) | [转廊与窄翼](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/66-top.webp) |
+| 73 抄经工坊 | [五视图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/73.webp) | [抄经台](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/73.webp) | [四壁陈列](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/73-facades.webp) |
+| 74 蓝墨铺 | [五视图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/74.webp) | [月泉与墨池](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/74.webp) | [四向实机](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/74-walls.webp) |
+| 93 钟盘望台 | [五视图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/93.webp) | [望台与群楼](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/93.webp) | [望向东塔](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/field/93-walk.webp) |
 
-109 张设定图由 ImageGen 按[房间资料](prompt.txt)逐室生成。手绘式设定中的透视、开口和比例有偏差，实装采用游戏地图的轮廓、标高和通路。图录及图片只存放在设计目录。
+109 张设定图由 ImageGen 按[房间资料](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/prompt.txt)逐室生成。手绘式设定中的透视、开口和比例有偏差，实装采用游戏地图的轮廓、标高和通路。图录及图片只存放在设计目录。
 
 ## 由书桥到舞踏馆
 
-[![北向分层图。红色方点为内闸，金色为楼梯](routes.png)](routes.svg)
+[北向分层图。红色方点为内闸，金色为楼梯（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/routes.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/routes.svg)
 
 以下均从 10 号后殿书桥门格走到 1 号东扉门格，七闸关闭，按图中指定地点逐段取最短通路。格边计入楼梯，房号保留旧剧情编号。
 
@@ -36,7 +38,7 @@
 
 正面在伏廊遇两名守卫。先去西翼移走梯架，可以回伏廊少打一人，也可以沿抄经楼上行。东绕可直接从底厅上西阶，图中选择折回东哨，沿墨道登上测廊。黄道阶以上另有支线，从讲坛折阶升至穹顶螺阶，向西进入禁典司书之间，向上抵达天文穹顶。领主和三场秘仪均在侧线。
 
-[![书井、楼层与两翼阶梯](structure.png)](structure.svg)
+[书井、楼层与两翼阶梯（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/structure.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/09-archive/structure.svg)
 
 ## 七处回程门
 

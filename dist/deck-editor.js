@@ -1,7 +1,7 @@
 import {G,catalog,actual} from './rpg.js'
 import {families,keys,disciplines,stylesOf,category,shadow} from './rules/katana-schools.js'
 import {cardRule,usesHeat,finishTypes} from './combos.js'
-import {html,action,face,description,crest,cardTone,cardSource,ruleLine} from './card-view.js'
+import {html,action,face,paintedFace,retryCardArt,description,crest,cardTone,cardSource,ruleLine} from './card-view.js'
 import {practice} from './practice.js'
 
 const {cards}=catalog,A=G.arsenal
@@ -21,7 +21,7 @@ export function deckDraft(s,family){
   let cursor=0,base=history[0],kept
   function addReason(id){
     const c=cards[id],list=history[cursor]
-    if(!A.fits(id,family))return c?.mantle?families[c.family]+'限定':'不可编入'
+    if(!A.fits(id,family))return c?.mantle?'首胜魂卡在助战槽使用':'不可编入'
     if(G.chapterOne.cardAllowed(s,c)===false)return A.chapter.locked
     if(!s.souls.red[id])return s.campaignMode===A.chapter.mode?A.chapter.unavailable:c.mantle?'首胜'+G.forms.byBoss[c.mantle].lord+'解锁':'Lv.5 解锁'
     if(c.mantle&&list.some(k=>cards[k].mantle))return '只可编入 1 张魂卡'
@@ -121,20 +121,12 @@ function badge(c){
   return m.use?'排'+m.use:'+'+m.heat
 }
 
-// These four card faces are byte-identical to paintings already loaded on entry.
-// Match the TextureLoader's request mode too: an ordinary <img> has a different cache key.
-const paintedFaces={
-  './art/card_arts_bells_4.webp':'./textures/painting0.webp',
-  './art/card_arts_falcon_2.webp':'./textures/painting1.webp',
-  './art/card_arts_clock_6.webp':'./textures/painting2.webp',
-  './art/card_arts_lastlight_1.webp':'./textures/painting3.webp'
-}
 // A tile is at most 128 CSS px wide (89 on phones), so the 320 px copies fill it on a
 // 3.5x phone or 2.5x desktop. "321w" makes denser screens take the original, never a stretched copy.
 // check-card-thumbs.mjs --write makes them; art without one falls back to the original.
-export const small=src=>/^\.\/art\/[^/]+\.webp$/.test(src)&&!paintedFaces[src]?src.replace('/art/','/art/small/'):''
+export const small=src=>/^\.\/art\/[^/]+\.webp$/.test(src)&&!paintedFace(src)?src.replace('/art/','/art/small/'):''
 function artSource(c,tiled=false){
-  const src=face(c),painting=paintedFaces[src],copy=small(src)
+  const src=face(c),painting=paintedFace(src),copy=small(src)
   if(painting)return 'crossorigin="anonymous" data-card-art="'+src+'" src="'+painting+'"'
   // Such dense screens already hold the original for the tile, so larger views use it too.
   const dense=devicePixelRatio>(innerWidth>960?2.5:3.59)
@@ -142,14 +134,6 @@ function artSource(c,tiled=false){
   return 'data-card-art="'+src+'" '+(tiled?
     'sizes="(max-width:960px) 89px, 128px" srcset="'+copy+' 320w, '+src+' 321w" src="'+src+'"':
     'data-full="'+src+'" src="'+copy+'"')
-}
-function retryCardArt({target:image}){
-  const src=image.dataset?.cardArt
-  if(!src)return
-  delete image.dataset.cardArt
-  image.removeAttribute('crossorigin')
-  image.removeAttribute('srcset')
-  image.src=src
 }
 // Larger views open with the small copy at once, then swap in the decoded original.
 function sharpen(box){
@@ -178,8 +162,8 @@ function tile(id,area,index){
 function details(s,d,id){
   const c=cards[id],form=G.forms.byBoss[c.mantle],qty=count(d.list,id),owned=s.souls.red[id]||0
   const error=d.addReason(id),legacy=id.startsWith('monster_'),title=html(c.name)
-  const skills=form?'<details class="origin"><summary>化身专属牌 · '+form.deck.length+' 张</summary><p>'+html(form.rule)+'</p>'+
-    form.deck.map(k=>{const a=G.forms.skills[k];return '<p><b>'+html(a.name)+'</b>　'+html(cardRule(a).label)+'<br>'+html(description(a))+'</p>'}).join('')+'</details>':''
+  const p=form&&G.partyAssists.profiles[form.owner]
+  const skills=p?'<p>固定助战 · '+p.slots.map(slot=>html(G.partyAssists.face(slot.core).name)).join(' → ')+'</p>':''
   return '<div class="detailScroll scroll" style="'+tone(c)+'"><div class="deckArt"><img '+artSource(c)+' alt="">'+
     '<span>'+html(c.rarity)+'</span>'+action('unpin','取消固定','releaseCard')+'</div><div class="cardText"><div class="cardHeading">'+(crest(c)||html(c.school||role(c)))+
     '<small>'+html(role(c))+'</small></div><h3>'+title+'</h3>'+ruleLine(cardRule(c))+
@@ -316,7 +300,7 @@ export function createDeckEditor(trip,refresh,train,rules){
         step.title=why||'加入'+cards[id].name
         step.hidden=kind==='monster'
         el.draggable=!why
-        el.classList.toggle('locked',!s.souls.red[id]||kind==='soul'&&!A.fits(id,family))
+        el.classList.toggle('locked',!s.souls.red[id])
         el.classList.toggle('chosen',id===selected)
         el.querySelector('.included').textContent=n?'×'+n:''
       }

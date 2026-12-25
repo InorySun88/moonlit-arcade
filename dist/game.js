@@ -296,7 +296,7 @@ async function boot(){
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC})
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner})
   let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave')
   const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
@@ -556,7 +556,7 @@ async function boot(){
     const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
-    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)?txt('Juzo','重藏'):
+    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)&&!trip.state.worldState?.flags?.field_post_juzo_departed?txt('Juzo','重藏'):
       trail.target===map.curtain?.winch.exit.other?txt('Barracks Gate','军营正门'):
       trail.target===map.curtain?.outer.back&&trail.auto?txt('Fujino','藤乃'):txt(z.en,z.name)
     const tag=goal+' · '+Math.round(metres)+' m'
@@ -1013,7 +1013,7 @@ async function boot(){
         const line=volleyCaption(volley,map.curtain.breach.open,txt)
         if($('ballistaCue').textContent!==line)caption('ballistaCue',line)
       }
-      gunner.frame(camera,volley,story.hasAttribute('data-wide'),postParty)
+      gunner.frame(camera,volley,story.hasAttribute('data-wide'),postParty,atPost()&&story.dataset.postCue)
       hero.root.visible=false
     }
     guide()
@@ -1035,7 +1035,8 @@ async function boot(){
     }
     audio.water(water)
     const barracks=!demo&&!tour?.actor&&map===origin&&view!=='title'&&!duel.active&&!vista
-    gunner.update(barracks,player,dt,volley,postParty,postParty&&story.hasAttribute('data-post-scan'),motion.checked)
+    gunner.update(barracks,player,dt,volley,postParty,postParty&&story.hasAttribute('data-post-scan'),motion.checked,
+      !!trip.state.worldState?.flags?.field_post_juzo_departed,atPost()&&story.dataset.postCue==='depart')
     const post=staged&&(postParty||trip.state.roomExploration.gateTalk)?map.curtain.breach.trigger:
       barracks&&!ride?fujinoPost(map,trip.state):null
     guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt)
@@ -1217,7 +1218,9 @@ async function boot(){
     }
     function endBarracks(scene){
       if(scene==='gate')trip.finishBarracks('gate')
-      if(scene==='after')trip.finishBarracks('after')
+      if(scene==='recovery'&&trip.finishBarracks(scene))return conversation.barracks('token')
+      if(scene==='token')trip.finishBarracks(scene)
+      if(scene==='after'&&trip.finishBarracks('after')&&trip.state.battle)return play.begin()
       if(!ride&&(scene==='breach'&&trip.finishBarracks('volley')||scene==='volley'&&trip.barracksTalk==='volley')){
         leaveLookout()
         portrait=false;entrance=null
@@ -1226,7 +1229,7 @@ async function boot(){
       }
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks})
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,postExit:gunner.afterDeparture})
     talk.onclick=()=>{
       if(view!=='walk'||tour||talk.hidden||paused())return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')

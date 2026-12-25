@@ -1,16 +1,18 @@
 # 深海人鱼女帝 · 沧珠三叉戟
 
-[全身工程](Tide.blend) · [头肩](Head.blend) · [近景](Tide.glb) · [战斗](Tide-Field.glb) · [离线对照](viewer.html) · [短片](review/motion.mp4) · [逐帧记录](review/README.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![深海人鱼女帝](review/plate.png)
+[全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_tide/blender/Tide.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_tide/blender/Head.blend) · [近景](Tide.glb) · [战斗](Tide-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_tide/blender/viewer.html) · [短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_tide/blender/review/motion.mp4) · [逐帧记录](review/README.md)
+
+[深海人鱼女帝（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_tide/blender/review/plate.png)
 
 ### 造型与来源
 
-月下回廊的巡逻首领。按全身设定和实装，本人左手靠近叉头，右手靠尾珠。实装双腕目标在杆轴上相隔 262 mm，设定姿势展至 489 mm。卡图为反向持戟。沧珠三叉戟、潮冠礼是工程内名称。 [设定图](../court_tide.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
+月下回廊的巡逻首领。按全身设定和实装，本人左手靠近叉头，右手靠尾珠。实装双腕目标在杆轴上相隔 262 mm，设定姿势展至 489 mm。卡图为反向持戟。沧珠三叉戟、潮冠礼是工程内名称。 [设定图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_tide/court_tide.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
 
 保留原模型的脸、蓝眸、鳍耳、金线护腕、贝壳胸衣、提花腰片、鳞尾、折扇形尾鳍与三叉戟。调了眉眼、鼻唇、下颊和后脑，补银珊瑚枝冠、珠坠、发髻、耳坠、胸衣金筋、腰链、成对的披袖和十指握点。戟保留原长 1.983 m，细化中尖和珊瑚枝刃，握杆半径 14.65 mm。尾腹七段转弯，双侧腰鳍各有收折骨。Display 的尾端向本人左侧展开，待机沿用右后方扬尾。保留独立眨眼、Smile、Focus，蓝色视线为贴图。
 
-基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](../../yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
+基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
 
 ### 动作
 
@@ -25,7 +27,7 @@
 
 ### 交付与边界
 
-两档同一套 61 骨、8 张内嵌图、13 段动作和 1600 个时刻，分别为 269,230 / 112,694 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 1375 个，另加 225 个接地或握持修正时刻。两档各复核 1736 个插值姿势，尾腹或尾鳍最低 1 mm。详见[记录](review/README.md)与[预算](budget.json)。
+两档同一套 61 骨、8 张内嵌图、13 段动作和 1600 个时刻，分别为 269,230 / 112,694 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 1375 个，另加 225 个接地或握持修正时刻。两档各复核 1736 个插值姿势，尾腹或尾鳍最低 1 mm。详见[记录](review/README.md)与[预算](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/court_tide/blender/budget.json)。
 
 命中时优先保留戟尖。受双手可达范围、披袖与鳞尾避让限制，戟轴偏角最大 19.80°，右、左腕世界位置最多偏离原模型 475.44、408.76 mm。尤其回潮不能照搬两腕。发梢和衣褶是骨骼随动，侧后方仍有重叠。尾鳍比设定图硬挺，尾腹采用滑行，没有人类足迹。
 

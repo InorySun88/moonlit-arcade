@@ -79,9 +79,16 @@ export function hardware({scene,kit,m,cube,layout,stage,put},g,edge=g.edge){
     if(g!==layout.curtain?.winch){
       const mount=low===edge.cell||low===edge.other?edge:layout.arches.find(e=>!e.stair&&(e.cell===low||e.other===low))
       const p=front(put,mount.x,low.h,mount.z,mount.angle+(mount.cell===low?0:PI))
-      p(kit.escutcheon,m.bronze,2.92,.85,.84,.43,1.26,.21,gold)
-      p(kit.eyelet,m.bronze,2.92,1.41,1.03,1.33,1.36,1.8,gold)
-      p(kit.garnet,m.glow,2.92,1.66,1.12,.071,.24,.09,cold)
+      // Seat the open-air lock on the forecourt-facing bevel of the tall jamb. A wide plate
+      // square to the gate peeks around the shaft when the player walks past Fujino.
+      const outer=mount===layout.curtain?.outer.edge
+      const [u,y,d,w,h,depth,yaw]=outer?[-3.59,1.55,.448,.20,.86,.078,-.45]:[2.92,.85,.84,.43,1.26,.21,0]
+      p(kit.escutcheon,m.bronze,u,y,d,w,h,depth,gold,yaw)
+      const scale=outer?.68:1
+      const fitting=(shape,mat,dy,offset,sx,sy,sz,color)=>p(shape,mat,u+Math.sin(yaw)*offset*scale,
+        y+dy,d+Math.cos(yaw)*offset*scale,sx*scale,sy*scale,sz*scale,color,yaw)
+      fitting(kit.eyelet,m.bronze,.444*h,.04,1.33,1.36,1.8,gold)
+      fitting(kit.garnet,m.glow,.643*h,.06,.071,.24,.09,cold)
     }
   }
   const ward=!!g.outward

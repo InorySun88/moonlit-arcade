@@ -1,6 +1,8 @@
 # 主塔下层 · 逐室验收
 
-[109 室图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/index.html) · [逐室绘制数据](measurements.csv) · [原地形与路线](../README.md) · [可执行检查](../../../check-keep-galleries.mjs)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[109 室图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/rooms/index.html) · [逐室绘制数据](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/rooms/measurements.csv) · [原地形与路线](../README.md) · [可执行检查](../../../check-keep-galleries.mjs)
 
 图录可离线打开，房号从 000 到 108。滑块左侧取自集成版 `6270c50`，右侧为本版，采用相同的自由镜头坐标、朝向和视场角。地图参观图保留玩家，展示进入房间的第一眼。北、东、南、西四张实机各自从室内取景。选择平面图上的机位可查看拍摄方向，悬停在陈设上可查看名称。
 
@@ -62,7 +64,7 @@
 
 固定视场角 63°、画幅 16:9，主景和四向共 545 个机位。可见实例三角面中位数 178,742，峰值 430,554，位于北廷。批次峰值 145，位于井西看台。检查上限为 450,000 面和 200 批。原有竖屏与横屏视线检查的最高值分别为 262,024 面、132 批和 352,413 面、138 批。
 
-[逐室表](measurements.csv)记录 960 × 540 下每间房的原版主景、本版主景、四向和地图参观画面。读数是完整 WebGL 帧的绘制调用与三角面，含反射等渲染过程，参观画面还含人物。同机位主景的整帧三角面中位数从 327,408 增至 390,481，绘制调用中位数从 133 增至 186。
+[逐室表](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/rooms/measurements.csv)记录 960 × 540 下每间房的原版主景、本版主景、四向和地图参观画面。读数是完整 WebGL 帧的绘制调用与三角面，含反射等渲染过程，参观画面还含人物。同机位主景的整帧三角面中位数从 327,408 增至 390,481，绘制调用中位数从 133 增至 186。
 
 连续帧另用 Apple M4 Pro、Chrome for Testing 151.0.7922.34、WebGL 2 和 ANGLE Metal 采样。1280 × 760，均衡画质，开启反射。在 000、003、022、024、028、037、071、080、098、106 的地图落点，原版和本版每处先预热 32 帧再取 180 帧，共 3,600 个样本。各房帧间隔中位数均为 8.3 毫秒，两版各房第 95 百分位最高均为 9.0 毫秒。这组数据受刷新率限制，不代表手机 GPU 的帧率。
 

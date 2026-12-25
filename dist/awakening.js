@@ -1,13 +1,14 @@
 import {catalog,flowBlade} from './rpg.js'
 import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget,knowsJuzo} from './outer-wall-plan.js'
+import {postChapters,postCue,chapterScene} from './field-post-chapters.js'
 import {fieldPostMeeting,gatePursuit,gateShouts,gateRecognition,returnToPost} from './field-post-story.js'
 import {showFriendship} from './friendship-dialog.js'
 import {standingPortrait} from './story-portraits.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
-const barracksVoices={juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari']}
+const barracksVoices={juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari'],cut:['演出','Scene'],help:['助战说明','Assist guide']}
 const icon=id=>'<svg><use href="#'+id+'"/></svg>'
 const number=n=>String(n).padStart(2,'0')
 
@@ -119,13 +120,13 @@ function lessons(t,touch,first,challenge){
   ]
 }
 
-export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks}){
+export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks,postExit=done=>done()}){
   const q=s=>dialog.querySelector(s),next=q('.advance'),back=q('.prev'),skip=q('.skip'),topics=q('.topics')
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
   let story,guide,first,screen,index,post,card
   // The warning, combat briefing and farewell all speak through the same
   // illustrated dialogue surface. Load only the stage art and one-page lookahead.
-  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice='',face='',withFujino=false,upcoming=''}){
+  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice='',face='',withFujino=false,upcoming='',partyOnly=false}){
     release()
     card={advance,previous}
     screen='portrait'
@@ -134,12 +135,12 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       // Fixed sides in the live Field Post: the host on the left, the
       // party on the right. Do not introduce Fujino before her entrance.
       dialog.toggleAttribute('data-post-with-fujino',withFujino)
-      picture('.postSpeaker',standingPortrait('juzo'),'juzo')
+      if(!partyOnly&&voice!=='help'&&voice!=='cut')picture('.postSpeaker',standingPortrait('juzo'),'juzo')
       // Decode the next party pose in its hidden slot before that person
       // speaks. The current cast and speaker still control visibility.
       const ally=standingPortrait('fujino'),hero=standingPortrait('yinling')
       if(withFujino||upcoming===ally)picture('.fujino',ally)
-      if(voice==='yinling'||upcoming===hero)picture('.yinling',hero)
+      if(partyOnly||voice==='yinling'||upcoming===hero)picture('.yinling',hero)
       if(!withFujino&&upcoming===ally)q('.fujino').decode?.().catch(()=>{})
       if(voice!=='yinling'&&upcoming===hero)q('.yinling').decode?.().catch(()=>{})
     }else{
@@ -158,6 +159,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     q('.who span').textContent=notice
     q('.storyText p').textContent=line
     q('.storyCount').textContent=count
+    next.disabled=false
     back.disabled=!previous
     back.textContent=txt('Back','上一页')
     next.querySelector('span').textContent=nextLabel||txt('Next','继续')
@@ -166,6 +168,9 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   }
   function barracks(scene){
     if(scene==='volley')return endBarracks('volley')
+    if(chapterScene(scene))return chapter(scene)
+    delete dialog.dataset.postCue
+    dialog.toggleAttribute('data-post-away',false)
     const existing={
       listen:[
         ['juzo','……一、二、三。嘿，里头的铁锤一落，这块砖就往外蹦。王家工坊还没停炉哪。','…One, two, three. Hah! Every time that hammer falls, this brick jumps. Still firing the forge in the Royal Workshop, then.'],
@@ -181,10 +186,6 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
         ['yinling','大叔，外城门从里面闩住了。你知道怎么进工坊吗？','Sir, the outer gate is barred. Do you know a way into the workshop?'],
         ['juzo','进工坊？这儿就有道门。当年还是我带人砌上的。','The workshop? There’s a door right here. I led the detail that bricked it up.'],
         ['fujino','重藏，等一下！你把弩炮卸下来干什——','Juzo, wait! What are you doing with that—']
-      ],
-      after:[
-        ['fujino','……你倒是先说一声啊！','…A little warning next time!'],
-        ['juzo','啊？哦，忘了。进吧，脚底下当心。','Eh? Oh. Forgot. In you go. Mind the rubble.']
       ]
     }[scene]
     const gate=scene==='gate',flags=trip.state.worldState?.flags||{}
@@ -229,6 +230,45 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
         }})
     }
     page(0)
+  }
+  function chapter(scene){
+    if(trip.barracksTalk!==scene)return
+    const rows=postChapters[scene]
+    const page=(still=false)=>{
+      const i=trip.state.roomExploration.fieldPostPage||0,row=rows[i]
+      if(!row)return
+      const [voice,zh,en,cue]=row,last=i===rows.length-1,stage=postCue[cue==='depart'&&still?'departStill':cue]
+      const go=n=>{
+        const leaving=rows[n]?.[3]==='depart'&&!trip.state.worldState?.flags?.field_post_juzo_departed
+        if(!trip.fieldPostPage(scene,i,n))return
+        if(!leaving)return page()
+        // The authored exit comes BEFORE Fujino's next line. The new spoken
+        // page is already saved: a Continue never replays the departure.
+        dialog.dataset.postCue='depart'
+        dialog.toggleAttribute('data-post-away',true)
+        portrait({voice:'cut',chapter:true,shot:'post',title:txt('Field Post · The Breach','旧军邮站 · 弩炮破墙'),
+          line:'',notice:txt('Juzo heads out through the breach.','重藏穿过墙洞离开。'),
+          advance:()=>{},count:''})
+        next.disabled=true
+        postExit(played=>{
+          if(dialog.open&&dialog.dataset.speaker==='cut'&&trip.barracksTalk===scene)page(!played)
+        })
+      }
+      dialog.dataset.postCue=cue==='depart'?'shrug':cue||''
+      dialog.toggleAttribute('data-post-party',false)
+      dialog.toggleAttribute('data-post-scan',false)
+      dialog.toggleAttribute('data-post-away',!!trip.state.worldState?.flags?.field_post_juzo_departed)
+      dialog.toggleAttribute('data-wide',true)
+      portrait({voice,chapter:true,shot:'post',face:standingPortrait(voice),
+        pose:standingPortrait('fujino'),withFujino:voice!=='help',partyOnly:voice!=='help'&&!!trip.state.worldState?.flags?.field_post_juzo_departed,upcoming:standingPortrait(rows[i+1]?.[0]),
+        title:scene==='token'?txt('Field Post · Juzo Leaves','旧军邮站 · 重藏离去'):txt('Field Post · The Breach','旧军邮站 · 弩炮破墙'),
+        line:txt(en,zh),notice:stage?txt(stage[1],stage[0]):'',count:number(i+1)+'  /  '+number(rows.length),
+        previous:i&&!['depart','grant'].includes(cue)?()=>go(i-1):null,
+        nextLabel:last&&(scene==='after'?txt('Fight','迎战'):scene==='token'?txt('Set out','出发'):null),
+        advance:()=>{if(!last)return go(i+1);closePortrait();endBarracks(scene)}})
+    }
+    // A Continue on this committed page uses the still caption, not the exit again.
+    page(true)
   }
   function altar(notice=''){
     const c=trip.state.altarPromise
@@ -324,7 +364,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       for(const [n,btn] of Array.from(topics.children).entries())btn.setAttribute('aria-pressed',n===i)
     }
     q('.who strong').textContent=!words?'':speaker==='yinling'?txt('Yinling','银绫'):txt('Fujino','藤乃')
-    q('.who span').textContent=speaker==='yinling'?txt('','YINLING'):''
+    q('.who span').textContent=''
     q('.storyText p').textContent=words
     q('.storyCount').textContent=choosing||chatting?'':number(i+1)+'  /  '+number(pages.length)
     back.disabled=first&&!i

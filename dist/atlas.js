@@ -410,7 +410,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         const mirror=area.curtain.mirrors.find(g=>g.source===room)
         const mark=device?.open?' ✓':mirror?' ◈':''
         if(device===area.curtain.breach){
-          const met=knowsJuzo(trip.state)
+          const met=knowsJuzo(trip.state)&&!trip.state.worldState?.flags?.field_post_juzo_departed
           locate('',z.en+mark+(met?' · Juzo':''),z.name+mark+(met?' · 重藏':''),z,device.trigger,0)
         }else if(device===winch&&winchKnown)
           locate('',z.en+mark+' · Mechanism',z.name+mark+' · 机关',z,device.trigger,Math.PI)

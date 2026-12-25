@@ -191,7 +191,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       tip==='与墙边的人交谈'?translate('Talk to the person by the wall',tip):
       tip==='告诉重藏城门的事'?translate('Tell Juzo about the gate',tip):
       tip==='听重藏自言自语'?translate('Listen to Juzo',tip):tip==='看重藏开路'?translate('Watch Juzo clear the way',tip):
-      tip==='与重藏交谈'?translate('Speak to Juzo',tip):tip
+      tip==='与重藏交谈'?translate('Speak to Juzo',tip):tip==='与藤乃交谈'?translate('Speak to Fujino',tip):tip
     const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
     const n=trip.record().position
@@ -308,7 +308,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(s.battle||trip.receipt||s.gameOver)return begin()
     fieldUI(true)
     const post=change?.ok&&trip.barracksTalk
-    if(post==='volley'||post==='after')coach.barracks(post)
+    if(post==='volley'||post==='after'||post==='recovery'||post==='token')coach.barracks(post)
     else if(change?.mutter)coach.barracks('listen')
     else if(change?.grilleHint)coach.grilleHint(change.grilleHint)
   }
@@ -367,10 +367,44 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     chainScale.textContent='补正 '+scale+'%'
     scaleFill.style.transform='scaleX('+scale/100+')'
   }
+  function assistStatus(b,p){
+    const why=G.partyAssists.reason(s,p.id),state=!why&&duel.assistState(p.id)
+    const waiting=state==='loading'||state==='idle'
+    const note=waiting?translate('Loading '+p.name+'…',p.name+'准备中…'):
+      state==='failed'?p.trial?translate('Caption fallback · Assist available','演出以文字提示 · 可助战'):translate('Load failed · Retry','载入失败 · 点此重试'):''
+    return {note,reason:why||(waiting?note:''),ready:!why&&(!note||p.trial&&state==='failed')}
+  }
+  function assistChanged(){
+    // Do not rebuild the open loadout selector or move keyboard focus when
+    // a model finishes loading. Inactive/old scenes never dispatch anything.
+    const b=s.battle,p=b&&G.partyAssists.active(s),btn=hud.querySelector('[data-act="partyAssist"]')
+    if(!p||!btn||btn.parentElement.dataset.owner!==p.id)return
+    const {note,reason,ready}=assistStatus(b,p)
+    btn.querySelector('.assistAvailability').textContent=note
+    btn.classList.toggle('assistFull',ready)
+    if(reason){btn.setAttribute('aria-disabled','true');btn.title=reason}
+    else{btn.removeAttribute('aria-disabled');btn.removeAttribute('title')}
+  }
+  function assistPanel(b){
+    const A=G.partyAssists,p=A.active(s)
+    if(!p||trip.style||b.summon||s.openingLesson&&b.worldEventId==='encounter_early_flow_guard')return ''
+    const charge=A.value(b),{note,reason,ready}=assistStatus(b,p),roster=A.roster(s)
+    const select=(value,options)=>options.map(([id,name])=>'<option value="'+html(id)+'"'+(id===value?' selected':'')+'>'+html(name)+'</option>').join('')
+    const meter='<span class="assistMeter" role="meter" aria-label="'+translate('Assist charge','助战槽')+'" aria-valuemin="0" aria-valuemax="'+A.MAX+'" aria-valuenow="'+charge+'" style="--charge:'+(charge/A.MAX*100)+'%">'+translate('Assist','助战')+' '+charge+'/'+A.MAX+'</span>'
+    if(p.trial)return '<div class="assistDock postAssist" data-owner="juzo"><div><strong>'+html(p.name)+' · '+translate('Trial assist','临时助战')+'</strong><small>'+
+      html(A.pending(s)?translate('Assist gauge full. Tap Assist once for Juzo’s covering attack.','助战槽已满。点「助战」，发动重藏的掩护攻击。'):translate('Juzo’s demonstration is complete. Continue your turn.','重藏助战结束，继续当前回合。'))+'</small></div>'+
+      button('partyAssist',meter+'<span class="assistAvailability" aria-live="polite">'+html(note)+'</span>',ready?'assistFull':'',reason)+'</div>'
+    const ids=A.build(s,p),rows=A.choices(s,p)
+    const kit='<details class="assistKit"><summary>'+html(p.name)+' · '+translate('Loadout','配置')+'</summary><div>'+
+      '<small>'+translate('Hit with a weapon card: +','武器牌命中 +')+A.perAttack+translate('. Full: tap to call.','；槽满后点助战。')+'</small>'+
+      (roster.length>1?'<label>'+translate('Ally','助战者')+' <select data-assist-owner>'+select(p.id,roster.map(x=>[x.id,x.name]))+'</select></label>':'')+
+      ids.map((id,i)=>rows[i].length>1?'<label>'+String(i+1)+' <select data-assist-slot="'+i+'">'+select(id,rows[i].map(k=>[k,A.face(k).name]))+'</select></label>':'<span>'+String(i+1)+' · '+html(A.face(id).name)+'</span>').join('')+'</div></details>'
+    return '<div class="assistDock" data-owner="'+html(p.id)+'">'+button('partyAssist',meter+'<span class="assistAvailability" aria-live="polite">'+html(note)+'</span>',ready?'assistFull':'',reason)+kit+'</div>'
+  }
   function partyStatus(b){
     const party=G.actorHP(s),total=G.actorMax(s)
-    const detail=b.summon?'':G.combos.count(b),soul=G.forms.pending(s)
-    const waiting=soul?'<div class="soulGate">'+html(G.forms.byBoss[soul.mantle].name+' · '+(G.forms.reason(b,soul)||'变身就绪'))+'</div>':''
+    const detail=b.summon?'':G.combos.count(b)
+    const waiting=assistPanel(b)
     const fighter=trip.actor
     const spirit=b.morph?.owner||b.summon?.id.slice(5),portrait=spirit?facePic(catalog.monsters[spirit]?.bossRules?likeness(spirit):illustration(spirit)):fighter?facePic(fighter.portrait):playerPic
     const name='<strong>'+html(catalog.monsters[spirit]?.name||fighter?.name||'银绫')+'</strong>'
@@ -462,6 +496,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   function resources(b){
     const end=$('turnEnd'),box=$('resources'),heat=heatMeter(b)
+    end.disabled=!trip.style&&!!G.partyAssists.pending(s)
     if(b.freePractice){
       end.classList.remove('lethal','threat')
       const fighter=trip.actor
@@ -498,7 +533,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     end.title=threat?'紫盾未破，结束回合将触发蓄力。预计伤害 '+threat+'，抵挡后损失 '+loss+' 生命。':held?'紫盾刚展开。现在结束回合不会触发蓄力，敌人也不出招，下回合结束前打破即可。':shielded?'紫盾未破，敌方将释放蓄力；当前防御预计可免去本次蓄力伤害。':b.summon?'':('预计散热 '+(b.heat/rate).toFixed(2)+' 秒，不计敌方行动和加热')
     end.setAttribute('aria-label','结束回合（空格） '+speedText+' '+end.title)
     end.innerHTML='<span>结束回合</span><small>'+speedText+'</small>'
-    end.classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i)))
+    end.classList.toggle('needed',!b.hand.some((_,i)=>!G.cardReason(s,i))&&!end.disabled)
     if(trip.trial){
       $('remedies').innerHTML=button('free','自由试招')+button('watch','连招演示')+button('deal','重新发牌')
       return
@@ -879,11 +914,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const name=contract?monster?.name||c.name:spirit?spirit[0]:c.name
     const title=card?.school||monster?.name
     const phase={special:'秘技',ultimate:'奥义',burst:'爆发',burst_ultimate:'爆发奥义'}[c.phase]
-    const tagline=c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
+    const tagline=(c.assistant&&(c.assistant==='juzo'?'重藏':G.partyAssists.profiles[c.assistant].name)+' · 助战')||c.bond||(c.awakening?'魂卡 · 化身':c.aspect?G.forms.byBoss[c.aspect].lord:'')||c.technique||c.label||(contract?'契 约':spirit?'魔物 · '+spirit.at(-1):{
       warning:'转 阶 · 蓄 力',break:'BREAK',enemy:'ENEMY',portrait:(title?title+' · ':'')+(phase||'奥义'),
       intro:isLord(trip.current())?'LORD · 领主':monster?.fieldBoss?(duo?'DUAL BOSS · 双王':'BOSS · 巡逻首领'):'ENCOUNTER',turn:'NEXT TURN',strike:c.hot?'高 热':trip.actor?.name||'银 绫'
     }[c.kind])
     skill.innerHTML=name?'<em>'+html(tagline)+'</em><b>'+html(name)+'</b>':''
+    if(c.assistant==='juzo')skill.insertAdjacentHTML('afterbegin','<img class="postAssistPortrait" src="./art/awakening/juzo-standing.webp" alt="重藏">')
     if(c.kind==='warning'){
       skill.innerHTML+='<small>'+html(c.bonus)+'</small><small>蓄力中 · '+(s.battle&&chargeHeld(s.battle)?'下回合内':'本回合')+'击破 '+c.shield+' 点紫盾</small>'
       const row=hud.querySelector('[data-hp="'+c.source+'"]')
@@ -1184,7 +1220,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       }
     }
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
-    duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,insert:on=>hud.classList.toggle('insert',on)},trip)
+    duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,assistChanged,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
   function end(switching=false){
     tutor.clear()
@@ -1267,7 +1303,19 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return
     }
     if(type==='speed'){speed=speed===1?2:speed===2?3:speed===3&&trip.style?.5:1;$('arenaTools').querySelector('button').textContent='× '+speed;return}
-    if(type==='auto'&&!trip.style)return toggleAuto(!auto)
+    if(type==='partyAssist'&&!trip.style&&s.battle&&!duel.locked){
+      const p=G.partyAssists.active(s)
+      if(!p)return
+      const why=G.partyAssists.reason(s,p.id)
+      if(why)return notice(why)
+      toggleAuto(false)
+      if(duel.prepareAssist(p.id)!=='ready'){
+        assistChanged()
+        return notice(assistStatus(s.battle,p).note) // loading/retry never spends or queues
+      }
+      return act({type,id:p.id})
+    }
+    if(type==='auto'&&!trip.style)return G.partyAssists.pending(s)?notice(G.partyAssists.prompt):toggleAuto(!auto)
     if(type==='cancel'){
       // An idle touch preview only changed the peek mark and explanation, not the cards.
       const peekOnly=selection>=0&&!drag&&!queued&&!demo&&duel.active&&!duel.locked&&s.battle
@@ -1356,7 +1404,23 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   $('phoneRotation').addEventListener('rotationchange',cancelDrag)
   window.addEventListener('blur',cancelDrag)
   window.addEventListener('resize',cancelDrag)
+  hud.addEventListener('change',e=>{
+    const el=e.target
+    if(!el.matches('[data-assist-owner],[data-assist-slot]')||duel.locked||!s.battle)return
+    const A=G.partyAssists,p=A.active(s)
+    if(!p)return
+    let id=p.id,ids
+    if(el.hasAttribute('data-assist-owner'))id=el.value
+    else{ids=A.build(s,p).slice();ids[+el.dataset.assistSlot]=el.value}
+    const res=trip.dispatch({type:'assistConfig',id,cards:ids})
+    if(!res.ok)notice(res.reason)
+    const refocus=el.hasAttribute('data-assist-owner')?'[data-assist-owner]':'[data-assist-slot="'+el.dataset.assistSlot+'"]'
+    partyStatus(s.battle)
+    const kit=$('duelist').querySelector('.assistKit')
+    if(kit){kit.open=true;(kit.querySelector(refocus)||kit.querySelector('summary')).focus({preventScroll:true})}
+  })
   hud.onclick=e=>{
+    if(e.target.closest('.assistKit'))return
     const card=e.target.closest('[data-i]')
     if(card){if(!e.detail)use(+card.dataset.i);return}
     if(e.target===hand||drag)return
@@ -1387,6 +1451,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     }
     if(guided()&&e.target.closest?.('#battleLesson')&&['Enter','Space','Tab'].includes(k))return false
     // Let the roster's button activate and tab like a native control.
+    if(e.target.closest?.('.assistDock')&&['Enter','Space','Tab','ArrowDown','ArrowUp'].includes(k))return false
     if(e.target.tagName==='SELECT'||(k==='Enter'||k==='Space'||k==='Tab')&&e.target.closest?.(rosterTrigger))return false
     if(e.repeat)return true
     if(k==='Escape'){if(drag||queued||demo||selection>=0)command('cancel');else if(trip.style)command('exitPractice');else preferences()}

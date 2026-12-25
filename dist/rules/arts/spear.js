@@ -48,11 +48,15 @@ export const spear={
       // Only spears that went off are gone. A standard's volley pulls nothing.
       for(const [i,x] of art.strikes.entries())if(x.target&&struck[i]){
         b.pulled=true
-        delete b.enemies.find(e=>e.instanceId===x.target).spearMarks
+        // The pull happened even if its marked owner died and left the field.
+        delete b.enemies.find(e=>e.instanceId===x.target)?.spearMarks
       }
       return
     }
-    for(const e of alive(b))if(main.has(e.instanceId)||m.school==='relay')
+    // A relay plants on the formation the thrust actually hit, not a fresh
+    // formation that appeared after its last impact.
+    const spread=m.school==='relay'&&b.enemies.some(e=>main.has(e.instanceId))
+    for(const e of alive(b))if(main.has(e.instanceId)||spread)
       e.spearMarks=Math.min(markCap,marks(e)+art.plant+(m.school==='gale'&&e.airborne?2:0))
   },
   readout:b=>['枪标 '+marks(b.enemies[b.enemyIndex])+'/'+markCap,b.banners&&'军旗 '+b.banners+'/4'].filter(Boolean).join(' · ')

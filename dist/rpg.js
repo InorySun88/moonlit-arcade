@@ -14,6 +14,7 @@ import {areaMap,span} from './area.js'
 import {rise} from './tower.js'
 import {votiveAt,openAisle} from './votive.js'
 import {covenants,collectSeals,offerSeal,status as bondStatus} from './friendships.js'
+import {postChapters,chapterScene} from './field-post-chapters.js'
 import {birth,postGuards,operateWall,crossed,knowsJuzo,depthLock,depthLockEn} from './outer-wall-plan.js'
 import {regions,upperGalleries} from './regions.js'
 import './rules/corridor-bosses.js'
@@ -96,7 +97,7 @@ function checkpointLoss(s){
 
 const win=s=>s.lastBattle?.outcome==='win'&&s.lastBattle?.pendingConfirmation
 const requireOK=r=>{if(r&&!r.ok)throw Error(r.reason||'事件暂时无法结算');return r}
-const storyVersion=12,wallRevision=4,cellarRevision=4
+const storyVersion=13,wallRevision=4,cellarRevision=4
 // The room grid is rebuilt by exploration.record. Persist the rolls, including
 // empty cells, so revisiting a quiet spot can never turn it into a chest.
 const packed=new WeakMap()
@@ -995,11 +996,22 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   function barracksTalk(){
     if(!ready||map!==entry||blocked||receipt||s.battle||s.gameOver)return
     const phase=s.roomExploration.fieldPostPhase
-    if(wall.breach.open)return location===wall.breach.trigger&&phase==='after'?'after':undefined
+    if(wall.breach.open)return location===wall.breach.trigger&&chapterScene(phase)?phase:undefined
     if(location===wall.breach.trigger)return phase==='volley'?'volley':s.roomExploration.gateTalk?'breach':'listen'
     // Older gateTalk saves completed a different dialogue. Offer the missing pursuit
     // at the gate itself, unless the return conversation already started the volley.
     if(location===wall.outer.back&&wall.winch.open&&!phase&&!s.roomExploration.heardGatePursuit&&clearedBoss(location))return 'gate'
+  }
+  // Persist the exact spoken page. Navigation never performs a battle, pays loot or
+  // reenlists an ally. Don't rewind across an action already committed to the save.
+  function fieldPostPage(scene,from,to){
+    const log=s.roomExploration,rows=postChapters[scene],step=log.fieldPostPage||0
+    if(!rows||barracksTalk()!==scene||from!==step||Math.abs(to-from)!==1||to<0||to>=rows.length)return false
+    const cue=rows[to][3],flags=W.data(s).flags
+    if(to<from&&['depart','grant'].includes(rows[from][3]))return false
+    if(cue==='depart')flags.field_post_juzo_departed=true
+    if(cue==='grant')flags.fujino_assist_token=true
+    log.fieldPostPage=to;save();return true
   }
   function finishBarracks(scene){
     if(scene==='listen'){
@@ -1010,13 +1022,30 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       save();return true
     }
     const here=barracksTalk()
+    const log=s.roomExploration
+    if((scene==='recovery'||scene==='token')&&scene===here){
+      if((log.fieldPostPage||0)!==postChapters[scene].length-1)return false
+      delete log.fieldPostPage
+      if(scene==='recovery')log.fieldPostPhase='token'
+      else delete log.fieldPostPhase
+      save();return true
+    }
     // Completing the handoff saves only the next scene, not the broken wall.
     // An interrupted shot can now resume; the passage still opens on impact.
     if(scene==='volley'&&here==='breach'){
       s.roomExploration.fieldPostPhase='volley';save();return true
     }
     if(scene==='after'&&here==='after'){
-      delete s.roomExploration.fieldPostPhase;save();return true
+      if((log.fieldPostPage||0)!==postChapters.after.length-1)return false
+      // The wall is already open at impact. Only the saved aftermath can start this
+      // encounter; an old cleared wall must never ambush a returning player.
+      const groups=[['mob_0_0','mob_0_1'],['mob_0_2','mob_0_0','mob_0_1'],
+        ['mob_0_0','mob_0_1','mob_0_2','mob_0_0']].map(ids=>ids.map(id=>({id,kind:'normal'})))
+      const opened=G.startBattle(s,{zone:s.zone,node:s.node,fieldCell:location.cell,
+        type:'战斗',roaming:true,fieldPostAmbush:true,monsters:groups[0],waves:groups.slice(1)})
+      if(!opened.ok)return false // leave the saved handoff available to retry
+      G.partyAssists.beginPost(s) // the only encounter that offers Juzo's trial
+      delete log.fieldPostPhase;delete log.fieldPostPage;armed=null;receipt=null;save();return true
     }
     const latch=scene==='gate'&&here==='gate',impact=scene==='breach'&&(here==='volley'||here==='breach')
     if(!latch&&!impact)return false
@@ -1040,7 +1069,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     const talk=barracksTalk()
     if(talk==='gate')return '与藤乃交谈 · 外城门'
     if(talk==='volley')return '看重藏开路'
-    if(talk==='after')return '与重藏交谈'
+    if(talk==='token'||talk==='recovery'&&W.data(s).flags.field_post_juzo_departed)return '与藤乃交谈'
+    if(talk==='after'||talk==='recovery')return '与重藏交谈'
     if(talk)return !knowsJuzo(s)?'与墙边的人交谈':talk==='breach'?'告诉重藏城门的事':'听重藏自言自语'
     if(location&&clearedBoss(location)&&(!location.zone.champion||location===location.zone.bossTile)){
       if(location!==location.zone.bossTile)return ''
@@ -1217,6 +1247,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       // Freeze only the explanation now; never repeat the award when showing or loading it.
       if(m?.next)Object.assign(m,G.nextMasteryPrize(s,m.next))
       receipt={...s.lastBattle,...loot}
+      // Enrol only a victory over this particular ambush. The result screen/loot
+      // still owns the foreground. Prior cleared walls and unrelated wins are inert.
+      if(battle.encounterContext?.fieldPostAmbush){
+        s.roomExploration.fieldPostPhase='recovery'
+        delete s.roomExploration.fieldPostPage
+      }
       if(battle.worldEventId===openingEnemy&&!W.data(s).flags.fujino_companion)
         receipt.altarPromise=true
     }else if(s.gameOver)receipt=fallen(battle)
@@ -1281,6 +1317,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
   }
   function dispatch(a){
     if(!ready||blocked)return {ok:false,reason:storageError||'请先进入游戏'}
+    if(G.partyAssists.pending(s)&&!['partyAssist','selectEnemy','loadCheckpoint'].includes(a.type))return {ok:false,reason:G.partyAssists.prompt}
     const b=s.battle,n=b?.events?.length||0,prev=before()
     const lesson=b?.worldEventId===openingEnemy&&s.openingLesson
     if(lesson&&(lesson.phase==='guide'?!lessonAllows(s,a):lesson.phase!=='player'))
@@ -1290,6 +1327,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     // the synchronous storage write succeeds. Storage-less rule simulations stay usable.
     const deckKey=a.type==='weaponDeck'&&(storage||a.persist)&&(a.family||G.arsenal.equipped(s))
     const oldList=deckKey&&s.loadouts[deckKey],oldDeck=s.deck
+    const editingAssist=a.type==='assistConfig'&&(storage||a.persist),oldChoice=s.assistChoice,oldBuilds=s.assistBuilds
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     // Rules restore the character. Keep the 3D position and door state in
@@ -1321,7 +1359,12 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       settleBattle(prev,b)
     }else if(!b&&(s.cardRewards?.length||a.type==='salvage'))settle()
     if(b&&a.type==='potion'&&s.hp>prev.hp)events.push({type:'heal',target:'player',amount:s.hp-prev.hp,source:'player'})
-    if(!save()&&deckKey){
+    if(!save()&&(deckKey||editingAssist)){
+      if(editingAssist){
+        if(oldChoice===undefined)delete s.assistChoice;else s.assistChoice=oldChoice
+        if(oldBuilds===undefined)delete s.assistBuilds;else s.assistBuilds=oldBuilds
+        return {ok:false,reason:storageError||'助战配置未写入存档，请重试。'}
+      }
       s.loadouts[deckKey]=oldList
       s.deck=oldDeck
       return {ok:false,reason:storageError||'牌组未写入存档，请重试。'}
@@ -1343,7 +1386,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
-    get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,
+    get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,fieldPostPage,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
     get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,setback,leave}
 }

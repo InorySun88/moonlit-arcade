@@ -50,16 +50,34 @@ const title=g=>html(g.name)+(g.upgrade?' +'+g.upgrade:'')
 const counts=ids=>{const m=new Map();for(const i of ids)m.set(i,(m.get(i)||0)+1);return m}
 const label=(n,i)=>n>0?n+' × '+html(i):''
 import {covenants,status as bondStatus} from './friendships.js'
-export function gains(r){
-  const lines=(r.seals||[]).map(npc=>html(covenants[npc].token[1]+' × 1 · 交给'+covenants[npc].npc[1]))
+export function gains(r,tr=(en,zh)=>zh){
+  const lines=[]
+  for(const [npc,n] of r.sealCounts||counts(r.seals||[])){
+    const d=covenants[npc]
+    lines.push(html(tr(d.token[0]+' × '+n+' · for '+d.npc[0],d.token[1]+' × '+n+' · 交给'+d.npc[1])))
+  }
   if(r.xp)lines.push('经验 +'+r.xp)
   if(r.gold)lines.push(r.gold+' G')
-  if(r.materials)lines.push('魂晶 × '+r.materials)
+  if(r.materials)lines.push(tr('Soul crystals × ','魂晶 × ')+r.materials)
   for(const k of [...(r.relics||[]),...(r.unlocks||[])])lines.push(html(k))
-  for(const g of r.items||[])lines.push(title(g))
-  for(const c of r.cards||[])if(c.kind!=='equipment'&&c.name)lines.push(html(c.name)+(c.amount>1?' × '+c.amount:''))
+  for(const [name,n] of counts((r.items||[]).map(title)))lines.push(name+(n>1?' × '+n:''))
+  // Several copies can arrive in separate records. Aggregate real quantities
+  // rather than discarding equal rendered strings in the final de-duplication.
+  const cardTotals=new Map(),owners=new Map(),cards=(r.cards||[]).filter(c=>c.kind!=='equipment'&&c.name)
+  for(const c of cards){
+    if(!owners.has(c.name))owners.set(c.name,new Set())
+    owners.get(c.name).add(c.owner||'')
+  }
+  for(const c of cards){
+    const name=c.owner&&owners.get(c.name).size>1?c.name+' · '+(catalog.cards[c.owner]?.name||c.owner):c.name
+    cardTotals.set(name,(cardTotals.get(name)||0)+(c.amount||1))
+  }
+  for(const [name,n] of cardTotals)lines.push(html(name)+(n>1?' × '+n:''))
+  const progress=new Map()
+  for(const [en,zh] of r.changes||[]){const key=tr(en,zh);progress.set(key,(progress.get(key)||0)+1)}
+  for(const [name,n] of progress)lines.push(html(name)+(n>1?' × '+n:''))
   for(const [k,n] of Object.entries(r.inventory||{}))lines.push(label(n,catalog.items?.[k]?.name||k))
-  for(const [k,n] of Object.entries(r.fragments||{}))lines.push(label(n,catalog.monsters[k]?.name+'碎片'))
+  for(const [k,n] of Object.entries(r.fragments||{}))lines.push(label(n,(catalog.monsters[k]?.name||k)+tr(' fragments','碎片')))
   return [...new Set(lines)].filter(Boolean)
 }
 const row=(id,c,n='',right='',plan)=>{

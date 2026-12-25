@@ -55,7 +55,7 @@ const tag=(id,n)=>n?'<span class="tag">'+html(id)+' '+html(n)+'</span>':''
 const airStatus=u=>(u.airborne?' 浮空':'')+(u.oboroMarks?' 胧 ×'+u.oboroMarks:'')
 const airTag=u=>'<span class="airTag" data-air="'+html(u.instanceId)+'">'+airStatus(u)+'</span>'
 const lotusTag=u=>u.lotusSeeds||u.lotusLayers?'<span class="lotusTag">'+(u.lotusSeeds?'种子 ×'+u.lotusSeeds:'')+(u.lotusLayers?' 红莲 ×'+u.lotusLayers:'')+'</span>':''
-const zenithTag=u=>tag('惩戒',u.oathChastise!=null?'大剑受伤 +50%':'')+tag('天坠易伤',u.zenithVulnerability?'+'+u.zenithVulnerability+'%':'')
+const zenithTag=u=>tag('惩戒',u.oathChastise!=null?'大剑受伤 +50%':'')+tag('天坠易伤',u.zenithVulnerability?'+'+u.zenithVulnerability+'%':'')+tag('枪标',u.spearMarks?'×'+u.spearMarks:'')
 const stateNames={charge:'攻击蓄力',counter:'反击架势',lotusSeeds:'红莲种子',lotusLayers:'红莲',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
 const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.name||stateNames[st.id]||st.id,st.remaining)).join('')
 const playerPic=facePic(illustration('study-e01-calm'))
@@ -631,7 +631,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
     box.classList.toggle('lotusRule',c.move?.school==='lotus'||shadow(c.move))
-    box.classList.toggle('hammerRule',c.family==='hammer'&&!!c.move)
+    box.classList.toggle('artsRule',!!G.arts.books[c.family]&&!!c.move)
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
     box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span><p>'+html(description(c))+'</p>'+
       ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
@@ -972,17 +972,33 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       if(tally)tally.textContent=Number(tally.textContent)+d
     }
   }
+  // The log keeps the killing move, so say what it was and what would have softened it.
+  function fatal(b){
+    if(!b)return translate('Yinling has fallen.','银绫的生命耗尽了。')
+    return translate('You lost '+b.damage+' HP this turn and fell to '+html(b.name)+' from '+html(b.foe)+'.','这一回合失去 '+b.damage+' 点生命，倒在'+html(b.foe)+'的「'+html(b.name)+'」之下。')+
+      (b.charged?'<br>'+translate('That charged move only lands while the violet shield holds. Break it before you end the turn.','紫盾没破，蓄力招才会放出来。下次在结束回合前打破紫盾。'):
+      b.heat>=20?'<br>'+translate(b.heat+'% heat was left, so it hit '+b.heat+'% harder. Vent more before ending the turn to cool faster.','余热 '+b.heat+'%，这一击重了 '+b.heat+'%。结束回合前多排热，散热更快。'):'')
+  }
+  function setbackLines(chips){
+    const back=trip.setback(),lost=gains(back.loot,translate)
+    if(back.xp)lost.unshift(translate('XP −','经验 −')+back.xp)
+    if(back.level<s.lv)lost.unshift('Lv. '+s.lv+' → '+back.level)
+    const spot=html((back.region?translate(back.region.en,back.region.name)+' · ':'')+translate(back.zone.en,back.zone.name))
+    return '<p>'+translate('You return to '+spot+' as you last saved it. '+(lost.length?'You lose:':'No items or character progress are lost.'),
+      '将回到「'+spot+'」存档时的样子，'+(lost.length?'这些会回退：':'没有物品或角色成长会损失。'))+'</p>'+(lost.length?chips(lost,translate('Lost','回退')):'')
+  }
   function result(){
     const r=trip.receipt
     if(!r)return
     const won=r.outcome==='win',loot=gains(r),jump=r.levelAfter>r.levelBefore
-    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):'战败')+
-      '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:'银绫的生命耗尽了。')+'</p>'+
-      (won?'<div class="prizes" tabindex="0" aria-label="战利品">'+loot.map(v=>'<span>'+v+'</span>').join('')+'</div>'+
+    const chips=(list,label)=>'<div class="prizes" tabindex="0" aria-label="'+label+'">'+list.map(v=>'<span>'+v+'</span>').join('')+'</div>'
+    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):translate('Defeat','战败'))+
+      '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:fatal(r.blow))+'</p>'+
+      (won?chips(loot,'战利品')+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
         (r.masteryReward?'<p>武器熟练度　'+html(r.masteryReward.xp||r.masteryReward.amount||r.masteryReward.gained||'已提升')+'</p>':''):
-        '<p>返回最近一次休息的存档。此后取得的物品和经验会一并回退。</p>')+
-      button('continue',won?'继续探索':'读取存档','primary')
+        setbackLines(chips))+
+      button('continue',won?'继续探索':translate('Return to checkpoint','归返'),'primary')
     hud.classList.add('resolved')
     $('resolution').hidden=false
     $('resolution').querySelector('button').focus({preventScroll:true})

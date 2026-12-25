@@ -465,6 +465,20 @@
   #battle:not(.training) #skill.omenTitle{bottom:max(34%,calc(var(--floor) + 3 * var(--tool) + 16px))}
   #battle #battleLesson button{min-height:36px}
 }
+/* Keep all three target rows above End Turn on short touch screens. Very
+   long status lists can scroll inside their own lane, never over controls. */
+@media(any-pointer:coarse) and (max-height:350px) and (orientation:landscape){
+  #battle:not(.training) #adversaries:has(>.enemy:nth-child(3)){gap:.12em;max-height:calc(100% - var(--top) - var(--floor) - 2 * var(--tool) - 3.44em - 16px);overflow-y:auto;overscroll-behavior:contain}
+  #battle:not(.training) #adversaries:has(>.enemy:nth-child(3))>.enemy{flex:none}
+  /* Five actions still get full-height targets. Save vertical whitespace
+     in the meter, not in its text, bar, buttons or the portrait above it. */
+  #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) .heatGauge{padding-block:.18em .23em}
+  #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) .heatGauge>i{margin-block:.20em .23em}
+  #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) #resources{margin-bottom:.2em}
+  #battle:not(.training) #leftDock:has(#remedies>:nth-child(5):last-child) .shadowGauges{margin-top:.15em}
+  #battle:not(.training) #remedies:has(>:nth-child(5):last-child){gap:2px}
+}
+
 @media(max-height:609px) and (orientation:landscape){
   #battle{--dock:4.35dvh;--cw:min(10.53vw,18dvh);--zone:59vw;--pic:10.33dvh;--gutter:max(3vw,var(--cutout) + 6px);--top:max(4.21dvh,env(safe-area-inset-top) + 4px);font-size:clamp(10px,2.73vh,13px)}
   #subtitle{display:none}

@@ -1231,12 +1231,13 @@ async function boot(){
     }
     conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,postExit:gunner.afterDeparture})
     talk.onclick=()=>{
-      if(view!=='walk'||tour||talk.hidden||paused())return
+      if(view!=='walk'||tour||talk.hidden||paused()||!fujinoPost(map,trip.state))return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')
       else conversation()
     }
-    story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    story.onclose=()=>{wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
+    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
+      partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.

@@ -40,13 +40,14 @@ export function fujinoAdvice(t,trip){
     const [zh,en]=altarPages.find(p=>p.step===prayerPage).line
     return [t('Pray at the statue','向圣像祈祷'),t(en,zh)]
   }
-  const {map,state}=trip,w=map.curtain,target=wallTarget(map,state)
+  const {state}=trip,atWall=!!trip.map.curtain,map=atWall?trip.map:trip.area(0)
+  const w=map.curtain,target=wallTarget(map,state)
   if(state.roomExploration.outerWall&crossed){
     if(state.bosses['1:44'])return [t('Chapel Doors','前往礼拜堂'),
       t('The Rider is down. Head north along the Avenue of Triumph to the Chapel Doors.',
         '幽骑已经倒下了。沿凯旋大道往北走，尽头那扇门通往礼拜堂。')]
     return [t('The Rider’s Triumph','前往幽骑凯旋庭'),
-      target===w.postern.trigger?
+      atWall&&target===w.postern.trigger?
       t('Go back through the wine postern beneath Eagle Gate. Climb the freight stairs to Bridle Court, then head south past Washing Spring and through Eagle Passage to the Rider’s court.',
         '从鹰门桥下的运酒暗门回到大道，沿货阶上到系缰中庭。再往南，过洗尘泉、穿过鹰门长荫，就是幽骑凯旋庭。'):
       t('On the Avenue, take the west camp or east court around the shield wall. Both lead north to the Rider’s court.',
@@ -82,7 +83,7 @@ export function fujinoAdvice(t,trip){
 
 const bladeReceipt=t=>t('(Flowing Spring obtained and equipped)','（获得并装备流泉）')
 
-function lessons(t,touch,first,challenge){
+function lessons(t,touch,first,challenge,party){
   const sword=catalog.equipment[flowBlade]
   const key=(k,zh,en)=>touch?t(en,zh):'<kbd>'+k+'</kbd> '+t(en,zh)
   const cards=['basic','combo','retreat'].map((id,i)=>'<figure><img alt="" src="./art/card_katana_'+id+'.webp"><figcaption>'+
@@ -101,7 +102,8 @@ function lessons(t,touch,first,challenge){
     ['map',t('Map','地图'),'map',
       '<div class="route">'+[t('Barracks Ascent','军营地梯'),t('Candle Altar','烛火祭坛'),t('Fallen Bell','沉钟葬堂')].map(s=>'<span>'+s+'</span>').join('')+'</div>',
       icon('carto')+' '+key('M','地图','Map')+'　›　'+t('Choose a destination','选择目的地'),
-      first?t('Pick a destination and follow the arrow. Map Teleport is a tour. It won’t save. Follow the carpet to the enemy at the Candle Altar.',
+      party?t('On the map, choose Guide to main route. You can talk to me from Party while we travel.','可以在地图中查看主线指路。同行时，从「队伍」就能找我。'):
+        first?t('Pick a destination and follow the arrow. Map Teleport is a tour. It won’t save. Follow the carpet to the enemy at the Candle Altar.',
         '点小地图，选个目的地，跟着箭头走。冒险时别勾「点图传送」，那只是参观，不会存档。沿红毯去烛火祭坛，走近那里的敌人。'):
         t('Lost the arrow? Open the map, turn off Map Teleport and choose Guide to main route. My name marks where you can find me.',
           '找不到箭头了？打开地图，取消「点图传送」，再选「主线指路」。地点旁标着我名字的，就是我等你的地方。')],
@@ -125,11 +127,12 @@ function lessons(t,touch,first,challenge){
 export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,lookAtAltar,guideToAltar,endBarracks,postExit=done=>done()}){
   const q=s=>dialog.querySelector(s),next=q('.advance'),back=q('.prev'),skip=q('.skip'),topics=q('.topics')
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
-  let story,guide,first,screen,index,post,card
+  let story,guide,first,screen,index,post,card,party=false
   // The warning, combat briefing and farewell all speak through the same
   // illustrated dialogue surface. Load only the stage art and one-page lookahead.
   function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',receipt='',face='',withFujino=false,upcoming='',partyOnly=false}){
     release()
+    party=false;delete dialog.dataset.party
     card={advance,previous}
     screen='portrait'
     dialog.dataset.shot=shot;dialog.dataset.speaker=voice
@@ -333,10 +336,10 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     index=i
     const teaching=screen==='lesson',choosing=screen==='choices',chatting=screen==='chat'
     const [topic,label,pose,sample,keys,line]=guide[i]||[]
-    const [goal,directions]=chatting||choosing&&(trip.lessonPost||trip.waitingPrayer)?fujinoAdvice(txt,trip):[]
+    const [goal,directions]=chatting||choosing&&(party||trip.lessonPost||trip.waitingPrayer)?fujinoAdvice(txt,trip):[]
     const [speaker,look,words]=teaching?['fujino',pose,line]:
       chatting?['fujino','map',directions]:
-      choosing?['fujino','welcome',directions||(post.id===5?
+      choosing?['fujino','welcome',directions||(post?.id===5?
         txt('This is where I found you, Yinling. I’m glad to see you here on your own two feet.','银绫，上回我就是在这儿捡到你的。今天能看你自己走过来，真好。'):
         txt('Are you all right, Yinling? If you’re not feeling well, you should rest a little longer.','银绫，要不要紧？要是不舒服，还是多休息一下的好。'))]:story[i]
     const pages=teaching?guide:story,last=i===pages.length-1
@@ -347,7 +350,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     dialog.dataset.shot=choosing?'choices':teaching?'lesson':look==='rescue'||flashback?look:'pair'
     q('.sceneName small').textContent=choosing?txt('CONVERSATION','交谈'):chatting?txt('MAIN OBJECTIVE','主线目标'):
       teaching?txt('FIELD GUIDE','藤乃的指引'):flashback?txt('EARLIER','片刻之前'):txt('PROLOGUE','序章')
-    q('#sceneTitle').textContent=chatting?goal:teaching?label:flashback?txt('Outer Gate','外墙城门'):txt(post.zone.en,post.zone.name)
+    q('#sceneTitle').textContent=chatting?goal:teaching?label:flashback?txt('Outer Gate','外墙城门'):party?txt('Party · Fujino','队伍 · 藤乃'):txt(post.zone.en,post.zone.name)
     choices.hidden=!choosing
     q('.storyActions').hidden=choosing
     q('.lesson').hidden=!teaching
@@ -424,7 +427,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   chat.onclick=()=>{draw(0,'chat');back.focus()}
   tutorial.onclick=()=>{draw(0,'lesson');next.focus()}
   const oath=q('.friendship')
-  oath.onclick=()=>showFriendship(trip,'fujino',txt)
+  oath.onclick=()=>showFriendship(trip,'fujino',txt,party)
   skip.onclick=leave
   back.onclick=previous
   next.onclick=advance
@@ -445,16 +448,19 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!e.repeat)(e.code==='ArrowRight'?advance():previous())
     }
   }
-  function open(){
-    release()
+  function open(fromParty=false){
+    if(fromParty&&!trip.canPartyTalk)return false
     first=trip.awakening
-    post=fujinoPost(trip.map,trip.state)
+    post=fromParty?null:fujinoPost(trip.map,trip.state)
+    if(!fromParty&&!post)return false
+    release()
+    party=fromParty; if(party)dialog.dataset.party='';else delete dialog.dataset.party
     story=first?dialogue(txt):[]
     chat.querySelector('span').textContent=txt('Chat','闲聊')
     tutorial.querySelector('span').textContent=txt('Tutorial','新手引导')
     oath.querySelector('span').textContent=txt('Lion oath','狮纹之誓 · 好感')
     skip.querySelector('use').setAttribute('href',first?'#skipSong':'#close')
-    guide=lessons(txt,touch,first,trip.state.campaignMode==='challenge').filter(row=>!first||row[0]!=='fight') // teach combat inside the first encounter; keep the optional reference
+    guide=lessons(txt,touch,first,trip.state.campaignMode==='challenge',party).filter(row=>!first||row[0]!=='fight') // teach combat inside the first encounter; keep the optional reference
     topics.setAttribute('aria-label',txt('Tutorial topics','教程章节'))
     topics.replaceChildren(...guide.map(([,name],i)=>{
       const btn=document.createElement('button')
@@ -464,12 +470,12 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     }))
     draw(0,first?'opening':'choices')
     dialog.showModal()
-    picture('.chapel',post.id===0?'chapel':trip.map.curtain.outer.open?'gate-open':'gate')
+    if(!party)picture('.chapel',post.id===0?'chapel':trip.map.curtain.outer.open?'gate-open':'gate')
     if(!first)chat.focus()
     if(first){
       picture('.yinling','yinling-pain')
       picture('.fujino','welcome')
     }
   }
-  return Object.assign(open,{portrait,closePortrait,altar,prayerReminder,barracks,grilleHint})
+  return Object.assign(open,{party:()=>open(true),portrait,closePortrait,altar,prayerReminder,barracks,grilleHint})
 }

@@ -271,10 +271,13 @@ function approachWinePostern(j,snapshot){
     }
   }
   readSigns('start')
+  assert.equal(fujinoPost(map,s),map.zones.get(0).cells[0]);assert(!j.canPartyTalk)
   function story(){if(s.altarPromise&&!j.waitingPrayer)readAltar(j)}
   reach(map.zones.get(1).cells.find(t=>t.cell===1));story();assert(j.waitingPrayer)
   reach(map.zones.get(0).cells[0]);assert.equal(j.interact().blessing?.crystals,2);story()
-  assert(s.worldState.flags.fujino_companion)
+  assert(s.worldState.flags.fujino_companion);assert(j.canPartyTalk)
+  assert.equal(fujinoPost(map,s),w.outer.back,'companion no longer waits in the birth chapel')
+  assert(!s.worldState.flags.fujino_assist_token,'optional chat is not a combat unlock')
   // Normal new game: the quest sign before meeting Juzo cannot refer to an old friend.
   assert.match(fujinoAdvice(zh,j)[1],/旧军邮站/);assert(!j.finishBarracks('listen'))
   const gateFirst=s.campaignMode==='challenge'
@@ -334,7 +337,11 @@ function approachWinePostern(j,snapshot){
   readSigns('winch')
   reach(w.outer.back);assert(j.clearedBoss(map.zones.get(5).bossTile))
   j.save(p,0);snapshot('gate')
+  assert.equal(fujinoPost(map,s),w.outer.back,'keep her until the real closed-gate meeting')
+  assert(j.canPartyTalk);assert(!s.roomExploration.heardGatePursuit)
   assert.equal(j.interact().talk,'gate');const gate=readPost(j,'gate')
+  assert.equal(fujinoPost(map,s),null);assert(j.canPartyTalk)
+
   assert.deepEqual(gate.slice(5,8).map(r=>r.voice),['不明身份','不明身份','不明身份'])
   assert.match(gate[7].line,/宗介/);assert.notEqual(j.barracksTalk,'gate','completed gate cannot repeat')
   assert(s.roomExploration.heardGatePursuit,'the party heard the shout in this game')
@@ -378,7 +385,10 @@ function approachWinePostern(j,snapshot){
   assert.deepEqual(subtitles,['重藏拉紧弩弦','重藏瞄准墙缝','弩炮发射！','北墙崩塌'])
   assert.equal(manuscriptHash(readPost(j,'after')),afterHash)
   assert(!j.barracksTalk&&!j.finishBarracks('breach'),'no second shot on revisiting or double-clicking')
-  assert(j.state.battle?.encounterContext.fieldPostAmbush,'last page must open the ambush');clearAmbush(j,snapshot)
+  assert(j.state.battle?.encounterContext.fieldPostAmbush,'last page must open the ambush')
+  assert(!j.canPartyTalk);assert.equal(j.offer('fujino',0,true).reason,'away')
+  clearAmbush(j,snapshot);assert(j.canPartyTalk)
+
   // The outer gate is still barred, but Juzo has nothing left to say.
   assert(!w.outer.open);assert.match(signAt(5,zh),/北墙缺口/);assert.match(signAt(5,en),/breach/);readSigns('breach')
   reach(w.breach.edge.other);reach(w.jump.to);reach(w.postern.trigger)
@@ -477,10 +487,10 @@ function checkRoute(mode){
   for(let t=bridle;t;t=path.get(t)?.to)if(rooms.at(-1)!==t.id)rooms.push(t.id)
   assert.deepEqual(rooms,[70,53,38,44]);assert(bridle.z<rider.z)
   cross(entry,door);assert.equal(s.node,534)
-  back();assert(fujinoPost(map,s)===gate,'Fujino at the visited outer gate');assert(!w.gate.open&&!w.clock.open&&!s.bosses['1:44'])
+  back();assert.equal(fujinoPost(map,s),null,'finished gate resident must not respawn');assert(j.canPartyTalk);assert(!w.gate.open&&!w.clock.open&&!s.bosses['1:44'])
   function secret(trip){
-    const {map:m,state}=trip,at=fujinoPost(m,state),goal=m.curtain.postern.trigger
-    assert.equal(at.id,5);assert(wallTarget(m,state,at)===goal,'compass should lead back to the open wine postern');assert(wallDirections(m,goal).has(at))
+    const {map:m,state}=trip,at=m.curtain.outer.back,goal=m.curtain.postern.trigger
+    assert.equal(fujinoPost(m,state),null);assert(trip.canPartyTalk);assert.equal(at.id,5);assert(wallTarget(m,state,at)===goal,'compass should lead back to the open wine postern');assert(wallDirections(m,goal).has(at))
     sign(trip,/运酒暗门.*系缰中庭.*南/,/postern.*Bridle Court.*south/i)
   }
   const raw=saved.get(key);secret(j);assert.equal(saved.get(key),raw)
@@ -598,6 +608,23 @@ function checkRoyalWorksLoop({mode,key,assistReady}){
 }
 
 export const storyCases=['all-cards','challenge'].map(checkRoute)
+for(const c of storyCases){
+  const {mode,key}=c,saves=new Map([[key,c.assistReady]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
+  const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
+  const j=load(),pos=j.begin(),{map,state:s}=j,w=map.curtain,{p,reach}=walkFrom(j,pos)
+  const snapshot=k=>{c[k]=saves.get(key);const again=load(),p=again.begin();assert(again.enter(p,p.yaw).ok)
+    assert.equal(fujinoPost(again.map,again.state),null);assert(again.canPartyTalk)
+    assert(!again.barracksTalk&&again.state.worldState.flags.field_post_juzo_departed&&again.state.worldState.flags.fujino_assist_token)}
+  // Walk the return shortcut from the correct side. Both old posts must now
+  // stay empty, while talking with the party does not restart the gate or the battle.
+  reach(w.royal.trigger);assert(j.interact().ok&&w.royal.open)
+  reach(w.outer.trigger);assert(j.interact().ok&&w.outer.open)
+  reach(w.outer.back);assert.equal(fujinoPost(map,s),null);assert(j.canPartyTalk)
+  assert(!j.barracksTalk&&!j.finishBarracks('gate'));j.save(p,0);snapshot('outerOpen')
+  reach(map.zones.get(0).cells[0]);assert.equal(fujinoPost(map,s),null);assert(j.canPartyTalk)
+  j.save(p,0);snapshot('birthReturn')
+  j.suspend()
+}
 const cases=storyCases
 for(const c of cases)checkRoyalWorksLoop(c)
 for(const {mode,key,trial,spentTrial} of cases){

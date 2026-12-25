@@ -3,6 +3,7 @@ import './test-district-painters.mjs'
 import './check-outer-fitting-proxy.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {createHash} from 'node:crypto'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
 import {buildMap} from './dist/area.js'
@@ -26,6 +27,32 @@ const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
 const lights=lighting(scene,{})
 const castle=buildCastle(scene,map,kit,lights)
+// The outer wall draws welded copies of the carved kit: the same corners, bit for
+// bit, without a separate vertex for every triangle and none that nothing uses.
+{
+  const corners=g=>{
+    const at=g.index?.array??Uint32Array.from({length:g.attributes.position.count},(_,i)=>i),rows=[]
+    for(const key of ['position','normal','uv']){
+      const {array,itemSize}=g.attributes[key],bits=new Uint32Array(array.buffer,array.byteOffset,array.length)
+      for(const i of at)rows.push(...bits.subarray(i*itemSize,(i+1)*itemSize))
+    }
+    return Buffer.from(Uint32Array.from(rows).buffer)
+  }
+  const shapes=new Set(scene.children.filter(o=>o.name==='Castle masonry').map(o=>o.geometry))
+  const drawn=new Set([...shapes].filter(g=>!g.attributes.color).map(g=>corners(g).toString('base64')))
+  for(const key of ['slab','column','rail','spire','star']){
+    assert(!shapes.has(kit[key]),key+' is drawn unwelded')
+    assert(drawn.has(corners(kit[key]).toString('base64')),key+' changed shape')
+  }
+  let stored=0,used=0
+  for(const g of shapes)if(g.attributes.color){
+    stored+=g.attributes.position.count
+    used+=new Set(g.index.array).size
+  }
+  // Only the poles of lathed parts may stay unused.
+  assert(stored-used<stored*.01,'The fittings store '+(stored-used)+' vertices that nothing uses')
+  assert(stored<1.12e6,'The fittings store '+stored+' vertices again')
+}
 // In the first district a batch leaves a pass only when that frame can't show any
 // of its instances. Check small moves and fast turns against the boxes themselves.
 {
@@ -354,6 +381,39 @@ for(const id of [600,601,631])for(const c of map.zones.get(id).cells){
     }
   }
 }
+// Match the full local-space triangle stream, not BufferGeometry identity: area 01
+// welds an exact copy of the kit, while far fitting proxies omit triangles.
+// Cache by actual geometry and include attribute widths and raw Float32 bits (UV
+// seams and normals matter as well as positions).
+const lockShape=g=>{
+  const attrs=['position','normal','uv'].map(key=>g.attributes[key])
+  if(attrs.some(a=>!a||!(a.array instanceof Float32Array)))return null
+  const count=g.index?.count??g.attributes.position.count
+  const hash=createHash('sha256').update(JSON.stringify([count,...attrs.map(a=>a.itemSize)]))
+  for(const {array,itemSize} of attrs){
+    const bits=new Uint32Array(array.buffer,array.byteOffset,array.length)
+    const expanded=new Uint32Array(count*itemSize)
+    for(let i=0;i<count;i++){
+      const src=g.index?g.index.getX(i):i
+      expanded.set(bits.subarray(src*itemSize,(src+1)*itemSize),i*itemSize)
+    }
+    hash.update(Buffer.from(expanded.buffer))
+  }
+  return hash.digest('hex')
+}
+const lockKit=[kit.escutcheon,kit.eyelet,kit.garnet,kit.clusteredPier]
+const lockKeys=lockKit.map(lockShape)
+assert(lockKeys.every(Boolean)&&new Set(lockKeys).size===lockKit.length,'lock kit shapes must be distinct')
+const lockCounts=new Set(lockKit.map(g=>g.index?.count??g.attributes.position.count))
+const lockCache=new WeakMap()
+function lockType(g){
+  if(!lockCache.has(g)){
+    const count=g.index?.count??g.attributes.position.count
+    lockCache.set(g,lockCounts.has(count)?lockKeys.indexOf(lockShape(g)):-1)
+  }
+  return lockCache.get(g)
+}
+
 // Every lock hangs on masonry, the open-air outer gate included: ring on plate, plate on pier.
 {
   const m=new T.Matrix4(),scale=new T.Vector3(),two=new T.MeshBasicMaterial({side:T.DoubleSide}),locks=new Set()
@@ -366,9 +426,9 @@ for(const id of [600,601,631])for(const c of map.zones.get(id).cells){
       const part=new T.Mesh(o.geometry,two)
       part.matrixWorld.copy(m)
       const ringWidth=scale.setFromMatrixScale(m).x
-      if(o.geometry===kit.eyelet&&(Math.abs(ringWidth-1.33)<.001||g===w.outer&&Math.abs(ringWidth-1.33*.68)<.001))rings.push(m.clone())
-      else if(o.geometry===kit.escutcheon)plates.push(part)
-      else if(o.geometry===kit.clusteredPier)piers.push(part)
+      if(lockType(o.geometry)===1&&(Math.abs(ringWidth-1.33)<.001||g===w.outer&&Math.abs(ringWidth-1.33*.68)<.001))rings.push(m.clone())
+      else if(lockType(o.geometry)===0)plates.push(part)
+      else if(lockType(o.geometry)===3)piers.push(part)
     }
     for(const q of rings){
       const at=new T.Vector3().setFromMatrixPosition(q),back=new T.Vector3(0,0,-1).transformDirection(q)
@@ -385,7 +445,7 @@ for(const id of [600,601,631])for(const c of map.zones.get(id).cells){
 // Test the whole fitted silhouette against real opaque world triangles, not a centre ray or a box.
 {
   const gate=w.outer,{edge,back,trigger}=gate,pillarX=edge.x+3.39,mid=new T.Vector3(pillarX+.03,back.h+1.94,edge.z-.62)
-  const types=[kit.escutcheon,kit.eyelet,kit.garnet],names=['plate','ring','gem']
+  const names=['plate','ring','gem']
   const views=[
     ['Fujino',back,1.65,-1.35],['gate centre',back,0,0,true],
     ['walking left',back,-2,-2.6],['walking straight',back,0,-2.6],['walking right',back,1.5,-3.1],
@@ -410,8 +470,8 @@ for(const id of [600,601,631])for(const c of map.zones.get(id).cells){
         if(box.distanceToPoint(mid)>8.5)continue
         const mesh=new T.Mesh(g,o.material);mesh.matrixWorld.copy(mx)
         wp.setFromMatrixPosition(mx)
-        const k=types.indexOf(g)
-        if(k>=0&&Math.abs(wp.x-pillarX)<.65&&Math.abs(wp.z-edge.z)<.9&&wp.y>t.h+1&&wp.y<t.h+2.6){
+        const k=lockType(g)
+        if(k>=0&&k<names.length&&Math.abs(wp.x-pillarX)<.65&&Math.abs(wp.z-edge.z)<.9&&wp.y>t.h+1&&wp.y<t.h+2.6){
           targets.push({mesh,k})
           // Eight projected corners bound every triangle: include even a one-pixel exposed edge.
           for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
@@ -422,7 +482,7 @@ for(const id of [600,601,631])for(const c of map.zones.get(id).cells){
     })
     assert.deepEqual(targets.map(e=>e.k).sort(),[0,1,2],label+' must exercise all three fittings on the tall jamb')
     if(label==='forecourt'){
-      const plate=targets.find(o=>o.k===0).mesh,shaft=world.find(({mesh,box})=>mesh.geometry===kit.clusteredPier&&
+      const plate=targets.find(o=>o.k===0).mesh,shaft=world.find(({mesh,box})=>lockType(mesh.geometry)===3&&
         Math.abs(mesh.matrixWorld.elements[12]-pillarX)<.04&&box.max.y>t.h+8)?.mesh
       assert(shaft,'no tall jamb behind the lock')
       const face=plate.matrixWorld,normal=new T.Vector3(0,0,1).transformDirection(face),q=new T.Vector3()

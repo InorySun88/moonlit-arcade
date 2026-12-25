@@ -535,8 +535,55 @@ for(const [mode,slots] of Object.entries(oldGate.saves))for(const raw of Object.
 }
 console.log('Old signed saves: incompatible and preserved, both modes and backups.')
 
+// Reuse the story suite's legally earned post-ambush save. No map warps,
+// invented flags, combat shortcuts or special collision path.
+function checkRoyalWorksLoop({mode,key,assistReady}){
+  const saves=new Map([[key,assistReady]])
+  const storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
+  const load=()=>createJourney(world,buildMap(layout),storage,221,mode),j=load(),s=j.state,m=j.map,w=m.curtain,g=w.royal
+  const {p,reach:walk}=walkFrom(j,j.begin())
+  const inside=g.doorway,outside=g.back,lever=g.trigger
+  assert.deepEqual([inside.id,outside.id,lever.id,g.key],[750,85,773,'750-85'])
+  assert(w.breach.open&&!g.open)
+  assert(!m.clear(g.edge.x,g.edge.z,.29,0,inside.h))
+  const entry=m.arches.flatMap(e=>e.cell.id===38&&e.other.id===754?[e.other]:e.other.id===38&&e.cell.id===754?[e.cell]:[])[0]
+  const route=(a,b)=>{
+    const path=wallDirections(m,b),tiles=[a]
+    while(tiles.at(-1)!==b){const next=path.get(tiles.at(-1))?.to;assert(next,'no route to '+b.id);tiles.push(next)}
+    return tiles
+  }
+  const outward=route(entry,lever),back=route(lever,inside)
+  assert.equal(route(entry,inside).length-1,5)
+  assert.equal(outward.length+back.length-2,13)
+  assert([...outward,...back].every(t=>t.id>=750&&t.id<780))
+  assert(!wallDirections(m,outside).has(inside))
+  const rooms=path=>path.map(t=>t.id).filter((id,i,a)=>!i||id!==a[i-1])
+  assert.deepEqual(rooms(outward),[754,752,751,766,765,773])
+  assert.deepEqual(rooms(back),[773,765,763,750])
+  walk(entry)
+  const doorFirst=mode==='all-cards'
+  if(doorFirst){
+    walk(inside);assert.equal(j.prompt(),'查看工坊正门')
+    const inspect=j.interact();assert(inspect.ok&&!inspect.cut);assert.match(inspect.event.text,/附近.*机关/)
+    assert(!g.open);const atDoor={...p};m.walk(atDoor,outside.x-p.x,outside.z-p.z)
+    assert.equal(m.at(atDoor.x,atDoor.z,atDoor.y),inside)
+  }
+  walk(lever);assert.equal(j.prompt(),'扳动机关')
+  const message=j.interact();assert(message.ok&&message.cut);assert.equal(message.event.text,'某处的门开了。')
+  assert.equal(s.roomExploration.wallDoors['750-85'],true)
+  assert(!w.outer.open&&!w.clock.open&&!w.tree.open)
+  assert(m.clear(g.edge.x,g.edge.z,.29,0,inside.h))
+  walk(inside);walk(outside)
+  j.save(p,0)
+  const restored=load(),v=restored.begin(),g2=restored.map.curtain.royal
+  assert.equal(restored.map.at(v.x,v.z,v.y).id,85);assert(g2.open)
+  const reenter={...v};restored.map.walk(reenter,inside.x-v.x,inside.z-v.z)
+  assert.equal(restored.map.at(reenter.x,reenter.z,reenter.y),g2.doorway)
+}
+
 export const storyCases=['all-cards','challenge'].map(checkRoute)
 const cases=storyCases
+for(const c of cases)checkRoyalWorksLoop(c)
 for(const {mode,key,trial,spentTrial} of cases){
   for(const [raw,spent] of [[trial,false],[spentTrial,true]]){
     assert(raw);const files=new Map([[key,raw]]),storage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)}

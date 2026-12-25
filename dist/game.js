@@ -86,29 +86,17 @@ async function boot(){
   load.value=14
   const sharedPortrait=portraitMaps.filter(n=>!n.startsWith('study-')||n.endsWith('-bow'))
   const lateMaps=[...worldMaps.filter(name=>name!=='wing'&&!titleMaps.includes(name)),...sharedPortrait]
-  const [data,parts,tex,source,fieldModel]=await Promise.all([json('area'),json('sculta'),
-    loadTextures(titleMaps),json('rules/world-map'),
+  const tex={},scenery=Promise.all([loadTextures(titleMaps),
     demo?null:readYinling().catch(e=>{console.warn('银绫战斗模型读取失败，使用备用模型。',e);return null})])
-  // Only the procedural fallback needs the old model's costume texture sheets.
-  // Faces, pearl and bow are shared with other actors; keep those available.
-  if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
-  // Materials keep these textures from the start; their images follow while the
-  // title is up. Every way out of the title waits for them (waitForArt, waitForPainter).
-  for(const file of lateMaps){
+  // JSON or construction can fail before this parallel download is awaited.
+  scenery.catch(()=>{}) // The later await still reports a title download failure.
+  // Materials keep these textures from the start; their images follow, most of
+  // them while the title is up. Every way out of the title waits for them (waitForArt, waitForPainter).
+  for(const file of [...titleMaps,...lateMaps]){
     const map=tex[file.split('-').pop()]=new T.Texture()
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4
   }
-  let art=loadTextures(lateMaps).then(ready=>{
-    for(const [name,{image}] of Object.entries(ready)){
-      tex[name].image=image
-      tex[name].needsUpdate=true
-    }
-    art=null
-  })
-  // Tours, direct links and the procedural fallback draw them straight away.
-  if(demo||!fieldModel||params.has('map'))await art
-  else art.catch(e=>console.warn('标题之后的贴图读取失败。',e))
   // The title and scenery do not use this sheet. Keep one live texture for
   // guards, bosses and battles; a slow image must not block the combat UI.
   let wing
@@ -127,9 +115,9 @@ async function boot(){
     return wing
   }
   Object.defineProperty(tex,'wing',{get:warmWing})
-  // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
-  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
-  load.value=55
+  // The wall needs no pixels, only its plan and carvings, and those arrive first. Raise it
+  // while the title's sheets and Yinling are still downloading.
+  const [data,parts,source]=await Promise.all([json('area'),json('sculta'),json('rules/world-map')])
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
   const origin=buildMap(data),world={},layer=new T.Group()
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
@@ -185,12 +173,6 @@ async function boot(){
     for(const m of Object.values(fieldAirMaterials))shared.add(m)
     lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
-  let yinling
-  const roster=practiceRoster(()=>yinling??=(fieldModel?playableYinling(fieldModel):createYinling(demo?null:tex,kit)))
-  const tourFighter=demo?await roster.load(demo):null
-  const hero=(tourFighter||roster.resident()).avatar
-  const blessing=prayerLight(scene)
-  const player=V()
   let storage
   // The guest tour has no campaign storage, even when opened from a challenge title.
   if(!demo)try{storage=window.localStorage}catch{}
@@ -200,6 +182,41 @@ async function boot(){
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })
   addEventListener('pageshow',e=>{if(e.persisted&&storage&&trip.saved!==(storage.getItem(saveKey)!=null))location.reload()})
+  mount(origin)
+  const [sheets,fieldModel]=await scenery
+  for(const [name,sheet] of Object.entries(sheets)){
+    const map=tex[name]
+    map.image=sheet.image
+    // Pass on the loader's switch from decoded pixels to the compact image.
+    if(sheet.onUpdate)map.onUpdate=()=>{sheet.onUpdate();map.onUpdate=null;map.image=sheet.image}
+    map.needsUpdate=true
+  }
+  // Her materials are now younger than the wall's. Still draw her before the stones she covers.
+  fieldModel?.scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.renderOrder=-1})
+  // Only the procedural fallback needs the old model's costume texture sheets.
+  // Faces, pearl and bow are shared with other actors; keep those available.
+  if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
+  // Don't start another image wave for an attempt whose required data, wall
+  // construction or title art failed. The successful title needn't await it.
+  let art=loadTextures(lateMaps).then(ready=>{
+    for(const [name,{image}] of Object.entries(ready)){
+      tex[name].image=image
+      tex[name].needsUpdate=true
+    }
+    art=null
+  })
+  // Tours, direct links and the procedural fallback draw them straight away.
+  if(demo||!fieldModel||params.has('map'))await art
+  else art.catch(e=>console.warn('标题之后的贴图读取失败。',e))
+  // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
+  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
+  load.value=55
+  let yinling
+  const roster=practiceRoster(()=>yinling??=(fieldModel?playableYinling(fieldModel):createYinling(demo?null:tex,kit)))
+  const tourFighter=demo?await roster.load(demo):null
+  const hero=(tourFighter||roster.resident()).avatar
+  const blessing=prayerLight(scene)
+  const player=V()
   // A saved location or its KO checkpoint can be in another district. A
   // fresh/incompatible slot has no remote dependency. Prime an explicit tour
   // link here too, using the public atlas number rather than the engine ID.
@@ -208,7 +225,6 @@ async function boot(){
   await Promise.all(initial.map(readPainter))
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   const regionLoading=districtLoading(loading,txt)
-  mount(origin)
   let fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex),foeLabel=$('openingFoe'),foePoint=V()
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)

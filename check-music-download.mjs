@@ -2,7 +2,6 @@
 // Optional native Web Audio + MP3 check: node check-music-download.mjs --browser
 import assert from 'node:assert/strict'
 import {bindMusicBox} from './dist/music-box.js'
-import './check-title-settings-frames.mjs'
 
 async function transport(fixedVolume){
   const nodes=new Map()

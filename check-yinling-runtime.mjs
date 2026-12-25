@@ -119,7 +119,13 @@ await verify('failed near download retries once on the next visit, never on ever
 await verify('close-up sheets leave the GPU after three seconds away or in battle, and only then',async()=>{
   const options=playableYinling(await verified('Yinling-Field.glb','41842b52ad305425ec16e7925bee5a9faa64cc1e'),()=>
     verified('Yinling.glb','9cd179774c18b68681238b0361e9527236f75793'))
-  options.detail(true);while(options.modelLOD!=='near')await new Promise(r=>setTimeout(r,10))
+  options.detail(true)
+  // The loader keeps the field model on failure; don't poll until the CI job expires.
+  const deadline=performance.now()+10_000
+  while(options.modelLOD!=='near'){
+    assert(performance.now()<deadline,'Yinling near LOD did not activate within 10 s; still '+options.modelLOD)
+    await new Promise(r=>setTimeout(r,10))
+  }
   const freed=new Map(),count=new Set()
   const watch=(model,name)=>model.traverse(o=>{for(const mat of [].concat(o.material||[]))for(const map of Object.values(mat))
     if(map?.isTexture&&!count.has(map)){count.add(map);freed.set(name,0);map.addEventListener('dispose',()=>freed.set(name,freed.get(name)+1))}})

@@ -9,6 +9,13 @@ import {createRequire} from 'node:module'
 import {resolve,extname,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
+// Inspect the rendered portrait layer, not the story data: keep the speaker
+// zoom and the gate-sigh transform free to animate independently.
+async function assertMirrored(img,expected){
+  const rotate=await img.evaluate(el=>getComputedStyle(el).rotate)
+  assert.equal(rotate,expected?'y 180deg':'none',await img.getAttribute('data-pose')+' portrait orientation')
+}
+
 // This save was earned by walking a new game, then taking the gate-first
 // route back to the post. No teleport or injected campaign flag is needed.
 async function checkPostPortraits(browser,url,{mode,key,atPost}){
@@ -26,10 +33,12 @@ async function checkPostPortraits(browser,url,{mode,key,atPost}){
     const checkPortraits=async(voice,withFujino)=>{
       await art.waitFor({state:'visible'});const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
       assert(src.endsWith('/'+standingPortrait('juzo')+'.webp'))
+      await assertMirrored(art,true)
       const right=story.locator(voice==='yinling'?'.yinling':'.fujino'),other=story.locator(voice==='yinling'?'.fujino':'.yinling')
       assert.equal(await other.isVisible(),false);assert.equal(await right.isVisible(),voice==='yinling'||withFujino)
       if(voice==='yinling'||withFujino){
         assert((await right.evaluate(async e=>{await e.decode();return e.currentSrc})).endsWith('/'+standingPortrait(voice==='yinling'?'yinling':'fujino')+'.webp'))
+        await assertMirrored(right,voice==='yinling')
         const box=await right.boundingBox(),stage=await story.locator('.storyArt').boundingBox(),left=await art.boundingBox()
         assert(left.x+left.width*.55<stage.width*.5&&box.x+box.width*.5>stage.width*.5,'fixed left/right anchor')
       }
@@ -88,6 +97,8 @@ async function checkPostContinue(browser,url,{mode,key,beforeImpact,afterImpact}
       const {postChapters}=await import('./dist/field-post-chapters.js')
       for(const [i,[speaker,zh,,cue]] of postChapters.after.entries()){
         assert.equal(await story.getAttribute('data-speaker'),speaker)
+        assert.equal((await story.locator('.who').textContent()).trim(),{yinling:'银绫',fujino:'藤乃',juzo:'重藏'}[speaker])
+        assert.equal(await story.locator('.storyNotice').textContent(),'')
         assert.equal(await story.locator('.storyText p').textContent(),zh)
         assert.equal(await story.getAttribute('data-post-cue'),cue||'')
         if(i===6){
@@ -179,6 +190,8 @@ async function checkPostVictory(browser,url,{mode,key,victory}){
         // existing gunner to cross the breach before Fujino's line appears.
         await p.waitForFunction(text=>document.querySelector('#awakening[open] .storyText p')?.textContent===text,zh)
         assert.equal(await story.getAttribute('data-speaker'),who)
+        assert.equal((await story.locator('.who').textContent()).trim(),{yinling:'银绫',fujino:'藤乃',juzo:'重藏',help:''}[who])
+        assert.equal(await story.locator('.storyNotice').textContent(),cue==='grant'?'获得助战令：藤乃。':'')
         if(cue==='depart')assert.equal(await story.getAttribute('data-post-cue'),'shrug')
         assert.equal(await story.locator('.storyText p').textContent(),zh)
         if(cue==='pain'||cue==='depart'||cue==='grant'){
@@ -188,7 +201,11 @@ async function checkPostVictory(browser,url,{mode,key,victory}){
         }
         if(scene==='token'||cue==='depart'){
           assert(!await story.locator('.postSpeaker').isVisible())
-          if(who==='fujino')assert(await story.locator('.fujino').isVisible()&&await story.locator('.yinling').isVisible())
+          if(who==='fujino'){
+            assert(await story.locator('.fujino').isVisible()&&await story.locator('.yinling').isVisible())
+            await assertMirrored(story.locator('.yinling'),false) // back on the left after Juzo leaves
+            await assertMirrored(story.locator('.fujino'),false)
+          }
         }
         await story.locator('.advance').click()
       }
@@ -225,6 +242,7 @@ async function checkGateScene(browser,url,{mode,key,atGate}){
       if((await story.locator('.storyText p').textContent())==='哦哦哦！真不愧是小凝！'){
         assert.equal(who,'fujino');assert.equal(await story.locator('.who strong').textContent(),'藤乃')
         assert(await story.locator('.fujino').evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/guide.webp')&&e.naturalWidth>0&&getComputedStyle(e).opacity!=='0'}))
+        await assertMirrored(story.locator('.yinling'),false);await assertMirrored(story.locator('.fujino'),false)
         assert(!await guest.isVisible());await story.locator('.prev').click();await story.locator('.advance').click()
         assert.equal(await story.getAttribute('data-speaker'),'fujino');assert(!await guest.isVisible())
       }
@@ -288,7 +306,7 @@ async function checkBarracksDiscovery(browser,url,{mode,key,grilleSaves}){
     assert.equal(await story.locator('.storyText p').textContent(),door?
       '铁门关着……这附近应该有能打开它的机关吧？':'There’s a mechanism here. What happens if I move it?')
     const hero=story.locator('.yinling')
-    assert(await hero.isVisible());assert(await hero.evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/yinling.webp')&&e.naturalWidth>0}))
+    assert(await hero.isVisible());await assertMirrored(hero,true);assert(await hero.evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/yinling.webp')&&e.naturalWidth>0}))
     assert(!await story.locator('.fujino').isVisible());assert(!await story.locator('.postSpeaker').isVisible())
     await story.locator('.advance').click()
     assert(!await story.count())

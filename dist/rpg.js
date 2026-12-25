@@ -1092,12 +1092,13 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
     if(s.safe&&!g)return map.curtain||map.avenuePlan||map.chapel||map.vintage?(atVotive()?'向圣像祈祷 · 存档':''):'休息并存档'
     if(map.curtain){
-      if(g===wall.winch)return '扳动机关'
+      if(g===wall.winch||g===wall.royal)return '扳动机关'
+      if(location===wall.royal.doorway&&!wall.royal.open)return '查看工坊正门'
       if(g===wall.sluice)return '提起水脉沉闸'
       if(g===wall.gate)return '推开内城大门'
       if(g===wall.postern)return '拉开运酒暗门'
       if(g===wall.tree)return '砍倒老树 · 搭桥跨过地裂'
-      if(g===wall.outer||g===wall.royal||g===wall.clock)return '从内侧打开'+g.name
+      if(g===wall.outer||g===wall.clock)return '从内侧打开'+g.name
       if(g)return '解开'+g.name
     }
     if(g)return '抽开门闩 · '+g.name
@@ -1185,6 +1186,8 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         g.name+'，近路已通。'+(g===map.vintage.devices[0]?'守桥的副手离开了。':'')
       return {ok:true,cut:true,event:{text}}
     }
+    if(map.curtain&&location===wall.royal.doorway&&!wall.royal.open)
+      return {ok:true,event:{text:'铁门关着。附近应该有能打开它的机关。',en:'The iron gate is shut. There must be a mechanism nearby.'}}
     if(g&&(map.curtain||g===wall.gate)){
       if(g===wall.winch&&!s.roomExploration.rooms['0:637']?.visited[wall.breach.trigger.cell])
         return {ok:false,reason:'先去旧军邮站，听听裂墙边的声音。'}

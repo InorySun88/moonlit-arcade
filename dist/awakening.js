@@ -8,7 +8,9 @@ import {standingPortrait} from './story-portraits.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
-const barracksVoices={juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari'],cut:['演出','Scene'],help:['助战说明','Assist guide']}
+// Only a character (or an unidentified voice) can occupy the speaker rail.
+const voices={yinling:altarVoices.yinling,fujino:altarVoices.fujino,juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari']}
+const systemKinds={help:['助战说明','Assist guide'],prayer:['提示','Hint'],join:['队伍','Party']}
 const icon=id=>'<svg><use href="#'+id+'"/></svg>'
 const number=n=>String(n).padStart(2,'0')
 
@@ -54,8 +56,8 @@ export function fujinoAdvice(t,trip){
   if(target===w.breach.trigger&&state.roomExploration.gateTalk&&!knowsJuzo(state))
     return [t('Field Post','去旧军邮站'),t('The gate is barred. Head west through the barracks and try the Field Post.','城门闩住了。往西穿过军营，去旧军邮站看看吧。')]
   if(target===w.breach.trigger)return state.roomExploration.gateTalk?
-    [t('Back to Juzo','回去找重藏'),t('Back west through the barracks. Let’s ask Juzo what’s behind that wall at the Field Post.',
-      '往西穿过军营，回旧军邮站。咱们去问问重藏，那面裂墙后头究竟是什么。')]:
+    [t('Back to Juzo','回去找重藏'),t('Come on, let’s go find the old man!',
+      '快去找大叔吧！')]:
     [t('Enter the city','进城'),t('Climb the Barracks Ascent. The way to the outer gate is barred. Try the west wing, by the Field Post.',
       '想进城，先顺着红毯走，沿军营地梯上去。通往外城门的大路落了闸，去西边的旧军邮站看看吧。')]
   if(!w.winch.open)return [t('Explore the barracks','探索军营'),
@@ -128,7 +130,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   let story,guide,first,screen,index,post,card,party=false
   // The warning, combat briefing and farewell all speak through the same
   // illustrated dialogue surface. Load only the stage art and one-page lookahead.
-  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice='',face='',withFujino=false,upcoming='',partyOnly=false}){
+  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',receipt='',face='',withFujino=false,upcoming='',partyOnly=false}){
     release()
     party=false;delete dialog.dataset.party
     card={advance,previous}
@@ -157,9 +159,11 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
-    const names=barracksVoices[voice]||altarVoices[voice]
-    q('.who strong').textContent=voice==='prayer'?txt('Hint','提示'):voice==='join'?txt('Party','队伍'):txt(names[1],names[0])
-    q('.who span').textContent=notice
+    const name=voices[voice],kind=systemKinds[voice]
+    q('.who').hidden=!name
+    q('.who strong').textContent=name?txt(name[1],name[0]):''
+    q('.storyKind').textContent=kind?txt(kind[1],kind[0]):''
+    q('.storyNotice').textContent=receipt
     q('.storyText p').textContent=line
     q('.storyCount').textContent=count
     next.disabled=false
@@ -237,10 +241,10 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   function chapter(scene){
     if(trip.barracksTalk!==scene)return
     const rows=postChapters[scene]
-    const page=(still=false)=>{
+    const page=()=>{
       const i=trip.state.roomExploration.fieldPostPage||0,row=rows[i]
       if(!row)return
-      const [voice,zh,en,cue]=row,last=i===rows.length-1,stage=postCue[cue==='depart'&&still?'departStill':cue]
+      const [voice,zh,en,cue]=row,last=i===rows.length-1
       const go=n=>{
         const leaving=rows[n]?.[3]==='depart'&&!trip.state.worldState?.flags?.field_post_juzo_departed
         if(!trip.fieldPostPage(scene,i,n))return
@@ -250,11 +254,10 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
         dialog.dataset.postCue='depart'
         dialog.toggleAttribute('data-post-away',true)
         portrait({voice:'cut',chapter:true,shot:'post',title:txt('Field Post · The Breach','旧军邮站 · 弩炮破墙'),
-          line:'',notice:txt('Juzo heads out through the breach.','重藏穿过墙洞离开。'),
-          advance:()=>{},count:''})
+          line:'',advance:()=>{},count:''})
         next.disabled=true
-        postExit(played=>{
-          if(dialog.open&&dialog.dataset.speaker==='cut'&&trip.barracksTalk===scene)page(!played)
+        postExit(()=>{
+          if(dialog.open&&dialog.dataset.speaker==='cut'&&trip.barracksTalk===scene)page()
         })
       }
       dialog.dataset.postCue=cue==='depart'?'shrug':cue||''
@@ -265,15 +268,17 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       portrait({voice,chapter:true,shot:'post',face:standingPortrait(voice),
         pose:standingPortrait('fujino'),withFujino:voice!=='help',partyOnly:voice!=='help'&&!!trip.state.worldState?.flags?.field_post_juzo_departed,upcoming:standingPortrait(rows[i+1]?.[0]),
         title:scene==='token'?txt('Field Post · Juzo Leaves','旧军邮站 · 重藏离去'):txt('Field Post · The Breach','旧军邮站 · 弩炮破墙'),
-        line:txt(en,zh),notice:stage?txt(stage[1],stage[0]):'',count:number(i+1)+'  /  '+number(rows.length),
+        line:txt(en,zh),count:number(i+1)+'  /  '+number(rows.length),
+        // The grant is a real reward. Other cues are directions for the scene, not player text.
+        receipt:cue==='grant'?txt(postCue.grant[1],postCue.grant[0]):'',
         previous:i&&!['depart','grant'].includes(cue)?()=>go(i-1):null,
         nextLabel:last&&(scene==='after'?txt('Fight','迎战'):scene==='token'?txt('Set out','出发'):null),
         advance:()=>{if(!last)return go(i+1);closePortrait();endBarracks(scene)}})
     }
-    // A Continue on this committed page uses the still caption, not the exit again.
-    page(true)
+    // Resume the committed spoken page without replaying the departure.
+    page()
   }
-  function altar(notice=''){
+  function altar(receipt=''){
     const c=trip.state.altarPromise
     if(!c||trip.receipt||trip.state.battle||trip.state.gameOver||!trip.active)return
     if(trip.waitingPrayer){guideToAltar();return}
@@ -285,7 +290,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!trip.state.altarPromise||trip.waitingPrayer)closePortrait()
       altar()
     }
-    portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,notice,
+    portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,receipt,
       pose:voice==='join'?'welcome':standingPortrait('fujino'),shot:shrine?'votive':voice==='join'?'join':'pair',
       count:number(n+1)+'  /  '+number(altarPages.length),previous:n&&i!==prayerPage+1?()=>move(-1):null,advance:()=>move(1),
       nextLabel:i===prayerPage?txt('Go to the statue','前往圣像'):voice==='join'?txt('Set out','一同出发'):null})
@@ -339,6 +344,8 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
         txt('Are you all right, Yinling? If you’re not feeling well, you should rest a little longer.','银绫，要不要紧？要是不舒服，还是多休息一下的好。'))]:story[i]
     const pages=teaching?guide:story,last=i===pages.length-1
     dialog.dataset.speaker=speaker
+    q('.who').hidden=!words
+    q('.storyKind').textContent=q('.storyNotice').textContent=''
     const flashback=look==='carry'
     dialog.dataset.shot=choosing?'choices':teaching?'lesson':look==='rescue'||flashback?look:'pair'
     q('.sceneName small').textContent=choosing?txt('CONVERSATION','交谈'):chatting?txt('MAIN OBJECTIVE','主线目标'):

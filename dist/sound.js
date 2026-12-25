@@ -1,6 +1,6 @@
 // A low fifth, filtered air, a distant bell and boot heels on stone. No network audio.
 export function ambience(music){
-  let ctx,master,bed,air,wind,stream,on=false,index=0,flow=0,rest,asleep=false
+  let ctx,master,bed,air,wind,stream,on=false,index=0,flow=0,rest,asleep=false,pending,epoch=0
   function chime(hz,duration,volume,delay=0,output=master){
     const tone=ctx.createOscillator(), gain=ctx.createGain(),t=ctx.currentTime+delay
     tone.frequency.value=hz
@@ -42,22 +42,49 @@ export function ambience(music){
       chime(note,8,.038,0,bed);chime(note*2.008,5,.01,.04,bed)
     }},6700)
   }
+  // Start immediately when idle (resume must retain the initiating gesture).
+  // All later context changes follow in call order, even after a rejection.
+  function serial(run){
+    const job=pending?pending.then(run,run):run()
+    pending=job
+    const done=()=>{if(pending===job)pending=undefined}
+    job.then(done,done)
+    return job
+  }
+  function cancelRest(){
+    clearTimeout(rest);rest=undefined;epoch++
+  }
+  function scheduleRest(){
+    const generation=epoch
+    rest=setTimeout(()=>{
+      // The timeout may already have fired when a newer toggle commits.
+      serial(async()=>{
+        if(generation!==epoch||on)return
+        rest=undefined
+        try{await ctx.suspend();asleep=ctx.state==='suspended'}catch{}
+      })
+    },9000)
+  }
   return {
-    async toggle(){
-      if(!ctx)start()
-      clearTimeout(rest)
-      if(asleep){
-        // Fades wait while the context sleeps. Finish any that music asked for meanwhile.
-        asleep=false
-        bed.gain.cancelScheduledValues(0)
-        bed.gain.value=bedLevel()
-      }
-      await ctx.resume()
-      on=!on;master.gain.setTargetAtTime(on?.68:0,ctx.currentTime,.16)
-      if(on)chime(440,5,.043)
-      // Silence still keeps the audio thread busy. Let the longest bell (8 s) end, then sleep.
-      else rest=setTimeout(()=>{if(!on){asleep=true;ctx.suspend()}},9000)
-      return on
+    toggle(){
+      return serial(async()=>{
+        if(!ctx)start()
+        // Only commit a successful resume. A rejected wake leaves silence's
+        // existing deadline intact, rather than leaking a running silent graph.
+        await ctx.resume()
+        cancelRest()
+        if(asleep){
+          // Fades wait while the context sleeps. Finish any that music asked for meanwhile.
+          asleep=false
+          bed.gain.cancelScheduledValues(0)
+          bed.gain.value=bedLevel()
+        }
+        on=!on;master.gain.setTargetAtTime(on?.68:0,ctx.currentTime,.16)
+        if(on)chime(440,5,.043)
+        // Silence still keeps the audio thread busy. Let the longest bell (8 s) end, then sleep.
+        else scheduleRest()
+        return on
+      })
     },
     water(level){
       if(!on)level=0
@@ -138,6 +165,8 @@ export function ambience(music){
       source.buffer=air;gain.gain.setValueAtTime(.071,t);gain.gain.exponentialRampToValueAtTime(.00001,t+.21)
       source.connect(gain).connect(master);source.start(t,Math.random()*4,.23)
     },
-    pause(yes){ if(ctx&&on)yes?ctx.suspend():ctx.resume() }
+    pause(yes){
+      if(ctx)serial(async()=>{if(on)try{await (yes?ctx.suspend():ctx.resume())}catch{}})
+    }
   }
 }

@@ -130,47 +130,136 @@ async function transport(fixedVolume){
   assert.equal(jobs.length,13)
   URL.revokeObjectURL(audio.src)
 }
-// With sound off the audio thread sleeps, but only after the last bell has ended.
+// No media is played: exercise the production ambience closure using only mocked
+// Web Audio state transitions, controllable promises and a deterministic clock.
 async function silence(){
-  const real=[globalThis.setTimeout,globalThis.clearTimeout,globalThis.setInterval],timers=new Map(),gains=[]
-  let id=0,graph
+  const real=[globalThis.AudioContext,globalThis.setTimeout,globalThis.clearTimeout,globalThis.setInterval]
+  const timers=new Map(),gains=[]
+  let id=0,now=0,graph,intervals=0,resumeGate,suspendGate,resumeError
+  const drain=async()=>{for(let i=0;i<40;i++)await Promise.resolve()}
+  const defer=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}}
   const param=()=>({value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(v){this.target=v},cancelScheduledValues(){this.target=null}})
   const node=()=>({gain:param(),frequency:param(),Q:param(),connect:to=>to,start(){},stop(){}})
   globalThis.AudioContext=class {
-    constructor(){graph=this;this.state='running';this.currentTime=0;this.sampleRate=100}
+    constructor(){graph=this;this.state='running';this.currentTime=0;this.sampleRate=100;this.suspends=0}
     createGain(){const n=node();gains.push(n);return n}
     createOscillator(){return node()}
     createBiquadFilter(){return node()}
     createBufferSource(){return node()}
     createBuffer(c,n){return {getChannelData:()=>new Float32Array(n)}}
-    async resume(){this.state='running'}
-    async suspend(){this.state='suspended'}
+    async resume(){
+      if(resumeGate)await resumeGate.promise
+      if(resumeError){resumeError=false;throw new Error('NotAllowedError')}
+      this.state='running'
+    }
+    async suspend(){
+      this.suspends++
+      if(suspendGate)await suspendGate.promise
+      this.state='suspended'
+    }
   }
-  globalThis.setTimeout=(run,ms)=>{timers.set(++id,{run,ms});return id}
+  globalThis.setTimeout=(run,ms)=>{timers.set(++id,{run,at:now+ms});return id}
   globalThis.clearTimeout=n=>timers.delete(n)
-  globalThis.setInterval=()=>{}
-  const elapse=()=>{for(const [n,t] of [...timers]){timers.delete(n);t.run()}}
+  globalThis.setInterval=()=>{intervals++}
+  const advance=async(ms)=>{
+    const until=now+ms
+    for(;;){
+      const next=[...timers].filter(([,t])=>t.at<=until).sort((a,b)=>a[1].at-b[1].at)[0]
+      if(!next)break
+      const [n,t]=next;now=t.at;timers.delete(n);t.run();await drain()
+    }
+    now=until;await drain()
+  }
   try{
     const music=Object.assign(new EventTarget(),{paused:true,muted:false,volume:.5,error:null}),sound=ambience(music)
+    sound.pause(true);sound.pause(false);sound.water(0);sound.effect('hit');sound.step()
+    assert.deepEqual([graph,intervals,timers.size],[undefined,0,0],'default off creates no audio graph or timers')
     assert.equal(await sound.toggle(),true)
-    assert.equal(timers.size,0,'audible sound never sleeps')
     const [master,bed]=gains
+    assert.equal(timers.size,0,'audible sound never sleeps')
+
+    // Reproduce the reported race: overlapping off/on/off resumes, then another
+    // on/off at t=8s. No stale t=9s timer may suspend one second into the new tail.
+    const gate=resumeGate=defer()
+    const rapid=[sound.toggle(),sound.toggle(),sound.toggle()]
+    resumeGate=null;gate.resolve()
+    assert.deepEqual(await Promise.all(rapid),[false,true,false])
+    await advance(8000)
+    assert.equal(graph.state,'running','first tail keeps its full length')
+    assert.equal(await sound.toggle(),true)
     assert.equal(await sound.toggle(),false)
-    assert.equal(graph.state,'running','the last bell keeps its full length')
-    assert.ok([...timers.values()].every(t=>t.ms>=8000))
-    elapse()
+    await advance(1000)
+    assert.equal(graph.state,'running','stale off timer must not truncate the newest tail after 1s')
+    assert.equal(timers.size,1,'only the newest off deadline survives')
+    await advance(7999)
+    assert.equal(graph.state,'running','newest tail has a full 9s')
+    await advance(1)
     assert.equal(graph.state,'suspended')
-    sound.pause(true);sound.pause(false)
+    assert.equal(graph.suspends,1)
+    assert.equal(timers.size,0)
+    sound.pause(true);sound.pause(false);await drain()
     assert.equal(graph.state,'suspended','returning to the page keeps silence asleep')
+
+    // A rejected wake does not clear the sleeping mix or commit the UI state.
     music.paused=false;music.dispatchEvent(new Event('playing'))
+    resumeError=true
+    await assert.rejects(sound.toggle(),/NotAllowedError/)
+    assert.equal(graph.state,'suspended')
     assert.equal(await sound.toggle(),true)
     assert.deepEqual([graph.state,bed.gain.value,bed.gain.target,master.gain.target],['running',0,null,.68],'music that began meanwhile already covers the drone')
-    // Off, then on again before the timer: nothing may put audible sound to sleep.
+
+    // An old expiry that fires during a pending resume becomes a no-op.
+    assert.equal(await sound.toggle(),false)
+    const pendingWake=resumeGate=defer(),wake=sound.toggle()
+    await advance(9000)
+    assert.equal(graph.suspends,1,'expiry cannot overtake a pending wake')
+    resumeGate=null;pendingWake.resolve()
+    assert.equal(await wake,true);await drain()
+    assert.equal(graph.state,'running');assert.equal(graph.suspends,1)
+
+    // Conversely, a failed wake must leave its existing off deadline intact.
+    assert.equal(await sound.toggle(),false)
+    await advance(4000)
+    resumeError=true
+    await assert.rejects(sound.toggle(),/NotAllowedError/)
+    await advance(4999)
+    assert.equal(graph.state,'running')
+    await advance(1)
+    assert.equal(graph.state,'suspended')
+    assert.equal(graph.suspends,2)
+
+    // A slow suspend must settle before a subsequent explicit wake.
+    assert.equal(await sound.toggle(),true)
+    assert.equal(await sound.toggle(),false)
+    const sleeping=suspendGate=defer()
+    await advance(9000)
+    const lateWake=sound.toggle()
+    await drain()
+    suspendGate=null;sleeping.resolve()
+    assert.equal(await lateWake,true)
+    assert.equal(graph.state,'running')
+    assert.equal(graph.suspends,3)
+
+    // Visibility changes during a pending toggle still preserve call order.
+    assert.equal(await sound.toggle(),false)
+    const visibility=resumeGate=defer(),visibleWake=sound.toggle()
+    sound.pause(true)
+    resumeGate=null;visibility.resolve()
+    assert.equal(await visibleWake,true);await drain()
+    assert.equal(graph.state,'suspended')
+    sound.pause(false);await drain()
+    assert.equal(graph.state,'running')
+    assert.equal(timers.size,0)
+    music.paused=true;music.dispatchEvent(new Event('pause'))
+    assert.equal(bed.gain.target,1,'normal music pause still unmasks ambience')
+    music.paused=false;music.dispatchEvent(new Event('playing'))
+    assert.equal(bed.gain.target,0,'normal music resume still covers ambience')
     const off=sound.toggle(),on=sound.toggle()
     assert.deepEqual([await off,await on],[false,true])
-    elapse()
+    await advance(18000)
     assert.equal(graph.state,'running')
-  }finally{[globalThis.setTimeout,globalThis.clearTimeout,globalThis.setInterval]=real}
+    assert.equal(timers.size,0)
+  }finally{[globalThis.AudioContext,globalThis.setTimeout,globalThis.clearTimeout,globalThis.setInterval]=real}
 }
 if(process.argv.includes('--browser'))await import('./check-music-mobile-browser.mjs')
 await transport(false)

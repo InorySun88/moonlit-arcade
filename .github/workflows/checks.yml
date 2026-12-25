@@ -56,13 +56,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # 空清单只记录本次运行 SHA；清单非空时才需要代码和 Node。
+      - name: 确认本次无已知失败检查
+        if: env.KNOWN_FAILING == ''
+        run: |
+          test -z "$KNOWN_FAILING"
+          printf 'No known-failing checks; GITHUB_SHA=%s\n' "$GITHUB_SHA"
       - uses: actions/checkout@v7
+        if: env.KNOWN_FAILING != ''
         with:
           sparse-checkout: |
             dist
             design/qa
           persist-credentials: false
       - uses: actions/setup-node@v7
+        if: env.KNOWN_FAILING != ''
         with:
           node-version: 26
           package-manager-cache: false

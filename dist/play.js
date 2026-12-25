@@ -1394,5 +1394,5 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     else if(k==='KeyK'||k==='Tab')return false
     return true
   }
-  return {end,begin,spar:train,fieldUI,walk,key,demonstrate:fighter=>train(G.arsenal.equipped(campaign.state),undefined,fighter),get speed(){return speed}}
+  return {end,begin,spar:train,settleDeck:()=>open('unsaved'),fieldUI,walk,key,demonstrate:fighter=>train(G.arsenal.equipped(campaign.state),undefined,fighter),get speed(){return speed}}
 }

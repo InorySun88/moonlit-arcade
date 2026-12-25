@@ -252,6 +252,8 @@ function imbalanceLimit(s,e){
 function now(s){return Date.now()+(s.serverClockOffset||0);}
 function cycleFor(s,id){profile(s);const m=content().monsters[id];if(!m?.bossRules||m.fieldBoss)return null;let cycle=s.realWorld.bossCycles[id];if(!cycle){cycle={number:1,targets:[],readyAt:0,defeated:false};s.realWorld.bossCycles[id]=cycle;}
  if(cycle.defeated&&now(s)>=cycle.readyAt){cycle={number:cycle.number+1,targets:[],readyAt:0,defeated:false};s.realWorld.bossCycles[id]=cycle;}
+ // 冷却中的上一轮已经结算。读重生提示不能改旧目标，也不能消耗下一次随机数。
+ if(cycle.defeated)return cycle;
  // 偷盗要第二位首领倒下后才学会，之前不抽这项；已开打的战斗不换目标。
  const able=t=>t.metric!=='moves'&&(t.metric!=='steals'||s.permanent.stealUnlocked||s.battle);
  cycle.targets=cycle.targets.filter(able);

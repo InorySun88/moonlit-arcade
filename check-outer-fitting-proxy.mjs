@@ -4,6 +4,34 @@ import * as T from './dist/vendor/three.js'
 import {PI,random} from './dist/geometry.js'
 import {wallFittings,bake} from './dist/outer-fittings.js'
 
+// JOINERY never samples an image or V. Preserve the four exact Float32
+// selectors and one U value per position, including any eligible far proxy.
+{
+  const base=new T.BoxGeometry(),drum=new T.CylinderGeometry(1,1,1,24)
+  const low=new T.CylinderGeometry(1,1,1,6),proxies=new Map([[drum,low]])
+  const mat={enamel:{},glow:{}},kit={star:base,escutcheon:base}
+  const fit=wallFittings({proxies,kit,m:mat,cube:base,drum,cap:base,plane:base,disc:base})
+  const finishes=new Set()
+  let far=0
+  for(const key of ['stool','damp']){
+    const m=fit(key)
+    for(const {g,mat:material} of m.meshes){
+      if(material!==mat.enamel)continue
+      for(const shape of [g,proxies.get(g)].filter(Boolean)){
+        if(shape!==g)far++
+        const {position,uv}=shape.attributes
+        assert(uv.array instanceof Float32Array&&!uv.normalized)
+        assert.equal(uv.count,position.count)
+        assert.equal(uv.itemSize,1,'unread V should have no buffer slot')
+        assert.equal(uv.array.byteLength,4*position.count)
+        for(const f of uv.array)finishes.add(f)
+      }
+    }
+  }
+  assert(far>0,'exercise a far fitting as well')
+  assert.deepEqual([...finishes].sort((a,b)=>a-b),[-1,0,Math.fround(.4),1])
+}
+
 // The stool fitting contains two sets of six drum parts and a torus. Supplying
 // our own drum proxy makes the existing strict LOD boundaries reproducible.
 function geometry(vertices, indices){

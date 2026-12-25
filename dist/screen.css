@@ -20,9 +20,9 @@ progress::-webkit-progress-bar{background:#363644}
 progress::-webkit-progress-value{background:var(--gold);transition:width .5s}
 #loading button{font:500 1.1rem var(--display);border:1px solid var(--rule);padding:.65rem 1.7rem}
 .ready #loading{visibility:hidden;opacity:0;pointer-events:none}
-.ready #loading.settled{content-visibility:hidden}
+body>#loading.settled{display:none}
 dialog.district-loading{inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;border:0;padding:0;margin:0;background:transparent}
-.ready .district-loading #loading{visibility:visible;opacity:1;pointer-events:auto;content-visibility:visible;transition:none}
+.ready .district-loading #loading{visibility:visible;opacity:1;pointer-events:auto;transition:none}
 .district-loading #loading button+button{margin-top:.7rem}
 @keyframes breath{from{opacity:.54}to{opacity:1;filter:drop-shadow(0 0 13px #fbbc6577)}}
 button,select,input{cursor:pointer;font:inherit;color:inherit}

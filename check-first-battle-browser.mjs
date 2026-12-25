@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import {createRequire} from 'node:module'
 import {saveSlot} from './dist/save-slots.js'
 import {altarTitle,altarScript,altarVoices,altarPages,prayerPage,statueCue} from './dist/altar-story.js'
-import {storyPortrait} from './dist/story-portraits.js'
+import {standingPortrait} from './dist/story-portraits.js'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const touch=process.argv.includes('--touch'),resume=process.argv.includes('--resume'),fromTurn2=process.argv.includes('--from-turn-2')
 const chapterOnly=process.argv.includes('--chapter-only'),solo=process.argv.includes('--solo'),lessonOnly=process.argv.includes('--lesson-only')
@@ -265,11 +265,12 @@ try{
       if(who==='prayer')assert.deepEqual(visible,[],'system hint has no portrait or painted backdrop')
       else{
         assert.equal(who,'fujino');assert.deepEqual(visible.map(v=>v.name),['fujino'])
-        const [face]=visible;assert(face.decoded);assert.equal(face.file,storyPortrait(who,zh)+'.webp')
+        const [face]=visible;assert(face.decoded);assert.equal(face.file,standingPortrait(who)+'.webp')
         const [header,caption]=await Promise.all([frame.locator('.sceneTop').boundingBox(),frame.locator('.storyBox').boundingBox()])
-        assert(face.width>viewport.width*.12&&face.height>viewport.height*.18,'readable speaking portrait')
+        const stage=await frame.locator('.storyArt').boundingBox(),bottom=Math.min(face.bottom,stage.y+stage.height)
+        assert(face.width>viewport.width*.12&&bottom-face.top>viewport.height*.18,'readable speaking portrait')
         assert(face.left>viewport.width*.57&&face.right<=viewport.width+1,'keep the live statue clear')
-        assert(face.top>=header.y+header.height-1&&face.bottom<=caption.y+1,'keep the title and line clear')
+        assert(face.top>=header.y+header.height-1&&bottom<=caption.y+1,'clip standing art before the title and line')
       }
     }
   }

@@ -23,12 +23,41 @@ const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
 const {createJourney,saveSlot}=await import('./dist/rpg.js')
 const {awakening,fujinoAdvice}=await import('./dist/awakening.js')
-const {storyPortrait,portraitLines}=await import('./dist/story-portraits.js')
+const {storyPortrait,portraitLines,standingPortrait}=await import('./dist/story-portraits.js')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
 const en=(en,zh)=>en,zh=(en,zh)=>zh,point=t=>({x:t.x,y:t.h,z:t.z})
 // Build a real post-breach save: walk the live edges and let the campaign
 // award the guard receipt, finish Fujino's dialogue and open the wall on impact.
 
+// Both halves of the altar chapter run through the actual portrait controller.
+// The route calls this only after walking/fighting, then after a real prayer.
+function readAltar(j){
+  const controls=new Map()
+  function element(key){
+    if(!controls.has(key))controls.set(key,{dataset:{},textContent:'',focus(){},querySelector:s=>element(key+' '+s)})
+    return controls.get(key)
+  }
+  const dialog={dataset:{},open:false,querySelector:element,showModal(){this.open=true},close(){this.open=false},toggleAttribute(){}}
+  const steps=[],first=altarPageIndex(j.state.altarPromise.page)
+  const show=awakening(dialog,{trip:j,txt:zh,release(){},lookAtAltar(){},guideToAltar(){}})
+  show.altar()
+  while(dialog.open){
+    const i=altarPageIndex(j.state.altarPromise.page),page=altarPages[i]
+    assert.equal(dialog.dataset.speaker,page.voice)
+    assert.equal(element('.storyText p').textContent,page.line[0])
+    assert.equal(element('.storyCount').textContent,String(i+1).padStart(2,'0')+'  /  23')
+    assert.equal(element('.fujino').src,'./art/awakening/'+(page.voice==='join'?'welcome':'guide')+'.webp')
+    assert.equal(element('.yinling').src,'./art/awakening/yinling.webp')
+    if(page.step>=4&&page.step<=7)assert.equal(dialog.dataset.shot,'votive')
+    if(i===14){
+      element('.prev').onclick();assert.equal(element('.storyCount').textContent,'14  /  23')
+      element('.advance').onclick();assert.equal(element('.storyText p').textContent,page.line[0])
+      assert.equal(element('.fujino').src,'./art/awakening/guide.webp')
+    }
+    steps.push(i);assert(steps.length<=23);element('.advance').onclick()
+  }
+  assert.deepEqual(steps,Array.from({length:first===0?6:17},(_,k)=>first+k))
+}
 // Drive the production portrait controller; only the DOM output is a small
 // recorder. Navigation, page cues, dialogue choices and campaign saves are real.
 function readPost(j,kind,t=zh){
@@ -50,12 +79,21 @@ function readPost(j,kind,t=zh){
   while(dialog.open){
     const line=element('.storyText p').textContent,voice=element('.who strong').textContent
     assert(line&&voice&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
-    if(kind==='gate'&&dialog.dataset.speaker==='akari')assert.equal(element('.gateGuest').src,'./art/awakening/akari-laugh.webp')
+    if(kind==='gate'&&dialog.dataset.speaker==='akari')assert.equal(element('.gateGuest').src,'./art/awakening/akari-standing.webp')
     if(kind!=='gate'){
       const who={重藏:'juzo',Juzo:'juzo',藤乃:'fujino',Fujino:'fujino',银绫:'yinling',Yinling:'yinling'}[voice]
       assert(who,'unknown post speaker '+voice)
-      assert.match(element('.postSpeaker').src,RegExp('/'+who+'(-[a-z]+)?\\.webp$'))
-      if(t===zh)assert.equal(element('.postSpeaker').src,'./art/awakening/'+storyPortrait(who,line)+'.webp')
+      assert.equal(element('.postSpeaker').src,'./art/awakening/juzo-standing.webp','Juzo never changes sides')
+      const withFujino=fields.has('data-post-with-fujino')
+      if(who==='fujino')assert(withFujino,'Fujino must be present on her lines')
+      if(who==='yinling')assert.equal(element('.yinling').src,'./art/awakening/yinling.webp')
+      if(withFujino)assert.equal(element('.fujino').src,'./art/awakening/guide.webp')
+      if(!met&&j.state.worldState.flags.fujino_companion&&(kind==='listen'||kind==='breach')&&lines.length<introCount){
+        assert.equal(withFujino,lines.length>=2,'fujino enters on her first line (page 3)')
+        if(lines.length===1)assert.equal(element('.fujino').src,'./art/awakening/guide.webp','next pose preloaded, but party flag remains false')
+        if(lines.length===19||lines.length===29)assert.equal(element('.yinling').src,'./art/awakening/yinling.webp','preload the right slot before Yinling speaks')
+      }
+      if(!j.state.worldState.flags.fujino_companion&&who!=='fujino')assert(!withFujino,'no spurious companion in solo route')
     }
     const scan=fields.has('data-post-scan'),party=fields.has('data-post-party')
     if(scan){assert(party);assert.equal(voice,t===zh?'重藏':'Juzo')}
@@ -119,11 +157,7 @@ function walkFrom(j,start){
 
 function approachWinePostern(j,snapshot){
   const {map,state:s}=j,w=map.curtain,{p,reach}=walkFrom(j,beginWalk(j))
-  function story(){
-    for(let n=0;s.altarPromise&&!j.waitingPrayer;n++){
-      assert(n<altarPages.length);assert(j.altarPage(altarPages[altarPageIndex(s.altarPromise.page)].step,1))
-    }
-  }
+  function story(){if(s.altarPromise&&!j.waitingPrayer)readAltar(j)}
   reach(map.zones.get(1).cells.find(t=>t.cell===1));story();assert(j.waitingPrayer)
   reach(map.zones.get(0).cells[0]);assert.equal(j.interact().blessing?.crystals,2);story()
   assert(s.worldState.flags.fujino_companion)
@@ -385,6 +419,12 @@ console.log('Fujino: both modes, paired wine postern, south to the Rider, reacha
   }
   assert.equal(new Set(portraitLines.map(String)).size,portraitLines.length,'one face per line')
   for(const id of ['juzo-calm','fujino-calm','yinling'])assert(existsSync(new URL('dist/art/awakening/'+id+'.webp',import.meta.url)))
+  // Half-body references are the shipped standing art, not regenerated studies.
+  for(const [who,id] of Object.entries({juzo:'juzo-standing',fujino:'guide',akari:'akari-standing',yinling:'yinling'})){
+    assert.equal(standingPortrait(who),id);assert(existsSync(new URL('dist/art/awakening/'+id+'.webp',import.meta.url)))
+  }
+  assert.equal(standingPortrait('unknown'),undefined)
+  assert.equal(storyPortrait('fujino','好险，好险……'),'fujino-relief','retain the planned smile for future half-body art')
 }
 
 // The Continue mark breathes for as long as a line is being read. Only opacity

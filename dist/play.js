@@ -12,7 +12,7 @@ import {practiceRound,opponents} from './practice.js'
 import {trainees,latestChoice} from './practice-roster.js'
 import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,chargeHeld,pendingCharge,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
-import {clauses} from './card-view.js'
+import {clauses,setFullCardArt} from './card-view.js'
 
 // The quartermaster, the orchestra and the cellar each kept a different
 // account of the homecoming. Reuse the inscription's claim on revisits.
@@ -1087,7 +1087,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const card=catalog.cards[move.id],panel=$('allyTurn')
     hud.classList.add('allyTurn');panel.hidden=false
     panel.innerHTML='<img class="allyFace" src="./art/awakening/welcome.webp" alt=""><img class="allyCard" alt=""><div><small></small><b></b><span></span></div>'
-    panel.querySelector('.allyCard').src=face(card)
+    setFullCardArt(panel.querySelector('.allyCard'),face(card))
     panel.querySelector('small').textContent=translate('Fujino','藤乃')
     panel.querySelector('b').textContent=String(move.step).padStart(2,'0')+' · '+card.name
     panel.querySelector('span').textContent=translate('Heat ','热量 ')+move.heat+'%'+

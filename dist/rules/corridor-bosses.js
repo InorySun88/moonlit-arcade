@@ -1,4 +1,4 @@
-import {phaseSkills,charge,rise,exposed,shieldSize,shieldFactor,vulnerability,shieldRule} from './boss-phases.js'
+import {phaseSkills,charge,rise,exposed,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule} from './boss-phases.js'
 import {castellans} from './castellans.js'
 // Corridor bosses use the same combat phases as the lord. The original room
 // and reward tier stay separate so clearing a patrol never unlocks a trial.
@@ -284,4 +284,4 @@ function pursuit(e,turn){
   const buff=e.stage?.buff
   return {name,heat:e.heatedTurn===turn?0:heat+(buff?.heat||0),power:power*(1+(buff?.chase||0)/100),id:e.monsterId+'_pursuit'}
 }
-G.court={prepareChapterFoes,charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,shieldRule}
+G.court={prepareChapterFoes,charge,rise,exposed,roster,encounter,patrolId,migrate,limit,pursuit,areaLevel,shieldSize,shieldFactor,vulnerability,answerPower,answerCost,shieldRule}

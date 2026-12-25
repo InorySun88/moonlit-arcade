@@ -140,10 +140,11 @@ export function phaseSkills(style,skills,trial=-1){
       title=prefix+'·'+title
       buff[k]=(buff[k]||0)+v
     }
-    const power=[2.6,3.1,3.6][i]
+    // 蓄力后面会接一次追击，两下合计与从前的单次蓄力相当。
+    const power=[1.9,2.4,2.9][i]
     return {id:'phase_'+(i+1),hp,enabled:true,name:skill.name,title,buff,bonus:describe(buff),
       power,hits,targetMode:'all',targetSide:'player',
-      description:'蓄力 '+Math.round(power*100)+'%攻击力'+(hits>1?'（共'+hits+'击）':'')+'，受余热易伤影响。'}
+      description:'蓄力 '+Math.round(power*100)+'%攻击力'+(hits>1?'（共'+hits+'击）':'')+'，随后追击，受余热易伤影响。'}
   })
 }
 export const exposed=e=>e.stage?.id==='phase_2'||e.stage?.id==='phase_3'
@@ -171,5 +172,8 @@ export function rise(e,broken){
 }
 export const shieldSize=e=>Math.ceil(e.maxhp/2)
 export const vulnerability=50
+// 抢攻用七成半威力，出手后紫盾少一半。打不快的牌组多挨一下，也多一个破盾的机会。
+export const answerPower=.75
+export const answerCost=e=>Math.floor(shieldSize(e)/2)
 export const shieldFactor=card=>card?.move?.finish||card?.move?.breaker?3:1
-export const shieldRule='紫盾值为首领最大生命的 50%。破茧和终结技对紫盾造成 3 倍伤害。破盾打断蓄力，本回合可继续连击，后续伤害提高 '+vulnerability+'%。交回合时紫盾仍在，首领立即释放蓄力技。40% 起身后狂暴，不再获得普通护盾。10% 破盾后若存活，起身进入垂死，仅保留防御降低。'
+export const shieldRule='紫盾值为首领最大生命的 50%。破茧和终结技对紫盾造成 3 倍伤害。破盾打断蓄力，本回合可继续连击，后续伤害提高 '+vulnerability+'%。开盾不会中断你的回合。每次转阶，首领都会在那个回合结束时抢攻一次，威力为平常的 75%，出手后紫盾少一半；当回合打破新开的紫盾可以取消。下回合结束时紫盾仍在，首领放出蓄力技并接追击。40% 起身后狂暴，不再获得普通护盾。10% 破盾后若存活，起身进入垂死，仅保留防御降低。'

@@ -461,15 +461,14 @@ function beginPhases(s,continueTurn=false){
  for(const e of pending){
   G.court.charge(e,e.thresholdQueue.shift());
   const t=e.stage;
-  e.violet=G.court.shieldSize(e);
-  // 出牌途中开盾，首领会在本回合结束时抢攻。交回合时才开的盾没有这一击。
-  e.answer=continueTurn;
+  e.violet=G.court.shieldSize(e)-(e.answered===e.stage.id?G.court.answerCost(e):0);
+  e.answer=continueTurn&&e.answered!==e.stage.id;
   e.atb=0;e.imbalance=0;e.bossMode='normal';e.rage=e.burstRemaining=e.downRemaining=0;
   e.actionCount=(e.actionCount||0)+1;delete e.plannedIntent;
   const artPhase=G.bossArtPhase(s,e);rememberArt(s,e,'special');rememberArt(s,e,artPhase);
-  record(s,'boss-phase',{actor:e.instanceId,artPhase,id:t.id,hp:t.hp,name:t.name,title:t.title,bonus:t.bonus,violet:e.violet,...(continueTurn?{answer:answerSkill(s,e).name}:{})});
+  record(s,'boss-phase',{actor:e.instanceId,artPhase,id:t.id,hp:t.hp,name:t.name,title:t.title,bonus:t.bonus,violet:e.violet,...(e.answer?{answer:answerSkill(s,e).name}:{})});
   record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:'phase',target:e.instanceId});
-  G.log(s,e.name+' · '+Math.round(100*t.hp)+'% '+t.title+' · '+t.bonus+'。紫盾 '+e.violet+'，蓄力「'+t.name+'」。'+(continueTurn?'本回合不破盾，会先以「'+answerSkill(s,e).name+'」抢攻；':'')+'下回合结束前不破盾，会放出蓄力连段。');
+  G.log(s,e.name+' · '+Math.round(100*t.hp)+'% '+t.title+' · '+t.bonus+'。紫盾 '+e.violet+'，蓄力「'+t.name+'」。'+(e.answer?'本回合不破盾，会先以「'+answerSkill(s,e).name+'」抢攻；':'')+'下回合结束前不破盾，会放出蓄力连段。');
   s.metrics.turns++;
  }
  I.loadEnemy(s,b.enemyIndex);
@@ -704,43 +703,52 @@ function monsterSkill(s,e,skill,phaseAttack=1,chain=0){
  if(e.hp>0&&actorHP(s)>0)monsterSkillEffects(s,e,skill);
  if(!chain&&skill.power>0)pursue(s,e,hits,phaseAttack);
 }
-// 抢攻用首领自己的常规起手式，后面照常接一次追击。
+// 抢攻：首领每被打过一条转阶线，就在那个回合结束时还手一次，用自己的常规起手式接追击。
+// 当回合打破刚开的紫盾可以取消。破盾之后又跨过下一线的，同样会还手，然后才开下一面盾。
+const crossing=e=>e.thresholdQueue?.[0]||e.stage;
 function answerSkill(s,e){const d=monster(s,e);return (d.demoStats||d).randomSkills[0];}
-// 预览用：不改存档，不掷骰子。追击的加热会留给后面出手的敌人。
-function previewHit(s,e,power,heat){
- return Math.round(Math.max(1,Math.round(enemyAttackStat(e)*power-effectiveDefense(s,e)))*(100+Math.ceil(heat))/100);
+function willAnswer(b,e){
+ if(e.hp<=0||b.shieldTurn!==b.turn)return false;
+ return e.thresholdQueue?.length?e.answered!==crossing(e).id:!!(e.violet&&e.answer&&G.chargeHeld(b));
 }
-function answerThreat(s,e,heat=s.battle.heat){
- const skill=answerSkill(s,e);
- return Array(skill.hits||1).fill(previewHit(s,e,skill.power,s.battle.summon?0:heat));
-}
-function followThreat(s,e,heat=s.battle.heat){
- const b=s.battle;
- if(!b.arm||b.summon||!heat)return {damage:0,heat};
- if(e.stage?.onRise&&!G.chargeHeld(b))e={...e,stage:{...e.stage,buff:e.stage.onRise}};
- const next=G.court.pursuit(e,b.turn);
- heat=Math.max(heat,Math.min(b.heatCap,heat+next.heat));
- return {damage:previewHit(s,e,next.power,heat),heat};
-}
-function answerShields(s){
+function answerShields(s,actors){
  const b=s.battle,selected=b.enemyIndex;
  I.saveEnemy(s);
- for(const e of b.enemies){
-  if(!e.answer)continue;
-  delete e.answer;
-  if(!e.violet||e.hp<=0||actorHP(s)<=0||b.counterReady)continue;
+ for(const e of actors){
+  if(e.hp<=0||actorHP(s)<=0||b.counterReady)continue;
+  delete e.answer;e.answered=crossing(e).id;
   G.selectEnemy(s,b.enemies.indexOf(e));
   const skill=answerSkill(s,e);
   record(s,'enemy-windup',{actor:e.instanceId,target:b.summon?.id||'player',artPhase:G.bossArtPhase(s,e),answer:true,
    name:skill.name,skillId:skill.id,hits:skill.hits||1,heat:b.summon?0:Math.ceil(b.heat||0),cap:b.heatCap,combo:1});
-  G.log(s,e.name+' · 紫盾未破，以「'+skill.name+'」抢攻。');
-  G.katana.enemyAction(s,()=>monsterSkill(s,e,skill));
+  G.log(s,e.name+' · 以「'+skill.name+'」抢攻。');
+  G.katana.enemyAction(s,()=>monsterSkill(s,e,skill,G.court.answerPower));
+  // 出手就露空当：抢攻耗掉一部分紫盾。盾还没开的，开出来时就少这一份。
+  if(e.violet)e.violet=Math.max(1,e.violet-G.court.answerCost(e));
   I.saveEnemy(s);
   record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:'answer',target:b.summon?.id||'player'});
   s.metrics.turns++;
   if(b.summon&&actorHP(s)<=0)leaveSummon(s,'death');
  }
  if(b.enemies[selected]?.hp>0)G.selectEnemy(s,selected);
+}
+// 预览用：不改存档，不掷骰子。追击的加热会留给后面出手的敌人。
+function previewHit(s,e,power,heat){
+ return Math.round(Math.max(1,Math.round(enemyAttackStat(e)*power-effectiveDefense(s,e)))*(100+Math.ceil(heat))/100);
+}
+// 除了刚开盾的抢攻，其余出手都在起身换阶之后。
+function risen(b,e){return e.stage?.onRise&&!(e.violet&&G.chargeHeld(b))?{...e,stage:{...e.stage,buff:e.stage.onRise}}:e;}
+function answerThreat(s,e,heat=s.battle.heat){
+ const skill=answerSkill(s,e);
+ return Array(skill.hits||1).fill(previewHit(s,risen(s.battle,e),skill.power*G.court.answerPower,s.battle.summon?0:heat));
+}
+function followThreat(s,e,heat=s.battle.heat,phase=1){
+ const b=s.battle;
+ if(!b.arm||b.summon||!heat)return {damage:0,heat};
+ e=risen(b,e);
+ const next=G.court.pursuit(e,b.turn);
+ heat=Math.max(heat,Math.min(b.heatCap,heat+next.heat));
+ return {damage:previewHit(s,e,next.power*phase,heat),heat};
 }
 function pursue(s,e,hits,phase){
  const b=s.battle;
@@ -813,6 +821,7 @@ H.endTurn=s=>{
  const b=s.battle;
  if(!b)return no('尚未开战');
  if(b.resolving)return no('正在结算');
+ const answers=b.enemies.filter(e=>willAnswer(b,e));
  // 0 热量交回合总是我方先动。手牌、牌库、墓地都没有能出的牌时，得让敌人行动，否则谁都动不了。
  // 流派试战（含无限血量）用真实牌堆；只有固定手牌的自由试招例外。
  const idle=b.arm&&!b.summon&&!b.freePractice&&!b.heat&&!b.cardsPlayed&&[...b.hand,...b.draw,...b.discard].every(id=>G.combos.reason(s,definition(s,id)));
@@ -824,20 +833,23 @@ H.endTurn=s=>{
  let enemyActions=0,remainingShields=false;
  if(G.chargeHeld(b)){
   // Keep the original full shield window after allowing the triggering hand to finish.
-  answerShields(s);
+  answerShields(s,answers);
   G.katana.holdStance(b);delete b.shieldCarry;
   if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');
   delete b.pendingSummonTurn;
+  const window=b.enemies.some(e=>e.hp>0&&(e.violet||e.shattered));
+  if(!window)delete b.shieldTurn;
   const answered=afterAction(s,true);
-  if(s.battle!==b||answered.nextWave||actorHP(s)<=0)return answered;
-  b.turn++;
-  if(b.enemies.some(e=>e.hp>0&&(e.violet||e.shattered)))b.shieldTurn=b.turn;else delete b.shieldTurn;
+  if(s.battle!==b||answered.nextWave||answered.forcedTurn||actorHP(s)<=0)return answered;
+  b.turn++;if(window)b.shieldTurn=b.turn;
   b.challengeStats.turns++;turnStart(s);
   I.saveEnemy(s);return {...afterAction(s),forcedTurn:true};
  }
  if(b.shieldTurn===b.turn){
   enemyActions=b.enemies.filter(e=>e.violet&&e.hp>0).length;
   remainingShields=settleShields(s);
+  if(actorHP(s)<=0)return afterAction(s,true);
+  answerShields(s,answers);
   if(actorHP(s)<=0)return afterAction(s,true);
  }else if(spar){
   // The free practice "opponent move" button takes one action, even at zero heat.
@@ -970,7 +982,7 @@ H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no
 // Guests can trigger the same phase, shield and reward checks as normal cards,
 // but the owner's hand and turn must not restart in the middle of a demonstration.
 const settleGuestCard=s=>afterAction(s);
-Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,chargeThreat,answerThreat,answerSkill,followThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
+Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,chargeThreat,answerThreat,answerSkill,willAnswer,followThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
 if(typeof module==='object'&&module.exports)require('./katana-combat.js')(G);else globalThis.installKatanaCombat(G);
 G.applyContent(G.getContent());
 if(typeof module==='object'&&module.exports)require('./room-exploration.js')(G);else if(globalThis.installRoomExploration)globalThis.installRoomExploration(G);

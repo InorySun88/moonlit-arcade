@@ -24,10 +24,10 @@ export const inCombo=b=>!!(b?.comboHits||b?.enemies.some(floating))
 export const available=b=>b.heat-b.heatUsed
 // 玩家回合内跨过 90% 开盾：这一手照常打完，紫盾再留一整个回合，此时交回合不会释放蓄力。
 export const chargeHeld=G.chargeHeld=b=>!!(b.shieldCarry&&b.shieldTurn===b.turn&&b.enemies.some(e=>e.hp>0&&e.violet))
-export const pendingAnswer=b=>chargeHeld(b)&&b.enemies.some(e=>e.hp>0&&e.violet&&e.answer)
+export const pendingAnswer=b=>b.enemies.some(e=>G.willAnswer(b,e))
 // 结束回合时首领会打出的伤害：刚开盾是抢攻，紫盾到期是蓄力连段。
 export function pendingCharge(s,heat=s.battle.heat){
-  const b=s.battle,held=chargeHeld(b)
+  const b=s.battle,charging=chargeHeld(b)?[]:b.enemies.filter(e=>e.hp>0&&e.violet)
   // Use the same whole-guard priority and enemy order as shield settlement,
   // but advance local cursors only; the preview cannot spend buffs or RNG.
   const guards={summon:b.summon,isshin:b.isshin||(!b.summon&&b.awaitingCounter),wingGuard:b.wingGuard,
@@ -47,13 +47,14 @@ export function pendingCharge(s,heat=s.battle.heat){
     else if(guard)guards[guard]--
     return !!guard
   }
-  for(const e of b.enemies)if(e.hp>0&&e.violet&&(!held||e.answer)){
-    if(whole(held?G.answerSkill(s,e).element:e.stage.element)){if(stolen)break;continue}
+  // 到期的蓄力先放，抢攻随后，与结算顺序一致。
+  for(const [e,answer] of [...charging.map(e=>[e]),...b.enemies.filter(e=>G.willAnswer(b,e)).map(e=>[e,true])]){
+    if(whole((answer?G.answerSkill(s,e):e.stage).element)){if(stolen)break;continue}
     if(!guards.summon&&guards.isshin?.book)continue
-    const blows=held?G.answerThreat(s,e,heat):[],hits=held?blows.length:e.stage.hits,skip=Math.min(bookEvades,hits)
+    const blows=answer?G.answerThreat(s,e,heat):[],hits=answer?blows.length:e.stage.hits,skip=Math.min(bookEvades,hits)
     bookEvades-=skip
-    sum+=held?blows.slice(skip).reduce((n,v)=>n+v,0):G.chargeThreat(s,e,heat,skip)
-    const follow=G.followThreat(s,e,heat)
+    sum+=answer?blows.slice(skip).reduce((n,v)=>n+v,0):G.chargeThreat(s,e,heat,skip)
+    const follow=G.followThreat(s,e,heat,answer?G.court.answerPower:1)
     heat=follow.heat
     if(!follow.damage)continue
     if(whole()){if(stolen)break}

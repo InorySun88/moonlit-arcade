@@ -130,7 +130,7 @@ f.paint(side,10.3);assert(!f.seen(target),'peeking through the wall beside an op
 {
   const {scene,group,paint,cell}=fixture(),view=new T.PerspectiveCamera(),mirror=new T.PerspectiveCamera()
   const compiled=[],uploads=[],read=[],programs=new Map();let ready=false
-  const renderer={getContext:()=>({isContextLost:()=>false}),
+  const renderer={extensions:{has:()=>true},getContext:()=>({isContextLost:()=>false}),
     compile(o,c,s){assert(c===view&&s===scene);compiled.push(o);programs.set(o.material,{program:{},isReady:()=>ready,getUniforms(){assert(ready);read.push(this)}})},
     properties:{get:m=>({currentProgram:programs.get(m)})},initTexture(t){uploads.push(t)}}
   const idle=T.Object3D.prototype.onAfterRender,frames=n=>{
@@ -147,8 +147,22 @@ f.paint(side,10.3);assert(!f.seen(target),'peeking through the wall beside an op
   assert.deepEqual(compiled.slice(0,3),group.children)
   assert(compiled.length===6&&compiled.slice(3).every(o=>!o.isInstancedMesh&&programs.has(o.material)))
   assert.equal(read.length,0,'must not wait for a program that is still linking')
+  assert.equal(uploads.length,0,'an upload can wait for the links still pending: leave it to the first real draw')
   ready=true;frames(40);assert.equal(read.length,6,'every live program is read after, not before, readiness')
   assert.equal(scene.onAfterRender,idle,'the preparation must end')
+}
+// Without parallel linking nothing may start early: no batch, compile, upload or read, only the
+// ordinary draws, and the first chest in sight still gets its batches then.
+{
+  const {scene,group,paint,cell,enter,seen,spot}=fixture(),view=new T.PerspectiveCamera(),mirror=new T.PerspectiveCamera(),asked=[]
+  const no=name=>()=>{throw Error(name+' without parallel linking')}
+  const renderer={extensions:{has:k=>{asked.push(k);return false}},getContext:no('context'),compile:no('compile'),initTexture:no('upload'),properties:{get:no('program')}}
+  mirror.layers.set(2);paint(pos(cell(0,1)))
+  scene.onAfterRender(renderer,scene,mirror);assert.equal(asked.length,0)
+  scene.onAfterRender(renderer,scene,view);assert.deepEqual(asked,['KHR_parallel_shader_compile'])
+  assert.equal(scene.onAfterRender,T.Object3D.prototype.onAfterRender,'the hook must go with the first colour frame')
+  assert.equal(group.children.length,0);enter(1,2);assert.equal(group.children.length,3);assert(seen(spot(2,1)))
+  assert.equal(scene.onAfterRender,T.Object3D.prototype.onAfterRender)
 }
 
 // These handles are generation-owned, like Three's WebGLProgram. A stale call is
@@ -159,7 +173,7 @@ for(const mode of ['restore','lost','retire','never-ready','throws']){
   const ctl=outerChestViews(scene,box),tile=cell(0,1),idle=T.Object3D.prototype.onAfterRender
   let generation=0,lost=false,stale=0,polls=0,reads=0,warnings=0
   const handles=[],cache=new Map(),registry=()=>({get:m=>({currentProgram:cache.get(m)})})
-  const gl={isContextLost:()=>lost},renderer={getContext:()=>gl,properties:registry(),initTexture(){},
+  const gl={isContextLost:()=>lost},renderer={extensions:{has:()=>true},getContext:()=>gl,properties:registry(),initTexture(){},
     compile(o){
       const born=generation,check=handle=>{if(born!==generation||!handle.program){stale++;throw Error('stale program')}}
       const h={program:{},isReady(){check(this);polls++;return mode!=='never-ready'},getUniforms(){

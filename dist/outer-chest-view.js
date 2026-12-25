@@ -33,16 +33,15 @@ export function outerChestViews(scene,box){
   // The first chest in sight must not stop the frame to link its shaders. Get the batches and the
   // interactive prop ready beforehand, one small step at a time. This runs at the end of the scene's
   // own colour pass, where the lights and the target are the ones the chests will be drawn with.
+  // Textures are left to the first real draw: an upload may wait for every link still pending.
   function *ahead(renderer,camera){
     if(!group.children.length){prepare();yield}
-    const meshes=[...group.children,...props],programs=new Set(),maps=new Set()
+    const meshes=[...group.children,...props],programs=new Set()
     for(const o of meshes){
       renderer.compile(o,camera,scene)
       programs.add(renderer.properties.get(o.material).currentProgram)
-      for(const v of Object.values(o.material))if(v?.isTexture&&v.image)maps.add(v)
       yield
     }
-    for(const map of maps){renderer.initTexture(map);yield}
     // A renderer can retire an individual variant (for example after a quality change).
     // Skip destroyed handles; never keep polling a link that cannot make progress.
     let pollsLeft=120
@@ -64,6 +63,9 @@ export function outerChestViews(scene,box){
     function stop(){steps=registry=undefined;delete scene.onAfterRender}
     scene.onAfterRender=(renderer,_scene,camera)=>{
       if(camera.layers.mask!==1)return
+      // Without this extension a link can only be waited for, so preparing early would just move the
+      // long frame to players who may never see a chest. Leave everything to the first real draw.
+      if(!renderer.extensions.has('KHR_parallel_shader_compile')){stop();return}
       if(steps&&registry!==renderer.properties){stop();return}
       if(++frame%4)return
       try{

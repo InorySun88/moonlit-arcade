@@ -1202,3 +1202,10 @@
 .assistKit[open]>div{position:absolute;top:100%;left:0;z-index:4;min-width:95%;display:grid;gap:.4em;background:#261c2df7;padding:.55em}
 .assistMeter{display:block;padding:.07em .2em .22em;background:linear-gradient(90deg,#e5a666 var(--charge),#6d5a70 var(--charge)) left bottom/100% 3px no-repeat}
 .assistKit small{font-size:.95em;color:#ebd6b8}
+
+/* One forced support lesson, using the existing gauge and signed portrait. */
+.postAssist{flex-wrap:wrap}
+.postAssist>div{display:grid;gap:.18em;max-width:22em}
+.postAssist>div small{line-height:1.35;font-size:.95em;color:#ffe4a7}
+.postAssist button.assistFull{outline:2px solid #ffcf72;outline-offset:2px}
+.postAssistPortrait{height:clamp(40px,13dvh,110px);width:auto;object-fit:contain;vertical-align:middle}

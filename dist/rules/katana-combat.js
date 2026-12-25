@@ -48,12 +48,14 @@ H.startBattle=(s,context)=>{
   return result
 }
 H.cardReason=(s,i)=>{
+  if(G.partyAssists?.pending(s))return G.partyAssists.prompt
   const b=s.battle
   if(!b||b.summon)return prior.cardReason(s,i)
   return b.resolving?'正在结算':G.combos.reason(s,def(s,b.hand[i]))
 }
 H.cardCost=(s,id)=>s.battle?.summon?prior.cardCost(s,id):0
 H.playCard=(s,i,choice)=>{
+  if(G.partyAssists?.pending(s))return no(G.partyAssists.prompt)
   const b=s.battle,turn=b?.turn,previous=b?.isshin
   const result=prior.playCard(s,i,choice)
   if(!result.ok||!b||s.battle!==b||b.turn!==turn||b.summon)return result
@@ -67,6 +69,7 @@ const potion=G.potion
 G.potion=s=>G.combos.overheated(s.battle)?no(G.combos.heatLock):potion(s)
 // Auto keeps its conservative phase boundary; manually played chains can continue.
 H.autoTurn=s=>{
+  if(G.partyAssists?.pending(s))return no(G.partyAssists.prompt)
   const b=s.battle
   if(!b)return runAutoTurn(s)
   b.autoPhaseBoundary=true
@@ -103,6 +106,7 @@ H.setDeck=(s,id,delta)=>{
   return G.arsenal.edit(s,{cards:next})
 }
 H.dispatch=(s,a)=>{
+  if(G.partyAssists?.pending(s)&&!['partyAssist','selectEnemy','loadCheckpoint'].includes(a.type))return no(G.partyAssists.prompt)
   if(a.type==='play'&&a.choice!=null&&!s.gameOver)return G.playCard(s,a.index,a.choice)
   // Overheat limits the protagonist's actions, not an independently earned
   // ally call/loadout. Their own tutorial, entitlement and summon guards still run.

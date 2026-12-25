@@ -15,7 +15,7 @@ const oath=n=>'arts_oath_'+n
 const learnedFromOath=id=>p=>{const rank=covenants.fujino.ranks.findIndex(r=>r.card===id)+1
   return rank>0&&p.rank>=rank&&p.learned(id)}
 const fujino={id:'fujino',name:'藤乃',style:'狮誓',family:'greatsword',
-  unlock:s=>!!s.worldState?.flags?.fujino_companion,
+  unlock:s=>!!s.worldState?.flags?.fujino_assist_token,
   accepts:d=>d?.family==='greatsword'&&d.move?.school==='oath',
   slots:[slot('core','weapon_greatsword'),slot('link',oath(5),option(oath(8),learnedFromOath(oath(8)))),
     slot('finish','tech_greatsword',option(oath(9),learnedFromOath(oath(9))))]}
@@ -25,6 +25,17 @@ for(const f of Object.values(G.forms.byBoss)){
   profiles[f.owner]={id:f.owner,name:f.lord,style:f.resource,family:f.family,
     unlock:s=>(s.souls?.red?.[f.id]||0)>0,accepts:d=>d?.aspect===f.owner,
     slots:[slot('core',at(0)),slot('link',at(f.n===0?6:7)),slot('finish',at(18))]}
+}
+// A one-time story demonstration, not an obtainable card or roster member.
+const cover={id:'field_post_cover',name:'弩炮掩护攻击'}
+const juzo={id:'juzo',name:'重藏',trial:true}
+const trial=s=>s.battle?.encounterContext?.fieldPostAmbush&&['pending','used'].includes(s.battle.fieldPostAssist)
+const pending=s=>trial(s)&&s.battle.fieldPostAssist==='pending'
+const prompt='助战槽已满，请先点「助战」发动重藏的掩护攻击。'
+const beginPost=s=>{
+  const b=s.battle
+  if(!b?.encounterContext?.fieldPostAmbush||b.fieldPostAssist)return false
+  b.fieldPostAssist='pending';b.assistCharge=MAX;return true
 }
 const face=id=>cards[id]||G.forms.skills[id]
 for(const p of Object.values(profiles)){
@@ -38,7 +49,7 @@ const progress=(s,p)=>({rank:s.friendships?.[p.id]?.rank||0,
   victories:s.bestiary?.[p.id]?.kills||0,copies:s.bossCopies?.['boss_'+p.id]||0,
   learned:id=>(s.souls?.red?.[id]||0)>0})
 const roster=s=>Object.values(profiles).filter(p=>p.unlock(s))
-const active=s=>{const list=roster(s);return list.find(p=>p.id===s.assistChoice)||list[0]}
+const active=s=>{if(trial(s))return juzo;const list=roster(s);return list.find(p=>p.id===s.assistChoice)||list[0]}
 const openSlots=(s,p)=>p.slots.filter(x=>!x.when||x.when(progress(s,p)))
 const choices=(s,p)=>openSlots(s,p).map(x=>[x.core,
   ...x.options.filter(v=>!v.gate||v.gate(progress(s,p))).map(v=>v.id)])
@@ -50,6 +61,7 @@ function valid(s,p,ids){
 }
 const build=(s,p)=>{const ids=s.assistBuilds?.[p.id];return valid(s,p,ids)?ids:choices(s,p).map(row=>row[0])}
 function configure(s,id,ids){
+  if(trial(s))return {ok:false,reason:'本场重藏仅临时助战'}
   const p=Object.hasOwn(profiles,id)&&profiles[id]
   if(!p||!p.unlock(s)||s.gameOver||s.battle?.resolving||s.battle?.summon)return {ok:false,reason:'此助战尚未解锁或当前不能配置'}
   if(ids!==undefined){
@@ -62,15 +74,16 @@ function configure(s,id,ids){
 const value=b=>Math.max(0,Math.min(MAX,Number.isFinite(b?.assistCharge)?b.assistCharge:0))
 function reason(s,id){
   const b=s.battle,p=active(s)
-  if(!b?.arm||s.gameOver||!p||!p.unlock(s)||p.id!==id)return '没有可用的助战'
+  if(!b?.arm||s.gameOver||!p||p.id!==id||!p.trial&&!p.unlock(s))return '没有可用的助战'
   if(b.resolving||b.summon||b.morph||b.sparring||b.freePractice||s.openingLesson&&b.worldEventId==='encounter_early_flow_guard')return '当前不能发动助战'
+  if(trial(s)&&!pending(s))return '重藏的临时助战已使用'
   if(value(b)<MAX)return '助战槽未满'
   if(!b.enemies?.some(e=>e.hp>0))return '没有目标'
   return ''
 }
 function charge(s,d,source,events,from){
   const b=s.battle
-  if(source!=='player'||!b?.arm||b.summon||b.morph||b.sparring||b.freePractice||value(b)===MAX||!d.move||d.link||!active(s))return
+  if(trial(s)||source!=='player'||!b?.arm||b.summon||b.morph||b.sparring||b.freePractice||value(b)===MAX||!d.move||d.link||!active(s))return
   for(let i=from;i<events.length;i++){
     const e=events[i]
     if(e.type==='damage'&&e.source==='player'&&e.final>0){b.assistCharge=Math.min(MAX,value(b)+perAttack);break}
@@ -83,6 +96,17 @@ function charge(s,d,source,events,from){
 function use(s,id){
   const why=reason(s,id)
   if(why)return {ok:false,reason:why}
+  if(id==='juzo'&&pending(s)){
+    const b=s.battle,target=b.enemies[b.enemyIndex],source='assist:juzo'
+    // The demonstration uses the existing core support budget; never lend
+    // a new card to the hero or spend her hand, heat, or turn.
+    b.fieldPostAssist='used';b.assistCharge=0
+    b.events.push({type:'card-start',turn:b.turn,id:cover.id,instanceId:source+':0',name:cover.name,
+      assist:id,source,presentation:true,scale:100,heat:0,targetMode:'single',targetSide:'enemy',targets:[target.instanceId]})
+    G.damageEnemy(s,s.atk*budget.core,'physical',{source,assist:true,card:cover,hit:1,hits:1})
+    G.settleGuestCard(s);G.log(s,'重藏助战结束。')
+    return {ok:true}
+  }
   const p=profiles[id],b=s.battle,ids=build(s,p),slots=openSlots(s,p),turn=b.turn,source='assist:'+id
   b.assistCharge=0
   let guard=0,oathTarget=null
@@ -111,4 +135,4 @@ function use(s,id){
   G.log(s,p.name+'助战结束。')
   return {ok:true}
 }
-export const partyAssists=G.partyAssists={MAX,perAttack,profiles,face,progress,roster,active,choices,valid,build,configure,value,reason,charge,use}
+export const partyAssists=G.partyAssists={MAX,perAttack,profiles,trial,pending,prompt,beginPost,face,progress,roster,active,choices,valid,build,configure,value,reason,charge,use}

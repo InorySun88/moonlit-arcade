@@ -562,6 +562,3 @@ for(const mode of ['challenge','all-cards']){
   assert(restored.saved&&restored.map.curtain.mirrors.every(g=>g.open))
 }
 console.log('01 verified',map.zones.size,'rooms,',map.tiles.size,'cells,',map.steps.length,'stairs and five named rewards.')
-
-// The chests of these rooms, in the same furnished district.
-await import('./check-outer-chest-sight.mjs')

@@ -83,3 +83,6 @@ assert.equal(new T.Mesh(plain(),[mat,mat]).customDepthMaterial,undefined)
 const own=new T.MeshDepthMaterial(),custom=new T.Mesh(plain(),mat);custom.customDepthMaterial=own
 assert.equal(custom.customDepthMaterial,own);assert.notEqual(new T.Mesh(plain(),mat).customDepthMaterial,own)
 console.log('Shadow casters reuse one depth material per mesh kind; cutouts and explicit materials keep three.js behaviour.')
+
+// The first chests of the outer wall get their programs ready ahead as well.
+await import('./check-outer-chest-sight.mjs')

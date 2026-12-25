@@ -45,6 +45,11 @@ export function buildApproach(parts){
       p(k.crownMark,m.bronze,d*6.3,4.63,3.21,.83,1.23,.12,gold)
       p(k.basin,m.bronze,d*3.29,1.19,1,.65,.61,.65,gold)
       parts.candles(d*3.29,1.69,wall+s*4.8,8,.45,true)
+      // The plinth mesh cuts each corner from (1,.68) to (.68,1).
+      // A single bevelled footprint keeps those diagonal faces solid on both levels.
+      const solid=(x,dz,rx,rz,layer,height)=>Object.assign(layout.block(d*x,wall+s*dz,rx,rz,height),{layer,late:true})
+      for(const h of [0,top])solid(6.3,4.32,2.58,2.13,h,h?10:top).bevel=.32
+      solid(3.29,4.8,.65,.65,0,2.3)
       const t=layout.zones.get(38).cells[0]
       for(let i=0;i<9;i++){
         const y=i*.67

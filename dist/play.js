@@ -174,6 +174,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function fieldUI(fromWalk=false){
     if(!trip.active)return
     const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
+      tip==='扳动机关'?translate('Operate the mechanism',tip):
       tip==='与墙边的人交谈'?translate('Talk to the person by the wall',tip):
       tip==='告诉重藏城门的事'?translate('Tell Juzo about the gate',tip):
       tip==='听重藏自言自语'?translate('Listen to Juzo',tip):tip==='看重藏开路'?translate('Watch Juzo clear the way',tip):
@@ -283,7 +284,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   }
   function walk(player,yaw,metres=0){
     const change=trip.enter(player,yaw)
-    const risk=change?.ok===false?null:trip.walkRisk(player,yaw,metres)
+    const risk=change?.ok===false||change?.grilleHint?null:trip.walkRisk(player,yaw,metres)
     if(risk&&!risk.ok)hint(risk.reason)
     if(!change&&!risk)return
     if(change&&!change.ok)hint(change.reason)
@@ -293,6 +294,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const post=change?.ok&&trip.barracksTalk
     if(post==='volley'||post==='after')coach.barracks(post)
     else if(change?.mutter)coach.barracks('listen')
+    else if(change?.grilleHint)coach.grilleHint(change.grilleHint)
   }
   function interact(){
     const res=trip.interact()

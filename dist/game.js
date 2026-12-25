@@ -513,7 +513,7 @@ async function boot(){
     const hint=arrivalHint // a route arrival must not replace an active guard warning
     if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
       const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:trip.lessonPost||wallTarget(map,trip.state,t)
-      if(target!==trail?.target)trail={map,target,auto:true}
+      if(target!==trail?.target)trail=target?{map,target,auto:true}:null
     }
     if(map.vintage&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
       const {pressure,tide,home,crossing}=map.vintage
@@ -552,7 +552,6 @@ async function boot(){
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
     const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)?txt('Juzo','重藏'):
       trail.target===map.curtain?.winch.exit.other?txt('Barracks Gate','军营正门'):
-      trail.target===map.curtain?.winch.trigger?txt('Winch','军营绞盘'):
       trail.target===map.curtain?.outer.back&&trail.auto?txt('Fujino','藤乃'):txt(z.en,z.name)
     const tag=goal+' · '+Math.round(metres)+' m'
     if(tag!==targetName.textContent)targetName.textContent=tag
@@ -1574,7 +1573,8 @@ async function boot(){
       }
       release()
       chart.close()
-      hint(txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
+      const searching=kind==='road'&&map.curtain&&!trip.lessonPost&&!wallTarget(map,trip.state)
+      hint(searching?txt('Explore the barracks','四处探索军营'):txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
     }
     function drawMap(initialRegion){
       direct.disabled=view!=='walk'||!!tour

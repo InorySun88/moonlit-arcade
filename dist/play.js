@@ -542,12 +542,14 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       card.classList.toggle('queued',i===queued?.index)
     }
   }
-  function drawHand(){
+  const places=()=>new Map([...hand.children].map(card=>[card,card.offsetLeft]))
+  function drawHand(known){
     const b=s.battle
     if(!b)return
     const n=b.hand.length,old=[...hand.children]
-    const order=[],best=comboGuide(b)
-    const before=new Map(old.map(card=>[card,card.offsetLeft]))
+    const wide=hud.classList.contains('withCombo'),order=[],best=comboGuide(b)
+    // A play measures the cards before it changes the panels. Only the combo line resizes them.
+    const before=known&&wide===hud.classList.contains('withCombo')?known:places()
     hand.style.setProperty('--cards',Math.max(n,1))
     for(const [index,id] of b.hand.entries()){
       const c=G.definition(s,id),origin=actual(c)
@@ -620,9 +622,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     order.forEach((card,i)=>{
       if(hand.children[i]!==card)hand.insertBefore(card,hand.children[i]||null)
     })
+    // Read every new place first: a layout read after each animation starts styles over again.
+    const after=places()
     for(const card of hand.children){
       if(card===drag?.card)continue
-      const x=before.get(card)
+      const x=before.get(card),to=after.get(card)
       if(x===undefined){
         const source=b.cardAcquisition?.[card.dataset.id]
         if(!reduced.matches)card.animate([
@@ -637,7 +641,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
           card.append(stamp)
           setTimeout(()=>stamp.remove(),550)
         }
-      }else if(x!==card.offsetLeft&&!reduced.matches)card.animate([{translate:(x-card.offsetLeft)+'px 0'},{translate:'0 0'}],{duration:142,easing:'ease-out'})
+      }else if(x!==to&&!reduced.matches)card.animate([{translate:(x-to)+'px 0'},{translate:'0 0'}],{duration:142,easing:'ease-out'})
     }
   }
   const explanation=$('explain')
@@ -754,15 +758,17 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const card=[...hand.children].find(el=>el.dataset.id===e.instanceId)
       if(card)launchRects.set(e.instanceId,releaseRect||card.getBoundingClientRect())
     }
+    const before=action.type==='play'&&!changed?places():null
+    room=measure()
     hud.classList.add('busy')
     hud.classList.toggle('linking',linking)
     // Rules resolve synchronously. Cues animate the result but do not change the hand;
     // retargets during a link window still redraw it. Consume this once at completion.
-    preparedHand=action.type==='play'&&!changed?s.battle:null
+    preparedHand=before?s.battle:null
     if(preparedHand){
       partyStatus(s.battle)
       resources(s.battle)
-      drawHand()
+      drawHand(before)
     }
     if(beforeHits)chain(beforeHits,beforeScale)
     duel.run(events.events,action)
@@ -933,11 +939,17 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     cast.hidden=false
     cast.style.opacity='0'
   }
+  // A flying card needs the stage size every frame. Ask for it while the layout is still clean.
+  let room=null
+  const measure=()=>({w:hud.clientWidth,h:hud.clientHeight})
+  const forgetRoom=()=>{room=null}
+  window.addEventListener('resize',forgetRoom)
+  $('phoneRotation').addEventListener('rotationchange',forgetRoom)
   function artFrame(q,t,point){
     if(cast.hidden)return
     if(cast.className==='flight'){
       if(t>=1){cast.hidden=true;return}
-      const {clientWidth:w,clientHeight:h}=hud
+      const {w,h}=room??=measure()
       const x=launchRect?launchRect.x+launchRect.width/2:w*.5
       const y=launchRect?launchRect.y+launchRect.height/2:h*.86
       const u=fade(t,.21,1),lift=Math.sin(Math.PI*t)

@@ -159,4 +159,28 @@ check(480,800,0,true)        // an existing empty index contributes zero, not 80
   for(let i=0;i<1200;i++)same(shapes[i%shapes.length],[offset(),offset(),offset(),size(),size(),size(),angle(),angle(),angle()])
 }
 
-console.log('Outer fitting LOD: size/ratio boundaries, mixed indices, clone counts, cache identity and exact baking passed.')
+// The direct vertex loops must store the bits of Three's own Vector3 walk, and
+// leave every other attribute layout to Three.
+{
+  const v=new T.Vector3(),next=random(326),bits=a=>new Uint8Array(a.array.buffer)
+  const walk=(a,step)=>{for(let i=0;i<a.count;i++){step(v.fromBufferAttribute(a,i));a.setXYZ(i,v.x,v.y,v.z)}return a}
+  const number=()=>next()<.3?[0,-0,1,-1][Math.floor(next()*4)]:next()*9-4.5
+  for(let round=0;round<400;round++){
+    const data=Float32Array.from({length:36},number)
+    const list=[new T.BufferAttribute(data,3),new T.Float32BufferAttribute(data,3),new T.BufferAttribute(data,4),
+      new T.BufferAttribute(Int16Array.from(data,x=>x*7000),3,true)]
+    const e=Array.from({length:16},number),matrix=new T.Matrix4().fromArray(e)
+    if(round%4)matrix.elements[3]=matrix.elements[7]=matrix.elements[11]=0,matrix.elements[15]=1
+    const normal=new T.Matrix3().getNormalMatrix(matrix)
+    for(const a of list){
+      assert.deepEqual(bits(a.clone().applyMatrix4(matrix)),bits(walk(a.clone(),p=>p.applyMatrix4(matrix))))
+      assert.deepEqual(bits(a.clone().applyNormalMatrix(normal)),bits(walk(a.clone(),p=>p.applyNormalMatrix(normal))))
+      const box=new T.Box3()
+      for(let i=0;i<a.count;i++)box.expandByPoint(v.fromBufferAttribute(a,i))
+      assert.deepEqual(new T.Box3().setFromBufferAttribute(a),box)
+    }
+  }
+  assert(new T.Box3().setFromBufferAttribute(new T.BufferAttribute(new Float32Array(0),3)).isEmpty())
+}
+
+console.log('Outer fitting LOD: size/ratio boundaries, mixed indices, clone counts, cache identity, exact baking and vertex loops passed.')

@@ -121,6 +121,16 @@ function readPost(j,kind,t=zh){
   return lines
 }
 
+// The post-first route permits asking again both before and after opening
+// the winch, until the party hears the pursuit at the outer gate.
+function checkJuzoRepeat(j,t){
+  assert(!j.state.roomExploration.heardGatePursuit)
+  assert.equal(j.interact().talk,'listen')
+  assert.deepEqual(readPost(j,'listen',t),[{
+    voice:t('Juzo','重藏'),line:t('Let me get on with finding him!','别妨碍我找人！'),scan:false,sigh:false
+  }])
+}
+
 function walkFrom(j,start){
   const {map,state:s}=j,p={...start}
   let time=0
@@ -176,8 +186,7 @@ function approachWinePostern(j,snapshot){
   if(!gateFirst){
     reach(w.breach.trigger);assert.equal(j.interact().talk,'listen');assert.equal(j.prompt(),'与墙边的人交谈')
     checkIntro(readPost(j,'listen'))
-    assert.match(j.prompt(),/重藏/);assert.equal(j.interact().talk,'listen')
-    const again=readPost(j,'listen',en);assert.equal(again.length,1);assert.match(again[0].line,/winch/i);assert(!again[0].scan)
+    assert.match(j.prompt(),/重藏/);assert(!w.winch.open);checkJuzoRepeat(j,zh)
     j.save(p,0);snapshot()
   }
   reach(w.winch.trigger);assert(j.interact().cut&&w.winch.open)
@@ -323,9 +332,17 @@ function continuePost({mode,key,atPost}){
   assert.equal(!!s.worldState.flags.met_juzo_with_fujino,met);assert.equal(knowsJuzo(s),met)
   assert.equal(j.barracksTalk,scene);assert.equal(/重藏/.test(j.prompt()),met)
   if(!met)assert.doesNotMatch(wallGuide(w,637,false,true,zh,knowsJuzo(s)),/重藏/)
-  const rows=readPost(j,scene,en)
-  if(met){assert.equal(rows.length,1);assert.match(rows[0].line,/winch/i)}
-  else{
+  if(met){
+    assert(!w.winch.open);checkJuzoRepeat(j,en)
+    const {p,reach}=walkFrom(j,pos)
+    reach(w.winch.trigger);assert(j.interact().cut&&w.winch.open)
+    reach(w.breach.trigger);checkJuzoRepeat(j,zh)
+    j.save(p,0)
+    const resumed=createJourney(world,buildMap(layout),storage,221,mode);assert(resumed.saved)
+    assert(resumed.enter(resumed.begin(),0).ok&&resumed.map.curtain.winch.open)
+    checkJuzoRepeat(resumed,en);resumed.suspend()
+  }else{
+    const rows=readPost(j,scene,en)
     assert.equal(rows.length,introCount+returnCount);assert.match(rows[1].line,/Sosuke/);assert.match(rows[30].line,/My name is Yinling/);assert.match(rows[introCount-1].line,/finding him/)
     assert(knowsJuzo(s));assert.equal(j.barracksTalk,'volley');assert.deepEqual(readPost(j,'volley',en),[])
   }

@@ -156,3 +156,6 @@ for(const mode of ['all-cards','challenge']){
  reading.save();const final=load();assert(final.saved&&!final.incompatible);check3d(final.state)
 }
 console.log('Both 3D save slots can Continue with a retired scene active; progress, equipped weapon and rollback survive a second write and load.')
+// The map sheet reads the same campaign from its own process.
+const {spawnSync}=await import('node:child_process')
+assert.equal(spawnSync(process.execPath,['check-map-finds.mjs'],{cwd:new URL('.',import.meta.url),stdio:'inherit'}).status,0,'check-map-finds.mjs')

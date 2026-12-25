@@ -58,9 +58,20 @@ function footprints(area,left,bottom,size,color,opacity=1,pathFor=roomPath,show=
     <g pointer-events="none" stroke-width=".34">${doors.join('')}</g></g>`
 }
 
+// Opened / all, for the rooms of one sheet. Empty where there is nothing to find.
+export function chestTally(rooms,trip){
+  const all=rooms.flatMap(z=>z.caches||[]),left=all.filter(trip.unopened).length
+  return all.length?all.length-left+'/'+all.length+(left?'':' ✓'):''
+}
+
 // A single world projection would shrink the main road to a few pixels:
 // the two mirror courts sit at the coordinates of their later districts.
-function wallSurvey(area,here,txt,road){
+function wallSurvey(area,here,txt,road,trip){
+  // Without a journey the drawing is the plain plan of the walls.
+  const seen=z=>trip.state.visited['0:'+z.id]
+  const beaten=z=>trip?.clearedBoss(z.bossTile,0),emptied=z=>trip&&!z.caches?.some(trip.unopened)
+  // Chests behind the tide seals count apart, once one of those doors has been walked up to.
+  const {depthSeal,tideSeals}=area.curtain,met=trip&&!depthSeal.open&&tideSeals.some(g=>seen(g.trigger))
   const tones=['#a8bed9','#d6a6a4','#8cc9d6','#b9addd']
   const passages=area.arches.concat(area.curtain.seals.map(g=>({...g.edge,gate:g})))
   const groups=wallSections.map(([en,zh,id],i)=>{
@@ -69,21 +80,23 @@ function wallSurvey(area,here,txt,road){
     const arches=passages.filter(e=>sectionOf(e.cell.zone)===i&&sectionOf(e.other.zone)===i)
     const u=Math.min(...zones.map(z=>z.u)),v=Math.min(...zones.map(z=>z.v))
     const depth=Math.max(...zones.map(z=>z.u+z.w))-u,width=Math.max(...zones.map(z=>z.v+z.d))-v
-    const size=Math.min((w-21)/width,(h-65)/depth)
-    const left=x+w/2-(v-46+(width-1)/2)*size,bottom=y+h/2+18+(u+(depth-1)/2)*size
+    const size=Math.min((w-21)/width,(h-90)/depth)
+    const left=x+w/2-(v-46+(width-1)/2)*size,bottom=y+h/2+5+(u+(depth-1)/2)*size
     const center=z=>[left+size*(z.v-46+(z.d-1)/2),bottom-size*(z.u+(z.w-1)/2)]
-    const color=z=>z.bossTile?'#f47377':road.has(z.id)?'#ffcf68':z.type==='休息'?'#fff':z.type==='宝箱'?'#b7dea0':tone
-    const active=zones.find(z=>z.id===here)
+    const color=z=>z.bossTile&&!beaten(z)?'#f47377':road.has(z.id)?'#ffcf68':z.type==='休息'?'#fff':z.type==='宝箱'&&!emptied(z)?'#b7dea0':tone
+    const active=zones.find(z=>z.id===here),tally=trip&&chestTally(zones,trip)
+    const sealed=met?zones.flatMap(z=>z.tideWing?z.caches||[]:[]).filter(trip.unopened).length:0
     return `<g data-focus="${id}" role="button" tabindex="0" transform="translate(${x} ${y})">
       <rect width="${w}" height="${h}" rx="7" stroke="${active?'#fff1ae':'#425777'}" stroke-width="${active?3:1.5}" fill="#101e33"/>
-      <text x="${w/2}" y="29" font-size="${txt(21,24)}" fill="${tone}">${txt(en,zh)} · ${zones.length}</text></g>
+      <text x="${w/2}" y="29" font-size="${txt(21,24)}" fill="${tone}">${txt(en,zh)} · ${trip?zones.filter(seen).length+'/':''}${zones.length}</text>
+      ${tally?`<text x="${w/2}" y="${h-13}" font-size="${txt(21,24)}" fill="#b7dea0">${txt('Chests ','宝箱 ')}${tally}${sealed?txt(' · '+sealed+' sealed',' · 潮纹内 '+sealed):''}</text>`:''}</g>
       ${footprints({zones,arches},left,bottom,size,color)}
       ${active?`<g transform="translate(${center(active).join(' ')})" pointer-events="none"><circle r="14" fill="#b21a43" stroke="#fff6bf" stroke-width="4"/><circle r="5" fill="#fff6bf"/></g>`:''}`
   })
   return `<svg xmlns="http://www.w3.org/2000/svg" class="wall" viewBox="0 0 1200 1008" text-anchor="middle">
     <rect width="900" height="1110" fill="#081323"/>
     ${groups.join('')}
-    <text x="600" y="994" font-size="24" fill="#f5dbaa">${txt('North ↑    Gold road   ·   Red bosses   ·   Green chests   ·   White shrines   ·   ● You','北 ↑　金色主路　　红色首领　　绿色宝箱　　白色圣像　　● 当前位置')}</text>
+    <text x="600" y="994" font-size="24" fill="#f5dbaa">${txt('North ↑    Gold road   ·   Red bosses left   ·   Green chests left   ·   White shrines   ·   ● You','北 ↑　金色主路　　红色未胜首领　　绿色未开宝箱　　白色圣像　　● 当前位置')}</text>
   </svg>`
 }
 
@@ -156,10 +169,10 @@ function traceRoad(area){
   return road
 }
 
-export function avenueSurvey(area,here,txt,road=mainRoad(area)){
+export function avenueSurvey(area,here,txt,road=mainRoad(area),trip){
   if(area.chapel)return chapelSurvey(area,here,txt)
   if(area.survey)return cellarDiagram(area,here,true)
-  if(area.curtain)return wallSurvey(area,here,txt,road)
+  if(area.curtain)return wallSurvey(area,here,txt,road,trip)
   const [left,bottom,size]=[450,641,12.6]
   const offset=z=>z.district===5?[231+62*13,975+149*13,13]:z.district===6?[669-50*13,975+116*13,13]:[left,bottom,size]
   const point=z=>{

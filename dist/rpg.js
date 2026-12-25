@@ -554,11 +554,17 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return z.champion?s.worldState?.receipts?.['wall_guard_'+z.id]?.status==='done':
       !!s.cleared[id+':'+z.id]
   }
+  const bossGate=(r,z=s.zone)=>r.gateRelic&&!s.relics.includes(r.gateRelic)?'需要'+r.gateRelic+' · 击败绯月':
+    W.legacyGate(s,z,r,zones[z].bossId)
+  // What an outer-wall rite still asks for. The three rites are won in order.
+  function riteGate(id){
+    const r=room(id,0),t=catalog.monsters[enemyId(r)]?.trial
+    return bossGate(r,0)||(t&&t.stage>(s.trials?.[t.id]?.stage||0)+1?'先完成前一阶秘仪':'')
+  }
   function bossReason(){
     const r=current()
     if(!isLord(r))return ''
-    if(r.gateRelic&&!s.relics.includes(r.gateRelic))return '需要'+r.gateRelic+' · 击败绯月'
-    const reason=W.legacyGate(s,s.zone,r,zones[s.zone].bossId)
+    const reason=bossGate(r)
     if(reason)return reason
     const cycle=G.cycleFor(s,enemyId(r))
     return cycle?.defeated?'重生还需 '+Math.max(0,Math.ceil((cycle.readyAt-Date.now()-(s.serverClockOffset||0))/1000))+' 秒':''
@@ -1345,5 +1351,5 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     get lessonPost(){return lessonPost()},skipOpeningLesson,lessonAdvance,finishOpeningLesson,introduceAssist,assistBeat,finishBeat,
     get waitingPrayer(){return waitingPrayer()},altarPage,get barracksTalk(){return barracksTalk()},finishBarracks,
     get guardAlerted(){return !!armed&&armed===location&&alertAt!==null},
-    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,interact,offer,dispatch,setback,leave}
+    get guardPost(){return armed},guardPose,guardBoundary,prayerBackstep,fieldContact,current,room,record,unopened,begin,enter,save,suspend,afterErase,checkArrival,prompt,bossReason,riteGate,interact,offer,dispatch,setback,leave}
 }

@@ -143,7 +143,11 @@ function traceRoad(area){
   const road=new Set()
   if(area.curtain&&!area.curtain.breach.open){
     const {breach,winch,outer}=area.curtain
-    for(const [from,to] of [[breach.trigger,winch.trigger],[winch.trigger,outer.back]]){
+    // The unopened mechanism is a discovery, not a destination already
+    // painted in gold on the atlas. The Field Post remains the early guide.
+    const legs=winch.open?[[breach.trigger,winch.trigger],[winch.trigger,outer.back]]:
+      [[area.zones.get(0).cells[0],breach.trigger]]
+    for(const [from,to] of legs){
       const leg=wallDirections(area,to,false)
       for(let t=from;t;t=leg.get(t)?.to)road.add(t.id)
     }

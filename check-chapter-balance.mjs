@@ -40,7 +40,13 @@ function verify(rows){
         else assert.equal(new Set(r.altars).size,22)
         assert.equal(r.shortcuts,r.deferredCampChests?20:21) // the name-register shutter is in the reserve
       }else{
-        assert.equal(r.steps,[144,146,168][r.route])
+        // Keep archived lengths readable; current live reports pin the newly
+        // traversed building separately from the unchanged approach and exit.
+        const oldTotal=[144,146,168][r.route]
+        if(Object.hasOwn(r,'eastDescentSteps')){
+          assert.equal(r.eastDescentSteps,147)
+          assert.equal(r.steps-r.eastDescentSteps,oldTotal-35)
+        }else assert.equal(r.steps,oldTotal)
         assert.equal(r.chests.length,[0,2,4][r.route])
         assert.equal(r.shortcuts,r.route===2?3:1)
       }

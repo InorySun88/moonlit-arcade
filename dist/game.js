@@ -321,9 +321,16 @@ async function boot(){
   function startWalk(){
     if(trip.awakening){
       guideNPC.prepare()
-      return conversation()
+      conversation()
+      return rehearseGuide(0)
     }
     resumeWalk()
+  }
+  // Fujino is first seen in the frame after the opening closes. Get her ready behind it, a little at a time.
+  function rehearseGuide(wait){
+    setTimeout(()=>{
+      if(running&&story.open)rehearseGuide(guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand)?16:150)
+    },wait)
   }
   function resumeWalk(newGame=false,teach=false){
     const saved=trip.begin({newGame,teach})

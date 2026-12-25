@@ -1,6 +1,8 @@
 # 03　猩红酒窖北窖 · 通行、事件与存档规格
 
-[平面](routes.svg) · [门禁图](scheme.svg) · [坐标与场景](construction.md) · [验收结果](acceptance.md) · [全城接口](../integration.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[平面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/routes.svg) · [门禁图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/scheme.svg) · [坐标与场景](construction.md) · [验收结果](acceptance.md) · [全城接口](../integration.md)
 
 ## 计数和坐标
 

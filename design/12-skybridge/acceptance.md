@@ -1,10 +1,12 @@
 # 12　浮庭长桥实机验收
 
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
 [路线和七闸](README.md) · [施工坐标](construction.md) · [可执行检查](check.mjs)
 
 ## 110 室精修验收
 
-[逐间图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/index.html) · [同机位取景脚本](capture.mjs) · [机位坐标](cameras.json) · [设计提示](prompt.txt)
+[逐间图录](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/12-skybridge/index.html) · [同机位取景脚本](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/12-skybridge/capture.mjs) · [机位坐标](cameras.json) · [设计提示](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/12-skybridge/prompt.txt)
 
 集成版以 `2c20a80` 为改造前基线。参观编号为 12，内部地图为 6。原有地图格、跨区口、闸门、战斗及掉落规则保持不变。Sculta 构件和 Three.js 曲面由游戏的实例批次绘制，五视图和审阅图片只在设计目录中。
 
@@ -51,7 +53,7 @@ Apple M4 Pro，Chromium，ANGLE Metal。两版使用相同参观位置和新版�
 
 从仓库根目录运行 `node design/12-skybridge/check.mjs`，可检查地图、模型、机关、宝箱、路线、取景、图录和绘制预算。地图或机位变更后，`--catalogue` 会从实机数据重建 `rooms.js`。
 
-[取景脚本](capture.mjs)使用 Playwright 和本机 Chromium，可分别通过 `PLAYWRIGHT_MODULE` 和 `CHROMIUM` 指定路径。基线取自本地 Git 的 `2c20a80`，请求由本地 `dist` 文件响应。以下命令相互独立。
+[取景脚本](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/12-skybridge/capture.mjs)使用 Playwright 和本机 Chromium，可分别通过 `PLAYWRIGHT_MODULE` 和 `CHROMIUM` 指定路径。基线取自本地 Git 的 `2c20a80`，请求由本地 `dist` 文件响应。以下命令相互独立。
 
 | 命令 | 用途 |
 |---|---|

@@ -12,7 +12,7 @@ import {fileURLToPath} from 'node:url'
 // route back to the post. No teleport or injected campaign flag is needed.
 async function checkPostPortraits(browser,url,{mode,key,atPost}){
   const {fieldPostMeeting,returnToPost}=await import('./dist/field-post-story.js')
-  const {storyPortrait}=await import('./dist/story-portraits.js')
+  const {standingPortrait}=await import('./dist/story-portraits.js')
   const ctx=await browser.newContext({viewport:{width:1024,height:460},deviceScaleFactor:.5,isMobile:true,hasTouch:true,locale:'zh-CN'})
   try{
     const p=await ctx.newPage(),errors=[]
@@ -22,13 +22,31 @@ async function checkPostPortraits(browser,url,{mode,key,atPost}){
     await p.waitForSelector('body.ready',{timeout:150000});await p.locator('#play').click()
     await p.locator('#journey [data-act=interact]').first().click()
     const story=p.locator('#awakening[open][data-shot=post]'),art=story.locator('.postSpeaker')
+    const checkPortraits=async(voice,withFujino)=>{
+      await art.waitFor({state:'visible'});const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
+      assert(src.endsWith('/'+standingPortrait('juzo')+'.webp'))
+      const right=story.locator(voice==='yinling'?'.yinling':'.fujino'),other=story.locator(voice==='yinling'?'.fujino':'.yinling')
+      assert.equal(await other.isVisible(),false);assert.equal(await right.isVisible(),voice==='yinling'||withFujino)
+      if(voice==='yinling'||withFujino){
+        assert((await right.evaluate(async e=>{await e.decode();return e.currentSrc})).endsWith('/'+standingPortrait(voice==='yinling'?'yinling':'fujino')+'.webp'))
+        const box=await right.boundingBox(),stage=await story.locator('.storyArt').boundingBox(),left=await art.boundingBox()
+        assert(left.x+left.width*.55<stage.width*.5&&box.x+box.width*.5>stage.width*.5,'fixed left/right anchor')
+      }
+    }
     async function check(index){
       const [voice,zh,,cue]=fieldPostMeeting[index]
       assert.equal(await story.getAttribute('data-speaker'),voice)
       assert.equal(await story.locator('.storyText p').textContent(),zh)
       assert.equal(await story.evaluate(e=>e.hasAttribute('data-post-scan')),cue==='appraise')
-      await art.waitFor({state:'visible'});const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
-      assert(src.endsWith('/'+storyPortrait(voice,zh)+'.webp'))
+      await checkPortraits(voice,index>=2)
+      if(index===1){
+        const ally=story.locator('.fujino');assert(!await ally.isVisible())
+        assert((await ally.evaluate(async e=>{await e.decode();return e.currentSrc})).endsWith('/guide.webp'))
+      }
+      if(index===19||index===29){
+        const hero=story.locator('.yinling');assert(!await hero.isVisible())
+        assert((await hero.evaluate(async e=>{await e.decode();return e.currentSrc})).endsWith('/yinling.webp'))
+      }
     }
     for(let i=0;i<fieldPostMeeting.length;i++){
       await check(i)
@@ -38,8 +56,7 @@ async function checkPostPortraits(browser,url,{mode,key,atPost}){
     for(const [voice,zh] of returnToPost){
       assert.equal(await story.getAttribute('data-speaker'),voice)
       assert.equal(await story.locator('.storyText p').textContent(),zh)
-      const src=await art.evaluate(async e=>{await e.decode();return e.currentSrc})
-      assert(src.endsWith('/'+storyPortrait(voice,zh)+'.webp'))
+      await checkPortraits(voice,true)
       await story.locator('.advance').click()
     }
     assert.equal(await story.count(),0,'the ballista follows the last spoken line')
@@ -103,7 +120,7 @@ async function checkGateScene(browser,url,{mode,key,atGate}){
       if(await story.evaluate(e=>e.hasAttribute('data-gate-sigh')))cues.push(who)
       if(who==='akari'){
         await guest.waitFor({state:'visible'})
-        assert(await guest.evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/akari-laugh.webp')&&e.naturalWidth>=400}))
+        assert(await guest.evaluate(async e=>{await e.decode();return e.currentSrc.endsWith('/akari-standing.webp')&&e.naturalWidth>=400}))
         assert.equal(await story.locator('.who strong').textContent(),'朱里')
         await story.locator('.prev').click();assert(!await guest.isVisible());await story.locator('.advance').click();assert(await guest.isVisible())
       }

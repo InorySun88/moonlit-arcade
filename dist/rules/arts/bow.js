@@ -10,7 +10,7 @@ export const bow={
   // Copies of each move in the practice order: openers, engine, then the payoff.
   decks:{stars:[2,2,3,3,1,3,2,2,2],falcon:[3,2,3,2,2,2,2,2,2],focus:[2,2,2,3,3,2,3,1,2]},
   clear(b){delete b.arrows},
-  quote(s,d,{base=0,hits=1,all,boosted,rate,cards}){
+  quote(s,d,{base=0,hits=1,boosted,rate,cards}){
     const b=s.battle,m=d.move,sky=b.arrows||[],foe=b.enemies[b.enemyIndex],k=m.school
     // Every hit asks whether it struck the tracked enemy: a volley turns, and some moves hit everyone.
     // The arrows never borrow a critical from the card that calls them down.
@@ -32,7 +32,6 @@ export const bow={
       // The other enemy takes a different arrow if the volley turns to it.
       if(prey&&others.some(e=>prey===foe.instanceId||e.instanceId===prey))q.note+=prey===foe.instanceId?'，转向他人时按普通箭':'，转向追踪目标时2.5倍必暴'
     }
-    if(m.power&&all&&prey!==foe.instanceId&&others.some(e=>e.instanceId===prey))q.note=[q.note,'追踪目标必暴'].filter(Boolean).join(' · ')
     if(m.power&&!m.finish){
       q.nock={id:d.origin||d.id,power:Math.round(base*hits)}
       if(lit)q.twice=true

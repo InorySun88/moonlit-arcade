@@ -22,7 +22,7 @@ The Lv1 starter is **初太刀 ×14** (reliable five-form basic), **漩涡 ×3**
 
 ## Challenge balance at the new distance
 
-On the first map before the lord victory, ordinary bodyguards have 1× base HP, .52× attack and .65× defense. Hidden opponents use 2× HP and .85× attack. The Challenge lord uses 4× HP, .62× attack and 4.3× speed. This yields **Lv7, 1,512 HP, 15 ATK** with the existing thresholds, shields and charged attacks. The main route now reaches the boss at Lv2 or Lv3 after all three mandatory champions. All Cards, practice and later districts retain their own stats.
+On the first map before the lord victory, ordinary bodyguards have 1× base HP, .52× attack and .65× defense. Hidden opponents use 2× HP and .85× attack. The Challenge lord uses 4× HP, .88× attack and 4.3× speed. This yields **Lv7, 1,512 HP, 21 ATK** with the existing thresholds, shields and charged attacks. The main route now reaches the boss at Lv2 or Lv3 after all three mandatory champions. All Cards, practice and later districts retain their own stats.
 
 ## What was measured
 
@@ -34,6 +34,8 @@ Each run starts with a fresh Lv1 Challenge save. The walker follows cell centers
 | Also take both Arms Reserve chests at 2/1 and 2/2 | 146 | 652 s | 11/32 | 2, 22–23, 10–16 |
 | Add 13/1 and 12/1, open the Royal Works door and outer gate | 168 | 751 s | 32/32 | 2–3, 22–25, 14–17 |
 | Collect all finite first-map rewards and train | 1,900 | 8,540 s | 24/24 | 6, 45, 26–29 |
+
+(Receipts below were recorded before boss shields stopped ending the turn, with .62× attack. The current rules give 82/96 on the same seeds; the version just before them gave 80/96.)
 
 The three normal routes produced **75/96 wins (78.13%)**, inside the existing band above 60% and at most 80%. Each encountered four or five fixed fights including the three champions, plus three to six roaming fights. All 21 losses were to 绯月. The clock excludes dialogue, the ballista sequence and the scripted drop. These rates measure Auto on these seeds and do not predict a human player's success rate.
 

@@ -13,7 +13,7 @@
 - **演武场/角色试演**：朱里、椿、宗介、弥生、八重。宗介、弥生与八重可从演武换角色，也可分别通过 `?demo=sosuke`、`?demo=yayoi`、`?demo=yae` 进入不存档的试演。
 - **剧情**：藤乃在军营对话和大剑援战中使用新模型。
 - **探索、战斗和演武对手**：八位区域领主（`lord_1`–`lord_8`）与四位回廊首领（`ember/thread/tide/frost`）。未列出的角色保留原来的表现；银绫已有的特写规则不变。
-- 构建物直接位于 `dist/art/cast/`，不需要运行 Blender。可运行 `node prepare-character-assets.mjs --check` 核对 36 份资源；仅在更新批准的设计档后运行 `node prepare-character-assets.mjs` 重新打包。较大的三份完整 GLB 分别压成两段无损 gzip；浏览器按需依序读取并解压，不用额外的服务器配置。
+- 构建物直接位于 `dist/art/cast/`，不需要运行 Blender。可运行 `node prepare-character-assets.mjs --check` 核对 36 份资源；仅在更新批准的设计档后运行 `node prepare-character-assets.mjs` 重新打包。较大的三份完整 GLB 分别压成两段无损 gzip；浏览器按需依序读取并解压，不用额外的服务器配置。外墙最先用到的银绫、藤乃、焰心火妖轻量模型也附带同样的无损 gzip 副本，原 GLB 留给不支持解压的浏览器；更新这几份 GLB 后要重新运行该脚本。
 
 ## 朱里演示
 

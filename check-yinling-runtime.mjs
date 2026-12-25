@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
+import {gunzipSync} from 'node:zlib'
 import * as T from './dist/vendor/three.js'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
 import {playableYinling,readYinling} from './dist/yinling-model.js'
@@ -83,6 +84,27 @@ await verify('the playable loader keeps the original scene and clips, not the pa
       assert(!('parser' in active),'the loader retains the GLB source')
     }
   }finally{GLTFLoader.prototype.loadAsync=load}
+})
+await verify('packed first-visit models are lossless, and Yinling falls back to her plain file',async()=>{
+  const {packedLite,modelFile,shippedFiles}=await import('./dist/character-assets.js')
+  const at=file=>new URL('./dist/art/'+file,import.meta.url),same=async(file,parts)=>
+    assert((await readFile(at(file))).equals(gunzipSync(Buffer.concat(await Promise.all(parts.map(p=>readFile(at(p))))))),file)
+  await same('yinling/Yinling-Field.glb',['yinling/Yinling-Field.glb.gz.1'])
+  for(const id of packedLite){
+    const parts=shippedFiles(id,'lite');assert.equal(parts.length,2)
+    await same('cast/'+modelFile(id,'lite'),parts.map(p=>'cast/'+p))
+  }
+  const {fetch}=globalThis,load=GLTFLoader.prototype.loadAsync,asked=[]
+  try{
+    GLTFLoader.prototype.loadAsync=async url=>{asked.push(url.split('/').at(-1));return field}
+    let online=true
+    globalThis.fetch=async url=>{asked.push(url.href.split('/').at(-1));return online?new Response(await readFile(url)):new Response('',{status:404})}
+    const {scene,animations}=await readYinling()
+    assert.deepEqual(asked,['Yinling-Field.glb.gz.1'],'one download only')
+    assert.deepEqual(animations.map(a=>[a.name,a.tracks.length]),field.animations.map(a=>[a.name,a.tracks.length]));assert(scene.children.length)
+    online=false;asked.length=0
+    assert.equal((await readYinling()).scene,field.scene);assert.deepEqual(asked,['Yinling-Field.glb.gz.1','Yinling-Field.glb'])
+  }finally{globalThis.fetch=fetch;GLTFLoader.prototype.loadAsync=load}
 })
 await verify('portrait button starts the near request even without a draw frame',async()=>{
   // Exercise the real UI callback in isolation, including the actual click binding.

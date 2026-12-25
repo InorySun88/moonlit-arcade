@@ -11,8 +11,12 @@ export function modelFile(id,tier){
   const stem=characterAssets[id]
   return stem+(tier==='lite'?(id==='yae'?'-Web':'-Field'):'')+'.glb'
 }
+// The host sends .glb uncompressed. The two models met first in the outer wall also ship as
+// lossless gzip, about 40% smaller. Browsers without DecompressionStream keep the .glb.
+export const packedLite=['fujino','court_ember']
 export function shippedFiles(id,tier){
   const file=modelFile(id,tier)
+  if(tier==='lite'&&packedLite.includes(id)&&typeof DecompressionStream!=='undefined')return [file+'.gz.1',file+'.gz.2']
   // Only three full exports exceed the static host's 25 MiB limit. Stream their lossless
   // gzip as two opaque, immutable parts, without requiring a special Content-Encoding.
   return tier==='full'&&['tsubaki','yae','lord_6'].includes(id)?[file+'.gz.1',file+'.gz.2']:[file]

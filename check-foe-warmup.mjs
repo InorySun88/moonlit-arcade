@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
 import {trackFoeSheets} from './dist/foe-sheets.js'
+import {createFoe} from './dist/foes.js'
 
 const real={navigator:Object.getOwnPropertyDescriptor(globalThis,'navigator'),fetch:globalThis.fetch,bitmap:globalThis.createImageBitmap}
 const agent=userAgent=>Object.defineProperty(globalThis,'navigator',{value:{userAgent},configurable:true})
@@ -69,6 +70,19 @@ function clean({tex,images,gl},uploads=1){
   clean(s)
   await s.warm()
   assert.equal(bitmaps.length,7)
+}
+{
+  // The opening uploads each sheet as soon as it is decoded, so the pixels never pile up.
+  const s=stage(),next=()=>trackFoeSheets(s.tex).next()
+  assert.equal(trackFoeSheets(s.tex),s.warm,'the walk and the opening share one tracker')
+  assert(!next(),'nothing to upload before the decoding')
+  const taken=[]
+  decoding=()=>{const map=next();if(map){s.gl.bind(map);taken.push(map)}assert(bitmaps.every(b=>b.closed))}
+  await s.warm()
+  s.gl.bind(next());assert(!next());assert.equal(taken.length,6)
+  // The first enemy must find its cloth tiled already, or it uploads both again.
+  createFoe('court_ember',{...s.tex,hide:new T.Texture()})
+  clean(s)
 }
 {
   // Uploaded by the title or an earlier district, before the walk begins.

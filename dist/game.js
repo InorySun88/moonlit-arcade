@@ -4,6 +4,7 @@ import {phone,phoneRotation} from './phone-rotation.js'
 import {wantsEnglish,rememberLanguage,campaignQuery} from './language.js'
 import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
+import {trackFoeSheets} from './foe-sheets.js'
 import {fujino} from './fujino.js'
 import {juzo} from './juzo.js'
 import {volleyCaption} from './field-post-story.js'
@@ -321,15 +322,20 @@ async function boot(){
   function startWalk(){
     if(trip.awakening){
       guideNPC.prepare()
+      trackFoeSheets(tex)()
       conversation()
       return rehearseGuide(0)
     }
     resumeWalk()
   }
-  // Fujino is first seen in the frame after the opening closes. Get her ready behind it, a little at a time.
+  // Fujino and the first enemy are first seen in the frame after the opening closes. Get her model and
+  // the enemy's sheets ready behind it, a little at a time.
   function rehearseGuide(wait){
     setTimeout(()=>{
-      if(running&&story.open)rehearseGuide(guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand)?16:150)
+      if(!running||!story.open)return
+      const busy=guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand),sheet=!busy&&trackFoeSheets(tex).next()
+      if(sheet)renderer.initTexture(sheet)
+      rehearseGuide(busy||sheet?16:150)
     },wait)
   }
   function resumeWalk(newGame=false,teach=false){

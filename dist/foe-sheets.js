@@ -1,3 +1,4 @@
+import {RepeatWrapping} from './vendor/three.js'
 // Guards, bosses and battle opponents share these sheets; the arena adds the
 // sigil. The first of them would otherwise decode the lot inside one frame.
 const sheets=['sigil','pearl','jacquard','faces','anime','muses','brocade']
@@ -34,7 +35,7 @@ function watch(map){
   function uploaded(...args){settle();before?.(...args)}
   map.onUpdate=uploaded
   map.addEventListener('dispose',settle)
-  return async()=>{
+  const warm=async()=>{
     if(settled)return
     image=map.image
     const ready=image?.src&&await decode(image)
@@ -45,13 +46,27 @@ function watch(map){
     }
     map.image=bitmap=ready
   }
+  warm.waiting=()=>bitmap&&map
+  return warm
 }
 // Call before the first frame, even if the images are still on their way. The
 // returned function starts the decoding, once and one sheet at a time, so a phone
-// never decodes seven at once.
+// never decodes seven at once. A page that covers the scene can also take each
+// decoded sheet from next() and upload it there, one at a time.
+const trackers=new WeakMap()
 export function trackFoeSheets(tex){
-  if(!decodesAhead())return ()=>{}
+  if(!trackers.has(tex))trackers.set(tex,track(tex))
+  return trackers.get(tex)
+}
+function track(tex){
+  if(!decodesAhead())return Object.assign(()=>{},{next(){}})
   const pending=sheets.filter(name=>tex[name]).map(name=>watch(tex[name]))
   let warming
-  return ()=>warming??=(async()=>{for(const warm of pending)await warm()})()
+  return Object.assign(()=>warming??=(async()=>{for(const warm of pending)await warm()})(),
+    {next(){
+      const map=pending.find(warm=>warm.waiting())?.waiting()
+      // createFoe tiles these two; doing so after the upload would send them again.
+      if(map&&(map===tex.brocade||map===tex.pearl))map.wrapS=map.wrapT=RepeatWrapping
+      return map
+    }})
 }

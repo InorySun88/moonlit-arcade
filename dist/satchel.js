@@ -1,7 +1,7 @@
 import {action,html,illustration,face,description,cardTone,cardSource,crest,ruleLine} from './card-view.js'
 export {html,illustration,face,description,crest,ruleLine}
 import {createDeckEditor} from './deck-editor.js'
-import {relicArt} from './relic-art.js'
+import {relicArtUrl} from './relic-art.js'
 import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
 import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate,pendingCharge} from './combos.js'
@@ -40,7 +40,7 @@ const rates=['crit','dodge','block','card','summon','luck']
 const stat=(k,v)=>html(names[k]||k)+' '+(v>0?'+':'')+(rates.includes(k)?meter(100*v)+'%':html(v))
 function gem(key,g){
   const t=catalog.equipment[g?.templateId||g?.id]
-  const art=t?.icon!=null?relicArt(t.family,t.icon):'./'+categories[key]+'.webp'
+  const art=t?.icon!=null?relicArtUrl(t.family,t.icon):'./'+categories[key]+'.webp'
   return '<span class="slotSymbol'+(g?'':' vacant')+'"><img alt="" loading="lazy" src="'+art+'"></span>'
 }
 function masteryLine(m){

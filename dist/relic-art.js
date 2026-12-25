@@ -178,3 +178,25 @@ export function relicArt(family,index){
     forms[family](p,c,a,i)+'</svg>'
   return 'data:image/svg+xml,'+encodeURIComponent(svg)
 }
+
+// One immutable image URL per catalog illustration for the lifetime of this
+// document. Keeping this bounded cache alive also keeps restored BFCache pages
+// and detached satchel rows valid; the browser releases it on document teardown.
+const imageUrls=new Map()
+export function relicArtUrl(family,index){
+  const i=Number.isInteger(index)&&index>=0&&index<20?index:0
+  if(!Object.hasOwn(forms,family))family='katana'
+  const key=family+':'+i
+  if(imageUrls.has(key))return imageUrls.get(key)
+  const data=relicArt(family,i)
+  let url=data
+  if(typeof document!=='undefined'&&typeof globalThis.URL?.createObjectURL==='function'&&typeof Blob==='function'){
+    try{
+      url=URL.createObjectURL(new Blob([decodeURIComponent(data.slice('data:image/svg+xml,'.length))],{type:'image/svg+xml'}))
+    }catch{
+      // A browser without Blob URL support can still use the original image.
+    }
+  }
+  imageUrls.set(key,url)
+  return url
+}

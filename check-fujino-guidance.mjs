@@ -23,7 +23,7 @@ assert.equal(returnToPost.length,returnCount)
 
 const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
-const {createJourney,saveSlot}=await import('./dist/rpg.js')
+const {G,createJourney,saveSlot}=await import('./dist/rpg.js')
 const {awakening,fujinoAdvice}=await import('./dist/awakening.js')
 const {storyPortrait,portraitLines,standingPortrait}=await import('./dist/story-portraits.js')
 const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('area.json'))
@@ -529,6 +529,43 @@ for(const {mode,key,beforeImpact,afterImpact} of cases)for(const [raw,stage] of 
   assert(done.map.curtain.breach.open);assert.equal(done.barracksTalk,undefined,'no repeated aftermath on Continue')
   assert.deepEqual([done.state.battle.wave,done.state.battle.enemies.length,...done.state.battle.waves.map(w=>w.length)],[1,2,3,4])
   done.suspend()
+}
+// Reproduce the reviewed failures from the real post-impact save. Pick only
+// physical cards already in hand; do not patch the deal, HP, RNG or unlocks.
+for(const [family,style,plays] of [
+  ['whip','briar',[['weapon_whip',1],['arts_briar_7',0]]],
+  ['spear','relay',[['arts_relay_1',0],['arts_relay_2',1],['arts_relay_7',1],['arts_relay_8',1],['arts_relay_9',1],['arts_relay_2',2],['arts_relay_9',0]]]
+]){
+  const {key,afterImpact,mode}=cases.find(c=>c.mode==='all-cards')
+  const saved=new Map([[key,afterImpact]]),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
+  const resume=()=>{const j=createJourney(world,buildMap(layout),storage,221,mode);j.begin();return j}
+  let j=createJourney(world,buildMap(layout),storage,221,mode);const pos=j.begin();assert(j.enter(pos,pos.yaw).ok)
+  assert(j.dispatch({type:'armWeapon',family}).ok)
+  assert(j.dispatch({type:'katanaPreset',family,key:style}).ok)
+  assert(j.finishBarracks('after'))
+  const firstKills=j.state.metrics.kills
+  for(const [n,[id,target]] of plays.entries()){
+    const last=n===plays.length-1
+    if(last)j=resume() // Continue from the legal hand before the killing move.
+    const b=j.state.battle
+    if(target!==b.enemyIndex)assert(j.dispatch({type:'selectEnemy',index:target}).ok)
+    const index=b.hand.findIndex(k=>G.katana.origin(j.state,k)===id)
+    assert(index>=0,id);assert.equal(G.cardReason(j.state,index),'')
+    if(last&&family==='whip')assert(b.enemies[1].states.some(s=>s.id==='荆棘'&&s.stacks===2))
+    if(last&&family==='spear')assert.deepEqual(Array.from(b.enemies,e=>[e.hp,e.spearMarks||0]),[[30,2],[0,0],[31,2]])
+    const wave=b.wave,from=b.events.length
+    assert(j.dispatch({type:'play',index}).ok)
+    if(last){
+      assert.equal(b.turn,1);assert.equal(b.wave,wave+1);assert.equal(j.state.metrics.kills,firstKills)
+      const events=b.events.slice(from),arrival=events.findIndex(e=>e.type==='breach-wave')
+      assert(arrival>0&&events.slice(0,arrival).some(e=>e.type==='damage'&&e.follow))
+      assert(!events.slice(arrival+1).some(e=>e.type==='damage'),'no leftover thorn harvest or bound spears hit the next wave')
+      assert(b.enemies.every(e=>e.hp===e.maxhp&&!e.spearMarks&&!e.states.length))
+      if(family==='spear')assert(b.pulled,'the real detonation still counts as a weapon switch')
+      const next=resume().state.battle
+      assert.deepEqual([next.wave,next.heat,next.comboHits,...next.hand],[b.wave,b.heat,b.comboHits,...b.hand])
+    }
+  }
 }
 console.log('Fujino: both modes, paired wine postern, south to the Rider, reachable front gate, Continue and chapter lock passed.')
 // Every expression cue names a real story line and a shipped picture. Rewording

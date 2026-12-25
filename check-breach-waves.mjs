@@ -75,7 +75,7 @@ const waves=b=>b.events.filter(e=>e.type==='breach-wave')
  assert.deepEqual(Array.from(strikes,h=>h.targets.length),[2,3,4])
  assert.equal(new Set(strikes.flatMap(h=>h.targets)).size,9)
  assert.deepEqual(Array.from(waves(b),e=>[e.wave,e.turn]),[[2,1],[3,1]])
- assert.equal(result.victory,true);assert.equal(s.lastBattle.turns,1);assert.equal(s.metrics.kills-before,9)
+ assert.equal(result.victory,true);assert.equal(s.lastBattle.gold,108);assert.equal(s.lastBattle.turns,1);assert.equal(s.metrics.kills-before,9)
  assert.equal(b.allDefeated.length,9);assert.equal(new Set(b.resolvedDeaths).size,9)
  assert.equal(b.events.slice(cut).filter(e=>e.type==='card-start'&&!e.pursuit).length,1)
  assert.equal(s.battle,null);assert(!G.victory(s).ok);assert.equal(s.metrics.kills-before,9)
@@ -90,6 +90,39 @@ const waves=b=>b.events.filter(e=>e.type==='breach-wave')
  const events=b.events.slice(from),hit=events.findIndex(e=>e.type==='damage'&&e.source==='counter')
  assert(hit>=0&&events.findIndex(e=>e.type==='breach-wave')>hit)
  assert.deepEqual([b.wave,b.turn,b.challengeStats.turns],[2,2,1])
+}
+// A free, independently rolled lash can hit a fresh unit, but a marked
+// victim's harvest does not transfer. The previous target here was index 1.
+function artsFight(family,style){
+ const s=structuredClone(raw)
+ assert(G.dispatch(s,{type:'armWeapon',family}).ok)
+ assert(G.dispatch(s,{type:'katanaPreset',family,key:style}).ok)
+ assert(G.startBattle(s,ctx).ok);return s
+}
+{
+ const s=artsFight('whip','briar'),b=s.battle,[side,selected]=b.enemies
+ stageHand(s,['arts_briar_7']);side.hp=selected.hp=1
+ side.states.push({id:'荆棘',source:'player',stacks:2,clock:'enemy-action',remaining:2,damage:4})
+ G.loadEnemy(s,1)
+ const from=b.events.length;play(s,'arts_briar_7')
+ const hits=damage(b,from)
+ assert.deepEqual(Array.from(hits,e=>e.target),[selected.instanceId,side.instanceId,b.enemies[0].instanceId])
+ assert.equal(b.wave,2);assert.equal(b.enemyIndex,0)
+ assert.equal(b.enemies[0].states.find(s=>s.id==='荆棘')?.stacks,1)
+ assert(b.enemies.slice(1).every(e=>e.hp===e.maxhp&&!e.states.length))
+}
+// One lethal relay thrust is not an attack on the next formation. No
+// collateral spear marks, status, or ATB loss may appear in its former slots.
+{
+ const s=artsFight('spear','relay'),b=s.battle
+ stageHand(s,['arts_relay_1']);b.enemies[0].hp=0;b.enemies[1].hp=1;G.loadEnemy(s,1)
+ play(s,'arts_relay_1');assert.equal(b.wave,2)
+ assert(b.enemies.every(e=>e.hp===e.maxhp&&!e.spearMarks))
+ const action={source:'player',guaranteedHit:true}
+ G.effect(s,{op:'damage',targetMode:'all',mult:1e3},action)
+ assert.equal(b.wave,3);const atb=b.enemies[0].atb
+ G.effect(s,{op:'state',id:'slow',duration:1},action);G.effect(s,{op:'atb',amount:10},action)
+ assert.equal(b.enemies[0].atb,atb);assert(b.enemies.every(e=>e.hp===e.maxhp&&!e.states.length))
 }
 // Other multi-wave encounters retain their original turn rotation. Single
 // encounters still settle immediately; this is not a global rules change.

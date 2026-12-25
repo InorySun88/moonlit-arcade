@@ -158,11 +158,11 @@ function effectiveTypes(s,d){const types=new Set([...(d?.weaponTypes||[]),...gra
 function condition(s,rule={},ctx={}){const b=s.battle;if(rule.previous&&b.previousCard!==rule.previous)return false;if(rule.cardInterval&&(b.cardsPlayed||0)%rule.cardInterval!==0)return false;if(rule.minCards&&(b.cardsPlayed||0)<rule.minCards)return false;if(rule.weapon&&!effectiveTypes(s,ctx.card).includes(rule.weapon))return false;if(rule.rarity&&ctx.card?.rarity!==rule.rarity)return false;if(rule.emptyHand&&b.hand.length)return false;if(rule.minHand&&b.hand.length<rule.minHand)return false;if(rule.hpBelow&&actorHP(s)/actorMax(s)>rule.hpBelow)return false;return true;}
 function trigger(s,on,ctx){const b=s.battle;if(!b)return;b.triggerQueue??=[];for(const g of grayDefinitions(s).filter(d=>activeGray(s,d)))for(const t of [...(g.triggers||[]),...(g.levelTriggers||[]).filter(t=>s.souls.gray[g.id]>=t.level)])if(t.on===on&&condition(s,t.when,ctx))for(const action of t.effects||[])b.triggerQueue.push({action,ctx:{...ctx,source:g.id}});if(b.drainingTriggers)return;b.drainingTriggers=true;try{while(b.triggerQueue.length){const event=b.triggerQueue.shift();effect(s,event.action,event.ctx);}}finally{b.drainingTriggers=false;}}
 function temporary(s,id,opts={}){const b=s.battle,src=definition(s,id);if(!src||G.chapterOne?.cardAllowed(s,src)===false||src.generatedOnly&&!opts.mirrorReward||opts.copy&&src.copied)return null;const key='temp_'+(b.nextTemporary=(b.nextTemporary||0)+1);b.cardData[key]={...copy(src),id:key,origin:src.origin||id,temporary:true,...(opts.copy?{copied:true}:{}),...(opts.overrides||{})};return key;}
-function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.enemies[saved];
+function damageTargets(s,e,ctx){const b=s.battle,selected=enemy(s);
  // Physical follow-up cards (e.g. 迅雷 or a card's actual grave activation) are
  // attacks too. Attaching the companions once does not duplicate their payload.
  if(ctx.fromBook&&ctx.weaponHit&&ctx.card)G.mirror?.arm(s,ctx,ctx.card);
- const mode=T.mode(e),choose=()=>T.choose(b.enemies,e,b.enemies[b.enemyIndex],()=>G.rng(s));
+ const mode=T.mode(e),choose=()=>e.boundTarget?b.enemies.filter(t=>t.instanceId===e.boundTarget&&t.hp>0):T.choose(b.enemies,e,b.enemies[b.enemyIndex],()=>G.rng(s));
  let fixed=mode==='random_each'?[]:choose();
  const selectedAir=!!selected.airborne;
  const m=ctx.weaponHit&&ctx.card?.move,school=G.combos?.swordAttack?.(b,ctx);
@@ -171,10 +171,14 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
  for(let hit=1;hit<=(e.hits||1);hit++){
   const finalCut=e.finalPower&&hit===e.hits;
   if(finalCut&&!fixed.some(t=>t.hp>0&&t.airborne))break;
+  // Detonating a particular unit’s spears is not a free attack on its replacement.
+  if(e.boundTarget&&!fixed.some(t=>t.hp>0))break;
   if(e.channel&&!e.channel.free)Object.assign(b,e.channel.frames[hit]);
   const targets=mode==='random_each'?choose():fixed;
   if(m?.school==='swarm'&&!targets.some(t=>t.hp>0))break;
-  const visible=targets.filter(t=>t.hp>0);if(visible.length&&ctx.card&&!ctx.dot&&(!ctx.source||ctx.source==='player'||ctx.source===ctx.card.id||ctx.source===ctx.card.origin))record(s,'skill-impact',{skillId:ctx.card.id,skillOrigin:ctx.card.origin||ctx.card.effect||ctx.card.id,targetMode:T.mode(e),targets:visible.map(t=>t.instanceId),hit:e.cast||hit,attackEffect:FX.resolve(ctx.card)});
+  const visible=targets.filter(t=>t.hp>0);
+  if(visible.length&&b.encounterContext?.fieldPostAmbush)ctx.impactWave=b.wave;
+  if(visible.length&&ctx.card&&!ctx.dot&&(!ctx.source||ctx.source==='player'||ctx.source===ctx.card.id||ctx.source===ctx.card.origin))record(s,'skill-impact',{skillId:ctx.card.id,skillOrigin:ctx.card.origin||ctx.card.effect||ctx.card.id,targetMode:T.mode(e),targets:visible.map(t=>t.instanceId),hit:e.cast||hit,attackEffect:FX.resolve(ctx.card)});
   for(const unit of targets){
    if(unit.hp<=0)continue;
    G.selectEnemy(s,b.enemies.indexOf(unit));
@@ -208,7 +212,7 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
   const shield=(school==='oath'?Math.round(oath.hp*.05):0)+(m?.sword==='rise'?Math.round(oath.hp*.35):0);
   b.block+=shield;record(s,'oath-ward',{source:ctx.card.id,hp:oath.hp,shield});
  }
- if(b.enemies[saved]===selected&&selected.hp>0)G.selectEnemy(s,saved);
+ restoreTarget(s,selected);
 }
 function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(e.min||0,Math.round((e.amount??1)+(e.perLevel||0)*Math.max(0,(s.souls.gray[ctx.source]||1)-1)));
  if(e.op==='damage_player')receiveDamage(s,amount,ctx.source||'effect',{skillId:ctx.source||'effect'});
@@ -244,6 +248,7 @@ function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(
  else if(e.op==='transform'){const at=e.index||0;if(b.hand[at]){const id=temporary(s,e.id);if(id){G.mirror.put(s,b.hand[at],'excluded');b.hand[at]=id;(b.cardAcquisition??={})[id]='effect';}}}
  else if(e.op==='discount')b.turnEffects.push({op:'discount',amount,weapon:e.weapon,stack:!!e.stack,min:e.min||0});
  else if(e.op==='types')b.turnEffects.push({op:'types',types:e.types,replace:!!e.replace});
+ else if((e.op==='state'||e.op==='atb')&&e.target!=='player'&&ctx.impactWave!=null&&ctx.impactWave!==b.wave)return; // A post-hit debuff belongs to that impact.
  else if(e.op==='state'){const unit=e.target==='player'?b:b.enemies[b.enemyIndex];addStatus(s,unit,{id:e.id,source:ctx.source||ctx.card?.id||'card',stacks:amount,remaining:e.duration,clock:e.clock||(e.target==='player'?'player-turn':'enemy-action'),...(e.data||{})});}
  else if(e.op==='atb') {if(e.target==='player')b.playerATB=Math.max(0,b.playerATB+amount);else b.enemies[b.enemyIndex].atb=Math.max(0,b.enemies[b.enemyIndex].atb+amount);}
  else if(e.op==='extra_turn')b.extraTurns=(b.extraTurns||0)+amount;
@@ -255,6 +260,7 @@ function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(
  else if(e.op==='counter')b.counter={mult:e.mult||1,lifesteal:e.lifesteal||0};
 }
 function enemy(s){return s.battle.enemies[s.battle.enemyIndex];}
+function restoreTarget(s,unit){const i=s.battle.enemies.indexOf(unit);if(i>=0&&unit.hp>0)G.selectEnemy(s,i);}
 function monster(s,e=enemy(s)){return s.battle.monsterData[e.monsterId]||G.MONSTERS[e.monsterId];}
 function imbalanceLimit(s,e){
  const foe=monster(s,e),d=foe.demoStats||foe,rule=d.imbalance;
@@ -581,7 +587,7 @@ function finishPlayerEffects(s,b){
  // Resolve effects on the player's last action window before removing its temporary states.
  trigger(s,'turn_end',{});clockStates(s,b,'player-turn');G.combos.endRound(b);
 }
-function clockStates(s,unit,clock){for(const st of [...statusList(unit)])if(st.clock===clock&&st.remaining>0){if(st.damage){if(unit===s.battle)receiveDamage(s,st.damage*(st.stacks||1),st.source,{skillId:st.id,bypassShield:!!st.bypassShield});else{const b=s.battle,old=b.enemyIndex,index=b.enemies.indexOf(unit);if(index>=0&&unit.hp>0){G.selectEnemy(s,index);G.damageEnemy(s,st.damage*(st.stacks||1),'status',{source:st.source,card:{id:st.id},dot:true});if(b.enemies[old]?.hp>0)G.selectEnemy(s,old);}}}st.remaining--;}
+function clockStates(s,unit,clock){for(const st of [...statusList(unit)])if(st.clock===clock&&st.remaining>0){if(st.damage){if(unit===s.battle)receiveDamage(s,st.damage*(st.stacks||1),st.source,{skillId:st.id,bypassShield:!!st.bypassShield});else{const b=s.battle,old=enemy(s),index=b.enemies.indexOf(unit);if(index>=0&&unit.hp>0){G.selectEnemy(s,index);G.damageEnemy(s,st.damage*(st.stacks||1),'status',{source:st.source,card:{id:st.id},dot:true});restoreTarget(s,old);}}}st.remaining--;}
  unit.states=statusList(unit).filter(st=>st.remaining===undefined||st.remaining>0);
 }
 function enemySpeed(s,e){const d=monster(s,e),r=d.bossRules;return Math.max(0,e.speed*(1+(e.stage?.buff.speed||0)/100)*(e.bossMode==='burst'?(r?.burstSpeed||1):1)*e.states.reduce((f,st)=>f*(st.speedFactor||1),1));}
@@ -747,7 +753,7 @@ function performEnemyAction(s,index,stunned){
  if(e.hp<=0){record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:intent.type,target:intent.targetId});return;}if(b.hp>0&&b.bossMode!=='down'&&intent.type!=='down'&&!stunned)I.finishBossAction(s);const cfg=monster(s,e).demoStats||monster(s,e);if(cfg.imbalance&&b.bossMode!=='down')e.imbalance=Math.max(0,e.imbalance-(cfg.imbalance.decay||0));b.actionCount=(b.actionCount||0)+1;delete b.plannedIntent;I.saveEnemy(s);G.intent(s);s.metrics.turns++;record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:intent.type,target:intent.targetId});
 }
 function settleShields(s){
- const b=s.battle,selected=b.enemyIndex;
+ const b=s.battle,selected=enemy(s);
  let remaining=false;
  I.saveEnemy(s);
  for(const [i,e] of b.enemies.entries()){
@@ -780,7 +786,7 @@ function settleShields(s){
    remaining=b.enemies.slice(i+1).some(foe=>foe.hp>0&&(foe.violet||foe.shattered));break;
   }
  }
- if(b.enemies[selected]?.hp>0)G.selectEnemy(s,selected);
+ restoreTarget(s,selected);
  if(!remaining)delete b.shieldTurn;
  delete b.shieldCarry;
  return remaining;
@@ -795,7 +801,7 @@ H.endTurn=s=>{
  finishPlayerEffects(s,b);
  if(actorHP(s)<=0)return afterAction(s,true);
  finishHand(s);
- const selected=b.enemyIndex,extraTurn=b.extraTurns>0&&!b.isshin;
+ const selected=enemy(s),extraTurn=b.extraTurns>0&&!b.isshin;
  const spar=b.freePractice&&b.sparring&&(b.enemies[0].stage?.form||b.mirrorPractice||b.sunPractice);
  let enemyActions=0,remainingShields=false;
  if(G.chargeHeld(b)){
@@ -835,7 +841,7 @@ H.endTurn=s=>{
   if(s.battle!==b||action.nextWave||action.forcedTurn)return action;
   if(b.counterReady){b.playerATB=0;break;}
  }
- if(b.enemies[selected]?.hp>0)G.selectEnemy(s,selected);
+ restoreTarget(s,selected);
  if(!enemyActions&&!extraTurn){
   record(s,'player-ready',{reason:b.summon?'atb':'cooled'});
   G.log(s,b.summon?'召唤行动条先到':'热量归零 · 抢先行动');

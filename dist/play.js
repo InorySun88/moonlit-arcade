@@ -187,7 +187,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       field.innerHTML=button('pass',hintKey('G',sight.label),'prompt passage lookout')
       return
     }
-    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?'沿金线向北，穿过烛火祭坛':lord?trip.bossReason():''
+    const dest=trip.tower?(trip.landing?'选择要去的楼层':stop?'可沿桥步行或使用捷径':'循金色光环前往升降梯'):first?translate('Follow the golden line north past the Candle Altar.','沿金线向北，穿过烛火祭坛'):lord?trip.bossReason():''
     const note=trip.record().rewardClaimed&&trip.record().last?.kind!=='inscription'&&inscription(s)
     const [west,east]=trip.map.avenuePlan?.seals||[]
     const flank=west?.open&&east?.open?'两侧门已开':west?.open?'西出还甲门':east?.open?'东出止乐门':''

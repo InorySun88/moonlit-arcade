@@ -62,6 +62,26 @@ const grab=stage=>{
   const comparison=structuredClone(saved)
   if(victory)delete comparison.receipt.altarPromise
   else delete comparison.state.altarPromise
+  // This seed earns a full first card and one crystal. Verify the exact new
+  // explanation, then compare every other byte against the original v6 goldens.
+  // Keep legacy archive runs, including the position of the old receipt key.
+  if(!root||Object.hasOwn(comparison.state.lastBattle||{},'mastery')){
+    const asLegacy=r=>{
+      assert(!Object.hasOwn(r,'masteryReward'))
+      const {steps,next,nextFull,locked,progress,need,...legacy}=r.mastery
+      assert.deepEqual({steps,next,nextFull,locked,progress,need},{
+        steps:[{id:'katana_combo',full:true}],next:'katana_lotus_rain',nextFull:true,
+        locked:false,progress:0,need:25
+      })
+      return Object.fromEntries(Object.entries(r).map(([k,v])=>k==='mastery'?['masteryReward',legacy]:[k,v]))
+    }
+    comparison.state.lastBattle=asLegacy(comparison.state.lastBattle)
+    if(victory){
+      comparison.receipt=asLegacy(comparison.receipt)
+      assert.equal(comparison.receipt.inventory.healing_potion,0,'no potion gained from this fight')
+      delete comparison.receipt.inventory.healing_potion
+    }
+  }
   return hash(comparison)
 }
 j.begin()

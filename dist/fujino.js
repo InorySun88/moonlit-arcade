@@ -61,11 +61,24 @@ export function resident(layer,id,ready,remove,releaseView=()=>{}){
 export function fujino(layer,button){
   const mark=V()
   const runFits=new WeakMap()
+  // At her post she only breathes. three.js measures each mesh in its first frame there; with room
+  // for the whole idle, the view, the shadow and the wet ground each skip what they cannot see.
+  // The centres still sort the draws, so they stay. An assist moves too far to be measured.
+  const sway=.15,measured=new WeakSet()
+  let body=[]
+  function cullable(on){
+    if(!on)body=body.filter(o=>o.boundingSphere)
+    for(const o of body){
+      if(on&&!o.boundingSphere)continue
+      if(on&&!measured.has(o)){measured.add(o);o.boundingSphere.radius+=sway}
+      o.frustumCulled=on
+    }
+  }
   let mixer,head,turn=0,site,fighter,skin
   const {stand,prepare,blocks}=resident(layer,'fujino',(model,rig)=>{
     head=model.getObjectByName('head')
     mixer=rig
-    skin=characterModel('fujino',stand,on=>{model.visible=!on})
+    skin=characterModel('fujino',stand,on=>{model.visible=!on;body=[];skin.scene?.traverse(o=>{if(o.isSkinnedMesh)body.push(o)})})
     skin.start()
     mixer.clipAction(model.animations[0]).play()
   },()=>{
@@ -90,7 +103,7 @@ export function fujino(layer,button){
     const x=player.x-p.x,z=player.z-p.z
     if(mixer){
       head.rotation.y-=turn
-      mixer.update(dt);skin?.sample('Lion Oath',mixer.time)
+      mixer.update(dt);skin?.sample('Lion Oath',mixer.time);cullable(true)
       const target=clamp(Math.atan2(x,z)-stand.rotation.y,-.55,.55)
       turn=T.MathUtils.damp(turn,near?target:0,4,dt)
       head.rotation.y+=turn
@@ -105,7 +118,7 @@ export function fujino(layer,button){
     }
   }
   function assist(hero,target,height,clip,t,clock){
-    site=null;button.hidden=true;stand.visible=true
+    site=null;button.hidden=true;stand.visible=true;cullable(false)
     if(!fighter){
       head.rotation.y-=turn;turn=0
       fighter=lionheart(stand,hero)

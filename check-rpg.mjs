@@ -1000,6 +1000,24 @@ for(const [id,minimum,skip] of [['court_bull',1,false],['lord_0',.7,true]]){
     assert(Math.abs(head.x)<.9&&Math.abs(head.y)<.9,id+' outside frame')
     duel.switchView()
   }
+  if(id==='lord_0'){
+    // Turn the endless drill into a real HP crossing, without manufacturing
+    // a phase event. The previously launched target should never touch down
+    // during the shield cue, even though the normal turn end below lands it.
+    const e=b.enemies[0]
+    b.sparring='repeat';b.hp=e.hp=Math.ceil(e.maxhp*.9)+1
+    const cut=pick(drill,'katana_basic'),t=b.turn,result=drill.dispatch(cut)
+    assert(result.ok&&result.events.some(x=>x.type==='boss-phase'&&x.id==='phase_1'))
+    assert(e.airborne&&e.violet&&b.turn===t)
+    const resolved=[e.hp,e.violet,b.turn,b.heat,b.comboHits,drill.state.rng]
+    duel.run(result.events,cut)
+    for(let n=0;duel.locked&&n<360;n++){
+      frame()
+      assert(foe.position.y>minimum,'the same-turn shield grounded an airborne boss')
+    }
+    assert(!duel.locked)
+    assert.deepEqual([e.hp,e.violet,b.turn,b.heat,b.comboHits,drill.state.rng],resolved)
+  }
   const turn=drill.dispatch({type:'endTurn'})
   assert(turn.ok&&!b.enemies[0].airborne&&!b.comboHits)
   duel.run(turn.events,{type:'endTurn'});idle()

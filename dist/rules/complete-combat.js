@@ -487,7 +487,7 @@ function beginPhases(s,continueTurn=false){
   e.atb=0;e.imbalance=0;e.bossMode='normal';e.rage=e.burstRemaining=e.downRemaining=0;
   e.actionCount=(e.actionCount||0)+1;delete e.plannedIntent;
   const artPhase=G.bossArtPhase(s,e);rememberArt(s,e,'special');rememberArt(s,e,artPhase);
-  record(s,'boss-phase',{actor:e.instanceId,artPhase,id:t.id,hp:t.hp,name:t.name,title:t.title,bonus:t.bonus,violet:e.violet,...(e.answer?{answer:answerSkill(s,e).name}:{})});
+  record(s,'boss-phase',{actor:e.instanceId,artPhase,id:t.id,hp:t.hp,name:t.name,title:t.title,bonus:t.bonus,violet:e.violet,continuesTurn:continueTurn,...(e.answer?{answer:answerSkill(s,e).name}:{})});
   record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:'phase',target:e.instanceId});
   G.log(s,e.name+' · '+Math.round(100*t.hp)+'% '+t.title+' · '+t.bonus+'。紫盾 '+e.violet+'，蓄力「'+t.name+'」。'+(e.answer?'本回合不破盾，会先以「'+answerSkill(s,e).name+'」抢攻；':'')+'下回合结束前不破盾，会放出蓄力连段。');
   s.metrics.turns++;

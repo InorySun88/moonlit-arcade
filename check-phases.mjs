@@ -18,6 +18,8 @@ export function checkPhases(G,battle,play,cards,counters,pendingCharge,pendingAn
     const before=ongoing()
     // 任何一次转阶都不打断玩家：手牌、热量、连段和回合数都不变。
     assert(!G.afterAction(s).forcedTurn)
+    // 三条线都一样：同回合开盾，被挑空的首领留在空中，演出也不落地。
+    assert(b.events.findLast(v=>v.type==='boss-phase').continuesTurn&&e.airborne)
     assert.deepEqual(ongoing(),before)
     assert.equal(b.turn,turn)
     assert.equal(e.stage.hp,line)

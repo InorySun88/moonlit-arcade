@@ -388,10 +388,34 @@ function checkFieldPostSightlines(map){
     }
   }
 }
+// The opening reuses the nameplate's second span for stage notices later.
+// Test the complete label during actual page changes, not just its bold name.
+function checkOpeningNames(j){
+  const node=()=>{
+    const nodes=new Map()
+    return {dataset:{},children:[],focus(){},setAttribute(){},showModal(){},replaceChildren(...c){this.children=c},
+      querySelector(k){if(!nodes.has(k))nodes.set(k,node());return nodes.get(k)}}
+  }
+  const prev=globalThis.document
+  try{
+    globalThis.document={createElement:node}
+    for(const t of [zh,en]){
+      const dialog=node(),get=k=>dialog.querySelector(k)
+      awakening(dialog,{trip:j,txt:t,release(){}})()
+      for(const [i,who] of ['yinling','fujino','yinling'].entries()){
+        if(i)get('.advance').onclick()
+        assert.equal(dialog.dataset.speaker,who)
+        assert.equal(get('.who strong').textContent,who==='yinling'?t('Yinling','银绫'):t('Fujino','藤乃'))
+        assert.equal(get('.who span').textContent,'','opening speaker names have no second-language suffix')
+      }
+    }
+  }finally{if(prev===undefined)delete globalThis.document;else globalThis.document=prev}
+}
 function checkRoute(mode){
   const saved=new Map(),key=saveSlot(mode),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
   const load=()=>createJourney(world,buildMap(layout),storage,221,mode)
   const j=load(),{map,state:s}=j,w=map.curtain,gate=w.outer.back,a=j.area(1),entry=a.ports.find(p=>p.room===68)
+  checkOpeningNames(j)
   checkFieldPostSightlines(map)
   const visit=t=>assert(j.enter(point(t),0)?.ok)
   const back=()=>assert(j.travel(0,point(gate),0).ok)

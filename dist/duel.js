@@ -188,7 +188,7 @@ export function cues(events,action,lord,actors,guest){
       c=add('warning',e.name,e.actor,e.id,e.actor)
       c.phase=e.artPhase||'charge';c.rupture=e.id==='phase_2';c.fromPhase=c.rupture?null:'special';c.shield=e.violet
       c.label=Math.round(100*e.hp)+'% 转阶 · '+e.title
-      c.bonus=e.bonus;c.answer=e.answer
+      c.bonus=e.bonus;c.answer=e.answer;c.continuesTurn=e.continuesTurn
     }else if(e.type==='shield-break'){
       // Keep subsequent hits on the same strike. The barrier shatters on contact.
       const x=add('break','破盾 · 虚弱',e.actor,e.skill,e.actor)
@@ -522,7 +522,9 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
     if(clip.kind==='strike'&&!clip.magic)approach(clip)
     if(['enemy','turn','warning','rise','cooling'].includes(clip.kind)){
       withdraw()
-      for(const a of actors.values())a.airborne=false
+      // A same-turn shield is a cue, not a landing. Keep each staged actor's
+      // own launch/slam state; later hits in this batch may still change it.
+      if(!clip.continuesTurn)for(const a of actors.values())a.airborne=false
       clip.turnEnd=true
     }
     const spirit=aspect()||contractId(clip.id)||summonedBy(clip.id)||contractId(s().battle?.summon?.id)
@@ -539,7 +541,7 @@ export function createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip
           if(a.kneel&&(a.down||!clip.rupture))a.riseAt=clock
           a.sealed=true;a.integrity=1;a.sealAt=a.blockAt=clock;a.down=0
         }
-        point.copy(a.home);point.y+=a.height*a.root.scale.y*.58
+        point.copy(warning&&a.airborne?a.root.position:a.home);point.y+=a.height*a.root.scale.y*.58
         fx.bang(point,warning?violet:gold,true,warning?'ward':false)
         if(!warning){a.recoil=clock+.395;shake=.042}
       }

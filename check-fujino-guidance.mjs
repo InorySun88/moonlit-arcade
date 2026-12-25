@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {buildMap} from './dist/area.js'
+import {mainRoad} from './dist/avenue-map.js'
 import {crossed,fujinoPost,wallDirections,wallTarget,wallGuide,knowsJuzo} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {beginWalk} from './check-wall.mjs'
@@ -13,8 +14,9 @@ import {juzo} from './dist/juzo.js'
 import {fieldPostMeeting,returnToPost,volleyCaption} from './dist/field-post-story.js'
 const introCount=fieldPostMeeting.length,returnCount=17
 const manuscriptHash=lines=>createHash('sha256').update(lines.map(r=>r.voice+'：'+r.line).join('\n')).digest('hex')
-// Pinned to the saved Chinese manuscripts, not to the runtime arrays under test.
-const gateHash='4d48a66b90a6720021cdbb194218f86b56dc21866d4ea7db5e1ae9f46d8e74e4',
+// Pinned to the saved Chinese manuscripts, including Inory’s Fujino speaker
+// correction on the recognition line. Independent of the runtime arrays.
+const gateHash='f03803e8b50af46dac7e7846d1256da2020e04089e7f4d17b2387f13533361dd',
   returnHash='57169c366bf5b583b359508e026ca5e869107c11d609796bc34e6e3c20632844',
   afterHash='f7a05e2b2df2372bfa242b12e7d0dc71dc9ebc8201e163364362e989862d03ff'
 assert.equal(returnToPost.length,returnCount)
@@ -79,7 +81,10 @@ function readPost(j,kind,t=zh){
   while(dialog.open){
     const line=element('.storyText p').textContent,voice=element('.who strong').textContent
     assert(line&&voice&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
-    if(kind==='gate'&&dialog.dataset.speaker==='akari')assert.equal(element('.gateGuest').src,'./art/awakening/akari-standing.webp')
+    if(kind==='gate'&&line==='哦哦哦！真不愧是小凝！'){
+      assert.equal(voice,'藤乃');assert.equal(dialog.dataset.speaker,'fujino')
+      assert.equal(element('.fujino').src,'./art/awakening/guide.webp');assert(!element('.gateGuest').src)
+    }
     if(kind!=='gate'){
       const who={重藏:'juzo',Juzo:'juzo',藤乃:'fujino',Fujino:'fujino',银绫:'yinling',Yinling:'yinling'}[voice]
       assert(who,'unknown post speaker '+voice)
@@ -107,7 +112,7 @@ function readPost(j,kind,t=zh){
     if(!met&&(kind==='listen'||kind==='breach'&&lines.length<introCount))assert(!j.state.worldState.flags.met_juzo_with_fujino,'finish only on final advance')
     const sigh=fields.has('data-gate-sigh')
     // Back/Next must restore the same reaction and portrait, without replaying the sound.
-    if(kind==='gate'&&(sigh||dialog.dataset.speaker==='akari'||sounds.length===1&&lines.length===5)){
+    if(kind==='gate'&&(sigh||line==='哦哦哦！真不愧是小凝！'||sounds.length===1&&lines.length===5)){
       const speaker=dialog.dataset.speaker
       element('.prev').onclick();element('.advance').onclick()
       assert.equal(dialog.dataset.speaker,speaker);assert.equal(element('.storyText p').textContent,line)
@@ -131,8 +136,31 @@ function checkJuzoRepeat(j,t){
   }])
 }
 
+function readGrille(j,kind){
+  const fields=new Map(),get=k=>{
+    if(!fields.has(k))fields.set(k,{dataset:{},textContent:'',focus(){},querySelector:s=>get(k+' '+s)})
+    return fields.get(k)
+  }
+  for(const t of [zh,en]){
+    const dialog={dataset:{},open:false,showModal(){this.open=true},close(){this.open=false},querySelector:get}
+    const ui=awakening(dialog,{trip:j,txt:t,release(){}})
+    ui.grilleHint(kind)
+    assert(dialog.open);assert.equal(dialog.dataset.shot,'grille');assert.equal(dialog.dataset.speaker,'yinling')
+    assert.equal(get('.who strong').textContent,t('Yinling','银绫'))
+    assert.equal(get('.yinling').src,'./art/awakening/yinling.webp');assert(!get('.fujino').src)
+    assert.equal(get('.storyText p').textContent,kind==='grille'?
+      t('The iron gate is shut… There must be a mechanism nearby that opens it.','铁门关着……这附近应该有能打开它的机关吧？'):
+      t('There’s a mechanism here. What happens if I move it?','这里有个机关。动一下，会发生什么呢？'))
+    get('.advance').onclick();assert(!dialog.open);assert(!j.map.curtain.winch.open)
+  }
+}
 function walkFrom(j,start){
-  const {map,state:s}=j,p={...start}
+  const {map,state:s}=j,p={...start},discoveries=[]
+  function step(dx,dz){
+    map.walk(p,dx,dz,.29,j.guardBoundary)
+    const res=j.enter(p,0)
+    if(res?.grilleHint)discoveries.push(res.grilleHint)
+  }
   let time=0
   j.enter(p,0)
   function reach(goal){
@@ -149,7 +177,7 @@ function walkFrom(j,start){
         for(let frame=0;Math.hypot(next.x-p.x,next.z-p.z)>.01;frame++){
           assert(frame<300,'blocked walking from '+at.id+' to '+next.id)
           const x=p.x,z=p.z,dx=next.x-x,dz=next.z-z,f=Math.min(1,.12/Math.hypot(dx,dz))
-          map.walk(p,dx*f,dz*f,.29,j.guardBoundary);j.enter(p,0)
+          step(dx*f,dz*f)
           if(!s.battle)j.walkRisk(p,0,Math.hypot(p.x-x,p.z-z))
           if(!s.battle)j.fieldContact(p,0,time)
           time+=.05
@@ -162,11 +190,11 @@ function walkFrom(j,start){
       at=map.at(p.x,p.z,p.y);assert.equal(at,next)
     }
   }
-  return {p,reach}
+  return {p,reach,step,discoveries}
 }
 
 function approachWinePostern(j,snapshot){
-  const {map,state:s}=j,w=map.curtain,{p,reach}=walkFrom(j,beginWalk(j))
+  const {map,state:s}=j,w=map.curtain,{p,reach,step,discoveries}=walkFrom(j,beginWalk(j))
   const signAt=(id,t)=>wallGuide(w,id,false,s.roomExploration.gateTalk,t,knowsJuzo(s))
   // The line under the menu speaks the player's language in every room; the two belfries and ladders use their own names.
   const named=new Set([...w.mirrors.flatMap(g=>[g.door,g.door+1]),...w.ladders.map(g=>g.foot.id)])
@@ -194,13 +222,51 @@ function approachWinePostern(j,snapshot){
     ].map(line=>['重藏',line]))
     assert(s.worldState.flags.met_juzo_with_fujino);assert(!j.finishBarracks('listen'),'no second award')
   }
+  // This grid is also the only through-route to the mechanism: passing its
+  // centre is not inspecting the east aperture. Only a real approach counts.
+  const edge=w.winch.exit
+  assert.deepEqual([edge.cell.id,edge.cell.cell,w.winch.trigger.id,w.winch.trigger.cell],[18,2,642,1])
+  reach(edge.cell);assert.deepEqual(discoveries,[])
+  assert(mainRoad(map).has(637)&&!mainRoad(map).has(642),'gold road reaches the Field Post without revealing the winch')
   if(!gateFirst){
+    for(let n=0;n<16;n++)step(.1,0)
+    assert.deepEqual(discoveries,[]);j.save(p,Math.PI/2);snapshot('beforeGrille')
+    for(let n=0;n<19;n++)step(.1,0)
+    assert.deepEqual(discoveries,['grille']);readGrille(j,'grille')
+    j.save(p,Math.PI/2);snapshot('afterHint')
+    assert(!j.interact().cut&&!w.winch.open)
+    for(let n=0;n<35;n++)step(-.1,0)
+    for(let n=0;n<35;n++)step(.1,0)
+    assert.deepEqual(discoveries,['grille'],'reapproach must not replay')
+    for(let n=0;n<35;n++)step(-.1,0)
     reach(w.breach.trigger);assert.equal(j.interact().talk,'listen');assert.equal(j.prompt(),'与墙边的人交谈')
     checkIntro(readPost(j,'listen'))
     assert.match(j.prompt(),/重藏/);assert(!w.winch.open);checkJuzoRepeat(j,zh)
     j.save(p,0);snapshot()
   }
-  reach(w.winch.trigger);assert(j.interact().cut&&w.winch.open);readSigns('winch')
+  // Walk to the last legal approach cell. Capture a real position just shy
+  // of the boundary facing the wheel, for the browser's trusted forward input.
+  const mechanism=w.winch.trigger,route=wallDirections(map,mechanism)
+  let last=map.at(p.x,p.z,p.y)
+  while(route.get(last)?.to!==mechanism){last=route.get(last)?.to;assert(last)}
+  reach(last)
+  const dx=mechanism.x-last.x,dz=mechanism.z-last.z,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,-dz)
+  for(let i=0;i<30;i++)step(dx/len*.1,dz/len*.1)
+  assert.equal(map.at(p.x,p.z,p.y),last)
+  j.save(p,yaw);snapshot('beforeMechanism')
+  reach(mechanism)
+  assert.deepEqual(discoveries,[gateFirst?'mechanism':'grille'])
+  if(gateFirst){readGrille(j,'mechanism');j.save(p,0);snapshot('afterHint')}
+  assert.equal(wallTarget(map,s),null);for(const t of [zh,en])assert.doesNotMatch(fujinoAdvice(t,j).join(' '),/擂鼓|绞盘|西走|Drum|winch/i)
+  assert.equal(j.prompt(),'扳动机关');assert(!w.winch.open)
+  const opened=j.interact()
+  assert(opened.cut&&w.winch.open);assert.deepEqual(opened.event,{text:'某处的门开了。',en:'Somewhere, a gate opened.'})
+  assert(!j.interact().cut,'no repeat opened notice')
+  j.save(p,0);snapshot('afterOpen')
+  reach(edge.cell);for(let n=0;n<26;n++)step(.1,0)
+  assert.deepEqual(discoveries,[gateFirst?'mechanism':'grille'],'no closed-door prompt after opening')
+  for(let n=0;n<26;n++)step(-.1,0)
+  readSigns('winch')
   reach(w.outer.back);assert(j.clearedBoss(map.zones.get(5).bossTile))
   j.save(p,0);snapshot('gate')
   assert.equal(j.interact().talk,'gate');const gate=readPost(j,'gate')
@@ -214,7 +280,7 @@ function approachWinePostern(j,snapshot){
   }else{
     assert.equal(gate.length,17);assert.equal(manuscriptHash(gate.slice(1)),gateHash)
     assert.equal(gate.filter(r=>r.sigh).length,1);assert.match(gate.find(r=>r.sigh).line,/岩城前辈/)
-    assert.deepEqual(gate.filter(r=>r.voice==='朱里').map(r=>r.line),['哦哦哦！真不愧是小凝！'])
+    assert.equal(gate.find(r=>r.line==='哦哦哦！真不愧是小凝！').voice,'藤乃');assert(!gate.some(r=>r.voice==='朱里'))
   }
   readSigns('gate')
   for(const id of [5,637])for(const lang of [en,zh]){
@@ -282,7 +348,9 @@ function checkRoute(mode){
   j.begin()
   // A pristine chapel Continue also exercises the other NPC location in the browser.
   const chapel=saved.get(key)
+  const grilleSaves={}
   let atPost,atGate,beforeImpact,afterImpact;approachWinePostern(j,kind=>{
+    if(['beforeGrille','beforeMechanism','afterHint','afterOpen'].includes(kind)){grilleSaves[kind]=saved.get(key);return}
     if(kind==='beforeImpact')beforeImpact=saved.get(key)
     else if(kind==='afterImpact')afterImpact=saved.get(key)
     else if(kind==='gate')atGate=saved.get(key)
@@ -334,7 +402,7 @@ function checkRoute(mode){
   // Advice after the Rider's defeat still points to the chapel, not back to the boss.
   sign({...j,state:{...s,bosses:{...s.bosses,'1:44':true}}},/礼拜堂/,/Chapel Doors/i)
   assert.equal(saved.get(key),before)
-  return {mode,key,gate:raw,chapel,atPost,atGate,beforeImpact,afterImpact}
+  return {mode,key,gate:raw,chapel,atPost,atGate,beforeImpact,afterImpact,grilleSaves}
 }
 function continuePost({mode,key,atPost}){
   // A real Continue at the post: before the introduction, the late route
@@ -387,7 +455,7 @@ function checkLegacyGate(mode,cases){
       assert.deepEqual(rows.slice(0,3).map(r=>r.voice),Array(3).fill('不明身份'))
       assert.match(rows[2].line,/宗介/);assert.equal(rows.length,met?12:3)
       assert(!rows.some(r=>/一起推|踩我剑上/.test(r.line)),'no already-read gate opening')
-      assert.equal(rows.filter(r=>r.voice==='朱里').length,met?1:0)
+      assert(!rows.some(r=>r.voice==='朱里'));assert.equal(rows.filter(r=>r.voice==='藤乃'&&r.line==='哦哦哦！真不愧是小凝！').length,met?1:0)
       assert(j.state.roomExploration.heardGatePursuit)
       j.suspend();({j,walk,w}=resume())
       assert.notEqual(j.barracksTalk,'gate','the supplement is remembered across Continue')
@@ -420,6 +488,18 @@ function checkLegacyGate(mode,cases){
 for(const [mode,slots] of Object.entries(oldGate.saves))checkLegacyGate(mode,slots)
 console.log('Old signed saves: optional gate-only shout exactly once, direct neutral return, no replay or reset.')
 const cases=['all-cards','challenge'].map(checkRoute)
+for(const {mode,key,grilleSaves} of cases){
+  const first=mode==='all-cards'?'grille':'mechanism'
+  for(const [stage,raw] of Object.entries(grilleSaves)){
+    const saves=new Map([[key,raw]]),storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
+    const j=createJourney(world,buildMap(layout),storage,221,mode);assert(j.saved)
+    const pos=j.begin(),res=j.enter(pos,pos.yaw)
+    assert(res?.ok&&!res.grilleHint,stage+': Continue must not reopen a seen line')
+    const isKnown=stage==='afterHint'||stage==='afterOpen'||stage==='beforeMechanism'&&first==='grille'
+    assert.equal(j.state.roomExploration.barracksDiscovery,isKnown?first:undefined)
+    assert.equal(j.map.curtain.winch.open,stage==='afterOpen');j.suspend()
+  }
+}
 cases.forEach(continuePost)
 for(const {mode,key,beforeImpact,afterImpact} of cases)for(const [raw,stage] of [[beforeImpact,'volley'],[afterImpact,'after']]){
   const saved=new Map([[key,raw]]),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
@@ -472,4 +552,4 @@ console.log('Fujino: both modes, paired wine postern, south to the Rider, reacha
   assert(css.startsWith('@media(prefers-reduced-motion:no-preference)',still))
 }
 
-if(['--browser','--post-browser','--gate-browser','--post-resume','--legacy-post-browser'].some(flag=>process.argv.includes(flag)))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases,oldGate.saves)
+if(['--browser','--post-browser','--gate-browser','--grille-browser','--post-resume','--legacy-post-browser'].some(flag=>process.argv.includes(flag)))await (await import('./check-fujino-guidance-browser.mjs')).checkBrowser(cases,oldGate.saves)

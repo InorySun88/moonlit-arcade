@@ -56,8 +56,8 @@ export function fujinoAdvice(t,trip){
       '往西穿过军营，回旧军邮站。咱们去问问重藏，那面裂墙后头究竟是什么。')]:
     [t('Enter the city','进城'),t('Climb the Barracks Ascent. The way to the outer gate is barred. Try the west wing, by the Field Post.',
       '想进城，先顺着红毯走，沿军营地梯上去。通往外城门的大路落了闸，去西边的旧军邮站看看吧。')]
-  if(target===w.winch.trigger)return [t('Raise the grilles','升起军营铁栅'),
-    t('Follow the braziers west, then south to the winch at the Drum Steps.','沿火盆往西走，再折向南。擂鼓阶的绞盘能升起铁栅。')]
+  if(!w.winch.open)return [t('Explore the barracks','探索军营'),
+    t('There are still parts of the barracks we haven’t seen. Let’s look around.','军营里还有地方没看过呢。再四处看看吧。')]
   if(target===w.winch.exit.other||target===w.outer.back)return [t('Meet at the outer gate','去外城门见藤乃'),
     t('Go east to the lodge. Get past the guard and meet me at the outer gate.','往东回军营门房。过了守门的那家伙，我在外城门等你。')]
   if(target===w.jump.to)return [t('Cross the wall','登上外城墙'),
@@ -143,12 +143,13 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!withFujino&&upcoming===ally)q('.fujino').decode?.().catch(()=>{})
       if(voice!=='yinling'&&upcoming===hero)q('.yinling').decode?.().catch(()=>{})
     }else{
-      picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)
+      if(shot==='grille')picture('.yinling',standingPortrait('yinling'))
+      else{picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)}
       if(chapter)picture('.yinling','yinling')
       if(shot==='gate'&&voice==='akari')picture('.gateGuest',face)
       if(upcoming&&globalThis.Image)new Image().src=art+upcoming+'.webp'
     }
-    q('.sceneName small').textContent=shot==='post'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
+    q('.sceneName small').textContent=shot==='post'||shot==='grille'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
     q('.storyActions').hidden=false
@@ -168,7 +169,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     const existing={
       listen:[
         ['juzo','……一、二、三。嘿，里头的铁锤一落，这块砖就往外蹦。王家工坊还没停炉哪。','…One, two, three. Hah! Every time that hammer falls, this brick jumps. Still firing the forge in the Royal Workshop, then.'],
-        ['juzo','又是哪个小子把正门的闸放下来了……唉，得顺着西边那排火盆，绕去擂鼓阶摇绞盘喽。','Which rascal dropped the grilles this time… Back round past the braziers to the west, all the way to the winch at the Drum Steps.']
+        ['juzo','又是哪个小子把正门的闸放下来了……唉，这帮家伙。','Which rascal dropped the grilles this time… Those fools.']
       ],
       gate:[
         ['fujino','银绫，搭把手。一起推……不成，门闩从里头落下来了。','Yinling, give me a hand. Push… No good. They’ve barred it from inside.'],
@@ -256,6 +257,14 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     portrait({title:txt('Pray at the statue','向圣像祈祷'),line:txt(en,zh),chapter:true,
       pose:standingPortrait('fujino'),nextLabel:txt('Back to the statue','返回圣像'),
       advance:()=>{closePortrait();turnBack()}})
+  }
+  function grilleHint(first){
+    const atDoor=first==='grille'
+    portrait({title:atDoor?txt('Iron gate','军营铁栅'):txt('An unfamiliar mechanism','陌生的机关'),
+      voice:'yinling',shot:'grille',line:atDoor?
+        txt('The iron gate is shut… There must be a mechanism nearby that opens it.','铁门关着……这附近应该有能打开它的机关吧？'):
+        txt('There’s a mechanism here. What happens if I move it?','这里有个机关。动一下，会发生什么呢？'),
+      nextLabel:txt('Continue','继续'),advance:closePortrait})
   }
   function closePortrait(){
     if(screen==='portrait'&&dialog.open)dialog.close()
@@ -415,5 +424,5 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       picture('.fujino','welcome')
     }
   }
-  return Object.assign(open,{portrait,closePortrait,altar,prayerReminder,barracks})
+  return Object.assign(open,{portrait,closePortrait,altar,prayerReminder,barracks,grilleHint})
 }

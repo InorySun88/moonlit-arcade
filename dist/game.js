@@ -344,7 +344,10 @@ async function boot(){
     if(map!==trip.map||yaw!==saved.yaw||!player.equals(saved))reset(saved)
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
-    else conversation.altar()
+    else{
+      conversation.altar()
+      play.settleDeck() // practice can end at the title instead of the editor
+    }
   }
   const active=k=>held.has(k)?1:0
   function hint(text,duration=1900){

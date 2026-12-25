@@ -179,7 +179,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     }
   }
   let original,incompatible=false,s,place,checkpoint,receipt,revision=0,minimapRevision=0,ready=false,storageError='',already=false,location=null,foreignSave=false
-  let blocked=false
+  let blocked=false,runGeneration=0
   function area(id){
     if(!maps[id]){
       const a=maps[id]=areaMap(zones,id,entry,cellarMap,chapel)
@@ -277,6 +277,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     return cards
   }
   function fresh(){
+    runGeneration++ // A new character, not a Continue or a checkpoint rollback.
     const start=G.newGame(seed,mode)
     // The HUD and satchel already hold the state if the mounted scene rejects a save.
     if(s){
@@ -456,7 +457,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       },500)
       return
     }
-    writeSave()
+    return writeSave()
   }
   function writeSave(){
     clearTimeout(pendingSave)
@@ -473,10 +474,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
         suspend()
         return
       }
-      if(already&&raw===null)return suspend()
+      if(already&&raw===null){storageError='存档已删除，请刷新后继续';suspend();return}
       storage.setItem(key,JSON.stringify({wallRevision,avenueRevision:1,chapelRevision:1,state:saveProgress(s),place,checkpoint,receipt}))
       original=undefined
       already=true;storageError=''
+      return true
     }catch{
       storageError='本机无法保存，关闭页面会丢失进度'
       if(original!=null){
@@ -1278,11 +1280,16 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     settle()
   }
   function dispatch(a){
-    if(!ready||blocked)return {ok:false,reason:'请先进入游戏'}
+    if(!ready||blocked)return {ok:false,reason:storageError||'请先进入游戏'}
     const b=s.battle,n=b?.events?.length||0,prev=before()
     const lesson=b?.worldEventId===openingEnemy&&s.openingLesson
     if(lesson&&(lesson.phase==='guide'?!lessonAllows(s,a):lesson.phase!=='player'))
       return {ok:false,reason:'请按当前战斗指引操作，或选择跳过教学。'}
+    // The editor promises to save, not just to change the deck for this session.
+    // Arsenal.edit replaces these two arrays; keep their original references until
+    // the synchronous storage write succeeds. Storage-less rule simulations stay usable.
+    const deckKey=a.type==='weaponDeck'&&(storage||a.persist)&&(a.family||G.arsenal.equipped(s))
+    const oldList=deckKey&&s.loadouts[deckKey],oldDeck=s.deck
     const res=a.type==='auto'?G.autoTurn(s):G.dispatch(s,a)
     if(!res.ok)return res
     // Rules restore the character. Keep the 3D position and door state in
@@ -1314,7 +1321,11 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
       settleBattle(prev,b)
     }else if(!b&&(s.cardRewards?.length||a.type==='salvage'))settle()
     if(b&&a.type==='potion'&&s.hp>prev.hp)events.push({type:'heal',target:'player',amount:s.hp-prev.hp,source:'player'})
-    save()
+    if(!save()&&deckKey){
+      s.loadouts[deckKey]=oldList
+      s.deck=oldDeck
+      return {ok:false,reason:storageError||'牌组未写入存档，请重试。'}
+    }
     return {ok:true,events}
   }
   function leave(){
@@ -1327,7 +1338,7 @@ export function createJourney(world,entry,storage,seed,mode='all-cards'){
     receipt=null;location=null;save()
     return place
   }
-  return {get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
+  return {get runGeneration(){return runGeneration},get revision(){return revision},get minimapRevision(){return minimapRevision},get state(){return s},get receipt(){return receipt},get saved(){return already},get incompatible(){return incompatible},get awakening(){return awakening},
     get replacing(){return incompatible&&original!=null},get blocked(){return blocked},get error(){return storageError},area,travel,travelReason,depthReason,passage,tideReason,patrol,clearedBoss,get map(){return map},get landing(){return location?.landing?location.level:0},
     get bridge(){return map.area.id&&(location?.landing||location?.bridge)?map.lift.stops[location.level-1]:null},get tower(){return !!location?.tower},get place(){return place},get active(){return ready},
     get risk(){return fieldEligible()?riskBand(s.roomExploration.fieldRisk):'safe'},walkRisk,sentryId,

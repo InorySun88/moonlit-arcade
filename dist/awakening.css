@@ -52,12 +52,9 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 [data-shot=gate][data-speaker=unknown] .chapel{filter:brightness(.92);scale:1.06}
 [data-shot=gate][data-speaker=akari] .yinling{filter:brightness(.71) saturate(.75)}
 [data-shot=gate][data-speaker=akari] .gateGuest{
-  display:block;left:53%;top:14dvh;width:min(38vw,65dvh);aspect-ratio:1
-}
-/* Expression busts end at the shoulders: seat that edge behind the caption. */
-.storyArt .fujino[data-pose^=fujino-]{height:min(65dvh,38vw);top:14dvh}
-.storyArt :is(.fujino[data-pose^=fujino-],.gateGuest,.postSpeaker){
-  mask-image:linear-gradient(#000 84%,transparent),linear-gradient(90deg,transparent,#000 7% 93%,transparent);mask-composite:intersect
+  display:block;left:53%;top:4%;height:min(92dvh,67vw);width:auto;
+  /* The previously approved Akari front is opaque; retain its soft-edged inset. */
+  mask-image:linear-gradient(#000 72%,transparent),linear-gradient(90deg,transparent,#000 12% 88%,transparent);mask-composite:intersect
 }
 [data-shot=gate][data-gate-sigh] .yinling{transform:translateY(.7dvh) rotate(-2deg)}
 @media(prefers-reduced-motion:no-preference){
@@ -69,20 +66,33 @@ body:not([data-view=walk]) #talkFujino,body:is(.fighting,.quiet,.riding) #talkFu
 [data-shot=votive] .storyArt,.storyArt .postSpeaker{display:none}
 /* Fujino speaks on the right; the real statue stays in view on the left.
    The prayer instruction has no speaker. Keep its live shot free of portraits. */
-[data-shot=votive][data-speaker=fujino] .storyArt{
-  display:block;position:relative;grid-area:2/1;inset:auto
+[data-shot=votive][data-speaker=fujino] .storyArt,[data-shot=post] .storyArt{
+  /* Clip the original standing art at the dialogue rail. The header, live
+     scene and caption keep their own space even on a short landscape screen. */
+  display:block;position:relative;grid-area:2/1;inset:auto;container-type:size;
+  --standing-height:min(155cqh,102dvh,69vw)
 }
 [data-shot=votive] .storyArt>:not(.fujino),[data-shot=post] .storyArt>:not(.postSpeaker),
 :is([data-shot=votive],[data-shot=post]) .storyArt::after{display:none}
 [data-shot=votive] .storyArt .fujino{
-  inset:auto max(3vw,env(safe-area-inset-right)) 0 auto;
-  width:min(34vw,62dvh);height:auto;max-height:100%;object-fit:contain;object-position:right bottom
+  inset:0 max(3vw,env(safe-area-inset-right)) auto auto;
+  height:min(155cqh,102dvh,51vw);width:auto
 }
 [data-shot=post] .storyArt .postSpeaker{
-  display:block;left:max(1.5vw,env(safe-area-inset-left));bottom:23dvh;
-  width:min(34vw,62dvh);aspect-ratio:1;object-fit:cover;object-position:center top;
-  filter:drop-shadow(0 .3dvh 1dvh #080a12b0)
+  /* The older approved Juzo artwork includes his large slung ballista and
+     his legs. Frame its head and waist on the left, without redrawing it. */
+  --juzo-size:min(215cqh,130dvh,78vw);
+  display:block;width:var(--juzo-size);height:auto;
+  left:calc(25% - var(--juzo-size) * .55);top:calc(var(--juzo-size) * -.15);
+  transform-origin:center bottom;transition:filter .25s
 }
+[data-shot=post][data-post-with-fujino]:not([data-speaker=yinling]) .storyArt .fujino,
+[data-shot=post][data-speaker=yinling] .storyArt .yinling{
+  display:block;height:var(--standing-height);width:auto;
+  inset:0 auto auto 75%;translate:-50% 0;scale:1
+}
+[data-shot=post]:not([data-speaker=juzo]) .storyArt .postSpeaker,
+[data-shot=post][data-speaker=juzo] .storyArt .fujino{filter:brightness(.71) saturate(.75)}
 .storyArt .postSpeaker[data-loading]{visibility:hidden}
 body:has(#awakening[open]:is([data-shot=votive],[data-shot=post])) :is(#top,#journey,#minimap,#wallGuide,#talkFujino,#touch,#quick,#toast,footer){visibility:hidden}
 :is([data-shot=votive],[data-shot=post]) .storyBox::before{background:linear-gradient(transparent,#080c1bf0 25%,#070d1b 85%)}

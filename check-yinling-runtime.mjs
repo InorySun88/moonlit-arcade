@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import * as T from './dist/vendor/three.js'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
+import {characterModel,setModelQuality} from './dist/character-model.js'
 import {playableYinling,readYinling} from './dist/yinling-model.js'
 import {regalia} from './dist/magic.js'
 import {reflectionBounds} from './dist/yinling.js'
@@ -112,6 +113,144 @@ await verify('packed first-visit models are lossless, and Yinling falls back to 
       assert.equal((await readYinling()).scene,field.scene,label);assert.deepEqual(asked,['Yinling-Field.glb.gz.1','Yinling-Field.glb'],label)
     }
   }finally{globalThis.fetch=fetch;GLTFLoader.prototype.loadAsync=load}
+})
+// Exercise the shipped parser itself with structurally invalid copies of real GLBs.
+// Byte corruption alone cannot cover a successful parse of an unusable graph or
+// a parser failure that arrives after images have been decoded.
+await verify('unusable packed models retry once and release every failed parser image',async()=>{
+  const native=globalThis.fetch,decode=globalThis.createImageBitmap,parse=GLTFLoader.prototype.parseAsync
+  globalThis.ProgressEvent??=class {constructor(type,details){this.type=type;Object.assign(this,details)}}
+  const specs=[['fujino','cast','Fujino',10,21,15],['court_ember','cast','Ember',7,35,8],['yinling','yinling','Yinling',8,18,10]]
+  const edited=(bytes,kind)=>{
+    const len=bytes.readUInt32LE(12),json=JSON.parse(bytes.subarray(20,20+len)),tail=bytes.subarray(20+len)
+    assert(json.animations.length)
+    if(kind==='no-animation')delete json.animations
+    if(kind==='bad-animation')json.animations[0].samplers[0].output=999999
+    if(kind==='no-rig')json.scenes[json.scene].nodes=[]
+    if(kind==='missing-walk')json.animations=json.animations.filter(a=>a.name!=='Walk')
+    const text=Buffer.from(JSON.stringify(json)),data=Buffer.concat([text,Buffer.alloc((4-text.length%4)%4,32)])
+    const head=Buffer.from(bytes.subarray(0,20));head.writeUInt32LE(20+data.length+tail.length,8);head.writeUInt32LE(data.length,12)
+    return Buffer.concat([head,data,tail])
+  }
+  const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}}
+  const wait=ms=>new Promise(r=>setTimeout(r,ms))
+  const until=async test=>{const end=Date.now()+5000;while(!test()){assert(Date.now()<end,'decoder timeout');await wait(10)}}
+  function disposeScene(scene){
+    const objects=new Set(),images=new Set()
+    scene.traverse(o=>{
+      if(o.geometry)objects.add(o.geometry)
+      if(o.skeleton)objects.add(o.skeleton)
+      for(const mat of [].concat(o.material||[])){
+        objects.add(mat)
+        for(const tex of Object.values(mat))if(tex?.isTexture){objects.add(tex);if(tex.image?.close)images.add(tex.image)}
+      }
+    })
+    for(const object of objects)object.dispose()
+    for(const image of images)image.close()
+  }
+  try{
+    for(const [id,dir,stem,imageCount,meshCount,noRigCount] of specs){
+      const raw=stem+'-Field.glb',parts=id==='yinling'?[raw+'.gz.1']:[raw+'.gz.1',raw+'.gz.2']
+      const bytes=await readFile(new URL('./dist/art/'+dir+'/'+raw,import.meta.url))
+      for(const mode of ['no-animation','bad-animation','no-rig','missing-walk','both-invalid']){
+        const kind=mode==='both-invalid'?'no-animation':mode,badRaw=edited(bytes,kind),bad=gzipSync(badRaw),mid=Math.ceil(bad.length/2)
+        const asked=[],decoded=[]
+        globalThis.createImageBitmap=async blob=>{
+          const header=new Uint8Array(await blob.slice(0,12).arrayBuffer())
+          assert(header[0]===255&&header[1]===216||header[0]===137&&header[1]===80||header[0]===82&&header[1]===73,'actual encoded image')
+          const image={width:2,height:2,closed:0,close(){this.closed++;assert.equal(this.closed,1,'duplicate close')}}
+          decoded.push(image);return image
+        }
+        globalThis.fetch=async(input,opt)=>{
+          const url=new URL(input.href??input.url??input,import.meta.url)
+          if(url.protocol==='blob:')return native(input,opt)
+          const file=url.pathname.split('/').at(-1);assert(parts.includes(file)||file===raw);asked.push(file)
+          if(file===raw)return new Response(mode==='both-invalid'?badRaw:bytes)
+          return new Response(parts.length===1?bad:parts.indexOf(file)===0?bad.subarray(0,mid):bad.subarray(mid))
+        }
+        let actor,asset,ok
+        if(id==='yinling'){
+          try{asset=await readYinling();ok=true}catch(error){if(mode!=='both-invalid')throw error;ok=false}
+        }else{
+          setModelQuality(1)
+          const host=new T.Group(),shown=[]
+          actor=characterModel(id,host,on=>shown.push(on))
+          ok=await actor.start()
+          assert.equal(host.children.length,ok?1:0)
+          if(ok){assert(shown.at(-1));assert(actor.has(id==='fujino'?'Lion Oath':'Idle'));assert(actor.has('Walk'));asset={scene:actor.scene}}
+          else assert(!shown.includes(true))
+        }
+        assert.equal(ok,mode!=='both-invalid',id+' '+mode)
+        assert.deepEqual(asked,[...parts,raw],id+' '+mode+' exact request sequence')
+        if(ok){
+          let skinned=0;asset.scene.traverse(o=>{if(o.isSkinnedMesh)skinned++});assert.equal(skinned,meshCount,id+' raw rig')
+          if(id==='yinling')assert.deepEqual(asset.animations.map(a=>a.name),field.animations.map(a=>a.name))
+        }
+        // An exceptional animation may reject before all asynchronous image decodes
+        // complete. Wait for the exact known actual images, then inspect ownership.
+        const expected=mode==='no-rig'?noRigCount:2*imageCount
+        assert(expected>=imageCount&&expected<=2*imageCount)
+        await until(()=>decoded.length>=expected)
+        assert.equal(decoded.length,expected,id+' '+mode+' decoder count')
+        assert.equal(decoded.filter(im=>im.closed).length,ok?expected-imageCount:expected,id+' '+mode+' failed parser cleanup')
+        if(actor)actor.stop()
+        else if(asset)disposeScene(asset.scene)
+        assert(decoded.every(im=>im.closed===1),id+' '+mode+' all images released exactly once')
+        console.log(id+' '+mode+': '+decoded.length+' decoded / '+decoded.filter(im=>im.closed).length+' closed')
+      }
+      if(id==='yinling')continue
+      // Stop an actor during its real parser, both with an already-completed
+      // decode and with a bitmap arriving after the actor's cancellation.
+      for(const mode of ['cancel-reject','cancel-resolve','cancel-decoding','switch-after-root']){
+        const gate=deferred(),entered=deferred(),asked=[],decoded=[],shown=[],full=stem+'.glb'
+        let parses=0
+        GLTFLoader.prototype.parseAsync=function(data,base){
+          if(++parses===1&&mode!=='cancel-decoding')this.register(()=>({name:'FieldParserFaultProbe',async afterRoot(){
+            entered.resolve();await gate.promise
+            if(mode==='cancel-reject'||mode==='switch-after-root')throw Error('late parser failure')
+          }}))
+          return parse.call(this,data,base)
+        }
+        globalThis.createImageBitmap=async blob=>{
+          const header=new Uint8Array(await blob.slice(0,12).arrayBuffer())
+          assert(header[0]===255&&header[1]===216||header[0]===137&&header[1]===80||header[0]===82&&header[1]===73)
+          if(mode==='cancel-decoding'){entered.resolve();await gate.promise}
+          const image={width:2,height:2,closed:0,close(){this.closed++;assert.equal(this.closed,1,'duplicate close')}}
+          decoded.push(image);return image
+        }
+        globalThis.fetch=async(input,opt)=>{
+          const url=new URL(input.href??input.url??input,import.meta.url)
+          if(url.protocol==='blob:')return native(input,opt)
+          const file=url.pathname.split('/').at(-1);assert([...parts,raw,full].includes(file));asked.push(file)
+          return new Response(await readFile(url))
+        }
+        setModelQuality(1);const host=new T.Group(),actor=characterModel(id,host,on=>shown.push(on)),pending=actor.start()
+        let timer
+        try{await Promise.race([entered.promise,pending.then(()=>{throw Error('expected parser gate')}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('parser gate timeout')),5000)})])}
+        finally{clearTimeout(timer)}
+        const initial=decoded.slice()
+        if(mode==='switch-after-root')setModelQuality(2)
+        else actor.stop()
+        assert(initial.every(im=>im.closed===1),'abort releases the already decoded images immediately')
+        gate.resolve()
+        if(mode==='switch-after-root'){
+          assert(await pending);assert.equal(actor.tier,'full');assert.equal(host.children.length,1)
+          assert.deepEqual(asked,[...parts,full],id+' quality switch must not retry stale lite')
+          assert(initial.length===imageCount&&initial.every(im=>im.closed===1))
+          assert(decoded.length>initial.length&&decoded.slice(initial.length).every(im=>im.closed===0),'new full tier still owns its own textures')
+          actor.stop()
+        }else{
+          assert.equal(await pending,false);assert.equal(host.children.length,0);assert(!shown.includes(true))
+          await until(()=>decoded.length>=imageCount)
+          assert.deepEqual(asked,parts,id+' cancelled parser must not retry')
+          assert.equal(decoded.length,imageCount)
+        }
+        assert(host.children.length===0&&decoded.every(im=>im.closed===1))
+        GLTFLoader.prototype.parseAsync=parse
+        console.log(id+' '+mode+': '+decoded.length+' decoded / '+decoded.filter(im=>im.closed).length+' closed')
+      }
+    }
+  }finally{globalThis.fetch=native;globalThis.createImageBitmap=decode;GLTFLoader.prototype.parseAsync=parse}
 })
 await verify('portrait button starts the near request even without a draw frame',async()=>{
   // Exercise the real UI callback in isolation, including the actual click binding.

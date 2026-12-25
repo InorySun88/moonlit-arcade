@@ -1,6 +1,6 @@
 import * as T from './vendor/three.js'
 import {boundSkin,joinSkins} from './skin-bounds.js'
-import {plainCopy,shippedFiles,tierFor} from './character-assets.js'
+import {plainCopy,shippedFiles,tierFor,loadFieldModel} from './character-assets.js'
 
 let selected=null
 const listeners=new Set()
@@ -16,14 +16,15 @@ export function bindModelQuality(select){
 }
 export async function readCharacterModel(id,tier,signal){
   const files=shippedFiles(id,tier),plain=plainCopy(id,tier)
-  try{return await readFiles(files,signal)}
+  const required=plain?[id==='fujino'?'Lion Oath':'Idle','Walk']:null
+  try{return await readFiles(files,signal,required)}
   catch(error){
     // A lost or damaged packed copy gets one try at the plain export, unless the actor has moved on.
-    if(!plain||files.includes(plain)||signal.aborted)throw error
-    return readFiles([plain],signal)
+    if(!plain||files.includes(plain)||signal.aborted||error?.name==='AbortError')throw error
+    return readFiles([plain],signal,required)
   }
 }
-async function readFiles(paths,signal){
+async function readFiles(paths,signal,required){
   const base=new URL('./art/cast/',import.meta.url)
   async function part(i){
     const res=await fetch(new URL(paths[i],base),{signal})
@@ -53,7 +54,7 @@ async function readFiles(paths,signal){
   }
   const data=await body.arrayBuffer()
   if(signal.aborted)throw signal.reason
-  return new GLTFLoader().parseAsync(data,base.href)
+  return required?loadFieldModel(GLTFLoader,loader=>loader.parseAsync(data,base.href),required,[],signal):new GLTFLoader().parseAsync(data,base.href)
 }
 // Each actor has its own mutable mixer, meshes and skeleton. The HTTP cache can share immutable bytes.
 function discard(asset){

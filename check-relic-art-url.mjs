@@ -19,7 +19,7 @@ try{
     made.push(url)
     return url
   }
-  const {relicArt,relicArtUrl}=await import('./dist/relic-art.js?cache')
+  const {relicArt,relicArtUrl,watchRelicImages}=await import('./dist/relic-art.js?cache')
   const digest=createHash('sha256'),urls=new Set()
   for(const family of families)for(let i=0;i<20;i++){
     const data=relicArt(family,i),url=relicArtUrl(family,i)
@@ -40,6 +40,33 @@ try{
   assert.equal(made.length,160)
   assert.equal(urls.size,160)
 
+  // Simulate an actual load error AFTER blob creation. Only equipment images
+  // switch, including detached filter rows; failed data images must not retry.
+  const fixture=src=>({writes:0,get src(){return src},set src(v){src=v;this.writes++},
+    getAttribute(k){return k==='src'?src:null}})
+  const first=fixture(relicArtUrl('katana',1)),copy=fixture(first.src),other=fixture(relicArtUrl('hammer',3))
+  const unrelated=fixture('blob:unrelated'),detached=fixture(relicArtUrl('whip',4))
+  const block=images=>({querySelectorAll(sel){
+    assert.equal(sel,'img[src^="blob:"]');return images.filter(i=>i.src.startsWith('blob:'))
+  }})
+  let capture
+  const joined=block([first,copy,other,unrelated]),hidden=block([detached])
+  const menuRoot=Object.assign(block([first,copy,other,unrelated]),{
+    contains(node){return node===joined},
+    addEventListener(type,fn,useCapture){assert.equal(type,'error');assert.equal(useCapture,true);capture=fn}
+  })
+  watchRelicImages(menuRoot,()=>[joined,hidden])
+  capture({target:unrelated})
+  assert.equal(relicArtUrl('katana',1),first.src)
+  capture({target:first})
+  for(const [el,f,i] of [[first,'katana',1],[copy,'katana',1],[other,'hammer',3],[detached,'whip',4]]){
+    assert.equal(el.src,relicArt(f,i));assert.equal(el.writes,1)
+    capture({target:el});assert.equal(el.writes,1)
+  }
+  assert.equal(unrelated.src,'blob:unrelated');assert.equal(unrelated.writes,0)
+  for(const f of families)for(let i=0;i<20;i++)assert.equal(relicArtUrl(f,i),relicArt(f,i))
+  assert.equal(made.length,160,'no more Blob attempts on rerender in this document')
+
   globalThis.Blob=undefined
   let fallback=await import('./dist/relic-art.js?no-blob')
   assert.equal(fallback.relicArtUrl('hammer',3),fallback.relicArt('hammer',3))
@@ -53,6 +80,7 @@ try{
 
   const menu=readFileSync(new URL('./dist/satchel.js',import.meta.url),'utf8')
   assert.match(menu,/relicArtUrl\(t\.family,t\.icon\)/)
+  assert.match(menu,/watchRelicImages\(menu,\(\)=>allRows\?\.values\(\)\)/)
   assert.match(menu,/<img alt="" loading="lazy" src="\'\+art\+\'">/)
   assert.equal(made.length,160)
 }finally{
@@ -63,4 +91,4 @@ try{
   // document must retain URLs during menu reuse and BFCache navigation.
   for(const url of made)URL.revokeObjectURL(url)
 }
-console.log('PASS: 160 original SVGs, bounded normalized cache, data fallback, lazy decorative equipment icons')
+console.log('PASS: 160 original SVGs, bounded cache, one-shot data fallback for load errors and detached rows, lazy decorative icons')

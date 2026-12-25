@@ -1,7 +1,7 @@
 import {action,html,illustration,face,description,cardTone,cardSource,crest,ruleLine} from './card-view.js'
 export {html,illustration,face,description,crest,ruleLine}
 import {createDeckEditor} from './deck-editor.js'
-import {relicArtUrl} from './relic-art.js'
+import {relicArtUrl,watchRelicImages} from './relic-art.js'
 import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
 import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate,pendingCharge} from './combos.js'
@@ -155,6 +155,7 @@ export function createSatchel(trip,refresh,train){
   let tab='gear',chosen,filter='',confirm='',page='draw'
   const seen=new Set()
   let allRows
+  watchRelicImages(menu,()=>allRows?.values())
   const forgetRows=()=>{allRows=null}
   const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{testing=true;menu.close();train(family,draft)},rules)
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'

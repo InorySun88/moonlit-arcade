@@ -62,7 +62,8 @@ export function checkExpansion({G,world,battle,base,zones,verifyPiles,play,index
       const e=b.events.findLast(x=>x.type==='school-combo')
       assert.equal(e.rank||0,rank,id)
       if(rank)assert(cues(b.events,{type:'card'},false).some(c=>c.rank===rank&&c.tint===emblems[k][1]),id)
-      if(rank&&k==='coil')assert(b.hand.includes(p.bond.prior))
+      // index() may fetch the card on top of a full hand; a full hand cannot take one more back.
+      if(rank&&k==='coil')assert(b.hand.includes(p.bond.prior)||b.hand.length>=A.ceiling(s))
       if(rank&&k==='gale')assert.equal(p.targetMode,'all')
       assert(b.heat===p.heat&&b.scale===p.scale,id)
     }

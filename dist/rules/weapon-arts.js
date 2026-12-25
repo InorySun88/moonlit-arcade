@@ -4,7 +4,8 @@
 import {hammer} from './arts/hammer.js'
 import {spear} from './arts/spear.js'
 import {bow} from './arts/bow.js'
-export const books={hammer,spear,bow}
+import {whip} from './arts/whip.js'
+export const books={hammer,spear,bow,whip}
 const live=b=>books[b?.arm]&&!b.summon&&!b.morph
 export const native=(b,d)=>!!(live(b)&&d?.family===b.arm&&d.move&&!d.copied&&!d.aspect&&!d.move.counter)
 // A new round spends what the last one built; changing weapons drops everything.
@@ -33,6 +34,8 @@ export function strikes(s,d,p,ctx,main){
     if(x.target&&!(b.enemies[at]?.hp>0))continue
     const from=b.events.length
     if(x.target)G.selectEnemy(s,at)
+    // An earlier strike may have aimed elsewhere. Come back to the card's own target while it stands.
+    else if(b.enemies[saved].hp>0)G.selectEnemy(s,saved)
     else if(!(b.enemies[b.enemyIndex].hp>0))G.selectEnemy(s,b.enemies.findIndex(e=>e.hp>0))
     const child={...ctx,card:x.card||d,damage:0,lift:false,slam:false,follow:true,forceCrit:x.crit??ctx.forceCrit}
     if(x.card)b.events.push({type:'card-start',turn:b.turn,id:x.card.id,instanceId:d.id,name:x.name,text:x.name,pursuit:true,scale:b.scale,heat:b.heat,

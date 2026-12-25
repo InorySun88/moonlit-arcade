@@ -178,12 +178,20 @@ assert.equal(nominal.get(breach.trigger).steps+58,144)
 const first=new Set()
 for(let t=start;t;t=nominal.get(t).to)first.add(t)
 for(const t of [breach.trigger,w.jump.from,w.jump.to,w.clock.trigger,...[840,37].map(id=>map.zones.get(id).bossTile)])assert(first.has(t))
+const gatePlinths=[]
 // The pines and hills outside the gate stay outdoors. The road keeps its woods.
 {
   const planted=[],shape=new T.BoxGeometry(),nothing=()=>{}
   buildApproach({scene:new T.Scene(),layout:{...map,block:()=>({})},kit,cube:shape,rock:shape,drum:shape,plane:shape,
     m:new Proxy({},{get:(_,name)=>name}),stage:{},box:nothing,candles:nothing,
-    put:(g,mat,x,y,z,w,h,d,tint,yaw)=>{if(mat==='plain')planted.push({g,x,y,z,w,h,d,yaw})}})
+    put:(g,mat,x,y,z,w,h,d,tint,yaw)=>{
+      if(mat==='plain')planted.push({g,x,y,z,w,h,d,yaw})
+      if(g===kit.plinth&&mat==='stone'&&h>map.curtain.jump.from.h){
+        const stone=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide}))
+        stone.position.set(x,y,z);stone.rotation.y=yaw;stone.scale.set(w,h,d)
+        stone.updateMatrixWorld();gatePlinths.push(stone)
+      }
+    }})
   const rooms=new Set(),p=new T.Vector3(),q=new T.Vector3(),turn=new T.Euler()
   for(const {g,x,y,z,w,h,d,yaw} of planted){
     const at=g.attributes.position,index=g.index
@@ -310,6 +318,47 @@ for(const {cell,other,nx,nz,x,z} of map.arches){
 }
 for(const z of map.zones.values())for(const c of z.cells){
   if(!c.cut&&!c.steps)assert(map.clear(c.x,c.z,.29,0,c.h),'blocked centre '+c.id+'/'+c.cell)
+}
+
+// The gate buttresses stand on the road and pierce the wall walk above. Nobody
+// walks into the stone. A save made inside it still loads and can only leave.
+{
+  const z=w.outer.trigger.z,at=(x,z,y)=>({x,y,z}),reach=(p,dx,dz)=>{map.walk(p,dx,dz);return p}
+  let faces=0
+  for(const h of [0,w.jump.from.h])for(const s of [-1,1])for(const x of [-6.3,6.3]){
+    const near=h?0:8,saved=h?2.6:4.9,out=h?-s:s
+    if(!map.at(x,z+s*near,h))continue // the street ends before the east pier
+    faces++
+    const p=reach(at(x,z+s*near,h),0,-out*8),face=h?2.19:6.45
+    assert(Math.abs(p.z-z-s*(h?face-.29:face+.29))<.13,'walked into the gate buttress '+[x,h,s])
+    for(const side of [-1,1]){
+      const q=reach(at(x+side*4,z+s*(h?2.9:5.6),h),-side*8,0)
+      if(map.clear(x+side*4,z+s*(h?2.9:5.6),.29,0,h))assert(Math.abs(q.x-x)>2,'walked into the gate buttress from its side '+[x,h,s])
+    }
+    const old=at(x,z+s*saved,h)
+    assert(restoreCell(map,old),'an old save inside the buttress was refused')
+    reach(old,0,out*3);reach(old,0,-out*3)
+    assert(Math.abs(old.z-p.z)<.13,'a restored player can walk back into the stone')
+  }
+  assert.equal(faces,7)
+  // Walk diagonally from the cut-away corner of the rendered mesh. An enclosing
+  // rectangle would reject the starting point; crossed rectangles let the eye in.
+  const corners=[0,0],ray=new T.Raycaster()
+  for(const stone of gatePlinths)for(const y of [0,w.jump.from.h])for(const sx of [-1,1])for(const sz of [-1,1]){
+    const {x,z}=stone.position,{x:rx,z:rz}=stone.scale
+    const p=at(x+sx*(rx-.10),z+sz*(rz+.04),y)
+    if(!map.at(p.x,p.z,y)||map.floor(p.x,p.z,false,y)!==y||!map.clear(p.x,p.z,.29,0,y))continue
+    corners[Number(y>0)]++
+    reach(p,-sx*.42,-sz*.42)
+    ray.ray.origin.set(p.x,y+1.65,p.z)
+    ray.ray.direction.set(sx/rx,0,sz/rz).normalize()
+    assert(!ray.intersectObject(stone,false).length,'eye inside the bevel: '+[x,z,y,sx,sz])
+    ray.ray.direction.negate()
+    const gap=ray.intersectObject(stone,false)[0]?.distance
+    assert(gap>=.29-1e-5&&gap<.55,'wrong player clearance at bevel: '+[x,z,y,sx,sz,gap])
+  }
+  assert.deepEqual(corners,[6,8])
+  assert(!map.clear(3.29,z+4.8,.29,0,0)&&map.clear(2,z+4.8,.29,0,0),'gate basin')
 }
 
 // Check actual placement for authored chests, not just the position calculator.

@@ -334,6 +334,7 @@
 #satchel .gearList button{margin-bottom:.51em;background:#02071233}
 .gearList i{margin-left:auto;color:#e4c693;font-size:.83em;white-space:nowrap}
 .gearList em{font-size:.83em;display:block;margin-top:.31em;color:#c1cbd5}
+.gearList i em{display:inline;margin:0 .4em 0 0;color:#ffe5aa;font-size:1em;font-style:normal}
 .rare b,.good{color:#9ce7db}
 .epic b{color:#d0b4ff}
 .gearInfo{padding:1.73em 1.42em;border-left:1px solid var(--rule);background:linear-gradient(106deg,#222c3850,transparent)}

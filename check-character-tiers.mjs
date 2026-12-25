@@ -243,4 +243,37 @@ let played=0,lent=0
   }
   assert.deepEqual(Object.keys(seen).sort(),Object.keys(listed).sort())
 }
+// Fujino's idle must fit the spheres that let the view, the shadow and the wet ground skip her, in both
+// tiers. They keep their centres, which sort the draws, and an assist is never culled by them.
+{
+  const {gunzipSync,gzipSync}=await import('node:zlib')
+  const [{fujino},{createYinling}]=await Promise.all([import('./dist/fujino.js'),import('./dist/yinling.js')])
+  const d=JSON.parse(gunzipSync(readFileSync(new URL('./dist/art/awakening/fujino.bin',import.meta.url))))
+  delete d.images;delete d.textures;for(const m of d.materials)for(const k in m)if(/map$/i.test(k))delete m[k]
+  const field=gzipSync(JSON.stringify(d)),models=fetch
+  globalThis.fetch=async(url,o)=>String(url).endsWith('fujino.bin')?new Response(field):models(url,o)
+  const post={id:0,x:0,h:0,z:0},eye=new T.PerspectiveCamera(),hero=createYinling(),v=new T.Vector3()
+  for(const tier of ['1','2']){
+    set(tier)
+    const layer=new T.Group(),guide=fujino(layer,{hidden:true,style:{setProperty(){}}}),meshes=[]
+    const step=dt=>{guide.update(post,false,{x:3,y:0,z:0},eye,dt);layer.updateMatrixWorld(true)}
+    step(0);await until(()=>layer.children[0]?.children.some(o=>o.name.startsWith('Cast ')))
+    layer.children[0].children.find(o=>o.name.startsWith('Cast ')).traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)})
+    step(.1);assert(meshes.length&&meshes.every(o=>!o.frustumCulled),'not measured before her first frame')
+    for(const o of meshes)o.computeBoundingSphere() // three.js does this when it first sorts her
+    const centres=meshes.map(o=>o.boundingSphere.center.clone())
+    let room=Infinity
+    for(let k=0;k<24;k++){
+      step(.73)
+      for(const o of meshes)for(let i=k%7;i<o.geometry.attributes.position.count;i+=7)
+        room=Math.min(room,o.boundingSphere.radius-o.getVertexPosition(i,v).distanceTo(o.boundingSphere.center))
+    }
+    assert(room>.1,'idle leaves its sphere: '+room)
+    assert(meshes.every((o,i)=>o.frustumCulled&&o.boundingSphere.center.equals(centres[i])))
+    guide.assist(hero,new T.Vector3(2,0,0),1.5,{entry:1,kind:'assist',hits:[]},0,0)
+    assert(meshes.every(o=>!o.frustumCulled))
+    layer.children[0].removeFromParent()
+  }
+  globalThis.fetch=models
+}
 console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

@@ -12,6 +12,7 @@ import {practiceRound,opponents} from './practice.js'
 import {trainees,latestChoice} from './practice-roster.js'
 import {cardRule,category,shadow,forecast,families,available,finishTypes,usesHeat,overheated,coolingRate,heatLock,pendingCharge,inCombo,practiceGateHint} from './combos.js'
 import {createSatchel,showDesign,likeness,html,description,ruleLine,crest,illustration,face,gains,meter,styleOptions,styleOptionsFor} from './satchel.js'
+import {clauses} from './card-view.js'
 
 // The quartermaster, the orchestra and the cellar each kept a different
 // account of the homecoming. Reuse the inscription's claim on revisits.
@@ -56,7 +57,7 @@ const tag=(id,n)=>n?'<span class="tag">'+html(id)+' '+html(n)+'</span>':''
 const airStatus=u=>(u.airborne?' 浮空':'')+(u.oboroMarks?' 胧 ×'+u.oboroMarks:'')
 const airTag=u=>'<span class="airTag" data-air="'+html(u.instanceId)+'">'+airStatus(u)+'</span>'
 const lotusTag=u=>u.lotusSeeds||u.lotusLayers?'<span class="lotusTag">'+(u.lotusSeeds?'种子 ×'+u.lotusSeeds:'')+(u.lotusLayers?' 红莲 ×'+u.lotusLayers:'')+'</span>':''
-const zenithTag=u=>tag('惩戒',u.oathChastise!=null?'大剑受伤 +50%':'')+tag('天坠易伤',u.zenithVulnerability?'+'+u.zenithVulnerability+'%':'')
+const zenithTag=u=>tag('惩戒',u.oathChastise!=null?'大剑受伤 +50%':'')+tag('天坠易伤',u.zenithVulnerability?'+'+u.zenithVulnerability+'%':'')+tag('枪标',u.spearMarks?'×'+u.spearMarks:'')
 const stateNames={charge:'攻击蓄力',counter:'反击架势',lotusSeeds:'红莲种子',lotusLayers:'红莲',attack_up:'攻击提升',bleed:'流血',poison:'中毒',evasion:'闪避',burn:'灼烧',stun:'眩晕',slow:'迟缓',weak:'虚弱',vulnerable:'易伤',shield:'护盾'}
 const effects=unit=>(unit.states||[]).filter(st=>st.remaining>0).map(st=>tag(st.name||stateNames[st.id]||st.id,st.remaining)).join('')
 const playerPic=facePic(illustration('study-e01-calm'))
@@ -592,7 +593,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       card.querySelector('.cost b').textContent=cost
       card.querySelector('em').textContent=index<10?(index+1)%10:''
       card.querySelector('small').textContent=why===heatLock?'过热中':why||(c.link?(p.heatCap===b.heatCap?'上限已满':'上限+100%')+' · '+(c.link.keep?'保留已排热量':'已排热量归零'):
-        (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(p.note?p.note+' · ':'')+benefit(combo):p?.note||description(c).split(/。| · /)[0]))
+        (p?.payment?'支付'+p.payment.amount+' · ':risk?'将过热 · ':'')+(combo?(p.note?p.note+' · ':'')+benefit(combo):p?.note||clauses(c)[0].split(/。| · /)[0]))
       card.classList.toggle('enhanced',!!p?.boosted&&!why)
       const target=c.link?'换武':c.targetSide==='self'?'自身':m?.scatter?'每击随机':(p?.targetMode||c.targetMode)==='all'?'全体敌人':b.enemies[b.enemyIndex]?.name
       card.querySelector('.cardLabel').dataset.aim='◇ '+target
@@ -622,30 +623,71 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       }else if(x!==card.offsetLeft&&!reduced.matches)card.animate([{translate:(x-card.offsetLeft)+'px 0'},{translate:'0 0'}],{duration:142,easing:'ease-out'})
     }
   }
-  function explain(i){
-    const b=s.battle,id=b?.hand[i],box=$('explain')
+  const explanation=$('explain')
+  const closeExplanation=document.createElement('button')
+  closeExplanation.type='button';closeExplanation.className='dismissCard'
+  function fitExplanation(){
+    if(explanation.hidden)return
+    // Read the shipped dock position: arena, different arts and viewport breakpoints have different anchors.
+    const floor=parseFloat(getComputedStyle(explanation).bottom)||0
+    explanation.style.setProperty('--reader-room',Math.max(0,hud.clientHeight-floor)+'px')
+    explanation.classList.remove('scrollable') // measure without the optional touch close button
+    if(explanation.scrollHeight>explanation.clientHeight){
+      explanation.classList.add('scrollable')
+      if(explanation.classList.contains('touchRead')){
+        closeExplanation.textContent=translate?.('Close','收起')??'收起'
+        closeExplanation.setAttribute('aria-label',translate?.('Close card explanation','收起卡牌说明')??'收起卡牌说明')
+        if(!explanation.contains(closeExplanation))explanation.querySelector(':scope>div').prepend(closeExplanation)
+        return
+      }
+    }
+    closeExplanation.remove()
+  }
+  explanation.addEventListener('load',fitExplanation,true) // a late illustration can change an ordinary card’s height
+  window.addEventListener('resize',fitExplanation)
+  document.fonts?.addEventListener('loadingdone',fitExplanation)
+  function dismissExplanation(){
+    clearTimeout(hoverTimer);selection=-1;handMarks()
+    if(explanation.contains(document.activeElement))hand.children[+explanation.dataset.i]?.focus({preventScroll:true})
+    explanation.hidden=true
+  }
+  // Do not let native panning, wheel or a tap in that scroll surface aim the camera,
+  // pick an enemy, or cast a card. On fitting previews even the original hit targets pass through.
+  for(const type of ['pointerdown','wheel'])explanation.addEventListener(type,e=>e.stopPropagation(),{passive:true})
+  explanation.addEventListener('click',e=>{
+    e.stopPropagation()
+    if(e.target.closest('.dismissCard'))dismissExplanation()
+  })
+  hand.addEventListener('wheel',e=>{
+    if(e.ctrlKey||explanation.hidden||!explanation.classList.contains('scrollable'))return
+    e.preventDefault();e.stopPropagation()
+    explanation.scrollTop+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?explanation.clientHeight:1)
+  },{passive:false})
+  function explain(i,tapped=false){
+    const b=s.battle,id=b?.hand[i],box=explanation
     if(!id||!canLink())return
     const c=G.definition(s,id),reason=G.cardReason(s,i)
     const p=handPlan(s,c,i),rule=cardRule(c,p)
-    const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id)
+    const preview=p?forecast(b,c,p):'召唤行动力 '+G.cardCost(s,id),[own,shared]=clauses(c)
     const hints=[!reason&&p?.detail,c.move?.power&&b.enemies[b.enemyIndex]?.violet?(G.court.shieldFactor(c)===3?'削盾×3，溢出按原伤害结算':'本回合破盾后可继续追击'):'',p?.repeated?'同名再出，后续补正另乘88%':'',p?.form>1?'第'+p.form+'次 · '+(p.price.mode==='cool'?'降温':'升温')+Math.abs(p.delta)+'%':p?.reduction>0?'被动少升温 '+p.reduction+'%':'',
       practiceGateHint(b)].filter(Boolean)
     box.dataset.i=i
+    box.classList.toggle('touchRead',tapped)
     box.classList.toggle('lotusRule',c.move?.school==='lotus'||shadow(c.move))
-    box.classList.toggle('hammerRule',c.family==='hammer'&&!!c.move)
+    box.classList.toggle('artsRule',!!G.arts.books[c.family]&&!!c.move)
     box.style.setProperty('--tone',hex(skillTint(actual(c),c.move?.school,c.family)))
-    box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span><p>'+html(description(c))+'</p>'+
+    box.innerHTML='<img src="'+face(c,nextForm(b))+'" alt=""><div><strong>'+html(handName(c))+'</strong><span>'+html(preview)+'</span>'+(reason?'<em>'+html(reason)+'</em>':'')+'<p>'+html(own)+'</p>'+
       ruleLine(rule,!reason&&p?.bond,true)+(p?.note&&!reason?'<p class="predicted">本次　'+html(p.note)+'</p>':'')+
-      (hints.length?'<p class="suggestion">'+html(hints.join(' · '))+'</p>':'')+(reason?'<em>'+html(reason)+'</em>':'')+'</div>'
-    box.hidden=false
+      (hints.length?'<p class="suggestion">'+html(hints.join(' · '))+'</p>':'')+'</div>'+(shared?'<small>'+html(shared)+'</small>':'')
+    box.hidden=false;fitExplanation();box.scrollTop=0
   }
   hand.addEventListener('focusin',e=>{
     if(e.target.matches('.card:focus-visible'))explain(+e.target.dataset.i)
   })
   hand.addEventListener('focusout',e=>{
-    if(!hand.contains(e.relatedTarget)&&selection<0)$('explain').hidden=true
+    if(!hand.contains(e.relatedTarget)&&!explanation.contains(e.relatedTarget)&&selection<0)explanation.hidden=true
   })
-  hand.onpointerleave=()=>{clearTimeout(hoverTimer);if(selection<0)$('explain').hidden=true}
+  hand.onpointerleave=e=>{clearTimeout(hoverTimer);if(e.pointerType!=='touch'&&selection<0)explanation.hidden=true}
   function notice(text){
     message.textContent=text
     message.hidden=!text
@@ -757,11 +799,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(!dialog.open)dialog.showModal()
     else options.querySelector('button').focus()
   }
-  function use(i,releaseRect){
+  function use(i,releaseRect,tapped=false){
     const b=s.battle,id=b?.hand[i]
     if(!canLink()||!id)return
     if(guided()&&(s.openingLesson.step!=='card'||id!==s.openingLesson.uid))return notice(translate('Play the highlighted card, or skip guidance.','请打出高亮的牌，或跳过教学。'))
-    if(G.cardReason(s,i)){explain(i);return}
+    if(G.cardReason(s,i)){explain(i,tapped);return}
     const c=G.definition(s,id)
     if((G.combos.great.chooses(c.move)||G.mirror.needs(c.move)||G.book.chooses(c.move)||c.move?.sleeve)&&!demo)return chooseHand(i,c,releaseRect)
     act({type:'play',index:i},releaseRect)
@@ -973,18 +1015,34 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       if(tally)tally.textContent=Number(tally.textContent)+d
     }
   }
+  // The log keeps the killing move, so say what it was and what would have softened it.
+  function fatal(b){
+    if(!b)return translate('Yinling has fallen.','银绫的生命耗尽了。')
+    return translate('You lost '+b.damage+' HP this turn and fell to '+html(b.name)+' from '+html(b.foe)+'.','这一回合失去 '+b.damage+' 点生命，倒在'+html(b.foe)+'的「'+html(b.name)+'」之下。')+
+      (b.charged?'<br>'+translate('That charged move only lands while the violet shield holds. Break it before you end the turn.','紫盾没破，蓄力招才会放出来。下次在结束回合前打破紫盾。'):
+      b.heat>=20?'<br>'+translate(b.heat+'% heat was left, so it hit '+b.heat+'% harder. Vent more before ending the turn to cool faster.','余热 '+b.heat+'%，这一击重了 '+b.heat+'%。结束回合前多排热，散热更快。'):'')
+  }
+  function setbackLines(chips){
+    const back=trip.setback(),lost=gains(back.loot,translate)
+    if(back.xp)lost.unshift(translate('XP −','经验 −')+back.xp)
+    if(back.level<s.lv)lost.unshift('Lv. '+s.lv+' → '+back.level)
+    const spot=html((back.region?translate(back.region.en,back.region.name)+' · ':'')+translate(back.zone.en,back.zone.name))
+    return '<p>'+translate('You return to '+spot+' as you last saved it. '+(lost.length?'You lose:':'No items or character progress are lost.'),
+      '将回到「'+spot+'」存档时的样子，'+(lost.length?'这些会回退：':'没有物品或角色成长会损失。'))+'</p>'+(lost.length?chips(lost,translate('Lost','回退')):'')
+  }
   function result(){
     const r=trip.receipt
     if(!r)return
     const won=r.outcome==='win',loot=gains(r),jump=r.levelAfter>r.levelBefore
-    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):'战败')+
-      '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:'银绫的生命耗尽了。')+'</p>'+
-      (won?'<div class="prizes" tabindex="0" aria-label="战利品">'+loot.map(v=>'<span>'+v+'</span>').join('')+'</div>'+
+    const chips=(list,label)=>'<div class="prizes" tabindex="0" aria-label="'+label+'">'+list.map(v=>'<span>'+v+'</span>').join('')+'</div>'
+    $('resolution').innerHTML='<small>'+html(r.monster||'外墙')+'　·　第 '+html(r.turns||1)+' 回合</small><h2>'+ (won?translate('Victory','胜利'):translate('Defeat','战败'))+
+      '</h2><div class="line"></div><p>'+(won?'造成伤害 '+r.damageDealt+'　承受伤害 '+r.damageTaken:fatal(r.blow))+'</p>'+
+      (won?chips(loot,'战利品')+
         (jump?'<p>升至 Lv. '+s.lv+'　攻击 '+s.atk+' · 防御 '+s.def+'</p>':'')+
         feats(r,translate)+ // 下一行只给停在旧版胜利画面的存档用
         (r.masteryReward?'<p>武器熟练度　'+html(r.masteryReward.xp||r.masteryReward.amount||r.masteryReward.gained||'已提升')+'</p>':''):
-        '<p>返回最近一次休息的存档。此后取得的物品和经验会一并回退。</p>')+
-      button('continue',won?'继续探索':'读取存档','primary')
+        setbackLines(chips))+
+      button('continue',won?'继续探索':translate('Return to checkpoint','归返'),'primary')
     hud.classList.add('resolved')
     $('resolution').hidden=false
     $('resolution').querySelector('button').focus({preventScroll:true})
@@ -1265,11 +1323,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return
     }
     if(upward||e.pointerType!=='touch'||selection===i){
-      selection=-1;use(i,releaseRect)
+      selection=-1;use(i,releaseRect,e.pointerType==='touch')
     }else{
       selection=i
       for(const c of hand.children)c.classList.toggle('peek',c===card)
-      explain(i)
+      explain(i,true)
     }
   }
   hand.onpointercancel=hand.onlostpointercapture=e=>{if(drag?.pointer===e.pointerId)cancelDrag()}
@@ -1296,6 +1354,15 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       return !!name
     }
     if(teaching())return true
+    if(!explanation.hidden&&(hand.contains(e.target)||explanation.contains(e.target)||k==='Escape'&&explanation.classList.contains('touchRead'))){
+      if(k==='Escape'){dismissExplanation();return true}
+      if(explanation.classList.contains('scrollable')){
+        const step={ArrowUp:-32,ArrowDown:32,PageUp:-explanation.clientHeight,PageDown:explanation.clientHeight,
+          Home:-explanation.scrollHeight,End:explanation.scrollHeight}[k]
+        if(step!==undefined){explanation.scrollTop+=step;return true}
+      }
+      if(explanation.contains(e.target)&&['Enter','Space','Tab'].includes(k))return false
+    }
     if(guided()&&e.target.closest?.('#battleLesson')&&['Enter','Space','Tab'].includes(k))return false
     // Let the roster's button activate and tab like a native control.
     if(e.target.tagName==='SELECT'||(k==='Enter'||k==='Space'||k==='Tab')&&e.target.closest?.(rosterTrigger))return false

@@ -3,7 +3,7 @@ import {relicArt} from './relic-art.js'
 import {crossed,fujinoPost,wallTarget,knowsJuzo} from './outer-wall-plan.js'
 import {fieldPostMeeting,gatePursuit,gateShouts,gateRecognition,returnToPost} from './field-post-story.js'
 import {showFriendship} from './friendship-dialog.js'
-import {storyPortrait,companionPortrait} from './story-portraits.js'
+import {standingPortrait} from './story-portraits.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
@@ -124,22 +124,30 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
   const choices=q('.talkChoices'),chat=q('.chat'),tutorial=q('.tutorial')
   let story,guide,first,screen,index,post,card
   // The warning, combat briefing and farewell all speak through the same
-  // illustrated dialogue surface. No portrait is requested until it is shown.
-  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice='',face='',upcoming=''}){
+  // illustrated dialogue surface. Load only the stage art and one-page lookahead.
+  function portrait({title,line,pose='guide',count='',nextLabel,advance,previous,voice='fujino',chapter=false,shot='coach',notice='',face='',withFujino=false,upcoming=''}){
     release()
     card={advance,previous}
     screen='portrait'
     dialog.dataset.shot=shot;dialog.dataset.speaker=voice
     if(shot==='post'){
-      // Keep the live Field Post behind the speaker.
-      picture('.postSpeaker',face,voice)
+      // Fixed sides in the live Field Post: the host on the left, the
+      // party on the right. Do not introduce Fujino before her entrance.
+      dialog.toggleAttribute('data-post-with-fujino',withFujino)
+      picture('.postSpeaker',standingPortrait('juzo'),'juzo')
+      // Decode the next party pose in its hidden slot before that person
+      // speaks. The current cast and speaker still control visibility.
+      const ally=standingPortrait('fujino'),hero=standingPortrait('yinling')
+      if(withFujino||upcoming===ally)picture('.fujino',ally)
+      if(voice==='yinling'||upcoming===hero)picture('.yinling',hero)
+      if(!withFujino&&upcoming===ally)q('.fujino').decode?.().catch(()=>{})
+      if(voice!=='yinling'&&upcoming===hero)q('.yinling').decode?.().catch(()=>{})
     }else{
       picture('.chapel',shot==='gate'?'gate':'chapel');picture('.fujino',pose)
       if(chapter)picture('.yinling','yinling')
       if(shot==='gate'&&voice==='akari')picture('.gateGuest',face)
+      if(upcoming&&globalThis.Image)new Image().src=art+upcoming+'.webp'
     }
-    // Fetch one page ahead so the next face is ready with its line.
-    if(upcoming&&globalThis.Image)new Image().src=art+upcoming+'.webp'
     q('.sceneName small').textContent=shot==='post'?txt('BARRACKS','军营'):shot==='gate'?txt('OUTSIDE THE WALL','城外'):chapter?txt('AFTER THE BATTLE','战后'):txt('FIRST ENCOUNTER','初阵')
     q('#sceneTitle').textContent=title
     choices.hidden=q('.lesson').hidden=skip.hidden=true
@@ -194,7 +202,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       const handoff=trip.state.roomExploration.heardGatePursuit?returnToPost:existing
       pages=meeting?[...fieldPostMeeting,...handoff]:handoff
     }else if(meeting)pages=fieldPostMeeting
-    else if(repeat)pages=[existing[trip.map.curtain.winch.open?0:1]]
+    else if(repeat)pages=[fieldPostMeeting.at(-1)]
     const played=new Set()
     const joinsAt=meeting?fieldPostMeeting.findIndex(([voice])=>voice==='fujino'):-1
     function page(i){
@@ -207,9 +215,9 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       dialog.toggleAttribute('data-post-party',joinsAt>=0&&i>=joinsAt&&i<fieldPostMeeting.length)
       dialog.toggleAttribute('data-post-scan',cue==='appraise')
       dialog.toggleAttribute('data-wide',scene!=='listen'||i>0)
-      const after=pages[i+1]
-      portrait({voice,chapter:true,shot:gate?'gate':'post',pose:gate?companionPortrait(pages,i):undefined,
-        face:storyPortrait(voice,zh),upcoming:after&&after[0]!=='unknown'?storyPortrait(after[0],after[1]):'',title:gate?txt('Outer Gate','外城门'):txt('Field Post','旧军邮站'),
+      const withFujino=voice==='fujino'||!!flags.fujino_companion&&(!meeting||i>=joinsAt),after=pages[i+1]
+      portrait({voice,chapter:true,shot:gate?'gate':'post',pose:standingPortrait('fujino'),
+        face:standingPortrait(voice),withFujino,upcoming:after&&standingPortrait(after[0]),title:gate?txt('Outer Gate','外城门'):txt('Field Post','旧军邮站'),
         line:txt(en,zh),count:number(i+1)+'  /  '+number(pages.length),previous:i?()=>page(i-1):null,
         nextLabel:last&&scene!=='breach'?txt('Set out','出发'):null,
         advance:()=>{
@@ -221,7 +229,6 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     }
     page(0)
   }
-  const altarLines=altarPages.map(p=>[p.voice,p.line[0]])
   function altar(notice=''){
     const c=trip.state.altarPromise
     if(!c||trip.receipt||trip.state.battle||trip.state.gameOver||!trip.active)return
@@ -235,7 +242,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       altar()
     }
     portrait({title:txt(altarTitle[1],altarTitle[0]),line:txt(en,zh),voice,chapter:true,notice,
-      pose:voice==='join'?'welcome':companionPortrait(altarLines,n),shot:shrine?'votive':voice==='join'?'join':'pair',
+      pose:voice==='join'?'welcome':standingPortrait('fujino'),shot:shrine?'votive':voice==='join'?'join':'pair',
       count:number(n+1)+'  /  '+number(altarPages.length),previous:n&&i!==prayerPage+1?()=>move(-1):null,advance:()=>move(1),
       nextLabel:i===prayerPage?txt('Go to the statue','前往圣像'):voice==='join'?txt('Set out','一同出发'):null})
     if(shrine&&!alreadyFramed)lookAtAltar(true)
@@ -247,7 +254,7 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
     const n=altarPages.findIndex(p=>p.step>statueCue&&p.voice==='fujino')
     const [zh,en]=altarPages[n].line
     portrait({title:txt('Pray at the statue','向圣像祈祷'),line:txt(en,zh),chapter:true,
-      pose:companionPortrait(altarLines,n),nextLabel:txt('Back to the statue','返回圣像'),
+      pose:standingPortrait('fujino'),nextLabel:txt('Back to the statue','返回圣像'),
       advance:()=>{closePortrait();turnBack()}})
   }
   function closePortrait(){

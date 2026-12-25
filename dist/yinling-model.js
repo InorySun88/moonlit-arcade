@@ -19,6 +19,19 @@ const armName=/^(left|right) (arm|elbow|elbow arc|hand)$/
 // while she moves, so walk and run do not animate them.
 export const hairName=/^(nape|hair|ends|lock\.\d|(left|right) (curls|lock\.\d|wisp|ribbon|fringe|sidelock))$/
 
+// The exported run throws both sash tails out level with her hips, through the ends of that
+// hair. Turn each tail once, on loading, where it leaves the belt: down and outwards, so that it
+// streams below her hair and clear of her legs. The links after it keep their own flutter.
+const sashDrop={Walk:.25,Run:1}
+function lowerSash(clip,track){
+  const side=/^(left|right)_tail\.quaternion$/.exec(track.name)?.[1],k=sashDrop[clip]
+  if(!side||!k)return track
+  const s=side==='left'?k:-k,out=track.clone(),q=new T.Quaternion()
+  const drop=new T.Quaternion().setFromEuler(new T.Euler(-.8*k,-.4*s,.25*s,'YXZ'))
+  for(let i=0;i<out.values.length;i+=4)q.fromArray(out.values,i).premultiply(drop).toArray(out.values,i)
+  return out
+}
+
 // The export batches skin and clothing by material, not by arm. An index-only
 // first-person pass retains both moving arms without putting the face in front
 // of the camera. Skin, morphs and GPU vertex buffers remain shared.
@@ -72,7 +85,7 @@ function modelView(asset,driver){
   }
   const hair=new Set([...bones].filter(([name])=>hairName.test(name)).map(([,bone])=>bone.name))
   const part=(clip,name,wanted)=>new T.AnimationClip(name,clip.duration,
-    clip.tracks.filter(k=>hair.has(T.PropertyBinding.parseTrackName(k.name).nodeName)===wanted))
+    clip.tracks.filter(k=>hair.has(T.PropertyBinding.parseTrackName(k.name).nodeName)===wanted).map(k=>lowerSash(clip.name,k)))
   const clips=new Map()
   for(const clip of asset.animations){
     const moving=/^(Idle|Walk|Run)$/.test(clip.name)

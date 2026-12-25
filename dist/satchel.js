@@ -118,7 +118,7 @@ export const styleOptionsFor=only=>Object.entries(families).filter(([k])=>!only|
 export const styleOptions=styleOptionsFor()
 const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的三个流派、换往其他武器的牌和至多一张对应的首领魂卡。卡库中的 × 数字表示已编入的张数。</p>'+
   '<p>点 ＋ 加入，点 − 移出。电脑上还可双击或在两栏间拖动，单击卡面固定详情。搜索支持用空格组合多个关键词。</p>'+
-  '<p>各武器的草稿独立保留到本次游戏结束。试抽和演武场的「我的牌组」都使用草稿。保存牌组后，修改才会写入存档。</p>'+
+  '<p>各武器的草稿独立保留到本次游戏结束。试抽和演武场的「我的牌组」都使用草稿。保存牌组后，修改才会写入存档并用于战斗，关闭时若还没保存会先询问。</p>'+
   '<h3>连击与浮空</h3><p>回合内等待不会中断连击或重置伤害补正。敌人被挑空后持续浮空至回合结束。浮空期间防御减半，落地立即恢复。砸落提前结束浮空并保留连击；天坠的击落额外造成最大生命5%（首领1%）的伤害，其余砸落按各自招式规则。</p>'+
   '<h3>太刀 · 气刃</h3><p>'+G.combos.spirit.commonRule+' 换武时清空气刃及刃阶，已取得的热量上限保留到回合结束。</p>'+
   '<p>胧月：'+G.combos.spirit.schoolRule.oboro+' 多段不多算；实际打出的迅雷等追击牌按游戏出牌记录计数。</p>'+
@@ -148,7 +148,7 @@ export function createSatchel(trip,refresh,train){
   const seen=new Set()
   let allRows
   const forgetRows=()=>{allRows=null}
-  const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{menu.close();train(family,draft)},rules)
+  const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{testing=true;menu.close();train(family,draft)},rules)
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'
   // What wearing g would change, as [stat, difference]. The list and the detail panel share it.
   function change(g){
@@ -351,14 +351,40 @@ export function createSatchel(trip,refresh,train){
     if(rows?.length)sc.append(...rows)
     if(sc)sc.scrollTop=y
   }
-  menu.onclick=e=>command(e.target.closest('button'))
+  // Every way out asks about an unsaved deck first. Practice uses the draft itself.
+  let testing=false
+  const unsaved=()=>!s.battle&&editDeck.unsettled()
+  function quit(){
+    if(!unsaved())return menu.close()
+    if(tab!=='deck'||!menu.open){tab='deck';render()}
+    if(!menu.open)menu.showModal()
+    editDeck.settle(()=>menu.close())
+  }
+  // Escape and the phone's back gesture. Browsers let a repeated one through without
+  // a cancel event, so the key is caught first and the close event is the last resort.
+  menu.oncancel=e=>{
+    if(!unsaved())return
+    e.preventDefault();quit()
+  }
+  menu.onkeydown=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.isComposing)menu.oncancel(e)}
+  menu.addEventListener('close',()=>{
+    if(testing)testing=false
+    else if(!menu.open&&unsaved())quit()
+  })
+  globalThis.addEventListener?.('beforeunload',e=>{if(!s.battle&&editDeck.unsettled())e.preventDefault()})
+  menu.onclick=e=>{
+    const r=e.target===menu&&unsaved()&&menu.getBoundingClientRect()
+    if(!r)return command(e.target.closest('button'))
+    if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return
+    e.stopImmediatePropagation();quit() // before the game closes the menu
+  }
   function command(button){
     const code=button?.dataset.do
     if(!code)return
     const [type,id,card]=code.split(' ')
     let edit=null,msg=''
     confirm=''
-    if(type==='close')return menu.close()
+    if(type==='close')return quit()
     if(type==='portrait')return portrait(id,card)
     if(type==='tab')tab=id
     if(type==='page')page=id
@@ -424,6 +450,7 @@ export function createSatchel(trip,refresh,train){
   // A native close event can arrive after B has already reopened the dialog.
   menu.addEventListener('close',()=>{if(!menu.open)finishVisit()})
   return function open(name='gear'){
+    if(name==='unsaved')return void(unsaved()&&quit())
     if(menu.open)return
     finishVisit()
     tab=name;page=name;filter='';confirm=''

@@ -130,7 +130,8 @@ f.paint(side,10.3);assert(!f.seen(target),'peeking through the wall beside an op
 {
   const {scene,group,paint,cell}=fixture(),view=new T.PerspectiveCamera(),mirror=new T.PerspectiveCamera()
   const compiled=[],uploads=[],read=[],programs=new Map();let ready=false
-  const renderer={compile(o,c,s){assert(c===view&&s===scene);compiled.push(o);programs.set(o.material,{isReady:()=>ready,getUniforms(){assert(ready);read.push(this)}})},
+  const renderer={getContext:()=>({isContextLost:()=>false}),
+    compile(o,c,s){assert(c===view&&s===scene);compiled.push(o);programs.set(o.material,{program:{},isReady:()=>ready,getUniforms(){assert(ready);read.push(this)}})},
     properties:{get:m=>({currentProgram:programs.get(m)})},initTexture(t){uploads.push(t)}}
   const idle=T.Object3D.prototype.onAfterRender,frames=n=>{
     for(let i=0;i<n;i++){
@@ -146,8 +147,44 @@ f.paint(side,10.3);assert(!f.seen(target),'peeking through the wall beside an op
   assert.deepEqual(compiled.slice(0,3),group.children)
   assert(compiled.length===6&&compiled.slice(3).every(o=>!o.isInstancedMesh&&programs.has(o.material)))
   assert.equal(read.length,0,'must not wait for a program that is still linking')
-  ready=true;frames(40);assert(read.length)
+  ready=true;frames(40);assert.equal(read.length,6,'every live program is read after, not before, readiness')
   assert.equal(scene.onAfterRender,idle,'the preparation must end')
+}
+
+// These handles are generation-owned, like Three's WebGLProgram. A stale call is
+// observable even if optional preparation catches the exception. No real GPU needed here.
+for(const mode of ['restore','lost','retire','never-ready','throws']){
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(),box=new T.Group()
+  for(let i=0;i<3;i++)box.add(new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial()))
+  const ctl=outerChestViews(scene,box),tile=cell(0,1),idle=T.Object3D.prototype.onAfterRender
+  let generation=0,lost=false,stale=0,polls=0,reads=0,warnings=0
+  const handles=[],cache=new Map(),registry=()=>({get:m=>({currentProgram:cache.get(m)})})
+  const gl={isContextLost:()=>lost},renderer={getContext:()=>gl,properties:registry(),initTexture(){},
+    compile(o){
+      const born=generation,check=handle=>{if(born!==generation||!handle.program){stale++;throw Error('stale program')}}
+      const h={program:{},isReady(){check(this);polls++;return mode!=='never-ready'},getUniforms(){
+        check(this);reads++;if(mode==='throws')throw Error('test-only optional shader failure')
+      }}
+      handles.push(h);cache.set(o.material,h)
+    }}
+  ctl.update(map,tile,pos(tile),trip)
+  const draw=n=>{for(let i=0;i<n;i++)scene.onAfterRender(renderer,scene,cam)}
+  draw(16);assert.equal(handles.length,3,'interrupt mid-preparation after all three far compiles')
+  if(mode==='restore'){generation++;renderer.properties=registry()} // no draw between loss and restoration
+  if(mode==='lost')lost=true
+  if(mode==='retire')handles[0].program=undefined
+  // Capture the deliberately injected failure only. No global warning suppression in other cases.
+  const warn=console.warn
+  try{
+    if(mode==='throws')console.warn=(message,error)=>{assert.match(message,/chest/);assert.match(error.message,/test-only/);warnings++}
+    draw(800)
+  }finally{console.warn=warn}
+  assert.equal(stale,0,mode+': queried an obsolete handle');assert.equal(scene.onAfterRender,idle,mode+': job did not end')
+  if(mode==='restore'||mode==='lost'){assert.equal(reads,0);assert.equal(polls,0)}
+  if(mode==='retire')assert.equal(reads,5)
+  if(mode==='never-ready'){assert.equal(reads,0);assert(polls>0&&polls<=120)}
+  if(mode==='throws'){assert.equal(warnings,1);assert.equal(reads,1)}
+  assert(!scene.getObjectByName('Outer wall closed caches').visible)
 }
 
 if(process.argv.includes('--bench')){

@@ -43,19 +43,37 @@ export function outerChestViews(scene,box){
       yield
     }
     for(const map of maps){renderer.initTexture(map);yield}
+    // A renderer can retire an individual variant (for example after a quality change).
+    // Skip destroyed handles; never keep polling a link that cannot make progress.
+    let pollsLeft=120
     for(const p of programs){
-      while(!p.isReady())yield
-      p.getUniforms();yield
+      while(p?.program&&!p.isReady()){
+        if(--pollsLeft===0)return
+        yield
+      }
+      if(p?.program){p.getUniforms();yield}
     }
   }
   let warmed=false
   function warm(){
     warmed=true
-    let steps,frame=0
+    let steps,registry,frame=0
+    // Three replaces its material/program registry on restore, even when getContext()
+    // returns the same JS object. Discard the old job: normal visible draws will rebuild
+    // what they need. No canvas listener retains an abandoned field or renderer.
+    function stop(){steps=registry=undefined;delete scene.onAfterRender}
     scene.onAfterRender=(renderer,_scene,camera)=>{
-      if(camera.layers.mask!==1||++frame%4)return
-      steps??=ahead(renderer,camera)
-      if(steps.next().done)delete scene.onAfterRender
+      if(camera.layers.mask!==1)return
+      if(steps&&registry!==renderer.properties){stop();return}
+      if(++frame%4)return
+      try{
+        if(renderer.getContext().isContextLost()){stop();return}
+        if(!steps){registry=renderer.properties;steps=ahead(renderer,camera)}
+        if(steps.next().done)stop()
+      }catch(error){
+        // Only optional preparation is guarded, never the regular scene draw.
+        stop();console.warn('Skipped outer chest shader preparation:',error)
+      }
     }
   }
   const transform=new T.Object3D()

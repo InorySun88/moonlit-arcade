@@ -1,18 +1,20 @@
 # 椿　/　返棘
 
-[全身工程](Tsubaki.blend) · [头肩](Head.blend) · [近景](Tsubaki.glb) · [战斗](Tsubaki-Field.glb) · [离线对照](viewer.html) · [26 秒短片](review/motion.mp4) · [原版](../README.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![椿的四面](review/turn.png)
+[全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/Tsubaki.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/Head.blend) · [近景](Tsubaki.glb) · [战斗](Tsubaki-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/viewer.html) · [26 秒短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/motion.mp4) · [原版](../README.md)
 
-按[批准正面](../tsubaki-front.png)、[设定](../tsubaki-sheet.jpg)与 [22 张研究图](../studies/)核对。28 岁、171 厘米，连跟与发顶约 179 厘米。沿用[原网格](../model/Tsubaki.glb)、UV、九张内嵌贴图、酒红交襟与 v6 鞭具。重塑眉眼、唇颏、颅顶到耳颈的衔接。头深 18.70 → 19.17 厘米，颏上 3.4 厘米处下颊宽 9.82 → 10.25 厘米。左鬓白山茶、左低髻，右耳坠与右胯开口鞭扣。通身工程保留裙片、衬里、金边和 84 个裙摆控制点。左右按椿本人。
+[椿的四面（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/turn.png)
 
-[面部与去发灰模](review/study.png) · [头肩与握柄](review/details.png) · [右手](review/hold.png) · [左掌](review/guide.png) · [归掌](review/gesture.png) · [命中拍](review/beats.png)
+按[批准正面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-front.png)、[设定](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/tsubaki-sheet.jpg)与 [22 张研究图](https://github.com/InorySun88/moonlit-arcade/tree/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/studies)核对。28 岁、171 厘米，连跟与发顶约 179 厘米。沿用[原网格](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/model/Tsubaki.glb)、UV、九张内嵌贴图、酒红交襟与 v6 鞭具。重塑眉眼、唇颏、颅顶到耳颈的衔接。头深 18.70 → 19.17 厘米，颏上 3.4 厘米处下颊宽 9.82 → 10.25 厘米。左鬓白山茶、左低髻，右耳坠与右胯开口鞭扣。通身工程保留裙片、衬里、金边和 84 个裙摆控制点。左右按椿本人。
+
+[面部与去发灰模](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/study.png) · [头肩与握柄](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/details.png) · [右手](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/hold.png) · [左掌](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/guide.png) · [归掌](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/gesture.png) · [命中拍](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/beats.png)
 
 双击离线页即可拖转、慢放、逐帧、跳到命中拍或看白梢路径。原版栏的待机和「一圈归掌」读原动画，其余为原网格挂新版姿势。银绫栏走跑读源 GLB，出招执行主线，招牌动作时显示她的待机。六张无鞭击的卡保留灰项。
 
 ### 动作与差异
 
-基线 `fefc525f`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](../../yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
+基线 `fefc525f`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
 
 - 保留椿的静置骨长、5 秒待机、7.2 秒归掌与眼部表情。回读原动作的关节偏差 ≤ 0.0005 毫米，表情差为零。走跑逐帧用银绫 60 fps 曲线，位移按腿长乘 0.99053。骨盆水平、躯干、头颈与踝姿保留，骨盆高按鞋底补偿。带跟靴落脚调整大腿与膝，肩肘避开衣摆，右腕压直柄、左腕托双圈，髻与坠饰跟随。
 - 由演武实牌结算后执行 `cues → track → steps → combat`，核对[武装](../../../../dist/armory.js)与[鞭身](../../../../dist/magic.js)。荆棘、回环、惊雷各 9 张牌，各有 7 段鞭招，共 8、14、8 拍。花墙、刺蔓、贝壳、落锚、静电、断弦没有武器轨道。未走 guest、旧排练或 sharedCombat。
@@ -20,14 +22,14 @@
 
 |60 fps|帧长|骨盆竖向修正上限|大腿 / 小腿方向差|肩 / 肘方向差|支撑踝估算水平位移均值上限 / 峰值|
 |---|---:|---:|---:|---:|---:|
-|[走](review/walk.png)|56|23.48 mm|12.54° / 14.40°|9.66° / 9.49°|6.10 / 23.91 mm|
-|[跑](review/run.png)|40|22.39 mm|0° / 0°|13.49° / 12.05°|8.65 / 23.01 mm|
+|[走](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/walk.png)|56|23.48 mm|12.54° / 14.40°|9.66° / 9.49°|6.10 / 23.91 mm|
+|[跑](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/run.png)|40|22.39 mm|0° / 0°|13.49° / 12.05°|8.65 / 23.01 mm|
 
 源支撑踝峰值为 24.18 / 22.85 毫米，仍有滑移。支撑底高误差 ≤ 0.0001 毫米，跑步双脚离地超过 1 厘米共 12 个采样（含闭环）。两档 268,523 / 121,556 三角面，269 骨、89 件、25 段动画，动作键一致。两次重导哈希相同，glTF 零错误、零警告，Blender 回读 80 个姿势探针最大偏差 0.013 毫米。
 
 2,104 个时刻与 15,869 个追加采样中，鞭身自距余量 ≥ 1.86 毫米、地面 ≥ 14.95 毫米、花苞至袖口 ≥ 0.92 毫米。五指相对 13 毫米柄半径最大差 0.522 毫米，左掌接触压入约 0.38 毫米。弹性长度误差峰值 48.58 毫米（1.28%）。以蒙皮表面、线段、近似体和离散时间检查，未覆盖任意靶距以及全部布料连续碰撞。原演武桌面、触控各跑 1,430 攻击帧、27 次接触，两档存档未变。
 
-[足底](review/contact.png) · [逐帧](review/frames.csv) · [命中拍](review/hits.csv) · [插值](review/interpolation.csv) · [来源与极值](review/validation.json) · [回读](review/roundtrip.json) · [实测日志](review/checks.txt) · [导出预算](budget.json)
+[足底](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/contact.png) · [逐帧](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/frames.csv) · [命中拍](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/hits.csv) · [插值](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/interpolation.csv) · [来源与极值](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/validation.json) · [回读](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/roundtrip.json) · [实测日志](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/review/checks.txt) · [导出预算](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/tsubaki/blender/budget.json)
 
 ### 重导与复核
 

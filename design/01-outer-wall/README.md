@@ -1,12 +1,14 @@
 # 01　外墙 · 沉钟巡礼道
 
-[逐室地图](routes.svg)　·　[城墙接线、机关与存档](construction.md)　·　[实机验收](acceptance.md)　·　[闯关档与掉落](../chapter-one-campaign.md)　·　[全城方位](../castle-atlas.html)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[逐室地图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/routes.svg)　·　[城墙接线、机关与存档](construction.md)　·　[实机验收](acceptance.md)　·　[闯关档与掉落](../chapter-one-campaign.md)　·　[全城方位](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.html)
 
 本版需在全卡档和闯关档分别开始新游戏。旧档和备份保留原样。[查看标题提示、战败回档与重藏冷加载实测](acceptance.md#双模式存档与战败回档)
 
 ## 从军营西翼绕回正门
 
-[![军营、双工坊、门楼和两岸的走法](main-road.svg)](main-road.svg)
+[军营、双工坊、门楼和两岸的走法（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/main-road.svg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/main-road.svg)
 
 第一次到旧军邮站时，重藏在听墙后的打铁声。北墙有裂纹，整面仍然封死。绞盘能开军营的铁栅，外城门仍由城内上闩。走到城门前和藤乃说完话，再回邮站找重藏。弩箭击中墙面时，工坊的路才会打开。
 
@@ -27,17 +29,17 @@
 
 | 旧军邮站的重藏 | 擂鼓阶绞盘 |
 |---|---|
-| ![重藏在北墙旁自言自语](review/barracks-listen.jpg) | ![绞盘在铁栅右边](review/barracks-winch.jpg) |
+| [重藏在北墙旁自言自语（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/barracks-listen.jpg) | [绞盘在铁栅右边（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/barracks-winch.jpg) |
 | **从外城门折返，重藏拔弩** | **弩箭击穿北墙** |
-| ![重藏瞄准裂纹，藤乃退到一旁](review/barracks-aim.jpg) | ![墙砖倒向工坊一侧](review/barracks-hit.jpg) |
+| [重藏瞄准裂纹，藤乃退到一旁（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/barracks-aim.jpg) | [墙砖倒向工坊一侧（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/barracks-hit.jpg) |
 
 | 城外短街，林地在探索边界之外 | 初访紧闭的外城门 |
 |---|---|
-| [![城外](review/ward-valley.jpg)](review/ward-valley.jpg) | [![外城门](review/ward-outer-gate.jpg)](review/ward-outer-gate.jpg) |
+| [城外（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-valley.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-valley.jpg) | [外城门（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-outer-gate.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-outer-gate.jpg) |
 | **军营北侧的墙洞** | **横过门楼，在东端跳落** |
-| [![城墙破洞](review/ward-west-turn.jpg)](review/ward-west-turn.jpg) | [![单向跳落](review/ward-battlements.jpg)](review/ward-battlements.jpg) |
+| [城墙破洞（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-west-turn.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-west-turn.jpg) | [单向跳落（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-battlements.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-battlements.jpg) |
 | **占星工坊一楼，守关首领与酒窖楼梯** | **树桥北望，前方是月弧中庭** |
-| [![酒窖入口](review/ward-star-cellar.jpg)](review/ward-star-cellar.jpg) | [![倒树近道](review/ward-court-east.jpg)](review/ward-court-east.jpg) |
+| [酒窖入口（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-star-cellar.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-star-cellar.jpg) | [倒树近道（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-court-east.jpg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-court-east.jpg) |
 
 ## 为什么先开门仍要上墙
 
@@ -64,12 +66,12 @@
 
 | 西墙 · 王冠与红旗 | 东墙 · 钟盘与蓝焰 |
 |---|---|
-| ![雾隐烽台望向收起的主塔悬梯](review/ward-west-ladder.jpg) | ![报时人歇所内的钟、镜门和东墙悬梯](review/ward-east-ladder.jpg) |
+| [雾隐烽台望向收起的主塔悬梯（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-west-ladder.jpg) | [报时人歇所内的钟、镜门和东墙悬梯（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-east-ladder.jpg) |
 | 铸剑亭镜门 → 05 守风楼。可到风向仪塔顶找金羽藏所。 | 报时人歇所镜门 → 06 余摆楼。可到星轴祭室找停摆者的遗藏。 |
 
 | 在外城门楼 491 眺望时计塔 | 在东墙 494 眺望西北主塔 |
 |---|---|
-| ![钟面与桥，左侧是礼拜堂的玫瑰窗](review/ward-clock-view.jpg) | ![云中的王冠与红窗，右侧是礼拜堂](review/ward-keep-view.jpg) |
+| [钟面与桥，左侧是礼拜堂的玫瑰窗（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-clock-view.jpg) | [云中的王冠与红窗，右侧是礼拜堂（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-keep-view.jpg) |
 
 **上墙看路。** 在 488 和 493 先看礼拜堂，沿墙走到 491 或 494 再看对面的高塔。按 G 或点「眺望」从垛口看，重复操作收回视线。走动时塔、窗、廊桥和近墙各有视差。镜中所见则来自后区的实景贴图。
 
@@ -79,9 +81,9 @@
 
 ## 酒窖里的三次判断
 
-![陈酿架转运道，单侧桶架与格栅上的暖光在石地上反射](review/ward-barrels.jpg)
+[陈酿架转运道，单侧桶架与格栅上的暖光在石地上反射（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/review/ward-barrels.jpg)
 
-对照 03 的[下行楼梯](../03-scarlet-cellar/review/downstairs.webp)、[陈酿桶架](../03-scarlet-cellar/review/barrel.webp)和[沉闸背面](../03-scarlet-cellar/five-views/arrival/0.webp)，南窖从卸货、压榨、陈酿一直走到分酒。下阶逐步压暗环境光，连拱和岩顶遮住天空。红色灯盏和冷色水滴区分去向。
+对照 03 的[下行楼梯](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/downstairs.webp)、[陈酿桶架](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/review/barrel.webp)和[沉闸背面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/03-scarlet-cellar/five-views/arrival/0.webp)，南窖从卸货、压榨、陈酿一直走到分酒。下阶逐步压暗环境光，连拱和岩顶遮住天空。红色灯盏和冷色水滴区分去向。
 
 1. **B4 封蜡廊。** 一侧能看见窖主私藏。到双盏厅可爬空桶坡，从运桶侧门回到占星工坊正门，也可沿水迹继续深入。
 2. **B8 守窖人炉边。** 长桶架、洗桶槽和分酒台之后，炉火与白翼圣像让玩家在两个深层出口之前停下。
@@ -89,7 +91,7 @@
 
 ## 516 间在哪里
 
-[![全区 16 张分图，按游戏房间轮廓绘制](routes.svg)](routes.svg)
+[全区 16 张分图，按游戏房间轮廓绘制（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/routes.svg) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/routes.svg)
 
 | 分区 | 房间 | 地格 | 入口与休息间 | 宝箱格 |
 |---|---:|---:|---:|---:|
@@ -107,4 +109,4 @@
 
 首访主线走过 59 间。四层工坊按层分别绘图，天台和外城墙画在同一栏，地裂中三格只有老树倒下才可走。全区共有 623 处普通门洞、43 段楼梯、21 道近路机关、军营绞盘、可轰开的裂墙与两架从高处放下的悬梯。悬梯上站计入总数。
 
-游戏内全区图可选分区查看局部。[逐室地图](routes.svg)的每块对应一个房号，浏览器里悬停可查看名称、房号、邻门与门闩。从仓库根目录经 HTTP 打开时，点击房间可进入无存档参观。旧版[五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/rooms.html)和概念稿保留为美术档案。
+游戏内全区图可选分区查看局部。[逐室地图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/01-outer-wall/routes.svg)的每块对应一个房号，浏览器里悬停可查看名称、房号、邻门与门闩。从仓库根目录经 HTTP 打开时，点击房间可进入无存档参观。旧版[五视图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/01-outer-wall/rooms.html)和概念稿保留为美术档案。

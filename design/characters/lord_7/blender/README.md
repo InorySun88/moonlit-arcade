@@ -1,16 +1,18 @@
 # 逆时钟匠·烬日 · 日晷长杖
 
-[全身工程](Jinri.blend) · [头肩](Head.blend) · [近景](Jinri.glb) · [战斗](Jinri-Field.glb) · [离线对照](viewer.html) · [短片](review/motion.mp4) · [逐帧记录](review/README.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![逆时钟匠·烬日](review/plate.png)
+[全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_7/blender/Jinri.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_7/blender/Head.blend) · [近景](Jinri.glb) · [战斗](Jinri-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_7/blender/viewer.html) · [短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_7/blender/review/motion.mp4) · [逐帧记录](review/README.md)
+
+[逆时钟匠·烬日（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_7/blender/review/plate.png)
 
 ### 造型与来源
 
-时计塔领主。全身设定图与主线 designs 一致。正面稿和战斗卡画面左方均为日轮，烬日本人右手靠近杖头、左手靠近杖尾。旧模型左手靠近杖头，本尊动作沿角色自身左右方向镜像，保留场上朝向、位置和时序。步行和跑步用左手单持，时砂化身在银绫弓术段左手持弓、右手引弦。日晷长杖、时砂弓与逆转时轮是工程内称呼。 [设定图](../lord_7.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
+时计塔领主。全身设定图与主线 designs 一致。正面稿和战斗卡画面左方均为日轮，烬日本人右手靠近杖头、左手靠近杖尾。旧模型左手靠近杖头，本尊动作沿角色自身左右方向镜像，保留场上朝向、位置和时序。步行和跑步用左手单持，时砂化身在银绫弓术段左手持弓、右手引弦。日晷长杖、时砂弓与逆转时轮是工程内称呼。 [设定图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_7/lord_7.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
 
 沿用主线琥珀瞳、赤发、钟冠、双层裙裾、长手套、高靴和双翼。调整眉眼、颊颏、后脑、颈肩与鬓发，补额前钟面、冠针、金叶领、垂坠腰链和靴口腿甲。双翼、四件齿轮、背钟、杖头小钟及长短针保留可编辑部件。长杖全长约 2.006 m，握区半径 14.65 mm，展示握距 661 mm，实战常规为 262 mm。保留上弦、时轮逆转、倒地起身、独立眨眼、Smile 和 Focus。瞳孔方向固定。
 
-基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](../../yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
+基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
 
 ### 动作
 
@@ -25,7 +27,7 @@
 
 ### 交付与边界
 
-两档同一套 85 骨、8 张内嵌图、57 段动作和 5871 个时刻，分别为 316,555 / 133,290 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 4103 个，另加 1768 个接地或握持修正时刻。两档各复核 6814 个插值姿势，鞋底最低 -0.7538 mm。详见[记录](review/README.md)与[预算](budget.json)。
+两档同一套 85 骨、8 张内嵌图、57 段动作和 5871 个时刻，分别为 316,555 / 133,290 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 4103 个，另加 1768 个接地或握持修正时刻。两档各复核 6814 个插值姿势，鞋底最低 -0.7538 mm。详见[记录](review/README.md)与[预算](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_7/blender/budget.json)。
 
 本尊杖头误差对照按设定镜像后的原模型，镜像本身的杖中心移动最大 574.29 mm。跨肩旋杖绕开钟冠、躯干和羽片，第二阶段起手杖尖最大移位 689.61 mm。校时辅助牌换势平滑时最大移位 801.50 mm。左腕走跑相对银绫空手最大转动 110.70°，弓术持武手腕方向最大差 109.92°。金翼和时轮保留悬浮式连接，收翼由骨骼驱动，近看羽片会重叠。眉睫、眼瞳与花纹主要来自贴图，去发灰模仅保留面部体积。
 

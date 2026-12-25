@@ -1,6 +1,8 @@
 # 11　施工放线
 
-[平面数据](../../dist/clock-plan.js) · [模型入口](../../dist/clock.js) · [九层放线](routes.svg) · [结构](structure.svg)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[平面数据](../../dist/clock-plan.js) · [模型入口](../../dist/clock.js) · [九层放线](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/11-clock/routes.svg) · [结构](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/11-clock/structure.svg)
 
 内部区域 7。局部原点在舞踏馆门前，东为 +X，北为 −Z。格心为 (7.6 × (50+i), 4.48 × L, −7.6 × (124+j))，数据 b = −L。九层平台从 L57 到 L105，每次上升六层，垂直跨度 215.04 米。无平民。
 
@@ -14,7 +16,7 @@
 
 ## 结构与材质
 
-[![ImageGen 场景及构件设定，非运行截图](study.png)](study.png)
+[ImageGen 场景及构件设定，非运行截图（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/11-clock/study.png) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/11-clock/study.png)
 
 - [钟机](../../dist/clock-engine.js)的井心在 (380, −1037.4)，开口 38 × 45.6 米。悬轴高 305 米，摆杆长 37 米，半摆角 0.17 弧度。两侧行轮轴高 270.5 米。摆动范围留在栏内。南钟盘朝南，轴心 (380, 452, −958.14)，外半径 15.76 米，双针转速比 12 比 1。塔冠从 482 米收起，尖顶 556 米。西北主塔沿用大道模型的 744 米红窗与 1,008 米塔尖。
 - [石作](../../dist/clock-masonry.js)用银蓝肋拱、暗红垂旗和反光石面。露台低栏高约 1.16 米。工坊用琥珀灯，水渠换成冷青灯。楼梯的连续坡面和踏步分开，单段水平 45.6 米，抬升 26.88 米，每级 0.16 米。

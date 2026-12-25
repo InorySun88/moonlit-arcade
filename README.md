@@ -10,9 +10,11 @@
 
 [**Play now · 立即游玩**](https://eclipse.inoryworks.com/) · [Castle atlas · 城堡图鉴](design/README.md) · [中文介绍](#中文介绍) · [MIT License](LICENSE)
 
-[![Castle atlas: the thirteen interconnected districts of Eclipse Saga](design/castle-atlas.jpg)](design/README.md)
+[Castle atlas: the thirteen interconnected districts of Eclipse Saga（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.jpg) · [原图/详情](design/README.md)
 
 </div>
+
+> **Runtime-only checkout / 游戏运行资产归档：** [历史设计素材、恢复索引和构建输入说明](design/ASSET-ARCHIVE.md)。
 
 ## The game
 

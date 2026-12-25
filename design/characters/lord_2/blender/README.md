@@ -1,16 +1,18 @@
 # 无声主教·霜冠 · 霜冠权杖
 
-[全身工程](Bishop.blend) · [头肩](Head.blend) · [近景](Bishop.glb) · [战斗](Bishop-Field.glb) · [离线对照](viewer.html) · [短片](review/motion.mp4) · [逐帧记录](review/README.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![无声主教·霜冠](review/plate.png)
+[全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_2/blender/Bishop.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_2/blender/Head.blend) · [近景](Bishop.glb) · [战斗](Bishop-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_2/blender/viewer.html) · [短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_2/blender/review/motion.mp4) · [逐帧记录](review/README.md)
+
+[无声主教·霜冠（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_2/blender/review/plate.png)
 
 ### 造型与来源
 
-礼拜堂领主。本人的右手持权杖，左手行礼、施法。全身设定和战斗卡面均为这一侧。旧模型走通用持道具分支，杖在本人左手。保留它作对照。霜冠权杖、无声誓礼是本工程的展示名。 [设定图](../lord_2.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
+礼拜堂领主。本人的右手持权杖，左手行礼、施法。全身设定和战斗卡面均为这一侧。旧模型走通用持道具分支，杖在本人左手。保留它作对照。霜冠权杖、无声誓礼是本工程的展示名。 [设定图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_2/lord_2.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
 
 保留她自己的眼睫、脸图、尖耳、冠饰、紧身礼服、提花纹、五指和长靴。调整颅顶、后脑、颊线、眼窝与唇颏，补齐颈部与发根，拆出银紫高马尾、银簪、黑手套、分层臂纱与裙链。将裙摆和披风末端独立绑骨。原法杖保留杖芯与握把，加尖拱、镶边和紫晶垂饰，上下测量点相距 1.874 m。独立头肩默认隐藏 02 Hair，可恢复。保留眨眼、Smile、Focus，闭指由 Clasp 控制。
 
-基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](../../yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
+基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
 
 ### 动作
 
@@ -25,7 +27,7 @@
 
 ### 交付与边界
 
-两档同一套 76 骨、7 张内嵌图、57 段动作和 6265 个时刻，分别为 280,971 / 119,936 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 4469 个，另加 1796 个接地或握持修正时刻。两档各复核 6646 个插值姿势，鞋底最低 -0.7538 mm。详见[记录](review/README.md)与[预算](budget.json)。
+两档同一套 76 骨、7 张内嵌图、57 段动作和 6265 个时刻，分别为 280,971 / 119,936 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 4469 个，另加 1796 个接地或握持修正时刻。两档各复核 6646 个插值姿势，鞋底最低 -0.7538 mm。详见[记录](review/README.md)与[预算](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_2/blender/budget.json)。
 
 化身取自 [armory.js](../../../../dist/armory.js) 的 hammer。保留锤头尺寸，改银紫配色，缩短锤头与双手间的柄 163 mm，收小柄尾。前倾时沿柄轴前移双手，收势时让开腰链、袖纱。选用 32 个绕柄握角连续求解双臂。保留根位移、转身和锤轴。权杖原版与镜像后的轴心最大相距 1.04 m。右手权杖相对镜像源的最大非命中差 973 mm 出现在无伤害的切姿，将原版一帧跳变摊至第 9 到 16 帧。发束、肩臂纱、裙层与胸甲有设计性重叠。视线用贴图，未烘焙战斗粒子、飞散和镜头。
 

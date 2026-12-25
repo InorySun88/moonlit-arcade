@@ -136,16 +136,16 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc},reuseNea
     bake(a,x,y,z,w,h,d,rx,ry,rz)
     if(mat===m.enamel){
       const tint=new T.Color(color),arr=new Float32Array(a.attributes.position.count*3)
-      const uv=a.attributes.uv.array
-      // These parts have no image texture. Store the surface finish in U
-      // so a painted rack and its steel blades still take one draw.
+      // JOINERY has no image map. Its only UV input is U: the exact
+      // finish selector. A size-one WebGL attribute supplies 0 for V.
       const finish=color===oak||color===ebony?-1:
         [iron,gold,bronze,silver].includes(color)?1:color===red||color===blue?.4:0
-      for(let i=0,j=0;i<arr.length;i+=3,j+=2){
+      const u=a.attributes.uv.array.subarray(0,a.attributes.position.count)
+      a.setAttribute('uv',new T.BufferAttribute(u.fill(finish),1))
+      for(let i=0;i<arr.length;i+=3){
         arr[i]=tint.r
         arr[i+1]=tint.g
         arr[i+2]=tint.b
-        uv[j]=finish
       }
       a.setAttribute('color',new T.BufferAttribute(arr,3))
     }

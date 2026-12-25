@@ -88,6 +88,8 @@ async function boot(){
   const lateMaps=[...worldMaps.filter(name=>name!=='wing'&&!titleMaps.includes(name)),...sharedPortrait]
   const tex={},scenery=Promise.all([loadTextures(titleMaps),
     demo?null:readYinling().catch(e=>{console.warn('银绫战斗模型读取失败，使用备用模型。',e);return null})])
+  // JSON or construction can fail before this parallel download is awaited.
+  scenery.catch(()=>{}) // The later await still reports a title download failure.
   // Materials keep these textures from the start; their images follow, most of
   // them while the title is up. Every way out of the title waits for them (waitForArt, waitForPainter).
   for(const file of [...titleMaps,...lateMaps]){
@@ -95,14 +97,6 @@ async function boot(){
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4
   }
-  let art=scenery.then(()=>loadTextures(lateMaps)).then(ready=>{
-    for(const [name,{image}] of Object.entries(ready)){
-      tex[name].image=image
-      tex[name].needsUpdate=true
-    }
-    art=null
-  })
-  art.catch(()=>{}) // Both are awaited or reported below.
   // The title and scenery do not use this sheet. Keep one live texture for
   // guards, bosses and battles; a slow image must not block the combat UI.
   let wing
@@ -202,6 +196,15 @@ async function boot(){
   // Only the procedural fallback needs the old model's costume texture sheets.
   // Faces, pearl and bow are shared with other actors; keep those available.
   if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
+  // Don't start another image wave for an attempt whose required data, wall
+  // construction or title art failed. The successful title needn't await it.
+  let art=loadTextures(lateMaps).then(ready=>{
+    for(const [name,{image}] of Object.entries(ready)){
+      tex[name].image=image
+      tex[name].needsUpdate=true
+    }
+    art=null
+  })
   // Tours, direct links and the procedural fallback draw them straight away.
   if(demo||!fieldModel||params.has('map'))await art
   else art.catch(e=>console.warn('标题之后的贴图读取失败。',e))

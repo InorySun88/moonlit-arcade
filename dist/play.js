@@ -76,6 +76,16 @@ export function restoreImageTarget(list,previousTop){
     else if(row.bottom>view.bottom)box.scrollTop+=row.bottom-view.bottom
   }
 }
+// 空格既跳过演出又结束回合。演出刚停时落下的键多半是冲着演出去的，不能替玩家结束回合或关掉战果。
+// 按键跳过后留 600 毫秒，自然演完留 250 毫秒；还在连按就顺延，最多到一秒，不会一直按不动。
+// 用按下的时刻判断：画面卡住时排队的键，处理得再晚也算早按的。
+function strayKeys(){
+  let until=0,last=0
+  return {
+    settle(skipped){const now=performance.now();until=now+(skipped?600:250);last=now+1000},
+    stray({timeStamp:at}){if(at>=until)return false;until=Math.min(last,Math.max(until,at+400));return true}
+  }
+}
 export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach,preferences,sound,effect,translate}){
   let trip=campaign,s=trip.state,demo=false,oldSpeed
   const full=$('full'),field=$('journey'),hud=$('battle'),message=$('combatMessage'),hand=$('hand')
@@ -86,6 +96,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   let launchRect,preparedHand=null,playingBeat=null
   const touch=matchMedia('(any-pointer:coarse)').matches
   if(touch)$('tipLine').textContent='点敌人锁定 · 轻触看牌 · 再点或上滑出牌'
+  const keys=strayKeys()
+  let opening=false,tabbed=null
   let auto=false,speed=1,autoTimer,hoverTimer,noticeTimer,selection=-1,queued=null,drag=null
   const tip=$('tipLine').textContent
   const open=createSatchel(trip,fieldUI,train)
@@ -1097,6 +1109,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     duel.run(resuming&&trip.receipt?move.events.filter(e=>e.type==='card-start'):move.events,{type:'assist'})
   }
   function complete(){
+    opening=false;keys.settle()
     if(playingBeat!==null){trip.finishBeat(playingBeat);playingBeat=null}
     const reuseHand=!!preparedHand&&preparedHand===s.battle
     preparedHand=null
@@ -1183,6 +1196,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         }
       }
     }
+    opening=true
     if(guided())tutor.clear() // expose buttons only after the opening pan unlocks input
     duel.begin({beat,artFrame,hit,boost,complete,cooling,channel,insert:on=>hud.classList.toggle('insert',on)},trip)
   }
@@ -1367,6 +1381,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const target=duel.pick(e.clientX/hud.clientWidth,e.clientY/hud.clientHeight)
     if(target>=0&&(!trip.style||s.battle.enemies.length>1))command('target '+target)
   }
+  // 鼠标点过的按钮也留着焦点，但那时空格仍是结束回合；只认用 Tab 走到的按钮。
+  hud.addEventListener('focusin',e=>{tabbed=e.target.matches('button:not(#turnEnd):focus-visible')?e.target:null})
   function key(e){
     const k=e.code
     if(!duel.active){
@@ -1391,9 +1407,14 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(e.repeat)return true
     if(k==='Escape'){if(drag||queued||demo||selection>=0)command('cancel');else if(trip.style)command('exitPractice');else preferences()}
     else if(k==='Space'||k==='Enter'){
-      if(duel.locked)duel.skip()
-      else if(trip.receipt)depart()
-      else if(k==='Space')command('endTurn')
+      if(duel.locked){duel.skip();keys.settle(true)}
+      else if(trip.receipt){if(!keys.stray(e))depart()}
+      else if(k==='Space'&&e.target===tabbed)return false
+      else if(k==='Space'||e.target.id==='turnEnd'){
+        // 没有牌可出时不拦，连按两下照旧跳过并结束回合。
+        if(!guided()&&!$('turnEnd').classList.contains('needed')&&keys.stray(e))notice(translate('Press again to end the turn.','再按一次才会结束回合。'))
+        else command('endTurn')
+      }
       else if(e.target.tagName==='BUTTON')return false
     }else if(/^Digit[0-9]$/.test(k))use((+k.at(-1)||10)-1)
     else if(k==='Tab'&&s.battle?.enemies.filter(e=>e.hp>0).length>1&&!e.shiftKey){
@@ -1406,7 +1427,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     else if(k==='KeyQ')command('potion')
     else if(k==='KeyV'&&!trip.receipt)command('view')
     else if(k==='KeyO')command('sound')
-    else if(k==='KeyA')command('auto')
+    else if(k==='KeyA'){if(!opening||auto)command('auto')} // 遇敌时手还按着 A 横移，开场不接管
     else if(k==='KeyD')command('draw')
     else if(k==='KeyK'||k==='Tab')return false
     return true

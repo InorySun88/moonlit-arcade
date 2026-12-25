@@ -1,6 +1,8 @@
 # 05　主塔下层实机验收
 
-[三条首访路线](README.md) · [六层平面和房间表](routes.svg) · [轴测与标高](structure.svg) · [井道横剖](approach.svg) · [施工尺寸](construction.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[三条首访路线](README.md) · [六层平面和房间表](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/routes.svg) · [轴测与标高](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/structure.svg) · [井道横剖](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/approach.svg) · [施工尺寸](construction.md)
 
 在本分支游戏地址后加 `?map=05` 可直达全区图。下列照片来自本地游戏的 WebGL 画面，保留本区初次验收的通行条件。现行版从后区柱列门厅开启通往折剑楼的南扉，详见[二区门禁复验](../02-triumphal-avenue/acceptance.md)。地图上的 05 是区号，表中的房号均指主塔下层内部的房间。
 
@@ -8,7 +10,7 @@
 
 | 机位 | 首访 | 在 13 放梯以后 |
 |---|---|---|
-| 1F 柱列门厅 | [从中门仰看悬空的王冠](review/0.jpg) · [横屏](review/w0.jpg) | [梯笼落到厅中](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/docked-0.jpg) |
+| 1F 柱列门厅 | [从中门仰看悬空的王冠](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/review/0.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/review/w0.jpg) | [梯笼落到厅中](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/docked-0.jpg) |
 | 1F 王座厅 | [从前排看见笼底](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/visit.jpg) | [看见笼中的王座](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/docked-3.jpg) |
 | 7F 井西看台 | [平视王冠](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/22.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/w22.jpg) · [对侧悬臂](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/23.jpg) | [冠顶低于栏杆，露出对面拱廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/docked-22.jpg) |
 | B6 井底泄洪口 | [从下方仰视八列导链](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/71.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/w71.jpg) | [十六条铜肋移到泄洪口上方](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/docked-71.jpg) |
@@ -21,7 +23,7 @@
 
 | 路段 | 竖屏与横屏 | 实测 |
 |---|---|---|
-| 西阶和配重 | [风剪台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/15.jpg) · [王旗瞭台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/17.jpg) · [南侧投石口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/26.jpg) · [配重房](review/28.jpg) · [横屏](review/w28.jpg) | 由 1F 登上 7F 再至 13F。卸重后可从受力墙趾穿回绞盘房。 |
+| 西阶和配重 | [风剪台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/15.jpg) · [王旗瞭台](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/17.jpg) · [南侧投石口](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/26.jpg) · [配重房](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/review/28.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/review/w28.jpg) | 由 1F 登上 7F 再至 13F。卸重后可从受力墙趾穿回绞盘房。 |
 | 井外高廊 | [银针飞廊](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/21.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/w21.jpg) · [断层南桥](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/39.jpg) · [北风亭](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/38.jpg) | 从升降井外绕到北廷，头顶可见上一层楼板和肋架。 |
 | 北廷 | [受力拱下](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/42.jpg) · [铁卫校场](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/50.jpg) · [飞镰门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/51.jpg) · [北廷外垒](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/56.jpg) | 从低处可以认出刚走过的高廊，用银镰和翼门区分北面的两个出口。 |
 | 东渠 | [石棺侧门](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/58.jpg) · [覆舟窟](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/69.jpg) · [残船棚](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/78.jpg) · [倒悬灯洞](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/80.jpg) · [横屏](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/w80.jpg) | 地面运柩路有两处下水口，沿铜栅与船架找到回到北廷的坡道。 |
@@ -65,7 +67,7 @@
 ## 地图、触控与存档
 
 - 在隔离的 Chromium 中用 360 × 800 逐间进入 109 间，退出后标题页没有冒险档。390 × 844 及相邻竖屏宽度复测触控，1280 × 760 复测室内、井口、吊桥和祭台。可从井西看台切换[自由镜头](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/free.jpg)，在阶梯上[拖动旋转](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/drag.jpg)。
-- 浏览器逐格检查[全区图](review/map.jpg)与[局部图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/layer.jpg)的 SVG 填充。每张图命中 10,988 个格心，逐房外接矩形内 4,764 个空格心均在本房之外。六个标高只允许选中本层。实点井口留在地图上，点王座厅进入参观。
+- 浏览器逐格检查[全区图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/review/map.jpg)与[局部图](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/layer.jpg)的 SVG 填充。每张图命中 10,988 个格心，逐房外接矩形内 4,764 个空格心均在本房之外。六个标高只允许选中本层。实点井口留在地图上，点王座厅进入参观。
 - 冒险中从配重房参观未到访的王座厅，退出后人物位置、朝向和冒险状态与出发前逐项一致。进城开门后仍可关闭「仅参观」直接跳到未到访的 108 房。转动石狮后[刷新继续](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/resume.jpg)，房号 108、机关值 64。
 - 触控摇杆从石棺侧门沿阶[下至 B3](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/stair-down.jpg)，到达[B6 覆舟窟](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/stair-below.jpg)，再[返上原阶](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/stair-up.jpg)。另从 B6 的 82 房走 S20，在 [B9 半坡读档](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/s20-half.jpg)，继续下到 [B12 的 93 房](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/05-lower-keep/review/s20-below.jpg)，沿原路返回再刷新，仍位于 B6。
 - 仅操作隔离的 v3 测试档。预置 v1、v2、两份对应备份、音乐和镜头设置，依次进入存档管理、参观、新冒险、刷新和取消管理，六项值均保留。新冒险写入 `eclipse.moonlit.rpg.v3`，未读取或转换历史进度。常规测试另检查主动删除只作用于当前版本和对应备份。
@@ -76,7 +78,7 @@
 
 七处机关共 128 种开闭组合。每种组合从两侧分别走向七道门槛，共 1,792 次。开启时均可走到对侧格心，关闭时均留在本侧，两座吊桥未接合时人物停在缺口以外。
 
-另取 72 房暗渠与 2 房封门的中心格，在载入实物碰撞的地图上[比较水轮和石狮的组合](return.svg)。用游戏导航求得最短路后，每条格边拆成 90 次移动，双向走完全程。全关 198 格，仅开水轮 138 格，仅转石狮 162 格，同时开启 88 格。七处机关全开时复测仍为 88 格。测量只计通行距离，不含寻找机关的路程和交战时间。
+另取 72 房暗渠与 2 房封门的中心格，在载入实物碰撞的地图上[比较水轮和石狮的组合](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/05-lower-keep/return.svg)。用游戏导航求得最短路后，每条格边拆成 90 次移动，双向走完全程。全关 198 格，仅开水轮 138 格，仅转石狮 162 格，同时开启 88 格。七处机关全开时复测仍为 88 格。测量只计通行距离，不含寻找机关的路程和交战时间。
 
 [落脚检查](../../check.mjs)逐级核对 20 段楼梯的 3,360 级踏面、角色连续坡高和小地图楼层。在每段中点沿八个朝向检查双脚支撑与膝部弯曲。轴测图拆开显示的六层有 3,242 处叠层平面格位，最多重叠四层。
 

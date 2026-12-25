@@ -1,14 +1,32 @@
 import * as T from './vendor/three.js'
 import {createYinling,strideClock} from './yinling.js'
+import {loadFieldModel} from './character-assets.js'
 
 // The two immutable exports are also stored under design/characters/yinling/model.
 // The playable build serves only dist/. Load field once, and near only on explicit close-ups.
 const urls={field:new URL('./art/yinling/Yinling-Field.glb',import.meta.url),
   near:new URL('./art/yinling/Yinling.glb',import.meta.url)}
+// The title waits for the field export and the host sends .glb uncompressed. This lossless gzip of it,
+// written by prepare-character-assets.mjs, is a megabyte smaller. If it is lost, damaged or not a model,
+// the .glb gets one try.
+const fieldClips=['Idle','Walk','Run','Katana','Glimpse']
+const fieldBones=['head','pelvis','spine','nape',...['right','left'].flatMap(side=>['thigh','shin','foot','knee arc','elbow arc','elbow'].map(name=>side+' '+name))]
+const fieldModel=(GLTFLoader,load)=>loadFieldModel(GLTFLoader,load,fieldClips,fieldBones)
+async function readPacked(GLTFLoader){
+  if(typeof DecompressionStream==='undefined')return
+  try{
+    const res=await fetch(new URL('./art/yinling/Yinling-Field.glb.gz.1',import.meta.url))
+    if(res.ok){
+      const data=await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+      return await fieldModel(GLTFLoader,loader=>loader.parseAsync(data,''))
+    }
+  }catch{}
+}
 export async function readYinling(detail='field'){
   const {GLTFLoader}=await import('./vendor/GLTFLoader.js')
+  const packed=detail==='field'&&await readPacked(GLTFLoader)
   // The roster keeps the field asset. Keep its rig and clips, not the parser and its source buffers.
-  const {scene,animations}=await new GLTFLoader().loadAsync(urls[detail].href)
+  const {scene,animations}=packed||await(detail==='field'?fieldModel(GLTFLoader,loader=>loader.loadAsync(urls[detail].href)):new GLTFLoader().loadAsync(urls[detail].href))
   return {scene,animations}
 }
 const nameOf=o=>o.userData.name||o.name

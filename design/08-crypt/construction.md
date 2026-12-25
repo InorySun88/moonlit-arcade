@@ -1,8 +1,10 @@
 # 08　王族墓穴施工放线
 
-[逐室五视图与实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/index.html) · [门禁初案](scheme.svg) · [逐室坐标](rooms.md) · [五层平面](routes.svg) · [剖面](structure.svg) · [实测](acceptance.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![倒悬王椁、双角引魂灯和渡船造型参考](study.png)
+[逐室五视图与实景](https://github.com/InorySun88/moonlit-arcade/blob/09f2c6eaa4b32dc4ba0c8829786a2514f42534a6/design/08-crypt/views/index.html) · [门禁初案](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/scheme.svg) · [逐室坐标](rooms.md) · [五层平面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/routes.svg) · [剖面](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/structure.svg) · [实测](acceptance.md)
+
+[倒悬王椁、双角引魂灯和渡船造型参考（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/08-crypt/study.png)
 
 ## 定位
 

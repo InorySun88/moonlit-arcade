@@ -1,14 +1,16 @@
 # 银绫 · Blender 角色与动作
 
-[离线对照](model/viewer.html) · [战斗版走跑测试](model/field.html) · [全身母版](model/Yinling.blend) · [无发头颈与肩部](model/Head.blend)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-[![同一时刻的侧面行走，左为流风版，右为本版](review/Walk.gif)](review/Walk.gif)
+[离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/viewer.html) · [战斗版走跑测试](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/field.html) · [全身母版](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling.blend) · [无发头颈与肩部](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Head.blend)
+
+[同一时刻的侧面行走，左为流风版，右为本版（图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/review/Walk.gif) · [原图/详情](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/review/Walk.gif)
 
 ## 审核
 
 下载后用支持 WebGL 2 的浏览器打开 `model/viewer.html`。模型、材质和播放器都在文件里。默认同步播放两版的侧面行走，右侧是本版。选择「新版」可单独查看，拖动旋转，滚轮缩放，空格暂停。播放速度最低为 0.25 倍。
 
-[原设对照](review/Profile.png) · [耳廓与双肩的位置](review/Alignment.png) · [去发灰模](review/Shoulders.png)
+[原设对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/review/Profile.png) · [耳廓与双肩的位置](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/review/Alignment.png) · [去发灰模](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/review/Shoulders.png)
 
 保留流风版的眼型、银紫发色和走跑节奏。头部前移约 3.5 厘米、下移约 1.1 厘米，头模等比放大 2.4%。重塑后脑、后颈与肩背，调整转头支点、立领和耳后发束。拂发时左手跟随新的鬓发位置，挥刀时长发绕开肩袖。
 
@@ -16,8 +18,8 @@
 
 | 模型 | 本体三角面 | 含刀三角面 | 本体绘制组 |
 | --- | ---: | ---: | ---: |
-| [近景](model/Yinling.glb) | 75,652 | 77,881 | 16 |
-| [战斗](model/Yinling-Field.glb) | 36,210 | 37,113 | 16 |
+| [近景](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling.glb) | 75,652 | 77,881 | 16 |
+| [战斗](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb) | 36,210 | 37,113 | 16 |
 
 两档共用 60 根骨骼，包含展姿、待机、行走、奔跑、三段斩和拂发。母版以 60 fps 制作，默认打开 Blender 第 258 帧（行走第 18 帧），循环范围为 241–296。无发工程保留五官和肩线，便于检查轮廓。
 
@@ -34,7 +36,7 @@
 `model/` 是独立的 Node.js 包，使用 Node.js 24.4 或更高版本。依赖版本由锁文件固定。导出在 Blender 5.2.2 LTS 验证，环境变量 `BLENDER` 可指定可执行文件。
 
 - `npm ci` 安装该目录的模型工具依赖。
-- `npm test` 校验 glTF、骨架一致性、动作时长及[面数统计](model/budget.json)，并比对两份审核页内嵌的新版模型。
+- `npm test` 校验 glTF、骨架一致性、动作时长及[面数统计](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/budget.json)，并比对两份审核页内嵌的新版模型。
 - `npm run build` 在独立的 Blender 后台进程中读取母版，生成两档 GLB 与统计，写入 `.qa/` 下的新目录。审核页是本次验收快照，重导不会改写它们或源工程。
 
 动作回归：在仓库根目录运行 `node check-yinling-motion.mjs --runtime`，用游戏实际显示的模型逐帧检查八类武器的站姿、靴底、持械和命中。

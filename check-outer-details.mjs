@@ -127,6 +127,32 @@ function without(post){
     ray.set(new T.Vector3(-14,.5,(north+south)/2),new T.Vector3(0,-1,0));ray.far=19
     assert.equal(ray.intersectObjects(drawn,false).length,0,'rift gained a false bed at street level')
   }
+  // Actual follow cameras after the well-gate exit (884×398, marker 357 m).
+  // With the west rampart floating above the rocks, the three low rays in
+  // each bearing all reached the sky even though the coarse samples passed.
+  for(const [eye,yaw,slit,sky] of [
+    [[-10.4025115614,.9856875931,-433.1040229108],1.02,[[810,252],[851,250],[866,251]],[500,28]],
+    [[-13.5963357288,.9856875931,-430.4353066060],.23,[[335,250],[379,249],[447,247]],[340,28]]
+  ]){
+    view.position.fromArray(eye);view.rotation.set(.095,yaw,0,'YXZ');view.updateMatrixWorld()
+    castle.update(view.position,.05,view,0);scene.updateMatrixWorld(true)
+    const drawn=meshes();for(const o of drawn)o.computeBoundingSphere()
+    function pixel(x,y){
+      ray.setFromCamera(new T.Vector2(2*(x+.5)/884-1,1-2*(y+.5)/398),view);ray.far=180
+      return ray.intersectObjects(drawn,false)[0]
+    }
+    for(const [x,y] of slit){
+      const p=pixel(x,y)?.point
+      assert(p&&p.x>-49.7&&p.x<-49.35&&p.z>-612&&p.z<-475&&p.y<-.47,
+        'missing west rampart footing at follow-camera pixel '+[yaw,x,y])
+    }
+    assert.equal(pixel(...sky),undefined,'the rampart masked the open sky')
+    if(yaw===1.02){
+      const hit=pixel(863,258)
+      assert(hit&&Math.abs(hit.distance-41.3)<.1&&Math.abs(hit.point.y+.14)<.01,
+        'the near stone in front of the wall was covered')
+    }
+  }
   assert(!w.tree.open)
   const p={x:at.x,y:0,z:at.z}
   for(let n=0;n<80;n++)map.walk(p,0,-.18,.29)

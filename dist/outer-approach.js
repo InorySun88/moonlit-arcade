@@ -124,6 +124,14 @@ export function buildApproach(parts){
   const terraceEnd=Math.min(...layout.zones.get(26).cells.map(t=>t.z))-7.6/2
   box((west+east)/2,(rockBase+lipTop)/2,(terraceStart+terraceEnd)/2,
     east-west,lipTop-rockBase,terraceStart-terraceEnd,m.stone,slate,0,178)
+  // Across the court, the exposed face of the west rampart ends just below
+  // street level. Back its foot from the Royal Rampart Walk to the western
+  // ladder; a recessed strip under the existing facade leaves the vault and
+  // the entire rift open. The exposed brickwork above grade stays unchanged.
+  const walk=layout.zones.get(488).cells,ladder=layout.zones.get(509).cells
+  const faceX=Math.max(...walk.map(t=>t.x))+7.6/2
+  const nearZ=Math.max(...walk.map(t=>t.z))+7.6/2,farZ=Math.min(...ladder.map(t=>t.z))-7.6/2
+  box(faceX-.55,-2.6,(nearZ+farZ)/2,.9,4.4,nearZ-farZ,m.stone,slate,0,296)
   // The western end runs under the Royal Works. Its lowest occupied deck
   // steps up toward the back; only support those existing upper-floor bays.
   // Leave their cantilevered lips and the air above the roofs in silhouette.

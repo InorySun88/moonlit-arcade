@@ -353,7 +353,7 @@ async function boot(){
         sheets.drop()
         return rehearseGuide(150)
       }
-      const busy=guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand),sheet=!busy&&sheets.next()
+      const busy=guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand),sheet=sheets.next()
       if(sheet?.isTexture)renderer.initTexture(sheet)
       rehearseGuide(busy||sheet?16:150)
     },wait)

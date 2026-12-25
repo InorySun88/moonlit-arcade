@@ -12,18 +12,20 @@ const journey=mode=>createJourney(JSON.parse(read('rules/world-map.json')),build
 const before=globalThis.document
 const {createSatchel}=await import('./dist/satchel.js')
 
-// A stand-in for the dialog that keeps the last markup and the scroll position of the gear list.
+// HTMLDialogElement closes synchronously, but dispatches its close event in a later task.
 function satchel(trip){
-  const list={scrollTop:0,scrollHeight:900,querySelectorAll:()=>[]},closed=[]
+  const list={scrollTop:0,scrollHeight:900,querySelectorAll:()=>[]},events=new EventTarget(),pending=[]
   const menu={open:false,html:'',classList:{toggle(){}},replaceChildren(){},contains:()=>false,querySelectorAll:()=>[],
-    showModal(){menu.open=true},close(){menu.open=false;for(const f of closed)f()},
-    addEventListener(type,f){if(type==='close')closed.push(f)},
+    showModal(){menu.open=true},close(){if(menu.open){menu.open=false;pending.push(()=>events.dispatchEvent(new Event('close')))}},
+    addEventListener:(...args)=>events.addEventListener(...args),
     set innerHTML(v){menu.html=v;list.scrollTop=0},
     querySelector:q=>q==='#feedback'?{}:q==='.gearList'&&menu.html.includes('gearList')?list:null}
   globalThis.document={getElementById:()=>menu}
   const show=createSatchel(trip,()=>{},()=>{})
   const row=g=>menu.html.match(new RegExp('data-do="view '+g.uid+'".*?</button>','s'))[0]
-  return {menu,list,show,row,press:code=>menu.onclick({target:{closest:()=>({dataset:{do:code}})}}),
+  const escape=()=>{if(events.dispatchEvent(new Event('cancel',{cancelable:true})))menu.close()}
+  const flush=()=>pending.splice(0).forEach(notify=>notify())
+  return {menu,list,show,row,escape,flush,press:code=>menu.onclick({target:{closest:()=>({dataset:{do:code}})}}),
     mark:g=>(row(g).includes('▲')?'+':'')+(row(g).includes('▼')?'-':''),isNew:g=>row(g).includes('新</em>'),
     offers:g=>menu.html.split('class="gearInfo"')[1].includes('data-do="equip '+g.uid+'"')}
 }
@@ -41,11 +43,11 @@ for(const mode of ['challenge','all-cards']){
   const worn=slot=>s.items.find(g=>g.uid===s.equipment[slot])
   ui.show()
   assert(!ui.menu.html.includes('新</em>')&&ui.list.scrollTop===0,'the starting outfit is worn, not a find')
-  ui.menu.close()
+  ui.menu.close();ui.flush()
 
   const coat=chest(trip,2,1),hood=chest(trip,2,2)
   // Looking at another page first doesn't use the marks up, and neither does a reload.
-  ui.show('journal');ui.menu.close()
+  ui.show('journal');ui.menu.close();ui.flush()
   trip.save();trip=journey(mode);trip.begin();s=trip.state;ui=satchel(trip)
   const [a,b]=[coat,hood].map(g=>s.items.find(x=>x.uid===g.uid))
   ui.show()
@@ -54,9 +56,22 @@ for(const mode of ['challenge','all-cards']){
   assert.equal(ui.mark(b),'+','an empty slot can only gain')
   assert(!ui.isNew(worn('weapon'))&&!ui.mark(worn('weapon')))
   s.checkpoint=JSON.parse(JSON.stringify({...s,checkpoint:null}))
-  ui.menu.close();ui.show()
-  assert(!ui.menu.html.includes('新</em>')&&ui.list.scrollTop===0,'marks end once the list has been seen')
+  ui.menu.addEventListener('cancel',e=>e.preventDefault(),{once:true})
+  ui.escape();assert(ui.menu.open&&a.fresh&&b.fresh,'a cancelled dismissal is not a close')
+  ui.escape();ui.show() // B reopens after Escape but before its queued close event.
+  assert(!ui.menu.html.includes('新</em>')&&ui.list.scrollTop===0,mode+' rapid reopen: no stale new marks')
+  assert(ui.menu.html.split('class="gearInfo"')[1].includes('data-do="unequip weapon"'),mode+' rapid reopen: current weapon selected')
   assert(!s.checkpoint.items.some(g=>g.fresh),'a defeat would bring the marks back')
+  const count=s.items.length
+  ui.press('close')
+  const next=chest(trip,13,1);ui.show()
+  ui.flush() // Both earlier close notifications arrive while the new bag is open.
+  assert(next.fresh&&ui.isNew(next)&&ui.offers(next),'a stale event must not consume the next visit')
+  ui.press('close')
+  const later=chest(trip,12,1);ui.flush() // This award was never displayed in the closed bag.
+  assert(!next.fresh&&later.fresh,'the close event only acknowledges previously displayed gear')
+  ui.show();assert(ui.offers(later)&&ui.isNew(later));ui.press('close');ui.flush();ui.show()
+  assert(!ui.menu.html.includes('新</em>')&&s.items.length===count+2,'ordinary button close keeps every item')
 
   // The arrows must agree with what wearing the item really does, for every kind of area 1 gear.
   for(const slot of Object.keys(G.SLOT_NAMES))for(let i=0;i<8;i++){

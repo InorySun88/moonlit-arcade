@@ -4,7 +4,7 @@ import {createDeckEditor} from './deck-editor.js'
 import {relicArt} from './relic-art.js'
 import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
-import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate} from './combos.js'
+import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate,pendingCharge} from './combos.js'
 const bossRole=id=>id==='secret_0_3'||id==='secret_9_0'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
 export const likeness=id=>'./portraits/'+encodeURIComponent(id)+'.webp'
 export function showDesign(id){
@@ -119,7 +119,8 @@ const stats=g=>Object.entries(G.gearStats(g)).filter(([,n])=>n).map(([k,n])=>sta
 export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
-  let tab='gear',chosen,filter='',confirm='',page='draw',looked
+  let tab='gear',chosen,filter='',confirm='',page='draw'
+  const seen=new Set()
   let allRows
   const forgetRows=()=>{allRows=null}
   const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{menu.close();train(family,draft)},rules)
@@ -137,12 +138,12 @@ export function createSatchel(trip,refresh,train){
     return (up?'<span class="good" role="img" aria-label="有属性提升">▲</span>':'')+(down?'<span class="bad" role="img" aria-label="有属性下降">▼</span>':'')
   }
   function gear(rows){
-    looked=true
     const slots=Object.entries(G.SLOT_NAMES).map(([key,name])=>{
       const g=equipment(s,key)
       return action('slot '+key,gem(key,g)+'<span>'+name+'<b>'+(g?title(g):'未穿戴')+'</b></span>',filter===key?'picked':'')
     }).join('')
     const inventory=rows||s.items.filter(g=>!filter||g.slot===filter)
+    if(!rows)for(const g of inventory)if(g.fresh)seen.add(g.uid)
     const list=rows?'':inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':(g.fresh?'<em>新</em>':'')+hint(g)+' Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
     return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+'</div><div class="gearList scroll">'+(inventory.length?list:'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
   }
@@ -213,7 +214,7 @@ export function createSatchel(trip,refresh,train){
         (foe.lotusSeeds||foe.lotusLayers?'<p>红莲种子 '+(foe.lotusSeeds||0)+' 枚　红莲 '+(foe.lotusLayers||0)+' 层　每击引燃 +'+(foe.lotusLayers||0)*G.combos.ignition+'%</p>':'')+
         '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+Math.round(G.enemyAttackStat(foe))+'　防御 '+G.bossDefense(s)+(foe.airborne?'（浮空减半）':'')+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
         (foe.stage?'<p class="stageInfo">'+Math.round(foe.stage.hp*100)+'%　'+html(foe.stage.title)+'　'+html(foe.stage.bonus)+'</p>':'')+
-        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。此时结束回合预计受到 '+G.chargeThreat(s,foe)+' 伤害，未扣除我方护盾。</p>':'')+
+        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。'+(G.chargeHeld(b)?'现在结束回合不会触发，下回合结束前打破即可。':'当前所有蓄力合计预计 '+pendingCharge(s)+' 点伤害，未扣除我方护盾。')+'</p>':'')+
         (foe.shattered?'<p class="stageInfo">虚弱　蓄力已打断，本回合受到的伤害增加 '+G.court.vulnerability+'%。</p>':'')+
         (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击，收招后依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
         (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
@@ -293,7 +294,6 @@ export function createSatchel(trip,refresh,train){
     // filter/view commands; edits, tab changes, and reopening render afresh.
     if(!filter&&!allRows){
       allRows=new Map(Array.from(menu.querySelectorAll('.gearList button'),b=>[b.dataset.do.slice(5),b]))
-      menu.addEventListener('close',forgetRows,{once:true})
     }
     filter=slot
     if(slot)chosen=s.equipment[slot]||s.items.find(g=>g.slot===slot)?.uid
@@ -389,13 +389,18 @@ export function createSatchel(trip,refresh,train){
     const list=menu.querySelector('.gearList')
     if(list)list.scrollTop=list.scrollHeight
   }
-  menu.addEventListener('close',()=>{
-    // A defeat restores the checkpoint; seen gear must not come back as new.
-    if(looked)for(const g of [...s.items,...s.checkpoint?.items||[]])delete g.fresh
-    looked=false
-  })
+  function finishVisit(){
+    forgetRows()
+    if(!seen.size)return
+    // Clear the checkpoint copies too, but leave gear found after this visit alone.
+    for(const items of [s.items,s.checkpoint?.items||[]])for(const g of items)if(seen.has(g.uid))delete g.fresh
+    seen.clear()
+  }
+  // A native close event can arrive after B has already reopened the dialog.
+  menu.addEventListener('close',()=>{if(!menu.open)finishVisit()})
   return function open(name='gear'){
     if(menu.open)return
+    finishVisit()
     tab=name;page=name;filter='';confirm=''
     chosen=fresh()?.uid||s.equipment.weapon||s.items[0]?.uid
     menu.replaceChildren();render()

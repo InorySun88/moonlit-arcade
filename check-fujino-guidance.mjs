@@ -44,11 +44,16 @@ function readAltar(j){
   const dialog={dataset:{},open:false,querySelector:element,showModal(){this.open=true},close(){this.open=false},toggleAttribute(){}}
   const steps=[],first=altarPageIndex(j.state.altarPromise.page)
   const show=awakening(dialog,{trip:j,txt:zh,release(){},lookAtAltar(){},guideToAltar(){}})
-  show.altar()
+  show.altar(first?'魂晶 +2':'')
   while(dialog.open){
     const i=altarPageIndex(j.state.altarPromise.page),page=altarPages[i]
     assert.equal(dialog.dataset.speaker,page.voice)
     assert.equal(element('.storyText p').textContent,page.line[0])
+    const system={prayer:'提示',join:'队伍'}[page.voice]
+    assert.equal(element('.who strong').textContent,system?'':page.voice==='yinling'?'银绫':'藤乃')
+    assert.equal(element('.storyKind').textContent,system||'')
+    assert.equal(element('.storyNotice').textContent,first&&i===first?'魂晶 +2':'')
+    assert.equal(element('.who').hidden,!!system)
     assert.equal(element('.storyCount').textContent,String(i+1).padStart(2,'0')+'  /  23')
     assert.equal(element('.fujino').src,'./art/awakening/'+(page.voice==='join'?'welcome':'guide')+'.webp')
     assert.equal(element('.yinling').src,'./art/awakening/yinling.webp')
@@ -82,9 +87,14 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
   const lines=[],atGate=j.state.roomExploration.gateTalk,heard=j.state.roomExploration.heardGatePursuit,met=!!j.state.worldState.flags.met_juzo_with_fujino
   while(dialog.open){
     const line=element('.storyText p').textContent,voice=element('.who strong').textContent
+    // Check the complete speaker rail. Never put an author cue in the line,
+    // the status receipt, or the accessible story UI, even on a resumed page.
+    assert.equal(element('.who span').textContent,'')
+    assert.equal(element('.storyNotice').textContent,dialog.dataset.speaker==='help'?t('Assist token received: Fujino.','获得助战令：藤乃。'):'')
     if(dialog.dataset.speaker==='cut'){
       assert.equal(kind,'recovery');assert.equal(line,'');assert(finishExit)
-      assert.equal(element('.who span').textContent,'重藏穿过墙洞离开。')
+      assert.equal(voice,'');assert(element('.who').hidden);assert.equal(element('.storyKind').textContent,'')
+      assert.equal(dialog.dataset.postCue,'depart');assert(fields.has('data-post-away'))
       onDeparture() // Save is committed before the rig finishes running.
       assert(element('.advance').disabled,'Fujino may not speak until Juzo has left')
       element('.advance').onclick();assert.equal(dialog.dataset.speaker,'cut')
@@ -92,7 +102,11 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
       assert.equal(dialog.dataset.speaker,'fujino');assert.equal(element('.storyText p').textContent,'我们也进去调查吧。')
       continue
     }
-    assert(line&&voice&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
+    const help=dialog.dataset.speaker==='help'
+    assert.equal(element('.who').hidden,help)
+    if(help)assert.equal(voice,'')
+    assert.equal(element('.storyKind').textContent,help?t('Assist guide','助战说明'):'')
+    assert(line&&(help||voice)&&!/系统行动|上下打量|演出提示|弩炮演出|stage direction/.test(line))
     if(kind==='gate'&&line==='哦哦哦！真不愧是小凝！'){
       assert.equal(voice,'藤乃');assert.equal(dialog.dataset.speaker,'fujino')
       assert.equal(element('.fujino').src,'./art/awakening/guide.webp');assert(!element('.gateGuest').src)
@@ -175,7 +189,7 @@ function clearAmbush(j,snapshot=()=>{}){
   assert(!G.partyAssists.active(s));assert(!G.partyAssists.roster(s).length)
   assert.equal(j.barracksTalk,'token')
   const aid=readPost(j,'token');assert.equal(manuscriptHash(aid.slice(0,2)),tokenHash)
-  assert.equal(aid[2].voice,'助战说明');assert(s.worldState.flags.fujino_assist_token)
+  assert.equal(aid[2].voice,'');assert(s.worldState.flags.fujino_assist_token)
   assert(!j.barracksTalk);assert(!j.finishBarracks('token'));assert.equal(s.metrics.kills,initial+9)
   assert.deepEqual(G.partyAssists.roster(s).map(p=>p.id),['fujino']);snapshot('assistReady')
 }
@@ -330,6 +344,8 @@ function approachWinePostern(j,snapshot){
     assert.match(fujinoAdvice(zh,j)[1],/旧军邮站/);assert.doesNotMatch(fujinoAdvice(zh,j)[1],/重藏|刚才/)
   }else{
     assert.equal(gate.length,17);assert.equal(manuscriptHash(gate.slice(1)),gateHash)
+    assert.deepEqual(fujinoAdvice(zh,j),['回去找重藏','快去找大叔吧！'])
+    assert.deepEqual(fujinoAdvice(en,j),['Back to Juzo','Come on, let’s go find the old man!'])
     assert.equal(gate.filter(r=>r.sigh).length,1);assert.match(gate.find(r=>r.sigh).line,/岩城前辈/)
     assert.equal(gate.find(r=>r.line==='哦哦哦！真不愧是小凝！').voice,'藤乃');assert(!gate.some(r=>r.voice==='朱里'))
   }
@@ -388,7 +404,7 @@ function checkFieldPostSightlines(map){
     }
   }
 }
-// The opening reuses the nameplate's second span for stage notices later.
+// The opening and Field Post share a speaker rail, never a second text label.
 // Test the complete label during actual page changes, not just its bold name.
 function checkOpeningNames(j){
   const node=()=>{
@@ -535,8 +551,55 @@ for(const [mode,slots] of Object.entries(oldGate.saves))for(const raw of Object.
 }
 console.log('Old signed saves: incompatible and preserved, both modes and backups.')
 
+// Reuse the story suite's legally earned post-ambush save. No map warps,
+// invented flags, combat shortcuts or special collision path.
+function checkRoyalWorksLoop({mode,key,assistReady}){
+  const saves=new Map([[key,assistReady]])
+  const storage={getItem:k=>saves.get(k)??null,setItem:(k,v)=>saves.set(k,v)}
+  const load=()=>createJourney(world,buildMap(layout),storage,221,mode),j=load(),s=j.state,m=j.map,w=m.curtain,g=w.royal
+  const {p,reach:walk}=walkFrom(j,j.begin())
+  const inside=g.doorway,outside=g.back,lever=g.trigger
+  assert.deepEqual([inside.id,outside.id,lever.id,g.key],[750,85,773,'750-85'])
+  assert(w.breach.open&&!g.open)
+  assert(!m.clear(g.edge.x,g.edge.z,.29,0,inside.h))
+  const entry=m.arches.flatMap(e=>e.cell.id===38&&e.other.id===754?[e.other]:e.other.id===38&&e.cell.id===754?[e.cell]:[])[0]
+  const route=(a,b)=>{
+    const path=wallDirections(m,b),tiles=[a]
+    while(tiles.at(-1)!==b){const next=path.get(tiles.at(-1))?.to;assert(next,'no route to '+b.id);tiles.push(next)}
+    return tiles
+  }
+  const outward=route(entry,lever),back=route(lever,inside)
+  assert.equal(route(entry,inside).length-1,5)
+  assert.equal(outward.length+back.length-2,13)
+  assert([...outward,...back].every(t=>t.id>=750&&t.id<780))
+  assert(!wallDirections(m,outside).has(inside))
+  const rooms=path=>path.map(t=>t.id).filter((id,i,a)=>!i||id!==a[i-1])
+  assert.deepEqual(rooms(outward),[754,752,751,766,765,773])
+  assert.deepEqual(rooms(back),[773,765,763,750])
+  walk(entry)
+  const doorFirst=mode==='all-cards'
+  if(doorFirst){
+    walk(inside);assert.equal(j.prompt(),'查看工坊正门')
+    const inspect=j.interact();assert(inspect.ok&&!inspect.cut);assert.match(inspect.event.text,/附近.*机关/)
+    assert(!g.open);const atDoor={...p};m.walk(atDoor,outside.x-p.x,outside.z-p.z)
+    assert.equal(m.at(atDoor.x,atDoor.z,atDoor.y),inside)
+  }
+  walk(lever);assert.equal(j.prompt(),'扳动机关')
+  const message=j.interact();assert(message.ok&&message.cut);assert.equal(message.event.text,'某处的门开了。')
+  assert.equal(s.roomExploration.wallDoors['750-85'],true)
+  assert(!w.outer.open&&!w.clock.open&&!w.tree.open)
+  assert(m.clear(g.edge.x,g.edge.z,.29,0,inside.h))
+  walk(inside);walk(outside)
+  j.save(p,0)
+  const restored=load(),v=restored.begin(),g2=restored.map.curtain.royal
+  assert.equal(restored.map.at(v.x,v.z,v.y).id,85);assert(g2.open)
+  const reenter={...v};restored.map.walk(reenter,inside.x-v.x,inside.z-v.z)
+  assert.equal(restored.map.at(reenter.x,reenter.z,reenter.y),g2.doorway)
+}
+
 export const storyCases=['all-cards','challenge'].map(checkRoute)
 const cases=storyCases
+for(const c of cases)checkRoyalWorksLoop(c)
 for(const {mode,key,trial,spentTrial} of cases){
   for(const [raw,spent] of [[trial,false],[spentTrial,true]]){
     assert(raw);const files=new Map([[key,raw]]),storage={getItem:k=>files.get(k)??null,setItem:(k,v)=>files.set(k,v)}

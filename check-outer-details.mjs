@@ -26,6 +26,32 @@ const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
 const lights=lighting(scene,{})
 const castle=buildCastle(scene,map,kit,lights)
+// The outer wall draws welded copies of the carved kit: the same corners, bit for
+// bit, without a separate vertex for every triangle and none that nothing uses.
+{
+  const corners=g=>{
+    const at=g.index?.array??Uint32Array.from({length:g.attributes.position.count},(_,i)=>i),rows=[]
+    for(const key of ['position','normal','uv']){
+      const {array,itemSize}=g.attributes[key],bits=new Uint32Array(array.buffer,array.byteOffset,array.length)
+      for(const i of at)rows.push(...bits.subarray(i*itemSize,(i+1)*itemSize))
+    }
+    return Buffer.from(Uint32Array.from(rows).buffer)
+  }
+  const shapes=new Set(scene.children.filter(o=>o.name==='Castle masonry').map(o=>o.geometry))
+  const drawn=new Set([...shapes].filter(g=>!g.attributes.color).map(g=>corners(g).toString('base64')))
+  for(const key of ['slab','column','rail','spire','star']){
+    assert(!shapes.has(kit[key]),key+' is drawn unwelded')
+    assert(drawn.has(corners(kit[key]).toString('base64')),key+' changed shape')
+  }
+  let stored=0,used=0
+  for(const g of shapes)if(g.attributes.color){
+    stored+=g.attributes.position.count
+    used+=new Set(g.index.array).size
+  }
+  // Only the poles of lathed parts may stay unused.
+  assert(stored-used<stored*.01,'The fittings store '+(stored-used)+' vertices that nothing uses')
+  assert(stored<1.12e6,'The fittings store '+stored+' vertices again')
+}
 // In the first district a batch leaves a pass only when that frame can't show any
 // of its instances. Check small moves and fast turns against the boxes themselves.
 {

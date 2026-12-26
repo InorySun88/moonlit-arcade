@@ -11,9 +11,9 @@ try{
   Object.defineProperty(globalThis,'devicePixelRatio',{value:1,configurable:true})
   for(const halfFloat of [true,false]){
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(),canvas={clientWidth:320,clientHeight:180}
-    let color,allocated,disposals=0,ratio=0
+    let color,allocated,disposals=0,ratio=0,clears=0
     const renderer={domElement:canvas,extensions:{has:()=>halfFloat},shadowMap:{},
-      setPixelRatio:r=>{ratio=r},setSize(){},
+      setPixelRatio:r=>{ratio=r},setSize(){clears++},
       getDrawingBufferSize:v=>v.set(Math.floor(canvas.clientWidth*ratio),Math.floor(canvas.clientHeight*ratio)),
       setRenderTarget(t){
         if(!t?.depthTexture||t.texture.format!==T.RGBAFormat)return
@@ -36,6 +36,10 @@ try{
     frame(1,330,180,+halfFloat);frame(2,330,180,+halfFloat);frame(2,330,180,0)
     frame(0,330,180,+halfFloat);frame(1,330,180,+halfFloat)
     frame(0,180,330,1);frame(1,330,180,1) // resolution and sample count change together
+    // Setting even the same size clears the canvas: only a real change may, and it must say so.
+    const cleared=clears
+    assert.equal(pipe.resize(),false);assert.equal(clears,cleared)
+    canvas.clientHeight=181;assert.equal(pipe.resize(),true);assert.equal(clears,cleared+1)
     // The post pass reads depth only for blur and the victory cut; every such frame must resolve it.
     for(const [focus,rift,resolved] of [[0,null,false],[2,null,true],[0,new T.Vector4(.5,.5,0,-1),true],[0,new T.Vector4(.5,.5,0,1),false]]){
       pipe.render(0,0,focus,1,false,0,rift)
@@ -97,6 +101,8 @@ try{
     ready.add(dress.material);ready.add(boots.material);run(2)
     assert.deepEqual(draws,[[dress,true],[boots,true]]);assert.equal(pipe.rehearse(guide),false)
     pipe.resize(0);run(5);assert.deepEqual(draws.slice(2),[[dress,false],[boots,false]]);assert.equal(pipe.rehearse(guide),false)
+    // three.js replaces its properties with a restored context, and every program and texture is gone.
+    renderer.properties={...renderer.properties};run(5);assert.equal(compiled.length,6);assert.equal(uploads.length,3);assert.equal(draws.length,6);assert.equal(pipe.rehearse(guide),false)
   }
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)

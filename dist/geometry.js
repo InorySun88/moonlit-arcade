@@ -246,10 +246,12 @@ Object.defineProperty(T.Mesh.prototype,'customDepthMaterial',{
   },
   set(value){Object.defineProperty(this,'customDepthMaterial',{value,writable:true,configurable:true,enumerable:true})}
 })
-export async function loadTextures(files){
+// `turn` holds each file back until it may start, and is told when that file is done.
+export async function loadTextures(files,turn){
   const loader=new T.TextureLoader()
   const entries=await Promise.all(files.map(async file=>{
-    const map=await loader.loadAsync('./textures/'+file+'.webp')
+    const done=await turn?.()
+    const map=await loader.loadAsync('./textures/'+file+'.webp').finally(done)
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4
     if(firstFrame.has(file)&&bitmapDecode())await decodeAhead(map)

@@ -17,18 +17,26 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     return fields.get(k)
   }
   const dialog={dataset:{},open:false,showModal(){this.open=true},close(){this.open=false},querySelector:get,querySelectorAll:()=>pictures.map(get)}
-  const {document:page}=globalThis;globalThis.document={createElement:()=>({setAttribute(){}})}
-  const j=createJourney(world,buildMap(layout),{getItem:()=>null,setItem(){},removeItem(){}},221,'all-cards');let sheets=true,guide=true,resume,taken=0
-  const wait=on=>next=>on()&&(resume=next,true)
+  const made=[],asked=new Set(),img=()=>{const el={setAttribute(){},removeAttribute(){this.at=''},complete:false,set src(v){asked.add(this.at=v)},get src(){return this.at}};made.push(el);return el}
+  const {document:page}=globalThis;globalThis.document={createElement:tag=>tag==='img'?img():{setAttribute(){}}}
+  const j=createJourney(world,buildMap(layout),{getItem:()=>null,setItem(){},removeItem(){}},221,'all-cards');let sheets=true,guide=true,resume,cancel,taken=0
+  const wait=on=>(next,cancelled)=>on()&&(resume=next,cancel=cancelled,true)
   const talk=awakening(dialog,{trip:j,txt:(en,zh)=>zh,release(){},effect(){},hint(){},resumeWalk(){taken++;j.begin({newGame:true,teach:true})},
     waitForArt:wait(()=>sheets),waitForGuide:wait(()=>guide)})
   try{
     talk(false,true);assert(dialog.open);assert.equal(get('.rescue').fetchPriority,'high');assert(!get('.fujino').src,'one picture on the first page')
+    assert.deepEqual([...asked],['./art/awakening/rescue.webp']);assert(talk.unfinished())
     get('.advance').onclick();const line=get('.storyText p').textContent
     talk();assert.equal(get('.storyText p').textContent,line,'arriving sheets must not restart the opening')
-    get('.skip').onclick();assert(dialog.open);assert.equal(taken,0);assert(!get('.rescue').src,'unfinished pictures yield to the world')
-    get('.advance').onclick();assert(get('.rescue').src&&get('.chapel').src,'a cancelled wait asks for them again')
-    for(let i=0;!resume.name.includes('advance');i++){assert(i<20);get('.advance').onclick()}
+    get('.skip').onclick();assert(dialog.open);assert.equal(taken,0);assert(!get('.rescue').src&&made.every(el=>!el.src),'unfinished pictures yield to the world')
+    cancel();assert(get('.rescue').src&&get('.chapel').src&&made.some(el=>el.src),'a cancelled wait asks for them again')
+    for(let i=0;!resume.name.includes('advance');i++){
+      assert(i<20)
+      const before=new Set([...asked,...pictures.map(k=>get(k).src)]);get('.advance').onclick()
+      const shot=dialog.dataset.shot
+      for(const k of shot==='pair'?['.chapel','.yinling','.fujino']:['.'+shot])assert(before.has(get(k).src),'asked for a page ahead: '+get(k).src)
+    }
+    assert([...asked].some(src=>!src.includes('awakening')),'the first lesson too')
     assert.equal(taken,0,'the blade waits for the sheets');sheets=false;resume();assert.equal(taken,1);assert.equal(dialog.dataset.shot,'lesson')
     get('.skip').onclick();assert(dialog.open,'Fujino may still be on her way');guide=false;resume();assert(!dialog.open)
   }finally{globalThis.document=page}
@@ -66,25 +74,43 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
   // The wait itself: until her model is in, or as long after the sheets as the player had been reading.
   const source=read('game.js')
   const from=source.indexOf('  let guideArrives=null'),to=source.indexOf('  function startWalk(){',from);assert(from>0&&to>from)
+  const stage=given=>{
+    const all={art:null,late:{go(){}},behind:{},performance:{now:()=>0},setTimeout(){},setInterval(){},clearInterval(){},guideNPC:{arrive(){}},startWalk(){},
+      conversation:Object.assign(()=>{},{unfinished:()=>false}),regionLoading:{},...given}
+    return new Function(...Object.keys(all),source.slice(from,to)+';return [openEarly,waitForGuide]')(...Object.values(all))
+  }
   // [read for, pictures busy for, model needs, wait after the sheets]
   for(const [read,busy,model,expected] of [[20,0,400,20],[20,20,400,0],[200,50,400,150],[200,50,60,60],[200,0,0,0],[200,0,1e9,200]]){
-    let land,now=0;const timers=[],turn=()=>new Promise(setImmediate)
-    const picture={get complete(){return now>busy}};let tick
+    let land,now=0;const timers=[],turn=()=>new Promise(setImmediate);let tick
     const clock=async t=>{while(now<t){now++;if(now%5===0)tick?.()};for(const x of timers.filter(x=>x.at<=t))x.go();await turn()}
-    const later=(go,ms)=>timers.push({at:now+ms,go}),art=new Promise(r=>land=r)
-    const [openEarly,waitForGuide]=new Function('art','performance','setTimeout','guideNPC','startWalk','conversation','regionLoading','story','setInterval','clearInterval',
-      source.slice(from,to)+';return [openEarly,waitForGuide]')(art,{now:()=>now},later,{prepare:()=>new Promise(r=>later(r,model))},()=>{},()=>{},
-      {wait:(p,go)=>p.then(go)},{querySelectorAll:()=>[picture]},f=>{tick=f},()=>{tick=null})
+    const later=(go,ms)=>timers.push({at:now+ms,go}),art=new Promise(r=>land=r),behind={},talk=Object.assign(()=>{},{unfinished:()=>now<=busy})
+    const [openEarly,waitForGuide]=stage({art,behind,performance:{now:()=>now},setTimeout:later,guideNPC:{arrive:()=>new Promise(r=>later(r,model))},conversation:talk,
+      late:{go(){}},regionLoading:{wait:(p,go)=>p.then(go)},setInterval:f=>{tick=f},clearInterval:()=>{tick=null}})
     let left=null;openEarly();await clock(read);assert(waitForGuide(()=>left=now))
     await clock(300);assert.equal(left,null);land();await turn();await turn()
     for(let t=300;left===null&&t<900;t+=5)await clock(t)
     assert(Math.abs(left-300-expected)<=5,'left '+(left-300)+' ms after the sheets, not '+expected)
   }
   // Lost sheets must reach the panel with its Reload button, not strand the player or leave without them.
-  let lose,shown,left=false;const art=new Promise((_,bad)=>lose=bad)
-  const [openEarly,waitForGuide]=new Function('art','performance','guideNPC','startWalk','conversation','regionLoading','story','clearInterval','setInterval',
-    source.slice(from,to)+';return [openEarly,waitForGuide]')(art,{now:()=>0},{prepare(){assert.fail('no sheets, no model')}},()=>assert.fail('no sheets, no walk'),()=>{},
-    {wait:(p,go)=>{shown=p.then(go,()=>'reload')}},{querySelectorAll:()=>[]},()=>{},()=>{})
-  openEarly();assert(waitForGuide(()=>left=true));lose(Error('lost'));assert.equal(await shown,'reload');assert(!left);assert(waitForGuide(()=>{}),'still held on a second try')
+  {
+    let lose,shown,left=false;const art=new Promise((_,bad)=>lose=bad)
+    const [openEarly,waitForGuide]=stage({art,startWalk:()=>assert.fail('no sheets, no walk'),regionLoading:{wait:(p,go)=>{shown=p.then(go,()=>'reload')}}})
+    openEarly();assert(waitForGuide(()=>left=true));lose(Error('lost'));assert.equal(await shown,'reload');assert(!left);assert(waitForGuide(()=>{}),'still held on a second try')
+  }
+  // The line of late sheets: two at a time, none while a picture is missing, Fujino beside the last one.
+  {
+    const cut=source.indexOf('  const line=[],late={'),end=source.indexOf('  let art=loadTextures(lateMaps',cut);assert(cut>0&&end>cut)
+    const {late,line}=new Function(source.slice(cut,end)+';return {late,line}')(),going=[];let missing=true,guides=0
+    const ask=n=>{for(let i=0;i<n;i++)line.push(done=>going.push(done));late.go()}
+    ask(6);assert.equal(going.length,2,'the title starts them')
+    const behind={},regionLoading={active:false,wait(){}},[openEarly,waitForGuide]=stage({art:new Promise(()=>{}),late,behind,regionLoading,
+      conversation:Object.assign(()=>{},{unfinished:()=>missing}),guideNPC:{arrive(){guides++;assert.equal(behind.priority,'low','her files come after the pictures')}}})
+    openEarly();going[0]();going[1]();assert.equal(going.length,2,'the picture goes first')
+    missing=false;late.go();assert.equal(going.length,4)
+    missing=true;regionLoading.active=true;going[2]();assert.equal(going.length,5,'nobody reads behind the panel');assert.equal(guides,0)
+    regionLoading.active=missing=false;going[3]();assert.equal(going.length,6);assert.equal(guides,0)
+    going[4]();assert.equal(guides,1,'beside the last sheet');going[5]();assert.equal(guides,1)
+    waitForGuide(()=>{});assert(!('priority' in behind),'nobody is reading now')
+  }
 }
 console.log('PASS: the opening is readable while the late sheets arrive, and leaving it waits no longer than before.')

@@ -1,5 +1,5 @@
 import {G,catalog,equipment,actual,isLord} from './rpg.js'
-import {farewell} from './first-battle.js'
+import {farewell,lessonCard,sameCard} from './first-battle.js'
 import {outerLordLevel} from './chapter-enemy-levels.js'
 import {battleLesson} from './first-battle-hud.js'
 import {regions} from './regions.js'
@@ -201,9 +201,12 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     if(!trip.active)return
     const tip=trip.prompt(),prompt=tip==='向圣像祈祷 · 存档'?translate('Pray · Save','祈祷存档'):tip==='先击败外墙的绯月'?translate('Defeat Scarlet Moon to open this passage',tip):tip==='查看潮纹封印'?translate('Inspect tide seal',tip):
       tip==='扳动机关'?translate('Operate the mechanism',tip):tip==='查看工坊正门'?translate('Inspect the workshop gate',tip):
+      tip==='调查金针封纹'?translate('Inspect the needle seal',tip):tip==='查看西侧配重'?translate('Inspect the western counterweight',tip):
+      tip==='绞起西侧配重'?translate('Raise the western counterweight',tip):
       tip==='与墙边的人交谈'?translate('Talk to the person by the wall',tip):
       tip==='告诉重藏城门的事'?translate('Tell Juzo about the gate',tip):
       tip==='听重藏自言自语'?translate('Listen to Juzo',tip):tip==='看重藏开路'?translate('Watch Juzo clear the way',tip):
+      tip==='调查听风楼铜纹'?translate('Inspect the Listening Tower mark',tip):
       tip==='与重藏交谈'?translate('Speak to Juzo',tip):tip==='与藤乃交谈'?translate('Speak to Fujino',tip):tip
     const r=trip.current(),lord=isLord(r)
     const next=G.xpThreshold(s.lv+1),start=G.xpThreshold(s.lv)
@@ -222,7 +225,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const [west,east]=trip.map.avenuePlan?.seals||[]
     const flank=west?.open&&east?.open?'两侧门已开':west?.open?'西出还甲门':east?.open?'东出止乐门':''
     const approach=flank&&'北穿盾阵　·　'+flank
-    const way=trip.map.keep?({
+    const needle=trip.needleGuide
+    const way=needle?translate(...needle):trip.map.keep?({
       0:'北进王座厅　·　西上扶壁，东下运柩道',
       1:trip.map.keep.liftOpen?'井前乘梯去主塔上层':'升降梯要从主塔上层放下',
       6:'绕井南返　·　北行寻找守陵道',
@@ -292,7 +296,8 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       303:'北至时计塔南扉　·　两座工坊由钟腹相连'
     })[s.node]
     const openingGuide=trip.waitingPrayer?translate('Return along the carpet to the white-winged statue and choose Pray · Save.','沿红毯返回白翼圣像，走近后选择「祈祷存档」。'):trip.lessonPost&&(s.node===0||s.node===1)&&translate('Walk up to the ember spirit to enter battle.','走近前方的焰心火妖，就会自动进入战斗。')
-    const line=trip.error||openingGuide||dest||note||way||''
+    const wind=trip.windGuide
+    const line=trip.error||openingGuide||dest||(wind&&translate(...wind))||note||way||''
     const gear=equipment(s,'weapon'),risk=trip.risk
     const riskLabel={safe:translate('None','无'),low:translate('Low','低'),rising:translate('Rising','中'),high:translate('High','高')}[risk]
     const markup=button('gear',playerPic+'<span class="walkBars"><span class="row"><strong>银绫</strong><em>Lv. '+s.lv+'</em></span>'+
@@ -588,11 +593,29 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     line.innerHTML='<b>'+html(b.morph?G.forms.byBoss[b.morph.owner].name:families[b.arm])+'</b><span>'+html(cue)+'</span><em>'+html(next?'建议 '+next.name:'结束回合')+'</em>'
     return best
   }
+  // During the lesson only the card to play glows. A touch player's first tap
+  // covers the instructions with the card text, so the card itself says what is next.
+  function lessonPick(){
+    const h=s.battle.hand
+    return selection>=0&&lessonCard(G,s,h[selection])?selection:s.openingLesson.step==='card'?h.indexOf(s.openingLesson.uid):-1
+  }
+  const lessonWord=i=>i===selection?translate('Tap again','再点一次'):translate('Play this','出这张')
+  // The badge is hidden from screen readers, so the card's spoken name always repeats it.
+  function badge(card,mark){
+    card.querySelector('.linkMark').textContent=mark
+    card.setAttribute('aria-label',(+card.dataset.i+1)+' · '+card.dataset.name+'　'+mark+' '+card.spoken)
+  }
   function handMarks(){
+    const pick=guided()&&lessonPick()
     for(const card of hand.children){
       const i=+card.dataset.i
       card.classList.toggle('peek',i===selection)
       card.classList.toggle('queued',i===queued?.index)
+      card.classList.toggle('lessonTarget',i===pick)
+      if(pick===false)continue
+      card.classList.toggle('linkable',i===pick)
+      card.classList.toggle('recommended',i===pick)
+      badge(card,i===pick?lessonWord(i):'')
     }
   }
   function drawHand(){
@@ -602,6 +625,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     const order=[],best=comboGuide(b)
     const before=new Map(old.map(card=>[card,card.offsetLeft]))
     hand.style.setProperty('--cards',Math.max(n,1))
+    const taught=guided(),pick=taught?lessonPick():best
     for(const [index,id] of b.hand.entries()){
       const c=G.definition(s,id),origin=actual(c)
       const why=G.cardReason(s,index)
@@ -637,7 +661,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       const risk=p?.overheat&&!why
       const combo=!why&&p?.bond
       const flow=!why&&p?.aspect?.link
-      const mark=!why&&p?.blade?.open?'开刃':p?.vent?'排热':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===best?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
+      const mark=taught?index===pick?lessonWord(index):'':!why&&p?.blade?.open?'开刃':p?.vent?'排热':!why&&p?.returns?'将回手':risk?'过热':combo?combo.n===2?'极意':'连携':flow?flow:index===pick?'推荐':!why&&m?.finish?'终结':!why&&p?.boosted?'强化':''
       const tag=card.querySelector('.cardType')
       tag.classList.toggle('ruleCue',!!rule)
       tag.textContent=cue
@@ -646,10 +670,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       card.classList.toggle('resonant',!!(combo||flow))
       card.classList.toggle('zenith',combo?.n===2||!!flow)
       card.classList.toggle('linkable',!!mark)
-      card.classList.toggle('recommended',index===best)
+      card.classList.toggle('recommended',index===pick)
+      card.classList.toggle('lessonTarget',taught&&index===pick)
       card.classList.toggle('lastLink',!!m?.finish)
-      card.querySelector('.linkMark').textContent=mark
-      card.setAttribute('aria-label',(index+1)+' · '+handName(c)+'　'+mark+' '+description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):''))
+      card.spoken=description(c)+(rule?'　'+rule.label+'　'+rule.text+' '+(rule.chain||''):'')+(why?'　'+why:p?'　'+forecast(b,c,p):'')
+      badge(card,mark)
       card.setAttribute('aria-disabled',!!why)
       card.classList.toggle('locked',!!why)
       card.classList.toggle('usingHeat',p?.price?p.price.mode==='vent'||p.price.mode==='cool':usesHeat(m))
@@ -764,6 +789,11 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     clearTimeout(noticeTimer)
     if(text)noticeTimer=setTimeout(()=>message.hidden=true,2380)
   }
+  // Put the card text away first: it would hide the very step this points back to.
+  function lessonNotice(card){
+    dismissExplanation()
+    notice(card?translate('Play the highlighted card, or skip guidance.','请打出高亮的牌，或跳过教学。'):translate('Finish this step, or skip guidance.','请先完成当前步骤，或跳过教学。'))
+  }
   function act(action,releaseRect){
     if(!s.battle||teaching())return
     if(duel.locked){
@@ -860,7 +890,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
     // A touch that opened this dialog on pointerup can also send a click to the card beneath it.
     let pressed
     if(guided()&&s.openingLesson.discard)for(const btn of options.querySelectorAll('[data-choice]')){
-      const allowed=pick.options[+btn.dataset.choice]===s.openingLesson.discard
+      const allowed=sameCard(G,s,pick.options[+btn.dataset.choice],s.openingLesson.discard)
       btn.disabled=!allowed;btn.classList.toggle('lessonTarget',allowed)
     }
     options.onpointerdown=e=>{pressed=e.target.closest('[data-choice]')}
@@ -874,7 +904,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
   function use(i,releaseRect,tapped=false){
     const b=s.battle,id=b?.hand[i]
     if(!canLink()||!id)return
-    if(guided()&&(s.openingLesson.step!=='card'||id!==s.openingLesson.uid))return notice(translate('Play the highlighted card, or skip guidance.','请打出高亮的牌，或跳过教学。'))
+    if(guided()&&!lessonCard(G,s,id))return lessonNotice(s.openingLesson.step==='card')
     if(G.cardReason(s,i)){explain(i,tapped);return}
     const c=G.definition(s,id)
     if((G.combos.great.chooses(c.move)||G.mirror.needs(c.move)||G.book.chooses(c.move)||c.move?.sleeve)&&!demo)return chooseHand(i,c,releaseRect)
@@ -1298,7 +1328,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
         if(trip.lessonAdvance(s.openingLesson.step,type==='guideSkip')){cancelDrag();selection=-1;$('explain').hidden=true;status()}
         return
       }
-      if(['auto','potion','endTurn','target'].includes(type))return notice(translate('Finish this step, or skip guidance.','请先完成当前步骤，或跳过教学。'))
+      if(['auto','potion','endTurn','target'].includes(type))return lessonNotice()
     }
     if(type==='roster'&&trip.style)return characters()
     if(type==='exitPractice'&&trip.style){
@@ -1413,7 +1443,7 @@ export function createPlay({trip:campaign,duel,camera,roster,releaseParkedPracti
       selection=-1;use(i,releaseRect,e.pointerType==='touch')
     }else{
       selection=i
-      for(const c of hand.children)c.classList.toggle('peek',c===card)
+      handMarks()
       explain(i,true)
     }
   }

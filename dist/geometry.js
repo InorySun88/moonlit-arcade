@@ -259,3 +259,22 @@ export async function loadTextures(files,turn){
   }))
   return Object.fromEntries(entries)
 }
+
+// The separate handle lets existing enemy materials pick up the real wing after
+// a slow download. Until then both maps sample the exact same hide pixels.
+export function loadEnemyWing(hide){
+  const wing=new T.Texture()
+  wing.colorSpace=T.SRGBColorSpace
+  wing.anisotropy=4
+  wing.wrapS=wing.wrapT=T.RepeatWrapping
+  // Mark a fresh handle before borrowing the source; do not dirty a resident hide.
+  wing.needsUpdate=true
+  wing.source=hide.source
+  loadTextures(['wing']).then(({wing:ready})=>{
+    // Unlink while the old source is still set. Other materials may still use it.
+    wing.dispose()
+    wing.source=ready.source
+    wing.needsUpdate=true
+  }).catch(()=>console.warn('Enemy wing texture unavailable; using the hide texture.'))
+  return wing
+}

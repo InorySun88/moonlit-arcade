@@ -12,9 +12,28 @@ const {G}=await import('../../../dist/rpg.js')
 const {disciplines,practice}=await import('../../../dist/practice.js')
 const {cues}=await import('../../../dist/duel.js')
 
+let reference
 for(const tier of ['lite','full']){
   const file=modelFile('sosuke',tier),bytes=read('art/cast/'+file)
   const g=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  assert.equal(g.skins.length,1)
+  const joints=g.skins[0].joints.map(i=>g.nodes[i].name)
+  assert.equal(joints.length,43)
+  assert.equal(new Set(joints).size,43)
+  assert.equal(g.animations.length,24)
+  // Both tiers drive the same rig and face on the same clock, even during a strike.
+  const bin=28+bytes.readUInt32LE(12)
+  function view(index){
+    const v=g.bufferViews[g.accessors[index].bufferView]
+    const start=bin+(v.byteOffset||0)
+    return bytes.subarray(start,start+v.byteLength)
+  }
+  const tracks=g.animations.map(a=>[a.name,a.channels.map(({target,sampler})=>{
+    const s=a.samplers[sampler]
+    return [g.nodes[target.node].name,target.path,s.interpolation,view(s.input),view(s.output)]
+  })])
+  if(reference)assert.deepEqual({joints,tracks},reference)
+  else reference={joints,tracks}
   const profile=g.meshes.findIndex(m=>m.name==='Profile')
   const face=g.meshes[profile],node=g.nodes.findIndex(n=>n.mesh===profile)
   assert.deepEqual(face.extras.targetNames,['Blink','Focus','Ease'])

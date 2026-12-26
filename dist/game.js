@@ -615,7 +615,7 @@ async function boot(){
   const radar=minimap(trip)
   const gates=()=>map.curtain?map.curtain.revision:map.vintage?
     (trip.state.roomExploration?.cellar||0)|(map.vintage.home.open?8192:0):
-    trip.state.roomExploration?.[map.survey?.key||(map.chapel?'chapel':'avenueGates')]||0
+    (trip.state.roomExploration?.[map.survey?.key||(map.chapel?'chapel':'avenueGates')]||0)+(map.routeRevision?.()||0)*65536
   const direction=document.createElement('button')
   direction.id='wallGuide'
   direction.hidden=true
@@ -648,7 +648,7 @@ async function boot(){
     const t=map.at(player.x,player.z,player.y)
     const hint=arrivalHint // a route arrival must not replace an active guard warning
     if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
-      const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:trip.lessonPost||wallTarget(map,trip.state,t)
+      const target=map.avenuePlan?(map.routeTarget?.(t)||map.zones.get(trip.state.bosses['1:44']?43:44).center):trip.lessonPost||wallTarget(map,trip.state,t)
       if(target!==trail?.target)trail=target?{map,target,auto:true}:null
     }
     if(map.vintage&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
@@ -1465,14 +1465,14 @@ async function boot(){
       regionLoading.wait(read,resume)
       return true
     }
-    function go(area,pos,facing,name){
+    function go(area,pos,facing,name,method='atlas'){
       const visit=chart.open&&preview()
       const walking=chart.open&&(map.chapel||area.chapel?'礼拜堂':map.vintage||area.vintage?'北窖':'')
       // A tour launched from a campaign may not jump behind its tide seal. The
       // title's non-saving model viewer remains independent of campaign progress.
       const activeTour=visit&&view==='walk'&&!tour?.title&&trip.active
       const lock=activeTour?trip.depthReason(area.area.id,area.at(pos.x,pos.z,pos.y)):''
-      const why=visit?lock:trip.travelReason(area.area.id,pos)||(walking?walking+'请沿路标步行或从相连的门通过':'')
+      const why=visit?lock:trip.travelReason(area.area.id,pos,method)||(walking?walking+'请沿路标步行或从相连的门通过':'')
       const reason=why===depthLock?txt(depthLockEn,depthLock):why
       if(reason){
         const t=area.at(pos.x,pos.z,pos.y)
@@ -1493,7 +1493,7 @@ async function boot(){
         else hint(reason)
         return
       }
-      if(waitForPainter(area,()=>go(area,pos,facing,name)))return
+      if(waitForPainter(area,()=>go(area,pos,facing,name,method)))return
       trail=null
       release()
       if(chart.open)chart.close()
@@ -1508,7 +1508,7 @@ async function boot(){
         reset({...pos,yaw:facing},area)
         setView('walk')
       }else{
-        const result=trip.travel(area.area.id,pos,facing)
+        const result=trip.travel(area.area.id,pos,facing,method)
         if(!result?.ok)return hint(result?.reason||'无法前往')
         reset({...pos,yaw:facing})
         if(trip.state.battle)play.begin()
@@ -1580,7 +1580,7 @@ async function boot(){
         const {x,z,h:y}=port.end
         audio.effect('boon')
         const pin=trail
-        go(trip.area(port.to),{x,z,y},port.yaw,txt(port.en,port.name))
+        go(trip.area(port.to),{x,z,y},port.yaw,txt(port.en,port.name),'paired')
         if(pin?.map===map){
           const tower=port.end.zone.outpost
           const cache=pin.auto&&map.curtain&&tower?.landing===port.end&&map.zones.get(tower.reward).caches.find(trip.unopened)
@@ -1591,7 +1591,7 @@ async function boot(){
       const next=trip.area(port.to),end=next.ports.find(p=>p.room===port.dest&&p.to===map.area.id&&p.dest===port.room)
       const {x,z,h:y}=end.cell
       const south=port.room===534&&port.to===1
-      go(next,{x,z,y},south?PI:wrap(end.yaw+PI),cn?port.name||next.area.name:port.en||next.area.en)
+      go(next,{x,z,y},south?PI:wrap(end.yaw+PI),cn?port.name||next.area.name:port.en||next.area.en,'paired')
     }
     function goLift(area,level){
       const s=area.lift.stops[level-1]

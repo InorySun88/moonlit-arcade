@@ -17,6 +17,10 @@ export function checkAvenueGuard({G,make,newMemory,enterCity,pos}){
   }
   const store=newMemory(),j=make(store,'all-cards');enterCity(j)
   const room=j.map.zones.get(158),tile=c=>room.cells.find(t=>t.cell===c),center=tile(5),p=pos(tile(4)),s=j.state
+  // This guard-only fixture models an old visit to the pre-existing room.
+  // Its ordinary-clear and false-win negative tests remain unchanged; the
+  // new integrated route separately proves arrival through the new door.
+  s.roomExploration.chapterTwoSealRoute.legacy158=true
   const base=credits(s)
   const collateral=j.map.zones.get(7).cells[0];j.enter(pos(collateral),0)
   assert(G.startBattle(s,{zone:1,node:7,fieldCell:collateral.cell,type:'战斗',roaming:true,monsters:[{id:foe}],waves:[]}).ok)

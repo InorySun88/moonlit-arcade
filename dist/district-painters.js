@@ -2,7 +2,7 @@
 // compares every set with the loader below, including Chapel's shared Avenue.
 const skyline='avenue-skyline chapel-lantern skybridge-calyx'
 const cellarCraft='cellar-arcade cellar-banquet cellar-craft cellar-decanter cellar-inlay cellar-stores cellar-workshop'
-const avenue=`avenue avenue-foundations avenue-monuments ${skyline} ${cellarCraft}`
+const avenue=`avenue avenue-route-grilles avenue-foundations avenue-monuments ${skyline} ${cellarCraft}`
 const savedPainterModules=[
   '',avenue,`chapel chapel-craft chapel-furnish chapel-nave chapel-porch chapel-rooms chapel-wings ${avenue}`,
   `archive archive-displays archive-furnish archive-orrery archive-panels ${skyline}`,

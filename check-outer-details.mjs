@@ -1,3 +1,4 @@
+import './check-observatory-walk.mjs'
 import './check-foe-warmup.mjs'
 import './test-district-painters.mjs'
 import './check-outer-fitting-proxy.mjs'
@@ -27,6 +28,38 @@ const run=createJourney(JSON.parse(read('rules/world-map.json')),map,null,782347
 const scene=new T.Scene(),kit=solidKit(JSON.parse(read('sculta.json')))
 const lights=lighting(scene,{})
 const castle=buildCastle(scene,map,kit,lights)
+// The rooftop is a walkable bank, not a rectangular wall panel. Probe the
+// actual placed mesh against the unchanged character floor in three lanes.
+{
+  const s=map.steps.find(s=>s.rubble),at=(t,side)=>new T.Vector3(
+    s.x-(1-t)*s.length*s.dx-side*s.dz,s.base+(s.h-s.base)*t,s.z-(1-t)*s.length*s.dz+side*s.dx)
+  castle.update(at(.5,0))
+  const mesh=scene.children.find(o=>o.geometry?.name==='Royal Terrace scree bed')
+  assert.equal(mesh?.count,1,'missing debris bank on terrace')
+  assert(mesh.layers.isEnabled(1),'bank not drawn in the shadow pass')
+  assert(mesh.material!==lights.surfaces.stone,'wall brick texture on walkable debris')
+  const flakes=scene.children.find(o=>o.geometry?.name==='Royal Terrace stone flakes')
+  assert(flakes?.count>=30,'missing broken fragments from walking surface and shoulders')
+  const bed=new T.Mesh(mesh.geometry,mesh.material)
+  mesh.getMatrixAt(0,bed.matrix);bed.matrixAutoUpdate=false;bed.updateMatrixWorld(true)
+  const ray=new T.Raycaster(),up=new T.Vector3(0,7,0),down=new T.Vector3(0,-1,0)
+  const surface=p=>{ray.set(p.clone().add(up),down);return ray.intersectObject(bed)[0]?.point.y}
+  for(const offset of [-1.1,0,1.1])for(const dir of [-1,1]){
+    const start=at(dir>0?0:1,offset);start.x-=dir*.13*s.dx;start.z-=dir*.13*s.dz
+    const end=at(dir>0?1:0,offset);end.x+=dir*.13*s.dx;end.z+=dir*.13*s.dz
+    const p=start.clone();map.walk(p,end.x-start.x,end.z-start.z)
+    assert(p.distanceTo(end)<.002,'bank changed a traversable ascent/descent')
+    for(const t of [.07,.30,.53,.79,.96]){
+      const q=at(t,offset),floor=map.floor(q.x,q.z,false,q.y)
+      assert(Math.abs(surface(q)-floor)<.082,'bank detaches from feet at '+t+'/'+offset)
+    }
+  }
+  // The shoulders slope down into the roof, unlike the sides of a box.
+  for(const side of [-1,1]){
+    const q=at(.49,side*(s.width*.5+.42))
+    assert(surface(q)<q.y-.35,'flat kerb beside the approach')
+  }
+}
 // The outer wall draws welded copies of the carved kit: the same corners, bit for
 // bit, without a separate vertex for every triangle and none that nothing uses.
 {
@@ -99,6 +132,64 @@ assert.equal(map.lift.stops.length,0)
 function without(post){
   return {...map,arches:map.arches.filter(e=>e.cell!==post&&e.other!==post),
     at(x,z,h){const t=map.at(x,z,h);return t===post?undefined:t}}
+}
+// Through the Royal Works door, the two bearings from the west lip of the
+// forecourt used to see the sky between scarp stones and under upper floors.
+// Exercise the live, culled, textured masonry, not a count of source meshes.
+{
+  const north=w.tree.edge.z,south=north+3*7.6
+  const at=new T.Vector3(-3*7.6,1.5,south+1.4)
+  assert.equal(map.at(at.x,at.z,0).id,85)
+  const view=new T.PerspectiveCamera(48,884/398,.12,2600),v=new T.Vector3()
+  const ray=new T.Raycaster(),meshes=()=>scene.children.filter(o=>o.visible&&o.isInstancedMesh&&(o.layers.mask&1))
+  for(const [yaw,targets] of [
+    [-.34,[[-.95,-.22],[.17,-.10],[.52,-.11],[.68,-.11]]],
+    [-1.07,[[-.24,.035],[-.15,.095],[.13,-.48],[.17,-.24],[.77,-.10]]]
+  ]){
+    v.set(Math.sin(yaw),0,-Math.cos(yaw))
+    view.position.copy(at).addScaledVector(v,-3.4)
+    view.lookAt(v.clone().add(view.position));view.updateMatrixWorld()
+    castle.update(view.position,.05,view,0);scene.updateMatrixWorld(true)
+    const drawn=meshes();for(const o of drawn)o.computeBoundingSphere()
+    for(const [x,y] of targets){
+      ray.setFromCamera(new T.Vector2(x,y),view);ray.far=112
+      assert(ray.intersectObjects(drawn,false).length,'sky through the forecourt at '+[yaw,x,y])
+    }
+    // The hollow itself must remain deep and unroofed even where direction
+    // lines and the sky are now correctly occluded beyond the far bank.
+    ray.set(new T.Vector3(-14,.5,(north+south)/2),new T.Vector3(0,-1,0));ray.far=19
+    assert.equal(ray.intersectObjects(drawn,false).length,0,'rift gained a false bed at street level')
+  }
+  // Actual follow cameras after the well-gate exit (884×398, marker 357 m).
+  // With the west rampart floating above the rocks, the three low rays in
+  // each bearing all reached the sky even though the coarse samples passed.
+  for(const [eye,yaw,slit,sky] of [
+    [[-10.4025115614,.9856875931,-433.1040229108],1.02,[[810,252],[851,250],[866,251]],[500,28]],
+    [[-13.5963357288,.9856875931,-430.4353066060],.23,[[335,250],[379,249],[447,247]],[340,28]]
+  ]){
+    view.position.fromArray(eye);view.rotation.set(.095,yaw,0,'YXZ');view.updateMatrixWorld()
+    castle.update(view.position,.05,view,0);scene.updateMatrixWorld(true)
+    const drawn=meshes();for(const o of drawn)o.computeBoundingSphere()
+    function pixel(x,y){
+      ray.setFromCamera(new T.Vector2(2*(x+.5)/884-1,1-2*(y+.5)/398),view);ray.far=180
+      return ray.intersectObjects(drawn,false)[0]
+    }
+    for(const [x,y] of slit){
+      const p=pixel(x,y)?.point
+      assert(p&&p.x>-49.7&&p.x<-49.35&&p.z>-612&&p.z<-475&&p.y<-.47,
+        'missing west rampart footing at follow-camera pixel '+[yaw,x,y])
+    }
+    assert.equal(pixel(...sky),undefined,'the rampart masked the open sky')
+    if(yaw===1.02){
+      const hit=pixel(863,258)
+      assert(hit&&Math.abs(hit.distance-41.3)<.1&&Math.abs(hit.point.y+.14)<.01,
+        'the near stone in front of the wall was covered')
+    }
+  }
+  assert(!w.tree.open)
+  const p={x:at.x,y:0,z:at.z}
+  for(let n=0;n<80;n++)map.walk(p,0,-.18,.29)
+  assert(map.at(p.x,p.z,0)?.id===85&&p.z>south,'a visual foundation became a walkable shortcut')
 }
 const {breach,winch}=w,guard=map.zones.get(5).bossTile
 const bricks=scene.getObjectByName('Outer Wall · 裂墙')
@@ -229,13 +320,15 @@ castle.update(eye(breach.trigger),.05,camera,0)
 assert(bricks.visible&&!scene.getObjectByName('Outer Wall · 裂缝').visible)
 for(let n=0;n<32;n++)castle.update(eye(breach.trigger),.05,camera,0)
 assert(!bricks.visible)
-assert.equal(wallDirections(map,w.clock.trigger).get(start).steps,105)
+// Pin the approach to the roof separately from the first Observatory descent.
+const firstDescent=wallDirections(map,w.clock.trigger).get(w.jump.to).steps
+assert.equal(wallDirections(map,w.clock.trigger).get(start).steps-firstDescent,105-35)
 assert(!wallDirections(map,throne).has(start))
 assert(!wallDirections(map,w.jump.from).has(w.jump.to))
 assert(wallDirections(map,w.sluice.trigger).has(start))
 const nominal=wallDirections(map,throne,false)
-assert.equal(nominal.get(start).steps,112)
-assert.equal(nominal.get(breach.trigger).steps+58,144)
+assert.equal(nominal.get(start).steps-firstDescent,112-35)
+assert.equal(nominal.get(breach.trigger).steps+58-firstDescent,144-35)
 const first=new Set()
 for(let t=start;t;t=nominal.get(t).to)first.add(t)
 for(const t of [breach.trigger,w.jump.from,w.jump.to,w.clock.trigger,...[840,37].map(id=>map.zones.get(id).bossTile)])assert(first.has(t))
@@ -285,7 +378,7 @@ for(const t of map.tiles.values())if(t.log){
 w.royal.open=w.outer.open=true
 assert(!wallDirections(map,throne).has(start))
 w.clock.open=true
-assert.equal(wallDirections(map,throne).get(start).steps,110)
+assert.equal(wallDirections(map,throne).get(start).steps-firstDescent,110-35)
 w.tree.open=true
 assert.equal(wallDirections(map,throne).get(start).steps,40)
 const wallDirectionsToStart=wallDirections(map,start)
@@ -333,6 +426,9 @@ function inspectSpots(){
 }
 assert.equal(inspectSpots(),map.tiles.size-2)
 for(const gate of map.curtain.devices)gate.open=true
+// Include the automatic return grilles before measuring the UNLOCKED stair apertures.
+for(const circuit of map.curtain.observatory)for(const shutter of circuit.shutters)shutter.open=true
+castle.update(eye(map.zones.get(912).cells[0]),0,camera,0)
 assert.equal(inspectSpots(),map.tiles.size)
 
 // An overhead pipe, pendant or arch can clip the follow camera without
@@ -346,6 +442,43 @@ for(const {cell,other,x,z,nx,nz} of map.arches){
     camera.position.copy(p);camera.lookAt(u,h+3,v);camera.updateMatrixWorld()
     const ray=new T.Raycaster(p,up,0,2.65)
     assert.equal(ray.intersectObjects(visibleMeshes(p,h),false).length,0,'low headroom '+cell.id+'–'+other.id+' at '+k)
+  }
+}
+// The headroom ray runs along a wall that fills the doorway. Look through each
+// flight as well, at waist and eye height, on the way up and on the way down.
+{
+  const blocked=new Set()
+  for(const {cell,other,x,z,nx,nz,stair} of map.arches)if(stair)for(const [t,s] of [[cell,1],[other,-1]]){
+    const meshes=visibleMeshes(eye(t),t.h)
+    const at=(k,u,h)=>{const a=x+k*nx+u*nz,b=z+k*nz+u*nx;return new T.Vector3(a,map.floor(a,b,false,h),b)}
+    for(const u of [-.9,0,.9])for(const y of [.9,1.5]){
+      const from=at(-1.5*s,u,t.h),to=at(1.5*s,u,t===cell?other.h:cell.h).sub(from),far=to.length()
+      from.y+=y
+      if(new T.Raycaster(from,to.normalize(),0,far).intersectObjects(meshes,false).length)blocked.add(cell.id+'–'+other.id)
+    }
+  }
+  assert.deepEqual([...blocked],[],'masonry or a window stands in the doorway of a flight')
+}
+// Rooms under a landing: closed towards it, and free of the rails overhead.
+{
+  const bare=buildMap(JSON.parse(read('area.json'))),holes=[],rails=[]
+  const edges=new Set([...bare.walls,...bare.arches].flatMap(e=>[e.cell,e.other].map(t=>t&&[t.id,t.cell,t.x,t.z,t.h,e.x.toFixed(1),e.z.toFixed(1)].join())))
+  for(const {cells} of bare.zones.values())for(const t of cells)for(const [a,b] of [[0,-1],[1,0],[0,1],[-1,0]])
+    if(bare.at(t.x+7.6*a,t.z+7.6*b,t.h)?.id!==t.id&&!edges.has([t.id,t.cell,t.x,t.z,t.h,(t.x+3.8*a).toFixed(1),(t.z+3.8*b).toFixed(1)].join()))holes.push(t.id)
+  for(const s of bare.steps)if(s.large)for(const side of [-1,1])for(let k=.3;k<s.length;k+=.3){
+    const x=s.x-k*s.dx+side*s.dz*s.width/2,z=s.z-k*s.dz+side*s.dx*s.width/2,y=s.base-4.48,t=bare.at(x,z,y)
+    if(t&&!t.steps&&Math.abs(t.h-y)<.01&&Math.max(Math.abs(x-t.x),Math.abs(z-t.z))<3.1&&!bare.clear(x,z,.29,0,t.h))rails.push(t.id)
+  }
+  assert.deepEqual(holes,[],'no wall between a room and the landing beside it')
+  assert.deepEqual([...new Set(rails)],[],'rails of the flight overhead stop the player')
+  // A save made in the open gap can stand inside the new wall or its furniture.
+  for(const [id,x,z] of [[888,34.5,-418],[888,35.5,-418],[900,34.5,-387.6],[900,35.5,-387.6],[909,34.5,-395.2],[909,35.5,-395.2]]){
+    const y=map.zones.get(id).height,p={x,y,z}
+    assert(!map.clear(x,z,.29,0,y),'new wall or fitting '+id)
+    map.walk(p,3,0)
+    assert(Math.abs(p.x-x-3)<.01&&p.y===y,'old save stuck in '+id)
+    map.walk(p,-6,0)
+    assert(p.x>35.5,'walked back into the wall of '+id)
   }
 }
 
@@ -751,3 +884,4 @@ for(const mode of ['challenge','all-cards']){
 }
 console.log('01 verified',map.zones.size,'rooms,',map.tiles.size,'cells,',map.steps.length,'stairs and five named rewards.')
 await import('./check-way-signs.mjs')
+await import('./check-workshop-pacing.mjs')

@@ -81,7 +81,11 @@ function campaign(seed,kind,route){
     if(!b)return
     const start=kit(),t={room:s.node,kind:b.roomBossId?'lord':b.encounterContext?.roaming?'roaming':'fixed',foes:b.enemies.map(e=>e.monsterId),
       levels:b.enemies.map(e=>e.level),hp:b.enemies.map(e=>e.maxhp),atk:b.enemies.map(e=>e.atk),startHP:s.hp}
-    if(b.roomBossId==='lord_0')bossKit=start
+    if(b.roomBossId==='lord_0'){
+      bossKit=start
+      // Observe actual enemy damage, defence cards and thresholds. Never modify the pilot.
+      t.crownTelemetry={guardCards:0,shieldAbsorbed:0,evades:0,phases:0}
+    }
     const chapter=!s.bosses['0:43']
     if(chapter)assert.equal(b.arm,'katana')
     let turns=0
@@ -91,6 +95,13 @@ function campaign(seed,kind,route){
       const r=act({type:'auto'})
       if(!chapter)continue // The post-victory passage witness has unrestricted combat.
       for(const e of r.events){
+        const c=t.crownTelemetry
+        if(c){
+          if(e.type==='card-start'&&e.id==='katana_retreat')c.guardCards++
+          if(e.type==='damage'&&e.target==='player')c.shieldAbsorbed+=e.shield||0
+          if(e.type==='evade'&&e.target==='player')c.evades++
+          if(e.type==='boss-phase')c.phases++
+        }
         assert.notEqual(e.type,'weapon-swap')
         if(e.type==='card-start'){
           assert(moves.has(e.id)&&s.souls.red[e.id]>0,'unearned/off-school play '+e.id)

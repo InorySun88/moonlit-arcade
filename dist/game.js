@@ -12,7 +12,7 @@ import {awakening} from './awakening.js'
 import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
-import {bindModelQuality} from './character-model.js'
+import {bindModelQuality,behind} from './character-model.js'
 import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
@@ -187,7 +187,25 @@ async function boot(){
   if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
   // Don't start another image wave for an attempt whose required data, wall
   // construction or title art failed. The successful title needn't await it.
-  let art=loadTextures(lateMaps).then(ready=>{
+  // Everybody asks for all of them at once, except a new player on the way to the opening: there
+  // a few at a time, the small ones first, and none while a page still lacks its picture. Over
+  // HTTP/1.1 all of them together would hold every connection, and the picture would come last.
+  const newcomer=trip.awakening&&!demo&&fieldModel&&!params.has('map')
+  if(newcomer)lateMaps.sort((a,b)=>b.startsWith('painting')-a.startsWith('painting'))
+  // Three small ones keep a slow line busy. A fast one (over 400 bytes a millisecond so far) would
+  // idle between them, so it gets the six a browser opens anyway.
+  const slow=newcomer&&performance.getEntriesByType('resource').reduce((sum,e)=>sum+e.encodedBodySize,0)<400*performance.now()
+  const line=[],late={loading:0,room:()=>newcomer?slow?3:6:Infinity,last(){},
+    // Any other way out of the title.
+    all(){late.room=()=>Infinity;late.go()},
+    go(){
+      while(line.length&&late.loading<late.room()){
+        late.loading++
+        line.shift()(()=>{late.loading--;late.go()})
+      }
+      if(!line.length&&late.loading<2)late.last()
+    }}
+  let art=loadTextures(lateMaps,()=>new Promise(start=>{line.push(start);late.go()})).then(ready=>{
     for(const [name,{image}] of Object.entries(ready)){
       tex[name].image=image
       tex[name].needsUpdate=true
@@ -196,7 +214,7 @@ async function boot(){
   })
   // Tours, direct links and the procedural fallback draw them straight away.
   if(demo||!fieldModel||params.has('map'))await art
-  else art.catch(e=>console.warn('标题之后的贴图读取失败。',e))
+  else art.catch(e=>{art.failed=true;console.warn('标题之后的贴图读取失败。',e)})
   // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   load.value=55
@@ -383,7 +401,54 @@ async function boot(){
     velocity.setScalar(0);walkSpeed=intent=turn=0;portrait=false;entrance=null
     currentRoom=-1;stamp()
   }
+  // The opening covers the whole view, so read it while the late sheets arrive, then Fujino. Its own
+  // pictures come first. Leaving waits for all of them, but never past the moment the opening would
+  // have ended had it only begun once the sheets were in: take off the time its pictures held those
+  // up, and the round trips lost in the change.
+  let guideArrives=null,leaving=false
+  function openEarly(){
+    const opened=performance.now(),sheets=art
+    leaving=false
+    // Several connections share the line. A single one sends the pictures first.
+    const shared=/^http\/1/.test(performance.getEntriesByType('navigation')[0]?.nextHopProtocol)
+    let landed,busy=0,seen=opened,guide
+    const watch=setInterval(()=>{
+      if(!story.open)return clearInterval(watch)
+      const now=performance.now(),pictures=conversation.unfinished()
+      if(pictures&&!landed)busy+=(now-seen)*(shared?pictures/(pictures+late.loading):1)
+      seen=now
+      late.go()
+    },50)
+    late.room=()=>regionLoading.active?6:conversation.unfinished()?0:3
+    late.last=()=>{
+      // On a shared line she would slow the last sheets, and the player already waits for those.
+      if(guide||shared&&leaving&&!landed)return
+      // Behind the last sheet too, or one connection would send her first and hold up the walk.
+      behind.priority='low'
+      guide=guideNPC.arrive()
+      if(leaving)delete behind.priority
+    }
+    const arrived=sheets.then(()=>{landed=performance.now();late.last();startWalk();return guide})
+    guideArrives=()=>{
+      const read=performance.now()-opened
+      return sheets.then(()=>Promise.race([arrived,new Promise(done=>setTimeout(done,landed+read-busy-300-performance.now()))]))
+    }
+    arrived.then(()=>guideArrives=null,()=>{}).then(()=>delete behind.priority)
+    conversation(false,true)
+    late.go()
+  }
+  function waitForGuide(resume,cancelled){
+    if(!guideArrives)return false
+    if(!regionLoading.active){
+      leaving=true
+      delete behind.priority
+      regionLoading.wait(guideArrives(),()=>{guideArrives=null;resume()},'',()=>{leaving=false;cancelled?.()})
+      late.go()
+    }
+    return true
+  }
   function startWalk(){
+    if(trip.awakening&&art&&!story.open)return openEarly()
     if(trip.awakening){
       guideNPC.prepare()
       conversation()
@@ -502,13 +567,14 @@ async function boot(){
     setView('title')
     cover()
   }
-  function waitForArt(resume){
+  function waitForArt(resume,cancelled){
     if(!art)return false
-    if(!regionLoading.active)regionLoading.wait(art,resume)
+    if(!story.open)late.all()
+    if(!regionLoading.active)regionLoading.wait(art,resume,'',cancelled)
     return true
   }
   function enter(){
-    if(trip.blocked||waitForArt(enter))return
+    if(trip.blocked||(!trip.awakening||art?.failed)&&waitForArt(enter))return
     if(!trip.checkArrival(mount))return title()
     if(trip.replacing&&!window.confirm(txt(
       'Replace this mode’s unreadable save when you take the blade or skip the opening? Backups and older saves are kept.',
@@ -1251,6 +1317,7 @@ async function boot(){
       $('manageSave').hidden=view!=='title'
       caption('resume',view==='title'?txt('Done','完成'):txt('Resume','继续'))
       if(d===chart){
+        late.all()
         drawMap(initialRegion)
         return true
       }
@@ -1305,7 +1372,7 @@ async function boot(){
       }
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,playAction:playStoryAction})
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,playAction:playStoryAction,waitForArt,waitForGuide})
     talk.onclick=()=>{
       if(view!=='walk'||tour||talk.hidden||paused()||!fujinoPost(map,trip.state))return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')

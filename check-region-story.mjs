@@ -156,3 +156,5 @@ for(const mode of ['all-cards','challenge']){
  reading.save();const final=load();assert(final.saved&&!final.incompatible);check3d(final.state)
 }
 console.log('Both 3D save slots can Continue with a retired scene active; progress, equipped weapon and rollback survive a second write and load.')
+// Runs in CI with this file.
+await import('./check-opening-wait.mjs')

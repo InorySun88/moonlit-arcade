@@ -36,6 +36,7 @@ function campaign(seed,kind,route){
   buildCastle(scene,j.map,kitRenderer,lighting(scene,{}))
   const events=fieldEvents(scene,j,kitRenderer,tex),solidColliders=j.map.blocks.length
   let p={...j.begin()},time=0,metres=0,steps=0,done=false,stopped=false,bossKit=null,restUntil=-1,training=false
+  let roofStep=null,eastDescentSteps=null,royalWell
   const generated={},used={},acquired={},gearUsed={},gearSeen={},chests=[],battles=[],visits=new Set()
   const kit=()=>({level:s.lv,hp:s.hp,maxhp:s.maxhp,potions:s.potions,atk:s.atk,def:s.def,deck:counted(s.loadouts.katana),
     gear:Object.fromEntries(Object.entries(s.equipment).map(([k,u])=>{const g=s.items.find(g=>g.uid===u);return [k,g?[g.templateId||g.name,g.quality,g.upgrade]:null]}))})
@@ -141,6 +142,10 @@ function campaign(seed,kind,route){
         p=point(next);visits.add(s.node)
       }else{step(next);steps++}
       here=next
+      if(kind==='normal'){
+        if(here===j.map.curtain.jump.to&&roofStep==null)roofStep=steps
+        if(here===j.map.curtain.clock.trigger&&roofStep!=null&&eastDescentSteps==null)eastDescentSteps=steps-roofStep
+      }
     }
     if(!stopped)camp()
   }
@@ -167,8 +172,14 @@ function campaign(seed,kind,route){
   if(!stopped)reach(w.breach.trigger)
   if(!stopped)assert(j.interact().talk==='breach'&&j.finishBarracks('breach'))
   if(indexes.includes(2)){
+    // #373 moved the pull, not the door. Measure both legs of this optional
+    // errand against the old doorway on the same open/closed map.
+    const before=steps,here=j.map.at(p.x,p.z,p.y)
+    const oldApproach=wallDirections(j.map,w.royal.doorway).get(here).steps
     unlock(w.royal)
+    const oldReturn=wallDirections(j.map,w.outer.trigger).get(w.royal.doorway).steps
     unlock(w.outer)
+    royalWell={room:w.royal.trigger.id,extra:steps-before-oldApproach-oldReturn}
   }
   if(kind==='completion'&&!stopped){
     // All named first-map gear and school caches; optional landmarks and finite
@@ -234,7 +245,7 @@ function campaign(seed,kind,route){
   if(!stopped){reach(tile(33));if(!stopped)reach(tile(43))}
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
-  const result={seed,kind,route:route%3,win:done,steps,metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
+  const result={seed,kind,route:route%3,win:done,steps,...(kind==='normal'?{eastDescentSteps,...(royalWell?{royalWell}:{})}:{}),metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
     deferredDepthChests:[...j.map.zones.values()].filter(z=>z.tideWing==='depth'&&z.type==='宝箱').map(z=>z.id),
     deferredCampChests:[...j.map.zones.values()].filter(z=>z.tideWing==='reserve'&&z.type==='宝箱').map(z=>z.id),
     shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,shrines:s.permanent.prayerShrines||[],acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,

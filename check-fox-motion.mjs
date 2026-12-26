@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import * as T from './dist/vendor/three.js'
+import {setModelQuality} from './dist/character-model.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {foxPace,foxFlight} from './dist/fox-motion.js'
 loadTestRules(file=>fs.readFileSync('dist/'+file,'utf8'))
@@ -14,7 +15,8 @@ const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),V=()=>new T.Vector3(
 const names=['wrist -1','wrist 1','elbow -1','elbow 1','knee -1','knee 1','ankle -1','ankle 1']
 const dt=1/120
 let frames=0,moves=0
-for(const id of ['lord_0','secret_0_3']){
+for(const [id,level] of [['lord_0',1],['lord_0',2],['secret_0_3',1]]){
+  setModelQuality(level)
   const boss=createFoe(id,tex),{root,motion}=boss,scale=boss.lordScale
   root.scale.setScalar(scale)
   const joints=names.map(n=>root.getObjectByName(n)),fan=joints[0].children.find(o=>o.isGroup)
@@ -26,10 +28,88 @@ for(const id of ['lord_0','secret_0_3']){
     return strike
   }
   const parts=[];root.traverse(o=>parts.push(o))
+  const face=parts.find(o=>o.material?.map===tex.muses)
+  assert.equal(!!face.material.defines.SCARLET_MOON,id==='lord_0')
+  if(id==='lord_0'){
+    assert(!Object.hasOwn(tex,'wing'),'the fox must not request the lazy wing atlas')
+    const meshes=parts.filter(o=>o.isMesh)
+    const triangles=meshes.reduce((sum,{geometry:g})=>sum+(g.index?.count??g.attributes.position.count)/3,0)
+    assert(triangles<(level===2?450000:190000),'Scarlet Moon lost her lightweight geometry')
+    assert(face.geometry.index.count/3>=33516,'keep the full portrait grid')
+    const lids=meshes.filter(o=>o.geometry.attributes.blinkOffset)
+    assert.equal(lids.length,2,'the iris and liner both follow the eyelid')
+    const iris=lids.find(o=>o.material.map?.name==='Hizuki amber').material
+    const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <opaque_fragment>'}
+    iris.onBeforeCompile(shader)
+    const gaze=shader.uniforms.gaze.value
+    for(const t of [1.72,2,4.45]){
+      show(t,null,0)
+      root.updateMatrixWorld(true)
+      const center=boss.face.localToWorld(V().set(0,162.7,6)),blink=gaze.z
+      if(t===1.72)assert(blink>.99,'test eye contact during the blink')
+      const camera=new T.PerspectiveCamera()
+      const look=(x,y,z)=>{
+        camera.position.copy(center).add(V().set(x,y,z).transformDirection(boss.face.matrixWorld))
+        camera.updateMatrixWorld()
+        iris.onBeforeRender(null,null,camera)
+        assert.equal(gaze.z,blink)
+      }
+      look(0,0,1)
+      assert(Math.hypot(gaze.x,gaze.y)<1e-5,'idle should keep eye contact')
+      look(-1,.4,2)
+      assert(gaze.x<0&&gaze.y>0)
+      look(1,-.4,2)
+      assert(gaze.x>0&&gaze.y<0)
+      const direct=gaze.clone()
+      iris.onBeforeRender(null,null,{userData:{viewer:camera}})
+      assert(gaze.equals(direct),'reflection changed the gaze')
+      const flat=new T.OrthographicCamera()
+      flat.position.copy(camera.position)
+      flat.lookAt(center)
+      flat.translateX(2)
+      flat.updateMatrixWorld()
+      iris.onBeforeRender(null,null,flat)
+      assert(gaze.distanceTo(direct)<1e-5,'orthographic gaze should follow the view direction')
+      look(1,0,0)
+      assert(Math.abs(gaze.x)<1e-5,'profile should relax the eyes')
+    }
+    for(const {geometry:g} of lids){
+      const delta=g.attributes.blinkOffset
+      assert.equal(delta.count,g.attributes.position.count)
+      assert(delta.array.every(Number.isFinite)&&delta.array.some(x=>Math.abs(x)>.5))
+    }
+    const plumes=meshes.filter(m=>m.material.name==='Hizuki · silver fox'),point=V()
+    assert.equal(plumes.length,9)
+    // The low outer plume used to dip through the floor during knockdown.
+    for(const t of [.1,3.1,5.42]){
+      boss.pose(t,0,0,0,0,1)
+      root.updateMatrixWorld(true)
+      let floor=Infinity
+      for(const plume of plumes)for(let i=0;i<plume.geometry.attributes.position.count;i++)
+        floor=Math.min(floor,plume.getVertexPosition(i,point).applyMatrix4(plume.matrixWorld).y)
+      assert(floor>=0,'tail below the floor at '+t)
+    }
+  }
   const matrices=()=>{root.updateMatrixWorld(true);return parts.map(o=>o.matrixWorld.elements.slice())}
   const same=(a,b,what)=>a.forEach((m,i)=>m.forEach((n,j)=>assert(Math.abs(n-b[i][j])<1e-5,what+' '+parts[i].name)))
   show(2,null,0);const idle=matrices()
+  if(id==='lord_0'){
+    const skin=face.material,old=face.geometry,rigs=parts.map(o=>o.skeleton)
+    let released=0
+    old.addEventListener('dispose',()=>released++)
+    // Node exercises the synchronous fallback with the same data as the worker.
+    setModelQuality(3-level)
+    assert.equal(released,1)
+    assert.equal(face.geometry.attributes.position.count>old.attributes.position.count,level===1)
+    setModelQuality(level)
+    assert.equal(face.geometry.attributes.position.count,old.attributes.position.count)
+    assert.equal(face.material,skin)
+    parts.forEach((o,i)=>assert.equal(o.skeleton,rigs[i]))
+    same(matrices(),idle,'quality changed the pose of ')
+  }
   const m=catalog.monsters[id],pursuit=G.court.pursuit({monsterId:id},1)
+  const shoes=parts.filter(o=>o.isMesh&&o.parent.name.startsWith('Fitted boot ')),point=V()
+  if(id==='lord_0')assert.equal(new Set(shoes.map(o=>o.parent)).size,2)
   const seen=new Map()
   for(const {id:move,name,hits=1,power} of [...m.randomSkills,m.thresholds[0],m.burstSkill,{...pursuit,hits:1}]){
     const pace=foxPace(id,move),beats=power?hits:0,label=id+' '+name
@@ -42,6 +122,13 @@ for(const id of ['lord_0','secret_0_3']){
       const p=at()
       assert(p.every(v=>Number.isFinite(v.x+v.y+v.z)),label)
       for(const k of [6,7])assert(p[k].y>.09,label+' boot through the floor '+p[k].y.toFixed(3))
+      // An ankle can stay on target while a longer heel or toe clips the floor.
+      for(const shoe of shoes){
+        let floor=Infinity
+        for(let i=0;i<shoe.geometry.attributes.position.count;i++)
+          floor=Math.min(floor,shoe.getVertexPosition(i,point).applyMatrix4(shoe.matrixWorld).y)
+        assert(floor>=0,label+' shoe below the floor at '+age)
+      }
       for(const k of [4,5])assert(p[k].y>.12,label+' knee on the floor')
       if(!s.jump)assert(Math.min(p[6].y,p[7].y)<.13,label+' stands on air at '+age.toFixed(2))
       const prior=track.at(-1)?.p
@@ -75,5 +162,10 @@ for(const id of ['lord_0','secret_0_3']){
   assert.equal(motion.sample({kind:'enemy',id:'burst_ultimate',impact:1,last:1,span:2},.5,2),null)
   assert.equal(motion.sample({kind:'warning',id:'phase_1',span:1},.5,1),null)
   boss.release()
+  if(id==='lord_0'){
+    const final=face.geometry
+    setModelQuality(3-level)
+    assert.equal(face.geometry,final,'released fox still listens for quality changes')
+  }
 }
 console.log('Fox attacks: '+moves+' moves, '+frames+' frames. Every hit is thrown, boots grounded, no snaps, idle restored.')

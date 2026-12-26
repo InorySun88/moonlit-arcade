@@ -1453,6 +1453,14 @@ async function boot(){
         if(e.target===modal&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))modal.close()
       })
     }
+    chart.addEventListener('close',()=>{
+      // A queued close may arrive after the atlas was reopened. Each new atlas
+      // otherwise rebuilds these controls from the current room and gates.
+      if(chart.open)return
+      for(const id of ['regions','rooms','landmarks','floors','routes','roomPicker','survey'])$(id).replaceChildren()
+      $('roomPicker').onchange=null
+      $('survey').onclick=$('survey').onkeydown=null
+    })
     function localize(short){
       document.documentElement.lang=cn?'zh-CN':'en'
       talk.lastElementChild.textContent=txt('Talk to Fujino','与藤乃交谈')

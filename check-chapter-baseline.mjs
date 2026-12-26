@@ -26,11 +26,11 @@ const grab=stage=>{
   // Check the district revisions separately. Everything else in these
   // 01 saves must match the original byte for byte.
   if(j.map.curtain.winch){
-    assert.equal(saved.wallRevision,slot==='eclipse.moonlit.rpg.v6'?4:3)
+    assert.equal(saved.wallRevision,['eclipse.moonlit.rpg.v6','eclipse.moonlit.rpg.v7'].includes(slot)?4:3)
     saved.wallRevision=2
   }
-  if(['eclipse.moonlit.rpg.v5','eclipse.moonlit.rpg.v6'].includes(slot))for(const at of [saved.state,saved.state.checkpoint]){
-    assert.equal(at.storySaveVersion,12)
+  if(['eclipse.moonlit.rpg.v5','eclipse.moonlit.rpg.v6','eclipse.moonlit.rpg.v7'].includes(slot))for(const at of [saved.state,saved.state.checkpoint]){
+    assert.equal(at.storySaveVersion,slot==='eclipse.moonlit.rpg.v7'?13:12)
     assert.equal(at.worldState.flags.awakening_read,true)
     at.storySaveVersion=11
   }
@@ -62,6 +62,26 @@ const grab=stage=>{
   const comparison=structuredClone(saved)
   if(victory)delete comparison.receipt.altarPromise
   else delete comparison.state.altarPromise
+  // This seed earns a full first card and one crystal. Verify the exact new
+  // explanation, then compare every other byte against the original v6 goldens.
+  // Keep legacy archive runs, including the position of the old receipt key.
+  if(!root||Object.hasOwn(comparison.state.lastBattle||{},'mastery')){
+    const asLegacy=r=>{
+      assert(!Object.hasOwn(r,'masteryReward'))
+      const {steps,next,nextFull,locked,progress,need,...legacy}=r.mastery
+      assert.deepEqual({steps,next,nextFull,locked,progress,need},{
+        steps:[{id:'katana_combo',full:true}],next:'katana_lotus_rain',nextFull:true,
+        locked:false,progress:0,need:25
+      })
+      return Object.fromEntries(Object.entries(r).map(([k,v])=>k==='mastery'?['masteryReward',legacy]:[k,v]))
+    }
+    comparison.state.lastBattle=asLegacy(comparison.state.lastBattle)
+    if(victory){
+      comparison.receipt=asLegacy(comparison.receipt)
+      assert.equal(comparison.receipt.inventory.healing_potion,0,'no potion gained from this fight')
+      delete comparison.receipt.inventory.healing_potion
+    }
+  }
   return hash(comparison)
 }
 j.begin()
@@ -119,14 +139,14 @@ else{
   // The released Oboro/Lotus Book changes the catalogue and first fight's
   // frozen cards, reward/intent RNG, and subsequent saves. Keep the starting
   // profile, inventory and all 52 encounter formations pinned to their prior fixture.
-  if(G.book&&slot==='eclipse.moonlit.rpg.v6'){
+  if(G.book&&['eclipse.moonlit.rpg.v6','eclipse.moonlit.rpg.v7'].includes(slot)){
     const book=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-katana-book-v6.json',import.meta.url),'utf8'))
     assert.deepEqual(Object.keys(book),['catalog','first','loot','receipt','cache','boss'])
     Object.assign(expected,book)
   }
   // Oath/Zenith definitions and legal sword choices change this exact seeded
   // fight, its rewards, and the ensuing lord intent, not the 52 formations.
-  if(catalog.cards.arts_oath_9?.move?.sword==='king'&&slot==='eclipse.moonlit.rpg.v6'){
+  if(catalog.cards.arts_oath_9?.move?.sword==='king'&&['eclipse.moonlit.rpg.v6','eclipse.moonlit.rpg.v7'].includes(slot)){
     const sword=JSON.parse(fs.readFileSync(new URL('./design/qa/chapter-one-greatsword-book-v6.json',import.meta.url),'utf8'))
     assert.deepEqual(Object.keys(sword),['catalog','first','loot','receipt','cache','boss'])
     Object.assign(expected,sword)

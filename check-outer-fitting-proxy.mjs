@@ -1,8 +1,37 @@
 // Run with: node check-outer-fitting-proxy.mjs
+import './check-minimap-walk.mjs'
 import assert from 'node:assert/strict'
 import * as T from './dist/vendor/three.js'
 import {PI,random} from './dist/geometry.js'
 import {wallFittings,bake} from './dist/outer-fittings.js'
+
+// JOINERY never samples an image or V. Preserve the four exact Float32
+// selectors and one U value per position, including any eligible far proxy.
+{
+  const base=new T.BoxGeometry(),drum=new T.CylinderGeometry(1,1,1,24)
+  const low=new T.CylinderGeometry(1,1,1,6),proxies=new Map([[drum,low]])
+  const mat={enamel:{},glow:{}},kit={star:base,escutcheon:base}
+  const fit=wallFittings({proxies,kit,m:mat,cube:base,drum,cap:base,plane:base,disc:base})
+  const finishes=new Set()
+  let far=0
+  for(const key of ['stool','damp']){
+    const m=fit(key)
+    for(const {g,mat:material} of m.meshes){
+      if(material!==mat.enamel)continue
+      for(const shape of [g,proxies.get(g)].filter(Boolean)){
+        if(shape!==g)far++
+        const {position,uv}=shape.attributes
+        assert(uv.array instanceof Float32Array&&!uv.normalized)
+        assert.equal(uv.count,position.count)
+        assert.equal(uv.itemSize,1,'unread V should have no buffer slot')
+        assert.equal(uv.array.byteLength,4*position.count)
+        for(const f of uv.array)finishes.add(f)
+      }
+    }
+  }
+  assert(far>0,'exercise a far fitting as well')
+  assert.deepEqual([...finishes].sort((a,b)=>a-b),[-1,0,Math.fround(.4),1])
+}
 
 // The stool fitting contains two sets of six drum parts and a torus. Supplying
 // our own drum proxy makes the existing strict LOD boundaries reproducible.
@@ -130,4 +159,28 @@ check(480,800,0,true)        // an existing empty index contributes zero, not 80
   for(let i=0;i<1200;i++)same(shapes[i%shapes.length],[offset(),offset(),offset(),size(),size(),size(),angle(),angle(),angle()])
 }
 
-console.log('Outer fitting LOD: size/ratio boundaries, mixed indices, clone counts, cache identity and exact baking passed.')
+// The direct vertex loops must store the bits of Three's own Vector3 walk, and
+// leave every other attribute layout to Three.
+{
+  const v=new T.Vector3(),next=random(326),bits=a=>new Uint8Array(a.array.buffer)
+  const walk=(a,step)=>{for(let i=0;i<a.count;i++){step(v.fromBufferAttribute(a,i));a.setXYZ(i,v.x,v.y,v.z)}return a}
+  const number=()=>next()<.3?[0,-0,1,-1][Math.floor(next()*4)]:next()*9-4.5
+  for(let round=0;round<400;round++){
+    const data=Float32Array.from({length:36},number)
+    const list=[new T.BufferAttribute(data,3),new T.Float32BufferAttribute(data,3),new T.BufferAttribute(data,4),
+      new T.BufferAttribute(Int16Array.from(data,x=>x*7000),3,true)]
+    const e=Array.from({length:16},number),matrix=new T.Matrix4().fromArray(e)
+    if(round%4)matrix.elements[3]=matrix.elements[7]=matrix.elements[11]=0,matrix.elements[15]=1
+    const normal=new T.Matrix3().getNormalMatrix(matrix)
+    for(const a of list){
+      assert.deepEqual(bits(a.clone().applyMatrix4(matrix)),bits(walk(a.clone(),p=>p.applyMatrix4(matrix))))
+      assert.deepEqual(bits(a.clone().applyNormalMatrix(normal)),bits(walk(a.clone(),p=>p.applyNormalMatrix(normal))))
+      const box=new T.Box3()
+      for(let i=0;i<a.count;i++)box.expandByPoint(v.fromBufferAttribute(a,i))
+      assert.deepEqual(new T.Box3().setFromBufferAttribute(a),box)
+    }
+  }
+  assert(new T.Box3().setFromBufferAttribute(new T.BufferAttribute(new Float32Array(0),3)).isEmpty())
+}
+
+console.log('Outer fitting LOD: size/ratio boundaries, mixed indices, clone counts, cache identity, exact baking and vertex loops passed.')

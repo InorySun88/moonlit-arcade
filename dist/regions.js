@@ -90,8 +90,13 @@ export function upperGalleries(world,entry,north,chapel){
       defaultEvents:['宝箱','祭坛','事件','战斗'].includes(z.type)}
   }
   world.links=world.links.filter(l=>l.from.zone&&l.to.zone)
-  for(const {cell,other} of entry.arches)world.links.push({id:'wall_'+cell.id+'_'+other.id,
-    from:{zone:0,room:cell.id},to:{zone:0,room:other.id}})
+  const roomLinks=new Set()
+  for(const {cell,other} of entry.arches){
+    const key='wall_'+Math.min(cell.id,other.id)+'_'+Math.max(cell.id,other.id)
+    if(roomLinks.has(key))continue // parallel doors are one room-level connection
+    roomLinks.add(key)
+    world.links.push({id:'wall_'+cell.id+'_'+other.id,from:{zone:0,room:cell.id},to:{zone:0,room:other.id}})
+  }
   for(const {id,rooms} of world.zones.slice(1)){
     const area=regions[id],x=Math.min(...rooms.filter(r=>!r.deleted).map(r=>r.x))
     const edge=rooms.filter(r=>!r.deleted&&r.x===x).sort((a,b)=>a.y-b.y)[0]

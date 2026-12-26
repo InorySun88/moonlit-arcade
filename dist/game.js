@@ -1,6 +1,7 @@
 import * as T from './vendor/three.js'
 import {bindFullscreen} from './fullscreen.js'
 import {phone,phoneRotation} from './phone-rotation.js'
+import {wantsEnglish,rememberLanguage,campaignQuery} from './language.js'
 import {bindTitleSave} from './save/manager.js'
 import {fieldEvents} from './field.js'
 import {fujino} from './fujino.js'
@@ -49,13 +50,11 @@ bindModelQuality($('quality'))
 const requested=params.get('demo')
 const demo=requested!=='yinling'&&Object.hasOwn(trainees,requested)?requested:null
 const mode=params.get('mode')==='challenge'?'challenge':'all-cards'
-let cn=params.get('lang')!=='en'
+let cn=!wantsEnglish(params)
 const txt=(en,zh)=>cn?zh:en
 const modeName=mode=>mode==='challenge'?txt('Challenge','闯关档'):txt('All Cards','全卡档')
 function campaignURL(mode,manage=false){
-  const q=new URLSearchParams()
-  if(mode==='challenge')q.set('mode',mode)
-  if(!cn)q.set('lang','en')
+  const q=campaignQuery(mode,params)
   const query=q.size?'?'+q:''
   return manage?'./save/'+query:query||'./'
 }
@@ -87,29 +86,17 @@ async function boot(){
   load.value=14
   const sharedPortrait=portraitMaps.filter(n=>!n.startsWith('study-')||n.endsWith('-bow'))
   const lateMaps=[...worldMaps.filter(name=>name!=='wing'&&!titleMaps.includes(name)),...sharedPortrait]
-  const [data,parts,tex,source,fieldModel]=await Promise.all([json('area'),json('sculta'),
-    loadTextures(titleMaps),json('rules/world-map'),
+  const tex={},scenery=Promise.all([loadTextures(titleMaps),
     demo?null:readYinling().catch(e=>{console.warn('银绫战斗模型读取失败，使用备用模型。',e);return null})])
-  // Only the procedural fallback needs the old model's costume texture sheets.
-  // Faces, pearl and bow are shared with other actors; keep those available.
-  if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
-  // Materials keep these textures from the start; their images follow while the
-  // title is up. Every way out of the title waits for them (waitForArt, waitForPainter).
-  for(const file of lateMaps){
+  // JSON or construction can fail before this parallel download is awaited.
+  scenery.catch(()=>{}) // The later await still reports a title download failure.
+  // Materials keep these textures from the start; their images follow, most of
+  // them while the title is up. Every way out of the title waits for them (waitForArt, waitForPainter).
+  for(const file of [...titleMaps,...lateMaps]){
     const map=tex[file.split('-').pop()]=new T.Texture()
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4
   }
-  let art=loadTextures(lateMaps).then(ready=>{
-    for(const [name,{image}] of Object.entries(ready)){
-      tex[name].image=image
-      tex[name].needsUpdate=true
-    }
-    art=null
-  })
-  // Tours, direct links and the procedural fallback draw them straight away.
-  if(demo||!fieldModel||params.has('map'))await art
-  else art.catch(e=>console.warn('标题之后的贴图读取失败。',e))
   // The title and scenery do not use this sheet. Keep one live texture for
   // guards, bosses and battles; a slow image must not block the combat UI.
   let wing
@@ -128,9 +115,9 @@ async function boot(){
     return wing
   }
   Object.defineProperty(tex,'wing',{get:warmWing})
-  // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
-  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
-  load.value=55
+  // The wall needs no pixels, only its plan and carvings, and those arrive first. Raise it
+  // while the title's sheets and Yinling are still downloading.
+  const [data,parts,source]=await Promise.all([json('area'),json('sculta'),json('rules/world-map')])
   const kit=solidKit(parts),lights=lighting(scene,tex),{U}=lights
   const origin=buildMap(data),world={},layer=new T.Group()
   const shared=new Set([...Object.values(kit),...Object.values(lights.surfaces).flat()])
@@ -186,12 +173,6 @@ async function boot(){
     for(const m of Object.values(fieldAirMaterials))shared.add(m)
     lift=map.lift.stops.length&&liftCar(layer,map,kit)
   }
-  let yinling
-  const roster=practiceRoster(()=>yinling??=(fieldModel?playableYinling(fieldModel):createYinling(demo?null:tex,kit)))
-  const tourFighter=demo?await roster.load(demo):null
-  const hero=(tourFighter||roster.resident()).avatar
-  const blessing=prayerLight(scene)
-  const player=V()
   let storage
   // The guest tour has no campaign storage, even when opened from a challenge title.
   if(!demo)try{storage=window.localStorage}catch{}
@@ -201,6 +182,41 @@ async function boot(){
     if(e.storageArea===storage&&(e.key===null||e.key===saveKey&&(!trip.saved||e.newValue===null)))location.reload()
   })
   addEventListener('pageshow',e=>{if(e.persisted&&storage&&trip.saved!==(storage.getItem(saveKey)!=null))location.reload()})
+  mount(origin)
+  const [sheets,fieldModel]=await scenery
+  for(const [name,sheet] of Object.entries(sheets)){
+    const map=tex[name]
+    map.image=sheet.image
+    // Pass on the loader's switch from decoded pixels to the compact image.
+    if(sheet.onUpdate)map.onUpdate=()=>{sheet.onUpdate();map.onUpdate=null;map.image=sheet.image}
+    map.needsUpdate=true
+  }
+  // Her materials are now younger than the wall's. Still draw her before the stones she covers.
+  fieldModel?.scene.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.renderOrder=-1})
+  // Only the procedural fallback needs the old model's costume texture sheets.
+  // Faces, pearl and bow are shared with other actors; keep those available.
+  if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
+  // Don't start another image wave for an attempt whose required data, wall
+  // construction or title art failed. The successful title needn't await it.
+  let art=loadTextures(lateMaps).then(ready=>{
+    for(const [name,{image}] of Object.entries(ready)){
+      tex[name].image=image
+      tex[name].needsUpdate=true
+    }
+    art=null
+  })
+  // Tours, direct links and the procedural fallback draw them straight away.
+  if(demo||!fieldModel||params.has('map'))await art
+  else art.catch(e=>console.warn('标题之后的贴图读取失败。',e))
+  // Assets can load behind the prompt. Don't run a deep link or open a game menu over it.
+  while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
+  load.value=55
+  let yinling
+  const roster=practiceRoster(()=>yinling??=(fieldModel?playableYinling(fieldModel):createYinling(demo?null:tex,kit)))
+  const tourFighter=demo?await roster.load(demo):null
+  const hero=(tourFighter||roster.resident()).avatar
+  const blessing=prayerLight(scene)
+  const player=V()
   // A saved location or its KO checkpoint can be in another district. A
   // fresh/incompatible slot has no remote dependency. Prime an explicit tour
   // link here too, using the public atlas number rather than the engine ID.
@@ -209,7 +225,6 @@ async function boot(){
   await Promise.all(initial.map(readPainter))
   while(phoneRotation.open)await new Promise(resolve=>phoneRotation.addEventListener('close',resolve,{once:true}))
   const regionLoading=districtLoading(loading,txt)
-  mount(origin)
   let fieldTime=0
   const events=fieldEvents(scene,trip,kit,tex),foeLabel=$('openingFoe'),foePoint=V()
   const talk=$('talkFujino'),story=$('awakening'),guideNPC=fujino(layer,talk)
@@ -219,7 +234,7 @@ async function boot(){
   hero.root.traverse(o=>o.layers.enable(2))
   // The renderer has updated bone matrices before building the mirror list.
   let clipMirror,mirrorRevision
-  scene.onBeforeRender=(renderer,scene,view)=>{
+  const updateHeroMirror=scene.onBeforeRender=(renderer,scene,view)=>{
     if(view.layers.mask!==4||!hero.root.visible)return
     if(map.vintage){
       if(mirrorRevision!==hero.modelRevision){clipMirror?.(null);clipMirror=null;mirrorRevision=hero.modelRevision}
@@ -247,7 +262,7 @@ async function boot(){
   scene.add(nearby)
   scene.add(ambient,key,rim,fill,lamp,key.target,rim.target,fill.target)
   const pipeline3d=pipeline(renderer,scene,camera,lights,(sun,draw)=>
-    world.renderMasonrySun?world.renderMasonrySun(sun,draw):draw())
+    world.renderMasonrySun?world.renderMasonrySun(sun,draw):draw(),updateHeroMirror)
   load.value=81
   const audio=ambience($('bgm'))
   const musicBox=$('musicBox'),music=bindMusicBox(txt,storage)
@@ -271,14 +286,17 @@ async function boot(){
     if(saved>=+distance.min&&saved<=+distance.max){customDistance=true;setDistance(saved,false)}
   }catch{}
   if(!customDistance)setDistance(5.4,false)
+  // 玩家自己选过就听玩家的，没选过才跟随系统的减少动态效果。
+  const motionKey='eclipse.moonlit.camera.sway'
   motion.checked=!reduced
+  try{const saved=storage?.getItem(motionKey);if(saved==='on'||saved==='off')motion.checked=saved==='on'}catch{}
   let entrance=null,vista=null,time=0,view='title',yaw=.72,pitch=0,heading=0,portraitDistance=.864,shoulder=.38,freeFov=52
   let look=0,nod=0,turn=0,velocity=V(),currentRoom=-1,currentFloor=1,intent=0,walkSpeed=0,light=false,sprint=false,touchSprint=false,portrait=false
-  let last=performance.now(),running=true,settingsWatch,freeArea,toastTimer,quietTimer,sound=false
+  let last=performance.now(),running=true,parked,freeArea,toastTimer,quietTimer,sound=false
   let boom=1,stairBoom=1,stairLift=0
   const stick={x:0,z:0}
   const forward=()=>V(sin(yaw),0,-cos(yaw)),right=()=>V(cos(yaw),0,sin(yaw))
-  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC})
+  const duel=createDuel({scene,camera,hero,world,lights,tex,audio,motion,trip,distance,guide:guideNPC,postGunner:gunner})
   let play,conversation,stopAtPrayerExit
   const titleSave=$('titleSave')
   const covered=()=>regionLoading.active||phoneRotation.open||story.open||titleSave.open
@@ -319,9 +337,16 @@ async function boot(){
   function startWalk(){
     if(trip.awakening){
       guideNPC.prepare()
-      return conversation()
+      conversation()
+      return rehearseGuide(0)
     }
     resumeWalk()
+  }
+  // Fujino is first seen in the frame after the opening closes. Get her ready behind it, a little at a time.
+  function rehearseGuide(wait){
+    setTimeout(()=>{
+      if(running&&story.open)rehearseGuide(guideNPC.dressed&&pipeline3d.rehearse(guideNPC.stand)?16:150)
+    },wait)
   }
   function resumeWalk(newGame=false,teach=false){
     const saved=trip.begin({newGame,teach})
@@ -329,7 +354,10 @@ async function boot(){
     if(map!==trip.map||yaw!==saved.yaw||!player.equals(saved))reset(saved)
     play.fieldUI()
     if(trip.state.battle||trip.receipt||trip.state.gameOver)play.begin()
-    else conversation.altar()
+    else{
+      conversation.altar()
+      play.settleDeck() // practice can end at the title instead of the editor
+    }
   }
   const active=k=>held.has(k)?1:0
   function hint(text,duration=1900){
@@ -491,7 +519,7 @@ async function boot(){
     const hint=arrivalHint // a route arrival must not replace an active guard warning
     if((map.curtain||map.avenuePlan)&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
       const target=map.avenuePlan?map.zones.get(trip.state.bosses['1:44']?43:44).center:trip.lessonPost||wallTarget(map,trip.state,t)
-      if(target!==trail?.target)trail={map,target,auto:true}
+      if(target!==trail?.target)trail=target?{map,target,auto:true}:null
     }
     if(map.vintage&&showRoute&&(!trail||trail.auto)&&!tour&&view==='walk'){
       const {pressure,tide,home,crossing}=map.vintage
@@ -528,9 +556,8 @@ async function boot(){
     const z=trail.target.zone
     // The lifting bridge has a route node on each bank, none in the middle.
     const metres=path.metres==null?steps*span:trail.tree.get(to).metres+Math.hypot(to.x-player.x,to.z-player.z,to.h-player.y)
-    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)?txt('Juzo','重藏'):
+    const goal=trail.target===map.curtain?.breach.trigger&&trip.state.roomExploration.gateTalk&&knowsJuzo(trip.state)&&!trip.state.worldState?.flags?.field_post_juzo_departed?txt('Juzo','重藏'):
       trail.target===map.curtain?.winch.exit.other?txt('Barracks Gate','军营正门'):
-      trail.target===map.curtain?.winch.trigger?txt('Winch','军营绞盘'):
       trail.target===map.curtain?.outer.back&&trail.auto?txt('Fujino','藤乃'):txt(z.en,z.name)
     const tag=goal+' · '+Math.round(metres)+' m'
     if(tag!==targetName.textContent)targetName.textContent=tag
@@ -920,6 +947,8 @@ async function boot(){
     world.update(camera.position,0,camera,at.y)
     pipeline3d.render(time,at.y,0,2**Number($('ev').value),reflection.checked)
   }
+  // A carried-over vintage mirror clip must run and clear before a pass is eligible for omission.
+  const ordinaryGroundWalk=()=>map===origin&&view==='walk'&&trip.active&&hero.root.visible&&!clipMirror&&!demo&&!tour&&!ride&&!entrance&&!portrait&&!vista&&!duel.active&&!atPost()&&!paused()
   function draw(dt,elapsed=dt){
     if(story.open&&story.dataset.shot==='votive')return lookAtAltar()
     time+=dt
@@ -986,7 +1015,7 @@ async function boot(){
         const line=volleyCaption(volley,map.curtain.breach.open,txt)
         if($('ballistaCue').textContent!==line)caption('ballistaCue',line)
       }
-      gunner.frame(camera,volley,story.hasAttribute('data-wide'),postParty)
+      gunner.frame(camera,volley,story.hasAttribute('data-wide'),postParty,atPost()&&story.dataset.postCue)
       hero.root.visible=false
     }
     guide()
@@ -1008,7 +1037,8 @@ async function boot(){
     }
     audio.water(water)
     const barracks=!demo&&!tour?.actor&&map===origin&&view!=='title'&&!duel.active&&!vista
-    gunner.update(barracks,player,dt,volley,postParty,postParty&&story.hasAttribute('data-post-scan'),motion.checked)
+    gunner.update(barracks,player,dt,volley,postParty,postParty&&story.hasAttribute('data-post-scan'),motion.checked,
+      !!trip.state.worldState?.flags?.field_post_juzo_departed,atPost()&&story.dataset.postCue==='depart')
     const post=staged&&(postParty||trip.state.roomExploration.gateTalk)?map.curtain.breach.trigger:
       barracks&&!ride?fujinoPost(map,trip.state):null
     guideNPC.update(post?.id===currentRoom?post:null,!staged&&!tour&&view==='walk'&&!portrait,player,camera,dt)
@@ -1088,33 +1118,30 @@ async function boot(){
       nearby.intensity=.23+1.51*blessing(player,ride.t)
     }
     const focus=view==='title'||(portrait&&onFoot)?pos.distanceTo(V(player.x,player.y+(portrait==='figure'?.97:1.6),player.z)):0
-    pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked)
+    pipeline3d.render(time,height,focus,2**Number($('ev').value),reflection.checked,0,null,ordinaryGroundWalk)
   }
   function animate(now){
     if(!running)return
-    const elapsed=Math.max(0,(now-last)*.001)
+    const elapsed=last===null?1/60:Math.max(0,(now-last)*.001)
     last=now
-    if(!document.hidden&&(!paused()||atPost()&&!phoneRotation.open))draw(Math.min(elapsed,.07),elapsed)
-    else if(!document.hidden&&!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null)lookAtAltar()
-    else if(soleTitleSettings())return parkTitleSettings()
+    if(!moving()&&!turning())return park()
+    if(!document.hidden)moving()?draw(Math.min(elapsed,.07),elapsed):lookAtAltar()
     requestAnimationFrame(animate)
   }
-  function soleTitleSettings(){
-    return view==='title'&&prefs.open&&!musicBox.open&&!covered()&&!document.querySelector('dialog[open]:not(#preferences)')
-  }
-  function parkTitleSettings(){
-    // This already-queued frame drew nothing. Inputs and resize can still draw
-    // synchronously; keep the normal loop for every other modal and view.
-    const watch=settingsWatch=new MutationObserver(()=>{
-      if(soleTitleSettings())return
+  const moving=()=>!paused()||atPost()&&!phoneRotation.open
+  const turning=()=>!phoneRotation.open&&story.open&&story.dataset.shot==='votive'&&altarTurn!==null
+  function park(){
+    // This already-queued frame drew nothing: the world stands still behind a
+    // dialog. Ask for no more until it moves. Inputs and resize draw synchronously.
+    const watch=parked=new MutationObserver(()=>{
+      if(!moving()&&!turning())return
       watch.disconnect()
-      settingsWatch=null
-      last=performance.now()
+      parked=null
+      last=null // an idle page's next frame can be stamped before this moment; count it as one frame
       requestAnimationFrame(animate)
     })
-    // Observe only real panel/view transitions, not changes inside the game UI.
-    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open']})
-    watch.observe(body,{attributeFilter:['data-view']})
+    // Every pause is a dialog. A story can also change its shot while open.
+    for(const panel of document.querySelectorAll('dialog'))watch.observe(panel,{attributeFilter:['open','data-shot']})
   }
   function controls(){
     $('portrait').hidden=view==='free'
@@ -1139,7 +1166,7 @@ async function boot(){
       lastPinch=0
     }
     phoneRotation.addEventListener('rotationchange',()=>{
-      if(!settingsWatch)last=performance.now()
+      if(!parked)last=performance.now()
       if(phoneRotation.open){regionLoading.close();release()}
     })
     function open(d,initialRegion){
@@ -1193,7 +1220,9 @@ async function boot(){
     }
     function endBarracks(scene){
       if(scene==='gate')trip.finishBarracks('gate')
-      if(scene==='after')trip.finishBarracks('after')
+      if(scene==='recovery'&&trip.finishBarracks(scene))return conversation.barracks('token')
+      if(scene==='token')trip.finishBarracks(scene)
+      if(scene==='after'&&trip.finishBarracks('after')&&trip.state.battle)return play.begin()
       if(!ride&&(scene==='breach'&&trip.finishBarracks('volley')||scene==='volley'&&trip.barracksTalk==='volley')){
         leaveLookout()
         portrait=false;entrance=null
@@ -1202,14 +1231,15 @@ async function boot(){
       }
       play.fieldUI()
     }
-    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks})
+    conversation=awakening(story,{trip,txt,touch,release,resumeWalk:teach=>resumeWalk(true,teach),hint,effect:audio.effect,lookAtAltar,guideToAltar,endBarracks,postExit:gunner.afterDeparture})
     talk.onclick=()=>{
-      if(view!=='walk'||tour||talk.hidden||paused())return
+      if(view!=='walk'||tour||talk.hidden||paused()||!fujinoPost(map,trip.state))return
       if(trip.barracksTalk==='gate')conversation.barracks('gate')
       else conversation()
     }
-    story.onclose=()=>{wake();if(!paused()&&!duel.active)graphics.focus({preventScroll:true})}
-    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
+    story.onclose=()=>{wake();if(!paused()&&!duel.active){play?.fieldUI();graphics.focus({preventScroll:true})}}
+    play=createPlay({trip,duel,camera,roster,releaseParkedPracticeFrame,release,reset,hint,pass,viewFromRampart,pickFloor,crossBridge,climbLadder,dropToRoof,pray,coach:conversation,
+      partyTalk:()=>{if(view==='walk'&&!tour&&!ride&&!vista&&!duel.active&&!paused())conversation.party()},preferences:()=>open(prefs),sound:audioToggle,effect:audio.effect,translate:txt})
     for(const modal of [prefs,musicBox,chart,liftMenu,$('satchel'),$('sparring'),$('practiceCharacters')]){
       // Input was cleared on entry. The close event can arrive after a fresh movement key.
       // The roster restores focus inside the battle instead of sending it to the canvas.
@@ -1555,7 +1585,8 @@ async function boot(){
       }
       release()
       chart.close()
-      hint(txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
+      const searching=kind==='road'&&map.curtain&&!trip.lessonPost&&!wallTarget(map,trip.state)
+      hint(searching?txt('Explore the barracks','四处探索军营'):txt('Follow the arrow · Tap to cancel','沿箭头前进　·　点箭头取消'))
     }
     function drawMap(initialRegion){
       direct.disabled=view!=='walk'||!!tour
@@ -1595,7 +1626,7 @@ async function boot(){
     $('atlas').onclick=$('minimap').onclick=()=>open(chart)
     $('sound').onclick=audioToggle
     $('still').onclick=still
-    $('language').onclick=()=>{cn=!cn;localize(compactHUD())}
+    $('language').onclick=()=>{cn=!cn;rememberLanguage(!cn,params);localize(compactHUD())}
     $('fire').onclick=switchLight
     // The touch button has always selected one pace for walking and flying.
     $('run').onclick=()=>{sprint=touchSprint=!(view==='free'?touchSprint:sprint);syncSprint()}
@@ -1608,6 +1639,7 @@ async function boot(){
       if(input.id==='quality')pipeline3d.resize(+input.value)
       if(input.id==='ev')input.nextElementSibling.value=input.value+' EV'
       if(input===reflection)try{storage?.setItem(reflectionKey,reflection.checked?'on':'off')}catch{}
+      if(input===motion)try{storage?.setItem(motionKey,motion.checked?'on':'off')}catch{}
       if(input===distance)setDistance(distance.valueAsNumber)
       if(input.id==='lens'){freeFov=+input.value;input.nextElementSibling.value=input.value+'°'}
       reflection.disabled=+quality.value===0
@@ -1674,7 +1706,7 @@ async function boot(){
       if(held.delete(e.code)&&isShift(e.code)&&paceTapAllowed(e)){sprint=!sprint;syncSprint()}
     })
     window.addEventListener('blur',release)
-    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!settingsWatch)last=performance.now()})
+    document.addEventListener('visibilitychange',()=>{persist();release();audio.pause(document.hidden);music.hidden(document.hidden);if(!parked)last=performance.now()})
     const arena=$('battle')
     graphics.onwheel=arena.onwheel=e=>{
       if(ride||paused()||duel.active&&(duel.shoulder||e.target.closest('button,select,#hand')))return

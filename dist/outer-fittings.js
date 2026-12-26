@@ -6,6 +6,49 @@ const gold=0xf7bb60,bronze=0xa46a42,iron=0x393440,silver=0xc9d7ea,slate=0x686981
 const oak=0x854533,ebony=0x412224,red=0x9e1931,blue=0x1e3555,frost=0x6ec6d9,wax=0xffdfa3
 const amber=new T.Color(5.9,2.23,.51),ice=new T.Color(.54,1.28,2.28),ruby=new T.Color(3.2,.09,.14)
 
+// geometry.translate() and its siblings walk every vertex through a Vector3 and six
+// accessor calls, and building the wall does that for its whole furniture. Run the same
+// arithmetic on plain Float32 triples directly: equal bits, for every caller in the game.
+const plain=a=>a.array instanceof Float32Array&&a.itemSize===3&&!a.normalized&&
+  (a.constructor===T.BufferAttribute||a.constructor===T.Float32BufferAttribute)
+const attribute=T.BufferAttribute.prototype,{applyMatrix4,applyNormalMatrix}=attribute
+const {setFromBufferAttribute}=T.Box3.prototype
+attribute.applyMatrix4=function(matrix){
+  if(!plain(this))return applyMatrix4.call(this,matrix)
+  const p=this.array,[a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,q]=matrix.elements,end=this.count*3
+  for(let v=0;v<end;v+=3){
+    const x=p[v],y=p[v+1],z=p[v+2],w=1/(d*x+h*y+l*z+q)
+    p[v]=(a*x+e*y+i*z+m)*w
+    p[v+1]=(b*x+f*y+j*z+n)*w
+    p[v+2]=(c*x+g*y+k*z+o)*w
+  }
+  return this
+}
+attribute.applyNormalMatrix=function(matrix){
+  if(!plain(this))return applyNormalMatrix.call(this,matrix)
+  const p=this.array,[a,b,c,d,e,f,g,h,i]=matrix.elements,end=this.count*3
+  for(let v=0;v<end;v+=3){
+    const x=p[v],y=p[v+1],z=p[v+2]
+    const s=a*x+d*y+g*z,t=b*x+e*y+h*z,u=c*x+f*y+i*z,l=1/(Math.sqrt(s*s+t*t+u*u)||1)
+    p[v]=s*l
+    p[v+1]=t*l
+    p[v+2]=u*l
+  }
+  return this
+}
+T.Box3.prototype.setFromBufferAttribute=function(a){
+  if(!plain(a))return setFromBufferAttribute.call(this,a)
+  const p=a.array,{min:{x:x0,y:y0,z:z0},max:{x:x1,y:y1,z:z1}}=this.makeEmpty(),end=a.count*3
+  let l=x0,b=y0,n=z0,r=x1,t=y1,f=z1
+  for(let v=0;v<end;v+=3){
+    const x=p[v],y=p[v+1],z=p[v+2]
+    l=Math.min(l,x);b=Math.min(b,y);n=Math.min(n,z)
+    r=Math.max(r,x);t=Math.max(t,y);f=Math.max(f,z)
+  }
+  this.min.set(l,b,n);this.max.set(r,t,f)
+  return this
+}
+
 // Same result, bit for bit, as geometry.scale().applyQuaternion().translate(),
 // in one pass over the plain Float32 buffers. Each of those calls stores its
 // result in 32 bits and renormalizes the normals, hence the rounding between steps.
@@ -93,16 +136,16 @@ export function wallFittings({proxies,kit:k,m,cube,drum,cap,plane,disc},reuseNea
     bake(a,x,y,z,w,h,d,rx,ry,rz)
     if(mat===m.enamel){
       const tint=new T.Color(color),arr=new Float32Array(a.attributes.position.count*3)
-      const uv=a.attributes.uv.array
-      // These parts have no image texture. Store the surface finish in U
-      // so a painted rack and its steel blades still take one draw.
+      // JOINERY has no image map. Its only UV input is U: the exact
+      // finish selector. A size-one WebGL attribute supplies 0 for V.
       const finish=color===oak||color===ebony?-1:
         [iron,gold,bronze,silver].includes(color)?1:color===red||color===blue?.4:0
-      for(let i=0,j=0;i<arr.length;i+=3,j+=2){
+      const u=a.attributes.uv.array.subarray(0,a.attributes.position.count)
+      a.setAttribute('uv',new T.BufferAttribute(u.fill(finish),1))
+      for(let i=0;i<arr.length;i+=3){
         arr[i]=tint.r
         arr[i+1]=tint.g
         arr[i+2]=tint.b
-        uv[j]=finish
       }
       a.setAttribute('color',new T.BufferAttribute(arr,3))
     }

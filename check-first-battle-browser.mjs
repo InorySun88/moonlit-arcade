@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import {createRequire} from 'node:module'
 import {saveSlot} from './dist/save-slots.js'
 import {altarTitle,altarScript,altarVoices,altarPages,prayerPage,statueCue} from './dist/altar-story.js'
-import {storyPortrait} from './dist/story-portraits.js'
+import {standingPortrait} from './dist/story-portraits.js'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const touch=process.argv.includes('--touch'),resume=process.argv.includes('--resume'),fromTurn2=process.argv.includes('--from-turn-2')
 const chapterOnly=process.argv.includes('--chapter-only'),solo=process.argv.includes('--solo'),lessonOnly=process.argv.includes('--lesson-only')
@@ -243,9 +243,11 @@ try{
   const checkPage=async (i,earned=false)=>{
     const [who,zh,en]=altarScript[i]
     assert.equal(await p.locator('#sceneTitle').innerText(),altarTitle[touch?0:1])
-    const name=who==='prayer'?(touch?'提示':'Hint'):who==='join'?(touch?'队伍':'Party'):altarVoices[who][touch?0:1]
-    assert.equal((await p.locator('#awakening .who strong').innerText()).trim(),name)
-    const notice=p.locator('#awakening .who span')
+    const kind=who==='prayer'?(touch?'提示':'Hint'):who==='join'?(touch?'队伍':'Party'):''
+    const name=kind?'':altarVoices[who][touch?0:1]
+    assert.equal((await p.locator('#awakening .who').textContent()).trim(),name)
+    assert.equal(await p.locator('#awakening .storyKind').textContent(),kind)
+    const notice=p.locator('#awakening .storyNotice')
     assert.equal(await notice.innerText(),earned?(touch?'魂晶 +2':'Soul Crystals +2'):'')
     if(earned)assert(await notice.isVisible())
     assert.equal(await p.locator('#awakening .storyText p').innerText(),who==='join'?(touch?'藤乃加入队伍。':'Fujino joins the party.'):touch?zh:en)
@@ -265,11 +267,12 @@ try{
       if(who==='prayer')assert.deepEqual(visible,[],'system hint has no portrait or painted backdrop')
       else{
         assert.equal(who,'fujino');assert.deepEqual(visible.map(v=>v.name),['fujino'])
-        const [face]=visible;assert(face.decoded);assert.equal(face.file,storyPortrait(who,zh)+'.webp')
+        const [face]=visible;assert(face.decoded);assert.equal(face.file,standingPortrait(who)+'.webp')
         const [header,caption]=await Promise.all([frame.locator('.sceneTop').boundingBox(),frame.locator('.storyBox').boundingBox()])
-        assert(face.width>viewport.width*.12&&face.height>viewport.height*.18,'readable speaking portrait')
+        const stage=await frame.locator('.storyArt').boundingBox(),bottom=Math.min(face.bottom,stage.y+stage.height)
+        assert(face.width>viewport.width*.12&&bottom-face.top>viewport.height*.18,'readable speaking portrait')
         assert(face.left>viewport.width*.57&&face.right<=viewport.width+1,'keep the live statue clear')
-        assert(face.top>=header.y+header.height-1&&face.bottom<=caption.y+1,'keep the title and line clear')
+        assert(face.top>=header.y+header.height-1&&bottom<=caption.y+1,'clip standing art before the title and line')
       }
     }
   }

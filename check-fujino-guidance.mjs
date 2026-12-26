@@ -424,8 +424,8 @@ async function checkJuzoArrival(){
   let left=20,steps=0,time=0,cost=0,stand
   const at=(away,shot,here=true)=>{
     const before=steps
-    actor.update(here,{x:x+away,y:0,z},.016,shot,false,false,true,false,false,(root,parallelOnly)=>{
-      assert(root===stand&&!root.visible&&parallelOnly);steps++;time+=cost
+    actor.update(here,{x:x+away,y:0,z},.016,shot,false,false,true,false,false,root=>{
+      assert(root===stand&&!root.visible);steps++;time+=cost
       if(left!==left)throw Error('step')
       return left>0&&left-->0
     })

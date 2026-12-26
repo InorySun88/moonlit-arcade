@@ -763,14 +763,11 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   // one mesh of it into the colour target, which the next real frame clears; the canvas and the live
   // shadow map stay as they are. Returns false while there is nothing to do.
   const stage=new T.PerspectiveCamera(),stageLayer=6,anywhere=new T.Sphere()
-  let rehearsed=new WeakMap(),registry
+  let rehearsed=new WeakMap(),context=renderer.properties
   stage.layers.set(stageLayer)
-  function rehearse(root,parallelOnly=false){
-    // Without this extension a link can only be waited for, so doing it early just moves the long frame.
-    if(parallelOnly&&!renderer.extensions.has('KHR_parallel_shader_compile'))return false
-    // A lost context takes all of this along. Wait, then start over in the restored one.
-    if(renderer.getContext().isContextLost())return true
-    if(registry!==renderer.properties){registry=renderer.properties;rehearsed=new WeakMap()}
+  function rehearse(root){
+    // A restored context starts with new properties and no programs.
+    if(context!==renderer.properties){context=renderer.properties;rehearsed=new WeakMap()}
     const shown=root.visible,meshes=[],lit=[]
     root.visible=true
     root.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
@@ -803,6 +800,13 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
     }
     renderer.setRenderTarget(null)
     return true
+  }
+  // The same during play. Without this extension a link can only be waited for, so doing it early
+  // would just move the long frame; a lost context has to come back first.
+  function prepare(root){
+    if(!renderer.extensions.has('KHR_parallel_shader_compile'))return false
+    if(renderer.getContext().isContextLost())return true
+    try{return rehearse(root)}finally{renderer.setRenderTarget(null)}
   }
   let quality=1
   function resize(q=quality){
@@ -883,5 +887,5 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHoo
   }
   sky.layers.enable(2)
   resize()
-  return {render,resize,rehearse}
+  return {render,resize,rehearse,prepare}
 }

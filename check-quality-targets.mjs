@@ -97,16 +97,18 @@ try{
     const run=n=>{for(let i=0;i<n;i++){pipe.rehearse(guide);untouched()}}
     run(5);assert.deepEqual(compiled,[dress,boots]);assert.deepEqual(uploads,[map]);assert.equal(draws.length,0,'drawn before its program was linked')
     ready.add(dress.material);ready.add(boots.material)
-    // Asked to work only where links run in parallel, it does nothing elsewhere.
-    parallel=false;assert.equal(pipe.rehearse(guide,true),false);untouched();assert.equal(draws.length,0);parallel=true
+    // During play it does nothing where links cannot run in parallel.
+    parallel=false;assert.equal(pipe.prepare(guide),false);untouched();assert.equal(draws.length,0);parallel=true
     run(2)
     assert.deepEqual(draws,[[dress,true],[boots,true]]);assert.equal(pipe.rehearse(guide),false)
+    // Nothing is asked of a lost context, the restored one starts from nothing, and a failed draw
+    // leaves no trace either.
+    const restore=()=>{renderer.properties={...renderer.properties}}
+    lost=true;restore();assert(pipe.prepare(guide));assert.equal(compiled.length,2);lost=false
+    run(4);assert.deepEqual(compiled.slice(2),[dress,boots]);assert.equal(draws.length,3)
+    broken=true;assert.throws(()=>pipe.prepare(guide),/broken draw/);untouched()
+    broken=false;restore();run(5);assert.equal(draws.length,5);compiled.length=draws.length=2;uploads.length=1
     pipe.resize(0);run(5);assert.deepEqual(draws.slice(2),[[dress,false],[boots,false]]);assert.equal(pipe.rehearse(guide),false)
-    // Nothing is asked of a lost context, and the restored one starts from nothing.
-    lost=true;compiled.length=draws.length=0;renderer.properties={get:renderer.properties.get};run(3)
-    assert(!compiled.length&&!draws.length&&pipe.rehearse(guide))
-    lost=false;run(4);assert.deepEqual(compiled,[dress,boots]);assert.equal(draws.length,1)
-    broken=true;assert.throws(()=>pipe.rehearse(guide),/broken draw/);renderer.setRenderTarget(null);untouched()
   }
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)

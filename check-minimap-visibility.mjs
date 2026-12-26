@@ -17,15 +17,18 @@ const journey=mode=>createJourney(world,buildMap(JSON.parse(read('area.json'))),
 
 // Observe the production HUD's terrain raster rather than reimplementing its topology.
 function hud(j){
-  const raster=new Uint8Array(128*128),background=new Set(),front=new Set(),segments=[]
+  const raster=new Uint8Array(128*128),background=new Set(),front=new Set(),segments=[],stairs=[]
   const noop=()=>{},surface=back=>{
     const glyphs=back?background:front
-    let path=[]
-    const ctx=new Proxy({clearRect(){if(back)raster.fill(0);else segments.length=0;glyphs.clear()},
+    let path=[],origin=[0,0],stack=[]
+    const ctx=new Proxy({clearRect(){if(back){raster.fill(0);stairs.length=0}else segments.length=0;glyphs.clear()},
+      setTransform(){origin=[0,0]},save(){stack.push(origin)},restore(){origin=stack.pop()},
+      translate(x,z){origin=[origin[0]+x,origin[1]+z]},
       beginPath(){path=[]},lineTo(x,z){path.push([x,z])},
       stroke(){glyphs.add(this.strokeStyle);if(this.strokeStyle==='#ffe094')segments.push(...path)},
       fill(){glyphs.add(this.fillStyle)},fillRect(x,y,w,h){
         glyphs.add(this.fillStyle)
+        if(back&&this.fillStyle==='#112538')stairs.push(origin)
         const tint=this.fillStyle==='#728fa2'?2:this.fillStyle==='#425b71'?1:0
         if(back&&tint&&h===1)raster.fill(tint,128*y+x,128*y+x+w)
       }},{get:(o,k)=>k in o?o[k]:noop})
@@ -44,7 +47,12 @@ function hud(j){
       if(v?.id==null||floorAt(map,v,x,z,h)!==level||!map.clear(x,z,.29,0,h))continue
       const counts=seen.get(v.id)||[0,0,0];counts[raster[row*128+col]]++;seen.set(v.id,counts)
     }
-    return {seen,glyphs:new Set([...background,...front]),segments:[...segments]}
+    const hasFlight=s=>{
+      const below=Math.round((s.h-h)/rise),run=s.length/Math.round((s.h-s.base)/rise)
+      const x=64+(s.x-cx-s.dx*run*below)*den,z=64+(s.z-cz-s.dz*run*below)*den
+      return stairs.some(([u,v])=>Math.abs(x-u)<1e-5&&Math.abs(z-v)<1e-5)
+    }
+    return {seen,glyphs:new Set([...background,...front]),segments:[...segments],hasFlight}
   }
 }
 function pixel(draw,id,tint){
@@ -92,10 +100,47 @@ for(const mode of ['challenge','all-cards']){
   }
   walk(j,pos,r(2));walk(j,pos,spawn)
   assert(j.state.visited['0:2']);pixel(draw(map,spawn),2,1)
+  // Follow actual doors through the west cache. Aim the camera upstairs while
+  // the actor is back at spawn: only the lower landing has ever been entered.
+  const edge=map.arches.find(e=>e.cell.id===12&&e.other.id===84||e.cell.id===84&&e.other.id===12)
+  const lo=edge.cell.id===12?edge.cell:edge.other,hi=edge.cell===lo?edge.other:edge.cell
+  walk(j,pos,lo);walk(j,pos,spawn)
+  assert.equal(j.state.visited['0:12'],true);assert(!j.state.visited['0:84'])
+  const upstairs=draw(map,hi,{player:spawn});pixel(upstairs,84,0)
+  assert(!upstairs.hasFlight(edge.stair),'the unvisited upper landing disclosed its stairs')
+  assert(draw(map,lo,{player:spawn}).hasFlight(edge.stair),'visited lower landing lost its way up')
   j.save(pos,0);j.suspend()
   const continued=journey(mode);assert(!continued.blocked&&!continued.incompatible);continued.begin()
   const restored=continued.map,rs=restored.at(pos.x,pos.z,pos.y)
   const resumedHUD=hud(continued);pixel(resumedHUD(restored,rs),2,1)
+  const restoredEdge=restored.arches.find(e=>e.cell.id===12&&e.other.id===84||e.cell.id===84&&e.other.id===12)
+  const restoredUpper=restoredEdge.cell.id===84?restoredEdge.cell:restoredEdge.other
+  const prior=resumedHUD(restored,restoredUpper,{player:rs})
+  pixel(prior,84,0);assert(!prior.hasFlight(restoredEdge.stair),'Continue revealed the unvisited end')
+  walk(continued,pos,restoredUpper)
+  assert.equal(continued.state.visited['0:84'],true)
+  assert(resumedHUD(restored,restoredUpper).hasFlight(restoredEdge.stair),'explored upper landing lost its way down')
+  walk(continued,pos,rs)
+  const knownUpper=resumedHUD(restored,restoredUpper,{player:rs});pixel(knownUpper,84,1)
+  assert(knownUpper.hasFlight(restoredEdge.stair),'leaving an explored floor lost its arrow')
+  // Legacy locations behind one-way wards can leave before unlocking them.
+  // Verify each crossing against collision, not against the gate object alone.
+  const wards=restored.curtain.tideSeals
+  assert.equal(wards.length,4)
+  for(const ward of wards){
+    const inside=ward.back,outside=ward.trigger
+    const cross=(from,to)=>{
+      const p={x:from.x,y:from.h,z:from.z},d=Math.hypot(to.x-from.x,to.z-from.z)
+      for(let n=0;n<Math.ceil(d/.1)+2;n++)restored.walk(p,.1*(to.x-from.x)/d,.1*(to.z-from.z)/d,.29)
+      return restored.at(p.x,p.z,p.y).id
+    }
+    assert(!ward.open&&!continued.state.visited['0:'+outside.id]&&!continued.state.visited['0:'+inside.id])
+    assert.equal(cross(inside,outside),outside.id);assert.equal(cross(outside,inside),outside.id)
+    pixel(resumedHUD(restored,inside),outside.id,1);pixel(resumedHUD(restored,outside),inside.id,0)
+    ward.open=true
+    assert.equal(cross(outside,inside),inside.id);pixel(resumedHUD(restored,outside,{gate:1}),inside.id,1)
+    ward.open=false
+  }
   const blank=mode==='challenge'?'all-cards':'challenge'
   if(!values.has(saveSlot(blank))){const fresh=journey(blank);fresh.begin();pixel(hud(fresh)(fresh.map,rs),2,0);fresh.suspend();values.delete(saveSlot(blank))}
   // Old/other-floor room ids, pending first-cell records, and closed walls do not
@@ -126,4 +171,4 @@ for(const mode of ['challenge','all-cards']){
   pixel(resumedHUD(continued.map,continued.map.zones.get(0).cells[0]),2,0)
   continued.suspend()
 }
-console.log('HUD discovery: both slots can walk out and return, retain visited rooms on Continue, and hide unseen terrain and markers behind walls and across floors on both painters.')
+console.log('HUD discovery: both modes preserve discovery on Continue; unseen stairs stay hidden until climbed, and four tide wards reveal only physically traversable neighbours.')

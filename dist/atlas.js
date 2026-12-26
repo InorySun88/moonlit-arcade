@@ -30,17 +30,22 @@ function roomIndex(map){
   const passages=new Map(),stairs=new Map(),docks=new Map(),blockOwners=new WeakMap()
   const add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)}
   const link=(a,b,gate)=>{if(a!==b)add(passages,a,{to:b,gate})}
-  const door=({cell:a,other:b,gate,seal})=>{link(a.id,b.id,gate||seal);link(b.id,a.id,gate||seal)}
+  const door=({cell:a,other:b,gate,seal})=>{
+    const g=gate||seal
+    // Tide wards block entry, not escape from the inside. Ordinary doors block both ways.
+    const barrier=from=>g?.outward&&from===g.back?null:g
+    link(a.id,b.id,barrier(a));link(b.id,a.id,barrier(b))
+  }
   if(map.survey){
     for(const zone of map.zones.values())for(const t of zone.cells){
-      if(t.step)stairs.set(t.step,[zone.id])
+      if(t.step&&!stairs.has(t.step))stairs.set(t.step,[t])
       for(const {to,gate} of t.links)link(zone.id,to.id,gate)
     }
   }else{
     for(const edge of map.arches)door(edge)
     for(const {edge} of map.curtain?.seals||[])door(edge)
     for(const zone of map.zones.values())for(const t of zone.cells)
-      for(const s of t.steps||[])if(!stairs.get(s)?.includes(zone.id))add(stairs,s,zone.id)
+      for(const s of t.steps||[])add(stairs,s,t)
   }
   const ward=map.curtain||map.avenuePlan||map.survey
   if(ward?.jump)link(ward.jump.from.id,ward.jump.to.id)
@@ -186,7 +191,9 @@ export function minimap(trip){
       for(const s of map.steps){
         // Show the portions leading to the floors immediately above and below.
         const floors=Math.round((s.h-s.base)/rise),below=Math.round((s.h-h)/rise)
-        if(below<0||below>floors||!index.stairs.get(s)?.some(known))continue
+        // A surveyed stair is a single room spanning storeys. On ordinary maps
+        // opposite landings are separate rooms; only this floor owns its arrow.
+        if(below<0||below>floors||!index.stairs.get(s)?.some(t=>(map.survey||t.zone.level===level)&&known(t.id)))continue
         const run=s.length/floors,x=s.x-cx-s.dx*run*below,z=s.z-cz-s.dz*run*below
         if(Math.hypot(x,z)*density>80)continue
         const angle=Math.atan2(s.dz,s.dx),w=s.width*density,l=run*density

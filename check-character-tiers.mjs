@@ -102,6 +102,30 @@ assert(images>=100)
   }finally{globalThis.fetch=serve}
 }
 function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
+// A late parse after switching back or leaving must never replace the current body.
+{
+  const host=new T.Group(),requests=[]
+  const actor=characterModel('makoto',host,()=>{},()=>{},(_,tier,signal)=>new Promise((ok,bad)=>requests.push({tier,signal,ok,bad})))
+  set('2')
+  const first=actor.start(),full=synthetic('full')
+  requests[0].ok(full);assert(await first)
+  set('1');const failed=actor.refresh()
+  assert.deepEqual(host.children,[full.scene])
+  requests[1].bad(Error('503'));assert(!await failed)
+  assert.equal(actor.scene,full.scene)
+  const retry=actor.refresh()
+  set('0');assert.equal(requests.length,3)
+  set('2');assert(requests[2].signal.aborted)
+  set('1');const newer=actor.refresh()
+  requests[2].ok(synthetic('stale'));assert(!await retry)
+  assert.deepEqual(host.children,[full.scene])
+  requests[3].ok(synthetic('lite'));assert(await newer)
+  assert.equal(actor.tier,'lite');assert.equal(host.children.length,1)
+  set('2');const exit=actor.refresh()
+  actor.stop();assert(requests[4].signal.aborted)
+  requests[4].ok(synthetic('late'));assert(!await exit)
+  assert.equal(host.children.length,0)
+}
 const pending=[]
 set('1')
 const host=new T.Group(),skin=characterModel('sosuke',host,()=>{},()=>{},(_,level,signal)=>new Promise((ok,bad)=>pending.push({level,signal,ok,bad})))

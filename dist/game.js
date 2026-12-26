@@ -13,6 +13,7 @@ import {createJourney,saveSlot} from './rpg.js'
 import {createDuel} from './duel.js'
 import {createPlay} from './play.js'
 import {bindModelQuality,characterModel} from './character-model.js'
+import {tierFor} from './character-assets.js'
 import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
@@ -214,6 +215,28 @@ async function boot(){
     hero.rig.visible=false
     standModel.sample('E0'+expression,0)
     if(!await standModel.start()){standModel.stop();throw Error('Standing model unavailable')}
+    const picker=$('quality'),buttons=[$('demoRetry'),$('qualityRetry')]
+    let latest
+    function status(){
+      const ready=standModel.tier===tierFor(picker.value)
+      for(const b of buttons){
+        b.hidden=ready
+        b.disabled=!!latest
+        b.textContent=ready?'':latest?txt('Loading model…','模型加载中…'):txt('Model load failed · Retry','模型加载失败 · 重试')
+      }
+    }
+    async function switchModel(){
+      // Join the quality selector's request, or retry the same tier after a failure.
+      const pending=latest=standModel.refresh()
+      status()
+      await pending
+      if(latest!==pending)return
+      latest=null
+      status()
+    }
+    picker.addEventListener('input',switchModel)
+    for(const b of buttons)b.onclick=switchModel
+    status()
     $('demoFace').onclick=()=>{
       expression=expression%8+1
       standModel.sample('E0'+expression,0)

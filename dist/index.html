@@ -121,6 +121,7 @@ vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vestments votive ward-
 <div id="tourTools">
   <button id="leaveTour" hidden>结束参观</button>
   <button id="demoFace" hidden></button>
+  <button id="demoRetry" aria-live="polite" hidden></button>
   <button id="demoFight" hidden>双刀演武</button>
   <button id="demoFlourish" hidden>刀镡合蝶</button>
   <button id="guestPractice" hidden>返棘 · 试招</button>
@@ -167,6 +168,7 @@ vendor/BufferGeometryUtils vendor/GLTFLoader vendor/three vestments votive ward-
   <button id="displayToggle" class="setting" aria-pressed="false"><svg aria-hidden="true"><use href="#expand"/></svg><span>Full screen</span></button>
   <button id="musicSetting" class="setting" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#note"/></svg><span>Music Box</span></button>
   <div class="setting"><label for="quality">Quality</label><select id="quality"><option value="0">Performance</option><option value="1" selected>Balanced</option><option value="2">Cinematic</option></select></div>
+  <button id="qualityRetry" class="setting" aria-live="polite" hidden></button>
   <div class="setting"><label for="ev">Exposure</label><input type="range" id="ev" min="-1.5" max="1.5" value="0" step=".1"><output for="ev">0 EV</output></div>
   <div class="setting"><label for="lens">Field of view</label><input type="range" id="lens" min="30" max="74" value="48"><output for="lens">48°</output></div>
   <div class="setting"><label for="cameraDistance">Camera distance</label><input type="range" id="cameraDistance" min="0.54" max="5.4" step="0.01" value="1.62"><output for="cameraDistance">1.62 m</output></div>

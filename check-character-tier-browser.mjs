@@ -79,7 +79,30 @@ try{
   assert.equal(await expression(),5)
   await p.keyboard.press('e');assert.equal(await expression(),6)
   await preset('2');await has('makoto','full');assert.equal(await expression(),6)
-  for(const n of [7,8,1,2,3,4,5]){
+  // A failed downgrade must leave the current face on screen and be retryable
+  // without picking a different preset. Hold the network response until checked.
+  const field='**/Makoto-Field.glb',retry=p.locator('#demoRetry')
+  const visible=()=>p.evaluate(()=>{
+    const tiers=[]
+    window.tierScene.traverseVisible(o=>{if(o.userData.cast?.id==='makoto')tiers.push(o.userData.cast.tier)})
+    return tiers
+  })
+  let fail
+  const delay=new Promise(resolve=>fail=resolve)
+  await p.route(field,async route=>{await delay;await route.fulfill({status:503,body:''})},{times:1})
+  await Promise.all([p.waitForRequest(field),preset('1')])
+  assert.deepEqual(await visible(),['full']);assert.equal(await expression(),6)
+  assert(await retry.isVisible()&&await retry.isDisabled())
+  await p.keyboard.press('e')
+  fail()
+  await p.locator('#demoRetry:enabled').waitFor()
+  assert.match(await retry.innerText(),/重试|Retry/)
+  assert.deepEqual(await visible(),['full']);assert.equal(await expression(),7)
+  await retry.click();await has('makoto','lite')
+  assert.equal(await p.locator('#quality').inputValue(),'1')
+  assert.deepEqual(await visible(),['lite']);assert.equal(await expression(),7)
+  assert(await retry.isHidden())
+  for(const n of [8,1,2,3,4,5]){
     await p.locator('#demoFace').click();assert.equal(await expression(),n)
   }
   await preset('0');await has('makoto','lite');assert.equal(await expression(),5)
@@ -87,5 +110,5 @@ try{
   await p.locator('#leaveTour').click()
   await p.waitForURL(u=>!u.searchParams.has('demo')&&u.searchParams.get('mode')==='challenge',{waitUntil:'commit'})
   assert.deepEqual(errors,[])
-  console.log('PASS: Makoto keeps his expression across tiers and returns to the original campaign mode.')
+  console.log('PASS: Makoto stays visible during a delayed 503, retries the same tier with his latest expression and returns to the original campaign mode.')
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r))}

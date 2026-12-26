@@ -4,10 +4,12 @@ import {readFileSync} from 'node:fs'
 import {buildMap} from './dist/area.js'
 import {knowsJuzo,wallDirections,wallGuide} from './dist/outer-wall-plan.js'
 import {loadTestRules} from './load-test-rules.mjs'
+import {fujinoPost} from './dist/outer-wall-plan.js'
 
 const read=file=>readFileSync(new URL('./dist/'+file,import.meta.url),'utf8')
 loadTestRules(read)
-const {createJourney}=await import('./dist/rpg.js')
+const {G,createJourney}=await import('./dist/rpg.js')
+const {prepareRankedCrown}=await import('./test-checkpoint-loss.mjs')
 const map=buildMap(JSON.parse(read('area.json'))),w=map.curtain,zone=id=>map.zones.get(id)
 const zh=(_,line)=>line,en=line=>line,none=()=>{}
 
@@ -87,12 +89,18 @@ for(const mode of ['all-cards','challenge']){
   const saved=new Map(),storage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)}
   const j=createJourney(JSON.parse(read('rules/world-map.json')),map,storage,221,mode)
   j.begin();const s=j.state,throne=zone(43).bossTile,p={x:throne.x,y:throne.h,z:throne.z}
-  j.enter(p,0);assert.equal(s.node,43);assert(j.interact().ok)
-  for(let n=0;s.battle&&n<60;n++){
-    s.hp=s.maxhp;for(const e of s.battle.enemies)e.hp=1
-    j.dispatch({type:'auto'})
+  const go=t=>j.enter({x:t.x,y:t.h,z:t.z},0)
+  const chest=(id,cell)=>{
+    go(j.map.zones.get(id).cells.find(t=>t.cell===cell))
+    assert.equal(j.prompt(),'开启宝箱');const r=j.interact();assert(r.ok);return r.loot
   }
-  assert.equal(j.receipt?.outcome,'win');j.leave();j.enter(p,0)
+  // UI/reset assertions need a real first-clear receipt. The current field
+  // boss is a late fight: do not approximate victory by editing enemy HP.
+  chest(2,1)
+  prepareRankedCrown({G,j,home:fujinoPost(j.map,s),go,chest})
+  j.enter(p,0);assert.equal(s.node,43);assert(j.interact().ok)
+  for(let n=0;s.battle&&n<150;n++)assert(j.dispatch({type:'auto'}).ok)
+  assert(!s.battle&&s.bosses['0:43']);assert.equal(j.receipt?.outcome,'win');j.leave();j.enter(p,0)
   let translate=zh
   const play=createPlay({trip:j,duel:any,camera:any,roster:any,translate:(a,b)=>translate(a,b),viewFromRampart:none,release:none,hint:none})
   const line=()=>{play.fieldUI();return panel.innerHTML.match(/<div class="guide">(.*?)<\/div>/)[1].replace(/<[^>]+>/g,'')}

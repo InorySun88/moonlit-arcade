@@ -16,7 +16,7 @@ import {bindModelQuality,characterModel} from './character-model.js'
 import {practiceRoster,trainees} from './practice-roster.js'
 import {ambience} from './sound.js'
 import {bindMusicBox} from './music-box.js'
-import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,solidKit,fade} from './geometry.js'
+import {V,clamp,lerp,PI,cos,sin,max,min,loadTextures,loadEnemyWing,solidKit,fade} from './geometry.js'
 import {createYinling,portraitMaps,reflectionBounds} from './yinling.js'
 import {playableYinling,readYinling} from './yinling-model.js'
 import {votiveAt,framePrayer,prayerLight} from './votive.js'
@@ -105,20 +105,7 @@ async function boot(){
   // The title and scenery do not use this sheet. Keep one live texture for
   // guards, bosses and battles; a slow image must not block the combat UI.
   let wing
-  function warmWing(){
-    if(!wing){
-      wing=new T.Texture(tex.hide.image)
-      wing.colorSpace=T.SRGBColorSpace
-      wing.anisotropy=4
-      wing.wrapS=wing.wrapT=T.RepeatWrapping
-      wing.needsUpdate=true
-      loadTextures(['wing']).then(({wing:ready})=>{
-        wing.image=ready.image
-        wing.needsUpdate=true
-      }).catch(()=>console.warn('Enemy wing texture unavailable; using the hide texture.'))
-    }
-    return wing
-  }
+  function warmWing(){return wing??=loadEnemyWing(tex.hide)}
   Object.defineProperty(tex,'wing',{get:warmWing})
   // The wall needs no pixels, only its plan and carvings, and those arrive first. Raise it
   // while the title's sheets and Yinling are still downloading.

@@ -1,6 +1,7 @@
 // WebGL allocates render-target attachments on first bind and keeps them until a dispose event.
 // Drive the real pipeline with that lifetime model; no WebGL context is needed for this check.
 import assert from 'node:assert/strict'
+import './check-ground-reflection.mjs'
 import * as T from './dist/vendor/three.js'
 import {lighting,pipeline} from './dist/light.js'
 import {createFoe} from './dist/foes.js'
@@ -66,6 +67,37 @@ try{
   for(let i=0;i<3;i++)pipe.render(0,0,0,1,false)
   assert(programs.length>1&&[...programs,late].every(p=>p.usedTimes===2),'an enemy program is deleted with the enemy')
   assert.equal(world.usedTimes,1,'a program that is not an enemy’s was kept')
+  // A model rehearsed behind the opening must leave no trace: nothing on the canvas, the live shadow
+  // map, visibility, layers and sorting spheres as before, and its shadow pass only where one is drawn.
+  {
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(),guide=new T.Group(),sun=new T.DirectionalLight()
+    const live=new T.WebGLRenderTarget(1,1),ready=new Set(),compiled=[],uploads=[],draws=[]
+    const map=new T.Texture({}),mesh=(o,mat)=>{o.material=mat;guide.add(o);return o}
+    const dress=mesh(new T.SkinnedMesh(new T.BufferGeometry()),new T.MeshStandardMaterial({map}))
+    const boots=mesh(new T.Mesh(),new T.MeshStandardMaterial()),spareBody=mesh(new T.Mesh(),new T.MeshStandardMaterial())
+    spareBody.visible=guide.visible=false;sun.castShadow=true;sun.shadow.map=live;scene.add(sun,guide)
+    let target=null
+    const renderer={domElement:{clientWidth:320,clientHeight:180},extensions:{has:()=>true},shadowMap:{},
+      setPixelRatio(){},setSize(){},getDrawingBufferSize:v=>v.set(320,180),setRenderTarget(t){target=t},
+      properties:{get:m=>({currentProgram:{isReady:()=>ready.has(m)}})},
+      compile(o){assert(target);compiled.push(o)},initTexture(t){uploads.push(t)},
+      render(s,c){
+        assert(target,'a rehearsal reached the canvas')
+        assert.notEqual(sun.shadow.map,live)
+        const seen=[];s.traverseVisible(o=>{if(o.isMesh&&o.layers.test(c.layers))seen.push(o)})
+        assert(sun.layers.test(c.layers));draws.push([...seen,this.shadowMap.needsUpdate])
+      }}
+    const pipe=pipeline(renderer,scene,camera,lighting(scene,{}))
+    const untouched=()=>{
+      assert.equal(target,null);assert.equal(guide.visible,false);assert.equal(sun.shadow.map,live);assert.equal(dress.boundingSphere,null)
+      for(const o of [sun,dress,boots])assert.equal(o.layers.mask,1)
+    }
+    const run=n=>{for(let i=0;i<n;i++){pipe.rehearse(guide);untouched()}}
+    run(5);assert.deepEqual(compiled,[dress,boots]);assert.deepEqual(uploads,[map]);assert.equal(draws.length,0,'drawn before its program was linked')
+    ready.add(dress.material);ready.add(boots.material);run(2)
+    assert.deepEqual(draws,[[dress,true],[boots,true]]);assert.equal(pipe.rehearse(guide),false)
+    pipe.resize(0);run(5);assert.deepEqual(draws.slice(2),[[dress,false],[boots,false]]);assert.equal(pipe.rehearse(guide),false)
+  }
 }finally{
   if(was)Object.defineProperty(globalThis,'devicePixelRatio',was)
   else delete globalThis.devicePixelRatio

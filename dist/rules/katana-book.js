@@ -37,9 +37,14 @@ export function selection(s,d,path=[]){
   const b=s.battle,choices=Array.isArray(path)?path:[path]
   let ids=b.hand.filter(id=>id!==d.id)
   if(d.move.book==='zanshin'){
-    // The draw happens before the discard. Rehearse only on a private snapshot, including RNG.
-    const view=structuredClone({...s,checkpoint:null,lastBattle:null})
-    view.battle.hand=ids.slice();draw(view,2,false);ids=view.battle.hand
+    // Two cards already in the draw pile need no shuffle. Without passives or
+    // queued effects, the ordinary draw only changes these private UID lists.
+    if(b.draw.length>=2&&!s.graySlots?.length&&!b.triggerQueue?.length){
+      G._internals.draw({battle:{draw:b.draw.slice(-2),discard:[],hand:ids}},2)
+    }else{
+      const view=structuredClone({...s,checkpoint:null,lastBattle:null})
+      view.battle.hand=ids.slice();draw(view,2,false);ids=view.battle.hand
+    }
   }
   if(!ids.length)return choices.length?{reason:'手牌选择已改变'}:{source:d}
   if(!choices.length)return {source:d,options:ids,book:true}

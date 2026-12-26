@@ -1,27 +1,73 @@
 import * as T from './vendor/three.js'
 import {clamp,fade} from './geometry.js'
 import {resident} from './fujino.js'
+import {gaits,flatRun} from './locomotion.js'
 import {breachBlast,blastLight} from './breach-blast.js'
 
 // Pick one shot at the start. A late rig must not pop in midway through
 // the off-camera volley or block the player while its group is empty.
 export function juzo(layer,wall){
   const post=wall.trigger
-  let mixer,clips,active,head,lookTime=0,nod=0,blast
-  const {stand,prepare,blocks}=resident(layer,'juzo',(model,rig)=>{
+  let mixer,clips,active,head,lookTime=0,nod=0,blast,body,shown=false,leaving=0,exitDone
+  const loader=resident(layer,'juzo',(model,rig)=>{
     if(!model.getObjectByProperty('isMesh',true)||
       ['Carry','Volley','Unarmed'].some((name,i)=>model.animations[i]?.name!==name))throw Error('重藏模型或动作缺失')
     clips=model.animations.map(clip=>rig.clipAction(clip))
     clips[1].setLoop(T.LoopOnce,1).clampWhenFinished=true
     mixer=rig;head=model.getObjectByName('head')
-  },()=>{mixer=clips=active=head=null;lookTime=nod=0})
+  },()=>{mixer=clips=active=head=body=null;lookTime=nod=leaving=0;shown=false})
+  const {stand,prepare,blocks}=loader
   stand.position.set(post.x-1.28,0,post.z-.74)
+  // The same approved actor and Volley clip used in his story. No borrowed
+  // character, new model, or permanent combat roster registration.
+  function assist(hero,target,t){
+    if(!mixer||loader.loadState!=='ready')return
+    const mark=hero.root.position
+    stand.position.set(mark.x-1.45,mark.y,mark.z-.30)
+    stand.rotation.y=Math.atan2(target.x-stand.position.x,target.z-stand.position.z)
+    stand.visible=true
+    if(active!==clips[1]||t<.04){active?.stop();active=clips[1].reset().play()}
+    mixer.setTime(t)
+  }
+  function afterDeparture(done){
+    if(!shown||!mixer){done(false);return}
+    exitDone=done
+  }
+  function finishDeparture(played=false){
+    body=null;shown=stand.visible=false
+    const done=exitDone;exitDone=null;done?.(played)
+  }
   function clearBlast(){blast?.dispose();blast=null}
-  function update(here,player,dt,shot,party=false,scan=false,motion=true){
+  function update(here,player,dt,shot,party=false,scan=false,motion=true,gone=false,departing=false){
+    // On a saved departure, never respawn him just to replay a cut. When his
+    // real rig was in the previous shot, send him through the actual opening.
+    if(gone){
+      clearBlast()
+      if(!here||!shown||!departing||!mixer||!motion||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+        finishDeparture();return
+      }
+      const x0=post.x-1.28,z0=post.z-.74,dx=wall.edge.x-x0,dz=wall.edge.z-1.1-z0,dist=Math.hypot(dx,dz)
+      leaving=Math.min(dist,leaving+Math.min(dt,.12)*3)
+      if(leaving>=dist){finishDeparture(true);return}
+      // Matching skeleton but no baked run: use the shared gait, never a
+      // different character or a sliding unanimated model.
+      try{body??=flatRun(stand.children[0],gaits.juzo)}
+      catch{finishDeparture();return}
+      if(active!==clips[0]){active?.stop();active=clips[0].reset().play()}
+      mixer.update(dt);body(leaving)
+      stand.position.set(x0+dx*leaving/dist,0,z0+dz*leaving/dist);stand.rotation.y=Math.atan2(dx,dz)
+      stand.visible=true;return
+    }
+    if(leaving){leaving=0;stand.position.set(post.x-1.28,0,post.z-.74)}
+
+    // Back from a battle: the resident always goes back to his authored mark.
+    if(!here){stand.visible=false;shown=false}
+    else if(!leaving)stand.position.set(post.x-1.28,0,post.z-.74)
     if(!shot)clearBlast()
     const near=here&&Math.abs(player.y)<4&&Math.hypot(player.x-post.x,player.z-post.z)<43
     if(near)prepare()
     stand.visible=near&&!!mixer&&stand.children.length>0&&!shot?.offscreen
+    shown=stand.visible
     if(!stand.visible)return
     const next=clips[shot?1:wall.open?2:0]
     if(active!==next){
@@ -38,7 +84,16 @@ export function juzo(layer,wall){
     if(head&&nod)head.rotation.x+=nod
     stand.rotation.y=shot?2.48-.66*fade(shot.t,0,1.7):party?1.78:wall.open?1.06:2.48
   }
-  function frame(cam,shot,showWall,party=false){
+  function frame(cam,shot,showWall,party=false,cue=''){
+    if(!shot&&['dust','look','point','depart'].includes(cue)){
+      const fov=Math.max(52,2*Math.atan(1.2/cam.aspect)*180/Math.PI)
+      if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
+      // Stay on the floor of the post, south of the breached north wall.
+      cam.position.set(post.x+.54,1.64,post.z+1.48)
+      if(cue==='look')cam.lookAt(post.x-.53,1.49,post.z-1.15)
+      else cam.lookAt(wall.edge.x,1.6,wall.edge.z)
+      cam.updateMatrixWorld();return
+    }
     if(!shot){
       // Room 637's south wall is 3.8 m from the centre and its shelving
       // projects inward to 1.98 m. Stage in the open aisle, with space for
@@ -96,5 +151,5 @@ export function juzo(layer,wall){
     blast=breachBlast(layer,wall,motion)
     return shot
   }
-  return {blocks,update,frame,volley}
+  return {blocks,update,frame,volley,afterDeparture,assist,prepare,get loadState(){return loader.loadState},get ready(){return loader.loadState==='ready'}}
 }

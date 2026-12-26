@@ -1,4 +1,5 @@
 import * as T from './vendor/three.js'
+import {dryShader,groundReceiverTest,mirrorFadeEnd,registerDepthSortedDust} from './ground-reflection.js'
 import {V,random} from './geometry.js'
 
 const noise=`
@@ -284,7 +285,7 @@ void main(){
   #ifdef FLOOR
     vec4 screen=mirrorMatrix*vec4(P,1.);
     vec2 st=screen.xy/screen.w*.5+.5;
-    float mirrorAmount=wet*(1.-smoothstep(.06,.68,abs(P.y-plane)))*smoothstep(0.,.065,min(min(st.x,st.y),min(1.-st.x,1.-st.y)));
+    float mirrorAmount=wet*(1.-smoothstep(.06,${mirrorFadeEnd},abs(P.y-plane)))*smoothstep(0.,.065,min(min(st.x,st.y),min(1.-st.x,1.-st.y)));
     if(mirrorAmount>0.){
       st+=n.xz*vec2(.042,.133)/(1.+dist*.154);
       vec3 reflection=texture2D(mirror,st).rgb;
@@ -362,7 +363,8 @@ export function lighting(scene,tex){
     const defines={}
     for(const key of flags.split(' '))defines[key]=1
     if(map)defines.TEXTURED=1
-    return new T.ShaderMaterial({defines,uniforms:{...U,pattern:{value:map||null}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+    const m=new T.ShaderMaterial({defines,uniforms:{...U,pattern:{value:map||null}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+    return defines.FLOOR||defines.SEAL?m:dryShader(m)
   }
   const surfaces={
     enamel:Object.assign(make('JOINERY'),{vertexColors:true}),
@@ -422,6 +424,7 @@ export function lighting(scene,tex){
       gl_FragColor=vec4(bg,1.);
     }`
   }))
+  dryShader(sky.material)
   sky.frustumCulled=false;sky.renderOrder=-10
   scene.add(sky)
   return {U,surfaces,sky}
@@ -468,17 +471,18 @@ function depthLimitDust(points){
     index.clearUpdateRanges()
     if(written){index.addUpdateRange(0,written);index.needsUpdate=true}
   }
+  registerDepthSortedDust(points)
 }
 
 // The light around each wick, airborne dust and scattered window light
 // write no depth, so the same geometry can be drawn into the floor mirror.
 export function atmosphere(scene,map,world,U,fieldAirMaterials={}){
   const rand=random(118)
-  const material=(vertexShader,fragmentShader)=>new T.ShaderMaterial({
+  const material=(vertexShader,fragmentShader)=>dryShader(new T.ShaderMaterial({
     uniforms:{time:U.time,limit:U.limit,pixels:U.pixels},
     vertexShader,fragmentShader,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
     side:T.DoubleSide,forceSinglePass:true
-  })
+  }))
   function install(mesh){
     mesh.frustumCulled=false
     mesh.layers.enable(2)
@@ -614,13 +618,14 @@ export function atmosphere(scene,map,world,U,fieldAirMaterials={}){
 
 // Render the mirrored scene only for the landing under the camera. The last pass
 // grades in linear space, with a depth-aware circle of confusion for portraits.
-export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
+export function pipeline(renderer,scene,camera,lights,renderMasonrySun,groundHook=T.Object3D.prototype.onBeforeRender){
   // Sun, wet floor and colour all use the same pose and district transforms.
   scene.matrixWorldAutoUpdate=false
   const {U,sky}=lights,halfFloat=renderer.extensions.has('EXT_color_buffer_float')
   const colorType=halfFloat?T.HalfFloatType:T.UnsignedByteType
   const color=new T.WebGLRenderTarget(1,1,{type:colorType,depthTexture:new T.DepthTexture(1,1)})
   const mirror=new T.WebGLRenderTarget(1,1,{type:colorType})
+  const emptyGround=groundReceiverTest(lights,vertex,fragment,mirror.texture,groundHook)
   const sun=new T.OrthographicCamera(-13,13,13,-13,.1,74), reflected=new T.PerspectiveCamera()
   // The world shadow pass only samples depth; keep its unused color attachment single-channel.
   const shadow=new T.WebGLRenderTarget(1,1,{format:T.RedFormat,depthTexture:new T.DepthTexture(1,1)})
@@ -750,8 +755,52 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
     newestProgram=programs.at(-1)
     for(const p of programs)if(!keptPrograms.has(p)&&p.cacheKey.includes('-wraith')){keptPrograms.add(p);p.usedTimes++}
   }
+  function holdLightCount(){
+    pointLights=0;scene.traverseVisible(countLight)
+    spare.visible=pointLights<3
+  }
+  // A page can cover the scene while a new model waits behind it. Each call links, uploads or draws
+  // one mesh of it into the colour target, which the next real frame clears; the canvas and the live
+  // shadow map stay as they are. Returns false while there is nothing to do.
+  const stage=new T.PerspectiveCamera(),stageLayer=6,anywhere=new T.Sphere()
+  let rehearsed=new WeakMap()
+  stage.layers.set(stageLayer)
+  function rehearse(root){
+    const shown=root.visible,meshes=[],lit=[]
+    root.visible=true
+    root.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
+    root.visible=shown
+    const mesh=meshes.find(o=>!rehearsed.has(o))||meshes.find(o=>!rehearsed.get(o).done)
+    if(!mesh)return false
+    const step=rehearsed.get(mesh),materials=[mesh.material].flat()
+    holdLightCount()
+    renderer.setRenderTarget(color)
+    if(!step){
+      rehearsed.set(mesh,{done:false,textures:materials.flatMap(m=>Object.values(m).filter(v=>v?.isTexture&&v.image))})
+      renderer.compile(mesh,camera,scene)
+    }else if(step.textures.length)renderer.initTexture(step.textures.pop())
+    else if(materials.every(m=>renderer.properties.get(m).currentProgram?.isReady()!==false)){
+      step.done=true
+      scene.traverseVisible(o=>{if(o.isLight)lit.push(o)})
+      const maps=lit.map(o=>o.shadow?.map),sphere=mesh.boundingSphere
+      for(const o of [mesh,...lit])o.layers.enable(stageLayer)
+      for(const o of lit)if(o.shadow)o.shadow.map=null
+      // A skinned mesh keeps the sphere of its first pose for sorting: leave that to the real frame.
+      if(sphere!==undefined)mesh.boundingSphere=anywhere
+      root.visible=true
+      renderer.shadowMap.needsUpdate=quality>0
+      renderer.render(scene,stage)
+      root.visible=shown
+      if(sphere!==undefined)mesh.boundingSphere=sphere
+      for(const [i,o] of lit.entries())if(o.shadow){o.shadow.map?.dispose();o.shadow.map=maps[i]}
+      for(const o of [mesh,...lit])o.layers.disable(stageLayer)
+    }
+    renderer.setRenderTarget(null)
+    return true
+  }
   let quality=1
   function resize(q=quality){
+    if(q!==quality)rehearsed=new WeakMap()
     quality=q
     const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight
     const ratio=Math.min([1,1.5,2][q],devicePixelRatio,Math.sqrt([1020000,2210000,3980000][q]/(w*h)))
@@ -769,7 +818,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
     shadow.setSize(U.shadowSize.value,U.shadowSize.value)
     lastLight.x=-1000
   }
-  function render(t,plane,focus,exposure,reflections,transition=0,rift=null){
+  function render(t,plane,focus,exposure,reflections,transition=0,rift=null,ordinaryWalk=null){
     if(rift)settings.rift.value.copy(rift)
     else settings.rift.value.w=0
     settings.transition.value=transition
@@ -778,8 +827,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
       renderer.render(quad,eye)
       return
     }
-    pointLights=0;scene.traverseVisible(countLight)
-    spare.visible=pointLights<3
+    holdLightCount()
     scene.updateMatrixWorld()
     U.time.value=t;U.plane.value=plane
     U.wet.value=reflections&&quality!==0?1:0
@@ -802,7 +850,7 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
       scene.overrideMaterial=null
     }
     U.depthMap.value=shadow.depthTexture
-    if(U.wet.value&&camera.position.y>plane+.05){
+    if(U.wet.value&&camera.position.y>plane+.05&&!emptyGround(scene,camera,plane,ordinaryWalk)){
       reflected.position.copy(camera.position)
       reflected.position.y=2*plane-camera.position.y
       reflected.up.set(0,-1,0)
@@ -829,5 +877,5 @@ export function pipeline(renderer,scene,camera,lights,renderMasonrySun){
   }
   sky.layers.enable(2)
   resize()
-  return {render,resize}
+  return {render,resize,rehearse}
 }

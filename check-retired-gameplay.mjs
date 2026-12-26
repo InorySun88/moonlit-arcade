@@ -142,4 +142,5 @@ for(const mode of ['all-cards','challenge']){
  assert(G.loadCheckpoint(f).ok);assert(!f.permanent.charmUnlocked&&!f.skillGrowth.charm)
 }
 console.log('All Cards + Challenge: fresh catalog, compatible live/checkpoint/battle saves, gear & mastery, real battle victory, wallet, exchanges, buying, selling, Steal and enhancement passed.')
+await import('./check-boss-goals.mjs')
 if(process.argv.includes('--browser'))await (await import('./check-retired-gameplay-browser.mjs')).checkBrowser(fixtures)

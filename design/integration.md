@@ -1,6 +1,8 @@
 # 月蚀迷城 · 十三区联调
 
-[全城方位](castle-atlas.html) · [区域目录](README.md) · [运行时登记表](../dist/districts.js)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
+
+[全城方位](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/castle-atlas.html) · [区域目录](README.md) · [运行时登记表](../dist/districts.js)
 
 地图编号用于选区和 `?map=NN`。存档、战斗和事件仍按内部 ID 计数。常规门表有 19 对，含 [02 七对接口](02-triumphal-avenue/citadel.md)。[一区镜塔后门](01-outer-wall/construction.md)和二区七层归镜另用精确落点连接 05、06，各两对。[北窖外楼、归镜和悬梯](03-scarlet-cellar/specs.md)另接 05、06 各两对。[四区镜楼](04-chapel/construction.md)另有两道南扉和两处高廊归镜。房间、格心、朝向共同决定门的另一侧。
 
@@ -58,7 +60,7 @@ npm run castle
 
 ## 前版联调记录
 
-![06 至 13 区的竖屏实机](integration.jpg)
+[06 至 13 区的竖屏实机（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/integration.jpg)
 
 - 以正式游戏目录启动隔离 Chromium，使用 360 × 800 触屏。依次打开八个编号的全区图，点地标进入参观，切换至另一房间后再退出。总图和局部图分别核对 81,324 个实际格，另核对各房外接矩形内的空隙。两套 SVG 都与房间掩码一致。预置 v1、v2 和各自备份保持原值，标题页参观未创建 v3。
 - 1280 × 760 横屏读取大道东门存档，点门进入 06 熔印门廊，从冒险地图参观 13 赤月王庭。退出参观后仍在门廊，v3 内容与出发时完全相同。返回大道再刷新，仍在东门。两轮实机均无页面脚本错误。

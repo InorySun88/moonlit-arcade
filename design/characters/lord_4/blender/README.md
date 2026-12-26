@@ -1,16 +1,18 @@
 # 断弦舞后·幻纱 · 日月双环
 
-[全身工程](Huansha.blend) · [头肩](Head.blend) · [近景](Huansha.glb) · [战斗](Huansha-Field.glb) · [离线对照](viewer.html) · [短片](review/motion.mp4) · [逐帧记录](review/README.md)
+> 历史设计材料、图示与离线制作步骤：链接指向固定历史版本；如需执行下述离线命令，请按[归档恢复指南](../../../ASSET-ARCHIVE.md)在本地设计工作区恢复所需材料，不要提交回游戏主线。
 
-![断弦舞后·幻纱](review/plate.png)
+[全身工程](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_4/blender/Huansha.blend) · [头肩](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_4/blender/Head.blend) · [近景](Huansha.glb) · [战斗](Huansha-Field.glb) · [离线对照](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_4/blender/viewer.html) · [短片](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_4/blender/review/motion.mp4) · [逐帧记录](review/README.md)
+
+[断弦舞后·幻纱（历史图示）](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_4/blender/review/plate.png)
 
 ### 造型与来源
 
-舞踏馆领主。设定图上本人右臂举日环，左臂垂月环。原版演出左手领舞，实装两环都有绸带。展示姿势按全身稿，出招仍用实装左右顺序。日环、月环是此工程区分两手的名称。 [设定图](../lord_4.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
+舞踏馆领主。设定图上本人右臂举日环，左臂垂月环。原版演出左手领舞，实装两环都有绸带。展示姿势按全身稿，出招仍用实装左右顺序。日环、月环是此工程区分两手的名称。 [设定图](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_4/lord_4.png)来自 `giant-boss-art/court-22` 的《首领设定集》。原模型由 [foes.js](../../../../dist/foes.js) 和 [regalia.js](../../../../dist/regalia.js) 生成。原工程、战斗、卡图、演武和存档均未改动。
 
 保留原脸拓扑、睫毛、眼妆、翡翠提花、后裙、金环、镶玉和双色飘带。调整眼窝、下颊、唇颏与后脑，延伸颈根，发束改成棕色卷发，另加 28 绺卷发和右鬓红花。重做侧开的短舞裙、腰链、金币、花饰、露腿绑带鞋、臂纱与耳环。用原着色器烘焙脸图和纹样，每只手使用五根闭合手指，双环加相切握柄和包边。每条舞绸有 15 个可编辑控制骨位。保留待机、邀舞、伏地起身与眼部表情，另有双眼独立眨眼、Smile 和 Focus，视线为贴图。
 
-基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](../../yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
+基线 `09f2c6ea`。[#153 的工程及导出说明](../../yinling/README.md)、[银绫战斗源](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/yinling/model/Yinling-Field.glb)与[运行资源](../../../../dist/art/yinling/Yinling-Field.glb)已核对，两份 GLB 逐字节一致。#154、#156 后复查了当前 [kata](../../../../dist/kata.js)、[出招分支](../../../../dist/duel.js)、[骨骼驱动](../../../../dist/yinling.js)、[运行模型](../../../../dist/yinling-model.js)和[击中时钟](../../../../dist/strikes.js)。
 
 ### 动作
 
@@ -25,7 +27,7 @@
 
 ### 交付与边界
 
-两档同一套 104 骨、6 张内嵌图、57 段动作和 3983 个时刻，分别为 308,041 / 131,252 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 3615 个，另加 368 个接地或握持修正时刻。两档各复核 5056 个插值姿势，鞋底最低 -0.7538 mm。详见[记录](review/README.md)与[预算](budget.json)。
+两档同一套 104 骨、6 张内嵌图、57 段动作和 3983 个时刻，分别为 308,041 / 131,252 三角面。自动回读核对全部动作和权重，检查两档动画通道逐字节一致，重导两次哈希一致。原时刻 3615 个，另加 368 个接地或握持修正时刻。两档各复核 5056 个插值姿势，鞋底最低 -0.7538 mm。详见[记录](review/README.md)与[预算](https://github.com/InorySun88/moonlit-arcade/blob/f47f0ac6dec9ff1737a5ee7b5e4610bbf62292dd/design/characters/lord_4/blender/budget.json)。
 
 改动集中在腕肘、臂纱、长裙、发束和舞绸。双刃缩短柄尾、收护手。非命中帧绕开胸腹、袖纱和后裙，预备与收招时两侧刃尖相对银绫的逐帧最大误差 284.45 mm，上臂及前臂方向差峰值 152.46°、167.29°。这几处肘部绕行仍明显。双环本尊全段偏差最大 280.18 mm，另有无伤害入场姿势在原版一帧跳转，第 9 至 16 帧做过渡，非命中测点的最大瞬时差为 970.40 mm。两条舞绸按骨链随动，未做布料动力学。层裙、发丝、飘带之间仍可能互叠，演武特效与镜头留在原游戏。
 

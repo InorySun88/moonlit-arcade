@@ -164,21 +164,21 @@ export const moves={
     hit(14,80,{flag:'blue'}),hit(15,82,{flag:'gold'}),hit(17,107,{when:'flag',plus:57}),
     aid(15,84,{flag:'blue'}),aid(10,48,{flag:'gold',seek:'switch'}),curse(25,45,{focus:13}),
     hit(18,79,{all:true,when:'flag',plus:55}),heavy(40,24,165,{all:true,flag:'gold'}),
-    end('fixed',68,496,{when:'flag',plus:188,shield:110})
+    end('fixed',68,620,{when:'flag',plus:260,shield:110})
   ],
   stars:[
     hit(13,78,{star:2}),heavy(24,20,142,{when:'star',plus:115}),
     hit(16,72,{all:true,star:1}),aid(15,100,{star:2}),
     curse(20,33,{star:1}),hit(17,37,{hits:3,when:'star',plus:21}),
     hit(18,115,{when:'star',plus:87,draw:1}),heavy(44,23,56,{all:true,hits:3,when:'star',plus:31}),
-    end('limit',65,456,{when:'star',plus:280})
+    end('limit',65,520,{when:'star',plus:340})
   ],
   falcon:[
     hit(12,73,{track:true}),hit(14,84,{when:'tracked',plus:53,draw:1}),
     hit(15,42,{hits:2,track:true,lift:1}),aid(15,70,{draw:2}),
     hit(16,98,{track:true,shield:45}),hit(18,50,{hits:2,when:'tracked',plus:41}),
     heavy(28,23,148,{when:'tracked',plus:118}),heavy(45,24,174,{all:true,when:'tracked',plus:76}),
-    end('use',65,470,{when:'tracked',plus:260})
+    end('use',65,470,{all:true,when:'tracked',plus:260})
   ],
   focus:[
     hit(12,83,{when:'cold',plus:34}),hit(16,69,{all:true,when:'cold',plus:32}),
@@ -190,15 +190,15 @@ export const moves={
   briar:[
     hit(12,73,{thorn:1}),heavy(26,21,121,{all:true,thorn:1}),hit(15,83,{thorn:2}),
     aid(15,110,{focus:21}),curse(20,28,{thorn:2}),hit(18,75,{all:true,thorn:1}),
-    hit(16,87,{pluck:39,heal:3}),heavy(40,25,184,{when:'thorn',plus:116}),
-    end('fixed',65,401,{pluck:85})
+    hit(16,87,{pluck:130,heal:3}),heavy(40,25,184,{when:'thorn',plus:116}),
+    end('fixed',65,460,{pluck:340})
   ],
   coil:[
     hit(15,87,{draw:1,when:'used',plus:55}),hit(17,99,{when:'two',plus:54}),
     aid(15,92,{draw:1}),curse(20,37,{slow:27}),
     hit(13,69,{echo:33}),hit(18,83,{draw:1,echo:35}),
     heavy(25,23,121,{all:true,echo:23}),heavy(46,23,96,{hits:2,echo:32}),
-    end('limit',70,415,{echo:152})
+    end('limit',70,415,{all:true,echo:152})
   ],
   storm:[
     hit(10,66,{focus:17}),heavy(30,24,178,{when:'up',plus:102}),
@@ -208,24 +208,24 @@ export const moves={
     end('use',63,425,{all:true,when:'charged',plus:170})
   ],
   clock:[
-    hit(13,78,{sand:1}),heavy(25,20,128,{time:57}),
+    hit(13,78,{sand:1}),heavy(25,20,128,{time:100}),
     hit(15,83,{sand:1,draw:1}),aid(10,80,{sand:1}),
     curse(20,28,{slow:45}),hit(17,98,{sand:2,when:'sand',plus:43}),
-    hit(16,49,{hits:2,time:19}),heavy(40,24,157,{all:true,sand:2}),
-    end('limit',68,440,{time:120})
+    hit(16,49,{hits:2,time:32}),heavy(40,24,157,{all:true,sand:2}),
+    end('limit',68,440,{time:210})
   ],
   elixir:[
     hit(12,76,{tint:'red'}),hit(15,87,{tint:'gold'}),hit(17,71,{all:true,tint:'blue'}),
     aid(10,78,{tint:'blue'}),aid(15,36,{tint:'gold',draw:1}),
     hit(16,56,{hits:2,tint:'red'}),curse(20,33,{tint:'blue'}),
-    heavy(42,24,185,{all:true,tint:'gold'}),end('use',64,466,{tint:'red',when:'mix',plus:221})
+    heavy(42,24,185,{all:true,tint:'gold'}),end('use',64,430,{tint:'red',when:'mix',plus:180})
   ],
   prism:[
     hit(12,82,{when:'different',plus:49}),hit(17,69,{all:true,when:'transfer',plus:55}),
     hit(15,88,{lift:2,when:'entry',plus:78}),aid(15,115,{seek:'switch'}),
     hit(14,34,{hits:3,when:'different',plus:16}),hit(19,119,{draw:1,when:'transfer',plus:63}),
-    hit(18,101,{when:'air',plus:64}),heavy(45,24,156,{all:true,spectrum:33}),
-    end('fixed',70,420,{spectrum:95})
+    hit(18,101,{when:'air',plus:64}),heavy(45,24,156,{all:true,spectrum:50}),
+    end('fixed',70,420,{spectrum:160})
   ]
 }
 

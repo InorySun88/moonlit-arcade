@@ -12,6 +12,11 @@ export function illustration(id,phase='normal'){
   return './art/'+encodeURIComponent(base+suffix)+'.webp'
 }
 export const description=c=>c.desc||c.description||''
+// 太刀和大剑的①②是整个流派共用的规则，③才是这张牌的效果。返回 [本招效果, 共用规则]
+export function clauses(c){
+  const text=description(c),at=text.indexOf('\n③ ')
+  return at<0?[text,'']:[text.slice(at+3),text.slice(0,at)]
+}
 export function face(c,form=1){
   if(c.mantle)return illustration(c.mantle)
   if(c.aspect)return face(catalog.cards[c.image])
@@ -25,6 +30,36 @@ export function face(c,form=1){
   if(actor)return illustration(actor[1])
   return illustration(/^(katana_|arts_|tech_|weapon_)/.test(id)?'card_'+id:
     /lord|nine_tail|fox/.test(id)?'lord_0':/secret|rose/.test(id)?'secret_0_0':/guard|ward/.test(id)?'gear_offhand':'gear_weapon')
+}
+// These four card faces are byte-identical to paintings already loaded on entry.
+// Match the TextureLoader's request mode too: an ordinary <img> has a different cache key.
+const paintedFaces={
+  './art/card_arts_bells_4.webp':'./textures/painting0.webp',
+  './art/card_arts_falcon_2.webp':'./textures/painting1.webp',
+  './art/card_arts_clock_6.webp':'./textures/painting2.webp',
+  './art/card_arts_lastlight_1.webp':'./textures/painting3.webp'
+}
+export const paintedFace=src=>paintedFaces[src]
+
+export function retryCardArt({target:image}){
+  const src=image.dataset?.cardArt
+  if(!src)return
+  delete image.dataset.cardArt
+  image.removeAttribute('crossorigin')
+  image.removeAttribute('srcset')
+  image.src=src
+}
+
+// Full-size single image (not a thumbnail): use the same URL and CORS mode as the
+// scene. Install the one-shot fallback before starting the request.
+export function setFullCardArt(image,src){
+  const painting=paintedFace(src)
+  if(painting){
+    image.crossOrigin='anonymous'
+    image.dataset.cardArt=src
+    image.addEventListener('error',retryCardArt,{once:true})
+  }
+  image.src=painting||src
 }
 export const action=(code,text,cls='',why='')=>'<button class="'+cls+'" data-do="'+html(code)+'"'+(why?' disabled title="'+html(why)+'"':'')+'>'+text+'</button>'
 export function crest(c){

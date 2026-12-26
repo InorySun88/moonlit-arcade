@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {readFileSync} from 'node:fs'
+import {gzipSync} from 'node:zlib'
 import {loadTestRules} from './load-test-rules.mjs'
 import * as T from './dist/vendor/three.js'
-import {characterAssets,shippedFiles} from './dist/character-assets.js'
+import {characterAssets,modelFile,packedLite,shippedFiles} from './dist/character-assets.js'
 import {characterModel,bindModelQuality,setModelQuality,readCharacterModel} from './dist/character-model.js'
 import {createFoe} from './dist/foes.js'
 import {practiceRoster,latestChoice} from './dist/practice-roster.js'
@@ -38,6 +39,44 @@ for(const id of Object.keys(characterAssets)){
   globalThis.gc?.()
 }
 assert(images>=100)
+// A packed copy that is lost, damaged or not a model gets one try at its plain export. An actor that
+// has left, changed quality or simply loaded asks for nothing more.
+{
+  const serve=globalThis.fetch,name=u=>u.pathname.split('/').at(-1)
+  try{
+    for(const id of packedLite){
+      const [one,two]=shippedFiles(id,'lite'),plain=modelFile(id,'lite'),not=gzipSync('not a model')
+      const flip=async u=>{const b=await readFile(u);b[b.length-6]^=255;return new Response(b)}
+      const faults={
+        'part one 404':(u,n)=>n===one&&new Response('',{status:404}),'part two 404':(u,n)=>n===two&&new Response('',{status:404}),
+        'part two offline':(u,n)=>{if(n===two)throw TypeError('offline')},'damaged':(u,n)=>n===two&&flip(u),
+        'no model inside':(u,n)=>n===one?new Response(not.subarray(0,9)):n===two&&new Response(not.subarray(9))
+      }
+      const run=async(fault,after=()=>{})=>{
+        gets=[];set('1');const group=new T.Group(),skin=characterModel(id,group)
+        globalThis.fetch=async(input,opt)=>{
+          const u=new URL(input.href??input.url??input,import.meta.url)
+          if(u.protocol==='blob:')return serve(input,opt)
+          const n=name(u);gets.push(n);after(n,skin)
+          return await fault(u,n)||new Response(await readFile(u))
+        }
+        return {group,skin,ok:await skin.start()}
+      }
+      let r=await run(()=>null);assert(r.ok);assert.deepEqual(gets,[one,two],'a healthy copy is downloaded once');r.skin.stop()
+      for(const [label,fault] of Object.entries(faults)){
+        r=await run(fault);assert(r.ok,id+' keeps her stand-in: '+label);assert.equal(r.group.children.length,1)
+        assert.deepEqual(gets,label==='part one 404'?[one,plain]:[one,two,plain],id+' '+label);r.skin.stop()
+      }
+      // Everything fails: one try each, then the stand-in as before.
+      r=await run(()=>new Response('',{status:404}));assert(!r.ok);assert.deepEqual(gets,[one,plain]);r.skin.stop()
+      // She leaves, or the quality changes, while the damaged part is on its way.
+      r=await run(faults['part two 404'],(n,skin)=>{if(n===two)skin.stop()})
+      await wait(30);assert.deepEqual(gets,[one,two],id+' left the scene');assert.equal(r.group.children.length,0)
+      r=await run(faults['part two 404'],n=>{if(n===two)set('2')})
+      await until(()=>r.skin.tier==='full');assert(!gets.includes(plain),id+' changed quality');r.skin.stop()
+    }
+  }finally{globalThis.fetch=serve}
+}
 function synthetic(label){const scene=new T.Group();scene.name=label;return {scene,animations:[new T.AnimationClip('Idle',1,[])]}}
 const pending=[]
 set('1')
@@ -242,5 +281,38 @@ let played=0,lent=0
     skin.stop()
   }
   assert.deepEqual(Object.keys(seen).sort(),Object.keys(listed).sort())
+}
+// Fujino's idle must fit the spheres that let the view, the shadow and the wet ground skip her, in both
+// tiers. They keep their centres, which sort the draws, and an assist is never culled by them.
+{
+  const {gunzipSync,gzipSync}=await import('node:zlib')
+  const [{fujino},{createYinling}]=await Promise.all([import('./dist/fujino.js'),import('./dist/yinling.js')])
+  const d=JSON.parse(gunzipSync(readFileSync(new URL('./dist/art/awakening/fujino.bin',import.meta.url))))
+  delete d.images;delete d.textures;for(const m of d.materials)for(const k in m)if(/map$/i.test(k))delete m[k]
+  const field=gzipSync(JSON.stringify(d)),models=fetch
+  globalThis.fetch=async(url,o)=>String(url).endsWith('fujino.bin')?new Response(field):models(url,o)
+  const post={id:0,x:0,h:0,z:0},eye=new T.PerspectiveCamera(),hero=createYinling(),v=new T.Vector3()
+  for(const tier of ['1','2']){
+    set(tier)
+    const layer=new T.Group(),guide=fujino(layer,{hidden:true,style:{setProperty(){}}}),meshes=[]
+    const step=dt=>{guide.update(post,false,{x:3,y:0,z:0},eye,dt);layer.updateMatrixWorld(true)}
+    step(0);await until(()=>layer.children[0]?.children.some(o=>o.name.startsWith('Cast ')))
+    layer.children[0].children.find(o=>o.name.startsWith('Cast ')).traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)})
+    step(.1);assert(meshes.length&&meshes.every(o=>!o.frustumCulled),'not measured before her first frame')
+    for(const o of meshes)o.computeBoundingSphere() // three.js does this when it first sorts her
+    const centres=meshes.map(o=>o.boundingSphere.center.clone())
+    let room=Infinity
+    for(let k=0;k<24;k++){
+      step(.73)
+      for(const o of meshes)for(let i=k%7;i<o.geometry.attributes.position.count;i+=7)
+        room=Math.min(room,o.boundingSphere.radius-o.getVertexPosition(i,v).distanceTo(o.boundingSphere.center))
+    }
+    assert(room>.1,'idle leaves its sphere: '+room)
+    assert(meshes.every((o,i)=>o.frustumCulled&&o.boundingSphere.center.equals(centres[i])))
+    guide.assist(hero,new T.Vector3(2,0,0),1.5,{entry:1,kind:'assist',hits:[]},0,0)
+    assert(meshes.every(o=>!o.frustumCulled))
+    layer.children[0].removeFromParent()
+  }
+  globalThis.fetch=models
 }
 console.log('PASS: 18 real lightweight/full pairs; 36 GLTF parses, '+images+' embedded texture reads, actual opponent + three new training guests, switching, stale responses, failures and disposal; '+played/2+' practice card motions and '+lent+' borrowed attacks in each tier.')

@@ -250,7 +250,8 @@ export function armsReserve({layout,put,kit:k,m,cube,plane,drum,ring,candles,cha
   stool(round,m.plain,0,.651,0,.426,.134,.426,oak)
   stool(ring,metal,0,.65,0,.428,.428,1.47,gold,0,PI/2)
 
-  // Quadripartite vaults. The four diagonal ribs meet at the existing bosses.
+  // Quadripartite vaults. The four diagonal ribs meet at the existing bosses,
+  // below the ceiling at 8.4: the Counterseal Lodge floor lies right on top.
   const center=at(0,0)
   // Twin bronze seams echo the vault on the floor, below the runner.
   for(const s of sides)for(const t of sides){
@@ -262,7 +263,7 @@ export function armsReserve({layout,put,kit:k,m,cube,plane,drum,ring,candles,cha
     center(drum,metal,a,.008,b,.181,.006,.181,bronze)
     center(k.star,metal,a,.012,b,.134,.134,.021,gold,0,-PI/2)
   }
-  const ribs=join(sides.flatMap(a=>sides.map(b=>tube([[a*3.49,5.62,b*3.49],[a*3.07,7.06,b*3.07],[a*1.87,8.25,b*1.87],[0,9.02,0]],.117,8,16))))
+  const ribs=join(sides.flatMap(a=>sides.map(b=>tube([[a*3.49,5.62,b*3.49],[a*3.07,6.86,b*3.07],[a*1.87,7.83,b*1.87],[0,8.24,0]],.117,8,16))))
   for(const s of sides)for(const t of sides){
     center(ribs,m.edge,3.8*s,0,3.8*t,1,1,1,stone)
     center(ribs,metal,3.8*s,-.099,3.8*t,.991,1,.991,bronze)
@@ -272,10 +273,10 @@ export function armsReserve({layout,put,kit:k,m,cube,plane,drum,ring,candles,cha
   for(const p of [west,east,at(0,-7.6),at(0,7.6,PI)]){
     p(k.clusteredPier,m.stone,0,0,.486,.33,5.84,.33,stone)
     p(k.abacus,metal,0,5.58,.486,.389,.27,.389,gold)
-    for(const s of sides)p(k.lancetHood,m.edge,3.8*s,5.76,.472,3.47,3.43,.217,stone)
+    for(const s of sides)p(k.lancetHood,m.edge,3.8*s,5.76,.472,3.47,2.27,.217,stone)
   }
-  center(k.clusteredPier,m.stone,0,0,0,.46,8.96,.46,stone)
-  for(const y of [.166,.489,5.35,5.61,8.91])center(k.abacus,y===.166?m.edge:metal,0,y-.125,0,.54,.23,.54,y===.166?stone:gold)
+  center(k.clusteredPier,m.stone,0,0,0,.46,8.4,.46,stone)
+  for(const y of [.166,.489,5.35,5.61,8.27])center(k.abacus,y===.166?m.edge:metal,0,y-.125,0,.54,.23,.54,y===.166?stone:gold)
   block(0,0,1.13,1.13,9)
   chandelier(X,h+5.47,Z,1.33)
 }

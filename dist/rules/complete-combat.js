@@ -84,11 +84,14 @@ function killMasteryRules(s){const a=acquisitionRules(s);return {enabled:a.weapo
 function masteryCard(t,stage){return t.mastery.shifts?.[Math.min(stage,2)]||t.mastery.cardId;}
 function masteryProgress(s,t){const old=s.equipmentMastery?.[t.mastery.key||t.id];if(old?.version===2)return {...old};const stage=old?.claimed?Math.min(3,t.mastery.amount??1):0;return {version:2,stage,xp:old?.claimed?0:Math.max(0,old?.xp||0),claimed:stage===3};}
 function equipmentMasteryInfo(s,g){if(g?.loan)return null;const t=E.masteryTemplate(content(),g);if(!t?.mastery)return null;const rules=killMasteryRules(s);if(rules.enabled){const p=masteryProgress(s,t),done=p.stage>=3,cardId=masteryCard(t,p.stage);return {id:t.id,name:t.name,cardId,shifts:t.mastery.shifts,amount:1,stage:p.stage,thresholds:[...rules.thresholds],xp:done?rules.thresholds[2]:p.xp,xpRequired:rules.thresholds[Math.min(2,p.stage)],claimed:done,mode:'victory_kills',cardName:content().cards[cardId]?.name||cardId};}const p=s.equipmentMastery?.[t.id]||{xp:0,claimed:false};return {id:t.id,name:t.name,...t.mastery,amount:t.mastery.amount??1,xp:p.claimed?t.mastery.xpRequired:Math.min(p.xp,t.mastery.xpRequired),claimed:!!p.claimed,cardName:content().cards[t.mastery.cardId]?.name||t.mastery.cardId};}
-function awardKillMastery(s,defeated){const b=s.battle,r=killMasteryRules(s),t=b?.masteryWeapon;if(!r.enabled||!t?.mastery||t.weaponType!=='刀'&&!t.mastery.shifts)return null;const gain=defeated.filter(e=>!e.part&&!e.escort).reduce((sum,e)=>sum+(r.xp[e.rewardKind||e.kind]??r.xp.normal),0);if(!gain)return null;const p=masteryProgress(s,t);if(p.stage>=3)return null;const before=p.stage;p.xp+=gain;while(p.stage<3&&p.xp>=r.thresholds[p.stage]){const id=masteryCard(t,p.stage);
+function masteryFull(s,id){return (s.souls.red[id]||0)>=(id==='link_reset'?1:3);}
+// Read-only: the next prize can change while this victory's other rewards settle.
+function nextMasteryPrize(s,next){return {nextFull:masteryFull(s,next),locked:G.chapterOne?.cardAllowed(s,definition(s,next))===false&&(G.chapterOne.active(s)?'lord':'bond')};}
+function awardKillMastery(s,defeated){const b=s.battle,r=killMasteryRules(s),t=b?.masteryWeapon;if(!r.enabled||!t?.mastery||t.weaponType!=='刀'&&!t.mastery.shifts)return null;const gain=defeated.filter(e=>!e.part&&!e.escort).reduce((sum,e)=>sum+(r.xp[e.rewardKind||e.kind]??r.xp.normal),0);if(!gain)return null;const p=masteryProgress(s,t);if(p.stage>=3)return null;const before=p.stage,steps=[];p.xp+=gain;while(p.stage<3&&p.xp>=r.thresholds[p.stage]){const id=masteryCard(t,p.stage);
  if(G.chapterOne?.cardAllowed(s,definition(s,id))===false){p.xp=r.thresholds[p.stage];break;}
- p.xp-=r.thresholds[p.stage++];
- if((s.souls.red[id]||0)<(id==='link_reset'?1:3))grantCard(s,id,1,{type:'equipment_mastery',equipmentId:t.id,stage:p.stage,label:t.name+'熟练度第'+p.stage+'段奖励'});
- else {s.materials++;G.log(s,t.name+' · '+definition(s,id).name+'已满，魂晶 +1');}}p.claimed=p.stage>=3;if(p.claimed)p.xp=0;(s.equipmentMastery??={})[t.mastery.key||t.id]=p;G.log(s,t.name+' · 战斗熟练度 +'+gain+'（'+p.stage+'/3段）');return {equipmentId:t.id,name:t.name,xp:gain,stageBefore:before,stageAfter:p.stage};}
+ p.xp-=r.thresholds[p.stage++];const full=masteryFull(s,id);steps.push({id,full});
+ if(!full)grantCard(s,id,1,{type:'equipment_mastery',equipmentId:t.id,stage:p.stage,label:t.name+'熟练度第'+p.stage+'段奖励'});
+ else {s.materials++;G.log(s,t.name+' · '+definition(s,id).name+'已满，魂晶 +1');}}p.claimed=p.stage>=3;if(p.claimed)p.xp=0;(s.equipmentMastery??={})[t.mastery.key||t.id]=p;G.log(s,t.name+' · 战斗熟练度 +'+gain+'（'+p.stage+'/3段）');const next=p.claimed?null:masteryCard(t,p.stage);return {equipmentId:t.id,name:t.name,xp:gain,stageBefore:before,stageAfter:p.stage,steps,...(next&&{next,...nextMasteryPrize(s,next),progress:p.xp,need:r.thresholds[p.stage]})};}
 function monsterXP(s,e){
  if(e.part)return 0;
  const rank=e.rewardKind||e.kind, factor=killMasteryRules(s).experience[rank]??1;
@@ -155,11 +158,12 @@ function effectiveTypes(s,d){const types=new Set([...(d?.weaponTypes||[]),...gra
 function condition(s,rule={},ctx={}){const b=s.battle;if(rule.previous&&b.previousCard!==rule.previous)return false;if(rule.cardInterval&&(b.cardsPlayed||0)%rule.cardInterval!==0)return false;if(rule.minCards&&(b.cardsPlayed||0)<rule.minCards)return false;if(rule.weapon&&!effectiveTypes(s,ctx.card).includes(rule.weapon))return false;if(rule.rarity&&ctx.card?.rarity!==rule.rarity)return false;if(rule.emptyHand&&b.hand.length)return false;if(rule.minHand&&b.hand.length<rule.minHand)return false;if(rule.hpBelow&&actorHP(s)/actorMax(s)>rule.hpBelow)return false;return true;}
 function trigger(s,on,ctx){const b=s.battle;if(!b)return;b.triggerQueue??=[];for(const g of grayDefinitions(s).filter(d=>activeGray(s,d)))for(const t of [...(g.triggers||[]),...(g.levelTriggers||[]).filter(t=>s.souls.gray[g.id]>=t.level)])if(t.on===on&&condition(s,t.when,ctx))for(const action of t.effects||[])b.triggerQueue.push({action,ctx:{...ctx,source:g.id}});if(b.drainingTriggers)return;b.drainingTriggers=true;try{while(b.triggerQueue.length){const event=b.triggerQueue.shift();effect(s,event.action,event.ctx);}}finally{b.drainingTriggers=false;}}
 function temporary(s,id,opts={}){const b=s.battle,src=definition(s,id);if(!src||G.chapterOne?.cardAllowed(s,src)===false||src.generatedOnly&&!opts.mirrorReward||opts.copy&&src.copied)return null;const key='temp_'+(b.nextTemporary=(b.nextTemporary||0)+1);b.cardData[key]={...copy(src),id:key,origin:src.origin||id,temporary:true,...(opts.copy?{copied:true}:{}),...(opts.overrides||{})};return key;}
-function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.enemies[saved];
+function damageTargets(s,e,ctx){const b=s.battle,selected=enemy(s);
  // Physical follow-up cards (e.g. 迅雷 or a card's actual grave activation) are
  // attacks too. Attaching the companions once does not duplicate their payload.
  if(ctx.fromBook&&ctx.weaponHit&&ctx.card)G.mirror?.arm(s,ctx,ctx.card);
- const fixed=T.mode(e)==='random_each'?[]:T.choose(b.enemies,e,selected,()=>G.rng(s));
+ const mode=T.mode(e),choose=()=>e.boundTarget?b.enemies.filter(t=>t.instanceId===e.boundTarget&&t.hp>0):T.choose(b.enemies,e,b.enemies[b.enemyIndex],()=>G.rng(s));
+ let fixed=mode==='random_each'?[]:choose();
  const selectedAir=!!selected.airborne;
  const m=ctx.weaponHit&&ctx.card?.move,school=G.combos?.swordAttack?.(b,ctx);
  const oath=school==='oath'||m?.sword==='rise'?{hp:0}:null;
@@ -167,17 +171,21 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
  for(let hit=1;hit<=(e.hits||1);hit++){
   const finalCut=e.finalPower&&hit===e.hits;
   if(finalCut&&!fixed.some(t=>t.hp>0&&t.airborne))break;
+  // Detonating a particular unit’s spears is not a free attack on its replacement.
+  if(e.boundTarget&&!fixed.some(t=>t.hp>0))break;
   if(e.channel&&!e.channel.free)Object.assign(b,e.channel.frames[hit]);
-  const targets=T.mode(e)==='random_each'?T.choose(b.enemies,e,selected,()=>G.rng(s)):fixed;
+  const targets=mode==='random_each'?choose():fixed;
   if(m?.school==='swarm'&&!targets.some(t=>t.hp>0))break;
-  const visible=targets.filter(t=>t.hp>0);if(visible.length&&ctx.card&&!ctx.dot&&(!ctx.source||ctx.source==='player'||ctx.source===ctx.card.id||ctx.source===ctx.card.origin))record(s,'skill-impact',{skillId:ctx.card.id,skillOrigin:ctx.card.origin||ctx.card.effect||ctx.card.id,targetMode:T.mode(e),targets:visible.map(t=>t.instanceId),hit:e.cast||hit,attackEffect:FX.resolve(ctx.card)});
+  const visible=targets.filter(t=>t.hp>0);
+  if(visible.length&&b.encounterContext?.fieldPostAmbush)ctx.impactWave=b.wave;
+  if(visible.length&&ctx.card&&!ctx.dot&&(!ctx.source||ctx.source==='player'||ctx.source===ctx.card.id||ctx.source===ctx.card.origin))record(s,'skill-impact',{skillId:ctx.card.id,skillOrigin:ctx.card.origin||ctx.card.effect||ctx.card.id,targetMode:T.mode(e),targets:visible.map(t=>t.instanceId),hit:e.cast||hit,attackEffect:FX.resolve(ctx.card)});
   for(const unit of targets){
    if(unit.hp<=0)continue;
    G.selectEnemy(s,b.enemies.indexOf(unit));
    let mult=finalCut?e.finalPower/100:e.mult??1;
    if(e.ramp)mult+=streak*e.ramp/100;
    if(m?.burial&&unit.hp*10<=unit.maxhp*3)mult*=2;
-   const forceCrit=ctx.forceCrit||broken||m?.scatter&&previous&&previous!==unit;
+   const forceCrit=ctx.forceCrit||broken||!!ctx.prey&&ctx.prey===unit.instanceId||m?.scatter&&previous&&previous!==unit;
    const violet=m?.breaker&&unit.violet,before=b.comboHits;
    if(e.airBonus&&!!unit.airborne!==(e.airBase??selectedAir))mult+=(unit.airborne?1:-1)*e.airBonus/100;
    const share=e.channel?.powers?e.channel.powers[hit-1]/ctx.card.move.power:e.channel&&!e.channel.full&&hit>1?.25:hit>1?(e.nextRoundRatio??1):1;
@@ -189,12 +197,22 @@ function damageTargets(s,e,ctx){const b=s.battle,saved=b.enemyIndex,selected=b.e
    if(violet&&!unit.violet)broken=true;
    previous=unit;
   }
+  // Finish this impact against its original targets. Only *remaining* impacts
+  // may hit reinforcements, never the same area attack or its overkill.
+  if(b.encounterContext?.fieldPostAmbush){
+   const swapped=advanceBreachWave(s);
+   if(!actorHP(s))break;
+   if(hit<(e.hits||1)&&(swapped||!fixed.some(t=>t.hp>0))){
+    if(!b.enemies[b.enemyIndex]?.hp){const next=b.enemies.findIndex(t=>t.hp>0);if(next>=0)G.selectEnemy(s,next);}
+    if(mode!=='random_each')fixed=choose();
+   }
+  }
  }
  if(oath?.hp){
   const shield=(school==='oath'?Math.round(oath.hp*.05):0)+(m?.sword==='rise'?Math.round(oath.hp*.35):0);
   b.block+=shield;record(s,'oath-ward',{source:ctx.card.id,hp:oath.hp,shield});
  }
- if(b.enemies[saved]?.hp>0)G.selectEnemy(s,saved);
+ restoreTarget(s,selected);
 }
 function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(e.min||0,Math.round((e.amount??1)+(e.perLevel||0)*Math.max(0,(s.souls.gray[ctx.source]||1)-1)));
  if(e.op==='damage_player')receiveDamage(s,amount,ctx.source||'effect',{skillId:ctx.source||'effect'});
@@ -230,6 +248,7 @@ function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(
  else if(e.op==='transform'){const at=e.index||0;if(b.hand[at]){const id=temporary(s,e.id);if(id){G.mirror.put(s,b.hand[at],'excluded');b.hand[at]=id;(b.cardAcquisition??={})[id]='effect';}}}
  else if(e.op==='discount')b.turnEffects.push({op:'discount',amount,weapon:e.weapon,stack:!!e.stack,min:e.min||0});
  else if(e.op==='types')b.turnEffects.push({op:'types',types:e.types,replace:!!e.replace});
+ else if((e.op==='state'||e.op==='atb')&&e.target!=='player'&&ctx.impactWave!=null&&ctx.impactWave!==b.wave)return; // A post-hit debuff belongs to that impact.
  else if(e.op==='state'){const unit=e.target==='player'?b:b.enemies[b.enemyIndex];addStatus(s,unit,{id:e.id,source:ctx.source||ctx.card?.id||'card',stacks:amount,remaining:e.duration,clock:e.clock||(e.target==='player'?'player-turn':'enemy-action'),...(e.data||{})});}
  else if(e.op==='atb') {if(e.target==='player')b.playerATB=Math.max(0,b.playerATB+amount);else b.enemies[b.enemyIndex].atb=Math.max(0,b.enemies[b.enemyIndex].atb+amount);}
  else if(e.op==='extra_turn')b.extraTurns=(b.extraTurns||0)+amount;
@@ -241,6 +260,7 @@ function effect(s,e,ctx={}){const b=s.battle;if(!b)return;const amount=Math.max(
  else if(e.op==='counter')b.counter={mult:e.mult||1,lifesteal:e.lifesteal||0};
 }
 function enemy(s){return s.battle.enemies[s.battle.enemyIndex];}
+function restoreTarget(s,unit){const i=s.battle.enemies.indexOf(unit);if(i>=0&&unit.hp>0)G.selectEnemy(s,i);}
 function monster(s,e=enemy(s)){return s.battle.monsterData[e.monsterId]||G.MONSTERS[e.monsterId];}
 function imbalanceLimit(s,e){
  const foe=monster(s,e),d=foe.demoStats||foe,rule=d.imbalance;
@@ -249,8 +269,12 @@ function imbalanceLimit(s,e){
 function now(s){return Date.now()+(s.serverClockOffset||0);}
 function cycleFor(s,id){profile(s);const m=content().monsters[id];if(!m?.bossRules||m.fieldBoss)return null;let cycle=s.realWorld.bossCycles[id];if(!cycle){cycle={number:1,targets:[],readyAt:0,defeated:false};s.realWorld.bossCycles[id]=cycle;}
  if(cycle.defeated&&now(s)>=cycle.readyAt){cycle={number:cycle.number+1,targets:[],readyAt:0,defeated:false};s.realWorld.bossCycles[id]=cycle;}
- cycle.targets=cycle.targets.filter(t=>t.metric!=='moves');
- if(!cycle.targets.length){const pool=[...(m.challengePool||[])];while(cycle.targets.length<Math.min(3,pool.length+cycle.targets.length)){const at=Math.floor(G.rng(s)*pool.length);cycle.targets.push(pool.splice(at,1)[0]);} }
+ // 冷却中的上一轮已经结算。读重生提示不能改旧目标，也不能消耗下一次随机数。
+ if(cycle.defeated)return cycle;
+ // 偷盗要第二位首领倒下后才学会，之前不抽这项；已开打的战斗不换目标。
+ const able=t=>t.metric!=='moves'&&(t.metric!=='steals'||s.permanent.stealUnlocked||s.battle);
+ cycle.targets=cycle.targets.filter(able);
+ if(!s.battle||!cycle.targets.length){const pool=(m.challengePool||[]).filter(t=>able(t)&&!cycle.targets.some(q=>q.id===t.id));while(cycle.targets.length<3&&pool.length)cycle.targets.push(pool.splice(Math.floor(G.rng(s)*pool.length),1)[0]);}
  G.onRealWorldChange?.(s);return cycle;
 }
 function expectedId(s,context){const z=context.zone??s.zone;if(context.type==='主Boss')return 'lord_'+z;if(context.type==='隐藏Boss')return 'secret_'+z+'_'+(context.secretIndex||0);return null;}
@@ -324,7 +348,7 @@ H.intent=s=>{const b=s.battle;if(!b)return null;const e=enemy(s),d=monster(s,e),
 
 H.movePlayer=()=>no('无棋盘战斗没有移动操作');
 H.cardCost=(s,id)=>{const b=s.battle,d=definition(s,id);if(!d)return Infinity;const effects=b?.turnEffects||[],r=grayRules(s),types=new Set(effectiveTypes(s,d));const discounts=effects.filter(e=>e.op==='discount'&&(!e.weapon||types.has(e.weapon)));const reductions=[r.discount,...discounts.map(e=>e.amount)];const c={...d,weaponTypes:[...types]};return R.cardCost({cards:{[id]:c},nextDiscount:b?.nextDiscount},{id,reductions});};
-H.cardReason=(s,index)=>{const b=s.battle;if(!b)return '尚未开战';if(b.resolving)return '正在结算';const d=definition(s,b.hand[index]);if(d?.designStatus)return '招式效果待定或为派生档案，不能使用';if(T.pending(d||{}))return '旧空间效果待重设';if(!d||d.kind!=='combat')return '这张牌不在可用战斗手牌中';if(b.energy<G.cardCost(s,b.hand[index]))return '费用不足';if(d.condition&&!condition(s,d.condition,{card:d}))return '发动条件未满足';if(d.effect==='cycle_left'&&b.hand.length<2)return '需要另一张手牌';if(d.effect==='recover_katana'&&!b.discard.some(id=>effectiveTypes(s,definition(s,id)).includes('刀')))return '弃牌堆没有刀卡';return '';};
+H.cardReason=(s,index)=>{if(G.partyAssists?.pending(s))return G.partyAssists.prompt;const b=s.battle;if(!b)return '尚未开战';if(b.resolving)return '正在结算';const d=definition(s,b.hand[index]);if(d?.designStatus)return '招式效果待定或为派生档案，不能使用';if(T.pending(d||{}))return '旧空间效果待重设';if(!d||d.kind!=='combat')return '这张牌不在可用战斗手牌中';if(b.energy<G.cardCost(s,b.hand[index]))return '费用不足';if(d.condition&&!condition(s,d.condition,{card:d}))return '发动条件未满足';if(d.effect==='cycle_left'&&b.hand.length<2)return '需要另一张手牌';if(d.effect==='recover_katana'&&!b.discard.some(id=>effectiveTypes(s,definition(s,id)).includes('刀')))return '弃牌堆没有刀卡';return '';};
 // Queue crossings in descending order. An attack always finishes all its hits.
 function crossings(e,cfg,oldHp,hp){
  for(const t of cfg.thresholds||[]){
@@ -334,7 +358,7 @@ function crossings(e,cfg,oldHp,hp){
   e.thresholdQueue.push(t);
  }
 }
-H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=0)return 0;const e=enemy(s),d=monster(s,e);const fixed=ctx.fixed!=null;const evade=!fixed&&e.states.find(st=>st.id==='evasion'&&st.remaining>0);if(evade&&!ctx.guaranteedHit&&!ctx.card?.guaranteedHit&&G.rng(s)<evade.chance){record(s,'evade',{target:e.instanceId,templateId:e.monsterId,...(ctx.follow?{follow:true}:{}),hit:ctx.hit||1});trigger(s,'enemy_evade',{enemy:e});return 0;}
+H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=0)return 0;const e=enemy(s),d=monster(s,e);const fixed=ctx.fixed!=null;const evade=!fixed&&e.states.find(st=>st.id==='evasion'&&st.remaining>0);if(evade&&!ctx.guaranteedHit&&!ctx.card?.guaranteedHit&&G.rng(s)<evade.chance){record(s,'evade',{target:e.instanceId,templateId:e.monsterId,...(ctx.follow?{follow:true}:{}),hit:ctx.hit||1});if(!ctx.assist)trigger(s,'enemy_evade',{enemy:e});return 0;}
  // Ignition belongs to this landed hit. It cannot roll a second evade or advance the combo.
  if(!fixed&&ctx.weaponHit&&ctx.card?.move?.school==='lotus'&&!ctx.card.move.book&&e.lotusLayers){
   ctx.ignition=actorAtk(s)*e.lotusLayers*G.combos.ignition/100;
@@ -344,7 +368,7 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
  const cfg=d.demoStats||d;
  const affinity=element===d.weakness?1.22:element===d.resist?(b.kind==='boss'||b.kind==='hidden'?.92:.82):1;
  const crit=!fixed&&(ctx.forceCrit||G.rng(s)<s.crit+(b.morph?.10:0));
- const hits=ctx.card?.move?.school==='swarm'?ctx.hits||1:ctx.weaponHit&&(ctx.card?.move?.school==='oboro'?ctx.hits:ctx.card?.move?.hits)||1;
+ const hits=ctx.assist?ctx.hits||1:ctx.card?.move?.school==='swarm'?ctx.hits||1:ctx.weaponHit&&(ctx.card?.move?.school==='oboro'?ctx.hits:ctx.card?.move?.hits)||1;
  // The shared bonus uses heat before activation; only direct hits from the equipped greatsword get it.
  const school=!fixed&&G.combos?.swordAttack?.(b,ctx);
  const over=school?(ctx.swordOverflow??G.combos.swordOverflow(b)):0;
@@ -412,8 +436,8 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
    }
   }
  }
- for(const eff of b.turnEffects||[])if(!ctx.shadow&&eff.op==='damage_shield')b.block+=Math.round(damage*eff.ratio);
- if(damage>0&&!ctx.shadow){
+ for(const eff of b.turnEffects||[])if(!ctx.shadow&&!ctx.assist&&eff.op==='damage_shield')b.block+=Math.round(damage*eff.ratio);
+ if(damage>0&&!ctx.shadow&&!ctx.assist){
   trigger(s,'damage',{card:ctx.card,damage,enemy:e});
   if(ctx.lifesteal){
    const before=actorHP(s);
@@ -422,7 +446,7 @@ H.damageEnemy=(s,raw,element='physical',ctx={})=>{const b=s.battle;if(!b||b.hp<=
   }
  }
  damageEvent.comboScale=ctx.counter?100:b.scale;
- damageEvent.combo=G.katana?.onDamage(s,e,ctx,damageEvent);
+ damageEvent.combo=ctx.assist?b.comboHits:G.katana?.onDamage(s,e,ctx,damageEvent);
  I.saveEnemy(s);
  if(b.hp<=0&&!e.reflectionOf)queueDeath(s,e,ctx);
  return damage+(ctx.record?G.mirror.hit(s,ctx,damageEvent):0);
@@ -438,7 +462,7 @@ function receiveDamage(s,amount,source,opts={}){const b=s.battle;if(!b)return;
  const absorbed=opts.bypassShield?0:Math.min(b.block,damage);b.block-=absorbed;damage-=absorbed;const before=actorHP(s);setActorHP(s,Math.max(0,before-damage));b.damageTaken+=Math.min(before,damage);b.challengeStats.damage+=Math.min(before,damage);record(s,'damage',{source,skillId:opts.skillId||source,target:b.summon?.id||'player',raw:amount,shield:absorbed,hp:Math.min(before,damage),vulnerability:heat,enemyCombo:opts.combo});G.log(s,(heat?'余热易伤 +'+heat+'% · ':'')+'我方 HP −'+Math.min(before,damage)+(absorbed?' · 护盾 −'+absorbed:''));trigger(s,'receive_damage',{damage});if(b.counter&&damage>0&&!opts.counter){const counter=b.counter;b.counter=null;G.damageEnemy(s,actorAtk(s)*counter.mult,'physical',{source:'counter',lifesteal:counter.lifesteal,counter:true});}
  if(actorHP(s)<=0&&b.reviveGuard){setActorHP(s,b.reviveGuard.hp);b.reviveGuard=null;record(s,'revive');}
 }
-function resolveDeaths(s){const b=s.battle;while(b?.deathQueue.length){const {enemy:e,ctx}=b.deathQueue.shift();if(e.deathResolved)continue;e.deathResolved=true;record(s,'enemy-death',{target:e.instanceId,templateId:e.monsterId});b.resolvedDeaths.push(e.instanceId);b.allDefeated.push(copy(e));const cfg=monster(s,e).demoStats||monster(s,e);trigger(s,'kill',{enemy:e,card:ctx.card});for(const a of e.deathEffects||cfg.deathEffects||[]){if(a.op==='damage_player')receiveDamage(s,a.amount,e.instanceId,{skillId:'death-effect'});else effect(s,a,{source:e.instanceId});}if(e.part&&(e.parentDamage||cfg.parentDamage)){const parent=b.enemies.find(p=>p.monsterId===e.parentId);if(parent){parent.hp=Math.max(0,parent.hp-(e.parentDamage||cfg.parentDamage));if(parent.hp<=0)queueDeath(s,parent,{source:e.monsterId});}}}
+function resolveDeaths(s){const b=s.battle;while(b?.deathQueue.length){const {enemy:e,ctx}=b.deathQueue.shift();if(e.deathResolved)continue;e.deathResolved=true;record(s,'enemy-death',{target:e.instanceId,templateId:e.monsterId});b.resolvedDeaths.push(e.instanceId);b.allDefeated.push(copy(e));const cfg=monster(s,e).demoStats||monster(s,e);if(!ctx.assist)trigger(s,'kill',{enemy:e,card:ctx.card});for(const a of e.deathEffects||cfg.deathEffects||[]){if(a.op==='damage_player')receiveDamage(s,a.amount,e.instanceId,{skillId:'death-effect'});else effect(s,a,{source:e.instanceId});}if(e.part&&(e.parentDamage||cfg.parentDamage)){const parent=b.enemies.find(p=>p.monsterId===e.parentId);if(parent){parent.hp=Math.max(0,parent.hp-(e.parentDamage||cfg.parentDamage));if(parent.hp<=0)queueDeath(s,parent,{source:e.monsterId});}}}
 }
 function beginPhases(s,continueTurn=false){
  const b=s.battle;
@@ -447,7 +471,12 @@ function beginPhases(s,continueTurn=false){
  if(b.shieldTurn===b.turn)return false;
  const pending=b.enemies.filter(e=>e.hp>0&&e.thresholdQueue?.length);
  if(!pending.length)return false;
+ // An actual riposte can itself cross a second boss's threshold. The player
+ // wins the next hand first; the new phase gets that same full shield window.
+ const claimed=!continueTurn&&!!b.counterReady;
+ if(claimed){b.turn++;b.challengeStats.turns++;turnStart(s);}
  // Changing stance is a boss action, but not an attack a parry can catch.
+ if(b.awaitingCounter){delete b.awaitingCounter;record(s,'stance-ended',{reason:'enemy-action'});}
  if(b.isshin&&!continueTurn&&!b.isshin.book)G.katana.endStance(s);
  I.saveEnemy(s);
  for(const e of pending){
@@ -457,7 +486,7 @@ function beginPhases(s,continueTurn=false){
   e.atb=0;e.imbalance=0;e.bossMode='normal';e.rage=e.burstRemaining=e.downRemaining=0;
   e.actionCount=(e.actionCount||0)+1;delete e.plannedIntent;
   const artPhase=G.bossArtPhase(s,e);rememberArt(s,e,'special');rememberArt(s,e,artPhase);
-  record(s,'boss-phase',{actor:e.instanceId,artPhase,id:t.id,hp:t.hp,name:t.name,title:t.title,bonus:t.bonus,violet:e.violet});
+  record(s,'boss-phase',{actor:e.instanceId,artPhase,id:t.id,hp:t.hp,name:t.name,title:t.title,bonus:t.bonus,violet:e.violet,continuesTurn:continueTurn});
   record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:'phase',target:e.instanceId});
   G.log(s,e.name+' · '+Math.round(100*t.hp)+'% '+t.title+' · '+t.bonus+'。蓄力「'+t.name+'」，下回合结束前打破紫盾 '+e.violet+'。');
   s.metrics.turns++;
@@ -467,10 +496,10 @@ function beginPhases(s,continueTurn=false){
   G.selectEnemy(s,b.enemies.indexOf(pending[0]));
   b.focusId=pending[0].instanceId;
  }
- if(!continueTurn)b.turn++;
+ if(!continueTurn&&!claimed)b.turn++;
  b.shieldTurn=b.turn;
  if(continueTurn)b.shieldCarry=true;
- if(!continueTurn){b.challengeStats.turns++;turnStart(s);}
+ if(!continueTurn&&!claimed){b.challengeStats.turns++;turnStart(s);}
  I.saveEnemy(s);
  return true;
 }
@@ -528,7 +557,7 @@ H.playCard=(s,index,choice)=>resolveCard(s,index,choice);
 // A guest owns its hand, heat and costs. Only the campaign owns enemy deaths,
 // phases and rewards. The resolution itself is the ordinary card pipeline.
 function resolveCard(s,index,choice,settle=afterAction,source='player'){const reason=G.cardReason(s,index);if(reason)return no(reason);const b=s.battle,id=b.hand[index],d=definition(s,id),previous=b.previousCard;const cost=G.cardCost(s,id);
- const planned=d.move||d.link?G.combos.plan(s,d,index,choice):null;
+ const eventStart=b.events.length,planned=d.move||d.link?G.combos.plan(s,d,index,choice):null;
  if(planned?.invalid)return no(planned.invalid);
  b.hand.splice(index,1);b.energy-=cost;b.resolving=true;b.resolvingCard=id;const ctx={card:d,source,damage:0};
  startCard(s,d,planned,cost);
@@ -551,6 +580,7 @@ function resolveCard(s,index,choice,settle=afterAction,source='player'){const re
   }
   finishCard(s,ctx,cost,planned?.returns?index:null);
   if(planned){G.combos.after(s,d,planned,ctx);G.mirror.finish(s,ctx);}
+  G.partyAssists?.charge(s,d,source,b.events,eventStart);
   if(!d.link)G.log(s,d.name+(planned?.returns?' · 回手':planned?.vent?' · 排热发动':'')+(planned?' · 热量 '+b.heat+'% / '+b.heatCap+'% · 已排热 '+b.heatUsed+'%':'')+(ctx.damage?' · '+ctx.damage+'伤害':''));b.resolving=false;const result=settle(s);return {...result,damage:ctx.damage};
  }finally{b.resolving=false;}
 }
@@ -558,7 +588,7 @@ function finishPlayerEffects(s,b){
  // Resolve effects on the player's last action window before removing its temporary states.
  trigger(s,'turn_end',{});clockStates(s,b,'player-turn');G.combos.endRound(b);
 }
-function clockStates(s,unit,clock){for(const st of [...statusList(unit)])if(st.clock===clock&&st.remaining>0){if(st.damage){if(unit===s.battle)receiveDamage(s,st.damage*(st.stacks||1),st.source,{skillId:st.id,bypassShield:!!st.bypassShield});else{const b=s.battle,old=b.enemyIndex,index=b.enemies.indexOf(unit);if(index>=0&&unit.hp>0){G.selectEnemy(s,index);G.damageEnemy(s,st.damage*(st.stacks||1),'status',{source:st.source,card:{id:st.id},dot:true});if(b.enemies[old]?.hp>0)G.selectEnemy(s,old);}}}st.remaining--;}
+function clockStates(s,unit,clock){for(const st of [...statusList(unit)])if(st.clock===clock&&st.remaining>0){if(st.damage){if(unit===s.battle)receiveDamage(s,st.damage*(st.stacks||1),st.source,{skillId:st.id,bypassShield:!!st.bypassShield});else{const b=s.battle,old=enemy(s),index=b.enemies.indexOf(unit);if(index>=0&&unit.hp>0){G.selectEnemy(s,index);G.damageEnemy(s,st.damage*(st.stacks||1),'status',{source:st.source,card:{id:st.id},dot:true});restoreTarget(s,old);}}}st.remaining--;}
  unit.states=statusList(unit).filter(st=>st.remaining===undefined||st.remaining>0);
 }
 function enemySpeed(s,e){const d=monster(s,e),r=d.bossRules;return Math.max(0,e.speed*(1+(e.stage?.buff.speed||0)/100)*(e.bossMode==='burst'?(r?.burstSpeed||1):1)*e.states.reduce((f,st)=>f*(st.speedFactor||1),1));}
@@ -577,10 +607,10 @@ function cool(s,seconds=Infinity){
  b.heat=span>=from/rate?0:from-rate*span;
  record(s,'cooling',{from,to:b.heat,rate,span,used:b.heatUsed,cap:b.heatCap});
 }
-function nextATB(s){
+function nextATB(s,idle=false){
  const b=s.battle,body=b.arm&&!b.summon;
  const actors=b.enemies.flatMap((e,index)=>e.hp>0&&!e.reflectionOf?[{index,speed:enemySpeed(s,e),atb:e.atb,order:e.instanceOrder}]:[]);
- if(!b.isshin||b.isshin.book&&!b.isshin.firstAction)actors.push({player:true,atb:b.playerATB,speed:body?0:b.playerSpeed*grayRules(s).speedFactor/(b.graySpeedBase||1)*b.states.reduce((f,st)=>f*(st.speedFactor||1),1)});
+ if(!idle&&(!b.isshin||b.isshin.book&&!b.isshin.firstAction))actors.push({player:true,atb:b.playerATB,speed:body?0:b.playerSpeed*grayRules(s).speedFactor/(b.graySpeedBase||1)*b.states.reduce((f,st)=>f*(st.speedFactor||1),1)});
  for(const a of actors){
   a.wait=a.player&&body?b.heat/G.combos.coolingRate(s):a.atb>=1000?0:a.speed>0?(1000-a.atb)/(5*a.speed):Infinity;
  }
@@ -724,9 +754,10 @@ function performEnemyAction(s,index,stunned){
  if(e.hp<=0){record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:intent.type,target:intent.targetId});return;}if(b.hp>0&&b.bossMode!=='down'&&intent.type!=='down'&&!stunned)I.finishBossAction(s);const cfg=monster(s,e).demoStats||monster(s,e);if(cfg.imbalance&&b.bossMode!=='down')e.imbalance=Math.max(0,e.imbalance-(cfg.imbalance.decay||0));b.actionCount=(b.actionCount||0)+1;delete b.plannedIntent;I.saveEnemy(s);G.intent(s);s.metrics.turns++;record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:intent.type,target:intent.targetId});
 }
 function settleShields(s){
- const b=s.battle,selected=b.enemyIndex;
+ const b=s.battle,selected=enemy(s);
+ let remaining=false;
  I.saveEnemy(s);
- for(const e of b.enemies){
+ for(const [i,e] of b.enemies.entries()){
   const broken=e.shattered;
   delete e.shattered;
   if((broken||e.violet)&&e.hp>0&&actorHP(s)>0&&G.court.exposed(e)){
@@ -750,23 +781,34 @@ function settleShields(s){
   record(s,'enemy-decision',{actor:e.instanceId,templateId:e.monsterId,intent:'charged',target:b.summon?.id||'player'});
   s.metrics.turns++;
   if(b.summon&&actorHP(s)<=0)leaveSummon(s,'death');
+  if(b.counterReady){
+   // The next boss has not acted. Keep its charge (or its freshly broken
+   // shield) live for the returned player hand; do not consume it off-screen.
+   remaining=b.enemies.slice(i+1).some(foe=>foe.hp>0&&(foe.violet||foe.shattered));break;
+  }
  }
- if(b.enemies[selected]?.hp>0)G.selectEnemy(s,selected);
- delete b.shieldTurn;delete b.shieldCarry;
+ restoreTarget(s,selected);
+ if(!remaining)delete b.shieldTurn;
+ delete b.shieldCarry;
+ return remaining;
 }
 H.endTurn=s=>{
+ if(G.partyAssists?.pending(s))return no(G.partyAssists.prompt);
  const b=s.battle;
  if(!b)return no('尚未开战');
  if(b.resolving)return no('正在结算');
+ // 0 热量交回合总是我方先动。手牌、牌库、墓地都没有能出的牌时，得让敌人行动，否则谁都动不了。
+ // 流派试战（含无限血量）用真实牌堆；只有固定手牌的自由试招例外。
+ const idle=b.arm&&!b.summon&&!b.freePractice&&!b.heat&&!b.cardsPlayed&&[...b.hand,...b.draw,...b.discard].every(id=>G.combos.reason(s,definition(s,id)));
  finishPlayerEffects(s,b);
  if(actorHP(s)<=0)return afterAction(s,true);
  finishHand(s);
- const selected=b.enemyIndex,extraTurn=b.extraTurns>0&&!b.isshin;
+ const selected=enemy(s),extraTurn=b.extraTurns>0&&!b.isshin;
  const spar=b.freePractice&&b.sparring&&(b.enemies[0].stage?.form||b.mirrorPractice||b.sunPractice);
- let enemyActions=0;
- if(b.shieldTurn===b.turn&&b.shieldCarry&&b.enemies.some(e=>e.hp>0&&e.violet)){
+ let enemyActions=0,remainingShields=false;
+ if(G.chargeHeld(b)){
   // Keep the original full shield window after allowing the triggering hand to finish.
-  delete b.shieldCarry;
+  G.katana.holdStance(b);delete b.shieldCarry;
   if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');
   delete b.pendingSummonTurn;
   b.shieldTurn=++b.turn;b.challengeStats.turns++;turnStart(s);
@@ -774,7 +816,7 @@ H.endTurn=s=>{
  }
  if(b.shieldTurn===b.turn){
   enemyActions=b.enemies.filter(e=>e.violet&&e.hp>0).length;
-  settleShields(s);
+  remainingShields=settleShields(s);
   if(actorHP(s)<=0)return afterAction(s,true);
  }else if(spar){
   // The free practice "opponent move" button takes one action, even at zero heat.
@@ -784,12 +826,12 @@ H.endTurn=s=>{
  if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');
  const result=afterAction(s,true);
  if(s.battle!==b||result.nextWave||result.forcedTurn)return result;
- if(b.counterReady){b.playerATB=0;b.turn++;b.challengeStats.turns++;turnStart(s);return afterAction(s);}
+ if(b.counterReady){b.playerATB=0;b.turn++;if(remainingShields)b.shieldTurn=b.turn;b.challengeStats.turns++;turnStart(s);return afterAction(s);}
  if(extraTurn)b.extraTurns--;
  else if(spar&&!b.isshin)cool(s);
  else while(s.battle===b){
   I.saveEnemy(s);
-  const actor=nextATB(s);
+  const actor=nextATB(s,idle&&!enemyActions);
   if(!actor)return no('时间轴无法推进');
   recordATB(s,'ready',actor.player?'player':b.enemies[actor.index].instanceId);
   if(actor.player){b.playerATB=b.arm&&!b.summon?0:b.playerATB-1000;break;}
@@ -801,7 +843,7 @@ H.endTurn=s=>{
   if(s.battle!==b||action.nextWave||action.forcedTurn)return action;
   if(b.counterReady){b.playerATB=0;break;}
  }
- if(b.enemies[selected]?.hp>0)G.selectEnemy(s,selected);
+ restoreTarget(s,selected);
  if(!enemyActions&&!extraTurn){
   record(s,'player-ready',{reason:b.summon?'atb':'cooled'});
   G.log(s,b.summon?'召唤行动条先到':'热量归零 · 抢先行动');
@@ -855,7 +897,27 @@ function settleBoss(s,b,e){const snapshot=b.monsterData[e.monsterId],cfg=snapsho
  G.log(s,'Boss专属碎片 +'+fragments+'；完成目标 '+completed.length+'项。');if(!s.permanent['first_'+e.monsterId]){s.permanent['first_'+e.monsterId]=true;for(const reward of cfg.firstRewards||[])victoryCardReward(s,reward);}
  if(cfg.trial){const trial=s.trials[cfg.trial.id]??={stage:0};if(trial.stage===cfg.trial.stage-1){trial.stage=cfg.trial.stage;const grow=s.bossGrowth[cfg.trial.bossCard]??={level:1,cap:3,evolution:0};grow.cap=Math.max(grow.cap,cfg.trial.unlockCap);grow.evolution=Math.max(grow.evolution||0,cfg.trial.stage);}}
 }
+// Reinforcements belong to this battle and this action window. Swapping only
+// opponents keeps the hand, heat, gauges, queued cards, combo and actual ATB.
+function advanceBreachWave(s){
+ const b=s.battle;
+ if(!b?.encounterContext?.fieldPostAmbush||!b.waves.length||b.arriving||b.enemies.some(e=>e.hp>0&&!e.reflectionOf))return false;
+ b.arriving=true;
+ try{
+  G.mirror.settle(s); // remove defeated owners’ enemy images, never player companions
+  resolveDeaths(s);
+  if(actorHP(s)<=0||b.enemies.some(e=>e.hp>0))return false;
+  b.wave++;b.enemies=b.waves.shift().map(v=>makeEnemy(s,v));
+  for(const e of b.enemies)markSeen(s,e);
+  I.loadEnemy(s,0);
+  record(s,'breach-wave',{wave:b.wave,units:b.enemies.map(({instanceId,monsterId,hp,maxhp})=>({instanceId,monsterId,hp,maxhp}))});
+  G.log(s,'第'+b.wave+'波赶到，战斗继续。');return true;
+ }finally{delete b.arriving;}
+}
 H.victory=s=>{const b=s.battle;if(!b)return no('没有进行中的战斗');resolveDeaths(s);if(actorHP(s)<=0){if(b.summon){leaveSummon(s,'death');if(actorHP(s)<=0)return G.defeat(s);}else return G.defeat(s);}if(b.enemies.some(e=>e.hp>0))return yes();
+ // Do not return nextWave: an explicitly ended turn must still run enemy ATB
+ // and the real turn start exactly once, even if a counter killed the last foe.
+ if(advanceBreachWave(s))return yes({reinforcements:true});
  if(b.waves.length){delete b.shieldTurn;delete b.shieldCarry;finishPlayerEffects(s,b);if(actorHP(s)<=0){if(b.summon)leaveSummon(s,'death');else return G.defeat(s);}if(b.summon&&--b.summon.remaining<=0)leaveSummon(s,'expired');finishHand(s);delete b.pendingSummonTurn;const wave=b.waves.shift();b.wave++;b.enemies=wave.map(v=>makeEnemy(s,v));for(const e of b.enemies)markSeen(s,e);I.loadEnemy(s,0);b.turn++;turnStart(s);G.log(s,'第'+b.wave+'波立即开始；生命与牌区继承。');return yes({nextWave:true});}
  const rewardBefore=b.rewardStart||rewardSnapshot(s);if(b.summon)leaveSummon(s,'victory');const defeated=b.allDefeated.length?b.allDefeated:b.enemies,xp=defeated.reduce((sum,e)=>sum+monsterXP(s,e),0),masteryReward=awardKillMastery(s,defeated);let gold=0;
  for(const e of defeated){if(e.part)continue;const snapshot=b.monsterData[e.monsterId],cfg=snapshot?.demoStats||snapshot||{},record=s.bestiary[e.monsterId]??={seen:1,kills:0,misses:0};record.kills++;s.metrics.kills++;
@@ -877,7 +939,7 @@ H.victory=s=>{const b=s.battle;if(!b)return no('没有进行中的战斗');resol
  if(Object.keys(s.bosses).length>=2){s.permanent.stealUnlocked=true;s.grayUnlockedSlots=Math.max(s.grayUnlockedSlots,4);}
  const slots=Object.keys(G.SLOT_NAMES).filter(slot=>E.candidates({equipment:b.equipmentData||content().equipment},G.areaTier(b.zone),slot).length);if(slots.length&&(G.rng(s)<.3||b.roomKind==='boss'))G.giveGear(s,G.makeGear(s,b.zone,slots[Math.floor(G.rng(s)*slots.length)],b.roomKind==='boss'?'rare':undefined));
  const names=b.enemies.some(e=>e.escort)?b.enemies.map(e=>e.name).join('、'):b.name;
- s.lastBattle={outcome:'win',masteryReward,monster:names,kind:b.roomKind,turns:b.turn,xp,gold,damageDealt:b.damageDealt,damageTaken:b.damageTaken,potions:b.potionsUsed,bursts:b.burstCount||0,armorBreaks:b.breakCount||0,downActions:b.downActions||0,targets:b.challengeTargets,completedTargets:b.completedTargets};s.battle=null;s.safe=false;G.awardXP(s,xp);Object.assign(s.lastBattle,rewardReceipt(s,b,rewardBefore),{pendingConfirmation:true,aftermath:{units:b.enemies.map(e=>({id:e.instanceId,name:e.name,maxhp:e.maxhp,hp:e.hp,art:b.monsterData[e.monsterId]?.phases?.[e.armorBroken?'broken':'normal']?.art||b.monsterData[e.monsterId]?.art})),events:copy((b.events||[]).slice(-64))}});G.log(s,'胜利！+'+xp+' XP，+'+gold+' G。');return yes({victory:true,result:s.lastBattle});
+ s.lastBattle={outcome:'win',mastery:masteryReward,monster:names,kind:b.roomKind,turns:b.turn,xp,gold,damageDealt:b.damageDealt,damageTaken:b.damageTaken,potions:b.potionsUsed,bursts:b.burstCount||0,armorBreaks:b.breakCount||0,downActions:b.downActions||0,targets:b.challengeTargets,completedTargets:b.completedTargets};s.battle=null;s.safe=false;G.awardXP(s,xp);Object.assign(s.lastBattle,rewardReceipt(s,b,rewardBefore),{pendingConfirmation:true,aftermath:{units:b.enemies.map(e=>({id:e.instanceId,name:e.name,maxhp:e.maxhp,hp:e.hp,art:b.monsterData[e.monsterId]?.phases?.[e.armorBroken?'broken':'normal']?.art||b.monsterData[e.monsterId]?.art})),events:copy((b.events||[]).slice(-64))}});G.log(s,'胜利！+'+xp+' XP，+'+gold+' G。');return yes({victory:true,result:s.lastBattle});
 };
 function makeEnemy(s,input){const b=s.battle,id=typeof input==='string'?input:input.id,d=b.monsterData[id]||G.MONSTERS[id];if(!d)throw Error('未定义波次魔物：'+id);const cfg=d.demoStats||d,level=input.level||b.level,kind=input.kind||(cfg.bossRules?'boss':'normal');const e={monsterId:id,name:d.name,kind,level,rewardKind:input.rewardKind,escort:!!input.escort,burstCount:0,breakCount:0,downActions:0,...I.monsterStats(cfg,level,kind),speed:cfg.speed??85,atb:input.atb??b.enemyInitialATB??0,enemyBlock:0,bleed:0,slow:0,actionCount:0,bossMode:'normal',rage:0,burstRemaining:0,downRemaining:0,bossMechanicVersion:2,armorBroken:false,states:[],thresholdDone:[],thresholdQueue:[],imbalance:0,imbalanceResistance:1,stolen:false,part:!!input.part,parentId:input.parentId,parentDamage:input.parentDamage||0,deathEffects:input.deathEffects||[]};initEnemy(s,e);return e;}
 H.defeat=s=>{const b=s.battle;if(b?.summon){leaveSummon(s,'death');return {...afterAction(s),summonDefeated:true};}return base.defeat(s);};
@@ -896,7 +958,7 @@ function newCycle(s){if(s.battle||!s.safe)return no('需在安全状态开始新
 function roomEvent(s,room){profile(s);if(!s.battle&&room.type==='休息')s.questProgress.sanctuary=true;}
 H.setDeck=(s,id,delta)=>{if(s.battle)return no('战斗中不能构筑');const d=definition(s,id);if(!d||d.kind!=='combat'||d.summonOwner||d.designStatus)return no('不能加入普通牌组');const count=s.deck.filter(k=>definition(s,k)?.name===d.name).length;if(delta>0){if(s.deck.length>=(s.deckMax||30)||count>=R.deckCopyLimit(d)||s.deck.filter(k=>k===id).length>=(s.souls.red[id]||0))return no('牌组容量、同名上限或持有副本不足');s.deck.push(id);}else{if(s.deck.length<=20)return no('普通牌组至少20张');const at=s.deck.indexOf(id);if(at<0)return no('未编入');s.deck.splice(at,1);}return yes();};
 H.autoTurn=(s,policy='smart')=>{const b=s.battle;if(!b)return no('尚未开战');const turn=b.turn;if(actorHP(s)<actorMax(s)*.38&&s.potions&&!b.summon)G.potion(s);while(s.battle===b&&b.turn===turn){const options=b.hand.map((id,index)=>({id,index,d:definition(s,id)})).filter(c=>!G.cardReason(s,c.index));if(!options.length)break;const score=c=>((c.d.effect==='counter'&&b.previousCard==='guard'?(c.d.comboMult||1.45):c.d.mult||0)+(c.d.effect==='draw'?.65:0)+(c.d.effect==='katana_guard'&&b.hand.includes('counter')?.8:0)+(c.d.effects?.length?.5:0))/Math.max(.25,G.cardCost(s,c.id));options.sort((a,z)=>score(z)-score(a));if(score(options[0])<=0)break;G.playCard(s,options[0].index);}if(s.battle===b&&b.turn===turn)return G.endTurn(s);return yes();};
-H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no('Game Over · 请读取存档');if(a.type==='move')return no('无棋盘战斗没有移动操作');if(a.type==='dismissSummon'){const reason=dismissReason(s);if(reason)return no(reason);s.battle.energy-=s.battle.summon.dismissCost;leaveSummon(s,'manual');return yes();}if(a.type==='gray')return equipGray(s,a.id);if(a.type==='steal')return useSkill(s,a.type);if(a.type==='upgradeSkill')return upgradeSkill(s,a.id);if(a.type==='bossCard')return useBoss(s,a.id);if(a.type==='extraDeck')return buildExtra(s,a.id,a.delta);if(a.type==='fillSummon')return fillSummon(s,a.bossId);if(a.type==='summonDeck')return buildSummon(s,a.bossId,a.id,a.delta);if(a.type==='bossUpgrade')return strengthenBoss(s,a.id);if(a.type==='rareUpgrade')return strengthenRare(s,a.id);if(a.type==='exchange')return shop(s,a.bossId,a.id);if(a.type==='newCycle')return newCycle(s);if(a.type==='sellGold'){const n=s.souls.gold[a.id]||0,d=content().cards[a.id];if(!n||d?.kind!=='gold')return no('没有金卡');s.gold+=n*d.price;s.souls.gold[a.id]=0;return yes();}if(a.type==='buyEquipment'){if(!G.shopAvailable(s))return no('月下回廊没有商店');if(s.battle||!s.safe)return no('请在安全状态购买');const item=content().equipment[a.id];if(!item||item.collection!=='independent')return no('未定义独立装备');if(G.friendships?.ordinaryGear(s,item)===false)return no('此专属武器仅由誓约授予');if(G.friendships?.typeAllowed(s,item.weaponType)===false)return no(G.friendships.lockText);if(s.lv<item.levelRequired)return no('需达到 Lv.'+item.levelRequired);if(s.gold<item.price)return no('金币不足');if(s.items.length>=G.gearCapacity)return no('装备仓库已满');s.gold-=item.price;G.giveGear(s,{...copy(item),uid:'gear_'+s.nextItemId++,quality:'common',tier:item.minTier,templateId:item.id,upgrade:0});return yes();}if(a.type==='buyWeapon'){if(!G.shopAvailable(s))return no('月下回廊没有商店');if(s.battle||!s.safe)return no('请在安全房间购买');const item=familyShop(s).find(g=>g.id===a.id);
+H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no('Game Over · 请读取存档');if(G.partyAssists?.pending(s)&&!['partyAssist','selectEnemy','loadCheckpoint'].includes(a.type))return no(G.partyAssists.prompt);if(a.type==='assistConfig')return G.partyAssists.configure(s,a.id,a.cards);if(a.type==='partyAssist')return G.partyAssists.use(s,a.id);if(a.type==='move')return no('无棋盘战斗没有移动操作');if(a.type==='dismissSummon'){const reason=dismissReason(s);if(reason)return no(reason);s.battle.energy-=s.battle.summon.dismissCost;leaveSummon(s,'manual');return yes();}if(a.type==='gray')return equipGray(s,a.id);if(a.type==='steal')return useSkill(s,a.type);if(a.type==='upgradeSkill')return upgradeSkill(s,a.id);if(a.type==='bossCard')return useBoss(s,a.id);if(a.type==='extraDeck')return buildExtra(s,a.id,a.delta);if(a.type==='fillSummon')return fillSummon(s,a.bossId);if(a.type==='summonDeck')return buildSummon(s,a.bossId,a.id,a.delta);if(a.type==='bossUpgrade')return strengthenBoss(s,a.id);if(a.type==='rareUpgrade')return strengthenRare(s,a.id);if(a.type==='exchange')return shop(s,a.bossId,a.id);if(a.type==='newCycle')return newCycle(s);if(a.type==='sellGold'){const n=s.souls.gold[a.id]||0,d=content().cards[a.id];if(!n||d?.kind!=='gold')return no('没有金卡');s.gold+=n*d.price;s.souls.gold[a.id]=0;return yes();}if(a.type==='buyEquipment'){if(!G.shopAvailable(s))return no('月下回廊没有商店');if(s.battle||!s.safe)return no('请在安全状态购买');const item=content().equipment[a.id];if(!item||item.collection!=='independent')return no('未定义独立装备');if(G.friendships?.ordinaryGear(s,item)===false)return no('此专属武器仅由誓约授予');if(G.friendships?.typeAllowed(s,item.weaponType)===false)return no(G.friendships.lockText);if(s.lv<item.levelRequired)return no('需达到 Lv.'+item.levelRequired);if(s.gold<item.price)return no('金币不足');if(s.items.length>=G.gearCapacity)return no('装备仓库已满');s.gold-=item.price;G.giveGear(s,{...copy(item),uid:'gear_'+s.nextItemId++,quality:'common',tier:item.minTier,templateId:item.id,upgrade:0});return yes();}if(a.type==='buyWeapon'){if(!G.shopAvailable(s))return no('月下回廊没有商店');if(s.battle||!s.safe)return no('请在安全房间购买');const item=familyShop(s).find(g=>g.id===a.id);
  if(!item)return no('本区工坊没有这件武器');
  if(s.items.length>=G.gearCapacity)return no('装备仓库已满');
  if(s.lv<item.levelRequired)return no('需达到 Lv.'+item.levelRequired);
@@ -907,7 +969,7 @@ H.dispatch=(s,a)=>{profile(s);if(s.gameOver&&a.type!=='loadCheckpoint')return no
 // Guests can trigger the same phase, shield and reward checks as normal cards,
 // but the owner's hand and turn must not restart in the middle of a demonstration.
 const settleGuestCard=s=>afterAction(s,false,true);
-Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,chargeThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
+Object.assign(G,{completeVersion:VERSION,retiredMaterial,cleanRewardReceipt,settleGuestCard,fieldOpening,enemyAttackStat,chargeThreat,actionGauges,canAcquireCardDrop,equipmentMasteryInfo,nextMasteryPrize,familyShop,monsterXP,imbalanceLimit,profile,grayRules,grantCard,grantGray,equipGray,unlockWeapon,skillReason,useSkill,extraReason,useBoss,buildExtra,buildSummon,roomEvent,cycleFor,effectiveTypes,enemySpeed,strengthenBoss,strengthenRare,newCycle,mastery,trigger,actorHP,actorMax,actorAtk,definition,effect,startCard,finishCard,resolveCard,receiveDamage,afterAction,makeEnemy,loadEnemy:I.loadEnemy});
 if(typeof module==='object'&&module.exports)require('./katana-combat.js')(G);else globalThis.installKatanaCombat(G);
 G.applyContent(G.getContent());
 if(typeof module==='object'&&module.exports)require('./room-exploration.js')(G);else if(globalThis.installRoomExploration)globalThis.installRoomExploration(G);

@@ -1,3 +1,4 @@
+import {registerGroundBatch} from './ground-reflection.js'
 import {districtPainter} from './district-painters.js'
 import * as T from './vendor/three.js'
 import {span,half} from './area.js'
@@ -8,7 +9,7 @@ import {innerGate} from './outer-gate.js'
 import {buildMirrors} from './outer-mirrors.js'
 import {landmarks} from './landmarks.js'
 import {regions,foxHall} from './regions.js'
-import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube} from './geometry.js'
+import {V,cos,sin,PI,abs,min,max,sqrt,tau,grid,join,random,tube,clamp} from './geometry.js'
 export const worldMaps=['sigil','hide','brocade','faces','muses','jacquard','wing','slate','wall','night','vesper','glass','banner','carving','velvet','painting0','painting1','painting2','painting3','triumph','westview','eastview']
 
 // One bay of the arcade. Each archivolt has a separate profile, radial joints and a pointed crown.
@@ -50,7 +51,40 @@ function placementBounds(out,box,matrix){
   }
   return out
 }
+// Give the listed corners shared vertices wherever every stored bit agrees, in the
+// same triangle order. Vertices that no corner uses are left out.
+function weld(g,corners=g.index?.array??Uint32Array.from({length:g.attributes.position.count},(_,i)=>i)){
+  const rows=Object.entries(g.attributes).map(([key,{array,itemSize:w}])=>({key,w,array,bits:new Uint32Array(array.buffer,array.byteOffset,array.length)}))
+  // An open hash table: 1 + the new vertex, or 0 for a free slot.
+  let slots=64
+  while(slots<corners.length*2)slots*=2
+  const table=new Uint32Array(slots),kept=[],index=[]
+  const same=(a,b)=>rows.every(({w,bits})=>{
+    for(let k=0;k<w;k++)if(bits[a*w+k]!==bits[b*w+k])return false
+    return true
+  })
+  for(const i of corners){
+    let hash=0
+    for(const {w,bits} of rows)for(let k=0;k<w;k++)hash=Math.imul(hash^bits[i*w+k],0x9e3779b1)^hash>>>15
+    let slot=(hash^hash>>>16)&slots-1
+    while(table[slot]&&!same(kept[table[slot]-1],i))slot=slot+1&slots-1
+    if(!table[slot])table[slot]=kept.push(i)
+    index.push(table[slot]-1)
+  }
+  const out=new T.BufferGeometry()
+  out.userData=g.userData
+  for(const {key,w,array} of rows){
+    const data=new Float32Array(kept.length*w)
+    for(let n=0;n<kept.length;n++)for(let k=0;k<w;k++)data[n*w+k]=array[kept[n]*w+k]
+    out.setAttribute(key,new T.BufferAttribute(data,w))
+  }
+  out.setIndex(index)
+  return out
+}
 export function buildCastle(scene,layout,kit,lights){
+  // The carved kit stores three vertices for every triangle. The outer wall copies it
+  // into hundreds of fittings, so weld each piece before anything copies it.
+  if(!layout.area.id)kit=Object.fromEntries(Object.entries(kit).map(([key,g])=>[key,weld(g)]))
   const region=layout.area.id,accent=layout.area.color,beacon=new T.Color(accent).multiplyScalar(2.6)
   const avenue=region<=1||!!layout.survey,interior=region===1||layout.chapel||layout.survey?.plan||layout.vintage
   const rand=random(747+region*101),{surfaces:m,U}=lights, batches=[],byGeometry=new Map(),palette=new Map(),lanterns=[],flames=[],beamSites=[]
@@ -112,6 +146,12 @@ export function buildCastle(scene,layout,kit,lights){
     }
     for(const g of reliefs){
       const {normal}=g.attributes,front=[]
+      if(!region){
+        const {array}=g.index
+        for(let i=0;i<array.length;i+=3)if(normal.getZ(array[i])>.999)front.push(...array.subarray(i,i+3))
+        proxies.set(g,weld(g,front))
+        continue
+      }
       for(let i=0;i<normal.count;i+=3)if(normal.getZ(i)>.999)front.push(i,i+1,i+2)
       const flat=new T.BufferGeometry()
       for(const attr in g.attributes)flat.setAttribute(attr,g.attributes[attr])
@@ -145,7 +185,7 @@ export function buildCastle(scene,layout,kit,lights){
     if(!materials)byGeometry.set(g,materials=new Map())
     let group=materials.get(mat)
     if(!group){
-      materials.set(mat,group={g,mat,total:0})
+      materials.set(mat,group={g,mat,total:0,id:batches.length})
       batches.push(group)
     }
     group.total++
@@ -155,6 +195,7 @@ export function buildCastle(scene,layout,kit,lights){
   // only the nine basis coefficients vary: the fourth row is constant, and
   // the translation is already stored on the placement for distance tests.
   const position=V(),size=V(),recentBasis=[]
+  const matrixPages=[]
   let matrixPage,matrixOffset=0
   // The hash picks one of 512 construction-only slots; Object.is checks
   // all six inputs, including signed zero. Evictions never overwrite the
@@ -171,15 +212,30 @@ export function buildCastle(scene,layout,kit,lights){
     s.shape=null
     s.matrix.compose(position.set(x,y,z),quat.setFromEuler(yaw.set(rx,rot,rz)),size.set(w,h,d))
     if(!matrixPage||matrixOffset===matrixPage.length){
-      matrixPage=new Float32Array(1024*9)
+      matrixPages.push(matrixPage=new Float32Array(1024*9))
       matrixOffset=0
     }
     const e=s.matrix.elements,j=matrixOffset
     matrixPage[j]=e[0];matrixPage[j+1]=e[1];matrixPage[j+2]=e[2]
     matrixPage[j+3]=e[4];matrixPage[j+4]=e[5];matrixPage[j+5]=e[6]
     matrixPage[j+6]=e[8];matrixPage[j+7]=e[9];matrixPage[j+8]=e[10]
-    s.page=matrixPage;s.offset=j;matrixOffset+=9
+    s.row=(matrixPages.length-1)*1024+j/9;matrixOffset+=9
     return s
+  }
+  // A district holds up to 400,000 placements. Keep each as one row of numbers,
+  // not as an object: x, y, z, radius, range² and detail range² here, then its
+  // batch, matrix, tint and clip numbers below.
+  const rowPage=2048,measures=[],links=[],tints=[],tintIds=new Map(),clips=[]
+  let placements=0
+  function record(x,y,z,radius,range2,lod2,full,matrix,tint,clip){
+    const page=placements>>>11,i=placements%rowPage
+    if(!i){measures.push(new Float64Array(rowPage*6));links.push(new Uint32Array(rowPage*4))}
+    const a=measures[page],b=links[page]
+    a[i*6]=x;a[i*6+1]=y;a[i*6+2]=z;a[i*6+3]=radius;a[i*6+4]=range2;a[i*6+5]=lod2
+    let id=tintIds.get(tint)
+    if(id===undefined)tintIds.set(tint,id=tints.push(tint)-1)
+    b[i*4]=full;b[i*4+1]=matrix;b[i*4+2]=id;b[i*4+3]=clip
+    return placements++
   }
   function put(g,mat,x,y,z,w=1,h=w,d=w,color=pale,rot=0,rx=0,rz=0,range=39){
     const a=Math.floor(x/cellSize),b=Math.floor(z/cellSize)
@@ -228,13 +284,14 @@ export function buildCastle(scene,layout,kit,lights){
     // different origins. Share local bounds only with the same geometry.
     if((layout.chapel||layout.vintage)&&linear.shape!==g){
       linear.shape=g
-      linear.clip={dy:layout.vintage?0:(lo.y+hi.y)/2-y,top:hi.y-y,rx:max(hi.x-x,x-lo.x),rz:max(hi.z-z,z-lo.z)}
+      linear.clip={dy:layout.vintage?0:(lo.y+hi.y)/2-y,top:hi.y-y,rx:max(hi.x-x,x-lo.x),rz:max(hi.z-z,z-lo.z),id:clips.length+1}
+      clips.push(linear.clip)
     }
     const clip=linear.clip,cy=clip?y+clip.dy:y
     const full=batch(g,mat)
     if(proxy)full.far=batch(proxy,mat)
     const radius=avenue?sqrt(max(hi.x-x,x-lo.x)**2+max(hi.y-cy,cy-lo.y)**2+max(hi.z-z,z-lo.z)**2):0
-    cell.parts.push({x,y,z,matrixPage:linear.page,matrixOffset:linear.offset,tint,radius,clip,range2:range*range,lod2:change*change,full})
+    cell.parts.push(record(x,y,z,radius,range*range,change*change,full.id,linear.row,tint,clip?clip.id:0))
   }
   const box=(x,y,z,w,h,d,mat=m.stone,c=blue,r=0,far=39)=>put(cube,mat,x,y,z,w,h,d,c,r,0,0,far)
   const stone=(x,y,z,w,h,d,c=pale,r=0,far=28)=>put(kit.slab,m.edge,x,y,z,w,h,d,c,r,0,0,far)
@@ -356,14 +413,52 @@ export function buildCastle(scene,layout,kit,lights){
     for(const lift of [.063,.982])put(cube,m.edge,(x+X)/2,(y+Y)/2+lift,(z+Z)/2,Math.hypot(length,dy)+.097,.131,.193,pale,r,0,slope,49)
     put(cube,m.bronze,(x+X)/2,(y+Y)/2+1.056,(z+Z)/2,Math.hypot(length,dy),.021,.134,brass,r,0,slope,32)
   }
+  let screeBed
   function flight({x,z,base,h,dx,dz,length,count,angle:r,width,large,rubble}){
     if(rubble){
-      const slope=Math.atan2(h-base,length),run=Math.hypot(length,h-base)
-      put(cube,m.stone,x-length*.5,(h+base)*.5-.24,z,run+.1,.39,width+.28,gray,0,0,slope,99)
-      for(const s of [-1,1])for(let i=0;i<=10;i++){
-        const k=i*.1
-        put(rock,m.edge,x-length*k,h-(h-base)*k-.11,z+s*(width*.5+.44+.28*sin(i)),
-          .79,.56+.32*cos(i),.63,i%3?pale:gray,i,s*.16,slope,70)
+      // The terrace's collapsed bank has one worn line, not a paved slab
+      // between two kerbs. This seed is local: no other dressing or loot moves.
+      const grit=random(22489),rise=h-base,rim=width*.5
+      const spread=(t,side)=>rim+.52+.52*(1-t)+.24*sin(9*t+side*1.8)+.14*sin(20*t+side)*sin(PI*t)
+      const track=t=>.26*sin(5*t)-.07
+      const edge=(t,s)=>clamp((abs(s)-rim-.025)/(spread(t,Math.sign(s))-rim-.025))
+      const bed=(t,s)=>rise*clamp(t)*(1-edge(t,s)**1.2)-.035
+      const turn=Math.atan2(-dz,dx),sx=x-length*dx,sz=z-length*dz
+      screeBed=grid(16,14,(u,v)=>{
+        const t=u+(u>0&&u<1?(grit()-.5)*.038:0)
+        const side=2*v-1+(v>0&&v<1?(grit()-.5)*.055:0),s=side*spread(t,Math.sign(side))
+        const outside=clamp((abs(s-track(t))-.75)/.9)
+        const lift=(.033+.09*outside)*(grit()-.5)
+        const dust=.55+.48*grit()+.18*(1-outside)
+        return [length*t,bed(t,s)+lift,s,0,0,dust,dust*.91,dust*.82]
+      },false,true)
+      screeBed.name='Royal Terrace scree bed'
+      put(screeBed,m.enamel,sx,base,sz,1,1,1,0x665d53,turn,0,0,99)
+      const flint=new T.IcosahedronGeometry(1,0),slope=Math.atan2(rise,length)
+      flint.name='Royal Terrace stone flakes'
+      const tones=[0x85776d,0xa99b89,0xb2aba0,0x79756e,0xc3b59e,0x979188]
+      function fragment(t,s,size,thick){
+        const a=grit()*tau,c=tones[Math.floor(grit()*tones.length)]
+        const y=base+bed(t,s)+thick*.22
+        const paleChip=grit()<.44,fragmentMat=paleChip?m.plain:m.edge
+        put(grit()<.76?flint:rock,fragmentMat,sx+dx*t*length-dz*s,y,sz+dz*t*length+dx*s,
+          size*(1+.48*grit()),thick,size*(.42+.46*grit()),paleChip?0x67625c:c,turn+a,
+          -slope*sin(a)+(grit()-.5)*.25,slope*cos(a)+(grit()-.5)*.3,size>.22?70:24)
+      }
+      // Fracture fans tail out towards the toe. Large slabs stay off the
+      // walking line; only low flakes cross it. No collision is added.
+      for(const [u,s,n] of [[-.05,1.7,9],[.11,-1.43,14],[.33,1.88,11],[.57,-1.9,7],[.83,1.41,12]]){
+        for(let i=0;i<n;i++){
+          const t=clamp(u+(grit()-.5)*.28,-.16,.99)
+          const side=Math.sign(s)*max(1.22,abs(s)+(grit()-.5)*.70)
+          const size=.13+.34*grit()**1.4
+          fragment(t,side,size,size*(.32+.48*grit()))
+        }
+      }
+      for(let i=0;i<151;i++){
+        const t=grit()*1.14-.14,s=(2*grit()-1)*(rim+.05),lane=abs(s-track(t))<.72
+        const size=(lane?.06:.095)+(lane?.126:.19)*grit()
+        fragment(t,s,size,size*(lane?.24:.38))
       }
       return
     }
@@ -782,6 +877,18 @@ export function buildCastle(scene,layout,kit,lights){
   layout.index()
   // Reject whole bays first. Fill only the visible prefix of each shared instance buffer.
   const sectors=Array.from(cells.values())
+  // Give every bay its own rows, in placement order, and drop the shared pages.
+  for(const cell of sectors){
+    const rows=cell.parts,data=new Float64Array(rows.length*6),refs=new Uint32Array(rows.length*4)
+    for(let n=0;n<rows.length;n++){
+      const page=rows[n]>>>11,i=rows[n]%rowPage,a=measures[page],b=links[page]
+      for(let k=0;k<6;k++)data[n*6+k]=a[i*6+k]
+      for(let k=0;k<4;k++)refs[n*4+k]=b[i*4+k]
+    }
+    cell.count=rows.length;cell.data=data;cell.refs=refs;cell.parts=null
+  }
+  measures.length=links.length=0
+  tintIds.clear();cells.clear()
   for(const group of batches){
     const {g,mat}=group
     const obj=group.obj=new T.InstancedMesh(g,mat,0)
@@ -790,8 +897,9 @@ export function buildCastle(scene,layout,kit,lights){
     // stays at identity across the depth, reflection and colour passes.
     obj.matrixAutoUpdate=obj.matrixWorldAutoUpdate=false
     obj.frustumCulled=false
-    if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat))obj.layers.enable(1)
+    if([m.stone,m.edge,m.trim,m.plain,m.cloth].includes(mat)||g===screeBed)obj.layers.enable(1)
     if(mat!==m.floor&&mat!==m.seal)obj.layers.enable(2)
+    else if(!region)registerGroundBatch(obj)
     group.layers=obj.layers.mask
     scene.add(obj)
   }
@@ -822,9 +930,10 @@ export function buildCastle(scene,layout,kit,lights){
     if(cell.survey===survey)return cell.near
     const list=cell.near??=[]
     cell.survey=survey;list.length=0
-    for(const part of cell.parts){
-      const d2=(part.x-anchor.x)**2+(part.z-anchor.z)**2+.82*(part.y-anchor.y)**2
-      if(d2<=(sqrt(part.range2)+reach+.1)**2)list.push(part)
+    const {data}=cell
+    for(let n=0,j=0;n<cell.count;n++,j+=6){
+      const d2=(data[j]-anchor.x)**2+(data[j+2]-anchor.z)**2+.82*(data[j+1]-anchor.y)**2
+      if(d2<=(sqrt(data[j+4])+reach+.1)**2)list.push(n)
     }
     return list
   }
@@ -856,7 +965,62 @@ export function buildCastle(scene,layout,kit,lights){
     sphere.center.y=2*plane-sphere.center.y
     return U.wet.value&&frustum.intersectsSphere(sphere)
   }
+  // The prefix keeps a margin for small moves, and one far instance keeps its
+  // batch alive for every pass. In the first district, submit a batch to the
+  // colour pass or the floor mirror only when this very frame can show it.
+  const eyes=region?null:[1,4].map(bit=>({bit,frustum:new T.Frustum(),matrix:new T.Matrix4()}))
+  const twin=new T.PerspectiveCamera(),item=new T.Matrix4()
+  let trimmed=false,twinPlane
+  function trim(camera,plane,refilled){
+    const [colour,mirror]=eyes
+    camera.updateMatrixWorld()
+    item.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    if(trimmed&&!refilled&&twinPlane===plane&&colour.matrix.equals(item))return
+    colour.matrix.copy(item)
+    // The same reflected pose as the pipeline.
+    twin.position.copy(camera.position);twin.position.y=2*plane-camera.position.y
+    twin.up.set(0,-1,0)
+    camera.getWorldDirection(direction);direction.y*=-1
+    twin.lookAt(direction.add(twin.position));twin.updateMatrixWorld()
+    mirror.matrix.multiplyMatrices(camera.projectionMatrix,twin.matrixWorldInverse)
+    trimmed=true;twinPlane=plane
+    for(const {frustum,matrix} of eyes)frustum.setFromProjectionMatrix(matrix)
+    for(const group of batches){
+      const {obj,g,mat,layers}=group,n=obj.count
+      // The shader spins these wheels, so their resting box says little.
+      if(!n||mat===m.turn)continue
+      if(!g.boundingBox)g.computeBoundingBox()
+      const seen=group.seen??=[0,0]
+      let mask=layers
+      for(let e=0;e<2;e++){
+        const {bit,frustum}=eyes[e]
+        if(!(layers&bit))continue
+        // Start with the instance that was in view last time. The padding holds
+        // the sway of cloth and flames.
+        let k=0,i=seen[e]
+        for(;k<n;k++,i++){
+          if(i>=n)i=0
+          item.fromArray(obj.instanceMatrix.array,i*16)
+          placementBounds(bounds,g.boundingBox,item).expandByScalar(.2)
+          // Below the floor the mirror discards everything.
+          if((!e||bounds.max.y>plane)&&frustum.intersectsBox(bounds))break
+        }
+        if(k===n)mask&=~bit;else seen[e]=i
+      }
+      obj.layers.mask=mask
+    }
+  }
   function update(pos,dt=0,camera,plane=0){
+    const refilled=refill(pos,dt,camera,plane)
+    if(!eyes)return
+    if(camera)trim(camera,plane,refilled)
+    else if(trimmed){
+      trimmed=false
+      for(const {obj,layers} of batches)obj.layers.mask=layers
+    }
+  }
+  // Returns true when the instance prefixes were filled again.
+  function refill(pos,dt,camera,plane){
     const belowFont=layout.chapel&&!stage.value&&pos.z> -800&&plane<31.36
     U.indoors.value=belowFont?min(.82,(31.36-plane)/27):
       (layout.curtain||layout.avenuePlan)&&!stage.value?min(1,max(0,-plane/8.96)):0
@@ -918,38 +1082,41 @@ export function buildCastle(scene,layout,kit,lights){
           if(!visible(plane))continue
         }
       }
-      for(const part of within(cell)){
-        const d2=(part.x-pos.x)**2+(part.z-pos.z)**2+.82*(part.y-pos.y)**2
-        if(d2>part.range2)continue
-        const clip=part.clip,cy=clip?part.y+clip.dy:part.y,top=clip?part.y+clip.top:part.y
+      const {data,refs}=cell
+      for(const n of within(cell)){
+        const j=n*6,x=data[j],y=data[j+1],z=data[j+2]
+        const d2=(x-pos.x)**2+(z-pos.z)**2+.82*(y-pos.y)**2
+        if(d2>data[j+4])continue
+        const ref=n*4,radius=data[j+3],clip=refs[ref+3]?clips[refs[ref+3]-1]:undefined
+        const cy=clip?y+clip.dy:y,top=clip?y+clip.top:y
         if(inNave&&!cell.city&&top<30||inApse&&top<55)continue
         if(cistern&&2*cy-top>54)continue
         // Project the top of the batch onto the deck. Lower points project
         // closer to the eye. Reserve a metre for camera motion between tests.
         if(onBridge&&top<84.8){
           const t=(pos.y+1-85.12)/(pos.y+1-top)
-          if(abs(pos.x+t*(part.x-pos.x))+t*clip.rx<10&&
-            abs(pos.z+684+t*(part.z-pos.z))+t*clip.rz<70)continue
+          if(abs(pos.x+t*(x-pos.x))+t*clip.rx<10&&
+            abs(pos.z+684+t*(z-pos.z))+t*clip.rz<70)continue
         }
-        const group=part.full.far&&d2>part.lod2?part.full.far:part.full
+        const full=batches[refs[ref]],group=full.far&&d2>data[j+5]?full.far:full
         const {obj}=group
         if(split){
           // Keep the main and reflected prefixes shared, but only submit a
           // batch to a pass that sees it. The mirror clips at the waterline.
-          sphere.center.set(part.x,part.y,part.z)
-          sphere.radius=part.radius+1.33+sqrt(d2)*.036
-          const inRoom=!sight||sight(part.x,part.z,sphere.radius)
+          sphere.center.set(x,y,z)
+          sphere.radius=radius+1.33+sqrt(d2)*.036
+          const inRoom=!sight||sight(x,z,sphere.radius)
           let mask=inRoom&&frustum.intersectsSphere(sphere)?1:0
           if(inRoom&&U.wet.value&&top>plane+.001&&(group.layers&4)){
-            sphere.center.y=2*plane-part.y
+            sphere.center.y=2*plane-y
             if(frustum.intersectsSphere(sphere))mask|=4
           }
-          if(group.layers&2&&d2<(part.radius+26)**2)mask|=2
+          if(group.layers&2&&d2<(radius+26)**2)mask|=2
           if(!mask)continue
           obj.layers.mask|=mask
-        }else if(view&&d2>(part.radius+nearParts)**2){
-          sphere.center.set(part.x,cy,part.z)
-          sphere.radius=part.radius+(layout.chapel?1.25+sqrt(d2)*.043:3+sqrt(d2)*.05)
+        }else if(view&&d2>(radius+nearParts)**2){
+          sphere.center.set(x,cy,z)
+          sphere.radius=radius+(layout.chapel?1.25+sqrt(d2)*.043:3+sqrt(d2)*.05)
           if(layout.chapel){
             // Reflections discard everything below the floor. The shadow
             // camera only covers a small patch around the observer.
@@ -957,18 +1124,18 @@ export function buildCastle(scene,layout,kit,lights){
             sphere.center.y=2*plane-cy
             const mirror=(top+1.2>=plane||group.mat===m.falling)&&frustum.intersectsSphere(sphere)
             if(!main&&(!mirror||!U.wet.value))continue
-            const shade=d2<(part.radius+52+abs(clip.dy))**2
+            const shade=d2<(radius+52+abs(clip.dy))**2
             obj.layers.mask|=group.layers&((main?1:0)|(shade?2:0)|(mirror?4:0))
           }else if(!visible(plane))continue
         }else if(layout.chapel)obj.layers.mask=group.layers
         if(obj.count===obj.instanceMatrix.count)grow(group)
         const dst=obj.instanceMatrix.array,start=obj.count*16
-        const src=part.matrixPage,i=part.matrixOffset
+        const row=refs[ref+1],src=matrixPages[row>>>10],i=(row&1023)*9
         dst[start]=src[i];dst[start+1]=src[i+1];dst[start+2]=src[i+2];dst[start+3]=0
         dst[start+4]=src[i+3];dst[start+5]=src[i+4];dst[start+6]=src[i+5];dst[start+7]=0
         dst[start+8]=src[i+6];dst[start+9]=src[i+7];dst[start+10]=src[i+8];dst[start+11]=0
-        dst[start+12]=part.x;dst[start+13]=part.y;dst[start+14]=part.z;dst[start+15]=1
-        obj.setColorAt(obj.count++,part.tint)
+        dst[start+12]=x;dst[start+13]=y;dst[start+14]=z;dst[start+15]=1
+        obj.setColorAt(obj.count++,tints[refs[ref+2]])
       }
     }
     for(const {obj} of batches){
@@ -985,6 +1152,7 @@ export function buildCastle(scene,layout,kit,lights){
       if(nearest[i])v.copy(nearest[i]);else v.set(0,-80,0)
       if(layout.keep)U.tapers.value[i]=nearest[i]?.taper?1:0
     })
+    return true
   }
   // The first district shares an instance prefix across colour, mirror and
   // terrain shadow. Omit a whole batch only when *each* active instance's

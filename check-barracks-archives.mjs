@@ -24,7 +24,7 @@ const world=JSON.parse(read('./dist/rules/world-map.json')),data=JSON.parse(read
 const slots=gunzipSync(fs.readFileSync(new URL('./design/qa/campaign-v5-barracks.ndjson.gz',import.meta.url))).toString().trimEnd().split('\n')
 assert.equal(slots.length,8)
 const off=modes.indexOf(mode)*4,rooms=[18,647,643,639],key=saveSlot(mode),backup=key+'.backup'
-const other=saveSlot(modes[1-modes.indexOf(mode)]),old=key.replace('.v6','.v5'),otherOld=other.replace('.v6','.v5')
+const other=saveSlot(modes[1-modes.indexOf(mode)]),old=key.replace('.v7','.v5'),otherOld=other.replace('.v7','.v5')
 assert.notEqual(old,key)
 const records=new Map(),writes=[]
 const store={getItem:k=>records.get(k)??null,setItem:(k,v)=>{writes.push(k);records.set(k,v)},removeItem:k=>{writes.push(k);records.delete(k)}}
@@ -46,7 +46,7 @@ for(const [i,room] of rooms.entries()){
     assert.equal(at.campaignMode,mode==='challenge'?mode:undefined)
     assert(at.worldState.flags.awakening_read&&!at.regionMarks.key_wing)
   }
-  // An old live record, a lone old backup, and a real v5 copied into a v6
+  // An old live record, a lone old backup, and a real v5 copied into a v7
   // slot are all refused; reachable and stranded positions get the same guard.
   for(const at of [old,old+'.backup',key]){
     reset([[at,bytes]]);const before=new Map(records)
@@ -101,7 +101,7 @@ for(const copied of [false,true]){
   }
   for(const [k,v] of original)assert.equal(records.get(k),v)
   const resume=run();assert(resume.saved&&!resume.incompatible);resume.begin()
-  // A stale v5 tab can still rewrite its own generation, never this v6 slot.
+  // A stale v5 tab can still rewrite its own generation, never this v7 slot.
   const live=records.get(key);store.setItem(old,slots[off]);assert.equal(records.get(key),live)
   store.setItem(backup,live);const kept=new Map(records);kept.delete(key);kept.delete(backup)
   events.get('pageshow')()
@@ -118,4 +118,4 @@ for(const copied of [false,true]){
   assert(restart.active&&restart.saved);const continued=run();assert(continued.saved&&!continued.awakening)
   continued.begin();assert(continued.active);continued.suspend();restart.suspend()
 }
-console.log(mode+': four authentic v5 positions rejected from primary/backup/copied slot; original bytes held until handover, both prologue controls, scoped Delete, stale writers, fresh v6 and Continue passed.')
+console.log(mode+': four authentic v5 positions rejected from primary/backup/copied slot; original bytes held until handover, both prologue controls, scoped Delete, stale writers, fresh v7 and Continue passed.')

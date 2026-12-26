@@ -1,10 +1,10 @@
 import {action,html,illustration,face,description,cardTone,cardSource,crest,ruleLine} from './card-view.js'
 export {html,illustration,face,description,crest,ruleLine}
 import {createDeckEditor} from './deck-editor.js'
-import {relicArt} from './relic-art.js'
+import {relicArtUrl,watchRelicImages} from './relic-art.js'
 import {regions} from './regions.js'
 import {G,W,catalog,actual,equipment} from './rpg.js'
-import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate} from './combos.js'
+import {families,cardRule,forecast,disciplines,guide,available,useBonus,coolingRate,pendingCharge} from './combos.js'
 const bossRole=id=>id==='secret_0_3'||id==='secret_9_0'?'隐藏首领':id.startsWith('secret_')?'秘仪':id.startsWith('lord_')?'领主':'遭遇'
 export const likeness=id=>'./portraits/'+encodeURIComponent(id)+'.webp'
 export function showDesign(id){
@@ -40,7 +40,7 @@ const rates=['crit','dodge','block','card','summon','luck']
 const stat=(k,v)=>html(names[k]||k)+' '+(v>0?'+':'')+(rates.includes(k)?meter(100*v)+'%':html(v))
 function gem(key,g){
   const t=catalog.equipment[g?.templateId||g?.id]
-  const art=t?.icon!=null?relicArt(t.family,t.icon):'./'+categories[key]+'.webp'
+  const art=t?.icon!=null?relicArtUrl(t.family,t.icon):'./'+categories[key]+'.webp'
   return '<span class="slotSymbol'+(g?'':' vacant')+'"><img alt="" loading="lazy" src="'+art+'"></span>'
 }
 function masteryLine(m){
@@ -50,17 +50,60 @@ const title=g=>html(g.name)+(g.upgrade?' +'+g.upgrade:'')
 const counts=ids=>{const m=new Map();for(const i of ids)m.set(i,(m.get(i)||0)+1);return m}
 const label=(n,i)=>n>0?n+' × '+html(i):''
 import {covenants,status as bondStatus} from './friendships.js'
-export function gains(r){
-  const lines=(r.seals||[]).map(npc=>html(covenants[npc].token[1]+' × 1 · 交给'+covenants[npc].npc[1]))
+export function gains(r,tr=(en,zh)=>zh){
+  const lines=[]
+  for(const [npc,n] of r.sealCounts||counts(r.seals||[])){
+    const d=covenants[npc]
+    lines.push(html(tr(d.token[0]+' × '+n+' · for '+d.npc[0],d.token[1]+' × '+n+' · 交给'+d.npc[1])))
+  }
   if(r.xp)lines.push('经验 +'+r.xp)
   if(r.gold)lines.push(r.gold+' G')
-  if(r.materials)lines.push('魂晶 × '+r.materials)
+  if(r.materials)lines.push(tr('Soul crystals × ','魂晶 × ')+r.materials)
   for(const k of [...(r.relics||[]),...(r.unlocks||[])])lines.push(html(k))
-  for(const g of r.items||[])lines.push(title(g))
-  for(const c of r.cards||[])if(c.kind!=='equipment'&&c.name)lines.push(html(c.name)+(c.amount>1?' × '+c.amount:''))
+  for(const [name,n] of counts((r.items||[]).map(title)))lines.push(name+(n>1?' × '+n:''))
+  // Several copies can arrive in separate records. Aggregate real quantities
+  // rather than discarding equal rendered strings in the final de-duplication.
+  const cardTotals=new Map(),owners=new Map(),cards=(r.cards||[]).filter(c=>c.kind!=='equipment'&&c.name)
+  for(const c of cards){
+    if(!owners.has(c.name))owners.set(c.name,new Set())
+    owners.get(c.name).add(c.owner||'')
+  }
+  for(const c of cards){
+    const name=c.owner&&owners.get(c.name).size>1?c.name+' · '+(catalog.cards[c.owner]?.name||c.owner):c.name
+    cardTotals.set(name,(cardTotals.get(name)||0)+(c.amount||1))
+  }
+  for(const [name,n] of cardTotals)lines.push(html(name)+(n>1?' × '+n:''))
+  const progress=new Map()
+  for(const [en,zh] of r.changes||[]){const key=tr(en,zh);progress.set(key,(progress.get(key)||0)+1)}
+  for(const [name,n] of progress)lines.push(html(name)+(n>1?' × '+n:''))
   for(const [k,n] of Object.entries(r.inventory||{}))lines.push(label(n,catalog.items?.[k]?.name||k))
-  for(const [k,n] of Object.entries(r.fragments||{}))lines.push(label(n,catalog.monsters[k]?.name+'碎片'))
+  for(const [k,n] of Object.entries(r.fragments||{}))lines.push(label(n,(catalog.monsters[k]?.name||k)+tr(' fragments','碎片')))
   return [...new Set(lines)].filter(Boolean)
+}
+// 旧存档的战报可能缺字段，首领目标和熟练度各自判断。
+export function feats(r,translate=(en,zh)=>zh){
+  const card=id=>'「'+html(catalog.cards[id]?.name||id)+'」',out=[]
+  if(r.completedTargets&&r.targets?.length){
+    const won=r.targets.filter(t=>r.completedTargets.includes(t.id)),n=won.reduce((sum,t)=>sum+(t.fragments||0),0)
+    const need={turns:['Win by turn ','回合 ≤ '],damageTaken:['Damage taken ≤ ','受伤 ≤ '],cards:['Cards played ≥ ','出牌 ≥ '],steals:['Steals ≥ ','偷盗 ≥ '],breaks:['Armor breaks ≥ ','破甲 ≥ ']}
+    const goal=t=>{
+      const met=won.includes(t),rule=need[t.metric]&&translate(...need[t.metric])+(t.min??t.max)
+      const name=translate(rule||'No potions',met||!rule?t.name:t.name+'（'+rule+'）')
+      return '<span'+(met?' class="met"':'')+'>'+(met?'✓ ':'✕ ')+html(name)+'</span>'
+    }
+    out.push('<p class="goals"><b>'+translate('Boss goals · fragments +','本轮挑战 · 碎片 +')+n+'</b> '+r.targets.map(goal).join(' ')+'</p>')
+  }
+  const m=r.mastery
+  if(m){
+    const steps=m.steps.map(({id,full},i)=>'<b>'+translate('Stage '+(m.stageBefore+i+1)+' done: ','第 '+(m.stageBefore+i+1)+' 段达成：')+
+      (full?translate(card(id)+' is full, 1 Soul Crystal instead',card(id)+'已满，改得魂晶'):translate('learned ','习得')+card(id))+'</b>').join(' ')
+    const gate=m.locked==='lord'?translate('after Scarlet Moon falls','需先击败绯月'):translate('after your bond deepens','需先提升好感')
+    const prize=m.nextFull?translate('1 Soul Crystal','魂晶'):card(m.next)
+    out.push('<p>'+(steps?steps+'<br>':'')+html(m.name)+'　'+(!m.next?translate('Mastery complete','熟练已满'):
+      m.progress>=m.need?translate('Mastery full. Win once more'+(m.locked?' '+gate:'')+' for ','熟练已满，'+(m.locked?gate+'，':'')+'再胜一场可得')+prize:
+      translate('Mastery +','熟练 +')+m.xp+'　·　'+m.progress+' / '+m.need+translate(', then ','，满后得')+prize+(m.locked?translate(' ('+gate+')','（'+gate+'）'):''))+'</p>')
+  }
+  return out.join('')
 }
 const row=(id,c,n='',right='',plan)=>{
   const mark=crest(c),tone=cardTone(c)
@@ -73,9 +116,9 @@ export const styleOptionsFor=only=>Object.entries(families).filter(([k])=>!only|
   return '<optgroup label="'+name+'">'+options.map(([key,d])=>'<option value="'+key+'">'+name+' · '+html(d.name)+'</option>').join('')+'</optgroup>'
 }).join('')
 export const styleOptions=styleOptionsFor()
-const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的三个流派、换往其他武器的牌和至多一张对应的首领魂卡。卡库中的 × 数字表示已编入的张数。</p>'+
+const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的三个流派、换往其他武器的牌。首胜魂卡解锁助战，不占武器牌位。卡库中的 × 数字表示已编入的张数。</p>'+
   '<p>点 ＋ 加入，点 − 移出。电脑上还可双击或在两栏间拖动，单击卡面固定详情。搜索支持用空格组合多个关键词。</p>'+
-  '<p>各武器的草稿独立保留到本次游戏结束。试抽和演武场的「我的牌组」都使用草稿。保存牌组后，修改才会写入存档。</p>'+
+  '<p>各武器的草稿独立保留到本次游戏结束。试抽和演武场的「我的牌组」都使用草稿。保存牌组后，修改才会写入存档并用于战斗，关闭时若还没保存会先询问。</p>'+
   '<h3>连击与浮空</h3><p>回合内等待不会中断连击或重置伤害补正。敌人被挑空后持续浮空至回合结束。浮空期间防御减半，落地立即恢复。砸落提前结束浮空并保留连击；天坠的击落额外造成最大生命5%（首领1%）的伤害，其余砸落按各自招式规则。</p>'+
   '<h3>太刀 · 气刃</h3><p>'+G.combos.spirit.commonRule+' 换武时清空气刃及刃阶，已取得的热量上限保留到回合结束。</p>'+
   '<p>胧月：'+G.combos.spirit.schoolRule.oboro+' 多段不多算；实际打出的迅雷等追击牌按游戏出牌记录计数。</p>'+
@@ -98,45 +141,67 @@ const rules=()=>'<h3>牌组编辑</h3><p>每套 20–30 张，可用本武器的
 
 const stats=g=>Object.entries(G.gearStats(g)).filter(([,n])=>n).map(([k,n])=>stat(k,n)).join('　')
 
+// 首领目标写明条件：✓ 眼下达成，○ 还差，✕ 本场已经不行。
+export const goals=b=>(b.challengeTargets||[]).map(c=>{
+  const stat=b.challengeStats,rule={turns:'回合',damageTaken:'受伤',cards:'出牌',steals:'偷盗',breaks:'破盾或爆甲'}[c.metric]
+  const n={turns:b.turn,damageTaken:stat.damage,cards:stat.cards,steals:stat.steals,breaks:b.breakCount||stat.breaks,noPotion:b.potionsUsed}[c.metric]||0
+  return '<p>'+(c.min!=null?n<c.min?'○':'✓':n>(c.max??0)?'✕':'✓')+' '+html(c.name)+'　'+
+    (rule?rule+(c.min!=null?' ≥ '+c.min:' ≤ '+c.max)+'，现在 '+n:n?'本场用过药剂':'本场不用药剂')+'　·　碎片 × '+c.fragments+'</p>'
+}).join('')
+
 export function createSatchel(trip,refresh,train){
   const menu=document.getElementById('satchel')
   const s=trip.state
   let tab='gear',chosen,filter='',confirm='',page='draw'
+  const seen=new Set()
   let allRows
+  watchRelicImages(menu,()=>allRows?.values())
   const forgetRows=()=>{allRows=null}
-  const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{menu.close();train(family,draft)},rules)
+  const editDeck=createDeckEditor(trip,refresh,(family,draft)=>{testing=true;menu.close();train(family,draft)},rules)
   const wallet=()=>'<div class="wallet"><span>Lv. '+s.lv+'　银绫</span><span>生命 '+s.hp+' / '+s.maxhp+'</span><span>攻击 '+s.atk+'</span><span>防御 '+s.def+'</span><span>'+s.gold+' G</span><span>魂晶 '+s.materials+'</span></div>'
+  // What wearing g would change, as [stat, difference]. The list and the detail panel share it.
+  function change(g){
+    const worn=equipment(s,g.slot),a=G.gearStats(g),b=worn?G.gearStats(worn):{}
+    return [...new Set([...Object.keys(a),...Object.keys(b)])].map(k=>[k,(a[k]||0)-(b[k]||0)]).filter(([,v])=>Math.abs(v)>1e-6)
+  }
+  // Both arrows mean a trade. Another weapon type is a different deck, so it isn't rated.
+  function hint(g){
+    const worn=equipment(s,g.slot)
+    if(worn&&worn.weaponType!==g.weaponType)return ''
+    const diff=change(g),up=diff.some(([,v])=>v>0),down=diff.some(([,v])=>v<0)
+    return (up?'<span class="good" role="img" aria-label="有属性提升">▲</span>':'')+(down?'<span class="bad" role="img" aria-label="有属性下降">▼</span>':'')
+  }
   function gear(rows){
     const slots=Object.entries(G.SLOT_NAMES).map(([key,name])=>{
       const g=equipment(s,key)
       return action('slot '+key,gem(key,g)+'<span>'+name+'<b>'+(g?title(g):'未穿戴')+'</b></span>',filter===key?'picked':'')
     }).join('')
     const inventory=rows||s.items.filter(g=>!filter||g.slot===filter)
-    const list=rows?'':inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':'Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
+    if(!rows)for(const g of inventory)if(g.fresh)seen.add(g.uid)
+    const list=rows?'':inventory.map(g=>action('view '+g.uid,gem(g.slot,g)+'<span><b>'+title(g)+'</b><em>'+stats(g)+'</em></span><i>'+(s.equipment[g.slot]===g.uid?'穿戴中':(g.fresh?'<em>新</em>':'')+hint(g)+' Lv. '+g.levelRequired)+'</i>',(g.uid===chosen?'picked ':'')+html(g.quality))).join('')
     return '<div class="dress"><section class="slots">'+slots+'</section><section class="rack"><div class="strip">'+action('all','全部 '+s.items.length+' / '+G.gearCapacity,!filter?'picked':'')+'</div><div class="gearList scroll">'+(inventory.length?list:'<p>尚未获得</p>')+'</div></section><section class="gearInfo">'+gearDetails()+'</section></div>'
   }
   function gearDetails(){
     const g=s.items.find(g=>g.uid===chosen)
     let info='<p>这里还没有装备。</p>'
     if(g){
-      const eq=equipment(s,g.slot),on=eq===g,fields=G.gearStats(g),old=eq?G.gearStats(eq):{}
-      const diff=[...new Set([...Object.keys(fields),...Object.keys(old)])].map(k=>{
-        const v=(fields[k]||0)-(old[k]||0)
-        return v?'<span class="'+(v>0?'good':'bad')+'">'+stat(k,v)+'</span>':''
-      }).join('')
+      const eq=equipment(s,g.slot),on=eq===g
+      const diff=change(g).map(([k,v])=>'<span class="'+(v>0?'good':'bad')+'">'+stat(k,v)+'</span>').join('')
       const m=G.equipmentMasteryInfo(s,g)
       const cost=30*(g.tier+1)*(g.upgrade+1)+' G · '+(1+Math.floor(g.upgrade/2))+' 魂晶'
       const gift={common:1,uncommon:2,rare:3,epic:5}[g.quality]
       const lock=g.loan?'借用的演武武器在换装后归还。':s.safe?'':'在圣像或休息处可强化'
       const extra=m?'<div class="lessons">'+masteryLine(m)+'</div><p>'+(m.claimed?'熟练已满':'熟练 '+m.xp+' / '+m.xpRequired+'　满卡转魂晶')+'</p><meter min="0" max="'+m.xpRequired+'" value="'+m.xp+'"></meter>':''
-      info='<div class="iconPanel">'+gem(g.slot,g)+'</div><small>'+html(qualities[g.quality]||g.quality)+' · '+html(G.SLOT_NAMES[g.slot])+'　Lv. '+g.levelRequired+'</small><h3>'+title(g)+'</h3>'+
-        '<p>'+stats(g)+'</p><p>'+html(g.setName||g.weaponType||'独立装备')+'</p>'+extra+
-        (!on&&eq?'<p class="delta">对比 '+title(eq)+'　'+(diff||'属性相同')+'</p>':'')+
+      const compare=!on&&eq?'<p class="delta">对比 '+title(eq)+'　'+(diff||'属性相同')+'</p>':''
+      // Cancel comes first: a double tap on 分解 must not land on the confirmation.
+      const acts=confirm===g.uid?
+        '<p class="bad">分解后获得 '+5*(g.tier+1)+' G 和 '+gift+' 份魂晶'+(g.upgrade?'，强化费用不退还':'')+'，无法撤销。</p><div class="actRow">'+action('cancel','取消')+action('salvage '+g.uid,'确认分解','danger')+'</div>':
         '<div class="actRow">'+(on?action('unequip '+g.slot,'卸下'):action('equip '+g.uid,'穿戴','accent'))+
         (g.upgrade<5?action('upgrade '+g.uid,'强化　'+cost,'',lock):'<span>已强化至 +5</span>')+
-        (!on&&!g.loan?action('break '+g.uid,'分解','danger'):'')+'</div>'+
-        (lock?'<p>'+lock+'</p>':'')+
-        (confirm===g.uid?'<p class="bad">分解后获得 '+5*(g.tier+1)+' G 和 '+gift+' 份魂晶，无法撤销。</p>'+action('salvage '+g.uid,'确认分解','danger')+action('cancel','取消'):'')
+        (!on&&!g.loan?action('break '+g.uid,'分解','danger'):'')+(lock?'<span>'+lock+'</span>':'')+'</div>'
+      // Actions stay below the scrolling text, so a short screen never hides them.
+      info='<div class="gearText scroll"><div class="iconPanel">'+gem(g.slot,g)+'</div><small>'+html(qualities[g.quality]||g.quality)+' · '+html(G.SLOT_NAMES[g.slot])+'　Lv. '+g.levelRequired+'</small><h3>'+title(g)+'</h3>'+
+        '<p>'+stats(g)+'</p>'+compare+'<p>'+html(g.setName||g.weaponType||'独立装备')+'</p>'+extra+'</div><div class="gearActs">'+acts+'</div>'
     }
     return info
   }
@@ -155,7 +220,7 @@ export function createSatchel(trip,refresh,train){
       '<h2 id="foeName">'+html(d.name)+'</h2>'+
       (d.bossRules?'<button class="designLink" aria-haspopup="dialog">角色设定图</button>':'')+
       '<p>'+(unit?'本场 Lv. '+unit.level:'基础数值')+'　生命 '+(unit?.maxhp||d.hp*(d.hpFactor||1))+'　基础攻击 '+stats.atk+'　基础防御 '+stats.def+'　基础速度 '+stats.speed+'</p>'+
-      (soul?'<p>领主首胜 · '+html(catalog.cards[soul.id].name+'（'+families[soul.family]+'限定）')+'</p>':'')+
+      (soul?'<p>领主首胜 · '+html(catalog.cards[soul.id].name+'（解锁固定连段助战）')+'</p>':'')+
       '<article>'+(d.randomSkills||[]).map(m=>move('常规',m)).join('')+
       (d.bossRules?move('追击',{name:follow.name,description:'每回合首次追击加热 '+follow.heat+'%，造成 '+Math.round(follow.power*100)+'% 攻击力的伤害。'}):'')+
       (d.thresholds||[]).map(m=>move(Math.round(m.hp*100)+'% 转阶',{name:m.title+'　·　'+m.name,description:m.bonus+'。'+m.description})).join('')+
@@ -171,10 +236,7 @@ export function createSatchel(trip,refresh,train){
     if(page==='details'){
       const form=G.forms.byBoss[b.morph?.owner]
       const foe=b.enemies[b.enemyIndex],intent=G.intent(s),m=G.imbalanceLimit(s,foe)
-      const tasks=(b.challengeTargets||[]).map(c=>{
-        const stat=b.challengeStats,values={turns:b.turn,damageTaken:stat.damage,cards:stat.cards,moves:stat.moves,steals:stat.steals,breaks:b.breakCount||stat.breaks,noPotion:b.potionsUsed}
-        return '<p>'+html(c.name)+'　'+(values[c.metric]||0)+' / '+html(c.min??c.max??0)+'　·　碎片 × '+c.fragments+'</p>'
-      }).join('')
+      const tasks=goals(b)
       const follow=G.court.pursuit(foe,b.turn),rate=coolingRate(s)
       const phase=foe.reflectionOf?'normal':G.bossArtPhase(s,foe,intent),limit=!foe.reflectionOf&&G.court.limit(b,foe),boss=!foe.reflectionOf&&b.monsterData[foe.monsterId]?.demoStats
       return '<div class="strip">'+btn+'</div><div class="scroll locker">'+
@@ -183,7 +245,7 @@ export function createSatchel(trip,refresh,train){
         (foe.lotusSeeds||foe.lotusLayers?'<p>红莲种子 '+(foe.lotusSeeds||0)+' 枚　红莲 '+(foe.lotusLayers||0)+' 层　每击引燃 +'+(foe.lotusLayers||0)*G.combos.ignition+'%</p>':'')+
         '<p>生命 '+foe.hp+' / '+foe.maxhp+'　攻击 '+Math.round(G.enemyAttackStat(foe))+'　防御 '+G.bossDefense(s)+(foe.airborne?'（浮空减半）':'')+'　速度 '+Math.round(G.enemySpeed(s,foe))+(m?'　失衡 '+meter(foe.imbalance)+' / '+meter(m):'')+'</p>'+
         (foe.stage?'<p class="stageInfo">'+Math.round(foe.stage.hp*100)+'%　'+html(foe.stage.title)+'　'+html(foe.stage.bonus)+'</p>':'')+
-        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。此时结束回合预计受到 '+G.chargeThreat(s,foe)+' 伤害，未扣除我方护盾。</p>':'')+
+        (foe.violet?'<p class="wardInfo">紫盾 '+foe.violet+' / '+G.court.shieldSize(foe)+'　'+html(foe.stage.name)+'蓄力中。'+(G.chargeHeld(b)?'现在结束回合不会触发，下回合结束前打破即可。':'当前所有蓄力合计预计 '+pendingCharge(s)+' 点伤害，未扣除我方护盾。')+'</p>':'')+
         (foe.shattered?'<p class="stageInfo">虚弱　蓄力已打断，本回合受到的伤害增加 '+G.court.vulnerability+'%。</p>':'')+
         (foe.thresholdQueue?.length?'<p>已跨过 '+foe.thresholdQueue.map(t=>Math.round(t.hp*100)+'%').join('、')+'。本回合可继续追击，收招后依次转阶。</p>':limit?'<p>下次转阶 '+Math.round(limit.hp*100)+'%　'+html(limit.title)+' · '+html(limit.bonus)+'。蓄力「'+html(limit.name)+'」。</p>':'')+
         (boss?.bossRules?'<p>'+html(G.court.shieldRule)+'反击牌可迎击单次蓄力。命中生盾按首领基础攻击计算。</p>':'')+
@@ -242,7 +304,7 @@ export function createSatchel(trip,refresh,train){
     return '<div class="scroll locker">'+items+'<p>'+html(resources.join(' · '))+'</p><h3>额外牌组 '+s.extraDeck.length+' / 10</h3>'+(bosses||'<p>击败领主后，可在这里编入获得的契约。</p>')+'<div class="strip">'+skills+'</div>'+exchange+bonus.join('')+'</div>'
   }
   function journal(){
-    const history=s.logs.slice(-32).reverse().map(v=>'<li>'+html(v.text||v)+'</li>').join('')
+    const history=s.logs.slice(0,32).map(v=>'<li>'+html(v.text||v)+'</li>').join('')
     const all=Object.values(catalog.monsters).filter(d=>d.bossRules)
     const entries=regions.filter(z=>all.some(d=>d.zone===z.id)).map(zone=>{
       const group=all.filter(d=>d.zone===zone.id),seen=group.filter(d=>s.bestiary[d.id]?.seen||s.bestiary[d.id]?.kills)
@@ -263,7 +325,6 @@ export function createSatchel(trip,refresh,train){
     // filter/view commands; edits, tab changes, and reopening render afresh.
     if(!filter&&!allRows){
       allRows=new Map(Array.from(menu.querySelectorAll('.gearList button'),b=>[b.dataset.do.slice(5),b]))
-      menu.addEventListener('close',forgetRows,{once:true})
     }
     filter=slot
     if(slot)chosen=s.equipment[slot]||s.items.find(g=>g.slot===slot)?.uid
@@ -296,14 +357,40 @@ export function createSatchel(trip,refresh,train){
     if(rows?.length)sc.append(...rows)
     if(sc)sc.scrollTop=y
   }
-  menu.onclick=e=>command(e.target.closest('button'))
+  // Every way out asks about an unsaved deck first. Practice uses the draft itself.
+  let testing=false
+  const unsaved=()=>!s.battle&&editDeck.unsettled()
+  function quit(){
+    if(!unsaved())return menu.close()
+    if(tab!=='deck'||!menu.open){tab='deck';render()}
+    if(!menu.open)menu.showModal()
+    editDeck.settle(()=>menu.close())
+  }
+  // Escape and the phone's back gesture. Browsers let a repeated one through without
+  // a cancel event, so the key is caught first and the close event is the last resort.
+  menu.oncancel=e=>{
+    if(!unsaved())return
+    e.preventDefault();quit()
+  }
+  menu.onkeydown=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.isComposing)menu.oncancel(e)}
+  menu.addEventListener('close',()=>{
+    if(testing)testing=false
+    else if(!menu.open&&unsaved())quit()
+  })
+  globalThis.addEventListener?.('beforeunload',e=>{if(!s.battle&&editDeck.unsettled())e.preventDefault()})
+  menu.onclick=e=>{
+    const r=e.target===menu&&unsaved()&&menu.getBoundingClientRect()
+    if(!r)return command(e.target.closest('button'))
+    if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return
+    e.stopImmediatePropagation();quit() // before the game closes the menu
+  }
   function command(button){
     const code=button?.dataset.do
     if(!code)return
     const [type,id,card]=code.split(' ')
     let edit=null,msg=''
     confirm=''
-    if(type==='close')return menu.close()
+    if(type==='close')return quit()
     if(type==='portrait')return portrait(id,card)
     if(type==='tab')tab=id
     if(type==='page')page=id
@@ -325,27 +412,57 @@ export function createSatchel(trip,refresh,train){
       if(restartTab){menu.focus({preventScroll:true});menu.blur()}
       return
     }
-    if(type==='break')confirm=id
+    if(type==='break'||type==='cancel'){
+      if(type==='break')confirm=id
+      const info=menu.querySelector('.gearInfo'),y=info.firstElementChild.scrollTop
+      info.innerHTML=gearDetails()
+      info.firstElementChild.scrollTop=y
+      menu.querySelector('#feedback').textContent=''
+      info.querySelector('[data-do^="'+(confirm?'cancel':'break')+'"]').focus({preventScroll:true})
+      return
+    }
     if(['extra','less'].includes(type))edit={type:'extraDeck',id,delta:type==='extra'?1:-1}
     if(['summonMore','summonLess'].includes(type))edit={type:'summonDeck',bossId:id,id:card,delta:type==='summonMore'?1:-1}
     if(type==='exchange')edit={type,bossId:id,id:card}
     if(type==='fillSummon')edit={type,bossId:id}
     if(['equip','unequip','upgrade','salvage','gray','bossUpgrade','upgradeSkill','sellGold','toggleSoul','potion','useItem'].includes(type))edit={type,id,slot:id,uid:id}
     if(edit){
+      // Clearing out a long bag continues from the next row, not from the top.
+      const shown=s.items.filter(g=>!filter||g.slot===filter),at=shown.findIndex(g=>g.uid===id)
       const result=trip.dispatch(edit)
       msg=result.ok?'已更新':result.reason
       if(result.ok){
-        if(type==='salvage')chosen=s.items.find(g=>!filter||g.slot===filter)?.uid
+        if(type==='salvage')chosen=(shown[at+1]||shown[at-1])?.uid
         refresh()
       }
     }
     render(msg)
+    if(type==='tab')showFresh()
   }
+  const fresh=()=>s.items.findLast(g=>g.fresh&&s.equipment[g.slot]!==g.uid)
+  // Gear is listed in the order found, so new finds are at the end.
+  function showFresh(){
+    if(tab!=='gear'||s.battle||chosen!==fresh()?.uid)return
+    const list=menu.querySelector('.gearList')
+    if(list)list.scrollTop=list.scrollHeight
+  }
+  function finishVisit(){
+    forgetRows()
+    if(!seen.size)return
+    // Clear the checkpoint copies too, but leave gear found after this visit alone.
+    for(const items of [s.items,s.checkpoint?.items||[]])for(const g of items)if(seen.has(g.uid))delete g.fresh
+    seen.clear()
+  }
+  // A native close event can arrive after B has already reopened the dialog.
+  menu.addEventListener('close',()=>{if(!menu.open)finishVisit()})
   return function open(name='gear'){
+    if(name==='unsaved')return void(unsaved()&&quit())
     if(menu.open)return
+    finishVisit()
     tab=name;page=name;filter='';confirm=''
-    chosen=s.equipment.weapon||s.items[0]?.uid
+    chosen=fresh()?.uid||s.equipment.weapon||s.items[0]?.uid
     menu.replaceChildren();render()
     menu.showModal()
+    showFresh()
   }
 }

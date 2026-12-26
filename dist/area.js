@@ -265,6 +265,7 @@ export function buildMap({rooms,doors,region=0,halls:inside=[],spans=[],canopies
   }
   const us=rooms.map(r=>r[2]),vs=rooms.map(r=>r[3])
   const u=min(...us),v=min(...vs),w=max(...rooms.map(r=>r[2]+r[4]))-u,d=max(...rooms.map(r=>r[3]+r[5]))-v
+  if(curtain)curtain.observatoryMap={curtain,at,zones,arches}
   return {area,lift,curtain,avenuePlan,bounds:{u,v,w,d},at,tiles,zones,arches,walls,posts,steps,blocks,clear,walk,floor,block,index}
 }
 

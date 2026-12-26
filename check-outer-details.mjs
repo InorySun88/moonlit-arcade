@@ -1,3 +1,4 @@
+import './check-observatory-walk.mjs'
 import './check-foe-warmup.mjs'
 import './test-district-painters.mjs'
 import './check-outer-fitting-proxy.mjs'
@@ -319,13 +320,15 @@ castle.update(eye(breach.trigger),.05,camera,0)
 assert(bricks.visible&&!scene.getObjectByName('Outer Wall · 裂缝').visible)
 for(let n=0;n<32;n++)castle.update(eye(breach.trigger),.05,camera,0)
 assert(!bricks.visible)
-assert.equal(wallDirections(map,w.clock.trigger).get(start).steps,105)
+// Pin the approach to the roof separately from the first Observatory descent.
+const firstDescent=wallDirections(map,w.clock.trigger).get(w.jump.to).steps
+assert.equal(wallDirections(map,w.clock.trigger).get(start).steps-firstDescent,105-35)
 assert(!wallDirections(map,throne).has(start))
 assert(!wallDirections(map,w.jump.from).has(w.jump.to))
 assert(wallDirections(map,w.sluice.trigger).has(start))
 const nominal=wallDirections(map,throne,false)
-assert.equal(nominal.get(start).steps,112)
-assert.equal(nominal.get(breach.trigger).steps+58,144)
+assert.equal(nominal.get(start).steps-firstDescent,112-35)
+assert.equal(nominal.get(breach.trigger).steps+58-firstDescent,144-35)
 const first=new Set()
 for(let t=start;t;t=nominal.get(t).to)first.add(t)
 for(const t of [breach.trigger,w.jump.from,w.jump.to,w.clock.trigger,...[840,37].map(id=>map.zones.get(id).bossTile)])assert(first.has(t))
@@ -375,7 +378,7 @@ for(const t of map.tiles.values())if(t.log){
 w.royal.open=w.outer.open=true
 assert(!wallDirections(map,throne).has(start))
 w.clock.open=true
-assert.equal(wallDirections(map,throne).get(start).steps,110)
+assert.equal(wallDirections(map,throne).get(start).steps-firstDescent,110-35)
 w.tree.open=true
 assert.equal(wallDirections(map,throne).get(start).steps,40)
 const wallDirectionsToStart=wallDirections(map,start)
@@ -423,6 +426,9 @@ function inspectSpots(){
 }
 assert.equal(inspectSpots(),map.tiles.size-2)
 for(const gate of map.curtain.devices)gate.open=true
+// Include the automatic return grilles before measuring the UNLOCKED stair apertures.
+for(const circuit of map.curtain.observatory)for(const shutter of circuit.shutters)shutter.open=true
+castle.update(eye(map.zones.get(912).cells[0]),0,camera,0)
 assert.equal(inspectSpots(),map.tiles.size)
 
 // An overhead pipe, pendant or arch can clip the follow camera without
@@ -878,3 +884,4 @@ for(const mode of ['challenge','all-cards']){
 }
 console.log('01 verified',map.zones.size,'rooms,',map.tiles.size,'cells,',map.steps.length,'stairs and five named rewards.')
 await import('./check-way-signs.mjs')
+await import('./check-workshop-pacing.mjs')

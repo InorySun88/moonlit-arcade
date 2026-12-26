@@ -114,4 +114,36 @@ try{
     assert.deepEqual(errors,[])
     console.log('PASS:',stem,'remains visible during a delayed 503, retries the same tier with the latest expression and returns to the original campaign mode.')
   }
+  // This flag alone opts the existing standing tour into a diagnostic body
+  // exercise. No formal battle, roster entry or campaign state is created.
+  await p.close();await page()
+  await p.addInitScript(keys=>{
+    if(new URLSearchParams(location.search).get('combatPreview')==='shared')for(const key of keys)localStorage.setItem(key,'untouched')
+  },slots)
+  await p.goto(url+'?demo=makoto&combatPreview=shared&mode=challenge',{waitUntil:'domcontentloaded'})
+  await p.waitForSelector('body.ready',{timeout:120000});await has('makoto','lite')
+  assert.match(await p.locator('#demoFace').innerText(),/技术测试|TECH TEST/)
+  const markers=()=>p.evaluate(()=>{
+    const cast=window.tierScene.getObjectByName('Cast makoto '+(document.getElementById('quality').value==='2'?'full':'lite'))
+    return ['right','left'].map((s,i)=>{
+      const dot=window.tierScene.getObjectByName('Shared motion test · '+s+' hand'),bone=cast?.getObjectByName('Hand'+(i?'L':'R'))
+      if(!dot||!bone)return false
+      return dot.getWorldPosition(dot.position.clone()).distanceTo(bone.getWorldPosition(bone.position.clone()))<1e-5
+    })
+  })
+  await p.waitForFunction(()=>!!window.tierScene?.getObjectByName('Shared motion test · right hand')?.parent.visible)
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+  assert.deepEqual(await markers(),[true,true])
+  await p.locator('#demoFace').click();assert.match(await p.locator('#demoFace').innerText(),/挥击|swing/)
+  await preset('2');await has('makoto','full')
+  await p.waitForFunction(()=>!!window.tierScene?.getObjectByName('Shared motion test · right hand')?.parent.visible)
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+  assert.deepEqual(await markers(),[true,true])
+  await p.locator('#demoFace').click();assert.match(await p.locator('#demoFace').innerText(),/受击|Hit/)
+  await preset('1');await has('makoto','lite')
+  assert.equal(await p.locator('#demoFight:visible,#demoFlourish:visible,#guestPractice:visible').count(),0)
+  assert(await p.evaluate(keys=>keys.every(k=>localStorage.getItem(k)==='untouched'&&!localStorage.getItem(k+'.backup')),slots))
+  await p.locator('#leaveTour').click()
+  await p.waitForURL(u=>!u.searchParams.has('demo')&&!u.searchParams.has('combatPreview')&&u.searchParams.get('mode')==='challenge',{waitUntil:'commit'})
+  assert.deepEqual(errors,[])
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r))}

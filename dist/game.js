@@ -227,6 +227,9 @@ async function boot(){
   const tourFighter=demo&&!standing?await roster.load(demo):null
   const hero=(tourFighter||roster.resident()).avatar
   const standModel=standing?characterModel(demo,hero.root):null
+  // Explicit technical tour only; no roster, campaign, encounter or save entry.
+  const combatPreview=demo==='makoto'&&params.get('combatPreview')==='shared'?
+    (await import('./standing-combat-preview.js')).standingCombatPreview(standModel,hero):null
   let expression=demo==='makoto'?5:1,faceStart=null
   // One second per expression. Play only the authored transition, then hold the pose.
   function poseFace(){
@@ -236,7 +239,7 @@ async function boot(){
     const previous=expression===1?7:expression-2
     standModel.sample('Expressions',u===1?expression-.5:previous+.85+u*(previous===7?.15:.43))
   }
-  function faceLabel(){caption('demoFace',txt('Expression ','表情 ')+expression+'/8 · E')}
+  function faceLabel(){caption('demoFace',combatPreview?combatPreview.label(txt):txt('Expression ','表情 ')+expression+'/8 · E')}
   if(standModel){
     hero.rig.visible=false
     if(demo==='makoto')poseFace() // Remember his initial E05 while both tiers are still offscreen.
@@ -264,12 +267,13 @@ async function boot(){
     for(const b of buttons)b.onclick=switchModel
     status()
     $('demoFace').onclick=()=>{
+      if(combatPreview){combatPreview.next(time);faceLabel();wake();return}
       expression=expression%8+1
       faceStart=time
       poseFace()
       faceLabel()
     }
-    addEventListener('pagehide',e=>{if(!e.persisted)standModel.stop()})
+    addEventListener('pagehide',e=>{if(!e.persisted){combatPreview?.stop();standModel.stop()}})
   }
   const blessing=prayerLight(scene)
   const player=V()
@@ -598,6 +602,7 @@ async function boot(){
         txt('Full card library · separate save','完整卡库 · 独立存档'))
   }
   function leaveTour(){
+    combatPreview?.hide()
     tour?.actor?.hide()
     caption('leaveTour',txt('End tour','结束参观'))
     tour=null
@@ -1266,7 +1271,14 @@ async function boot(){
     // The title and normal play use Field, including every combat view. The
     // close-up camera can request Portrait without delaying input or battle.
     hero.detail?.(!!portrait&&onFoot&&hero.root.visible&&hero.rig.visible,false)
-    if(standModel){if(demo==='sakuya')poseFace()}
+    if(standModel){
+      if(combatPreview&&tour?.standing){
+        poseFace();combatPreview.draw(time,motion.checked)
+        const label=combatPreview.label(txt)
+        if($('demoFace').textContent!==label)caption('demoFace',label)
+      }
+      else if(demo==='sakuya')poseFace()
+    }
     else if(hero.pose(time,dt,walkSpeed,turn,look,tilt,local?support:null,walkSpeed?intent:0))audio.step()
     tour?.actor?.walk(time,dt,walkSpeed)
     if(ride?.prayer)hero.pray(ride.t)
@@ -1352,7 +1364,7 @@ async function boot(){
     toggle.setAttribute('aria-label',toggle.title)
     const keys=view==='title'?[['W A S D','Move','移动'],['mouse','Look','环视'],['Shift','Toggle run','切换走跑'],['Esc','Settings','设置']]:
       view==='free'?[['W A S D','Fly','飞行'],['Q E','Height','升降'],['V','Title','返回标题'],['H','Hide UI','隐藏界面']]:
-      standModel?[['mouse','Orbit','环视'],['P','Portrait','人物视角'],['E','Expression','表情'],['H','Hide UI','隐藏界面']]:
+      standModel?[['mouse','Orbit','环视'],['P','Portrait','人物视角'],['E',combatPreview?'Shared motion test':'Expression',combatPreview?'共通动作测试':'表情'],['H','Hide UI','隐藏界面']]:
       [['W A S D','Walk','行走'],['Shift','Toggle run','切换走跑'],['V','Free camera','自由镜头'],['P','Portrait','人物视角'],['H','Hide UI','隐藏界面']]
     $('hints').innerHTML=touch?'<span>'+txt('Drag to look · Pinch to zoom','拖动环视 · 双指缩放')+'</span>':keys.map(([code,en,zh])=>'<span>'+(code==='mouse'?'<svg><use href="#mouse"/></svg>':code.split(' ').map(k=>'<kbd>'+k+'</kbd>').join(''))+txt(en,zh)+'</span>').join('')
   }

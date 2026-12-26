@@ -277,3 +277,9 @@ body:has(#awakening[open]:is([data-shot=votive],[data-shot=post],[data-shot=gril
 #allyTurn small,#allyTurn span{font:500 clamp(10px,1.9dvh,14px) var(--body);color:#ead5ae}
 #allyTurn b{font:600 clamp(16px,3.5dvh,27px) var(--display)}
 #battle.allyTurn :is(#hand,#leftDock,#tipLine,#skip,#comboGuide,#turnEnd,#arenaTools,#skill.assist){visibility:hidden}
+
+/* Keep the modal/input lock, but show the real canvas alone until the actor
+   finishes. Hide the dialogue from the accessibility tree as well. */
+#awakening[data-scene-action],#awakening[data-scene-action]::backdrop{background:transparent}
+#awakening[data-scene-action]>:not(.sceneTop),#awakening[data-scene-action] .sceneName{display:none}
+#awakening[data-scene-action] .sceneTop{background:none;border:0;justify-content:flex-end}

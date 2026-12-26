@@ -29,9 +29,10 @@ export function juzo(layer,wall){
     if(active!==clips[1]||t<.04){active?.stop();active=clips[1].reset().play()}
     mixer.setTime(t)
   }
-  function afterDeparture(done){
+  function afterDeparture(done,signal){
     if(!shown||!mixer){done(false);return}
     exitDone=done
+    signal?.addEventListener('abort',()=>{if(exitDone===done){exitDone=null;finishDeparture()}},{once:true})
   }
   function finishDeparture(played=false){
     body=null;shown=stand.visible=false

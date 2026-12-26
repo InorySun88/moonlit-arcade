@@ -71,7 +71,8 @@ function wallSurvey(area,here,txt,road,trip){
   const seen=z=>trip.state.visited['0:'+z.id]
   const beaten=z=>trip?.clearedBoss(z.bossTile,0),emptied=z=>trip&&!z.caches?.some(trip.unopened)
   // Chests behind the tide seals count apart, once one of those doors has been walked up to.
-  const {depthSeal,tideSeals}=area.curtain,met=trip&&!depthSeal.open&&tideSeals.some(g=>seen(g.trigger))
+  // A long room is entered well before its door, so the cell counts, not the room.
+  const {depthSeal,tideSeals}=area.curtain,met=trip&&!depthSeal.open&&tideSeals.some(({trigger:t})=>trip.state.roomExploration.rooms['0:'+t.id]?.visited[t.cell])
   const tones=['#a8bed9','#d6a6a4','#8cc9d6','#b9addd']
   const passages=area.arches.concat(area.curtain.seals.map(g=>({...g.edge,gate:g})))
   const groups=wallSections.map(([en,zh,id],i)=>{

@@ -9,14 +9,14 @@ import {breachBlast,blastLight} from './breach-blast.js'
 export function juzo(layer,wall){
   const post=wall.trigger
   let mixer,clips,active,head,lookTime=0,nod=0,blast,body,shown=false,leaving=0,exitDone
-  let primed=false,met=false,waited=0,staged=false
+  let primed=false,waited=0,staged=false
   const loader=resident(layer,'juzo',(model,rig)=>{
     if(!model.getObjectByProperty('isMesh',true)||
       ['Carry','Volley','Unarmed'].some((name,i)=>model.animations[i]?.name!==name))throw Error('重藏模型或动作缺失')
     clips=model.animations.map(clip=>rig.clipAction(clip))
     clips[1].setLoop(T.LoopOnce,1).clampWhenFinished=true
     mixer=rig;head=model.getObjectByName('head')
-  },()=>{mixer=clips=active=head=body=null;lookTime=nod=leaving=waited=0;shown=primed=met=staged=false})
+  },()=>{mixer=clips=active=head=body=null;lookTime=nod=leaving=waited=0;shown=primed=staged=false})
   const {stand,prepare,blocks}=loader
   const draw=on=>{for(const o of stand.children)o.visible=on}
   stand.position.set(post.x-1.28,0,post.z-.74)
@@ -27,7 +27,7 @@ export function juzo(layer,wall){
     const mark=hero.root.position
     stand.position.set(mark.x-1.45,mark.y,mark.z-.30)
     stand.rotation.y=Math.atan2(target.x-stand.position.x,target.z-stand.position.z)
-    stand.visible=true;met=true;draw(true)
+    stand.visible=true;draw(true)
     if(active!==clips[1]||t<.04){active?.stop();active=clips[1].reset().play()}
     mixer.setTime(t)
   }
@@ -39,8 +39,25 @@ export function juzo(layer,wall){
     body=null;shown=stand.visible=false
     const done=exitDone;exitDone=null;done?.(played)
   }
+  // Could any of him be in view from the player or the camera, whichever way they turn? Within 20 m
+  // always; farther away thin lines above the furniture, to both sides of him as well. Without a map
+  // or a walking view: yes.
+  function exposed(player,map,cam){
+    const p=stand.position
+    if(!map||!cam||Math.hypot(p.x-player.x,p.z-player.z)<20)return true
+    for(const from of [player,cam.position]){
+      const dx=p.x-from.x,dz=p.z-from.z,d=Math.hypot(dx,dz),eye=Math.max(2.4,from.y-post.h)
+      for(let side=-1.2;side<1.3;side+=.4){
+        const tx=dx-dz/d*side,tz=dz+dx/d*side
+        let open=true
+        for(let s=.3;open&&s<d-1.2;s+=.2)open=!!map.at(from.x+tx*s/d,from.z+tz*s/d,post.h)&&map.clear(from.x+tx*s/d,from.z+tz*s/d,.02,eye,post.h)
+        if(open)return true
+      }
+    }
+    return false
+  }
   function clearBlast(){blast?.dispose();blast=null}
-  function update(here,player,dt,shot,party=false,scan=false,motion=true,gone=false,departing=false,rehearse=()=>false){
+  function update(here,player,dt,shot,party=false,scan=false,motion=true,gone=false,departing=false,rehearse=()=>false,map,cam){
     // On a saved departure, never respawn him just to replay a cut. When his
     // real rig was in the previous shot, send him through the actual opening.
     if(gone){
@@ -67,25 +84,23 @@ export function juzo(layer,wall){
     if(!here){stand.visible=false;shown=false}
     else if(!leaving)stand.position.set(post.x-1.28,0,post.z-.74)
     if(!shot)clearBlast()
-    const away=Math.hypot(player.x-post.x,player.z-post.z),near=here&&Math.abs(player.y)<4&&away<43
+    const near=here&&Math.abs(player.y)<4&&Math.hypot(player.x-post.x,player.z-post.z)<43
     if(near)prepare()
-    const due=staged||party||!!shot||Math.hypot(player.x-stand.position.x,player.z-stand.position.z)<1.2
+    const due=staged||party||!!shot
     staged=false
     if(!near||!mixer||!stand.children.length)primed=false
-    // Link, upload and draw him a little per frame before he is first seen, faster if the player is
-    // close already. This only delays the picture: he stands there, in the way and ready for his
-    // scenes, from the start. Within reach or on stage he is drawn at once, and so he is at close
-    // range once met. Neither a failure nor a link that never finishes may keep him unseen.
+    // Link, upload and draw him a little per frame while walls surely hide him. This only delays the
+    // picture: he stands there, in the way and ready for his scenes, from the start. Once he is on
+    // stage or could be seen he is drawn at once, whatever is left. Neither a failure nor a link that
+    // never finishes may keep him unseen. A frame that has used up 3 ms ends there.
     else if(!primed){
-      const close=away<16
-      // At a distance a frame that has used up 3 ms, on one large texture for example, ends there.
-      const end=close?Infinity:performance.now()+3
-      let waiting=!due&&!(met&&close)&&waited++<600
+      const end=performance.now()+3
+      let waiting=!due&&!exposed(player,map,cam)&&waited++<600
       stand.visible=true;draw(false)
-      try{for(let i=close?8:3;waiting&&i--;){waiting=stand.children.some(o=>rehearse(o));if(performance.now()>=end)break}}
+      try{for(let i=3;waiting&&i--;){waiting=stand.children.some(o=>rehearse(o));if(performance.now()>=end)break}}
       catch(error){waiting=false;console.warn('重藏模型未能提前准备',error)}
       primed=!waiting
-      if(primed){draw(true);met=true;waited=0}
+      if(primed){draw(true);waited=0}
     }
     stand.visible=near&&!!mixer&&stand.children.length>0&&!shot?.offscreen
     shown=stand.visible

@@ -415,12 +415,16 @@ function checkFieldPostSightlines(map){
     }
   }
 }
-// Juzo is linked, uploaded and drawn out of sight, a few steps a frame, before he is first shown.
+// Juzo is linked, uploaded and drawn a few steps a frame, but only while walls hide him.
 async function checkJuzoArrival(){
-  const model=new Group(),{breach}=buildMap(layout).curtain,{x,z}=breach.trigger,mark={x:x-1.28,z:z-.74}
+  const model=new Group(),map=buildMap(layout),{breach}=map.curtain,{x,z}=breach.trigger,mark={x:x-1.28,z:z-.74}
   model.add(new Mesh(new BoxGeometry(),new MeshBasicMaterial()))
   model.animations=['Carry','Volley','Unarmed'].map(name=>new AnimationClip(name,1,[]))
   const packed=gzipSync(JSON.stringify(model.toJSON())),fetch=globalThis.fetch,clock=performance.now
+  // On the way in behind two walls, back out of range, and a continued save beside him.
+  const spot=(id,near)=>[...map.zones.get(id).cells].sort((a,b)=>Math.hypot(a.x-near[0],a.z-near[1])-Math.hypot(b.x-near[0],b.z-near[1]))[0]
+  const place=t=>({x:t.x,y:t.h,z:t.z}),hidden=place(spot(634,[-38,-350])),beside=place(breach.trigger),out={x:x+60,y:0,z}
+  const distance=p=>Math.hypot(p.x-mark.x,p.z-mark.z);assert(distance(hidden)>20&&distance(hidden)<43)
   let left=20,steps=0,time=0,cost=0,actor,stand
   const step=root=>{
     assert(root.parent===stand&&stand.visible&&!root.visible)
@@ -431,46 +435,59 @@ async function checkJuzoArrival(){
   }
   const drawn=()=>!!stand?.visible&&stand.children.every(o=>o.visible)
   // Returns the steps of this frame and whether he is drawn.
-  const at=(away,{shot,here=true,party=false,gone=false,departing=false}={})=>{
-    const before=steps
-    actor.update(here,{x:x+away,y:0,z},.016,shot,party,false,true,gone,departing,step)
+  const at=(pos,{shot,here=true,party=false,gone=false,departing=false,eye=pos,walking=true}={})=>{
+    const before=steps,cam={position:{x:eye.x,y:eye.y+1.8,z:eye.z}}
+    actor.update(here,pos,.016,shot,party,false,true,gone,departing,step,map,walking&&cam)
     return [steps-before,drawn()]
   }
-  // Preparing him may only delay the picture. From the first frame after loading he blocks the way,
-  // and the volley and his departure are staged with him in view, as if nothing had to be prepared.
+  // Preparing him may only delay a picture nobody can see. From the first frame after loading he blocks
+  // the way, and the volley and his departure are staged with him in view.
   const present=()=>{
     assert(stand.visible);assert(actor.blocks(mark.x+.3,mark.z,{x:mark.x+2,z:mark.z}),'walked into him')
     assert.equal(actor.volley({finishBarracks:()=>true},()=>{},true).offscreen,false,'the volley left his view')
     let exit;actor.afterDeparture(played=>exit=played);assert.equal(exit,undefined,'his departure was dropped')
   }
   const load=async()=>{
-    const layer=new Group();actor=juzo(layer,breach);left=0;at(30);stand=layer.children[0]
+    const layer=new Group();actor=juzo(layer,breach);left=0;at(hidden);stand=layer.children[0]
     while(!stand.children.length)await new Promise(r=>setTimeout(r))
     left=20
   }
   globalThis.fetch=async()=>new Response(packed);performance.now=()=>time
   try{
-    await load();assert.deepEqual(at(30),[3,false]);present();assert.deepEqual(at(9),[8,false]);present()
-    assert.deepEqual([at(30),at(30)],[[3,false],[3,false]]);at(30);at(30);assert.deepEqual([at(9),at(30)],[[0,true],[0,true]],'asked again although he is in sight')
-    // Within reach, on stage, firing or leaving he is drawn at once; the rest is not worth waiting for.
-    await load();assert.deepEqual([at(9),at(mark.x-x+.5)],[[8,false],[0,true]],'an unseen man in the way')
-    await load();at(9);const shot=actor.volley({finishBarracks:()=>true},()=>{},true);assert.deepEqual(at(9,{shot}),[0,true])
-    await load();at(9);assert.deepEqual(at(9,{party:true}),[0,true])
-    await load();at(9);actor.frame(new PerspectiveCamera(),null,false);assert.deepEqual(at(9),[0,true])
-    await load();at(9);at(9,{gone:true,departing:true});assert(stand.children.every(o=>o.visible),'he would leave unseen')
-    // Fighting beside the player in a battle that began before he was ready.
-    await load();at(9);at(9,{here:false});actor.assist({root:{position:new Vector3(x,0,z)}},{x:x+3,z},.5);assert(drawn());assert.deepEqual(at(9),[0,true])
-    // Back from a battle he is there at once; nothing is left to prepare.
-    await load();left=0;at(30);assert.deepEqual([at(9,{here:false}),at(9)],[[0,false],[0,true]])
-    // A new quality needs new programs. In sight he is never taken away for that, only when he was
-    // out of range in between, and then not at close range either.
-    left=1e3;assert.deepEqual([at(30),at(30)],[[0,true],[0,true]])
-    at(60);assert.deepEqual(at(9),[0,true]);at(60);assert.deepEqual(at(30),[3,false])
-    cost=4;assert.deepEqual(at(30),[1,false],'more work after a slow step in the same frame');cost=0
+    await load();assert.deepEqual(at(hidden),[3,false]);present();assert.deepEqual(at(hidden),[3,false]);present()
+    while(!at(hidden)[1]);assert.deepEqual([at(hidden),at(beside)],[[0,true],[0,true]],'asked again although he is ready')
+    // A continued save facing him, nobody moving or talking: drawn with his first frame, as ever.
+    await load();assert.deepEqual(at(beside),[0,true],'he popped up in front of the player');present()
+    // The same from every place with a free line to him, and in every room next to his.
+    let open=0
+    for(const zone of map.zones.values())for(const t of zone.cells){
+      const p=place(t),d=distance(p);if(Math.abs(t.h)>=4||d>42)continue
+      let clear=true;for(let s=.3;clear&&s<d-.3;s+=.1){const X=p.x+(mark.x-p.x)*s/d,Z=p.z+(mark.z-p.z)*s/d;clear=!!map.at(X,Z,0)&&map.clear(X,Z,.04,1.4,0)}
+      if(!clear&&d>=20)continue
+      if(clear&&d>=20)open++
+      await load();assert.deepEqual(at(p),[0,true],'unseen in view, room '+t.id)
+    }
+    assert(open,'no far line of sight was tested')
+    // Coming into view, by the player or only by the camera, ends the preparation on the spot.
+    await load();at(hidden);assert.deepEqual(at(beside),[0,true])
+    await load();at(hidden);assert.deepEqual(at(hidden,{eye:beside}),[0,true])
+    await load();at(hidden);assert.deepEqual(at(hidden,{walking:false}),[0,true])
+    // On stage, firing or leaving he is drawn at once as well.
+    await load();at(hidden);const shot=actor.volley({finishBarracks:()=>true},()=>{},true);assert.deepEqual(at(hidden,{shot}),[0,true])
+    await load();at(hidden);assert.deepEqual(at(hidden,{party:true}),[0,true])
+    await load();at(hidden);actor.frame(new PerspectiveCamera(),null,false);assert.deepEqual(at(hidden),[0,true])
+    await load();at(hidden);at(beside,{gone:true,departing:true});assert(stand.children.every(o=>o.visible),'he would leave unseen')
+    // Fighting beside the player in a battle that began before he was ready, and back from it.
+    await load();at(hidden);at(beside,{here:false});actor.assist({root:{position:new Vector3(x,0,z)}},{x:x+3,z},.5);assert(drawn());assert.deepEqual(at(beside),[0,true])
+    // A new quality needs new programs. He is never taken away for that while the player stays
+    // around, only when he was out of range in between.
+    left=1e3;assert.deepEqual([at(hidden),at(hidden)],[[0,true],[0,true]])
+    at(out);assert.deepEqual(at(beside),[0,true]);at(out);assert.deepEqual(at(hidden),[3,false])
+    cost=4;assert.deepEqual(at(hidden),[1,false],'more work after a slow step in the same frame');cost=0
     // Optional work: he still turns up if a link never finishes or a step fails.
-    at(60);left=Infinity;let frames=1;while(!at(30)[1])assert(++frames<=601)
-    at(60);left=NaN;const warn=console.warn;let warned=0;console.warn=()=>warned++
-    try{assert(at(30)[1]);at(30)}finally{console.warn=warn}
+    at(out);left=Infinity;let frames=1;while(!at(hidden)[1])assert(++frames<=601)
+    at(out);left=NaN;const warn=console.warn;let warned=0;console.warn=()=>warned++
+    try{assert(at(hidden)[1]);at(hidden)}finally{console.warn=warn}
     assert.equal(warned,1)
   }finally{globalThis.fetch=fetch;performance.now=clock}
 }

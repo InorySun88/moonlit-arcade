@@ -23,8 +23,8 @@ export function battleLesson(hud,tr,G){
       line.textContent=tr('Left: your HP. Right: the enemy’s HP. Bring it to zero to win.','左边是你的血量，右边是敌人的血量。把敌人的血量打到零就赢了。')
     }else if(l.step==='card'){
       const c=G.definition(s,l.uid),m=c.move
-      const card=[...hud.querySelectorAll('#hand [data-id]')].find(el=>el.dataset.id===l.uid)
-      mark(card);mark(hud.querySelector('.heatGauge'))
+      // The hand frames its own card: the frame, badge and spoken name follow the copy the player picks.
+      mark(hud.querySelector('.heatGauge'))
       if(b.arm==='katana')mark(hud.querySelector('.bladeGauge'))
       if(b.arm==='daggers')for(const el of hud.querySelectorAll('.shadowGauges [role=meter]'))mark(el)
       title.textContent=tr('Play ','打出「')+c.name+tr('','」')

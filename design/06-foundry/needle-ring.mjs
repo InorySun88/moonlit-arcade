@@ -15,6 +15,7 @@ const read=f=>fs.readFileSync(new URL('../../dist/'+f,import.meta.url),'utf8')
 if(!globalThis.SoulGame)loadTestRules(read)
 const {createJourney,saveSlot}=await import('../../dist/rpg.js')
 const data=f=>JSON.parse(read(f)),world=data('rules/world-map.json'),entry=data('area.json'),kit=solidKit(data('sculta.json'))
+await readPainter(10)
 await readPainter(11)
 const modes=process.env.CLOCK_RING_CHALLENGE_SAVE?['all-cards','challenge']:['all-cards']
 const key=t=>t.id+':'+t.cell
@@ -47,7 +48,7 @@ function check(mode){
   const cell=(id,c)=>m.zones.get(id).cells.find(t=>t.cell===c)
   function locate(p){pos={x:p.x,y:p.y??p.h,z:p.z};at=m.at(pos.x,pos.z,pos.y);assert(at)}
   function mount(p){
-    m=j.map;assert(m.foundry&&m.area.id===11)
+    m=j.map;assert((m.foundry&&m.area.id===11)||(m.keep&&m.area.id===10))
     const scene=new T.Scene;m.baseBlocks??=m.blocks.length;m.blocks.length=m.baseBlocks
     buildCastle(scene,m,kit,lighting(scene,{}));assert(m.blocks.length>2000)
     external=new Set([...m.ports.map(p=>p.cell),...[...m.tiles.values()].filter(t=>t.mirror||t.bolt||t.rear)])
@@ -77,6 +78,31 @@ function check(mode){
     if(process.env.CLOCK_RING_PROOF){j.save(pos,.2);fs.writeFileSync(process.env.CLOCK_RING_PROOF+'/'+mode+'-'+name+'.json',store.get(slot))}
   }
   enterCity(j)
+  // Complete 05 on this same genuine save before 06, with a failed atlas
+  // attempt at a neighboring first mark. A real landing then persists it.
+  const keepTop=j.area(8).ports.find(p=>p.to===10),keepBottom=j.area(10).ports.find(p=>p.to===8)
+  assert(j.travel(8,point(keepTop.cell),0).ok)
+  if(!j.passage())assert(j.interact().cut)
+  assert(j.travel(10,point(keepBottom.cell),0).ok);mount(point(keepBottom.cell))
+  go(0,16,[1,3,0]);assert(j.interact().cut)
+  go(15,35,[0,9,10,15])
+  const butt=cell(16,38),beforeButt=butt.links.find(l=>l.to.id===16&&l.gate?.open!==false).to
+  go(beforeButt.id,beforeButt.cell,[15,16])
+  assert.equal(log().keepWindStep??0,0)
+  assert(j.travel(10,point(butt),0).ok);locate(point(butt));assert.equal(log().keepWindStep??0,0)
+  move(beforeButt);move(butt)
+  const persisted=()=>JSON.parse(store.get(slot)).state.roomExploration
+  assert.equal(persisted().keepWindStep,1);assert.deepEqual(mark(),[0,false])
+  go(19,44,[16,17,18,19]);assert.equal(persisted().keepWindStep,5)
+  go(20,25,[19,20]);assert.equal(persisted().keepWindStep,7)
+  assert(j.interact().ok&&persisted().keepWindSeal);assert.deepEqual(mark(),[0,false])
+  reload();assert.equal(log().keepWindSeal,true)
+  go(0,16,[20,15,10,9,0]);assert.equal(j.passage().to,1)
+  // The south postern leads to the separate Sword Tower outpost. Return via
+  // the actual original lift to avoid an illegal cross-outpost atlas jump.
+  go(keepBottom.cell.id,keepBottom.cell.cell,[0,3,1])
+  assert.equal(j.passage().to,8);assert(j.travel(8,point(keepTop.cell),0).ok)
+  total=0
   // Use the existing upper lift with the original access and lower it from above.
   const top=j.area(7).ports.find(p=>p.to===11),bot=j.area(11).ports.find(p=>p.to===7)
   assert(j.travel(7,point(top.cell),0).ok)
@@ -99,16 +125,21 @@ function check(mode){
   // the actual mechanism. Removing only newly introduced optional fields
   // recreates a pre-feature log without fabricating gate bits, loot or unlocks.
   let len=go(9,39,[0,7,8,9]);assert.equal(len,36);assert.deepEqual(mark(),[4,false])
-  assert.equal(j.prompt(),'绞起西侧配重');assert(j.interact().cut);assert.deepEqual(mark(),[5,false])
+  saveProof('winch')
+  assert.equal(j.prompt(),'绞起西侧配重')
+  const opening=j.interact();assert(opening.cut)
+  assert.deepEqual(opening.event,{text:'绞起西侧配重，近路已通。',en:'The western counterweight is raised. The shortcut is open.'})
+  assert.deepEqual(mark(),[5,false])
   const oldBit=log()[m.survey.key];assert(m.survey.devices.find(g=>g.trigger===at).open)
   if(mode==='all-cards'){
     reload(true);assert.deepEqual(mark(),[0,false]);assert.equal(log()[m.survey.key],oldBit)
     go(0,18,[9,8,7,0]);assert.equal(j.passage().to,1)
     len=go(9,39,[0,7,8,9]);assert.deepEqual(mark(),[4,false]);assert.equal(j.prompt(),'查看西侧配重')
-    const items=inventory();assert(j.interact().ok);assert.equal(inventory(),items)
+    saveProof('old-winch')
+    const items=inventory(),again=j.interact();assert(again.ok&&!again.cut);assert(again.event.en.includes('winch side gate'));assert.equal(inventory(),items)
     assert.deepEqual(mark(),[5,false]);assert.equal(log()[m.survey.key],oldBit)
   }
-  reload();len+=go(5,31,[9,5]);assert.deepEqual(mark(),[7,false]);assert(j.needleGuide[1].includes('引火前庭'))
+  reload();len+=go(5,31,[9,5]);assert.deepEqual(mark(),[7,false]);assert.equal(persisted().clockNeedleStep,7);assert(j.needleGuide[1].includes('引火前庭'))
   len+=go(37,26,[5,4,16,37]);assert.deepEqual(mark(),[11,false]);reload()
   len+=go(38,45,[37,38]);assert.deepEqual(mark(),[13,false]);assert.equal(len,95)
   saveProof('before');assert(j.needleGuide[1].includes('调查'))
@@ -120,6 +151,7 @@ function check(mode){
   assert.equal(len+1+back,148);assert.equal(protectedState(),gates);assert.equal(log()[m.survey.key],oldBit)
   const door=j.passage();assert.equal(door.to,1);const dest=door.end||j.area(1).ports.find(p=>p.to===11&&p.room===door.dest).cell
   assert(j.travel(1,point(dest),door.yaw??0).ok);assert(!j.needleGuide)
+  assert.equal(persisted().keepWindSeal,true);assert.equal(persisted().clockNeedleSeal,true)
   console.log(mode+': 148 linked steps via the real winch and east/west stairs. Old altar, high return mirror, door, Continue and repeat-safe separate seal passed; '+total+' physical links tested.')
 }
 for(const mode of modes)check(mode)

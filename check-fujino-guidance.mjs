@@ -117,8 +117,12 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
       if(!fields.has('data-post-away'))assert.equal(element('.postSpeaker').src,'./art/awakening/juzo-standing.webp','Juzo never changes sides')
       const withFujino=fields.has('data-post-with-fujino')
       if(who==='fujino')assert(withFujino,'Fujino must be present on her lines')
-      if(who==='yinling')assert.equal(element('.yinling').src,'./art/awakening/yinling.webp')
-      if(withFujino)assert.equal(element('.fujino').src,'./art/awakening/guide.webp')
+      const pose=line===t('What’s back there?','这后面是哪里？')?'fujino-point':
+        line===t('Let’s go inside and have a look, too.','我们也进去调查吧。')?'fujino-shrug':'guide'
+      const hero=line===t('…My head… I can’t remember…!','……头……想不起来……！')?'yinling-crouch':'yinling'
+      if(who==='yinling'||fields.has('data-post-away'))assert.equal(element('.yinling').src,'./art/awakening/'+hero+'.webp')
+      if(withFujino)assert.equal(element('.fujino').src,'./art/awakening/'+pose+'.webp')
+      if(pose!=='guide'||hero!=='yinling')assert(existsSync(new URL('dist/art/awakening/'+(who==='yinling'?hero:pose)+'.webp',import.meta.url)))
       if(!met&&j.state.worldState.flags.fujino_companion&&(kind==='listen'||kind==='breach')&&lines.length<introCount){
         assert.equal(withFujino,lines.length>=2,'fujino enters on her first line (page 3)')
         if(lines.length===1)assert.equal(element('.fujino').src,'./art/awakening/guide.webp','next pose preloaded, but party flag remains false')

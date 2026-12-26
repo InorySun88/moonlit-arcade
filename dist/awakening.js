@@ -8,6 +8,7 @@ import {standingPortrait} from './story-portraits.js'
 import {altarTitle,altarPages,altarPageIndex,altarVoices,statueCue,prayerPage} from './altar-story.js'
 
 const art='./art/awakening/'
+const postPose={point:'fujino-point',pain:'yinling-crouch',depart:'fujino-shrug'}
 // Only a character (or an unidentified voice) can occupy the speaker rail.
 const voices={yinling:altarVoices.yinling,fujino:altarVoices.fujino,juzo:['重藏','Juzo'],unknown:['不明身份','Unknown voice'],akari:['朱里','Akari']}
 const systemKinds={help:['助战说明','Assist guide'],prayer:['提示','Hint'],join:['队伍','Party']}
@@ -143,7 +144,8 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       if(!partyOnly&&voice!=='help'&&voice!=='cut')picture('.postSpeaker',standingPortrait('juzo'),'juzo')
       // Decode the next party pose in its hidden slot before that person
       // speaks. The current cast and speaker still control visibility.
-      const ally=standingPortrait('fujino'),hero=standingPortrait('yinling')
+      const ally=voice==='fujino'?face:standingPortrait('fujino')
+      const hero=voice==='yinling'?face:standingPortrait('yinling')
       if(withFujino||upcoming===ally)picture('.fujino',ally)
       if(partyOnly||voice==='yinling'||upcoming===hero)picture('.yinling',hero)
       if(!withFujino&&upcoming===ally)q('.fujino').decode?.().catch(()=>{})
@@ -265,8 +267,11 @@ export function awakening(dialog,{trip,txt,touch,release,resumeWalk,hint,effect,
       dialog.toggleAttribute('data-post-scan',false)
       dialog.toggleAttribute('data-post-away',!!trip.state.worldState?.flags?.field_post_juzo_departed)
       dialog.toggleAttribute('data-wide',true)
-      portrait({voice,chapter:true,shot:'post',face:standingPortrait(voice),
-        pose:standingPortrait('fujino'),withFujino:voice!=='help',partyOnly:voice!=='help'&&!!trip.state.worldState?.flags?.field_post_juzo_departed,upcoming:standingPortrait(rows[i+1]?.[0]),
+      // Preload the next gesture without changing a portrait that's still on stage.
+      const nextPose=postPose[rows[i+1]?.[3]]
+      if(nextPose&&globalThis.Image)new Image().src=art+nextPose+'.webp'
+      portrait({voice,chapter:true,shot:'post',face:postPose[cue]||standingPortrait(voice),
+        withFujino:voice!=='help',partyOnly:voice!=='help'&&!!trip.state.worldState?.flags?.field_post_juzo_departed,upcoming:standingPortrait(rows[i+1]?.[0]),
         title:scene==='token'?txt('Field Post · Juzo Leaves','旧军邮站 · 重藏离去'):txt('Field Post · The Breach','旧军邮站 · 弩炮破墙'),
         line:txt(en,zh),count:number(i+1)+'  /  '+number(rows.length),
         // The grant is a real reward. Other cues are directions for the scene, not player text.

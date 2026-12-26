@@ -16,6 +16,22 @@ async function assertMirrored(img,expected){
   assert.equal(rotate,expected?'y 180deg':'none',await img.getAttribute('data-pose')+' portrait orientation')
 }
 
+async function checkPostPose(story,id){
+  const img=story.locator('[data-pose="'+id+'"]')
+  await img.waitFor()
+  assert((await img.evaluate(async el=>{await el.decode();return el.currentSrc})).endsWith('/'+id+'.webp'))
+  await assertMirrored(img,false)
+  const box=await img.boundingBox(),stage=await story.locator('.storyArt').boundingBox()
+  assert(box.x>=stage.x&&box.x+box.width<=stage.x+stage.width+1,'keep both hands on screen')
+  if(id==='fujino-point'||id==='yinling-crouch'){
+    const juzo=story.locator('.postSpeaker')
+    await juzo.waitFor()
+    const bow=await juzo.boundingBox()
+    assert(bow.x+bow.width<=box.x+1,'Juzo’s ballista must not cover the gesture')
+  }
+  if(id==='yinling-crouch')assert(box.y>=stage.y-1&&box.y+box.height<=stage.y+stage.height+1,'show the crouch above the dialogue')
+}
+
 // This save was earned by walking a new game, then taking the gate-first
 // route back to the post. No teleport or injected campaign flag is needed.
 async function checkPostPortraits(browser,url,{mode,key,atPost}){
@@ -101,11 +117,14 @@ async function checkPostContinue(browser,url,{mode,key,beforeImpact,afterImpact}
         assert.equal(await story.locator('.storyNotice').textContent(),'')
         assert.equal(await story.locator('.storyText p').textContent(),zh)
         assert.equal(await story.getAttribute('data-post-cue'),cue||'')
-        if(i===6){
+        if(cue==='point'){
+          await checkPostPose(story,'fujino-point')
           await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('body.ready')
           await p.locator('#play').click();await story.waitFor()
           assert.equal(await story.locator('.storyText p').textContent(),zh)
-          await story.locator('.prev').click();await story.locator('.advance').click()
+          await checkPostPose(story,'fujino-point')
+          await story.locator('.prev').click();await checkPostPose(story,'guide')
+          await story.locator('.advance').click();await checkPostPose(story,'fujino-point')
           assert.equal(await story.locator('.storyText p').textContent(),zh)
         }
         if(i===postChapters.after.length-1)assert.match(await story.locator('.advance').innerText(),/迎战/)
@@ -195,9 +214,22 @@ async function checkPostVictory(browser,url,{mode,key,victory}){
         if(cue==='depart')assert.equal(await story.getAttribute('data-post-cue'),'shrug')
         assert.equal(await story.locator('.storyText p').textContent(),zh)
         if(cue==='pain'||cue==='depart'||cue==='grant'){
+          const pose=cue==='pain'?'yinling-crouch':cue==='depart'?'fujino-shrug':null
+          if(pose)await checkPostPose(story,pose)
           await start();await story.waitFor()
           assert.equal(await story.locator('.storyText p').textContent(),zh)
+          if(pose)await checkPostPose(story,pose)
+          if(cue==='pain'){
+            await story.locator('.prev').click();await assertMirrored(story.locator('.yinling'),true)
+            await story.locator('.advance').click();await checkPostPose(story,pose)
+          }
           if(cue!=='pain')assert(!await story.locator('.prev').isEnabled(),'a committed exit or token cannot rewind')
+        }
+        if(postChapters[scene][i-1]?.[3]==='depart'){
+          await story.locator('.prev').click();await checkPostPose(story,'fujino-shrug')
+          assert(!await story.locator('.postSpeaker').isVisible(),'Back must not bring Juzo back')
+          await story.locator('.advance').click();await checkPostPose(story,'guide')
+          assert.equal(await story.locator('.storyText p').textContent(),zh)
         }
         if(scene==='token'||cue==='depart'){
           assert(!await story.locator('.postSpeaker').isVisible())

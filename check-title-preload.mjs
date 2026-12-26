@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {regions} from './dist/regions.js'
+import {standingGuests} from './dist/character-assets.js'
 import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 const dist=new URL('./dist/',import.meta.url),read=name=>readFileSync(new URL(name,dist),'utf8')
@@ -98,11 +99,11 @@ const painterGate=new vm.Script('(async()=>{'+game.slice(painterFrom,painterTo)+
 async function attemptPainter({saved=false,zone=0,checkpoint=0,search='',reject=false}={}){
   const events=[],pending=gate(),params=new URLSearchParams(search)
   const result=painterGate.runInNewContext({trip:{saved,map:{area:{id:zone}},state:{checkpoint:{zone:checkpoint}}},params,
-    regions,preloadSavedPainters:(...ids)=>{events.push('hint:'+ids.join('/'));return ()=>events.push('release')},
+    regions,standing:Object.hasOwn(standingGuests,params.get('demo')),preloadSavedPainters:(...ids)=>{events.push('hint:'+ids.join('/'));return ()=>events.push('release')},
     readPainter:id=>{events.push('read:'+id);return pending.promise}
   }).then(()=>null,e=>e.message)
   const expected=[...(saved&&!params.has('map')?['hint:'+zone+'/'+checkpoint]:[]),'read:'+zone,'read:'+checkpoint]
-  if(/^\d+$/.test(params.get('room')||''))expected.push('read:'+(regions.find(r=>r.number===params.get('map'))?.id))
+  if(!['sakuya','makoto'].includes(params.get('demo'))&&/^\d+$/.test(params.get('room')||''))expected.push('read:'+(regions.find(r=>r.number===params.get('map'))?.id))
   assert.deepEqual(events,expected,'initial read order')
   if(reject)pending.reject(Error('painter failed'));else pending.resolve()
   assert.equal(await result,reject?'painter failed':null)
@@ -113,4 +114,5 @@ await attemptPainter({saved:true,zone:0,checkpoint:3,reject:true})
 await attemptPainter({saved:true,zone:9,checkpoint:0,search:'map=04&room=2'})
 await attemptPainter({saved:false})
 await attemptPainter({saved:false,search:'demo=akari&map=04&room=2'})
+for(const id of ['sakuya','makoto'])await attemptPainter({saved:false,search:'demo='+id+'&map=04&room=2'})
 console.log('Painter gate: same original read order, valid-save hints only, temporary nodes released on success and failure.')

@@ -425,6 +425,9 @@ body:is([data-region="0"],[data-region="1"],[data-region="9"]) #journey:has(.pas
 #direct:disabled{display:none}
 #tourTools{position:absolute;top:calc(var(--edge) + 3.55rem);left:var(--edge);display:flex;gap:.4rem;z-index:3}
 #tourTools button{padding:.65em 1em;color:#ffe2a8;background:#111523df;border:1px solid #ad895b;font-size:.85rem}
+#demoRetry{position:absolute;top:calc(100% + .35rem);white-space:nowrap}
+#qualityRetry{width:100%;color:var(--gold)}
+:is(#demoRetry,#qualityRetry):disabled{opacity:1}
 #tourTools :is(#demoFight,#guestPractice){background:linear-gradient(115deg,#75182d,#421621);border-color:#d8a772;color:#fff2d5}
 body:is(.quiet,.fighting,:not([data-view=tour])) #tourTools,body[data-view=tour] :is(#up,#down){display:none}
 @media (max-height:540px),(max-width:580px){

@@ -118,8 +118,12 @@ function readPost(j,kind,t=zh,onDeparture=()=>{}){
       if(!fields.has('data-post-away'))assert.equal(element('.postSpeaker').src,'./art/awakening/juzo-standing.webp','Juzo never changes sides')
       const withFujino=fields.has('data-post-with-fujino')
       if(who==='fujino')assert(withFujino,'Fujino must be present on her lines')
-      if(who==='yinling')assert.equal(element('.yinling').src,'./art/awakening/yinling.webp')
-      if(withFujino)assert.equal(element('.fujino').src,'./art/awakening/guide.webp')
+      const pose=line===t('What’s back there?','这后面是哪里？')?'fujino-point':
+        line===t('Let’s go inside and have a look, too.','我们也进去调查吧。')?'fujino-shrug':'guide'
+      const hero=line===t('…My head… I can’t remember…!','……头……想不起来……！')?'yinling-pain':'yinling'
+      if(who==='yinling'||fields.has('data-post-away'))assert.equal(element('.yinling').src,'./art/awakening/'+hero+'.webp')
+      if(withFujino)assert.equal(element('.fujino').src,'./art/awakening/'+pose+'.webp')
+      if(pose!=='guide'||hero!=='yinling')assert(existsSync(new URL('dist/art/awakening/'+(who==='yinling'?hero:pose)+'.webp',import.meta.url)))
       if(!met&&j.state.worldState.flags.fujino_companion&&(kind==='listen'||kind==='breach')&&lines.length<introCount){
         assert.equal(withFujino,lines.length>=2,'fujino enters on her first line (page 3)')
         if(lines.length===1)assert.equal(element('.fujino').src,'./art/awakening/guide.webp','next pose preloaded, but party flag remains false')
@@ -541,19 +545,12 @@ function checkRoute(mode){
     else if(kind==='gate')atGate=saved.get(key)
     else atPost=saved.get(key)
   })
-  if(mode==='challenge'){
-    assert(!j.interact().ok&&!w.postern.open&&!j.passage())
-    assert.match(j.travelReason(1,point(entry.cell)),/绯月/)
-    // Stage the final hit only. The real victory/receipt must unlock the passage;
-    // never inject a chapter-clear flag to make the route possible.
-    visit(map.zones.get(43).bossTile);assert(j.interact().ok&&s.battle)
-    for(const e of s.battle.enemies)e.hp=1
-    s.battle.hp=1
-    for(let i=0;s.battle&&i<24;i++)assert(j.dispatch({type:'auto'}).ok)
-    assert.equal(j.receipt?.outcome,'win');j.leave();assert(s.chapterOneCleared)
-    visit(w.postern.trigger)
-  }
+  assert(!s.bosses['0:43']&&!s.chapterOneCleared&&!w.postern.open&&!j.passage())
+  assert(!j.travel(1,point(entry.cell),0).ok)
   assert(j.interact().ok&&w.postern.open)
+  assert(!(s.roomExploration.outerWall&crossed),'opening the postern is not an Avenue visit')
+  assert(!j.travel(1,point(a.ports[0].cell),0).ok,'must use the paired landing')
+  assert(!s.visited['1:68']&&!(s.roomExploration.outerWall&crossed))
   const door=map.ports.find(p=>p.cell===w.postern.trigger)
   cross(door,entry)
   assert.equal(s.node,68);assert(s.roomExploration.outerWall&crossed)
@@ -577,8 +574,15 @@ function checkRoute(mode){
   // Unbarring the front gate from the Avenue does not unlock the astrologers'
   // front door. It is usable from its own landing, not from Fujino's post.
   visit(w.postern.trigger);cross(door,entry)
-  const front=a.ports.find(p=>p.room===0&&p.to===0);visit(front.cell);assert(j.interact().ok&&w.gate.open)
-  cross(front,map.ports.find(p=>p.cell===w.gate.trigger))
+  const front=a.ports.find(p=>p.room===0&&p.to===0),kills=s.metrics.kills
+  walkFrom(j,point(entry.cell)).reach(front.cell)
+  assert(s.metrics.kills>kills,'legitimate Avenue encounters remain playable before the fox victory')
+  assert(j.interact().ok&&w.gate.open)
+  const outside=map.ports.find(p=>p.cell===w.gate.trigger)
+  cross(front,outside);cross(outside,front);cross(front,outside)
+  assert(!s.bosses['0:43']&&!s.chapterOneCleared&&!s.bossCopies.boss_lord_0&&!s.bestiary.lord_0?.kills&&
+    !s.regionMarks.key_moon&&!s.relics.includes('月影钥匙'),'no fox victory, key, card or chapter clear')
+  if(mode==='challenge')assert(!G.arsenal.arm(s,'daggers').ok,'bypass is not a weapon unlock')
   assert(wallTarget(map,s,w.gate.trigger)===w.gate.trigger,'front entrance is usable from its landing');back();secret(j)
   visit(w.clock.trigger);assert(j.interact().ok&&w.clock.open);back()
   assert(wallDirections(map,w.gate.trigger).has(gate));assert(wallTarget(map,s,gate)===w.gate.trigger,'front entrance is now reachable from Fujino')
@@ -851,7 +855,7 @@ for(const [family,style,plays] of [
     console.log('Juzo packed runtime actor: Volley visibly changes pose; shared gait leaves via actual wall gap.')
   }finally{globalThis.fetch=fetch;layer.clear()}
 }
-console.log('Fujino: both modes, paired wine postern, south to the Rider, reachable front gate, Continue and chapter lock passed.')
+console.log('Fujino: both modes, paired wine postern, south to the Rider, reachable front gate, Continue and pre-boss postern passed.')
 // Every expression cue names a real story line and a shipped picture. Rewording
 // a line without its cue would silently fall back to the calm face.
 {

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import * as T from './dist/vendor/three.js'
+import {setModelQuality} from './dist/character-model.js'
 import {loadTestRules} from './load-test-rules.mjs'
 import {foxPace,foxFlight} from './dist/fox-motion.js'
 loadTestRules(file=>fs.readFileSync('dist/'+file,'utf8'))
@@ -14,7 +15,8 @@ const tex=new Proxy({},{get:(o,k)=>o[k]??=new T.Texture()}),V=()=>new T.Vector3(
 const names=['wrist -1','wrist 1','elbow -1','elbow 1','knee -1','knee 1','ankle -1','ankle 1']
 const dt=1/120
 let frames=0,moves=0
-for(const id of ['lord_0','secret_0_3']){
+for(const [id,level] of [['lord_0',1],['lord_0',2],['secret_0_3',1]]){
+  setModelQuality(level)
   const boss=createFoe(id,tex),{root,motion}=boss,scale=boss.lordScale
   root.scale.setScalar(scale)
   const joints=names.map(n=>root.getObjectByName(n)),fan=joints[0].children.find(o=>o.isGroup)
@@ -32,14 +34,33 @@ for(const id of ['lord_0','secret_0_3']){
     assert(!Object.hasOwn(tex,'wing'),'the fox must not request the lazy wing atlas')
     const meshes=parts.filter(o=>o.isMesh)
     const triangles=meshes.reduce((sum,{geometry:g})=>sum+(g.index?.count??g.attributes.position.count)/3,0)
-    assert(triangles<580000,'Scarlet Moon lost her lightweight geometry')
+    assert(triangles<(level===2?450000:190000),'Scarlet Moon lost her lightweight geometry')
     assert(face.geometry.index.count/3>=33516,'keep the full portrait grid')
-    const lashes=meshes.find(o=>o.geometry.attributes.blinkOffset)
-    assert(lashes.geometry.attributes.blinkOffset.array.every(Number.isFinite))
+    const lids=meshes.filter(o=>o.geometry.attributes.blinkOffset)
+    assert.equal(lids.length,2,'the iris and liner both follow the eyelid')
+    for(const {geometry:g} of lids){
+      const delta=g.attributes.blinkOffset
+      assert.equal(delta.count,g.attributes.position.count)
+      assert(delta.array.every(Number.isFinite)&&delta.array.some(x=>Math.abs(x)>.5))
+    }
   }
   const matrices=()=>{root.updateMatrixWorld(true);return parts.map(o=>o.matrixWorld.elements.slice())}
   const same=(a,b,what)=>a.forEach((m,i)=>m.forEach((n,j)=>assert(Math.abs(n-b[i][j])<1e-5,what+' '+parts[i].name)))
   show(2,null,0);const idle=matrices()
+  if(id==='lord_0'){
+    const skin=face.material,old=face.geometry,rigs=parts.map(o=>o.skeleton)
+    let released=0
+    old.addEventListener('dispose',()=>released++)
+    // Node exercises the synchronous fallback with the same data as the worker.
+    setModelQuality(3-level)
+    assert.equal(released,1)
+    assert.equal(face.geometry.attributes.position.count>old.attributes.position.count,level===1)
+    setModelQuality(level)
+    assert.equal(face.geometry.attributes.position.count,old.attributes.position.count)
+    assert.equal(face.material,skin)
+    parts.forEach((o,i)=>assert.equal(o.skeleton,rigs[i]))
+    same(matrices(),idle,'quality changed the pose of ')
+  }
   const m=catalog.monsters[id],pursuit=G.court.pursuit({monsterId:id},1)
   const seen=new Map()
   for(const {id:move,name,hits=1,power} of [...m.randomSkills,m.thresholds[0],m.burstSkill,{...pursuit,hits:1}]){
@@ -86,5 +107,10 @@ for(const id of ['lord_0','secret_0_3']){
   assert.equal(motion.sample({kind:'enemy',id:'burst_ultimate',impact:1,last:1,span:2},.5,2),null)
   assert.equal(motion.sample({kind:'warning',id:'phase_1',span:1},.5,1),null)
   boss.release()
+  if(id==='lord_0'){
+    const final=face.geometry
+    setModelQuality(3-level)
+    assert.equal(face.geometry,final,'released fox still listens for quality changes')
+  }
 }
 console.log('Fox attacks: '+moves+' moves, '+frames+' frames. Every hit is thrown, boots grounded, no snaps, idle restored.')

@@ -120,7 +120,6 @@ function skinMaterial(tex,eyes,expression){
 // motion in face coordinates and apply the atlas offset only on sampling.
 function courtFace(map,tile,eyes,expression){
   const m=new T.MeshStandardMaterial({map,roughness:.72})
-  if(eyes.scarlet)m.defines.SCARLET_MOON=1
   const centers=[[216,208],[212,205],[211,210],[214,211],[213,207],[211,208],[214,211],[213,215],[211,216],
     [210,208],[212,204],[213,210],[211,203],[213,209],[212,209],[215,212],[214,212],[214,212]]
   const [x,y]=centers[tile]
@@ -194,15 +193,6 @@ function courtFace(map,tile,eyes,expression){
       paint=mix(paint,vec3(.044,.007,.015),eye*(1.-smoothstep(13.,22.,pupil))*.75);
       float liner=exp(-pow(abs((p.y-top+3.)*.12),2.))*mask*(1.-blink)*face;
       paint=mix(paint,vec3(.07,.008,.018),liner*.42);
-      #ifdef SCARLET_MOON
-        // Preserve the atlas ink and seal. The outer lashes, cheek and lip are
-        // warmer in her portrait, with a soft shadow under the swept fringe.
-        float fringeShade=(1.-smoothstep(340.,566.,p.y-.23*(p.x-627.)))*face;
-        paint*=1.-vec3(.085,.206,.206)*fringeShade;
-        paint=mix(paint,vec3(.97,.139,.154),.23*face*exp(-.66*dot(rouge,rouge)));
-        paint=mix(paint,vec3(.48,.014,.037),.37*tint);
-        paint=mix(paint,vec3(.033,.005,.012),.54*liner*smoothstep(.21,.75,t));
-      #endif
       diffuseColor.rgb*=paint;
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
@@ -217,10 +207,6 @@ function courtFace(map,tile,eyes,expression){
                +lower*arc*(paint*.43+vec3(.139,.055,.027)*foxEye));
       lit+=vec3(.063,.067,.099)*wet*(1.-blink)*exp(-pow(abs((p.y-bottom+5.)*.26),2.));
       lit+=vec3(.104,.039,.042)*tint*exp(-pow(abs(lips.y-.53)*4.,2.));
-      #ifdef SCARLET_MOON
-        lit+=vec3(.31,.122,.135)*tint*exp(-pow(abs(lips.y-.44)*6.,2.));
-        lit+=vec3(.44,.12,.018)*eye*lower*arc;
-      #endif
       lit+=vec3(.086,.047,.083)*pow(1.-facing,3.);
       ${jawShadow}
       outgoingLight=lit*mix(vec3(.623,.443,.469),vec3(1.),smoothstep(.0,.156,facing));

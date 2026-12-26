@@ -1,12 +1,15 @@
 import * as T from './vendor/three.js'
 import {V,PI,tau,sin,cos,max,min,abs,lerp,fade,grid,join,tube,rings,ellipsoid,random,vertexNormals,Spline} from './geometry.js'
+import {filigree} from './hizuki-gold.js'
+import {scarletHair} from './hizuki-hair.js'
+import {scarletHead} from './hizuki.js'
 import {sculptHead} from './face.js'
 import {dressHair} from './hair.js'
 import {fingers} from './yinling.js'
 import {castellans} from './rules/castellans.js'
 import {regalia} from './regalia.js'
 import {vestments} from './vestments.js'
-import {fanDance,foxFur,foldingFan,scarletFace} from './fox.js'
+import {fanDance,foxFur,foldingFan} from './fox.js'
 import {foxMotion} from './fox-motion.js'
 import {textiles} from './atelier.js'
 import {wardrobe} from './wardrobe.js'
@@ -15,7 +18,7 @@ import {footwork} from './footwork.js'
 import {briarWitch} from './briar.js'
 import {armor,hipPlate} from './armor.js'
 import {characterAssets} from './character-assets.js'
-import {characterModel} from './character-model.js'
+import {characterModel,modelTier,watchModelQuality} from './character-model.js'
 import {landingFor,knockdown} from './knockdown.js'
 
 const sides=[-1,1],clothRotation=new T.Quaternion()
@@ -61,7 +64,79 @@ function sweep(points,n=10,steps=points.length*4,depth=1,repeat=1){
     return [...p.toArray(),u,v*repeat]
   },true)
 }
+// In the boss room a hidden field view and a duel can coexist. Generate
+// just one set of replacement surfaces, then keep each view's live pose.
+const views=new Set()
+let worker,unwatch
+function followScarlet(meshes,full,fit){
+  const view={meshes,full,fit}
+  if(!views.size)unwatch=watchModelQuality(resizeScarlet)
+  views.add(view)
+  return ()=>{
+    views.delete(view)
+    if(views.size)return
+    unwatch()
+    worker?.terminate();worker=null
+  }
+}
+function resizeScarlet(){
+  worker?.terminate();worker=null
+  const full=modelTier!=='lite'
+  if([...views].every(view=>view.full===full))return
+  function install(groups){
+    for(const view of views){
+      if(view.full===full)continue
+      const {meshes}=view
+      if(groups.length!==meshes.length||groups.some(({name,attributes},i)=>
+        name!==meshes[i].material.name||!!attributes.skinIndex!==!!meshes[i].isSkinnedMesh))
+        throw Error('Mismatched Scarlet Moon groups')
+      for(const [i,{index,attributes}] of groups.entries()){
+        const m=meshes[i]
+        // Fixed topology includes the knee rings driven by footwork.
+        if(m.geometry.attributes.position.count===attributes.position.count)continue
+        const next=new T.BufferGeometry()
+        if(index)next.setIndex(new T.BufferAttribute(index.array,1))
+        for(const [key,a] of Object.entries(attributes)){
+          // The train settles against the floor independently in each view.
+          const copy=key==='position'&&m.parent.name.endsWith('train')
+          next.setAttribute(key,new T.BufferAttribute(copy?a.array.slice():a.array,a.itemSize,a.normalized))
+        }
+        m.geometry.dispose()
+        m.geometry=next
+        if(m.isSkinnedMesh)m.boundingSphere=null
+      }
+      view.fit()
+      view.full=full
+    }
+  }
+  const local=()=>install(scarletSurfaces(full))
+  if(typeof Worker==='undefined')return local()
+  try{worker=new Worker(new URL('./hizuki-worker.js',import.meta.url),{type:'module'})}
+  catch{return local()}
+  const task=worker
+  task.onmessage=e=>{
+    if(task!==worker)return
+    worker=null
+    install(e.data)
+  }
+  task.onerror=()=>{
+    if(task!==worker)return
+    task.terminate();worker=null
+    local()
+  }
+  task.postMessage(full)
+}
+export function scarletSurfaces(full){
+  const placeholder=new T.Texture()
+  return assemble('lord_0',new Proxy({},{get:()=>placeholder}),full,true)
+}
+
 export function createFoe(id,tex){
+  // Standalone portraits start at full detail. The game binds the player's
+  // setting before it creates the first encounter.
+  return assemble(id,tex,modelTier!=='lite',false)
+}
+function assemble(id,tex,full,remesh){
   const scarlet=id==='lord_0'
   for(const key of ['hide','wing','brocade','pearl']){
     // The lazy wing sheet is unused by Ember and Scarlet Moon.
@@ -117,10 +192,14 @@ export function createFoe(id,tex){
   const horn=(group,m,...p)=>add(group,m,sweep(p))
   const loop=(group,m,x,y,z,r,w=.008,rx=0,ry=0)=>add(group,m,new T.TorusGeometry(r,w,6,40).rotateX(rx).rotateY(ry).translate(x,y,z))
   const gem=(group,m,x,y,z,r,h=1)=>add(group,m,new T.OctahedronGeometry(r).scale(1,h,.77).translate(x,y,z))
-  const trail=(group,m,fn,r=.006,n=30)=>add(group,m,tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
+  function trail(group,m,fn,r=.006,n=30){
+    if(!scarlet)return add(group,m,tube(Array.from({length:n+1},(_,i)=>fn(i/n)),r,6,n))
+    const k=n===216?(full?72:36):max(4,Math.round(n*(full?.337:.199)))
+    add(group,m,filigree(fn,r,k,full&&r>.002?4:3))
+  }
   const beads=(group,m,fn,r=.005,n=24)=>{for(let i=0;i<=n;i++)ball(group,m,...fn(i/n),r,r,r,8)}
   const lordScale=id.startsWith('lord_')?3.5:peony?2.92:keeper?2.56:0
-  let height=1.53,shade=.52,lift=0,hand,style,face,stancePose,rosePose,downPose,fracture,post,drapePose,motion
+  let height=1.53,shade=.52,lift=0,hand,style,face,bindArms,conformSkirt,stancePose,rosePose,downPose,fracture,post,drapePose,motion
   function lantern(parent,x,y,z,r){
     const o=joint(parent,x,y,z)
     o.scale.setScalar(r)
@@ -243,16 +322,16 @@ export function createFoe(id,tex){
     const neck=joint(breast,0,.521,0)
     const irisTone=is('dancer','maid','aegis','gorgon','python','kelpie','basilisk','oni')?0xd7821b:
       is('fox','hyacinth','laurel')?0xc42645:is('frost','shrine','lotus')?0x754599:energy
-    const eyes={value:V(),scarlet,iris:scarlet?new T.Color(0xff8e25):fox?null:new T.Color(irisTone),slit:is('cat','tiger','python','gorgon','mantis')},expression={value:V()}
+    const eyes={value:V(),iris:fox?null:new T.Color(irisTone),slit:is('cat','tiger','python','gorgon','mantis')},expression={value:V()}
     neck.scale.setScalar(outfit.build==='slim'?.01148:outfit.build==='tall'?.01074:.01108)
     const head=joint(neck,0,-156,.02)
     face=head
     head.name='face'
-    sculptHead({tex,head,eyes,expression,tile:outfit.tile,add(g,m){
+    if(scarlet)scarletHead({head,add,tex,eyes,expression,full,remesh})
+    else sculptHead({tex,head,eyes,expression,tile:outfit.tile,add(g,m){
       if(lord){
         const p=g.attributes.position
-        if(scarlet)scarletFace(g)
-        else for(let i=0;i<p.count;i++){
+        for(let i=0;i<p.count;i++){
           const x=p.getX(i),y=p.getY(i),cheek=fade(y,166,156)
           const jaw=fox?-.024:(idSeed%7-3)*.014,tilt=fox?.039:((idSeed>>>3)%5-2)*.021
           p.setXYZ(i,x*(1+jaw*cheek),y+(abs(x)-3)*tilt*fade(y,159,162)*fade(y,167,164),p.getZ(i))
@@ -263,8 +342,9 @@ export function createFoe(id,tex){
     }})
     const hair=joint(head,0,161,-8),front=joint(head,0,166,1)
     const cut=outfit.hair
-    const color=scarlet?new T.Color(0x632932):satin.color.clone(),accent=color.clone().lerp(new T.Color(energy),scarlet?.23:.36)
-    dressHair({tex,head,hair,front,rand:random(idSeed),court:{scarlet,color,accent,hair:cut,part:fox?0:idSeed%2?1:-1,length:peony?46:secret?34:11+idSeed%28,fringe:outfit.fringe,wind:secret||fox||is('rose','dream','queen','garnet','hyacinth','claret','palimpsest','damask')},
+    const color=satin.color.clone(),accent=color.clone().lerp(new T.Color(energy),.36)
+    if(scarlet)scarletHair({head,hair,front,add,full})
+    else dressHair({tex,head,hair,front,rand:random(idSeed),court:{color,accent,hair:cut,part:fox?0:idSeed%2?1:-1,length:peony?46:secret?34:11+idSeed%28,fringe:outfit.fringe,wind:secret||fox||is('rose','dream','queen','garnet','hyacinth','claret','palimpsest','damask')},
       add(g,m,part){
         if(part!==head)g.translate(-part.position.x,-part.position.y,-part.position.z)
         add(part,m,g)
@@ -304,6 +384,7 @@ export function createFoe(id,tex){
       if(main)hand=palm
       arms.push({s,arm,elbow,palm})
       arm.name='shoulder '+s;elbow.name='elbow '+s;palm.name='wrist '+s
+      if(scarlet)continue
       add(palm,skin,rings([[-.084,.008,.019,.008],[-.073,.016,.032,.005],[-.052,.019,.035,0],[-.027,.018,.029,0],[.008,.023,.026,0]],25,20))
       ball(palm,skin,0,-.003,0,.023,.028,.0248,19)
       const held=!(is('minuet','amnesty','mantis','nymphaea','prism','tempest','nerissa','lapis','hyacinth','laurel','auger','pendulum','wyrm')||aspect==='volt'||aspect==='ash'||is('maid')&&!main)&&(armed||main&&!is('thread','moth','dream','oracle','lotus','seal')||
@@ -352,11 +433,13 @@ export function createFoe(id,tex){
         palm.rotation.set(-.312+.137*cos(2*t+s)+.39*a,-s*.15,aspect==='thread'?s*.67:0)
       })
     }
-    const tailoring={wings:[],scarlet,peony,expression,lower,landing,tex,tiara,head,breast,torso,neck,hair,front,eyes,arms,seed:idSeed,trial,look:outfit,material,add,ball,gem,horn,loop,trail,beads,joint,animations,cloth,velvet,gold,darkGold,black,ivory,iris,light,core,...materials}
+    const tailoring={wings:[],scarlet,full,peony,expression,lower,landing,tex,tiara,head,breast,torso,neck,hair,front,eyes,arms,seed:idSeed,trial,look:outfit,material,add,ball,gem,horn,loop,trail,beads,joint,animations,cloth,velvet,gold,darkGold,black,ivory,iris,light,core,...materials}
     fracture=armor(tailoring)
     vestments(tailoring)
+    bindArms=tailoring.bindArms
     if(landing&&!outfit.boots)for(const s of sides)hipPlate(tailoring,torso,s,false)
     stancePose=footwork(tailoring)
+    conformSkirt=tailoring.conformSkirt
     if(secret||has('hat'))rosePose=briarWitch(tailoring)
     if(look){
       shade=.62
@@ -818,14 +901,25 @@ export function createFoe(id,tex){
   else if(crow||moth)avian()
   else if(gargoyle||wolf)beast()
   else lady()
-  const materials=new Set(),geometries=[]
+  const materials=new Set(),meshes=[],bound=[]
   for(const [part,set] of batches)for(const [mat,geos] of set){
-    const g=join(geos),mesh=new T.Mesh(g,mat)
+    const g=join(geos),rig=geos[0].hizukiRig||part.bindHem?.(g)
+    if(remesh){
+      meshes.push({name:mat.name,index:g.index,attributes:g.attributes})
+      continue
+    }
+    const mesh=rig?new T.SkinnedMesh(g,mat):new T.Mesh(g,mat)
+    if(rig){
+      const bones=rig.joints,bind=new T.Skeleton(bones,rig.inverses)
+      mesh.bind(bind,new T.Matrix4());bound.push(bind)
+    }
     mesh.layers.enable(2);mesh.castShadow=!mat.isMeshBasicMaterial;mesh.receiveShadow=true
-    part.add(mesh);materials.add(mat);geometries.push(g)
+    part.add(mesh);materials.add(mat);meshes.push(mesh)
   }
   // Merged inputs can be collected now; live singleton outputs are held by the meshes.
   batches.clear()
+  if(remesh)return meshes
+  const off=scarlet?followScarlet(meshes,full,conformSkirt):null
   function battleMaterial(mat){
     const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey()
     mat.customProgramCacheKey=()=>key+'-wraith'
@@ -882,6 +976,7 @@ export function createFoe(id,tex){
     rosePose?.(t,p,a,h,drop,low,stage,frame)
     downPose?.(t,low,h,d,frame)
     drapePose?.(t,p,a,low,stage)
+    bindArms?.(low);conformSkirt?.()
     fracture?.(stage>=2?shatter:fade(d,.006,.71),stage>2?0:low)
     if(skin){
       // Recover is the approved 2.35s down-and-up take. Map gameplay depth to each
@@ -894,8 +989,10 @@ export function createFoe(id,tex){
     }
   }
   function release(){
+    off?.()
     skin?.stop()
-    for(const g of geometries)g.dispose()
+    for(const skeleton of bound)skeleton.dispose()
+    for(const mesh of meshes)mesh.geometry.dispose()
     for(const mat of materials)mat.dispose()
     root.removeFromParent()
   }

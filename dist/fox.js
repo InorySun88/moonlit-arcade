@@ -1,36 +1,12 @@
 import * as T from './vendor/three.js'
 import {V,PI,tau,sin,cos,abs,max,lerp,fade,grid} from './geometry.js'
 import {placeLimb} from './footwork.js'
+import {scarletPlume} from './hizuki-fur.js'
+import {scarletBodice,scarletFan} from './hizuki-silk.js'
+import {scarletComb,scarletEar} from './hizuki-gold.js'
 import {rosette} from './atelier.js'
 
 const sides=[-1,1]
-
-// Scarlet Moon (designs/lord_0.webp). Sculpt in head-local centimetres so the
-// painted features, the raised lashes and both ends of their blink stay together.
-export function scarletFace(g){
-  const {position,blinkOffset}=g.attributes,open=V(),closed=V()
-  function sculpt(p){
-    const {x,y,z}=p,q=abs(x),front=fade(z,.6,4.2)
-    const eye=front*fade(y,160,162)*fade(y,166.6,164.6)
-    const mouth=front*fade(q,3.1,1.5)*fade(abs(y-157.8),1.38,.42)
-    const cheek=fade(abs(y-160.8),2.37,.38)*fade(abs(q-3.6),2.9,.2)*front
-    p.x*=1-.059*fade(y,162.3,157.2)-.102*eye*fade(q,6.7,4)-.061*mouth
-    p.y+=.059*(q-3.4)*eye+.055*mouth*fade(q,.6,1.53)
-    p.z+=.23*cheek-.143*eye*fade(abs(q-3.35),2.7,.81)
-      +front*fade(q,1.37,0)*(.16*fade(abs(y-158.95),.97,0)-.225*fade(abs(y-160.14),1.43,0))
-      +.113*mouth-.15*fade(y,157.2,155.3)*front
-  }
-  for(let i=0;i<position.count;i++){
-    open.fromBufferAttribute(position,i)
-    if(blinkOffset)closed.fromBufferAttribute(blinkOffset,i).add(open)
-    sculpt(open)
-    position.setXYZ(i,open.x,open.y,open.z)
-    if(blinkOffset){
-      sculpt(closed);closed.sub(open)
-      blinkOffset.setXYZ(i,closed.x,closed.y,closed.z)
-    }
-  }
-}
 
 // The two bosses share the weave. Keep the fan and peony appliqués cinnabar.
 function peonies({material,tex},reverse,indigo=false){
@@ -91,6 +67,10 @@ function crown(c){
   }
   for(const s of sides){
     // A pair of gilded combs at the temples leaves her brow mark exposed.
+    const stream=c.scarlet?scarletComb(c,s):combAt(s)
+    animations.push((t,p,a,h)=>stream.rotation.set(.13*sin(t*2+s)+.195*a,s*.185,s*(.136+.096*sin(t*2.4)+.29*h)))
+  }
+  function combAt(s){
     const comb=joint(head,8.21*s,168.88,1.96)
     comb.rotation.y=.52*s
     for(let j=0;j<5;j++){
@@ -121,14 +101,14 @@ function crown(c){
       const h=9.21+j*2.86
       const line=t=>[s*(j*.622+.32*sin(t*4)),.36-h*t,1.03*t-.4*j]
       trail(stream,metal,line,.087,17)
-      for(let k=0;k<4;k++)ball(stream,k%2?ivory:crimson,...line(.14+.216*k),.248,.248,.248,c.scarlet?10:18)
+      for(let k=0;k<4;k++)ball(stream,k%2?ivory:crimson,...line(.14+.216*k),.248,.248,.248,18)
       gem(stream,j%2?metal:crimson,...line(1),.455,2.46)
     }
     for(let j=0;j<2;j++){
       const path=t=>[s*(1.44+11*t+2.36*sin(PI*t)),2.1+2.12*sin(PI*t*1.7)-t*(3+13*j),-t*18]
       horn(stream,crimson,[...path(0),.45],[...path(.31),.862],[...path(.64),.594],[...path(1),.014])
     }
-    animations.push((t,p,a,h)=>stream.rotation.set(.13*sin(t*2+s)+.195*a,s*.185,s*(.136+.096*sin(t*2.4)+.29*h)))
+    return stream
   }
 }
 
@@ -140,13 +120,14 @@ export function moonDress(c,point){
   const sash=c.peony?c.leather:c.wine
   if(c.peony)sash.color.set(0x27154c)
   crown(c)
+  if(c.scarlet)return scarletBodice(c,point)
   const edge=a=>{
     const k=abs(sin(a))
     const dip=.249+.138*fade(k,0,.729)**.63-.062*fade(k,.72,1)
     return lerp(.311+.034*k,dip,fade(cos(a),.06,.69))
   }
   const wrap=(a,v,d=0)=>point(a,lerp(-.051,edge(a),v),.006+d+.0015*cos(39*v+a*4)*(1.2-v))
-  add(breast,silk,grid(c.scarlet?96:142,c.scarlet?44:69,(u,v)=>[...wrap((u-.5)*tau,v),u*2,(c.peony?.173:.37)+.31*cos((u-.5)*PI*2)-.333*v],true))
+  add(breast,silk,grid(142,69,(u,v)=>[...wrap((u-.5)*tau,v),u*2,(c.peony?.173:.37)+.31*cos((u-.5)*PI*2)-.333*v],true))
   // Two crossing silk edges follow the actual neckline over the fitted lining.
   for(const s of sides){
     const fold=(u,v)=>{
@@ -298,23 +279,23 @@ export function moonDress(c,point){
 export function foldingFan(c,owner){
   const {joint,add,trail,gem,ball,metal,black,crimson,lining}=c
   const fan=joint(owner,.011,-.065,.003)
+  if(c.scarlet)return scarletFan(c,fan)
   const blade=(u,v)=>{
     const a=(u-.5)*2.46,r=.093+.199*v+.004*cos(18*PI*u)*v
     return [r*sin(a),r*cos(a),.0067*cos(u*36*PI)*(.48+.52*v),u,.085+.899*v]
   }
-  // The pleats run radially. Keep every angular sample along the scalloped edge.
-  add(fan,c.fanSilk||lining,grid(144,c.scarlet?4:22,blade))
+  add(fan,c.fanSilk||lining,grid(144,22,blade))
   for(const v of [.036,.928,1])trail(fan,metal,t=>blade(t,v).slice(0,3),v===1?.00247:.00142,162)
   for(let j=0;j<=18;j++){
     const edge=!j||j===18,u=j/18,a=(u-.5)*2.46
     trail(fan,black,t=>{
       const r=.012+t*(edge?.286:.105)
       return [r*sin(a),r*cos(a),.005]
-    },edge?.005:.00325,c.scarlet?2:13)
+    },edge?.005:.00325,13)
     trail(fan,metal,t=>{
       const r=.06+.23*t
       return [r*sin(a),r*cos(a),.0061+.0019*t]
-    },edge?.00205:.00119,c.scarlet?2:16)
+    },edge?.00205:.00119,16)
     if(!(j%2))gem(fan,metal,...blade(u,.783).slice(0,3),.005,1.65)
   }
   ball(fan,metal,0,0,0,.017,.018,.014)
@@ -332,7 +313,7 @@ export function fanDance(c){
   const {arms,breast,neck,torso,eyes,expression,animations,front,hair}=c
   const [right,left]=arms
   const fan=c.fan=foldingFan(c,right.palm)
-  const spark=c.joint(left.palm,-.093,-.087,.018)
+  const spark=c.joint(left.hand||left.palm,-.093,-.087,.018)
   const heart=t=>{
     const a=t*tau
     return [.046*sin(a)**3,.003*(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a)),.005*sin(2*a)]
@@ -404,8 +385,8 @@ export function fanDance(c){
 // follow that same spine, with staggered highlights and a pale rose tip.
 export function foxFur(c,sweep,satin,full){
   const {tex,torso,head,add,material,joint,horn,wine,ivory,metal,trail,animations}=c
-  const fur=material(c.peony?0xffdee1:0xfff8ff,tex.pearl,.03,.624)
-  fur.onBeforeCompile=s=>{
+  const fur=c.scarlet?null:material(c.peony?0xffdee1:0xfff8ff,tex.pearl,.03,.624)
+  if(fur)fur.onBeforeCompile=s=>{
     s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float u=vMapUv.x,v=vMapUv.y;
@@ -424,28 +405,31 @@ export function foxFur(c,sweep,satin,full){
   for(const s of sides){
     const ear=joint(head,s*6.47,172.71,-1.56)
     ear.rotation.order='YXZ'
-    const shell=(u,v)=>{
-      const a=tau*u,w=(1-v)**.764*(3.68+1.01*sin(PI*v))
-      return [w*sin(a)+s*(1.31*v-.81*sin(PI*v)),v*12.06-.91,w*.718*cos(a)-2.31*v,u,v]
-    }
-    add(ear,satin,grid(36,24,shell,true))
-    const inner=(u,v)=>{
-      const [x,y,z]=shell((u-.5)*.33,.154+v*.781)
-      return [x,y,z+.091,u,v]
-    }
-    add(ear,wine,grid(14,19,inner))
-    for(let j=-6;j<=6;j++){
-      const f=j/6,base=f*2.22,h=3.47+f*.93+1.29*sin(2.241*j)
-      const light=j%3===0?ivory:fur
-      horn(ear,light,[base,.15,1.91,.13],[base*.88,1.67,2.026,.512],
-        [base*.77+.27*s,h*.791,2.15-.071*h,.251],[base*.72+.78*s,h,1.97-.086*h,.008])
-    }
-    for(let j=0;j<6;j++){
-      const side=j%2
-      trail(ear,j===0?metal:satin,t=>{
-        const [x,y,z]=shell((side?.202:-.202)+.005*j,.2+.779*t)
-        return [x+.091*s*sin(t*PI),y,z+.146]
-      },.058,21)
+    if(c.scarlet)scarletEar(c,ear,s)
+    else{
+      const shell=(u,v)=>{
+        const a=tau*u,w=(1-v)**.764*(3.68+1.01*sin(PI*v))
+        return [w*sin(a)+s*(1.31*v-.81*sin(PI*v)),v*12.06-.91,w*.718*cos(a)-2.31*v,u,v]
+      }
+      add(ear,satin,grid(36,24,shell,true))
+      const inner=(u,v)=>{
+        const [x,y,z]=shell((u-.5)*.33,.154+v*.781)
+        return [x,y,z+.091,u,v]
+      }
+      add(ear,wine,grid(14,19,inner))
+      for(let j=-6;j<=6;j++){
+        const f=j/6,base=f*2.22,h=3.47+f*.93+1.29*sin(2.241*j)
+        const light=j%3===0?ivory:fur
+        horn(ear,light,[base,.15,1.91,.13],[base*.88,1.67,2.026,.512],
+          [base*.77+.27*s,h*.791,2.15-.071*h,.251],[base*.72+.78*s,h,1.97-.086*h,.008])
+      }
+      for(let j=0;j<6;j++){
+        const side=j%2
+        trail(ear,j===0?metal:satin,t=>{
+          const [x,y,z]=shell((side?.202:-.202)+.005*j,.2+.779*t)
+          return [x+.091*s*sin(t*PI),y,z+.146]
+        },.058,21)
+      }
     }
     if(!full)ear.scale.setScalar(.827)
     animations.push((t,p,a,h,d)=>{
@@ -479,15 +463,22 @@ export function foxFur(c,sweep,satin,full){
           z+(core?0:w*.788*sin(curl)),.00035+(core?w:(.021+.021*sin(phase)**2)*sin(PI*t)**.643)]
       })
     }
-    add(tail,fur,sweep(spine(-1),23,63,.881))
-    for(let j=0;j<11;j++)add(tail,fur,sweep(spine(j),c.scarlet?6:7,c.scarlet?24:36,.836))
+    let tip
+    if(c.scarlet)tip=scarletPlume(c,tail,i)
+    else{
+      const points=spine(-1)
+      tip=points.at(-1)
+      add(tail,fur,sweep(points,23,63,.881))
+      for(let j=0;j<11;j++)add(tail,fur,sweep(spine(j),7,36,.836))
+    }
     if(full){
       // Fox fire at the tip, lit only while she gathers a spell.
-      const [x,y,z]=spine(-1)[16],flame=joint(tail,x,y,z)
+      const [x,y,z]=tip,flame=joint(tail,x,y,z)
       flame.visible=false
       flame.userData.rest=flame.position.clone()
-      horn(flame,glow,[0,-.045,0,.012],[0,0,0,.05],[.012,.075,0,.031],[-.012,.19,0,.001])
-      horn(flame,c.core,[0,-.034,0,.008],[0,-.002,0,.033],[.007,.053,0,.02],[-.004,.125,0,.001])
+      const flameShape=c.scarlet?(node,m,...p)=>add(node,m,sweep(p,c.full?7:5,c.full?10:6)):horn
+      flameShape(flame,glow,[0,-.045,0,.012],[0,0,0,.05],[.012,.075,0,.031],[-.012,.19,0,.001])
+      flameShape(flame,c.core,[0,-.034,0,.008],[0,-.002,0,.033],[.007,.053,0,.02],[-.004,.125,0,.001])
       tails.push({tail,f,flame,phase:i*2.1})
     }
     animations.push((t,p,a,h,d,move,beat,aim,low)=>{

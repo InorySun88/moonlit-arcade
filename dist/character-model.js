@@ -4,6 +4,11 @@ import {plainCopy,shippedFiles,tierFor,loadFieldModel} from './character-assets.
 
 let selected=null
 const listeners=new Set()
+export {selected as modelTier}
+export function watchModelQuality(refresh){
+  listeners.add(refresh)
+  return ()=>listeners.delete(refresh)
+}
 export function setModelQuality(value){
   const next=tierFor(value)
   if(next===selected)return

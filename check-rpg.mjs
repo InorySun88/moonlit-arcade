@@ -431,7 +431,7 @@ assert.equal(resumedPair.enemies[0].violet,charging.violet)
 assert(resumedPair.enemies[1].shattered&&resumedPair.shieldTurn===multi.turn)
 const carry=act('endTurn',0,party)
 assert(carry.ok&&!carry.events.some(e=>e.charged)&&charging.violet&&multi.turn===2)
-const missed=G.chargeThreat(party.state,charging),beforeCast=party.state.hp
+const missed=G.setThreat(party.state,charging),beforeCast=party.state.hp
 const expiry=act('endTurn',0,party)
 assert.deepEqual(expiry.events.filter(e=>e.type==='enemy-windup'&&e.charged).map(e=>e.actor),[charging.instanceId])
 assert.equal(beforeCast-party.state.hp,missed)

@@ -62,6 +62,9 @@ for(const mode of ['challenge','all-cards']){
   const crownStore=mem(),lord=open(mode,115,crownStore);lord.begin();lord.enter(point(tile(43)),0);ok(lord.interact())
   const b=lord.state.battle,lead=b.enemies[0],want=mode==='challenge'?2588:4529
   assert.deepEqual([b.level,b.maxhp,lead.level,lead.maxhp],[9,want,9,want])
+  // Only the actual first-expedition field crown gets the phase-overhaul attack factor.
+  assert.equal(lead.atk,mode==='challenge'?24:27)
+  assert.equal(b.atk,lead.atk)
   const lines=[encounterLine(lead)]
   assert.deepEqual(encounters(lord.state),lines)
   // The field interaction writes a real campaign save. Continue must neither

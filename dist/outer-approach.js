@@ -43,6 +43,8 @@ export function buildApproach(parts){
       for(const y of [1.18,7.84,18.6,top+1.44])p(k.abacus,m.trim,d*6.3,y,.52,2.73,.61,2.36,limestone)
       p(k.pennon,m.cloth,d*6.3,2.16,2.85,1.33,5.42,.41,red)
       p(k.crownMark,m.bronze,d*6.3,4.63,3.21,.83,1.23,.12,gold)
+      // The forecourt basin's foot starts .01 above its origin. Seat it on the 1.147 m altar.
+      if(s<0)p(k.altar,m.bronze,d*3.29,0,1,.52,(1.19+.01*.61)/1.147,.52,gold)
       p(k.basin,m.bronze,d*3.29,1.19,1,.65,.61,.65,gold)
       parts.candles(d*3.29,1.69,wall+s*4.8,8,.45,true)
       // The plinth mesh cuts each corner from (1,.68) to (.68,1).

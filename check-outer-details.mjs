@@ -190,6 +190,19 @@ function without(post){
   const p={x:at.x,y:0,z:at.z}
   for(let n=0;n<80;n++)map.walk(p,0,-.18,.29)
   assert(map.at(p.x,p.z,0)?.id===85&&p.z>south,'a visual foundation became a walkable shortcut')
+
+  // Probe each forecourt stand from the paving up through the basin joint, near and far.
+  const z=w.outer.trigger.z-4.8
+  for(const distance of [8,24]){
+    view.position.set(0,1,z-distance);view.lookAt(0,1,z);view.updateMatrixWorld()
+    castle.update(view.position,.05,view,0);scene.updateMatrixWorld(true)
+    const drawn=meshes();for(const o of drawn)o.computeBoundingSphere()
+    ray.ray.direction.set(0,0,1);ray.far=1
+    for(const x of [-3.29,3.29])for(const y of [.001,.6,1.195,1.197,1.65]){
+      ray.ray.origin.set(x,y,z-1)
+      assert(ray.intersectObjects(drawn,false).length,'floating gate basin at '+[x,y,distance])
+    }
+  }
 }
 const {breach,winch}=w,guard=map.zones.get(5).bossTile
 const bricks=scene.getObjectByName('Outer Wall · 裂墙')

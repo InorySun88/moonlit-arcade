@@ -318,7 +318,8 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
     survey.replaceChildren()
     const area=trip.area(id),all=Array.from(area.zones.values()),local=id===active
     const winch=area.curtain?.winch
-    const winchKnown=winch&&(winch.open||trip.state.roomExploration.rooms['0:'+winch.trigger.id]?.visited[winch.trigger.cell])
+    const discovered=g=>g.open||trip.state.roomExploration.rooms['0:'+g.trigger.id]?.visited[g.trigger.cell]
+    const winchKnown=winch&&discovered(winch)
     const road=mainRoad(area)
     // North is up on the avenue. Only rotate display bounds, never travel coordinates.
     const authored=northUp(area),levels=area.curtain?1:area.lift.stops.length
@@ -413,16 +414,16 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
       }
       for(const room of [0,84,18,637,642,5,38,750,85,840,491,495,37,92,26,33,43,56,490,39,509,501]){
         const z=area.zones.get(room)
-        const device=area.curtain.devices.find(g=>(g.foot||g.trigger).id===room)
+        const device=area.curtain.devices.find(g=>(g.foot||g.doorway||g.trigger).id===room)
         const mirror=area.curtain.mirrors.find(g=>g.source===room)
         const mark=device?.open?' ✓':mirror?' ◈':''
         if(device===area.curtain.breach){
-          const met=knowsJuzo(trip.state)
+          const met=knowsJuzo(trip.state)&&!trip.state.worldState?.flags?.field_post_juzo_departed
           locate('',z.en+mark+(met?' · Juzo':''),z.name+mark+(met?' · 重藏':''),z,device.trigger,0)
         }else if(device===winch&&winchKnown)
           locate('',z.en+mark+' · Mechanism',z.name+mark+' · 机关',z,device.trigger,Math.PI)
         else if(room===38&&!area.curtain.breach.open)continue
-        else if(room===post.id)locate('',z.en+mark+' · Fujino',z.name+mark+' · 藤乃',z,post,0)
+        else if(room===post?.id)locate('',z.en+mark+' · Fujino',z.name+mark+' · 藤乃',z,post,0)
         else locate('',z.en+mark,z.name+mark,z,mirror?.origin||z.bossTile||z.cells.find(t=>t.drop),mirror&&mirror.side*Math.PI/2)
       }
       if(trip.state.relics.includes(foxHall.gateRelic))locate('','Peony Court',foxHall.name,area.zones.get(foxHall.id))
@@ -558,7 +559,7 @@ export function atlas({trip,map,currentRoom,currentFloor,txt,jump,goLift,preview
         for(const t of z.cells)if(t.mirror||t.returnMirror)mark(drawn,b,t.u+.82,t.v+.78,'gate')
       }
       if(!id){
-        for(const g of area.curtain.devices)if(g.trigger.zone===z&&(g!==winch||winchKnown))
+        for(const g of area.curtain.devices)if(g.trigger.zone===z&&(g!==winch&&g!==area.curtain.royal||discovered(g)))
           mark(drawn,b,g.trigger.u+.5,g.trigger.v+.5,'horn'+(g.open?' raised':''))
         if(z.type==='休息'||z.type==='入口')mark(drawn,b,z.cells[0].u+.45,z.cells[0].v+.25,'votive')
         for(const t of z.caches||[])if(trip.unopened(t))mark(drawn,b,t.u+.78,t.v+.23,'cache')

@@ -7,7 +7,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from './dist/vendor/three.js'
 import {GLTFLoader} from './dist/vendor/GLTFLoader.js'
-import {locomotion,wear,dress,bakeGait,defineGait,gaits,readSkeleton,strideLength} from './dist/locomotion.js'
+import {locomotion,wear,dress,flatRun,bakeGait,defineGait,gaits,readSkeleton,strideLength} from './dist/locomotion.js'
 import {joints} from './dist/locomotion-data.js'
 import {createYinling} from './dist/yinling.js'
 import {hairName} from './dist/yinling-model.js'
@@ -157,7 +157,18 @@ if(file){
   assert.throws(()=>defineGait('x',{hold:['both']}),/hold lists/)
   // The older bodies stand in while a GLB loads, or if it cannot be read.
   for(const name of ['akari','tsubaki']){loops(name,packed(name),gaits[name]);const body=packed(name);live(name,plain(body,gaits[name]),body)}
-  for(const id of Object.keys(gaits).filter(id=>id!=='yinling'))for(const tier of ['lite','full']){
+  // This resident only runs across a level floor in the Field Post cutscene.
+  // Unlike a playable character he has no stairs, tiered GLBs or player control.
+  const post=packed('awakening/juzo')
+  loops('juzo field-post floor',post,gaits.juzo)
+  const model=packed('awakening/juzo'),mixer=new T.AnimationMixer(model)
+  const run=flatRun(model,gaits.juzo),rows=boots(model)
+  mixer.clipAction(model.animations.find(a=>a.name==='Carry')).play()
+  for(let i=0;i<130;i++){
+    mixer.update(1/60);run(i*3/60);model.updateMatrixWorld(true)
+    assert(rows.map(place).map(lowest).every(y=>Number.isFinite(y)&&y>-.004),'Juzo stays above the Field Post floor')
+  }
+  for(const id of Object.keys(gaits).filter(id=>id!=='yinling'&&id!=='juzo'))for(const tier of ['lite','full']){
     const parts=shippedFiles(id,tier).map(f=>read('dist/art/cast/'+f)),name=id+' '+tier
     const bytes=parts.length>1?gunzipSync(Buffer.concat(parts)):parts[0]
     loops(name,await glb(bytes),gaits[id])

@@ -142,7 +142,22 @@ function settleVictory(j){
   const run=make(mem)
   run.begin()
   run.enter(pos(other),0)
-  assert(!run.prompt()&&!run.guardPost)
+  assert(!run.guardPost&&!run.state.battle)
+  if(id===840){
+    const g=map.curtain.seals.find(g=>g.key==='840-843')
+    assert.equal(other,g.trigger);assert.equal(other.cell,2)
+    assert(!g.open);assert.equal(run.prompt(),'解开花房回门')
+    const crosses=(a,b,open)=>{
+      const q=pos(a)
+      for(let n=0;n<100;n++)map.walk(q,(b.x-a.x)/100,(b.z-a.z)/100)
+      assert.equal(map.at(q.x,q.z,q.y),open?b:a)
+    }
+    crosses(g.trigger,g.back,false);crosses(g.back,g.trigger,false)
+    assert(run.interact().cut&&g.open)
+    assert(!run.guardPost&&!run.state.battle,'opening the return latch does not resurrect the guard')
+    assert.equal(JSON.parse(mem[slot]).state.roomExploration.wallDoors[g.key],true)
+    crosses(g.trigger,g.back,true);crosses(g.back,g.trigger,true)
+  }else assert.equal(run.prompt(),'')
   run.enter(pos(p),0)
   assert(run.clearedBoss(p)&&!run.guardPost&&!run.state.battle)
   assert(!run.fieldContact(pos(p),0,12))

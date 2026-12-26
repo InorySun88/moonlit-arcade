@@ -1,3 +1,4 @@
+import {openLegacyWeaponFox} from './weapon-benchmark-fox.mjs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
@@ -43,8 +44,7 @@ function open(kind,seed){
   assert.equal(s.items.find(g=>g.uid===s.equipment.weapon).upgrade,0)
   assert.equal(s.items.find(g=>g.uid===s.equipment.armor).templateId,'corridor_armor')
   if(kind==='fox'){
-    const z=j.map.zones.get(43)
-    ok(j.enter(z.bossTile||z.cells[0],0));ok(j.interact())
+    openLegacyWeaponFox(G,j)
   }else if(kind==='roaming'){
     const pos=t=>({x:t.x,y:t.h,z:t.z})
     ok(j.enter(pos(j.map.curtain.gate.trigger),0));ok(j.interact())

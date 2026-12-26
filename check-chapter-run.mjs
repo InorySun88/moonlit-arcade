@@ -36,6 +36,7 @@ function campaign(seed,kind,route){
   buildCastle(scene,j.map,kitRenderer,lighting(scene,{}))
   const events=fieldEvents(scene,j,kitRenderer,tex),solidColliders=j.map.blocks.length
   let p={...j.begin()},time=0,metres=0,steps=0,done=false,stopped=false,bossKit=null,restUntil=-1,training=false
+  let breachStep,westApproachSteps
   let roofStep=null,eastDescentSteps=null,royalWell
   const generated={},used={},acquired={},gearUsed={},gearSeen={},chests=[],battles=[],visits=new Set()
   const kit=()=>({level:s.lv,hp:s.hp,maxhp:s.maxhp,potions:s.potions,atk:s.atk,def:s.def,deck:counted(s.loadouts.katana),
@@ -80,7 +81,11 @@ function campaign(seed,kind,route){
     if(!b)return
     const start=kit(),t={room:s.node,kind:b.roomBossId?'lord':b.encounterContext?.roaming?'roaming':'fixed',foes:b.enemies.map(e=>e.monsterId),
       levels:b.enemies.map(e=>e.level),hp:b.enemies.map(e=>e.maxhp),atk:b.enemies.map(e=>e.atk),startHP:s.hp}
-    if(b.roomBossId==='lord_0')bossKit=start
+    if(b.roomBossId==='lord_0'){
+      bossKit=start
+      // Observe actual enemy damage, defence cards and thresholds. Never modify the pilot.
+      t.crownTelemetry={guardCards:0,shieldAbsorbed:0,evades:0,phases:0}
+    }
     const chapter=!s.bosses['0:43']
     if(chapter)assert.equal(b.arm,'katana')
     let turns=0
@@ -90,6 +95,13 @@ function campaign(seed,kind,route){
       const r=act({type:'auto'})
       if(!chapter)continue // The post-victory passage witness has unrestricted combat.
       for(const e of r.events){
+        const c=t.crownTelemetry
+        if(c){
+          if(e.type==='card-start'&&e.id==='katana_retreat')c.guardCards++
+          if(e.type==='damage'&&e.target==='player')c.shieldAbsorbed+=e.shield||0
+          if(e.type==='evade'&&e.target==='player')c.evades++
+          if(e.type==='boss-phase')c.phases++
+        }
         assert.notEqual(e.type,'weapon-swap')
         if(e.type==='card-start'){
           assert(moves.has(e.id)&&s.souls.red[e.id]>0,'unearned/off-school play '+e.id)
@@ -142,6 +154,10 @@ function campaign(seed,kind,route){
         p=point(next);visits.add(s.node)
       }else{step(next);steps++}
       here=next
+      // Measured from the cracked wall to the far roof. A player's optional
+      // Rain Curb / forecourt loop is part of this leg, not the eastern descent.
+      if(kind==='normal'&&here===j.map.curtain.jump.to&&westApproachSteps==null&&breachStep!=null)
+        westApproachSteps=steps-breachStep
       if(kind==='normal'){
         if(here===j.map.curtain.jump.to&&roofStep==null)roofStep=steps
         if(here===j.map.curtain.clock.trigger&&roofStep!=null&&eastDescentSteps==null)eastDescentSteps=steps-roofStep
@@ -171,6 +187,7 @@ function campaign(seed,kind,route){
   if(kind==='completion'&&!stopped)reach(tile(5,7))
   if(!stopped)reach(w.breach.trigger)
   if(!stopped)assert(j.interact().talk==='breach'&&j.finishBarracks('breach'))
+  breachStep=steps
   if(indexes.includes(2)){
     // #373 moved the pull, not the door. Measure both legs of this optional
     // errand against the old doorway on the same open/closed map.
@@ -245,7 +262,9 @@ function campaign(seed,kind,route){
   if(!stopped){reach(tile(33));if(!stopped)reach(tile(43))}
   if(!stopped){pack();assert.equal(j.bossReason(),'');assert(j.interact().ok);assert.equal(s.battle.roomBossId,'lord_0');fight()}
   assert(done||stopped)
-  const result={seed,kind,route:route%3,win:done,steps,...(kind==='normal'?{eastDescentSteps,...(royalWell?{royalWell}:{})}:{}),metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
+  const royalReturnGates=w.seals.filter(g=>['774-766','776-773','791-795','819-823','817-820','840-843'].includes(g.key)&&g.open).length
+  const westMetrics=kind==='normal'?{westApproachSteps,royalReturnGates}:{royalReturnGates}
+  const result={...westMetrics,seed,kind,route:route%3,win:done,steps,...(kind==='normal'?{eastDescentSteps,...(royalWell?{royalWell}:{})}:{}),metres:Math.round(metres),walkSeconds:Math.round(time),walkSpeed,solidColliders,roomCount:visits.size,
     deferredDepthChests:[...j.map.zones.values()].filter(z=>z.tideWing==='depth'&&z.type==='宝箱').map(z=>z.id),
     deferredCampChests:[...j.map.zones.values()].filter(z=>z.tideWing==='reserve'&&z.type==='宝箱').map(z=>z.id),
     shortcuts:j.map.curtain.seals.filter(g=>g.open).length,starter,chests,shrines:s.permanent.prayerShrines||[],acquired:{...acquired},gearSeen:Object.keys(gearSeen),gearUsed:Object.keys(gearUsed),used:{...used},generated:{...generated},bossKit,

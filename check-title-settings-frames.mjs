@@ -14,7 +14,8 @@ function section(a,b){
   return src.slice(i,j)
 }
 let now=0,reads=0,seq=0,calls=0
-const queue=new Map(),observers=new Set(),dirty=new Set(),draws=[],altars=[],resizes=[],distances=[]
+const queue=new Map(),observers=new Set(),dirty=new Set(),draws=[],altars=[],resizes=[],distances=[],canvas={size:'1280x720',fitted:'1280x720',stale:0}
+const reshape=()=>{canvas.size=canvas.size==='1280x720'?'1281x720':'1280x720'}
 const dialogs='preferences musicBox phoneRotation titleSave chart liftMenu awakening satchel sparring mirrorChoice'.split(' ')
 const nodes=new Map(),body={classList:{remove(){}}},inputs=['ev','quality','lens','cameraDistance','reflection','motion']
 class Observer{
@@ -55,13 +56,14 @@ const api=runInNewContext(`(()=>{
   ${section("    for(const input of prefs.querySelectorAll('input,select'))",'    const paceTapAllowed=')}
   ${line("document.addEventListener('visibilitychange'")}
   ${section("  $('resume').onclick=", '  if(window.ResizeObserver)')}
+  ${baseline?'':line("window.addEventListener('resize',()=>resized=true)")}
   ${section('  bindInput()\n','\n}').split('\n').slice(1).join('\n')}
   return {open,resize,view:v=>{view=v;changed(body,'data-view')},turn:v=>altarTurn=v}
 })()`,{
   $:el,body,document,changed,storage,MutationObserver:Observer,performance:{now:()=>{reads++;return now}},
   requestAnimationFrame(fn){const k=seq++;queue.set(k,fn);assert.equal(queue.size,1,'one pending game frame');return k},
-  draw:(dt,elapsed=dt)=>draws.push([dt,elapsed]),
-  lookAtAltar:()=>altars.push(now),pipeline3d:{resize:v=>resizes.push(v)},setDistance:v=>distances.push(v),
+  draw(dt,elapsed=dt){draws.push([dt,elapsed]);if(canvas.size!==canvas.fitted)canvas.stale++},window:el('window'),
+  lookAtAltar:()=>altars.push(now),pipeline3d:{resize(v){resizes.push(v);const fresh=canvas.fitted!==canvas.size;canvas.fitted=canvas.size;return fresh}},setDistance:v=>distances.push(v),
   regionLoading:{active:false,close(){}},music:{refresh(){},hidden(){}},audio:{pause(){}},
   release(){},persist(){},caption(){},txt:en=>en
 })
@@ -102,7 +104,7 @@ if(!baseline){
 // All six Settings controls remain synchronous; the one-shot resize must not start the parked loop.
 let pre=draws.length
 for(const id of inputs){const input=el(id);input.oninput();assert.deepEqual(draws.at(-1),[0,0])}
-api.resize();assert.equal(draws.length-pre,7);assert.deepEqual(resizes,[1,undefined]);assert.deepEqual(distances,[1])
+reshape();api.resize();assert.equal(draws.length-pre,7);assert.deepEqual(resizes,[1,undefined]);assert.deepEqual(distances,[1])
 assert.equal(el('ev').nextElementSibling.value,'1 EV');assert.equal(el('lens').nextElementSibling.value,'1°')
 if(!baseline){
   const box=el('reflection'),quality=el('quality')
@@ -129,7 +131,7 @@ loneSettings()
 el('musicSetting').onclick();flush();assert.ok(musicBox.open);paused();musicBox.close();flush();settle();loneSettings()
 // The rotation gate leaves a parked clock alone and can preserve the underlying Settings dialog.
 const r=reads;gate.showModal();gate.events.rotationchange();flush();assert.equal(reads-r,+baseline);paused()
-pre=draws.length;api.resize();assert.equal(draws.length,pre);gate.close();gate.events.rotationchange();flush();settle();loneSettings()
+pre=draws.length;reshape();api.resize();assert.equal(draws.length,pre);gate.close();gate.events.rotationchange();flush();settle();loneSettings()
 document.hidden=true;el('document').events.visibilitychange();loneSettings()
 document.hidden=false;el('document').events.visibilitychange();loneSettings()
 if(!baseline)now+=8000
@@ -171,7 +173,7 @@ function rotate(upright){
 function drawsPost(){active(4,'barracks post continues drawing behind its story dialog')}
 function rotationPausesPost(){
   paused(4,'phone rotation suspends the barracks shot')
-  const before=draws.length;api.resize();assert.equal(draws.length,before,'no post redraw on blocked resize')
+  const before=draws.length;reshape();api.resize();assert.equal(draws.length,before,'no post redraw on blocked resize')
 }
 api.view('walk')
 story.dataset.shot='post';story.showModal();drawsPost()
@@ -179,6 +181,18 @@ rotate(true);rotationPausesPost();rotate(false);drawsPost()
 document.hidden=true;el('document').events.visibilitychange();ticking(4,'document visibility also stops the post draw')
 document.hidden=false;el('document').events.visibilitychange();drawsPost()
 story.close();active()
+if(!baseline){
+  // A portrait page parks the GPU. A real actor interlude wakes the same loop
+  // without closing the modal; rotation and visibility still suppress rendering.
+  story.dataset.shot='pair';story.showModal();paused()
+  notedResume(()=>{story.dataset.shot='actor';changed(story,'data-shot')});firstStep(14)
+  active(4,'a live actor animates inside the open conversation')
+  rotate(true);paused();rotate(false);active()
+  document.hidden=true;el('document').events.visibilitychange();ticking()
+  document.hidden=false;el('document').events.visibilitychange();active()
+  story.dataset.shot='pair';changed(story,'data-shot');paused();story.close();active()
+  story.dataset.shot='post'
+}
 api.view('title');titlePrefs();settle()
 changed(story,'data-shot');loneSettings() // changing a closed story's contents must not wake anything
 if(!baseline)now+=8000
@@ -191,6 +205,17 @@ story.showModal();rotate(true)
 rotationPausesPost();rotate(false);drawsPost()
 story.close();flush();settle();loneSettings();closePrefs();active()
 if(!baseline){
+  // The browser reports a new window size, runs the frame, then calls the canvas observer. One draw must do.
+  const resized=()=>{reshape();el('window').events.resize()}
+  canvas.stale=0;pre=draws.length
+  for(let i=1;i<6;i++){resized();step();api.resize();assert.equal(draws.length-pre,i,'draw a new window size once')}
+  assert.equal(canvas.stale,0,'fit the canvas before drawing a new window size')
+  pre=draws.length;api.resize();assert.equal(draws.length,pre,'an unchanged canvas keeps its picture')
+  rotate(true);settle();resized();api.resize();resized();rotate(false);step();api.resize()
+  assert.equal(draws.length-pre,1,'turning the phone back draws once');assert.equal(canvas.stale,0)
+  // A parked loop draws nothing itself: there the observer must.
+  titlePrefs();settle();pre=draws.length;resized();api.resize();assert.equal(draws.length-pre,1)
+  loneSettings();closePrefs();active()
   // With content-visibility:hidden Chromium kept producing frames for the settled
   // loader, even with its glow and progress bar gone.
   const css=readFileSync(new URL('./dist/screen.css',import.meta.url),'utf8')

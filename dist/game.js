@@ -80,7 +80,8 @@ function fail(error){
 if(params.get('save')==='manage')location.replace(campaignURL(mode,true))
 else boot().catch(fail)
 async function boot(){
-  const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,preserveDrawingBuffer:true})
+  // Only the full-screen colour pass draws on the canvas; the scene keeps its depth in its own target.
+  const renderer=new T.WebGLRenderer({canvas:graphics,powerPreference:'high-performance',alpha:false,depth:false,preserveDrawingBuffer:true})
   const camera=new T.PerspectiveCamera(48,innerWidth/innerHeight,.035,180)
   const scene=new T.Scene()
   load.value=14

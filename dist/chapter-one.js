@@ -6,8 +6,9 @@ import {cardAllowed as oathCard,familyAllowed,typeAllowed,gearAllowed,covenants}
 // optional Peony Court. Never infer completion from floor travel or level.
 export const mode='challenge',boss='0:43'
 export const active=s=>s?.campaignMode===mode&&!s.chapterOneCleared&&!s.bosses?.[boss]
-export const blocksZone=(s,id)=>active(s)&&id!==0
-export const locked='先击败外墙的绯月，才能更换武器、进入北窖或内城。'
+// A genuine arrival under Eagle Gate permits Avenue encounters, not chapter rewards.
+export const blocksZone=(s,id)=>active(s)&&id!==0&&!(id===1&&s.zone===1&&s.visited?.['1:68'])
+export const locked='先击败外墙的绯月，才能更换武器、进入北窖或从外墙推开内城正门。'
 export const unavailable='闯关档需要先获得对应卡牌。'
 export const starter=[
   ...Array(14).fill('katana_basic'),...Array(3).fill('katana_combo'),...Array(3).fill('katana_retreat')

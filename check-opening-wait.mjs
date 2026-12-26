@@ -100,10 +100,41 @@ const world=JSON.parse(read('rules/world-map.json')),layout=JSON.parse(read('are
     const [openEarly,waitForGuide]=stage({art,startWalk:()=>assert.fail('no sheets, no walk'),regionLoading:{wait:(p,go)=>{shown=p.then(go,()=>'reload')}}})
     openEarly();assert(waitForGuide(()=>left=true));lose(Error('lost'));assert.equal(await shown,'reload');assert(!left);assert(waitForGuide(()=>{}),'still held on a second try')
   }
+  // The real start of the game, for each way in. `on` holds the sheets already asked for, in order.
+  const parts={vm:source.slice(source.indexOf('  const sharedPortrait='),source.indexOf('  // Assets can load behind')),
+    wait:source.slice(source.indexOf('  function waitForArt('),source.indexOf('  function closeup(')),
+    chart:source.slice(source.indexOf('    function open(d,initialRegion){'),source.indexOf("    if(phone)bindTitleSave("))}
+  assert(Object.values(parts).every(x=>x.length>200))
+  const names=['sky','sigil','hide','brocade','faces','muses','jacquard','wing','painting0','painting1','painting2','painting3','triumph','westview','eastview','anime']
+  const old=[...names.filter(n=>n!=='sky'&&n!=='wing'),'pearl'],settled=()=>new Promise(setImmediate)
+  async function title({awakening=true,demo=null,search='',model=true}={}){
+    const on=[],panel={active:false,wait(p,go){this.active=true;p.then(go,()=>{})}},opened=[]
+    const all={titleMaps:['sky'],worldMaps:names,portraitMaps:['pearl'],demo,params:new URLSearchParams(search),mode:'all-cards',saveSlot:()=>0,createJourney:()=>({awakening,suspend(){}}),
+      readYinling:async()=>model?{scene:{traverse(){}}}:null,json:async()=>({}),solidKit:()=>({}),lighting:()=>({surfaces:{}}),buildMap:()=>({area:{id:1},blocks:[],lift:{stops:[]}}),buildCastle:()=>({}),
+      atmosphere(){},T:{Texture:class{},Group:class{traverse(){}clear(){}}},scene:{add(){}},camera:{updateProjectionMatrix(){}},body:{dataset:{},classList:{remove(){}}},window:{},crypto:{getRandomValues:x=>x},addEventListener(){},console:{warn(){}},
+      loadTextures:async(files,turn)=>Object.fromEntries(await Promise.all(files.map(async n=>{
+        if(!files.includes('sky')){const done=await turn?.();await new Promise((ok,bad)=>on.push({n,ok,bad})).finally(done)}
+        return [n,{image:n}]}))),
+      regionLoading:panel,story:{open:false},view:'title',leaveTour(){},setView:v=>opened.push(v),graphics:{focus(){}},$:()=>({value:1}),hero:{root:{rotation:{}}},heading:0,freeArea:0,freeFov:0,
+      ride:null,paused:()=>false,musicBox:{},prefs:{},release(){},caption(){},txt:x=>x,chart:{},drawMap:()=>opened.push('chart')}
+    const boot=new Function(...Object.keys(all),'return (async()=>{'+parts.vm.replace(/await art\n/,'void art.catch(()=>{})\n')+parts.wait+parts.chart+';return {late,free,map:()=>open(chart),again:()=>waitForArt(()=>{}),lost:()=>art.failed}})()')
+    const ways=await boot(...Object.values(all));await settled()
+    return {on,opened,panel,...ways,asked:()=>on.map(x=>x.n)}
+  }
+  for(const [who,how] of Object.entries({'continue, a reload included':{awakening:false},'a guest tour':{demo:'akari'},'a link to a district':{search:'map=3'},'the fallback model':{model:false}})){
+    const t=await title(how);assert.deepEqual(t.asked(),old,who+' asks for every sheet at once, in the old order')
+  }
+  {
+    const t=await title();assert.deepEqual(t.asked(),['painting0','painting1','painting2'],'a new player still at the title')
+    t.free();await settled();assert.equal(t.on.length,old.length,'free camera');assert(t.panel.active)
+    for(const x of t.on)x.ok();await settled();await settled();assert.deepEqual(t.opened,['free'])
+    const map=await title();map.map();await settled();assert.equal(map.on.length,old.length,'the atlas, before a district is chosen')
+    const lost=await title();lost.on[0].bad(Error('lost'));await settled();assert(lost.lost());lost.again();await settled();assert.equal(lost.on.length,old.length,'after an error')
+  }
   // The line of late sheets: three at a time, none while a picture is missing, Fujino beside the last one.
   {
-    const cut=source.indexOf('  const line=[],late={'),end=source.indexOf('  let art=loadTextures(lateMaps',cut);assert(cut>0&&end>cut)
-    const {late,line}=new Function(source.slice(cut,end)+';return {late,line}')(),going=[];let missing=true,guides=0
+    const cut=source.indexOf('  const newcomer='),end=source.indexOf('  let art=loadTextures(lateMaps',cut);assert(cut>0&&end>cut)
+    const {late,line}=new Function('trip','demo','fieldModel','params','lateMaps',source.slice(cut,end)+';return {late,line}')({awakening:true},null,{},new URLSearchParams,[]),going=[];let missing=true,guides=0
     const ask=n=>{for(let i=0;i<n;i++)line.push(done=>going.push(done));late.go()}
     ask(12);assert.equal(going.length,3,'the title starts them')
     const behind={},regionLoading={active:false,wait(){this.active=true}},[openEarly,waitForGuide]=stage({art:new Promise(()=>{}),late,behind,regionLoading,

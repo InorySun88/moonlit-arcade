@@ -87,9 +87,7 @@ async function boot(){
   const scene=new T.Scene()
   load.value=14
   const sharedPortrait=portraitMaps.filter(n=>!n.startsWith('study-')||n.endsWith('-bow'))
-  // The small ones first: a new player who starts at once is soon past them.
   const lateMaps=[...worldMaps.filter(name=>name!=='wing'&&!titleMaps.includes(name)),...sharedPortrait]
-    .sort((a,b)=>b.startsWith('painting')-a.startsWith('painting'))
   const tex={},scenery=Promise.all([loadTextures(titleMaps),
     demo?null:readYinling().catch(e=>{console.warn('银绫战斗模型读取失败，使用备用模型。',e);return null})])
   // JSON or construction can fail before this parallel download is awaited.
@@ -189,9 +187,14 @@ async function boot(){
   if(!demo&&!fieldModel)Object.assign(tex,await loadTextures(portraitMaps.filter(n=>!sharedPortrait.includes(n))))
   // Don't start another image wave for an attempt whose required data, wall
   // construction or title art failed. The successful title needn't await it.
-  // A few at a time, and none while the opening still lacks a picture: over HTTP/1.1 all of them
-  // together would hold every connection, and the picture would come last.
-  const line=[],late={loading:0,room:()=>3,last(){},
+  // Everybody asks for all of them at once, except a new player on the way to the opening: there
+  // a few at a time, the small ones first, and none while a page still lacks its picture. Over
+  // HTTP/1.1 all of them together would hold every connection, and the picture would come last.
+  const newcomer=trip.awakening&&!demo&&fieldModel&&!params.has('map')
+  if(newcomer)lateMaps.sort((a,b)=>b.startsWith('painting')-a.startsWith('painting'))
+  const line=[],late={loading:0,room:()=>newcomer?3:Infinity,last(){},
+    // Any other way out of the title.
+    all(){late.room=()=>Infinity;late.go()},
     go(){
       while(line.length&&late.loading<late.room()){
         late.loading++
@@ -558,6 +561,7 @@ async function boot(){
   }
   function waitForArt(resume,cancelled){
     if(!art)return false
+    if(!story.open)late.all()
     if(!regionLoading.active)regionLoading.wait(art,resume,'',cancelled)
     return true
   }
@@ -1305,6 +1309,7 @@ async function boot(){
       $('manageSave').hidden=view!=='title'
       caption('resume',view==='title'?txt('Done','完成'):txt('Resume','继续'))
       if(d===chart){
+        late.all()
         drawMap(initialRegion)
         return true
       }
